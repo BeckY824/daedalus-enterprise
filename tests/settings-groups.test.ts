@@ -56,7 +56,7 @@ describe("设置页 6 组一组一页", () => {
 
   it("注册表新位置：每条都有，路径 = 组 › 新段，与段表一致", () => {
     for (const x of 设置项们) {
-      expect(x.newSection, x.id).toBe(新位置of(x.段));
+      expect(x.newSection, x.id).toBe(新位置of(x.段, x.id));
       expect(x.newSection, x.id).toMatch(/ › /);
     }
     expect(设置项们.find((x) => x.id === "ai.model")!.newSection).toBe("业务与 AI › AI 与录音点评");
@@ -73,5 +73,46 @@ describe("设置页 6 组一组一页", () => {
       expect(通用按钮名).toContain(w);
       expect(搜设置(w, 全).filter((h) => 通用按钮名.includes(h.项.名.trim())), w).toEqual([]);
     }
+  });
+  it("拆段后按 id 前缀逐项映射到新段（方案第 6 节）", () => {
+    const 要: Record<string, string> = {
+      "org.rule.switch": "线索分配 › 线索分配",
+      "org.history_from": "线索分配 › 线索分配",
+      "org.line_dept": "线索分配 › 线索分配",
+      "org.orphan_reviewer": "线索分配 › 线索分配",
+      "business.holiday": "线索分配 › 线索分配",
+      "project.assign_use": "线索分配 › 线索分配",
+      "org.sync.cred": "成员与部门 › 飞书通讯录与推送",
+      "org.feishu_push": "成员与部门 › 飞书通讯录与推送",
+      "org.field_perm": "成员与部门 › 谁能看什么",
+      "org.settings_who": "成员与部门 › 谁能改设置",
+      "org.trash_helpers": "成员与部门 › 特殊职责",
+      "org.invoice_markers": "成员与部门 › 特殊职责",
+      "org.dept.name": "成员与部门 › 成员与部门",
+      "org.member.role": "成员与部门 › 成员与部门",
+      "member.table": "成员与部门 › 成员与部门",
+      "project.roles": "业务与 AI › 下拉选项",
+      "business.sources": "业务与 AI › 下拉选项",
+      "business.intro": "业务与 AI › 业务基础",
+      "business.ability_weights": "业务与 AI › AI 与录音点评",
+      "project.limit.switch": "项目与公海 › 公海与回收",
+      "project.timeout.days": "项目与公海 › 公海与回收",
+      "recycle.days": "项目与公海 › 公海与回收",
+      "project.advance.switch": "项目与公海 › 阶段与推进",
+      "project.stage.push": "项目与公海 › 阶段与推进",
+      "project.block_type": "项目与公海 › 卡点与阻碍",
+      "project.reason.new": "项目与公海 › 卡点与阻碍",
+      "project.commission.floor": "项目与公海 › 提成",
+    };
+    for (const [id, 位] of Object.entries(要)) expect(设置项们.find((x) => x.id === id)?.newSection, id).toBe(位);
+  });
+
+  it("B5：切组 / 搜索跳转保留 ?as= 等其他参数；支持 #<set-id> 定位；B4：离开有改动的组先问", () => {
+    const v = fs.readFileSync(path.join(__dirname, "../src/app/(app)/settings/SettingsView.tsx"), "utf8");
+    expect(v).toContain("new URLSearchParams(window.location.search)");
+    expect(v).not.toMatch(/replaceState\(null, "", `\$\{pathname\}\?tab=\$\{key\}`\)/);
+    expect(v).toContain('window.addEventListener("hashchange"');
+    expect(v).toContain("没存数()");
+    expect(v).toContain('data-testid="set-leave-guard"');
   });
 });

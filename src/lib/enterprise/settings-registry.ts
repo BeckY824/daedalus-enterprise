@@ -276,7 +276,7 @@ const 原表: readonly 设置项[] = [
 ];
 
 /** 注册表「新位置」字段：按 settings-groups 的段 → 组 / 新段一次切换（单 2a），词表回归按它断言 */
-export const 设置项们: readonly 设置项[] = 原表.map((x) => ({ ...x, newSection: 新位置of(x.段) }));
+export const 设置项们: readonly 设置项[] = 原表.map((x) => ({ ...x, newSection: 新位置of(x.段, x.id) }));
 
 export const 注册表按id = new Map(设置项们.map((x) => [x.id, x]));
 

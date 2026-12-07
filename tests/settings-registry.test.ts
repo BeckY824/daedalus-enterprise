@@ -4,7 +4,9 @@ import path from "node:path";
 import { 设置项们, 搜设置, 只个人可见段 } from "@/lib/enterprise/settings-registry";
 
 const 目录 = path.join(__dirname, "../src/app/(app)/settings");
-const 源文件 = fs.readdirSync(目录).filter((f) => f.endsWith(".tsx"));
+/** 递归读：段文件在 settings/seg/*.tsx（单 2 拆段），键是相对 settings/ 的路径 */
+const 读树 = (子: string): string[] => fs.readdirSync(path.join(目录, 子), { withFileTypes: true }).flatMap((d) => (d.isDirectory() ? 读树(path.join(子, d.name)) : d.name.endsWith(".tsx") ? [path.join(子, d.name)] : []));
+const 源文件 = 读树("");
 const 源码 = Object.fromEntries(源文件.map((f) => [f, fs.readFileSync(path.join(目录, f), "utf8")]));
 const 全部源码 = Object.values(源码).join("\n");
 
@@ -21,7 +23,7 @@ describe("设置项注册表 守门", () => {
   /** 动态 data-set-id（值不是字面量）的白名单：文件 + 锚前缀。该文件里要能找到带引号的字面锚；别处不许再有动态锚 */
   const 动态锚白名单: { 文件: string; 前缀: string[] }[] = [
     { 文件: "AuditTab.tsx", 前缀: ["audit.", "exports."] },
-    { 文件: "BusinessSettingsTab.tsx", 前缀: ["business."] },
+    { 文件: "seg/BizOptions.tsx", 前缀: ["business."] },
   ];
 
   it("① 注册表每条的锚都能在组件源码里找到；动态锚只许白名单里的文件", () => {

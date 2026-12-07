@@ -14,7 +14,7 @@ export const 组们: readonly 组[] = [
   { key: "data", 名: "数据与记录", 说明: "导入导出、台账、回收站、日志" },
 ];
 
-/** 现有各段（渲染单元）落在哪一组、在新结构里叫什么。2b 搬家后这里改成 24 段 */
+/** 现有各段（渲染单元）落在哪一组、在新结构里叫什么（项落点没覆盖到的项用它） */
 export const 段新位置: Record<string, { 组: string; 新段: string }> = {
   profile: { 组: "me", 新段: "个人资料" },
   password: { 组: "me", 新段: "登录与密码" },
@@ -42,9 +42,77 @@ export const 段新位置: Record<string, { 组: string; 新段: string }> = {
 
 export const 组名of = (组key: string) => 组们.find((g) => g.key === 组key)?.名 ?? 组key;
 
-/** 注册表「新位置」：组 › 新段 */
-export function 新位置of(段: string): string | undefined {
-  const p = 段新位置[段];
+/**
+ * 按设置项 id 前缀改写落点（单 2 拆段，方案第 6 节）：先按「最长前缀」找，没有就用所在段的落点。
+ * 前缀后面不能紧跟字母（org.dept 命中 org.dept.name、org.act.orgtab3，不命中 org.deptx）。
+ * 搬家后每个段文件（S/seg/*.tsx）对应这里的一个新段名。
+ */
+const 项新位置: ReadonlyArray<[string, { 组: string; 新段: string }]> = [
+  // 组织规则卡（开关们）：线索分配、市场复核、超时自动转、主动放弃都落线索分配；不设配额、历史起算同
+  ["org.rule", { 组: "lead", 新段: "线索分配" }],
+  ["org.history_from", { 组: "lead", 新段: "线索分配" }],
+  ["org.act.historyfromrow", { 组: "lead", 新段: "线索分配" }],
+  ["org.line_dept", { 组: "lead", 新段: "线索分配" }],
+  ["org.act.linedeptcard", { 组: "lead", 新段: "线索分配" }],
+  ["org.orphan_reviewer", { 组: "lead", 新段: "线索分配" }],
+  ["org.sync", { 组: "people", 新段: "飞书通讯录与推送" }],
+  ["org.feishu_push", { 组: "people", 新段: "飞书通讯录与推送" }],
+  ["org.act.orgsynccard", { 组: "people", 新段: "飞书通讯录与推送" }],
+  ["org.act.feishuconnectcard", { 组: "people", 新段: "飞书通讯录与推送" }],
+  ["org.field_perm", { 组: "people", 新段: "谁能看什么" }],
+  ["org.act.orgtab1", { 组: "people", 新段: "谁能看什么" }],
+  ["org.act.orgtab2", { 组: "people", 新段: "谁能看什么" }],
+  ["org.settings_who", { 组: "people", 新段: "谁能改设置" }],
+  ["org.trash_helpers", { 组: "people", 新段: "特殊职责" }],
+  ["org.invoice_markers", { 组: "people", 新段: "特殊职责" }],
+  ["org.dept", { 组: "people", 新段: "成员与部门" }],
+  ["org.member", { 组: "people", 新段: "成员与部门" }],
+  ["org.act.orgtab", { 组: "people", 新段: "成员与部门" }],
+  ["project.roles", { 组: "biz", 新段: "下拉选项" }],
+  ["project.exc_types", { 组: "biz", 新段: "下拉选项" }],
+  ["project.dict", { 组: "biz", 新段: "下拉选项" }],
+  ["project.assign_use", { 组: "lead", 新段: "线索分配" }],
+  ["project.limit", { 组: "project", 新段: "公海与回收" }],
+  ["project.timeout", { 组: "project", 新段: "公海与回收" }],
+  ["project.multi_pool", { 组: "project", 新段: "公海与回收" }],
+  ["project.advance", { 组: "project", 新段: "阶段与推进" }],
+  ["project.block_export", { 组: "project", 新段: "阶段与推进" }],
+  ["project.stage", { 组: "project", 新段: "阶段与推进" }],
+  ["project.act.reverttrial", { 组: "project", 新段: "阶段与推进" }],
+  ["project.block_type", { 组: "project", 新段: "卡点与阻碍" }],
+  ["project.block_impact", { 组: "project", 新段: "卡点与阻碍" }],
+  ["project.block_roles", { 组: "project", 新段: "卡点与阻碍" }],
+  ["project.reason", { 组: "project", 新段: "卡点与阻碍" }],
+  ["project.commission", { 组: "project", 新段: "提成" }],
+  ["business.grades", { 组: "biz", 新段: "下拉选项" }],
+  ["business.sources", { 组: "biz", 新段: "下拉选项" }],
+  ["business.industries", { 组: "biz", 新段: "下拉选项" }],
+  ["business.holiday", { 组: "lead", 新段: "线索分配" }],
+  ["business.ability_weights", { 组: "biz", 新段: "AI 与录音点评" }],
+  ["quota", { 组: "lead", 新段: "线索分配" }],
+  ["assign", { 组: "lead", 新段: "线索分配" }],
+];
+
+function 前缀中(id: string, 前缀: string) {
+  if (!id.startsWith(前缀)) return false;
+  const 下 = id[前缀.length];
+  return 下 === undefined || !/[a-z\u4e00-\u9fff]/i.test(下);
+}
+
+/** 一项的落点：先按 id 前缀（最长优先），没有就用所在段的落点 */
+export function 项落点(段: string, id?: string): { 组: string; 新段: string } | undefined {
+  if (id) {
+    let best: { 组: string; 新段: string } | undefined;
+    let 长 = -1;
+    for (const [前缀, 点] of 项新位置) if (前缀.length > 长 && 前缀中(id, 前缀)) { best = 点; 长 = 前缀.length; }
+    if (best) return best;
+  }
+  return 段新位置[段];
+}
+
+/** 注册表「新位置」：组 › 新段（给了 id 就按 id 前缀逐项映射） */
+export function 新位置of(段: string, id?: string): string | undefined {
+  const p = 项落点(段, id);
   return p ? `${组名of(p.组)} › ${p.新段}` : undefined;
 }
 

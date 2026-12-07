@@ -3,17 +3,21 @@
 import HolidayCard from "./HolidayCard";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Alert, Button, Col, Form, Input, InputNumber, Segmented, Row, Select, Switch, Typography } from "antd";
+import { Button, Form, Typography } from "antd";
 import type { BusinessConfig, BusinessTemplate } from "@/lib/business-config";
-import { DEFAULT_BUSINESS, BUSINESS_PRESETS, RELABELABLE_STATUSES, 表单公海天数, 模版预设, statusLabel, 状态名问题, 阶段名问题, 阶段名上限 } from "@/lib/business-config";
-import { 币种选项 } from "@/lib/currency";
-import { FOLLOW_STATUSES, DECISION_STATUSES, OPP_STAGES } from "@/lib/constants";
+import { BUSINESS_PRESETS, RELABELABLE_STATUSES, 表单公海天数, 模版预设, 状态名问题, 阶段名问题 } from "@/lib/business-config";
+import { OPP_STAGES } from "@/lib/constants";
 import { saveBusinessSettings } from "./actions";
 import { DemoDataSection } from "@/components/EmptyState";
 import { useSettingsNote } from "./InlineNote";
 import { useFormDraft } from "@/components/FormDraft";
 import { 动作出错话 } from "@/lib/stale-deploy";
+import { useDirtyMark } from "@/lib/settings-dirty";
 import SaveButton from "@/components/SaveButton";
+import BizPresets from "./seg/BizPresets";
+import BizBasics from "./seg/BizBasics";
+import BizOptions from "./seg/BizOptions";
+import BizLabels from "./seg/BizLabels";
 
 /**
  * 业务配置：把「客户 / 公司 / 职位 / 行业」这些措辞交给用户自己定。
@@ -86,9 +90,6 @@ export default function BusinessSettingsTab({ value, 多人 = false, 企业版 =
     }
   }
 
-  const tags = (id: string, placeholder: string) => (
-    <Select data-set-id={id} mode="tags" tokenSeparators={[",", "，", "\n"]} placeholder={placeholder} open={false} suffixIcon={null} />
-  );
 
   /** 套用预设：只填表，不保存——人得自己看一眼再点保存，免得一次误点改掉全站措辞 */
   function 套用(名: string) {
@@ -110,155 +111,15 @@ export default function BusinessSettingsTab({ value, 多人 = false, 企业版 =
     set动过(false);
   }
 
+  useDirtyMark("business", 动过 || 套了 ? 1 : 0);
+
   return (
     <div className="set-col" style={{ paddingTop: 8 }}>
-      {/* 企业版只有一种用法（business-config.ts 企业版锁定）：预设、模版、公海天数、项目模式开关、状态 / 阶段显示名、演示数据都是桌面端的，不摆 */}
-      {!企业版 && <div className="biz-preset">
-        <span>套用预设</span>
-        {/* 教培那套不再给新用户（10-03：只有通用和外贸两个模版）；正在用它的老用户还看得到，免得「恢复」不回去 */}
-        {Object.keys(BUSINESS_PRESETS).filter((名) => 名 !== "教培招生" || value.fields.school === "院校").map((名) => (
-          <Button data-set-id="business.act.businesssettingstab1" key={名} size="small" type={套了 === 名 ? "primary" : "default"} ghost={套了 === 名} onClick={() => 套用(名)}>
-            {名}
-          </Button>
-        ))}
-        {套了 ? (
-          <span className="biz-preset-todo" role="status">
-            已填入「{套了}」，还没保存
-            <SaveButton size="small" disabled={false} 做={onSave}>保存</SaveButton>
-            <Button data-set-id="business.act.businesssettingstab1" size="small" type="text" onClick={放弃}>放弃</Button>
-          </span>
-        ) : (
-          <i>把下面整组填好，还能再改</i>
-        )}
-      </div>}
+      <BizPresets 企业版={企业版} value={value} 套了={套了} 套用={套用} onSave={onSave} 放弃={放弃} />
       <Form form={form} layout="vertical" initialValues={value} onValuesChange={() => set动过(true)}>
-        <Row gutter={16}>
-          {!企业版 && <Col xs={24} sm={12}>
-            <Form.Item
-              name="template"
-              label="模版"
-              extra="外贸模版换成询盘、报价、寄样这套叫法，默认美元；每一项都能在下面再改。"
-            >
-              {/*
-                换模版 = 套用那个模版的预设（2026-10-05）：原来只改这一格，订单、国家这些出来了，职位、来源、阶段叫法却还是原来那套，
-                「已签约」也不改叫「已下单」——要人再去点「套用预设」才齐。现在一点就整组填好，和点预设一样还要「保存」才生效
-              */}
-              <Segmented data-set-id="business.template"
-                aria-label="套用预设"
-                options={[{ value: "general", label: "通用" }, { value: "trade", label: "外贸" }]}
-                onChange={(v) => 套用(模版预设[v as BusinessTemplate])}
-              />
-            </Form.Item>
-          </Col>}
-          <Col xs={24} sm={12}>
-            <Form.Item name="currency" label="本位币" extra="新建项目 / 签约时默认选它；已经填好的金额不跟着变。" rules={[{ required: true, message: "选一个" }]}>
-              <Select data-set-id="business.currency" showSearch optionFilterProp="label" options={币种选项()} style={{ maxWidth: 260 }} />
-            </Form.Item>
-          </Col>
-        </Row>
-        {多人 && !企业版 && (
-          <Form.Item
-            name="poolDays"
-            label="自动放进公海"
-            extra={`多少天没跟进就自动放进公海，谁都能领；${statusLabel(value, "已签约")}、${statusLabel(value, "已流失")}的不放。填 0 不开。团队同步时全团队一份。`}
-          >
-            <InputNumber data-set-id="business.autopool" min={0} max={365} precision={0} suffix="天" style={{ width: 140 }} />
-          </Form.Item>
-        )}
-        {多人 && !企业版 && (
-          <Form.Item
-            name="projectMode"
-            label="项目模式"
-            valuePropName="checked"
-            extra={`打开后侧栏多一项「项目」，新建${value.customer}、线索、商机改走建档向导，一单生意从线索到交付记在一个项目里；已有的线索、商机、订单照旧。开关全团队一份；${
-              企业版
-                ? "项目存在这台服务器上，全团队都看得到，公海里的项目按规则领取。"
-                : "项目本身暂时只存在建它的那台电脑上，还不在团队里同步，同事那边看不到、也领不到公海里的项目。手机端暂时还按原来的方式新建。"
-            }`}
-          >
-            <Switch data-set-id="business.project_mode" />
-          </Form.Item>
-        )}
-        {/* 带回了草稿：那一行摆在业务简介上面（Form.Item 带 name 只能包一个输入框） */}
-        {稿.提示}
-        <Form.Item
-          name="brief"
-          label="业务简介"
-          /* 右下角那个字数是绝对定位的，会压在 extra 这段说明上，靠 .field-count 让出一行 */
-          className="field-count"
-          extra={`一段话：你们卖什么、客户是谁、怎么成交。会注入全部 AI 功能的提示词，改这一段，速记、${企业版 ? "智能总结" : "简报"}、问数据、唤醒与邀请话术全部跟着换语境。`}
-          rules={[{ required: true, message: "请写一段业务简介" }, { max: 500, message: "500 字以内" }]}
-        >
-          <Input.TextArea data-set-id="business.intro" rows={3} showCount maxLength={500} />
-        </Form.Item>
-
-        <Row gutter={16}>
-          <Col xs={24} sm={6}>
-            <Form.Item name="customer" label="客户叫什么" extra="如：客户 / 学员 / 会员" rules={[{ required: true, message: "必填" }, { max: 6, message: "6 字以内" }]}>
-              <Input data-set-id="business.customer" placeholder={DEFAULT_BUSINESS.customer} />
-            </Form.Item>
-          </Col>
-          <Col xs={8} sm={6}>
-            <Form.Item name={["fields", "school"]} label="档案字段 1" extra="默认「公司」" rules={[{ required: true, message: "必填" }, { max: 6, message: "6 字以内" }]}>
-              <Input data-set-id="business.field1" />
-            </Form.Item>
-          </Col>
-          <Col xs={8} sm={6}>
-            <Form.Item name={["fields", "grade"]} label="档案字段 2" extra="默认「职位」，是下拉选项" rules={[{ required: true, message: "必填" }, { max: 6, message: "6 字以内" }]}>
-              <Input data-set-id="business.field2" />
-            </Form.Item>
-          </Col>
-          <Col xs={8} sm={6}>
-            <Form.Item name={["fields", "major"]} label="档案字段 3" extra="默认「行业」" rules={[{ required: true, message: "必填" }, { max: 6, message: "6 字以内" }]}>
-              <Input data-set-id="business.field3" />
-            </Form.Item>
-          </Col>
-        </Row>
-
-        <Form.Item name="grades" label="档案字段 2 的选项" extra="回车或逗号分隔。删掉某项不会影响已存了该值的记录，只是新录入时选不到。" rules={[{ required: true, message: "至少一项" }]}>
-          {tags("business.grades", `${examples.grades.slice(0, 3).join("、")}…`)}
-        </Form.Item>
-        <Form.Item name="sources" label="线索来源选项" extra="录入时的候选；不在这里的也能直接填。" rules={[{ required: true, message: "至少一项" }]}>
-          {tags("business.sources", `${examples.sources.slice(0, 3).join("、")}…`)}
-        </Form.Item>
-        <Form.Item name="industries" label="行业选项" extra="线索和客户的「行业」都用这份当候选，也能直接填。" rules={[{ required: true, message: "至少一项" }]}>
-          {tags("business.industries", `${examples.industries.slice(0, 3).join("、")}…`)}
-        </Form.Item>
-
-        {!企业版 && <>
-        <Typography.Title level={5} style={{ marginTop: 8 }}>状态显示名</Typography.Title>
-        {旧状态有冲突 && <Alert type="warning" showIcon title="已有状态显示名冲突" description="页面会附上原状态以便区分。请在下面修正重复或借用其他状态的名称后保存。" style={{ marginBottom: 12 }} />}
-        <Typography.Paragraph type="secondary" style={{ fontSize: 13, marginBottom: 12 }}>
-          留空即用原名。各状态名称不能重复，也不能借用其他状态或预设的名称；改名不会改变状态对应的统计和流程。
-        </Typography.Paragraph>
-        <Row gutter={[12, 0]}>
-          {[...FOLLOW_STATUSES, ...DECISION_STATUSES].map((v) => (
-            <Col xs={12} sm={8} md={6} key={v}>
-              <Form.Item name={["statusLabels", v]} label={v} rules={[{ max: 8, message: "8 字以内" }]}>
-                <Input data-set-id="business.status_labels" placeholder={v} allowClear />
-              </Form.Item>
-            </Col>
-          ))}
-        </Row>
-
-        {/*
-          商机阶段名（2026-10-21 用户放行：企业版团队内贸、外贸一起用，外贸那套「询盘 / 寄样」内贸的人不对口）。
-          只改显示，存的值不动；全队一份，随团队同步
-        */}
-        <Typography.Title level={5} style={{ marginTop: 8 }}>商机阶段名</Typography.Title>
-        <Typography.Paragraph type="secondary" style={{ fontSize: 13, marginBottom: 12 }}>
-          商机从左到右走这五步，最后一步是成交。留空即用原名；改名只改叫法，商机停在哪一步、看板漏斗、赢单和转订单都不受影响。团队里全员一起换。
-        </Typography.Paragraph>
-        <Row gutter={[12, 0]} data-testid="stage-labels">
-          {OPP_STAGES.map((v, i) => (
-            <Col xs={12} sm={8} md={6} lg={{ flex: "20%" }} key={v}>
-              <Form.Item name={["stageLabels", v]} label={`第 ${i + 1} 步 · ${v}`} rules={[{ max: 阶段名上限, message: `${阶段名上限} 字以内` }]}>
-                <Input data-set-id="business.stage_labels" placeholder={v} allowClear maxLength={阶段名上限 * 2} />
-              </Form.Item>
-            </Col>
-          ))}
-        </Row>
-        </>}
+        <BizBasics 企业版={企业版} 多人={多人} value={value} 稿={稿} 套用={套用} />
+        <BizOptions examples={examples} />
+        <BizLabels 企业版={企业版} 旧状态有冲突={旧状态有冲突} />
 
         <SaveButton disabled={动过 ? false : undefined} 做={onSave}>保存</SaveButton>
         {!企业版 && <Button data-set-id="business.act.businesssettingstab2" type="text" style={{ marginLeft: 8 }} onClick={() => 套用("通用销售")}>恢复默认</Button>}

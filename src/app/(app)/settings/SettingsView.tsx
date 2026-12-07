@@ -32,6 +32,7 @@ import LeadAssignCard from "./LeadAssignCard";
 import type { 分配情况 } from "../leads/assign-actions";
 import { 我能做什么, type 设置身份 } from "@/lib/enterprise/settings-scope";
 import { 落点, 组们, 段新位置 } from "@/lib/enterprise/settings-groups";
+import { 没存数, 清没存 } from "@/lib/settings-dirty";
 import { PermTab, RulesTab } from "./IdentityTabs";
 import HolidayCard from "./HolidayCard";
 import { 角色名, type 业务角色 } from "@/lib/sync/dept-policy";
@@ -39,7 +40,7 @@ import type { BusinessConfig } from "@/lib/business-config";
 import type { AiUsage } from "@/lib/ai-usage";
 import { 滚法 } from "@/lib/reduced-motion";
 import MergeLedgerTab from "./MergeLedgerTab";
-import { 搜设置, 只个人可见段, type 搜到项 } from "@/lib/enterprise/settings-registry";
+import { 搜设置, 只个人可见段, 设置项们, 注册表按id, type 搜到项 } from "@/lib/enterprise/settings-registry";
 import SegBoundary from "./SegBoundary";
 import type { 查合并台账, 导出合并台账Action } from "./merge-ledger-actions";
 
@@ -205,7 +206,7 @@ export default function SettingsView({
   /** 点中 / 搜中 / ?tab= 指到的段要先挂上真内容（懒挂载），挂过的不再卸 */
   const [强挂, set强挂] = useState<ReadonlySet<string>>(new Set());
   /** 开关总览的「在 X 里看」要调下面的 跳到，它在目录之后才定义：经 ref 转一手 */
-  const 跳到Ref = useRef<((key: string, o?: { 词?: string | null; 锚?: string; 闪?: boolean; 平滑?: boolean }) => void) | null>(null);
+  const 跳到Ref = useRef<((key: string, o?: { 词?: string | null; 锚?: string; 项id?: string; 闪?: boolean; 平滑?: boolean }) => void) | null>(null);
   const timeZone = useBusinessTimeZone();
   const pathname = usePathname();
   const 写明的栏 = useSearchParams().get("tab");
@@ -287,14 +288,18 @@ export default function SettingsView({
    * 段前面还有没挂的占位（高度和真内容不一样），到了以后再对齐一次：平滑滚完补一次，瞬移的补三次；
    * 命中具体某张卡（词）就在段挂好后找到那张卡、滚到、亮 1.5 秒；命中整栏、回车时段标题亮一下。
    */
-  function 跳到(key: string, o: { 词?: string | null; 锚?: string; 闪?: boolean; 平滑?: boolean } = {}) {
+  function 跳到(key: string, o: { 词?: string | null; 锚?: string; 项id?: string; 闪?: boolean; 平滑?: boolean } = {}) {
     if (!段们.includes(key)) return;
     set强挂((m) => (m.has(key) ? m : new Set(m).add(key)));
     set选组(段组(key));
     set高亮(key);
     锁到.current = Date.now() + 1000;
     我写的栏.current = key;
-    window.history.replaceState(null, "", `${pathname}?tab=${key}`);
+    // B5：保留 ?as= 等其他参数；点到具体某一项时地址带 #<set-id>，没有就清掉旧的 #
+    const 参 = new URLSearchParams(window.location.search);
+    参.set("tab", key);
+    const 项id = o.项id ?? (o.锚 && !o.锚.startsWith("seg.") ? o.锚 : null);
+    window.history.replaceState(null, "", `${pathname}?${参.toString()}${项id ? `#${项id}` : ""}`);
     定时们.current.forEach((t) => window.clearTimeout(t));
     const 段 = () => document.getElementById(key);
     const 对齐 = (行为: ScrollBehavior) => {
@@ -340,6 +345,33 @@ export default function SettingsView({
 
   useEffect(() => { 跳到Ref.current = 跳到; });
 
+  /**
+   * B4：离开当前组（切组、点搜索结果跳到别的组）时，页面上有没存的改动先问一句「有 N 处没保存」。
+   * 没存数 来自各块用 useDirtyMark 登记的；同一组内跳不问（那一块还在页上）
+   */
+  const [待跳, set待跳] = useState<{ key: string; o: Parameters<typeof 跳到>[1] } | null>(null);
+  function 去(key: string, o: Parameters<typeof 跳到>[1] = {}) {
+    if (段组(key) !== 当前组 && 没存数() > 0) { set待跳({ key, o }); return; }
+    set待跳(null);
+    跳到(key, o);
+  }
+
+  /* B5：地址带 #<set-id>（注册表的 id 或锚）时，直接定位到那一项；进页时认一次，地址栏改 # 再认一次 */
+  useEffect(() => {
+    const 认 = () => {
+      const id = decodeURIComponent(window.location.hash.slice(1));
+      if (!id) return;
+      const 项 = 注册表按id.get(id) ?? 设置项们.find((x) => x.锚 === id);
+      if (!项) return;
+      const 栏 = [项.段, ...(项.也在段 ?? [])].find((k) => 段们.includes(k));
+      if (栏) 跳到(栏, { 锚: 项.锚, 项id: id, 闪: true });
+    };
+    认();
+    window.addEventListener("hashchange", 认);
+    return () => window.removeEventListener("hashchange", 认);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   /* ?tab= 进页、或页内别处软导航到 /settings?tab=xx 又指了一次：滚到那段。没写 tab = 停在页顶 */
   useEffect(() => {
     if (写明的栏 === 我写的栏.current) return;
@@ -380,8 +412,8 @@ export default function SettingsView({
   const 子名 = (k: string) => { const h = 项命中.find((y) => y.段 === k); return h ? (h.命中 === "别名" ? h.项.别名.find((a) => a.toLowerCase().includes(词)) ?? h.项.名 : h.项.名) : ""; };
   const 栏名 = (k: string) => 目录.find((x) => x.key === k)?.label ?? k;
   /** 从搜索结果过去：滚到那一项（弹窗里的项滚到入口）并亮 2 秒 */
-  const 搜着去项 = (h: 搜到项) => 跳到(h.段, { 锚: h.项.锚, 闪: true });
-  const 搜着去 = (x: (typeof 目录)[number], 闪: boolean) => 跳到(x.key, { 闪 });
+  const 搜着去项 = (h: 搜到项) => 去(h.段, { 锚: h.项.锚, 项id: h.项.id, 闪: true });
+  const 搜着去 = (x: (typeof 目录)[number], 闪: boolean) => 去(x.key, { 闪 });
   /** 搜索时左栏只列短名单；平时列 6 组，当前组底下展开它的段 */
   const 分好组: [string, string, typeof 目录][] = 词 ? [["", "", 搜到的]] : 有的组.map((g) => [g.key, g.名, g.key === 当前组 ? 组内段(g.key) : []]);
   /** 正文只摆当前组的段（一组一页），顺序同左栏 */
@@ -434,7 +466,7 @@ export default function SettingsView({
                   id={`set-grp-${组key}`}
                   className={`set-nav-i set-nav-grp${组key === 当前组 ? " on" : ""}`}
                   aria-current={组key === 当前组 ? "true" : undefined}
-                  onClick={() => { const 首 = 组内段(组key)[0]; if (首) 跳到(首.key); window.scrollTo?.({ top: 0 }); }}
+                  onClick={() => { const 首 = 组内段(组key)[0]; if (首) 去(首.key); window.scrollTo?.({ top: 0 }); }}
                 >
                   <b>{组名}</b>
                 </button>
@@ -455,7 +487,7 @@ export default function SettingsView({
                 （2026-09-17 用户在真机上感觉到「偶尔卡卡的」）。Next 会把原生 pushState/replaceState
                 同步进 useSearchParams，所以下面读 tab 的那行照旧生效，刷新、回退也照旧对得上。
               */
-              onClick={() => (词 ? 搜着去(x, false) : 跳到(x.key, { 平滑: true }))}
+              onClick={() => (词 ? 搜着去(x, false) : 去(x.key, { 平滑: true }))}
             >
               <b>{x.label}</b>
               <span>{词 && !栏命中.includes(x) ? `${x.label} › ${子名(x.key)}` : x.说明}</span>
@@ -467,6 +499,13 @@ export default function SettingsView({
         <div className="set-body">
           {只读 && (
             <div className="set-ro" role="note">你是只读管理员：业务数据能看全部、不能改；后台设置只有系统管理员能进。</div>
+          )}
+          {待跳 && (
+            <div className="set-ro" role="alertdialog" aria-label="有没保存的改动" data-testid="set-leave-guard">
+              有 {没存数()} 处没保存，现在离开这一组会丢掉。
+              <button type="button" className="set-nav-i" data-testid="set-leave-drop" onClick={() => { const t = 待跳; 清没存(); set待跳(null); 跳到(t.key, t.o); }}>放弃并离开</button>
+              <button type="button" className="set-nav-i" data-testid="set-leave-stay" onClick={() => set待跳(null)}>留下</button>
+            </div>
           )}
           {段序表.map((x) => (
             <section key={x.key} id={x.key} data-set-sec={x.key} data-set-id={`seg.${x.key}`} className="set-sec" aria-labelledby={`set-h-${x.key}`}>
