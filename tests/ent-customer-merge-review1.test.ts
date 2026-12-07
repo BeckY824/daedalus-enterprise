@@ -175,7 +175,7 @@ describe("M7 / 建议 1 单独合成联系人", () => {
     const 外 = await 主联系人(b);
     const r = await 合成联系人(prisma, 留, 外, 乙);
     expect(r).toMatchObject({ ok: false, error: expect.stringContaining(挂靠联系人不能合成) });
-    expect(挂靠联系人不能合成).toBe("挂靠过来的联系人请到他所属的客户里合成");
+    expect(挂靠联系人不能合成).toBe("关联过来的联系人请到他所属的客户里合成");
     expect(只有一位联系人不能合成).toBe("这位客户只有一位自己的联系人，没有可合成的");
   });
 
