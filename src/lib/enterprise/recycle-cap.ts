@@ -7,7 +7,8 @@
  *   超时 = 超时未跟进自动转走（每项目每次）+ 按节点超时收回进公海（每项目每次），记原负责人
  *   沉睡 = 三态沉睡期满自动进客户公海（每客户每次），记原负责人
  * 撤销扣回：按 对象key 删事件。手动放公海、改分、离职交接、转让不记。
- * 周期三选一（默认自然月，北京月初起算）：month / rolling30 / all；系统管理员可提前解除（只在解除那刻之后的次数才算）。
+ * 按自然月数（北京月初起算、每月归零，跨月不补次数）；某个自然月里任一格数满 = 暂停，一直停到有人手动确认恢复，不自动恢复（Even E-928）。
+ * 谁能确认恢复：被暂停者的直属上级；没有直属上级或上级已停用 / 离职 = 系统管理员兜底；市场管理不能。恢复后从恢复那一刻起当月重新数。
  */
 import { getSetting, setSetting } from "@/lib/settings";
 import { prisma } from "@/lib/prisma";
@@ -15,14 +16,13 @@ import { 查完再写 } from "@/lib/check-then-write";
 import { invalidateSettingsCache } from "@/lib/settings";
 import { beijingWallClock } from "@/lib/business-clock";
 import { notify } from "./notify";
+import { 直属上级of, 是系统管理员of, type 组织 } from "./org-core";
 
 export type 回收种 = "超时" | "沉睡";
-export type 统计周期 = "month" | "rolling30" | "all";
 export type 回收上限设置 = {
   超时: number | null;
   沉睡: number | null;
-  周期: 统计周期;
-  /** 暂停期间本人能不能自己去公海领（第 2 题，默认能） */
+  /** 暂停期间本人能不能自己去公海领（Even 选 B：默认不能） */
   能自领公海: boolean;
   /** 设置里首次存了上限的时刻（ISO）；之前的回收不算 */
   启用于: string | null;
@@ -32,18 +32,17 @@ export type 回收事件 = { userId: string; 种: 回收种; 对象: string; at:
 export const 回收上限key = "enterprise.recycle_cap";
 export const 回收事件key = "enterprise.recycle_cap.events";
 export const 回收解除key = "enterprise.recycle_cap.released";
-const 事件保留天 = 400;
+const 事件保留天 = 800; // 满了不自动恢复，暂停由事件现算，事件不能太早删
 const 日 = 24 * 3600 * 1000;
 
-export const 默认回收上限: 回收上限设置 = { 超时: null, 沉睡: null, 周期: "month", 能自领公海: true, 启用于: null };
+export const 默认回收上限: 回收上限设置 = { 超时: null, 沉睡: null, 能自领公海: false, 启用于: null };
 
 const 认次数 = (v: unknown): number | null => (typeof v === "number" && Number.isInteger(v) && v >= 1 && v <= 999 ? v : null);
 
 export function 认回收上限(v: unknown): 回收上限设置 {
   const o = v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : {};
-  const 周期 = o.周期 === "rolling30" || o.周期 === "all" ? o.周期 : "month";
   const 启用于 = typeof o.启用于 === "string" && !Number.isNaN(Date.parse(o.启用于)) ? o.启用于 : null;
-  return { 超时: 认次数(o.超时), 沉睡: 认次数(o.沉睡), 周期, 能自领公海: o.能自领公海 !== false, 启用于 };
+  return { 超时: 认次数(o.超时), 沉睡: 认次数(o.沉睡), 能自领公海: o.能自领公海 === true, 启用于 };
 }
 
 export async function 读回收上限(): Promise<回收上限设置> {
@@ -51,12 +50,12 @@ export async function 读回收上限(): Promise<回收上限设置> {
 }
 
 /** 存设置（系统管理员；调用方查权限）。首次存了任一格次数时记启用时刻，之后不动（改上限不翻旧账也不重置起点） */
-export async function 存回收上限(新: Pick<回收上限设置, "超时" | "沉睡" | "周期" | "能自领公海">, 现在: Date = new Date()): Promise<回收上限设置> {
+export async function 存回收上限(新: Pick<回收上限设置, "超时" | "沉睡" | "能自领公海">, 现在: Date = new Date()): Promise<回收上限设置> {
   const 旧 = await 读回收上限();
   const 有上限 = 认次数(新.超时) !== null || 认次数(新.沉睡) !== null;
   const 出: 回收上限设置 = {
-    超时: 认次数(新.超时), 沉睡: 认次数(新.沉睡), 周期: 新.周期 === "rolling30" || 新.周期 === "all" ? 新.周期 : "month",
-    能自领公海: 新.能自领公海 !== false,
+    超时: 认次数(新.超时), 沉睡: 认次数(新.沉睡),
+    能自领公海: 新.能自领公海 === true,
     启用于: 旧.启用于 ?? (有上限 ? 现在.toISOString() : null),
   };
   await setSetting(回收上限key, 出);
@@ -73,19 +72,23 @@ async function 读解除(): Promise<Record<string, string>> {
   return v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, string>) : {};
 }
 
-/** 这个周期从什么时刻开始数（北京自然月：当月 1 日 0 点） */
-export function 周期起点(周期: 统计周期, 现在: Date): Date {
-  if (周期 === "all") return new Date(0);
-  if (周期 === "rolling30") return new Date(现在.getTime() - 30 * 日);
+/** 北京自然月：当月 1 日 0 点 */
+export function 月起点(现在: Date): Date {
   const 墙 = beijingWallClock(现在);
   return new Date(Date.UTC(墙.getUTCFullYear(), 墙.getUTCMonth(), 1) - 8 * 3600 * 1000);
 }
+const 月键 = (t: number) => { const 墙 = beijingWallClock(new Date(t)); return 墙.getUTCFullYear() * 12 + 墙.getUTCMonth(); };
 
 export type 回收次数 = { 超时: number; 沉睡: number };
+/** 计次起点：启用时刻、该人最近一次解除时刻，取晚的 */
+const 起点of = (设: 回收上限设置, 解除表: Record<string, string>, userId: string): number =>
+  Math.max(设.启用于 ? Date.parse(设.启用于) : Infinity, 解除表[userId] ? Date.parse(解除表[userId]) : 0);
+
+/** 本月（自然月，且在启用 / 解除之后）数到几次，界面和通知文案用 */
 export function 算次数(设: 回收上限设置, 事件们: readonly 回收事件[], 解除表: Record<string, string>, userId: string, 现在: Date): 回收次数 {
   const 出 = { 超时: 0, 沉睡: 0 };
   if (!设.启用于) return 出;
-  const 起 = Math.max(Date.parse(设.启用于), 周期起点(设.周期, 现在).getTime(), 解除表[userId] ? Date.parse(解除表[userId]) : 0);
+  const 起 = Math.max(起点of(设, 解除表, userId), 月起点(现在).getTime());
   for (const e of 事件们) {
     if (e.userId !== userId) continue;
     const t = Date.parse(e.at);
@@ -96,15 +99,34 @@ export function 算次数(设: 回收上限设置, 事件们: readonly 回收事
 export const 到顶了 = (设: 回收上限设置, n: 回收次数): boolean => (设.超时 !== null && n.超时 >= 设.超时) || (设.沉睡 !== null && n.沉睡 >= 设.沉睡);
 const 差一次 = (设: 回收上限设置, n: 回收次数): boolean => !到顶了(设, n) && ((设.超时 !== null && n.超时 === 设.超时 - 1) || (设.沉睡 !== null && n.沉睡 === 设.沉睡 - 1));
 
-/** 现在谁因为回收次数已满在暂停接收 */
+/**
+ * 暂停判定：启用 / 解除之后，任何一个自然月里任一格数满了就暂停，不因跨月自动恢复（只有解除能恢复）。
+ * 每月各数各的、每月归零；解除后从解除那刻起当月重数
+ */
+export function 已暂停(设: 回收上限设置, 事件们: readonly 回收事件[], 解除表: Record<string, string>, userId: string, 现在: Date): boolean {
+  if (!设.启用于 || (设.超时 === null && 设.沉睡 === null)) return false;
+  const 起 = 起点of(设, 解除表, userId);
+  const 各月 = new Map<number, 回收次数>();
+  for (const e of 事件们) {
+    if (e.userId !== userId) continue;
+    const t = Date.parse(e.at);
+    if (!(t >= 起 && t <= 现在.getTime())) continue;
+    const k = 月键(t);
+    const n = 各月.get(k) ?? { 超时: 0, 沉睡: 0 };
+    n[e.种]++;
+    各月.set(k, n);
+  }
+  return [...各月.values()].some((n) => 到顶了(设, n));
+}
+
+/** 现在谁因为回收次数已满在暂停接收（值 = 本月已被收回次数，可能是 0：上月满了一直停着） */
 export async function 回收暂停们(现在: Date = new Date()): Promise<Map<string, 回收次数>> {
   const 出 = new Map<string, 回收次数>();
   const 设 = await 读回收上限();
   if (!设.启用于 || (设.超时 === null && 设.沉睡 === null)) return 出;
   const [事件们, 解除表] = await Promise.all([读事件(), 读解除()]);
   for (const id of new Set(事件们.map((e) => e.userId))) {
-    const n = 算次数(设, 事件们, 解除表, id, 现在);
-    if (到顶了(设, n)) 出.set(id, n);
+    if (已暂停(设, 事件们, 解除表, id, 现在)) 出.set(id, 算次数(设, 事件们, 解除表, id, 现在));
   }
   return 出;
 }
@@ -122,14 +144,14 @@ export async function 回收暂停问题(userId: string, 现在: Date = new Date
   return 暂停接收话(u?.name);
 }
 
-/** 暂停期间本人能不能自己去公海领（设置开关；没暂停一律能） */
+/** 暂停期间本人能不能自己去公海领（设置开关，默认不能；没暂停一律能） */
 export async function 公海自领问题(userId: string, 现在: Date = new Date()): Promise<string | null> {
   const 设 = await 读回收上限();
   if (设.能自领公海) return null;
-  return (await 回收暂停了(userId, 现在)) ? "你的回收次数已满，暂停接收，暂时不能自己去公海领取" : null;
+  return (await 回收暂停了(userId, 现在)) ? "你的回收次数已满，暂停接收，需直属上级确认恢复后才能自己去公海领取" : null;
 }
 
-/** 系统管理员提前解除：此刻之前的次数不再算 */
+/** 解除（调用方先用 能解除回收暂停 查权限）：此刻之前的次数不再算，从此刻起当月重新数 */
 export async function 解除回收暂停(userId: string, 现在: Date = new Date()): Promise<void> {
   await 查完再写(async (tx) => {
     const 行 = await tx.setting.findUnique({ where: { key: 回收解除key } });
@@ -140,6 +162,14 @@ export async function 解除回收暂停(userId: string, 现在: Date = new Date
   });
   invalidateSettingsCache();
 }
+
+/** 谁能确认恢复：直属上级；没有直属上级（没填 / 已停用 / 离职）才轮到系统管理员；市场管理和其他人都不能 */
+export function 能解除回收暂停(org: 组织, meId: string, userId: string): boolean {
+  const 上 = 直属上级of(org, userId);
+  return 上 ? 上 === meId : 是系统管理员of(org, meId);
+}
+/** 这个人被暂停时该由谁确认恢复：直属上级 id；null = 系统管理员兜底 */
+export const 确认恢复人of = (org: 组织, userId: string): string | null => 直属上级of(org, userId);
 
 /**
  * 记一次被收回（原负责人 userId）。同一对象 key 已记过不重复记。没启用上限（启用于 空）也先记，起点之前的不算。
@@ -160,7 +190,7 @@ export async function 记回收(userId: string, 种: 回收种, 对象: string, 
     });
     if (!新) return;
     invalidateSettingsCache();
-    await 通知本次(userId, 现在);
+    await 通知本次(userId, 种, 现在);
   } catch (e) {
     console.warn("[回收次数] 没记上：", e instanceof Error ? e.message : e);
   }
@@ -184,25 +214,43 @@ export async function 撤回收(对象前缀: string): Promise<void> {
   }
 }
 
-async function 通知本次(userId: string, 现在: Date): Promise<void> {
+/** 「确认恢复」链接：系统管理员落到「组织架构」，其他人（直属上级）落到「线索配额」栏，都带 ?highlight= 高亮那一行 */
+export const 恢复链接 = (userId: string, 收件人是系统管理员: boolean) => `/settings?tab=${收件人是系统管理员 ? "org" : "quota"}&highlight=${encodeURIComponent(userId)}`;
+
+async function 通知本次(userId: string, 种: 回收种, 现在: Date): Promise<void> {
   const 设 = await 读回收上限();
   if (!设.启用于) return;
   const [事件们, 解除表] = await Promise.all([读事件(), 读解除()]);
   const n = 算次数(设, 事件们, 解除表, userId, 现在);
-  const 轮 = `${设.周期}-${现在.toISOString().slice(0, 7)}`;
-  if (差一次(设, n)) {
-    await notify([userId], { kind: "回收次数", title: "再被系统收回 1 次，你的回收次数就满了，满了会暂停接收新的分配和转让", link: "/", key: `recap-near:${userId}:${轮}:${n.超时}-${n.沉睡}` });
+  // 去重键用本人这一轮的实际起点（启用时刻、北京月初、解除时刻取最晚）+ 种类；只在这一种刚好数到时发，满后再被收不重发
+  const 轮 = `${Math.max(起点of(设, 解除表, userId), 月起点(现在).getTime())}:${种}`;
+  const 上限 = 种 === "超时" ? 设.超时 : 设.沉睡;
+  if (上限 === null) return;
+  if (n[种] === 上限 - 1 && 差一次(设, n)) {
+    await notify([userId], { kind: "回收次数", title: "再被系统收回 1 次，你的回收次数就满了，满了会暂停接收新的分配和转让", link: "/", key: `recap-near:${userId}:${轮}` });
     return;
   }
-  if (!到顶了(设, n)) return;
+  if (n[种] !== 上限 || !到顶了(设, n)) return;
   const { 读组织 } = await import("./org");
-  const { 直属上级of } = await import("./org-core");
   const { 系统管理员们 } = await import("./tri-state-people");
   const org = await 读组织();
   const 名 = (await prisma.user.findUnique({ where: { id: userId }, select: { name: true } }))?.name ?? "同事";
-  await notify([userId, 直属上级of(org, userId), ...系统管理员们(org)], {
-    kind: "回收次数", title: `${名}被系统收回的次数已满，暂停接收新的分配和转让`,
-    body: 设.周期 === "all" ? "不会自动恢复，请系统管理员在设置里解除" : "下个统计周期自动恢复，系统管理员也可以在设置里提前解除", link: "/",
-    key: `recap-full:${userId}:${轮}:${n.超时}-${n.沉睡}`,
-  });
+  const 上 = 确认恢复人of(org, userId);
+  const key = `recap-full:${userId}:${轮}`;
+  // 本人：只告知；直属上级（没有就系统管理员）：带「确认恢复」链接，不会自动恢复
+  await notify([userId], { kind: "回收次数", title: "你被系统收回的次数已满，暂停接收新的分配和转让", body: `需${上 ? "直属上级" : "系统管理员"}确认后才能恢复`, link: "/", key });
+  const 确认的人 = 上 ? [上] : 系统管理员们(org).filter((id) => id !== userId);
+  for (const id of 确认的人) {
+    await notify([id], { kind: "回收次数", title: `${名}被系统收回的次数已满，暂停接收新的分配和转让`, body: "不会自动恢复，请确认恢复", link: 恢复链接(userId, 是系统管理员of(org, id)), key: `${key}:confirm` });
+  }
+  if (上) await notify(系统管理员们(org).filter((id) => id !== 上 && id !== userId), { kind: "回收次数", title: `${名}被系统收回的次数已满，已暂停接收（由其直属上级确认恢复）`, link: "/", key: `${key}:fyi` });
+}
+
+export type 回收暂停提示 = { 次数: number; 由: "直属上级" | "系统管理员" };
+/** 首页顶部提示（只给被暂停本人）；没暂停 = null */
+export async function 我的回收暂停(userId: string, 现在: Date = new Date()): Promise<回收暂停提示 | null> {
+  const 停 = (await 回收暂停们(现在)).get(userId);
+  if (!停) return null;
+  const org = await (await import("./org")).读组织();
+  return { 次数: 停.超时 + 停.沉睡, 由: 确认恢复人of(org, userId) ? "直属上级" : "系统管理员" };
 }

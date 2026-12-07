@@ -19,7 +19,7 @@ import { 父关着打不开 } from "@/lib/enterprise/switch-table";
 import { 字段, 字段名们, 字段级别of, 推荐字段配置, 教练字段级别, type 字段配置, type 字段名 } from "@/lib/enterprise/field-perm-table";
 import { 设置项, 设置项们, 谁能改, type 改权限配置, type 能改的人, type 设置项名 } from "@/lib/enterprise/edit-perm-table";
 import { 建部门, 改部门, 删部门, 设成员, 设规则, 设字段权限, 设改权限, 设只看某人, 设回收站副手, 设可标已开票, 设无主线索复核人, type 成员改动 } from "./org-actions";
-import { 设不设配额, type 分配情况 } from "../leads/assign-actions";
+import { 设不设配额, type 分配情况, type 回收上限块 } from "../leads/assign-actions";
 import LeadAssignCard from "./LeadAssignCard";
 import LineDeptCard from "./LineDeptCard";
 import OrgSyncCard from "./OrgSyncCard";
@@ -47,6 +47,8 @@ export type 组织架构 = {
   改权限: 改权限配置;
   /** 「线索分配」那一屏：规则关着、或者这个人什么都看不到 = null */
   线索分配: 分配情况 | null;
+  /** 回收次数上限设置块（E-926）：null = 不摆 */
+  回收上限?: 回收上限块 | null;
   /** 规则「线索分配和配额」里的「不设配额（人人参与、不限额）」开着没（10-30）；规则关着 = null */
   线索不设配额?: boolean | null;
   /** 「超时未跟进自动转」旁的「历史数据起算日期」和生效时刻（E-572） */
@@ -322,7 +324,7 @@ export default function OrgTab({ value }: { value: 组织架构 }) {
         </div>
       </Card>
 
-      {value.线索分配 && <LeadAssignCard rows={value.线索分配} 不限额={不设配额} />}
+      {value.线索分配 && <LeadAssignCard rows={value.线索分配} 不限额={不设配额} 回收上限={value.回收上限 ?? null} />}
       {value.线索分配 && <LineDeptCard 部门={value.部门} 部门选项={部门选项} 成员={value.成员} />}
 
       {能改 && <OrgSyncCard />}

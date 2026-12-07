@@ -2,10 +2,10 @@
 
 import { useSettingsNote } from "./InlineNote";
 import { 空值符 } from "@/lib/empty-value";
-import { useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
-import { Button, Card, InputNumber, Segmented, Tag } from "antd";
-import { 设配额, 设自动分配参与, type 分配情况 } from "../leads/assign-actions";
+import { useEffect, useRef, useState, useTransition } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { Button, Card, InputNumber, Popconfirm, Segmented, Switch, Tag } from "antd";
+import { 设配额, 设自动分配参与, 存回收上限设置, 解除回收暂停动作, type 分配情况, type 回收上限块 } from "../leads/assign-actions";
 // lead-assign 那边连着库，这里只拿类型
 import type { 参与状态 } from "@/lib/enterprise/lead-assign";
 import { 动作出错话 } from "@/lib/stale-deploy";
@@ -27,8 +27,10 @@ const 轮到格 = (x: 分配情况[number]["轮到"]) => (!x ? 空值符 : x ===
  * - 前面约几条（11-18 客户定第 2 题 A，assign-eta.ts）：按自动分配挑人规则估的「再分几条轮到他」；分配线索的人、总管理看全部，
  *   销售管理只看本组，别的行、不参加自动分配的人写「—」；系统里还没有分配记录写「暂无法估算」。
  */
-export default function LeadAssignCard({ rows, 不限额 = false, 只拨暂停 = false }: {
+export default function LeadAssignCard({ rows, 不限额 = false, 只拨暂停 = false, 回收上限 = null }: {
   rows: 分配情况;
+  /** 回收次数上限设置块（E-926）：系统管理员可改、市场管理只读；null = 不摆（销售管理的「线索配额」栏不摆） */
+  回收上限?: 回收上限块 | null;
   不限额?: boolean;
   /** 市场管理那一栏「线索分配」（客户 11-21 选 A）：只能暂停 / 允许，右上角写明禁止只有系统管理员能改 */
   只拨暂停?: boolean;
@@ -44,6 +46,13 @@ export default function LeadAssignCard({ rows, 不限额 = false, 只拨暂停 =
   // 存好到新数据回来之前整张表都别动：这时候页面上还是旧数
   const [刷新中, 开始刷新] = useTransition();
   const 能改参与 = rows.some((r) => r.能改参与);
+  // 通知里的「确认恢复」链到这里并高亮那一行（?highlight=<userId>），不另做弹框页
+  const 高亮 = useSearchParams().get("highlight");
+  const 高亮行 = useRef<HTMLTableRowElement | null>(null);
+  useEffect(() => { 高亮行.current?.scrollIntoView?.({ block: "center" }); }, [高亮]);
+  // 回收次数上限设置块的草稿
+  const [上限草稿, set上限草稿] = useState<{ 超时: number | null; 沉睡: number | null; 能自领公海: boolean } | null>(null);
+  const 上限值 = 上限草稿 ?? (回收上限 ? { 超时: 回收上限.超时, 沉睡: 回收上限.沉睡, 能自领公海: 回收上限.能自领公海 } : null);
 
   const 清 = (id: string) => {
     set草稿(({ [id]: _, ...别的 }) => 别的);
@@ -74,12 +83,41 @@ export default function LeadAssignCard({ rows, 不限额 = false, 只拨暂停 =
     void 跑(r.userId, () => 设配额(r.userId, v), v === null ? `${r.name} 的配额清空了，不再参与自动分配` : `${r.name} 的配额改成每月 ${v} 条`);
   };
 
+  const 存上限 = () => {
+    if (!上限草稿 || 忙 || 刷新中) return;
+    void 跑("__cap", () => 存回收上限设置(上限草稿), "回收次数上限存好了");
+    set上限草稿(null);
+  };
+
   return (
     <Card id="lead-assign" title="线索分配" data-testid="org-lead-assign" data-set-find="配额">
       {/* 11-21 r30：这句原放在卡片头右侧 extra，390 宽把标题挤成「线.」→ 挪进正文第一行 */}
       {只拨暂停 ? <p className="muted" data-testid="org-lead-pause-only">你能暂停 / 恢复；「禁止」只有系统管理员能改</p>
         : !能改参与 && <p className="muted">参与状态只有系统管理员能改（市场管理能暂停 / 恢复）</p>}
       {提示条}
+      {回收上限 && 上限值 && (
+        <div className="org-recycle-cap" data-testid="org-recycle-cap">
+          <p className="muted org-recycle-cap-note">
+            回收次数上限（按自然月数、每月归零）：被系统收回（超时转走 / 沉睡进公海）的次数满了就暂停接收新客户和分配，不会自动恢复，由他的直属上级确认恢复（没有直属上级时系统管理员确认）。留空 = 不限。
+          </p>
+          <span className="org-recycle-cap-row">
+            <span>超时转走每月</span>
+            <InputNumber size="small" min={1} max={999} precision={0} placeholder="不限" className="org-recycle-cap-num" aria-label="超时转走每月上限" disabled={!回收上限.能改}
+              value={上限值.超时} onChange={(v) => set上限草稿({ ...上限值, 超时: typeof v === "number" ? v : null })} data-testid="org-recycle-cap-overdue" />
+            <span>次</span>
+            <span>沉睡进公海每月</span>
+            <InputNumber size="small" min={1} max={999} precision={0} placeholder="不限" className="org-recycle-cap-num" aria-label="沉睡进公海每月上限" disabled={!回收上限.能改}
+              value={上限值.沉睡} onChange={(v) => set上限草稿({ ...上限值, 沉睡: typeof v === "number" ? v : null })} data-testid="org-recycle-cap-sleep" />
+            <span>次</span>
+            <span>暂停期间可自己去公海领</span>
+            <Switch size="small" aria-label="暂停期间可自己去公海领" disabled={!回收上限.能改} checked={上限值.能自领公海}
+              onChange={(v) => set上限草稿({ ...上限值, 能自领公海: v })} data-testid="org-recycle-cap-self-claim" />
+            {回收上限.能改
+              ? <Button size="small" type="primary" disabled={!上限草稿 || 忙 !== null || 刷新中} onClick={存上限} data-testid="org-recycle-cap-save">保存</Button>
+              : <span className="muted" data-testid="org-recycle-cap-readonly">只有系统管理员能改</span>}
+          </span>
+        </div>
+      )}
       {不限额 ? (
         <p className="muted" data-testid="org-lead-no-quota-note">
           现在是「不设配额」：自动分配在 线索 页点「自动分配」，挑参与的人里本月已分最少的，一样多先给最早进分配池的；配额不起作用，手动分也不查满额。
@@ -112,7 +150,9 @@ export default function LeadAssignCard({ rows, 不限额 = false, 只拨暂停 =
             {rows.map((r) => {
               const 满 = !不限额 && r.配额 !== null && r.已分 >= r.配额;
               return (
-                <tr key={r.userId} data-testid={`org-lead-assign-${r.userId}`}>
+                <tr key={r.userId} data-testid={`org-lead-assign-${r.userId}`} ref={r.userId === 高亮 ? 高亮行 : undefined}
+                  className={r.userId === 高亮 ? "org-lead-assign-highlight" : undefined}
+                  data-highlight={r.userId === 高亮 ? "1" : undefined}>
                   <th scope="row"><span className="org-lead-assign-name" title={r.name}>{r.name}</span></th>
                   <td>{r.line ?? "两边都做"}</td>
                   <td>
@@ -172,6 +212,20 @@ export default function LeadAssignCard({ rows, 不限额 = false, 只拨暂停 =
                         </span>
                       );
                     })()}
+                    {r.回收暂停 && (
+                      <span className="org-recycle-paused-row">
+                        <Tag color="error" className="org-recycle-tag" data-testid={`org-lead-recycle-paused-${r.userId}`}
+                          title={`本月被系统收回：超时 ${r.回收暂停.本月次数.超时} 次、沉睡 ${r.回收暂停.本月次数.沉睡} 次`}>暂停（回收次数已满）</Tag>
+                        {r.回收暂停.能确认恢复 ? (
+                          <Popconfirm title={`确认恢复「${r.name}」？`} description="恢复后本月从现在起重新计数" okText="确认恢复" cancelText="取消"
+                            disabled={忙 !== null || 刷新中} onConfirm={() => 跑(r.userId, () => 解除回收暂停动作(r.userId), `${r.name} 已恢复，本月从现在起重新计数`)}>
+                            <Button size="small" type="link" disabled={忙 !== null || 刷新中} data-testid={`org-lead-recycle-resume-${r.userId}`}>确认恢复</Button>
+                          </Popconfirm>
+                        ) : (
+                          <span className="muted" data-testid={`org-lead-recycle-wait-${r.userId}`}>等{r.回收暂停.由}确认</span>
+                        )}
+                      </span>
+                    )}
                     {!不限额 && r.参与 && r.配额 === null && (
                       <span className="muted" style={{ marginInlineStart: 8 }} data-testid={`org-lead-noquota-${r.userId}`}>没填配额，不参与自动分配</span>
                     )}

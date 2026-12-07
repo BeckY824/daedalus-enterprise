@@ -29,7 +29,7 @@ import OrgTab, { type 组织架构 } from "./OrgTab";
 import RecycleTab, { type 客户回收设置 } from "./RecycleTab";
 import SwitchesTab from "./SwitchesTab";
 import LeadAssignCard from "./LeadAssignCard";
-import type { 分配情况 } from "../leads/assign-actions";
+import type { 分配情况, 回收上限块 } from "../leads/assign-actions";
 import { 我能做什么, type 设置身份 } from "@/lib/enterprise/settings-scope";
 import { PermTab, RulesTab } from "./IdentityTabs";
 import HolidayCard from "./HolidayCard";
@@ -222,7 +222,7 @@ export default function SettingsView({
   /** 不是系统管理员、手下有能设配额的人（PR10b ③）：单给一栏「线索配额」；null = 不摆（系统管理员在组织架构里设） */
   线索配额?: { 行: 分配情况; 不限额: boolean } | null;
   /** 市场管理（客户 11-21 选 A）：单给一栏「线索分配」，只能暂停 / 允许销售参与自动分配；null = 不摆（系统管理员在组织架构里改） */
-  线索分配栏?: { 行: 分配情况; 不限额: boolean } | null;
+  线索分配栏?: { 行: 分配情况; 不限额: boolean; 回收上限?: 回收上限块 | null } | null;
   /** 我的业务角色（「我能做什么」按它列） */
   我的角色?: string[];
   /** 是条线总管理（总管理设了业务线） */
@@ -267,7 +267,7 @@ export default function SettingsView({
     ...(企业版 ? [{ key: "perm", label: "我能做什么", children: <PermTab 身份名={身份名} 项们={我能做什么(我的角色, 身份, 条线)} /> }] : []),
     ...(企业版 && 只个人 ? [{ key: "rules", label: "全公司规则", children: <><RulesTab /><HolidayCard /></> }] : []),
     ...(线索配额 ? [{ key: "quota", label: "线索配额", children: <LeadAssignCard rows={线索配额.行} 不限额={线索配额.不限额} /> }] : []),
-    ...(线索分配栏 ? [{ key: "assign", label: "线索分配", children: <LeadAssignCard rows={线索分配栏.行} 不限额={线索分配栏.不限额} 只拨暂停 /> }] : []),
+    ...(线索分配栏 ? [{ key: "assign", label: "线索分配", children: <LeadAssignCard rows={线索分配栏.行} 不限额={线索分配栏.不限额} 回收上限={线索分配栏.回收上限} 只拨暂停 /> }] : []),
     ...(客户回收 ? [{ key: "recycle", label: "客户回收", children: <RecycleTab value={客户回收} /> }] : []),
     ...(导入记录 ? [{ key: "imports", label: "导入记录", children: <ImportsTab /> }] : []),
     ...(企业版导入 ? [{ key: "enterprise", label: "企业版导入", children: <EnterpriseImportTab /> }] : []),
@@ -322,7 +322,9 @@ export default function SettingsView({
    * （2026-09-28 用户截图：「桌面端」发灰、正文是个人资料）。
    * 左边亮哪项、正文画哪栏、读屏的 aria 指向，三处都只认这一个值。
    */
-  const 当前 = 目录.some((x) => x.key === tab) ? tab : 目录[0].key;
+  // 回收次数「确认恢复」通知链到 ?tab=quota：市场管理那一边这一栏叫「线索分配」（assign），落到那里
+  const 要的栏 = tab === "quota" && !目录.some((x) => x.key === "quota") && 目录.some((x) => x.key === "assign") ? "assign" : tab;
+  const 当前 = 目录.some((x) => x.key === 要的栏) ? 要的栏 : 目录[0].key;
   /*
     换一栏从正文顶上看起，不停在上一栏滚到的位置：浮层两栏归零正文自己的滚动，整页 / 窄屏把窗口（整层）滚回正文顶（11-19 点检：
     整页滚到 1796 再换栏，窗口还停在 1796，「业务配置」直接落在底下保存按钮那里）。进页第一下不动窗口。

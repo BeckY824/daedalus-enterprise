@@ -48,8 +48,12 @@ export async function 读线部门(): Promise<线部门> {
   return 规整线部门(await getSetting<unknown>(线部门key));
 }
 /** 每人参与状态（暂停 / 禁止的才在表里）；老格式 string[] 读成禁止，存坏了当人人允许 */
+/** P-转-44 手拨的那一份（不含回收暂停）：成员行的「参与状态」、拨动控件只认它 */
+export async function 手拨参与状态表() {
+  return 认参与状态(await getSetting<unknown>(自动分配不参与key));
+}
 export async function 参与状态表() {
-  const 表 = 认参与状态(await getSetting<unknown>(自动分配不参与key));
+  const 表 = await 手拨参与状态表();
   // E-926：回收次数已满的人在这里读成「暂停」（只读合并，不写回 P-转-44 手拨的那份），自动分配挑人、指定下拉都跟着跳过
   for (const id of (await 回收暂停们()).keys()) if (!表[id]) 表[id] = "暂停";
   return 表;

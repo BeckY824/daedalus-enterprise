@@ -7,8 +7,8 @@ import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { setSetting } from "@/lib/settings";
 import {
-  存回收上限, 读回收上限, 记回收, 撤回收, 回收暂停们, 回收暂停了, 回收暂停问题, 公海自领问题, 解除回收暂停, 周期起点, 暂停接收话,
-  回收事件key, type 统计周期,
+  存回收上限, 读回收上限, 记回收, 撤回收, 回收暂停们, 回收暂停了, 回收暂停问题, 公海自领问题, 解除回收暂停, 月起点, 暂停接收话,
+  回收事件key,
 } from "@/lib/enterprise/recycle-cap";
 import { 参与状态表 } from "@/lib/enterprise/assign-eta";
 import { 自动分配不参与key } from "@/lib/enterprise/lead-assign";
@@ -21,7 +21,7 @@ const 北京月初 = (t: Date) => { const w = new Date(t.getTime() + 8 * 3600 * 
 async function 建人(名: string) {
   return (await prisma.user.create({ data: { email: `${名}-${Math.random().toString(36).slice(2)}@x.test`, name: 名, password: "x", role: "SALES" } })).id;
 }
-const 设 = (超时: number | null, 沉睡: number | null, 周期: 统计周期 = "month", 能自领公海 = true, 现在 = 当时(0)) => 存回收上限({ 超时, 沉睡, 周期, 能自领公海 }, 现在);
+const 设 = (超时: number | null, 沉睡: number | null, 能自领公海 = true, 现在 = 当时(0)) => 存回收上限({ 超时, 沉睡, 能自领公海 }, 现在);
 
 beforeEach(async () => { await resetDb(); });
 
@@ -31,17 +31,25 @@ describe("设置", () => {
     expect((await 读回收上限()).启用于).toBeNull();
     await 记回收(a, "超时", "x1", 当时(0));
     expect(await 回收暂停了(a, 当时(0))).toBe(false);
-    const 首 = await 设(null, null, "month", true, 当时(0));
+    const 首 = await 设(null, null, true, 当时(0));
     expect(首.启用于).toBeNull();
-    const 二 = await 设(3, null, "month", true, 当时(1));
+    expect(首.能自领公海).toBe(true);
+    expect((await 读回收上限()).能自领公海).toBe(true);
+    const 二 = await 设(3, null, true, 当时(1));
     expect(二.启用于).toBe(当时(1).toISOString());
-    const 三 = await 设(5, 2, "all", false, 当时(9));
+    const 三 = await 设(5, 2, false, 当时(9));
     expect(三.启用于).toBe(当时(1).toISOString());
-    expect(三.周期).toBe("all");
     expect(三.能自领公海).toBe(false);
   });
+  it("没存过设置：自领公海默认 false（Even 选 B）", async () => {
+    expect((await 读回收上限()).能自领公海).toBe(false);
+    const a = await 建人("甲");
+    await 存回收上限({ 超时: 1, 沉睡: null, 能自领公海: false }, 当时(0));
+    await 记回收(a, "超时", "o1", 当时(1));
+    expect(await 公海自领问题(a, 当时(2))).toContain("回收次数已满");
+  });
   it("次数不是 1–999 整数当不限", async () => {
-    const r = await 存回收上限({ 超时: 0, 沉睡: 1.5 as number, 周期: "month", 能自领公海: true }, 当时(0));
+    const r = await 存回收上限({ 超时: 0, 沉睡: 1.5 as number, 能自领公海: true }, 当时(0));
     expect(r.超时).toBeNull();
     expect(r.沉睡).toBeNull();
   });
@@ -50,14 +58,14 @@ describe("设置", () => {
 describe("计次与暂停", () => {
   it("超时、沉睡两格各数各的，任一格到了就暂停；留空的格不管", async () => {
     const a = await 建人("甲");
-    await 设(2, 1, "all", true, 当时(0));
+    await 设(2, 1, true, 当时(0));
     await 记回收(a, "超时", "o1", 当时(1));
     expect(await 回收暂停了(a, 当时(1))).toBe(false);
     await 记回收(a, "沉睡", "s1", 当时(2));
     expect(await 回收暂停了(a, 当时(2))).toBe(true);
     expect((await 回收暂停们(当时(2))).get(a)).toEqual({ 超时: 1, 沉睡: 1 });
     const b = await 建人("乙");
-    await 设(null, 1, "all", true, 当时(0));
+    await 设(null, 1, true, 当时(0));
     await 记回收(b, "超时", "o2", 当时(1));
     await 记回收(b, "超时", "o3", 当时(1));
     expect(await 回收暂停了(b, 当时(2))).toBe(false);
@@ -65,7 +73,7 @@ describe("计次与暂停", () => {
   it("同一对象不重复记；启用之前的回收不算", async () => {
     const a = await 建人("甲");
     await 记回收(a, "超时", "旧", 当时(-5));
-    await 设(1, null, "all", true, 当时(0));
+    await 设(1, null, true, 当时(0));
     expect(await 回收暂停了(a, 当时(1))).toBe(false);
     await 记回收(a, "超时", "新", 当时(1));
     await 记回收(a, "超时", "新", 当时(1));
@@ -75,34 +83,41 @@ describe("计次与暂停", () => {
   });
   it("撤销扣回：按前缀删，次数回去、暂停解开", async () => {
     const a = await 建人("甲");
-    await 设(1, null, "all", true, 当时(0));
+    await 设(1, null, true, 当时(0));
     await 记回收(a, "超时", "overdue:p1:123", 当时(1));
     expect(await 回收暂停了(a, 当时(1))).toBe(true);
     await 撤回收("overdue:p1:");
     expect(await 回收暂停了(a, 当时(1))).toBe(false);
   });
-  it("三种周期：自然月到下月初自动恢复；滚动 30 天滚出去恢复；一直累计不恢复", async () => {
+  it("按自然月数：月内满了就停；跨月不自动恢复、不补次数；每月各数各的", async () => {
     const a = await 建人("甲");
     const t0 = 当时(0);
-    await 设(1, null, "month", true, 当时(-400));
+    await 设(2, null, true, 当时(-400));
     await 记回收(a, "超时", "m1", t0);
+    expect(await 回收暂停了(a, t0)).toBe(false);
+    await 记回收(a, "超时", "m2", t0);
     expect(await 回收暂停了(a, t0)).toBe(true);
+    expect(月起点(t0).getTime()).toBe(北京月初(t0));
     const 下月 = new Date(北京月初(t0) + 32 * 日); // 一定落在下一个自然月里
-    expect(await 回收暂停了(a, new Date(北京月初(下月)))).toBe(false);
-    expect(周期起点("month", t0).getTime()).toBe(北京月初(t0));
-    await 设(1, null, "rolling30", true, 当时(-400));
-    expect(await 回收暂停了(a, 当时(29))).toBe(true);
-    expect(await 回收暂停了(a, 当时(31))).toBe(false);
-    await 设(1, null, "all", true, 当时(-400));
-    expect(await 回收暂停了(a, 当时(500))).toBe(true);
+    const 下月初 = new Date(北京月初(下月));
+    expect(await 回收暂停了(a, 下月初)).toBe(true); // 不自动恢复
+    expect((await 回收暂停们(下月初)).get(a)).toEqual({ 超时: 0, 沉睡: 0 }); // 本月从 0 数
+    expect(await 回收暂停了(a, new Date(下月初.getTime() + 400 * 日))).toBe(true);
+    // 每月归零：别人上月收回 1 次、本月 1 次，都没到 2 次，不暂停
+    const b = await 建人("乙");
+    await 记回收(b, "超时", "b1", new Date(北京月初(t0) - 日)); // 上月最后一天，在启用之后
+    await 记回收(b, "超时", "b2", t0);
+    expect(await 回收暂停了(b, t0)).toBe(false);
   });
-  it("系统管理员提前解除：解除那刻之前的次数不再算，之后再收回又重新数", async () => {
+  it("确认恢复：解除那刻之前的次数不再算，之后再收回又重新数", async () => {
     const a = await 建人("甲");
-    await 设(1, null, "all", true, 当时(0));
+    await 设(1, null, true, 当时(0));
     await 记回收(a, "超时", "o1", 当时(1));
     expect(await 回收暂停了(a, 当时(2))).toBe(true);
     await 解除回收暂停(a, 当时(3));
     expect(await 回收暂停了(a, 当时(4))).toBe(false);
+    // 恢复后从恢复时刻起重数：同月再收回 1 次才满，不翻解除前的旧账
+    expect((await 回收暂停们(当时(4))).has(a)).toBe(false);
     await 记回收(a, "超时", "o2", 当时(5));
     expect(await 回收暂停了(a, 当时(6))).toBe(true);
   });
@@ -111,7 +126,7 @@ describe("计次与暂停", () => {
 describe("各入口用的闸", () => {
   it("到了：回收暂停问题给提示话；没到 null", async () => {
     const a = await 建人("甲");
-    await 设(1, null, "all", true, 当时(0));
+    await 设(1, null, true, 当时(0));
     expect(await 回收暂停问题(a, 当时(1))).toBeNull();
     await 记回收(a, "超时", "o1", 当时(1));
     expect(await 回收暂停问题(a, 当时(2))).toBe(暂停接收话("甲"));
@@ -121,7 +136,7 @@ describe("各入口用的闸", () => {
     const a = await 建人("甲");
     const b = await 建人("乙");
     await setSetting(自动分配不参与key, { [b]: "禁止" });
-    await 设(1, null, "all", true, new Date(Date.now() - 日));
+    await 设(1, null, true, new Date(Date.now() - 日));
     await 记回收(a, "超时", "o1", new Date());
     await 记回收(b, "超时", "o2", new Date());
     const 表 = await 参与状态表();
@@ -132,10 +147,10 @@ describe("各入口用的闸", () => {
   it("公海自领开关：默认能领；关了且已暂停才挡；没暂停不挡", async () => {
     const a = await 建人("甲");
     const b = await 建人("乙");
-    await 设(1, null, "all", true, 当时(0));
+    await 设(1, null, true, 当时(0));
     await 记回收(a, "超时", "o1", 当时(1));
     expect(await 公海自领问题(a, 当时(2))).toBeNull();
-    await 设(1, null, "all", false, 当时(0));
+    await 设(1, null, false, 当时(0));
     expect(await 公海自领问题(a, 当时(2))).toContain("回收次数已满");
     expect(await 公海自领问题(b, 当时(2))).toBeNull();
   });
