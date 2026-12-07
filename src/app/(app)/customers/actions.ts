@@ -796,7 +796,9 @@ export async function saveCustomer(input: CustomerInput, 接着?: unknown, 入�
       const 点过的ids = 企验号 ? await 全公司查号(tx, "手机号", 企验号.值, 企验号.键) : [];
       const 企号点过 = 点过的ids.length > 0 && 企验号 ? await 撞的都点过否(tx, me.id, 点过的ids, 企验号.值) : false;
       if (phone) {
-        const dup = await 看全部(async () => tx.customer.findFirst({ where: { AND: [await 同号条件(tx, phone, 起), ...(企号点过 ? [{ id: { notIn: 点过的ids } }] : [])] }, select: 撞到的字段 }));
+        // 点过的那几位放行，电话格带同号的别位照拦：多取几条，排掉点过的再取第一个
+        const 同号们 = await 看全部(async () => tx.customer.findMany({ where: await 同号条件(tx, phone, 起), select: 撞到的字段, take: 企号点过 ? 点过的ids.length + 1 : 1 }));
+        const dup = 同号们.find((c) => !企号点过 || !点过的ids.includes(c.id)) ?? null;
         if (dup) return { 撞号: dup } as const;
       } else if (查邮箱) {
         const dup = await 看全部(async () => tx.customer.findFirst({ where: await 同邮箱条件(tx, 交的邮箱), select: 撞到的字段 }));

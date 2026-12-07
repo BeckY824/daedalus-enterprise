@@ -36,6 +36,7 @@ import { 号码脱敏器, 公海脱敏, 公海脱敏文字, 公海文字打码, 
 import { 带币种, 签约金额, 签约币种, 签约合计 } from "@/lib/money-db";
 import { 客户来源线索 } from "@/lib/customer-lead-origin";
 import { 取档案 } from "@/lib/customer-extra-db";
+import { 分段查 } from "@/lib/sql-chunk";
 import { 在推项目条件 } from "@/lib/project/active";
 import { 只读客户, 看全部, 只读话, 组员的客户, 仅创建人看得到的 } from "@/lib/team-scope";
 import { 只读原因of, 只读横幅 } from "@/lib/enterprise/readonly-reason";
@@ -300,7 +301,7 @@ export default async function CustomerDetailPage({
   const 待办计划 = 滤过 ? 滤过.留下 : 全待办计划;
   // 只数挂在还在推的同事项目上的（已结束 / 公海里的不数）：有被藏的才多查一句，没有就不查
   const 隐藏项目ids = 滤过 ? [...new Set(滤过.隐藏.flatMap((p) => (p.projectId ? [p.projectId] : [])))] : [];
-  const 在推的 = 隐藏项目ids.length ? new Set((await 看全部(() => prisma.project.findMany({ where: { id: { in: 隐藏项目ids }, ...在推项目条件 }, select: { id: true } }))).map((x) => x.id)) : new Set<string>();
+  const 在推的 = 隐藏项目ids.length ? new Set((await 分段查(隐藏项目ids, (段) => 看全部(() => prisma.project.findMany({ where: { id: { in: 段 }, ...在推项目条件 }, select: { id: true } })))).map((x) => x.id)) : new Set<string>();
   const 同事待办数 = 滤过 ? 数同事在推项目的计划(滤过.隐藏, 在推的) : 0;
   if (滤过 && 可见项目) {
     const 候选 = 要看的计划 ? customer.plans : [...customer.plans, ...滤过.留下.filter((p) => !customer.plans.some((x) => x.id === p.id))];
