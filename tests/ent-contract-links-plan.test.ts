@@ -1,6 +1,6 @@
 /**
  * 登记签约弹窗的 listContractLinks（审查老口子）：只用项目模式下直接拒；其余模式看不到这位客户拒，
- * 看得到的话同事项目上的计划不返回（同客户页 滤同事项目计划）。销售、销售管理、总管理、系统管理员、看不到客户的销售各走一遍。
+ * 看得到的话三条计划都返回，不按项目过滤（与客户详情页口径一致：详情页只在只用项目模式滤）。销售、销售管理、总管理、系统管理员、看不到客户的销售各走一遍。
  * 时间 = Date.now() 基准 + 偏移，不写死日期。
  */
 import { describe, it, expect, beforeAll, afterAll, beforeEach, vi } from "vitest";
@@ -107,14 +107,13 @@ describe("listContractLinks", () => {
     await expect(以(销售C, () => listContractLinks(甲))).rejects.toThrow("没有找到这位客户");
   });
 
-  it("客户负责人：同事 B 项目上的计划不返回，自己的和没挂项目的照给", async () => {
-    expect(await 主题们(销售A)).toEqual(["A自己项目", "无项目的"]);
+  it("客户负责人（非只用项目模式）：三条计划都返回", async () => {
+    expect(await 主题们(销售A)).toEqual(["A自己项目", "B的项目", "无项目的"]);
   });
 
-  it("销售管理、总管理、系统管理员：看得到客户，同事项目上的计划按他们看得到的项目给，且不含看不到的项目", async () => {
+  it("销售管理、总管理、系统管理员（非只用项目模式）：看得到客户，三条计划都返回", async () => {
     for (const id of [销管, 总管, 管理员]) {
-      const 题 = await 主题们(id);
-      expect(题).toContain("无项目的");
+      expect(await 主题们(id)).toEqual(["A自己项目", "B的项目", "无项目的"]);
     }
   });
 });

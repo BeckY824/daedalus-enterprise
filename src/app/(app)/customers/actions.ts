@@ -64,8 +64,6 @@ import { 有同事在推的客户, 同事在推不能删话 } from "@/lib/enterp
 import { 权限组织, 读组织 } from "@/lib/enterprise/org";
 import { 补潜客培育, 要补潜客培育 } from "@/lib/project/nurture";
 import { 只用项目挡老入口 } from "@/lib/enterprise/project-only";
-import { 滤同事项目计划 } from "@/lib/enterprise/plan-owner-view";
-import { 客户页可见项目ids } from "@/lib/enterprise/customer-follow-feed";
 import { 算市场转客户 } from "@/lib/enterprise/market-transfer";
 import { 算市场建给销售, 新客户项目进线索验证 } from "@/lib/enterprise/market-assign-node";
 import { 交接中的客户 } from "@/lib/enterprise/handover-db";
@@ -1929,20 +1927,17 @@ export async function listContractLinks(customerId: string): Promise<{
   计划: { id: string; subject: string; plannedAt: string }[];
   待办: { id: string; title: string; dueAt: string | null }[];
 }> {
-  const me = await requireUser();
-  // 企业版只用项目：老的签约联动界面已被 只用项目挡老入口 挡住，这个动作同口径直接拒（防直接调用，翻出同事项目上的计划）
+  await requireUser();
+  // 只用项目模式整条拒（老的签约联动界面已被 只用项目挡老入口 挡住，防直接调用）；其余模式只核「看得到的客户」，不按项目过滤——与客户详情页口径一致（详情页只在只用项目模式滤）
   const 老入口 = await 只用项目挡老入口("合同");
   if (老入口) throw new Error(老入口);
   // 调用者得看得到这位客户（走限定层，同客户页）
   if (!(await 看得到的客户([customerId])).has(customerId)) throw new Error("没有找到这位客户");
-  const [商机, 计划原, 待办, 可见项目] = await Promise.all([
+  const [商机, 计划, 待办] = await Promise.all([
     prisma.opportunity.findMany({ where: { customerId, status: "OPEN" }, orderBy: { createdAt: "desc" }, select: { id: true, name: true, amount: true, stage: true, ...带币种.商机 } }),
-    prisma.followPlan.findMany({ where: { customerId, done: false }, orderBy: { plannedAt: "asc" }, select: { id: true, subject: true, plannedAt: true, plannedOn: true, ownerId: true, projectId: true } }),
+    prisma.followPlan.findMany({ where: { customerId, done: false }, orderBy: { plannedAt: "asc" }, select: { id: true, subject: true, plannedAt: true, plannedOn: true } }),
     prisma.task.findMany({ where: { customerId, done: false }, orderBy: { dueAt: { sort: "asc", nulls: "last" } }, select: { id: true, title: true, dueAt: true, dueOn: true } }),
-    客户页可见项目ids(me, customerId),
   ]);
-  // 同客户页：同事项目上、不是本人的计划不给（P-看-12、P-界面-62）；没挂项目的、本人的、可见项目上的照给
-  const 计划 = 滤同事项目计划(计划原, 可见项目, me.id).留下.map(({ ownerId: _o, projectId: _p, ...x }) => x);
   return {
     商机: 商机.map(({ money: _m, ...o }) => ({ ...o, currency: 商机币种({ money: _m }) })),
     计划: 计划.map((x) => ({ ...x, plannedAt: scheduleValue(x.plannedAt, x.plannedOn)! })),
