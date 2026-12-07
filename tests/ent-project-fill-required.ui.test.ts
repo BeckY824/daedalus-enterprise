@@ -324,14 +324,14 @@ describe("完成节点框：所属联系人缺联系方式时说清原因", () =
     const 提示 = page.locator('[data-required="主联系人"] [data-contact-hint]');
     await expect.poll(() => 提示.count()).toBe(1);
     const 字 = (await 提示.innerText()).replace(/\s+/g, " ");
-    expect(字).toContain("所属联系人要至少有一条联系方式（手机、座机或微信）");
+    expect(字).toContain("所属联系人要至少有一条联系方式（比如手机、座机、微信）");
     expect(字).toContain("王小明");
     expect(await 提示.locator("a[data-contact-fix]").getAttribute("href")).toBe("/customers/c1");
     expect(errors).toEqual([]);
     await page.close();
   }, 60_000);
 
-  it("换选一位 / 补上后服务端不再带缺联系方式：这条提示消失", async () => {
+  it("服务端没带缺联系方式：这条提示消失", async () => {
     const { page } = await 开({ 还差: ["主联系人"], 联系人们: 人, p: 缺 });
     await page.locator('[data-required="主联系人"] [data-contact-hint]').waitFor();
     await 选(page, "主联系人", "李四");
@@ -341,6 +341,17 @@ describe("完成节点框：所属联系人缺联系方式时说清原因", () =
     await expect.poll(() => 补上.page.locator('[data-required="主联系人"]').count()).toBe(1);
     expect(await 补上.page.locator("[data-contact-hint]").count()).toBe(0);
     await 补上.page.close();
+  }, 60_000);
+
+  it("联系人没留名字：说「请给这位联系人补一条」，不出「—」", async () => {
+    const { page } = await 开({ 还差: ["主联系人"], 联系人们: [{ id: "k1", name: "", position: null }], p: { contact: { id: "k1", name: "", position: null }, 缺联系方式: { id: "k1", name: null } } });
+    const 提示 = page.locator('[data-required="主联系人"] [data-contact-hint]');
+    await expect.poll(() => 提示.count()).toBe(1);
+    const 字 = (await 提示.innerText()).replace(/\s+/g, " ");
+    expect(字).toContain("请给这位联系人补一条");
+    expect(字).not.toContain("—");
+    expect(await 提示.locator(".proj-fill-contact-name").count()).toBe(0);
+    await page.close();
   }, 60_000);
 
   it("没有联系人：原提示不变", async () => {

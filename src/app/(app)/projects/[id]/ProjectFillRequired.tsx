@@ -335,9 +335,10 @@ export function ProjectFillRequired({ p, 联系人们, 能就地改, 改不了�
                 {带出单号 && k === "物流单号" && !存上了 && <div style={灰字} data-brought-out="">物流状态选了「运输中」，物流单号要一起填上才存得了</div>}
                 {k === "主联系人" && !存上了 && p.必填?.缺联系方式 && 值(项) === p.必填.缺联系方式.id && (
                   <div style={灰字} data-contact-hint="">
-                    {缺联系方式前半}，请给{" "}
-                    <span className="proj-fill-contact-name" title={空显(p.必填.缺联系方式.name)}>{空显(p.必填.缺联系方式.name)}</span>
-                    {" "}补一条
+                    {缺联系方式前半}，
+                    {p.必填.缺联系方式.name?.trim() ? (
+                      <>请给{" "}<span className="proj-fill-contact-name" title={p.必填.缺联系方式.name}>{p.必填.缺联系方式.name}</span>{" "}补一条</>
+                    ) : "请给这位联系人补一条"}
                     {p.customer && (p.客户入口 ?? "详情") === "详情" && <>{"，"}<Link href={`/customers/${p.customer.id}`} data-contact-fix="">去客户页补联系方式<LinkPending /></Link></>}
                   </div>
                 )}

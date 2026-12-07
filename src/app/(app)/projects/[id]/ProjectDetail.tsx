@@ -1407,13 +1407,17 @@ export default function ProjectDetail({
             ))}
           </div>
           <div className="proj-miss-help">
-            {[
+            {([
               判有效数 > 0 && 节点缺.length > 0 ? `带 • 的 ${判有效数} 项也是判「有效」要的` : "",
               缺需求 && !能去填 ? "需求状态在「项目画像」里选" : "",
-              p.必填?.缺联系方式 && 缺项们.some((x) => x.键 === "主联系人") ? `${缺联系方式前半}，请给 ${空显(p.必填.缺联系方式.name)} 补一条` : "",
+              p.必填?.缺联系方式 && 缺项们.some((x) => x.键 === "主联系人")
+                ? (p.必填.缺联系方式.name?.trim()
+                  ? <>{缺联系方式前半}，请给 <span className="proj-fill-contact-name" title={p.必填.缺联系方式.name}>{p.必填.缺联系方式.name}</span> 补一条</>
+                  : `${缺联系方式前半}，请给这位联系人补一条`)
+                : "",
               能去填 ? "点一项直接去填" : "",
               "「暂无」「-」这类占位不算填了",
-            ].filter(Boolean).join("；")}{显示验证缺 ? 沟通半句 : ""}
+            ] as ReactNode[]).filter(Boolean).map((x, i) => <Fragment key={i}>{i > 0 && "；"}{x}</Fragment>)}{显示验证缺 ? 沟通半句 : ""}
           </div>
         </div>
       )}
