@@ -21,7 +21,7 @@ import { 读组织 } from "@/lib/enterprise/org";
 import { 月份 } from "@/lib/enterprise/lead-assign";
 import { 规则 } from "@/lib/enterprise/rules";
 import { 超时转生效key, 超时转扫一遍, 超时通知种类 } from "@/lib/enterprise/reply-overdue";
-import { 验证时限生效key, 验证时限扫一遍, 验证时限通知种类 } from "@/lib/project/lead-verify-timeout";
+import { 验证时限生效key, 初判计时生效key, 九十拍生效key, 验证时限扫一遍, 验证时限通知种类 } from "@/lib/project/lead-verify-timeout";
 import { 到期时刻 } from "@/lib/enterprise/merge-request";
 import { 发起合并申请 } from "@/lib/enterprise/merge-request";
 import { 待补数们 } from "@/lib/enterprise/invalid-makeup";
@@ -365,6 +365,8 @@ describe("暂停：待确认期间被并走那条新线索的验证时限和超�
       await raw.entMember.create({ data: { userId: 市场.id, bizRole: "marketing_mgr" } });
       await setSetting(超时转生效key, "2026-01-01T00:00:00.000Z");
       await setSetting(验证时限生效key, "2026-01-01T00:00:00.000Z");
+      await setSetting(初判计时生效key, "2026-01-01T00:00:00.000Z");
+      await setSetting(九十拍生效key, "2026-01-01T00:00:00.000Z");
       await setSetting(规则.超时自动转.key, true).catch(() => {});
       invalidateSettingsCache();
       const c = await 客户(乙.id);

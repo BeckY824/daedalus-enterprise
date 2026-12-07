@@ -21,7 +21,7 @@ import { 企业版 } from "@/lib/enterprise/switch";
 import { 读组织 } from "@/lib/enterprise/org";
 import { 初判代判者 } from "@/lib/enterprise/org-core";
 import { 市场复核要读的 } from "@/lib/enterprise/org";
-import { 该发哪拍, 被等们, 代判排除们, 解析代判人, 步起点, 并后起点, 通知键头, type 节拍, type 验证钟步 } from "./lead-verify-creator";
+import { 该发哪拍, 被等们, 代判排除们, 解析代判人, 步起点, 并后起点, 通知键头, 换手时刻们, type 节拍, type 验证钟步 } from "./lead-verify-creator";
 import { 在一轮里, 列项, type 汇总种 } from "@/lib/enterprise/digest-round";
 import { 视图中跳过 } from "@/lib/enterprise/view-as";
 import { 不执行, 超时提醒到期, 超时转出安排, 超时自动转开着, 超时转生效时刻, 超时转生效key } from "@/lib/enterprise/reply-overdue";
@@ -46,22 +46,31 @@ export function 起钟时刻(步: 钟步, v: 验证行): Date | null {
 
 /** 本钟的生效时刻存在这一行（Setting，ISO 时刻；坏了不覆盖，这一遍按现在算） */
 export const 验证时限生效key = "enterprise.lead_verify_timeout.since";
-async function 本钟生效时刻(现在: Date): Promise<Date> {
-  const v = await getSetting<unknown>(验证时限生效key);
+/**
+ * E-1006 两个独立生效记录（照 超时转生效key 写法：第一次运行时写入当时时刻，不写日历日期；坏值不覆盖、按现在算）：
+ *   初判计时 = 销售初判这一步开始计时（起钟早于它的老线索不进初判计时）；
+ *   90 拍代判 = 30/60/90 新节拍和 90 拍代判（起钟早于它的在途行仍按原 60 分钟提醒、再 30 分钟再提醒，不进 90 拍）。
+ * 上线那一刻起，只有之后新进入这一步的才走新规矩，不会一部署就群发。
+ */
+export const 初判计时生效key = "enterprise.lead_verify_timeout.initial_since";
+export const 九十拍生效key = "enterprise.lead_verify_timeout.nudge90_since";
+const 记过坏值 = new Map<string, string>();
+async function 读或记生效时刻(key: string, 现在: Date): Promise<Date> {
+  const v = await getSetting<unknown>(key);
   const t = typeof v === "string" ? new Date(v) : null;
   if (t && !Number.isNaN(t.getTime())) return t;
-  if (v == null) await setSetting(验证时限生效key, 现在.toISOString());
+  if (v == null) await setSetting(key, 现在.toISOString());
   else {
     // 钟一分钟一遍：同一个坏值只报一次（照 reply-overdue 记过坏生效值）
     const 坏 = JSON.stringify(v);
-    if (记过坏本钟值 !== 坏) {
-      记过坏本钟值 = 坏;
-      console.warn(`[验证时限] ${验证时限生效key} 存的值解析不出时刻，不覆盖，先按现在算；请系统管理员改成 ISO 时刻`);
+    if (记过坏值.get(key) !== 坏) {
+      记过坏值.set(key, 坏);
+      console.warn(`[验证时限] ${key} 存的值解析不出时刻，不覆盖，先按现在算；请系统管理员改成 ISO 时刻`);
     }
   }
   return 现在;
 }
-let 记过坏本钟值: string | null = null;
+const 本钟生效时刻 = (现在: Date) => 读或记生效时刻(验证时限生效key, 现在);
 let 记过坏转生效值: string | null = null;
 
 /** 没人可通知时的落定时刻：该提醒的那刻当作提醒已发，照 超时转出安排 往后排（落在不执行时段 = 下个工作日重新计时再 +30 分钟） */
@@ -106,6 +115,8 @@ export async function 验证时限扫一遍(现在: Date = new Date(), 上限: n
       }
     }
     const 生效 = new Date(Math.max((await 本钟生效时刻(现在)).getTime(), 转生效.getTime()));
+    const 初判生效 = new Date(Math.max(生效.getTime(), (await 读或记生效时刻(初判计时生效key, 现在)).getTime()));
+    const 九十生效 = await 读或记生效时刻(九十拍生效key, 现在);
     const 项目条件 = { source: 重复咨询来源, phase: "线索", node: 有效线索节点, result: null, pooledAt: null, awaitAssignAt: null, deletedAt: null };
     const 行们 = await 看全部(() => prisma.entLeadVerify.findMany({
       where: {
@@ -119,12 +130,26 @@ export async function 验证时限扫一遍(现在: Date = new Date(), 上限: n
       take: 上限,
     }));
     // E-1006：销售初判（线索分到销售、销售还没判）也计时：没有验证行，或验证行是「暂未判定」且没在等哪步
+    // 起钟 = 建线索 / 最后一次分配·领取·转派 / 验证行更新里最晚的：这几样任何一样在初判生效之后都可能进来，先放进来，下面按算出的起钟再筛
+    const 近分配 = await 看全部(() => prisma.entLeadAssign.findMany({ where: { createdAt: { gte: 初判生效 }, projectId: { not: null } }, select: { projectId: true }, distinct: ["projectId"], take: 上限 }));
     const 初判们 = await 看全部(() => prisma.project.findMany({
-      where: { ...项目条件, createdAt: { gte: 生效 }, OR: [{ entLeadVerify: null }, { entLeadVerify: { pending: null, verdict: "暂未判定", finalResult: null, verifiedAt: null } }] },
+      where: {
+        ...项目条件,
+        AND: [
+          { OR: [{ entLeadVerify: null }, { entLeadVerify: { pending: null, verdict: "暂未判定", finalResult: null, verifiedAt: null } }] },
+          { OR: [
+            { createdAt: { gte: 初判生效 } },
+            { entLeadVerify: { updatedAt: { gte: 初判生效 } } },
+            { logs: { some: { kind: { in: ["transfer", "pool-claim"] }, at: { gte: 初判生效 } } } },
+            { id: { in: 近分配.map((a) => a.projectId!) } },
+          ] },
+        ],
+      },
       select: { id: true, name: true, ownerId: true, creatorId: true, createdAt: true, customer: 市场复核要读的.customer, entLeadVerify: { select: { updatedAt: true } } },
       orderBy: { createdAt: "desc" },
       take: 上限,
     }));
+    const 换手们 = await 换手时刻们(初判们.map((p) => p.id));
     if (!行们.length && !初判们.length) return 明细;
     return await 在一轮里(async (轮) => {
     const org = await 读组织();
@@ -141,12 +166,14 @@ export async function 验证时限扫一遍(现在: Date = new Date(), 上限: n
       if (步 !== "市场复核" && 步 !== "销售终验" && 步 !== "总管理终判") continue;
       条们.push({ id: v.projectId, name: v.project.name, 步, 原起: 起钟时刻(步, v), p: { ...v.project, 代判人: 初判代判者(v) } });
     }
-    for (const p of 初判们) 条们.push({ id: p.id, name: p.name, 步: "销售初判", 原起: 步起点("销售初判", p.entLeadVerify ? { verifiedAt: null, reviewedAt: null, ackedAt: null, salesAck: null, updatedAt: p.entLeadVerify.updatedAt } : null, p.createdAt), p });
+    for (const p of 初判们) 条们.push({ id: p.id, name: p.name, 步: "销售初判", 原起: 步起点("销售初判", p.entLeadVerify ? { verifiedAt: null, reviewedAt: null, ackedAt: null, salesAck: null, updatedAt: p.entLeadVerify.updatedAt } : null, p.createdAt, 换手们.get(p.id)), p });
     for (const c of 条们) {
       try {
         if (并停.has(c.id) || !c.原起 || c.原起.getTime() < 生效.getTime()) continue;
+        if (c.步 === "销售初判" && c.原起.getTime() < 初判生效.getTime()) continue; // 初判计时生效前就在等的老线索不进初判计时
         const 重起 = 并重起.get(c.id);
         const 起 = 并后起点(c.原起, 重起)!;
+        const 旧节拍 = 起.getTime() < 九十生效.getTime(); // 90 拍生效前就在等的：仍按原 60 分钟提醒，不进 90 拍
         const 头 = 键头(c.id, 起);
         // 已发过的拍：键 头:30 / 头:60 / 头:90（旧键 头:提醒 = 30、头:再… = 60 也认），取最早那条的发出时刻
         const 发过 = await prisma.entNotice.findMany({ where: { kind: 验证时限通知种类, dedupeKey: { startsWith: `${头}:` } }, orderBy: { createdAt: "asc" }, select: { createdAt: true, dedupeKey: true } });
@@ -156,7 +183,7 @@ export async function 验证时限扫一遍(现在: Date = new Date(), 上限: n
           const 拍: 节拍 = k === "30" || k === "提醒" ? "30" : k === "90" ? "90" : "60";
           if (!已发[拍]) 已发[拍] = n.createdAt;
         }
-        const 拍 = 该发哪拍(起, 已发, 现在);
+        const 拍 = 该发哪拍(起, 已发, 现在, 旧节拍);
         if (!拍) continue;
         const 被等 = 被等们(org, c.步, c.p as Parameters<typeof 被等们>[2]);
         const 代判排除 = 代判排除们(org, c.步, c.p as Parameters<typeof 代判排除们>[2]);

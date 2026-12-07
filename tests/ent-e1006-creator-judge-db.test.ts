@@ -12,8 +12,8 @@ import { resetDb } from "./reset";
 import { 销售初判, 市场复核, 销售终验 } from "@/lib/project/lead-verify";
 import { 读组织 } from "@/lib/enterprise/org";
 import { 等我复核的 } from "@/lib/enterprise/market-view-db";
-import { 创建人代判, 我能代判, type 验证钟步 } from "@/lib/project/lead-verify-creator";
-import { 验证时限扫一遍, 验证时限通知种类, 验证时限生效key } from "@/lib/project/lead-verify-timeout";
+import { 创建人代判, 我能代判, 步起点, type 验证钟步 } from "@/lib/project/lead-verify-creator";
+import { 验证时限扫一遍, 验证时限通知种类, 验证时限生效key, 初判计时生效key, 九十拍生效key } from "@/lib/project/lead-verify-timeout";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 超时转生效key } from "@/lib/enterprise/reply-overdue";
 
@@ -66,6 +66,8 @@ describe("E-1006 创建人代判（库级）", () => {
     invalidateSettingsCache();
     await setSetting(超时转生效key, "2000-01-01T00:00:00.000Z");
     await setSetting(验证时限生效key, "2000-01-01T00:00:00.000Z");
+    await setSetting(初判计时生效key, "2000-01-01T00:00:00.000Z");
+    await setSetting(九十拍生效key, "2000-01-01T00:00:00.000Z");
     vi.stubEnv("CRM_ENTERPRISE", "1");
     老板 = await 建人("boss", "ADMIN", "director");
     总管 = await 建人("director", "SALES", "director");
@@ -387,6 +389,40 @@ describe("E-1006 创建人代判（库级）", () => {
       const t2 = await 扫到90(后(100, t90));
       expect(错(await 创建人代判(市员, id, "市场复核", { 有效: true }, t2))).toContain("只有被指定的代判人");
       expect(await 我能代判(市员.id, id, t2)).toBeNull();
+    });
+  });
+
+  describe("P-线索-05 审后必改 B（12-07）：初判起钟取最晚换手", () => {
+    // 线索建于「起」，到「后(120)」才换手（待分配后分到人 / 公海领取 / 转派新负责人）；新负责人刚接手不能被连发 30/60、被代判
+    const 换手法: Record<string, (id: string, 时: Date) => Promise<unknown>> = {
+      "待分配后才分到人（分配记录）": (id, 时) => prisma.entLeadAssign.create({ data: { projectId: id, toUserId: 乙.id, byUserId: 市员.id, month: "2000-03", createdAt: 时 } }),
+      "从公海领取": (id, 时) => prisma.projectNodeLog.create({ data: { projectId: id, userId: 乙.id, at: 时, toPhase: "线索", toNode: "线索验证", kind: "pool-claim", fromOwnerId: null, toOwnerId: 乙.id } }),
+      "转派新负责人": (id, 时) => prisma.projectNodeLog.create({ data: { projectId: id, userId: 销管.id, at: 时, toPhase: "线索", toNode: "线索验证", kind: "transfer", fromOwnerId: 销管.id, toOwnerId: 乙.id } }),
+    };
+    for (const [名, 换] of Object.entries(换手法)) {
+      it(`P-线索-05 ${名}：起钟 = 换手那一刻，建线索那一刻的钟不再算；换手后才走 30 / 60 / 90，90 之前不能代判`, async () => {
+        const id = await 项目();
+        await 换(id, 后(120));
+        expect(await 扫(后(130))).toEqual({ 提醒: 0, 落定: 0, 没落成: 0 }); // 按建的那一刻早该发 30 / 60 了
+        expect(await 收到(乙.id, "线索验证待处理")).toBe(0);
+        expect(await 我能代判(市员.id, id, 后(150))).toBeNull();
+        expect((await 扫(后(149))).提醒).toBe(0);
+        expect((await 扫(后(150))).提醒).toBe(1); // 换手 +30
+        expect((await 扫(后(180))).提醒).toBe(1); // 60
+        expect(错(await 创建人代判(市员, id, "销售初判", { 有效: true }, 后(200)))).toContain("还没到 90 分钟");
+        const t90 = 后(210);
+        expect((await 扫(t90)).提醒).toBe(1); // 90：通知代判人
+        expect(await 我能代判(市员.id, id, t90)).not.toBeNull();
+        expect((await 创建人代判(市员, id, "销售初判", { 有效: true }, t90)).ok).toBe(true);
+      });
+    }
+    it("P-线索-05 步起点：初判取 建线索 / 换手 / 验证行更新 里最晚的；其它步不受换手影响", () => {
+      const v = { verifiedAt: 后(5), reviewedAt: null, ackedAt: null, salesAck: null, updatedAt: 后(50) };
+      expect(步起点("销售初判", null, 后(0), 后(120))).toEqual(后(120));
+      expect(步起点("销售初判", v, 后(0), 后(20))).toEqual(后(50));
+      expect(步起点("销售初判", v, 后(0), null)).toEqual(后(50));
+      expect(步起点("销售初判", null, null, null)).toBeNull();
+      expect(步起点("市场复核", v, 后(0), 后(120))).toEqual(后(5));
     });
   });
 });

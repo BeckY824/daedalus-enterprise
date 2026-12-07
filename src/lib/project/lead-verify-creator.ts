@@ -14,7 +14,7 @@ import { 企业版 } from "@/lib/enterprise/switch";
 import { type 组织 } from "@/lib/enterprise/org";
 import { 市场复核人们, 是系统管理员of, 直属上级of, 离职直属上级 } from "@/lib/enterprise/org-core";
 import { 跨并重新起算时刻们 } from "@/lib/enterprise/project-merge-request";
-import { 不执行, 首条提醒到期, 首条步后 } from "@/lib/enterprise/reply-overdue";
+import { 不执行, 首条提醒到期, 首条步后, 超时提醒到期 } from "@/lib/enterprise/reply-overdue";
 import { notify } from "@/lib/enterprise/notify";
 import { 读市场成员们 } from "@/lib/enterprise/market-db";
 import { 系统 } from "./timeout";
@@ -32,18 +32,50 @@ export const 代判通知种类 = "验证时限";
 
 type 起钟列 = { verifiedAt: Date | null; reviewedAt: Date | null; ackedAt: Date | null; salesAck: string | null; updatedAt?: Date | null };
 
-/** 进入这一步的时刻；销售初判 = 撤回验证后重新等的时刻（验证行 updatedAt），没有验证行 = 线索建出来的时刻；读不出 = null */
-export function 步起点(步: 验证钟步, v: 起钟列 | null, 建于: Date | null): Date | null {
-  if (步 === "销售初判") return v?.updatedAt ?? 建于;
+/**
+ * 进入这一步的时刻；销售初判 = 「建线索、最后一次分配 / 领取 / 转派（换手时刻）、验证行更新（撤回验证后重新等）」里最晚的一个，
+ * 新负责人刚接手不会立刻被催、被代判；读不出 = null
+ */
+export function 步起点(步: 验证钟步, v: 起钟列 | null, 建于: Date | null, 换手于?: Date | null): Date | null {
+  if (步 === "销售初判") {
+    const 们 = [v?.updatedAt, 建于, 换手于].filter((d): d is Date => !!d);
+    return 们.length ? new Date(Math.max(...们.map((d) => d.getTime()))) : null;
+  }
   if (!v) return null;
   if (步 === "市场复核") return v.verifiedAt;
   if (步 === "销售终验") return v.reviewedAt;
   return v.salesAck === "提交异议" ? v.ackedAt : v.verifiedAt;
 }
 
-/** 一遍里这一步该发哪一拍：没发过 30 → 起钟 +30；发过 30 没发 60 → 30 实际发出 +30；发过 60 没发 90 → 60 实际发出 +30。免打扰 / 周末 / 节假日什么都不做 */
-export function 该发哪拍(起: Date, 已发: { 30?: Date | null; 60?: Date | null; 90?: Date | null }, 现在: Date): 节拍 | null {
+/**
+ * 项目最近一次换手（分配 / 公海领取 / 转派 / 待分配到点分到人）的时刻，一批一次查：
+ * 取 ProjectNodeLog（kind transfer / pool-claim）的 at 和 EntLeadAssign 的 createdAt 里最晚的；都没有 = 没这个键。不加列
+ */
+export async function 换手时刻们(ids: string[]): Promise<Map<string, Date>> {
+  const 结: Map<string, Date> = new Map();
+  if (!ids.length) return 结;
+  const 记 = (id: string | null, t: Date) => { if (id && (!结.get(id) || t.getTime() > 结.get(id)!.getTime())) 结.set(id, t); };
+  const [痕们, 分们] = await 看全部(() => Promise.all([
+    prisma.projectNodeLog.findMany({ where: { projectId: { in: ids }, kind: { in: ["transfer", "pool-claim"] } }, select: { projectId: true, at: true } }),
+    prisma.entLeadAssign.findMany({ where: { projectId: { in: ids } }, select: { projectId: true, createdAt: true } }),
+  ]));
+  for (const l of 痕们) 记(l.projectId, l.at);
+  for (const a of 分们) 记(a.projectId, a.createdAt);
+  return 结;
+}
+async function 换手于(id: string): Promise<Date | null> { return (await 换手时刻们([id])).get(id) ?? null; }
+
+/**
+ * 一遍里这一步该发哪一拍：没发过 30 → 起钟 +30；发过 30 没发 60 → 30 实际发出 +30；发过 60 没发 90 → 60 实际发出 +30。免打扰 / 周末 / 节假日什么都不做。
+ * 旧节拍 = 90 拍生效前就在等的行：照原来的 60 分钟提醒、再 30 分钟再提醒，不进 90 拍（上线那一刻不群发）
+ */
+export function 该发哪拍(起: Date, 已发: { 30?: Date | null; 60?: Date | null; 90?: Date | null }, 现在: Date, 旧节拍 = false): 节拍 | null {
   if (不执行(现在)) return null;
+  if (旧节拍) {
+    if (!已发[30]) return 现在.getTime() >= 超时提醒到期(起).getTime() ? "30" : null;
+    if (!已发[60]) return 现在.getTime() >= 首条步后(已发[30]).getTime() ? "60" : null;
+    return null;
+  }
   if (!已发[30]) return 现在.getTime() >= 首条提醒到期(起).getTime() ? "30" : null;
   if (!已发[60]) return 现在.getTime() >= 首条步后(已发[30]).getTime() ? "60" : null;
   if (!已发[90]) return 现在.getTime() >= 首条步后(已发[60]).getTime() ? "90" : null;
@@ -112,7 +144,7 @@ export async function 创建人代判(me: 谁, projectId: string, 步: 验证钟
   const 代 = 解析代判人(org, p.creatorId, 代判排除们(org, 步, p));
   if (!代.人们.includes(me.id)) return 拒("只有被指定的代判人能代判这一步");
   const 建 = await 看全部(() => prisma.project.findUnique({ where: { id: p.id }, select: { createdAt: true } }));
-  const 起 = 步起点(步, v, 建?.createdAt ?? null);
+  const 起 = 步起点(步, v, 建?.createdAt ?? null, 步 === "销售初判" ? await 换手于(p.id) : null);
   if (!(await 九十通知已发(p.id, 起, 现在))) return 拒("还没到 90 分钟，不能代判");
   const 说明 = 字(选.说明, 说明上限);
   const 记 = `${代.称}代判${说明 ? `：${说明}` : ""}`;
@@ -180,7 +212,7 @@ export async function 我能代判(meId: string, projectId: string, 现在: Date
   const 代 = 解析代判人(org, p.creatorId, 代判排除们(org, 步, p));
   if (!代.人们.includes(meId)) return null;
   const 建 = await 看全部(() => prisma.project.findUnique({ where: { id: p.id }, select: { createdAt: true } }));
-  const 起 = 步起点(步, v, 建?.createdAt ?? null);
+  const 起 = 步起点(步, v, 建?.createdAt ?? null, 步 === "销售初判" ? await 换手于(p.id) : null);
   if (!(await 九十通知已发(p.id, 起, 现在))) return null;
   return { 步, 称: 代.称, 选项: 步 === "销售终验" ? ["接受复核"] : ["有效", "无效"] };
 }

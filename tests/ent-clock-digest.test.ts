@@ -24,7 +24,7 @@ import { 飞书推送开关键, 清飞书推送令牌 } from "@/lib/enterprise/f
 import { 指定回复提醒扫一遍 } from "@/lib/enterprise/reply-notice";
 import { 挂起移交作废, 移交预告键 } from "@/lib/enterprise/handover-expire";
 import { 钟上扫库检测 } from "@/lib/enterprise/scan-notice";
-import { 验证时限扫一遍, 验证时限通知种类, 验证时限生效key } from "@/lib/project/lead-verify-timeout";
+import { 验证时限扫一遍, 验证时限通知种类, 验证时限生效key, 初判计时生效key, 九十拍生效key } from "@/lib/project/lead-verify-timeout";
 import { 销售初判 } from "@/lib/project/lead-verify";
 import { 超时转生效key } from "@/lib/enterprise/reply-overdue";
 import { 定时分配扫一遍 } from "@/lib/enterprise/scheduled-assign";
@@ -250,6 +250,8 @@ describe("④ 线索验证时限", () => {
   beforeEach(async () => {
     await setSetting(超时转生效key, "2026-01-01T00:00:00.000Z");
     await setSetting(验证时限生效key, "2026-01-01T00:00:00.000Z");
+    await setSetting(初判计时生效key, "2026-01-01T00:00:00.000Z");
+    await setSetting(九十拍生效key, "2026-01-01T00:00:00.000Z");
   });
   it("被等的市场同一轮 2 条线索提醒：站内 2 条、飞书 1 条；同一分钟重扫不重发", async () => {
     await 建验证("线索甲"); await 建验证("线索乙");

@@ -12,9 +12,10 @@ import { resetDb } from "./reset";
 import { 销售初判, 市场复核, 销售终验, 总管理终判 } from "@/lib/project/lead-verify";
 import { 验证时限扫一遍, 验证时限通知种类, 起钟时刻 } from "@/lib/project/lead-verify-timeout";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
-import { 验证时限生效key } from "@/lib/project/lead-verify-timeout";
+import { 验证时限生效key, 初判计时生效key, 九十拍生效key } from "@/lib/project/lead-verify-timeout";
 import { 超时转生效key } from "@/lib/enterprise/reply-overdue";
 import { 月份 } from "@/lib/enterprise/lead-assign";
+import { 通知键头 } from "@/lib/project/lead-verify-creator";
 
 type 人 = { id: string; role: string };
 // 北京 2026-12-02（周三）10:00 = 02:00Z；每个时刻都按北京写
@@ -50,6 +51,8 @@ describe("重复咨询线索的验证时限", () => {
     // 两个生效时刻都放到用例之前（只认生效后进入这一步的）；要测生效时刻的用例自己改
     await setSetting(超时转生效key, "2026-01-01T00:00:00.000Z");
     await setSetting(验证时限生效key, "2026-01-01T00:00:00.000Z");
+    await setSetting(初判计时生效key, "2026-01-01T00:00:00.000Z");
+    await setSetting(九十拍生效key, "2026-01-01T00:00:00.000Z");
     vi.stubEnv("CRM_ENTERPRISE", "1");
     老板 = await 建人("boss", "ADMIN");
     总管 = await 建人("director", "SALES");
@@ -104,6 +107,8 @@ describe("重复咨询线索的验证时限", () => {
     // 固定注入的钟在 2000 年：生效时刻先放到它之前
     await setSetting(超时转生效key, "2000-01-01T00:00:00.000Z");
     await setSetting(验证时限生效key, "2000-01-01T00:00:00.000Z");
+    await setSetting(初判计时生效key, "2000-01-01T00:00:00.000Z");
+    await setSetting(九十拍生效key, "2000-01-01T00:00:00.000Z");
     invalidateSettingsCache();
     const id = await 项目();
     const 进入 = new Date(Date.UTC(2000, 0, 7, 13, 30)); // 注入的固定周五 21:30（北京）
@@ -226,5 +231,64 @@ describe("重复咨询线索的验证时限", () => {
     await 初判无效于(id, 京("2026-12-02 09:00")).catch(() => {});
     await prisma.entLeadVerify.upsert({ where: { projectId: id }, create: { projectId: id, verdict: "初验无效", pending: "市场复核", verifiedAt: 京("2026-12-02 10:00") }, update: { pending: "市场复核", verifiedAt: 京("2026-12-02 10:00") } });
     expect(await 扫(京("2026-12-02 12:00"))).toEqual({ 提醒: 0, 落定: 0, 没落成: 0 });
+  });
+
+  describe("P-线索-05 审后必改 B（12-07）：上线那一刻不群发（初判计时 / 90 拍各有独立生效记录）", () => {
+    const 通知们 = (id: string) => prisma.entNotice.findMany({ where: { kind: 验证时限通知种类, dedupeKey: { contains: id } }, select: { dedupeKey: true } });
+
+    it("P-线索-05 初判计时生效前就在等的老线索不进初判计时；生效后新建的照常 30 / 60 / 90", async () => {
+      await setSetting(初判计时生效key, 京("2026-12-02 10:30").toISOString());
+      invalidateSettingsCache();
+      const 老 = await 项目({ createdAt: 京("2026-12-02 09:00") });
+      const 新 = await 项目({ createdAt: 京("2026-12-02 11:00") });
+      expect(await 扫(京("2026-12-02 10:50"))).toEqual({ 提醒: 0, 落定: 0, 没落成: 0 });
+      expect((await 扫(京("2026-12-02 11:30"))).提醒).toBe(1); // 新的 30，发给负责人
+      expect((await 扫(京("2026-12-02 12:00"))).提醒).toBe(1); // 60
+      expect((await 扫(京("2026-12-02 13:00"))).提醒).toBeGreaterThanOrEqual(1); // 新的 90 交代判人；老的一直没有
+      expect(await 通知们(老)).toHaveLength(0);
+      expect((await 通知们(新)).length).toBeGreaterThanOrEqual(3);
+    });
+
+    it("P-线索-05 90 拍生效前就在等的在途行：仍按原 60 分钟提醒、再 30 分钟再提醒，部署后不发 90；生效后新进入的照常 30 / 60 / 90", async () => {
+      await setSetting(九十拍生效key, 京("2026-12-02 10:20").toISOString());
+      invalidateSettingsCache();
+      const 老 = await 项目({ name: "老在途" });
+      await 初判无效于(老, 京("2026-12-02 10:00"));
+      const 新 = await 项目({ name: "新进入" });
+      await 初判无效于(新, 京("2026-12-02 11:00"));
+      expect((await 扫(京("2026-12-02 10:30"))).提醒).toBe(0); // 老的按新节拍本该此刻发 30
+      expect((await 扫(京("2026-12-02 11:00"))).提醒).toBe(1); // 老的原 60 分钟提醒
+      expect((await 扫(京("2026-12-02 11:30"))).提醒).toBe(2); // 老的再提醒 + 新的 30
+      expect((await 扫(京("2026-12-02 12:00"))).提醒).toBe(1); // 新的 60；老的没有 90
+      expect((await 扫(京("2026-12-02 12:30"))).提醒).toBeGreaterThanOrEqual(1); // 新的 90
+      expect((await 通知们(老)).map((n) => n.dedupeKey?.split(":").pop()).sort()).toEqual(["30", "60"]);
+      expect((await 通知们(新)).map((n) => n.dedupeKey?.split(":").pop())).toContain("90");
+      expect((await 扫(京("2026-12-03 15:00"))).提醒).toBe(0);
+    });
+
+    it("P-线索-05 已发过旧「再…」提醒的在途行：部署后第一遍扫描不发 90", async () => {
+      await setSetting(九十拍生效key, 京("2026-12-02 12:00").toISOString());
+      invalidateSettingsCache();
+      const id = await 项目();
+      await 初判无效于(id, 京("2026-12-02 09:00"));
+      const 头 = 通知键头(id, (await 状态(id)).verifiedAt!);
+      await prisma.entNotice.createMany({ data: [
+        { userId: 市场.id, kind: 验证时限通知种类, title: "线索验证待处理：重复咨询项", body: "旧", link: "/projects", dedupeKey: `${头}:提醒`, createdAt: 京("2026-12-02 10:00") },
+        { userId: 市场.id, kind: 验证时限通知种类, title: "线索验证待处理：重复咨询项", body: "旧", link: "/projects", dedupeKey: `${头}:再提醒`, createdAt: 京("2026-12-02 10:30") },
+      ] });
+      expect(await 扫(京("2026-12-02 12:30"))).toEqual({ 提醒: 0, 落定: 0, 没落成: 0 });
+      expect(await 扫(京("2026-12-02 15:00"))).toEqual({ 提醒: 0, 落定: 0, 没落成: 0 });
+      expect((await 通知们(id)).some((n) => n.dedupeKey?.endsWith(":90"))).toBe(false);
+    });
+
+    it("P-线索-05 两个生效记录第一次运行时各自写入当时时刻（不写日历日期），坏值不覆盖", async () => {
+      await prisma.setting.deleteMany({ where: { key: { in: [初判计时生效key, 九十拍生效key] } } });
+      invalidateSettingsCache();
+      await 扫(京("2026-12-02 10:00"));
+      expect((await prisma.setting.findUnique({ where: { key: 初判计时生效key } }))?.value).toContain("2026-12-02T02:00:00.000Z");
+      expect((await prisma.setting.findUnique({ where: { key: 九十拍生效key } }))?.value).toContain("2026-12-02T02:00:00.000Z");
+      await 扫(京("2026-12-02 11:00")); // 第二遍不再改
+      expect((await prisma.setting.findUnique({ where: { key: 九十拍生效key } }))?.value).toContain("2026-12-02T02:00:00.000Z");
+    });
   });
 });
