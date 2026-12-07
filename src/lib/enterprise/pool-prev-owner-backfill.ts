@@ -23,8 +23,8 @@ export const 导入窗口容差毫秒 = 60_000;
 
 /**
  * 去掉导入写的（E-462）：导入时顺手写下的 pool-release 留痕不是员工放回，不能当「放回人」。
- * 认法：EntImportRow（entity = customer / opportunity、kind = create）记了每个实体由哪个导入批次创建，
- * 留痕时刻落在创建它的批次 [createdAt - 60 秒, (finishedAt ?? createdAt) + 60 秒] 里的，剔掉。
+ * 认法：EntImportRow（entity = customer / opportunity、kind = create 或 update）记了每个实体被哪个导入批次创建或更新过，
+ * 留痕时刻落在这个批次 [createdAt - 60 秒, (finishedAt ?? createdAt) + 60 秒] 里的，剔掉。
  * 窗口外的（包括同一个实体导入之后员工、管理员的放回、管理员代操作）都留着；不看操作人角色，非销售账号也不在这里排。
  */
 export async function 去掉导入写的<T extends { at: Date }>(
@@ -38,7 +38,7 @@ export async function 去掉导入写的<T extends { at: Date }>(
   const ids = [...new Set(行们.map(实体id))];
   for (const 段 of 分片(ids, 批)) {
     const 导入行 = await db.entImportRow.findMany({
-      where: { entity: 实体, kind: "create", targetId: { in: 段 } },
+      where: { entity: 实体, kind: { in: ["create", "update"] }, targetId: { in: 段 } },
       select: { targetId: true, batch: { select: { createdAt: true, finishedAt: true } } },
     });
     for (const r of 导入行) {

@@ -66,6 +66,9 @@ const 项目列 = async (id: string) => (await prisma.project.findUniqueOrThrow(
 const 客户列 = async (id: string) => (await prisma.customer.findUniqueOrThrow({ where: { id } })).poolPrevOwnerId;
 
 beforeEach(async () => {
+  // E-978 冷却按进公海时刻算：固定「现在」= 种子时刻（11-01）后第 3 天，别随真实时间滑出 90 天
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date(new Date("2026-11-01T10:00:00Z").getTime() + 3 * 86400000));
   await resetDb();
   invalidateSettingsCache();
   忘掉企业版范围();
@@ -79,6 +82,7 @@ beforeEach(async () => {
   忘掉企业版范围();
 });
 afterEach(() => {
+  vi.useRealTimers();
   vi.unstubAllEnvs();
   公海规则.项目能单独领 = false;
   忘掉企业版范围();

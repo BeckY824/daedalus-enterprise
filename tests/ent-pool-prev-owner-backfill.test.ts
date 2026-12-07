@@ -234,8 +234,8 @@ describe("回填 --dry 口径核对：最近一条 to = 占位但 kind 不是 po
 
 describe("E-462 去掉导入写的：导入批次窗口内的 pool-release 不当放回人", () => {
   const 批次 = (起: Date, 止: Date | null) => raw.entImportBatch.create({ data: { source: "excel", status: "done", createdAt: 起, finishedAt: 止 } });
-  const 导入行 = (batchId: string, entity: "customer" | "opportunity", targetId: string) =>
-    raw.entImportRow.create({ data: { batchId, entity, externalId: `ext-${targetId}`, targetId, kind: "create", written: "{}" } });
+  const 导入行 = (batchId: string, entity: "customer" | "opportunity", targetId: string, kind: "create" | "update" = "create") =>
+    raw.entImportRow.create({ data: { batchId, entity, externalId: `ext-${targetId}`, targetId, kind, ...(kind === "update" ? { before: "{}" } : {}), written: "{}" } });
   const 秒 = (d: Date, s: number) => new Date(d.getTime() + s * 1000);
   const 起 = t("14 10:00");
   const 止 = t("14 10:30");
@@ -285,7 +285,7 @@ describe("E-462 去掉导入写的：导入批次窗口内的 pool-release 不�
     expect(应写.get(c2)).toBe(甲);
   });
 
-  it("跨批：A 批创建、留痕落在不相干的 B 批窗口里 → 照补；只有 kind=update 导入行的 → 照补（只认 create）", async () => {
+  it("跨批：A 批创建、留痕落在不相干的 B 批窗口里 → 照补；kind=update 导入行的窗口内留痕不补、窗口外照补（E978：update 也算导入写的）", async () => {
     const A = await 批次(t("10 10:00"), t("10 10:30"));
     const B = await 批次(起, 止);
     const 跨 = await 客户(占位, t("20 10:00"));
@@ -293,11 +293,15 @@ describe("E-462 去掉导入写的：导入批次窗口内的 pool-release 不�
     await 导入行(B.id, "customer", await 客户(占位, t("20 10:00"))); // B 批自己有别的客户，和 跨 无关
     await 客户痕(跨, 甲, 占位, 秒(起, 5));
     const 只更新 = await 客户(占位, t("20 10:00"));
-    await raw.entImportRow.create({ data: { batchId: B.id, entity: "customer", externalId: `ext-${只更新}`, targetId: 只更新, kind: "update", before: "{}", written: "{}" } });
+    await 导入行(B.id, "customer", 只更新, "update");
     await 客户痕(只更新, 甲, 占位, 秒(起, 5));
+    const 更新窗外 = await 客户(占位, t("20 10:00"));
+    await 导入行(B.id, "customer", 更新窗外, "update");
+    await 客户痕(更新窗外, 乙, 占位, t("18 09:00"));
     const 应写 = new Map((await 算回填计划(raw)).客户.map((r) => [r.id, r.应写]));
     expect(应写.get(跨)).toBe(甲);
-    expect(应写.get(只更新)).toBe(甲);
+    expect(应写.get(只更新)).toBeNull();
+    expect(应写.get(更新窗外)).toBe(乙);
   });
 
   it("不挂占位：导入建的没有员工放回就不写，之后有员工放回写那位；建档时刻落在窗口外、又没有导入留痕的仍写当前负责人；回填后对拍 0", async () => {
@@ -348,6 +352,9 @@ describe("E-462 去掉导入写的：导入批次窗口内的 pool-release 不�
     const 窗内 = await 项目(普, t("20 10:00")); await 导入行(b.id, "opportunity", 窗内); await 项目痕(窗内, 甲, 秒(起, 5));
     const 窗外 = await 项目(普, t("20 10:00")); await 导入行(b.id, "opportunity", 窗外); await 项目痕(窗外, 甲, t("18 09:00"));
     const 导入后员工放回 = await 项目(普, t("20 10:00")); await 导入行(b.id, "opportunity", 导入后员工放回); await 项目痕(导入后员工放回, 甲, 秒(起, 5)); await 项目痕(导入后员工放回, 乙, t("18 09:00"));
+    // 项目侧：只有 update 导入行的，窗口内不补、窗口外照补
+    const 更新窗内 = await 项目(普, t("20 10:00")); await 导入行(b.id, "opportunity", 更新窗内, "update"); await 项目痕(更新窗内, 甲, 秒(起, 5));
+    const 更新窗外 = await 项目(普, t("20 10:00")); await 导入行(b.id, "opportunity", 更新窗外, "update"); await 项目痕(更新窗外, 甲, t("18 09:00"));
     // 导入的客户也在公海：对拍旧集合不能多出
     const 导入客 = await 客户(占位, t("20 10:00")); await 导入行(b.id, "customer", 导入客); await 客户痕(导入客, 甲, 占位, 秒(起, 5));
     const 计划 = await 算回填计划(raw);
@@ -355,6 +362,8 @@ describe("E-462 去掉导入写的：导入批次窗口内的 pool-release 不�
     expect(应写.get(窗内)).toBeNull();
     expect(应写.get(窗外)).toBe(甲);
     expect(应写.get(导入后员工放回)).toBe(乙);
+    expect(应写.get(更新窗内)).toBeNull();
+    expect(应写.get(更新窗外)).toBe(甲);
     await 写回填(raw, 计划, () => {});
     expect(await 对拍(raw)).toMatchObject({ 不一致人数: 0, 不一致: [], 互补不成立人数: 0 });
   });
