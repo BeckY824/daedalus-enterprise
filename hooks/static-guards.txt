@@ -43,3 +43,4 @@ tests/pool-prev-owner-write-guard.test.ts
 tests/src-no-date-literal-guard.test.ts
 tests/rule-map-fresh.test.ts
 tests/date-guard-scope.test.ts
+tests/col-label-guard.test.ts

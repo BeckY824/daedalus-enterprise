@@ -14,6 +14,7 @@ import Skeleton from "@/components/Skeleton";
 import { useLocalPref } from "@/lib/local-pref";
 import { 只留当前行, 露出这一列, 算可见列, 切换后存 } from "@/lib/list-select";
 import { 当前列表地址, 读勾选, 记勾选, 记横滚, 记本地页, 清勾选, 进来可还原 } from "@/lib/list-return";
+import { 列显示名 } from "@/lib/col-label";
 import { 横滚回 } from "@/lib/hscroll-restore";
 import { 躲开钉住列补宽 } from "@/lib/list-edge-clear";
 
@@ -38,7 +39,7 @@ import { 躲开钉住列补宽 } from "@/lib/list-edge-clear";
  *     不然被挤出去的列连个提示都没有（M3）
  */
 export type 列<T> = ColumnType<T> & {
-  /** 列设置里显示的名字。title 不是纯文字（带图标之类）时必须给 */
+  /** 列设置里显示的名字。不写时从 title 里取文字（JSX 取 children），取不到退回 key（见 lib/col-label） */
   列名?: string;
   /** false = 默认收在「列」里，要勾才显示。不写就是默认显示 */
   默认?: boolean;
@@ -606,7 +607,7 @@ export default function DataList<T extends { id: string }>({
                     key: k,
                     label: (
                       <Checkbox checked={c.常驻 || 可见.includes(k)} disabled={c.锁定} onChange={(e) => 切列(k, e.target.checked)}>
-                        {c.列名 ?? String(c.title)}
+                        {列显示名(c)}
                       </Checkbox>
                     ),
                   };
