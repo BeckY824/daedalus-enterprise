@@ -134,4 +134,28 @@ describe("撤销领取不重置冷却", () => {
     expect(await 以(乙, () => 撤销公海("领取", r.原负责人!, r.带过来))).toMatchObject({ ok: true, updated: 1 });
     expect((await prisma.customerPool.findUniqueOrThrow({ where: { customerId: c } })).at.getTime()).toBe(进.getTime());
   });
+
+  it("进、领、再进、领、撤销：撤销后公海行时刻 = 最后一次进公海的时刻（不是第一次）", async () => {
+    const c = await 客户(甲.id);
+    await 以(甲, () => 放进公海([c], "超时未跟进"));
+    const 进1 = new Date(起.getTime() - 40 * 天);
+    await prisma.customerPool.update({ where: { customerId: c }, data: { at: 进1 } });
+    await prisma.customerOwnerLog.updateMany({ where: { customerId: c, kind: "pool-release" }, data: { at: 进1 } });
+    到第(1);
+    const 领1 = await 以(乙, () => 领取([c]));
+    if (!领1.ok) throw new Error(领1.error);
+    到第(3);
+    await 以(乙, () => 放进公海([c], "超时未跟进"));
+    // 引擎打的时刻不受假时钟：把第二次进公海的公海行和最近一条留痕改到假现在第 3 天
+    const 进2 = new Date(起.getTime() + 3 * 天);
+    await prisma.customerPool.update({ where: { customerId: c }, data: { at: 进2 } });
+    const 最近放回 = await prisma.customerOwnerLog.findFirstOrThrow({ where: { customerId: c, kind: "pool-release", fromOwnerId: 乙.id }, orderBy: { at: "desc" } });
+    await prisma.customerOwnerLog.update({ where: { id: 最近放回.id }, data: { at: 进2 } });
+    到第(4);
+    const 领2 = await 以(甲, () => 领取([c]));
+    if (!领2.ok) throw new Error(领2.error);
+    到第(5);
+    expect(await 以(甲, () => 撤销公海("领取", 领2.原负责人!, 领2.带过来))).toMatchObject({ ok: true, updated: 1 });
+    expect((await prisma.customerPool.findUniqueOrThrow({ where: { customerId: c } })).at.getTime()).toBe(进2.getTime());
+  });
 });

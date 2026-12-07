@@ -24,27 +24,28 @@ export const 导入窗口容差毫秒 = 60_000;
 /**
  * 去掉导入写的（E-462）：导入时顺手写下的 pool-release 留痕不是员工放回，不能当「放回人」。
  * 认法：EntImportRow（entity = customer / opportunity、kind = create 或 update）记了每个实体被哪个导入批次创建或更新过，
- * 留痕时刻落在这个批次 [createdAt - 60 秒, (finishedAt ?? createdAt) + 60 秒] 里的，剔掉。
+ * 留痕时刻落在这个批次 [createdAt - 60 秒, (finishedAt ?? createdAt) + 60 秒] 里、且留痕操作人就是该批次的导入人（batch.userId）的，剔掉。
+ * 同一窗口内别人（另一位员工、管理员）手动放回的，操作人对不上，照补（userId 为 null = 没有操作人可核，合成的建档时刻行，只按窗口；批次没记导入人同）。
  * 窗口外的（包括同一个实体导入之后员工、管理员的放回、管理员代操作）都留着；不看操作人角色，非销售账号也不在这里排。
  */
-export async function 去掉导入写的<T extends { at: Date }>(
+export async function 去掉导入写的<T extends { at: Date; userId: string | null }>(
   db: Pick<PrismaClient, "entImportRow">,
   实体: "customer" | "opportunity",
   行们: T[],
   实体id: (r: T) => string,
 ): Promise<T[]> {
   if (!行们.length) return 行们;
-  const 窗口 = new Map<string, { 起: number; 止: number }[]>();
+  const 窗口 = new Map<string, { 起: number; 止: number; 人: string | null }[]>();
   const ids = [...new Set(行们.map(实体id))];
   for (const 段 of 分片(ids, 批)) {
     const 导入行 = await db.entImportRow.findMany({
       where: { entity: 实体, kind: { in: ["create", "update"] }, targetId: { in: 段 } },
-      select: { targetId: true, batch: { select: { createdAt: true, finishedAt: true } } },
+      select: { targetId: true, batch: { select: { createdAt: true, finishedAt: true, userId: true } } },
     });
     for (const r of 导入行) {
       const 起 = r.batch.createdAt.getTime() - 导入窗口容差毫秒;
       const 止 = (r.batch.finishedAt ?? r.batch.createdAt).getTime() + 导入窗口容差毫秒;
-      窗口.set(r.targetId, [...(窗口.get(r.targetId) ?? []), { 起, 止 }]);
+      窗口.set(r.targetId, [...(窗口.get(r.targetId) ?? []), { 起, 止, 人: r.batch.userId }]);
     }
   }
   if (!窗口.size) return 行们;
@@ -52,7 +53,7 @@ export async function 去掉导入写的<T extends { at: Date }>(
     const ws = 窗口.get(实体id(r));
     if (!ws) return true;
     const t = r.at.getTime();
-    return !ws.some((w) => t >= w.起 && t <= w.止);
+    return !ws.some((w) => t >= w.起 && t <= w.止 && (w.人 === null || r.userId === null || r.userId === w.人));
   });
 }
 
@@ -66,12 +67,12 @@ export async function 不挂占位应写(
   const 最近 = new Map<string, string | null>();
   const 合并后还有 = new Set<string>();
   for (const 段 of 分片(客户们, 批)) {
-    const 原始: { id: string; customerId: string; fromOwnerId: string | null; at: Date }[] = [];
+    const 原始: { id: string; customerId: string; fromOwnerId: string | null; at: Date; userId: string }[] = [];
     for (const 块 of 分片(段.map((c) => c.id), 批)) {
       原始.push(...(await db.customerOwnerLog.findMany({
         where: { customerId: { in: 块 }, kind: "pool-release" },
         orderBy: [{ at: "desc" }, { id: "desc" }],
-        select: { id: true, customerId: true, fromOwnerId: true, at: true },
+        select: { id: true, customerId: true, fromOwnerId: true, at: true, userId: true },
       })));
     }
     const 合并后 = await 去掉合并挪来的(db, 原始);
@@ -82,7 +83,7 @@ export async function 不挂占位应写(
   }
   // 一条自己的留痕都没有：用建档时刻过同一套窗口，落在导入批次里的就是导入建的
   const 要合成 = 客户们.filter((c) => !最近.has(c.id) && !合并后还有.has(c.id));
-  const 不是导入 = new Set((await 去掉导入写的(db, "customer", 要合成.map((c) => ({ customerId: c.id, at: c.createdAt })), (x) => x.customerId)).map((x) => x.customerId));
+  const 不是导入 = new Set((await 去掉导入写的(db, "customer", 要合成.map((c) => ({ customerId: c.id, at: c.createdAt, userId: null })), (x) => x.customerId)).map((x) => x.customerId));
   for (const c of 客户们) {
     if (最近.has(c.id)) 出.set(c.id, { 应写: 最近.get(c.id) ?? null, 来源: "不挂占位，去掉导入写的之后的最近放回" });
     else if (合并后还有.has(c.id) || !不是导入.has(c.id)) 出.set(c.id, { 应写: null, 来源: "导入批次建的，没有员工放回留痕" });
@@ -119,12 +120,12 @@ export async function 算回填计划(db: PrismaClient): Promise<回填计划> {
   const 项目们 = await db.project.findMany({ where: { pooledAt: { not: null } }, select: { id: true, pooledAt: true, poolPrevOwnerId: true, updatedAt: true }, orderBy: { id: "asc" } });
   const 项目行: 回填行[] = [];
   for (const 段 of 分片(项目们, 批)) {
-    const 留痕: { projectId: string; fromOwnerId: string | null; at: Date }[] = [];
+    const 留痕: { projectId: string; fromOwnerId: string | null; at: Date; userId: string }[] = [];
     for (const 块 of 分片(段.map((p) => p.id), 批)) {
       留痕.push(...(await db.projectNodeLog.findMany({
         where: { projectId: { in: 块 }, kind: "pool-release" },
         orderBy: [{ at: "desc" }, { id: "desc" }],
-        select: { projectId: true, fromOwnerId: true, at: true },
+        select: { projectId: true, fromOwnerId: true, at: true, userId: true },
       })));
     }
     const 最近 = new Map<string, string | null>();
@@ -141,12 +142,12 @@ export async function 算回填计划(db: PrismaClient): Promise<回填计划> {
     const 挂占位 = 段.filter((c) => 占位 && c.salesOwnerId === 占位);
     const 最近 = new Map<string, string | null>();
     if (挂占位.length && 占位) {
-      const 原始: { id: string; customerId: string; fromOwnerId: string | null; at: Date }[] = [];
+      const 原始: { id: string; customerId: string; fromOwnerId: string | null; at: Date; userId: string }[] = [];
       for (const 块 of 分片(挂占位.map((c) => c.id), 批)) {
         原始.push(...(await db.customerOwnerLog.findMany({
           where: { customerId: { in: 块 }, toOwnerId: 占位, kind: "pool-release" },
           orderBy: [{ at: "desc" }, { id: "desc" }],
-          select: { id: true, customerId: true, fromOwnerId: true, at: true },
+          select: { id: true, customerId: true, fromOwnerId: true, at: true, userId: true },
         })));
       }
       const 记录 = await 去掉合并挪来的(db, 原始);

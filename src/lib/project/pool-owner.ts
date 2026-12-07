@@ -299,6 +299,31 @@ export async function 项目回避人(db: 读项目, projectId: string): Promise
 }
 
 /**
+ * 项目回避人（含老数据）：「拦」的地方统一用这一个。原列非空 = 带 90 天冷却的回避人（满 90 天 = null，不再退回 ownerId）；原列空（老数据）退回项目上的 ownerId。
+ * 一次查询读原列和进公海时刻。项目详情（load.ts）、领项目（db.ts）、直跳客户页（customer-detail-direct）同一写法。包 看全部
+ */
+export async function 项目回避人含老数据(db: 读项目, p: { id: string; ownerId?: string | null }): Promise<string | null> {
+  const r = await 看全部(() => db.project.findUnique({ where: { id: p.id }, select: { poolPrevOwnerId: true, pooledAt: true } }));
+  return 回避人of(r, p.ownerId);
+}
+
+/** 几个项目的回避人（含老数据，同 项目回避人含老数据）：项目 id → 人，没有回避人的不在表里 */
+export async function 项目回避人们含老数据(db: 读项目, 行们: { id: string; ownerId?: string | null }[]): Promise<Map<string, string>> {
+  const 们 = new Map<string, string>();
+  const 列 = new Map((await 读放回列们(db, 行们.map((r) => r.id))).map((r) => [r.id, r]));
+  for (const r of 行们) {
+    const 人 = 回避人of(列.get(r.id), r.ownerId);
+    if (人) 们.set(r.id, 人);
+  }
+  return 们;
+}
+
+export function 回避人of(列: { poolPrevOwnerId: string | null; pooledAt: Date | null } | null | undefined, ownerId: string | null | undefined): string | null {
+  if (列?.poolPrevOwnerId) return !列.pooledAt || 还在冷却(列.pooledAt) ? 列.poolPrevOwnerId : null;
+  return ownerId || null;
+}
+
+/**
  * 这个公海项目，我是不是「只靠创建人豁免」才看得到（E-857：市场成员创建的、本人放回公海的，只读可见、领回照旧不给）。
  * 判法：项目在公海 ∧ 原负责人回避开着 ∧ 我是创建人 ∧ 我算市场成员 ∧ 我是最近一位放回人（上一任）∧ 我不是总管理 / 管理员（回避豁免）。
  * 全满足 = 按现有公海可见范围他本来看不到（回避），是创建人豁免放他进来的 → 详情走创建人只读视图（不露金额、合同金额、可开票金额、必填差）；
@@ -306,6 +331,8 @@ export async function 项目回避人(db: 读项目, projectId: string): Promise
  */
 export async function 回避下靠创建人豁免(me: 谁, p: { pooledAt: Date | null; creatorId: string | null }, 上一任: string | null): Promise<boolean> {
   if (!p.pooledAt || !原负责人回避() || !p.creatorId || p.creatorId !== me.id || 上一任 !== me.id) return false;
+  // E-978：进公海满 90 天，原负责人本来就不被回避（看得到、领得回），不靠豁免，按普通公海可见；列表、详情、客户页项目区、市场视图（本人放回的公海项目 pooledAt >= 冷却起点）同一口径
+  if (!还在冷却(p.pooledAt)) return false;
   const org = await 权限组织();
   return 创建人算市场成员(org, me.id) && !(await 回避豁免(me));
 }

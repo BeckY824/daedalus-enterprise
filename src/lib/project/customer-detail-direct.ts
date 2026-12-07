@@ -3,7 +3,7 @@ import { 企业版 } from "@/lib/enterprise/switch";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 能看项目, 权限项目选, 带已加入, type 谁 } from "@/lib/enterprise/permissions";
 import { 市场进不了详情的 } from "@/lib/enterprise/market-view-db";
-import { 创建人只读看带豁免, 原负责人回避, 回避豁免, 一批id数, 项目回避人们 } from "./pool-owner";
+import { 创建人只读看带豁免, 原负责人回避, 回避豁免, 一批id数, 项目回避人们含老数据 } from "./pool-owner";
 import { 看得到的客户 } from "./db";
 import { 客户页项目地址, 录音确认参数, 带录音确认参数 } from "./customer-detail-href";
 import { 仅项目客户们 } from "@/lib/enterprise/project-only-customers";
@@ -29,9 +29,8 @@ export async function 项目链接们(me: 谁, ids: readonly (string | null | un
   const 行: Awaited<ReturnType<typeof 查项目一段>> = [];
   for (let i = 0; i < 们.length; i += 一批id数) 行.push(...(await 查项目一段(们.slice(i, i + 一批id数))));
   if (!行.length) return 原;
-  const 公海的 = 行.filter((r) => r.pooledAt).map((r) => r.id);
   const [org, 市场挡, 看得到, 上一任] = await Promise.all([
-    权限组织(), 市场进不了详情的(me.id, 行.map((r) => r.id)), 看得到的客户(行.map((r) => r.customerId)), 公海上一任(me, 公海的),
+    权限组织(), 市场进不了详情的(me.id, 行.map((r) => r.id)), 看得到的客户(行.map((r) => r.customerId)), 公海上一任(me, 行.filter((r) => r.pooledAt)),
   ]);
   // 只负责项目的人：客户看不到，但他自己的项目跳受限客户详情（同 项目页去向）。结果里有客户看不到、又是我负责的项目才算这份集合（全局搜索每敲一下都走这里）
   const 仅项目 = 行.some((r) => !看得到.has(r.customerId) && r.ownerId === me.id)
@@ -40,7 +39,7 @@ export async function 项目链接们(me: 谁, ids: readonly (string | null | un
   for (const r of 行) {
     if (市场挡.has(r.id) || (!看得到.has(r.customerId) && !仅项目.has(r.id))) continue;
     if (!能看项目(me, 带已加入(r), org) || (await 创建人只读看带豁免(prisma, me, { ...带已加入(r), ...(上一任 && r.pooledAt ? { poolPrevOwnerId: 上一任.get(r.id) ?? null } : {}) }, org))) continue; // 只靠创建人的（E-846）留在项目页，不直跳客户页；上一任表已取过的直接传下去，不再逐行补查（E-850 同单）
-    if (r.pooledAt && 上一任 && (上一任.get(r.id) ?? (r.ownerId || null)) === me.id) continue;
+    if (r.pooledAt && 上一任 && 上一任.get(r.id) === me.id) continue;
     原.set(r.id, 客户页项目地址(r.customerId, r.id));
   }
   return 原;
@@ -52,12 +51,10 @@ const 查项目一段 = (ids: string[]) => prisma.project.findMany({
 });
 
 /** 公海里的项目，要判原负责人回避的：项目 id → 最近一次放公海时的负责人（没有这条痕 = 不在表里，退回项目上的 ownerId，同 项目页去向）。不用判（回避关、豁免、没有公海项目）= null */
-async function 公海上一任(me: 谁, ids: string[]): Promise<Map<string, string | null> | null> {
-  if (!ids.length || !原负责人回避() || (await 回避豁免(me))) return null;
-  // 认 Project.poolPrevOwnerId（E-417 包 2）；空列不在表里，判的地方照旧退回项目上的 ownerId
-  const 表 = new Map<string, string | null>();
-  for (const [id, 人] of await 项目回避人们(prisma, ids)) 表.set(id, 人);
-  return 表;
+async function 公海上一任(me: 谁, 行们: { id: string; ownerId: string }[]): Promise<Map<string, string> | null> {
+  if (!行们.length || !原负责人回避() || (await 回避豁免(me))) return null;
+  // 认 Project.poolPrevOwnerId（E-417 包 2），带 90 天冷却；空列的老数据退回项目上的 ownerId（同 项目页、领项目：项目回避人含老数据）
+  return 项目回避人们含老数据(prisma, 行们);
 }
 
 /** 给一批行补上 项目去（这一行项目的最终地址，同 项目链接们）；id 取不到的行不补 */

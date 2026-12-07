@@ -233,7 +233,8 @@ describe("回填 --dry 口径核对：最近一条 to = 占位但 kind 不是 po
 });
 
 describe("E-462 去掉导入写的：导入批次窗口内的 pool-release 不当放回人", () => {
-  const 批次 = (起: Date, 止: Date | null) => raw.entImportBatch.create({ data: { source: "excel", status: "done", createdAt: 起, finishedAt: 止 } });
+  // 导入人默认甲：下面窗口内的导入留痕操作人就是甲（导入写的）；操作人不是导入人的同窗口留痕是手动放回，照补
+  const 批次 = (起: Date, 止: Date | null, 导入人: string = 甲) => raw.entImportBatch.create({ data: { source: "excel", status: "done", createdAt: 起, finishedAt: 止, userId: 导入人 } });
   const 导入行 = (batchId: string, entity: "customer" | "opportunity", targetId: string, kind: "create" | "update" = "create") =>
     raw.entImportRow.create({ data: { batchId, entity, externalId: `ext-${targetId}`, targetId, kind, ...(kind === "update" ? { before: "{}" } : {}), written: "{}" } });
   const 秒 = (d: Date, s: number) => new Date(d.getTime() + s * 1000);
@@ -272,6 +273,26 @@ describe("E-462 去掉导入写的：导入批次窗口内的 pool-release 不�
     expect(应写.get(非导入创建)).toBe(甲);
   });
 
+  it("同一窗口内另一人手动放回：操作人不是批次导入人 → 照补；导入人自己的窗内留痕照剔；项目同口径", async () => {
+    const b = await 批次(起, 止); // 导入人 = 甲
+    const 客 = await 客户(占位, t("20 10:00"));
+    await 导入行(b.id, "customer", 客);
+    await raw.customerOwnerLog.create({ data: { customerId: 客, userId: 乙, fromOwnerId: 乙, toOwnerId: 占位, kind: "pool-release", at: 秒(起, 5) } }); // 乙在窗口里手动放回
+    const 客导入 = await 客户(占位, t("20 10:00"));
+    await 导入行(b.id, "customer", 客导入);
+    await raw.customerOwnerLog.create({ data: { customerId: 客导入, userId: 甲, fromOwnerId: 乙, toOwnerId: 占位, kind: "pool-release", at: 秒(起, 5) } });
+    const 普 = await 客户(丙);
+    const 项 = { 他人: await 项目(普, t("20 10:00")), 导入: await 项目(普, t("20 10:00")) };
+    await 导入行(b.id, "opportunity", 项.他人); await 项目痕(项.他人, 乙, 秒(起, 5)); // 乙（不是导入人甲）窗内手动放回
+    await 导入行(b.id, "opportunity", 项.导入); await 项目痕(项.导入, 甲, 秒(起, 5));
+    const 应写 = new Map((await 算回填计划(raw)).客户.map((r) => [r.id, r.应写]));
+    expect(应写.get(客)).toBe(乙);
+    expect(应写.get(客导入)).toBeNull();
+    const 项目应写 = new Map((await 算回填计划(raw)).项目.map((r) => [r.id, r.应写]));
+    expect(项目应写.get(项.他人)).toBe(乙);
+    expect(项目应写.get(项.导入)).toBeNull();
+  });
+
   it("批次没结束时间：按开始时间 +60 秒算窗口", async () => {
     const b = await 批次(起, null);
     const c = await 客户(占位, t("20 10:00"));
@@ -305,8 +326,8 @@ describe("E-462 去掉导入写的：导入批次窗口内的 pool-release 不�
   });
 
   it("不挂占位：导入建的没有员工放回就不写，之后有员工放回写那位；建档时刻落在窗口外、又没有导入留痕的仍写当前负责人；回填后对拍 0", async () => {
-    const b = await 批次(起, 止);
     const 导入号 = await 人("imp");
+    const b = await 批次(起, 止, 导入号);
     const 建 = async (owner: string, 建于: Date) => {
       序号 += 1;
       const c = await raw.customer.create({ data: { name: `不挂${序号}`, phone: `138${String(序号).padStart(8, "0")}`, salesOwnerId: owner, createdAt: 建于 } });
