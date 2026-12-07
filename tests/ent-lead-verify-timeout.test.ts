@@ -3,6 +3,7 @@
  * 等市场复核 / 销售终验 / 总管理终判满 30 分钟提醒、60 分钟再提醒、90 分钟交创建人代判（E-1006）；E-850 起「重复咨询到期自动落定」作废：只提醒，不再自动落定，一直等人判。
  * 夜里、周末顺延到下一工作日 08:30 重新计时；只管重复咨询线索；销售认领不走。
  */
+import { 北京日期 } from "./helpers/beijing-date";
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 
 vi.mock("@/lib/sync/client", () => ({ 读团队: () => null }));
@@ -33,9 +34,9 @@ const 周四 = 加一天(周三);
  * 基准周三（不写死年月日，注入时钟）：从北京「今天」往后找第一个周三，要求它前 3 天到后 7 天里每一天 是工作日 都等于「周一到周五」（窗口里没有法定假日、调休）；
  * 本文件新写 / 改的用例，各时刻都按它的偏移算（周三 +0、周四 +1、周五 +2、下周二 +6），期望值跟着基准走。生效 key 这类只需「早于用例」的值用 基准周三 减偏移
  */
-const 日加 = (日: string, n: number) => new Date(Date.parse(`${日}T00:00:00Z`) + n * 86400e3).toISOString().slice(0, 10);
+const 日加 = (日: string, n: number) => 北京日(new Date(Date.parse(`${日}T00:00:00Z`) + n * 86400e3));
 const 基准周三 = (() => {
-  let 日 = new Date(Date.now() + 8 * 3600e3).toISOString().slice(0, 10);
+  let 日 = 北京日期(0);
   for (let i = 0; i < 400; i++, 日 = 日加(日, 1)) {
     if (new Date(`${日}T00:00:00Z`).getUTCDay() !== 3 || !是工作日(日)) continue;
     let 整齐 = true;

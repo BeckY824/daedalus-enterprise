@@ -11,7 +11,6 @@
 import { prisma } from "../prisma";
 import { 看全部 } from "../team-scope";
 import { 分段查 } from "../sql-chunk";
-import { 企业版 } from "@/lib/enterprise/switch";
 import { type 组织 } from "@/lib/enterprise/org";
 import { 市场复核人们, 是系统管理员of, 直属上级of, 离职直属上级 } from "@/lib/enterprise/org-core";
 import { 跨并重新起算时刻们 } from "@/lib/enterprise/project-merge-request";
@@ -22,7 +21,7 @@ import { 系统 } from "./timeout";
 import { MQL合格去 } from "./mql";
 import { 改节点 } from "./db";
 import {
-  读当前, 在验证, 判过了, 清空, 快照, 抢这一步, 写状态, 判死, 核无效原因, 字, 说明上限, 创建人是销售, 无效交给,
+  读当前, 在验证, 线索验证可用, 判过了, 清空, 快照, 抢这一步, 写状态, 判死, 核无效原因, 字, 说明上限, 创建人是销售, 无效交给,
   type 谁, type 结果, type 待挂凭证,
 } from "./lead-verify";
 
@@ -141,7 +140,7 @@ export type 代判选 = { 有效?: boolean; 接受?: boolean; invalidReason?: un
 
 /** 创建人（或兜底人）代判。me = 点按钮的人；只在服务端核资格后才动 */
 export async function 创建人代判(me: 谁, projectId: string, 步: 验证钟步, 选: 代判选, 现在: Date = new Date()): Promise<结果> {
-  if (!企业版()) return 拒("线索验证只在企业版有");
+  if (!线索验证可用()) return 拒("线索验证只在企业版有");
   if (步 === "总管理终判") return 拒("总管理终判不能由创建人代判");
   if (步 !== "销售初判" && 步 !== "市场复核" && 步 !== "销售终验") return 拒("这一步不能代判");
   if (步 === "销售终验" && 选.接受 !== true) return 拒("代判销售终验只能接受复核，提交异议只能销售本人提");
