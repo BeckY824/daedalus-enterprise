@@ -27,6 +27,7 @@ import { 待交接理由 } from "@/lib/enterprise/tri-state-quota";
 import { 差天, 工作日数, 交接挂起超了 } from "@/lib/enterprise/tri-state";
 import { beijingDay } from "@/lib/business-clock";
 import { 级别星 } from "@/lib/enterprise/level-stars";
+import { 回收暂停们, 回收暂停问题 } from "@/lib/enterprise/recycle-cap";
 import { 平均分配 } from "@/lib/enterprise/handover-average";
 import { 筛中, 筛选了, type 交接筛选 } from "@/lib/enterprise/handover-filter";
 
@@ -328,7 +329,7 @@ export async function 交接挡(me: 谁, fromId: string, toId: string): Promise<
   if (!(await 能交接(me, fromId))) return "FORBIDDEN";
   if (typeof toId !== "string" || !toId || toId === fromId) return "先选接手人";
   const org = await 权限组织();
-  return 公海分不给话(me, org, toId);
+  return 公海分不给话(me, org, toId) ?? (await 回收暂停问题(toId));
 }
 
 /**
@@ -344,11 +345,12 @@ export async function 平均接手人们(me: 谁, 离职们: readonly string[]):
   const 管 = 能改后台设置(me, org);
   const 上级of = new Map<string, string | null>();
   for (const 段 of 分片(离职们)) for (const m of await prisma.entMember.findMany({ where: { userId: { in: 段 } }, select: { userId: true, managerId: true } })) 上级of.set(m.userId, m.managerId);
+  const 回收停 = await 回收暂停们();
   const 范围 = new Map<string, string[]>();
   for (const from of 离职们) {
     const 上 = 上级of.get(from);
     if (!上 || (!管 && 上 !== me.id)) continue;
-    范围.set(from, [...org.成员.values()].filter((m) => m.managerId === 上 && m.userId !== 上 && m.userId !== from && 公海分不给话(me, org, m.userId) === null).map((m) => m.userId));
+    范围.set(from, [...org.成员.values()].filter((m) => m.managerId === 上 && m.userId !== 上 && m.userId !== from && !回收停.has(m.userId) && 公海分不给话(me, org, m.userId) === null).map((m) => m.userId));
   }
   const 全 = [...new Set([...范围.values()].flat())];
   const 名 = new Map<string, string>();
