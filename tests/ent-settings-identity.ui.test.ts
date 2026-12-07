@@ -38,15 +38,31 @@ const props = (身份: "系统管理员" | "只读管理员" | "成员", extra: 
   ...extra,
 });
 const 页签们 = async (page: Page) => (await page.getByRole("tab").allInnerTexts()).map((t) => t.split("\n")[0].trim());
+// 12-07 单 2a：6 组一组一页，左栏只在当前组底下摆它的段。切组按钮 = 组名；各身份「看得到哪些段」要逐组点过去合起来看
+const 组们表: [string, string][] = [["me", "我的"], ["people", "成员与部门"], ["lead", "线索分配"], ["project", "项目与公海"], ["biz", "业务与 AI"], ["data", "数据与记录"]];
+const 切到组 = async (page: Page, key: string) => {
+  await page.locator(`[data-set-group="${key}"] .set-nav-grp`).click();
+  await page.locator(`[data-set-group="${key}"] .set-nav-grp[aria-current="true"]`).waitFor();
+};
+const 全页签 = async (page: Page) => {
+  const 全: string[] = [];
+  for (const [key] of 组们表) {
+    if ((await page.locator(`[data-set-group="${key}"]`).count()) === 0) continue; // 这个身份在该组没有可见段，组就不列
+    await 切到组(page, key);
+    全.push(...(await 页签们(page)));
+  }
+  return 全;
+};
 
 it("各身份看到的页签：系统管理员全有、按「我要做什么」分组；销售管理只有个人几项、我能做什么、全公司规则", async () => {
   const a = await 开页(browser, 页包, props("系统管理员", { 客户回收: true }));
   try {
-    await a.page.getByRole("tab", { name: /团队成员/ }).waitFor();
-    const 有 = await 页签们(a.page);
+    await a.page.getByRole("tab", { name: /个人资料/ }).waitFor();
+    const 有 = await 全页签(a.page);
     expect(有).toEqual(expect.arrayContaining(["个人资料", "我能做什么", "团队成员", "客户回收", "操作日志"]));
     expect(有).not.toContain("全公司规则");
-    for (const g of ["我自己", "团队与权限", "线索和公海", "数据"]) await a.page.getByText(g, { exact: true }).waitFor();
+    // 「线索分配」组的两段（线索配额、线索分配栏）要传各自的数据才挂，这份 props 没传，组就不列；其余 5 组都在
+    for (const [, g] of 组们表.filter(([k]) => k !== "lead")) await a.page.getByRole("button", { name: g, exact: true }).waitFor();
     expect(a.errors).toEqual([]);
   } finally { await a.page.close(); }
 
@@ -70,7 +86,11 @@ it("销售管理看日志（E-490 B）：只个人身份多「操作日志」「
   const { page, errors } = await 开页(browser, 页包, props("成员", { 销管看日志: true, logs: 日志, 拦截记录: 拦 }), 1366, "?tab=audit");
   try {
     await page.getByText("改了项目甲").waitFor();
-    expect(await 页签们(page)).toEqual(["个人资料", "登录与密码", "快捷键", "外观", "我能做什么", "操作日志", "必填拦截记录", "全公司规则"]);
+    // ?tab=audit 落在「数据与记录」组，这一组只有这两栏；其余个人栏、全公司规则在「我的」组
+    expect(await 页签们(page)).toEqual(["操作日志", "必填拦截记录"]);
+    await 切到组(page, "me");
+    expect(await 页签们(page)).toEqual(["个人资料", "登录与密码", "快捷键", "外观", "我能做什么", "全公司规则"]);
+    await 切到组(page, "data");
     await page.getByText("只显示你和你的下属的操作", { exact: false }).waitFor();
     await page.getByRole("tab", { name: /必填拦截记录/ }).click();
     await page.getByText("预算、决策人").waitFor();
@@ -80,7 +100,7 @@ it("销售管理看日志（E-490 B）：只个人身份多「操作日志」「
   const b = await 开页(browser, 页包, props("成员"));
   try {
     await b.page.getByRole("tab", { name: /个人资料/ }).waitFor();
-    const 有 = await 页签们(b.page);
+    const 有 = await 全页签(b.page);
     expect(有).not.toContain("操作日志");
     expect(有).not.toContain("必填拦截记录");
   } finally { await b.page.close(); }
@@ -191,6 +211,7 @@ it("设系统管理员：先弹后果框；取消不提交，确认了才提交"
   const { page } = await 开页(browser, 页包, props("系统管理员"));
   try {
     // 一页连续、段懒挂载（12-07）：团队成员段离页顶远，点左栏「团队成员」滚过去并挂上它才有开关
+    await 切到组(page, "people");
     await page.getByRole("tab", { name: /团队成员/ }).click();
     await page.getByRole("switch", { name: "李想 系统管理员" }).waitFor();
     await page.getByRole("switch", { name: "李想 系统管理员" }).click();

@@ -270,7 +270,9 @@ export default function SettingsView({
    */
   const 段组 = (k: string) => 段新位置[k]?.组 ?? "me";
   const 有的组 = 组们.filter((g) => 目录.some((x) => 段组(x.key) === g.key));
-  const 组内段 = (g: string) => 目录.filter((x) => 段组(x.key) === g);
+  /** 组内段序按组表（段新位置）排，不跟 目录 的写法顺序走：我的 = 个人资料、登录与密码、快捷键、外观、我能做什么 */
+  const 段序号 = (k: string) => { const i = Object.keys(段新位置).indexOf(k); return i < 0 ? 999 : i; };
+  const 组内段 = (g: string) => 目录.filter((x) => 段组(x.key) === g).sort((a, b) => 段序号(a.key) - 段序号(b.key));
 
   const 段们 = 目录.map((x) => x.key);
   const [高亮, set高亮] = useState<string | null>(null);
