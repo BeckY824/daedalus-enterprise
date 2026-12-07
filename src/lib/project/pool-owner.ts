@@ -331,3 +331,11 @@ export async function 项目放回人们(db: 读项目, projectIds: string[]): P
   }
   return 们;
 }
+
+/**
+ * 沟通记录露不露（项目详情 load.ts 与复盘卡共用，别各写一份）：露客户 || 创建人只读 || （企业版且不在公海）。
+ * 企业版不在公海的项目，看得到项目就看得到上面谁记的沟通；创建人只读视图也看沟通（不给钱）；公海里领了再看
+ */
+export function 露沟通判(a: { 露: boolean; 创建只读: boolean; 企业: boolean; 在公海: boolean }): boolean {
+  return a.露 || a.创建只读 || (a.企业 && !a.在公海);
+}

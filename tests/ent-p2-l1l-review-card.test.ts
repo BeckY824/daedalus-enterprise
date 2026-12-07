@@ -12,7 +12,7 @@ import { 注入授权读取, 注入开关读取 } from "@/lib/capability";
 import { 清授权缓存 } from "@/lib/enterprise/credit-meter";
 import { 当前计量 } from "@/lib/enterprise/credit-meter-ctx";
 import type { 授权, 授权状态 } from "@/lib/license";
-import { 注入授权读取 } from "@/lib/capability";
+import { beijingWallClock } from "@/lib/business-clock";
 
 const mocks = vi.hoisted(() => ({
   回: null as unknown, 抛: false, 提示们: [] as string[], 授权: { 状态: "缺失" } as unknown, 当前人: "",
@@ -37,7 +37,7 @@ const { 项目复盘卡Action } = await import("@/app/(app)/projects/review-card
 const 基准 = Date.now();
 const 补零 = (n: number) => String(n).padStart(2, "0");
 const 日期们 = (偏移天 = 0) => {
-  const d = new Date(基准 + 偏移天 * 86400e3);
+  const d = beijingWallClock(基准 + 偏移天 * 86400e3); // UTC 字段 = 北京墙钟（和复盘卡里的日期同一个钟）
   const 年 = d.getUTCFullYear(), 月 = d.getUTCMonth() + 1, 日 = d.getUTCDate();
   return {
     年,
@@ -131,10 +131,20 @@ describe("权限（与项目详情页同口径）", () => {
     await prisma.followUpProject.create({ data: { followUpId: f1.id, projectId: 分走项, node: "明确需求" } });
     忘掉企业版范围();
 
-    // 跟上 main（E-857 创建人可读自己建的项目只读视图）后，项目页去向不再转向、改由「客户内容看不到」拦下；同样拒、不露内容
-    const 拒 = await 生成项目复盘卡(分走项, 市);
-    expect(拒).toEqual({ ok: false, error: expect.stringContaining("客户内容你暂时看不到") });
-    expect(mocks.提示们).toHaveLength(0);
+    // E-857：创建人只读视图（不给钱、不露客户内容），沟通跟详情页同一个条件（露沟通判）露出 → 出卡；提示词里没有金额
+    await prisma.project.update({ where: { id: 分走项 }, data: { amount: 7654321 } });
+    const 只读卡 = await 生成项目复盘卡(分走项, 市);
+    expect(只读卡.ok).toBe(true);
+    expect(mocks.提示们).toHaveLength(1);
+    expect(mocks.提示们[0]).toContain("销售跟进正文");
+    expect(mocks.提示们[0]).not.toContain("7654321");
+    expect(mocks.提示们[0]).not.toMatch(/金额 \d/);
+    expect(mocks.提示们[0]).toContain("不要写金额");
+    // 对照：负责人（有权看钱）的提示词照旧带金额
+    expect((await 生成项目复盘卡(分走项, 甲)).ok).toBe(true);
+    expect(mocks.提示们[1]).toContain("金额 7654321");
+    expect(mocks.提示们[1]).not.toContain("不要写金额");
+    mocks.提示们 = [];
 
     // 对照：市场角色自己负责的项目进得了详情 → 放行
     const 市客户 = await prisma.customer.create({ data: { name: "市场自持客户", phone: "13700002222", salesOwnerId: 市 } });
@@ -202,6 +212,37 @@ function 号码已抹(原文: string, 号码们: readonly string[]): string {
   没有半截(out);
   return out;
 }
+
+describe("日期按北京墙钟", () => {
+  it("北京 07:59 / 08:00 的节点变更与立项日都按北京日切（UTC 切会差一天）", async () => {
+    const 北京日零点UTC = Math.floor((基准 + 8 * 3600e3) / 86400e3) * 86400e3 - 8 * 3600e3; // 北京今天 00:00 的瞬间
+    for (const 分 of [7 * 60 + 59, 8 * 60]) {
+      const 刻 = new Date(北京日零点UTC + 分 * 60e3);
+      vi.setSystemTime(刻);
+      const 期望 = 日期们(0).横;
+      await prisma.projectNodeLog.deleteMany({ where: { projectId: 项目id } });
+      await prisma.projectNodeLog.create({ data: { projectId: 项目id, userId: 甲, fromNode: "潜客培育", toNode: "明确需求", toPhase: "线索", at: 刻 } });
+      await prisma.project.update({ where: { id: 项目id }, data: { createdAt: 刻 } });
+      mocks.提示们 = [];
+      expect((await 生成项目复盘卡(项目id, 甲)).ok).toBe(true);
+      expect(mocks.提示们[0], `分钟 ${分}`).toContain(`${期望} 节点变更`);
+      expect(mocks.提示们[0], `分钟 ${分}`).toContain(`立项 ${期望}`);
+    }
+  });
+});
+
+describe("长项目保留最近的记录", () => {
+  it("节点变更超过 60 条、卡点超过 20 条时留最近的，仍按时间顺序", async () => {
+    await prisma.projectNodeLog.deleteMany({ where: { projectId: 项目id } });
+    await prisma.projectNodeLog.createMany({ data: Array.from({ length: 65 }, (_, i) => ({ projectId: 项目id, userId: 甲, fromNode: "潜客培育", toNode: "明确需求", toPhase: "线索", reason: `原因${String(i).padStart(3, "0")}`, at: new Date(基准 - (65 - i) * 60e3) })) });
+    await prisma.entBlocker.createMany({ data: Array.from({ length: 25 }, (_, i) => ({ code: `BLK-T-${String(i).padStart(3, "0")}`, projectId: 项目id, customerId: 客户id, phase: "线索", type: "中度卡点", impact: "短期不影响", obstacle: "价格", description: `卡点${String(i).padStart(3, "0")}`, dueDays: 3, dueAt: new Date(基准), status: "待接受", creatorId: 甲, createdAt: new Date(基准 - (25 - i) * 60e3) })) });
+    expect((await 生成项目复盘卡(项目id, 甲)).ok).toBe(true);
+    const 词 = mocks.提示们[0];
+    expect(词).toContain("原因064"); expect(词).toContain("原因005"); expect(词).not.toContain("原因004");
+    expect(词.indexOf("原因005")).toBeLessThan(词.indexOf("原因064"));
+    expect(词).toContain("卡点024"); expect(词).toContain("卡点005"); expect(词).not.toContain("卡点004");
+  });
+});
 
 describe("脱敏", () => {
   it("提示词里抹掉手机号、邮箱、微信号，同时保留日期与金额", async () => {

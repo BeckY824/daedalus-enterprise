@@ -44,7 +44,7 @@ import { 超时回收日, 超时起点, 超时理由, 节点超时天数, 计时
 import { 停用项目进公海理由 } from "@/lib/offboard-db";
 import { 拦原负责人, 原负责人不能领回提示, 拦单独领项目, 项目不能单独领提示, 拦客户公海里的项目, 客户在公海项目不单领提示 } from "@/lib/enterprise/pool-rules";
 import { 创建人算市场成员 } from "@/lib/enterprise/creator-market";
-import { 原负责人回避, 回避豁免, 回避下靠创建人豁免, 上一任放回人, 项目放回人 } from "@/lib/project/pool-owner";
+import { 露沟通判, 原负责人回避, 回避豁免, 回避下靠创建人豁免, 上一任放回人, 项目放回人 } from "@/lib/project/pool-owner";
 import { 字典of, 同名们, 是交付 } from "@/lib/project/stage-dict";
 import { 本套位置 } from "@/lib/project/nodes";
 import { 读线索验证 } from "@/lib/project/lead-verify";
@@ -298,7 +298,7 @@ export async function 读项目详情(me: SessionUser, id: string, 选项?: { �
   const 能领 = !企业 || 能新建和领取(me, org);
   // 沟通记录跟着项目走（11-03 C6-2）：企业版不在公海的项目，看得到项目（负责人、组员、管理者，上面 能看项目 挡过）就看得到上面谁记的沟通，
   // 包括前负责人记的、客户不归自己线的；客户本身、联系人照旧按 露。公海里照旧领了再看。附件照旧按 露（附件接口按客户认）
-  const 露沟通 = 露 || 创建只读 || (企业 && !p.pooledAt);
+  const 露沟通 = 露沟通判({ 露, 创建只读, 企业, 在公海: !!p.pooledAt });
   // 公海里这个项目最后一次是谁放的：认 Project.poolPrevOwnerId（E-417 包 2；页头「X 放回的」仍认下面的放回留痕）
   const 上一任 = 公海 ? (await 项目放回人(prisma, p.id)) ?? (p.ownerId || null) : null;
   // 历史负责人对公海里的这个项目没有任何权限（C-01）：看不到，总管理 / 管理员不算（回避豁免）

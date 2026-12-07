@@ -15,10 +15,14 @@ import { 分段查 } from "@/lib/sql-chunk";
 import { 看全部 } from "@/lib/team-scope";
 import { 以谁的身份 } from "@/lib/enterprise/visibility";
 import { 新功能开着 } from "@/lib/capability";
+import { beijingDay } from "@/lib/business-clock";
 import { chatJSON } from "@/lib/llm";
 import { 计量回执, 计量调用, 取预估点数 } from "@/lib/enterprise/credit-meter";
-import { 权限项目选 } from "@/lib/enterprise/permissions";
-import { 原负责人回避, 回避豁免 } from "@/lib/project/pool-owner";
+import { 带已加入, 权限项目选 } from "@/lib/enterprise/permissions";
+import { 权限组织 } from "@/lib/enterprise/org";
+import { 企业版 } from "@/lib/enterprise/switch";
+import { 创建人只读看带豁免, 露沟通判, 原负责人回避, 回避豁免, 项目放回人 } from "@/lib/project/pool-owner";
+import { 创建人算市场成员 } from "@/lib/enterprise/creator-market";
 import { 露客户, 看得到的客户 } from "@/lib/project/db";
 import { 项目页去向 } from "@/app/(app)/projects/[id]/load";
 
@@ -108,11 +112,11 @@ export function 脱敏(文: string, 已知值: readonly string[] = []): string {
 type 记录 = { 号: string; id: string; 行: string };
 
 export type 复盘材料 = {
-  项目: { 名: string; 阶段: string; 节点: string; 结局: string | null; 金额: number; 下一步: string | null; 立项: string };
+  项目: { 名: string; 阶段: string; 节点: string; 结局: string | null; 金额: number | null; 下一步: string | null; 立项: string };
   记录们: 记录[];
 };
 
-const 日 = (d: Date) => d.toISOString().slice(0, 10);
+const 日 = (d: Date) => beijingDay(d);
 const 截 = (s: string, n: number) => (s.length > n ? `${s.slice(0, n)}…` : s);
 
 /** 主客户 + ProjectCustomer 关联客户 + 主联系人 + ProjectContact 关联联系人的全部号码/邮箱/微信值（仅用于脱敏替换） */
@@ -144,18 +148,21 @@ async function 取已知联系方式(projectId: string, customerId: string, cont
 }
 
 /** 调用方须先通过项目详情权限与 露客户 校验；内部从 FollowUpProject 按项目索引取沟通（避免仅负责项目或跨客户沟通被客户级范围漏掉） */
-export async function 读复盘材料(projectId: string, 已知值: string[], p: { name: string; phase: string; node: string; result: string | null; amount: number; nextStepText: string | null; createdAt: Date }): Promise<复盘材料> {
+export async function 读复盘材料(projectId: string, 已知值: string[], p: { name: string; phase: string; node: string; result: string | null; amount: number; 创建只读?: boolean; nextStepText: string | null; createdAt: Date }): Promise<复盘材料> {
   const 洗 = (s: string) => 脱敏(s, 已知值);
-  const [logs, 沟通挂行, 卡点们] = await 看全部(() => Promise.all([
-    prisma.projectNodeLog.findMany({ where: { projectId }, orderBy: { at: "asc" }, take: 60, select: { id: true, at: true, kind: true, fromNode: true, toNode: true, toResult: true, reason: true, fromOwnerId: true, toOwnerId: true } }),
+  const [最近日志, 沟通挂行, 最近卡点] = await 看全部(() => Promise.all([
+    prisma.projectNodeLog.findMany({ where: { projectId }, orderBy: { at: "desc" }, take: 60, select: { id: true, at: true, kind: true, fromNode: true, toNode: true, toResult: true, reason: true, fromOwnerId: true, toOwnerId: true } }),
     prisma.followUpProject.findMany({
       where: { projectId, followUp: { deletedAt: null } },
       orderBy: [{ followUp: { occurredAt: "desc" } }, { followUpId: "desc" }],
       take: 沟通取条数,
       select: { node: true, followUp: { select: { id: true, occurredAt: true, type: true, method: true, content: true } } },
     }),
-    prisma.entBlocker.findMany({ where: { projectId }, orderBy: { createdAt: "asc" }, take: 20, select: { id: true, type: true, impact: true, description: true, status: true, solution: true, result: true } }),
+    prisma.entBlocker.findMany({ where: { projectId }, orderBy: { createdAt: "desc" }, take: 20, select: { id: true, type: true, impact: true, description: true, status: true, solution: true, result: true } }),
   ]));
+  // 长项目保留最近的：取最近 N 条再倒回时间顺序
+  const logs = [...最近日志].reverse();
+  const 卡点们 = [...最近卡点].reverse();
   const 记录们: 记录[] = [];
   const n = { N: 0, F: 0, B: 0 };
   for (const l of logs) {
@@ -172,7 +179,7 @@ export async function 读复盘材料(projectId: string, 已知值: string[], p:
     const 号 = `B${++n.B}`;
     记录们.push({ 号, id: b.id, 行: `卡点 ${b.type}/${b.impact}/${b.status}：${洗(截(b.description, 单条正文上限))}${b.solution ? `；解决办法：${洗(截(b.solution, 单条正文上限))}` : ""}` });
   }
-  return { 项目: { 名: 洗(p.name), 阶段: p.phase, 节点: p.node, 结局: p.result, 金额: p.amount, 下一步: p.nextStepText ? 洗(p.nextStepText) : null, 立项: 日(p.createdAt) }, 记录们 };
+  return { 项目: { 名: 洗(p.name), 阶段: p.phase, 节点: p.node, 结局: p.result, 金额: p.创建只读 ? null : p.amount, 下一步: p.nextStepText ? 洗(p.nextStepText) : null, 立项: 日(p.createdAt) }, 记录们 };
 }
 
 /* ---------------- 提示词 ---------------- */
@@ -182,7 +189,8 @@ export function 提示词(m: 复盘材料): string {
   return [
     "你是 CRM 里的销售复盘助手。下面是一个项目从立项到现在的全部记录，请写一张复盘卡，帮销售看清这一单怎么走到这里、卡在哪、下次怎么做得更好。",
     "只依据下面的记录，禁止编造；记录里没有的事不要写。联系方式已被抹掉，不要猜、不要补。",
-    `项目：${p.名}（立项 ${p.立项}）；现在在 ${p.阶段} / ${p.节点}${p.结局 ? `，结局：${p.结局}` : "，进行中"}；金额 ${p.金额}${p.下一步 ? `；下一步：${p.下一步}` : ""}`,
+    ...(p.金额 === null ? ["不要写金额（含报价、合同额、定金等任何钱数）。"] : []),
+    `项目：${p.名}（立项 ${p.立项}）；现在在 ${p.阶段} / ${p.节点}${p.结局 ? `，结局：${p.结局}` : "，进行中"}${p.金额 === null ? "" : `；金额 ${p.金额}`}${p.下一步 ? `；下一步：${p.下一步}` : ""}`,
     "记录（编号 | 内容），编号 N=节点变更、F=沟通、B=卡点：",
     ...(m.记录们.length ? m.记录们.map((r) => `${r.号} | ${r.行}`) : ["（没有记录）"]),
     "",
@@ -230,16 +238,22 @@ async function 生成(projectId: string, userId: string): Promise<复盘结果> 
     // 与项目详情页（项目页去向 + 读项目详情）同口径：市场进不了详情（含转向列表高亮）、能看项目不过、公海原负责人回避一律拒
     const 去 = await 项目页去向(会话人, 项目.id);
     if (去.种 !== "客户页" && 去.种 !== "留") return 无权;
+    // 公海原负责人回避：项目页去向 在「客户看不到 → 留」那一支会先返回、挡不到，所以这里仍要拦；口径同 load.ts 末尾的检查
+    // （含 E-855 / E-857：市场成员创建人自己放回的，回避只拦领、不拦看，走下面的创建人只读）
     if (项目.pooledAt && 原负责人回避()) {
       const 放 = await 看全部(() => prisma.projectNodeLog.findFirst({ where: { projectId: 项目.id, kind: "pool-release" }, orderBy: { at: "desc" }, select: { fromOwnerId: true } }));
-      const 上一任 = 放?.fromOwnerId ?? (项目.ownerId || null);
-      if (我.id === 上一任 && !(await 回避豁免(我))) return 无权;
+      const 上一任 = (await 项目放回人(prisma, 项目.id)) ?? 放?.fromOwnerId ?? (项目.ownerId || null); // Project.poolPrevOwnerId，没记的按放回留痕、再按 ownerId
+      if (我.id === 上一任 && !(项目.creatorId === 我.id && 创建人算市场成员(await 权限组织(), 我.id)) && !(await 回避豁免(我))) return 无权;
     }
-    // 公海里别人的客户：项目看得到、客户内容不给（同项目详情），复盘卡读的是沟通正文，一并不给
-    if (!露客户(我, 项目, await 看得到的客户([项目.customerId]))) return { ok: false, error: "这个项目的客户内容你暂时看不到（公海里的项目先领取再复盘）" };
+    // 创建人只读（E-846 / E-857）：与详情页 load.ts 同判法；为真时不给金额、客户内容也不开，沟通是否露与详情页同一个条件（露沟通判）
+    const 企业 = 企业版();
+    const 创建只读 = 企业 && (await 创建人只读看带豁免(prisma, 会话人, 带已加入(项目), await 权限组织()));
+    const 露 = !创建只读 && 露客户(我, 项目, await 看得到的客户([项目.customerId]));
+    // 公海里别人的客户：项目看得到、客户内容不给（同项目详情）；沟通跟着项目走，露沟通判 与详情页同一个条件
+    if (!露沟通判({ 露, 创建只读, 企业, 在公海: !!项目.pooledAt })) return { ok: false, error: "这个项目的客户内容你暂时看不到（公海里的项目先领取再复盘）" };
 
     const 已知值 = await 取已知联系方式(项目.id, 项目.customerId, 项目.contactId);
-    const 材料 = await 读复盘材料(项目.id, 已知值, 项目);
+    const 材料 = await 读复盘材料(项目.id, 已知值, { ...项目, 创建只读 });
     if (!材料.记录们.length) return { ok: false, error: "这个项目还没有节点变更、沟通或卡点记录，没有可复盘的内容" };
     let 回: unknown;
     try {
