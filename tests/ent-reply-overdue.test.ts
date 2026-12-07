@@ -481,6 +481,25 @@ describe("钟上走一遍（到点提醒、自动转）", () => {
     expect((await 项目(id)).ownerId).toBe(丙.id);
   });
 
+  it("[E-978 审后 2] 指定 20:30（不在夜里）不照常：21:30 提醒、22:00 收回落夜里 → 次日 08:00 再提醒、08:30 才收回；夜里什么都不发", async () => {
+    const { id } = await 建线索(甲, { replyEndAt: 京(`${距基准(-1)} 20:30`) });
+    expect(await 超时转扫一遍(京(`${距基准(-1)} 21:30`))).toMatchObject({ 提醒: 1, 转出: 0 });
+    for (const t of [`${距基准(-1)} 22:00`, `${距基准(-1)} 23:30`, `${距基准(0)} 00:00`, `${距基准(0)} 07:59`]) {
+      expect(await 超时转扫一遍(京(t))).toEqual({ 提醒: 0, 转出: 0, 没转成: 0, 停: 0 });
+    }
+    expect(await 超时转扫一遍(京(`${距基准(0)} 08:00`))).toMatchObject({ 提醒: 1, 转出: 0 });
+    expect(await 超时转扫一遍(京(`${距基准(0)} 08:29`))).toMatchObject({ 转出: 0 });
+    expect(await 超时转扫一遍(京(`${距基准(0)} 08:30`))).toMatchObject({ 转出: 1 });
+    expect((await 项目(id)).ownerId).toBe(乙.id);
+  });
+
+  it("[E-978 审后 3] 首页 / 列表截止带 4A：夜里指定的那一位提醒后截止 = 提醒 + 30 分钟（夜里照常），不顺延到次日白天", async () => {
+    const { id } = await 建线索(甲, { replyEndAt: 京(`${距基准(-1)} 22:30`) });
+    expect(await 超时转扫一遍(京(`${距基准(-1)} 23:30`))).toMatchObject({ 提醒: 1 });
+    const 限 = await 超时时限们([{ id, 接手于: 京(`${距基准(-1)} 22:30`) }], 京(`${距基准(-1)} 23:40`));
+    expect(限.get(id)).toEqual({ 种: "转走", 截止: 京(`${距基准(0)} 00:00`) });
+  });
+
   it("停机补跑：开机那遍只补超时提醒，再等 30 分钟才转，不连环转", async () => {
     const { id } = await 建线索(甲, { replyEndAt: 京(`${距基准(0)} 10:00`) });
     // 10:00–15:00 停机，开机第一遍
@@ -1943,7 +1962,13 @@ describe("11-20 审查修正（B1 按时也只计新分配、B2 导入不算自�
     expect((await 超时通知(甲.id)).at(-1)!.body).toContain(`请在 明天（${月日(0)}）08:30 前记录一条有效沟通`);
     expect(await 超时转扫一遍(京(`${距基准(-1)} 22:30`))).toEqual(空扫);
     expect(await 超时转扫一遍(京(`${距基准(0)} 07:59`))).toEqual(空扫);
+    const 前 = (await 超时通知(甲.id)).length;
     expect(await 超时转扫一遍(京(`${距基准(0)} 08:00`))).toMatchObject({ 提醒: 1, 转出: 0 });
+    // E-978 审后 1：晨提醒不被前晚 21:45 再提醒的去重键挡掉，真落一条新通知，正文写 08:30 收回
+    const 后 = await 超时通知(甲.id);
+    expect(后).toHaveLength(前 + 1);
+    expect(后.at(-1)!.body).toContain("08:30");
+    expect(后.at(-1)!.body).not.toContain("已 60 分钟");
     expect(await 超时转扫一遍(京(`${距基准(0)} 08:29`))).toEqual(空扫);
     expect(await 超时转扫一遍(京(`${距基准(0)} 08:30`))).toMatchObject({ 转出: 1 });
     expect((await 项目(r.id)).ownerId).not.toBe(甲.id);
