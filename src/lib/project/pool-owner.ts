@@ -11,6 +11,7 @@ import { 企业版 } from "@/lib/enterprise/switch";
 import { 公海规则, 进公海关待办尾 } from "@/lib/enterprise/pool-rules";
 import { 看全部, 主题写 } from "@/lib/team-scope";
 import { 为空或不是我 } from "@/lib/enterprise/pool-prev-owner-where";
+import { 冷却起点, 还在冷却 } from "@/lib/enterprise/pool-cooldown";
 import { 自动删头, 自动删话 } from "@/lib/enterprise/coach-rec";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 创建人只读看, 能看全部, 只读按线, type 权限项目, type 谁 } from "@/lib/enterprise/permissions";
@@ -168,7 +169,7 @@ export async function 历史负责人(db: 读痕, projectId: string): Promise<st
 export async function 公海里历史负责人是(db: 读项目, 人们: readonly string[]): Promise<string[]> {
   if (!人们.length) return [];
   const 行 = await 看全部(() => db.project.findMany({
-    where: { pooledAt: { not: null }, deletedAt: null, poolPrevOwnerId: { in: [...人们] } },
+    where: { pooledAt: { gte: 冷却起点() }, deletedAt: null, poolPrevOwnerId: { in: [...人们] } }, // E-978：满 90 天的不算
     select: { id: true },
   }));
   return 行.map((r) => r.id);
@@ -181,7 +182,7 @@ export async function 我回避的公海项目(db: 读项目, meId: string): Pro
   if (!原负责人回避()) return [];
   // 市场成员创建人自己建的、自己放回的：回避只拦领、不拦看（E-855 / E-857，创建人算市场成员 一处判），不进这份「看不到」的名单
   if (创建人算市场成员(await 权限组织(), meId)) {
-    const 行 = await 看全部(() => db.project.findMany({ where: { pooledAt: { not: null }, deletedAt: null, poolPrevOwnerId: meId, creatorId: { not: meId } }, select: { id: true } }));
+    const 行 = await 看全部(() => db.project.findMany({ where: { pooledAt: { gte: 冷却起点() }, deletedAt: null, poolPrevOwnerId: meId, creatorId: { not: meId } }, select: { id: true } }));
     return 行.map((r) => r.id);
   }
   return 公海里历史负责人是(db, [meId]);
@@ -195,9 +196,9 @@ export async function 我回避的公海项目(db: 读项目, meId: string): Pro
 export async function 不回避条件(db: 读项目, meId: string): Promise<Prisma.ProjectWhereInput | null> {
   if (!原负责人回避()) return null;
   const 豁免创建 = 创建人算市场成员(await 权限组织(), meId); // 市场成员创建人自己放回的：回避只拦领、不拦看（E-855 / E-857）
-  const 有 = await 看全部(() => db.project.findFirst({ where: { pooledAt: { not: null }, deletedAt: null, poolPrevOwnerId: meId, ...(豁免创建 ? { creatorId: { not: meId } } : {}) }, select: { id: true } }));
+  const 有 = await 看全部(() => db.project.findFirst({ where: { pooledAt: { gte: 冷却起点() }, deletedAt: null, poolPrevOwnerId: meId, ...(豁免创建 ? { creatorId: { not: meId } } : {}) }, select: { id: true } }));
   if (!有) return null;
-  return { OR: [{ pooledAt: null }, ...(豁免创建 ? [{ creatorId: meId }] : []), 为空或不是我(meId) as Prisma.ProjectWhereInput] };
+  return { OR: [{ pooledAt: null }, { pooledAt: { lt: 冷却起点() } }, ...(豁免创建 ? [{ creatorId: meId }] : []), 为空或不是我(meId) as Prisma.ProjectWhereInput] };
 }
 
 /**
@@ -207,9 +208,9 @@ export async function 不回避条件(db: 读项目, meId: string): Promise<Pris
 export async function 是我放回的公海项目条件(db: 读项目, 人们: readonly string[]): Promise<Prisma.ProjectWhereInput | null> {
   if (!人们.length) return null;
   const 是 = [...人们];
-  const 有 = await 看全部(() => db.project.findFirst({ where: { pooledAt: { not: null }, deletedAt: null, poolPrevOwnerId: { in: 是 } }, select: { id: true } }));
+  const 有 = await 看全部(() => db.project.findFirst({ where: { pooledAt: { gte: 冷却起点() }, deletedAt: null, poolPrevOwnerId: { in: 是 } }, select: { id: true } }));
   if (!有) return null;
-  return { pooledAt: { not: null }, deletedAt: null, poolPrevOwnerId: { in: 是 } };
+  return { pooledAt: { gte: 冷却起点() }, deletedAt: null, poolPrevOwnerId: { in: 是 } };
 }
 
 /**
@@ -284,8 +285,9 @@ export async function 原负责人挡着(db: 读项目, me: 谁, p: { id: string
 
 /** 一个项目的原负责人（Project.poolPrevOwnerId，E-417 包 2）；没记（空列）返回 null。不看在不在公海，调用方自己先判 pooledAt。包 看全部 */
 export async function 项目放回人(db: 读项目, projectId: string): Promise<string | null> {
-  const p = await 看全部(() => db.project.findUnique({ where: { id: projectId }, select: { poolPrevOwnerId: true } }));
-  return p?.poolPrevOwnerId ?? null;
+  const p = await 看全部(() => db.project.findUnique({ where: { id: projectId }, select: { poolPrevOwnerId: true, pooledAt: true } }));
+  // E-978：进公海满 90 天的原负责人不再是「原负责人」（能领回、看得到）；没进公海的（pooledAt 空）不判冷却，照旧回列
+  return p?.poolPrevOwnerId && (!p.pooledAt || 还在冷却(p.pooledAt)) ? p.poolPrevOwnerId : null;
 }
 
 /**
@@ -326,8 +328,8 @@ export async function 项目放回人们(db: 读项目, projectIds: string[]): P
   const 们 = new Map<string, string>();
   const ids = [...new Set(projectIds)];
   for (let i = 0; i < ids.length; i += 一批id数) {
-    const 行 = await 看全部(() => db.project.findMany({ where: { id: { in: ids.slice(i, i + 一批id数) } }, select: { id: true, poolPrevOwnerId: true } }));
-    for (const r of 行) if (r.poolPrevOwnerId) 们.set(r.id, r.poolPrevOwnerId);
+    const 行 = await 看全部(() => db.project.findMany({ where: { id: { in: ids.slice(i, i + 一批id数) } }, select: { id: true, poolPrevOwnerId: true, pooledAt: true } }));
+    for (const r of 行) if (r.poolPrevOwnerId && (!r.pooledAt || 还在冷却(r.pooledAt))) 们.set(r.id, r.poolPrevOwnerId);
   }
   return 们;
 }

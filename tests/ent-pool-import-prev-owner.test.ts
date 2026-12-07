@@ -80,6 +80,9 @@ const 公海页里 = async (u: 人) => new Set((await 以(u, () => 读公海页(
 const 看得到 = async (u: 人, c: string) => !!(await 以(u, () => prisma.customer.findUnique({ where: { id: c }, select: { id: true } })));
 
 beforeEach(async () => {
+  // E-978 冷却按进公海时刻算：固定「现在」= 导入后第 3 天，别随真实时间滑出 90 天
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date(导入时刻.getTime() + 3 * 86400000));
   await resetDb();
   invalidateSettingsCache();
   忘掉企业版范围();
@@ -94,6 +97,7 @@ beforeEach(async () => {
 });
 
 afterEach(() => {
+  vi.useRealTimers();
   vi.unstubAllEnvs();
   忘掉企业版范围();
 });
