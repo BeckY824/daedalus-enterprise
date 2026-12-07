@@ -1,6 +1,6 @@
 import { 角色名, type 业务角色 } from "@/lib/sync/dept-policy";
 import type { 组织 } from "@/lib/enterprise/org-core";
-import { 是系统管理员, 是市场角色 } from "@/lib/enterprise/permissions";
+import { 是系统管理员 } from "@/lib/enterprise/permissions";
 
 /**
  * 客户详情页计划块的归属标注（E-560 第 6 项）：市场把客户转给销售后，市场留下的计划不搬（P-转-10），
@@ -33,7 +33,7 @@ export function 计入待办数的计划<T extends { 他人?: boolean }>(计划�
 /**
  * 客户详情页待办计划只留我看得到的（P-看-12、P-界面-62）：挂在我看得到的项目上的、本人的；其余只数条数，标题、负责人、链接都不给。
  * 没挂项目的：默认照给（含 P-转-10 市场留下的客户层计划）；传了 藏无项目 时（E-925，Even 选 A：客户负责人看到别人名下不挂项目的计划也动不了、
- * 还会误以为是自己的事）别人名下的也进隐藏，只有 藏无项目.例外人（市场成员，淡显标出是谁的那一类）照旧留下。可见项目 id 用沟通汇总已算好的那一份
+ * 还会误以为是自己的事）别人名下的也进隐藏（含市场 / 渠运转客户时留下的，E-927 Even 选 A：例外人名单恒空，字段留着不动接口）。可见项目 id 用沟通汇总已算好的那一份
  */
 export function 滤同事项目计划<T extends { ownerId: string; projectId: string | null }>(
   计划们: T[],
@@ -57,7 +57,7 @@ export function 数同事在推项目的计划(隐藏: readonly { projectId: str
 
 /**
  * 「谁触发隐藏不挂项目的同事计划」唯一的一份口径（E-925）：客户页、AI 查客户详情、AI 通用查数、服务端写计划的挡共用，不再各写一遍。
- * 我是这位客户的负责人、又不是系统管理员（销售、销售管理、总管理当了客户负责人都算）→ 返回 { 例外人 }（计划人里的市场 / 渠运，留下不藏）；
+ * 我是这位客户的负责人、又不是系统管理员（销售、销售管理、总管理当了客户负责人都算）→ 返回 { 例外人 }（E-927：市场 / 渠运留下的也藏、只计数，例外人恒空）；
  * 其余（不是客户负责人、系统管理员、组织读不到）→ null = 不藏。项目负责人 B 不是客户负责人 → null
  */
 export function 藏无项目of(
@@ -67,5 +67,6 @@ export function 藏无项目of(
   计划人们: Iterable<string>,
 ): { 例外人: Set<string> } | null {
   if (!org || !客户负责人id || 客户负责人id !== 我.id || 是系统管理员(我, org)) return null;
-  return { 例外人: new Set([...计划人们].filter((id) => 是市场角色(org, id))) };
+  void 计划人们;
+  return { 例外人: new Set<string>() };
 }

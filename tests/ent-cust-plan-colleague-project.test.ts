@@ -126,17 +126,18 @@ describe("客户页待办计划：同事项目上的只数条数（P-看-12、P-
     const r = await 页({ id: 销售A });
     expect(r.标题们).toContain("市场留下的客户层计划");
   });
-  it("E-925：客户负责人（销售 A）看别人名下不挂项目的计划：同事的藏起来进条数，市场成员留下的照旧淡显，自己的照给", async () => {
+  it("E-925：客户负责人（销售 A）看别人名下不挂项目的计划：同事的、市场留下的都藏起来进条数（E-927），自己的照给", async () => {
     await 排("B客户层计划", 销售B, null, 7);
-    const r = await 页({ id: 销售A }, { 例外人: new Set([市场]) });
-    expect(r.标题们).toEqual(["A项目计划", "市场留下的客户层计划", "A客户层计划"]);
+    const r = await 页({ id: 销售A }, { 例外人: new Set<string>() });
+    expect(r.标题们).toEqual(["A项目计划", "A客户层计划"]);
     expect(r.标题们).not.toContain("B客户层计划");
-    expect(r.隐藏数).toBe(2); // B 项目计划 + B 客户层计划
+    expect(r.标题们).not.toContain("市场留下的客户层计划");
+    expect(r.隐藏数).toBe(3); // B 项目计划 + 市场留下的 + B 客户层计划
     const 全 = await raw.followPlan.findMany({ where: { customerId: 甲, done: false } });
-    const { 隐藏 } = 滤同事项目计划(全, new Set([A项目]), 销售A, { 例外人: new Set([市场]) });
+    const { 隐藏 } = 滤同事项目计划(全, new Set([A项目]), 销售A, { 例外人: new Set<string>() });
     // 不挂项目的（别人名下）算进条数，挂在项目上的仍只数还在推的（这里 B 项目在推）
-    expect(数同事在推项目的计划(隐藏, new Set([B项目]))).toBe(2);
-    expect(数同事在推项目的计划(隐藏, new Set<string>())).toBe(1);
+    expect(数同事在推项目的计划(隐藏, new Set([B项目]))).toBe(3);
+    expect(数同事在推项目的计划(隐藏, new Set<string>())).toBe(2);
   });
   it("滤同事项目计划 不传 藏无项目 = 默认不藏无项目的（谁该传由 藏无项目of 定，见下面各角色用例）", async () => {
     const r = await 页({ id: 销管 });
@@ -154,19 +155,19 @@ describe("客户页待办计划：同事项目上的只数条数（P-看-12、P-
         expect(await 同事项目计划挡({ id: 总管, role: "ADMIN" }, id)).toBeNull();
       } finally { await raw.customer.update({ where: { id: 甲 }, data: { salesOwnerId: 销售A } }); }
     });
-    it("销售管理当客户负责人 → 下属不挂项目的计划要藏、要挡；市场留下的例外", async () => {
+    it("销售管理当客户负责人 → 下属不挂项目的计划要藏、要挡；市场留下的也藏、也挡（E-927）", async () => {
       const org = await 权限组织();
       const 藏 = 藏无项目of(org, { id: 销管 }, 销管, [销售B, 市场]);
       expect(藏).not.toBeNull();
-      expect([...藏!.例外人]).toEqual([市场]);
+      expect([...藏!.例外人]).toEqual([]);
       await raw.customer.update({ where: { id: 甲 }, data: { salesOwnerId: 销管 } });
       try {
         const 全 = await raw.followPlan.findMany({ where: { customerId: 甲, projectId: null, done: false } });
-        expect(滤同事项目计划(全, new Set(), 销管, 藏).留下.map((p) => p.subject).sort()).toEqual(["市场留下的客户层计划"]);
+        expect(滤同事项目计划(全, new Set(), 销管, 藏).留下.map((p) => p.subject).sort()).toEqual([]);
         const b = (await raw.followPlan.findFirst({ where: { customerId: 甲, subject: "B客户层计划" } }))!.id;
         const m = 计划["市场留下的客户层计划"];
         expect(await 同事项目计划挡({ id: 销管 }, b)).toContain("看不到");
-        expect(await 同事项目计划挡({ id: 销管 }, m)).toBeNull();
+        expect(await 同事项目计划挡({ id: 销管 }, m)).toContain("看不到");
       } finally { await raw.customer.update({ where: { id: 甲 }, data: { salesOwnerId: 销售A } }); }
     });
     it("销售管理 / 总管理 / 系统管理员 / 销售 B 不是客户负责人 → 不藏、服务端放", async () => {
@@ -179,22 +180,22 @@ describe("客户页待办计划：同事项目上的只数条数（P-看-12、P-
       expect(await 同事项目计划挡({ id: 销管 }, b)).toBeNull();
       expect(await 同事项目计划挡({ id: 总管, role: "ADMIN" }, b)).toBeNull();
     });
-    it("项目负责人 B 不是客户负责人 → 不藏；客户负责人 A 对 B 的不挂项目计划藏、对市场留下的不藏", async () => {
+    it("项目负责人 B 不是客户负责人 → 不藏；客户负责人 A 对 B 的不挂项目计划藏、对市场留下的也藏（E-927）", async () => {
       const org = await 权限组织();
       expect(藏无项目of(org, { id: 销售B }, 销售A, [销售A])).toBeNull();
       const 藏 = 藏无项目of(org, { id: 销售A }, 销售A, [销售B, 市场]);
-      expect([...藏!.例外人]).toEqual([市场]);
+      expect([...藏!.例外人]).toEqual([]);
       const b = (await raw.followPlan.findFirst({ where: { customerId: 甲, subject: "B客户层计划" } }))!.id;
       expect(await 同事项目计划挡({ id: 销售A }, b)).toContain("看不到");
-      expect(await 同事项目计划挡({ id: 销售A }, 计划["市场留下的客户层计划"])).toBeNull();
+      expect(await 同事项目计划挡({ id: 销售A }, 计划["市场留下的客户层计划"])).toContain("看不到");
     });
-    it("渠运留下的 → 例外（市场角色 = marketing_mgr、channel_ops）", async () => {
+    it("渠运留下的 → 也藏（E-927，例外人恒空）", async () => {
       const 渠 = "cplan_chan";
       await raw.user.create({ data: { id: 渠, email: `${渠}@x.com`, name: 渠, password: "x", role: "SALES" } });
       await raw.entMember.create({ data: { userId: 渠, bizRole: "channel_ops" } });
       忘掉企业版范围();
       const org = await 权限组织();
-      expect([...藏无项目of(org, { id: 销售A }, 销售A, [渠, 销售B])!.例外人]).toEqual([渠]);
+      expect([...藏无项目of(org, { id: 销售A }, 销售A, [渠, 销售B])!.例外人]).toEqual([]);
     });
     it("未知客户负责人 / 组织读不到 → 不藏", async () => {
       expect(藏无项目of(null, { id: 销售A }, 销售A, [销售B])).toBeNull();
@@ -207,11 +208,11 @@ describe("客户页待办计划：同事项目上的只数条数（P-看-12、P-
       const 行 = await raw.followPlan.findMany({ where: { customerId: 甲, ...(条件 ? { AND: [条件] } : {}) } });
       return 行.map((p) => p.subject);
     };
-    it("客户负责人 A：查不到同事项目上的、不挂项目的同事计划主题；自己的、市场留下的照给", async () => {
+    it("客户负责人 A：查不到同事项目上的、不挂项目的同事计划主题；自己的照给、市场留下的也不给（E-927）", async () => {
       const 们 = await 查({ id: 销售A });
       expect(们).toContain("A项目计划");
       expect(们).toContain("A客户层计划");
-      expect(们).toContain("市场留下的客户层计划");
+      expect(们).not.toContain("市场留下的客户层计划");
       expect(们).not.toContain("B项目计划");
       expect(们).not.toContain("B客户层计划");
     });
@@ -259,7 +260,7 @@ describe("客户页待办计划：同事项目上的只数条数（P-看-12、P-
         await raw.project.deleteMany({ where: { id: { in: 批ids } } });
       }
     });
-    it("条线总管理（director、设了业务线、无系统管理员标记）当客户负责人：别人名下不挂项目的计划被藏，市场留下的例外照给", async () => {
+    it("条线总管理（director、设了业务线、无系统管理员标记）当客户负责人：别人名下不挂项目的计划被藏，市场留下的也藏（E-927）", async () => {
       const 线总 = "cplan_linedir";
       await raw.user.create({ data: { id: 线总, email: `${线总}@x.com`, name: 线总, password: "x", role: "SALES" } });
       const 客户 = (await raw.customer.create({ data: { name: "QA-计划客户线总", phone: "13800002799", salesOwnerId: 线总 } })).id;
@@ -274,7 +275,7 @@ describe("客户页待办计划：同事项目上的只数条数（P-看-12、P-
         expect(条件).not.toBeNull();
         const 们 = (await raw.followPlan.findMany({ where: { customerId: 客户, AND: [条件!] } })).map((p) => p.subject);
         expect(们).not.toContain("线总-B无项目");
-        expect(们).toContain("线总-市场留下");
+        expect(们).not.toContain("线总-市场留下");
       } finally {
         await raw.followPlan.deleteMany({ where: { customerId: 客户 } });
         await raw.customer.delete({ where: { id: 客户 } });
