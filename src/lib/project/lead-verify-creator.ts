@@ -156,14 +156,17 @@ export async function 创建人代判(me: 谁, projectId: string, 步: 验证钟
   let r: 结果;
   if (步 === "销售终验") {
     const 系统人: 谁 = { id: 系统.id, role: "ADMIN" };
+    let 抢到 = false; // 改节点遇到「已在目标节点」直接回 ok、不跑同事务：没抢到这一步就不能当成代判成功
     r = await 改节点(系统人, p.id, { phase: "线索", node: MQL合格去 }, undefined, {
       验证放行: true, 入口: "线索验证判定", 系统代推: true, 留痕备注,
       同事务: async (tx) => {
         if (!(await 抢这一步(tx, p.id, 读, { salesAck: "接受复核", ackedAt: 现在, verdict: "有效线索", finalResult: "有效线索", pending: null }))) return 判过了;
         await tx.entLeadVerifyLog.create({ data: { projectId: p.id, step: "销售终验", verdict: "接受复核", note: 记, userId: me.id } });
+        抢到 = true;
         return null;
       },
     });
+    if (r.ok && !抢到) return 判过了;
   } else if (步 === "市场复核") {
     const 段 = { reviewResult: 选.有效 ? "有效" : "无效", reviewNote: 记, reviewedById: me.id, reviewedAt: 现在 };
     if (选.有效) r = await 写状态(p.id, 读, { ...段, pending: "销售终验" }, { step: "市场复核", verdict: "有效", note: 记, userId: me.id }, true);
@@ -174,14 +177,17 @@ export async function 创建人代判(me: 谁, projectId: string, 步: 验证钟
     }
   } else if (选.有效) {
     // 同销售终验：推节点和抢这一步在同一个事务里，先抢这一步再写日志；负责人先判了无效 = 抢不到，整体回滚、节点不动
+    let 抢到 = false; // 同上：节点已被负责人推到目标节点时 改节点 不跑同事务，没抢到就是判过了
     r = await 改节点({ id: 系统.id, role: "ADMIN" }, p.id, { phase: "线索", node: MQL合格去 }, undefined, {
       验证放行: true, 入口: "线索验证判定", 系统代推: true, 留痕备注,
       同事务: async (tx) => {
         if (!(await 抢这一步(tx, p.id, 读, { ...清空, verifiedById: me.id, verifiedAt: 现在, verifyNote: 记, invalidReason: null, verdict: "有效线索", finalResult: "有效线索", pending: null }))) return 判过了;
         await tx.entLeadVerifyLog.create({ data: { projectId: p.id, step: "销售初判", verdict: "有效", note: 记, userId: me.id } });
+        抢到 = true;
         return null;
       },
     });
+    if (r.ok && !抢到) return 判过了;
   } else {
     const 原因 = await 核无效原因(选.invalidReason, p.customerId, 选.凭证, me.id, p.id);
     if (!原因.ok) return 原因;

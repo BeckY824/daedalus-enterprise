@@ -15,7 +15,7 @@
  */
 import { 刷新公司自定日 } from "@/lib/enterprise/cn-workday";
 import { prisma } from "../prisma";
-import { getSetting, setSetting } from "../settings";
+import { getSetting, invalidateSettingsCache } from "../settings";
 import { 看全部 } from "../team-scope";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 读组织 } from "@/lib/enterprise/org";
@@ -56,11 +56,21 @@ export const 初判计时生效key = "enterprise.lead_verify_timeout.initial_sin
 export const 九十拍生效key = "enterprise.lead_verify_timeout.nudge90_since";
 const 记过坏值 = new Map<string, string>();
 async function 读或记生效时刻(key: string, 现在: Date): Promise<Date> {
-  const v = await getSetting<unknown>(key);
+  let v = await getSetting<unknown>(key);
+  if (v == null) {
+    // 没有才建：并发的另一个进程先建了就读它的，不覆盖
+    try {
+      await prisma.setting.create({ data: { key, value: JSON.stringify(现在.toISOString()) } });
+      invalidateSettingsCache();
+      return 现在;
+    } catch {
+      invalidateSettingsCache();
+      v = await getSetting<unknown>(key);
+    }
+  }
   const t = typeof v === "string" ? new Date(v) : null;
   if (t && !Number.isNaN(t.getTime())) return t;
-  if (v == null) await setSetting(key, 现在.toISOString());
-  else {
+  if (v != null) {
     // 钟一分钟一遍：同一个坏值只报一次（照 reply-overdue 记过坏生效值）
     const 坏 = JSON.stringify(v);
     if (记过坏值.get(key) !== 坏) {
@@ -131,7 +141,7 @@ export async function 验证时限扫一遍(现在: Date = new Date(), 上限: n
     }));
     // E-1006：销售初判（线索分到销售、销售还没判）也计时：没有验证行，或验证行是「暂未判定」且没在等哪步
     // 起钟 = 建线索 / 最后一次分配·领取·转派 / 验证行更新里最晚的：这几样任何一样在初判生效之后都可能进来，先放进来，下面按算出的起钟再筛
-    const 近分配 = await 看全部(() => prisma.entLeadAssign.findMany({ where: { createdAt: { gte: 初判生效 }, projectId: { not: null } }, select: { projectId: true }, distinct: ["projectId"], take: 上限 }));
+    const 近分配 = await 看全部(() => prisma.entLeadAssign.findMany({ where: { createdAt: { gte: 初判生效 }, projectId: { not: null } }, select: { projectId: true }, distinct: ["projectId"], orderBy: { createdAt: "desc" }, take: 上限 }));
     const 初判们 = await 看全部(() => prisma.project.findMany({
       where: {
         ...项目条件,

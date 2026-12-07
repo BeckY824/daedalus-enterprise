@@ -348,6 +348,23 @@ describe("E-1006 创建人代判（库级）", () => {
       expect(痕[0].userId).toBe(乙.id);
     });
 
+    it("P-线索-07 负责人已把节点推到线索推进但还没写判定时代判：返回已被别人判过，不发代判通知、不写日志", async () => {
+      const id = await 项目();
+      const t90 = await 扫到90(起);
+      // 代判核 90 通知的当口，节点已被推到目标节点（改节点 遇到已在目标节点会直接回 ok、不跑同事务）
+      const 原 = prisma.entNotice.findFirst.bind(prisma.entNotice);
+      const spy = vi.spyOn(prisma.entNotice, "findFirst").mockImplementationOnce(((...a: Parameters<typeof 原>) => (async () => {
+        await prisma.project.update({ where: { id }, data: { node: "线索推进" } });
+        return 原(...a);
+      })()) as typeof 原);
+      const r = await 创建人代判(市员, id, "销售初判", { 有效: true }, t90);
+      spy.mockRestore();
+      expect(错(r)).toContain("已被别人判过");
+      expect(await 代判通知(乙.id)).toBe(0);
+      expect(await 代判通知(销管.id)).toBe(0);
+      expect(await 痕们(id)).toHaveLength(0);
+    });
+
     it("P-线索-07 并入重新起算后，旧一轮的 90 通知不能放行代判；新一轮的 90 通知发出后才能", async () => {
       const id = await 项目();
       await 扫到90(起); // 旧一轮：起点 = 起，90 拍已发

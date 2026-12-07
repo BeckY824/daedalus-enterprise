@@ -340,7 +340,9 @@ export function 市场复核人们(org: 组织, p: 复核看的项目): string[]
   const 客户链 = 一条链(p.customer?.creator?.userId);
   if (客户链.length) return 客户链;
   const 兜 = org.无主线索复核人;
+  // 回退口径待 Even 定（见下方最后一步）
   if (兜 && org.成员.has(兜) && 兜 !== p.ownerId && 兜 !== p.代判人) return [兜];
+  // 回退口径待 Even 定：排除代判人后一个都不剩时，现在回退给代判人本人（他自问自答）
   const 管们 = [...org.成员.keys()].filter((id) => 是系统管理员of(org, id) && id !== p.代判人);
   return 管们.length ? 管们 : [...org.成员.keys()].filter((id) => 是系统管理员of(org, id));
 }
