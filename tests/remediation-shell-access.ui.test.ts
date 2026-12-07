@@ -28,13 +28,15 @@ async function open(url = "/channels", width = 1200): Promise<Page> {
   await page.goto("http://shell.test" + url); await page.addScriptTag({ content: bundle });
   await page.getByRole("button", { name: "QA，账号菜单" }).waitFor(); return page;
 }
-it("H-100 手机账号菜单可退出并POST注销、刷新会话，设置入口可操作", async () => {
+it("H-100 手机账号菜单可退出并POST注销、刷新会话，设置入口（手机导航菜单）可操作", async () => {
   const page = await open("/channels", 390); const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
   await page.getByRole("button", { name: "QA，账号菜单" }).click();
   expect(await page.getByRole("menu").innerText()).toContain("当前工作区：QA工作区");
-  await page.getByRole("menuitem", { name: /设置$/ }).hover();
+  // 12-07：设置入口挪出账号菜单（左栏账号行上方 / 手机导航菜单里各一个），账号菜单里不再有
+  expect(await page.getByRole("menuitem", { name: /设置$/ }).count()).toBe(0);
   await page.screenshot({ path: path.resolve("../测试证据-2026-10-08/整改-手机账号菜单.png"), animations: "disabled" });
   expect(await page.locator(".ant-table-content").evaluate(el => el.scrollWidth > el.clientWidth)).toBe(true);
+  await page.keyboard.press("Escape"); await page.getByRole("button", { name: "打开导航菜单" }).click();
   await page.getByRole("menuitem", { name: /设置$/ }).click();
   await expect.poll(() => page.evaluate(() => Reflect.get(window, "__route"))).toBe("/settings");
   let method = ""; await page.route("**/api/auth/logout", r => { method = r.request().method(); return r.fulfill({ status: 200, contentType: "application/json", body: '{"ok":true}' }); });

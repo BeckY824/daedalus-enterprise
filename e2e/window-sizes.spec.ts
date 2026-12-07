@@ -211,12 +211,11 @@ test("J-207：弹框在高窗口里上下居中，不钉在离顶 100px", async 
 test("J-207：设置浮层切到长的那一栏，整层高度不跟着蹿", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await 登录(page);
-  // 从账号菜单开：浮层（直接敲 /settings 是整页）
+  // 从左栏账号行上方的「设置」开：浮层（直接敲 /settings 是整页）
   await expect(async () => {
-    if (!(await page.getByRole("menuitem").filter({ hasText: "设置" }).isVisible())) await page.getByRole("button", { name: /账号菜单/ }).click();
-    await expect(page.getByRole("menuitem").filter({ hasText: "设置" })).toBeVisible({ timeout: 2_000 });
+    if (!(await page.locator(".setm-box").isVisible())) await page.getByRole("navigation", { name: "主导航" }).getByRole("link", { name: "设置" }).click();
+    await expect(page.locator(".setm-box")).toBeVisible({ timeout: 2_000 });
   }).toPass({ timeout: 30_000 });
-  await page.getByRole("menuitem").filter({ hasText: "设置" }).click({ position: { x: 120, y: 12 } });
   const 层 = page.locator(".setm-box");
   await expect(层).toBeVisible();
   await page.waitForTimeout(400);

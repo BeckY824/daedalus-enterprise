@@ -187,30 +187,19 @@ test.describe("中栏跟着路由走", () => {
     await expect(page).toHaveURL(/\/follow-ups$/);
   });
 
-  test("设置从账号菜单进，弹的是一层浮层——不是另一页，也不摆两列目录", async ({ page }) => {
+  test("设置从左栏进，弹的是一层浮层——不是另一页，也不摆两列目录", async ({ page }) => {
     await 登录(page);
-    // 左栏 2026-09-17 起没有「设置」了：那一列是每天干活的地方，设置是偶尔去一趟的抽屉
-    await expect(page.getByRole("navigation", { name: "主导航" }).getByRole("link", { name: "设置" })).toHaveCount(0);
+    // 12-07 起「设置」在左栏账号行正上方，账号菜单里没有了
+    await expect(page.getByRole("navigation", { name: "主导航" }).getByRole("link", { name: "设置" })).toHaveCount(1);
 
-    /* 冷启动编译时页面可能还没水合，第一下点了没反应（整套连跑时偶发，单跑都过）：
-       没弹出来就再点，直到菜单真的出现 */
+    // 冷启动编译时页面可能还没水合，第一下点了没反应：没弹出来就再点
+    const 设置链接 = page.getByRole("navigation", { name: "主导航" }).getByRole("link", { name: "设置" });
     await expect(async () => {
-      if (!(await page.getByRole("menuitem").filter({ hasText: "设置" }).isVisible())) await page.getByRole("button", { name: /账号菜单/ }).click();
-      await expect(page.getByRole("menuitem").filter({ hasText: "设置" })).toBeVisible({ timeout: 2_000 });
+      if (!(await page.locator(".setm-box").isVisible())) await 设置链接.click();
+      await expect(page.locator(".setm-box")).toBeVisible({ timeout: 2_000 });
     }).toPass({ timeout: 30_000 });
     // 「个人资料」不在这个菜单里：它是设置里的第一栏，同一个地方不开两个门（2026-09-18）
     await expect(page.getByRole("menuitem").filter({ hasText: "个人资料" })).toHaveCount(0);
-    /**
-     * **点的是整行，不是那两个字。** 原来这条点的是 label 里的 <Link>，
-     * 于是漏掉了 0.34.1 上报的那个 bug：真人点在图标上或右边那片空白上，
-     * 菜单关掉、什么也没发生。这里故意点行的右端（⌘, 那一侧）。
-     */
-    const 设置行 = page.getByRole("menuitem").filter({ hasText: "设置" });
-    /* 用 position 而不是自己算坐标：菜单是弹出来的，自己量会量在动画中间那一帧上，
-       点出去就落到了遮罩上（第一版这么写，跑十次红一次）。
-       x=120 在那两个字右边一大截，行本身 min-width 150 */
-    await 设置行.click({ position: { x: 120, y: 12 } });
-
     // 地址变了（能分享、后退就是关闭），但底下那一页还在——它是一层，不是一次跳转
     await expect(page).toHaveURL(到.设置);
     await expect(page.locator(".setm-box")).toBeVisible();
@@ -334,11 +323,11 @@ test.describe("设置浮层：背后不冒面板、高亮和正文对得上、�
   test.afterAll(async ({ browser }) => 拆掉假模型(browser));
 
   async function 从账号菜单开设置(page: Page) {
+    // 12-07 起入口在左栏账号行上方（函数名沿用）
     await expect(async () => {
-      if (!(await page.getByRole("menuitem").filter({ hasText: "设置" }).isVisible())) await page.getByRole("button", { name: /账号菜单/ }).click();
-      await expect(page.getByRole("menuitem").filter({ hasText: "设置" })).toBeVisible({ timeout: 2_000 });
+      if (!(await page.locator(".setm-box").isVisible())) await page.getByRole("navigation", { name: "主导航" }).getByRole("link", { name: "设置" }).click();
+      await expect(page.locator(".setm-box")).toBeVisible({ timeout: 2_000 });
     }).toPass({ timeout: 30_000 });
-    await page.getByRole("menuitem").filter({ hasText: "设置" }).click({ position: { x: 120, y: 12 } });
     await expect(page.locator(".setm-box")).toBeVisible();
   }
 
