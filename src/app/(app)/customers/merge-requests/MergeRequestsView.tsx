@@ -191,7 +191,7 @@ export default function MergeRequestsView({ 等我, 我发起, 我, 只读原因
     { title: "进度", key: "进度", width: 100, render: (_, r) => 进度话(r) },
     { title: "发起时间", dataIndex: "发起", width: 140, render: 时刻 },
     { title: "失效", key: "到期", width: 90, render: (_, r) => (办了[r.id] ? "—" : 剩(r)) },
-    { title: "", key: "op", width: 200, render: (_, r) => (办了[r.id] ? 结果格(办了[r.id]) : 处理钮(r)) },
+    { title: "", key: "op", width: 200, fixed: "right", render: (_, r) => (办了[r.id] ? 结果格(办了[r.id]) : 处理钮(r)) },
   ];
   const 我发起时间 = (r: 合并申请一条) => (r.状态 === "待同意" ? `${等了几天(r.发起)}，${剩几天(r.到期)}` : r.结束 ? `${时刻(r.结束)} 结束` : 时刻(r.发起));
   const 我发起时间全 = (r: 合并申请一条) => `${时刻(r.发起)} 发起${r.原因 ? `；${r.原因}` : ""}`;
@@ -200,7 +200,7 @@ export default function MergeRequestsView({ 等我, 我发起, 我, 只读原因
     { title: "状态", key: "状态", width: 90, render: (_, r) => <Tag color={状态色[显示状态(r)] ?? "default"}>{显示状态(r)}</Tag> },
     { title: "同意人", key: "同意人", width: 260, ...省略, render: (_, r) => { const 话 = r.同意人.map(同意人话).join("，"); return <span title={话}>{话}</span>; } },
     { title: "时间", key: "时间", width: 170, ...省略, render: (_, r) => <span title={我发起时间全(r)}>{我发起时间(r)}</span> },
-    { title: "", key: "op", width: 150, render: (_, r) => 撤回钮(r) },
+    { title: "", key: "op", width: 150, fixed: "right", render: (_, r) => 撤回钮(r) },
   ];
 
   /** 手机：一张一块，「项 值」一行一项，值一行省略 */

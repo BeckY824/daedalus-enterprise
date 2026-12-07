@@ -224,14 +224,29 @@ export async function 客户沟通汇总一条(me: { id: string; role?: string }
  * 客户页渲染一次要两样（沟通记录第一页 + 「跟进」菜单）：看得到的项目只算一遍（连挂过 = true），
  * 菜单滤掉只从「挂过」来的——和分开调 客户沟通汇总、跟进去处们 结果一样，少算一遍项目（主客户、关联、项目行、客户可见、回避各一句）
  */
-export async function 客户页沟通两样(me: { id: string; role?: string }, customerId: string, 可见: 可见法 = 看得到的客户, 客?: 售后客户格): Promise<[汇总页, 跟进去处[]]> {
+export async function 客户页沟通两样(me: { id: string; role?: string }, customerId: string, 可见: 可见法 = 看得到的客户, 客?: 售后客户格): Promise<[汇总页, 跟进去处[], Set<string>]> {
   const [们, org, 跳过] = await Promise.all([看得到的项目们(me, customerId, true, 可见), 权限组织(), 视图中跳过()]);
   const 菜单 = 们.filter((x) => !x.只挂过);
   const 名表 = 项目名表(们);
   // 售后去处补进来的那批（客户负责人看不到的交付结清项目）顺带给汇总收「本人售后」那一段：不另查
   const 售后 = await 售后去处(me, customerId, 菜单, org, 客);
   const 本人售后 = new Map(售后.补.filter((p) => !名表.has(p.id)).map((p) => [p.id, p.名]));
-  return [await 汇总一页(customerId, 名表, undefined, { me, 项目: 本人售后 }, undefined, me, 客?.客户在公海), 排去处(me, 菜单, org, 售后, 跳过)];
+  // 第三样：这位客户页上我看得到的项目 id（含本人售后那段），客户页滤同事项目上的待办计划用（P-看-12、P-界面-62），不另查库
+  const 可见项目 = new Set<string>([...名表.keys(), ...本人售后.keys()]);
+  return [await 汇总一页(customerId, 名表, undefined, { me, 项目: 本人售后 }, undefined, me, 客?.客户在公海), 排去处(me, 菜单, org, 售后, 跳过), 可见项目];
+}
+
+/**
+ * 客户页上我看得到的项目 id（含本人售后那段，看得到的就放行，不按角色）：和 客户页沟通两样 第三个返回值同一份，不取沟通汇总。
+ * 服务端写计划的挡（plan-project-guard.ts）用，和页面滤同事项目计划同一把尺
+ */
+export async function 客户页可见项目ids(me: { id: string; role?: string }, customerId: string, 可见: 可见法 = 看得到的客户): Promise<Set<string>> {
+  const [们, org] = await Promise.all([看得到的项目们(me, customerId, true, 可见), 权限组织()]);
+  const 菜单 = 们.filter((x) => !x.只挂过);
+  const 名表 = 项目名表(们);
+  // 和 客户页沟通两样 同一写法：不传「客」时按客户取一次，客户负责人才看得到同事交付结清的项目（售后补）
+  const 售后 = await 售后去处(me, customerId, 菜单, org, org ? await 售后客户(customerId) : undefined);
+  return new Set<string>([...名表.keys(), ...售后.补.filter((p) => !名表.has(p.id)).map((p) => p.id)]);
 }
 
 /** 客户列表「最近跟进」那一句最多给多少字（列里一行省略，悬停看全文） */
