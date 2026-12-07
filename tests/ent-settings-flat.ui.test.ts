@@ -20,6 +20,7 @@ beforeAll(async () => {
         <Card title="第二块" extra={<span>只看</span>} data-testid="second"><Card title="里层" data-testid="inner">内容</Card><Card title="里层二" data-testid="inner2">内容</Card></Card>
         <Alert type="info" showIcon title="一句说明" data-testid="info"/>
         <Alert type="warning" showIcon title="一句警告" data-testid="warn"/>
+        <Alert type="success" showIcon title="一句成功" data-testid="ok"/>
       </Space>
     </div></div></App>);`);
   browser = await chromium.launch();
@@ -53,6 +54,8 @@ for (const w of [1024, 390]) {
       // 说明类提示条去底去框，警告保留
       expect((await 样(page, "[data-testid=info]", ["background-color"]))["background-color"]).toBe("rgba(0, 0, 0, 0)");
       expect((await 样(page, "[data-testid=warn]", ["background-color"]))["background-color"]).not.toBe("rgba(0, 0, 0, 0)");
+      // 成功提示不压成灰字底：保留底色
+      expect((await 样(page, "[data-testid=ok]", ["background-color"]))["background-color"]).not.toBe("rgba(0, 0, 0, 0)");
       // 能看见：标题和说明文字都在，且在视口宽里
       for (const t of ["多项目客户的公海走法", "第二块", "里层", "一句说明", "一句警告"]) await page.getByText(t, { exact: true }).first().waitFor();
       const 横 = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
