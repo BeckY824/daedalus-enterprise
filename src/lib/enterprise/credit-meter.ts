@@ -36,7 +36,7 @@ export function token折点数(token: number): number {
 
 /**
  * 各入口的冻结预估点数默认值（读不到配置时用）。
- * X-187：普通对话（ai-ask）1、背调（ai-research）10；转写每 10 分钟 5（本分支没有转写计量，不在表里）。
+ * X-187：普通对话（ai-ask）1、背调（ai-research）10；转写每 10 分钟 5（asr，这个数是「每 10 分钟」的基准，不是一次的预估，见 转写点数）。
  * 其余入口 X-187 没定，沿用原占位值（按各入口最长输出估），等 Even 定。
  */
 export const 默认预估点数 = {
@@ -49,6 +49,7 @@ export const 默认预估点数 = {
   "ai-profile-suggest": 8,
   "ai-coach-rec": 10,
   "ai-ask": 1,
+  "asr": 5,
 } as const;
 export type 计量入口名 = keyof typeof 默认预估点数;
 
@@ -66,6 +67,13 @@ export async function 取预估点数(入口: 计量入口名): Promise<number> 
   } catch {
     return 默认;
   }
+}
+
+/** 转写按时长计：每满 / 不满 10 分钟算一档（向上取整、至少一档），每档 基准 点（基准取 取预估点数("asr")，默认 5） */
+export const 转写档毫秒 = 10 * 60_000;
+export function 转写点数(时长毫秒: number, 每档点数: number): number {
+  const 档 = Math.max(1, Math.ceil((Number.isFinite(时长毫秒) ? 时长毫秒 : 0) / 转写档毫秒));
+  return Math.min(单笔上限, 档 * Math.max(1, Math.ceil(每档点数)));
 }
 
 export class 点数不足错 extends Error {
