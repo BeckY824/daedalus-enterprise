@@ -32,7 +32,7 @@ import { defaultClient as raw } from "@/lib/prisma";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 规则 } from "@/lib/enterprise/rules";
 import { 同事项目计划挡, 同事项目计划话 } from "@/lib/enterprise/plan-project-guard";
-import { savePlan, deletePlan, completePlan } from "@/app/(app)/customers/[id]/actions";
+import { savePlan, deletePlan, completePlan, saveFollowUp, 撤销记一笔 } from "@/app/(app)/customers/[id]/actions";
 
 const 销售A = "cplw_a";
 const 销售B = "cplw_b";
@@ -138,8 +138,80 @@ describe("销售管理、总管理、系统管理员：看得到的项目，同�
 });
 
 describe("接线：每个会动已有计划的服务端入口都过 同事项目计划挡", () => {
-  it("savePlan（改）、deletePlan、completePlan、saveFollowUp 顺手完成计划、撤销记一笔", () => {
+  it("savePlan（改）、deletePlan、completePlan、saveFollowUp 顺手完成计划（客户在手 + 公海各一处）、撤销记一笔", () => {
     const src = fs.readFileSync(path.resolve(__dirname, "../src/app/(app)/customers/[id]/actions.ts"), "utf8");
-    expect(src.match(/同事项目计划挡\(/g)?.length).toBe(5);
+    expect(src.match(/同事项目计划挡\(/g)?.length).toBe(6);
+  });
+});
+
+const 记参 = (customerId: string, 完成计划: string, projectId?: string) => ({
+  customerId, type: "PHONE", content: "电话沟通了下一步安排，客户确认了时间", status: "已完成",
+  occurredAt: new Date().toISOString(), ...(projectId ? { projectId } : {}), 附带: { tasks: [], 完成计划 },
+});
+
+describe("顺手完成计划、撤销记一笔：同事项目计划也拦（审后必改）", () => {
+  it("saveFollowUp 带「完成计划」= B 项目计划：被拒，计划没完成", async () => {
+    const id = await 排("B项目计划-顺手完成", 销售B, B项目);
+    const r = await 以(销售A, () => saveFollowUp(记参(甲, id, A项目)));
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.error).toBe(同事项目计划话);
+    expect((await raw.followPlan.findUnique({ where: { id } }))!.done).toBe(false);
+  });
+  it("saveFollowUp 公海客户上带 B 项目计划：事务前就拒，计划没完成", async () => {
+    const 乙 = (await raw.customer.create({ data: { name: "QA-写计划公海乙", phone: "13800002703", salesOwnerId: 销售B } })).id;
+    await raw.customerPool.create({ data: { customerId: 乙 } });
+    const 乙B项目 = (await raw.project.create({ data: { name: "QA-乙的B项目", customerId: 乙, ownerId: 销售B, creatorId: 销售B } })).id;
+    const id = (await raw.followPlan.create({ data: { customerId: 乙, ownerId: 销售B, subject: "公海B项目计划", method: "PHONE", plannedAt: new Date(基准 + 31 * 864e5), projectId: 乙B项目 } })).id;
+    const 乙A项目 = (await raw.project.create({ data: { name: "QA-乙的A项目", customerId: 乙, ownerId: 销售A, creatorId: 销售A } })).id;
+    const r = await 以(销售A, () => saveFollowUp(记参(乙, id, 乙A项目)));
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.error).toBe(同事项目计划话);
+    expect((await raw.followPlan.findUnique({ where: { id } }))!.done).toBe(false);
+  });
+  it("撤销记一笔：计划id = B 项目计划被拒，计划没被改回", async () => {
+    const 本人记的 = (await raw.followUp.create({ data: { customerId: 甲, ownerId: 销售A, type: "PHONE", title: "", content: "刚记的沟通内容", status: "已完成", occurredAt: new Date() } })).id;
+    const id = await 排("B项目计划-撤销计划id", 销售B, B项目);
+    await raw.followPlan.update({ where: { id }, data: { done: true, doneAt: new Date() } });
+    const r = await 以(销售A, () => 撤销记一笔({ customerId: 甲, 跟进id: 本人记的, 计划id: id }));
+    expect(r.ok).toBe(false);
+    expect((await raw.followPlan.findUnique({ where: { id } }))!.done).toBe(true);
+    expect(await raw.followUp.findUnique({ where: { id: 本人记的 } })).not.toBeNull();
+  });
+  it("撤销记一笔：下次计划id = B 项目计划不删（只删本人刚排的下一条）", async () => {
+    const 本人记的 = (await raw.followUp.create({ data: { customerId: 甲, ownerId: 销售A, type: "PHONE", title: "", content: "刚记的沟通内容二", status: "已完成", occurredAt: new Date() } })).id;
+    const 原计划 = await 排("A自己的原计划", 销售A, A项目);
+    await raw.followPlan.update({ where: { id: 原计划 }, data: { done: true, doneAt: new Date() } });
+    const B的 = await 排("B项目计划-撤销下次", 销售B, B项目);
+    const A下次 = await 排("A刚排的下一条", 销售A, A项目);
+    const r = await 以(销售A, () => 撤销记一笔({ customerId: 甲, 跟进id: 本人记的, 计划id: 原计划, 下次计划id: B的 }));
+    expect(await 存在(B的)).toBe(true);
+    // 本人刚排的下一条照旧能撤掉
+    const 本人记的二 = (await raw.followUp.create({ data: { customerId: 甲, ownerId: 销售A, type: "PHONE", title: "", content: "刚记的沟通内容三", status: "已完成", occurredAt: new Date() } })).id;
+    await raw.followPlan.update({ where: { id: 原计划 }, data: { done: true, doneAt: new Date() } });
+    const r2 = await 以(销售A, () => 撤销记一笔({ customerId: 甲, 跟进id: 本人记的二, 计划id: 原计划, 下次计划id: A下次 }));
+    expect(r2.ok).toBe(true);
+    expect(await 存在(A下次)).toBe(false);
+    void r;
+  });
+});
+
+describe("看得到项目的就放行（审后必改）", () => {
+  it("A 是 B 项目已进组的组员：能完成 B 项目上的计划（挡放行）", async () => {
+    await raw.projectMember.create({ data: { projectId: B项目, userId: 销售A, inviteStatus: "JOINED" } });
+    try {
+      const id = await 排("B项目计划-组员A", 销售B, B项目);
+      expect(await 以(销售A, () => 同事项目计划挡({ id: 销售A, role: "SALES" }, id))).toBeNull();
+      const r = await 以(销售A, () => completePlan(id));
+      if (!r.ok) expect(r.error).not.toBe(同事项目计划话);
+    } finally {
+      await raw.projectMember.deleteMany({ where: { projectId: B项目, userId: 销售A } });
+    }
+  });
+  it("同事负责、已交付结清、A 是客户负责人的项目上挂同事计划：A 能完成它（售后补进来的项目和页面一致）", async () => {
+    const 结清 = (await raw.project.create({ data: { name: "QA-B已结清项目", customerId: 甲, ownerId: 销售B, creatorId: 销售B, phase: "订单", node: "交付", result: "交付结清" } })).id;
+    const id = await 排("B结清项目计划", 销售B, 结清);
+    expect(await 以(销售A, () => 同事项目计划挡({ id: 销售A, role: "SALES" }, id))).toBeNull();
+    const r = await 以(销售A, () => completePlan(id));
+    if (!r.ok) expect(r.error).not.toBe(同事项目计划话);
   });
 });

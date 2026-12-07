@@ -317,6 +317,11 @@ export async function saveFollowUp(input: FollowUpInput) {
         if (完成挡) return { ok: false as const, error: 完成挡 };
       }
     }
+    // 公海客户：上面那一段不走（先领再记），但顺手完成的计划挂在同事项目上、我看不到那个项目时，领取之前就拒
+    if (目标?.pool && extra?.完成计划) {
+      const 挡 = await 同事项目计划挡(user, extra.完成计划);
+      if (挡) return { ok: false as const, error: 挡 };
+    }
     // 挂的联系人、商机要是这位客户名下的（审核 11-18 权限 P2-7）：别的客户的联系人挂不上来；企业版挂靠到这位客户的联系人也算
     if (input.contactId && typeof input.contactId === "string") {
       const 联系人在 = await prisma.contact.count({ where: { id: input.contactId, OR: [{ customerId: input.customerId }, ...(企业版() ? [{ customerLinks: { some: { customerId: input.customerId } } }] : [])] } });
@@ -867,7 +872,7 @@ export async function 撤销记一笔(input: { customerId: string; 跟进id: str
         await tx.followUp.delete({ where: { id: 跟进.id } });
         audits.push({ user, action: "delete", entity: "FollowUp", entityId: 跟进.id, summary: `撤销：删掉${全称或显名(customer)}刚记的一条${类型名(跟进.type)}跟进（${dayjs(跟进.occurredAt).format("YYYY-MM-DD")}）` });
       }
-      const 下次 = input.下次计划id ? await tx.followPlan.findFirst({ where: { id: input.下次计划id, customerId: input.customerId, done: false }, select: { id: true, subject: true } }) : null;
+      const 下次 = input.下次计划id ? await tx.followPlan.findFirst({ where: { id: input.下次计划id, customerId: input.customerId, done: false, ownerId: user.id }, select: { id: true, subject: true } }) : null;
       if (下次) {
         await tx.followPlan.delete({ where: { id: 下次.id } });
         audits.push({ user, action: "delete", entity: "FollowPlan", entityId: 下次.id, summary: `撤销：删掉给${全称或显名(customer)}刚排的跟进计划「${下次.subject}」` });
