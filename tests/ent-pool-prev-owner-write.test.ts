@@ -58,8 +58,8 @@ const 客户 = async (ownerId: string) => {
     data: { name: `公海客户${序号}`, phone: "", salesOwnerId: ownerId, contacts: { create: { name: `联系人${序号}`, phone: `139${String(序号).padStart(8, "0")}`, isPrimary: true } } },
   })).id;
 };
-/** 种子 / 进公海时刻：取运行时的真实时刻，期望值按它推算，不写死日历日期 */
-const 种子时刻 = new Date(Date.now());
+/** 种子 / 进公海时刻：运行时真实时刻往前 3 天（注入的「现在」= 它 + 3 天 ≈ 真实现在，库默认时间戳不错位），不写死日历日期 */
+const 种子时刻 = new Date(Date.now() - 3 * 86400000);
 const 项目 = async (customerId: string, ownerId: string, createdAt?: Date) => {
   序号 += 1;
   return (await prisma.project.create({ data: { name: `项目${序号}`, customerId, ownerId, creatorId: ownerId, phase: "线索", node: "潜客培育", ...(createdAt ? { createdAt } : {}) } })).id;
