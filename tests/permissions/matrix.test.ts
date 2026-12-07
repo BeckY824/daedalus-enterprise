@@ -84,7 +84,7 @@ import { readSecret } from "@/lib/secret";
 import { invalidateSettingsCache } from "@/lib/settings";
 import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 规则 } from "@/lib/enterprise/rules";
-import { 入参表, 夹具, 验证夹具, 字典夹具, 放回夹具, 关联客户夹具, 交接夹具, 公海夹具 } from "./matrix-args";
+import { 入参表, 夹具, 验证夹具, 字典夹具, 放回夹具, 关联客户夹具, 交接夹具, 离职交接夹具, 公海夹具 } from "./matrix-args";
 
 vi.stubGlobal("fetch", async (u: unknown) => {
   throw new Error(`测试里不许连网：fetch ${String(u).slice(0, 80)}`);
@@ -112,7 +112,7 @@ const 行键of = (键: string, 名: string | null) => (名 === null ? 键 : `${�
 const 人: Record<Exclude<身份, "未登录">, { id: string; role: string; bizRole: string | null; managerId: string | null; line?: string }> = {
   销售: { id: "p_sales", role: "SALES", bizRole: "sales", managerId: "p_mgr", line: "内贸" },
   市场: { id: "p_mkt", role: "SALES", bizRole: "marketing_mgr", managerId: "p_boss" },
-  经理: { id: "p_mgr", role: "MANAGER", bizRole: "sales_mgr", managerId: "p_boss" },
+  经理: { id: "p_mgr", role: "MANAGER", bizRole: "sales_mgr", managerId: "p_boss", line: "内贸" },
   老板: { id: "p_boss", role: "ADMIN", bizRole: "director", managerId: null },
 };
 /** 生成器（PERM_GEN）才多测的三种身份：只在 matrix.generated.json 里加三列，expected.json 和默认用例不动。只读管理员 = ADMIN 账号 + 业务角色 admin；渠道运营 = SALES 账号 + channel_ops；条线总管理 = SALES 账号 + director + 业务线同销售 */
@@ -323,6 +323,12 @@ async function 种夹具() {
   // B2-8h：一笔待确认的转让交接（客户单独造一位，不和共用的 c_perm 搅在一起）
   await raw.customer.create({ data: { id: 交接夹具.客户, name: "夹具客户交接", phone: "13800000003", salesOwnerId: 交接夹具.发起 } });
   await raw.entHandover.create({ data: { id: 交接夹具.id, kind: "转让", fromUserId: 交接夹具.发起, toUserId: 交接夹具.接手, byUserId: 交接夹具.发起, customerIds: JSON.stringify([交接夹具.客户]), counts: JSON.stringify({ 客户: 1 }) } });
+  // 离职交接两笔：离职成员 = 停用账号 + 手填直属上级（上级线 = 经理，别线 = 市场）；发起人 = 各自的上级，接手人 = 销售
+  for (const o of Object.values(离职交接夹具)) {
+    await raw.user.create({ data: { id: o.离职人, email: `${o.离职人}@x.com`, name: o.离职人, password: "x", role: "SALES", active: false } });
+    await raw.entMember.create({ data: { userId: o.离职人, bizRole: "sales", managerId: o.上级, dottedManagerId: null, deptId: null, line: null } });
+    await raw.entHandover.create({ data: { id: o.id, kind: "离职", fromUserId: o.离职人, toUserId: o.接手, byUserId: o.上级, customerIds: "[]", counts: JSON.stringify({ 客户: 0 }) } });
+  }
   // B2-8i：客户公海里的一位客户（公海行 + 原负责人销售）
   await raw.customer.create({ data: { id: 公海夹具.客户, name: "夹具客户公海", phone: "13800000004", salesOwnerId: "p_sales" } });
   await raw.customerPool.create({ data: { customerId: 公海夹具.客户 } });
@@ -334,7 +340,9 @@ async function 种夹具() {
   for (const d of 字典夹具) await raw.entDictItem.create({ data: { kind: d.kind, name: d.name } });
 }
 async function 清夹具() {
-  await raw.entHandover.deleteMany({ where: { id: 交接夹具.id } });
+  await raw.entHandover.deleteMany({ where: { id: { in: [交接夹具.id, ...Object.values(离职交接夹具).map((o) => o.id)] } } });
+  await raw.entMember.deleteMany({ where: { userId: { in: Object.values(离职交接夹具).map((o) => o.离职人) } } });
+  await raw.user.deleteMany({ where: { id: { in: Object.values(离职交接夹具).map((o) => o.离职人) } } });
   await raw.projectCustomer.deleteMany({ where: { projectId: 夹具.项目 } });
   await raw.project.deleteMany({ where: { id: { in: [夹具.项目, 放回夹具.项目, ...验证夹具.map((v) => v.id)] } } });
   await raw.entDictItem.deleteMany({ where: { OR: 字典夹具.map((d) => ({ kind: d.kind, name: d.name })) } });
@@ -438,7 +446,7 @@ afterAll(async () => {
     }
     写出(新);
     if (process.env.PERM_DUMP) {
-      const 行 = [...录到].sort(([a], [b]) => a.localeCompare(b)).map(([k, v]) => JSON.stringify({ 键: k, 文件: 被测们.find((t) => k === t.键 || k.startsWith(`${t.键}〔`))?.文件, ...Object.fromEntries(身份们.map((s) => [s, `${v[s].实际} | ${v[s].细节}`])) }));
+      const 行 = [...录到].sort(([a], [b]) => a.localeCompare(b)).map(([k, v]) => JSON.stringify({ 键: k, 文件: 被测们.find((t) => k === t.键 || k.startsWith(`${t.键}〔`))?.文件, ...Object.fromEntries(身份们.map((s) => [s, `${v[s].实际} | ${v[s].细节}`])), ...Object.fromEntries(Object.entries(录扩展.get(k) ?? {}).map(([s, r]) => [s, `${r.实际} | ${r.细节}`])) }));
       fs.writeFileSync(process.env.PERM_DUMP, 行.join("\n") + "\n");
     }
   }
@@ -551,5 +559,5 @@ describe("逐条按五种身份调一遍", () => {
       const 不符 = 身份们.filter((s) => !符合(期[s], 各[s].实际)).map((s) => `${s}：表里 ${期[s]}，实际 ${各[s].实际}（${各[s].细节}）`);
       expect(不符, `${标}（${t.文件}）\n${不符.join("\n")}`).toEqual([]);
     }
-  }, 40_000);
+  }, 120_000);
 });

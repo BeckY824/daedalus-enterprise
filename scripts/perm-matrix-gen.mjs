@@ -77,6 +77,8 @@ function 指纹() {
     else if (是动作文件(s)) 入口键[相对(f)] = 导出名(s, 相对(f));
   }
   const 共享 = Object.fromEntries(共享判定文件().map((p) => [p, sha(path.join(仓库, p))]));
+  // 合法入参表也进指纹（12-07）：改了入参 / 夹具，同一入口各格的结果会变，--check 要报旧、逼着重新生成
+  共享["tests/permissions/matrix-args.ts"] = sha(path.join(仓库, "tests/permissions/matrix-args.ts"));
   return { 入口键: Object.fromEntries(Object.keys(入口键).sort().map((k) => [k, 入口键[k]])), 共享判定: 共享 };
 }
 
@@ -173,7 +175,7 @@ function 生成() {
       "格值：放行 = 过了权限门（真放行）；400 = 过门后参数错或被不连网挡住；401 / 403 / 404 = 被拒；超时 = 5 秒没回（不应出现）",
       "400原因（只记录、不参与判定）：看不到 = 可见性门挡住（报错文案含看不到 / 找不到 / 无权查看）；参数错 = 过门后返回 400 / 422 或带文案的业务报错；挡住 = 测试里不许连网 / 控制面库被挡；Prisma 参数错 = 调库时参数类型不对；其他 = 别的 4xx / 5xx / 不带文案的失败",
       "测试ID：行 perm:<键>，逐格 perm:<键>@<身份>；契约测试 tests/permissions/matrix-generated.test.ts 逐格断言",
-      "指纹：入口键集合（各入口文件的方法 / 导出名）+ 共享判定文件的内容哈希；入口文件内部权限改动不进指纹，PR 阶段靠 related-tests 的固定选中规则（改到入口文件或 src/lib 下带权限判断的文件，两份矩阵测试必跑）+ 契约测试动态抓；node scripts/perm-matrix-gen.mjs --check 对不上就红，重新生成后把变化的格子逐条过一遍再提交",
+      "指纹：入口键集合（各入口文件的方法 / 导出名）+ 共享判定文件的内容哈希（含 tests/permissions/matrix-args.ts 入参表，12-07 起）；入口文件内部权限改动不进指纹，PR 阶段靠 related-tests 的固定选中规则（改到入口文件或 src/lib 下带权限判断的文件，两份矩阵测试必跑）+ 契约测试动态抓；node scripts/perm-matrix-gen.mjs --check 对不上就红，重新生成后把变化的格子逐条过一遍再提交",
       "400注（可选，手写）：某个 400 格的补充说明，格式 \"400注\": { 身份: 文字 }；重新生成时保留（格子不再是 400 就丢），--check 不比注。一个入口多组入参时，各格在 \"用例\": { 用例名: { 身份: 格值 … } } 下（入参写法见 tests/permissions/matrix-args.ts 顶部）",
     ],
     指纹: 指纹(),
