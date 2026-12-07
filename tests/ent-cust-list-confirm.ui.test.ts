@@ -82,6 +82,8 @@ async function 开(包: string, width: number, 等: string) {
   await page.locator(等).first().waitFor();
   return { page, errors };
 }
+/** 方案 C（12-07）：交接横幅默认只给汇总一条，「查看并处理」点开才见每笔的确认接手 / 拒收；点开后按钮、后果和原有断言一字不改 */
+const 点开交接面板 = async (page: Page) => { await page.getByTestId("cu-handover-toggle").click(); await page.getByTestId("cu-handover-panel").waitFor(); };
 const 调 = (page: Page) => page.evaluate(() => (window as unknown as { __调?: unknown[][] }).__调 ?? []);
 const 勾 = async (page: Page, ids: string[]) => { for (const id of ids) await page.locator(`tr[data-row-key="${id}"] .ant-checkbox-input`).check(); };
 const 批量钮 = (page: Page, 字: RegExp) => page.locator(".list-sel").getByRole("button", { name: 字 });
@@ -259,12 +261,14 @@ it("转让被服务端挡：原因写在框里，框不关，没有「已转给�
 it("确认接手：不再弹确认，按钮原地变「✓ 已接手」；拒收仍要原地确认，不确认不生效（1024 宽、超长名）", async () => {
   const { page, errors } = await 开(交接包, 1024, "button");
   try {
+    await 点开交接面板(page);
     await page.getByRole("button", { name: /^拒\s?收$/ }).click();
     expect(await 调(page), "点一下拒收只是问，不生效").toEqual([]);
     await page.getByRole("button", { name: /^取\s?消$/ }).click();
     expect(await 调(page)).toEqual([]);
     await page.getByRole("button", { name: /^确认接手$/ }).click();
-    await expect.poll(() => page.getByRole("status").innerText()).toMatch(/✓ 已接手/);
+    // 方案 C 横幅本身也是 role=status，认「已接手」那一格
+    await expect.poll(() => page.locator(".cu-ho-done").innerText()).toMatch(/✓ 已接手/);
     expect(await page.getByRole("dialog").count(), "没有确认框").toBe(0);
     expect(await 调(page)).toEqual([["确认", "h1"]]);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
@@ -275,6 +279,7 @@ it("确认接手：不再弹确认，按钮原地变「✓ 已接手」；拒收
 it("确认接手被挡：原因写在横幅里，按钮还在", async () => {
   const { page } = await 开(交接包, 1280, "button");
   try {
+    await 点开交接面板(page);
     await page.evaluate(() => { (window as unknown as { __交接回: unknown }).__交接回 = { ok: false, error: "这笔交接已被撤回" }; });
     await page.getByRole("button", { name: /^确认接手$/ }).click();
     await expect.poll(() => page.getByRole("alert").filter({ hasText: "这笔交接已被撤回" }).count()).toBeGreaterThan(0);
@@ -343,13 +348,15 @@ it("批量条浮在列表底部（cu.select）：表格不往下挪；条贴可�
 it("确认接手后服务端回了一句（部分没转成）：横幅里写出来，刷新后横幅留着、点收起才没", async () => {
   const { page, errors } = await 开(交接包, 1024, "button");
   try {
+    await 点开交接面板(page);
     await page.evaluate(() => { (window as unknown as { __交接回: unknown }).__交接回 = { ok: true, 客户: 1, 说: "已接手 1 位客户；另有 2 位客户在交接期间已被处理，没转" }; });
     await page.getByRole("button", { name: /^确认接手$/ }).click();
-    await expect.poll(() => page.getByRole("status").filter({ hasText: "没转" }).count()).toBe(1);
+    await expect.poll(() => page.locator(".cu-ho-said").filter({ hasText: "没转" }).count()).toBe(1);
     // 刷新后这笔已不在「等我确认」里：横幅留着把这句写出来
     await page.evaluate(() => (window as unknown as { __重画: () => void }).__重画());
     await expect.poll(() => page.locator("body").innerText()).toMatch(/另有 2 位客户在交接期间已被处理，没转/);
-    expect(await page.locator("body").innerText()).toMatch(/你已确认/);
+    // 方案 C：原横幅标题里的「，你已确认」改成这一行的「已确认」胶囊 + 「✓ 已接手」，仍要写出「我已确认」这件事
+    expect(await page.getByTestId("cu-ho-row-h1").innerText()).toMatch(/已确认[\s\S]*✓ 已接手/);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     await page.getByRole("button", { name: "收起" }).click();
     await expect.poll(() => page.locator("body").innerText()).not.toMatch(/没转/);

@@ -977,8 +977,8 @@ it("列表 ⇄ 看板原地变形（原型 cu.view）：点了滑块先到；服
       await page.locator("tr.ant-table-row").first().waitFor();
       const 切 = page.getByRole("radiogroup", { name: "列表 / 看板" });
       await 切.getByText("看板", { exact: true }).click();
-      // 滑块先到（服务端还没回）
-      expect(await 切.locator(".ant-segmented-item-selected").innerText()).toBe("看板");
+      // 滑块先到（服务端还没回）。选中态认单选框 checked：滑块滑动期间 antd 6 暂时摘掉 .ant-segmented-item-selected，认 class 会量在动画中间
+      expect(await 切.getByRole("radio", { name: "看板" }).isChecked()).toBe(true);
       await page.locator(".fake-board").waitFor();
       const 动 = () => page.evaluate(() => (window as unknown as { __动: { 标签: string; 键: string; 起: string }[] }).__动.filter((x) => x.起.startsWith("translate(")));
       if (少) expect(await 动()).toEqual([]);

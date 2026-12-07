@@ -7352,16 +7352,19 @@ button.proj-miss-chip { cursor: pointer; }
 :root:root .proj-fold + .proj-fold, :root:root .rec-rail-blocks > .proj-fold + .proj-fold, :root:root .rec-col-blocks > .proj-fold + .proj-fold { margin-top: var(--shell-card-gap); }
 :root:root .proj-main, :root:root .proj-side { gap: var(--shell-card-gap); }
 /* 列表白块：表格不再自己画一圈外框和圆角，外框就是白块；表头、行分隔线不动 */
-:root:root .list.list-wmod { padding: var(--s4); gap: var(--s3); }
+:root:root .list.list-wmod { --wmod-pad: var(--s4); padding: var(--wmod-pad); gap: var(--s3); }
+/* 表格通到白块左右边（筛选条、分页条仍留内边距）：白块的内边距不吃表格宽度，1366 默认列仍不出内部横滚、1280 横滚不超 80 */
+:root:root .list-wmod .ant-table-wrapper { margin-inline: calc(-1 * var(--wmod-pad)); width: calc(100% + 2 * var(--wmod-pad)); max-width: none; }
+:root:root .list-wmod .ant-table-wrapper .ant-pagination { margin-inline: var(--wmod-pad); }
 /* 白块内边距让掉的 32px 在 1024 宽（正文 752）会把筛选行最后一格「重置」顶到第二行（ent-customer-scope-filter 1024 宽）：
    窄于 1200 白块内边距收到 --s3，「重置」（一直占位）左右内边距收到 --s2；控件、断言都不动 */
 @media (max-width: 1199px) {
-  :root:root .list.list-wmod { padding: var(--s3); }
+  :root:root .list.list-wmod { --wmod-pad: var(--s3); padding: var(--wmod-pad); }
   :root:root .list-wmod .list-bar .list-reset { padding-inline: var(--s2); }
 }
 /* 390：白块 16 内边距让掉 32px，三排下拉里「全部负责人」被截；手机左右内边距收到 0（上下不动；三格下拉一排只剩 342 宽，留 4 / 8 都会把「全部负责人」截掉） */
 @media (max-width: 767px) {
-  :root:root .list.list-wmod { padding-inline: 0; }
+  :root:root .list.list-wmod { --wmod-pad: 0px; padding-inline: 0; }
 }
 :root:root .list-wmod .ant-table-wrapper .ant-table { box-shadow: none; border-radius: 0; }
 :root:root .list-wmod .ant-table-wrapper .ant-table-container { border-radius: 0; }
