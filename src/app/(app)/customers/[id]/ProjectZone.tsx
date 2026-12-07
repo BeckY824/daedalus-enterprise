@@ -144,12 +144,17 @@ export function ProjectSwitch({ 数据, 当前id }: { 数据: 项目区数据; �
   useLayoutEffect(() => {
     const el = 排.current;
     if (!el) return;
-    const 当 = el.querySelector<HTMLElement>("[aria-selected=true]");
-    if (当) el.scrollLeft = 当.offsetLeft - (el.clientWidth - 当.offsetWidth) / 2;
-    量滚();
+    // 把当前那颗滚到中间；首屏排版（字体、样式表）落定之前量到的宽度会变，所以下一帧再对一次
+    const 滚到当前 = () => {
+      const 当 = el.querySelector<HTMLElement>("[aria-selected=true]");
+      if (当) el.scrollLeft = 当.offsetLeft - (el.clientWidth - 当.offsetWidth) / 2;
+      量滚();
+    };
+    滚到当前();
+    const 帧 = requestAnimationFrame(滚到当前);
     const 看 = new ResizeObserver(量滚);
     看.observe(el);
-    return () => 看.disconnect();
+    return () => { cancelAnimationFrame(帧); 看.disconnect(); };
   }, [当前id, 页签们.length, 量滚]);
   const 滚一下 = (向: 1 | -1) => 排.current?.scrollBy({ left: 向 * 排.current.clientWidth * 0.7, behavior: 少动() ? "auto" : "smooth" });
   const 地址 = (id: string) => 客户页项目地址(数据.customerId, id);
@@ -159,7 +164,7 @@ export function ProjectSwitch({ 数据, 当前id }: { 数据: 项目区数据; �
       {页签们.length > 0 && (
         <>
           {能滚.左 && <button type="button" className="cd-pj-scroll" aria-label="往左看项目" onClick={() => 滚一下(-1)}><LeftOutlined /></button>}
-          <div className={`cd-pj-pills${能滚.左 ? " fade-l" : ""}${能滚.右 ? " fade-r" : ""}`} ref={排} role="tablist" aria-label="这位客户的项目" onScroll={量滚}>
+          <div data-few={页签们.length <= 2 ? "" : undefined} className={`cd-pj-pills${能滚.左 ? " fade-l" : ""}${能滚.右 ? " fade-r" : ""}`} ref={排} role="tablist" aria-label="这位客户的项目" onScroll={量滚}>
             {页签们.map((t) => {
               const on = t.id === 当前id;
               return (
@@ -169,6 +174,7 @@ export function ProjectSwitch({ 数据, 当前id }: { 数据: 项目区数据; �
                   aria-selected={on}
                   className={`cd-pj-pill${on ? " on" : ""}${亮(t.id)}`}
                   data-flash={亮(t.id) ? "" : undefined}
+                  data-long={t.name.length >= 18 ? "" : undefined}
                   href={地址(t.id)}
                   scroll={false}
                   replace

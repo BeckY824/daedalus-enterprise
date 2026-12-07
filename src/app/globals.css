@@ -4710,7 +4710,7 @@ html.fbt-room .main { --detail-tail: max(64px, var(--fbt-room)); }
 .proj-stage-bar.has-head { flex-wrap: nowrap; gap: 12px; }
 .proj-stage-bar.has-head > .proj-stage-acts { flex: none; flex-wrap: nowrap; }
 .proj-stage-head { flex: 1 1 auto; min-width: 0; padding-bottom: 6px; }
-.cd-pj { position: relative; display: flex; align-items: center; gap: 6px; flex-wrap: nowrap; min-width: 0; }
+.cd-pj { position: relative; display: flex; align-items: center; gap: 6px; flex-wrap: nowrap; min-width: 0; flex: 1 1 auto; }
 /* 内边距 2 给焦点框留地方（overflow 裁掉的那层），四边 -2 外边距抵掉，占位不变——ProjectZone 量() 按这个占位算可用宽，别只收上下（11-23 审查：改成 -2px 0 会多裁「更多」4px） */
 .cd-pj-pills { display: flex; align-items: center; gap: 6px; flex: 0 1 auto; min-width: 0; overflow: hidden; padding: 2px; margin: -2px; }
 .cd-pj-pill { flex: none; display: inline-flex; align-items: center; gap: 6px; height: 28px; max-width: 240px; padding: 0 11px; box-sizing: border-box;
@@ -5982,7 +5982,7 @@ button.proj-miss-chip { cursor: pointer; }
    ========================================================================== */
 /* M10 项目资料：行距 34（行高 24 + 上下各 5，右栏长约 80px）、悬停整行浅底 + 行尾铅笔、改的时候标签和控件顶对齐。
    只管资料行 .proj-info-row（行内样式不再带 marginBottom / alignItems，不用 !important） */
-:root:root .proj-info-row { min-height: 34px; margin: 0 -8px; padding: 5px 8px; line-height: 24px; border-radius: var(--r-ctl); align-items: center; gap: 12px; }
+:root:root .proj-info-row { display: flex; min-height: 34px; margin: 0 -8px; padding: 5px 8px; line-height: 24px; border-radius: var(--r-ctl); align-items: center; gap: 12px; }
 /* 字段名（ProjectDetail 键）：和原来的行内样式一字不差，挪成 class 好让卡片改进改列宽 */
 :root:root .proj-info-k { flex: 0 0 4.3em; color: var(--text-muted); font-size: var(--dt-label); white-space: nowrap; }
 :root:root .proj-info-row.is-top { align-items: flex-start; }
@@ -6882,7 +6882,7 @@ button.proj-miss-chip { cursor: pointer; }
 :root:root:root .rec-zone .cd-zb { gap: var(--card-gap); }
 
 /* 2 卡头 */
-:root:root:root :is(.rec-page, .proj-wrap) .proj-fold > .ant-card > .ant-card-head { min-height: var(--card-head-h); padding-block: 0; padding-inline: var(--card-pad) 44px; border-bottom-width: 0; box-shadow: inset 0 -1px 0 var(--field-line); }
+:root:root:root :is(.rec-page, .proj-wrap) .proj-fold > .ant-card > .ant-card-head { min-height: var(--card-head-h); padding-block: 0; padding-inline: var(--card-pad) 44px; border-bottom: 0; box-shadow: none; }
 :root:root:root :is(.rec-page, .proj-wrap) .proj-fold.has-split > .ant-card > .ant-card-head { padding-inline-end: var(--card-pad); }
 :root:root:root :is(.rec-page, .proj-wrap) .proj-fold.is-closed > .ant-card > .ant-card-head { box-shadow: none; }
 :root:root:root :is(.rec-page, .proj-wrap) .proj-fold > .ant-card > .ant-card-head .ant-card-head-wrapper { gap: 4px; }
@@ -6927,11 +6927,10 @@ button.proj-miss-chip { cursor: pointer; }
 /* 卡头那条横线要通到卡边：负外边距挂在 .proj-stages 上、再用内边距收回，卡头条照旧 -16 伸进这层内边距——
    不然卡头条伸出 .proj-stages 16px，手机宽量到「自身溢出」（E2E 受限客户详情 375） */
 :root:root:root .rec-zone .cd-proc .proj-stages { margin-top: 0; gap: 12px; margin-inline: calc(-1 * var(--card-pad)); padding-inline: var(--card-pad); }
-:root:root:root .rec-zone .cd-proc .proj-stage-bar.has-head { flex-wrap: nowrap; gap: 8px; min-height: var(--card-head-h); margin-inline: calc(-1 * var(--card-pad)); padding-inline: var(--card-pad); border-bottom: 0; box-shadow: inset 0 -1px 0 var(--field-line); }
+:root:root:root .rec-zone .cd-proc .proj-stage-bar.has-head { flex-wrap: nowrap; gap: 8px; min-height: var(--card-head-h); margin-inline: calc(-1 * var(--card-pad)); padding-inline: var(--card-pad); border-bottom: 0; box-shadow: none; }
 :root:root:root .rec-zone .cd-proc .proj-stage-bar.has-head > .proj-stage-head { flex: 1 1 auto; padding-bottom: 0; }
 :root:root:root .rec-zone .cd-proc .proj-stage-bar.has-head > .proj-stage-acts { flex: none; flex-wrap: nowrap; margin-left: auto; padding: 0 0 0 4px; }
 :root:root:root .rec-zone .cd-proc .cd-pj { gap: 8px; }
-:root:root:root .rec-zone .cd-proc .cd-pj > .cd-cap { color: var(--text-muted); font-size: var(--fs-note); font-weight: 400; }
 :root:root:root .rec-zone .cd-proc .cd-pj-one { align-items: center; }
 :root:root:root .rec-zone .cd-proc .cd-pj-one > .cd-pj-nm { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 24px; }
 :root:root:root .rec-zone .cd-proc .cd-pj-tag { align-self: center; height: 22px; gap: 6px; padding: 0 8px; border-radius: 4px; background: var(--tag-bg); color: var(--tag-fg); font-weight: 500; line-height: 22px; }
@@ -6941,7 +6940,6 @@ button.proj-miss-chip { cursor: pointer; }
 :root:root:root .rec-zone .cd-proc .proj-stage-bar.has-head:has(> .proj-stage-head .cd-pj[data-wrap]) { flex-wrap: wrap; row-gap: 8px; padding-block: 8px; }
 :root:root:root .rec-zone .cd-proc .proj-stage-bar.has-head:has(> .proj-stage-head .cd-pj[data-wrap]) > .proj-stage-head { flex: 1 1 100%; }
 /* 放不下一颗完整合同号 +「+N」（1024、912 这种三栏窄段）：先藏行首「项目」小字再说折不折，胶囊组自己带 aria-label「这位客户的项目」 */
-:root:root:root .rec-zone .cd-proc .cd-pj[data-nocap] > .cd-cap { display: none; }
 
 /* 7 沟通卡：卡头一行（标题 + 计数 · 连体钮），「本项目 / 这位客户全部」在卡身第一行 */
 :root:root:root .rec-zone .cd-comm > .ant-card-head > .ant-card-head-wrapper { flex-wrap: nowrap; padding-block: 0; }
@@ -7367,13 +7365,11 @@ button.proj-miss-chip { cursor: pointer; }
    1. 横线：模块标题下面不画线，标题和内容靠留白分开。同类多条记录（沟通、联系人、待办）条与条之间统一用最浅的细线 --line-soft，不用实线。
    2. 项目资料只显已填项：没填的行藏起来，底部「展开没填的 N 项」（OnlyFilled.tsx）。
    3. 项目头一行：「项目」同模块标题；项目名放进可横滑的圆角切换条（灰槽 + 白色滑块），胶囊里 项目名 + 阶段（小一档、次文字色）。 */
-:root:root:root .rec-zone .cd-proc .proj-stage-bar.has-head { box-shadow: none; }
 :root:root:root .rec-zone .cd-proc .cd-pj > .cd-cap { color: var(--ink); font-size: var(--fs-section); font-weight: 600; }
 :root:root:root .rec-zone .cd-proc .cd-pj[data-nocap] > .cd-cap { display: block; }
-.cd-pj { flex: 1 1 auto; }
-:root:root:root .cd-pj > .cd-pj-pills { flex: 0 1 auto; gap: 0; margin: 0; padding: 2px; border-radius: var(--r-card); background: var(--hover); overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; scrollbar-width: none; }
+:root:root:root .cd-pj > .cd-pj-pills { flex: 0 1 auto; gap: 0; margin: 0; margin-block: -2px; padding: 4px 2px; position: relative; max-width: 100%; scroll-padding-inline: 2px; border-radius: var(--r-card); background: var(--hover); overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; scrollbar-width: none; }
 .cd-pj-pills::-webkit-scrollbar { display: none; }
-:root:root:root .cd-pj-pills > .cd-pj-pill { flex: none; height: 28px; max-width: 260px; border: 0; border-radius: var(--r-ctl); background: none; color: var(--ink-soft); font-size: var(--fs-note); }
+:root:root:root .cd-pj-pills > .cd-pj-pill { flex: none; height: 28px; max-width: min(260px, 70vw); border: 0; border-radius: var(--r-ctl); background: none; color: var(--ink-soft); font-size: var(--fs-note); }
 :root:root:root .cd-pj-pills > .cd-pj-pill:hover:not(.on) { color: var(--ink); background: none; }
 :root:root:root .cd-pj-pills > .cd-pj-pill.on { background: var(--panel); color: var(--ink); font-weight: 600; box-shadow: 0 0 0 1px var(--line-soft), 0 1px 1px rgba(0, 0, 0, 0.08), 0 3px 8px rgba(0, 0, 0, 0.12); }
 .cd-pj-pills > .cd-pj-pill .cd-pj-nm { flex: 0 1 auto; }
@@ -7387,24 +7383,25 @@ button.proj-miss-chip { cursor: pointer; }
 /* 步骤条：当前步骤后面的「已停留 N 天」；最右的出口（已转商机 / 商机赢单 / 交付结清）是这排里的一格，不再是单独的框 */
 .proj-stage-stay { flex: none; color: var(--text-muted); font-size: var(--fs-min); font-weight: 400; }
 :root:root .proj-stage-node.is-cur { flex: 1 0 auto; }
-:root:root .proj-stage-nodes > .proj-stage-exit { flex: 0 0 auto; min-width: 0; max-width: 160px; border: 0; background: none; border-radius: 0; color: var(--text-muted); }
+:root:root .proj-stage-nodes > .proj-stage-exit { flex: 0 0 auto; min-width: 0; max-width: 160px; border: 0; background: var(--hover); border-radius: 0; position: sticky; right: 0; z-index: 2; color: var(--text-muted); }
 :root:root .proj-stage-nodes > .proj-stage-exit.is-done { color: var(--success-text); }
 /* 项目资料只显已填：藏没填的行，点「展开没填的」才摆（空值照旧写「—」） */
 .proj-info-fill { display: contents; }
-.proj-info-fill:not([data-open]) :is(.proj-info-row, .rec-contact-line)[data-blank] { display: none !important; }
+:root:root .proj-info-fill:not([data-open]) :is(.proj-info-row, .rec-contact-line)[data-blank] { display: none; }
 /* 联系人卡里的「展开没填的」跟字段列对齐（字段列有 68px 标签），左边不缩进 */
 :root:root .rec-cg .proj-info-fill > .rec-sec-more { padding-left: 0; }
 /* 横线定稿（12-07）：模块标题下不画线（卡头的 inset 影线也去掉）；同类多条（沟通记录 .rec-tl-item、联系人 .rec-cg、待办 .rec-task）条与条之间统一 1px --line-soft；模块里别的实线都改成 --line-soft 或去掉 */
-:root:root:root :is(.rec-page, .proj-wrap) .proj-fold > .ant-card > .ant-card-head { box-shadow: none; border-bottom: 0; }
 :root:root :is(.rec-page, .proj-wrap) .rec-task + .rec-task { border-top: 1px solid var(--line-soft); }
 :root:root :is(.rec-page, .proj-wrap) :is(.proj-rel-row, .proj-stock-rows, .rcd-follow) { border-color: var(--line-soft); }
 /* 步骤条窄宽折叠的「…」：不是一步，不占浮片，只一个省略号 */
 .proj-stage-more { flex: none; display: inline-flex; align-items: center; padding: 0 var(--s1); color: var(--text-muted); font-size: var(--fs-note); user-select: none; }
 /* 12-07 三轮排版修：胶囊条自己是定位父级（选中胶囊滚进可见区按它的 offsetLeft 算）、条不超出所在行、焦点框四边留 4px 不被滚动容器裁 */
-:root:root:root .cd-pj > .cd-pj-pills { position: relative; max-width: 100%; padding: 4px 2px; margin-block: -2px; scroll-padding-inline: 2px; }
-:root:root:root .cd-pj-pills > .cd-pj-pill { max-width: min(260px, 70vw); }
+/* 胶囊的名字 ≥ 18 个字（data-long，合同号 XJKJ-20240716-006 是 17 个字，不算）才允许被截：单颗最宽不超过切换条自己（选中的一颗总能整颗滚进可见区）；
+   只有 1–2 颗（data-few）时还可以收缩让位给「完成节点」和锁，省略号；3 颗起不收缩，靠横滚。短名字、合同号一律写全 */
+:root:root:root .cd-pj-pills > .cd-pj-pill[data-long] { max-width: min(260px, 70vw, 100%); }
+:root:root:root .cd-pj-pills[data-few] > .cd-pj-pill[data-long] { flex: 0 1 auto; min-width: 0; }
+:root:root:root .cd-pj-pills[data-few] > .cd-pj-pill[data-long] .cd-pj-nm { min-width: 128px; }
 /* 步骤条最右的出口在窄宽下贴在排的右缘（sticky），排往左滑它也不出卡；名字照旧省略 */
-:root:root .proj-stage-nodes > .proj-stage-exit { position: sticky; right: 0; z-index: 2; background: var(--hover); }
-@media (max-width: 480px) {
+@media (max-width: 767px) {
   :root:root .proj-stage-nodes > .proj-stage-exit { max-width: 96px; }
 }

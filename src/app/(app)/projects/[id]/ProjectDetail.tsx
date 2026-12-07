@@ -356,6 +356,8 @@ const 现资料样 = new Map<React.CSSProperties, React.CSSProperties>([行样, 
   const 余 = { ...样 };
   delete 余.marginBottom;
   delete 余.alignItems;
+  // display 也交给 .proj-info-row：行内 display 压得过任何 class，「只显已填」藏空行（display: none）就失效了
+  delete 余.display;
   // 字段名和值之间的 12 也交给 .proj-info-row（卡片改进要收成 8、和左栏客户资料同一列宽）
   delete 余.gap;
   return [样, 余];

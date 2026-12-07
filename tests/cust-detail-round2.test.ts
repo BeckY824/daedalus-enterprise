@@ -7,8 +7,8 @@ import path from "node:path";
 
 /** 客户详情二轮（12-07）：当前节点停留天数按自然日数，时钟由参数注入，期望值跟着输入日期算 */
 describe("节点停留天数", () => {
-  const 进 = new Date(2031, 2, 10, 23, 30);
-  const 过 = (天: number) => new Date(2031, 2, 10 + 天, 0, 5);
+  const 进 = new Date(2000, 2, 10, 23, 30);
+  const 过 = (天: number) => new Date(2000, 2, 10 + 天, 0, 5);
   it.each([0, 1, 3, 40])("进节点后第 %i 天", (天) => {
     expect(已立项天数(进, 过(天))).toBe(天);
   });
@@ -38,7 +38,7 @@ describe("横线定稿：模块标题下不画线，同类多条统一最浅细�
   const css = fs.readFileSync(path.resolve("src/app/globals.css"), "utf8");
   const 尾 = css.slice(css.lastIndexOf("横线定稿（12-07）"));
   it("卡头不再有 inset 影线和下边框", () => {
-    expect(尾).toMatch(/\.proj-fold > \.ant-card > \.ant-card-head \{ box-shadow: none; border-bottom: 0; \}/);
+    expect(css).toMatch(/\.proj-fold > \.ant-card > \.ant-card-head \{(?=[^}]*border-bottom: 0;)(?=[^}]*box-shadow: none;)[^}]*\}/);
   });
   it("待办条与条之间用 --line-soft", () => expect(尾).toMatch(/\.rec-task \+ \.rec-task \{ border-top: 1px solid var\(--line-soft\); \}/));
   it("沟通、联系人条间线也是 --line-soft", () => {

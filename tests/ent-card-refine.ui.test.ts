@@ -170,7 +170,7 @@ const 三卡头 = (page: Page) => Promise.all([
   框(page.locator(".cd-side > .proj-fold > .ant-card > .ant-card-head").first()),
 ]);
 /** 字段值离所在卡左边多少（左栏客户资料、右栏项目资料） */
-const 值起点 = (page: Page, sel: string) => page.locator(sel).evaluateAll(es => es.map(e => Math.round(e.getBoundingClientRect().x - e.closest(".ant-card")!.getBoundingClientRect().x)));
+const 值起点 = (page: Page, sel: string) => page.locator(sel).evaluateAll(es => es.filter(e => e.getBoundingClientRect().width > 0).map(e => Math.round(e.getBoundingClientRect().x - e.closest(".ant-card")!.getBoundingClientRect().x)));
 const 字 = (page: Page, sel: string) => page.locator(sel).first().evaluate(e => { const s = getComputedStyle(e); return { 号: s.fontSize, 重: s.fontWeight, 色: s.color }; });
 
 it("三栏（1024 / 1280 / 1366）：卡头同一条顶线、都 48；卡四边 1px --field-line、圆角 10、淡影；卡距 12；没有横向滚动", async () => {
@@ -221,8 +221,8 @@ it("进程卡卡头：「项目」同模块标题（15 · 600 · --ink）+ 项�
       expect(await 头.locator(".proj-stage-acts").getByRole("button", { name: "完成节点" }).count()).toBe(1);
       expect(await page.locator(".cd-proc").evaluate(e => !!e.closest(".proj-fold")), "进程卡不能收起").toBe(false);
       expect(await page.locator(".cd-proc .proj-fold-btn, .cd-proc .split-caret[aria-expanded]").count()).toBe(0);
-      // 卡头下一条 --field-line（内阴影画的），节点条在卡头下面
-      expect(await 头.evaluate(e => getComputedStyle(e).boxShadow)).toContain(await 量变量(page, "--field-line"));
+      // 卡头下面不画线（12-07 横线定稿：box-shadow none），节点条在卡头下面
+      expect(await 头.evaluate(e => getComputedStyle(e).boxShadow)).toBe("none");
       expect((await 框(page.locator(".cd-proc .proj-stage-panel"))).y).toBeGreaterThanOrEqual(头框.y + 头框.h + 8);
       expect(errors).toEqual([]);
     } finally { await close(); }
