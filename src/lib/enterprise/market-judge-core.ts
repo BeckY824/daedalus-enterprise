@@ -17,8 +17,9 @@ export type 不合格去向 = "潜客培育" | "终止";
 
 export const 分配方式序号 = { 指定: 0, 自动: 1, 暂不分配: 3 } as const;
 
-export type 市场判定交 = { 结论?: unknown; 去向?: unknown };
-export type 认好的判定 = { 结论: 判定结论; 去向: 不合格去向 | null };
+export type 市场判定交 = { 结论?: unknown; 去向?: unknown; 原因?: unknown };
+/** 原因：只有去向「终止」才有（线索流失的原因，必填，同现有终止进程） */
+export type 认好的判定 = { 结论: 判定结论; 去向: 不合格去向 | null; 原因?: string | null };
 
 /**
  * 认一遍市场成员交上来的判定。开关关着 = 不认（一律当没这一步，交了也忽略，行为同现在）。
@@ -36,7 +37,12 @@ export function 认市场判定(
     return { ok: true, 判: { 结论: 判合格, 去向: null } };
   }
   const 去向 = 交?.去向;
-  if (去向 === "终止") return { ok: true, 判: { 结论: 判不合格, 去向: "终止" } };
+  if (去向 === "终止") {
+    const 原因 = typeof 交?.原因 === "string" ? 交.原因.trim() : "";
+    if (!原因) return { ok: false, error: "判不合格选终止，要填终止原因" };
+    if (a.分配方式 !== 分配方式序号.暂不分配) return { ok: false, error: "判不合格选终止，分配方式要选暂不分配" };
+    return { ok: true, 判: { 结论: 判不合格, 去向: "终止", 原因 } };
+  }
   if (去向 !== "潜客培育") return { ok: false, error: "判不合格要选转潜客培育或终止" };
   if (a.分配方式 !== 分配方式序号.暂不分配) return { ok: false, error: "判不合格转潜客培育，分配方式要选暂不分配" };
   if (!a.下一步已填) return { ok: false, error: "转潜客培育要填下一步（培育计划）" };

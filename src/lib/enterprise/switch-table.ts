@@ -16,7 +16,7 @@ export type 开关键 =
   | "org_scope" | "field_perm" | "lead_assign" | "no_quota" | "reply_overdue" | "lead_giveup" | "market_review" | "block_meaningless" | "quiet_hours"
   | "node_advance" | "first_two" | "fill_period" | "push_perm" | "record_only"
   | "hold_cap" | "node_timeout" | "record_only_recall" | "tri_state"
-  | "feishu_push" | "sync_feishu" | "coach_rec" | "scan_detect" | "repeat_sleep_assign" | "pending_claim_remind";
+  | "feishu_push" | "sync_feishu" | "coach_rec" | "scan_detect" | "repeat_sleep_assign" | "pending_claim_remind" | "market_judge";
 
 export type 开关组 = "see" | "lead" | "flow" | "pool" | "link";
 export const 开关组们: readonly { id: 开关组; 名: string }[] = [
@@ -112,6 +112,11 @@ export const 开关表: readonly 开关定义[] = [
     开后果: "打开后系统记下打开这一刻：现有的待认领一个不动，从这一刻起算天数（满 14 天才开始提醒）；打开之后新变成待认领的，从建档那天起算。只发提醒，不改任何项目。",
     影响: "有待认领项目的负责人、他们的直属上级、市场管理", when: "打开后从打开时刻起算；每天北京 08:00 起发", 默认: false, 关不问: true,
     off: "关掉后不再提醒，项目页「待认领超 14 天」筛选收起；「待认领」筛选照旧。已发的通知留着。再打开会重新记打开时刻、重新起算" },
+  { k: "market_judge", g: "lead", 名: "市场建线索当场判合格 / 不合格", alias: "市场判定 MQL 合格 不合格 当场判 潜客培育 终止 合格率 市场成员",
+    what: "开着：市场成员新建线索时，同一个动作里必须当场判「合格」或「不合格」。合格 = 选分配（指定 / 自动）；不合格 = 转潜客培育（暂不分配，下一步必填）或终止（线索流失，原因必填）。渠道页多一列「MQL 合格率（市场判定）」，原「有效率」改名「SQL 有效率（销售验证）」，两个口径分开算。非市场成员建线索、导入、批量转让都不受影响。",
+    开后果: "打开后系统记下打开这一刻：之前建的线索不回溯、不进合格率分母；打开之后市场成员新建的线索才要判。只多一格判定，不改分配规则本身。",
+    影响: "市场成员新建线索、渠道页的合格率列", when: "打开后从打开时刻起算；之后新建的线索", 默认: false, 关不问: true,
+    off: "关掉以后市场成员建线索不再要判定，渠道页回到原来的「有效率」；已记的判定留着。再打开会重新记打开时刻、重新起算" },
   { k: "lead_giveup", g: "lead", parent: "lead_assign", 名: "销售主动放弃线索（豁免）", tab: "org", 找: "组织规则", 位: "组织架构 → 组织规则", alias: "放弃 豁免 每月一次",
     what: "开着：销售对新分给他的线索每月能放弃 1 次，原因必填，立即转给本线内另一位（本月分得最少的先给），给他记 1 条待补。",
     影响: "参与自动分配的销售", when: "立即；按北京自然月算次数", 默认: false,

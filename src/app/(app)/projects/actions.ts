@@ -36,6 +36,7 @@ import { 验联系人号码们, 号码种类表, 种类叫法, type 验好的行
 import { 每人最多号码 } from "@/lib/enterprise/customer-v2";
 import type { Prisma } from "@/generated/prisma";
 import { 登记接着建, 记联系人带号 } from "@/lib/project/hook";
+import { 市场判定闸, 落市场判定, 市场判定终止 } from "@/lib/enterprise/market-judge-entry";
 import { 签首条附件票 } from "@/lib/enterprise/first-follow-ticket";
 import { 清历史隐藏标记 } from "@/lib/enterprise/history-hide";
 import { 规整向导, 规整沟通, 向导接着建, 规整只建客户, 只建客户接着建, 项目来源默认, 占位名提示, 下一步不能早于今天, type 建好的, type 建好的客户, type 向导联系人, type 向导项目, type 向导跟进 } from "@/lib/project/wizard";
@@ -192,6 +193,9 @@ export async function 建档向导(输入: 建档向导输入) {
     const 带方式 = 认 ? { ...input, 跟进: 认 } : input;
     const 好 = 规整向导(me, 要下一步 || 企业版() || !带方式.跟进 ? 带方式 : { ...带方式, 跟进: { ...带方式.跟进, 下一步时间: null } }, new Date(), 要下一步, 企业版());
     if ("error" in 好) return { ok: false as const, error: 好.error };
+    // 市场判定（E-951）：开关开着、操作人是市场成员才要；合格配指定 / 自动，不合格配暂不分配 + 下一步（培育）或暂不分配 + 原因（终止）
+    const 市场判 = await 市场判定闸(me, 输入.项目?.市场判定, { 分配方式: 分配?.i ?? -1, 下一步已填: !!好.跟进.nextStepText });
+    if (!市场判.ok) return { ok: false as const, error: 市场判.error };
     /** 市场成员选自动分配：业务线按客户区域定（下面企业版那段算） */
     let 区域定线 = false;
     /** 市场成员自动分配的分配方向（11-18）：建档时算一次，记业务线、建好再分 都用这一个（审核 11-18 P2-4） */
@@ -316,6 +320,7 @@ export async function 建档向导(输入: 建档向导输入) {
         if (ids.length && !(await 撞的都点过否(tx, me.id, ids, 号.值))) throw new 联系人号码撞了(ids, 号.格, 号.值);
       }
       await 向导(tx, customerId);
+      await 落市场判定(tx, 市场判.判, { projectId: 建了.projectId!, userId: me.id, at: new Date() });
       // 客户先落在我名下（下面 saveCustomer 那一格）；市场指定给销售才转过去
       if (转客户) await 转客户给销售(tx, customerId, me.id, 好.项目.ownerId, me.id, 分配?.名 ?? "指定分配");
       // 市场指定给销售：刚建的项目停在潜客培育的进线索验证（审核 11-18，market-assign-node.ts）
@@ -366,7 +371,10 @@ export async function 建档向导(输入: 建档向导输入) {
       // 市场成员当场指定给销售 = 指定分配，记进分配数（11-18，direct-assign.ts）。自动分配、定时、进公海走 建好再分（分配线索写记录），这里不重复
       if (企) await 记新建指定分配(me, 建了.projectId);
     }
-    const 分了 = 分配 ? 再分 ?? (好.项目.ownerId !== me.id ? { 提示: `已指派给 ${负责人.name}`, 转走: true } : null) : null;
+    const 分了0 = 分配 ? 再分 ?? (好.项目.ownerId !== me.id ? { 提示: `已指派给 ${负责人.name}`, 转走: true } : null) : null;
+    // 市场判定判不合格选终止：建好后走现有终止进程（线索流失、原因必填）；没成功把话带回去，项目和判定已记
+    const 终止话 = await 市场判定终止(me, 市场判.判, 建了.projectId);
+    const 分了 = 终止话 ? { ...分了0, 提示: [分了0?.提示, 终止话].filter(Boolean).join("；") } : 分了0;
     // contactId：名片原图存到这位联系人的附件上（企业版才有联系人附件；开关关着返回和原来逐字段一样）
     // 首条沟通的截图 / 附件（11-18）：建好这一刻签票给录入人，浏览器凭票接着传（建好就分走了也传得上）
     const 附件票 = 企业版() && 输入.要传附件 === true && 建了.followUpId ? { followUpId: 建了.followUpId, 票: await 签首条附件票(me.id, 建了.followUpId) } : null;
@@ -509,7 +517,9 @@ async function 只建客户写(me: Awaited<ReturnType<typeof requireUser>>, 输�
   if (号码行?.有) 记联系人带号(接着);
   let r: Awaited<ReturnType<typeof saveCustomer>>;
   try {
-    r = await saveCustomer({ ...客户, id: undefined, updatedAt: null, base: null }, 接着, 入口建档向导);
+    // 项目分配里的 下一步已填 只认服务端按首条沟通的下一步算的（E-951 市场判定要看），浏览器交的盖掉
+    const 项分配 = 客户.项目分配 && typeof 客户.项目分配 === "object" ? { ...客户.项目分配, 下一步已填: !!好.跟进.nextStepText } : 客户.项目分配;
+    r = await saveCustomer({ ...客户, ...(项分配 !== undefined ? { 项目分配: 项分配 } : {}), id: undefined, updatedAt: null, base: null }, 接着, 入口建档向导);
   } catch (e) {
     if (!(e instanceof 联系人号码撞了)) throw e;
     return { ok: false as const, error: `${e.格}：${(await 撞号结论(prisma, e.ids, me.id, await 读的我(defaultClient), e.号值)).提示}` };

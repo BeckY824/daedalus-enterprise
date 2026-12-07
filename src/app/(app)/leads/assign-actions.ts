@@ -7,6 +7,8 @@
  * 规则判断（谁能分、能分给谁、算不算数）都在 lib/enterprise/lead-assign.ts 的纯函数里，这里读库、写库、留痕。
  */
 import { 待认领提醒开着, 写待认领提醒开关 } from "@/lib/enterprise/pending-claim-remind";
+import { 市场判定开着, 写市场判定开关 } from "@/lib/enterprise/market-judge";
+import { 市场判定开关key } from "@/lib/enterprise/market-judge-core";
 import { 待认领提醒开关key } from "@/lib/enterprise/pending-claim-remind-core";
 import { revalidatePath } from "next/cache";
 import { 分段查 } from "@/lib/sql-chunk";
@@ -1355,6 +1357,29 @@ export async function 设待认领提醒(on: boolean): Promise<结果> {
     await recordAudit({
       user: me, action: "update", entity: "Setting", entityId: 待认领提醒开关key,
       summary: on ? "打开待认领提醒" : "关掉待认领提醒",
+    });
+    revalidatePath("/settings");
+    return { ok: true };
+  } catch (e) {
+    return 不在了(e);
+  }
+}
+
+/**
+ * 设置 →「开关总览」里的「市场建线索当场判合格 / 不合格」开关（E-951）。同 设待认领提醒 一道门：只有系统管理员。
+ * 默认关；打开时记下打开时刻（Setting enterprise.market_judge.since）；写 Setting + 操作日志（摘要「打开 / 关掉」打头）
+ */
+export async function 设市场判定(on: boolean): Promise<结果> {
+  const me = await requireUser();
+  try {
+    const org = await 读组织();
+    if (!能改后台设置(me, org)) return { ok: false, error: "只有系统管理员能改这个开关" };
+    if (typeof on !== "boolean") return { ok: false, error: "开关只能开或关" };
+    if ((await 市场判定开着()) === on) return { ok: true };
+    await 写市场判定开关(on, new Date());
+    await recordAudit({
+      user: me, action: "update", entity: "Setting", entityId: 市场判定开关key,
+      summary: on ? "打开市场建线索当场判合格 / 不合格" : "关掉市场建线索当场判合格 / 不合格",
     });
     revalidatePath("/settings");
     return { ok: true };

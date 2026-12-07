@@ -80,6 +80,7 @@ import { 撞号说法, 撞号说法详, 撞到的字段 } from "@/lib/enterprise
 import { 入口建档向导, 号码撞上, 客户名查重, 名撞放行, 名撞说法, type 名撞结论 } from "@/lib/enterprise/dupe-ledger";
 import { setOppStatus } from "../opportunities/actions";
 import { 认得, 联系人带号 } from "@/lib/project/hook";
+import { 市场判定闸, 落市场判定, 市场判定终止 } from "@/lib/enterprise/market-judge-entry";
 import { 看得到的客户, 客户的项目数, 持有上限起点, 写前核上限, 整批或不做, 整批超上限 } from "@/lib/project/db";
 import { 生效组织规则 } from "@/lib/project/org-rules-store";
 import type { 组织规则 } from "@/lib/project/org-rules";
@@ -715,6 +716,12 @@ export async function saveCustomer(input: CustomerInput, 接着?: unknown, 入�
   */
   const 新分配 = 交了项目分配 ? await 认新客户分配(me, input.项目分配, input.salesOwnerId) : null;
   if (新分配 && "error" in 新分配) return { ok: false, error: 新分配.error };
+  // 市场判定（E-951）：开关开着、操作人是市场成员（新分配只有市场成员能走到这）时必须当场判；下一步只认服务端登记过的 接着（只建客户那条）带的 下一步已填
+  const 项分配交 = input.项目分配;
+  const 市场判 = 新分配 && !("error" in 新分配)
+    ? await 市场判定闸(me, 项分配交?.市场判定, { 分配方式: 新分配.分配.i, 下一步已填: 项分配交?.下一步已填 === true && 认得(接着) })
+    : null;
+  if (市场判 && !市场判.ok) return { ok: false, error: 市场判.error };
   // 指定分配也先定方向（F-063 补，12-03）：市场成员选了业务线内贸 / 外贸，负责人要在这个方向能挑的人里（同建档向导、客户页新增项目）
   if (新分配 && !("error" in 新分配) && 新分配.分配.i === 0) {
     const 方向不符 = await 新建指定方向挡(me, await 读组织(), 新分配.负责人, 企资料.bizLine);
@@ -849,6 +856,7 @@ export async function saveCustomer(input: CustomerInput, 接着?: unknown, 入�
       if (新分配) {
         if (!潜客培育) throw new Error("新客户没有潜客培育项目，项目分配方式没处落");
         await 落新客户分配(tx, 新分配, { me, customerId: created.id, projectId: 潜客培育, 客户线: created.bizLine ?? null, 规则: 分配规则 });
+        await 落市场判定(tx, 市场判?.ok ? 市场判.判 : null, { projectId: 潜客培育, userId: me.id, at: new Date() });
       }
       if (建给销售) await 新客户项目进线索验证(tx, created.id, created.salesOwnerId, me.id);
       return { created, 潜客培育 } as const;
@@ -882,8 +890,10 @@ export async function saveCustomer(input: CustomerInput, 接着?: unknown, 入�
     const 指定给 = 新分配 && !再分 && 新分配.负责人 !== me.id
       ? (await prisma.user.findUnique({ where: { id: 新分配.负责人 }, select: { name: true } }))?.name ?? "选的那位"
       : null;
+    // 市场判定判不合格选终止：建好后走现有终止进程（线索流失、原因必填）；没成功把话带回去，项目和判定已记
+    const 终止话 = await 市场判定终止(me, 市场判?.ok ? 市场判.判 : null, 潜客培育);
     revalidateCustomer();
-    return { ok: true, id: created.id, ...(再分 ?? {}), ...(指定给 ? { 提示: `已指派给 ${指定给}`, 转走: true } : {}) };
+    return { ok: true, id: created.id, ...(再分 ?? {}), ...(指定给 ? { 提示: `已指派给 ${指定给}`, 转走: true } : {}), ...(终止话 ? { 提示: [再分?.提示, 终止话].filter(Boolean).join("；") } : {}) };
   }
 
   /** 日志里叫这位（编辑）：全称空着时兜简称 / 编号，不出空引号 */
