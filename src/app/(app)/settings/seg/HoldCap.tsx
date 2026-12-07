@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useDirtyMark } from "@/lib/settings-dirty";
 import { Card, InputNumber, Space, Switch, Tag } from "antd";
 import { 改组织规则 } from "@/app/(app)/projects/actions";
 import { 上限最大, 是不限, 到上限的人数, type 组织规则 } from "@/lib/project/org-rules";
@@ -21,6 +22,7 @@ export default function HoldCapCard({
   const [默认, set默认] = useState<number | null>(规则.默认上限);
   const [每人, set每人] = useState<Record<string, number | null>>(规则.每人上限);
   const 改了 = 默认 !== 规则.默认上限 || 成员.some((u) => (每人[u.id] ?? null) !== (规则.每人上限[u.id] ?? null));
+  useDirtyMark("seg-hold-cap", 改了 ? 1 : 0);
   const 保存 = () => 存(() => 改组织规则({ 公海: { 默认上限: 默认 ?? undefined, 每人上限: 每人 } }));
   const [先数, 后果框] = useCountConfirm();
   const 拨 = (开: boolean) => 跑(() => 改组织规则({ 公海: { 持有上限开: 开 } }), 开 ? "已开持有上限" : "已关持有上限");

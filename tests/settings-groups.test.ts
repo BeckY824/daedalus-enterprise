@@ -115,4 +115,32 @@ describe("设置页 6 组一组一页", () => {
     expect(v).toContain("没存数()");
     expect(v).toContain('data-testid="set-leave-guard"');
   });
+  it("B4 守门：一组一页卸载会丢草稿，这些卡都登记未保存；跳转不绕过 去；有未保存挂 beforeunload；离开提示三个按钮", () => {
+    const 根 = path.join(__dirname, "../src/app/(app)/settings");
+    const 卡们 = ["Timeout", "StageRule", "Advance", "HoldCap", "Rates", "PerUserRates", "BlockerDefaults", "BlockerRoles", "EntDictSeg", "BlockerReasons", "DeptSeg"];
+    const keys: string[] = [];
+    for (const n of 卡们) {
+      const src = fs.readFileSync(path.join(根, "seg", `${n}.tsx`), "utf8");
+      const m = [...src.matchAll(/useDirtyMark\(\s*[`"]([^`"]+)[`"]/g)];
+      expect(m.length, n).toBeGreaterThan(0);
+      keys.push(...m.map((x) => x[1]));
+    }
+    const 全 = walkKeys();
+    function walkKeys() {
+      const out: string[] = [];
+      for (const f of 走(根, [])) for (const x of fs.readFileSync(f, "utf8").matchAll(/useDirtyMark\(\s*[`"]([^`"]+)[`"]/g)) out.push(x[1]);
+      return out;
+    }
+    expect(new Set(全).size, "useDirtyMark 的 key 不能重名").toBe(全.length);
+    const v = fs.readFileSync(path.join(根, "SettingsView.tsx"), "utf8");
+    expect(v).not.toContain("跳到Ref.current");
+    expect(v).toContain("去Ref.current?.(key, { 词: 找, 闪: true })");
+    expect(v).toContain("去Ref.current = 去");
+    expect(v).toContain("if (首 && 去(首.key)) window.scrollTo");
+    expect(v).toContain("beforeunload");
+    expect(v).toContain('data-testid="set-leave-back"');
+    expect(v).toContain('data-testid="set-leave-drop"');
+    expect(v).toContain('data-testid="set-leave-stay"');
+    expect(v).toContain("回去保存");
+  });
 });

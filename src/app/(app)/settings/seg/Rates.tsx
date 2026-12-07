@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useDirtyMark } from "@/lib/settings-dirty";
 import { Card, InputNumber } from "antd";
 import SaveButton from "@/components/SaveButton";
 import { 改提成比例 } from "@/app/(app)/projects/commission-actions";
@@ -27,6 +28,7 @@ export default function RatesCard({
   const 交 = Object.fromEntries(提成范围们.map((k) => [k, { 底价比例: 草稿[k].底价比例 ?? undefined, 溢价比例: 草稿[k].溢价比例 ?? undefined }]));
   const 问题 = 三套提成比例问题(交);
   const 改了 = 提成范围们.some((k) => 草稿[k].底价比例 !== 比例[k].底价比例 || 草稿[k].溢价比例 !== 比例[k].溢价比例);
+  useDirtyMark("seg-rates", 改了 ? 1 : 0);
   const 改 = (k: 提成范围, 哪个: "底价比例" | "溢价比例", v: number | null) => set草稿((d) => ({ ...d, [k]: { ...d[k], [哪个]: v } }));
   return (
     <Card title="提成比例" extra={!能改 && <span style={{ color: "var(--text-muted)" }}>只有总管理能改</span>}>

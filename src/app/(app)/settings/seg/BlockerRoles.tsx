@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useDirtyMark } from "@/lib/settings-dirty";
 import { Button, Card, Segmented, Space, Switch } from "antd";
 import SaveButton from "@/components/SaveButton";
 import { 角色名, 业务角色 as 业务角色们 } from "@/lib/sync/dept-policy";
@@ -20,6 +21,7 @@ export default function BlockerRolesCard({
 }) {
   const [草稿, set草稿] = useState<卡点角色开关>(开关);
   const 改了 = 业务角色们.some((r) => 草稿.启用[r] !== 开关.启用[r] || 草稿.范围[r] !== 开关.范围[r]);
+  useDirtyMark("seg-blocker-roles", 改了 ? 1 : 0);
   const 保存 = () => 存(() => 存卡点角色开关Action(草稿));
   return (
     <Card title="卡点：谁能用" extra={挡 && <span style={{ color: "var(--text-muted)" }}>{挡}</span>}>

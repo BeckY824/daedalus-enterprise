@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useDirtyMark } from "@/lib/settings-dirty";
 import { Card, Input, InputNumber, Radio, Switch } from "antd";
 import { 改组织规则 } from "@/app/(app)/projects/actions";
 import { 字数上限最大, 推进权限们, type 推进权限, type 组织规则, type 规则改动 } from "@/lib/project/org-rules";
@@ -41,6 +42,7 @@ export default function StageRuleCard({
   // 字数上限（M-节点-03）：空着 = 不设（数据交接期默认不设，正式使用后管理员来设）
   const [上限, set上限] = useState<{ 培育计划: number | null; 无效原因: number | null }>({ 培育计划: 规则.培育计划上限, 无效原因: 规则.无效原因上限 });
   const 上限改了 = 上限.培育计划 !== 规则.培育计划上限 || 上限.无效原因 !== 规则.无效原因上限;
+  useDirtyMark("seg-stage-rule", 改了 || 上限改了 ? 1 : 0);
   const 存上限 = () => 存(() => 改组织规则({ 阶段: { 培育计划上限: 上限.培育计划, 无效原因上限: 上限.无效原因 } }));
   const 存叫法 = () => 存(() => 改组织规则({
     阶段: { 出口叫法: Object.fromEntries(阶段们.map((s) => [s, [叫法[s][0].trim() || null, 叫法[s][1].trim() || null] as const])) },

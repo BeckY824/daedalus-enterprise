@@ -2,6 +2,7 @@
 
 import { useSettingsNote } from "../InlineNote";
 import { useState } from "react";
+import { useDirtyMark } from "@/lib/settings-dirty";
 import { useRouter } from "next/navigation";
 import { Button, Card, InputNumber, Space, Switch } from "antd";
 import { 改组织规则 } from "@/app/(app)/projects/actions";
@@ -34,6 +35,7 @@ export default function TimeoutCard({
   const 全能 = 范围 === "全部";
   const 能改 = (n: string) => !挡 && (全能 || 范围.includes(n));
   const 改了 = 节点.some((n) => (天数[n] ?? null) !== (规则.节点天数[n] ?? null) || (外贸天数[n] ?? null) !== (规则.外贸节点天数?.[n] ?? null));
+  useDirtyMark("seg-timeout", 改了 ? 1 : 0);
 
   const [先数, 数框] = useCountConfirm();
   /** 先数会回收几个，有就确认；改完提示真收了几个（和开关总览共用 use-count-confirm.tsx，N8） */

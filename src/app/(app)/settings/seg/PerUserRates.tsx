@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useDirtyMark } from "@/lib/settings-dirty";
 import { Button, Card, Input, InputNumber, Space } from "antd";
 import SaveButton from "@/components/SaveButton";
 import { 改按人提成比例 } from "@/app/(app)/projects/commission-actions";
@@ -31,6 +32,7 @@ export default function PerUserRatesCard({
   const 名 = new Map(人们.map((u) => [u.id, u.name]));
   const 问题 = 按人提成比例问题(改了的, (id) => 名.get(id) ?? "有一个人");
   const 有改动 = Object.keys(改了的).length > 0;
+  useDirtyMark("seg-per-user-rates", 有改动 ? 1 : 0);
   const 改 = (id: string, 哪个: "底价比例" | "溢价比例", v: number | null) => set草稿((d) => ({ ...d, [id]: { ...值(id), [哪个]: v } }));
   const 词 = 找.trim().toLowerCase();
   const 显示 = 词 ? 人们.filter((u) => u.name.toLowerCase().includes(词)) : 人们;

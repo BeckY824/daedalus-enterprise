@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useDirtyMark } from "@/lib/settings-dirty";
 import { Button, Card, Checkbox, Segmented, Space } from "antd";
 import SaveButton from "@/components/SaveButton";
 import { 加企业选项, 改企业选项, 存分配谁能用 } from "../ent-dict-actions";
@@ -52,6 +53,7 @@ function AssignUseCard({ 项们, 配置, 挡, 忙, 存 }: {
   const 起 = () => Object.fromEntries(项们.map((x) => { const v = 谁能用(x.id, 配置); return [x.id, v === "所有人" ? [...分配可选角色] : [...v]]; }));
   const [勾, set勾] = useState<Record<string, string[]>>(起);
   const 改了 = 项们.some((x) => (勾[x.id] ?? []).join() !== (起()[x.id] ?? []).join());
+  useDirtyMark(`seg-ent-dict-assign-use`, 改了 ? 1 : 0);
   return (
     <Card title="分配方式 · 谁能用" extra={挡 && <span style={{ color: "var(--text-muted)" }}>{挡}</span>}>
       <div style={{ color: "var(--text-muted)", marginBottom: 12 }}>

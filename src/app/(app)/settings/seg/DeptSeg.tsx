@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useDirtyMark } from "@/lib/settings-dirty";
 import { Button, Card, Input, Select, Space, Tag } from "antd";
 import InlineConfirm from "@/components/InlineConfirm";
 import { 部门最多层数 } from "@/lib/sync/dept-policy";
@@ -14,6 +15,7 @@ export default function DeptCard({ ctx }: { ctx: OrgCtx }) {
   const [新名, set新名] = useState("");
   const [编, set编] = useState<{ 建在?: string; 改?: string; 名: string; 上级: string | null } | null>(null);
   const [已提醒, set已提醒] = useState(false);
+  useDirtyMark("seg-dept", 新名.trim() || 编 ? 1 : 0);
   const 存编 = async () => {
     if (!编 || !编.名.trim()) return;
     // B-09：旧名是线索分配按名兜底在用的（营销企划部 / 义乌档口），第一次点保存先说一句，再点才存

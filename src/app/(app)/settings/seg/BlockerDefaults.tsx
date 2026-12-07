@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useDirtyMark } from "@/lib/settings-dirty";
 import { Card, Select } from "antd";
 import SaveButton from "@/components/SaveButton";
 import { 存卡点默认Action } from "@/app/(app)/projects/blocker-actions";
@@ -20,6 +21,7 @@ export default function BlockerDefaultsCard({
   const [类型, set类型] = useState(默认.默认类型);
   const [影响, set影响] = useState(默认.默认影响);
   const 改了 = 类型 !== 默认.默认类型 || 影响 !== 默认.默认影响;
+  useDirtyMark("seg-blocker-defaults", 改了 ? 1 : 0);
   const 保存 = () => 存(() => 存卡点默认Action({ 默认类型: 类型, 默认影响: 影响 }));
   const 行 = { display: "flex", gap: 8, alignItems: "center", marginBottom: 8, flexWrap: "wrap" as const };
 

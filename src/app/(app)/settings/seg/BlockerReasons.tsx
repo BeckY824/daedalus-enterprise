@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useDirtyMark } from "@/lib/settings-dirty";
 import { Button, Card, Input, Select, Space, Tag } from "antd";
 import { useConsequence } from "@/components/ConsequenceDialog";
 import InlineConfirm from "@/components/InlineConfirm";
@@ -21,6 +22,7 @@ export default function BlockerReasonsCard({
   const [新名, set新名] = useState("");
   const [改名中, set改名中] = useState<{ id: string; name: string } | null>(null);
   const [并入, set并入] = useState<{ 从: string; 到?: string } | null>(null);
+  useDirtyMark("seg-blocker-reasons", 新名.trim() || 改名中 || 并入 ? 1 : 0);
   const [问后果, 后果框] = useConsequence();
   const 现有 = 们.filter((r) => !r.并入);
   const 待审 = 现有.filter((r) => r.status === "待审核").length;

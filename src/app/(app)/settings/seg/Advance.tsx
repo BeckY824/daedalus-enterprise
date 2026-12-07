@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useDirtyMark } from "@/lib/settings-dirty";
 import { Button, Card, Segmented, Select, Space, Switch } from "antd";
 import { 改组织规则 } from "@/app/(app)/projects/actions";
 import { type 组织规则, type 节点推进范围 } from "@/lib/project/org-rules";
@@ -37,6 +38,7 @@ export default function AdvanceCard({
 }) {
   const [必填, set必填] = useState<Record<string, string[]>>(规则.必填);
   const 改了 = 能配必填的节点.some((n) => !同一份(必填[n], 规则.必填[n]));
+  useDirtyMark("seg-advance", 改了 ? 1 : 0);
   const 阶段们 = (["线索", "商机", "订单"] as const).map((阶段) => ({ 阶段, 节点: 节点们[阶段].filter((n) => 能配必填的节点.includes(n)) }));
   const 时区 = useBusinessTimeZone();
   const 只管新建 = 规则.范围 === "新建";

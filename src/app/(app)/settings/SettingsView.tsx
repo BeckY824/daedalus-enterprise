@@ -32,7 +32,7 @@ import LeadAssignCard from "./LeadAssignCard";
 import type { 分配情况 } from "../leads/assign-actions";
 import { 我能做什么, type 设置身份 } from "@/lib/enterprise/settings-scope";
 import { 落点, 组们, 段新位置 } from "@/lib/enterprise/settings-groups";
-import { 没存数, 清没存 } from "@/lib/settings-dirty";
+import { 没存数, 清没存, 订阅没存 } from "@/lib/settings-dirty";
 import { PermTab, RulesTab } from "./IdentityTabs";
 import HolidayCard from "./HolidayCard";
 import { 角色名, type 业务角色 } from "@/lib/sync/dept-policy";
@@ -205,8 +205,8 @@ export default function SettingsView({
   const [搜, set搜] = useState("");
   /** 点中 / 搜中 / ?tab= 指到的段要先挂上真内容（懒挂载），挂过的不再卸 */
   const [强挂, set强挂] = useState<ReadonlySet<string>>(new Set());
-  /** 开关总览的「在 X 里看」要调下面的 跳到，它在目录之后才定义：经 ref 转一手 */
-  const 跳到Ref = useRef<((key: string, o?: { 词?: string | null; 锚?: string; 项id?: string; 闪?: boolean; 平滑?: boolean }) => void) | null>(null);
+  /** 开关总览的「在 X 里看」要调下面的 去（离开提示那一道），它在目录之后才定义：经 ref 转一手 */
+  const 去Ref = useRef<((key: string, o?: { 词?: string | null; 锚?: string; 项id?: string; 闪?: boolean; 平滑?: boolean }) => boolean) | null>(null);
   const timeZone = useBusinessTimeZone();
   const pathname = usePathname();
   const 写明的栏 = useSearchParams().get("tab");
@@ -255,7 +255,8 @@ export default function SettingsView({
     */
     ...(企业版 && isAdmin && !只读 ? [{ key: "switches", label: "开关总览", children: (
       <SwitchesTab 去卡={(key, 找) => {
-        跳到Ref.current?.(key, { 词: 找, 闪: true });
+        // 走 去：别组有没存的改动时也要先问一句，不绕过离开提示
+        去Ref.current?.(key, { 词: 找, 闪: true });
       }} />
     ) }] : []),
   ]
@@ -343,18 +344,38 @@ export default function SettingsView({
     });
   }
 
-  useEffect(() => { 跳到Ref.current = 跳到; });
-
   /**
    * B4：离开当前组（切组、点搜索结果跳到别的组）时，页面上有没存的改动先问一句「有 N 处没保存」。
    * 没存数 来自各块用 useDirtyMark 登记的；同一组内跳不问（那一块还在页上）
    */
   const [待跳, set待跳] = useState<{ key: string; o: Parameters<typeof 跳到>[1] } | null>(null);
-  function 去(key: string, o: Parameters<typeof 跳到>[1] = {}) {
-    if (段组(key) !== 当前组 && 没存数() > 0) { set待跳({ key, o }); return; }
+  /** 真跳了返回 true；被离开提示拦下返回 false */
+  function 去(key: string, o: Parameters<typeof 跳到>[1] = {}): boolean {
+    if (段组(key) !== 当前组 && 没存数() > 0) { set待跳({ key, o }); return false; }
     set待跳(null);
     跳到(key, o);
+    return true;
   }
+
+  useEffect(() => { 去Ref.current = 去; });
+
+  /** 「回去保存」：留在本组，滚到第一张还能点保存的卡（没存的卡保存钮是亮的）并高亮 */
+  function 回去保存() {
+    set待跳(null);
+    const 卡们 = Array.from(document.querySelectorAll<HTMLElement>(".set-sec .ant-card"));
+    const 卡 = 卡们.find((c) => Array.from(c.querySelectorAll<HTMLButtonElement>("button")).some((b) => !b.disabled && (b.textContent ?? "").replace(/\s/g, "").includes("保存")));
+    if (卡) { 卡.scrollIntoView({ block: "center", behavior: "smooth" }); 闪(卡, "set-hit", 1500); }
+  }
+
+  /* B4：有没存的改动时挂 beforeunload（关页、刷新出浏览器自带的离开提示），没有就不挂 */
+  const [有没存, set有没存] = useState(false);
+  useEffect(() => 订阅没存(() => set有没存(没存数() > 0)), []);
+  useEffect(() => {
+    if (!有没存) return;
+    const 拦 = (e: BeforeUnloadEvent) => { e.preventDefault(); e.returnValue = ""; };
+    window.addEventListener("beforeunload", 拦);
+    return () => window.removeEventListener("beforeunload", 拦);
+  }, [有没存]);
 
   /* B5：地址带 #<set-id>（注册表的 id 或锚）时，直接定位到那一项；进页时认一次，地址栏改 # 再认一次 */
   useEffect(() => {
@@ -466,7 +487,7 @@ export default function SettingsView({
                   id={`set-grp-${组key}`}
                   className={`set-nav-i set-nav-grp${组key === 当前组 ? " on" : ""}`}
                   aria-current={组key === 当前组 ? "true" : undefined}
-                  onClick={() => { const 首 = 组内段(组key)[0]; if (首) 去(首.key); window.scrollTo?.({ top: 0 }); }}
+                  onClick={() => { const 首 = 组内段(组key)[0]; if (首 && 去(首.key)) window.scrollTo?.({ top: 0 }); }}
                 >
                   <b>{组名}</b>
                 </button>
@@ -503,6 +524,7 @@ export default function SettingsView({
           {待跳 && (
             <div className="set-ro" role="alertdialog" aria-label="有没保存的改动" data-testid="set-leave-guard">
               有 {没存数()} 处没保存，现在离开这一组会丢掉。
+              <button type="button" className="set-nav-i" data-testid="set-leave-back" onClick={回去保存}>回去保存</button>
               <button type="button" className="set-nav-i" data-testid="set-leave-drop" onClick={() => { const t = 待跳; 清没存(); set待跳(null); 跳到(t.key, t.o); }}>放弃并离开</button>
               <button type="button" className="set-nav-i" data-testid="set-leave-stay" onClick={() => set待跳(null)}>留下</button>
             </div>
