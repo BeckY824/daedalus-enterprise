@@ -66,6 +66,9 @@ const 项目列 = async (id: string) => (await prisma.project.findUniqueOrThrow(
 const 客户列 = async (id: string) => (await prisma.customer.findUniqueOrThrow({ where: { id } })).poolPrevOwnerId;
 
 beforeEach(async () => {
+  // E-978 冷却按进公海时刻算：固定「现在」= 种子时刻（11-01）后第 3 天，别随真实时间滑出 90 天
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date(new Date("2026-11-01T10:00:00Z").getTime() + 3 * 86400000));
   await resetDb();
   invalidateSettingsCache();
   忘掉企业版范围();
@@ -79,6 +82,7 @@ beforeEach(async () => {
   忘掉企业版范围();
 });
 afterEach(() => {
+  vi.useRealTimers();
   vi.unstubAllEnvs();
   公海规则.项目能单独领 = false;
   忘掉企业版范围();
@@ -220,7 +224,7 @@ describe("客户进公海写 poolPrevOwnerId", () => {
     expect(await 客户列(c)).toBe(甲.id);
   });
 
-  it("导入换负责人到占位账号：本批新建的客户列为空（留痕照留、原负责人能看到）；导入改已有客户照写", async () => {
+  it("导入换负责人到占位账号：列一律为空（留痕照留、原负责人能看到、不受 90 天冷却；E-978）", async () => {
     const 占位 = await 无负责人占位Id(prisma);
     const 批 = await prisma.entImportBatch.create({ data: { source: "excel", kind: "full", status: "applying" } });
     const 新建的 = await 客户(甲.id);
@@ -232,7 +236,8 @@ describe("客户进公海写 poolPrevOwnerId", () => {
     expect(await 客户列(新建的)).toBeNull();
     // 原负责人（甲）仍看得到新建的（列空 = 不回避）
     expect(await 以(甲, () => prisma.customer.findUnique({ where: { id: 新建的 }, select: { id: true } }))).not.toBeNull();
-    expect(await 客户列(已有的)).toBe(甲.id);
+    expect(await 客户列(已有的)).toBeNull();
+    expect(await 以(甲, () => prisma.customer.findUnique({ where: { id: 已有的 }, select: { id: true } }))).not.toBeNull();
     expect(await prisma.customerOwnerLog.count({ where: { customerId: 新建的, kind: "pool-release", fromOwnerId: 甲.id } })).toBe(1);
   });
 });
