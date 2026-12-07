@@ -19,12 +19,14 @@ import { getSetting, setSetting } from "../settings";
 import { 看全部 } from "../team-scope";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 读组织 } from "@/lib/enterprise/org";
+import { 市场复核要读的 } from "@/lib/enterprise/org";
+import { 该发哪拍, 被等们, 解析代判人, 步起点, type 节拍, type 验证钟步 } from "./lead-verify-creator";
 import { 在一轮里, 列项, type 汇总种 } from "@/lib/enterprise/digest-round";
 import { 视图中跳过 } from "@/lib/enterprise/view-as";
-import { 该做, 不执行, 超时提醒到期, 超时转出安排, 超时自动转开着, 超时提醒分钟, 超时转生效时刻, 超时转生效key } from "@/lib/enterprise/reply-overdue";
+import { 不执行, 超时提醒到期, 超时转出安排, 超时自动转开着, 超时转生效时刻, 超时转生效key } from "@/lib/enterprise/reply-overdue";
 import { 重复咨询来源 } from "./system-created";
 import { 有效线索节点 } from "./stage-gates";
-import { 实际待, 无效交给, 被等的人们, type 待哪步 } from "./lead-verify";
+import { 实际待, 无效交给, type 待哪步 } from "./lead-verify";
 import { 记夜扫结果 } from "@/lib/telemetry/job-error";
 import { 跨并暂停中的项目, 跨并重新起算时刻们 } from "@/lib/enterprise/project-merge-request";
 
@@ -103,66 +105,88 @@ export async function 验证时限扫一遍(现在: Date = new Date(), 上限: n
       }
     }
     const 生效 = new Date(Math.max((await 本钟生效时刻(现在)).getTime(), 转生效.getTime()));
+    const 项目条件 = { source: 重复咨询来源, phase: "线索", node: 有效线索节点, result: null, pooledAt: null, awaitAssignAt: null, deletedAt: null };
     const 行们 = await 看全部(() => prisma.entLeadVerify.findMany({
       where: {
         pending: { in: ["市场复核", "销售终验", "总管理终判"] },
-        // 生效前就在等的行不进扫描，不占名额：起钟时刻只会是这三列之一（起钟时刻），三列都早于生效的一定不走钟
-        // （updatedAt 每步虽都会更新，但它是库写入时刻、起钟列是传入的业务时刻，直接比起钟列更准）
-        // 生效后进来、pending 停在销售终验等负责人手动处理的卡住行没被排除，仍在扫描里：靠下面按 updatedAt 倒序沉底，新行排前面，积满上限也不挤掉新进来的
+        // 生效前就在等的行不进扫描，不占名额：起钟时刻只会是这三列之一（起钟时刻）
         OR: [{ verifiedAt: { gte: 生效 } }, { reviewedAt: { gte: 生效 } }, { ackedAt: { gte: 生效 } }],
-        project: { source: 重复咨询来源, phase: "线索", node: 有效线索节点, result: null, pooledAt: null, awaitAssignAt: null, deletedAt: null },
+        project: 项目条件,
       },
-      include: { project: { select: { id: true, name: true, ownerId: true } } },
+      include: { project: { select: { id: true, name: true, ownerId: true, creatorId: true, customer: 市场复核要读的.customer } } },
       orderBy: { updatedAt: "desc" },
       take: 上限,
     }));
-    if (!行们.length) return 明细;
+    // E-1006：销售初判（线索分到销售、销售还没判）也计时：没有验证行，或验证行是「暂未判定」且没在等哪步
+    const 初判们 = await 看全部(() => prisma.project.findMany({
+      where: { ...项目条件, createdAt: { gte: 生效 }, OR: [{ entLeadVerify: null }, { entLeadVerify: { pending: null, verdict: "暂未判定", finalResult: null, verifiedAt: null } }] },
+      select: { id: true, name: true, ownerId: true, creatorId: true, createdAt: true, customer: 市场复核要读的.customer, entLeadVerify: { select: { updatedAt: true } } },
+      orderBy: { createdAt: "desc" },
+      take: 上限,
+    }));
+    if (!行们.length && !初判们.length) return 明细;
     return await 在一轮里(async (轮) => {
     const org = await 读组织();
     const 交给 = await 无效交给(org);
     let 失败 = 0;
     let 首错: unknown;
-    const 并停 = await 跨并暂停中的项目(prisma, 行们.map((v) => v.projectId), 现在);
-    const 并重起 = await 跨并重新起算时刻们(prisma, 行们.map((v) => v.projectId));
+    const 全部ids = [...行们.map((v) => v.projectId), ...初判们.map((p) => p.id)];
+    const 并停 = await 跨并暂停中的项目(prisma, 全部ids, 现在);
+    const 并重起 = await 跨并重新起算时刻们(prisma, 全部ids);
+    type 条 = { id: string; name: string; 步: 验证钟步; 原起: Date | null; p: { id: string; ownerId: string; creatorId: string } };
+    const 条们: 条[] = [];
     for (const v of 行们) {
+      const 步 = 实际待(v.pending, 交给) as 待哪步 | null;
+      if (步 !== "市场复核" && 步 !== "销售终验" && 步 !== "总管理终判") continue;
+      条们.push({ id: v.projectId, name: v.project.name, 步, 原起: 起钟时刻(步, v), p: v.project });
+    }
+    for (const p of 初判们) 条们.push({ id: p.id, name: p.name, 步: "销售初判", 原起: 步起点("销售初判", p.entLeadVerify ? { verifiedAt: null, reviewedAt: null, ackedAt: null, salesAck: null, updatedAt: p.entLeadVerify.updatedAt } : null, p.createdAt), p });
+    for (const c of 条们) {
       try {
-        if (并停.has(v.projectId)) continue;
-        const 步 = 实际待(v.pending, 交给) as 待哪步 | null;
-        if (步 !== "市场复核" && 步 !== "销售终验" && 步 !== "总管理终判") continue;
-        const 原起 = 起钟时刻(步, v);
-        if (!原起 || 原起.getTime() < 生效.getTime()) continue;
-        const 重起 = 并重起.get(v.projectId);
-        const 起 = 重起 && 重起.getTime() > 原起.getTime() ? 重起 : 原起;
-        const 头 = 键头(v.projectId, 起);
-        const 末提醒 = await prisma.entNotice.findFirst({ where: { kind: 验证时限通知种类, dedupeKey: { startsWith: `${头}:` } }, orderBy: { createdAt: "desc" }, select: { createdAt: true } });
-        const 做 = 该做({ since: 起, overdueAt: 末提醒?.createdAt ?? null }, 现在);
-        if (!做) continue;
-        // E-850：「重复咨询到期自动落定」作废，只提醒，不再自动落定，一直等人来判；到「转」那一步（提醒后再 30 分钟）也不做任何事
-        if (做 === "转") continue;
-        const 被等 = await 被等的人们(v.projectId, 步);
-        const 链接 = `/projects/${encodeURIComponent(v.projectId)}`;
-        const 重 = 做 === "再提醒";
-        const n = await 轮.记(被等, 提醒汇总种, v.project.name, {
+        if (并停.has(c.id) || !c.原起 || c.原起.getTime() < 生效.getTime()) continue;
+        const 重起 = 并重起.get(c.id);
+        const 起 = 重起 && 重起.getTime() > c.原起.getTime() ? 重起 : c.原起;
+        const 头 = 键头(c.id, 起);
+        // 已发过的拍：键 头:30 / 头:60 / 头:90（旧键 头:提醒 = 30、头:再… = 60 也认），取最早那条的发出时刻
+        const 发过 = await prisma.entNotice.findMany({ where: { kind: 验证时限通知种类, dedupeKey: { startsWith: `${头}:` } }, orderBy: { createdAt: "asc" }, select: { createdAt: true, dedupeKey: true } });
+        const 已发: { 30?: Date; 60?: Date; 90?: Date } = {};
+        for (const n of 发过) {
+          const k = (n.dedupeKey ?? "").slice(头.length + 1);
+          const 拍: 节拍 = k === "30" || k === "提醒" ? "30" : k === "90" ? "90" : "60";
+          if (!已发[拍]) 已发[拍] = n.createdAt;
+        }
+        const 拍 = 该发哪拍(起, 已发, 现在);
+        if (!拍) continue;
+        const 被等 = 被等们(org, c.步, c.p as Parameters<typeof 被等们>[2]);
+        const 链接 = `/projects/${encodeURIComponent(c.id)}`;
+        let 收 = 被等;
+        let 话 = `这条重复咨询线索在等${c.步}，已等满 ${拍} 分钟。请尽快处理，系统不会自动落定。`;
+        if (拍 === "90") {
+          if (c.步 === "总管理终判") 话 = "这条重复咨询线索在等总管理终判，已超过 90 分钟，仍没人判（终判不由创建人代判）。请尽快处理。";
+          else {
+            const 代 = 解析代判人(org, c.p.creatorId, 被等);
+            收 = 代.人们;
+            话 = `这条重复咨询线索在等${c.步}，已超过 90 分钟没判，请你（${代.称}）点进线索代判${c.步 === "销售终验" ? "（只能接受复核）" : "（有效 / 无效）"}。`;
+          }
+        }
+        const n = await 轮.记(收, 提醒汇总种, c.name, {
           kind: 验证时限通知种类,
-          title: `线索验证待处理：${v.project.name}`,
-          body: `这条重复咨询线索在等${步}，${重 ? "已超过时限，仍没人判" : `已等满 ${超时提醒分钟 / 60} 小时`}。请尽快处理，系统不会自动落定，会一直等人来判。`,
-          link: 链接,
-          key: `${头}:${重 ? `再${现在.toISOString()}` : "提醒"}`,
+          title: 拍 === "90" && c.步 !== "总管理终判" ? `线索验证请你代判：${c.name}` : `线索验证待处理：${c.name}`,
+          body: 话, link: 链接, key: `${头}:${拍}`,
         });
         明细.提醒 += n;
         if (n === 0 && !已记无人.has(头)) {
           已记无人.add(头);
-          console.warn(`[验证时限] ${v.projectId} 等${步}但没有可通知的人，没人会收到提醒`);
+          console.warn(`[验证时限] ${c.id} 等${c.步}但没有可通知的人，没人会收到提醒`);
         }
       } catch (e) {
         明细.没落成++;
         失败++;
         if (失败 === 1) 首错 = e;
-        console.error(`[验证时限] ${v.projectId} 出错，下一遍再试`, e);
+        console.error(`[验证时限] ${c.id} 出错，下一遍再试`, e);
       }
     }
-    // 逐行吞错：这一遍全部行都失败才记一条（有行成功或被跳过就不记）
-    if (失败 === 行们.length) 记夜扫结果("验证时限", { e: 首错 }, 0);
+    if (条们.length && 失败 === 条们.length) 记夜扫结果("验证时限", { e: 首错 }, 0);
     return 明细;
     });
   } catch (e) {

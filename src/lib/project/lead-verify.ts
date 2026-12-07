@@ -39,8 +39,8 @@ import { 原因上限 } from "./nodes";
 import { 补项目去 } from "./customer-detail-direct";
 import { 被并项目拦 } from "@/lib/enterprise/project-merge-guard";
 
-type 谁 = { id: string; role: string };
-type 结果 = { ok: true; 自动推到?: string[] } | { ok: false; error: string };
+export type 谁 = { id: string; role: string };
+export type 结果 = { ok: true; 自动推到?: string[] } | { ok: false; error: string };
 
 export type 待哪步 = "市场复核" | "销售终验" | "总管理终判" | "销售认领";
 export type 验证步 = "销售初判" | 待哪步;
@@ -50,7 +50,7 @@ export const 说明上限 = 原因上限;
 const 开不了 = { ok: false as const, error: "线索验证只在企业版有" };
 const 作废 = { ok: false as const, error: "这条线索已经不在「线索验证」了（可能改了进程、点了结局或回了公海），这次复核作废，刷新看看" };
 /** 同一步两个人前后脚判（X-81，M-线索-02）：后到的写不进去，回这句，不盖先到的 */
-const 判过了 = { ok: false as const, error: "这条线索已被别人判过，刷新看看" };
+export const 判过了 = { ok: false as const, error: "这条线索已被别人判过，刷新看看" };
 
 /** 组织里有没有在职的「市场管理」 */
 export function 有市场管理(org: 组织): boolean {
@@ -95,16 +95,16 @@ const 拍不了: Record<验证步, string> = {
   销售认领: "只有项目负责人、老板或主管能认领",
 };
 
-const 字 = (v: unknown, 上限: number) => (typeof v === "string" ? v.trim().slice(0, 上限) : "");
+export const 字 = (v: unknown, 上限: number) => (typeof v === "string" ? v.trim().slice(0, 上限) : "");
 
 type 项目基 = { id: string; name: string; phase: string; node: string; result: string | null; ownerId: string; creatorId: string; pooledAt: Date | null; awaitAssignAt: Date | null; customerId: string };
 type 项目 = 项目基 & Pick<复核看的项目, "customer">;
 // 客户创建人：市场复核找人要它（org-core 市场复核人们 第 2 步）
 const 项目列 = { id: true, name: true, phase: true, node: true, result: true, ownerId: true, creatorId: true, pooledAt: true, awaitAssignAt: true, customerId: true, customer: 市场复核要读的.customer } as const;
-const 在验证 = (p: 项目) => p.phase === "线索" && p.node === 有效线索节点 && !p.result && !p.pooledAt;
+export const 在验证 = (p: 项目) => p.phase === "线索" && p.node === 有效线索节点 && !p.result && !p.pooledAt;
 
 /** 读项目 + 验证状态 + 现在实际等哪步（看全部：复核的人多半看不到这位销售的项目） */
-async function 读当前(projectId: unknown) {
+export async function 读当前(projectId: unknown) {
   const id = String(projectId ?? "");
   const [p, v, org] = await 看全部(() => Promise.all([
     prisma.project.findUnique({ where: { id }, select: 项目列 }),
@@ -118,7 +118,7 @@ async function 读当前(projectId: unknown) {
 }
 
 /** 新一轮初判把上一轮的复核、终验、终判都清掉（项目退回去又走到线索验证会再判一次） */
-const 清空 = {
+export const 清空 = {
   reviewResult: null, reviewNote: null, reviewedById: null, reviewedAt: null,
   salesAck: null, disputeNote: null, ackedAt: null,
   finalResult: null, finalNote: null, finalById: null, finalAt: null,
@@ -126,14 +126,14 @@ const 清空 = {
 
 /** 判的人核步骤时读到的验证状态（没有这一行 = null）。写的时候拿它当条件：这期间别人判过，pending / updatedAt 就变了 */
 type 读到 = { pending: string | null; updatedAt: Date } | null;
-const 快照 = (v: { pending: string | null; updatedAt: Date } | null): 读到 => (v ? { pending: v.pending, updatedAt: v.updatedAt } : null);
+export const 快照 = (v: { pending: string | null; updatedAt: Date } | null): 读到 => (v ? { pending: v.pending, updatedAt: v.updatedAt } : null);
 type 事务 = Parameters<Parameters<typeof 查完再写>[0]>[0];
 
 /**
  * 在事务里抢这一步（X-81）：只有验证状态还是核的时候读到的那样（等的步没变、没被别人写过）才写，命中 0 行 = 别人先判了。
  * 没有这一行的（第一次初判）：事务里再看一眼，已经有了就是别人先建的
  */
-async function 抢这一步(tx: 事务, projectId: string, 读: 读到, data: Record<string, unknown>): Promise<boolean> {
+export async function 抢这一步(tx: 事务, projectId: string, 读: 读到, data: Record<string, unknown>): Promise<boolean> {
   if (!读) {
     if (await tx.entLeadVerify.findUnique({ where: { projectId }, select: { projectId: true } })) return false;
     await tx.entLeadVerify.create({ data: { projectId, ...data } });
@@ -155,7 +155,7 @@ async function 不在验证(tx: 事务, projectId: string, 读: 读到) {
  * 写验证状态 + 痕，一个事务：先抢这一步，抢不到回「已被别人判过」、一行不写。
  * 核项目：这一步前面没推进程的（初判交复核、复核判有效、提交异议、终判判有效），事务里再看一眼项目还在线索验证
  */
-async function 写状态(projectId: string, 读: 读到, data: Record<string, unknown>, 痕: { step: 痕步; verdict: string; reason?: string | null; note?: string | null; userId: string }, 核项目 = false, 挂?: 待挂凭证): Promise<结果> {
+export async function 写状态(projectId: string, 读: 读到, data: Record<string, unknown>, 痕: { step: 痕步; verdict: string; reason?: string | null; note?: string | null; userId: string }, 核项目 = false, 挂?: 待挂凭证): Promise<结果> {
   return 凭证抢失败转话(() => 看全部(() => 查完再写(async (tx) => {
     if (核项目) {
       const p = await tx.project.findUnique({ where: { id: projectId }, select: 项目列 });
@@ -175,7 +175,7 @@ async function 写状态(projectId: string, 读: 读到, data: Record<string, un
  * 销售初判直接判死（创建人是销售）：带上这次的无效原因，不加配额——不是分来的线索，不补名额
  * 到期 = 验证时限到期自动落定：原因写「等X超过时限，按上一步判定无效」，不写成像是 X 这个人判的
  */
-async function 判死(me: 谁, projectId: string, 读: 读到, 步: "销售初判" | "市场复核" | "总管理终判", 说明: string, 段: Record<string, unknown>, 到期 = false, 挂?: 待挂凭证): Promise<结果> {
+export async function 判死(me: 谁, projectId: string, 读: 读到, 步: "销售初判" | "市场复核" | "总管理终判", 说明: string, 段: Record<string, unknown>, 到期 = false, 挂?: 待挂凭证): Promise<结果> {
   const 状态开 = await 客户状态自动();
   return 凭证抢失败转话(() => 看全部(() => 查完再写(async (tx) => {
     const p = await tx.project.findUnique({ where: { id: projectId }, select: 项目列 });
@@ -201,7 +201,7 @@ async function 判死(me: 谁, projectId: string, 读: 读到, 步: "销售初�
 }
 
 /** 初判无效时要挂的凭证：核无效原因 只读核对过，真正占用放到 抢这一步 成功之后、同一个事务里 */
-type 待挂凭证 = { 凭证id: string; 客户: string; 用户: string; 项目: string; 原因: string } | undefined;
+export type 待挂凭证 = { 凭证id: string; 客户: string; 用户: string; 项目: string; 原因: string } | undefined;
 class 凭证抢失败 extends Error {}
 async function 抢到后挂凭证(tx: 事务, 挂: 待挂凭证) {
   if (!挂) return;
@@ -221,7 +221,7 @@ function 选项(客户: string, 凭证: unknown, 用户: string, 项目: string)
 }
 
 /** 无效原因：字典里有启用的无效原因就得从里面选（「其他」要写一句）；字典空着（没配）写一句也行（字数上限看组织规则，默认不设） */
-async function 核无效原因(v: unknown, customerId: string, 凭证: unknown, 用户: string, 项目: string): Promise<{ ok: true; 值: string; 凭证id?: string } | { ok: false; error: string }> {
+export async function 核无效原因(v: unknown, customerId: string, 凭证: unknown, 用户: string, 项目: string): Promise<{ ok: true; 值: string; 凭证id?: string } | { ok: false; error: string }> {
   const 写的 = 字(v, Infinity);
   if (!写的) return { ok: false, error: "判无效要选或写一个无效原因" };
   if (!(await 可选项("invalid")).length) {
