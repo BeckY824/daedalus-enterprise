@@ -23,7 +23,7 @@
  *  领客户带公海项目（和 X-36 / M-公海-05 冲突，需用户口径已在方案里写明；设置 领客户项目留公海 默认开）
  *   - src/lib/carry-over-db.ts：带走公海项目（一次批量读 项目收回事件们 → 领客户项目应留公海 为真的留在公海；设置由调用方事务前读好传入，没传就用 tx 自己读那一行）；调用处 pool-actions.ts 领取 / 分配公海（公海客户出手 事务前读设置）、pool-link.ts 整包出公海 / 领客户带走公海项目
  *   - src/lib/enterprise/pool-assign-projects.ts：在事务里分公海项目们（分项目上下文.冷却 事务前读好；没传用 tx 读；循环前批量读一次项目收回事件们）
- *  不接：撤销放进公海 / 撤销领取 / 撤销分配（pool-undo.ts、auto-assign-undo.ts、owner-log-db.ts 还原进公海前负责人，撤销不算交回）；超时自动转下一位（本来排除超时过的人）
+ *  不接：撤销放进公海 / 撤销领取 / 撤销分配（pool-undo.ts、auto-assign-undo.ts、owner-log-db.ts 还原进公海前负责人，撤销不算交回）；超时自动转下一位这一步本身不新增接入口（挑人时跳过冷却中的人，挡在 src/app/(app)/leads/assign-actions.ts 自动挑人处，见上「自动分配挑人」）
  */
 import type { Prisma } from "@/generated/prisma";
 import { 分段查 } from "@/lib/sql-chunk";

@@ -537,9 +537,9 @@ export async function 发起平均交给(me: 谁, fromId: string, 接手们: rea
     const 发起: { 交接: string; 接手人: string; 客户: string[] }[] = [];
     for (const [to, ids] of 分) {
       if (!ids.length) continue;
-      // 分完核每人实际拿到的那批（和分的时候同一份冷却表，兜底：不该有被挡的）
+      // 分完核每人实际拿到的那批（和分的时候同一份冷却表，兜底：不该有被挡的；挡了 = 事务前读的冷却表之后名单变过，整批不发，让人刷新重来）
       const 冷却满 = await 客户冷却问题(ids, to, me.id, 现在, true, tx, 设置);
-      if (冷却满) return { ok: false as const, error: 冷却满 };
+      if (冷却满) return { ok: false as const, error: "名单刚变过，请刷新重试" };
       const h = await tx.entHandover.create({ data: { kind: "离职", way: "客户", fromUserId: fromId, toUserId: to, byUserId: me.id, customerIds: JSON.stringify(ids), counts: JSON.stringify({ 客户: ids.length }) } });
       发起.push({ 交接: h.id, 接手人: to, 客户: ids });
     }

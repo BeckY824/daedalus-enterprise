@@ -26,6 +26,7 @@ import { 分配线索, 超时转出 } from "@/app/(app)/leads/assign-actions";
 import { 超时转令牌 } from "@/lib/enterprise/scheduled-assign-token";
 import { 系统 } from "@/lib/project/timeout";
 import { 冷却设置键 } from "@/lib/enterprise/return-cooldown";
+import { 带走公海项目 } from "@/lib/carry-over-db";
 import { 不设配额key } from "@/lib/enterprise/lead-assign";
 import { 超时转生效key } from "@/lib/enterprise/reply-overdue";
 
@@ -218,5 +219,18 @@ describe("自动分给：超时转出跳过客户冷却中的人", () => {
     const 热 = await 做(true);
     if (!热.ok) throw new Error(热.error);
     expect(热.接手人Id).toBe(丙.id);
+  });
+});
+
+describe("带走公海项目：注入时钟", () => {
+  it("名单内的项目默认（现在 = 当下）留公海；注入满期后的时刻就带走", async () => {
+    const c = (await raw.customer.create({ data: { name: "带项目客户", phone: "13900009999", salesOwnerId: 甲.id } })).id;
+    const p = await 公海项目(c, 乙.id);
+    await 收回项目(p, 甲.id, 10);
+    const 跑 = (现在?: Date) => raw.$transaction((tx) => 带走公海项目(tx, [c], 甲.id, 甲.id, undefined, null, undefined, 现在));
+    expect(await 跑()).toEqual([]);
+    expect((await 项目of(p)).pooledAt).not.toBeNull();
+    expect(await 跑(new Date(Date.now() + 400 * 86_400_000))).toEqual([p]);
+    expect((await 项目of(p)).pooledAt).toBeNull();
   });
 });

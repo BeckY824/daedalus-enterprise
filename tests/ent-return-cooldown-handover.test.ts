@@ -4,10 +4,15 @@
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 
-const mocks = vi.hoisted(() => ({ user: { id: "", name: "", email: "a@x", role: "SALES", title: "", avatar: null as string | null } }));
+const mocks = vi.hoisted(() => ({ user: { id: "", name: "", email: "a@x", role: "SALES", title: "", avatar: null as string | null }, 冷表看空: false }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), requireUser: async () => mocks.user }));
 vi.mock("@/lib/sync/dedupe-client", async (原) => ({ ...(await 原<object>()), 问同事: async () => null }));
+// 模拟「事务前读的冷却表之后名单变过」：开了就让 客户冷却表 回空表（分配时看不到冷却），事务里的兜底核仍读真库
+vi.mock("@/lib/enterprise/return-cooldown-db", async (原) => {
+  const m = await 原<typeof import("@/lib/enterprise/return-cooldown-db")>();
+  return { ...m, 客户冷却表: async (...a: Parameters<typeof m.客户冷却表>) => (mocks.冷表看空 ? new Map<string, Set<string>>() : m.客户冷却表(...a)) };
+});
 
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
@@ -44,7 +49,7 @@ beforeEach(async () => {
   当(系统, "ADMIN");
   await deactivateUser(离职, "");
 });
-afterEach(() => { vi.unstubAllEnvs(); vi.restoreAllMocks(); });
+afterEach(() => { mocks.冷表看空 = false; vi.unstubAllEnvs(); vi.restoreAllMocks(); });
 
 describe("离职交接发起挡冷却", () => {
   it("交一位客户：接手人在冷却中挡（剩余天数、不带日期、不建交接）；交给别人放行；满期放行", async () => {
@@ -141,6 +146,17 @@ describe("平均移交", () => {
     expect(await 待确认数()).toBe(0);
     const 过 = await 交接平均(离职, [乙, 丙]);
     expect(过.ok).toBe(true);
+  });
+  it("事务前读的冷却表之后名单变过、事务里兜底挡住：整批不发，提示「名单刚变过，请刷新重试」", async () => {
+    const c1 = await 建客户(离职);
+    const c2 = await 建客户(离职);
+    await 放痕客户(c1, 甲, 10); // 甲只对 c1 冷却：名单层放行；冷表看空时按顺序 c1 会分给甲，被事务里的兜底挡住
+    await 放痕客户(c2, 乙, 10);
+    mocks.冷表看空 = true;
+    const r = await 交接平均(离职, [甲, 乙]);
+    expect(r.ok).toBe(false);
+    expect(!r.ok && r.error).toBe("名单刚变过，请刷新重试");
+    expect(await 待确认数()).toBe(0);
   });
   it("全部交给带筛选：冷却只按筛中的客户核", async () => {
     const c = await 建客户(离职);

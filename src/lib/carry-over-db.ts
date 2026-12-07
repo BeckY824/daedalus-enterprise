@@ -522,7 +522,7 @@ export async function 带走一位(tx: Prisma.TransactionClient, customerId: str
  * 每个记一行 pool-claim（同单独领项目）。不在公海里的不碰（那些归谁由 带走一位 管）。
  * 带待办：每个项目进公海时关掉的那批待办照勾重新打开（carry-tasks.ts），几条写进各自那行 pool-claim
  */
-export async function 带走公海项目(tx: Prisma.TransactionClient, customerIds: string[], 新: string, 操作人: string, 带待办?: boolean, 痕说明: string | null = null, 冷却设置传入?: 冷却设置): Promise<string[]> {
+export async function 带走公海项目(tx: Prisma.TransactionClient, customerIds: string[], 新: string, 操作人: string, 带待办?: boolean, 痕说明: string | null = null, 冷却设置传入?: 冷却设置, 现在: Date = new Date()): Promise<string[]> {
   // 只认现在真归 新 的客户：领的事务和这里之间又被人改给了别人的不带
   // 带否定条件 Prisma 不会自己拆批，一次分过 999 位客户报 P2029（11-03 B2-3）：500 位一批查
   const 全部们 = await 分段查(customerIds, (段) => tx.project.findMany({ where: { customerId: { in: 段 }, pooledAt: { not: null }, customer: { salesOwnerId: 新 } },
@@ -534,7 +534,6 @@ export async function 带走公海项目(tx: Prisma.TransactionClient, customerI
     const 设置 = 冷却设置传入 ?? (await 读冷却设置(tx));
     if (设置.领客户项目留公海) {
       const 事件们 = await 项目收回事件们(tx, 全部们.map((p) => p.id));
-      const 现在 = new Date();
       们 = 全部们.filter((p) => !领客户项目应留公海(事件们.get(p.id) ?? [], 新, 现在, 设置));
     }
   }
