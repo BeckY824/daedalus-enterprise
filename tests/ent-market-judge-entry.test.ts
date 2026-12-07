@@ -1,6 +1,6 @@
 /**
  * 市场建线索当场判合格 / 不合格（E-951，MQL = 市场判定）接进建线索入口：
- *   - 入口：建档只建客户（→ saveCustomer 项目分配）、建档向导（首页 AI 新线索卡同走它，项目.市场判定）
+ *   - 入口：建档只建客户（→ saveCustomer 项目分配）、建档向导（首页 AI 新线索卡同走它，项目.市场判定）、给客户建项目（客户页新增项目 / 首页卡「记到已有客户」，同样算建线索）
  *   - 开关关：不带判定照常建、不记；开着缺判定被拒、什么都不建
  *   - 合格配分配（记一行合格）；不合格转潜客培育缺下一步被拒；不合格终止缺原因被拒、给了原因走现有终止进程（线索流失）
  *   - 非市场成员（销售管理）开着开关也不受影响
@@ -27,6 +27,7 @@ import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 规则 } from "@/lib/enterprise/rules";
 import { 自动分配不参与key } from "@/lib/enterprise/lead-assign";
 import { 建档只建客户, 建档向导, type 建档向导输入 } from "@/app/(app)/projects/actions";
+import { 给客户建项目 } from "@/app/(app)/customers/[id]/project-actions";
 import { 写市场判定开关 } from "@/lib/enterprise/market-judge";
 import { 市场判定步 } from "@/lib/enterprise/market-judge-core";
 
@@ -163,6 +164,56 @@ describe("市场判定 · 非市场成员不受影响", () => {
     当(销管);
     const r = await 建档向导(向导(3, { 结论: "乱写" }, undefined, 销管));
     expect((r as { ok: boolean }).ok).toBe(true);
+    expect(await 判们()).toHaveLength(0);
+  });
+});
+
+describe("市场判定 · 给客户建项目（客户页新增项目、首页卡记到已有客户）也算建线索", () => {
+  /** 先在开关关着时建一位老客户（市场名下），再开开关给他新增项目 */
+  async function 老客户() {
+    const r = (await 建档只建客户(只建(市场, { 分配方式: 3 }))) as { ok: boolean; customerId?: string; error?: string };
+    expect(r.ok, r.error).toBe(true);
+    await 开();
+    return r.customerId!;
+  }
+  const 建 = (customerId: string, 分配方式: number, 市场判定?: unknown, 下一步?: string) => 给客户建项目({
+    customerId,
+    项目: { name: "二期", amount: 0, currency: "CNY", ownerId: 市场, 分配方式, 业务线: "内贸", ...(市场判定 === undefined ? {} : { 市场判定 }) },
+    跟进: { type: "PHONE", content: "再聊了需求", occurredAt: 现在(), 节点: "潜客培育", ...(下一步 ? { 下一步 } : {}) },
+  } as never);
+
+  it("开着缺判定被拒、不建项目", async () => {
+    const id = await 老客户();
+    const 前 = await prisma.project.count();
+    const r = await 建(id, 1);
+    expect(r).toMatchObject({ ok: false, error: "请先判一下这条线索合格还是不合格" });
+    expect(await prisma.project.count()).toBe(前);
+  });
+  it("判合格 + 自动分配：建成，记一行合格挂在新项目上", async () => {
+    const id = await 老客户();
+    const r = await 建(id, 1, { 结论: "合格" });
+    expect(r.ok, (r as { error?: string }).error).toBe(true);
+    const 行们 = await 判们();
+    expect(行们).toHaveLength(1);
+    expect(行们[0]).toMatchObject({ verdict: "合格", userId: 市场, projectId: (r as { projectId: string }).projectId });
+  });
+  it("判不合格终止：给了原因建成，走终止进程（线索流失）", async () => {
+    const id = await 老客户();
+    const r = await 建(id, 3, { 结论: "不合格", 去向: "终止", 原因: "客户明确不需要" });
+    expect(r.ok, (r as { error?: string }).error).toBe(true);
+    expect(await 判们()).toMatchObject([{ verdict: "不合格", reason: "终止" }]);
+    expect((await prisma.project.findUniqueOrThrow({ where: { id: (r as { projectId: string }).projectId } })).result).toBe("线索流失");
+  });
+  it("销售管理给已有客户建项目：不要判定、不记", async () => {
+    const id = await 老客户();
+    await prisma.customer.update({ where: { id }, data: { salesOwnerId: 销管 } });
+    当(销管);
+    const r = await 给客户建项目({
+      customerId: id,
+      项目: { name: "三期", amount: 0, currency: "CNY", ownerId: 销管, 分配方式: 3, 业务线: "内贸" },
+      跟进: { type: "PHONE", content: "再聊", occurredAt: 现在(), 节点: "潜客培育" },
+    } as never);
+    expect(r.ok, (r as { error?: string }).error).toBe(true);
     expect(await 判们()).toHaveLength(0);
   });
 });

@@ -301,6 +301,13 @@ function 收线索建档格(args: Record<string, unknown>): 线索建档格 {
   const 定时 = str(args.定时分配, 20);
   if (北京墙钟转时刻(定时)) 出.定时分配 = 定时;
   if (args.分配方向 === "内贸" || args.分配方向 === "外贸") 出.分配方向 = args.分配方向;
+  // 市场判定（E-951）：卡上市场成员当场判的（合格 / 不合格 + 去向 + 终止原因），只收这三个字符串；认不认、对不对由服务端 认市场判定 说了算
+  const 判 = args.市场判定;
+  if (判 && typeof 判 === "object") {
+    const o = 判 as Record<string, unknown>;
+    const 结论 = str(o.结论, 10), 去向 = str(o.去向, 10), 原因 = str(o.原因, 200);
+    if (结论) 出.市场判定 = { 结论, ...(去向 ? { 去向 } : {}), ...(原因 ? { 原因 } : {}) };
+  }
   return 出;
 }
 
