@@ -312,6 +312,12 @@ it("H-新4 / 新3 / 新5（1366 高 900）：整块上下居中；开命令表�
     expect(Math.abs(await 顶(page, ".cli-ck-g") - 组.t)).toBeLessThan(1.5);
     // 12-08 对稿：空输入时发送钮也是品牌蓝实心圆（稿），只是点不了（disabled）
     expect(await page.locator(".cli-frame .cli-send").evaluate((e) => getComputedStyle(e).backgroundColor)).toBe("rgb(10, 102, 216)");
+    const 空钮 = await page.locator(".cli-frame .cli-send").evaluate((e) => ({ d: (e as HTMLButtonElement).disabled, o: parseFloat(getComputedStyle(e).opacity) }));
+    expect(空钮.d).toBe(true);
+    expect(空钮.o).toBeLessThan(1);
+    await page.evaluate(() => (window as unknown as { __输: (v: string) => void }).__输("你好"));
+    await page.waitForTimeout(200);
+    expect(await page.locator(".cli-frame .cli-send").evaluate((e) => parseFloat(getComputedStyle(e).opacity))).toBe(1);
   } finally { await page.close(); }
 });
 

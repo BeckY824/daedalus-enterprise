@@ -135,7 +135,7 @@ for (const width of [1024, 1280, 1366]) {
       if (同行) expect(行[i].l).toBeGreaterThan(行[i - 1].l);
       else { expect(行[i].t).toBeGreaterThanOrEqual(行[i - 1].b); expect(Math.abs(行[i].l - 行[0].l)).toBeLessThan(1); }
     }
-    expect(Math.max(...行.map((x) => x.b))).toBeGreaterThan(0);
+    if (width >= 1280) expect(Math.abs(行[1].t - 行[0].t)).toBeLessThan(2); // 宽屏前两颗快捷问同一行
     expect(Math.abs(行[0].l - 问候.l)).toBeLessThan(4);
     // 输入框在框里、贴框底，宽 = 框宽减左右留白
     const 入 = await 框(page, ".cli-frame .cli-input");
@@ -225,10 +225,10 @@ it("首页定稿（12-07）欢迎态：问候语距页面顶 ≤ 可视高 40%�
       expect(卡样[i].b).toBe(1); expect(卡样[i].sh).not.toBe("none"); expect(卡样[i].r).toBeGreaterThanOrEqual(12);
       if (i && w > 700) expect(卡样[i].t - 卡样[i - 1].bt).toBeGreaterThanOrEqual(8); // 手机 2×2 并排，只量宽屏竖排的卡间距
     }
-    // 输入框：无硬边、有柔影、大圆角；「+」圆钮；空输入发送浅灰（不是品牌蓝）
+    // 输入框：无硬边、有柔影、大圆角；「+」圆钮；空输入发送钮也是品牌蓝但半透明
     const 框样 = await page.locator(".cli-frame .cli-input").evaluate((e) => { const s = getComputedStyle(e); return { b: s.borderTopWidth, sh: s.boxShadow, r: parseFloat(s.borderTopLeftRadius) }; });
     expect(框样.b).toBe("0px"); expect(框样.sh).not.toBe("none"); expect(框样.r).toBeGreaterThanOrEqual(12);
-    // 「+」圆钮 / 发送钮（空输入浅灰、有内容品牌蓝）的真组件断言在 ent-design-ha-layout.ui（本套只挂 ComposerFoot）
+    // 「+」圆钮 / 发送钮（空输入蓝 + 半透明、有内容蓝 + 不透明）的真组件断言在 ent-design-ha-layout.ui（本套只挂 ComposerFoot）
     // 键帽（手机不写键盘提示，宽屏才量）
     if (w > 700) {
       const 帽 = await page.locator(".cli-frame .cli-hints kbd").first().evaluate((e) => { const s = getComputedStyle(e); return { b: s.borderTopWidth, r: parseFloat(s.borderTopLeftRadius) }; });
