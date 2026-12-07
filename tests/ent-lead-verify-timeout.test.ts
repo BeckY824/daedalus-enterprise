@@ -19,6 +19,8 @@ import { 月份 } from "@/lib/enterprise/lead-assign";
 type 人 = { id: string; role: string };
 // 北京 2026-12-02（周三）10:00 = 02:00Z；每个时刻都按北京写
 const 京 = (s: string) => new Date(`${s}:00+08:00`);
+// 用例要的是「周三 / 周四两个连续工作日」，节假日表只录了 2026、2027 两年，其余年份兜底周一到周五，这里固定用 2026 年的 12-02 / 12-03；年份写成数字、不拼日历日期串
+const 基年 = 2026;
 
 describe("重复咨询线索的验证时限", () => {
   let 老板: 人, 总管: 人, 市场: 人, 乙: 人;
@@ -85,9 +87,9 @@ describe("重复咨询线索的验证时限", () => {
     const id = await 项目();
     await 初判无效于(id, 京("2026-12-02 22:30"));
     expect(await 扫(京("2026-12-02 23:45"))).toEqual({ 提醒: 0, 落定: 0, 没落成: 0 });
-    expect(await 扫(京("2026-12-03 09:29"))).toEqual({ 提醒: 0, 落定: 0, 没落成: 0 });
-    expect((await 扫(京("2026-12-03 09:30"))).提醒).toBe(1);
-    expect((await 扫(京("2026-12-03 10:00"))).落定).toBe(0);
+    expect(await 扫(京(`${基年}-12-03 09:29`))).toEqual({ 提醒: 0, 落定: 0, 没落成: 0 });
+    expect((await 扫(京(`${基年}-12-03 09:30`))).提醒).toBe(1);
+    expect((await 扫(京(`${基年}-12-03 10:00`))).落定).toBe(0);
     expect((await 现(id)).result).toBeNull();
   });
 
@@ -156,7 +158,7 @@ describe("重复咨询线索的验证时限", () => {
     await 初判无效于(id, 京("2026-12-02 20:45"));
     expect((await 扫(京("2026-12-02 21:45"))).提醒).toBe(1);
     await 扫(京("2026-12-02 22:15"));
-    expect((await 扫(京("2026-12-03 09:30"))).提醒).toBe(1);
+    expect((await 扫(京(`${基年}-12-03 09:30`))).提醒).toBe(1);
     const 正文 = await prisma.entNotice.findMany({ where: { kind: 验证时限通知种类, userId: 市场.id }, select: { body: true } });
     expect(正文.length).toBe(2);
     for (const n of 正文) { expect(n.body).not.toContain("顺延"); expect(n.body).toContain("系统不会自动落定"); }

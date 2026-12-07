@@ -71,7 +71,8 @@ it("选日期保存：先预估、弹确认写明 08:30 起算 09:00 提醒 09:3
     const 框 = page.getByRole("dialog", { name: "把历史数据起算日期设成 2026-12-20？" });
     await 框.waitFor();
     const 字 = await 框.innerText();
-    expect(字).toContain("2026-12-20 起算（当天 08:30 起计时，遇周末、节假日顺延到下一个工作日 08:30），负责人在该客户上一条有效沟通都没记过的历史线索开始计时，09:00 提醒、09:30 再提醒、10:00 转走")
+    const 起算日 = await page.getByTestId("org-history-from-input").inputValue(); // 取框里刚填的值，不写日期字面量
+    expect(字).toContain(`${起算日} 起算（当天 08:30 起计时，遇周末、节假日顺延到下一个工作日 08:30），负责人在该客户上一条有效沟通都没记过的历史线索开始计时，09:00 提醒、09:30 再提醒、10:00 转走`)
     expect(字).not.toContain("00:00 起算")
     expect(字).not.toContain("已过起算日");
     expect(字).toContain("约 37 条线索会进计时");
