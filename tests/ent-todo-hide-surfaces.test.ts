@@ -118,6 +118,25 @@ describe("签约弹窗 listContractLinks", () => {
     expect((await raw.task.findUnique({ where: { id: A待办 } }))?.done).toBe(true);
     await raw.task.update({ where: { id: A待办 }, data: { done: false, doneAt: null } });
   });
+  it("saveContract 兜底：勾同事计划，库里仍未完成、返回 未动计划=1；自己的计划照完成", async () => {
+    const A计划 = (await raw.followPlan.findFirstOrThrow({ where: { customerId: 甲, ownerId: 销售A } })).id;
+    const B计划 = (await raw.followPlan.findFirstOrThrow({ where: { customerId: 甲, ownerId: 销售B } })).id;
+    const r = await 以(销售A, () => saveContract({ customerId: 甲, amount: 2345, signedAt: new Date(基准), remark: null, 联动: { 赢单: [], 完成计划: [A计划, B计划], 完成待办: [] } }));
+    expect(r.ok).toBe(true);
+    if (r.ok) expect(r.联动).toMatchObject({ 完成计划: 1, 未动计划: 1 });
+    expect((await raw.followPlan.findUnique({ where: { id: B计划 } }))?.done).toBe(false);
+    expect((await raw.followPlan.findUnique({ where: { id: A计划 } }))?.done).toBe(true);
+    expect(await raw.auditLog.count({ where: { entity: "FollowPlan", entityId: B计划 } })).toBe(0);
+    await raw.followPlan.update({ where: { id: A计划 }, data: { done: false, doneAt: null } });
+  });
+  it("saveContract 兜底：系统管理员放行同事计划", async () => {
+    const B计划 = (await raw.followPlan.findFirstOrThrow({ where: { customerId: 甲, ownerId: 销售B } })).id;
+    const r = await 以(总管, () => saveContract({ customerId: 甲, amount: 3456, signedAt: new Date(基准), remark: null, 联动: { 赢单: [], 完成计划: [B计划], 完成待办: [] } }));
+    expect(r.ok).toBe(true);
+    if (r.ok) expect(r.联动?.未动计划).toBeUndefined();
+    expect((await raw.followPlan.findUnique({ where: { id: B计划 } }))?.done).toBe(true);
+    await raw.followPlan.update({ where: { id: B计划 }, data: { done: false, doneAt: null } });
+  });
 });
 
 describe("AI 通用查数「任务」表", () => {

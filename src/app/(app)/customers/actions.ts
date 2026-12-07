@@ -54,7 +54,7 @@ import { 还待分配状态 } from "@/lib/enterprise/market-transfer";
 import { 记换负责人, 是我刚换的, 删被撤的换负责人记录, 公海前负责人, 取转让留痕 } from "@/lib/owner-log-db";
 import { 撤回项目公海 } from "@/lib/enterprise/pool-undo";
 import { 企业版 } from "@/lib/enterprise/switch";
-import { 同事待办挡 } from "@/lib/enterprise/plan-project-guard";
+import { 同事待办挡, 同事项目计划挡 } from "@/lib/enterprise/plan-project-guard";
 import { 滤同事项目计划, 藏无项目of } from "@/lib/enterprise/plan-owner-view";
 import { 客户页可见项目ids } from "@/lib/enterprise/customer-follow-feed";
 import { 企业版只用项目 } from "@/lib/enterprise/project-only";
@@ -1923,7 +1923,7 @@ export type SaveContractResult =
  * 服务端**只照勾选的做**，一项不勾就一项不动。
  */
 export type 签约联动 = { 赢单: string[]; 完成计划: string[]; 完成待办: string[] };
-export type 签约联动结果 = { 赢单: number; 完成计划: number; 完成待办: number; /** 勾了但是同事的、没动的待办条数（兜底过滤，弹窗已不列它们） */ 未动待办?: number };
+export type 签约联动结果 = { 赢单: number; 完成计划: number; 完成待办: number; /** 勾了但是同事的、没动的待办条数（兜底过滤，弹窗已不列它们） */ 未动待办?: number; /** 勾了但是同事的、没动的计划条数 */ 未动计划?: number };
 
 /** 登记签约弹窗要列的东西：这位客户进行中的商机、没完成的计划和待办 */
 export async function listContractLinks(customerId: string): Promise<{
@@ -2026,6 +2026,13 @@ export async function saveContract(input: {
       未动待办 = 联动用.完成待办.length - 可勾.length;
       联动用 = { ...联动用, 完成待办: 可勾 };
     }
+    let 未动计划 = 0;
+    if (!input.id && 联动用?.完成计划?.length) { // 同事项目计划挡 同上，事务外逐条过
+      const 可勾: string[] = [];
+      for (const pid of 联动用.完成计划) if (!(await 同事项目计划挡(me, pid))) 可勾.push(pid);
+      未动计划 = 联动用.完成计划.length - 可勾.length;
+      联动用 = { ...联动用, 完成计划: 可勾 };
+    }
     const 落库 = await 查完再写(async (tx): Promise<{ duplicate: ContractDuplicate } | { 签约id: string; 币: string; 收尾?: Awaited<ReturnType<typeof 签约收尾>> }> => {
       if (!input.force) {
         // 同额要连币种一起比：同一天 US$ 100 和 ¥ 100 不是同一笔
@@ -2091,7 +2098,7 @@ export async function saveContract(input: {
   
     // 留痕仍为旁路：只在事务提交后写，失败的签约不会留下成功日志。
     for (const 日志 of 收尾?.日志 ?? []) await recordAudit(日志);
-    const 联动 = 收尾?.结果 ? { ...收尾.结果, ...(未动待办 ? { 未动待办 } : {}) } : undefined;
+    const 联动 = 收尾?.结果 ? { ...收尾.结果, ...(未动待办 ? { 未动待办 } : {}), ...(未动计划 ? { 未动计划 } : {}) } : undefined;
     if (联动) for (const path of ["/follow-ups/plans", "/dashboard"]) revalidatePath(path);
 
     revalidateCustomer(input.customerId);
