@@ -35,7 +35,7 @@ import { 跨客户计划可见条件, 计划项目被省略 } from "@/lib/enterp
 import { 取详情, 未完成轻列表, 取计划页 } from "@/lib/plans-page";
 import { 读每组 } from "@/lib/plans-groups";
 import { 跨客户待办可见条件 } from "@/lib/enterprise/customer-follow-feed";
-import { 同事项目计划挡, 同事待办挡, 同事待办话 } from "@/lib/enterprise/plan-project-guard";
+import { 同事项目计划挡, 同事待办挡, 别人待办话, 同事待办话 } from "@/lib/enterprise/plan-project-guard";
 
 
 const 销售A = "cplan_a";
@@ -353,9 +353,12 @@ describe("客户页待办计划：同事项目上的只数条数（P-看-12、P-
       expect(await 同事待办挡({ id: 销售A }, 待办["B待办"])).toBe(同事待办话);
       expect(await 同事待办挡({ id: 销售A }, 待办["市场留下待办"])).toBe(同事待办话);
       expect(await 同事待办挡({ id: 销售A }, 待办["A自己待办"])).toBeNull();
+      // 12-07 收紧：待办只有本人能动——项目负责人 / 销售管理对别人的待办也拒（别人待办话），本人放行
       expect(await 同事待办挡({ id: 市场 }, 待办["市场留下待办"])).toBeNull();
+      expect(await 同事待办挡({ id: 市场 }, 待办["B待办"])).toBe(别人待办话);
       expect(await 同事待办挡({ id: 销售B }, 待办["B待办"])).toBeNull();
-      expect(await 同事待办挡({ id: 销管 }, 待办["B待办"])).toBeNull();
+      expect(await 同事待办挡({ id: 销售B }, 待办["A自己待办"])).toBe(别人待办话);
+      expect(await 同事待办挡({ id: 销管 }, 待办["B待办"])).toBe(别人待办话);
       expect(await 同事待办挡({ id: 总管, role: "ADMIN" }, 待办["B待办"])).toBeNull();
       await raw.customer.update({ where: { id: 甲 }, data: { salesOwnerId: 总管 } });
       try { expect(await 同事待办挡({ id: 总管, role: "ADMIN" }, 待办["B待办"])).toBeNull(); }

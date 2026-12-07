@@ -131,7 +131,7 @@ export async function 复盘概况of(
     // 待认领（pending-claim.ts，E-564）不算在跟，下一行单列
     prisma.project.count({ where: 圈({ result: null, pooledAt: null, NOT: [仅记录用的, 待认领条件()] }) }),
     prisma.project.count({ where: 圈({ result: null, pooledAt: null, NOT: 仅记录用的, ...待认领条件() }) }),
-    复盘待办计数(范围, now),
+    复盘待办计数(范围, now, me),
     卡点分布of(me),
     prisma.project.findMany({
       where: 圈({ pooledAt: null, OR: [{ contractAmount: { gt: 0 } }, { entPayments: { some: {} } }] }),
