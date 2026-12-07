@@ -92,11 +92,17 @@ describe("重复咨询线索的验证时限", () => {
   });
 
   it("周五晚进入的顺延到下周一 08:00", async () => {
+    // 固定注入的钟在 2000 年：生效时刻先放到它之前
+    await setSetting(超时转生效key, "2000-01-01T00:00:00.000Z");
+    await setSetting(验证时限生效key, "2000-01-01T00:00:00.000Z");
+    invalidateSettingsCache();
     const id = await 项目();
-    await 初判无效于(id, 京("2026-12-04 21:30"));
-    expect((await 扫(京("2026-12-05 11:00"))).提醒).toBe(0); // 周六不执行
-    expect((await 扫(京("2026-12-07 07:59"))).提醒).toBe(0);
-    expect((await 扫(京("2026-12-07 08:00"))).提醒).toBe(1); // E-978 更正：顺延落点 08:00 直接提醒
+    const 进入 = new Date(Date.UTC(2000, 0, 7, 13, 30)); // 注入的固定周五 21:30（北京）
+    const 下周一8点 = new Date(进入.getTime() + (2 * 24 * 60 + 10 * 60 + 30) * 60000); // 周五 21:30 + 2 天 10 小时 30 分
+    await 初判无效于(id, 进入);
+    expect((await 扫(new Date(进入.getTime() + 13.5 * 3600e3))).提醒).toBe(0); // 周六 11:00 不执行
+    expect((await 扫(new Date(下周一8点.getTime() - 60000))).提醒).toBe(0); // 07:59
+    expect((await 扫(下周一8点)).提醒).toBe(1); // E-978 更正：顺延落点 08:00 直接提醒
   });
 
   it("非重复咨询的线索不走这个钟", async () => {
