@@ -119,6 +119,8 @@ type Props = {
    * 而不是点开一个说"先去设置里配 AI"的空壳。
    */
   ai: { models: ModelOption[] } | null;
+  /** 在职成员 id → 姓名，只给 AI 面板用（企业版；别的版本不传） */
+  成员名?: Record<string, string>;
   /** 演示部署（CRM_DEMO_SWITCH=1）才有：账号菜单里按业务角色列出所有人，点谁就换成谁（lib/enterprise/demo-switch.ts） */
   演示名单?: 演示组[] | null;
   /** 和演示名单一起给：服务端 action（login/demo-actions.ts）从 layout 传进来，客户端组件不直接 import 服务端模块 */
@@ -197,7 +199,7 @@ function 要跟话(v: 要跟数据): { 数: number; 说法: string } {
   return { 数, 说法: 数 > 0 ? `要跟 ${数} 条${v.逾期 > 0 ? `（逾期 ${v.逾期}）` : ""}` : "" };
 }
 
-export default function AppShell({ user, workspace, 收藏 = [], 项目收藏 = [], 计数 = {}, 要跟, desktop, 反馈去向, 企业版项目 = false, 有开票入口 = false, 企业版 = false, 通知未读, 产品名 = "Daedalus CRM", pane, ai, 演示名单, 演示换人, 全局搜索, 视图名单, 视图换人, 视图退出, 正在视图, 预热 = "全部", children }: Props) {
+export default function AppShell({ user, workspace, 收藏 = [], 项目收藏 = [], 计数 = {}, 要跟, desktop, 反馈去向, 企业版项目 = false, 有开票入口 = false, 企业版 = false, 通知未读, 产品名 = "Daedalus CRM", pane, ai, 成员名, 演示名单, 演示换人, 全局搜索, 视图名单, 视图换人, 视图退出, 正在视图, 预热 = "全部", children }: Props) {
   // 列表记的勾选、筛选、地址按人分（lib/list-return.ts，#381）：子组件渲染前先报现在是谁；幂等，换人后下一次渲染就换键
   // 只在浏览器里报：服务端渲染时这是整个进程共用的模块变量，各请求会串
   if (typeof window !== "undefined") 设列表主人(user.id);
@@ -801,7 +803,7 @@ export default function AppShell({ user, workspace, 收藏 = [], 项目收藏 = 
         </Content>
         {/* 企业版项目模式：手机上也能问一句。点浮标，面板铺满屏（globals.css 的手机 .dock），× 收起 */}
         {ai && 企业版项目 && (
-          <AiDock userName={user.name} userId={user.id} models={ai.models} 开着={手机开着} set开着={(开) => set手机开在(开 ? 底下那页 : null)} 企业版={企业版} 手机 />
+          <AiDock userName={user.name} userId={user.id} models={ai.models} 开着={手机开着} set开着={(开) => set手机开在(开 ? 底下那页 : null)} 企业版={企业版} 成员名={成员名} 手机 />
         )}
         {显示浮标 && <AiFab onClick={() => set手机开在(底下那页)} />}
         {/* 设计语言 D2 · M2-c（K8）：客户详情页头那颗「显示客户名单」在手机上开底部抽屉——名单得挂上才开得出来。
@@ -971,7 +973,7 @@ export default function AppShell({ user, workspace, 收藏 = [], 项目收藏 = 
         它自己决定首页不出现（首页就是宽模式的同一块东西）。
         手机上不出现：390 宽摆不下正文 + 380 的面板。
       */}
-      {ai && !小屏 && <AiDock userName={user.name} userId={user.id} models={ai.models} 开着={面板开着} set开着={开合面板} 企业版={企业版} 浮窗={浮窗} />}
+      {ai && !小屏 && <AiDock userName={user.name} userId={user.id} models={ai.models} 开着={面板开着} set开着={开合面板} 企业版={企业版} 浮窗={浮窗} 成员名={成员名} />}
       {/* 面板收着时右下角的入口（企业版项目模式）。面板一开它就让开：两个入口不同时出现，也不压在面板的输入框上 */}
       {显示浮标 && (
         <AiFab
