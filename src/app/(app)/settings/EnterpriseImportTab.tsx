@@ -170,7 +170,7 @@ export default function EnterpriseImportTab() {
     b.类型 === "sync" ? "同步" : b.类型 === "resolve" ? "冲突处理" : b.状态 === "preview" ? "试跑" : 首批.get(b.来源)?.id === b.id ? "首次导入" : "再次导入";
 
   const 批次表 = (
-    <Table<批次行>
+    <Table<批次行> data-set-id="enterprise.batches"
       rowKey="id"
       size="middle"
       // 窄窗口（800px 上下）横向滚，不把列压成一字一行
@@ -460,7 +460,7 @@ function ConflictPane({ on变了 }: { on变了: () => void }) {
           保留我们{选.length ? `（${选.length}）` : ""}
         </Button>
       </Space>
-      <Table
+      <Table data-set-id="enterprise.source"
         rowKey="id"
         size="middle"
         loading={载}
@@ -575,13 +575,13 @@ function SyncPane({ 概况, on变了, on出报告 }: { 概况: 企业版概况; 
                     />
                   )}
                   <Space wrap size={8}>
-                    <Switch
+                    <Switch data-set-id="enterprise.map_switch"
                       checked={设置.开}
                       loading={忙 === `开-${源}`}
                       onChange={(v) => void 做(`开-${源}`, () => 改同步(源, { 开: v }))}
                     />
                     自动同步
-                    <Select
+                    <Select data-set-id="enterprise.map_select"
                       size="small"
                       style={{ width: 100 }}
                       value={设置.频率}
@@ -589,7 +589,7 @@ function SyncPane({ 概况, on变了, on出报告 }: { 概况: 企业版概况; 
                       onChange={(v) => void 做(`频-${源}`, () => 改同步(源, { 频率: v }))}
                     />
                     {设置.频率 === "每晚" && (
-                      <Select
+                      <Select data-set-id="enterprise.map_select"
                         size="small"
                         style={{ width: 150 }}
                         value={设置.几点}
@@ -668,7 +668,7 @@ function SyncPane({ 概况, on变了, on出报告 }: { 概况: 企业版概况; 
 
       <Card size="small" title="切换快照">
         {概况.快照们.length ? (
-          <Table
+          <Table data-set-id="enterprise.snapshot"
             rowKey="id"
             size="small"
             pagination={false}

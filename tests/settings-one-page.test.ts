@@ -14,7 +14,7 @@ const 源 = fs.readFileSync(path.resolve(__dirname, "../src/app/(app)/settings/S
 
 describe("目录 = 段集合", () => {
   const 目录键 = [...源.matchAll(/\{ key: "([a-z]+)", label:/g)].map((m) => m[1]);
-  const 说明键 = [...源.slice(源.indexOf("const 说明表"), 源.indexOf("const 搜词表")).matchAll(/^ {2}([a-z]+):/gm)].map((m) => m[1]);
+  const 说明键 = [...源.slice(源.indexOf("const 说明表"), 源.indexOf("/** 搜设置：从设置项注册表")).matchAll(/^ {2}([a-z]+):/gm)].map((m) => m[1]);
   const 分组段 = 源.slice(源.indexOf("const 分组表"));
   const 分组键 = [...new Set([...分组段.slice(0, 分组段.indexOf("const 段们")).matchAll(/"([a-z]+)"/g)].map((m) => m[1]))];
 

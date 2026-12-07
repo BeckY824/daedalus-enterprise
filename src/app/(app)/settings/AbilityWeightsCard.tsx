@@ -66,7 +66,7 @@ export default function AbilityWeightsCard() {
         {概况.维度.map((名, i) => (
           <li key={名} className="abw-row">
             <span className="abw-name" title={`${名}（暂用名，待业务给名）`}>{名}<span className="muted">（暂用名）</span></span>
-            <InputNumber
+            <InputNumber data-set-id="business.ability_weights"
               aria-label={`${名}权重`}
               className="abw-input"
               min={0}

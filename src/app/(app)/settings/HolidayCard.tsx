@@ -57,7 +57,7 @@ export default function HolidayCard() {
   }
 
   return (
-    <Card
+    <Card data-set-id="business.holiday"
       title="公司自定放假日 / 补班日"
       data-testid="company-days"
       extra={!现状.能改 && <span className="muted">只有系统管理员能改</span>}
@@ -76,20 +76,20 @@ export default function HolidayCard() {
       )}
       {现状.能改 && (
         <Space wrap className="set-days-add">
-          <BusinessDatePicker
+          <BusinessDatePicker data-set-id="business.holiday_date"
             aria-label="日期"
             data-testid="company-days-date"
             value={日 ? dayjs(日) : null}
             onChange={(v) => set日(v ? v.format("YYYY-MM-DD") : null)}
             className="set-days-date"
           />
-          <Radio.Group
+          <Radio.Group data-set-id="business.holiday_kind"
             value={类型}
             onChange={(e) => set类型(e.target.value)}
             options={[{ value: "放假", label: "放假" }, { value: "补班", label: "补班" }]}
             optionType="button"
           />
-          <Input aria-label="说明" placeholder="说明（可不写）" maxLength={40} value={说明} onChange={(e) => set说明(e.target.value)} className="set-days-note" />
+          <Input data-set-id="business.holiday_note" aria-label="说明" placeholder="说明（可不写）" maxLength={40} value={说明} onChange={(e) => set说明(e.target.value)} className="set-days-note" />
           <Button disabled={!日} onClick={加} data-testid="company-days-add">加入</Button>
         </Space>
       )}

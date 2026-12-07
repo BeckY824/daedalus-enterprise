@@ -93,7 +93,7 @@ export default function LineDeptCard({
           return (
             <div key={l}>
               <b>{l}</b>
-              <Select
+              <Select data-set-id="org.line_dept"
                 mode="multiple"
                 allowClear
                 style={{ width: "100%", maxWidth: 480, display: "block", marginTop: 4 }}

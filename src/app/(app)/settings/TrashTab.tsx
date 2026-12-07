@@ -109,7 +109,7 @@ export default function TrashTab() {
       <Typography.Paragraph type="secondary" style={{ marginBottom: 14 }}>
         删了的{b.customer}、项目、联系人、沟通记录先放这里，30 天内能恢复，过了自动清掉。删{b.customer}时连带的那些跟着{b.customer}一起回来。
       </Typography.Paragraph>
-      <Table<回收站条目>
+      <Table<回收站条目> data-set-id="trash.table"
         rowKey={(r) => `${r.表}:${r.id}`}
         size="middle"
         // K6（设计语言 E4，29K⑧）：按列宽排（同成员表）。原来自动排，长客户名的省略号量的是整串，名称列按全长撑开，

@@ -330,7 +330,7 @@ export default function MembersTab({
         { 标: "不动", 话: `${外贸订单(b) ? "已经下的订单、转了订单和丢单的商机" : "已经签下的业绩、赢单和丢单的商机"}，还算在「${r.name}」头上` },
       ],
       补充: (
-        <Select
+        <Select data-set-id="member.handover"
           showSearch
           optionFilterProp="label"
           placeholder="选接手人"
@@ -566,7 +566,7 @@ export default function MembersTab({
   ];
 
   const 摆表 = (行们: Row[], 要表头: boolean) => (
-        <Table<Row>
+        <Table<Row> data-set-id="member.table"
           rowKey="id"
           className="member-table"
           rowSelection={能批量 ? {
@@ -601,7 +601,7 @@ export default function MembersTab({
         />
       )}
       {isAdmin && (
-        <Button
+        <Button data-set-id="member.add"
           type="primary"
           icon={<PlusOutlined />}
           style={{ marginBottom: 14 }}
@@ -614,13 +614,13 @@ export default function MembersTab({
         </Button>
       )}
       {能批量 && 可见勾.length > 0 && (
-        <Button danger icon={<StopOutlined />} style={{ marginBottom: 14, marginLeft: isAdmin ? 8 : 0 }} loading={清点中 === "批量"} onClick={onBatchDeactivate}>
+        <Button data-set-id="member.deactivate_bulk" danger icon={<StopOutlined />} style={{ marginBottom: 14, marginLeft: isAdmin ? 8 : 0 }} loading={清点中 === "批量"} onClick={onBatchDeactivate}>
           批量停用（{可见勾.length}）
         </Button>
       )}
       {飞书开 && (
         <div className="member-filter">
-          <FilterSelect
+          <FilterSelect data-set-id="member.fs_filter"
             aria-label="飞书绑定筛选"
             className="member-filter-sel"
             placeholder="飞书：全部"
@@ -659,7 +659,7 @@ export default function MembersTab({
           <行 gutter={16}>
             <Col span={12}>
               <Form.Item name="name" label="姓名" rules={[{ required: true, message: "请填写姓名" }]}>
-                <Input />
+                <Input data-set-id="member.form.name" />
               </Form.Item>
             </Col>
             <Col span={12}>
@@ -708,7 +708,7 @@ export default function MembersTab({
                     : "登录时输入的就是它，如 lisi"
                 }
               >
-                <Input placeholder={用邮箱登录 ? "如：lisi@qiming.com" : "如：lisi"} disabled={Boolean(用邮箱登录 && editing?.id)} />
+                <Input data-set-id="member.form.login" placeholder={用邮箱登录 ? "如：lisi@qiming.com" : "如：lisi"} disabled={Boolean(用邮箱登录 && editing?.id)} />
               </Form.Item>
             </Col>
             <Col span={12}>
@@ -722,7 +722,7 @@ export default function MembersTab({
                     return Promise.reject(new Error("最多 20 个字"));
                   },
                 }]}>
-                <Input placeholder="如：销售、财务（可不填）" />
+                <Input data-set-id="member.form.title" placeholder="如：销售、财务（可不填）" />
               </Form.Item>
             </Col>
             {/*
@@ -747,7 +747,7 @@ export default function MembersTab({
                   }
                   rules={[{ validator: (_, v?: string[]) => { const 问题 = v?.length ? 角色组合问题(v) : null; return 问题 ? Promise.reject(new Error(问题)) : Promise.resolve(); } }]}
                 >
-                  <BizRoleSelect aria-label="业务角色" placeholder="选业务角色（如销售成员、销售教练）" allowClear />
+                  <BizRoleSelect data-set-id="member.form.bizrole" aria-label="业务角色" placeholder="选业务角色（如销售成员、销售教练）" allowClear />
                 </Form.Item>
               </Col>
             )}
@@ -763,7 +763,7 @@ export default function MembersTab({
                     : "销售主管与销售目前使用相同业务权限；职位仅用于展示，管理权限由角色决定。"
                 }
               >
-                <Select options={ROLES.map((r) => ({ value: r.value, label: r.label }))} />
+                <Select data-set-id="member.form.role" options={ROLES.map((r) => ({ value: r.value, label: r.label }))} />
               </Form.Item>
             </Col>
             <Col span={12}>
@@ -772,12 +772,12 @@ export default function MembersTab({
                 label={editing ? "重置密码（留空不改）" : "初始密码"}
                 rules={editing ? [] : [{ required: true, message: "请设置初始密码" }, { min: 8, message: "至少 8 位" }]}
               >
-                <Input.Password placeholder={editing ? "留空则不修改" : "至少 8 位"} />
+                <Input.Password data-set-id="member.form.password" placeholder={editing ? "留空则不修改" : "至少 8 位"} />
               </Form.Item>
             </Col>
             <Col span={12}>
               <Form.Item name="active" label="账号状态" valuePropName="checked">
-                <Switch checkedChildren="在职" unCheckedChildren="停用" />
+                <Switch data-set-id="member.form.active" checkedChildren="在职" unCheckedChildren="停用" />
               </Form.Item>
             </Col>
           </行>
@@ -802,7 +802,7 @@ export default function MembersTab({
                   }
                 }}
               >
-                <Button size="small" loading={解绑中}>解绑飞书</Button>
+                <Button data-set-id="member.unbind_feishu" size="small" loading={解绑中}>解绑飞书</Button>
               </InlineConfirm>
             </div>
           )}

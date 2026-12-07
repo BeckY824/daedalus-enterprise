@@ -60,13 +60,13 @@ export default function ProfileTab({ me }: {
             { max: 20, message: "最多 20 个字" },
           ]}
         >
-          <Input onChange={(e) => set预览(e.target.value)} />
+          <Input data-set-id="profile.name" onChange={(e) => set预览(e.target.value)} />
         </Form.Item>
         <Form.Item label="职位" extra="如需修改请联系系统管理员">
           <div className="profile-title-ro" data-testid="profile-title" style={me.title ? undefined : { color: "var(--text-muted)" }}>{me.title || "未填"}</div>
         </Form.Item>
         <Form.Item label="登录名" extra="登录用的就是它，建好之后不能改——它同时是账号的标识">
-          <Input value={me.email} disabled />
+          <Input data-set-id="profile.login" value={me.email} disabled />
         </Form.Item>
         <SaveButton disabled={改了 ? false : undefined} 做={保存}>保存</SaveButton>
       </Form>

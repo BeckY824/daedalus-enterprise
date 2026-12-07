@@ -262,3 +262,9 @@
 .abw-ver { margin-top: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 @media (max-width: 767px) { .abw-row { min-height: 44px; } .abw-input { width: 140px; } .abw-input input, .abw-save .ant-btn { min-height: 44px; } }
 .set-sec-err { padding: 16px; color: var(--text-muted); font-size: var(--fs-note); text-align: center; }
+
+/* 搜索直达某一项（设置项注册表，data-set-id）：亮 2 秒，用现有选中态 token；减弱动态时只给静态底色 */
+.set-hit2 { animation: set-hit2 2s var(--ease); border-radius: var(--r-card); }
+@keyframes set-hit2 { 0%, 80% { background: var(--nav-on-bg); box-shadow: 0 0 0 3px color-mix(in srgb, var(--brand) 22%, transparent); } 100% { background: transparent; box-shadow: 0 0 0 3px transparent; } }
+@media (prefers-reduced-motion: reduce) { .set-hit2 { animation: none; background: var(--nav-on-bg); } }
+.set-body [data-set-id] { scroll-margin-top: var(--s4); }

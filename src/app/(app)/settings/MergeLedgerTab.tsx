@@ -138,7 +138,7 @@ export default function MergeLedgerTab({ 查, 导出 }: { 查: typeof 查合并�
         description="每周一拿它和财务开票清单对一遍：开票自查勾错的，30 天内到被并项目详情里撤回（点项目名在新标签页打开）；公海客户合并到留下那家客户详情的历史变更里撤回。只有系统管理员看得到。"
       />
       <div className="ml-bar">
-        <DatePicker.RangePicker
+        <DatePicker.RangePicker data-set-id="merges.range"
           aria-label="合并时间范围"
           className="ml-range"
           classNames={{ popup: { root: "ml-range-pop" } }}
@@ -148,14 +148,14 @@ export default function MergeLedgerTab({ 查, 导出 }: { 查: typeof 查合并�
           onChange={(v) => 改范围(v as 段)}
           onCalendarChange={(v) => 改范围(v as 段)}
         />
-        <Select
+        <Select data-set-id="merges.type"
           aria-label="按类型筛"
           className="ml-type"
           value={类型}
           options={类型选项}
           onChange={(v: string) => { set类型(v); 重拉(范围, 词, v); }}
         />
-        <Input.Search
+        <Input.Search data-set-id="merges.search"
           aria-label="按客户名、项目名、确认人或原负责人搜"
           className="ml-search"
           placeholder="客户 / 项目 / 确认人 / 原负责人"
@@ -176,7 +176,7 @@ export default function MergeLedgerTab({ 查, 导出 }: { 查: typeof 查合并�
         )}
       </div>
       {提示条}
-      <Table<台账行>
+      <Table<台账行> data-set-id="merges.table"
         rowKey="id"
         size="middle"
         loading={行 === null}

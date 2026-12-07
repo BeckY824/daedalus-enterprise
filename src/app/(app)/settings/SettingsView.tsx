@@ -39,6 +39,7 @@ import type { BusinessConfig } from "@/lib/business-config";
 import type { AiUsage } from "@/lib/ai-usage";
 import { 滚法 } from "@/lib/reduced-motion";
 import MergeLedgerTab from "./MergeLedgerTab";
+import { 搜设置, 只个人可见段, type 搜到项 } from "@/lib/enterprise/settings-registry";
 import SegBoundary from "./SegBoundary";
 import type { 查合并台账, 导出合并台账Action } from "./merge-ledger-actions";
 
@@ -68,35 +69,7 @@ const 说明表: Record<string, string> = {
   switches: "影响全公司的开关，一处看、一处改",
 };
 
-/**
- * 搜设置（原型 st.find）：除了页签名和那一句说明，也搜每一栏里具体的那几项。搜「分配」能搜到线索配额，搜「公海」能搜到客户回收和持有上限。
- * 结果写明在哪个页签、命中哪一项；回车直达第一个，正文亮一下
- */
-const 搜词表: Record<string, string[]> = {
-  profile: ["名字", "职位"],
-  password: ["密码", "退出", "机器"],
-  keymap: ["快捷键", "键位"],
-  appearance: ["明暗", "深色", "浅色", "主题"],
-  members: ["系统管理员", "停用", "离职", "飞书", "解绑", "成员", "销售教练", "教练"],
-  org: ["部门", "直属上级", "虚线上级", "字段权限", "销售教练", "教练", "教练字段", "线索分配", "配额", "市场部门", "只看某人", "业务角色", "后台设置谁能改"],
-  business: ["叫法", "客户", "学员"],
-  project: ["持有上限", "公海", "超时回收", "进程时限", "节点推进", "必填", "字典", "分配方式", "回收原因", "卡点", "阻碍原因", "提成"],
-  recycle: ["公海", "沉睡", "即将回收", "天数", "占位词"],
-  ai: ["Key", "模型", "MCP", "令牌", "录音点评", "教练点评"],
-  imports: ["导入", "撤销"],
-  exports: ["导出"],
-  merges: ["合并", "撤回", "开票", "对账"],
-  enterprise: ["飞书", "钉钉", "Excel", "同步"],
-  audit: ["日志", "谁改了", "教练主题", "点评录音", "教练"],
-  blocks: ["必填", "拦截", "被拦"],
-  trash: ["恢复", "删除"],
-  quota: ["配额", "分配", "参与"],
-  assign: ["暂停", "恢复", "参与", "自动分配", "配额"],
-  perm: ["权限", "能做什么"],
-  rules: ["公海", "回收天数", "持有上限", "进程时限", "字段权限", "市场部门", "组织架构", "开通"],
-  // 开关总览（设置开关 N3）：老叫法、别名也搜得到
-  switches: ["开关", "进程推进", "节点推进", "三态", "客户回收", "进程时限", "超时回收", "录音", "飞书推送", "通讯录同步", "持有上限", "配额", "主动放弃", "豁免", "市场复核", "字段权限", "推进权限", "销售教练", "教练", "点评"],
-};
+/** 搜设置：从设置项注册表（lib/enterprise/settings-registry.ts）生成，项级结果，按在场的段过滤 */
 
 /**
  * 搜到某一栏里具体那一项时，要滚到的那张卡（11-19：搜「节点推进」回车，切到项目模式却停在顶上，那张卡在三千多像素下面）。
@@ -232,7 +205,7 @@ export default function SettingsView({
   /** 点中 / 搜中 / ?tab= 指到的段要先挂上真内容（懒挂载），挂过的不再卸 */
   const [强挂, set强挂] = useState<ReadonlySet<string>>(new Set());
   /** 开关总览的「在 X 里看」要调下面的 跳到，它在目录之后才定义：经 ref 转一手 */
-  const 跳到Ref = useRef<((key: string, o?: { 词?: string | null; 闪?: boolean; 平滑?: boolean }) => void) | null>(null);
+  const 跳到Ref = useRef<((key: string, o?: { 词?: string | null; 锚?: string; 闪?: boolean; 平滑?: boolean }) => void) | null>(null);
   const timeZone = useBusinessTimeZone();
   const pathname = usePathname();
   const 写明的栏 = useSearchParams().get("tab");
@@ -285,7 +258,7 @@ export default function SettingsView({
       }} />
     ) }] : []),
   ]
-    .filter((x) => !只个人 || ["profile", "password", "keymap", "appearance", "perm", "quota", "assign", "rules", "trash"].includes(x.key) || (销管看日志 && (x.key === "audit" || x.key === "blocks")))
+    .filter((x) => !只个人 || 只个人可见段.includes(x.key) || (销管看日志 && (x.key === "audit" || x.key === "blocks")))
     // 不是托管版没有「已登录的机器」这一块（机器 = null），说明别提它（D1-2）
     .map((x) => ({ ...x, 说明: x.key === "password" && !机器 ? "改自己的登录密码" : 说明表[x.key] ?? "" })) as { key: string; label: string; 说明: string; children: React.ReactNode }[];
 
@@ -323,7 +296,7 @@ export default function SettingsView({
    * 段前面还有没挂的占位（高度和真内容不一样），到了以后再对齐一次：平滑滚完补一次，瞬移的补三次；
    * 命中具体某张卡（词）就在段挂好后找到那张卡、滚到、亮 1.5 秒；命中整栏、回车时段标题亮一下。
    */
-  function 跳到(key: string, o: { 词?: string | null; 闪?: boolean; 平滑?: boolean } = {}) {
+  function 跳到(key: string, o: { 词?: string | null; 锚?: string; 闪?: boolean; 平滑?: boolean } = {}) {
     if (!段们.includes(key)) return;
     set强挂((m) => (m.has(key) ? m : new Set(m).add(key)));
     set高亮(key);
@@ -344,8 +317,19 @@ export default function SettingsView({
       对齐(o.平滑 ? 滚法() : "instant");
       if (o.平滑) 隔(900, () => 对齐("instant"));
       else [100, 400, 900].forEach((t) => 隔(t, () => 对齐("instant")));
-      const 词 = o.词;
-      if (词) {
+      const 锚 = o.锚;
+      if (锚 && !锚.startsWith("seg.")) {
+        let 次 = 0;
+        const 找 = () => {
+          const el = 段();
+          const 行 = el?.querySelector<HTMLElement>(`[data-set-id="${锚}"]`);
+          if (行) { 行.scrollIntoView({ block: "center", behavior: "instant" }); 闪(行, "set-hit2", 2000); return; }
+          if (++次 < 10) 隔(150, 找);
+          else if (el && o.闪) 闪(el, "set-flash", 1600);
+        };
+        隔(150, 找);
+      } else if (o.词) {
+        const 词 = o.词;
         let 次 = 0;
         const 找 = () => {
           const el = 段();
@@ -394,12 +378,15 @@ export default function SettingsView({
   }, [段序]);
 
   const 词 = 搜.trim().toLowerCase();
-  /** 命中的是哪一项（页签名、说明没中、具体那一项中了时写出来） */
-  const 命中of = (x: (typeof 目录)[number]) =>
-    `${x.label}${x.说明}${x.key}`.toLowerCase().includes(词) ? "" : (搜词表[x.key] ?? []).find((w) => w.toLowerCase().includes(词)) ?? null;
-  const 搜到的 = 词 ? 目录.filter((x) => 命中of(x) !== null) : 目录;
-  /** 从搜索结果过去：命中具体那一项的话到了滚到那张卡 */
-  const 搜着去 = (x: (typeof 目录)[number], 闪: boolean) => 跳到(x.key, { 词: 命中of(x) || null, 闪 });
+  const 项命中 = 词 ? 搜设置(词, new Set(段们)).sort((a, b) => 段们.indexOf(a.项.段) - 段们.indexOf(b.项.段)) : [];
+  /** 整栏命中（页签名、说明）：没有具体项时也给一条 */
+  const 栏命中 = 词 ? 目录.filter((x) => `${x.label}${x.说明}${x.key}`.toLowerCase().includes(词)) : [];
+  const 搜到的 = 词 ? 目录.filter((x) => 栏命中.includes(x) || 项命中.some((h) => h.项.段 === x.key)) : 目录;
+  const 子名 = (k: string) => { const h = 项命中.find((y) => y.项.段 === k); return h ? (h.命中 === "别名" ? h.项.别名.find((a) => a.toLowerCase().includes(词)) ?? h.项.名 : h.项.名) : ""; };
+  const 栏名 = (k: string) => 目录.find((x) => x.key === k)?.label ?? k;
+  /** 从搜索结果过去：滚到那一项（弹窗里的项滚到入口）并亮 2 秒 */
+  const 搜着去项 = (h: 搜到项) => 跳到(h.项.段, { 锚: h.项.锚, 闪: true });
+  const 搜着去 = (x: (typeof 目录)[number], 闪: boolean) => 跳到(x.key, { 闪 });
   const 按组排 = (项们: typeof 目录): [string, typeof 目录][] =>
     分组表
       .map(([名, keys]) => [名, keys.map((k) => 项们.find((x) => x.key === k)).filter(Boolean)] as [string, typeof 目录])
@@ -435,12 +422,18 @@ export default function SettingsView({
             onChange={(e) => set搜(e.target.value)}
             onKeyDown={(e) => {
               // 回车直达第一个结果：命中具体那一项滚到那张卡、卡亮一下；命中整栏回到正文顶、正文亮一下
-              if (e.key === "Enter" && 词 && 搜到的[0]) 搜着去(搜到的[0], true);
+              if (e.key === "Enter" && 词) { if (项命中[0]) 搜着去项(项命中[0]); else if (栏命中[0]) 搜着去(栏命中[0], true); }
             }}
             placeholder="搜一项设置，比如「公海」「分配」"
             aria-label="搜索设置"
           />
-          {搜到的.length === 0 && <div className="set-nav-empty">没有匹配的设置项</div>}
+          {词 && 项命中.length === 0 && 栏命中.length === 0 && <div className="set-nav-empty">暂无此设置</div>}
+          {项命中.slice(0, 60).map((h) => (
+            <button key={h.项.id} type="button" className="set-nav-i set-nav-item" data-set-hit={h.项.id} onClick={() => 搜着去项(h)}>
+              <b>{h.项.名}</b>
+              <span>{栏名(h.项.段)} › {h.命中 === "别名" ? h.项.别名.find((a) => a.toLowerCase().includes(词)) ?? h.项.名 : h.项.名}{h.项.位置 ? `（${h.项.位置}）` : ""}</span>
+            </button>
+          ))}
           {分好组.map(([组名, 项]) => (
             <div key={组名} className="set-nav-g">
               {/* 搜索时不摆组标题：那时人要的是一份短名单，不是结构 */}
@@ -464,7 +457,7 @@ export default function SettingsView({
               onClick={() => (词 ? 搜着去(x, false) : 跳到(x.key, { 平滑: true }))}
             >
               <b>{x.label}</b>
-              <span>{词 && 命中of(x) ? `${x.label} › ${命中of(x)}` : x.说明}</span>
+              <span>{词 && !栏命中.includes(x) ? `${x.label} › ${子名(x.key)}` : x.说明}</span>
             </button>
               ))}
             </div>
@@ -475,7 +468,7 @@ export default function SettingsView({
             <div className="set-ro" role="note">你是只读管理员：业务数据能看全部、不能改；后台设置只有系统管理员能进。</div>
           )}
           {段序表.map((x) => (
-            <section key={x.key} id={x.key} data-set-sec={x.key} className="set-sec" aria-labelledby={`set-h-${x.key}`}>
+            <section key={x.key} id={x.key} data-set-sec={x.key} data-set-id={`seg.${x.key}`} className="set-sec" aria-labelledby={`set-h-${x.key}`}>
               <h2 id={`set-h-${x.key}`} className="set-sec-h">{x.label}</h2>
               {x.说明 && <p className="set-sec-sub">{x.说明}</p>}
               <LazySeg 强={强挂.has(x.key)}><SegBoundary 栏={x.key}>{x.children}</SegBoundary></LazySeg>

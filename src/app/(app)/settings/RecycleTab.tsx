@@ -162,7 +162,7 @@ export default function RecycleTab({ value }: { value: 客户回收设置 }) {
           <Space>
             {挡 && <span className="tri-muted">{挡}</span>}
             <span className="tri-muted">{三态.开 ? "开" : "关"}</span>
-            <Switch aria-label="客户回收（沉睡待定 → 即将回收 → 自动进公海）" checked={三态.开} disabled={!!挡 || 忙} onChange={切开关} />
+            <Switch data-set-id="recycle.switch" aria-label="客户回收（沉睡待定 → 即将回收 → 自动进公海）" checked={三态.开} disabled={!!挡 || 忙} onChange={切开关} />
           </Space>
         }
       >
@@ -175,7 +175,7 @@ export default function RecycleTab({ value }: { value: 客户回收设置 }) {
             {项们.map(({ k, 前, 后, 最小, 最大 }) => (
               <div key={k} className="tri-set-row">
                 <span className="nowrap">{三态显示名(k)}：{前}</span>
-                <InputNumber
+                <InputNumber data-set-id="recycle.days"
                   aria-label={`${t}客户${后.replace(/^天/, "")}的天数`}
                   min={最小} max={最大} precision={0} className="tri-num"
                   disabled={!!挡 || 忙}
@@ -278,7 +278,7 @@ function WordsCard({ 词们, 名 = "占位词表", 加标签 = "加一个占位�
         )) : <span className="tri-muted">一个都没有：只按下面那几条判</span>}
       </div>
       <Space.Compact className="tri-word-add">
-        <Input aria-label={加标签} placeholder="加一个词" maxLength={20} value={新} onChange={(e) => set新(e.target.value)} onPressEnter={加} disabled={忙} />
+        <Input data-set-id="recycle.label" aria-label={加标签} placeholder="加一个词" maxLength={20} value={新} onChange={(e) => set新(e.target.value)} onPressEnter={加} disabled={忙} />
         <Button onClick={加} disabled={忙 || !新.trim()}>添加</Button>
       </Space.Compact>
       {提示 && <div className="tri-err" role="status">{提示}</div>}
@@ -336,11 +336,11 @@ function OnsiteCard({ 数据 }: { 数据: NonNullable<客户回收设置["驻场
       )}
       {概.态 !== "暂缓中" && 概.态 !== "待开始" && (
         <div className="tri-set-row">
-          <Select
+          <Select data-set-id="recycle.onsite_owner"
             aria-label="选择驻场暂缓的负责人" placeholder="选一位负责人" showSearch optionFilterProp="label" className="tri-onsite-select"
             value={选} onChange={set选} disabled={忙} options={数据.候选.map((u) => ({ value: u.id, label: u.name }))}
           />
-          <Input type="date" aria-label="驻场暂缓开始日期" className="tri-onsite-date" min={数据.今天} value={起日} onChange={(e) => set起日(e.target.value)} disabled={忙} />
+          <Input data-set-id="recycle.onsite_date" type="date" aria-label="驻场暂缓开始日期" className="tri-onsite-date" min={数据.今天} value={起日} onChange={(e) => set起日(e.target.value)} disabled={忙} />
           <Button type="primary" disabled={忙 || !选 || !起日 || 起日 < 数据.今天} onClick={() => 选 && void 做(() => 三态开驻场暂缓(选, 起日))}>排上 14 天暂缓</Button>
         </div>
       )}

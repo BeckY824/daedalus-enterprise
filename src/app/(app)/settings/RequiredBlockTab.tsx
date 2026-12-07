@@ -15,7 +15,7 @@ export default function RequiredBlockTab({ rows }: { rows: 拦截记录行[] }) 
         title="你和你的下属在推进节点时被「缺必填」拦下的记录"
         description="只能看，不能导出；要导出找系统管理员。此处显示最近 200 条。"
       />
-      <Table<拦截记录行>
+      <Table<拦截记录行> data-set-id="blocks.table"
         rowKey="id"
         size="middle"
         dataSource={rows}

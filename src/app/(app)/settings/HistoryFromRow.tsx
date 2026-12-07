@@ -93,7 +93,7 @@ export default function HistoryFromRow({ 值, 能改, 规则开着 = true }: { �
       </span>
       {能改 && (
         <Space wrap className="org-hist-ctl">
-          <Input type="date" min={最早} value={日} disabled={忙} aria-label="历史数据起算日期" data-testid="org-history-from-input"
+          <Input data-set-id="org.history_from" type="date" min={最早} value={日} disabled={忙} aria-label="历史数据起算日期" data-testid="org-history-from-input"
             className="org-hist-date" onChange={(e) => set草稿({ 基于: 值.日期, 日: e.target.value })} />
           <Button type="primary" disabled={忙 || !改了 || !日} data-testid="org-history-from-save" onClick={() => void 存(日)}>保存</Button>
           <Button disabled={忙 || !值.日期} data-testid="org-history-from-clear" onClick={() => void 存(null)}>改成不启用</Button>

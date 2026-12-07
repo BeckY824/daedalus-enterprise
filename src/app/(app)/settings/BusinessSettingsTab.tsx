@@ -86,8 +86,8 @@ export default function BusinessSettingsTab({ value, 多人 = false, 企业版 =
     }
   }
 
-  const tags = (placeholder: string) => (
-    <Select mode="tags" tokenSeparators={[",", "，", "\n"]} placeholder={placeholder} open={false} suffixIcon={null} />
+  const tags = (id: string, placeholder: string) => (
+    <Select data-set-id={id} mode="tags" tokenSeparators={[",", "，", "\n"]} placeholder={placeholder} open={false} suffixIcon={null} />
   );
 
   /** 套用预设：只填表，不保存——人得自己看一眼再点保存，免得一次误点改掉全站措辞 */
@@ -143,7 +143,7 @@ export default function BusinessSettingsTab({ value, 多人 = false, 企业版 =
                 换模版 = 套用那个模版的预设（2026-10-05）：原来只改这一格，订单、国家这些出来了，职位、来源、阶段叫法却还是原来那套，
                 「已签约」也不改叫「已下单」——要人再去点「套用预设」才齐。现在一点就整组填好，和点预设一样还要「保存」才生效
               */}
-              <Radio.Group
+              <Radio.Group data-set-id="business.template"
                 optionType="button"
                 options={[{ value: "general", label: "通用" }, { value: "trade", label: "外贸" }]}
                 onChange={(e) => 套用(模版预设[e.target.value as BusinessTemplate])}
@@ -152,7 +152,7 @@ export default function BusinessSettingsTab({ value, 多人 = false, 企业版 =
           </Col>}
           <Col xs={24} sm={12}>
             <Form.Item name="currency" label="本位币" extra="新建项目 / 签约时默认选它；已经填好的金额不跟着变。" rules={[{ required: true, message: "选一个" }]}>
-              <Select showSearch optionFilterProp="label" options={币种选项()} style={{ maxWidth: 260 }} />
+              <Select data-set-id="business.currency" showSearch optionFilterProp="label" options={币种选项()} style={{ maxWidth: 260 }} />
             </Form.Item>
           </Col>
         </Row>
@@ -162,7 +162,7 @@ export default function BusinessSettingsTab({ value, 多人 = false, 企业版 =
             label="自动放进公海"
             extra={`多少天没跟进就自动放进公海，谁都能领；${statusLabel(value, "已签约")}、${statusLabel(value, "已流失")}的不放。填 0 不开。团队同步时全团队一份。`}
           >
-            <InputNumber min={0} max={365} precision={0} suffix="天" style={{ width: 140 }} />
+            <InputNumber data-set-id="business.autopool" min={0} max={365} precision={0} suffix="天" style={{ width: 140 }} />
           </Form.Item>
         )}
         {多人 && !企业版 && (
@@ -176,7 +176,7 @@ export default function BusinessSettingsTab({ value, 多人 = false, 企业版 =
                 : "项目本身暂时只存在建它的那台电脑上，还不在团队里同步，同事那边看不到、也领不到公海里的项目。手机端暂时还按原来的方式新建。"
             }`}
           >
-            <Switch />
+            <Switch data-set-id="business.project_mode" />
           </Form.Item>
         )}
         {/* 带回了草稿：那一行摆在业务简介上面（Form.Item 带 name 只能包一个输入框） */}
@@ -189,40 +189,40 @@ export default function BusinessSettingsTab({ value, 多人 = false, 企业版 =
           extra={`一段话：你们卖什么、客户是谁、怎么成交。会注入全部 AI 功能的提示词，改这一段，速记、${企业版 ? "智能总结" : "简报"}、问数据、唤醒与邀请话术全部跟着换语境。`}
           rules={[{ required: true, message: "请写一段业务简介" }, { max: 500, message: "500 字以内" }]}
         >
-          <Input.TextArea rows={3} showCount maxLength={500} />
+          <Input.TextArea data-set-id="business.intro" rows={3} showCount maxLength={500} />
         </Form.Item>
 
         <Row gutter={16}>
           <Col xs={24} sm={6}>
             <Form.Item name="customer" label="客户叫什么" extra="如：客户 / 学员 / 会员" rules={[{ required: true, message: "必填" }, { max: 6, message: "6 字以内" }]}>
-              <Input placeholder={DEFAULT_BUSINESS.customer} />
+              <Input data-set-id="business.customer" placeholder={DEFAULT_BUSINESS.customer} />
             </Form.Item>
           </Col>
           <Col xs={8} sm={6}>
             <Form.Item name={["fields", "school"]} label="档案字段 1" extra="默认「公司」" rules={[{ required: true, message: "必填" }, { max: 6, message: "6 字以内" }]}>
-              <Input />
+              <Input data-set-id="business.field1" />
             </Form.Item>
           </Col>
           <Col xs={8} sm={6}>
             <Form.Item name={["fields", "grade"]} label="档案字段 2" extra="默认「职位」，是下拉选项" rules={[{ required: true, message: "必填" }, { max: 6, message: "6 字以内" }]}>
-              <Input />
+              <Input data-set-id="business.field2" />
             </Form.Item>
           </Col>
           <Col xs={8} sm={6}>
             <Form.Item name={["fields", "major"]} label="档案字段 3" extra="默认「行业」" rules={[{ required: true, message: "必填" }, { max: 6, message: "6 字以内" }]}>
-              <Input />
+              <Input data-set-id="business.field3" />
             </Form.Item>
           </Col>
         </Row>
 
         <Form.Item name="grades" label="档案字段 2 的选项" extra="回车或逗号分隔。删掉某项不会影响已存了该值的记录，只是新录入时选不到。" rules={[{ required: true, message: "至少一项" }]}>
-          {tags(`${examples.grades.slice(0, 3).join("、")}…`)}
+          {tags("business.grades", `${examples.grades.slice(0, 3).join("、")}…`)}
         </Form.Item>
         <Form.Item name="sources" label="线索来源选项" extra="录入时的候选；不在这里的也能直接填。" rules={[{ required: true, message: "至少一项" }]}>
-          {tags(`${examples.sources.slice(0, 3).join("、")}…`)}
+          {tags("business.sources", `${examples.sources.slice(0, 3).join("、")}…`)}
         </Form.Item>
         <Form.Item name="industries" label="行业选项" extra="线索和客户的「行业」都用这份当候选，也能直接填。" rules={[{ required: true, message: "至少一项" }]}>
-          {tags(`${examples.industries.slice(0, 3).join("、")}…`)}
+          {tags("business.industries", `${examples.industries.slice(0, 3).join("、")}…`)}
         </Form.Item>
 
         {!企业版 && <>
@@ -235,7 +235,7 @@ export default function BusinessSettingsTab({ value, 多人 = false, 企业版 =
           {[...FOLLOW_STATUSES, ...DECISION_STATUSES].map((v) => (
             <Col xs={12} sm={8} md={6} key={v}>
               <Form.Item name={["statusLabels", v]} label={v} rules={[{ max: 8, message: "8 字以内" }]}>
-                <Input placeholder={v} allowClear />
+                <Input data-set-id="business.status_labels" placeholder={v} allowClear />
               </Form.Item>
             </Col>
           ))}
@@ -253,7 +253,7 @@ export default function BusinessSettingsTab({ value, 多人 = false, 企业版 =
           {OPP_STAGES.map((v, i) => (
             <Col xs={12} sm={8} md={6} lg={{ flex: "20%" }} key={v}>
               <Form.Item name={["stageLabels", v]} label={`第 ${i + 1} 步 · ${v}`} rules={[{ max: 阶段名上限, message: `${阶段名上限} 字以内` }]}>
-                <Input placeholder={v} allowClear maxLength={阶段名上限 * 2} />
+                <Input data-set-id="business.stage_labels" placeholder={v} allowClear maxLength={阶段名上限 * 2} />
               </Form.Item>
             </Col>
           ))}
