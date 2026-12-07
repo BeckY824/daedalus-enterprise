@@ -2,7 +2,7 @@ import { defaultClient } from "@/lib/prisma";
 import { 企业版只用项目 } from "@/lib/enterprise/project-only";
 import { 客户页可见项目ids } from "@/lib/enterprise/customer-follow-feed";
 import { 权限组织 } from "@/lib/enterprise/org";
-import { 是系统管理员, 是市场角色 } from "@/lib/enterprise/permissions";
+import { 滤同事项目计划, 藏无项目of } from "@/lib/enterprise/plan-owner-view";
 
 export const 同事计划话 = "这条计划是同事的，你看不到它，不能改、删、完成它";
 export const 同事项目计划话 = "这条计划挂在同事负责的项目上，你看不到这个项目，不能改、删、完成它";
@@ -20,8 +20,8 @@ export async function 同事项目计划挡(me: { id: string; role?: string }, �
   if (p.projectId == null) {
     // E-925：我是客户负责人（不是系统管理员）时，别人名下不挂项目的计划页面也藏了（滤同事项目计划 藏无项目），这里同口径拦；市场成员留下的（P-转-10）照旧
     const [客户, org] = await Promise.all([defaultClient.customer.findUnique({ where: { id: p.customerId }, select: { salesOwnerId: true } }), 权限组织()]);
-    if (!org || 客户?.salesOwnerId !== me.id || 是系统管理员(me, org) || 是市场角色(org, p.ownerId)) return null;
-    return 同事计划话;
+    const 藏 = 藏无项目of(org, me, 客户?.salesOwnerId, [p.ownerId]);
+    return 藏 && 滤同事项目计划([p], new Set<string>(), me.id, 藏).隐藏数 ? 同事计划话 : null;
   }
   return (await 客户页可见项目ids(me, p.customerId)).has(p.projectId) ? null : 同事项目计划话;
 }

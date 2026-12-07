@@ -1,4 +1,6 @@
 import { 角色名, type 业务角色 } from "@/lib/sync/dept-policy";
+import type { 组织 } from "@/lib/enterprise/org-core";
+import { 是系统管理员, 是市场角色 } from "@/lib/enterprise/permissions";
 
 /**
  * 客户详情页计划块的归属标注（E-560 第 6 项）：市场把客户转给销售后，市场留下的计划不搬（P-转-10），
@@ -51,4 +53,19 @@ export function 滤同事项目计划<T extends { ownerId: string; projectId: st
 /** 「同事还有 N 条待办」：挂在还在推的同事项目上的 + 别人名下不挂项目的（P-看-12、P-界面-62 项目只数同事在推的）：已结束 / 公海里的项目上的不数也不显示。在推项目 id 由调用方按 在推项目条件 查 */
 export function 数同事在推项目的计划(隐藏: readonly { projectId: string | null }[], 在推项目: ReadonlySet<string>): number {
   return 隐藏.filter((p) => p.projectId == null || 在推项目.has(p.projectId)).length;
+}
+
+/**
+ * 「谁触发隐藏不挂项目的同事计划」唯一的一份口径（E-925）：客户页、AI 查客户详情、AI 通用查数、服务端写计划的挡共用，不再各写一遍。
+ * 我是这位客户的负责人、又不是系统管理员（销售、销售管理、总管理当了客户负责人都算）→ 返回 { 例外人 }（计划人里的市场 / 渠运，留下不藏）；
+ * 其余（不是客户负责人、系统管理员、组织读不到）→ null = 不藏。项目负责人 B 不是客户负责人 → null
+ */
+export function 藏无项目of(
+  org: 组织 | null,
+  我: { id: string; role?: string },
+  客户负责人id: string | null | undefined,
+  计划人们: Iterable<string>,
+): { 例外人: Set<string> } | null {
+  if (!org || !客户负责人id || 客户负责人id !== 我.id || 是系统管理员(我, org)) return null;
+  return { 例外人: new Set([...计划人们].filter((id) => 是市场角色(org, id))) };
 }

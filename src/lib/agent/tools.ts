@@ -6,8 +6,7 @@
  *   data：   喂回模型的结构化内容（截断过，控制上下文）
  *   records：这次读到的跟进记录（带编号），最终回答里的 [n] 引用它们
  */
-import { 滤同事项目计划 } from "@/lib/enterprise/plan-owner-view";
-import { 是系统管理员, 是市场角色 } from "@/lib/enterprise/permissions";
+import { 滤同事项目计划, 藏无项目of } from "@/lib/enterprise/plan-owner-view";
 import { 订单展示金额, 合计金额, 按展示金额分组 } from "@/lib/project/order-amount";
 import { 后售条件, 后售项目们 } from "@/lib/project/after-sale";
 import type { Dayjs } from "dayjs";
@@ -35,7 +34,7 @@ import { 仅创建人ids, 仅创建人条件 } from "../project/list";
 import { 已排除历史导入字, 不进统计, 历史分析的, 仅记录用的, 是历史分析, 是仅记录用, 是历史成交无合同, 来源字, 并条件, 人名显示 } from "../project/system-created";
 import { 企业版 } from "../enterprise/switch";
 import { 只算有效, 只算无效 } from "../enterprise/meaningless-dup";
-import { 客户跟进可见条件, 跨客户跟进可见条件 } from "../enterprise/customer-follow-feed";
+import { 客户跟进可见条件, 跨客户跟进可见条件, 跨客户计划可见条件 } from "../enterprise/customer-follow-feed";
 import { 认渠道触点 } from "../enterprise/touchpoint";
 import { 主联系人号码选, 主联系人电话, 客户电话 } from "../enterprise/primary-contact-phone";
 import { 启用渠道条件 } from "../enterprise/channel-main";
@@ -544,7 +543,7 @@ export const TOOLS: Tool[] = [
       // 同事项目上的计划不给（P0-3，P-看-12）：只留没挂项目的、挂在上面这几个看得到的项目上的、本人的（和客户页同一个滤法，lib/enterprise/plan-owner-view.ts）
       // E-925：我是客户负责人（不是系统管理员）时，别人名下不挂项目的计划也不给（市场成员留下的照旧），同客户页
       const 组织 = 只用项目 && c.salesOwnerId === ctx.userId ? await 权限组织() : null;
-      const 藏无项目 = 组织 && !是系统管理员({ id: ctx.userId }, 组织) ? { 例外人: new Set(c.plans.map((p) => p.ownerId).filter((id) => 是市场角色(组织, id))) } : null;
+      const 藏无项目 = 藏无项目of(组织, { id: ctx.userId }, c.salesOwnerId, c.plans.map((p) => p.ownerId));
       c.plans = earliestScheduled(只用项目 ? 滤同事项目计划(c.plans, new Set(项目行.map((p) => p.id)), ctx.userId, 藏无项目).留下 : c.plans, (p) => scheduleOrder(p.plannedAt, p.plannedOn), 1);
       const 项目负责人 = 项目行.length
         ? new Map((await prisma.user.findMany({ where: { id: { in: [...new Set(项目行.map((p) => p.ownerId))] } }, select: { id: true, name: true } })).map((u) => [u.id, u.name]))
@@ -1296,6 +1295,11 @@ export const TOOLS: Tool[] = [
       if (规格.表 === "跟进记录") {
         const 可见跟进 = await 跨客户跟进可见条件(await 读我(ctx.userId));
         if (可见跟进) where = { AND: [where, 可见跟进] };
+      }
+      // 跟进计划同客户页（E-925）：同事项目上的、客户负责人名下别人不挂项目的计划主题不给，计数、分组、取行共用这个 where；不是企业版只用项目 = null 不变
+      if (规格.表 === "跟进计划") {
+        const 可见计划 = await 跨客户计划可见条件(await 读我(ctx.userId));
+        if (可见计划) where = { AND: [where, 可见计划] };
       }
       const 表定义 = 查询表(规格.表, ctx.b);
       /*

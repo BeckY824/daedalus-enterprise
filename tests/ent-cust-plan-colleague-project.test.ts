@@ -29,7 +29,10 @@ import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibil
 import { 规则 } from "@/lib/enterprise/rules";
 import { 在推项目条件 } from "@/lib/project/active";
 import { 客户页沟通两样 } from "@/lib/enterprise/customer-follow-feed";
-import { 滤同事项目计划, 数同事在推项目的计划 } from "@/lib/enterprise/plan-owner-view";
+import { 滤同事项目计划, 数同事在推项目的计划, 藏无项目of } from "@/lib/enterprise/plan-owner-view";
+import { 权限组织 } from "@/lib/enterprise/org";
+import { 跨客户计划可见条件 } from "@/lib/enterprise/customer-follow-feed";
+import { 同事项目计划挡 } from "@/lib/enterprise/plan-project-guard";
 
 
 const 销售A = "cplan_a";
@@ -135,10 +138,97 @@ describe("客户页待办计划：同事项目上的只数条数（P-看-12、P-
     expect(数同事在推项目的计划(隐藏, new Set([B项目]))).toBe(2);
     expect(数同事在推项目的计划(隐藏, new Set<string>())).toBe(1);
   });
-  it("E-925：不传 藏无项目（销售管理 / 总管理 / 系统管理员 / 非客户负责人）：不挂项目的别人计划照给", async () => {
+  it("滤同事项目计划 不传 藏无项目 = 默认不藏无项目的（谁该传由 藏无项目of 定，见下面各角色用例）", async () => {
     const r = await 页({ id: 销管 });
     expect(r.标题们).toContain("B客户层计划");
     expect(r.隐藏数).toBe(0);
+  });
+  describe("藏无项目of：哪些角色触发隐藏（页面 / AI 客户详情 / AI 通用查数 / 服务端挡共用）", () => {
+    const 角色们 = [["销售", 销售A], ["销售管理", 销管], ["系统管理员（总管理）", 总管]] as const;
+    it("系统管理员当客户负责人 → 不藏；服务端放", async () => {
+      const org = await 权限组织();
+      expect(藏无项目of(org, { id: 总管, role: "ADMIN" }, 总管, [销售B, 市场])).toBeNull();
+      await raw.customer.update({ where: { id: 甲 }, data: { salesOwnerId: 总管 } });
+      try {
+        const id = (await raw.followPlan.findFirst({ where: { customerId: 甲, subject: "B客户层计划" } }))!.id;
+        expect(await 同事项目计划挡({ id: 总管, role: "ADMIN" }, id)).toBeNull();
+      } finally { await raw.customer.update({ where: { id: 甲 }, data: { salesOwnerId: 销售A } }); }
+    });
+    it("销售管理当客户负责人 → 下属不挂项目的计划要藏、要挡；市场留下的例外", async () => {
+      const org = await 权限组织();
+      const 藏 = 藏无项目of(org, { id: 销管 }, 销管, [销售B, 市场]);
+      expect(藏).not.toBeNull();
+      expect([...藏!.例外人]).toEqual([市场]);
+      await raw.customer.update({ where: { id: 甲 }, data: { salesOwnerId: 销管 } });
+      try {
+        const 全 = await raw.followPlan.findMany({ where: { customerId: 甲, projectId: null, done: false } });
+        expect(滤同事项目计划(全, new Set(), 销管, 藏).留下.map((p) => p.subject).sort()).toEqual(["市场留下的客户层计划"]);
+        const b = (await raw.followPlan.findFirst({ where: { customerId: 甲, subject: "B客户层计划" } }))!.id;
+        const m = 计划["市场留下的客户层计划"];
+        expect(await 同事项目计划挡({ id: 销管 }, b)).toContain("看不到");
+        expect(await 同事项目计划挡({ id: 销管 }, m)).toBeNull();
+      } finally { await raw.customer.update({ where: { id: 甲 }, data: { salesOwnerId: 销售A } }); }
+    });
+    it("销售管理 / 总管理 / 系统管理员 / 销售 B 不是客户负责人 → 不藏、服务端放", async () => {
+      const org = await 权限组织();
+      for (const [, id] of [...角色们, ["销售B", 销售B]] as const) {
+        if (id === 销售A) continue;
+        expect(藏无项目of(org, { id }, 销售A, [销售B, 市场])).toBeNull();
+      }
+      const b = (await raw.followPlan.findFirst({ where: { customerId: 甲, subject: "B客户层计划" } }))!.id;
+      expect(await 同事项目计划挡({ id: 销管 }, b)).toBeNull();
+      expect(await 同事项目计划挡({ id: 总管, role: "ADMIN" }, b)).toBeNull();
+    });
+    it("项目负责人 B 不是客户负责人 → 不藏；客户负责人 A 对 B 的不挂项目计划藏、对市场留下的不藏", async () => {
+      const org = await 权限组织();
+      expect(藏无项目of(org, { id: 销售B }, 销售A, [销售A])).toBeNull();
+      const 藏 = 藏无项目of(org, { id: 销售A }, 销售A, [销售B, 市场]);
+      expect([...藏!.例外人]).toEqual([市场]);
+      const b = (await raw.followPlan.findFirst({ where: { customerId: 甲, subject: "B客户层计划" } }))!.id;
+      expect(await 同事项目计划挡({ id: 销售A }, b)).toContain("看不到");
+      expect(await 同事项目计划挡({ id: 销售A }, 计划["市场留下的客户层计划"])).toBeNull();
+    });
+    it("渠运留下的 → 例外（市场角色 = marketing_mgr、channel_ops）", async () => {
+      const 渠 = "cplan_chan";
+      await raw.user.create({ data: { id: 渠, email: `${渠}@x.com`, name: 渠, password: "x", role: "SALES" } });
+      await raw.entMember.create({ data: { userId: 渠, bizRole: "channel_ops" } });
+      忘掉企业版范围();
+      const org = await 权限组织();
+      expect([...藏无项目of(org, { id: 销售A }, 销售A, [渠, 销售B])!.例外人]).toEqual([渠]);
+    });
+    it("未知客户负责人 / 组织读不到 → 不藏", async () => {
+      expect(藏无项目of(null, { id: 销售A }, 销售A, [销售B])).toBeNull();
+      expect(藏无项目of(await 权限组织(), { id: 销售A }, null, [销售B])).toBeNull();
+    });
+  });
+  describe("AI 通用查数查「跟进计划」：同客户页口径（跨客户计划可见条件）", () => {
+    const 查 = async (me: { id: string; role?: string }) => {
+      const 条件 = await 以谁的身份(me.id, () => 跨客户计划可见条件(me));
+      const 行 = await raw.followPlan.findMany({ where: { customerId: 甲, ...(条件 ? { AND: [条件] } : {}) } });
+      return 行.map((p) => p.subject);
+    };
+    it("客户负责人 A：查不到同事项目上的、不挂项目的同事计划主题；自己的、市场留下的照给", async () => {
+      const 们 = await 查({ id: 销售A });
+      expect(们).toContain("A项目计划");
+      expect(们).toContain("A客户层计划");
+      expect(们).toContain("市场留下的客户层计划");
+      expect(们).not.toContain("B项目计划");
+      expect(们).not.toContain("B客户层计划");
+    });
+    it("系统管理员照常：全部看得到（不加滤）", async () => {
+      expect(await 以谁的身份(总管, () => 跨客户计划可见条件({ id: 总管, role: "ADMIN" }))).toBeNull();
+      const 们 = await 查({ id: 总管, role: "ADMIN" });
+      expect(们).toEqual(expect.arrayContaining(["B项目计划", "B客户层计划", "A项目计划"]));
+    });
+    it("销售管理不是客户负责人：看得到下属项目的计划、下属不挂项目的计划", async () => {
+      const 们 = await 查({ id: 销管 });
+      expect(们).toEqual(expect.arrayContaining(["B项目计划", "B客户层计划"]));
+    });
+    it("接线：AI 通用查数对「跟进计划」套同一条件", () => {
+      const src = fs.readFileSync(path.resolve(__dirname, "../src/lib/agent/tools.ts"), "utf8");
+      expect(src).toContain('规格.表 === "跟进计划"');
+      expect(src).toContain("跨客户计划可见条件(await 读我(ctx.userId))");
+    });
   });
   it("本人的计划永远留下：B 的计划挂在 B 项目上，B 自己看得到；A 的不受影响", async () => {
     const { 留下, 隐藏数 } = 滤同事项目计划([{ ownerId: 销售B, projectId: B项目 }], new Set<string>(), 销售B);
