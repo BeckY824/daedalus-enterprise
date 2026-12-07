@@ -12,6 +12,7 @@ import { 补计划详情 } from "./plan-rows";
 import { 下一步有效时刻, 下一步墙钟 } from "@/lib/project/next-step-time";
 import { 能改项目下一步时间 } from "@/lib/project/db";
 import { 权限组织 } from "@/lib/enterprise/org";
+import { 是系统管理员 } from "@/lib/enterprise/permissions";
 import { 视图中跳过 } from "@/lib/enterprise/view-as";
 import { 改项目下一步时间 } from "@/app/(app)/projects/actions";
 import { 企业版 } from "@/lib/enterprise/switch";
@@ -83,6 +84,7 @@ export default async function PlansPage({
     项目下一步们(),
     名下事项够不着(me),
   ]);
+  const 我是系统管理员 = 是系统管理员(me, await 权限组织());
 
   // 轻列表按列压紧再给页面（lib/plans-light.ts）：企业版 1.5 万条时页面小一半；压不了的照原样给
   const 紧 = 轻 && 负责人 ? 压轻(轻, 负责人) : null;
@@ -92,6 +94,7 @@ export default async function PlansPage({
   return (
     <PlansView
       meId={me.id}
+      我是系统管理员={我是系统管理员}
       预选客户={预选客户}
       直接新建={sp.new === "1"}
       全员={sp.scope === "all"}

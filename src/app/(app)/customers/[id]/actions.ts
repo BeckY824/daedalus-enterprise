@@ -26,7 +26,7 @@ import { 权限组织 } from "@/lib/enterprise/org";
 import { 无效客户不能记沟通话 } from "@/lib/enterprise/pool-rules";
 import type { 组织 } from "@/lib/enterprise/org-core";
 import { 同事项目计划挡 } from "@/lib/enterprise/plan-project-guard";
-import { 能改这条沟通, 能删沟通, 不能删沟通话, 本人限时改挡, 本人限时适用, 改沟通的顺带, 本人改不能变待办话, 本人改只改内容话, 卡片刚记的能撤, 在卡片撤销里, 卡片撤销过时话, 客户事项挡, 本人勾完成挡 } from "@/lib/enterprise/follow-perm";
+import { 能改这条沟通, 能删沟通, 不能删沟通话, 本人限时改挡, 本人限时适用, 改沟通的顺带, 本人改不能变待办话, 本人改只改内容话, 卡片刚记的能撤, 在卡片撤销里, 卡片撤销过时话, 客户事项挡, 本人勾完成挡, 同事名下事项挡按id } from "@/lib/enterprise/follow-perm";
 import { 记沟通编号 } from "@/lib/project/followup-meta";
 import { 卡点脱离沟通 } from "@/lib/project/blocker";
 import { 在推项目条件 } from "@/lib/project/active";
@@ -145,14 +145,14 @@ const SOURCE_TEXT_MAX = 5000;
 type 带时间的跟进 = { type: string; title: string; content: string; status: string; dueAt: Date | null; dueOn?: string | null; dueHasTime?: boolean | null };
 const 会带待办 = (f: 带时间的跟进) => (f.type === "TASK" || f.type === "REMIND") && Boolean(f.dueAt);
 const 待办标题 = (f: 带时间的跟进) => (f.title || f.content).trim().slice(0, 60) || 类型名(f.type);
-async function 跟着改待办(customerId: string, 旧: 带时间的跟进, 新: 带时间的跟进 | null, db: Prisma.TransactionClient | typeof prisma = prisma) {
+async function 跟着改待办(customerId: string, 负责人id: string, 旧: 带时间的跟进, 新: 带时间的跟进 | null, db: Prisma.TransactionClient | typeof prisma = prisma) {
   if (!会带待办(旧)) return;
   /*
     只动**一条**（第三轮复查）：原来 deleteMany / updateMany，两条同标题同时间的提醒删一条，两条待办都没了，
     人手建的同名同时间待办也被带走。一条跟进只顺带建过一条待办，就只认最早那一条
   */
   const 那条 = await db.task.findFirst({
-    where: { customerId, title: 待办标题(旧), dueAt: 旧.dueAt!, dueOn: 旧.dueOn ?? null, dueHasTime: 旧.dueHasTime ?? null, done: false },
+    where: { customerId, ownerId: 负责人id, title: 待办标题(旧), dueAt: 旧.dueAt!, dueOn: 旧.dueOn ?? null, dueHasTime: 旧.dueHasTime ?? null, done: false },
     orderBy: { createdAt: "asc" },
     select: { id: true },
   });
@@ -431,7 +431,7 @@ export async function saveFollowUp(input: FollowUpInput) {
       /** 改已有的：改了哪几格（留痕写进去；企业版一格没变不留痕，列表上「已修改」认这条痕） */
       let 改了: string[] = [];
       if (input.id) {
-        const 改前 = await tx.followUp.findUnique({ where: { id: input.id }, select: { type: true, method: true, initiator: true, title: true, content: true, status: true, duration: true, occurredAt: true, dueAt: true, dueOn: true, dueHasTime: true, contactId: true, opportunityId: true, participants: true } });
+        const 改前 = await tx.followUp.findUnique({ where: { id: input.id }, select: { ownerId: true, type: true, method: true, initiator: true, title: true, content: true, status: true, duration: true, occurredAt: true, dueAt: true, dueOn: true, dueHasTime: true, contactId: true, opportunityId: true, participants: true } });
         if (!改前) return { ok: false as const, error: "这条跟进已经不在了（可能在别处删了），刷新看看" };
         // 内容改没改按去掉首尾空白比（老记录末尾带空白、只改日期的照存）；任务 / 提醒改成沟通 = 新记了一条沟通，内容没动也判
         const 内容动了 = 改前.content.trim() !== data.content || (不算沟通的类型.includes(改前.type) && !不算沟通的类型.includes(data.type));
@@ -448,7 +448,7 @@ export async function saveFollowUp(input: FollowUpInput) {
         // 二期（P-沟通-16 ③）：改了内容重判「和自己上一条一字不差」（内容没变不查库）；放在记首次有效之前，首次有效才认得到新的重复标记
         if ((改前.content ?? "").trim() !== (data.content ?? "").trim()) await 记重复标记(tx, input.id);
         await 记首次有效(tx, input.id, 改前.content, data.content, now);
-        await 跟着改待办(input.customerId, 改前, data, tx);
+        await 跟着改待办(input.customerId, 改前.ownerId, 改前, data, tx);
         改了 = 沟通改了哪些(改前, data);
         // 改项目沟通 顺带改下一步（低-6）：和这条沟通同一个事务（follow-perm 改沟通时顺带；前端调不到）
         await 改沟通的顺带(input.id)?.(tx);
@@ -585,7 +585,7 @@ export async function deleteFollowUp(id: string, customerId: string) {
     // 企业版（P9）：只记 deletedAt，进回收站；顺带的待办照旧删（回收站恢复时按跟进补回来）
     if (软删开着()) await prisma.followUp.update({ where: { id }, data: { deletedAt: new Date() } });
     else await prisma.followUp.delete({ where: { id } });
-    await 跟着改待办(customerId, 待删, null);
+    await 跟着改待办(customerId, 待删.ownerId, 待删, null);
     await recordAudit({
       user: me, action: "delete", entity: "FollowUp", entityId: id,
       summary: `删除${await 客户名(customerId)}的一条${类型名(待删?.type ?? "")}跟进（${待删 ? dayjs(待删.occurredAt).format("YYYY-MM-DD") : ""}）`,
@@ -647,7 +647,7 @@ export async function saveTask(input: {
 }) {
   try {
     const user = await requireUser();
-    const 挡 = await 事项挡(user, input.customerId, input.id ? "task" : null, input.id);
+    const 挡 = (await 事项挡(user, input.customerId, input.id ? "task" : null, input.id)) ?? (input.id ? await 同事名下事项挡按id(user, "task", input.id) : null);
     if (挡) return { ok: false as const, error: 挡 };
   // 名字只有空格不收（第二轮 r2-data：原来存出一条没有名字的）
   if (!hasVisibleText(input.title)) return { ok: false as const, error: "请填写待办内容" };
@@ -714,7 +714,7 @@ export async function toggleTask(id: string, done: boolean) {
 export async function deleteTask(id: string) {
   try {
     const me = await requireUser();
-    const 挡 = await 事项挡(me, null, "task", id);
+    const 挡 = (await 事项挡(me, null, "task", id)) ?? (await 同事名下事项挡按id(me, "task", id));
     if (挡) return { ok: false as const, error: 挡 };
     const t = await prisma.task.delete({ where: { id } });
     await recordAudit({
@@ -743,7 +743,7 @@ export async function savePlan(input: {
 }) {
   try {
     const user = await requireUser();
-    const 挡 = (await 事项挡(user, input.customerId, input.id ? "plan" : null, input.id)) ?? (input.id ? await 同事项目计划挡(user, input.id) : null);
+    const 挡 = (await 事项挡(user, input.customerId, input.id ? "plan" : null, input.id)) ?? (input.id ? (await 同事名下事项挡按id(user, "plan", input.id)) ?? (await 同事项目计划挡(user, input.id)) : null);
     if (挡) return { ok: false as const, error: 挡 };
   // 名字只有空格不收（第二轮 r2-data：原来存出一条没有名字的）
   if (!hasVisibleText(input.subject)) return { ok: false as const, error: "请填写跟进主题" };
@@ -796,7 +796,7 @@ export async function deletePlan(id: string) {
     const me = await requireUser();
     const p = await prisma.followPlan.findUnique({ where: { id } });
     if (!p) return { ok: false as const, error: "这条计划已经不在了，刷新看看" };
-    const 挡 = (await 事项挡(me, p.customerId)) ?? (await 同事项目计划挡(me, id));
+    const 挡 = (await 事项挡(me, p.customerId)) ?? (await 同事名下事项挡按id(me, "plan", id)) ?? (await 同事项目计划挡(me, id));
     if (挡) return { ok: false as const, error: 挡 };
     await prisma.followPlan.delete({ where: { id } });
     await recordAudit({
@@ -853,7 +853,7 @@ export async function 撤销记一笔(input: { customerId: string; 跟进id: str
       删下一条计划和 deletePlan 同一道挡；计划没有回收站（FollowPlan 不软删，deletePlan 也是真删），照旧删掉
     */
     if (企业版()) {
-      const 挡 = (await 事项挡(user, input.customerId)) ?? (await 同事项目计划挡(user, input.计划id));
+      const 挡 = (await 事项挡(user, input.customerId)) ?? (await 同事名下事项挡按id(user, "plan", input.计划id)) ?? (await 同事项目计划挡(user, input.计划id));
       if (挡) return { ok: false as const, error: 挡 };
     }
     const result = await prisma.$transaction(async (tx) => {

@@ -1,6 +1,6 @@
 /** E-560 第 6 项：客户详情页计划块，别人名下的计划只读、淡显，标出负责人；自己的行为不变；系统管理员照旧能动 */
 import { describe, expect, it } from "vitest";
-import { 标计划归属, 计入待办数的计划 } from "@/lib/enterprise/plan-owner-view";
+import { 标计划归属, 计入待办数的计划, 滤同事项目计划, 待办可操作, 同事项目标签 } from "@/lib/enterprise/plan-owner-view";
 
 const 计划 = (id: string, ownerId: string) => ({ id, subject: `主题${id}`, ownerId });
 const 人 = { 甲: { name: "甲", bizRole: "marketing_mgr" }, 乙: { name: "乙", bizRole: "sales" } };
@@ -29,5 +29,36 @@ describe("标计划归属", () => {
     expect(普通).toHaveLength(3);
     expect(计入待办数的计划(普通).map((p) => p.id)).toEqual(["1"]);
     expect(计入待办数的计划(标计划归属(全, "乙", true, 人)).map((p) => p.id)).toEqual(["1"]);
+  });
+});
+
+describe("E-1005 客户负责人看全、只能动自己的", () => {
+  const 带项目 = (id: string, ownerId: string, projectId: string | null) => ({ id, ownerId, projectId });
+  const 全 = [带项目("1", "乙", null), 带项目("2", "甲", "P甲"), 带项目("3", "甲", "P可见")];
+  it("不是客户负责人：照旧藏掉看不到的同事项目上的计划，只留条数", () => {
+    const r = 滤同事项目计划(全, new Set(["P可见"]), "乙");
+    expect(r.留下.map((p) => p.id)).toEqual(["1", "3"]);
+    expect(r.隐藏数).toBe(1);
+  });
+  it("客户负责人：全部留下、不藏、隐藏数 0（计划页、详情页、AI 查数同一把）", () => {
+    const r = 滤同事项目计划(全, new Set(["P可见"]), "乙", true);
+    expect(r.留下.map((p) => p.id)).toEqual(["1", "2", "3"]);
+    expect(r.隐藏数).toBe(0);
+    expect(r.隐藏).toEqual([]);
+  });
+  it("看不到的同事项目上的计划：内容照显，标签只写「同事在推的项目」，不露项目名和负责人名", () => {
+    const [r] = 标计划归属([带项目("2", "甲", "P甲")], "乙", false, { 甲: 人.甲 }, new Set(["P甲"]));
+    expect(r).toMatchObject({ 他人: true, 可操作: false, 标签: 同事项目标签 });
+    expect(r.标签).not.toContain("甲");
+  });
+  it("看得到的项目上的同事计划：标签照旧「角色 · 某人的计划」", () => {
+    const [r] = 标计划归属([带项目("3", "甲", "P可见")], "乙", false, { 甲: 人.甲 }, new Set(["P甲"]));
+    expect(r.标签).toBe("市场管理 · 甲的计划");
+  });
+  it("待办可操作：本人、系统管理员、不是客户负责人的角色可动；客户负责人动同事的不可", () => {
+    expect(待办可操作("乙", "乙", false, true)).toBe(true);
+    expect(待办可操作("甲", "乙", true, true)).toBe(true);
+    expect(待办可操作("甲", "乙", false, false)).toBe(true);
+    expect(待办可操作("甲", "乙", false, true)).toBe(false);
   });
 });
