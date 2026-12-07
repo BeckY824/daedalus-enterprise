@@ -11,7 +11,6 @@ import {
   SearchOutlined,
   HomeOutlined,
   DashboardOutlined,
-  MessageOutlined,
   ShareAltOutlined,
   TeamOutlined,
   ContactsOutlined,
@@ -867,23 +866,12 @@ export default function AppShell({ user, workspace, 收藏 = [], 项目收藏 = 
             ))}
           </div>
         )}
-        {/* 侧栏底部按设计稿只留三样：AI 任务、设置、账号。
+        {/* 侧栏底部只留设置、账号（「问一句」入口 12-07 用户要求删掉；⌘J 开 AI 面板、⌘K 命令栏的快捷键照旧）。
             原来还挂着一条「⌘K 跳转 / 提问」的说明和一个「待办」铃铛——
             快捷键的说明挪到了首页输入框下面（那儿才是用它的地方），
             逾期待办改由首页第一个信号「逾期跟进 N · 先处理」承担：
             那是一个带数字和去处的信号，比一个只有小红点的铃铛准。 */}
         <div className="rail-foot">
-          {/* AI 面板收着时的入口。原来是正文右边一条 44px 的窄边，笔记本上每张表都被它挤掉最右一列，
-              挪到这里就哪边都不占（见 AiDock 收起时那段）。首页就是对话本身，不用它 */}
-          {ai && !小屏 && !面板开着 && 底下那页 !== "/dashboard" && (
-            带名("ask", "问一句", (
-              <button type="button" className="rail-item rail-ask" onClick={() => 记住面板(true)} aria-label={`打开 AI 面板（${modifier}J）`}>
-                <MessageOutlined />
-                <b>问一句</b>
-                <span className="rail-ask-k"><Shortcut>⌘J</Shortcut></span>
-              </button>
-            ))
-          )}
           <AiMeterBar />
           {/* 检查更新那一行（学 MonoCode 左下角）：常驻，写着当前版本；有新版变蓝、下载有进度、下好了点它重启 */}
           {/* 更新记录在「检查更新」上面（2026-10-04 用户）：一个看「改了什么」，一个管「有没有更新的」。
