@@ -47,7 +47,10 @@ describe("方案 C 守卫", () => {
   it("没有黑底悬停提示：Tooltip 主题浅色、.ant-tooltip-inner / .trunc-tip 浅色磨砂", () => {
     const theme = fs.readFileSync(path.join(根, "lib/theme.ts"), "utf8");
     expect(theme).toMatch(/Tooltip: \{ colorBgSpotlight: palette\.panel/);
-    const 浮 = css.slice(css.indexOf(".ant-tooltip .ant-tooltip-inner,"), css.indexOf(".ant-tooltip .ant-tooltip-inner,") + 400);
+    // antd 6 的浮层体是 .ant-tooltip-container（旧版 -inner）：两个都得是浅色磨砂
+    const 起 = css.indexOf(".ant-tooltip :is(.ant-tooltip-inner, .ant-tooltip-container),");
+    expect(起).toBeGreaterThan(-1);
+    const 浮 = css.slice(起, 起 + 400);
     expect(浮).toMatch(/background: var\(--sc-glass\)/);
     expect(浮).toMatch(/color: var\(--ink\)/);
     const trunc = css.slice(css.indexOf(".trunc-tip {"), css.indexOf(".trunc-tip {") + 500);

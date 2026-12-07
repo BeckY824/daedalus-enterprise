@@ -7500,8 +7500,10 @@ button.proj-miss-chip { cursor: pointer; }
 .sc-compact-row { display: flex; align-items: center; gap: 10px; min-width: 0; min-height: 38px; font-size: var(--fs-note); }
 .sc-compact-row + .sc-compact-row { border-top: 1px solid var(--line-soft); }
 
+/* antd 6 的浮层体叫 .ant-tooltip-container（旧版 -inner）：两个都认；箭头跟着换白 */
+:root:root .ant-tooltip { --antd-arrow-background-color: var(--panel); }
 /* 浅色磨砂浮层：antd Tooltip 兜底 + TruncTip（原黑底 var(--ink)） */
-:root:root .ant-tooltip .ant-tooltip-inner,
+:root:root .ant-tooltip :is(.ant-tooltip-inner, .ant-tooltip-container),
 .trunc-tip {
   background: var(--sc-glass);
   color: var(--ink);
@@ -7553,3 +7555,27 @@ button.proj-miss-chip { cursor: pointer; }
 :root:root .chat-row:is(.on, :hover):not(:has(.chat-row-edit)) .chat-row-b { padding-right: 24px; }
 :root:root .pane-drawer-phone .chat-row-b { padding-right: var(--hit-touch); }
 :root:root .pane-drawer-phone .chat-row-tm { display: none; }
+
+/* ---------- 首页定稿 二、欢迎态（12-07）：手机抽屉选中、欢迎区位置、快捷问胶囊、输入框、指标卡 ---------- */
+/* 手机左抽屉：选中行和桌面一致——白底 + 轻柔影，不要浅蓝底 */
+:root:root .pane-drawer-phone .chat-row.on, :root:root .pane-drawer-phone .chat-row.on:hover { background: var(--panel); box-shadow: var(--sc-edge), var(--sc-bar-shadow); }
+/* 欢迎区（问候 + 快捷问 + 输入框）垂直居中偏上：框尾加第三个 auto 外边距，剩余空隙三等分——上 1 份、下 2 份 */
+:root:root .cli-empty .cli-ck .cli-frame::after { content: ""; flex: none; margin-top: auto; }
+/* 快捷问：白色柔影胶囊 + 前置细线图标，悬停轻抬 */
+:root:root .cli-frame .cli-q { display: inline-flex; align-items: center; gap: var(--s2); border: 0; background: var(--panel); box-shadow: var(--sc-edge), var(--sc-bar-shadow); border-radius: 999px; color: var(--ink); }
+:root:root .cli-frame .cli-q:hover { color: var(--ink); box-shadow: var(--sc-edge), 0 2px 8px rgb(0 0 0 / 0.08); transform: translateY(-1px); }
+:root:root .cli-q-ic { display: inline-flex; color: var(--text-muted); font-size: var(--fs-note); }
+/* 输入框：白底柔影大圆角、无硬边；「+」浅雾灰圆钮；发送空输入浅灰、有内容品牌蓝实心圆；键帽浅雾灰小胶囊 */
+:root:root .cli-frame .cli-input, :root:root .cli-frame .cli-input:hover:not(:focus-within), :root:root .cli-frame .cli-input:focus-within { border: 0; background: var(--panel); box-shadow: var(--sc-edge), var(--sc-bar-shadow); border-radius: var(--r-pop); }
+:root:root .cli-frame .cli-input:focus-within { box-shadow: var(--sc-edge), 0 2px 12px rgb(0 0 0 / 0.09); }
+:root:root .cli-frame .cli-plus { border-radius: 50%; background: var(--sc-mist); color: var(--ink-soft); }
+:root:root .cli-frame .cli-plus:hover:not(:disabled) { background: var(--hover); }
+:root:root .cli-frame .cli-send:disabled { background: var(--sc-mist); color: var(--text-muted); }
+:root:root .cli-frame .cli-hints kbd { background: var(--sc-mist); border: 0; border-radius: 999px; padding: 1px 8px; color: var(--ink-soft); }
+/* 右侧 4 张指标卡：白色模块无描边、卡间靠间距；标题次文字色 + 右上 ›；0 值数字次文字色；说明一行，完整口径在右下 ⓘ */
+.home-kpi-top { position: relative; }
+:root:root:root .home-cards > .home-kpi-card.wmod { border: 0; box-shadow: none; background: var(--shell-card-bg); border-radius: var(--r-pop); }
+:root:root:root .home-cards > .home-kpi-card.wmod:is(:hover, :active) { border: 0; box-shadow: none; background: var(--row-hover); }
+:root:root:root .home-kpi-card.is-zero .home-card-v { color: var(--text-muted); }
+:root:root .home-kpi-note { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding-right: var(--s5); }
+:root:root .home-kpi-info { position: absolute; right: var(--s3); bottom: var(--s3); display: inline-flex; }

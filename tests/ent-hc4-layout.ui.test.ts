@@ -27,12 +27,13 @@ beforeAll(async () => {
     import ConversationList from '@/app/(app)/dashboard/ConversationList';
     import {切换视图Provider} from '@/components/ViewAsContext';
     import {设抽屉} from '@/lib/roster';
+    import {标题去ID} from '@/lib/chat-title';
     const 时 = (天前, 时) => { const d = new Date(); d.setDate(d.getDate() - 天前); d.setHours(时, 12, 0, 0); return d.toISOString(); };
     const 长 = '某某超长贸易进出口有限公司上海分公司'.repeat(3);
     const 行们 = [
       { id: 'c1', title: '今天该跟谁', lastAskedAt: 时(0, 14), 条数: 4 },
       { id: 'c2', title: '今天该跟谁', lastAskedAt: 时(0, 9), 条数: 2 },
-      { id: 'c3', title: '这个月各渠道新增多少', lastAskedAt: 时(1, 20), 条数: 6 },
+      { id: 'c3', title: 标题去ID('查 cmw8nn0xk3a7b9d2e4f6g8h1j 的情况', (片) => (片.startsWith('cmw8nn0x') ? '示例客户甲' : undefined)), lastAskedAt: 时(1, 20), 条数: 6 },
       { id: 'c4', title: '帮我记一条：' + 长, lastAskedAt: 时(5, 10), 条数: 1 },
     ];
     window.__开抽屉 = () => 设抽屉('chat', true);
@@ -150,9 +151,11 @@ it("C13-A（390）：左抽屉 82% 宽，顶上「新建对话」，行 44 高�
       expect(x.m!.op).toBe("1");
       expect(x.m!.r).toBeLessThanOrEqual(抽.r + 0.5);
     }
-    // 当前那条浅蓝底、不加竖条
-    expect(await 样(page, ".pane-drawer-phone .chat-row.on", "background-color")).toBe(await 色(page, "--brand-bg"));
-    expect(await 样(page, ".pane-drawer-phone .chat-row.on", "box-shadow")).toBe("none");
+    // 当前那条：白底 + 轻柔影微抬起（和桌面一致，12-07 首页定稿），不再浅蓝底；仍可和别的行区分（有影、别的行无影）
+    expect(await 样(page, ".pane-drawer-phone .chat-row.on", "background-color")).toBe(await 色(page, "--panel"));
+    expect(await 样(page, ".pane-drawer-phone .chat-row.on", "background-color")).not.toBe(await 色(page, "--brand-bg"));
+    expect(await 样(page, ".pane-drawer-phone .chat-row.on", "box-shadow")).not.toBe("none");
+    expect(await 样(page, ".pane-drawer-phone .chat-row:not(.on)", "box-shadow")).toBe("none");
     // 超长标题一行省略
     const 长行 = page.locator(".pane-drawer-phone .chat-row-n").last();
     expect(await 长行.evaluate((e) => e.scrollWidth > e.clientWidth && getComputedStyle(e).textOverflow === "ellipsis")).toBe(true);
@@ -191,6 +194,27 @@ it("1024（中栏太窄成抽屉）：电脑上那只抽屉照旧 280、行照�
     expect(Math.round((await 盒(page, ".pane-drawer-chat .ant-drawer-content-wrapper")).w)).toBe(280);
     expect((await 盒(page, ".pane-drawer-chat .chat-row")).h).toBeLessThan(40);
     expect(await 样(page, ".pane-drawer-chat .chat-row.on", "background-color")).toBe(await 色(page, "--brand-bg"));
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});
+
+it("对话标题不露数据库 ID（12-07 首页定稿）：列表行与展开态（⋯ 的 aria-label、重命名输入框）里含 cuid 的标题显示客户名", async () => {
+  const { page, errors } = await 开({ 宽: 1366 });
+  try {
+    const 行 = page.locator(".pane-chat .chat-row", { hasText: "示例客户甲" });
+    expect(await 行.count()).toBe(1);
+    const 整列 = await page.locator(".pane-chat").innerText();
+    expect(整列).not.toMatch(/cm[a-z0-9]{8,}/);
+    // 展开态：⋯ 的读屏名 + 重命名输入框里也是客户名，没有 ID
+    const 名 = await 行.locator(".chat-row-m").getAttribute("aria-label");
+    expect(名).toContain("示例客户甲");
+    expect(名).not.toMatch(/cm[a-z0-9]{8,}/);
+    await 行.hover();
+    await 行.locator(".chat-row-m").click();
+    await page.getByRole("menuitem", { name: "重命名" }).click();
+    const 值 = await page.locator(".chat-row-edit input, .chat-row-edit textarea, input.chat-row-edit").first().inputValue();
+    expect(值).toContain("示例客户甲");
+    expect(值).not.toMatch(/cm[a-z0-9]{8,}/);
     expect(errors).toEqual([]);
   } finally { await page.close(); }
 });

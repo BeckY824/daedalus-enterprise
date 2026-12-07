@@ -66,7 +66,7 @@ export default function ComposerPlus({ 宽, 拍照, 在跑, files, setFiles, 摆
           onClick: ({ key }) => 点(key as 加号项),
         }}
       >
-        <button type="button" className="cli-tool" aria-label="更多入口" title={项.map((x) => x.label).join("、")}>
+        <button type="button" className="cli-tool cli-plus" aria-label="更多入口" title={项.map((x) => x.label).join("、")}>
           <PlusOutlined />
         </button>
       </Dropdown>

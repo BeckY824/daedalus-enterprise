@@ -622,7 +622,7 @@ it("C13（390）：全站顶栏下一条对话栏 52 高、钮 44；框铺满、
 });
 
 for (const [宽, 待办] of [[1366, 0], [1366, 2], [1024, 0], [390, 0], [390, 2]] as const) {
-  it(`C5（${宽}${待办 ? "，顶部 2 行待办" : ""}）：还没问时问候、快捷问题、输入框这一组在卡里上下居中——「晚上好」上方的空 = 输入框下方的空（±2）`, async () => {
+  it(`C5（${宽}${待办 ? "，顶部 2 行待办" : ""}）：还没问时问候、快捷问题、输入框这一组在卡里上下居中——「晚上好」上方的空 ≈ 输入框下方的空的一半（居中偏上，±3）`, async () => {
     const { page, errors } = await 开({ 宽, 样: "没问", 待办 });
     try {
       await page.locator(".cli-frame-q .cli-q").first().waitFor();
@@ -635,7 +635,8 @@ for (const [宽, 待办] of [[1366, 0], [1366, 2], [1024, 0], [390, 0], [390, 2]
       const 输 = await 盒(page, ".cli-frame > .cli-composer");
       const 上 = 问候.t - 起 - (待办 ? 16 : 0);
       const 下 = 框.b - 框内.bb - 框内.pb - 输.b;
-      expect(Math.abs(上 - 下), JSON.stringify({ 上, 下 })).toBeLessThanOrEqual(2);
+      // 12-07 首页定稿：居中偏上——剩余空隙三等分，上 1 份、下 2 份（下 = 2 × 上，±3），仍不贴框顶
+      expect(Math.abs(下 - 2 * 上), JSON.stringify({ 上, 下 })).toBeLessThanOrEqual(3);
       // 三条示例和输入框不叠：示例最后一条在输入框上沿之上，中间至少留输入框的上留白
       const 末条 = await 盒(page, ".cli-frame-q .cli-q", true), 框入 = await 盒(page, ".cli-frame .cli-input");
       expect(框入.t - 末条.b, JSON.stringify({ 末条, 框入 })).toBeGreaterThanOrEqual(16);
