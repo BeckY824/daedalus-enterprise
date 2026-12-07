@@ -18,10 +18,10 @@ export type 没还原 = { 类: string; id: string; 原因: string };
 const 类叫法: Record<string, string> = {
   "followUp.customerId": "沟通", "task.customerId": "待办", "followPlan.customerId": "跟进计划", "opportunity.customerId": "老商机", "contract.customerId": "老合同",
   "contactMethod.customerId": "号码", "customerOwnerLog.customerId": "负责人历史", "entBlocker.customerId": "卡点", "unassignedContact.fromCustomerId": "移出的联系人",
-  "customer.referrerCustomerId": "推荐人（别的客户）", "customer.attributionCustomerId": "业绩归属（别的客户）", "contactCustomer.customerId": "联系人挂靠",
+  "customer.referrerCustomerId": "推荐人（别的客户）", "customer.attributionCustomerId": "业绩归属（别的客户）", "contactCustomer.customerId": "联系人关联其他客户",
   "projectCustomer.customerId": "项目关联客户", "entDupeHit.customerId": "撞号记录", "entInvalidProof.customerId": "无效凭证", "entCustomerResearch.customerId": "客户背调",
   "contactMethod.contactId": "号码", "followUp.contactId": "沟通", "attachment.contactId": "名片 / 附件", "project.contactId": "项目主联系人",
-  "entBlocker.contactId": "卡点", "projectContact.contactId": "项目联系人", "contactCustomer.contactId": "联系人挂靠", "entExternalRef.targetId": "同步对照",
+  "entBlocker.contactId": "卡点", "projectContact.contactId": "项目联系人", "contactCustomer.contactId": "联系人关联其他客户", "entExternalRef.targetId": "同步对照",
   position: "职位", gender: "性别", birthday: "生日", hobby: "爱好", address: "地址", remark: "备注", phone: "电话", email: "邮箱", wechat: "微信",
 };
 export const 类叫 = (键: string) => 类叫法[键] ?? 键;

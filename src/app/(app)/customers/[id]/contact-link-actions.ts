@@ -30,7 +30,7 @@ import { 客户显名, 全称或显名, 显名列 } from "@/lib/enterprise/custo
 import { 设默认号 } from "@/lib/enterprise/default-number";
 
 type 结果 = { ok: true } | { ok: false; error: string };
-const 关着 = { ok: false as const, error: "这个版本没有联系人挂靠" };
+const 关着 = { ok: false as const, error: "这个版本没有联系人关联其他客户" };
 const 人不在 = { ok: false as const, error: "这位联系人已经不在了（或你看不到），刷新看看" };
 
 function 规整说明(v: unknown): { ok: true; 值: string | null } | { ok: false; error: string } {
@@ -80,7 +80,7 @@ export async function 挂到客户(contactId: string, customerId: string, note?:
     // 主客户那头也要能改：不然公海客户、下属客户的联系人能借挂靠挪到自己客户名下（11-18 审核 P0-2）
     const 主 = await 能改(me, 人.customerId);
     if (!主.ok) return 主;
-    const 已挂 = { ok: false as const, error: `「${人.name}」已经挂在「${这位.name}」上了` };
+    const 已挂 = { ok: false as const, error: `「${人.name}」已经关联到「${这位.name}」了` };
     const 有 = await 看全部(() => prisma.contactCustomer.findUnique({ where: { contactId_customerId: { contactId, customerId } } }));
     if (有) return 已挂;
     try {
@@ -92,8 +92,8 @@ export async function 挂到客户(contactId: string, customerId: string, note?:
     }
     await recordAudit({
       user: me, action: "update", entity: "Customer", entityId: customerId,
-      summary: `把联系人「${人.name}」（主客户「${全称或显名(人.customer)}」）挂到「${这位.日志名}」${说.值 ? `（${说.值}）` : ""}`,
-      detail: { 联系人: 人.name, 主客户: 全称或显名(人.customer), 挂到: 这位.日志名, 说明: 说.值 ?? "（空）" },
+      summary: `把联系人「${人.name}」（主客户「${全称或显名(人.customer)}」）关联到「${这位.日志名}」${说.值 ? `（${说.值}）` : ""}`,
+      detail: { 联系人: 人.name, 主客户: 全称或显名(人.customer), 关联到: 这位.日志名, 说明: 说.值 ?? "（空）" },
     });
     刷新(customerId, 人.customerId);
     return { ok: true };
@@ -104,10 +104,10 @@ export async function 挂到客户(contactId: string, customerId: string, note?:
 
 /** 取一行挂靠，并确认挂的那位客户我能改 */
 async function 取一行(me: Awaited<ReturnType<typeof requireUser>>, linkId: unknown) {
-  if (typeof linkId !== "string" || !linkId) return { ok: false as const, error: "这条挂靠已经不在了，刷新看看" };
+  if (typeof linkId !== "string" || !linkId) return { ok: false as const, error: "这条关联已经不在了，刷新看看" };
   const 行 = await 看全部(() =>
     prisma.contactCustomer.findUnique({ where: { id: linkId }, include: { contact: { select: { name: true, customerId: true } } } }));
-  if (!行) return { ok: false as const, error: "这条挂靠已经不在了，刷新看看" };
+  if (!行) return { ok: false as const, error: "这条关联已经不在了，刷新看看" };
   const 这位 = await 能改(me, 行.customerId);
   if (!这位.ok) return 这位;
   return { ok: true as const, 行, 客户名: 这位.日志名 };
@@ -145,7 +145,7 @@ export async function 解除挂靠(linkId: string): Promise<结果> {
     await 看全部(() => prisma.contactCustomer.deleteMany({ where: { id: r.行.id } }));
     await recordAudit({
       user: me, action: "update", entity: "Customer", entityId: r.行.customerId,
-      summary: `把联系人「${r.行.contact.name}」从「${r.客户名}」解除挂靠`,
+      summary: `把联系人「${r.行.contact.name}」从「${r.客户名}」解除关联`,
       detail: { 联系人: r.行.contact.name, 说明: r.行.note ?? "（空）" },
     });
     刷新(r.行.customerId, r.行.contact.customerId);
@@ -186,7 +186,7 @@ export async function 换主客户(contactId: string, newCustomerId: string): Pr
       }));
     await recordAudit({
       user: me, action: "update", entity: "Customer", entityId: newCustomerId,
-      summary: `联系人「${人.name}」的主客户从「${原.日志名}」换成「${新.日志名}」（「${原.日志名}」留作挂靠）`,
+      summary: `联系人「${人.name}」的主客户从「${原.日志名}」换成「${新.日志名}」（「${原.日志名}」留作关联）`,
       detail: { 联系人: 人.name, 原主客户: 原.日志名, 新主客户: 新.日志名, 原主客户id: 人.customerId },
     });
     刷新(人.customerId, newCustomerId);

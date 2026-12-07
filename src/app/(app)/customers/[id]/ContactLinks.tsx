@@ -118,11 +118,11 @@ export default function ContactLinks({ customerId, c, 只读, 头, children, 合
           { key: "说明", label: 挂.note ? "改说明" : "加说明" },
           ...(挂.能改 ? [{ key: "改到", label: "改到这位名下" }] : []),
           { type: "divider" as const, key: "d" },
-          { key: "解除", label: "解除挂靠", danger: true },
+          { key: "解除", label: "解除关联", danger: true },
           ...合成项,
         ]
       : [
-          { key: "挂", label: "挂到别的客户" },
+          { key: "挂", label: "关联到别的客户" },
           { key: "换", label: "换主客户" },
           ...主号项,
           ...合成项,
@@ -132,7 +132,7 @@ export default function ContactLinks({ customerId, c, 只读, 头, children, 合
       <Button type="text" size="small" className="rec-contact-menu" icon={<MoreOutlined />} aria-label={`联系人 ${c.name || "—"} 的更多操作`} />
     </Dropdown>
   );
-  const 问 = 做着 === "改到" && 挂 ? `把主客户改成这位？原主客户「${挂.主客户名}」那边仍挂着` : 做着 === "解除" ? "从这位客户上解除？联系人本身不删" : null;
+  const 问 = 做着 === "改到" && 挂 ? `把主客户改成这位？原主客户「${挂.主客户名}」那边仍关联着` : 做着 === "解除" ? "从这位客户上解除？联系人本身不删" : null;
   return (
     <>
       {头?.(更多)}
@@ -146,7 +146,7 @@ export default function ContactLinks({ customerId, c, 只读, 头, children, 合
       )}
       {另挂.length > 0 && (
         <div className="rec-contact-line">
-          <span className="rec-contact-k">也挂在</span>
+          <span className="rec-contact-k">也关联在</span>
           {另挂.map((x, i) => (
             <span key={x.id}>
               {i > 0 && "、"}
@@ -160,7 +160,7 @@ export default function ContactLinks({ customerId, c, 只读, 头, children, 合
           <span className="rec-contact-ask-t">{问}</span>
           <Space size={6}>
             <Button size="small" type="primary" danger={做着 === "解除"} loading={存着}
-              onClick={() => void (做着 === "解除" ? 跑(() => 解除挂靠(挂.linkId), "已解除挂靠") : 跑(() => 换主客户(c.id, customerId), "主客户改好了"))}>
+              onClick={() => void (做着 === "解除" ? 跑(() => 解除挂靠(挂.linkId), "已解除关联") : 跑(() => 换主客户(c.id, customerId), "主客户改好了"))}>
               {做着 === "解除" ? "解除" : "改"}
             </Button>
             <Button size="small" onClick={() => set做着(null)}>取消</Button>
@@ -173,17 +173,17 @@ export default function ContactLinks({ customerId, c, 只读, 头, children, 合
             <>
               <Button type="link" size="small" onClick={() => 开("说明")}>{挂.note ? "改说明" : "加说明"}</Button>
               {挂.能改 && (
-                <InlineConfirm 问={`把主客户改成这位？原主客户「${挂.主客户名}」那边仍挂着`} 是="改" 做={() => 跑(() => 换主客户(c.id, customerId), "主客户改好了")}>
+                <InlineConfirm 问={`把主客户改成这位？原主客户「${挂.主客户名}」那边仍关联着`} 是="改" 做={() => 跑(() => 换主客户(c.id, customerId), "主客户改好了")}>
                   <Button type="link" size="small">改到这位名下</Button>
                 </InlineConfirm>
               )}
-              <InlineConfirm 问="从这位客户上解除？联系人本身不删" 是="解除" 做={() => 跑(() => 解除挂靠(挂.linkId), "已解除挂靠")}>
-                <Button type="link" size="small" danger>解除挂靠</Button>
+              <InlineConfirm 问="从这位客户上解除？联系人本身不删" 是="解除" 做={() => 跑(() => 解除挂靠(挂.linkId), "已解除关联")}>
+                <Button type="link" size="small" danger>解除关联</Button>
               </InlineConfirm>
             </>
           ) : (
             <>
-              <Button type="link" size="small" onClick={() => 开("挂")}>挂到别的客户</Button>
+              <Button type="link" size="small" onClick={() => 开("挂")}>关联到别的客户</Button>
               <Button type="link" size="small" onClick={() => 开("换")}>换主客户</Button>
             </>
           )}
@@ -208,7 +208,7 @@ export default function ContactLinks({ customerId, c, 只读, 头, children, 合
       {(做着 === "挂" || 做着 === "换") && (
         /* 设计语言 D3 · M4-c（D03 / D05）：就地填，格子 32 高、上面带标签；「挂上」一直能点，没挑客户点了再标红说原因 */
         <div className="rec-contact-form rec-contact-pick">
-          <label className="rec-contact-fl is-req" htmlFor={`pick-${c.id}`}>{做着 === "挂" ? "挂到哪位客户" : "新的主客户"}</label>
+          <label className="rec-contact-fl is-req" htmlFor={`pick-${c.id}`}>{做着 === "挂" ? "关联到哪位客户" : "新的主客户"}</label>
           <Select
             id={`pick-${c.id}`}
             showSearch
@@ -219,13 +219,13 @@ export default function ContactLinks({ customerId, c, 只读, 头, children, 合
             onChange={(v) => { set挑中(v); set没挑(false); }}
             filterOption={false}
             loading={搜着}
-            notFoundContent={搜着 ? "搜索中…" : "没搜到（已挂着的不再列出）"}
+            notFoundContent={搜着 ? "搜索中…" : "没搜到（已关联的不再列出）"}
             onSearch={(v) => {
               if (计时.current) clearTimeout(计时.current);
               计时.current = setTimeout(() => 搜(v), 250);
             }}
             options={候选.map((x) => ({ value: x.id, label: x.附注 ? `${x.name}（${x.附注}）` : x.name }))}
-            aria-label={做着 === "挂" ? `挑一位客户，把 ${c.name} 挂上去` : `挑 ${c.name} 的新主客户`}
+            aria-label={做着 === "挂" ? `挑一位客户，把 ${c.name} 关联上去` : `挑 ${c.name} 的新主客户`}
           />
           {没挑 && <div className="rec-contact-err" role="alert">先挑一位客户</div>}
           {做着 === "挂" ? (
@@ -234,7 +234,7 @@ export default function ContactLinks({ customerId, c, 只读, 头, children, 合
               <Input id={`note-${c.id}`} value={说明} maxLength={挂靠说明上限} placeholder="如 采购经理（选填）" onChange={(e) => set说明(e.target.value)} />
             </>
           ) : (
-            <div className="rec-field-empty" style={{ fontSize: "var(--fs-note)" }}>号码跟着去新主客户，这位客户这边改成挂着</div>
+            <div className="rec-field-empty" style={{ fontSize: "var(--fs-note)" }}>号码跟着去新主客户，这位客户这边改成关联</div>
           )}
           <Space size={8}>
             <Button
@@ -243,10 +243,10 @@ export default function ContactLinks({ customerId, c, 只读, 头, children, 合
               loading={存着}
               onClick={() => {
                 if (!挑中) { set没挑(true); return; }
-                void (做着 === "挂" ? 跑(() => 挂到客户(c.id, 挑中, 说明), "挂好了") : 跑(() => 换主客户(c.id, 挑中), "主客户换好了"));
+                void (做着 === "挂" ? 跑(() => 挂到客户(c.id, 挑中, 说明), "关联好了") : 跑(() => 换主客户(c.id, 挑中), "主客户换好了"));
               }}
             >
-              {做着 === "挂" ? "挂上" : "换"}
+              {做着 === "挂" ? "关联" : "换"}
             </Button>
             <Button size="small" onClick={() => { set做着(null); set没挑(false); }}>取消</Button>
           </Space>

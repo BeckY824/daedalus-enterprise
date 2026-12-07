@@ -12,6 +12,8 @@ import { prisma } from "@/lib/prisma";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 忘掉企业版范围, 以谁的身份 } from "@/lib/enterprise/visibility";
 import { 等通知推完 } from "@/lib/enterprise/notify";
+import { 权限组织 } from "@/lib/enterprise/org";
+import { 重复客户处理待办数 } from "@/lib/enterprise/repeat-inquiry-v1-board";
 import {
   记撞号确认, 活跃支重复咨询, 选重复咨询待办, 扫重复咨询待办, 判二次新建, 提二次新建审批, 审二次新建, 扫二次新建超时,
   撞的都点过否, 二次新建挡号码, 沉睡支算名额, 沉睡支算名额key, 客户当前状态, 超时分钟, 提醒间隔分钟,
@@ -112,6 +114,15 @@ describe("活跃支", () => {
     expect(f?.content).toContain("来源：重复咨询");
     expect(f?.content).toContain("渠道：编的渠道");
     expect(f?.content).toContain("原文：想再了解一下");
+    await 等通知推完();
+    // E-905：负责人首条通知写清去哪选、90 分钟默认谁；不出现「挂靠」
+    const 首条 = await prisma.entNotice.findMany({ where: { userId: x.负责人.id, dedupeKey: { startsWith: "repeat-todo:" } } });
+    expect(首条).toHaveLength(1);
+    expect(首条[0].body).toContain("点这条通知");
+    expect(首条[0].body).toContain("重复客户处理");
+    expect(首条[0].body).not.toContain("项目 →");
+    expect(首条[0].body).toContain("直属上级");
+    expect(首条[0].title + 首条[0].body).not.toContain("挂靠");
     const t = await prisma.entRepeatTodo.findFirst({ where: { projectId: x.项目.id } });
     expect([t?.status, t?.ownerId, t!.dueAt.getTime() - T.getTime()]).toEqual(["待选", x.负责人.id, 超时分钟 * 分]);
     expect((await prisma.customer.findUnique({ where: { id: x.客户.id } }))?.salesOwnerId).toBe(x.负责人.id);
@@ -163,7 +174,38 @@ describe("活跃支", () => {
     expect(await prisma.followUp.count({ where: { customerId: x.客户.id } })).toBe(1);
     expect(await prisma.entNotice.count({ where: { userId: x.负责人.id } })).toBe(1);
   });
-  it("30 分钟提醒一次、60 分钟再一次；90 分钟没选把直属上级加为项目组员，标超时默认协同，之后不再动（没有转触发人）", async () => {
+  it("P-挂靠-07 默认协同的人三种说法一致：有直属上级写「直属上级」、只有总管理写「总管理」、两者都没有就去掉「90 分钟内不选…」那句，超时实际加的人和首条通知说的一样", async () => {
+    const 基 = Date.now();
+    const T = new Date(基); // 注入的时钟 = 基准 + 偏移，期望值只跟 T 算，不写死日历日期
+    for (const 情形 of ["直属上级", "总管理", "都没有"] as const) {
+      await resetDb();
+      invalidateSettingsCache();
+      忘掉企业版范围();
+      await setSetting("business", { projectMode: true } as never);
+      const 总 = 情形 === "都没有" ? null : await 人("dir1", "总管", "director");
+      const 销管 = 情形 === "直属上级" ? await 人("mgr1", "销管", "sales_mgr", 总!.id) : null;
+      const 负责人 = await 人("owner1", "负责人", "sales", 销管?.id);
+      const 乙 = await 人("sales2", "乙", "sales", 销管?.id);
+      const 客户 = await prisma.customer.create({ data: { name: "编的客户", phone: "13800138000", salesOwnerId: 负责人.id } });
+      const 项目 = await prisma.project.create({ data: { name: "编的项目", customerId: 客户.id, ownerId: 负责人.id, creatorId: 负责人.id, phase: "线索", node: "线索验证" } });
+      await 跑(() => 活跃支重复咨询({ 我: 乙, customerId: 客户.id, projectId: 项目.id, ownerId: 负责人.id, 渠道: "编的渠道", 联系人: "编的人", 原文: "想再了解一下", 现在: T }));
+      await 等通知推完();
+      const 首条 = (await prisma.entNotice.findMany({ where: { userId: 负责人.id, dedupeKey: { startsWith: "repeat-todo:" } } }))[0];
+      const 超时句 = 首条.body.match(/90 分钟内不选，系统默认把你的(.+?)加为项目组员/);
+      const 期望 = 情形 === "直属上级" ? 销管!.id : 情形 === "总管理" ? 总!.id : null;
+      if (情形 === "都没有") expect(首条.body).not.toContain("90 分钟内不选");
+      else expect(超时句?.[1]).toBe(情形);
+      await 扫重复咨询待办(new Date(T.getTime() + 超时分钟 * 分));
+      const t = await prisma.entRepeatTodo.findFirst();
+      expect([t?.status, t?.memberUserId]).toEqual(["超时默认协同", 期望]);
+      await 等通知推完();
+      const 主条 = await prisma.entNotice.findMany({ where: { userId: 负责人.id, dedupeKey: { startsWith: "repeat-todo-timeout-owner" } } });
+      if (情形 === "都没有") expect(主条).toHaveLength(0);
+      else expect(主条[0].title + 主条[0].body).toContain(`默认把${情形}加为`);
+    }
+  });
+
+  it("P-挂靠-07 30 分钟提醒一次、60 分钟再一次；90 分钟没选把直属上级加为项目组员，标超时默认协同，之后不再动（没有转触发人）", async () => {
     const x = await 现场();
     const T = new Date("2026-12-05T02:00:00Z");
     await 触发(x, T);
@@ -179,6 +221,23 @@ describe("活跃支", () => {
     expect(await 扫重复咨询待办(new Date(T.getTime() + 300 * 分))).toEqual({ 提醒: 0, 超时: 0 });
     expect((await prisma.project.findUnique({ where: { id: x.项目.id } }))?.ownerId).toBe(x.负责人.id);
     await 等通知推完();
+    // 超时通知拆两条：上级收上级文案、负责人收负责人文案，各 1 条，不串
+    const 上条 = await prisma.entNotice.findMany({ where: { userId: x.销管.id, dedupeKey: { startsWith: "repeat-todo-timeout" } } });
+    const 主条 = await prisma.entNotice.findMany({ where: { userId: x.负责人.id, dedupeKey: { startsWith: "repeat-todo-timeout" } } });
+    expect(上条.map((n) => n.dedupeKey)).toEqual([`repeat-todo-timeout:${t!.id}`]);
+    expect(上条[0].title + 上条[0].body).toContain("不用再选");
+    expect(上条[0].body).toContain("项目转让");
+    expect(主条.map((n) => n.dedupeKey)).toEqual([`repeat-todo-timeout-owner:${t!.id}`]);
+    expect(主条[0].body).toContain("你 90 分钟内没选");
+    expect(主条[0].body).toContain("直属上级");
+    expect(主条[0].body).not.toContain("不用再选");
+    // E-905：负责人超时那条写清下次去哪选；三条通知都不出现「挂靠」
+    expect(主条[0].body).toContain("客户页右上角点「重复客户处理」");
+    const 提醒条 = await prisma.entNotice.findMany({ where: { userId: x.负责人.id, dedupeKey: { startsWith: "repeat-todo-remind" } } });
+    expect(提醒条.length).toBeGreaterThan(0);
+    for (const n of 提醒条) expect(n.body).toContain("客户页右上角点「重复客户处理」");
+    for (const n of [...上条, ...主条, ...提醒条]) expect(n.body).not.toContain("项目 →");
+    for (const n of [...上条, ...主条, ...提醒条]) expect(n.title + n.body).not.toContain("挂靠");
   });
 
   it("负责人选「自己继续跟」/「邀请协同」后不再提醒、不再超时；只有负责人本人能选，选过不能再选", async () => {
@@ -291,5 +350,42 @@ describe("沉睡支算名额设置", () => {
     await setSetting(沉睡支算名额key, true);
     invalidateSettingsCache();
     expect(await 沉睡支算名额()).toBe(true);
+  });
+});
+
+describe("客户页页头「重复客户处理」角标的数", () => {
+  it("只数等我动手的：重复咨询待我选 + 二次新建等我审批 + 查看申请等我审批；别人的、已处理的不算；没有待办 = 0", async () => {
+    const x = await 现场();
+    const 数 = async (u: { id: string; name: string }) => { 忘掉企业版范围(); return 重复客户处理待办数({ ...u, role: "SALES" } as never, await 权限组织()); };
+    expect(await 数(x.负责人)).toBe(0);
+    const 基 = Date.now();
+    const 到期 = new Date(基 + 90 * 分);
+    await prisma.entRepeatTodo.create({ data: { ownerId: x.负责人.id, triggerUserId: x.乙.id, customerId: x.客户.id, projectId: x.项目.id, status: "待选", dueAt: 到期 } });
+    await prisma.entRepeatTodo.create({ data: { ownerId: x.负责人.id, triggerUserId: x.乙.id, customerId: x.客户.id, projectId: x.项目.id, status: "自己跟", dueAt: 到期 } });
+    await prisma.entRepeatCreateGate.create({ data: { numberValue: "13800138000", userId: x.乙.id, payload: "{}", prevAt: new Date(基), approverId: x.负责人.id, status: "待审批" } });
+    await prisma.entRepeatCreateGate.create({ data: { numberValue: "13900139000", userId: x.乙.id, payload: "{}", prevAt: new Date(基), approverId: x.负责人.id, status: "已批准", decidedAt: new Date(基) } });
+    await prisma.entDupeHit.create({ data: { userId: x.乙.id, keyType: "手机号", keyValue: "13800138000", customerId: x.客户.id, action: "申请挂靠", status: "待处理", approverId: x.负责人.id } });
+    expect(await 数(x.负责人)).toBe(3);
+    expect(await 数(x.乙)).toBe(0);
+  });
+
+  it("待补建计数：这条线的管理人有数，非管理人 0；已处理的不算", async () => {
+    const x = await 现场();
+    const 基 = Date.now();
+    const 记 = (状态: string, 偏移分: number) => JSON.stringify({ 状态, 类: "到上限", 线: null, 交的时间: new Date(基 - 偏移分 * 分).toISOString() });
+    await prisma.entDupeHit.create({ data: { userId: x.乙.id, keyType: "手机号", keyValue: "13800138000", customerId: x.客户.id, action: "新建", status: "已处理", unbuilt: 记("待补建", 5) } });
+    await prisma.entDupeHit.create({ data: { userId: x.乙.id, keyType: "手机号", keyValue: "13800138001", customerId: x.客户.id, action: "新建", status: "已处理", unbuilt: 记("已关闭", 10) } });
+    const 数 = async (u: { id: string; name: string }) => { 忘掉企业版范围(); return 重复客户处理待办数({ ...u, role: "SALES" } as never, await 权限组织()); };
+    expect(await 数(x.总)).toBe(1);
+    expect(await 数(x.乙)).toBe(0);
+    expect(await 数(x.负责人)).toBe(0);
+  });
+
+  it("只读角色（管理员）返回 null；非企业版（没有权限组织）返回 null", async () => {
+    const x = await 现场();
+    const 管 = await 人("adm1", "只读管", "admin");
+    忘掉企业版范围();
+    expect(await 重复客户处理待办数({ ...管, role: "SALES" } as never, await 权限组织())).toBeNull();
+    expect(await 重复客户处理待办数({ ...x.总, role: "SALES" } as never, null)).toBeNull();
   });
 });
