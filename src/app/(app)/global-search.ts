@@ -8,6 +8,8 @@ import { 号码脱敏器, 公海脱敏, 公海名打码, 在公海的客户们 }
 import { 读市场身份, 市场进不了详情的 } from "@/lib/enterprise/market-view-db";
 import { 项目链接们 } from "@/lib/project/customer-detail-direct";
 import { 客户显名, 显名列 } from "@/lib/enterprise/customer-title";
+import { 权限组织 } from "@/lib/enterprise/org";
+import { 公海别线的 } from "@/lib/enterprise/pool-line-guard";
 import { 看已删 } from "@/lib/enterprise/soft-delete-core";
 import { 并入去向们, 并入后去处 } from "@/lib/enterprise/customer-merge";
 import type { Prisma } from "@/generated/prisma";
@@ -53,12 +55,13 @@ export async function 全局搜索(关键词: string): Promise<全局搜索结�
       orderBy: [{ updatedAt: "desc" }, { id: "desc" }],
       // 市场角色多取几条：已分给圈外的人的那几条下面要去掉（点进去是 404）
       take: 市场 ? 每组上限 * 4 : 每组上限,
-      select: { id: true, name: true, phase: true, node: true, customer: { select: 显名列 } },
+      select: { id: true, name: true, phase: true, node: true, pooledAt: true, customer: { select: 显名列 } },
     }),
     prisma.contact.findMany({
       where: { AND: 联系人条件 },
       orderBy: [{ isPrimary: "desc" }, { updatedAt: "desc" }, { id: "desc" }],
-      take: 每组上限,
+      // 别线公海客户的联系人行下面要整条去掉（P-公海-21），多取几条
+      take: 每组上限 * 4,
       select: { id: true, name: true, position: true, phone: true, customerId: true, customer: { select: 显名列 } },
     }),
   ]);
@@ -78,18 +81,26 @@ export async function 全局搜索(关键词: string): Promise<全局搜索结�
     ...客户们.map((c) => c.id),
     ...能开项目.flatMap((p) => (p.customer ? [p.customer.id] : [])),
   ]);
+  // 别线的公海客户（P-公海-21 / E-881）：客户行、项目行只给名字；联系人行（名、职位、号码）整条不出；本线、说不清线（X-189 待问，先照旧）、自己名下照旧
+  const 别 = await 公海别线的(prisma, me, await 权限组织(), {
+    客户: [...联系人们.map((c) => c.customerId), ...客户们.map((c) => c.id), ...能开项目.flatMap((p) => (p.customer ? [p.customer.id] : []))].filter((id) => 公海客户.has(id)),
+    项目: 能开项目.filter((p) => p.pooledAt).map((p) => p.id),
+  });
+  const 别线客户 = new Set(别.客户.map((c) => c.id));
+  const 别线项目 = new Set(别.项目.map((p) => p.id));
+  const 项目别线 = (p: (typeof 能开项目)[number]) => 别线项目.has(p.id) || (!!p.customer && 别线客户.has(p.customer.id));
   const 客名 = (c: Parameters<typeof 客户显名>[0], id: string) => 公海名打码(客户显名(c), 公海客户.has(id));
   return {
     // 全称选填（11-19）：名字空着的客户给显名（简称 → 全称 → 客户编号），结果里不出空白行
-    客户: [...客户们.map((c) => ({ id: c.id, name: 客名(c, c.id), 附注: 拼(c.school), 去: `/customers/${c.id}` })), ...并入的].slice(0, 每组上限),
+    客户: [...客户们.map((c) => ({ id: c.id, name: 客名(c, c.id), 附注: 别线客户.has(c.id) ? null : 拼(c.school), 去: `/customers/${c.id}` })), ...并入的].slice(0, 每组上限),
     项目: 能开项目.map((p) => ({
       id: p.id,
       name: 公海名打码(p.name, !!p.customer && 公海客户.has(p.customer.id)),
-      附注: 拼(p.customer ? 客名(p.customer, p.customer.id) : null, p.phase, p.node),
+      附注: 项目别线(p) ? 拼(p.customer ? 客名(p.customer, p.customer.id) : null) : 拼(p.customer ? 客名(p.customer, p.customer.id) : null, p.phase, p.node),
       去: 链.get(p.id) ?? `/projects/${p.id}`,
     })),
     // 联系人没有自己的详情页，点了去所属客户。联系人自己的姓名不打
-    联系人: 联系人们.map((c) => ({ id: c.id, name: c.name, 附注: 拼(c.customer ? 客名(c.customer, c.customerId) : null, c.position, 公海脱敏(号, 公海客户.has(c.customerId))(c.phone)), 去: `/customers/${c.customerId}` })),
+    联系人: 联系人们.filter((c) => !别线客户.has(c.customerId)).slice(0, 每组上限).map((c) => ({ id: c.id, name: c.name, 附注: 拼(c.customer ? 客名(c.customer, c.customerId) : null, c.position, 公海脱敏(号, 公海客户.has(c.customerId))(c.phone)), 去: `/customers/${c.customerId}` })),
   };
 }
 
