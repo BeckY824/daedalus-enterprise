@@ -23,7 +23,7 @@ export const 放回留痕标识 = `"字段":"${放回留痕字段}"`;
 
 export type 放回对象 = { 类: "Customer" | "Project"; id: string; 客户id: string; 原负责人: string | null; 名?: string | null };
 
-const 挂靠改动摘要 = /解除挂靠|的主客户从/;
+const 挂靠改动摘要 = /解除挂靠|解除关联|的主客户从/; // 旧日志写「解除挂靠」，新日志写「解除关联」，两种都认
 
 /**
  * 一次取齐（批量放回不按客户逐个查）：这批客户的联系人、窗口内相关人的 Contact 日志和 Customer 挂靠日志各一条查询。

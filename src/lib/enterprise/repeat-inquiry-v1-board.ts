@@ -1,5 +1,5 @@
 /**
- * 重复咨询 v1 待办 / 审批栏的读取（E-850）：「项目 → 挂靠申请」页上两张卡的数据。
+ * 重复咨询 v1 待办 / 审批栏的读取（E-850）：「重复客户处理」页上两张卡的数据。
  * - 二选一待办：给我的、没选的活跃支待办（自己继续跟 / 邀请项目组员协同）
  * - 二次新建审批：当前审批人是我、待审批的（批准 / 拒绝）
  * 邀请协同的候选 = 有业务角色的在职同事（不含我；触发人也在、排第一：E-849「把录入的市场成员拉进这条项目」），只给 id 和名字。
@@ -10,6 +10,10 @@ import { 分段查 } from "@/lib/sql-chunk";
 import { 企业版 } from "./switch";
 import { 读组织 } from "./org";
 import { 通知里的客户名 } from "./notice-mask";
+import { 待我审批的挂靠数 } from "./attach-approval";
+import { 待补建数 } from "./repeat-unbuilt";
+import { 只读角色, type 谁 } from "./permissions";
+import type { 组织 } from "./org-core";
 
 export type 重复咨询待办行 = { id: string; 项目id: string; 客户名: string; 项目名: string; 收到时间: Date; 到期时间: Date; 触发人: string };
 export type 二次新建审批行 = { id: string; 申请人: string; 号码: string; 上次新建: Date; 提交时间: Date; 转来的: boolean };
@@ -46,4 +50,20 @@ export async function 读重复咨询栏(me: { id: string }): Promise<重复咨�
     候选,
     待审: 审们.map((g) => ({ id: g.id, 申请人: 名.get(g.userId) ?? "", 号码: g.numberValue, 上次新建: g.prevAt, 提交时间: g.createdAt, 转来的: !!g.escalatedAt })),
   };
+}
+
+/**
+ * 客户页页头「重复客户处理」按钮的数：只数 /projects/attach 页上等我动手的几类（count，不拉整表；可见范围判定同那一页的取数）——
+ * 重复咨询待我选、重复咨询二次新建等我审批、等我审批的查看申请、待补建（只有这条线的管理人才有这一栏）。
+ * 「我申请过的」「我交的」是结果，不算。不是企业版 / 只读管理员（那一页 404）= null；没有待办 = 0
+ */
+export async function 重复客户处理待办数(me: 谁, org: 组织 | null): Promise<number | null> {
+  if (!org || 只读角色(me, org)) return null; // org 非空 = 企业版（权限组织 只在企业版给）
+  const [待选, 待审, 查看申请, 补建] = await Promise.all([
+    prisma.entRepeatTodo.count({ where: { ownerId: me.id, status: "待选" } }),
+    prisma.entRepeatCreateGate.count({ where: { approverId: me.id, status: "待审批" } }),
+    待我审批的挂靠数(me),
+    待补建数(me, org),
+  ]);
+  return 待选 + 待审 + 查看申请 + 补建;
 }
