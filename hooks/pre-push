@@ -18,7 +18,7 @@
 #   功能分支还会提示：这次在 src/ 里删掉或改掉的中文文案，e2e 里还在用（hooks/e2e-copy-check.mjs，约 0.5 秒；
 #     本机不跑 E2E，以前要到 CI 才红）。只提示、不拦。
 #
-#   同副本已有 vitest / 另一个 pre-push 在跑会被拦（busy-check.sh）；确认是误判时 BUSY_CHECK_SKIP=1 git push … 放行。
+#   同副本已有 vitest / 另一个 pre-push 在跑会被拦（busy-check.sh）；确认是误判时 BUSY_CHECK_SKIP=1 git push … 放行（只在单条命令前临时加，不要 export，否则后面每次推送都绕过检查）。
 #
 # 启用：git config core.hooksPath hooks
 set -e

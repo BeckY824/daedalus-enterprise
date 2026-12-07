@@ -41,6 +41,11 @@ describe("pre-push 开头查同副本在跑", () => {
     expect(跑("4011 sh hooks/pre-push origin url\n", "4011 /work/copy-b\n").status).toBe(0);
     expect(跑("4012 sh hooks/pre-push origin url\n", "").status).toBe(0);
   });
+  it("只是编辑 / 搜索 hooks/pre-push 的进程不算在跑", () => {
+    expect(跑(`4020 vim ${副本}/hooks/pre-push\n4021 grep -r x ${副本}/hooks/pre-push\n4022 vim hooks/pre-push\n`, `4022 ${副本}\n`).status).toBe(0);
+    expect(跑(`4023 bash -e ${副本}/hooks/pre-push origin url\n`).status).toBe(1);
+    expect(跑(`4024 ${副本}/hooks/pre-push origin url\n`).status).toBe(1);
+  });
   it("BUSY_CHECK_SKIP=1 放行；pre-push 顶部注释写了它", () => {
     expect(跑(`4013 sh ${副本}/hooks/pre-push origin url\n`, undefined, { BUSY_CHECK_SKIP: "1" }).status).toBe(0);
     expect(readFileSync("hooks/pre-push", "utf8")).toContain("BUSY_CHECK_SKIP=1");
