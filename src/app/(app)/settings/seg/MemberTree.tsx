@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Alert, Button, Drawer, Grid, Select, Table, Tag } from "antd";
 import type { ColumnsType } from "antd/es/table";
 import { useDirtyMark } from "@/lib/settings-dirty";
@@ -43,6 +43,8 @@ export default function MemberTree({
   const [管理开, set管理开] = useState(false);
   const [勾, set勾] = useState<string[]>([]);
   const [开着, set开着] = useState<string | null>(null);
+  /** 抽屉里「放弃」流程的入口：右上角 X / Esc 也走它（有未存改动先问） */
+  const 放弃Ref = useRef<(() => void) | null>(null);
 
   const 组织人 = new Map(组织.成员.map((m) => [m.id, m]));
   const 姓名 = new Map(组织.成员.map((m) => [m.id, m.name]));
@@ -81,6 +83,8 @@ export default function MemberTree({
       是: "确定改",
       做: async () => {
         const 败: string[] = [];
+        const 自己: string[] = [];
+        const 提示们: string[] = [];
         let 成 = 0;
         for (const m of 们) {
           const 改 = 算(m);
@@ -88,10 +92,17 @@ export default function MemberTree({
           if (!改得({ id: m.id } as Row)) { 败.push(`${m.name}：没有权限改他`); continue; }
           try {
             const r = await 设成员(m.id, 改);
-            if (r.ok) 成 += 1; else 败.push(`${m.name}：${r.要确认 ?? r.error}`);
+            if (r.ok) { 成 += 1; if (r.提示) 提示们.push(r.提示); }
+            else if (r.要确认) 自己.push(m.name);
+            else 败.push(`${m.name}：${r.error}`);
           } catch (出错) { 败.push(`${m.name}：${动作出错话(出错, "没改成，请稍后再试")}`); }
         }
-        if (败.length) 就地.warning(`改了 ${成} 人；没改成：${败.join("；")}`); else 就地.success(`已改 ${成} 人`);
+        const 话们 = [
+          败.length ? `没改成：${败.join("；")}` : "",
+          自己.length ? `${自己.join("、")}：改自己的请在抽屉里改` : "",
+          ...提示们,
+        ].filter(Boolean);
+        if (话们.length) 就地.warning(`改了 ${成} 人；${话们.join("；")}`); else 就地.success(`已改 ${成} 人`);
         set勾([]);
         刷新("成员-批量");
         return { ok: true };
@@ -120,11 +131,11 @@ export default function MemberTree({
         {手机 && (
           <div className="member-tree-sel">
             <Select data-set-id="member.tree_sel" aria-label="按部门筛选" value={选中} onChange={选}
-              options={[{ value: "", label: `全部（${组织.成员.length}）` }, ...组织.部门.length ? 树.map(({ d, 层 }) => ({ value: d.id, label: `${"　".repeat(层 - 1)}${d.name}（${人数.get(d.id) ?? 0}）` })) : [], { value: "__无", label: `未分部门（${未分数}）` }]} />
+              options={[{ value: "", label: `全部（${users.length}）` }, ...组织.部门.length ? 树.map(({ d, 层 }) => ({ value: d.id, label: `${"　".repeat(层 - 1)}${d.name}（${人数.get(d.id) ?? 0}）` })) : [], { value: "__无", label: `未分部门（${未分数}）` }]} />
             <Button data-set-id="member.tree_manage" size="small" onClick={() => set管理开((x) => !x)}>{管理开 ? "收起部门管理" : "部门管理"}</Button>
           </div>
         )}
-        {(!手机 || 管理开) && <DeptTree ctx={ctx} 选中={选中} 选={选} 人数={人数} 全部数={组织.成员.length} 未分数={未分数} />}
+        {(!手机 || 管理开) && <DeptTree ctx={ctx} 选中={选中} 选={选} 人数={人数} 全部数={users.length} 未分数={未分数} />}
       </div>
       <div className="member-main">
         <Table<Row> data-set-id="member.table" rowKey="id" className="member-table member-table-one" size="middle" tableLayout="fixed" pagination={false}
@@ -158,10 +169,10 @@ export default function MemberTree({
           </div>
         )}
       </div>
-      <Drawer open={!!开的行} onClose={() => set开着(null)} title={开的行 ? `成员 · ${开的行.name}` : ""} destroyOnHidden mask={{ closable: false }}
+      <Drawer open={!!开的行} onClose={() => (放弃Ref.current ? 放弃Ref.current() : set开着(null))} title={开的行 ? `成员 · ${开的行.name}` : ""} destroyOnHidden mask={{ closable: false }}
         rootClassName="member-drawer" styles={{ wrapper: { width: 手机 ? "100vw" : 420 } }}>
         {开的行 && (
-          <MemberDrawer key={开的行.id} 行={开的行} 组织人={开的组织} ctx={ctx} 组织={组织} 能动={改得(开的行)} 关={() => set开着(null)}
+          <MemberDrawer key={开的行.id} 行={开的行} 组织人={开的组织} ctx={ctx} 组织={组织} 能动={改得(开的行)} 关={() => set开着(null)} 登记放弃={(f) => { 放弃Ref.current = f; }}
             旗们={旗们} 编辑账号={编辑账号} 能停={能停(开的行)} 停用={停用} 恢复={恢复} 清点中={清点中} 恢复中={恢复中} />
         )}
       </Drawer>
@@ -169,8 +180,8 @@ export default function MemberTree({
   );
 }
 
-function MemberDrawer({ 行, 组织人, ctx, 组织, 能动, 关, 旗们, 编辑账号, 能停, 停用, 恢复, 清点中, 恢复中 }: {
-  行: Row; 组织人?: 组织成员; ctx: OrgCtx; 组织: 组织架构; 能动: boolean; 关: () => void;
+function MemberDrawer({ 行, 组织人, ctx, 组织, 能动, 关, 登记放弃, 旗们, 编辑账号, 能停, 停用, 恢复, 清点中, 恢复中 }: {
+  行: Row; 组织人?: 组织成员; ctx: OrgCtx; 组织: 组织架构; 能动: boolean; 关: () => void; 登记放弃: (f: (() => void) | null) => void;
   旗们: (r: Row) => ReactNode; 编辑账号?: (r: Row) => void; 能停: boolean; 停用: (r: Row) => void; 恢复: (r: Row) => void; 清点中: string | null; 恢复中: string | null;
 }) {
   const { 是老板, 问后果, 就地, 刷新, 部门选项, 名 } = ctx;
@@ -217,7 +228,7 @@ function MemberDrawer({ 行, 组织人, ctx, 组织, 能动, 关, 旗们, 编辑
       if (变了.line) 改.line = 草.line;
       if (变了.managerId) 改.managerId = 草.managerId;
       if (变了.dottedManagerId) 改.dottedManagerId = 草.dottedManagerId;
-      const r = Object.keys(改).length ? await 设成员(行.id, 改) : ({ ok: true } as const);
+      const r = Object.keys(改).length ? await 设成员(行.id, 改) : ({ ok: true } as { ok: true; 提示?: string });
       if (!r.ok && r.要确认) {
         void 问后果({
           题: "你将不再是系统管理员",
@@ -228,7 +239,8 @@ function MemberDrawer({ 行, 组织人, ctx, 组织, 能动, 关, 旗们, 编辑
             if (!again.ok) return again;
             const 话 = await 收尾();
             刷新(`成员-${行.id}`);
-            if (话) { 就地.warning(话); } else 就地.success(`已保存「${行.name}」`);
+            const 全 = [again.提示, 话].filter(Boolean).join("；");
+            if (全) 就地.warning(全); else 就地.success(`已保存「${行.name}」`);
             关();
             return again;
           },
@@ -238,8 +250,9 @@ function MemberDrawer({ 行, 组织人, ctx, 组织, 能动, 关, 旗们, 编辑
       if (!r.ok) { set错(r.error); return; }
       const 话 = await 收尾();
       刷新(`成员-${行.id}`);
+      if (r.提示) 就地.warning(r.提示);
       if (话) { set错(话); return; }
-      就地.success(`已保存「${行.name}」`);
+      if (!r.提示) 就地.success(`已保存「${行.name}」`);
       关();
     } catch (出错) {
       set错(动作出错话(出错, "没改成，请稍后再试"));
@@ -251,6 +264,8 @@ function MemberDrawer({ 行, 组织人, ctx, 组织, 能动, 关, 旗们, 编辑
     if (!几项) return 关();
     void 问后果({ 题: "放弃没保存的改动", 后果: [{ 标: "未保存", 级: "警", 话: `「${行.name}」有 ${几项} 项改动还没保存` }], 是: "放弃改动", 危: true, 做: async () => { 关(); return { ok: true }; } });
   };
+
+  useEffect(() => { 登记放弃(放弃); return () => 登记放弃(null); });
 
   return (
     <div className="member-drawer-body" data-testid="member-drawer">

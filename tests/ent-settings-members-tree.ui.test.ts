@@ -44,7 +44,7 @@ describe("成员与部门：树 + 一张表", () => {
     try {
       expect(await page.locator(".member-table").count()).toBe(1);
       expect(await 行数(page)).toBe(5);
-      expect(await page.locator("[data-testid=org-depts]").innerText()).toMatch(/全部\s*4/);
+      expect(await page.locator("[data-testid=org-depts]").innerText()).toMatch(/全部\s*5/);
       await page.locator(".member-tree-item", { hasText: "外贸" }).first().click();
       expect(await 行数(page)).toBe(1);
       await page.locator(".member-tree-item", { hasText: "未分部门" }).click();
@@ -66,6 +66,39 @@ describe("成员抽屉", () => {
       await page.locator('[data-set-id="member.drawer.save"]').click();
       await page.getByTestId("member-drawer").waitFor({ state: "detached" });
       expect(await 设成员调用(page)).toEqual([["设成员", ["u1", { deptId: "d3" }]]]);
+      expect(errors).toEqual([]);
+    } finally { await page.close(); }
+  });
+
+  it("服务端回 提示：抽屉收起，用 warning 显示那句提示", async () => {
+    const { page, errors } = await 开();
+    try {
+      await page.evaluate(() => { (window as unknown as { __act: (n: string) => unknown }).__act = (n) => (n === "设成员" ? { ok: true, 提示: "销售甲 不再是系统管理员，只管内贸线" } : { ok: true }); });
+      await page.locator(".member-table tr.ant-table-row", { hasText: "销售甲" }).locator("td").nth(2).click();
+      await 选项(page, "org.member.dept", "外贸一组");
+      await page.locator('[data-set-id="member.drawer.save"]').click();
+      await page.getByTestId("member-drawer").waitFor({ state: "detached" });
+      expect(await page.locator(".ant-alert-warning").innerText()).toContain("不再是系统管理员，只管内贸线");
+      expect(await page.locator("body").innerText()).not.toContain("已保存「销售甲」");
+      expect(errors).toEqual([]);
+    } finally { await page.close(); }
+  });
+
+  it("有未存改动时右上角 X 和 Esc 先问放弃；没改动直接关", async () => {
+    const { page, errors } = await 开();
+    try {
+      await page.locator(".member-table tr.ant-table-row", { hasText: "销售乙" }).locator("td").nth(2).click();
+      await page.getByTestId("member-drawer").waitFor();
+      await page.keyboard.press("Escape");
+      await page.getByTestId("member-drawer").waitFor({ state: "detached" });
+      await page.locator(".member-table tr.ant-table-row", { hasText: "销售乙" }).locator("td").nth(2).click();
+      await 选项(page, "org.member.dept", "内贸");
+      await page.locator(".member-drawer .ant-drawer-close").click();
+      await page.getByRole("button", { name: "放弃改动" }).waitFor();
+      expect(await page.getByTestId("member-drawer").count()).toBe(1);
+      await page.getByRole("button", { name: "放弃改动" }).click();
+      await page.getByTestId("member-drawer").waitFor({ state: "detached" });
+      expect(await 设成员调用(page)).toEqual([]);
       expect(errors).toEqual([]);
     } finally { await page.close(); }
   });
@@ -98,6 +131,23 @@ describe("批量条", () => {
       await page.waitForFunction(() => ((window as unknown as { __calls?: unknown[] }).__calls ?? []).length >= 2);
       expect((await 设成员调用(page)).map(([, a]) => (a as unknown[])[0])).toEqual(["u1", "u2"]);
       expect(await page.locator("body").innerText()).toContain("销售乙：这个部门满员了");
+      expect(errors).toEqual([]);
+    } finally { await page.close(); }
+  });
+});
+
+describe("批量里改到自己", () => {
+  it("服务端要确认的单独写「改自己的请在抽屉里改」，不混进没改成", async () => {
+    const { page, errors } = await 开();
+    try {
+      await page.evaluate(() => { (window as unknown as { __act: (n: string, id: string) => unknown }).__act = (n, id) => (n === "设成员" && id === "boss" ? { ok: false, error: "要你确认一下", 要确认: "改完你将不再是系统管理员" } : { ok: true }); });
+      for (const 名 of ["老板", "销售甲"]) await page.locator(".member-table tr.ant-table-row", { hasText: 名 }).locator("input[type=checkbox]").check();
+      await 选项(page, "member.batch.dept", "外贸一组");
+      await page.getByRole("button", { name: "确定改" }).click();
+      await page.waitForFunction(() => ((window as unknown as { __calls?: unknown[] }).__calls ?? []).length >= 2);
+      const t = await page.locator(".ant-alert-warning").innerText();
+      expect(t).toContain("老板：改自己的请在抽屉里改");
+      expect(t).not.toContain("没改成");
       expect(errors).toEqual([]);
     } finally { await page.close(); }
   });

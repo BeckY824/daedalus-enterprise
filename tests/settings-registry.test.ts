@@ -121,6 +121,15 @@ describe("设置项注册表 守门", () => {
     expect(搜设置("放假", new Set(["profile"])).length).toBe(0);
   });
 
+  it("⑥b 成员与部门段的部门 / 成员 / 批量 / 抽屉 / 树项都是企业版专属：非企业版搜不到", () => {
+    const 们 = 设置项们.filter((x) => /^(org\.dept\.|org\.member\.|member\.batch\.|member\.drawer\.|member\.tree_)/.test(x.id));
+    expect(们.length).toBeGreaterThan(10);
+    for (const x of 们) expect(x.企业版专属, x.id).toBe(true);
+    for (const w of ["批量", "部门名字", "虚线", "关闭抽屉", "按部门筛选"]) {
+      expect(搜设置(w, 系统管理员段, { 企业版: false }).some((h) => /^(org\.dept\.|org\.member\.|member\.batch\.|member\.drawer\.|member\.tree_)/.test(h.项.id)), w).toBe(false);
+    }
+  });
+
   it("⑥ 团队版过滤企业版专属项；只读管理员的写入口标只能看", () => {
     for (const w of ["录音", "飞书", "教练点评", "放假"]) {
       const 团 = 搜设置(w, 系统管理员段, { 企业版: false });

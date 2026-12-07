@@ -14,7 +14,7 @@ import type { OrgCtx } from "./org-shared";
 export default function DeptTree({ ctx, 选中, 选, 人数, 全部数, 未分数 }: {
   ctx: OrgCtx; 选中: string; 选: (键: string) => void; 人数: ReadonlyMap<string, number>; 全部数: number; 未分数: number;
 }) {
-  const { 能改, 忙, 跑, 树 } = ctx;
+  const { 能改, 忙, 跑, 树, 只看 } = ctx;
   const [新名, set新名] = useState("");
   const [编, set编] = useState<{ 建在?: string; 改?: string; 名: string; 上级: string | null } | null>(null);
   const [已提醒, set已提醒] = useState(false);
@@ -34,7 +34,8 @@ export default function DeptTree({ ctx, 选中, 选, 人数, 全部数, 未分�
 
   return (
         <div className="team-dept-tree member-tree" data-testid="org-depts">
-          <button type="button" className={`member-tree-item${选中 === "" ? " is-on" : ""}`} aria-pressed={选中 === ""} onClick={() => 选("")}>
+          <p className="muted member-tree-note" data-testid="dept-tree-note">部门最多 {部门最多层数} 层。{只看}</p>
+          <button type="button" className={`member-tree-item${选中 === "" ? " is-on" : ""}`} aria-pressed={选中 === ""} title="含已停用的成员" onClick={() => 选("")}>
             <span className="team-dept-text">全部</span><span className="member-tree-n">{全部数}</span>
           </button>
           {树.length === 0 && <p className="muted">还没有部门。</p>}
