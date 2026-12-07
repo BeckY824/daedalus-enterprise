@@ -64,7 +64,7 @@ import { 离职放进公海 } from "@/lib/offboard-move";
 import { 暂不分配提示 } from "@/lib/project/after-create-assign";
 import { 收回提醒尾, 旧收回提醒尾 } from "@/lib/project/db";
 import { 撞号提醒尾 } from "@/lib/enterprise/contact-format";
-import { 不能改客户事项话, 没业务角色话 } from "@/lib/enterprise/follow-perm";
+import { 不能改客户事项话, 没业务角色话, 只能动自己的话 } from "@/lib/enterprise/follow-perm";
 import { 只读角色话 } from "@/lib/enterprise/permissions";
 import { 销售初判, 市场复核 } from "@/lib/project/lead-verify";
 import { 放进公海, 领取, 撤销公海, 分配公海 } from "@/app/(app)/customers/pool-actions";
@@ -305,14 +305,17 @@ describe("决定一 3：本人勾完成", () => {
     expect((await 计划of(别人的计划)).done).toBe(false);
   });
 
-  it("新负责人看得到、也能勾", async () => {
+  // E-1005（Even 12-07 定案）：客户负责人看得到客户名下全部待办 / 计划，只能动自己名下的；市场留下的活仍归市场（P-转-10），新负责人只能看
+  it("新负责人看得到，但市场留下的不能勾（E-1005）", async () => {
     const { t, pl } = await 交出();
     const 看 = await 以(甲, async () => [await prisma.task.findMany({ select: { id: true } }), await prisma.followPlan.findMany({ select: { id: true } })] as const);
     expect(看[0].map((x) => x.id)).toContain(t);
     expect(看[1].map((x) => x.id)).toContain(pl);
-    expect(await 以(甲, () => toggleTask(t, true))).toEqual({ ok: true });
-    expect(await 以(甲, () => completePlan(pl))).toEqual({ ok: true });
-    expect((await 待办of(t)).ownerId).toBe(市场.id); // 勾了也还归原负责人
+    expect(await 以(甲, () => toggleTask(t, true))).toEqual({ ok: false, error: 只能动自己的话 });
+    expect(await 以(甲, () => completePlan(pl))).toEqual({ ok: false, error: 只能动自己的话 });
+    expect((await 待办of(t)).done).toBe(false);
+    expect((await 计划of(pl)).done).toBe(false);
+    expect((await 待办of(t)).ownerId).toBe(市场.id);
   });
 
   it("公海里的客户、没业务角色、只读角色：是本人的也照旧拒", async () => {
