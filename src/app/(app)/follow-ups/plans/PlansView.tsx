@@ -236,6 +236,8 @@ export default function PlansView({
 
   /** 删掉了的那几条：行先收起（ls.pl.del「删后行收起，不弹提示」），再刷新 */
   const [收起, set收起] = useState<string[]>([]);
+  /** 点了撤销的那几条（540ms 收起计时到点前撤了的，不再收） */
+  const 撤了 = useRef(new Set<string>());
   /** 行内提示：没删掉 / 没完成成的原因就写在那一行上，不弹顶部提示（g.save） */
   const [行错, set行错] = useState<Record<string, string>>({});
   const 记错 = (key: string, 话: string | null) => set行错((v) => { const n = { ...v }; if (话) n[key] = 话; else delete n[key]; return n; });
@@ -369,14 +371,20 @@ export default function PlansView({
         : {}),
       撤销: async () => {
         const u = x.kind === "plan" ? await completePlan(x.id, false) : await toggleTask(x.id, false);
-        if (u.ok) { void window.desktopReminders?.刷新(); router.refresh(); }
+        if (u.ok) {
+          // 行回到未完成：从「收起」里去掉，不然带着 ls-row-gone 继续藏到刷新页面；540ms 的收起计时还没到就撤了，也别再收
+          撤了.current.add(x.key);
+          set收起((v) => v.filter((k) => k !== x.key));
+          void window.desktopReminders?.刷新(); router.refresh();
+        }
         return u;
       },
     });
     // 桌面端：Dock 上那个数马上跟着少一个，不等壳下一分钟再问（网页版没有这个口子）
     void window.desktopReminders?.刷新();
     // 画勾、划线那一下放完（约 600ms）再收起、刷新：立刻抽走，下面的行会跳上来顶替位置
-    setTimeout(() => set收起((v) => [...v, x.key]), 540);
+    撤了.current.delete(x.key);
+    setTimeout(() => { if (!撤了.current.has(x.key)) set收起((v) => [...v, x.key]); }, 540);
     setTimeout(() => {
       set刚完成((v) => v.filter((k) => k !== x.key));
       router.refresh();

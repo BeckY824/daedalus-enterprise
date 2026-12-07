@@ -123,6 +123,21 @@ it("系统管理员在公海客户上也不给勾 / 改 / 删（自己名下的�
   await page.close();
 });
 
+it("计划页勾完成后点撤销：收起的行重新可见、回到未完成（不用刷新页面）", async () => {
+  const { page, errors } = await 打开(1280);
+  const 行 = page.locator(".plan-row", { hasText: "回访p1" });
+  await 行.getByRole("button", { name: /^完成 / }).click();
+  await page.waitForFunction(() => document.querySelector(".plan-row.ls-row-gone"));
+  await page.getByRole("button", { name: "撤销", exact: true }).click();
+  await page.getByText("已撤销").waitFor();
+  await page.waitForFunction(() => !document.querySelector(".plan-row.plan-row-done")); // 画勾那 800ms 放完
+  expect(await 行.evaluate((e) => e.classList.contains("ls-row-gone"))).toBe(false);
+  expect(await 行.evaluate((e) => e.classList.contains("plan-row-done"))).toBe(false);
+  expect(await 行.getByRole("button", { name: /^完成 / }).count()).toBe(1);
+  expect(errors).toEqual([]);
+  await page.close();
+});
+
 it("窄屏（390）全部成员视图本人行：客户名一行不竖排、标题有一段、头像不压标签；负责人 / 截止 / 按钮换到第二行靠右", async () => {
   const { page, errors } = await 打开(390);
   for (const 标题 of ["回访p1", "待办标题t1"]) {
