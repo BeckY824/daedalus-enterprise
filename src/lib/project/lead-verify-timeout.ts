@@ -17,6 +17,7 @@ import { 刷新公司自定日 } from "@/lib/enterprise/cn-workday";
 import { prisma } from "../prisma";
 import { getSetting, invalidateSettingsCache } from "../settings";
 import { 看全部 } from "../team-scope";
+import { 分段查 } from "../sql-chunk";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 读组织 } from "@/lib/enterprise/org";
 import { 初判代判者 } from "@/lib/enterprise/org-core";
@@ -142,23 +143,28 @@ export async function 验证时限扫一遍(现在: Date = new Date(), 上限: n
     // E-1006：销售初判（线索分到销售、销售还没判）也计时：没有验证行，或验证行是「暂未判定」且没在等哪步
     // 起钟 = 建线索 / 最后一次分配·领取·转派 / 验证行更新里最晚的：这几样任何一样在初判生效之后都可能进来，先放进来，下面按算出的起钟再筛
     const 近分配 = await 看全部(() => prisma.entLeadAssign.findMany({ where: { createdAt: { gte: 初判生效 }, projectId: { not: null } }, select: { projectId: true }, distinct: ["projectId"], orderBy: { createdAt: "desc" }, take: 上限 }));
-    const 初判们 = await 看全部(() => prisma.project.findMany({
+    const 初判条件 = { OR: [{ entLeadVerify: null }, { entLeadVerify: { pending: null, verdict: "暂未判定", finalResult: null, verifiedAt: null } }] };
+    const 初判选 = { id: true, name: true, ownerId: true, creatorId: true, createdAt: true, customer: 市场复核要读的.customer, entLeadVerify: { select: { updatedAt: true } } } as const;
+    const 初判前 = await 看全部(() => prisma.project.findMany({
       where: {
         ...项目条件,
         AND: [
-          { OR: [{ entLeadVerify: null }, { entLeadVerify: { pending: null, verdict: "暂未判定", finalResult: null, verifiedAt: null } }] },
+          初判条件,
           { OR: [
             { createdAt: { gte: 初判生效 } },
             { entLeadVerify: { updatedAt: { gte: 初判生效 } } },
             { logs: { some: { kind: { in: ["transfer", "pool-claim"] }, at: { gte: 初判生效 } } } },
-            { id: { in: 近分配.map((a) => a.projectId!) } },
           ] },
         ],
       },
-      select: { id: true, name: true, ownerId: true, creatorId: true, createdAt: true, customer: 市场复核要读的.customer, entLeadVerify: { select: { updatedAt: true } } },
+      select: 初判选,
       orderBy: { createdAt: "desc" },
       take: 上限,
     }));
+    // 近分配的项目 id 可能很多：分段查，和上面的合并去重、按建于倒序、仍封顶 上限
+    const 近分配项目 = await 看全部(() => 分段查(近分配.map((a) => a.projectId!), (段) => prisma.project.findMany({ where: { ...项目条件, AND: [初判条件, { id: { in: 段 } }] }, select: 初判选 })));
+    const 初判们 = [...new Map([...初判前, ...近分配项目].map((p) => [p.id, p])).values()]
+      .sort((x, y) => y.createdAt.getTime() - x.createdAt.getTime()).slice(0, 上限);
     const 换手们 = await 换手时刻们(初判们.map((p) => p.id));
     if (!行们.length && !初判们.length) return 明细;
     return await 在一轮里(async (轮) => {

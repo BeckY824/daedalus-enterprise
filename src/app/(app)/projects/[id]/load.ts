@@ -48,7 +48,7 @@ import { 原负责人回避, 回避豁免, 回避下靠创建人豁免, 上一�
 import { 字典of, 同名们, 是交付 } from "@/lib/project/stage-dict";
 import { 本套位置 } from "@/lib/project/nodes";
 import { 读线索验证 } from "@/lib/project/lead-verify";
-import { 我能代判 } from "@/lib/project/lead-verify-creator";
+import { 我能代判, 可能是代判人 } from "@/lib/project/lead-verify-creator";
 import { 客户显名 } from "@/lib/enterprise/customer-title";
 import { 公海名打码 } from "@/lib/enterprise/phone-mask";
 import { 有效线索节点, 要沟通的节点 } from "@/lib/project/stage-gates";
@@ -454,7 +454,7 @@ export async function 读项目详情(me: SessionUser, id: string, 选项?: { �
   const 线索验证 = 企业 ? await 读线索验证(me, p) : null;
   // E-1006 创建人代判：我是当前指定的代判人、已到 90 分钟、这步还没判才给（资格和选项全由服务端 我能代判 算；被等的人本人 我能 有值，不查）。
   // 只有验证中（暂未验证 / 有待办步）才查，免得每个项目详情多几条查询
-  const 线索验证代判 = 线索验证 && !线索验证.我能 && (线索验证.待 || 线索验证.叫法 === "暂未验证") ? await 我能代判(me.id, p.id) : null;
+  const 线索验证代判 = 线索验证 && !线索验证.我能 && (线索验证.待 || 线索验证.叫法 === "暂未验证") && org && 可能是代判人(org, p.creatorId, me.id, p.createdAt) ? await 我能代判(me.id, p.id) : null;
   // 无效记录上的客户终止凭证（E-637）：客户露给我看才给
   const 无效凭证们 = 企业 && 露 ? await 列无效凭证({ projectId: p.id }) : [];
   // 线索验证面板的「判定依据」照组织规则里「线索验证」节点配的必填写（员工反馈 #7；和 有效沟通差 同一份配置）

@@ -10,6 +10,7 @@
  */
 import { prisma } from "../prisma";
 import { 看全部 } from "../team-scope";
+import { 分段查 } from "../sql-chunk";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { type 组织 } from "@/lib/enterprise/org";
 import { 市场复核人们, 是系统管理员of, 直属上级of, 离职直属上级 } from "@/lib/enterprise/org-core";
@@ -55,10 +56,8 @@ export async function 换手时刻们(ids: string[]): Promise<Map<string, Date>>
   const 结: Map<string, Date> = new Map();
   if (!ids.length) return 结;
   const 记 = (id: string | null, t: Date) => { if (id && (!结.get(id) || t.getTime() > 结.get(id)!.getTime())) 结.set(id, t); };
-  const [痕们, 分们] = await 看全部(() => Promise.all([
-    prisma.projectNodeLog.findMany({ where: { projectId: { in: ids }, kind: { in: ["transfer", "pool-claim"] } }, select: { projectId: true, at: true } }),
-    prisma.entLeadAssign.findMany({ where: { projectId: { in: ids } }, select: { projectId: true, createdAt: true } }),
-  ]));
+  const 痕们 = await 看全部(() => 分段查(ids, (段) => prisma.projectNodeLog.findMany({ where: { projectId: { in: 段 }, kind: { in: ["transfer", "pool-claim"] } }, select: { projectId: true, at: true } })));
+  const 分们 = await 看全部(() => 分段查(ids, (段) => prisma.entLeadAssign.findMany({ where: { projectId: { in: 段 } }, select: { projectId: true, createdAt: true } })));
   for (const l of 痕们) 记(l.projectId, l.at);
   for (const a of 分们) 记(a.projectId, a.createdAt);
   return 结;
@@ -99,6 +98,19 @@ async function 九十通知已发(projectId: string, 起: Date | null, 现在: D
 }
 
 export type 代判人 = { 人们: string[]; 称: "创建人" | "直属上级" | "总管理" };
+
+/**
+ * 内存里先挡一道（项目详情每个项目都问一次，免得白查库）：项目没建满 90 分钟一定不是；代判人只可能是创建人、创建人的直属上级（离职的按离职前上级）、总管理；
+ * 都不是 = 一定不是代判人，调用方直接当 null、不查库。是 = 只说「可能」，真资格仍由 我能代判 在服务端核（90 分钟、这步还没判）
+ */
+export function 可能是代判人(org: 组织, 创建人: string, meId: string, 建于?: Date | null, 现在: Date = new Date()): boolean {
+  // 每一步的起点都不早于建项目的时刻，90 拍通知又在起点 +90 分钟之后：项目还没建满 90 分钟，一定没有 90 通知
+  if (建于 && 现在.getTime() < 建于.getTime() + 90 * 60_000) return false;
+  if (meId === 创建人) return true;
+  if (是系统管理员of(org, meId)) return true;
+  const 上 = org.成员.has(创建人) ? 直属上级of(org, 创建人) : 离职直属上级(org, 创建人);
+  return 上 === meId;
+}
 
 /** 谁代判：创建人（在职、不是被等的）→ 直属上级（在职、不是被等的）→ 总管理（不含被等的）。没人 = 人们为空 */
 export function 解析代判人(org: 组织, 创建人: string, 被等: readonly string[]): 代判人 {

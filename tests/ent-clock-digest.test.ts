@@ -248,10 +248,10 @@ describe("④ 线索验证时限", () => {
     return r;
   };
   beforeEach(async () => {
-    await setSetting(超时转生效key, "2026-01-01T00:00:00.000Z");
-    await setSetting(验证时限生效key, "2026-01-01T00:00:00.000Z");
-    await setSetting(初判计时生效key, "2026-01-01T00:00:00.000Z");
-    await setSetting(九十拍生效key, "2026-01-01T00:00:00.000Z");
+    await setSetting(超时转生效key, "2000-01-01T00:00:00.000Z");
+    await setSetting(验证时限生效key, "2000-01-01T00:00:00.000Z");
+    await setSetting(初判计时生效key, "2000-01-01T00:00:00.000Z");
+    await setSetting(九十拍生效key, "2000-01-01T00:00:00.000Z");
   });
   it("被等的市场同一轮 2 条线索提醒：站内 2 条、飞书 1 条；同一分钟重扫不重发", async () => {
     await 建验证("线索甲"); await 建验证("线索乙");
