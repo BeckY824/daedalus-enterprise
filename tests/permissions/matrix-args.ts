@@ -116,7 +116,7 @@ export const 入参表: Record<string, 入参条目> = {
   [`${D}undoDetachContact`]: [夹具.联系人, false],
   [`${R}加关联联系人Action`]: [项, 夹具.联系人],
   [`${R}解除关联联系人Action`]: [项, 夹具.联系人],
-  [`${R}改客户身份Action`]: [项, 关联客户夹具.解, null],
+  [`${R}改客户身份Action`]: [项, 关联客户夹具.解, ["业主方"]], // 原值是 null，传 null 会在 relate.ts:133 判「没变」提前成功（假放行）；换成字典里的真项目身份才走到权限门
   [`${D}deleteTask`]: [夹具.待办],
   [`${D}toggleTask`]: [夹具.待办, true],
   [`${D}saveContact`]: [{ name: "测试联系人", customerId: 客, isPrimary: false }],

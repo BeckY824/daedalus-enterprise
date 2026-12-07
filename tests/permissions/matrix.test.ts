@@ -255,6 +255,11 @@ async function 调一次(t: 被测, 谁: 身份 | (typeof 扩展身份们)[numbe
   await 恢复基线();
   const 要夹具 = t.键 in 入参表;
   if (要夹具) await 种夹具();
+  // undoDetachContact：先按 detachContact 真写入的形状造一条未归属行（拆出人 = 销售 p_sales），调用才走到「客户事项挡」；清夹具时按 id 删
+  if (t.键.endsWith("#undoDetachContact")) {
+    await raw.contact.deleteMany({ where: { id: 夹具.联系人 } });
+    await raw.unassignedContact.create({ data: { id: 夹具.联系人, name: "测试联系人", fromCustomerId: 夹具.客户, fromCustomerName: "夹具客户", wasPrimary: false, ownerId: "p_sales" } });
+  }
   // 入口 / 用例带 settings：调前写、调完还原（只影响这一次调用）
   const 有设置 = Object.keys(组.设置).length > 0;
   if (有设置) {
@@ -284,6 +289,8 @@ const 符合 = (期: 格 | undefined, 实: 实际) => (期 === "允许" ? 实 ==
 const 存设置 = (key: string, v: unknown) => raw.setting.upsert({ where: { key }, update: { value: JSON.stringify(v) }, create: { key, value: JSON.stringify(v) } });
 /** 每一次调用前都把人、组织、设置拉回原样：前一个身份真放行了改了什么，也影响不到后一个 */
 async function 恢复基线() {
+  // detachContact 真放行后留下的未归属行（id = 联系人 id）：按 id 删，undoDetach 各格不依赖执行顺序
+  await raw.unassignedContact.deleteMany({ where: { id: { in: [夹具.联系人, 放回夹具.联系人] } } });
   for (const [名, u] of Object.entries({ ...人, ...扩展人 })) {
     const data = { email: `${u.id}@x.com`, name: 名, password: "x", role: u.role, active: true };
     await raw.user.upsert({ where: { id: u.id }, update: data, create: { id: u.id, ...data } });
@@ -340,6 +347,7 @@ async function 种夹具() {
   for (const d of 字典夹具) await raw.entDictItem.create({ data: { kind: d.kind, name: d.name } });
 }
 async function 清夹具() {
+  await raw.unassignedContact.deleteMany({ where: { id: { in: [夹具.联系人, 放回夹具.联系人] } } });
   await raw.entHandover.deleteMany({ where: { id: { in: [交接夹具.id, ...Object.values(离职交接夹具).map((o) => o.id)] } } });
   await raw.entMember.deleteMany({ where: { userId: { in: Object.values(离职交接夹具).map((o) => o.离职人) } } });
   await raw.user.deleteMany({ where: { id: { in: Object.values(离职交接夹具).map((o) => o.离职人) } } });
