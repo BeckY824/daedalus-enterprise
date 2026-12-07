@@ -19,10 +19,12 @@ export function 行是空的(row: Element): boolean {
   return 值 === 空值符 && !!row.querySelector("[data-empty]");
 }
 
-export default function 只显已填({ children }: { children: ReactNode }) {
+export default function OnlyFilled({ children }: { children: ReactNode }) {
   const 根 = useRef<HTMLDivElement>(null);
   const [全开, set全开] = useState(false);
   const [数, set数] = useState(0);
+  // 每次渲染后重扫（数变了才 set，不会死循环）
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   useLayoutEffect(() => {
     const el = 根.current;
     if (!el) return;
