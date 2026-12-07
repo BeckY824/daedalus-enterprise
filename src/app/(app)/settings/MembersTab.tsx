@@ -22,6 +22,8 @@ import BizRoleSelect from "./BizRoleSelect";
 import { useConsequence } from "@/components/ConsequenceDialog";
 import InlineConfirm from "@/components/InlineConfirm";
 import FilterSelect from "@/components/FilterSelect";
+import MemberTree from "./seg/MemberTree";
+import type { 组织架构 } from "./OrgTab";
 import { useListKeep } from "@/lib/list-keep";
 
 /** 设置 · 团队成员：谁能进、谁是管理员。新增、编辑、停用（停用要先把名下的客户转交出去） */
@@ -75,6 +77,7 @@ export default function MembersTab({
   下属可停用 = [],
   部门,
   成员部门,
+  组织,
 }: {
   users: Row[];
   me: SessionUser;
@@ -89,6 +92,8 @@ export default function MembersTab({
   部门?: 组织部门[];
   /** 成员编号 → 部门编号（来自组织架构的成员表） */
   成员部门?: Record<string, string | null>;
+  /** 企业版：整份组织架构；有它就摆「部门树 + 一张成员表 + 右侧抽屉 + 批量条」，没有按部门分组的老样子 */
+  组织?: 组织架构;
 }) {
   const router = useRouter();
   // 就地提示（PR9：不弹顶部 message）
@@ -239,8 +244,8 @@ export default function MembersTab({
   const 能批量 = 企业版 && (isAdmin || 下属可停用.length > 0);
   // 只算表上看得见的勾选：换筛选后被筛掉的人不在表里，批量停用不能带上他们
   const 可见勾 = 勾了.filter((id) => 列表们.some((u) => u.id === id));
-  async function onBatchDeactivate() {
-    const 们 = 可见勾.filter((id) => users.some((u) => u.id === id && 能停(u)));
+  async function onBatchDeactivate(指定?: string[], 清?: () => void) {
+    const 们 = (指定 ?? 可见勾).filter((id) => users.some((u) => u.id === id && 能停(u)));
     if (!们.length) return;
     if (清点中) return;
     // 企业版办离职名下原地不动（11-03 C4-4）：清点的是停用后还留在他们名下、要到离职交接里交的
@@ -275,6 +280,7 @@ export default function MembersTab({
           就地.warning(`停用了 ${res.停了} 位；${res.失败.map((f) => `「${名(f.id)}」${f.error}`).join("；")}`);
         } else 就地.success(`已停用 ${res.停了} 位成员，名下的到「项目 → 离职交接」里交给接手人`);
         set勾了([]);
+        清?.();
         router.refresh();
         return { ok: true };
       },
@@ -369,6 +375,64 @@ export default function MembersTab({
   /** 行尾动作：「图标 + 字」（D09，.row-act 文字款；窄屏只留字） */
   const 行钮 = (字: string, 图标: ReactNode) => ({ className: "row-act", size: "small" as const, children: 字, icon: 窄 ? undefined : 图标 });
   const 有无效列 = users.some((u) => u.无效跟进数 !== undefined);
+  const 恢复它 = async (r: Row) => {
+    if (恢复中) return;
+    set恢复中(r.id);
+    try {
+      const result = await reactivateUser(r.id);
+      if (!result.ok) { 就地.error(result.error); return; }
+      就地.success("已恢复");
+      router.refresh();
+    } catch {
+      就地.error("恢复失败，请稍后重试");
+    } finally {
+      set恢复中(null);
+    }
+  };
+  /** 系统管理员小盾牌、「不管设置」小图标（角色列和成员抽屉共用） */
+  const 旗们 = (r: Row) => (
+    <>
+        {/* 「系统管理员」（P-判定-06）：和业务线并存。角色标签旁一个小盾牌，不加宽角色列（全站一行、不多出横向滚动）。
+            实心 = 是系统管理员；空心 = 只管本业务线。没设业务线的总管理本来就是，实心、拨不动 */}
+        {企业版 && r.系统管理员 &&
+          (isAdmin || r.系统管理员.on) && (
+            <Tooltip title={系统管理员说明(r.系统管理员, isAdmin)}>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={r.系统管理员.on}
+                aria-label={`${r.name} 系统管理员`}
+                data-testid="member-sysadmin"
+                // 拨不动用 aria-disabled 不用 disabled：原生 disabled 的按钮收不到悬停，说明就弹不出来
+                className={`member-flag-btn member-sysadmin${r.系统管理员.on ? " is-on" : ""}${!isAdmin ? " is-readonly" : ""}`}
+                aria-disabled={!isAdmin || 改不管设置中 !== null || !r.系统管理员.有线}
+                onClick={() => { if (isAdmin && 改不管设置中 === null && r.系统管理员?.有线) void on系统管理员(r, !r.系统管理员.on); }}
+              >
+                {r.系统管理员.on ? <SafetyCertificateFilled /> : <SafetyCertificateOutlined />}
+              </button>
+            </Tooltip>
+          )}
+        {/* 「不管设置」只对总管理有意义（11-01 C1）：能改设置的人拨，别人只在勾上时看到标记。
+            和系统管理员小盾牌一样做成角色标签旁的小图标：原来的「☐ 不管设置」勾选框占掉 84px，120 宽的角色列里总管的角色标签被挤没了 */}
+        {/* 只给当前是系统管理员的人摆（不管设置只管系统管理员进不进设置；条线总管理本来就进不了） */}
+        {r.系统管理员?.on && 企业版 && (isAdmin || r.不管设置) && (
+          <Tooltip title={r.不管设置 ? `不管设置：进不了设置页、改不了后台设置，别的权限照旧${isAdmin ? "。点一下取消" : ""}` : "管设置。点一下设为「不管设置」：进不了设置页，别的权限照旧"}>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={!!r.不管设置}
+              aria-label={`${r.name} 不管设置`}
+              data-testid="member-no-settings"
+              className={`member-flag-btn member-no-settings${r.不管设置 ? " is-on" : ""}${!isAdmin ? " is-readonly" : ""}`}
+              aria-disabled={!isAdmin || 改不管设置中 !== null}
+              onClick={() => { if (isAdmin && 改不管设置中 === null) void on不管设置(r, !r.不管设置); }}
+            >
+              <SettingOutlined />
+            </button>
+          </Tooltip>
+        )}
+    </>
+  );
   const columns: ColumnsType<Row> = [
     // 姓名这一列只放姓名（11-01 用户：「系统清除掉小字。只留姓名即可」）：权限只看「角色」那一栏，
     // 职位、登录名这些小字容易被误当成权限。登录名在编辑弹窗里看；职位数据不动，只是不显示
@@ -400,45 +464,7 @@ export default function MembersTab({
                   </Tag>
                 </span>
               )}
-              {/* 「系统管理员」（P-判定-06）：和业务线并存。角色标签旁一个小盾牌，不加宽角色列（全站一行、不多出横向滚动）。
-                  实心 = 是系统管理员；空心 = 只管本业务线。没设业务线的总管理本来就是，实心、拨不动 */}
-              {企业版 && r.系统管理员 &&
-                (isAdmin || r.系统管理员.on) && (
-                  <Tooltip title={系统管理员说明(r.系统管理员, isAdmin)}>
-                    <button
-                      type="button"
-                      role="switch"
-                      aria-checked={r.系统管理员.on}
-                      aria-label={`${r.name} 系统管理员`}
-                      data-testid="member-sysadmin"
-                      // 拨不动用 aria-disabled 不用 disabled：原生 disabled 的按钮收不到悬停，说明就弹不出来
-                      className={`member-flag-btn member-sysadmin${r.系统管理员.on ? " is-on" : ""}${!isAdmin ? " is-readonly" : ""}`}
-                      aria-disabled={!isAdmin || 改不管设置中 !== null || !r.系统管理员.有线}
-                      onClick={() => { if (isAdmin && 改不管设置中 === null && r.系统管理员?.有线) void on系统管理员(r, !r.系统管理员.on); }}
-                    >
-                      {r.系统管理员.on ? <SafetyCertificateFilled /> : <SafetyCertificateOutlined />}
-                    </button>
-                  </Tooltip>
-                )}
-              {/* 「不管设置」只对总管理有意义（11-01 C1）：能改设置的人拨，别人只在勾上时看到标记。
-                  和系统管理员小盾牌一样做成角色标签旁的小图标：原来的「☐ 不管设置」勾选框占掉 84px，120 宽的角色列里总管的角色标签被挤没了 */}
-              {/* 只给当前是系统管理员的人摆（不管设置只管系统管理员进不进设置；条线总管理本来就进不了） */}
-              {r.系统管理员?.on && 企业版 && (isAdmin || r.不管设置) && (
-                <Tooltip title={r.不管设置 ? `不管设置：进不了设置页、改不了后台设置，别的权限照旧${isAdmin ? "。点一下取消" : ""}` : "管设置。点一下设为「不管设置」：进不了设置页，别的权限照旧"}>
-                  <button
-                    type="button"
-                    role="switch"
-                    aria-checked={!!r.不管设置}
-                    aria-label={`${r.name} 不管设置`}
-                    data-testid="member-no-settings"
-                    className={`member-flag-btn member-no-settings${r.不管设置 ? " is-on" : ""}${!isAdmin ? " is-readonly" : ""}`}
-                    aria-disabled={!isAdmin || 改不管设置中 !== null}
-                    onClick={() => { if (isAdmin && 改不管设置中 === null) void on不管设置(r, !r.不管设置); }}
-                  >
-                    <SettingOutlined />
-                  </button>
-                </Tooltip>
-              )}
+              {旗们(r)}
             </div>
           ),
         }
@@ -544,20 +570,7 @@ export default function MembersTab({
                 aria-label={`恢复成员 ${r.name}`}
                 loading={恢复中 === r.id}
                 disabled={恢复中 !== null}
-                onClick={async () => {
-                  if (恢复中) return;
-                  set恢复中(r.id);
-                  try {
-                    const result = await reactivateUser(r.id);
-                    if (!result.ok) { 就地.error(result.error); return; }
-                    就地.success("已恢复");
-                    router.refresh();
-                  } catch {
-                    就地.error("恢复失败，请稍后重试");
-                  } finally {
-                    set恢复中(null);
-                  }
-                }}
+                onClick={() => void 恢复它(r)}
               />
             )}
           </Space>
@@ -613,8 +626,8 @@ export default function MembersTab({
           新增成员
         </Button>
       )}
-      {能批量 && 可见勾.length > 0 && (
-        <Button data-set-id="member.deactivate_bulk" danger icon={<StopOutlined />} style={{ marginBottom: 14, marginLeft: isAdmin ? 8 : 0 }} loading={清点中 === "批量"} onClick={onBatchDeactivate}>
+      {能批量 && !组织 && 可见勾.length > 0 && (
+        <Button data-set-id="member.deactivate_bulk" danger icon={<StopOutlined />} style={{ marginBottom: 14, marginLeft: isAdmin ? 8 : 0 }} loading={清点中 === "批量"} onClick={() => void onBatchDeactivate()}>
           批量停用（{可见勾.length}）
         </Button>
       )}
@@ -636,7 +649,10 @@ export default function MembersTab({
           />
         </div>
       )}
-      {分组们
+      {组织
+        ? <MemberTree users={列表们} 组织={组织} 能停={能停} 飞书开={飞书开} 能批量={能批量} 清点中={清点中} 恢复中={恢复中} 旗们={旗们}
+            编辑账号={isAdmin ? (r) => { setEditing(r); setOpen(true); } : undefined} 停用={onDeactivate} 恢复={(r) => void 恢复它(r)} 批量停用={(ids, 清) => void onBatchDeactivate(ids, 清)} />
+        : 分组们
         ? 分组们.map((g, i) => (
             <section key={g.键} className="org-dept-group member-dept-group" data-testid={`member-dept-group-${g.键}`}>
               <h4 className="org-dept-h">{g.标题}<span>{g.行们.length} 人</span></h4>

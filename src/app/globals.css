@@ -4388,6 +4388,35 @@ html.fbt-room .main { --detail-tail: max(64px, var(--fbt-room)); }
 .team-dept-members { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: var(--s2); }
 .team-dept-members li { display: flex; align-items: center; gap: var(--s2); flex-wrap: wrap; }
 .team-dept-members li > b { min-width: 72px; }
+/* 成员与部门：左部门树 + 右一张成员表 + 勾选批量条（设置页单 3） */
+.member-split { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: var(--s4); align-items: start; }
+.member-main { min-width: 0; }
+.member-tree .team-dept-row { flex-wrap: wrap; }
+.member-tree .team-dept-edit { flex: 1 0 100%; }
+.member-tree-item { display: flex; align-items: center; gap: 6px; width: 100%; min-width: 0; padding: 2px var(--s2); border: 0; border-radius: var(--r-ctl); background: transparent; color: inherit; cursor: pointer; text-align: left; }
+.member-tree-item.is-on { background: var(--row-hover); font-weight: 600; }
+.member-tree-n { margin-left: auto; color: var(--text-muted); flex: none; }
+.team-dept-lv-2 { padding-left: 20px; }
+.team-dept-lv-3 { padding-left: 40px; }
+.member-tree .team-dept-row > .member-tree-item { flex: 1 1 100px; }
+.member-tree-new { width: 100%; margin-top: var(--s2); }
+.member-tree-sel { display: flex; gap: var(--s2); align-items: center; }
+.member-tree-sel .ant-select { flex: 1; min-width: 0; }
+.member-name-btn { border: 0; background: transparent; padding: 0; cursor: pointer; max-width: 100%; text-align: left; }
+.member-cell-ell { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.member-tag-flush { margin: 0; }
+.member-table-one .ant-table-row { cursor: pointer; }
+.member-batch { position: sticky; bottom: var(--s2); display: flex; flex-wrap: wrap; gap: var(--s2); align-items: center; margin-top: var(--s3); padding: var(--s2) var(--s3); border: 1px solid var(--border); border-radius: var(--r-card); background: var(--panel); }
+.member-batch-sel { min-width: 120px; }
+.member-drawer-body { display: flex; flex-direction: column; gap: var(--s3); }
+.member-drawer-form { display: flex; flex-direction: column; gap: var(--s3); }
+.member-drawer-form label { display: flex; flex-direction: column; gap: 4px; }
+.member-drawer-flags { display: flex; gap: var(--s2); }
+.member-drawer-foot { display: flex; flex-wrap: wrap; gap: var(--s2); }
+@media (max-width: 767px) {
+  .member-split { grid-template-columns: minmax(0, 1fr); }
+}
+
 .org-field-perm { border-collapse: collapse; }
 .org-field-perm th, .org-field-perm td { padding: 4px 6px; text-align: left; white-space: nowrap; }
 .org-field-perm thead th { font-weight: 600; }

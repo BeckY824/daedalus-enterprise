@@ -12,12 +12,9 @@ import LeadAssignSeg from "./seg/LeadAssignSeg";
 import OrgSyncSeg from "./seg/OrgSyncSeg";
 import FieldPermCard from "./seg/FieldPerm";
 import EditPermCard from "./seg/EditPerm";
-import DeptCard from "./seg/DeptSeg";
-import MarketMembersCard from "./seg/MarketMembers";
 import TrashHelpersCard from "./seg/TrashHelpers";
 import InvoiceMarkersCard from "./seg/InvoiceMarkers";
 import OrphanReviewerCard from "./seg/OrphanReviewer";
-import MemberOrgCard from "./seg/MemberOrg";
 import { useOrgShared } from "./seg/org-shared";
 
 export type 组织架构 = {
@@ -76,12 +73,9 @@ export default function OrgTab({ value }: { value: 组织架构 }) {
       <OrgSyncSeg ctx={ctx} />
       <FieldPermCard ctx={ctx} />
       <EditPermCard ctx={ctx} />
-      <DeptCard ctx={ctx} />
-      <MarketMembersCard ctx={ctx} />
       <TrashHelpersCard ctx={ctx} />
       <InvoiceMarkersCard ctx={ctx} />
       <OrphanReviewerCard ctx={ctx} />
-      <MemberOrgCard ctx={ctx} />
     </div>
   );
 }

@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useDirtyMark } from "@/lib/settings-dirty";
-import { Button, Card, Input, Select, Space, Tag } from "antd";
+import { Button, Input, Select, Space, Tag } from "antd";
 import InlineConfirm from "@/components/InlineConfirm";
 import { 部门最多层数 } from "@/lib/sync/dept-policy";
 import { type 组织部门 } from "@/lib/enterprise/org-tree";
@@ -10,8 +10,11 @@ import { 改名兜底提醒 } from "@/lib/enterprise/assign-line";
 import { 建部门, 改部门, 删部门 } from "../org-actions";
 import type { OrgCtx } from "./org-shared";
 
-export default function DeptCard({ ctx }: { ctx: OrgCtx }) {
-  const { 能改, 忙, 跑, 树, 只看 } = ctx;
+/** 成员表左边的部门树：点部门筛右表（含下级），带人数；增、改、删部门还在这里（原「部门」卡并进来） */
+export default function DeptTree({ ctx, 选中, 选, 人数, 全部数, 未分数 }: {
+  ctx: OrgCtx; 选中: string; 选: (键: string) => void; 人数: ReadonlyMap<string, number>; 全部数: number; 未分数: number;
+}) {
+  const { 能改, 忙, 跑, 树 } = ctx;
   const [新名, set新名] = useState("");
   const [编, set编] = useState<{ 建在?: string; 改?: string; 名: string; 上级: string | null } | null>(null);
   const [已提醒, set已提醒] = useState(false);
@@ -30,18 +33,20 @@ export default function DeptCard({ ctx }: { ctx: OrgCtx }) {
   const 可挪到 = (d: 组织部门) => 树.filter((x) => x.d.id !== d.id && x.层 < 部门最多层数).map(({ d: x, 层 }) => ({ value: x.id, label: `${"　".repeat(层 - 1)}${x.name}` }));
 
   return (
-      <Card title="部门" extra={只看}>
-        <p className="muted">部门最多 {部门最多层数} 层。上级只认每个人手填的「直属上级」，没填就是没有上级，不按部门推。</p>
-        <div className="team-dept-tree" data-testid="org-depts">
+        <div className="team-dept-tree member-tree" data-testid="org-depts">
+          <button type="button" className={`member-tree-item${选中 === "" ? " is-on" : ""}`} aria-pressed={选中 === ""} onClick={() => 选("")}>
+            <span className="team-dept-text">全部</span><span className="member-tree-n">{全部数}</span>
+          </button>
           {树.length === 0 && <p className="muted">还没有部门。</p>}
           {树.map(({ d, 层: n, 断 }) => (
             /* 名字占一格定宽、缩进只在格子里：子部门前面画一道折线，按钮列上下对齐（10-28 用户：内贸一组看着没对齐）；
                名字太长一行显示，放不下「…」，悬停看全文（11-04 用户：待定第 4 点「其他的都按照优化来进行」） */
             <div key={d.id} className="team-dept-row">
-              <span className="team-dept-name" style={{ paddingLeft: (n - 1) * 20 }}>
+              <button type="button" className={`team-dept-name member-tree-item team-dept-lv-${n}${选中 === d.id ? " is-on" : ""}`} aria-pressed={选中 === d.id} title={d.name} onClick={() => 选(d.id)}>
                 {n > 1 && <span className="team-dept-branch" aria-hidden>└</span>}
                 <span className="team-dept-text">{d.name}</span>
-              </span>
+                <span className="member-tree-n">{人数.get(d.id) ?? 0}</span>
+              </button>
               {断 && <Tag color="warning">上级断了</Tag>}
               {能改 && (
                 <span className="team-dept-acts">
@@ -68,14 +73,16 @@ export default function DeptCard({ ctx }: { ctx: OrgCtx }) {
               )}
             </div>
           ))}
+          <button type="button" className={`member-tree-item${选中 === "__无" ? " is-on" : ""}`} aria-pressed={选中 === "__无"} onClick={() => 选("__无")}>
+            <span className="team-dept-text">未分部门</span><span className="member-tree-n">{未分数}</span>
+          </button>
           {能改 && (
-            <Space.Compact style={{ width: "100%", maxWidth: 360, marginTop: 8 }}>
+            <Space.Compact className="member-tree-new">
               <Input data-set-id="org.dept.new" value={新名} onChange={(e) => set新名(e.target.value)} placeholder="新的一级部门，如：外贸部" maxLength={40} aria-label="新的一级部门"
                 onPressEnter={() => 新名.trim() && void 跑("部门", () => 建部门(新名, null)).then((ok) => ok && set新名(""))} />
               <Button data-set-id="org.act.orgtab6" disabled={!新名.trim() || 忙("部门")} onClick={() => void 跑("部门", () => 建部门(新名, null)).then((ok) => ok && set新名(""))}>建部门</Button>
             </Space.Compact>
           )}
         </div>
-      </Card>
   );
 }
