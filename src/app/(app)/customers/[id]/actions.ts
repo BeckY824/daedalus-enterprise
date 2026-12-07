@@ -1191,7 +1191,7 @@ export async function detachContact(id: string) {
 export async function undoDetachContact(id: string, 原来是关键: boolean) {
   try {
     const me = await requireUser();
-    const u = await prisma.unassignedContact.findUnique({ where: { id } });
+    const u = await 看全部(() => prisma.unassignedContact.findUnique({ where: { id } }));
     if (!u) return { ok: true as const };
     if (!u.fromCustomerId || !(await prisma.customer.findUnique({ where: { id: u.fromCustomerId }, select: { id: true } }))) {
       return { ok: false as const, error: "原来那位客户已经不在了，撤不回去" };
