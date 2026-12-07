@@ -38,7 +38,7 @@ beforeEach(async () => {
   await setSetting(规则.按组织看客户.key, true);
   await setSetting("orgRules", 开着({ 潜客培育: ["主联系人"] }));
   const c = await prisma.customer.create({ data: { name: "客户甲", phone: "13800001111", salesOwnerId: 客户负责人 } });
-  const k = await prisma.contact.create({ data: { name: "王小明", customerId: c.id } });
+  const k = await prisma.contact.create({ data: { name: "联系人戊", customerId: c.id } });
   项目id = (await prisma.project.create({ data: { name: "联系人提示项目", customerId: c.id, ownerId: 负责人, creatorId: 负责人, phase: "线索", node: "潜客培育", contactId: k.id } })).id;
   invalidateSettingsCache();
   忘掉企业版范围();
@@ -57,13 +57,13 @@ describe("所属联系人缺联系方式：只在能看客户时带名字", () =
     const r = await 读(负责人);
     expect(r.露).toBe(true);
     expect(r.props.p.必填?.还差).toContain("主联系人");
-    expect(r.props.p.必填?.缺联系方式).toMatchObject({ name: "王小明" });
+    expect(r.props.p.必填?.缺联系方式).toMatchObject({ name: "联系人戊" });
   });
   it("虚线上级（看不到客户）读：仍还差所属联系人，但不带缺联系方式、整份详情里没有联系人名字", async () => {
     const r = await 读(虚线上级);
     expect(r.露).toBe(false);
     expect(r.props.p.必填?.还差).toContain("主联系人");
     expect(r.props.p.必填).not.toHaveProperty("缺联系方式");
-    expect(JSON.stringify(r.props.p)).not.toContain("王小明");
+    expect(JSON.stringify(r.props.p)).not.toContain("联系人戊");
   });
 });

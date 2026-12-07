@@ -14,18 +14,18 @@ const 规则 = { ...默认组织规则, 节点推进: { 开: true, 必填: { 潜
 
 describe("所属联系人缺联系方式", () => {
   it("有联系人但没联系方式：还差所属联系人，且指出是哪一位", () => {
-    const d = 料("k1", [{ id: "k1", name: "王小明", phone: null, email: null, wechat: null, contactMethods: [] }]);
+    const d = 料("k1", [{ id: "k1", name: "联系人戊", phone: null, email: null, wechat: null, contactMethods: [] }]);
     expect(还差(规则, d)).toContain("主联系人");
-    expect(所属联系人缺联系方式(d)).toEqual({ id: "k1", name: "王小明" });
+    expect(所属联系人缺联系方式(d)).toEqual({ id: "k1", name: "联系人戊" });
   });
   it("补上一条（座机在联系方式子表里也算）：不再差，也不再指人", () => {
-    const d = 料("k1", [{ id: "k1", name: "王小明", phone: null, email: null, wechat: null, contactMethods: [{ kind: "landline", value: "010-12345678" }] }]);
+    const d = 料("k1", [{ id: "k1", name: "联系人戊", phone: null, email: null, wechat: null, contactMethods: [{ kind: "landline", value: "010-12345678" }] }]);
     expect(还差(规则, d)).not.toContain("主联系人");
     expect(所属联系人缺联系方式(d)).toBeNull();
   });
   it("没选联系人 / 没读号码 / 姓名占位：不指人（原提示不变）", () => {
     expect(所属联系人缺联系方式(料(null, []))).toBeNull();
-    expect(所属联系人缺联系方式(料("k1", [{ id: "k1", name: "王小明" }]))).toBeNull();
+    expect(所属联系人缺联系方式(料("k1", [{ id: "k1", name: "联系人戊" }]))).toBeNull();
     expect(所属联系人缺联系方式(料("k1", [{ id: "k1", name: "未知", contactMethods: [] }]))).toBeNull();
     expect(联系人缺联系方式({ id: "k1", name: "a" })).toBe(false);
   });

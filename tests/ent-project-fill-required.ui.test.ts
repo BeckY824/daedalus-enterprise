@@ -316,8 +316,8 @@ describe("完成节点框：一窗填完", () => {
 });
 
 describe("完成节点框：所属联系人缺联系方式时说清原因", () => {
-  const 人 = [{ id: "k1", name: "王小明", position: null }, { id: "k2", name: "李四", position: null }];
-  const 缺 = { contact: { id: "k1", name: "王小明", position: null }, 缺联系方式: { id: "k1", name: "王小明" } };
+  const 人 = [{ id: "k1", name: "联系人戊", position: null }, { id: "k2", name: "李四", position: null }];
+  const 缺 = { contact: { id: "k1", name: "联系人戊", position: null }, 缺联系方式: { id: "k1", name: "联系人戊" } };
 
   it("有联系人但没联系方式：写出是哪位、要什么，给去客户页的入口", async () => {
     const { page, errors } = await 开({ 还差: ["主联系人"], 联系人们: 人, p: 缺 });
@@ -325,7 +325,7 @@ describe("完成节点框：所属联系人缺联系方式时说清原因", () =
     await expect.poll(() => 提示.count()).toBe(1);
     const 字 = (await 提示.innerText()).replace(/\s+/g, " ");
     expect(字).toContain("所属联系人要至少有一条联系方式（比如手机、座机、微信）");
-    expect(字).toContain("王小明");
+    expect(字).toContain("联系人戊");
     expect(await 提示.locator("a[data-contact-fix]").getAttribute("href")).toBe("/customers/c1");
     expect(errors).toEqual([]);
     await page.close();
