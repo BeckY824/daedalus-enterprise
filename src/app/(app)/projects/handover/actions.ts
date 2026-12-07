@@ -63,10 +63,11 @@ export async function 交接项目(fromId: string, projectId: string, toId: stri
 }
 
 export async function 交接全部(fromId: string, toId: string, 筛选?: 交接筛选): Promise<结果> {
-  const { me, 话, 从, 给 } = await 先挡(fromId, toId, { 全部: true });
-  if (话) return { ok: false, error: 话 };
   // 筛选条件服务端自己整理、自己重算名单（E-805 第二阶段）：前端只传条件，不传客户名单
   const 筛 = 整理筛选(筛选);
+  // E-926：带筛选的「全部交给」冷却只按筛中的客户核（项目不跟着走，不核）；没筛按名下全部
+  const { me, 话, 从, 给 } = await 先挡(fromId, toId, { 全部: true, 筛 });
+  if (话) return { ok: false, error: 话 };
   const r = await 发起全部交给(me, fromId, toId, 筛);
   if (!r.ok) return r;
   if (!r.交接) return { ok: true, message: "TA 名下已经没有要交的了" };
@@ -96,7 +97,8 @@ export async function 交接平均(fromId: string, toIds: string[], 排除: stri
   let me: Awaited<ReturnType<typeof requireUser>> | null = null;
   let 从 = "";
   for (const to of 们) {
-    const 挡 = await 先挡(fromId, to, { 名下客户: true });
+    // E-926：冷却不在这里整批挡（接手人只对其中几位在冷却很常见）：发起时逐位客户跳过冷却中的接手人，谁都接不了的单列
+    const 挡 = await 先挡(fromId, to);
     if (挡.话) return { ok: false, error: 挡.话 };
     me = 挡.me; 从 = 挡.从; 名.set(to, 挡.给);
   }
@@ -119,5 +121,6 @@ export async function 交接平均(fromId: string, toIds: string[], 排除: stri
     await 交接通知(me!, x.交接, "发起");
   }
   刷新();
-  return { ok: true, message: `已平均交给 ${r.发起.length} 位，等 TA 们确认后才转过去`, 分: r.发起.map((x) => ({ 接手人: x.接手人, 客户数: x.客户.length })) };
+  const 单列话 = r.单列.length ? `；另有 ${r.单列.length} 位客户接手人都在冷却期内，这几位需单独交接` : "";
+  return { ok: true, message: `已平均交给 ${r.发起.length} 位，等 TA 们确认后才转过去${单列话}`, 分: r.发起.map((x) => ({ 接手人: x.接手人, 客户数: x.客户.length })) };
 }

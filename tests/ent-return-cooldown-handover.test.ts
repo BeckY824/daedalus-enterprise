@@ -1,5 +1,5 @@
 /**
- * 公海转回冷却 · 离职交接发起（E-926）：发起时按这次要交的对象挡冷却中的接手人（提示剩余天数）、给别人放行、平均接手人名单滤掉冷却中的人、平均发起也挡。
+ * 公海转回冷却 · 离职交接发起（E-926）：发起时按这次要交的对象挡冷却中的接手人（提示剩余天数）、给别人放行、平均接手人名单只滤掉对全部客户都在冷却的人、平均发起逐位客户跳过冷却中的人、谁都接不了的单列。
  * 时间都以 Date.now() 为基准偏移，不写死日历日期。
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
@@ -82,24 +82,75 @@ describe("离职交接发起挡冷却", () => {
 });
 
 describe("平均移交", () => {
-  it("接手人名单滤掉对这批客户在冷却中的人；满期（注入时钟）又回来；挑不到人走原路", async () => {
+  const 看 = async (现在?: Date) => (await 以谁的身份(系统, async () => (await 平均接手人们({ id: 系统, role: "ADMIN" } as never, [离职], 现在)).get(离职)!)).map((u) => u.id).sort();
+  const 拿到 = async () => {
+    const 行们 = await prisma.entHandover.findMany({ where: { kind: "离职", status: "待确认" } });
+    return new Map(行们.map((h) => [h.toUserId, JSON.parse(h.customerIds) as string[]]));
+  };
+  it("名单层只排除对这批客户全部都在冷却的人；只对其中几位冷却的人留在名单；满期（注入时钟）都回来", async () => {
     const c = await 建客户(离职);
-    await 建客户(离职);
+    const d = await 建客户(离职);
     await 放痕客户(c, 甲, 10);
     当(系统, "ADMIN");
-    const 看 = async (现在?: Date) => (await 以谁的身份(系统, async () => (await 平均接手人们({ id: 系统, role: "ADMIN" } as never, [离职], 现在)).get(离职)!)).map((u) => u.id).sort();
+    expect(await 看()).toEqual([甲, 乙, 丙].sort());
+    await 放痕客户(d, 甲, 10); // 甲对名下两位都在冷却：他一位也接不了，不进名单
     expect(await 看()).toEqual([乙, 丙].sort());
     expect(await 看(new Date(Date.now() + 400 * 天))).toEqual([甲, 乙, 丙].sort());
   });
-  it("平均发起：勾了冷却中的人服务端也拒（不在范围），不勾他放行、一笔不多发", async () => {
+  it("同组 3 人、2 人各对 1 位冷却：平均照样发得出去，冷却的那位不落到他头上", async () => {
+    const c1 = await 建客户(离职);
+    const c2 = await 建客户(离职);
+    const c3 = await 建客户(离职);
+    await 放痕客户(c1, 甲, 10);
+    await 放痕客户(c2, 乙, 10);
+    const r = await 交接平均(离职, [甲, 乙, 丙]);
+    expect(r.ok).toBe(true);
+    expect(await 待确认数()).toBe(3);
+    const 分 = await 拿到();
+    expect(分.get(甲)).not.toContain(c1);
+    expect(分.get(乙)).not.toContain(c2);
+    expect([...分.values()].flat().sort()).toEqual([c1, c2, c3].sort());
+    expect([...分.values()].every((x) => x.length === 1)).toBe(true);
+  });
+  it("某位谁都接不了：单列提示「需单独交接」，其余照常发起", async () => {
+    const c1 = await 建客户(离职);
+    const c2 = await 建客户(离职);
+    const c3 = await 建客户(离职);
+    for (const 人 of [甲, 乙, 丙]) await 放痕客户(c1, 人, 10);
+    const r = await 交接平均(离职, [甲, 乙, 丙]);
+    expect(r.ok).toBe(true);
+    expect(r.ok && r.message).toContain("需单独交接");
+    const 发了 = [...(await 拿到()).values()].flat();
+    expect(发了.sort()).toEqual([c2, c3].sort());
+    expect(发了).not.toContain(c1);
+  });
+  it("要分的客户全都谁也接不了（另一位已单独指定不参与）：整批不发，说明需单独交接", async () => {
+    const c1 = await 建客户(离职);
+    const c2 = await 建客户(离职);
+    for (const 人 of [甲, 乙]) await 放痕客户(c1, 人, 10);
+    const r = await 交接平均(离职, [甲, 乙], [c2]);
+    expect(r.ok).toBe(false);
+    expect(!r.ok && r.error).toContain("需单独交接");
+    expect(await 待确认数()).toBe(0);
+  });
+  it("勾了不在范围的人（对全部客户都在冷却）服务端仍拒；不勾他放行", async () => {
     const c = await 建客户(离职);
-    await 建客户(离职);
     await 放痕客户(c, 甲, 10);
     const 拒 = await 交接平均(离职, [甲, 乙]);
     expect(拒.ok).toBe(false);
     expect(await 待确认数()).toBe(0);
     const 过 = await 交接平均(离职, [乙, 丙]);
     expect(过.ok).toBe(true);
-    expect(await 待确认数()).toBe(2);
+  });
+  it("全部交给带筛选：冷却只按筛中的客户核", async () => {
+    const c = await 建客户(离职);
+    const d = await 建客户(离职);
+    await prisma.customer.update({ where: { id: c }, data: { addrCity: "甲市" } });
+    await prisma.customer.update({ where: { id: d }, data: { addrCity: "乙市" } });
+    await 放痕客户(c, 甲, 10);
+    expect((await 交接全部(离职, 甲, { 市: ["甲市"] })).ok).toBe(false);
+    expect(await 待确认数()).toBe(0);
+    expect((await 交接全部(离职, 甲, { 市: ["乙市"] })).ok).toBe(true);
+    expect(await 待确认数()).toBe(1);
   });
 });

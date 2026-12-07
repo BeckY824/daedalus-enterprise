@@ -175,3 +175,15 @@ describe("项目：从留痕推名单", () => {
     expect(await 取项目冷却(prisma, p, 甲.id, 现在, 设置())).toBeNull();
   });
 });
+
+describe("事务里读设置（审后必改 B）", () => {
+  it("读冷却设置(tx) 在事务里直接查那一行：不走全局缓存读、值和事务外一致；没存 = 默认", async () => {
+    const { 读冷却设置 } = await import("@/lib/enterprise/return-cooldown-db");
+    const { 冷却设置键 } = await import("@/lib/enterprise/return-cooldown");
+    expect((await prisma.$transaction(async (tx) => 读冷却设置(tx))).冷却天数).toBe(90);
+    await setSetting(冷却设置键, { 冷却天数: 7 });
+    invalidateSettingsCache();
+    expect((await prisma.$transaction(async (tx) => 读冷却设置(tx))).冷却天数).toBe(7);
+    expect((await 读冷却设置()).冷却天数).toBe(7);
+  });
+});

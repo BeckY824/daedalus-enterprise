@@ -4,7 +4,7 @@
  * 公海的动作（2026-10-03，0.46.15 第 6 块）：放进公海、领取、老板分配（2026-10-20）、撤销（每个动作的提示条上都有）。
  * 规矩在 lib/pool.ts、自动掉公海在 lib/pool-db.ts。
  */
-import { 客户冷却问题, 客户冷却中的人们, 项目冷却中的人们 } from "@/lib/enterprise/return-cooldown-db";
+import { 客户冷却问题, 客户冷却中的人们, 项目冷却中的人们, 读冷却设置 } from "@/lib/enterprise/return-cooldown-db";
 import { 内容是复制上一条 } from "@/lib/enterprise/meaningless-dup";
 import { 复制读法限频 } from "@/lib/enterprise/copy-hint";
 import { revalidatePath } from "next/cache";
@@ -527,6 +527,7 @@ async function 公海客户出手(
   恢复计数?: { way: string; 查额: boolean },
 ) {
   const 规则 = await 生效组织规则();
+  const 冷却 = await 读冷却设置(); // 事务前读好，事务里不再走全局缓存读（E-926）
   return 整批或不做(() => 查完再写(async (tx) => {
     // 动手前记下这几位（客户行 + 项目行的客户）存的客户状态，事务末尾记到这一下的出公海留痕上，撤销时原样还回（cust-status-undo.ts）
     const 动手时 = new Date();
@@ -569,12 +570,12 @@ async function 公海客户出手(
       }
       const { 数, 记下 } = await 带走并记下在事务里(tx, 到.map((x) => ({ customerId: x.id, 旧: x.值 })), 给, 操作人, kind);
       // 企业版：名下放在项目公海里的项目一起归他（领客户即领项目，pool-link.ts）
-      const 公海项目 = 企业版() && 公海规则.领客户带走公海里的项目 && 到.length ? await 带走公海项目(tx, 到.map((x) => x.id), 给, 操作人, 带待办, 附?.公海项目痕 ?? (kind === "pool-assign" && 操作人 !== 给 ? 公海分配痕 : null)) : [];
+      const 公海项目 = 企业版() && 公海规则.领客户带走公海里的项目 && 到.length ? await 带走公海项目(tx, 到.map((x) => x.id), 给, 操作人, 带待办, 附?.公海项目痕 ?? (kind === "pool-assign" && 操作人 !== 给 ? 公海分配痕 : null), 冷却) : [];
       return { 到, 数, 记下, 公海项目 };
     });
     const 项目结果 = 项目?.ids.length ? await 在事务里领公海项目们(tx, 项目.me, 项目.ids, 项目.上下文) : null;
     // 分配时一起勾的项目行（总管理公海页客户行 + 项目行一起分，11-11）：同一个事务里分，和客户合起来核
-    const 分项目结果 = 分项目?.ids.length ? await 看全部(() => 在事务里分公海项目们(tx, 操作人, 给, 分项目.ids, 分项目.上下文)) : null;
+    const 分项目结果 = 分项目?.ids.length ? await 看全部(() => 在事务里分公海项目们(tx, 操作人, 给, 分项目.ids, { ...分项目.上下文, 冷却: 分项目.上下文.冷却 ?? 冷却 })) : null;
     // 零项目客户出公海补潜客培育（M-公海-14）：放在核上限前面，补的这个也算进持有数。
     // 名下只有已结束的历史分析回填项目的也补（11-18「领走补一个能推进的项目」，nurture.ts 算有项目）：那几个已随客户带出公海（带走公海项目）
     if (补培育 && 客户部分.到.length) {

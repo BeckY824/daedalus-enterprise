@@ -168,3 +168,15 @@ describe("留痕转事件", () => {
     expect(事件.map((e) => [e.人, e.方式])).toEqual([[A, "系统收回"], [B, "超时转走"]]);
   });
 });
+
+describe("平均分配带冷却（审后必改 B）", () => {
+  it("没人冷却时和轮流发一样；冷却的人跳过、谁都接不了的单列", async () => {
+    const { 平均分配, 平均分配带冷却 } = await import("@/lib/enterprise/handover-average");
+    const 客户们 = ["a", "b", "c", "d", "e"].map((id) => ({ id }));
+    expect([...平均分配带冷却(客户们, ["x", "y"], new Map()).分]).toEqual([...平均分配(客户们, ["x", "y"])]);
+    const r = 平均分配带冷却(客户们, ["x", "y"], new Map([["a", new Set(["x"])], ["b", new Set(["x", "y"])]]));
+    expect(r.单列).toEqual(["b"]);
+    expect(r.分.get("x")).not.toContain("a");
+    expect([...r.分.values()].flat().sort()).toEqual(["a", "c", "d", "e"]);
+  });
+});

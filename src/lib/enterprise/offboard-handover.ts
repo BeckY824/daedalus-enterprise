@@ -28,8 +28,8 @@ import { 差天, 工作日数, 交接挂起超了 } from "@/lib/enterprise/tri-s
 import { beijingDay } from "@/lib/business-clock";
 import { 级别星 } from "@/lib/enterprise/level-stars";
 import { 回收暂停们, 回收暂停问题 } from "@/lib/enterprise/recycle-cap";
-import { 客户冷却问题, 项目冷却问题, 名下冷却问题, 客户们冷却中的人们 } from "@/lib/enterprise/return-cooldown-db";
-import { 平均分配 } from "@/lib/enterprise/handover-average";
+import { 客户冷却问题, 项目冷却问题, 名下冷却问题, 客户冷却表, 读冷却设置 } from "@/lib/enterprise/return-cooldown-db";
+import { 平均分配带冷却 } from "@/lib/enterprise/handover-average";
 import { 筛中, 筛选了, type 交接筛选 } from "@/lib/enterprise/handover-filter";
 
 /**
@@ -325,8 +325,11 @@ export async function 离职交接入口(me: 谁): Promise<number | null> {
   return 有下属 ? 0 : null;
 }
 
-/** 发起时这次要交的对象（E-926：接手人对这些对象在冷却中就挡）：单个客户 / 单个项目 / 名下全部 / 名下客户（平均移交只分客户） */
-export type 交接对象 = { 客户?: string; 项目?: string; 全部?: true; 名下客户?: true };
+/**
+ * 发起时这次要交的对象（E-926：接手人对这些对象在冷却中就挡）：单个客户 / 单个项目 / 名下全部（带 筛 = 只交筛中的客户，只核这几位）。
+ * 平均移交不在发起前整批挡：逐位客户跳过冷却中的接手人（发起平均交给），分完再按每人实际拿到的那批核
+ */
+export type 交接对象 = { 客户?: string; 项目?: string; 全部?: true; 筛?: 交接筛选 | null };
 
 /** 交之前的共同检查：能处理这个人、接手人能接。不行返回那句话。和已有待确认交接撞没撞在发起的事务里查（发起交接）。带 对象 = 同时挡冷却中的接手人（事务外读，和回收次数上限并排） */
 export async function 交接挡(me: 谁, fromId: string, toId: string, 对象?: 交接对象, 现在: Date = new Date()): Promise<string | null> {
@@ -340,9 +343,15 @@ async function 发起冷却问题(me: 谁, fromId: string, toId: string, 对象:
   if (!对象) return null;
   if (对象.客户) return 客户冷却问题([对象.客户], toId, me.id, 现在);
   if (对象.项目) return 项目冷却问题([对象.项目], toId, me.id, 现在);
+  if (对象.全部 && 筛选了(对象.筛)) return 名下冷却问题(fromId, toId, me.id, 现在, true, await 筛后名下客户ids(fromId, 对象.筛));
   if (对象.全部) return 名下冷却问题(fromId, toId, me.id, 现在);
-  if (对象.名下客户) return 客户冷却问题(await 名下客户ids(fromId), toId, me.id, 现在);
   return null;
+}
+
+/** 带筛选的「全部交给」实际会交的客户（和 发起平均交给 同一份：名下、不在公海、按条件筛中；不扣在等确认的，那种发起时另有话说） */
+async function 筛后名下客户ids(fromId: string, 筛?: 交接筛选 | null): Promise<string[]> {
+  const 行们 = await prisma.customer.findMany({ where: { salesOwnerId: fromId, pool: { is: null } }, select: { id: true, addrCountry: true, addrProvince: true, addrCity: true, addrDistrict: true, extra: { select: { level: true } } } });
+  return 行们.filter((c) => 筛中({ 国家: c.addrCountry, 省: c.addrProvince, 市: c.addrCity, 区: c.addrDistrict, 级别: c.extra?.level }, 筛)).map((c) => c.id);
 }
 
 async function 名下客户ids(fromId: string): Promise<string[]> {
@@ -367,8 +376,11 @@ export async function 平均接手人们(me: 谁, 离职们: readonly string[], 
   for (const from of 离职们) {
     const 上 = 上级of.get(from);
     if (!上 || (!管 && 上 !== me.id)) continue;
-    const 冷 = await 客户们冷却中的人们(await 名下客户ids(from), 现在); // 对这批客户在冷却中的人不进名单（发起时同样会挡）
-    范围.set(from, [...org.成员.values()].filter((m) => m.managerId === 上 && m.userId !== 上 && m.userId !== from && !回收停.has(m.userId) && !冷.has(m.userId) && 公海分不给话(me, org, m.userId) === null).map((m) => m.userId));
+    // 名单层只排除「对这批客户全部都在冷却」的人（他一位也接不了）；只对其中几位在冷却的人留在名单里，发起时逐位客户跳过他（发起平均交给）
+    const 客户ids = await 名下客户ids(from);
+    const 冷表 = await 客户冷却表(客户ids, 现在, prisma, undefined, true); // 离职交接都是上级办，经上级
+    const 全冷 = (人: string) => 客户ids.length > 0 && 客户ids.every((id) => 冷表.get(id)?.has(人));
+    范围.set(from, [...org.成员.values()].filter((m) => m.managerId === 上 && m.userId !== 上 && m.userId !== from && !回收停.has(m.userId) && !全冷(m.userId) && 公海分不给话(me, org, m.userId) === null).map((m) => m.userId));
   }
   const 全 = [...new Set([...范围.values()].flat())];
   const 名 = new Map<string, string>();
@@ -483,7 +495,7 @@ export async function 发起全部交给(me: 谁, fromId: string, toId: string, 
   }, { timeout: 30_000 }));
 }
 
-export type 平均结果 = { ok: true; 发起: { 交接: string; 接手人: string; 客户: string[] }[]; 排除: number } | { ok: false; error: string };
+export type 平均结果 = { ok: true; 发起: { 交接: string; 接手人: string; 客户: string[] }[]; 排除: number; /** 谁都接不了（每位接手人对它都在冷却）、没发起的客户：提示「这几位需单独交接」 */ 单列: string[] } | { ok: false; error: string };
 
 /**
  * 平均移交（发起，E-805）：把他名下的客户按 平均分配 分给每位接手人，一人一笔「客户」交接（和单条交客户同一种，接手人各自点确认才生效）。
@@ -491,8 +503,11 @@ export type 平均结果 = { ok: true; 发起: { 交接: string; 接手人: stri
  *   已经被别的待确认交接盖住的客户、前端说「已单独指定」的客户（排除）都不参与；已有「全部交给」在等 = 整批不发。
  *   不动线索、渠道、挂在别人客户上的项目和待办（只有没筛的「全部交给」才带）。筛 = 国家 / 省 / 市 / 区 / 级别条件，只在筛出的里面分。接手人是否能接由调用方先用 交接挡 逐个核
  */
-export async function 发起平均交给(me: 谁, fromId: string, 接手们: readonly string[], 排除: readonly string[] = [], 筛?: 交接筛选 | null): Promise<平均结果> {
+export async function 发起平均交给(me: 谁, fromId: string, 接手们: readonly string[], 排除: readonly string[] = [], 筛?: 交接筛选 | null, 现在: Date = new Date()): Promise<平均结果> {
   const 不带 = new Set(排除);
+  // E-926：冷却表和设置事务前读好（事务里读会占着唯一连接）；名单以事务里重查为准，事务前读到之后才进名下的客户没有冷却表项（= 不冷却），分完还会按每人实际拿到的那批再核一遍
+  const 设置 = await 读冷却设置();
+  const 冷表 = await 客户冷却表(await 名下客户ids(fromId), 现在, prisma, 设置, true);
   return 看全部(() => 查完再写(async (tx) => {
     const 行们: 待确认行[] = await tx.entHandover.findMany({ where: { kind: "离职", fromUserId: fromId, status: 待确认 }, select: { id: true, way: true, toUserId: true, customerIds: true, projectIds: true } });
     const 整包 = 行们.find((h) => 离职范围of(h.way) === "全部");
@@ -503,14 +518,18 @@ export async function 发起平均交给(me: 谁, fromId: string, 接手们: rea
     const 在内 = 他的.filter((c) => 筛中({ 国家: c.addrCountry, 省: c.addrProvince, 市: c.addrCity, 区: c.addrDistrict, 级别: c.extra?.level }, 筛));
     const 要 = 在内.filter((c) => !不带.has(c.id) && !盖.some((s) => s.has(c.id)));
     if (!要.length) return { ok: false as const, error: 筛选了(筛) ? "筛出的客户里没有可以交的（筛选后没有客户，或都已单独指定、在等确认）" : "没有可以平均移交的客户（都已单独指定或在等确认）" };
-    const 分 = 平均分配(要.map((c) => ({ id: c.id, 级别: c.extra?.level })), 接手们);
+    const { 分, 单列 } = 平均分配带冷却(要.map((c) => ({ id: c.id, 级别: c.extra?.level })), 接手们, 冷表);
+    if (单列.length === 要.length) return { ok: false as const, error: `这 ${单列.length} 位客户谁都接不了（接手人都在冷却期内），需单独交接` };
     const 发起: { 交接: string; 接手人: string; 客户: string[] }[] = [];
     for (const [to, ids] of 分) {
       if (!ids.length) continue;
+      // 分完核每人实际拿到的那批（和分的时候同一份冷却表，兜底：不该有被挡的）
+      const 冷却满 = await 客户冷却问题(ids, to, me.id, 现在, true, tx, 设置);
+      if (冷却满) return { ok: false as const, error: 冷却满 };
       const h = await tx.entHandover.create({ data: { kind: "离职", way: "客户", fromUserId: fromId, toUserId: to, byUserId: me.id, customerIds: JSON.stringify(ids), counts: JSON.stringify({ 客户: ids.length }) } });
       发起.push({ 交接: h.id, 接手人: to, 客户: ids });
     }
-    return { ok: true as const, 发起, 排除: 他的.length - 要.length };
+    return { ok: true as const, 发起, 排除: 他的.length - 要.length, 单列 };
   }, { timeout: 30_000 }));
 }
 
