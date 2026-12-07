@@ -12,7 +12,7 @@ import type { SortOrder } from "antd/es/table/interface";
 import EmptyState from "@/components/EmptyState";
 import Skeleton from "@/components/Skeleton";
 import { useLocalPref } from "@/lib/local-pref";
-import { 只留当前行, 露出这一列, 算可见列, 切换后存 } from "@/lib/list-select";
+import { 只留当前行, 露出这一列, 算可见列, 切换后存, 剔除不记住, 套不记住 } from "@/lib/list-select";
 import { 当前列表地址, 读勾选, 记勾选, 记横滚, 记本地页, 清勾选, 进来可还原 } from "@/lib/list-return";
 import { 横滚回 } from "@/lib/hscroll-restore";
 import { 躲开钉住列补宽 } from "@/lib/list-edge-clear";
@@ -51,6 +51,8 @@ export type 列<T> = ColumnType<T> & {
   存键?: string;
   /** true = 不进列设置，永远跟着（操作列） */
   常驻?: boolean;
+  /** true = 列设置里能勾，但取消勾选只管当次页面、不写进存储，每次打开都默认显示（12-07 E-962 客户列表「编号」） */
+  不记住?: boolean;
   /**
    * true = 手机宽（< 768）不钉右（只对 fixed: "right" / "end" 的列有用），跟着横滚到最后。不写照钉。
    * 只有客户列表的操作列写（#381 实操：只一颗「⋯」，让出中间给号码列）；线索、公海这些的操作列放着分配 / 领取按钮和分完的结果，
@@ -334,10 +336,14 @@ export default function DataList<T extends { id: string }>({
   */
   const 锁定的 = useMemo(() => 可选的.filter((c) => c.锁定).map((c) => c.存键 ?? 列键(c)), [可选的]);
   /** 按存键算的可见（存的里认不出的老键原样带着，切列时照旧存回去）；可见 = 换回列键、只留眼下有的列 */
+  const 不记住键 = useMemo(() => 可选的.filter((c) => c.不记住).map((c) => c.存键 ?? 列键(c)), [可选的]);
+  /** 不记住的列本次页面里取消勾选的键：只在组件内，刷新 / 再进页面就没了 */
+  const [本次隐藏, set本次隐藏] = useState<ReadonlySet<string>>(() => new Set());
   const 可见存 = useMemo(() => {
     const 算 = 存的 ? 算可见列(可选的.map((c) => ({ 键: c.存键 ?? 列键(c), 默认显示: c.默认 !== false })), 存的) : 默认可见;
-    return 锁定的.length ? [...new Set([...算, ...锁定的])] : 算;
-  }, [存的, 默认可见, 可选的, 锁定的]);
+    const 锁后 = 锁定的.length ? [...new Set([...算, ...锁定的])] : 算;
+    return 不记住键.length ? 套不记住(锁后, 不记住键, 本次隐藏) : 锁后;
+  }, [存的, 默认可见, 可选的, 锁定的, 不记住键, 本次隐藏]);
   const 可见 = useMemo(() => {
     const 显示 = new Set(可见存);
     return 可选的.filter((c) => 显示.has(c.存键 ?? 列键(c))).map(列键);
@@ -346,7 +352,11 @@ export default function DataList<T extends { id: string }>({
   function 切列(k: string, 显示: boolean) {
     const 键 = 存键们.get(k) ?? k;
     if (锁定的.includes(键)) return;
-    存列(切换后存(可见存, 存的, 键, 显示));
+    if (不记住键.includes(键)) {
+      set本次隐藏((旧) => { const 新 = new Set(旧); if (显示) 新.delete(键); else 新.add(键); return 新; });
+    } else {
+      存列(剔除不记住(切换后存(可见存, 存的, 键, 显示), 不记住键));
+    }
     if (显示) 待露.current = k;
   }
 

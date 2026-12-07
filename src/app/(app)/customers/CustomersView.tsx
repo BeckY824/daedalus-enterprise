@@ -1112,11 +1112,12 @@ export default function CustomersView({
       },
     },
     /*
-      客户编号（11-17 客户抬头 PR-1）：以后列表上显示的抬头可以重名，唯一性只靠编号，所以企业版常驻一列、紧跟客户名，不进「列」的可选项。
+      客户编号（11-17 客户抬头 PR-1）：以后列表上显示的抬头可以重名，唯一性只靠编号，紧跟客户名。
+      12-07 E-962：原先固定显示，改成能在「列」里勾；但作为唯一值每次打开都默认显示——取消勾选只管当次页面（不记住: true，不写进列设置存储），刷新 / 再进页面又显示。
       104 宽：过了 99999 的「NO.123456」16px 字也一行放全（三态开着也不收）；存量回填前没有编号的写短号（#+ id 末 6 位，lib/customer-no.ts 客户编号显示）
     */
     ...(企业 ? [{
-      title: "编号", 列名: "客户编号", key: "customerNo", width: 104, 常驻: true,
+      title: "编号", 列名: "客户编号", key: "customerNo", width: 104, 不记住: true,
       render: (_: unknown, r: CustomerRow) => <span className="cust-no">{客户编号显示(r)}</span>,
     }] satisfies 列<CustomerRow>[] : []),
     /*
