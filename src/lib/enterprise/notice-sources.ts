@@ -27,6 +27,7 @@ import { 公海名打码 } from "./phone-mask";
 import { 号码型名打码, 引号里的号码型名 } from "@/lib/pool-phone-mask";
 import { 草稿保留天 } from "./coach-rec";
 import { businessDayjs } from "@/lib/business-clock";
+import { 离职交接链接 } from "./offboard-notice-link";
 
 type 人 = { id: string; name: string };
 const 带池 = { ...显名列, pool: { select: { customerId: true } } };
@@ -208,7 +209,12 @@ export async function 市场改分通知(谁点的: 人, 条们: readonly 改分
     }
     for (const [收, 们] of 按人) {
       const 句们 = 们.map(一句);
-      const 页 = 们.every((c) => c.customerId && !c.projectId && !c.leadId) ? "/customers" : 们.every((c) => c.leadId) ? "/leads" : "/projects";
+      // E-945 二：这一条全是已停用同事名下的，收件人又是看得了离职交接看板的（他的手填直属上级 / 系统管理员），点进去直接去看板；同一位停用同事带定位
+      const 都停用 = 们.every((c) => 停用前销售.has(c.原));
+      const 看得了看板 = 都停用 && (能改后台设置({ id: 收 }, org) || 们.every((c) => org.离职上级?.get(c.原) === 收));
+      const 停用者们 = new Set(们.map((c) => c.原));
+      const 页 = 看得了看板 ? 离职交接链接(停用者们.size === 1 ? [...停用者们][0] : null)
+        : 们.every((c) => c.customerId && !c.projectId && !c.leadId) ? "/customers" : 们.every((c) => c.leadId) ? "/leads" : "/projects";
       let title: string;
       if (们.length === 1) {
         const x = 句们[0];
@@ -853,8 +859,7 @@ export async function 项目放回公海通知(me: 人, projectId: string, 原�
 
 /* ───────────────────────── 恢复到停用的人名下（P-删-06） ───────────────────────── */
 
-/** 离职交接看板：停用的人的直属上级、系统管理员都打得开，恢复回来的客户就列在那位停用的人的卡里 */
-const 离职交接看板 = "/projects/handover";
+/** 离职交接看板（地址和定位参数见 offboard-notice-link.ts）：停用的人的直属上级、系统管理员都打得开，恢复回来的客户就列在那位停用的人的卡里 */
 
 /**
  * P-删-06：从回收站恢复（或查重捞回）客户时原负责人已停用（restore-inactive-owner.ts）。告诉停用负责人的直属上级
@@ -879,7 +884,7 @@ export async function 恢复到停用负责人通知(
     const 客户名 = new Map(客户行.map((c) => [c.id, 叫客(c)]));
     const 人名 = new Map(人行.map((u) => [u.id, u.name]));
     const 系统管理员们 = [...org.成员.keys()].filter((id) => 能改后台设置({ id }, org));
-    type 一位 = { id: string; name: string; 原名: string; 没进原因: readonly string[] };
+    type 一位 = { id: string; name: string; 原id: string; 原名: string; 没进原因: readonly string[] };
     const 按收件人 = new Map<string, { 公海: 一位[]; 留下: 一位[] }>();
     for (const c of [...条].sort((a, b) => (客户名.get(a.id) ?? "").localeCompare(客户名.get(b.id) ?? ""))) {
       if (!客户名.has(c.id)) continue;
@@ -888,7 +893,7 @@ export async function 恢复到停用负责人通知(
       for (const 谁 of 收) {
         if (谁 === me.id) continue;
         const 份 = 按收件人.get(谁) ?? { 公海: [], 留下: [] };
-        (c.进了公海 ? 份.公海 : 份.留下).push({ id: c.id, name: 客户名.get(c.id)!, 原名: 人名.get(c.原) ?? "", 没进原因: c.没进原因 ?? [] });
+        (c.进了公海 ? 份.公海 : 份.留下).push({ id: c.id, name: 客户名.get(c.id)!, 原id: c.原, 原名: 人名.get(c.原) ?? "", 没进原因: c.没进原因 ?? [] });
         按收件人.set(谁, 份);
       }
     }
@@ -922,7 +927,7 @@ export async function 恢复到停用负责人通知(
             单条 ? "" : 列(留下),
             `${单条 ? "这位客户" : "这些客户"}${原因们.length ? `不能进公海（${原因们.join("、")}）` : "没能放进公海"}，还挂在已停用的人名下、没人跟进，请到「项目 → 离职交接」指定接手人。`,
           ),
-          link: 离职交接看板,
+          link: 离职交接链接(new Set(留下.map((c) => c.原id)).size === 1 ? 留下[0].原id : null),
           key: `${键头}:${键(留下)}:${谁}:${分钟()}`,
         });
       }

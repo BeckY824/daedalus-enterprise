@@ -31,6 +31,7 @@ import { 回收暂停们, 回收暂停问题 } from "@/lib/enterprise/recycle-ca
 import { 客户冷却问题, 项目冷却问题, 名下冷却问题, 客户冷却表, 读冷却设置 } from "@/lib/enterprise/return-cooldown-db";
 import { 平均分配带冷却 } from "@/lib/enterprise/handover-average";
 import { 筛中, 筛选了, type 交接筛选 } from "@/lib/enterprise/handover-filter";
+import { 沉默天数, 读交接最近有效沟通 } from "@/lib/enterprise/handover-silence";
 
 /**
  * 离职交接看板（11-03 B7-2）：办离职时名下客户、项目原地不动（负责人仍是他，C4-4），
@@ -67,6 +68,8 @@ export type 交接客户 = {
    * 哪些客户算：发起时清点了客户的按清点的，没清点的按「还在他名下」（同 tri-state-db.ts 离职交接中的）
    */
   交接中?: 等确认;
+  /** 距最近一条有效沟通几天（北京自然日；E-945 二，口径见 handover-silence.ts）；没有有效沟通 = 没有这个字段，页面显示「—」 */
+  沉默天数?: number;
 };
 /**
  * 一笔还在等接手人确认的离职交接（看板上这一行 / 这张卡显示「等 X 确认」，不能再交）：
@@ -76,7 +79,7 @@ export type 等确认 = {
   id: string; 起日: string; 接手人: string | null; 接手人id: string; 挂起天数: number; 挂起工作日: number; 超期: boolean; 我能撤回: boolean;
 };
 /** 项目去：项目页会跳去的最终地址（交接页服务端按 lib/project/customer-detail-direct.ts 算好，跳转优化 PR-A）；没给 = /projects/<id> */
-export type 交接项目 = { id: string; name: string; 客户: string; 交接中?: 等确认; 项目去?: string };
+export type 交接项目 = { id: string; name: string; 客户: string; 交接中?: 等确认; 项目去?: string; 沉默天数?: number };
 export type 离职待交接 = {
   id: string;
   name: string;
@@ -159,7 +162,7 @@ const 按人分 = <T,>(们: readonly T[], 谁: (x: T) => string | null): Map<str
  * 看板的数据：只列名下还有东西（客户、项目、线索、渠道、待办）的人。
  * 所有离职成员一起查、内存里按人分（代码体检 5.2 N+1 第 3 条）：查库次数不随人数涨（过 一批人 位才多一轮），每位的数和原来逐位查的一样
  */
-export async function 读离职交接(me: 谁): Promise<离职待交接[]> {
+export async function 读离职交接(me: 谁, 现在: Date = new Date()): Promise<离职待交接[]> {
   const { ids, org } = await 我管的离职of(me);
   if (!ids.length) return [];
   const 带项目 = await 项目模式();
@@ -240,6 +243,9 @@ export async function 读离职交接(me: 谁): Promise<离职待交接[]> {
         if (!标日.has(k)) 标日.set(k, beijingDay(x.at));
       }
     }
+    // E-945 二：每位客户、每个项目最近一条有效沟通（一次读完，按人分卡时只取）
+    const 沟通们 = await 读交接最近有效沟通([...客户们of.values()].flat().map((c) => c.id), [...项目们of.values()].flat().map((x) => x.id), 现在);
+    const 天 = (m: Map<string, number>, id: string) => { const d = 沉默天数(m.get(id), 现在); return d === null ? {} : { 沉默天数: d }; };
     const 结果: 离职待交接[] = [];
     for (const u of 人们) {
       const 客户们 = 客户们of.get(u.id) ?? [];
@@ -271,9 +277,9 @@ export async function 读离职交接(me: 谁): Promise<离职待交接[]> {
         单条等确认: 这几笔.filter((x) => !x.整包).length,
         客户: 客户们.map((c) => {
           const 标 = 标日.get(`${u.id}|${c.id}`);
-          return { id: c.id, name: 客户显名(c), ...(级别星(c.extra?.level) ? { 级别: 级别星(c.extra?.level) } : {}), ...(c.addrCountry?.trim() ? { 国家: c.addrCountry.trim() } : {}), ...(c.addrProvince?.trim() ? { 省: c.addrProvince.trim() } : {}), ...(c.addrCity?.trim() ? { 市: c.addrCity.trim() } : {}), ...(c.addrDistrict?.trim() ? { 区: c.addrDistrict.trim() } : {}), 项目数: (客户上的项目of.get(c.id) ?? []).filter(算项目).length, ...(挂of(c.id) ? { 交接中: 挂of(c.id)! } : {}), ...(标 ? { 待交接日: 标, 挂起天数: 差天(标, 今天), 挂起工作日: 工作日数(标, 今天), 超期: 交接挂起超了(标, 今天) } : {}) };
+          return { id: c.id, name: 客户显名(c), ...(级别星(c.extra?.level) ? { 级别: 级别星(c.extra?.level) } : {}), ...(c.addrCountry?.trim() ? { 国家: c.addrCountry.trim() } : {}), ...(c.addrProvince?.trim() ? { 省: c.addrProvince.trim() } : {}), ...(c.addrCity?.trim() ? { 市: c.addrCity.trim() } : {}), ...(c.addrDistrict?.trim() ? { 区: c.addrDistrict.trim() } : {}), 项目数: (客户上的项目of.get(c.id) ?? []).filter(算项目).length, ...(挂of(c.id) ? { 交接中: 挂of(c.id)! } : {}), ...天(沟通们.客户, c.id), ...(标 ? { 待交接日: 标, 挂起天数: 差天(标, 今天), 挂起工作日: 工作日数(标, 今天), 超期: 交接挂起超了(标, 今天) } : {}) };
         }),
-        项目: 项目们.map((p) => ({ id: p.id, name: 公海名打码(p.name, !!p.customer.pool), 客户: 公海名打码(客户显名(p.customer), !!p.customer.pool), ...(项目挂of(p.id) ? { 交接中: 项目挂of(p.id)! } : {}) })),
+        项目: 项目们.map((p) => ({ id: p.id, name: 公海名打码(p.name, !!p.customer.pool), 客户: 公海名打码(客户显名(p.customer), !!p.customer.pool), ...(项目挂of(p.id) ? { 交接中: 项目挂of(p.id)! } : {}), ...天(沟通们.项目, p.id) })),
         其余: { 线索, 渠道, 主渠道, 待办 },
       });
     }

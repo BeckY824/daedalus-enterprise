@@ -7304,6 +7304,9 @@ button.proj-miss-chip { cursor: pointer; }
 .obj-full { white-space: pre-wrap; overflow-wrap: anywhere; min-width: 0; }
 
 /* 离职交接页筛选行（E-805 第二阶段，projects/handover/HandoverView.tsx）：五个多选 + 清空；窄屏折行不横滚。级别小标签只在 ≤767 出（≥768 有级别列） */
+.ls-ho-silence { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 12px; min-width: 0; }
+.ls-ho-silence-over { color: #d46b08; font-weight: 600; }
+.ls-ho-card-focus { box-shadow: 0 0 0 2px #1677ff; scroll-margin-top: 16px; }
 .ls-ho-filter { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 12px; min-width: 0; }
 .ls-ho-filter-s.ant-select { flex: 1 1 140px; min-width: 0; max-width: 220px; }
 .ls-ho-name { display: flex; align-items: center; min-width: 0; }

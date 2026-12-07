@@ -18,7 +18,8 @@ export const dynamic = "force-dynamic";
  * 他的直属上级或系统管理员给每条选接手人，或一键全部交给一个人。只在企业版有；没开项目模式也有（只列客户）。
  * 只读管理员、不是谁的直属上级的普通成员没有这一页。上级在这里还能给直属下属办离职（设置页只给系统管理员，11-03 D3-1）
  */
-export default async function HandoverPage() {
+export default async function HandoverPage({ searchParams }: { searchParams?: Promise<{ focus?: string | string[] }> }) {
+  const 焦点 = (await searchParams)?.focus;
   const me = await requireUser();
   if (!企业版()) notFound();
   const org = await 权限组织();
@@ -52,6 +53,7 @@ export default async function HandoverPage() {
       项目模式={项目模式}
       三态开={项目模式 && 规则.三态.开}
       系统管理员={系统管理员}
+      定位id={typeof 焦点 === "string" && 焦点 ? 焦点 : undefined}
       下属={下属.filter((u) => u.id !== me.id && !是总管理({ id: u.id, role: "" }, org))}
     />
   );
