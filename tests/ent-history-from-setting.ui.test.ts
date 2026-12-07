@@ -63,7 +63,7 @@ it("系统管理员：没设显示「不启用」，生效时刻没记过显示�
   } finally { await page.close(); }
 });
 
-it("选日期保存：先预估、弹确认写明 08:00 起算 09:00 提醒 09:30 转和条数；取消不存，确认才存", async () => {
+it("选日期保存：先预估、弹确认写明 08:30 起算 09:30 提醒 10:00 转和条数；取消不存，确认才存", async () => {
   const { page, errors } = await 开({ 能改: true, 历史起算: 无日期 });
   try {
     await page.getByTestId("org-history-from-input").fill("2026-12-20");
@@ -71,7 +71,7 @@ it("选日期保存：先预估、弹确认写明 08:00 起算 09:00 提醒 09:3
     const 框 = page.getByRole("dialog", { name: "把历史数据起算日期设成 2026-12-20？" });
     await 框.waitFor();
     const 字 = await 框.innerText();
-    expect(字).toContain("2026-12-20 起算（当天 08:00 起计时，遇周末、节假日顺延到下一个工作日 08:00），负责人在该客户上一条有效沟通都没记过的历史线索开始计时，09:00 提醒、09:30 转走")
+    expect(字).toContain("2026-12-20 起算（当天 08:30 起计时，遇周末、节假日顺延到下一个工作日 08:30），负责人在该客户上一条有效沟通都没记过的历史线索开始计时，09:30 提醒、10:00 转走")
     expect(字).not.toContain("00:00 起算")
     expect(字).not.toContain("已过起算日");
     expect(字).toContain("约 37 条线索会进计时");
@@ -123,7 +123,7 @@ it("已到起算日：保存确认框多一行「已过起算日…」，没到�
     await page.getByTestId("org-history-from-save").click();
     const 框 = page.getByRole("dialog", { name: "把历史数据起算日期设成 2026-12-20？" });
     await 框.waitFor();
-    expect(await 框.innerText()).toContain("改成新日期后，正在计时的历史线索先停下，到新日期 08:00 重新计时");
+    expect(await 框.innerText()).toContain("改成新日期后，正在计时的历史线索先停下，到新日期 08:30 重新计时");
   } finally { await page.close(); }
 });
 

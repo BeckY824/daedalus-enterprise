@@ -1,5 +1,5 @@
 /**
- * 中国大陆工作日判定（北京时间，按天）：超时未跟进自动转「周末和法定节假日整天不执行，顺延到下一个工作日 08:00」用（客户 11-21 选方案 B，
+ * 中国大陆工作日判定（北京时间，按天）：超时未跟进自动转「周末和法定节假日整天不执行，顺延到下一个工作日 08:30」用（客户 11-21 选方案 B，
  * lib/enterprise/reply-overdue.ts）。
  *   - 法定放假日（含调休放假的工作日）= 不上班
  *   - 调休上班的周六、周日 = 上班，照常计时
@@ -118,18 +118,18 @@ export function 取交接节假日起(): string | null {
 }
 
 /**
- * 免打扰（E-978 第 4 条，1A / 2A）：开关 + 起止整点（北京时间）。默认开、22:00–08:00；开关关 = 夜里也照常计时（周末、节假日不归它管）。
- * Setting 存 { 起, 止 }（整点）；坏值、没设 = 默认。跟着 刷新公司自定日 一起读
+ * 免打扰（E-978 第 4 条，1A / 2A）：开关 + 起止时刻（北京时间，整点或半点）。默认开、22:00–08:30；开关关 = 夜里也照常计时（周末、节假日不归它管）。
+ * Setting 存 { 起, 止 }（小时数，整点或半点，如 8.5 = 08:30）；坏值、没设 = 默认。跟着 刷新公司自定日 一起读
  */
 export const 免打扰key = "enterprise.quiet_hours";
 /** 开关 = 组织规则「免打扰」（rules-table.ts）那一行；没拨过 = 开；存的是 JSON false = 关 */
 export const 免打扰开关key = "enterprise.rule.quiet_hours";
 export type 免打扰设定 = { 开着: boolean; 起: number; 止: number };
-export const 默认免打扰: 免打扰设定 = { 开着: true, 起: 22, 止: 8 };
+export const 默认免打扰: 免打扰设定 = { 开着: true, 起: 22, 止: 8.5 };
 let 免打扰现 = 默认免打扰;
 export function 规整免打扰(v: unknown, 开关?: unknown): 免打扰设定 {
   const o = (v && typeof v === "object" ? v : {}) as Record<string, unknown>;
-  const 整点 = (x: unknown, 默: number) => (typeof x === "number" && Number.isInteger(x) && x >= 0 && x <= 23 ? x : 默);
+  const 整点 = (x: unknown, 默: number) => (typeof x === "number" && Number.isInteger(x * 2) && x >= 0 && x < 24 ? x : 默);
   const 起 = 整点(o.起, 默认免打扰.起);
   const 止 = 整点(o.止, 默认免打扰.止);
   return { 开着: 开关 !== false, ...(起 === 止 ? { 起: 默认免打扰.起, 止: 默认免打扰.止 } : { 起, 止 }) };
