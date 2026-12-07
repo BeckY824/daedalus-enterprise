@@ -98,11 +98,11 @@ describe("重复咨询线索的验证时限", () => {
     invalidateSettingsCache();
     const id = await 项目();
     const 进入 = new Date(Date.UTC(2000, 0, 7, 13, 30)); // 注入的固定周五 21:30（北京）
-    const 下周一8点 = new Date(进入.getTime() + (2 * 24 * 60 + 11 * 60) * 60000); // 周五 21:30 + 2 天 11 小时 = 周一 08:30
+    const 下周一落点 = new Date(进入.getTime() + (2 * 24 * 60 + 11 * 60) * 60000); // 周五 21:30 + 2 天 11 小时 = 周一 08:30
     await 初判无效于(id, 进入);
     expect((await 扫(new Date(进入.getTime() + 13.5 * 3600e3))).提醒).toBe(0); // 周六 11:00 不执行
-    expect((await 扫(new Date(下周一8点.getTime() - 60000))).提醒).toBe(0); // 08:29
-    expect((await 扫(下周一8点)).提醒).toBe(1); // E-978 更正：顺延落点 08:30 直接提醒
+    expect((await 扫(new Date(下周一落点.getTime() - 60000))).提醒).toBe(0); // 08:29
+    expect((await 扫(下周一落点)).提醒).toBe(1); // E-978 更正：顺延落点 08:30 直接提醒
   });
 
   it("非重复咨询的线索不走这个钟", async () => {
