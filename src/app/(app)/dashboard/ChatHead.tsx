@@ -3,7 +3,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, useTransition, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { Dropdown, Tooltip } from "antd";
-import { EditOutlined, DeleteOutlined, EllipsisOutlined, FormOutlined } from "@ant-design/icons";
+import { EllipsisOutlined, FormOutlined } from "@ant-design/icons";
 import PaneToggle from "@/components/PaneToggle";
 import { useMiddlePane } from "@/lib/middle-pane";
 import { 新起一屏, 首页屏 } from "@/lib/home-thread";
@@ -98,11 +98,11 @@ export default function ChatHead({ 标题, 对话id, 能改, 待办 }: {
         <Dropdown
           trigger={["click"]}
           placement="bottomRight"
+          classNames={{ root: "chat-row-menu" }}
           menu={{
             items: [
-              { key: "rename", icon: <EditOutlined />, label: "重命名" },
-              { type: "divider" },
-              { key: "delete", icon: <DeleteOutlined />, label: "删除这段对话", danger: true },
+              { key: "rename", label: "重命名" },
+              { key: "delete", label: "删除这段对话", danger: true },
             ],
             onClick: ({ key }) => (key === "rename" ? set改着(true) : 删({ id: 对话id!, title: 名 })),
           }}

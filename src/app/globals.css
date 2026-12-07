@@ -7579,3 +7579,28 @@ button.proj-miss-chip { cursor: pointer; }
 :root:root:root .home-kpi-card.is-zero .home-card-v { color: var(--text-muted); }
 :root:root .home-kpi-note { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding-right: var(--s5); }
 :root:root .home-kpi-info { position: absolute; right: var(--s3); bottom: var(--s3); display: inline-flex; }
+
+/* ---------- 首页定稿 三、对话展开态（12-07）：标题栏 / 气泡 / 键值块 / 执行过程胶囊 / 涉及客户胶囊 / 轻操作行 ---------- */
+/* 标题栏与正文之间不画实线（滚过顶也不画），靠留白 */
+:root:root:root .cli-head, :root:root:root .cli-frame[data-scrolled] > .cli-head, :root:root:root .cli-paper .cli-head { border-bottom-color: transparent; }
+/* 「待办 N」：方案 C 白色柔影胶囊，无描边 */
+:root:root:root .cli-head-chip { border: 0; box-shadow: var(--sc-edge), var(--sc-bar-shadow); }
+/* 用户消息：右侧浅灰（雾灰）气泡；助手回答不再套灰底气泡，结果块自己带浅雾灰底 */
+:root:root:root .cli-bubble { background: var(--sc-mist); }
+:root:root:root .cli-ai-bub { background: none; padding: 4px 0 0; }
+/* 执行过程：完成态收成一枚浅雾灰小胶囊「用了 N 秒 · N 步 ›」（只在有耗时 / 步骤数据时才有这个条） */
+:root:root:root .ais-done .ais-hd-b, :root:root:root .ais-wait .ais-hd-b { background: var(--sc-mist); border-radius: 999px; padding-inline: var(--s3); margin-left: calc(-1 * var(--s3)); }
+:root:root:root .ais-done button.ais-hd-b:hover, :root:root:root .ais-wait button.ais-hd-b:hover { background: var(--hover); }
+/* 键值块（客户备注 / 联系方式 / 当前状态 / 最近沟通）：浅雾灰底圆角块，左列次文字色标签、右列正文，不画表格线 */
+:root:root:root .cli-a .md-tw { background: var(--sc-mist); border-radius: var(--r-card); padding: var(--s2) var(--s3); margin-left: calc(-1 * var(--s3)); max-width: calc(100% + var(--s3)); }
+:root:root:root .cli-a .md-table :is(th, td) { border: 0; background: none; }
+:root:root:root .cli-a .md-table th { color: var(--text-muted); }
+:root:root:root .cli-a .md-table td:first-child { color: var(--text-muted); white-space: nowrap; }
+/* 涉及 N 位客户：客户名收成方案 C 白色柔影胶囊，间隔点不要了 */
+:root:root:root .cli-inv-i { display: inline-flex; align-items: center; gap: var(--s1); padding: 2px var(--s3); background: var(--panel); border-radius: 999px; box-shadow: var(--sc-edge), var(--sc-bar-shadow); }
+:root:root:root .cli-inv-sep { display: none; }
+:root:root:root .cli-inv { gap: var(--s2); }
+/* 底部轻操作：复制 / 重试 / ⋯ 次文字色小字，时间推到右侧 */
+:root:root:root .cli-bar { color: var(--text-muted); }
+:root:root:root .cli-bar .cli-ic { color: var(--text-muted); }
+:root:root:root .cli-bar-t { margin-left: auto; font-size: var(--fs-min); }
