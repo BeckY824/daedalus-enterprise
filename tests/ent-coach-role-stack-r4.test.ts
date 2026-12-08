@@ -1,5 +1,5 @@
 /**
- * 3.1a 审后建议：虚线下属的客户，项目负责人是自己或实线下属 → 改客户字段放行（兼教练、纯销售管理同）；没挂这样的项目仍只读。
+ * 虚线下属客户下能建项目（自己 / 实线下属项目挂着时），改客户字段仍只读（P-看-01）。
  * 拷出来的一份库、单连接。
  */
 import { describe, it, expect, beforeAll, afterAll, beforeEach, vi } from "vitest";
@@ -28,8 +28,6 @@ vi.mock("@/lib/prisma", async () => {
 import { prisma as db, defaultClient as raw } from "@/lib/prisma";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 规则 } from "@/lib/enterprise/rules";
-import { 读组织 } from "@/lib/enterprise/org";
-import { 只读客户 } from "@/lib/team-scope";
 import { invalidateSettingsCache } from "@/lib/settings";
 
 const 兼 = "s4_mgr_coach"; // sales_mgr + coach
@@ -71,8 +69,6 @@ beforeAll(async () => {
       { userId: 虚下, bizRole: "sales", dottedManagerId: 兼 },
     ],
   });
-  // 纯 的虚线下属也是 虚下：再加一个只挂在 纯 名下的虚线下属客户用的负责人
-  await raw.entMember.update({ where: { userId: 虚下 }, data: { dottedManagerId: 兼 } });
   无项目 = await 客("虚线客户-无项目", 虚下);
   兼自己项目 = await 客("虚线客户-兼自己项目", 虚下);
   兼下属项目 = await 客("虚线客户-兼实线下属项目", 虚下);
@@ -105,13 +101,16 @@ describe("3.1a 审后建议：虚线下属的客户，项目负责人是自己 /
     expect(await 作为(兼, () => 被拦(改(兼下属项目.id)))).toBe("拦");
   });
   it("纯销售管理（不兼教练）同场景：与兼教练一致", async () => {
-    const 纯自己 = await 客("纯-虚线客户-自己项目", 虚下);
+    const 纯虚下 = "s4_dot_pure";
+    await raw.user.create({ data: { id: 纯虚下, email: `${纯虚下}@x.com`, name: 纯虚下, password: "x", role: "SALES", active: true } });
+    await raw.entMember.create({ data: { userId: 纯虚下, bizRole: "sales", dottedManagerId: 纯 } });
+    const 纯自己 = await 客("纯-虚线客户-自己项目", 纯虚下);
+    const 纯无项目 = await 客("纯-虚线客户-无项目", 纯虚下);
     await 挂项目(纯自己.id, 纯);
-    await raw.entMember.update({ where: { userId: 虚下 }, data: { dottedManagerId: 纯 } });
     忘掉企业版范围();
     expect(await 作为(纯, () => 被拦(建项目(纯自己.id, 纯)))).toBe("放行");
     expect(await 作为(纯, () => 被拦(改(纯自己.id)))).toBe("拦");
-    expect(await 作为(纯, () => 被拦(建项目(无项目.id, 纯)))).toBe("拦");
-    expect(await 作为(纯, () => 被拦(改(无项目.id)))).toBe("拦");
+    expect(await 作为(纯, () => 被拦(建项目(纯无项目.id, 纯)))).toBe("拦");
+    expect(await 作为(纯, () => 被拦(改(纯无项目.id)))).toBe("拦");
   });
 });
