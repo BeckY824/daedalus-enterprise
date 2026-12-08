@@ -181,14 +181,14 @@ it("看板：三列铺到卡边，列与列之间竖线从卡头线下贯通到�
   }
 });
 
-it("首页指标卡（1280 / 390）：和统计条同一套字（标签 13 灰、大数 26 · 600 行高 32），白模块（12-07 首页定稿：无描边、无影、圆角 --r-pop 14）；不横滚", async () => {
+it("首页指标卡（1280 / 390）：和统计条同一套字（标签 13 灰、大数 26 · 600 行高 32），白模块（12-08 对稿：细描边 1px + 柔影 --sc-bar-shadow、圆角 --r-pop 14）；不横滚", async () => {
   for (const w of [1280, 390]) {
     const { page, errors, close } = await 开(w, { 首页: true });
     try {
       const 卡 = page.locator(".home-cards > .home-card");
       expect(await 卡.count()).toBe(4);
       expect(new Set(await 卡.evaluateAll(es => es.map(e => { const s = getComputedStyle(e); return `${s.borderTopWidth} ${s.borderTopLeftRadius} ${s.boxShadow}`; }))), `宽 ${w}`)
-        .toEqual(new Set(["0px 14px none"]));
+        .toEqual(new Set(["1px 14px rgba(0, 0, 0, 0.04) 0px 1px 2px 0px, rgba(0, 0, 0, 0.05) 0px 4px 14px 0px"]));
       // 白模块：底色是外壳卡底 --shell-card-bg
       expect(await 卡.first().evaluate(e => getComputedStyle(e).backgroundColor)).toBe(await 量变量(page, "--shell-card-bg", "background-color"));
       expect(await 字(卡.locator(".home-card-k"))).toEqual({ 号: "13px", 重: "400", 色: await 量变量(page, "--text-muted"), 行高: "20px" });
@@ -197,9 +197,9 @@ it("首页指标卡（1280 / 390）：和统计条同一套字（标签 13 灰�
         const b = await Promise.all([0, 1, 2].map(i => 框(卡.nth(i))));
         expect([b[1].y, b[2].x], "手机 2×2").toEqual([b[0].y, b[0].x]);
       }
-      // 悬停只换底（--row-hover），仍无描边、无影
+      // 悬停只换底（--row-hover），描边与影不变
       await 卡.first().locator(".home-kpi-head").hover(); await page.waitForTimeout(300);
-      expect(await 卡.first().evaluate(e => `${getComputedStyle(e).borderTopWidth} ${getComputedStyle(e).boxShadow}`)).toBe("0px none");
+      expect(await 卡.first().evaluate(e => `${getComputedStyle(e).borderTopWidth} ${getComputedStyle(e).boxShadow}`)).toBe("1px rgba(0, 0, 0, 0.04) 0px 1px 2px 0px, rgba(0, 0, 0, 0.05) 0px 4px 14px 0px");
       expect(await 卡.first().evaluate(e => getComputedStyle(e).backgroundColor)).toBe(await 量变量(page, "--row-hover", "background-color"));
       expect(await 不横滚(page)).toBe(true);
       expect(errors).toEqual([]);
