@@ -45,6 +45,7 @@ import { getBusiness } from "@/lib/business";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 待分配不能转让, 占着待分配的项目在内 } from "@/lib/enterprise/await-assign";
 import { 公海事项锁话 } from "@/lib/enterprise/colleague-item";
+import { 同事项目标签们 } from "@/lib/enterprise/plan-project-label";
 import { 标计划归属, 滤同事项目计划, 数同事在推项目的计划, 待办可操作 } from "@/lib/enterprise/plan-owner-view";
 import { 正在切换视图 } from "@/lib/enterprise/view-as";
 import { 能发起客户背调 } from "@/lib/research/ent-store";
@@ -312,8 +313,13 @@ export default async function CustomerDetailPage({
     customer.plans = earliestScheduled(滤同事项目计划(候选, 可见项目, me.id, 我是客户负责人).留下, (p) => scheduleOrder(p.plannedAt, p.plannedOn), 1);
   }
   const 我是系统管理员 = 企 && 是系统管理员(me, 组织);
-  // 我看不到的同事项目（只在客户负责人看全时有用）：这些项目上的计划标签只写「同事在推的项目」
-  const 看不到的项目 = new Set<string>(我是客户负责人 && 可见项目 ? (全待办计划 ?? []).flatMap((p) => (p.projectId && !可见项目.has(p.projectId) ? [p.projectId] : [])) : []);
+  // 我看不到的同事项目（只在客户负责人看全时有用）：这些项目上的计划标签写项目名 + 当前节点名（E-1011）
+  // E-1011：标签写实际项目名 + 当前节点名（项目 id → 标签），只露名称不给链接、不露负责人
+  const 看不到的ids = 我是客户负责人 && 可见项目 ? [...new Set((全待办计划 ?? []).flatMap((p) => (p.projectId && !可见项目.has(p.projectId) ? [p.projectId] : [])))] : [];
+  const 看不到的项目 = await 同事项目标签们(customer.id, 看不到的ids);
+  // E-1011：只是这位客户上某个项目的负责人（不是客户负责人）也只能动自己名下的待办、计划，别人的（含客户负责人的）只能看
+  const 我是项目负责人 = 企 && !customer.pool && !我是客户负责人 && !我是系统管理员 && !!(await 看全部(() => prisma.project.findFirst({ where: { customerId: customer.id, ownerId: me.id, pooledAt: null }, select: { id: true } })));
+  const 只动自己的 = 我是客户负责人 || 我是项目负责人;
   // 公海客户上的待办、计划，不管谁名下、什么角色都不给勾 / 改 / 删（服务端 客户事项挡 一律「先领取再改」，两边同一句）
   const 公海锁 = <T extends { 可操作?: boolean; 标签?: string | null }>(x: T): T => (企 && 在公海 ? { ...x, 可操作: false, 标签: x.标签 ?? 公海事项锁话 } : x);
   const 标过的计划 = 企 ? 标计划归属(customer.plans, me.id, 我是系统管理员, 归属人们, 看不到的项目).map(公海锁)[0] : null;
@@ -534,8 +540,8 @@ export default async function CustomerDetailPage({
         done: t.done,
         ...(t.carriedFrom ? { 接手自: t.carriedFrom } : {}),
         // E-1005：客户负责人看得到同事名下的待办，只能看；不是客户负责人 / 系统管理员 / 本人名下的照旧
-        ...(企 && !待办可操作(t.ownerId, me.id, 我是系统管理员, 我是客户负责人) ? { 他人: true, 可操作: false, 标签: (归属人们[t.ownerId]?.name ?? "同事") + "的待办" } : {}),
-        ...(企 && 在公海 && 待办可操作(t.ownerId, me.id, 我是系统管理员, 我是客户负责人) ? { 可操作: false, 标签: 公海事项锁话 } : {}),
+        ...(企 && !待办可操作(t.ownerId, me.id, 我是系统管理员, 只动自己的) ? { 他人: true, 可操作: false, 标签: (归属人们[t.ownerId]?.name ?? "同事") + "的待办" } : {}),
+        ...(企 && 在公海 && 待办可操作(t.ownerId, me.id, 我是系统管理员, 只动自己的) ? { 可操作: false, 标签: 公海事项锁话 } : {}),
       }))}
       plan={
         customer.plans[0]

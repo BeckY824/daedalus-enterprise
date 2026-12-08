@@ -8,6 +8,7 @@ import { 角色名, type 业务角色 } from "@/lib/sync/dept-policy";
 export type 归属人 = { name: string; bizRole: string | null };
 export type 带归属<T> = T & { 他人: boolean; 可操作: boolean; 标签: string | null };
 
+/** 查不到项目名时的兜底（正常都带名字，E-1011 起标签写项目名 + 当前节点名） */
 export const 同事项目标签 = "同事在推的项目";
 
 export function 标计划归属<T extends { ownerId: string; projectId?: string | null }>(
@@ -15,12 +16,15 @@ export function 标计划归属<T extends { ownerId: string; projectId?: string 
   我: string,
   我是系统管理员: boolean,
   人们: Record<string, 归属人 | undefined>,
-  /** E-1005：客户负责人看到的、挂在他看不到的同事项目上的计划，项目名不露（P-看-12），标签只写「同事在推的项目」 */
-  看不到的项目?: ReadonlySet<string>,
+  /** E-1005：客户负责人看到的、挂在他看不到的同事项目上的计划；E-1011 起标签写实际「项目名 · 当前节点名」（项目 id → 标签；只露名称，不给项目链接，不露负责人，P-看-12 不变），没带名字的兜底「同事在推的项目」 */
+  看不到的项目?: ReadonlySet<string> | ReadonlyMap<string, string>,
 ): 带归属<T>[] {
   return 计划们.map((p) => {
     if (p.ownerId === 我) return { ...p, 他人: false, 可操作: true, 标签: null };
-    if (p.projectId && 看不到的项目?.has(p.projectId)) return { ...p, 他人: true, 可操作: 我是系统管理员, 标签: 同事项目标签 };
+    if (p.projectId && 看不到的项目?.has(p.projectId)) {
+      const 名 = 看不到的项目 instanceof Map ? 看不到的项目.get(p.projectId) : undefined;
+      return { ...p, 他人: true, 可操作: 我是系统管理员, 标签: 名 || 同事项目标签 };
+    }
     const 人 = 人们[p.ownerId];
     const 角色 = 人?.bizRole ? 角色名[人.bizRole as 业务角色] : undefined;
     const 的 = `${人?.name ?? "其他人"}的计划`;
@@ -57,8 +61,8 @@ export function 数同事在推项目的计划(隐藏: readonly { projectId: str
 
 /**
  * 客户页待办（Task）行的可操作（E-1005）：客户负责人看得到名下全部待办，只能动自己的；系统管理员照旧全可动；
- * 不是客户负责人的角色（项目负责人等）行为不变，仍按原来的权限，不在这里收紧
+ * E-1011：只是这位客户上项目负责人的人也一样只能动自己名下的（第四个参数传「客户负责人或项目负责人」）；其余角色行为不变
  */
-export function 待办可操作(待办负责人: string, 我: string, 我是系统管理员: boolean, 我是客户负责人: boolean): boolean {
-  return 待办负责人 === 我 || 我是系统管理员 || !我是客户负责人;
+export function 待办可操作(待办负责人: string, 我: string, 我是系统管理员: boolean, 我只能动自己的: boolean): boolean {
+  return 待办负责人 === 我 || 我是系统管理员 || !我只能动自己的;
 }
