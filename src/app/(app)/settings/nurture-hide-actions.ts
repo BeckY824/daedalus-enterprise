@@ -17,13 +17,15 @@ import { 不在了 } from "@/lib/not-there";
 
 const 不给 = { ok: false as const, error: "只有总管理能处理隐藏潜客培育" };
 
-export async function 读挪动清单(): Promise<{ ok: true; 清单: 挪动清单; 开着: boolean } | { ok: false; error: string }> {
+export async function 读挪动清单(): Promise<{ ok: true; 清单: 挪动清单; 开着: boolean; 姓名们: Record<string, string> } | { ok: false; error: string }> {
   const me = await requireUser();
   try {
     const org = await 读组织();
     if (!org || !能改后台设置(me, org)) return 不给;
     const [清单, 规则] = await Promise.all([看全部(() => 挪动清单of(prisma)), 生效组织规则()]);
-    return { ok: true, 清单, 开着: 规则.阶段.隐藏潜客培育 === true };
+    // 负责人 id 换成姓名给界面显示（只取清单里出现的人）
+    const 人们 = await prisma.user.findMany({ where: { id: { in: [...new Set(清单.项目们.map((p) => p.负责人).filter(Boolean))].slice(0, 500) } }, select: { id: true, name: true } });
+    return { ok: true, 清单, 开着: 规则.阶段.隐藏潜客培育 === true, 姓名们: Object.fromEntries(人们.map((u) => [u.id, u.name])) };
   } catch (e) {
     return 不在了(e);
   }

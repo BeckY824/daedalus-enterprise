@@ -10,7 +10,8 @@
 import type { Prisma } from "@/generated/prisma";
 import { 默认币种 } from "../currency";
 import { 第一个节点 } from "./nodes";
-import { 新项目起点 } from "./first-node-db";
+import { 新项目起点, 隐藏潜客培育开着 } from "./first-node-db";
+import { 分配方式叫法 } from "../enterprise/dict";
 import { 新项目第一个节点 } from "./nodes";
 
 const 验证起点节点 = 新项目第一个节点(true, true).node;
@@ -136,6 +137,15 @@ export async function 沟通挂潜客培育(
       select: { id: true, node: true },
     });
     if (培育) return { projectId: 培育.id, node: 培育.node };
+    // 隐藏潜客培育开着时，暂不分配的补建项目落线索验证（first-node-db.ts 新项目起点）：认验证起点，只认分配方式 = 暂不分配的（已在验证里走过的别的项目不替人猜挂）
+    if (await 隐藏潜客培育开着()) {
+      const 验证 = await tx.project.findFirst({
+        where: { customerId, result: null, pooledAt: null, phase: 第一个节点.phase, node: 验证起点节点, assignMode: await 分配方式叫法(3, tx) },
+        orderBy: [{ updatedAt: "desc" }, { id: "desc" }],
+        select: { id: true, node: true },
+      });
+      if (验证) return { projectId: 验证.id, node: 验证.node };
+    }
     const id = await 补潜客培育(tx, { customerId, 客户名: 全称或显名(c), ownerId: c.salesOwnerId, creatorId: 操作人 || c.salesOwnerId });
     return id ? { projectId: id, node: (await tx.project.findUnique({ where: { id }, select: { node: true } }))?.node ?? 第一个节点.node } : null;
   });

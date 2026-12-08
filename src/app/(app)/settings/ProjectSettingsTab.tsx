@@ -9,6 +9,7 @@ import { 上限最大, 时长最大, 字数上限最大, 是不限, 到上限的
 import BusinessDatePicker from "@/components/BusinessDatePicker";
 import { useConsequence } from "@/components/ConsequenceDialog";
 import { useCountConfirm } from "./use-count-confirm";
+import NurtureHidePanel from "./NurtureHidePanel";
 import { 开关后果of, 改回全部项目后果 } from "@/lib/enterprise/switch-table";
 import InlineConfirm from "@/components/InlineConfirm";
 import SaveButton from "@/components/SaveButton";
@@ -1152,6 +1153,8 @@ function StageRuleCard({
         <span className="org-rule-name">「仅记录用」项目</span>
         <p className="muted org-rule-say">开了：客户没有能记的在推项目、记沟通时点「新建项目」建的项目默认标「仅记录用」（建的人可以取消勾选），停在潜客培育，不算在推、不进新建数和转化率、不占持有数；推进出潜客培育后照常统计。默认关</p>
       </div>
+      {/* 隐藏潜客培育开着才出挪动清单（M-节点-12 ③）：只总管理看得到、点得了（服务端同样拦）；关着不出 */}
+      {规则.隐藏潜客培育 === true && !挡 && <NurtureHidePanel />}
       {/* 需求状态补全期（M-权限-07）：导入的项目需求状态大多空着，给负责人一段时间补；这期间只有经理、总管理员能往前推 */}
       <div style={{ display: "flex", gap: 8, alignItems: "flex-start", marginBottom: 16, minWidth: 0 }}>
         <Switch
