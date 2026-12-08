@@ -15,6 +15,7 @@ import { prisma } from "@/lib/prisma";
 import { 注入授权读取, 注入开关读取, 新功能开着, 轻量预设, type 授权状态 } from "@/lib/capability";
 import { 能力表, 新功能默认关 } from "@/lib/capability-data";
 import { beijingWallIso } from "@/lib/business-clock";
+import { 无负责人占位邮箱 } from "@/lib/pool";
 import { 读组织于 } from "@/lib/enterprise/org";
 import { 查重留痕卡开着, 能看留痕卡, 读留痕卡, 留痕卡条数 } from "@/lib/enterprise/dupe-trail";
 import DupeTrailCard from "@/app/(app)/customers/[id]/DupeTrailCard";
@@ -90,6 +91,23 @@ describe("谁能看（待总控定的默认：系统管理员 / 负责人 / 负�
     expect(能看留痕卡({ id: "mgr" }, org, c)).toBe(true);
     expect(能看留痕卡({ id: "oth" }, org, c)).toBe(false);
     expect(能看留痕卡({ id: "mgr2" }, await 读组织于(prisma), c)).toBe(false);
+  });
+  it("客户在市场手里（负责人只有市场角色）：负责人本人、直属上级都不能看，系统管理员仍能看", async () => {
+    await 现场();
+    await 人("mk", "市场甲", "marketing_mgr", "mgr");
+    const c = await prisma.customer.create({ data: { name: "市场的客户", phone: "", salesOwnerId: "mk" } });
+    const org = await 读组织于(prisma);
+    expect(能看留痕卡({ id: "mk" }, org, c)).toBe(false);
+    expect(能看留痕卡({ id: "mgr" }, org, c)).toBe(false);
+    expect(能看留痕卡({ id: "adm" }, org, c)).toBe(true);
+  });
+  it("负责人是公海占位账号：只有系统管理员能看", async () => {
+    await 现场();
+    await prisma.user.create({ data: { id: "ph", email: 无负责人占位邮箱, name: "占位", title: "", role: "SALES", password: "x", active: true } });
+    const c = await prisma.customer.create({ data: { name: "公海的客户", phone: "", salesOwnerId: "ph" } });
+    const org = await 读组织于(prisma);
+    expect(能看留痕卡({ id: "adm" }, org, c)).toBe(true);
+    for (const id of ["own", "mgr", "oth"]) expect(能看留痕卡({ id }, org, c)).toBe(false);
   });
   it("没负责人的客户（公海占位）只有系统管理员；没读到组织一律不看", async () => {
     await 现场();
