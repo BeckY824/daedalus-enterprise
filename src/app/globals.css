@@ -6536,9 +6536,11 @@ button.proj-miss-chip { cursor: pointer; }
 :root:root .rbk-tbl-age { white-space: nowrap; color: var(--text-muted); font-variant-numeric: tabular-nums; }
 :root:root .rbk-col .bk-proj { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; -webkit-line-clamp: unset; }
 :root:root .rbk-col .bk-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* 预览包 C · P3-2：编号（BLK-日期-流水）是给人引用的，不是给人读的——放在发布人后面、略淡的等宽数字，不隐藏（字号已是最小一档 --fs-min，不能再小） */
+:root:root .bk-code { font-variant-numeric: tabular-nums; opacity: .8; }
 :root:root .bk-timeline.ant-timeline { margin-inline-start: var(--s3); margin-top: var(--s2); padding: var(--s3) var(--s3) 0; border-radius: var(--r-ctl); background: var(--hover); }
 @container (max-width: 760px) {
-  :root:root .rbk-cols { flex-direction: column; align-items: stretch; }
+  :root:root .rbk-cols { grid-template-columns: minmax(0, 1fr); align-items: stretch; }
   :root:root .rbk-col, :root:root .rbk-col.is-empty { flex: none; }
   :root:root .rbk-col.is-empty { display: flex; flex-wrap: wrap; align-items: center; column-gap: var(--s3); padding-bottom: 0; }
   :root:root .rbk-col.is-empty .rbk-col-none { padding-bottom: var(--s2); min-height: 0; flex-direction: row; justify-content: flex-start; }
