@@ -16,6 +16,8 @@ function 写回执(名: string, 内容: string[], 目录 = 空回执目录) {
 }
 const 全绿 = (sha: string, 片 = 2) => [`SHA=${sha}`, `片数=${片}`, "tsc rc=0", "静态 rc=0", ...Array.from({ length: 片 }, (_, i) => `片${i + 1} rc=0`), "总秒数=12", "日志=/x/mini.log"];
 
+const 含代码检查 = (sha: string) => 全绿(sha).flatMap((l) => (l === "静态 rc=0" ? [l, "eslint rc=0"] : [l]));
+
 function 新回执目录() {
   return mkdtempSync(join(tmpdir(), "prepush-receipts-"));
 }
@@ -88,13 +90,41 @@ describe("pre-push 分流测试引用", () => {
     expect(r.调用).not.toContain("eslint .");
     expect(r.调用).not.toContain("vitest run --reporter=dot");
   });
-  it("推 refs/heads/main：有全绿回执也走全套", () => {
+  it("推 refs/heads/main：回执没有 eslint rc=0，走全套", () => {
     const 目录 = 新回执目录();
     写回执(S, 全绿(S), 目录);
     const r = 跑(`refs/heads/x ${S} refs/heads/main ${Z}\n`, 目录);
     expect(r.stdout).toContain("预推送：全套");
     expect(r.stdout).not.toContain("认 mini 回执");
     expect(r.调用).toContain("eslint");
+  });
+  it("推 refs/heads/main：回执含 eslint rc=0 → 只跑快检，不再跑 eslint", () => {
+    const 目录 = 新回执目录();
+    写回执(S, 含代码检查(S), 目录);
+    const r = 跑(`refs/heads/x ${S} refs/heads/main ${Z}\n`, 目录);
+    expect(r.status).toBe(0);
+    expect(r.stdout).toContain("认 mini 回执");
+    expect(r.调用).toContain("tsc --noEmit");
+    expect(r.调用).not.toContain("eslint");
+  });
+  it("推 refs/heads/int/x：回执含 eslint rc=0 → 快检；不含 → 原逻辑（全套）", () => {
+    const 带 = 新回执目录();
+    写回执(S, 含代码检查(S), 带);
+    const r1 = 跑(`refs/heads/x ${S} refs/heads/int/x ${Z}\n`, 带);
+    expect(r1.stdout).toContain("认 mini 回执");
+    expect(r1.调用).not.toContain("eslint");
+    const 不带 = 新回执目录();
+    写回执(S, 全绿(S), 不带);
+    const r2 = 跑(`refs/heads/x ${S} refs/heads/int/x ${Z}\n`, 不带);
+    expect(r2.stdout).toContain("预推送：全套");
+    expect(r2.stdout).not.toContain("认 mini 回执");
+  });
+  it("功能分支：回执含 eslint rc=0 → 不再对改动文件补跑 eslint", () => {
+    const 目录 = 新回执目录();
+    写回执(S, 含代码检查(S), 目录);
+    const r = 跑(`refs/heads/x ${S} refs/heads/x ${Z}\n`, 目录);
+    expect(r.stdout).toContain("认 mini 回执");
+    expect(r.调用).not.toContain("eslint");
   });
   it("PREPUSH_FULL=1：有全绿回执也不认，走全套", () => {
     const 目录 = 新回执目录();

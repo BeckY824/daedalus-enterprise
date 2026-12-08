@@ -95,21 +95,26 @@ receipt_ok() {
   case "$n" in ''|*[!0-9]*|0) return 1 ;; esac
   [ "$(grep -cE '^片[0-9]+ rc=' "$f")" = "$n" ] || return 1
   grep -qE '^tsc rc=0$' "$f" && grep -qE '^静态 rc=0$' "$f" || return 1
-  ! grep -E '^(片[0-9]+|tsc|静态) rc=' "$f" | grep -vqE 'rc=0$' || return 1
+  ! grep -E '^(片[0-9]+|tsc|静态|eslint|界面) rc=' "$f" | grep -vqE 'rc=0$' || return 1
   return 0
 }
 RECEIPT_SHAS=$(awk -v z="$ZERO" '$2 != z { print $2 }' "$INFILE" | sort -u)
-# 推 main / 标签 / int/* 不认回执（走原全套）；PREPUSH_FULL=1 也不认
-if awk -v z="$ZERO" '$2 != z && $3 ~ /^refs\/(heads\/main$|tags\/|heads\/int\/)/ { hit=1 } END { exit hit ? 0 : 1 }' "$INFILE"; then
-  RECEIPT_SHAS=
-fi
+# 推 main / 标签 / int/* 要求回执里有「eslint rc=0」（mini 全套含整仓 eslint）才认，没有就走原逻辑；PREPUSH_FULL=1 不认回执
+NEED_ESLINT=
+awk -v z="$ZERO" '$2 != z && $3 ~ /^refs\/(heads\/main$|tags\/|heads\/int\/)/ { hit=1 } END { exit hit ? 0 : 1 }' "$INFILE" && NEED_ESLINT=1
+has_eslint() { grep -qx 'eslint rc=0' "$RECEIPT_DIR/$1"; }
 if [ -z "$FULL" ] && [ -n "$RECEIPT_SHAS" ]; then
-  ALL_OK=1
-  for sha in $RECEIPT_SHAS; do receipt_ok "$sha" || { ALL_OK=; break; }; done
+  ALL_OK=1; ALL_LINT=1
+  for sha in $RECEIPT_SHAS; do
+    receipt_ok "$sha" || { ALL_OK=; break; }
+    has_eslint "$sha" || ALL_LINT=
+  done
+  [ -n "$NEED_ESLINT" ] && [ -z "$ALL_LINT" ] && ALL_OK=
   if [ -n "$ALL_OK" ]; then
     echo "▶ 预推送：认 mini 回执 $(printf '%s\n' "$RECEIPT_SHAS" | cut -c1-8 | tr '\n' ' ')，本机只跑快检"
     fast_checks
-    # eslint 不在回执里：对改动文件补跑（写法同功能分支档）。读不出基线就不认回执，往下走原逻辑
+    # 回执有 eslint rc=0（整仓）就不再补；没有（旧回执，只可能是功能分支）才对改动文件补跑。读不出基线就往下走原逻辑
+    if [ -n "$ALL_LINT" ]; then echo "✅ 预推送快检通过（认 mini 回执，含 eslint）"; exit 0; fi
     RC_REMOTE=origin
     git show-ref -q --verify "refs/remotes/$1/main" 2>/dev/null && RC_REMOTE=$1
     git fetch -q "$RC_REMOTE" main 2>/dev/null || true
