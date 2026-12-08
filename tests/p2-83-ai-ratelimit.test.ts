@@ -5,7 +5,8 @@
 import { describe, it, expect, beforeEach, afterAll } from "vitest";
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
-import { 注入授权读取, 注入开关读取 } from "@/lib/capability";
+import { 注入授权读取, 注入开关读取, 新功能开着 } from "@/lib/capability";
+import { 能力表 } from "@/lib/capability-data";
 import { AI_LIMIT, AI_WINDOW_MS, consumeAiQuota, resetAiQuota } from "@/lib/ai-quota";
 import { consumeAiQuotaPersist, consumeUserAiQuotaPersist, 落库频控生效 } from "@/lib/ai-quota-db";
 import { 入账, 余额, 对账 } from "@/lib/enterprise/credit";
@@ -58,7 +59,16 @@ describe("生效条件：没授权文件 / 开关没开 = 与内存窗口完全�
     expect(落库频控生效()).toBe(true);
     expect(await consumeAiQuotaPersist("u1", T0)).toBeNull();
     expect(await prisma.entAiHit.count()).toBe(1);
-  });  it("库出错：退回内存窗口，仍正确限流", async () => {
+  });
+  it("key 不在能力表：现状模式（无授权文件）下开关写 true，新功能开着 能打开（防「进了能力表就永远关」）", () => {
+    授权 = 缺失;
+    expect(Object.values(能力表)).not.toContain("ai-rate-limit");
+    开关 = true;
+    expect(新功能开着("ai-rate-limit")).toBe(true);
+    开关 = undefined;
+    expect(新功能开着("ai-rate-limit")).toBe(false);
+  });
+  it("库出错：退回内存窗口，仍正确限流", async () => {
     const 原 = prisma.entAiHit.deleteMany;
     (prisma.entAiHit as { deleteMany: unknown }).deleteMany = () => { throw new Error("db down"); };
     try {
