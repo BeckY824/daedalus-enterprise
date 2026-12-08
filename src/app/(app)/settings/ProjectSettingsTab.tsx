@@ -9,14 +9,12 @@ import type { 导出必填拦截Action } from "./required-block-actions";
 import type { 试算必填Action } from "./revert-trial-actions";
 import { RevertLastCard, type 回退动作 } from "./RevertTrial";
 import type { 时限范围 } from "@/lib/enterprise/edit-perm-table";
-import { type 分配谁能用配置 } from "@/lib/enterprise/assign-use";
 import { type 卡点默认, type 卡点角色开关 } from "@/lib/project/blocker-rules";
 import type { 原因行 } from "@/lib/project/blocker";
 import { type 三套提成比例, type 提成范围, type 按人提成比例 } from "@/lib/project/commission";
 import { 动作出错话 } from "@/lib/stale-deploy";
 import type { 字典项, 存结果, 结果, 卡忙 } from "./seg/project-shared";
 import DictCard from "./seg/DictCard";
-import EntDictCard from "./seg/EntDictSeg";
 import HoldCapCard from "./seg/HoldCap";
 import TimeoutCard from "./seg/Timeout";
 import PoolRouteCard from "./seg/PoolRoute";
@@ -35,10 +33,6 @@ export type 项目设置 = {
   类别们: 字典项[];
   /** 企业版组织规则，每条默认关；不是企业版 = null，卡片不出（服务端读的 企业版()） */
   组织规则: 组织规则 | null;
-  /** 企业版选项字典（分配方式、回收原因……），按种类分；不是企业版 = null，卡片不出 */
-  企业选项: Record<string, 字典项[]> | null;
-  /** 分配方式每一项谁能用（存过的；没存的项按默认）；不是企业版不给 */
-  分配谁能用?: 分配谁能用配置;
   /** 每人手上线索 / 商机阶段的项目数（userId → 个数），算持有上限的口径 */
   持有: Record<string, number>;
   /**
@@ -78,7 +72,7 @@ export type 项目设置 = {
 
 
 /**
- * 设置里的「项目模式」一栏（开关开着才有）：项目组员的角色字典、异常类别字典，企业版再加组织规则；谁能改看 value.挡，别人只看。
+ * 设置里的「项目模式」一栏（开关开着才有）：项目组员的角色字典、异常类别字典，企业版再加组织规则（企业选项字典 E-1026 起在「业务配置」栏）；谁能改看 value.挡，别人只看。
  * 成员的上级归部门编制管，不在这里
  */
 export default function ProjectSettingsTab({ value, 成员 }: { value: 项目设置; 成员: { id: string; name: string }[] }) {
@@ -149,7 +143,6 @@ export default function ProjectSettingsTab({ value, 成员 }: { value: 项目设
         停用说明="停用后不能再选；已经用着它的项目不变"
         项们={value.类别们} 挡={value.挡.字典} 跑={卡("类别").跑} 加={加项目异常类别} 改={改项目异常类别}
       />
-      {value.企业选项 && <EntDictCard 各类={value.企业选项} 谁能用配置={value.分配谁能用 ?? {}} 挡={value.挡.字典} 卡={卡} />}
       {value.组织规则 && value.回退 && <RevertLastCard 回退={value.回退} {...卡("组织规则")} />}
       {value.组织规则 && <HoldCapCard 规则={value.组织规则.公海} 持有={value.持有} 成员={成员} 挡={value.挡.持有上限} {...卡("组织规则")} />}
       {value.组织规则 && <PoolRouteCard />}
