@@ -1,6 +1,7 @@
 import { 待认领条件, 数据页按人排待认领 } from "@/lib/project/pending-claim";
 import { prisma } from "@/lib/prisma";
 import { 成员选项 } from "@/lib/utils";
+import { 线索瀑布, 现状转商机数 } from "@/lib/review/metrics";
 import { 阶段们, 字典of, 本套位置, 结局们of, 是交付, type 阶段, type 阶段字典 } from "@/lib/project/nodes";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 是我放回的公海项目条件 } from "@/lib/project/pool-owner";
@@ -100,25 +101,13 @@ async function 后售那片(): Promise<Prisma.ProjectWhereInput> {
   return { AND: [{ phase: "线索", node: { in: 同名们("潜客培育") } }, await 后售客户片段()] };
 }
 
+/** 线索瀑布各节点的数（算法在复盘口径层 review/metrics.ts 线索瀑布；这里只补页面的默认字典：团队版字典） */
 export function 线索节点of(rows: readonly 线索行[], 字典: 阶段字典 = 字典of(false)): 线索节点格[] {
-  const 在线索 = rows.filter((p) => p.phase === "线索").map((p) => 拆后的节点(本套位置(p, 字典)));
-  return 统计节点们("线索", 字典).map((node) => {
-    const 这里 = 在线索.filter((p) => p.node === node);
-    const 死了 = 这里.filter((p) => p.result === "线索流失");
-    return {
-      node,
-      count: 个数(这里.filter((p) => !p.result && !p.pooledAt)),
-      流失: 个数(死了.filter((p) => !p.拆出 && !p.判无效)),
-      判无效: 个数(死了.filter((p) => !p.拆出 && p.判无效)),
-      项目合并: 个数(死了.filter((p) => p.拆出 === "项目合并")),
-      重复线索: 个数(死了.filter((p) => p.拆出 === "重复线索")),
-      退回公海: 个数(这里.filter((p) => !p.result && p.pooledAt)),
-    };
-  });
+  return 线索瀑布(rows, 字典);
 }
-/** 走出线索阶段、进了商机或订单的（有结局的按结局认阶段：线索流失归线索，不算） */
+/** 走出线索阶段、进了商机或订单的（有结局的按结局认阶段：线索流失归线索，不算）。算法在 review/metrics.ts 现状转商机数 */
 export function 线索转商机of(rows: readonly 线索行[]): number {
-  return 个数(rows.filter((p) => p.phase !== "线索" && p.result !== "线索流失"));
+  return 现状转商机数(rows);
 }
 /** 只看（P15）：一个人 = 只这个人；一串 = 这些人里的（复盘「全部」= 上级能看的这一圈，服务端兜底） */
 export type 只看谁 = string | readonly string[];

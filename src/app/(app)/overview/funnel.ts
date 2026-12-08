@@ -12,22 +12,15 @@
  * 看得到哪些项目不在这里管：查库那层（lib/team-scope）已经按人限定了。
  */
 
-import { 是交付 } from "@/lib/project/stage-dict";
+import { 漏斗 } from "@/lib/review/metrics";
 
 export const 漏斗段们 = ["线索", "商机", "订单", "交付"] as const;
 export type 漏斗段 = (typeof 漏斗段们)[number];
 export type 漏斗格 = { 段: 漏斗段; count: number; 转化率: number | null };
 
-/** rows 可以是逐个项目，也可以是库里分组数出来的组（n = 这组几个，不给算 1 个） */
+/** rows 可以是逐个项目，也可以是库里分组数出来的组（n = 这组几个，不给算 1 个）。算法在复盘口径层 review/metrics.ts 漏斗 */
 export function 项目漏斗of(rows: readonly { phase: string; result: string | null; n?: number }[]): 漏斗格[] {
-  const 几个 = (xs: typeof rows) => xs.reduce((s, p) => s + (p.n ?? 1), 0);
-  const 数 = [
-    几个(rows),
-    几个(rows.filter((p) => p.phase === "商机" || p.phase === "订单")),
-    几个(rows.filter((p) => p.phase === "订单")),
-    几个(rows.filter((p) => 是交付(p.result))),
-  ];
-  return 漏斗段们.map((段, i) => ({ 段, count: 数[i], 转化率: i === 0 || 数[i - 1] === 0 ? null : 数[i] / 数[i - 1] }));
+  return 漏斗(rows);
 }
 
 /** 转化率写成人话：null 写「—」；整数百分比，不到 1% 但不是 0 的写「<1%」 */
