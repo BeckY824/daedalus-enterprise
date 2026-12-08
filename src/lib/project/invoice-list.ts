@@ -16,6 +16,7 @@ import { 客户显名, 显名列 } from "@/lib/enterprise/customer-title";
 import { 公海名打码 } from "@/lib/enterprise/phone-mask";
 import { 创建时间段 } from "@/lib/custom-date-range";
 import { 看全部 } from "@/lib/team-scope";
+import { 客户名或整号 } from "@/lib/search-keyword";
 import { 已开票撤回天数 } from "./invoiced-words";
 import { 可开票币种, 可开票金额 } from "./invoice-amount";
 
@@ -24,6 +25,8 @@ export type 开票状态 = (typeof 开票状态们)[number];
 
 export type 开票行 = {
   id: string;
+  /** 客户 id（点客户名进客户详情用）；公海客户不给（名字也是打码的） */
+  客户Id: string | null;
   客户: string;
   订单号: string;
   /** 可开票金额（E-628）= 合同金额 − 居间费 − 其他费用，财务手改过以手改值为准；合同金额没填且没手改 null（界面显示「—」） */
@@ -72,7 +75,7 @@ export async function 能用开票列表(me: 谁): Promise<boolean> {
 
 export async function 读开票页(
   me: 谁,
-  q: { 状态?: string; from?: string; to?: string; page?: unknown; pageSize?: unknown },
+  q: { 状态?: string; 关键词?: string; from?: string; to?: string; page?: unknown; pageSize?: unknown },
   现在: Date = new Date(),
 ): Promise<开票页> {
   if (!企业版()) return { ok: false, status: 403, error: 没权限话 };
@@ -82,8 +85,12 @@ export async function 读开票页(
   const 每页 = 每页们.includes(Number(q.pageSize)) ? Number(q.pageSize) : 20;
   const 页 = 读页码(q.page, 1);
   const 段 = 创建时间段(q.from, q.to);
+  // 关键词（服务端搜，跨页）：客户名 / 简称 / 客户编号、项目名；和已成交范围、状态、日期叠加（AND），不放宽
+  const 词 = (q.关键词 ?? "").trim().slice(0, 100);
+  const 词条件 = 词 ? { AND: [{ OR: [{ name: { contains: 词 } }, { customer: await 客户名或整号(词) }] }] } : {};
   const where = {
     ...已成交条件,
+    ...词条件,
     ...(状态 ? { invoiced: 状态 === "yes" } : {}),
     ...(段 ? { createdAt: 段 } : {}),
   };
@@ -102,6 +109,7 @@ export async function 读开票页(
     const 开 = 可开票金额(p);
     return {
       id: p.id,
+      客户Id: p.customer.pool ? null : p.customer.id,
       客户: 公海名打码(客户显名(p.customer), !!p.customer.pool),
       订单号: 公海名打码(p.name, !!p.customer.pool),
       可开票金额: 开.值,

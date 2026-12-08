@@ -2,25 +2,28 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { App, Button, Input, Modal, Popover, Tag } from "antd";
+import { App, Button, Input, Modal, Popconfirm, Popover, Tag } from "antd";
+import { InfoCircleOutlined } from "@ant-design/icons";
 import AmountInput, { 金额认不出 } from "@/components/AmountInput";
 import DataList, { type 列 } from "@/components/DataList";
+import ListSearch from "@/components/ListSearch";
+import ResetFilters from "@/components/ResetFilters";
 import FilterSelect from "@/components/FilterSelect";
 import CreatedRangeFilter from "@/components/CreatedRangeFilter";
-import { PageHead } from "@/components/ui";
+import { PageHead, RowLink } from "@/components/ui";
 import { useUrlFilters } from "@/lib/url-filters";
 import { 金额 } from "@/lib/currency";
 import type { 开票行 } from "@/lib/project/invoice-list";
 import { 可开票金额, 手改原因上限 } from "@/lib/project/invoice-amount";
 import { 勾开票列表, 改开票金额 } from "./actions";
 
-type 条件 = { status: string; createdFrom: string; createdTo: string };
+type 条件 = { keyword: string; status: string; createdFrom: string; createdTo: string };
 
 /** 财务开票列表（E-593 一；E-628 金额改成可开票金额）：只摆 客户、项目 / 订单、可开票金额、开票状态 + 勾 / 取消已开票标记；行点不进详情（不给 行链接） */
 export default function InvoicingView({ 行, 总数, 页, 每页, 能勾, 条件 }: { 行: 开票行[]; 总数: number; 页: number; 每页: number; 能勾: boolean; 条件: 条件 }) {
   const router = useRouter();
   const { message } = App.useApp();
-  const { f, apply, 翻页, pending } = useUrlFilters<条件>("/invoicing", 条件, 每页);
+  const { f, setF, apply, reset, 翻页, pending } = useUrlFilters<条件>("/invoicing", 条件, 每页);
   const [忙, set忙] = useState<string | null>(null);
   // 手改可开票金额（E-628）：弹窗里填新值（空 = 恢复按公式算）+ 原因（必填）
   const [改, set改] = useState<开票行 | null>(null);
@@ -56,8 +59,15 @@ export default function InvoicingView({ 行, 总数, 页, 每页, 能勾, 条件
   };
 
   const 列们: 列<开票行>[] = [
-    { key: "customer", title: "客户", dataIndex: "客户", 常驻: true, width: 200 },
-    { key: "order", title: "项目 / 订单", dataIndex: "订单号", width: 220 },
+    {
+      key: "customer", title: "客户", dataIndex: "客户", 常驻: true, width: 200,
+      render: (_: unknown, r) => (r.客户Id ? <RowLink href={`/customers/${r.客户Id}`} className="link-strong" title={r.客户}>{r.客户}</RowLink> : r.客户),
+    },
+    {
+      key: "order", title: "项目 / 订单", dataIndex: "订单号", width: 220,
+      // 空编号「NO.」整段不显示（兜底省略）
+      render: (_: unknown, r) => (/^\s*NO\.?\s*$/i.test(r.订单号 ?? "") || !r.订单号?.trim() ? "—" : <span title={r.订单号}>{r.订单号}</span>),
+    },
     {
       key: "amount", title: <span title="合同金额 − 居间费 − 其他费用；财务手改过的以手改值为准">可开票金额</span>, 列名: "可开票金额", dataIndex: "可开票金额", align: "right", width: 170,
       render: (_: unknown, r) => {
@@ -67,7 +77,7 @@ export default function InvoicingView({ 行, 总数, 页, 每页, 能勾, 条件
         const 明细 = `合同金额 ${空(r.合同金额)}；居间费 ${空(r.居间费)}；其他费用 ${空(r.其他费用)}${r.已手改 ? `；按公式算 ${空(公式)}；财务手改过，以手改值为准` : ""}`;
         const 负 = r.可开票金额 < 0;
         return (
-          <Popover trigger="click" content={<div role="note">{明细.split("；").map((x) => <div key={x}>{x}</div>)}{负 && <div className="inv-neg-hint">费用超过合同金额，请核对</div>}</div>}>
+          <Popover trigger={["hover", "click"]} content={<div role="note">{明细.split("；").map((x) => <div key={x}>{x}</div>)}{r.已手改 && <div>已手动改为 {金额(r.可开票金额, r.币种)}（原因见操作记录）</div>}{负 && <div className="inv-neg-hint">费用超过合同金额，请核对</div>}</div>}>
             <span role="button" tabIndex={0} className={负 ? "inv-tip inv-neg" : "inv-tip"} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); e.currentTarget.click(); } }}>
               {金额(r.可开票金额, r.币种)}{r.已手改 && <Tag color="orange">已手改</Tag>}{负 && <span className="inv-neg-hint">核对</span>}
             </span>
@@ -85,19 +95,39 @@ export default function InvoicingView({ 行, 总数, 页, 每页, 能勾, 条件
         }
         return (
           <>
-            <Button size="small" type="primary" loading={忙 === r.id} disabled={!!忙} onClick={() => void 点(r)}>标为已开票</Button>
+            <Popconfirm title="标为已开票？" description="标完可在 30 天内取消" okText="标为已开票" cancelText="再想想" disabled={!!忙} onConfirm={() => 点(r)}>
+              <Button size="small" className="inv-mark" loading={忙 === r.id} disabled={!!忙}>标为已开票</Button>
+            </Popconfirm>
             {" "}
-            <Button size="small" disabled={!!忙} onClick={() => 开改(r)}>改可开票金额</Button>
+            <Button size="small" type="text" className="inv-edit" disabled={!!忙} onClick={() => 开改(r)}>改可开票金额</Button>
           </>
         );
       },
     },
   ];
 
-  const 有筛 = !!(f.status || f.createdFrom || f.createdTo);
+  const 有筛 = !!(f.keyword || f.status || f.createdFrom || f.createdTo);
+  const 重置钮 = (
+    <Button type="primary" ghost onClick={reset}>重置筛选</Button>
+  );
   return (
     <>
-      <PageHead title="开票" subtitle="已成交的订单，只列客户、项目 / 订单、可开票金额、开票状态。可开票金额 = 合同金额 − 居间费 − 其他费用，明细悬停看；公式不对可手改（要写原因）" />
+      <PageHead
+        title="开票"
+        subtitle="已成交的订单，只列客户、项目 / 订单、可开票金额、开票状态"
+        titleAside={(
+          <>
+            <span className="inv-total">{总数.toLocaleString("en-US")} 笔订单</span>
+            <Popover
+              trigger={["hover", "click"]}
+              placement="bottomLeft"
+              content={<div role="note" className="inv-formula"><b>可开票金额口径</b><div>可开票金额 = 合同金额 − 居间费 − 其他费用。</div><div>悬停任意金额可看明细；与实际不符可手改（要写原因，记进操作记录）。</div></div>}
+            >
+              <button type="button" className="inv-formula-pill">计算公式说明 <InfoCircleOutlined aria-hidden /></button>
+            </Popover>
+          </>
+        )}
+      />
       <DataList<开票行>
         页="invoicing"
         回来还原
@@ -106,16 +136,26 @@ export default function InvoicingView({ 行, 总数, 页, 每页, 能勾, 条件
         行={行}
         加载中={pending}
         空态={{ title: "还没有已成交的订单", hint: "有成交的订单后这里按开票状态列出，财务在这里勾已开票。" }}
+        没对上={(
+          <div className="list-none inv-none">
+            <div>没有符合条件的开票记录</div>
+            <div className="inv-none-hint">换个筛选条件，或点击下方重置查看全部订单</div>
+            {重置钮}
+          </div>
+        )}
         筛选={(
           <>
-            <FilterSelect aria-label="开票状态" placeholder="全部开票状态" allowClear value={f.status || undefined} onChange={(v?: string) => apply({ status: v ?? "" })}
+            <ListSearch placeholder="搜客户名 / 项目名 / 客户编号" value={f.keyword} onChange={(v) => setF({ ...f, keyword: v })} onSearch={(v) => apply({ keyword: v })} />
+            <FilterSelect aria-label="开票状态" showSearch={false} placeholder="全部开票状态" allowClear value={f.status || undefined} onChange={(v?: string) => apply({ status: v ?? "" })}
               options={[{ value: "no", label: "未开票" }, { value: "yes", label: "已开票" }]} />
-            <CreatedRangeFilter from={f.createdFrom} to={f.createdTo} 改={(v) => apply(v)} />
+            <span className="inv-range"><CreatedRangeFilter from={f.createdFrom} to={f.createdTo} 改={(v) => apply(v)} /></span>
+            <ResetFilters 显示={有筛} onClick={reset} />
           </>
         )}
         分页={{ 当前页: 页, 每页, 总数, 翻页 }}
       />
       <Modal
+        rootClassName="inv-modal"
         open={!!改}
         title="改可开票金额"
         okText="保存"
@@ -128,8 +168,8 @@ export default function InvoicingView({ 行, 总数, 页, 每页, 能勾, 条件
           <>
             <p className="inv-adjust-line">{改.客户} · {改.订单号}</p>
             <p className="inv-adjust-line">现在：{改.可开票金额 == null ? "—" : 金额(改.可开票金额, 改.币种)}{改.已手改 ? "（已手改）" : ""}</p>
-            <AmountInput aria-label="新的可开票金额" min={0} max={1e12} precision={2} currency={改.币种} placeholder="新的可开票金额，留空 = 恢复按公式算" value={新值} onChange={(v) => set新值(v)} />
-            <Input.TextArea aria-label="手改原因" rows={3} maxLength={手改原因上限} placeholder="原因（必填），会记进操作记录" value={原因} onChange={(e) => set原因(e.target.value)} />
+            <AmountInput className="inv-adjust-amt" aria-label="新的可开票金额" min={0} max={1e12} precision={2} currency={改.币种} placeholder="新的可开票金额，留空 = 恢复按公式算" value={新值} onChange={(v) => set新值(v)} />
+            <Input.TextArea className="inv-adjust-ta" aria-label="手改原因" rows={3} maxLength={手改原因上限} placeholder="原因（必填），会记进操作记录" value={原因} onChange={(e) => set原因(e.target.value)} />
             {弹错 && <p role="alert" className="inv-adjust-err">{弹错}</p>}
           </>
         )}

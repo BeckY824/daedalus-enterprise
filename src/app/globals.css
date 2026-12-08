@@ -1428,6 +1428,19 @@ a.rec-step-b:hover { background: var(--row-hover); color: var(--ink); }
 .inv-tip { cursor: pointer; }
 .inv-neg, .inv-neg-hint { color: var(--danger-text); }
 .inv-adjust-err { margin: 8px 0 0; color: var(--danger-text); }
+.inv-total { color: var(--text-muted); font-size: var(--fs-note); font-variant-numeric: tabular-nums; }
+.inv-formula-pill { display: inline-flex; align-items: center; gap: 4px; padding: 0 10px; height: 24px; border: 1px solid var(--brand-line); border-radius: 999px; background: var(--brand-bg); color: var(--brand); font: inherit; font-size: var(--fs-note); cursor: pointer; }
+.inv-formula { max-width: 320px; color: var(--ink); }
+.inv-formula > div { margin-top: 4px; color: var(--text-muted); }
+.inv-range .ant-picker { border-radius: var(--r-ctl); }
+.inv-range .ant-picker input::placeholder { color: var(--text-muted); }
+.inv-mark.ant-btn { border-radius: 999px; border-color: var(--brand-line); background: var(--brand-bg); color: var(--brand); }
+.inv-edit.ant-btn { color: var(--text-muted); }
+.inv-none { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 24px 0; }
+.inv-none-hint { color: var(--text-muted); font-size: var(--fs-note); }
+.inv-adjust-amt.ant-input-number { width: 100%; border-radius: var(--r-card); margin-bottom: 8px; }
+.inv-modal .ant-modal-footer .ant-btn { border-radius: var(--r-card); }
+.inv-adjust-ta.ant-input { border-radius: var(--r-card); }
 /* 交付卡里的备货状态、物流状态、物流单号（迁移 154）：和下面两个勾隔开一点 */
 .proj-stock-rows { min-width: 0; margin-bottom: 4px; padding-bottom: 4px; border-bottom: 1px solid var(--border); }
 .proj-inline-err { color: var(--danger-text); overflow-wrap: anywhere; }
