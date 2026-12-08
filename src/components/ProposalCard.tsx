@@ -144,6 +144,7 @@ const 商机卡停用话 = "这里商机已并入项目，这张老建议卡不�
 export default function ProposalCard({
   proposal,
   记号,
+  自动确认,
   报,
   批,
   对话截图,
@@ -151,6 +152,8 @@ export default function ProposalCard({
 }: {
   proposal: Proposal;
   记号?: string;
+  /** 首页粘贴直写：服务端认出唯一客户、开关开着时为真。卡片自己点一次确认（走同一个 提交，能确认为假就不点；写成了也能撤销） */
+  自动确认?: boolean;
   /**
    * 这一问在对话框里带的截图原件（11-18 员工反馈「录入的时候还是添加不了截图」，lib/card-scan/originals.ts 对话截图）。
    * 企业版新线索卡上摆缩略图和「存成这条线索的附件」（默认勾上），确认建好后凭首条附件票传到新线索的首条沟通上
@@ -499,6 +502,14 @@ export default function ProposalCard({
   useEffect(() => {
     报Ref.current?.(proposal.id, { 状态: state, 能确认, 缺: 提示, 能撤, 后果, 不可撤销: 卡不可撤 });
   }, [proposal.id, state, 能确认, 提示, 能撤, 后果, 卡不可撤]);
+  /* 自动确认：只在刚出卡（记号没有结果）、能确认、记沟通卡的项目选项读回来之后点一次；之后不管成败都不再自动点，失败留在卡上等人 */
+  const 自动点过 = useRef(false);
+  useEffect(() => {
+    if (!自动确认 || 自动点过.current || !记号 || state !== "idle" || draft.kind !== "add_followup") return;
+    if (跟进项目们 === undefined || !能确认) return;
+    自动点过.current = true;
+    void 最新.current.提交();
+  }, [自动确认, 记号, state, draft.kind, 跟进项目们, 能确认]);
   const 交句柄 = 批?.交句柄;
   useEffect(() => {
     if (!交句柄) return;

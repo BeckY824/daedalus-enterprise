@@ -18,6 +18,9 @@ import { missingFields } from "@/lib/agent/proposals";
 import { 收名片卡们, 名片要查, 名片提示词 } from "@/lib/card-scan/agent-prompt";
 import { 生效组织规则 } from "@/lib/project/org-rules-store";
 import { AI流错误码 } from "@/lib/ai-stream-codes";
+import { 号码脱敏器 } from "@/lib/enterprise/phone-mask";
+import { 判直写, 像粘贴的聊天, 没认出话, 直写功能键 } from "@/lib/agent/direct-write";
+import { 新功能开着 } from "@/lib/capability";
 import { 计量调用, 计量回执, 取预估点数 } from "@/lib/enterprise/credit-meter";
 
 /** 一个问题最多多长。300 太短，一句完整的业务问题经常就写不下 */
@@ -168,9 +171,16 @@ export async function POST(req: Request) {
                 只读（HC-2b）：写不了 = 这个账号只读（界面据此不给写的追问）；拒了写 = 这一轮要 AI 记 / 改 / 删被拒了（界面出一行带锁的说明）。
                 两个都是服务端定的固定标记，不靠模型那段原话
               */
+              /*
+                首页粘贴直写：功能开关开、确认开关关、认出唯一客户才带「直写」（卡片自己点确认，写入走原有 applyProposal）；
+                粘了一大段聊天却没出卡 / 没认出时补一句固定的「没有写入」，不让人以为写进去了
+              */
+              const 原话 = question.trim().slice(0, 问题上限);
+              const 直 = 名片 || r.写不了 || !新功能开着(直写功能键) ? null : await 判直写({ 原话, 卡们: r.proposals, 我: user.id, 号: await 号码脱敏器(), 名片: false });
+              const 补话 = 直 && !直.直写 && 像粘贴的聊天(原话) && r.proposals.length === 0 ? `\n\n${没认出话}` : "";
               return {
                 ok: true as const,
-                answer: { text: r.text, records: r.records, customers: r.customers, proposals: r.写不了 ? [] : (名片 ?? r.proposals), ...(r.写不了 ? { 写不了: r.写不了 } : {}), ...(r.拒了写 ? { 拒了写: true } : {}) },
+                answer: { text: r.text + 补话, ...(直?.直写 ? { 直写: 直.卡id } : {}), records: r.records, customers: r.customers, proposals: r.写不了 ? [] : (名片 ?? r.proposals), ...(r.写不了 ? { 写不了: r.写不了 } : {}), ...(r.拒了写 ? { 拒了写: true } : {}) },
               };
                   },
                 ),
