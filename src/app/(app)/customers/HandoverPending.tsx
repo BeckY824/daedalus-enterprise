@@ -127,7 +127,7 @@ export default function HandoverPending({ 等我确认, 我发起的, 候选 = [
               <SchemeChip kind={接了.has(h.id) ? "ok" : "warn"}>{接了.has(h.id) ? "已确认" : "等你确认"}</SchemeChip>
               <span className="cu-ho-who">{`「${h.发起人}」→ 你`}</span>
               {名单(h)}
-              <span className="cu-ho-desc" title={是申请(h) ? "申请把名下客户移交给你，你接受后才生效" : h.kind === "离职" ? 范围(h, true) : undefined}>
+              <span className="cu-ho-desc">
                 {是申请(h) ? "申请移交，你接受后才生效" : h.kind === "离职" ? 范围(h, true) : h.reason ? `转让原因：${h.reason}` : ""}
               </span>
               {接了.has(h.id) ? <span className="cu-ho-done cu-ho-acts" role="status">✓ {是申请(h) ? "已接受" : "已接手"}</span> : <span className="sc-bar-act cu-ho-acts">
@@ -152,7 +152,7 @@ export default function HandoverPending({ 等我确认, 我发起的, 候选 = [
               <SchemeChip kind="info">{是申请(h) ? "移交申请中" : "交接中"}</SchemeChip>
               <span className="cu-ho-who">{`${h.发起人 === h.从 ? "我" : `「${h.发起人}」`} → 「${h.给}」`}</span>
               {名单(h)}
-              <span className="cu-ho-desc" title={`${范围(h)}，待「${h.给}」确认`}>
+              <span className="cu-ho-desc">
                 {h.kind === "离职" ? `${范围(h)}，` : ""}{`待「${h.给}」确认`}{是申请(h) ? "，确认前仍在原负责人名下" : ""}
               </span>
               <span className="sc-bar-act cu-ho-acts">

@@ -151,7 +151,7 @@ export default function ChannelDash({
     const 数字 = <Link href={去} className="chan-dash-top-n"><b>{数(x.线索)}</b><LinkPending /></Link>;
     return (
       <li key={x.id}>
-        <button type="button" className="link-plain chan-dash-ell" title={x.name} onClick={() => 看详情(x.id)}>{x.name}</button>
+        <button type="button" className="link-plain chan-dash-ell" onClick={() => 看详情(x.id)}>{x.name}</button>
         {/* 条宽：按 5% 一档给类 */}
         <span className="chan-dash-top-bar"><i className={宽类(榜顶 ? x.线索 / 榜顶 : 0)} /></span>
         {名单段(x.线索, x.名单) ? <Tooltip title={<RosterNote 总数={x.线索} 名单={x.名单} channelId={x.id} 链={链} />}>{数字}</Tooltip> : 数字}

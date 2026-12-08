@@ -743,8 +743,8 @@ export default function PoolView({ 行, 总数, 分项, 当前页, pageSize, 快
           return (
             <div key={c.id} className={走的[c.id] ? "pool-sub-row pool-sub-leave" : 回来的.includes(c.id) ? "pool-sub-row pool-sub-back" : "pool-sub-row"} role="listitem">
               <RowLink href={c.项目去 ?? `/projects/${c.projectId}`} className="fulltext" title={c.项目名 ?? ""}>{c.项目名 ?? "项目"}</RowLink>
-              <span className="clamp" title={c.进程 ?? ""}>{c.进程 ?? 没原因}</span>
-              <span className="clamp muted" title={`${方式}：${c.入池原因}`}>{方式} · {c.入池原因}</span>
+              <span className="clamp">{c.进程 ?? 没原因}</span>
+              <span className="clamp muted">{方式} · {c.入池原因}</span>
               <span className="nowrap muted" title={fmtDateTime(c.入池时间)}>{smartTime(c.入池时间)}</span>
               <span className="pool-sub-act">
                 {操作(c, 因, 更多(c))}

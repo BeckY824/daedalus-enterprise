@@ -259,7 +259,7 @@ export function BlockerList({ 们, 带项目 = false, 空 = "还没有卡点", �
             <article key={b.id} className={`bk-card${认领中 ? " is-claimed" : ""}`} data-status={状态} aria-label={`卡点 ${b.code}`}>
               <div className="bk-r1">
                 {带项目 ? (
-                  <Link href={b.项目去 ?? `/projects/${b.projectId}`} className="bk-proj" title={b.项目}>{b.项目}<LinkPending /></Link>
+                  <Link href={b.项目去 ?? `/projects/${b.projectId}`} className="bk-proj">{b.项目}<LinkPending /></Link>
                 ) : null}
                 {!在分栏 && (
                   <span className="bk-st"><i className={`rblk-dot ${状态圆点[状态] ?? ""}`} aria-hidden />{状态}</span>
@@ -283,7 +283,7 @@ export function BlockerList({ 们, 带项目 = false, 空 = "还没有卡点", �
                   </span>
                 )}
               </div>
-              {标题另写 && <div className="bk-title" title={b.title}>{b.title}</div>}
+              {标题另写 && <div className="bk-title">{b.title}</div>}
               {(b.description || (b.有标题 && !标题另写)) && <div className="bk-desc">{b.description || b.title}</div>}
               {(写会签 || b.认领.some((c) => c.note) || b.resourceRequest || b.solution || b.result) && (
                 <div className="bk-prog">
@@ -435,7 +435,7 @@ export function BlockerTable({ 们 }: { 们: 卡点卡[] }) {
             const 因 = b.原因们.map((r) => r.name).concat(b.原阻碍主体 ? [`原阻碍主体：${b.原阻碍主体}`] : []).join("、");
             return (
               <tr key={b.id} data-status={状态}>
-                <td className="rbk-tbl-proj"><Link href={b.项目去 ?? `/projects/${b.projectId}`} title={b.项目}>{b.项目}<LinkPending /></Link></td>
+                <td className="rbk-tbl-proj"><Link href={b.项目去 ?? `/projects/${b.projectId}`}>{b.项目}<LinkPending /></Link></td>
                 <td><span className="bk-st"><i className={`rblk-dot ${状态圆点[状态] ?? ""}`} aria-hidden />{状态}</span></td>
                 <td>
                   {b.type === "重要卡点" ? <span className="bk-flag is-bad">{b.type}</span> : <span>{b.type}</span>}

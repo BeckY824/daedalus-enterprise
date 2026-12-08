@@ -67,7 +67,7 @@ export default function InvoicingView({ 行, 总数, 页, 每页, 能勾, 条件
     {
       key: "order", title: "项目 / 订单", dataIndex: "订单号", width: 220,
       // 空编号「NO.」整段不显示（兜底省略）
-      render: (_: unknown, r) => (/^\s*NO\.?\s*$/i.test(r.订单号 ?? "") || !r.订单号?.trim() ? "—" : <span title={r.订单号}>{r.订单号}</span>),
+      render: (_: unknown, r) => (/^\s*NO\.?\s*$/i.test(r.订单号 ?? "") || !r.订单号?.trim() ? "—" : <span>{r.订单号}</span>),
     },
     {
       key: "amount", title: <span title="合同金额 − 居间费 − 其他费用；财务手改过的以手改值为准">可开票金额</span>, 列名: "可开票金额", dataIndex: "可开票金额", align: "right", width: 170,

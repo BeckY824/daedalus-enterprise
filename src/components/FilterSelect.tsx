@@ -254,7 +254,7 @@ export default function FilterSelect<V = any, O extends BaseOptionType | Default
       const 选了 = o.value === (rest.value as unknown);
       return (
         <div
-          key={`o${i}`} id={禁 ? undefined : `${列表号}-${号}`} role="option" aria-selected={选了} aria-disabled={禁 || undefined} title={选项文字(o as never)}
+          key={`o${i}`} id={禁 ? undefined : `${列表号}-${号}`} role="option" aria-selected={选了} aria-disabled={禁 || undefined}
           className={["fp-opt", 选了 && "fp-opt-selected", !禁 && 号 === 高亮 && "fp-opt-active", 禁 && "fp-opt-disabled"].filter(Boolean).join(" ")}
           onMouseDown={(e) => e.preventDefault()}
           onMouseEnter={() => { if (!禁) set高(号); }}
