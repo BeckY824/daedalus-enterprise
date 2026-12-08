@@ -6809,7 +6809,7 @@ button.proj-miss-chip { cursor: pointer; }
 :root:root .data-shell-body .home-card:not(.is-on):hover { border-color: var(--card-line); background: var(--row-hover); }
 :root:root .data-shell-body .home-card:not(.home-card-warn, .home-card-good):hover .home-card-v { color: inherit; }
 /* R1 逾期 0 条：数字灰（不是 0 也标红） */
-:root:root .btodo-card.is-zero .home-card-v { color: var(--text-faint); font-weight: 500; }
+:root:root .btodo-card.is-zero .home-card-v { color: var(--text-muted); font-weight: 500; }
 /* 换筛选：旧内容淡一档不低于 0.7（R-新1，卡点页签 R-A 已改） */
 :root:root .data-shell-pending,
 :root:root .data-shell-body .is-pending { opacity: 0.7; }
