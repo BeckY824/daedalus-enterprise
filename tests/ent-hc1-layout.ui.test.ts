@@ -338,7 +338,10 @@ it("C3（390，标题短 + 跨天的指定回复时段）：浮层里不折行�
     await page.locator(".cli-head-chip").click();
     const 时 = await page.locator(".cli-head-pop .home-cth-todo-time", { hasText: "指定回复" }).evaluate((e) => ({ t: e.textContent, w: e.getBoundingClientRect().width }));
     expect(时.t).toMatch(/^指定回复 .+ – .+/);
-    expect(时.w, "时间串要够长才测得出（3703 上是 249 宽）").toBeGreaterThan(200);
+    // 12-07 方案 C：≤480 灰字说明（含这段时间串）不摆在行里，整句进 ⓘ——行里不再有 249 宽的不折行串，浮层自然不横滚；整句要在 ⓘ 里读得到
+    expect(时.w, "手机上说明收进 ⓘ，行里的时间串不占宽").toBe(0);
+    const 说明 = await page.locator(".cli-head-pop .home-cth-todo", { has: page.locator(".home-cth-todo-time", { hasText: "指定回复" }) }).locator(".sc-info").getAttribute("aria-label");
+    expect(说明, "时间串整句在 ⓘ 里").toContain((时.t ?? "").trim());
     const 层 = await page.locator(".cli-head-pop").evaluate((e) => ({ sw: e.scrollWidth, cw: e.clientWidth }));
     expect(层.sw, JSON.stringify(层)).toBeLessThanOrEqual(层.cw);
     const 越界 = await page.locator(".cli-head-pop .home-cth-todo").evaluateAll((rows) => rows.flatMap((row) => {
@@ -633,7 +636,9 @@ for (const [宽, 待办] of [[1366, 0], [1366, 2], [1024, 0], [390, 0], [390, 2]
       const 起 = 待办 ? (await 盒(page, ".cli-frame > .home-cth-todo", true)).b : 框.t + 框内.bt + 框内.pt;
       const 问候 = await 盒(page, ".cli-frame > .cli-welcome");
       const 输 = await 盒(page, ".cli-frame > .cli-composer");
-      const 上 = 问候.t - 起 - (待办 ? 16 : 0);
+      // 待办条和问候之间的外边距（方案 C 白条 margin-bottom = var(--s2)）：从样式里读，不写死
+      const 距 = 待办 ? await page.locator(".cli-frame > .home-cth-todo").last().evaluate((e) => parseFloat(getComputedStyle(e).marginBottom)) : 0;
+      const 上 = 问候.t - 起 - 距;
       const 下 = 框.b - 框内.bb - 框内.pb - 输.b;
       // 12-07 首页定稿：居中偏上——剩余空隙三等分，上 1 份、下 2 份（下 = 2 × 上，±3），仍不贴框顶
       expect(Math.abs(下 - 2 * 上), JSON.stringify({ 上, 下 })).toBeLessThanOrEqual(3);

@@ -5666,9 +5666,9 @@ span.cu-said { display: inline; margin: 0 0 0 var(--s2); }
 .home-cth-todo-one .home-cth-todo-s { flex-basis: 0; }
 /* 首页置顶「新分到你的线索，可以放弃（豁免）」（dashboard/GiveUpHomeTodo.tsx，方案 C 12-07）：白色柔影单行条，名字 + 时限在左、两颗浅雾灰按钮在右
    （电脑 28 高、手机 32 高，点击区都不小于 28 / 32）；多条汇总成一行、点开才逐条列；390 宽也是单行、名字省略、首屏可见、不横滚 */
-.home-giveup { display: grid; gap: var(--s2); margin-bottom: 16px; min-width: 0; }
+.home-giveup { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s2); margin-bottom: 16px; min-width: 0; } /* 单列 minmax(0,1fr)：展开的列表（.sc-panel）否则按名字全长撑开，390 宽按钮被挤出视口 */
 .home-giveup-name { font-weight: 600; }
-.home-giveup-panel { margin-top: 0; }
+.home-giveup-panel { margin-top: 0; min-width: 0; }
 .home-giveup-a .sc-act { min-height: 28px; }
 @media (max-width: 767px) {
   .home-giveup-a .sc-act { min-height: 32px; padding-inline: 8px; }
@@ -7633,8 +7633,8 @@ button.proj-miss-chip { cursor: pointer; }
 :root:root .cli-frame .cli-plus { border-radius: 50%; background: var(--sc-mist); color: var(--ink-soft); }
 :root:root .cli-frame .cli-plus:hover:not(:disabled) { background: var(--hover); }
 :root:root .cli-frame .cli-send:disabled { background: var(--brand); color: var(--on-ink); opacity: .45; cursor: not-allowed; }
-/* 12-08 对稿：欢迎块的字号、字重、间距照稿——问候 28 / 600 贴紧字距，副标题 6px 下来、灰一档，三颗快捷问横排（窄了自动折行），胶囊上下 22 / 18；整组仍上下居中（11-11 用户定） */
-:root:root .cli-frame .cli-welcome-t { font-size: 28px; letter-spacing: -0.025em; line-height: 1.25; }
+/* 12-08 对稿：欢迎块的字号、字重、间距照稿——问候取大数字档 26（字号只许六档令牌）/ 600 贴紧字距，副标题 6px 下来、灰一档，三颗快捷问横排（窄了自动折行），胶囊上下 22 / 18；整组仍上下居中（11-11 用户定） */
+:root:root .cli-frame .cli-welcome-t { font-size: var(--fs-num); letter-spacing: -0.025em; line-height: 1.25; }
 :root:root .cli-frame .cli-welcome-s { margin-top: 6px; color: var(--text-muted); }
 :root:root .cli-frame-q .cli-welcome-q { flex-direction: row; flex-wrap: wrap; align-items: center; margin-top: 22px; gap: var(--s2); }
 :root:root .cli-empty .cli-frame .cli-composer { padding-top: 18px; }
