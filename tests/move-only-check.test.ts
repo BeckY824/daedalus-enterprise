@@ -367,15 +367,16 @@ describe("move-only-check：opus 第四轮 1、2、3 + 建议", () => {
     expect(r).toContain("外部转出多了或变了（源名|模块|对外名）：bar|/r/a/a|foo");
     expect(r).toContain("外部转出少了或变了（源名|模块|对外名）：foo|/r/a/a|foo");
   });
-  it("外部转出挪到新文件、原文件顺内部链转出：不误报", () => {
-    expect(比对(`export { foo } from "./a";`, [`export { foo } from "./n/x";`, `export { foo } from "../a";`], 名)).toEqual([]);
+  it("外部转出挪到新文件、原文件顺内部链转出：第五轮起报「新文件里有外部模块转出」（外部转出只许留在被拆文件）", () => {
+    const r = 比对(`export { foo } from "./a";`, [`export { foo } from "./n/x";`, `export { foo } from "../a";`], 名);
+    expect(r).toEqual([`新文件里有外部模块转出：${N} 从 /r/a/a 转出 foo`]);
   });
   it("外部转出挪到新文件、原文件顺内部链改了对外名：报", () => {
     const r = 比对(`export { foo } from "./a";`, [`export { foo as bar } from "./n/x";`, `export { foo } from "../a";`], 名);
     expect(r.some((d) => d.startsWith("外部转出"))).toBe(true);
   });
-  it("export * from 经内部链转出：不误报；丢了：报", () => {
-    expect(比对(`export * from "./a";`, [`export * from "./n/x";`, `export * from "../a";`], 名)).toEqual([]);
+  it("export * from 经内部链转出：只报新文件外部转出；丢了：报", () => {
+    expect(比对(`export * from "./a";`, [`export * from "./n/x";`, `export * from "../a";`], 名)).toEqual([`新文件里有外部模块转出：${N} 从 /r/a/a 转出 *`]);
     expect(比对(`export * from "./a";`, [`export * from "./n/x";`, ``], 名).some((d) => d.startsWith("外部转出少了"))).toBe(true);
   });
 
@@ -420,5 +421,51 @@ describe("move-only-check：opus 第四轮 1、2、3 + 建议", () => {
       expect(r.status).toBe(2);
       expect(r.stderr).toContain("用法");
     }
+  });
+});
+
+describe("move-only-check：opus 第五轮 1、2", () => {
+  const O = "/r/a/o.ts";
+  const N = "/r/a/n/x.ts";
+  const 名 = [O, N];
+
+  it("第五轮1：被拆文件 export { a2 as a } from 新文件（拆前没有这对改名）：报", () => {
+    const 前 = `export function a(){return 1}\nfunction a2(){return 2}`;
+    const r = 比对(前, [`export { a2 as a } from "./n/x";`, `export function a(){return 1}\nexport function a2(){return 2}`], 名);
+    expect(r.some((d) => d.includes("转出改名") && d.includes("a2"))).toBe(true);
+  });
+  it("第五轮1：被拆文件本地 function a2; export { a2 as a }（拆前没有）：报", () => {
+    const 前 = `export function a(){return 1}\nfunction a2(){return 2}`;
+    const r = 比对(前, [`function a2(){return 2}\nexport { a2 as a };\nexport { a } from "./n/x";`, `export function a(){return 1}`], 名);
+    expect(r.some((d) => d.includes("转出改名") && d.includes("a2"))).toBe(true);
+  });
+  it("第五轮1：拆前就有 export { a2 as a }，拆后声明挪走经内部转出：不误报", () => {
+    const 前 = `function a2(){return 2}\nexport { a2 as a };`;
+    expect(比对(前, [`export { a2 as a } from "./n/x";`, `export function a2(){return 2}`], 名)).toEqual([]);
+  });
+
+  it("第五轮2：新文件 export { X } from 外部模块，另一新文件 import 它：报", () => {
+    const 前 = `import { x } from "lib";\nconst X = 1;\nexport function f(){ return X + x }`;
+    const r = 比对(前, [`import { x } from "lib";\nimport { X } from "./n/x";\nexport function f(){ return X + x }`, `export { X } from "lib";`], 名);
+    expect(r.some((d) => d.includes("不是挪过来的声明") || d.includes("不是目标自己声明"))).toBe(true);
+    expect(r.some((d) => d.includes("新文件里有外部模块转出"))).toBe(true);
+  });
+  it("第五轮2：内部 import 的名字目标只是转出、不是自己声明：报", () => {
+    const 前 = `import { x } from "lib";\nconst X = 1;\nexport function f(){ return X + x }`;
+    const r = 比对(前, [`import { X } from "./n/x";\nexport { X } from "lib";\nexport function f(){ return X }`, `const X = 1;\nexport {};`], 名);
+    expect(r.length).toBeGreaterThan(0);
+    const r2 = 比对(`const X = 1;\nexport function f(){ return X }`, [`import { X } from "./n/x";\nexport function f(){ return X }`, `export { X } from "lib";`], 名);
+    expect(r2.some((d) => d.includes("不是挪过来的声明"))).toBe(true);
+  });
+  it("第五轮2：拆后出现拆前没有的 import = require：报；拆前就有同样一条：不报", () => {
+    const 前 = `export const v = 1;`;
+    expect(比对(前, [`export { v } from "./n/x";`, `import fs = require("fs");\nexport const v = 1;`], 名).length).toBeGreaterThan(0);
+    const 前2 = `import fs = require("fs");\nexport const v = fs;`;
+    expect(比对(前2, [`export { v } from "./n/x";`, `import fs = require("fs");\nexport const v = fs;`], 名)).toEqual([]);
+  });
+  it("第五轮2：import type 与 import 互换：报", () => {
+    const 前 = `import { T } from "lib";\nexport const v: T = 1 as any;`;
+    const r = 比对(前, [`export { v } from "./n/x";`, `import type { T } from "lib";\nexport const v: T = 1 as any;`], 名);
+    expect(r.some((d) => d.includes("import 绑定丢失"))).toBe(true);
   });
 });

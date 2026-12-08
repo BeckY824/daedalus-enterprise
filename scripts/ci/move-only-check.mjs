@@ -113,15 +113,23 @@ export function 解析(源码, 文件名 = "x.ts") {
       if (!n.importClause) 副作用们.add(m);
       else {
         const c = n.importClause;
-        const 记 = (导入名, 本地名) => { 绑定们.add(`${m}#${导入名}>${本地名}`); 绑定详情.push({ 模块: m, 导入名, 本地名 }); };
-        if (c.name) 记("default", c.name.text);
-        if (c.namedBindings && ts.isNamespaceImport(c.namedBindings)) 记("*", c.namedBindings.name.text);
-        else if (c.namedBindings) for (const e of c.namedBindings.elements) 记((e.propertyName ?? e.name).text, e.name.text);
+        const 记 = (导入名, 本地名, 仅类型 = false) => { 绑定们.add(`${m}#${仅类型 ? "type " : ""}${导入名}>${本地名}`); 绑定详情.push({ 模块: m, 导入名, 本地名 }); };
+        if (c.name) 记("default", c.name.text, c.isTypeOnly);
+        if (c.namedBindings && ts.isNamespaceImport(c.namedBindings)) 记("*", c.namedBindings.name.text, c.isTypeOnly);
+        else if (c.namedBindings) for (const e of c.namedBindings.elements) 记((e.propertyName ?? e.name).text, e.name.text, c.isTypeOnly || e.isTypeOnly);
       }
       continue;
     }
     if (ts.isImportEqualsDeclaration(n)) {
-      if (ts.isExternalModuleReference(n.moduleReference) && ts.isStringLiteral(n.moduleReference.expression)) 模块们.add(模块键(n.moduleReference.expression.text, 文件名));
+      const 本 = n.name.text;
+      if (ts.isExternalModuleReference(n.moduleReference) && ts.isStringLiteral(n.moduleReference.expression)) {
+        const m = 模块键(n.moduleReference.expression.text, 文件名);
+        模块们.add(m);
+        绑定们.add(`${m}#=>${本}`); 绑定详情.push({ 模块: m, 导入名: "=", 本地名: 本 });
+      } else {
+        const m = `<entity>${n.moduleReference.getText(sf)}`;
+        绑定们.add(`${m}#=>${本}`); 绑定详情.push({ 模块: m, 导入名: "=", 本地名: 本 });
+      }
       continue;
     }
     if (ts.isExportDeclaration(n)) {
@@ -195,7 +203,7 @@ export function 解析(源码, 文件名 = "x.ts") {
     }
   }
   const 声明 = new Map([...段们].map(([k, v]) => [k, 哈希(v.join("\n"))]));
-  return { 声明, 导出名, 导出态, 指令, 有异步导出, 模块们, 副作用们, 转出们, 绑定们, 绑定详情 };
+  return { 声明, 导出名, 导出态, 指令, 有异步导出, 模块们, 副作用们, 转出们, 绑定们, 绑定详情, 本地转出 };
 }
 
 /** 比对：拆前一份源码，拆后多份源码（第一份是被拆文件）。返回 { 差异, 提示 }；差异为空 = 0 差异，提示只列出不算差异 */
@@ -224,7 +232,7 @@ export function 比对带提示(拆前源码, 拆后源码们, 文件名们 = �
       }
       const 目标 = 文件表0.get(模块);
       if (导入名 !== 本地名) 差异.push(`内部 import 改了名字（${导入名} → ${本地名}）：${文件名们[i]} 从 ${模块}`);
-      else if (!前声明名.has(导入名) || !目标 || !目标.导出名.has(导入名)) 差异.push(`内部 import 的 ${导入名} 不是挪过来的声明：${文件名们[i]} 从 ${模块}`);
+      else if (!前声明名.has(导入名) || !目标 || !目标.导出名.has(导入名) || ![...目标.声明.keys()].some((k) => k.slice(k.indexOf(":") + 1) === 导入名)) 差异.push(`内部 import 的 ${导入名} 不是挪过来的声明：${文件名们[i]} 从 ${模块}`);
     }
   });
   解后.forEach((r, i) => { if (i > 0 && r.模块们.has(文件键(文件名们[0]))) 差异.push(`新文件 import 了被拆文件（循环依赖风险）：${文件名们[i]}`); });
@@ -233,6 +241,12 @@ export function 比对带提示(拆前源码, 拆后源码们, 文件名们 = �
     解后.forEach((r, i) => { if (r.有异步导出 && !r.指令.includes(d)) 差异.push(`缺指令 "${d}"：${文件名们[i]}`); });
   }
   解后.forEach((r, i) => { for (const d of r.指令) if (!前.指令.includes(d)) 差异.push(`新增指令 "${d}"（拆前没有）：${文件名们[i]}`); });
+  // 新文件里出现外部模块的 export … from 一律报；外部转出只许留在被拆文件
+  解后.forEach((r, i) => { if (i > 0) for (const t of r.转出们) if (!内部.has(t.模块)) 差异.push(`新文件里有外部模块转出：${文件名们[i]} 从 ${t.模块} 转出 ${t.源名}`); });
+  // 转出改名对（源名≠对外名）：拆后所有文件的本地转出、内部 export … from 里的，必须在拆前同样收集到的集合里
+  const 改名对 = (r, 取内部) => [...r.本地转出, ...(取内部 ? r.转出们.filter((t) => 内部.has(t.模块) && t.源名 !== "*").map((t) => [t.源名, t.对外名]) : [])].filter(([a, b]) => a !== b).map(([a, b]) => `${a}>${b}`);
+  const 前改名 = new Set(改名对(前, true));
+  解后.forEach((r, i) => { for (const k of 改名对(r, true)) if (!前改名.has(k)) 差异.push(`转出改名（源名>对外名）拆前没有：${k}，在 ${文件名们[i]}`); });
   // 转出路径：export { a } from "./x" 指向拆后文件的，该文件必须真的声明了（或自己转出）a
   const 文件表 = new Map(文件名们.map((f, i) => [文件键(f), 解后[i]]));
   解后.forEach((r, i) => {
