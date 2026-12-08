@@ -74,6 +74,8 @@ import { 客户页沟通两样 } from "@/lib/enterprise/customer-follow-feed";
 import { 抬头节点们, 只留看得见的项目名 } from "@/lib/enterprise/customer-title";
 import { 页面看得到的客户 } from "@/lib/project/visible-customers";
 import { 显示用客户状态 } from "@/lib/enterprise/cust-status-auto-db";
+import ColdChoiceCard from "./ColdChoiceCard";
+import { 读三选一卡, 三选一天, 冷档 } from "@/lib/enterprise/cold-project-choice";
 import { 读客户三态, 读冷项目 } from "@/lib/enterprise/tri-state-detail";
 import { 三态开着 } from "@/lib/enterprise/tri-state-db";
 import { 补项目去 } from "@/lib/project/customer-detail-direct";
@@ -293,6 +295,12 @@ export default async function CustomerDetailPage({
   if (项目区?.当前) {
     const 并 = 项目区.当前.p.已并入 ?? null;
     项目区.已并入口 = <MergedIntoLine 待确认={项目区.当前.p.跨并待确认 ?? null} 单={并} 项目名={项目区.当前.p.name} 去={并 ? 客户页项目地址(customer.id, 并.到id) : null} 嵌入 />;
+  }
+  // 冷项目 180 天三选一卡（E-908）：当前项目到点才出；负责人本人能选，上级只读看见
+  // 页面上已读到的冷项目天数先判一道（没到三选一那天一条都不多查，保住详情页查询条数上限）
+  if (企 && 项目区?.当前 && 三态 && (冷项目[项目区.当前.p.id] ?? -1) >= 三选一天(冷档(await 生效组织规则()), 0)) {
+    const 卡 = await 读三选一卡(项目区.当前.p.id, me.id).catch(() => null);
+    if (卡) 项目区.已并入口 = <>{项目区.已并入口}<ColdChoiceCard projectId={项目区.当前.p.id} 卡={卡} 原因选项={项目区.当前.p.原因选项} /></>;
   }
   const [[汇总, 跟进去处, 可见项目], 转让选项, 全待办计划] = 只项目几样 ?? [[null, null, null], null, null];
   // 同事项目上的待办计划不露标题 / 负责人 / 链接，只数条数（P0-3，P-看-12、P-界面-62）：留下没挂项目的（含 P-转-10 市场留下的）、挂在我看得到的项目上的、本人的；

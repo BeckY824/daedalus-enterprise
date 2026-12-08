@@ -2172,8 +2172,10 @@ model EntProjectCold {
   project   Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
   /// 从哪天冷的（上海时间 YYYY-MM-DD）
   coldDay   String
-  /// 提醒到第几级：0 = 只标了冷，1 = 已抄直属上级，2 = 已给负责人三选一，3 = 已推条线总管理
+  /// 未用（保留列）
   level     Int      @default(0)
+  /// 180 天三选一选了「继续跟」的次数（迁移 20261206100000，E-908）：每次顺延 30 天、最多 3 次
+  deferCount Int     @default(0)
   updatedAt DateTime @updatedAt
 }
 
