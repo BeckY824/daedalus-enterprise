@@ -14,7 +14,8 @@ const 根 = path.resolve(__dirname, "..");
 //  - src/lib/enterprise/ability-config.ts 2 处：能力评估权重的「看 / 改」入口，是企业版整体功能，本身不是一项可开关的能力；
 //  - src/lib/enterprise/feishu-events.ts 1 处：飞书入站事件回调，叠加 !multiTenant()；暂无飞书入站能力 key，加 key 时迁到 能力()；
 //  - src/app/api/ai/stream/route.ts 1 处：名片识别免计量的前置判断，挂在计量模式内，沿用同文件另一处同写法。
-const 基线 = 1090;
+// 5.1 直写审后（总控定）：回调落表恢复 ent/main 原条件 企业版() && !multiTenant()（开关全关须与 main 一致），feishu-inbound 开关只管直写与 /feishu-inbox 入口，故基线回到 1091。
+const 基线 = 1091;
 const 定义文件 = new Set(["src/lib/enterprise/switch.ts", "src/lib/capability.ts"]);
 
 function 源文件(目录: string): string[] {

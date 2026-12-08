@@ -18,13 +18,21 @@ export type 飞书接口 = {
   /** 取一条消息；合并转发返回主消息 + 全部子消息（upper_message_id 指向主消息） */
   取消息(id: string): Promise<飞书子消息[]>;
   /** 下载消息里的图片 / 文件，失败返回 null */
-  取资源(消息id: string, key: string, 类: "image" | "file"): Promise<Uint8Array | null>;
+  取资源(消息id: string, key: string, 类: "image" | "file", 限?: 资源限): Promise<Uint8Array | null | "过大">;
 };
+/** 取资源的字节限：最大 = 超过就不取（返回 "过大"）；读到 = 只读前 N 字节（文本按流读够就停） */
+export type 资源限 = { 最大: number; 读到?: number };
 export type 识图函数 = (图: Uint8Array) => Promise<string | null>;
 export type 取文字结果 = { ok: true; text: string } | { ok: false; 原因: string; 不支持?: true };
 
 export const 不支持文件话 = "这个文件类型暂不支持（目前只能读 txt 文本），请把内容复制成文字发过来";
 export const 没认出图话 = "图里没认出文字，请换一张清楚点的截图或直接发文字";
+export const 过大话 = "文件或图片过大，暂不支持，请把内容复制成文字发过来";
+export const 编码不支持话 = "这个文本文件的编码暂不支持（只能读 UTF-8），请另存为 UTF-8 或把内容复制成文字发过来";
+export const 图片大小上限 = 10 * 1024 * 1024;
+export const 文件大小上限 = 1024 * 1024;
+export const 合并转发子消息上限 = 100;
+export const 合并转发识图上限 = 10;
 const 文本扩展 = /\.(txt|log|csv|md|text)$/i;
 const 每段上限 = 200_000;
 
@@ -55,8 +63,10 @@ export function 富文本取字(内容: Record<string, unknown>): string {
 }
 
 type 环境 = { 接口: 飞书接口; 识图: 识图函数; 谁: (飞书号: string) => Promise<string> };
+/** 一次取文字里还能识几张图（合并转发用；单条消息不设） */
+type 额度 = { 识图: number };
 
-async function 单条取字(m: { id: string; 类型: string; 内容: string }, 环: 环境): Promise<取文字结果> {
+async function 单条取字(m: { id: string; 类型: string; 内容: string }, 环: 环境, 额?: 额度): Promise<取文字结果> {
   const c = 解(m.内容);
   switch (m.类型) {
     case "text":
@@ -67,16 +77,25 @@ async function 单条取字(m: { id: string; 类型: string; 内容: string }, �
     }
     case "image": {
       if (!有值(c.image_key)) return { ok: false, 原因: 没认出图话 };
-      const 图 = await 环.接口.取资源(m.id, c.image_key, "image").catch(() => null);
+      if (额 && 额.识图-- <= 0) return { ok: false, 原因: 没认出图话 };
+      const 图 = await 环.接口.取资源(m.id, c.image_key, "image", { 最大: 图片大小上限 }).catch(() => null);
+      if (图 === "过大") return { ok: false, 原因: 过大话, 不支持: true };
       const 字 = 图 ? await 环.识图(图).catch(() => null) : null;
       return 字?.trim() ? { ok: true, text: 字.trim() } : { ok: false, 原因: 没认出图话 };
     }
     case "file": {
       const 名 = 有值(c.file_name) ? c.file_name : "";
       if (!有值(c.file_key) || !文本扩展.test(名)) return { ok: false, 原因: 不支持文件话, 不支持: true };
-      const 数据 = await 环.接口.取资源(m.id, c.file_key, "file").catch(() => null);
+      const 数据 = await 环.接口.取资源(m.id, c.file_key, "file", { 最大: 文件大小上限, 读到: 每段上限 }).catch(() => null);
+      if (数据 === "过大") return { ok: false, 原因: 过大话, 不支持: true };
       if (!数据) return { ok: false, 原因: "文件没取下来，请稍后再发一次" };
-      const 全 = new TextDecoder("utf-8").decode(数据.subarray(0, 每段上限)).replace(/^﻿/, "");
+      let 全: string;
+      try {
+        // fatal + stream：非 UTF-8（如 GBK）直接抛；按上限截断落在多字节字符中间不算错
+        全 = new TextDecoder("utf-8", { fatal: true }).decode(数据.subarray(0, 每段上限), { stream: true }).replace(/^\uFEFF/, "");
+      } catch {
+        return { ok: false, 原因: 编码不支持话, 不支持: true };
+      }
       const 字 = 全.length > 文件字数上限 ? 全.slice(0, 文件字数上限) : 全;
       return 字.trim() ? { ok: true, text: 字.trim() } : { ok: false, 原因: "文件里没有文字" };
     }
@@ -89,22 +108,29 @@ async function 单条取字(m: { id: string; 类型: string; 内容: string }, �
 export async function 合并转发取字(主id: string, 环: 环境): Promise<取文字结果> {
   const 全 = await 环.接口.取消息(主id).catch(() => null);
   if (!全) return { ok: false, 原因: "合并转发的聊天记录没取下来，请稍后再发一次" };
-  const 子们 = 全.filter((x) => x.id !== 主id && x.上级 === 主id);
-  if (!子们.length) return { ok: false, 原因: "合并转发里没有可读的消息" };
+  const 全部子们 = 全.filter((x) => x.id !== 主id && x.上级 === 主id);
+  if (!全部子们.length) return { ok: false, 原因: "合并转发里没有可读的消息" };
+  const 子们 = 全部子们.slice(0, 合并转发子消息上限);
+  // 发送人先批量查（每个飞书号只查一次）
+  const 号们 = [...new Set(子们.map((x) => x.发送人))];
+  const 名表 = new Map(await Promise.all(号们.map(async (号) => [号, await 环.谁(号)] as const)));
+  const 额: 额度 = { 识图: 合并转发识图上限 };
   const 行们: string[] = [];
   for (const 子 of 子们) {
-    const 名 = await 环.谁(子.发送人);
+    const 名 = 名表.get(子.发送人) ?? "对方";
     if (子.类型 === "merge_forward") {
       // 嵌套转发：只拆一层，里面的写占位
       行们.push(`${名}：[合并转发]`);
       continue;
     }
-    const r = await 单条取字(子, 环);
+    const r = await 单条取字(子, 环, 额);
     const 占位 = 子.类型 === "image" ? "[图片]" : 子.类型 === "file" ? "[文件]" : "[消息]";
     // 文本里的换行并成空格，保证「一行一条」
     行们.push(`${名}：${r.ok ? r.text.replace(/\s*\n\s*/g, " ") : 占位}`);
   }
-  return 行们.some((l) => !/：\[(图片|文件|消息|合并转发)\]$/.test(l)) ? { ok: true, text: 行们.join("\n") } : { ok: false, 原因: "合并转发里没有认出文字" };
+  if (!行们.some((l) => !/：\[(图片|文件|消息|合并转发)\]$/.test(l))) return { ok: false, 原因: "合并转发里没有认出文字" };
+  if (全部子们.length > 子们.length) 行们.push(`[其余 ${全部子们.length - 子们.length} 条消息未读取]`);
+  return { ok: true, text: 行们.join("\n") };
 }
 
 /** 一条入站事件（原文 JSON）→ 文字。不是消息事件 / 没有可读内容都回 ok:false */
@@ -124,7 +150,13 @@ export async function 事件取文字(rawContent: string, 环: 环境): Promise<
 /** 服务器识图：压到宽 ≤1600 的 JPEG 交识别池（长图不切块，识别质量以首页浏览器路径为准，见交回说明） */
 export const 服务器识图: 识图函数 = async (图) => {
   const [{ 取识别池 }, { 语言表 }, sharp] = await Promise.all([import("@/lib/card-scan/server/pool"), import("@/lib/card-scan/langs"), import("sharp").then((m) => m.default)]);
-  const 压 = await sharp(图).rotate().resize({ width: 1600, withoutEnlargement: true }).jpeg({ quality: 85 }).toBuffer();
+  let 压: Buffer;
+  try {
+    // 像素超限 / 坏图：当「没认出图」，不抛
+    压 = await sharp(图, { limitInputPixels: 4e7 }).rotate().resize({ width: 1600, withoutEnlargement: true }).jpeg({ quality: 85 }).toBuffer();
+  } catch {
+    return null;
+  }
   const 项们 = await 取识别池().认(new Uint8Array(压), 语言表["中英"].模型);
   const 框们 = 项们.map((x) => 四边形转框(x.poly as { x: number; y: number }[] | number[][], x.text, x.score, 0));
   return 框们成文字(框们) || null;
@@ -154,10 +186,44 @@ export function 真飞书接口(): 飞书接口 {
         };
       });
     },
-    async 取资源(消息id, key, 类) {
+    async 取资源(消息id, key, 类, 限) {
       const r = await 调(`/open-apis/im/v1/messages/${encodeURIComponent(消息id)}/resources/${encodeURIComponent(key)}?type=${类}`);
       if (!r.ok) return null;
-      return new Uint8Array(await r.arrayBuffer());
+      if (!限) return new Uint8Array(await r.arrayBuffer());
+      // 先看 content-length：声明超限直接不取
+      const 声明 = Number(r.headers.get("content-length"));
+      if (Number.isFinite(声明) && 声明 > 限.最大) {
+        await r.body?.cancel().catch(() => {});
+        return "过大";
+      }
+      if (!r.body) return null;
+      // 按流读：超过最大 = 过大；设了「读到」的读够就停（文本只要前 N 字节）
+      const 读 = r.body.getReader();
+      const 块们: Uint8Array[] = [];
+      let 共 = 0;
+      for (;;) {
+        const { done, value } = await 读.read();
+        if (done) break;
+        块们.push(value);
+        共 += value.byteLength;
+        if (限.读到 !== undefined && 共 >= 限.读到) {
+          await 读.cancel().catch(() => {});
+          break;
+        }
+        if (共 > 限.最大) {
+          await 读.cancel().catch(() => {});
+          return "过大";
+        }
+      }
+      const 全 = new Uint8Array(Math.min(共, 限.读到 ?? 共));
+      let 位 = 0;
+      for (const b of 块们) {
+        if (位 >= 全.length) break;
+        const 段 = b.subarray(0, 全.length - 位);
+        全.set(段, 位);
+        位 += 段.length;
+      }
+      return 全;
     },
   };
 }

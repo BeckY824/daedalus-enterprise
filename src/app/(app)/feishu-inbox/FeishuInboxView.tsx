@@ -41,7 +41,7 @@ export default function FeishuInboxView({ 行们 }: { 行们: 入站行[] }) {
     });
   return (
     <div>
-      <PageHead title="飞书消息" subtitle="机器人收到的消息。认出唯一客户的已直接记成跟进；认不出或有多位候选的留在这里，只有发送人本人看得到，挑好客户后才写入。" />
+      <PageHead title="飞书消息" subtitle="机器人收到的消息。认出唯一客户的已直接记成跟进；认不出或有多位候选的留在这里，只有发送人本人能挑客户写入。" />
       {本地.length === 0 ? (
         <Empty description="暂无待确认的飞书消息" />
       ) : (

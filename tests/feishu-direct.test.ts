@@ -17,6 +17,7 @@ vi.mock("@/lib/capability-store", async (原) => ({
 vi.mock("@/lib/enterprise/feishu-events", async (原) => ({
   ...(await 原<object>()),
   飞书入站能力开着: () => 开关.get("feishu-inbound") === true,
+  飞书直写开着: () => 开关.get("feishu-inbound") === true,
 }));
 const 请求态 = { 有请求: false };
 vi.mock("next/headers", () => ({
@@ -33,6 +34,8 @@ import {
   事件取文字,
   不支持文件话,
   没认出图话,
+  过大话,
+  编码不支持话,
   type 飞书接口,
   type 飞书子消息,
 } from "@/lib/enterprise/feishu-extract";
@@ -511,5 +514,45 @@ describe("转文字", () => {
         环(i, async () => null),
       ),
     ).toEqual({ ok: false, 原因: 没认出图话 });
+  });
+
+  it("资源过大：接口回 过大 → 落「过大不支持」，不识图不读字", async () => {
+    const 大接口: 飞书接口 = { 取消息: async () => [], 取资源: async () => "过大" };
+    const 识 = vi.fn(async () => "x");
+    expect(await 事件取文字(事件("image", { image_key: "k" }), 环(大接口, 识))).toMatchObject({ ok: false, 原因: 过大话, 不支持: true });
+    expect(await 事件取文字(事件("file", { file_key: "f", file_name: "a.txt" }), 环(大接口))).toMatchObject({ ok: false, 原因: 过大话, 不支持: true });
+    expect(识).not.toHaveBeenCalled();
+  });
+
+  it("取资源带上限：图 10MB、文件 1MB", async () => {
+    const 限们: unknown[] = [];
+    const i: 飞书接口 = { 取消息: async () => [], 取资源: async (_m, _k, 类, 限) => (限们.push([类, 限?.最大]), new Uint8Array([97])) };
+    await 事件取文字(事件("image", { image_key: "k" }), 环(i, async () => "字"));
+    await 事件取文字(事件("file", { file_key: "f", file_name: "a.txt" }), 环(i));
+    expect(限们).toEqual([["image", 10 * 1024 * 1024], ["file", 1024 * 1024]]);
+  });
+
+  it("txt 是 GBK 乱码 → 落「编码不支持」；UTF-8 在多字节处被截断不算乱码", async () => {
+    const gbk = new Uint8Array([0xc4, 0xe3, 0xba, 0xc3]); // 「你好」的 GBK
+    expect(await 事件取文字(事件("file", { file_key: "f", file_name: "a.txt" }), 环(接口([], { f: gbk })))).toMatchObject({ ok: false, 原因: 编码不支持话, 不支持: true });
+    const 长 = new TextEncoder().encode("好".repeat(70_000)); // 210000 字节，200000 处落在字符中间
+    const r = await 事件取文字(事件("file", { file_key: "f", file_name: "a.txt" }), 环(接口([], { f: 长 })));
+    expect(r.ok).toBe(true);
+  });
+
+  it("合并转发：子消息只取前 100 条，识图最多 10 张，发送人每个号只查一次", async () => {
+    const 子们 = Array.from({ length: 130 }, (_, n) => 子(`s${n}`, n < 15 ? "image" : "text", n < 15 ? { image_key: `k${n}` } : { text: `第${n}条` }, n % 2 ? "a" : "b"));
+    const 资源 = Object.fromEntries(Array.from({ length: 15 }, (_, n) => [`k${n}`, new Uint8Array([1])]));
+    const 识 = vi.fn(async () => "图字");
+    const 谁 = vi.fn(async (号: string) => 号);
+    const r = await 事件取文字(事件("merge_forward", {}), { ...环(接口([子("om_1", "merge_forward", {}, "", null), ...子们], 资源), 识), 谁 });
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    const 行们 = r.text.split("\n");
+    expect(行们).toHaveLength(101);
+    expect(行们[100]).toBe("[其余 30 条消息未读取]");
+    expect(识).toHaveBeenCalledTimes(10);
+    expect(行们.filter((l) => l.endsWith("：[图片]"))).toHaveLength(5);
+    expect(谁).toHaveBeenCalledTimes(2);
   });
 });

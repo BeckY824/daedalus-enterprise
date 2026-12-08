@@ -34,7 +34,7 @@ import { defaultClient as raw } from "@/lib/prisma";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 规则 } from "@/lib/enterprise/rules";
 import { 注入授权读取, 注入开关读取, type 授权 } from "@/lib/capability";
-import { 待确认列表, 处理入站, 入站摘要 } from "@/lib/enterprise/feishu-inbox";
+import { 待确认列表, 处理入站, 入站摘要, 列表上限, 挑客户写入 } from "@/lib/enterprise/feishu-inbox";
 import { 处理飞书入站 } from "@/app/(app)/feishu-inbox/actions";
 
 const 销售A = "fi_a";
@@ -149,6 +149,44 @@ describe("开关开着：只显示有权看的条目", () => {
   });
 });
 
+describe("审后必改：列表按发送人在查询里筛、管理员加看 processing / failed、视图模式拒绝", () => {
+  it("非管理员：别人的条数再多也不挤掉自己的（列表上限只数自己的）", async () => {
+    开关(true);
+    await raw.inboundCommunicationIngest.createMany({
+      data: Array.from({ length: 列表上限 * 5 + 20 }, (_, i) => ({ channel: "feishu", externalMessageId: `bulk${i}`, senderExternalId: 号陌生, rawContent: 事件(`b${i}`), receivedAt: new Date(Date.now() + 60_000 + i) })),
+    });
+    await 作为(销售A, async () => expect(ids(await 待确认列表({ id: 销售A }))).toEqual([条A]));
+  });
+
+  it("管理员同时看到 processing、failed（只显示）；非管理员看不到这两种", async () => {
+    开关(true);
+    const 处 = (await raw.inboundCommunicationIngest.create({ data: { channel: "feishu", externalMessageId: "pr1", senderExternalId: 号A, rawContent: 事件("处理中"), status: "processing" } })).id;
+    const 败 = (await raw.inboundCommunicationIngest.create({ data: { channel: "feishu", externalMessageId: "fl1", senderExternalId: 号A, rawContent: 事件("失败"), status: "failed" } })).id;
+    await 作为(总管, async () => {
+      const 行 = await 待确认列表({ id: 总管 });
+      expect(行.find((r) => r.id === 处)?.状态).toBe("processing");
+      expect(行.find((r) => r.id === 败)?.状态).toBe("failed");
+    });
+    await 作为(销售A, async () => {
+      const 行 = ids(await 待确认列表({ id: 销售A }));
+      expect(行).not.toContain(处);
+      expect(行).not.toContain(败);
+    });
+    expect((await raw.inboundCommunicationIngest.findUnique({ where: { id: 处 } }))?.status).toBe("processing");
+  });
+
+  it("视图模式（me.视图由 有值）：忽略 / 已看 / 挑客户一律拒绝，状态不变", async () => {
+    开关(true);
+    const 我 = { id: 销售A, 视图由: { id: 总管, name: 总管 } };
+    await 作为(销售A, async () => {
+      expect((await 处理入站(我, 条A, "忽略")).ok).toBe(false);
+      expect((await 处理入站(我, 条A, "已看")).ok).toBe(false);
+      expect((await 挑客户写入(我, 条A, 客户A)).ok).toBe(false);
+    });
+    expect((await raw.inboundCommunicationIngest.findUnique({ where: { id: 条A } }))?.status).toBe("pending");
+  });
+});
+
 describe("两个动作：只改入站表状态，不写跟进 / 客户 / 项目", () => {
   it("标为已看 → seen（仍在列表）；忽略 → discarded（从列表消失）；已忽略的不能再动", async () => {
     开关(true);
@@ -205,15 +243,15 @@ describe("审后补：可见规则、发送人姓名、已处理的条目、非�
     await raw.user.update({ where: { id: 销售B }, data: { feishuOpenId: null } });
   });
 
-  it("已是 discarded / confirmed / failed 的条目：不进列表，动作也改不了（管理员也一样），状态不变", async () => {
+  it("已是 discarded / confirmed / failed 的条目：忽略的不进列表、失败的只管理员看得见，动作都改不了（管理员也一样），状态不变", async () => {
     开关(true);
     const 已 = [(await 造("d1", 号A, { status: "discarded" })).id, (await 造("d2", 号A, { status: "confirmed" })).id, (await 造("d3", 号A, { status: "failed" })).id];
     await 作为(总管, async () => {
       const 行 = await 待确认列表({ id: 总管 });
-      // 已写入（confirmed）的留在列表里给发送人看结果；已忽略 / 失败的不进
+      // 已写入（confirmed）的留在列表里给发送人看结果；已忽略的不进；失败的只给管理员看（只显示）
       expect(行.some((r) => r.id === 已[0])).toBe(false);
       expect(行.some((r) => r.id === 已[1])).toBe(true);
-      expect(行.some((r) => r.id === 已[2])).toBe(false);
+      expect(行.some((r) => r.id === 已[2])).toBe(true);
       for (const id of 已) for (const 动作 of ["忽略", "已看"] as const) expect((await 处理飞书入站(id, 动作)).ok).toBe(false);
     });
     expect((await raw.inboundCommunicationIngest.findMany({ where: { id: { in: 已 } }, orderBy: { externalMessageId: "asc" } })).map((r) => r.status)).toEqual(["discarded", "confirmed", "failed"]);
@@ -252,11 +290,12 @@ describe("摘要", () => {
 
 describe("源码守卫", () => {
   const 读 = (p: string) => fs.readFileSync(path.resolve(__dirname, "..", p), "utf8");
-  it("回调、页面都走 飞书入站能力开着；不再有 企业版() && !multiTenant() 占位写法", () => {
-    expect(读("src/lib/enterprise/feishu-events.ts")).toMatch(/新功能开着\(能力表\.飞书入站\)/);
-    expect(读("src/lib/enterprise/feishu-events.ts")).not.toMatch(/企业版\(\)\s*&&\s*!multiTenant\(\)/);
-    expect(读("src/app/(app)/feishu-inbox/page.tsx")).toMatch(/飞书入站能力开着\(\)/);
-    expect(读("src/lib/enterprise/feishu-inbox.ts")).toMatch(/飞书入站能力开着\(\)/);
+  it("回调落表保持 main 条件；直写 / 页面 / 列表 / 动作走 飞书直写开着（feishu-inbound 开关）", () => {
+    const 事件码 = 读("src/lib/enterprise/feishu-events.ts");
+    expect(事件码).toMatch(/新功能开着\(能力表\.飞书入站\)/);
+    expect(事件码).toMatch(/企业版\(\)\s*&&\s*!multiTenant\(\)/);
+    expect(读("src/app/(app)/feishu-inbox/page.tsx")).toMatch(/飞书直写开着\(\)/);
+    expect(读("src/lib/enterprise/feishu-inbox.ts")).toMatch(/飞书直写开着\(\)/);
   });
   it("动作与列表代码不碰跟进表", () => {
     for (const f of ["src/lib/enterprise/feishu-inbox.ts", "src/app/(app)/feishu-inbox/actions.ts"]) {
