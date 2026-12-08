@@ -14,7 +14,7 @@ import type { EntDictItem, Prisma } from "@/generated/prisma";
 import { 企业版 } from "./switch";
 import { 旧占位词 } from "@/lib/empty-value";
 import { 挡改设置 } from "./edit-perm";
-import { 字典种类们, 字典定义, 项目画像项, 选项名上限, 其他项, 其他前缀, 拆其他, 其他没写好, 是已撤回收原因, 已撤回收原因话, 字典项释义, 默认号of, 默认序号of, type 字典种类 } from "./dict-kinds";
+import { 字典种类们, 字典定义, 项目画像项, 选项名上限, 其他项, 其他前缀, 拆其他, 其他没写好, 是已撤回收原因, 已撤回收原因话, 是保留回收原因, 保留回收原因话, 字典项释义, 默认号of, 默认序号of, type 字典种类 } from "./dict-kinds";
 import { 分配谁能用key, 规整分配谁能用, 能用分配方式, 谁能用的话, type 分配谁能用配置 } from "./assign-use";
 import { 读组织 } from "./org";
 import { 没设业务角色, 没业务角色不能新建话 } from "./permissions";
@@ -249,7 +249,7 @@ export async function 全部企业字典() {
 /** 下拉里能选的名字（停用的不出）；不是企业版 = 空 */
 export async function 可选项(kind: 字典种类): Promise<string[]> {
   if (!企业版()) return [];
-  return (await 企业字典(kind)).filter(能选).map((x) => x.name).filter((n) => !(kind === "recycle" && 是已撤回收原因(n)));
+  return (await 企业字典(kind)).filter(能选).map((x) => x.name).filter((n) => !(kind === "recycle" && (是已撤回收原因(n) || 是保留回收原因(n))));
 }
 
 /** 下拉里能选的：启用着、且不是以前当「没填」用的占位词（暂不确认 / 暂未确认 / 待定，11-11：没填就显示「—」，不给选） */
@@ -326,7 +326,7 @@ async function 批量读字典(kinds: readonly 字典种类[]): Promise<Map<字�
 export const 页面可选项 = cache(async (kind: 字典种类): Promise<string[]> => {
   if (!企业版()) return [];
   const 名们 = 可选名们(await 页面字典(kind));
-  return kind === "recycle" ? 名们.filter((n) => !是已撤回收原因(n)) : 名们;
+  return kind === "recycle" ? 名们.filter((n) => !是已撤回收原因(n) && !是保留回收原因(n)) : 名们;
 });
 /** 一类字典行里下拉能选的名字（同 页面可选项 的筛法）：已经拿到行的（如物流状态还要认已签收）用它，不用再读一遍 */
 export function 可选名们(行们: readonly EntDictItem[]): string[] {
@@ -361,6 +361,7 @@ export async function 选的原因(kind: 字典种类, v: unknown): Promise<{ ok
   const n = typeof v === "string" ? v.trim() : "";
   if (!n) return { ok: true, 值: null };
   if (kind === "recycle" && 是已撤回收原因(n)) return { ok: false, error: 已撤回收原因话 };
+  if (kind === "recycle" && 是保留回收原因(n)) return { ok: false, error: 保留回收原因话 };
   // 选「其他」要写一句：存成「其他：xxx」，只要「其他」这一项还启用着
   const 其他错 = 其他没写好(n);
   if (其他错) return { ok: false, error: 其他错 };
@@ -515,6 +516,7 @@ export async function 加字典项(me: { id: string; role: string }, kind: unkno
   const k = kind as 字典种类;
   const n = 规整名(name);
   if (typeof n !== "string") return { ok: false, ...n };
+  if (k === "recycle" && 是保留回收原因(n)) return { ok: false, error: 保留回收原因话 };
   await 企业字典(k);
   // 查同名、查最大排序、写：一笔事务里做完；同时加同名的，后到的撞唯一键，回「已经有了」不抛
   try {
@@ -547,12 +549,14 @@ export async function 改字典项(me: { id: string; role: string }, id: string,
   if (patch.name !== undefined) {
     const n = 规整名(patch.name);
     if (typeof n !== "string") return { ok: false, ...n };
+    if (r.kind === "recycle" && 是保留回收原因(n)) return { ok: false, error: 保留回收原因话 };
     if (n !== r.name && (await prisma.entDictItem.findUnique({ where: { kind_name: { kind: r.kind, name: n } } }))) {
       return { ok: false, error: `已经有「${n}」了` };
     }
     data.name = n;
   }
   if (patch.active !== undefined) data.active = patch.active === true;
+  if (data.active && r.kind === "recycle" && 是保留回收原因(r.name)) return { ok: false, error: 保留回收原因话 };
   await prisma.entDictItem.update({ where: { id: r.id }, data });
   return { ok: true, kind: r.kind as 字典种类, 原名: r.name };
 }

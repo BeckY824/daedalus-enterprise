@@ -281,4 +281,11 @@ export function 其他没写好(v: string | null | undefined): string | null {
  */
 export const 已撤回收原因 = "客户主动终止";
 export const 已撤回收原因话 = "放回公海不能选「客户主动终止」：客户说不做了，请标记客户无效 / 流失或结束线索；放回公海是线索还活着、让别人再接";
+/**
+ * 导入时没有负责人放进公海那一行留痕的原因（整串 = 回收原因：导入时没有负责人），冷却名单靠它认「导入入池」排除。
+ * 回收原因字典不许保存这一项：手动放回写成同一整串就会逃过冷却
+ */
+export const 保留回收原因 = "导入时没有负责人";
+export const 保留回收原因话 = `「${保留回收原因}」是导入放进公海时系统自己写的原因，回收原因里不能用这个名字，换个说法`;
+export const 是保留回收原因 = (v: string | null | undefined): boolean => !!v && v.trim() === 保留回收原因;
 export const 是已撤回收原因 = (v: string | null | undefined): boolean => !!v && (v === 已撤回收原因 || v.startsWith(`${已撤回收原因}：`));

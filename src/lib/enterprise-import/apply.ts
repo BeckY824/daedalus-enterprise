@@ -528,10 +528,8 @@ async function 导入换客户负责人(tx: Tx, customerId: string, 旧: string,
   const 谁 = 批?.操作人 || 系统.id;
   if (批?.撤回) return 撤回导入换的负责人(tx, customerId, 旧, 新, 批.撤回.带走, 谁);
   if (await 是占位账号(tx, 新)) {
-    await 记换负责人(tx, [{ customerId, from: 旧, to: 新 }], 谁, "pool-release");
-    // E-978 第 5 条 / E-926 二：这行留痕打导入标记，冷却名单读留痕时排除（导入放进公海不受冷却）
-    const 刚写的 = await tx.customerOwnerLog.findFirst({ where: { customerId, fromOwnerId: 旧, toOwnerId: 新, userId: 谁 }, orderBy: [{ at: "desc" }, { id: "desc" }], select: { id: true } });
-    if (刚写的) await tx.customerOwnerLog.update({ where: { id: 刚写的.id }, data: { reason: 无主入池理由 } });
+    // E-978 第 5 条 / E-926 二：这行留痕直接带导入理由，冷却名单读留痕时排除（导入放进公海不受冷却）；一次写入，不再先写再查再改
+    await 记换负责人(tx, [{ customerId, from: 旧, to: 新 }], 谁, "pool-release", new Map([[customerId, { 原因: 无主入池理由, 最近跟进: null, 重复咨询: null }]]));
     // E-462 / E-978：导入放进公海的一律不写放回人列（导入账号不是「原负责人」，写了回避会把它封死；E-978 第 5 条：导入放进公海不受 90 天冷却限制）；留痕照留
     await 记客户放回人(tx, [{ id: customerId, 从: null }]);
     if (批) 批.换人带走 = { 从: 旧, 到: 新, 带走: 空带走() };

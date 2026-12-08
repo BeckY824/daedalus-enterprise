@@ -151,6 +151,25 @@ describe("客户：从留痕推名单", () => {
   });
 });
 
+describe("客户：老数据导入入池补认", () => {
+  const 写痕 = async (c: string, 从: string, 补: Record<string, unknown> = {}) => raw.customerOwnerLog.create({ data: { customerId: c, userId: "system", fromOwnerId: 从, toOwnerId: await 占位Id(), kind: "pool-release", ...补 } });
+  const 写账 = (c: string, createdAt: Date) => raw.entImportRow.create({ data: { batch: { create: { source: "excel" } }, entity: "customer", externalId: `x${++序}`, targetId: c, kind: "create", written: "{}", createdAt } });
+
+  it("reason 空的老导入留痕：同客户导入账本时刻对得上 → 不进名单；对不上（人工放回） → 进名单", async () => {
+    const 导入的 = await 客户(甲.id), 人工的 = await 客户(甲.id), 无账的 = await 客户(甲.id);
+    const 现 = new Date();
+    await 写痕(导入的, 甲.id, { at: 现 });
+    await 写账(导入的, new Date(现.getTime() + 5000));
+    await 写痕(人工的, 甲.id, { at: 现, userId: 甲.id });
+    await 写账(人工的, new Date(现.getTime() - 3600_000 * 24));
+    await 写痕(无账的, 甲.id, { at: 现, userId: 甲.id });
+    const 事 = await 客户收回事件们(prisma, [导入的, 人工的, 无账的]);
+    expect(事.get(导入的)).toBeUndefined();
+    expect(事.get(人工的)).toHaveLength(1);
+    expect(事.get(无账的)).toHaveLength(1);
+  });
+});
+
 describe("项目：从留痕推名单", () => {
   it("放回公海（自己 / 系统）、超时自动转算；手动转让、主动放弃转出不算；撤销留痕删了就没", async () => {
     const c = await 客户(乙.id);

@@ -4,7 +4,7 @@
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import {
-  冷却挡, 冷却提示, 解析冷却设置, 默认冷却设置, 领客户项目应留公海, 客户留痕转事件, 项目留痕转事件,
+  补认导入入池, 导入对时毫秒, 导入入池理由, 冷却挡, 冷却提示, 解析冷却设置, 默认冷却设置, 领客户项目应留公海, 客户留痕转事件, 项目留痕转事件,
   type 冷却设置, type 收回事件,
 } from "@/lib/enterprise/return-cooldown";
 import { 系统, 超时自动转理由 } from "@/lib/project/timeout";
@@ -186,5 +186,24 @@ describe("平均分配带冷却（审后必改 B）", () => {
     expect(客户留痕转事件([{ kind: "pool-release", userId: "u", fromOwnerId: "a", at: 现, reason: 无主入池理由 }])).toEqual([]);
     expect(项目留痕转事件([{ kind: "pool-release", userId: "u", fromOwnerId: "a", at: 现, reason: 无主入池理由 }])).toEqual([]);
     expect(客户留痕转事件([{ kind: "pool-release", userId: "a", fromOwnerId: "a", at: 现, reason: null }])).toHaveLength(1);
+  });
+
+  it("导入理由整串等值：手动放回写的「回收原因：字典值」，字典值带这几个字也照常进冷却；常量与导入侧同一串", async () => {
+    const { 无主入池理由 } = await import("@/lib/enterprise-import/project-target");
+    expect(导入入池理由).toBe(无主入池理由);
+    const 现 = new Date();
+    for (const reason of ["回收原因：导入时没有负责人（人工）", "回收原因：其他：导入时没有负责人", "导入时没有负责人"]) {
+      expect(客户留痕转事件([{ kind: "pool-release", userId: "a", fromOwnerId: "a", at: 现, reason }])).toHaveLength(1);
+      expect(项目留痕转事件([{ kind: "pool-release", userId: "a", fromOwnerId: "a", at: 现, reason }])).toHaveLength(1);
+    }
+  });
+
+  it("老数据补认：reason 空 + 同客户导入账本时刻相差在窗口内才当导入入池；窗口外 / 没账本 / 别的客户 / 非 pool-release 不动", () => {
+    const 现 = new Date();
+    const 行 = (customerId: string, 补: object = {}) => ({ customerId, kind: "pool-release", userId: "u", fromOwnerId: "a", at: 现, reason: null as string | null, ...补 });
+    const 账 = new Map([["c1", [new Date(现.getTime() + 导入对时毫秒)]], ["c2", [new Date(现.getTime() + 导入对时毫秒 + 1)]]]);
+    const 出 = 补认导入入池([行("c1"), 行("c2"), 行("c3"), 行("c1", { reason: "回收原因：线索质量不达标" }), 行("c1", { kind: "overdue-assign" }), 行("c1", { reason: "" })], 账);
+    expect(出.map((r) => r.reason)).toEqual([导入入池理由, null, null, "回收原因：线索质量不达标", null, 导入入池理由]);
+    expect(客户留痕转事件(出)).toHaveLength(3);
   });
 });

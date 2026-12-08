@@ -33,7 +33,7 @@ import { prisma } from "@/lib/prisma";
 import { 能力 } from "@/lib/capability";
 import { 系统, 超时自动转理由 } from "@/lib/project/timeout";
 import {
-  冷却设置键, 解析冷却设置, 冷却挡, 客户留痕转事件, 项目留痕转事件,
+  冷却设置键, 解析冷却设置, 冷却挡, 客户留痕转事件, 项目留痕转事件, 补认导入入池,
   type 冷却设置, type 冷却结果, type 收回事件,
 } from "./return-cooldown";
 
@@ -50,8 +50,16 @@ export async function 读冷却设置(db?: Pick<Prisma.TransactionClient, "setti
 }
 
 /** 一批客户各自的收回事件（没有的不在 Map 里）。包看全部：被收回的人本来就看不到这些客户，读留痕不能被可见范围挡住 */
-export async function 客户收回事件们(db: Pick<Prisma.TransactionClient, "customerOwnerLog">, 客户ids: readonly string[]): Promise<Map<string, 收回事件[]>> {
-  const 行们 = await 看全部(() => 分段查([...new Set(客户ids)], (段) => db.customerOwnerLog.findMany({ where: { customerId: { in: 段 }, kind: { in: ["pool-release", "overdue-assign"] }, fromOwnerId: { not: null } }, select: { customerId: true, kind: true, userId: true, fromOwnerId: true, at: true, reason: true } }), { 每段: 400 }));
+export async function 客户收回事件们(db: Pick<Prisma.TransactionClient, "customerOwnerLog" | "entImportRow">, 客户ids: readonly string[]): Promise<Map<string, 收回事件[]>> {
+  const 原行们 = await 看全部(() => 分段查([...new Set(客户ids)], (段) => db.customerOwnerLog.findMany({ where: { customerId: { in: 段 }, kind: { in: ["pool-release", "overdue-assign"] }, fromOwnerId: { not: null } }, select: { customerId: true, kind: true, userId: true, fromOwnerId: true, at: true, reason: true } }), { 每段: 400 }));
+  // 老数据补认导入入池：只查「reason 空的 pool-release」那几位客户的导入账本时刻
+  const 待认 = [...new Set(原行们.filter((r) => r.kind === "pool-release" && !r.reason).map((r) => r.customerId))];
+  const 导入写入时刻 = new Map<string, Date[]>();
+  if (待认.length) {
+    const 账 = await 看全部(() => 分段查(待认, (段) => db.entImportRow.findMany({ where: { entity: "customer", targetId: { in: 段 } }, select: { targetId: true, createdAt: true } }), { 每段: 400 }));
+    for (const a of 账) 导入写入时刻.set(a.targetId, [...(导入写入时刻.get(a.targetId) ?? []), a.createdAt]);
+  }
+  const 行们 = 补认导入入池(原行们, 导入写入时刻);
   const 出 = new Map<string, 收回事件[]>();
   for (const r of 行们) {
     const 事 = 客户留痕转事件([r]);
@@ -72,7 +80,7 @@ export async function 项目收回事件们(db: Pick<Prisma.TransactionClient, "
 }
 
 /** 入口用：这位客户能不能交给 新负责人（读库 + 冷却挡）。设置、现在由调用方传（一批客户只读一次设置） */
-export async function 取客户冷却(db: Pick<Prisma.TransactionClient, "customerOwnerLog">, 客户id: string, 新负责人id: string, 现在: Date, 设置: 冷却设置, 经上级 = false): Promise<冷却结果 | null> {
+export async function 取客户冷却(db: Pick<Prisma.TransactionClient, "customerOwnerLog" | "entImportRow">, 客户id: string, 新负责人id: string, 现在: Date, 设置: 冷却设置, 经上级 = false): Promise<冷却结果 | null> {
   const 事件 = (await 客户收回事件们(db, [客户id])).get(客户id) ?? [];
   return 冷却挡({ 类: "客户", 事件, 经上级 }, 新负责人id, 现在, 设置);
 }
@@ -88,7 +96,7 @@ export async function 取项目冷却(db: Pick<Prisma.TransactionClient, "projec
  * 经上级：默认按「操作人不是现负责人」算（本人转让不算上级）；调用方知道更准的传进来。
  * 先回收暂停、再冷却：调用方把 回收暂停问题 放前面，这里只管冷却。客户公海能力没开不挡。
  */
-export async function 客户冷却问题(客户ids: readonly string[], 新负责人id: string, 操作人id: string | null, 现在: Date = new Date(), 经上级?: boolean, db: Pick<Prisma.TransactionClient, "customerOwnerLog" | "customer" | "user"> = prisma, 传入设置?: 冷却设置): Promise<string | null> {
+export async function 客户冷却问题(客户ids: readonly string[], 新负责人id: string, 操作人id: string | null, 现在: Date = new Date(), 经上级?: boolean, db: Pick<Prisma.TransactionClient, "customerOwnerLog" | "entImportRow" | "customer" | "user"> = prisma, 传入设置?: 冷却设置): Promise<string | null> {
   if (!能力("customer-pool") || !新负责人id || !客户ids.length) return null;
   const 设置 = 传入设置 ?? (await 读冷却设置());
   const 事件们 = await 客户收回事件们(db, 客户ids);
@@ -131,7 +139,7 @@ export async function 项目冷却中的人们(项目id: string, 现在: Date = 
   for (const 人 of new Set(事件.map((e) => e.人))) if (冷却挡({ 类: "项目", 事件 }, 人, 现在, 设置)) 出.add(人);
   return 出;
 }
-export async function 客户冷却中的人们(客户id: string, 现在: Date = new Date(), db: Pick<Prisma.TransactionClient, "customerOwnerLog"> = prisma): Promise<Set<string>> {
+export async function 客户冷却中的人们(客户id: string, 现在: Date = new Date(), db: Pick<Prisma.TransactionClient, "customerOwnerLog" | "entImportRow"> = prisma): Promise<Set<string>> {
   const 出 = new Set<string>();
   if (!能力("customer-pool")) return 出;
   const 设置 = await 读冷却设置();
@@ -151,7 +159,7 @@ export async function 名下冷却问题(原负责人id: string, 接手人id: st
 }
 
 /** 一批客户各自此刻还在冷却的人（客户 id → 人们；没人冷却的客户不在 Map 里）。离职平均移交逐位客户挑接手人用。设置可由调用方事务前读好传入 */
-export async function 客户冷却表(客户ids: readonly string[], 现在: Date = new Date(), db: Pick<Prisma.TransactionClient, "customerOwnerLog"> = prisma, 传入设置?: 冷却设置, 经上级 = false): Promise<Map<string, Set<string>>> {
+export async function 客户冷却表(客户ids: readonly string[], 现在: Date = new Date(), db: Pick<Prisma.TransactionClient, "customerOwnerLog" | "entImportRow"> = prisma, 传入设置?: 冷却设置, 经上级 = false): Promise<Map<string, Set<string>>> {
   const 出 = new Map<string, Set<string>>();
   if (!能力("customer-pool") || !客户ids.length) return 出;
   const 设置 = 传入设置 ?? (await 读冷却设置());

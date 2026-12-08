@@ -107,9 +107,26 @@ export type 项目留痕行 = { kind: string; userId: string; fromOwnerId: strin
 const 系统操作人 = "system"; // 同 lib/project/timeout.ts 系统.id；纯函数不引业务模块，读库那边有用例钉住两边一致
 const 超时自动转理由 = "超时未跟进自动转"; // 同 timeout.ts 超时自动转理由，同上
 
-/** 导入放进公海那行留痕的理由（同 enterprise-import 无主入池理由 的尾巴；E-978 第 5 条：导入不受冷却，E-926 二 读名单时排除；守卫用例钉两边一致） */
-export const 导入入池理由片段 = "导入时没有负责人";
-const 是导入入池 = (reason: string | null | undefined) => !!reason?.includes(导入入池理由片段);
+/**
+ * 导入放进公海那行留痕的理由，和 enterprise-import 的 无主入池理由 同一整串（E-978 第 5 条：导入不受冷却，E-926 二 读名单时排除；守卫用例钉两边一致）。
+ * 整串等值比较、不用「包含」：手动放回写的是「回收原因：${字典值}」，字典值哪怕带这几个字也不能逃过冷却（字典保存也禁了这一项，见 dict-kinds 的 保留回收原因）
+ */
+export const 导入入池理由 = "回收原因：导入时没有负责人";
+const 是导入入池 = (reason: string | null | undefined) => reason === 导入入池理由;
+
+/**
+ * 老数据补认（12-08 审查）：这个口径上线前，导入放进公海那行留痕的 reason 是空的，读名单时靠导入账本补认——
+ * 留痕是 pool-release、reason 空、有原负责人，且同一客户有一条导入账本（EntImportRow customer）的写入时刻与这行留痕相差不超过 导入对时毫秒，
+ * 就当它是导入入池（把 reason 补成 导入入池理由，只在内存里补，不写库）。手动放回是人点的，不会和导入写入同一分钟落在同一客户上
+ */
+export const 导入对时毫秒 = 60_000;
+export function 补认导入入池<T extends 客户留痕行 & { customerId: string }>(行们: readonly T[], 导入写入时刻: ReadonlyMap<string, readonly Date[]>): T[] {
+  return 行们.map((r) => {
+    if (r.kind !== "pool-release" || (r.reason ?? "") !== "" || !r.fromOwnerId) return r;
+    const 对上 = (导入写入时刻.get(r.customerId) ?? []).some((t) => Math.abs(t.getTime() - r.at.getTime()) <= 导入对时毫秒);
+    return 对上 ? { ...r, reason: 导入入池理由 } : r;
+  });
+}
 
 function 放回方式(userId: string, from: string): 收回方式 {
   return userId === from ? "自己放" : userId === 系统操作人 ? "系统收回" : "上级代放";
