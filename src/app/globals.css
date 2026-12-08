@@ -3004,7 +3004,7 @@ button.ais-hd-b { cursor: pointer; }
    ③ 「不含已流失 N 条」小字一行不折：列式 flex 靠右排时，字比格子宽就从左边被裁（首字没了），note 限宽 100% 后改成右边省略号、全文在悬停里 */
 :root:root .chan-list :is(.ant-table-thead > tr > th, .ant-table-tbody > tr:not(.ant-table-placeholder) > td):not(.ant-table-selection-column) { padding-inline: 10px; }
 :root:root .chan-list .ant-table-thead > tr > th .chan-th { white-space: nowrap; }
-/* 排序箭头不占宽：带排序的表头右留白 10 → 12，箭头（12 宽）绝对定位在这 12px 里，字不用再让出「4px 间隔 + 12 箭头」，4 字表头 80 宽也一行放下 */
+/* 排序箭头不占宽：带排序的表头右留白 10 → 12，箭头（12 宽）绝对定位、贴在 th 最右，字不用再让出「4px 间隔 + 12 箭头」，4 字表头 80 宽也一行放下 */
 :root:root .chan-list .ant-table-thead > tr > th.ant-table-column-has-sorters:not(.ant-table-selection-column):not(.x) { position: relative; padding-inline-end: 12px; }
 :root:root .chan-list .ant-table-thead > tr > th.ant-table-column-has-sorters:has(+ .ant-table-cell-fix-end):not(.ant-table-selection-column):not(.x) { padding-inline-end: 24px; } /* 紧挨钉住的操作列那一列：字右沿离操作列 ≥ 24（渐隐宽），箭头在字和渐隐之间 */
 :root:root .chan-list .ant-table-thead > tr > th.ant-table-column-has-sorters .ant-table-column-sorter { position: absolute; inset-inline-end: 0; top: 50%; transform: translateY(-50%); margin: 0; }
