@@ -497,7 +497,7 @@ export default function ProjectsView({
   const 渠道们数 = filters.channelIds ? filters.channelIds.split(",").filter(Boolean).length : 0;
   const 渠道们标 = 渠道们数 > 1 ? (
     <Tag className="batch-filter-tag" closable onClose={(e) => { e.preventDefault(); apply({ channelIds: "" }); }} closeIcon={<CloseOutlined aria-label="清掉渠道筛选" />}>
-      <span className="batch-filter-t" title={`来自渠道页当前筛选的 ${渠道们数} 个渠道`}>渠道：{渠道们数} 个（渠道页筛选）</span>
+      <span className="batch-filter-t" aria-label={`来自渠道页当前筛选的 ${渠道们数} 个渠道`}>渠道：{渠道们数} 个（渠道页筛选）</span>
     </Tag>
   ) : undefined;
   const 批标 = filters.batch ? <BatchFilterTag batch={filters.batch} 清掉={() => apply({ batch: "" })} /> : undefined;
