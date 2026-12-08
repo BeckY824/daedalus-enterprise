@@ -149,6 +149,21 @@ describe("不提醒的情形", () => {
     await 推(基);
     expect(await raw.entNotice.count({ where: { kind: 点评进展种类 } })).toBe(0);
   });
+  it("往回退不提醒（总控定：只在节点往前推进时提醒）", async () => {
+    await 点评(教练, 加(-天));
+    await raw.project.update({ where: { id: 项目 }, data: { node: "方案敲定" } });
+    await raw.$transaction((tx) => 改项目节点(tx, { projectId: 项目, 从: { phase: "商机", node: "方案敲定", result: null }, 到: { phase: "商机", node: "痛点挖掘", result: null }, 操作人: { id: 甲 }, 另写: {}, 留痕: { userId: 甲, at: 基 } }));
+    expect(await 提醒们(教练)).toHaveLength(0);
+    await 推(加(3_600_000));
+    expect(await 提醒们(教练)).toHaveLength(1);
+  });
+  it("项目合并、导入改项目带「不提醒点评人」：往前推也不提醒；两处调用都带标记", async () => {
+    await 点评(教练, 加(-天));
+    await raw.$transaction((tx) => 改项目节点(tx, { projectId: 项目, 从: { phase: "商机", node: "明确需求", result: null }, 到: { phase: "商机", node: "方案报价", result: null }, 操作人: { id: 甲 }, 另写: {}, 留痕: { userId: 甲, at: 基 }, 不提醒点评人: true }));
+    expect(await 提醒们(教练)).toHaveLength(0);
+    const 根 = path.resolve(__dirname, "../src");
+    for (const f of ["lib/enterprise/project-merge.ts", "lib/enterprise-import/project-target.ts"]) expect(fs.readFileSync(path.join(根, f), "utf8")).toMatch(/不提醒点评人: true/);
+  });
   it("节点没动（只换结局）不算推进", async () => {
     await 点评(教练, 加(-天));
     await raw.$transaction((tx) => 改项目节点(tx, { projectId: 项目, 从: { phase: "商机", node: "明确需求", result: null }, 到: { phase: "商机", node: "明确需求", result: "丢单" }, 操作人: { id: 甲 }, 另写: {}, 留痕: { userId: 甲, at: 基 } }));
@@ -157,6 +172,20 @@ describe("不提醒的情形", () => {
 });
 
 describe("各触发入口", () => {
+  it("查重领取记沟通：挂到原有项目会提醒；建项目带出的不提醒", async () => {
+    await 点评(教练, 加(-天));
+    const { 查重领取记沟通 } = await import("@/lib/enterprise/dedupe-claim");
+    const 好 = { type: "PHONE", method: null, initiator: null, content: "客户确认下周来厂验货", occurredAt: 基, nextStepAt: null, nextStepText: null };
+    await raw.$transaction((tx) => 查重领取记沟通(tx, 甲, 项目, 好 as never, 基, true));
+    expect(await 提醒们(教练)).toHaveLength(0);
+    await raw.$transaction((tx) => 查重领取记沟通(tx, 甲, 项目, 好 as never, 基, false));
+    expect((await 提醒们(教练)).map((n) => n.body)).toEqual(["新增 1 条跟进"]);
+  });
+  it("首页 AI 改节点（走 改项目节点，入口「首页AI」）往前推会提醒", async () => {
+    await 点评(教练, 加(-天));
+    await 推(基);
+    expect((await 提醒们(教练)).map((n) => n.body)).toEqual(["推进到「方案报价」"]);
+  });
   it("批量改项目节点（市场分配进线索验证）", async () => {
     await 点评(教练, 加(-天));
     await raw.project.update({ where: { id: 项目 }, data: { phase: "线索", node: "潜客培育" } });
