@@ -280,7 +280,7 @@ describe("第二步（粘贴直写后续）", () => {
     expect(r.结果).toBe("已写入");
     expect(后续).toHaveBeenCalledTimes(1);
     expect(后续.mock.calls[0][0]).toMatchObject({ id: 我 });
-    expect(后续.mock.calls[0][1]).toEqual({ 跟进id: "fu_1", 业务: {} });
+    expect(后续.mock.calls[0][1]).toEqual({ 跟进id: "fu_1", 业务: {}, 入口: "飞书" });
   });
 
   it("第二步抛错 → 不影响写入与回执", async () => {

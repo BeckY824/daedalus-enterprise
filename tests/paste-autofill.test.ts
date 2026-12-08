@@ -11,6 +11,7 @@ import { resetDb } from "./reset";
 import { DEFAULT_BUSINESS } from "@/lib/business-config";
 import type { BusinessConfig } from "@/lib/business-config";
 import { 改项目画像 } from "@/lib/project/profile";
+import { 注入授权读取 } from "@/lib/capability";
 
 const mocks = vi.hoisted(() => ({ 回: null as unknown, 当前人: { id: "", role: "SALES" } as { id: string; role: string }, 推到: [] as string[], 推进调用: 0, 读后写前: null as null | (() => Promise<void>), 留痕坏: false }));
 const 开关 = new Map<string, boolean>();
@@ -111,6 +112,28 @@ describe("两个开关三态（没设算开，与第一步默认关相反）", (
     expect(关.推进).toBeUndefined();
     expect(关.可撤).toBe(true);
     expect(await 读()).toMatchObject({ budgetLevel: "预算充足", priceSense: "价格认可" });
+  });
+});
+
+describe("第一道开关跟着入口走", () => {
+  let 还原授权: () => void = () => {};
+  beforeEach(() => {
+    // 飞书入站是登记过的能力，要授权放行（按授权模式、启用功能里有它）；首页直写键未登记，不经授权
+    还原授权 = 注入授权读取(() => ({ 状态: "有效", 授权: { 版本: 1, 客户: "测试", 席位: null, 到期: null, 点数月额: null, 点数只记账: true, 启用功能: ["feishu-inbound"], 签发时间: "" } }));
+  });
+  afterEach(() => 还原授权());
+  it("首页直写没设 + 飞书直写开着：入口飞书 → 第二步跑；入口首页 → 不跑", async () => {
+    开关.delete("home-paste-direct-write");
+    开关.set("feishu-inbound", true);
+    expect(await 粘贴直写后续(乙, { 跟进id: 沟通id, 业务: B })).toEqual({});
+    expect(await 读()).toMatchObject({ budgetLevel: null, priceSense: null });
+    const r = await 粘贴直写后续(乙, { 跟进id: 沟通id, 业务: B, 入口: "飞书" });
+    expect(r.画像项?.map((x) => x.键).sort()).toEqual(["budgetLevel", "priceSense"]);
+    expect(await 读()).toMatchObject({ budgetLevel: "预算充足", priceSense: "价格认可" });
+  });
+  it("飞书直写没开、只开首页直写：入口飞书 → 不跑", async () => {
+    expect(await 粘贴直写后续(乙, { 跟进id: 沟通id, 业务: B, 入口: "飞书" })).toEqual({});
+    expect(await 读()).toMatchObject({ budgetLevel: null, priceSense: null });
   });
 });
 

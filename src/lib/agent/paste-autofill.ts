@@ -14,6 +14,8 @@
  * 只在第一步直写真的写成之后才跑（apply.ts 的 applyProposal 在 来源 = "粘贴直写" 且跟进写成后调这里）。
  * 规矩：只补空（现值有值的整条丢，覆盖 / 多选追加都不做）；每次写入记一条 ai_apply 留痕（来源：粘贴直写、每项旧值 → 新值）；
  * 带了自动推进就不给撤（推不回去，照实说，同画像卡）；这里任何一步出错都只当没补，不影响已经写成的跟进。
+ * 第一道开关跟着入口自己的直写开关走（入口参数，默认首页）：入口 = 首页 判 home-paste-direct-write；入口 = 飞书 判 飞书直写开着()
+ * （飞书只开飞书直写、没开首页直写时，第二步照样跑；首页开关不管飞书）。写前确认、视图中跳过两道不分入口。
  * 入口无关：首页走 applyProposal；飞书入口（feishu-direct.ts）把「写跟进」成功后同样调 粘贴直写后续 即可。
  */
 import { prisma } from "../prisma";
@@ -23,6 +25,7 @@ import { 视图中跳过 } from "../enterprise/view-as";
 import { 直写功能键, 写前确认键 } from "./direct-write";
 import { 取画像建议 } from "../project/profile-suggest";
 import { 做项目卡, type 项目卡落库, type 项目卡撤销 } from "./apply-project";
+import { 飞书直写开着 } from "../enterprise/feishu-events";
 import type { BusinessConfig } from "../business-config";
 
 export const 自动填入键 = "home-paste-autofill";
@@ -47,13 +50,13 @@ export type 后续结果 = {
   撤销?: 项目卡撤销;
 };
 
-export async function 粘贴直写后续(我: 我, 入: { 跟进id: string; 业务: BusinessConfig }): Promise<后续结果> {
+export async function 粘贴直写后续(我: 我, 入: { 跟进id: string; 业务: BusinessConfig; 入口?: "首页" | "飞书" }): Promise<后续结果> {
   try {
     /*
       不信客户端带来的「来源」标记（它只是浏览器传的参数）：服务端自己再判三道，任一不满足就当没这回事——
-      第一步直写开关没开；写前确认开着（这次本该是人点的确认）；切换视图中（只读预览，同 认客户）。
+      本入口的直写开关没开（首页 / 飞书各看各的）；写前确认开着（这次本该是人点的确认）；切换视图中（只读预览，同 认客户）。
     */
-    if (!新功能开着(直写功能键)) return {};
+    if (!((入.入口 ?? "首页") === "飞书" ? 飞书直写开着() : 新功能开着(直写功能键))) return {};
     if (读能力开关(写前确认键) === true) return {};
     if (await 视图中跳过()) return {};
     if (!自动填入开着()) return {};

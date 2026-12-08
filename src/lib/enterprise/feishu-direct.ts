@@ -266,6 +266,7 @@ export async function 处理入站消息(
                   await 粘贴直写后续(我, {
                     跟进id: 写.撤销.id,
                     业务: await getBusiness(),
+                    入口: "飞书",
                   })
                 ).话 ?? "";
             } catch (e) {
