@@ -110,8 +110,9 @@ test("对话历史：中栏列着问过的，点一条能把它读回来", async
   // 中栏在，标题是「对话」，里面有那一条
   const 中栏 = page.locator("aside.pane");
   await expect(中栏.locator(".pane-t")).toContainText("对话");
-  // exact：那一行旁边还有一颗「… 的操作」，不加会同时命中两个
-  await 中栏.getByRole("button", { name: "这个月谁签得最多", exact: true }).click();
+  // 12-07 起每一行行尾都带时间（「标题 09:30」是按钮的可读名）；以标题开头 + 时间结尾认，不会同时命中旁边那颗「… 的操作」
+  const 这一条 = 中栏.getByRole("button", { name: /^这个月谁签得最多 \d{2}[:-]\d{2}$/ });
+  await 这一条.click();
 
   // 地址跟着走，问和答都读回来了
   await expect(page).toHaveURL(new RegExp(`\\?c=${c.id}`));
@@ -122,7 +123,7 @@ test("对话历史：中栏列着问过的，点一条能把它读回来", async
   await 中栏.getByRole("button", { name: "新建对话" }).click();
   await expect(page).toHaveURL(/\/dashboard$/);
   await expect(page.locator(".cli-turn")).toHaveCount(0);
-  await expect(中栏.getByRole("button", { name: "这个月谁签得最多", exact: true })).toBeVisible();
+  await expect(这一条).toBeVisible();
 });
 
 test("空库首页：一张「开始」卡，整页只有一个主按钮，没有指标卡", async ({ page }) => {
@@ -604,8 +605,13 @@ test("数据页只剩面板那一个输入框，正文里不再有第二个", as
   await expect(page.getByPlaceholder(/^问一个数/)).toHaveCount(0);
 
   // 面板那个还在，而且**只有它**——.cli-input 全站只该在面板里出现这一次。
-  // e2e 的窗口是 1280，不到 1600 面板默认收着（见 AppShell 的 面板放不下），先从左栏打开
-  await page.getByRole("navigation", { name: "主导航" }).getByRole("button", { name: /打开 AI 面板/ }).click();
+  // 面板默认收着（企业版是浮窗）；12-07 起左栏那颗「打开 AI 面板」没了，用快捷键 ⌘J 打开
+  await page.waitForSelector("main");
+  await page.locator("body").click();
+  await expect(async () => {
+    if (!(await page.locator("aside.dock").isVisible())) await page.keyboard.press("ControlOrMeta+j");
+    await expect(page.locator("aside.dock")).toBeVisible({ timeout: 1500 });
+  }).toPass({ timeout: 15_000 });
   await expect(page.locator("aside.dock .cli-input textarea")).toBeVisible();
   await expect(page.locator(".cli-input textarea")).toHaveCount(1);
 
@@ -762,14 +768,15 @@ test("个人资料：不是管理员也能改自己的名字，改完整站跟�
   await 登录(page);
   await page.goto("/settings?tab=profile");
   await page.getByRole("main").getByLabel("名字", { exact: true }).fill("张三改过的名字");
+  // 一组一页：「我的」组里同页还有密码等段各自的「保存」，限定在个人资料那一段
   // antd 会在两个汉字中间插空格，按钮的无障碍名字是「保 存」——别处也是这么绕的
-  await page.getByRole("main").getByRole("button", { name: /保\s*存/ }).click();
+  await page.getByRole("main").locator("section#profile").getByRole("button", { name: /保\s*存/ }).click();
   // 11-15 起保存结果显示在按钮里（SaveButton：对勾 +「已保存」，同时读屏播报），不弹顶部提示
   await expect(page.getByRole("status").filter({ hasText: "已保存" })).toBeAttached();
   // 左下角那一行是同一个名字的另一处出口，revalidate 没生效的话它还是旧的
   await expect(page.locator(".rail-user b")).toHaveText("张三改过的名字");
   await page.getByRole("main").getByLabel("名字", { exact: true }).fill("张三");
-  await page.getByRole("main").getByRole("button", { name: /保\s*存/ }).click();
+  await page.getByRole("main").locator("section#profile").getByRole("button", { name: /保\s*存/ }).click();
   await expect(page.locator(".rail-user b")).toHaveText("张三");
 });
 
