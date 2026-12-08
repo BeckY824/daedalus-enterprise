@@ -135,6 +135,19 @@ describe("整理的提示词和结果", () => {
     expect(e.message).toBe("AI 响应超时，请稍后重试");
     模型回.抛 = null;
   });
+  it("F-070：整理提示词只许口语转书面，写明不得新增原话没有的事实 / 判断 / 建议，太短含糊保持原样（短句、长句、四段都带）", () => {
+    for (const 转写 of ["好的，那个，下周跟进一下", "说话人 1：嗯嗯，这个客户呢，就是，预算还没定。".repeat(30)]) {
+      for (const 四段 of [false, true]) {
+        const t = 整理提示词(转写, 四段);
+        expect(t).toContain("不得新增原话没有的事实、判断、建议");
+        expect(t).toContain("不改变说话人的立场");
+        expect(t).toContain("原话太短或含糊时保持原样，不补全");
+        expect(t).toContain("原话没说的时间和动作不要补");
+        expect(t).not.toContain("下一步建议尽量带时间和动作");
+        expect(t).toContain(转写.slice(0, 20));
+      }
+    }
+  });
   it("四段只在多人、整段交时要；结果按段拼、空段不写、主题截 40 字", () => {
     expect(要第四段(2, false)).toBe(true);
     expect(要第四段(2, true)).toBe(false);

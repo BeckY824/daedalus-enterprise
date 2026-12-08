@@ -85,7 +85,7 @@ export function StartReviewButton({ 数据, projectId, size }: { 数据: 项目�
       )}
       {开 === "写" && <NewTopicModal 数据={数据} projectId={projectId} 关={() => set开(null)} />}
       {开 === "传" && <CoachRecUploadModal projectId={projectId} 项目名={数据.项目名} 可提交={录音} 关={() => set开(null)} />}
-      {开 === "录" && <HoldToTalkPanel projectId={projectId} 项目名={数据.项目名} 关={() => set开(null)} 改传文件={() => set开("传")} />}
+      {开 === "录" && <HoldToTalkPanel projectId={projectId} 项目名={数据.项目名} 关={() => set开(null)} 改传文件={() => set开("传")} 账号={数据.填写人?.id} />}
     </>
   );
 }
@@ -100,7 +100,7 @@ function NewTopicModal({ 数据, projectId, 关 }: { 数据: 项目主题们; pr
   const 稿 = useFormDraft({ 键: `教练主题:${projectId}`, 值: { title, body }, 带回: (v) => { if (v.title !== undefined) setTitle(v.title); if (v.body !== undefined) setBody(v.body); } });
   const 不要了 = () => { 稿.丢掉(); 关(); };
   /*
-    设计语言 E1（D03 / D14，同 D4 新建沟通框）：提交键「保存」一直能点，点了还缺的在格子下面报红、焦点跳到第一处，
+    设计语言 E1（D03 / D14，同 D4 新建沟通框）：提交键「发送」（F-076：原「保存」，员工说不直白）一直能点，点了还缺的在格子下面报红、焦点跳到第一处，
     * 在标签前（原来「发出」灰着，不说缺什么）
   */
   const [试过, set试过] = useState(false);
@@ -132,7 +132,7 @@ function NewTopicModal({ 数据, projectId, 关 }: { 数据: 项目主题们; pr
     <Modal open title="写点评" onCancel={不要了} destroyOnHidden width={520}
       footer={[
         <Button key="c" onClick={不要了} disabled={忙}>取消</Button>,
-        <Button key="ok" type="primary" loading={忙} onClick={() => void 发()} data-testid="coach-topic-send">保存</Button>,
+        <Button key="ok" type="primary" loading={忙} onClick={() => void 发()} data-testid="coach-topic-send">发送</Button>,
       ]}>
       {稿.提示}
       <div className="cth-form">
@@ -152,7 +152,7 @@ function NewTopicModal({ 数据, projectId, 关 }: { 数据: 项目主题们; pr
 export default function CoachTopics({ 数据, projectId }: { 数据: 项目主题们 | null | undefined; projectId?: string }) {
   const [看关的, set看关的] = useState(false);
   // 录音草稿（录音点评 PR2，只有录的人自己的；开关关着没有 数据.录音）：钉在主题上面
-  const 草稿 = 数据?.录音?.草稿们.length && projectId ? <CoachRecDrafts projectId={projectId} 项目名={数据.项目名} 草稿们={数据.录音.草稿们} 可提交={数据.录音.可录} 数据={数据} /> : null;
+  const 草稿 = 数据?.录音?.草稿们.length && projectId ? <CoachRecDrafts projectId={projectId} 项目名={数据.项目名} 草稿们={数据.录音.草稿们} 可提交={数据.录音.可录} 已暂停={!!数据.录音.已暂停} 数据={数据} /> : null;
   if (!数据 || !数据.们.length) return 草稿;
   const 开着 = 数据.们.filter((t) => t.status !== "已关闭");
   const 关了 = 数据.们.filter((t) => t.status === "已关闭");
