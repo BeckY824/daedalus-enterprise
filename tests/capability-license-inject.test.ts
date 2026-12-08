@@ -11,7 +11,7 @@ import { 签发授权, type 授权 } from "@/lib/license";
 const { publicKey, privateKey } = crypto.generateKeyPairSync("ed25519");
 const 测试公钥 = publicKey.export({ type: "spki", format: "pem" }).toString();
 const 测试私钥 = privateKey.export({ type: "pkcs8", format: "pem" }).toString();
-const 基 = (o: Partial<授权> = {}): 授权 => ({ 版本: 1, 客户: "测试", 席位: null, 到期: null, 点数月额: null, 点数只记账: true, 启用功能: [], 签发时间: "2000-12-01T00:00:00Z", ...o });
+const 基 = (o: Partial<授权> = {}): 授权 => ({ 版本: 1, 客户: "测试", 席位: null, 到期: null, 点数月额: null, 点数只记账: true, 启用功能: [], 签发时间: new Date(0).toISOString(), ...o });
 
 let 目录 = "";
 let 旧: Record<string, string | undefined> = {};

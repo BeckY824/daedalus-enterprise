@@ -1,7 +1,7 @@
 /**
  * 企业版开通脚本（scripts/ent-provision.ts，2.1）：空库开通、重跑幂等、非空库拒绝、轻量默认 7 项关、授权验签失败拒绝复制。
  * 库是临时目录里用 schema.sql 现建的空库（不碰 prisma/test.db）；授权用测试自己生成的 ed25519 钥对，公钥经选项传入。
- * 不涉及日历日期：授权签发时刻用固定字面串，只被验签读，不参与任何「现在」的判断。
+ * 不写死日历日期：授权签发时刻从注入的基准时钟推算，只被验签读，不参与任何「现在」的判断。
  */
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { execFileSync } from "node:child_process";
@@ -32,7 +32,7 @@ const 根 = path.resolve(__dirname, "..");
 const { publicKey, privateKey } = crypto.generateKeyPairSync("ed25519");
 const 测试公钥 = publicKey.export({ type: "spki", format: "pem" }).toString();
 const 测试私钥 = privateKey.export({ type: "pkcs8", format: "pem" }).toString();
-const 授权内容: 授权 = { 版本: 1, 客户: "客户甲", 席位: null, 到期: null, 点数月额: null, 点数只记账: true, 启用功能: ["a"], 签发时间: "2000-01-01T00:00:00Z" };
+const 授权内容: 授权 = { 版本: 1, 客户: "客户甲", 席位: null, 到期: null, 点数月额: null, 点数只记账: true, 启用功能: ["a"], 签发时间: new Date(0).toISOString() };
 const 好口令 = "x".repeat(口令最短) + "9";
 const 基 = { 组织: "代号甲", 用户名: "boss", 口令: 好口令 };
 
@@ -145,6 +145,40 @@ describe("ent-provision", () => {
     fs.writeFileSync(好, 签发授权(授权内容, 测试私钥));
     expect((await 开通({ ...基, 授权路径: 好 })).码).toBe(1);
     expect(fs.existsSync(process.env.ENT_LICENSE_PATH!)).toBe(false);
+  });
+
+  it("授权复制失败：库里没有 orgName，修好后重跑可完成（不是报已开通）", async () => {
+    const 源 = path.join(临时.root, "copy-fail.json");
+    fs.writeFileSync(源, 签发授权(授权内容, 测试私钥));
+    const 坏父 = path.join(授权目标目录, "是个文件");
+    fs.writeFileSync(坏父, "x");
+    process.env.ENT_LICENSE_PATH = path.join(坏父, "license.json");
+    const r = await 开通({ ...基, 授权路径: 源, 公钥: 测试公钥 });
+    expect(r.码).toBe(1);
+    expect(r.话[0]).toContain("复制失败");
+    expect(await prisma.setting.findUnique({ where: { key: 组织键 } })).toBeNull();
+    expect(await prisma.user.count()).toBe(0);
+    process.env.ENT_LICENSE_PATH = path.join(授权目标目录, "license.json");
+    const 再 = await 开通({ ...基, 授权路径: 源, 公钥: 测试公钥 });
+    expect(再.码).toBe(0);
+    expect(fs.readFileSync(process.env.ENT_LICENSE_PATH, "utf8")).toBe(fs.readFileSync(源, "utf8"));
+    expect(fs.statSync(process.env.ENT_LICENSE_PATH).mode & 0o777).toBe(0o600);
+    expect(fs.readdirSync(授权目标目录).filter((n) => n.endsWith(".tmp"))).toEqual([]);
+  });
+
+  it("授权目标已在且内容相同：放行（幂等）", async () => {
+    const 源 = path.join(临时.root, "same.json");
+    fs.writeFileSync(源, 签发授权(授权内容, 测试私钥));
+    fs.copyFileSync(源, process.env.ENT_LICENSE_PATH!);
+    expect((await 开通({ ...基, 授权路径: 源, 公钥: 测试公钥 })).码).toBe(0);
+  });
+
+  it("装机 admin：有客户或成员行就不再当装机账号", async () => {
+    const a = await prisma.user.create({ data: { email: "admin", password: "x", name: "管理员", role: "ADMIN" } });
+    await prisma.entMember.create({ data: { userId: a.id, bizRole: "director" } });
+    const r = await 开通(基);
+    expect(r.码).toBe(1);
+    expect(r.话[0]).toContain("已有数据");
   });
 
   it("授权目标已有不同文件：不覆盖", async () => {
