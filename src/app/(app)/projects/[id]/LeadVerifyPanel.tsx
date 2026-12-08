@@ -344,7 +344,7 @@ export default function LeadVerifyPanel({
           {代判缺.length > 0 && (
             <div className="lead-verify-proxy-help" data-testid="lead-verify-proxy-miss">
               {缺有效沟通还差(代判缺)}。
-              {代判.步 === "销售终验" ? "只能等销售补齐后再代判接受复核，期间系统照常提醒销售和他的直属上级。" : "可以先代判无效，或等销售补齐后再代判有效，期间系统照常提醒销售和他的直属上级。"}
+              {代判.步 === "销售终验" ? "只能等销售补齐后再代判接受复核。" : "可以先代判无效，或等销售补齐后再代判有效。"}
             </div>
           )}
           {代判.步 === "销售终验" && <div className="lead-verify-proxy-help">销售终验只能代判「接受复核」；要提异议只能销售本人提。</div>}

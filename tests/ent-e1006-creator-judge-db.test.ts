@@ -472,7 +472,7 @@ describe("P-线索-07 E-1006 创建人代判（库级）", () => {
       expect((await 现(id)).node).not.toBe("线索验证");
     });
 
-    it("P-线索-07 终验：缺有效沟通时代判接受复核被拒（只能等销售补齐），补齐后过；期间节拍通知照发", async () => {
+    it("P-线索-07 终验：缺有效沟通时代判接受复核被拒（只能等销售补齐），补齐后过；30 / 60 拍照常发给销售", async () => {
       const id = await 项目();
       await 初判无效(id);
       expect((await 市场复核(市管, id, true)).ok).toBe(true);
