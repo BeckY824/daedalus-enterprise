@@ -459,6 +459,10 @@ const 派生: Record<string, Record<string, string>> = {
     usedBy: "谁兑换的，兑换时打上",
     usedAt: "兑换那一刻，系统打上",
   },
+  EntAiHit: {
+    key: "频控键（用户 / 网关账号），放行时打上",
+    at: "放行时刻（毫秒），放行时打上；只增不改，过窗口的行由下一次放行顺手清",
+  },
   EntImportBatch: {
     source: "从哪来（excel / feishu / dingtalk），建批时定",
     kind: "首次 / 同步 / 定冲突，建批时定",

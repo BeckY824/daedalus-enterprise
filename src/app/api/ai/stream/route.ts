@@ -2,7 +2,7 @@ import { generateBrief } from "@/app/(app)/customers/[id]/ai";
 import type { Emit } from "@/lib/ai-steps";
 import { requireUser } from "@/lib/auth";
 import { getBusiness } from "@/lib/business";
-import { consumeUserAiQuota } from "@/lib/ai-quota";
+import { consumeUserAiQuotaPersist } from "@/lib/ai-quota-db";
 import { recordAiUse } from "@/lib/ai-usage";
 import { type 页面范围 } from "@/lib/agent/intents";
 import { runAgent } from "@/lib/agent/run";
@@ -126,7 +126,7 @@ export async function POST(req: Request) {
                 计量调用(
                   { 入口: "ai-ask", 免费: 名片免费, 用户: user.id, 预估点数: () => 取预估点数("ai-ask"), 请求号: `ask-${问题号}`, 重复时: () => ({ ok: false as const, error: "这个问题正在处理，请稍等" }) },
                   async () => {
-              const wait = consumeUserAiQuota(user);
+              const wait = await consumeUserAiQuotaPersist(user);
               if (wait !== null) throw new Error(`AI 调用太频繁，请 ${wait} 秒后再试`);
               const b = await getBusiness();
               const abort = new AbortController();
