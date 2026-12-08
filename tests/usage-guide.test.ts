@@ -1,6 +1,7 @@
 import { describe, expect, it, afterEach, beforeEach } from "vitest";
 import { 造用法回答, 点到的开关 } from "@/lib/agent/usage-guide";
 import { 认意图 } from "@/lib/agent/intents";
+import { 这一家的工具 } from "@/lib/agent/run";
 import { 注入授权读取, 注入开关读取 } from "@/lib/capability";
 
 describe("7.3 系统用法：造回答", () => {
@@ -22,6 +23,16 @@ describe("7.3 系统用法：造回答", () => {
     expect(总.按钮.map((b) => b.文)).toEqual(["去设置", "启用场景包"]);
     const 销 = 造用法回答({ ...基, 问题: "系统怎么用", 能看开关: false, 场景包可用: true });
     expect(销.按钮.map((b) => b.文)).not.toContain("启用场景包");
+  });
+  it("无权限的人不给现值，读不到现值时说读不到、不拿默认值顶", () => {
+    const 无权 = 造用法回答({ ...基, 问题: "超时未跟进自动转是什么开关", 能看开关: false, 开关值: { reply_overdue: true } });
+    expect(无权.文).not.toContain("现在：");
+    const 读不到 = 造用法回答({ ...基, 问题: "超时未跟进自动转是什么开关", 角色们: ["director"], 能看开关: true });
+    expect(读不到.文).toContain("现在：暂时读不到");
+  });
+  it("字符串值不露内部键", () => {
+    const r = 造用法回答({ ...基, 问题: "往前推权限", 角色们: ["director"], 能看开关: true, 开关值: { push_perm: "internal_x" } });
+    expect(r.文).not.toContain("internal_x");
   });
   it("泛问不乱点开关", () => {
     expect(点到的开关("系统怎么用")).toEqual([]);
@@ -48,6 +59,18 @@ describe("7.3 系统用法：意图只在开关显式 true 时命中", () => {
     开(true);
     expect(认意图("系统怎么用")?.调用[0].name).toBe("explain_system_usage");
     expect(认意图("我能做什么")?.名).toBe("系统用法");
+  });
+  it("「X 是什么」前半截不是开关名就不命中", () => {
+    开(true);
+    for (const q of ["张三在系统里是什么", "李四是什么", "这单在哪改"]) expect(认意图(q)?.名).not.toBe("系统用法");
+    expect(认意图("超时未跟进自动转是什么开关")?.名).toBe("系统用法");
+  });
+  it("开关没设时工具表里没有 explain_system_usage，显式 true 才有", () => {
+    const 配 = { projectMode: true } as Parameters<typeof 这一家的工具>[0];
+    开(undefined);
+    expect(这一家的工具(配, true).TOOLS.map((t) => t.name)).not.toContain("explain_system_usage");
+    开(true);
+    expect(这一家的工具(配, true).TOOLS.map((t) => t.name)).toContain("explain_system_usage");
   });
   it("不相干的问句不命中", () => {
     开(true);
