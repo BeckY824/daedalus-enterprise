@@ -322,4 +322,68 @@ describe("重复咨询线索的验证时限", () => {
       expect((await prisma.setting.findUnique({ where: { key: 九十拍生效key } }))?.value).toContain(京(`${基准周三} 10:00`).toISOString());
     });
   });
+  describe("P-线索-05 E-1017 销售终验缺有效沟通：提醒销售和直属上级", () => {
+    let 上: 人;
+    const 键尾 = async (id: string) => (await prisma.entNotice.findMany({ where: { kind: 验证时限通知种类, dedupeKey: { contains: id } }, select: { userId: true, dedupeKey: true } })).map((n) => `${n.userId}|${n.dedupeKey?.split(":").pop()}`).sort();
+    const 到终验 = async (补: Record<string, unknown> = {}, 有上级 = true) => {
+      if (有上级) {
+        上 = await 建人("boss-yi", "SALES");
+        await prisma.entMember.create({ data: { userId: 上.id, bizRole: "sales_mgr" } });
+        await prisma.entMember.update({ where: { userId: 乙.id }, data: { managerId: 上.id } });
+      }
+      const id = await 项目(补);
+      await 初判无效于(id, 京(`${基准周三} 09:00`));
+      await 市场复核(市场, id, true);
+      await prisma.entLeadVerify.update({ where: { projectId: id }, data: { reviewedAt: 京(`${基准周三} 10:00`) } });
+      expect((await 状态(id)).pending).toBe("销售终验");
+      return id;
+    };
+
+    it("缺有效沟通：30 / 60 发销售 + 直属上级；90 发创建人；之后补发销售 + 上级一次、再不发", async () => {
+      const id = await 到终验({ demandStatus: null });
+      expect((await 扫(京(`${基准周三} 10:30`))).提醒).toBe(2);
+      expect((await 扫(京(`${基准周三} 11:00`))).提醒).toBe(2);
+      expect((await 键尾(id)).filter((x) => x.endsWith("|30") || x.endsWith("|60")).sort()).toEqual([`${乙.id}|30`, `${乙.id}|60`, `${上.id}|30`, `${上.id}|60`].sort());
+      expect((await 扫(京(`${基准周三} 11:30`))).提醒).toBe(1); // 90：只通知创建人
+      expect(await 提醒数(市场.id)).toBe(0); // 90 的标题是「请你代判」
+      expect((await 键尾(id)).filter((x) => x.endsWith("|90"))).toEqual([`${市场.id}|90`]);
+      expect((await 扫(京(`${基准周三} 11:31`))).提醒).toBe(2); // 创建人代判不了：补发销售 + 上级
+      expect((await 键尾(id)).filter((x) => x.endsWith("|补"))).toEqual([`${乙.id}|补`, `${上.id}|补`].sort());
+      for (const t of [`${基准周三} 11:32`, `${基准周三} 14:00`, `${距基准(1)} 10:00`]) expect((await 扫(京(t))).提醒).toBe(0);
+    });
+
+    it("有效沟通已填齐：30 / 60 照旧只发销售；90 后也没有补发", async () => {
+      const id = await 到终验({ demandStatus: "有需求" });
+      await 扫(京(`${基准周三} 10:30`)); await 扫(京(`${基准周三} 11:00`)); await 扫(京(`${基准周三} 11:30`));
+      expect((await 键尾(id)).filter((x) => !x.endsWith("|90"))).toEqual([`${乙.id}|30`, `${乙.id}|60`].sort());
+      expect((await 扫(京(`${基准周三} 12:00`))).提醒).toBe(0);
+    });
+
+    it("90 拍后销售补齐了：不再补发", async () => {
+      const id = await 到终验({ demandStatus: null });
+      await 扫(京(`${基准周三} 10:30`)); await 扫(京(`${基准周三} 11:00`)); await 扫(京(`${基准周三} 11:30`));
+      await prisma.project.update({ where: { id }, data: { demandStatus: "有需求" } });
+      expect((await 扫(京(`${基准周三} 11:31`))).提醒).toBe(0);
+      expect((await 键尾(id)).some((x) => x.endsWith("|补"))).toBe(false);
+    });
+
+    it("没有直属上级：缺有效沟通的 30 / 60 / 补发都只发销售", async () => {
+      const id = await 到终验({ demandStatus: null }, false);
+      await 扫(京(`${基准周三} 10:30`)); await 扫(京(`${基准周三} 11:00`)); await 扫(京(`${基准周三} 11:30`)); await 扫(京(`${基准周三} 11:31`));
+      expect((await 键尾(id)).sort()).toEqual([`${乙.id}|30`, `${乙.id}|60`, `${市场.id}|90`, `${乙.id}|补`].sort());
+    });
+
+    it("销售初判不受影响：缺有效沟通也只发被等的销售、没有补发", async () => {
+      上 = await 建人("boss-yi2", "SALES");
+      await prisma.entMember.create({ data: { userId: 上.id, bizRole: "sales_mgr" } });
+      await prisma.entMember.update({ where: { userId: 乙.id }, data: { managerId: 上.id } });
+      const id = await 项目({ demandStatus: null, createdAt: 京(`${基准周三} 09:00`) });
+      await prisma.entLeadAssign.create({ data: { projectId: id, toUserId: 乙.id, byUserId: 市场.id, month: 月份(), createdAt: 京(`${基准周三} 09:00`) } });
+      await 扫(京(`${基准周三} 09:30`)); await 扫(京(`${基准周三} 10:00`)); await 扫(京(`${基准周三} 10:30`)); await 扫(京(`${基准周三} 10:31`));
+      const ks = (await 键尾(id));
+      expect(ks.some((x) => x.startsWith(乙.id))).toBe(true);
+      expect(ks.some((x) => x.startsWith(上.id))).toBe(false);
+      expect(ks.some((x) => x.endsWith("|补"))).toBe(false);
+    });
+  });
 });
