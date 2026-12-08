@@ -5,6 +5,8 @@
  *
  * 扫法：从 capability-data.ts 取 能力表（名 -> key），减去 二阶段前已有，得到新增类；再扫 src/ 下
  * `能力(` 的调用（排除 capability.ts / capability-data.ts 自身），参数是字符串字面量 key 或 `能力表.<名>`，命中新增类就红，报文件:行。
+ * 反向一条：经 `新功能开着("<key>")` 读的 key 不许进 能力表——进表又不在 二阶段前已有 就是「新增」，现状模式（c2 无授权文件）`能力()` 对新增项直接 false，
+ * 开关写 true 也永远打不开（12-08 8.3 ai-rate-limit、冷项目 cold-rhythm 撞到）。这类 key 写成模块内常量，不进 能力表。
  * 注释行不算。已有的违例列进下面的基线白名单（待迁），白名单里的项一旦消失也要红，逼着删条目。
  */
 import { describe, it, expect } from "vitest";
@@ -62,5 +64,22 @@ describe("新增类能力 key 只许经 新功能开着()", () => {
   it("基线白名单没有过期条目（迁完就删）", () => {
     const 实有 = new Set(违例.map((h) => `${h.文件}:${h.key}`));
     expect(基线白名单.filter((x) => !实有.has(x))).toEqual([]);
+  });
+
+  it("经 新功能开着(<key>) 读的 key 不许出现在 能力表（否则现状模式永远关）", () => {
+    const 表内 = new Set(Object.values(能力表) as string[]);
+    const 违例2: string[] = [];
+    for (const f of 全部源码(path.resolve("src"))) {
+      const rel = path.relative(process.cwd(), f).split(path.sep).join("/");
+      if (rel === "src/lib/capability.ts" || rel === "src/lib/capability-data.ts") continue;
+      fs.readFileSync(f, "utf8").split("\n").forEach((line, i) => {
+        if (/^\s*(\/\/|\*|\/\*)/.test(line)) return;
+        for (const m of line.matchAll(/(?<![\w一-龥])新功能开着\(\s*(?:"([^"]+)"|'([^']+)'|能力表\.([\w一-龥]+))/g)) {
+          const key = m[1] ?? m[2] ?? (m[3] ? (能力表 as Record<string, string>)[m[3]] : undefined);
+          if (key && 表内.has(key)) 违例2.push(`${rel}:${i + 1} 新功能开着("${key}") 的 key 在 能力表 里：现状模式永远关，请移出 能力表（写成模块内常量）`);
+        }
+      });
+    }
+    expect(违例2).toEqual([]);
   });
 });
