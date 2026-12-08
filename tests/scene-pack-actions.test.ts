@@ -23,7 +23,7 @@ vi.mock("@/lib/capability-store", async (orig) => {
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache } from "@/lib/settings";
-import { 注入授权读取, 注入能力来源, 新功能开着, 能力, 能力表 } from "@/lib/capability";
+import { 注入授权读取, 注入能力来源, 新功能开着, 能力, 能力来源, 能力表 } from "@/lib/capability";
 import { 能力键前缀, 清能力缓存, 读能力开关 } from "@/lib/capability-store";
 import { 包开关值, 包能力值 } from "@/lib/scene-packs";
 import { 应用场景包, 预览场景包 } from "@/app/(app)/settings/scene-pack-actions";
@@ -176,7 +176,11 @@ describe("应用", () => {
     if (!现.ok) throw new Error(现.error);
     for (const [k, v] of Object.entries(包开关值)) if (v.协同 !== undefined) expect(现.值[k as keyof typeof 现.值], k).toBe(v.协同);
     invalidateSettingsCache();
-    for (const [k, v] of Object.entries(包能力值.协同)) expect(能力(k as never), k).toBe(v);
+    for (const [k, v] of Object.entries(包能力值.协同)) {
+      // 新增 key 预览按「显式 true 才开」算（没设 = 关，不写库），真实入口是否同判看调用方用 新功能开着 还是 能力()；这里对新增 key 按新功能开着核
+      const 新增 = 能力来源[k as keyof typeof 能力来源] === "新增";
+      expect(新增 ? 新功能开着(k) : 能力(k as never), k).toBe(v);
+    }
 
     // 单项留痕：org_scope 走 设规则，写的是规则那行 Setting 日志
     const 单 = await prisma.auditLog.findFirst({ where: { entityId: 规则.按组织看客户.key } });

@@ -8,8 +8,8 @@ import { requireUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 能进设置 } from "@/lib/enterprise/permissions";
-import { 能力, 授权允许 } from "@/lib/capability";
-import { 能力表, 能力层级, type 能力key } from "@/lib/capability-data";
+import { 能力, 能力有效, 授权允许 } from "@/lib/capability";
+import { 能力表, type 能力key } from "@/lib/capability-data";
 import { 读库能力开关 } from "@/lib/capability-store";
 import { 包名们, 预览, type 包名 } from "@/lib/scene-packs";
 import { 全览, type 全览行, type 最近包 } from "@/lib/switch-overview";
@@ -75,7 +75,7 @@ export async function 读开关全览(): Promise<全览结果> {
   const 能: Partial<Record<能力key, { 有效: boolean; 授权允许: boolean; 库值: boolean | undefined }>> = {};
   for (const k of Object.values(能力表)) {
     const 允 = 授权允许(k);
-    能[k] = { 授权允许: 允, 库值: 库值.get(k), 有效: 能力层级(k) === "增强" ? 允 && 库值.get(k) !== false : 允 };
+    能[k] = { 授权允许: 允, 库值: 库值.get(k), 有效: 能力有效(k, 库值.get(k)) };
   }
   return {
     ok: true,
