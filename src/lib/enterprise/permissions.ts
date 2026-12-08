@@ -63,7 +63,7 @@ export const 带已加入 = <T extends { members: readonly { userId: string }[] 
 /** 负责人规则能编辑的角色：销售、销管、渠运，项目组员被指定为负责人时也能（V3.5.1） */
 const 可编辑角色: readonly 业务角色[] = ["sales", "sales_mgr", "channel_ops", "project_ops"];
 /** 能转出、软删自己名下的：销售、销管、渠运（项目组员不能） */
-const 负责人角色: readonly 业务角色[] = ["sales", "sales_mgr", "channel_ops"];
+export const 负责人角色: readonly 业务角色[] = ["sales", "sales_mgr", "channel_ops"];
 /** 「市场」：自己创建的项目只能看 */
 const 市场角色: readonly 业务角色[] = ["marketing_mgr", "channel_ops"];
 /** 能分配线索（A7） */
@@ -72,7 +72,7 @@ const 分线索角色: readonly 业务角色[] = ["director", "sales_mgr", "mark
 const 领公海角色: readonly 业务角色[] = ["sales", "sales_mgr", "director"];
 
 const 角色们 = (org: 组织, id: string): readonly 业务角色[] => org.成员.get(id)?.角色们 ?? [];
-const 有 = (org: 组织, id: string, 们: readonly 业务角色[]) => 角色们(org, id).some((r) => 们.includes(r));
+export const 有 = (org: 组织, id: string, 们: readonly 业务角色[]) => 角色们(org, id).some((r) => 们.includes(r));
 /** 销售：销售、销售管理（市场分给销售算转客户时认这两个，只看业务角色） */
 const 销售角色: readonly 业务角色[] = ["sales", "sales_mgr"];
 export const 是市场角色 = (org: 组织, id: string): boolean => 有(org, id, 市场角色);
@@ -89,11 +89,11 @@ export const 只看某人话 = "你设了「只看某人」，只能看，不能
  * 不是企业版时的老规矩（团队版 / 老测试）：账号 ADMIN / MANAGER 放行，org 传不传都不看。
  * 企业版里不走这里：org 一定要传，传了 null 就拒。这是整个仓库里判权限唯一还看账号角色的地方
  */
-const 老 = () => !企业版();
+export const 老 = () => !企业版();
 /** 公海类判定查 policy-table.ts（开关 策略表开关 开着才走，3.2） */
 const 查表 = (动作: 动作能力名, me: 谁, org: 组织): boolean => 查动作放行(动作, 角色们(org, me.id), { 只读: 只读角色(me, org), 只看: !!只看的人(org, me.id), 系统管理员: 是系统管理员(me, org) });
 const 老管 = (me: 谁) => me.role === "ADMIN" || me.role === "MANAGER";
-const 老板 = (me: 谁) => me.role === "ADMIN";
+export const 老板 = (me: 谁) => me.role === "ADMIN";
 
 /** 没设业务角色（不在职、没有 EntMember 行、角色串空） */
 export function 没设业务角色(org: 组织 | null, userId: string): boolean {
@@ -437,38 +437,6 @@ export function 能管公海(me: 谁, org: 组织 | null): boolean {
 }
 
 /**
- * 软删（客户、联系人、项目、线索、沟通记录进回收站）：系统管理员；销售、销管、渠运删自己负责的（V3.5.1）。
- * 条线总管理、市管、项目组员、管理员只读、只看某人的不能删。负责人 = 这一行的负责人（客户 salesOwnerId、项目 ownerId）；
- * 跟进、附件这类挂在项目 / 客户下的，传它所属那一行的负责人。
- * 一人多个角色按任一角色放行（P-判定-01，客户 11-18 第 11 题选 A）：条线总管理兼销管 / 销售 / 渠运的，自己负责的能删，
- * 别人负责的照旧不能删；条线身份不再一票否决
- */
-export function 能删除(me: 谁, org: 组织 | null, 负责人: string | null | undefined): boolean {
-  if (老()) return 老板(me);
-  if (!org || 只读角色(me, org) || 只看的人(org, me.id)) return false;
-  if (是系统管理员(me, org)) return true;
-  return !!负责人 && 负责人 === me.id && 有(org, me.id, 负责人角色);
-}
-
-/** 列表上摆不摆删除按钮（批量删）：有可能删得了任何一行的人。每行删不删得了，服务端再按 能删除 逐行判 */
-export function 能删一些(me: 谁, org: 组织 | null): boolean {
-  if (老()) return 老板(me);
-  if (!org || 只读角色(me, org) || 只看的人(org, me.id)) return false;
-  return 是系统管理员(me, org) || 有(org, me.id, 负责人角色);
-}
-
-/** 真删（回收站里彻底删除、清空回收站）：只有系统管理员 */
-export function 能真删(me: 谁, org: 组织 | null): boolean {
-  return 是系统管理员(me, org);
-}
-
-/** 回收站：看、恢复，公海里恢复无效客户：系统管理员 + 回收站副手（V3.5.1） */
-export function 能恢复(me: 谁, org: 组织 | null): boolean {
-  if (是系统管理员(me, org)) return true;
-  return !老() && !!org?.成员.has(me.id) && !!org.回收站副手?.has(me.id);
-}
-
-/**
  * 财务的人（客户 E-373「开这个权限的人只限系统管理员和财务，别摊到销售」；E-375 定认法）：按成员资料认，占一样就算——
  * 账号的职位（User.title，去首尾空格）含「财务」（如「财务」「财务主管」），或所在部门 / 往上任一级部门名含「财务」。
  * 职位空着的以部门为准；部门不在财务部但职位写「财务」的也算
@@ -598,3 +566,5 @@ export function 是管理层(me: 谁, org: 组织 | null): boolean {
   if (!org || 只看的人(org, me.id)) return false;
   return 有(org, me.id, ["director", "admin", "coach", "sales_mgr", "marketing_mgr"]) || 实线下属(org, me.id, 1).size > 0 || 虚线下属(org, me.id, 1).size > 0;
 }
+
+export { 能删除, 能删一些, 能真删, 能恢复 } from "./permissions-delete";
