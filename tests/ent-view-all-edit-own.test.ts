@@ -19,6 +19,11 @@ const 临时 = vi.hoisted(() => {
 });
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 vi.mock("@/lib/auth", () => ({ requireUser: async () => mocks.user, getCurrentUser: async () => mocks.user }));
+// 签约老入口只在没开项目模式时放行：只给本文件关掉项目模式，其余照旧
+vi.mock("@/lib/business", async (原) => {
+  const m = await 原<typeof import("@/lib/business")>();
+  return { ...m, getBusiness: async () => ({ ...(await m.getBusiness()), projectMode: false }) };
+});
 vi.mock("next/navigation", () => ({ notFound: () => { throw new Error("NOT_FOUND"); }, redirect: () => { throw new Error("REDIRECT"); } }));
 vi.mock("@/lib/prisma", async () => {
   const { PrismaClient } = await import("@/generated/prisma");
@@ -33,6 +38,8 @@ import { 规则 } from "@/lib/enterprise/rules";
 import { 只能动自己的话, 名下事项够不着 } from "@/lib/enterprise/follow-perm";
 import { 同事项目标签们 } from "@/lib/enterprise/plan-project-label";
 import { 是同事名下的 } from "@/lib/enterprise/colleague-item";
+import { saveContract } from "@/app/(app)/customers/actions";
+import { 取客户近况 } from "@/app/(app)/customers/[id]/pick";
 import { savePlan, deletePlan, completePlan, saveFollowUp, 撤销记一笔, saveTask, toggleTask, deleteTask, deleteFollowUp } from "@/app/(app)/customers/[id]/actions";
 
 const 销售A = "e1005_a";
@@ -271,9 +278,47 @@ describe("E-1011 P-看-22 只是项目负责人（不是客户负责人）也只
     const 项目 = (await raw.project.findUnique({ where: { id: B项目 } }))!;
     expect(m.get(B项目)).toContain("QA-B的项目");
     expect(m.get(B项目)).toContain(" · ");
-    expect(m.get(B项目)).not.toContain(销售B);
-    expect(m.has("不存在的项目")).toBe(false);
+    // 项目负责人姓名不露：按用户 name 字段断言，不按 id
+    const B名 = (await raw.user.findUnique({ where: { id: 销售B }, select: { name: true } }))!.name;
+    expect(B名).toBeTruthy();
+    expect(m.get(B项目)).not.toContain(B名);
+    // 查不到的项目：兜底「同事在推的项目」，同样不含人名
+    expect(m.get("不存在的项目")).toBe("同事在推的项目");
+    expect(m.get("不存在的项目")).not.toContain(B名);
     expect(项目.name).toBe("QA-B的项目");
+  });
+});
+
+describe("E-1011 签约收尾顺手勾的计划 / 待办：同事名下的不勾，本人名下的照勾；系统管理员照旧", () => {
+  const 签 = (id: string, 计划: string[], 待办: string[], 金额: number) => saveContract({ customerId: 甲, amount: 金额, signedAt: new Date(基准), remark: null, force: true, 联动: { 赢单: [], 完成计划: 计划, 完成待办: 待办 } });
+  it("客户负责人签约：同事名下的计划、待办不动；自己的勾上", async () => {
+    const 他计划 = await 排(甲, "同事的计划-签约", 销售B), 我计划 = await 排(甲, "我的计划-签约", 销售A);
+    const 他待办 = await 办(甲, "同事的待办-签约", 销售B), 我待办 = await 办(甲, "我的待办-签约", 销售A);
+    const r = await 以(销售A, () => 签(销售A, [他计划, 我计划], [他待办, 我待办], 1001));
+    expect(r).toMatchObject({ ok: true });
+    if (r.ok) expect(r.联动).toEqual({ 赢单: 0, 完成计划: 1, 完成待办: 1 });
+    expect((await raw.followPlan.findUnique({ where: { id: 他计划 } }))!.done).toBe(false);
+    expect((await raw.followPlan.findUnique({ where: { id: 我计划 } }))!.done).toBe(true);
+    expect((await raw.task.findUnique({ where: { id: 他待办 } }))!.done).toBe(false);
+    expect((await raw.task.findUnique({ where: { id: 我待办 } }))!.done).toBe(true);
+  });
+  it("系统管理员签约：同事名下的照勾", async () => {
+    const 他计划 = await 排(丙, "同事的计划-管理员签约", 销售B);
+    const r = await 以(总管, () => saveContract({ customerId: 丙, amount: 1002, signedAt: new Date(基准), remark: null, force: true, 联动: { 赢单: [], 完成计划: [他计划], 完成待办: [] } }));
+    expect(r).toMatchObject({ ok: true });
+    expect((await raw.followPlan.findUnique({ where: { id: 他计划 } }))!.done).toBe(true);
+  });
+});
+
+describe("E-1011 记沟通框「同时完成计划」默认只取本人名下最早一条", () => {
+  it("同事的计划更早：取的是我自己的那条，数也只数我的", async () => {
+    const c = (await raw.customer.create({ data: { name: "QA-全看客户己", phone: "13800005105", salesOwnerId: 销售A } })).id;
+    const 他 = (await raw.followPlan.create({ data: { customerId: c, ownerId: 销售B, subject: "同事更早的计划", method: "PHONE", plannedAt: new Date(基准 + 5 * 864e5) } })).id;
+    const 我 = (await raw.followPlan.create({ data: { customerId: c, ownerId: 销售A, subject: "我自己的计划", method: "PHONE", plannedAt: new Date(基准 + 9 * 864e5) } })).id;
+    const r = await 以(销售A, () => 取客户近况(c));
+    expect(r?.未完成计划?.id).toBe(我);
+    expect(r?.未完成计划数).toBe(1);
+    expect(他).not.toBe(r?.未完成计划?.id);
   });
 });
 
