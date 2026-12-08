@@ -24,7 +24,8 @@
  * 点数换算（每功能几点、1 点多少 token）12-05 才定价，这里先占位：1 点 = 1000 token（每点token），向上取整、至少 1 点。
  */
 import { 读授权, type 授权, type 授权状态 } from "@/lib/license";
-import { 冻结, 结算, 退回, 超时退回, 单笔上限, 今日已用点数 } from "./credit";
+import { 冻结, 结算, 退回, 超时退回, 单笔上限, 今日已用点数, 本月已用点数, 余额 } from "./credit";
+import { 取月上限 } from "./credit-cap";
 import { 当前计量, 在计量里, 是超时错, type 计量上下文 } from "./credit-meter-ctx";
 
 export { 当前计量 } from "./credit-meter-ctx";
@@ -103,6 +104,14 @@ export class 今日点数用完错 extends Error {
   }
 }
 
+/** 成员本月点数上限用完（二阶段 8.2）：不放行、不扣点，也不是记账故障；别人不受影响 */
+export class 本月点数用完错 extends Error {
+  readonly status = 402;
+  constructor(public 已用: number, public 上限: number) {
+    super("本月点数已用到上限，请找管理员调整");
+  }
+}
+
 const 缓存毫秒 = 60_000;
 let 缓存: { 时刻: number; 路径键: string; 状态: 授权状态 } | null = null;
 export function 清授权缓存() {
@@ -124,6 +133,15 @@ export function 计量授权(状态: 授权状态): 授权 | null {
   const a = 状态.授权;
   if (a.点数月额 === null && a.点数只记账 !== true) return null;
   return a;
+}
+
+/** 现在是不是计量模式（授权有效且写了点数）：设置页据此决定摆不摆「月上限」列。读授权出任何错都按没开 */
+export function 计量开着(): boolean {
+  try {
+    return 计量授权(授权现状()) !== null;
+  } catch {
+    return false;
+  }
 }
 
 /** 当前登录用户的 id：入口里 requireUser 还没拿到时用（只在计量模式才会被调，c2 现在不会走到） */
@@ -177,7 +195,7 @@ export async function 计量回执<T extends { ok: boolean }>(p: Promise<T>): Pr
   try {
     return await p;
   } catch (e) {
-    if (e instanceof 点数不足错 || e instanceof 请求号错 || e instanceof 今日点数用完错) return { ok: false, error: e.message };
+    if (e instanceof 点数不足错 || e instanceof 请求号错 || e instanceof 今日点数用完错 || e instanceof 本月点数用完错) return { ok: false, error: e.message };
     throw e;
   }
 }
@@ -212,6 +230,37 @@ export function 启动超时退回钟(opt: { 授权状态?: 授权状态; 间隔
   return t;
 }
 
+/**
+ * 成员月上限判定（二阶段 8.2），在冻结前、日上限之后。没给这个人设上限 = 不查账（只多一次设置读取，走缓存）。
+ * 顺序：企业总池先判——池子不够（非只记账）先报「点数不足」，不让成员以为是自己的上限；再判本月已用 ≥ 上限就挡。
+ * 读上限 / 查账出任何错都放行（和别的判定一致：宁可漏拦，不丢 AI 回答），写一条漏记。挡下时记一条审计，不扣点、不冻结。
+ */
+async function 判月上限(授权: 授权, 用户: string, 入口: string, 预估: number): Promise<void> {
+  let 上限: number | null;
+  let 已用 = 0;
+  try {
+    上限 = await 取月上限(用户);
+    if (上限 === null) return;
+    if (授权.点数只记账 !== true) {
+      const 余 = await 余额();
+      if (余 < 预估) throw new 点数不足错(预估, 余);
+    }
+    已用 = await 本月已用点数(用户);
+  } catch (e) {
+    if (e instanceof 点数不足错) throw e;
+    await 记漏记(入口, "冻结没成", 用户, e);
+    return;
+  }
+  if (已用 < 上限) return;
+  try {
+    const { recordAudit } = await import("@/lib/audit");
+    await recordAudit({ user: { id: 用户, name: "AI 计量" }, action: "credit_member_cap", entity: "Ai", entityId: 入口, summary: `成员本月点数已到上限，这次 AI 请求被挡（${入口}）`, detail: { 入口, 已用, 上限 } });
+  } catch {
+    /* 审计写不进也要挡 */
+  }
+  throw new 本月点数用完错(已用, 上限);
+}
+
 export async function 计量调用<T, R = never>(参数: 计量参数<R>, fn: () => Promise<T>, 取实耗?: (结果: T) => number | null): Promise<T | R> {
   if (参数.BYOK || 参数.免费 === true) return fn();
   let 授权: 授权 | null;
@@ -241,13 +290,15 @@ export async function 计量调用<T, R = never>(参数: 计量参数<R>, fn: ()
       if (已用 >= 日上限) throw new 今日点数用完错(已用, 日上限);
     }
     const 预估 = typeof 参数.预估点数 === "function" ? await 参数.预估点数() : 参数.预估点数;
-    const r = await 冻结({ 入口: 参数.入口, 用户, 点数: Math.min(单笔上限, Math.max(1, Math.ceil(预估))), 请求号: 参数.请求号, 授权 });
+    const 点 = Math.min(单笔上限, Math.max(1, Math.ceil(预估)));
+    await 判月上限(授权, 用户, 参数.入口, 点);
+    const r = await 冻结({ 入口: 参数.入口, 用户, 点数: 点, 请求号: 参数.请求号, 授权 });
     if (r.状态 === "余额不足") throw new 点数不足错(r.需要, r.余额);
     if (r.状态 === "请求号已收口" || r.状态 === "请求号冲突") throw new 请求号错(r.状态);
     if ("重复" in r && r.重复 && 参数.重复时) 已重复 = true;
     冻结id = r.冻结id;
   } catch (e) {
-    if (e instanceof 点数不足错 || e instanceof 请求号错 || e instanceof 今日点数用完错) throw e;
+    if (e instanceof 点数不足错 || e instanceof 请求号错 || e instanceof 今日点数用完错 || e instanceof 本月点数用完错) throw e;
     await 记漏记(参数.入口, "冻结没成", 用户, e);
     return fn();
   }

@@ -255,6 +255,25 @@ export async function 今日已用点数(用户: string, 现在: Date = new Date
   return (冻._sum.points ?? 0) + (结._sum.points ?? 0);
 }
 
+/** 北京自然月的月初零点（瞬间）：北京固定 UTC+8，不看宿主 TZ；不写死日期，期望值跟着输入算（二阶段 8.2） */
+export function 北京本月零点(现在: Date = new Date()): Date {
+  const 北京 = new Date(现在.getTime() + 8 * 3_600_000);
+  return new Date(Date.UTC(北京.getUTCFullYear(), 北京.getUTCMonth(), 1) - 8 * 3_600_000);
+}
+
+/**
+ * 某用户北京本月已用点数 = 本月创建的「冻结中」冻结额 + 本月结算的实耗（已退回的不算）。
+ * 口径和 今日已用点数 一样，从账本现算、不另存计数（两份账会不一致）；走 userId+createdAt 索引，不全表扫。
+ */
+export async function 本月已用点数(用户: string, 现在: Date = new Date()): Promise<number> {
+  const 起 = 北京本月零点(现在);
+  const [冻, 结] = await Promise.all([
+    prisma.entCreditHold.aggregate({ where: { userId: 用户, status: "冻结中", createdAt: { gte: 起 } }, _sum: { points: true } }),
+    prisma.entCreditSettle.aggregate({ where: { userId: 用户, createdAt: { gte: 起 } }, _sum: { points: true } }),
+  ]);
+  return (冻._sum.points ?? 0) + (结._sum.points ?? 0);
+}
+
 export type 对账结果 = { 入账: number; 结算: number; 冻结中: number; 余额: number; 成立: boolean };
 
 /** 对账：余额 == 入账总和 − 结算（实耗）总和 − 冻结中总和。在一个事务里取数，几个数是同一时刻的 */

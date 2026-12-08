@@ -36,7 +36,7 @@ import { AI整理, 没听清话, 回的不对错 } from "./coach-rec-summary";
 import { 选通道, 通道错, 请求体上限字节, type 转写通道, type 转写句, type 交的音频 } from "./asr/channel";
 import { 规整, 切段, 采样档, ffmpeg自检, 读时长, type 规整结果 } from "./asr/ffmpeg";
 import { 清理一轮, 清理间隔毫秒 } from "./coach-rec-housekeep";
-import { 计量调用, 取预估点数, 转写点数, 点数不足错, 请求号错, 记漏记, type 计量参数 } from "@/lib/enterprise/credit-meter";
+import { 计量调用, 取预估点数, 转写点数, 点数不足错, 本月点数用完错, 请求号错, 记漏记, type 计量参数 } from "@/lib/enterprise/credit-meter";
 
 /** 设置「大文件怎么交」（系统管理员在设置 → AI 接入 → 语音转文字里拨）：签名地址（默认）/ 切段 */
 export const 大文件交法键 = "enterprise.coachRec.asrBig";
@@ -309,6 +309,10 @@ export async function 记转写计量(r: { id: string; authorId: string; asrTask
       // 转写已经做完了、不能回头拦：记一笔漏记（审计 credit_leak + 漏记统计 +1），让管理员对账看得到
       await 记漏记("asr", "事后记账余额不足", r.authorId, e, { 录音id: r.id, 需要: e.需要, 余额: e.余额 });
       console.warn(`[录音转写] ${r.id} 转写已完成但点数不足，未记账：${e.message}`);
+    } else if (e instanceof 本月点数用完错) {
+      // 转写已经做完了、拦不回来：和余额不足同口径记一笔漏记，管理员对账看得到（8.2 阶段二再看要不要在提交转写前先判）
+      await 记漏记("asr", "事后记账余额不足", r.authorId, e, { 录音id: r.id, 已用: e.已用, 上限: e.上限 });
+      console.warn(`[录音转写] ${r.id} 转写已完成但本月点数已到上限，未记账：${e.message}`);
     } else if (e instanceof 请求号错) {
       // 「已收口」= 同一轮转写重复进来、已经记过，安静跳过；「冲突」= 同号对不上账，不是重复，记一笔漏记（审计 + 统计）留线索
       if (e.状态 !== "请求号已收口") await 记漏记("asr", "请求号冲突", r.authorId, e, { 录音id: r.id, 请求号: 转写请求号(r) });

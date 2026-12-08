@@ -17,6 +17,7 @@ import { 设不管设置, 设系统管理员 } from "./org-actions";
 import { 按阶段说, 三阶段 } from "@/lib/project/member-count";
 import { 角色名, 是只读角色们, 角色组合问题, type 业务角色 } from "@/lib/sync/dept-policy";
 import BizRoleSelect from "./BizRoleSelect";
+import MemberCapCell from "./MemberCapCell";
 import { useConsequence } from "@/components/ConsequenceDialog";
 import InlineConfirm from "@/components/InlineConfirm";
 import FilterSelect from "@/components/FilterSelect";
@@ -55,6 +56,8 @@ export type Row = {
   无效跟进数?: number;
   /** 企业版飞书登录：第一次用飞书登录时按姓名绑上了飞书身份 */
   飞书已绑?: boolean;
+  /** 企业版计量模式下才下发（二阶段 8.2）：每月点数上限，null = 不限；没下发 = 没开点数计量，不出「月上限」列 */
+  月上限?: number | null;
 };
 
 /** 管人的红、带团队的蓝，其余默认灰——跟账号角色那套颜色同一个意思 */
@@ -358,6 +361,8 @@ export default function MembersTab({
   /** 行尾动作：「图标 + 字」（D09，.row-act 文字款；窄屏只留字） */
   const 行钮 = (字: string, 图标: ReactNode) => ({ className: "row-act", size: "small" as const, children: 字, icon: 窄 ? undefined : 图标 });
   const 有无效列 = users.some((u) => u.无效跟进数 !== undefined);
+  /** 「月上限」列（8.2）：只在点数计量开着时下发；桌面宽 ≥1200 出，同时「负责客户」和「跟进数」让到 ≥1600（1200 整页正文 652 放不下），窄屏（768–1199）不出列 */
+  const 有月上限列 = users.some((u) => u.月上限 !== undefined);
   const columns: ColumnsType<Row> = [
     // 姓名这一列只放姓名（11-01 用户：「系统清除掉小字。只留姓名即可」）：权限只看「角色」那一栏，
     // 职位、登录名这些小字容易被误当成权限。登录名在编辑弹窗里看；职位数据不动，只是不显示
@@ -372,7 +377,7 @@ export default function MembersTab({
       ? {
           title: "角色",
           key: "业务角色",
-          width: 手机 ? 120 : 窄 ? 108 : 紧 ? (飞书开 ? 112 : 108) : 124,
+          width: 手机 ? 120 : 窄 ? 108 : 紧 ? (飞书开 && !有月上限列 ? 112 : 108) : 124,
           render: (_: unknown, r: Row) => (
             <div className="member-roles">
               {/* 角色标签一行，放不下「…」，悬停看全部（11-04 用户：待定第 5 点按优化来）；系统管理员、不管设置两个小图标不截 */}
@@ -442,7 +447,7 @@ export default function MembersTab({
           ),
         },
     // 1024 宽时设置页右边只剩约 490，两个次要的数先收起，1200 以上才出（10-27）
-    { title: `负责${b.customer}`, dataIndex: "customerCount", width: 手机 ? 80 : 64, responsive: ["xl"] },
+    { title: `负责${b.customer}`, dataIndex: "customerCount", width: 手机 ? 80 : 64, responsive: [有月上限列 ? "xxl" : "xl"] },
     users.some((u) => u.项目阶段)
       ? {
           // 只摆总数，点开看各阶段（10-30）：三个数挤一格在 1366 宽时折两行
@@ -466,11 +471,19 @@ export default function MembersTab({
       : []),
     {
       // 企业版：列头写「有效/无效」，格内「12/3」（不靠悬停：飞书手机网页没有悬停）；别的版本只一个「跟进数」。有这一列时宽度 80（手机 90；58 时表头「有效/无效」折行、格内 clamp-1 把「12/3」截掉；加宽 22 后各档合计仍 ≤ 646，在 1200 宽正文−8 = 652 以内，不用从别的列匀），没有时 52，1200 以下仍先收起
-      title: 有无效列 ? "有效/无效" : "跟进数", dataIndex: "followCount", width: 手机 ? (有无效列 ? 90 : 80) : 有无效列 ? 80 : 52, responsive: [更紧 ? "xxl" : "xl"],
+      title: 有无效列 ? "有效/无效" : "跟进数", dataIndex: "followCount", width: 手机 ? (有无效列 ? 90 : 80) : 有无效列 ? 80 : 52, responsive: [更紧 || 有月上限列 ? "xxl" : "xl"],
       render: (n: number, r: { 无效跟进数?: number }) => (r.无效跟进数 === undefined
         ? n
         : <span className="num member-follow-split" title={`有效 ${n} 条、无效 ${r.无效跟进数} 条`} data-testid="member-follow-split">{n}/{r.无效跟进数}</span>),
     },
+    ...(有月上限列 && (手机 || 屏.xl)
+      ? [{
+          title: "月上限",
+          key: "月上限",
+          width: 手机 ? 80 : 72,
+          render: (_: unknown, r: Row) => (r.月上限 === undefined ? null : <MemberCapCell id={r.id} name={r.name} 值={r.月上限} 能改={isAdmin && r.active} 提示={就地} />),
+        }]
+      : []),
     ...(飞书开 && (手机 || 屏.xl)
       ? [{
           // 已绑 / 未绑，未绑用弱提示色（.member-fs-off）；1200 以下和跟进数一样先收起（1024 整页放不下），筛选照旧能用；手机表本来就横滚，照出
