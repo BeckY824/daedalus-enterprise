@@ -208,7 +208,7 @@ it.each([1024, 1366, 1440])("%ipx：横滚停在最左，表头字不被钉住�
     const 框 = page.locator(".chan-list .ant-table-content");
     await 框.evaluate((e) => { e.scrollLeft = 0; });
     // 补宽在 effect 里量完再画一次：等它稳住
-    // 渐隐 24 宽、透明度从操作列边上的实色线性淡到最外 0：最外 2px 里底色占比 <9%，字压进去看不出（12-08 默认 9 列后 1366 的「投入产出比」右沿恰好压进 1px，ff003af94 / 9e32ec3f3 列宽收窄所致）
+    // 渐隐 24 宽、透明度从操作列边上的实色线性淡到最外 0：最外 2px 里底色占比 <9%，字压进去看不出（1366 放得下、不出渐隐时「投入产出比」右沿量到离操作列 23px、差 1px 过 24 线，并没有被压；真横滚的 1024 仍按 24 线 + 2 容差量）
     const 渐隐尾 = 2;
     const 量 = () => page.locator(".chan-list .ant-table-thead").evaluate((thead, 渐隐尾) => {
       const ths = [...thead.querySelectorAll<HTMLElement>("th")];
@@ -223,9 +223,9 @@ it.each([1024, 1366, 1440])("%ipx：横滚停在最左，表头字不被钉住�
       });
     }, 渐隐尾);
     await expect.poll(量).toEqual([]);
-    // 真横滚着（不是表格刚好放得下）；1440 起 9 列定宽放得下、不出横滚（9e32ec3f3 / ent-channel-h2-layout 守），那就不该有任何东西被压
+    // 真横滚着（不是表格刚好放得下）；12-08 默认 9 列后 1366 起放得下、不出横滚（ff003af94 / 9e32ec3f3，ent-channel-h2-layout 守 1440），放得下时渐隐不出现
     const 横滚 = await 框.evaluate((e) => e.scrollWidth > e.clientWidth);
-    expect(横滚).toBe(w < 1440);
+    expect(横滚).toBe(w < 1366);
     expect(errors).toEqual([]);
   } finally { await page.close(); }
 });
