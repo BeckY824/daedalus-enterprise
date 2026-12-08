@@ -87,7 +87,7 @@ export async function 读客户(db: Pick<Tx, "customer">, id: string): Promise<�
 }
 
 /**
- * 创建人、来源渠道、渠道触点、客户分配四项取建档更早那家（E-1050）：先比建档时间 → 编号，都比不出才查名下最早关联记录（项目、联系人、首条沟通取最小）
+ * 创建人、来源渠道、渠道触点、客户分配四项取建档更早那家（E-1050）：先比建档时间，判不出才查名下最早关联记录（项目、联系人、首条沟通取最小），再判不出才参考编号（编号小的算更早，降到最后）
  */
 async function 最早关联时间(db: Pick<Tx, "project" | "contact" | "followUp">, customerId: string): Promise<Date | null> {
   const [项, 人, 沟] = await 看已删(() => 看全部(() => Promise.all([
