@@ -823,25 +823,34 @@ export default function AppShell({ user, workspace, 收藏 = [], 项目收藏 = 
         )}
         {底栏.length > 0 && (
           <nav className="m-bottom-nav" aria-label="底部导航">
-            {底栏.map((t) => (
-              <a
-                key={t.key}
-                href={t.href}
-                className={t.选中 ? "m-bottom-tab on" : "m-bottom-tab"}
-                aria-current={t.选中 ? "page" : undefined}
-                aria-label={t.角标 && 要跟说法 ? `${t.label}，${要跟说法}` : undefined}
-                onClick={(e) => {
-                  if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
-                  e.preventDefault();
-                  if (t.动作 === "挑客户速记") return void set速记开着(true);
-                  跳.push(t.href);
-                }}
-              >
-                {底栏图标[t.key]}
-                <span>{t.label}</span>
-                {t.角标 ? <b className="m-bottom-badge" aria-hidden="true">{t.角标 > 99 ? "99+" : t.角标}</b> : null}
-              </a>
-            ))}
+            {底栏.map((t) => {
+              const 内 = (
+                <>
+                  {底栏图标[t.key]}
+                  <span>{t.label}</span>
+                  {t.角标 ? <b className="m-bottom-badge" aria-hidden="true">{t.角标 > 99 ? "99+" : t.角标}</b> : null}
+                </>
+              );
+              const 类 = t.选中 ? "m-bottom-tab on" : "m-bottom-tab";
+              // 速记不去别的页、只开挑客户的卡：用按钮，不是链接
+              if (t.动作 === "挑客户速记") return <button key={t.key} type="button" className={类} onClick={() => set速记开着(true)}>{内}</button>;
+              return (
+                <a
+                  key={t.key}
+                  href={t.href}
+                  className={类}
+                  aria-current={t.选中 ? "page" : undefined}
+                  aria-label={t.角标 && 要跟说法 ? `${t.label}，${要跟说法}` : undefined}
+                  onClick={(e) => {
+                    if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
+                    e.preventDefault();
+                    跳.push(t.href);
+                  }}
+                >
+                  {内}
+                </a>
+              );
+            })}
           </nav>
         )}
         {底栏.some((t) => t.动作 === "挑客户速记") && 速记开着 && <MobileNoteSheet open onClose={() => set速记开着(false)} 去={(h) => 跳.push(h)} />}
