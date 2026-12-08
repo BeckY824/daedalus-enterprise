@@ -148,4 +148,47 @@ describe("四项取建档较早那家", () => {
     const 单 = await raw.entCustomerMerge.findUniqueOrThrow({ where: { id: r.mergeId } });
     expect(JSON.parse(单.undoLeft ?? "{}").没还原).toContainEqual({ 类: "客户资料", id: "来源渠道", 原因: "合并之后被改过，保留现在的值" });
   });
+
+  it("同一渠道：更早家（X，触点空）并进留下家（X，公司资源）→ 合后仍是（X，公司资源）", async () => {
+    const x = await raw.channel.create({ data: { name: "渠道X", channelOwnerId: 市场.id } });
+    const a = await 客户({ createdAt: 早前(1), channelId: x.id, attributionChannelId: x.id, channelOwnerId: 市场.id, touchpoint: "公司资源" });
+    const b = await 客户({ createdAt: 早前(9), channelId: x.id, attributionChannelId: x.id, channelOwnerId: 市场.id, touchpoint: null });
+    expect((await 执行合并(prisma, a, b, 乙)).ok).toBe(true);
+    expect(await 读(a)).toMatchObject({ channelId: x.id, touchpoint: "公司资源" });
+  });
+
+  it("合并后只改了触点：撤回时渠道三列一起保留、来源渠道和渠道触点都进没还原", async () => {
+    const 甲 = await raw.channel.create({ data: { name: "渠道甲", channelOwnerId: 乙.id } });
+    const 乙渠 = await raw.channel.create({ data: { name: "渠道乙", channelOwnerId: 市场.id } });
+    const a = await 客户({ createdAt: 早前(1), channelId: 甲.id, attributionChannelId: 甲.id, channelOwnerId: 乙.id, touchpoint: null });
+    const b = await 客户({ createdAt: 早前(9), channelId: 乙渠.id, attributionChannelId: 乙渠.id, channelOwnerId: 市场.id, touchpoint: "客户介绍" });
+    const r = await 执行合并(prisma, a, b, 乙);
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    await raw.customer.update({ where: { id: a }, data: { touchpoint: "公司资源" } });
+    expect((await 撤回合并(prisma, r.mergeId, 乙)).ok).toBe(true);
+    expect(await 读(a)).toMatchObject({ channelId: 乙渠.id, attributionChannelId: 乙渠.id, channelOwnerId: 市场.id, touchpoint: "公司资源" });
+    const 没 = JSON.parse((await raw.entCustomerMerge.findUniqueOrThrow({ where: { id: r.mergeId } })).undoLeft ?? "{}").没还原;
+    expect(没).toContainEqual({ 类: "客户资料", id: "来源渠道", 原因: "合并之后被改过，保留现在的值" });
+    expect(没).toContainEqual({ 类: "客户资料", id: "渠道触点", 原因: "合并之后被改过，保留现在的值" });
+  });
+
+  it("旧单有「改.来源渠道」但没有「渠道组」：撤回不崩，来源渠道进没还原", async () => {
+    const 甲 = await raw.channel.create({ data: { name: "渠道甲", channelOwnerId: 乙.id } });
+    const 乙渠 = await raw.channel.create({ data: { name: "渠道乙", channelOwnerId: 市场.id } });
+    const a = await 客户({ createdAt: 早前(1), channelId: 甲.id, attributionChannelId: 甲.id, channelOwnerId: 乙.id });
+    const b = await 客户({ createdAt: 早前(9), channelId: 乙渠.id, attributionChannelId: 乙渠.id, channelOwnerId: 市场.id });
+    const r = await 执行合并(prisma, a, b, 乙);
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    const 单 = await raw.entCustomerMerge.findUniqueOrThrow({ where: { id: r.mergeId } });
+    const 明 = JSON.parse(单.detail);
+    expect(明.取早.渠道组).toBeTruthy();
+    delete 明.取早.渠道组;
+    await raw.entCustomerMerge.update({ where: { id: r.mergeId }, data: { detail: JSON.stringify(明) } });
+    expect((await 撤回合并(prisma, r.mergeId, 乙)).ok).toBe(true);
+    expect(await 读(a)).toMatchObject({ channelId: 乙渠.id });
+    const 没 = JSON.parse((await raw.entCustomerMerge.findUniqueOrThrow({ where: { id: r.mergeId } })).undoLeft ?? "{}").没还原;
+    expect(没).toContainEqual({ 类: "客户资料", id: "来源渠道", 原因: "合并之后被改过，保留现在的值" });
+  });
 });

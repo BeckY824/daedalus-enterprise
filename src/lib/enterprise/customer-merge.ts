@@ -600,7 +600,7 @@ async function 挪(tx: Tx, A: 客户行, B: 客户行, me: 合并人, 现在: Da
     ? { channelId: 要改.来源渠道, attributionChannelId: B.attributionChannelId ?? null, channelOwnerId: B.channelOwnerId || B.channel?.channelOwnerId || null }
     : undefined;
   明.取早 = {
-    按: 早, 改: Object.fromEntries((Object.keys(要改) as 取早项[]).map((k) => [k, { 原: A值[k], 新: 要改[k]! ?? null }])),
+    按: 早, 改: Object.fromEntries((Object.keys(要改) as 取早项[]).map((k) => [k, { 原: A值[k], 新: 要改[k] ?? null }])),
     ...(写下渠道 ? { 渠道组: { 原: { channelId: A.channelId ?? null, attributionChannelId: A.attributionChannelId ?? null, channelOwnerId: A.channelOwnerId ?? null }, 写下: 写下渠道 } } : {}),
     来源: Object.fromEntries((["创建人", "来源渠道", "渠道触点", "客户分配"] as 取早项[]).map((k) => [k, k in 要改 ? "并掉" : "留下"])) as Record<取早项, "留下" | "并掉">,
   };
