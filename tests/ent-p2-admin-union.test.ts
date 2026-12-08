@@ -250,6 +250,9 @@ describe("3.1b 阶段二：「我能做什么」兼管理员按并集，不自�
     const 单 = 我能做什么(["admin"], "只读管理员", true);
     expect(单.find((x) => x.事 === "看本线客户和项目")?.能).toBe(true);
     expect(单.some((x) => x.事 === "看全部客户和项目")).toBe(false);
+    const 教 = 我能做什么(["admin", "coach"], "只读管理员", true);
+    expect(教.some((x) => x.事 === "看全部客户和项目")).toBe(false);
+    expect(教.find((x) => x.事 === "看本线客户和项目")?.能).toBe(true);
     expect(我能做什么(["admin"], "只读管理员", false).some((x) => x.事 === "看全部客户和项目")).toBe(true);
   });
 });
