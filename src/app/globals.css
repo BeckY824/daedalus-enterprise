@@ -6420,9 +6420,8 @@ button.proj-miss-chip { cursor: pointer; }
 /* ③ 三栏：空栏收成 200 窄栏，有内容的栏分剩下的宽；栏里卡片自动排多列。窄了上下排，空栏一行 */
 /* 预览包 C · P3-2：三栏等宽（原来没卡点的栏固定 200、有卡点的那栏吃掉剩下的，「待接受」占到 55%）；窄屏照旧叠成一列 */
 :root:root .rbk-cols { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: stretch; gap: var(--card-gap); min-width: 0; }
-:root:root .rbk-col { min-width: 0; }
+:root:root .rbk-col { min-width: 0; display: flex; flex-direction: column; }
 :root:root .rbk-col-list .bk-list.is-col { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: var(--s3); }
-:root:root .rbk-col { display: flex; flex-direction: column; }
 :root:root .rbk-col-none { flex: 1 1 auto; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--s1); min-height: 160px; margin: 0; text-align: center; color: var(--text-muted); font-size: var(--fs-note); }
 :root:root .rbk-col-none-ic { font-style: normal; font-size: var(--fs-section); color: var(--text-muted); }
 :root:root .rbk-col-none small { color: var(--text-muted); font-size: var(--fs-min); }
