@@ -3213,7 +3213,7 @@ button.ais-hd-b { cursor: pointer; }
 .plan-row:hover .plan-row-act, .plan-row:focus-within .plan-row-act { opacity: 1; }
 @media (hover: none) { .plan-row-act { opacity: 1; } }
 /* 窄屏「全部成员」带负责人头像的行（本人名下还有改 / 删）：标题和客户名占第一行（客户名一行省略不竖排），负责人 / 截止 / 按钮换到第二行靠右，头像不压标签 */
-@media (max-width: 640px) { .plan-row:has(> .user-cell) > .plan-row-m { flex: 1 1 calc(100% - 40px); } .plan-row > .plan-row-m ~ .user-cell { margin-left: auto; } .plan-row:has(> .user-cell) .plan-row-s > a, .plan-row:has(> .user-cell) .plan-row-s > span:first-child { flex: 0 1 auto; max-width: 60%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } }
+@media (max-width: 767px) { .plan-row:has(> .user-cell) > .plan-row-m { flex: 1 1 calc(100% - 40px); } .plan-row > .plan-row-m ~ .user-cell { margin-left: auto; } .plan-row:has(> .user-cell) .plan-row-s > a, .plan-row:has(> .user-cell) .plan-row-s > span:first-child { flex: 0 1 auto; max-width: 60%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } }
 /* 做完的那一屏。标题不划掉——这里的行不是「刚被划掉」，而是一条已经完成的记录，
    划掉会让人以为它作废了。左边那个对勾不是按钮，所以补上和按钮同宽的位置 */
 .plan-row-was .plan-row-t { color: var(--ink-soft); }

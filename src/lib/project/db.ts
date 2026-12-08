@@ -30,7 +30,7 @@ import { 落到渠道 } from "@/lib/enterprise/channel-main";
 import { 是主渠道入口, 渠道启用 } from "@/lib/enterprise/channel-main-core";
 import { parseDateInput } from "@/lib/date-input";
 import { 直属上级of, 权限组织, 读组织, 负责人和上级, type 组织 } from "@/lib/enterprise/org";
-import { 占额度们, 通知待审批, 额度话, 待审批的项目ids, 记管理员放回 } from "@/lib/enterprise/release-cap";
+import { 占额度们, 每日上限, 通知待审批, 额度话, 待审批的项目ids, 记管理员放回 } from "@/lib/enterprise/release-cap";
 import { 能编辑项目, 能转让项目, 能放回公海 as 能放回公海判, 是总管理, 是经理, 能删除, 能删一些, 没设业务角色, 没业务角色不能领话, 不能领公海话, 能领公海, 只读角色, 只读话of, 有业务角色, 是系统管理员, 只看的人, 只看某人话 } from "@/lib/enterprise/permissions";
 import { 公海按线拦 } from "@/lib/enterprise/pool-line-guard";
 import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
@@ -1133,6 +1133,7 @@ export async function 放回公海(me: 谁, projectId: string, 原因?: unknown,
   const org = await 权限组织();
   // M-公海-15（11-05 用户）：手动退回先查联系方式；建项目向导「公海捞取」（分配放行）不是退回，不查
   const 号码表 = 企业版() && !选项?.分配放行 ? await 退回号码种类表() : null;
+  const 额度上限 = 企业版() && !选项?.分配放行 && !选项?.跳过限额 ? await 每日上限() : 0; // 事务里不再另走连接读设置
   let 客户也进了: string | null = null;
   let 挂起: { 审批人: string[]; 行id: string } | null = null;
   const r: 结果 | { ok: true; 待审批: true; 审批人: string[] } = await 查完再写(async (tx) => {
@@ -1156,7 +1157,7 @@ export async function 放回公海(me: 谁, projectId: string, 原因?: unknown,
     // E-612：单人单日放回公海超 20 条，第 21 条起挂待直属上级审批（计数、挂起和下面的放回同一笔事务）。
     // 向导「公海捞取」不是退回、批准后照申请人再放（跳过限额）不走这里
     if (企业版() && !选项?.分配放行 && !选项?.跳过限额) {
-      const 额 = await 占额度们(tx, me, org, "project", [p.id], { reason: 选.值 ? 选.值 : null, opts: 选项?.验证放行 ? { 验证放行: true } : null });
+      const 额 = await 占额度们(tx, me, org, "project", [p.id], { reason: 选.值 ? 选.值 : null, opts: 选项?.验证放行 ? { 验证放行: true } : null, 上限: 额度上限 });
       if (!额.ok) return { ok: false as const, error: 额.error };
       if (额.已挂着.length) return { ok: false as const, error: 额度话.已在审批 };
       if (额.挂起.length) {

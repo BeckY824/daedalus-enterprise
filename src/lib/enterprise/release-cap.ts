@@ -70,13 +70,14 @@ export type 拆分结果 =
  */
 export async function 占额度们(
   tx: Prisma.TransactionClient, me: 谁, org: 组织 | null, kind: "customer" | "project", 目标们: string[],
-  带: { reason?: string | null; opts?: Record<string, unknown> | null } = {}, 现在: Date = new Date(),
+  带: { reason?: string | null; opts?: Record<string, unknown> | null; 上限?: number } = {}, 现在: Date = new Date(),
 ): Promise<拆分结果> {
   if (!企业版() || !org || 是系统管理员(me, org)) return { ok: true, 直接: [...目标们], 挂起: [], 已挂着: [], 审批人: null, 受限: false };
   const 挂着 = new Set((await tx.entReleaseCap.findMany({ where: { kind, targetId: { in: 目标们 }, status: "待审批" }, select: { targetId: true } })).map((r) => r.targetId));
   const 已挂着 = 目标们.filter((id) => 挂着.has(id));
   const 要放 = 目标们.filter((id) => !挂着.has(id));
-  const 上限 = await 每日上限();
+  // 事务里不再另走连接读设置（缓存过期时会等事务放连接、卡到事务超时）：调用方在开事务前读好传进来
+  const 上限 = 带.上限 ?? (await 每日上限());
   const 剩 = 上限 > 0 ? Math.max(0, 上限 - (await 今日已用(tx, me.id, 现在))) : 要放.length;
   const 直接 = 要放.slice(0, 剩);
   const 挂起 = 要放.slice(剩);
