@@ -103,9 +103,9 @@ def 写出(根, 版本, 条数, 段数, 城市们, 块):
     try:
         for 目标, 内容 in 内容们.items():
             临时 = 目标 + ".tmp"
+            临时们.append((临时, 目标))  # 先登记再打开：写一半出错也会被 finally 清掉
             with open(临时, "w", encoding="utf-8") as f:
                 f.write(内容)
-            临时们.append((临时, 目标))
         for 临时, 目标 in 临时们:
             os.replace(临时, 目标)
     finally:

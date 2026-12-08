@@ -15,6 +15,8 @@
  *    同键多段（函数重载、interface / namespace 合并）按出现顺序拼起来算；导出状态单独比：导出→非导出报差异，非导出→导出只列「提示」；
  *    export = 与 export default 分开记；export { a } from "./x" 要核 ./x 真的声明了 a。
  * 2. 导出面：被拆文件拆后能对外给出的名字（自己声明的 export + export … from 转出的）必须包含拆前的全部导出名。
+ * 2.5 拆后新增的外部模块、新增的文件指令、丢失的 import 绑定名（{a as b}）都报；--new 的文件基线里已存在也报；
+ *    --allow 只收 scripts/、tests/ 开头的路径，否则退出码 2，并打印「已豁免」清单。
  * 3. 对外 import 零改动：`git diff --no-renames --name-only <基线>` 加未跟踪文件，去掉被拆文件、新文件和 --allow 后必须为空。
  * 差异逐行打印，0 差异退 0，有差异退 1。
  */
@@ -66,7 +68,7 @@ function 去导出文本(sf, n) {
 
 const 有修饰 = (n, kind) => !!n.modifiers?.some((m) => m.kind === kind);
 
-/** 一段源码 → { 声明, 导出名, 导出态, 指令, 有异步导出, 模块们, 副作用们, 转出们 } ；语法错抛错（退出码 2）
+/** 一段源码 → { 声明, 导出名, 导出态, 指令, 有异步导出, 模块们, 副作用们, 转出们, 绑定们 } ；语法错抛错（退出码 2）
  *  声明：键 = 「值|类型|命名空间:名字」，值 = 同键各段（重载 / 同名 const+type 分键 / interface 合并 / namespace 合并）按出现顺序拼起来算的哈希；
  *  导出态：键 → "named" | "default" | "none"（export 关键字不进哈希，单独比）。 */
 export function 解析(源码, 文件名 = "x.ts") {
@@ -94,15 +96,25 @@ export function 解析(源码, 文件名 = "x.ts") {
     if (态 !== "none") 导出名.add(对外名 ?? 名);
   };
   let 指令段 = true;
-  for (const [idx, n] of sf.statements.entries()) {
+  let 首条 = true; // 指令之后的第一条非指令语句才算首条（其前导注释里的文件头注释不进哈希）
+  const 绑定们 = new Set();
+  const 异步名 = new Set();
+  for (const n of sf.statements) {
     if (指令段 && ts.isExpressionStatement(n) && ts.isStringLiteral(n.expression)) { 指令.push(n.expression.text); continue; }
     指令段 = false;
-    const 前导 = sf.text.slice(保留起点(sf, n, idx === 0), n.getStart(sf));
+    const 前导 = sf.text.slice(保留起点(sf, n, 首条), n.getStart(sf));
+    首条 = false;
     const 文 = (t) => 前导 + t;
     if (ts.isImportDeclaration(n)) {
       const m = 模块键(n.moduleSpecifier.text, 文件名);
       模块们.add(m);
       if (!n.importClause) 副作用们.add(m);
+      else {
+        const c = n.importClause;
+        if (c.name) 绑定们.add(`${m}#default>${c.name.text}`);
+        if (c.namedBindings && ts.isNamespaceImport(c.namedBindings)) 绑定们.add(`${m}#*>${c.namedBindings.name.text}`);
+        else if (c.namedBindings) for (const e of c.namedBindings.elements) 绑定们.add(`${m}#${(e.propertyName ?? e.name).text}>${e.name.text}`);
+      }
       continue;
     }
     if (ts.isImportEqualsDeclaration(n)) {
@@ -133,6 +145,11 @@ export function 解析(源码, 文件名 = "x.ts") {
       const 种类 = n.declarationList.flags & ts.NodeFlags.Const ? "const" : n.declarationList.flags & ts.NodeFlags.Let ? "let" : "var";
       const 声明前缀 = 有修饰(n, ts.SyntaxKind.DeclareKeyword) ? "declare|" : "";
       for (const d of n.declarationList.declarations) {
+        const 初 = d.initializer && ts.isParenthesizedExpression(d.initializer) ? d.initializer.expression : d.initializer;
+        if (初 && (ts.isArrowFunction(初) || ts.isFunctionExpression(初)) && 有修饰(初, ts.SyntaxKind.AsyncKeyword) && ts.isIdentifier(d.name)) {
+          if (导) 有异步导出 = true;
+          异步名.add(d.name.text);
+        }
         const 内容 = 文(`${声明前缀}${种类}|${d.getText()}`);
         const 名 = ts.isIdentifier(d.name) ? d.name.text : `<解构:${哈希(d.getText())}>`;
         加("值", 名, 内容, 导 ? "named" : "none");
@@ -145,7 +162,10 @@ export function 解析(源码, 文件名 = "x.ts") {
     const 值类 = ts.isFunctionDeclaration(n) || ts.isClassDeclaration(n) || ts.isEnumDeclaration(n);
     if (名 && (类型类 || 值类 || ts.isModuleDeclaration(n))) {
       const 导 = 有修饰(n, ts.SyntaxKind.ExportKeyword);
-      if (ts.isFunctionDeclaration(n) && 导 && 有修饰(n, ts.SyntaxKind.AsyncKeyword)) 有异步导出 = true;
+      if (ts.isFunctionDeclaration(n) && 有修饰(n, ts.SyntaxKind.AsyncKeyword)) {
+        if (导) 有异步导出 = true;
+        异步名.add(名);
+      }
       const 种类 = 类型类 ? "类型" : 值类 ? "值" : "命名空间";
       加(种类, 名, 文(去导出文本(sf, n)), 导 ? (默认 ? "default" : "named") : "none", 默认 ? "default" : 名);
       continue;
@@ -155,12 +175,13 @@ export function 解析(源码, 文件名 = "x.ts") {
   }
   // export { a } / export { a as b } 本地转出：把同名各种类的声明标成已导出
   for (const [本, 外] of 本地转出) {
+    if (异步名.has(本)) 有异步导出 = true;
     for (const 键 of 段们.keys()) {
       if (键.slice(键.indexOf(":") + 1) === 本 && (导出态.get(键) ?? "none") === "none") 导出态.set(键, 外 === "default" ? "default" : "named");
     }
   }
   const 声明 = new Map([...段们].map(([k, v]) => [k, 哈希(v.join("\n"))]));
-  return { 声明, 导出名, 导出态, 指令, 有异步导出, 模块们, 副作用们, 转出们 };
+  return { 声明, 导出名, 导出态, 指令, 有异步导出, 模块们, 副作用们, 转出们, 绑定们 };
 }
 
 /** 比对：拆前一份源码，拆后多份源码（第一份是被拆文件）。返回 { 差异, 提示 }；差异为空 = 0 差异，提示只列出不算差异 */
@@ -175,11 +196,15 @@ export function 比对带提示(拆前源码, 拆后源码们, 文件名们 = �
   const 后副作用 = new Set(解后.flatMap((r) => [...r.副作用们]));
   for (const m of 前.模块们) if (!内部.has(m) && !后模块.has(m)) 差异.push(`import 丢失：${m}`);
   for (const m of 前.副作用们) if (!内部.has(m) && !后副作用.has(m)) 差异.push(`副作用 import 丢失：${m}`);
+  for (const m of 后模块) if (!内部.has(m) && !前.模块们.has(m)) 差异.push(`拆后新增外部依赖：${m}`);
+  const 后绑定 = new Set(解后.flatMap((r) => [...r.绑定们]));
+  for (const b of 前.绑定们) if (!后绑定.has(b)) 差异.push(`import 绑定丢失：${b}`);
   解后.forEach((r, i) => { if (i > 0 && r.模块们.has(文件键(文件名们[0]))) 差异.push(`新文件 import 了被拆文件（循环依赖风险）：${文件名们[i]}`); });
   // 指令
   for (const d of 前.指令) {
     解后.forEach((r, i) => { if (r.有异步导出 && !r.指令.includes(d)) 差异.push(`缺指令 "${d}"：${文件名们[i]}`); });
   }
+  解后.forEach((r, i) => { for (const d of r.指令) if (!前.指令.includes(d)) 差异.push(`新增指令 "${d}"（拆前没有）：${文件名们[i]}`); });
   // 转出路径：export { a } from "./x" 指向拆后文件的，该文件必须真的声明了（或自己转出）a
   const 文件表 = new Map(文件名们.map((f, i) => [文件键(f), 解后[i]]));
   解后.forEach((r, i) => {
@@ -224,6 +249,14 @@ export function 外部改动(改动文件们, 允许们) {
   return 改动文件们.filter((f) => f && !允许.has(path.normalize(f))).map((f) => `被拆文件和新文件之外有改动：${f}`);
 }
 
+/** --allow 只收 scripts/、tests/ 开头（相对仓库根）；返回不合规的 */
+export function 豁免不合规(允许们) {
+  return 允许们.filter((p) => {
+    const n = path.normalize(p);
+    return path.isAbsolute(n) || n.startsWith("..") || !(n.startsWith("scripts" + path.sep) || n.startsWith("tests" + path.sep));
+  });
+}
+
 function git(args, cwd) {
   return execFileSync("git", args, { cwd, encoding: "utf8", maxBuffer: 1 << 28 });
 }
@@ -247,6 +280,13 @@ function main() {
   const 相对 = (p) => path.relative(root, path.resolve(process.cwd(), p));
   orig = 相对(orig);
   新.forEach((f, i) => { 新[i] = 相对(f); });
+  const 豁免 = 允许们.map(相对);
+  const 坏 = 豁免不合规(豁免);
+  if (坏.length) {
+    console.error(`--allow 只接受 scripts/、tests/ 开头的路径，不合规：${坏.join("、")}`);
+    process.exit(2);
+  }
+  if (豁免.length) console.log(`已豁免：${豁免.join("、")}`);
   const 前 = git(["show", `${base}:${orig}`], root);
   const 后 = [orig, ...新].map((f) => fs.readFileSync(path.join(root, f), "utf8"));
   const 文件名们 = [orig, ...新].map((f) => path.join(root, f));
@@ -261,7 +301,11 @@ function main() {
     ...git(["diff", "--no-renames", "--name-only", base], root).split("\n"),
     ...git(["ls-files", "--others", "--exclude-standard"], root).split("\n"),
   ];
-  差异.push(...外部改动(改, [orig, ...新, ...允许们.map(相对)]));
+  差异.push(...外部改动(改, [orig, ...新, ...豁免]));
+  // --new 不能当豁免口子：基线里已存在的文件不算「新文件」
+  for (const f of 新) {
+    try { execFileSync("git", ["cat-file", "-e", `${base}:${f}`], { cwd: root, stdio: "ignore" }); 差异.push(`--new 的文件基线里已存在（不算新文件）：${f}`); } catch { /* 不存在才对 */ }
+  }
   const 前解 = 解析(前, path.join(root, orig)), 后解 = 解析(后[0], path.join(root, orig));
   console.log(`拆前声明 ${前解.声明.size} 个；拆后被拆文件留 ${后解.声明.size} 个，新文件 ${新.length} 个`);
   提示.forEach((t) => console.log("提示：" + t));

@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { 比对, 比对带提示, 外部改动 } from "../scripts/ci/move-only-check.mjs";
+import { 比对, 比对带提示, 外部改动, 豁免不合规 } from "../scripts/ci/move-only-check.mjs";
 
 const 拆前 = `
 import { x } from "./x";
@@ -25,7 +25,7 @@ export { 加, type 键 } from "./p/fn";
 export const 表: readonly string[] = ["a", "b"];
 `;
     const fn = `
-import { x } from "./x";
+import { x } from "../x";
 export function 加(a: number, b: number) {
   return a + b;
 }
@@ -33,42 +33,43 @@ export type 键 = "a" | "b";
 `;
     // 拆前的 /** 说明 */ 在 版本 上；这里 版本 带注释保持一致
     const 原带注释 = `/** 说明 */\n` + 原.trim();
-    expect(比对(拆前, [原带注释, 表, fn])).toEqual([]);
+    expect(比对(拆前, [原带注释, 表, fn], ["/virt/orig.ts", "/virt/p/表.ts", "/virt/p/fn.ts"])).toEqual([]);
   });
 
   it("换行风格和首尾空白不算差异", () => {
     const 原 = `import { x } from "./x";\n/** 说明 */\nexport const 版本 = "1";\nexport { 表 } from "./p";\nexport { 加, type 键 } from "./p";`;
     const 新 = `\n\nexport const 表: readonly string[] = ["a", "b"];\r\nexport function 加(a: number, b: number) {\r\n  return a + b;\r\n}\r\nexport type 键 = "a" | "b";\n\n`;
-    expect(比对(拆前, [原, 新])).toEqual([]);
+    expect(比对(拆前, [原, 新], ["/virt/orig.ts", "/virt/p.ts"])).toEqual([]);
   });
 });
 
 describe("move-only-check：改了的样例要报出来", () => {
   const 原 = `import { x } from "./x";\n/** 说明 */\nexport const 版本 = "1";\nexport { 表 } from "./p";\nexport { 加, type 键 } from "./p";`;
+  const 名P = ["/virt/orig.ts", "/virt/p.ts"];
   const 新好 = `export const 表: readonly string[] = ["a", "b"];\nexport function 加(a: number, b: number) {\n  return a + b;\n}\nexport type 键 = "a" | "b";`;
 
   it("改了函数体", () => {
     const 新 = 新好.replace("a + b", "a - b");
-    expect(比对(拆前, [原, 新])).toEqual(["声明内容变了：值:加"]);
+    expect(比对(拆前, [原, 新], 名P)).toEqual(["声明内容变了：值:加"]);
   });
 
   it("改了初始值", () => {
     const 新 = 新好.replace('["a", "b"]', '["a", "c"]');
-    expect(比对(拆前, [原, 新])).toEqual(["声明内容变了：值:表"]);
+    expect(比对(拆前, [原, 新], 名P)).toEqual(["声明内容变了：值:表"]);
   });
 
   it("丢了声明、多了声明", () => {
-    expect(比对(拆前, [原, 新好.replace(/export type[^\n]*/, "")])).toContain("丢失声明：类型:键");
-    expect(比对(拆前, [原, 新好 + "\nexport const 多 = 1;"])).toContain("多出声明：值:多");
+    expect(比对(拆前, [原, 新好.replace(/export type[^\n]*/, "")], 名P)).toContain("丢失声明：类型:键");
+    expect(比对(拆前, [原, 新好 + "\nexport const 多 = 1;"], 名P)).toContain("多出声明：值:多");
   });
 
   it("原文件没转出：对外导出少了", () => {
-    const r = 比对(拆前, [`/** 说明 */\nexport const 版本 = "1";`, 新好]);
+    const r = 比对(拆前, [`/** 说明 */\nexport const 版本 = "1";`, 新好], 名P);
     expect(r).toContain("被拆文件对外导出少了：表");
   });
 
   it("同名声明出现在两个文件", () => {
-    expect(比对(拆前, [原 + `\nexport const 表: readonly string[] = ["a", "b"];`, 新好])).toContain("重复声明（拆后出现在多个文件）：值:表");
+    expect(比对(拆前, [原 + `\nexport const 表: readonly string[] = ["a", "b"];`, 新好], 名P)).toContain("重复声明（拆后出现在多个文件）：值:表");
   });
 });
 
@@ -246,5 +247,80 @@ describe("move-only-check：opus 第二轮 6、c（外部改动 / --allow）", (
   it("allow 里的工具文件不算外部改动", () => {
     expect(外部改动(["a/o.ts", "scripts/ci/move-only-check.mjs", "scripts/gen.py"], ["a/o.ts", "scripts/ci/move-only-check.mjs"])).toEqual(["被拆文件和新文件之外有改动：scripts/gen.py"]);
     expect(外部改动(["scripts/gen.py"], ["scripts/gen.py"])).toEqual([]);
+  });
+});
+
+describe("move-only-check：opus 第三轮 1、2、3、a、b、d", () => {
+  const O = "/r/a/o.ts";
+  const N = "/r/a/n/x.ts";
+  const 名 = [O, N];
+
+  // 1 拆后新增外部模块
+  it("export { a } from 指向拆前没有的外部模块：报", () => {
+    const r = 比对(`export const a = 1;`, [`export { a } from "./wrong";`, `export const a = 1;`], 名);
+    expect(r).toContain("拆后新增外部依赖：/r/a/wrong");
+  });
+  it("新文件 import 的模块拆前是 ./a、拆后换成 ./b：报新增外部依赖", () => {
+    const r = 比对(`import { x } from "./a";\nexport const b = x;`, [`export { b } from "./n/x";`, `import { x } from "../b";\nexport const b = x;`], 名);
+    expect(r).toContain("拆后新增外部依赖：/r/a/b");
+  });
+  it("拆后只引用内部文件和拆前就有的模块：不误报", () => {
+    const r = 比对(`import { x } from "./a";\nexport const b = x;`, [`export { b } from "./n/x";`, `import { x } from "../a";\nexport const b = x;`], 名);
+    expect(r).toEqual([]);
+  });
+
+  // 2 新增指令
+  it("新文件凭空加 use server：报", () => {
+    const r = 比对(`export async function a(){}\nfunction h(){}`, [`export async function a(){}`, `"use server";\nexport function h(){}`], 名);
+    expect(r).toContain(`新增指令 "use server"（拆前没有）：${N}`);
+  });
+  it("指令集合是拆前的子集：不误报", () => {
+    const 前 = `"use client";\n"use strict";\nexport const k = 1;`;
+    expect(比对(前, [`"use client";\nexport { k } from "./n/x";`, `"use client";\nexport const k = 1;`], 名)).toEqual([]);
+  });
+
+  // 3 --allow 限制
+  it("--allow 只收 scripts/、tests/ 开头", () => {
+    expect(豁免不合规(["scripts/a.py", "tests/b.test.ts", "scripts/ci/x.mjs"])).toEqual([]);
+    const 坏 = ["src/app/x.ts", "scriptsx/a.py", "../scripts/a.py", "/abs/scripts/a.py"];
+    expect(豁免不合规(坏)).toEqual(坏);
+  });
+
+  // a 指令后的文件头注释
+  it("指令后的文件头注释（与首条语句隔空行）不进哈希", () => {
+    expect(比对(`"use server";\n// 头\n\nexport async function a(){}`, [`"use server";\n// 另一份头\n\nexport async function a(){}`])).toEqual([]);
+  });
+  it("指令后紧贴声明的注释仍进哈希：改了报", () => {
+    expect(比对(`"use server";\n// 甲\nexport async function a(){}`, [`"use server";\n// 乙\nexport async function a(){}`])).toEqual(["声明内容变了：值:a"]);
+  });
+
+  // b 箭头 / 函数表达式异步导出
+  it("export const a = async () => … 挪到新文件没带 use server：报", () => {
+    const 前 = `"use server";\nexport const a = async () => 1;\nexport const b = async () => 2;`;
+    const r = 比对(前, [`"use server";\nexport { b } from "./n/x";\nexport const a = async () => 1;`, `export const b = async () => 2;`], 名);
+    expect(r).toContain(`缺指令 "use server"：${N}`);
+  });
+  it("export const a = async function () {} 同样算", () => {
+    const 前 = `"use server";\nexport const a = async function () {};`;
+    expect(比对(前, [`export { a } from "./n/x";`, `export const a = async function () {};`], 名)).toContain(`缺指令 "use server"：${N}`);
+  });
+  it("同步箭头函数没指令：不误报；带了指令的异步箭头：0 差异", () => {
+    expect(比对(`"use server";\nexport const a = () => 1;`, [`export { a } from "./n/x";`, `export const a = () => 1;`], 名)).toEqual([]);
+    const 前 = `"use server";\nexport const a = async () => 1;`;
+    expect(比对(前, [`export { a } from "./n/x";`, `"use server";\nexport const a = async () => 1;`], 名)).toEqual([]);
+  });
+
+  // d import 绑定名
+  it("import 绑定名换了（{a} → {b}，模块不变）：报", () => {
+    const r = 比对(`import { a } from "./m";\nexport const v = a;`, [`import { b } from "./m";\nexport const v = b;`]);
+    expect(r).toContain("import 绑定丢失：/virt/m#a>a");
+  });
+  it("import { a as b } 改成 { a }：报；原样不误报", () => {
+    expect(比对(`import { a as b } from "./m";\nexport const v = b;`, [`import { a } from "./m";\nexport const v = a;`])).toContain("import 绑定丢失：/virt/m#a>b");
+    expect(比对(`import d, * as ns from "./m";\nexport const v = [d, ns];`, [`import d, * as ns from "./m";\nexport const v = [d, ns];`])).toEqual([]);
+  });
+  it("绑定随声明挪到新文件：不误报", () => {
+    const r = 比对(`import { a } from "./m";\nexport const v = a;`, [`export { v } from "./n/x";`, `import { a } from "../m";\nexport const v = a;`], 名);
+    expect(r).toEqual([]);
   });
 });
