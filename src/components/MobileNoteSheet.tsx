@@ -11,6 +11,15 @@ import { useBusiness } from "@/lib/business-client";
  * 挑人走现成的 搜客户（服务端按可见范围搜，没输字给最近跟进的几位）；没权限看的客户搜不到，也进不去。
  * 语音这一版不做（语音识别账号还没开，见 M-版本-10）。
  */
+/** 拉一次候选；只在异步回调里 set，后发的请求盖掉先发的 */
+function 拉候选(词: string, 次: { current: number }, set候选: (r: 可挑客户[]) => void, set搜着: (v: boolean) => void) {
+  const n = ++次.current;
+  void 搜客户(词)
+    .then((rows) => { if (n === 次.current) set候选(rows); })
+    .catch(() => { if (n === 次.current) set候选([]); })
+    .finally(() => { if (n === 次.current) set搜着(false); });
+}
+
 export default function MobileNoteSheet({ open, onClose, 去 }: { open: boolean; onClose: () => void; 去: (href: string) => void }) {
   const b = useBusiness();
   const [候选, set候选] = useState<可挑客户[]>([]);
@@ -18,23 +27,13 @@ export default function MobileNoteSheet({ open, onClose, 去 }: { open: boolean;
   const 次 = useRef(0);
 
   function 搜(词: string) {
-    const n = ++次.current;
     set搜着(true);
-    void 搜客户(词)
-      .then((rows) => { if (n === 次.current) set候选(rows); })
-      .catch(() => { if (n === 次.current) set候选([]); })
-      .finally(() => { if (n === 次.current) set搜着(false); });
+    拉候选(词, 次, set候选, set搜着);
   }
 
   // 挂上就拉一次「最近跟进的几位」（不靠 afterOpenChange：动画回调在部分环境不触发）
   // 搜着 初值 true，effect 里只在异步回调里 set，不同步 setState
-  useEffect(() => {
-    const n = ++次.current;
-    void 搜客户("")
-      .then((rows) => { if (n === 次.current) set候选(rows); })
-      .catch(() => { if (n === 次.current) set候选([]); })
-      .finally(() => { if (n === 次.current) set搜着(false); });
-  }, []);
+  useEffect(() => { 拉候选("", 次, set候选, set搜着); }, []);
 
   return (
     <Modal
