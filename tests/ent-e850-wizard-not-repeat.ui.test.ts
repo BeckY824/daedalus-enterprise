@@ -13,6 +13,7 @@ import { 补全动作桩 } from "./helpers/action-stubs";
 let browser: Browser, bundle: string;
 const plugin: Plugin = { name: "ent-e850-wizard-not-repeat", setup(b) {
   const stub = (filter: RegExp, code: string) => b.onResolve({ filter }, a => ({ path: a.path, namespace: "fixture", pluginData: code }));
+  stub(/^@\/lib\/capability$/, "export const 新功能开着=()=>false;"); // permissions.ts 引了它（3.2），真的会把 prisma 链打进来
   stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){},push(u){(window.__跳=window.__跳??[]).push(u)},replace(){}});export const usePathname=()=>'/customers';");
   stub(/^next\/link$/, "export default function L({href,children,prefetch,...p}){return <a href={href} {...p}>{children}</a>}");
   stub(/follow-method-actions$/, 补全动作桩("src/app/(app)/follow-method-actions.ts", "export const 沟通方式选项=async()=>null;export const 发起主体选项=async()=>null;export const 我常用的沟通方式=async()=>null;", "async()=>null"));
