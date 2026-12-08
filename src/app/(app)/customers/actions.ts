@@ -59,7 +59,7 @@ import { 公海名打码 } from "@/lib/enterprise/phone-mask";
 import { 落到渠道 } from "@/lib/enterprise/channel-main";
 import { 是主渠道入口, 渠道启用 } from "@/lib/enterprise/channel-main-core";
 import { 能转让客户, 是系统管理员, 转自己客户要申请 } from "@/lib/enterprise/permissions";
-import { 改客户挡, 公海先领话 } from "@/lib/enterprise/follow-perm";
+import { 改客户挡, 公海先领话, 同事名下事项挡 } from "@/lib/enterprise/follow-perm";
 import { 有同事在推的客户, 同事在推不能删话 } from "@/lib/enterprise/colleague-projects";
 import { 权限组织, 读组织 } from "@/lib/enterprise/org";
 import { 补潜客培育, 要补潜客培育 } from "@/lib/project/nurture";
@@ -2003,6 +2003,9 @@ export async function saveContract(input: {
       select: { ...显名列, salesOwnerId: true, channelOwnerId: true },
     });
 
+    // E-1011：签约顺手勾的计划 / 待办也只能是自己名下的（与 同事名下事项挡 同口径：系统管理员、非企业版不拦）；事务外先滤掉，避免事务里再开连接
+    const 要收尾的 = input.联动 ? await 滤同事名下的联动(me, input.customerId, input.联动) : undefined;
+
     /*
       查重和落库在同一个事务里（2026-10-04 J-104）：原来两步分开，两个窗口同时点「登记」，
       两边都查不到对方、都写进去，业绩翻倍。现在后进来的那次查的时候前一笔已经在库里了，照样弹「可能重复」
@@ -2054,8 +2057,8 @@ export async function saveContract(input: {
       if (!input.id) await tx.customer.update({
         where: { id: input.customerId }, data: { followStatus: "已签约", decisionStatus: "已决定报名" },
       });
-      const 收尾 = !input.id && input.联动
-        ? await 签约收尾(tx, input.customerId, 签约id, input.联动, me, (学员 ? 全称或显名(学员) : input.customerId))
+      const 收尾 = !input.id && 要收尾的
+        ? await 签约收尾(tx, input.customerId, 签约id, 要收尾的, me, (学员 ? 全称或显名(学员) : input.customerId))
         : undefined;
       return { 签约id, 币, 收尾 };
     });
@@ -2080,6 +2083,21 @@ export async function saveContract(input: {
   } catch (e) {
     return 不在了(e);
   }
+}
+
+/** 签约联动里勾的计划 / 待办：同事名下的去掉（同事名下事项挡 同口径，按事项负责人判一次）。不是企业版原样返回 */
+async function 滤同事名下的联动(me: Parameters<typeof 同事名下事项挡>[0], customerId: string, 勾: 签约联动): Promise<签约联动> {
+  const [计划, 待办] = [
+    await 分段查(勾.完成计划 ?? [], (段) => prisma.followPlan.findMany({ where: { id: { in: 段 }, customerId }, select: { id: true, ownerId: true } })),
+    await 分段查(勾.完成待办 ?? [], (段) => prisma.task.findMany({ where: { id: { in: 段 }, customerId }, select: { id: true, ownerId: true } })),
+  ];
+  const 挡过 = new Map<string, boolean>();
+  const 能动 = async (ownerId: string) => {
+    if (!挡过.has(ownerId)) 挡过.set(ownerId, !(await 同事名下事项挡(me, customerId, ownerId)));
+    return 挡过.get(ownerId)!;
+  };
+  const 留 = async (xs: { id: string; ownerId: string }[]) => { const 出: string[] = []; for (const x of xs) if (await 能动(x.ownerId)) 出.push(x.id); return 出; };
+  return { ...勾, 完成计划: await 留(计划), 完成待办: await 留(待办) };
 }
 
 /** 同一事务中收尾；保留每类操作原来的留痕，提交后再写日志和刷新页面。 */

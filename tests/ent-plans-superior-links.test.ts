@@ -95,7 +95,7 @@ describe("计划页：上级看下属留下的事项", () => {
     const c = await 客户(甲.id);
     await 计划(c, 甲.id);
     expect(await 以谁的身份(上级.id, () => prisma.followPlan.count({ where: { customerId: c } }))).toBe(0);
-    expect(await 查(上级)).toMatchObject({ 进不了: [], 改不了: [] });
+    expect(await 查(上级)).toEqual({ 进不了: [], 改不了: [], 我负责项目的客户: [] });
   });
 
   it("成员本人的结论不变：进不了、改不了都只有自己留下的那位", async () => {
@@ -108,7 +108,7 @@ describe("计划页：上级看下属留下的事项", () => {
     vi.stubEnv("CRM_ENTERPRISE", "");
     const c = await 客户(甲.id);
     await 计划(c, 成员.id);
-    expect(await 名下事项够不着(上级)).toMatchObject({ 进不了: [], 改不了: [] });
+    expect(await 名下事项够不着(上级)).toEqual({ 进不了: [], 改不了: [], 我负责项目的客户: [] });
   });
 });
 
