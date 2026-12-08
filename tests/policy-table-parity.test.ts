@@ -3,7 +3,7 @@
  * 身份 = perm-matrix 的 7 个（未登录没有格，其余 6 个）+ 兼角色组合（E-821、P-判定-01、P-教练-25 至 27）。
  * 不连库：组织用 建组织 在内存里搭，字段权限of 的读库部分（规则、组织、配置）用 vi.mock 换成内存值。
  */
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 
 const mem = vi.hoisted(() => ({ 规则开: false, 组织: null as unknown, 配置: undefined as unknown, 当前: null as string | null }));
 vi.mock("@/lib/enterprise/switch", () => ({ 企业版: () => true }));
@@ -12,6 +12,8 @@ vi.mock("@/lib/enterprise/org", () => ({ 读组织: async () => mem.组织 }));
 vi.mock("@/lib/settings", () => ({ getSetting: async () => mem.配置 }));
 vi.mock("@/lib/auth", () => ({ getCurrentUser: async () => (mem.当前 ? { id: mem.当前 } : null) }));
 
+import { 注入授权读取, 注入开关读取 } from "@/lib/capability";
+import { 能分配线索, 能拨参与暂停, 能看公海小标, 能管公海, 能领公海, 能新建和领取 } from "@/lib/enterprise/permissions";
 import { 建组织, type 组织 } from "@/lib/enterprise/org-core";
 import { 业务角色, type 业务角色 as 角色 } from "@/lib/sync/dept-policy";
 import { 设置项们, 设置项, 能改设置, 谁能改, type 改权限配置, type 能改的人 } from "@/lib/enterprise/edit-perm-table";
@@ -113,10 +115,10 @@ describe("项数一一对应", () => {
     expect(策略表数据.字段.flatMap((r) => r.客户列.map((c) => [c, r.键])).sort()).toEqual(Object.entries(客户列字段).sort());
     expect(策略表数据.字段.flatMap((r) => r.项目列.map((c) => [c, r.键])).sort()).toEqual(Object.entries(项目列字段).sort());
   });
-  it("动作能力：本步只有结构、没有值", () => {
-    expect(动作能力名们).toEqual(["增", "删", "改", "查", "分配", "转让", "导出", "导入", "退回", "公海领取"]);
-    expect(策略表数据.动作能力).toEqual({});
-    for (const 动作 of 动作能力名们) for (const r of 业务角色) expect(查动作能力(动作, r)).toBeUndefined();
+  it("动作能力：只有公海类六项有值，别的动作还没搬", () => {
+    expect(动作能力名们).toEqual(["增", "删", "改", "查", "分配", "转让", "导出", "导入", "退回", "公海领取", "拨参与暂停", "看公海小标", "管公海", "新建和领取"]);
+    expect(Object.keys(策略表数据.动作能力).sort()).toEqual(["分配", "公海领取", "拨参与暂停", "新建和领取", "看公海小标", "管公海"].sort());
+    for (const 动作 of ["增", "删", "改", "查", "转让", "导出", "导入", "退回"] as const) for (const r of 业务角色) expect(查动作能力(动作, r)).toBeUndefined();
   });
 });
 
@@ -179,5 +181,57 @@ describe("字段权限：新表 = field-perm 现有判定", () => {
   it("总格数", () => {
     // 人 × 字段 × 规则开关 × 配置：只记一个数，防止以后默默少测
     expect(人们.length * 字段名们.length * 2 * 字段配置们.length).toBeGreaterThan(1000);
+  });
+});
+
+describe("公海类判定：策略表开关关 / 开两条路径逐个对拍（22 身份 × 6 个函数）", () => {
+  const 函数们 = { 能分配线索, 能拨参与暂停, 能看公海小标, 能管公海, 能领公海, 能新建和领取 };
+  const 还原: (() => void)[] = [];
+  const 设开关 = (开: boolean | undefined) => {
+    还原.push(注入授权读取(() => ({ 状态: "有效", 授权: { 试验田: true, 启用功能: [] } }) as never));
+    还原.push(注入开关读取((k) => ((k as string) === "policy-table" ? 开 : undefined)));
+  };
+  afterEach(() => { while (还原.length) 还原.pop()!(); });
+
+  /** 每个身份再加「设了只看某人」的变体，覆盖 可写 条件里的只看那一支 */
+  function 全部结果(): Record<string, boolean> {
+    const 出: Record<string, boolean> = {};
+    const 只看们 = new Map<string, string>(人们.map((_, i) => [`u${i}`, "u_other"]));
+    for (const [变体, org] of [["常规", 组], ["只看某人", { ...组, 只看某人: 只看们 } as 组织]] as const) {
+      for (const [i, p] of 人们.entries()) {
+        for (const [名, f] of Object.entries(函数们)) {
+          出[`${变体} / ${p.名} / ${名}`] = f({ id: `u${i}`, role: "SALES" }, org);
+          出[`${变体} / ${p.名} / ${名}（org 空）`] = f({ id: `u${i}`, role: "SALES" }, null);
+        }
+      }
+    }
+    return 出;
+  }
+
+  it("22 个身份", () => expect(人们.length).toBe(22));
+  it("开 = 关：每一格结果完全相同", () => {
+    设开关(false);
+    const 关 = 全部结果();
+    while (还原.length) 还原.pop()!();
+    设开关(true);
+    const 开 = 全部结果();
+    expect(Object.keys(关).length).toBe(22 * 6 * 2 * 2);
+    for (const k of Object.keys(关)) expect(开[k], k).toBe(关[k]);
+  });
+  it("开关缺键 / 没授权：按关走，结果和显式关一样", () => {
+    设开关(false);
+    const 关 = 全部结果();
+    while (还原.length) 还原.pop()!();
+    设开关(undefined);
+    expect(全部结果()).toEqual(关);
+  });
+  it("开关开着时真的走了表（不是两边都走旧）：把销售格临时清掉，销售领公海变不放行", () => {
+    const 行 = 策略表数据.动作能力.公海领取 as Record<string, unknown>;
+    const 旧格 = 行.sales;
+    设开关(true);
+    const i = 人们.findIndex((p) => p.名 === "销售");
+    expect(能领公海({ id: `u${i}` }, 组)).toBe(true);
+    delete 行.sales;
+    try { expect(能领公海({ id: `u${i}` }, 组)).toBe(false); } finally { 行.sales = 旧格; }
   });
 });

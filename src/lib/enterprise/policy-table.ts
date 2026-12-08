@@ -22,7 +22,7 @@ import {
   字段, 字段名们, 推荐字段配置, 客户列字段, 项目列字段, 教练固定字段, 按教练字段,
   type 字段名, type 字段级别, type 字段配置,
 } from "./field-perm-table";
-import type { 业务角色 } from "@/lib/sync/dept-policy";
+import { 业务角色 } from "@/lib/sync/dept-policy";
 
 // —— 一、设置项修改权（原 edit-perm-table.ts） ——
 
@@ -47,17 +47,40 @@ export type 字段行 = {
 
 // —— 三、动作能力（第二步起逐族从 permissions.ts 搬；本步只有结构） ——
 
-export const 动作能力名们 = ["增", "删", "改", "查", "分配", "转让", "导出", "导入", "退回", "公海领取"] as const;
+export const 动作能力名们 = [
+  "增", "删", "改", "查", "分配", "转让", "导出", "导入", "退回", "公海领取",
+  // 第二步（公海类）新增的项：原 permissions.ts 里同名函数各占一项
+  "拨参与暂停", "看公海小标", "管公海", "新建和领取",
+] as const;
 export type 动作能力名 = (typeof 动作能力名们)[number];
 /** 一个动作能力对每个业务角色给什么：放行 / 不放行；有条件的（本人负责、同业务线……）写条件名，条件另在判定里认 */
 export type 动作格 = "放行" | "不放行" | { 条件: string };
 export type 动作能力行 = Readonly<Partial<Record<业务角色, 动作格>>>;
+/** 条件名：由调用方（permissions.ts）按「身份 + 组织」现算，表里只记名字 */
+export type 动作条件名 = "可写" | "非只读" | "系统管理员";
 export type 动作能力表 = Readonly<Partial<Record<动作能力名, 动作能力行>>>;
 
 export type 策略表 = {
   设置项: readonly 设置项行[];
   字段: readonly 字段行[];
   动作能力: 动作能力表;
+};
+
+/**
+ * 公海类动作能力（第二步，原 permissions.ts：能分配线索 / 能拨参与暂停 / 能看公海小标 / 能管公海 / 能领公海 / 能新建和领取）。
+ * 一个人几个角色，任一角色的格放行（或条件成立）即放行。条件：
+ * - 可写：不是只读角色、也没设「只看某人」；非只读：不是只读角色；系统管理员：是系统管理员（director 且没设线或带标记）。
+ * 没写的角色 = 不放行。「不是企业版」走老规矩，不在表里，仍在 permissions.ts 的 老() 分支。
+ */
+const 可写 = { 条件: "可写" } as const;
+const 非只读 = { 条件: "非只读" } as const;
+const 公海类动作能力: 动作能力表 = {
+  分配: { director: 可写, sales_mgr: 可写, marketing_mgr: 可写 },
+  拨参与暂停: { director: { 条件: "系统管理员" }, marketing_mgr: 可写 },
+  看公海小标: { director: 非只读, sales_mgr: 非只读 },
+  管公海: { director: 可写, sales_mgr: 可写 },
+  公海领取: { sales: 可写, sales_mgr: 可写, director: 可写 },
+  新建和领取: Object.fromEntries(业务角色.map((r) => [r, 非只读])),
 };
 
 const 按列 = (m: Readonly<Record<string, 字段名>>, 名: 字段名): string[] => Object.entries(m).filter(([, v]) => v === 名).map(([k]) => k);
@@ -75,8 +98,7 @@ export function 组装策略表(): 策略表 {
       客户列: 按列(客户列字段, 键),
       项目列: 按列(项目列字段, 键),
     })),
-    // 空表：下一步逐族填
-    动作能力: {},
+    动作能力: 公海类动作能力,
   };
 }
 
@@ -127,7 +149,25 @@ export function 查字段级别规则关(名: 字段名, 角色们: readonly 业
   return 角色们.length && 按教练字段(角色们) ? 字段行of(名).教练格 : "改";
 }
 
-/** 动作能力查表：第一步表是空的，一律 undefined（= 还没搬，调用方走旧判定） */
+/** 动作能力查表：表里没这一格 = undefined（没搬或不放行） */
 export function 查动作能力(动作: 动作能力名, 角色: 业务角色): 动作格 | undefined {
   return 策略表数据.动作能力[动作]?.[角色];
+}
+
+/** 统一权限表（3.2）开关键：模块内常量，不进能力表（capability-new-key-guard），缺键 = 关；开关本身由 permissions.ts 用 新功能开着 判 */
+export const 策略表开关 = "policy-table";
+
+/** 条件格要的三个现算值（调用方按「身份 + 组织」填） */
+export type 动作状态 = { 只读: boolean; 只看: boolean; 系统管理员: boolean };
+
+/**
+ * 几个角色里任一格放行就放行；条件格按 状 现算（可写 = 非只读且没设只看某人；认不得的条件名按不放行）。
+ * 不看「是不是企业版」、不看 org 在不在，这些由调用方先判。
+ */
+export function 查动作放行(动作: 动作能力名, 角色们: readonly 业务角色[], 状: 动作状态): boolean {
+  const 条件判 = (c: string) => (c === "可写" ? !状.只读 && !状.只看 : c === "非只读" ? !状.只读 : c === "系统管理员" ? 状.系统管理员 : false);
+  return 角色们.some((r) => {
+    const 格 = 查动作能力(动作, r);
+    return 格 === "放行" || (typeof 格 === "object" && 条件判(格.条件));
+  });
 }
