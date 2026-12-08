@@ -7,7 +7,7 @@ import { 权限组织 } from "@/lib/enterprise/org";
 import { 能进设置 } from "@/lib/enterprise/permissions";
 import { 能力, 新功能开着 } from "@/lib/capability";
 import { 能力表 } from "@/lib/capability-data";
-import { 规则名们, type 规则名 } from "@/lib/enterprise/rules-table";
+import { 规则名们 } from "@/lib/enterprise/rules-table";
 import { 规则开着 } from "@/lib/enterprise/rules";
 import { 不设配额开着 } from "@/lib/enterprise/assign-eta";
 import { 扫库检测开着 } from "@/lib/enterprise/scan-query";
@@ -19,13 +19,9 @@ import { 读通讯录设置 } from "@/lib/enterprise/org-sync";
 import { 读组织规则 } from "@/lib/project/org-rules-store";
 import { 规整组织规则 } from "@/lib/project/org-rules";
 import type { 开关键 } from "@/lib/enterprise/switch-table";
+import { 规则开关 } from "@/lib/enterprise/rule-switch-map";
 import { 造用法回答 } from "./usage-guide";
 import type { Tool } from "./tools";
-
-/** 组织规则开关键 ↔ 总览开关（同 settings/switch-actions.ts 的 规则开关；那边是 server action 文件，不能反过来引） */
-const 规则开关: Record<规则名, 开关键> = {
-  按组织看客户: "org_scope", 字段权限: "field_perm", 线索分配: "lead_assign", 市场复核: "market_review", 超时自动转: "reply_overdue", 主动放弃: "lead_giveup", 无意义沟通拦: "block_meaningless",
-};
 
 /**
  * 开关现值，不走设置页的 server action（那个要读会话）：每一项各读各的，读失败的那项不给（回答里说「暂时读不到」）。
