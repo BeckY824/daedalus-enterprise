@@ -95,7 +95,7 @@ export async function 读验证痕们(projectIds: string[]): Promise<Map<string,
  * f：企业版首页四张指标卡点进来带的筛选（month-new / key / no-follow / due-soon，口径见 home-cards.ts）；
  * 或首页待办「待分配新线索」点进来的 await-assign（await-assign-core.ts，范围见 await-assign-scope.ts）
  */
-export type 项目筛选 = { keyword?: string; ownerId?: string; pool?: string; recycled?: string; f?: string; phase?: string; node?: string; creator?: string; channelId?: string; level?: string;
+export type 项目筛选 = { keyword?: string; ownerId?: string; pool?: string; recycled?: string; f?: string; phase?: string; node?: string; creator?: string; channelId?: string; /** 渠道页漏斗点进来带的一批渠道 id（逗号分隔，F-073，最多 150 个）；只有 channelId 没给时才认 */ channelIds?: string; level?: string;
   /** 项目标签（F-项目-14）：字典项名原样比；「未填标签」= 没填的 */
   projTag?: string;
   /** 数据来源（企业版）：只认「老客户重复咨询」（重复咨询来源）、「仅记录用」（X-147）= 只看带这个标记的项目，读 Project.source 不读项目名（客户 E-218）；别的值当没筛 */
@@ -280,6 +280,7 @@ async function 列表条件(me: { id: string; role: string } & Parameters<typeof
   // 市场角色从客户列表切「我分出去的」、或手改地址栏带过来的，当没筛（不然拿它当渠道 id 比，0 条、框里写原始值）
   const 来源f = 企 && typeof sp.channelId === "string" ? 认来源筛选(sp.channelId) : null;
   const 来源 = 来源f?.类 === "渠道" ? 来源f.id : "";
+  const 来源们 = 来源 ? [来源] : 企 && typeof sp.channelIds === "string" ? [...new Set(sp.channelIds.split(",").map((x) => x.trim()).filter((x) => /^[\w-]{1,40}$/.test(x)))].slice(0, 150) : [];
   const 级别筛 = !企 ? "" : sp.level === 未分级 ? 未分级 : (企业级别(sp.level) ?? "");
   const 标签筛 = 企 && typeof sp.projTag === "string" ? sp.projTag.trim().slice(0, 40) : "";
   // 仅记录用（X-147）也能筛：标了这个来源的都列（含已推进出潜客培育、照常统计的），读 Project.source
@@ -293,14 +294,14 @@ async function 列表条件(me: { id: string; role: string } & Parameters<typeof
   const 号码 = await 客户号码条件(sp.phone, me.id);
   // 客户条件只认服务端给的对象（客户页看板视图）；地址栏原样传进来的字符串（新线索页等直接把 searchParams 给进来）当没给
   const 客户 = sp.客户 && typeof sp.客户 === "object" ? sp.客户 : null;
-  const 露 = 词 || 来源 || 号码 || 客户 ? await 露客户条件(me) : null;
+  const 露 = 词 || 来源们.length || 号码 || 客户 ? await 露客户条件(me) : null;
   const 并露 = (w: Prisma.ProjectWhereInput): Prisma.ProjectWhereInput => (露 ? { AND: [w, 露] } : w);
   /*
     按客户的字段筛（客户页看板）：只算「客户看得到」那一支，不再对「自己负责的项目」放行（11-12 堵口子）——
     客户筛选的关键词会搜客户手机、备注、联系人电话，只负责项目的人输个号码看自己的卡留不留，就试得出看不到的客户的号码。
     他看不到的客户（仅项目，project-only-customers.ts）另并一支：只按白名单条件（名字 / 简称 / 公司、客户类型），筛了别的不参与
   */
-  const 客户范围 = 客户 || 号码 || 来源 ? await 客户读条件(defaultClient) : null;
+  const 客户范围 = 客户 || 号码 || 来源们.length ? await 客户读条件(defaultClient) : null;
   const 看得到的 = (w: Prisma.ProjectWhereInput): Prisma.ProjectWhereInput => (客户范围 ? { AND: [w, { customer: 客户范围 as Prisma.CustomerWhereInput }] } : w);
   const 仅项目 = 客户 && sp.仅项目客户 && typeof sp.仅项目客户 === "object" ? sp.仅项目客户 : null;
   const 仅项目项目 = 仅项目 ? [...(await 仅项目客户们(me)).values()].flat() : [];
@@ -322,7 +323,7 @@ async function 列表条件(me: { id: string; role: string } & Parameters<typeof
     */
     ...(号码 ? [看得到的({ customer: 号码 })] : []),
     // 客户看不到时不拿客户的来源（同列上的「渠道」，11-12 审查起和号码一样只认「客户看得到的」，自己负责的项目也不例外）：否则筛一下就试出客户从哪来
-    ...(来源 ? [{ OR: [{ channelId: 来源 }, 看得到的({ channelId: null, customer: { channelId: 来源 } })] }] : []),
+    ...(来源们.length ? [{ OR: [{ channelId: { in: 来源们 } }, 看得到的({ channelId: null, customer: { channelId: { in: 来源们 } } })] }] : []),
     ...(级别筛 ? [{ level: 级别筛 === 未分级 ? null : 级别筛 }] : []),
     ...(标签筛 ? [{ projTag: 标签筛 === 未填标签 ? null : 标签筛 }] : []),
     ...(来源筛 ? [{ source: 来源筛 }] : []),
@@ -353,7 +354,7 @@ async function 列表条件(me: { id: string; role: string } & Parameters<typeof
     ...(sp.pool === "1" ? { pooledAt: { not: null } } : 企 && !卡 ? (放回读 ? { OR: [{ pooledAt: null }, 本人放回的公海项目(me.id)] } : { pooledAt: null }) : {}),
     ...(并且.length || 回避条件 ? { AND: [...并且, ...(回避条件 ? [回避条件] : [])] } : {}),
   };
-  return { where, 词, 企, 规则, 今, 卡, 阶进, 市场, 创建人, 来源, 级别筛, 标签筛, 来源筛, 号码, 收回筛, 批, 待分配筛中, 待分配 };
+  return { where, 词, 企, 规则, 今, 卡, 阶进, 市场, 创建人, 来源, 来源们, 级别筛, 标签筛, 来源筛, 号码, 收回筛, 批, 待分配筛中, 待分配 };
 }
 
 /**
@@ -1040,7 +1041,7 @@ export async function 读项目列表(
     邀请们: 邀请.map((r) => ({ ...r, createdAt: r.createdAt.toISOString() })),
     // 企业版线索验证（P12）：等我复核 / 终验 / 认领的线索
     待复核们: 待复核.map((r) => ({ ...r, 更新于: r.更新于.toISOString() })),
-    filters: { keyword: 词, ownerId: typeof sp.ownerId === "string" ? sp.ownerId : "", pool: sp.pool === "1" ? "1" : "", recycled: 收回筛, f: 卡 || (条件.待分配筛中 ? 待分配筛 : ""), phase: 阶进.阶段, node: 阶进.进程, creator: 创建人, channelId: 来源, level: 级别筛, projTag: 标签筛, source: 条件.来源筛,
+    filters: { keyword: 词, ownerId: typeof sp.ownerId === "string" ? sp.ownerId : "", pool: sp.pool === "1" ? "1" : "", recycled: 收回筛, f: 卡 || (条件.待分配筛中 ? 待分配筛 : ""), phase: 阶进.阶段, node: 阶进.进程, creator: 创建人, channelId: 来源, channelIds: 来源 ? "" : 条件.来源们.join(","), level: 级别筛, projTag: 标签筛, source: 条件.来源筛,
       // 原样回给界面（选择器回显）；写错的那头 创建时间段 当没给
       createdFrom: 是日期(sp.createdFrom) ? sp.createdFrom : "", createdTo: 是日期(sp.createdTo) ? sp.createdTo : "",
       phone: 号码 ? 搜索词(sp.phone) : "",
