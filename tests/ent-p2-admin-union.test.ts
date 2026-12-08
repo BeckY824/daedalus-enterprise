@@ -9,7 +9,10 @@ import {
   只读角色, 是兼管理员, 管理员看全部, 兼看全部, 能看全部, 能看项目, 能编辑项目, 能转让项目, 能转让客户, 能改客户, 能当负责人, 不能当负责人话,
   公海分不给话, 能领公海, 能新建和领取, 能进设置, 能改后台设置, 是系统管理员,
 } from "@/lib/enterprise/permissions";
-import { 角色组合问题, 是只读角色们, 是兼管理员们 } from "@/lib/sync/dept-policy";
+import { 角色组合问题, 是只读角色们, 是兼管理员们, 是兼教练们 } from "@/lib/sync/dept-policy";
+import { 按教练字段 } from "@/lib/enterprise/field-perm-table";
+import { 能用分配方式, 分配方式id } from "@/lib/enterprise/assign-use";
+import { 管理员同事只读话 } from "@/lib/enterprise/visibility";
 import { 组织范围of } from "@/lib/enterprise/visibility";
 import { 设置范围of } from "@/lib/enterprise/settings-scope";
 
@@ -17,10 +20,12 @@ process.env.CRM_ENTERPRISE = "1";
 const 成 = (userId: string, bizRole: string, managerId: string | null = null, line: string | null = null) => ({ userId, deptId: null, bizRole, line, managerId, dottedManagerId: null });
 const 号 = (id: string) => ({ id, role: "SALES", active: true });
 const 组织 = 建组织(
-  ["a", "as", "am", "ad", "o", "sub", "asl", "aml"].map(号),
+  ["a", "as", "am", "ad", "o", "sub", "asl", "aml", "asub", "ainl", "adot", "acs"].map(号),
   [
     成("a", "admin"), 成("as", "admin,sales"), 成("am", "admin,sales_mgr"), 成("ad", "admin,director"),
     成("o", "sales"), 成("sub", "sales", "am"), 成("asl", "admin,sales", null, "外贸"), 成("aml", "admin,sales_mgr", null, "外贸"),
+    成("asub", "sales", "aml", "外贸"), 成("ainl", "sales", "aml", "内贸"), { ...成("adot", "sales", null, "内贸"), dottedManagerId: "aml" },
+    成("acs", "admin,coach,sales"),
   ],
   [],
 );
@@ -74,7 +79,7 @@ describe("看：管理员给的看全部，兼销售 / 销管也有；设了业�
     expect(组织范围of(组织, null, "ad")).toBeNull();
     const r = 组织范围of(组织, null, "as");
     expect(r?.写).toEqual(["as"]);
-    expect(new Set(r?.读)).toEqual(new Set(["a", "as", "am", "ad", "o", "sub", "asl", "aml"]));
+    expect(new Set(r?.读)).toEqual(new Set(["a", "as", "am", "ad", "o", "sub", "asl", "aml", "asub", "ainl", "adot", "acs"]));
     expect(new Set(组织范围of(组织, null, "am")?.写)).toEqual(new Set(["am", "sub"]));
   });
   it("设了业务线的兼销售 / 销管：只看这条线（写只有自己），不是看全部", () => {
@@ -82,7 +87,19 @@ describe("看：管理员给的看全部，兼销售 / 销管也有；设了业�
     expect(r?.写).toEqual(["asl"]);
     expect(r?.读).toEqual(expect.arrayContaining(["asl", "aml"]));
     expect(r?.读).not.toContain("o");
-    expect(组织范围of(组织, null, "aml")?.写).toEqual(["aml"]);
+    // 3.1b 审后必改 2：兼销管设了线 = 写范围同普通销管（自己 + 实线下属，按线滤），读另并入本线
+    const m = 组织范围of(组织, null, "aml");
+    expect(new Set(m?.写)).toEqual(new Set(["aml", "asub"]));
+    expect(m?.读).toEqual(expect.arrayContaining(["aml", "asub", "asl"]));
+    expect(m?.读).not.toContain("o");
+  });
+  it("兼销管设了线、实线下属不在这条线的：下属不进写（按线滤，同普通销管）；虚线下属可读不可写", () => {
+    expect(组织范围of(组织, null, "aml")?.写).not.toContain("ainl");
+    expect(组织范围of(组织, null, "aml")?.读).toContain("adot");
+    expect(组织范围of(组织, null, "aml")?.写).not.toContain("adot");
+  });
+  it("兼管理员的同事只读话：管理员兼销售 / 销售管理", () => {
+    expect(管理员同事只读话).toContain("管理员兼销售 / 销售管理");
   });
 });
 
@@ -162,5 +179,32 @@ describe("后台设置、导入导出仍拦：兼的也只给总管理", () => {
     expect(管理员类别of(组织, "a")).toBe("管理员");
     expect(管理员类别of(组织, "as")).toBeNull();
     expect(管理员类别of(组织, "am")).toBe("销售管理");
+  });
+});
+
+describe("3.1b 审后必改 1：分配方式「谁能用」——兼管理员不再一票放行，按所兼角色并集", () => {
+  it("admin + sales 用「指定」被拦（销售不在指定名单）；admin + sales_mgr 能用；单身份管理员、总管理照旧都能用", () => {
+    expect(能用分配方式(组织, as, 分配方式id.指定, {})).toBe(false);
+    expect(能用分配方式(组织, am, 分配方式id.指定, {})).toBe(true);
+    expect(能用分配方式(组织, a, 分配方式id.指定, {})).toBe(true);
+    expect(能用分配方式(组织, ad, 分配方式id.指定, {})).toBe(true);
+    // 销售本来能用的（暂不分配、个人自持）兼了也能用
+    expect(能用分配方式(组织, as, 分配方式id.暂不分配, {})).toBe(true);
+    expect(能用分配方式(组织, as, 分配方式id.个人自持, {})).toBe(true);
+  });
+});
+
+describe("3.1b 审后建议 5：admin + coach + sales 电话（钉住现状）", () => {
+  // 现状：不是纯教练（按教练字段 假、电话不固定藏），也不是兼教练（兼教练 要求没有 admin，coach-union-phone 返回 null 不走按客户放行）；
+  // 兼管理员 判真，电话按字段权限里所兼销售的级别走（并集），不额外按教练打码。以后要改口径先改这里。
+  it("按教练字段 假、兼教练 假、兼管理员 真", () => {
+    const 们 = ["admin", "coach", "sales"];
+    expect(按教练字段(们)).toBe(false);
+    expect(是兼教练们(们)).toBe(false);
+    expect(是兼管理员们(们)).toBe(true);
+    expect(是只读角色们(们)).toBe(false);
+    expect(角色组合问题(们)).toBeNull();
+    // 对照：admin + coach（没兼销售）仍按教练固定藏电话
+    expect(按教练字段(["admin", "coach"])).toBe(true);
   });
 });

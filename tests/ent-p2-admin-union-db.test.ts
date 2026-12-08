@@ -35,6 +35,10 @@ const 兼管 = "ua_am"; // admin + sales_mgr
 const 线售 = "ua_asl"; // admin + sales，设了业务线
 const 总兼 = "ua_ad"; // admin + director（老数据，总管理压过）
 const 他 = "ua_o"; // sales
+const 线管 = "ua_aml"; // admin + sales_mgr，设了业务线（外贸）
+const 线下 = "ua_sub"; // sales，线管的实线直属下属，外贸
+const 线外 = "ua_out"; // sales，内贸，不在线管名下
+const 虚下 = "ua_dot"; // sales，内贸，线管的虚线下属
 
 const 作为 = <T,>(id: string, f: () => Promise<T>) => 以谁的身份(id, f);
 let 序 = 0;
@@ -55,7 +59,7 @@ beforeAll(async () => {
   await raw.$executeRawUnsafe('UPDATE "Customer" SET referrerCustomerId = NULL, attributionCustomerId = NULL');
   await raw.$executeRawUnsafe('DELETE FROM "Customer"');
   await raw.$executeRawUnsafe('DELETE FROM "User"');
-  for (const id of [只读, 兼售, 兼管, 线售, 总兼, 他]) await raw.user.create({ data: { id, email: `${id}@x.com`, name: id, password: "x", role: "SALES", active: true } });
+  for (const id of [只读, 兼售, 兼管, 线售, 总兼, 他, 线管, 线下, 线外, 虚下]) await raw.user.create({ data: { id, email: `${id}@x.com`, name: id, password: "x", role: "SALES", active: true } });
   await raw.entMember.createMany({
     data: [
       { userId: 只读, bizRole: "admin" },
@@ -64,9 +68,13 @@ beforeAll(async () => {
       { userId: 线售, bizRole: "admin,sales", line: "外贸" },
       { userId: 总兼, bizRole: "admin,director" },
       { userId: 他, bizRole: "sales" },
+      { userId: 线管, bizRole: "admin,sales_mgr", line: "外贸" },
+      { userId: 线下, bizRole: "sales", line: "外贸", managerId: 线管 },
+      { userId: 线外, bizRole: "sales", line: "内贸" },
+      { userId: 虚下, bizRole: "sales", line: "内贸", dottedManagerId: 线管 },
     ],
   });
-  for (const [k, id] of Object.entries({ 兼售, 兼管, 线售, 他 })) 项目[k] = await 项(`项目-${k}`, id);
+  for (const [k, id] of Object.entries({ 兼售, 兼管, 线售, 他, 线下, 线外, 虚下 })) 项目[k] = await 项(`项目-${k}`, id);
   await raw.setting.upsert({ where: { key: 规则.按组织看客户.key }, update: { value: "true" }, create: { key: 规则.按组织看客户.key, value: "true" } });
   invalidateSettingsCache();
   忘掉企业版范围();
@@ -87,7 +95,7 @@ describe("数据层写：只读管理员单身份一律拒", () => {
   });
   it("读：看得到全部", async () => {
     const 们 = await 作为(只读, () => prisma.project.findMany({ select: { id: true } }));
-    expect(们.length).toBe(4);
+    expect(们.length).toBe(7);
   });
 });
 
@@ -103,8 +111,8 @@ describe("数据层写：兼销售 / 销管按并集放行自己负责的", () =
     await expect(作为(兼管, () => 改名(项目.他.id, "x"))).rejects.toThrow();
   });
   it("兼销售 / 销管：读得到全部（看全部）", async () => {
-    expect((await 作为(兼售, () => prisma.project.findMany({ select: { id: true } }))).length).toBe(4);
-    expect((await 作为(兼管, () => prisma.project.findMany({ select: { id: true } }))).length).toBe(4);
+    expect((await 作为(兼售, () => prisma.project.findMany({ select: { id: true } }))).length).toBe(7);
+    expect((await 作为(兼管, () => prisma.project.findMany({ select: { id: true } }))).length).toBe(7);
   });
   it("设了业务线的兼销售：自己的能改，别人的拒", async () => {
     await 作为(线售, () => 改名(项目.线售.id, "改了-线售"));
@@ -113,5 +121,25 @@ describe("数据层写：兼销售 / 销管按并集放行自己负责的", () =
   it("兼总管理的老数据：总管理压过，不限定", async () => {
     await 作为(总兼, () => 改名(项目.他.id, "总管理改的"));
     expect((await raw.project.findUniqueOrThrow({ where: { id: 项目.他.id } })).name).toBe("总管理改的");
+  });
+});
+
+describe("3.1b 审后必改 2：设了业务线的兼销管（aml）按普通销管写，读并入本线", () => {
+  it("转实线下属的项目：数据层能改（和权限层 能转让项目 一致）；线外、虚线下属的不能改", async () => {
+    const { 读组织 } = await import("@/lib/enterprise/org");
+    const { 能转让项目 } = await import("@/lib/enterprise/permissions");
+    const org = await 读组织();
+    expect(能转让项目({ id: 线管 }, { ownerId: 线下 }, org)).toBe(true);
+    await 作为(线管, () => 改名(项目.线下.id, "改了-线下"));
+    expect((await raw.project.findUniqueOrThrow({ where: { id: 项目.线下.id } })).name).toBe("改了-线下");
+    await expect(作为(线管, () => 改名(项目.线外.id, "x"))).rejects.toThrow();
+    await expect(作为(线管, () => 改名(项目.虚下.id, "x"))).rejects.toThrow();
+    expect(能转让项目({ id: 线管 }, { ownerId: 线外 }, org)).toBe(false);
+  });
+  it("读：本线（含实线下属）、虚线下属的项目看得到；内贸线外实线无关的看不到", async () => {
+    const 编号们 = (await 作为(线管, () => prisma.project.findMany({ select: { id: true } }))).map((x) => x.id);
+    expect(编号们).toEqual(expect.arrayContaining([项目.线下.id, 项目.线售.id, 项目.虚下.id]));
+    expect(编号们).not.toContain(项目.他.id);
+    expect(编号们).not.toContain(项目.线外.id);
   });
 });
