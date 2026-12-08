@@ -41,6 +41,7 @@ import { 号码脱敏器, 联系方式脱敏, 在公海的客户们 } from "./ph
 import { 撞上别的写入 } from "@/lib/check-then-write";
 import { 序号撞了 } from "./repeat-inquiry";
 import { 清历史隐藏标记 } from "@/lib/enterprise/history-hide";
+import { 谁建档更早, 取早要改的, 要查关联记录, type 谁早, type 取早值, type 取早项 } from "./merge-earliest";
 
 type 库 = PrismaClient;
 type Tx = Prisma.TransactionClient;
@@ -50,7 +51,7 @@ type 结果<T = object> = ({ ok: true } & T) | { ok: false; error: string };
 /** 撤回期限（天）：同回收站，B 清掉以后撤不了 */
 export const 撤回期限天数 = 回收站保留天数;
 export const 合并通知种类 = "合并客户";
-export const 已核对话 = "已核对，按留下那家的来源和创建人";
+export const 已核对话 = "已核对，按建档较早那家取来源和创建人";
 /** 合并单 kind / status 的取值收在 merge-kinds.ts；这里照旧导出，老调用方不用改 */
 export { 客户单, 联系人单 };
 /** 项目换客户 / 撤回合并时，项目联系人挂靠到项目新归属的客户那一行的说明（project-move-customer.ts 也用） */
@@ -73,7 +74,7 @@ const 客户列 = {
   id: true, name: true, shortName: true, customerNo: true, salesOwnerId: true, channelId: true, channelOwnerId: true, touchpoint: true,
   bizLine: true, customerType: true, customerAttr: true, custStatus: true, poolInvalidAt: true, poolReturns: true,
   addrCountry: true, addrProvince: true, addrCity: true, addrDistrict: true, addrDetail: true, createdAt: true, deletedAt: true,
-  referrerCustomerId: true, attributionCustomerId: true, remark: true,
+  referrerCustomerId: true, attributionCustomerId: true, remark: true, assignWay: true,
   pool: { select: { customerId: true } },
   creator: { select: { userId: true } },
   extra: { select: { country: true, website: true, level: true, whatsapp: true, wechat: true, email: true, alibabaId: true } },
@@ -84,6 +85,27 @@ export type 客户行 = Prisma.CustomerGetPayload<{ select: typeof 客户列 }>;
 export async function 读客户(db: Pick<Tx, "customer">, id: string): Promise<客户行 | null> {
   return 看全部(() => db.customer.findFirst({ where: { id, deletedAt: null }, select: 客户列 }));
 }
+
+/**
+ * 创建人、来源渠道、渠道触点、客户分配四项取建档更早那家（E-1050）：先比建档时间 → 编号，都比不出才查名下最早关联记录（项目、联系人、首条沟通取最小）
+ */
+async function 最早关联时间(db: Pick<Tx, "project" | "contact" | "followUp">, customerId: string): Promise<Date | null> {
+  const [项, 人, 沟] = await 看已删(() => 看全部(() => Promise.all([
+    db.project.findFirst({ where: { customerId }, orderBy: { createdAt: "asc" }, select: { createdAt: true } }),
+    db.contact.findFirst({ where: { customerId }, orderBy: { createdAt: "asc" }, select: { createdAt: true } }),
+    db.followUp.findFirst({ where: { customerId }, orderBy: { occurredAt: "asc" }, select: { occurredAt: true } }),
+  ])));
+  const 们 = [项?.createdAt, 人?.createdAt, 沟?.occurredAt].filter((d): d is Date => !!d).map((d) => d.getTime());
+  return 们.length ? new Date(Math.min(...们)) : null;
+}
+export async function 判更早(db: Pick<Tx, "project" | "contact" | "followUp">, A: 客户行, B: 客户行): Promise<谁早> {
+  const 一 = { 建档时间: A.createdAt, 编号: A.customerNo };
+  const 二 = { 建档时间: B.createdAt, 编号: B.customerNo };
+  if (!要查关联记录(一, 二)) return 谁建档更早(一, 二);
+  const [甲, 乙] = await Promise.all([最早关联时间(db, A.id), 最早关联时间(db, B.id)]);
+  return 谁建档更早({ ...一, 最早关联: 甲 }, { ...二, 最早关联: 乙 });
+}
+const 取早值之: (c: 客户行) => 取早值 = (c) => ({ 创建人: c.creator?.userId ?? null, 来源渠道: c.channelId ?? null, 渠道触点: c.touchpoint || null, 客户分配: c.assignWay || null });
 
 const 名 = (c: Pick<客户行, "name" | "shortName" | "customerNo" | "id">) => 通知里的客户名(c);
 const 地址 = (c: 客户行) => [c.addrCountry, c.addrProvince, c.addrCity, c.addrDistrict, c.addrDetail].filter(Boolean).join(" ");
@@ -226,8 +248,10 @@ export type 合并预览结果 = {
   原因: string[];
   并排: 并排格[];
   条数: 合并条数 | null;
-  /** 来源（主渠道、渠道触点）或创建人不同：要勾「已核对，按留下那家的来源和创建人」才能并 */
+  /** 来源（主渠道、渠道触点）或创建人不同：要勾「已核对，按建档较早那家取来源和创建人」才能并 */
   要勾选: boolean;
+  /** 创建人 / 来源渠道 / 渠道触点 / 客户分配四项：两家不同的格、按谁取、将取的值（叫法）；四项都一样 = 不出这一块 */
+  取早?: { 不同: string[]; 按: 谁早; 取: { 格: string; 值: string }[] };
   /** 留下那家空着、要用被并那家补上的格（叫法） */
   补空: string[];
   /** 档案里的查重号码两家都有：留下那家的不动，被并那家的值随它进回收站（叫法） */
@@ -311,6 +335,7 @@ export async function 合并预览(db: 库, 留下id: string, 并掉id: string, 
     行("来源渠道", A.channel?.name ?? "", B.channel?.name ?? "", true),
     行("渠道触点", A.touchpoint ?? "", B.touchpoint ?? "", true),
     行("创建人", 人.get(A.creator?.userId ?? "") ?? "", 人.get(B.creator?.userId ?? "") ?? "", true),
+    行("客户分配", A.assignWay ?? "", B.assignWay ?? "", true),
     ...(藏B ? [] : [行("业务线", A.bizLine ?? "", B.bizLine ?? "")]),
     行("客户类型", A.customerType ?? "", B.customerType ?? ""),
     行("客户属性", A.customerAttr ?? "", B.customerAttr ?? ""),
@@ -320,7 +345,12 @@ export async function 合并预览(db: 库, 留下id: string, 并掉id: string, 
   // 拦住的不给联系人明细（只给能并的人看两家的人和号）
   const 不给号 = (们: 预览联系人[]) => (按申请 ? 们.map((c) => ({ ...c, 号: [] })) : 们);
   const 联系人们 = 原因.length ? { 留下: [], 并掉: [] } : { 留下: 不给号(await 预览联系人们(db, A.id, me)), 并掉: 不给号(await 预览联系人们(db, B.id, me)) };
-  return { 能并: 原因.length === 0, 原因, 并排, 条数: await 数条数(db, B.id), 要勾选: 来源或创建人不同(A, B), 补空: 补空叫法(算补空(A, B)), 号格留下有值: 号格留下有值(A, B), 联系人们 };
+  const 早 = await 判更早(db, A, B);
+  const 取们 = 取早要改的(早, 取早值之(A), 取早值之(B));
+  const 不同项 = (Object.keys(取早值之(A)) as 取早项[]).filter((k) => 取早值之(A)[k] !== 取早值之(B)[k]);
+  const 显示 = (k: 取早项, c: 客户行) => (k === "创建人" ? 人.get(c.creator?.userId ?? "") ?? "" : k === "来源渠道" ? c.channel?.name ?? "" : k === "渠道触点" ? c.touchpoint ?? "" : c.assignWay ?? "");
+  const 取早 = 不同项.length ? { 不同: 不同项 as string[], 按: 早, 取: 不同项.map((k) => ({ 格: k as string, 值: 显示(k, k in 取们 ? B : A) })) } : undefined;
+  return { 能并: 原因.length === 0, 原因, 并排, 条数: await 数条数(db, B.id), 要勾选: 来源或创建人不同(A, B), ...(取早 ? { 取早 } : {}), 补空: 补空叫法(算补空(A, B)), 号格留下有值: 号格留下有值(A, B), 联系人们 };
 }
 
 /* ───────────────────────── 合并单明细 ───────────────────────── */
@@ -356,6 +386,8 @@ type 合并明细 = {
   /** 待处理挂靠申请换了审批人 */
   审批人: { id: string; 原: string | null; 新: string | null }[];
   补空: 补空;
+  /** 四项取建档更早那家（E-1050）：按谁取（留下 / 并掉 / 平）、真改了的格（原 = 留下那家合并前的值，新 = 写进去的值；渠道另记渠道负责人）。老合并单没有这一项 */
+  取早?: { 按: 谁早; 改: Partial<Record<取早项, { 原: string | null; 新: string }>>; 原渠道负责人?: string | null; 来源: Record<取早项, "留下" | "并掉"> };
   退回次数: number;
   /** 两家都在公海（系统管理员并）：合并台账靠它把这张客户合并单列进去（P-合并-07） */
   公海?: true;
@@ -453,6 +485,8 @@ export async function 执行合并(db: 库, 留下id: string, 并掉id: string, 
 
 async function 挪(tx: Tx, A: 客户行, B: 客户行, me: 合并人, 现在: Date, 开: boolean): Promise<合并完> {
   const 条数 = await 数条数(tx, B.id);
+  // 谁更早要在挪走联系人、项目、沟通之前判（第④档比各自名下最早的记录）
+  const 早 = await 判更早(tx, A, B);
   const 明: 合并明细 = {
     版本: 1, B删于: 现在.toISOString(), 改指: {}, 对照: [], 联系人: [], 项目: [], A自指: { referrer: false, attribution: false },
     删掉: { contactCustomer: [], projectCustomer: [], entCustomerLink: [], customerPool: [] }, 关联: [], 审批人: [], 补空: 算补空(A, B), 退回次数: B.poolReturns,
@@ -556,8 +590,24 @@ async function 挪(tx: Tx, A: 客户行, B: 客户行, me: 合并人, 现在: Da
   明.对照 = (await tx.entExternalRef.findMany({ where: { entity: "customer", targetId: B.id }, select: { id: true } })).map((x) => x.id);
   if (明.对照.length) await tx.entExternalRef.updateMany({ where: { id: { in: 明.对照 } }, data: { targetId: A.id } });
 
+  // 创建人 / 来源渠道 / 渠道触点 / 客户分配：两家不同取建档更早那家（E-1050）；留痕记按谁取、原值
+  const A值 = 取早值之(A);
+  const B值 = 取早值之(B);
+  const 要改 = 取早要改的(早, A值, B值);
+  明.取早 = {
+    按: 早, 改: Object.fromEntries((Object.keys(要改) as 取早项[]).map((k) => [k, { 原: A值[k], 新: 要改[k]! }])),
+    ...(要改.来源渠道 !== undefined ? { 原渠道负责人: A.channelOwnerId } : {}),
+    来源: Object.fromEntries((["创建人", "来源渠道", "渠道触点", "客户分配"] as 取早项[]).map((k) => [k, k in 要改 ? "并掉" : "留下"])) as Record<取早项, "留下" | "并掉">,
+  };
+  const 取早数据: Prisma.CustomerUncheckedUpdateInput = {
+    ...(要改.来源渠道 !== undefined ? { channelId: 要改.来源渠道, channelOwnerId: B.channelOwnerId ?? null } : {}),
+    ...(要改.渠道触点 !== undefined ? { touchpoint: 要改.渠道触点 } : {}),
+    ...(要改.客户分配 !== undefined ? { assignWay: 要改.客户分配 } : {}),
+  };
+  if (要改.创建人 !== undefined) await tx.customerCreator.upsert({ where: { customerId: A.id }, create: { customerId: A.id, userId: 要改.创建人 }, update: { userId: 要改.创建人 } });
+
   // 只补空、退回次数
-  await tx.customer.update({ where: { id: A.id }, data: { ...明.补空.客户, poolReturns: { increment: B.poolReturns } } });
+  await tx.customer.update({ where: { id: A.id }, data: { ...取早数据, ...明.补空.客户, poolReturns: { increment: B.poolReturns } } });
   const 档案补 = { ...明.补空.档案, ...明.补空.档案号 };
   if (Object.keys(档案补).length) await tx.customerExtra.upsert({ where: { customerId: A.id }, create: { customerId: A.id, ...档案补 }, update: 档案补 });
   // 查重号码 B 的清空（A 已补上）：撤回时换回去
@@ -587,7 +637,7 @@ async function 挪(tx: Tx, A: 客户行, B: 客户行, me: 合并人, 现在: Da
     data: [
       { userId: me.id, userName: me.name, action: "merge", entity: "Customer", entityId: A.id, at: 现在,
         summary: `合并客户：把「${名(B)}」${编号(B)}并进这位客户（${条数.联系人} 位联系人、${条数.项目} 个项目、${条数.沟通} 条沟通），${撤回期限天数} 天内可整单撤回`,
-        detail: JSON.stringify({ mergeId: 单.id, 并掉: B.id, 条数, 补空: 补空叫法(明.补空) }) },
+        detail: JSON.stringify({ mergeId: 单.id, 并掉: B.id, 条数, 补空: 补空叫法(明.补空), 取早: 明.取早 }) },
       { userId: me.id, userName: me.name, action: "merge", entity: "Customer", entityId: B.id, at: 现在,
         summary: `合并客户：已并入「${名(A)}」${编号(A)}`, detail: JSON.stringify({ mergeId: 单.id, 留下: A.id }) },
     ],
@@ -1142,6 +1192,31 @@ async function 挪回(tx: Tx, 原文: string, A: string, B: string, A退回: num
   for (const r of 明.删掉.customerPool) {
     const 有 = await tx.customerPool.findUnique({ where: { customerId: B } });
     if (!有) await tx.customerPool.create({ data: 日期(r, "at") as Prisma.CustomerPoolUncheckedCreateInput });
+  }
+  // 四项取了建档更早那家的值：还是合并写下的值才换回原值，之后被改过的留下现在的值（E-1050）
+  if (明.取早 && Object.keys(明.取早.改).length) {
+    const 改 = 明.取早.改;
+    const 现 = await tx.customer.findUnique({ where: { id: A }, select: { channelId: true, touchpoint: true, assignWay: true, creator: { select: { userId: true } } } });
+    const 回: Prisma.CustomerUncheckedUpdateInput = {};
+    if (改.来源渠道) {
+      if (现?.channelId === 改.来源渠道.新) { 回.channelId = 改.来源渠道.原; 回.channelOwnerId = 明.取早.原渠道负责人 ?? null; }
+      else 留.push({ 类: "客户资料", id: "来源渠道", 原因: "合并之后被改过，保留现在的值" });
+    }
+    if (改.渠道触点) {
+      if (现?.touchpoint === 改.渠道触点.新) 回.touchpoint = 改.渠道触点.原;
+      else 留.push({ 类: "客户资料", id: "渠道触点", 原因: "合并之后被改过，保留现在的值" });
+    }
+    if (改.客户分配) {
+      if (现?.assignWay === 改.客户分配.新) 回.assignWay = 改.客户分配.原;
+      else 留.push({ 类: "客户资料", id: "客户分配", 原因: "合并之后被改过，保留现在的值" });
+    }
+    if (Object.keys(回).length) await tx.customer.update({ where: { id: A }, data: 回 });
+    if (改.创建人) {
+      if (现?.creator?.userId === 改.创建人.新) {
+        if (改.创建人.原) await tx.customerCreator.update({ where: { customerId: A }, data: { userId: 改.创建人.原 } });
+        else await tx.customerCreator.delete({ where: { customerId: A } });
+      } else 留.push({ 类: "客户资料", id: "创建人", 原因: "合并之后被改过，保留现在的值" });
+    }
   }
   // 补空的格：还是补进去的值才清回空
   const 档案列 = Object.fromEntries([...补空档案格, ...档案号格].map((k) => [k, true]));
