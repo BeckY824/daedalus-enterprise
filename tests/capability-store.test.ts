@@ -1,5 +1,5 @@
 import { describe, it, expect, afterEach, beforeEach } from "vitest";
-import { 能力, 能力表, 能力来源, 注入授权读取 } from "@/lib/capability";
+import { 能力, 能力表, 注入授权读取 } from "@/lib/capability";
 import { 读能力开关, 载入能力开关, 写能力开关, 清能力缓存, 注入能力载入器, 解析能力值, 能力键前缀 } from "@/lib/capability-store";
 import { prisma } from "@/lib/prisma";
 
