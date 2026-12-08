@@ -457,6 +457,13 @@ export default function SettingsView({
   /* ?tab= 进页、或页内别处软导航到 设置页并带上 tab 参数又指了一次：滚到那段。没写 tab = 停在页顶 */
   useEffect(() => {
     if (写明的栏 === 我写的栏.current) return;
+    // 带 # 进页：# 对应的注册项有本身份在场的段、且与写明的栏不同，就让 # 说了算（第一个 effect 已按 # 去了）
+    if (typeof window !== "undefined" && window.location.hash) {
+      const hid = decodeURIComponent(window.location.hash.slice(1));
+      const 项 = hid ? (注册表按id.get(hid) ?? 设置项们.find((x) => x.锚 === hid)) : undefined;
+      const 栏 = 项 ? [项.段, ...(项.也在段 ?? [])].find((k) => 段们.includes(k)) : undefined;
+      if (栏 && 栏 !== 写明的栏) { 我写的栏.current = 写明的栏; return; }
+    }
     const 点 = 落点(写明的栏, 段们, 身份 === "系统管理员");
     const 落 = 点?.段 ?? null;
     我写的栏.current = 写明的栏;

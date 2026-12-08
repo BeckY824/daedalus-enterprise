@@ -48,3 +48,4 @@ tests/settings-one-page.test.ts
 tests/settings-registry.test.ts
 tests/settings-groups.test.ts
 tests/col-label-guard.test.ts
+tests/ent-settings-global-search-guard.test.ts
