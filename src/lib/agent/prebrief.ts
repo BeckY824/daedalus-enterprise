@@ -33,7 +33,7 @@ import { 市场进不了详情的, 被遮项目们 } from "@/lib/enterprise/mark
 import { 公海文字打码, 在公海的客户们 } from "@/lib/enterprise/phone-mask";
 import { 名字是号码 } from "@/lib/enterprise/notice-mask";
 import { 全称或显名, 显名列 } from "@/lib/enterprise/customer-title";
-import { 能力 } from "@/lib/capability";
+import { 新功能开着 } from "@/lib/capability";
 import { 本套位置, 字典of } from "@/lib/project/nodes";
 import { 后售项目们 } from "@/lib/project/after-sale";
 import { 显示节点名 } from "@/lib/project/stage-dict";
@@ -175,8 +175,8 @@ const 在途请求号 = new Map<string, { 号: string; 数: number }>();
  * `授权状态` 只给测试注入，生产不传。
  */
 export async function 生成战前速览(input: 战前速览入参, userId: string, 选项: { 授权状态?: 授权状态 } = {}): Promise<战前速览回执> {
-  // 能力("prebrief") 关着（含非企业版）直接拒，放在计量之前：被拒时不冻结、不结算、账本 0 行
-  if (!能力("prebrief")) return { ok: false, error: "该功能暂未开放" };
+  // 新功能开着("prebrief") 关着（含非企业版）直接拒，放在计量之前：被拒时不冻结、不结算、账本 0 行
+  if (!新功能开着("prebrief")) return { ok: false, error: "该功能暂未开放" };
   const 客户id = typeof input?.customerId === "string" ? input.customerId.trim() : "";
   const 项目id = typeof input?.projectId === "string" ? input.projectId.trim() : "";
   if (!客户id && !项目id) return { ok: false, error: "请先选择客户或项目" };
@@ -217,8 +217,8 @@ export async function 生成战前速览(input: 战前速览入参, userId: stri
 }
 
 async function 生成(客户id: string, 项目id: string, userId: string): Promise<战前速览回执> {
-  // 能力("prebrief") 含企业版：关着（含非企业版）一律拒，不往下走；过了这道，下面的企业版口径（权限、字典、公海）一律按企业版算
-  if (!能力("prebrief")) return { ok: false, error: "该功能暂未开放" };
+  // 新功能开着("prebrief") 含企业版：关着（含非企业版）一律拒，不往下走；过了这道，下面的企业版口径（权限、字典、公海）一律按企业版算
+  if (!新功能开着("prebrief")) return { ok: false, error: "该功能暂未开放" };
   const 企业 = true;
   const 我 = await 看全部(() =>
     prisma.user.findUnique({

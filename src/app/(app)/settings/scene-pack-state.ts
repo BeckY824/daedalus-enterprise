@@ -1,6 +1,6 @@
 /**
  * 场景包的服务端共用读取（P2-3.3 阶段二）：预览 / 应用 / 全览三处用同一份「现状」和同一条「当前包」「轻量门」。
- * 不是 "use server" 文件：这里的函数不暴露给浏览器，调用方各自先过 能力("scene-pack") + 能进设置。
+ * 不是 "use server" 文件：这里的函数不暴露给浏览器，调用方各自先过 新功能开着("scene-pack") + 能进设置。
  */
 import { prisma } from "@/lib/prisma";
 import { 授权允许, 能力有效 } from "@/lib/capability";

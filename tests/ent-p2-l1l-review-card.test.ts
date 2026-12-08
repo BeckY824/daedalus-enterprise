@@ -9,7 +9,7 @@ import { 入账, 余额, 对账 } from "@/lib/enterprise/credit";
 import { 清授权缓存 } from "@/lib/enterprise/credit-meter";
 import { 当前计量 } from "@/lib/enterprise/credit-meter-ctx";
 import type { 授权, 授权状态 } from "@/lib/license";
-import { 注入授权读取 } from "@/lib/capability";
+import { 注入授权读取, 注入开关读取 } from "@/lib/capability";
 
 const mocks = vi.hoisted(() => ({
   回: null as unknown, 抛: false, 提示们: [] as string[], 授权: { 状态: "缺失" } as unknown, 当前人: "",
@@ -39,8 +39,12 @@ const 微信 = "wxid_abc12345";
 let 甲: string; let 乙: string; let 项目id: string; let 沟通id: string; let 节点日志id: string;
 
 let 还原能力授权: (() => void) | null = null;
+let 还原开关: (() => void) | null = null;
+let 复盘开关: boolean | undefined = true; // 新增 key：显式 true 才开
 beforeEach(async () => {
   vi.stubEnv("CRM_ENTERPRISE", "1");
+  复盘开关 = true;
+  还原开关 = 注入开关读取((k) => (k === "review-card" ? 复盘开关 : undefined));
   还原能力授权 = 注入授权读取(() => mocks.授权 as 授权状态); // 能力("review-card") 跟着同一份授权桩走
   await resetDb();
   清授权缓存();
@@ -60,6 +64,7 @@ beforeEach(async () => {
 });
 afterEach(async () => {
   还原能力授权?.();
+  还原开关?.();
   vi.unstubAllEnvs();
   const r = await 对账();
   expect(r, JSON.stringify(r)).toMatchObject({ 成立: true });
@@ -156,7 +161,18 @@ describe("计量", () => {
 });
 
 describe("server action", () => {
-  it("c2 现状（没有授权文件）不可调用：回未开通、不调模型、不写账", async () => {
+  it("开关没设 / false（含授权全开）不可调用：回未开通、不调模型、不写账；true 才可调用", async () => {
+    mocks.当前人 = 甲; mocks.授权 = 有效({ 点数月额: null, 点数只记账: false });
+    for (const v of [undefined, false]) {
+      复盘开关 = v;
+      expect(await 项目复盘卡Action(项目id)).toEqual({ ok: false, error: "项目复盘卡暂未开通" });
+    }
+    expect(mocks.提示们).toHaveLength(0);
+    复盘开关 = true;
+    expect((await 项目复盘卡Action(项目id)).ok).toBe(true);
+  });
+  it("c2 现状（没有授权文件）开关没设：不可调用：回未开通、不调模型、不写账", async () => {
+    复盘开关 = undefined;
     mocks.当前人 = 甲;
     expect(await 项目复盘卡Action(项目id)).toEqual({ ok: false, error: "项目复盘卡暂未开通" });
     expect(mocks.提示们).toHaveLength(0);

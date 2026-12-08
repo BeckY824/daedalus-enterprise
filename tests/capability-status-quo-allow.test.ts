@@ -102,14 +102,21 @@ describe("现状放行新增", () => {
     }
   });
 
-  it("⑦ 不注入白名单，用生产的现状放行新增：scene-pack 现状下写 true 仍关", () => {
-    // 注意：以后真把 scene-pack 加进生产白名单，这条要跟着改（改成断言写 true 开）。
-    expect(现状放行新增).not.toContain(新增KEY);
+  it("⑦ 生产白名单含四个新增 key：现状下没设 = 关、true = 开、false = 关（新功能开着 / 能力 / 授权允许 三者按设计）", () => {
+    const 四个 = ["scene-pack", "prebrief", "review-card", "personal-export"];
+    for (const k of 四个) expect(现状放行新增 as readonly string[], k).toContain(k);
     还原.push(注入授权读取(() => 缺失));
-    设开关(true);
-    expect(授权模式判定()).toBe("现状");
-    expect(新功能开着(新增KEY)).toBe(false);
-    expect(能力(新增KEY as never)).toBe(false);
-    expect(授权允许(新增KEY as never)).toBe(false);
+    for (const k of 四个) {
+      const 设 = (v: boolean | undefined) => 注入开关读取((x) => (x === k ? v : undefined));
+      let 回 = 设(undefined);
+      expect(授权模式判定()).toBe("现状");
+      expect(授权允许(k as never), `${k} 授权层放行`).toBe(true);
+      expect(新功能开着(k), `${k} 没设`).toBe(false);
+      回(); 回 = 设(true);
+      expect(新功能开着(k), `${k} true`).toBe(true);
+      回(); 回 = 设(false);
+      expect(新功能开着(k), `${k} false`).toBe(false);
+      回();
+    }
   });
 });

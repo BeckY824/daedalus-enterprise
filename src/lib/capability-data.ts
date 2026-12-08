@@ -90,4 +90,9 @@ export const 轻量预设: Readonly<Record<能力key, boolean>> = Object.freeze(
  * 授权模式（按授权 / 试验田）不看这张表。**每加一项都要发版**（改代码，不是配置）；各功能分支合 main 后把自己的 key 加进来。
  * 未登记的字符串 key 不需要列（现状下本来就只看开关）。
  */
-export const 现状放行新增: readonly 能力key[] = Object.freeze([] as 能力key[]);
+export const 现状放行新增: readonly 能力key[] = Object.freeze([
+  能力表.场景包,
+  能力表.战前速览,
+  能力表.复盘卡,
+  能力表.个人资产导出,
+] as 能力key[]);

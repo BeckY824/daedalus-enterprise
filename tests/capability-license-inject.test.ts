@@ -3,7 +3,7 @@ import * as crypto from "node:crypto";
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
-import { 能力, 注入授权读取 } from "@/lib/capability";
+import { 能力, 新功能开着, 注入授权读取 } from "@/lib/capability";
 import { 带缓存读授权, 接上能力授权, 清能力授权缓存 } from "@/lib/capability-license";
 import { 签发授权, type 授权 } from "@/lib/license";
 
@@ -37,7 +37,7 @@ describe("启动注入授权读取", () => {
   it("没有授权文件（c2 现状）：缺失；新增 key 关、二阶段前已有 key 行为不变", async () => {
     还原.push(await 接上能力授权());
     expect(带缓存读授权().状态).toBe("缺失");
-    expect(能力("prebrief")).toBe(false);
+    expect(新功能开着("prebrief")).toBe(false);
     expect(能力("project")).toBe(true);
   });
 
@@ -45,18 +45,18 @@ describe("启动注入授权读取", () => {
     还原.push(await 接上能力授权());
     fs.writeFileSync(process.env.ENT_LICENSE_PATH!, JSON.stringify({ 授权: JSON.stringify(基({ 启用功能: ["prebrief"] })), 签名: Buffer.alloc(64).toString("base64") }));
     expect(带缓存读授权().状态).toBe("签名不对");
-    expect(能力("prebrief")).toBe(false);
+    expect(新功能开着("prebrief")).toBe(false);
     expect(能力("project")).toBe(true);
     fs.writeFileSync(process.env.ENT_LICENSE_PATH!, "不是 JSON");
     expect(带缓存读授权().状态).toBe("格式错误");
-    expect(能力("prebrief")).toBe(false);
+    expect(新功能开着("prebrief")).toBe(false);
   });
 
   it("授权位置读不了（路径是目录）：不抛、按无效处理", async () => {
     还原.push(await 接上能力授权());
     process.env.ENT_LICENSE_PATH = 目录;
     expect(["读不了", "缺失"]).toContain(带缓存读授权().状态);
-    expect(能力("prebrief")).toBe(false);
+    expect(新功能开着("prebrief")).toBe(false);
   });
 
   it("有效授权含 prebrief → 能力 true，其余新增 key 仍 false；文件改了按 mtime 重读", async () => {
@@ -73,13 +73,13 @@ describe("启动注入授权读取", () => {
     expect(能力("review-card")).toBe(true);
     // 删文件 → 缺失
     fs.rmSync(process.env.ENT_LICENSE_PATH!);
-    expect(能力("review-card")).toBe(false);
+    expect(新功能开着("review-card")).toBe(false);
   });
 
   it("接上能力授权返回的还原函数能还原到未注入（缺失）", async () => {
     const 还 = await 接上能力授权();
     还();
     还原.push(注入授权读取(() => ({ 状态: "缺失", 原因: "x" })));
-    expect(能力("prebrief")).toBe(false);
+    expect(新功能开着("prebrief")).toBe(false);
   });
 });

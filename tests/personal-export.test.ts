@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, afterAll } from "vitest";
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
-import { 注入授权读取 } from "@/lib/capability";
+import { 注入授权读取, 注入开关读取 } from "@/lib/capability";
 import { 导出个人资产, 隐去敏感, 隐去标记, 拆敏感词, 误隐去说明 } from "@/lib/enterprise/personal-export";
 import { 个人资产白名单, 明确排除的列, 禁用列名片段 } from "@/lib/enterprise/personal-export-whitelist";
 
@@ -11,9 +11,14 @@ let 甲: string;
 let 乙: string;
 
 let 还原授权: (() => void) | null = null;
+let 还原开关: (() => void) | null = null;
+let 导出开关: boolean | undefined = true; // 新增 key：显式 true 才开
 beforeEach(async () => {
   process.env.CRM_ENTERPRISE = "1";
   还原授权?.();
+  还原开关?.();
+  导出开关 = true;
+  还原开关 = 注入开关读取((k) => (k === "personal-export" ? 导出开关 : undefined));
   还原授权 = 注入授权读取(() => ({ 状态: "有效", 授权: { 版本: 1, 客户: "测试", 席位: null, 到期: null, 点数月额: null, 点数只记账: true, 启用功能: ["personal-export"], 签发时间: "2000-12-01T00:00:00Z" } }));
   await resetDb();
   甲 = (await prisma.user.create({ data: { email: "a", name: "甲", password: "x" } })).id;
@@ -35,9 +40,18 @@ beforeEach(async () => {
   await prisma.aiConversation.create({ data: { ownerId: 乙, title: "乙的私密对话", messages: { create: [{ role: "user", text: "乙的内容" }] } } });
 });
 afterAll(async () => {
-  还原授权?.(); await prisma.$disconnect(); });
+  还原授权?.(); 还原开关?.(); await prisma.$disconnect(); });
 
 describe("个人资产导出", () => {
+  it("开关：没设 = 关、false = 关、true = 开；关时导出直接拒", async () => {
+    for (const v of [undefined, false]) {
+      导出开关 = v;
+      await expect(导出个人资产(甲)).rejects.toThrow("个人资产导出未开启");
+    }
+    导出开关 = true;
+    await expect(导出个人资产(甲)).resolves.toBeTruthy();
+  });
+
   it("只导出本人的记录", async () => {
     const r = await 导出个人资产(甲);
     expect(r.AI对话).toHaveLength(1);

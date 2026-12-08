@@ -24,7 +24,7 @@ import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache } from "@/lib/settings";
 import { 注入授权读取, 注入能力来源, 新功能开着, 能力, 能力来源, 能力表 } from "@/lib/capability";
-import { 能力键前缀, 清能力缓存, 读能力开关 } from "@/lib/capability-store";
+import { 载入能力开关, 能力键前缀, 清能力缓存, 读能力开关 } from "@/lib/capability-store";
 import { 包开关值, 包能力值 } from "@/lib/scene-packs";
 import { 应用场景包, 预览场景包 } from "@/app/(app)/settings/scene-pack-actions";
 import { 开关现状 } from "@/app/(app)/settings/switch-actions";
@@ -44,8 +44,11 @@ const 授权 = (试验田: boolean, 启用功能: string[] = []) => 注入授权
 beforeEach(async () => {
   vi.stubEnv("CRM_ENTERPRISE", "1");
   await resetDb();
+  // scene-pack 是新增 key：现状 / 授权下都要显式 true 才开（用例要「关着」时自己删掉这行）
+  await prisma.setting.upsert({ where: { key: 能力键前缀 + "scene-pack" }, update: { value: "true" }, create: { key: 能力键前缀 + "scene-pack", value: "true" } });
   invalidateSettingsCache();
   清能力缓存();
+  await 载入能力开关(); // 能力() 读的是进程缓存，要先载入
   mocks.坏键 = null;
   mocks.坏记包 = false;
   const 建人 = async (email: string, bizRole: string, role: string) => {
@@ -71,13 +74,22 @@ const 预 = async (包: "轻量" | "协同" | "强管控") => {
 };
 
 describe("门", () => {
-  it("能力 scene-pack 关着（c2 现状：无授权）：直接拒绝，什么都不写", async () => {
-    // 不注入授权 = 缺失 = 现状模式，scene-pack 是新增类 → 关
+  it("scene-pack 没设 / 显式 false（c2 现状：无授权；白名单只放行不代开）：直接拒绝，什么都不写；显式 true 才放行", async () => {
+    // 不注入授权 = 缺失 = 现状模式，scene-pack 在白名单里，但开关没设 = 关
+    await prisma.setting.deleteMany({ where: { key: 能力键前缀 + "scene-pack" } });
+    invalidateSettingsCache(); 清能力缓存(); await 载入能力开关();
+    expect(await 预览场景包("协同")).toMatchObject({ ok: false });
+    await prisma.setting.upsert({ where: { key: 能力键前缀 + "scene-pack" }, update: { value: "false" }, create: { key: 能力键前缀 + "scene-pack", value: "false" } });
+    invalidateSettingsCache(); 清能力缓存(); await 载入能力开关();
+    expect(await 预览场景包("协同")).toMatchObject({ ok: false });
     const r = await 应用场景包("协同", "x");
     expect(r).toMatchObject({ ok: false, 成功: [], 失败: [] });
     expect(await 预览场景包("协同")).toMatchObject({ ok: false });
     expect(await prisma.auditLog.count({ where: { entityId: "scenePack" } })).toBe(0);
-    expect(await prisma.setting.count({ where: { key: { startsWith: 能力键前缀 } } })).toBe(0);
+    expect(await prisma.setting.count({ where: { key: { startsWith: 能力键前缀 }, NOT: { key: 能力键前缀 + "scene-pack" } } })).toBe(0);
+    await prisma.setting.update({ where: { key: 能力键前缀 + "scene-pack" }, data: { value: "true" } });
+    invalidateSettingsCache(); 清能力缓存(); await 载入能力开关();
+    expect(await 预览场景包("协同")).toMatchObject({ ok: true });
   });
 
   it("授权按启用功能、没列 scene-pack：也拒绝", async () => {
@@ -124,6 +136,7 @@ describe("预览的「能不能用」同真实判定（新增 key 要显式 true
     if (v !== null) await prisma.setting.upsert({ where: { key: 能力键前缀 + k }, update: { value: String(v) }, create: { key: 能力键前缀 + k, value: String(v) } });
     invalidateSettingsCache();
     清能力缓存();
+    await 载入能力开关();
   };
   const 条 = (p: Awaited<ReturnType<typeof 预>>, k: string) => [...p.打开, ...p.关掉].find((x) => x.键 === `cap:${k}`);
 
@@ -176,11 +189,14 @@ describe("应用", () => {
     if (!现.ok) throw new Error(现.error);
     for (const [k, v] of Object.entries(包开关值)) if (v.协同 !== undefined) expect(现.值[k as keyof typeof 现.值], k).toBe(v.协同);
     invalidateSettingsCache();
+    // 真实入口的判法：新增 key（含白名单里的 prebrief / review-card / personal-export）用 新功能开着（显式 true 才开）；现有 key 用 能力()
     for (const [k, v] of Object.entries(包能力值.协同)) {
-      // 新增 key 预览按「显式 true 才开」算（没设 = 关，不写库），真实入口是否同判看调用方用 新功能开着 还是 能力()；这里对新增 key 按新功能开着核
       const 新增 = 能力来源[k as keyof typeof 能力来源] === "新增";
       expect(新增 ? 新功能开着(k) : 能力(k as never), k).toBe(v);
     }
+    // 协同包把 prebrief 设 false：预览（已是关，不出现在要改的项里）、真实（新功能开着）一致
+    expect(包能力值.协同["prebrief" as never]).toBe(false);
+    expect(新功能开着("prebrief")).toBe(false);
 
     // 单项留痕：org_scope 走 设规则，写的是规则那行 Setting 日志
     const 单 = await prisma.auditLog.findFirst({ where: { entityId: 规则.按组织看客户.key } });

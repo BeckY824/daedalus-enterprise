@@ -60,7 +60,7 @@ import { 入账, 余额, 对账 } from "@/lib/enterprise/credit";
 import { 清授权缓存 } from "@/lib/enterprise/credit-meter";
 import { 生成战前速览, 校验速览, 抹联系方式 } from "@/lib/agent/prebrief";
 import type { 授权, 授权状态 } from "@/lib/license";
-import { 注入授权读取 } from "@/lib/capability";
+import { 注入授权读取, 注入开关读取 } from "@/lib/capability";
 
 const 甲 = "pb_xs_a";
 const 乙 = "pb_xs_b";
@@ -78,6 +78,9 @@ const 好回 = () => ({ 一句话现状: "项目在商机阶段，等对方确�
 const 还原能力授权 = 注入授权读取(() =>
   授权桩.能力跟读 ? ((授权桩.状态 as 授权状态 | undefined) ?? { 状态: "缺失", 原因: "x" }) : { 状态: "有效", 授权: { 版本: 1, 客户: "测试", 席位: null, 到期: null, 点数月额: null, 点数只记账: true, 启用功能: ["*"], 签发时间: "2000-12-01T00:00:00Z" } },
 );
+// 开关源：战前速览是新增 key，显式 true 才开；默认 true，个别用例改成 undefined / false 看关的行为
+let 预开关: boolean | undefined = true;
+const 还原开关 = 注入开关读取((k) => (k === "prebrief" ? 预开关 : undefined));
 beforeAll(async () => {
   process.env.CRM_ENTERPRISE = "1";
   delete process.env.DESKTOP_LOCAL;
@@ -104,6 +107,7 @@ beforeAll(async () => {
 });
 afterAll(async () => {
   还原能力授权();
+  还原开关();
   delete process.env.CRM_ENTERPRISE;
   忘掉企业版范围();
   await raw.$disconnect();
@@ -113,6 +117,7 @@ afterEach(async () => {
   剧本.提示词们.length = 0; 剧本.选项们.length = 0; 剧本.回 = undefined; 剧本.抛 = null; 剧本.token = 0; 剧本.延迟毫秒 = 0;
   清授权缓存();
   授权桩.状态 = undefined;
+  预开关 = true;
   授权桩.能力跟读 = false;
   const r = await 对账();
   expect(r, JSON.stringify(r)).toMatchObject({ 成立: true });
@@ -217,13 +222,15 @@ describe("战前速览", () => {
     expect(await raw.entCreditSettle.count()).toBe(结前);
   });
 
-  it("入口 generatePrebrief 的授权门：没有授权文件 / 功能不含 prebrief 一律拒，不调模型、账本 0 行；含 prebrief 或 * 才放行", async () => {
+  it("入口 generatePrebrief 的授权门：没设开关 / 授权功能不含 prebrief 一律拒，不调模型、账本 0 行；含 prebrief 或 * 才放行", async () => {
     const { generatePrebrief } = await import("@/app/(app)/agent/prebrief-actions");
     授权桩.能力跟读 = true;
     const 冻前 = await raw.entCreditHold.count();
     const 结前 = await raw.entCreditSettle.count();
     剧本.回 = 好回();
-    expect(await generatePrebrief({ customerId: 客户 })).toEqual({ ok: false, error: "该功能暂未开放" }); // 缺失
+    预开关 = undefined;
+    expect(await generatePrebrief({ customerId: 客户 })).toEqual({ ok: false, error: "该功能暂未开放" }); // 缺失（现状）且没设开关
+    预开关 = true;
     授权桩.状态 = { 状态: "有效", 授权: 基({ 启用功能: ["review-card"] }) };
     expect(await generatePrebrief({ customerId: 客户 })).toEqual({ ok: false, error: "该功能暂未开放" });
     expect(剧本.提示词们).toHaveLength(0);
@@ -234,6 +241,23 @@ describe("战前速览", () => {
       授权桩.状态 = { 状态: "有效", 授权: 基({ 启用功能: 功能 }) };
       expect((await generatePrebrief({ customerId: 客户 })).ok).toBe(true);
     }
+  });
+
+  it("开关：没设 = 关、显式 false = 关、显式 true = 开；入口和 lib 都在关时拒，不调模型、账本 0 行", async () => {
+    const { generatePrebrief } = await import("@/app/(app)/agent/prebrief-actions");
+    const 冻前 = await raw.entCreditHold.count();
+    const 结前 = await raw.entCreditSettle.count();
+    剧本.回 = 好回();
+    for (const v of [undefined, false]) {
+      预开关 = v;
+      expect(await generatePrebrief({ customerId: 客户 })).toEqual({ ok: false, error: "该功能暂未开放" });
+      expect(await 生成战前速览({ customerId: 客户 }, 甲, { 授权状态: 计量态() })).toEqual({ ok: false, error: "该功能暂未开放" });
+    }
+    expect(剧本.提示词们).toHaveLength(0);
+    expect(await raw.entCreditHold.count()).toBe(冻前);
+    expect(await raw.entCreditSettle.count()).toBe(结前);
+    预开关 = true;
+    expect((await 生成战前速览({ customerId: 客户 }, 甲, { 授权状态: 非计量态() })).ok).toBe(true);
   });
 
   it("联系人姓名与职位脱敏：姓名整串是号码（含短座机、双号连写）整段抹成（未留姓名），职位带号码脱敏、纯号码整段抹掉", async () => {
@@ -386,6 +410,7 @@ describe("战前速览", () => {
   });
 
   it("lib 直接调：能力 prebrief 关着时被拒，不冻结不结算、账本 0 行，且不调模型（计量授权态也一样）", async () => {
+    预开关 = undefined;
     const 还原 = 注入授权读取(() => ({ 状态: "缺失", 原因: "x" }));
     try {
       const 冻前 = await raw.entCreditHold.count();

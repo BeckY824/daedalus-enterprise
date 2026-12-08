@@ -11,7 +11,7 @@ import { 成员表项目数条件 } from "@/lib/project/pending-claim";
 import { 读组织规则 } from "@/lib/project/org-rules-store";
 import { 读卡点默认, 读卡点角色开关, 原因字典, 卡点权限 } from "@/lib/project/blocker";
 import { 企业版 } from "@/lib/enterprise/switch";
-import { 能力, 能力表 } from "@/lib/capability";
+import { 新功能开着, 能力, 能力表 } from "@/lib/capability";
 import { 飞书登录凭据 } from "@/lib/enterprise/feishu-login";
 import { 能管回收站 } from "@/lib/enterprise/soft-delete";
 import { 能导入导出 } from "@/lib/enterprise/import-perm";
@@ -331,7 +331,7 @@ export default async function SettingsBody() {
       导入记录={能导入 && (!企业版() || 可进)}
       /* 回收站副手（V3.5.1）不是系统管理员、进不了后台设置，回收站这栏照样给；勾了「不管设置」的系统管理员仍跟着「可进」走 */
       回收站={有回收站 && (可进 || !是总管理(me, 权限org))}
-      场景包={可进 && 能力(能力表.场景包)}
+      场景包={可进 && 新功能开着(能力表.场景包)}
       /* 托管版的登录标识是邮箱（控制面账号按邮箱认，找回密码也靠它）；
          自部署版是用户名，既有账号是 admin / zhangsan 这种，不能改 */
       用邮箱登录={multiTenant()}

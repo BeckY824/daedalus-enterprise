@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as fs from "node:fs";
 import * as path from "node:path";
-import { 能力, 能力表, 能力来源, 二阶段前已有, 恒开能力, 底线能力, 能力层级, 轻量预设, 新客户默认关, 注入能力来源, 注入授权读取, 注入开关读取, 授权模式判定, type 授权, type 授权状态 } from "@/lib/capability";
+import { 能力, 新功能开着, 能力表, 能力来源, 二阶段前已有, 恒开能力, 底线能力, 能力层级, 轻量预设, 新客户默认关, 注入能力来源, 注入授权读取, 注入开关读取, 授权模式判定, type 授权, type 授权状态 } from "@/lib/capability";
 
 const 还原: Array<() => void> = [];
 let 旧环境: string | undefined;
@@ -191,7 +191,8 @@ describe("底线三层", () => {
     还原.push(注入开关读取(() => undefined));
     expect(授权模式判定()).toBe("现状");
     for (const k of ["ai-assistant", "ai-research", "coach-recording", "coach-topic", "objection-judge", "prebrief", "review-card"] as const) {
-      expect(能力(k), k).toBe(二阶段前已有.includes(k));
+      // 新增 key（战前速览、复盘卡）在白名单里：现状下没设 = 关（新功能开着），现有 key 没设 = 开
+      expect(二阶段前已有.includes(k) ? 能力(k) : 新功能开着(k), k).toBe(二阶段前已有.includes(k));
     }
     for (const k of 底线) expect(能力(k)).toBe(true);
     const 引用 = (fs.readdirSync("src/lib", { recursive: true }) as string[])
