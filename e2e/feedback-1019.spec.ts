@@ -44,9 +44,9 @@ async function 选(page: Page, 字: string | RegExp) {
 }
 
 async function 套预设(page: Page, 名: string) {
-  await page.goto("/settings");
-  await page.getByRole("tab", { name: "业务配置" }).click();
-  const 面板 = page.getByRole("tabpanel", { name: "业务配置" });
+  // 设置页一组一页：直开 ?tab=business 落到业务配置段（section#business）
+  await page.goto("/settings?tab=business");
+  const 面板 = page.getByRole("main").locator("section#business");
   await 面板.getByRole("button", { name: 名, exact: true }).click();
   await 面板.locator(".biz-preset-todo").getByRole("button", { name: /保\s*存/ }).click();
   await expect(page.getByRole("button", { name: "已保存" })).toBeVisible({ timeout: 15_000 });

@@ -29,9 +29,9 @@ async function 登录(page: Page) {
 }
 
 async function 改客户名词(page: Page, 名词: string) {
-  await page.goto("/settings");
-  await page.getByRole("tab", { name: "业务配置" }).click();
-  const 面板 = page.getByRole("tabpanel", { name: "业务配置" });
+  // 设置页一组一页：直开 ?tab=business 落到业务配置段（section#business）
+  await page.goto("/settings?tab=business");
+  const 面板 = page.getByRole("main").locator("section#business");
   await 面板.getByLabel("客户叫什么").fill(名词);
   await 面板.getByRole("button", { name: /^保\s*存$/ }).click();
   await expect(page.getByRole("button", { name: "已保存" })).toBeVisible({ timeout: 15_000 });
@@ -108,7 +108,7 @@ test("L-013 清除演示数据的确认框：叫「学员」时写学员、列�
   await 登录(page);
   await 改客户名词(page, "学员");
   try {
-    const 面板 = page.getByRole("tabpanel", { name: "业务配置" });
+    const 面板 = page.getByRole("main").locator("section#business");
     const 区 = 面板.locator(".biz-demo");
     await expect(区).toContainText("一套虚构的学员");
     await expect(区).not.toContainText("**");

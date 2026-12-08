@@ -334,19 +334,28 @@ test("申请移交：销售甲把自己的客户转给销售乙，接受前还�
   await expect(转框).toContainText(`要「${种.名字.销售2}」点接受`);
   await 转框.getByRole("button", { name: `转给${种.名字.销售2}` }).click();
   await expect(转框).toBeHidden();
-  await expect(正文.getByText(new RegExp(`移交申请中：.*等「${种.名字.销售2}」确认`))).toBeVisible();
+  // 方案 C（12-07）：页顶只有一条汇总横幅「交接待确认」，点「查看并处理」才展开逐笔明细（chip「移交申请中」+「…等「某某」确认」）
+  await 正文.getByTestId("cu-handover-toggle").click();
+  const 发起明细 = 正文.getByTestId("cu-handover-panel");
+  await expect(发起明细).toContainText("移交申请中");
+  await expect(发起明细).toContainText(new RegExp(`等「${种.名字.销售2}」确认`));
   expect(await 归谁()).toBe(销售1.id);
 
   await page.context().clearCookies();
   await 登录(page, "销售2");
   await page.goto("/customers");
-  const 待确认 = 正文.locator(".ant-alert", { hasText: "等你确认" });
+  // 方案 C：汇总横幅先收着，点「查看并处理」展开明细，接受按钮在明细行里
+  await 正文.getByTestId("cu-handover-toggle").click();
+  const 待确认 = 正文.getByTestId("cu-handover-panel");
   // 接手人确认前看得到接的是谁（客户名；前面的用例可能改过名，只认开头）
-  await expect(待确认).toContainText(new RegExp(`「${种.名字.销售1}」申请把自己名下的 1 位客户：销售甲的客户\\S*移交给你`));
+  await expect(待确认).toContainText(`「${种.名字.销售1}」申请把自己名下的 1 位客户移交给你`);
+  // 客户名单折叠在「1 位客户」后面，点开才平铺
+  await 待确认.locator('[data-testid^="cu-ho-names-"]').click();
+  await expect(待确认).toContainText(/销售甲的客户/);
   await expect(正文.getByRole("row", { name: /销售甲的客户/ })).toHaveCount(0);
   // 11-15 起接受不再弹确认框（原型 cu.handover：确认后转过来什么写在横幅里先看清）；接受完横幅收掉、这位进了自己的列表
   await 待确认.getByRole("button", { name: "接受" }).click();
-  await expect(待确认).toHaveCount(0);
+  await expect(待确认.getByRole("status").filter({ hasText: "已接受" })).toBeVisible();
   await expect(正文.getByRole("row", { name: /销售甲的客户/ })).toBeVisible();
   expect(await 归谁()).toBe(销售2.id);
   expect((await db.project.findFirstOrThrow({ where: { name: "线索乙" } })).ownerId).toBe(销售2.id);

@@ -32,9 +32,9 @@ async function 登录(page: Page) {
 }
 
 async function 填阶段名(page: Page, 名: Record<string, string>) {
-  await page.goto("/settings");
-  await page.getByRole("tab", { name: "业务配置" }).click();
-  const 面板 = page.getByRole("tabpanel", { name: "业务配置" });
+  // 设置页一组一页：直开 ?tab=business 落到业务配置段（section#business）
+  await page.goto("/settings?tab=business");
+  const 面板 = page.getByRole("main").locator("section#business");
   const 区 = 面板.getByTestId("stage-labels");
   await expect(区).toBeVisible();
   for (const [i, v] of Object.keys(新名).entries()) await 区.getByLabel(`第 ${i + 1} 步 · ${v}`, { exact: true }).fill(名[v] ?? "");
