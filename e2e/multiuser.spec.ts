@@ -292,10 +292,17 @@ test.describe("E 组：同账号多设备与在线停用", () => {
     await expect(丙.page).toHaveURL(/\/customers/);
 
     // 管理员停用丙，并把名下数据转交
-    await 管理.page.goto("/settings");
-    const 丙行 = 管理.page.getByRole("row", { name: /李四/ });
-    await 丙行.getByRole("button").nth(1).click();
-    const 确认 = 管理.page.getByRole("dialog");
+    await 管理.page.goto("/settings?tab=members");
+    if (企业版) {
+      // 12-07 起企业版成员段是「一张成员表 + 右侧抽屉」：行上不再有停用键，点姓名开抽屉，停用在抽屉脚
+      await 管理.page.getByRole("button", { name: "打开 李四 的详情", exact: true }).click();
+      await 管理.page.getByTestId("member-drawer").getByRole("button", { name: "停用", exact: true }).click();
+    } else {
+      const 丙行 = 管理.page.getByRole("row", { name: /李四/ });
+      await 丙行.getByRole("button").nth(1).click();
+    }
+    // 企业版抽屉本身也是 dialog，按「停用成员「…」」这个名字认确认框
+    const 确认 = 管理.page.getByRole("dialog", { name: /^停用成员/ });
     await expect(确认).toContainText("停用成员");
     if (await 确认.getByRole("combobox").count()) {
       // 接手人默认空、必须选（11-03 C4-3）：停用改成后果框（P-界面-40），没选就点确认，框不关、原因就地写「先选接手人」

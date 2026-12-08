@@ -49,6 +49,8 @@ async function open(是老板: boolean, width = 1366, 开票 = false) {
 const 开抽屉 = async (page: Page, name: string) => {
   await page.locator(".member-table tr.ant-table-row", { hasText: name }).locator("td").nth(2).click();
   await page.getByTestId("member-drawer").waitFor();
+  // 抽屉是从右侧滑入的：等滑完（外壳不再有位移）再量，否则负载高时量到滑动中途的位置（CI 量过 1762 > 1366）
+  await expect.poll(() => page.locator(".ant-drawer-content-wrapper").last().evaluate((e) => new DOMMatrix(getComputedStyle(e).transform).m41), { timeout: 10_000 }).toBe(0);
 };
 const 保存 = (page: Page) => page.locator('[data-set-id="member.drawer.save"]');
 const 设成员调用 = async (page: Page) => (await 调用们(page)).filter(([n]) => n === "设成员");

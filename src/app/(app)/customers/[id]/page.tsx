@@ -21,6 +21,8 @@ import { 读项目区, 客户页项目列表 } from "./project-zone";
 import { 历史变更摘要, 客户页可看项目 } from "./history-data";
 import { 是市场创建全看客户 } from "@/lib/enterprise/market-view-db";
 import HistoryChanges from "./HistoryChanges";
+import DupeTrailCard from "./DupeTrailCard";
+import { 查重留痕卡开着, 能看留痕卡, 读留痕卡 } from "@/lib/enterprise/dupe-trail";
 import MergedIntoLine from "../../projects/[id]/MergedIntoLine";
 import { 客户页项目地址 } from "@/lib/project/customer-detail-href";
 import MergeHost from "./MergeHost";
@@ -310,6 +312,8 @@ export default async function CustomerDetailPage({
     customer.plans = earliestScheduled(滤同事项目计划(候选, 可见项目, me.id).留下, (p) => scheduleOrder(p.plannedAt, p.plannedOn), 1);
   }
   const 我是系统管理员 = 企 && 是系统管理员(me, 组织);
+  // 「查重留痕」只读卡（二阶段 4.4）：开关默认关，关着 / 没权限 0 查询；开着且有权才读台账两句（总数 + 近 20 条）
+  const 留痕卡 = 企 && 查重留痕卡开着() && 能看留痕卡(me, 组织, customer) ? await 读留痕卡(customer.id) : null;
   const 标过的计划 = 企 ? 标计划归属(customer.plans, me.id, 我是系统管理员, 归属人们)[0] : null;
   const 标过的待办计划 = 待办计划 ? (企 ? 标计划归属(待办计划, me.id, 我是系统管理员, 归属人们) : 待办计划.map((p) => ({ ...p, 他人: false, 可操作: true, 标签: null }))) : undefined;
   // 号码类的几种（手机、座机、WhatsApp、传真）和电话一样过脱敏器；微信、邮箱、旺旺：藏的角色照旧，公海里只留前 2 位（联系方式脱敏）
@@ -376,6 +380,7 @@ export default async function CustomerDetailPage({
       疑似重复数={疑似重复.数}
       疑似重复只公海={疑似重复.只公海}
       历史变更={历史摘要 ? <HistoryChanges customerId={customer.id} 摘要={历史摘要} 当前项目={项目区?.当前?.p.id ?? null} 客户名={[公海名打码(customer.name.trim() || customer.shortName || "", 在公海), 客户编号文字(customer.customerNo)].filter(Boolean).join(" · ")} /> : null}
+      查重留痕={留痕卡 ? <DupeTrailCard 数据={留痕卡} /> : null}
       sourceLead={sourceLead}
       users={users}
       channels={channels}

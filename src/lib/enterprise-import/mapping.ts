@@ -647,10 +647,10 @@ export async function 猜映射(p: 猜映射参数): Promise<猜映射结果> {
       提醒.push(`${实体名[t.实体]}表没认出「所属客户」列，挂不到客户下面，请在映射里指一列`);
     }
   }
-  // 认人四列都没对上：只提醒。没有原系统 ID 时稳定 ID 按全称（再加电话）算，同名再导不会另建；不在写一批里拦，同步批也不拦
+  // 认人三列（电话、WhatsApp、原系统 ID）都没对上：只提醒。没有原系统 ID 时稳定 ID 按全称（再加电话）算，同名再导不会另建；不在写一批里拦，同步批也不拦
   const 客户列 = new Set(Object.values(m.列.customer ?? {}));
-  if (p.表.some((t) => t.实体 === "customer") && !["phone", "whatsapp", "email", "id"].some((f) => 客户列.has(f))) {
-    提醒.push("客户表没有电话、WhatsApp、邮箱、原系统 ID 这几列：这批按「全称」认同一家，全称改了会当成新客户");
+  if (p.表.some((t) => t.实体 === "customer") && !["phone", "whatsapp", "id"].some((f) => 客户列.has(f))) {
+    提醒.push("客户表没有电话、WhatsApp、原系统 ID 这几列：这批按「全称」认同一家，全称改了会当成新客户");
   }
   return { 映射: m, 提醒 };
 }
