@@ -2088,7 +2088,10 @@ export async function 批入组申请(me: 谁, memberId: string, 同意: boolean
     if (!能改组员(me, m.project, org)) return { ok: false as const, error: "只有项目负责人能批入组申请" };
     if (m.project.pooledAt) return { ok: false as const, error: "项目在公海里，先领取再处理申请" };
     // P-教练-28：申请人批的时候还得是教练（申请后被改成别的角色，这条申请作废）。拒绝照常删，不走这一判
-    if (同意 && !(是教练({ id: m.userId, role: "SALES" }, org) || 是兼教练({ id: m.userId, role: "SALES" }, org))) {
+    // 申请人的身份与申请入组判身份同一入参写法：{ id, role: 账号角色 }
+    const 申请人账号 = 同意 ? await 看全部(() => tx.user.findUnique({ where: { id: m.userId }, select: { role: true } })) : null;
+    const 申请人: 谁 = { id: m.userId, role: 申请人账号?.role ?? "" };
+    if (同意 && !(是教练(申请人, org) || 是兼教练(申请人, org))) {
       await 看全部(() => tx.projectMember.delete({ where: { id: m.id } }));
       return { ok: false as const, error: "对方已经不是销售教练，这条申请作废了；需要的话请直接邀请他" };
     }
