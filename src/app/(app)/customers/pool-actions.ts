@@ -270,7 +270,7 @@ async function 放进公海核心(me: Awaited<ReturnType<typeof requireUser>>, i
   // E-612：单人单日放回公海超 20 条，第 21 条起挂待直属上级审批（占额度、挂起和放回同一笔事务；挂起的线索仍在他名下、什么都没动）
   let 拆: Extract<拆分结果, { ok: true }> | null = null;
   let 额错: string | null = null;
-  const 额度上限 = 企业版() && !跳过限额 ? await 每日上限() : 0; // 事务里不再另走连接读设置
+  const 额度上限 = !跳过限额 ? await 每日上限() : 0; // 事务里不再另走连接读设置（非企业版时 占额度们 自己放行，不看这个数）
   const 公海项目 = 企业版()
     ? await 查完再写(async (tx) => {
         拆 = null;

@@ -1133,7 +1133,7 @@ export async function 放回公海(me: 谁, projectId: string, 原因?: unknown,
   const org = await 权限组织();
   // M-公海-15（11-05 用户）：手动退回先查联系方式；建项目向导「公海捞取」（分配放行）不是退回，不查
   const 号码表 = 企业版() && !选项?.分配放行 ? await 退回号码种类表() : null;
-  const 额度上限 = 企业版() && !选项?.分配放行 && !选项?.跳过限额 ? await 每日上限() : 0; // 事务里不再另走连接读设置
+  const 额度上限 = !选项?.分配放行 && !选项?.跳过限额 ? await 每日上限() : 0; // 事务里不再另走连接读设置（非企业版时 占额度们 自己放行，不看这个数）
   let 客户也进了: string | null = null;
   let 挂起: { 审批人: string[]; 行id: string } | null = null;
   const r: 结果 | { ok: true; 待审批: true; 审批人: string[] } = await 查完再写(async (tx) => {
