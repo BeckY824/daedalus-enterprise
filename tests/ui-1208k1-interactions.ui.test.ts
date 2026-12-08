@@ -28,7 +28,7 @@ beforeAll(async () => {
     import ChannelDrawer from '@/app/(app)/channels/ChannelDrawer';
     import NoticeBell from '@/components/NoticeBell';
     const 统={关联线索:3,有效线索:3,已判定:3,关联商机:1,关联订单:0,关联项目:3,累计成交:[],当前投入:[],产出比:null,产出比说明:'还没录投入',累计运营天数:3,线索转商机:{分子:1,分母:3,比例:1/3},商机转订单:{分子:0,分母:0,比例:null}};
-    const 行={id:'c1',name:'渠道一',phone:null,remark:null,active:true,attr:'公域引流',platform:'渠道一',mainId:null,strategies:[],endDate:null,createdAt:'2026-10-01T00:00:00.000Z',updatedAt:'2026-10-01T00:00:00.000Z',createdByName:'QA',channelOwnerId:'me',channelOwnerName:'小王',统计:统,客户数:0,投入数:0,项目数:0};
+    const 行={id:'c1',name:'渠道一',phone:null,remark:null,active:true,attr:'公域引流',platform:'渠道一',mainId:null,strategies:[],endDate:null,createdAt:'2000-10-01T00:00:00.000Z',updatedAt:'2000-10-01T00:00:00.000Z',createdByName:'QA',channelOwnerId:'me',channelOwnerName:'小王',统计:统,客户数:0,投入数:0,项目数:0};
     const 壳=(x)=>createRoot(document.getElementById('root')).render(<ConfigProvider locale={zhCN}><App><BusinessProvider value={{...DEFAULT_BUSINESS,projectMode:true}}><我Provider value={{id:'me',name:'小王'}}>{x}</我Provider></BusinessProvider></App></ConfigProvider>);
     window.__画=(k)=>{
       if(k==='drawer') 壳(<ChannelDrawer row={行} 不问归属={true} 先录 onClose={()=>{window.__关了=true}} />);

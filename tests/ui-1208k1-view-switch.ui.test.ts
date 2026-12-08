@@ -40,7 +40,7 @@ beforeAll(async () => {
     const 长='某某超长贸易进出口有限公司'.repeat(6);
     // 两位同名的销售（L-新6）：部门不同；还有一位超长名字的同事
     const users=[{id:'me',name:'小王',email:'s1',部门:'内贸一部'},{id:'u2',name:'张伟',email:'s2',部门:'内贸销售一部'},{id:'u3',name:'张伟',email:'s3',部门:'外贸销售二部'},{id:'u4',name:'一个名字特别特别长的同事'.repeat(2),email:'s4',部门:null}];
-    const 行=(id,owner)=>({id,name:长+id,phone:'+86 138 0000 0000 转 8888',school:长,grade:null,major:null,followStatus:'待跟进',decisionStatus:'了解中',custStatus:'潜在',salesOwnerId:owner,salesOwnerName:users.find(u=>u.id===owner).name,createdAt:'2026-10-01T00:00:00.000Z',updatedAt:'2026-10-01T00:00:00.000Z',lastFollowAt:'2026-11-01T00:00:00.000Z',signedAmount:0,referrerCustomerId:null,referrerName:null,channelId:null,channelName:null,expectedSignAt:null,remark:null,addrCountry:'阿拉伯联合酋长国',extra:{level:'A'},customerNo:12345678});
+    const 行=(id,owner)=>({id,name:长+id,phone:'+86 138 0000 0000 转 8888',school:长,grade:null,major:null,followStatus:'待跟进',decisionStatus:'了解中',custStatus:'潜在',salesOwnerId:owner,salesOwnerName:users.find(u=>u.id===owner).name,createdAt:'2000-10-01T00:00:00.000Z',updatedAt:'2000-10-01T00:00:00.000Z',lastFollowAt:'2000-11-01T00:00:00.000Z',signedAmount:0,referrerCustomerId:null,referrerName:null,channelId:null,channelName:null,expectedSignAt:null,remark:null,addrCountry:'阿拉伯联合酋长国',extra:{level:'A'},customerNo:12345678});
     const rows=Array.from({length:20},(_,i)=>行('c'+i,['me','u2','u3','u4'][i%4]));
     const 释义={潜在:'有过接触、还没有明确需求的客户；先建立联系、了解对方的业务和采购节奏，等待需求出现',意向:'对方有明确需求并愿意继续沟通，正在比较方案和报价，需要持续推进',成交:'已经签约或下单的客户',交付:'正在交付中的客户'};
     window.__render=(o={})=>{const 管=o.管!==false;const 范围={值:o.范围||(管?'visible':'mine'),默认:管?'visible':'mine',选项:管?['mine','joined','visible']:['mine','joined']};
