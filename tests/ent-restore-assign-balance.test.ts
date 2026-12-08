@@ -121,7 +121,7 @@ describe("恢复后的分配计入本月已分（E-666 七）", () => {
     expect(await prisma.entLeadAssign.count({ where: { toUserId: 外二.id } })).toBe(0);
   });
 
-  it("#593：公海页分配恢复过的客户，分配行 projectId 写最近进公海的那条；一条都没有就留空", async () => {
+  it("#593：公海页分配恢复过的客户，分配行 projectId 写最近进公海的那条；一条都没有（项目模式开着）就写出公海时补的潜客培育", async () => {
     const 单 = await 公海客户(true);
     expect(await 以(系统管理员, () => 分配公海([单.c.id], 外一.id))).toMatchObject({ ok: true, updated: 1 });
     const 单行 = await prisma.entLeadAssign.findMany({ where: { toUserId: 外一.id, counted: true, leadId: "" } });
@@ -140,8 +140,11 @@ describe("恢复后的分配计入本月已分（E-666 七）", () => {
     const 零 = await 公海客户(true);
     await prisma.project.delete({ where: { id: 零.p.id } });
     expect(await 以(系统管理员, () => 分配公海([零.c.id], 外二.id))).toMatchObject({ ok: true, updated: 1 });
-    const 零行 = await prisma.entLeadAssign.findMany({ where: { toUserId: 外二.id, counted: true, projectId: null } });
-    expect(零行.map((x) => x.projectId)).toEqual([null]);
+    // 项目模式开着：零项目客户出公海补一个潜客培育（M-公海-14），分配行补上这个项目号（cfba727d0「公海分配恢复客户时补上项目号」）；只有没补培育时才留空
+    const 补的 = await prisma.project.findMany({ where: { customerId: 零.c.id }, select: { id: true } });
+    expect(补的).toHaveLength(1);
+    const 零行 = await prisma.entLeadAssign.findMany({ where: { toUserId: 外二.id, counted: true, projectId: 补的[0].id } });
+    expect(零行).toHaveLength(1);
   });
 
   it("公海页分配项目（分配公海项目）：恢复过的客户整包出公海，记 counted=true 一行；没恢复过不计", async () => {
