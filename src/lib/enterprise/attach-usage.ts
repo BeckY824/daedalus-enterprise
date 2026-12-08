@@ -2,12 +2,11 @@
  * 附件占比（二阶段 5.2，总控 12-08 定按 C 方案）：设置 → 附件占比，只读统计页，只给系统管理员。
  * 按部门 / 人 / 文件类型汇总附件的体积和件数。附件表没有来源字段、授权文件没有额度字段，
  * 所以「无感 vs 手工占比」和「存储额度预警」本单不做，页面不显示（留口子，待补）。
- * 门：新功能开着("attach-usage")（显式 true 才开）→ 企业版 → 系统管理员；只读查询，不写库；没有任何入参，权限挡先于一切。
+ * 门：新功能开着("attach-usage")（显式 true 才开）→ 企业版（权限组织() 判空）→ 系统管理员；只读查询，不写库；没有任何入参，权限挡先于一切。
  */
 import type { PrismaClient } from "@/generated/prisma";
 import { 新功能开着 } from "@/lib/capability";
 import { 分段查 } from "@/lib/sql-chunk";
-import { 企业版 } from "./switch";
 import { 权限组织 } from "./org";
 import { 是系统管理员 } from "./permissions";
 import type { 组织 } from "./org-core";
@@ -79,15 +78,15 @@ type 库 = Pick<PrismaClient, "$queryRawUnsafe" | "user">;
 
 /** 设置页入口（SettingsBody）和动作共用的一处条件 */
 export async function 能看附件占比(me: { id: string; role?: string | null }, org?: 组织 | null): Promise<boolean> {
-  if (!企业版()) return false;
   if (!新功能开着(附件占比键)) return false;
-  return 是系统管理员(me, org === undefined ? await 权限组织() : org);
+  const o = org === undefined ? await 权限组织() : org; // 非企业版 = null
+  return !!o && 是系统管理员(me, o);
 }
 
 export async function 读附件占比(db: 库, me: { id: string; role?: string | null }): Promise<结果> {
-  if (!企业版()) return { ok: false, error: "只有企业版有附件占比" };
   if (!新功能开着(附件占比键)) return { ok: false, error: 附件占比没开 };
-  const org = await 权限组织();
+  const org = await 权限组织(); // 非企业版 = null
+  if (!org) return { ok: false, error: "只有企业版有附件占比" };
   if (!是系统管理员(me, org)) return { ok: false, error: 只有系统管理员能看附件占比 };
   // 含已删记录上的附件（附件表按行统计，不看挂在哪）。SUM / COUNT 在 SQLite 是 64 位，Prisma 回 bigint，逐组转 Number，单组超 2^31 不溢出
   const 组 = await db.$queryRawUnsafe<{ userId: string | null; mime: string; n: number | bigint; s: number | bigint | null }[]>(
@@ -98,7 +97,7 @@ export async function 读附件占比(db: 库, me: { id: string; role?: string |
   const 人们 = ids.length ? await 分段查(ids, (段) => db.user.findMany({ where: { id: { in: 段 } }, select: { id: true, name: true } })) : [];
   const 人名 = new Map(人们.map((u) => [u.id, u.name]));
   const 人部门 = new Map<string, string>();
-  if (org) for (const id of ids) {
+  for (const id of ids) {
     const d = org.成员.get(id)?.deptId;
     const 名 = d ? org.部门.get(d)?.name : null;
     if (名) 人部门.set(id, 名);
