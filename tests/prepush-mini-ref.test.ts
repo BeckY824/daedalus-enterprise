@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 const Z = "0".repeat(40);
-const S = "a".repeat(40);
+let S = "a".repeat(40); // beforeAll 里换成临时仓库里真实提交的 SHA（认回执要算改动文件）
 let 仓: string;
 let 记录: string;
 let 空回执目录: string;
@@ -16,13 +16,17 @@ function 写回执(名: string, 内容: string[], 目录 = 空回执目录) {
 }
 const 全绿 = (sha: string, 片 = 2) => [`SHA=${sha}`, `片数=${片}`, "tsc rc=0", "静态 rc=0", ...Array.from({ length: 片 }, (_, i) => `片${i + 1} rc=0`), "总秒数=12", "日志=/x/mini.log"];
 
-function 跑(stdin: string, 回执目录 = 空回执目录) {
+function 新回执目录() {
+  return mkdtempSync(join(tmpdir(), "prepush-receipts-"));
+}
+
+function 跑(stdin: string, 回执目录 = 空回执目录, 额外环境: Record<string, string> = {}) {
   writeFileSync(记录, "");
   const r = spawnSync("sh", ["hooks/pre-push", "ent", "git@example.invalid:x.git"], {
     cwd: 仓,
     input: stdin,
     encoding: "utf8",
-    env: { ...process.env, PATH: `${join(仓, "bin")}:${process.env.PATH}`, BUSY_CHECK_SKIP: "1", NPX_LOG: 记录, MINI_RECEIPT_DIR: 回执目录 },
+    env: { ...process.env, PATH: `${join(仓, "bin")}:${process.env.PATH}`, BUSY_CHECK_SKIP: "1", NPX_LOG: 记录, MINI_RECEIPT_DIR: 回执目录, ...额外环境 },
   });
   return { ...r, 调用: readFileSync(记录, "utf8") };
 }
@@ -41,6 +45,14 @@ beforeAll(() => {
   chmodSync(join(仓, "bin/npx"), 0o755);
   const g = (...a: string[]) => spawnSync("git", a, { cwd: 仓, encoding: "utf8" });
   g("init", "-q");
+  const c = (...a: string[]) => g("-c", "user.name=t", "-c", "user.email=t@example.invalid", ...a);
+  c("add", "-A");
+  c("commit", "-q", "-m", "base");
+  g("update-ref", "refs/remotes/ent/main", "HEAD");
+  writeFileSync(join(仓, "tests/new.test.ts"), "// x\n");
+  c("add", "-A");
+  c("commit", "-q", "-m", "feat");
+  S = g("rev-parse", "HEAD").stdout.trim();
 });
 
 describe("pre-push 分流测试引用", () => {
@@ -69,11 +81,38 @@ describe("pre-push 分流测试引用", () => {
     写回执(S, 全绿(S));
     const r = 跑(`refs/heads/x ${S} refs/heads/x ${Z}\n`);
     expect(r.status).toBe(0);
-    expect(r.stdout).toContain("认 mini 回执 aaaaaaaa");
+    expect(r.stdout).toContain(`认 mini 回执 ${S.slice(0, 8)}`);
     expect(r.调用).toContain("tsc --noEmit");
     expect(r.调用).toContain("tests/g.test.ts");
-    expect(r.调用).not.toContain("eslint");
+    expect(r.调用).toContain("eslint --no-warn-ignored -- tests/new.test.ts");
+    expect(r.调用).not.toContain("eslint .");
     expect(r.调用).not.toContain("vitest run --reporter=dot");
+  });
+  it("推 refs/heads/main：有全绿回执也走全套", () => {
+    const 目录 = 新回执目录();
+    写回执(S, 全绿(S), 目录);
+    const r = 跑(`refs/heads/x ${S} refs/heads/main ${Z}\n`, 目录);
+    expect(r.stdout).toContain("预推送：全套");
+    expect(r.stdout).not.toContain("认 mini 回执");
+    expect(r.调用).toContain("eslint");
+  });
+  it("PREPUSH_FULL=1：有全绿回执也不认，走全套", () => {
+    const 目录 = 新回执目录();
+    写回执(S, 全绿(S), 目录);
+    const r = 跑(`refs/heads/x ${S} refs/heads/x ${Z}\n`, 目录, { PREPUSH_FULL: "1" });
+    expect(r.stdout).toContain("预推送：全套");
+    expect(r.stdout).not.toContain("认 mini 回执");
+  });
+  it("MINI_RECEIPT_DIR 指向不存在的路径：退回原逻辑", () => {
+    const r = 跑(`refs/heads/x ${S} refs/heads/x ${Z}\n`, join(tmpdir(), "prepush-no-such-dir-xyz"));
+    expect(r.stdout).not.toContain("认 mini 回执");
+    expect(r.调用).toContain("tsc --noEmit");
+  });
+  it("回执里 tsc rc=1：退回原逻辑", () => {
+    const 目录 = 新回执目录();
+    写回执(S, ["SHA=" + S, "片数=2", "tsc rc=1", "静态 rc=0", "片1 rc=0", "片2 rc=0"], 目录);
+    const r = 跑(`refs/heads/x ${S} refs/heads/x ${Z}\n`, 目录);
+    expect(r.stdout).not.toContain("认 mini 回执");
   });
   it("回执有红片：走全套", () => {
     const B = "b".repeat(40);

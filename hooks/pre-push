@@ -99,14 +99,38 @@ receipt_ok() {
   return 0
 }
 RECEIPT_SHAS=$(awk -v z="$ZERO" '$2 != z { print $2 }' "$INFILE" | sort -u)
-if [ -n "$RECEIPT_SHAS" ]; then
+# 推 main / 标签 / int/* 不认回执（走原全套）；PREPUSH_FULL=1 也不认
+if awk -v z="$ZERO" '$2 != z && $3 ~ /^refs\/(heads\/main$|tags\/|heads\/int\/)/ { hit=1 } END { exit hit ? 0 : 1 }' "$INFILE"; then
+  RECEIPT_SHAS=
+fi
+if [ -z "$FULL" ] && [ -n "$RECEIPT_SHAS" ]; then
   ALL_OK=1
   for sha in $RECEIPT_SHAS; do receipt_ok "$sha" || { ALL_OK=; break; }; done
   if [ -n "$ALL_OK" ]; then
     echo "▶ 预推送：认 mini 回执 $(printf '%s\n' "$RECEIPT_SHAS" | cut -c1-8 | tr '\n' ' ')，本机只跑快检"
     fast_checks
-    echo "✅ 预推送快检通过（认 mini 回执）"
-    exit 0
+    # eslint 不在回执里：对改动文件补跑（写法同功能分支档）。读不出基线就不认回执，往下走原逻辑
+    RC_REMOTE=origin
+    git show-ref -q --verify "refs/remotes/$1/main" 2>/dev/null && RC_REMOTE=$1
+    git fetch -q "$RC_REMOTE" main 2>/dev/null || true
+    RC_CHANGED=$(mktemp); RC_OK=1
+    for sha in $RECEIPT_SHAS; do
+      rb=$(git merge-base "refs/remotes/$RC_REMOTE/main" "$sha" 2>/dev/null) || { RC_OK=; break; }
+      git -c core.quotePath=false diff --name-only --diff-filter=d "$rb" "$sha" >> "$RC_CHANGED"
+    done
+    if [ -n "$RC_OK" ]; then
+      sort -u -o "$RC_CHANGED" "$RC_CHANGED"
+      LINT_FILES=$(grep -E '\.(ts|tsx|js|jsx|mjs|cjs)$' "$RC_CHANGED" || true)
+      if [ -n "$LINT_FILES" ]; then
+        step "代码检查（$(printf '%s\n' "$LINT_FILES" | wc -l | tr -d ' ') 个改过的文件）" \
+          sh -c 'printf "%s\n" "$1" | tr "\n" "\0" | xargs -0 npx eslint --no-warn-ignored --' _ "$LINT_FILES"
+      fi
+      rm -f "$RC_CHANGED"
+      echo "✅ 预推送快检通过（认 mini 回执）"
+      exit 0
+    fi
+    rm -f "$RC_CHANGED"
+    echo "  ! 读不出基线，不认回执，走原逻辑"
   fi
 fi
 
