@@ -142,7 +142,7 @@ export async function 数转走的项目(ids: string[], 新: string, 除了: str
     const 切 = 同事们.slice(0, 预览列几个);
     const 人 = new Map((await 分段查([...new Set(切.map((p) => p.ownerId))], (段) => prisma.user.findMany({ where: { id: { in: 段 } }, select: { id: true, name: true } }))).map((u) => [u.id, u.name]));
     const 在公海 = new Set(换人的.filter((c) => c.pool).map((c) => c.id));
-    return { ...预, 同事: { 项目数: 同事数, 名单: 切.map((p) => ({ 项目: 公海名打码(p.name, 在公海.has(p.customerId)), 负责人: 人.get(p.ownerId) ?? "（已删除的成员）" })) } };
+    return { ...预, 同事: { 项目数: 同事数, 名单: 切.map((p) => ({ 项目: 公海名打码(p.name, 在公海.has(p.customerId)), 负责人: 人.get(p.ownerId) ?? "—" })) } };
   });
 }
 

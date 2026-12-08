@@ -3,7 +3,7 @@
  * 单独一个小文件：弹窗（HistoryChanges）也用，不把整个项目区拖进去。纯文字，不画链接、金额、联系人
  */
 /** 客户负责人看的同事项目一行（E-1016）：只看，没有链接、金额、联系人；时间已按「MM-DD」写好 */
-export type 同事项目行 = { id: string; 名: string; 节点: string; 负责人: string; 时间: string; 在推: boolean };
+export type 同事项目行 = { 名: string; 节点: string; 负责人: string; 时间: string; 在推: boolean };
 
 /** E-1016：同事项目一行行（项目名、到哪一步、负责人、最近推进、在推 / 已结束），纯文字不带链接，每格一行省略号 */
 export function 同事项目区({ 们, 共 }: { 们?: 同事项目行[]; 共?: number }) {
@@ -11,8 +11,8 @@ export function 同事项目区({ 们, 共 }: { 们?: 同事项目行[]; 共?: n
   return (
     <div className="cd-cpj" data-testid="project-zone-colleague-list" role="list" aria-label="同事的项目，只看">
       <div className="cd-cpj-h">同事的项目 · 只看</div>
-      {们.map((p) => (
-        <div key={p.id} role="listitem" className="cd-cpj-r" data-testid="project-zone-colleague-row">
+      {们.map((p, i) => (
+        <div key={i} role="listitem" className="cd-cpj-r" data-testid="project-zone-colleague-row">
           <span className="cd-cpj-n" title={p.名}>{p.名}</span>
           <span className="cd-cpj-s" title={`到哪一步：${p.节点}`}>{p.节点 || "—"}</span>
           <span className="cd-cpj-o" title={`负责人 ${p.负责人}`}>{p.负责人}</span>

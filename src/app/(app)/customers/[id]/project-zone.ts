@@ -56,7 +56,7 @@ export async function 能看的项目(me: SessionUser, ids: readonly string[]): 
 }
 
 /**
- * 看不到的同事在推项目个数（P-看-12：只给个数）：这位客户名下、在推（没结束、不在公海）、没删的，去掉我看得到的那几个。
+ * 看不到的同事在推项目个数（P-看-12）：这位客户名下、在推（没结束、不在公海）、没删的，去掉我看得到的那几个。
  * 项目区的锁数、「历史变更」弹窗项目块底下那句「还有 N 个同事在推的项目你看不到」都用这一个，两处数一样。
  * 仅记录用的（X-147，还停在潜客培育）不算在推，不数
  */
@@ -72,7 +72,7 @@ export const 同事项目区列几个 = 20;
 
 /**
  * E-1016（Even 12-08 选 A）：客户负责人本人看这位客户名下他看不到的同事项目，一行一个——项目名、到哪一步（当前节点显示名，有结局写结局）、
- * 负责人、最近推进时间（项目最近一次有动静，同页签排序用的 updatedAt）、在推 / 已结束。纯文字，不给项目链接、不给金额 / 联系人 / 沟通。
+ * 负责人、最近推进时间（最近一次换节点的时间，没换过用建项目时间；改项目名等别的写入不算）、在推 / 已结束。纯文字，不给项目链接、不给金额 / 联系人 / 沟通。
  * 只给客户负责人本人：调用方（页面）判「我是这位客户的负责人、客户不在公海」才传 true；这里再不做第二套判断，别的角色不调。
  * 不含：公海里的（没有负责人）、删了的、仅记录用的（X-147，还停在潜客培育，和锁数同口径）；已结束的算「已结束」。
  * 今 = 注入的时钟（测试固定），时间写「MM-DD」（今年）/「YYYY-MM-DD」（别的年），同页上其它短时刻的写法
@@ -81,11 +81,17 @@ export async function 客户负责人看的同事项目(customerId: string, 可�
   const 可看 = new Set(可看ids);
   const 行 = (await 看全部(() => prisma.project.findMany({
     where: { customerId, deletedAt: null, pooledAt: null, NOT: 仅记录用的 },
-    orderBy: { updatedAt: "desc" },
-    select: { id: true, name: true, phase: true, node: true, result: true, ownerId: true, updatedAt: true, createdAt: true },
+    select: { id: true, name: true, phase: true, node: true, result: true, ownerId: true, createdAt: true },
   }))).filter((p) => !可看.has(p.id));
   if (!行.length) return { 行们: [], 共: 0 };
-  const 切 = 行.slice(0, 同事项目区列几个);
+  // 最近推进 = 最近一次换节点（projectNodeLog kind=node 的 at），没有换过用建项目的时间，口径同 tri-state-db.ts 的「推进」（不用 updatedAt：改个项目名也会刷）。
+  // 排序：先把全部同事项目查出的基本列取回，再对全部（量小，一位客户名下的项目）取最近换节点时间，在内存里按「最近推进」倒序后截前 20；这样排序和显示的时间同一把尺
+  const 全部推进 = new Map<string, Date>();
+  for (const g of await 分段查(行.map((p) => p.id), (段) => 看全部(() => prisma.projectNodeLog.groupBy({ by: ["projectId"], where: { projectId: { in: 段 }, kind: "node" }, _max: { at: true } })))) {
+    if (g._max.at) 全部推进.set(g.projectId, g._max.at);
+  }
+  const 推进 = (p: { id: string; createdAt: Date }) => 全部推进.get(p.id) ?? p.createdAt;
+  const 切 = [...行].sort((a, b) => 推进(b).getTime() - 推进(a).getTime()).slice(0, 同事项目区列几个);
   const [人们, 后售们] = await Promise.all([
     分段查([...new Set(切.map((p) => p.ownerId).filter(Boolean))], (段) => 看全部(() => prisma.user.findMany({ where: { id: { in: 段 } }, select: { id: true, name: true } }))),
     后售项目们(切.map((p) => ({ ...p, customerId }))),
@@ -94,11 +100,10 @@ export async function 客户负责人看的同事项目(customerId: string, 可�
   return {
     共: 行.length,
     行们: 切.map((p) => ({
-      id: p.id,
       名: p.name.trim() || "—",
       节点: 节点字({ node: 显示节点名(p.node, 后售们.has(p.id), 企业版字典), result: p.result }),
       负责人: 名.get(p.ownerId)?.trim() || "—",
-      时间: (短时刻(p.updatedAt, 今) ?? "—").split(" ")[0],
+      时间: (短时刻(推进(p), 今) ?? "—").split(" ")[0],
       在推: p.result === null,
     })),
   };

@@ -54,7 +54,8 @@ const 区 = async (u: 人, c: string): Promise<项目区数据 | null> => {
 
 let 甲: 人, 乙: 人, 丁: 人, 上级: 人, 销管: 人, 总管: 人, 管理员: 人;
 let 客户: string, 我的: string, 同事在推: string, 同事结束: string, 公海项目: string;
-const 基准 = new Date();
+// 固定注入的时钟（不取系统时间、不写年份字面量）：从一个固定毫秒数起算
+const 基准 = new Date(1_000_000_000_000 + 400 * 86_400_000 * 20);
 beforeEach(async () => {
   vi.stubEnv("CRM_ENTERPRISE", "1");
   await resetDb();
@@ -68,7 +69,7 @@ beforeEach(async () => {
   乙 = await 造人("yi", "sales");
   丁 = await 造人("ding", "channel_ops");
   客户 = (await prisma.customer.create({ data: { name: "合并客户", phone: "13900000011", salesOwnerId: 甲.id } })).id;
-  const 建 = (name: string, ownerId: string, x: object = {}) => prisma.project.create({ data: { name, customerId: 客户, ownerId, creatorId: ownerId, phase: "商机", node: "需求确认", updatedAt: 基准, ...x } }).then((p) => p.id);
+  const 建 = (name: string, ownerId: string, x: object = {}) => prisma.project.create({ data: { name, customerId: 客户, ownerId, creatorId: ownerId, phase: "商机", node: "需求确认", updatedAt: 基准, createdAt: 基准, ...x } }).then((p) => p.id);
   我的 = await 建("我在推的项目", 甲.id);
   同事在推 = await 建("别组在推的项目", 乙.id, { creatorId: 丁.id });
   同事结束 = await 建("别线结束的项目", 乙.id, { creatorId: 丁.id, result: "丢单" });
@@ -83,20 +84,34 @@ describe("E-1016 P-看-12 客户页项目区：客户负责人看到同事项目
     // 项目公海里的项目谁都看得到（领取用），照旧是页签，不进这份名单
     expect(r.页签们.map((t) => t.id).sort()).toEqual([我的, 公海项目].sort());
     const 行 = r.同事项目行!;
-    expect(行.map((x) => x.id).sort()).toEqual([同事在推, 同事结束].sort());
-    const 在推行 = 行.find((x) => x.id === 同事在推)!;
+    expect(行.map((x) => x.名).sort()).toEqual(["别组在推的项目", "别线结束的项目"].sort());
+    const 在推行 = 行.find((x) => x.名 === "别组在推的项目")!;
     expect(在推行).toMatchObject({ 名: "别组在推的项目", 节点: "需求确认", 负责人: 乙.name, 在推: true });
-    expect(行.find((x) => x.id === 同事结束)).toMatchObject({ 名: "别线结束的项目", 节点: "丢单", 负责人: 乙.name, 在推: false });
+    expect(行.find((x) => x.名 === "别线结束的项目")).toMatchObject({ 名: "别线结束的项目", 节点: "丢单", 负责人: 乙.name, 在推: false });
     expect(r.同事项目共).toBe(2);
     expect(JSON.stringify(行)).not.toContain("公海里的项目");
     // 只给这几格：没有金额、联系人、链接
-    expect(Object.keys(在推行).sort()).toEqual(["id", "在推", "名", "时间", "节点", "负责人"].sort());
+    expect(Object.keys(在推行).sort()).toEqual(["在推", "名", "时间", "节点", "负责人"].sort());
   });
 
   it("上级、销售管理、总管理、系统管理员、项目负责人本人：不是客户负责人，不给这份名单（现状不变）", async () => {
     for (const u of [上级, 销管, 总管, 管理员, 乙]) {
       const r = await 区(u, 客户).catch(() => null);
       expect(r?.同事项目行, u.name).toBeUndefined();
+    }
+  });
+
+  it("只读管理员、项目组员（非负责人）、市场：不是客户负责人，看不到这份名单", async () => {
+    const 只读 = await 造人("ro", "", "ADMIN");
+    const 组员 = await 造人("mem", "sales");
+    await prisma.projectMember.create({ data: { projectId: 同事在推, userId: 组员.id, inviteStatus: "JOINED" } });
+    const 市场 = await 造人("mkt", "marketing_mgr");
+    忘掉企业版范围();
+    for (const u of [只读, 组员, 市场]) {
+      const r = await 区(u, 客户).catch(() => null);
+      expect(r?.同事项目行, u.name).toBeUndefined();
+      const h = await 以(u, () => 读项目历史们(客户)).catch(() => null);
+      expect(h && "同事项目行" in h ? h.同事项目行 : undefined, u.name).toBeUndefined();
     }
   });
 
@@ -114,17 +129,37 @@ describe("E-1016 P-看-12 客户页项目区：客户负责人看到同事项目
   });
 
   it("时间：今年写 MM-DD，别的年写 YYYY-MM-DD（从输入时钟算）；删了的、仅记录用的不列；项目名空写 —", async () => {
-    await prisma.project.update({ where: { id: 同事在推 }, data: { name: "  " } });
-    await prisma.project.create({ data: { name: "已删的", customerId: 客户, ownerId: 乙.id, creatorId: 乙.id, phase: "商机", node: "需求确认", deletedAt: 基准 } });
+    await prisma.project.update({ where: { id: 同事在推 }, data: { name: "  ", updatedAt: 基准 } });
+    await prisma.project.create({ data: { name: "已删的", customerId: 客户, ownerId: 乙.id, creatorId: 乙.id, phase: "商机", node: "需求确认", createdAt: 基准, deletedAt: 基准 } });
     const 同年 = await 以(甲, () => 客户负责人看的同事项目(客户, [我的], 基准));
-    expect(同年.行们.find((x) => x.id === 同事在推)).toMatchObject({ 名: "—", 时间: 时刻转北京墙钟(基准)!.slice(5, 10) });
+    expect(同年.行们.find((x) => x.名 === "—")).toMatchObject({ 名: "—", 时间: 时刻转北京墙钟(基准)!.slice(5, 10) });
     expect(同年.行们.map((x) => x.名)).not.toContain("已删的");
     const 隔年 = await 以(甲, () => 客户负责人看的同事项目(客户, [我的], new Date(基准.getTime() + 400 * 86_400_000)));
     expect(隔年.行们[0].时间).toMatch(/^\d{4}-\d{2}-\d{2}$/);
   });
 
+  it("最近推进 = 最近一次换节点的时间，没换过用建项目时间；只改项目名（updatedAt 刷新）不变，排序也不变", async () => {
+    const 天 = 86_400_000;
+    await prisma.project.update({ where: { id: 同事在推 }, data: { createdAt: new Date(基准.getTime() - 5 * 天) } });
+    await prisma.project.update({ where: { id: 同事结束 }, data: { createdAt: new Date(基准.getTime() - 1 * 天) } });
+    const 换节点于 = new Date(基准.getTime() - 3 * 天);
+    await prisma.projectNodeLog.create({ data: { projectId: 同事在推, userId: 乙.id, at: 换节点于, toPhase: "商机", toNode: "需求确认", kind: "node" } });
+    // 别种留痕（转让等）不算换节点
+    await prisma.projectNodeLog.create({ data: { projectId: 同事在推, userId: 乙.id, at: new Date(基准.getTime() - 0.5 * 天), toPhase: "商机", toNode: "需求确认", kind: "transfer" } });
+    const 墙 = (d: Date) => 时刻转北京墙钟(d)!.slice(5, 10);
+    const 前 = await 以(甲, () => 客户负责人看的同事项目(客户, [我的], 基准));
+    expect(前.行们.map((x) => x.名)).toEqual(["别线结束的项目", "别组在推的项目"]);
+    expect(前.行们.find((x) => x.名 === "别组在推的项目")!.时间).toBe(墙(换节点于));
+    expect(前.行们.find((x) => x.名 === "别线结束的项目")!.时间).toBe(墙(new Date(基准.getTime() - 1 * 天)));
+    // 只改项目名：updatedAt 刷成最新，最近推进时间和排序都不动
+    await prisma.project.update({ where: { id: 同事在推 }, data: { name: "改了名的在推项目", updatedAt: new Date(基准.getTime() + 天) } });
+    const 后 = await 以(甲, () => 客户负责人看的同事项目(客户, [我的], 基准));
+    expect(后.行们.map((x) => x.名)).toEqual(["别线结束的项目", "改了名的在推项目"]);
+    expect(后.行们[1].时间).toBe(墙(换节点于));
+  });
+
   it("超过一屏只列前若干个，共数照实", async () => {
-    for (let i = 0; i < 25; i++) await prisma.project.create({ data: { name: `多${i}`, customerId: 客户, ownerId: 乙.id, creatorId: 乙.id, phase: "商机", node: "需求确认" } });
+    for (let i = 0; i < 25; i++) await prisma.project.create({ data: { name: `多${i}`, customerId: 客户, ownerId: 乙.id, creatorId: 乙.id, phase: "商机", node: "需求确认", createdAt: 基准 } });
     const r = await 以(甲, () => 客户负责人看的同事项目(客户, [我的], 基准));
     expect(r.共).toBe(27);
     expect(r.行们).toHaveLength(20);
