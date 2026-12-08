@@ -167,6 +167,80 @@ describe("两个动作：只改入站表状态，不写跟进 / 客户 / 项目"
   });
 });
 
+describe("审后补：可见规则、发送人姓名、已处理的条目、非法入参", () => {
+  const 号B = "ou_fake_b";
+  const 造 = (e: string, s: string, extra: object = {}) =>
+    raw.inboundCommunicationIngest.create({ data: { channel: "feishu", externalMessageId: e, senderExternalId: s, rawContent: 事件(e), ...extra } });
+
+  it("只靠「项目可见」放行：销售 B 是项目负责人但看不到客户 → 条目在列表里、项目名有、客户名不外露；动作可做", async () => {
+    开关(true);
+    const 项目B = (await raw.project.create({ data: { name: "QA-项目乙", customerId: 客户A, ownerId: 销售B, creatorId: 销售A } })).id;
+    const 条 = (await 造("p1", 号陌生, { customerId: 客户A, projectId: 项目B })).id;
+    忘掉企业版范围();
+    await 作为(销售B, async () => {
+      const 行 = await 待确认列表({ id: 销售B });
+      expect(ids(行)).toEqual([条]);
+      expect(行[0].客户).toBeNull();
+      expect(行[0].项目?.id).toBe(项目B);
+      expect(await 处理飞书入站(条, "已看")).toEqual({ ok: true });
+    });
+    await raw.project.delete({ where: { id: 项目B } });
+  });
+
+  it("自己发的、但客户不在自己范围内：条目可见，客户名不外露；发送人显示成员姓名，陌生号显示「外部 / 未绑定」", async () => {
+    开关(true);
+    await raw.user.update({ where: { id: 销售B }, data: { feishuOpenId: 号B } });
+    const 条 = (await 造("o1", 号B, { customerId: 客户A })).id;
+    忘掉企业版范围();
+    await 作为(销售B, async () => {
+      const 行 = await 待确认列表({ id: 销售B });
+      expect(ids(行)).toEqual([条]);
+      expect(行[0].客户).toBeNull();
+      expect(行[0].发送人).toBe(销售B);
+      expect(JSON.stringify(行)).not.toContain("QA-测试客户甲");
+    });
+    await 作为(总管, async () => {
+      const 行 = await 待确认列表({ id: 总管 });
+      expect(行.find((r) => r.id === 条无关)?.发送人).toBe("外部 / 未绑定");
+      expect(行.find((r) => r.id === 条A)?.发送人).toBe(销售A);
+      expect(JSON.stringify(行)).not.toContain(号A);
+    });
+    await raw.user.update({ where: { id: 销售B }, data: { feishuOpenId: null } });
+  });
+
+  it("已是 discarded / confirmed / failed 的条目：不进列表，动作也改不了（管理员也一样），状态不变", async () => {
+    开关(true);
+    const 已 = [(await 造("d1", 号A, { status: "discarded" })).id, (await 造("d2", 号A, { status: "confirmed" })).id, (await 造("d3", 号A, { status: "failed" })).id];
+    await 作为(总管, async () => {
+      const 行 = await 待确认列表({ id: 总管 });
+      for (const id of 已) expect(行.some((r) => r.id === id)).toBe(false);
+      for (const id of 已) for (const 动作 of ["忽略", "已看"] as const) expect((await 处理飞书入站(id, 动作)).ok).toBe(false);
+    });
+    expect((await raw.inboundCommunicationIngest.findMany({ where: { id: { in: 已 } }, orderBy: { externalMessageId: "asc" } })).map((r) => r.status)).toEqual(["discarded", "confirmed", "failed"]);
+  });
+
+  it("窗口外的老条目：有权限照样能处理（复核按 id 单取，不借列表窗口）", async () => {
+    开关(true);
+    const 老 = (await 造("old1", 号A, { receivedAt: new Date(0) })).id;
+    await raw.inboundCommunicationIngest.createMany({ data: Array.from({ length: 1005 }, (_, i) => ({ channel: "feishu", externalMessageId: `n${i}`, senderExternalId: 号陌生, rawContent: 事件("x"), receivedAt: new Date(1_000_000 + i) })) });
+    await 作为(销售A, async () => {
+      expect(await 处理飞书入站(老, "忽略")).toEqual({ ok: true });
+    });
+  });
+
+  it("非法动作名（toString / constructor / __proto__）和非字符串 id：被拒，不抛错", async () => {
+    开关(true);
+    await 作为(总管, async () => {
+      for (const 动作 of ["toString", "constructor", "__proto__", "hasOwnProperty"]) {
+        expect(await 处理飞书入站(条A, 动作 as never)).toEqual({ ok: false, error: "不支持的操作" });
+      }
+      expect((await 处理飞书入站({ contains: "e" } as never, "忽略")).ok).toBe(false);
+      expect((await 处理飞书入站(undefined as never, "忽略")).ok).toBe(false);
+    });
+    expect((await raw.inboundCommunicationIngest.findUnique({ where: { id: 条A } }))?.status).toBe("pending");
+  });
+});
+
 describe("摘要", () => {
   it("文本取正文、超长截断、非文本写类型名、坏 JSON 取原文头部", () => {
     expect(入站摘要(事件("你好"))).toBe("你好");

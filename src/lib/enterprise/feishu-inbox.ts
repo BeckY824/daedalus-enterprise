@@ -69,16 +69,11 @@ async function 是管理员(me: 当前人): Promise<boolean> {
   return Boolean(org && 是系统管理员of(org, me.id));
 }
 
-/** 能看的条目（含看得见的客户 / 项目名）。开关关着返回空，不查库 */
-export async function 待确认列表(me: 当前人): Promise<入站行[]> {
-  if (!飞书入站能力开着()) return [];
-  const 管理员 = await 是管理员(me);
+type 入站原行 = { id: string; senderExternalId: string | null; receivedAt: Date; rawContent: string; status: string; customerId: string | null; projectId: string | null };
+
+/** 对一批候选行套同一套可见判断（列表和动作复核共用）：管理员全部；其他人 = 自己的飞书号发的 / 客户或项目在自己范围内 */
+async function 筛可见(me: 当前人, 管理员: boolean, 候选: 入站原行[], 上限: number): Promise<入站行[]> {
   const 我的 = await prisma.user.findUnique({ where: { id: me.id }, select: { feishuOpenId: true } });
-  const 候选 = await prisma.inboundCommunicationIngest.findMany({
-    where: { channel: "feishu", OR: 待确认列表状态们.map((status) => ({ status })) },
-    orderBy: { receivedAt: "desc" },
-    take: 管理员 ? 列表上限 : 列表上限 * 5,
-  });
   // 范围内的客户 / 项目（带范围的 prisma：和客户列表、项目列表同一套可见规则）
   const 客户ids = [...new Set(候选.map((r) => r.customerId).filter((x): x is string => Boolean(x)))];
   const 项目ids = [...new Set(候选.map((r) => r.projectId).filter((x): x is string => Boolean(x)))];
@@ -87,30 +82,41 @@ export async function 待确认列表(me: 当前人): Promise<入站行[]> {
   const 客户表 = new Map(客户们.map((c) => [c.id, c]));
   const 项目表 = new Map(项目们.map((p) => [p.id, p]));
   const 我的id = 我的?.feishuOpenId?.trim() || null;
-  const 出: 入站行[] = [];
-  for (const r of 候选) {
-    const 自己的 = Boolean(我的id) && r.senderExternalId === 我的id;
-    const 客户 = r.customerId ? 客户表.get(r.customerId) ?? null : null;
-    const 项目 = r.projectId ? 项目表.get(r.projectId) ?? null : null;
-    if (!(管理员 || 自己的 || 客户 || 项目)) continue;
-    出.push({
-      id: r.id,
-      发送人: r.senderExternalId || "—",
-      时间: r.receivedAt.toISOString(),
-      摘要: 入站摘要(r.rawContent) || "—",
-      客户,
-      项目,
-      状态: r.status,
-    });
-    if (出.length >= 列表上限) break;
-  }
-  return 出;
+  const 过 = 候选.filter((r) => 管理员 || (Boolean(我的id) && r.senderExternalId === 我的id) || (r.customerId && 客户表.has(r.customerId)) || (r.projectId && 项目表.has(r.projectId))).slice(0, 上限);
+  // 发送人：按飞书号反查成员姓名，查不到显示「外部 / 未绑定」
+  const 号们 = [...new Set(过.map((r) => r.senderExternalId).filter((x): x is string => Boolean(x)))];
+  const 成员们 = await 分段查(号们, (段) => prisma.user.findMany({ where: { feishuOpenId: { in: 段 } }, select: { feishuOpenId: true, name: true } }));
+  const 姓名表 = new Map(成员们.map((u) => [u.feishuOpenId, u.name]));
+  return 过.map((r) => ({
+    id: r.id,
+    发送人: r.senderExternalId ? 姓名表.get(r.senderExternalId) || "外部 / 未绑定" : "—",
+    时间: r.receivedAt.toISOString(),
+    摘要: 入站摘要(r.rawContent) || "—",
+    客户: r.customerId ? 客户表.get(r.customerId) ?? null : null,
+    项目: r.projectId ? 项目表.get(r.projectId) ?? null : null,
+    状态: r.status,
+  }));
 }
 
-/** 当前人能不能看这一条（动作前复核；和列表同一规则） */
+/** 能看的条目（含看得见的客户 / 项目名）。开关关着返回空，不查库 */
+export async function 待确认列表(me: 当前人): Promise<入站行[]> {
+  if (!飞书入站能力开着()) return [];
+  const 管理员 = await 是管理员(me);
+  const 候选 = await prisma.inboundCommunicationIngest.findMany({
+    where: { channel: "feishu", OR: 待确认列表状态们.map((status) => ({ status })) },
+    orderBy: { receivedAt: "desc" },
+    take: 管理员 ? 列表上限 : 列表上限 * 5,
+  });
+  return 筛可见(me, 管理员, 候选, 列表上限);
+}
+
+/** 当前人能不能看这一条（动作前复核）：按 id 取单条（不借列表的窗口），再套列表同一套可见判断；已忽略 / 已确认 / 失败的不算 */
 async function 能看这条(me: 当前人, id: string): Promise<boolean> {
-  const 行们 = await 待确认列表(me);
-  return 行们.some((r) => r.id === id);
+  const 行 = await prisma.inboundCommunicationIngest.findFirst({
+    where: { id, channel: "feishu", OR: 待确认列表状态们.map((status) => ({ status })) },
+  });
+  if (!行) return false;
+  return (await 筛可见(me, await 是管理员(me), [行], 1)).length === 1;
 }
 
 export type 入站动作结果 = { ok: true } | { ok: false; error: string };
@@ -118,7 +124,8 @@ export type 入站动作结果 = { ok: true } | { ok: false; error: string };
 /** 忽略 / 标为已看：只改入站表的状态，不写跟进、不动客户。看不到的条目一律当不存在 */
 export async function 处理入站(me: 当前人, id: string, 动作: 入站动作): Promise<入站动作结果> {
   if (!飞书入站能力开着()) return { ok: false, error: "此功能未开放" };
-  if (!(动作 in 动作目标状态)) return { ok: false, error: "不支持的操作" };
+  if (typeof id !== "string" || !id) return { ok: false, error: "这条消息不存在或你无权处理" };
+  if (typeof 动作 !== "string" || !Object.hasOwn(动作目标状态, 动作)) return { ok: false, error: "不支持的操作" };
   if (!(await 能看这条(me, id))) return { ok: false, error: "这条消息不存在或你无权处理" };
   const r = await prisma.inboundCommunicationIngest.updateMany({
     where: { id, channel: "feishu", OR: 动作可从[动作].map((status) => ({ status })) },
