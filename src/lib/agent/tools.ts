@@ -6,6 +6,7 @@
  *   data：   喂回模型的结构化内容（截断过，控制上下文）
  *   records：这次读到的跟进记录（带编号），最终回答里的 [n] 引用它们
  */
+import { 滤同事项目计划 } from "@/lib/enterprise/plan-owner-view";
 import { 订单展示金额, 合计金额, 按展示金额分组 } from "@/lib/project/order-amount";
 import { 后售条件, 后售项目们 } from "@/lib/project/after-sale";
 import type { Dayjs } from "dayjs";
@@ -509,7 +510,7 @@ export const TOOLS: Tool[] = [
             orderBy: 主联系人号码选.orderBy,
           },
           tasks: { where: { done: false }, select: { title: true, dueAt: true, dueOn: true } },
-          plans: { where: { done: false }, select: { id: true, subject: true, plannedAt: true, plannedOn: true, method: true } },
+          plans: { where: { done: false }, select: { id: true, subject: true, plannedAt: true, plannedOn: true, method: true, projectId: true, ownerId: true } },
           followUps: { ...(可见跟进 ? { where: 可见跟进 } : {}), orderBy: { occurredAt: "desc" }, take: 20, select: { id: true, type: true, title: true, content: true, occurredAt: true, duration: true, owner: { select: { name: true } }, source: { select: { text: true } } } },
         },
       });
@@ -519,7 +520,6 @@ export const TOOLS: Tool[] = [
       const 字C = <T extends string | null | undefined>(v: T): T => (c.pool && v ? (公海打码文字(v) as T) : v);
       // 自由文本（备注、沟通、转写、任务、计划、下一步）里写的号码也按公海码打；名字整串是号码的另走公海名打码
       const 文C = (v: string): string => 公海文字打码(v, !!c.pool);
-      c.plans = earliestScheduled(c.plans, p => scheduleOrder(p.plannedAt, p.plannedOn), 1);
       const offset = ctx.recordOffset;
       const records: BriefRecord[] = c.followUps.map((f, i) => ({ n: offset + i + 1, id: f.id, date: dayjs(f.occurredAt).format("MM-DD"), label: FOLLOW_TYPE_MAP[f.type]?.label ?? f.type, excerpt: 文C(f.source?.text ?? f.content).slice(0, 160) }));
       // 编号接着上次的走
@@ -540,6 +540,8 @@ export const TOOLS: Tool[] = [
             select: { id: true, name: true, phase: true, node: true, result: true, nextStepAt: true, nextStepText: true, ownerId: true, pooledAt: true, source: true },
           })
         : [];
+      // 同事项目上的计划不给（P0-3，P-看-12）：只留没挂项目的、挂在上面这几个看得到的项目上的、本人的（和客户页同一个滤法，lib/enterprise/plan-owner-view.ts）
+      c.plans = earliestScheduled(只用项目 ? 滤同事项目计划(c.plans, new Set(项目行.map((p) => p.id)), ctx.userId).留下 : c.plans, (p) => scheduleOrder(p.plannedAt, p.plannedOn), 1);
       const 项目负责人 = 项目行.length
         ? new Map((await prisma.user.findMany({ where: { id: { in: [...new Set(项目行.map((p) => p.ownerId))] } }, select: { id: true, name: true } })).map((u) => [u.id, u.name]))
         : new Map<string, string>();

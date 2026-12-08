@@ -1,7 +1,7 @@
 /**
  * B1-3：9 个 AI 计量入口逐个守住——源码里确实调了计量（入口名 + 配置取点数），
  * 且每个入口名在「只记账」授权下点数不够也照常跑、照常记账；点数基准走配置、读不到用默认。
- * 授权状态直接注入；用户 id 是编造的；固定时钟 2099。
+ * 授权状态直接注入；用户 id 是编造的；时钟拨到当下 +400 天。
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { readFileSync } from "node:fs";
@@ -24,11 +24,13 @@ const 入口们: [计量入口名, string, number][] = [
   ["ai-ask", "src/app/api/ai/stream/route.ts", 1],
 ];
 
-const 只记账: 授权状态 = { 状态: "有效", 授权: { 版本: 1, 客户: "测试", 席位: null, 到期: null, 点数月额: null, 点数只记账: true, 启用功能: ["*"], 签发时间: "2099-01-01T00:00:00Z" } };
+/** 模块加载时取的真实今天（假时钟之前） */
+const 真今 = Date.now();
+const 只记账: 授权状态 = { 状态: "有效", 授权: { 版本: 1, 客户: "测试", 席位: null, 到期: null, 点数月额: null, 点数只记账: true, 启用功能: ["*"], 签发时间: new Date().toISOString() } };
 
 beforeEach(async () => {
   vi.useFakeTimers({ toFake: ["Date"] });
-  vi.setSystemTime(new Date("2099-01-01T00:00:00Z"));
+  vi.setSystemTime(真今 + 400 * 86400e3);
   await resetDb();
   清授权缓存();
 });

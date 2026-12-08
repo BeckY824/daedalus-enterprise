@@ -11,6 +11,7 @@
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { chromium, type Browser, type Page } from "playwright";
 import { 打包, 开页, 调用们 } from "./settings-ui-kit";
+import { 北京日期 } from "./helpers/beijing-date";
 
 let browser: Browser, 页包: string, 组织包: string;
 beforeAll(async () => {
@@ -145,8 +146,9 @@ it("拨开关先弹后果框，取消不调；超时回收先数个数；持有�
     const 持有 = page.getByTestId("sw-card-hold_cap");
     expect(await 持有.innerText()).toContain("默认 999 = 不限");
     expect(await 持有.locator("input").count()).toBe(0);
-    expect(await page.locator(".sw-row", { hasText: "项目持有上限" }).innerText()).toContain("开 · 不限");
-    expect(await page.locator(".sw-row", { hasText: "字段权限" }).innerText()).toContain("开 · 表没改过");
+    expect(await page.locator(".sw-row", { hasText: "项目持有上限" }).innerText()).toContain("不限");
+    expect(await page.getByTestId("sw-mini-hold_cap").getAttribute("class"), "总览一行是小滑动开关、开着").toContain("is-on");
+    expect(await page.locator(".sw-row", { hasText: "字段权限" }).innerText()).toContain("表没改过");
     // 超时回收、客户回收留红色提示
     expect(await page.locator(".sw-risk").count()).toBe(2);
   } finally { await page.close(); }
@@ -240,7 +242,7 @@ it("起算时刻只读行（#5）：组织规则原卡「超时自动转」下�
 });
 
 it("起算时刻只读行（#5 r2）：存坏了写「读不出」、历史起算将来带（未到）、超时自动转关着加一句；开着没有", async () => {
-  const 坏 = { 超时转: null, 历史起算: `${new Date(Date.now() + 10 * 365 * 86400_000 + 8 * 3600_000).toISOString().slice(0, 16).replace("T", " ")}（北京）（未到）`, 验证时限: null, 存坏: ["超时转", "验证时限"] };
+  const 坏 = { 超时转: null, 历史起算: `${北京日期(365)} 08:00（北京）（未到）`, 验证时限: null, 存坏: ["超时转", "验证时限"] };
   for (const 宽 of [390, 1280]) {
     const { page } = await 开页(browser, 组织包, { 放弃: false, 起算: 坏, 超时开: false }, 宽);
     try {

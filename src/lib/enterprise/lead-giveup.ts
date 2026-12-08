@@ -317,10 +317,10 @@ async function 放出去(
   const 放弃过 = await 放弃过的人(projectId);
   let 排除 = [...new Set([...本轮排除(试过, me.id), ...放弃过])];
   const 新轮排除 = [...new Set([me.id, ...放弃过])];
-  let r = await 超时转出(超时转令牌, 系统操作人, projectId, me.id, 排除, 痕附, 现在);
+  let r = await 超时转出(超时转令牌, 系统操作人, projectId, me.id, 排除, 痕附, 现在, false);
   if (!r.ok && r.挑不到 && 新轮排除.length < 排除.length) {
     排除 = 新轮排除;
-    r = await 超时转出(超时转令牌, 系统操作人, projectId, me.id, 排除, 痕附, 现在);
+    r = await 超时转出(超时转令牌, 系统操作人, projectId, me.id, 排除, 痕附, 现在, false);
   }
   if (!r.ok) {
     await 退次数();

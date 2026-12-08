@@ -19,7 +19,7 @@ import type { Prisma } from "@/generated/prisma";
 import { prisma, defaultClient } from "@/lib/prisma";
 import { businessDayjs } from "@/lib/business-clock";
 import { 随客户痕 } from "@/lib/project/carry-tasks";
-import { 是补发来的 } from "./invalid-makeup";
+import { 人工待补种类, 是补发来的 } from "./invalid-makeup";
 import type { 组织 } from "./org-core";
 import { 能分配线索, 能拨参与暂停, 是总管理 } from "./permissions";
 import { 能改设置, type 改权限配置 } from "./edit-perm-table";
@@ -137,18 +137,20 @@ export type 候选人 = {
    * 有的人在合格候选里优先，多人按最早那个先；挑中就用掉最早一个，这条是补发、不算本月已分（前面几条 模拟时也一样）
    */
   待补?: Date[];
+  /** 待补 每一条各自的来源 kind（同下标；空 = 判无效记的，giveup / manual / merge-out），给 挑的理由 按被用掉那条的来源说话 */
+  待补种?: (string | null)[];
 };
 
 /**
  * 把待用的补位挂到候选上（读挑人底子 排位 调）：只挂方向对得上这次分配的（线对得上），按退名额时刻从早到晚。
  * 行们 已经按时刻排好（待用补位行）
  */
-export function 挂补位(候选: readonly 候选人[], 行们: readonly { userId: string; at: Date; line: string | null }[], 线: 线 | null): 候选人[] {
-  const 表 = new Map<string, Date[]>();
+export function 挂补位(候选: readonly 候选人[], 行们: readonly { userId: string; at: Date; line: string | null; kind?: string | null }[], 线: 线 | null): 候选人[] {
+  const 表 = new Map<string, { at: Date; kind: string | null }[]>();
   for (const r of 行们) {
     if (r.line && 线 && r.line !== 线) continue;
     const 们 = 表.get(r.userId) ?? [];
-    们.push(r.at);
+    们.push({ at: r.at, kind: r.kind ?? null });
     表.set(r.userId, 们);
   }
   return 候选.map((c) => {
@@ -157,7 +159,8 @@ export function 挂补位(候选: readonly 候选人[], 行们: readonly { userI
       const { 待补: _, ...别的 } = c;
       return 别的;
     }
-    return { ...c, 待补: [...们].sort((a, b) => a.getTime() - b.getTime()) };
+    const 序 = [...们].sort((a, b) => a.at.getTime() - b.at.getTime());
+    return { ...c, 待补: 序.map((x) => x.at), 待补种: 序.map((x) => x.kind) };
   });
 }
 
@@ -293,7 +296,7 @@ export function 前面几条(候选: readonly 候选人[], 不参与: ReadonlySe
     if (谁 === 我) return n;
     const 中 = 们.find((c) => c.userId === 谁)!;
     // 挑中有待补的人 = 补发：用掉他最早一个待补，不算本月已分（同真分配）；没待补的照常 +1
-    if (中.待补?.length) 中.待补 = 中.待补.slice(1);
+    if (中.待补?.length) { 中.待补 = 中.待补.slice(1); if (中.待补种) 中.待补种 = 中.待补种.slice(1); }
     else 中.已分++;
   }
   return null;
@@ -309,6 +312,9 @@ export function 挑的理由(候选: 候选人[], 不参与: ReadonlySet<string>
   if (!他) return "";
   if (他.待补?.length) {
     const 别的待补 = 可.filter((c) => c.userId !== 谁 && c.待补?.length).length;
+    if (他.待补种?.[0] === 人工待补种类) {
+      return `补发：他有 ${他.待补.length} 条待补，优先补给他${别的待补 ? `（还有 ${别的待补} 人待补，按先后）` : ""}；补发不算本月已分（现在 ${他.已分} 条），本轮正常轮到他照常给`;
+    }
     return `判无效补发：他有 ${他.待补.length} 条线索最终判了无效、待补，优先补给他${别的待补 ? `（还有 ${别的待补} 人待补，按判无效先后）` : ""}；补发不算本月已分（现在 ${他.已分} 条），本轮正常轮到他照常给`;
   }
   const 起算话 = 他.起算 !== undefined ? `，中途回来按 ${他.起算} 条起算` : "";

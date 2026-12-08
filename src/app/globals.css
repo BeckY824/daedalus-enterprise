@@ -29,6 +29,7 @@
      压在行悬停灰、选中浅蓝上也 ≥3:1） */
   --field-line: #c7c7cc;
   --field-line-hover: #86868b;
+  --toggle-off: var(--field-line); /* 开关关着的底（冷灰，复用 --field-line，不另加色值）。暗黑在 dark.css 换 */
   --ctl-line: #86868b;
   --panel: #ffffff;          /* 面板底 */
   --workbench: #f5f5f7;      /* 工作台底 */
@@ -1847,6 +1848,8 @@ a.rec-step-b:hover { background: var(--row-hover); color: var(--ink); }
 /* E-560：别人名下的计划（市场转销售后留在市场手里的）淡显、只读，标出是谁的；窄屏标签一行省略 */
 .rec-task.is-others > :not(.rec-task-who), .rec-plan.is-others > :not(.rec-task-who) { opacity: 0.6; } /* 只淡显标题等正文，归属标签 .rec-task-who 保持原色（--text-muted），深浅色对比度不被 opacity 再拉低 */
 .rec-task-who { flex: 0 1 auto; min-width: 0; max-width: 45%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-note); color: var(--text-muted); }
+/* 同事项目上还有 N 条待办（P-看-12：只给个数，不露标题、负责人） */
+.rec-task-colleague { display: block; font-size: var(--fs-note); color: var(--text-muted); }
 /* 刚勾完成、还留在原处的那几秒：划线变淡，一眼看得出「这条完了」，也看得出还能撤 */
 .rec-task.is-done .rec-task-t { text-decoration: line-through; color: var(--text-muted); }
 
@@ -4023,6 +4026,9 @@ button.ais-hd-b { cursor: pointer; }
 .mcp-block { margin-top: var(--s5); padding-top: var(--s4); border-top: 1px solid var(--line-soft); }
 .mcp-block h4 { margin: 0 0 4px; font-size: var(--fs-note); font-weight: 600; color: var(--ink); }
 .mcp-block h4 .ant-switch { margin-left: 12px; }
+/* 开关关着的底色 --toggle-off（antd 默认是 25% 黑），开着是品牌色 */
+:root:root .ant-switch:not(.ant-switch-checked) { background: var(--toggle-off); }
+:root:root .ant-switch:not(.ant-switch-checked):not(.ant-switch-disabled):hover { background: var(--field-line-hover); }
 .mcp-block p { margin: 0 0 10px; font-size: var(--fs-min); color: var(--text-muted); line-height: 1.7; max-width: 60ch; }
 /* 命令要能一眼看出是「拿去粘贴的一整条」：等宽、可横滚、不折行 */
 .mcp-cmd { display: flex; align-items: center; gap: var(--s2); padding: 8px 10px; margin-bottom: 8px;

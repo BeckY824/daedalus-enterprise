@@ -36,13 +36,15 @@ import { 号码脱敏器, 公海脱敏, 公海脱敏文字, 公海文字打码, 
 import { 带币种, 签约金额, 签约币种, 签约合计 } from "@/lib/money-db";
 import { 客户来源线索 } from "@/lib/customer-lead-origin";
 import { 取档案 } from "@/lib/customer-extra-db";
-import { 只读客户, 只读话, 组员的客户, 仅创建人看得到的 } from "@/lib/team-scope";
+import { 分段查 } from "@/lib/sql-chunk";
+import { 在推项目条件 } from "@/lib/project/active";
+import { 只读客户, 看全部, 只读话, 组员的客户, 仅创建人看得到的 } from "@/lib/team-scope";
 import { 只读原因of, 只读横幅 } from "@/lib/enterprise/readonly-reason";
 import { 创建人只读话, 创建人或同事只读话, 虚线只读话 } from "@/lib/enterprise/visibility";
 import { getBusiness } from "@/lib/business";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 待分配不能转让, 占着待分配的项目在内 } from "@/lib/enterprise/await-assign";
-import { 标计划归属 } from "@/lib/enterprise/plan-owner-view";
+import { 标计划归属, 滤同事项目计划, 数同事在推项目的计划 } from "@/lib/enterprise/plan-owner-view";
 import { 正在切换视图 } from "@/lib/enterprise/view-as";
 import { 能发起客户背调 } from "@/lib/research/ent-store";
 import { 客户背调开着 } from "@/lib/research/ent-switch";
@@ -292,7 +294,19 @@ export default async function CustomerDetailPage({
     const 并 = 项目区.当前.p.已并入 ?? null;
     项目区.已并入口 = <MergedIntoLine 待确认={项目区.当前.p.跨并待确认 ?? null} 单={并} 项目名={项目区.当前.p.name} 去={并 ? 客户页项目地址(customer.id, 并.到id) : null} 嵌入 />;
   }
-  const [[汇总, 跟进去处], 转让选项, 待办计划] = 只项目几样 ?? [[null, null], null, null];
+  const [[汇总, 跟进去处, 可见项目], 转让选项, 全待办计划] = 只项目几样 ?? [[null, null, null], null, null];
+  // 同事项目上的待办计划不露标题 / 负责人 / 链接，只数条数（P0-3，P-看-12、P-界面-62）：留下没挂项目的（含 P-转-10 市场留下的）、挂在我看得到的项目上的、本人的；
+  // 可见项目用沟通汇总已算好的那一份，不另查库。「下次跟进」那一条同口径：被滤掉的话换成留下的里最早的
+  const 滤过 = 全待办计划 && 可见项目 ? 滤同事项目计划(全待办计划, 可见项目, me.id) : null;
+  const 待办计划 = 滤过 ? 滤过.留下 : 全待办计划;
+  // 只数挂在还在推的同事项目上的（已结束 / 公海里的不数）：有被藏的才多查一句，没有就不查
+  const 隐藏项目ids = 滤过 ? [...new Set(滤过.隐藏.flatMap((p) => (p.projectId ? [p.projectId] : [])))] : [];
+  const 在推的 = 隐藏项目ids.length ? new Set((await 分段查(隐藏项目ids, (段) => 看全部(() => prisma.project.findMany({ where: { id: { in: 段 }, ...在推项目条件 }, select: { id: true } })))).map((x) => x.id)) : new Set<string>();
+  const 同事待办数 = 滤过 ? 数同事在推项目的计划(滤过.隐藏, 在推的) : 0;
+  if (滤过 && 可见项目) {
+    const 候选 = 要看的计划 ? customer.plans : [...customer.plans, ...滤过.留下.filter((p) => !customer.plans.some((x) => x.id === p.id))];
+    customer.plans = earliestScheduled(滤同事项目计划(候选, 可见项目, me.id).留下, (p) => scheduleOrder(p.plannedAt, p.plannedOn), 1);
+  }
   const 我是系统管理员 = 企 && 是系统管理员(me, 组织);
   const 标过的计划 = 企 ? 标计划归属(customer.plans, me.id, 我是系统管理员, 归属人们)[0] : null;
   const 标过的待办计划 = 待办计划 ? (企 ? 标计划归属(待办计划, me.id, 我是系统管理员, 归属人们) : 待办计划.map((p) => ({ ...p, 他人: false, 可操作: true, 标签: null }))) : undefined;
@@ -534,6 +548,7 @@ export default async function CustomerDetailPage({
       // 「跟进」菜单里的「转让」（P14 第 3 条）：同客户列表批量转让，选人后问原因（字典 transfer）
       转让原因={转让选项 ? { 选项: 转让选项, 自己: me.id } : undefined}
       // 待办里的跟进计划（P14 第 2 条）：这位客户所有没完成的（含项目判输时排的「潜客培育」），不止最早那一条
+      同事待办数={同事待办数}
       待办计划={标过的待办计划
         ? 标过的待办计划
             .map((p) => ({ id: p.id, subject: 公海文字打码(p.subject, 在公海), plannedAt: scheduleValue(p.plannedAt, p.plannedOn), plannedHasTime: p.plannedHasTime, ...(p.carriedFrom ? { 接手自: p.carriedFrom } : {}), 他人: p.他人, 可操作: p.可操作, 标签: p.标签 }))

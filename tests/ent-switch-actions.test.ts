@@ -22,6 +22,7 @@ import { 设规则 } from "@/app/(app)/settings/org-actions";
 import { 默认组织规则 } from "@/lib/project/org-rules";
 import { 仅记录用来源 } from "@/lib/project/system-created";
 import { 持有数 } from "@/lib/project/db";
+import { 北京日 } from "./helpers/beijing-date";
 
 let 系统: string, 不管设置: string;
 const 别人们: string[] = [];
@@ -117,18 +118,25 @@ describe("系统管理员", () => {
   });
 
   it("起算时刻：有值排成北京时间（含跨零点）、没设 / 存坏了 = null（页面写未启用）", async () => {
-    // 16:30Z = 北京次日 00:30（跨零点）；15:59Z = 北京 23:59
-    await setSetting("enterprise.reply_overdue.since", "2026-11-28T16:30:00.000Z");
-    await setSetting("enterprise.reply_overdue.historyFrom", "2026-11-01T15:59:00.000Z");
+    // 基准当天的北京日期拼出各时刻：前一天 16:30Z = 北京当天 00:30（跨零点）；15:59Z = 北京 23:59
+    const 日 = 86400e3;
+    const 北京零点 = Math.floor((Date.now() + 8 * 3600e3) / 日) * 日 - 8 * 3600e3;
+    const 北京日串 = (零点: number) => 北京日(new Date(零点));
+    const 超时转 = 北京零点 + 30 * 60e3; // 北京当天 00:30
+    const 历史 = 北京零点 - 28 * 日 + 23 * 3600e3 + 59 * 60e3; // 北京 28 天前 23:59
+    const 验证 = 北京零点 + 日 + 9 * 3600e3 + 5 * 60e3; // 北京次日 09:05
+    await setSetting("enterprise.reply_overdue.since", new Date(超时转).toISOString());
+    await setSetting("enterprise.reply_overdue.historyFrom", new Date(历史).toISOString());
     const r = await 开关现状();
     if (!r.ok) throw new Error(r.error);
-    expect(r.起算时刻).toEqual({ 超时转: "2026-11-29 00:30（北京）", 历史起算: "2026-11-01 23:59（北京）", 验证时限: null, 存坏: [] });
+    const 超时转串 = `${北京日串(北京零点)} 00:30（北京）`;
+    expect(r.起算时刻).toEqual({ 超时转: 超时转串, 历史起算: `${北京日串(北京零点 - 28 * 日)} 23:59（北京）`, 验证时限: null, 存坏: [] });
     await setSetting("enterprise.reply_overdue.historyFrom", "坏的");
-    await setSetting("enterprise.lead_verify_timeout.since", "2026-11-30T01:05:00Z");
+    await setSetting("enterprise.lead_verify_timeout.since", new Date(验证).toISOString());
     invalidateSettingsCache();
     const r2 = await 开关现状();
     if (!r2.ok) throw new Error(r2.error);
-    expect(r2.起算时刻).toEqual({ 超时转: "2026-11-29 00:30（北京）", 历史起算: null, 验证时限: "2026-11-30 09:05（北京）", 存坏: ["历史起算"] });
+    expect(r2.起算时刻).toEqual({ 超时转: 超时转串, 历史起算: null, 验证时限: `${北京日串(北京零点 + 日)} 09:05（北京）`, 存坏: ["历史起算"] });
     // 只读：读一遍不会替人写起算时刻
     expect(await prisma.setting.count({ where: { key: { in: ["enterprise.reply_overdue.since", "enterprise.reply_overdue.historyFrom", "enterprise.lead_verify_timeout.since"] } } })).toBe(3);
   });

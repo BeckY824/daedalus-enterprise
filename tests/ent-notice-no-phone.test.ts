@@ -152,7 +152,7 @@ describe("notify：写库前打码，铃铛和飞书同一份", () => {
   });
 });
 
-describe("挂靠申请因客户进公海关闭（N-1）", () => {
+describe("查看申请因客户进公海关闭（N-1）", () => {
   const 人 = async (name: string) => {
     const id = (await prisma.user.create({ data: { email: `${name}@x`, name, title: "", role: "SALES", password: "x" } })).id;
     await prisma.entMember.create({ data: { userId: id, bizRole: "sales" } });
@@ -170,7 +170,7 @@ describe("挂靠申请因客户进公海关闭（N-1）", () => {
     const 们 = await prisma.entNotice.findMany({ where: { userId: 申请人 } });
     expect(们).toHaveLength(1);
     expect(`${们[0].title}\n${们[0].body}`).not.toContain(号);
-    expect(们[0].title).toBe("挂靠申请已关闭：撞到的客户（按手机号 139****5678）已进公海");
+    expect(们[0].title).toBe("查看申请已关闭：撞到的客户（按手机号 139****5678）已进公海");
   });
 
   it("按客户名撞上、客户名就是号码的：写客户编号", async () => {
@@ -182,6 +182,6 @@ describe("挂靠申请因客户进公海关闭（N-1）", () => {
     });
     await 进公海挂靠通知([c.id]);
     const [n] = await prisma.entNotice.findMany({ where: { userId: 申请人 } });
-    expect(n.title).toBe("挂靠申请已关闭：客户「客户 NO.00088」已进公海");
+    expect(n.title).toBe("查看申请已关闭：客户「客户 NO.00088」已进公海");
   });
 });

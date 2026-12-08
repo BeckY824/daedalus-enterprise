@@ -155,7 +155,7 @@ describe("挂靠进公海通知（E-496 r4）", () => {
     await 等通知推完();
     const 甲发 = 发出的().filter((x) => x.收 === "ou_jia");
     expect(甲发).toHaveLength(1);
-    expect(甲发[0].标题).toContain("挂靠申请已关闭");
+    expect(甲发[0].标题).toContain("查看申请已关闭");
   });
 });
 
