@@ -540,6 +540,7 @@ export default function Composer({ ref, 屏, scope, models, model, 模式, sugge
             </>
           }
           栏右={<ModelPicker options={models} value={model} />}
+          上方放下面={示例槽 !== undefined && empty}
           上方={
             <ComposerTop
               客户={b.customer}
@@ -556,6 +557,7 @@ export default function Composer({ ref, 屏, scope, models, model, 模式, sugge
               on选命令={(c) => submit(c)}
               // 设计语言 H-A（11-21）：命令表浮出、悬停跟着挪选中（H-新3 / H-新4）
               浮={示例槽 !== undefined}
+              向下={示例槽 !== undefined && empty}
               on指命令={setCmdIdx}
             />
           }

@@ -91,7 +91,7 @@ export function ComposerTools({ 宽, 摆背调键, 背调模式, on切背调, fi
   );
 }
 
-export function ComposerTop({ 客户, 背调模式, 邮件, on去掉邮件, 提示粘贴, on切, on不切, 没这个命令, q, cmdMatches, cmdIdx, on选命令, 浮 = false, on指命令 }: {
+export function ComposerTop({ 客户, 背调模式, 邮件, on去掉邮件, 提示粘贴, on切, on不切, 没这个命令, q, cmdMatches, cmdIdx, on选命令, 浮 = false, 向下 = false, on指命令 }: {
   客户: string;
   背调模式: boolean;
   邮件: 邮件信号 | null;
@@ -109,6 +109,8 @@ export function ComposerTop({ 客户, 背调模式, 邮件, on去掉邮件, 提�
    * 命令表撑高问答卡会让整块（连右边指标卡）跟着往上跳。只有首页外框里给 true；别处照旧接在框上
    */
   浮?: boolean;
+  /** 欢迎态：命令表从输入框下沿往下长，不盖上面的问候语和快捷提问（K1-5） */
+  向下?: boolean;
   /** 鼠标指到哪一行就把选中挪到哪一行（H-新3：键盘选中和鼠标悬停只亮一行）。不给 = 照旧悬停各亮各的 */
   on指命令?: (i: number) => void;
 }) {
@@ -146,7 +148,7 @@ export function ComposerTop({ 客户, 背调模式, 邮件, on去掉邮件, 提�
       </div>
     );
   /* 浮层：外面一层 0 高的锚贴着输入框上沿，命令表从锚往上长（globals.css .cli-cmds-float） */
-  const 包 = (x: ReactNode) => (浮 ? <div className="cli-cmds-float">{x}</div> : x);
+  const 包 = (x: ReactNode) => (浮 ? <div className={向下 ? "cli-cmds-float cli-cmds-down" : "cli-cmds-float"}>{x}</div> : x);
   if (没这个命令)
     return 包(
       <div className="cli-cmds">

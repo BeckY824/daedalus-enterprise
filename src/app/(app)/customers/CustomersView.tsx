@@ -1307,6 +1307,7 @@ export default function CustomersView({
     换客户页看法(v === "看板" ? "board" : "list", router);
   };
   useLayoutEffect(() => {
+    const 包 = 变形包.current;
     const 起 = 变形起点.current;
     变形起点.current = null;
     if (!起?.size) return;
@@ -1314,7 +1315,11 @@ export default function CustomersView({
     let id = 0;
     const 试 = () => { if (!放变形(变形包.current, 起, 动效时长.morph) && ++帧 < 12) id = requestAnimationFrame(试); };
     试();
-    return () => cancelAnimationFrame(id);
+    return () => {
+      cancelAnimationFrame(id);
+      // K1-1：切回时上一轮没放完的位移动画一律收掉，行回到表格自己排的位置（不让半截 transform 留在行上叠成重影）
+      包?.getAnimations?.({ subtree: true }).forEach((a) => { if (a.effect instanceof KeyframeEffect && a.effect.target instanceof HTMLTableRowElement) a.cancel(); });
+    };
   }, [项目看法, 动效时长]);
   /*
     「列表 / 看板」（11-12 用户：「列表｜看板 放到和筛选栏一行，最左边」）：筛选行第一格，列表、看板两个视图同一个位置，切换时不跳；

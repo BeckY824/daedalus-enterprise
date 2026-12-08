@@ -190,7 +190,7 @@ export default function HomeChat({ 空屏快捷, 会话, userName, suggestions, 
       <CoachTopicTodo 数据={待回复主题} />
       <ReplyDueTodo 数据={待回复客户} />
       {待复核}
-      <RecyclePauseLine 提示={回收暂停} />
+      {!一张纸 && <RecyclePauseLine 提示={回收暂停} />}
       <AssignEtaLine 轮到={轮到} />
       {超上限们?.length ? <CapOverMark 们={超上限们} /> : null}
     </>
@@ -198,7 +198,13 @@ export default function HomeChat({ 空屏快捷, 会话, userName, suggestions, 
 
   const 对话列 = (
     <div className={`cli-col${外框 ? " cli-frame" : ""}`}>
-      {一张纸 ? <ChatHead 标题={标题} 对话id={对话id} 能改={!视图中} 待办={待办} /> : 待办}
+      {一张纸 ? (
+        <>
+          <ChatHead 标题={标题} 对话id={对话id} 能改={!视图中} 待办={待办} />
+          {/* 暂停提示走自己的位置（标题下一行、占位不浮在消息上），不进「待办 N」浮层，点待办不再弹它 */}
+          <RecyclePauseLine 提示={回收暂停} />
+        </>
+      ) : 待办}
       {empty && 窄 ? (
         /*
           窄模式（右侧面板）的空屏：380 宽塞不下问候、信号、建议问题那一套，

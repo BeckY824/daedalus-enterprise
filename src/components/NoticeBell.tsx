@@ -108,6 +108,19 @@ export default function NoticeBell({ 初始未读 = 0, 手机 = false }: { 初�
       return 新;
     });
 
+  // 通知抽屉开着时 Esc 收起（K1-3）：焦点还停在铃铛、抽屉外面时 antd 自己的 Esc 听不到，这里在 document 上补一道；
+  // 别的更上层（弹框、下拉、气泡）开着、或已有人处理过这一下，就让给它
+  useEffect(() => {
+    if (!开着) return;
+    const 键 = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" || e.defaultPrevented || e.isComposing) return;
+      if (document.querySelector(".ant-modal-wrap:not([style*='display: none']), .ant-select-dropdown:not(.ant-select-dropdown-hidden), .ant-dropdown:not(.ant-dropdown-hidden), .ant-popover:not(.ant-popover-hidden), .cmdk")) return;
+      set开着(false);
+    };
+    document.addEventListener("keydown", 键);
+    return () => document.removeEventListener("keydown", 键);
+  }, [开着]);
+
   // 挂载即问一次（定基线：之后新来的通知才算「新」，不用等第一分钟）；每分钟、切回这个标签页时再问
   useEffect(() => {
     let 还在 = true;

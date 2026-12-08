@@ -6299,6 +6299,8 @@ button.proj-miss-chip { cursor: pointer; }
   border: 1px solid var(--line); border-radius: var(--r-card); box-shadow: var(--shadow-pop);
   animation: cli-drop-in var(--t-pop) var(--ease) backwards;
 }
+/* K1-5：欢迎态向下弹——锚改摆在输入框下面，命令表从锚往下长，问候语和快捷提问不被盖 */
+:root:root .cli-cmds-down > .cli-cmds { bottom: auto; top: 6px; }
 @media (prefers-reduced-motion: reduce) { :root:root .cli-cmds-float > .cli-cmds { animation: none; } }
 /* H-新3：键盘选中、鼠标悬停只亮一行——指到哪行选中就挪到哪行（Composer on指命令），没选中的行悬停不再另铺一层灰 */
 :root:root .cli-cmds-one .cli-cmd:hover:not(.cli-cmd-on) { background: transparent; }
@@ -7647,6 +7649,8 @@ button.proj-miss-chip { cursor: pointer; }
   border-radius: var(--r-card);
 }
 :root:root .ant-tooltip .ant-tooltip-arrow { display: none; }
+/* K1-6：浮层 tooltip 底改不透明（--panel），仍留磨砂和柔影；不再透出底层文字（渠道页「进公海 ?」） */
+:root:root .ant-tooltip :is(.ant-tooltip-inner, .ant-tooltip-container) { background: var(--panel); }
 :root:root .ant-tooltip :is(a, .ant-typography-link, .ant-btn-link) { color: var(--brand-deep); }
 .rec-head-ro { margin-top: 4px; min-width: 0; }
 /* 只看得到同事项目：紧凑白色模块，不留大片空白和居中文字 */
