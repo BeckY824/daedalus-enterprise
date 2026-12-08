@@ -69,6 +69,17 @@ describe("四项取建档较早那家", () => {
     expect(await 读(a)).toMatchObject({ channelId: 渠道甲.id, attributionChannelId: 渠道甲.id, channelOwnerId: 乙.id, touchpoint: null, assignWay: "自持", creator: { userId: 乙.id } });
   });
 
+  it("建档时间相同、编号小的那家关联记录更晚：判编号大的那家更早（编号只作最后参考）", async () => {
+    const 同刻 = 早前(5);
+    const a = await 客户({ createdAt: 同刻, customerNo: 7001, assignWay: "自持", contacts: { create: { name: "晚联系人", phone: "13900070001", isPrimary: true, createdAt: 早前(1) } } });
+    const b = await 客户({ createdAt: 同刻, customerNo: 7002, assignWay: "非自持", contacts: { create: { name: "早联系人", phone: "13900070002", isPrimary: true, createdAt: 早前(3) } } });
+    const p = await 合并预览(prisma, a, b, 乙);
+    expect(p.取早).toMatchObject({ 按: "并掉", 不同: ["客户分配"] });
+    const r = await 执行合并(prisma, a, b, 乙, { 已核对: true });
+    expect(r.ok).toBe(true);
+    expect(await 读(a)).toMatchObject({ assignWay: "非自持" });
+  });
+
   it("留下那家建档更早：四项都不动；只有客户分配不同也出说明、不要求勾选", async () => {
     const a = await 客户({ createdAt: 早前(9), assignWay: "自持" });
     const b = await 客户({ createdAt: 早前(1), assignWay: "非自持" });
