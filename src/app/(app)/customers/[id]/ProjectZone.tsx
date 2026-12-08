@@ -237,7 +237,11 @@ export function ProjectSwitch({ 数据, 当前id }: { 数据: 项目区数据; �
     }
     const ids = 用.ids;
     const 多宽 = 用.短 ? 短宽 : 更多宽;
-    if (ids.length === 1 && 胶囊们.length > 1 && 最窄们[ids[0]] + 胶囊间隔 + 多宽 > 用.可用) 最窄们[ids[0]] = Math.max(40, Math.floor(用.可用 - 胶囊间隔 - 多宽));
+    // 不折档多给了 不折余量：真放不下的那几像素由可见这几颗的名字平摊着多省略一点（最少 40），不顶出卡头
+    const 真可用 = !定.折 && 平宽 !== null ? 用.可用 - 不折余量 : 用.可用;
+    const 超 = ids.reduce((s, i) => s + 最窄们[i] + 胶囊间隔, 0) + (ids.length < 胶囊们.length ? 多宽 : 0) - 真可用;
+    if (超 > 0 && ids.length > 1) for (const i of ids) 最窄们[i] = Math.max(40, 最窄们[i] - Math.ceil(超 / ids.length));
+    if (ids.length === 1 && 胶囊们.length > 1 && 最窄们[ids[0]] + 胶囊间隔 + 多宽 > 真可用) 最窄们[ids[0]] = Math.max(40, Math.floor(真可用 - 胶囊间隔 - 多宽));
     set最窄((o) => (o.length === 最窄们.length && o.every((x, i) => x === 最窄们[i]) ? o : 最窄们));
     set可见((o) => (o && o.length === ids.length && o.every((x, i) => x === ids[i]) ? o : ids));
     set短更多(用.短 && ids.length < 胶囊们.length);
