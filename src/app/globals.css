@@ -3890,24 +3890,27 @@ button.ais-hd-b { cursor: pointer; }
 .csq-err { margin-top: 12px; padding: 8px 10px; border-radius: var(--r-ctl); background: var(--danger-bg); color: var(--danger-text); font-size: var(--fs-note); line-height: 1.6; overflow-wrap: anywhere; }
 .csq-foot { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
 
-/* 撤销条（components/UndoBar.tsx）。全站一条，底部居中的胶囊（D-55 起实底 --panel，不再毛玻璃）：图标 + 一句话 + 撤销 + 倒计时环。
-   从下面弹上来（--ease-spring），收的时候只淡出；鼠标停在上面倒计时（环）一起停 */
-.undo-bar { position: fixed; left: 50%; bottom: 24px; z-index: 1060; transform: translateX(-50%);
-  display: flex; align-items: center; gap: 8px; max-width: min(520px, calc(100vw - 32px)); min-height: 40px; padding: 6px 8px 6px 14px;
-  border-radius: var(--r-tag); border: 1px solid var(--line); box-shadow: var(--shadow-pop);
+/* 撤销条（components/UndoBar.tsx）。全站一条，顶部居中的白色柔影条（12-08 由底部挪上来，方案 C：纯白、柔影、左侧语义圆点，不上彩底彩边）：
+   圆点 + 一句话 + 撤销 + 倒计时环。醒目靠位置、阴影和字号；从上面落下来（--ease-spring），收的时候只淡出；鼠标停在上面倒计时（环）一起停。
+   --fb-top：反馈条离视口顶的距离，antd message 同用。桌面没有固定顶栏，留 16px；手机避开安全区和 48px 顶栏 */
+.undo-bar, .ant-message { --fb-top: 16px; }
+@media (max-width: 767px) { .undo-bar, .ant-message { --fb-top: calc(env(safe-area-inset-top, 0px) + 56px); } }
+.undo-bar { position: fixed; left: 50%; top: var(--fb-top); z-index: 1060; transform: translateX(-50%);
+  display: flex; align-items: center; gap: 10px; max-width: min(520px, calc(100vw - 32px)); min-height: 44px; padding: 6px 8px 6px 16px;
+  border-radius: var(--r-card); border: 0; box-shadow: var(--sc-edge), 0 2px 4px rgb(0 0 0 / 0.05), 0 10px 28px rgb(0 0 0 / 0.14);
   background: var(--panel);
-  font-size: var(--fs-note); color: var(--ink); animation: undo-in var(--t) var(--ease-spring) both; }
+  font-size: var(--fs-body); color: var(--ink); animation: undo-in var(--t) var(--ease-spring) both; }
 .undo-bar[data-out] { animation: undo-out var(--t-fast) var(--ease) both; pointer-events: none; }
-.undo-ic { flex: none; display: inline-flex; color: var(--success); }
-.undo-bar[data-state="挡了"] .undo-ic, .undo-bar[data-state="没成"] .undo-ic, .undo-bar[data-state="半"] .undo-ic { color: var(--danger); }
+.undo-ic { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--sc-ok); }
+.undo-bar[data-state="挡了"] .undo-ic, .undo-bar[data-state="没成"] .undo-ic, .undo-bar[data-state="半"] .undo-ic { background: var(--sc-err); }
 .undo-bar[data-state="挡了"] .undo-t, .undo-bar[data-state="没成"] .undo-t, .undo-bar[data-state="半"] .undo-t { color: var(--danger-text); }
 .undo-t { flex: 1 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* 撤成了一部分（「已撤销 2 位；1 位负责人刚被别人改过…」）：整句就是要读的原因，折行不截（复审 11-26 M2） */
 .undo-bar[data-state="半"] .undo-t { white-space: normal; overflow-wrap: anywhere; line-height: 1.5; padding-block: 4px; }
 /* 带限时那句（领取后「请在 X 前记录一条有效沟通」，E-577）：钟点在最前，整句折行读完，不上红色 */
 .undo-bar[data-wrap] .undo-t { white-space: normal; overflow-wrap: anywhere; line-height: 1.5; padding-block: 4px; }
-.undo-btn { flex: none; display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; border: 0; border-radius: var(--r-tag);
-  background: transparent; font: inherit; font-size: var(--fs-note); font-weight: 600; color: var(--brand); cursor: pointer;
+.undo-btn { flex: none; display: inline-flex; align-items: center; gap: 6px; height: 32px; min-width: 32px; justify-content: center; padding: 0 12px; border: 0; border-radius: var(--r-tag);
+  background: transparent; font: inherit; font-size: var(--fs-body); font-weight: 600; color: var(--brand); cursor: pointer;
   transition: background var(--t-fast) var(--ease), scale var(--t-press) var(--ease); }
 .undo-btn:hover { background: var(--brand-bg); }
 .undo-btn:active { scale: 0.96; }
@@ -3918,10 +3921,26 @@ button.ais-hd-b { cursor: pointer; }
 .undo-ring-bg { stroke: var(--line); }
 .undo-ring-fg { stroke: var(--brand); stroke-dasharray: 37.7; stroke-dashoffset: 0; animation: undo-ring var(--undo-ms, 5s) linear forwards; }
 .undo-bar[data-paused] .undo-ring-fg, .undo-bar[data-state="撤着"] .undo-ring-fg { animation-play-state: paused; }
-.undo-x { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; border: 0; border-radius: 50%;
+.undo-x { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; border: 0; border-radius: 50%;
   background: transparent; color: var(--text-muted); cursor: pointer; transition: background var(--t-fast) var(--ease); }
 .undo-x:hover { background: var(--hover); color: var(--ink); }
-@keyframes undo-in { from { opacity: 0; transform: translate(-50%, 16px) scale(0.96); } to { opacity: 1; transform: translate(-50%, 0) scale(1); } }
+/* antd message（保存失败、背调、不计入提醒……）同一套：顶部居中白条 + 左侧语义圆点，不要彩底彩边；
+   位置由 App 的 message.top = var(--fb-top) 给（layout.tsx） */
+:root:root .ant-message .ant-message-notice-content {
+  padding: 10px 16px; border-radius: var(--r-card); box-shadow: var(--sc-edge), 0 2px 4px rgb(0 0 0 / 0.05), 0 10px 28px rgb(0 0 0 / 0.14);
+  font-size: var(--fs-body); color: var(--ink);
+}
+:root:root .ant-message .ant-message-custom-content { display: inline-flex; align-items: center; gap: 10px; }
+:root:root .ant-message .ant-message-custom-content > .anticon {
+  flex: none; width: 8px; height: 8px; margin: 0; border-radius: 50%; font-size: 0; line-height: 0; overflow: hidden; background: var(--sc-info);
+}
+:root:root .ant-message .ant-message-custom-content > .anticon > * { display: none; }
+:root:root .ant-message .ant-message-success > .anticon { background: var(--sc-ok); }
+:root:root .ant-message .ant-message-warning > .anticon { background: var(--sc-warn); }
+:root:root .ant-message .ant-message-error > .anticon { background: var(--sc-err); }
+/* 顶上已经有「有新版本」那条（.update-bar，top 6px）时，撤销条让到它下面，不叠在一起 */
+body:has(.update-bar) .undo-bar { margin-top: 36px; }
+@keyframes undo-in { from { opacity: 0; transform: translate(-50%, -16px) scale(0.96); } to { opacity: 1; transform: translate(-50%, 0) scale(1); } }
 @keyframes undo-out { from { opacity: 1; } to { opacity: 0; } }
 @keyframes undo-ring { from { stroke-dashoffset: 0; } to { stroke-dashoffset: 37.7; } }
 
@@ -5544,7 +5563,7 @@ span.cu-said { display: inline; margin: 0 0 0 var(--s2); }
 /* 复制：话浮在刚点的那颗键正上方（lib/clipboard.ts useCopy），不弹顶部提示 */
 .copy-tip { position: fixed; z-index: 2100; transform: translate(-50%, -100%); padding: 4px 10px; border-radius: var(--r-ctl); background: var(--ink); color: var(--on-ink); font-size: var(--fs-note); line-height: 20px; white-space: nowrap; pointer-events: none; box-shadow: var(--shadow-pop); animation: copy-tip-in var(--t-fast) var(--ease) both; }
 .copy-tip.is-bad { background: var(--danger); }
-.copy-tip.is-free { left: 50%; top: auto; bottom: 24px; transform: translateX(-50%); }
+.copy-tip.is-free { left: 50%; top: var(--fb-top, 16px); bottom: auto; transform: translateX(-50%); }
 @keyframes copy-tip-in { from { opacity: 0; } to { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .copy-tip { animation: none; } }
 /* 问答框：读不了的附件，原因作为一枚红签摆在文件签那一排 / 拖进来读不了的写在输入框下面 */

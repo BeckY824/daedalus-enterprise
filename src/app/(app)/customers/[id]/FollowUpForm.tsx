@@ -680,7 +680,7 @@ export default function FollowUpForm({
       if (!record?.id && "领取了" in res && res.领取了) 话们.push({ 话: "已领取，这位现在归你了" });
       收尾.current = () => onSaved();
     } else {
-      // 跟进页上挑人记的：人留在原地（新的那行会亮一下）；顺手完成了计划的，底部撤销条给撤销完成 + 去他记录页（沟通本身不撤，P-沟通-01）
+      // 跟进页上挑人记的：人留在原地（新的那行会亮一下）；顺手完成了计划的，顶部撤销条给撤销完成 + 去他记录页（沟通本身不撤，P-沟通-01）
       if (要收口) void window.desktopReminders?.刷新();
       收尾.current = () => {
         onSaved();

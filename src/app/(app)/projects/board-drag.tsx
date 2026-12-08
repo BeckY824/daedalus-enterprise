@@ -12,7 +12,7 @@ import { 改项目节点, 看板推进预检, 看板补必填料 } from "./actio
 import { ProjectFillRequired } from "./[id]/ProjectFillRequired";
 import { 动作出错话 } from "@/lib/stale-deploy";
 /** 推进节点的撤销窗口（原型 6 秒） */
-const 撤销毫秒 = 6000;
+const 撤销毫秒 = 8000;
 
 /**
  * 看板拖动换进程（P-界面-45，原型 pr.drag / cu.board，11-15 新功能）：企业版项目看板（/projects、客户页的项目看板）上，
@@ -118,7 +118,7 @@ export function useBoardDrag({ 看板, 开, 名of, 去补齐, 刷新, 框 }: {
       const 名 = 名of(r);
       const 推到 = "自动推到" in x && x.自动推到?.length ? `，必填齐了又自动推到 ${x.自动推到.join(" → ")}` : "";
       说(`「${名}」已推到「${到.名}」${推到}`);
-      // 底部撤销条（PR5a）：撤销 = 改回原来的进程，同样走服务端；被挡就在条上写原因。
+      // 顶部撤销条（PR5a）：撤销 = 改回原来的进程，同样走服务端；被挡就在条上写原因。
       // 跨阶段（线索→商机、商机→订单）企业版退不回去（nodes.ts 改节点问题），撤销必然被拦：不给撤销条，卡片落在新列、播报照说
       if (到.phase !== r.phase) return 刷新();
       showUndo({

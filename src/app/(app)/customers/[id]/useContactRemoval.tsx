@@ -16,7 +16,7 @@ import { 动作出错话 } from "@/lib/stale-deploy";
  *   只移出   —— 客户详情上不再有他，联系人页里还在、写「未归属」，以后能挂到别的客户下面
  *   彻底删除 —— 联系人页里也没了（原来点删除就是这一条，用户删完才发现）
  *
- * 两条都给一次「撤销」（底部撤销条，原型 g.undo）：移出撤回去关键联系人原样回来；删除撤回去原来那几条跟进也接回来。
+ * 两条都给一次「撤销」（顶部撤销条，原型 g.undo）：移出撤回去关键联系人原样回来；删除撤回去原来那几条跟进也接回来。
  * 没成：回 { ok:false, error }，调用方就地写原因（不弹顶部提示，原型 g.notice）。
  */
 export function useContactRemoval() {
@@ -28,7 +28,7 @@ export function useContactRemoval() {
     router.refresh();
     showUndo({
       话: `「${c.name}」已移出，联系人页里还留着`,
-      毫秒: 6000,
+      毫秒: 8000,
       撤销: async () => {
         const u = await undoDetachContact(c.id, r.原来是关键);
         router.refresh();
@@ -45,7 +45,7 @@ export function useContactRemoval() {
     if (!r.ok) return r;
     showUndo({
       话: `「${c.name}」已删除`,
-      毫秒: 6000,
+      毫秒: 8000,
       撤销: async () => {
         const u = await restoreContact(r.快照);
         router.refresh();

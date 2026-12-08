@@ -143,7 +143,7 @@ export default function EntResearchCard({
       if (!客户公司) {
         const r = await patchCustomer(customerId, "school", 公司).catch((e: unknown) => ({ ok: false as const, error: e instanceof Error ? e.message : "没写上，稍后再试" }));
         if (!r.ok) {
-          message.error(`公司名没写进${b.customer}资料，这次没开始背调：${r.error}`);
+          message.error({ content: `公司名没写进${b.customer}资料，这次没开始背调：${r.error}`, duration: 10 });
           return;
         }
       }
