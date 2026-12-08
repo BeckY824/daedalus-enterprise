@@ -70,7 +70,8 @@ import { 分给你通知, 项目分给你通知, 验证待办通知, 邀请通�
 import { 算市场转客户, 转客户给销售 } from "@/lib/enterprise/market-transfer";
 import { 市场分配进线索验证 } from "@/lib/enterprise/market-assign-node";
 import { 超时回收日, 超时起点, 节点超时天数, 计时起点, 记沟通要下一步时间 } from "@/lib/project/timeout";
-import { 项目按必填走, 是占位值, 还差 as 必填还差, 必填叫法 } from "@/lib/project/required";
+import { 项目按必填走, 节点推进管, 按必填走, 是占位值, 还差 as 必填还差, 必填叫法 } from "@/lib/project/required";
+import { 是导入项目 } from "@/lib/project/imported-db";
 import { 字典of, 是交付 } from "@/lib/project/stage-dict";
 import type { 回收预演底子 } from "@/lib/enterprise/recycle-text";
 import { 读团队 } from "@/lib/sync/client";
@@ -649,7 +650,9 @@ export async function 看板推进预检(projectId: string, 到: 位置): Promis
     const 去 = 本套位置({ ...到, result: null }, 字典);
     const 往前 = !p.result && 节点序号(去, 字典) > 节点序号(现, 字典);
     // 节点推进管不管这个项目（默认全部项目都管，客户 11-19；设置成只管新建的时存量不拦）：和 改节点 同一个判断
-    if (!往前 || !项目按必填走(规则, p)) return { ok: true, 还差: [] };
+    // 导入的订单项目豁免节点必填（E-735 / E-737），和 改节点 同一个判断
+    const 导入的 = 往前 && p.phase === "订单" && 节点推进管(规则, p) && 按必填走(规则, p.node) ? await 是导入项目(prisma, p) : false;
+    if (!往前 || !项目按必填走(规则, { ...p, 导入的 })) return { ok: true, 还差: [] };
     const 差 = 必填还差(规则, await 读必填数据(prisma, p, 规则));
     // 缺着必填拖不过去 = 被拦一次（必填拦截记录，客户 11-23）；卡片弹回、就地补填。补齐后真推再被拦，10 分钟内不重复记。
     // 和 记完成节点被拦 同一套排除：待分配占位、补全期、往前推不给（「仅上级推」时负责人本人往前推）是没权限，真推也推不动，不记
@@ -693,7 +696,8 @@ export async function 记完成节点被拦(projectId: string): Promise<void> {
     const 差fn = 有效沟通差of(prisma, p, 规则);
     const 关 = await 企业版推进关(prisma, p, { ...下, result: null }, 规则, async () => (差记 = await 差fn()));
     if (关) return void (await (关 === 缺本节点沟通(现.node) ? 记("本节点沟通", [`${现.node}的沟通`]) : 记("线索验证", 差记 ?? ["需求状态"])));
-    if (!项目按必填走(规则, p)) return;
+    const 导入的 = p.phase === "订单" && 节点推进管(规则, p) && 按必填走(规则, p.node) ? await 是导入项目(prisma, p) : false;
+    if (!项目按必填走(规则, { ...p, 导入的 })) return;
     const 差 = 必填还差(规则, await 读必填数据(prisma, p, 规则));
     if (差.length) await 记("节点必填", 差.map(必填叫法));
   } catch (e) {

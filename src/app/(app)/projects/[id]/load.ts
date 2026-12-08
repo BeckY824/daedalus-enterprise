@@ -10,7 +10,8 @@ import { 只读客户 } from "@/lib/team-scope";
 import type { SessionUser } from "@/lib/auth";
 import { 项目收藏了吗 } from "@/lib/favorites";
 import { 回收认的最近跟进, 能管项目, 能改项目下一步时间, 能加组员, 能改组员, 能放回公海, 能改节点, 上级只推, 往前推不给, 补全期不给, 直属才推, 角色字典, 异常类别字典, 能进公海的阶段, 看得到的客户, 露客户, 读必填数据, 自动推得到, 超时成员线, 超时线 } from "@/lib/project/db";
-import { 项目按必填走, 节点推进管, 节点必填, 还差, 有效沟通还差, 必填叫法, 项目来源有值, type 必填数据 } from "@/lib/project/required";
+import { 项目按必填走, 按必填走, 豁免节点必填, 节点推进管, 节点必填, 还差, 有效沟通还差, 必填叫法, 项目来源有值, type 必填数据 } from "@/lib/project/required";
+import { 是导入项目 } from "@/lib/project/imported-db";
 import { 负责人候选 } from "@/lib/owners";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 列无效凭证 } from "@/lib/enterprise/invalid-attach-gate";
@@ -354,7 +355,10 @@ export async function 读项目详情(me: SessionUser, id: string, 选项?: { �
   // 读必填数据 只读一遍：必填差、存一下就推、有效沟通差共用；已签收认法用页面字典那一份（备货物流格 同一份行），不另查一句（客户详情查询条数上限）
   let 必填数据读: Promise<必填数据> | null = null;
   const 必填数据 = () => (必填数据读 ??= (async () => 读必填数据(prisma, p, 规则, 企业 ? 已签收认法(await 页面字典("projLogistics")) : undefined))());
-  const 必填差 = !公海 && !创建只读 && 项目按必填走(规则, p) ? 还差(规则, await 必填数据()) : null;
+  // 导入的：前置条件和 db.ts 改节点 / actions.ts 看板预检同一个（公海、节点推进不管、节点没配必填的不查库）
+  const 导入的 = 企业 && !公海 && !创建只读 && p.phase === "订单" && 节点推进管(规则, p) && 按必填走(规则, p.node) ? await 是导入项目(prisma, p) : false;
+  const 必填差 = !公海 && !创建只读 && 项目按必填走(规则, { ...p, 导入的 }) ? 还差(规则, await 必填数据()) : null;
+  const 导入订单豁免 = !p.result && 豁免节点必填({ phase: p.phase, 导入的 });
   // 「仅上级推」下上级手动推到一个已经齐了的节点会停在那（一次只推一格，客户 11-19 定稿）：负责人存一下就会自动推一格，项目页说一句。
   // 只在这个情况出：仅上级推、齐了、看的人能改字段、存一下真推得动（和 按必填推进 同一个判断）
   const 存一下就推 = !!必填差 && !必填差.length && !负责人可推(规则) && 能改 && !!(await 自动推得到(prisma, 规则, me, p, 必填数据));
@@ -553,7 +557,7 @@ export async function 读项目详情(me: SessionUser, id: string, 选项?: { �
     // 指定分配时间（PR3）：还没到点的定时，详情上写时间和分给谁；录入人、能分配的人能改 / 取消 / 改成现在分配
     ...(企业 && p.scheduledAssignAt && p.awaitAssignAt && !p.pooledAt ? { 定时分配: {
       时间: 时刻转北京墙钟(p.scheduledAssignAt)!, 给谁: p.scheduledAssignTo ? 叫(p.scheduledAssignTo) ?? "已不在的成员" : null, 能动: !!org && 能动定时(me, p, org),
-    } } : {}), 要下一步, 能记沟通, ...(能记售后回访 ? { 能记售后回访: true } : {}), ...(能排下次回访 ? { 能排下次回访: true } : {}), 组员记沟通: 能记沟通 && !能改, 可改沟通, 可删沟通, ...(本人候选.size ? { 服务器现在: 现在.toISOString() } : {}), 必填, 不给推, 不给推谁能推, 交付只在尾款, 能改节点: 节点能改, ...(企业 && p.customer.pool ? { 客户在公海: true } : {}), 能转让: 能转,
+    } } : {}), 要下一步, 能记沟通, ...(能记售后回访 ? { 能记售后回访: true } : {}), ...(能排下次回访 ? { 能排下次回访: true } : {}), 组员记沟通: 能记沟通 && !能改, 可改沟通, 可删沟通, ...(本人候选.size ? { 服务器现在: 现在.toISOString() } : {}), 必填, ...(导入订单豁免 ? { 导入订单豁免: true as const } : {}), 不给推, 不给推谁能推, 交付只在尾款, 能改节点: 节点能改, ...(企业 && p.customer.pool ? { 客户在公海: true } : {}), 能转让: 能转,
     // 转给谁以后自己还看得到（11-03 A5-3）：总管理、上级转给下属照样能看，提示不说「看不到」，转完也不跳回列表。
     // 按转完的样子算：转让走 换负责人，同时清待分配（owner-write.ts）——不清的话本线管理靠「待分配放开」看得到，会误算成转给圈外的人也还能看（#392 审查）
     ...(企业版() && 能转 && org && 原负责人在市场手里(org, p.ownerId) ? { 原是市场成员: true } : {}),

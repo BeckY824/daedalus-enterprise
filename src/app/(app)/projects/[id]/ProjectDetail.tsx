@@ -26,6 +26,7 @@ import { 其他没写好, 不填项, 去不填, 未选占位 } from "@/lib/enter
 import { 有值, 空值符, 空显 } from "@/lib/empty-value";
 import { 原负责人不能领回提示, 客户在公海不能改回话 } from "@/lib/enterprise/pool-rules";
 import { 必填叫法, 必填项们, type 必填项 } from "@/lib/project/required";
+import { 导入项目灰字 } from "@/lib/project/imported";
 import { PageHead, CustomerLink, FOLLOW_TYPE_ICON } from "@/components/ui";
 import { 跟进方式名 } from "@/lib/follow-method";
 import { useBusiness } from "@/lib/business-client";
@@ -267,6 +268,8 @@ export type 项目详情 = {
    */
   /** 交付结清只能在尾款结算点（客户 11-19 定稿；现在受节点推进开关管，load.ts 和 db.ts 改节点 同一个判断）；不传 = 不查 */
   交付只在尾款?: boolean;
+  /** 订单阶段且是导入来的项目：豁免节点必填（Even E-735 / E-737），界面给一行灰字说明 */
+  导入订单豁免?: true;
   必填: { 配了: string[]; 还差: string[]; /** 「仅上级推」下这个节点已经齐了、看的人存一下就会自动推一格（load.ts） */ 存一下就推?: boolean } | null;
   /** 企业版 D-37：负责人有直属上级、我又不是这位上级（也不是老板）时，往前推不给的那句话；null = 能推 */
   不给推: string | null;
@@ -1419,6 +1422,11 @@ export default function ProjectDetail({
       {p.必填 && !p.result && !p.必填.还差.length && (
         <div className="proj-miss is-ok">
           <div className="proj-miss-t">{齐话}</div>
+        </div>
+      )}
+      {p.导入订单豁免 && (
+        <div className="proj-import-exempt" title={导入项目灰字} data-testid="proj-import-order-exempt">
+          {导入项目灰字}
         </div>
       )}
     </Card>

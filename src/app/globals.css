@@ -5940,6 +5940,7 @@ span.cu-said { display: inline; margin: 0 0 0 var(--s2); }
 .proj-miss-chip { display: inline-flex; align-items: center; gap: 4px; max-width: 100%; min-height: var(--hit); padding: 0 8px; border: 1px solid var(--warning-line); border-radius: var(--r-tag); background: var(--panel); color: var(--ink); font: inherit; font-size: var(--fs-note); text-align: left; overflow-wrap: anywhere; }
 button.proj-miss-chip { cursor: pointer; }
 .proj-miss-dot { flex: none; width: 5px; height: 5px; border-radius: 999px; background: var(--warning); }
+.proj-import-exempt { margin-top: 10px; color: var(--text-muted); font-size: var(--fs-min); line-height: 18px; min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .proj-miss-help { margin-top: 6px; color: var(--warning-text); font-size: var(--fs-min); line-height: 18px; overflow-wrap: anywhere; }
 /* 沟通条目头一行：时间、已修改、⋮ 一直在这一行右边不折。左段（.proj-fu-l）11-25 起也不折（全站一行 + 省略号 + 悬停，方案-售后回访 第五节）：
    放不下先省方式（缩得最快），再省发起、谁，每格至少留一个字 +「…」，最后才省提醒标；售后回访、阶段两块标不缩；整段悬停看全文（title）。

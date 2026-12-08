@@ -354,9 +354,19 @@ export function 只管新建之后(规则: 组织规则): string | null {
   return 规则.节点推进.范围 === "新建" ? 规则.节点推进.生效于 ?? null : null;
 }
 
-/** 这个项目在它现在的节点上按必填走：节点推进管它、这个节点配了至少一样。拦手动推、自动推、项目页还差、看板预检都走这一个 */
-export function 项目按必填走(规则: 组织规则, p: { node: string; createdAt: Date | string }): boolean {
-  return 节点推进管(规则, p) && 按必填走(规则, p.node);
+/**
+ * 订单阶段且是导入来的项目，豁免节点必填（Even E-735 / E-737）：
+ * 手动推节点不拦、项目页不列「还差」、试算不算「会被拦」、看板预检不拦；
+ * 只免节点必填：交付结清硬门（尾款结算 + 勾尾款结清 + 验收）不放，线索 / 商机不豁免；
+ * 自动推进 / 回收预演调用时不传「导入的」= 不豁免，行为照旧。
+ */
+export function 豁免节点必填(p: { phase?: string | null; 导入的?: boolean }): boolean {
+  return p.phase === "订单" && !!p.导入的;
+}
+
+/** 这个项目在它现在的节点上按必填走：没豁免、节点推进管它、这个节点配了至少一样。拦手动推、自动推、项目页还差、看板预检都走这一个 */
+export function 项目按必填走(规则: 组织规则, p: { node: string; createdAt: Date | string; phase?: string | null; 导入的?: boolean }): boolean {
+  return !豁免节点必填(p) && 节点推进管(规则, p) && 按必填走(规则, p.node);
 }
 
 /** 现在这个节点还差哪几样（按配的顺序）；空 = 齐了。没配的节点永远空 */
