@@ -372,3 +372,16 @@ it("旧链接 ?tab=switches（单 2b 审后）：系统管理员打开「只看�
     expect(await 销.page.getByTestId("set-only-switch").getAttribute("aria-pressed")).toBe("false");
   } finally { await 销.page.close(); }
 }, 60_000);
+
+it("E-1026 审后必改：带 ?tab=project#project.dict_tabs 进页、项目模式开着：# 说了算，最后落在「业务与 AI」组（业务配置段），不被 ?tab= 的 project 跳回去", async () => {
+  const 项目设置 = { 角色们: [{ id: "r1", name: "技术负责人", active: true, 用的人: 2 }], 类别们: [], 组织规则: null, 企业选项: null, 持有: {}, 提成比例: null, 能改提成比例: false, 挡: { 字典: null, 持有上限: null, 节点时限: null, 必填字段: null, 阶段规则: null } };
+  const { page, errors } = await 开页(browser, 页包, props("系统管理员", { 项目设置 }), 1280, "?tab=project#project.dict_tabs");
+  try {
+    await page.locator('[data-set-group="biz"] .set-nav-grp[aria-current="true"]').waitFor();
+    // 等两个 effect 都跑完再看：最后选中的仍是业务与 AI 组，项目组没亮
+    await page.waitForTimeout(300);
+    expect(await page.locator('[data-set-group="biz"] .set-nav-grp[aria-current="true"]').count()).toBe(1);
+    expect(await page.locator('[data-set-group="project"] .set-nav-grp[aria-current="true"]').count()).toBe(0);
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+}, 60_000);

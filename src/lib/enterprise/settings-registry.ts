@@ -38,7 +38,8 @@ export const 只个人可见段: readonly string[] = ["profile", "password", "ke
  * 企业选项字典的每一类一条（E-1026）：由 字典定义 生成，不手抄；新加一类自动能搜到。
  * 锚 dict.<种类> 落在 EntDictSeg 里那一类的字典卡上，打开设置页带 #dict.<种类> 就切到那一类（seg/EntDictSeg.tsx 听地址栏和跳转事件）
  */
-const 说明关键词 = (说明: string): string[] => 说明.split(/[，。、；：（）()\s的时或和在是]/).map((x) => x.trim()).filter((x) => x.length >= 2);
+// 只按标点和空白切，不按「的 / 时 / 是 / 和」这类单字切（切了会让每个字典都搜到一堆无关词）
+export const 说明关键词 = (说明: string): string[] => 说明.split(/[，。、；：（）()\s]/).map((x) => x.trim()).filter((x) => x.length >= 2);
 export const 字典设置项们: readonly 设置项[] = 字典种类们.map((k) => {
   const 定义 = 字典定义[k];
   const 别名 = [...new Set(["选项", "下拉", "自定义", "字典", `${定义.名}选项`, `自定义${定义.名}`, `${定义.名}下拉`, ...说明关键词(定义.说明)])].filter((a) => a !== 定义.名);
