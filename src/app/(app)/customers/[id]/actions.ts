@@ -56,6 +56,7 @@ import { 不是同号留痕, 不是同号留痕SQL, 同号标题问题 } from "@
 import { 清历史隐藏标记 } from "@/lib/enterprise/history-hide";
 import { 读客户复制上一条 } from "@/lib/enterprise/copy-hint";
 import { 记重复标记 } from "@/lib/enterprise/meaningless-dup";
+import { 点评后有进展 } from "@/lib/enterprise/review-progress-notice";
 const 只有总管理能恢复话 = "只有系统管理员或回收站副手能恢复删掉的记录";
 
 /**
@@ -467,6 +468,8 @@ export async function saveFollowUp(input: FollowUpInput) {
         detail: { 客户: 全称或显名(customer), 类型: "method" in data && data.method ? data.method : 类型名(data.type), 状态: data.status, 内容: data.content.slice(0, 120), ...(input.id && 企业版() ? { 改了, ...(本人窗口内 ? { 本人限时改: true } : {}) } : {}) } });
       const 挂不上 = 挂到 ? await 挂项目(user, id, input.customerId, 挂到, tx, 挂时组织, 售后) : null;
       if (挂不上) throw new 挂不上项目(挂不上);
+      // F-072：新记的沟通挂上项目 = 项目有了进展，提醒 30 天内点评过它的人（改已有沟通不算）
+      if (挂到 && !input.id) await 点评后有进展(tx, { projectId: 挂到, 谁: user.id, 事件: { 种: "跟进" } });
       // 售后回访顺手排的计划 = 下次回访：主题带「售后回访 · 项目名」，记下给哪个交付结清项目排的（完成计划时默认挂回它，11-25 第十节第 15 条）
       const 回访项目名 = 售后 && 挂到 && extra?.plan ? (await 看全部(() => tx.project.findUnique({ where: { id: 挂到! }, select: { name: true } })))?.name ?? "" : null;
       for (const item of extra?.tasks ?? []) {
