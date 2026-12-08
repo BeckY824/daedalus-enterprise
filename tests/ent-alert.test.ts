@@ -617,6 +617,25 @@ describe("客户群 @ 当班负责人（ALERT_AT_EVEN）", () => {
   });
 });
 
+describe("夜扫完成（k=info）不算报错", () => {
+  const 完成 = (i: number) => ({ t: new Date(T0 - 2 * 分 + i * 1000).toISOString(), k: "info", src: "server", type: "夜扫完成", route: "夜扫/完成", kind: "nightly", role: "系统", ms: 3000, items: [] });
+  it("评规则遇到 30 条夜扫完成（含误标 k=err 的）不命中任何规则", () => {
+    const 一批 = Array.from({ length: 30 }, (_, i) => 完成(i));
+    expect(评规则(一批, T0)).toEqual([]);
+    expect(评规则(一批.map((x) => ({ ...x, k: "err" })), T0)).toEqual([]);
+  });
+  it("运行：磁盘上 30 条夜扫完成不发任何告警", async () => {
+    记(30, 2, { k: "info", type: "夜扫完成", route: "夜扫/完成", kind: "nightly", role: "系统", ms: 3000 });
+    expect((await 跑()).发出).toHaveLength(0);
+  });
+  it("日报不把夜扫完成算进服务端报错", async () => {
+    const { 汇总 } = await import("../scripts/telemetry-daily.mjs");
+    const 一批 = Array.from({ length: 5 }, (_, i) => 完成(i));
+    const 文 = 汇总([...一批, ...一批.map((x) => ({ ...x, k: "err" }))], { 起: T0 - 3600_000, 止: T0 });
+    expect(文).toContain("报错 0 条");
+  });
+});
+
 describe("R5：夜扫任务连续失败（短板 #2）", () => {
   const 夜 = (任务: string, n: number, 补: Partial<行> = {}) => ({ type: "夜扫任务出错", name: "Error", route: `夜扫/${任务}`, kind: "nightly", role: "系统", ms: 12, n, msg: `夜扫任务「${任务}」出错`, ...补 });
 

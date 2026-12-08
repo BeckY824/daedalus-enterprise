@@ -4,7 +4,7 @@
  * 这里和业务代码走同一个业务钟（lib/business-clock），业务按哪天算、测试就按哪天造。
  * tests/utc-date-cap.test.ts 守着：tests/ 里 UTC 取日的写法只减不增。
  */
-import { businessDayjs } from "@/lib/business-clock";
+import { businessDayjs, businessValueOf } from "@/lib/business-clock";
 
 /** 业务今天往后数 n 天（负数往前），YYYY-MM-DD */
 export function 北京日期(偏移天数 = 0): string {
@@ -14,4 +14,16 @@ export function 北京日期(偏移天数 = 0): string {
 /** 某个时刻落在业务日历的哪一天，YYYY-MM-DD */
 export function 北京日(时刻: Date): string {
   return businessDayjs(时刻).format("YYYY-MM-DD");
+}
+
+/**
+ * 固定时刻（北京时间）："YYYY-MM-DD"、"YYYY-MM-DD HH:mm"、"YYYY-MM-DDTHH:mm[:ss]"。
+ * 用数字毫秒构造，不走 new Date(串)：给「注入的固定时钟 / 现在入参」用，和真实今天无关。
+ */
+export function 北京时刻(串: string): Date {
+  const [日, 时分 = "00:00"] = 串.replace("T", " ").split(" ");
+  const [时, 分 = 0, 秒 = 0] = 时分.split(":").map(Number);
+  const 毫秒 = businessValueOf(日) + 时 * 3_600_000 + 分 * 60_000 + 秒 * 1000;
+  if (!Number.isFinite(毫秒)) throw new Error(`北京时刻 解析不出来：${JSON.stringify(串)}`);
+  return new Date(毫秒);
 }

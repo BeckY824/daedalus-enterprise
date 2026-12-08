@@ -1,0 +1,50 @@
+#!/usr/bin/env node
+/**
+ * 单测全套分片（按实测耗时均分，取代 vitest 自带的 --shard：它按文件哈希切，不看耗时，8 片从 394 秒到 1008 秒不等）。
+ *
+ *   node scripts/ci/unit-shards.mjs <第几片> <共几片>     # 打出这片要跑的文件，空格分隔
+ *
+ * 做法：tests 下全部 *.test.ts，按 scripts/ci/unit-timing.json 的秒数从大到小，依次放进当前最空的一片（LPT）。
+ * 表里没有的新文件按表里中位数算；结果只看文件名和表，同样输入永远同样输出（每片各自算一遍，互相一致）。
+ */
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
+
+function 找用例(dir, out = []) {
+  for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+    const p = path.join(dir, e.name);
+    if (e.isDirectory()) 找用例(p, out);
+    else if (e.name.endsWith(".test.ts")) out.push(path.relative(ROOT, p).split(path.sep).join("/"));
+  }
+  return out;
+}
+
+export function 分片(文件们, 秒表, 片数) {
+  const 值 = Object.values(秒表).sort((a, b) => a - b);
+  const 中位 = 值.length ? 值[Math.floor(值.length / 2)] : 1;
+  const 权 = (f) => Math.max(秒表[f] ?? 中位, 0.5);
+  const 排 = [...文件们].sort((a, b) => 权(b) - 权(a) || (a < b ? -1 : 1));
+  const 片 = Array.from({ length: 片数 }, () => ({ 秒: 0, 文件: [] }));
+  for (const f of 排) {
+    const 最空 = 片.reduce((m, x) => (x.秒 < m.秒 ? x : m), 片[0]);
+    最空.秒 += 权(f);
+    最空.文件.push(f);
+  }
+  return 片.map((x) => ({ 秒: x.秒, 文件: x.文件.sort() }));
+}
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  const i = Number(process.argv[2]);
+  const n = Number(process.argv[3]);
+  if (!Number.isInteger(i) || !Number.isInteger(n) || i < 1 || i > n) {
+    console.error("用法：node scripts/ci/unit-shards.mjs <第几片> <共几片>");
+    process.exit(2);
+  }
+  const 表 = JSON.parse(fs.readFileSync(path.join(ROOT, "scripts/ci/unit-timing.json"), "utf8")).秒;
+  const r = 分片(找用例(path.join(ROOT, "tests")), 表, n);
+  console.error(`片 ${i}/${n}：${r[i - 1].文件.length} 个文件，估 ${Math.round(r[i - 1].秒)} 秒（各片 ${r.map((x) => Math.round(x.秒)).join("/")}）`);
+  console.log(r[i - 1].文件.join(" "));
+}

@@ -20,6 +20,22 @@ describe("认页面", () => {
     expect(认页面("/channels", null)?.提示).toContain("渠道列表");
   });
 
+  it("地址栏的负责人 id 说成人名，查不到：企业版写「已停用成员」，非企业版（表为空）不写这个条件，都不露数据库编号", () => {
+    const id = `u${Date.now().toString(36)}x`;
+    const 有 = 认页面("/customers", 参数(`ownerId=${id}`), null, undefined, DEFAULT_BUSINESS, { [id]: "某某" });
+    expect(有?.标签).toBe("客户，筛了负责人 某某");
+    expect(有?.提示).not.toContain(id);
+    const 停 = 认页面("/customers", 参数(`ownerId=${id}&salesOwnerId=${id}`), null, undefined, DEFAULT_BUSINESS, { 别人: "某某" });
+    expect(停?.标签).toBe("客户，筛了负责人 已停用成员、销售负责人 已停用成员");
+    expect(停?.提示).not.toContain(id);
+    for (const 空 of [undefined, {}]) {
+      const 无 = 认页面("/customers", 参数(`ownerId=${id}&salesOwnerId=${id}`), null, undefined, DEFAULT_BUSINESS, 空);
+      expect(无?.标签).toBe("客户");
+      expect(无?.提示).not.toContain(id);
+    }
+    expect(认页面("/channels", 参数(`channelOwnerId=${id}`), null, undefined, DEFAULT_BUSINESS, { [id]: "某某" })?.标签).toContain("渠道负责人 某某");
+  });
+
   it("列表页带筛选：筛选条件是问题的一部分", () => {
     const r = 认页面("/customers", 参数("followStatus=已签约"));
     expect(r?.标签).toBe("客户，筛了跟进状态 已签约");
@@ -209,7 +225,7 @@ describe("记录页登记的名字", () => {
     const src = (await import("node:fs")).readFileSync(new URL("../src/app/(app)/customers/[id]/RecordView.tsx", import.meta.url), "utf8");
     // 登记的是「叫这位」：企业版是客户显名（简称 → 全称 → 客户编号，全称选填后也不空），桌面端照旧全称（11-19 客户名称选填）
     expect(src).toContain("登记详情名(叫这位)");
-    expect(src).toMatch(/const 叫这位 = 企业 \? 客户显名\(customer\) : customer\.name;/);
+    expect(src).toMatch(/const 叫这位 = 企业 \? 客户显名\(看的\) : 看的\.name;/);
   });
 });
 
@@ -218,8 +234,10 @@ it("客户页实际筛选完整携带，状态和档案字段跟随业务显示�
   const { BUSINESS_PRESETS } = await import("@/lib/business-config");
   const filters = 参数("salesOwnerId=s1&channelOwnerId=c1&grade=高管&directOf=ch1&batch=b1&followStatus=已试听&pool=1&country=德国&source=展会");
   // 新增第五个业务配置参数，旧调用仍兼容。
-  const r = 认页面("/customers", filters, null, ["甲"], BUSINESS_PRESETS.外贸出口);
-  for (const token of ["销售负责人", "s1", "渠道负责人", "c1", "职位 高管", "直接推荐", "ch1", "导入批次", "b1", "已寄样", "公海", "德国", "展会"]) expect(r?.提示).toContain(token);
+  const r = 认页面("/customers", filters, null, ["甲"], BUSINESS_PRESETS.外贸出口, { s1: "销售甲", c1: "渠道乙" });
+  for (const token of ["销售负责人 销售甲", "渠道负责人 渠道乙", "职位 高管", "直接推荐", "ch1", "导入批次", "b1", "已寄样", "公海", "德国", "展会"]) expect(r?.提示).toContain(token);
+  // 给人看的话里不露 id（id 只在结构化范围里，服务端意图直连用，不进对话文字）
+  expect(r?.提示).not.toMatch(/\bs1\b|\bc1\b/);
   expect(r?.范围?.筛选).toEqual(Object.fromEntries(filters));
 });
 

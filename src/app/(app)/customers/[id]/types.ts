@@ -266,10 +266,14 @@ export type RecordProps = {
    * 下一步：项目下一步时间（待办里摆一行只读的，第 2 条）。null = 不是项目模式，「跟进」照旧就地记
    */
   跟进去处?: import("@/lib/enterprise/customer-follow-feed").跟进去处[] | null;
+  /** F-062：能改时待办「项目」行把下一步时刻存回去。不传 = 纯文字 */
+  存下一步?: import("@/components/NextStepTimeButton").存下一步时间;
   /** 「跟进」菜单里「转让」用：转让原因字典 + 我是谁（同客户列表 useTransferConfirm） */
   转让原因?: { 选项: string[]; 自己: string };
   /** 企业版只用项目（P14 第 2 条）：待办卡里摆的跟进计划，这位客户所有没完成的（只读，到计划页去办）。不给 = 别的版本 */
   待办计划?: { id: string; subject: string; plannedAt: string | null; plannedHasTime?: boolean | null; 接手自?: string; 他人?: boolean; 可操作?: boolean; 标签?: string | null }[];
+  /** 同事在他们项目上排的、我看不到的待办计划条数（P-看-12、P-界面-62：只给个数，不给标题、负责人、链接） */
+  同事待办数?: number;
   users: 可选成员[];
   channels: { id: string; name: string }[];
   /** 服务端是否配置了 AI。没配时 AI 面板整体不渲染 */

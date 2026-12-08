@@ -14,9 +14,9 @@ import { 查完再写 } from "@/lib/check-then-write";
 import { 钉住老签约 } from "@/lib/contract-owner";
 import { revalidatePath } from "next/cache";
 import { prisma, defaultClient } from "@/lib/prisma";
-import { 看全部, 看得到, 读的我, 同事的客户, 只读话, 虚线只读挡, 虚线只读的, type 谁 } from "@/lib/team-scope";
+import { 看全部, 看得到, 读的我, 同事的客户, 只读话, 虚线只读挡, 虚线只读的 } from "@/lib/team-scope";
 import { 同事撞号说法, type 查重种类 } from "@/lib/sync/dedupe";
-import { 离职负责人找谁, 离职负责人说法 } from "@/lib/enterprise/departed-owner";
+import { 离职负责人找谁 } from "@/lib/enterprise/departed-owner";
 import { 问同事 } from "@/lib/sync/dedupe-client";
 import { requireUser } from "@/lib/auth";
 import { 可选客户 } from "@/lib/options";
@@ -33,7 +33,7 @@ import {
 import { FOLLOW_STATUSES, DECISION_STATUSES, OPP_STAGES } from "@/lib/constants";
 import { 客户存了推项目 } from "@/lib/project/auto-advance";
 import { recordAudit, describeCustomerChanges } from "@/lib/audit";
-import { 唯一负责人, 不能当负责人 } from "@/lib/owners";
+import { 唯一负责人, 不能当负责人, 不能接收 } from "@/lib/owners";
 import { getBusiness } from "@/lib/business";
 import { 写签约金额, 带币种, 商机币种, 签约币种, 签约金额, 签约合计 } from "@/lib/money-db";
 import { 金额 as 显示金额, 是币种, 规整币种 } from "@/lib/currency";
@@ -55,12 +55,13 @@ import { 记换负责人, 是我刚换的, 删被撤的换负责人记录, 公�
 import { 撤回项目公海 } from "@/lib/enterprise/pool-undo";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 客户显名, 客户引, 全称或显名, 显名列 } from "@/lib/enterprise/customer-title";
+import { 公海名打码 } from "@/lib/enterprise/phone-mask";
 import { 落到渠道 } from "@/lib/enterprise/channel-main";
 import { 是主渠道入口, 渠道启用 } from "@/lib/enterprise/channel-main-core";
 import { 能转让客户, 是系统管理员, 转自己客户要申请 } from "@/lib/enterprise/permissions";
 import { 改客户挡, 公海先领话 } from "@/lib/enterprise/follow-perm";
 import { 有同事在推的客户, 同事在推不能删话 } from "@/lib/enterprise/colleague-projects";
-import { 权限组织 } from "@/lib/enterprise/org";
+import { 权限组织, 读组织 } from "@/lib/enterprise/org";
 import { 补潜客培育, 要补潜客培育 } from "@/lib/project/nurture";
 import { 只用项目挡老入口 } from "@/lib/enterprise/project-only";
 import { 算市场转客户 } from "@/lib/enterprise/market-transfer";
@@ -71,12 +72,14 @@ import { 选的原因, 可选项, 客户分配序号 } from "@/lib/enterprise/di
 import { 建档记自持, 补客户分配 } from "@/lib/enterprise/customer-assign-way";
 import { 验号码, 验客户电话 } from "@/lib/enterprise/contact-format";
 import { 客户电话撞号 } from "@/lib/enterprise/customer-phone-db";
+import { 撞的都点过否, 点过不是的客户, 二次新建挡号码 } from "@/lib/enterprise/repeat-inquiry-v1";
 import { 企业号码查重, 全公司查号, 撞号结论 } from "@/lib/enterprise/contact-dedupe";
 import { 号码记到主联系人 } from "@/lib/enterprise/primary-contact-number";
-import { 号码撞上, 客户名查重, 名撞说法, type 名撞结论 } from "@/lib/enterprise/dupe-ledger";
+import { 撞号说法, 撞号说法详, 撞到的字段 } from "@/lib/enterprise/dupe-say";
+import { 入口建档向导, 号码撞上, 客户名查重, 名撞放行, 名撞说法, type 名撞结论 } from "@/lib/enterprise/dupe-ledger";
 import { setOppStatus } from "../opportunities/actions";
 import { 认得, 联系人带号 } from "@/lib/project/hook";
-import { 客户的项目数, 持有上限起点, 写前核上限, 整批或不做, 整批超上限 } from "@/lib/project/db";
+import { 看得到的客户, 客户的项目数, 持有上限起点, 写前核上限, 整批或不做, 整批超上限 } from "@/lib/project/db";
 import { 生效组织规则 } from "@/lib/project/org-rules-store";
 import type { 组织规则 } from "@/lib/project/org-rules";
 import { 客户有验证中线索 } from "@/lib/project/lead-verify-guard";
@@ -94,7 +97,7 @@ import { 认新客户分配, 落新客户分配, 新客户建好再分, type 新
 import { 同号再次录入 } from "@/lib/enterprise/same-number-collab";
 import { 是占位号, 占位号提示 } from "@/lib/placeholder-phone";
 import { 带客户编号 } from "@/lib/customer-no";
-import { 市场指定方向挡 } from "@/lib/enterprise/assign-direction-pick";
+import { 市场指定方向挡, 新建指定方向挡 } from "@/lib/enterprise/assign-direction-pick";
 import { 认分配方向 } from "@/lib/enterprise/customer-region";
 import { 市场分配指定挡 } from "@/lib/enterprise/cust-auto-assign";
 import { 新建后定线 } from "@/lib/enterprise/flow-line";
@@ -211,27 +214,13 @@ export type CustomerSnapshot = Pick<
 export type DuplicateHit = {
   id: string | null;
   name: string | null;
+  customerNo?: number | null;
   school: string | null;
   salesOwnerName: string;
   createdAt: string | null;
   /** 企业版：负责人已离职（11-03 C4-5），该找谁（他在职的直属上级，没有就「系统管理员」） */
   负责人已离职找?: string;
 } | null;
-
-type 撞到的 = { id: string; name: string; shortName: string | null; customerNo: number | null; salesOwnerId: string | null; channelOwnerId: string | null; pool: unknown; salesOwner: { name: string } | null };
-// 撞到的客户要叫得出来（11-19 全称选填：空着兜简称 / 客户编号），所以带上显名列
-const 撞到的字段 = { ...显名列, salesOwnerId: true, channelOwnerId: true, pool: { select: { customerId: true } }, salesOwner: { select: { name: true } } } as const;
-
-/** 保存时撞号那句话：看得到的说是谁；业务员撞同事的只说负责人（同 DuplicateHit）。依据 =「手机号 138…」或「邮箱 a@b.com」 */
-async function 撞号说法(依据: string, dup: 撞到的, 我: 谁 | null, 客户: string): Promise<string> {
-  // 负责人已离职（11-03 C4-5）：不叫人去找他，指他的直属上级
-  const 找谁 = await 离职负责人找谁(dup.salesOwnerId);
-  // 查重提示里的客户名用 全称或显名（11-19 口径：有全称照旧写全称）
-  const 名 = 全称或显名(dup);
-  if (看得到(dup, 我)) return `${依据} 已存在（${名}），请勿重复录入${找谁 ? `；${离职负责人说法(找谁)}` : ""}`;
-  if (找谁) return `${依据} 已是${客户}「${名}」，请勿重复录入；${离职负责人说法(找谁)}`;
-  return 同事撞号说法(依据, 负责人显示名(dup.salesOwner?.name ?? "同事"), 名, 客户);
-}
 
 /** 按手机号查重。手机号唯一性最可靠，姓名可能重名。和保存那一步一样先规整：「138 0000 1111」就是 13800001111 */
 export async function checkDuplicate(phone: string, excludeId?: string): Promise<DuplicateHit> {
@@ -264,6 +253,7 @@ export async function checkDuplicate(phone: string, excludeId?: string): Promise
   return {
     id: 看得见 ? hit.id : null,
     name: 全称或显名(hit),
+    ...(看得见 && hit.customerNo != null ? { customerNo: hit.customerNo } : {}),
     school: 看得见 ? hit.school : null,
     salesOwnerName: 负责人显示名(hit.salesOwner?.name ?? "同事"),
     createdAt: 看得见 ? hit.createdAt.toISOString() : null,
@@ -352,8 +342,10 @@ async function 规整企业资料(
 
 const 换负责人请用转让话 = "换负责人请用「转让」，要填原因";
 
-export async function saveCustomer(input: CustomerInput, 接着?: unknown): Promise<SaveCustomerResult> {
+export async function saveCustomer(input: CustomerInput, 接着?: unknown, 入口输入?: string): Promise<SaveCustomerResult> {
   const me = await requireUser();
+  // 入口白名单（E-850 审查）：前端能直接调到这个动作，入口只认「建档向导」一种，别的值一律当没带，不信任意字符串
+  const 入口 = 入口输入 === 入口建档向导 ? 入口输入 : undefined;
   // 名字只有空格不收（第二轮 r2-data：原来存出一条没有名字的）。
   // 企业版客户全称选填（11-19 用户「新增客户里面：客户名称设为不必填」，P-抬头-16）：新建弹窗、建档向导、AI 建档卡都走这里，
   // 空着（含只有空格）照存空串；认是哪家靠号码（照旧必填）和客户编号，显示走抬头 / 客户显名（lib/enterprise/customer-title.ts）
@@ -408,10 +400,10 @@ export async function saveCustomer(input: CustomerInput, 接着?: unknown): Prom
   if (企号 && !企号.ok) return { ok: false, error: 企号.提示 };
   if (企号) {
     const 结论 = await 企业号码查重(prisma, 企号, me.id, await 读的我(defaultClient));
-    if (结论.状态 !== "首次录入") {
+    if (结论.状态 !== "首次录入" && !(await 撞的都点过否(prisma, me.id, await 全公司查号(prisma, 企号.类型, 企号.值, 企号.键), 企号.值))) {
       const 协同 = await 同号再次录入(me, 企号, { 入口: "手工建档", 渠道id: input.channelId, 内容: input.remark });
       // 撞了有人在跟的：记撞号台账（P-挂靠-01），向导查重时记过的 10 分钟内并成一行
-      const 撞 = 结论.状态 === "重复" ? await 号码撞上(me.id, await 读的我(defaultClient), 企号, 协同.走 ? "写进现有项目" : "拦截") : null;
+      const 撞 = 结论.状态 === "重复" ? await 号码撞上(me.id, await 读的我(defaultClient), 企号, 协同.走 ? "写进现有项目" : "拦截", 入口) : null;
       if (协同.走) return { ok: false, error: 协同.反馈, 同号协同: true };
       return { ok: false, error: 结论.提示, ...(撞 ? { 撞号: { 撞 } } : {}) };
     }
@@ -490,6 +482,12 @@ export async function saveCustomer(input: CustomerInput, 接着?: unknown): Prom
     }
   }
 
+  // E-850：手工建档也接二次新建挡（同一号码 30 天内第二次新建 → 转直属上级审批）；只拦新建，编辑不走
+  if (企业版() && !改前) {
+    const 话 = await 二次新建挡号码(me, [企号?.ok ? 企号.值 : null, 企电话?.ok ? 企电话.值 : null, phone], input);
+    if (话) return { ok: false, error: 话 };
+  }
+
   // 服务端再查一次重：表单上的提示只是给人看的，不能作为约束。
   // 空电话不查：两个都没留电话的人不是同一个人（原来这里会拿 "" 去比，没电话的人一个都存不了）
   /*
@@ -497,38 +495,51 @@ export async function saveCustomer(input: CustomerInput, 接着?: unknown): Prom
     （「138 0000 1111」和「13800001111」）会互相挡着，谁都改不了备注。号码没动就没有新添重复
   */
   // 看全部：业务员把自己客户的号改成同事客户的号，原来这里只看得到自己的、查不出来，悄悄存成两份同号档案
-  const 撞别人 = async (条件: () => Promise<Prisma.CustomerWhereInput>, 说法: string) => {
-    const dup = await 看全部(async () => prisma.customer.findFirst({
+  // 已点：本人点过「不是」的客户 id；出卡先挑没点过的（同号几位时，点过的再出一遍只得「已确认过了」，后面的卡永远出不来），都点过才退回原样
+  const 撞别人 = async (条件: () => Promise<Prisma.CustomerWhereInput>, 说法: string, 键: { 类型: "手机号" | "邮箱" | "微信" | "旺旺ID"; 值: string }, 已点: ReadonlySet<string> = new Set()) => {
+    // 同号的客户不多：全取出来在内存里先挑没点过的（不用 notIn：静态守门不许 notIn 接变量），都点过才退回第一位
+    const 们 = await 看全部(async () => prisma.customer.findMany({
       where: { AND: [await 条件(), ...(input.id ? [{ id: { not: input.id } }] : [])] },
       select: 撞到的字段,
+      take: 50,
     }));
-    return dup ? 撞号说法(说法, dup, await 读的我(defaultClient), b.customer) : null;
+    const dup = 们.find((c) => !已点.has(c.id)) ?? 们[0] ?? null;
+    return dup ? 撞号说法详(说法, dup, await 读的我(defaultClient), b.customer, me.id, 键, 入口) : null;
   };
   if (phone && !(改前 && phone === 改前.phone)) {
-    const 撞 = await 撞别人(async () => 同号条件(prisma, phone, await 分机留存起()), `手机号 ${phone}`);
-    if (撞) return { ok: false, error: 撞 };
-    // 企业版：再全公司比一遍联系人、号码子表、回收站（同建档向导；排除这位自己）
+    // E-850：确认卡点过「不是同一客户」（24 小时内）的，撞的客户全在其中就放行，不再按号码重复拦
     const 企验 = 企电话?.ok ? 企电话 : null;
-    const 企撞 = 企验 ? await 客户电话撞号(prisma, input.id, 企验, me.id, await 读的我(defaultClient)) : null;
+    // 撞的人 = 全公司查号（联系人、号码子表等）∪ 客户电话格带同号的（全公司查号不比电话格）；只在电话格带号的那位没点过就不放行，卡在这里出、不等事务里拦回
+    const 同号条件算 = async () => 同号条件(prisma, phone, await 分机留存起());
+    const 查点过 = !改前 && 企验;
+    const 撞ids = 查点过
+      ? [...new Set([...(await 全公司查号(prisma, "手机号", 企验.值, 企验.键)), ...(await 看全部(async () => prisma.customer.findMany({ where: await 同号条件算(), select: { id: true } }))).map((c) => c.id)])]
+      : [];
+    const 否放行 = 查点过 ? await 撞的都点过否(prisma, me.id, 撞ids, 企验.值) : false;
+    const 已点 = 查点过 ? await 点过不是的客户(prisma, me.id, 撞ids, 企验.值) : new Set<string>();
+    const 撞 = 否放行 ? null : await 撞别人(同号条件算, `手机号 ${phone}`, { 类型: "手机号", 值: phone }, 已点);
+    if (撞) return { ok: false, error: 撞.话, ...(撞.撞 ? { 撞号: { 撞: 撞.撞 } } : {}) };
+    // 企业版：再全公司比一遍联系人、号码子表、回收站（同建档向导；排除这位自己）
+    const 企撞 = 企验 && !否放行 ? await 客户电话撞号(prisma, input.id, 企验, me.id, await 读的我(defaultClient)) : null;
     if (企撞) return { ok: false, error: 企撞 };
   }
   // 按邮箱认的：邮箱没动的不查（同上面号码没动不查）。有电话的不拿邮箱挡——同一公司几位联系人共用 info@ 常见
   const 查邮箱 = 按邮箱认 && !phone && !(改前 && 邮箱键(交的邮箱) === 邮箱键(改前邮箱));
   if (查邮箱) {
-    const 撞 = await 撞别人(() => 同邮箱条件(prisma, 交的邮箱), `邮箱 ${交的邮箱}`);
-    if (撞) return { ok: false, error: 撞 };
+    const 撞 = await 撞别人(() => 同邮箱条件(prisma, 交的邮箱), `邮箱 ${交的邮箱}`, { 类型: "邮箱", 值: 交的邮箱 });
+    if (撞) return { ok: false, error: 撞.话, ...(撞.撞 ? { 撞号: { 撞: 撞.撞 } } : {}) };
   }
   // 按微信认的：同上，微信号没动的不查；有电话或邮箱的不拿微信挡
   const 查微信 = 按微信认 && !phone && !(改前 && 邮箱键(交的微信) === 邮箱键(改前微信));
   if (查微信) {
-    const 撞 = await 撞别人(() => 同微信条件(prisma, 交的微信), `微信 ${交的微信}`);
-    if (撞) return { ok: false, error: 撞 };
+    const 撞 = await 撞别人(() => 同微信条件(prisma, 交的微信), `微信 ${交的微信}`, { 类型: "微信", 值: 交的微信 });
+    if (撞) return { ok: false, error: 撞.话, ...(撞.撞 ? { 撞号: { 撞: 撞.撞 } } : {}) };
   }
   // 按阿里 ID 认的：同上，没动的不查；有电话、邮箱或微信的不拿阿里 ID 挡
   const 查阿里 = 按阿里认 && !phone && !(改前 && 邮箱键(交的阿里) === 邮箱键(改前阿里));
   if (查阿里) {
-    const 撞 = await 撞别人(() => 同阿里条件(prisma, 交的阿里), `阿里 ID ${交的阿里}`);
-    if (撞) return { ok: false, error: 撞 };
+    const 撞 = await 撞别人(() => 同阿里条件(prisma, 交的阿里), `阿里 ID ${交的阿里}`, { 类型: "旺旺ID", 值: 交的阿里 });
+    if (撞) return { ok: false, error: 撞.话, ...(撞.撞 ? { 撞号: { 撞: 撞.撞 } } : {}) };
   }
 
   /*
@@ -542,15 +553,16 @@ export async function saveCustomer(input: CustomerInput, 接着?: unknown): Prom
     : null;
   if (问的) {
     const 撞 = await 问同事(问的[0], 问的[1], input.id);
-    if (撞) return { ok: false, error: 同事撞号说法(问的[2], 撞.同事, 撞.客户名, b.customer) };
+    if (撞) return { ok: false, error: 同事撞号说法(问的[2], 撞.同事, b.customer, false) };
   }
 
   /*
     企业版新建按客户名（和公司）查重（2026-11-10，P-挂靠-01 / X-48）：和号码同一套，撞上有人在跟的客户拦下、露出负责人、记撞号台账；
     撞的是自己名下的只说「你名下已有」；公海、没负责人的不提示。第一期不做强录。编辑不查（改名不算新建）
   */
-  if (企业版() && !改前) {
-    const 名撞 = await 客户名查重(me.id, await 读的我(defaultClient), input.name, input.school);
+  // E-850：确认卡点过「不是同一客户」（24 小时内、撞的每位都点过）的，名字撞也放行；30 天二次新建挡上面已按号码照判
+  if (企业版() && !改前 && !(await 名撞放行(me.id, input.name, input.school))) {
+    const 名撞 = await 客户名查重(me.id, await 读的我(defaultClient), input.name, input.school, 入口);
     if (名撞) return { ok: false, error: 名撞说法(名撞, b.customer), 撞号: 名撞 };
   }
 
@@ -702,13 +714,19 @@ export async function saveCustomer(input: CustomerInput, 接着?: unknown): Prom
   */
   const 新分配 = 交了项目分配 ? await 认新客户分配(me, input.项目分配, input.salesOwnerId) : null;
   if (新分配 && "error" in 新分配) return { ok: false, error: 新分配.error };
+  // 指定分配也先定方向（F-063 补，12-03）：市场成员选了业务线内贸 / 外贸，负责人要在这个方向能挑的人里（同建档向导、客户页新增项目）
+  if (新分配 && !("error" in 新分配) && 新分配.分配.i === 0) {
+    const 方向不符 = await 新建指定方向挡(me, await 读组织(), 新分配.负责人, 企资料.bizLine);
+    if (方向不符) return { ok: false, error: 方向不符 };
+  }
   // 企业版普通销售新建的客户只能记在自己名下（10-27 会议，lib/enterprise/import-perm.ts），不看表单传来的
   const salesOwnerId = 新分配 ? (新分配.转客户 ? me.id : 新分配.负责人)
     : !input.id && (await 新建只给自己(me)) ? me.id : input.salesOwnerId || (await 唯一负责人());
   if (!salesOwnerId) return { ok: false, error: "请选择销售负责人" };
   // 换了负责人才查（老客户挂在没角色的人名下，改别的字段不拦）。11-03 完成度 D3-9
   if (salesOwnerId !== 改前?.salesOwnerId) {
-    const 不行 = await 不能当负责人(salesOwnerId);
+    // 编辑换负责人、新建给别人 = 接收，回收暂停的人也挡（Even：暂停接收新的分配和转让）；新建给自己不挡
+    const 不行 = 改前 || salesOwnerId !== me.id ? await 不能接收(salesOwnerId) : await 不能当负责人(salesOwnerId);
     if (不行) return { ok: false, error: 不行 };
   }
 
@@ -783,9 +801,17 @@ export async function saveCustomer(input: CustomerInput, 接着?: unknown): Prom
     const 建给销售 = 企业版() && salesOwnerId !== me.id && 算市场建给销售((await 权限组织())!, me.id, salesOwnerId);
     // 指定给销售算市场转客户：事务里核接手人的持有上限（同建档向导）
     const 分配规则 = 新分配?.转客户 ? await 生效组织规则() : null;
+    const 企验号 = 企电话?.ok && 企电话.值 ? 企电话 : null;
     const 建了 = await 查完再写(async (tx) => {
+      // 事务里的同号比对也认「确认卡点过不是」（E-850）：上面按号放行了，这里不能又拦回（拦回会再出一张已选过的卡，点「不是」只得「已确认过了」，永远建不成）
+      // 撞的人 = 全公司查号 ∪ 客户电话格带同号的（全公司查号不比电话格）：并集里每位都点过（或已批准二次新建）才放行同号条件，否则照旧拦第一个
+      const 同号们 = phone ? await 看全部(async () => tx.customer.findMany({ where: await 同号条件(tx, phone, 起), select: 撞到的字段 })) : [];
+      const 撞ids = [...new Set([...(企验号 ? await 全公司查号(tx, "手机号", 企验号.值, 企验号.键) : []), ...同号们.map((c) => c.id)])];
+      const 企号点过 = 企验号 && 撞ids.length ? await 撞的都点过否(tx, me.id, 撞ids, 企验号.值) : false;
       if (phone) {
-        const dup = await 看全部(async () => tx.customer.findFirst({ where: await 同号条件(tx, phone, 起), select: 撞到的字段 }));
+        // 出卡先挑没点过「不是」的那位（点过的再出一遍只得「已确认过了」，其余的卡永远出不来）；都点过才退回第一位
+        const 已点 = 企验号 && 撞ids.length ? await 点过不是的客户(tx, me.id, 撞ids, 企验号.值) : new Set<string>();
+        const dup = 企号点过 ? null : 同号们.find((c) => !已点.has(c.id)) ?? 同号们[0] ?? null;
         if (dup) return { 撞号: dup } as const;
       } else if (查邮箱) {
         const dup = await 看全部(async () => tx.customer.findFirst({ where: await 同邮箱条件(tx, 交的邮箱), select: 撞到的字段 }));
@@ -798,7 +824,7 @@ export async function saveCustomer(input: CustomerInput, 接着?: unknown): Prom
       const 事务里查的号 = 企号 ?? (企电话?.ok && 企电话.值 ? { 类型: "手机号" as const, 值: 企电话.值, 键: 企电话.键 } : null);
       if (事务里查的号) {
         const ids = await 全公司查号(tx, 事务里查的号.类型, 事务里查的号.值, 事务里查的号.键);
-        if (ids.length) return { 企撞: ids } as const;
+        if (ids.length && !(await 撞的都点过否(tx, me.id, ids, 事务里查的号.值))) return { 企撞: ids, 企撞号: 事务里查的号.值 } as const;
       }
       // 客户编号（11-17 PR-1）：同一个事务里取号，建不成号跟着回滚
       const created = await tx.customer.create({ data: await 带客户编号(tx, data) });
@@ -829,8 +855,11 @@ export async function saveCustomer(input: CustomerInput, 接着?: unknown): Prom
       throw e;
     });
     if ("超" in 建了) return { ok: false, error: 建了.超 };
-    if ("企撞" in 建了 && 建了.企撞) return { ok: false, error: (await 撞号结论(prisma, 建了.企撞, me.id, await 读的我(defaultClient))).提示 };
-    if ("撞号" in 建了 && 建了.撞号) return { ok: false, error: await 撞号说法(phone ? `手机号 ${phone}` : `邮箱 ${交的邮箱}`, 建了.撞号, await 读的我(defaultClient), b.customer) };
+    if ("企撞" in 建了 && 建了.企撞) return { ok: false, error: (await 撞号结论(prisma, 建了.企撞, me.id, await 读的我(defaultClient), 建了.企撞号)).提示 };
+    if ("撞号" in 建了 && 建了.撞号) {
+      const 说 = await 撞号说法详(phone ? `手机号 ${phone}` : `邮箱 ${交的邮箱}`, 建了.撞号, await 读的我(defaultClient), b.customer, me.id, phone ? { 类型: "手机号", 值: phone } : { 类型: "邮箱", 值: 交的邮箱 }, 入口);
+      return { ok: false, error: 说.话, ...(说.撞 ? { 撞号: { 撞: 说.撞 } } : {}) };
+    }
     const { created, 潜客培育 } = 建了;
     await recordAudit({
       user: me, action: "create", entity: "Customer", entityId: created.id,
@@ -1061,7 +1090,7 @@ function revalidateCustomer(id?: string) {
 /** 管 = 企业版系统管理员（P-判定-03）：同事负责的项目也一起删，不挡 */
 async function 删除依赖错误(db: Prisma.TransactionClient, ids: string[], 客户叫法: string, 管 = false): Promise<string | null> {
   // 提示里叫显名（全称选填，11-19）：name 换成显名，下面只拿来拼话
-  const visible = (await db.customer.findMany({ where: { id: { in: ids } }, select: { ...显名列, salesOwnerId: true } })).map((c) => ({ id: c.id, salesOwnerId: c.salesOwnerId, name: 客户显名(c) }));
+  const visible = (await db.customer.findMany({ where: { id: { in: ids } }, select: { ...显名列, salesOwnerId: true, pool: { select: { customerId: true } } } })).map((c) => ({ id: c.id, salesOwnerId: c.salesOwnerId, name: 公海名打码(客户显名(c), !!c.pool) }));
   if (!visible.length) return null;
   // 企业版 P-删-10：转让交接等接手人确认的客户不能删（不然接手人确认时客户已在回收站）；系统管理员也一样，先撤回交接
   if (软删开着()) {
@@ -1218,13 +1247,13 @@ async function 搬走并删(ids: string[], ownerId: string, 客户叫法: string
     if (dependencyError) throw new 客户删除阻塞(dependencyError);
     const 联系人 = await tx.contact.findMany({
       where: { customerId: { in: ids } },
-      include: { customer: { select: 显名列 } },
+      include: { customer: { select: { ...显名列, pool: { select: { customerId: true } } } } },
     });
     for (const c of 联系人) {
       await tx.unassignedContact.create({
         data: {
           id: c.id, name: c.name, position: c.position, phone: c.phone, email: c.email, wechat: c.wechat, remark: c.remark,
-          fromCustomerId: c.customerId, fromCustomerName: 客户显名(c.customer), createdAt: c.createdAt,
+          fromCustomerId: c.customerId, fromCustomerName: 公海名打码(客户显名(c.customer), !!c.customer.pool), createdAt: c.createdAt,
           wasPrimary: c.isPrimary,
           createdById: c.createdById,
           ownerId,
@@ -1437,7 +1466,7 @@ async function assignSalesOwner内(ids: string[], salesOwnerId: string, 原因?:
 
   if (!(await 在职(salesOwnerId))) return { ok: false, error: "该成员不存在或已停用，请选择一位在职成员" };
   // 没设角色的人、只读管理员不能接（交接也一样，原来能交接给管理员，11-03 完成度 C3-1）
-  const 不行 = await 不能当负责人(salesOwnerId);
+  const 不行 = await 不能接收(salesOwnerId);
   if (不行) return { ok: false, error: 不行 };
   // 虚线下属的客户限定层会静静滤掉，结果报成「已不存在」：先说真原因
   const 虚线 = await 虚线只读挡(defaultClient, ids);
@@ -1900,6 +1929,11 @@ export async function listContractLinks(customerId: string): Promise<{
   待办: { id: string; title: string; dueAt: string | null }[];
 }> {
   await requireUser();
+  // 只用项目模式整条拒（老的签约联动界面已被 只用项目挡老入口 挡住，防直接调用）；其余模式只核「看得到的客户」，不按项目过滤——与客户详情页口径一致（详情页只在只用项目模式滤）
+  const 老入口 = await 只用项目挡老入口("合同");
+  if (老入口) throw new Error(老入口);
+  // 调用者得看得到这位客户（走限定层，同客户页）
+  if (!(await 看得到的客户([customerId])).has(customerId)) throw new Error("没有找到这位客户");
   const [商机, 计划, 待办] = await Promise.all([
     prisma.opportunity.findMany({ where: { customerId, status: "OPEN" }, orderBy: { createdAt: "desc" }, select: { id: true, name: true, amount: true, stage: true, ...带币种.商机 } }),
     prisma.followPlan.findMany({ where: { customerId, done: false }, orderBy: { plannedAt: "asc" }, select: { id: true, subject: true, plannedAt: true, plannedOn: true } }),
@@ -2255,7 +2289,7 @@ export async function patchCustomer(id: string, key: PatchableKey, value: string
     data.custStatus = r.值;
   } else if (key === "salesOwnerId") {
     if (typeof v !== "string" || !v || !(await 在职(v))) return { ok: false, error: "负责人不存在或已停用" };
-    const 不行 = await 不能当负责人(v);
+    const 不行 = await 不能接收(v);
     if (不行) return { ok: false, error: 不行 };
     const 验 = await 验证中挡([id], v);
     if (验) return { ok: false, error: 验 };
@@ -2336,9 +2370,9 @@ export async function patchCustomer(id: string, key: PatchableKey, value: string
         where: { AND: [await 同号条件(prisma, 电话.phone, await 分机留存起()), { id: { not: id } }] },
         select: 撞到的字段,
       }));
-      if (dup) return { ok: false, error: await 撞号说法(`手机号 ${电话.phone}`, dup, await 读的我(defaultClient), b.customer) };
+      if (dup) return { ok: false, error: await 撞号说法(`手机号 ${电话.phone}`, dup, await 读的我(defaultClient), b.customer, me.id) };
       const 撞 = await 问同事("phone", 电话.phone, id);
-      if (撞) return { ok: false, error: 同事撞号说法(`手机号 ${电话.phone}`, 撞.同事, 撞.客户名, b.customer) };
+      if (撞) return { ok: false, error: 同事撞号说法(`手机号 ${电话.phone}`, 撞.同事, b.customer, false) };
     }
     data.phone = 电话.phone;
   } else if (key === "addrDetail") {

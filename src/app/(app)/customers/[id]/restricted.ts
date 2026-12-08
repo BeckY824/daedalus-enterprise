@@ -17,6 +17,7 @@ import { scheduleValue } from "@/lib/schedule-date";
 import { 仅项目可见 } from "@/lib/enterprise/project-only-customers";
 import { 读卡底子, 拼卡, type 客户只读卡 } from "@/lib/enterprise/customer-readonly-card";
 import { 号码脱敏器 } from "@/lib/enterprise/phone-mask";
+export { 受限页头名 } from "@/lib/pool-phone-mask";
 import { 联系人号码们, 页面号码种类表 } from "@/lib/enterprise/customer-v2-db";
 import { 页面可选项, 预读页面字典 } from "@/lib/enterprise/dict";
 import { 企业版字典, 本套位置 } from "@/lib/project/nodes";
@@ -30,7 +31,7 @@ import { 客户抬头, 抬头节点们 } from "@/lib/enterprise/customer-title";
 export type 受限沟通 = { id: string; 项目: { id: string; 名: string }; occurredAt: string; type: string; method: string | null; content: string; who: string };
 
 export type 受限客户详情 = {
-  客户: { id: string; name: string };
+  客户: { id: string; name: string; 在公海?: boolean };
   卡: 客户只读卡;
   /** 我自己建的、挂在我项目上的联系人：编辑框要的整行（号码过脱敏器，同客户详情页） */
   可改联系人: ContactRow[];
@@ -53,6 +54,7 @@ export async function 读受限客户详情(me: SessionUser, customerId: string,
   const 我的项目 = await 仅项目可见(me, customerId);
   if (!我的项目?.length) return null;
   const 底 = await 读卡底子(customerId, me.id);
+  // 客户在公海时这一页不给（读卡底子认的是库里有没有公海行，不看回避）。页头组件仍按 在公海 打号码型名，只是这里给不出 true。
   if (!底 || 底.在公海) return null;
   预读页面字典(["contactTitle", "contactKind", ...项目详情字典们]);
 
@@ -103,12 +105,12 @@ export async function 读受限客户详情(me: SessionUser, customerId: string,
     客户: { id: 客户行.id, name: 客户抬头(客户行, 仅我的项目名((await 抬头节点们(prisma, [客户行], 后售项目们))[客户行.id], 项目行[0]?.name)) },
     卡,
     可改联系人: 我建的.map((c) => ({
-      id: c.id, name: c.name, position: c.position, phone: 号(c.phone, { 负责人: me.id }), email: c.email, wechat: c.wechat,
+      id: c.id, name: c.name, position: c.position, phone: 号(c.phone), email: c.email, wechat: c.wechat,
       // 受限详情里联系人不能设主要联系人（第一期）
       isPrimary: false,
       remark: c.remark, updatedAt: c.updatedAt.toISOString(),
       gender: c.gender, birthday: c.birthday, hobby: c.hobby, address: c.address,
-      号码们: 联系人号码们(c, c.contactMethods).map((x) => ({ kind: x.kind, value: 打码种类.has(x.kind) ? 号(x.value, { 负责人: me.id }) : x.value })),
+      号码们: 联系人号码们(c, c.contactMethods).map((x) => ({ kind: x.kind, value: 打码种类.has(x.kind) ? 号(x.value) : x.value })),
     })),
     项目区,
     沟通: 沟通行.map((r) => ({

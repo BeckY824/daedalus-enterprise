@@ -28,7 +28,7 @@ const 桩: Plugin = { name: "pr7b-third", setup(b) {
     export const 判项目提成待判定=async()=>({ok:true});
     export const 加项目组员=async(p,u,r)=>{(window.__加??=[]).push([u,r]);return window.__加回??{ok:true}};
     export const 换项目组员角色=async()=>({ok:true});
-    export const 移出项目组员=async(id)=>{(window.__移??=[]).push(id);return window.__移回??{ok:true}};export const 申请入项目组=async()=>({ok:true}),批项目入组申请=async()=>({ok:true});`);
+    export const 移出项目组员=async(id)=>{(window.__移??=[]).push(id);return window.__移回??{ok:true}};`);
   b.onLoad({ filter: /.*/, namespace: "fixture" }, a => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
 } };
 

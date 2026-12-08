@@ -191,7 +191,7 @@ export async function 设成员(userId: string, 传来的: 成员改动, 确认 
     if (!传.length) return { ok: false, error: "至少要有一个角色" };
     if (!传.every(是业务角色)) return { ok: false, error: "没有这个角色" };
     新角色们 = 拆角色(传.join(","));
-    // 12-03：销售教练可以和其他业务角色叠加（权限取并集）；只剩只读管理员不兼别的这一条（dept-policy.ts 角色组合问题）
+    // 角色组合（dept-policy.ts 角色组合问题）：E-821 起教练可兼别的角色，只剩管理员一票否决
     const 组合 = 角色组合问题(新角色们);
     if (组合) return { ok: false, error: 组合 };
     改.bizRole = 合角色(新角色们);

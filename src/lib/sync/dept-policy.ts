@@ -24,19 +24,21 @@ export const 角色名: Record<业务角色, string> = {
  * 管理员（admin，11-01）、销售教练（coach，11-17「照只读管理员那套」）。permissions.ts 只读角色、line-viewer.ts 按线、卡点只读都认这一份
  */
 export const 只读业务角色: readonly 业务角色[] = ["admin", "coach"];
-export const 是只读角色们 = (们: readonly string[]): boolean => {
-  if (们.includes("director")) return false;
-  // 12-03 叠加：教练 + 别的业务角色 = 按别的角色判写，不再只读；只剩教练（或教练 + 只读管理员）才只读。管理员（admin）照旧一票只读
-  if (们.includes("admin")) return true;
-  return 们.includes("coach") && 们.every((r) => r === "coach");
-};
-/** 销售教练叠在别的业务角色上（12-03 用户口径）：有教练、不兼总管理、还有别的（非管理员）业务角色——看全部，写按别的角色 */
-export const 是教练叠加们 = (们: readonly string[]): boolean => 们.includes("coach") && !们.includes("director") && !们.includes("admin") && 们.some((r) => r !== "coach");
-/** 这组角色能不能一起设：能 = null；不能 = 那一句（设置页下拉、服务端 设成员 共用）。销售教练可以和其他业务角色叠加（12-03），权限取并集 */
+/**
+ * E-821（12-04）：多角色取并集——教练这条「只读」只在没有别的角色给写权限时生效：
+ * 管理员（admin）照旧一票否决；教练只在角色全是 coach / admin 时才只读（纯教练），兼了销售等的按那些角色走。
+ */
+export const 是只读角色们 = (们: readonly string[]): boolean =>
+  !们.includes("director") && (们.includes("admin") || (们.includes("coach") && 们.every((r) => r === "coach")));
+/** 兼教练：有 coach、没有 director / admin，另还有别的角色（并集：教练给看全部，别的角色给写） */
+export const 是兼教练们 = (们: readonly string[]): boolean =>
+  们.includes("coach") && !们.includes("director") && !们.includes("admin") && 们.some((r) => r !== "coach");
+/** 这组角色能不能一起设：能 = null；不能 = 那一句（设置页下拉、服务端 设成员 共用） */
 export function 角色组合问题(们: readonly string[]): string | null {
   // 只读管理员是这个人的身份（一票否决，P-判定-02、P-转-01）：兼别的角色会和「任一角色放行」打架，存的时候就拦（审核 11-18 权限 P2-1）
   // 销售教练兼管理员照旧可以（Q10 定的：教练也是只看，不和一票否决打架）
   if (们.includes("admin") && 们.some((r) => r !== "admin" && r !== "coach")) return "只读管理员不兼其他业务角色";
+  // P-教练-09「教练不兼角色」12-04 废（E-821）：教练可兼别的角色，权限取并集
   return null;
 }
 /**

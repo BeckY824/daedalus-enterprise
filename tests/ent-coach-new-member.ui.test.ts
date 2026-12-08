@@ -2,7 +2,7 @@
  * 设置 → 团队成员 →「新增成员」（企业版，11-19）：当场选业务角色，能选「销售教练」。服务端见 ent-coach-new-member.test.ts。
  *
  *   系统管理员新增：业务角色下拉里有销售教练；选了教练，销售成员等销售类角色灰掉、那行写为什么；交上去带 业务角色
- *   先选了销售成员，销售教练灰掉
+ *   先选了销售成员，销售教练不灰（E-821）
  *   选了总管理：业务角色那栏下面提醒「没设业务线的总管理就是系统管理员，能管设置」；没选总管理不提醒
  *   编辑已有成员：没有业务角色这一栏，保存交上去不带 业务角色（改角色只走组织架构，服务端带了会拒）
  *   不是系统管理员（isAdmin=false）：没有「新增成员」按钮
@@ -42,7 +42,7 @@ const 项 = (page: Page, 名: string) => 选项(page).filter({ hasText: new RegE
 const 灰 = async (page: Page, 名: string) => (await 项(page, 名).getAttribute("class"))?.includes("ant-select-item-option-disabled") ?? false;
 const 慢 = 60_000;
 
-it("系统管理员新增：能选销售教练；选了教练销售类灰掉并写原因；交上去带 业务角色", async () => {
+it("系统管理员新增：能选销售教练；选了教练销售类不再灰（E-821 兼角色）；交上去带 业务角色", async () => {
   const { page, errors } = await open(true);
   try {
     await page.getByRole("button", { name: /新增成员/ }).click();
@@ -56,11 +56,10 @@ it("系统管理员新增：能选销售教练；选了教练销售类灰掉并�
     // 选了教练：销售成员、销售管理、渠运、市场管理、项目运营灰掉，那行写为什么；总管理、管理员（只读管理员）照样能选
     for (const r of ["销售成员", "销售管理", "市场管理"]) {
       expect(await 灰(page, r)).toBe(false);
-      expect(await 项(page, r).innerText()).toMatch(/取并集|没有额外|能分到线索|分配线索/);
     }
     expect(await 灰(page, "总管理")).toBe(false);
     expect(await 灰(page, "管理员")).toBe(false);
-    // 12-03：教练可叠加销售成员，点了就选上
+    // E-821：教练可兼销售成员，点了就选上（权限取并集）
     await 项(page, "销售成员").click();
     await page.keyboard.press("Escape");
     expect(await 框.locator(".ant-select-selection-item").allInnerTexts()).toEqual(expect.arrayContaining(["销售教练", "销售成员"]));
@@ -88,14 +87,13 @@ it("设计语言 E1（D03）：空着点「保存」——各格下面报红、�
   } finally { await page.close(); }
 }, 慢);
 
-it("先选了销售成员：销售教练不灰（可叠加）", async () => {
+it("先选了销售成员：销售教练不灰（E-821 可兼）", async () => {
   const { page, errors } = await open(true);
   try {
     await page.getByRole("button", { name: /新增成员/ }).click();
     await 展开(page);
     await 项(page, "销售成员").click();
     expect(await 灰(page, "销售教练")).toBe(false);
-    expect(await 项(page, "销售教练").innerText()).toMatch(/取并集/);
     expect(errors).toEqual([]);
   } finally { await page.close(); }
 }, 慢);

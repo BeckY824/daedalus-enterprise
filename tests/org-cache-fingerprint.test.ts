@@ -185,12 +185,15 @@ describe("写后下一次读就是新的（本进程写）", () => {
     await prisma.setting.upsert({ where: { key: 规则.线索分配.key }, update: { value: JSON.stringify(!开前) }, create: { key: 规则.线索分配.key, value: JSON.stringify(!开前) } });
     expect((await 读组织()).线索分配开着).toBe(!开前);
 
-    const org = await 读组织();
-    expect((await 读市场成员们(org)).has(小王)).toBe(false);
+    // E-858 起市场成员只按业务角色认：设置键（逐人 / 部门）写了也不起作用，改业务角色才变
+    expect((await 读市场成员们(await 读组织())).has(小王)).toBe(false);
     await prisma.setting.upsert({ where: { key: 市场成员key }, update: { value: JSON.stringify([小王]) }, create: { key: 市场成员key, value: JSON.stringify([小王]) } });
-    expect((await 读市场成员们(org)).has(小王)).toBe(true);
     await prisma.setting.upsert({ where: { key: 市场部门key }, update: { value: JSON.stringify([部门A]) }, create: { key: 市场部门key, value: JSON.stringify([部门A]) } });
-    expect((await 读市场成员们(org)).has(小李)).toBe(true);
+    expect((await 读市场成员们(await 读组织())).has(小王)).toBe(false);
+    expect((await 读市场成员们(await 读组织())).has(小李)).toBe(false);
+    await prisma.entMember.update({ where: { userId: 小王 }, data: { bizRole: "channel_ops" } });
+    expect((await 读市场成员们(await 读组织())).has(小王)).toBe(true);
+    await prisma.entMember.update({ where: { userId: 小王 }, data: { bizRole: "sales" } });
   });
 });
 
@@ -208,7 +211,8 @@ describe("另一个进程写库文件，本进程下一次读就变（靠库指�
     expect(org.成员.has(小王)).toBe(false); // 停用的人不在成员里
 
     子进程写(`DELETE FROM Setting WHERE key='${市场成员key}'; DELETE FROM Setting WHERE key='${市场部门key}'; INSERT INTO Setting(key,value,updatedAt) VALUES('${市场成员key}','${JSON.stringify([小李])}', CURRENT_TIMESTAMP)`);
-    expect([...(await 读市场成员们(org))]).toEqual([小李]);
+    // E-858：逐人设的市场成员不再起作用，小李是销售管理、不算
+    expect([...(await 读市场成员们(await 读组织()))]).toEqual([]);
     子进程写(`UPDATE User SET active=1 WHERE id='${小王}'; UPDATE EntMember SET bizRole='sales', managerId=NULL WHERE userId='${小李}'`);
     const 回 = await 读组织();
     expect(回.停用的?.has(小王) ?? false).toBe(false);

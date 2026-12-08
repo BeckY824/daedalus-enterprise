@@ -178,6 +178,13 @@ export async function 读待补建栏(me: Pick<SessionUser, "id"> & { role?: str
   return { 管, 我交的 };
 }
 
+/** 页头角标用：我能管的、还待补建的条数（同 读待补建栏 的「管」那一边：能管这条线；只读台账的 unbuilt 一列，不查客户、不取链接） */
+export async function 待补建数(me: Pick<SessionUser, "id">, org: 组织): Promise<number> {
+  if (!是待补建管理人(org, me.id)) return 0;
+  const 行们 = await 看全部(() => prisma.entDupeHit.findMany({ where: { unbuilt: { not: null } }, select: { unbuilt: true } }));
+  return 行们.reduce((n, 行) => n + 未建条们(行.unbuilt).filter((x) => x.记录.状态 === "待补建" && 能管待补建(org, me.id, x.记录.线)).length, 0);
+}
+
 /** 这几位客户现在的编号（显示用的 NO.xxxxx；没编号的老数据 = 短号） */
 async function 现客户编号们(ids: string[]): Promise<Map<string, string>> {
   const 们 = [...new Set(ids)];

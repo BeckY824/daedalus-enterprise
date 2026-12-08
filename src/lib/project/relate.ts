@@ -29,9 +29,12 @@ import { 能管项目, 露客户 } from "./db";
 import { 页面看得到的客户 } from "./visible-customers";
 import { 读产品需求 as 读多选, 存产品需求 as 存多选 } from "./profile-rules";
 import { 客户显名, 引用联系人, 短号, 概览名称 } from "./relate-names";
+import { 公海名打码, 在公海的客户们 } from "@/lib/enterprise/phone-mask";
 import { 显名列 } from "@/lib/enterprise/customer-title";
 import type { 阶段字典 } from "./stage-dict";
 import { 权限组织 } from "@/lib/enterprise/org";
+
+const 带池 = { ...显名列, pool: { select: { customerId: true } } };
 
 type 谁 = { id: string; role: string };
 type 结果 = { ok: true } | { ok: false; error: string };
@@ -74,7 +77,7 @@ async function 读项目(projectId: unknown) {
 /** 联系人看不看得到（同 customers/[id]/contact-link-actions.ts 看得到的人）：主客户看得到，或挂在一位看得到的客户上 */
 async function 看得到的人(contactId: unknown) {
   if (typeof contactId !== "string" || !contactId) return null;
-  const 人 = await 看全部(() => prisma.contact.findUnique({ where: { id: contactId }, select: { id: true, name: true, gender: true, customer: { select: 显名列 } } }));
+  const 人 = await 看全部(() => prisma.contact.findUnique({ where: { id: contactId }, select: { id: true, name: true, gender: true, customer: { select: 带池 } } }));
   if (!人) return null;
   const 主见 = await prisma.contact.findUnique({ where: { id: contactId }, select: { id: true } });
   const 挂见 = 主见 ? null : await prisma.contactCustomer.findFirst({ where: { contactId }, select: { id: true } });
@@ -91,7 +94,7 @@ export async function 加关联客户(me: 谁, projectId: string, customerId: st
   if (!p) return 项目不在;
   if (typeof customerId !== "string" || !customerId) return { ok: false, error: "请选一位客户" };
   if (customerId === p.customerId) return { ok: false, error: "这就是项目的主客户，直接在它那一行勾身份" };
-  const c = await prisma.customer.findUnique({ where: { id: customerId }, select: 显名列 });
+  const c = await prisma.customer.findUnique({ where: { id: customerId }, select: 带池 });
   if (!c) return 客户不在;
   const 身份 = await 认多选("projCustRole", "项目身份", roles, []);
   if (!身份.ok) return 身份;
@@ -109,7 +112,7 @@ export async function 加关联客户(me: 谁, projectId: string, customerId: st
       if ((e as { code?: string })?.code === "P2002") return 已关联;
       throw e;
     }
-    return { ok: true as const, 名: 客户显名(c) };
+    return { ok: true as const, 名: 公海名打码(客户显名(c), !!c.pool) };
   });
 }
 
@@ -125,9 +128,9 @@ export async function 改客户身份(me: 谁, projectId: string, customerId: st
   const 原 = 行?.roles ?? null;
   const 身份 = await 认多选("projCustRole", "项目身份", roles, 读多选(原));
   if (!身份.ok) return 身份;
-  const c = await 看全部(() => prisma.customer.findUnique({ where: { id: customerId }, select: 显名列 }));
+  const c = await 看全部(() => prisma.customer.findUnique({ where: { id: customerId }, select: 带池 }));
   if (!c) return 客户不在;
-  if (身份.值 === 原) return { ok: true, 名: 客户显名(c), 变了: false };
+  if (身份.值 === 原) return { ok: true, 名: 公海名打码(客户显名(c), !!c.pool), 变了: false };
   return 查完再写(async (tx) => {
     const 现 = await tx.project.findUnique({ where: { id: p.id }, select: { ownerId: true, pooledAt: true, customerId: true } });
     if (!现) return 项目不在;
@@ -136,7 +139,7 @@ export async function 改客户身份(me: 谁, projectId: string, customerId: st
     if (有) await tx.projectCustomer.update({ where: { id: 有.id }, data: { roles: 身份.值 } });
     else if (customerId === 现.customerId) await tx.projectCustomer.create({ data: { projectId: p.id, customerId, roles: 身份.值 } });
     else return { ok: false as const, error: "这家已经不在关联里了，刷新看看" };
-    return { ok: true as const, 名: 客户显名(c), 变了: true };
+    return { ok: true as const, 名: 公海名打码(客户显名(c), !!c.pool), 变了: true };
   });
 }
 
@@ -148,7 +151,7 @@ export async function 解除关联客户(me: 谁, projectId: string, customerId:
   if (!p) return 项目不在;
   if (typeof customerId !== "string" || !customerId) return 客户不在;
   if (customerId === p.customerId) return { ok: false, error: "主客户解除不了，要换在「编辑项目」里换" };
-  const c = await 看全部(() => prisma.customer.findUnique({ where: { id: customerId }, select: 显名列 }));
+  const c = await 看全部(() => prisma.customer.findUnique({ where: { id: customerId }, select: 带池 }));
   return 查完再写(async (tx) => {
     const 现 = await tx.project.findUnique({ where: { id: p.id }, select: { ownerId: true, pooledAt: true, customerId: true } });
     if (!现) return 项目不在;
@@ -156,7 +159,7 @@ export async function 解除关联客户(me: 谁, projectId: string, customerId:
     if (现.customerId === customerId) return { ok: false as const, error: "主客户解除不了，要换在「编辑项目」里换" };
     const n = await tx.projectCustomer.deleteMany({ where: { projectId: p.id, customerId } });
     if (!n.count) return { ok: false as const, error: "这家已经不在关联里了，刷新看看" };
-    return { ok: true as const, 名: c ? 客户显名(c) : 短号(customerId) };
+    return { ok: true as const, 名: c ? 公海名打码(客户显名(c), !!c.pool) : 短号(customerId) };
   });
 }
 
@@ -190,7 +193,7 @@ export async function 加关联联系人(me: 谁, projectId: string, contactId: 
       if ((e as { code?: string })?.code === "P2002") return 已关联;
       throw e;
     }
-    return { ok: true as const, 名: 引用联系人(人) };
+    return { ok: true as const, 名: 引用联系人(人, !!人.customer?.pool) };
   });
 }
 
@@ -215,9 +218,9 @@ export async function 改联系人角色立场(me: 谁, projectId: string, conta
     if (!s.ok) return s;
     if (s.值 !== (行?.stance ?? null)) 新.stance = s.值;
   }
-  const 人 = await 看全部(() => prisma.contact.findUnique({ where: { id: contactId }, select: { name: true, gender: true, customer: { select: 显名列 } } }));
+  const 人 = await 看全部(() => prisma.contact.findUnique({ where: { id: contactId }, select: { name: true, gender: true, customer: { select: { ...显名列, pool: { select: { customerId: true } } } } } }));
   if (!人) return 人不在;
-  if (!Object.keys(新).length) return { ok: true, 名: 引用联系人(人), 变了: false };
+  if (!Object.keys(新).length) return { ok: true, 名: 引用联系人(人, !!人.customer?.pool), 变了: false };
   return 查完再写(async (tx) => {
     const 现 = await tx.project.findUnique({ where: { id: p.id }, select: { ownerId: true, pooledAt: true, contactId: true } });
     if (!现) return 项目不在;
@@ -226,7 +229,7 @@ export async function 改联系人角色立场(me: 谁, projectId: string, conta
     if (有) await tx.projectContact.update({ where: { id: 有.id }, data: 新 });
     else if (contactId === 现.contactId) await tx.projectContact.create({ data: { projectId: p.id, contactId, ...新 } });
     else return { ok: false as const, error: "这位已经不在关联里了，刷新看看" };
-    return { ok: true as const, 名: 引用联系人(人), 变了: true };
+    return { ok: true as const, 名: 引用联系人(人, !!人.customer?.pool), 变了: true };
   });
 }
 
@@ -238,7 +241,7 @@ export async function 解除关联联系人(me: 谁, projectId: string, contactI
   if (!p) return 项目不在;
   if (typeof contactId !== "string" || !contactId) return 人不在;
   if (contactId === p.contactId) return { ok: false, error: "主联系人解除不了，要换在「编辑项目」里换" };
-  const 人 = await 看全部(() => prisma.contact.findUnique({ where: { id: contactId }, select: { name: true, gender: true, customer: { select: 显名列 } } }));
+  const 人 = await 看全部(() => prisma.contact.findUnique({ where: { id: contactId }, select: { name: true, gender: true, customer: { select: { ...显名列, pool: { select: { customerId: true } } } } } }));
   return 查完再写(async (tx) => {
     const 现 = await tx.project.findUnique({ where: { id: p.id }, select: { ownerId: true, pooledAt: true, contactId: true } });
     if (!现) return 项目不在;
@@ -246,7 +249,7 @@ export async function 解除关联联系人(me: 谁, projectId: string, contactI
     if (现.contactId === contactId) return { ok: false as const, error: "主联系人解除不了，要换在「编辑项目」里换" };
     const n = await tx.projectContact.deleteMany({ where: { projectId: p.id, contactId } });
     if (!n.count) return { ok: false as const, error: "这位已经不在关联里了，刷新看看" };
-    return { ok: true as const, 名: 人 ? 引用联系人(人) : 短号(contactId) };
+    return { ok: true as const, 名: 人 ? 引用联系人(人, !!人.customer?.pool) : 短号(contactId) };
   });
 }
 
@@ -299,14 +302,14 @@ export async function 项目关联们(me: { id: string }, projectId: string): Pr
   const p = await 读项目(projectId);
   if (!p) return null;
   const [客户行, 联系人行, 主联系人, 身份, 角色, 立场] = await Promise.all([
-    看全部(() => prisma.projectCustomer.findMany({ where: { projectId: p.id }, orderBy: { createdAt: "asc" }, select: { customerId: true, roles: true, customer: { select: 显名列 } } })),
-    看全部(() => prisma.projectContact.findMany({ where: { projectId: p.id }, orderBy: { createdAt: "asc" }, select: { contactId: true, roles: true, stance: true, contact: { select: { id: true, name: true, gender: true, customerId: true, customer: { select: 显名列 } } } } })),
-    p.contactId ? 看全部(() => prisma.contact.findUnique({ where: { id: p.contactId! }, select: { id: true, name: true, gender: true, customerId: true, customer: { select: 显名列 } } })) : null,
+    看全部(() => prisma.projectCustomer.findMany({ where: { projectId: p.id }, orderBy: { createdAt: "asc" }, select: { customerId: true, roles: true, customer: { select: 带池 } } })),
+    看全部(() => prisma.projectContact.findMany({ where: { projectId: p.id }, orderBy: { createdAt: "asc" }, select: { contactId: true, roles: true, stance: true, contact: { select: { id: true, name: true, gender: true, customerId: true, customer: { select: 带池 } } } } })),
+    p.contactId ? 看全部(() => prisma.contact.findUnique({ where: { id: p.contactId! }, select: { id: true, name: true, gender: true, customerId: true, customer: { select: 带池 } } })) : null,
     // 渲染读的，同一请求里同一类只读一次（页面可选项，React cache）；校验提交的 认多选 照旧现读
     页面可选项("projCustRole"), 页面可选项("projContactRole"), 页面可选项("projStance"),
   ]);
   const 主客户 = 客户行.find((r) => r.customerId === p.customerId)?.customer
-    ?? await 看全部(() => prisma.customer.findUnique({ where: { id: p.customerId }, select: 显名列 }));
+    ?? await 看全部(() => prisma.customer.findUnique({ where: { id: p.customerId }, select: 带池 }));
 
   const 人们 = [...(主联系人 ? [主联系人] : []), ...联系人行.map((r) => r.contact)];
   const 客户id = [...new Set([p.customerId, ...客户行.map((r) => r.customerId), ...人们.map((c) => c.customerId)])];
@@ -318,9 +321,10 @@ export async function 项目关联们(me: { id: string }, projectId: string): Pr
   const 露 = (customerId: string) => customerId === p.customerId ? 露客户(me, { customerId, ownerId: p.ownerId, pooledAt: p.pooledAt }, 见客户) : 见客户.has(customerId);
 
   const 客户们: 关联客户行[] = [];
-  const 一家 = (c: { id: string; name: string; shortName: string | null }, roles: string | null, 主: boolean) => {
+  const 一家 = (c: { id: string; name: string; shortName: string | null; customerNo?: number | null; pool?: unknown }, roles: string | null, 主: boolean) => {
     const 见 = 露(c.id);
-    客户们.push({ customerId: c.id, 名: 见 ? 客户显名(c) : `${看不到的客户} ${短号(c.id)}`, 全称: 见 ? c.name : "", 身份: 读多选(roles), 主, 看得到: 见, 能进详情: 见客户.has(c.id) });
+    const 公 = !!c.pool;
+    客户们.push({ customerId: c.id, 名: 见 ? 公海名打码(客户显名(c), 公) : `${看不到的客户} ${短号(c.id)}`, 全称: 见 ? 公海名打码(c.name, 公) : "", 身份: 读多选(roles), 主, 看得到: 见, 能进详情: 见客户.has(c.id) });
   };
   if (主客户) 一家(主客户, 客户行.find((r) => r.customerId === p.customerId)?.roles ?? null, true);
   for (const r of 客户行) if (r.customerId !== p.customerId) 一家(r.customer, r.roles, false);
@@ -332,7 +336,7 @@ export async function 项目关联们(me: { id: string }, projectId: string): Pr
     联系人们.push({
       contactId: c.id,
       // 隶属客户是同事的（只是挂在我看得到的客户上）：客户那段写占位，姓名照常
-      名: !见 ? `${看不到的联系人} ${短号(c.id)}` : 主客户见 ? 引用联系人(c) : 引用联系人({ ...c, customer: { id: c.customerId, name: 看不到的客户 } }),
+      名: !见 ? `${看不到的联系人} ${短号(c.id)}` : 主客户见 ? 引用联系人(c, !!c.customer?.pool) : 引用联系人({ ...c, customer: { id: c.customerId, name: 看不到的客户 } }),
       姓名: 见 ? c.name : "",
       customerId: 见 && 主客户见 && 见客户.has(c.customerId) ? c.customerId : null,
       角色: 读多选(row?.roles), 立场: 去空(row?.stance), 主, 看得到: 见, // 老库存的「待定」按没选显示「—」（11-11）
@@ -362,5 +366,6 @@ export async function 客户参与的项目(customerId: string, 字典: 阶段�
   });
   // 后售培育：这一批项目一次判完
   const 后售们 = await 后售项目们(行.map((r) => r.project));
-  return 行.map((r) => ({ projectId: r.project.id, 名: 概览名称({ ...r.project, 后售: 后售们.has(r.project.id) }, 字典), 身份: 读多选(r.roles), 主: r.project.customerId === customerId }));
+  const 公海 = await 在公海的客户们(行.map((r) => r.project.customerId));
+  return 行.map((r) => ({ projectId: r.project.id, 名: 概览名称({ ...r.project, 后售: 后售们.has(r.project.id) }, 字典, 公海.has(r.project.customerId)), 身份: 读多选(r.roles), 主: r.project.customerId === customerId }));
 }

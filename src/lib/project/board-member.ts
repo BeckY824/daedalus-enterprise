@@ -3,13 +3,13 @@ import { 成员选项 } from "@/lib/utils";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 读组织, type 组织 } from "@/lib/enterprise/org";
 import { 组织范围of } from "@/lib/enterprise/visibility";
-import { 是教练叠加 } from "@/lib/enterprise/permissions";
+import { 教练看全部 } from "@/lib/enterprise/permissions";
 
 /**
  * 企业版复盘页（任务 / 卡点 / 沟通 / 数据四个页签）、首页指标卡按人看（P15，10-29 定稿；11-01 改成和项目列表同一条范围）。
  *
  * 数谁负责的项目 = 项目列表按负责人能看到的那一圈（lib/enterprise/visibility.ts 组织范围of，同一个函数，只认业务角色）：
- *   - 总管理、管理员（业务角色）：看全部人，默认「全部」
+ *   - 总管理、管理员、教练（含兼教练，E-821）：看全部人，默认「全部」
  *   - 别人：自己 + 实线下属整条链 + 虚线下属（按业务线筛过）；没有下属的最下级只有自己
  *   - 没设业务角色：谁都不数（不兜底）
  * 项目列表里另外两种「看得到」不算进复盘：公海里的项目（为了能领）、组员 / 市场只读看到的同事项目。
@@ -24,10 +24,10 @@ const 无人 = "__无";
  * 和项目列表用同一个 组织范围of（读 ?? 写），不另写一套
  */
 export function 复盘负责人of(org: 组织, 我: string): string[] | null {
-  // 销售教练叠在别的业务角色上（12-03）：纯教练看全部人，叠加的人取并集 = 至少全部人（组织范围of 里叠加的人只按别的角色算，窄了）
-  if (是教练叠加({ id: 我 }, org)) return null;
   const 范围 = 组织范围of(org, null, 我);
   if (!范围) return null;
+  // 兼教练（E-821）：教练给的「看全部」也落在统计——和纯教练一样不限负责人（含停用账号名下的），写范围不变（组织范围of 的 写）
+  if (教练看全部({ id: 我 }, org)) return null;
   return [...new Set(范围.读 ?? 范围.写)].filter((id) => id !== 无人);
 }
 

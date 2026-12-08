@@ -25,6 +25,7 @@ import { 看已删 } from "@/lib/enterprise/soft-delete-core";
 import { 交接中的客户, 离职交接中的客户, 离职交接中的项目 } from "@/lib/enterprise/handover-db";
 import { 客户关键词条件, 搜索词 } from "@/lib/search-keyword";
 import { 客户显名, 显名列 } from "@/lib/enterprise/customer-title";
+import { 公海名打码 } from "@/lib/enterprise/phone-mask";
 import { 客户编号文字 } from "@/lib/customer-no";
 import {
   合并预览, 执行合并, 撤回合并, 合成联系人, 撤回期限天数, 客户单, 联系人单, 读没还原,
@@ -117,7 +118,7 @@ export async function 搜合并候选(留下id: string, 关键词: string): Prom
   const 管 = 是系统管理员(me, org);
   const 能写 = !!org && !只读角色(me, org) && !只看的人(org, me.id);
   const 条件 = await 客户关键词条件(词, true, me.id);
-  const 选列 = { ...显名列, salesOwnerId: true, salesOwner: { select: { name: true } } } as const;
+  const 选列 = { ...显名列, salesOwnerId: true, salesOwner: { select: { name: true } }, pool: { select: { customerId: true } } } as const;
   const 排 = [{ lastFollowAt: "desc" as const }, { createdAt: "desc" as const }, { id: "desc" as const }];
   // 系统管理员看全部；别人走带限定的 prisma（= 看得到的），只读 / 只看某人的照旧只列自己负责的（反正并不了、也发不了申请）
   const 们 = Object.keys(条件).length
@@ -127,7 +128,7 @@ export async function 搜合并候选(留下id: string, 关键词: string): Prom
       }))
     : [];
   const 出 = 们.map((c): 合并候选 => ({
-    id: c.id, name: 客户显名(c), 编号: 客户编号文字(c.customerNo) ?? null, 负责人: c.salesOwner?.name ?? null,
+    id: c.id, name: 公海名打码(客户显名(c), !!c.pool), 编号: 客户编号文字(c.customerNo) ?? null, 负责人: c.salesOwner?.name ?? null,
     ...(!管 && c.salesOwnerId !== me.id ? { 要申请: true } : {}),
   }));
   const 号 = !管 && 能写 ? 完整号码(词) : null;

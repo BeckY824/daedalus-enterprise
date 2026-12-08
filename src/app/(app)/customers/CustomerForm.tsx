@@ -13,6 +13,8 @@ import { PlusOutlined } from "@ant-design/icons";
 import { FOLLOW_STATUSES, DECISION_STATUSES } from "@/lib/constants";
 import { dayjs, 成员选项, 独自一人, 可选成员 } from "@/lib/utils";
 import { useMe, 默认负责人 } from "@/lib/me-client";
+import AttachEntry from "@/app/(app)/projects/new/AttachEntry";
+import type { 撞号露出 } from "@/lib/enterprise/dupe-ledger";
 import { saveCustomer, checkDuplicate, 推荐人候选, type DuplicateHit, type SaveConflict } from "./actions";
 import { saveChannel } from "../channels/actions";
 import { useBusiness } from "@/lib/business-client";
@@ -304,6 +306,7 @@ function CustomerFormInner({
    * 对勾放完（SaveButton 的 成了）才关框。
    */
   const 存上了 = useRef(false);
+  const [撞挂靠, set撞挂靠] = useState<撞号露出 | null>(null);
   const [成话, set成话] = useState<{ 话: string; 错?: boolean } | null>(null);
   function 关或收尾() {
     if (存上了.current) { 存上了.current = false; onClose(true); }
@@ -410,8 +413,11 @@ function CustomerFormInner({
           setConflict(res.conflict);
           return { ok: false, error: "这位刚被别人改过，看框顶上" };
         }
+        // 外贸模板按邮箱 / 微信 / 阿里 ID 撞上同事客户：错误下面摆「申请挂靠」（F-060）
+        set撞挂靠("撞号" in res && res.撞号 && "撞" in res.撞号 ? res.撞号.撞 : null);
         return { ok: false, error: res.error };
       }
+      set撞挂靠(null);
       // 换了负责人时，原负责人没做完的活一起转了过去，说一声（排查 B3）
       const 带走 = 带走说法(res.带走);
       // 企业版「交接中」（11-09）：换负责人同转让，别的格存了，负责人等接手人确认后才换
@@ -443,6 +449,7 @@ function CustomerFormInner({
       width={760}
       destroyOnHidden
     >
+      {撞挂靠 && <div className="prop-err-act"><AttachEntry key={撞挂靠.撞号id ?? "attach"} 露出={撞挂靠} 取材料={() => ({ 原文: form.getFieldValue("remark") ?? null })} /></div>}
       {成话 && <div className={成话.错 ? "csq-err" : "rec-plan-said"} role={成话.错 ? "alert" : "status"}>{成话.话}</div>}
       {守.提示}
       <Form

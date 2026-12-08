@@ -38,12 +38,12 @@ function keyOf(groupBy: GroupBy | null, when: Date, dims: Record<string, { id: s
   return { key: "__all__", label: "全部" };
 }
 
-export async function runQuery(spec: QuerySpec, b: BusinessConfig, customerWhere?: Prisma.CustomerWhereInput): Promise<ResultRow[]> {
+export async function runQuery(spec: QuerySpec, b: BusinessConfig, customerWhere?: Prisma.CustomerWhereInput, 金额不算的项目?: ReadonlySet<string>): Promise<ResultRow[]> {
   const byMonth = spec.groupBy === "month";
 
   // 企业版只用项目：老的线索表、合同表没有数据（10-26「线索、商机、订单都是项目的阶段」），线索、签约改按项目数（审核 11-18 统计 P1-2）
   if ((spec.metric === "leads_count" || spec.metric === "lead_conversion" || spec.metric === "contract_amount" || spec.metric === "contract_count") && (await 企业版只用项目())) {
-    return 企业版按项目(spec, customerWhere);
+    return 企业版按项目(spec, customerWhere, 金额不算的项目);
   }
 
   if (spec.metric === "leads_count" || spec.metric === "lead_conversion") {
@@ -134,7 +134,7 @@ export async function runQuery(spec: QuerySpec, b: BusinessConfig, customerWhere
  * 按销售 = 项目现在的负责人（同数据页按人）；在公海的记「未填/未分配」。按渠道 / 线索来源 = 项目来源，没填的退回客户来源（渠道统计同一条）。
  * customerWhere（客户页带过来的筛选）按项目的客户筛
  */
-async function 企业版按项目(spec: QuerySpec, customerWhere?: Prisma.CustomerWhereInput): Promise<ResultRow[]> {
+async function 企业版按项目(spec: QuerySpec, customerWhere?: Prisma.CustomerWhereInput, 金额不算的项目?: ReadonlySet<string>): Promise<ResultRow[]> {
   const byMonth = spec.groupBy === "month";
   const 客户筛 = customerWhere ? { customer: { is: customerWhere } } : undefined;
   const 项目选 = {
@@ -180,7 +180,8 @@ async function 企业版按项目(spec: QuerySpec, customerWhere?: Prisma.Custom
   });
   // 一个项目只数一次，按这一段里第一次进订单落（同数据页 转订单）
   const 数过 = new Set<string>();
-  const 单们 = 变.filter((l) => !数过.has(l.project.id) && !!数过.add(l.project.id));
+  // 金额不算的项目（E-846：只因创建人看得到的，钱不给）：签约金额把这批排除；签约单数照算
+  const 单们 = 变.filter((l) => !数过.has(l.project.id) && !!数过.add(l.project.id) && !(spec.metric === "contract_amount" && 金额不算的项目?.has(l.project.id)));
   const 名 = await 名们(单们.map((l) => l.project.ownerId));
   const 金额 = spec.metric === "contract_amount";
   const 多币 = 金额 && new Set(单们.map((l) => l.project.currency)).size > 1;

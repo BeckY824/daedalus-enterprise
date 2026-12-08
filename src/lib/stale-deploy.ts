@@ -4,7 +4,7 @@
  *
  * 两头接住：
  * 1. 提交之前就发现（components/UpdateBanner.tsx 问 /api/version）：顶上一条「系统刚更新了，刷新一下再继续」
- * 2. 已经撞上了：各处 catch 里用 动作出错话(e, 原来那句)，认出是老版本的动作，换成「系统刚更新了，请刷新页面后再提交」，
+ * 2. 已经撞上了：各处 catch 里用 动作出错话(e, 原来那句)，认出是老版本的动作，换成「页面已更新，请点上方刷新」，
  *    同时把顶上那条点亮
  *
  * Next 16.4 客户端实际抛的（node_modules/next/dist/client/components/router-reducer/reducers/server-action-reducer.js）：
@@ -17,7 +17,7 @@
  */
 
 /** 撞上老版本动作时给人看的那句 */
-export const 刷新再提交话 = "系统刚更新了，请刷新页面后再提交";
+export const 刷新再提交话 = "页面已更新，请点上方刷新";
 
 /** 顶上那条横幅的字 */
 export const 有新版本话 = "系统刚更新了，刷新一下再继续（没提交的内容会先存好）";
@@ -27,6 +27,9 @@ export const 旧版本事件 = "crm:stale-build";
 
 /** 横幅上点「刷新」、真刷新之前发一声：开着的录入框趁这时把填的存起来（同步听，听完才 reload） */
 export const 刷新前事件 = "crm:before-reload";
+
+/** 同上、同一刻再发一声：记下滚动位置（swap-guard 听） */
+export const 记位事件 = "crm:remember-scroll";
 
 /** 认出 Next 客户端在「服务端没有这个动作」时抛的那个错。只认这一种，别的错照原来的话说 */
 export function 是旧版本动作错(e: unknown): boolean {
@@ -40,7 +43,7 @@ export function 是旧版本动作错(e: unknown): boolean {
 }
 
 /**
- * catch 里换话用：是老版本动作 → 「系统刚更新了，请刷新页面后再提交」（顺手点亮横幅）；不是 → 原来那句。
+ * catch 里换话用：是老版本动作 → 「页面已更新，请点上方刷新」（顺手点亮横幅）；不是 → 原来那句。
  * 用法：`catch (e) { 报(动作出错话(e, "没改成，请稍后再试")) }`、`.catch((e) => ({ ok: false, error: 动作出错话(e, "没存上，请稍后再试") }))`
  */
 export function 动作出错话(e: unknown, 原来: string): string {
@@ -59,6 +62,8 @@ export function 报旧版本(): void {
 export function 存好再刷新(): void {
   if (typeof window === "undefined") return;
   window.dispatchEvent(new Event(刷新前事件));
+  // 记滚动位置，reload 后 UpdateBanner 恢复（lib/swap-guard.ts，PR-C）
+  window.dispatchEvent(new Event(记位事件));
   window.location.reload();
 }
 

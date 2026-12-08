@@ -2,6 +2,7 @@ import { prisma } from "./prisma";
 import { 可选渠道条件, 主渠道入口们, 来源选项列, 带主属性 } from "./enterprise/channel-main";
 import { 企业版 } from "./enterprise/switch";
 import { 客户显名, 显名列 } from "./enterprise/customer-title";
+import { 公海名打码 } from "./enterprise/phone-mask";
 
 /**
  * 表单下拉里「选一个渠道 / 选一个客户」的候选。几张页面都要，口径放在一处：
@@ -20,11 +21,11 @@ export async function 可选渠道() {
 export async function 可选客户(除了?: string): Promise<{ id: string; name: string }[]> {
   const 们 = await prisma.customer.findMany({
     where: 除了 ? { id: { not: 除了 } } : undefined,
-    select: 显名列,
+    select: { ...显名列, pool: { select: { customerId: true } } },
     orderBy: { name: "asc" },
   });
-  // 全称选填（11-19）：没全称的叫显名（简称 → 客户编号），下拉里不出空白项
-  return 们.map((c) => ({ id: c.id, name: 客户显名(c) }));
+  // 全称选填（11-19）：没全称的叫显名（简称 → 客户编号），下拉里不出空白项。公海里号码型名字打码。
+  return 们.map((c) => ({ id: c.id, name: 公海名打码(客户显名(c), !!c.pool) }));
 }
 
 /**
@@ -33,6 +34,6 @@ export async function 可选客户(除了?: string): Promise<{ id: string; name:
  */
 export async function 带过来的客户(id: string | undefined): Promise<{ id: string; name: string } | null> {
   if (!id) return null;
-  const c = await prisma.customer.findUnique({ where: { id }, select: 显名列 });
-  return c ? { id: c.id, name: 客户显名(c) } : null;
+  const c = await prisma.customer.findUnique({ where: { id }, select: { ...显名列, pool: { select: { customerId: true } } } });
+  return c ? { id: c.id, name: 公海名打码(客户显名(c), !!c.pool) } : null;
 }

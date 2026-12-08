@@ -42,6 +42,7 @@ export default function AiDock({
   企业版 = false,
   浮窗 = false,
   手机 = false,
+  成员名,
 }: {
   userName: string;
   /** 浮窗拖到哪按人记（useFloatDrag）：同一台电脑换个人登录，各是各的位置 */
@@ -66,6 +67,8 @@ export default function AiDock({
    * 空屏摆客户页快捷项；问过一句后空屏快捷没了，头一行留一颗小号「总结这位客户」。电脑常驻面板（非浮窗）不传，照旧
    */
   手机?: boolean;
+  /** 在职成员 id → 姓名（layout 给）：页面上下文把地址栏的负责人 id 说成人名 */
+  成员名?: Record<string, string>;
 }) {
   /*
     不是地址栏：设置浮层开着时地址栏是 /settings，而底下还是刚才那页。
@@ -160,7 +163,7 @@ export default function AiDock({
   // 首页就是宽模式的它，不在那儿再开一块
   if (pathname === "/dashboard") return null;
 
-  const 上下文 = 认页面(pathname, params, 详情名, 可见行, b);
+  const 上下文 = 认页面(pathname, params, 详情名, 可见行, b, 成员名);
 
   /*
     收起时这里什么都不画：入口在左栏底部那一行「问一句 ⌘J」（AppShell）。

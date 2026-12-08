@@ -124,14 +124,14 @@ describe("客户页沟通两样：看得到的项目只算一遍，结果和分�
       await 以谁的身份(谁, () => 客户页沟通两样(me, 甲));
       const 分开 = await 数(() => 以谁的身份(谁, () => Promise.all([客户沟通汇总(me, 甲), 跟进去处们(me, 甲)])));
       const 合起 = await 数(() => 以谁的身份(谁, () => 客户页沟通两样(me, 甲)));
-      expect(合起.r).toEqual(分开.r);
+      expect(合起.r.slice(0, 2)).toEqual(分开.r);
       expect(分开.句 - 合起.句, `${角色}：分开 ${分开.句} 句，合起 ${合起.句} 句`).toBeGreaterThanOrEqual(5);
 
       // 客户页实际用法：可见走请求内缓存，这时少 4 句（项目 id、关联、项目行、回避；客户可见本来就只查一遍）
       const 缓1 = 请求内缓存的可见(), 缓2 = 请求内缓存的可见();
       const 分开缓 = await 数(() => 以谁的身份(谁, () => Promise.all([客户沟通汇总(me, 甲, undefined, 缓1), 跟进去处们(me, 甲, 缓1)])));
       const 合起缓 = await 数(() => 以谁的身份(谁, () => 客户页沟通两样(me, 甲, 缓2)));
-      expect(合起缓.r).toEqual(分开缓.r);
+      expect(合起缓.r.slice(0, 2)).toEqual(分开缓.r);
       expect(分开缓.句 - 合起缓.句, `${角色}（请求内缓存）：分开 ${分开缓.句} 句，合起 ${合起缓.句} 句`).toBeGreaterThanOrEqual(4);
     });
   }

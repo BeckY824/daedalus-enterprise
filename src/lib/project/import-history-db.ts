@@ -4,10 +4,11 @@ import type { Prisma } from "@/generated/prisma";
 import { 看全部 } from "../team-scope";
 import { 企业版 } from "../enterprise/switch";
 import { notify } from "../enterprise/notify";
-import { getSetting, setSetting } from "@/lib/settings";
+import { getSetting, setSetting, 设置原值们 } from "@/lib/settings";
 import { recordAudit } from "@/lib/audit";
 import { 补建批次, 补建创建人, 历史分析留痕人 } from "./system-created";
-import { 历史待补候选条件, 历史待补通知, 导入待办业务线, 导入待办类们, 定导入待办类, 带销售角色, 带销售类角色, 卡着待认领沟通起点 } from "./import-history";
+import { 历史待补候选条件, 历史待补通知, 导入待办业务线, 导入待办类们, 定导入待办类, 带销售角色, 带销售类角色 } from "./import-history";
+import { 取卡着起点, 取卡着建于起点, 取小标上线时刻, 待认领起点们key } from "./pending-claim-start";
 import { 是有效沟通, 不是沟通的类型 } from "../enterprise/reply-notice";
 import { 读占位词 } from "../enterprise/tri-state-db";
 import { 同号标题 } from "../enterprise/same-number-mark";
@@ -316,8 +317,7 @@ async function 在职非销售们(db: 承接库 & Pick<Prisma.TransactionClient,
   return 出;
 }
 
-/** 「卡着」只看这天之后建的（10-31 00:00 北京）：同 e577-stuck-list.mjs 的 CUT */
-const 卡着建于起点 = new Date("2026-10-30T16:00:00.000Z");
+/** 「卡着」只看这个时刻之后建的：存 Setting enterprise.import_stuck_since（迁移补原值 10-31 00:00 北京，同 e577-stuck-list.mjs 的 CUT），见 pending-claim-start.ts */
 
 /**
  * 第二次一次性回填（客户 E-581 四.4 + 六，11-30）：负责人不带销售角色的线索归待认领，两支：
@@ -327,6 +327,7 @@ const 卡着建于起点 = new Date("2026-10-30T16:00:00.000Z");
  * 只写没标过的（importTodo 空）。dryRun 只数不写。返回各类条数
  */
 export async function 导入标记回填二(opts: { dryRun?: boolean; 按名单?: { 导入: readonly string[]; 卡着: readonly string[] } } = {}, db: Pick<Prisma.TransactionClient, "project" | "entMember" | "projectNodeLog" | "entLeadAssign" | "followUp" | "user" | "customerClaim" | "customer"> = prisma): Promise<{ 取数时刻: string; 导入的: number; 卡着的: number; 卡着其中已是导入的: number; 名单: { 导入: string[]; 卡着: string[] } }> {
+  await 设置原值们(待认领起点们key); // 脚本进程直接调用时没经过启动预读：先把起点设置换上
   const 取数时刻 = new Date(); // E-608：角色取数时刻
   const 出 = { 取数时刻: 取数时刻.toISOString(), 导入的: 0, 卡着的: 0, 卡着其中已是导入的: 0, 名单: { 导入: [] as string[], 卡着: [] as string[] } };
   if (opts.按名单) {
@@ -336,6 +337,10 @@ export async function 导入标记回填二(opts: { dryRun?: boolean; 按名单?
     if (!opts.dryRun) await 写待认领标记(db, 出.名单.导入, 出.名单.卡着);
     return 出;
   }
+  const 卡着起点 = 取卡着起点();
+  if (!卡着起点) throw new Error("Setting enterprise.pending_claim_stuck_since 没读到，导入标记回填二先不跑");
+  const 卡着建于起点 = 取卡着建于起点();
+  if (!卡着建于起点) throw new Error("Setting enterprise.import_stuck_since 没读到，导入标记回填二先不跑");
   const 选 = { id: true, ownerId: true, creatorId: true, customerId: true, createdAt: true, importedAt: true, importBatch: true } as const;
   // 一、导入的
   const 导 = await 看全部(() => db.project.findMany({
@@ -368,8 +373,8 @@ export async function 导入标记回填二(opts: { dryRun?: boolean; 按名单?
         .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime())[0];
       if (!首 || 首.ownerId !== p.ownerId || !是有效沟通(首, 首.projectNode?.node, 词)) continue;
       if (L.some((f) => f.ownerId === p.ownerId && f.id !== 首.id && f.createdAt > 首.createdAt && 是有效沟通(f, f.projectNode?.node, 词))) continue;
-      // 判定后新沟通撤标的起点（卡着待认领沟通起点）在建档首条之后；首条在起点之后的不进（会被当成已有新沟通）
-      if (首.createdAt >= 卡着待认领沟通起点) continue;
+      // 判定后新沟通撤标的起点（卡着待认领沟通起点，存 Setting）在建档首条之后；首条在起点之后的不进（会被当成已有新沟通）
+      if (首.createdAt >= 卡着起点) continue;
       二.add(p.id);
     }
   }
@@ -400,7 +405,7 @@ async function 写回填二日志(名单: { 导入: string[]; 卡着: string[] }
     改前: "无标记",
     改后: { 导入的: 导入的, 卡着的: 卡着的 },
     判定时刻: 判定时刻.toISOString(),
-    卡着待认领沟通起点: 卡着待认领沟通起点.toISOString(),
+    卡着待认领沟通起点: 取卡着起点()?.toISOString() ?? null,
     名单: { 导入的: 名单.导入, 卡着的: 名单.卡着 },
     备份: "上线部署前 c2 自动备份",
   }, "导入标记回填二日志没写进去");
@@ -442,8 +447,7 @@ export function 导入标记回填二一次(): Promise<number> {
 /* ───── 导入后未沟通即放回公海小标（客户 E-604 三）───── */
 
 /** 小标回填的总开关：环境变量 CRM_POOL_TAG_BACKFILL=1 才让 导入未沟通放回标回填 写库，默认不写（同 CRM_IMPORT_BACKFILL）；写正式库前要先向客户报数和名单 */
-/** 小标上线时刻（北京 2026-12-01 15:39）：回填只补这之后漏打的放回 */
-export const 小标上线时刻 = new Date("2026-12-01T07:39:00Z");
+/** 小标上线时刻存 Setting enterprise.import_tag_since（迁移补原值 北京 12-01 15:39）：回填只补这之后漏打的放回；读不到 = 回填不补打任何一条 */
 export const 小标回填开关环境变量 = "CRM_POOL_TAG_BACKFILL";
 
 /**
@@ -475,6 +479,7 @@ async function 该带小标的(db: Pick<Prisma.TransactionClient, "project" | "p
   const 出: string[] = [];
   // 用传进来的库读（放回公海在事务里调；用全局 prisma 会在 SQLite 上等事务持的写锁到超时）
   const 词 = await 读占位词(db);
+  const 小标上线 = 只认入池时刻 ? 取小标上线时刻() : null;
   for (const 组 of 分块(项目们)) {
     const 留痕 = await 看全部(() => db.projectNodeLog.findMany({
       where: { projectId: { in: 组.map((p) => p.id) }, kind: "pool-release" },
@@ -484,7 +489,7 @@ async function 该带小标的(db: Pick<Prisma.TransactionClient, "project" | "p
     // 回填（只认入池时刻）：只认时刻 = 这个项目现在 pooledAt 的那条留痕；更早一轮手动放回、这次是别的路径进公海的不算
     const 入池 = new Map(组.map((p) => [p.id, p.pooledAt.getTime()]));
     // 回填另外只认小标上线之后的放回：上线前的放回按客户口径不带标、不补打
-    for (const l of 留痕) if (!放的.has(l.projectId) && (!只认入池时刻 || (l.at.getTime() === 入池.get(l.projectId) && l.at.getTime() >= 小标上线时刻.getTime()))) 放的.set(l.projectId, l);
+    for (const l of 留痕) if (!放的.has(l.projectId) && (!只认入池时刻 || (l.at.getTime() === 入池.get(l.projectId) && !!小标上线 && l.at.getTime() >= 小标上线.getTime()))) 放的.set(l.projectId, l);
     // 手动放回才算：系统（超时回收）、离职交接放进来的不标
     const 手动 = 组.filter((p) => { const l = 放的.get(p.id); return !!l?.fromOwnerId && l.userId !== 系统操作人 && l.userId !== 历史分析留痕人 && !(离职理由们.includes(l.reason ?? "")); });
     if (!手动.length) continue;
@@ -525,6 +530,7 @@ export async function 标导入未沟通放回(tx: Prisma.TransactionClient, 项
  * 写 poolTagAt = pooledAt。dryRun 只数、给名单；非 dryRun 要 CRM_POOL_TAG_BACKFILL=1 才写（没开返回 { 开关: false } 不写）。可重跑：已标的（poolTagAt = pooledAt）不重复写
  */
 export async function 导入未沟通放回标回填(opts: { dryRun?: boolean } = {}, db: Prisma.TransactionClient | typeof prisma = prisma): Promise<{ 开关: boolean; 候选: number; 该标: number; 已标: number; 名单: string[] }> {
+  await 设置原值们(待认领起点们key); // 同上：先换上小标上线时刻
   const 线索们 = await 看全部(() => db.project.findMany({ where: { phase: "线索", pooledAt: { not: null }, deletedAt: null }, select: { id: true, customerId: true, pooledAt: true, poolTagAt: true, importedAt: true } }));
   const 导入 = await 导入的项目们(db as Prisma.TransactionClient, 线索们);
   const 全 = 线索们.filter((p) => 导入.has(p.id));

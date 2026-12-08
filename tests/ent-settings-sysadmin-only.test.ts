@@ -79,6 +79,7 @@ describe("页面", () => {
     const view = await readFile("src/app/(app)/settings/SettingsView.tsx", "utf8");
     expect(view).toContain('.filter((x) => !只个人 || ["profile", "password", "keymap", "appearance", "perm", "quota", "assign", "rules", "trash"].includes(x.key) || (销管看日志 && (x.key === "audit" || x.key === "blocks")))');
     // 没带 ?tab= 时默认 members 不在目录里，落到第一栏（个人资料）
-    expect(view).toContain("const 当前 = 目录.some((x) => x.key === tab) ? tab : 目录[0].key;");
+    // 回收次数「确认恢复」通知链到 ?tab=quota：市场管理那一边没有线索配额栏时落到「线索分配」（assign）
+    expect(view).toContain("const 当前 = 目录.some((x) => x.key === 要的栏) ? 要的栏 : 目录[0].key;");
   });
 });

@@ -3,7 +3,7 @@ import { 负责人显示名 } from "@/lib/pool";
 import { prisma, defaultClient } from "@/lib/prisma";
 import type { Prisma } from "@/generated/prisma";
 import { dayjs } from "@/lib/utils";
-import { 公海脱敏, 公海脱敏文字, 公海文字打码, type 号码出口 } from "@/lib/enterprise/phone-mask";
+import { 公海脱敏, 公海脱敏文字, 公海文字打码, 公海名打码, type 号码出口 } from "@/lib/enterprise/phone-mask";
 import { 带币种, 签约金额, 签约合计, 签约币种 } from "@/lib/money-db";
 import { 客户关键词条件, 客户关键词SQL, 客户id集合, 客户号码条件, 搜索词 } from "@/lib/search-keyword";
 import { 读的我, 有市场只读, 现在的公海回避, 现在的条线建的客户, 现在的创建人客户, 现在的组员客户, 现在的组员本人, 看全部 } from "@/lib/team-scope";
@@ -417,12 +417,10 @@ export async function 关键词分页(sp: 客户条件, 请求页: number, pageS
   const 值: unknown[] = [...kw.values];
   if (公海) {
     段.push('EXISTS (SELECT 1 FROM "CustomerPool" p WHERE p."customerId" = c.id)');
-    // 原负责人回避（11-03）：这个页签全是公海客户，负责人是他的都不算；名单过上限走老路
+    // 原负责人回避（11-03）：这个页签全是公海客户，客户列是他的（回避名单）都不算；名单过上限走老路
     const 回避 = await 现在的公海回避(defaultClient);
     if (回避?.客户 === null) return null;
     if (回避) {
-      段.push('c."salesOwnerId" <> ?');
-      值.push(回避.本人);
       if (回避.客户?.length) {
         段.push(`c.id NOT IN (${回避.客户.map(() => "?").join(", ")})`);
         值.push(...回避.客户);
@@ -500,12 +498,12 @@ export async function 按序取客户行(ids: string[]): Promise<取到的行[]>
   return 行.sort((a, b) => 位.get(a.id)! - 位.get(b.id)!);
 }
 
-export function 成客户行(r: 取到的行, 号: (p: string, 记录?: { 负责人?: string | null; 客户?: string | null }) => string) {
+export function 成客户行(r: 取到的行, 号: (p: string) => string) {
   return {
     id: r.id,
     name: r.name,
     // 企业版客户没有电话（E-260）：取主联系人的第一个号，脱敏器照旧套上
-    phone: 号(客户电话(r), { 负责人: r.salesOwnerId, 客户: r.id }),
+    phone: 号(客户电话(r)),
     school: r.school,
     grade: r.grade,
     major: r.major,
@@ -544,7 +542,7 @@ export function 成客户行(r: 取到的行, 号: (p: string, 记录?: { 负责
     pool: r.pool ? { reason: r.pool.reason } : null,
     /** 外贸档案：国家、WhatsApp、微信、邮箱、来源（2026-10-05） */
     // WhatsApp 也是号码：共享试用区和电话一样打码
-    extra: (() => { const x = 取档案(r.extra); return { ...x, whatsapp: x.whatsapp && 号(x.whatsapp, { 负责人: r.salesOwnerId, 客户: r.id }) }; })(),
+    extra: (() => { const x = 取档案(r.extra); return { ...x, whatsapp: x.whatsapp && 号(x.whatsapp) }; })(),
     // 并发闸门：编辑框拿它作为「我看到的是哪一版」
     updatedAt: r.updatedAt.toISOString(),
     /** 创建（入库）时间（11-11 列表可选列「创建时间」） */
@@ -561,13 +559,19 @@ export type 客户行 = ReturnType<typeof 成客户行>;
  *   - 公海里的客户照旧打码（用户 11-20 定「不显示」）：电话和 WhatsApp 都是号码，都打；领到手、不在公海了才显示完整号码。
  * 导出不走这里（导出口径另说，见 export-action.ts）
  */
-export function 成列表行(r: 取到的行, 号: (p: string, 记录?: { 负责人?: string | null; 客户?: string | null }) => string): 客户行 {
+export function 成列表行(r: 取到的行, 号: (p: string) => string): 客户行 {
   // 公海里的客户（E-628 三）：号码在服务端打公海码（手机前 3 后 4、座机只留区号），微信、邮箱只留前 2 位，领回才看全；
   // 藏的角色照旧先藏（公海脱敏 藏优先）。成客户行 里电话、WhatsApp 都过传进去的 号，所以这里换一个公海的出口就行
   if (!r.pool) return 成客户行(r, 号);
-  const 公 = 公海脱敏(号 as 号码出口, true) as (p: string, 记录?: { 负责人?: string | null; 客户?: string | null }) => string;
+  const 公 = 公海脱敏(号 as 号码出口, true) as (p: string) => string;
   const 行 = 成客户行(r, 公);
   const 字 = 公海脱敏文字(true);
-  // 备注里写的号码也打公海码（审查必改 1）；客户名、项目名不动
-  return { ...行, remark: 公海文字打码(行.remark, true), extra: { ...行.extra, wechat: 字(行.extra.wechat), email: 字(行.extra.email), alibabaId: 字(行.extra.alibabaId) } };
+  // 备注里写的号码也打公海码；名字整串是号码的按公海名打码，正常名字不动
+  return {
+    ...行,
+    name: 公海名打码(行.name, true),
+    shortName: 行.shortName == null ? 行.shortName : 公海名打码(行.shortName, true),
+    remark: 公海文字打码(行.remark, true),
+    extra: { ...行.extra, wechat: 字(行.extra.wechat), email: 字(行.extra.email), alibabaId: 字(行.extra.alibabaId) },
+  };
 }

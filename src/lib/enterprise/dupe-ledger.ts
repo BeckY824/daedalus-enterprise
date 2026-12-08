@@ -11,9 +11,10 @@
  * - 申请挂靠记下来、定审批人（客户现在的负责人，换负责人时跟着换）、在职就通知他；审批、24 小时转实线上级、批准后的只读卡在 attach-approval.ts（P-挂靠-02 / P-看-13）。
  */
 import { prisma } from "@/lib/prisma";
-import { 查完再写 } from "@/lib/check-then-write";
 import { 企业版 } from "./switch";
+import { 能力 } from "@/lib/capability";
 import { 看全部, 看得到, type 谁 } from "@/lib/team-scope";
+import { 分段查 } from "@/lib/sql-chunk";
 import { 名键 } from "@/lib/enterprise-import/clean";
 import { 名键必含字 } from "@/lib/search-keyword";
 import { 角色名 } from "@/lib/sync/dept-policy";
@@ -23,8 +24,6 @@ import { 读组织 } from "./org";
 import { notify } from "./notify";
 import { 通知里的客户名, 撞的写法 } from "./notice-mask";
 import { 全称或显名 } from "./customer-title";
-import { 挂靠超时小时, 挂靠页 } from "./attach-approval";
-import { 挂靠进公海状态 } from "@/lib/owner-log-db";
 import { 离职负责人找谁 } from "./departed-owner";
 import { 全公司查号, 首条撞的, type 验好的号 } from "./contact-dedupe";
 import { 读未建线索, type 未建线索记录 } from "./unbuilt-record";
@@ -58,6 +57,11 @@ export type 撞号露出 = {
   负责人: 负责人露出;
   同组?: 同组情况;
   已申请?: true;
+  /** 重复咨询确认卡（E-850）：客户当前状态；已选 = 台账上已有「是 / 否」结果 */
+  客户状态?: "活跃" | "沉睡" | "即将回收" | "公海";
+  重复咨询已选?: "确认重复咨询" | "填理由新建";
+  /** 这个号码本人已有「已批准」的 30 天二次新建申请（E-850 r3）：确认卡显示已批准、保存放行 */
+  二次新建已批准?: true;
 };
 
 /** 「小甲 · 销售成员 · 在职」 */
@@ -92,7 +96,10 @@ async function 同组(customerId: string, 我: string): Promise<同组情况 | n
 type 台账行 = {
   userId: string; keyType: 撞号键类型; keyValue: string; customerId: string; ownerId: string;
   sameGroup: boolean; result: 撞号结果;
+  /** 来源入口，服务端写（建档向导 / 不写 = 别的入口）；确认重复咨询 认它，不信前端 */
+  entry?: string;
 };
+export const 入口建档向导 = "建档向导";
 
 /**
  * 台账「结果」：查重按钮、保存被拦 = 拦截；同号协同写进了现有项目（出口 A）= 写进现有项目；市场成员在负责人名下新建了线索（出口 C，重复咨询第一步）= 新建线索；
@@ -169,20 +176,33 @@ export async function 没建记台账(我: string, 读的我: 谁 | null, 号: �
  * 从不抛：台账没记上不挡查重（回 null）；预警没发出去不算没记上
  */
 async function 记撞号(d: 台账行, 未建?: 未建线索记录): Promise<{ id: string; action: string | null; 未建记上: boolean } | null> {
+  // 能力注册表 dedup-trace（底线层）：非试验田授权恒开，现状模式 = 企业版就写，和改前一样；只有试验田把它关了才不写（查重判定、拦截照旧，只是不留台账）。
+  // 「未建线索」的待补建记录是业务数据不是留痕，走 记未建线索 兜底，不受这个开关影响：关掉 dedup-trace 后 记未建线索 照样写台账
+  // 另：关掉 dedup-trace（只有试验田授权才关得掉）= 不留台账行 = 撞号id 为空；挂靠申请已按 E-850 取消，和这里无关。
+  // 但「确认重复咨询」（number-actions）靠台账行的撞号id 记确认，台账没记上时用不了（回「撞号记录不在了」），这是有意的，不做兜底
+  if (!能力("dedup-trace")) return null;
   let 行: { id: string; action: string | null; 新: boolean };
   try {
     const 近 = new Date(Date.now() - 撞号预警.合并分钟 * 60_000);
     const 写 = async (tx: Pick<typeof prisma, "entDupeHit">) => {
-      const 有 = await tx.entDupeHit.findFirst({
-        where: { userId: d.userId, customerId: d.customerId, keyType: d.keyType, keyValue: d.keyValue, createdAt: { gte: 近 } },
+      const 找 = (入口: { entry: string | null } | Record<string, never>) => tx.entDupeHit.findFirst({
+        where: { userId: d.userId, customerId: d.customerId, keyType: d.keyType, keyValue: d.keyValue, createdAt: { gte: 近 }, ...入口 },
         orderBy: { createdAt: "desc" },
-        select: { id: true, action: true, result: true, unbuilt: true },
+        select: { id: true, action: true, result: true, unbuilt: true, entry: true },
       });
+      // 只有「拦截」（查重那一下）按入口分行：没带入口的（首页「+」查重等）不并进建档向导那一行——并了，首页点「是」会被当成向导来源要材料。
+      // 带入口的写入先找同入口的那一行，找不到再退到没带入口的行（向导后查才并进首页那行、升成建档向导；不碰别的入口的行，防「向导→首页→向导」把首页行升级）。
+      // 「结果更新」（出口 C 新建线索、写进现有项目、没建）不带入口：并进最近那一行，不另起一行（否则向导行停在「拦截」、台账裂两行、预警多算）
+      const 有 = d.entry
+        ? (await 找({ entry: d.entry })) ?? (await 找({ entry: null }))
+        : await 找(d.result !== "拦截" ? {} : { entry: null });
       if (有) {
         // 查重按钮记的「拦截」，保存时写进了现有项目 / 新建了线索：改成后者
         const data = {
           ...(d.result !== "拦截" && 有.result !== d.result ? { result: d.result } : {}),
           ...(未建 ? { unbuilt: 追加未建(有.unbuilt, 未建) } : {}),
+          // 同一人 10 分钟内从建档向导又查到同一客户：来源并成建档向导（首页框先查、向导后查的，确认卡在向导里点）
+          ...(d.entry && 有.entry !== d.entry ? { entry: d.entry } : {}),
         };
         if (Object.keys(data).length) await tx.entDupeHit.update({ where: { id: 有.id }, data });
         return { id: 有.id, action: 有.action, 新: false };
@@ -250,19 +270,57 @@ async function 看预警(行id: string, d: 台账行): Promise<void> {
   if (位) await prisma.entDupeHit.update({ where: { id: 行id }, data: { warnTier: 位 } });
 }
 
+/** 撞上客户 不出卡的头三条：公海 / 没负责人 / 我自己名下的 */
+function 不出卡(c: { pool: unknown; salesOwnerId: string | null }, 我: string): boolean {
+  return !!c.pool || !c.salesOwnerId || c.salesOwnerId === 我;
+}
+
+/**
+ * 这几位客户里 撞上客户 会出确认卡、要本人点「不是」的（E-850 审查必改）：和 撞上客户记 同一个判断
+ * （不出卡 + 占位负责人 / 用户不存在 + 我已在项目组里 = 同组只提示、不出卡）。给 撞的都点过否 只要求这几位点过；db 可传事务
+ */
+export async function 需点不是的(
+  db: Pick<typeof prisma, "customer" | "user" | "project">, 我: string, ids: readonly string[],
+): Promise<string[]> {
+  return (await 分类撞客户(db, 我, ids)).需点;
+}
+
+/**
+ * 撞上的客户分类（E-850 审查必改 6）：需点 = 会出卡、要本人点「不是」的；绕不过 = 公海 / 本人名下 / 同组（点过别人的「不是」不能放行它们：
+ * 同号同事 B 点过 + 本人 / 公海 / 同组客户 A 也撞上，仍要拦）；其余（无负责人 / 占位负责人、不在公海）= 免点
+ */
+export async function 分类撞客户(
+  db: Pick<typeof prisma, "customer" | "user" | "project">, 我: string, ids: readonly string[],
+): Promise<{ 需点: string[]; 绕不过: string[] }> {
+  if (!ids.length) return { 需点: [], 绕不过: [] };
+  const cs = await 分段查([...ids], (段) => 看全部(async () => db.customer.findMany({ where: { id: { in: 段 } }, select: { id: true, salesOwnerId: true, pool: { select: { customerId: true } } } })));
+  const 公海或本人 = cs.filter((c) => !!c.pool || (!!c.salesOwnerId && c.salesOwnerId === 我)).map((c) => c.id);
+  const 有主 = cs.filter((c) => !不出卡(c, 我));
+  if (!有主.length) return { 需点: [], 绕不过: 公海或本人 };
+  const 主们 = [...new Set(有主.map((c) => c.salesOwnerId!))];
+  const 人 = await 分段查(主们, (段) => db.user.findMany({ where: { id: { in: 段 } }, select: { id: true, email: true } }));
+  const 好人 = new Set(人.filter((u) => u.email !== 无负责人占位邮箱).map((u) => u.id));
+  const 候选 = 有主.filter((c) => 好人.has(c.salesOwnerId!));
+  if (!候选.length) return { 需点: [], 绕不过: 公海或本人 };
+  const 条件 = { OR: [{ ownerId: 我 }, { members: { some: { userId: 我, inviteStatus: "JOINED" as const } } }] };
+  const 组 = await 分段查(候选.map((c) => c.id), (段) => 看全部(async () => db.project.findMany({ where: { customerId: { in: 段 }, ...条件 }, select: { customerId: true } })));
+  const 同组们 = new Set(组.map((p) => p.customerId));
+  return { 需点: 候选.filter((c) => !同组们.has(c.id)).map((c) => c.id), 绕不过: [...公海或本人, ...候选.filter((c) => 同组们.has(c.id)).map((c) => c.id)] };
+}
+
 /**
  * 撞上这位客户：露出负责人、记台账。公海 / 没负责人 / 占位负责人 / 我自己名下的 = null（不提示、不记）。
  * 结果 = 这次怎么处理的：查重按钮、保存被拦都是「拦截」，同号协同写进了现有项目是「写进现有项目」，出口 C 建了线索是「新建线索」、交销售没人接是「没人接：原因」
  */
 export async function 撞上客户(
-  我: string, 读的我: 谁 | null, 键类型: 撞号键类型, 键值: string, customerId: string, 结果: Exclude<撞号结果, "同组提示"> = "拦截",
+  我: string, 读的我: 谁 | null, 键类型: 撞号键类型, 键值: string, customerId: string, 结果: Exclude<撞号结果, "同组提示"> = "拦截", 入口?: string,
 ): Promise<撞号露出 | null> {
-  return (await 撞上客户记(我, 读的我, 键类型, 键值, customerId, 结果)).露;
+  return (await 撞上客户记(我, 读的我, 键类型, 键值, customerId, 结果, undefined, 入口)).露;
 }
 
 /** 撞上客户 的本体；带 未建 = 台账这一行同一次写入存待补建记录（没建记台账 用），行 = 台账写下的那一行（没撞上 / 没记上 = null） */
 async function 撞上客户记(
-  我: string, 读的我: 谁 | null, 键类型: 撞号键类型, 键值: string, customerId: string, 结果: Exclude<撞号结果, "同组提示">, 未建?: 未建线索记录,
+  我: string, 读的我: 谁 | null, 键类型: 撞号键类型, 键值: string, customerId: string, 结果: Exclude<撞号结果, "同组提示">, 未建?: 未建线索记录, 入口?: string,
 ): Promise<{ 露: 撞号露出 | null; 行: { id: string; 未建记上: boolean } | null }> {
   const 无 = { 露: null, 行: null };
   if (!企业版()) return 无;
@@ -270,13 +328,13 @@ async function 撞上客户记(
     where: { id: customerId },
     select: { id: true, name: true, shortName: true, customerNo: true, salesOwnerId: true, channelOwnerId: true, pool: { select: { customerId: true } } },
   }));
-  if (!c || c.pool || !c.salesOwnerId || c.salesOwnerId === 我) return 无;
-  const 负责人 = await 露出负责人(c.salesOwnerId);
+  if (!c || 不出卡(c, 我)) return 无;
+  const 负责人 = await 露出负责人(c.salesOwnerId!);
   if (!负责人) return 无;
   const 组 = await 同组(c.id, 我);
   const 行 = await 记撞号({
     userId: 我, keyType: 键类型, keyValue: 键值.slice(0, 200), customerId: c.id, ownerId: c.salesOwnerId,
-    sameGroup: !!组, result: 组 ? "同组提示" : 结果,
+    sameGroup: !!组, result: 组 ? "同组提示" : 结果, ...(入口 ? { entry: 入口 } : {}),
   }, 未建);
   const 看得见 = 看得到(c, 读的我);
   const 露: 撞号露出 = {
@@ -287,16 +345,22 @@ async function 撞上客户记(
     客户名: 看得见 || 键类型 === "客户名" ? 全称或显名(c) : null,
     负责人,
     ...(组 ? { 同组: 组 } : {}),
+    ...(!组 && ["手机号", "邮箱", "微信", "旺旺ID"].includes(键类型) && (await (await import("./repeat-inquiry-v1")).有已批准二次新建(prisma, 我, 键值)) ? { 二次新建已批准: true as const } : {}),
     ...(行?.action === "申请挂靠" ? { 已申请: true as const } : {}),
+    ...(组 ? {} : { 客户状态: await (await import("./repeat-inquiry-v1")).客户当前状态(c.id).catch(() => "活跃" as const) }),
   };
   return { 露, 行: 行 ? { id: 行.id, 未建记上: 行.未建记上 } : null };
 }
 
 /** 号码撞了（查号结论「重复」）：认首条（同 撞号结论），露出 + 记台账 */
-export async function 号码撞上(我: string, 读的我: 谁 | null, 号: 验好的号, 结果: Exclude<撞号结果, "同组提示"> = "拦截"): Promise<撞号露出 | null> {
+export async function 号码撞上(我: string, 读的我: 谁 | null, 号: 验好的号, 结果: Exclude<撞号结果, "同组提示"> = "拦截", 入口?: string): Promise<撞号露出 | null> {
   if (!企业版() || !["手机号", "邮箱", "微信", "旺旺ID"].includes(号.类型)) return null;
-  const 挑 = await 首条撞的(prisma, await 全公司查号(prisma, 号.类型, 号.值, 号.键));
-  return 挑 ? 撞上客户(我, 读的我, 号.类型 as 撞号键类型, 号.值, 挑.id, 结果) : null;
+  // 本人已点过「不是」的跳过，出下一位的卡（E-850 审查必改）
+  const { 点过不是的客户 } = await import("./repeat-inquiry-v1");
+  const ids = await 全公司查号(prisma, 号.类型, 号.值, 号.键);
+  const 点过 = await 点过不是的客户(prisma, 我, ids, 号.值);
+  const 挑 = await 首条撞的(prisma, ids.filter((id) => !点过.has(id)));
+  return 挑 ? 撞上客户(我, 读的我, 号.类型 as 撞号键类型, 号.值, 挑.id, 结果, 入口) : null;
 }
 
 /** 我名下.按：按全称撞上还是按公司撞上（11-19 复审：说法按它选「同名 / 同公司」，客户名照用全称或显名） */
@@ -339,7 +403,7 @@ async function 名查重候选(名k: string, 公k: string): Promise<名查重行
  * 新建客户按客户名（和填了的公司）查重：全公司在用的客户都比（看全部；回收站里的软删扩展已经滤掉）。
  * 公海、没负责人的不算；撞了好几位认建档最早的，先认我名下的
  */
-export async function 客户名查重(我: string, 读的我: 谁 | null, 名: string, 公司?: string | null): Promise<名撞结论 | null> {
+export async function 客户名查重(我: string, 读的我: 谁 | null, 名: string, 公司?: string | null, 入口?: string): Promise<名撞结论 | null> {
   if (!企业版()) return null;
   const 名k = 名键(名 ?? "");
   const 公k = 名键(公司 ?? "");
@@ -351,16 +415,38 @@ export async function 客户名查重(我: string, 读的我: 谁 | null, 名: s
   if (!命中.length) return null;
   const 我的 = 命中.find((c) => c.salesOwnerId === 我);
   if (我的) return { 我名下: { 客户名: 全称或显名(我的), 客户id: 我的.id, 按: 撞名(我的) ? "客户名" : "公司名" } };
+  // 本人 24 小时内点过「不是」且名键对得上的跳过，往下给下一位出卡（E-850 审查必改）
+  const { 点过不是的客户 } = await import("./repeat-inquiry-v1");
+  const 键们 = new Set([够长(名k) ? 名k : "", 够长(公k) ? 公k : ""].filter(Boolean));
+  const 点过 = await 点过不是的客户(prisma, 我, 命中.map((c) => c.id), (键值) => 键们.has(名键(键值)));
   for (const c of 命中) {
+    if (点过.has(c.id)) continue;
     const 按名 = 撞名(c);
-    const 露 = await 撞上客户(我, 读的我, 按名 ? "客户名" : "公司名", 按名 ? 名.trim() : (公司 ?? "").trim(), c.id);
+    const 露 = await 撞上客户(我, 读的我, 按名 ? "客户名" : "公司名", 按名 ? 名.trim() : (公司 ?? "").trim(), c.id, "拦截", 入口);
     if (露) return { 撞: 露 };
   }
   return null;
 }
 
-/** 名字撞了拦下的那句话（保存被拦、向导面板共用） */
-export function 名撞说法(r: 名撞结论, 客户叫法 = "客户"): string {
+/**
+ * 客户名撞了之后「点过不是」放行（E-850）：同 撞的都点过否（本人、24 小时内、撞到的每位都点过「不是」+ 理由），
+ * 点「不是」时记的名字（名键，全角半角、空白、大小写不计）要和这次交的客户名 / 公司名对得上。
+ * 撞到我自己名下的、没撞上任何人的 = false（照旧走 客户名查重）；会出卡的里面有一位没点过 = false；撞到同组 / 公海 / 本人名下的 = false（点过别人的不是绕不过，E-850 必改 6）；只有无负责人 / 占位负责人的免点
+ */
+export async function 名撞放行(我: string, 名: string, 公司?: string | null): Promise<boolean> {
+  if (!企业版()) return false;
+  const 名k = 名键(名 ?? "");
+  const 公k = 名键(公司 ?? "");
+  if (!够长(名k) && !够长(公k)) return false;
+  const 命中 = (await 名查重候选(名k, 公k)).filter((c) => (够长(名k) && 名键(c.name) === 名k) || (够长(公k) && !!c.school && 名键(c.school) === 公k));
+  if (!命中.length || 命中.some((c) => c.salesOwnerId === 我)) return false;
+  const { 撞的都点过否 } = await import("./repeat-inquiry-v1");
+  const 键们 = new Set([够长(名k) ? 名k : "", 够长(公k) ? 公k : ""].filter(Boolean));
+  return 撞的都点过否(prisma, 我, 命中.map((c) => c.id), (键值) => 键们.has(名键(键值)));
+}
+
+/** 名字撞了拦下的那句话（保存被拦、向导面板共用）。有确认卡 = 界面会摆撞号确认卡；首页 AI 卡记到已有客户没有这张卡，传 false，不指向不存在的卡（E-850 同单） */
+export function 名撞说法(r: 名撞结论, 客户叫法 = "客户", 有确认卡 = true): string {
   // 按名撞上说「同名」，按公司撞上说「同公司」（11-19 复审：原来靠客户名空不空判，有全称的按公司撞上也说成同名）；客户名是全称或显名，不会空
   if ("我名下" in r) {
     const 名 = r.我名下.客户名 ? `「${r.我名下.客户名}」` : "";
@@ -371,64 +457,16 @@ export function 名撞说法(r: 名撞结论, 客户叫法 = "客户"): string {
   const 按 = 撞.键类型 === "公司名" ? "公司名重复" : `${客户叫法}名重复`;
   if (撞.同组) return `${按}：${谁的}你已在项目「${撞.同组.项目}」组里（同组协作），不用重建`;
   const 找 = 撞.负责人.离职找 ? `，负责人已离职，请联系 ${撞.负责人.离职找}` : "";
-  return `${按}：${谁的}已由 ${负责人一行(撞.负责人)} 负责，本次录入已拦截${找}；需要一起跟可以申请挂靠`;
+  return `${按}：${谁的}已由 ${负责人一行(撞.负责人)} 负责，本次录入已拦截${找}；${有确认卡 ? "请在确认卡里选这次是不是重复咨询" : "请找负责人"}`;
 }
 
 export type 挂靠结果 = { ok: true; 提示: string } | { ok: false; error: string };
 
 /**
- * 申请挂靠：台账那一行记上动作。这家客户还没有我在等的 / 已批准的申请（拒绝过的 7 天内也算）= 一条新申请：
- * 改成待处理、定审批人（客户现在的负责人；离职了也是他、不另找兜底，24 小时后转他的实线上级），在职就通知他去「挂靠申请」页处理（P-挂靠-02，attach-approval.ts）。
- * 已有的只记动作、状态留无需处置，不再通知
+ * 申请挂靠（E-849 / E-850 已取消）：不再能发起新申请，撞号走确认卡「这次是不是重复咨询」（number-actions.ts 确认重复咨询）。
+ * 函数留着只为旧页面还没刷新的人点到时有一句人话；存量申请由钟上关掉（attach-approval.ts 关闭未审完挂靠），已批准的只读卡 90 天失效
  */
-export async function 申请挂靠(我: { id: string; name: string }, 撞号id: string): Promise<挂靠结果> {
-  if (!企业版()) return { ok: false, error: "企业版才有申请挂靠" };
-  const 行 = await prisma.entDupeHit.findUnique({ where: { id: 撞号id } });
-  if (!行 || 行.userId !== 我.id) return { ok: false, error: "找不到这条撞号记录" };
-  if (行.sameGroup) return { ok: false, error: "你已在这位客户的项目组里，不用申请挂靠" };
-  const 已有话 = (status: string) =>
-    status === "已批准" ? "这位客户的挂靠已批准，到「挂靠申请」里打开只读卡"
-      : status === "已拒绝" ? "这位客户的挂靠申请刚没批准，过几天再申请"
-        : status === 挂靠进公海状态 ? "这位客户已进公海，挂靠申请已关闭，可去公海领取"
-        : "已经申请过了，等负责人处理";
-  if (行.action === "申请挂靠") return { ok: true, 提示: 已有话(行.status) };
-  const 起 = new Date(Date.now() - 撞号预警.天数 * 86_400_000);
-  // 审批人 = 客户现在的负责人（P-挂靠-02；之后客户换负责人，审批人跟着换，见 owner-log-db.ts）。离职了也还是他、不另找人，24 小时后转他的实线上级
-  const 客户 = await 看全部(() => prisma.customer.findUnique({ where: { id: 行.customerId }, select: { id: true, name: true, shortName: true, customerNo: true, salesOwnerId: true } }));
-  const 收 = 客户?.salesOwnerId ?? null;
-  // 查早 + 条件写放进同一笔事务：同一销售两条撞号行同时抢同一客户，后到的看得见先到的已写，按已申请回话，只发一次审批通知
-  const 结果 = await 查完再写(async (tx) => {
-    const 早 = await tx.entDupeHit.findFirst({
-      where: {
-        userId: 我.id, customerId: 行.customerId, action: "申请挂靠", id: { not: 行.id },
-        OR: [{ status: { in: ["待处理", "已批准"] } }, { status: "已拒绝", decidedAt: { gte: 起 } }],
-      },
-      orderBy: { actionAt: "desc" },
-      select: { status: true },
-    });
-    if (早) {
-      await tx.entDupeHit.update({ where: { id: 行.id }, data: { action: "申请挂靠", actionAt: new Date() } });
-      return { 新: false as const, status: 早.status };
-    }
-    // 条件写：只有这行还没申请过才写；连点两下后到的写不进（count 0），按已申请回话、不再发第二次审批通知
-    const 写 = await tx.entDupeHit.updateMany({ where: { id: 行.id, OR: [{ action: null }, { action: { not: "申请挂靠" } }] }, data: { action: "申请挂靠", actionAt: new Date(), status: "待处理", approverId: 收 } });
-    if (写.count === 0) {
-      const 现 = await tx.entDupeHit.findUnique({ where: { id: 行.id }, select: { status: true } });
-      if (!现) return { 新: false as const, 没了: true as const, status: "" };
-      return { 新: false as const, status: 现.status };
-    }
-    return { 新: true as const, status: "待处理" };
-  });
-  if ("没了" in 结果) return { ok: false, error: "找不到这条撞号记录" };
-  if (!结果.新) return { ok: true, 提示: 已有话(结果.status) };
-  const org = await 读组织();
-  const n = 收 && org.成员.has(收) ? await notify([收], {
-    kind: "挂靠",
-    title: `${我.name} 申请挂靠你负责的客户「${客户 ? 通知里的客户名(客户) : ""}」`,
-    body: `新建客户时按${撞的写法(行.keyType, 行.keyValue)} 撞上，申请一起跟这位客户。到「挂靠申请」里批准或拒绝；批准后客户负责人不变，对方只拿到这家客户的只读卡。`
-      + `${挂靠超时小时} 小时没处理会转给你的直属上级`,
-    link: 挂靠页,
-    key: `挂靠:${行.id}`,
-  }) : 0;
-  return { ok: true, 提示: n ? "已申请挂靠，等负责人处理" : `已记下申请挂靠；负责人现在收不到通知，${挂靠超时小时} 小时没人处理会转给他的直属上级` };
+export async function 申请挂靠(_我: { id: string; name: string }, _撞号id: string): Promise<挂靠结果> {
+  if (!企业版()) return { ok: false, error: "企业版才有申请查看这家客户" };
+  return { ok: false, error: "申请查看这家客户已取消：撞到已有客户，请在撞号提示里选「这次是不是重复咨询」" };
 }

@@ -89,7 +89,7 @@ async function 同客户加(名: string, 客户: string, 负责: string, 建的:
 const 客户of = async (项目id: string) => (await prisma.project.findUniqueOrThrow({ where: { id: 项目id }, select: { customerId: true } })).customerId;
 
 describe("项目区：已分给销售的只看进度项目（市场成员）", () => {
-  it.each([["按部门认的市场成员", () => 市场部销售], ["渠道运营（市场视角）", () => 纯渠运]])("%s：只有已分出去的 → 个数 + 去处（搜项目名、hl 项目 id），锁数不重复数", async (_n, 谁) => {
+  it.each([["渠道运营（市场视角）", () => 纯渠运]])("%s：只有已分出去的 → 个数 + 去处（搜项目名、hl 项目 id），锁数不重复数", async (_n, 谁) => {
     const a = await 项目("华东一期", 同事, 谁());
     const 客户 = await 客户of(a);
     const 区一 = await 区(谁(), 客户);
@@ -101,10 +101,10 @@ describe("项目区：已分给销售的只看进度项目（市场成员）", (
   });
 
   it("只看进度 + 同事锁着的（别人建的）：两样各数各的", async () => {
-    const a = await 项目("华东一期", 同事, 市场部销售);
+    const a = await 项目("华东一期", 同事, 纯渠运);
     const 客户 = await 客户of(a);
     await 同客户加("同事自己建的", 客户, 同事, 同事);
-    const r = await 区(市场部销售, 客户);
+    const r = await 区(纯渠运, 客户);
     expect(r.只看进度数).toBe(1);
     expect(r.锁数).toBe(1);
   });
@@ -148,9 +148,11 @@ describe("项目区：已分给销售的只看进度项目（市场成员）", (
     } finally { 记.开 = false; }
   });
 
-  it("只看进度按部门：按部门认的市场成员带标记（说明不点名「我分出去的」），有市场角色的不带", async () => {
+  it("只看进度按部门：E-858 起放在市场部的销售不再算市场成员（不带标记、没有只看进度数），有市场角色的也不带", async () => {
     const a = await 项目("华东一期", 同事, 市场部销售);
-    expect((await 区(市场部销售, await 客户of(a))).只看进度按部门).toBe(true);
+    const r0 = await 区(市场部销售, await 客户of(a));
+    expect(r0.只看进度按部门).toBeUndefined();
+    expect(r0.只看进度数).toBeUndefined();
     const b = await 项目("华南一期", 同事, 纯渠运);
     expect((await 区(纯渠运, await 客户of(b))).只看进度按部门).toBeUndefined();
   });

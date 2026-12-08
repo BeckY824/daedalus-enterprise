@@ -111,8 +111,8 @@ const 客户列表三态开着上限 = 客户列表查询上限 + 2;
  * 12-01 订单阶段金额改取合同金额：看板列头合计的 groupBy 拆成两句（订单且有合同金额那批 / 其余，见 order-amount.ts 按展示金额分组），多 1 句：21 → 22、23 → 24
  * 12-02 历史成交・无合同（E-672 第四节）：按展示金额分组再多 1 句数标记单的个数（只数 source 为该值、订单、合同金额空的），22 → 23、24 → 25
  */
-const 项目页查询数 = 23;
-const 项目页按负责人查询数 = 25;
+const 项目页查询数 = 24; // E-846：多一句「我建的别人负责的」候选（不带筛选，走 creatorId 索引）
+const 项目页按负责人查询数 = 26;
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };
 const 造人 = async (key: string, bizRole: string, managerId: string | null = null): Promise<人> => {

@@ -291,7 +291,7 @@ describe("查询数", () => {
     const 段 = () => 作为(管, () => 读看板一列(管, { sort: "owner-desc" }, "线索推进", 0, 20));
     const 一段 = await 数句(段);
     expect(new Set(一段.r!.行.map((r) => r.ownerId)).size).toBe(20);
-    const 按人句 = (q: string[]) => q.filter((x) => /FROM `main`\.`Project` WHERE .*`ownerId`/.test(x) && /LIMIT|IN \(/.test(x) && !/GROUP BY|COUNT/.test(x)).length;
+    const 按人句 = (q: string[]) => q.filter((x) => /FROM `main`\.`Project` WHERE .*`ownerId`/.test(x) && /LIMIT|IN \(/.test(x) && !/GROUP BY|COUNT/.test(x) && !/`ownerId` <> /.test(x)).length; // 不数 E-846 的「我建的别人负责的」候选句
     expect(按人句(一段.句)).toBeLessThanOrEqual(3);
     // 中间几位合成的那一句带 take 兜底（= 这几位应取的条数之和），计数之后又进来的不多取
     expect(一段.句.some((q) => /`ownerId` IN \(/.test(q) && /LIMIT/.test(q) && !/GROUP BY/.test(q))).toBe(true);

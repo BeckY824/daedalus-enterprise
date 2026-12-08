@@ -4,7 +4,7 @@ import path from "node:path";
 import { chromium, type Browser } from "playwright";
 /* 2026-10-29 P13：企业版联系人第二轮的三处界面——
    1. 级别：10-31 起（F-客户-01）去星标只显示字母徽标，读屏念「客户级别 A 重点」
-   2. 联系人表单号码撞了：框顶黄条列出撞到的那位（看得到的可点进客户页、客户页上新建能「挂到本客户」），没有「仍然保存」（11-20 号码全公司唯一）；改了表单黄条收起
+   2. 联系人表单号码撞了：框顶黄条列出撞到的那位（看得到的可点进客户页、客户页上新建能「关联到本客户」），没有「仍然保存」（11-20 号码全公司唯一）；改了表单黄条收起
    3. 客户页联系人卡的挂靠一段：挂来的摆主客户 + 说明、能解除；自家的摆「也挂在」、看不到的客户不给链接
    4. 10-31：企业版联系人「职务」下拉 19 项、也能手填；字典外的老职务原样显示；非企业版照旧「与客户关系」 */
 let browser: Browser, bundle: string;
@@ -68,7 +68,7 @@ beforeAll(async () => {
     </div>));
     // 12-02：有权但合成不了的照样摆「和另一位合成」、置灰写原因（挂靠过来的、客户只有一位联系人）
     window.__合成灰=()=>root.render(壳(<div>
-      <div data-t='挂来的'><ContactLinks customerId='k0' 只读={false} 头={头('王五')} 合成灰='挂靠过来的联系人请到他所属的客户里合成' c={{...人,挂靠:{linkId:'L1',note:null,主客户Id:'k1',主客户名:'主客户甲',主客户看得到:true,能改:false}}}><div>号码行</div></ContactLinks></div>
+      <div data-t='挂来的'><ContactLinks customerId='k0' 只读={false} 头={头('王五')} 合成灰='关联过来的联系人请到他所属的客户里合成' c={{...人,挂靠:{linkId:'L1',note:null,主客户Id:'k1',主客户名:'主客户甲',主客户看得到:true,能改:false}}}><div>号码行</div></ContactLinks></div>
       <div data-t='只一位'><ContactLinks customerId='k0' 只读={false} 头={头('王五二')} 合成灰='这位客户只有一位自己的联系人，没有可合成的' c={{...人,id:'c2'}}><div>号码行二</div></ContactLinks></div>
     </div>));
     window.__新建=()=>root.render(壳(<ContactForm open onClose={()=>{}} onSaved={()=>{window.__存好=1}} customerId='k0' record={null} 号码种类={种类}
@@ -95,7 +95,7 @@ async function open(画: "__表单" | "__挂靠" | "__挂靠头" | "__合成灰"
   return page;
 }
 
-it("号码撞了：黄条列出撞到的人（可点、可挂到本客户）、看不到的只说负责人；没有仍然保存 / 仍然新建；改表单黄条收起", async () => {
+it("号码撞了：黄条列出撞到的人（可点、可关联到本客户）、看不到的只说负责人；没有仍然保存 / 仍然新建；改表单黄条收起", async () => {
   const page = await open("__表单");
   try {
     await page.getByLabel("姓名").fill("李四");
@@ -110,7 +110,7 @@ it("号码撞了：黄条列出撞到的人（可点、可挂到本客户）、�
     // 超长客户名不把弹框撑宽
     const [条宽, 框宽] = await page.evaluate(() => [document.querySelector(".ant-alert-warning")!.scrollWidth, document.querySelector(".ant-modal")!.clientWidth]);
     expect(条宽).toBeLessThanOrEqual(框宽);
-    await 条.getByRole("button", { name: /挂到本/ }).click();
+    await 条.getByRole("button", { name: /关联到本/ }).click();
     await page.waitForFunction(() => (window as unknown as { __存好?: number }).__存好 === 1);
     expect(await page.evaluate(() => (window as unknown as { __挂: unknown[] }).__挂)).toEqual([["挂", "p1", "k0"]]);
   } finally { await page.close(); }
@@ -139,7 +139,7 @@ it("号码撞了：黄条列出撞到的人（可点、可挂到本客户）、�
   } finally { await p3.close(); }
 });
 
-it("dt.contact：号码一失焦就查，撞了不等点保存就摆黄条（挂到本客户，没有仍然新建）；没撞不摆", async () => {
+it("dt.contact：号码一失焦就查，撞了不等点保存就摆黄条（关联到本客户，没有仍然新建）；没撞不摆", async () => {
   const page = await open("__表单");
   try {
     await page.getByLabel("姓名").fill("李四");
@@ -159,7 +159,7 @@ it("dt.contact：号码一失焦就查，撞了不等点保存就摆黄条（挂
     await 条.waitFor();
     expect(await 条.innerText()).toContain("这个号码已经记在别的联系人或客户身上，先核对一下");
     expect(await page.evaluate(() => (window as unknown as { __存?: unknown[] }).__存 ?? [])).toEqual([]);
-    await 条.getByRole("button", { name: /挂到本/ }).waitFor();
+    await 条.getByRole("button", { name: /关联到本/ }).waitFor();
     expect(await 条.getByRole("button", { name: /仍然/ }).count()).toBe(0);
   } finally { await page.close(); }
 });
@@ -179,8 +179,8 @@ it("联系人页挑客户（3703 实操 #384）：失焦先查带上挑的客户
     expect(查的?.[2]).toBe("k5");
     expect(await 条.getByRole("link").innerText()).toBe("未填姓名的联系人（本家）");
     expect(await page.getByTestId("contact-dup-advice").innerText()).toBe("本客户已有联系人（没填姓名）用了这个号码，号码全公司唯一，请改号码");
-    // 联系人页没有「挂到本客户」这条路
-    expect(await 条.getByRole("button", { name: /挂到本/ }).count()).toBe(0);
+    // 联系人页没有「关联到本客户」这条路
+    expect(await 条.getByRole("button", { name: /关联到本/ }).count()).toBe(0);
   } finally { await page.close(); }
 });
 
@@ -189,7 +189,7 @@ it("撞号那一句按真给得出的动作说（11-20 3703 实操）：看不�
     ["看不到的", [{ contactId: null, name: null, customerId: null, customerName: null, 同事: "销售B", kind: "phone", value: "13900000001" }], "号码全公司唯一，不能重复登记：核对后改号码", false],
     ["客户本身", [{ contactId: null, name: null, customerId: "k1", customerName: "甲公司", 同事: "销售", kind: "phone", value: "13900000001", 客户本身: true }], "号码全公司唯一，不能重复登记：核对后改号码", false],
     ["本客户自己的", [{ contactId: "p2", name: "总机甲", customerId: "k0", customerName: "本家", 同事: "销售", kind: "phone", value: "13900000001" }], "本客户已有联系人「总机甲」用了这个号码，号码全公司唯一，请改号码", false],
-    ["看得到的别家", [{ contactId: "p1", name: "张三", customerId: "k1", customerName: "甲公司", 同事: "销售", kind: "phone", value: "13900000001" }], "号码全公司唯一，不能重复登记：核对后改号码，或把那位挂到本客户", true],
+    ["看得到的别家", [{ contactId: "p1", name: "张三", customerId: "k1", customerName: "甲公司", 同事: "销售", kind: "phone", value: "13900000001" }], "号码全公司唯一，不能重复登记：核对后改号码，或把那位关联到本客户", true],
   ];
   for (const [名, 撞, 话, 有挂] of 情形) {
     const page = await open("__表单");
@@ -201,7 +201,7 @@ it("撞号那一句按真给得出的动作说（11-20 3703 实操）：看不�
       const 条 = page.locator(".ant-alert-warning");
       await 条.waitFor();
       expect(await page.getByTestId("contact-dup-advice").innerText(), 名).toBe(话);
-      expect(await 条.getByRole("button", { name: /挂到本/ }).count(), `${名} 挂键`).toBe(有挂 ? 1 : 0);
+      expect(await 条.getByRole("button", { name: /关联到本/ }).count(), `${名} 挂键`).toBe(有挂 ? 1 : 0);
     } finally { await page.close(); }
   }
 });
@@ -265,7 +265,7 @@ it("挂靠一段：挂来的摆主客户和说明、能解除不能换；自家�
     expect(await 挂来.getByRole("link", { name: "主客户甲" }).getAttribute("href")).toBe("/customers/k1");
     expect(await 挂来.innerText()).toContain("采购对接");
     expect(await 挂来.getByRole("button", { name: "改到这位名下" }).count()).toBe(0);
-    await 挂来.getByRole("button", { name: "解除挂靠" }).click();
+    await 挂来.getByRole("button", { name: "解除关联" }).click();
     await 挂来.getByRole("button", { name: /^解\s?除$/ }).click();
     await page.waitForFunction(() => ((window as unknown as { __挂?: unknown[] }).__挂 ?? []).length === 1);
     expect(await page.evaluate(() => (window as unknown as { __挂: unknown[] }).__挂)).toEqual([["解除", "L1"]]);
@@ -274,19 +274,19 @@ it("挂靠一段：挂来的摆主客户和说明、能解除不能换；自家�
     expect(await 自家.getByRole("link", { name: "看得到的" }).count()).toBe(1);
     expect(await 自家.getByRole("link", { name: "看不到的" }).count()).toBe(0);
     expect(await 自家.getByText("看不到的").getAttribute("title")).toContain("不在你的范围");
-    expect(await 自家.getByRole("button", { name: "挂到别的客户" }).count()).toBe(1);
+    expect(await 自家.getByRole("button", { name: "关联到别的客户" }).count()).toBe(1);
     expect(await 自家.getByRole("button", { name: "换主客户" }).count()).toBe(1);
 
     const 只读 = page.locator("[data-t='只读']");
-    expect(await 只读.innerText()).toContain("也挂在");
+    expect(await 只读.innerText()).toContain("也关联在");
     expect(await 只读.getByRole("button").count()).toBe(0);
 
-    // 挂到别的客户：挑一位、填说明、挂上
-    await 自家.getByRole("button", { name: "挂到别的客户" }).click();
+    // 挂到别的客户：挑一位、填说明
+    await 自家.getByRole("button", { name: "关联到别的客户" }).click();
     await 自家.getByRole("combobox").click();
     await page.locator(".ant-select-item-option", { hasText: "别的客户" }).click();
     await 自家.getByLabel("在那位客户那边的职务").fill("顾问");
-    await 自家.getByRole("button", { name: /^挂\s?上$/ }).click();
+    await 自家.getByRole("button", { name: /^关\s?联$/ }).click();
     await page.waitForFunction(() => (window as unknown as { __挂: unknown[] }).__挂.length === 2);
     expect(await page.evaluate(() => (window as unknown as { __挂: unknown[] }).__挂[1])).toEqual(["挂", "c2", "k9", "顾问"]);
   } finally { await page.close(); }
@@ -349,20 +349,20 @@ it("号码在回收站里的客户上（审核 11-18 新建入口 P2-6）：没�
   }
 });
 
-it("D3 · M4-c 组头「⋯」：挂到别的客户 / 换主客户收进菜单，不摆蓝字；没挑客户点「挂上」标红说原因；挂来的改到这位名下 / 解除挂靠原地确认；只读不给「⋯」", async () => {
+it("D3 · M4-c 组头「⋯」：挂到别的客户 / 换主客户收进菜单，不摆蓝字；没挑客户点「关联」标红说原因；挂来的改到这位名下 / 解除挂靠原地确认；只读不给「⋯」", async () => {
   const page = await open("__挂靠头");
   try {
     const 自家 = page.locator("[data-t='自家的']");
     expect(await 自家.innerText()).toContain("号码行二");
-    expect(await 自家.getByRole("button", { name: "挂到别的客户" }).count()).toBe(0);
+    expect(await 自家.getByRole("button", { name: "关联到别的客户" }).count()).toBe(0);
     await 自家.getByRole("button", { name: "联系人 王五 的更多操作" }).click();
     const 菜单 = page.locator(".ant-dropdown:not(.ant-dropdown-hidden)");
-    expect((await 菜单.getByRole("menuitem").allInnerTexts()).map(t => t.trim())).toEqual(["挂到别的客户", "换主客户"]);
-    await 菜单.getByRole("menuitem", { name: "挂到别的客户" }).click();
-    // 就地表单：带标签、格子 32 高；「挂上」一直能点，没挑点了标红
-    expect(await 自家.getByText("挂到哪位客户").count()).toBe(1);
+    expect((await 菜单.getByRole("menuitem").allInnerTexts()).map(t => t.trim())).toEqual(["关联到别的客户", "换主客户"]);
+    await 菜单.getByRole("menuitem", { name: "关联到别的客户" }).click();
+    // 就地表单：带标签、格子 32 高；「关联」一直能点，没挑点了标红
+    expect(await 自家.getByText("关联到哪位客户").count()).toBe(1);
     expect(Math.round((await 自家.locator(".rec-contact-pick .ant-select").boundingBox())!.height)).toBe(32);
-    await 自家.getByRole("button", { name: /^挂\s?上$/ }).click();
+    await 自家.getByRole("button", { name: /^关\s?联$/ }).click();
     expect(await 自家.getByRole("alert").innerText()).toBe("先挑一位客户");
     expect(await 自家.locator(".ant-select-status-error").count()).toBe(1);
     expect(await page.evaluate(() => (window as unknown as { __挂?: unknown[] }).__挂 ?? [])).toEqual([]);
@@ -370,15 +370,15 @@ it("D3 · M4-c 组头「⋯」：挂到别的客户 / 换主客户收进菜单�
     await page.locator(".ant-select-item-option", { hasText: "别的客户" }).click();
     expect(await 自家.getByRole("alert").count()).toBe(0);
     await 自家.getByLabel("在那位客户那边的职务").fill("顾问");
-    await 自家.getByRole("button", { name: /^挂\s?上$/ }).click();
+    await 自家.getByRole("button", { name: /^关\s?联$/ }).click();
     await page.waitForFunction(() => ((window as unknown as { __挂?: unknown[] }).__挂 ?? []).length === 1);
     expect(await page.evaluate(() => (window as unknown as { __挂: unknown[] }).__挂[0])).toEqual(["挂", "c2", "k9", "顾问"]);
 
     const 挂来 = page.locator("[data-t='挂来的']");
     await 挂来.getByRole("button", { name: "联系人 王五 的更多操作" }).click();
     const 菜单2 = page.locator(".ant-dropdown:not(.ant-dropdown-hidden)");
-    expect((await 菜单2.getByRole("menuitem").allInnerTexts()).map(t => t.trim())).toEqual(["改说明", "改到这位名下", "解除挂靠"]);
-    await 菜单2.getByRole("menuitem", { name: "解除挂靠" }).click();
+    expect((await 菜单2.getByRole("menuitem").allInnerTexts()).map(t => t.trim())).toEqual(["改说明", "改到这位名下", "解除关联"]);
+    await 菜单2.getByRole("menuitem", { name: "解除关联" }).click();
     await 挂来.getByRole("group").getByRole("button", { name: /^解\s?除$/ }).click();
     await page.waitForFunction(() => (window as unknown as { __挂: unknown[] }).__挂.length === 2);
     expect(await page.evaluate(() => (window as unknown as { __挂: unknown[] }).__挂[1])).toEqual(["解除", "L1"]);
@@ -421,20 +421,20 @@ it("[合并客户第一批 11-25] 组头「⋯」：给了 合成 才多一项�
     const 能 = page.locator("[data-t='能合成']");
     await 能.getByRole("button", { name: "联系人 王五 的更多操作" }).click();
     const 菜单 = page.locator(".ant-dropdown:not(.ant-dropdown-hidden)");
-    expect((await 菜单.getByRole("menuitem").allInnerTexts()).map(t => t.trim())).toEqual(["挂到别的客户", "换主客户", "和另一位合成"]);
+    expect((await 菜单.getByRole("menuitem").allInnerTexts()).map(t => t.trim())).toEqual(["关联到别的客户", "换主客户", "和另一位合成"]);
     expect(await 菜单.locator(".ant-dropdown-menu-item-divider").count()).toBe(1);
     await 菜单.getByRole("menuitem", { name: "和另一位合成" }).click();
     expect(await page.evaluate(() => (window as unknown as { __合成?: number }).__合成)).toBe(1);
     // 没打开别的就地表单
-    expect(await 能.getByText("挂到哪位客户").count()).toBe(0);
+    expect(await 能.getByText("关联到哪位客户").count()).toBe(0);
   } finally { await page.close(); }
 });
 
 for (const 宽 of [1024, 390]) {
   it(`[12-02] ${宽}：「和另一位合成」合成不了照样摆、置灰写原因（挂靠过来的、只有一位）；${宽 < 768 ? "手机没有悬停，灰项下面一行小字" : "电脑悬停看原因，不另占一行"}；点了不开框`, async () => {
     for (const [t, 因, 前] of [
-      ["挂来的", "挂靠过来的联系人请到他所属的客户里合成", ["加说明", "解除挂靠"]],
-      ["只一位", "这位客户只有一位自己的联系人，没有可合成的", ["挂到别的客户", "换主客户"]],
+      ["挂来的", "关联过来的联系人请到他所属的客户里合成", ["加说明", "解除关联"]],
+      ["只一位", "这位客户只有一位自己的联系人，没有可合成的", ["关联到别的客户", "换主客户"]],
     ] as const) {
       const page = await open("__合成灰", 宽);
       try {
@@ -474,7 +474,7 @@ for (const 宽 of [1280, 390]) {
       await page.locator("[data-t='两机']").getByRole("button", { name: "联系人 王五 的更多操作" }).click();
       const 菜单 = page.locator(".ant-dropdown:not(.ant-dropdown-hidden)");
       await 菜单.waitFor();
-      expect((await 菜单.getByRole("menuitem").allInnerTexts()).map((t) => t.trim())).toEqual(["挂到别的客户", "换主客户", "设为主号：138****6002"]);
+      expect((await 菜单.getByRole("menuitem").allInnerTexts()).map((t) => t.trim())).toEqual(["关联到别的客户", "换主客户", "设为主号：138****6002"]);
       const 框 = (await 菜单.boundingBox())!;
       expect(框.x).toBeGreaterThanOrEqual(0);
       expect(框.x + 框.width).toBeLessThanOrEqual(宽);

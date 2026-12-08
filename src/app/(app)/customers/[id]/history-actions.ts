@@ -8,13 +8,13 @@
 import { requireUser } from "@/lib/auth";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 企业版只用项目 } from "@/lib/enterprise/project-only";
-import { 号码脱敏器, 公海脱敏, 在公海的客户们, 绑负责人 } from "@/lib/enterprise/phone-mask";
+import { 号码脱敏器, 公海脱敏, 在公海的客户们 } from "@/lib/enterprise/phone-mask";
 
 /** 历史变更里的号码（资料修改的原值 / 新值、理由里像号码的串）：公海客户的按公海码打（E-628 三），不在公海同客户页 */
-async function 历史号出口(userId: string, customerId: string, 负责人?: string | null) {
+async function 历史号出口(userId: string, customerId: string) {
   const [号, 在公海] = await Promise.all([号码脱敏器(userId), 在公海的客户们([customerId])]);
   const 公 = 在公海.has(customerId);
-  const 出 = 公海脱敏(绑负责人(号, 负责人, customerId), 公);
+  const 出 = 公海脱敏(号, 公);
   // 带上「在公海」交给历史页：微信、邮箱、联系号码里的非号码也要按公海打（号码器本身只会打号码）
   return Object.assign(<T extends string | null>(p: T): T => 出(p), { 在公海: 公 });
 }
@@ -39,7 +39,7 @@ export async function 读客户历史(customerId: string, 筛: string, before?: 
   // 同号再次录入挂在我看不到的项目上的不出：可看项目和项目块同一份
   const [可看, 号] = await Promise.all([
     企业版只用项目().then(async (开) => (开 ? (await 客户页可看项目(me, customerId)).map((p) => p.id) : [])),
-    历史号出口(me.id, customerId, c.salesOwnerId),
+    历史号出口(me.id, customerId),
   ]);
   return { ok: true as const, ...(await 客户历史页(me, c, 筛, 可看, 号, before)) };
 }
@@ -48,10 +48,9 @@ export async function 读客户历史(customerId: string, 筛: string, before?: 
 export async function 读项目历史们(customerId: string, 展开?: string | null) {
   const me = await requireUser();
   if (!企业版() || !是id(customerId)) return 不在;
-  const 客 = await 看得到的客户(customerId);
-  if (!客) return 不在;
+  if (!(await 看得到的客户(customerId))) return 不在;
   if (!(await 企业版只用项目())) return { ok: true as const, 项目们: [], 看不到: 0, 展开: null };
-  const 号 = await 历史号出口(me.id, customerId, 客.salesOwnerId);
+  const 号 = await 历史号出口(me.id, customerId);
   const r = await 历史项目们(me, customerId, 号);
   const 开 = 是id(展开) && r.项目们.some((p) => p.id === 展开) ? 展开 : null;
   return { ok: true as const, ...r, 展开: 开 ? { id: 开, ...(await 项目历史页(开, 号)) } : null };
@@ -63,9 +62,8 @@ export async function 读项目历史(customerId: string, projectId: string, bef
   if (!企业版() || !是id(customerId)) return 不在;
   if (!是id(projectId)) return 项目不在;
   if (!游标对(before)) return 游标坏了;
-  const 客 = await 看得到的客户(customerId);
-  if (!客) return 不在;
+  if (!(await 看得到的客户(customerId))) return 不在;
   if (!(await 企业版只用项目())) return 项目不在;
   if (!(await 客户页可看项目(me, customerId)).some((p) => p.id === projectId)) return 项目不在;
-  return { ok: true as const, ...(await 项目历史页(projectId, await 历史号出口(me.id, customerId, 客.salesOwnerId), before)) };
+  return { ok: true as const, ...(await 项目历史页(projectId, await 历史号出口(me.id, customerId), before)) };
 }

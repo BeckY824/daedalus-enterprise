@@ -10,15 +10,17 @@ import VerifyInbox from "../projects/VerifyInbox";
 import HandoverPending from "./HandoverPending";
 import { 待确认的交接 } from "./handover-actions";
 import { 企业版 } from "@/lib/enterprise/switch";
+import { 公海页能搜到几位 } from "@/lib/enterprise/unified-pool-db";
 import { 负责人候选, 公海分配候选 } from "@/lib/owners";
 import { 可选渠道 } from "@/lib/options";
 import { 号码脱敏器 } from "@/lib/enterprise/phone-mask";
 import { 离职交接入口 } from "@/lib/enterprise/offboard-handover";
+import { 重复客户处理待办数 } from "@/lib/enterprise/repeat-inquiry-v1-board";
 import { llmEnabled } from "@/lib/llm";
 import { 客户筛选条件, 客户行字段, 成列表行, 客户金额分页, 在看子集, 只按页签, 关键词分页, 按序取客户行, 客户排序 } from "./query";
 import type { Prisma } from "@/generated/prisma";
 import { 规整币种 } from "@/lib/currency";
-import { 号码藏着不含叠加 } from "@/lib/search-keyword";
+import { 号码藏着 } from "@/lib/search-keyword";
 import { 自动掉公海, 客户页签数 } from "@/lib/pool-db";
 import { 看得到的下拉值 } from "@/lib/scope-sql";
 import { getBusiness } from "@/lib/business";
@@ -72,6 +74,8 @@ type SP = Promise<{
   /** 归档档位（企业版，M-导入-23）；别的版本不认 */
   archiveTier?: string;
   salesOwnerId?: string;
+  /** salesOwnerId 的别名（AI 标签、外部链接习惯写 ownerId）；两个都给时 salesOwnerId 优先 */
+  ownerId?: string;
   channelOwnerId?: string;
   /** 外贸档案的国家 / 来源（2026-10-05） */
   country?: string;
@@ -196,6 +200,13 @@ export default async function CustomersPage({ searchParams }: { searchParams: SP
     }
   }
 
+  // ?ownerId= 是 ?salesOwnerId= 的别名（salesOwnerId 优先）；换成 salesOwnerId 后列表、筛选框、导出都走原路径和原权限校验。
+  // 放在市场角色 / 项目页分支之后：那一支把 ownerId 当项目负责人原样交给项目页，只有走客户列表时才换
+  if (sp.ownerId !== undefined) {
+    const { ownerId, ...其余 } = sp;
+    sp = { ...其余, salesOwnerId: sp.salesOwnerId || ownerId };
+  }
+
   /*
     「范围」（客户 11-18 第 12 题）：我负责的 / 我参与的 / 我可见的（只给有管理范围的）。销售默认我负责的（列表总数 = 设置里他的客户数），
     有管理范围的默认我可见的；补好的值写回 sp，列表、看板、导出（filters.scope）都按它。子集（导入这一批、本月新增、直接推荐）不按范围筛
@@ -230,8 +241,7 @@ export default async function CustomersPage({ searchParams }: { searchParams: SP
   const 看板P = 看板视图 ? 看板体(me, sp) : null;
   看板P?.catch(() => {});
   // 这两样和总数互不相干，先起（原来总数、公海兜底之后才一个个 await）；出错照样在下面 await 时抛
-  // 教练叠加的人手机号筛选照常显示：客户号码SQL 已按 叠加号码范围 精确到他写得到的客户
-  const 号码藏着P = 号码藏着不含叠加();
+  const 号码藏着P = 号码藏着();
   号码藏着P.catch(() => {});
   const 删权限orgP = 企 ? 权限组织() : Promise.resolve(null);
   删权限orgP.catch(() => {});
@@ -268,13 +278,26 @@ export default async function CustomersPage({ searchParams }: { searchParams: SP
   // 除了页签什么都没筛（最常见的「点进客户页」）：总数就是页签上那个数，不再数一遍
   const total = 筛出 ?? (就是页签 === "公海" ? 公海总数 : 非公海总数) ?? 0;
   // 公海兜底（口径见上面 去公海筛）：客户页签 0 条才查
-  // 没关键词、也没别的筛选（只剩「我参与的」「负责人」「项目模式的渠道」这类去公海时会清掉的条件、翻页、排序）：去掉它们数出来就是整个公海，和页签上的公海数一样，直接用，不查
+  // 没关键词、也没别的筛选（只剩「我参与的」「负责人」「项目模式的渠道」这类去公海时会清掉的条件、翻页、排序）：客户行直接用页签上的公海数，不查；项目模式另数项目公海行（#846）
   // 用 去公海筛 判断：它清掉的 scope / salesOwnerId / 项目模式 channelId 自然不算条件
   const 兜底有条件 = Object.entries(去公海筛).some(([k, v]) => !不算兜底条件.has(k) && typeof v === "string" && v.trim() !== "");
-  const 公海里匹配 = 可能兜底 && total === 0 && 公海总数
+  /*
+    E-797 第 1 条 A：企业版项目模式点过去是 /pool、只带关键词，N 就取公海页同一个查询（公海页能搜到的范围：客户名、简称、编号、项目名，
+    可见 / 回避 / 项目行都按公海页），数字和点过去看到的一致；搜号码时公海页搜不到，这里也是 0、不出提示。
+    团队版 / 没开项目模式：点过去是本页的公海页签（同一套 客户筛选条件），照原来数
+  */
+  const 统一公海兜底 = !!(企业版() && b.projectMode);
+  // 公海页只认关键词：没关键词、又带着别的筛选（等级、国家……）的，点过去也筛不了，不提示；没关键词也没筛选（「我参与的」0 条）点过去就是整个公海，照提示
+  const 公海页接得住 = !!sp.keyword?.trim() || !兜底有条件;
+  const 统一公海搜到 = 可能兜底 && total === 0 && 统一公海兜底 && 公海页接得住 ? await 公海页能搜到几位(me, sp.keyword) : null;
+  // 公海页默认不含已隐藏的历史导入（E-829）：这里同一个数，旁边标「不含已隐藏的 N 位」
+  const 公海里隐藏 = 统一公海搜到?.隐藏数 ?? 0;
+  const 公海里匹配 = 可能兜底 && total === 0 && 统一公海兜底
+    ? (统一公海搜到?.总数 ?? 0)
+    : 可能兜底 && total === 0 && 公海总数
     ? (兜底有条件
       ? ((快 ? await 关键词分页(去公海筛, 1, 1) : null)?.total ?? await 数公海筛())
-      : 公海总数)
+      : (公海总数 ?? 0))
     : 0;
   const page = 快?.page ?? Math.min(正整数(sp.page, 1), Math.max(1, Math.ceil(total / pageSize)));
 
@@ -310,7 +333,7 @@ export default async function CustomersPage({ searchParams }: { searchParams: SP
   const [
     rows, users, channels, 用着的职位, 用着的国家,
     号, aiEnabled, 交接, 可导入导出, 只给自己, 客户状态选项, 分配方式选项, 客户类型选项, 只读ids, 转让选项, 直接推荐, 业务员,
-    建档, 客户状态字典, 状态自动, 客户属性选项, 客户属性字典, 字典释义, 待交接, 渠道筛选项, 项目概况, 组织规则, 三态标, 最近一句, 抬头节点,
+    建档, 客户状态字典, 状态自动, 客户属性选项, 客户属性字典, 字典释义, 待交接, 重复待处理, 渠道筛选项, 项目概况, 组织规则, 三态标, 最近一句, 抬头节点,
     公海分给, 删挡, 公海别线ids, 原负责人领不回ids, 可自动分配, 仅项目行, 阶段太多, 看板, 待复核原,
   ] = await Promise.all([
     行P,
@@ -347,6 +370,8 @@ export default async function CustomersPage({ searchParams }: { searchParams: SP
     企 ? 页面客户释义() : undefined,
     // 离职交接入口（11-03 B7-2）：企业版都摆在客户页页头（11-12 C15：导航去掉「项目」后入口挪到这里），谁看得见、数怎么数照原来
     企 ? 离职交接入口(me) : null,
+    // 「重复客户处理」入口（左栏没有「项目」，/projects/attach 只能从通知进）：页头按钮的角标 = 那一页上等我动手的条数，只数不拉行；0 / null 不摆
+    企 ? 删权限orgP.then((o) => 重复客户处理待办数(me, o)).catch(() => null) : null,
     // 「客户来源」筛选的候选（11-06 自定义筛选）：含停用的，老客户还挂着；F-049（11-25）前面加「未填」和渠道触点一组
     企 ? 渠道筛选选项().then(客户来源筛选项) : [],
     // 「当前节点」「项目数」两列（11-12 客户详情合并第 3 批）：这一页的客户一句取项目，只算我能看的（和客户详情的页签同一圈）
@@ -456,6 +481,7 @@ export default async function CustomersPage({ searchParams }: { searchParams: SP
       建档={建档}
       建档要取={!!b.projectMode && !建档}
       待交接={待交接}
+      重复待处理={重复待处理}
       /* ?import=paste：直接把导入抽屉开在「粘一段文本」那一栏（首页那张「开始」卡指过来） */
       直接粘贴={sp.import === "paste"}
       filters={{
@@ -515,6 +541,7 @@ export default async function CustomersPage({ searchParams }: { searchParams: SP
       */
       客户页签={客户页签归属({ 业务员: !!业务员, 在团队: !!读团队() })}
       公海里匹配={公海里匹配}
+      公海里隐藏={公海里隐藏}
       aiEnabled={aiEnabled}
       旧职位={[...new Set(旧职位)]}
       国家们={用着的国家.filter(Boolean)}

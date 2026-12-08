@@ -11,7 +11,7 @@ import os from "node:os";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { 不变量们, 不过, 字典默认, 跑不变量 } from "../scripts/check-invariants.mjs";
-import { 字典定义 } from "@/lib/enterprise/dict-kinds";
+import { 字典定义, 出公海归您旧叫法 } from "@/lib/enterprise/dict-kinds";
 
 const ROOT = path.resolve(__dirname, "..");
 const 脚本 = path.join(ROOT, "scripts/check-invariants.mjs");
@@ -42,6 +42,8 @@ const 跑 = (库: string, ...参数: string[]) => {
 };
 const 哈希 = (f: string) => createHash("sha256").update(readFileSync(f)).digest("hex");
 const 毫秒 = (d: string) => new Date(d).getTime();
+/** 「将来」：以当下为基准往后一年，不写死日历日期 */
+const 一年后 = () => Date.now() + 365 * 86400e3;
 
 /** 两位客户 A、B，同一位在职销售负责；B 名下一个项目 pB */
 function 造基础(db: DatabaseSync) {
@@ -71,8 +73,8 @@ describe("空库全过", () => {
     expect(new Set(不变量们.map((x) => x.键)).size).toBe(不变量们.length);
   });
 
-  it("脚本里抄的两类字典默认项和 dict-kinds.ts 一样（脚本要单独 scp 去跑，不 import ts）", () => {
-    expect(字典默认.custAssign).toEqual([...字典定义.custAssign.默认]);
+  it("脚本里抄的两类字典默认项和 dict-kinds.ts 一样（脚本要单独 scp 去跑，不 import ts）；客户分配改名前的叫法也认", () => {
+    expect(字典默认.custAssign).toEqual([...字典定义.custAssign.默认, 出公海归您旧叫法]);
     expect(字典默认.followMethod).toEqual([...字典定义.followMethod.默认]);
   });
 });
@@ -271,15 +273,15 @@ describe("附录 C 补的 13 条（待核·仅提示）：命中 1 行、对照 
       造: (db) => {
         db.prepare(`UPDATE "Customer" SET lastFollowAt = ? WHERE id = 'cA'`).run(t);
         插沟通(db, "f-a", "cA", { occurredAt: "2026-11-02T00:00:00.000Z" });
-        db.prepare(`UPDATE "Customer" SET lastFollowAt = ? WHERE id = 'cB'`).run(毫秒("2020-01-01T00:00:00Z"));
+        db.prepare(`UPDATE "Customer" SET lastFollowAt = ? WHERE id = 'cB'`).run(t - 365 * 86400e3);
         插沟通(db, "f-b", "cB");
         插客户(db, "cE");
-        db.prepare(`UPDATE "Customer" SET lastFollowAt = ? WHERE id = 'cE'`).run(毫秒("2099-01-01T00:00:00Z"));
+        db.prepare(`UPDATE "Customer" SET lastFollowAt = ? WHERE id = 'cE'`).run(一年后());
         插沟通(db, "f-e", "cE");
         插客户(db, "cF");
         db.prepare(`UPDATE "Customer" SET lastFollowAt = ? WHERE id = 'cF'`).run(t);
         插沟通(db, "f-b-del", "cB", { occurredAt: 毫秒("2026-11-05T00:00:00Z"), deletedAt: t });
-        插沟通(db, "f-b-future", "cB", { occurredAt: 毫秒("2099-01-01T00:00:00Z") });
+        插沟通(db, "f-b-future", "cB", { occurredAt: 一年后() });
         插客户(db, "cC");
         插客户(db, "cD");
         db.prepare(`UPDATE "Customer" SET lastFollowAt = ? WHERE id = 'cD'`).run(t);

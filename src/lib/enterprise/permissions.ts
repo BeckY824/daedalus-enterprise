@@ -29,7 +29,8 @@
  *
  * 不是企业版（这个仓库已不部署）按老规矩（账号角色）走，见 老；企业版里 org 传 null 一律拒。org 用 org.ts 的 权限组织() 读。
  */
-import { 是只读角色们, 是教练叠加们, type 业务角色, type 业务线 } from "@/lib/sync/dept-policy";
+import { 创建人算市场成员 } from "./creator-market";
+import { 是只读角色们, 是兼教练们, type 业务角色, type 业务线 } from "@/lib/sync/dept-policy";
 import { 项目业务线 } from "./assign-line";
 import { 本线放开看得到 } from "./await-assign-open";
 import { 按线的线, 按线范围of, 条线范围of, 本线的项目 } from "./line-viewer";
@@ -109,25 +110,10 @@ export function 是系统管理员(me: 谁, org: 组织 | null): boolean {
 /** 老名字：等于 是系统管理员（V3.5.1 起条线总管理不在内） */
 export const 是总管理 = 是系统管理员;
 
-/**
- * 能看全部：系统管理员、没设业务线的管理员（admin 只读）、销售教练（含叠在别的角色上的，12-03）。条线总管理只看本线（条线范围of）。老规矩 = 账号 ADMIN / MANAGER。
- * 叠加的教练「看全部」只放读：写照旧按他别的角色（visibility.ts 限定.全看，team-scope.ts）
- */
+/** 能看全部：系统管理员、没设业务线的管理员（admin 只读）。条线总管理只看本线（条线范围of）。老规矩 = 账号 ADMIN / MANAGER */
 export function 能看全部(me: 谁, org: 组织 | null): boolean {
-  return 能看全部不靠教练叠加(me, org) || 是教练叠加(me, org);
-}
-/** 能看全部，但不算「教练叠加」那一条（叠加的人他自己别的角色那一半范围按这个算；visibility.ts 用） */
-export function 能看全部不靠教练叠加(me: 谁, org: 组织 | null): boolean {
   if (老()) return 老管(me);
   return !!org && (是系统管理员(me, org) || (只读角色(me, org) && !按线的线(org, me.id)));
-}
-/** 有销售教练这个业务角色、不兼总管理（含叠在别的角色上的） */
-export function 有教练(me: 谁, org: 组织 | null): boolean {
-  return !老() && !!org && 有(org, me.id, ["coach"]) && !有(org, me.id, ["director"]);
-}
-/** 销售教练叠在别的可写业务角色上（12-03）：看全部、写按别的角色、电话 / 提成按记录判（教练专属藏只管只因教练才看得到的记录） */
-export function 是教练叠加(me: 谁, org: 组织 | null): boolean {
-  return !老() && !!org && 是教练叠加们(角色们(org, me.id));
 }
 
 /** 管理员设了业务线（11-02）：只看这条线，回这条线；别的情况 null。写一律拒，同 只读角色 */
@@ -147,13 +133,26 @@ export function 只读角色(me: 谁, org: 组织 | null): boolean {
 export const 只读角色话 = "管理员只能看，不能改任何数据";
 /** 销售教练写的时候那一句 */
 export const 教练只读话 = "销售教练只能看，不能改任何数据";
-/** 是不是销售教练（有教练、不兼总管理 / 管理员；12-03 起含叠在别的角色上的）：教练主题、教练专属藏、只读那句话按这个说。只读与否另看 只读角色 */
+/** 是不是销售教练（只读那一类，不兼总管理）：只读那句话、不能当负责人那句话按这个说 */
 export function 是教练(me: 谁, org: 组织 | null): boolean {
-  return 有教练(me, org) && !有(org!, me.id, ["admin"]);
+  return 只读角色(me, org) && 有(org!, me.id, ["coach"]) && !有(org!, me.id, ["admin"]);
 }
+/**
+ * 兼教练（E-821，P-教练-09 废）：有销售教练、又兼了别的角色（不含总管理、管理员）。权限取并集：
+ * 写、当负责人、领公海、提成、AI 写入……按别的角色算（只读角色() 对他是 false）；教练另给的「看全部」落在 教练看全部。
+ */
+export function 是兼教练(me: 谁, org: 组织 | null): boolean {
+  return !老() && !!org && 是兼教练们(角色们(org, me.id));
+}
+/** 教练给的「看全部客户和项目」：纯教练、兼教练都有（总管理、管理员各按各的）。只管看，写和提成不看这个 */
+export function 教练看全部(me: 谁, org: 组织 | null): boolean {
+  return !老() && !!org && 有(org, me.id, ["coach"]) && !有(org, me.id, ["director", "admin"]);
+}
+/** 有销售教练这个身份（含兼教练），不兼总管理 / 管理员：教练主题的发起身份认这个 */
+export const 有教练身份 = 教练看全部;
 /** 只读角色写的时候那一句，按人说：销售教练说教练那句，别的（管理员、兼了管理员的）照旧 */
 export function 只读话of(me: 谁, org: 组织 | null): string {
-  return 是教练(me, org) && 只读角色(me, org) ? 教练只读话 : 只读角色话;
+  return 是教练(me, org) ? 教练只读话 : 只读角色话;
 }
 /**
  * 能当负责人（11-03 完成度 D3-9 / C3-1）：企业版 = 有业务角色、不是只读管理员（含按线的）；不看账号角色——
@@ -214,12 +213,23 @@ export function 看得到下属的(org: 组织, 我: string, ownerId: string): b
 /** 看：项目详情、列表里露不露 */
 export function 能看项目(me: 谁, p: 权限项目, org: 组织 | null): boolean {
   if (老()) return 老管(me) || me.id === p.ownerId || !!p.pooledAt;
+  // 创建人读自己建的项目，只读（E-846 12-04；E-857 起只给市场成员，创建人算市场成员 集中判）：转出后、进了公海（含本人放回）都能看；
+  // 非市场成员创建人（销售自建等）转出后一律看不到。能不能编、看什么字段由详情那边再收
+  if (p.creatorId && p.creatorId === me.id && 创建人算市场成员(org, me.id)) return true;
+  return 能看项目原路径(me, p, org);
+}
+
+/** 能看项目里除「只因是创建人」这一条以外的全部路径（市场角色自己建的那条也不算，创建人一律走只读视图）。创建人只读看 靠它认 */
+function 能看项目原路径(me: 谁, p: 权限项目, org: 组织 | null): boolean {
   // 没设角色：只看公海（V3.5.1）
   if (!org || 没设业务角色(org, me.id)) return !老() && !!org && !!p.pooledAt;
-  // 只看某人：那个人（和自己）是负责人或创建人的，加上公海；自己进了组的也看得到（P-看-19，照 P-看-08；被盯的人进组、自己没进的不算）
+  // 只看某人：那个人（和自己）是负责人、那个人是创建人的，加上公海；自己进了组的也看得到（P-看-19，照 P-看-08；被盯的人进组、自己没进的不算）
   const 目标 = 只看的人(org, me.id);
-  if (目标) return !!p.pooledAt || [目标, me.id].some((x) => x === p.ownerId || x === p.creatorId) || !!p.已加入?.includes(me.id);
+  // E-861（Even 12-04 定）：「本人是创建人」这一半撤掉，自建转出后本人也看不到（同非市场成员创建人）；本人负责的、那个人负责 / 建的、进组的、公海的照旧
+  if (目标) return !!p.pooledAt || p.ownerId === me.id || p.ownerId === 目标 || (!!p.creatorId && p.creatorId === 目标) || !!p.已加入?.includes(me.id);
   if (能看全部(me, org)) return true;
+  // 教练给的看全部（兼了别的角色的也有，E-821）：写不写、提成看不看各按别的角色，不在这里
+  if (教练看全部(me, org)) return true;
   // 项目公海：谁都看得到才能领（历史负责人不能领、不能看另由公海那条规则管）
   if (p.pooledAt) return true;
   if (p.ownerId === me.id) return true;
@@ -229,13 +239,24 @@ export function 能看项目(me: 谁, p: 权限项目, org: 组织 | null): bool
   if (条线 && 本线的项目(条线, p)) return true;
   const 按线 = 按线范围of(org, me.id);
   if (按线) return 按线.人们.includes(p.ownerId) || (!!p.creatorId && 按线.人们.includes(p.creatorId)) || 项目业务线(p, org.成员) === 按线.线;
-  if (p.creatorId === me.id && 有(org, me.id, 市场角色)) return true;
   // 市场管理：直属下级建的项目（线索）不管什么状态都看得到（11-05 客户定；列表同 team-scope 的 市场全看）
   if (p.creatorId && 有(org, me.id, ["marketing_mgr"]) && 实线下属(org, me.id, 1).has(p.creatorId)) return true;
   // 还在待分配的新线索对本线销售管理、条线总管理放开看（P-转-42，用户 11-21 定）：只看和分配，改、推进、删、转让照旧按负责人判（能编辑项目 等不放）。
   // 「线索分配」开关关着不放（org.线索分配开着，和 visibility.ts 数据层同一个 Setting、同一个认法）：「按组织看客户」关着时数据层不限定，详情只靠这里挡
   if (本线放开看得到(org, me.id, p)) return true;
   return 看得到下属的(org, me.id, p.ownerId);
+}
+
+/**
+ * 只靠「自己是创建人」才进得来的项目详情（E-846，只对市场成员，E-857）：去掉创建人这一条路径后别的路径都不放行 = 创建人只读视图。
+ * 详情里不给底价、金额、提成、客户名下别的项目、客户负责人和级别（load.ts 按这个收）
+ */
+export function 创建人只读看(me: 谁, p: 权限项目, org: 组织 | null, 回避下靠豁免 = false): boolean {
+  if (老() || !p.creatorId || p.creatorId !== me.id || !创建人算市场成员(org, me.id)) return false;
+  // 公海里的项目谁都看得到，本来不算「只靠创建人」；唯一例外（E-857「市场成员创建的、本人放回公海的，只读可见」）：
+  // 他是这个项目的最近一位放回人、原负责人回避开着（按公海可见范围他本来看不到），只靠创建人豁免才看得到 = 走只读视图（调用方算好传 回避下靠豁免）
+  if (p.pooledAt) return 回避下靠豁免;
+  return !能看项目原路径(me, { ...p, creatorId: null }, org);
 }
 
 /** 待分配期间占着负责人一格的人（按 ownerId 判，离职交接接来的也算；进了公海的不算）。同 await-assign.ts 的 待分配占位，这里放纯函数给权限判断用 */

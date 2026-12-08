@@ -28,9 +28,10 @@ const plugin: Plugin = { name: "ent-create-modal", setup(b) {
   // 建档两个 server action：记下交了什么，回成功
   stub(/^\.\.\/actions$/, "export const 建档向导=async(x)=>{(window.__调||=[]).push(['建档向导',x]);return window.__回??{ok:true,customerId:'c1',projectId:'p1'}};export const 建档只建客户=async(x)=>{(window.__调||=[]).push(['建档只建客户',x]);return window.__回只客户??{ok:true,customerId:'c2',projectId:null}};");
   stub(/customers\/actions$/, "export const checkDuplicate=async()=>null;export const 推荐人候选=async()=>[];");
-  stub(/(^|\/)number-actions$/, "export const 查号码=async(t,v)=>{(window.__调||=[]).push(['查号码',t,v]);if(window.__查号慢)await new Promise(r=>setTimeout(r,400));return {ok:true,状态:'首次录入',提示:'首次录入',值:v,归属地:null}};export const 查客户名=async(n)=>{(window.__调||=[]).push(['查客户名',n]);return window.__名撞??{ok:true,撞:null}};export const 申请挂靠=async()=>({ok:true});export const 从回收站捞回=async()=>({ok:true});export const 申请恢复无效号码的客户=async()=>({ok:true,提示:''});export const 恢复无效并重查=async()=>({ok:true,提示:'',查:{}});");
+  stub(/(^|\/)number-actions$/, "export const 确认重复咨询=async()=>({ok:true,提示:'已记下'});export const 向导查号码=(...a)=>查号码(...a);export const 向导查客户名=(...a)=>查客户名(...a);export const 查号码=async(t,v)=>{(window.__调||=[]).push(['查号码',t,v]);if(window.__查号慢)await new Promise(r=>setTimeout(r,400));return {ok:true,状态:'首次录入',提示:'首次录入',值:v,归属地:null}};export const 查客户名=async(n)=>{(window.__调||=[]).push(['查客户名',n]);return window.__名撞??{ok:true,撞:null}};export const 申请挂靠=async()=>({ok:true});export const 从回收站捞回=async()=>({ok:true});export const 申请恢复无效号码的客户=async()=>({ok:true,提示:''});export const 恢复无效并重查=async()=>({ok:true,提示:'',查:{}});");
   stub(/customers\/RepeatInquiryKey$/, "export default function R(){return null}");
   stub(/customers\/DedupeClaimKey$/, "export default function D(){return null}");
+  stub(/(^|\/)SalesClaimKey$/, "export default function S(){return null}");
   // 老客户新增项目（cr.old）：搜得到一位老客户；给客户建项目记下交了什么
   stub(/customers\/\[id\]\/pick$/, "export const 搜客户=async(w)=>{(window.__调||=[]).push(['搜客户',w]);return [{id:'c9',name:'华东展具',附注:'138****5678'}]};");
   stub(/customers\/\[id\]\/project-actions$/, "export const 给客户建项目=async(x)=>{(window.__调||=[]).push(['给客户建项目',x]);return {ok:true,projectId:'np9'}};export const 新项目分配数据=async()=>({分配方式们:[],默认分配方式:0,是销售:false,客户业务线:'外贸',客户区域线:window.__区域线??null,客户有地址:!!window.__区域线});export const 建项目带走的项目=async()=>({项目数:0,项目:[]});");
@@ -78,7 +79,7 @@ it("新建客户：一个表单、没有「下一步」；项目开关默认关�
     expect(await 框.getByLabel("项目名称").count()).toBe(0);
     // 企业版沟通必须挂项目（11-17）：没开项目时首条沟通记在新客户自带的潜客培育项目上（M-公海-14）
     expect(await 框.getByTestId("wizard-follow-where").innerText()).toBe("没开项目，记在自动建的「潜客培育」项目上");
-    expect(await 框.getByLabel("下一步时间").inputValue()).toBe(三天后());
+    expect(await 框.getByLabel("下一步时间").inputValue()).toBe(`${三天后()} 08:30`); // F-062：默认 3 天后 08:30
     // 打开开关：项目那几格就地展开；项目负责人默认我（P-界面-33）
     await 开关.click();
     await 框.getByLabel("项目名称").waitFor();
@@ -203,7 +204,7 @@ it("没开项目：号码、客户名离开输入框自动查重；建好走「�
     const 交 = (await 调(page)).find((x) => x[0] === "建档只建客户")![1] as { 客户: Record<string, unknown>; 跟进: Record<string, unknown>; 项目?: unknown };
     expect(交.项目).toBeUndefined();
     expect(交.客户).toMatchObject({ name: "华东展具", touchpoint: "公司资源", salesOwnerId: "u1", 企业资料: { bizLine: "内贸" } });
-    expect(交.跟进).toMatchObject({ content: "客户要 3 套方案报价", 下一步时间: 三天后() });
+    expect(交.跟进).toMatchObject({ content: "客户要 3 套方案报价", 下一步时间: `${三天后()} 08:30` });
     expect(交.跟进.节点).toBeUndefined();
     expect((await 调(page)).some((x) => x[0] === "建档向导")).toBe(false);
     await expect.poll(() => page.evaluate(() => (window as unknown as { __跳?: string[] }).__跳 ?? [])).toEqual(["/customers/c2"]);

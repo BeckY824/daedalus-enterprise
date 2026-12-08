@@ -1,6 +1,6 @@
 /**
  * 企业版业务角色「销售教练」（coach，11-17）：照只读管理员那套——看全部（第一版设了业务线也看全部，不按线）、写全拦、不当负责人、不领不建；
- * 电话对他藏（Q9，规则开不开都藏）；不兼销售类角色（Q10，设置页、服务端都挡）；账号 ADMIN 不放行。
+ * 电话对他藏（Q9，规则开不开都藏）；可兼别的角色（E-821 废 Q10，权限取并集）；账号 ADMIN 不放行。
  * 用拷出来的一份库、显式单连接，不碰共用的测试库。
  */
 import { describe, it, expect, beforeAll, afterAll, beforeEach, vi } from "vitest";
@@ -284,15 +284,16 @@ describe("电话对教练藏（Q9）", () => {
   });
 });
 
-describe("销售教练可叠加其他角色（12-03，取代 Q10 不兼）", () => {
-  it("纯判定：兼销售、销管、渠运、市管、组员都可以；兼总管理、管理员可以", () => {
+describe("教练可兼别的角色（E-821 废 P-教练-09，权限取并集）", () => {
+  it("纯判定：兼销售、销管、渠运、市管、组员都能存；管理员一票否决照旧", () => {
     for (const r of ["sales", "sales_mgr", "channel_ops", "marketing_mgr", "project_ops"]) expect(角色组合问题(["coach", r])).toBeNull();
+    expect(角色组合问题(["admin", "sales"])).toBe("只读管理员不兼其他业务角色");
     expect(角色组合问题(["coach", "director"])).toBeNull();
     expect(角色组合问题(["coach", "admin"])).toBeNull();
     expect(角色组合问题(["sales", "marketing_mgr"])).toBeNull();
   });
 
-  it("服务端 设成员 叠加存得进；单设教练也能存", async () => {
+  it("服务端 设成员 能存教练兼销售；单设教练也能存", async () => {
     登录.user = { ...登录.user, id: 老板, name: 老板, role: "SALES" };
     const r = await 设成员(外销, { bizRole: ["coach", "sales"] });
     expect(r.ok).toBe(true);

@@ -22,6 +22,7 @@ import { 哈希密码, 核对密码串 } from "@/lib/password";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { 不能当负责人 } from "@/lib/owners";
+import { 回收暂停问题 } from "@/lib/enterprise/recycle-cap";
 import { requireUser } from "@/lib/auth";
 import { ROLES } from "@/lib/constants";
 import { recordAudit } from "@/lib/audit";
@@ -159,7 +160,7 @@ export async function saveUser(input: {
       if (input.id) return { ok: false, error: "改业务角色请到「组织架构」里改" };
       if (!传.every(是业务角色)) return { ok: false, error: "没有这个角色" };
       新角色们 = 拆角色(传.join(","));
-      // 12-03：销售教练可叠加其他角色；只读管理员不兼别的（教练除外）——同 设成员
+      // 只读管理员不兼别的（教练除外，E-821 起教练可兼别的角色）——同 设成员
       const 组合 = 角色组合问题(新角色们);
       if (组合) return { ok: false, error: 组合 };
     }
@@ -367,8 +368,8 @@ export async function deactivateUser(id: string, transferToId: string, 方式: �
     return { ok: false as const, error: "接收人不存在或已停用，请选择一位在职成员" };
   }
   // 接收人要能当负责人（11-03 完成度 C3-1）：原来能交给只读管理员，客户转过去谁都动不了
-  const 接收不行 = await 不能当负责人(transferToId);
-  if (接收不行) return { ok: false as const, error: `接收人${接收不行.startsWith("管理员") ? "是只读管理员" : 接收不行.startsWith("销售教练") ? "是销售教练（只读）" : "还没设业务角色"}，不能接手` };
+  const 接收不行 = (await 不能当负责人(transferToId)) ?? (await 回收暂停问题(transferToId));
+  if (接收不行) return { ok: false as const, error: 接收不行.includes("回收次数已满") ? 接收不行 : `接收人${接收不行.startsWith("管理员") ? "是只读管理员" : 接收不行.startsWith("销售教练") ? "是销售教练（只读）" : "还没设业务角色"}，不能接手` };
   if (await wouldLoseLastAdmin(id)) {
     return {
       ok: false as const,

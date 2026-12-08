@@ -4,6 +4,7 @@ import path from "node:path";
 import { chromium, type Browser } from "playwright";
 import { 补全动作桩 } from "./helpers/action-stubs";
 import { 本人改公海话, 本人改沟通项目话, 本人改沟通过时话 } from "@/lib/enterprise/follow-edit-text";
+import { 北京日期 } from "./helpers/beijing-date";
 /* 10-27 会议：企业版项目详情两栏——左边干活的（节点、沟通、卡点），右边资料（项目、交付、项目组、提成、节点变更）；
    「记一条沟通」是主按钮；窄于 630 的容器退一栏。开关关闭时照原来一列摆、960 宽、没有提成和「记一条沟通」主按钮。
    P11 commit #3：三个竖条——应用导航 | 中栏项目名单（ProjectRoster，照客户记录页）| 项目详情，见文末「三栏」那几条 */
@@ -14,9 +15,9 @@ const plugin: Plugin = { name: "project-detail-boundaries", setup(b) {
   stub(/coach-topic-actions$/, "const f=async()=>({ok:true});export const 发主题动作=f,回复主题动作=f,关闭主题动作=f,删主题动作=f;");
   stub(/follow-method-actions$/, 补全动作桩("src/app/(app)/follow-method-actions.ts", "export const 沟通方式选项=async()=>null;export const 发起主体选项=async()=>null;export const 我常用的沟通方式=async()=>window.__习惯??null;", "async()=>null"));
   const 空跑 = "async()=>({ok:true})";
-  stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){},push(){},prefetch(){}});export const usePathname=()=>location.pathname;export const useSearchParams=()=>new URLSearchParams();");
+  stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){window.__刷新&&window.__刷新()},push(){},prefetch(){}});export const usePathname=()=>location.pathname;export const useSearchParams=()=>new URLSearchParams();");
   stub(/^next\/link$/, "export default function L({prefetch,...p}){return <a {...p}/>}");
-  stub(/^\.\.\/actions$/, 补全动作桩("src/app/(app)/projects/actions.ts", `const f=${空跑};export const 改项目节点=async(...a)=>{(window.__改节点||=[]).push(a);return window.__改节点回??{ok:true}},记完成节点被拦=async(...a)=>{(window.__被拦||=[]).push(a)},终止项目进程=async(...a)=>{(window.__终止||=[]).push(a);return{ok:true}},勾项目交付=f,勾项目已开票=async(...a)=>{(window.__开票||=[]).push(a);return window.__开票回??{ok:true,变了:true}},删除项目=f,放回项目公海=f,领取项目=f,记项目沟通Action=async(...a)=>{(window.__记沟通||=[]).push(a);return window.__记沟通回??{ok:true,followUpId:'fx'}},判MQLAction=f,线索初判Action=f,市场复核Action=f,销售终验Action=f,总管理终判Action=f,销售认领Action=f,撤回验证Action=f,编辑项目=async(...a)=>{(window.__编辑||=[]).push(a);return window.__编辑回||{ok:true}},改项目画像Action=async(...a)=>{(window.__画像存||=[]).push(a);return{ok:true}},改项目沟通=async(...a)=>{(window.__改沟通||=[]).push(a);return window.__改沟通回??{ok:true}},删项目沟通=async(...a)=>{(window.__删沟通||=[]).push(a);return{ok:true}},加项目组员=f,换项目组员角色=f,移出项目组员=f,申请入项目组=f,批项目入组申请=f;`));
+  stub(/^\.\.\/actions$/, 补全动作桩("src/app/(app)/projects/actions.ts", `const f=${空跑};export const 改项目节点=async(...a)=>{(window.__改节点||=[]).push(a);return window.__改节点回??{ok:true}},记完成节点被拦=async(...a)=>{(window.__被拦||=[]).push(a)},终止项目进程=async(...a)=>{(window.__终止||=[]).push(a);return{ok:true}},勾项目交付=f,勾项目已开票=async(...a)=>{(window.__开票||=[]).push(a);return window.__开票回??{ok:true,变了:true}},删除项目=f,放回项目公海=f,领取项目=f,记项目沟通Action=async(...a)=>{(window.__记沟通||=[]).push(a);return window.__记沟通回??{ok:true,followUpId:'fx'}},判MQLAction=f,线索初判Action=f,市场复核Action=f,销售终验Action=f,总管理终判Action=f,销售认领Action=f,撤回验证Action=f,编辑项目=async(...a)=>{(window.__编辑||=[]).push(a);return window.__编辑回||{ok:true}},改项目画像Action=async(...a)=>{(window.__画像存||=[]).push(a);return window.__画像回||{ok:true}},改项目沟通=async(...a)=>{(window.__改沟通||=[]).push(a);return window.__改沟通回??{ok:true}},删项目沟通=async(...a)=>{(window.__删沟通||=[]).push(a);return{ok:true}},加项目组员=f,换项目组员角色=f,移出项目组员=f;`));
   stub(/^\.\.\/commission-actions$/, `const f=${空跑};export const 存项目底价=f,存提成分配=f,更正实际提成=f;`);
   // 定时分配（11-17）改 / 取消 / 现在分：服务端那串（prisma、通知）进不了浏览器包
   stub(/(^|\/)schedule-actions$/, 补全动作桩("src/app/(app)/leads/schedule-actions.ts", `const f=${空跑};export const 改定时分配=f,取消定时分配=f,定时分配现在分=f;`));
@@ -73,6 +74,8 @@ beforeAll(async () => {
     window.__主题=()=>root.render(包(<ProjectDetail {...详情(true).props} 教练主题={{们:[主题条('t1','待回复')],能发:true,填写人:{id:'c1',name:'教练',身份:'销售教练'},负责人:{id:'u1',name:'负责人'},项目名:'项目',当前节点:'线索验证',待回复数:1,冻结:false}}/>));
     window.__画像=(能改)=>root.render(包(<ProjectDetail p={{...详情(true).props.p,关联,画像:{...画像,...(window.__补记录们?{补记录们:window.__补记录们}:{})}}} 能改={能改} 候选={[]} 在职={[]} 联系人们={[]} 角色们={[]} 类别们={[]} 卡点={{们:[],能发:true,默认:{默认类型:'中度卡点',默认影响:'短期不影响'},原因们:['价格']}}/>));
     /* F-017：线索阶段推过线索验证的补填提示（x 给阶段、进程、有效沟通差、线索验证缺沟通），带画像卡 */
+    /* 完成节点一次推进（12-07）：存完等 router.refresh，刷新后还差为空；refresh 桩按 window.__刷新后 换上新的项目数据，和真页面一样走一遍 */
+    window.__一次=(初,后)=>{const 壳=()=>{const [q,setQ]=React.useState(初);window.__刷新=()=>{React.startTransition(()=>setQ(后))};return <ProjectDetail p={{...详情(true).props.p,画像,...q}} 能改={true} 候选={[]} 在职={[]} 联系人们={[]} 角色们={[]} 类别们={[]} 卡点={{们:[],能发:true,默认:{默认类型:'中度卡点',默认影响:'短期不影响'},原因们:['价格']}}/>};root.render(包(<壳/>))};
     window.__线索=(x,能改=true)=>root.render(包(<ProjectDetail p={{...详情(true).props.p,画像,...x}} 能改={能改} 候选={[]} 在职={[]} 联系人们={[]} 角色们={[]} 类别们={[]} 卡点={{们:[],能发:true,默认:{默认类型:'中度卡点',默认影响:'短期不影响'},原因们:['价格']}}/>));
     /* 三栏：照 AppShell 桌面那套 .shell > nav.rail + 中栏 + main.main.app-content > 换页那层 div。名单故意按 订单 → 线索 → 空 → 商机 给，组头得照三大阶段排 */
     const 行=(id,name,阶段,进程,x)=>({id,name,阶段,进程,结局:null,pooled:false,customerName:'超长客户名'+串,lastType:'PHONE',lastAt:'2026-10-20T00:00:00.000Z',lastNote:'最近一句'+串,nextAt:null,...x});
@@ -1076,14 +1079,18 @@ async function 覆盖(width: number, x: Record<string, unknown>) {
   return { page, errors };
 }
 
+/** 「将来的某一天」：以当下为基准加一年，不写死日历日期 */
+const 将来日 = () => 北京日期(365);
+
 // 9f（X-78）：线索验证中不参与超时回收，回收日那格写「验证中，不回收」，不写日期
 it("验证中的线索：回收日写「验证中，不回收」；不在验证中照写日期", async () => {
-  const { page, errors } = await 覆盖(1280, { 回收日: "2099-12-01", 验证不收: true });
+  const 将来 = 将来日();
+  const { page, errors } = await 覆盖(1280, { 回收日: 将来, 验证不收: true });
   try {
     expect(await page.getByTestId("proj-recycle-verifying").innerText()).toBe("验证中，不回收");
     expect(await page.locator(".proj-where-label").count()).toBe(1);
     expect(await page.locator(".proj-where-label").locator("..").innerText()).not.toContain("回公海");
-    await page.evaluate(v => (window as unknown as { __over: (x: unknown) => void }).__over(v), { 回收日: "2099-12-01" });
+    await page.evaluate(v => (window as unknown as { __over: (x: unknown) => void }).__over(v), { 回收日: 将来 });
     await page.locator(".proj-where-label").waitFor();
     expect(await page.getByTestId("proj-recycle-verifying").count()).toBe(0);
     expect(await page.locator(".proj-where-label").locator("..").innerText()).toContain("回公海");
@@ -1233,8 +1240,9 @@ for (const 宽 of [1024, 1280, 1366]) {
 }
 
 it("本人限时改：到点「修改」自己收起；修改框带下一步两格（最近一条），交上去带下一步", async () => {
+  const 将来 = 将来日();
   const 快到 = Date.now() + 6000;
-  const { page, errors } = await 覆盖(1280, { 可改沟通: false, 可删沟通: false, 要下一步: true, followUps: [本人行("f1", Date.now() + 10 * 60_000, { content: "短内容", 下一步: { 文字: "周五前发报价单", 时间: "2099-01-02" } }), 本人行("f2", 快到, { content: "快到点的" })] });
+  const { page, errors } = await 覆盖(1280, { 可改沟通: false, 可删沟通: false, 要下一步: true, followUps: [本人行("f1", Date.now() + 10 * 60_000, { content: "短内容", 下一步: { 文字: "周五前发报价单", 时间: 将来 } }), 本人行("f2", 快到, { content: "快到点的" })] });
   try {
     await page.waitForFunction(() => document.querySelectorAll("[aria-label=这条沟通的更多操作]").length === 2);
     expect((await 菜单项(page, 1)).some(t => t.startsWith("修改（"))).toBe(true);
@@ -1247,12 +1255,13 @@ it("本人限时改：到点「修改」自己收起；修改框带下一步两�
     await 窗.waitFor();
     expect(await 窗.getByLabel("下一步计划").inputValue()).toBe("周五前发报价单");
     expect(await 窗.innerText()).toContain("改了会同步到项目上的下一步");
+    expect(await 窗.getByLabel("下一步时间").inputValue()).toBe(`${将来} 08:30`); // F-062：回显带钟点，老日期 = 08:30
     await 窗.getByLabel("下一步计划").fill("改成周四打电话");
     await 窗.getByRole("button", { name: /保\s*存/ }).click();
     await page.waitForFunction(() => ((Reflect.get(window, "__改沟通") as unknown[] | undefined)?.length ?? 0) === 1);
     const 交 = await page.evaluate(() => (Reflect.get(window, "__改沟通") as unknown[][])[0]);
     expect(交[1]).toBe("f1");
-    expect(交[2]).toMatchObject({ content: "短内容", 下一步: "改成周四打电话", 下一步时间: "2099-01-02" });
+    expect(交[2]).toMatchObject({ content: "短内容", 下一步: "改成周四打电话", 下一步时间: 将来 });
     expect(errors).toEqual([]);
   } finally { await page.close(); }
 });
@@ -1437,7 +1446,7 @@ it("下一步：有文字写文字、有时间跟在后面；老数据只有时�
     expect(await 窗.getByLabel("下一步计划").getAttribute("maxlength")).toBe("100");
     // dt.follow（P-界面-34）：下一步时间默认 3 天后，「3 天后」快捷亮着，可改
     const 三天后 = await page.evaluate(() => { const d = new Date(); d.setDate(d.getDate() + 3); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; });
-    expect(await 窗.getByLabel("下一步时间").inputValue()).toBe(三天后);
+    expect(await 窗.getByLabel("下一步时间").inputValue()).toBe(`${三天后} 08:30`); // F-062：默认 3 天后 08:30
     expect(await 窗.getByRole("button", { name: "3 天后" }).getAttribute("aria-pressed")).toBe("true");
     const 明天 = 窗.getByRole("button", { name: /^明\s*天$/ });
     await 明天.click();
@@ -3425,4 +3434,65 @@ it("没填底价标记：看不到提成卡的人头部也有、不可点；负�
     expect(await page.getByTestId("proj-nobase").count()).toBe(0);
   } finally { await page.close(); }
   expect(errors).toEqual([]);
+});
+
+/* 12-07 3703 实操：销售在补填框点「保存并完成节点」，存完页面刷新后还差为空，按钮从「带补填框」换成普通按钮、框被卸掉，推进没调用（第二次点才推） */
+describe("完成节点：补齐必填后点一次就推进", () => {
+  const 一次开 = async (初: object, 后: object) => {
+    const { page, errors } = await open(true, 1280);
+    await page.evaluate(([a, b]) => (window as unknown as { __一次: (a: object, b: object) => void }).__一次(a, b), [初, 后]);
+    await page.waitForFunction(() => document.querySelector(".proj-stage-tab.is-on")?.textContent?.startsWith("线索") || document.querySelector(".proj-stage-tab.is-on")?.textContent?.startsWith("商机"));
+    return { page, errors };
+  };
+  const 填并存 = async (page: import("playwright").Page) => {
+    await page.locator(".proj-stage-acts").getByRole("button", { name: "完成节点" }).click();
+    const 窗 = page.getByRole("dialog").filter({ hasText: "完成节点 · " });
+    await 窗.waitFor();
+    for (const [名, 项] of [["需求", "方向明晰"], ["需求类型", "常规标品"]]) {
+      await 窗.locator(`[data-required="${名}"]`).getByRole("combobox").click();
+      await page.locator(".ant-select-dropdown:not(.ant-select-dropdown-hidden)").getByTitle(项, { exact: true }).click();
+    }
+    await 窗.locator(".pd-fill-pop-t").click();
+    await 窗.getByRole("button", { name: "保存并完成节点" }).click();
+    return 窗;
+  };
+  const 还差 = { 配了: ["需求", "需求类型"], 还差: ["需求", "需求类型"] };
+  const 齐了 = { 配了: ["需求", "需求类型"], 还差: [] };
+  const 记 = (page: import("playwright").Page, 名: string) => page.evaluate(n => ((window as unknown as Record<string, unknown[]>)[n] ?? []).length, 名);
+
+  it("销售（服务端不自动推）：存完刷新后还差为空，只点一次就推进到下一节点，弹窗关了", async () => {
+    const { page, errors } = await 一次开({ phase: "线索", node: "潜客培育", 必填: 还差 }, { phase: "线索", node: "潜客培育", 必填: 齐了 });
+    try {
+      const 窗 = await 填并存(page);
+      await expect.poll(() => 记(page, "__改节点")).toBe(1);
+      const 调 = await page.evaluate(() => (window as unknown as { __改节点: [string, { phase: string; node: string }][] }).__改节点[0]);
+      expect(调[1]).toMatchObject({ phase: "线索", node: "线索验证" });
+      await page.locator("#undo-host, .ant-message, .proj-inline-note").getByText("已推进到 线索验证").first().waitFor();
+      await 窗.waitFor({ state: "hidden" });
+      expect(await 记(page, "__改节点")).toBe(1);
+      expect(errors).toEqual([]);
+    } finally { await page.close(); }
+  }, 60_000);
+
+  it("对照：下一格跨阶段（线索推进 → 商机）点一次就弹出「推过去就回不了上一阶段」确认框", async () => {
+    const { page, errors } = await 一次开({ phase: "线索", node: "线索推进", 必填: 还差 }, { phase: "线索", node: "线索推进", 必填: 齐了 });
+    try {
+      await 填并存(page);
+      await page.getByText("推过去就回不了上一阶段，确定？").waitFor();
+      expect(await 记(page, "__改节点")).toBe(0);
+      expect(errors).toEqual([]);
+    } finally { await page.close(); }
+  }, 60_000);
+
+  it("销售管理（服务端存完自动推）：存完直接关，不重复推进", async () => {
+    const { page, errors } = await 一次开({ phase: "线索", node: "潜客培育", 必填: 还差 }, { phase: "线索", node: "线索验证", 必填: 齐了 });
+    try {
+      await page.evaluate(() => Reflect.set(window, "__画像回", { ok: true, 自动推到: ["线索验证"] }));
+      const 窗 = await 填并存(page);
+      await 窗.waitFor({ state: "hidden" });
+      await page.waitForTimeout(600);
+      expect(await 记(page, "__改节点")).toBe(0);
+      expect(errors).toEqual([]);
+    } finally { await page.close(); }
+  }, 60_000);
 });

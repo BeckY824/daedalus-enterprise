@@ -13,6 +13,7 @@
 import type { Prisma } from "@/generated/prisma";
 import { 同号标题 } from "@/lib/enterprise/same-number-mark";
 import { 仅记录用的, 补建创建人, 历史分析留痕人 } from "./system-created";
+import { 取卡着起点 } from "./pending-claim-start";
 
 export const 历史待补叫法 = "历史沟通待补";
 /** 列表、看板卡片上的小标短名（全称放悬停提示 title） */
@@ -96,26 +97,34 @@ export const 历史待补候选条件 = 导入待办范围(导入待办类们.�
  * 这类客户名下本来就有建档首条，客户没有有效沟通 这条用不了；改成「回填判定时刻之后没有新的有效沟通」：沟通起点 = 判定当天，之后任何人记了有效沟通就撤
  * （建档首条都在这之前；判定当天以后才建、首条在起点之后的，当作已有新沟通，不进这一类）。11-30 17:30（北京）= 09:30Z
  */
-/** 上线（回填二真正跑）必须晚于这个时刻，否则之后才发生的沟通会被当成「起点前」而漏撤标 */
-export const 卡着待认领沟通起点 = new Date("2026-11-30T09:30:00.000Z");
-const 卡着客户没有新沟通 = {
-  followUps: {
-    none: {
-      deletedAt: null,
-      createdAt: { gte: 卡着待认领沟通起点 },
-      type: { notIn: ["TASK", "REMIND"] },
-      AND: [{ NOT: { title: { startsWith: 同号标题 } } }, { NOT: { projectNode: { is: { node: 同号标题 } } } }],
+/**
+ * 12-05 起这个起点不写死在代码里：存 Setting enterprise.pending_claim_stuck_since（迁移补入原值），进程里的取法见 pending-claim-start.ts。
+ * 上线（回填二真正跑）必须晚于这个时刻，否则之后才发生的沟通会被当成「起点前」而漏撤标。读不到起点时「卡着」这一支不启用（取不到任何项目；期间卡着项目不算待认领，计入持有 / 在跟，可能有人超持有上限、计入回复超时起算）
+ */
+function 卡着客户没有新沟通(起点: Date): Prisma.CustomerWhereInput {
+  return {
+    followUps: {
+      none: {
+        deletedAt: null,
+        createdAt: { gte: 起点 },
+        type: { notIn: ["TASK", "REMIND"] },
+        AND: [{ NOT: { title: { startsWith: 同号标题 } } }, { NOT: { projectNode: { is: { node: 同号标题 } } } }],
+      },
     },
-  },
-} satisfies Prisma.CustomerWhereInput;
+  };
+}
 /**
  * 并进 待认领条件 的那一支（两种）：
  *   一、范围内（importTodo = 待认领）、客户名下没有有效沟通（谁记的都算）、没推进过节点（同补建那支，记一条沟通或推进节点就不再是待认领）；
  *   二、范围内（importTodo = 卡着待认领）、判定时刻之后没有新沟通、没推进过节点。
  */
-export const 导入待认领条件: Prisma.ProjectWhereInput = {
-  OR: [
-    { ...导入待办范围(导入待办类们.待认领), customer: 客户没有有效沟通, ...没推进过节点 },
-    { ...导入待办范围(导入待办类们.卡着待认领), customer: 卡着客户没有新沟通, ...没推进过节点 },
-  ],
-};
+export function 导入待认领条件(): Prisma.ProjectWhereInput {
+  const 起点 = 取卡着起点();
+  return {
+    OR: [
+      { ...导入待办范围(导入待办类们.待认领), customer: 客户没有有效沟通, ...没推进过节点 },
+      // 读不到起点：卡着这一支取不到任何项目（id in [] 恒假），不放宽；影响面：期间卡着项目不算待认领、计入持有 / 在跟，可能有人超持有上限、计入回复超时起算
+      起点 ? { ...导入待办范围(导入待办类们.卡着待认领), customer: 卡着客户没有新沟通(起点), ...没推进过节点 } : { id: { in: [] } },
+    ],
+  };
+}
