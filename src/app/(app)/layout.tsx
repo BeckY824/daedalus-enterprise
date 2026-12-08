@@ -41,10 +41,8 @@ import UpdateBanner from "@/components/UpdateBanner";
 import PageFreshness from "@/components/PageFreshness";
 import ErrorReporter from "@/components/ErrorReporter";
 import GuideCard from "@/components/guide/GuideCard";
-import { 读引导状态 } from "@/lib/enterprise/guide";
+import { 读引导事实, 读引导状态 } from "@/lib/enterprise/guide";
 import { 引导身份of } from "@/lib/enterprise/guide-who";
-import { 数待分配 } from "@/lib/project/list";
-import { prisma } from "@/lib/prisma";
 import { 遥测开着 } from "@/lib/telemetry/store";
 import { 本次构建号 } from "@/lib/build-id";
 
@@ -156,19 +154,13 @@ export default async function AppLayout({
    */
   const desktop = /Electron\//.test(ua);
   const workspace = workspaces.find(w => w.id === user.workspaceId);
-  // 场景引导（7.1）：开关开着 && 这个账号没有「已看过」标记才查；老账号 / 开关关 = 一次查询都不加
-  const 引导 = 带通知 ? await 读引导状态(user.id) : null;
+  // 场景引导（7.1）：开关开着 && 这个账号没有「已看过」标记才查；会话里已带 guideSeen，老账号 / 已看过 / 开关关 = 一次查询都不加
+  const 引导 = 带通知 ? await 读引导状态(user.id, user.guideSeen) : null;
   const 引导props = 引导?.弹
-    ? {
-        身份: await 引导身份of(user.id),
-        已跳过: [...引导.已跳过],
-        事实: {
-          客户数: await 客户总数().catch(() => 1),
-          项目数: await prisma.project.count({ where: { ownerId: user.id } }).catch(() => 0),
-          待分配数: (await 数待分配(user).catch(() => null))?.条数 ?? 0,
-          有AI,
-        },
-      }
+    ? await (async () => {
+        const 身份 = await 引导身份of(user.id);
+        return { 身份, 已跳过: [...引导.已跳过], 事实: await 读引导事实(user, 身份, 有AI) };
+      })()
     : null;
   // 网页版不再有试用期：只有一个长期运行的共享工作区，横条整条去掉了（2026-09-16）。
   // 到期只读那套机制还在 computeWritable 里，共享工作区靠 paidUntil 设在很远来绕过它——

@@ -4,7 +4,9 @@
  */
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { 全部节点, 引导文案, 拆已跳过, 角色节点们, 选节点, type 引导事实, type 引导身份 } from "@/lib/enterprise/guide-core";
+import { 能力表 } from "@/lib/capability-data";
+import { 二阶段前已有, 能力来源 } from "@/lib/capability";
+import { 全部节点, 引导文案, 已完成, 拆已跳过, 角色节点们, 选节点, type 引导事实, type 引导身份 } from "@/lib/enterprise/guide-core";
 
 const 读 = (p: string) => readFileSync(p, "utf8");
 const 销售: 引导身份 = { 只读: false, 能分配: false, 看复盘: false };
@@ -16,9 +18,20 @@ const 没跳过 = new Set<string>();
 
 describe("标记（验收 1 / 2 / 3）", () => {
   const sql = 读("migrations/20261208000000-p2-guide-flag.sql");
-  it("迁移给已有账号默认打标：guideSeen 默认 1，只有 ADD COLUMN", () => {
+  const sql2 = 读("migrations/20261208000001-p2-guide-done.sql");
+  it("迁移给已有账号默认打标：guideSeen 默认 1；两个文件各一句 ADD COLUMN", () => {
     expect(sql).toMatch(/ADD COLUMN "guideSeen" BOOLEAN NOT NULL DEFAULT 1/);
-    expect(sql.split("\n").filter((l) => /^(ALTER|UPDATE|INSERT|DELETE|DROP)/i.test(l)).every((l) => /^ALTER TABLE "User" ADD COLUMN/.test(l))).toBe(true);
+    expect(sql2).toMatch(/ADD COLUMN "guideDone" TEXT NOT NULL DEFAULT ''/);
+    for (const s of [sql, sql2]) {
+      const 句 = s.split("\n").filter((l) => /^(ALTER|UPDATE|INSERT|DELETE|DROP|CREATE)/i.test(l));
+      expect(句.length).toBe(1);
+      expect(句[0]).toMatch(/^ALTER TABLE "User" ADD COLUMN/);
+    }
+  });
+  it("guideSeen 进会话用户：layout 先看它，已看过的账号不再查库", () => {
+    expect(读("src/lib/auth.ts")).toMatch(/guideSeen: user\.guideSeen/);
+    expect(读("src/app/(app)/layout.tsx")).toMatch(/读引导状态\(user\.id, user\.guideSeen\)/);
+    expect(读("src/lib/enterprise/guide.ts")).toMatch(/已看过 === true/);
   });
   it("新建成员的两条路径显式写 guideSeen:false（才弹）", () => {
     const s = 读("src/app/(app)/settings/actions.ts");
@@ -37,17 +50,46 @@ describe("标记（验收 1 / 2 / 3）", () => {
 describe("5 个节点（验收 5）", () => {
   const 路径 = (n: string) => 引导文案[n as keyof typeof 引导文案].路径;
   it("条件成立才出、路径对才出", () => {
-    for (const n of 全部节点) expect(选节点(路径(n), 总管, 全成立, 没跳过)).toBe(n);
+    for (const n of 全部节点) expect(选节点(n === "project" ? "/customers/c1" : 路径(n), 总管, 全成立, 没跳过)).toBe(n);
     expect(选节点("/settings", 总管, 全成立, 没跳过)).toBeNull();
   });
   it("条件不成立不出", () => {
-    expect(选节点("/customers", 总管, { ...全成立, 客户数: 1 }, 没跳过)).toBeNull();
-    expect(选节点("/projects", 总管, { ...全成立, 项目数: 0 }, 没跳过)).toBeNull();
+    expect(选节点("/customers", 总管, { ...全成立, 客户数: 1 }, 没跳过)).toBeNull(); // 有客户 = 导入节点已完成
+    expect(选节点("/customers/c1", 总管, { ...全成立, 项目数: 0 }, 没跳过)).toBeNull();
     expect(选节点("/leads", 总管, { ...全成立, 待分配数: 0 }, 没跳过)).toBeNull();
     expect(选节点("/dashboard", 总管, { ...全成立, 有AI: false }, 没跳过)).toBeNull();
   });
+  it("项目推进节点在客户详情页出（企业版没有 /projects 入口），客户列表页不出；导入在列表页先出", () => {
+    expect(选节点("/customers/c1", 总管, 全成立, 没跳过)).toBe("project");
+    expect(选节点("/customers", 总管, { ...全成立, 客户数: 1 }, 没跳过)).toBeNull();
+    expect(选节点("/customers", 总管, 全成立, 没跳过)).toBe("import");
+    expect(选节点("/projects", 总管, 全成立, 没跳过)).toBeNull();
+    expect(读("src/lib/enterprise/guide.ts")).toMatch(/deletedAt: null, phase: \{ not: "线索" \}/);
+  });
+  it("已完成：有客户 = 导入完成；没配 AI = AI 节点完成；别的不算", () => {
+    expect(已完成("import", 全成立)).toBe(false);
+    expect(已完成("import", { ...全成立, 客户数: 1 })).toBe(true);
+    expect(已完成("ai", { ...全成立, 有AI: false })).toBe(true);
+    for (const n of ["project", "assign", "review"] as const) expect(已完成(n, { ...全成立, 项目数: 0, 待分配数: 0 })).toBe(false);
+  });
+  it("查询按身份裁：不能分配不查待分配数，只读不查客户数 / 项目数；四个查询并行", () => {
+    const s = 读("src/lib/enterprise/guide.ts");
+    expect(s).toMatch(/身\.只读 \? 1 : 客户总数/);
+    expect(s).toMatch(/身\.只读 \? 0 : prisma\.project\.count/);
+    expect(s).toMatch(/身\.能分配 && !身\.只读 \? 数待分配/);
+    expect(s).toMatch(/Promise\.all/);
+    expect(s).toMatch(/unstable_rethrow\(e\)/);
+  });
+  it("跳过：切换视图拒绝；记跳过用条件更新，不丢并发的一个", () => {
+    expect(读("src/app/(app)/guide-actions.ts")).toMatch(/me\.视图由\) return \{ ok: false \}/);
+    expect(读("src/lib/enterprise/guide.ts")).toMatch(/updateMany\(\{\s*where: \{ id: userId, guideDone: u\.guideDone \}/);
+  });
+  it("补画像卡在时藏起引导卡；AI 节点改叫「试试首页 AI」", () => {
+    expect(读("src/app/globals.css")).toMatch(/body:has\(\.profile-suggest-float\) \.guide-card \{ display: none; \}/);
+    expect(引导文案.ai.标题).toBe("试试首页 AI");
+  });
   it("跳过后不再出", () => {
-    for (const n of 全部节点) expect(选节点(路径(n), 总管, 全成立, new Set([n]))).toBeNull();
+    for (const n of 全部节点) expect(选节点(n === "project" ? "/customers/c1" : 路径(n), 总管, 全成立, new Set([n]))).toBeNull();
     expect([...拆已跳过("import, ai,")]).toEqual(["import", "ai"]);
   });
 });
@@ -61,21 +103,25 @@ describe("按角色出（验收 8）", () => {
   });
   it("只读管理员在需要写的节点上不出", () => {
     expect(选节点("/customers", 只读, 全成立, 没跳过)).toBeNull();
-    expect(选节点("/projects", 只读, 全成立, 没跳过)).toBeNull();
+    expect(选节点("/customers/c1", 只读, 全成立, 没跳过)).toBeNull();
     expect(选节点("/leads", 只读, 全成立, 没跳过)).toBeNull();
   });
 });
 
 describe("非阻断与开关（验收 6 / 9）", () => {
-  it("浮层不是模态框：没有 Modal / 遮罩，Esc 可关", () => {
+  it("浮层不是模态框：没有 Modal / 遮罩，不挂键盘监听（只有「跳过」按钮）", () => {
     const s = 读("src/components/guide/GuideCard.tsx");
     expect(s).not.toMatch(/Modal|Drawer|mask|aria-modal/);
-    expect(s).toMatch(/Escape/);
+    expect(s).not.toMatch(/Escape|keydown|addEventListener/);
   });
-  it("开关走 新功能开着（默认关），引导里不新增 企业版() 调用", () => {
+  it("开关走 新功能开着（默认关），key 已登记进能力表（新增、现状模式关），引导里不新增 企业版() 调用、不强转能力key", () => {
     const s = 读("src/lib/enterprise/guide.ts");
     expect(s).toMatch(/新功能开着\(引导开关key\)/);
-    expect(s).not.toMatch(/企业版\(/);
+    expect(s).toMatch(/引导开关key = 能力表\.场景引导/);
+    expect(s).not.toMatch(/企业版\(|as 能力key/);
+    expect(能力表.场景引导).toBe("onboarding-guide");
+    expect(二阶段前已有).not.toContain("onboarding-guide");
+    expect(能力来源["onboarding-guide"]).toBe("新增");
   });
   it("没写示例数据：引导代码不创建客户 / 项目", () => {
     const s = 读("src/lib/enterprise/guide.ts") + 读("src/app/(app)/guide-actions.ts");
