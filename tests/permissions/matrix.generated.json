@@ -197,7 +197,7 @@
       "src/lib/enterprise/field-perm-table.ts": "a4f86a6417242c54",
       "src/lib/enterprise/field-perm.ts": "ce4dac65eda95978",
       "src/lib/enterprise/flow-line-core.ts": "eed4a722e025164c",
-      "src/lib/enterprise/follow-perm.ts": "a6d3550b8709befe",
+      "src/lib/enterprise/follow-perm.ts": "827ae2dd5414e37d",
       "src/lib/enterprise/guide-core.ts": "c1f7fc4ad8f9ffe6",
       "src/lib/enterprise/guide-who.ts": "8fb5f36c057f52cc",
       "src/lib/enterprise/handover-db.ts": "de55c915e14fde03",
