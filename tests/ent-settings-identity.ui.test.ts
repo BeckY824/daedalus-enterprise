@@ -362,6 +362,16 @@ it("搜索框「只看开关」（单 2b）：没写词列出全部开关项，�
   } finally { await page.close(); }
 }, 60_000);
 
+it("隐藏潜客培育（10.1 审后）：写「潜客培育」，「只看开关」下也能搜到它", async () => {
+  const { page } = await 开页(browser, 页包, props("系统管理员", { 项目设置: { 角色们: [], 类别们: [], 组织规则: null, 企业选项: null, 持有: {}, 提成比例: null, 能改提成比例: false, 挡: { 字典: null, 持有上限: null, 节点时限: null, 必填字段: null, 阶段规则: null } } }), 1280);
+  try {
+    await page.getByTestId("set-only-switch").click();
+    await page.getByRole("searchbox", { name: "搜索设置" }).fill("潜客培育");
+    const 词后 = await page.locator("[data-set-hit]").evaluateAll((els) => els.map((e) => e.getAttribute("data-set-hit")));
+    expect(词后).toContain("project.stage.hide_nurture");
+  } finally { await page.close(); }
+}, 60_000);
+
 it("旧链接 ?tab=switches（单 2b 审后）：系统管理员打开「只看开关」按下；销售落回默认不按下", async () => {
   const 管 = await 开页(browser, 页包, props("系统管理员", { 客户回收: true }), 1280, "?tab=switches");
   try {
