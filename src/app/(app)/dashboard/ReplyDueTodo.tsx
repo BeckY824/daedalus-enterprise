@@ -14,6 +14,7 @@ import Link from "next/link";
 import { LinkPending } from "@/components/NavProgress";
 import { InfoTip, SchemeChip } from "@/components/SchemeC";
 import type { 待回复客户数 } from "@/lib/enterprise/reply-notice";
+import { 展示兜底 } from "@/lib/display-guard";
 import { 时段smart, 带钟点smart, 剩余话 } from "./todo-time";
 
 /** 剩余时间每分钟刷新一次（不加秒级计时器）；没有截止的不起定时器 */
@@ -40,7 +41,7 @@ export default function ReplyDueTodo({ 数据 }: { 数据: 待回复客户数 | 
   const 剩 = 早.截止于 ? 剩余话(早.截止于, 现在) : null;
   // 还没超时（首条 30 分钟内）：主文案「待首步跟进，还剩 20 分」，后面只放名字，不再拼「自建后 N 小时未跟进」（前后矛盾）
   const 主 = 剩 && !早.超时 ? `待首步跟进，${剩}` : 剩;
-  const 后 = [早.name, 剩 && !早.超时 ? "" : 早.分配话 ?? (早.超时 ? "超时未跟进" : "")].filter(Boolean).join(" · ");
+  const 后 = [展示兜底(早.name), 剩 && !早.超时 ? "" : 早.分配话 ?? (早.超时 ? "超时未跟进" : "")].filter(Boolean).join(" · ");
   const 起算 = 早.始 ? `${时} · ` : "";
   // 方案 C 单行条；手机（≤480）灰字说明不摆、整句进 ⓘ（电脑上 ⓘ 也在，说明照旧摆在行里）
   const 全文 = [剩 ? 主 : 时, 截止, 剩 ? 起算 + 后 : 后].filter(Boolean).join(" · ");

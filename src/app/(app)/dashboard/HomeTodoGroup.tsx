@@ -7,7 +7,7 @@
 import { useState } from "react";
 import { SchemeAct, SchemeChip } from "@/components/SchemeC";
 import type { 待分配数 } from "@/lib/enterprise/await-assign-core";
-import { 待分配筛名 } from "@/lib/enterprise/await-assign-core";
+import { 待办话们, 要汇总 } from "./home-todo-text";
 import AwaitAssignTodo from "../leads/AwaitAssignTodo";
 import CoachTopicTodo, { type 待回复主题数 } from "./CoachTopicTodo";
 import ReplyDueTodo from "./ReplyDueTodo";
@@ -16,10 +16,7 @@ import type { 待回复客户数 } from "@/lib/enterprise/reply-notice";
 export default function HomeTodoGroup({ 待分配, 待回复主题, 待回复客户, 汇总 = true }: { 待分配: 待分配数 | null | undefined; 待回复主题: 待回复主题数 | null | undefined; 待回复客户: 待回复客户数 | null | undefined; 汇总?: boolean }) {
   const [展, set展] = useState(false);
   // 和三个组件各自「不画」的条件一致
-  const 话们: string[] = [];
-  if (待分配?.条数) 话们.push(`${待分配筛名} ${待分配.条数} 条`);
-  if (待回复主题?.条数 && 待回复主题.最早) 话们.push(`待回复主题 ${待回复主题.条数} 条`);
-  if (待回复客户?.条数 && 待回复客户.最早) 话们.push(`待回复客户 ${待回复客户.条数} 条`);
+  const 话们 = 待办话们(待分配, 待回复主题, 待回复客户);
   const 条们 = (
     <>
       <AwaitAssignTodo 数据={待分配} />
@@ -27,7 +24,7 @@ export default function HomeTodoGroup({ 待分配, 待回复主题, 待回复客
       <ReplyDueTodo 数据={待回复客户} />
     </>
   );
-  if (!汇总 || 话们.length <= 1) return 条们;
+  if (!汇总 || !要汇总(待分配, 待回复主题, 待回复客户)) return 条们;
   return (
     <div className="home-todo-grp" data-testid="home-todo-grp">
       <div className="sc-bar home-todo-sum" role="status" data-testid="home-todo-sum">

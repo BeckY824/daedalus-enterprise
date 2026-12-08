@@ -2460,6 +2460,8 @@ button.ais-hd-b { cursor: pointer; }
 .cli-ck .cli-frame { padding: var(--s5); border: 1px solid var(--line); border-radius: var(--r-card); background: var(--panel); }
 .cli-empty .cli-ck .cli-frame { justify-content: flex-start; }
 .cli-frame .cli-welcome { text-align: left; margin-bottom: 0; }
+/* 首页欢迎语对齐（UI-1208e C）：问候、「欢迎使用」、示例同一条左线，不被居中规则带偏 */
+.cli-frame .cli-welcome :is(.cli-welcome-t, .cli-welcome-s, .cli-frame-q) { margin-inline: 0; text-align: left; }
 .cli-frame-q .cli-welcome-q { flex-direction: column; flex-wrap: nowrap; align-items: flex-start; margin: var(--s4) 0 0; }
 .cli-frame-q .cli-q { max-width: 100%; text-align: left; overflow-wrap: anywhere; }
 .cli-empty .cli-frame .cli-composer { margin-top: auto; padding-top: var(--s5); }
