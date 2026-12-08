@@ -14,7 +14,7 @@ import { 读库能力开关 } from "@/lib/capability-store";
 import { 包名们, 预览, type 包名 } from "@/lib/scene-packs";
 import { 全览, type 全览行, type 最近包 } from "@/lib/switch-overview";
 import { 开关现状, 读开关改动 } from "./switch-actions";
-import { 拼现状值, 读当前包, 轻量不可用原因 } from "./scene-pack-state";
+import { 读当前包, 读现状值, 轻量不可用原因 } from "./scene-pack-state";
 
 /** 往前翻几次套用（来源判定：先套协同再套强管控，要认得出两次） */
 const 翻几次 = 20;
@@ -39,13 +39,14 @@ export async function 读开关全览(): Promise<全览结果> {
   if (!能力(能力表.场景包)) return { ok: false, error: "场景包还没有开通" };
   const me = await requireUser();
   if (!能进设置(me, await 权限组织())) return { ok: false, error: "只有系统管理员能看开关全览" };
-  const [现, 改, 库值, 行们, 能力行们, 当前, 轻原因] = await Promise.all([
+  const [现, 改, 库值, 行们, 能力行们, 当前, 现状, 轻原因] = await Promise.all([
     开关现状(),
     读开关改动(),
     读库能力开关().catch(() => null),
     prisma.auditLog.findMany({ where: { entity: "Setting", entityId: "scenePack", action: "scene-pack" }, orderBy: [{ at: "desc" }, { id: "desc" }], take: 翻几次, select: { at: true, detail: true } }),
     prisma.auditLog.findMany({ where: { entity: "Setting", entityId: { startsWith: "enterprise.cap." } }, orderBy: [{ at: "desc" }, { id: "desc" }], take: 400, select: { entityId: true, summary: true } }),
     读当前包(),
+    读现状值(),
     轻量不可用原因(),
   ]);
   if (!现.ok) return { ok: false, error: 现.error };
@@ -94,7 +95,7 @@ export async function 读开关全览(): Promise<全览结果> {
     最近包: 最近 ? { 包: 最近.包, at: 最近.at } : null,
     当前包: 当前.当前,
     上一档: 当前.上一档,
-    偏离: 当前.当前 ? (() => { const p = 预览(当前.当前, 拼现状值(现, 库值)); return p.打开.length + p.关掉.length; })() : null,
+    偏离: 当前.当前 && 现状.ok ? (() => { const p = 预览(当前.当前, 现状.值); return p.打开.length + p.关掉.length; })() : null,
     轻量: 轻原因 ? { 可用: false, 原因: 轻原因 } : { 可用: true },
     全员: 现.全员,
   };
