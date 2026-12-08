@@ -21,6 +21,7 @@ import {
   SettingOutlined,
   DeploymentUnitOutlined,
   CalendarOutlined,
+  EditOutlined,
   MenuOutlined,
   LogoutOutlined,
   DownOutlined,
@@ -39,6 +40,8 @@ import AiTasks from "./AiTasks";
 import AiDock from "./AiDock";
 import AiFab from "./AiFab";
 import { 浮标显示 } from "@/lib/enterprise/ai-fab";
+import { 手机底栏格 } from "@/lib/enterprise/mobile-tabs";
+import MobileNoteSheet from "./MobileNoteSheet";
 import { usePageUnderOverlay } from "@/lib/page-under-overlay";
 import { 排预热, 常用在前, 意图间隔, 开预热器, 省流量, useHoverPrefetch } from "@/lib/prefetch-full";
 import { 按设置筛, type 预热设置 } from "@/lib/nav-prewarm";
@@ -102,6 +105,8 @@ type Props = {
   企业版项目?: boolean;
   /** 财务和系统管理员：左栏多一项「开票」（E-593，layout 按 能用开票列表 算） */
   有开票入口?: boolean;
+  /** 手机底部导航开关（mobile-bottom-nav，layout 按 新功能开着 读了传下来；默认关） */
+  手机底栏?: boolean;
   /** 企业版开关（服务端读了传下来）：右侧 AI 面板的回答里不摆「起草转介绍邀请」 */
   企业版?: boolean;
   /** 企业版站内通知（11-01）：我没读的通知数，layout 读好传下来；undefined = 不摆铃铛（非企业版）。
@@ -160,6 +165,14 @@ const 面板放不下 = "(max-width: 1599px)";
 /** 手机宽度：没有图标栏和中栏，左栏也不空闲预热 */
 const 手机宽 = "(max-width: 767px)";
 
+/** 手机底栏四格的图标（格子本身见 lib/enterprise/mobile-tabs.ts） */
+const 底栏图标: Record<string, React.ReactNode> = {
+  todo: <CalendarOutlined />,
+  customers: <TeamOutlined />,
+  note: <EditOutlined />,
+  home: <HomeOutlined />,
+};
+
 /** 企业版六个根目录的图标（lib/enterprise/nav.ts 只管名字和去处，不碰界面） */
 const 根目录图标: Record<根目录图, React.ReactNode> = {
   首页: <HomeOutlined />,
@@ -199,7 +212,7 @@ function 要跟话(v: 要跟数据): { 数: number; 说法: string } {
   return { 数, 说法: 数 > 0 ? `要跟 ${数} 条${v.逾期 > 0 ? `（逾期 ${v.逾期}）` : ""}` : "" };
 }
 
-export default function AppShell({ user, workspace, 收藏 = [], 项目收藏 = [], 计数 = {}, 要跟, desktop, 反馈去向, 企业版项目 = false, 有开票入口 = false, 企业版 = false, 通知未读, 产品名 = "Daedalus CRM", pane, ai, 成员名, 演示名单, 演示换人, 全局搜索, 视图名单, 视图换人, 视图退出, 正在视图, 预热 = "全部", children }: Props) {
+export default function AppShell({ user, workspace, 收藏 = [], 项目收藏 = [], 计数 = {}, 要跟, desktop, 反馈去向, 企业版项目 = false, 有开票入口 = false, 企业版 = false, 手机底栏 = false, 通知未读, 产品名 = "Daedalus CRM", pane, ai, 成员名, 演示名单, 演示换人, 全局搜索, 视图名单, 视图换人, 视图退出, 正在视图, 预热 = "全部", children }: Props) {
   // 列表记的勾选、筛选、地址按人分（lib/list-return.ts，#381）：子组件渲染前先报现在是谁；幂等，换人后下一次渲染就换键
   // 只在浏览器里报：服务端渲染时这是整个进程共用的模块变量，各请求会串
   if (typeof window !== "undefined") 设列表主人(user.id);
@@ -347,6 +360,8 @@ export default function AppShell({ user, workspace, 收藏 = [], 项目收藏 = 
    * 换一页自然就收起，不用「pathname 变了就 setState」的 effect（和 AiDock 里不带上下文的页同一个做法）。
    */
   const [手机开在, set手机开在] = useState<string | null>(null);
+  /** 手机底栏「速记」挑客户那张卡（MobileNoteSheet） */
+  const [速记开着, set速记开着] = useState(false);
   const 手机开着 = 手机开在 === 底下那页;
   /** 这一次是从浮标点开的：面板从右下角长出来，接上刚才点的那个位置；关掉就清 */
   const [从浮标开, set从浮标开] = useState(false);
@@ -736,11 +751,12 @@ export default function AppShell({ user, workspace, 收藏 = [], 项目收藏 = 
     ],
   };
 
+  const 底栏 = 小屏 ? 手机底栏格({ 开着: 手机底栏, 路径: 底下那页, 左栏键: nav.map((n) => n.key), 客户叫法: b.customer, 要跟数 }) : [];
   if (小屏) {
     // 底色走 --page-bg：外观选白底时地面跟着变白（antd 的 bodyBg 是 JS 里写死的色值，读不到外观）
     return (
       <切换视图Provider value={!!正在视图}><NavGoProvider>
-      <Layout className={显示浮标 ? "has-ai-fab" : undefined} style={{ minHeight: "100vh", background: "var(--page-bg)" }}>
+      <Layout className={[显示浮标 && "has-ai-fab", 底栏.length > 0 && "has-bottom-nav"].filter(Boolean).join(" ") || undefined} style={{ minHeight: "100vh", background: "var(--page-bg)" }}>
         {视图条}
         {挑人框}
         {/* 底线和底色在 globals.css .m-top（设计语言 D-1：顶栏白底 + 一根 --line） */}
@@ -805,6 +821,39 @@ export default function AppShell({ user, workspace, 收藏 = [], 项目收藏 = 
         {ai && 企业版项目 && (
           <AiDock userName={user.name} userId={user.id} models={ai.models} 开着={手机开着} set开着={(开) => set手机开在(开 ? 底下那页 : null)} 企业版={企业版} 成员名={成员名} 手机 />
         )}
+        {底栏.length > 0 && (
+          <nav className="m-bottom-nav" aria-label="底部导航">
+            {底栏.map((t) => {
+              const 内 = (
+                <>
+                  {底栏图标[t.key]}
+                  <span>{t.label}</span>
+                  {t.角标 ? <b className={要跟到了 && 要跟到了.逾期 > 0 ? "m-bottom-badge m-bottom-badge-late" : "m-bottom-badge"} aria-hidden="true">{t.角标 > 99 ? "99+" : t.角标}</b> : null}
+                </>
+              );
+              const 类 = t.选中 ? "m-bottom-tab on" : "m-bottom-tab";
+              // 速记不去别的页、只开挑客户的卡：用按钮，不是链接
+              if (t.动作 === "挑客户速记") return <button key={t.key} type="button" className={类} onClick={() => set速记开着(true)}>{内}</button>;
+              return (
+                <a
+                  key={t.key}
+                  href={t.href}
+                  className={类}
+                  aria-current={t.选中 ? "page" : undefined}
+                  aria-label={t.角标 && 要跟说法 ? `${t.label}，${要跟说法}` : undefined}
+                  onClick={(e) => {
+                    if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
+                    e.preventDefault();
+                    跳.push(t.href);
+                  }}
+                >
+                  {内}
+                </a>
+              );
+            })}
+          </nav>
+        )}
+        {底栏.some((t) => t.动作 === "挑客户速记") && 速记开着 && <MobileNoteSheet open onClose={() => set速记开着(false)} 去={(h) => 跳.push(h)} />}
         {显示浮标 && <AiFab onClick={() => set手机开在(底下那页)} />}
         {/* 设计语言 D2 · M2-c（K8）：客户详情页头那颗「显示客户名单」在手机上开底部抽屉——名单得挂上才开得出来。
             挂客户详情和项目详情两处（槽位在手机上是一只关着的抽屉，不占地方）；项目详情页头那颗「显示项目列表」同理，
