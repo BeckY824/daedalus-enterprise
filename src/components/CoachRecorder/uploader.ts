@@ -8,6 +8,7 @@
  * 只在浏览器里用；网络用 fetch（测试里换成假的）
  */
 import { 登记忙 } from "@/lib/swap-guard";
+import type { 片存储 } from "./chunk-store";
 
 export type 队列状态 = {
   /** 还没传上去的字节 */
@@ -48,8 +49,16 @@ const 等 = (毫秒: number) => new Promise((r) => setTimeout(r, 毫秒));
  * 每秒字节：录音大约的码率（网页录 24kbps ≈ 3KB/秒；飞书安卓 wav 约 32KB/秒），用来判慢。
  * 慢线秒：攒着没传的超过这么多秒的录音 = 慢
  */
-export function 建片队列(opt: { 每秒字节: number; 变了?: (s: 队列状态) => void; 慢线秒?: number; 取?: typeof fetch }): 片队列 {
+export function 建片队列(opt: { 每秒字节: number; 变了?: (s: 队列状态) => void; 慢线秒?: number; 取?: typeof fetch;
+  /** 本机暂存（IndexedDB）：每片先存、传成功再删；不给 / 用不了 = 只在内存里攒（老样子） */
+  存储?: 片存储 | null;
+  /** 暂存的键里带账号；没有账号就不暂存（不能让换账号的人看到别人的片） */
+  账号?: string }): 片队列 {
   const 取 = opt.取 ?? ((...a: Parameters<typeof fetch>) => fetch(...a));
+  const 存储 = opt.账号 ? (opt.存储 ?? null) : null;
+  const 暂存 = (x: { 段: number; 片: number; 数据: Blob }) => { if (存储 && id) void 存储.存({ 账号: opt.账号!, 录音: id, 段: x.段, 片: x.片 }, x.数据).catch(() => {}); };
+  const 删存 = (x: { 段: number; 片: number }) => { if (存储 && id) void 存储.删({ 账号: opt.账号!, 录音: id, 段: x.段, 片: x.片 }).catch(() => {}); };
+  const 清存 = () => { if (存储 && id) void 存储.清录音(opt.账号!, id).catch(() => {}); };
   const 慢线 = opt.每秒字节 * (opt.慢线秒 ?? 20);
   let id: string | null = null;
   let 停了 = false;
@@ -98,6 +107,7 @@ export function 建片队列(opt: { 每秒字节: number; 变了?: (s: 队列状
           const r = await 取(`/api/coach-rec/${id}/chunk/${x.段}/${x.片}`, { method: "PUT", credentials: "same-origin", headers: { "content-type": "application/octet-stream" }, body: x.数据 }).catch(() => null);
           if (r?.ok) {
             已传片 += 1;
+            删存(x);
             if (待登录) { 待登录 = false; 报(); }
             样本.push({ 字节: x.数据.size, 毫秒: Math.max(1, performance.now() - 起) });
             while (样本.length > 5) 样本.shift();
@@ -118,6 +128,7 @@ export function 建片队列(opt: { 每秒字节: number; 变了?: (s: 队列状
           if (r && r.status !== 408 && r.status !== 429 && r.status < 500) {
             const 体 = (await r.json().catch(() => ({}))) as { error?: unknown };
             错 = typeof 体.error === "string" ? 体.error : "没传上去";
+            清存(); // 服务器明说不行：这些片再传也不会收，别留着让下次打开又提示续传
             重试中 = false;
             报();
             return;
@@ -141,10 +152,12 @@ export function 建片队列(opt: { 每秒字节: number; 变了?: (s: 队列状
   const 回前台 = () => { if (document.visibilityState === "visible") 醒?.(); };
 
   return {
-    给编号(x) { id = x; void 跑(); },
+    给编号(x) { id = x; for (const y of 排) 暂存(y); void 跑(); },
     放(段, 片, 数据) {
       if (停了 || 数据.size === 0) return;
-      排.push({ 段, 片, 数据 });
+      const y = { 段, 片, 数据 };
+      排.push(y);
+      暂存(y);
       报();
       void 跑();
     },
@@ -157,7 +170,7 @@ export function 建片队列(opt: { 每秒字节: number; 变了?: (s: 队列状
       }
       return !错 && !停了;
     },
-    停() { 停了 = true; 待登录 = false; 重试中 = false; 排.length = 0; 醒?.(); 叫醒(); 报(); },
+    停() { 清存(); 停了 = true; 待登录 = false; 重试中 = false; 排.length = 0; 醒?.(); 叫醒(); 报(); },
     状态,
   };
 }
