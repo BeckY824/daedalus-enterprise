@@ -10,6 +10,8 @@
  * 生效时刻 = max(本钟自己的 Setting 验证时限生效key, 超时转生效时刻)：本钟第一遍扫（= 上线时刻）记成那一刻，超时转开关从关拨开时那边重记，
  *   起钟早于生效时刻的（上线前就在等的、关着期间进入的）一律不提醒不落定，只认之后进入这一步的。
  * 跨负责人并申请待确认期间（E-380，project-merge-request.ts）这条线索（被并走那条）暂停：不提醒不落定；申请结束（失效 / 拒绝 / 撤回）后从头计时：起钟取 max(起钟, 申请结束时刻)。
+ * E-1017：销售终验这一步、有效沟通没填齐时，30 / 60 分钟两次提醒同时发给销售和他的直属上级（没有上级只发销售）；已填齐照旧只发被等的人；
+ *   90 分钟照常通知创建人，创建人因缺项代判不了的，再提醒销售 + 直属上级一次（键 头:补），之后不再催；初判、市场复核、总管理终判不动。
  * 提醒发出的时刻 = 站内通知（EntNotice kind 验证时限）的 createdAt，不另存。销售认领不是验证，不走这个钟。
  * 跑在每分钟那一遍（nightly.ts，排在超时自动转后面）；提醒的开关同「超时未跟进自动转」，E-850 起「重复咨询到期自动落定」作废（开关已从设置页拿掉），只提醒、不再自动落定。从不抛。
  */
@@ -20,14 +22,14 @@ import { 看全部 } from "../team-scope";
 import { 分段查 } from "../sql-chunk";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 读组织 } from "@/lib/enterprise/org";
-import { 初判代判者 } from "@/lib/enterprise/org-core";
+import { 初判代判者, 直属上级of } from "@/lib/enterprise/org-core";
 import { 市场复核要读的 } from "@/lib/enterprise/org";
-import { 该发哪拍, 被等们, 代判排除们, 解析代判人, 步起点, 并后起点, 通知键头, 换手时刻们, type 节拍, type 验证钟步 } from "./lead-verify-creator";
+import { 该发哪拍, 被等们, 代判排除们, 解析代判人, 步起点, 并后起点, 通知键头, 换手时刻们, 代判缺有效沟通, type 节拍, type 验证钟步 } from "./lead-verify-creator";
 import { 在一轮里, 列项, type 汇总种 } from "@/lib/enterprise/digest-round";
 import { 视图中跳过 } from "@/lib/enterprise/view-as";
 import { 不执行, 超时提醒到期, 超时转出安排, 超时自动转开着, 超时转生效时刻, 超时转生效key } from "@/lib/enterprise/reply-overdue";
 import { 重复咨询来源 } from "./system-created";
-import { 有效线索节点 } from "./stage-gates";
+import { 有效线索节点, 缺有效沟通还差 } from "./stage-gates";
 import { 实际待, 无效交给, type 待哪步 } from "./lead-verify";
 import { 记夜扫结果 } from "@/lib/telemetry/job-error";
 import { 跨并暂停中的项目, 跨并重新起算时刻们 } from "@/lib/enterprise/project-merge-request";
@@ -55,6 +57,8 @@ export const 验证时限生效key = "enterprise.lead_verify_timeout.since";
  */
 export const 初判计时生效key = "enterprise.lead_verify_timeout.initial_since";
 export const 九十拍生效key = "enterprise.lead_verify_timeout.nudge90_since";
+/** E-1017 补发（90 后再提醒销售 + 直属上级一次）的生效记录：首遍扫描记下当时时刻；上线前已发过 90 的不补发 */
+export const 补发生效key = "enterprise.lead_verify_timeout.remind_since";
 const 记过坏值 = new Map<string, string>();
 async function 读或记生效时刻(key: string, 现在: Date): Promise<Date> {
   let v = await getSetting<unknown>(key);
@@ -99,6 +103,8 @@ export function 兜底落定时刻(起: Date): Date {
 /** 关着时被等的人为空的提示、开着但生效时刻读不出的提示：进程内同一条只打一次 */
 const 已记无人 = new Set<string>();
 
+/** E-1017：90 拍后终验仍缺有效沟通，再提醒销售 + 直属上级一次的键后缀（只此一次） */
+const 补键后缀 = "补";
 const 键头 = 通知键头; // 和代判核通知用同一个（lead-verify-creator.ts）
 
 /** 一遍最多扫多少行（测试里传小的） */
@@ -130,6 +136,7 @@ export async function 验证时限扫一遍(现在: Date = new Date(), 上限: n
     const 生效 = new Date(Math.max((await 本钟生效时刻(现在)).getTime(), 转生效.getTime()));
     const 初判生效 = new Date(Math.max(生效.getTime(), (await 读或记生效时刻(初判计时生效key, 现在)).getTime()));
     const 九十生效 = await 读或记生效时刻(九十拍生效key, 现在);
+    const 补发生效 = await 读或记生效时刻(补发生效key, 现在);
     const 项目条件 = { source: 重复咨询来源, phase: "线索", node: 有效线索节点, result: null, pooledAt: null, awaitAssignAt: null, deletedAt: null };
     const 行们 = await 看全部(() => prisma.entLeadVerify.findMany({
       where: {
@@ -196,18 +203,44 @@ export async function 验证时限扫一遍(现在: Date = new Date(), 上限: n
         // 已发过的拍：键 头:30 / 头:60 / 头:90（旧键 头:提醒 = 30、头:再… = 60 也认），取最早那条的发出时刻
         const 发过 = await prisma.entNotice.findMany({ where: { kind: 验证时限通知种类, dedupeKey: { startsWith: `${头}:` } }, orderBy: { createdAt: "asc" }, select: { createdAt: true, dedupeKey: true } });
         const 已发: { 30?: Date; 60?: Date; 90?: Date } = {};
+        let 已补 = false;
         for (const n of 发过) {
           const k = (n.dedupeKey ?? "").slice(头.length + 1);
+          if (k === 补键后缀) { 已补 = true; continue; } // E-1017 的补发不算节拍
           const 拍: 节拍 = k === "30" || k === "提醒" ? "30" : k === "90" ? "90" : "60";
           if (!已发[拍]) 已发[拍] = n.createdAt;
         }
         const 拍 = 该发哪拍(起, 已发, 现在, 旧节拍);
-        if (!拍) continue;
         const 被等 = 被等们(org, c.步, c.p as Parameters<typeof 被等们>[2]);
-        const 代判排除 = 代判排除们(org, c.步, c.p as Parameters<typeof 代判排除们>[2]);
         const 链接 = `/projects/${encodeURIComponent(c.id)}#lead-verify`;
+        // E-1017：销售终验、有效沟通没填齐时，提醒销售的同时发给他的直属上级（在职才算；没有上级只发销售）
+        const 加上级 = (人们: string[]) => [...new Set(人们.flatMap((id) => { const 上 = 直属上级of(org, id); return 上 && org.成员.has(上) ? [id, 上] : [id]; }))];
+        if (!拍) {
+          // 90 通知已发给创建人、创建人因缺项代判不了（终验只能等销售补齐）：再提醒销售 + 直属上级一次（键 头:补），之后不再催
+          if (c.步 === "销售终验" && 已发[90] && 已发[90].getTime() >= 补发生效.getTime() && !已补 && !旧节拍 && !不执行(现在)) {
+            const 差 = await 代判缺有效沟通(c.id);
+            if (差.length) {
+              const n = await 轮.记(加上级(被等), 提醒汇总种, c.name, {
+                kind: 验证时限通知种类, title: `线索验证待处理：${c.name}`,
+                body: `这条重复咨询线索在等销售终验，已超过 90 分钟，有效沟通还没填齐（${缺有效沟通还差(差)}），创建人代判不了，请销售尽快补齐并终验。这是最后一次提醒。`,
+                link: 链接, key: `${头}:${补键后缀}`,
+              });
+              明细.提醒 += n;
+            }
+          }
+          continue;
+        }
+        const 代判排除 = 代判排除们(org, c.步, c.p as Parameters<typeof 代判排除们>[2]);
         let 收 = 被等;
         let 话 = `这条重复咨询线索在等${c.步}，已等满 ${拍} 分钟。请尽快处理，系统不会自动落定。`;
+        if (c.步 === "销售终验" && 拍 !== "90") {
+          const 差 = await 代判缺有效沟通(c.id);
+          if (差.length) {
+            收 = 加上级(被等);
+            const 有上级 = 收.length > 被等.length; // 没有在职直属上级时不写「已同步提醒直属上级」
+            话 = `这条重复咨询线索在等销售终验，已等满 ${拍} 分钟，有效沟通还没填齐（${缺有效沟通还差(差)}）。请销售尽快补齐并终验，${有上级 ? "已同步提醒直属上级；" : ""}系统不会自动落定。`;
+          }
+        }
         if (拍 === "90") {
           if (c.步 === "总管理终判") 话 = "这条重复咨询线索在等总管理终判，已超过 90 分钟，仍没人判（终判不由创建人代判）。请尽快处理。";
           else {
