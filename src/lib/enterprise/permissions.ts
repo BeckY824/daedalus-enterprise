@@ -91,7 +91,7 @@ export const 只看某人话 = "你设了「只看某人」，只能看，不能
  */
 export const 老 = () => !企业版();
 /** 公海类判定查 policy-table.ts（开关 策略表开关 开着才走，3.2） */
-const 查表 = (动作: 动作能力名, me: 谁, org: 组织): boolean => 查动作放行(动作, 角色们(org, me.id), { 只读: 只读角色(me, org), 只看: !!只看的人(org, me.id), 系统管理员: 是系统管理员(me, org) });
+export const 查表 = (动作: 动作能力名, me: 谁, org: 组织): boolean => 查动作放行(动作, 角色们(org, me.id), { 只读: 只读角色(me, org), 只看: !!只看的人(org, me.id), 系统管理员: 是系统管理员(me, org) });
 const 老管 = (me: 谁) => me.role === "ADMIN" || me.role === "MANAGER";
 export const 老板 = (me: 谁) => me.role === "ADMIN";
 

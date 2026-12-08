@@ -2,7 +2,9 @@
  * 删除类判定（从 permissions.ts 拆出，3.2；permissions.ts 原样 re-export，调用点不改）：软删、列表删除按钮、真删、回收站。
  * 依赖 permissions.ts 的小工具，互相 import 只在调用时用，没有顶层求值，循环没事。
  */
-import { 是系统管理员, 只读角色, 只看的人, 有, 老, 老板, 负责人角色, type 谁 } from "./permissions";
+import { 是系统管理员, 只读角色, 只看的人, 有, 老, 老板, 查表, 负责人角色, type 谁 } from "./permissions";
+import { 策略表开关 } from "./policy-table";
+import { 新功能开着 } from "@/lib/capability";
 import type { 组织 } from "./org-core";
 
 /**
@@ -22,12 +24,14 @@ export function 能删除(me: 谁, org: 组织 | null, 负责人: string | null 
 /** 列表上摆不摆删除按钮（批量删）：有可能删得了任何一行的人。每行删不删得了，服务端再按 能删除 逐行判 */
 export function 能删一些(me: 谁, org: 组织 | null): boolean {
   if (老()) return 老板(me);
+  if (org && 新功能开着(策略表开关)) return 查表("删一些", me, org);
   if (!org || 只读角色(me, org) || 只看的人(org, me.id)) return false;
   return 是系统管理员(me, org) || 有(org, me.id, 负责人角色);
 }
 
 /** 真删（回收站里彻底删除、清空回收站）：只有系统管理员 */
 export function 能真删(me: 谁, org: 组织 | null): boolean {
+  if (org && !老() && 新功能开着(策略表开关)) return 查表("真删", me, org);
   return 是系统管理员(me, org);
 }
 

@@ -13,7 +13,7 @@ vi.mock("@/lib/settings", () => ({ getSetting: async () => mem.配置 }));
 vi.mock("@/lib/auth", () => ({ getCurrentUser: async () => (mem.当前 ? { id: mem.当前 } : null) }));
 
 import { 注入授权读取, 注入开关读取 } from "@/lib/capability";
-import { 能分配线索, 能拨参与暂停, 能看公海小标, 能管公海, 能领公海, 能新建和领取 } from "@/lib/enterprise/permissions";
+import { 能分配线索, 能拨参与暂停, 能看公海小标, 能管公海, 能领公海, 能新建和领取, 能删一些, 能真删 } from "@/lib/enterprise/permissions";
 import { 建组织, type 组织 } from "@/lib/enterprise/org-core";
 import { 业务角色, type 业务角色 as 角色 } from "@/lib/sync/dept-policy";
 import { 设置项们, 设置项, 能改设置, 谁能改, type 改权限配置, type 能改的人 } from "@/lib/enterprise/edit-perm-table";
@@ -119,9 +119,9 @@ describe("项数一一对应", () => {
     expect(策略表数据.字段.flatMap((r) => r.客户列.map((c) => [c, r.键])).sort()).toEqual(Object.entries(客户列字段).sort());
     expect(策略表数据.字段.flatMap((r) => r.项目列.map((c) => [c, r.键])).sort()).toEqual(Object.entries(项目列字段).sort());
   });
-  it("动作能力：只有公海类六项有值，别的动作还没搬", () => {
-    expect(动作能力名们).toEqual(["增", "删", "改", "查", "分配", "转让", "导出", "导入", "退回", "公海领取", "拨参与暂停", "看公海小标", "管公海", "新建和领取"]);
-    expect(Object.keys(策略表数据.动作能力).sort()).toEqual(["分配", "公海领取", "拨参与暂停", "新建和领取", "看公海小标", "管公海"].sort());
+  it("动作能力：只有公海类六项加删除类两项有值，别的动作还没搬", () => {
+    expect(动作能力名们).toEqual(["增", "删", "改", "查", "分配", "转让", "导出", "导入", "退回", "公海领取", "拨参与暂停", "看公海小标", "管公海", "新建和领取", "删一些", "真删"]);
+    expect(Object.keys(策略表数据.动作能力).sort()).toEqual(["分配", "公海领取", "拨参与暂停", "新建和领取", "看公海小标", "管公海", "删一些", "真删"].sort());
     for (const 动作 of ["增", "删", "改", "查", "转让", "导出", "导入", "退回"] as const) for (const r of 业务角色) expect(查动作能力(动作, r)).toBeUndefined();
   });
 });
@@ -188,8 +188,8 @@ describe("字段权限：新表 = field-perm 现有判定", () => {
   });
 });
 
-describe("公海类判定：策略表开关关 / 开两条路径逐个对拍（26 身份 × 6 个函数）", () => {
-  const 函数们 = { 能分配线索, 能拨参与暂停, 能看公海小标, 能管公海, 能领公海, 能新建和领取 };
+describe("公海类判定：策略表开关关 / 开两条路径逐个对拍（26 身份 × 8 个函数（公海类 6 + 删除类 2））", () => {
+  const 函数们 = { 能分配线索, 能拨参与暂停, 能看公海小标, 能管公海, 能领公海, 能新建和领取, 能删一些, 能真删 };
   const 还原: (() => void)[] = [];
   const 设开关 = (开: boolean | undefined) => {
     还原.push(注入授权读取(() => ({ 状态: "有效", 授权: { 试验田: true, 启用功能: [] } }) as never));
@@ -219,7 +219,7 @@ describe("公海类判定：策略表开关关 / 开两条路径逐个对拍（2
     while (还原.length) 还原.pop()!();
     设开关(true);
     const 开 = 全部结果();
-    expect(Object.keys(关).length).toBe(26 * 6 * 2 * 2);
+    expect(Object.keys(关).length).toBe(26 * 8 * 2 * 2);
     for (const k of Object.keys(关)) expect(开[k], k).toBe(关[k]);
   });
   it("开关缺键 / 没授权：按关走，结果和显式关一样", () => {
@@ -237,5 +237,23 @@ describe("公海类判定：策略表开关关 / 开两条路径逐个对拍（2
     expect(能领公海({ id: `u${i}` }, 组)).toBe(true);
     delete 行.sales;
     try { expect(能领公海({ id: `u${i}` }, 组)).toBe(false); } finally { 行.sales = 旧格; }
+  });
+  it("删除类也真的走了表：临时删掉 销售 的 删一些 格、总管理的 真删 格，结果跟着变，finally 还原", () => {
+    const 一些 = 策略表数据.动作能力.删一些 as Record<string, unknown>;
+    const 真 = 策略表数据.动作能力.真删 as Record<string, unknown>;
+    const 旧一 = 一些.sales;
+    const 旧真 = 真.director;
+    设开关(true);
+    const 销 = { id: `u${人们.findIndex((p) => p.名 === "销售")}` };
+    const 老板 = { id: `u${人们.findIndex((p) => p.名 === "老板")}` };
+    expect(能删一些(销, 组)).toBe(true);
+    expect(能真删(老板, 组)).toBe(true);
+    delete 一些.sales;
+    delete 真.director;
+    try {
+      expect(能删一些(销, 组)).toBe(false);
+      expect(能真删(老板, 组)).toBe(false);
+    } finally { 一些.sales = 旧一; 真.director = 旧真; }
+    expect(能删一些(销, 组)).toBe(true);
   });
 });
