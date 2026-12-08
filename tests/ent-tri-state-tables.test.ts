@@ -38,6 +38,8 @@ function 在老库上<T>(fn: (db: DatabaseSync) => T): T {
 const 补列 = readdirSync(DIR).filter((f) => /^(12[45689]|13[13])-/.test(f)).sort();
 const 跑迁移 = (db: DatabaseSync) => {
   for (const f of 三份) db.exec(readFileSync(path.join(DIR, f), "utf8"));
+  // 12-06 冷项目三选一的 ADD COLUMN deferCount（时间戳命名，不在三份里）：重跑会 duplicate column，同容器启动器一样忽略
+  try { db.exec(readFileSync(path.join(DIR, "20261206100000-ent-project-cold-defer.sql"), "utf8")); } catch (e) { if (!/duplicate column/.test(String(e))) throw e; }
   for (const f of 补列) {
     try {
       db.exec(readFileSync(path.join(DIR, f), "utf8"));

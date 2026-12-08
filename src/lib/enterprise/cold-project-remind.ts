@@ -9,7 +9,6 @@
 import { prisma } from "@/lib/prisma";
 import { 能力, 能力表 } from "@/lib/capability";
 import type { 组织规则 } from "@/lib/project/org-rules";
-import { 默认三态规则 } from "@/lib/project/org-rules";
 import type { 组织 } from "./org";
 import { 通知里的客户名 } from "./notice-mask";
 import { 读冷项目 } from "./tri-state-detail";
@@ -89,7 +88,6 @@ export async function 冷项目分档(org: 组织, 规则: 组织规则, 现在:
     let 负 = 负责们.get(k);
     if (!负) { 负 = { 客户名: 通知里的客户名(p.customer), 负责人: p.ownerId, 线: p.customer.bizLine, 档: { 标冷: null, 上级: null, 总管: null } }; 负责们.set(k, 负); }
     // 已选放回、等上级审批 = 已选：不推条线总管理（E-908），照上级那档算
-    const 过推 = false;
     const 名: "标冷" | "上级" | "总管" = "标冷";
     // 负责人那一层：标冷当天提醒一次，之后没处理每满 7 天一次（E-907）；上级 / 总管那几行不受这条限
     const 到点 = 提醒日;
