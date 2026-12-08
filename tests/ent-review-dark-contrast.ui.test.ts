@@ -136,9 +136,9 @@ async function 量(page: Page): Promise<坏[]> {
       if (/^transparent$/.test(css)) return [0, 0, 0, 0];
       const 值 = (x: string) => (x.endsWith("%") ? parseFloat(x) / 100 : parseFloat(x));
       if (css.startsWith("color(")) {
-        const [r, g, b, a] = 数; return [值(r) * 255, 值(g) * 255, 值(b) * 255, a === undefined ? 1 : 值(a)];
+        const [r = "0", g = "0", b = "0", a] = 数; return [值(r) * 255, 值(g) * 255, 值(b) * 255, a === undefined ? 1 : 值(a)];
       }
-      const [r, g, b, a] = 数; return [parseFloat(r), parseFloat(g), parseFloat(b), a === undefined ? 1 : 值(a)];
+      const [r = "0", g = "0", b = "0", a] = 数; return [parseFloat(r), parseFloat(g), parseFloat(b), a === undefined ? 1 : 值(a)];
     };
     const 叠 = (前: number[], 后: number[]) => { const a = 前[3]; return [前[0] * a + 后[0] * (1 - a), 前[1] * a + 后[1] * (1 - a), 前[2] * a + 后[2] * (1 - a), 1]; };
     const 亮 = (c: number[]) => { const f = (v: number) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }; return 0.2126 * f(c[0]) + 0.7152 * f(c[1]) + 0.0722 * f(c[2]); };
