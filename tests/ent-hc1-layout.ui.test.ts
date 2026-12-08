@@ -642,3 +642,60 @@ for (const [宽, 待办] of [[1366, 0], [1366, 2], [1024, 0], [390, 0], [390, 2]
     } finally { await page.close(); }
   });
 }
+
+/* F-074（12-08 员工反馈）：对话详情没有关闭 / 返回——框头右侧「关闭」×、手机最左「返回」、Esc 同效（输入框有字时不触发） */
+it("F-074：1366 框头有「关闭对话」×，点了回首页初始态；手机的「返回」电脑上不出", async () => {
+  const { page, errors } = await 开({ 宽: 1366, 高: 800 });
+  try {
+    expect(await page.getByRole("button", { name: "关闭对话" }).isVisible()).toBe(true);
+    expect(await page.getByRole("button", { name: "返回首页" }).isVisible()).toBe(false);
+    // 关闭在 ⋯ 的右边，框头不撑高
+    const 关 = await 盒(page, ".cli-head-close"), 点 = await 盒(page, ".cli-head button[aria-label='这段对话的操作']");
+    expect(关.l).toBeGreaterThan(点.l);
+    expect((await 盒(page, ".cli-head")).h).toBe(48);
+    await page.getByRole("button", { name: "关闭对话" }).click();
+    expect(await page.evaluate(() => (window as unknown as { __去: string }).__去)).toBe("/dashboard");
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});
+
+it("F-074：Esc 同关闭；输入框里有字、改名框开着、⋯ 菜单开着时不触发", async () => {
+  const { page, errors } = await 开({ 宽: 1366, 高: 800 });
+  const 去 = () => page.evaluate(() => (window as unknown as { __去?: string }).__去 ?? null);
+  try {
+    // 输入框有字：Esc 不关
+    await page.locator(".cli-input textarea").fill("先写一半");
+    await page.locator(".cli-input textarea").press("Escape");
+    await page.locator(".cli-frame").click({ position: { x: 5, y: 200 } });
+    await page.keyboard.press("Escape");
+    expect(await 去()).toBeNull();
+    // ⋯ 菜单开着：Esc 只收菜单
+    await page.locator(".cli-input textarea").fill("");
+    await page.getByRole("button", { name: "这段对话的操作" }).click();
+    await page.getByRole("menuitem", { name: /重命名/ }).waitFor();
+    await page.keyboard.press("Escape");
+    expect(await 去()).toBeNull();
+    await page.waitForTimeout(300);
+    // 都没有：Esc 回初始态
+    await page.locator(".cli-frame").click({ position: { x: 5, y: 200 } });
+    await page.keyboard.press("Escape");
+    expect(await 去()).toBe("/dashboard");
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});
+
+it("F-074：390 手机框头最左有「返回首页」（≥44 高），点了回初始态；右侧 × 收起不挤", async () => {
+  const { page, errors } = await 开({ 宽: 390, 高: 800 });
+  try {
+    const 返 = page.getByRole("button", { name: "返回首页" });
+    expect(await 返.isVisible()).toBe(true);
+    expect(await page.getByRole("button", { name: "关闭对话" }).isVisible()).toBe(false);
+    const b = (await 返.boundingBox())!;
+    expect(b.height).toBeGreaterThanOrEqual(44);
+    expect(b.x).toBeLessThan(60);
+    expect(await 不横滚(page)).toBe(true);
+    await 返.click();
+    expect(await page.evaluate(() => (window as unknown as { __去: string }).__去)).toBe("/dashboard");
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});

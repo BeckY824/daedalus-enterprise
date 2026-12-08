@@ -179,6 +179,20 @@ export function 名单链接(channelId: string, 键: 名单键, 时段?: 名单�
   return `/projects?${带时段(q, 时段)}`;
 }
 
+/** 渠道页转化漏斗 / 三层转化率点进项目列表：一次带多少个渠道 id 封顶（地址栏长度；超了不做成可点，ⓘ 里说） */
+export const 漏斗渠道上限 = 150;
+/**
+ * 漏斗那一层点开去哪（F-073）：当前页筛出来的这批渠道（主渠道 / 属性 / 负责人筛完剩下的）+ 同口径阶段 + 创建时间段。
+ * 一个渠道走原来的 channelId（筛选栏的渠道框能回显）；多个走 channelIds（逗号分隔，项目列表带一枚能关的标签）。
+ * 阶段 ""= 不筛阶段（总线索）；渠道为空或超上限给 null（不做成可点）。可见范围不在这里放宽，落地的项目列表自己按权限收
+ */
+export function 漏斗链接(ids: string[], 阶段: "" | "商机" | "订单", 时段?: 名单时段): string | null {
+  if (!ids.length || ids.length > 漏斗渠道上限) return null;
+  const q = new URLSearchParams(ids.length === 1 ? { channelId: ids[0] } : { channelIds: ids.join(",") });
+  if (阶段) q.set("phase", 阶段);
+  return `/projects?${阶段 ? q : 带时段(q, 时段)}`;
+}
+
 /**
  * 点「另 M 条在公海」去的公海页（11-11）：公海页的渠道名单，筛好这个渠道 + 同口径的阶段（P-看-03 公海只在公海页出现，不放进项目列表）。
  * 公海页按项目一条一行列（客户在客户公海的，领的是整位客户），条数 = 名单.公海
