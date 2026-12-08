@@ -10,7 +10,7 @@ import { chromium, type Browser, type Page } from "playwright";
 import { 补全动作桩 } from "./helpers/action-stubs";
 
 // 只取计划页这一片的排版（整份 globals.css 要过 tailwind）；变量给够，别让 calc 失效
-const 排版 = fs.readFileSync("src/app/globals.css", "utf8").replaceAll("\r\n", "\n").split("\n").filter((l) => /^(\.plan|@media \(max-width: 640px\) \{ \.plan)/.test(l)).join("\n");
+const 排版 = fs.readFileSync("src/app/globals.css", "utf8").replaceAll("\r\n", "\n").split("\n").filter((l) => /^(\.plan|@media \(max-width: 767px\) \{ \.plan)/.test(l)).join("\n");
 
 let browser: Browser; let bundle: string;
 const plugin: Plugin = { name: "ent-plans-colleague-row", setup(b) {
