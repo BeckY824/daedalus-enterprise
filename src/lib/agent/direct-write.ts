@@ -12,6 +12,7 @@
  */
 import { prisma } from "../prisma";
 import { 新功能开着 } from "../capability";
+import { 读能力开关 } from "../capability-store";
 import { 找人详, 像号码 } from "./find-name";
 import { 显名列 } from "../enterprise/customer-title";
 import type { Proposal } from "./proposals";
@@ -19,33 +20,58 @@ import type { Proposal } from "./proposals";
 export const 直写功能键 = "home-paste-direct-write";
 export const 写前确认键 = "home-paste-confirm-first";
 
-/** 原话里至少有这么多个数字连着，才算「手机号出现在原话里」 */
+/** 号码至少这么多位才算依据 */
 const 号码最短 = 7;
 const 名最短 = 2;
+const 称呼尾 = ["经理", "老师", "老板", "总", "姐", "哥"];
 
-const 数字串 = (s: string) => s.replace(/\D/g, "");
+/** 去分隔符、去 86 / 0086 前缀后的号码数字串 */
+const 规整号 = (s: string) => s.replace(/\D/g, "").replace(/^(0086|86)(?=1\d{10}$)/, "");
 
-/** 原话里出现了哪些「识别依据」：客户名 / 简称 / 编号 / 联系人名 / 联系人手机号，返回命中的词（用来再找一遍） */
-export function 原话里的依据(原话: string, 客户: { name: string; shortName: string | null; customerNo: number | null }, 联系人们: { name: string; phone: string | null }[]): string[] {
+/** 原话里每一段「像号码」的片段（各自规整，彼此不连）：时间、金额、别的数字不会被拼成一个号 */
+function 原话号码们(原话: string): string[] {
+  return (原话.match(/[+\d][\d \t　\-()（）]{5,}\d/g) ?? []).map(规整号).filter((p) => p.length >= 号码最短);
+}
+
+/** 联系人名太短，单独不足以认人：二字名，或去掉称呼（总 / 姐 / 哥 / 经理 / 老师 / 老板）后只剩 1 字 */
+export function 是弱联系人名(名: string): boolean {
+  const w = 名.replace(/[\s　]+/g, "");
+  const n = [...w].length;
+  if (n <= 2) return true;
+  const 尾 = 称呼尾.find((t) => w.endsWith(t));
+  return !!尾 && n - [...尾].length <= 1;
+}
+
+type 依据项 = { 词: string; 弱: boolean };
+
+function 取依据(原话: string, 客户: { name: string; shortName: string | null; customerNo: number | null }, 联系人们: { name: string; phone: string | null }[]): 依据项[] {
   const 文 = 原话.replace(/[\s　]+/g, "");
-  const 出: string[] = [];
-  const 试 = (词: string | null | undefined) => {
-    const w = (词 ?? "").replace(/[\s　]+/g, "");
-    if ([...w].length >= 名最短 && 文.includes(w) && !出.includes(w)) 出.push(w);
+  const 出: 依据项[] = [];
+  const 加 = (词: string, 弱: boolean) => {
+    if (!出.some((x) => x.词 === 词)) 出.push({ 词, 弱 });
   };
-  试(客户.name);
-  试(客户.shortName);
+  const 试 = (词: string | null | undefined, 弱: boolean) => {
+    const w = (词 ?? "").replace(/[\s　]+/g, "");
+    if ([...w].length >= 名最短 && 文.includes(w)) 加(w, 弱);
+  };
+  试(客户.name, false);
+  试(客户.shortName, false);
   if (客户.customerNo != null) {
     const n = String(客户.customerNo).padStart(5, "0");
-    if (/NO\.?\s*0*/i.test(原话) && 原话.replace(/\s+/g, "").toUpperCase().includes(`NO.${n}`)) 出.push(`NO.${n}`);
+    if (原话.replace(/\s+/g, "").toUpperCase().includes(`NO.${n}`)) 加(`NO.${n}`, false);
   }
-  const 原数字 = 数字串(原话);
+  const 号们 = 原话号码们(原话);
   for (const c of 联系人们) {
-    试(c.name);
-    const p = 数字串(c.phone ?? "").replace(/^(0086|86)(?=1\d{10}$)/, "");
-    if (p.length >= 号码最短 && 原数字.includes(p) && !出.includes(p)) 出.push(p);
+    试(c.name, 是弱联系人名(c.name));
+    const p = 规整号(c.phone ?? "");
+    if (p.length >= 号码最短 && 号们.includes(p)) 加(p, false);
   }
   return 出;
+}
+
+/** 原话里出现了哪些「识别依据」：客户名 / 简称 / 编号 / 联系人名 / 联系人手机号，返回命中的词（用来再找一遍）。号码只认「原话里的某一段号码整段相等」 */
+export function 原话里的依据(原话: string, 客户: { name: string; shortName: string | null; customerNo: number | null }, 联系人们: { name: string; phone: string | null }[]): string[] {
+  return 取依据(原话, 客户, 联系人们).map((x) => x.词);
 }
 
 /** 入口标记：判定与入口无关，入口只决定「谁来执行写」（首页 = 卡片自动确认；飞书 = 服务端按发送人写，下一单接） */
@@ -62,7 +88,8 @@ export type 认客户结果 =
 
 export async function 认客户(入: { 原话: string; 卡们: Proposal[]; 我: string; 号: (p: string | null) => string | null; 入口: 入口; 切换视图?: boolean; 名片?: boolean }): Promise<认客户结果> {
   if (!新功能开着(直写功能键)) return { 状态: "没认出", 原因: "关" };
-  if (新功能开着(写前确认键)) return { 状态: "没认出", 原因: "要确认" };
+  // 确认开关直接读开关值，不经授权层：按授权模式下它没进「启用功能」时，经授权层会读成关 = 绕过确认
+  if (读能力开关(写前确认键) === true) return { 状态: "没认出", 原因: "要确认" };
   if (入.切换视图 || 入.名片) return { 状态: "没认出", 原因: "关" };
   if (入.卡们.length !== 1 || 入.卡们[0].kind !== "add_followup") return { 状态: "没认出", 原因: "不是一张跟进卡" };
   const 卡 = 入.卡们[0];
@@ -71,15 +98,21 @@ export async function 认客户(入: { 原话: string; 卡们: Proposal[]; 我: 
     select: { ...显名列, contacts: { where: { deletedAt: null }, select: { name: true, phone: true }, take: 50 } },
   });
   if (!客户) return { 状态: "没认出", 原因: "客户看不到" };
-  const 依据 = 原话里的依据(入.原话, 客户, 客户.contacts);
+  const 依据 = 取依据(入.原话, 客户, 客户.contacts);
   if (!依据.length) return { 状态: "没认出", 原因: "原话里没依据" };
-  for (const 词 of 依据) {
+  let 强唯一 = 0;
+  for (const { 词, 弱 } of 依据) {
+    // 弱依据（二字名、称呼）只作陪衬：不单独查，也不能单独认人；它本身就是这位客户的联系人，指向同一客户
+    if (弱) continue;
     const r = await 找人详(词, 入.号, undefined, 入.我);
     // 联系人名不在「客户」那张表里命中：另按「名下有这位联系人」补一路（同样走限定层，看不到的客户不在里面）
     const 按联系人 = 像号码(词) ? [] : await prisma.customer.findMany({ where: { contacts: { some: { name: 词, deletedAt: null } } }, select: { id: true }, take: 5 });
     const ids = [...new Set([...(r.命中.find((h) => h.表 === "客户")?.记录 ?? []).map((x) => String(x.id)), ...按联系人.map((x) => x.id)])];
+    if (!ids.length) continue; // 零命中的依据词不计
     if (ids.length !== 1 || ids[0] !== 客户.id) return { 状态: "多候选", 候选: ids.filter((i) => i !== 客户.id).concat(客户.id) };
+    强唯一++;
   }
+  if (!强唯一) return { 状态: "没认出", 原因: "原话里没依据" };
   return { 状态: "唯一", 客户id: 客户.id, 卡id: 卡.id };
 }
 
