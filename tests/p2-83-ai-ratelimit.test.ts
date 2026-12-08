@@ -5,7 +5,8 @@
 import { describe, it, expect, beforeEach, afterAll, vi } from "vitest";
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
-import { 注入授权读取, 注入开关读取, 新功能开着 } from "@/lib/capability";
+import { 注入授权读取, 注入开关读取, 新功能开着, 授权模式判定 } from "@/lib/capability";
+import { 写能力开关 } from "@/lib/capability-store";
 import { 能力表 } from "@/lib/capability-data";
 import { AI_LIMIT, AI_WINDOW_MS, consumeAiQuota, resetAiQuota } from "@/lib/ai-quota";
 import { consumeAiQuotaPersist, consumeUserAiQuotaPersist, 落库频控生效 } from "@/lib/ai-quota-db";
@@ -19,17 +20,19 @@ const 缺失: 授权状态 = { 状态: "缺失", 原因: "x" };
 
 let 授权: 授权状态 = 有效;
 let 开关: boolean | undefined = true;
+// 落库判定直接读开关库（不走 能力()），同时设注入值给 新功能开着 那条用例
+async function 设开关(v: boolean | undefined) { 开关 = v; await 写能力开关("ai-rate-limit", v); }
 const 还原: (() => void)[] = [];
 beforeEach(async () => {
   process.env.CRM_ENTERPRISE = "1";
   还原.forEach((f) => f());
   还原.length = 0;
   授权 = 有效;
-  开关 = true;
   还原.push(注入授权读取(() => 授权), 注入开关读取(() => 开关));
   resetAiQuota();
   清授权缓存();
   await resetDb();
+  await 设开关(true);
 });
 afterAll(async () => {
   还原.forEach((f) => f());
@@ -49,7 +52,7 @@ describe("生效条件：没授权文件 / 开关没开 = 与内存窗口完全�
   });
   it("授权有效但开关没设 / 关：不落库", async () => {
     for (const v of [undefined, false]) {
-      开关 = v;
+      await 设开关(v);
       expect(落库频控生效()).toBe(false);
       expect(await consumeAiQuotaPersist("u1", T0)).toBeNull();
     }
@@ -68,7 +71,26 @@ describe("生效条件：没授权文件 / 开关没开 = 与内存窗口完全�
     开关 = undefined;
     expect(新功能开着("ai-rate-limit")).toBe(false);
   });
+  it("按授权模式、授权清单不含 ai-rate-limit、开关 true：照样生效（该 key 不在能力表，授权清单写不进）", async () => {
+    授权 = { 状态: "有效", 授权: { 版本: 1, 客户: "测试", 席位: null, 到期: null, 点数月额: 1000, 点数只记账: false, 启用功能: ["project"], 签发时间: "2000-01-01T00:00:00Z" } };
+    expect(授权模式判定()).toBe("按授权");
+    expect(落库频控生效()).toBe(true);
+    expect(await consumeAiQuotaPersist("u1", T0)).toBeNull();
+    expect(await prisma.entAiHit.count()).toBe(1);
+  });
+  it("现状模式（无授权文件）+ 开关 true：不生效、不落库", async () => {
+    授权 = 缺失;
+    expect(授权模式判定()).toBe("现状");
+    expect(落库频控生效()).toBe(false);
+    expect(await consumeAiQuotaPersist("u1", T0)).toBeNull();
+    expect(await prisma.entAiHit.count()).toBe(0);
+  });
+  it("开关没设（授权有效）：不生效", async () => {
+    await 设开关(undefined);
+    expect(落库频控生效()).toBe(false);
+  });
   it("库出错：退回内存窗口，仍正确限流", async () => {
+    const 内存版 = vi.spyOn(await import("@/lib/ai-quota"), "consumeAiQuota");
     const 原 = prisma.entAiHit.deleteMany;
     (prisma.entAiHit as { deleteMany: unknown }).deleteMany = () => { throw new Error("db down"); };
     try {
@@ -76,7 +98,9 @@ describe("生效条件：没授权文件 / 开关没开 = 与内存窗口完全�
       const 等 = await consumeAiQuotaPersist("u1", T0 + AI_LIMIT);
       expect(等).not.toBeNull();
       expect(等!).toBeGreaterThanOrEqual(1);
+      expect(内存版).toHaveBeenCalled();
     } finally {
+      内存版.mockRestore();
       (prisma.entAiHit as { deleteMany: unknown }).deleteMany = 原;
     }
     expect(await prisma.entAiHit.count()).toBe(0);

@@ -1,7 +1,8 @@
 /**
  * AI 调用频控 · 落库版（二阶段 8.3 第一段）。
  *
- * 只在三样同时成立时走库：企业版 + 授权文件有效（授权模式不是「现状」）+ 开关 ai-rate-limit 显式开（新功能开着）。
+ * 只在三样同时成立时走库：企业版 + 授权文件有效（授权模式不是「现状」）+ 开关 ai-rate-limit 显式 true。
+ * ai-rate-limit 不在能力表（授权清单签发不出这个 key），所以这里不走 能力() / 新功能开着（按授权模式会因清单不含它而永远关），直接读开关。
  * 否则原样走 ai-quota.ts 的内存窗口——没授权文件的 c2 行为与改前完全一致，不收紧。
  * 落库：放行一次写一行 EntAiHit；「窗口内不足 AI_LIMIT 才写」是单条 INSERT…SELECT…WHERE，SQLite 单写者下原子，多进程也准。
  * 读库 / 写库出任何错：退回内存窗口（频控是防失控，不能因为它把 AI 整个拦死）。
@@ -9,12 +10,14 @@
  */
 import { prisma } from "@/lib/prisma";
 import { AI_LIMIT, AI_WINDOW_MS, consumeAiQuota, userAiQuotaKey } from "@/lib/ai-quota";
-import { 授权模式判定, 新功能开着 } from "@/lib/capability";
+import { 授权模式判定 } from "@/lib/capability";
+import { 企业版 } from "@/lib/enterprise/switch";
+import { 读能力开关 } from "@/lib/capability-store";
 
 export function 落库频控生效(): boolean {
   try {
-    // 先判开关（内部先判企业版），非企业版 / 托管版不读授权文件
-    return 新功能开着("ai-rate-limit") && 授权模式判定() !== "现状";
+    // 先判企业版与开关，非企业版 / 托管版不读授权文件
+    return 企业版() && 读能力开关("ai-rate-limit") === true && 授权模式判定() !== "现状";
   } catch {
     return false;
   }

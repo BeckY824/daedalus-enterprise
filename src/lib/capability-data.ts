@@ -101,4 +101,5 @@ export const 现状放行新增: readonly 能力key[] = Object.freeze([
   能力表.复盘卡,
   能力表.个人资产导出,
   能力表.场景引导,
+  能力表.查重留痕卡,
 ] as 能力key[]);
