@@ -366,7 +366,7 @@ async function 处理请求(req: Request) {
   // 非OpenAI错误JSON、空choices和被截断输出都没形成可用结果，不保留本次扣额。
   let noResult = !message || choice.finish_reason === "length" ||
     (!(typeof message.content === "string" && message.content.trim()) && !message.tool_calls?.length && !message.function_call);
-  if (message && ["paste", "parse", "brief", "draft", "wakeup", "explain", "invite", "import"].includes(功能 ?? "")) {
+  if (message && ["paste", "parse", "brief", "prebrief", "draft", "wakeup", "explain", "invite", "import"].includes(功能 ?? "")) {
     try {
       const content = typeof message.content === "string" ? message.content.trim().replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, "") : "";
       const structured = JSON.parse(content);

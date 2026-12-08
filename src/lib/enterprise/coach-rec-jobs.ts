@@ -36,7 +36,7 @@ import { AI整理, 没听清话, 回的不对错 } from "./coach-rec-summary";
 import { 选通道, 通道错, 请求体上限字节, type 转写通道, type 转写句, type 交的音频 } from "./asr/channel";
 import { 规整, 切段, 采样档, ffmpeg自检, 读时长, type 规整结果 } from "./asr/ffmpeg";
 import { 清理一轮, 清理间隔毫秒 } from "./coach-rec-housekeep";
-import { 计量调用, 取预估点数 } from "@/lib/enterprise/credit-meter";
+import { 计量调用, 取预估点数, 转写点数, 点数不足错, 请求号错, 记漏记, type 计量参数 } from "@/lib/enterprise/credit-meter";
 
 /** 设置「大文件怎么交」（系统管理员在设置 → AI 接入 → 语音转文字里拨）：签名地址（默认）/ 切段 */
 export const 大文件交法键 = "enterprise.coachRec.asrBig";
@@ -275,10 +275,45 @@ async function 查一条(r: 行, 通道: 转写通道 | null, 现在: number): P
   if (改.count !== 1) return;
   // 只留一份（PR6）：转写成了，原始段和片删掉，留规整件（删不掉的清理一轮兜底再删）
   await 只留规整件(r).catch((e) => console.warn(`[录音转写] ${r.id} 删原始段出错：${e instanceof Error ? e.message.slice(0, 200) : e}`));
-  const 秒 = Math.round((r.durationMs ?? 时长) / 1000);
+  const 毫秒 = r.durationMs ?? 时长;
+  const 秒 = Math.round(毫秒 / 1000); // 只给审计显示用；计量按毫秒原值，不先四舍五入（档位边界差半秒）
   const 作者 = await defaultClient.user.findUnique({ where: { id: r.authorId }, select: { id: true, name: true } });
   if (作者) await recordAudit({ user: 作者, action: "ai_use", entity: "Ai", entityId: "asr", summary: `录音转写 ${秒} 秒`, detail: { 对象: r.id, 秒 } });
+  // 状态已改成「整理中」、这里还没记账就进程崩了：这一条漏记，属于可接受的窄窗口（不为它另加一张待记账表；
+  // 请求号幂等，只会少记、不会多记；进程内漏记统计与审计在崩溃场景下本来也记不上）
+  await 记转写计量(r, 毫秒);
   // 整理中 → AI 整理（整理一轮，钟上另一条线，不挡这边轮询）
+}
+
+/** 转写的计量请求号：录音 id + 这一轮转写交上的时刻 + 任务号；同一轮转写只记一次，点「重试整理」重新交了才是新号 */
+export function 转写请求号(r: { id: string; asrTaskId: string | null; asrSubmittedAt: Date | null }): string {
+  return `asr-${r.id}-${r.asrTaskId ? r.asrTaskId.length + ":" + r.asrTaskId.slice(0, 40) : "-"}-${r.asrSubmittedAt?.getTime() ?? 0}`;
+}
+
+/**
+ * 转写成功后记账（8.1，X-187：每 10 分钟 5 点，向上取整）。转写是后台轮询、跨重启，没法把整段套进 计量调用，
+ * 所以这里是「事后记」：冻结 + 立刻结算同一个点数，请求号幂等（重复进来不重复扣）。
+ * 没有计量授权（c2 现状）直接放行、不写账；记账出任何错都不挡转写结果（计量调用内部已记漏记，余额不足这里只 warn：转写已经做完了）。
+ */
+export async function 记转写计量(r: { id: string; authorId: string; asrTaskId: string | null; asrSubmittedAt: Date | null }, 时长毫秒: number, 授权状态?: 计量参数["授权状态"]): Promise<void> {
+  try {
+    const 点 = async () => 转写点数(时长毫秒, await 取预估点数("asr"));
+    let 要 = 0;
+    await 计量调用(
+      { 入口: "asr", 用户: r.authorId, 预估点数: async () => (要 = await 点()), 请求号: 转写请求号(r), 重复时: () => undefined, 授权状态 },
+      async () => undefined,
+      () => 要,
+    );
+  } catch (e) {
+    if (e instanceof 点数不足错) {
+      // 转写已经做完了、不能回头拦：记一笔漏记（审计 credit_leak + 漏记统计 +1），让管理员对账看得到
+      await 记漏记("asr", "事后记账余额不足", r.authorId, e, { 录音id: r.id, 需要: e.需要, 余额: e.余额 });
+      console.warn(`[录音转写] ${r.id} 转写已完成但点数不足，未记账：${e.message}`);
+    } else if (e instanceof 请求号错) {
+      // 「已收口」= 同一轮转写重复进来、已经记过，安静跳过；「冲突」= 同号对不上账，不是重复，记一笔漏记（审计 + 统计）留线索
+      if (e.状态 !== "请求号已收口") await 记漏记("asr", "请求号冲突", r.authorId, e, { 录音id: r.id, 请求号: 转写请求号(r) });
+    } else console.warn(`[录音转写] ${r.id} 记账出错：${e instanceof Error ? e.message.slice(0, 200) : e}`);
+  }
 }
 
 /**

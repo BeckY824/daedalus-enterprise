@@ -34,12 +34,22 @@ export const 能力表 = {
   跟进权限: "follow-perm", // enterprise/follow-perm.ts
   释放上限: "release-cap", // enterprise/release-cap.ts
   场景包: "scene-pack", // 设置 → 开关全览的场景包入口（P2-L3i；新增，现状模式关）
+  战前速览: "prebrief", // agent/prebrief.ts、agent/prebrief-actions.ts（新增，授权含它才开；增强层，可关）
+  复盘卡: "review-card", // project/review-card.ts、projects/review-card-actions.ts（新增，同上）
+  个人资产导出: "personal-export", // enterprise/personal-export.ts（新增，同上；无页面入口）
 } as const;
 
 export type 能力名 = keyof typeof 能力表;
 export type 能力key = (typeof 能力表)[能力名];
 
 export const 全部key: readonly 能力key[] = Object.values(能力表);
+
+/** 二阶段之前就已有的功能 key（授权无效时照开关取值；签发脚本 license-issue.mjs 的默认启用清单也读这份）。不在这里的 key 必须标「新增」（tests/capability.test.ts 有守卫）。 */
+export const 二阶段前已有: readonly string[] = Object.freeze([
+  "project", "customer-pool", "customer-import", "customer-merge", "soft-delete", "recycle-bin", "dedup-trace", "audit-log",
+  "lead", "auto-assign", "channel", "commission", "project-blocker", "reply-overdue", "objection-judge", "ai-assistant",
+  "ai-research", "coach-recording", "coach-topic", "attachment-perm", "dashboard", "follow-perm", "release-cap",
+]);
 
 /** 三层：恒开（任何模式都开、不进开关）/ 底线（非试验田授权恒开、不可关）/ 增强（全可关）。 */
 export type 能力层 = "恒开" | "底线" | "增强";
@@ -51,7 +61,8 @@ export function 能力层级(key: 能力key): 能力层 {
 }
 
 /**
- * 新客户开通默认关掉的五项（E-771 第 1 条，Even 12-03 定）：AI 助手、AI 调研、教练录音、教练话题、异议判断。
+ * 新客户开通默认关掉的七项：E-771 第 1 条（Even 12-03 定）的五项（AI 助手、AI 调研、教练录音、教练话题、异议判断）
+ * + E-1018 加的两项（战前速览、复盘卡）。CGM 现状不变（现状模式不读这份）。
  * 其余增强层全开；恒开 / 底线（soft-delete、dedup-trace、recycle-bin、audit-log）不受影响，恒 true。
  */
 export const 新客户默认关: readonly 能力key[] = Object.freeze([
@@ -60,6 +71,8 @@ export const 新客户默认关: readonly 能力key[] = Object.freeze([
   能力表.教练录音,
   能力表.教练话题,
   能力表.异议判断,
+  能力表.战前速览, // E-1018
+  能力表.复盘卡, // E-1018
 ] as 能力key[]);
 
 /**

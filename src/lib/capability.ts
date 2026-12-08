@@ -29,7 +29,7 @@
  */
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 读能力开关 } from "@/lib/capability-store";
-import { 能力表, 全部key, 恒开能力, 底线能力, 能力层级, 轻量预设, 新客户默认关, type 能力名, type 能力key, type 能力层 } from "@/lib/capability-data";
+import { 二阶段前已有, 能力表, 全部key, 恒开能力, 底线能力, 能力层级, 轻量预设, 新客户默认关, type 能力名, type 能力key, type 能力层 } from "@/lib/capability-data";
 
 export { 能力表, 恒开能力, 底线能力, 能力层级, 轻量预设, 新客户默认关 };
 export type { 能力名, 能力key, 能力层 };
@@ -70,12 +70,8 @@ export type 授权读取 = () => 授权状态;
 /** 读某能力的运行时开关：显式 false = 关，true / undefined = 不干预。 */
 export type 开关读取 = (key: 能力key) => boolean | undefined;
 
-/** 二阶段之前就已有的功能 key（授权无效时照开关取值）。不在这里的 key 必须标「新增」（tests/capability.test.ts 有守卫）。 */
-export const 二阶段前已有: readonly string[] = Object.freeze([
-  "project", "customer-pool", "customer-import", "customer-merge", "soft-delete", "recycle-bin", "dedup-trace", "audit-log",
-  "lead", "auto-assign", "channel", "commission", "project-blocker", "reply-overdue", "objection-judge", "ai-assistant",
-  "ai-research", "coach-recording", "coach-topic", "attachment-perm", "dashboard", "follow-perm", "release-cap",
-]);
+/** 二阶段之前就已有的功能 key：数据在 capability-data.ts（签发脚本也读它），这里重新导出，老 import 路径照旧能用。 */
+export { 二阶段前已有 };
 
 /** 每个 key 属于「现有」（二阶段之前就有的功能）还是「新增」（二阶段新做的）。授权无效时：现有照开关取值，新增一律关。只读（冻结）。 */
 export const 能力来源: Readonly<Record<能力key, "现有" | "新增">> = Object.freeze(
@@ -94,16 +90,21 @@ function 来源(key: 能力key): "现有" | "新增" {
   return 来源覆盖[key] ?? 能力来源[key];
 }
 
-let 授权源: 授权读取 = () => ({ 状态: "缺失", 原因: "未注入授权读取" });
+// 授权源放 globalThis：instrumentation 和各路由 bundle 可能各有一份本模块，注入要全进程可见（同 capability-store 的 __capStore）
+const 全局 = globalThis as unknown as { __capLicenseSrc?: 授权读取 };
+const 默认授权源: 授权读取 = () => ({ 状态: "缺失", 原因: "未注入授权读取" });
+function 取授权源(): 授权读取 {
+  return 全局.__capLicenseSrc ?? 默认授权源;
+}
 /** 默认读 Setting 表 `enterprise.cap.<key>`（进程内缓存，见 capability-store.ts）；库里没有这些键 = 全部不干预 = 和接线前一样 */
 let 开关源: 开关读取 = (key) => 读能力开关(key);
 
 /** 启动时 / 测试里换授权读取（L1 合入后在启动处注入 `读授权`）。返回还原函数。 */
 export function 注入授权读取(f: 授权读取): () => void {
-  const 旧 = 授权源;
-  授权源 = f;
+  const 旧 = 全局.__capLicenseSrc;
+  全局.__capLicenseSrc = f;
   return () => {
-    授权源 = 旧;
+    全局.__capLicenseSrc = 旧;
   };
 }
 /** 换开关读取。返回还原函数。 */
@@ -122,7 +123,7 @@ export type 授权模式 = "试验田" | "按授权" | "现状";
 function 判定(): { 模式: 授权模式; 启用: readonly string[] } {
   let 状: 授权状态;
   try {
-    状 = 授权源();
+    状 = 取授权源()();
   } catch {
     return { 模式: "现状", 启用: [] };
   }

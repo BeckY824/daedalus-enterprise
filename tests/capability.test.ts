@@ -175,8 +175,9 @@ describe("底线三层", () => {
     expect(Object.keys(轻量预设).sort()).toEqual([...全].sort());
     for (const k of 底线) expect(轻量预设[k]).toBe(true);
   });
-  it("轻量预设（E-771）：五项关，其余增强层全开，恒开 / 底线恒开", () => {
-    const 关五项 = ["ai-assistant", "ai-research", "coach-recording", "coach-topic", "objection-judge"];
+  it("轻量预设（E-771 + E-1018）：七项关，其余增强层全开，恒开 / 底线恒开", () => {
+    const 关五项 = ["ai-assistant", "ai-research", "coach-recording", "coach-topic", "objection-judge", "prebrief", "review-card"];
+    expect(关五项.length).toBe(7);
     expect([...新客户默认关].sort()).toEqual([...关五项].sort());
     for (const k of 全) {
       if (关五项.includes(k)) expect(轻量预设[k], k).toBe(false);
@@ -189,7 +190,7 @@ describe("底线三层", () => {
     还原.push(注入授权读取(() => 无效状态[0][1]));
     还原.push(注入开关读取(() => undefined));
     expect(授权模式判定()).toBe("现状");
-    for (const k of ["ai-assistant", "ai-research", "coach-recording", "coach-topic", "objection-judge"] as const) {
+    for (const k of ["ai-assistant", "ai-research", "coach-recording", "coach-topic", "objection-judge", "prebrief", "review-card"] as const) {
       expect(能力(k), k).toBe(二阶段前已有.includes(k));
     }
     for (const k of 底线) expect(能力(k)).toBe(true);

@@ -16,14 +16,16 @@
  * 已经在计量上下文里（嵌套入口，如简报里再调背调的某一步）直接放行，不二次冻结：外层统一结算。
  *
  * 调过模型之后才抛错（回包认不出、流式中途断开）：累计用量大于 0 就按实耗结算，不退回（模型已经花了钱）；累计是 0 才退回。
+ * 例外：抛的是「AI 调用超时」（TimeoutError，或 llm.ts 改写成人话后打了超时记号的）一律整笔退回，不管前面几步花了多少（E-771 第 2 条）。原因写「AI超时」。
+ * 是超时错 认任何 TimeoutError（含非模型的 fetch），新加计量入口要注意。悬挂收回仍写「超时」，两个词不要并成一个。
  * 悬挂的冻结（结算 / 退回都没成、进程崩溃）由 启动超时退回钟 每 10 分钟收一次，只在计量模式下挂（instrumentation）。
  * 记账故障放行的次数记进 漏记统计()，并写一条审计，给管理员对账用（这次只记，不做界面）。
  *
  * 点数换算（每功能几点、1 点多少 token）12-05 才定价，这里先占位：1 点 = 1000 token（每点token），向上取整、至少 1 点。
  */
 import { 读授权, type 授权, type 授权状态 } from "@/lib/license";
-import { 冻结, 结算, 退回, 超时退回, 单笔上限 } from "./credit";
-import { 当前计量, 在计量里, type 计量上下文 } from "./credit-meter-ctx";
+import { 冻结, 结算, 退回, 超时退回, 单笔上限, 今日已用点数 } from "./credit";
+import { 当前计量, 在计量里, 是超时错, type 计量上下文 } from "./credit-meter-ctx";
 
 export { 当前计量 } from "./credit-meter-ctx";
 
@@ -36,7 +38,7 @@ export function token折点数(token: number): number {
 
 /**
  * 各入口的冻结预估点数默认值（读不到配置时用）。
- * X-187：普通对话（ai-ask）1、背调（ai-research）10；转写每 10 分钟 5（本分支没有转写计量，不在表里）。
+ * X-187：普通对话（ai-ask）1、背调（ai-research）10；转写每 10 分钟 5（asr，这个数是「每 10 分钟」的基准，不是一次的预估，见 转写点数）。
  * 其余入口 X-187 没定，沿用原占位值（按各入口最长输出估），等 Even 定。
  */
 export const 默认预估点数 = {
@@ -49,6 +51,9 @@ export const 默认预估点数 = {
   "ai-profile-suggest": 8,
   "ai-coach-rec": 10,
   "ai-ask": 1,
+  "asr": 5,
+  "ai-prebrief": 10,
+  "ai-review-card": 10,
 } as const;
 export type 计量入口名 = keyof typeof 默认预估点数;
 
@@ -68,6 +73,13 @@ export async function 取预估点数(入口: 计量入口名): Promise<number> 
   }
 }
 
+/** 转写按时长计：每满 / 不满 10 分钟算一档（向上取整、至少一档），每档 基准 点（基准取 取预估点数("asr")，默认 5） */
+export const 转写档毫秒 = 10 * 60_000;
+export function 转写点数(时长毫秒: number, 每档点数: number): number {
+  const 档 = Math.max(1, Math.ceil((Number.isFinite(时长毫秒) ? 时长毫秒 : 0) / 转写档毫秒));
+  return Math.min(单笔上限, 档 * Math.max(1, Math.ceil(每档点数)));
+}
+
 export class 点数不足错 extends Error {
   readonly 点数不足 = true;
   readonly status = 402;
@@ -78,8 +90,16 @@ export class 点数不足错 extends Error {
 
 /** 请求号已收口 / 冲突：不能放行（放行 = 免费用一次），也不是记账故障 */
 export class 请求号错 extends Error {
-  constructor(状态: string) {
+  constructor(public readonly 状态: "请求号已收口" | "请求号冲突") {
     super(`这次 AI 请求已经处理过或请求号冲突（${状态}），请刷新后重试`);
+  }
+}
+
+/** 单人单日点数上限用完：不放行，也不是记账故障 */
+export class 今日点数用完错 extends Error {
+  readonly status = 402;
+  constructor(public 已用: number, public 上限: number) {
+    super("今日点数已用完，明天（北京时间零点后）再用，或联系系统管理员");
   }
 }
 
@@ -139,14 +159,14 @@ export function 清漏记统计() {
   漏记.次数 = 0;
   漏记.最近 = null;
 }
-async function 记漏记(入口: string, 类型: "冻结没成" | "结算没成" | "退回没成", 用户: string | null, e: unknown): Promise<void> {
+export async function 记漏记(入口: string, 类型: "冻结没成" | "结算没成" | "退回没成" | "事后记账余额不足" | "请求号冲突", 用户: string | null, e: unknown, 附加: Record<string, unknown> = {}): Promise<void> {
   const 原因 = (e instanceof Error ? e.message : String(e)).slice(0, 200);
   漏记.次数 += 1;
   漏记.最近 = { 入口, 类型, 原因, 时刻: new Date().toISOString() };
   console.warn(`[计量] ${入口} ${类型}，漏记第 ${漏记.次数} 次：${原因}`);
   try {
     const { recordAudit } = await import("@/lib/audit");
-    await recordAudit({ user: { id: 用户 ?? "system", name: "AI 计量" }, action: "credit_leak", entity: "Ai", entityId: 入口, summary: `AI 计量${类型}，这次没记账（${入口}）`, detail: { 入口, 类型, 原因 } });
+    await recordAudit({ user: { id: 用户 ?? "system", name: "AI 计量" }, action: "credit_leak", entity: "Ai", entityId: 入口, summary: `AI 计量${类型}，这次没记账（${入口}）`, detail: { 入口, 类型, 原因, ...附加 } });
   } catch {
     /* 审计自己写不进也不能挡业务 */
   }
@@ -157,7 +177,7 @@ export async function 计量回执<T extends { ok: boolean }>(p: Promise<T>): Pr
   try {
     return await p;
   } catch (e) {
-    if (e instanceof 点数不足错 || e instanceof 请求号错) return { ok: false, error: e.message };
+    if (e instanceof 点数不足错 || e instanceof 请求号错 || e instanceof 今日点数用完错) return { ok: false, error: e.message };
     throw e;
   }
 }
@@ -213,6 +233,13 @@ export async function 计量调用<T, R = never>(参数: 计量参数<R>, fn: ()
   let 冻结id: string | null = null;
   let 已重复 = false;
   try {
+    // 单人单日硬上限（计量模式、授权写了才查）：当天已冻结 + 已结算 ≥ 上限就不放行；查在冻结前，不动账
+    const 日上限 = 授权.单人单日点数上限;
+    // 只记账 = 不拦（CGM 试验田月额不限、只要记账）：不执行日上限
+    if (typeof 日上限 === "number" && 授权.点数只记账 !== true) {
+      const 已用 = await 今日已用点数(用户);
+      if (已用 >= 日上限) throw new 今日点数用完错(已用, 日上限);
+    }
     const 预估 = typeof 参数.预估点数 === "function" ? await 参数.预估点数() : 参数.预估点数;
     const r = await 冻结({ 入口: 参数.入口, 用户, 点数: Math.min(单笔上限, Math.max(1, Math.ceil(预估))), 请求号: 参数.请求号, 授权 });
     if (r.状态 === "余额不足") throw new 点数不足错(r.需要, r.余额);
@@ -220,7 +247,7 @@ export async function 计量调用<T, R = never>(参数: 计量参数<R>, fn: ()
     if ("重复" in r && r.重复 && 参数.重复时) 已重复 = true;
     冻结id = r.冻结id;
   } catch (e) {
-    if (e instanceof 点数不足错 || e instanceof 请求号错) throw e;
+    if (e instanceof 点数不足错 || e instanceof 请求号错 || e instanceof 今日点数用完错) throw e;
     await 记漏记(参数.入口, "冻结没成", 用户, e);
     return fn();
   }
@@ -233,7 +260,11 @@ export async function 计量调用<T, R = never>(参数: 计量参数<R>, fn: ()
   try {
     结果 = await 在计量里(ctx, fn);
   } catch (e) {
-    if (ctx.token > 0) {
+    if (是超时错(e)) {
+      // E-771 第 2 条：AI 调用超时那一次不扣点——哪怕前面几步已经调成功过，整笔冻结全数退回、不记实耗。原因写「AI超时」，和 超时退回() 的「超时」分开。
+      // 任何 TimeoutError 都整笔退，新加计量入口要注意。
+      await 退回(冻结id, "AI超时").catch((x) => 记漏记(参数.入口, "退回没成", 用户, x));
+    } else if (ctx.token > 0) {
       // 已经调过模型：照累计用量结算，不退回
       await 结算(冻结id, Math.min(单笔上限, token折点数(ctx.token))).catch((x) => 记漏记(参数.入口, "结算没成", 用户, x));
     } else {
