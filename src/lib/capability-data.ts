@@ -69,3 +69,12 @@ export const 新客户默认关: readonly 能力key[] = Object.freeze([
 export const 轻量预设: Readonly<Record<能力key, boolean>> = Object.freeze(
   Object.fromEntries(全部key.map((k) => [k, 能力层级(k) !== "增强" || !新客户默认关.includes(k)])) as Record<能力key, boolean>,
 );
+
+/**
+ * 现状放行新增（用户 12-08「白名单放行」）：c2 没有授权文件（现状模式）时，来源为「新增」的能力一律关；
+ * 列在这里的新增 key 例外——现状下照常看开关（默认关，显式 true 才开），c2 不用进授权体系。
+ * 只许列「能力表里登记、来源为新增」的 key（tests/capability-status-quo-allow.test.ts 守卫）。
+ * 授权模式（按授权 / 试验田）不看这张表。**每加一项都要发版**（改代码，不是配置）；各功能分支合 main 后把自己的 key 加进来。
+ * 未登记的字符串 key 不需要列（现状下本来就只看开关）。
+ */
+export const 现状放行新增: readonly 能力key[] = Object.freeze([] as 能力key[]);

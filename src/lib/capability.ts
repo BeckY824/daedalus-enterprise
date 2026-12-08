@@ -29,9 +29,9 @@
  */
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 读能力开关 } from "@/lib/capability-store";
-import { 能力表, 全部key, 恒开能力, 底线能力, 能力层级, 轻量预设, 新客户默认关, type 能力名, type 能力key, type 能力层 } from "@/lib/capability-data";
+import { 能力表, 全部key, 恒开能力, 底线能力, 能力层级, 轻量预设, 新客户默认关, 现状放行新增, type 能力名, type 能力key, type 能力层 } from "@/lib/capability-data";
 
-export { 能力表, 恒开能力, 底线能力, 能力层级, 轻量预设, 新客户默认关 };
+export { 能力表, 恒开能力, 底线能力, 能力层级, 轻量预设, 新客户默认关, 现状放行新增 };
 export type { 能力名, 能力key, 能力层 };
 
 /**
@@ -94,6 +94,19 @@ function 来源(key: 能力key): "现有" | "新增" {
   return 来源覆盖[key] ?? 能力来源[key];
 }
 
+let 放行表: readonly string[] = 现状放行新增;
+function 现状放行(key: 能力key): boolean {
+  return 放行表.includes(key);
+}
+/** 仅测试用：临时换「现状放行新增」白名单。返回还原函数。 */
+export function 注入现状放行(list: readonly string[]): () => void {
+  const 旧 = 放行表;
+  放行表 = list;
+  return () => {
+    放行表 = 旧;
+  };
+}
+
 let 授权源: 授权读取 = () => ({ 状态: "缺失", 原因: "未注入授权读取" });
 /** 默认读 Setting 表 `enterprise.cap.<key>`（进程内缓存，见 capability-store.ts）；库里没有这些键 = 全部不干预 = 和接线前一样 */
 let 开关源: 开关读取 = (key) => 读能力开关(key);
@@ -142,7 +155,7 @@ export function 授权允许(key: 能力key): boolean {
   if (层 === "恒开") return true;
   const { 模式, 启用 } = 判定();
   if (层 === "底线" && 模式 !== "试验田") return true;
-  if (模式 === "现状") return 来源(key) !== "新增";
+  if (模式 === "现状") return 来源(key) !== "新增" || 现状放行(key);
   if (模式 === "按授权") return 启用.includes("*") || 启用.includes(key);
   return true;
 }
@@ -156,7 +169,7 @@ export function 能力(key: 能力key): boolean {
   // 底线：只要不是试验田授权就恒开，不看授权和开关
   if (层 === "底线" && 模式 !== "试验田") return true;
   if (模式 === "现状") {
-    if (来源(key) === "新增") return false;
+    if (来源(key) === "新增" && !现状放行(key)) return false; // 白名单里的新增照常看开关
   } else if (模式 === "按授权") {
     if (!启用.includes("*") && !启用.includes(key)) return false;
   }
