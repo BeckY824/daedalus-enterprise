@@ -108,7 +108,7 @@ async function 造(opt: { 时间?: string | null; 公海?: boolean; 结局?: str
     await prisma.entFollowUpMeta.create({
       data: {
         followUpId: f.id, projectId: 项目,
-        code: `FUL20990101${String(序).padStart(4, "0")}${String(分钟).padStart(2, "0")}`,
+        code: `FUL00000000${String(序).padStart(4, "0")}${String(分钟).padStart(2, "0")}`,
         nextAt: 刻(墙),
       },
     });

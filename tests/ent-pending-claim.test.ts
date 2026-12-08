@@ -210,17 +210,18 @@ describe("起点存 Setting（12-05 起不写死在代码里）", () => {
 
   it("读设置时把库里的起点换上进程里那份；库里没有的键、不合法的值不动原值", async () => {
     设待认领起点({ 补建: null, 卡着: null });
-    await setSetting(补建起点key, "2099-01-02T03:04:05.000Z");
+    const 起点文 = new Date(Date.now() + 365 * 86400e3).toISOString();
+    await setSetting(补建起点key, 起点文);
     await setSetting(卡着起点key, "不是时刻");
     invalidateSettingsCache();
     await 设置原值们([补建起点key, 卡着起点key]);
-    expect(取补建起点()?.toISOString()).toBe("2099-01-02T03:04:05.000Z");
+    expect(取补建起点()?.toISOString()).toBe(起点文);
     expect(取卡着起点()).toBeNull();
     // 库里换了键以外的行、没有这两个键：不把已换上的清掉
     await prisma.setting.deleteMany();
     invalidateSettingsCache();
     await 设置原值们([补建起点key]);
-    expect(取补建起点()?.toISOString()).toBe("2099-01-02T03:04:05.000Z");
+    expect(取补建起点()?.toISOString()).toBe(起点文);
   });
 
   it("导入回填两个起点（第三批）：读设置换上；读不到 = null 并各 warn 一次", async () => {
@@ -231,12 +232,15 @@ describe("起点存 Setting（12-05 起不写死在代码里）", () => {
     expect(取卡着建于起点()).toBeNull();
     expect(取小标上线时刻()).toBeNull();
     expect(warn.mock.calls.map((c) => String(c[0])).filter((m) => m.includes("[导入回填]"))).toHaveLength(2);
-    await setSetting(卡着建于key, "2099-01-02T03:04:05.000Z");
-    await setSetting(小标上线key, "2099-02-03T04:05:06.000Z");
+    const 基 = Date.now();
+    const 建于文 = new Date(基 + 365 * 86400e3).toISOString();
+    const 上线文 = new Date(基 + 400 * 86400e3).toISOString();
+    await setSetting(卡着建于key, 建于文);
+    await setSetting(小标上线key, 上线文);
     invalidateSettingsCache();
     await 设置原值们([卡着建于key, 小标上线key]);
-    expect(取卡着建于起点()?.toISOString()).toBe("2099-01-02T03:04:05.000Z");
-    expect(取小标上线时刻()?.toISOString()).toBe("2099-02-03T04:05:06.000Z");
+    expect(取卡着建于起点()?.toISOString()).toBe(建于文);
+    expect(取小标上线时刻()?.toISOString()).toBe(上线文);
     warn.mockRestore();
   });
 });

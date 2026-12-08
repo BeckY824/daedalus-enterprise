@@ -15,6 +15,7 @@ import { 负责人候选, 公海分配候选 } from "@/lib/owners";
 import { 可选渠道 } from "@/lib/options";
 import { 号码脱敏器 } from "@/lib/enterprise/phone-mask";
 import { 离职交接入口 } from "@/lib/enterprise/offboard-handover";
+import { 重复客户处理待办数 } from "@/lib/enterprise/repeat-inquiry-v1-board";
 import { llmEnabled } from "@/lib/llm";
 import { 客户筛选条件, 客户行字段, 成列表行, 客户金额分页, 在看子集, 只按页签, 关键词分页, 按序取客户行, 客户排序 } from "./query";
 import type { Prisma } from "@/generated/prisma";
@@ -73,6 +74,8 @@ type SP = Promise<{
   /** 归档档位（企业版，M-导入-23）；别的版本不认 */
   archiveTier?: string;
   salesOwnerId?: string;
+  /** salesOwnerId 的别名（AI 标签、外部链接习惯写 ownerId）；两个都给时 salesOwnerId 优先 */
+  ownerId?: string;
   channelOwnerId?: string;
   /** 外贸档案的国家 / 来源（2026-10-05） */
   country?: string;
@@ -195,6 +198,13 @@ export default async function CustomersPage({ searchParams }: { searchParams: SP
       // 页头「新建 ▾」里的「新建客户」和客户列表那一边同一个判定（没设业务角色、只读管理员不摆）
       return 项目页(me, sp as 项目页参数, undefined, { 基址: "/customers", 标题: b.customer, 换回客户列表: true, 能新建客户: 能新建和领取(me, await 权限组织()) });
     }
+  }
+
+  // ?ownerId= 是 ?salesOwnerId= 的别名（salesOwnerId 优先）；换成 salesOwnerId 后列表、筛选框、导出都走原路径和原权限校验。
+  // 放在市场角色 / 项目页分支之后：那一支把 ownerId 当项目负责人原样交给项目页，只有走客户列表时才换
+  if (sp.ownerId !== undefined) {
+    const { ownerId, ...其余 } = sp;
+    sp = { ...其余, salesOwnerId: sp.salesOwnerId || ownerId };
   }
 
   /*
@@ -323,7 +333,7 @@ export default async function CustomersPage({ searchParams }: { searchParams: SP
   const [
     rows, users, channels, 用着的职位, 用着的国家,
     号, aiEnabled, 交接, 可导入导出, 只给自己, 客户状态选项, 分配方式选项, 客户类型选项, 只读ids, 转让选项, 直接推荐, 业务员,
-    建档, 客户状态字典, 状态自动, 客户属性选项, 客户属性字典, 字典释义, 待交接, 渠道筛选项, 项目概况, 组织规则, 三态标, 最近一句, 抬头节点,
+    建档, 客户状态字典, 状态自动, 客户属性选项, 客户属性字典, 字典释义, 待交接, 重复待处理, 渠道筛选项, 项目概况, 组织规则, 三态标, 最近一句, 抬头节点,
     公海分给, 删挡, 公海别线ids, 原负责人领不回ids, 可自动分配, 仅项目行, 阶段太多, 看板, 待复核原,
   ] = await Promise.all([
     行P,
@@ -360,6 +370,8 @@ export default async function CustomersPage({ searchParams }: { searchParams: SP
     企 ? 页面客户释义() : undefined,
     // 离职交接入口（11-03 B7-2）：企业版都摆在客户页页头（11-12 C15：导航去掉「项目」后入口挪到这里），谁看得见、数怎么数照原来
     企 ? 离职交接入口(me) : null,
+    // 「重复客户处理」入口（左栏没有「项目」，/projects/attach 只能从通知进）：页头按钮的角标 = 那一页上等我动手的条数，只数不拉行；0 / null 不摆
+    企 ? 删权限orgP.then((o) => 重复客户处理待办数(me, o)).catch(() => null) : null,
     // 「客户来源」筛选的候选（11-06 自定义筛选）：含停用的，老客户还挂着；F-049（11-25）前面加「未填」和渠道触点一组
     企 ? 渠道筛选选项().then(客户来源筛选项) : [],
     // 「当前节点」「项目数」两列（11-12 客户详情合并第 3 批）：这一页的客户一句取项目，只算我能看的（和客户详情的页签同一圈）
@@ -469,6 +481,7 @@ export default async function CustomersPage({ searchParams }: { searchParams: SP
       建档={建档}
       建档要取={!!b.projectMode && !建档}
       待交接={待交接}
+      重复待处理={重复待处理}
       /* ?import=paste：直接把导入抽屉开在「粘一段文本」那一栏（首页那张「开始」卡指过来） */
       直接粘贴={sp.import === "paste"}
       filters={{

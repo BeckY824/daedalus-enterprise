@@ -53,6 +53,7 @@ import ProjectPage from "@/app/(app)/projects/[id]/page";
 import CustomerDetailPage from "@/app/(app)/customers/[id]/page";
 import CustomersPage from "@/app/(app)/customers/page";
 import { 读受限客户详情, type 受限客户详情 } from "@/app/(app)/customers/[id]/restricted";
+import { 北京日期 } from "./helpers/beijing-date";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };
 let 总管: 人, 销售管理: 人, 虚线管理: 人, 甲: 人, 乙: 人, 丙: 人;
@@ -86,8 +87,9 @@ const 联系人 = async (customerId: string, name: string, extra: Record<string,
 const 挂项目 = (projectId: string, contactId: string) => prisma.projectContact.create({ data: { projectId, contactId } });
 const 集合 = (u: 人) => 以(u, () => 仅项目客户们(u));
 /** 挡的键各给一个「这位客户对得上」的值（看板、客户列表块共用这份；没列的给 "x"）：有值就该不参与 */
+const 距今日 = (天: number) => 北京日期(天);
 const 挡键样值 = (x: { phone: string; custStatus: string; 负责人: string }): Record<string, string> => ({
-  createdWithin: "本月", createdFrom: "2020-01-01", createdTo: "2099-12-31", phone: x.phone, level: "A", custStatus: x.custStatus, salesOwnerId: x.负责人,
+  createdWithin: "本月", createdFrom: 距今日(-3650), createdTo: 距今日(3650), phone: x.phone, level: "A", custStatus: x.custStatus, salesOwnerId: x.负责人,
   // 超过 N 天没跟进（1I）：地址栏的 x 不认（当没筛），要给个认得的天数
   idleDays: "1",
 });

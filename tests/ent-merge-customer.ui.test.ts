@@ -236,7 +236,7 @@ it("项目换客户：搜目标 → 预览列明订单阶段、回款几笔、�
     expect(话).toContain("这是订单阶段的项目");
     expect(话).toContain("3 笔回款跟着项目走");
     expect(话).toContain("4 条沟通挪到");
-    expect(话).toContain("2 位项目联系人挂靠到");
+    expect(话).toContain("2 位项目联系人关联到");
     expect(await 横滚(page)).toEqual([false, false]);
     await page.getByTestId("move-go").click();
     const 框 = page.locator(".csq");

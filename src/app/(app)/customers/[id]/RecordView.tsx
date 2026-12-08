@@ -240,6 +240,7 @@ export default function RecordView({
   跟进去处 = null,
   转让原因,
   待办计划 = [],
+  同事待办数 = 0,
   醒目条 = null,
   换人箭头 = null,
   项目区 = null,
@@ -1029,7 +1030,7 @@ export default function RecordView({
         {/* 姓名可以空（11-17 AI 新线索卡联系人姓名选填）：没填显示「—」 */}
         <span className={`rec-contact-n${无名 ? " is-empty" : ""}`} title={无名 ? "没填姓名" : c.name}>{空显(c.name)}</span>
         {是关键(c) && <Tag className="tag-key" style={{ margin: 0, fontSize: 12, lineHeight: "18px", padding: "0 5px" }}>关键</Tag>}
-        {c.挂靠 && <Tag style={{ margin: 0, fontSize: 12, lineHeight: "18px", padding: "0 5px" }}>挂靠</Tag>}
+        {c.挂靠 && <Tag style={{ margin: 0, fontSize: 12, lineHeight: "18px", padding: "0 5px" }}>关联</Tag>}
         {(能编联系人(c) || 更多 || 能删联系人(c)) && (
           <span className="rec-contact-acts">
             {能编联系人(c) && 编辑联系人钮(c)}
@@ -1148,7 +1149,7 @@ export default function RecordView({
      企业版项目模式摆在中栏沟通记录下面（11-01 用户：「待办模块放到沟通记录下方，而不是整体下方」）；其余照旧在右栏 */
   const 待办身 = (
     <>
-      {待办行.length === 0 && 计划行.length === 0 && 下一步行.length === 0 && <Typography.Text type="secondary" style={{ fontSize: 13 }}>还没有待办</Typography.Text>}
+      {待办行.length === 0 && 计划行.length === 0 && 下一步行.length === 0 && 同事待办数 === 0 && <Typography.Text type="secondary" style={{ fontSize: 13 }}>还没有待办</Typography.Text>}
       {计划行.map((p) => (
         <div key={`plan-${p.id}`} data-focus={`plan:${p.id}`} className={`rec-task${p.他人 ? " is-others" : ""}`} data-others={p.他人 ? "1" : undefined}>
           <span className="rec-task-k">计划</span>
@@ -1163,6 +1164,7 @@ export default function RecordView({
           {p.接手自 && <Tag className="rec-task-carry" title={`从 ${p.接手自} 接手带来`}>从 {p.接手自} 接手带来</Tag>}
         </div>
       ))}
+      {同事待办数 > 0 && <Typography.Text type="secondary" className="rec-task-colleague" data-testid="colleague-plan-count">同事项目上还有 {同事待办数} 条待办</Typography.Text>}
       {下一步行.map((p) => (
         <div key={`next-${p.id}`} className="rec-task">
           <span className="rec-task-k">项目</span>
@@ -2084,7 +2086,7 @@ export default function RecordView({
                     <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
                       <span>{c.name}</span>
                       {c.isPrimary && <Tag style={{ marginInlineEnd: 0 }}>主要</Tag>}
-                      {c.挂靠 && <Tag style={{ marginInlineEnd: 0 }}>挂靠</Tag>}
+                      {c.挂靠 && <Tag style={{ marginInlineEnd: 0 }}>关联</Tag>}
                     </div>
                     {(c.position || c.phone) && (
                       <div className="proj-modal-clip" style={{ color: "var(--text-muted)", fontSize: "var(--dt-aux, 12px)" }}>
@@ -2094,7 +2096,7 @@ export default function RecordView({
                   </div>
                   <Space size={4}>
                     <Button size="small" onClick={换框(() => { setEditingContact(c); setContactOpen(true); })}>编辑</Button>
-                    {/* 挂来的不给删，拿掉走卡上的「解除挂靠」；只移出 / 彻底删 各自原地确认（同卡上那颗） */}
+                    {/* 挂来的不给删，拿掉走卡上的「解除关联」；只移出 / 彻底删 各自原地确认（同卡上那颗） */}
                     {!c.挂靠 && !去项目跟进 && <ContactRemoveInline c={c} 文字 />}
                   </Space>
                 </div>

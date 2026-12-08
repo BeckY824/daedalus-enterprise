@@ -11,7 +11,7 @@ import { 记模型用量, 当前计量, 内容字符数 } from "@/lib/enterprise
 import type { 授权, 授权状态 } from "@/lib/license";
 import { chatJSON, chatTextStream } from "@/lib/llm";
 
-const 基 = (改: Partial<授权> = {}): 授权 => ({ 版本: 1, 客户: "测试", 席位: null, 到期: null, 点数月额: 1000, 点数只记账: false, 启用功能: ["*"], 签发时间: "2099-01-01T00:00:00Z", ...改 });
+const 基 = (改: Partial<授权> = {}): 授权 => ({ 版本: 1, 客户: "测试", 席位: null, 到期: null, 点数月额: 1000, 点数只记账: false, 启用功能: ["*"], 签发时间: new Date().toISOString(), ...改 });
 const 有效 = (改: Partial<授权> = {}): 授权状态 => ({ 状态: "有效", 授权: 基(改) });
 const 不通过: [string, 授权状态][] = [
   ["缺失", { 状态: "缺失", 原因: "x" }],

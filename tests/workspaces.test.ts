@@ -74,7 +74,7 @@ describe("长期有效：共享区那个 26764 天", () => {
   });
 
   it("2100 年那个日子算出来的天数确实落在「不过期」那一侧", () => {
-    const 天 = daysLeft({ trialEndsAt: new Date("2100-01-01T00:00:00Z"), paidUntil: null });
+    const 天 = daysLeft({ trialEndsAt: new Date(Date.now() + 100 * 365 * 86400e3), paidUntil: null });
     expect(天).toBeGreaterThan(20000);
     expect(长期有效(天)).toBe(true);
   });

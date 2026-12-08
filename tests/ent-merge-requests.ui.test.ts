@@ -263,3 +263,22 @@ it("E-431 ③：第 3 次交系统管理员判：同意框列出前两次拒绝�
     expect(错).toEqual([]);
   } finally { await page.close(); }
 });
+
+it("操作列钉右：有侧栏的真实宽度（视口减 240）下，1440 / 1280 / 1024 一屏内都看得到「同意 / 拒绝」", async () => {
+  for (const w of [1440, 1280, 1024]) {
+    const { page, 错 } = await open(w);
+    try {
+      await page.evaluate((宽) => { (document.getElementById("root") as HTMLElement).style.cssText = `margin-left:240px;width:${宽 - 240 - 48}px`; }, w);
+      await page.waitForTimeout(300); // 等表格量完新宽度
+      const 表 = 见(page, "merge-req-wait");
+      for (const id of ["merge-request-agree", "merge-request-reject"]) {
+        const 钮 = 表.getByTestId(id).first();
+        await 钮.waitFor();
+        const 右 = await 钮.evaluate((e) => e.getBoundingClientRect().right);
+        expect(右, `${w} ${id}`).toBeLessThanOrEqual(w);
+      }
+      if (w - 288 < 1080) expect(await 表.locator(".ant-table-cell-fix-end").count(), String(w)).toBeGreaterThan(0); // 容器比表窄才横向滚动、操作列才钉右
+      expect(错).toEqual([]);
+    } finally { await page.close(); }
+  }
+});

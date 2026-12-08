@@ -57,6 +57,7 @@ import { 钉住老签约 } from "@/lib/contract-owner";
 import { 忘掉企业版范围 } from "./visibility";
 import { recordAudit } from "@/lib/audit";
 import { getSetting, setSetting } from "@/lib/settings";
+import { 记回收 } from "./recycle-cap";
 import { 不是同号留痕SQL } from "./same-number-mark";
 import { beijingDay } from "@/lib/business-clock";
 import { 是仅记录用 } from "@/lib/project/system-created";
@@ -1019,6 +1020,12 @@ async function 按客户扫(规则: 组织规则, 现在: Date, 今天: string, 
  * 还该进、没被挡、不在交接中（转让 / 离职）才收。钟标成「公海」。号码表 = 号码类型字典（事务外先读，要读设置）。返回收了谁
  */
 export async function 自动进公海一位(id: string, 规则: 组织规则, org: 组织, 现在: Date, 今天: string, 号码表: 号码种类表): Promise<自动收了 | null> {
+  const 收了 = await 自动进公海一位内(id, 规则, org, 现在, 今天, 号码表);
+  // E-926：沉睡期满自动进公海，算原负责人被收回一次（每客户一次）
+  if (收了 && 收了.原负责人) await 记回收(收了.原负责人, "沉睡", `sleep:${id}:${现在.getTime()}`, 现在);
+  return 收了;
+}
+async function 自动进公海一位内(id: string, 规则: 组织规则, org: 组织, 现在: Date, 今天: string, 号码表: 号码种类表): Promise<自动收了 | null> {
   return 查完再写(async (tx) => {
     const c = (await 收三态客户(tx, [id], 规则, org, 现在)).get(id);
     if (!c) return null;

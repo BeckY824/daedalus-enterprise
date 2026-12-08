@@ -23,7 +23,7 @@ export default function CustomRangePicker({ 段, 改, size, className }: {
       format="YYYY-MM-DD"
       allowClear={false}
       value={[dayjs(段.from), dayjs(段.to)]}
-      // 地址栏只认 2000–2099 年（lib/custom-date-range.ts），面板上也别让人点到外面去
+      // 地址栏只认 2000 年到当前年 + 50（lib/custom-date-range.ts），面板上也别让人点到外面去
       disabledDate={(d) => !是日期(d.format("YYYY-MM-DD"))}
       onChange={(v) => {
         const [a, b] = v ?? [];

@@ -19,6 +19,7 @@ import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 编辑项目 } from "@/app/(app)/projects/actions";
 import { 历史成交无合同来源 } from "@/lib/project/system-created";
 import { 补填留痕类, 读历史成交补填, 北京周范围 } from "@/lib/project/history-deal-fill";
+import { 北京日期 } from "./helpers/beijing-date";
 
 describe("历史成交・无合同：补填合同金额留痕", () => {
   let 乙: { id: string; name: string };
@@ -85,7 +86,7 @@ describe("历史成交・无合同：补填合同金额留痕", () => {
     expect(出).toContain("| 8000 | USD | " + 甲.id.slice(-6) + " |");
     expect(出).toContain("| 丙 | NO.00001 | 未留痕 |");
     expect(出).not.toContain("客户甲");
-    const 带起 = execFileSync("node", ["--no-warnings", path.resolve(__dirname, "../scripts/ent-history-deal-fill-report.cjs"), 库, "--起", "2099-01-01"], { encoding: "utf8" });
+    const 带起 = execFileSync("node", ["--no-warnings", path.resolve(__dirname, "../scripts/ent-history-deal-fill-report.cjs"), 库, "--起", 北京日期(2)], { encoding: "utf8" });
     expect(带起).toContain("共 1 单（其中未留痕 1）");
     expect(带起).toContain("| 丙 | NO.00001 | 未留痕 |");
     expect(带起).not.toContain("| 甲 |");
