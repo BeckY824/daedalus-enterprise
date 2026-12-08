@@ -2766,6 +2766,15 @@ model EntCreditCode {
   @@index([status, expiresAt])
 }
 
+/// 二阶段 8.3 AI 调用落库频控：每放行一次记一行（key = 用户 / 网关账号键，at = 放行时刻毫秒）；只在授权有效且开关 ai-rate-limit 开时写。不建外键
+model EntAiHit {
+  id  String @id @default(cuid())
+  key String
+  at  BigInt
+
+  @@index([key, at])
+}
+
 /// E-850 重复咨询 · 活跃支给负责人的二选一待办（自己继续跟 / 邀请项目组员协同）：30 分钟提醒一次，90 分钟没选把直属上级加为项目组员。不建外键
 model EntRepeatTodo {
   id            String    @id @default(cuid())

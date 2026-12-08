@@ -12,7 +12,7 @@
  * - 读服务器授权文件，不验签，只防手滑：--license，否则 ENT_LICENSE_PATH → CRM_DATA_DIR/license.json → DATABASE_URL 所在目录/license.json（都没有再看 --db 旁边）。
  *   「点数只记账」仍为 true 就拒绝；按上面规则找不到文件不拦（仍要 --yes-normal-mode）；点了 --license 但文件不在、或文件读不懂，也拒绝
  * - --dry 输出「冻结中 N 笔 / M 点」（不写）。真跑时有冻结中就拒绝，提示等跑完
- * - 写在 BEGIN IMMEDIATE 事务里，和线上进程的写互斥；--db 指向的文件不存在就拒绝（不凭空建库）
+ * - 真写在 BEGIN IMMEDIATE 事务里（--dry 只读打开、不开事务、不占写锁），和线上进程的写互斥；--db 指向的文件不存在就拒绝（不凭空建库）
  * 规则和 src/lib/enterprise/credit.ts 的 透支清零 是同一套（tests/ent-credit-zero-out.test.ts 两边都测）
  * 退出码：0 成功（含不用清零 / 已清过）；2 用法不对，或拒绝（仍是只记账 / 有冻结中 / 授权文件读不懂）
  */
@@ -83,27 +83,27 @@ export function 清零({ db, key, operator, dry = false, 已换正常授权 = fa
   if (!请求号 || /\s/.test(请求号)) throw new Error("请求号不能为空、不能带空白");
   if (!dry && !已换正常授权) throw new Error("真写要带 --yes-normal-mode（确认新授权文件已是正常扣点）；只想看用 --dry");
   if (看授权只记账(db, license)) throw new Error("仍是只记账：授权文件里点数只记账还是 true，先换成正常扣点再清");
-  const d = new DatabaseSync(db);
+  // 空跑只读：只读打开、不开写事务，不占写锁（正式库上空跑不能让线上写入等）；真写才 BEGIN IMMEDIATE
+  const d = new DatabaseSync(db, dry ? { readOnly: true } : {});
   d.exec("PRAGMA busy_timeout = 5000");
   try {
-    d.exec("BEGIN IMMEDIATE");
+    if (!dry) d.exec("BEGIN IMMEDIATE");
     try {
       const 冻 = 数冻结中(d);
       const 旧 = d.prepare('SELECT 1 FROM "EntCreditGrant" WHERE "id" = ?').get(清零行id(请求号));
       if (旧) {
-        d.exec("ROLLBACK");
+        if (!dry) d.exec("ROLLBACK");
         return dry ? { 状态: "已清过", 请求号, 冻结中笔数: 冻.笔数, 冻结中点数: 冻.点数 } : { 状态: "已清过", 请求号 };
       }
       if (!dry && 冻.笔数 > 0) throw new Error(`冻结中 ${冻.笔数} 笔 / ${冻.点数} 点，等跑完再清，这次没动账`);
       const a = d.prepare('SELECT "balance" FROM "EntCreditAccount" WHERE "id" = \'pool\'').get();
       const 余 = a?.balance ?? 0;
       if (余 >= 0) {
-        d.exec("ROLLBACK");
+        if (!dry) d.exec("ROLLBACK");
         return dry ? { 状态: "不用清零", 余额: 余, 冻结中笔数: 冻.笔数, 冻结中点数: 冻.点数 } : { 状态: "不用清零", 余额: 余 };
       }
       const 补 = -余;
       if (dry) {
-        d.exec("ROLLBACK");
         return { 状态: "预演", 点数: 补, 冻结中笔数: 冻.笔数, 冻结中点数: 冻.点数 };
       }
       const 现在 = Date.now(); // 整数毫秒，和 Prisma 写 DateTime 的格式一样
@@ -112,7 +112,7 @@ export function 清零({ db, key, operator, dry = false, 已换正常授权 = fa
       d.exec("COMMIT");
       return { 状态: "已清零", 点数: 补, 余额: 0 };
     } catch (e) {
-      try { d.exec("ROLLBACK"); } catch { /* 已经回滚过，或事务没开成 */ }
+      if (!dry) try { d.exec("ROLLBACK"); } catch { /* 已经回滚过，或事务没开成 */ }
       throw e;
     }
   } finally {
