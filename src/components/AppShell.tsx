@@ -829,6 +829,7 @@ export default function AppShell({ user, workspace, 收藏 = [], 项目收藏 = 
                 href={t.href}
                 className={t.选中 ? "m-bottom-tab on" : "m-bottom-tab"}
                 aria-current={t.选中 ? "page" : undefined}
+                aria-label={t.角标 && 要跟说法 ? `${t.label}，${要跟说法}` : undefined}
                 onClick={(e) => {
                   if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
                   e.preventDefault();
@@ -838,7 +839,7 @@ export default function AppShell({ user, workspace, 收藏 = [], 项目收藏 = 
               >
                 {底栏图标[t.key]}
                 <span>{t.label}</span>
-                {t.角标 ? <b className="m-bottom-badge" aria-label={要跟说法}>{t.角标 > 99 ? "99+" : t.角标}</b> : null}
+                {t.角标 ? <b className="m-bottom-badge" aria-hidden="true">{t.角标 > 99 ? "99+" : t.角标}</b> : null}
               </a>
             ))}
           </nav>

@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Modal, Select } from "antd";
 import { 搜客户, type 可挑客户 } from "@/app/(app)/customers/[id]/pick";
 import { useBusiness } from "@/lib/business-client";
@@ -26,6 +26,9 @@ export default function MobileNoteSheet({ open, onClose, 去 }: { open: boolean;
       .finally(() => { if (n === 次.current) set搜着(false); });
   }
 
+  // 挂上就拉一次「最近跟进的几位」（不靠 afterOpenChange：动画回调在部分环境不触发）
+  useEffect(() => { 搜(""); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
   return (
     <Modal
       open={open}
@@ -33,7 +36,7 @@ export default function MobileNoteSheet({ open, onClose, 去 }: { open: boolean;
       footer={null}
       title="速记"
       destroyOnHidden
-      afterOpenChange={(v) => { if (v) 搜(""); }}
+      width="100%"
       className="m-note-sheet"
     >
       <div className="m-note-hint">先挑一位{b.customer}，到他的页面顶部写速记</div>

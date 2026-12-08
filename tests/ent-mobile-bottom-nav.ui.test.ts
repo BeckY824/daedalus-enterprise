@@ -20,7 +20,7 @@ const 插件: Plugin = { name: "ent-ai-float", setup(b) {
   b.onResolve({ filter: /(^|\/)(WhatsNew|UpdateRow|FeedbackButton|AiCost|RailResizer|AwaitAssignTodo|RecordView|ProjectDetail|NoticeBell|DockThreads)$/ }, (a) => ({ path: a.path, namespace: "empty-child" }));
   b.onLoad({ filter: /.*/, namespace: "empty-child" }, () => ({ contents: "export default function Empty(){return null} export function AiMeterBar(){return null}" }));
   b.onResolve({ filter: /customers\/\[id\]\/pick$/ }, (a) => ({ path: a.path, namespace: "pick" }));
-  b.onLoad({ filter: /.*/, namespace: "pick" }, () => ({ contents: "export async function 搜客户(){return []}" }));
+  b.onLoad({ filter: /.*/, namespace: "pick" }, () => ({ contents: "export async function 搜客户(){return [{id:'c1',name:'最近的王总',附注:'某某公司'}]}" }));
   b.onResolve({ filter: /dashboard\/HomeChat$/ }, (a) => ({ path: a.path, namespace: "homechat" }));
   b.onLoad({ filter: /.*/, namespace: "homechat" }, () => ({ resolveDir: process.cwd(), loader: "jsx", contents: `
     import React from 'react';import {useThread,addTurn} from '@/lib/home-thread';import {runJob} from '@/lib/ai-jobs';
@@ -139,7 +139,8 @@ describe("手机底部导航", () => {
     try {
       const 待办 = a.getByRole("navigation", { name: "底部导航" }).getByRole("link", { name: /待办/ });
       expect(await 待办.locator(".m-bottom-badge").innerText()).toBe("3");
-      expect(await 待办.locator(".m-bottom-badge").getAttribute("aria-label")).toBe("要跟 3 条（逾期 1）");
+      expect(await a.getByRole("navigation", { name: "底部导航" }).getByRole("link", { name: "待办，要跟 3 条（逾期 1）" }).count()).toBe(1);
+      expect(await 待办.locator(".m-bottom-badge").getAttribute("aria-hidden")).toBe("true");
       expect(await a.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     } finally { await a.context().close(); }
     const z = await 带({ 逾期: 0, 今天: 0 });
@@ -155,7 +156,12 @@ describe("手机底部导航", () => {
       await 卡.waitFor();
       expect(await 卡.getByRole("combobox", { name: "挑客户" }).count()).toBe(1);
       expect(await page.evaluate(() => (window as unknown as { __route: string }).__route)).toBe("");
-      await page.keyboard.press("Escape");
+      await expect.poll(() => 卡.evaluate((e) => e.closest(".ant-modal")!.getBoundingClientRect().bottom)).toBeGreaterThanOrEqual(799);
+      await 卡.getByRole("combobox", { name: "挑客户" }).click();
+      const 项 = page.getByText("最近的王总 · 某某公司");
+      await 项.waitFor();
+      await 项.click();
+      expect(await page.evaluate(() => (window as unknown as { __route: string }).__route)).toBe("/customers/c1");
       await 卡.waitFor({ state: "hidden" });
     } finally { await page.context().close(); }
   }, 30_000);

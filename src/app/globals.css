@@ -7343,3 +7343,9 @@ button.proj-miss-chip { cursor: pointer; }
 
 /* 手机底栏「速记」挑客户卡（MobileNoteSheet）：提示一行淡字，下面一个搜索下拉 */
 .m-note-sheet .m-note-hint { margin-bottom: 8px; color: var(--text-muted); font-size: var(--fs-min); }
+
+/* 手机上是底部卡：贴底、左右铺满、上圆角（antd 6 面板叫 .ant-modal-container，5 叫 -content，两个都认） */
+@media (max-width: 767px) {
+  .m-note-sheet.ant-modal { position: fixed; top: auto; bottom: 0; left: 0; right: 0; margin: 0; max-width: 100%; padding-bottom: 0; transform-origin: 50% 100%; }
+  .m-note-sheet :is(.ant-modal-container, .ant-modal-content) { border-radius: var(--r-pop) var(--r-pop) 0 0; padding-bottom: calc(var(--s4) + env(safe-area-inset-bottom)); }
+}
