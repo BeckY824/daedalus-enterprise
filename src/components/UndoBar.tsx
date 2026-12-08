@@ -1,6 +1,6 @@
 "use client";
 /**
- * 底部撤销条（原型 g.undo / g.confirm2「改后」）。**全站同一时刻只有一条**。
+ * 顶部撤销条（原型 g.undo / g.confirm2「改后」；12-08 用户：反馈应在上方更醒目，由底部挪到顶部居中，方案 C 白条 + 语义圆点）。**全站同一时刻只有一条**。
  *
  * 用法：一件事做完（或先在界面上收起、等到点再真做），调一下
  *   showUndo({ 话: "已退回「华东展具」", 撤销: () => 撤回退回(id) })                 // 已经做了，撤销 = 反着做一遍
@@ -36,7 +36,7 @@ export type 撤销参数 = {
   撤销: () => 做的结果 | Promise<做的结果>;
   /** 给了 = 到点才真做（撤销了就不做）；不给 = 事情已经做完，倒计时只是撤销的窗口 */
   到点?: () => 做的结果 | Promise<做的结果>;
-  /** 倒计时，毫秒。默认 5000（原型 g.undo）；退回公海这类后果重的给 6000 */
+  /** 倒计时，毫秒。默认 8000（带撤销的不短于 8 秒）；后果重的给更长 */
   毫秒?: number;
   /** 话里有要读完的钟点（领取后「请在 X 前记录…」）：条里折行不截断（窄屏 390 也看得全整句），不用红色 */
   折行?: boolean;
@@ -51,10 +51,11 @@ export type 撤销参数 = {
 type 态 = "数" | "撤着" | "撤了" | "半" | "挡了" | "没成";
 type 条 = { id: number; 话: string; 态: 态; 毫秒: number; 停: boolean; 出: boolean; 另?: string; 折?: boolean };
 
-const 默认毫秒 = 5000;
+/** 带撤销的至少停 8 秒（12-08）：读得完、够得着；鼠标停在条上还会再停 */
+const 默认毫秒 = 8000;
 /** 「已撤销」留多久；「撤销不了 / 没做成」留多久——要读原因，长一点 */
-const 撤了留 = 1600;
-const 出错留 = 5000;
+const 撤了留 = 2500;
+const 出错留 = 10000;
 /** 收起动画（--t-fast）放完会自己拿掉；这是动画没放时的兜底，比任何一档时长都长 */
 const 收起兜底 = 600;
 
@@ -304,13 +305,7 @@ function UndoBarView() {
       onBlur={(e) => !e.currentTarget.contains(e.relatedTarget as Node | null) && 走表(条.id)}
       onAnimationEnd={(e) => 条.出 && e.target === e.currentTarget && 拿掉(条.id)}
     >
-      <span className="undo-ic" aria-hidden>
-        {错 ? (
-          <svg width="14" height="14" viewBox="0 0 14 14"><path d="M7 3.5v4.2M7 10.2v.1" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" /></svg>
-        ) : (
-          <svg width="14" height="14" viewBox="0 0 14 14"><path d="M3 7.4l2.6 2.5L11 4.4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
-        )}
-      </span>
+      <span className="undo-ic" aria-hidden />
       <span className="undo-t" title={条.话}>{条.话}</span>
       {(条.态 === "数" || 条.态 === "撤着") && (
         <>

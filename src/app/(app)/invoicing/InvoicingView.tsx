@@ -50,7 +50,7 @@ export default function InvoicingView({ 行, 总数, 页, 每页, 能勾, 条件
     set忙(r.id);
     try {
       const res = await 勾开票列表(r.id, !r.已开票);
-      if (!res.ok) { message.error(res.error); return; }
+      if (!res.ok) { message.error({ content: res.error, duration: 10 }); return; }
       router.refresh();
     } finally { set忙(null); }
   };

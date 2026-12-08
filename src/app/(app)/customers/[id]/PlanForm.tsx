@@ -164,7 +164,7 @@ export default function PlanForm({
       set近况(null);
       onSaved(res.id);
       if (!挑人 || !名 || record) return;
-      // 列表页上建的：人留在原地，底部撤销条给一条去他记录页的路；撤销 = 删掉刚排的这条（新建才有，改的不走这里）
+      // 列表页上建的：人留在原地，顶部撤销条给一条去他记录页的路；撤销 = 删掉刚排的这条（新建才有，改的不走这里）
       showUndo({
         话: `已给${名}排上「${String(v.subject).trim()}」`,
         撤销: () => deletePlan(res.id),

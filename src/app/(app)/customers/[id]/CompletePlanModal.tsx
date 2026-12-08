@@ -93,7 +93,7 @@ export function 提示记完了(
   r: 记完了,
   撤销完了: () => void,
 ) {
-  // 底部撤销条（原型 g.undo），不弹顶部提示；撤销没成由撤销条自己写「撤销不了：原因」
+  // 顶部撤销条（原型 g.undo），不弹顶部提示；撤销没成由撤销条自己写「撤销不了：原因」
   showUndo({
     话: r.next ? `已记一笔，「${plan.subject}」完成；下次 ${dayjs(r.next).format("M 月 D 日")}` : `已记一笔，「${plan.subject}」完成`,
     毫秒: 6000,

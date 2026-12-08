@@ -172,8 +172,8 @@ it("跨页全选：没有跨页（总数 = 本页）不出条；服务端拒（�
   } finally { await 拒.page.close(); }
 });
 
-it("转让后撤销条时长：99 位 6 秒、100 位 10 秒", async () => {
-  for (const [位数, 毫秒] of [[99, 6000], [100, 10000]] as const) {
+it("转让后撤销条时长：99 位 8 秒、100 位 10 秒", async () => {
+  for (const [位数, 毫秒] of [[99, 8000], [100, 10000]] as const) {
     const ids = Array.from({ length: 位数 }, (_, i) => "x" + i);
     const { page, errors } = await 开(1280, { 总: 60, 词: "甲" }, { __全回: { ok: true, ids, 只读: 0 } });
     try {

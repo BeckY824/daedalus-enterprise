@@ -554,10 +554,10 @@ export default function RecordView({
     }
     router.refresh();
     if (!完成) return;
-    // 勾完成一步做完（P-界面-40）：底部撤销条，撤销 = 改回未完成
+    // 勾完成一步做完（P-界面-40）：顶部撤销条，撤销 = 改回未完成
     showUndo({
       话: `「${t.title}」已完成`,
-      毫秒: 留秒 * 1000,
+      毫秒: Math.max(留秒 * 1000, 8000),
       撤销: async () => {
         const u = await toggleTask(t.id, false).catch(() => ({ ok: false as const, error: "没改回来，再试一次" }));
         if (u.ok) {
@@ -642,10 +642,10 @@ export default function RecordView({
     const 话 = 顺带 ?? `「${p.subject}」已完成`;
     set刚完成(p.id);
     说计划({ 话 });
-    // 撤销走底部撤销条（撤销 = 改回未完成）；「排下一次」先用「下次跟进」那块里的文字链接（UndoBar 第二个动作合并后再换）
+    // 撤销走顶部撤销条（撤销 = 改回未完成）；「排下一次」先用「下次跟进」那块里的文字链接（UndoBar 第二个动作合并后再换）
     showUndo({
       话,
-      毫秒: 6000,
+      毫秒: 8000,
       撤销: async () => {
         const result = await completePlan(p.id, false).catch(() => ({ ok: false as const, error: "计划恢复失败，请稍后重试" }));
         if (result.ok) { set计划话(null); set刚完成(null); }
@@ -673,10 +673,10 @@ export default function RecordView({
     if (!res.ok) return void 说就地(res.error, true);
     if (!res.updated) return void 说就地(动作 === "放进" ? "已经在公海里了" : "已经被别人领走了");
     const 原 = 动作 === "领取" ? (res.原负责人 ?? []) : [{ id: customer.id, 值: "" }];
-    // 成了走底部撤销条（PR5a showUndo）：撤销 = 反着做一遍；撤不了原因写在条上
+    // 成了走顶部撤销条（PR5a showUndo）：撤销 = 反着做一遍；撤不了原因写在条上
     showUndo({
       话: 动作 === "放进" ? "已放回公海，谁都能领" : `${res.沟通限时 ? `${res.沟通限时}；` : ""}已领取，负责人改成你${带走说法(res.带走)}`,
-      毫秒: 动作 === "领取" && res.沟通限时 ? 8000 : 6000,
+      毫秒: 8000,
       ...(动作 === "领取" && res.沟通限时 ? { 折行: true } : {}),
       撤销: async () => {
         const r = await 撤销公海(动作, 原, res.ok ? res.带过来 : undefined, undefined, res.ok ? res.公海项目 : undefined);
@@ -803,7 +803,7 @@ export default function RecordView({
 
   /**
    * 企业版「客户退回公海」（dt.pool，P-界面-40 后果框 + P-界面-42 原因）：一个框写清后果、原因点选（其他原地写、必填）；
-   * 没成原因写在框里不关框。成了回列表（原负责人放进去后自己就看不到这位了，11-03），底部撤销条跟着到列表、6 秒内可撤
+   * 没成原因写在框里不关框。成了回列表（原负责人放进去后自己就看不到这位了，11-03），顶部撤销条跟着到列表、6 秒内可撤
    */
   async function 企业退回公海() {
     let 选项: string[] = [];
@@ -835,7 +835,7 @@ export default function RecordView({
     }
     showUndo({
       话: `已把「${叫这位}」退回公海`,
-      毫秒: 6000,
+      毫秒: 8000,
       撤销: async () => {
         const u = await 撤销公海("放进", [{ id: customer.id, 值: "" }], r.带过来, undefined, r.公海项目);
         router.refresh();
@@ -847,7 +847,7 @@ export default function RecordView({
 
   /**
    * 「客户转让」（dt.transfer）：选人、一起转走的项目、原因在同一个框里（TransferBox），assignSalesOwner（权限、虚线只读、交接要确认都在服务端挡）。
-   * 回 ok:false = 框里写原因不关框；申请移交回一句话、框里原地说；直接转的给底部撤销条
+   * 回 ok:false = 框里写原因不关框；申请移交回一句话、框里原地说；直接转的给顶部撤销条
    */
   async function 发转让(o: { value: string; label: string }, 原因: string | null, 方向?: "内贸" | "外贸", 逐项?: { 说明?: string; 随转?: string[] }): Promise<转让结果> {
     const res = await assignSalesOwner([customer.id], o.value, 原因, 方向, 逐项);
@@ -859,7 +859,7 @@ export default function RecordView({
       return { ok: false, error: res.交接已在路上 ? `这位${b.customer}已在移交中（等对方确认），没再发起` : res.没转 ? `这位${b.customer}刚被别人改了负责人，没转` : res.missing ? `这位${b.customer}已不存在（可能已删除）` : `没有发起新的交接：已归 ${o.label}` };
     }
     if (!res.updated) return { ok: false, error: res.带走?.没转成 || res.没转 ? `这位${b.customer}刚被别人改了负责人，没转` : res.missing ? `这位${b.customer}已不存在（可能已删除）` : `本来就归 ${o.label}` };
-    // 直接转（实线上级、条线总管理、系统管理员，P-转-16）：底部撤销条，撤销 = 改回原负责人；撤不了原因写在条上
+    // 直接转（实线上级、条线总管理、系统管理员，P-转-16）：顶部撤销条，撤销 = 改回原负责人；撤不了原因写在条上
     showUndo({
       话: `已转给 ${o.label}${带走说法(res.带走)}`,
       撤销: async () => {
@@ -2014,12 +2014,12 @@ export default function RecordView({
           void window.desktopReminders?.刷新();
           // 记下的这笔不算有效沟通之类的那句（框里说过一次，框收得快）：页头下面就地再说一遍
           if (r.提示) 说就地(r.提示);
-          // 记一笔并完成：「下次跟进」那块就地说一句，底部撤销条可撤（撤销 = 删掉刚记的那笔和刚排的下一条、计划回到待办）
+          // 记一笔并完成：「下次跟进」那块就地说一句，顶部撤销条可撤（撤销 = 删掉刚记的那笔和刚排的下一条、计划回到待办）
           const 话 = r.next ? `已记一笔，「${p.subject}」完成；下次 ${dayjs(r.next).format("M 月 D 日")}` : `已记一笔，「${p.subject}」完成`;
           if (!r.next) { set刚完成(p.id); 说计划({ 话 }); }
           showUndo({
             话,
-            毫秒: 6000,
+            毫秒: 8000,
             撤销: async () => {
               const u = await 撤销记一笔({ customerId: p.customerId, 跟进id: r.跟进id, 计划id: p.id, 下次计划id: r.下次计划id })
                 .catch((出错) => ({ ok: false as const, error: 动作出错话(出错, "没撤销成，请稍后重试") }));

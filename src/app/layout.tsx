@@ -40,7 +40,8 @@ export default function RootLayout({
           <AntdConfig>
             {/* 动效的两条全局约定（减弱动态时 motion 不动、默认过渡用全站那条曲线）挂在 MotionTheme 里——见 components/MotionTheme.tsx */}
             <MotionTheme>
-              <AntdApp>{children}</AntdApp>
+              {/* 操作反馈（message）统一顶部居中、同一时刻一条、停 4 秒（错误调用处自己给更长）；位置变量 --fb-top 见 globals.css 撤销条一节 */}
+              <AntdApp message={{ top: "var(--fb-top)", duration: 4, maxCount: 1 }}>{children}</AntdApp>
             </MotionTheme>
           </AntdConfig>
         </AntdRegistry>
