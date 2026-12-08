@@ -828,7 +828,7 @@ export default function AppShell({ user, workspace, 收藏 = [], 项目收藏 = 
                 <>
                   {底栏图标[t.key]}
                   <span>{t.label}</span>
-                  {t.角标 ? <b className="m-bottom-badge" aria-hidden="true">{t.角标 > 99 ? "99+" : t.角标}</b> : null}
+                  {t.角标 ? <b className={要跟到了 && 要跟到了.逾期 > 0 ? "m-bottom-badge m-bottom-badge-late" : "m-bottom-badge"} aria-hidden="true">{t.角标 > 99 ? "99+" : t.角标}</b> : null}
                 </>
               );
               const 类 = t.选中 ? "m-bottom-tab on" : "m-bottom-tab";

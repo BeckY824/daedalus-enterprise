@@ -138,14 +138,18 @@ describe("手机底部导航", () => {
       await page.getByRole("navigation", { name: "底部导航" }).waitFor();
       return page;
     };
+    let 危色 = "";
     const a = await 带({ 逾期: 1, 今天: 2 });
     try {
       const 待办 = a.getByRole("navigation", { name: "底部导航" }).getByRole("link", { name: /待办/ });
       expect(await 待办.locator(".m-bottom-badge").innerText()).toBe("3");
       expect(await a.getByRole("navigation", { name: "底部导航" }).getByRole("link", { name: "待办，要跟 3 条（逾期 1）" }).count()).toBe(1);
       expect(await 待办.locator(".m-bottom-badge").getAttribute("aria-hidden")).toBe("true");
+      危色 = await 待办.locator(".m-bottom-badge").evaluate((e) => getComputedStyle(e).backgroundColor);
       expect(await a.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     } finally { await a.context().close(); }
+    const 淡 = await 带({ 逾期: 0, 今天: 2 });
+    try { expect(await 淡.locator(".m-bottom-badge").evaluate((e) => getComputedStyle(e).backgroundColor)).not.toBe(危色); } finally { await 淡.context().close(); }
     const z = await 带({ 逾期: 0, 今天: 0 });
     try { expect(await z.locator(".m-bottom-badge").count()).toBe(0); } finally { await z.context().close(); }
   }, 40_000);
