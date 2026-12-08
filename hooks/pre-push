@@ -43,11 +43,12 @@ FULL=${PREPUSH_FULL:-}
 # 别继承环境变量里的同名值
 BASE=
 ZERO="0000000000000000000000000000000000000000"
+INFILE=$(mktemp)
 CHANGED=$(mktemp)
 TESTS=$(mktemp)
 LOG=$(mktemp)
 RANGES=$(mktemp)
-trap 'rm -f "$CHANGED" "$TESTS" "$LOG" "$RANGES"' EXIT
+trap 'rm -f "$INFILE" "$CHANGED" "$TESTS" "$LOG" "$RANGES"' EXIT
 
 # 每步只打一行结论；失败才把最后 40 行吐出来（10-24：推送输出要短）
 step() {
@@ -63,7 +64,25 @@ step() {
   fi
 }
 
-# git 从标准输入给：<本地 ref> <本地 sha> <远端 ref> <远端 sha>，一次推几个就几行
+# git 从标准输入给：<本地 ref> <本地 sha> <远端 ref> <远端 sha>，一次推几个就几行。先整份读进文件，下面分流和原循环都读它
+cat > "$INFILE"
+
+# 12-08：测试专用引用 refs/mini/<sha8>（推去给 mini 机拉着跑全套，不是分支、不触发 CI）：
+# 每一行的远端 ref 都是 refs/mini/ 开头（含删除）才算；本机只跑类型检查 + 静态守门整档就收工，全套交 mini。混有别的引用就走下面原逻辑
+if [ -s "$INFILE" ] && ! awk '$3 !~ /^refs\/mini\// { bad=1 } END { exit bad ? 0 : 1 }' "$INFILE"; then
+  if ! awk '$2 !~ /^0+$/ { found=1 } END { exit found ? 0 : 1 }' "$INFILE"; then
+    exit 0   # 只是删测试引用
+  fi
+  echo "▶ 预推送：测试引用 refs/mini/*，只跑快检，全套交 mini"
+  step 类型检查 npx tsc --noEmit
+  for t in $STATIC_GUARDS; do
+    [ -f "$t" ] || { echo "  ✗ 静态守门清单里的 $t 不存在（改名或删了？改 hooks/static-guards.txt）"; exit 1; }
+  done
+  step "静态守门（$(printf '%s\n' $STATIC_GUARDS | wc -l | tr -d ' ') 个）" sh -c 'printf "%s\n" "$1" | grep . | tr "\n" "\0" | xargs -0 npx vitest run --maxWorkers=1 --reporter=dot' _ "$STATIC_GUARDS"
+  echo "✅ 预推送快检通过（refs/mini/*，全套交 mini）"
+  exit 0
+fi
+
 ANY_REF=
 ONLY_DELETE=
 while read -r local_ref local_sha remote_ref remote_sha; do
@@ -86,7 +105,7 @@ while read -r local_ref local_sha remote_ref remote_sha; do
     [ -n "$BASE" ] && git -c core.quotePath=false diff --name-only --diff-filter=d "$BASE" "$local_sha" >> "$CHANGED"
     [ -n "$BASE" ] && printf '%s %s\n' "$BASE" "$local_sha" >> "$RANGES"
   fi
-done
+done < "$INFILE"
 if [ -z "$ANY_REF" ]; then
   # 这次只删分支：没有代码要查
   [ -n "$ONLY_DELETE" ] && exit 0
