@@ -14,6 +14,7 @@ import { 生效组织规则 } from "@/lib/project/org-rules-store";
 import { 挪动清单of, 挪动潜客培育, 挪动理由, type 挪动清单 } from "@/lib/project/nurture-hide-move";
 import { 看全部 } from "@/lib/team-scope";
 import { 不在了 } from "@/lib/not-there";
+import { 分段查 } from "@/lib/sql-chunk";
 
 const 不给 = { ok: false as const, error: "只有总管理能处理隐藏潜客培育" };
 
@@ -24,7 +25,7 @@ export async function 读挪动清单(): Promise<{ ok: true; 清单: 挪动清�
     if (!org || !能改后台设置(me, org)) return 不给;
     const [清单, 规则] = await Promise.all([看全部(() => 挪动清单of(prisma)), 生效组织规则()]);
     // 负责人 id 换成姓名给界面显示（只取清单里出现的人）
-    const 人们 = await prisma.user.findMany({ where: { id: { in: [...new Set(清单.项目们.map((p) => p.负责人).filter(Boolean))].slice(0, 500) } }, select: { id: true, name: true } });
+    const 人们 = await 分段查([...new Set(清单.项目们.map((p) => p.负责人).filter(Boolean))], (段) => prisma.user.findMany({ where: { id: { in: 段 } }, select: { id: true, name: true } }));
     return { ok: true, 清单, 开着: 规则.阶段.隐藏潜客培育 === true, 姓名们: Object.fromEntries(人们.map((u) => [u.id, u.name])) };
   } catch (e) {
     return 不在了(e);
