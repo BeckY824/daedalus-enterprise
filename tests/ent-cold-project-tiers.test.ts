@@ -17,7 +17,9 @@ import { beijingDay } from "@/lib/business-clock";
 import { 默认组织规则, 默认三态规则 } from "@/lib/project/org-rules";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 驻场暂缓键 } from "@/lib/enterprise/tri-state-onsite";
-import { 注入授权读取, 注入开关读取, 新功能开着, 能力表 } from "@/lib/capability";
+import { 注入授权读取, 注入开关读取, 新功能开着 } from "@/lib/capability";
+import { 冷项目新节奏key } from "@/lib/enterprise/cold-rhythm";
+import { 能力表 } from "@/lib/capability-data";
 import { 新节奏档, 再提天, 停滞再提间隔 } from "@/lib/enterprise/cold-rhythm";
 import { 冷档 } from "@/lib/enterprise/cold-project-choice";
 import { 生效组织规则 } from "@/lib/project/org-rules-store";
@@ -45,7 +47,7 @@ const 授权 = (试验田: boolean, 启用功能: string[] = []) => 注入授权
   授权: { 版本: 1, 客户: "测试", 席位: null, 到期: null, 点数月额: null, 点数只记账: true, 启用功能, 试验田, 签发时间: new Date().toISOString() },
 }));
 /** 开：试验田授权 + cold-rhythm 显式 true；关：不注入（现状模式） */
-const 开 = (值: boolean | undefined = true) => { 还原.push(授权(true)); 还原.push(注入开关读取((k) => (k === 能力表.冷项目新节奏 ? 值 : undefined))); };
+const 开 = (值: boolean | undefined = true) => { 还原.push(授权(true)); 还原.push(注入开关读取((k) => (k === 冷项目新节奏key ? 值 : undefined))); };
 const 档 = 新节奏档;
 const 负 = (n: number, 数 = 1) => `「客户甲」有 ${数} 个冷项目超过 ${档.标冷} 天没动静，记一条沟通或推进节点即可${n >= 档.推总管理 ? "（项目停滞）" : "（项目即将停滞）"}`;
 const 上 = (n: number) => `「客户甲」有 1 个冷项目超过 ${档.抄上级} 天没动静（${n >= 档.推总管理 ? "项目停滞" : "项目即将停滞"}，抄送你），负责人 乙`;
@@ -186,12 +188,22 @@ describe("冷项目新节奏分档提醒（开关关 / 授权不含）", () => {
     for (const u of [人.乙, 人.甲, 人.总内]) expect(await 冷行(u, 档.标冷)).toEqual([]);
   });
 
+  it("key 不在能力表：现状模式（无授权文件）下开关写 true 能打开，没设 / false 仍关", () => {
+    while (还原.length) 还原.pop()!();
+    还原.push(注入授权读取(() => ({ 状态: "缺失", 原因: "无" })));
+    expect(Object.values(能力表)).not.toContain(冷项目新节奏key);
+    还原.push(注入开关读取((k) => (k === 冷项目新节奏key ? true : undefined)));
+    expect(新功能开着(冷项目新节奏key)).toBe(true);
+    还原.push(注入开关读取((k) => (k === 冷项目新节奏key ? false : undefined)));
+    expect(新功能开着(冷项目新节奏key)).toBe(false);
+  });
+
   it("按授权模式授权含 * 且开关未设值：关（不再默认开）", () => {
     while (还原.length) 还原.pop()!();
     还原.push(授权(false, ["*"]));
     还原.push(注入开关读取(() => undefined));
-    expect(新功能开着(能力表.冷项目新节奏)).toBe(false);
+    expect(新功能开着(冷项目新节奏key)).toBe(false);
     还原.push(注入开关读取(() => true));
-    expect(新功能开着(能力表.冷项目新节奏)).toBe(true);
+    expect(新功能开着(冷项目新节奏key)).toBe(true);
   });
 });

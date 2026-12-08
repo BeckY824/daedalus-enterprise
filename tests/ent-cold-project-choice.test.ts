@@ -23,7 +23,8 @@ import { 以谁的身份 } from "@/lib/enterprise/visibility";
 import { 可选项 } from "@/lib/enterprise/dict";
 import { 撤销放回说明 } from "@/lib/enterprise/release-cap";
 import { 读三选一卡, 冷项目继续跟, 三选一审计前缀, 读三选一结果 } from "@/lib/enterprise/cold-project-choice";
-import { 注入授权读取, 注入开关读取, 能力表 } from "@/lib/capability";
+import { 注入授权读取, 注入开关读取 } from "@/lib/capability";
+import { 冷项目新节奏key } from "@/lib/enterprise/cold-rhythm";
 import { 新节奏档 as 档 } from "@/lib/enterprise/cold-rhythm";
 import { 三选一天, 总管理天, 顺延天数, 冷档 } from "@/lib/enterprise/cold-project-choice";
 import { 生效组织规则 } from "@/lib/project/org-rules-store";
@@ -38,7 +39,7 @@ const 授权 = (试验田: boolean, 启用功能: string[] = []) => 注入授权
   状态: "有效",
   授权: { 版本: 1, 客户: "测试", 席位: null, 到期: null, 点数月额: null, 点数只记账: true, 启用功能, 试验田, 签发时间: new Date().toISOString() },
 }));
-const 开 = (值 = true) => { 还原.push(授权(true)); 还原.push(注入开关读取((k) => (k === 能力表.冷项目新节奏 ? 值 : undefined))); };
+const 开 = (值 = true) => { 还原.push(授权(true)); 还原.push(注入开关读取((k) => (k === 冷项目新节奏key ? 值 : undefined))); };
 const 人 = {} as Record<"乙" | "甲" | "总内" | "系", string>;
 let 客户: string, 项目: string;
 const 当 = (k: keyof typeof 人) => { mocks.user = { ...mocks.user, id: 人[k], name: k }; };

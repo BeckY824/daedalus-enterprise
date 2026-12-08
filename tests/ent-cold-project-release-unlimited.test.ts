@@ -27,7 +27,8 @@ import { 持有数 } from "@/lib/project/db";
 import { 待审批的项目ids, 待我批的放回 } from "@/lib/enterprise/release-cap";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { beijingDay } from "@/lib/business-clock";
-import { 注入授权读取, 注入开关读取, 能力表 } from "@/lib/capability";
+import { 注入授权读取, 注入开关读取 } from "@/lib/capability";
+import { 冷项目新节奏key } from "@/lib/enterprise/cold-rhythm";
 import { 新节奏档 } from "@/lib/enterprise/cold-rhythm";
 import { 读冷项目 } from "@/lib/enterprise/tri-state-detail";
 import { 计时起算日, 差天 } from "@/lib/enterprise/tri-state";
@@ -91,7 +92,7 @@ const 还原: (() => void)[] = [];
 const 三态开 = async () => { await setSetting("orgRules", { ...默认组织规则, 三态: { ...默认三态规则, 开: true } }); invalidateSettingsCache(); };
 const 开 = (值: boolean) => {
   还原.push(注入授权读取(() => ({ 状态: "有效", 授权: { 版本: 1, 客户: "测试", 席位: null, 到期: null, 点数月额: null, 点数只记账: true, 启用功能: [], 试验田: true, 签发时间: new Date().toISOString() } })));
-  还原.push(注入开关读取((k) => (k === 能力表.冷项目新节奏 ? 值 : undefined)));
+  还原.push(注入开关读取((k) => (k === 冷项目新节奏key ? 值 : undefined)));
 };
 afterEach(() => {
   while (还原.length) 还原.pop()!();
