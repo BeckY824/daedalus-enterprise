@@ -34,6 +34,7 @@ import { 读组织, type 组织 } from "./org";
 import { 找条线总管理, 找直属上级, 本人在职, 原负责人上级, 系统管理员们 } from "./tri-state-people";
 import { 在一轮里, 记或发, 列项, type 一轮, type 汇总种 } from "./digest-round";
 import { 企业版 } from "./switch";
+import { 冷档 } from "./cold-project-choice";
 import { 冷项目分档, 冷项目行文字, type 冷项目收件, type 冷项目行 } from "./cold-project-remind";
 import { getBusiness } from "@/lib/business";
 
@@ -199,7 +200,7 @@ async function 发三态提醒(规则: Awaited<ReturnType<typeof 生效组织规
     : 水位日 && 水位日 < 今天 ? new Date(`${水位日}T${String(三态提醒时刻.时).padStart(2, "0")}:${String(三态提醒时刻.分).padStart(2, "0")}:00+08:00`)
     : new Date(现在.getTime() - 86_400_000);
   const 冷 = await 冷项目分档(org, 规则, 现在, 上一遍);
-  const 冷天数 = 规则.三态.冷项目 ?? 默认三态规则.冷项目;
+  const 冷天数 = 冷档(规则); // 新节奏开 = 21 / 42 / 43，关 = 组织规则
   for (const u of 冷.keys()) if (!给.has(u)) 给.set(u, []);
   const key = `tri-daily:${今天}`;
   const 名 = 给.size ? await 人名([...new Set([...给.values()].flat().map((x) => x.负责人)), ...[...冷.values()].flatMap((c) => [...c.上级, ...c.总管, ...c.代管, ...c.结果].map((x) => x.负责人))]) : new Map<string, string>();
