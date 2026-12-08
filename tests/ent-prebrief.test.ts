@@ -16,7 +16,7 @@ const 临时 = vi.hoisted(() => {
   if (fs.existsSync(path.resolve(__dirname, "../prisma/test.db-wal"))) fs.copyFileSync(path.resolve(__dirname, "../prisma/test.db-wal"), path.join(dir, "A.db-wal"));
   return { dir };
 });
-const 授权桩 = vi.hoisted(() => ({ 状态: undefined as unknown }));
+const 授权桩 = vi.hoisted(() => ({ 状态: undefined as unknown, 能力跟读: false }));
 const 剧本 = vi.hoisted(() => ({
   提示词们: [] as string[],
   选项们: [] as ({ feature?: string; timeoutMs?: number } | undefined)[],
@@ -60,6 +60,7 @@ import { 入账, 余额, 对账 } from "@/lib/enterprise/credit";
 import { 清授权缓存 } from "@/lib/enterprise/credit-meter";
 import { 生成战前速览, 校验速览, 抹联系方式 } from "@/lib/agent/prebrief";
 import type { 授权, 授权状态 } from "@/lib/license";
+import { 注入授权读取 } from "@/lib/capability";
 
 const 甲 = "pb_xs_a";
 const 乙 = "pb_xs_b";
@@ -73,6 +74,10 @@ const 计量态 = (): 授权状态 => ({ 状态: "有效", 授权: 基() });
 const 非计量态 = (): 授权状态 => ({ 状态: "缺失", 原因: "x" });
 const 好回 = () => ({ 一句话现状: "项目在商机阶段，等对方确认方案", 上次聊到: "上次聊了报价，我方答应周五前发方案", 对方关注点: ["价格", "交期"], 这次建议问: ["方案收到没有", "预算何时批"], 风险提醒: ["已 10 天没联系"], 依据记录ids: [1, 2, 99] });
 
+// 能力("prebrief") 的授权来源：默认全开（lib 层用例不测入口授权门）；入口授权门那条置 能力跟读，跟着 授权桩 走
+const 还原能力授权 = 注入授权读取(() =>
+  授权桩.能力跟读 ? ((授权桩.状态 as 授权状态 | undefined) ?? { 状态: "缺失", 原因: "x" }) : { 状态: "有效", 授权: { 版本: 1, 客户: "测试", 席位: null, 到期: null, 点数月额: null, 点数只记账: true, 启用功能: ["*"], 签发时间: "2000-12-01T00:00:00Z" } },
+);
 beforeAll(async () => {
   process.env.CRM_ENTERPRISE = "1";
   delete process.env.DESKTOP_LOCAL;
@@ -98,6 +103,7 @@ beforeAll(async () => {
   忘掉企业版范围();
 });
 afterAll(async () => {
+  还原能力授权();
   delete process.env.CRM_ENTERPRISE;
   忘掉企业版范围();
   await raw.$disconnect();
@@ -107,6 +113,7 @@ afterEach(async () => {
   剧本.提示词们.length = 0; 剧本.选项们.length = 0; 剧本.回 = undefined; 剧本.抛 = null; 剧本.token = 0; 剧本.延迟毫秒 = 0;
   清授权缓存();
   授权桩.状态 = undefined;
+  授权桩.能力跟读 = false;
   const r = await 对账();
   expect(r, JSON.stringify(r)).toMatchObject({ 成立: true });
 });
@@ -212,6 +219,7 @@ describe("战前速览", () => {
 
   it("入口 generatePrebrief 的授权门：没有授权文件 / 功能不含 prebrief 一律拒，不调模型、账本 0 行；含 prebrief 或 * 才放行", async () => {
     const { generatePrebrief } = await import("@/app/(app)/agent/prebrief-actions");
+    授权桩.能力跟读 = true;
     const 冻前 = await raw.entCreditHold.count();
     const 结前 = await raw.entCreditSettle.count();
     剧本.回 = 好回();
@@ -346,7 +354,6 @@ describe("战前速览", () => {
   });
 
   it("公海原负责人回避名单超上限（>100 走 null 关联条件另一条路）：原负责人按项目、按客户进入都被拒；转手再退只避最后一任，总管理豁免", async () => {
-    const { 现在的公海回避 } = await import("@/lib/team-scope");
     const 占位 = "pb_pool_holder";
     const 总管 = "pb_dir";
     await raw.user.createMany({
@@ -363,7 +370,8 @@ describe("战前速览", () => {
     const 现在 = new Date(固定基准 + 2 * 86400e3);
     const 更晚 = new Date(固定基准 + 2 * 86400e3 + 3600e3);
     await raw.customer.createMany({
-      data: [...批客ids, 转手客].map((id, i) => ({ id, name: `公海批量客户${i}`, phone: "", salesOwnerId: 占位 })),
+      // 回避只认「最近一次放进公海的人」那一列（poolPrevOwnerId）：批量客户都是甲放的，转手客最后是乙放的
+      data: [...批客ids, 转手客].map((id, i) => ({ id, name: `公海批量客户${i}`, phone: "", salesOwnerId: 占位, poolPrevOwnerId: id === 转手客 ? 乙 : 甲 })),
     });
     await raw.customerPool.createMany({
       data: [...批客ids, 转手客].map((customerId) => ({ customerId, reason: "退回" })),
@@ -383,6 +391,7 @@ describe("战前速览", () => {
         ownerId: "",
         creatorId: 甲,
         pooledAt: 现在,
+        poolPrevOwnerId: id === 转手项 ? 乙 : 甲,
       })),
     });
     await raw.projectNodeLog.createMany({
@@ -403,10 +412,7 @@ describe("战前速览", () => {
     忘掉企业版范围();
 
     try {
-      // 确认已进入「超 回避名单上限(100) → 客户:null, 项目:null」的关联条件分支
-      const 避 = await 以谁的身份(甲, () => 现在的公海回避(raw));
-      expect(避).toMatchObject({ 客户: null, 项目: null });
-
+      // 105 个客户 / 项目都是甲放回的，超过回避名单上限：下面只断言超上限时的结果（该拒的拒、该放的放），不看内部用哪种条件
       剧本.回 = 好回();
       // 原负责人甲：按项目、按客户进入都被拒，不调模型
       expect(await 生成战前速览({ projectId: 批项ids[0] }, 甲, { 授权状态: 非计量态() })).toEqual({ ok: false, error: expect.stringContaining("没有权限") });

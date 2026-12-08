@@ -9,6 +9,7 @@ import { 入账, 余额, 对账 } from "@/lib/enterprise/credit";
 import { 清授权缓存 } from "@/lib/enterprise/credit-meter";
 import { 当前计量 } from "@/lib/enterprise/credit-meter-ctx";
 import type { 授权, 授权状态 } from "@/lib/license";
+import { 注入授权读取 } from "@/lib/capability";
 
 const mocks = vi.hoisted(() => ({
   回: null as unknown, 抛: false, 提示们: [] as string[], 授权: { 状态: "缺失" } as unknown, 当前人: "",
@@ -37,8 +38,10 @@ const 邮箱 = "zhang.san@example.com";
 const 微信 = "wxid_abc12345";
 let 甲: string; let 乙: string; let 项目id: string; let 沟通id: string; let 节点日志id: string;
 
+let 还原能力授权: (() => void) | null = null;
 beforeEach(async () => {
   vi.stubEnv("CRM_ENTERPRISE", "1");
+  还原能力授权 = 注入授权读取(() => mocks.授权 as 授权状态); // 能力("review-card") 跟着同一份授权桩走
   await resetDb();
   清授权缓存();
   mocks.抛 = false; mocks.提示们 = []; mocks.授权 = { 状态: "缺失" };
@@ -56,6 +59,7 @@ beforeEach(async () => {
   mocks.回 = { 结论: "价格是主要阻力", 关键节点: ["12-01 进入明确需求"], 卡点: ["客户嫌价格高"], 下次可以怎么做: ["带案例对比报价"], 依据记录ids: ["F1", "N1", "Z99"] };
 });
 afterEach(async () => {
+  还原能力授权?.();
   vi.unstubAllEnvs();
   const r = await 对账();
   expect(r, JSON.stringify(r)).toMatchObject({ 成立: true });

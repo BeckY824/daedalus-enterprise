@@ -179,7 +179,7 @@
       "src/lib/enterprise/contact-guard.ts": "52e6a08e99b38ccd",
       "src/lib/enterprise/copy-hint.ts": "77330e4f221a3c3c",
       "src/lib/enterprise/creator-market.ts": "a2c10d832d343ab6",
-      "src/lib/enterprise/credit-meter.ts": "2722d47acdbd8a14",
+      "src/lib/enterprise/credit-meter.ts": "efddd8dfd5a51dcb",
       "src/lib/enterprise/cust-auto-assign.ts": "3f6e687414b991d6",
       "src/lib/enterprise/customer-region.ts": "a2a708c9c11f0ef8",
       "src/lib/enterprise/customer-scope.ts": "9f1b8fb21df14493",

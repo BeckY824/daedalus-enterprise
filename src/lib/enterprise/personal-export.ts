@@ -8,12 +8,12 @@
 import { prisma } from "@/lib/prisma";
 import { 全角转半角 } from "@/lib/fullwidth";
 import { 逐个号码 } from "@/lib/enterprise/notice-mask";
-import { 企业版 } from "@/lib/enterprise/switch";
+import { 能力 } from "@/lib/capability";
 import { 个人资产白名单, 占位词 } from "@/lib/enterprise/personal-export-whitelist";
 
-/** 能力判断。合并 p2-capability 后改成 能力("personal-export")（新增类，c2 现状关） */
+/** 能力判断：能力("personal-export")（新增类：企业版 + 授权含它 + 开关没关；c2 没有授权文件 = 关） */
 export function 能导出个人资产(): boolean {
-  return 企业版();
+  return 能力("personal-export");
 }
 
 export const 隐去标记 = "【已隐去】";

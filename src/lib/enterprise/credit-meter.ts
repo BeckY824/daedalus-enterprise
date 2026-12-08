@@ -159,14 +159,14 @@ export function 清漏记统计() {
   漏记.次数 = 0;
   漏记.最近 = null;
 }
-async function 记漏记(入口: string, 类型: "冻结没成" | "结算没成" | "退回没成", 用户: string | null, e: unknown): Promise<void> {
+export async function 记漏记(入口: string, 类型: "冻结没成" | "结算没成" | "退回没成" | "事后记账余额不足", 用户: string | null, e: unknown, 附加: Record<string, unknown> = {}): Promise<void> {
   const 原因 = (e instanceof Error ? e.message : String(e)).slice(0, 200);
   漏记.次数 += 1;
   漏记.最近 = { 入口, 类型, 原因, 时刻: new Date().toISOString() };
   console.warn(`[计量] ${入口} ${类型}，漏记第 ${漏记.次数} 次：${原因}`);
   try {
     const { recordAudit } = await import("@/lib/audit");
-    await recordAudit({ user: { id: 用户 ?? "system", name: "AI 计量" }, action: "credit_leak", entity: "Ai", entityId: 入口, summary: `AI 计量${类型}，这次没记账（${入口}）`, detail: { 入口, 类型, 原因 } });
+    await recordAudit({ user: { id: 用户 ?? "system", name: "AI 计量" }, action: "credit_leak", entity: "Ai", entityId: 入口, summary: `AI 计量${类型}，这次没记账（${入口}）`, detail: { 入口, 类型, 原因, ...附加 } });
   } catch {
     /* 审计自己写不进也不能挡业务 */
   }

@@ -18,9 +18,9 @@
  */
 import type { Prisma } from "@/generated/prisma";
 import type { SessionUser } from "@/lib/auth";
-import { prisma } from "@/lib/prisma";
-import { 分片 } from "@/lib/sql-chunk";
-import { 看全部 } from "@/lib/team-scope";
+import { prisma, defaultClient } from "@/lib/prisma";
+import { 分片, 分段查 } from "@/lib/sql-chunk";
+import { 看全部, 仅创建人看得到的 } from "@/lib/team-scope";
 import { chatJSON } from "@/lib/llm";
 import { dayjs, 现在带周几 } from "@/lib/utils";
 import { formatTimeline } from "@/lib/ai-context";
@@ -33,12 +33,14 @@ import { 市场进不了详情的, 被遮项目们 } from "@/lib/enterprise/mark
 import { 公海文字打码, 在公海的客户们 } from "@/lib/enterprise/phone-mask";
 import { 名字是号码 } from "@/lib/enterprise/notice-mask";
 import { 全称或显名, 显名列 } from "@/lib/enterprise/customer-title";
-import { 企业版 } from "@/lib/enterprise/switch";
+import { 能力 } from "@/lib/capability";
 import { 本套位置, 字典of } from "@/lib/project/nodes";
 import { 后售项目们 } from "@/lib/project/after-sale";
 import { 显示节点名 } from "@/lib/project/stage-dict";
 import { 是历史分析, 是仅记录用 } from "@/lib/project/system-created";
-import { 原负责人回避, 回避豁免 } from "@/lib/project/pool-owner";
+import { 带已加入, 权限项目选 } from "@/lib/enterprise/permissions";
+import { 权限组织 } from "@/lib/enterprise/org";
+import { 原负责人回避, 回避豁免, 创建人只读看带豁免 } from "@/lib/project/pool-owner";
 import { 项目页去向 } from "@/app/(app)/projects/[id]/load";
 import { 计量回执, 计量调用, 取预估点数 } from "@/lib/enterprise/credit-meter";
 import type { 授权状态 } from "@/lib/license";
@@ -213,7 +215,9 @@ export async function 生成战前速览(input: 战前速览入参, userId: stri
 }
 
 async function 生成(客户id: string, 项目id: string, userId: string): Promise<战前速览回执> {
-  const 企业 = 企业版();
+  // 能力("prebrief") 含企业版：关着（含非企业版）一律拒，不往下走；过了这道，下面的企业版口径（权限、字典、公海）一律按企业版算
+  if (!能力("prebrief")) return { ok: false, error: "该功能暂未开放" };
+  const 企业 = true;
   const 我 = await 看全部(() =>
     prisma.user.findUnique({
       where: { id: userId },
@@ -229,11 +233,11 @@ async function 生成(客户id: string, 项目id: string, userId: string): Promi
         select: { id: true, name: true, customerId: true, ownerId: true, phase: true, node: true, result: true, contactId: true, nextStepAt: true, nextStepText: true, pooledAt: true, source: true, expectedDealAt: true, painPoints: true },
       })
     : null;
+  const 会话人: SessionUser = { id: 我.id, name: 我.name, email: 我.email, role: 我.role, title: 我.title, avatar: 我.avatar };
   if (项目id && !项目本体) return { ok: false, error: 拒话 };
   if (项目本体 && 客户id && 项目本体.customerId !== 客户id) return { ok: false, error: 拒话 };
   if (项目本体 && 企业) {
     // 与项目详情页（项目页去向 + 读项目详情）同口径：市场进不了详情（含转向列表高亮）、部门市场无市场角色、能看项目不过、公海原负责人回避一律拒
-    const 会话人: SessionUser = { id: 我.id, name: 我.name, email: 我.email, role: 我.role, title: 我.title, avatar: 我.avatar };
     const 去 = await 项目页去向(会话人, 项目本体.id);
     if (去.种 !== "客户页" && 去.种 !== "留") return { ok: false, error: 拒话 };
     if (项目本体.pooledAt && 原负责人回避()) {
@@ -241,10 +245,16 @@ async function 生成(客户id: string, 项目id: string, userId: string): Promi
       const 上一任 = 放?.fromOwnerId ?? (项目本体.ownerId || null);
       if (我.id === 上一任 && !(await 回避豁免(我))) return { ok: false, error: 拒话 };
     }
+    // 创建人只读（P-看-21，与复盘卡同口径）：项目分给销售后的创建人（市场）进不了项目详情；速览带联系人和沟通摘要，同样不给
+    const 权限行 = await prisma.project.findUnique({ where: { id: 项目本体.id }, select: 权限项目选 });
+    if (!权限行) return { ok: false, error: 拒话 };
+    if (await 创建人只读看带豁免(prisma, 会话人, 带已加入({ ...权限行, id: 项目本体.id }), await 权限组织())) return { ok: false, error: 拒话 };
   }
   const cid = 项目本体?.customerId ?? 客户id;
 
   const 可见跟进 = await 客户跟进可见条件(我, cid);
+  // 只因创建人身份看得到的客户（E-602，同 P-看-21）：别人记的沟通不给、名下项目不列（同客户页沟通汇总），只留本人记的
+  const 仅创建 = 企业 && (await 仅创建人看得到的(defaultClient, [cid])).size > 0;
   const 项目线 = 项目本体 ? [{ projectNode: null }, { projectNode: { projectId: 项目本体.id } }] : null;
   const customer = await prisma.customer.findUnique({
     where: { id: cid },
@@ -260,10 +270,10 @@ async function 生成(客户id: string, 项目id: string, userId: string): Promi
       tasks: { where: { done: false }, select: { title: true, dueAt: true, dueOn: true }, orderBy: { dueAt: { sort: "asc", nulls: "last" } }, take: 10 },
       plans: { where: { done: false }, select: { subject: true, plannedAt: true, plannedOn: true, method: true } },
       followUps: {
-        where: { AND: [...(可见跟进 ? [可见跟进] : []), ...(项目线 ? [{ OR: 项目线 } as Prisma.FollowUpWhereInput] : [])] },
+        where: { AND: [...(可见跟进 ? [可见跟进] : []), ...(仅创建 ? [{ ownerId: 我.id } as Prisma.FollowUpWhereInput] : []), ...(项目线 ? [{ OR: 项目线 } as Prisma.FollowUpWhereInput] : [])] },
         orderBy: { occurredAt: "desc" },
         take: 跟进条数,
-        select: { id: true, type: true, title: true, content: true, occurredAt: true, duration: true, owner: { select: { name: true } }, source: { select: { text: true } } },
+        select: { id: true, projectNode: { select: { projectId: true } }, type: true, title: true, content: true, occurredAt: true, duration: true, owner: { select: { name: true } }, source: { select: { text: true } } },
       },
     },
   });
@@ -274,6 +284,8 @@ async function 生成(客户id: string, 项目id: string, userId: string): Promi
 
   // 项目：按项目点进来给这一个；按客户点进来给最近动过的几个进行中的，先滤掉历史分析、仅记录用及市场进不了详情的项目
   let 展示项目: NonNullable<typeof 项目本体>[];
+  // 按客户进入时进不了详情的项目（市场挡 / 创建人只读）：这些项目上挂的沟通也不进速览（客户页沟通有些身份能看，速览同项目详情口径更严）
+  const 挡掉项目 = new Set<string>();
   if (项目本体) {
     展示项目 = [项目本体];
   } else {
@@ -283,12 +295,18 @@ async function 生成(客户id: string, 项目id: string, userId: string): Promi
       take: 项目候选上限,
       select: { id: true, name: true, customerId: true, ownerId: true, phase: true, node: true, result: true, contactId: true, nextStepAt: true, nextStepText: true, pooledAt: true, source: true, expectedDealAt: true, painPoints: true },
     });
-    const 初筛 = 候选.filter((p) => !是历史分析(p) && !是仅记录用(p));
+    const 初筛 = 仅创建 ? [] : 候选.filter((p) => !是历史分析(p) && !是仅记录用(p));
     const ids = 初筛.map((p) => p.id);
     const 市场挡 = 企业 && ids.length
       ? new Set([...(await 市场进不了详情的(userId, ids)), ...(await 被遮项目们(我, ids))])
       : new Set<string>();
-    展示项目 = 初筛.filter((p) => !市场挡.has(p.id)).slice(0, 项目最多);
+    for (const id of 市场挡) 挡掉项目.add(id);
+    if (企业 && ids.length) {
+      const 权限行们 = await 分段查(ids, (段) => prisma.project.findMany({ where: { id: { in: 段 } }, select: { id: true, ...权限项目选 } }));
+      const 组织 = await 权限组织();
+      for (const r of 权限行们) if (await 创建人只读看带豁免(prisma, 会话人, 带已加入(r), 组织)) 挡掉项目.add(r.id);
+    }
+    展示项目 = 初筛.filter((p) => !挡掉项目.has(p.id)).slice(0, 项目最多);
   }
   const 后售们 = 展示项目.length ? await 后售项目们(展示项目.map((p) => ({ ...p, customerId: customer.id }))) : new Set<string>();
   const 字典 = 字典of(企业);
@@ -305,9 +323,9 @@ async function 生成(客户id: string, 项目id: string, userId: string): Promi
     );
   }
 
-  if (customer.followUps.length === 0 && !项目们.length) return { ok: false, error: "还没有沟通记录和项目，暂时没有可速览的内容" };
+  if (!customer.followUps.some((f) => !(f.projectNode && 挡掉项目.has(f.projectNode.projectId))) && !项目们.length) return { ok: false, error: "还没有沟通记录和项目，暂时没有可速览的内容" };
 
-  const followUps = customer.followUps.map((f) => ({ ...f, title: 净(f.title), content: 净(f.content), source: f.source ? { ...f.source, text: 净(f.source.text) } : f.source }));
+  const followUps = customer.followUps.filter((f) => !(f.projectNode && 挡掉项目.has(f.projectNode.projectId))).map((f) => ({ ...f, title: 净(f.title), content: 净(f.content), source: f.source ? { ...f.source, text: 净(f.source.text) } : f.source }));
   const 编号表 = new Map<number, string>(followUps.map((f, i) => [i + 1, f.id]));
   const timeline = followUps.length ? formatTimeline(followUps, { numbered: true }) : "（还没有沟通记录）";
 

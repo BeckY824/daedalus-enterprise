@@ -36,7 +36,7 @@ import { AI整理, 没听清话, 回的不对错 } from "./coach-rec-summary";
 import { 选通道, 通道错, 请求体上限字节, type 转写通道, type 转写句, type 交的音频 } from "./asr/channel";
 import { 规整, 切段, 采样档, ffmpeg自检, 读时长, type 规整结果 } from "./asr/ffmpeg";
 import { 清理一轮, 清理间隔毫秒 } from "./coach-rec-housekeep";
-import { 计量调用, 取预估点数, 转写点数, 点数不足错, type 计量参数 } from "@/lib/enterprise/credit-meter";
+import { 计量调用, 取预估点数, 转写点数, 点数不足错, 请求号错, 记漏记, type 计量参数 } from "@/lib/enterprise/credit-meter";
 
 /** 设置「大文件怎么交」（系统管理员在设置 → AI 接入 → 语音转文字里拨）：签名地址（默认）/ 切段 */
 export const 大文件交法键 = "enterprise.coachRec.asrBig";
@@ -275,10 +275,13 @@ async function 查一条(r: 行, 通道: 转写通道 | null, 现在: number): P
   if (改.count !== 1) return;
   // 只留一份（PR6）：转写成了，原始段和片删掉，留规整件（删不掉的清理一轮兜底再删）
   await 只留规整件(r).catch((e) => console.warn(`[录音转写] ${r.id} 删原始段出错：${e instanceof Error ? e.message.slice(0, 200) : e}`));
-  const 秒 = Math.round((r.durationMs ?? 时长) / 1000);
+  const 毫秒 = r.durationMs ?? 时长;
+  const 秒 = Math.round(毫秒 / 1000); // 只给审计显示用；计量按毫秒原值，不先四舍五入（档位边界差半秒）
   const 作者 = await defaultClient.user.findUnique({ where: { id: r.authorId }, select: { id: true, name: true } });
   if (作者) await recordAudit({ user: 作者, action: "ai_use", entity: "Ai", entityId: "asr", summary: `录音转写 ${秒} 秒`, detail: { 对象: r.id, 秒 } });
-  await 记转写计量(r, 秒 * 1000);
+  // 状态已改成「整理中」、这里还没记账就进程崩了：这一条漏记，属于可接受的窄窗口（不为它另加一张待记账表；
+  // 请求号幂等，只会少记、不会多记；进程内漏记统计与审计在崩溃场景下本来也记不上）
+  await 记转写计量(r, 毫秒);
   // 整理中 → AI 整理（整理一轮，钟上另一条线，不挡这边轮询）
 }
 
@@ -302,8 +305,13 @@ export async function 记转写计量(r: { id: string; authorId: string; asrTask
       () => 要,
     );
   } catch (e) {
-    if (e instanceof 点数不足错) console.warn(`[录音转写] ${r.id} 转写已完成但点数不足，未记账：${e.message}`);
-    else console.warn(`[录音转写] ${r.id} 记账出错：${e instanceof Error ? e.message.slice(0, 200) : e}`);
+    if (e instanceof 点数不足错) {
+      // 转写已经做完了、不能回头拦：记一笔漏记（审计 credit_leak + 漏记统计 +1），让管理员对账看得到
+      await 记漏记("asr", "事后记账余额不足", r.authorId, e, { 录音id: r.id, 需要: e.需要, 余额: e.余额 });
+      console.warn(`[录音转写] ${r.id} 转写已完成但点数不足，未记账：${e.message}`);
+    } else if (e instanceof 请求号错) {
+      // 同一轮转写的请求号已收口（重复进来）：已经记过，安静跳过
+    } else console.warn(`[录音转写] ${r.id} 记账出错：${e instanceof Error ? e.message.slice(0, 200) : e}`);
   }
 }
 

@@ -6,7 +6,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { 余额, 对账, 入账 } from "@/lib/enterprise/credit";
-import { 转写点数, 清授权缓存, 点数配置键 } from "@/lib/enterprise/credit-meter";
+import { 转写点数, 清授权缓存, 点数配置键, 漏记统计, 清漏记统计 } from "@/lib/enterprise/credit-meter";
 import { 记转写计量, 转写请求号 } from "@/lib/enterprise/coach-rec-jobs";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import type { 授权状态 } from "@/lib/license";
@@ -23,6 +23,7 @@ beforeEach(async () => {
   vi.setSystemTime(真今 + 400 * 86400e3);
   await resetDb();
   清授权缓存();
+  清漏记统计();
   invalidateSettingsCache();
 });
 afterEach(async () => {
@@ -61,6 +62,24 @@ describe("记转写计量", () => {
     await 记转写计量(新, 5 * 分, 只记账);
     expect(await 余额()).toBe(-10);
   });
+  it("档位边界按毫秒原值：600000 毫秒 1 档 5 点，600001 毫秒 2 档 10 点（不先四舍五入成秒）", async () => {
+    await 记转写计量(录, 10 * 分, 只记账);
+    expect(await 余额()).toBe(-5);
+    await 记转写计量({ ...录, id: "rec2" }, 10 * 分 + 1, 只记账);
+    expect(await 余额()).toBe(-15);
+  });
+  it("请求号已收口（同一轮转写重复进来）：安静跳过，不打「记账出错」，也不算漏记", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      await 记转写计量(录, 5 * 分, 只记账);
+      await 记转写计量({ ...录 }, 5 * 分, 只记账);
+      expect(warn.mock.calls.filter((c) => String(c[0]).includes("记账出错"))).toHaveLength(0);
+      expect(漏记统计().次数).toBe(0);
+      expect(await prisma.auditLog.count({ where: { action: "credit_leak" } })).toBe(0);
+    } finally {
+      warn.mockRestore();
+    }
+  });
   it("没有授权（c2 现状）：不写账", async () => {
     await 记转写计量(录, 25 * 分, 无授权);
     expect(await prisma.entCreditHold.count()).toBe(0);
@@ -74,6 +93,13 @@ describe("记转写计量", () => {
       await 记转写计量({ ...录, id: "rec2" }, 45 * 分, 授权(100, false)); // 5 档 25 点 > 10
       expect(await 余额()).toBe(10);
       expect(warn).toHaveBeenCalled();
+      // 转写已做完、记不上：写一条 credit_leak 审计（entityId asr，带录音 id、需要、余额），漏记统计 +1
+      expect(漏记统计().次数).toBe(1);
+      expect(漏记统计().最近).toMatchObject({ 入口: "asr", 类型: "事后记账余额不足" });
+      const 审计 = await prisma.auditLog.findMany({ where: { action: "credit_leak" } });
+      expect(审计).toHaveLength(1);
+      expect(审计[0]).toMatchObject({ entityId: "asr" });
+      expect(JSON.parse(String(审计[0].detail))).toMatchObject({ 录音id: "rec2", 需要: 25, 余额: 10, 类型: "事后记账余额不足" });
     } finally {
       warn.mockRestore();
     }
