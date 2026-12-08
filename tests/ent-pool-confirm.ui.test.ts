@@ -373,7 +373,7 @@ it("领取确认后（原型 pool.claim / pool.undo）：按钮处「已领取 �
   } finally { await page.close(); }
 });
 
-it.each([1024, 1280])("回收站（原型 pool.bin）%ipx：不能恢复的人看到领取灰着、原因整句写完，不被表格右边裁掉", async (w) => {
+it.each([1024, 1280])("回收站（原型 pool.bin）%ipx：不能恢复的人看到领取灰着、原因一行省略号（悬停看全文），不被表格右边裁掉", async (w) => {
   const { page, errors } = await open(w);
   try {
     await page.evaluate(() => (window as unknown as W).__render({ 能恢复: false }));
@@ -389,7 +389,9 @@ it.each([1024, 1280])("回收站（原型 pool.bin）%ipx：不能恢复的人�
       const 顶 = document.elementFromPoint(x.left + x.width / 2, x.top + x.height / 2);
       return { 没截: el.scrollWidth <= el.clientWidth + 1, 在格里: x.right <= 格.right + 1, 在表里: x.right <= 框.right + 1, 看得见: !!顶 && el.contains(顶) };
     });
-    expect(量).toEqual({ 没截: true, 在格里: true, 在表里: true, 看得见: true });
+    // 操作列 1024 窄档 104 宽放不下整句：一行省略号、整句在 title 里（c35331fd5）；1280 宽 196 放得下，整句写完
+    expect(量).toEqual({ 没截: w >= 1280, 在格里: true, 在表里: true, 看得见: true });
+    expect(await 因.getAttribute("title")).toBe("标了无效，要系统管理员先恢复");
     expect(errors).toEqual([]);
   } finally { await page.close(); }
 });

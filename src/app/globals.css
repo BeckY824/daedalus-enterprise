@@ -7560,7 +7560,6 @@ button.proj-miss-chip { cursor: pointer; }
 .sc-compact-row + .sc-compact-row { border-top: 1px solid var(--line-soft); }
 
 /* antd 6 的浮层体叫 .ant-tooltip-container（旧版 -inner）：两个都认；箭头跟着换白 */
-:root:root .ant-tooltip { --antd-arrow-background-color: var(--panel); }
 /* 浅色磨砂浮层：antd Tooltip 兜底 + TruncTip（原黑底 var(--ink)） */
 :root:root .ant-tooltip :is(.ant-tooltip-inner, .ant-tooltip-container),
 .trunc-tip {
@@ -7748,3 +7747,22 @@ button.proj-miss-chip { cursor: pointer; }
 @media (prefers-reduced-motion: reduce) {
   :root:root .list-bar :is(.ant-select.ant-select-outlined, .ant-btn-default:not(.ant-btn-icon-only)):is(:hover, :active) { transform: none; }
 }
+/* 捞回 P3-4：手机宽（≤767）客户列表、公海列表改一行一张轻卡片（DataList 的 手机卡）：名字一行省略 + 节点胶囊 + 负责人 + 最近跟进，点卡进详情；
+   表格只藏不卸（分页条、空态照旧）；电脑宽不画卡片，表格不动 */
+.dl-cards { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--s2); }
+.dl-cards-on .ant-table { display: none; }
+.dl-card { min-width: 0; padding: var(--s3); background: var(--panel); border: 1px solid var(--line-soft); border-radius: var(--r-card); }
+.dl-card-click { cursor: pointer; }
+.dl-card-top { display: flex; align-items: center; gap: var(--s2); min-width: 0; }
+.dl-card-name { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-body); font-weight: 600; }
+.dl-card-name > * { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dl-card-node { flex: 0 1 auto; min-width: 0; max-width: 45%; }
+.dl-card-node .ant-tag { display: block; max-width: 100%; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dl-card-act { flex: none; }
+.dl-card-meta { display: flex; align-items: center; gap: var(--s3); min-width: 0; margin-top: var(--s1); font-size: var(--fs-note); color: var(--text-muted); }
+.dl-card-meta > span { display: flex; align-items: center; gap: var(--s1); min-width: 0; overflow: hidden; white-space: nowrap; }
+.dl-card-meta > span > i { flex: none; font-style: normal; }
+.dl-card-meta > span > :not(i) { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.dl-card-owner { flex: 0 1 auto; }
+.dl-card-follow { flex: 1 1 0; }
+.dl-card-sub { margin-top: var(--s2); }
