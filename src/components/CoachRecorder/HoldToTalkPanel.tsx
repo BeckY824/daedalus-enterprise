@@ -303,7 +303,7 @@ export function HoldToTalkPanel({ projectId, 项目名, 续, 关, 改传文件, 
         常亮.current = null; // 拿不到不报错
       }
     }
-  }, [阶, 还能, 上限, 前面, 录, 式, 定的来源, projectId, 收尾, 账号]);
+  }, [阶, 还能, 上限, 前面, 录, 式, 定的来源, projectId, 收尾, 账号, router]);
 
   useEffect(() => { 音量条.current?.style.setProperty("transform", `scaleX(${Math.max(0.05, 音量)})`); });
 
