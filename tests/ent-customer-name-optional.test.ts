@@ -3,9 +3,9 @@
  *
  *   建档：saveCustomer（新建弹窗 / 建档向导 / 只建客户都落到这里）空名照存空串、照样取客户编号；只有空格的当没填；非企业版照旧必填
  *   就地改：资料卡全称能清空（patchCustomer）
- *   AI 建档卡：名称空着不算缺项、确认后建得成；项目名跟客户起 = 全称或显名（客户编号），不落「潜在项目」、不拿联系人姓名、号码顶
+ *   E-1033（12-08）起页面上新建客户名称必填：saveCustomer / 建档向导 / 只建客户 / AI 建档卡落库 / 线索转客户空名被拒；编辑老空名客户、导入不受影响。下面显示兜底各组用「老空名客户」（库里原有的）
  *   粘贴切人导入（首页粘一段 → 导入抽屉）：企业版没名称的行照导；跟进导出、背调「像你的老客户」叫显名
- *   全称灰字（PR-7 摘来）：没填 → 怎么显示；像人名 → 提醒，都不拦；三处名称框提示统一「单位名称，可留空」
+ *   全称灰字（PR-7 摘来）：没填 → 怎么显示；像人名 → 提醒，都不拦；名称框提示统一「单位名称，必填」
  *   粘贴切人导入的对列（企业版）：「联系人 / 姓名」列落主要联系人、只认明确的单位名称进全称（P-抬头-13）；桌面端映射不动
  *   显示兜底：客户显名 = 简称 → 全称 → 客户编号（回填前短号），永远不空；日志不出空引号；潜客培育项目名不空；分给你通知不因名字空被吞
  *   查重：空名不参与按名字的查重——两位都没名字、号码不同的客户互不相撞；导入查重索引里空名不建键
@@ -31,8 +31,7 @@ import { 读导入查重索引 } from "@/lib/enterprise-import/dedup";
 import { 撞已有客户 } from "@/lib/enterprise-import/clean";
 import { 客户显名, 客户引, 全称或显名, 客户抬头 } from "@/lib/enterprise/customer-title";
 import { 分给你通知 } from "@/lib/enterprise/notice-sources";
-import { 潜在项目名 } from "@/lib/project/relate-names";
-import { 全称像人名, 全称提示, 没填全称提示, 像人名提示 } from "@/lib/enterprise/fullname-hint";
+import { 全称像人名, 全称提示, 没填全称提示, 像人名提示, 新建客户名必填话 } from "@/lib/enterprise/fullname-hint";
 import { 摊开 } from "@/lib/import/plan";
 import { 字段表, 猜列 } from "@/lib/import/fields";
 import { 执行导入, 撤销批次 } from "@/app/(app)/customers/import-actions";
@@ -56,6 +55,14 @@ beforeEach(async () => {
 });
 afterEach(() => { vi.unstubAllEnvs(); });
 afterAll(() => prisma.$disconnect());
+
+/** 库里本来就有的空名客户（11-19 选填期建的 / 导入进来的）：页面新建口 12-08 起不让建了，直接落库造一位，再走各处「没名客户」的显示兜底 */
+const 建老空名客户 = async (改: Record<string, unknown> = {}) => {
+  const r = await 新建({ name: "占位", ...改 });
+  if (!r.ok) return r;
+  await prisma.customer.update({ where: { id: r.id! }, data: { name: "" } });
+  return r;
+};
 
 const 新建 = (改: Record<string, unknown> = {}) =>
   saveCustomer({
@@ -85,31 +92,35 @@ describe("显示兜底：客户显名 / 全称或显名 / 客户引", () => {
   });
 });
 
-describe("新建：企业版名称选填", () => {
-  it("空名、只有空格都建得成，存空串、取了客户编号；日志不出空引号；潜客培育项目名不空", async () => {
-    const r1 = await 新建();
-    expect(r1).toMatchObject({ ok: true });
-    const r2 = await 新建({ name: "   ", phone: "13800000002" });
-    expect(r2).toMatchObject({ ok: true });
-    const 们 = await prisma.customer.findMany({ orderBy: [{ createdAt: "asc" }, { id: "asc" }] });
-    expect(们.map((c) => c.name)).toEqual(["", ""]);
-    expect(们.every((c) => typeof c.customerNo === "number")).toBe(true);
-    const 日志 = await prisma.auditLog.findMany({ where: { entity: "Customer", action: "create" } });
-    expect(日志.length).toBe(2);
-    for (const l of 日志) expect(l.summary).not.toContain("「」");
-    expect(日志.some((l) => l.summary.includes(客户显名(们[0])))).toBe(true);
-    const 项目们 = await prisma.project.findMany();
-    expect(项目们.length).toBe(2);
-    for (const p of 项目们) expect(p.name.trim()).not.toBe("");
-    expect(new Set(项目们.map((p) => p.name))).toEqual(new Set(们.map((c) => 客户显名(c))));
+describe("新建：企业版名称必填（E-1033，12-08 取代 11-19 选填；导入不在此列）", () => {
+  it("空名、只有空格、零宽字符都被拒，报「请填写客户名称」，不建客户、不建项目", async () => {
+    for (const name of ["", "   ", "\u200b\u200b"]) {
+      expect(await 新建({ name })).toEqual({ ok: false, error: 新建客户名必填话 });
+    }
+    expect(await prisma.customer.count()).toBe(0);
+    expect(await prisma.project.count()).toBe(0);
   });
 
-  it("两位都没名字、号码不同：互不相撞（空名不按名字查重）", async () => {
-    expect(await 新建({ phone: "13800000011" })).toMatchObject({ ok: true });
-    expect(await 新建({ phone: "13800000012" })).toMatchObject({ ok: true });
-    expect(await prisma.customer.count()).toBe(2);
-    // 号码照旧查重：同号第二位挡下
-    expect(await 新建({ phone: "13800000012" })).toMatchObject({ ok: false });
+  it("有名字能建，存原名，日志里有名字", async () => {
+    const r = await 新建({ name: "华东展具", phone: "13800000002" });
+    expect(r).toMatchObject({ ok: true });
+    const 们 = await prisma.customer.findMany();
+    expect(们.map((c) => c.name)).toEqual(["华东展具"]);
+    expect(们[0].customerNo).not.toBeNull();
+    const 日志 = await prisma.auditLog.findMany({ where: { entity: "Customer", action: "create" } });
+    expect(日志.length).toBe(1);
+    expect(日志[0].summary).toContain("华东展具");
+  });
+
+  it("编辑已有空名客户不强制补名（只管新建）：改别的格照存，名字仍是空", async () => {
+    const r0 = await 建老空名客户({ phone: "13800000011" });
+    if (!r0.ok) throw new Error(r0.error);
+    const c = await prisma.customer.findUniqueOrThrow({ where: { id: r0.id! } });
+    const r = await 新建({ id: c.id, name: "", phone: c.phone, remark: "改了备注", updatedAt: c.updatedAt.toISOString(), base: null });
+    expect(r).toMatchObject({ ok: true });
+    const 后 = await prisma.customer.findUniqueOrThrow({ where: { id: c.id } });
+    expect(后.name).toBe("");
+    expect(后.remark).toBe("改了备注");
   });
 
   it("有名字的照旧按名字查重（同名挡下）", async () => {
@@ -122,6 +133,28 @@ describe("新建：企业版名称选填", () => {
   it("非企业版照旧必填", async () => {
     vi.stubEnv("CRM_ENTERPRISE", "");
     expect(await 新建({ phone: "13800000031" })).toEqual({ ok: false, error: "请填写姓名" });
+  });
+
+  it("建档向导 / 只建客户：空名同样被拒，整笔不留", async () => {
+    const { 建档向导, 建档只建客户: 只建客户 } = await import("@/app/(app)/projects/actions");
+    const 客户 = { name: "  ", phone: "13800000041", bizLine: "内贸" };
+    const a = await 建档向导({ 客户, 联系人: { name: "", phone: "13800000041" }, 项目: { name: "x", amount: 0, currency: "CNY", ownerId: "tester-id" }, 跟进: { type: "PHONE", content: "聊了", 节点: "潜客培育" } } as never);
+    expect(a).toMatchObject({ ok: false, error: 新建客户名必填话 });
+    const b = await 只建客户({ 客户, 联系人: { name: "", phone: "13800000041" } } as never);
+    expect(b).toMatchObject({ ok: false, error: 新建客户名必填话 });
+    expect(await prisma.customer.count()).toBe(0);
+  });
+
+  it("线索转客户（企业版）：线索没名字拒，线索状态不变", async () => {
+    // 只用项目时老线索入口整个挡着；转化走的是项目模式关着的老路
+    await setSetting("business", { projectMode: false });
+    invalidateSettingsCache();
+    const { convertLead } = await import("@/app/(app)/leads/actions");
+    const lead = await prisma.lead.create({ data: { name: "  ", phone: "13800000051", ownerId: "tester-id", status: "待跟进" } });
+    const r = await convertLead(lead.id);
+    expect(r).toMatchObject({ ok: false });
+    expect((await prisma.lead.findUniqueOrThrow({ where: { id: lead.id } })).status).toBe("待跟进");
+    expect(await prisma.customer.count()).toBe(0);
   });
 });
 
@@ -145,15 +178,15 @@ describe("就地改全称：企业版能清空", () => {
 
 describe("查重：空名不互撞", () => {
   it("客户名查重：空名直接不查；库里有空名客户，有名字的新客户也撞不上它们", async () => {
-    await 新建({ phone: "13800000051" });
-    await 新建({ phone: "13800000052", salesOwnerId: 销售 });
+    await 建老空名客户({ phone: "13800000051" });
+    await 建老空名客户({ phone: "13800000052", salesOwnerId: 销售 });
     expect(await 客户名查重("tester-id", null, "", null)).toBeNull();
     expect(await 客户名查重("tester-id", null, "   ", null)).toBeNull();
     expect(await 客户名查重(销售, null, "华东展具", null)).toBeNull();
   });
 
   it("导入查重：空名不建名字键；空名行只按号比，号不同不算撞", async () => {
-    await 新建({ phone: "13800000061" });
+    await 建老空名客户({ phone: "13800000061" });
     const 索引 = await 读导入查重索引();
     expect([...索引.客户名.keys()]).not.toContain("");
     expect(撞已有客户(索引, "", ["13800000062"])).toBeNull();
@@ -163,7 +196,7 @@ describe("查重：空名不互撞", () => {
 
 describe("通知：名字空着照发，叫显名", () => {
   it("分给你通知：空名客户不再被吞掉，标题里是客户编号", async () => {
-    const r = await 新建({ phone: "13800000071" });
+    const r = await 建老空名客户({ phone: "13800000071" });
     if (!r.ok) throw new Error(r.error);
     await 分给你通知({ id: "tester-id", name: "测试员" }, 销售, [r.id!]);
     const n = await prisma.entNotice.findMany({ where: { userId: 销售, kind: "分配" } });
@@ -173,7 +206,7 @@ describe("通知：名字空着照发，叫显名", () => {
   });
 });
 
-describe("AI 建档卡：名称选填", () => {
+describe("AI 建档卡：名称必填（E-1033）", () => {
   const 企建档 = { 只用项目: true, 要下一步: false, 企业: { 有分配方式: true, 节点们: ["潜客培育", "线索验证"] } } as const;
   const 卡 = (补: Record<string, unknown> = {}) => ({
     id: "t1", kind: "add_lead" as const, customerId: "", customerName: "", reason: "测试",
@@ -187,24 +220,17 @@ describe("AI 建档卡：名称选填", () => {
     expect(r.ok).toBe(true);
   });
 
-  it("名称空着不算缺项", () => {
-    expect(missingFields(卡() as never, undefined, 企建档)).toEqual([]);
+  it("名称空着算缺项（卡上「确认」灰、旁边说客户名称）；填了就不缺", () => {
+    expect(missingFields(卡() as never, undefined, 企建档)).toContain("客户名称");
+    expect(missingFields(卡({ name: "编的展具厂" }) as never, undefined, 企建档)).not.toContain("客户名称");
   });
 
-  it("确认后建成：客户名称空串，项目名跟客户起（全称或显名 = 客户编号），不落「潜在项目」、不带联系人名", async () => {
-    expect(await applyProposal(卡({ contact: "张伟" }) as never)).toMatchObject({ ok: true });
-    const c = await prisma.customer.findFirstOrThrow();
-    expect(c.name).toBe("");
-    expect(c.customerNo).not.toBeNull();
-    const 项目们 = await prisma.project.findMany();
-    expect(项目们.length).toBeGreaterThan(0);
-    for (const p of 项目们) {
-      expect(p.name).toBe(全称或显名(c));
-      expect(p.name).not.toBe(潜在项目名);
-      expect(p.name).not.toContain("张伟");
-    }
-    const 日志 = (await prisma.auditLog.findMany({ select: { summary: true } })).map((x) => x.summary).join("\n");
-    expect(日志).not.toContain("「」");
+  it("名称空着直接确认（绕过卡上的灰键）：落库被拒，不建客户、不建项目", async () => {
+    const r = await applyProposal(卡({ contact: "张伟" }) as never);
+    expect(r.ok).toBe(false);
+    expect((r as { error?: string }).error).toContain("客户名称");
+    expect(await prisma.customer.count()).toBe(0);
+    expect(await prisma.project.count()).toBe(0);
   });
 
   it("填了名称：项目名照旧用卡上的名称", async () => {
@@ -237,7 +263,7 @@ describe("粘贴切人导入：企业版没名称照导", () => {
 
 describe("导出 / 背调：没名的叫显名，不出空白", () => {
   it("跟进导出的客户名：没名的叫客户编号；客户表全称列照原样留空", async () => {
-    const r = await 新建({ phone: "13800000095" });
+    const r = await 建老空名客户({ phone: "13800000095" });
     if (!r.ok) throw new Error(r.error);
     const c = await prisma.customer.findUniqueOrThrow({ where: { id: r.id! } });
     await prisma.followUp.create({ data: { customerId: c.id, ownerId: "tester-id", type: "NOTE", title: "", content: "聊了一次", status: "已完成", occurredAt: new Date() } });
@@ -252,7 +278,7 @@ describe("导出 / 背调：没名的叫显名，不出空白", () => {
   });
 
   it("背调「像你的老客户」清单：没名的叫客户编号", async () => {
-    const r = await 新建({ phone: "13800000096", followStatus: "已签约" });
+    const r = await 建老空名客户({ phone: "13800000096", followStatus: "已签约" });
     if (!r.ok) throw new Error(r.error);
     const c = await prisma.customer.findUniqueOrThrow({ where: { id: r.id! } });
     await prisma.customer.update({ where: { id: c.id }, data: { followStatus: "已签约" } });
@@ -321,9 +347,11 @@ describe("粘贴切人导入的对列（企业版，P-抬头-13）", () => {
 });
 
 describe("名称框提示、像人名灰字三处同一句（11-19）", () => {
-  it("提示是「单位名称，可留空」；像人名说联系人另外填在联系人里（三处都说得通，不说「下面」）", async () => {
+  it("提示是「单位名称，必填」；新建口空着不摆「没填全称」灰字（由报红说话），编辑老空名仍摆；像人名说联系人另外填在联系人里（三处都说得通，不说「下面」）", async () => {
     const { 名称框提示 } = await import("@/lib/enterprise/fullname-hint");
-    expect(名称框提示).toBe("单位名称，可留空");
+    expect(名称框提示).toBe("单位名称，必填");
+    expect(全称提示("", true)).toBeNull();
+    expect(全称提示("")).toBe(没填全称提示);
     expect(像人名提示).toBe("看着像联系人姓名，联系人请另外填在联系人里");
   });
 });
@@ -381,7 +409,7 @@ describe("没名客户：名单、挂联系人、公海、建项目、AI 找人�
   });
 
   it("客户页给没名客户建项目：日志写 客户「NO.…」，不出「」", async () => {
-    const r0 = await 新建();
+    const r0 = await 建老空名客户();
     if (!r0.ok) throw new Error(r0.error);
     const c = await prisma.customer.findFirstOrThrow();
     const { 给客户建项目 } = await import("@/app/(app)/customers/[id]/project-actions");
@@ -408,7 +436,7 @@ describe("没名客户：名单、挂联系人、公海、建项目、AI 找人�
   });
 
   it("撤销 AI 改状态：日志里叫客户编号，不出空白", async () => {
-    const r0 = await 新建();
+    const r0 = await 建老空名客户();
     if (!r0.ok) throw new Error(r0.error);
     const c = await prisma.customer.findFirstOrThrow();
     const 改成 = "跟进中";

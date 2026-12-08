@@ -62,7 +62,7 @@ import { 详细地址上限, 详细地址提示 } from "@/lib/project/profile-ru
 import type { 客户地址 } from "@/lib/enterprise/customer-v2";
 import { 没业务角色不能新建话 } from "@/lib/enterprise/permissions";
 import { 动作出错话 } from "@/lib/stale-deploy";
-import { 格里该聚焦的 } from "@/lib/form-validation";
+import { 格里该聚焦的, hasVisibleText } from "@/lib/form-validation";
 import { 滚法 } from "@/lib/reduced-motion";
 import ReplyWindowInput from "@/components/ReplyWindowInput";
 import { 回复晚于回收, 北京墙钟转时刻, 认定时分配, 分配晚于回复 } from "@/lib/project/time-fields";
@@ -71,7 +71,7 @@ import { 选沟通附件, 传沟通附件 } from "@/components/FollowAttachments
 import { 附件of } from "@/lib/follow-attach-kind";
 import FollowMeaningLine from "@/components/FollowMeaningLine";
 import { useFollowJudge } from "@/components/useFollowJudge";
-import { 全称提示, 全称像人名, 像人名提示, 名称框提示 } from "@/lib/enterprise/fullname-hint";
+import { 全称提示, 全称像人名, 像人名提示, 名称框提示, 新建客户名必填话, 客户名写单位话 } from "@/lib/enterprise/fullname-hint";
 import { 只是限时句 } from "@/lib/enterprise/claim-prompt-text";
 
 const 草稿键 = "项目建档向导";
@@ -230,8 +230,8 @@ function 客户还差(d: 稿, 企业: 企业建档, 记: (格: 格, 话: string)
   const 没类型 = 企 ? (d.更多号码 ?? []).findIndex((x) => x.value.trim() && !x.kind) : -1;
   if (没类型 >= 0) 记("更多号码", `第 ${没类型 + 2} 个号码请选择号码类型`);
   // 企业版：「未知」「待定」「暂未确认」这类占位不算填了（11-03 A2-2，服务端同一句）
-  // 企业版客户名称选填（11-19 用户「客户名称设为不必填」，服务端 saveCustomer 同一条）；填了占位词照拦
-  if (!d.客户.name.trim()) { if (!企) 记("客户名", "请填写名称"); }
+  // 企业版新建客户名称必填（E-1033，服务端 saveCustomer 同一条）；填了占位词照拦
+  if (!hasVisibleText(d.客户.name)) 记("客户名", 企 ? 新建客户名必填话 : "请填写名称");
   else if (企 && 是占位值(d.客户.name)) 记("客户名", 占位名提示("客户名称"));
   // 联系人姓名：企业版选填（11-17「联系人姓名不一定知道」），和联系方式至少一项（联系人电话 / 第一行带进的号 / 多加的号码，同服务端 联系人姓名问题）
   const 人 = 企 && 号待查 && d.phone.trim() ? { ...d.联系人, ...带进联系人(d.联系人, d.带过, d.号码类型 ?? "", d.phone.trim()).改 } : d.联系人;
@@ -627,7 +627,11 @@ function WizardBody({ users, 要下一步, 企业, 新线索, 弹窗, 开关, �
   const 滚到 = (g: 格) => {
     const 选 = `[data-ge="${g === "号码类型" ? "号码" : g}"]`;
     document.querySelector(选)?.scrollIntoView({ block: "center", behavior: 滚法() });
-    window.setTimeout(() => 格里该聚焦的(document.querySelector(选))?.focus({ preventScroll: true }), 0);
+    // 微任务而不是 setTimeout：点保存同一拍里 set显错 的重绘先排上，这里排在它后面，红框画好就聚焦；用 setTimeout 的话，
+    // 红字已经出来了焦点还没到（空名点保存后立刻读焦点是空的）
+    const 聚 = () => 格里该聚焦的(document.querySelector(选))?.focus({ preventScroll: true });
+    queueMicrotask(聚);
+    window.setTimeout(聚, 0); // 兜底：重绘没赶在微任务前时再落一次（已在位则不动）
   };
 
   // 手动「查重」：号码、客户名都查一遍
@@ -832,11 +836,12 @@ function WizardBody({ users, 要下一步, 企业, 新线索, 弹窗, 开关, �
   // 指定分配时间晚于指定回复时间（PR3）：黄条提示，不拦
   const 定时 = 带项目 ? 定时值(d, 企业) : null;
   const 分配警 = 定时 ? 分配晚于回复(北京墙钟转时刻(定时), 北京墙钟转时刻(d.项目.指定回复开始), 北京墙钟转时刻(d.项目.指定回复结束)) : null;
-  const 一格 = (g: 格 | null, label: string, el: React.ReactNode, 必填 = false, 宽 = false, 注?: React.ReactNode) => (
+  const 一格 = (g: 格 | null, label: string, el: React.ReactNode, 必填 = false, 宽 = false, 注?: React.ReactNode, 注常显 = false) => (
     <label className={宽 ? "cr-field cr-wide" : "cr-field"} data-ge={g ?? undefined}>
       <span className="cr-label">{必填 && <span className="cr-req">* </span>}{label}</span>
       {el}
-      {g && 错(g) ? <span className="cr-err" role="alert">{错(g)}</span> : 注 ? <span className="cr-note">{注}</span> : null}
+      {g && 错(g) ? <span className="cr-err" role="alert">{错(g)}</span> : null}
+      {注 && (!(g && 错(g)) || 注常显) ? <span className="cr-note">{注}</span> : null}
     </label>
   );
   const 有回复时间 = !!(d.项目.指定回复开始 || d.项目.指定回复结束);
@@ -1096,12 +1101,15 @@ function WizardBody({ users, 要下一步, 企业, 新线索, 弹窗, 开关, �
               onChange={(e) => 改("客户", { name: e.target.value })}
               onBlur={() => { const 名 = d.客户.name.trim(); if (企业版 && 名 && 名查?.名 !== 名) void 查名(名); }}
             />
-          ), !企业版, false, 企业版 && 名对上 && !名查?.撞
+          ), true, false, 企业版 ? <>
+            {企业版 && <span className="cr-hint" data-testid="name-unit-hint">{客户名写单位话}</span>}
+            {企业版 && 名对上 && !名查?.撞
             // 灰字（PR-7 摘来）：没填 → 列表上怎么显示；像人名 → 提醒写单位名称，都不拦（P-抬头-13 / 16）
             ? 全称像人名(d.客户.name)
               ? <span className="fullname-hint" data-testid="fullname-hint" title={`没有同名${b.customer}；${像人名提示}`}><span className="cr-ok">没有同名{b.customer}</span>；{像人名提示}</span>
               : <span className="cr-ok">没有同名{b.customer}</span>
-            : 企业版 && 全称提示(d.客户.name) ? <span className="fullname-hint" data-testid="fullname-hint" title={全称提示(d.客户.name) ?? undefined}>{全称提示(d.客户.name)}</span> : undefined)}
+            : 企业版 && 全称提示(d.客户.name, true) ? <span className="fullname-hint" data-testid="fullname-hint" title={全称提示(d.客户.name, true) ?? undefined}>{全称提示(d.客户.name, true)}</span> : null}
+          </> : undefined, true)}
           {名拦 && 名查 && 名查.撞 && (
             <Alert
               data-testid="wizard-name-dupe"

@@ -6,6 +6,7 @@ import { 负责人显示名, 无负责人占位邮箱 } from "@/lib/pool";
 import { 软删开着, 软删客户, 回收站保留天数, 删除挡 } from "@/lib/enterprise/soft-delete";
 import { businessDayjs } from "@/lib/business-clock";
 import { hasVisibleText } from "@/lib/form-validation";
+import { 新建客户名必填话 } from "@/lib/enterprise/fullname-hint";
 
 import { scheduleValue, parseSignDate } from "@/lib/schedule-date";
 
@@ -347,9 +348,13 @@ export async function saveCustomer(input: CustomerInput, 接着?: unknown, 入�
   // 入口白名单（E-850 审查）：前端能直接调到这个动作，入口只认「建档向导」一种，别的值一律当没带，不信任意字符串
   const 入口 = 入口输入 === 入口建档向导 ? 入口输入 : undefined;
   // 名字只有空格不收（第二轮 r2-data：原来存出一条没有名字的）。
-  // 企业版客户全称选填（11-19 用户「新增客户里面：客户名称设为不必填」，P-抬头-16）：新建弹窗、建档向导、AI 建档卡都走这里，
-  // 空着（含只有空格）照存空串；认是哪家靠号码（照旧必填）和客户编号，显示走抬头 / 客户显名（lib/enterprise/customer-title.ts）
-  if (企业版()) input = { ...input, name: hasVisibleText(input.name) ? input.name : "" };
+  // 企业版客户全称：11-19 曾选填，12-08 起页面上新建必填（E-1033，见下）；编辑时老空名客户照旧存空串，显示走抬头 / 客户显名（lib/enterprise/customer-title.ts）
+  // E-1033（12-08 Even「客户名改成新建时必填，页面上新建不填不让保存；导入可以留空」）：页面上新建（没带 id）空名拒，服务端为准；
+  // 编辑（带 id）仍可空着（已有空名客户不强制补）。导入不走这里（import-actions / enterprise-import 各自的落库）
+  if (企业版()) {
+    if (!input.id && !hasVisibleText(input.name)) return { ok: false, error: 新建客户名必填话 };
+    input = { ...input, name: hasVisibleText(input.name) ? input.name : "" };
+  }
   else if (!hasVisibleText(input.name)) return { ok: false, error: "请填写姓名" };
   const b = await getBusiness();
   const labels = customerFieldLabels(b);
