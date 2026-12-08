@@ -62,7 +62,6 @@ const 组织规则入参: Partial<Record<开关键, (v: boolean | string) => 规
   node_advance: (v) => ({ 节点推进: { 开: v === true } }),
   first_two: (v) => ({ 阶段: { 前两节点要沟通: v === true } }),
   record_only: (v) => ({ 阶段: { 仅记录用: v === true } }),
-  hide_nurture: (v) => ({ 阶段: { 隐藏潜客培育: v === true } }),
   push_perm: (v) => ({ 阶段: { 推进权限: v as NonNullable<NonNullable<规则改动["阶段"]>["推进权限"]> } }),
   hold_cap: (v) => ({ 公海: { 持有上限开: v === true } }),
   node_timeout: (v) => ({ 超时回收: { 开: v === true } }),
@@ -164,7 +163,14 @@ export async function 应用场景包(包: 包名, 预览指纹: string, 确认�
     },
   });
   // 全部写成才记「当前包」；改了为空（全没写成）不算套用过
-  if (失败.length === 0 && 成功.length > 0) await 记当前包(包);
+  if (失败.length === 0 && 成功.length > 0) {
+    // 开关都写成了，记当前包出错只记日志，不把已成功的套用报成失败
+    try {
+      await 记当前包(包);
+    } catch (e) {
+      console.error("记当前包失败（开关已写成）", e);
+    }
+  }
   revalidatePath("/settings");
   return { ok: 失败.length === 0, ...(失败.length ? { error: `有 ${失败.length} 项没写成，已写成的不回滚` } : {}), 成功, 失败 };
 }

@@ -526,8 +526,11 @@ describe("计量", () => {
 describe("开通授权门（lib 函数与 server action 双重把关）", () => {
   it("直接调 生成项目复盘卡：无授权 / 未启用 review-card / 非企业版一律拒绝，不调模型、不写账", async () => {
     await 入账({ 点数: 100, 来源: "月额" });
+    // 现状（无授权文件）：复盘卡在白名单里，只看开关；开关没设 = 关
+    还原开关(); 还原开关 = 注入开关读取(() => undefined);
     mocks.授权 = { 状态: "缺失" };
     expect(await 生成项目复盘卡(项目id, 甲)).toEqual({ ok: false, error: "项目复盘卡暂未开通" });
+    还原开关(); 还原开关 = 注入开关读取(() => true);
 
     mocks.授权 = 有效({ 启用功能: ["别的功能"] });
     expect(await 生成项目复盘卡(项目id, 甲)).toEqual({ ok: false, error: "项目复盘卡暂未开通" });
@@ -540,12 +543,16 @@ describe("开通授权门（lib 函数与 server action 双重把关）", () => 
     expect(await 余额()).toBe(100);
     expect(await prisma.entCreditHold.count()).toBe(0);
   });
-  it("c2 现状（没有授权文件）调 Action 不可调用：回未开通、不调模型、不写账", async () => {
+  it("c2 现状（没有授权文件）开关没设：Action 不可调用，回未开通、不调模型、不写账；开关显式 true 才可调用（白名单放行）", async () => {
     mocks.当前人 = 甲;
     mocks.授权 = { 状态: "缺失" };
+    还原开关(); 还原开关 = 注入开关读取(() => undefined);
     expect(await 项目复盘卡Action(项目id)).toEqual({ ok: false, error: "项目复盘卡暂未开通" });
     expect(mocks.提示们).toHaveLength(0);
     expect(await prisma.entCreditHold.count()).toBe(0);
+    还原开关(); 还原开关 = 注入开关读取(() => true);
+    mocks.授权 = { 状态: "缺失" };
+    expect((await 项目复盘卡Action(项目id)).ok).toBe(true);
   });
   it("授权启用功能没有 * 也没有 review-card：不可调用；写了 review-card 或试验田可调用", async () => {
     mocks.当前人 = 甲;
