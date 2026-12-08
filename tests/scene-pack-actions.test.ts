@@ -23,7 +23,7 @@ vi.mock("@/lib/capability-store", async (orig) => {
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache } from "@/lib/settings";
-import { 注入授权读取, 能力, 能力表 } from "@/lib/capability";
+import { 注入授权读取, 注入能力来源, 新功能开着, 能力, 能力表 } from "@/lib/capability";
 import { 能力键前缀, 清能力缓存, 读能力开关 } from "@/lib/capability-store";
 import { 包开关值, 包能力值 } from "@/lib/scene-packs";
 import { 应用场景包, 预览场景包 } from "@/app/(app)/settings/scene-pack-actions";
@@ -116,6 +116,50 @@ describe("门", () => {
     expect(await 应用场景包("协同", p.指纹)).toMatchObject({ ok: false, 成功: [] });
     expect(await 应用场景包("协同", p.指纹, "强管控")).toMatchObject({ ok: false, 成功: [] });
     expect((await 开关现状() as { 值: Record<string, unknown> }).值.org_scope).toBe(false);
+  });
+});
+
+describe("预览的「能不能用」同真实判定（新增 key 要显式 true）", () => {
+  const 写 = async (k: string, v: boolean | null) => {
+    if (v !== null) await prisma.setting.upsert({ where: { key: 能力键前缀 + k }, update: { value: String(v) }, create: { key: 能力键前缀 + k, value: String(v) } });
+    invalidateSettingsCache();
+    清能力缓存();
+  };
+  const 条 = (p: Awaited<ReturnType<typeof 预>>, k: string) => [...p.打开, ...p.关掉].find((x) => x.键 === `cap:${k}`);
+
+  it("新增 key 没设：预览从「关」；显式 true：从「开」（和 新功能开着 一致）；显式 false：关", async () => {
+    还原.push(授权(true), 注入能力来源({ "ai-assistant": "新增" }));
+    // 协同包 ai-assistant 要开：没设 / 显式 false 都是「关 → 开」，显式 true 已一致不出现
+    expect(条(await 预("协同"), "ai-assistant")).toMatchObject({ 从: false, 到: true });
+    expect(新功能开着("ai-assistant")).toBe(false);
+    await 写("ai-assistant", true);
+    expect(条(await 预("协同"), "ai-assistant")).toBeUndefined();
+    expect(新功能开着("ai-assistant")).toBe(true);
+    await 写("ai-assistant", false);
+    expect(条(await 预("协同"), "ai-assistant")).toMatchObject({ 从: false, 到: true });
+    expect(新功能开着("ai-assistant")).toBe(false);
+    // 轻量包要关它：没设 = 关 → 已一致；显式 true → 开 → 要关掉
+    await prisma.setting.deleteMany({ where: { key: 能力键前缀 + "ai-assistant" } });
+    await 写("ai-assistant", null);
+    expect(条(await 预("轻量"), "ai-assistant")).toBeUndefined();
+    await 写("ai-assistant", true);
+    expect(条(await 预("轻量"), "ai-assistant")).toMatchObject({ 从: true, 到: false });
+  });
+
+  it("旧有 key 行为不变：没设 = 开，显式 false = 关", async () => {
+    还原.push(授权(true));
+    // 协同包 ai-assistant 要开：没设 = 开 → 已一致
+    expect(条(await 预("协同"), "ai-assistant")).toBeUndefined();
+    // 轻量包要关它：没设 = 开 → 要关掉
+    expect(条(await 预("轻量"), "ai-assistant")).toMatchObject({ 从: true, 到: false });
+    await 写("ai-assistant", false);
+    expect(条(await 预("协同"), "ai-assistant")).toMatchObject({ 从: false, 到: true });
+    expect(条(await 预("轻量"), "ai-assistant")).toBeUndefined();
+  });
+
+  it("按授权模式：新增 key 授权含了但没设开关，预览也是关", async () => {
+    还原.push(授权(false, ["scene-pack", "ai-assistant"]), 注入能力来源({ "ai-assistant": "新增" }));
+    expect(条(await 预("协同"), "ai-assistant")).toMatchObject({ 从: false, 到: true });
   });
 });
 

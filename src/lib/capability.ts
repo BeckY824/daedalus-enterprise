@@ -162,8 +162,12 @@ export function 授权允许(key: 能力key): boolean {
   return true;
 }
 
-/** 这个能力现在能不能用。 */
-export function 能力(key: 能力key): boolean {
+/**
+ * 给定开关值，这个能力有没有效（授权层 + 开关层）。`能力()` 和场景包预览共用这一份，判法只此一处。
+ * 严格 = true：开关必须显式 true（同 `新功能开着`）；默认按来源：「新增」key 严格，「现有」key 没设 = 不干预。
+ * 开关值由调用方给（场景包预览直接读库，不走进程缓存）。
+ */
+export function 能力有效(key: 能力key, 开关: boolean | undefined, 严格: boolean = 来源(key) === "新增"): boolean {
   if (!企业版()) return false;
   const 层 = 能力层级(key);
   if (层 === "恒开") return true;
@@ -175,13 +179,18 @@ export function 能力(key: 能力key): boolean {
   } else if (模式 === "按授权") {
     if (!启用.includes("*") && !启用.includes(key)) return false;
   }
+  return 严格 ? 开关 === true : 开关 !== false;
+}
+
+/** 这个能力现在能不能用。 */
+export function 能力(key: 能力key): boolean {
   let 开关: boolean | undefined;
   try {
     开关 = 开关源(key);
   } catch {
     开关 = undefined; // 读不到 = 不干预
   }
-  return 开关 !== false;
+  return 能力有效(key, 开关, false);
 }
 
 /**

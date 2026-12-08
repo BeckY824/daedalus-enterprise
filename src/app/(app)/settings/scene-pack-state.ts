@@ -3,7 +3,7 @@
  * 不是 "use server" 文件：这里的函数不暴露给浏览器，调用方各自先过 能力("scene-pack") + 能进设置。
  */
 import { prisma } from "@/lib/prisma";
-import { 授权允许 } from "@/lib/capability";
+import { 授权允许, 能力有效 } from "@/lib/capability";
 import type { 能力key } from "@/lib/capability-data";
 import { 读库能力开关 } from "@/lib/capability-store";
 import { getSetting, setSetting } from "@/lib/settings";
@@ -21,7 +21,7 @@ export function 拼现状值(r: Extract<Awaited<ReturnType<typeof 开关现状>>
   const 键们 = [...new Set(包名们.flatMap((n) => Object.keys(包能力值[n])))] as 能力key[];
   // 授权层仍同 能力()
   const 能: Partial<Record<能力key, boolean>> = {};
-  for (const k of 键们) 能[k] = 授权允许(k) && 库值.get(k) !== false;
+  for (const k of 键们) 能[k] = 能力有效(k, 库值.get(k)); // 同源：新增 key 要显式 true，现有 key 没设 = 开
   return {
     开关: r.值, 能力: 能, 授权未含: 键们.filter((k) => !授权允许(k)), 全员: r.全员,
     节点范围: r.节点推进.范围, 字段权限表改过: r.字段权限表改过, 必填进程数: r.节点推进.必填进程数,
