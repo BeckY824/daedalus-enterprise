@@ -236,6 +236,28 @@ describe("和个人 / 团队复盘页现在的算法一致", () => {
     expect(层.笔数).toBe(3);
     expect(层.按币.map((x) => ({ currency: x.币种, value: x.合计 }))).toEqual(页.map((r) => ({ currency: r.currency, value: r.value })));
     expect(问数据签约([])).toEqual({ 笔数: 0, 按币: [] });
+  });
+
+  it("问数据签约：金额不算的项目（E-846）单数不变、金额少掉它；金额为 0 的行保留、不取整，与页面原写法对账", () => {
+    const 变 = [
+      { at: 日(0), project: { id: "a", amount: 100.004, currency: "CNY" } },
+      { at: 日(1), project: { id: "a", amount: 100.004, currency: "CNY" } },
+      { at: 日(2), project: { id: "b", amount: 50, currency: "CNY" } },
+      { at: 日(3), project: { id: "z", amount: 0, currency: "EUR" } },
+      { at: 日(4), project: { id: "u", amount: 7, currency: "USD" } },
+    ];
+    const 集 = new Set(["b"]);
+    const 入 = 变.map((l) => ({ projectId: l.project.id, amount: l.project.amount, currency: l.project.currency }));
+    const 页单 = 每项目取第一次(变, (l) => l.project.id).filter((l) => !集.has(l.project.id));
+    const 页 = sumRows(页单.map((l) => ({ key: l.project.currency, label: l.project.currency, value: l.project.amount, currency: l.project.currency })));
+    const 无集 = 问数据签约(入);
+    const 有集 = 问数据签约(入, 集);
+    expect(有集.笔数).toBe(无集.笔数);
+    expect(有集.笔数).toBe(4);
+    expect(无集.按币.find((x) => x.币种 === "CNY")?.合计).toBeCloseTo(150.004, 6);
+    expect(有集.按币.find((x) => x.币种 === "CNY")?.合计).toBe(100.004);
+    expect(有集.按币.find((x) => x.币种 === "EUR")).toEqual({ 币种: "EUR", 合计: 0 });
+    expect(有集.按币.map((x) => ({ currency: x.币种, value: x.合计 }))).toEqual(页.map((r) => ({ currency: r.currency, value: r.value })));
     expect(每项目取第一次([], (x: { id: string }) => x.id)).toEqual([]);
   });
 

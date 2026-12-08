@@ -1,7 +1,7 @@
 /**
  * 复盘指标口径（4.3 阶段 1）。纯函数：输入已经取好的记录，输出数。一个指标只在这里定义一次。
  *
- * 页面先不改调用。公式按 ent/main 现在的算法抄，数字必须和页面函数一致；对不上的同名指标各自留函数，不捏成一个数。
+ * 页面先不改调用。公式按 ent/main 现在的算法抄，数字必须和页面函数一致；对不上的同名指标各留函数，不捏成一个数（如 问数据签约 的加法同 sumRows，不复用 按币种合计）。
  * 个人 / 团队是同一套（「我的」只是先按负责人筛过，再把公海里的从「新建」拿掉）。渠道是另一套。
  * 渠道投入按 main（L4c 已合）：只加「消耗」，充值不进合计 / 产出比 / 看板投入；没标种类的老行当消耗（同 channel-stats.ts 消耗投入）。
  *
@@ -655,12 +655,23 @@ export function 问数据线索(项目们: readonly (一段项目 & { 起步阶�
 
 /**
  * 问数据签约金额 / 单数：一段里第一次「商机 → 订单」的项目，金额用项目 amount，按币种加，不换汇、不走合同金额。
- * 同 report-run.ts 企业版按项目 的 contract_amount / contract_count。输入按时间从早到晚。
+ * 同 report-run.ts 企业版按项目 的 contract_amount / contract_count（含 E-846 金额不算的项目）。输入按时间从早到晚。
  */
-export function 问数据签约(留痕们: readonly { projectId: string; amount: number; currency: string }[]): { 笔数: number; 按币: 币种合计[] } {
+export function 问数据签约(
+  留痕们: readonly { projectId: string; amount: number; currency: string }[],
+  金额不算?: ReadonlySet<string>,
+): { 笔数: number; 按币: 币种合计[] } {
   const 数过 = new Set<string>();
   const 单们 = 留痕们.filter((l) => !数过.has(l.projectId) && (数过.add(l.projectId), true));
-  return { 笔数: 单们.length, 按币: 按币种合计(单们.map((l) => ({ amount: l.amount, currency: l.currency }))) };
+  // 金额不算的项目（E-846 只因创建人看得到的）：单数照算，金额不加。
+  // 加法同页面 sumRows（report-query.ts）：按币种分行、保留 0 行、不取整，所以不复用 按币种合计（它跳 0、四舍五入两位）。
+  const 币们 = new Map<string, number>();
+  for (const l of 单们) {
+    if (金额不算?.has(l.projectId)) continue;
+    币们.set(l.currency, (币们.get(l.currency) ?? 0) + l.amount);
+  }
+  const 按币 = [...币们].map(([币种, 合计]): 币种合计 => ({ 币种, 合计 })).sort((a, b) => b.合计 - a.合计);
+  return { 笔数: 单们.length, 按币 };
 }
 
 /**
