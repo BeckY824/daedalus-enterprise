@@ -1,6 +1,7 @@
 import { 待认领条件, 数据页按人排待认领 } from "@/lib/project/pending-claim";
 import { prisma } from "@/lib/prisma";
 import { 成员选项 } from "@/lib/utils";
+import { 一段合计, 线索瀑布, 现状转商机数 } from "@/lib/review/metrics";
 import { 阶段们, 字典of, 本套位置, 结局们of, 是交付, type 阶段, type 阶段字典 } from "@/lib/project/nodes";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 是我放回的公海项目条件 } from "@/lib/project/pool-owner";
@@ -10,7 +11,7 @@ import { 项目漏斗of, type 漏斗格 } from "./funnel";
 import { 不算补建, 不进统计, 仅记录用的, 历史分析来源, 历史成交无合同的, 留痕不算历史分析, 并条件 } from "@/lib/project/system-created";
 import { 批次条件, 读批次, 批次参数, 批次下拉项, type 批次筛 } from "@/lib/project/import-batch";
 import { 后售客户片段 } from "@/lib/project/after-sale";
-import { 合计金额, 合计金额列, 按展示金额分组, 展示外币条件 } from "@/lib/project/order-amount";
+import { 合计金额, 合计金额列, 按展示金额分组, 展示外币条件, type 带金额的项目 } from "@/lib/project/order-amount";
 import { 后售培育名, 同名们 } from "@/lib/project/stage-dict";
 import { 线索流失细分详, 细分候选行 } from "@/lib/enterprise/lost-split";
 import { 重复线索名们 } from "@/lib/enterprise/cust-status-auto-db";
@@ -100,25 +101,13 @@ async function 后售那片(): Promise<Prisma.ProjectWhereInput> {
   return { AND: [{ phase: "线索", node: { in: 同名们("潜客培育") } }, await 后售客户片段()] };
 }
 
+/** 线索瀑布各节点的数（算法在复盘口径层 review/metrics.ts 线索瀑布；这里只补页面的默认字典：团队版字典） */
 export function 线索节点of(rows: readonly 线索行[], 字典: 阶段字典 = 字典of(false)): 线索节点格[] {
-  const 在线索 = rows.filter((p) => p.phase === "线索").map((p) => 拆后的节点(本套位置(p, 字典)));
-  return 统计节点们("线索", 字典).map((node) => {
-    const 这里 = 在线索.filter((p) => p.node === node);
-    const 死了 = 这里.filter((p) => p.result === "线索流失");
-    return {
-      node,
-      count: 个数(这里.filter((p) => !p.result && !p.pooledAt)),
-      流失: 个数(死了.filter((p) => !p.拆出 && !p.判无效)),
-      判无效: 个数(死了.filter((p) => !p.拆出 && p.判无效)),
-      项目合并: 个数(死了.filter((p) => p.拆出 === "项目合并")),
-      重复线索: 个数(死了.filter((p) => p.拆出 === "重复线索")),
-      退回公海: 个数(这里.filter((p) => !p.result && p.pooledAt)),
-    };
-  });
+  return 线索瀑布(rows, 字典);
 }
-/** 走出线索阶段、进了商机或订单的（有结局的按结局认阶段：线索流失归线索，不算） */
+/** 走出线索阶段、进了商机或订单的（有结局的按结局认阶段：线索流失归线索，不算）。算法在 review/metrics.ts 现状转商机数 */
 export function 线索转商机of(rows: readonly 线索行[]): number {
-  return 个数(rows.filter((p) => p.phase !== "线索" && p.result !== "线索流失"));
+  return 现状转商机数(rows);
 }
 /** 只看（P15）：一个人 = 只这个人；一串 = 这些人里的（复盘「全部」= 上级能看的这一圈，服务端兜底） */
 export type 只看谁 = string | readonly string[];
@@ -357,6 +346,72 @@ export type 项目一段 = {
   线索转商机: number;
 };
 
+/** 一段里转商机 / 转订单的留痕行（只用到这几列） */
+export type 一段留痕行 = { projectId: string; fromPhase: string | null; at: Date; project: { ownerId: string; result?: string | null } };
+export type 一段结局行 = 带金额的项目 & { id: string; ownerId: string; result: string | null; closedAt: Date | null; amountPending?: boolean };
+
+/**
+ * 项目一段 里内存加总的那一段（纯函数，不查库；P2-L4d-r1 从 项目一段 原样抽出，页面输出不变）。
+ * 新 = 已排掉补建 / 历史分析 / 仅记录用、只看某人时已丢掉公海的；变、结 由调用方按时间段和负责人条件给好。
+ * 进桶：走势图落桶的回调（页面传真的，守卫传空函数）。复盘口径层 src/lib/review/metrics.ts 一段合计 与它对账（tests/review-metrics.test.ts）。
+ */
+export function 加总一段(
+  新: readonly { ownerId: string; createdAt: Date }[],
+  变: readonly 一段留痕行[],
+  结: readonly 一段结局行[],
+  本位币: string,
+  进桶: (d: Date, k: "新建" | "转商机" | "转订单" | "成功交付") => void,
+) {
+  const 人 = new Map<string, 人行一段>();
+  const 行 = (id: string) => {
+    const r = 人.get(id) ?? { id, name: "", 新建: 0, 转商机: 0, 转订单: 0, 成功交付: 0, 交付金额: 0, 没成: 0 };
+    // 公海里没负责人的（企业版进公海清空了）不算在谁头上，只进合计
+    if (id) 人.set(id, r);
+    return r;
+  };
+
+  for (const p of 新) {
+    进桶(p.createdAt, "新建");
+    行(p.ownerId).新建++;
+  }
+  const 数过 = new Set<string>();
+  for (const l of 变) {
+    const k = l.fromPhase === "线索" ? "转商机" : "转订单";
+    if (数过.has(`${k}:${l.projectId}`)) continue;
+    数过.add(`${k}:${l.projectId}`);
+    进桶(l.at, k);
+    行(l.project.ownerId)[k]++;
+  }
+  const 合计 = { 新建: 新.length, 转商机: 0, 转订单: 0, 成功交付: 0, 交付金额: 0, 线索流失: 0, 丢单: 0, 异常状态: 0 };
+  for (const k of 数过) 合计[k.startsWith("转商机") ? "转商机" : "转订单"]++;
+  let 外币 = 0;
+  let 交付待核 = 0;
+  for (const p of 结) {
+    const r = (是交付(p.result) ? "成功交付" : p.result) as "成功交付" | "线索流失" | "丢单" | "异常状态";
+    if (!(r in 合计)) continue;
+    合计[r]++;
+    if (r === "成功交付") {
+      进桶(p.closedAt!, "成功交付");
+      const 钱 = 合计金额(p);
+      const 算 = 钱.币种 === 本位币 ? 钱.数 : 0;
+      if (钱.币种 !== 本位币 && 钱.数 > 0) 外币++;
+      合计.交付金额 += 算;
+      if (钱.币种 === 本位币 && p.amountPending) 交付待核++;
+      const x = 行(p.ownerId);
+      x.成功交付++;
+      x.交付金额 += 算;
+    } else if (r === "线索流失" || r === "丢单") 行(p.ownerId).没成++;
+  }
+
+  // 现在结局是「异常状态」的不算成交（E-789：作废、纠纷取消、项目停滞不算业绩）；「转订单」数照旧（记录进过订单就数一次），改回进程后恢复算
+  const 现异常 = new Set(变.filter((l) => l.project.result === "异常状态").map((l) => l.projectId));
+  const 成交了 = new Set<string>([
+    ...[...数过].filter((k) => k.startsWith("转订单:")).map((k) => k.slice("转订单:".length)).filter((id) => !现异常.has(id)),
+    ...结.filter((p) => 是交付(p.result)).map((p) => p.id),
+  ]);
+  return { 合计, 外币, 交付待核, 人, 成交了 };
+}
+
 /**
  * 一段时间里发生了什么。
  *   新建：项目建在这一段（createdAt）；补建的（老客户补的潜客培育，system-created.ts）不算，漏斗、线索瀑布、线索转商机这批也不带它
@@ -408,60 +463,25 @@ export async function 项目一段(from: Date, to: Date, 粒: 粒度, 本位币:
     b[k]++;
     桶.set(label, b);
   };
-  const 人 = new Map<string, 人行一段>();
-  const 行 = (id: string) => {
-    const r = 人.get(id) ?? { id, name: "", 新建: 0, 转商机: 0, 转订单: 0, 成功交付: 0, 交付金额: 0, 没成: 0 };
-    // 公海里没负责人的（企业版进公海清空了）不算在谁头上，只进合计
-    if (id) 人.set(id, r);
-    return r;
-  };
-
-  for (const p of 新) {
-    进桶(p.createdAt, "新建");
-    行(p.ownerId).新建++;
-  }
-  const 数过 = new Set<string>();
+  // 合计、按人、成交、外币读复盘口径层（一段合计）；走势图落桶是页面自己的事，这里只喂桶
+  const 留痕们 = 变.map((l) => ({ projectId: l.projectId, fromPhase: l.fromPhase ?? "", toPhase: l.fromPhase === "线索" ? "商机" : "订单", at: l.at, ownerId: l.project.ownerId, 现结局: l.project.result ?? null }));
+  const 层 = 一段合计(新全, 留痕们, 结 as 一段结局行[], 本位币, 只看 !== undefined);
+  for (const p of 新) 进桶(p.createdAt, "新建");
+  const 桶数过 = new Set<string>();
   for (const l of 变) {
     const k = l.fromPhase === "线索" ? "转商机" : "转订单";
-    if (数过.has(`${k}:${l.projectId}`)) continue;
-    数过.add(`${k}:${l.projectId}`);
+    if (桶数过.has(`${k}:${l.projectId}`)) continue;
+    桶数过.add(`${k}:${l.projectId}`);
     进桶(l.at, k);
-    行(l.project.ownerId)[k]++;
   }
-  const 合计 = { 新建: 新.length, 转商机: 0, 转订单: 0, 成功交付: 0, 交付金额: 0, 线索流失: 0, 丢单: 0, 异常状态: 0 };
-  for (const k of 数过) 合计[k.startsWith("转商机") ? "转商机" : "转订单"]++;
-  let 外币 = 0;
-  let 交付待核 = 0;
-  for (const p of 结) {
-    const r = (是交付(p.result) ? "成功交付" : p.result) as "成功交付" | "线索流失" | "丢单" | "异常状态";
-    if (!(r in 合计)) continue;
-    合计[r]++;
-    if (r === "成功交付") {
-      进桶(p.closedAt!, "成功交付");
-      const 钱 = 合计金额(p);
-      const 算 = 钱.币种 === 本位币 ? 钱.数 : 0;
-      if (钱.币种 !== 本位币 && 钱.数 > 0) 外币++;
-      合计.交付金额 += 算;
-      if (钱.币种 === 本位币 && p.amountPending) 交付待核++;
-      const x = 行(p.ownerId);
-      x.成功交付++;
-      x.交付金额 += 算;
-    } else if (r === "线索流失" || r === "丢单") 行(p.ownerId).没成++;
-  }
-
-  // 现在结局是「异常状态」的不算成交（E-789：作废、纠纷取消、项目停滞不算业绩）；「转订单」数照旧（记录进过订单就数一次），改回进程后恢复算
-  const 现异常 = new Set(变.filter((l) => l.project.result === "异常状态").map((l) => l.projectId));
-  const 成交了 = new Set<string>([
-    ...[...数过].filter((k) => k.startsWith("转订单:")).map((k) => k.slice("转订单:".length)).filter((id) => !现异常.has(id)),
-    ...结.filter((p) => 是交付(p.result)).map((p) => p.id),
-  ]);
+  for (const p of 结) if (是交付(p.result)) 进桶(p.closedAt!, "成功交付");
 
   return {
-    合计: { ...合计, ...(交付待核 > 0 ? { 交付金额待核: 交付待核 } : {}) },
-    成交: 成交了.size,
+    合计: { 新建: 层.新建, 转商机: 层.转商机, 转订单: 层.转订单, 成功交付: 层.成功交付, 交付金额: 层.交付金额, 线索流失: 层.线索流失, 丢单: 层.丢单, 异常状态: 层.异常状态, ...(层.交付金额待核 ? { 交付金额待核: 层.交付金额待核 } : {}) },
+    成交: 层.成交,
     trend: [...桶.values()].sort((a, b) => a.label.localeCompare(b.label)),
-    按人: (await 起名(人)).sort((a, b) => b.交付金额 - a.交付金额 || b.成功交付 - a.成功交付 || b.转订单 - a.转订单 || b.转商机 - a.转商机 || b.新建 - a.新建),
-    外币,
+    按人: (await 起名(new Map(层.按人.map((r) => [r.id, { ...r, name: "" }])))).sort((a, b) => b.交付金额 - a.交付金额 || b.成功交付 - a.成功交付 || b.转订单 - a.转订单 || b.转商机 - a.转商机 || b.新建 - a.新建),
+    外币: 层.外币,
     漏斗: 项目漏斗of(新),
     线索节点: 线索节点of(新全.map((p) => ({ ...p, ...流失.去向.get(p.id), 后售: 后售的.has(p.id) })), 字典),
     线索转商机: 线索转商机of(新),
