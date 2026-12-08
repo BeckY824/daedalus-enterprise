@@ -54,11 +54,13 @@ function 取依据(原话: string, 客户: { name: string; shortName: string | n
     const w = (词 ?? "").replace(/[\s　]+/g, "");
     if ([...w].length >= 名最短 && 文.includes(w)) 加(w, 弱);
   };
-  试(客户.name, false);
-  试(客户.shortName, false);
+  // 客户名 / 简称同样套弱名判定：两字个人客户名、「X总」类带称呼的简称不单独作强依据
+  试(客户.name, 是弱联系人名(客户.name));
+  试(客户.shortName, 客户.shortName ? 是弱联系人名(客户.shortName) : false);
   if (客户.customerNo != null) {
     const n = String(客户.customerNo).padStart(5, "0");
-    if (原话.replace(/\s+/g, "").toUpperCase().includes(`NO.${n}`)) 加(`NO.${n}`, false);
+    // 后面不许再紧跟数字：NO.123456 不当 NO.12345
+    if (new RegExp(`NO\\.${n}(?!\\d)`).test(原话.replace(/\s+/g, "").toUpperCase())) 加(`NO.${n}`, false);
   }
   const 号们 = 原话号码们(原话);
   for (const c of 联系人们) {

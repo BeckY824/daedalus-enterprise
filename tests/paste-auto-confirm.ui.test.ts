@@ -40,7 +40,7 @@ beforeAll(async () => {
     import ProposalCard from '@/components/ProposalCard';
     import ProposalBatch from '@/components/ProposalBatch';
     const root=createRoot(document.getElementById('root'));
-    const 卡=(id)=>({id,kind:'add_followup',customerId:'c1',customerName:'某某贸易有限公司',reason:'x',type:'PHONE',title:'',content:'电话聊了报价',occurredAt:new Date(Date.UTC(2099,0,1,9)).toISOString()});
+    const 卡=(id)=>({id,kind:'add_followup',customerId:'c1',customerName:'某某贸易有限公司',reason:'x',type:'PHONE',title:'',content:'电话聊了报价',occurredAt:new Date().toISOString()});
     const 包=(x)=><ConfigProvider locale={zhCN}><App><BusinessProvider value={DEFAULT_BUSINESS}><div className="cli-col">{x}</div></BusinessProvider></App></ConfigProvider>;
     window.__render=(自动=true)=>root.render(包(<ProposalCard proposal={卡('p1')} 记号="home:t1:p1" 自动确认={自动}/>));
     window.__批=()=>root.render(包(<ProposalBatch proposals={[卡('p1'),卡('p2')]} 记号前缀="home:t2"/>));

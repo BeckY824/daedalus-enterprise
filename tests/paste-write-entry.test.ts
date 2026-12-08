@@ -22,6 +22,12 @@ describe("粘贴直写入口范围", () => {
     expect(i).toBeGreaterThan(0);
     expect(r.indexOf("判直写({", i)).toBeGreaterThan(i);
   });
+  it("服务端：写前确认开着、一张卡都没出时也补「没有写入」（补话不排除 要确认）", () => {
+    const r = 读("src/app/api/ai/stream/route.ts");
+    const 行 = r.split("\n").find((l) => l.includes("const 补话")) ?? "";
+    expect(行).toContain("r.proposals.length === 0");
+    expect(行).not.toContain("要确认");
+  });
   it("留痕：来源只进审计 detail，不进权限判断", () => {
     const a = 读("src/app/(app)/dashboard/apply.ts");
     expect(a).toContain("...(来源 ? { 来源 } : {})");

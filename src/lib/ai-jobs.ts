@@ -138,7 +138,10 @@ export function 读回执(记号: string): 落印回执 | undefined {
 const 自动确认表 = new Set<string>();
 
 export function 记下自动确认(记号: string): void {
-  if (自动确认表.size > 2000) 自动确认表.clear();
+  if (自动确认表.size > 2000) {
+    const 最早 = 自动确认表.values().next().value;
+    if (最早 !== undefined) 自动确认表.delete(最早);
+  }
   自动确认表.add(记号);
 }
 
