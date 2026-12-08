@@ -90,11 +90,11 @@ export async function 读客户(db: Pick<Tx, "customer">, id: string): Promise<�
  * 创建人、来源渠道、渠道触点、客户分配四项取建档更早那家（E-1050）：先比建档时间，判不出才查名下最早关联记录（项目、联系人、首条沟通取最小），再判不出才参考编号（编号小的算更早，降到最后）
  */
 async function 最早关联时间(db: Pick<Tx, "project" | "contact" | "followUp">, customerId: string): Promise<Date | null> {
-  const [项, 人, 沟] = await 看已删(() => 看全部(() => Promise.all([
-    db.project.findFirst({ where: { customerId }, orderBy: { createdAt: "asc" }, select: { createdAt: true } }),
-    db.contact.findFirst({ where: { customerId }, orderBy: { createdAt: "asc" }, select: { createdAt: true } }),
-    db.followUp.findFirst({ where: { customerId }, orderBy: { occurredAt: "asc" }, select: { occurredAt: true } }),
-  ])));
+  const [项, 人, 沟] = await 看全部(() => Promise.all([
+    db.project.findFirst({ where: { customerId, deletedAt: null }, orderBy: { createdAt: "asc" }, select: { createdAt: true } }),
+    db.contact.findFirst({ where: { customerId, deletedAt: null }, orderBy: { createdAt: "asc" }, select: { createdAt: true } }),
+    db.followUp.findFirst({ where: { customerId, deletedAt: null }, orderBy: { occurredAt: "asc" }, select: { occurredAt: true } }),
+  ]));
   const 们 = [项?.createdAt, 人?.createdAt, 沟?.occurredAt].filter((d): d is Date => !!d).map((d) => d.getTime());
   return 们.length ? new Date(Math.min(...们)) : null;
 }
@@ -106,6 +106,7 @@ export async function 判更早(db: Pick<Tx, "project" | "contact" | "followUp">
   return 谁建档更早({ ...一, 最早关联: 甲 }, { ...二, 最早关联: 乙 });
 }
 type 渠道三列 = { channelId: string | null; attributionChannelId: string | null; channelOwnerId: string | null };
+type 渠道组写下 = 渠道三列 & { touchpoint?: string | null };
 const 取早值之: (c: 客户行) => 取早值 = (c) => ({ 创建人: c.creator?.userId ?? null, 来源渠道: c.channelId ?? null, 渠道触点: c.touchpoint || null, 客户分配: c.assignWay || null });
 
 const 名 = (c: Pick<客户行, "name" | "shortName" | "customerNo" | "id">) => 通知里的客户名(c);
@@ -388,7 +389,7 @@ type 合并明细 = {
   审批人: { id: string; 原: string | null; 新: string | null }[];
   补空: 补空;
   /** 四项取建档更早那家（E-1050）：按谁取（留下 / 并掉 / 平）、真改了的格（原 = 留下那家合并前的值，新 = 写进去的值；渠道另记渠道负责人）。老合并单没有这一项 */
-  取早?: { 按: 谁早; 改: Partial<Record<取早项, { 原: string | null; 新: string | null }>>; 渠道组?: { 原: 渠道三列; 写下: 渠道三列 }; 来源: Record<取早项, "留下" | "并掉"> };
+  取早?: { 按: 谁早; 改: Partial<Record<取早项, { 原: string | null; 新: string | null }>>; 渠道组?: { 原: 渠道三列; 写下: 渠道组写下 }; 来源: Record<取早项, "留下" | "并掉"> };
   退回次数: number;
   /** 两家都在公海（系统管理员并）：合并台账靠它把这张客户合并单列进去（P-合并-07） */
   公海?: true;
@@ -601,7 +602,7 @@ async function 挪(tx: Tx, A: 客户行, B: 客户行, me: 合并人, 现在: Da
     : undefined;
   明.取早 = {
     按: 早, 改: Object.fromEntries((Object.keys(要改) as 取早项[]).map((k) => [k, { 原: A值[k], 新: 要改[k] ?? null }])),
-    ...(写下渠道 ? { 渠道组: { 原: { channelId: A.channelId ?? null, attributionChannelId: A.attributionChannelId ?? null, channelOwnerId: A.channelOwnerId ?? null }, 写下: 写下渠道 } } : {}),
+    ...(写下渠道 ? { 渠道组: { 原: { channelId: A.channelId ?? null, attributionChannelId: A.attributionChannelId ?? null, channelOwnerId: A.channelOwnerId ?? null }, 写下: { ...写下渠道, touchpoint: 要改.渠道触点 !== undefined ? 要改.渠道触点 : A值.渠道触点 } } } : {}),
     来源: Object.fromEntries((["创建人", "来源渠道", "渠道触点", "客户分配"] as 取早项[]).map((k) => [k, k in 要改 ? "并掉" : "留下"])) as Record<取早项, "留下" | "并掉">,
   };
   const 取早数据: Prisma.CustomerUncheckedUpdateInput = {
@@ -1206,8 +1207,10 @@ async function 挪回(tx: Tx, 原文: string, A: string, B: string, A退回: num
     if (改.来源渠道 || 改.渠道触点) {
       // 渠道这几列成对：都还是合并写下的值才整组还原；有一列被改过就整组保留现在的值
       const 组 = 明.取早.渠道组;
-      const 没动 = (!改.来源渠道 || (!!组 && 现?.channelId === 组.写下.channelId && 现?.attributionChannelId === 组.写下.attributionChannelId && 现?.channelOwnerId === 组.写下.channelOwnerId))
-        && (!改.渠道触点 || 现?.touchpoint === 改.渠道触点.新);
+      const 触点现 = 现?.touchpoint || null;
+      const 没动 = (!改.来源渠道 || (!!组 && 现?.channelId === 组.写下.channelId && 现?.attributionChannelId === 组.写下.attributionChannelId && 现?.channelOwnerId === 组.写下.channelOwnerId
+        && (组.写下.touchpoint === undefined || 触点现 === (组.写下.touchpoint || null))))
+        && (!改.渠道触点 || 触点现 === (改.渠道触点.新 || null));
       if (没动) {
         if (改.来源渠道 && 组) Object.assign(回, 组.原);
         if (改.渠道触点) 回.touchpoint = 改.渠道触点.原;
