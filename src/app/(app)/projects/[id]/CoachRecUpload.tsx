@@ -26,7 +26,8 @@ import { CoachRecConfirm } from "./CoachRecConfirm";
 import { 片上限字节, 文件上限字节, 建议WiFi字节, 选文件accept } from "@/lib/enterprise/coach-rec";
 import { 文件名打码 } from "@/lib/enterprise/notice-mask";
 import { HoldToTalkPanel } from "@/components/CoachRecorder/HoldToTalkPanel";
-import { 传文件慢话 } from "@/components/CoachRecorder/uploader";
+import { 传文件慢话, 建片队列 } from "@/components/CoachRecorder/uploader";
+import { 建浏览器片存储, 按录音分组, type 片存储 } from "@/components/CoachRecorder/chunk-store";
 
 /** 字节数没有（空、0）写「—」，不写成 1KB */
 const 读大小 = (n: number | null | undefined) => (!n ? "—" : n >= 1024 * 1024 ? `${(n / 1024 / 1024).toFixed(1)}MB` : `${Math.max(1, Math.round(n / 1024))}KB`);
@@ -317,7 +318,7 @@ export function PendingCard({ 录, 删, 可提交 = false, 开确认, 补段 }: 
 /**
  * 沟通卡最上面的录音草稿条（只有录的人自己看得到）：没传完的写「上次传到 62%」+「接着传」「删掉」；传完待提交的出待提交卡
  */
-export function CoachRecDrafts({ projectId, 项目名, 草稿们, 可提交 = false, 数据 }: { projectId: string; 项目名: string; 草稿们: 录音给界面[]; 可提交?: boolean; 数据?: 项目主题们 | null }) {
+export function CoachRecDrafts({ projectId, 项目名, 草稿们, 可提交 = false, 已暂停 = false, 数据 }: { projectId: string; 项目名: string; 草稿们: 录音给界面[]; 可提交?: boolean; /** 录音点评开关被关：只留「保存 / 删掉」，不能接着传、新录、提交 */ 已暂停?: boolean; 数据?: 项目主题们 | null }) {
   const router = useRouter();
   const [续, set续] = useState<录音给界面 | null>(null);
   const [补, set补] = useState<录音给界面 | null>(null);
@@ -349,6 +350,49 @@ export function CoachRecDrafts({ projectId, 项目名, 草稿们, 可提交 = fa
   const [问删, set问删] = useState<string | null>(null);
   const [忙, set忙] = useState(false);
   const [错, set错] = useState<string | null>(null);
+  // 本机暂存（F-071 第二批）：本账号还有没传上去的片 → 草稿上写「有 N 段没传完，接着传 / 丢掉」；暂存里对不上草稿的（已传完、已删）安静清掉
+  const 账号 = 数据?.填写人?.id;
+  const [暂存们, set暂存们] = useState<{ 录音: string; 段数: number; 片们: { 段: number; 片: number; 数据: Blob }[] }[]>([]);
+  const 存储 = useRef<片存储 | null>(null);
+  const 草稿号们 = 草稿们.filter((d) => d.status === "上传中" && d.sourceKind !== "上传").map((d) => d.id).join(",");
+  useEffect(() => {
+    if (!账号) return;
+    let 作废 = false;
+    void (async () => {
+      存储.current ??= 建浏览器片存储();
+      const 库 = 存储.current;
+      if (!库) return;
+      const 组们 = 按录音分组(await 库.列(账号));
+      const 在 = new Set(草稿号们.split(",").filter(Boolean));
+      for (const g of 组们) if (!在.has(g.录音)) await 库.清录音(账号, g.录音);
+      if (!作废) set暂存们(组们.filter((g) => 在.has(g.录音)));
+    })().catch(() => {});
+    return () => { 作废 = true; };
+  }, [账号, 草稿号们]);
+  const 丢暂存 = async (录音: string) => {
+    if (账号) await 存储.current?.清录音(账号, 录音).catch(() => {});
+    set暂存们((x) => x.filter((g) => g.录音 !== 录音));
+  };
+  /** 接着传：把本机暂存的片按片号续传（服务端按片号覆盖，重复传不要紧），传完再 finish */
+  const 接着传暂存 = async (g: { 录音: string; 片们: { 段: number; 片: number; 数据: Blob }[] }) => {
+    set忙(true);
+    set错(null);
+    const q = 建片队列({ 每秒字节: 3000, 账号, 存储: 存储.current });
+    q.给编号(g.录音);
+    for (const x of g.片们) q.放(x.段, x.片, x.数据);
+    for (;;) {
+      if (await q.等传完(60_000)) break;
+      const s = q.状态();
+      if (s.错 || s.停了) break;
+    }
+    const 失败 = q.状态().错;
+    if (失败) { set忙(false); set暂存们((x) => x.filter((y) => y.录音 !== g.录音)); return set错(`${失败}（已传上去的还在，可以保存或删掉）`); }
+    const r = await 调(`/api/coach-rec/${g.录音}/finish`, { method: "POST", headers: { "content-type": "application/json" }, body: "{}" }).catch(() => null);
+    set忙(false);
+    set暂存们((x) => x.filter((y) => y.录音 !== g.录音));
+    if (!r || !r.ok) return set错(r ? 话(r, "没保存上，请重试") : "网络断了，没保存上，请到草稿上点「保存已传的」");
+    router.refresh();
+  };
   if (!草稿们.length) return null;
   const 删 = async (id: string) => {
     set忙(true);
@@ -357,6 +401,7 @@ export function CoachRecDrafts({ projectId, 项目名, 草稿们, 可提交 = fa
     set忙(false);
     if (!r || !r.ok) return set错(r ? 话(r, "没删掉，请重试") : "网络断了，请重试");
     set问删(null);
+    void 丢暂存(id);
     router.refresh();
   };
   /** 录着断掉留下的「上传中」录音：这一段传上去了就传完（拼起来）；这一段一片没有、前面有段的退回待提交；都没有只能删 */
@@ -371,9 +416,18 @@ export function CoachRecDrafts({ projectId, 项目名, 草稿们, 可提交 = fa
   };
   return (
     <div className="crec-drafts" data-testid="crec-drafts" aria-label="我的录音草稿">
+      {已暂停 && <div className="crec-hint" data-testid="crec-paused">录音点评已暂停，这些草稿只能保存或删掉，不能新录</div>}
       {草稿们.map((d) => (
         <div key={d.id} className="crec-draft" data-testid="crec-draft">
-          {d.status === "上传中" && d.sourceKind !== "上传" ? (
+          {已暂停 ? (
+            <div className="crec-draft-row">
+              <span className="crec-draft-t" data-testid="crec-paused-row">{d.status === "上传中" ? `上次录音没传完，已传上去 ${读大小(d.已收字节)}` : "录音已保存，还没提交"}</span>
+              <span className="crec-acts">
+                {d.status === "上传中" && d.sourceKind !== "上传" && (d.已收片.some((x) => x.段 > d.段数) || d.段数 > 0) && <Button size="small" type="primary" loading={忙} onClick={() => void 保存已传(d)} data-testid="crec-save-left">保存已传的</Button>}
+                <Button size="small" danger type="text" onClick={() => set问删(d.id)}>删掉</Button>
+              </span>
+            </div>
+          ) : d.status === "上传中" && d.sourceKind !== "上传" ? (
             <div className="crec-draft-row">
               <span className="crec-draft-t" data-testid="crec-rec-left">上次录音没传完（页面关了或断网），已传上去 {读大小(d.已收字节)}</span>
               <span className="crec-acts">
@@ -392,6 +446,15 @@ export function CoachRecDrafts({ projectId, 项目名, 草稿们, 可提交 = fa
           ) : (
             <PendingCard 录={d} 删={() => set问删(d.id)} 可提交={可提交} 开确认={set确认} 补段={set补} />
           )}
+          {!已暂停 && 暂存们.filter((g) => g.录音 === d.id).map((g) => (
+            <div key={g.录音} className="crec-draft-row" data-testid="crec-local-left">
+              <span className="crec-draft-t">有 {g.段数} 段没传完（还在这台设备上）</span>
+              <span className="crec-acts">
+                <Button size="small" type="primary" loading={忙} onClick={() => void 接着传暂存(g)} data-testid="crec-local-resume">接着传</Button>
+                <Button size="small" danger type="text" disabled={忙} onClick={() => void 丢暂存(g.录音)} data-testid="crec-local-drop">丢掉</Button>
+              </span>
+            </div>
+          ))}
           {问删 === d.id && (
             <div className="pd-del-band" role="group" aria-label="确认删掉这条录音" onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); set问删(null); } }}>
               <span className="pd-del-band-t">删掉后录音文件一起删，不能恢复</span>
