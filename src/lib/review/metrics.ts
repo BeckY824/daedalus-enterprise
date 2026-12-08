@@ -3,7 +3,7 @@
  *
  * 页面先不改调用。公式按 ent/main 现在的算法抄，数字必须和页面函数一致；对不上的同名指标各自留函数，不捏成一个数。
  * 个人 / 团队是同一套（「我的」只是先按负责人筛过，再把公海里的从「新建」拿掉）。渠道是另一套。
- * 渠道投入按 main：EntChannelInvest 每一笔都加，不看种类。L4c 会改成只加「消耗」，本文件不提前改。
+ * 渠道投入按 main（L4c 已合）：只加「消耗」，充值不进合计 / 产出比 / 看板投入；没标种类的老行当消耗（同 channel-stats.ts 消耗投入）。
  *
  * 取数（SQL、按人范围、历史分析留痕人）仍在各页的 *-db / page 里。这里不查库。
  *
@@ -38,9 +38,14 @@ export function 按币种合计(行: readonly { amount: number; currency: string
   return [...m.entries()].map(([币种, 合]) => ({ 币种, 合计: 分(合) })).sort((a, b) => b.合计 - a.合计);
 }
 
+/** 只有明确标了「充值」才不进投入合计；没标、空串、老数据都当消耗（同 channel-stats.ts 消耗投入） */
+export function 消耗投入<T extends { kind?: string | null }>(行: readonly T[]): T[] {
+  return 行.filter((x) => x.kind !== "充值");
+}
+
 /**
  * 产出比 = 成交 ÷ 投入，两位小数。同 channel-stats.ts 算产出比：这个函数不看投入种类。
- * main 上调用方把 EntChannelInvest 全部喂进来；L4c 会先去掉「充值」再喂。
+ * 调用方先过 消耗投入（去掉「充值」）再喂，同 channel-stats.ts。
  */
 export function 产出比(成交: readonly 币种合计[], 投入: readonly 币种合计[]): { 产出比: number | null; 产出比说明: string | null } {
   const 投 = 投入.filter((x) => x.合计 !== 0);
@@ -119,7 +124,7 @@ function 成交待核(们: readonly { amountPending?: boolean }[]): { 累计成�
 /**
  * 渠道列表「全部」那一排。同 channel-stats.ts 算渠道统计。
  * 待认领不进任何一格，只单列个数。金额用记录上的 amount / currency（取数时已经换成 合计金额）。
- * 投入：main 全部加总，记录上多带的种类字段不读。
+ * 投入：只加消耗（过 消耗投入），同 算渠道统计。
  */
 export function 渠道列表数(
   渠道们: readonly 统计用渠道[],
@@ -134,7 +139,7 @@ export function 渠道列表数(
     (项目按渠道.get(p.channelId) ?? 项目按渠道.set(p.channelId, []).get(p.channelId)!).push(p);
   }
   const 投入按渠道 = new Map<string, 统计用投入[]>();
-  for (const x of 投入们) (投入按渠道.get(x.channelId) ?? 投入按渠道.set(x.channelId, []).get(x.channelId)!).push(x);
+  for (const x of 消耗投入(投入们)) (投入按渠道.get(x.channelId) ?? 投入按渠道.set(x.channelId, []).get(x.channelId)!).push(x);
   const 带名单 = 项目们.some((p) => p.在列表 !== undefined);
   const 名单of = (们: 统计用项目[]) => ({ 列表: 们.filter((p) => p.在列表).length, 公海: 们.filter((p) => !p.在列表 && p.在公海).length });
   const out: Record<string, 渠道统计> = {};
@@ -304,7 +309,7 @@ function 空期(): 渠道期数 {
 
 /**
  * 渠道看板每个渠道 × 每个周期的底数。同 channel-dash.ts 算看板底数。
- * 总线索 = 这段时间新建的项目（全部 = 关联项目，补建也算）。投入按日期落入这一档，main 全部加总。
+ * 总线索 = 这段时间新建的项目（全部 = 关联项目，补建也算）。投入按日期落入这一档，只加消耗。
  */
 export function 看板底数(
   渠道ids: readonly string[],
@@ -351,7 +356,7 @@ export function 看板底数(
     }
     for (const [id, 行] of 成交行) 表[id].成交 = 按币种合计(行);
     const 投入按渠道 = new Map<string, 看板投入[]>();
-    for (const x of 投入们) if (表[x.channelId] && 在(x.date)) 投入按渠道.set(x.channelId, [...(投入按渠道.get(x.channelId) ?? []), x]);
+    for (const x of 消耗投入(投入们)) if (表[x.channelId] && 在(x.date)) 投入按渠道.set(x.channelId, [...(投入按渠道.get(x.channelId) ?? []), x]);
     for (const [id, 行] of 投入按渠道) 表[id].投入 = 按币种合计(行);
     out[期] = 表;
   }
@@ -453,7 +458,7 @@ export function 新建项目数(项目们: readonly (Parameters<typeof 不算新
 }
 
 /** ownerId = 项目「现在」的负责人（页面用 project.ownerId），不是留痕当时的操作人（userId）；调用方别传成 userId */
-export type 留痕 = { projectId: string; fromPhase: string; toPhase: string; at: Date; ownerId: string };
+export type 留痕 = { projectId: string; fromPhase: string; toPhase: string; at: Date; ownerId: string; 现结局?: string | null };
 
 /**
  * 一段时间里的转商机 / 转订单：节点留痕从线索进商机、从商机进订单，一个项目一次。
@@ -624,7 +629,9 @@ export function 一段合计(新全: readonly 一段项目[], 留痕们: readonl
       x.交付金额 += 算;
     } else if (r === "线索流失" || r === "丢单") 行(p.ownerId).没成++;
   }
-  const 转订单ids = [...数过].filter((k) => k.startsWith("转订单:")).map((k) => k.slice("转订单:".length));
+  // 现在结局是「异常状态」的不算成交（E-789，同 加总一段）；「转订单」数照旧
+  const 现异常 = new Set(留痕们.filter((l) => l.现结局 === "异常状态").map((l) => l.projectId));
+  const 转订单ids = [...数过].filter((k) => k.startsWith("转订单:")).map((k) => k.slice("转订单:".length)).filter((id) => !现异常.has(id));
   const 交付ids = 结局们.filter((p) => 是交付(p.result)).map((p) => p.id);
   return {
     ...合计,
