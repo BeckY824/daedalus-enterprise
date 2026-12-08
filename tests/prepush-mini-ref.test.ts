@@ -69,9 +69,10 @@ describe("pre-push 分流测试引用", () => {
     expect(r.status).toBe(0);
     expect(r.调用).toBe("");
   });
-  it("混有 refs/heads/：走原逻辑（这里读不出基线 → 全套）", () => {
+  it("混有 refs/heads/：不走 refs/mini 零检查，按功能分支原逻辑跑相关用例", () => {
     const r = 跑(`refs/heads/x ${S} refs/mini/aaaaaaaa ${Z}\nrefs/heads/x ${S} refs/heads/x ${Z}\n`);
-    expect(r.stdout).toContain("预推送：全套");
+    expect(r.stdout).toContain("功能分支：只跑相关用例");
+    expect(r.调用).toContain("tsc --noEmit");
     expect(r.调用).toContain("eslint");
   });
   it("只删分支（refs/heads/）：原逻辑，直接放行", () => {
