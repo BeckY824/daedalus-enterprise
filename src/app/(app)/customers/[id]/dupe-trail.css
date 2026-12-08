@@ -1,0 +1,17 @@
+/* 客户详情「查重留痕」只读卡（二阶段 4.4，DupeTrailCard.tsx）：只用 :root token；一行放不下省略号、悬停看全；窄屏每条折行 */
+.dt-card { flex: none; max-width: 100%; min-width: 0; }
+.dt-sum { display: inline-flex; align-items: center; gap: var(--s1); height: 26px; padding: 0 10px; cursor: pointer; list-style: none;
+  border: 1px solid var(--field-line); border-radius: var(--r-ctl); background: var(--panel); color: var(--ink-soft); font-size: var(--fs-note); white-space: nowrap; }
+.dt-sum::-webkit-details-marker { display: none; }
+.dt-sum:hover { border-color: var(--brand-line); background: var(--brand-bg); color: var(--brand); }
+.dt-sum:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+.dt-n { color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.dt-body { margin-top: var(--s2); max-width: 100%; padding: var(--s2) var(--s3); border: 1px solid var(--field-line); border-radius: var(--r-ctl); background: var(--panel); font-size: var(--fs-note); }
+.dt-list { margin: 0; padding: 0; list-style: none; }
+.dt-row { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--s1) var(--s3); min-width: 0; padding: var(--s1) 0; }
+.dt-t { flex: none; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.dt-who, .dt-r, .dt-e { min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dt-who { max-width: 10em; }
+.dt-r { max-width: 16em; }
+.dt-k, .dt-e, .dt-x, .dt-empty, .dt-more { color: var(--text-muted); }
+.dt-x { flex: none; }
