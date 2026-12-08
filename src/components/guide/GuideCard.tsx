@@ -33,8 +33,8 @@ export default function GuideCard({ 身份, 事实, 已跳过 }: { 身份: 引�
       {视频 && (
         <>
           <Button size="small" type="link" onClick={() => set抽屉开(true)}>看 30 秒视频</Button>
-          <Drawer title={视频.标题} open={抽屉开} onClose={() => set抽屉开(false)} width={420} destroyOnClose>
-            <video src={视频.地址} controls preload="none" style={{ width: "100%" }} />
+          <Drawer title={视频.标题} open={抽屉开} onClose={() => set抽屉开(false)} width="min(420px, 100vw)" destroyOnClose>
+            <video src={视频.地址} controls preload="none" className="guide-card-video" />
           </Drawer>
         </>
       )}
