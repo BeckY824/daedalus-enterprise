@@ -165,7 +165,7 @@ describe("超时提醒飞书按负责人每轮合成 1 条", () => {
     expect(发).toHaveLength(1);
     // 夜里 21:45 提醒：再提醒顺延到次日 08:30、收回 09:00（E-994），两条一样
     const 止 = 首条转出到期({ overdueAt: 现 });
-    expect(止).toEqual(京("2026-12-02 09:00"));
+    expect(止).toEqual(new Date(现.getTime() + 675 * 60_000)); // 21:45 + 11 小时 15 分 = 次日 09:00
     expect(发[0].正文).toContain(`${截止钟点话(止, 现)} 前还没记`);
   }, 60_000);
 
@@ -510,7 +510,7 @@ describe("汇总里的转走时刻：第一次提醒和再提醒的混在一轮�
     const 再提醒截止 = 首条转出到期({ overdueAt: new Date(现在.getTime() - 30 * 60_000), overdue2At: 现在 });
     const 第一次截止 = 首条转出到期({ overdueAt: 现在 });
     expect(再提醒截止).toEqual(new Date(现在.getTime() + 675 * 60_000)); // 21:45 + 11 小时 15 分 = 次日 09:00
-    expect(第一次截止).toEqual(京("2026-12-02 09:00"));
+    expect(第一次截止).toEqual(再提醒截止);
     const 条们 = [
       { 转: "转" as const, 截止: 第一次截止 },
       { 转: "转" as const, 截止: 再提醒截止 },

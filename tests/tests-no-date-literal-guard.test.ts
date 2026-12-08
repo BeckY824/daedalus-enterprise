@@ -12,7 +12,7 @@ import { readdirSync, readFileSync, statSync, existsSync } from "node:fs";
 import { join, relative } from "node:path";
 
 /** 存量命中行数（12-07 按「注入时钟的文件放行」新规则重数：936 → 765；12-07 收紧 2099 与注入判定后复数仍 765；跟 main 505ebae4 后 764；int/1208-b 去掉年份拼串后 741，不含注释行与白名单）。只许调小，低于它也红。 */
-const 基线 = 740;
+const 基线 = 736;
 /** 白名单：整文件放行（写理由）。守卫自身含反例字面量；date-guard-scope 同理。 */
 const 白名单 = new Set<string>(["tests/tests-no-date-literal-guard.test.ts", "tests/date-guard-scope.test.ts"]);
 const 目录 = ["tests", "e2e", "e2e-ent", "e2e-layout"];
