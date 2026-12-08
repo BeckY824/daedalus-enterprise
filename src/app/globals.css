@@ -6066,6 +6066,10 @@ button.proj-miss-chip { cursor: pointer; }
 /* 只读（没有左半）只剩的收起钮：白底方块，不再是蓝实心（M7 ⑩） */
 :root:root .split-btn.split-solo > .ant-btn.split-caret:not(:disabled) { background: var(--panel); border-color: var(--line); color: var(--ink-soft); box-shadow: none; }
 :root:root .split-btn.split-solo > .ant-btn.split-caret:not(:disabled):hover { background: var(--row-hover); color: var(--ink); }
+/* 中列卡头三颗连体钮同一种次级款（包 D 三轮）：待办 / 卡点原来灰底落在灰卡头上看不出是按钮，和蓝实心「新建沟通」两个极端；plain 改白底细线，和 solo 收起钮、完成节点右半同款 */
+:root:root .split-btn.split-plain > .ant-btn:not(:disabled) { background: var(--panel); border-color: var(--line); color: var(--ink); box-shadow: none; }
+:root:root .split-btn.split-plain > .ant-btn:not(:disabled):hover { background: var(--row-hover); color: var(--ink); }
+:root:root .split-btn.split-plain > .ant-btn.split-caret:not(:disabled) { color: var(--ink-soft); }
 /* 节点条：还能往哪边滑，那一头渐隐（--edge-fade），不露半个字；结局钮写全「已转商机」，不省略 */
 :root:root .proj-stage-nodes.fade-r { -webkit-mask-image: linear-gradient(90deg, black 0, black calc(100% - var(--edge-fade)), transparent 100%); mask-image: linear-gradient(90deg, black 0, black calc(100% - var(--edge-fade)), transparent 100%); }
 :root:root .proj-stage-nodes.fade-l { -webkit-mask-image: linear-gradient(90deg, transparent 0, black var(--edge-fade), black 100%); mask-image: linear-gradient(90deg, transparent 0, black var(--edge-fade), black 100%); }
