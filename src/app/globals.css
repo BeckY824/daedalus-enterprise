@@ -3040,7 +3040,7 @@ button.ais-hd-b { cursor: pointer; }
 .chan-dash-tier { display: flex; flex-direction: column; gap: 2px; min-width: 0; padding: var(--s2) var(--s3); border-radius: var(--r-ctl); background: var(--brand-bg); text-align: center; }
 .chan-dash-tier b { font-size: var(--fs-title); font-weight: 600; color: var(--ink); font-variant-numeric: tabular-nums; }
 .chan-dash-tier span { font-size: var(--fs-note); color: var(--ink); }
-.chan-dash-tier small { font-size: var(--fs-min); color: var(--text-muted); overflow-wrap: anywhere; }
+.chan-dash-tier small { margin-top: auto; font-size: var(--fs-min); color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .chan-dash-top { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; font-size: var(--fs-min); color: var(--ink); }
 .chan-dash-top li { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) 48px; align-items: center; gap: var(--s2); }
 .chan-dash-top b { text-align: right; }
@@ -3059,10 +3059,10 @@ button.ais-hd-b { cursor: pointer; }
 .chan-dash-pool-list b { font-weight: 500; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .chan-dash-pool-d { color: var(--text-muted); }
 /* 设计语言 C-A1（11-22）不带 :root:root 的：漏斗四层、环形图色块、TOP5 条宽改成类（原来行内样式，看起来一样，ChannelDash.tsx） */
-.chan-fun-l0 { width: 100%; background: color-mix(in srgb, var(--brand) 34%, var(--panel)); }
-.chan-fun-l1 { width: 80%; background: color-mix(in srgb, var(--brand) 27%, var(--panel)); }
-.chan-fun-l2 { width: 60%; background: color-mix(in srgb, var(--brand) 20%, var(--panel)); }
-.chan-fun-l3 { width: 40%; background: color-mix(in srgb, var(--brand) 13%, var(--panel)); }
+.chan-fun-l0 { background: color-mix(in srgb, var(--brand) 34%, var(--panel)); }
+.chan-fun-l1 { background: color-mix(in srgb, var(--brand) 27%, var(--panel)); }
+.chan-fun-l2 { background: color-mix(in srgb, var(--brand) 20%, var(--panel)); }
+.chan-fun-l3 { background: color-mix(in srgb, var(--brand) 13%, var(--panel)); }
 .chan-dash-donut circle.chan-c0 { stroke: var(--brand); }
 .chan-dash-donut circle.chan-c1 { stroke: var(--cat-green); }
 .chan-dash-donut circle.chan-c2 { stroke: var(--cat-amber); }
@@ -3073,6 +3073,11 @@ button.ais-hd-b { cursor: pointer; }
 .chan-dash-legend i.chan-c2 { background: var(--cat-amber); }
 .chan-dash-legend i.chan-c3 { background: var(--cat-violet); }
 .chan-dash-legend i.chan-c-other { background: var(--field-line); }
+.chan-dash-fun-bar.chan-w15 { width: 15%; } .chan-dash-fun-bar.chan-w20 { width: 20%; } .chan-dash-fun-bar.chan-w25 { width: 25%; } .chan-dash-fun-bar.chan-w30 { width: 30%; } .chan-dash-fun-bar.chan-w35 { width: 35%; }
+.chan-dash-fun-bar.chan-w40 { width: 40%; } .chan-dash-fun-bar.chan-w45 { width: 45%; } .chan-dash-fun-bar.chan-w50 { width: 50%; } .chan-dash-fun-bar.chan-w55 { width: 55%; } .chan-dash-fun-bar.chan-w60 { width: 60%; }
+.chan-dash-fun-bar.chan-w65 { width: 65%; } .chan-dash-fun-bar.chan-w70 { width: 70%; } .chan-dash-fun-bar.chan-w75 { width: 75%; } .chan-dash-fun-bar.chan-w80 { width: 80%; } .chan-dash-fun-bar.chan-w85 { width: 85%; }
+.chan-dash-fun-bar.chan-w90 { width: 90%; } .chan-dash-fun-bar.chan-w95 { width: 95%; } .chan-dash-fun-bar.chan-w100 { width: 100%; }
+.chan-dash-fun-sub { margin: var(--s2) 0 0; font-size: var(--fs-min); color: var(--text-muted); font-variant-numeric: tabular-nums; }
 .chan-dash-top-bar i.chan-w0 { width: 0; }
 .chan-dash-top-bar i.chan-w5 { width: 5%; } .chan-dash-top-bar i.chan-w10 { width: 10%; } .chan-dash-top-bar i.chan-w15 { width: 15%; } .chan-dash-top-bar i.chan-w20 { width: 20%; }
 .chan-dash-top-bar i.chan-w25 { width: 25%; } .chan-dash-top-bar i.chan-w30 { width: 30%; } .chan-dash-top-bar i.chan-w35 { width: 35%; } .chan-dash-top-bar i.chan-w40 { width: 40%; }
@@ -4561,6 +4566,16 @@ html.fbt-room .main { --detail-tail: max(64px, var(--fbt-room)); }
 :is(.ant-modal .ant-modal-container, .ant-modal .ant-modal-content, .ant-drawer .ant-drawer-content-wrapper, .ant-popover .ant-popover-inner, .ant-dropdown .ant-dropdown-menu, .ant-select-dropdown, .ant-picker-dropdown .ant-picker-panel-container) {
   box-shadow: var(--shadow-pop);
 }
+/* 弹窗内容区和抽屉面板一律实底（12-08 渠道页弹窗透字）：遮罩保持半透明，面板不透 */
+:root:root :is(.ant-modal .ant-modal-container, .ant-modal .ant-modal-content, .ant-drawer .ant-drawer-content-wrapper, .ant-drawer .ant-drawer-content) {
+  background: var(--panel);
+}
+/* 渠道页 KPI 格：多币种长数字不撑破格子 */
+.ch-kpi-cell { min-width: 0; overflow: hidden; }
+/* 新建 / 编辑渠道弹窗：输入框、下拉 10px（--r-card），双列紧凑，1440×900 不出内部滚动条 */
+:root:root .ch-form-modal :is(.ant-input, .ant-input-affix-wrapper, .ant-select .ant-select-selector, .ant-picker, .ant-input-number) { border-radius: var(--r-card); }
+.ch-form-modal .ant-form-item { margin-bottom: 10px; }
+.ch-form-modal .ant-form-item-extra { font-size: var(--fs-min); }
 
 /* ---------- 输入框、搜索框（D1 · 设计语言 11-21，D17）：描边款输入框、数字框、选择框、日期框（明暗都算） ----------
    白底 + 看得见的框 --field-line；悬停 --field-line-hover（对白 3.6:1）；聚焦 --brand 框（5.4:1）+ --focus-ring；
@@ -6180,8 +6195,11 @@ button.proj-miss-chip { cursor: pointer; }
 :root:root .chan-dash-tier:first-child { padding-left: 0; border-left: 0; }
 :root:root .chan-dash-tier b { font-size: var(--fs-title); line-height: 1.2; }
 :root:root .chan-dash-top-n:hover b { text-decoration: none; color: var(--brand); }
-:root:root .chan-dash-pool-list li { grid-template-columns: minmax(0, 1fr) minmax(9em, auto) minmax(0, 1.6fr); }
+:root:root .chan-dash-pool-list li { grid-template-columns: minmax(0, 1.2fr) 72px 64px minmax(0, 1.8fr); }
 :root:root .chan-dash-pool-list b { text-align: right; }
+.chan-dash-pool-head { color: var(--text-muted); font-size: var(--fs-min); border-bottom: 1px solid var(--line-soft); padding-bottom: 4px; }
+.chan-dash-pool-head span:nth-child(2) { text-align: right; }
+.chan-pool-pct { justify-self: start; padding: 0 8px; border-radius: 999px; background: var(--warning-bg); color: var(--warning-text); font-variant-numeric: tabular-nums; white-space: nowrap; }
 :root:root .chan-fold { display: none; align-items: center; margin-left: auto; padding: 0 var(--s2); border: 0; background: none; color: var(--brand); font-size: var(--fs-note); font-weight: 400; cursor: pointer; }
 :root:root .chan-dash-pool-who ~ .chan-fold { margin-left: 0; }
 /* KPI 数字 26 号 + 金额缩写「¥ 129.47 亿」：一格要约 150 宽，看板窄于 1040（1280 宽 + 侧栏）就排 3×2，不截不挤（D33、D39） */

@@ -294,7 +294,7 @@ export default function ChannelsView({
   // 两层（11-08）多了「主渠道」：「状态」默认也收进更多筛选，否则 1024 宽筛选行摆不下一行（e2e window-sizes 守着）；有值时照样外露
   const { 外露: 筛选外露, 更多按钮: 更多筛选按钮 } = useCustomFilters("channels", [
     ...(两层 ? [{ 键: "main", 名: "主渠道", 宽: 160, 默认外露: true, 有值: !!主, 渲染: (style: CSSProperties) => <FilterSelect style={style} aria-label="主渠道" placeholder="全部主渠道" allowClear popupMatchSelectWidth={false} value={主 || undefined} onChange={(v?: string) => set主(v ?? "")} options={主渠道们.filter((m) => m.active || 子渠道数.get(m.id)).map((m) => ({ value: m.id, label: m.active ? m.name : `${m.name}（已停用）` }))} /> }] : []),
-    { 键: "attr", 名: "属性", 宽: 140, 默认外露: true, 有值: !!attr, 渲染: (style: CSSProperties) => <FilterSelect style={style} aria-label="属性" placeholder="全部属性" allowClear value={attr || undefined} onChange={(v?: string) => setAttr(v ?? "")} options={筛选属性.map((x) => ({ value: x, label: x }))} /> },
+    { 键: "attr", 名: "属性", 宽: 140, 默认外露: true, 有值: !!attr, 渲染: (style: CSSProperties) => <FilterSelect style={style} aria-label="属性" placeholder="全部属性" showSearch={false} allowClear value={attr || undefined} onChange={(v?: string) => setAttr(v ?? "")} options={筛选属性.map((x) => ({ value: x, label: x }))} /> },
     ...(!不问归属 ? [{ 键: "ownerId", 名: "渠道负责人", 宽: 160, 默认外露: true, 有值: !!ownerId, 渲染: (style: CSSProperties) => <FilterSelect style={style} aria-label="渠道负责人" placeholder="渠道负责人" allowClear popupMatchSelectWidth={false} value={ownerId || undefined} onChange={(v?: string) => setOwnerId(v ?? "")} options={成员选项(users)} /> }] : []),
     { 键: "active", 名: "状态", 宽: 130, 默认外露: !两层, 有值: !!active, 渲染: (style: CSSProperties) => <FilterSelect style={style} aria-label="状态" placeholder="全部状态" allowClear value={active || undefined} onChange={(v?: string) => setActive(v ?? "")} options={[{ value: "on", label: "已启用" }, { value: "off", label: "已停用" }]} /> },
     ...(!不问归属 ? [{ 键: "creator", 名: "创建人", 宽: 130, 默认外露: false, 有值: !!creator, 渲染: (style: CSSProperties) => <FilterSelect style={style} aria-label="创建人" placeholder="全部创建人" allowClear popupMatchSelectWidth={false} value={creator || undefined} onChange={(v?: string) => setCreator(v ?? "")} options={创建人们.map((x) => ({ value: x, label: x }))} /> }] : []),
@@ -453,7 +453,7 @@ export default function ChannelsView({
             <span className="nowrap">产出比{k}值</span>
           </Tooltip>
         ),
-        key: `产出比${k}`, width: 128, align: "right" as const,
+        key: `产出比${k}`, width: 128, align: "right" as const, 默认: false,
         sorter: (a: Row, b2: Row) => (分布.get(a.platform ?? a.name)?.[k] ?? -1) - (分布.get(b2.platform ?? b2.name)?.[k] ?? -1),
         render: (_: unknown, r: Row) => {
           const 名 = r.platform ?? r.name;
@@ -532,11 +532,11 @@ export default function ChannelsView({
       ) : 无),
     },
     数列<Row>("关联线索", 线索说明),
-    数列<Row>("有效线索", 有效说明),
+    { ...数列<Row>("有效线索", 有效说明), 默认: false },
     数列<Row>("关联商机", 商机说明),
     数列<Row>("关联订单", "眼下在订单阶段的项目"),
-    转化列<Row>("线索转商机", "线索→商机", "从线索起步的项目里，后来到过商机（含已进订单）的占几成；退回去的也算到过。导入时直接落在商机、订单的不算在里面"),
-    转化列<Row>("商机转订单", "商机→订单", "到过商机的项目里，后来到过订单的占几成；导入时直接落在订单的不算在里面"),
+    { ...转化列<Row>("线索转商机", "线索→商机", "从线索起步的项目里，后来到过商机（含已进订单）的占几成；退回去的也算到过。导入时直接落在商机、订单的不算在里面"), 默认: false },
+    { ...转化列<Row>("商机转订单", "商机→订单", "到过商机的项目里，后来到过订单的占几成；导入时直接落在订单的不算在里面"), 默认: false },
     // 1366 宽放得下（规则 G）：关联项目、创建日期、累计运营天数默认收进「列」里，要看再勾
     { ...数列<Row>("关联项目", "这个渠道带来的全部项目，各阶段都算"), 默认: false },
     钱列<Row>("累计成交", "订单阶段、不是异常状态的项目金额；按币种分开写，不换汇"),
@@ -674,11 +674,11 @@ export default function ChannelsView({
     },
     { title: "子渠道数", key: "子渠道数", dataIndex: "子渠道数", width: 96, align: "right", sorter: (a, b2) => a.子渠道数 - b2.子渠道数, render: (v: number) => <span className="chan-num">{v}</span> },
     数列<主渠道汇总>("关联线索", `${线索说明}；这个主渠道下各子渠道加起来`),
-    数列<主渠道汇总>("有效线索", `${有效说明}；这个主渠道下各子渠道加起来`),
+    { ...数列<主渠道汇总>("有效线索", `${有效说明}；这个主渠道下各子渠道加起来`), 默认: false },
     数列<主渠道汇总>("关联商机", 商机说明),
     数列<主渠道汇总>("关联订单", "眼下在订单阶段的项目"),
-    转化列<主渠道汇总>("线索转商机", "线索→商机", "各子渠道的分子、分母分别加起来再算，不是把比例平均"),
-    转化列<主渠道汇总>("商机转订单", "商机→订单", "各子渠道的分子、分母分别加起来再算，不是把比例平均"),
+    { ...转化列<主渠道汇总>("线索转商机", "线索→商机", "各子渠道的分子、分母分别加起来再算，不是把比例平均"), 默认: false },
+    { ...转化列<主渠道汇总>("商机转订单", "商机→订单", "各子渠道的分子、分母分别加起来再算，不是把比例平均"), 默认: false },
     { ...数列<主渠道汇总>("关联项目", "这个主渠道下各子渠道带来的全部项目"), 默认: false },
     钱列<主渠道汇总>("累计成交", "各子渠道加起来；按币种分开写，不换汇"),
     钱列<主渠道汇总>("当前投入", "各子渠道录的投入加起来"),
@@ -867,7 +867,8 @@ export default function ChannelsView({
           )}
           cancelText="取消"
           destroyOnHidden
-          width={600}
+          rootClassName="ch-form-modal"
+          width={680}
         >
           {守.提示}
           <Form
@@ -893,21 +894,21 @@ export default function ChannelsView({
             // 新建时渠道负责人默认是我（团队同步之后候选里有同事）
             initialValues={editing ? 编辑初值(editing) : { active: true, channelOwnerId: 默认负责人(我, users) }}
           >
-            {/* U-渠道-01：表单单列排，一行一项，不分两栏 */}
+            {/* 12-08 渠道页：双列紧凑排，字段、必填、校验不变 */}
             <行 gutter={16}>
-              <Col span={24}>
+              <Col span={12}>
                 <Form.Item label="渠道属性" name="attr" rules={[{ required: true, message: "请选择渠道属性" }]}>
                   <Select placeholder="请选择" options={表单属性.map((x) => ({ value: x, label: x }))} notFoundContent="字典里还没有渠道属性，到 设置 → 字典 里加" />
                 </Form.Item>
               </Col>
-              <Col span={24}>
+              <Col span={12}>
                 <Form.Item label="渠道状态" name="active" extra={editing?.主停用 ? `主渠道「${主名(editing)}」已停用：这里开着也选不到，要用先到「主渠道」里启用` : undefined}>
                   <启停分段 />
                 </Form.Item>
               </Col>
               {两层 ? (
                 <>
-                  <Col span={24}>
+                  <Col span={12}>
                     <Form.Item
                       label="主渠道"
                       name="platform"
@@ -920,7 +921,7 @@ export default function ChannelsView({
                       <OptionInput options={主候选} maxLength={主渠道名上限} placeholder="选一个主渠道，没有的直接填" popupMatchSelectWidth={false} />
                     </Form.Item>
                   </Col>
-                  <Col span={24}>
+                  <Col span={12}>
                     <Form.Item
                       label="子渠道"
                       name="source"
@@ -941,12 +942,12 @@ export default function ChannelsView({
                 </>
               ) : (
                 <>
-                <Col span={24}>
+                <Col span={12}>
                   <Form.Item label="渠道名称" name="platform" rules={[{ required: true, whitespace: true, message: "请填写渠道名称" }]}>
                     <Input placeholder="如：短视频平台" maxLength={全称上限} />
                   </Form.Item>
                 </Col>
-                <Col span={24}>
+                <Col span={12}>
                   <Form.Item
                     label="来源"
                     name="source"
@@ -976,7 +977,7 @@ export default function ChannelsView({
                   </Form.Item>
                 </Col>
               )}
-              <Col span={24}>
+              <Col span={12}>
                 <Form.Item label="结束日期" name="endDate" extra="不填 = 还在运营，天数算到今天">
                   <DatePicker style={{ width: "100%" }} format="YYYY-MM-DD" />
                 </Form.Item>
@@ -987,7 +988,7 @@ export default function ChannelsView({
                 编辑一条挂在别人名下的旧记录时照样问。
               */}
               {!独自一人(users, editing?.channelOwnerId) && (
-                <Col span={24}>
+                <Col span={12}>
                   <Form.Item
                     label="负责人"
                     name="channelOwnerId"
@@ -1000,7 +1001,7 @@ export default function ChannelsView({
               )}
               <Col span={24}>
                 <Form.Item label="备注" name="remark">
-                  <Input.TextArea rows={3} placeholder="渠道背景、合作方式…" />
+                  <Input.TextArea rows={2} placeholder="渠道背景、合作方式…" />
                 </Form.Item>
               </Col>
             </行>
