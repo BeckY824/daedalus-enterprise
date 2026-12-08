@@ -2077,6 +2077,36 @@ export async function 待我批的申请(me: 谁): Promise<待批申请[]> {
   return 活的.map((r) => ({ id: r.id, projectId: r.projectId, 项目: r.project.name, 申请人: 名.get(r.userId) ?? "—", userId: r.userId, createdAt: r.createdAt }));
 }
 
+/**
+ * 项目列表顶上要的两样（等我回的邀请 + 等我批的申请）合成一句取（项目页首屏查询数钉住，申请那一句不另加；口径同上面两个函数，
+ * 各自仍给别处单用）。申请只在有项目能力时取，邀请只在企业版取（同原来各自的闸）
+ */
+export async function 待我回的邀请与待我批的申请(me: 谁): Promise<{ 邀请: 待回邀请[]; 申请: 待批申请[] }> {
+  const 要邀请 = 企业版();
+  const 要申请 = 能力(能力表.项目);
+  if (!要邀请 && !要申请) return { 邀请: [], 申请: [] };
+  const 或 = [
+    ...(要邀请 ? [{ userId: me.id, inviteStatus: "INVITED" }] : []),
+    ...(要申请 ? [{ inviteStatus: 入组申请状态, project: { ownerId: me.id, pooledAt: null, deletedAt: null } }] : []),
+  ];
+  const rows = await 看全部(() => prisma.projectMember.findMany({
+    where: { OR: 或 },
+    select: { id: true, userId: true, projectId: true, invitedById: true, inviteStatus: true, createdAt: true, role: { select: { name: true } }, project: { select: { name: true, ownerId: true } } },
+    orderBy: { createdAt: "desc" },
+  }));
+  const 邀请行 = rows.filter((r) => 要邀请 && r.inviteStatus === "INVITED" && r.userId === me.id);
+  const 申请行 = rows.filter((r) => 要申请 && r.inviteStatus === 入组申请状态 && r.project.ownerId === me.id && !申请已过期(r.createdAt));
+  const ids = [...new Set([...邀请行.flatMap((r) => [r.project.ownerId, r.invitedById]), ...申请行.map((r) => r.userId)].filter((x): x is string => !!x))];
+  const 名 = new Map((ids.length ? await 看全部(() => 分段查(ids, (段) => prisma.user.findMany({ where: { id: { in: 段 } }, select: { id: true, name: true, email: true } }))) : []).map((u) => [u.id, u.name || u.email]));
+  return {
+    邀请: 邀请行.map((r) => ({
+      id: r.id, projectId: r.projectId, 项目: r.project.name, 负责人: 名.get(r.project.ownerId) ?? "—",
+      邀请人: r.invitedById ? 名.get(r.invitedById) ?? "—" : "系统（同号再次录入）", 角色: r.role?.name ?? null, createdAt: r.createdAt,
+    })),
+    申请: 申请行.map((r) => ({ id: r.id, projectId: r.projectId, 项目: r.project.name, 申请人: 名.get(r.userId) ?? "—", userId: r.userId, createdAt: r.createdAt })),
+  };
+}
+
 /** 批准 / 拒绝入组申请：能改组员的人（负责人、系统管理员）。批准 = 进组（JOINED，同被邀请同意）；拒绝 = 删这行（可再申请）；过期的一律「已作废」 */
 export async function 批入组申请(me: 谁, memberId: string, 同意: boolean): Promise<(结果 & { projectId?: string; 申请人?: string; 项目名?: string })> {
   if (!能力(能力表.项目)) return { ok: false, error: "入组申请是企业版的功能" };
