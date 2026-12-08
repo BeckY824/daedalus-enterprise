@@ -63,7 +63,8 @@ import { 项目级别和地址改成, 项目成交钱改成, 读产品需求, ty
 import { 项目新字段改成, 备货单号改成, 运输中要单号, type 项目新字段, type 备货单号 } from "./proj-fields";
 import { 客户状态自动, 跟着项目重算, 项目变了重算, 进出公海重算 } from "@/lib/enterprise/cust-status-auto-db";
 import { 读客户状态, 项目的客户们, 原状态记到出公海痕 } from "@/lib/enterprise/cust-status-undo";
-import { 视图中跳过 } from "@/lib/enterprise/view-as";
+import { 视图中跳过, 正在切换视图 } from "@/lib/enterprise/view-as";
+import { 视图只读话 } from "@/lib/enterprise/view-as-words";
 import { notify } from "@/lib/enterprise/notify";
 import { 记或发, 简种 } from "@/lib/enterprise/digest-round";
 import { 项目业务线, 认业务线, 业务线不认得, 业务线必填, type 成员线查 } from "@/lib/enterprise/assign-line";
@@ -1989,6 +1990,7 @@ export async function 回邀请(me: 谁, memberId: string, 同意: boolean): Pro
     if (!m || m.userId !== me.id) return { ok: false as const, error: "这个邀请已经不在了，刷新看看" };
     if (m.inviteStatus !== "INVITED") return { ok: false as const, error: m.inviteStatus === "JOINED" ? "你已经在项目组里了" : "你已经拒绝过这个邀请了" };
     // 回邀请的是本人（上面认过 userId），纯教练是只读角色：这一行是他自己的进组回复，不是改项目数据
+    if (await 正在切换视图()) return { ok: false as const, error: 视图只读话 }; // 切换视图只读：系统写绕过只读拦，这里先问
     await 系统写(() => 看全部(() => tx.projectMember.update({ where: { id: m.id }, data: { inviteStatus: 同意 ? "JOINED" : "DECLINED" } })));
     return { ok: true as const, projectId: m.projectId };
   }).then((r) => { if (r.ok) 忘掉企业版范围(); return r; }); // 同意了马上看得到客户
@@ -2043,6 +2045,7 @@ export async function 申请入组(me: 谁, projectId: string): Promise<(结果 
     if (有?.inviteStatus === "INVITED") return { ok: false as const, error: "负责人已经邀请你了，在项目列表顶上或通知里点「同意」就进组" };
     if (有?.inviteStatus === 入组申请状态 && !申请已过期(有.createdAt)) return { ok: false as const, error: "已经申请过了，等项目负责人处理（7 天没处理会自动作废，到时可以再申请）" };
     // 身份上面已判过（有教练）；纯教练是只读角色，这一行是他自己的申请，不是改项目数据
+    if (await 正在切换视图()) return { ok: false as const, error: 视图只读话 };
     await 系统写(() => 有
       ? tx.projectMember.update({ where: { id: 有.id }, data: { inviteStatus: 入组申请状态, invitedById: null, roleId: null, createdAt: new Date() } })
       : tx.projectMember.create({ data: { projectId: p.id, userId: me.id, inviteStatus: 入组申请状态, invitedById: null } }));

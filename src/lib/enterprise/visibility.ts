@@ -354,9 +354,10 @@ async function 算原(db: PrismaClient, id: string | null, 旗: { 创建人读?:
     const 那些 = await db.customer.findMany({
       // 企业版不认渠道负责人（11-04，同 team-scope 可见客户）
       where: { salesOwnerId: { in: 读 } },
-      select: { id: true, salesOwnerId: true, channelOwnerId: true, pool: { select: { customerId: true } } },
+      select: { id: true, salesOwnerId: true, channelOwnerId: true, pool: { select: { customerId: true } }, projects: { where: { deletedAt: null }, select: { ownerId: true } } },
     });
-    for (const c of 那些) if (!看得到(c, 范围.写)) 别人的.add(c.id);
+    // 自己（含实线下属）负责的项目挂着的客户不算只读（P-教练-25：兼教练按所兼角色并集，不比纯销售写得少；同组员、市场那两支）
+    for (const c of 那些) if (!看得到(c, 范围.写) && !c.projects.some((p) => 范围.写.includes(p.ownerId))) 别人的.add(c.id);
   }
   const [并入, 并入项目] = 市场.length ? await Promise.all([并入留下客户(db, 市场), 并入留下项目(db, 市场)]) : [[], []];
   if (市场.length) {
