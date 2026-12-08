@@ -1074,10 +1074,20 @@ body.rail-resizing-collapse .pane-chat { opacity: .45; }
   white-space: nowrap;
 }
 
-/* K1（设计语言 E6b）：深色提示框（antd Tooltip）里的链接——文字链按钮、Typography.Link 原来是品牌蓝压在深底上（3.94:1），看不清。
-   跟提示框的字同色（antd 给的浅色字，各主题、深色模式都配好了对比），靠下划线认出是链接 */
+/* K1（设计语言 E6b）：提示框（antd Tooltip）里的链接跟提示框的字同色，靠下划线认出是链接 */
 .ant-tooltip :is(a, .ant-typography-link, .ant-btn-link) { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
 .ant-tooltip :is(a, .ant-typography-link, .ant-btn-link):hover { color: inherit; opacity: .85; }
+/* 预览包 C · P1-1：全站 Tooltip 去黑改浅（评审指令 P1-1）——浮层底 --pop-bg（实底：全站不用 backdrop-filter，见 ent-design-bg）+ 细描边 + 两层淡影（opus 审：浮层 0.5px 描边 + 两层淡影），
+   字 --ink --fs-min（12）、行高 1.5、最宽 240；箭头跟浮层同底色（--panel）。只改外观，不动出现的时机和位置；暗黑模式 --panel / --ink 自动换 */
+:root:root .ant-tooltip { --antd-arrow-background-color: var(--panel); filter: none; max-width: 240px; }
+:root:root .ant-tooltip .ant-tooltip-container {
+  background: var(--pop-bg);
+  border: .5px solid var(--line);
+  box-shadow: 0 10px 28px rgba(72, 98, 134, 0.16), 0 1px 3px rgba(72, 98, 134, 0.08);
+  color: var(--ink); font-size: var(--fs-min); line-height: 1.5; min-width: 0; overflow-wrap: anywhere;
+}
+/* 收起的左栏（56 宽）里铃铛的未读数往右上外移一点，不压铃铛图标本身（P1-1） */
+:root:root .rail-mini .notice-bell-badge > .ant-badge-count { top: -4px; right: -4px; inset-inline-end: -4px; }
 /* 截了就悬停看全文的浮层（TruncTip 挂在 body 上，盖过弹窗、抽屉） */
 .trunc-tip {
   position: fixed;
