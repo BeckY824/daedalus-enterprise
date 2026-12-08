@@ -50,11 +50,11 @@ export const 不入包开关: readonly 开关键[] = Object.freeze(开关表.map
 
 /**
  * 能力开关取值（待 Even 确认）。只含「增强」层 key；恒开 / 底线（soft-delete、recycle-bin、dedup-trace、audit-log）不入包；
- * `scene-pack` 本身不入包（它是入口，不是被切的东西）。
+ * `scene-pack` 本身不入包（它是入口，不是被切的东西）；`attach-usage`（附件占比）是 新功能开着 的暗开关，只靠显式 true 开，包不碰。
  * 轻量 = 轻量预设（新客户默认关五项：AI 助手 / AI 调研 / 教练录音 / 教练话题 / 异议判断，E-771）；协同 = 轻量 + ai-assistant、objection-judge；强管控 = 协同 + attachment-perm、follow-perm、release-cap 明写 true。
  */
 export const 包能力值: Readonly<Record<包名, Readonly<Partial<Record<能力key, boolean>>>>> = (() => {
-  const 增强 = Object.values(能力表).filter((k) => 能力层级(k) === "增强" && k !== "scene-pack");
+  const 增强 = Object.values(能力表).filter((k) => 能力层级(k) === "增强" && k !== "scene-pack" && k !== "attach-usage");
   const 轻 = Object.fromEntries(增强.map((k) => [k, 轻量预设[k]])) as Partial<Record<能力key, boolean>>;
   const 协 = { ...轻, "ai-assistant": true, "objection-judge": true } as Partial<Record<能力key, boolean>>;
   const 强 = { ...协, "attachment-perm": true, "follow-perm": true, "release-cap": true } as Partial<Record<能力key, boolean>>;
