@@ -352,7 +352,6 @@ export async function saveCustomer(input: CustomerInput, 接着?: unknown, 入�
   // E-1033（12-08 Even「客户名改成新建时必填，页面上新建不填不让保存；导入可以留空」）：页面上新建（没带 id）空名拒，服务端为准；
   // 编辑（带 id）仍可空着（已有空名客户不强制补）。导入不走这里（import-actions / enterprise-import 各自的落库）
   if (企业版()) {
-    if (!input.id && !hasVisibleText(input.name)) return { ok: false, error: 新建客户名必填话 };
     input = { ...input, name: hasVisibleText(input.name) ? input.name : "" };
   }
   else if (!hasVisibleText(input.name)) return { ok: false, error: "请填写姓名" };
@@ -370,6 +369,8 @@ export async function saveCustomer(input: CustomerInput, 接着?: unknown, 入�
   if (input.id && await 同事的客户(defaultClient, input.id)) return { ok: false, error: await 只读话(defaultClient) };
   const 改挡 = await 改客户挡(me, input.id);
   if (改挡) return { ok: false, error: 改挡 };
+  // E-1033：权限挡一律先于参数校验，新建空名在所有权限挡之后、任何写库之前拦（服务端为准）
+  if (企业版() && !input.id && !hasVisibleText(input.name)) return { ok: false, error: 新建客户名必填话 };
   // 编辑里换了负责人：同转让（只转自己的；管理、总管理随便转）
   // 旧表单：打开表单时的负责人（base）和这次提交的一样 = 用户没动负责人，只是别人刚把客户转走了；负责人字段换成库里现值、照常保存，
   // 不拿「请用转让」去拦一个只改了备注的人。只有用户真改了负责人（提交值和 base 不同）才往下拦。base 是客户端交的，伪造成和提交值一样
