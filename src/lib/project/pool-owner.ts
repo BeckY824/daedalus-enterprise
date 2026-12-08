@@ -13,7 +13,7 @@ import { 看全部, 主题写 } from "@/lib/team-scope";
 import { 为空或不是我 } from "@/lib/enterprise/pool-prev-owner-where";
 import { 自动删头, 自动删话 } from "@/lib/enterprise/coach-rec";
 import { 权限组织 } from "@/lib/enterprise/org";
-import { 创建人只读看, 能看全部, 只读按线, type 权限项目, type 谁 } from "@/lib/enterprise/permissions";
+import { 创建人只读看, 管理员看全部, 能看全部, 只读按线, type 权限项目, type 谁 } from "@/lib/enterprise/permissions";
 import { 在推项目条件 } from "./active";
 import { 进公海自动关 } from "@/lib/enterprise/coach-topic";
 
@@ -270,7 +270,7 @@ export async function 进公海关待办(
  */
 export async function 回避豁免(me: 谁): Promise<boolean> {
   const org = await 权限组织();
-  return 能看全部(me, org) || !!只读按线(me, org);
+  return 能看全部(me, org) || !!只读按线(me, org) || 管理员看全部(me, org);
 }
 
 /**

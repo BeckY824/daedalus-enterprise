@@ -3,7 +3,7 @@ import { 成员选项 } from "@/lib/utils";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 读组织, type 组织 } from "@/lib/enterprise/org";
 import { 组织范围of } from "@/lib/enterprise/visibility";
-import { 教练看全部 } from "@/lib/enterprise/permissions";
+import { 兼看全部 } from "@/lib/enterprise/permissions";
 
 /**
  * 企业版复盘页（任务 / 卡点 / 沟通 / 数据四个页签）、首页指标卡按人看（P15，10-29 定稿；11-01 改成和项目列表同一条范围）。
@@ -27,7 +27,7 @@ export function 复盘负责人of(org: 组织, 我: string): string[] | null {
   const 范围 = 组织范围of(org, null, 我);
   if (!范围) return null;
   // 兼教练（E-821）：教练给的「看全部」也落在统计——和纯教练一样不限负责人（含停用账号名下的），写范围不变（组织范围of 的 写）
-  if (教练看全部({ id: 我 }, org)) return null;
+  if (兼看全部({ id: 我 }, org)) return null;
   return [...new Set(范围.读 ?? 范围.写)].filter((id) => id !== 无人);
 }
 

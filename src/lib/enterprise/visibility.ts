@@ -33,7 +33,7 @@ import { 按线范围of, 按线项目, 按线客户, 条线范围of, 本线建�
 import { 规则, 开关值开着 } from "./rules";
 import { 市场部门key, 市场成员key, 市场成员们, 市场相关客户, 市场只读话, 规整市场部门 } from "./market";
 import { 视图票, 验视图票, 会话时刻, 切换视图开着 } from "./view-as";
-import { 教练看全部, 能看全部, 只读角色, 只读话of, 只看的人, 只看某人话, 没设业务角色, 业务线放行 } from "./permissions";
+import { 兼看全部, 是兼管理员, 能看全部, 只读角色, 只读话of, 只看的人, 只看某人话, 没设业务角色, 业务线放行 } from "./permissions";
 import { 客户单, 项目单, 单已合并 } from "./merge-kinds";
 import { 读纪元, 加纪元 } from "./scope-epoch";
 import { 本线放开的线, 本线放开条件 } from "./await-assign-open";
@@ -56,6 +56,8 @@ export const 条线或市场只读话 = "这是本线或市场成员相关的客
 /** 创建人只读（E-602 / F-058）：自己创建、现由别人负责、不在公海的客户，创建人看得到、只能看（任何身份，不单是市场成员） */
 /** 兼教练（E-821）改同事的客户被拦：教练给的「看全部」让所有人的客户都读得到，说教练只看，不说虚线 / 市场 / 组员 */
 export const 教练同事只读话 = "这是同事负责的客户：销售教练只能看，不能改、不能转";
+/** 兼管理员（P-角色-02）：别人负责的只能看；自己负责的按所兼角色能改 */
+export const 管理员同事只读话 = "这是同事负责的客户：只能看，不能改、不能转（管理员兼销售 / 销售管理，只能改自己负责的）";
 export const 创建人只读话 = "你是这位客户的创建人，只能查看，不能改、不能转";
 /** 创建人只读和别的只读（虚线下属、本线、市场、组员）并存时的那一句：不说死是哪一样 */
 export const 创建人或同事只读话 = "这是你创建的、或同事负责的客户：只能看，不能改、不能转";
@@ -68,8 +70,9 @@ const 只看公海: 限定 = { 我: ["__无"], 互看: false, 别人的: new Set
  */
 export function 组织范围of(org: 组织, _账号角色: string | null, 我: string): { 写: string[]; 读?: string[] } | null {
   // 管理员设了业务线：看这条线的成员和下属（看板、复盘的选人框也从这里来），写在 加上限定 那边全拒
+  // 兼管理员（P-角色-02）设了业务线的不走这一支（写不是只有自己）：按所兼角色走普通路径，读另并入 本线的人们
   const 按线 = 按线范围of(org, 我);
-  if (按线) return { 写: [我], 读: 按线.人们 };
+  if (按线 && !是兼管理员({ id: 我 }, org)) return { 写: [我], 读: 按线.人们 };
   // 11-01 只认业务角色（lib/enterprise/permissions.ts）：账号 ADMIN 不再看全部，总管理看业务角色；没设业务角色 = 只看公海
   if (能看全部({ id: 我 }, org)) return null;
   if (没设业务角色(org, 我)) return { 写: ["__无"] };
@@ -83,11 +86,12 @@ export function 组织范围of(org: 组织, _账号角色: string | null, 我: s
   // 改照旧只有上面那一圈（本人负责的能编、线内能转让另由各 action 判）
   const 条线 = 条线范围of(org, 我);
   if (条线) for (const x of 条线.人们) 读.add(x);
+  if (按线) for (const x of 按线.人们) 读.add(x);
   // 停用的人留在他停用前上级的链里（审核 11-18 权限 P1-12 · 统计 P2-6，M-公海-50）：停用前直属上级是我或我管的人，他名下的我看得到、数得到；
   // 只看——接手走离职交接（P-转-14）。分配候选、接手人、下拉照旧只认在职的（org.成员）
   for (const [离职, 上] of org.离职上级 ?? []) if (写.has(上)) 读.add(离职);
   // 兼教练（E-821）：教练给的看全部——所有人名下的都读得到（只读，写仍只有上面那一圈）；停用的人名下的在 算 里按全部账号补
-  if (教练看全部({ id: 我 }, org)) {
+  if (兼看全部({ id: 我 }, org)) {
     for (const x of org.成员.keys()) 读.add(x);
     for (const x of org.离职上级?.keys() ?? []) 读.add(x);
   }
@@ -246,6 +250,8 @@ async function 算原(db: PrismaClient, id: string | null, 旗: { 创建人读?:
   const org = 填组织设置(建组织(users, members, depts), 副手?.value, 只看?.value, 标记?.value ?? null);
   旗.创建人读 = 创建人算市场成员(org, id);
   // 管理员（admin）、销售教练（coach）：看全部、写全拒（规则开不开都一样）
+  // 兼管理员（P-角色-02）不走这一支：写按所兼角色（自己 + 实线下属，设线时按线滤），读另并入本线（下面 带按线）
+  const 兼线 = 是兼管理员({ id }, org) ? 按线范围of(org, id) : null;
   if (只读角色({ id }, org)) {
     const 线 = 按线范围of(org, id);
     const 话 = 只读话of({ id }, org);
@@ -283,13 +289,15 @@ async function 算原(db: PrismaClient, id: string | null, 旗: { 创建人读?:
   }
   const 范围 = 组织范围of(org, 我.role, id);
   if (!范围) return null;
-  // 兼教练：停用账号名下的客户也读得到（教练看全部）
-  if (教练看全部({ id }, org)) {
+  // 兼教练 / 兼管理员：停用账号名下的客户也读得到（看全部）
+  if (兼看全部({ id }, org)) {
     const 全 = new Set([...(范围.读 ?? 范围.写), ...users.map((u) => u.id)]);
     if (全.size > 范围.写.length) 范围.读 = [...全];
   }
   const 回避 = await 公海回避of(db, id, 旗.创建人读);
   const 带回避 = 回避 ? { 公海回避: 回避 } : {};
+  // 设了业务线的兼管理员：读另并入 本线的项目 / 客户条件（并入 = 不替换普通那套，待分配本线放开、虚线、离职上级链照常）
+  const 带按线 = 兼线 ? { 按线: { 本人: id, 项目: 按线项目(兼线), 客户: 按线客户(兼线), 并入: true } } : {};
   const 类别 = 管理员类别们of(org, id);
   // 市场管理分线索（同 lead-assign 能分配；老板、总管理员上面已经不限定）：线索开着分配时，没分的 + 市场圈（本人 + 实线下属）
   // 负责的都能看能改，不然分出去就看不到、也分不了（F9 10-25；11-05 收窄到市场圈）。客户那条线还是按组织架构
@@ -345,7 +353,7 @@ async function 算原(db: PrismaClient, id: string | null, 旗: { 创建人读?:
     // 仅 = 只因创建人身份看得到的（去掉同时是组员客户、本线建的）：沟通 / 最近一句按它挡老沟通（customer-follow-feed.ts）
     if (名单.length) 带创建 = { 创建人客户: { 名单: 名单.length > 创建人名单上限 ? null : 名单, 本人: id, 仅: new Set(名单.filter((c) => !自己负责.has(c) && !组员只读.has(c) && !线建只读.has(c))) } };
   }
-  if (!范围.读 && !市场.length && !组员只读.size && !线建只读.size && !创建只读.size) return { 我: 写, 本人: id, 互看: false, 别人的: new Set(), ...线索, ...带市场全看, ...带回避, ...带组员, ...带待分配放开, ...带条线 };
+  if (!兼线 && !范围.读 && !市场.length && !组员只读.size && !线建只读.size && !创建只读.size) return { 我: 写, 本人: id, 互看: false, 别人的: new Set(), ...线索, ...带市场全看, ...带回避, ...带组员, ...带待分配放开, ...带条线 };
 
   // 只能看的那些客户的编号：新建前、改客户前按这份判（钩子里不能现查）
   const 别人的 = new Set<string>([...组员只读, ...线建只读, ...创建只读]);
@@ -354,9 +362,10 @@ async function 算原(db: PrismaClient, id: string | null, 旗: { 创建人读?:
     const 那些 = await db.customer.findMany({
       // 企业版不认渠道负责人（11-04，同 team-scope 可见客户）
       where: { salesOwnerId: { in: 读 } },
-      select: { id: true, salesOwnerId: true, channelOwnerId: true, pool: { select: { customerId: true } } },
+      select: { id: true, salesOwnerId: true, channelOwnerId: true, pool: { select: { customerId: true } }, projects: { where: { deletedAt: null }, select: { ownerId: true } } },
     });
-    for (const c of 那些) if (!看得到(c, 范围.写)) 别人的.add(c.id);
+    // 自己（含实线下属）负责的项目挂着的客户不算只读（P-教练-25：兼教练按所兼角色并集，不比纯销售写得少；同组员、市场那两支）
+    for (const c of 那些) if (!看得到(c, 范围.写) && !c.projects.some((p) => 范围.写.includes(p.ownerId))) 别人的.add(c.id);
   }
   const [并入, 并入项目] = 市场.length ? await Promise.all([并入留下客户(db, 市场), 并入留下项目(db, 市场)]) : [[], []];
   if (市场.length) {
@@ -380,7 +389,7 @@ async function 算原(db: PrismaClient, id: string | null, 旗: { 创建人读?:
   const 原话 = 线话 ?? (读 && 市场.length ? 虚线或市场只读话 : 读 ? 虚线只读话 : 市场.length ? 市场只读话 : 组员只读话);
   // 只因创建人看得到的：只说创建人那句；和别的只读并存才换通用的（别的客户也在 别人的 里，话 对整批说）
   const 只有创建 = 创建只读.size > 0 && !读 && !市场.length && !组员只读.size && !线建只读.size;
-  const 话 = 教练看全部({ id }, org) ? 教练同事只读话 : 只有创建 ? 创建人只读话 : 创建只读.size ? 创建人或同事只读话 : 原话;
+  const 话 = 兼线 ? 管理员同事只读话 : 兼看全部({ id }, org) ? (是兼管理员({ id }, org) ? 管理员同事只读话 : 教练同事只读话) : 只有创建 ? 创建人只读话 : 创建只读.size ? 创建人或同事只读话 : 原话;
   return {
     我: 范围.写, 本人: id, 互看: false, 别人的, 全拦: true, 话, ...线索,
     ...(读 ? { 读 } : {}),
@@ -392,6 +401,7 @@ async function 算原(db: PrismaClient, id: string | null, 旗: { 创建人读?:
     ...带组员,
     ...带待分配放开,
     ...带条线,
+    ...带按线,
     ...带创建,
   };
 }

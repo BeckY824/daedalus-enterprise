@@ -356,6 +356,21 @@ describe("企业版卡点", () => {
       expect((await 项目的卡点(大主管, 项目)).map((x) => x.id)).toContain(b.id);
     });
 
+    it("兼管理员（admin + sales）设了业务线：卡点权限不是「全部」，看不到别线的卡点（3.1b 审后必改 3）；没设线的兼管理员仍看全部", async () => {
+      const 线兼 = await 建("admin-sales-line");
+      const 无线兼 = await 建("admin-sales-noline");
+      await prisma.entMember.createMany({ data: [
+        { userId: 线兼.id, bizRole: "admin,sales", line: "外贸" },
+        { userId: 无线兼.id, bizRole: "admin,sales" },
+      ] });
+      expect(卡点只读(["admin", "sales"])).toBe(false);
+      const b = await 发(); // 负责人 销售（没设业务线，不在外贸线）
+      expect(await 卡点权限(线兼)).toMatchObject({ 开: true, 全部: false, 能写: true });
+      expect(await 卡点权限(无线兼)).toMatchObject({ 开: true, 全部: true, 能写: true });
+      expect((await 项目的卡点(线兼, 项目)).map((x) => x.id)).not.toContain(b.id);
+      expect((await 项目的卡点(无线兼, 项目)).map((x) => x.id)).toContain(b.id);
+    });
+
     it("管理员（业务角色 admin）只读：看全部，发、认领、完成、改设置、管原因、删都拒；兼总管理就能写", async () => {
       const 管 = await 建("admin-only");
       const 兼 = await 建("admin-director");

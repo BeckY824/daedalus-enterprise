@@ -4,7 +4,7 @@
  * 不碰数据库，所以 Prisma 那一层的限定（lib/enterprise/visibility.ts）也能直接用，不会绕回 lib/prisma.ts；
  * 从库里读组织在 org.ts。
  */
-import { 业务角色 as 角色顺序, 部门最多层数, type 业务角色, type 业务线 } from "@/lib/sync/dept-policy";
+import { 业务角色 as 角色顺序, 部门最多层数, 是兼管理员们, type 业务角色, type 业务线 } from "@/lib/sync/dept-policy";
 import type { 组织部门 } from "./org-tree";
 
 export type 组织成员 = {
@@ -275,9 +275,12 @@ export function 管理员类别们of(org: 组织, userId: string): Set<管理员
   const 们 = new Set<管理员类别>();
   // 设了「只看某人」的人角色挂着也不算任何一类管理员（V3.5.1 市管特例，11-03）：不收复核、满额 / 待分配提醒，不管渠道、不做市场复核
   if (org.只看某人?.has(userId)) return 们;
-  for (const r of org.成员.get(userId)?.角色们 ?? []) {
+  const 角 = org.成员.get(userId)?.角色们 ?? [];
+  // 兼管理员（兼销售 / 销售管理，P-角色-02）按所兼角色算：不再记「管理员」这一类（它在这里的意思是「只读」，会让他新建客户时能选别人当负责人）
+  const 兼 = 是兼管理员们(角);
+  for (const r of 角) {
     if (r === "director") 们.add("总管理员");
-    else if (r === "admin") 们.add("管理员");
+    else if (r === "admin") { if (!兼) 们.add("管理员"); }
     else if (r === "sales_mgr") 们.add("销售管理");
     else if (r === "marketing_mgr") 们.add("市场管理");
   }
