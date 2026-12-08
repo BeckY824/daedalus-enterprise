@@ -2034,15 +2034,15 @@ export const 申请已过期 = (createdAt: Date, 现在 = Date.now()) => 现在 
 
 /** 能不能点「申请入组」：有销售教练角色（含叠在别的角色上的）、不是负责人、还没进组、项目不在公海、项目没结束（合并后被并项目结束为「重复线索」，不能再挂人）。能不能看到这个项目由调用方（页面）先判 */
 export function 能申请入组(me: 谁, p: { ownerId: string; pooledAt: Date | null; result?: string | null }, org: 组织 | null, 已加入: boolean): boolean {
-  return 企业版() && !!org && 有教练身份(me, org) && !已加入 && !p.pooledAt && !p.result && p.ownerId !== me.id;
+  return !!org && 有教练身份(me, org) && !已加入 && !p.pooledAt && !p.result && p.ownerId !== me.id;
 }
 
 /** 教练申请入组：写一行 APPLYING 给项目负责人批。回负责人、项目名给调用方发通知 */
 export async function 申请入组(me: 谁, projectId: string): Promise<(结果 & { 负责人?: string; 项目名?: string; 申请于?: number })> {
-  if (!企业版()) return { ok: false, error: "入组申请是企业版的功能" };
+  const org = await 权限组织(); // 非企业版 = null
+  if (!org) return { ok: false, error: "入组申请是企业版的功能" };
   if (await 正在切换视图()) return { ok: false, error: new 视图只读错误().message };
-  const org = await 权限组织();
-  if (!org || !有教练身份(me, org)) return { ok: false, error: "只有销售教练能申请入组；别的角色请让项目负责人邀请你" };
+  if (!有教练身份(me, org)) return { ok: false, error: "只有销售教练能申请入组；别的角色请让项目负责人邀请你" };
   const r = await 查完再写(async (tx) => {
     const p = await tx.project.findUnique({ where: { id: String(projectId ?? "") }, select: { id: true, name: true, ...权限项目选 } });
     // P-教练-28：申请人得看得到这个项目（同项目详情那套 能看项目，含「只看某人」收窄）；看不到的与不存在同一句，不露存在
@@ -2068,7 +2068,7 @@ export type 待批申请 = { id: string; projectId: string; 项目: string; 申�
 
 /** 等我批的入组申请（我是负责人的项目，不在公海；没过期的）：项目列表顶上、通知点进来都用这一份 */
 export async function 待我批的申请(me: 谁): Promise<待批申请[]> {
-  if (!企业版()) return [];
+  if (!(await 权限组织())) return []; // 非企业版 = null
   const rows = await 看全部(() => prisma.projectMember.findMany({
     where: { inviteStatus: 入组申请状态, project: { ownerId: me.id, pooledAt: null, deletedAt: null } },
     select: { id: true, userId: true, projectId: true, createdAt: true, project: { select: { name: true } } },
@@ -2083,6 +2083,7 @@ export async function 待我批的申请(me: 谁): Promise<待批申请[]> {
 /** 批准 / 拒绝入组申请：只有该项目负责人（不在公海）。批的时候再核申请人仍是销售教练（不是了就当没这回事、清掉这行）、仍不在组（行还是 APPLYING 才算没进组）。批准 = 进组（JOINED，同被邀请同意）；拒绝 = 删这行（可再申请）；过期的一律「已作废」 */
 export async function 批入组申请(me: 谁, memberId: string, 同意: boolean): Promise<(结果 & { projectId?: string; 申请人?: string; 项目名?: string; 申请于?: number })> {
   const org = await 权限组织();
+  if (!org) return { ok: false, error: "入组申请是企业版的功能" };
   const r = await 查完再写(async (tx) => {
     const m = await 看全部(() => tx.projectMember.findUnique({ where: { id: String(memberId ?? "") }, include: { project: { select: { name: true, ownerId: true, pooledAt: true, deletedAt: true } } } }));
     if (!m || m.inviteStatus !== 入组申请状态) return { ok: false as const, error: "这条申请已经处理过或已经不在了，刷新看看" };
