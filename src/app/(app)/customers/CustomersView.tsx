@@ -1515,7 +1515,8 @@ export default function CustomersView({
         浮起操作条
         页="customers"
         // 手机宽（≤767）一行一张轻卡片（P3-4）：客户名、当前节点胶囊、负责人、最近跟进
-        手机卡={{ 名: "name", 节点: 企业 ? "custStatus" : "followStatus", 负责人: "salesOwnerName", 跟进: "lastFollowAt", 操作: "action" }}
+        // 胶囊 = 电脑表格里「当前节点」那一列（projectNode，按项目才有）；没这列（非项目模式）才退回客户状态 / 跟进状态
+        手机卡={{ 名: "name", 节点: 项目概况 ? "projectNode" : 企业 ? "custStatus" : "followStatus", 负责人: "salesOwnerName", 跟进: "lastFollowAt", 操作: "action" }}
         // 进详情再回来、刷新：勾选和横滚位置还原（29R）
         回来还原
         // 企业版每格一行、放不下省略号悬停看全（11-01 会议 §11）

@@ -30,7 +30,7 @@ beforeAll(async () => {
       {title:'节点',key:'node',dataIndex:'node',width:160,render:(v)=>v?<Tag>{v}</Tag>:null},
       {title:'负责人',key:'owner',dataIndex:'owner',width:140,render:(v)=>v},
       {title:'最近跟进',key:'follow',dataIndex:'follow',width:180,render:(v)=>v},
-      {title:'',key:'act',width:56,常驻:true,fixed:'right',render:()=><button type="button">更多</button>},
+      {title:'',key:'act',width:56,常驻:true,fixed:'right',render:()=><button type="button" className="ant-btn row-act">更多</button>},
     ];
     createRoot(document.getElementById('root')).render(<App>
       <DataList 页="m-cards" 列={列们} 行={行} 空库={false} 空态={{title:'空'}} 行链接={(r)=>'/customers/'+r.id}
@@ -71,10 +71,16 @@ it("390 宽：不画横滚表格，一行一张卡；页面不横滚、卡片不
         分页在: !!document.querySelector(".ant-pagination"),
         乙卡: 卡[1].innerText.replace(/\s+/g, " "),
         甲卡: 卡[0].innerText.replace(/\s+/g, " "),
+        胶囊: [...document.querySelectorAll<HTMLElement>(".dl-card-node")].map((n) => n.innerText.trim()),
+        顶行高: 卡[0].querySelector<HTMLElement>(".dl-card-top")!.offsetHeight,
         元信息一行: [...document.querySelectorAll<HTMLElement>(".dl-card-meta")].every((m) => m.offsetHeight <= 24),
       };
     });
     expect(r, JSON.stringify(r)).toMatchObject({ 卡数: 2, 页横滚: false, 卡出视口: false, 名一行: true, 名截了: true, 表藏了: true, 分页在: true, 元信息一行: true });
+    // 客户卡胶囊 = 电脑表格「当前节点」那一列的内容（CustomersView 配 节点: "projectNode"），不是客户状态列
+    expect(r.胶囊[0]).toBe("方案报价");
+    // 行尾按钮 44px 点击区不把第一行撑高（名字上方留白同公海卡）
+    expect(r.顶行高, JSON.stringify(r)).toBeLessThanOrEqual(28);
     expect(r.乙卡).toContain("负责人 —");
     expect(r.乙卡).toContain("最近跟进 —");
     expect(r.甲卡).toContain("方案报价");
@@ -94,4 +100,11 @@ it("1280 宽：不画卡片，表格照旧", async () => {
     expect(await page.locator(".ant-table").first().isVisible()).toBe(true);
     expect(errors).toEqual([]);
   } finally { await page.close(); }
+});
+
+it("客户卡胶囊指向「当前节点」列（projectNode），且该列真存在；没这列才退回客户状态 / 跟进状态", async () => {
+  const { readFileSync } = await import("node:fs");
+  const src = readFileSync(path.resolve("src/app/(app)/customers/CustomersView.tsx"), "utf8");
+  expect(src).toMatch(/手机卡=\{\{[^}]*节点: 项目概况 \? "projectNode" : 企业 \? "custStatus" : "followStatus"/);
+  expect(src).toMatch(/title: "当前节点", key: "projectNode"/);
 });

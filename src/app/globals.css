@@ -7758,7 +7758,7 @@ button.proj-miss-chip { cursor: pointer; }
 .dl-card-name > * { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .dl-card-node { flex: 0 1 auto; min-width: 0; max-width: 45%; }
 .dl-card-node .ant-tag { display: block; max-width: 100%; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.dl-card-act { flex: none; }
+.dl-card-act { flex: none; margin-block: -10px; } /* 行尾按钮手机上最小 44px 点击区：负外边距让它不把第一行撑高，名字上方留白和公海卡一致 */
 .dl-card-meta { display: flex; align-items: center; gap: var(--s3); min-width: 0; margin-top: var(--s1); font-size: var(--fs-note); color: var(--text-muted); }
 .dl-card-meta > span { display: flex; align-items: center; gap: var(--s1); min-width: 0; overflow: hidden; white-space: nowrap; }
 .dl-card-meta > span > i { flex: none; font-style: normal; }
