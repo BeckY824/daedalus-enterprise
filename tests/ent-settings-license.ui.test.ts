@@ -6,6 +6,7 @@ import { afterAll, beforeAll, expect, it } from "vitest";
 import { chromium, type Browser } from "playwright";
 import { 打包, 开页 } from "./settings-ui-kit";
 import { 整理授权信息 } from "@/lib/license-view";
+import { 北京日 } from "./helpers/beijing-date";
 
 let browser: Browser, 页包: string;
 beforeAll(async () => {
@@ -17,7 +18,7 @@ beforeAll(async () => {
 }, 120_000);
 afterAll(async () => { await browser?.close(); });
 
-const 到期值 = new Date(30 * 86_400_000).toISOString().slice(0, 10);
+const 到期值 = 北京日(new Date(30 * 86_400_000));
 const 视图 = (到期: string | null) => 整理授权信息({ 状态: "有效", 授权: { 版本: 1, 客户: "测试", 席位: 30, 到期, 点数月额: null, 点数只记账: true, 启用功能: ["*"], 签发时间: new Date(0).toISOString() } }, 7);
 const props = (身份: "系统管理员" | "成员", 授权信息: unknown) => ({
   users: 身份 === "系统管理员" ? [{ id: "u1", name: "周宁", email: "u1", title: "", role: "SALES", active: true, customerCount: 0, oppCount: 0, followCount: 0, 业务角色: ["director"] }] : [],
