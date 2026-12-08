@@ -170,6 +170,11 @@ export async function 结算(冻结id: string, 实耗: number): Promise<Extract<
   });
 }
 
+/** 这个请求号是不是已经有过冻结（含已收口的）：月上限判定据此跳过，交给 冻结() 里现成的去重 */
+export async function 请求号已有冻结(请求号: string): Promise<boolean> {
+  return (await prisma.entCreditHold.findUnique({ where: { requestKey: 请求号 }, select: { id: true } })) !== null;
+}
+
 /** 退回：失败全退，冻结额原数回到余额 */
 export async function 退回(冻结id: string, 原因?: string): Promise<Extract<收口结果, { 状态: "已退回" | "已处理" | "没有这笔冻结" }>> {
   return 查完再写(async (tx) => {
@@ -248,6 +253,25 @@ export function 北京今日零点(现在: Date = new Date()): Date {
 /** 某用户北京今天已用点数 = 今天创建的「冻结中」冻结额 + 今天结算的实耗（已退回的不算；走 userId+createdAt 索引） */
 export async function 今日已用点数(用户: string, 现在: Date = new Date()): Promise<number> {
   const 起 = 北京今日零点(现在);
+  const [冻, 结] = await Promise.all([
+    prisma.entCreditHold.aggregate({ where: { userId: 用户, status: "冻结中", createdAt: { gte: 起 } }, _sum: { points: true } }),
+    prisma.entCreditSettle.aggregate({ where: { userId: 用户, createdAt: { gte: 起 } }, _sum: { points: true } }),
+  ]);
+  return (冻._sum.points ?? 0) + (结._sum.points ?? 0);
+}
+
+/** 北京自然月的月初零点（瞬间）：北京固定 UTC+8，不看宿主 TZ；不写死日期，期望值跟着输入算（二阶段 8.2） */
+export function 北京本月零点(现在: Date = new Date()): Date {
+  const 北京 = new Date(现在.getTime() + 8 * 3_600_000);
+  return new Date(Date.UTC(北京.getUTCFullYear(), 北京.getUTCMonth(), 1) - 8 * 3_600_000);
+}
+
+/**
+ * 某用户北京本月已用点数 = 本月创建的「冻结中」冻结额 + 本月结算的实耗（已退回的不算）。
+ * 口径和 今日已用点数 一样，从账本现算、不另存计数（两份账会不一致）；走 userId+createdAt 索引，不全表扫。
+ */
+export async function 本月已用点数(用户: string, 现在: Date = new Date()): Promise<number> {
+  const 起 = 北京本月零点(现在);
   const [冻, 结] = await Promise.all([
     prisma.entCreditHold.aggregate({ where: { userId: 用户, status: "冻结中", createdAt: { gte: 起 } }, _sum: { points: true } }),
     prisma.entCreditSettle.aggregate({ where: { userId: 用户, createdAt: { gte: 起 } }, _sum: { points: true } }),
