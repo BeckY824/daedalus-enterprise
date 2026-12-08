@@ -128,7 +128,10 @@ export function 算可见(宽们: number[], 可用: number, 更多宽: number, �
 /** 卡头怎么摆：折 = 折两行（项目切换占满一行，「完成节点」落下一行）；藏字 = 行首「项目」小字藏起来（胶囊组自带 aria-label） */
 export type 折档 = { 折: boolean; 藏字: boolean };
 const 不折: 折档 = { 折: false, 藏字: false };
-export const 要折 = (要宽: number, 不折可用: number | null): boolean => 不折可用 !== null && 要宽 > 不折可用;
+/** 不折时多给的宽（px）：字体不同（Windows 微软雅黑、macOS 新版苹方比旧版宽 1–2px，全角标点更宽）量出来的要宽会多几像素，
+ *  不能为这几像素就折成两行（84 高，三栏卡头不齐）；项目名那段自己 min-width:0 一行省略，吃掉这点差 */
+export const 不折余量 = 16;
+export const 要折 = (要宽: number, 不折可用: number | null): boolean => 不折可用 !== null && 要宽 > 不折可用 + 不折余量;
 
 /** 落地高亮多久（PR8：新建弹窗建好落到客户页 ?project=<新项目>，新项目卡亮 2 秒） */
 export const 落地亮毫秒 = 2000;
@@ -227,7 +230,7 @@ export function ProjectSwitch({ 数据, 当前id }: { 数据: 项目区数据; �
     const 档们: 折档[] = 条 === null ? [不折] : [不折, { 折: false, 藏字: true }, { 折: true, 藏字: false }, { 折: true, 藏字: true }];
     let 用 = 试(0), 定 = 档们[档们.length - 1];
     for (const 档 of 档们) {
-      const 底 = 档.折 ? 折宽 : 平宽 ?? 折宽;
+      const 底 = 档.折 ? 折宽 : (平宽 ?? 折宽 - 不折余量) + 不折余量;
       const 这 = 试(底 - (档.藏字 ? 0 : 字宽));
       用 = 这; 定 = 档;
       if (这.中) break;
