@@ -73,6 +73,15 @@ describe("license-issue", () => {
     expect(fs.existsSync(path.join(目录, "c.json"))).toBe(false);
   });
 
+  it("输出文件已存在：说清不覆盖（退出码 1），原文件不动", () => {
+    const 出 = path.join(目录, "exists.json");
+    fs.writeFileSync(出, "原内容");
+    const r = 签([...基础(), "--out", 出]);
+    expect(r.status).toBe(1);
+    expect(r.stderr).toContain("已存在，不覆盖");
+    expect(fs.readFileSync(出, "utf8")).toBe("原内容");
+  });
+
   it("漏列旧 key 无 --allow-drop 拒绝（不写文件），加了才放行并警告", () => {
     const 清单 = 二阶段前已有.filter((k) => k !== "project").join(",");
     const 出 = path.join(目录, "d.json");

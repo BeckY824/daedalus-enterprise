@@ -93,6 +93,7 @@ export async function 开通(o: 开通选项): Promise<开通结果> {
   let 授权目标: string | null = null;
   if (o.授权路径) {
     const 验 = 读授权({ 路径: o.授权路径, ...(o.公钥 ? { 公钥: o.公钥 } : {}) });
+    if (验.状态 === "缺失") return { 码: 1, 话: [`找不到授权文件：${o.授权路径}（检查 --license 的路径；不想带授权文件就去掉 --license），不开通、不复制`] };
     if (验.状态 !== "有效") return { 码: 1, 话: [`授权文件验签没过（${验.状态}：${验.原因}），不开通、不复制`] };
     授权目标 = 授权文件路径();
     if (!授权目标) return { 码: 1, 话: ["找不到授权文件该放的位置：设 DATABASE_URL（file:）或 CRM_DATA_DIR 或 ENT_LICENSE_PATH"] };

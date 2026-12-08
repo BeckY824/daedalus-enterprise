@@ -144,6 +144,7 @@ async function main() {
       process.exit(1);
     }
     const 出 = path.resolve(o.out);
+    if (fs.existsSync(出)) throw new Error(`输出文件已存在，不覆盖：${出}（换一个 --out 路径）`);
     fs.writeFileSync(出, r.文本, { flag: "wx" });
     const a = r.状态.授权;
     console.log(`已签发并自检通过：${出}`);
