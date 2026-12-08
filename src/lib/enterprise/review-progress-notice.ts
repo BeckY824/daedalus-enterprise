@@ -19,7 +19,8 @@
  */
 import type { Prisma } from "@/generated/prisma";
 import { randomUUID } from "node:crypto";
-import { 企业版 } from "./switch";
+import { 能力 } from "@/lib/capability";
+import { 分段查 } from "@/lib/sql-chunk";
 import { 看全部 } from "@/lib/team-scope";
 import { 读组织于 } from "./org";
 import { 能看项目, 权限项目选, 带已加入 } from "./permissions";
@@ -62,7 +63,7 @@ export type 进展入参 = { projectId: string; /** 做这件事的人（本人�
  */
 export async function 点评后有进展(tx: Prisma.TransactionClient, 入: 进展入参): Promise<number> {
   try {
-    if (!企业版()) return 0;
+    if (!能力("教练话题")) return 0;
     const 现在 = 入.现在 ?? new Date();
     const 线 = new Date(现在.getTime() - 点评提醒天 * 86_400_000);
     // 点评：这个项目上 30 天内的主题，按发起人取最近一次（没有比 线 更晚的 = 不在 30 天内）
@@ -75,7 +76,7 @@ export async function 点评后有进展(tx: Prisma.TransactionClient, 入: 进�
     for (const t of 点评们) if (!最近.has(t.authorId) || 最近.get(t.authorId)! < t.createdAt) 最近.set(t.authorId, t.createdAt);
     const 项目 = await 看全部(() => tx.project.findUnique({ where: { id: 入.projectId }, select: { id: true, name: true, ...权限项目选, customer: { select: { pool: { select: { customerId: true } } } } } }));
     if (!项目 || 项目.deletedAt) return 0;
-    const 人们 = await 看全部(() => tx.user.findMany({ where: { id: { in: [...最近.keys()] }, active: true }, select: { id: true, role: true } }));
+    const 人们 = await 看全部(() => 分段查([...最近.keys()], (段) => tx.user.findMany({ where: { id: { in: 段 }, active: true }, select: { id: true, role: true } })));
     if (!人们.length) return 0;
     const org = await 读组织于(tx);
     const 判 = 带已加入(项目);

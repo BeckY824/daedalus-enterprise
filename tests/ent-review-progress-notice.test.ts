@@ -32,9 +32,9 @@ const 加 = (ms: number) => new Date(基.getTime() + ms);
 let 甲: string, 教练: string, 老板: string, 没角色: string, 停用: string, 客户: string, 项目: string;
 let 序 = 0;
 const 建人 = async (email: string, 补: Record<string, unknown> = {}) => (await raw.user.create({ data: { email, name: email, title: "", role: "SALES", password: "x", ...补 } })).id;
-const 点评 = (authorId: string, at: Date, projectId = 项目) => raw.entCoachTopic.create({ data: { projectId, node: "明确需求", title: "点评", body: "建议", authorId, createdAt: at } });
-const 推 = (at: Date, 谁 = 甲, 到 = "方案报价", projectId = 项目) =>
-  raw.$transaction((tx) => 改项目节点(tx, { projectId, 从: { phase: "商机", node: "明确需求", result: null }, 到: { phase: "商机", node: 到, result: null }, 操作人: { id: 谁 }, 另写: {}, 留痕: { userId: 谁, at } }));
+const 点评 = (authorId: string, at: Date, projectId = 项目) => raw.entCoachTopic.create({ data: { projectId, node: "痛点挖掘", title: "点评", body: "建议", authorId, createdAt: at } });
+const 推 = (at: Date, 谁 = 甲, 到 = "方案敲定", projectId = 项目) =>
+  raw.$transaction((tx) => 改项目节点(tx, { projectId, 从: { phase: "商机", node: "痛点挖掘", result: null }, 到: { phase: "商机", node: 到, result: null }, 操作人: { id: 谁 }, 另写: {}, 留痕: { userId: 谁, at } }));
 const 提醒们 = (userId: string, projectId = 项目) => raw.entNotice.findMany({ where: { userId, kind: 点评进展种类, dedupeKey: { startsWith: `review-progress:${projectId}:` } }, orderBy: { createdAt: "asc" } });
 
 beforeEach(async () => {
@@ -49,7 +49,7 @@ beforeEach(async () => {
   停用 = await 建人("off", { active: false });
   await raw.entMember.createMany({ data: [{ userId: 甲, bizRole: "sales" }, { userId: 教练, bizRole: "coach" }, { userId: 老板, bizRole: "director" }, { userId: 停用, bizRole: "director" }] });
   客户 = (await raw.customer.create({ data: { name: "客户甲", phone: "", salesOwnerId: 甲 } })).id;
-  项目 = (await raw.project.create({ data: { name: `项目${++序}`, customerId: 客户, ownerId: 甲, creatorId: 甲, phase: "商机", node: "明确需求" } })).id;
+  项目 = (await raw.project.create({ data: { name: `项目${++序}`, customerId: 客户, ownerId: 甲, creatorId: 甲, phase: "商机", node: "痛点挖掘" } })).id;
 });
 afterEach(() => { vi.unstubAllEnvs(); 忘掉企业版范围(); invalidateSettingsCache(); });
 
@@ -59,7 +59,7 @@ describe("30 天窗口（以最近一次点评起算）", () => {
     await 推(基);
     const r = await 提醒们(教练);
     expect(r).toHaveLength(1);
-    expect(r[0]).toMatchObject({ link: `/projects/${项目}`, feishuStatus: "没推", body: "推进到「方案报价」", dedupeKey: 进展键(项目, 基) });
+    expect(r[0]).toMatchObject({ link: `/projects/${项目}`, feishuStatus: "没推", body: "推进到「方案敲定」", dedupeKey: 进展键(项目, 基) });
   });
   it("刚好 30 天算在内；31 天前的点评不提醒", async () => {
     await 点评(教练, 加(-30 * 天));
@@ -84,19 +84,20 @@ describe("30 天窗口（以最近一次点评起算）", () => {
 describe("一天合成一条", () => {
   it("同一天推进两次再记一条跟进：一行，摘要合并，已读的重新变未读", async () => {
     await 点评(教练, 加(-1 * 天));
-    await 推(加(-3_600_000), 甲, "方案报价");
+    await 推(加(-3_600_000), 甲, "方案敲定");
     await raw.entNotice.updateMany({ where: { userId: 教练 }, data: { readAt: 基 } });
-    await 推(基, 甲, "商务谈判");
-    await 记项目沟通({ id: 甲, role: "SALES" }, 项目, { type: "PHONE", content: "电话里聊了报价细节，客户要内部讨论", occurredAt: dayjs(基).format("YYYY-MM-DD HH:mm") }, 加(3_600_000));
+    await 推(基, 甲, "成交推进");
+    const 沟通结果 = await 记项目沟通({ id: 甲, role: "SALES" }, 项目, { 阶段: "商机", type: "PHONE", content: "电话里聊了报价细节，客户要内部讨论", occurredAt: dayjs(基).format("YYYY-MM-DD HH:mm") }, 加(3_600_000));
+    expect(沟通结果.ok).toBe(true);
     const r = await 提醒们(教练);
     expect(r).toHaveLength(1);
-    expect(r[0].body).toBe("推进到「商务谈判」；新增 1 条跟进");
+    expect(r[0].body).toBe("推进到「成交推进」；新增 1 条跟进");
     expect(r[0].readAt).toBeNull();
   });
   it("跨北京自然日：新建一条", async () => {
     await 点评(教练, 加(-1 * 天));
     await 推(基);
-    await 推(加(天), 甲, "商务谈判");
+    await 推(加(天), 甲, "成交推进");
     expect(await 提醒们(教练)).toHaveLength(2);
   });
   it("合成摘要：节点取最新、跟进累加", () => {
@@ -116,7 +117,7 @@ describe("不再提醒这个项目", () => {
     expect(await 提醒们(教练)).toHaveLength(0);
     expect(await 提醒们(老板)).toHaveLength(1);
     await 点评(教练, 加(-3_600_000));
-    await 推(加(3_600_000), 甲, "商务谈判");
+    await 推(加(3_600_000), 甲, "成交推进");
     expect(await 提醒们(教练)).toHaveLength(1);
   });
   it("静音记号不进铃铛；提醒行带静音项目 id", async () => {
@@ -139,7 +140,7 @@ describe("不提醒的情形", () => {
   });
   it("改客户资料、改项目名：不提醒", async () => {
     await 点评(教练, 加(-天));
-    await raw.customer.update({ where: { id: 客户 }, data: { phone: "13800000000", address: "某路 1 号" } });
+    await raw.customer.update({ where: { id: 客户 }, data: { phone: "13800000000", addrDetail: "某路 1 号" } });
     await raw.project.update({ where: { id: 项目 }, data: { name: "改名" } });
     expect(await raw.entNotice.count({ where: { kind: 点评进展种类 } })).toBe(0);
   });
@@ -159,14 +160,14 @@ describe("不提醒的情形", () => {
   });
   it("项目合并、导入改项目带「不提醒点评人」：往前推也不提醒；两处调用都带标记", async () => {
     await 点评(教练, 加(-天));
-    await raw.$transaction((tx) => 改项目节点(tx, { projectId: 项目, 从: { phase: "商机", node: "明确需求", result: null }, 到: { phase: "商机", node: "方案报价", result: null }, 操作人: { id: 甲 }, 另写: {}, 留痕: { userId: 甲, at: 基 }, 不提醒点评人: true }));
+    await raw.$transaction((tx) => 改项目节点(tx, { projectId: 项目, 从: { phase: "商机", node: "痛点挖掘", result: null }, 到: { phase: "商机", node: "方案敲定", result: null }, 操作人: { id: 甲 }, 另写: {}, 留痕: { userId: 甲, at: 基 }, 不提醒点评人: true }));
     expect(await 提醒们(教练)).toHaveLength(0);
     const 根 = path.resolve(__dirname, "../src");
     for (const f of ["lib/enterprise/project-merge.ts", "lib/enterprise-import/project-target.ts"]) expect(fs.readFileSync(path.join(根, f), "utf8")).toMatch(/不提醒点评人: true/);
   });
   it("节点没动（只换结局）不算推进", async () => {
     await 点评(教练, 加(-天));
-    await raw.$transaction((tx) => 改项目节点(tx, { projectId: 项目, 从: { phase: "商机", node: "明确需求", result: null }, 到: { phase: "商机", node: "明确需求", result: "丢单" }, 操作人: { id: 甲 }, 另写: {}, 留痕: { userId: 甲, at: 基 } }));
+    await raw.$transaction((tx) => 改项目节点(tx, { projectId: 项目, 从: { phase: "商机", node: "痛点挖掘", result: null }, 到: { phase: "商机", node: "痛点挖掘", result: "丢单" }, 操作人: { id: 甲 }, 另写: {}, 留痕: { userId: 甲, at: 基 } }));
     expect(await 提醒们(教练)).toHaveLength(0);
   });
 });
@@ -184,7 +185,7 @@ describe("各触发入口", () => {
   it("首页 AI 改节点（走 改项目节点，入口「首页AI」）往前推会提醒", async () => {
     await 点评(教练, 加(-天));
     await 推(基);
-    expect((await 提醒们(教练)).map((n) => n.body)).toEqual(["推进到「方案报价」"]);
+    expect((await 提醒们(教练)).map((n) => n.body)).toEqual(["推进到「方案敲定」"]);
   });
   it("批量改项目节点（市场分配进线索验证）", async () => {
     await 点评(教练, 加(-天));
