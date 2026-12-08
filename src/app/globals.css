@@ -2000,7 +2000,8 @@ a.rec-step-b:hover { background: var(--row-hover); color: var(--ink); }
   animation-delay: calc(var(--stagger) * var(--pfun-i, 0));
   transition: width var(--t-morph) var(--ease-morph);
 }
-@keyframes pfun-grow { from { clip-path: inset(0 100% 0 0 round var(--r-ctl)); } to { clip-path: inset(0 0 0 0 round var(--r-ctl)); } }
+/* 起点留 6px 的柱头，不从全空长出来（换视图 / 进页时不闪白） */
+@keyframes pfun-grow { from { clip-path: inset(0 calc(100% - 6px) 0 0 round var(--r-ctl)); } to { clip-path: inset(0 0 0 0 round var(--r-ctl)); } }
 .pfun-row:nth-child(2) .pfun-bar { --pfun-i: 1; }
 .pfun-row:nth-child(3) .pfun-bar { --pfun-i: 2; }
 .pfun-row:nth-child(n+4) .pfun-bar { --pfun-i: 3; }
@@ -2148,7 +2149,7 @@ a.rec-step-b:hover { background: var(--row-hover); color: var(--ink); }
 .btodo-rc-row:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
 .btodo-rc-k { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-note); color: var(--ink-soft); }
 .btodo-rc-bar { height: 8px; border-radius: 999px; background: var(--line-soft); overflow: hidden; }
-.btodo-rc-bar > i { display: block; height: 100%; min-width: 0; border-radius: 999px; background: var(--brand); transition: width var(--t) var(--ease); }
+.btodo-rc-bar > i { display: block; height: 100%; min-width: 4px; border-radius: 999px; background: var(--brand); transition: width var(--t) var(--ease); }
 .btodo-rc-v { text-align: right; font-size: var(--fs-note); font-variant-numeric: tabular-nums; color: var(--ink); }
 @container (max-width: 480px) { .btodo-rc-row { grid-template-columns: minmax(0, 1fr) 3em; } .btodo-rc-bar { grid-column: 1 / -1; grid-row: 2; } }
 /* 卡点：按状态分组的卡片 + 分布条 */
@@ -6859,7 +6860,7 @@ button.proj-miss-chip { cursor: pointer; }
 :root:root .rkpi-blk-sum b { font-variant-numeric: tabular-nums; color: var(--ink); }
 /* 漏斗：个数在条外右侧一列，不压条（D39 后半）；「已经结束的」在卡底（R-新13） */
 :root:root .pfun-now .pfun-row { grid-template-columns: 3em minmax(0, 1fr) 6ch 5.5em; }
-:root:root .pfun-now .pfun-bar { min-width: 4px; padding: 0; }
+:root:root .pfun-now .pfun-bar { min-width: 6px; padding: 0; }
 :root:root .pfun-n-out { text-align: end; }
 :root:root .pfun-foot { margin: var(--s3) 0 0; padding-top: var(--s3); border-top: 1px solid var(--line-soft); font-size: var(--fs-note); color: var(--text-muted); overflow-wrap: anywhere; }
 /* 按负责人：默认 10 行，多的藏起来（R-新12） */
@@ -7781,3 +7782,14 @@ button.proj-miss-chip { cursor: pointer; }
 .dl-card-owner { flex: 0 1 auto; }
 .dl-card-follow { flex: 1 1 0; }
 .dl-card-sub { margin-top: var(--s2); }
+/* ── 复盘数据页（UI-1208f D4）── */
+/* 口径胶囊：已排除历史导入 + 外币未换汇合成一颗，整句放 Tooltip */
+.rb-note-pill { display: inline-flex; align-items: center; gap: var(--s1); max-width: 100%; margin: 0 0 var(--s3); padding: 2px var(--s3); border-radius: 999px; background: var(--line-soft); color: var(--text-muted); font-size: var(--fs-note); line-height: 1.5; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: default; }
+.rb-note-pill:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+/* KPI：数字等宽，0 / — 浅灰 */
+:root:root .rkpi-v, :root:root .rkpi-s { font-variant-numeric: tabular-nums; }
+:root:root .rkpi-v.rkpi-v-0 { color: var(--text-muted); font-weight: 500; }
+/* 分布条：占比字、条头最小宽 */
+.btodo-rc-row.has-pct { grid-template-columns: minmax(0, 14em) minmax(0, 1fr) 3em 4.5em; }
+.btodo-rc-p { text-align: right; font-size: var(--fs-note); font-variant-numeric: tabular-nums; color: var(--text-muted); }
+@container (max-width: 480px) { .btodo-rc-row.has-pct { grid-template-columns: minmax(0, 1fr) 3em 4.5em; } .btodo-rc-row.has-pct .btodo-rc-bar { grid-column: 1 / -1; grid-row: 2; } }

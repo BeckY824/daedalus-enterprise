@@ -52,8 +52,8 @@ function 现配色(n: number): 配色 {
   const 画 = document.createElement("canvas").getContext("2d", { willReadFrequently: true })!;
   const 底 = 读色(画, v("--panel"), palette.panel);
   const 主 = 读色(画, v("--brand"), palette.brand);
-  const 深 = 读色(画, v("--brand-deep"), palette.brandDeep);
-  const 站 = [混(底, 主, 0.2), 混(底, 主, 0.5), 主, 混(主, 深, 0.7)];
+  // 低饱和浅蓝阶：最深一档也只到主色的七成（不再往深主色走），整张图浅而克制（UI-1208f D4）
+  const 站 = [混(底, 主, 0.14), 混(底, 主, 0.3), 混(底, 主, 0.5), 混(底, 主, 0.72)];
   const 档 = Array.from({ length: n }, (_, i) => {
     const p = n === 1 ? 2 / 3 : (i / (n - 1)) * (站.length - 1);
     const k = Math.min(站.length - 2, Math.floor(p));
