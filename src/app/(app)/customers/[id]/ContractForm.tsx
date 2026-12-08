@@ -29,7 +29,9 @@ function 联动说法(r?: 签约联动结果, 订单 = false): string {
     r.完成计划 ? `完成 ${r.完成计划} 条计划` : "",
     r.完成待办 ? `完成 ${r.完成待办} 条待办` : "",
   ].filter(Boolean);
-  return 句.length ? `，同时：${句.join("、")}` : "";
+  const 没动 = [r.未动待办 ? `${r.未动待办} 条待办` : "", r.未动计划 ? `${r.未动计划} 条计划` : ""].filter(Boolean);
+  const 尾 = 没动.length ? `；另有 ${没动.join(" / ")}是同事的，没动` : "";
+  return (句.length ? `，同时：${句.join("、")}` : "") + 尾;
 }
 
 export type ContractRow = {

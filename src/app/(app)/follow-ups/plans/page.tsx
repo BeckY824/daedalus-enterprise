@@ -5,7 +5,8 @@ import { 缓存着 } from "@/lib/home-cache";
 import { requireUser } from "@/lib/auth";
 import PlansView from "./PlansView";
 import { 带过来的客户 } from "@/lib/options";
-import { 取计划页 } from "@/lib/plans-page";
+import { 取计划页, type 可见条件 } from "@/lib/plans-page";
+import { 跨客户计划可见条件, 跨客户待办可见条件 } from "@/lib/enterprise/customer-follow-feed";
 import { 压轻 } from "@/lib/plans-light";
 import { 读每组 } from "@/lib/plans-groups";
 import { 补计划详情 } from "./plan-rows";
@@ -36,14 +37,16 @@ export default async function PlansPage({
 
   // Fetch team and personal windows separately: a busy team must not push my history out.
   const 已完成上限 = 200;
+  // 待办同藏（E-925 / E-928）：我是客户负责人时同事的计划、待办「全部成员」「已完成」都不列；null = 不滤
+  const 可见: 可见条件 = { 计划: await 跨客户计划可见条件(me), 待办: await 跨客户待办可见条件(me) }; // 非企业版 / 不用藏都返回 null
   const completedPlans = (ownerId?: string) => prisma.followPlan.findMany({
-    where: { done: true, ...(ownerId ? { ownerId } : {}) },
+    where: { done: true, ...(ownerId ? { ownerId } : {}), ...(可见.计划 ? { AND: 可见.计划 } : {}) },
     orderBy: [{ doneAt: { sort: "desc", nulls: "last" } }, { id: "asc" }],
     take: 已完成上限,
     include: { customer: { select: { ...显名列, pool: { select: { customerId: true } } } }, owner: { select: { id: true, name: true } } },
   });
   const completedTasks = (ownerId?: string) => prisma.task.findMany({
-    where: { done: true, ...(ownerId ? { ownerId } : {}) },
+    where: { done: true, ...(ownerId ? { ownerId } : {}), ...(可见.待办 ? { AND: 可见.待办 } : {}) },
     orderBy: [{ doneAt: { sort: "desc", nulls: "last" } }, { id: "asc" }],
     take: 已完成上限,
     include: { customer: { select: { ...显名列, pool: { select: { customerId: true } } } }, owner: { select: { id: true, name: true } } },
@@ -77,7 +80,7 @@ export default async function PlansPage({
   };
   const [{ plans, tasks, 轻, 负责人 }, [teamPlans, myPlans], [teamTasks, myTasks], 预选客户, 项目下一步, 够不着] = await Promise.all([
     // 不限定（老板、个人版、企业版没开按组织看）时轻列表走短时缓存（lib/plans-page.ts）
-    (async () => 取计划页(prisma, 每组, me.id, (await 限定的我(defaultClient)) ? undefined : 缓存着))(),
+    (async () => 取计划页(prisma, 每组, me.id, (await 限定的我(defaultClient)) ? undefined : 缓存着, 可见))(),
     团队和我的(completedPlans), 团队和我的(completedTasks),
     带过来的客户(sp.customer),
     项目下一步们(),

@@ -2,7 +2,7 @@
 
 import { 请收起画像建议 } from "@/lib/profile-suggest-event";
 import { 待审批话 } from "@/lib/enterprise/release-cap-words";
-import { 计入待办数的计划 } from "@/lib/enterprise/plan-owner-view";
+import { 计入待办数的计划, 计入待办数的待办 } from "@/lib/enterprise/plan-owner-view";
 import { 是空值, 有值, 去空, 空显, 空值符 } from "@/lib/empty-value";
 import { useFollowHistory } from "./useFollowHistory";
 import { loadCustomerFeed, readCustomerFeedRow } from "./follow-history-actions";
@@ -491,7 +491,8 @@ export default function RecordView({
   const 计划行 = 去项目跟进 ? 待办计划 : [];
   const 下一步行 = 去项目跟进 ? (跟进去处 ?? []).filter((p) => !p.结束 && (p.下一步 || p.下一步文字)) : [];
   // E-560：别人名下的计划（市场留下的）仍列出但不算我的工作量；系统管理员看全部照旧（可操作 = true）
-  const 待办数 = openTasks.length + 计入待办数的计划(计划行).length + 下一步行.length;
+  // 卡头 N 只数自己的（Task 别人的不算，同计划口径；别人的藏起来的进「同事还有 N 条」）
+  const 待办数 = 计入待办数的待办(openTasks).length + 计入待办数的计划(计划行).length + 下一步行.length;
 
   /**
    * 待办勾完成：这一条原地留几秒（划线），提示里给「撤销」，然后再收起（交互审查 S7-③）。
@@ -1176,7 +1177,7 @@ export default function RecordView({
           {p.接手自 && <Tag className="rec-task-carry" title={`从 ${p.接手自} 接手带来`}>从 {p.接手自} 接手带来</Tag>}
         </div>
       ))}
-      {同事待办数 > 0 && <Typography.Text type="secondary" className="rec-task-colleague" data-testid="colleague-plan-count">同事项目上还有 {同事待办数} 条待办</Typography.Text>}
+      {同事待办数 > 0 && <Typography.Text type="secondary" className="rec-task-colleague" data-testid="colleague-plan-count">同事还有 {同事待办数} 条待办</Typography.Text>}
       {下一步行.map((p) => (
         <div key={`next-${p.id}`} className="rec-task">
           <span className="rec-task-k">项目</span>
@@ -1203,7 +1204,7 @@ export default function RecordView({
             exit={{ opacity: 0 }}
             transition={{ duration: 时长.base, ease: 曲线.ease }}
           >
-            <Checkbox checked={已完成(t)} disabled={只读} onChange={(e) => void 勾待办(t, e.target.checked)} aria-label={`完成 ${t.title}`} />
+            <Checkbox checked={已完成(t)} disabled={只读 || t.可操作 === false} onChange={(e) => void 勾待办(t, e.target.checked)} aria-label={`完成 ${t.title}`} />
             <span className="rec-task-t">{t.title}</span>
             {t.接手自 && <Tag className="rec-task-carry" title={`从 ${t.接手自} 接手带来`}>从 {t.接手自} 接手带来</Tag>}
             {/* 「逾期 2 天」而不是「2 天前」（审查 D1）：欠着没做的事，不是发生过的事 */}
@@ -1211,7 +1212,7 @@ export default function RecordView({
               {t.dueAt ? 截止说法(t.dueAt) : ""}
             </span>
             {/* 就地确认：一条待办删了还能再建，一句话说得完，不值得弹框（见 components/InlineConfirm.tsx） */}
-            {!只读 && (
+            {!只读 && t.可操作 !== false && (
               <InlineConfirm
                 问="删除这条？"
                 做={async () => {

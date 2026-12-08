@@ -25,7 +25,7 @@ import { 占着待分配, 能恢复, 没设业务角色, 没业务角色不能�
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 无效客户不能记沟通话 } from "@/lib/enterprise/pool-rules";
 import type { 组织 } from "@/lib/enterprise/org-core";
-import { 同事项目计划挡 } from "@/lib/enterprise/plan-project-guard";
+import { 同事项目计划挡, 同事待办挡 } from "@/lib/enterprise/plan-project-guard";
 import { 能改这条沟通, 能删沟通, 不能删沟通话, 本人限时改挡, 本人限时适用, 改沟通的顺带, 本人改不能变待办话, 本人改只改内容话, 卡片刚记的能撤, 在卡片撤销里, 卡片撤销过时话, 客户事项挡, 本人勾完成挡 } from "@/lib/enterprise/follow-perm";
 import { 记沟通编号 } from "@/lib/project/followup-meta";
 import { 卡点脱离沟通 } from "@/lib/project/blocker";
@@ -647,7 +647,7 @@ export async function saveTask(input: {
 }) {
   try {
     const user = await requireUser();
-    const 挡 = await 事项挡(user, input.customerId, input.id ? "task" : null, input.id);
+    const 挡 = (await 事项挡(user, input.customerId, input.id ? "task" : null, input.id)) ?? (input.id ? await 同事待办挡(user, input.id) : null);
     if (挡) return { ok: false as const, error: 挡 };
   // 名字只有空格不收（第二轮 r2-data：原来存出一条没有名字的）
   if (!hasVisibleText(input.title)) return { ok: false as const, error: "请填写待办内容" };
@@ -694,7 +694,7 @@ async function 勾完成挡(me: Awaited<ReturnType<typeof requireUser>>, 哪种:
 export async function toggleTask(id: string, done: boolean) {
   try {
     const me = await requireUser();
-    const 挡 = await 勾完成挡(me, "task", id);
+    const 挡 = (await 勾完成挡(me, "task", id)) ?? (await 同事待办挡(me, id));
     if (挡) return { ok: false as const, error: 挡 };
     const t = await prisma.task.update({
       where: { id },
@@ -714,7 +714,7 @@ export async function toggleTask(id: string, done: boolean) {
 export async function deleteTask(id: string) {
   try {
     const me = await requireUser();
-    const 挡 = await 事项挡(me, null, "task", id);
+    const 挡 = (await 事项挡(me, null, "task", id)) ?? (await 同事待办挡(me, id));
     if (挡) return { ok: false as const, error: 挡 };
     const t = await prisma.task.delete({ where: { id } });
     await recordAudit({

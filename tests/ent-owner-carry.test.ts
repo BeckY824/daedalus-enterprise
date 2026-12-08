@@ -66,6 +66,7 @@ import { 收回提醒尾, 旧收回提醒尾 } from "@/lib/project/db";
 import { 撞号提醒尾 } from "@/lib/enterprise/contact-format";
 import { 不能改客户事项话, 没业务角色话 } from "@/lib/enterprise/follow-perm";
 import { 只读角色话 } from "@/lib/enterprise/permissions";
+import { 同事计划话, 同事待办话 } from "@/lib/enterprise/plan-project-guard";
 import { 销售初判, 市场复核 } from "@/lib/project/lead-verify";
 import { 放进公海, 领取, 撤销公海, 分配公海 } from "@/app/(app)/customers/pool-actions";
 import { 放回公海, 改项目, 领取公海项目, 公海超时收回 } from "@/lib/project/db";
@@ -282,6 +283,16 @@ describe("决定一 3：本人勾完成", () => {
     expect(审计.summary).not.toContain((await 计划of(pl)).customerId);
   });
 
+  it("E-925 二：客户负责人对市场留下的待办，勾 / 改 / 删都拒、内容不变；市场本人勾放行", async () => {
+    const { c, t } = await 交出();
+    const 话 = { ok: false, error: 同事待办话 };
+    expect(await 以(甲, () => toggleTask(t, true))).toEqual(话);
+    expect(await 以(甲, () => saveTask({ id: t, customerId: c, title: "改了" }))).toEqual(话);
+    expect(await 以(甲, () => deleteTask(t))).toEqual(话);
+    expect(await 待办of(t)).toMatchObject({ title: "打电话", done: false, ownerId: 市场.id });
+    expect(await 以(市场, () => toggleTask(t, true))).toEqual({ ok: true });
+  });
+
   it("只放勾完成：编辑、删除、新建照旧拒，内容不变", async () => {
     const { c, t, pl } = await 交出();
     const 话 = { ok: false, error: 不能改客户事项话 };
@@ -305,13 +316,20 @@ describe("决定一 3：本人勾完成", () => {
     expect((await 计划of(别人的计划)).done).toBe(false);
   });
 
-  it("新负责人看得到、也能勾", async () => {
+  it("新负责人看得到（库里）、待办计划都不能勾（E-925 二 / E-927）", async () => {
     const { t, pl } = await 交出();
     const 看 = await 以(甲, async () => [await prisma.task.findMany({ select: { id: true } }), await prisma.followPlan.findMany({ select: { id: true } })] as const);
     expect(看[0].map((x) => x.id)).toContain(t);
     expect(看[1].map((x) => x.id)).toContain(pl);
-    expect(await 以(甲, () => toggleTask(t, true))).toEqual({ ok: true });
-    expect(await 以(甲, () => completePlan(pl))).toEqual({ ok: true });
+    // E-925 二：待办同藏，客户负责人不能勾、改、删市场留下的待办；市场本人能勾
+    expect(await 以(甲, () => toggleTask(t, true))).toEqual({ ok: false, error: 同事待办话 });
+    expect((await 待办of(t)).done).toBe(false);
+    // E-927 A：客户负责人不能完成市场留下的、没挂项目的计划（只看到条数）
+    expect(await 以(甲, () => completePlan(pl))).toEqual({ ok: false, error: 同事计划话 });
+    expect((await 计划of(pl)).done).toBe(false);
+    expect(await 以(市场, () => completePlan(pl))).toEqual({ ok: true }); // 市场本人仍能勾
+    expect((await 计划of(pl)).ownerId).toBe(市场.id);
+    expect(await 以(市场, () => toggleTask(t, true))).toEqual({ ok: true }); // 市场本人能勾
     expect((await 待办of(t)).ownerId).toBe(市场.id); // 勾了也还归原负责人
   });
 

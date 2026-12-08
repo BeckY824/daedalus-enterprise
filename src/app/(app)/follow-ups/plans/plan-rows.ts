@@ -3,6 +3,7 @@
 import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/auth";
 import { 取详情 } from "@/lib/plans-page";
+import { 跨客户计划可见条件, 跨客户待办可见条件 } from "@/lib/enterprise/customer-follow-feed";
 import { 带回访去处 } from "@/lib/project/after-sale-plan-link";
 
 /**
@@ -16,7 +17,9 @@ export async function 补计划详情(keys: string[]) {
   if (!Array.isArray(keys) || keys.length > 500 || !keys.every((k) => typeof k === "string" && /^(plan|task):[\w-]+$/.test(k))) {
     return { plans: [], tasks: [] };
   }
-  const r = await 取详情(prisma, keys);
+  // 待办同藏：翻页 / 补取按 key 取，也套同一把尺，免得拿 key 绕过页面的过滤
+  const 可见 = { 计划: await 跨客户计划可见条件(me), 待办: await 跨客户待办可见条件(me) };
+  const r = await 取详情(prisma, keys, undefined, 可见);
   // 回访计划的去处同整页（E-283 第 3 条）
   return { ...r, plans: await 带回访去处(me, r.plans) };
 }

@@ -77,7 +77,7 @@ beforeEach(async () => {
   mocks.user = { ...mocks.user, id: 乙 };
   // 企业版客户没有电话（E-260）：号记在主要联系人上
   客户 = (await prisma.customer.create({ data: { name: "客户甲", phone: "", salesOwnerId: 乙, createdAt: 那天(400), contacts: { create: { name: "甲联系人", phone: "13800000001", isPrimary: true, createdAt: 那天(400) } } } })).id;
-  // 11-17 沟通必须挂项目：客户页记的沟通要有一个在推项目（一个就自动挂它），和客户一样是 400 天前建的；用线索阶段（E-667 起商机 / 订单在推的客户不进沉睡，这份测钟照沟通走）
+  // 11-17 沟通必须挂项目：客户页记的沟通要有一个在推项目（一个就自动挂它），和客户一样是 400 天前建的；用线索阶段（订单在推的客户不进沉睡，这份测钟照沟通走；E-907 起商机也照常计时）
   await prisma.project.create({ data: { name: "项目", customerId: 客户, ownerId: 乙, creatorId: 乙, phase: "线索", node: "线索验证", createdAt: 那天(400), updatedAt: 那天(400) } });
   // 这一份测三态「照存 + 轻提示」：无意义沟通不能保存（F-052，默认开）关着，「OK」这类短沟通照存
   await setSetting(规则.无意义沟通拦.key, false);

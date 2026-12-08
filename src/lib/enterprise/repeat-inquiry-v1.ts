@@ -8,6 +8,8 @@
  *
  * 活跃支只做：推一条沟通到现负责人名下 + 一条待办 + 提醒 / 超时加上级。不新建客户、不动归属、不收回、不分配；没有第二步。
  */
+import { createHmac } from "node:crypto";
+import { readSecret } from "@/lib/secret";
 import { prisma } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
 import { 查完再写 } from "@/lib/check-then-write";
@@ -15,6 +17,8 @@ import { 分段查 } from "@/lib/sql-chunk";
 import { getSetting } from "@/lib/settings";
 import { recordAudit } from "@/lib/audit";
 import { 企业版 } from "./switch";
+import { 能力 } from "@/lib/capability";
+import { 读否记忆 } from "./dedup-off-pass";
 import { 同号标题, 同号节点 } from "./same-number-mark";
 import { 读组织 } from "./org";
 import { notify } from "./notify";
@@ -69,7 +73,14 @@ export async function 点过不是的客户(db: Pick<typeof prisma, "entDupeHit"
   // 号值给函数 = 调用方自己比（客户名按名键比，见 dupe-ledger 名撞放行）
   const 好 = typeof 号值 === "string" && 号值 ? 去格式(号值) : null;
   const 比 = typeof 号值 === "function" ? 号值 : null;
-  return new Set(行们.filter((r) => (比 ? 比(r.keyValue) : !好 || 去格式(r.keyValue) === 好)).map((r) => r.customerId));
+  const 符合 = (键值: string) => (比 ? 比(键值) : !好 || 去格式(键值) === 好);
+  const 命中 = new Set(行们.filter((r) => 符合(r.keyValue)).map((r) => r.customerId));
+  // 关着 dedup-trace（试验田）没有台账行：「不是」记在本人签名 cookie 里，同一条规则（本人、24 小时、同客户、键对得上）
+  if (!能力("dedup-trace")) {
+    const 要 = new Set(ids);
+    for (const r of await 读否记忆(我id)) if (要.has(r.c) && 符合(r.kv)) 命中.add(r.c);
+  }
+  return 命中;
 }
 export async function 撞的都点过否(db: Pick<typeof prisma, "entDupeHit" | "entRepeatCreateGate" | "customer" | "user" | "project">, 我id: string, ids: readonly string[], 号值?: string | ((键值: string) => boolean)): Promise<boolean> {
   if (!企业版() || !ids.length) return false;
@@ -128,7 +139,27 @@ export async function 记撞号确认(hitId: string, userId: string, 是重复�
 const 重复提交窗口分钟 = 10;
 /** 判重用录入人 id（同名两人不误判）：存在 EntRepeatEntry（结构化），沟通正文只写姓名行，不带 id（时间线、导出、AI 读沟通都会露出正文） */
 
-export type 活跃支入参 = { 我: { id: string; name: string }; customerId: string; projectId: string | null; ownerId: string; 渠道?: string | null; 联系人?: string | null; 原文?: string | null; 现在?: Date };
+export type 活跃支入参 = { 我: { id: string; name: string }; customerId: string; projectId: string | null; ownerId: string; 渠道?: string | null; 联系人?: string | null; 原文?: string | null; 现在?: Date; 号码?: string | null };
+
+/** 查重键的子密钥：服务端密钥派生，域前缀和其它子密钥隔离（号码空间小，不加密钥的哈希能被穷举反查） */
+const 查重键密钥 = () => `dedup-off-key:${readSecret()}`;
+
+/** 关着 dedup-trace 时沟通正文里那一行「查重键：<HMAC-SHA256(子密钥, 规整后的键值) 前 12 位>」，不出原值；后面一定还有「时间：」行，防重按整行 + 换行精确匹配 */
+export function 查重键行(号码: string): string {
+  return `查重键：${createHmac("sha256", 查重键密钥()).update(规整号码值(号码)).digest("hex").slice(0, 12)}`;
+}
+
+/**
+ * 关着 dedup-trace 的确认防重：同一人同一客户 10 分钟内、同一个键已推过（沟通正文里带「查重键：<哈希>」整行，只有关着时的入口会带）。
+ * 不同键不算重复。按记录写入时间 createdAt 算；db 传事务里的 tx 就在事务内查
+ */
+export async function 窗内同号已推(我id: string, customerId: string, 号码: string, 现在: Date = new Date(), db: Pick<typeof prisma, "entRepeatEntry" | "followUp"> = prisma): Promise<boolean> {
+  const 们 = await 看全部(() => db.entRepeatEntry.findMany({ where: { userId: 我id, customerId, createdAt: { gte: new Date(现在.getTime() - 重复提交窗口分钟 * 分钟) } }, select: { followUpId: true }, take: 50 }));
+  if (!们.length) return false;
+  const 整行 = `${查重键行(号码)}\n`;
+  const 行 = await 分段查(们.map((x) => x.followUpId), (段) => 看全部(() => db.followUp.findMany({ where: { id: { in: 段 }, deletedAt: null, content: { contains: 整行 } }, select: { id: true }, take: 1 })));
+  return 行.length > 0;
+}
 
 /**
  * 活跃支：沟通记到现负责人名下（来源「重复咨询」，带渠道、联系人、原文、时间）+ 一条二选一待办 + 通知负责人。录入人就是负责人不触发。
@@ -137,14 +168,18 @@ export type 活跃支入参 = { 我: { id: string; name: string }; customerId: s
 export async function 活跃支重复咨询(参: 活跃支入参): Promise<{ 触发: false } | { 触发: true; todoId: string | null; followUpId: string }> {
   if (!企业版() || 参.我.id === 参.ownerId) return { 触发: false };
   const 现在 = 参.现在 ?? new Date();
-  const 内容 = [`来源：重复咨询`, 参.渠道 ? `渠道：${参.渠道}` : null, 参.联系人 ? `联系人：${参.联系人}` : null, 参.原文?.trim() ? `原文：${参.原文.trim().slice(0, 2000)}` : null, `录入人：${参.我.name}`, `时间：${现在.toISOString()}`].filter(Boolean).join("\n");
+  const 内容 = [`来源：重复咨询`, 参.渠道 ? `渠道：${参.渠道}` : null, 参.联系人 ? `联系人：${参.联系人}` : null, 参.原文?.trim() ? `原文：${参.原文.trim().slice(0, 2000)}` : null, `录入人：${参.我.name}`, 参.号码 ? 查重键行(参.号码) : null, `时间：${现在.toISOString()}`].filter(Boolean).join("\n");
   const 记 = await 看全部(() => 查完再写(async (tx) => {
     // 幂等：同一触发人 + 同一客户 + 同一负责人 10 分钟内已写过 = 重复提交（确认卡点「是」后再点建档、首页 AI 同提案执行两次），不再写沟通 / 通知 / 待办
-    const 前 = await tx.entRepeatEntry.findFirst({
-      where: { userId: 参.我.id, customerId: 参.customerId, ownerId: 参.ownerId, createdAt: { gte: new Date(现在.getTime() - 重复提交窗口分钟 * 分钟) } },
-      orderBy: { createdAt: "desc" },
-      select: { followUpId: true },
-    });
+    // 带 号码（关着 dedup-trace 的入口）时只认同号码的那条；开着时不带，行为不变
+    const 同号在窗 = 参.号码 ? await 窗内同号已推(参.我.id, 参.customerId, 参.号码, 现在, tx) : true;
+    const 前 = !同号在窗
+      ? null
+      : await tx.entRepeatEntry.findFirst({
+        where: { userId: 参.我.id, customerId: 参.customerId, ownerId: 参.ownerId, createdAt: { gte: new Date(现在.getTime() - 重复提交窗口分钟 * 分钟) } },
+        orderBy: { createdAt: "desc" },
+        select: { followUpId: true },
+      });
     const 重 = 前 ? await tx.followUp.findUnique({ where: { id: 前.followUpId }, select: { id: true } }) : null;
     if (重) {
       const 待 = 参.projectId ? await tx.entRepeatTodo.findFirst({ where: { projectId: 参.projectId, followUpId: 重.id }, select: { id: true } }) : null;
@@ -254,6 +289,7 @@ export async function 二次新建挡号码(我: { id: string; name: string }, �
   if (!企业版()) return null;
   const 号 = 号们.filter((x): x is string => typeof x === "string" && /\d{5,}/.test(x.replace(/[\s-]/g, ""))).map(规整号码值);
   for (const v of [...new Set(号)]) {
+    // dedup-trace 关着时没有二次新建挡（台账不记，这里查不到「填理由新建」那行，30 天内二次新建直接放行）
     // 只在这个人对这个号码点过确认卡「不是」（填理由新建）时才算「又新建一次」；没点过的撞号照旧走同号协同
     const 点过否 = await prisma.entDupeHit.findFirst({ where: { userId: 我.id, OR: 同号写法(v).map((keyValue) => ({ keyValue })), repeatChoice: "填理由新建", createdAt: { gte: new Date(Date.now() - 二次新建天数 * 24 * 3600_000) } }, select: { id: true } });
     if (!点过否) continue;
