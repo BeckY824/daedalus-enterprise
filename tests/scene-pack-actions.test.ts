@@ -7,9 +7,14 @@ import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 const mocks = vi.hoisted(() => ({
   user: { id: "", name: "", email: "a@x", role: "SALES", title: "", avatar: null },
   坏键: null as string | null,
+  坏记包: false,
 }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
 vi.mock("@/lib/auth", () => ({ requireUser: async () => mocks.user }));
+vi.mock("@/lib/settings", async (orig) => {
+  const m = await orig<typeof import("@/lib/settings")>();
+  return { ...m, setSetting: async (k: string, v: string) => { if (mocks.坏记包 && k === "enterprise.scenePack.current") throw new Error("模拟记包失败"); return m.setSetting(k, v); } };
+});
 vi.mock("@/lib/capability-store", async (orig) => {
   const m = await orig<typeof import("@/lib/capability-store")>();
   return { ...m, 写能力开关: async (k: string, v: boolean | undefined) => { if (mocks.坏键 === k) throw new Error("模拟写失败"); return m.写能力开关(k, v); } };
@@ -24,6 +29,9 @@ import { 包开关值, 包能力值 } from "@/lib/scene-packs";
 import { 应用场景包, 预览场景包 } from "@/app/(app)/settings/scene-pack-actions";
 import { 开关现状 } from "@/app/(app)/settings/switch-actions";
 import { 规则 } from "@/lib/enterprise/rules-table";
+import { 当前包key, 读当前包, 读现状值, 拼现状值 } from "@/app/(app)/settings/scene-pack-state";
+import { 读库能力开关 } from "@/lib/capability-store";
+import { readFileSync } from "node:fs";
 
 let 系统: string, 销售: string;
 const 还原: (() => void)[] = [];
@@ -39,6 +47,7 @@ beforeEach(async () => {
   invalidateSettingsCache();
   清能力缓存();
   mocks.坏键 = null;
+  mocks.坏记包 = false;
   const 建人 = async (email: string, bizRole: string, role: string) => {
     const id = (await prisma.user.create({ data: { email, name: email, title: "", role, password: "x" } })).id;
     await prisma.entMember.create({ data: { userId: id, bizRole } });
@@ -208,5 +217,38 @@ describe("L3l 小修", () => {
     const d = JSON.parse((await prisma.auditLog.findFirstOrThrow({ where: { entityId: "scenePack" } })).detail!);
     expect(d.需二次确认).toBe(true);
     expect(d.已打确认包名).toBe(true);
+  });
+});
+
+describe("3.3 阶段二审后建议 5 条守卫", () => {
+  it("建议 3：开关都写成、记当前包抛错：仍报成功，不记当前包", async () => {
+    还原.push(授权(true));
+    const p = await 预("协同");
+    mocks.坏记包 = true;
+    const err = vi.spyOn(console, "error").mockImplementation(() => {});
+    const r = await 应用场景包("协同", p.指纹, "协同");
+    err.mockRestore();
+    expect(r.ok).toBe(true);
+    expect(r.失败).toEqual([]);
+    expect((await 读当前包()).当前).toBeNull();
+  });
+
+  it("建议 4：拼现状值（全览复用已读值）与 读现状值 逐项一致", async () => {
+    还原.push(授权(true));
+    const 现 = await 开关现状();
+    if (!现.ok) throw new Error(现.error);
+    const 读 = await 读现状值();
+    if (!读.ok) throw new Error(读.error);
+    expect(拼现状值(现, await 读库能力开关())).toEqual(读.值);
+    expect(当前包key).toBe("enterprise.scenePack.current");
+  });
+
+  it("建议 1、2、5：上一档轻量不可用时回退按钮禁用并写原因；窄屏提示换行；部分失败文案说明当前包没变", () => {
+    const tsx = readFileSync("src/app/(app)/settings/ScenePackTab.tsx", "utf8");
+    expect(tsx).toMatch(/上一档 === "轻量" && !轻量\.可用/);
+    expect(tsx).toMatch(/disabled=\{忙 \|\| !行们 \|\| 不可用\}/);
+    expect(tsx).toContain("当前包没变");
+    const css = readFileSync("src/app/(app)/settings/scene-pack.css", "utf8");
+    expect(css).toMatch(/@media \(max-width: 767px\) \{ \.scp-now \{[^}]*white-space: normal/);
   });
 });
