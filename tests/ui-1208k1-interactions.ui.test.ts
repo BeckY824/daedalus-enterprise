@@ -3,6 +3,7 @@
  */
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
+import { 补全动作桩 } from "./helpers/action-stubs";
 import path from "node:path";
 import { chromium, type Browser, type Page } from "playwright";
 
@@ -15,6 +16,7 @@ const plugin: Plugin = { name: "k1", setup(b) {
     export const addChannelInvest=f,deleteChannelInvest=f;
     export const listChannelInvests=async()=>({ok:true,能录:true,rows:[]});`);
   stub(/notice-actions$/, `export const 读我的通知=async()=>({行们:[],未读:0}),读未读通知数=async()=>0,读通知动静=async()=>({未读:0,最新:0}),标已读=async()=>0,全部标已读=async()=>0,驳回恢复申请=async()=>({ok:true});`);
+  stub(/^\.\/giveup-actions$/, 补全动作桩("src/app/(app)/projects/[id]/giveup-actions.ts", "export const 放弃线索Action=async()=>({ok:true});"));
   b.onLoad({ filter: /.*/, namespace: "fixture" }, (a) => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
 } };
 
@@ -68,7 +70,7 @@ it("渠道抽屉里「录一笔投入」按一次 Esc 只收表单，抽屉留�
     await page.locator(".chan-invest-form input").first().focus();
     await page.keyboard.press("Escape");
     await page.locator(".chan-invest-form").waitFor({ state: "detached" });
-    expect(await page.locator(".ant-drawer-content").count()).toBeGreaterThan(0);
+    expect(await page.locator(".ant-drawer-open").count()).toBeGreaterThan(0);
     expect(await page.evaluate(() => (window as unknown as { __关了?: boolean }).__关了)).toBeUndefined();
     await page.keyboard.press("Escape");
     await page.waitForFunction(() => (window as unknown as { __关了?: boolean }).__关了 === true);

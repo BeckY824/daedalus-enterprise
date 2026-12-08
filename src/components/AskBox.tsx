@@ -169,6 +169,7 @@ export default function AskBox({
           )
         )}
       </div>
+      {上方放下面 && 上方}
       {底部}
     </>
   );
