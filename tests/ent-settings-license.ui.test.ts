@@ -57,7 +57,8 @@ it("只读管理员：有「授权信息」栏，内容与系统管理员一样"
       await page.getByTestId("license-features").waitFor();
       expect(await page.getByRole("tab", { name: /授权信息/ }).count()).toBe(1);
       expect(errors).toEqual([]);
-      return await page.locator(".set-body").innerText();
+      // 只比授权卡本身：只读管理员正文顶上另有「你是只读管理员」提示条，不属于卡片
+      return await page.locator(".set-license").locator("xpath=ancestor::*[contains(@class,'ant-card')][1]").innerText();
     } finally { await page.close(); }
   };
   const 只读文 = await 取("只读管理员");
@@ -92,7 +93,7 @@ it("其他身份：目录里没有「授权信息」", async () => {
 
 it("390 / 768 / 1024 宽不横滚；超长到期值也不撑出", async () => {
   for (const 宽 of [390, 768, 1024]) {
-    const { page } = await 开页(browser, 页包, props("系统管理员", 视图("x".repeat(120))), 宽, "?tab=license");
+    const { page } = await 开页(browser, 页包, props("系统管理员", { ...视图(到期时刻), 有效期至: "x".repeat(120) }), 宽, "?tab=license");
     try {
       await page.getByTestId("license-features").waitFor();
       // 目录条（.set-nav）在 390 宽自带 3px 的既有伸出，不是本卡造成的：只量正文区和卡片
