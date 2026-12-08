@@ -63,8 +63,18 @@ export async function 做项目卡(input: 项目卡, me: 我, b: BusinessConfig,
   const done = await 分派(p, me, 选项);
   if (!done.ok) return done;
   const summary = `确认 AI 建议：${描述项目卡(p)}`;
-  await recordAudit({ user: me, action: "ai_apply", entity: "Ai", entityId: p.kind, summary, detail: { 对象: p.targetName, 理由: p.reason, ...(选项?.来源 ? { 来源: 选项.来源 } : {}), ...(done.留痕 ?? {}), targetId: p.targetId, customerId: p.customerId } });
-  return { ok: true, message: summary.replace("确认 AI 建议：", "已") + (done.补话 ?? ""), ...(done.撤销 ? { 撤销: done.撤销 } : {}), ...(done.画像项 ? { 画像项: done.画像项 } : {}), ...(done.项目 ? { 项目: done.项目 } : {}), ...(done.推进 ? { 推进: done.推进 } : {}), ...(done.提示 ? { 提示: done.提示 } : {}) };
+  // 留痕单独兜：写已经成了，留痕失败不把回执变成「没写成」；没有留痕 = 撤回找不到凭据，照实标为不可撤（撤销凭据不给）
+  let 留痕成 = true;
+  try {
+    await recordAudit({ user: me, action: "ai_apply", entity: "Ai", entityId: p.kind, summary, detail: { 对象: p.targetName, 理由: p.reason, ...(选项?.来源 ? { 来源: 选项.来源 } : {}), ...(done.留痕 ?? {}), targetId: p.targetId, customerId: p.customerId } });
+  } catch (e) {
+    留痕成 = false;
+    console.warn("[做项目卡] 留痕失败（写入已成，回执标为不可撤）：", e instanceof Error ? e.message : e);
+  }
+  const 撤销 = 留痕成 ? done.撤销 : undefined;
+  // 画像项：分派始终算出；原来只有可撤时才给卡片（卡上「退回」按钮凭它出），粘贴直写第二步要照实拼回执，带了来源就给
+  const 给画像项 = done.画像项 && (撤销 || 选项?.来源);
+  return { ok: true, message: summary.replace("确认 AI 建议：", "已") + (done.补话 ?? ""), ...(撤销 ? { 撤销 } : {}), ...(给画像项 ? { 画像项: done.画像项 } : {}), ...(done.项目 ? { 项目: done.项目 } : {}), ...(done.推进 ? { 推进: done.推进 } : {}), ...(done.提示 ? { 提示: done.提示 } : {}) };
 }
 
 type 分派结果 = { ok: true; 补话?: string; 撤销?: 项目卡撤销; /** 并进 ai_apply 留痕的 detail（补画像：旧值在这里，撤回凭它认） */ 留痕?: Record<string, unknown>; 画像项?: 画像回执项[]; 项目?: string; 推进?: string; 提示?: string } | { ok: false; error: string };
@@ -201,10 +211,12 @@ async function 分派(p: 项目卡, me: 我, 选项?: 做卡选项): Promise<分
       if (!Object.keys(落.patch).length) return { ok: false, error: 落.没写.length ? `没有能写的项：${落.没写.join("；")}` : "没有勾上的项" };
       // 写入后的读回在写入事务里做（经事务内留痕回调、用 tx 读）：写完到读回之间别人改了，不会被记成我们写的
       const 回读盒: { 值: ReturnType<typeof 读现值> | null } = { 值: null };
+      // 粘贴直写第二步「只补空」在并发下也要成立：事务内再核一遍这些项此刻仍是空，被人填过就整次不写（第二步吞错 = 没补）
+      const 只补空期望 = 选项?.来源 === "粘贴直写" ? Object.fromEntries(Object.keys(落.patch).map((k) => [k, [] as string[]])) : undefined;
       const 结 = await 带事务内留痕(async (tx) => {
         const 回行 = await tx.project.findUnique({ where: { id: p.targetId }, select: Object.fromEntries(项目画像项.map((x) => [x.键, true])) });
         回读盒.值 = 回行 ? 读现值(回行 as unknown as Record<string, unknown>) : null;
-      }, () => 改项目画像Action(p.targetId, 落.patch), undefined, 选项?.不推进 ? { 不推进: true } : undefined);
+      }, () => 改项目画像Action(p.targetId, 落.patch), 只补空期望, 选项?.不推进 ? { 不推进: true } : undefined);
       if (!结.ok) return { ok: false, error: 话(结) };
       const 推到 = "自动推到" in 结 && Array.isArray(结.自动推到) ? 结.自动推到 : [];
       const 推 = 推到.length ? `；按规则自动推到了 ${推到.join("、")}` : "";
@@ -220,7 +232,7 @@ async function 分派(p: 项目卡, me: 我, 选项?: 做卡选项): Promise<分
       const 撤销 = 推到.length || 推进 ? undefined : { kind: "project_profile" as const, customerId: p.customerId, projectId: p.targetId, 号 };
       const 画像项 = 写入.map((w) => ({ 键: w.键, 名: 画像项名(w.键), 旧文: w.旧.join("、") || "—", 新文: w.新.join("、") || "—" }));
       return {
-        ok: true, 项目: p.targetId, ...(撤销 ? { 撤销, 画像项 } : {}), 留痕: { 画像: { 号, 项目: p.targetId, 写入, 可撤: !!撤销 } },
+        ok: true, 项目: p.targetId, ...(撤销 ? { 撤销 } : {}), 画像项, 留痕: { 画像: { 号, 项目: p.targetId, 写入, 可撤: !!撤销 } },
         补话: `（${落.写了.join("、")}${落.没写.length ? `；没写：${落.没写.join("；")}` : ""}）${推}`,
         ...(推进 ? { 推进: `${推进}（${推进状态话}。${推进下一步({ 能管: true, 负责人名: 属.负责人名, 自己负责: 属.自己负责, 能领: false, 自己放的: false })}）` } : 推到.length ? { 推进: `按规则自动推到了 ${推到.join("、")}（${推进状态话}。${推进下一步({ 能管: true, 负责人名: 属.负责人名, 自己负责: 属.自己负责, 能领: false, 自己放的: false })}）` } : {}),
       };

@@ -12,7 +12,7 @@ import { DEFAULT_BUSINESS } from "@/lib/business-config";
 import type { BusinessConfig } from "@/lib/business-config";
 import { 改项目画像 } from "@/lib/project/profile";
 
-const mocks = vi.hoisted(() => ({ 回: null as unknown, 当前人: { id: "", role: "SALES" } as { id: string; role: string }, 推到: [] as string[], 推进调用: 0 }));
+const mocks = vi.hoisted(() => ({ 回: null as unknown, 当前人: { id: "", role: "SALES" } as { id: string; role: string }, 推到: [] as string[], 推进调用: 0, 读后写前: null as null | (() => Promise<void>), 留痕坏: false }));
 const 开关 = new Map<string, boolean>();
 const 视图 = vi.hoisted(() => ({ 中: false }));
 vi.mock("@/lib/enterprise/view-as", async () => {
@@ -23,6 +23,10 @@ vi.mock("@/lib/capability-store", async () => {
   const 真 = await vi.importActual<typeof import("@/lib/capability-store")>("@/lib/capability-store");
   return { ...真, 读能力开关: (k: string) => 开关.get(k) };
 });
+vi.mock("@/lib/audit", async () => {
+  const 真 = await vi.importActual<typeof import("@/lib/audit")>("@/lib/audit");
+  return { ...真, recordAudit: async (a: { action?: string }) => { if (mocks.留痕坏 && a.action === "ai_apply") throw new Error("audit down"); return (真.recordAudit as (x: unknown) => Promise<unknown>)(a); } };
+});
 vi.mock("@/lib/llm", () => ({ llmEnabled: async () => true, chatJSON: async () => mocks.回 }));
 vi.mock("@/lib/project/required", async (orig) => ({ ...(await orig<Record<string, unknown>>()), 节点推进生效: () => true }));
 vi.mock("@/lib/project/db", async (orig) => ({
@@ -32,6 +36,7 @@ vi.mock("@/lib/project/db", async (orig) => ({
 vi.mock("@/app/(app)/projects/actions", async (orig) => ({
   ...(await orig<Record<string, unknown>>()),
   改项目画像Action: async (id: string, patch: never) => {
+    await mocks.读后写前?.();
     const r = await 改项目画像(mocks.当前人, id, patch);
     return r.ok && r.自动推到?.length ? { ...r, 自动推到: r.自动推到 } : r;
   },
@@ -58,7 +63,7 @@ beforeEach(async () => {
   开关.clear();
   视图.中 = false;
   开关.set("home-paste-direct-write", true); // 第二步服务端自己再判：第一步直写开关开着才补
-  mocks.推到 = []; mocks.推进调用 = 0;
+  mocks.推到 = []; mocks.推进调用 = 0; mocks.读后写前 = null; mocks.留痕坏 = false;
   乙 = await 人("pa-yi"); 丙 = await 人("pa-bing");
   await prisma.entMember.createMany({ data: [{ userId: 乙.id, bizRole: "sales" }, { userId: 丙.id, bizRole: "sales" }] });
   const 客户 = await prisma.customer.create({ data: { name: "QA-客户", phone: "13800002029", salesOwnerId: 乙.id } });
@@ -140,6 +145,43 @@ describe("只补空、留痕、撤销", () => {
     const u2 = await 撤回画像卡(乙, r.撤销 as never, ["priceSense"]);
     expect(u2.ok).toBe(false);
     expect((await 读()).priceSense).toBe("闻价止步");
+  });
+});
+
+describe("审后必改 B：并发只补空 / 回执照实 / 留痕失败", () => {
+  it("读后写前被人填了：不覆盖、整次不写、不留痕、不推进（第二步吞错 = 没补）", async () => {
+    mocks.推到 = ["需求确认"];
+    mocks.读后写前 = async () => { await prisma.project.update({ where: { id: 项目id }, data: { priceSense: "闻价止步" } }); };
+    expect(await 粘贴直写后续(乙, { 跟进id: 沟通id, 业务: B })).toEqual({});
+    expect(await 读()).toMatchObject({ budgetLevel: null, priceSense: "闻价止步" });
+    expect(await prisma.auditLog.count({ where: { action: "ai_apply", entityId: "project_profile" } })).toBe(0);
+    expect(mocks.推进调用).toBe(0);
+  });
+  it("推进了：回执画像项照实给（不依赖有无撤销），话里明说已推进、不能撤销、去项目画像改", async () => {
+    mocks.推到 = ["需求确认"];
+    const r = await 粘贴直写后续(乙, { 跟进id: 沟通id, 业务: B });
+    expect(r.可撤).toBe(false);
+    expect(r.撤销).toBeUndefined();
+    expect(r.画像项?.map((x) => x.键).sort()).toEqual(["budgetLevel", "priceSense"]);
+    expect(r.画像项?.find((x) => x.键 === "budgetLevel")).toMatchObject({ 旧文: "—", 新文: "预算充足" });
+    expect(r.推进).toContain("需求确认");
+    expect(r.话).toContain("已按规则推进，这次自动填入不能撤销，要改去项目画像里改");
+  });
+  it("留痕写失败：画像已写成，回执照样返回、标为不可撤、不给撤销凭据", async () => {
+    mocks.留痕坏 = true;
+    const r = await 粘贴直写后续(乙, { 跟进id: 沟通id, 业务: B });
+    expect(await 读()).toMatchObject({ budgetLevel: "预算充足", priceSense: "价格认可" });
+    expect(r.可撤).toBe(false);
+    expect(r.撤销).toBeUndefined();
+    expect(r.画像项?.length).toBe(2);
+    expect(r.话).toContain("不能撤销");
+  });
+});
+
+describe("apply.ts 两次推进都露出来", () => {
+  it("带自动填入把第一步和第二步的推进并在一起，不丢第二步", () => {
+    const 源 = fs.readFileSync(path.join(process.cwd(), "src/app/(app)/dashboard/apply.ts"), "utf8");
+    expect(源).toContain('[r.推进, 后.推进].filter(Boolean).join("；")');
   });
 });
 
