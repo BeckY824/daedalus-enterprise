@@ -15,8 +15,9 @@ describe("RepeatCards 操作列", () => {
     expect(x).toBe(合计);
     expect(合计).toBeLessThanOrEqual(972);
   });
-  it("客户名带 title 悬停全称", () => {
-    expect(源).toMatch(/dataIndex: "客户名"[^\n]*title=\{v\}/);
+  it("客户名省略号截断，悬停全称交给全局 TruncTip（不挂原生 title）", () => {
+    expect(源).toMatch(/dataIndex: "客户名"[^\n]*\.\.\.省略/);
+    expect(源).not.toMatch(/<span title=/);
   });
   it("客户页页头重复客户处理 / 离职交接钮：收起时 Tooltip 给悬停提示，按钮不再自带 title（不叠两层）", () => {
     const v = readFileSync("src/app/(app)/customers/CustomersView.tsx", "utf8");
