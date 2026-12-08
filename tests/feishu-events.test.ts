@@ -400,9 +400,10 @@ describe("/api/feishu/events 签名错与坏输入拦截", () => {
   });
 
   it("防重放：签名通过但时间戳偏离当前超 300 秒回 401，窗口内放行（注入时钟）", async () => {
-    vi.useFakeTimers();
+    vi.useFakeTimers({ toFake: ["Date"] });
     try {
-      vi.setSystemTime(new Date(Date.now() + 400 * 86400e3));
+      vi.setSystemTime(new Date(Date.now() + 400 * 86400e3)); // 基准 = 真实现在 + 400 天，不写死日历日期
+      await new Promise((r) => setTimeout(r, 1)); // 只假 Date：setTimeout 仍是真的，会自己走完
       const 现在 = Math.floor(Date.now() / 1000);
       const 体 = JSON.stringify(假消息事件({ eventId: "ev_replay_01" }));
       const 试 = (偏移: number) =>
