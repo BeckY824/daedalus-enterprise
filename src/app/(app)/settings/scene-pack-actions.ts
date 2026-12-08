@@ -62,6 +62,7 @@ const 组织规则入参: Partial<Record<开关键, (v: boolean | string) => 规
   node_advance: (v) => ({ 节点推进: { 开: v === true } }),
   first_two: (v) => ({ 阶段: { 前两节点要沟通: v === true } }),
   record_only: (v) => ({ 阶段: { 仅记录用: v === true } }),
+  hide_nurture: (v) => ({ 阶段: { 隐藏潜客培育: v === true } }),
   push_perm: (v) => ({ 阶段: { 推进权限: v as NonNullable<NonNullable<规则改动["阶段"]>["推进权限"]> } }),
   hold_cap: (v) => ({ 公海: { 持有上限开: v === true } }),
   node_timeout: (v) => ({ 超时回收: { 开: v === true } }),

@@ -315,4 +315,14 @@ describe("3.3 阶段二审后建议 5 条守卫", () => {
     const css = readFileSync("src/app/(app)/settings/scene-pack.css", "utf8");
     expect(css).toMatch(/@media \(max-width: 767px\) \{ \.scp-now \{[^}]*white-space: normal/);
   });
+  it("org-rules-diff 的 组织规则开关 每个键都要在 scene-pack-actions 里有着落（整文件取回丢键当场报）", () => {
+    const diff = readFileSync("src/lib/project/org-rules-diff.ts", "utf8");
+    const 键们 = [...(/export type 组织规则开关 = ([^;]+);/.exec(diff)?.[1] ?? "").matchAll(/"([a-z_]+)"/g)].map((m) => m[1]);
+    expect(键们.length).toBeGreaterThan(5);
+    const src = readFileSync("src/app/(app)/settings/scene-pack-actions.ts", "utf8");
+    const 不入包 = ["fill_period"]; // scene-packs.ts 注明不入包（临时态），写开关项里本来就没有
+    for (const k of 键们.filter((x) => !不入包.includes(x))) {
+      expect(new RegExp(`\\b${k}\\s*:|"${k}"`).test(src), `${k} 在场景包写入里没着落`).toBe(true);
+    }
+  });
 });

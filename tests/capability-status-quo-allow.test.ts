@@ -102,11 +102,11 @@ describe("现状放行新增", () => {
     }
   });
 
-  it("⑦ 生产白名单含四个新增 key：现状下没设 = 关、true = 开、false = 关（新功能开着 / 能力 / 授权允许 三者按设计）", () => {
-    const 四个 = ["scene-pack", "prebrief", "review-card", "personal-export"];
-    for (const k of 四个) expect(现状放行新增 as readonly string[], k).toContain(k);
+  it("⑦ 生产白名单含五个新增 key：现状下没设 = 关、true = 开、false = 关（新功能开着 / 能力 / 授权允许 三者按设计）", () => {
+    const 五个 = ["scene-pack", "prebrief", "review-card", "personal-export", "onboarding-guide"];
+    for (const k of 五个) expect(现状放行新增 as readonly string[], k).toContain(k);
     还原.push(注入授权读取(() => 缺失));
-    for (const k of 四个) {
+    for (const k of 五个) {
       const 设 = (v: boolean | undefined) => 注入开关读取((x) => (x === k ? v : undefined));
       let 回 = 设(undefined);
       expect(授权模式判定()).toBe("现状");

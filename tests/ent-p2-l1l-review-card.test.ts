@@ -554,6 +554,17 @@ describe("开通授权门（lib 函数与 server action 双重把关）", () => 
     mocks.授权 = { 状态: "缺失" };
     expect((await 项目复盘卡Action(项目id)).ok).toBe(true);
   });
+  it("授权有效（全开）：开关 undefined / false 回未开通、不调模型；true 才 ok", async () => {
+    mocks.当前人 = 甲;
+    mocks.授权 = 有效({ 启用功能: ["*"], 点数月额: null, 点数只记账: false });
+    for (const v of [undefined, false]) {
+      还原开关(); 还原开关 = 注入开关读取(() => v);
+      expect(await 项目复盘卡Action(项目id)).toEqual({ ok: false, error: "项目复盘卡暂未开通" });
+      expect(mocks.提示们).toHaveLength(0);
+    }
+    还原开关(); 还原开关 = 注入开关读取(() => true);
+    expect((await 项目复盘卡Action(项目id)).ok).toBe(true);
+  });
   it("授权启用功能没有 * 也没有 review-card：不可调用；写了 review-card 或试验田可调用", async () => {
     mocks.当前人 = 甲;
     mocks.授权 = 有效({ 启用功能: ["别的功能"], 点数月额: null, 点数只记账: false });
