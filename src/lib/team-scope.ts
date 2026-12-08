@@ -808,7 +808,8 @@ function 挂的客户(d: unknown): string | null {
 }
 function 拦同事客户下新建(model: string, operation: string, args: 查询参数, 别人的: ReadonlySet<string>, 全拦 = false, 话?: string) {
   // 只管会同步、挂在客户下面的表（收藏、AI 对话这些只在本机，随便建）；企业版虚线下属的客户下面跟进也不许建
-  if (!范围父表[model] || (!全拦 && 互看可加.has(model))) return;
+  // 项目不在同步的父表里，但它挂在客户下：别人的客户（兼教练看得到、写不到的那些）下面不许直接新建项目（P-教练-02 别人的客户只读）
+  if (!(范围父表[model] || model === "Project") || (!全拦 && 互看可加.has(model))) return;
   const 数据 = operation === "upsert" ? [args.create, args.where] : Array.isArray(args.data) ? args.data : [args.data];
   for (const d of 数据) {
     const c = 挂的客户(d);

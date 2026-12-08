@@ -23,6 +23,7 @@ import { 企业版推进关, 记沟通阶段问题, 记沟通标记, 有效线�
 import { 记必填拦截, type 拦截入口, type 拦截种类 } from "./required-block";
 import { 等复核拦, 复核判死拦, 验证中不能改派, 进公海清验证 } from "./lead-verify-guard";
 import { 企业版 } from "@/lib/enterprise/switch";
+import { 能力, 能力表 } from "@/lib/capability";
 import { 同号标题问题, 不是同号留痕SQL } from "@/lib/enterprise/same-number-mark";
 import { 落到渠道 } from "@/lib/enterprise/channel-main";
 import { 是主渠道入口, 渠道启用 } from "@/lib/enterprise/channel-main-core";
@@ -2024,12 +2025,12 @@ export const 申请已过期 = (createdAt: Date, 现在 = Date.now()) => 现在 
 
 /** 能不能点「申请入组」：有销售教练角色（含叠在别的角色上的）、不是负责人、还没进组、项目不在公海。能不能看到这个项目由调用方（页面）先判 */
 export function 能申请入组(me: 谁, p: { ownerId: string; pooledAt: Date | null }, org: 组织 | null, 已加入: boolean): boolean {
-  return 企业版() && !!org && (是教练(me, org) || 是兼教练(me, org)) && !已加入 && !p.pooledAt && p.ownerId !== me.id;
+  return 能力(能力表.项目) && !!org && (是教练(me, org) || 是兼教练(me, org)) && !已加入 && !p.pooledAt && p.ownerId !== me.id;
 }
 
 /** 教练申请入组：写一行 APPLYING 给项目负责人批。回负责人、项目名给调用方发通知 */
 export async function 申请入组(me: 谁, projectId: string): Promise<(结果 & { 负责人?: string; 项目名?: string })> {
-  if (!企业版()) return { ok: false, error: "入组申请是企业版的功能" };
+  if (!能力(能力表.项目)) return { ok: false, error: "入组申请是企业版的功能" };
   const org = await 权限组织();
   if (!org || !(是教练(me, org) || 是兼教练(me, org))) return { ok: false, error: "只有销售教练能申请入组；别的角色请让项目负责人邀请你" };
   const r = await 查完再写(async (tx) => {
@@ -2054,14 +2055,14 @@ export type 待批申请 = { id: string; projectId: string; 项目: string; 申�
 
 /** 项目负责人（能改组员的人）这个项目上等批的申请（没过期的） */
 export async function 项目待批申请(projectId: string): Promise<{ id: string; userId: string; createdAt: Date }[]> {
-  if (!企业版()) return [];
+  if (!能力(能力表.项目)) return [];
   const rows = await 看全部(() => prisma.projectMember.findMany({ where: { projectId, inviteStatus: 入组申请状态 }, select: { id: true, userId: true, createdAt: true }, orderBy: { createdAt: "asc" } }));
   return rows.filter((r) => !申请已过期(r.createdAt));
 }
 
 /** 等我批的入组申请（我是负责人的项目，不在公海；没过期的）：项目列表顶上、通知点进来都用这一份 */
 export async function 待我批的申请(me: 谁): Promise<待批申请[]> {
-  if (!企业版()) return [];
+  if (!能力(能力表.项目)) return [];
   const rows = await 看全部(() => prisma.projectMember.findMany({
     where: { inviteStatus: 入组申请状态, project: { ownerId: me.id, pooledAt: null, deletedAt: null } },
     select: { id: true, userId: true, projectId: true, createdAt: true, project: { select: { name: true } } },

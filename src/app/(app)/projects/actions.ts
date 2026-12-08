@@ -53,6 +53,7 @@ import { 合上改动, 三态改动摘要, 负责人可推, type 规则改动 } 
 import { 组织规则改动摘要 } from "@/lib/project/org-rules-diff";
 import { 读组织规则, 生效组织规则, 存组织规则 } from "@/lib/project/org-rules-store";
 import { 企业版 } from "@/lib/enterprise/switch";
+import { 能力, 能力表 } from "@/lib/capability";
 import { 不能新建项目话 } from "@/lib/enterprise/permissions";
 import { 看全部 } from "@/lib/team-scope";
 import { 是历史成交无合同 } from "@/lib/project/system-created";
@@ -1197,7 +1198,7 @@ export async function 批项目入组申请(memberId: string, 同意: boolean) {
   try {
     const me = await requireUser();
     if (!(await 开着())) return 没开;
-    if (!企业版()) return { ok: false as const, error: "入组申请是企业版的功能" };
+    if (!能力(能力表.项目)) return { ok: false as const, error: "入组申请是企业版的功能" };
     const r = await 批入组申请(me, memberId, 同意 === true);
     if (r.ok && r.projectId && r.申请人) {
       await recordAudit({ user: me, action: "update", entity: "ProjectMember", entityId: r.projectId, summary: `${同意 === true ? "批准" : "拒绝"}${await 组员说法(r.projectId, r.申请人)}加入` });

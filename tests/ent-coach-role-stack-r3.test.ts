@@ -1,5 +1,5 @@
 /**
- * 教练叠加返工（P2-L3f，12-03）：只读客户补「全看」、数据层别人客户下不能新建（AI / server action 两条路）、号码只搜得到写得到的客户、回避豁免不靠叠加。
+ * 兼教练与主干口径对齐（P-教练-02 / 25 / 27）：只读客户认全看、数据层别人客户下不能新建（6 种事项含项目）、兼教练不按号码搜、回避豁免不靠叠加。
  * 拷出来的一份库、单连接。
  */
 import { describe, it, expect, beforeAll, afterAll, beforeEach, vi } from "vitest";
@@ -101,7 +101,7 @@ const 被拦 = async (f: () => Promise<unknown>) => {
   return "放行";
 };
 
-describe("必改 1：只读客户 认全看", () => {
+describe("P-教练-02 / 25：只读客户 认全看（别人的客户只读）", () => {
   it("销售 + 教练：自己的 / 公海的 = false，同事的 = 全", async () => {
     const 问 = (c: { id: string }, owner: string | null) => 作为(销, () => 只读客户(raw, { id: c.id, salesOwnerId: owner })) ;
     expect(await 问(我的客, 销)).toBe(false);
@@ -128,7 +128,7 @@ describe("必改 1：只读客户 认全看", () => {
   });
 });
 
-describe("必改 2：数据层别人客户下不能新建", () => {
+describe("P-教练-02：数据层别人客户下不能新建（6 种事项，含项目）", () => {
   const 建们 = (客id: string, uid: string) => ({
     联系人: () => db.contact.create({ data: { name: "新联系人", customerId: 客id } }),
     待办: () => db.task.create({ data: { title: "新待办", customerId: 客id, ownerId: uid } }),
@@ -137,7 +137,7 @@ describe("必改 2：数据层别人客户下不能新建", () => {
     项目: () => db.project.create({ data: { name: "新项目", customerId: 客id, ownerId: uid, creatorId: uid, phase: "商机", node: "明确需求" } }),
     沟通: () => db.followUp.create({ data: { type: "PHONE", title: "沟通", content: "x", customerId: 客id, ownerId: uid } }),
   });
-  it("销售 + 教练：同事客户下 6 种都拦（直接走数据层，不经页面的 客户事项挡）", async () => {
+  it("P-教练-02：销售 + 教练：同事客户下 6 种都拦（直接走数据层，不经页面的 客户事项挡；项目也拦）", async () => {
     for (const [名, 建] of Object.entries(建们(同事的客.id, 销))) expect([名, await 作为(销, () => 被拦(建))]).toEqual([名, "拦"]);
   });
   it("销售 + 教练：自己的客户下照常能建", async () => {
@@ -168,7 +168,7 @@ describe("必改 2：数据层别人客户下不能新建", () => {
   });
 });
 
-describe("必改 3：号码只搜得到写得到的客户", () => {
+describe("P-教练-27：兼教练不按号码搜（防试出不可见客户号码）：自己的、同事的、下属的一律搜不到 / 被拒", () => {
   const 搜们 = [
     ["完整号", (n: string) => n],
     ["前 7 位", (n: string) => n.slice(0, 7)],
@@ -178,35 +178,40 @@ describe("必改 3：号码只搜得到写得到的客户", () => {
     const where = await 客户关键词条件(词, 全局, 销);
     return (await db.customer.findMany({ where, select: { id: true } })).map((c) => c.id);
   });
+  it("号码藏着：兼教练（销售 + 教练、销售管理 + 教练）是，纯销售不是", async () => {
+    expect(await 作为(销, () => 号码藏着(销))).toBe(true);
+    expect(await 作为(管, () => 号码藏着(管))).toBe(true);
+    expect(await 作为(同事, () => 号码藏着(同事))).toBe(false);
+  });
   for (const [名, 取] of 搜们) {
-    it(`全局搜索 / 客户列表：${名}搜不出同事的，搜得出自己的`, async () => {
+    it(`全局搜索 / 客户列表：${名}搜不到同事的，也搜不到自己的`, async () => {
       for (const 全局 of [true, false]) {
         expect(await 命中(取(号们.同事), 全局), `${名} 同事 全局=${全局}`).not.toContain(同事的客.id);
-        expect(await 命中(取(号们.销), 全局), `${名} 自己 全局=${全局}`).toContain(我的客.id);
+        expect(await 命中(取(号们.销), 全局), `${名} 自己 全局=${全局}`).not.toContain(我的客.id);
       }
     });
-    it(`客户列表手机号筛选：${名}`, async () => {
+    it(`客户列表手机号筛选：${名}不命中任何客户`, async () => {
       const ids = (w: Awaited<ReturnType<typeof 客户号码条件>>) => (w && "OR" in w ? (w.OR as { id: { in: string[] } }[]).flatMap((x) => x.id.in) : []);
       expect(ids(await 作为(销, () => 客户号码条件(取(号们.同事), 销)))).not.toContain(同事的客.id);
-      expect(ids(await 作为(销, () => 客户号码条件(取(号们.销), 销)))).toContain(我的客.id);
+      expect(ids(await 作为(销, () => 客户号码条件(取(号们.销), 销)))).not.toContain(我的客.id);
     });
-    it(`AI 查询：${名}按号码找人不命中同事的客户（标号码藏着）`, async () => {
-      const r = await 作为(销, () => 找人详(取(号们.同事), (p) => p, (v) => v, 销));
-      expect(r.命中).toEqual([]);
+    it(`AI 查询：${名}按号码找人不命中（标号码藏着）`, async () => {
+      expect((await 作为(销, () => 找人详(取(号们.同事), (p) => p, (v) => v, 销))).命中).toEqual([]);
+      expect((await 作为(销, () => 找人详(取(号们.销), (p) => p, (v) => v, 销))).命中).toEqual([]);
     });
   }
-  it("同事的客户按名字照旧搜得到（只收号码这一条）", async () => {
+  it("按名字照旧搜得到同事的客户（只收号码这一条）", async () => {
     expect(await 命中("同事客户", true)).toContain(同事的客.id);
   });
-  it("销售管理 + 教练：下属的号码搜得到，非下属的搜不到；纯销售不受影响", async () => {
+  it("销售管理 + 教练：下属的、非下属的号码都搜不到；纯销售不受影响", async () => {
     const 搜 = (uid: string, 词: string) => 作为(uid, async () => (await db.customer.findMany({ where: await 客户关键词条件(词, true, uid), select: { id: true } })).map((c) => c.id));
-    expect(await 搜(管, 号们.下属)).toContain(下属的客.id);
+    expect(await 搜(管, 号们.下属)).not.toContain(下属的客.id);
     expect(await 搜(管, 号们.非下)).not.toContain(非下的客.id);
-    expect(await 作为(同事, () => 号码藏着(同事))).toBe(false);
+    expect(await 搜(同事, 号们.同事)).toContain(同事的客.id);
   });
 });
 
-describe("必改 4：回避豁免不靠教练叠加", () => {
+describe("P-教练-25：回避豁免不靠教练叠加", () => {
   it("销售管理 + 教练不豁免；总管理、纯只读管理员仍豁免", async () => {
     const org = await 读组织();
     expect(await 作为(管, () => 回避豁免({ id: 管, role: "SALES" } as never))).toBe(false);
