@@ -54,7 +54,8 @@ export function 能力层级(key: 能力key): 能力层 {
 }
 
 /**
- * 新客户开通默认关掉的五项（E-771 第 1 条，Even 12-03 定）：AI 助手、AI 调研、教练录音、教练话题、异议判断。
+ * 新客户开通默认关掉的七项：E-771 第 1 条（Even 12-03 定）的五项（AI 助手、AI 调研、教练录音、教练话题、异议判断）
+ * + E-1018 加的两项（战前速览、复盘卡）。CGM 现状不变（现状模式不读这份）。
  * 其余增强层全开；恒开 / 底线（soft-delete、dedup-trace、recycle-bin、audit-log）不受影响，恒 true。
  */
 export const 新客户默认关: readonly 能力key[] = Object.freeze([
@@ -63,6 +64,8 @@ export const 新客户默认关: readonly 能力key[] = Object.freeze([
   能力表.教练录音,
   能力表.教练话题,
   能力表.异议判断,
+  能力表.战前速览, // E-1018
+  能力表.复盘卡, // E-1018
 ] as 能力key[]);
 
 /**
