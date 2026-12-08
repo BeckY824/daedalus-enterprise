@@ -60,12 +60,18 @@ export type 取早项 = (typeof 取早四项)[number];
 export type 取早值 = Record<取早项, string | null>;
 
 /**
- * 四项各自取值：两家不一样、且更早那家有值时才取它；更早那家是空的不拿空去盖有值的（不抹掉数据）；平 = 都不动。
- * 返回要改成的格（只含真要改的项，值 = 并掉那家的）。更早是留下那家 = 不用改，返回空。
+ * 四项取值：创建人、客户分配各自：两家不一样、且更早那家有值时才取它；更早那家是空的不拿空去盖有值的（不抹掉数据）。
+ * 来源渠道 + 渠道触点成对取（P-渠道-08：公司资源 / 客户介绍时主渠道必须空，两格至少一个有值）：
+ * 更早那家两格只要有一格有值，就整组照搬它（含空的那格）；两格都空才不动。
+ * 返回要改成的格（只含两家真不一样的项，值 = 并掉那家的，渠道 / 触点可为 null）。平 / 更早是留下那家 = 不用改，返回空。
  */
-export function 取早要改的(早: 谁早, 留下: 取早值, 并掉: 取早值): Partial<Record<取早项, string>> {
-  const 改: Partial<Record<取早项, string>> = {};
+export function 取早要改的(早: 谁早, 留下: 取早值, 并掉: 取早值): Partial<Record<取早项, string | null>> {
+  const 改: Partial<Record<取早项, string | null>> = {};
   if (早 !== "并掉") return 改;
-  for (const k of 取早四项) if (留下[k] !== 并掉[k] && 并掉[k] !== null && 并掉[k] !== "") 改[k] = 并掉[k]!;
+  const 有 = (v: string | null) => v !== null && v !== "";
+  for (const k of ["创建人", "客户分配"] as const) if (留下[k] !== 并掉[k] && 有(并掉[k])) 改[k] = 并掉[k]!;
+  if (有(并掉.来源渠道) || 有(并掉.渠道触点)) {
+    for (const k of ["来源渠道", "渠道触点"] as const) if (留下[k] !== 并掉[k]) 改[k] = 并掉[k] || null;
+  }
   return 改;
 }
