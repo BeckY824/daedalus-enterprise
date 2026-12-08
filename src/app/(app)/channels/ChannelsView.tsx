@@ -90,7 +90,7 @@ const 无 = <span className="muted chan-empty">—</span>;
 /** 眼下算不算启用：渠道启用（channel-main-core.ts）一个口径，列表、筛选、详情、来源下拉、服务端都调它 */
 const 启用着 = (r: Row) => 渠道启用(r);
 /** 渠道名那一列最宽多少（再长省略、悬停看全称）：这一列钉在左边，1024 宽也得给后面的数留地方 */
-const 名字最宽 = 200;
+const 名字最宽 = 184;
 /** 估一个渠道名一行要多宽，按 16px 的字宽估（宁宽勿窄，省得刚好差一点被省略）：中文、全角字 16，其余 9，两边留白 24 */
 /** 渠道状态：启用 / 停用（Form.Item 注入 value / onChange；圆角滑块分段，同全站） */
 function 启停分段({ value, onChange }: { value?: boolean; onChange?: (v: boolean) => void }) {
@@ -368,7 +368,7 @@ export default function ChannelsView({
             onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") e.stopPropagation(); }}>?</span>
         </Tooltip>
       </span>
-    ) : <Tooltip title={说明}><span className="nowrap">{标题}</span></Tooltip>, 列名: 标题, key: 键, width: 键 === "有效线索" ? 132 : 88, align: "right",
+    ) : <Tooltip title={说明}><span className="nowrap">{标题}</span></Tooltip>, 列名: 标题, key: 键, width: 键 === "有效线索" ? 132 : 键 === "关联线索" ? 92 : 80, align: "right",
     // 「有效线索」列 132：表头字 +「?」（16）+ 它点击区多出的 6 + 排序箭头 + 左右 14 内边距，Linux 字体下要 127（PR #413 排版闸门「字溢出」，原 120）
     // 带「?」的那列不要 antd 的「点击升序」提示：悬停时和「?」的说明叠成两个
     ...(键 === "有效线索" ? { showSorterTooltip: false } : {}),
@@ -379,7 +379,7 @@ export default function ChannelsView({
       // 关联线索不数已流失的：格子旁写「不含已流失 N 条」（E-578、E-585），样式同差额说明；0 条不写
       const 流 = 键 === "关联线索" ? 已流失话(统计(r).已流失) : null;
       const 格 = 数格(r, 键, n);
-      return 流 ? <span className="chan-num-lost">{格}<span className="muted chan-lost-note" title={已流失公式}>{流}</span></span> : 格;
+      return 流 ? <span className="chan-num-lost">{格}<span className="muted chan-lost-note" title={`${流}。${已流失公式}`}>{流}</span></span> : 格;
     },
   });
   const 数格 = <T extends 有统计,>(r: T, 键: 数键, n: number) => {
@@ -417,7 +417,7 @@ export default function ChannelsView({
   });
   const 本位 = (x: { 币种: string; 合计: number }[]) => x.find((y) => y.币种 === b.currency)?.合计 ?? 0;
   const 钱列 = <T extends 有统计,>(键: "累计成交" | "当前投入", 说明: string): 列<T> => ({
-    title: <Tooltip title={说明}><span className="nowrap">{键}</span></Tooltip>, 列名: 键, key: 键, width: 120, align: "right",
+    title: <Tooltip title={说明}><span className="nowrap">{键}</span></Tooltip>, 列名: 键, key: 键, width: 112, align: "right",
     // 排序只看本位币那一份（不换汇）
     sorter: (a, b2) => 本位(统计(a)[键]) - 本位(统计(b2)[键]),
     render: (_: unknown, r: T) => {
@@ -479,7 +479,7 @@ export default function ChannelsView({
   /** 渠道名一列的宽：按最长的名字估（名字宽），最窄 180、最宽 名字最宽 */
   const 名列宽 = Math.min(名字最宽, Math.max(180, ...全部行.map((r) => 名字宽(r.name))));
   /** 属性列：有停用的要并排放「属性 + 已停用」两个标签 */
-  const 属性列宽 = 全部行.some((r) => !启用着(r)) ? 156 : 96;
+  const 属性列宽 = 全部行.some((r) => !启用着(r)) ? 148 : 96;
 
   /** 行上「⋯ → 删除」变灰的原因（交互规则 A）：有关联数据的删不了，口径同 deleteChannel */
   function 删不了(r: Row): string | null {
@@ -542,7 +542,7 @@ export default function ChannelsView({
     钱列<Row>("累计成交", "订单阶段、不是异常状态的项目金额；按币种分开写，不换汇"),
     钱列<Row>("当前投入", "在渠道详情里录的投入合计"),
     {
-      title: <Tooltip title="累计成交 ÷ 当前投入"><span className="nowrap">投入产出比</span></Tooltip>, 列名: "投入产出比", key: "产出比", width: 96, align: "right",
+      title: <Tooltip title="累计成交 ÷ 当前投入"><span className="nowrap">投入产出比</span></Tooltip>, 列名: "投入产出比", key: "产出比", width: 88, align: "right",
       sorter: (a, b2) => (统计(a).产出比 ?? -1) - (统计(b2).产出比 ?? -1),
       render: (_: unknown, r: Row) => {
         const s = 统计(r);

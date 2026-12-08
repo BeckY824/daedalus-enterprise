@@ -7,7 +7,7 @@
  * 服务端按那一段多算一份。市场成员 / 市场管理多一段「进公海」（P-界面-09），只读、不跳公海。
  * 颜色都取主题变量；字一律正文色 / 次要色，不拿系列色写字。
  */
-import { useEffect, useMemo, useState, useTransition, type ReactNode } from "react";
+import { Fragment, useEffect, useMemo, useState, useTransition, type ReactNode } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Modal, Segmented, Tooltip } from "antd";
 import { 合计文字, 合计缩写 } from "@/lib/currency";
@@ -55,7 +55,10 @@ const 缩写格 = (合计: { 币种: string; 合计: number }[]) => (
 );
 /** 金额窄格：缩写，每个币种一段不拆行 */
 const 缩写段 = (合计: { 币种: string; 合计: number }[]) =>
-  合计缩写(合计).split(" · ").map((x, i) => <span key={i} className="chan-amt">{i ? " · " : ""}{x}</span>);
+  合计缩写(合计).split(" · ").map((x, i, 全) => (
+    // 「 ·」跟在前一段后面、段与段之间留一个能换行的空格：币种一多整段换到下一行，不再整串不折压到右边的格（12-08 3704 实操）
+    <Fragment key={i}>{i ? " " : ""}<span className="chan-amt">{x}</span>{i < 全.length - 1 ? " ·" : ""}</Fragment>
+  ));
 
 export default function ChannelDash({
   渠道们,

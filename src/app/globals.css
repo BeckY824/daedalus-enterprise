@@ -2999,6 +2999,14 @@ button.ais-hd-b { cursor: pointer; }
 :where(.chan-list .ant-table-tbody > tr:nth-child(7 of [data-row-key])) > td { --row-i: 6; }
 :where(.chan-list .ant-table-tbody > tr:nth-child(n+8 of [data-row-key])) > td { --row-i: 7; }
 @keyframes chan-row-in { from { opacity: 0; } }
+/* 长数字（12-08 3704 实操）：线索 4–5 位、金额 7–9 位的真数据下，1366 / 1349 也要放得下不横滚。
+   ① 格子左右留白 14 → 10：数字列不再靠定宽硬撑；② 数字列表头允许两行（「渠道」「渠道属性」仍一行；「关联线索」字 + 排序箭头一行放不下时折两行，不压箭头、不被截），字号不动；
+   ③ 「不含已流失 N 条」小字一行不折：列式 flex 靠右排时，字比格子宽就从左边被裁（首字没了），note 限宽 100% 后改成右边省略号、全文在悬停里 */
+:root:root .chan-list :is(.ant-table-thead > tr > th, .ant-table-tbody > tr:not(.ant-table-placeholder) > td):not(.ant-table-selection-column) { padding-inline: 10px; }
+:root:root .chan-list .ant-table-thead > tr > th:not(.dl-col-name, .dl-col-attr, .dl-col-act) { white-space: normal; text-wrap: balance; }
+:root:root .chan-list .ant-table-thead > tr > th:not(.dl-col-name, .dl-col-attr, .dl-col-act) .nowrap { white-space: normal; }
+:root:root .chan-list .ant-table-thead > tr > th .chan-th { white-space: nowrap; }
+:root:root .chan-list .ant-table-tbody .chan-num-lost .chan-lost-note { max-width: 100%; }
 .chan-name { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; }
 .chan-tags { display: inline-flex; gap: 4px; flex-wrap: nowrap; }
 .chan-tags .ant-tag { margin: 0; }
@@ -6220,7 +6228,7 @@ button.proj-miss-chip { cursor: pointer; }
 :root:root .chan-dash-q::after { content: ""; position: absolute; inset: calc((14px - var(--hit)) / 2); }
 :root:root .chan-dash-kk, :root:root .chan-dash-ks { white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; }
 :root:root .chan-dash-kv { font-size: var(--fs-num); line-height: 1.2; white-space: normal; overflow: visible; text-overflow: clip; }
-:root:root .chan-amt { white-space: nowrap; }
+:root:root .chan-amt { display: inline-block; max-width: 100%; vertical-align: bottom; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } /* 一段（一个币种）不拆；窄到一段也放不下时省略、悬停看全值（缩写格有 Tooltip） */
 :root:root .chan-dash-todo .link-plain { color: var(--brand); }
 /* 「去补录 ›」字只有 19 高：点击区用 ::after 上下撑到 28（D05），不改行高 */
 :root:root .chan-todo-go { position: relative; }
