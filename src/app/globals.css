@@ -6418,16 +6418,41 @@ button.proj-miss-chip { cursor: pointer; }
 }
 
 /* ③ 三栏：空栏收成 200 窄栏，有内容的栏分剩下的宽；栏里卡片自动排多列。窄了上下排，空栏一行 */
-:root:root .rbk-cols { display: flex; align-items: flex-start; gap: var(--card-gap); min-width: 0; }
-:root:root .rbk-col { flex: 1 1 0; min-width: 0; }
-:root:root .rbk-col.is-empty { flex: 0 0 200px; }
+/* 预览包 C · P3-2：三栏等宽（原来没卡点的栏固定 200、有卡点的那栏吃掉剩下的，「待接受」占到 55%）；窄屏照旧叠成一列 */
+:root:root .rbk-cols { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: stretch; gap: var(--card-gap); min-width: 0; }
+:root:root .rbk-col { min-width: 0; }
 :root:root .rbk-col-list .bk-list.is-col { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: var(--s3); }
-:root:root .rbk-col-none { margin: 0; color: var(--text-muted); font-size: var(--fs-note); }
+:root:root .rbk-col { display: flex; flex-direction: column; }
+:root:root .rbk-col-none { flex: 1 1 auto; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--s1); min-height: 160px; margin: 0; text-align: center; color: var(--text-muted); font-size: var(--fs-note); }
+:root:root .rbk-col-none-ic { font-style: normal; font-size: var(--fs-section); color: var(--text-muted); }
+:root:root .rbk-col-none small { color: var(--text-muted); font-size: var(--fs-min); }
+:root:root .rbk-col-more { align-self: center; margin-top: var(--s2); }
+/* UI-1208f D2：看板 | 列表切换条、列表视图、卡片标题整字省略（title 给全文）、流转记录缩进 */
+:root:root .rbk-viewbar { display: flex; justify-content: flex-end; }
+:root:root .rbk-list-card { padding-top: var(--card-pad); }
+:root:root .rbk-tbl-wrap { min-width: 0; overflow-x: auto; }
+:root:root .rbk-tbl { width: 100%; border-collapse: collapse; table-layout: fixed; }
+:root:root .rbk-tbl th { padding: var(--s2) var(--s3); text-align: start; font-weight: 500; font-size: var(--fs-note); color: var(--text-muted); border-bottom: 1px solid var(--line); white-space: nowrap; }
+:root:root .rbk-tbl td { padding: var(--s2) var(--s3); border-bottom: 1px solid var(--line-soft); vertical-align: middle; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+:root:root .rbk-tbl tr:hover td { background: var(--row-hover); }
+:root:root .rbk-tbl th:nth-child(1) { width: 24%; }
+:root:root .rbk-tbl th:nth-child(2) { width: 10%; }
+:root:root .rbk-tbl th:nth-child(3) { width: 17%; }
+:root:root .rbk-tbl th:nth-child(4) { width: 19%; }
+:root:root .rbk-tbl th:nth-child(5) { width: 10%; }
+:root:root .rbk-tbl th:nth-child(6) { width: 10%; }
+:root:root .rbk-tbl th:nth-child(7) { width: 10%; }
+:root:root .rbk-tbl-proj a { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+:root:root .rbk-tbl-why { white-space: nowrap; }
+:root:root .rbk-tbl-age { white-space: nowrap; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+:root:root .rbk-col .bk-proj { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; -webkit-line-clamp: unset; }
+:root:root .rbk-col .bk-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+:root:root .bk-timeline.ant-timeline { margin-inline-start: var(--s3); margin-top: var(--s2); padding: var(--s3) var(--s3) 0; border-radius: var(--r-ctl); background: var(--hover); }
 @container (max-width: 760px) {
   :root:root .rbk-cols { flex-direction: column; align-items: stretch; }
   :root:root .rbk-col, :root:root .rbk-col.is-empty { flex: none; }
   :root:root .rbk-col.is-empty { display: flex; flex-wrap: wrap; align-items: center; column-gap: var(--s3); padding-bottom: 0; }
-  :root:root .rbk-col.is-empty .rbk-col-none { padding-bottom: var(--s2); }
+  :root:root .rbk-col.is-empty .rbk-col-none { padding-bottom: var(--s2); min-height: 0; flex-direction: row; justify-content: flex-start; }
 }
 /* 390：AI 球不压最后一栏 */
 @media (max-width: 767px) { :root:root .rbk { padding-bottom: var(--ai-safe); } }
@@ -6458,7 +6483,6 @@ button.proj-miss-chip { cursor: pointer; }
 :root:root .bk-acts { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--s1); margin-inline-start: auto; }
 :root:root .bk-acts .ant-btn-sm { min-height: var(--ctl-h-sm); }
 :root:root .bk-more.ant-btn { min-width: var(--hit); }
-:root:root .bk-timeline { margin-top: var(--s2); }
 :root:root .bk-when { color: var(--text-muted); font-size: var(--fs-min); }
 @media (max-width: 767px), (pointer: coarse) { :root:root .bk-acts .ant-btn { min-height: var(--hit-touch); } }
 @media (max-width: 767px), (pointer: coarse) {

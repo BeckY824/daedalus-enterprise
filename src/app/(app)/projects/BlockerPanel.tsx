@@ -195,6 +195,14 @@ type 列表参数 = {
 };
 const 状态圆点: Record<string, string> = { 待接受: "rblk-dot-wait", 处理中: "rblk-dot-doing", 已解决: "rblk-dot-done" };
 
+/** 标题和描述是同一句话（相等，或一句是另一句的开头 / 包含）就只写一次：复盘卡片不出现两行重复的字（UI-1208f D2） */
+export function 标题重复(标题: string, 描述: string): boolean {
+  const a = 标题.replace(/\s+/g, " ").trim();
+  const d = 描述.replace(/\s+/g, " ").trim();
+  if (!a || !d) return a === d;
+  return a === d || d.includes(a) || a.includes(d);
+}
+
 /** 会签行：状态已在首行 / 栏头，这里只写进度（「会签 1/2 ✓甲 ⏳乙」）；没人认领 = 「还没人认领」 */
 export function 会签进度(b: Pick<卡点卡, "进度" | "认领">): string {
   if (!b.认领.length) return "还没人认领";
@@ -240,7 +248,7 @@ export function BlockerList({ 们, 带项目 = false, 空 = "还没有卡点", �
           const 认领中 = 刚认领.has(b.id) && b.status === "待接受";
           const 状态 = 认领中 ? "处理中" : b.status;
           const 重要 = b.type === "重要卡点";
-          const 标题另写 = b.有标题 && b.title.trim() !== b.description.trim();
+          const 标题另写 = b.有标题 && !标题重复(b.title, b.description);
           const 写会签 = !(在分栏 && b.status === "待接受" && !b.认领.length);
           return (
             <article key={b.id} className={`bk-card${认领中 ? " is-claimed" : ""}`} data-status={状态} aria-label={`卡点 ${b.code}`}>
@@ -270,7 +278,7 @@ export function BlockerList({ 们, 带项目 = false, 空 = "还没有卡点", �
                   </span>
                 )}
               </div>
-              {标题另写 && <div className="bk-title">{b.title}</div>}
+              {标题另写 && <div className="bk-title" title={b.title}>{b.title}</div>}
               {(b.description || (b.有标题 && !标题另写)) && <div className="bk-desc">{b.description || b.title}</div>}
               {(写会签 || b.认领.some((c) => c.note) || b.resourceRequest || b.solution || b.result) && (
                 <div className="bk-prog">
@@ -388,5 +396,62 @@ function CompleteBlockerModal({ b, 跑, 忙, 关 }: { b: 卡点卡; 跑: (f: () 
         <div className="fm-help">{最后 ? "你是最后一位：点了卡点就标为已解决，不能撤回。" : "点了就不能撤回；所有认领人都完成后卡点锁定为已解决。"}</div>
       </div>
     </Modal>
+  );
+}
+
+/**
+ * 复盘「卡点」页签的列表视图（UI-1208f D2，bv=list）：一行一条，只读扫，操作只有原有「认领」。
+ * 列：项目 / 客户｜状态｜级别与影响｜阻碍原因｜发布人｜已开天数｜操作。项目名整字省略 + title
+ */
+export function BlockerTable({ 们 }: { 们: 卡点卡[] }) {
+  const { 忙, 跑 } = useRun();
+  const [刚认领, set刚认领] = useState<Set<string>>(new Set());
+  const [错于, set错于] = useState<{ id: string; 话: string } | null>(null);
+  const 认领 = async (b: 卡点卡) => {
+    set错于(null);
+    set刚认领((x) => new Set(x).add(b.id));
+    const r = await 跑(() => 认领卡点Action(b.id));
+    if (!r.ok) {
+      set刚认领((x) => { const n = new Set(x); n.delete(b.id); return n; });
+      set错于({ id: b.id, 话: r.error ?? "没认领上，请稍后再试" });
+    }
+  };
+  if (!们.length) return <p className="bk-none">还没有卡点</p>;
+  return (
+    <div className="rbk-tbl-wrap">
+      <table className="rbk-tbl" aria-label="卡点列表">
+        <thead>
+          <tr><th>项目 / 客户</th><th>状态</th><th>级别与影响</th><th>阻碍原因</th><th>发布人</th><th>已开天数</th><th>操作</th></tr>
+        </thead>
+        <tbody>
+          {们.map((b) => {
+            const 认领中 = 刚认领.has(b.id) && b.status === "待接受";
+            const 状态 = 认领中 ? "处理中" : b.status;
+            const 因 = b.原因们.map((r) => r.name).concat(b.原阻碍主体 ? [`原阻碍主体：${b.原阻碍主体}`] : []).join("、");
+            return (
+              <tr key={b.id} data-status={状态}>
+                <td className="rbk-tbl-proj"><Link href={b.项目去 ?? `/projects/${b.projectId}`} title={b.项目}>{b.项目}<LinkPending /></Link></td>
+                <td><span className="bk-st"><i className={`rblk-dot ${状态圆点[状态] ?? ""}`} aria-hidden />{状态}</span></td>
+                <td>
+                  {b.type === "重要卡点" ? <span className="bk-flag is-bad">{b.type}</span> : <span>{b.type}</span>}
+                  <span className="bk-sep" aria-hidden> · </span>{b.impact}
+                </td>
+                <td className="rbk-tbl-why" title={因 || undefined}>
+                  {因 || "—"}
+                  {b.原因们.some((r) => r.status === "待审核") && <span className="bk-flag is-warn">待审核</span>}
+                </td>
+                <td>{b.发布人}</td>
+                <td className="rbk-tbl-age">{耗时文字(b)}</td>
+                <td>
+                  {b.能.认领 && !刚认领.has(b.id) && <Button size="small" disabled={忙} onClick={() => void 认领(b)}>认领</Button>}
+                  {认领中 && <span role="status" className="pd-blk-claimed">已认领</span>}
+                  {错于?.id === b.id && <div role="alert" className="cd-task-err">{错于.话}</div>}
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
   );
 }
