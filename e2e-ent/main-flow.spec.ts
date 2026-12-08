@@ -334,19 +334,30 @@ test("申请移交：销售甲把自己的客户转给销售乙，接受前还�
   await expect(转框).toContainText(`要「${种.名字.销售2}」点接受`);
   await 转框.getByRole("button", { name: `转给${种.名字.销售2}` }).click();
   await expect(转框).toBeHidden();
-  await expect(正文.getByText(new RegExp(`移交申请中：.*等「${种.名字.销售2}」确认`))).toBeVisible();
+  // 12-07 起横幅只写一句摘要，明细收在「查看并处理」里：先展开，再认「移交申请中」标签和「等 xx 确认」
+  await expect(正文.getByTestId("cu-handover-bar")).toBeVisible();
+  await 正文.getByTestId("cu-handover-toggle").click();
+  const 待对方行 = 正文.getByTestId("cu-handover-panel").getByTestId(/^cu-ho-row-/);
+  await expect(待对方行.getByText("移交申请中", { exact: true })).toBeVisible();
+  await expect(待对方行.getByText(new RegExp(`等「${种.名字.销售2}」确认`))).toBeVisible();
   expect(await 归谁()).toBe(销售1.id);
 
   await page.context().clearCookies();
   await 登录(page, "销售2");
   await page.goto("/customers");
-  const 待确认 = 正文.locator(".ant-alert", { hasText: "等你确认" });
+  // 12-07 起横幅只写一句摘要，要处理的行收在「查看并处理」里；客户名折叠在「N 位客户」后面，点开才平铺
+  await 正文.getByTestId("cu-handover-toggle").click();
+  const 待确认 = 正文.getByTestId("cu-handover-panel").getByTestId(/^cu-ho-row-/);
+  await expect(待确认.getByText("等你确认", { exact: true })).toBeVisible();
+  await expect(待确认).toContainText(new RegExp(`「${种.名字.销售1}」申请把自己名下的 1 位客户移交给你`));
   // 接手人确认前看得到接的是谁（客户名；前面的用例可能改过名，只认开头）
-  await expect(待确认).toContainText(new RegExp(`「${种.名字.销售1}」申请把自己名下的 1 位客户：销售甲的客户\\S*移交给你`));
+  await 待确认.getByTestId(/^cu-ho-names-/).click();
+  await expect(待确认.getByTestId(/^cu-ho-namelist-/)).toContainText(/销售甲的客户/);
   await expect(正文.getByRole("row", { name: /销售甲的客户/ })).toHaveCount(0);
-  // 11-15 起接受不再弹确认框（原型 cu.handover：确认后转过来什么写在横幅里先看清）；接受完横幅收掉、这位进了自己的列表
+  // 11-15 起接受不再弹确认框（原型 cu.handover：确认后转过来什么写在横幅里先看清）；12-07 起接受完这一行留着写「已接受」、不再要点，这位进了自己的列表
   await 待确认.getByRole("button", { name: "接受" }).click();
-  await expect(待确认).toHaveCount(0);
+  await expect(待确认.getByRole("status").filter({ hasText: "已接受" })).toBeVisible();
+  await expect(待确认.getByRole("button", { name: "接受" })).toHaveCount(0);
   await expect(正文.getByRole("row", { name: /销售甲的客户/ })).toBeVisible();
   expect(await 归谁()).toBe(销售2.id);
   expect((await db.project.findFirstOrThrow({ where: { name: "线索乙" } })).ownerId).toBe(销售2.id);
