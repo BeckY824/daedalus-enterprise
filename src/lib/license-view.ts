@@ -61,3 +61,15 @@ export function 整理授权信息(状: 授权状态, 已用席位: number): 授
     有效期至: 转到期日(a.到期),
   };
 }
+
+/** 登录页页脚：只企业版且非托管才有；读授权出错显示「—」，不拦登录 */
+export function 登录页页脚(要显示: boolean, 读: () => 授权状态): string | undefined {
+  if (!要显示) return undefined;
+  let 有效期至 = "—";
+  try {
+    有效期至 = 整理授权信息(读(), 0).有效期至;
+  } catch {
+    /* 读不出就写「—」 */
+  }
+  return `商业版 · 有效期至 ${有效期至}`;
+}
