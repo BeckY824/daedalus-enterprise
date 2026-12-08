@@ -1,12 +1,12 @@
 /**
- * F-050（11-25）：列表页筛选下拉除了点选，也能打字即时过滤选项（components/FilterSelect.tsx，各列表页、复盘页筛选行统一用它）。
+ * F-050（11-25）+ UI-1208e A1（12-08）：列表页筛选下拉（components/FilterSelect.tsx，各列表页、复盘页筛选行统一用它）。
  *
- *   选项多于 6 个：点开即聚焦到输入框，打字按包含过滤（不分大小写、去首尾空格），清空输入恢复全部
- *   键盘：打字后上下键挑、回车选上（值照旧走 onChange）、Esc 关
+ *   选项不多于 8 个：纯点选，选择框里没有可打字的输入框（无光标），任何宽度一样
+ *   选项多于 8 个：选择框同样无光标，搜索框在弹出层顶部（placeholder「搜索负责人…」，点开即聚焦），打字按包含实时过滤（不分大小写、去首尾空格），清空恢复全部
+ *   键盘：弹层里打字后回车选第一项（值照旧走 onChange）、Esc 关
  *   没对上：「没有匹配的选项」
- *   出不出输入框：桌面宽（≥768）一律出，3 个也能打字；手机宽（390）选项不多于 6 个才不出，照旧点选
- *   页面在顶层给的 filterOption / onSearch 照用，不被组件自带的比法盖掉
- *   摆在外面选中后变「名：值 ×」标签（CustomFilters 外露项）照旧，标签里也能打字换值；收在「更多筛选」里的也能搜
+ *   页面在顶层给的 filterOption / onSearch 照用（自定比法仍在选择框里打字），不被组件自带的比法盖掉
+ *   摆在外面选中后变「名：值 ×」标签（CustomFilters 外露项）照旧，标签里换值也走弹层搜索
  *   390 宽：点开打字页面不横滚
  */
 import { beforeAll, afterAll, expect, it } from "vitest";
@@ -27,8 +27,8 @@ beforeAll(async () => {
     import MotionTheme from '@/components/MotionTheme';
     import FilterSelect from '@/components/FilterSelect';
     import {useCustomFilters} from '@/components/CustomFilters';
-    // 编造的名字：8 个负责人（多于 6 个，出输入框）、3 个状态（不出）
-    const 人们=['李想','王一','王小二','Alice Wang','赵钱孙','周五','吴六','欧阳长长长长名字的同事'];
+    // 编造的名字：9 个负责人（多于 8 个，搜索框在弹层里）、3 个状态（不出）
+    const 人们=['李想','王一','王小二','Alice Wang','赵钱孙','周五','吴六','郑七','欧阳长长长长名字的同事'];
     function 页(){
       const [f,setF]=useState({owner:'',status:'',src:''});
       window.__值=f;
@@ -65,21 +65,24 @@ async function 打开(宽 = 1280): Promise<{ page: Page; errors: string[] }> {
 const 看得见的项 = (page: Page) => page.locator(".ant-select-dropdown:not(.ant-select-dropdown-hidden) .ant-select-item-option").allInnerTexts();
 const 值 = (page: Page) => page.evaluate(() => (window as unknown as { __值: Record<string, string> }).__值);
 
-it("多于 6 个：点开即聚焦到输入框，打字按包含过滤（不分大小写、去首尾空格），清空输入恢复全部", async () => {
+const 弹搜 = (page: Page) => page.getByPlaceholder("搜索负责人…");
+
+it("多于 8 个：选择框无输入光标；搜索框在弹层顶部、点开即聚焦，打字按包含过滤（不分大小写、去首尾空格），清空恢复全部", async () => {
   const { page, errors } = await 打开();
   const 框 = page.getByRole("combobox", { name: "负责人" });
+  expect(await 框.evaluate((e) => (e as HTMLInputElement).readOnly), "选择框里没有可打字的输入").toBe(true);
+  expect(await page.locator(".ant-select-suffix .anticon-search").count(), "箭头不变放大镜").toBe(0);
   await 框.click();
-  await expect.poll(() => 框.evaluate((e) => e === document.activeElement)).toBe(true);
-  expect(await 框.evaluate((e) => (e as HTMLInputElement).readOnly)).toBe(false);
-  await expect.poll(() => 看得见的项(page).then((x) => x.length)).toBe(8);
+  await expect.poll(() => 弹搜(page).evaluate((e) => e === document.activeElement)).toBe(true);
+  await expect.poll(() => 看得见的项(page).then((x) => x.length)).toBe(9);
   await page.keyboard.type("王");
   await expect.poll(() => 看得见的项(page)).toEqual(["王一", "王小二"]);
-  await 框.fill("  wang ");
+  await 弹搜(page).fill("  wang ");
   await expect.poll(() => 看得见的项(page)).toEqual(["Alice Wang"]);
-  await 框.fill("");
-  await expect.poll(() => 看得见的项(page).then((x) => x.length)).toBe(8);
+  await 弹搜(page).fill("");
+  await expect.poll(() => 看得见的项(page).then((x) => x.length)).toBe(9);
   // 只按值（id-…）比不该对上：比的是看得见的字
-  await 框.fill("id-");
+  await 弹搜(page).fill("id-");
   await expect.poll(() => 看得见的项(page)).toEqual([]);
   expect(errors).toEqual([]);
   await page.context().close();
@@ -89,6 +92,7 @@ it("没对上写「没有匹配的选项」；Esc 关掉，值不变", async () 
   const { page, errors } = await 打开();
   const 框 = page.getByRole("combobox", { name: "负责人" });
   await 框.click();
+  await 弹搜(page).waitFor();
   await page.keyboard.type("不存在的人");
   await page.locator(".ant-select-dropdown:not(.ant-select-dropdown-hidden)").getByText("没有匹配的选项").waitFor();
   await page.keyboard.press("Escape");
@@ -96,29 +100,28 @@ it("没对上写「没有匹配的选项」；Esc 关掉，值不变", async () 
   expect((await 值(page)).owner).toBe("");
   // 再点开：上次的字清掉了，全部都在、不再写没有匹配
   await 框.click();
-  await expect.poll(() => 看得见的项(page).then((x) => x.length)).toBe(8);
+  await expect.poll(() => 看得见的项(page).then((x) => x.length)).toBe(9);
   expect(await page.getByText("没有匹配的选项").count()).toBe(0);
   expect(errors).toEqual([]);
   await page.context().close();
 });
 
-it("键盘：打字后下键挑、回车选上（值照旧走 onChange），变成「负责人 · …」标签；标签里也能打字换值", async () => {
+it("键盘：弹层里打字后回车选第一项（值照旧走 onChange），变成「负责人 · …」标签；标签里也能换值", async () => {
   const { page, errors } = await 打开();
   const 框 = page.getByRole("combobox", { name: "负责人" });
   await 框.click();
-  await page.keyboard.type("王");
-  await expect.poll(() => 看得见的项(page)).toEqual(["王一", "王小二"]);
-  await page.keyboard.press("ArrowDown");
-  await expect.poll(() => page.locator(".ant-select-dropdown:not(.ant-select-dropdown-hidden) .ant-select-item-option-active").allInnerTexts()).toEqual(["王小二"]);
+  await 弹搜(page).waitFor();
+  await page.keyboard.type("王小");
+  await expect.poll(() => 看得见的项(page)).toEqual(["王小二"]);
   await page.keyboard.press("Enter");
   await expect.poll(() => 值(page).then((x) => x.owner)).toBe("id-王小二");
   await expect.poll(() => page.locator(".cf-chip").textContent()).toBe("负责人 · 王小二");
-  // 标签照旧能点开换值，也能打字
+  // 标签照旧能点开换值，也能打字；已选项被过滤掉时选择框上的字不退成原始值
   await page.getByRole("combobox", { name: "负责人" }).click();
+  await 弹搜(page).waitFor();
   await page.keyboard.type("李");
   await expect.poll(() => 看得见的项(page)).toEqual(["李想"]);
-  // 回车前等高亮落到对上的那一项（刚点开的一瞬高亮还在原来选中的那项上，人看得到高亮再按）
-  await expect.poll(() => page.locator(".ant-select-dropdown:not(.ant-select-dropdown-hidden) .ant-select-item-option-active").allInnerTexts()).toEqual(["李想"]);
+  expect(await page.locator(".cf-chip").textContent()).toBe("负责人 · 王小二");
   await page.keyboard.press("Enter");
   await expect.poll(() => 值(page).then((x) => x.owner)).toBe("id-李想");
   await expect.poll(() => page.locator(".cf-chip").textContent()).toBe("负责人 · 李想");
@@ -126,7 +129,7 @@ it("键盘：打字后下键挑、回车选上（值照旧走 onChange），变�
   await page.context().close();
 });
 
-it("390 宽、不多于 6 个：不出输入框，照旧点选", async () => {
+it("390 宽、不多于 8 个：不出输入框，照旧点选", async () => {
   const { page, errors } = await 打开(390);
   const 框 = page.getByRole("combobox", { name: "状态" });
   expect(await 框.evaluate((e) => (e as HTMLInputElement).readOnly)).toBe(true);
@@ -137,16 +140,14 @@ it("390 宽、不多于 6 个：不出输入框，照旧点选", async () => {
   await page.context().close();
 });
 
-it("1280 宽、只有 3 个选项也出输入框，能打字", async () => {
+it("1280 宽、只有 3 个选项：纯点选，选择框无输入、无搜索框", async () => {
   const { page, errors } = await 打开();
   const 框 = page.getByRole("combobox", { name: "状态" });
-  expect(await 框.evaluate((e) => (e as HTMLInputElement).readOnly)).toBe(false);
+  expect(await 框.evaluate((e) => (e as HTMLInputElement).readOnly)).toBe(true);
   await 框.click();
-  await expect.poll(() => 框.evaluate((e) => e === document.activeElement)).toBe(true);
-  await page.keyboard.type("成");
-  await expect.poll(() => 看得见的项(page)).toEqual(["已成交"]);
-  await page.keyboard.press("Enter");
+  await page.getByTitle("已成交", { exact: true }).last().click();
   await expect.poll(() => 值(page).then((x) => x.status)).toBe("已成交");
+  expect(await page.locator(".fp-pop-search").count()).toBe(0);
   expect(errors).toEqual([]);
   await page.context().close();
 });
@@ -163,14 +164,13 @@ it("顶层给的 filterOption / onSearch 照用，不被组件自带的比法盖
   await page.context().close();
 });
 
-it("收在「更多筛选」里的也能搜", async () => {
+it("收在「更多筛选」里的（7 项）也是纯点选，照样能选", async () => {
   const { page, errors } = await 打开();
   await page.getByRole("button", { name: "更多筛选" }).click();
   const 框 = page.getByRole("combobox", { name: "来源" });
+  expect(await 框.evaluate((e) => (e as HTMLInputElement).readOnly)).toBe(true);
   await 框.click();
-  await page.keyboard.type("客户");
-  await expect.poll(() => 看得见的项(page)).toEqual(["老客户介绍"]);
-  await page.keyboard.press("Enter");
+  await page.getByTitle("老客户介绍", { exact: true }).last().click();
   await expect.poll(() => 值(page).then((x) => x.src)).toBe("老客户介绍");
   expect(errors).toEqual([]);
   await page.context().close();
@@ -180,6 +180,7 @@ it("390 宽：点开打字、选上长名字，页面不横滚", async () => {
   const { page, errors } = await 打开(390);
   const 框 = page.getByRole("combobox", { name: "负责人" });
   await 框.click();
+  await 弹搜(page).waitFor();
   await page.keyboard.type("欧阳");
   await expect.poll(() => 看得见的项(page)).toEqual(["欧阳长长长长名字的同事"]);
   expect(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)).toBe(false);

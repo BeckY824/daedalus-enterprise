@@ -16,6 +16,7 @@ import { 可选渠道 } from "@/lib/options";
 import { 号码脱敏器 } from "@/lib/enterprise/phone-mask";
 import { 离职交接入口 } from "@/lib/enterprise/offboard-handover";
 import { 重复客户处理待办数 } from "@/lib/enterprise/repeat-inquiry-v1-board";
+import { 疑似重复页 } from "@/lib/enterprise/dupe-groups";
 import { llmEnabled } from "@/lib/llm";
 import { 客户筛选条件, 客户行字段, 成列表行, 客户金额分页, 在看子集, 只按页签, 关键词分页, 按序取客户行, 客户排序 } from "./query";
 import type { Prisma } from "@/generated/prisma";
@@ -334,7 +335,7 @@ export default async function CustomersPage({ searchParams }: { searchParams: SP
     rows, users, channels, 用着的职位, 用着的国家,
     号, aiEnabled, 交接, 可导入导出, 只给自己, 客户状态选项, 分配方式选项, 客户类型选项, 只读ids, 转让选项, 直接推荐, 业务员,
     建档, 客户状态字典, 状态自动, 客户属性选项, 客户属性字典, 字典释义, 待交接, 重复待处理, 渠道筛选项, 项目概况, 组织规则, 三态标, 最近一句, 抬头节点,
-    公海分给, 删挡, 公海别线ids, 原负责人领不回ids, 可自动分配, 仅项目行, 阶段太多, 看板, 待复核原,
+    公海分给, 删挡, 公海别线ids, 原负责人领不回ids, 可自动分配, 仅项目行, 阶段太多, 看板, 待复核原, 疑似重复数,
   ] = await Promise.all([
     行P,
     负责人候选(),
@@ -416,6 +417,8 @@ export default async function CustomersPage({ searchParams }: { searchParams: SP
     看板P ?? undefined,
     // 「待我复核」（审核 11-18 节点 P2-3）：列表视图顶上摆（看板视图里的项目列表自己带）；读不出来不挡列表
     企 && 按项目 && !看板视图 ? 待我复核的(me).catch((e) => { console.error("[待我复核] 客户页没读出来", e); return []; }) : [],
+    // 页头「疑似重复 N ›」胶囊的数（12-08 UI-1208e A1）：同「疑似重复」清单那一页的口径（谁看哪些组不变；整表成组有进程内增量缓存），读不出来不挡列表、不摆胶囊
+    企 ? 删权限orgP.then((o) => 疑似重复页(prisma, me, o, 1, "普通")).then((r) => r.共).catch(() => null) : null,
   ]);
   const 三态开 = !!组织规则?.三态.开;
   /*
@@ -482,6 +485,7 @@ export default async function CustomersPage({ searchParams }: { searchParams: SP
       建档要取={!!b.projectMode && !建档}
       待交接={待交接}
       重复待处理={重复待处理}
+      疑似重复数={疑似重复数}
       /* ?import=paste：直接把导入抽屉开在「粘一段文本」那一栏（首页那张「开始」卡指过来） */
       直接粘贴={sp.import === "paste"}
       filters={{

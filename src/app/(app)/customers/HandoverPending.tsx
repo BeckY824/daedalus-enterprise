@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { Button, Modal, Select } from "antd";
 import { SchemeAct, SchemeBar, SchemeChip } from "@/components/SchemeC";
 import InlineConfirm from "@/components/InlineConfirm";
+import { 交接涉及客户总数, 一笔涉及客户数 } from "./handover-total";
 import { 确认交接, 撤回交接, 拒收交接, 改接手人, type 交接行 } from "./handover-actions";
 
 /**
@@ -84,25 +85,27 @@ export default function HandoverPending({ 等我确认, 我发起的, 候选 = [
     const 谁的 = 发起人说 && h.自己的 ? "自己名下" : `「${h.从}」名下`;
     return `${谁的}的 ${h.客户总数} 位客户`;
   };
-  /** 客户名单折叠在「N 位客户」后面，点开才平铺（方案 C：顶部横幅不平铺名字） */
+  /** 「N 位客户」胶囊：转让可点开平铺名单（方案 C：顶部横幅不平铺名字）；离职交接只显示数（范围在说明里） */
   const 名单 = (h: 交接行) => {
-    if (h.kind === "离职" || !h.客户.length) return null;
+    const 数 = 一笔涉及客户数(h);
+    if (h.kind === "离职" || !h.客户.length) return 数 > 0 ? <span className="cu-ho-n" data-testid={`cu-ho-count-${h.id}`}>{数} 位客户</span> : null;
     const 开 = 展开名单.has(h.id);
     return (
-      <>
-        <SchemeAct testid={`cu-ho-names-${h.id}`} onClick={() => set展开名单((m) => { const n = new Set(m); if (n.has(h.id)) n.delete(h.id); else n.add(h.id); return n; })}>{h.客户总数} 位客户 {开 ? "▴" : "▾"}</SchemeAct>
-        {开 && <div className="sc-panel-names" data-testid={`cu-ho-namelist-${h.id}`}>{h.客户.join("、")}{h.客户总数 > h.客户.length ? ` 等 ${h.客户总数} 位` : ""}{h.reason ? `（转让原因：${h.reason}）` : ""}</div>}
-      </>
+      <SchemeAct testid={`cu-ho-names-${h.id}`} onClick={() => set展开名单((m) => { const n = new Set(m); if (n.has(h.id)) n.delete(h.id); else n.add(h.id); return n; })}>{h.客户总数} 位客户 {开 ? "▴" : "▾"}</SchemeAct>
     );
   };
+  const 名单展开 = (h: 交接行) => h.kind !== "离职" && h.客户.length > 0 && 展开名单.has(h.id) && (
+    <div className="sc-panel-names sc-panel-full" data-testid={`cu-ho-namelist-${h.id}`}>{h.客户.join("、")}{h.客户总数 > h.客户.length ? ` 等 ${h.客户总数} 位` : ""}{h.reason ? `（转让原因：${h.reason}）` : ""}</div>
+  );
   // 过滤掉 0 位客户的空交接（离职交接不按客户数算）
   const 非空 = (h: 交接行) => h.kind === "离职" || h.客户总数 > 0;
   const 待我 = 等我确认.filter(非空);
   const 待对方 = 我发起的.filter((h) => h.状态 === "待确认" && 非空(h));
   const 作废 = 我发起的.filter((h) => h.状态 !== "待确认");
   const 总笔 = 待我.length + 待对方.length;
-  const 涉及 = [...待我, ...待对方].reduce((n, h) => n + (h.kind === "离职" ? 0 : h.客户总数), 0);
-  const 有离职 = [...待我, ...待对方].some((h) => h.kind === "离职");
+  const 涉及 = 交接涉及客户总数([...待我, ...待对方]);
+  const 离职笔 = [...待我, ...待对方].filter((h) => h.kind === "离职").length;
+  const 有离职 = 离职笔 > 0;
   if (!总笔 && !作废.length && !留着的.length) return null;
   const 条数 = 总笔 + 作废.length + 留着的.length;
   const 摘要 = 待我.length
@@ -112,20 +115,22 @@ export default function HandoverPending({ 等我确认, 我发起的, 候选 = [
   return (
     <div className="cu-ho-wrap" data-testid="cu-handover">
       <SchemeBar kind={待我.length ? "warn" : "info"} label="交接待确认" testid="cu-handover-bar"
-        sub={涉及 > 0 ? `共涉及 ${涉及} 位客户${有离职 ? "（含离职交接）" : ""}` : undefined}
+        sub={涉及 > 0 ? `共涉及 ${涉及} 位客户${有离职 ? `（含离职交接 ${离职笔} 笔）` : ""}` : undefined}
         actions={<SchemeAct testid="cu-handover-toggle" onClick={() => set面板开((v) => !v)}>{`查看并处理 (${条数}) ${面板开 ? "▴" : "▾"}`}</SchemeAct>}>
         {摘要}
       </SchemeBar>
       {面板开 && (
         <div className="sc-panel" data-testid="cu-handover-panel">
+          {/* 逐笔统一紧凑单行（UI-1208e A1）：左「发起人 → 接手人」+「N 位客户」胶囊 + 状态说明，右侧操作靠右对齐（没有改接手人权限的行只有撤回，位置不变）；窄屏换行 */}
           {[...待我, ...留着的].map((h) => (
-            <div key={h.id} className="sc-panel-row sc-panel-wrap" data-testid={`cu-ho-row-${h.id}`}>
+            <div key={h.id} className="sc-panel-row sc-panel-wrap cu-ho-row" data-testid={`cu-ho-row-${h.id}`}>
               <SchemeChip kind={接了.has(h.id) ? "ok" : "warn"}>{接了.has(h.id) ? "已确认" : "等你确认"}</SchemeChip>
-              <span className="sc-panel-main sc-panel-wrapmain">
-                {是申请(h) ? `「${h.发起人}」申请把${范围(h, true)}移交给你` : `「${h.发起人}」→ 你：${范围(h, true)}`}
-              </span>
+              <span className="cu-ho-who">{`「${h.发起人}」→ 你`}</span>
               {名单(h)}
-              {接了.has(h.id) ? <span className="cu-ho-done" role="status">✓ {是申请(h) ? "已接受" : "已接手"}</span> : <span className="sc-bar-act">
+              <span className="cu-ho-desc" title={是申请(h) ? "申请把名下客户移交给你，你接受后才生效" : h.kind === "离职" ? 范围(h, true) : undefined}>
+                {是申请(h) ? "申请移交，你接受后才生效" : h.kind === "离职" ? 范围(h, true) : h.reason ? `转让原因：${h.reason}` : ""}
+              </span>
+              {接了.has(h.id) ? <span className="cu-ho-done cu-ho-acts" role="status">✓ {是申请(h) ? "已接受" : "已接手"}</span> : <span className="sc-bar-act cu-ho-acts">
                 <Button size="small" type="primary" loading={忙 === h.id} onClick={() => void 办(h, "确认")}>{是申请(h) ? "接受" : "确认接手"}</Button>
                 {/* 拒收仍保留确认（原型 cu.handover nextMeta）：一行后果说得完，原地确认 */}
                 <InlineConfirm 问={是申请(h) ? "拒绝后不生效" : "拒收后不转"} 是={是申请(h) ? "拒绝" : "拒收"} 做={() => 办(h, "拒收")}>
@@ -133,6 +138,7 @@ export default function HandoverPending({ 等我确认, 我发起的, 候选 = [
                 </InlineConfirm>
               </span>}
               {留着的.includes(h) && <SchemeAct ariaLabel="收起" onClick={() => set接了((m) => { const n = new Map(m); n.delete(h.id); return n; })}>✕</SchemeAct>}
+              {名单展开(h)}
               <div className="sc-panel-full">
                 <span className="sc-bar-sub sc-bar-sub-flush">{是申请(h) ? "你接受后才转到你名下；不接受不生效，客户还在原负责人名下。" : h.kind === "离职" ? "你确认后才转到你名下；确认前还在离职成员名下，你的列表里看不到。" : "确认前这些客户还在原负责人名下，你的客户列表里看不到。"}</span>
                 {h.确认说明 && <div className="cu-ho-what">{h.确认说明}</div>}
@@ -142,13 +148,14 @@ export default function HandoverPending({ 等我确认, 我发起的, 候选 = [
             </div>
           ))}
           {待对方.map((h) => (
-            <div key={h.id} className="sc-panel-row sc-panel-wrap" data-testid={`cu-ho-row-${h.id}`}>
+            <div key={h.id} className="sc-panel-row sc-panel-wrap cu-ho-row" data-testid={`cu-ho-row-${h.id}`}>
               <SchemeChip kind="info">{是申请(h) ? "移交申请中" : "交接中"}</SchemeChip>
-              <span className="sc-panel-main sc-panel-wrapmain">
-                {是申请(h) ? `${范围(h)}，等「${h.给}」确认，确认前仍在原负责人名下` : `${h.发起人 === h.从 ? "我" : `「${h.发起人}」`} → 「${h.给}」：${范围(h)}`}
-              </span>
+              <span className="cu-ho-who">{`${h.发起人 === h.从 ? "我" : `「${h.发起人}」`} → 「${h.给}」`}</span>
               {名单(h)}
-              <span className="sc-bar-act">
+              <span className="cu-ho-desc" title={`${范围(h)}，待「${h.给}」确认`}>
+                {h.kind === "离职" ? `${范围(h)}，` : ""}{`待「${h.给}」确认`}{是申请(h) ? "，确认前仍在原负责人名下" : ""}
+              </span>
+              <span className="sc-bar-act cu-ho-acts">
                 {h.我能改接手人 ? <SchemeAct disabled={忙 === h.id} onClick={() => { set新(undefined); set改(h); }}>改接手人</SchemeAct> : null}
                 {h.我能撤回 ? (
                   <InlineConfirm 问="撤回后不转" 是={是申请(h) ? "撤回申请" : "撤回"} 中性 做={() => 办(h, "撤回")}>
@@ -156,6 +163,7 @@ export default function HandoverPending({ 等我确认, 我发起的, 候选 = [
                   </InlineConfirm>
                 ) : null}
               </span>
+              {名单展开(h)}
               {错[h.id] && <div className="cu-ho-err sc-panel-full" role="alert">{错[h.id]}</div>}
             </div>
           ))}

@@ -1,6 +1,6 @@
 /**
  * 列表筛选条胶囊（ui-1207，用户 12-07）：搜索框 / 下拉 / 「更多筛选」= 纯白柔影悬浮胶囊，无 1px 边框。
- *   默认态：圆角 ≥ 999px 档、无边框、有阴影；下拉宽度跟字走（不是页面写死的 200）
+ *   默认态：圆角 10px（--r-card）、无边框、有阴影；下拉宽度跟字走（不是页面写死的 200）
  *   选中态：深蓝粗体字、描边（inset 阴影）、圆形 ✕ 带 aria-label；点 ✕ 只清除、不展开下拉
  *   选中项在浮层里有对勾；390 / 1024 宽不横向溢出
  */
@@ -48,11 +48,11 @@ async function 打开(宽: number): Promise<Page> {
 const 样式 = (page: Page, sel: string) => page.locator(sel).first().evaluate((el) => { const c = getComputedStyle(el); return { 圆角: parseFloat(c.borderTopLeftRadius), 边框: parseFloat(c.borderTopWidth), 影: c.boxShadow, 高: el.getBoundingClientRect().height, 宽: el.getBoundingClientRect().width }; });
 
 for (const w of [1280, 1024, 390]) {
-  it(`默认态：搜索框和下拉是无边框、有柔影的大圆角胶囊，高 32；下拉跟字走不是写死 200（${w} 宽）`, async () => {
+  it(`默认态：搜索框和下拉是无边框、有柔影的10px 圆角（--r-card）胶囊，高 32；下拉跟字走不是写死 200（${w} 宽）`, async () => {
     const page = await 打开(w);
     for (const sel of [".fp-search", ".list-bar .ant-select"]) {
       const s = await 样式(page, sel);
-      expect(s.边框, sel).toBe(0); expect(s.圆角, sel).toBeGreaterThanOrEqual(16); expect(s.影, sel).not.toBe("none"); expect(Math.round(s.高), sel).toBe(32);
+      expect(s.边框, sel).toBe(0); expect(s.圆角, sel).toBe(10); expect(s.影, sel).not.toBe("none"); expect(Math.round(s.高), sel).toBe(32);
     }
     if (w >= 768) expect((await 样式(page, ".list-bar .ant-select")).宽).toBeLessThan(200); // 手机宽沿用页面按短写量好的宽
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), "不横向溢出").toBe(true);
