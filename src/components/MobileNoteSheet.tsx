@@ -47,7 +47,7 @@ export default function MobileNoteSheet({ open, onClose, 去 }: { open: boolean;
         loading={搜着}
         placeholder={`搜${b.customer}名、公司或电话`}
         aria-label={`挑${b.customer}`}
-        style={{ width: "100%" }}
+        className="m-note-pick"
         onSearch={搜}
         notFoundContent={搜着 ? "搜索中…" : `没有找到${b.customer}`}
         options={候选.map((c) => ({ value: c.id, label: c.附注 ? `${c.name} · ${c.附注}` : c.name }))}
