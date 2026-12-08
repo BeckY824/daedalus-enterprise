@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { 比对, 比对带提示, 外部改动, 豁免不合规 } from "../scripts/ci/move-only-check.mjs";
+import { 比对, 比对带提示, 外部改动, 豁免不合规, 豁免未生效, 新文件基线已存在 } from "../scripts/ci/move-only-check.mjs";
 
 const 拆前 = `
 import { x } from "./x";
@@ -322,5 +322,103 @@ describe("move-only-check：opus 第三轮 1、2、3、a、b、d", () => {
   it("绑定随声明挪到新文件：不误报", () => {
     const r = 比对(`import { a } from "./m";\nexport const v = a;`, [`export { v } from "./n/x";`, `import { a } from "../m";\nexport const v = a;`], 名);
     expect(r).toEqual([]);
+  });
+});
+
+describe("move-only-check：opus 第四轮 1、2、3 + 建议", () => {
+  const O = "/r/a/o.ts";
+  const N = "/r/a/n/x.ts";
+  const N2 = "/r/a/n/y.ts";
+  const 名 = [O, N];
+
+  // 1 新增 import 绑定
+  it("新文件 import { fmtV2 as fmt } from 拆前就有的模块：报新增绑定", () => {
+    const 前 = `import { fmt } from "./util";\nexport const v = fmt(1);`;
+    const r = 比对(前, [`export { v } from "./n/x";`, `import { fmtV2 as fmt } from "../util";\nexport const v = fmt(1);`], 名);
+    expect(r).toContain(`拆后新增 import 绑定（拆前没有）：/r/a/util#fmtV2>fmt，在 ${N}`);
+  });
+  it("新文件 import * as fmt（拆前是命名绑定）：报新增绑定", () => {
+    const 前 = `import { fmt } from "./util";\nexport const v = fmt(1);`;
+    const r = 比对(前, [`export { v } from "./n/x";`, `import * as fmt from "../util";\nexport const v = fmt.fmt(1);`], 名);
+    expect(r.some((d) => d.startsWith("拆后新增 import 绑定"))).toBe(true);
+  });
+  it("内部 import { b as a } from 新文件：报改名", () => {
+    const 前 = `const b = 1;\nexport const a = 2;\nexport const c = b + a;`;
+    const r = 比对(前, [`import { b as a } from "./n/y";\nexport const a2 = 1;\nexport { c } from "./n/x";`, `export const c = 1;`, `export const b = 1;`], [O, N, N2]);
+    expect(r.some((d) => d.startsWith("内部 import 改了名字"))).toBe(true);
+  });
+  it("内部 import 的名字不是挪过来的声明：报", () => {
+    const 前 = `export const a = 1;`;
+    const r = 比对(前, [`import { zzz } from "./n/x";\nexport { a } from "./n/x";`, `export const a = 1;\nexport const zzz = 2;`], 名);
+    expect(r.some((d) => d.startsWith("内部 import 的 zzz 不是挪过来的声明"))).toBe(true);
+  });
+  it("正常拆分：原文件 import 新文件里挪走的声明、同名：不误报", () => {
+    const 前 = `const b = 1;\nexport const c = b + 1;`;
+    expect(比对(前, [`import { b } from "./n/x";\nexport const c = b + 1;`, `export const b = 1;`], 名)).toEqual([]);
+  });
+
+  // 2 外部转出三元组
+  it("export { foo } from ./a 改成 ./b：报", () => {
+    const r = 比对(`export { foo } from "./a";`, [`export { foo } from "./a2";`, ``], 名);
+    expect(r.some((d) => d.startsWith("外部转出"))).toBe(true);
+  });
+  it("export { bar as foo } from ./a（原来是 foo）：报", () => {
+    const r = 比对(`export { foo } from "./a";`, [`export { bar as foo } from "./a";`, ``], 名);
+    expect(r).toContain("外部转出多了或变了（源名|模块|对外名）：bar|/r/a/a|foo");
+    expect(r).toContain("外部转出少了或变了（源名|模块|对外名）：foo|/r/a/a|foo");
+  });
+  it("外部转出挪到新文件、原文件顺内部链转出：不误报", () => {
+    expect(比对(`export { foo } from "./a";`, [`export { foo } from "./n/x";`, `export { foo } from "../a";`], 名)).toEqual([]);
+  });
+  it("外部转出挪到新文件、原文件顺内部链改了对外名：报", () => {
+    const r = 比对(`export { foo } from "./a";`, [`export { foo as bar } from "./n/x";`, `export { foo } from "../a";`], 名);
+    expect(r.some((d) => d.startsWith("外部转出"))).toBe(true);
+  });
+  it("export * from 经内部链转出：不误报；丢了：报", () => {
+    expect(比对(`export * from "./a";`, [`export * from "./n/x";`, `export * from "../a";`], 名)).toEqual([]);
+    expect(比对(`export * from "./a";`, [`export * from "./n/x";`, ``], 名).some((d) => d.startsWith("外部转出少了"))).toBe(true);
+  });
+
+  // 3 export * as ns
+  it("export * as ns from ./a：改名字报；改引号不误报", () => {
+    expect(比对(`export * as ns from "./a";`, [`export * as other from "./a";`, ``], 名).length).toBeGreaterThan(0);
+    expect(比对(`export * as ns from "./a";`, [`export * as ns from './a';`, ``], 名)).toEqual([]);
+  });
+  it("export * as ns from ./a 改成 ./b：报", () => {
+    expect(比对(`export * as ns from "./a";`, [`export * as ns from "./b";`, ``], 名).length).toBeGreaterThan(0);
+  });
+  it("export * from 改引号不误报", () => {
+    expect(比对(`export * from "./a";`, [`export * from './a';`, ``], 名)).toEqual([]);
+  });
+
+  // 建议
+  it("--allow：基线已有的 scripts/ 文件不豁免，scripts/ci/、tests/、基线没有的豁免", () => {
+    const 有 = (p: string) => p === "scripts/write-prod.py" || p === "scripts/ci/x.mjs";
+    expect(豁免未生效(["scripts/write-prod.py", "scripts/ci/x.mjs", "scripts/new.py", "tests/a.ts"], 有)).toEqual(["scripts/write-prod.py"]);
+  });
+  it("--new 基线已存在：报；不存在：不报", () => {
+    expect(新文件基线已存在(["a/x.ts", "a/y.ts"], (f: string) => f === "a/x.ts")).toEqual(["--new 的文件基线里已存在（不算新文件）：a/x.ts"]);
+    expect(新文件基线已存在(["a/y.ts"], () => false)).toEqual([]);
+  });
+  it("不同目录且含 __dirname / require(\"./：打提示不算差异；同目录或没有：不提示", () => {
+    const 前 = `export const p = 1;`;
+    const a = 比对带提示(前, [`export { p } from "./n/x";`, `export const p = __dirname;`], 名);
+    expect(a.差异).toEqual([]);
+    expect(a.提示.some((t) => t.includes("相对路径"))).toBe(true);
+    expect(比对带提示(前, [`export { p } from "./n/x";`, `export const p = 1;`], 名).提示).toEqual([]);
+    expect(比对带提示(前, [`export { p } from "./x";`, `export const p = __dirname;`], [O, "/r/a/x.ts"]).提示).toEqual([]);
+  });
+  it("export default async () => 算异步导出：新文件缺指令报，带指令不误报", () => {
+    const 前 = `"use server";\nexport default async () => 1;`;
+    expect(比对(前, [`"use server";\nexport { default } from "./n/x";`, `export default async () => 1;`], 名)).toContain(`缺指令 "use server"：${N}`);
+    expect(比对(前, [`"use server";\nexport { default } from "./n/x";`, `"use server";\nexport default async () => 1;`], 名)).toEqual([]);
+  });
+  it("--allow 无参 / --new 无参：退出码 2 + 用法，不崩", async () => {
+    const { spawnSync } = await import("node:child_process");
+    for (const args of [["--orig", "a.ts", "--new", "b.ts", "--allow"], ["--orig", "a.ts", "--new"], ["--allow", "--orig", "a.ts", "--new", "b.ts"]]) {
+      const r = spawnSync("node", ["scripts/ci/move-only-check.mjs", ...args], { encoding: "utf8" });
+      expect(r.status).toBe(2);
+      expect(r.stderr).toContain("用法");
+    }
   });
 });
