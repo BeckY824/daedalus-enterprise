@@ -1,0 +1,172 @@
+"use client";
+/**
+ * 设置 →「场景包」（P2-3.3 阶段一；预览稿 E-806 正式预览，Even 12-04 认「按这版往下做」）：
+ *   上：三个场景包（轻量 / 协同 / 强管控），点一个先出预览（将开 / 将关 / 要注意），确认后才写；
+ *   下：开关全览——开关总览那 23 项 + 功能模块，只读，每行带当前值和来源（默认 / 场景包 / 手动改过 / 授权未含）。
+ * 只摆给系统管理员（SettingsBody 判 能力("scene-pack") + 能进设置；动作里服务端再判一次）。
+ * 逐项改仍在「开关总览」，这里不改单项。空值写「—」，每行一行省略号。
+ */
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { Input, Modal } from "antd";
+import { 包名们, type 包名, type 场景包预览 } from "@/lib/scene-packs";
+import type { 全览行 } from "@/lib/switch-overview";
+import { 预览场景包, 应用场景包 } from "./scene-pack-actions";
+import { 读开关全览 } from "./switch-overview-actions";
+import { useSettingsNote } from "./InlineNote";
+import "./scene-pack.css";
+
+const 一句话: Record<包名, string> = {
+  轻量: "只留基础。项目由负责人自己推。",
+  协同: "按组织看，线索不设配额。项目由负责人自己推。",
+  强管控: "按配额分，上级才能推，超时和客户都回收。",
+};
+const 不属于三档 = "需求状态补全期、飞书推送、飞书通讯录同步、录音点评（语音转文字）、待认领提醒不在三档里，不动。";
+
+const 话 = (v: boolean | string) => (typeof v === "boolean" ? (v ? "开" : "关") : v);
+const 调 = (来源: 全览行["来源"]) => (来源 === "场景包" ? "pack" : 来源 === "手动" ? "hand" : 来源 === "默认" || 来源 === "恒开" ? "ok" : "none");
+
+export default function ScenePackTab() {
+  const [就地, 提示条] = useSettingsNote();
+  const [行们, set行们] = useState<全览行[] | null>(null);
+  const [当前, set当前] = useState<string | null>(null);
+  const [错, set错] = useState<string | null>(null);
+  const [搜, set搜] = useState("");
+  const [预, set预] = useState<{ 包: 包名; 预览: 场景包预览 } | null>(null);
+  const [确认包名, set确认包名] = useState("");
+  const [忙, set忙] = useState(false);
+  const [框错, set框错] = useState<string | null>(null);
+
+  const 取 = useCallback(async () => {
+    const r = await 读开关全览().catch(() => null);
+    if (!r || !r.ok) return void set错((r && !r.ok && r.error) || "读不到开关，请刷新再试");
+    set错(null);
+    set行们(r.行们);
+    set当前(r.最近包?.包 ?? null);
+  }, []);
+  useEffect(() => {
+    let 还在 = true;
+    读开关全览().then((r) => {
+      if (!还在) return;
+      if (!r.ok) return void set错(r.error);
+      set错(null);
+      set行们(r.行们);
+      set当前(r.最近包?.包 ?? null);
+    }).catch(() => 还在 && set错("读不到开关，请刷新再试"));
+    return () => { 还在 = false; };
+  }, []);
+
+  const 点包 = async (包: 包名) => {
+    if (忙) return;
+    set忙(true);
+    const r = await 预览场景包(包).catch(() => null);
+    set忙(false);
+    if (!r || !r.ok) return 就地.error((r && !r.ok && r.error) || "读不到预览，请稍后再试");
+    set确认包名("");
+    set框错(null);
+    set预({ 包, 预览: r.预览 });
+  };
+  const 确认 = async () => {
+    if (!预 || 忙) return;
+    set忙(true);
+    set框错(null);
+    const r = await 应用场景包(预.包, 预.预览.指纹, 确认包名 || undefined).catch(() => null);
+    set忙(false);
+    if (!r) return void set框错("没成功，请稍后再试");
+    if (!r.ok) {
+      set框错(r.error ?? "没成功");
+      if (r.成功.length) void 取();
+      return;
+    }
+    set预(null);
+    就地.success(r.提示 ?? `已换成「${预.包}」，改了 ${r.成功.length} 项。可以到「开关总览」逐项再改。`);
+    void 取();
+  };
+
+  const 组们 = useMemo(() => {
+    const q = 搜.trim();
+    const 可见 = (行们 ?? []).filter((x) => !q || x.名.includes(q));
+    const 序: string[] = [];
+    for (const x of 可见) if (!序.includes(x.组)) 序.push(x.组);
+    return 序.map((g) => ({ g, 行们: 可见.filter((x) => x.组 === g) }));
+  }, [行们, 搜]);
+
+  const 要二次 = !!预?.预览.需二次确认;
+  const 条们 = (标: string, 列: { 名: string; 从: boolean | string; 到: boolean | string; 话: string }[]) =>
+    列.length ? (
+      <div className="scp-dlg-sec">
+        <h4>{标} {列.length}</h4>
+        {列.map((x, i) => <p key={`${标}${i}`}>{x.名}：{话(x.从)} → {话(x.到)}。{x.话}</p>)}
+      </div>
+    ) : null;
+
+  return (
+    <div className="scp" data-set-find="场景包">
+      <div className="scp-h">
+        <h2>场景包</h2>
+        <span className="scp-now" title={当前 ? `最近一次套用的是「${当前}」` : "还没套用过场景包"}>现在：{当前 ? `最近套用「${当前}」` : "—"}</span>
+      </div>
+      <p className="scp-lead">一次拨一组开关。拨完仍可在「开关总览」逐项改。</p>
+      {错 && <p className="scp-lead" role="alert">{错}</p>}
+      <div className="scp-cards">
+        {包名们.map((n) => (
+          <button key={n} type="button" className="scp-card" disabled={忙 || !行们} onClick={() => void 点包(n)}>
+            <b className="scp-ell">{n}{当前 === n ? "（最近套用）" : ""}</b>
+            <p className="scp-ell" title={一句话[n]}>{一句话[n]}</p>
+          </button>
+        ))}
+      </div>
+
+      <Input className="scp-search" allowClear placeholder="搜开关" aria-label="搜开关" value={搜} onChange={(e) => set搜(e.target.value)} />
+      {!行们 && !错 && <p className="scp-lead">读取中…</p>}
+      {行们 && !组们.length && <p className="scp-lead">没有对得上的开关</p>}
+      {组们.map((g) => (
+        <section key={g.g} className="scp-sec">
+          <h3>{g.g} · {g.行们.filter((x) => x.值 === true).length}/{g.行们.filter((x) => typeof x.值 === "boolean").length} 开</h3>
+          {g.行们.map((x) => (
+            <div key={x.键} className="scp-row">
+              <span className="scp-ell" title={x.名}>{x.名}</span>
+              <span className={`scp-val scp-ell${x.值话 ? "" : " is-empty"}`} title={x.值话 || "—"}>{x.值话 || "—"}</span>
+              <span className="scp-pill scp-ell" data-tone={调(x.来源)} title={x.来源话}>{x.来源 === "场景包" ? "来自场景包" : x.来源}</span>
+            </div>
+          ))}
+        </section>
+      ))}
+      <p className="scp-lead">{不属于三档}</p>
+      {提示条}
+
+      <Modal
+        open={!!预}
+        title={预 ? `换成「${预.包}」？` : ""}
+        okText={预 ? `确认换成「${预.包}」` : "确认"}
+        cancelText="取消"
+        confirmLoading={忙}
+        okButtonProps={{ disabled: 要二次 && 确认包名 !== 预?.包 }}
+        onOk={() => void 确认()}
+        onCancel={() => !忙 && set预(null)}
+        destroyOnHidden
+      >
+        {预 && (
+          <div>
+            {预.预览.要注意.length > 0 && (
+              <div className="scp-dlg-sec">
+                <h4>要注意 {预.预览.要注意.length}</h4>
+                {预.预览.要注意.map((t, i) => <p key={i} className="scp-dlg-note">{t}</p>)}
+              </div>
+            )}
+            {条们("将开", 预.预览.打开)}
+            {条们("将关", 预.预览.关掉)}
+            {!预.预览.打开.length && !预.预览.关掉.length && <p className="scp-lead">开关已经和这一档一样。</p>}
+            <p className="scp-lead">另外 {预.预览.不动.已一致} 项已经一样，不动。{不属于三档}</p>
+            {要二次 && (
+              <div className="scp-dlg-sec">
+                <h4>这个包会改动影响较大的项，请输入包名「{预.包}」再确认</h4>
+                <Input value={确认包名} onChange={(e) => set确认包名(e.target.value)} placeholder={预.包} aria-label="输入包名确认" />
+              </div>
+            )}
+            {框错 && <p className="scp-dlg-note" role="alert">{框错}</p>}
+          </div>
+        )}
+      </Modal>
+    </div>
+  );
+}

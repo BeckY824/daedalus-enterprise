@@ -27,7 +27,7 @@ export const 包开关值: Readonly<Record<开关键, Readonly<Record<包名, �
   scan_detect: 值(false, true, true),
   reply_overdue: 值(false, true, true),
   repeat_sleep_assign: 值(false, false, true), // ★
-  lead_giveup: 值(false, true, false),
+  lead_giveup: 值(false, true, true), // E-827：强管控也开，同协同档（Even 12-04 认）
   market_review: 值(false, true, true),
   block_meaningless: 值(false, true, true),
   node_advance: 值(false, true, true), // 范围（新建 / 全部）不在开关里，阶段 3 应用时另定

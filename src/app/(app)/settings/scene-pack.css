@@ -1,0 +1,31 @@
+/* 场景包页（ScenePackTab.tsx，P2-3.3 阶段一）：方案 C 提示条规范——纯白柔影条、语义圆点胶囊、无饱和彩底、无彩色硬边 */
+.scp { display: grid; gap: var(--s3); min-width: 0; }
+.scp-h { display: flex; align-items: baseline; justify-content: space-between; gap: var(--s2) var(--s3); flex-wrap: wrap; }
+.scp-h h2 { margin: 0; font-size: var(--fs-title); font-weight: 600; }
+.scp-now { color: var(--text-muted); font-size: var(--fs-note); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.scp-lead { margin: 0; color: var(--text-muted); font-size: var(--fs-note); }
+.scp-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: var(--s3); min-width: 0; }
+.scp-card { display: grid; gap: 6px; min-width: 0; padding: 14px 16px; border: 0; border-radius: var(--r-card); background: var(--panel); box-shadow: 0 0 0 .5px rgba(0,0,0,.08), var(--shadow-card); color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.scp-card:hover:not(:disabled) { box-shadow: 0 0 0 .5px rgba(0,0,0,.12), 0 4px 14px rgba(0,0,0,.08); }
+.scp-card:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+.scp-card:disabled { cursor: not-allowed; opacity: .6; }
+.scp-card b { font-size: var(--fs-body, 14px); font-weight: 600; }
+.scp-ell { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.scp-card p { margin: 0; color: var(--text-muted); font-size: var(--fs-note); }
+.scp-sec { display: grid; gap: 4px; min-width: 0; padding: 12px 16px; border-radius: var(--r-card); background: var(--panel); box-shadow: 0 0 0 .5px rgba(0,0,0,.08), var(--shadow-card); }
+.scp-sec h3 { margin: 0 0 4px; font-size: var(--fs-note); font-weight: 600; color: var(--ink-soft); }
+.scp-row { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1.2fr) auto; align-items: center; gap: 8px; min-height: 32px; min-width: 0; }
+.scp-row + .scp-row { box-shadow: 0 -.5px 0 var(--line); }
+.scp-val { color: var(--ink-soft); font-size: var(--fs-note); }
+.scp-val.is-empty { color: var(--text-muted); }
+.scp-pill { display: inline-flex; align-items: center; gap: 5px; max-width: 100%; padding: 0 8px; border-radius: 999px; background: var(--hover); color: var(--ink-soft); font-size: var(--fs-min); line-height: 20px; white-space: nowrap; }
+.scp-pill::before { content: ""; flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--text-muted); }
+.scp-pill[data-tone="pack"]::before { background: var(--brand); }
+.scp-pill[data-tone="hand"]::before { background: var(--warning); }
+.scp-pill[data-tone="ok"]::before { background: var(--success); }
+.scp-search { max-width: 360px; }
+.scp-dlg-sec { display: grid; gap: 2px; margin: 0 0 10px; }
+.scp-dlg-sec h4 { margin: 0 0 2px; font-size: var(--fs-note); font-weight: 600; }
+.scp-dlg-sec p { margin: 0; color: var(--ink-soft); font-size: var(--fs-note); overflow-wrap: anywhere; }
+.scp-dlg-note { padding: 8px 12px; border-radius: var(--r-ctl); background: var(--panel); box-shadow: 0 0 0 .5px rgba(0,0,0,.08), 0 2px 8px rgba(0,0,0,.06); color: var(--ink-soft); font-size: var(--fs-note); overflow-wrap: anywhere; }
+@media (max-width: 767px) { .scp-row { grid-template-columns: minmax(0, 1fr) auto; } .scp-row .scp-val { grid-column: 1 / -1; } }

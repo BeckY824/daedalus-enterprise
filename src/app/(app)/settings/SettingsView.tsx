@@ -28,6 +28,7 @@ import ProjectSettingsTab, { type 项目设置 } from "./ProjectSettingsTab";
 import OrgTab, { type 组织架构 } from "./OrgTab";
 import RecycleTab, { type 客户回收设置 } from "./RecycleTab";
 import SwitchesTab from "./SwitchesTab";
+import ScenePackTab from "./ScenePackTab";
 import LeadAssignCard from "./LeadAssignCard";
 import type { 分配情况, 回收上限块, 回收暂停成员 } from "../leads/assign-actions";
 import { 我能做什么, type 设置身份 } from "@/lib/enterprise/settings-scope";
@@ -64,6 +65,7 @@ const 说明表: Record<string, string> = {
   perm: "按你的身份，能做和不能做的",
   rules: "影响全公司的规则，只能看",
   switches: "影响全公司的开关，一处看、一处改",
+  scene: "一次拨一组开关，下面看全部开关现在的值",
 };
 
 /**
@@ -93,6 +95,7 @@ const 搜词表: Record<string, string[]> = {
   perm: ["权限", "能做什么"],
   rules: ["公海", "回收天数", "持有上限", "进程时限", "字段权限", "市场部门", "组织架构", "开通"],
   // 开关总览（设置开关 N3）：老叫法、别名也搜得到
+  scene: ["场景包", "轻量", "协同", "强管控", "开关全览", "一键", "套用"],
   switches: ["开关", "进程推进", "节点推进", "三态", "客户回收", "进程时限", "超时回收", "录音", "飞书推送", "通讯录同步", "持有上限", "配额", "主动放弃", "豁免", "市场复核", "字段权限", "推进权限", "销售教练", "教练", "点评"],
 };
 
@@ -163,6 +166,7 @@ export default function SettingsView({
   企业版导入 = false,
   导入记录 = true,
   回收站 = false,
+  场景包 = false,
   导出记录 = null,
   合并台账 = null,
   只个人 = false,
@@ -207,6 +211,8 @@ export default function SettingsView({
   导入记录?: boolean;
   /** 企业版：系统管理员、回收站副手多一栏「回收站」（删了的客户 / 项目 / 联系人 / 沟通记录，30 天内能恢复） */
   回收站?: boolean;
+  /** 场景包页（P2-3.3）：能力("scene-pack") 开着 + 系统管理员；c2 现状模式下是 false，入口不出现 */
+  场景包?: boolean;
   /** 「导出记录」那一栏（11-03）：最近 200 次导出，只给系统管理员；null = 不摆 */
   导出记录?: AuditRow[] | null;
   /** 「合并台账」那一栏（12-02，客户 E-336 / E-337 / E-339）：项目合并一单一行，只给系统管理员；两个动作由 SettingsBody 传进来，null = 不摆 */
@@ -285,6 +291,7 @@ export default function SettingsView({
       数据它自己读（switch-actions.ts，服务端再判一次）。放在数组最后：搜「节点推进」这类词时项目模式那张卡排在前面，分组看 分组表
       「在 X 里看」= 切到那一栏、滚到那张卡亮一下（同搜索直达）
     */
+    ...(企业版 && isAdmin && !只读 && 场景包 ? [{ key: "scene", label: "场景包", children: <ScenePackTab /> }] : []),
     ...(企业版 && isAdmin && !只读 ? [{ key: "switches", label: "开关总览", children: (
       <SwitchesTab 去卡={(key, 找) => {
         待跳.current = { key, 词: 找, 闪: true };
@@ -313,7 +320,7 @@ export default function SettingsView({
       ]
     : [
         ["我自己", ["profile", "password", "keymap", "appearance", "perm"]],
-        ["团队与权限", ["switches", "members", "org"]],
+        ["团队与权限", ["scene", "switches", "members", "org"]],
         ["线索和公海", ["recycle", "project"]],
         ["业务与 AI", ["business", "ai"]],
         ["数据", ["imports", "enterprise", "exports", "merges", "trash", "audit"]],
