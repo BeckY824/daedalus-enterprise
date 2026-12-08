@@ -3009,6 +3009,8 @@ button.ais-hd-b { cursor: pointer; }
 :root:root .chan-list .ant-table-thead > tr > th.ant-table-column-has-sorters:has(+ .ant-table-cell-fix-end):not(.ant-table-selection-column):not(.x) { padding-inline-end: 24px; } /* 紧挨钉住的操作列那一列：字右沿离操作列 ≥ 24（渐隐宽），箭头在字和渐隐之间 */
 :root:root .chan-list .ant-table-thead > tr > th.ant-table-column-has-sorters .ant-table-column-sorter { position: absolute; inset-inline-end: 0; top: 50%; transform: translateY(-50%); margin: 0; }
 :root:root .chan-list .ant-table-tbody .chan-num-lost .chan-lost-note { max-width: 100%; }
+/* 表头字的盒由内容撑开（12-08 mini 1024 宽「投入产出比」盒比字窄 1px 多）：标题不再被 flex 压到比字窄，字体宽度不同也不裁、不伸出 */
+:root:root .chan-list .ant-table-thead > tr > th.ant-table-column-has-sorters .ant-table-column-title { flex: 0 0 auto; min-width: max-content; }
 .chan-name { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; }
 .chan-tags { display: inline-flex; gap: 4px; flex-wrap: nowrap; }
 .chan-tags .ant-tag { margin: 0; }
