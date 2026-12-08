@@ -14,6 +14,11 @@ import { 改项目画像 } from "@/lib/project/profile";
 
 const mocks = vi.hoisted(() => ({ 回: null as unknown, 当前人: { id: "", role: "SALES" } as { id: string; role: string }, 推到: [] as string[], 推进调用: 0 }));
 const 开关 = new Map<string, boolean>();
+const 视图 = vi.hoisted(() => ({ 中: false }));
+vi.mock("@/lib/enterprise/view-as", async () => {
+  const 真 = await vi.importActual<typeof import("@/lib/enterprise/view-as")>("@/lib/enterprise/view-as");
+  return { ...真, 视图中跳过: async () => 视图.中 };
+});
 vi.mock("@/lib/capability-store", async () => {
   const 真 = await vi.importActual<typeof import("@/lib/capability-store")>("@/lib/capability-store");
   return { ...真, 读能力开关: (k: string) => 开关.get(k) };
@@ -51,6 +56,8 @@ beforeEach(async () => {
   vi.stubEnv("CRM_ENTERPRISE", "1");
   await resetDb();
   开关.clear();
+  视图.中 = false;
+  开关.set("home-paste-direct-write", true); // 第二步服务端自己再判：第一步直写开关开着才补
   mocks.推到 = []; mocks.推进调用 = 0;
   乙 = await 人("pa-yi"); 丙 = await 人("pa-bing");
   await prisma.entMember.createMany({ data: [{ userId: 乙.id, bizRole: "sales" }, { userId: 丙.id, bizRole: "sales" }] });
@@ -163,6 +170,38 @@ describe("apply.ts 只在直写写成后才接上", () => {
     const s = fs.readFileSync(path.join(process.cwd(), "src/lib/agent/paste-autofill.ts"), "utf8");
     expect(s).toContain("读能力开关(自动填入键) !== false");
     expect(s).toContain("读能力开关(自动推进键) !== false");
-    expect(s).not.toContain("新功能开着(");
+    // 两个自己的开关不经授权层；第一步直写开关另判（新功能开着，下面「服务端自己再判」）
+    expect(s).not.toContain("新功能开着(自动");
+  });
+  it("带自动填入出错不让已写成的跟进显示失败（apply.ts 兜住）", () => {
+    expect(源).toContain("带自动填入(r, me, r.撤销.id).catch(() => r as ApplyResult)");
+  });
+});
+
+describe("服务端自己再判，不信客户端的「来源」标记", () => {
+  it("第一步直写开关没开 / 显式关：不补画像、不写、不推进（手塞 来源 也一样）", async () => {
+    for (const v of [undefined, false]) {
+      开关.delete("home-paste-direct-write");
+      if (v === false) 开关.set("home-paste-direct-write", false);
+      expect(await 粘贴直写后续(乙, { 跟进id: 沟通id, 业务: B })).toEqual({});
+      expect(await 读()).toEqual({ budgetLevel: null, priceSense: null });
+      expect(mocks.推进调用).toBe(0);
+    }
+  });
+  it("写入前确认开着：不补（这次本该是人点确认）；显式 false / 没设照补", async () => {
+    开关.set("home-paste-confirm-first", true);
+    expect(await 粘贴直写后续(乙, { 跟进id: 沟通id, 业务: B })).toEqual({});
+    expect(await 读()).toEqual({ budgetLevel: null, priceSense: null });
+    开关.set("home-paste-confirm-first", false);
+    expect((await 粘贴直写后续(乙, { 跟进id: 沟通id, 业务: B })).画像项?.length).toBe(2);
+  });
+  it("切换视图中：不补", async () => {
+    视图.中 = true;
+    expect(await 粘贴直写后续(乙, { 跟进id: 沟通id, 业务: B })).toEqual({});
+    expect(await 读()).toEqual({ budgetLevel: null, priceSense: null });
+  });
+  it("取不到项目画像 / 业务配置出错也不抛（吞掉当没补）", async () => {
+    mocks.回 = new Error("boom") as unknown;
+    await expect(粘贴直写后续(乙, { 跟进id: 沟通id, 业务: B })).resolves.toBeTypeOf("object");
   });
 });

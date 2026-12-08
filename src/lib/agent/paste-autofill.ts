@@ -18,6 +18,9 @@
  */
 import { prisma } from "../prisma";
 import { 读能力开关 } from "../capability-store";
+import { 新功能开着 } from "../capability";
+import { 视图中跳过 } from "../enterprise/view-as";
+import { 直写功能键, 写前确认键 } from "./direct-write";
 import { 取画像建议 } from "../project/profile-suggest";
 import { 做项目卡, type 项目卡落库, type 项目卡撤销 } from "./apply-project";
 import type { BusinessConfig } from "../business-config";
@@ -46,6 +49,13 @@ export type 后续结果 = {
 
 export async function 粘贴直写后续(我: 我, 入: { 跟进id: string; 业务: BusinessConfig }): Promise<后续结果> {
   try {
+    /*
+      不信客户端带来的「来源」标记（它只是浏览器传的参数）：服务端自己再判三道，任一不满足就当没这回事——
+      第一步直写开关没开；写前确认开着（这次本该是人点的确认）；切换视图中（只读预览，同 认客户）。
+    */
+    if (!新功能开着(直写功能键)) return {};
+    if (读能力开关(写前确认键) === true) return {};
+    if (await 视图中跳过()) return {};
     if (!自动填入开着()) return {};
     const 沟通 = await prisma.followUp.findFirst({ where: { id: 入.跟进id }, select: { id: true, projectNode: { select: { projectId: true } } } });
     const 项目id = 沟通?.projectNode?.projectId;
