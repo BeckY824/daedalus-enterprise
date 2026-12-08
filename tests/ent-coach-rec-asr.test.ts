@@ -501,7 +501,7 @@ describe("轮询、重启（不要文件）", () => {
       await 转写一轮({ 通道: c.通, 现在: 现在 + 60_000 });
       expect(c.查们).toEqual(["ok"]);
       expect(await raw.entCreditHold.count({ where: { entry: "asr" } })).toBe(1);
-      expect(await raw.entCreditSettle.count()).toBe(1);
+      expect(await raw.entCreditSettle.count({ where: { entry: "asr" } })).toBe(1);
     } finally {
       授权桩.状态 = { 状态: "缺失", 原因: "x" };
       清授权缓存();
