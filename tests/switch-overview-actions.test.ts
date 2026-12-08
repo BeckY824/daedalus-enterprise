@@ -94,6 +94,66 @@ describe("全览", () => {
     expect(r.行们.find((x) => x.键 === "hold_cap")?.值话).toMatch(/^开 · 每人 \d+ 个$/);
   });
 
+  const 套 = async (包: "轻量" | "协同" | "强管控") => {
+    const p = (await 预览场景包(包)) as { ok: true; 预览: { 指纹: string } };
+    return 应用场景包(包, p.预览.指纹, 包);
+  };
+
+  it("先套协同再套强管控：两档都开的 org_scope 仍是「场景包」（审后必改 1）", async () => {
+    还原.push(授权(true));
+    expect((await 套("协同")).ok).toBe(true);
+    expect((await 套("强管控")).ok).toBe(true);
+    const r = await 全();
+    expect(r.行们.find((x) => x.键 === "org_scope")).toMatchObject({ 来源: "场景包" });
+    expect(r.行们.find((x) => x.键 === "cap:ai-research")).toMatchObject({ 来源: "场景包", 值: false });
+  });
+
+  it("新库首次套强管控：组织规则类开关 hold_cap 是「场景包」（审后必改 2）", async () => {
+    还原.push(授权(true));
+    const 结果 = await 套("强管控");
+    expect(结果, JSON.stringify(结果)).toMatchObject({ ok: true });
+    const r = await 全();
+    expect(r.行们.find((x) => x.键 === "hold_cap")).toMatchObject({ 来源: "场景包" });
+    expect(r.行们.find((x) => x.键 === "tri_state")).toMatchObject({ 来源: "场景包" });
+  });
+
+  it("套用成功写当前包、换包写上一档；已偏离 = 当前值和包定义不同的项数", async () => {
+    还原.push(授权(true));
+    expect((await 全()).当前包).toBeNull();
+    expect((await 套("协同")).ok).toBe(true);
+    let r = await 全();
+    expect(r).toMatchObject({ 当前包: "协同", 上一档: null, 偏离: 0 });
+    expect((await 套("强管控")).ok).toBe(true);
+    r = await 全();
+    expect(r).toMatchObject({ 当前包: "强管控", 上一档: "协同", 偏离: 0 });
+    // 手动改一项：偏离 1
+    await prisma.setting.upsert({ where: { key: "enterprise.rule.lead_assign" }, update: { value: "false" }, create: { key: "enterprise.rule.lead_assign", value: "false" } });
+    invalidateSettingsCache();
+    expect((await 全()).偏离).toBeGreaterThanOrEqual(1);
+  });
+
+  it("节点推进范围随包写：协同 = 新建，强管控 = 全部，并留在总留痕里", async () => {
+    还原.push(授权(true));
+    expect((await 套("协同")).ok).toBe(true);
+    const { 读组织规则 } = await import("@/lib/project/org-rules-store");
+    expect((await 读组织规则()).节点推进.范围).toBe("新建");
+    expect((await 套("强管控")).ok).toBe(true);
+    expect((await 读组织规则()).节点推进.范围).toBe("全部");
+    const 总 = await prisma.auditLog.findMany({ where: { entityId: "scenePack" }, orderBy: { at: "asc" } });
+    expect(总[0].detail).toContain("node_range");
+  });
+
+  it("库里已有客户：轻量不提供（全览置灰 + 预览 / 套用都拒）；空库可用", async () => {
+    还原.push(授权(true));
+    expect((await 全()).轻量).toEqual({ 可用: true });
+    await prisma.customer.create({ data: { name: "在用客户", phone: "13800000001", salesOwnerId: 销售 } });
+    const r = await 全();
+    expect(r.轻量).toEqual({ 可用: false, 原因: "已有业务数据的服务器不提供轻量，避免关掉在用开关" });
+    expect(await 预览场景包("轻量")).toMatchObject({ ok: false, error: r.轻量.原因 });
+    expect(await 应用场景包("轻量", "x", "轻量")).toMatchObject({ ok: false, error: r.轻量.原因 });
+    expect((await 预览场景包("协同")).ok).toBe(true);
+  });
+
   it("强管控包里「销售主动放弃线索」是开（E-827 第 1 条）", () => {
     expect(包开关值.lead_giveup.强管控).toBe(true);
     expect(包开关值.lead_giveup.协同).toBe(true);

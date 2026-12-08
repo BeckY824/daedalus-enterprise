@@ -28,4 +28,8 @@
 .scp-dlg-sec h4 { margin: 0 0 2px; font-size: var(--fs-note); font-weight: 600; }
 .scp-dlg-sec p { margin: 0; color: var(--ink-soft); font-size: var(--fs-note); overflow-wrap: anywhere; }
 .scp-dlg-note { padding: 8px 12px; border-radius: var(--r-ctl); background: var(--panel); box-shadow: 0 0 0 .5px rgba(0,0,0,.08), 0 2px 8px rgba(0,0,0,.06); color: var(--ink-soft); font-size: var(--fs-note); overflow-wrap: anywhere; }
-@media (max-width: 767px) { .scp-row { grid-template-columns: minmax(0, 1fr) auto; } .scp-row .scp-val { grid-column: 1 / -1; } }
+.scp-link { border: 0; padding: 0; background: none; color: var(--brand); font: inherit; cursor: pointer; text-decoration: underline; }
+.scp-link:disabled { color: var(--text-muted); cursor: not-allowed; }
+.scp-why { color: var(--text-muted); font-size: var(--fs-min); white-space: normal; }
+.scp-card p.scp-why { overflow-wrap: anywhere; }
+@media (max-width: 767px) { .scp-cards { grid-template-columns: minmax(0, 1fr); } .scp-now { white-space: normal; } .scp-search { max-width: none; } .scp-row { grid-template-columns: minmax(0, 1fr) auto; } .scp-row .scp-val { grid-column: 1 / -1; } }

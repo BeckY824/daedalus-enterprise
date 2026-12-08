@@ -23,12 +23,15 @@ const 一句话: Record<包名, string> = {
 const 不属于三档 = "需求状态补全期、飞书推送、飞书通讯录同步、录音点评（语音转文字）、待认领提醒不在三档里，不动。";
 
 const 话 = (v: boolean | string) => (typeof v === "boolean" ? (v ? "开" : "关") : v);
-const 调 = (来源: 全览行["来源"]) => (来源 === "场景包" ? "pack" : 来源 === "手动" ? "hand" : 来源 === "默认" || 来源 === "恒开" ? "ok" : "none");
+const 调 = (来源: 全览行["来源"]) => (来源 === "场景包" ? "pack" : 来源 === "手动" || 来源 === "开通或手动" ? "hand" : 来源 === "默认" || 来源 === "恒开" ? "ok" : "none");
 
-export default function ScenePackTab() {
+export default function ScenePackTab({ 去卡 }: { 去卡?: (tab: string, 找: string) => void } = {}) {
   const [就地, 提示条] = useSettingsNote();
   const [行们, set行们] = useState<全览行[] | null>(null);
-  const [当前, set当前] = useState<string | null>(null);
+  const [当前, set当前] = useState<包名 | null>(null);
+  const [上一档, set上一档] = useState<包名 | null>(null);
+  const [偏离, set偏离] = useState<number | null>(null);
+  const [轻量, set轻量] = useState<{ 可用: boolean; 原因?: string }>({ 可用: true });
   const [错, set错] = useState<string | null>(null);
   const [搜, set搜] = useState("");
   const [预, set预] = useState<{ 包: 包名; 预览: 场景包预览 } | null>(null);
@@ -36,24 +39,28 @@ export default function ScenePackTab() {
   const [忙, set忙] = useState(false);
   const [框错, set框错] = useState<string | null>(null);
 
+  const 装 = useCallback((r: Extract<Awaited<ReturnType<typeof 读开关全览>>, { ok: true }>) => {
+    set错(null);
+    set行们(r.行们);
+    set当前(r.当前包);
+    set上一档(r.上一档);
+    set偏离(r.偏离);
+    set轻量(r.轻量);
+  }, []);
   const 取 = useCallback(async () => {
     const r = await 读开关全览().catch(() => null);
     if (!r || !r.ok) return void set错((r && !r.ok && r.error) || "读不到开关，请刷新再试");
-    set错(null);
-    set行们(r.行们);
-    set当前(r.最近包?.包 ?? null);
-  }, []);
+    装(r);
+  }, [装]);
   useEffect(() => {
     let 还在 = true;
     读开关全览().then((r) => {
       if (!还在) return;
       if (!r.ok) return void set错(r.error);
-      set错(null);
-      set行们(r.行们);
-      set当前(r.最近包?.包 ?? null);
+      装(r);
     }).catch(() => 还在 && set错("读不到开关，请刷新再试"));
     return () => { 还在 = false; };
-  }, []);
+  }, [装]);
 
   const 点包 = async (包: 包名) => {
     if (忙) return;
@@ -73,8 +80,14 @@ export default function ScenePackTab() {
     set忙(false);
     if (!r) return void set框错("没成功，请稍后再试");
     if (!r.ok) {
+      // 写了一部分、或别人先改过（指纹已作废）：不带旧指纹留在框里，关框、报原因、刷新全览，让人重新点包看新预览
+      if (r.成功.length || r.error === "设置已被别人改过，请重新预览") {
+        set预(null);
+        就地.error(`${r.error ?? "没成功"}${r.成功.length ? "，已写成的不回滚；请重新点一次这个包看最新预览" : "，请重新点一次这个包"}`);
+        void 取();
+        return;
+      }
       set框错(r.error ?? "没成功");
-      if (r.成功.length) void 取();
       return;
     }
     set预(null);
@@ -103,15 +116,19 @@ export default function ScenePackTab() {
     <div className="scp" data-set-find="场景包">
       <div className="scp-h">
         <h2>场景包</h2>
-        <span className="scp-now" title={当前 ? `最近一次套用的是「${当前}」` : "还没套用过场景包"}>现在：{当前 ? `最近套用「${当前}」` : "—"}</span>
+        <span className="scp-now" title={当前 ? `当前是「${当前}」` : "还没套用过场景包"}>
+          现在：{当前 ? `「${当前}」${偏离 ? `，已偏离 ${偏离} 项` : ""}` : "—"}
+          {上一档 && <>　<button type="button" className="scp-link" disabled={忙 || !行们} onClick={() => void 点包(上一档)}>回到上一档「{上一档}」</button></>}
+        </span>
       </div>
       <p className="scp-lead">一次拨一组开关。拨完仍可在「开关总览」逐项改。</p>
       {错 && <p className="scp-lead" role="alert">{错}</p>}
       <div className="scp-cards">
         {包名们.map((n) => (
-          <button key={n} type="button" className="scp-card" disabled={忙 || !行们} onClick={() => void 点包(n)}>
-            <b className="scp-ell">{n}{当前 === n ? "（最近套用）" : ""}</b>
+          <button key={n} type="button" className="scp-card" disabled={忙 || !行们 || (n === "轻量" && !轻量.可用)} title={n === "轻量" && !轻量.可用 ? 轻量.原因 : undefined} onClick={() => void 点包(n)}>
+            <b className="scp-ell">{n}{当前 === n ? `（当前${偏离 ? `，已偏离 ${偏离} 项` : ""}）` : ""}</b>
             <p className="scp-ell" title={一句话[n]}>{一句话[n]}</p>
+            {n === "轻量" && !轻量.可用 && <p className="scp-why">{轻量.原因}</p>}
           </button>
         ))}
       </div>
@@ -150,7 +167,12 @@ export default function ScenePackTab() {
             {预.预览.要注意.length > 0 && (
               <div className="scp-dlg-sec">
                 <h4>要注意 {预.预览.要注意.length}</h4>
-                {预.预览.要注意.map((t, i) => <p key={i} className="scp-dlg-note">{t}</p>)}
+                {(预.预览.提示们 ?? 预.预览.要注意.map((话) => ({ 话 }))).map((t, i) => (
+                  <p key={i} className="scp-dlg-note">
+                    {t.话}
+                    {t.去 && 去卡 && <> <button type="button" className="scp-link" onClick={() => { const 去 = t.去!; set预(null); 去卡(去.tab, 去.找); }}>{t.去.名}</button></>}
+                  </p>
+                ))}
               </div>
             )}
             {条们("将开", 预.预览.打开)}

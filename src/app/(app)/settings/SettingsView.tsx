@@ -291,7 +291,13 @@ export default function SettingsView({
       数据它自己读（switch-actions.ts，服务端再判一次）。放在数组最后：搜「节点推进」这类词时项目模式那张卡排在前面，分组看 分组表
       「在 X 里看」= 切到那一栏、滚到那张卡亮一下（同搜索直达）
     */
-    ...(企业版 && isAdmin && !只读 && 场景包 ? [{ key: "scene", label: "场景包", children: <ScenePackTab /> }] : []),
+    ...(企业版 && isAdmin && !只读 && 场景包 ? [{ key: "scene", label: "场景包", children: (
+      <ScenePackTab 去卡={(key, 找) => {
+        待跳.current = { key, 词: 找, 闪: true };
+        window.history.replaceState(null, "", `${pathname}?tab=${key}`);
+        set跳次((n) => n + 1);
+      }} />
+    ) }] : []),
     ...(企业版 && isAdmin && !只读 ? [{ key: "switches", label: "开关总览", children: (
       <SwitchesTab 去卡={(key, 找) => {
         待跳.current = { key, 词: 找, 闪: true };

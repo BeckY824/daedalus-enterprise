@@ -31,7 +31,7 @@ describe("来源", () => {
     expect(行(全览(入({ 最近包: 包, 上次: { org_scope: { at: "1999-12-31T00:00:00.000Z" } } }, 值)), "org_scope")?.来源).toBe("手动");
     expect(行(全览(入({ 最近包: 包, 上次: { field_perm: { at: "2000-01-01T00:00:30.000Z" } } }, { field_perm: true })), "field_perm")?.来源).toBe("手动");
     expect(行(全览(入({ 最近包: 包 })), "cap:ai-assistant")?.来源).toBe("场景包");
-    expect(行(全览(入({ 最近包: { ...包, 改了: [] } })), "cap:ai-assistant")?.来源).toBe("手动");
+    expect(行(全览(入({ 最近包: { ...包, 改了: [] } })), "cap:ai-assistant")?.来源).toBe("开通或手动");
   });
 });
 
@@ -41,7 +41,7 @@ describe("功能模块", () => {
     expect(行(r, "cap:scene-pack")).toBeUndefined();
     expect(行(r, "cap:audit-log")).toMatchObject({ 来源: "恒开", 值: true });
     expect(行(r, "cap:prebrief")).toMatchObject({ 来源: "授权未含", 值: false });
-    expect(行(r, "cap:ai-assistant")).toMatchObject({ 来源: "手动", 值: false, 值话: "关" });
+    expect(行(r, "cap:ai-assistant")).toMatchObject({ 来源: "开通或手动", 值: false, 值话: "关" });
     expect(行(r, "cap:project")).toMatchObject({ 来源: "默认", 值: true });
   });
 });
@@ -57,5 +57,33 @@ describe("值话：数都从传入的规则读", () => {
     expect(值话of("record_only_recall", true, 参)).toBe("开 · 不起作用");
     expect(值话of("push_perm", "仅上级推", 参)).toBe("仅上级推");
     expect(值话of("org_scope", false, 参)).toBe("关");
+  });
+});
+
+describe("来源：往次套用（审后必改 1、2）", () => {
+  const 基 = 0;
+  const 时 = (分: number) => new Date(基 + 分 * 60_000).toISOString();
+  const 协 = { 包: "协同" as const, at: 时(10), 改了: ["market_review", "cap:ai-assistant"] };
+  const 强 = { 包: "强管控" as const, at: 时(2000), 改了: ["hold_cap"] };
+  it("先套协同再套强管控：两档都开的项（只在协同里改了）仍是场景包「协同」，不被标手动", () => {
+    const r = 全览(入({ 最近包: 强, 往次包: [协], 上次: { market_review: { at: 时(9) } } }, { market_review: true }));
+    expect(行(r, "market_review")).toMatchObject({ 来源: "场景包" });
+    expect(行(r, "market_review")?.来源话).toContain("协同");
+  });
+  it("套用之后又手动改过（不在任何一次套用的时间窗里）：手动", () => {
+    const r = 全览(入({ 最近包: 强, 往次包: [协], 上次: { market_review: { at: 时(5000) } } }, { market_review: true }));
+    expect(行(r, "market_review")?.来源).toBe("手动");
+  });
+  it("功能模块：单项留痕摘要带应用场景包 X = 场景包 X；否则 = 开通或手动", () => {
+    expect(行(全览(入({ 能力来源: { "ai-assistant": "强管控" } })), "cap:ai-assistant")).toMatchObject({ 来源: "场景包" });
+    expect(行(全览(入({ 能力来源: { "ai-assistant": "手动" }, 最近包: { ...协, at: 时(10) } })), "cap:ai-assistant")?.来源).toBe("开通或手动");
+  });
+  it("组织规则类开关日志比不出：键在某次套用的改了里 = 场景包；默认值且不在任何包里 = 默认", () => {
+    const r = 全览(入({ 最近包: 强, 上次: { hold_cap: { 比不出: true }, first_two: { 比不出: true } } }, { hold_cap: true }));
+    expect(行(r, "hold_cap")?.来源).toBe("场景包");
+    expect(行(r, "first_two")).toMatchObject({ 来源: "默认", 来源话: "默认（日志比不出）" });
+  });
+  it("来源说明注明近 400 条日志内", () => {
+    expect(行(全览(入({ 上次: { org_scope: { at: 时(1) } } }, { org_scope: true })), "org_scope")?.来源话).toContain("近 400 条日志");
   });
 });
