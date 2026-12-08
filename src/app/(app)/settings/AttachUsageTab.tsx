@@ -40,7 +40,7 @@ export default function AttachUsageTab({ 查 }: { 查: typeof 查附件占比 })
   const 人列 = [{ title: "部门", dataIndex: "部门", key: "部门", width: 140, ellipsis: true, render: (v: string) => 一行(v) }, ...列("人")];
   return (
     <div>
-      <p>附件合计 {数据.总件数} 件，{体积(数据.总字节)}。</p>
+      <p>附件合计 {数据.总件数} 件，{体积(数据.总字节)}。统计含已删记录上的附件。</p>
       <h4>按部门</h4>
       <Table size="small" rowKey="key" pagination={false} columns={列("部门")} dataSource={数据.按部门} />
       <h4>按文件类型</h4>

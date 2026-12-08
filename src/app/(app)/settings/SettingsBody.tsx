@@ -11,7 +11,7 @@ import { 成员表项目数条件 } from "@/lib/project/pending-claim";
 import { 读组织规则 } from "@/lib/project/org-rules-store";
 import { 读卡点默认, 读卡点角色开关, 原因字典, 卡点权限 } from "@/lib/project/blocker";
 import { 企业版 } from "@/lib/enterprise/switch";
-import { 能力, 新功能开着 } from "@/lib/capability";
+import { 能力 } from "@/lib/capability";
 import { 飞书登录凭据 } from "@/lib/enterprise/feishu-login";
 import { 能管回收站 } from "@/lib/enterprise/soft-delete";
 import { 能导入导出 } from "@/lib/enterprise/import-perm";
@@ -22,7 +22,7 @@ import { 日志范围of } from "@/lib/enterprise/log-scope";
 import { 读操作日志, 读必填拦截记录 } from "@/lib/enterprise/log-read";
 import { 查合并台账, 导出合并台账Action } from "./merge-ledger-actions";
 import { 查附件占比 } from "./attach-usage-actions";
-import { 附件占比键 } from "@/lib/enterprise/attach-usage";
+import { 能看附件占比 } from "@/lib/enterprise/attach-usage";
 import { 全部企业字典, 读分配谁能用 } from "@/lib/enterprise/dict";
 import { aiUsageThisMonth } from "@/lib/ai-usage";
 import { multiTenant } from "@/lib/tenant/context";
@@ -349,7 +349,7 @@ export default async function SettingsBody() {
       /* 合并台账（12-02）：只给系统管理员（是总管理 = 是系统管理员），动作里再判一遍；勾了「不管设置」的跟着「可进」走 */
       合并台账={企业版() && 可进 && 是总管理(me, 权限org) ? { 查: 查合并台账, 导出: 导出合并台账Action } : null}
       /* 附件占比（二阶段 5.2）：开关显式开 + 系统管理员；动作里再判一遍 */
-      附件占比={企业版() && 可进 && 新功能开着(附件占比键) && 是总管理(me, 权限org) ? { 查: 查附件占比 } : null}
+      附件占比={企业版() && 可进 && (await 能看附件占比(me, 权限org)) ? { 查: 查附件占比 } : null}
       users={(只个人 ? [] : users).map((u) => ({
         id: u.id,
         name: u.name,

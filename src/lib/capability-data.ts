@@ -34,7 +34,6 @@ export const 能力表 = {
   跟进权限: "follow-perm", // enterprise/follow-perm.ts
   释放上限: "release-cap", // enterprise/release-cap.ts
   场景包: "scene-pack", // 设置 → 开关全览的场景包入口（P2-L3i；新增，现状模式关）
-  附件占比: "attach-usage", // 设置 → 附件占比（二阶段 5.2；只读统计页，系统管理员可见；新增，现状模式关；用 新功能开着，显式 true 才开；不入场景包）
 } as const;
 
 export type 能力名 = keyof typeof 能力表;

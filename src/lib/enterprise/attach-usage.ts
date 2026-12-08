@@ -6,13 +6,14 @@
  */
 import type { PrismaClient } from "@/generated/prisma";
 import { 新功能开着 } from "@/lib/capability";
-import { 能力表 } from "@/lib/capability-data";
+import { 分段查 } from "@/lib/sql-chunk";
 import { 企业版 } from "./switch";
 import { 权限组织 } from "./org";
 import { 是系统管理员 } from "./permissions";
 import type { 组织 } from "./org-core";
 
-export const 附件占比键 = 能力表.附件占比;
+/** 不进 能力表（进了现状模式会被当「新增」直接关死）；新功能开着 收任意字符串，不在表里的键照读开关 */
+export const 附件占比键 = "attach-usage";
 export const 只有系统管理员能看附件占比 = "只有系统管理员能看附件占比";
 export const 附件占比没开 = "附件占比没有开启";
 export const 文件类型们 = ["图片", "音频", "视频", "PDF", "文档", "其他"] as const;
@@ -74,8 +75,9 @@ export function 汇总附件占比(行们: readonly 原始行[], 人名: Readonl
   return { 总件数, 总字节, 按部门: [...部门.values()].sort(排), 按人: [...人.values()].sort(排), 按类型: [...类型.values()].sort(排) };
 }
 
-type 库 = Pick<PrismaClient, "attachment" | "user">;
+type 库 = Pick<PrismaClient, "$queryRawUnsafe" | "user">;
 
+/** 设置页入口（SettingsBody）和动作共用的一处条件 */
 export async function 能看附件占比(me: { id: string; role?: string | null }, org?: 组织 | null): Promise<boolean> {
   if (!企业版()) return false;
   if (!新功能开着(附件占比键)) return false;
@@ -87,10 +89,13 @@ export async function 读附件占比(db: 库, me: { id: string; role?: string |
   if (!新功能开着(附件占比键)) return { ok: false, error: 附件占比没开 };
   const org = await 权限组织();
   if (!是系统管理员(me, org)) return { ok: false, error: 只有系统管理员能看附件占比 };
-  const 组 = await db.attachment.groupBy({ by: ["userId", "mime"], _count: { _all: true }, _sum: { size: true } });
-  const 行们: 原始行[] = 组.map((g) => ({ userId: g.userId, mime: g.mime, 件数: g._count._all, 字节: g._sum.size ?? 0 }));
+  // 含已删记录上的附件（附件表按行统计，不看挂在哪）。SUM / COUNT 在 SQLite 是 64 位，Prisma 回 bigint，逐组转 Number，单组超 2^31 不溢出
+  const 组 = await db.$queryRawUnsafe<{ userId: string | null; mime: string; n: number | bigint; s: number | bigint | null }[]>(
+    'SELECT "userId" AS userId, "mime" AS mime, COUNT(*) AS n, SUM("size") AS s FROM "Attachment" GROUP BY "userId", "mime"',
+  );
+  const 行们: 原始行[] = 组.map((g) => ({ userId: g.userId, mime: g.mime, 件数: Number(g.n), 字节: Number(g.s ?? 0) }));
   const ids = [...new Set(行们.map((r) => r.userId).filter((x): x is string => !!x))];
-  const 人们 = ids.length ? await db.user.findMany({ where: { id: { in: ids } }, select: { id: true, name: true } }) : [];
+  const 人们 = ids.length ? await 分段查(ids, (段) => db.user.findMany({ where: { id: { in: 段 } }, select: { id: true, name: true } })) : [];
   const 人名 = new Map(人们.map((u) => [u.id, u.name]));
   const 人部门 = new Map<string, string>();
   if (org) for (const id of ids) {
