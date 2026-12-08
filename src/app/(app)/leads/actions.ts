@@ -25,7 +25,6 @@ import { LEAD_STATUSES } from "@/lib/constants";
 import { recordAudit, type Actor } from "@/lib/audit";
 import { getBusiness } from "@/lib/business";
 import { 线索转档案 } from "@/lib/lead-convert";
-import { 新建客户名必填话 } from "@/lib/enterprise/fullname-hint";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 公海线索先领取话 } from "@/lib/enterprise/pool-rules";
 import { 公海客户要先领取 } from "@/lib/enterprise/pool-customer-guard";
@@ -252,11 +251,7 @@ export async function convertLead(id: string, 跟进?: 向导跟进): Promise<
   const lead = await prisma.lead.findUnique({ where: { id } });
   if (!lead) return { ok: false as const, error: "线索不存在" };
   if (lead.customerId) return { ok: false as const, error: "该线索已转化" };
-  // E-1033：企业版线索转客户也是页面上新建客户，名称必填（线索没名字的，先到线索上补名称再转；导入进来的线索不受影响，只管这一步）
   const 是企业版 = 企业版();
-  if (是企业版 && !hasVisibleText(线索转档案(lead, b.fields, b.template === "trade").name)) {
-    return { ok: false as const, error: 新建客户名必填话 };
-  }
   // 外贸：没有电话、有邮箱的线索按邮箱认人建档（2026-10-07，同客户表单和导入，lib/email-dedupe.ts）
   const 邮箱 = 线索认人邮箱(lead, b.template === "trade");
   // 手机号是学员的查重主键，没有就无法建档

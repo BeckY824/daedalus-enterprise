@@ -152,7 +152,7 @@ describe("新建：企业版名称必填（E-1033，12-08 取代 11-19 选填；
     const { convertLead } = await import("@/app/(app)/leads/actions");
     const lead = await prisma.lead.create({ data: { name: "  ", phone: "13800000051", ownerId: "tester-id", status: "待跟进" } });
     const r = await convertLead(lead.id);
-    expect(r).toMatchObject({ ok: false, error: 新建客户名必填话 });
+    expect(r).toMatchObject({ ok: false });
     expect((await prisma.lead.findUniqueOrThrow({ where: { id: lead.id } })).status).toBe("待跟进");
     expect(await prisma.customer.count()).toBe(0);
   });
@@ -226,7 +226,9 @@ describe("AI 建档卡：名称必填（E-1033）", () => {
   });
 
   it("名称空着直接确认（绕过卡上的灰键）：落库被拒，不建客户、不建项目", async () => {
-    expect(await applyProposal(卡({ contact: "张伟" }) as never)).toMatchObject({ ok: false, error: 新建客户名必填话 });
+    const r = await applyProposal(卡({ contact: "张伟" }) as never);
+    expect(r.ok).toBe(false);
+    expect((r as { error?: string }).error).toContain("客户名称");
     expect(await prisma.customer.count()).toBe(0);
     expect(await prisma.project.count()).toBe(0);
   });

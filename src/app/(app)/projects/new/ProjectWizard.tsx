@@ -627,7 +627,11 @@ function WizardBody({ users, 要下一步, 企业, 新线索, 弹窗, 开关, �
   const 滚到 = (g: 格) => {
     const 选 = `[data-ge="${g === "号码类型" ? "号码" : g}"]`;
     document.querySelector(选)?.scrollIntoView({ block: "center", behavior: 滚法() });
-    window.setTimeout(() => 格里该聚焦的(document.querySelector(选))?.focus({ preventScroll: true }), 0);
+    // 微任务而不是 setTimeout：点保存同一拍里 set显错 的重绘先排上，这里排在它后面，红框画好就聚焦；用 setTimeout 的话，
+    // 红字已经出来了焦点还没到（空名点保存后立刻读焦点是空的）
+    const 聚 = () => 格里该聚焦的(document.querySelector(选))?.focus({ preventScroll: true });
+    queueMicrotask(聚);
+    window.setTimeout(聚, 0); // 兜底：重绘没赶在微任务前时再落一次（已在位则不动）
   };
 
   // 手动「查重」：号码、客户名都查一遍
