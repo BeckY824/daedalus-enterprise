@@ -7312,3 +7312,9 @@ button.proj-miss-chip { cursor: pointer; }
 
 /* 8.2 成员编辑弹窗「月上限点数」占满一行 */
 .member-cap-num { width: 100%; }
+/* 场景引导浮层（7.1）：非阻断，固定右下，不盖遮罩；标题和说明各一行省略 */
+.guide-card { position: fixed; right: 16px; bottom: calc(120px + env(safe-area-inset-bottom)); z-index: calc(var(--z-sheet) - 10); width: min(300px, calc(100vw - 32px)); padding: 10px 12px; box-sizing: border-box; background: var(--panel); border-radius: 10px; box-shadow: var(--shadow-pop); }
+.guide-card-t { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.guide-card-s { color: var(--text-muted); font-size: var(--fs-min); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* 补画像建议卡（.profile-suggest-float，有卡才渲染）和引导卡同在右下：补画像在页上时藏起引导卡 */
+body:has(.profile-suggest-float) .guide-card { display: none; }

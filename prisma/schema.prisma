@@ -26,6 +26,10 @@ model User {
   feishuOpenId String? @unique
   /// 自部署改密时刻（11-03）：比它早签发的会话一律作废，见 src/lib/auth.ts getSessionUser
   passwordChangedAt DateTime?
+  /// 场景引导（7.1，迁移 20261208000000）：true = 引导已看过 / 不弹。迁移时已有账号全为 true；新建成员的代码路径显式写 false，导入的成员写 true。不做时间比较
+  guideSeen Boolean @default(true)
+  /// 已跳过的引导节点 id（逗号串）
+  guideDone String @default("")
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
