@@ -69,7 +69,9 @@ describe("各建项目入口：开 / 关 × 暂不分配 / 其他分配方式", 
     }],
     ["重复咨询 / 查重领取建线索项目", async (方式) => {
       const c = await 新客户();
-      return prisma.$transaction((tx) => 查重领取建线索项目(tx, { customerId: c, 项目名: "重复", 接手人: 人, 创建人: 人, 渠道: "官网", 对接人: null, 线: "内贸", 分配方式: 方式 }));
+      // 渠道参数是 Channel.id（写 Project.channelId 外键），要有真行
+      const 渠道 = await prisma.channel.upsert({ where: { name: "官网|自然" }, update: {}, create: { name: "官网|自然", channelOwnerId: 人 } });
+      return prisma.$transaction((tx) => 查重领取建线索项目(tx, { customerId: c, 项目名: "重复", 接手人: 人, 创建人: 人, 渠道: 渠道.id, 对接人: null, 线: "内贸", 分配方式: 方式 }));
     }],
   ];
   for (const [名, 建] of 入口) {

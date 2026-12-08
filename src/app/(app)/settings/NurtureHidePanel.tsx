@@ -27,6 +27,7 @@ export default function NurtureHidePanel() {
     set清单(r.清单);
     set姓名们(r.姓名们);
   }, []);
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- 进页拉一次服务端清单，读回后才有东西可显示
   useEffect(() => { void 读(); }, [读]);
 
   if (出不来 || !清单) return null;
