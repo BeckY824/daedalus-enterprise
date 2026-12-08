@@ -157,6 +157,8 @@ const 派生: Record<string, Record<string, string>> = {
     status: "pending → processing → draft → confirmed / discarded / failed，随解析与确认流程由系统推进",
     customerId: "自动匹配或确认入库时关联的客户 ID（未认出为空），不由表单直接编辑此表",
     projectId: "自动匹配或确认入库时关联的项目 ID（未关联为空），不由表单直接编辑此表",
+    followUpId: "直写成功后系统记下建出来的那条跟进 id，不给手改",
+    draftJson: "系统解出的文字、模型出的跟进卡、候选客户与没写的原因，发送人本人挑客户时读，不给手改",
   },
   // 企业版客户背调（2026-11-12，迁移 134）：跑完由服务端存一行（lib/research/ent-store.ts 存企业背调），只加不改
   EntCustomerResearch: {

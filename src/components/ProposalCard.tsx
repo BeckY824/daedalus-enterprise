@@ -32,7 +32,7 @@ import { 查重提示 } from "@/lib/enterprise/contact-format";
 import { 公海查重链接 } from "@/lib/customer-no";
 import { useBusiness } from "@/lib/business-client";
 import { 币种符号 } from "@/lib/currency";
-import { 建议结果, 记下建议结果, 清掉建议结果, 记下回执, 读回执 } from "@/lib/ai-jobs";
+import { 建议结果, 记下建议结果, 清掉建议结果, 记下回执, 读回执, 记下自动确认, 自动确认过 } from "@/lib/ai-jobs";
 import { statusLabel, 签约叫, 外贸精简, type BusinessConfig } from "@/lib/business-config";
 import { 跟进类型们, FOLLOW_METHODS, FOLLOW_STATUSES, DECISION_STATUSES, LEAD_STATUSES } from "@/lib/constants";
 import { dayjs } from "@/lib/utils";
@@ -144,6 +144,7 @@ const 商机卡停用话 = "这里商机已并入项目，这张老建议卡不�
 export default function ProposalCard({
   proposal,
   记号,
+  自动确认,
   报,
   批,
   对话截图,
@@ -151,6 +152,8 @@ export default function ProposalCard({
 }: {
   proposal: Proposal;
   记号?: string;
+  /** 首页粘贴直写：服务端认出唯一客户、开关开着时为真。卡片自己点一次确认（走同一个 提交，能确认为假就不点；写成了也能撤销） */
+  自动确认?: boolean;
   /**
    * 这一问在对话框里带的截图原件（11-18 员工反馈「录入的时候还是添加不了截图」，lib/card-scan/originals.ts 对话截图）。
    * 企业版新线索卡上摆缩略图和「存成这条线索的附件」（默认勾上），确认建好后凭首条附件票传到新线索的首条沟通上
@@ -249,6 +252,8 @@ export default function ProposalCard({
   const [撤错, set撤错] = useState("");
   const [图错, set图错] = useState("");
   const 根 = useRef<HTMLDivElement>(null);
+  /** 这一次 提交 是不是自动确认点的（只进审计记录的来源，不参与权限） */
+  const 自动提交中 = useRef(false);
   /** 这张卡建出来的联系人 / 线索：撤销时连「刚建的」一起忘掉 */
   const 建出的去处 = useRef<附件去处 | null>(null);
   /** 改档案时逐项勾选。默认全勾上——建议是它提的，人只需要否掉不想要的那几项 */
@@ -318,6 +323,8 @@ export default function ProposalCard({
   }
 
   async function 提交(记到客户?: string): Promise<boolean> {
+    const 自动 = 自动提交中.current;
+    自动提交中.current = false;
     const 交时号码签 = 号码签;
     const 交时客户名 = draft.kind === "add_lead" ? draft.name : null;
     setState("saving");
@@ -338,7 +345,7 @@ export default function ProposalCard({
     /* 断网 / 服务端抛错：卡片回到能再点一次的样子，原因写在卡上（不然一直「写入中…」，合并清单也跟着锁死） */
     let r: Awaited<ReturnType<typeof applyProposal>>;
     try {
-      const 选项 = { ...(要存截图 ? { 首条附件: true } : {}), ...(记到客户 ? { 记到客户 } : {}) };
+      const 选项 = { ...(要存截图 ? { 首条附件: true } : {}), ...(记到客户 ? { 记到客户 } : {}), ...(自动 ? { 来源: "粘贴直写" as const } : {}) };
       r = await applyProposal(要提交的, Object.keys(选项).length ? 选项 : undefined);
     } catch (e) {
       setState("idle");
@@ -499,6 +506,16 @@ export default function ProposalCard({
   useEffect(() => {
     报Ref.current?.(proposal.id, { 状态: state, 能确认, 缺: 提示, 能撤, 后果, 不可撤销: 卡不可撤 });
   }, [proposal.id, state, 能确认, 提示, 能撤, 后果, 卡不可撤]);
+  /* 自动确认：记沟通卡的项目选项读回来那一刻只判一次——能确认就点，不能确认（要选项目、没项目…）就作罢并记下，
+     人之后补齐字段也不替他点；点过的记号放模块表里，撤销、重挂载、失败后都不再自动点，失败留在卡上等人 */
+  useEffect(() => {
+    if (!自动确认 || !记号 || state !== "idle" || draft.kind !== "add_followup") return;
+    if (跟进项目们 === undefined || 自动确认过(记号)) return;
+    记下自动确认(记号);
+    if (!能确认) return;
+    自动提交中.current = true;
+    void 最新.current.提交();
+  }, [自动确认, 记号, state, draft.kind, 跟进项目们, 能确认]);
   const 交句柄 = 批?.交句柄;
   useEffect(() => {
     if (!交句柄) return;
