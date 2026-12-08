@@ -252,10 +252,9 @@ export async function 客户事项挡(me: 谁, customerId: string | null | undef
 
 /**
  * 客户事项挡 的判断部分（D-52：客户详情页收起新增联系人 / 挂到本客户，页面已读好客户行和组织，不再重读）。
- * 项目负责人们用到才取（客户负责人本人、系统管理员、公海里的都不取）；org 已判过有业务角色、不只读的由调用方保证 = 这里再判一遍同样便宜。
+ * 调用方保证是企业版（页面按 企 判、客户事项挡 开头判）。项目负责人们用到才取（客户负责人本人、系统管理员、公海里的都不取）；org 已判过有业务角色、不只读的由调用方保证 = 这里再判一遍同样便宜。
  */
 export async function 客户事项挡of(me: 谁, c: { salesOwnerId: string | null; 在公海: boolean }, org: 组织 | null, 项目负责人们: () => Promise<string[]>): Promise<string | null> {
-  if (!企业版()) return null;
   if (!org || 没设业务角色(org, me.id)) return 没业务角色话;
   if (只读角色(me, org)) return 只读话of(me, org);
   if (c.在公海) return "这位客户在公海里，先领取再改";
