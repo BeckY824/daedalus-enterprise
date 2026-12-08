@@ -7500,7 +7500,7 @@ button.proj-miss-chip { cursor: pointer; }
   :root:root .shell:has(.cli-ck) > .main { --content-pad-x: 4px; }
 }
 /* 对话区里不再有第二层框：框内的白底、描边、圆角都去掉，只剩外面那块白卡；输入框自己的圆角描边照旧 */
-:root:root .cli-ck .cli-frame { border: 0; border-radius: 0; background: none; }
+:root:root .cli-ck .cli-frame { border: 0; border-radius: 0; background: none; box-shadow: none; }
 
 /* ---------- 对话区照飞书（12-07）：对话区就是那张白卡，没有内层大框 ----------
    顶上一行会话标题（左对齐、16px 加粗）+ 贯通的细分隔线，固定不随消息滚；气泡里的操作行 / 出错行去掉左缩进；输入框一个圆角描边框、圆角同卡片 */
@@ -7972,3 +7972,5 @@ button.proj-miss-chip { cursor: pointer; }
 :root:root .rec-page .rec-tags > .hist-entry { margin-left: auto; }
 :root:root .rec-page .rec-sec-t { align-items: center; min-height: 28px; }
 :root:root .rec-page .rec-sec-t .ant-btn { height: 28px; padding-inline: 10px; }
+/* 捞回 P3-3：沟通类型胶囊单行可横滑，右端柔渐隐提示后面还有 */
+:root:root:root .rec-page.ui-v2 .rec-filters { min-width: 0; max-width: 100%; -webkit-mask-image: linear-gradient(to right, black calc(100% - 28px), transparent); mask-image: linear-gradient(to right, black calc(100% - 28px), transparent); }
