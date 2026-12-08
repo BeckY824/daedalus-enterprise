@@ -80,7 +80,7 @@ export type 首条附件票 = { followUpId: string; 票: string };
  * 不新建客户，卡上的项目和首条沟通走 给客户建项目 挂到这位客户上（限定层、同事只读、公海先领取、只读角色都在那里判）；
  * 卡上的联系人和号码不带过去（要加到这位客户的联系人里，去客户页加）
  */
-export type 确认选项 = { 首条附件?: boolean; 记到客户?: string };
+export type 确认选项 = { 首条附件?: boolean; 记到客户?: string; /** 只进审计记录（区分自动 / 手动），不参与权限 */ 来源?: "粘贴直写" };
 /**
  * 同事号：市场成员撞上同事名下的客户（重复咨询第一步 · 出口 C），卡上给「在 X 名下新建线索」（customers/repeat-inquiry-actions.ts）；
  * 交销售 = 负责人接不了指定分配，键写「新建线索交销售」（按区域自动分给销售、客户不动）
@@ -287,7 +287,7 @@ export async function applyProposal(input: Proposal, 选项?: 确认选项): Pro
   记下确认过(卡键);
   let r: ApplyResult | undefined;
   try {
-    r = await 做这张卡(input, me, 选项?.首条附件 === true, typeof 选项?.记到客户 === "string" && 选项.记到客户 && 选项.记到客户.length <= 256 ? 选项.记到客户 : undefined);
+    r = await 做这张卡(input, me, 选项?.首条附件 === true, typeof 选项?.记到客户 === "string" && 选项.记到客户 && 选项.记到客户.length <= 256 ? 选项.记到客户 : undefined, 选项?.来源 === "粘贴直写" ? "粘贴直写" : undefined);
     // 算不出来不挡：写已经成了，「查看」照旧去项目页
     if (r.ok) r = { ...r, ...(await 查看直达(me, input, r.项目).catch(() => ({}))) };
     return r;
@@ -476,7 +476,7 @@ async function 记到已有客户(
 
 const 卡上来源 = (v: unknown) => (typeof v === "string" ? v.trim().slice(0, 60) : "");
 
-async function 做这张卡(input: Proposal, me: Awaited<ReturnType<typeof requireUser>>, 要传附件 = false, 记到客户?: string): Promise<ApplyResult> {
+async function 做这张卡(input: Proposal, me: Awaited<ReturnType<typeof requireUser>>, 要传附件 = false, 记到客户?: string, 来源?: "粘贴直写"): Promise<ApplyResult> {
   const b = await getBusiness();
   // 全页面 AI 的项目类卡（推进节点、卡点、回款、验证、联系人、删客户）：在 lib/agent/apply-project.ts，同样只转给页面上的 server action
   if (是项目卡(input?.kind)) {
@@ -612,7 +612,7 @@ async function 做这张卡(input: Proposal, me: Awaited<ReturnType<typeof requi
 
   const summary = summarizeApplied(c.name ? { ...p, customerName: c.name } : p, b.customer, b);
   // 记跟进卡：把建出来的那条跟进 id 记进留痕，撤销时凭它认「这条是 AI 卡建的」（凭据是前端带回来的，多进程下内存里那张表也认不全）
-  await recordAudit({ user: me, action: "ai_apply", entity: "Ai", entityId: p.kind, summary, detail: { 对象: c.name || p.customerName, 理由: p.reason, ...(撤销?.kind === "add_followup" ? { 跟进: 撤销.id } : {}) } });
+  await recordAudit({ user: me, action: "ai_apply", entity: "Ai", entityId: p.kind, summary, detail: { 对象: c.name || p.customerName, 理由: p.reason, ...(来源 ? { 来源 } : {}), ...(撤销?.kind === "add_followup" ? { 跟进: 撤销.id } : {}) } });
   const 话 = summary.replace("确认 AI 建议：", "已") + (done.提示 ? `；${done.提示}` : "");
   return { ok: true, message: 话, 撤销, ...(done.附件去处 ? { 附件去处: done.附件去处 } : {}), ...(done.项目 ? { 项目: done.项目 } : {}), ...(done.首条附件票 ? { 首条附件票: done.首条附件票 } : {}), ...(done.推进 ? { 推进: done.推进 } : {}), ...(done.短话 ? { 提示: done.短话 } : {}) };
 }

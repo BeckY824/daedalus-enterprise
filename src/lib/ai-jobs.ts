@@ -130,6 +130,22 @@ export function 读回执(记号: string): 落印回执 | undefined {
   return 落印回执.get(记号);
 }
 
+/**
+ * 粘贴直写的自动确认：每个记号只自动点一次。放在模块里（和上面几张表一样跨重挂载），撤销不清——
+ * 撤销后卡回到「等你确认」，再切走切回来也不会又替人点一次；写入中切走再切回、失败后重挂载同理。
+ * 调 提交 前同步写入。只活在这个页面进程里。
+ */
+const 自动确认表 = new Set<string>();
+
+export function 记下自动确认(记号: string): void {
+  if (自动确认表.size > 2000) 自动确认表.clear();
+  自动确认表.add(记号);
+}
+
+export function 自动确认过(记号: string): boolean {
+  return 自动确认表.has(记号);
+}
+
 /** 撤销之后这张卡回到「等你确认」，回执一起清掉 */
 export function 清掉建议结果(记号: string): void {
   落印回执.delete(记号);
