@@ -326,6 +326,8 @@ export function 有效沟通要的(线索验证必填: readonly 必填项[] | un
 /** 这个节点配了哪几样（没开 = 空）。项目存的旧名、配置里的旧 key 都按同一个节点认（企业版 10-31 改名） */
 export function 节点必填(规则: 组织规则, node: string): 必填项[] {
   if (!规则.节点推进.开) return [];
+  // 隐藏潜客培育（M-节点-12 ②）：原必填并到线索验证、默认选填（线索验证要不要必填由总管理自己勾），潜客培育这一格不再按必填走
+  if (规则.阶段.隐藏潜客培育 === true && 同名们(node).includes("潜客培育")) return [];
   const 必填 = 规则.节点推进.必填;
   return (必填[node] ?? 同名们(node).map((n) => 必填[n]).find(Boolean) ?? []) as 必填项[];
 }
