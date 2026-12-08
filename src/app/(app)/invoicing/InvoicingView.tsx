@@ -15,6 +15,7 @@ import { useUrlFilters } from "@/lib/url-filters";
 import { 金额 } from "@/lib/currency";
 import type { 开票行 } from "@/lib/project/invoice-list";
 import { 可开票金额, 手改原因上限 } from "@/lib/project/invoice-amount";
+import { 已开票撤回天数 } from "@/lib/project/invoiced-words";
 import { 勾开票列表, 改开票金额 } from "./actions";
 
 type 条件 = { keyword: string; status: string; createdFrom: string; createdTo: string };
@@ -95,7 +96,7 @@ export default function InvoicingView({ 行, 总数, 页, 每页, 能勾, 条件
         }
         return (
           <>
-            <Popconfirm title="标为已开票？" description="标完可在 30 天内取消" okText="标为已开票" cancelText="再想想" disabled={!!忙} onConfirm={() => 点(r)}>
+            <Popconfirm title="标为已开票？" description={`标完后可在 ${已开票撤回天数} 天内取消`} okText="标为已开票" cancelText="再想想" disabled={!!忙} onConfirm={() => 点(r)}>
               <Button size="small" className="inv-mark" loading={忙 === r.id} disabled={!!忙}>标为已开票</Button>
             </Popconfirm>
             {" "}

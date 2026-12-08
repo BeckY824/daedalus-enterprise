@@ -16,7 +16,8 @@ import { 客户显名, 显名列 } from "@/lib/enterprise/customer-title";
 import { 公海名打码 } from "@/lib/enterprise/phone-mask";
 import { 创建时间段 } from "@/lib/custom-date-range";
 import { 看全部 } from "@/lib/team-scope";
-import { 客户名或整号 } from "@/lib/search-keyword";
+import { 客户名或整号, 公海名字例外 } from "@/lib/search-keyword";
+import { 并入id们, 排除id们 } from "@/lib/pool-name-exception";
 import { 已开票撤回天数 } from "./invoiced-words";
 import { 可开票币种, 可开票金额 } from "./invoice-amount";
 
@@ -87,7 +88,10 @@ export async function 读开票页(
   const 段 = 创建时间段(q.from, q.to);
   // 关键词（服务端搜，跨页）：客户名 / 简称 / 客户编号、项目名；和已成交范围、状态、日期叠加（AND），不放宽
   const 词 = (q.关键词 ?? "").trim().slice(0, 100);
-  const 词条件 = 词 ? { AND: [{ OR: [{ name: { contains: 词 } }, { customer: await 客户名或整号(词) }] }] } : {};
+  const 项目名 = 词 ? await 公海名字例外("项目", "name", 词) : null;
+  const 词条件 = 词 && 项目名
+    ? { AND: [{ OR: [{ name: { contains: 词 }, ...排除id们(项目名.排除) }, ...并入id们(项目名.并入), { customer: await 客户名或整号(词) }] }] }
+    : {};
   const where = {
     ...已成交条件,
     ...词条件,
