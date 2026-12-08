@@ -4,7 +4,7 @@
  */
 import { 是系统管理员, 只读角色, 只看的人, 有, 老, 老板, 查表, 负责人角色, type 谁 } from "./permissions";
 import { 策略表开关 } from "./policy-table";
-import { 新功能开着 } from "@/lib/capability";
+import { 新功能开着 } from "@/lib/new-feature-gate";
 import type { 组织 } from "./org-core";
 
 /**

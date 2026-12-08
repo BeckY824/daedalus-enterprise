@@ -15,7 +15,6 @@ import { chromium, type Browser, type Page } from "playwright";
 let browser: Browser, bundle: string;
 const plugin: Plugin = { name: "coach-topic-boundaries", setup(b) {
   const stub = (filter: RegExp, code: string) => b.onResolve({ filter }, (a) => ({ path: a.path, namespace: "fixture", pluginData: code }));
-  stub(/^@\/lib\/capability$/, "export const 新功能开着=()=>false;"); // permissions.ts 引了它（3.2），真的会把 prisma 链打进来
   stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){window.__刷=(window.__刷??0)+1},push(){}});");
   stub(/coach-topic-actions$/, [
     "export const 发主题动作=async(id,x)=>{window.__发={id,x};return window.__发回??{ok:true}};",

@@ -18,6 +18,7 @@ export async function register() {
   if (process.env.CRM_ENTERPRISE !== "1") return;
   // 能力开关（Setting enterprise.cap.*）每个进程启动先载一遍进缓存；失败不挡启动（读不到 = 不干预，3 秒后再试）
   try {
+    await import("./lib/capability"); // 加载即把「新功能开着」注册给 new-feature-gate（permissions.ts 经它读开关）；没加载 = 全关
     await (await import("./lib/capability-store")).载入能力开关();
   } catch {
     // import 或载入失败都不挡启动

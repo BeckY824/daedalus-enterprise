@@ -12,9 +12,6 @@ const 服务端动作 = (src: string) => /^\s*(\/\*[\s\S]*?\*\/\s*|\/\/.*\n\s*)*
 
 const plugin: Plugin = { name: "settings-stub", setup(b) {
   b.onResolve({ filter: /^next\/navigation$/ }, () => ({ path: "next-nav", namespace: "fixture" }));
-  // permissions.ts 引了 @/lib/capability（3.2 策略表开关），它动态 import prisma 会把服务端整条链打进来；界面里开关读不到按关，换成桩
-  b.onResolve({ filter: /^@\/lib\/capability$/ }, () => ({ path: "capability-stub", namespace: "capability-stub" }));
-  b.onLoad({ filter: /.*/, namespace: "capability-stub" }, () => ({ loader: "js", contents: "export const 新功能开着=()=>false;" }));
   // 文件开头写着 "use server" 的（server action 文件）：每个 export 换成假的
   b.onLoad({ filter: /\/src\/.*\.tsx?$/ }, (a) => {
     const src = readFileSync(a.path, "utf8");
