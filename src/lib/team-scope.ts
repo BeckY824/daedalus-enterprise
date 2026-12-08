@@ -134,7 +134,9 @@ const 等于 = (w: 谁) => (typeof w === "string" ? w : { in: [...w] });
  * 按线 = 管理员设了业务线（11-02，enterprise/line-viewer.ts）：读另外按这条线放开，where 在范围里算好带下来（这里不认组织）；
  * 市场全看 = 市场管理（11-05 客户定）：本人 + 直属下级建的项目（线索）不管什么状态都看得到（公海、已转、判无效都算），只读
  */
-export type 按线读 = { 本人: string; 项目: Record<string, unknown>; 客户: Record<string, unknown> };
+export type 按线读 = { 本人: string; 项目: Record<string, unknown>; 客户: Record<string, unknown>;
+  /** 兼管理员设了业务线（P-角色-02）：按线条件并进普通那套（OR），不替换（待分配本线放开、虚线、离职上级链照常） */
+  并入?: boolean };
 /**
  * 条线总管理补「创建人在本线」（P-看-18，用户 11-24）：详情 能看项目 认负责人或创建人在本线，列表原来只按负责人（读）带。
  * 范围里算好带下来（visibility.ts，判定同 line-viewer.ts 本线的项目）：项目 = 本线建的项目 where；客户 = 名下有本线建的项目的客户编号，
@@ -695,7 +697,7 @@ export function 只回避条件(model: string, 避: 公海回避, 不在公海 =
 
 function 看得到的项目(我: string | { in: string[] }, 客户: Record<string, unknown>, 市场?: readonly string[], 按线?: 按线读, 避项?: Record<string, unknown> | null, 市场全看?: readonly string[], 待分配放开?: Record<string, unknown>, 组员人: string | { in: string[] } = 我, 条线建的?: 条线建的读, 并入项目?: readonly string[], 读创建人 = false) {
   // 自己建的（E-846，不分角色）只在读里有：写（改、删）不带，创建人只读
-  if (按线) return { OR: [{ pooledAt: { not: null } }, { members: { some: { userId: 按线.本人, inviteStatus: "JOINED" } } }, 按线.项目, ...(读创建人 ? [{ creatorId: 组员人 }] : [])] };
+  if (按线 && !按线.并入) return { OR: [{ pooledAt: { not: null } }, { members: { some: { userId: 按线.本人, inviteStatus: "JOINED" } } }, 按线.项目, ...(读创建人 ? [{ creatorId: 组员人 }] : [])] };
   if (企业版()) {
     // 11-01 只认业务角色（lib/enterprise/permissions.ts 能看项目）：企业版项目不再跟客户走——
     // 负责人是自己（或实线 / 虚线下属，范围已按业务线筛过）、在公海、自己点了同意进的组（只认本人，11-24 ②：下属进组的同 详情不露）；市场成员看自己负责的、
@@ -714,6 +716,8 @@ function 看得到的项目(我: string | { in: string[] }, 客户: Record<strin
     if (待分配放开) 或.push(待分配放开);
     // 条线总管理（P-看-18）：创建人在本线的，同详情 能看项目 的 本线的项目；只在读里有
     if (条线建的) 或.push(条线建的.项目);
+    // 兼管理员设了业务线：本线的项目（同 按线项目）并进来，只读（写仍只按 我）
+    if (按线?.并入) 或.push(按线.项目);
     // 原负责人回避（11-03）：挡在整段外面，他自己是组员、下属负责的也不例外——不在公海了才从名单里出来
     return 避项 ? { AND: [{ OR: 或 }, 避项] } : { OR: 或 };
   }
@@ -721,9 +725,9 @@ function 看得到的项目(我: string | { in: string[] }, 客户: Record<strin
 }
 
 function 看得到的卡点(我: string | { in: string[] }, 客户: Record<string, unknown>, 按线?: 按线读, 避项?: Record<string, unknown> | null, 组员人: string | { in: string[] } = 我) {
-  const 项目 = 按线
+  const 项目 = 按线 && !按线.并入
     ? { OR: [{ AND: [{ pooledAt: null }, 按线.项目] }, { members: { some: { userId: 按线.本人, inviteStatus: "JOINED" } } }] }
-    : { OR: [{ ownerId: 我 }, { customer: 客户 }, { members: { some: { userId: 组员人, inviteStatus: "JOINED" } } }] };
+    : { OR: [{ ownerId: 我 }, { customer: 客户 }, { members: { some: { userId: 组员人, inviteStatus: "JOINED" } } }, ...(按线?.并入 ? [按线.项目] : [])] };
   // 11-01 起没有处理人，认领人一人一行（claims）；角色「可看全部」、直属上级在 lib/project/blocker.ts 里另算（那边绕开这层）
   const 卡点 = { OR: [{ claims: { some: { userId: 我 } } }, { creatorId: 我 }, { project: 项目 }] };
   return 避项 ? { AND: [卡点, { project: 避项 }] } : 卡点;
