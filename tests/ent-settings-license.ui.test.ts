@@ -1,0 +1,78 @@
+/**
+ * 设置 →「授权信息」（2.2）：系统管理员目录里有、只读卡；其他身份没有；搜「授权」「席位」能搜到；390 / 768 / 1024 宽不横滚；
+ * 拨钟到很远的将来，卡片内容不变。
+ */
+import { afterAll, beforeAll, expect, it } from "vitest";
+import { chromium, type Browser } from "playwright";
+import { 打包, 开页 } from "./settings-ui-kit";
+import { 整理授权信息 } from "@/lib/license-view";
+
+let browser: Browser, 页包: string;
+beforeAll(async () => {
+  页包 = await 打包(`
+    import React from 'react';import {createRoot} from 'react-dom/client';import {App} from 'antd';
+    import V from '@/app/(app)/settings/SettingsView';import {DEFAULT_BUSINESS} from '@/lib/business-config';
+    window.__render=(p)=>{createRoot(document.getElementById('root')).render(<App><V business={DEFAULT_BUSINESS} {...p}/></App>);};`);
+  browser = await chromium.launch();
+}, 120_000);
+afterAll(async () => { await browser?.close(); });
+
+const 到期值 = new Date(30 * 86_400_000).toISOString().slice(0, 10);
+const 视图 = (到期: string | null) => 整理授权信息({ 状态: "有效", 授权: { 版本: 1, 客户: "测试", 席位: 30, 到期, 点数月额: null, 点数只记账: true, 启用功能: ["*"], 签发时间: new Date(0).toISOString() } }, 7);
+const props = (身份: "系统管理员" | "成员", 授权信息: unknown) => ({
+  users: 身份 === "系统管理员" ? [{ id: "u1", name: "周宁", email: "u1", title: "", role: "SALES", active: true, customerCount: 0, oppCount: 0, followCount: 0, 业务角色: ["director"] }] : [],
+  me: { id: "u1", name: "周宁", email: "u1", role: "SALES", title: "" },
+  isAdmin: 身份 === "系统管理员", 只读: false, 只个人: 身份 !== "系统管理员", 身份, 企业版: true,
+  我的角色: 身份 === "系统管理员" ? ["director"] : ["sales_mgr"],
+  logs: [], llm: { source: null, baseUrl: "", model: "", keyMasked: null, options: [] }, aiUsage: [], 机器: null,
+  授权信息,
+});
+
+it("系统管理员：有「授权信息」栏，内容齐；有效期原样；搜「授权」「席位」命中", async () => {
+  const { page, errors } = await 开页(browser, 页包, props("系统管理员", 视图(到期值)), 1280, "?tab=license");
+  try {
+    await page.getByTestId("license-features").waitFor();
+    const 文 = await page.locator(".set-body").innerText();
+    expect(文).toContain("已用 7 / 上限 30");
+    expect(文).toContain("授权有效期至");
+    expect(文).toContain(到期值);
+    expect(文).toContain("场景包");
+    expect(await page.getByRole("tab", { name: /授权信息/ }).count()).toBe(1);
+    for (const 词 of ["授权", "席位"]) {
+      await page.getByRole("searchbox", { name: "搜索设置" }).fill(词);
+      expect(await page.locator(".set-nav").innerText()).toContain("授权信息");
+    }
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});
+
+it("其他身份：目录里没有「授权信息」", async () => {
+  const { page } = await 开页(browser, 页包, props("成员", null), 1280, "?tab=license");
+  try {
+    await page.getByRole("tab", { name: /个人资料/ }).waitFor();
+    expect(await page.getByRole("tab", { name: /授权信息/ }).count()).toBe(0);
+  } finally { await page.close(); }
+});
+
+it("390 / 768 / 1024 宽不横滚；超长到期值也不撑出", async () => {
+  for (const 宽 of [390, 768, 1024]) {
+    const { page } = await 开页(browser, 页包, props("系统管理员", 视图("x".repeat(120))), 宽, "?tab=license");
+    try {
+      await page.getByTestId("license-features").waitFor();
+      const 横滚 = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+      expect(横滚, `宽 ${宽}`).toBeLessThanOrEqual(0);
+      const 卡溢 = await page.evaluate(() => { const c = document.querySelector(".set-license")!.closest(".ant-card") as HTMLElement; const b = c.parentElement!; return c.getBoundingClientRect().right - b.getBoundingClientRect().right; });
+      expect(卡溢, `宽 ${宽}`).toBeLessThanOrEqual(1);
+    } finally { await page.close(); }
+  }
+});
+
+it("卡片不带到期提醒：过期的值也只原样显示，不出倒计时 / 提醒字样（拨钟的守卫在 license-view.test.ts）", async () => {
+  const { page } = await 开页(browser, 页包, props("系统管理员", 视图(到期值)), 1280, "?tab=license");
+  try {
+    await page.getByTestId("license-features").waitFor();
+    const 文 = await page.locator(".set-body").innerText();
+    expect(文).toContain(到期值);
+    expect(文).not.toMatch(/过期|到期提醒|剩余|天后|续约/);
+  } finally { await page.close(); }
+});

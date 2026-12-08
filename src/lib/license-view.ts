@@ -1,0 +1,50 @@
+/**
+ * 设置页「授权信息」只读卡的数据（2.2）：把授权状态 + 已用席位整理成显示用的纯数据。
+ * 纯函数、不碰库、不读时钟：「到期」只原样显示，不与现在比较，不变色、不弹窗、不倒计时（安排 2.2）。
+ * 停用靠换授权文件或关开关（部署动作），这里不做任何拦截。
+ */
+import { 能力表, 二阶段前已有 } from "@/lib/capability-data";
+import type { 授权状态 } from "@/lib/license";
+
+export type 授权信息视图 = {
+  有效: boolean;
+  /** 没有有效授权时的原因；有效时 null */
+  原因: string | null;
+  版本: string;
+  类型: string;
+  功能们: { key: string; 名: string }[];
+  功能说明: string;
+  席位已用: number;
+  /** 「不限」 / 数字 / 「—」（没有有效授权） */
+  席位上限: string;
+  /** 授权文件里的到期原样；没有写「—」 */
+  有效期至: string;
+};
+
+const 名表: Record<string, string> = Object.fromEntries(Object.entries(能力表).map(([名, key]) => [key, 名]));
+const 全部 = Object.values(能力表) as string[];
+
+function 转功能(keys: readonly string[]) {
+  return keys.map((key) => ({ key, 名: 名表[key] ?? key }));
+}
+
+export function 整理授权信息(状: 授权状态, 已用席位: number): 授权信息视图 {
+  if (状.状态 !== "有效") {
+    return {
+      有效: false, 原因: 状.原因, 版本: "—", 类型: "没有有效授权文件（按现状能力）",
+      功能们: 转功能(二阶段前已有), 功能说明: "现有功能，仍按各自开关；新增功能关闭",
+      席位已用: 已用席位, 席位上限: "—", 有效期至: "—",
+    };
+  }
+  const a = 状.授权;
+  const 试验田 = a.试验田 === true;
+  const 全开 = 试验田 || a.启用功能.includes("*");
+  return {
+    有效: true, 原因: null, 版本: `v${a.版本}`,
+    类型: 试验田 ? "试验田授权（全部功能开）" : 全开 ? "标准授权（全部功能）" : "标准授权",
+    功能们: 转功能(全开 ? 全部 : a.启用功能),
+    功能说明: 全开 ? "全部功能" : `共 ${a.启用功能.length} 项`,
+    席位已用: 已用席位, 席位上限: a.席位 === null ? "不限" : String(a.席位),
+    有效期至: a.到期 ?? "—",
+  };
+}
