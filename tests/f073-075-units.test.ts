@@ -1,14 +1,15 @@
 import { describe, expect, it, beforeEach } from "vitest";
 import fs from "node:fs";
 import { 漏斗链接, 漏斗渠道上限 } from "@/lib/enterprise/channel-stats";
+import { 北京日 } from "./helpers/beijing-date";
 import { 读看板位置, 写看板位置, 清看板位置, 还原上限 } from "@/lib/board-more-keep";
 
 /* F-073 漏斗链接、F-075 看板「再看」位置记忆的纯函数 */
 describe("F-073 漏斗链接", () => {
   it("一个渠道走 channelId，多个走 channelIds；总线索带时段 + onlyNew，商机 / 订单带阶段不带时间", () => {
     // 日期按输入的时间戳推算，不写年份字面量
-    const 起 = new Date(86400000 * 400).toISOString().slice(0, 10);
-    const 止 = new Date(86400000 * 430).toISOString().slice(0, 10);
+    const 起 = 北京日(new Date(86400000 * 400));
+    const 止 = 北京日(new Date(86400000 * 430));
     expect(漏斗链接(["a"], "", { createdFrom: 起 })).toBe(`/projects?channelId=a&createdFrom=${起}&onlyNew=1`);
     expect(漏斗链接(["a", "b"], "商机", { createdFrom: 起 })).toBe("/projects?channelIds=a%2Cb&phase=%E5%95%86%E6%9C%BA");
     expect(漏斗链接(["a", "b"], "订单")).toContain("phase=%E8%AE%A2%E5%8D%95");
@@ -23,8 +24,9 @@ describe("F-073 漏斗链接", () => {
   it("项目列表认 channelIds：只认 id 形状的值、去重、最多 150 个，不放宽可见范围（仍走原来的客户可见条件）", () => {
     const src = fs.readFileSync("src/lib/project/list.ts", "utf8");
     expect(src).toMatch(/sp\.channelIds\.split\(","\)[\s\S]{0,120}\/\^\[\\w-\]\{1,40\}\$\/[\s\S]{0,80}slice\(0, 150\)/);
-    expect(src).toMatch(/来源们\.length \? \[\{ OR: \[\{ channelId: \{ in: 来源们 \} \}, 看得到的\(/);
-    expect(src).toMatch(/const 露 = 词 \|\| 来源们\.length/);
+    expect(src).toMatch(/for \(const 段 of 分片\(来源们, 400\)\) 渠道支\.push\(\{ channelId: \{ in: 段 \} \}, 看得到的\(\{ channelId: null, customer: \{ channelId: \{ in: 段 \} \} \}\)\)/);
+    expect(src).toMatch(/const 客户范围 = 客户 \|\| 号码 \|\| 来源们\.length \? await 客户读条件/);
+    expect(src).toMatch(/const 露 = 词 \|\| 来源们\.length \|\|/);
   });
 });
 
