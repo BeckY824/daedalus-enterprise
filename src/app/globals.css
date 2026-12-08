@@ -3498,6 +3498,10 @@ button.ais-hd-b { cursor: pointer; }
 .org-hist-since { margin-top: 4px; }
 /* 项目模式卡里单摆的一条开关（「仅记录用」两条，X-147）：和上下几行一样隔 16px */
 .org-rule-gap { margin-bottom: 16px; }
+.nurture-hide-panel { display: block; }
+.nurture-hide-list { margin: 4px 0 8px; padding-left: 18px; }
+.nurture-hide-item { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.nurture-hide-msg { margin-top: 6px; }
 @media (max-width: 767px) {
   /* 手机上说明从开关底下起、占满整行 */
   .org-rule-say, .org-rule-sub, .org-rule > .since-line { grid-column: 1 / -1; }
