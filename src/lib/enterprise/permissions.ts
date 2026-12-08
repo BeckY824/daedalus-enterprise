@@ -18,6 +18,7 @@
  *   - 渠运（channel_ops）：本人负责的能看、编、软删，成熟后转出给销售；自己创建的客户一直看得到（market.ts）；不领公海（经号码查重可领，自动分给销售）
  *   - 设了「只看某人」的（org.只看某人，V3.5.1 市管特例）：业务数据只看 那个人 = 创建人或负责人 的，公海照常；不当负责人、不编、不转、不删
  *   - 管理员只读（admin、不兼 director）：看全部（设了业务线只看这条线，line-viewer.ts）；什么都不能改，服务端统一拦在 team-scope
+ *     兼销售 / 销售管理的（兼管理员，P-角色-02，E-789 三）：看全部不变，写、当负责人、领公海按所兼角色（自己负责的能编）；仍进不了后台设置、不导入导出；不兼总管理
  *   - 销售教练（coach、不兼 director，11-17）：同管理员只读那套（看全部、写全拦、不当负责人、不领不建）；
  *     设了业务线也照样看全部、不按线只看本线（总表《权限落地规划-V3.5.1》第 38 行「一、角色」销售教练：「第一版不按业务线、只看全部」；
  *     第 285 行 P-教练-01：「第一版不按业务线，设了业务线也看全部」，取代方案页 Q10 早期「能按线设」的建议，用户 11-17 定）——
@@ -30,7 +31,7 @@
  * 不是企业版（这个仓库已不部署）按老规矩（账号角色）走，见 老；企业版里 org 传 null 一律拒。org 用 org.ts 的 权限组织() 读。
  */
 import { 创建人算市场成员 } from "./creator-market";
-import { 是只读角色们, 是兼教练们, type 业务角色, type 业务线 } from "@/lib/sync/dept-policy";
+import { 是只读角色们, 是兼教练们, 是兼管理员们, type 业务角色, type 业务线 } from "@/lib/sync/dept-policy";
 import { 项目业务线 } from "./assign-line";
 import { 本线放开看得到 } from "./await-assign-open";
 import { 按线的线, 按线范围of, 条线范围of, 本线的项目 } from "./line-viewer";
@@ -155,6 +156,22 @@ export function 是兼教练(me: 谁, org: 组织 | null): boolean {
 export function 教练看全部(me: 谁, org: 组织 | null): boolean {
   return !老() && !!org && 有(org, me.id, ["coach"]) && !有(org, me.id, ["director", "admin"]);
 }
+/**
+ * 兼管理员（P-角色-02，E-789 三）：有管理员、没有总管理，又兼了销售 / 销售管理。权限取并集（P-判定-01）：
+ * 写、当负责人、领公海按所兼角色算（只读角色() 对他是 false）；进后台设置、导入导出本来只认总管理，他进不了；管理员给的「看全部」落在 管理员看全部。
+ * 兼总管理不允许（角色组合问题 在存的时候拦；数据里真有 director 的，director 压过一切 = 系统管理员 / 条线总管理，不走这里）
+ */
+export function 是兼管理员(me: 谁, org: 组织 | null): boolean {
+  return !老() && !!org && 是兼管理员们(角色们(org, me.id));
+}
+/** 兼管理员、没设业务线：管理员给的「看全部」（只管看；写按所兼角色，不在这里）。设了业务线的按线只看（按线范围of） */
+export function 管理员看全部(me: 谁, org: 组织 | null): boolean {
+  return 是兼管理员(me, org) && !按线的线(org!, me.id);
+}
+/** 看全部但写不全放：兼教练的教练看全部、兼管理员的管理员看全部。总管理 / 纯只读各走 能看全部 */
+export function 兼看全部(me: 谁, org: 组织 | null): boolean {
+  return 教练看全部(me, org) || 管理员看全部(me, org);
+}
 /** 有销售教练这个身份（含兼教练），不兼总管理 / 管理员：教练主题的发起身份认这个 */
 export const 有教练身份 = 教练看全部;
 /** 只读角色写的时候那一句，按人说：销售教练说教练那句，别的（管理员、兼了管理员的）照旧 */
@@ -236,7 +253,7 @@ function 能看项目原路径(me: 谁, p: 权限项目, org: 组织 | null): bo
   if (目标) return !!p.pooledAt || p.ownerId === me.id || p.ownerId === 目标 || (!!p.creatorId && p.creatorId === 目标) || !!p.已加入?.includes(me.id);
   if (能看全部(me, org)) return true;
   // 教练给的看全部（兼了别的角色的也有，E-821）：写不写、提成看不看各按别的角色，不在这里
-  if (教练看全部(me, org)) return true;
+  if (兼看全部(me, org)) return true;
   // 项目公海：谁都看得到才能领（历史负责人不能领、不能看另由公海那条规则管）
   if (p.pooledAt) return true;
   if (p.ownerId === me.id) return true;
@@ -558,7 +575,7 @@ export function 是经理(me: 谁, org: 组织 | null): boolean {
  */
 export function 有管理范围(me: 谁, org: 组织 | null): boolean {
   if (!org) return false;
-  return 是管理层(me, org) || 能看全部(me, org) || 只读角色(me, org) || 有(org, me.id, 市场角色) || !!只看的人(org, me.id) || !!按线范围of(org, me.id);
+  return 是管理层(me, org) || 能看全部(me, org) || 只读角色(me, org) || 是兼管理员(me, org) || 有(org, me.id, 市场角色) || !!只看的人(org, me.id) || !!按线范围of(org, me.id);
 }
 
 /**
