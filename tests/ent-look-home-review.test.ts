@@ -60,7 +60,7 @@ describe("复盘 · 数据", () => {
     expect(体).toMatch(/animation:\s*pfun-grow var\(--t-morph\) var\(--ease-morph\) backwards/);
     expect(体).toMatch(/transition:\s*width var\(--t-morph\) var\(--ease-morph\)/);
     只用令牌(体, ".pfun-bar");
-    expect(css).toMatch(/@keyframes pfun-grow \{ from \{ clip-path: inset\(0 100% 0 0/);
+    expect(css).toMatch(/@keyframes pfun-grow \{ from \{ clip-path: inset\(0 calc\(100% - 6px\) 0 0/);
   });
 
   it("人员选择在页签行右端；卡点页签不跟人员选择，右端空着、页签行不撤（页头不跳）", () => {
