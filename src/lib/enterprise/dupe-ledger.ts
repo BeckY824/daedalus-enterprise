@@ -26,6 +26,7 @@ import { 通知里的客户名, 撞的写法 } from "./notice-mask";
 import { 全称或显名 } from "./customer-title";
 import { 离职负责人找谁 } from "./departed-owner";
 import { 全公司查号, 首条撞的, type 验好的号 } from "./contact-dedupe";
+import { 已批准二次新建的客户, 点过不是的客户, 撞的都点过否 } from "./repeat-inquiry-v1";
 import { 读未建线索, type 未建线索记录 } from "./unbuilt-record";
 
 /** 台账的键类型：号码四种照 号码类型 的叫法，名字两种 */
@@ -356,7 +357,6 @@ async function 撞上客户记(
 export async function 号码撞上(我: string, 读的我: 谁 | null, 号: 验好的号, 结果: Exclude<撞号结果, "同组提示"> = "拦截", 入口?: string): Promise<撞号露出 | null> {
   if (!企业版() || !["手机号", "邮箱", "微信", "旺旺ID"].includes(号.类型)) return null;
   // 本人已点过「不是」的跳过，出下一位的卡（E-850 审查必改）
-  const { 点过不是的客户 } = await import("./repeat-inquiry-v1");
   const ids = await 全公司查号(prisma, 号.类型, 号.值, 号.键);
   const 点过 = await 点过不是的客户(prisma, 我, ids, 号.值);
   const 挑 = await 首条撞的(prisma, ids.filter((id) => !点过.has(id)));
@@ -399,11 +399,17 @@ async function 名查重候选(名k: string, 公k: string): Promise<名查重行
   return 行.map((r) => ({ ...r, customerNo: r.customerNo == null ? null : Number(r.customerNo) }));
 }
 
+/** P-挂靠-06：本次提交的号码里有已批准二次新建的，对应的客户（名字撞上这几位放行）；号们 不传 / 为空 = 空集 */
+async function 批过的客户(我: string, 号们?: readonly (string | null | undefined)[]): Promise<Set<string>> {
+  if (!号们?.length) return new Set();
+  return 已批准二次新建的客户(prisma, 我, 号们);
+}
+
 /**
  * 新建客户按客户名（和填了的公司）查重：全公司在用的客户都比（看全部；回收站里的软删扩展已经滤掉）。
  * 公海、没负责人的不算；撞了好几位认建档最早的，先认我名下的
  */
-export async function 客户名查重(我: string, 读的我: 谁 | null, 名: string, 公司?: string | null, 入口?: string): Promise<名撞结论 | null> {
+export async function 客户名查重(我: string, 读的我: 谁 | null, 名: string, 公司?: string | null, 入口?: string, 号们?: readonly (string | null | undefined)[]): Promise<名撞结论 | null> {
   if (!企业版()) return null;
   const 名k = 名键(名 ?? "");
   const 公k = 名键(公司 ?? "");
@@ -411,12 +417,13 @@ export async function 客户名查重(我: string, 读的我: 谁 | null, 名: s
   const 们 = await 名查重候选(名k, 公k);
   const 撞名 = (c: { name: string }) => 够长(名k) && 名键(c.name) === 名k;
   const 撞公司 = (c: { school: string | null }) => 够长(公k) && !!c.school && 名键(c.school) === 公k;
-  const 命中 = 们.filter((c) => 撞名(c) || 撞公司(c));
+  // P-挂靠-06：本人已批准的二次新建对应的那位客户（批准是对这个号码、这位客户的许可）名字撞上不再拦；撞上别人名下另一位同名的照旧
+  const 批过 = await 批过的客户(我, 号们);
+  const 命中 = 们.filter((c) => (撞名(c) || 撞公司(c)) && !批过.has(c.id));
   if (!命中.length) return null;
   const 我的 = 命中.find((c) => c.salesOwnerId === 我);
   if (我的) return { 我名下: { 客户名: 全称或显名(我的), 客户id: 我的.id, 按: 撞名(我的) ? "客户名" : "公司名" } };
   // 本人 24 小时内点过「不是」且名键对得上的跳过，往下给下一位出卡（E-850 审查必改）
-  const { 点过不是的客户 } = await import("./repeat-inquiry-v1");
   const 键们 = new Set([够长(名k) ? 名k : "", 够长(公k) ? 公k : ""].filter(Boolean));
   const 点过 = await 点过不是的客户(prisma, 我, 命中.map((c) => c.id), (键值) => 键们.has(名键(键值)));
   for (const c of 命中) {
@@ -433,14 +440,16 @@ export async function 客户名查重(我: string, 读的我: 谁 | null, 名: s
  * 点「不是」时记的名字（名键，全角半角、空白、大小写不计）要和这次交的客户名 / 公司名对得上。
  * 撞到我自己名下的、没撞上任何人的 = false（照旧走 客户名查重）；会出卡的里面有一位没点过 = false；撞到同组 / 公海 / 本人名下的 = false（点过别人的不是绕不过，E-850 必改 6）；只有无负责人 / 占位负责人的免点
  */
-export async function 名撞放行(我: string, 名: string, 公司?: string | null): Promise<boolean> {
+export async function 名撞放行(我: string, 名: string, 公司?: string | null, 号们?: readonly (string | null | undefined)[]): Promise<boolean> {
   if (!企业版()) return false;
   const 名k = 名键(名 ?? "");
   const 公k = 名键(公司 ?? "");
   if (!够长(名k) && !够长(公k)) return false;
-  const 命中 = (await 名查重候选(名k, 公k)).filter((c) => (够长(名k) && 名键(c.name) === 名k) || (够长(公k) && !!c.school && 名键(c.school) === 公k));
+  const 候选 = (await 名查重候选(名k, 公k)).filter((c) => (够长(名k) && 名键(c.name) === 名k) || (够长(公k) && !!c.school && 名键(c.school) === 公k));
+  // 先过滤候选、候选非空再查批准；只认本次提交的号码（号们 不传 = 不放行）
+  const 批过 = 候选.length ? await 批过的客户(我, 号们) : new Set<string>();
+  const 命中 = 候选.filter((c) => !批过.has(c.id));
   if (!命中.length || 命中.some((c) => c.salesOwnerId === 我)) return false;
-  const { 撞的都点过否 } = await import("./repeat-inquiry-v1");
   const 键们 = new Set([够长(名k) ? 名k : "", 够长(公k) ? 公k : ""].filter(Boolean));
   return 撞的都点过否(prisma, 我, 命中.map((c) => c.id), (键值) => 键们.has(名键(键值)));
 }

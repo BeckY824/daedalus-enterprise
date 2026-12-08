@@ -58,6 +58,7 @@ import { 客户在市场手里 } from "@/lib/enterprise/market-transfer";
 import { 页面可自动分配, 暂不分配项目of, 市场分配限指定 } from "@/lib/enterprise/cust-auto-assign";
 import { 客户默认分配方向 } from "@/lib/enterprise/assign-direction-db";
 import { 读组织 } from "@/lib/enterprise/org";
+import { 详情页撤回入口 } from "@/lib/enterprise/line-withdraw";
 import { 有待驳回申请 } from "@/lib/enterprise/restore-request";
 import { 系统管理员们 } from "@/lib/enterprise/tri-state-people";
 import { 驳回恢复申请 } from "@/app/(app)/notice-actions";
@@ -312,6 +313,8 @@ export default async function CustomerDetailPage({
   const 我是系统管理员 = 企 && 是系统管理员(me, 组织);
   // 「查重留痕」只读卡（二阶段 4.4）：开关默认关，关着 / 没权限 0 查询；开着且有权才读台账两句（总数 + 近 20 条）
   const 留痕卡 = 企 && 查重留痕卡开着() && 能看留痕卡(me, 组织, customer) ? await 读留痕卡(customer.id) : null;
+  // 条线总管理在最近一次转让上看「撤回」（P-转-59 三）：能不能撤、不能撤的原因复用服务端那一套校验；别的角色不读这一遍
+  const 线撤判 = 企 ? await 详情页撤回入口(me, customer.id, 换负责人记录.at(-1)?.kind) : null;
   const 标过的计划 = 企 ? 标计划归属(customer.plans, me.id, 我是系统管理员, 归属人们)[0] : null;
   const 标过的待办计划 = 待办计划 ? (企 ? 标计划归属(待办计划, me.id, 我是系统管理员, 归属人们) : 待办计划.map((p) => ({ ...p, 他人: false, 可操作: true, 标签: null }))) : undefined;
   // 号码类的几种（手机、座机、WhatsApp、传真）和电话一样过脱敏器；微信、邮箱、旺旺：藏的角色照旧，公海里只留前 2 位（联系方式脱敏）
@@ -404,6 +407,7 @@ export default async function CustomerDetailPage({
       自动分配方向={能自动分 ? await 客户默认分配方向(await 读组织(), customer.id, me.id, await 暂不分配项目of({ id: customer.id, salesOwnerId: customer.salesOwnerId!, bizLine: customer.bizLine })) : undefined}
       原负责人领不回={!!customer.pool && 拦原负责人() && (await 我放出去的公海客户([{ id: customer.id, 在公海: true, salesOwnerId: customer.salesOwnerId }], me.id)).length > 0}
       换负责人记录={换负责人记录}
+      线撤={线撤判}
       旺旺们={旺旺们}
       项目们={项目们}
       参与项目们={参与项目们}

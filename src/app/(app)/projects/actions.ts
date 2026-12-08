@@ -35,7 +35,7 @@ import { 入口建档向导 } from "@/lib/enterprise/dupe-ledger";
 import { 验联系人号码们, 号码种类表, 种类叫法, type 验好的行 } from "@/lib/enterprise/customer-v2-db";
 import { 每人最多号码 } from "@/lib/enterprise/customer-v2";
 import type { Prisma } from "@/generated/prisma";
-import { 登记接着建, 记联系人带号 } from "@/lib/project/hook";
+import { 登记接着建, 记联系人带号, 记接着号们 } from "@/lib/project/hook";
 import { 签首条附件票 } from "@/lib/enterprise/first-follow-ticket";
 import { 清历史隐藏标记 } from "@/lib/enterprise/history-hide";
 import { 规整向导, 规整沟通, 向导接着建, 规整只建客户, 只建客户接着建, 项目来源默认, 占位名提示, 下一步不能早于今天, type 建好的, type 建好的客户, type 向导联系人, type 向导项目, type 向导跟进 } from "@/lib/project/wizard";
@@ -134,6 +134,10 @@ function 向导号们(input: Pick<建档向导输入, "客户" | "联系人">): 
   const WA = [input.客户.extra?.whatsapp, ...行们.filter((r) => r?.kind === "whatsapp").map((r) => r.value)]
     .filter((x): x is string => typeof x === "string" && !!x.trim()).map((whatsapp) => ({ whatsapp }));
   return [...[input.客户.phone, 企号, input.联系人?.phone, ...手机行].filter((x): x is string => typeof x === "string" && !!x.trim()), ...WA];
+}
+/** 向导号们 里的字符串号码（名字放行核本次提交的全部号码用，WhatsApp 不算；服务端自己算，不信前端直交） */
+function 向导号字们(input: Pick<建档向导输入, "客户" | "联系人">): string[] {
+  return 向导号们(input).filter((x): x is string => typeof x === "string");
 }
 /**
  * 新建弹窗没开「项目」开关（P-界面-36，11-15）：只建客户、主要联系人和首条沟通（团队版算客户沟通；企业版挂在新客户自带的潜客培育项目上，11-17）。
@@ -325,6 +329,7 @@ export async function 建档向导(输入: 建档向导输入) {
     }));
     // 联系人带着号：第一行可以空着（M-必填-01 任一联系方式；只有座机这类占不了企业号码的号也能建）。第一行的号建好也记到主要联系人（saveCustomer，E-260）
     if (号码行?.有) 记联系人带号(接着);
+    记接着号们(接着, 向导号字们(input));
     let r: Awaited<ReturnType<typeof saveCustomer>>;
     try {
       // 新客户的业务线跟项目走（客户那一步没另选时；交了个空的也算没选，M-必填-13）。
@@ -506,6 +511,7 @@ async function 只建客户写(me: Awaited<ReturnType<typeof requireUser>>, 输�
     await 记别的号行(tx, customerId, 建了.contactId ?? null, 别的号行);
   }));
   if (号码行?.有) 记联系人带号(接着);
+  记接着号们(接着, 向导号字们({ 客户, 联系人: 输入.联系人 }));
   let r: Awaited<ReturnType<typeof saveCustomer>>;
   try {
     r = await saveCustomer({ ...客户, id: undefined, updatedAt: null, base: null }, 接着, 入口建档向导);

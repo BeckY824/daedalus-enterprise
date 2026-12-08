@@ -104,7 +104,7 @@ afterAll(() => prisma.$disconnect());
 describe("/api/feishu/events 门槛与配置读取", () => {
   it("非企业版返回 404，不写库", async () => {
     vi.stubEnv("CRM_ENTERPRISE", "0");
-    vi.stubEnv("ENT_FEISHU_VERIFICATION_TOKEN", 测试校验码);
+    await setSetting(连接键("feishu"), { verificationToken: encryptSecret(测试校验码) });
     const body = JSON.stringify({ type: "url_verification", token: 测试校验码, challenge: "ch_1" });
     const res = await POST(构造请求(body));
     expect(res.status).toBe(404);
@@ -137,6 +137,15 @@ describe("/api/feishu/events 门槛与配置读取", () => {
     expect(await prisma.inboundCommunicationIngest.count()).toBe(0);
   });
 
+  it("库里没有飞书连接就当没配：环境变量里有整套凭据也回 503，不读 env 兜底", async () => {
+    vi.stubEnv("ENT_FEISHU_ENCRYPT_KEY", 测试加密钥);
+    vi.stubEnv("ENT_FEISHU_VERIFICATION_TOKEN", 测试校验码);
+    const 体 = JSON.stringify({ type: "url_verification", token: 测试校验码, challenge: "ch_env_only" });
+    const res = await POST(构造请求(体, { encryptKey: 测试加密钥 }));
+    expect(res.status).toBe(503);
+    expect(await prisma.inboundCommunicationIngest.count()).toBe(0);
+  });
+
   it("库里有 encryptKey 就不回落环境变量；库里值解不开回 503 并打一行日志（不含请求体）", async () => {
     vi.stubEnv("ENT_FEISHU_VERIFICATION_TOKEN", "env_token_should_not_mix");
     await setSetting(连接键("feishu"), { encryptKey: encryptSecret(测试加密钥), verificationToken: encryptSecret(测试校验码) });
@@ -153,6 +162,20 @@ describe("/api/feishu/events 门槛与配置读取", () => {
     expect(日志).toHaveBeenCalledTimes(1);
     expect(String(日志.mock.calls[0].join(" "))).not.toContain("secret_body_marker");
     日志.mockRestore();
+  });
+
+  it("客户端中途断开 / 读请求体出错回 400（不是 500），不落库", async () => {
+    await setSetting(连接键("feishu"), { encryptKey: encryptSecret(测试加密钥) });
+    const 断开流 = new ReadableStream<Uint8Array>({
+      start(c) {
+        c.enqueue(new TextEncoder().encode("{\"a\":"));
+        c.error(new Error("aborted"));
+      },
+    });
+    const 断开 = { headers: new Headers(), body: 断开流 } as unknown as NextRequest;
+    const res = await POST(断开);
+    expect(res.status).toBe(400);
+    expect(await prisma.inboundCommunicationIngest.count()).toBe(0);
   });
 
   it("超 1MB 回 413（声明超限与无 content-length 流式超限），未配凭据 / 非企业版不读 body", async () => {
@@ -260,11 +283,9 @@ describe("/api/feishu/events 正常消息与重复消息幂等", () => {
     expect(外部请求拦截).not.toHaveBeenCalled();
   });
 
-  it("带媒体与合并转发消息：自动提取 attachmentRef 引用（环境变量兜底凭据同样生效）", async () => {
-    await prisma.setting.deleteMany({ where: { key: 连接键("feishu") } });
+  it("带媒体与合并转发消息：自动提取 attachmentRef 引用", async () => {
+    await setSetting(连接键("feishu"), { encryptKey: encryptSecret(测试加密钥), verificationToken: encryptSecret(测试校验码) });
     invalidateSettingsCache();
-    vi.stubEnv("ENT_FEISHU_ENCRYPT_KEY", 测试加密钥);
-    vi.stubEnv("ENT_FEISHU_VERIFICATION_TOKEN", 测试校验码);
 
     const 语音事件 = 假消息事件({
       eventId: "ev_audio_01",
@@ -379,9 +400,10 @@ describe("/api/feishu/events 签名错与坏输入拦截", () => {
   });
 
   it("防重放：签名通过但时间戳偏离当前超 300 秒回 401，窗口内放行（注入时钟）", async () => {
-    vi.useFakeTimers();
+    vi.useFakeTimers({ toFake: ["Date"] });
     try {
-      vi.setSystemTime(new Date(Date.now() + 400 * 86400e3));
+      vi.setSystemTime(new Date(Date.now() + 400 * 86400e3)); // 基准 = 真实现在 + 400 天，不写死日历日期
+      await new Promise((r) => setTimeout(r, 1)); // 只假 Date：setTimeout 仍是真的，会自己走完
       const 现在 = Math.floor(Date.now() / 1000);
       const 体 = JSON.stringify(假消息事件({ eventId: "ev_replay_01" }));
       const 试 = (偏移: number) =>

@@ -15,11 +15,13 @@ import { 分段查 } from "@/lib/sql-chunk";
 import { getSetting } from "@/lib/settings";
 import { recordAudit } from "@/lib/audit";
 import { 企业版 } from "./switch";
+import { 能力 } from "@/lib/capability";
 import { 同号标题, 同号节点 } from "./same-number-mark";
 import { 读组织 } from "./org";
 import { notify } from "./notify";
 import { 直属上级of } from "./org-core";
 import { 验号码 } from "./contact-format";
+import { 全公司查号 } from "./contact-dedupe";
 import { 规整手机号, 同号写法 } from "@/lib/phone";
 import { 读一位三态 } from "./tri-state-hold";
 import { 总管理of } from "./attach-approval";
@@ -56,10 +58,28 @@ export function 去格式(值: string): string {
  * 批准时刻在 30 天内（同 判二次新建 的有效期）；驳回 / 待审批不算，别人的批准不算
  */
 export async function 有已批准二次新建(db: Pick<typeof prisma, "entRepeatCreateGate">, 我id: string, 号值: string, 现在: Date = new Date()): Promise<boolean> {
-  if (!企业版() || !号值) return false;
+  if (!能力("dedup-trace") || !号值) return false;
   const 起 = new Date(现在.getTime() - 二次新建天数 * 24 * 60 * 60_000);
   const g = await db.entRepeatCreateGate.findFirst({ where: { userId: 我id, numberValue: 规整号码值(号值), status: "已批准", decidedAt: { gte: 起 } }, select: { id: true } });
   return !!g;
+}
+/**
+ * 本人已批准的二次新建（30 天内）所对应的客户 id（P-挂靠-06）：批准是对「这个号码、这位客户」的许可，名字查重撞上这几位时放行。
+ * 只认本次提交的号码（提交号们，规整后比）：批准的号码不在本次提交里 = 不放行（换号码同名照拦）；提交号们为空 = 空集。
+ * 批准记录只存号码，客户按号码全公司查（同号码查重）；驳回 / 待审批 / 超过 30 天的不算，别人的批准不算。现在 可注入
+ */
+export async function 已批准二次新建的客户(db: Pick<typeof prisma, "entRepeatCreateGate"> & Parameters<typeof 全公司查号>[0], 我id: string, 提交号们: readonly (string | null | undefined)[], 现在: Date = new Date()): Promise<Set<string>> {
+  const ids = new Set<string>();
+  if (!能力("dedup-trace")) return ids;
+  const 号 = [...new Set((提交号们 ?? []).filter((x): x is string => typeof x === "string" && /\d{5,}/.test(x.replace(/[\s-]/g, ""))).map(规整号码值))];
+  if (!号.length) return ids;
+  const 起 = new Date(现在.getTime() - 二次新建天数 * 24 * 60 * 60_000);
+  const 批们 = await 分段查(号, (段) => db.entRepeatCreateGate.findMany({ where: { userId: 我id, status: "已批准", decidedAt: { gte: 起 }, numberValue: { in: 段 } }, select: { numberValue: true } }));
+  for (const v of new Set(批们.map((g) => g.numberValue))) {
+    const 验 = 验号码("手机号", v);
+    for (const id of await 全公司查号(db, "手机号", 验.ok ? 验.值 : v, 验.ok ? 验.键 : "")) ids.add(id);
+  }
+  return ids;
 }
 /** 本人 24 小时内点过「不是」（填理由新建）且点时的键对得上（号码规整后比 / 调用方给函数自己比）的客户；出卡循环跳过它们、撞的都点过否 判它们已点（E-850 审查必改） */
 export async function 点过不是的客户(db: Pick<typeof prisma, "entDupeHit">, 我id: string, ids: readonly string[], 号值?: string | ((键值: string) => boolean)): Promise<Set<string>> {
