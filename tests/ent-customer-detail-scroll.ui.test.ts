@@ -294,19 +294,6 @@ it("带 AI 浮标：1024 / 1280 / 1366 / 1680 宽栏都铺到窗口底，整页�
   }
 });
 
-it("带 AI 浮标、反馈提示出着：栏照样铺到底，滚到底让出提示的高度", async () => {
-  const { page, errors } = await open(1680, 760, true);
-  try {
-    await page.evaluate(() => { document.documentElement.classList.add("fbt-room"); document.documentElement.style.setProperty("--fbt-room", "120px"); });
-    const 起 = await 量(page);
-    expect(起.页滚).toBeLessThanOrEqual(0);
-    expect(起.底).toBeGreaterThanOrEqual(760 - 24);
-    const 留 = await page.locator(".rec > .rec-rail:first-child").evaluate(e => { e.scrollTop = e.scrollHeight; return e.getBoundingClientRect().bottom - e.lastElementChild!.getBoundingClientRect().bottom; });
-    expect(留).toBeGreaterThanOrEqual(116);
-    expect(errors).toEqual([]);
-  } finally { await page.close(); }
-});
-
 /* 11-11 用户：「沟通记录模块，目前是无限长度。但是我需要你给他设一个最长的长度（整页显示上给待办留位置）。多的就在模块内上下移动。」
    项目模式 30 条沟通：三档常见笔记本窗口下，首屏同时看得到沟通记录卡头 + 筛选行和待办卡标题；记录列表在卡里滚，卡头、筛选行不动；
    列表滚到底再滚交给整栏（不套死，11-01 拿掉 60vh 限高就是因为滚不下去） */

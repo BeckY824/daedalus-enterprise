@@ -607,26 +607,22 @@ button.rail-upd.hot:hover { background: color-mix(in srgb, var(--brand) 16%, var
 .fb-title-link { margin-left: auto; padding: 0; border: 0; background: none; font: inherit; font-size: var(--fs-note); font-weight: 400; color: var(--text-muted); cursor: pointer; white-space: nowrap; }
 .fb-title-link:hover { color: var(--brand); }
 .fb-title-link:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; border-radius: 4px; }
-/* 左下角那条轻提示：挨着左栏、对着带红点的反馈键。不是模态，不抢焦点 */
-.fbt { position: fixed; z-index: 30; left: calc(var(--rail-w) + 12px); bottom: 14px; display: flex; align-items: center; gap: 10px;
-  width: min(340px, calc(100vw - var(--rail-w) - 24px)); padding: 10px 8px 10px 14px; border: 1px solid var(--line); border-radius: var(--r-card);
-  background: var(--panel); box-shadow: var(--shadow-pop); animation: aitask-in var(--t) var(--ease); }
+/* 「我们回复了你的反馈」轻提示（12-08 起在顶部，与撤销条同一套 --fb-top；同时出现时撤销条在上、它排在下面）。方案 C：纯白柔影、无边框、语义圆点。不是模态，不抢焦点 */
+.fbt { --fb-top: 16px; position: fixed; z-index: 1055; left: 50%; top: calc(var(--fb-top) + var(--undo-h, 0px)); transform: translateX(-50%);
+  display: flex; align-items: center; gap: 10px; width: min(380px, calc(100vw - 32px)); min-height: 44px; padding: 6px 8px 6px 16px; border: 0; border-radius: var(--r-card);
+  background: var(--panel); box-shadow: var(--sc-edge), 0 2px 4px rgb(0 0 0 / 0.05), 0 10px 28px rgb(0 0 0 / 0.14); animation: undo-in var(--t) var(--ease-spring) both; }
+@media (max-width: 767px) { .fbt { --fb-top: calc(env(safe-area-inset-top, 0px) + 56px); } }
+.fbt-ic { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--sc-info); }
+body:has(.update-bar) .fbt { margin-top: 36px; }
 .fbt-t { display: flex; flex-direction: column; flex: 1; min-width: 0; }
 .fbt-t b { font-size: var(--fs-note); font-weight: 600; color: var(--ink); }
 .fbt-t span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-min); color: var(--text-muted); }
 .fbt-go { flex: none; padding: 4px 10px; border: 0; border-radius: var(--r-ctl); background: var(--brand-bg); color: var(--brand); font: inherit; font-size: var(--fs-note); font-weight: 500; cursor: pointer; }
 .fbt-go:hover { background: color-mix(in srgb, var(--brand) 16%, var(--brand-bg)); }
-.fbt-x { flex: none; width: 24px; height: 24px; display: inline-flex; align-items: center; justify-content: center; padding: 0; border: 0; border-radius: var(--r-ctl);
+.fbt-x { flex: none; width: 32px; height: 32px; display: inline-flex; align-items: center; justify-content: center; padding: 0; border: 0; border-radius: var(--r-ctl);
   background: none; color: var(--text-faint); font-size: var(--fs-min); cursor: pointer; }
 .fbt-x:hover { background: var(--hover); color: var(--ink); }
 .fbt-go:focus-visible, .fbt-x:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
-@media (max-width: 767px) { .fbt { left: 12px; width: calc(100vw - 24px); } }
-/* 提示出着时正文底下让出它的高度（--fbt-room 由 FeedbackReplyToast 量好写上）：滚到底，列表的分页、最后一行都在它上面。
-   正文的内边距写在 AppShell 行内，所以要 !important。首页那种贴底的输入框自己往上垫，正文就不用再让一截 */
-html.fbt-room .main:not(:has(.cli-composer-sticky)) { padding-bottom: var(--fbt-room) !important; }
-html.fbt-room .cli-composer-sticky { padding-bottom: calc(var(--fbt-room) + 6px); }
-/* 中栏那种自己滚的列表（最近客户等）不归正文的内边距管，自己让 */
-html.fbt-room .pane-rows { padding-bottom: calc(var(--fbt-room) + 12px); }
 
 /* 左栏右边那条能拖的缝：贴着分隔线骑在上面，平时看不见，指上去才显出来。
    6px 宽是拿得住的最小值——再窄就得瞄准，而这不是个需要精准的动作 */
@@ -4324,19 +4320,16 @@ body:has(.update-bar) .undo-bar { margin-top: 36px; }
 @keyframes fab-spin { to { rotate: 360deg; } }
 
 /* 正文底下给浮标让出一截：滚到底，分页和最后一行的按钮都在它上面，不被它压着。
-   正文的内边距写在 AppShell 行内，所以要 !important；反馈提示出着时两个取大的（它在左下、浮标在右下） */
+   正文的内边距写在 AppShell 行内，所以要 !important（反馈提示 12-08 起在顶部，不再占底部） */
 /* 11-15 起这一截也给 AI 浮窗的输入框态留着（--ai-room，见 .dock-float 段）：**开不开浮窗都是这一个数**，
    浮窗是叠在页面上的一层，开它不动正文排版（原来开着时另按浮窗量出的高加一截，记录页的三栏被顶短、在浮窗上沿截断）。
    has-ai-fab 由壳按「这一页摆不摆浮标」给，桌面上浮窗开着时也不摘（AppShell 留AI位） */
 .has-ai-fab { --ai-room: 160px; }
 .has-ai-fab .app-content:not(:has(.cli-composer-sticky)) { padding-bottom: var(--ai-room) !important; }
-html.fbt-room .has-ai-fab .app-content:not(:has(.cli-composer-sticky)) { padding-bottom: max(var(--ai-room), var(--fbt-room)) !important; }
 /* 客户、项目详情（各栏自己滚）例外：正文底下不让那 88，栏一直铺到窗口底（10-31 用户「我要整个页面本来就有显示」，
    原来栏底下空一截灰、一进来像要往下滑）。让位挪进各栏自己的滚动里：滚到底，最后一张卡停在浮标、反馈提示上面。
    选择器多叠一层 html body / .app-content，是为了盖过上面两条带 !important 的 */
 .has-ai-fab { --detail-tail: calc(var(--ai-room) - 16px); }
-html.fbt-room .has-ai-fab .main { --detail-tail: max(calc(var(--ai-room) - 16px), var(--fbt-room)); }
-html.fbt-room .main { --detail-tail: max(64px, var(--fbt-room)); }
 @media (min-width: 768px) {
   html body .main.app-content.app-content:has(:is(.rec-page, .proj-wrap)) { padding-bottom: 22px !important; }
   .main .rec-page > .rec > .rec-col { padding-bottom: var(--detail-tail, 0px); }
@@ -4358,10 +4351,8 @@ html.fbt-room .main { --detail-tail: max(64px, var(--fbt-room)); }
 @keyframes dock-from-fab { from { opacity: 0; scale: .96; } to { opacity: 1; scale: 1; } }
 
 @media (max-width: 767px) {
-  .ai-fab { width: 40px; height: 40px; right: 16px; bottom: calc(16px + env(safe-area-inset-bottom)); }
+  .ai-fab { width: 40px; height: 40px; right: 16px; bottom: calc(16px + env(safe-area-inset-bottom) + var(--kb-lift, 0px)); }
   /* 手机上反馈提示是一整条横在底下：浮标抬到它上面 */
-  html.fbt-room .ai-fab { bottom: calc(var(--fbt-room) + 6px + env(safe-area-inset-bottom)); }
-  html.fbt-room .has-ai-fab .app-content:not(:has(.cli-composer-sticky)) { padding-bottom: calc(var(--fbt-room) + 72px) !important; }
   /* 手机上的 AI 面板：同一块 AiDock 铺满屏（390 宽摆不下正文 + 380 的一栏），× 收起。拖宽度那条缝没意义，藏掉 */
   .dock {
     position: fixed; inset: 0; z-index: 40; width: auto; height: 100dvh; border-left: 0;
@@ -7390,8 +7381,7 @@ button.proj-miss-chip { cursor: pointer; }
 @media (max-width: 767px) { .profile-suggest-close, .profile-suggest-one-close { width: 44px; height: 44px; display: inline-flex; align-items: center; justify-content: center; } .profile-suggest-head { padding-block: 0; } }
 /* 桌面卡宽 300（= 客户页右栏宽），不盖中栏「新建沟通」（1280 下钮 x862–950，卡左缘 964）；窄屏卡让出 AI 浮标（40 高 + 16 边 + 间距） */
 @media (max-width: 767px) {
-  .profile-suggest-float { width: min(420px, calc(100vw - 32px)); bottom: calc(80px + env(safe-area-inset-bottom)); max-height: calc(100dvh - 108px - env(safe-area-inset-bottom) - env(safe-area-inset-top)); }
-  html.fbt-room .profile-suggest-float { bottom: calc(var(--fbt-room) + 70px + env(safe-area-inset-bottom)); max-height: calc(100dvh - 108px - var(--fbt-room) - env(safe-area-inset-bottom) - env(safe-area-inset-top)); }
+  .profile-suggest-float { width: min(420px, calc(100vw - 32px)); bottom: calc(80px + env(safe-area-inset-bottom) + var(--kb-lift, 0px)); max-height: calc(100dvh - 108px - var(--kb-lift, 0px) - env(safe-area-inset-bottom) - env(safe-area-inset-top)); }
 }
 /* 触屏：卡里确认 / 忽略 / 勾选行 / 来源句的盒子本身 ≥44 高（12-03 实操量的是盒子，伪元素扩区不算） */
 @media (pointer: coarse), (max-width: 767px) {

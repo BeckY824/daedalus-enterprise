@@ -25,7 +25,7 @@
  *
  * 动效全走 globals.css 的令牌（--t / --t-fast / --ease / --ease-spring），这里不写数。
  */
-import { useEffect, useSyncExternalStore, type CSSProperties } from "react";
+import { useEffect, useLayoutEffect, useRef, useSyncExternalStore, type CSSProperties } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { 跑出原因, type 做的结果 } from "@/lib/confirm-result";
 
@@ -285,12 +285,31 @@ function UndoBarView() {
     return () => window.removeEventListener("keydown", 键);
   }, [id, 数着]);
 
+  // 把条的高度写到 <html> 的 --undo-h：「我们回复了你的反馈」那条（.fbt）排在它下面，不叠（折行的长句也跟着量）
+  const 框 = useRef<HTMLDivElement>(null);
+  const 有条 = !!条;
+  useLayoutEffect(() => {
+    const el = 框.current;
+    const root = document.documentElement;
+    if (!有条 || !el) return;
+    const 量 = () => root.style.setProperty("--undo-h", `${el.offsetHeight + 8}px`);
+    量();
+    if (typeof ResizeObserver === "undefined") return () => root.style.removeProperty("--undo-h");
+    const 盯 = new ResizeObserver(量);
+    盯.observe(el);
+    return () => {
+      盯.disconnect();
+      root.style.removeProperty("--undo-h");
+    };
+  }, [有条]);
+
   if (!条) return null;
   const 错 = 条.态 === "挡了" || 条.态 === "没成" || 条.态 === "半";
   const 环 = { "--undo-ms": `${条.毫秒}ms` } as CSSProperties;
   return (
     <div
       key={条.id}
+      ref={框}
       className="undo-bar"
       role={错 ? "alert" : "status"}
       aria-live={错 ? "assertive" : "polite"}
@@ -344,8 +363,14 @@ function UndoBarView() {
           </svg>
         </>
       )}
-      {错 && (
-        <button type="button" className="undo-x" aria-label="关闭" onClick={() => 收起(条.id)}>
+      {(错 || 条.态 === "数") && (
+        <button
+          type="button"
+          className="undo-x"
+          aria-label="关闭"
+          title={条.态 === "数" ? "关闭（不撤销）" : undefined}
+          onClick={() => (条.态 === "数" ? 到点了(条.id) : 收起(条.id))}
+        >
           <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden><path d="M2 2l6 6M8 2l-6 6" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" /></svg>
         </button>
       )}
