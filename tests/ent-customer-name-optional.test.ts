@@ -136,7 +136,7 @@ describe("新建：企业版名称必填（E-1033，12-08 取代 11-19 选填；
   });
 
   it("建档向导 / 只建客户：空名同样被拒，整笔不留", async () => {
-    const { 建档向导, 只建客户 } = await import("@/app/(app)/projects/actions");
+    const { 建档向导, 建档只建客户: 只建客户 } = await import("@/app/(app)/projects/actions");
     const 客户 = { name: "  ", phone: "13800000041", bizLine: "内贸" };
     const a = await 建档向导({ 客户, 联系人: { name: "", phone: "13800000041" }, 项目: { name: "x", amount: 0, currency: "CNY", ownerId: "tester-id" }, 跟进: { type: "PHONE", content: "聊了", 节点: "潜客培育" } } as never);
     expect(a).toMatchObject({ ok: false, error: 新建客户名必填话 });

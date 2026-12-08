@@ -191,6 +191,20 @@ it("客户名称必填（E-1033，12-08 取代 11-19 选填）：名称空着点
   }
 });
 
+it("客户名框下常驻一行灰字「客户名写单位，不要写联系人姓名」（E-1035）：空着、填了都在，不挡保存；1280 和手机 390 不横向溢出", async () => {
+  for (const w of [1280, 390]) {
+    const page = await 开(w);
+    try {
+      const 框 = page.getByRole("dialog");
+      const 灰字 = 框.locator("[data-ge='客户名'] [data-testid=name-unit-hint]");
+      expect(await 灰字.innerText()).toBe("客户名写单位，不要写联系人姓名");
+      await 框.getByLabel("客户名称").fill("华东展具");
+      expect(await 灰字.count()).toBe(1);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    } finally { await page.close(); }
+  }
+});
+
 it("没开项目：号码、客户名离开输入框自动查重；建好走「只建客户」，带客户业务线、下一步时间，不带项目；落到新客户页", async () => {
   const page = await 开(1280);
   try {

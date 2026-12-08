@@ -35,7 +35,7 @@ import { 释义下拉, type 客户字典释义 } from "@/components/DictNote";
 import ChannelPicker, { type 可选渠道 } from "@/components/ChannelPicker";
 import { 渠道触点们, 客户介绍触点 } from "@/lib/enterprise/touchpoint";
 import { 动作出错话 } from "@/lib/stale-deploy";
-import { 全称提示, 名称框提示, 新建客户名必填话 } from "@/lib/enterprise/fullname-hint";
+import { 全称提示, 名称框提示, 新建客户名必填话, 客户名写单位话 } from "@/lib/enterprise/fullname-hint";
 
 export type CustomerRow = {
   id: string;
@@ -535,7 +535,10 @@ function CustomerFormInner({
               label={企业 ? "客户全称" : `${b.customer}姓名`}
               name="name"
               rules={企业 ? (editing ? undefined : [requiredText(新建客户名必填话)]) : [requiredText("请输入姓名")]}
-              extra={全称灰字 ? <span className="fullname-hint" data-testid="fullname-hint" title={全称灰字}>{全称灰字}</span> : undefined}
+              extra={企业 ? <>
+                <div className="cr-hint" data-testid="name-unit-hint">{客户名写单位话}</div>
+                {全称灰字 ? <span className="fullname-hint" data-testid="fullname-hint" title={全称灰字}>{全称灰字}</span> : null}
+              </> : undefined}
             >
               <Input placeholder={企业 ? 名称框提示 : "如：张三"} maxLength={企业 ? 200 : undefined} />
             </Form.Item>

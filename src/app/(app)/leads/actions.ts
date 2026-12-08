@@ -253,7 +253,8 @@ export async function convertLead(id: string, 跟进?: 向导跟进): Promise<
   if (!lead) return { ok: false as const, error: "线索不存在" };
   if (lead.customerId) return { ok: false as const, error: "该线索已转化" };
   // E-1033：企业版线索转客户也是页面上新建客户，名称必填（线索没名字的，先到线索上补名称再转；导入进来的线索不受影响，只管这一步）
-  if (企业版() && !hasVisibleText(线索转档案(lead, b.fields, b.template === "trade").name)) {
+  const 是企业版 = 企业版();
+  if (是企业版 && !hasVisibleText(线索转档案(lead, b.fields, b.template === "trade").name)) {
     return { ok: false as const, error: 新建客户名必填话 };
   }
   // 外贸：没有电话、有邮箱的线索按邮箱认人建档（2026-10-07，同客户表单和导入，lib/email-dedupe.ts）
@@ -282,9 +283,9 @@ export async function convertLead(id: string, 跟进?: 向导跟进): Promise<
     // 看全部：同事的客户也算已经有了（团队版业务员，lib/team-scope.ts）
     const dup = await 看全部(async () =>
       tx.customer.findFirst({
-        where: 企业版() ? await 企业线索撞的(tx, phone, 邮箱) : phone ? await 同号条件(tx, phone, 起) : await 同邮箱条件(tx, 邮箱!),
+        where: 是企业版 ? await 企业线索撞的(tx, phone, 邮箱) : phone ? await 同号条件(tx, phone, 起) : await 同邮箱条件(tx, 邮箱!),
         // 企业版撞了好几位认建档最早的那位（同 首条撞的）
-        ...(企业版() ? { orderBy: [{ createdAt: "asc" as const }, { id: "asc" as const }] } : {}),
+        ...(是企业版 ? { orderBy: [{ createdAt: "asc" as const }, { id: "asc" as const }] } : {}),
         select: { id: true, name: true, salesOwnerId: true, channelOwnerId: true, pool: { select: { customerId: true } }, salesOwner: { select: { name: true } } },
       }),
     );

@@ -199,8 +199,6 @@ export async function 建档向导(输入: 建档向导输入) {
     let 建档方向: 分配方向 | undefined;
     // 企业版新建线索要选渠道或渠道触点（10-26：直接选渠道，不是来源类型；P-渠道-08 起触点也算）
     if (企业版()) {
-      // E-1033：页面上新建客户名称必填（saveCustomer 也拦，这里先挡、不留半截）
-      if (!hasVisibleText(String(input.客户.name ?? ""))) return { ok: false as const, error: 新建客户名必填话 };
       if (是占位值(String(input.客户.name ?? ""))) return { ok: false as const, error: 占位名提示("客户名称") };
       // 渠道和渠道触点至少一个（P-渠道-08）：公司资源 / 客户介绍来的主渠道留空、选触点
       const 触点 = 认渠道触点(input.客户.touchpoint);
@@ -405,8 +403,12 @@ async function 建档前挡(me: Awaited<ReturnType<typeof requireUser>>, 输入:
   const 客户 = 输入 && typeof 输入 === "object" ? (输入 as { 客户?: unknown }).客户 : null;
   if (!客户 || typeof 客户 !== "object") return { ok: false as const, error: "建档信息不完整，请从头再走一遍" };
   // 页面上「新建」「新线索」不摆，这里再拦
-  const 新建挡 = 企业版() ? 不能新建项目话(me, await 权限组织()) : null;
-  return 新建挡 ? { ok: false as const, error: 新建挡 } : null;
+  const 企 = 企业版();
+  const 新建挡 = 企 ? 不能新建项目话(me, await 权限组织()) : null;
+  if (新建挡) return { ok: false as const, error: 新建挡 };
+  // E-1033：页面上新建客户名称必填，建档向导 / 只建客户一律在最前面挡（后面各步不留半截；saveCustomer 落库也拦）
+  if (企 && !hasVisibleText(String((客户 as { name?: unknown }).name ?? ""))) return { ok: false as const, error: 新建客户名必填话 };
+  return null;
 }
 
 /*
@@ -459,7 +461,6 @@ async function 只建客户写(me: Awaited<ReturnType<typeof requireUser>>, 输�
     const 客源 = await 落到渠道(客户.channelId ? String(客户.channelId) : null, me);
     if (!客源.ok) return { ok: false as const, error: 客源.error };
     if (是主渠道入口(客户.channelId)) 客户 = { ...客户, channelId: 客源.id };
-    if (!hasVisibleText(String(客户.name ?? ""))) return { ok: false as const, error: 新建客户名必填话 };
     if (是占位值(String(客户.name ?? ""))) return { ok: false as const, error: 占位名提示("客户名称") };
     const 触点 = 认渠道触点(客户.touchpoint);
     if (触点 === undefined) return { ok: false as const, error: `渠道触点只能是 ${渠道触点们.join(" / ")}` };
