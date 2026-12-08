@@ -7,7 +7,7 @@ import { LinkPending } from "@/components/NavProgress";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Card } from "antd";
 import { SchemeChip } from "@/components/SchemeC";
-import { LeftOutlined, RightOutlined } from "@ant-design/icons";
+import { FolderAddOutlined, LeftOutlined, RightOutlined } from "@ant-design/icons";
 import { FoldSplit, ProjectFold, 模块钮色 } from "../../projects/[id]/ProjectFold";
 import ProjectDetail, { type 项目详情Props } from "../../projects/[id]/ProjectDetail";
 import { 客户页项目地址 } from "@/lib/project/customer-detail-href";
@@ -130,7 +130,7 @@ function useLandingFlash(): string | null {
  * 项目多时横向滚动，滚得动的那一头渐隐、出左右箭头；换页签时把当前那颗滚到中间。点哪颗切哪个项目（到 ?project= 的链接，同原页签）。
  * 同事项目照旧只给带锁的个数
  */
-export function ProjectSwitch({ 数据, 当前id }: { 数据: 项目区数据; 当前id: string | null }) {
+export function ProjectSwitch({ 数据, 当前id, 计数 }: { 数据: 项目区数据; 当前id: string | null; 计数?: number }) {
   const 亮id = useLandingFlash();
   const 亮 = (id: string | undefined) => (!!id && id === 亮id ? " cd-pj-flash" : "");
   const 排 = useRef<HTMLDivElement>(null);
@@ -161,7 +161,7 @@ export function ProjectSwitch({ 数据, 当前id }: { 数据: 项目区数据; �
   const 地址 = (id: string) => 客户页项目地址(数据.customerId, id);
   return (
     <div className="cd-pj">
-      <span className="cd-cap">项目</span>
+      <span className="cd-cap">项目{计数 != null && <span className="cd-cap-n" data-testid="cd-pj-count"> {计数}</span>}</span>
       {页签们.length > 0 && (
         <>
           {能滚.左 && <button type="button" className="cd-pj-scroll" aria-label="往左看项目" onClick={() => 滚一下(-1)}><LeftOutlined /></button>}
@@ -225,14 +225,19 @@ export default function ProjectZone({ 数据, 槽, 挂动作, 报忙 }: { 数据
     router.replace(`${客户页}${查 ? `?${查}` : ""}${window.location.hash}`, { scroll: false });
   }, [参数字, 显示的, 客户页, router]);
   if (!数据.当前) {
+    // 纯空：没锁着的、没只看进度的、没创建人可看的、没售后回访可记的——只有这种才用「还没有项目」那套新文案（E-602 / r84 两条分支文案不动）
+    const 纯空 = 数据.锁数 <= 0 && !(数据.只看进度数 ?? 0) && !数据.创建人看的项目?.length && !槽.记售后回访;
     return (
       <section className="rec-zone" aria-label="项目">
         {/* 没有项目也有提醒：仍在项目区（中栏）顶上 */}
         {槽.提醒 && <div className="cd-alert">{槽.提醒}</div>}
-        <div className="cd-zh"><ProjectSwitch 数据={数据} 当前id={null} /></div>
+        {/* 空态卡（12-08 J）：「项目 N」收进纯白卡顶栏，下面是居中的图标 + 标题 + 副文案 + 主按钮；N 照现有可见项目数 */}
+        <div className="cd-empty-card" data-testid="project-zone-empty-card">
+        <div className="cd-zh cd-empty-hd"><ProjectSwitch 数据={数据} 当前id={null} 计数={数据.页签们.length + (数据.创建人看的项目?.length ?? 0)} /></div>
         <div className={`cd-empty${数据.创建人看的项目?.length ? " cd-empty-compact" : ""}`} data-testid="project-zone-empty">
           {/* 名下有我能记售后回访的交付结清项目（我看不到它，所以没有页签）：不说「还没有项目」，指到下面的「记售后回访」（3703 实操 r84）；
               同事还有锁着的项目时不说「没有在推的项目」（同事可能正在推），说我这边看不到 */}
+          {!数据.创建人看的项目?.length && <span className="cd-empty-ic" aria-hidden="true"><FolderAddOutlined /></span>}
           <div className="cd-empty-t" hidden={!!数据.创建人看的项目?.length}>{槽.记售后回访 ? (数据.锁数 > 0 ? "没有你能看的在推项目" : "没有在推的项目") : 空标题(数据)}</div>
           {/* 市场成员自己建、已分给销售的项目：只看进度、不当页签（3703 12-01）。说清在哪看，点过去搜到它、高亮那一行 */}
           {数据.只看进度数 ? (
@@ -256,7 +261,8 @@ export default function ProjectZone({ 数据, 槽, 挂动作, 报忙 }: { 数据
           ) : null}
           <div className="cd-empty-d">
             {槽.记售后回访 ? `有交付结清的项目，可以在下面「沟通记录」点「记售后回访」。${槽.开建项目 ? "有新需求点「＋ 新建项目」。" : ""}`
-              : 槽.开建项目 ? "阶段、沟通、待办都记在项目里。点「＋ 新建项目」或右上角「更多操作」给这位客户开一个。" : 槽.全只读 ? "这位客户你只能看。" : "项目由负责人新建。"}
+              : 纯空 ? (槽.开建项目 ? "阶段推进、沟通记录和跟进待办都会沉淀在项目里，现在就为这位客户开启第一个项目。" : "这位客户还没有项目。")
+              : 槽.开建项目 ? "阶段、沟通、待办都记在项目里。点「＋ 新建项目」给这位客户开一个。" : 槽.全只读 ? "这位客户你只能看。" : "项目由负责人新建。"}
           </div>
           <转走回执条 们={数据.转走回执} />
           {槽.开建项目 && (
@@ -264,6 +270,7 @@ export default function ProjectZone({ 数据, 槽, 挂动作, 报忙 }: { 数据
               ＋ 新建项目
             </button>
           )}
+        </div>
         </div>
         {/* 没有项目也有这位客户的事：老的沟通记录（不挂项目的）、待办照样摆，只看 */}
         <div className="cd-mid cd-empty-more">

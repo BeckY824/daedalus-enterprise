@@ -359,3 +359,26 @@ it("回收提醒没开 / 没设天数：一条轻条（标签 + 一句话 + 去�
     await page.close();
   }
 });
+
+it("J 统计条选中格：浅品牌底 + 品牌深色 600 标签 + 左右各缩 16 的 2px 底边色条；没有 inset 双框；四格竖线贯通；480 宽 2×2", async () => {
+  const { page, errors } = await 打开();
+  const 选 = page.locator(".btodo-card.is-on");
+  expect(await 选.count()).toBe(1);
+  const 样 = await 选.evaluate(e => { const c = getComputedStyle(e); const a = getComputedStyle(e, "::after"); return { 影: c.boxShadow, 键重: getComputedStyle(e.querySelector(".home-card-k")!).fontWeight, 条高: a.height, 条左: a.left, 条右: a.right, 条底: a.bottom, 条圆: a.borderTopLeftRadius, 左线: c.borderLeftWidth, 左线色: c.borderLeftColor }; });
+  expect(样.影, "不画 inset 双框").toBe("none");
+  expect(样.键重).toBe("600");
+  expect(样).toMatchObject({ 条高: "2px", 条左: "16px", 条右: "16px", 条底: "0px", 条圆: "0px" });
+  // 四格之间竖线：选中格和未选中格的左线同宽同色（贯通不变）
+  const 线 = await page.locator(".btodo-card").evaluateAll(es => es.map(e => { const c = getComputedStyle(e); return `${c.borderLeftWidth} ${c.borderLeftColor}`; }));
+  expect(new Set(线.slice(1)).size).toBe(1);
+  // 键盘可达：聚焦时有可见描边
+  await page.locator(".btodo-card").nth(0).focus();
+  await page.keyboard.press("Tab"); await page.keyboard.press("Shift+Tab");
+  expect(await page.locator(".btodo-card").nth(0).evaluate(e => getComputedStyle(e).outlineStyle)).not.toBe("none");
+  expect(errors).toEqual([]);
+  await page.close();
+  const 窄 = await 打开({}, 480);
+  const 列数 = await 窄.page.locator(".btodo-cards").evaluate(e => getComputedStyle(e).gridTemplateColumns.split(" ").length);
+  expect(列数).toBe(2);
+  await 窄.page.close();
+});

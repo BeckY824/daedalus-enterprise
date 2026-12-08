@@ -1785,3 +1785,73 @@ it("390 窄宽：步骤条只留当前一步和前后各一步，其余折成「
     expect(await 宽.page.locator(".cd-proc .proj-stage-nodes > .proj-stage-node:not(.proj-stage-exit)").count()).toBeGreaterThan(3);
   } finally { await 宽.page.close(); }
 });
+
+it("J 切换器选中态：外槽冰雾灰 3px / 12px、选中项白底轻柔影 9px、无边框无双圈；阶段是小徽章（未选灰、选中蓝）", async () => {
+  const { page, errors } = await 开(1280, {});
+  try {
+    const 槽 = page.locator(".cd-pj-pills");
+    const 槽样 = await 槽.evaluate(e => { const c = getComputedStyle(e); return { 内: c.paddingLeft, 圆: c.borderTopLeftRadius, 边: c.borderTopWidth, 底: c.backgroundColor }; });
+    expect(槽样).toMatchObject({ 内: "3px", 圆: "12px", 边: "0px" });
+    const 签 = 槽.getByRole("tab");
+    expect(await 签.count()).toBeGreaterThan(1);
+    const 选 = 槽.locator(".cd-pj-pill.on");
+    expect(await 选.count()).toBe(1);
+    const 样 = await 选.evaluate(e => { const c = getComputedStyle(e); return { 圆: c.borderTopLeftRadius, 边: c.borderTopWidth, 影: c.boxShadow, 轮廓: c.outlineStyle, 重: c.fontWeight, 底: c.backgroundColor }; });
+    expect(样.圆).toBe("9px");
+    expect(样.边).toBe("0px");
+    expect(样.轮廓).toBe("none");
+    expect(样.重).toBe("600");
+    expect(样.影).not.toBe("none");
+    expect(样.影, "不再有 2px 的描边影").not.toMatch(/\b2px 0px 0px\b|inset/);
+    expect(await 选.evaluate(e => getComputedStyle(e, "::after").opacity), "选中项没有常驻的光圈").toBe("0");
+    const 徽 = async (el: ReturnType<typeof page.locator>) => el.locator(".cd-pj-st").evaluate(e => { const c = getComputedStyle(e); return { 底: c.backgroundColor, 字: c.color, 圆: c.borderTopLeftRadius }; });
+    const 选徽 = await 徽(选);
+    const 未选徽 = await 徽(槽.locator(".cd-pj-pill:not(.on)").first());
+    expect(选徽.底).not.toBe(未选徽.底);
+    expect(选徽.字).not.toBe(未选徽.字);
+    // 徽章和项目名之间留 ≥ 8px，徽章在名字右边
+    const 名框 = (await 选.locator(".cd-pj-nm").boundingBox())!, 徽框 = (await 选.locator(".cd-pj-st").boundingBox())!;
+    expect(徽框.x - (名框.x + 名框.width)).toBeGreaterThanOrEqual(8);
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});
+
+it("J 空态卡：卡顶栏「项目 0」+ 淡分割线，44×44 / 13px 图标容器，新文案，品牌蓝主按钮（无虚线框）；没有新建权限的人无按钮、副文案是「这位客户还没有项目。」", async () => {
+  const { page, errors } = await 开(1280, { 空: true });
+  try {
+    const 卡 = page.getByTestId("project-zone-empty-card");
+    expect(await 卡.evaluate(e => getComputedStyle(e).borderTopLeftRadius)).toBe("16px");
+    const 头 = 卡.locator(".cd-empty-hd");
+    expect((await 头.innerText()).replace(/\s+/g, " ")).toMatch(/^项目 0/);
+    expect(await 头.evaluate(e => getComputedStyle(e).borderBottomWidth)).toBe("1px");
+    const 空 = page.getByTestId("project-zone-empty");
+    const 图 = (await 空.locator(".cd-empty-ic").boundingBox())!;
+    expect([图.width, 图.height]).toEqual([44, 44]);
+    expect(await 空.locator(".cd-empty-ic").evaluate(e => getComputedStyle(e).borderTopLeftRadius)).toBe("13px");
+    expect(await 空.locator(".cd-empty-ic svg").count()).toBe(1);
+    expect(await 空.locator(".cd-empty-t").innerText()).toBe("这位客户还没有项目");
+    const 全文 = await 空.innerText();
+    expect(全文).toContain("阶段推进、沟通记录和跟进待办都会沉淀在项目里，现在就为这位客户开启第一个项目。");
+    expect(全文).not.toContain("更多操作");
+    const 钮 = 空.getByRole("button", { name: /新建项目/ });
+    expect(await 钮.count()).toBe(1);
+    const 样 = await 钮.evaluate(e => { const c = getComputedStyle(e); return { 高: c.height, 圆: c.borderTopLeftRadius, 边型: c.borderTopStyle, 边宽: c.borderTopWidth, 底: c.backgroundColor, 影: c.boxShadow }; });
+    expect(样).toMatchObject({ 高: "34px", 圆: "10px", 边宽: "0px" });
+    expect(样.边型).not.toBe("dashed");
+    expect(样.影).not.toBe("none");
+    expect(样.底).toBe(await page.evaluate(() => { const d = document.createElement("i"); d.style.color = "var(--brand)"; document.body.append(d); const c = getComputedStyle(d).color; d.remove(); return c; }));
+    // 上下内边距 36–40
+    expect(await 空.evaluate(e => parseFloat(getComputedStyle(e).paddingTop))).toBeGreaterThanOrEqual(36);
+    expect(await 空.evaluate(e => parseFloat(getComputedStyle(e).paddingTop))).toBeLessThanOrEqual(40);
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+  const 只 = await 开(1280, { 空: true, 只读: true });
+  try {
+    const 空 = 只.page.getByTestId("project-zone-empty");
+    expect(await 空.getByRole("button").count()).toBe(0);
+    expect(await 空.locator(".cd-add-big").count()).toBe(0);
+    expect(await 空.locator(".cd-empty-d").first().innerText()).toBe("这位客户还没有项目。");
+    expect(await 空.innerText()).not.toContain("阶段推进");
+    expect(只.errors).toEqual([]);
+  } finally { await 只.page.close(); }
+});

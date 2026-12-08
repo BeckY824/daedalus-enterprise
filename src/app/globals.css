@@ -76,6 +76,10 @@
   --r-ctl: 8px;              /* 控件（16a 起 6 → 8：32 高的控件配 8 圆角；五档 4 / 8 / 10 / 14 / 999） */
   --r-card: 10px;            /* 卡片 */
   --r-pop: 14px;             /* 浮层、抽屉、气泡 */
+  --r-seg: 12px;             /* 分段切换槽（外槽 = 内项 9 + 内边距 3） */
+  --r-seg-in: 9px;           /* 分段切换里选中的那一项 */
+  --r-hero: 16px;            /* 纯白大卡（空态卡） */
+  --r-icon: 13px;            /* 44×44 图标容器 */
   /* 内容卡（16a 那段卡片、列表表格卡）的圆角（设计语言 D-1，11-22）：统一到卡片那档 10（原来借浮层的 --r-pop 14） */
   --r-mod: var(--r-card);
 
@@ -2056,7 +2060,7 @@ a.rec-step-b:hover { background: var(--row-hover); color: var(--ink); }
 .btodo-wrap { container-type: inline-size; min-width: 0; }
 .btodo-cards { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--s3); margin-bottom: var(--s4); }
 .btodo-card { font: inherit; text-align: left; cursor: pointer; }
-.btodo-card.is-on, .btodo-card.is-on:hover { border-color: var(--brand); background: var(--brand-bg); box-shadow: inset 0 0 0 1px var(--brand); }
+.btodo-card.is-on, .btodo-card.is-on:hover { border-color: var(--brand); background: var(--brand-bg); }
 .btodo-card.is-on .home-card-k { color: var(--ink); font-weight: 500; }
 /* 手机、或者 1024 宽 + AI 栏常驻挤到四百多：2×2 */
 @container (max-width: 480px) { .btodo-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
@@ -7142,7 +7146,9 @@ button.proj-miss-chip { cursor: pointer; }
 :root:root:root .btodo-cards > .btodo-card { position: relative; gap: 2px; padding: 14px var(--card-pad) var(--card-pad); border: 0; border-radius: 0; background: transparent; box-shadow: none; }
 :root:root:root .btodo-cards > .btodo-card + .btodo-card { border-left: 1px solid var(--field-line); }
 :root:root:root .btodo-cards > .btodo-card:is(:hover, :active) { border-color: var(--field-line); background: var(--row-hover); box-shadow: none; transform: none; }
-:root:root:root .btodo-cards > .btodo-card.is-on:is(*, :hover, :active) { border-color: var(--field-line); background: var(--brand-bg); box-shadow: inset 0 0 0 1px var(--brand), inset 0 0 0 4px var(--brand-line); }
+:root:root:root .btodo-cards > .btodo-card.is-on:is(*, :hover, :active) { border-color: var(--field-line); background: var(--brand-bg); box-shadow: none; }
+/* 选中色条放底边（11-23 用户「按建议」）：左右各缩 16、2px、不碰圆角；不画 inset 双框 */
+:root:root:root .btodo-cards > .btodo-card.is-on::after { content: ""; position: absolute; left: 16px; right: 16px; bottom: 0; height: 2px; background: var(--brand); pointer-events: none; }
 :root:root:root .btodo-cards > .btodo-card.is-on .home-card-k { color: var(--brand-deep); font-weight: 600; }
 :root:root:root .btodo-cards > .btodo-card:focus-visible { outline: 2px solid var(--brand); outline-offset: -2px; border-radius: 0; }
 @container (max-width: 480px) {
@@ -7541,13 +7547,16 @@ button.proj-miss-chip { cursor: pointer; }
    3. 项目头一行：「项目」同模块标题；项目名放进可横滑的圆角切换条（灰槽 + 白色滑块），胶囊里 项目名 + 阶段（小一档、次文字色）。 */
 :root:root:root .rec-zone .cd-proc .cd-pj > .cd-cap { color: var(--ink); font-size: var(--fs-section); font-weight: 600; }
 :root:root:root .rec-zone .cd-proc .cd-pj[data-nocap] > .cd-cap { display: block; }
-:root:root:root .cd-pj > .cd-pj-pills { flex: 0 1 auto; gap: 0; margin: 0; margin-block: -2px; padding: 4px 2px; position: relative; max-width: 100%; scroll-padding-inline: 2px; border-radius: var(--r-card); background: var(--hover); overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; scrollbar-width: none; }
+/* 12-08 J：外槽冰雾灰底 + 3px 内边距 + 12px 圆角、无边框；选中项 = 白底 + 分段器同款极轻柔影 + 深墨加粗 + 9px 圆角，不画描边 / 双圈；
+   阶段是小号圆角徽章：未选中极浅灰底灰字，选中极浅品牌蓝底柔和蓝字，和项目名之间 8px，名字长时项目名省略、徽章不被挤掉 */
+:root:root:root .cd-pj > .cd-pj-pills { flex: 0 1 auto; gap: 0; margin: 0; margin-block: -1px; padding: 3px; position: relative; max-width: 100%; scroll-padding-inline: 3px; border: 0; border-radius: var(--r-seg); background: var(--hover); overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; scrollbar-width: none; }
 .cd-pj-pills::-webkit-scrollbar { display: none; }
-:root:root:root .cd-pj-pills > .cd-pj-pill { flex: none; height: 28px; max-width: min(260px, 70vw); border: 0; border-radius: var(--r-ctl); background: none; color: var(--ink-soft); font-size: var(--fs-note); }
+:root:root:root .cd-pj-pills > .cd-pj-pill { flex: none; gap: 8px; height: 28px; max-width: min(260px, 70vw); border: 0; border-radius: var(--r-seg-in); background: none; box-shadow: none; color: var(--ink-soft); font-size: var(--fs-note); }
 :root:root:root .cd-pj-pills > .cd-pj-pill:hover:not(.on) { color: var(--ink); background: none; }
-:root:root:root .cd-pj-pills > .cd-pj-pill.on { background: var(--panel); color: var(--ink); font-weight: 600; box-shadow: 0 0 0 1px var(--line-soft), 0 1px 1px rgba(0, 0, 0, 0.08), 0 3px 8px rgba(0, 0, 0, 0.12); }
+:root:root:root .cd-pj-pills > .cd-pj-pill.on { background: var(--panel); color: var(--ink); font-weight: 600; box-shadow: var(--shadow-card); }
 .cd-pj-pills > .cd-pj-pill .cd-pj-nm { flex: 0 1 auto; }
-:root:root:root .cd-pj-pills .cd-pj-st { flex: none; font-size: var(--fs-min); font-weight: 400; color: var(--text-muted); opacity: 1; }
+:root:root:root .cd-pj-pills .cd-pj-st { flex: none; display: inline-flex; align-items: center; height: 18px; padding: 0 6px; border-radius: var(--r-tag); background: var(--row-hover); font-size: var(--fs-min); font-weight: 400; line-height: 18px; color: var(--text-muted); opacity: 1; }
+:root:root:root .cd-pj-pills > .cd-pj-pill.on .cd-pj-st { background: var(--brand-bg); color: var(--brand-deep); }
 :root:root .cd-pj-pills.fade-r { -webkit-mask-image: linear-gradient(90deg, black 0, black calc(100% - var(--edge-fade)), transparent 100%); mask-image: linear-gradient(90deg, black 0, black calc(100% - var(--edge-fade)), transparent 100%); }
 :root:root .cd-pj-pills.fade-l { -webkit-mask-image: linear-gradient(90deg, transparent 0, black var(--edge-fade), black 100%); mask-image: linear-gradient(90deg, transparent 0, black var(--edge-fade), black 100%); }
 :root:root .cd-pj-pills.fade-l.fade-r { -webkit-mask-image: linear-gradient(90deg, transparent 0, black var(--edge-fade), black calc(100% - var(--edge-fade)), transparent 100%); mask-image: linear-gradient(90deg, transparent 0, black var(--edge-fade), black calc(100% - var(--edge-fade)), transparent 100%); }
@@ -7877,3 +7886,13 @@ button.proj-miss-chip { cursor: pointer; }
 .btodo-rc-row.has-pct { grid-template-columns: minmax(0, 14em) minmax(0, 1fr) 3em 4.5em; }
 .btodo-rc-p { text-align: right; font-size: var(--fs-note); font-variant-numeric: tabular-nums; color: var(--text-muted); }
 @container (max-width: 480px) { .btodo-rc-row.has-pct { grid-template-columns: minmax(0, 1fr) 3em 4.5em; } .btodo-rc-row.has-pct .btodo-rc-bar { grid-column: 1 / -1; grid-row: 2; } }
+
+/* ---------- 12-08 J 客户详情「还没有项目」空态卡：纯白 16px 卡，顶栏「项目 N」+ 极淡分割线，下面居中图标 + 标题 + 副文案 + 品牌蓝主按钮 ---------- */
+.cd-empty-card { border-radius: var(--r-hero); background: var(--panel); overflow: hidden; }
+:root:root .cd-empty-card > .cd-zh { margin: 0; padding: var(--s3) var(--s4); border-bottom: 1px solid var(--line-soft); }
+.cd-cap-n { color: var(--text-muted); font-weight: 400; }
+:root:root .cd-empty-card > .cd-empty { padding: 40px var(--s4); background: none; border-radius: 0; display: flex; flex-direction: column; align-items: center; }
+:root:root .cd-empty-card > .cd-empty-compact { align-items: stretch; padding: var(--s4); }
+.cd-empty-ic { display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; margin-bottom: var(--s3); border-radius: var(--r-icon); background: var(--brand-bg); color: var(--brand); font-size: var(--ic); }
+:root:root .cd-empty-card .cd-add-big { height: 34px; margin-top: var(--s4); padding: 0 var(--s4); border: 0; border-radius: var(--r-card); background: var(--brand); color: var(--panel); font-weight: 500; box-shadow: 0 2px 6px var(--brand-line); }
+:root:root .cd-empty-card .cd-add-big:hover { background: var(--brand-deep); color: var(--panel); }

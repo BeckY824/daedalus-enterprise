@@ -213,7 +213,9 @@ it("进程卡卡头：「项目」同模块标题（15 · 600 · --ink）+ 项�
       expect(await 头.getByRole("tablist", { name: "这位客户的项目" }).getByRole("tab").count()).toBeGreaterThan(0);
       const 名 = 头.locator(".cd-pj-pill .cd-pj-nm").first();
       expect(await 名.evaluate(e => getComputedStyle(e).whiteSpace)).toBe("nowrap");
-      expect(await 头.locator(".cd-pj-pill .cd-pj-st").first().evaluate(e => getComputedStyle(e).color)).toBe(await 量变量(page, "--text-muted"));
+      // 12-08 J：阶段是小徽章，选中的蓝字（--brand-deep）、未选中的次文字色（--text-muted）
+      expect(await 头.locator(".cd-pj-pill.on .cd-pj-st").evaluate(e => getComputedStyle(e).color)).toBe(await 量变量(page, "--brand-deep"));
+      if (!单) expect(await 头.locator(".cd-pj-pill:not(.on) .cd-pj-st").first().evaluate(e => getComputedStyle(e).color)).toBe(await 量变量(page, "--text-muted"));
       const 钮 = await 框(头.locator(".proj-stage-acts .split-btn"));
       expect(卡.x + 卡.w - 1 - (钮.x + 钮.w), "完成节点离卡右 16").toBe(16);
       const 头框 = await 框(头);
