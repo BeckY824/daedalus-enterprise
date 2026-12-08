@@ -55,7 +55,7 @@ export async function 读开关值们(): Promise<Partial<Record<开关键, boole
 export const 引导助手开着 = (): boolean => 新功能开着("guide-agent");
 
 /** 给模型的补充说明：界面不出按钮，去处只能靠文字说清。 */
-export const 用法工具说明 = "把「回答」原样说成人话，不要加没有的开关；界面不出按钮，回答里已写了去处，请把路径（如「设置 → 开关总览」）用文字说出来";
+export const 用法工具说明 = "把「回答」原样说成人话，不要加没有的开关；界面上没有可点的入口，回答里已写了去处，请把路径（如「设置 → 开关总览」）用文字说出来";
 
 export const explain_system_usage: Tool = {
   name: "explain_system_usage",
