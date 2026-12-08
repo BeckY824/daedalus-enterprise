@@ -203,8 +203,11 @@ export function ProjectSwitch({ 数据, 当前id }: { 数据: 项目区数据; �
     if (页签们.length <= 1) {
       // 一个项目：名字（放得下合同号的那截）+ 阶段小标 放不下就折；折了还长的照旧一行省略
       const 一 = 框.querySelector<HTMLElement>(":scope > .cd-pj-one"), 名 = 一?.querySelector<HTMLElement>(".cd-pj-nm");
-      const 要宽 = 一 && 名 ? 宽(一) - 名.clientWidth + Math.min(名.scrollWidth, 样本宽(".cd-pj-sample.is-one")) + 字宽 : 0;
-      set档(要折(要宽, 平宽) ? { 折: true, 藏字: false } : 不折);
+      const 样本 = 样本宽(".cd-pj-sample.is-one");
+      const 要宽 = 一 && 名 ? 宽(一) - 名.clientWidth + Math.min(名.scrollWidth, 样本) + 字宽 : 0;
+      // 不折余量只给「名字本来就比合同号样本长、反正一行省略」的；名字刚好是合同号那么长的，余量会把它挤截，宁可照旧折行
+      const 余 = 名 && 名.scrollWidth > 样本 ? 不折余量 : 0;
+      set档(平宽 !== null && 要宽 > 平宽 + 余 ? { 折: true, 藏字: false } : 不折);
       return;
     }
     const 胶囊组 = 框.querySelector<HTMLElement>(":scope > .cd-pj-pills");
