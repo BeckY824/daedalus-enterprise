@@ -33,6 +33,11 @@ describe("标记（验收 1 / 2 / 3）", () => {
     expect(读("src/app/(app)/layout.tsx")).toMatch(/读引导状态\(user\.id, user\.guideSeen\)/);
     expect(读("src/lib/enterprise/guide.ts")).toMatch(/已看过 === true/);
   });
+  it("layout 里 引导身份of 出错不拖垮整页：包 catch、先 unstable_rethrow、读不出就不弹", () => {
+    const s = 读("src/app/(app)/layout.tsx");
+    expect(s).toMatch(/引导身份of\(user\.id\)\.catch\(\(e: unknown\) => \{\s*unstable_rethrow\(e\);\s*return null;\s*\}\)/);
+    expect(s).toMatch(/if \(!身份\) return null;/);
+  });
   it("新建成员的两条路径显式写 guideSeen:false（才弹）", () => {
     const s = 读("src/app/(app)/settings/actions.ts");
     expect((s.match(/guideSeen: false/g) ?? []).length).toBe(2);

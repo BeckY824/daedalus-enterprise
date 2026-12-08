@@ -158,7 +158,12 @@ export default async function AppLayout({
   const 引导 = 带通知 ? await 读引导状态(user.id, user.guideSeen) : null;
   const 引导props = 引导?.弹
     ? await (async () => {
-        const 身份 = await 引导身份of(user.id);
+        const 身份 = await 引导身份of(user.id).catch((e: unknown) => {
+          unstable_rethrow(e);
+          return null;
+        });
+        // 读不出身份就不弹引导（不拖垮整页）
+        if (!身份) return null;
         return { 身份, 已跳过: [...引导.已跳过], 事实: await 读引导事实(user, 身份, 有AI) };
       })()
     : null;
