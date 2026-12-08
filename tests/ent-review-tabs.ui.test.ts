@@ -300,4 +300,10 @@ it("卡点 D2：bv=list 出只读列表（有认领钮、没有三栏）；点�
   await 板.page.getByLabel("卡点视图").locator(".ant-segmented-item", { hasText: "列表" }).click();
   expect(await 去了(板.page)).toEqual(["/overview?tab=block&bv=list"]);
   await 板.page.close();
+  // 窄屏：整页不横滚（列表在自己的容器里滚）
+  for (const w of [390, 768, 1024, 1199]) {
+    const 窄 = await 打开({ 页: "block" }, w, "/overview?tab=block&bv=list");
+    expect(await 不溢出(窄.page), `宽 ${w} 整页横滚`).toBe(true);
+    await 窄.page.close();
+  }
 });
