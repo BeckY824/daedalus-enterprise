@@ -20,8 +20,9 @@ import { 加天 } from "@/lib/enterprise/tri-state";
 import { 只看某人键 } from "@/lib/enterprise/org-core";
 import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 
-const 起 = "2000-11-01";
-const 规则: 组织规则 = { ...默认组织规则, 三态: { ...默认三态规则, 开: true, 内贸: { 沉睡: 21, 待回收: 42, 进公海: 1 }, 外贸: { 沉睡: 21, 待回收: 42, 进公海: 1 } } };
+// 起点按真实当天往前推 60 天（不写死日历日期）：客户 createdAt 是真实建库时刻，钟必须晚于它
+const 起 = 加天(new Date(Date.now() + 8 * 3600_000).toISOString().slice(0, 10), -60);
+const 规则: 组织规则 = { ...默认组织规则, 超时回收: { ...默认组织规则.超时回收, 起算日: 起 }, 三态: { ...默认三态规则, 开: true, 内贸: { 沉睡: 21, 待回收: 42, 进公海: 1 }, 外贸: { 沉睡: 21, 待回收: 42, 进公海: 1 } } };
 const 钟点 = (n: number, hm: string) => new Date(`${加天(起, n)}T${hm}:00+08:00`);
 
 const 人 = {} as Record<"乙" | "丙" | "甲" | "总内", { id: string; name: string }>;

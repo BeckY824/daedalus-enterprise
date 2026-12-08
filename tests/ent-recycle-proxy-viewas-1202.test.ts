@@ -26,6 +26,7 @@ import { 开始视图 } from "@/app/(app)/view-as-actions";
 import { 三态继续持有 } from "@/app/(app)/customers/tri-state-actions";
 import { 三态夜扫 } from "@/lib/enterprise/tri-state-db";
 import { 默认组织规则, 默认三态规则 } from "@/lib/project/org-rules";
+import { 加天 } from "@/lib/enterprise/tri-state";
 import { 视图只读话 } from "@/lib/enterprise/view-as-words";
 
 vi.mock("@/lib/sync/client", () => ({ 读团队: () => null }));
@@ -52,13 +53,13 @@ describe("切换视图点上级代选被拒（E-726）", () => {
     人.乙 = await 建("乙", "sales", 人.甲);
     客户 = (await prisma.customer.create({ data: { name: "客户甲", phone: "13800000001", salesOwnerId: 人.乙 } })).id;
     await setSetting("business", { projectMode: true });
-    await setSetting("orgRules", { ...默认组织规则, 三态: { ...默认三态规则, 开: true, 内贸: { 沉睡: 21, 待回收: 42, 进公海: 1 }, 外贸: { 沉睡: 21, 待回收: 42, 进公海: 1 } } });
+    await setSetting("orgRules", { ...默认组织规则, 超时回收: { ...默认组织规则.超时回收, 起算日: 加天(new Date(Date.now() + 8 * 3600_000).toISOString().slice(0, 10), -60) }, 三态: { ...默认三态规则, 开: true, 内贸: { 沉睡: 21, 待回收: 42, 进公海: 1 }, 外贸: { 沉睡: 21, 待回收: 42, 进公海: 1 } } });
   });
   afterEach(() => { vi.useRealTimers(); vi.unstubAllEnvs(); 罐.票.clear(); 忘掉企业版范围(); });
   afterAll(() => prisma.$disconnect());
 
   it("总管理切到甲、第 42 天点代选：回只读话，库里不多沟通 / 痕，最近跟进不变", async () => {
-    const 日 = (n: number, hm: string) => new Date(new Date(`2000-11-01T${hm}:00+08:00`).getTime() + n * 86400_000);
+    const 日 = (n: number, hm: string) => new Date(new Date(`${加天(new Date(Date.now() + 8 * 3600_000).toISOString().slice(0, 10), -60)}T${hm}:00+08:00`).getTime() + n * 86400_000);
     await 三态夜扫(日(0, "00:05"));
     await 三态夜扫(日(42, "00:05"));
     vi.useFakeTimers({ toFake: ["Date"], now: 日(42, "10:00") });
