@@ -56,10 +56,12 @@ export function 合成摘要(旧: string | null | undefined, 事件: 进展事�
   return [节点 ? `推进到「${节点}」` : "", 条数 > 0 ? `新增 ${条数} 条跟进` : ""].filter(Boolean).join("；");
 }
 
-export type 进展入参 = { projectId: string; /** 做这件事的人（本人推进 / 写跟进不提醒自己） */ 谁: string; 事件: 进展事件; 现在?: Date };
+export type 进展入参 = { projectId: string; /** 做这件事的人（本人推进 / 写跟进不提醒自己） */ 谁: string; 事件: 进展事件; 现在?: Date; /** 批量时调用方在循环外读一次传进来，省得每个项目重读整张组织表 */ org?: Awaited<ReturnType<typeof 读组织于>> };
 
 /**
  * 在事务里调。节点真的变了、沟通真的记下了才调（调用方判）。返回新记或合并了几位点评人（给测试看）；从不抛。
+ * 注意：「先查后建（findUnique 再 create / update）+ 吞唯一约束错」这套并发处理只适用于 SQLite（写事务串行、同一时刻只有一个写者）；
+ * 换成别的库（多写连接并发）要改成 upsert 或显式重试，不能照搬。
  */
 export async function 点评后有进展(tx: Prisma.TransactionClient, 入: 进展入参): Promise<number> {
   try {
@@ -78,7 +80,7 @@ export async function 点评后有进展(tx: Prisma.TransactionClient, 入: 进�
     if (!项目 || 项目.deletedAt) return 0;
     const 人们 = await 看全部(() => 分段查([...最近.keys()], (段) => tx.user.findMany({ where: { id: { in: 段 }, active: true }, select: { id: true, role: true } })));
     if (!人们.length) return 0;
-    const org = await 读组织于(tx);
+    const org = 入.org ?? await 读组织于(tx);
     const 判 = 带已加入(项目);
     const 名 = 公海名打码(项目.name, !!项目.pooledAt || !!项目.customer?.pool);
     const key = 进展键(项目.id, 现在);

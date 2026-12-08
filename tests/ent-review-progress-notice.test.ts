@@ -15,11 +15,13 @@ vi.mock("@/lib/enterprise/feishu-push", () => ({ 推通知们: async () => {} })
 
 import { defaultClient as raw } from "@/lib/prisma";
 import { resetDb } from "./reset";
-import { invalidateSettingsCache } from "@/lib/settings";
+import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 改项目节点, 批量改项目节点 } from "@/lib/project/node-write";
 import { 记项目沟通 } from "@/lib/project/db";
 import { saveFollowUp } from "@/app/(app)/customers/[id]/actions";
+import { patchCustomer } from "@/app/(app)/customers/actions";
+import { 默认组织规则 } from "@/lib/project/org-rules";
 import { 点评进展种类, 合成摘要, 静音点评进展, 静音键, 静音项目of, 进展键 } from "@/lib/enterprise/review-progress-notice";
 import { 我的通知 } from "@/lib/enterprise/notify";
 import { 北京今天零点 } from "@/lib/research/ent-limits";
@@ -140,9 +142,25 @@ describe("不提醒的情形", () => {
   });
   it("改客户资料、改项目名：不提醒", async () => {
     await 点评(教练, 加(-天));
-    await raw.customer.update({ where: { id: 客户 }, data: { phone: "13800000000", addrDetail: "某路 1 号" } });
+    登录.user = { ...登录.user, id: 甲, role: "SALES" };
+    // 走真实的客户保存动作（patchCustomer）；没配必填规则，节点不会被推
+    expect(await patchCustomer(客户, "remark", "备注一下")).toMatchObject({ ok: true });
+    expect(await patchCustomer(客户, "addrDetail", "某路 1 号")).toMatchObject({ ok: true });
+    expect((await raw.project.findUniqueOrThrow({ where: { id: 项目 } })).node).toBe("痛点挖掘");
     await raw.project.update({ where: { id: 项目 }, data: { name: "改名" } });
     expect(await raw.entNotice.count({ where: { kind: 点评进展种类 } })).toBe(0);
+  });
+  it("保存客户资料触发必填齐自动推进（节点往前推了）：点评人照常收到提醒", async () => {
+    await 点评(教练, 加(-天));
+    await setSetting("business", { projectMode: true });
+    await setSetting("orgRules", { ...默认组织规则, 节点推进: { 开: true, 必填: { 痛点挖掘: ["国家"] }, 生效于: null, 范围: "全部" } });
+    登录.user = { ...登录.user, id: 甲, role: "SALES" };
+    expect(await patchCustomer(客户, "country", "德国")).toMatchObject({ ok: true });
+    const 现 = await raw.project.findUniqueOrThrow({ where: { id: 项目 } });
+    expect(现.node).not.toBe("痛点挖掘");
+    const r = await 提醒们(教练);
+    expect(r).toHaveLength(1);
+    expect(r[0].body).toBe(`推进到「${现.node}」`);
   });
   it("没有业务角色（看不到项目）、已停用的点评人：不提醒", async () => {
     await 点评(没角色, 加(-天));

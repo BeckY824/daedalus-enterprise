@@ -12,6 +12,7 @@ import { 作废补位 } from "@/lib/enterprise/invalid-makeup";
 import { 跟着项目重算 } from "@/lib/enterprise/cust-status-auto-db";
 import { 节点变了的提成 } from "./commission-db";
 import { 点评后有进展 } from "@/lib/enterprise/review-progress-notice";
+import { 读组织于 } from "@/lib/enterprise/org";
 import { 节点序号 } from "./nodes";
 import { 企业版字典 } from "./stage-dict";
 import { 在潜客培育, 离开了潜客培育, 撤培育计划, type 撤用库 } from "./nurture-plan";
@@ -99,5 +100,9 @@ export async function 批量改项目节点(tx: Pick<Prisma.TransactionClient, "
   // 离开潜客培育：判 MQL 不合格自动建的培育计划一起撤（E-396）
   if (企业版() && 离开了潜客培育(从.node, 到节点)) for (const projectId of ids) await 撤培育计划(tx, { id: 操作人 }, projectId);
   // F-072：同上，节点往前推进才提醒各项目的点评人。调用方传的是整个事务（这里的类型只收窄到用到的几张表），没有教练主题表的桩跳过
-  if (节点序号({ phase: 从.phase, node: 到节点 }, 企业版字典) > 节点序号(从, 企业版字典) && "entCoachTopic" in tx) for (const projectId of ids) await 点评后有进展(tx as unknown as Prisma.TransactionClient, { projectId, 谁: 操作人, 事件: { 种: "节点", 到: 到节点 } });
+  if (节点序号({ phase: 从.phase, node: 到节点 }, 企业版字典) > 节点序号(从, 企业版字典) && "entCoachTopic" in tx) {
+    const full = tx as unknown as Prisma.TransactionClient;
+    const org = await 读组织于(full).catch(() => undefined); // 循环外读一次，各项目共用（读不到就让每个项目自己读，不挡节点推进）
+    for (const projectId of ids) await 点评后有进展(full, { projectId, 谁: 操作人, 事件: { 种: "节点", 到: 到节点 }, org });
+  }
 }
