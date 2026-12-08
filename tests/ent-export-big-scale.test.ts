@@ -2,7 +2,7 @@ import { afterAll, beforeAll, beforeEach, expect, it, vi } from "vitest";
 vi.mock("next/cache", () => ({ revalidatePath() {} }));
 const 当前 = vi.hoisted(() => ({ 我: { id: "sc-boss", name: "总管理", role: "ADMIN" } }));
 vi.mock("@/lib/auth", () => ({ requireUser: async () => 当前.我, getCurrentUser: async () => 当前.我 }));
-vi.mock("@/lib/enterprise/phone-mask", () => ({ 号码脱敏器: async () => (p: string | null) => p }));
+vi.mock("@/lib/enterprise/phone-mask", async (importOriginal) => ({ ...(await importOriginal<typeof import("@/lib/enterprise/phone-mask")>()), 号码脱敏器: async () => (p: string | null) => p }));
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { 开始完整导出, 读取完整导出批次, 校验完整导出, 导出客户 } from "@/app/(app)/customers/export-action";
