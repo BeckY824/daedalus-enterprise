@@ -37,7 +37,7 @@ import { 每人最多号码 } from "@/lib/enterprise/customer-v2";
 import type { Prisma } from "@/generated/prisma";
 import { 登记接着建, 记联系人带号 } from "@/lib/project/hook";
 import { 市场判定闸, 落市场判定, 市场判定终止 } from "@/lib/enterprise/market-judge-entry";
-import { 合成建档提示 } from "@/lib/enterprise/market-judge-core";
+import { 合成建档提示, 判不合格 } from "@/lib/enterprise/market-judge-core";
 import { 签首条附件票 } from "@/lib/enterprise/first-follow-ticket";
 import { 清历史隐藏标记 } from "@/lib/enterprise/history-hide";
 import { hasVisibleText } from "@/lib/form-validation";
@@ -377,7 +377,7 @@ export async function 建档向导(输入: 建档向导输入) {
     const 分了0 = 分配 ? 再分 ?? (好.项目.ownerId !== me.id ? { 提示: `已指派给 ${负责人.name}`, 转走: true } : null) : null;
     // 市场判定判不合格选终止：建好后走现有终止进程（线索流失、原因必填）；没成功把话带回去，项目和判定已记
     const 终止话 = await 市场判定终止(me, 市场判.判, 建了.projectId);
-    const 分了 = 终止话 || 市场判.判?.去向 === "终止" ? { ...分了0, 提示: 合成建档提示(市场判.判, 终止话, 分了0?.提示) } : 分了0;
+    const 分了 = 终止话 || (市场判.判?.结论 === 判不合格 && 市场判.判.去向 === "终止") ? { ...分了0, 提示: 合成建档提示(市场判.判, 终止话, 分了0?.提示) } : 分了0;
     // contactId：名片原图存到这位联系人的附件上（企业版才有联系人附件；开关关着返回和原来逐字段一样）
     // 首条沟通的截图 / 附件（11-18）：建好这一刻签票给录入人，浏览器凭票接着传（建好就分走了也传得上）
     const 附件票 = 企业版() && 输入.要传附件 === true && 建了.followUpId ? { followUpId: 建了.followUpId, 票: await 签首条附件票(me.id, 建了.followUpId) } : null;
