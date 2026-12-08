@@ -2076,6 +2076,7 @@ export async function 待我批的申请(me: 谁): Promise<待批申请[]> {
 
 /** 批准 / 拒绝入组申请：能改组员的人（负责人、系统管理员）。批准 = 进组（JOINED，同被邀请同意）；拒绝 = 删这行（可再申请）；过期的一律「已作废」 */
 export async function 批入组申请(me: 谁, memberId: string, 同意: boolean): Promise<(结果 & { projectId?: string; 申请人?: string; 项目名?: string })> {
+  if (!能力(能力表.项目)) return { ok: false, error: "入组申请是企业版的功能" };
   const org = await 权限组织();
   const r = await 查完再写(async (tx) => {
     const m = await 看全部(() => tx.projectMember.findUnique({ where: { id: String(memberId ?? "") }, include: { project: { select: { name: true, ownerId: true, pooledAt: true } } } }));
@@ -2083,6 +2084,11 @@ export async function 批入组申请(me: 谁, memberId: string, 同意: boolean
     if (申请已过期(m.createdAt)) return { ok: false as const, error: `这条申请超过 ${入组申请有效天} 天没处理，已经作废了；需要的话请对方重新申请，或直接邀请他` };
     if (!能改组员(me, m.project, org)) return { ok: false as const, error: "只有项目负责人能批入组申请" };
     if (m.project.pooledAt) return { ok: false as const, error: "项目在公海里，先领取再处理申请" };
+    // P-教练-28：申请人批的时候还得是教练（申请后被改成别的角色，这条申请作废）。拒绝照常删，不走这一判
+    if (同意 && !(是教练({ id: m.userId, role: "SALES" }, org) || 是兼教练({ id: m.userId, role: "SALES" }, org))) {
+      await 看全部(() => tx.projectMember.delete({ where: { id: m.id } }));
+      return { ok: false as const, error: "对方已经不是销售教练，这条申请作废了；需要的话请直接邀请他" };
+    }
     if (同意) await 看全部(() => tx.projectMember.update({ where: { id: m.id }, data: { inviteStatus: "JOINED", invitedById: me.id } }));
     else await 看全部(() => tx.projectMember.delete({ where: { id: m.id } }));
     return { ok: true as const, projectId: m.projectId, 申请人: m.userId, 项目名: m.project.name };

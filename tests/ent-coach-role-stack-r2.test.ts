@@ -138,6 +138,26 @@ describe("P-教练-28 教练申请入组", () => {
     expect(能往项目记沟通(我(叠), 别人的项目, org, "JOINED")).toBe(true);
   });
 
+  it("P-教练-28：申请后被改成纯销售（忘掉范围缓存）→ 批同意作废：删申请、不写 JOINED；拒绝照常", async () => {
+    const 例 = "st_demoted"; // 申请时是教练，之后改成纯销售
+    await raw.user.create({ data: { id: 例, email: `${例}@x.com`, name: 例, password: "x", role: "SALES", active: true } });
+    await raw.entMember.create({ data: { userId: 例, bizRole: "coach" } });
+    忘掉企业版范围();
+    const 项目 = await 项("降级申请的", 他);
+    expect(await 申请(例, 项目.id)).toMatchObject({ ok: true });
+    const m = (await 行(项目.id, 例))!;
+    await raw.entMember.update({ where: { userId: 例 }, data: { bizRole: "sales" } });
+    忘掉企业版范围();
+    const r = await 作为(他, () => 批入组申请(我(他), m.id, true));
+    expect(r).toMatchObject({ ok: false, error: expect.stringContaining("不是销售教练") });
+    expect(await 行(项目.id, 例)).toBeNull();
+    // 再来一条：拒绝不受影响
+    await raw.projectMember.create({ data: { projectId: 项目.id, userId: 例, inviteStatus: "APPLYING" } });
+    const m2 = (await 行(项目.id, 例))!;
+    expect(await 作为(他, () => 批入组申请(我(他), m2.id, false))).toMatchObject({ ok: true });
+    expect(await 行(项目.id, 例)).toBeNull();
+  });
+
   it(`${入组申请有效天} 天没批自动作废：不再列在待批里、批不了；再申请 = 重新计时`, async () => {
     const m = (await 行(别人的项目.id, 纯教))!;
     await raw.projectMember.update({ where: { id: m.id }, data: { createdAt: new Date(Date.now() - (入组申请有效天 + 1) * 86400_000) } });

@@ -16,6 +16,11 @@ const 临时 = vi.hoisted(() => {
   return { dir };
 });
 const 登录 = vi.hoisted(() => ({ user: { id: "", name: "", email: "", role: "SALES", title: "", avatar: null } }));
+const 业务 = vi.hoisted(() => ({ 项目模式: undefined as boolean | undefined }));
+vi.mock("@/lib/business", async (原) => {
+  const m = await 原<typeof import("@/lib/business")>();
+  return { ...m, getBusiness: async () => { const b = await m.getBusiness(); return 业务.项目模式 === undefined ? b : { ...b, projectMode: 业务.项目模式 }; } };
+});
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), requireUser: async () => 登录.user, getCurrentUser: async () => 登录.user }));
 vi.mock("@/lib/prisma", async () => {
@@ -54,7 +59,7 @@ const 客 = async (name: string, salesOwnerId: string, phone: string) => {
   await raw.contact.create({ data: { name: `${name}联系人`, customerId: c.id, phone, isPrimary: true } });
   return c;
 };
-let 我的客: { id: string }, 同事的客: { id: string }, 下属的客: { id: string }, 非下的客: { id: string }, 公海的客: { id: string }, 进组的客: { id: string };
+let 挂的客: { id: string }, 我的客: { id: string }, 同事的客: { id: string }, 下属的客: { id: string }, 非下的客: { id: string }, 公海的客: { id: string }, 进组的客: { id: string };
 
 beforeAll(async () => {
   process.env.CRM_ENTERPRISE = "1";
@@ -81,6 +86,9 @@ beforeAll(async () => {
   下属的客 = await 客("下属客户", 下属, 号们.下属);
   非下的客 = await 客("非下客户", 非下, 号们.非下);
   进组的客 = await 客("进组客户", 同事, "13911110005");
+  // 同事名下的客户，上面挂着我自己负责的项目：不算只读，照常能在它下面建项目（不误拦反向）
+  挂的客 = await 客("挂着我项目的客户", 同事, "13911110006");
+  await raw.project.create({ data: { name: "我负责的项目", customerId: 挂的客.id, ownerId: 销, creatorId: 销, phase: "商机", node: "明确需求" } });
   公海的客 = await raw.customer.create({ data: { name: "公海客户", salesOwnerId: 非下, phone: "00000000" } });
   await raw.customerPool.create({ data: { customerId: 公海的客.id } });
   const p = await raw.project.create({ data: { name: "进组项目", customerId: 进组的客.id, ownerId: 同事, creatorId: 同事, phase: "商机", node: "明确需求" } });
@@ -149,6 +157,12 @@ describe("P-教练-02：数据层别人客户下不能新建（6 种事项，含
     expect(await 作为(销, () => 被拦(建.联系人))).toBe("拦");
     expect(await 作为(销, () => 被拦(建.待办))).toBe("拦");
   });
+  // 审查待决：期望是照常放行，但现在 兼教练「读」那一支没把「自己负责的项目挂着的客户」从 别人的 里摘出去（visibility.ts 市场那支摘了），实际被拦。
+  // 用 it.fails 先钉住现状，改好后这条会红，改成 it 即可
+  it.fails("自己负责的项目挂着的客户（客户是同事的）：下面照常能建项目（反向不误拦）", async () => {
+    const 建 = 建们(挂的客.id, 销);
+    expect(await 作为(销, () => 被拦(建.项目))).toBe("放行");
+  });
   it("交互式事务里也拦（不能在事务里另查，开事务前算好）；事务里新建的客户下接着建放行", async () => {
     const r = await 作为(销, () => db.$transaction(async (tx) => {
       const a = await 被拦(() => tx.contact.create({ data: { name: "事务内", customerId: 同事的客.id } }));
@@ -165,6 +179,21 @@ describe("P-教练-02：数据层别人客户下不能新建（6 种事项，含
   it("纯销售和老板不受影响", async () => {
     expect(await 作为(同事, () => 被拦(() => db.contact.create({ data: { name: "自己的", customerId: 同事的客.id } })))).toBe("放行");
     expect(await 作为(老板, () => 被拦(() => db.contact.create({ data: { name: "老板", customerId: 同事的客.id } })))).toBe("放行");
+  });
+});
+
+describe("线索并入同事的客户：看得到也并不过去，事务前就给能看懂的话", () => {
+  it("销售 + 教练看得到同事的客户，并入被拒、线索不动；并入自己的客户不受影响", async () => {
+    const { mergeLeadInto } = await import("@/app/(app)/leads/actions");
+    业务.项目模式 = false; // 项目模式开着时老并入口整个挡，这里测的是关着时的预判
+    登录.user = { id: 销, name: 销, email: `${销}@x.com`, role: "SALES", title: "", avatar: null };
+    const 线 = (name: string, phone: string) => raw.lead.create({ data: { name, phone, ownerId: 销 } });
+    const 别 = await 线("并同事的", 号们.同事);
+    const r = await 作为(销, () => mergeLeadInto(别.id, 同事的客.id));
+    expect(r).toMatchObject({ ok: false, error: expect.stringContaining("同事在跟的") });
+    expect((await raw.lead.findUniqueOrThrow({ where: { id: 别.id } })).status).not.toBe("已转化");
+    const 己 = await 线("并自己的", 号们.销);
+    try { expect(await 作为(销, () => mergeLeadInto(己.id, 我的客.id))).toMatchObject({ ok: true }); } finally { 业务.项目模式 = undefined; }
   });
 });
 
