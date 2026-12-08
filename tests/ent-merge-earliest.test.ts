@@ -116,7 +116,7 @@ describe("四项取建档较早那家", () => {
     const x = await raw.channel.create({ data: { name: "渠道X", channelOwnerId: 市场.id } });
     const a = await 客户({ createdAt: 早前(1), channelId: null, touchpoint: "公司资源" });
     const b = await 客户({ createdAt: 早前(9), channelId: x.id, touchpoint: null });
-    expect((await 执行合并(prisma, a, b, 乙)).ok).toBe(true);
+    expect((await 执行合并(prisma, a, b, 乙, { 已核对: true })).ok).toBe(true);
     expect(await 读(a)).toMatchObject({ channelId: x.id, touchpoint: null });
   });
 
@@ -124,7 +124,7 @@ describe("四项取建档较早那家", () => {
     const y = await raw.channel.create({ data: { name: "渠道Y", channelOwnerId: 市场.id } });
     const a = await 客户({ createdAt: 早前(1), channelId: y.id, attributionChannelId: y.id, channelOwnerId: 市场.id, touchpoint: null });
     const b = await 客户({ createdAt: 早前(9), channelId: null, touchpoint: "客户介绍" });
-    const r = await 执行合并(prisma, a, b, 乙);
+    const r = await 执行合并(prisma, a, b, 乙, { 已核对: true });
     expect(r.ok).toBe(true);
     if (!r.ok) return;
     expect(await 读(a)).toMatchObject({ channelId: null, attributionChannelId: null, channelOwnerId: null, touchpoint: "客户介绍" });
@@ -137,7 +137,7 @@ describe("四项取建档较早那家", () => {
     const 乙渠 = await raw.channel.create({ data: { name: "渠道乙", channelOwnerId: 市场.id } });
     const a = await 客户({ createdAt: 早前(1), channelId: 甲.id, attributionChannelId: 甲.id, channelOwnerId: 乙.id });
     const b = await 客户({ createdAt: 早前(9), channelId: 乙渠.id, attributionChannelId: 乙渠.id, channelOwnerId: null });
-    const r = await 执行合并(prisma, a, b, 乙);
+    const r = await 执行合并(prisma, a, b, 乙, { 已核对: true });
     expect(r.ok).toBe(true);
     if (!r.ok) return;
     expect(await 读(a)).toMatchObject({ channelId: 乙渠.id, attributionChannelId: 乙渠.id, channelOwnerId: 市场.id });
@@ -150,7 +150,7 @@ describe("四项取建档较早那家", () => {
     const 乙渠 = await raw.channel.create({ data: { name: "渠道乙", channelOwnerId: 市场.id } });
     const a = await 客户({ createdAt: 早前(1), channelId: 甲.id, attributionChannelId: 甲.id, channelOwnerId: 乙.id });
     const b = await 客户({ createdAt: 早前(9), channelId: 乙渠.id, attributionChannelId: 乙渠.id, channelOwnerId: 市场.id });
-    const r = await 执行合并(prisma, a, b, 乙);
+    const r = await 执行合并(prisma, a, b, 乙, { 已核对: true });
     expect(r.ok).toBe(true);
     if (!r.ok) return;
     await raw.customer.update({ where: { id: a }, data: { channelOwnerId: 乙.id } });
@@ -164,7 +164,7 @@ describe("四项取建档较早那家", () => {
     const x = await raw.channel.create({ data: { name: "渠道X", channelOwnerId: 市场.id } });
     const a = await 客户({ createdAt: 早前(1), channelId: x.id, attributionChannelId: x.id, channelOwnerId: 市场.id, touchpoint: "公司资源" });
     const b = await 客户({ createdAt: 早前(9), channelId: x.id, attributionChannelId: x.id, channelOwnerId: 市场.id, touchpoint: null });
-    expect((await 执行合并(prisma, a, b, 乙)).ok).toBe(true);
+    expect((await 执行合并(prisma, a, b, 乙, { 已核对: true })).ok).toBe(true);
     expect(await 读(a)).toMatchObject({ channelId: x.id, touchpoint: "公司资源" });
   });
 
@@ -173,7 +173,7 @@ describe("四项取建档较早那家", () => {
     const 乙渠 = await raw.channel.create({ data: { name: "渠道乙", channelOwnerId: 市场.id } });
     const a = await 客户({ createdAt: 早前(1), channelId: 甲.id, attributionChannelId: 甲.id, channelOwnerId: 乙.id, touchpoint: null });
     const b = await 客户({ createdAt: 早前(9), channelId: 乙渠.id, attributionChannelId: 乙渠.id, channelOwnerId: 市场.id, touchpoint: "客户介绍" });
-    const r = await 执行合并(prisma, a, b, 乙);
+    const r = await 执行合并(prisma, a, b, 乙, { 已核对: true });
     expect(r.ok).toBe(true);
     if (!r.ok) return;
     await raw.customer.update({ where: { id: a }, data: { touchpoint: "公司资源" } });
@@ -189,7 +189,7 @@ describe("四项取建档较早那家", () => {
     const 乙渠 = await raw.channel.create({ data: { name: "渠道乙", channelOwnerId: 市场.id } });
     const a = await 客户({ createdAt: 早前(1), channelId: 甲.id, attributionChannelId: 甲.id, channelOwnerId: 乙.id });
     const b = await 客户({ createdAt: 早前(9), channelId: 乙渠.id, attributionChannelId: 乙渠.id, channelOwnerId: 市场.id });
-    const r = await 执行合并(prisma, a, b, 乙);
+    const r = await 执行合并(prisma, a, b, 乙, { 已核对: true });
     expect(r.ok).toBe(true);
     if (!r.ok) return;
     const 单 = await raw.entCustomerMerge.findUniqueOrThrow({ where: { id: r.mergeId } });
