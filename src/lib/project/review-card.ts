@@ -11,7 +11,7 @@
  */
 import { prisma } from "@/lib/prisma";
 import { chatJSON } from "@/lib/llm";
-import { 计量回执, 计量调用, 预估点数 } from "@/lib/enterprise/credit-meter";
+import { 计量回执, 计量调用, 取预估点数 } from "@/lib/enterprise/credit-meter";
 import { 能看项目, 权限项目选, 带已加入 } from "@/lib/enterprise/permissions";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 露客户, 看得到的客户 } from "@/lib/project/db";
@@ -162,5 +162,5 @@ async function 生成(projectId: string, userId: string): Promise<复盘结果> 
 /** 一键复盘：只读；调用人对项目没有查看权就拒绝。计量模式扣点，非计量模式（c2 现状）不碰账本 */
 export async function 生成项目复盘卡(projectId: string, userId: string): Promise<复盘结果> {
   if (!projectId || !userId) return { ok: false, error: "缺少项目或用户" };
-  return 计量回执(计量调用({ 入口: "ai-review-card", 用户: userId, 预估点数: 预估点数["ai-review-card"] }, () => 生成(String(projectId), String(userId))));
+  return 计量回执(计量调用({ 入口: "ai-review-card", 用户: userId, 预估点数: () => 取预估点数("ai-review-card") }, () => 生成(String(projectId), String(userId))));
 }

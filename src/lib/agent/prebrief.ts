@@ -40,7 +40,7 @@ import { 显示节点名 } from "@/lib/project/stage-dict";
 import { 是历史分析, 是仅记录用 } from "@/lib/project/system-created";
 import { 原负责人回避, 回避豁免 } from "@/lib/project/pool-owner";
 import { 项目页去向 } from "@/app/(app)/projects/[id]/load";
-import { 计量回执, 计量调用, 预估点数 } from "@/lib/enterprise/credit-meter";
+import { 计量回执, 计量调用, 取预估点数 } from "@/lib/enterprise/credit-meter";
 import type { 授权状态 } from "@/lib/license";
 
 export type 战前速览 = {
@@ -196,7 +196,7 @@ export async function 生成战前速览(input: 战前速览入参, userId: stri
         {
           入口: "ai-prebrief",
           用户: userId,
-          预估点数: 预估点数["ai-prebrief"],
+          预估点数: () => 取预估点数("ai-prebrief"),
           请求号,
           重复时: () => ({ ok: false as const, error: 重复话 }),
           授权状态: 选项.授权状态,
