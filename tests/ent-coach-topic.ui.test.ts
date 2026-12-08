@@ -157,7 +157,7 @@ it("写点评框（原「发起主题」）：项目、节点、填写人锁定�
   expect(await 框.locator("input, textarea").count()).toBe(2);
   // 设计语言 E1（D03 / D14）：提交键「发送」一直能点；空着点，两格下面报红、焦点到主题，不交
   const 送 = page.getByTestId("coach-topic-send");
-  expect(await 送.innerText()).toMatch(/^保\s*存$/);
+  expect(await 送.innerText()).toMatch(/^发\s*送$/);
   expect(await 送.isDisabled()).toBe(false);
   await 送.click();
   expect(await 框.locator(".fm-err").allInnerTexts()).toEqual(["请写一句主题", "请写点评或建议"]);
