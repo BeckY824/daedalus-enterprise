@@ -478,7 +478,7 @@ describe("边界：空输入、北京时间跨月跨季", () => {
       const 旧 = 北京(年, 11, 31, 86400 - 1), 新 = new Date(旧.getTime() + 1000);
       expect(看板各档(新)).toEqual(页看板各档(新));
       expect(看板各档(旧)).toEqual(页看板各档(旧));
-      const 项: 看板项目[] = [{ channelId: "a", phase: "线索", result: null, amount: 0, currency: "CNY", createdAt: 旧, 节点们: [] }];
+      const 项: 看板项目[] = [{ channelId: "a", phase: "线索", result: null, amount: 0, currency: "CNY", createdAt: 旧, 判定: null, 节点们: [] }];
       const 新底 = 看板底数(["a"], 项, [], 新), 旧底 = 看板底数(["a"], 项, [], 旧);
       expect(新底).toEqual(算看板底数(["a"], 项, [], 新));
       expect(旧底).toEqual(算看板底数(["a"], 项, [], 旧));
