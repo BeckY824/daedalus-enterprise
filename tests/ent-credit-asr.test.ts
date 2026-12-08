@@ -119,19 +119,23 @@ describe("记转写计量", () => {
       warn.mockRestore();
     }
   });
-  it("转写做完才到月上限：不抛、不记账，记「事后记账超月上限」漏记（和余额不足分开）", async () => {
+  it("转写做完才到月上限：已发生的消耗照扣，记 1 笔 credit_member_cap 审计，不漏记", async () => {
     vi.useRealTimers(); // 账本行的 createdAt 是库引擎写的真实时刻，月初按真实现在算
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     try {
-      vi.setSystemTime(真今); // 账本行的时间是库写的真实时刻，月上限按「现在」所在的北京月算：时钟拨回真实现在
+      vi.setSystemTime(真今); // 月上限按「现在」所在的北京月算：时钟拨回真实现在
       await 入账({ 点数: 100, 来源: "调整" });
       await 改月上限({ 操作人: { id: "adm", name: "管" }, 成员: { id: "u1", name: "甲" }, 新值: 5 });
       await 记转写计量(录, 15 * 分, 授权(100, false)); // 10 点：此时已用 0 < 5，放行
-      await 记转写计量({ ...录, id: "rec2" }, 5 * 分, 授权(100, false)); // 已用 10 ≥ 5：挡
-      expect(漏记统计().最近).toMatchObject({ 入口: "asr", 类型: "事后记账超月上限" });
-      expect(await 余额()).toBe(90);
+      await 记转写计量({ ...录, id: "rec2" }, 5 * 分, 授权(100, false)); // 已用 10 ≥ 5：照扣 5 点，只记审计
+      expect(await 余额()).toBe(85);
+      expect(漏记统计().次数).toBe(0);
+      const 审计 = await prisma.auditLog.findMany({ where: { action: "credit_member_cap" } });
+      expect(审计).toHaveLength(1);
+      expect(审计[0].summary).toContain("事后记账未拦");
     } finally {
       warn.mockRestore();
     }
   });
+
 });

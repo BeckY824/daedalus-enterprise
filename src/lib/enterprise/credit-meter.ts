@@ -164,6 +164,8 @@ export type 计量参数<R = never> = {
   BYOK?: boolean;
   /** 免费入口（E-771：名片识别不扣点）：直接放行，不冻结、不记账。给函数 = 确认进了计量模式（授权有效）才去算，c2 没授权时零额外工作 */
   免费?: boolean | (() => boolean | Promise<boolean>);
+  /** 事后记账（转写做完才记）：已发生的消耗照扣，超成员月上限只记一笔审计、不抛错、不拦 */
+  事后记账?: true;
   /** 测试用：直接给授权状态，跳过读盘和缓存 */
   授权状态?: 授权状态;
 };
@@ -231,13 +233,13 @@ export function 启动超时退回钟(opt: { 授权状态?: 授权状态; 间隔
 }
 
 /** 成员月上限挡下 / 超线的审计（审计写不进不影响判定） */
-async function 记月上限审计(用户: string, 入口: string, 已用: number, 上限: number, 只记账: boolean): Promise<void> {
+async function 记月上限审计(用户: string, 入口: string, 已用: number, 上限: number, 只记账: boolean, 事后记账 = false): Promise<void> {
   try {
     const { recordAudit } = await import("@/lib/audit");
     await recordAudit({
       user: { id: 用户, name: "AI 计量" }, action: "credit_member_cap", entity: "Ai", entityId: 入口,
-      summary: 只记账 ? `超月上限（只记账未拦）：成员本月点数已到上限，这次 AI 请求照常放行（${入口}）` : `成员本月点数已到上限，这次 AI 请求被挡（${入口}）`,
-      detail: { 入口, 已用, 上限, ...(只记账 ? { 只记账: true } : {}) },
+      summary: 事后记账 ? `超月上限（事后记账未拦）：转写已完成，已发生的消耗照扣（${入口}）` : 只记账 ? `超月上限（只记账未拦）：成员本月点数已到上限，这次 AI 请求照常放行（${入口}）` : `成员本月点数已到上限，这次 AI 请求被挡（${入口}）`,
+      detail: { 入口, 已用, 上限, ...(只记账 ? { 只记账: true } : {}), ...(事后记账 ? { 事后记账: true } : {}) },
     });
   } catch {
     /* 审计写不进也要照判 */
@@ -248,16 +250,17 @@ async function 记月上限审计(用户: string, 入口: string, 已用: number
  * 成员月上限判定（二阶段 8.2），在冻结前、日上限之后。没给这个人设上限 = 不查账（只多一次设置读取，走缓存）。
  * 顺序：企业总池先判——池子不够（非只记账）先报「点数不足」，不让成员以为是自己的上限；再判本月已用 ≥ 上限就挡。
  * 只记账授权（点数只记账）：和日上限对齐，不挡，只记一笔审计「超月上限（只记账未拦）」。
+ * 事后记账（转写做完才记）：已发生的消耗照扣，超上限只记一笔审计「超月上限（事后记账未拦）」，不抛错、不判池子（池子不够由冻结报点数不足）。
  * 读上限 / 查账出任何错都放行（和别的判定一致：宁可漏拦，不丢 AI 回答），写一条漏记（类型「上限没判」）。挡下时记一条审计，不扣点、不冻结。
  */
-async function 判月上限(授权: 授权, 用户: string, 入口: string, 预估: number): Promise<void> {
+async function 判月上限(授权: 授权, 用户: string, 入口: string, 预估: number, 事后记账 = false): Promise<void> {
   const 只记账 = 授权.点数只记账 === true;
   let 上限: number | null;
   let 已用 = 0;
   try {
     上限 = await 取月上限(用户);
     if (上限 === null) return;
-    if (!只记账) {
+    if (!只记账 && !事后记账) {
       const 余 = await 余额();
       if (余 < 预估) throw new 点数不足错(预估, 余);
     }
@@ -268,8 +271,8 @@ async function 判月上限(授权: 授权, 用户: string, 入口: string, 预�
     return;
   }
   if (已用 < 上限) return;
-  await 记月上限审计(用户, 入口, 已用, 上限, 只记账);
-  if (只记账) return;
+  await 记月上限审计(用户, 入口, 已用, 上限, 只记账, 事后记账);
+  if (只记账 || 事后记账) return;
   throw new 本月点数用完错(已用, 上限);
 }
 
@@ -332,7 +335,7 @@ export async function 计量调用<T, R = never>(参数: 计量参数<R>, fn: ()
     const 点 = Math.min(单笔上限, Math.max(1, Math.ceil(预估)));
     // 同一请求号重复进来（asr 记账重复、整理重试同号）：交给冻结里现成的去重，不先被月上限挡、也不记假漏记
     const 已有冻结 = 参数.请求号 ? await 请求号已有冻结(参数.请求号) : false;
-    if (!已有冻结) await 判月上限(授权, 用户, 参数.入口, 点);
+    if (!已有冻结) await 判月上限(授权, 用户, 参数.入口, 点, 参数.事后记账 === true);
     const r = await 冻结({ 入口: 参数.入口, 用户, 点数: 点, 请求号: 参数.请求号, 授权 });
     if (r.状态 === "余额不足") throw new 点数不足错(r.需要, r.余额);
     if (r.状态 === "请求号已收口" || r.状态 === "请求号冲突") throw new 请求号错(r.状态);

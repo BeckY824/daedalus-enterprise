@@ -179,12 +179,16 @@ export default function MembersTab({
     }
   }
   /** 编辑弹窗里「月上限点数」：值变了才调动作（空 = 清回不限）；没摆这一项（没开计量 / 非管理员）不动 */
-  async function 存月上限(新: number | null | undefined) {
-    if (!摆月上限 || !editing) return;
+  async function 存月上限(新: number | null | undefined): Promise<boolean> {
+    if (!摆月上限 || !editing) return true;
     const 值 = typeof 新 === "number" ? 新 : null;
-    if (值 === (editing.月上限 ?? null)) return;
+    if (值 === (editing.月上限 ?? null)) return true;
     const r = await 设成员月上限Action(editing.id, 值);
-    if (!r.ok) 就地.error(`月上限没改成：${r.error}`);
+    if (!r.ok) {
+      就地.error(`月上限没改成：${r.error}`);
+      return false; // 没存上：只出错误提示，弹窗不关（其余字段已存，再点保存只会重试月上限）
+    }
+    return true;
   }
   async function 存() {
     const v = await form.validateFields().catch(跳到第一处(form));
@@ -194,7 +198,10 @@ export default function MembersTab({
 
     const res = await 提交();
     if (res.ok) {
-      await 存月上限(新月上限);
+      if (!(await 存月上限(新月上限))) {
+        router.refresh();
+        return;
+      }
       就地.success(editing ? "已保存" : "成员已创建");
       setOpen(false);
       router.refresh();
@@ -223,7 +230,10 @@ export default function MembersTab({
       做: async () => {
         const again = await 提交(true);
         if (!again.ok) return { ok: false, error: "error" in again ? again.error : "没保存上，请稍后再试" };
-        await 存月上限(新月上限);
+        if (!(await 存月上限(新月上限))) {
+          router.refresh();
+          return { ok: true }; // 同名确认框里已建好；月上限的错误提示已出，编辑弹窗不关
+        }
         就地.success(editing ? "已保存" : "成员已创建");
         setOpen(false);
         router.refresh();
@@ -373,7 +383,9 @@ export default function MembersTab({
   const 行钮 = (字: string, 图标: ReactNode) => ({ className: "row-act", size: "small" as const, children: 字, icon: 窄 ? undefined : 图标 });
   const 有无效列 = users.some((u) => u.无效跟进数 !== undefined);
   /** 「月上限点数」只在成员编辑弹窗里（8.2，总控定：不加列、不动其他列）：点数计量开着时服务端才下发 月上限，系统管理员才能改 */
-  const 摆月上限 = isAdmin && !!editing && editing.active && editing.月上限 !== undefined;
+  // 弹窗里把账号状态切到停用也要藏（停用成员不设月上限）：看表单里的当前值，没取到按在职
+  const 表单在职 = Form.useWatch("active", form) as boolean | undefined;
+  const 摆月上限 = isAdmin && !!editing && editing.active && 表单在职 !== false && editing.月上限 !== undefined;
   const columns: ColumnsType<Row> = [
     // 姓名这一列只放姓名（11-01 用户：「系统清除掉小字。只留姓名即可」）：权限只看「角色」那一栏，
     // 职位、登录名这些小字容易被误当成权限。登录名在编辑弹窗里看；职位数据不动，只是不显示

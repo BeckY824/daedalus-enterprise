@@ -309,7 +309,7 @@ export async function 记转写计量(r: { id: string; authorId: string; asrTask
     const 点 = async () => 转写点数(时长毫秒, await 取预估点数("asr"));
     let 要 = 0;
     await 计量调用(
-      { 入口: "asr", 用户: r.authorId, 预估点数: async () => (要 = await 点()), 请求号: 转写请求号(r), 重复时: () => undefined, 授权状态 },
+      { 入口: "asr", 用户: r.authorId, 预估点数: async () => (要 = await 点()), 请求号: 转写请求号(r), 重复时: () => undefined, 事后记账: true, 授权状态 },
       async () => undefined,
       () => 要,
     );
@@ -319,7 +319,7 @@ export async function 记转写计量(r: { id: string; authorId: string; asrTask
       await 记漏记("asr", "事后记账余额不足", r.authorId, e, { 录音id: r.id, 需要: e.需要, 余额: e.余额 });
       console.warn(`[录音转写] ${r.id} 转写已完成但点数不足，未记账：${e.message}`);
     } else if (e instanceof 本月点数用完错) {
-      // 转写已经做完了、拦不回来：记一笔漏记（单独类型「事后记账超月上限」），管理员对账看得到；提交转写前已先判过（交一条），走到这里是提交后才到的上限
+      // 事后记账带 事后记账: true，超月上限只记审计不抛，正常走不到这里；兜底：万一抛了，记一笔漏记「事后记账超月上限」
       await 记漏记("asr", "事后记账超月上限", r.authorId, e, { 录音id: r.id, 已用: e.已用, 上限: e.上限 });
       console.warn(`[录音转写] ${r.id} 转写已完成但本月点数已到上限，未记账：${e.message}`);
     } else if (e instanceof 请求号错) {

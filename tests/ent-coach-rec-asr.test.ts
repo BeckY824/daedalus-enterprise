@@ -81,6 +81,8 @@ import { 读转写设置, 设录音点评开关, 设大文件交法, 测转写�
 import { 通道错, 请求体上限字节, type 转写通道, type 提交输入, type 查询结果 } from "@/lib/enterprise/asr/channel";
 import { 腾讯云通道 } from "@/lib/enterprise/asr/tencent";
 import { 清授权缓存 } from "@/lib/enterprise/credit-meter";
+import { 入账, 冻结, 结算 } from "@/lib/enterprise/credit";
+import { 改月上限 } from "@/lib/enterprise/credit-cap";
 import { 清自检缓存 } from "@/lib/enterprise/asr/ffmpeg";
 import { 签取文件地址 } from "@/lib/enterprise/coach-rec-sign";
 import { POST as 开始 } from "@/app/api/coach-rec/start/route";
@@ -327,6 +329,28 @@ describe.skipIf(!有ffmpeg)("全链路（假通道）", () => {
 
 describe.skipIf(!有ffmpeg)("交不上、重试", () => {
   beforeEach(() => 开关(true));
+  it("录音人已到月上限：不调通道.提交，整理失败，原因是「本月点数已用到上限，请找管理员调整」", async () => {
+    授权桩.状态 = { 状态: "有效", 授权: { 版本: 1, 客户: "测试", 席位: null, 到期: null, 点数月额: 1000, 点数只记账: false, 启用功能: ["*"], 签发时间: new Date().toISOString() } };
+    清授权缓存();
+    try {
+      await 入账({ 点数: 100, 来源: "调整" });
+      await 改月上限({ 操作人: { id: "adm", name: "管" }, 成员: { id: 人.教练, name: "教练" }, 新值: 5 });
+      const h = await 冻结({ 入口: "ai-ask", 用户: 人.教练, 点数: 5 });
+      if (h.状态 !== "已冻结") throw new Error("冻结没成");
+      await 结算(h.冻结id, 5); // 本月已用 5 ≥ 上限 5
+      const id = await 传好(音.短!);
+      await 交(id);
+      const c = 记通道();
+      await 转写一轮({ 通道: c.通 });
+      expect(c.交们).toHaveLength(0);
+      const x = await 行(id);
+      expect(x.status).toBe("整理失败");
+      expect(x.error).toBe("本月点数已用到上限，请找管理员调整");
+    } finally {
+      授权桩.状态 = { 状态: "缺失", 原因: "x" };
+      清授权缓存();
+    }
+  });
   it("可重试的：30 秒 / 2 分钟 / 10 分钟各再试一次，第 4 次还不行 → 整理失败 + 通知录的人；不可重试的当场失败", async () => {
     const id = await 传好(音.短!);
     await 交(id);
