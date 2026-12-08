@@ -9,7 +9,7 @@
 #       外加两份迁移一致性用例：tests/migrations.test.ts（业务库）、tests/control-migrations.test.ts（控制库）。
 #     改到会影响整套的文件（vitest 配置、测试库建表、模版构建脚本、tsconfig、eslint 配置和 eslint-rules/、钩子 hooks/pre-push 本身、静态守门清单 hooks/static-guards.txt、相关用例估数脚本 hooks/count-related.mjs；12-03 起 hooks/ 下其余文件走功能分支档）
 #     就退回全套。全套交给 CI，CI 照旧一条不少地跑并加上 E2E 与密钥扫描。
-#   推 int/*（集成分支）不再跑全套（12-06 用户改：全套只认 CI），和功能分支一样走 tsc + eslint + 静态守门 + 相关用例；功能分支再按 hooks/select-map.txt 给权限、计费类路径加跑对应用例。
+#   推 int/*（集成分支）也跑全套（12-05）；功能分支再按 hooks/select-map.txt 给权限、计费类路径加跑对应用例。
 #   想在功能分支上也跑全套：PREPUSH_FULL=1 git push …
 #   功能分支的相关用例超过 PREPUSH_RELATED_MAX（默认 150）个时不在本机跑单测，交 CI（11-17）
 #
@@ -145,7 +145,7 @@ while read -r local_ref local_sha remote_ref remote_sha; do
   # 删远端分支，不用查
   if [ "$local_sha" = "$ZERO" ]; then ONLY_DELETE=1; continue; fi
   case "$remote_ref" in
-    refs/heads/main | refs/tags/*) FULL=1 ;;
+    refs/heads/main | refs/tags/* | refs/heads/int/*) FULL=1 ;;
   esac
   ANY_REF=1
   if [ -z "$FULL" ]; then
