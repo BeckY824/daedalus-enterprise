@@ -64,6 +64,7 @@ import { 新建后定线 } from "@/lib/enterprise/flow-line";
 import { 清历史隐藏标记 } from "@/lib/enterprise/history-hide";
 import { 记重复标记 } from "@/lib/enterprise/meaningless-dup";
 import { 市场判定闸, 落市场判定, 市场判定终止 } from "@/lib/enterprise/market-judge-entry";
+import { 合成建档提示 } from "@/lib/enterprise/market-judge-core";
 
 export type 给客户建项目输入 = {
   customerId: string;
@@ -347,7 +348,7 @@ export async function 给客户建项目(输入: 给客户建项目输入): Prom
     // 市场判定判不合格选终止：建好后走现有终止进程；没成功把话带回去，项目和判定已记
     const 终止话 = await 市场判定终止(me, 市场判.判, projectId);
     const 去向0 = { ...(分了 ?? {}), ...(留下 ? { 提示: `已指派给 ${负责人.name}`, 转走: true } : {}) };
-    const 去向 = 终止话 ? { ...去向0, 提示: [(去向0 as { 提示?: string }).提示, 终止话].filter(Boolean).join("；") } : 去向0;
+    const 去向 = 终止话 || 市场判.判?.去向 === "终止" ? { ...去向0, 提示: 合成建档提示(市场判.判, 终止话, (去向0 as { 提示?: string }).提示) } : 去向0;
     // 分走之后这位客户我可能看不到了（市场转给销售）：弹窗据此离开客户页，留着刷新就是 404
     const 还看得到 = !去向.转走 || !!(await prisma.customer.findUnique({ where: { id: customerId }, select: { id: true } }));
     // 首条沟通的截图 / 附件（11-18）：同 建档向导，建好这一刻签票给录入人

@@ -81,6 +81,7 @@ import { 入口建档向导, 号码撞上, 客户名查重, 名撞放行, 名撞
 import { setOppStatus } from "../opportunities/actions";
 import { 认得, 联系人带号 } from "@/lib/project/hook";
 import { 市场判定闸, 落市场判定, 市场判定终止 } from "@/lib/enterprise/market-judge-entry";
+import { 合成建档提示 } from "@/lib/enterprise/market-judge-core";
 import { 看得到的客户, 客户的项目数, 持有上限起点, 写前核上限, 整批或不做, 整批超上限 } from "@/lib/project/db";
 import { 生效组织规则 } from "@/lib/project/org-rules-store";
 import type { 组织规则 } from "@/lib/project/org-rules";
@@ -900,7 +901,7 @@ export async function saveCustomer(input: CustomerInput, 接着?: unknown, 入�
     const 终止话 = await 市场判定终止(me, 市场判?.ok ? 市场判.判 : null, 潜客培育);
     revalidateCustomer();
     const 判终止了 = 市场判?.ok && 市场判.判?.去向 === "终止" && !终止话;
-    return { ok: true, id: created.id, ...(判终止了 ? { 终止了: true } : {}), ...(再分 ?? {}), ...(指定给 ? { 提示: `已指派给 ${指定给}`, 转走: true } : {}), ...(终止话 ? { 提示: [再分?.提示, 终止话].filter(Boolean).join("；") } : {}) };
+    return { ok: true, id: created.id, ...(判终止了 ? { 终止了: true } : {}), ...(再分 ?? {}), ...(指定给 ? { 提示: `已指派给 ${指定给}`, 转走: true } : {}), ...(终止话 || 判终止了 ? { 提示: 合成建档提示(市场判?.ok ? 市场判.判 : null, 终止话, 再分?.提示) } : {}) };
   }
 
   /** 日志里叫这位（编辑）：全称空着时兜简称 / 编号，不出空引号 */

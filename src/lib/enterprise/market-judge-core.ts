@@ -77,3 +77,16 @@ export function 算MQL合格率(判们: Map<string, 判定结论>, 项目ids?: I
   return { 合格, 已判, 率: 已判 ? 合格 / 已判 : null };
 }
 const projectIdsOf = (x?: Iterable<string>) => (x ? new Set(x) : null);
+
+/** 判不合格选终止、终止也成了之后弹层底部那句（线索已流失，不再说「已记在你名下」）；终止没成功的话由调用方附在原提示后 */
+export const 市场终止成功提示 = "已按线索流失终止，终止原因已记下";
+
+/**
+ * 建好后弹层提示合成：判不合格选终止且终止成功 = 只说终止；终止没成功 = 原提示 + 失败原因；别的情况原样。
+ * 回 undefined 表示没有提示（调用方不带这一项）
+ */
+export function 合成建档提示(判: { 结论: string; 去向?: string } | null | undefined, 终止话: string | null, 原提示?: string | null): string | undefined {
+  if (终止话) return [原提示, 终止话].filter(Boolean).join("；");
+  if (判 && 判.结论 === 判不合格 && 判.去向 === "终止") return 市场终止成功提示;
+  return 原提示 || undefined;
+}
