@@ -48,6 +48,43 @@ describe("默认是列表，只有 view=out 或被挡转来（hl）才画我分�
   });
 });
 
+describe("「我分出去的」不记住视图（用户 12-08：每次进列表）", () => {
+  it("切视图不写 cookie、localStorage、sessionStorage", () => {
+    const 写 = vi.fn();
+    const 存 = { setItem: vi.fn(), getItem: vi.fn(() => null) };
+    const doc = {} as { cookie: string };
+    Object.defineProperty(doc, "cookie", { set: 写, get: () => "" });
+    vi.stubGlobal("document", doc);
+    vi.stubGlobal("localStorage", 存);
+    vi.stubGlobal("sessionStorage", 存);
+    const r = 假页("");
+    换市场视图("out", r);
+    换市场视图("list", 假页("?view=out"));
+    expect(写).not.toHaveBeenCalled();
+    expect(存.setItem).not.toHaveBeenCalled();
+  });
+  it("先进过 ?view=out，再从侧栏 / 直接进 /customers：地址不带 view，服务端只看地址", () => {
+    const 外壳 = 读("src/components/AppShell.tsx");
+    expect(外壳).toContain('{ key: "/customers"');
+    expect(外壳).not.toContain("view=out");
+    const 页 = 读("src/app/(app)/customers/page.tsx");
+    // 判定只读 sp.view；cookie 只给「列表 / 看板」那对（客户页看法键），不碰 view
+    expect(页).toContain('sp.view === "out"');
+    expect(页).not.toMatch(/cookies\(\)\)\.get\([^)]*(view|市场视图)/);
+    const 市场段 = 页.slice(页.indexOf("const 市场角色 ="), 页.indexOf("?ownerId= 是"));
+    expect(市场段).not.toMatch(/cookies|localStorage|sessionStorage|客户页看法键/);
+  });
+  it("存地址的只有详情页「回到列表」（不经侧栏），侧栏入口是固定的 /customers", () => {
+    const 外壳 = 读("src/components/AppShell.tsx");
+    expect(外壳).not.toMatch(/useRememberedLists|地址们\[/);
+  });
+  it("没有任何地方把 view=out 存进服务端偏好", () => {
+    const 偏好 = 读("src/lib/customers-view-pref.ts");
+    const 换市场 = 偏好.slice(偏好.indexOf("export function 换市场视图"));
+    expect(换市场).not.toMatch(/cookie|localStorage|sessionStorage/);
+  });
+});
+
 describe("胶囊只用 token", () => {
   const css = 读("src/app/globals.css");
   const 段 = css.split("\n").filter((l) => l.includes(".mkt-seg-c"));
