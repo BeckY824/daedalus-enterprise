@@ -500,7 +500,7 @@ async function 最近沟通日们(db: 库, ids: readonly string[], 现在: Date,
 export async function 起算偏移们(db: 库, ids: readonly string[]): Promise<Map<string, number>> {
   const 出 = new Map<string, number>();
   if (!ids.length) return 出;
-  const 行 = await db.entCustomerStartShift.findMany({ where: { customerId: { in: [...ids] } }, select: { customerId: true, days: true } });
+  const 行 = await 分段查([...ids], (段) => db.entCustomerStartShift.findMany({ where: { customerId: { in: 段 } }, select: { customerId: true, days: true } }));
   for (const r of 行) if (r.days > 0) 出.set(r.customerId, Math.min(9, r.days));
   return 出;
 }
