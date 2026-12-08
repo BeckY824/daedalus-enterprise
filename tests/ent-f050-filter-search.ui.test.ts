@@ -23,15 +23,16 @@ const plugin: Plugin = { name: "ent-f050-filter-search", setup(b) {
 } };
 beforeAll(async () => {
   const r = await build({ stdin: { contents: `
-    import React,{useState} from 'react';import {createRoot} from 'react-dom/client';import {App, Space} from 'antd';
+    import React,{useState} from 'react';import {createRoot} from 'react-dom/client';import {App, Space, Popover, Button} from 'antd';
     import MotionTheme from '@/components/MotionTheme';
     import FilterSelect from '@/components/FilterSelect';
     import {useCustomFilters} from '@/components/CustomFilters';
     // 编造的名字：9 个负责人（多于 8 个，搜索框在弹层里）、3 个状态（不出）
     const 人们=['李想','王一','王小二','Alice Wang','赵钱孙','周五','吴六','郑七','欧阳长长长长名字的同事'];
     function 页(){
-      const [f,setF]=useState({owner:'',status:'',src:''});
-      window.__值=f;
+      const [f,setF]=useState({owner:'',status:'',src:'',dup:'',dyn:'',log:''});
+      const [动态们,set动态们]=useState(['甲','乙','丙','丁','戊','己','庚','辛','壬']);
+      window.__值=f; if(!window.__序) window.__序=[];
       const {外露,更多按钮}=useCustomFilters('f050-test',[
         {键:'owner',名:'负责人',宽:150,默认外露:true,有值:!!f.owner,渲染:(style)=><FilterSelect style={style} placeholder="全部负责人" allowClear aria-label="负责人" value={f.owner||undefined} onChange={(v)=>setF({...f,owner:v??''})} options={人们.map(x=>({value:'id-'+x,label:x}))}/>},
         {键:'status',名:'状态',宽:130,默认外露:true,有值:!!f.status,渲染:(style)=><FilterSelect style={style} placeholder="全部状态" allowClear aria-label="状态" value={f.status||undefined} onChange={(v)=>setF({...f,status:v??''})} options={['跟进中','已成交','已流失'].map(x=>({value:x,label:x}))}/>},
@@ -41,7 +42,17 @@ beforeAll(async () => {
       const 自定=<FilterSelect style={{width:140}} placeholder="全部类型" aria-label="自定比法" onSearch={(v)=>{window.__搜词=v;}}
         filterOption={(输入,o)=>String(o?.value??'').startsWith(输入)} options={[{value:'b1',label:'甲'},{value:'b2',label:'乙'},{value:'c1',label:'丙'}]}/>;
       return <div style={{padding:16}}>
-        <div className="list-bar"><Space wrap size={[10,10]}>{外露}{更多按钮}{自定}</Space></div>
+        <div className="list-bar"><Space wrap size={[10,10]}>{外露}{更多按钮}{自定}
+          <FilterSelect style={{width:140}} placeholder="全部同名" allowClear aria-label="同名" value={f.dup||undefined} onChange={(v)=>setF({...f,dup:v??''})}
+            options={[{value:'dup-1',label:'重名'},{value:'dup-2',label:'重名'},...['一','二','三','四','五','六','七'].map(x=>({value:'d-'+x,label:'同'+x}))]}/>
+          <FilterSelect style={{width:140}} placeholder="全部动态" allowClear aria-label="动态" value={f.dyn||undefined} onChange={(v)=>setF({...f,dyn:v??''})}
+            options={动态们.map(x=>({value:'y-'+x,label:x}))}/>
+          <Button onClick={()=>set动态们(a=>[...a,'新增项'])}>加选项</Button>
+          <FilterSelect style={{width:140}} placeholder="全部日志" allowClear aria-label="日志" value={f.log||undefined} onChange={(v)=>{window.__序.push('change:'+(v??''));setF({...f,log:v??''});}}
+            onOpenChange={(v)=>{window.__序.push(v?'open':'close');}}
+            options={['一','二','三','四','五','六','七','八','九'].map(x=>({value:'l-'+x,label:'日'+x}))}/>
+        </Space></div>
+        <Popover open content={<span>常开的气泡</span>} placement="bottom"><span>气泡锚点</span></Popover>
       </div>;
     }
     createRoot(document.getElementById('root')).render(<MotionTheme><App><页/></App></MotionTheme>);
@@ -50,8 +61,8 @@ beforeAll(async () => {
 }, 120_000);
 afterAll(async () => { await browser?.close(); });
 
-async function 打开(宽 = 1280): Promise<{ page: Page; errors: string[] }> {
-  const ctx = await browser.newContext({ viewport: { width: 宽, height: 800 } });
+async function 打开(宽 = 1280, 触屏 = false): Promise<{ page: Page; errors: string[] }> {
+  const ctx = await browser.newContext({ viewport: { width: 宽, height: 800 }, hasTouch: 触屏, isMobile: 触屏 });
   const page = await ctx.newPage(); page.setDefaultTimeout(5000);
   const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
   await page.route("http://f050.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
@@ -62,7 +73,7 @@ async function 打开(宽 = 1280): Promise<{ page: Page; errors: string[] }> {
   return { page, errors };
 }
 /** 下拉里看得见的那几行（antd 另有一份给读屏的 role=option，不算） */
-const 看得见的项 = (page: Page) => page.locator(".ant-select-dropdown:not(.ant-select-dropdown-hidden) .ant-select-item-option").allInnerTexts();
+const 看得见的项 = (page: Page) => page.locator(".ant-select-dropdown:not(.ant-select-dropdown-hidden) :is(.fp-opt, .ant-select-item-option)").allInnerTexts();
 const 值 = (page: Page) => page.evaluate(() => (window as unknown as { __值: Record<string, string> }).__值);
 
 const 弹搜 = (page: Page) => page.getByPlaceholder("搜索负责人…");
@@ -132,6 +143,8 @@ it("键盘：弹层里打字后回车选第一项（值照旧走 onChange），�
   // 标签照旧能点开换值，也能打字；已选项被过滤掉时选择框上的字不退成原始值
   await page.getByRole("combobox", { name: "负责人" }).click();
   await 弹搜(page).waitFor();
+  // 中文输入法敲的字不走 keydown，焦点没到搜索框前落在选择框上会丢：等焦点到位再敲（英文字母另有接住，见降速用例）
+  await expect.poll(() => 弹搜(page).evaluate((e) => e === document.activeElement)).toBe(true);
   await page.keyboard.type("李");
   await expect.poll(() => 看得见的项(page)).toEqual(["李想"]);
   expect(await page.locator(".cf-chip").textContent()).toBe("负责人 · 王小二");
@@ -200,6 +213,223 @@ it("390 宽：点开打字、选上长名字，页面不横滚", async () => {
   await page.keyboard.press("Enter");
   await expect.poll(() => page.locator(".cf-chip").textContent()).toContain("负责人 · ");
   expect(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)).toBe(false);
+  expect(errors).toEqual([]);
+  await page.context().close();
+});
+
+// ---- 12-08 A1b：弹层改自渲染列表后的用例 ----
+const 弹层 = (page: Page) => page.locator(".ant-select-dropdown:not(.ant-select-dropdown-hidden)");
+const 序 = (page: Page) => page.evaluate(() => (window as unknown as { __序: string[] }).__序);
+
+it("弹层根节点和列表计算样式 opacity 为 1（不再整层透明）", async () => {
+  const { page, errors } = await 打开();
+  await page.getByRole("combobox", { name: "负责人" }).click();
+  await 弹搜(page).waitFor();
+  const 透明度 = await page.evaluate(() => {
+    const 根 = document.querySelector(".ant-select-dropdown:not(.ant-select-dropdown-hidden)") as HTMLElement;
+    return [getComputedStyle(根).opacity, getComputedStyle(根.querySelector(".fp-list-wrap") as HTMLElement).opacity, getComputedStyle(根.querySelector(".fp-list") as HTMLElement).opacity];
+  });
+  expect(透明度.slice(1)).toEqual(["1", "1"]);
+  await expect.poll(() => page.evaluate(() => getComputedStyle(document.querySelector(".ant-select-dropdown:not(.ant-select-dropdown-hidden)") as HTMLElement).opacity)).toBe("1");
+  expect(errors).toEqual([]);
+  await page.context().close();
+});
+
+it("CPU 降速 5 倍：点开立刻打字就过滤，同页开关 15 次次次都灵", async () => {
+  const { page, errors } = await 打开();
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send("Emulation.setCPUThrottlingRate", { rate: 5 });
+  const 框 = page.getByRole("combobox", { name: "负责人" });
+  for (let i = 0; i < 15; i++) {
+    await 框.click();
+    await page.keyboard.type(i % 2 ? "wang" : "alice"); // 点开立刻敲：英文字母在焦点到位前由选择框的按键接住
+    await expect.poll(() => 看得见的项(page)).toEqual(["Alice Wang"]);
+    await page.keyboard.press("Escape");
+    await expect.poll(() => 弹层(page).count()).toBe(0);
+  }
+  await cdp.send("Emulation.setCPUThrottlingRate", { rate: 1 });
+  expect(errors).toEqual([]);
+  await page.context().close();
+});
+
+it("弹层开着时外部 options 变化，列表跟着变；上键、连按下键、改词后高亮复位", async () => {
+  const { page, errors } = await 打开();
+  const 框 = page.getByRole("combobox", { name: "动态" });
+  await 框.click();
+  await expect.poll(() => 看得见的项(page).then((x) => x.length)).toBe(9);
+  await page.getByRole("button", { name: "加选项" }).dispatchEvent("click");
+  await expect.poll(() => 看得见的项(page).then((x) => x.length)).toBe(10);
+  await page.keyboard.type("新");
+  await expect.poll(() => 看得见的项(page)).toEqual(["新增项"]);
+  const 活的 = () => page.locator(".fp-opt-active").allInnerTexts();
+  await page.keyboard.press("Backspace");
+  await expect.poll(() => 活的()).toEqual(["甲"]);
+  await page.keyboard.press("ArrowDown"); await page.keyboard.press("ArrowDown"); await page.keyboard.press("ArrowDown");
+  await expect.poll(() => 活的()).toEqual(["丁"]);
+  await page.keyboard.press("ArrowUp");
+  await expect.poll(() => 活的()).toEqual(["丙"]);
+  await page.keyboard.type("新");
+  await expect.poll(() => 活的()).toEqual(["新增项"]);
+  await page.keyboard.press("Enter");
+  await expect.poll(() => 值(page).then((x) => (x as Record<string, string>).dyn)).toBe("y-新增项");
+  // 关了再开，打字仍过滤
+  await page.getByRole("combobox", { name: "动态" }).click();
+  await page.keyboard.type("乙");
+  await expect.poll(() => 看得见的项(page)).toEqual(["乙"]);
+  expect(errors).toEqual([]);
+  await page.context().close();
+});
+
+it("两个同名不同值的选项：上下键选中回车，值正确", async () => {
+  const { page, errors } = await 打开();
+  await page.getByRole("combobox", { name: "同名" }).click();
+  await 弹层(page).locator(".fp-opt-active").waitFor();
+  await page.keyboard.press("ArrowDown"); // 默认第 0 项（重名 dup-1）→ 第 1 项（重名 dup-2）
+  await page.keyboard.press("Enter");
+  await expect.poll(() => 值(page).then((x) => (x as Record<string, string>).dup)).toBe("dup-2");
+  expect(errors).toEqual([]);
+  await page.context().close();
+});
+
+it("先开 A 再开 B：A 收起；页面上常开的气泡不被关", async () => {
+  const { page, errors } = await 打开();
+  await page.getByRole("combobox", { name: "负责人" }).click();
+  await 弹搜(page).waitFor();
+  await page.keyboard.type("王");
+  await expect.poll(() => 看得见的项(page)).toEqual(["王一", "王小二"]);
+  expect(await page.getByText("常开的气泡").isVisible()).toBe(true);
+  await page.getByRole("combobox", { name: "同名" }).click();
+  await expect.poll(() => 弹层(page).count()).toBe(1);
+  await expect.poll(() => 看得见的项(page).then((x) => x[0])).toBe("重名");
+  await page.keyboard.type("同三");
+  await expect.poll(() => 看得见的项(page)).toEqual(["同三"]);
+  expect(await page.getByText("常开的气泡").isVisible()).toBe(true);
+  expect(errors).toEqual([]);
+  await page.context().close();
+});
+
+it("再点选择框自己收起；点外面收起", async () => {
+  const { page, errors } = await 打开();
+  const 框 = page.getByRole("combobox", { name: "负责人" });
+  await 框.click();
+  await 弹搜(page).waitFor();
+  await 框.click();
+  await expect.poll(() => 弹层(page).count()).toBe(0);
+  await 框.click();
+  await 弹搜(page).waitFor();
+  await page.getByText("气泡锚点").click();
+  await expect.poll(() => 弹层(page).count()).toBe(0);
+  expect(errors).toEqual([]);
+  await page.context().close();
+});
+
+it("390 宽 + 触屏：点外面收起、点选项选中", async () => {
+  const { page, errors } = await 打开(390, true);
+  const 框 = page.getByRole("combobox", { name: "负责人" });
+  await 框.tap();
+  await 弹搜(page).waitFor();
+  await page.touchscreen.tap(5, 700);
+  await expect.poll(() => 弹层(page).count()).toBe(0);
+  await 框.tap();
+  await 弹搜(page).waitFor();
+  await 弹层(page).locator(".fp-opt", { hasText: "周五" }).tap();
+  await expect.poll(() => 值(page).then((x) => x.owner)).toBe("id-周五");
+  expect(errors).toEqual([]);
+  await page.context().close();
+});
+
+it("onOpenChange 只在真开 / 关时报，次序：开、选中变更、关；Esc 也报关", async () => {
+  const { page, errors } = await 打开();
+  const 框 = page.getByRole("combobox", { name: "日志" });
+  await 框.click();
+  await 弹层(page).locator(".fp-opt").first().waitFor();
+  await page.keyboard.type("三");
+  await page.keyboard.press("Enter");
+  await expect.poll(() => 值(page).then((x) => (x as Record<string, string>).log)).toBe("l-三");
+  expect(await 序(page)).toEqual(["open", "change:l-三", "close"]);
+  await 框.click();
+  await 弹层(page).locator(".fp-opt").first().waitFor();
+  await page.keyboard.press("Escape");
+  await expect.poll(() => 序(page)).toEqual(["open", "change:l-三", "close", "open", "close"]);
+  expect(errors).toEqual([]);
+  await page.context().close();
+});
+
+// ---- 12-08 用户追加：五种关闭 / 同时只开一个 / 第一项不被裁 / 少选项一次放下 ----
+it("再点胶囊严格开关，关时箭头还原；点搜索框不收起；选中后收起；Esc 收起", async () => {
+  const { page, errors } = await 打开();
+  const 框 = page.getByRole("combobox", { name: "负责人" });
+  const 开着数 = () => page.locator(".ant-select-open").count();
+  await 框.click();
+  await 弹搜(page).waitFor();
+  expect(await 开着数()).toBe(1);
+  await 弹搜(page).click();
+  await 弹搜(page).click();
+  expect(await 弹层(page).count(), "点搜索框本身不收起").toBe(1);
+  await 框.click();
+  await expect.poll(() => 弹层(page).count()).toBe(0);
+  await expect.poll(开着数).toBe(0);
+  await 框.click();
+  await 弹搜(page).waitFor();
+  await 弹层(page).locator(".fp-opt", { hasText: "吴六" }).click();
+  await expect.poll(() => 值(page).then((x) => x.owner)).toBe("id-吴六");
+  await expect.poll(() => 弹层(page).count()).toBe(0);
+  await page.getByRole("combobox", { name: "负责人" }).click();
+  await 弹搜(page).waitFor();
+  await page.keyboard.press("Escape");
+  await expect.poll(() => 弹层(page).count()).toBe(0);
+  expect(errors).toEqual([]);
+  await page.context().close();
+});
+
+it("全站同一时间只开一个：开 A 再点 B，A 关、B 开；含不同类型（弹层 / 纯点选）互相关", async () => {
+  const { page, errors } = await 打开();
+  await page.getByRole("combobox", { name: "负责人" }).click();
+  await 弹搜(page).waitFor();
+  await page.getByRole("combobox", { name: "同名" }).click();
+  await expect.poll(() => page.locator(".ant-select-open").count()).toBe(1);
+  await expect.poll(() => page.locator(".ant-select-open").getByRole("combobox").getAttribute("aria-label")).toBe("同名");
+  await page.getByRole("combobox", { name: "状态" }).click();
+  await expect.poll(() => page.locator(".ant-select-open").count()).toBe(1);
+  await expect.poll(() => 弹层(page).locator(".fp-opt").count()).toBe(0);
+  expect(errors).toEqual([]);
+  await page.context().close();
+});
+
+it("打开后第一项完整可见（顶边不低于列表顶边）；列表回到顶", async () => {
+  const { page, errors } = await 打开();
+  await page.getByRole("combobox", { name: "负责人" }).click();
+  await 弹搜(page).waitFor();
+  const 差 = () => page.evaluate(() => {
+    const l = document.querySelector(".ant-select-dropdown:not(.ant-select-dropdown-hidden) .fp-list") as HTMLElement;
+    const o = l.querySelector(".fp-opt") as HTMLElement;
+    return { 顶差: o.getBoundingClientRect().top - l.getBoundingClientRect().top, scrollTop: l.scrollTop };
+  });
+  const a = await 差();
+  expect(a.scrollTop).toBe(0);
+  expect(a.顶差).toBeGreaterThanOrEqual(0);
+  // 滚到底再关再开：回到顶
+  await page.evaluate(() => { const l = document.querySelector(".fp-list") as HTMLElement; l.style.maxHeight = "60px"; l.scrollTop = 999; });
+  await page.keyboard.press("Escape");
+  await page.getByRole("combobox", { name: "负责人" }).click();
+  await 弹搜(page).waitFor();
+  expect((await 差()).scrollTop).toBe(0);
+  expect(errors).toEqual([]);
+  await page.context().close();
+});
+
+it("不多于 8 项：无搜索框、无滚动条，全部一次放下", async () => {
+  const { page, errors } = await 打开();
+  await page.getByRole("combobox", { name: "状态" }).click();
+  await 弹层(page).getByText("已流失").waitFor();
+  expect(await page.locator(".fp-pop-search").count()).toBe(0);
+  const 滚 = await page.evaluate(() => { const h = document.querySelector(".ant-select-dropdown:not(.ant-select-dropdown-hidden) [class$=-holder]") as HTMLElement; return h.scrollHeight > h.clientHeight; });
+  expect(滚).toBe(false);
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "更多筛选" }).click();
+  await page.getByRole("combobox", { name: "来源" }).click(); // 7 项
+  await 弹层(page).getByText("社媒").waitFor();
+  expect(await page.evaluate(() => { const h = document.querySelector(".ant-select-dropdown:not(.ant-select-dropdown-hidden) [class$=-holder]") as HTMLElement; return h.scrollHeight > h.clientHeight; })).toBe(false);
   expect(errors).toEqual([]);
   await page.context().close();
 });

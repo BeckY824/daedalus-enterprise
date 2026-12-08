@@ -7719,6 +7719,17 @@ button.proj-miss-chip { cursor: pointer; }
 /* 长列表筛选（>8 项）的搜索框：放在弹出层顶部，不在选择框里（选择框无光标）；12-08 UI-1208e */
 :root:root .fp-pop .fp-pop-search { min-width: 200px; padding: var(--s1) var(--s2) var(--s2); border-bottom: 1px solid var(--line-soft); margin-bottom: var(--s1); }
 :root:root .fp-pop .fp-pop-search .ant-input-affix-wrapper { background: var(--sc-mist); border-radius: var(--r-ctl); padding-inline: var(--s2); }
+/* 长列表筛选的自渲染列表（FilterSelect 弹层形态，12-08 UI-1208e A1b）：role=listbox，高亮 / 选中 / 无匹配 */
+:root:root .fp-pop .fp-list-wrap { outline: none; min-width: 200px; }
+:root:root .fp-pop .fp-list { max-height: 360px; overflow-y: auto; padding: var(--s1); scrollbar-width: thin; scrollbar-color: var(--line-soft) transparent; }
+:root:root .fp-pop .fp-opt { display: flex; align-items: center; justify-content: space-between; gap: var(--s2); padding: var(--s1) var(--s2); border-radius: var(--r-ctl); cursor: pointer; color: var(--ink); }
+:root:root .fp-pop .fp-opt-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+:root:root .fp-pop .fp-opt-active { background: var(--sc-mist); }
+:root:root .fp-pop .fp-opt-selected { background: var(--brand-bg); color: var(--brand-deep); font-weight: 600; }
+:root:root .fp-pop .fp-opt-check { color: var(--brand-deep); flex: none; }
+:root:root .fp-pop .fp-opt-disabled { cursor: not-allowed; color: var(--text-muted); }
+:root:root .fp-pop .fp-group { color: var(--text-muted); padding: var(--s1) var(--s2); }
+:root:root .fp-pop .fp-empty { padding: var(--s2); color: var(--text-muted); text-align: center; }
 @media (prefers-reduced-motion: reduce) {
   :root:root .list-bar :is(.ant-select.ant-select-outlined, .ant-btn-default:not(.ant-btn-icon-only)):is(:hover, :active) { transform: none; }
 }
