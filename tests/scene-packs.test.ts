@@ -28,13 +28,13 @@ describe("包取值表守卫", () => {
     // E-771 + E-1018：轻量 = 新客户默认值，七项关、其余增强全开；底线三项不在包里（不受预设影响）
     for (const k of ["ai-assistant", "ai-research", "coach-recording", "coach-topic", "objection-judge", "prebrief", "review-card"] as const) expect(包能力值.轻量[k], k).toBe(false);
     for (const [k, v] of Object.entries(包能力值.轻量)) if (!["ai-assistant", "ai-research", "coach-recording", "coach-topic", "objection-judge", "prebrief", "review-card"].includes(k)) expect(v, k).toBe(true);
-    for (const k of ["dedup-trace", "recycle-bin", "audit-log", "soft-delete", "dedup-trace-card"]) for (const 包 of 包名们) expect(k in 包能力值[包]).toBe(false);
+    for (const k of ["dedup-trace", "recycle-bin", "audit-log", "soft-delete", "dedup-trace-card", "onboarding-guide", "personal-export"]) for (const 包 of 包名们) expect(k in 包能力值[包]).toBe(false);
     expect(包能力值.轻量["ai-assistant"]).toBe(false);
     expect(包能力值.协同["ai-assistant"]).toBe(true);
     expect(包能力值.协同["objection-judge"]).toBe(true);
     expect(包能力值.协同["coach-recording"]).toBe(false);
     for (const k of ["attachment-perm", "follow-perm", "release-cap"] as const) expect(包能力值.强管控[k]).toBe(true);
-    expect(Object.keys(包能力值.轻量).length).toBe(Object.values(能力表).filter((k) => 能力层级(k) === "增强" && k !== "scene-pack" && k !== "dedup-trace-card").length);
+    expect(Object.keys(包能力值.轻量).length).toBe(Object.values(能力表).filter((k) => 能力层级(k) === "增强" && k !== "scene-pack" && k !== "dedup-trace-card" && k !== "onboarding-guide" && k !== "personal-export").length);
   });
 });
 

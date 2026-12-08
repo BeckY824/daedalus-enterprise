@@ -147,3 +147,9 @@ describe("非阻断与开关（验收 6 / 9）", () => {
     expect(s).not.toMatch(/\.(customer|project|lead)\.(create|createMany)/);
   });
 });
+
+describe("视频抽屉默认不弹", () => {
+  it("抽屉开的初值是 useState(false)", () => {
+    expect(读("src/components/guide/GuideCard.tsx")).toMatch(/\[抽屉开, set抽屉开\] = useState\(false\)/);
+  });
+});

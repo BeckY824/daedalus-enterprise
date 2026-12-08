@@ -78,7 +78,7 @@ export const 新客户默认关: readonly 能力key[] = Object.freeze([
 ] as 能力key[]);
 
 /** 二阶段新功能（用 新功能开着() 判断、没签字不开）：轻量预设也写 false，开通新客户时不会被预设成开。和 E-771 那五项分开列，不动原件 */
-export const 新功能默认关: readonly 能力key[] = Object.freeze([能力表.查重留痕卡] as 能力key[]);
+export const 新功能默认关: readonly 能力key[] = Object.freeze([能力表.查重留痕卡, 能力表.场景引导, 能力表.个人资产导出] as 能力key[]);
 
 /**
  * 「轻量预设」：新客户开通时写进开关的默认值（开通脚本用；c2 没有授权文件、处在「现状能力」，不读它）。

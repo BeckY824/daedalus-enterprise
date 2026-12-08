@@ -186,7 +186,8 @@ describe("底线三层", () => {
     }
     for (const k of ["soft-delete", "dedup-trace", "recycle-bin", "audit-log"] as const) expect(轻量预设[k]).toBe(true);
     expect(轻量预设["scene-pack"]).toBe(true);
-    expect(轻量预设["onboarding-guide"]).toBe(true);
+    expect(轻量预设["onboarding-guide"]).toBe(false);
+    expect(轻量预设["personal-export"]).toBe(false);
   });
   it("c2 零变化：现状模式不读轻量预设——五项在没设开关时照旧开（现有功能），底线开；运行时代码只有预设数据文件 / 场景包引用它", () => {
     还原.push(注入授权读取(() => 无效状态[0][1]));
