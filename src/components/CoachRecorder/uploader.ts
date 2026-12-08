@@ -36,7 +36,7 @@ export type 片队列 = {
   /** 等全部传上去：传完 true；超时（还在重试）false；出错 false */
   等传完: (最多毫秒: number) => Promise<boolean>;
   /** 不传了（取消、放弃）：没传的扔掉 */
-  停: () => void;
+  停: (保留暂存?: boolean) => void;
   状态: () => 队列状态;
 };
 
@@ -128,7 +128,7 @@ export function 建片队列(opt: { 每秒字节: number; 变了?: (s: 队列状
           if (r && r.status !== 408 && r.status !== 429 && r.status < 500) {
             const 体 = (await r.json().catch(() => ({}))) as { error?: unknown };
             错 = typeof 体.error === "string" ? 体.error : "没传上去";
-            清存(); // 服务器明说不行：这些片再传也不会收，别留着让下次打开又提示续传
+            if (r.status !== 409) 清存(); // 409「正在合成」只是这会儿不收，片留着等合成完再看；其余服务器明说不行：这些片再传也不会收，别留着让下次打开又提示续传
             重试中 = false;
             报();
             return;
@@ -170,7 +170,7 @@ export function 建片队列(opt: { 每秒字节: number; 变了?: (s: 队列状
       }
       return !错 && !停了;
     },
-    停() { 清存(); 停了 = true; 待登录 = false; 重试中 = false; 排.length = 0; 醒?.(); 叫醒(); 报(); },
+    停(保留暂存) { if (!保留暂存) 清存(); 停了 = true; 待登录 = false; 重试中 = false; 排.length = 0; 醒?.(); 叫醒(); 报(); },
     状态,
   };
 }
