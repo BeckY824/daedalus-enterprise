@@ -6,7 +6,7 @@ import { chromium, type Browser } from "playwright";
 let browser: Browser; let bundle: string;
 const plugin: Plugin = { name: "navigation", setup(b) {
   b.onResolve({filter:/^next\/navigation$/}, a => ({path:a.path,namespace:"stub"}));
-  b.onLoad({filter:/.*/,namespace:"stub"}, () => ({contents:"export const useRouter=()=>({push:p=>window.__route=p});"}));
+  b.onLoad({filter:/.*/,namespace:"stub"}, () => ({contents:"export const useRouter=()=>({push:p=>window.__route=p});export const usePathname=()=>'/customers';"}));
 } };
 beforeAll(async () => {
   const r = await build({stdin:{contents:`import React from 'react';import {createRoot} from 'react-dom/client';
