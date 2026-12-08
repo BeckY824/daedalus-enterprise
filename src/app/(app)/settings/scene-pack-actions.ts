@@ -4,7 +4,7 @@
  *   预览场景包(包名)                         —— 按当前值出预览（含指纹），不写库
  *   应用场景包(包名, 预览指纹, 确认包名?)    —— 重判授权、重算指纹，一致才逐项写
  *
- * 门：先看 `能力("scene-pack")`（c2 现状模式下是关的，所以对 c2 没有任何影响），再看「能进设置」（系统管理员；
+ * 门：先看 `新功能开着("scene-pack")`（c2 现状模式下是关的，所以对 c2 没有任何影响），再看「能进设置」（系统管理员；
  * 勾了「不管设置」的不算，同 switch-actions 的做法）。不是企业版 / 没开通 = 直接拒绝，不读库、不写库。
  *
  * 逐项写不自己拼 Setting：开关项调现有的单项 action（设规则 / 设不设配额 / 设扫库检测 / 设重复咨询沉睡自动分配 / 改组织规则），
@@ -21,7 +21,7 @@ import { requireUser } from "@/lib/auth";
 import { recordAudit } from "@/lib/audit";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 能进设置 } from "@/lib/enterprise/permissions";
-import { 能力 } from "@/lib/capability";
+import { 新功能开着 } from "@/lib/capability";
 import { 能力表, type 能力key } from "@/lib/capability-data";
 import { 写能力开关 } from "@/lib/capability-store";
 import { 包名们, 预览, type 包名, type 场景包预览, type 预览条 } from "@/lib/scene-packs";
@@ -88,7 +88,7 @@ const 现状 = 读现状值;
 const 能力名of = (k: string): string => (Object.entries(能力表).find(([, v]) => v === k)?.[0] ?? k);
 
 export async function 预览场景包(包: 包名): Promise<预览结果> {
-  if (!能力(能力表.场景包)) return { ok: false, error: 没开 };
+  if (!新功能开着(能力表.场景包)) return { ok: false, error: 没开 };
   const me = await 认人();
   if (!me) return { ok: false, error: 只总管 };
   if (!包名们.includes(包)) return { ok: false, error: "没有这个场景包" };
@@ -104,7 +104,7 @@ export async function 预览场景包(包: 包名): Promise<预览结果> {
 export async function 应用场景包(包: 包名, 预览指纹: string, 确认包名?: string): Promise<应用结果> {
   const 拒 = (error: string): 应用结果 => ({ ok: false, error, 成功: [], 失败: [] });
   // 1. 先看能力开关（c2 现状模式下是关的）：关着就不往下走，不读库
-  if (!能力(能力表.场景包)) return 拒(没开);
+  if (!新功能开着(能力表.场景包)) return 拒(没开);
   const me = await 认人();
   if (!me) return 拒(只总管);
   if (!包名们.includes(包)) return 拒("没有这个场景包");

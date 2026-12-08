@@ -18,7 +18,7 @@ import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache } from "@/lib/settings";
 import { 注入授权读取 } from "@/lib/capability";
-import { 能力键前缀, 清能力缓存 } from "@/lib/capability-store";
+import { 载入能力开关, 能力键前缀, 清能力缓存 } from "@/lib/capability-store";
 import { 包开关值 } from "@/lib/scene-packs";
 import { 应用场景包, 预览场景包 } from "@/app/(app)/settings/scene-pack-actions";
 import { 读开关全览 } from "@/app/(app)/settings/switch-overview-actions";
@@ -34,8 +34,11 @@ const 授权 = (试验田: boolean, 启用功能: string[] = []) => 注入授权
 beforeEach(async () => {
   vi.stubEnv("CRM_ENTERPRISE", "1");
   await resetDb();
+  // scene-pack 是新增 key：现状 / 授权下都要显式 true 才开（用例要「关着」时自己删掉这行）
+  await prisma.setting.upsert({ where: { key: 能力键前缀 + "scene-pack" }, update: { value: "true" }, create: { key: 能力键前缀 + "scene-pack", value: "true" } });
   invalidateSettingsCache();
   清能力缓存();
+  await 载入能力开关(); // 能力() 读的是进程缓存，要先载入
   mocks.坏键 = null;
   const 建人 = async (email: string, bizRole: string, role: string) => {
     const id = (await prisma.user.create({ data: { email, name: email, title: "", role, password: "x" } })).id;
@@ -61,8 +64,17 @@ const 全 = async () => {
 };
 
 describe("门", () => {
-  it("能力 scene-pack 关着（现状无授权）：拒绝", async () => {
-    expect(await 读开关全览()).toMatchObject({ ok: false });
+  it("scene-pack 没设 / false（现状无授权）：拒绝；显式 true 放行", async () => {
+    for (const v of [null, "false"]) {
+      await prisma.setting.deleteMany({ where: { key: 能力键前缀 + "scene-pack" } });
+      if (v) await prisma.setting.create({ data: { key: 能力键前缀 + "scene-pack", value: v } });
+      invalidateSettingsCache(); 清能力缓存(); await 载入能力开关();
+      expect(await 读开关全览()).toMatchObject({ ok: false });
+    }
+    await prisma.setting.deleteMany({ where: { key: 能力键前缀 + "scene-pack" } });
+    await prisma.setting.create({ data: { key: 能力键前缀 + "scene-pack", value: "true" } });
+    invalidateSettingsCache(); 清能力缓存(); await 载入能力开关();
+    expect(await 读开关全览()).toMatchObject({ ok: true });
   });
 
   it("非系统管理员：拒绝", async () => {

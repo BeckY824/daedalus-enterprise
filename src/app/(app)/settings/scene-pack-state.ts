@@ -1,9 +1,9 @@
 /**
  * 场景包的服务端共用读取（P2-3.3 阶段二）：预览 / 应用 / 全览三处用同一份「现状」和同一条「当前包」「轻量门」。
- * 不是 "use server" 文件：这里的函数不暴露给浏览器，调用方各自先过 能力("scene-pack") + 能进设置。
+ * 不是 "use server" 文件：这里的函数不暴露给浏览器，调用方各自先过 新功能开着("scene-pack") + 能进设置。
  */
 import { prisma } from "@/lib/prisma";
-import { 授权允许 } from "@/lib/capability";
+import { 授权允许, 能力有效 } from "@/lib/capability";
 import type { 能力key } from "@/lib/capability-data";
 import { 读库能力开关 } from "@/lib/capability-store";
 import { getSetting, setSetting } from "@/lib/settings";
@@ -15,28 +15,31 @@ export const 当前包key = "enterprise.scenePack.current";
 export const 上一档key = "enterprise.scenePack.previous";
 export const 轻量不提供原因 = "已有业务数据的服务器不提供轻量，避免关掉在用开关";
 
+/** 拼现状值（纯函数）：用已读到的「开关现状」和「库能力开关」拼出预览要的现状；全览已读过这两样，直接拼，不再多读一次 */
+export function 拼现状值(r: Extract<Awaited<ReturnType<typeof 开关现状>>, { ok: true }>, 库值: Map<string, boolean>): 现状值 {
+  // 三个包 key 的并集（以后某包多一项也不漏）
+  const 键们 = [...new Set(包名们.flatMap((n) => Object.keys(包能力值[n])))] as 能力key[];
+  // 授权层仍同 能力()
+  const 能: Partial<Record<能力key, boolean>> = {};
+  for (const k of 键们) 能[k] = 能力有效(k, 库值.get(k)); // 同源：新增 key 要显式 true，现有 key 没设 = 开
+  return {
+    开关: r.值, 能力: 能, 授权未含: 键们.filter((k) => !授权允许(k)), 全员: r.全员,
+    节点范围: r.节点推进.范围, 字段权限表改过: r.字段权限表改过, 必填进程数: r.节点推进.必填进程数,
+  };
+}
+
 /** 现在的取值（预览、应用、全览的偏离数共用，指纹两边才对得上） */
 export async function 读现状值(): Promise<{ ok: true; 值: 现状值 } | { ok: false; error: string }> {
   const r = await 开关现状();
   if (!r.ok) return { ok: false, error: r.error };
-  // 三个包 key 的并集（以后某包多一项也不漏）
-  const 键们 = [...new Set(包名们.flatMap((n) => Object.keys(包能力值[n])))] as 能力key[];
-  // 直接读库算有效值，不用 能力() 的进程缓存（最多滞后 3 秒，会盖掉别的进程刚改的值）；授权层仍同 能力()
+  // 直接读库算有效值，不用 能力() 的进程缓存（最多滞后 3 秒，会盖掉别的进程刚改的值）
   let 库值: Map<string, boolean>;
   try {
     库值 = await 读库能力开关();
   } catch {
     return { ok: false, error: "读设置失败，请稍后重试" };
   }
-  const 能: Partial<Record<能力key, boolean>> = {};
-  for (const k of 键们) 能[k] = 授权允许(k) && 库值.get(k) !== false;
-  return {
-    ok: true,
-    值: {
-      开关: r.值, 能力: 能, 授权未含: 键们.filter((k) => !授权允许(k)), 全员: r.全员,
-      节点范围: r.节点推进.范围, 字段权限表改过: r.字段权限表改过, 必填进程数: r.节点推进.必填进程数,
-    },
-  };
+  return { ok: true, 值: 拼现状值(r, 库值) };
 }
 
 /** 库里已有客户 = 在用的服务器：不提供轻量。返回原因；空库返回 null */

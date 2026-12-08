@@ -29,9 +29,9 @@
  */
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 读能力开关 } from "@/lib/capability-store";
-import { 二阶段前已有, 能力表, 全部key, 恒开能力, 底线能力, 能力层级, 轻量预设, 新客户默认关, type 能力名, type 能力key, type 能力层 } from "@/lib/capability-data";
+import { 二阶段前已有, 能力表, 全部key, 恒开能力, 底线能力, 能力层级, 轻量预设, 新客户默认关, 现状放行新增, type 能力名, type 能力key, type 能力层 } from "@/lib/capability-data";
 
-export { 能力表, 恒开能力, 底线能力, 能力层级, 轻量预设, 新客户默认关 };
+export { 能力表, 恒开能力, 底线能力, 能力层级, 轻量预设, 新客户默认关, 现状放行新增 };
 export type { 能力名, 能力key, 能力层 };
 
 /**
@@ -90,6 +90,20 @@ function 来源(key: 能力key): "现有" | "新增" {
   return 来源覆盖[key] ?? 能力来源[key];
 }
 
+let 放行表: readonly string[] = 现状放行新增;
+function 现状放行(key: 能力key): boolean {
+  return 放行表.includes(key);
+}
+/** 仅测试用：临时换「现状放行新增」白名单。返回还原函数。 */
+export function 注入现状放行(list: readonly string[]): () => void {
+  const 旧 = 放行表;
+  放行表 = list;
+  return () => {
+    放行表 = 旧;
+  };
+}
+
+
 // 授权源放 globalThis：instrumentation 和各路由 bundle 可能各有一份本模块，注入要全进程可见（同 capability-store 的 __capStore）
 const 全局 = globalThis as unknown as { __capLicenseSrc?: 授权读取 };
 const 默认授权源: 授权读取 = () => ({ 状态: "缺失", 原因: "未注入授权读取" });
@@ -143,13 +157,17 @@ export function 授权允许(key: 能力key): boolean {
   if (层 === "恒开") return true;
   const { 模式, 启用 } = 判定();
   if (层 === "底线" && 模式 !== "试验田") return true;
-  if (模式 === "现状") return 来源(key) !== "新增";
+  if (模式 === "现状") return 来源(key) !== "新增" || 现状放行(key);
   if (模式 === "按授权") return 启用.includes("*") || 启用.includes(key);
   return true;
 }
 
-/** 这个能力现在能不能用。 */
-export function 能力(key: 能力key): boolean {
+/**
+ * 给定开关值，这个能力有没有效（授权层 + 开关层）。`能力()` 和场景包预览共用这一份，判法只此一处。
+ * 严格 = true：开关必须显式 true（同 `新功能开着`）；默认按来源：「新增」key 严格，「现有」key 没设 = 不干预。
+ * 开关值由调用方给（场景包预览直接读库，不走进程缓存）。
+ */
+export function 能力有效(key: 能力key, 开关: boolean | undefined, 严格: boolean = 来源(key) === "新增"): boolean {
   if (!企业版()) return false;
   const 层 = 能力层级(key);
   if (层 === "恒开") return true;
@@ -157,17 +175,22 @@ export function 能力(key: 能力key): boolean {
   // 底线：只要不是试验田授权就恒开，不看授权和开关
   if (层 === "底线" && 模式 !== "试验田") return true;
   if (模式 === "现状") {
-    if (来源(key) === "新增") return false;
+    if (来源(key) === "新增" && !现状放行(key)) return false; // 白名单里的新增照常看开关
   } else if (模式 === "按授权") {
     if (!启用.includes("*") && !启用.includes(key)) return false;
   }
+  return 严格 ? 开关 === true : 开关 !== false;
+}
+
+/** 这个能力现在能不能用。 */
+export function 能力(key: 能力key): boolean {
   let 开关: boolean | undefined;
   try {
     开关 = 开关源(key);
   } catch {
     开关 = undefined; // 读不到 = 不干预
   }
-  return 开关 !== false;
+  return 能力有效(key, 开关, false);
 }
 
 /**
