@@ -15,6 +15,8 @@ beforeAll(async () => {
     import React from 'react';import {createRoot} from 'react-dom/client';import {App,Card,Alert,Space} from 'antd';
     import PoolRouteCard from '@/app/(app)/settings/seg/PoolRoute';
     window.__render=({宽})=>createRoot(document.getElementById('root')).render(<App><div className="set"><div className="set-body" style={{width:宽,boxSizing:'border-box'}}>
+      <section className="set-sec" data-testid="sec1"><h2 className="set-sec-h">甲组</h2><div className="set-body" data-testid="nested">里层内容</div></section>
+      <section className="set-sec" data-testid="sec2"><h2 className="set-sec-h">乙组</h2></section>
       <Space orientation="vertical" size={16} style={{display:'flex'}}>
         <PoolRouteCard/>
         <Card title="第二块" extra={<span>只看</span>} data-testid="second"><Card title="里层" data-testid="inner">内容</Card><Card title="里层二" data-testid="inner2">内容</Card></Card>
@@ -30,7 +32,7 @@ afterAll(async () => { await browser?.close(); });
 const 样 = (page: Page, sel: string, ks: string[]) => page.locator(sel).first().evaluate((el, kk) => Object.fromEntries(kk.map((k) => [k, getComputedStyle(el).getPropertyValue(k)])), ks);
 
 for (const w of [1024, 390]) {
-  it(`${w} 宽：卡片无框无影无底，标题小标题，块间一条细线，不横向撑出`, async () => {
+  it(`${w} 宽：卡片无框无影无底，标题小标题，块间只留间距，不横向撑出`, async () => {
     const { page, errors } = await 开页(browser, bundle, { 宽: w >= 1024 ? 494 : w - 32 }, w);
     try {
       await page.locator("[data-set-id='project.multi_pool']").waitFor();
@@ -46,8 +48,16 @@ for (const w of [1024, 390]) {
       expect(Number(题["font-weight"])).toBeGreaterThanOrEqual(600);
       const 头线 = await 样(page, "[data-set-id='project.multi_pool'] .ant-card-head", ["border-bottom-width"]);
       expect(头线["border-bottom-width"]).toBe("0px");
-      // 第二块：顶上一条 1px 细线
-      expect((await 样(page, "[data-testid=second]", ["border-top-width"]))["border-top-width"]).toBe("1px");
+      // 第二块：顶上不画线，只留间距（12-08 去框：分组之间只用间距 + 小标题）
+      expect((await 样(page, "[data-testid=second]", ["border-top-width"]))["border-top-width"]).toBe("0px");
+      // 设置内容区与分组卡无边框：外层面板同首页白卡（--r-pop、无描边无影），里层 .set-body（个人资料等）没有框，分组之间没有横线
+      const 外 = await 样(page, ".set > .set-body", ["border-top-width", "box-shadow", "border-top-left-radius"]);
+      expect(外["border-top-width"]).toBe("0px");
+      expect(外["box-shadow"]).toBe("none");
+      expect(外["border-top-left-radius"]).toBe(await page.evaluate(() => { const d = document.createElement("div"); d.style.borderTopLeftRadius = "var(--r-pop)"; document.body.appendChild(d); const c = getComputedStyle(d).borderTopLeftRadius; d.remove(); return c; }));
+      const 里 = await 样(page, "[data-testid=nested]", ["border-top-width", "box-shadow", "background-color", "padding-top"]);
+      expect(里).toEqual({ "border-top-width": "0px", "box-shadow": "none", "background-color": "rgba(0, 0, 0, 0)", "padding-top": "0px" });
+      expect((await 样(page, "[data-testid=sec2]", ["border-top-width"]))["border-top-width"]).toBe("0px");
       // 卡里套卡：里层不再加线
       expect((await 样(page, "[data-testid=inner]", ["border-top-width"]))["border-top-width"]).toBe("0px");
       expect((await 样(page, "[data-testid=inner2]", ["border-top-width"]))["border-top-width"]).toBe("0px");

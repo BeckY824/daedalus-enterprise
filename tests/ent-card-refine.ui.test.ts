@@ -182,19 +182,17 @@ it("三栏（1024 / 1280 / 1366）：卡头同一条顶线、都 48；卡四边 
       expect([左.h, 中.h, 右.h], `宽 ${w}`).toEqual([48, 48, 48]);
       const 头高 = await page.locator(".rec-page .proj-fold > .ant-card > .ant-card-head").evaluateAll(es => [...new Set(es.map(e => Math.round(e.getBoundingClientRect().height)))]);
       expect(头高, `宽 ${w}：所有卡头（开着、收着、连体）都 48`).toEqual([48]);
-      const 线 = await 量变量(page, "--field-line", "border-top-color");
-      const 影 = "rgba(0, 0, 0, 0.04) 0px 1px 2px 0px";
-      const 卡们 = await page.locator(".rec-page :is(.proj-fold > .ant-card, .ant-card.cd-proc)").evaluateAll(es => es.map(e => { const s = getComputedStyle(e); return `${s.borderTopWidth} ${s.borderTopColor} ${s.borderBottomColor} ${s.borderTopLeftRadius} ${s.boxShadow}`; }));
-      expect(new Set(卡们), `宽 ${w}`).toEqual(new Set([`1px ${线} ${线} 10px ${影}`]));
+      const 卡们 = await page.locator(".rec-page :is(.proj-fold > .ant-card, .ant-card.cd-proc)").evaluateAll(es => es.map(e => { const s = getComputedStyle(e); return `${s.borderTopWidth} ${s.borderTopLeftRadius} ${s.boxShadow}`; }));
+      expect(new Set(卡们), `宽 ${w}`).toEqual(new Set(["0px 14px none"])); // 12-08 起同首页白卡：无描边无影、圆角 --r-pop（14）
       // 卡距 12：左栏上下两张、中栏进程卡和搜索框、栏与栏
       const 左卡 = page.locator(".rec-rail-blocks > .proj-fold");
       const [a, b] = await Promise.all([框(左卡.nth(0)), 框(左卡.nth(1))]);
-      expect(b.y - (a.y + a.h), `宽 ${w}：左栏卡距`).toBe(12);
+      expect(b.y - (a.y + a.h), `宽 ${w}：左栏卡距`).toBe(8);
       const [rail, zone] = await Promise.all([框(page.locator(".rec-rail-blocks > .proj-fold").first()), 框(page.locator(".cd-proc"))]);
-      expect(zone.x - (rail.x + rail.w), `宽 ${w}：左栏和项目区`).toBe(12);
+      expect(zone.x - (rail.x + rail.w), `宽 ${w}：左栏和项目区`).toBe(8);
       // 中栏、右栏各自滚，栏壳左右多留了画焦点圈的边：量两栏里的卡
       const [mid, side] = await Promise.all([框(page.locator(".cd-proc")), 框(page.locator(".cd-side > .proj-fold").first())]);
-      expect(side.x - (mid.x + mid.w), `宽 ${w}：中栏和右栏`).toBe(12);
+      expect(side.x - (mid.x + mid.w), `宽 ${w}：中栏和右栏`).toBe(8);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
       expect(errors).toEqual([]);
     } finally { await close(); }
@@ -217,7 +215,7 @@ it("进程卡卡头：「项目」同模块标题（15 · 600 · --ink）+ 项�
       expect(await 头.locator(".cd-pj-pill.on .cd-pj-st").evaluate(e => getComputedStyle(e).color)).toBe(await 量变量(page, "--brand-deep"));
       if (!单) expect(await 头.locator(".cd-pj-pill:not(.on) .cd-pj-st").first().evaluate(e => getComputedStyle(e).color)).toBe(await 量变量(page, "--text-muted"));
       const 钮 = await 框(头.locator(".proj-stage-acts .split-btn"));
-      expect(卡.x + 卡.w - 1 - (钮.x + 钮.w), "完成节点离卡右 16").toBe(16);
+      expect(卡.x + 卡.w - (钮.x + 钮.w), "完成节点离卡右 16").toBe(16);
       const 头框 = await 框(头);
       expect(Math.abs(钮.y + 钮.h / 2 - (头框.y + 头框.h / 2)), "完成节点在卡头里竖向居中").toBeLessThanOrEqual(1);
       expect(await 头.locator(".proj-stage-acts").getByRole("button", { name: "完成节点" }).count()).toBe(1);
@@ -249,7 +247,7 @@ it("字号与对齐：卡头标题 15 · 600、计数 13 · 400 灰；字段名 
     const 右 = await 值起点(page, ".cd-side .proj-info .proj-info-row > .proj-info-k + *");
     expect(左.length).toBeGreaterThan(2);
     expect(右.length).toBeGreaterThan(5);
-    expect(new Set([...左, ...右])).toEqual(new Set([93]));
+    expect(new Set([...左, ...右])).toEqual(new Set([92]));
     // 行高 32
     // 行高 32（纯文字的行；客户那行带 28 的公司头像，撑到 36）
     expect(new Set(await page.locator(".cd-side .proj-info-row:is([data-testid=project-owner-row], [data-testid=project-creator-row], [data-testid=project-created-row])").evaluateAll(es => es.map(e => Math.round(e.getBoundingClientRect().height))))).toEqual(new Set([32]));
@@ -344,7 +342,7 @@ it("手机 390：进程卡卡头照 M6 ⑦ 两行（项目切换占满一行、�
       // 卡头条 -16 伸到卡边，伸进 .proj-stages 自己的内边距，不伸出它（E2E 受限客户详情 375「自身溢出」，PR #437 红过）
       expect(await page.locator(".cd-proc .proj-stages").evaluate(e => e.scrollWidth - e.clientWidth), ".proj-stages 自身横向溢出").toBeLessThanOrEqual(1);
       const [卡框, 条框] = await Promise.all([框(page.locator(".cd-proc")), 框(头)]);
-      expect([条框.x, 条框.x + 条框.w], "卡头条照旧通到卡边（卡框 1px 以内）").toEqual([卡框.x + 1, 卡框.x + 卡框.w - 1]);
+      expect([条框.x, 条框.x + 条框.w], "卡头条照旧通到卡边（卡框 1px 以内）").toEqual([卡框.x, 卡框.x + 卡框.w]);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
       expect(errors).toEqual([]);
     } finally { await close(); }
@@ -435,8 +433,7 @@ it("暗黑（现状）：卡边是暗黑的 --field-line、影 .30；计数灰�
     const 线 = await 量变量(page, "--field-line", "border-top-color");
     expect(线).toBe("rgb(58, 63, 72)");
     const s = await page.locator(".rec-rail-blocks > .proj-fold > .ant-card").first().evaluate(e => { const c = getComputedStyle(e); return { 线: c.borderTopColor, 影: c.boxShadow, 底: c.backgroundColor }; });
-    expect(s.线).toBe(线);
-    expect(s.影).toContain("0.3");
+    expect(s.影).toBe("none");
     expect(s.底).toBe(await 量变量(page, "--panel", "background-color"));
     expect(await 字(page, ".mod-cnt")).toMatchObject({ 色: await 量变量(page, "--count-fg") });
     expect(errors).toEqual([]);
@@ -451,8 +448,8 @@ it("项目详情独立页（共用 ProjectFold / ProjectDetail）：卡头 48、
       expect(new Set(await page.locator(".proj-wrap .proj-fold > .ant-card > .ant-card-head").evaluateAll(es => es.map(e => Math.round(e.getBoundingClientRect().height)))), `宽 ${w}`).toEqual(new Set([48]));
       expect((await 框(page.locator(".proj-wrap .proj-fold > .proj-fold-btn").first())).w).toBe(32);
       expect(await 字(page, ".proj-wrap .mod-cnt")).toMatchObject({ 号: "13px", 重: "400" });
-      expect(new Set(await 值起点(page, ".proj-side .proj-info-row > .proj-info-k + *"))).toEqual(new Set([93]));
-      expect(new Set(await 值起点(page, ".proj-side .proj-profile-row > .proj-profile-key + *"))).toEqual(new Set([93]));
+      expect(new Set(await 值起点(page, ".proj-side .proj-info-row > .proj-info-k + *"))).toEqual(new Set([92]));
+      expect(new Set(await 值起点(page, ".proj-side .proj-profile-row > .proj-profile-key + *"))).toEqual(new Set([92]));
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
       expect(errors).toEqual([]);
     } finally { await close(); }
@@ -484,7 +481,7 @@ it("右栏其余卡（1280 / 390）对齐到 68 / 92：回款「当前回款」�
       };
       for (const [k, v] of Object.entries(起点)) {
         expect(v.length, `${k}：有行`).toBeGreaterThan(0);
-        expect(new Set(v), `宽 ${w}：${k} 值离卡左 92（+1 卡边）`).toEqual(new Set([93]));
+        expect(new Set(v), `宽 ${w}：${k} 值离卡左 92（+1 卡边）`).toEqual(new Set([92]));
       }
       expect(起点.交付.length).toBe(3);
       expect(起点.关联.length).toBeGreaterThanOrEqual(5);
@@ -530,16 +527,15 @@ it("没有项目区的客户页（.rec-col-blocks）：卡四边 --field-line、
   for (const w of [1280, 390]) {
     const { page, errors, close } = await 开(w, { 无区: true });
     try {
-      const 线 = await 量变量(page, "--field-line", "border-top-color");
       const 卡 = page.locator(".rec-col-blocks > .proj-fold");
       expect(await 卡.count()).toBeGreaterThanOrEqual(2);
-      expect(new Set(await 卡.locator("> .ant-card").evaluateAll(es => es.map(e => getComputedStyle(e).borderTopColor)))).toEqual(new Set([线]));
+      expect(new Set(await 卡.locator("> .ant-card").evaluateAll(es => es.map(e => getComputedStyle(e).borderTopWidth)))).toEqual(new Set(["0px"]));
       expect(new Set(await 卡.locator("> .ant-card > .ant-card-head").evaluateAll(es => es.map(e => Math.round(e.getBoundingClientRect().height))))).toEqual(new Set([48]));
       const a = await 框(卡.nth(0));
-      expect(await 卡.nth(1).evaluate(e => getComputedStyle(e).marginTop + "|" + (e.getBoundingClientRect().top - e.previousElementSibling!.getBoundingClientRect().bottom)), `宽 ${w}：卡距`).toBe("12px|12");
+      expect(await 卡.nth(1).evaluate(e => getComputedStyle(e).marginTop + "|" + (e.getBoundingClientRect().top - e.previousElementSibling!.getBoundingClientRect().bottom)), `宽 ${w}：卡距`).toBe("8px|8");
       if (w === 1280) {
         const 左 = await 框(page.locator(".rec-rail-blocks > .proj-fold").first());
-        expect(a.x - (左.x + 左.w), "左栏和中栏").toBe(12);
+        expect(a.x - (左.x + 左.w), "左栏和中栏").toBe(8);
       }
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
       expect(errors).toEqual([]);

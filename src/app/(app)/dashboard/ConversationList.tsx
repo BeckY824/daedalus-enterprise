@@ -5,9 +5,10 @@ import { dayjs } from "@/lib/utils";
 import { useEffect, useState, useTransition } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Drawer, Dropdown } from "antd";
-import { PlusOutlined, MoreOutlined } from "@ant-design/icons";
+import { PlusOutlined, MoreOutlined, RightOutlined, DownOutlined } from "@ant-design/icons";
 import { 新起一屏, 当前对话, 首页屏, useThread, useConversationId, useJustClaimed, 清刚认领 } from "@/lib/home-thread";
 import { 占位标题 } from "./home-look";
+import { 对话分组 } from "./chat-groups";
 import { 重命名对话, type 对话概要 } from "./threads";
 import { useDeleteChat } from "./use-delete-chat";
 import WidthHandle, { 对话列表把手 } from "@/components/WidthHandle";
@@ -24,7 +25,7 @@ import { 视图AI对话话 } from "@/lib/enterprise/view-as-words";
  * 想把「这个月的回款」和「张三这条线怎么接」分开谈，只能两件事串在同一屏里。
  *
  * **只有自己看得见**（列表由服务端按 ownerId 查，见 threads.ts）。
- * 按最后一次提问倒序，分成今天 / 昨天 / 更早三组：找一条老对话时，
+ * 按最后一次提问倒序，分成今天 / 本周 / 更早三组（北京日历日，「更早」默认收起，选中的在里面就自动展开）：找一条老对话时，
  * 人记得的是「前几天问过」，不是它叫什么名字。
  *
  * 不做的：搜索、置顶的界面、拖进项目。列表短的时候它们都是噪音，
@@ -94,7 +95,11 @@ export default function ConversationList({ rows }: { rows: 对话概要[] }) {
     startTransition(() => router.refresh());
   }
 
-  const 组 = 分组(rows);
+  const 组 = 对话分组(rows, new Date());
+  /* 「更早」默认收起；选中的那条在里面就自动展开。手动点开 / 收起只对当前选中的那条有效，换了选中又回到自动 */
+  const [手动, set手动] = useState<{ 于: string; 开: boolean } | null>(null);
+  const 更早含选中 = 组.some(([名, 条目]) => 名 === "更早" && 条目.some((c) => c.id === 选中));
+  const 更早开 = 手动 && 手动.于 === 选中 ? 手动.开 : 更早含选中;
   /* 设计语言 HC-1（用户 11-22 选 C1）起同名的行尾带上次问的时间；12-07 首页定稿：每一行都带，悬停 / 选中让位给「⋯」 */
   /*
     设计语言 HC-4（C13-A）：手机首页对话栏左边那颗开的是这只左抽屉——82% 宽、行 44 高、⋯ 常显（触屏没有悬停）。
@@ -134,8 +139,15 @@ export default function ConversationList({ rows }: { rows: 对话概要[] }) {
           {组.map(([名, 条目]) =>
             条目.length === 0 ? null : (
               <section key={名} className="chat-g">
-                <div className="chat-g-h">{名}</div>
-                {条目.map((c) => (
+                {名 === "更早" ? (
+                  <button type="button" className="chat-g-h chat-g-h-b" aria-expanded={更早开} onClick={() => set手动({ 于: 选中, 开: !更早开 })}>
+                    {名} {条目.length}
+                    {更早开 ? <DownOutlined /> : <RightOutlined />}
+                  </button>
+                ) : (
+                  <div className="chat-g-h">{名} {条目.length}</div>
+                )}
+                {(名 !== "更早" || 更早开) && 条目.map((c) => (
                   <div key={c.id} className={`chat-row${c.id === 选中 ? " on" : ""}`}>
                     {改名?.id === c.id ? (
                       <input
@@ -212,24 +224,6 @@ export default function ConversationList({ rows }: { rows: 对话概要[] }) {
       {内容}
     </aside>
   );
-}
-
-/**
- * 今天 / 昨天 / 更早。
- *
- * 用**本地日期**比，不算「过去 24 小时」：早上问的那条到了晚上仍然该在「今天」，
- * 而不是因为超过 24 小时跳进「更早」。
- */
-function 分组(rows: 对话概要[]): [string, 对话概要[]][] {
-  const 日 = (s: string) => dayjs(s).format("YYYY-MM-DD");
-  const 今 = dayjs().format("YYYY-MM-DD");
-  const 昨 = dayjs().subtract(1, "day").format("YYYY-MM-DD");
-  const out: Record<string, 对话概要[]> = { 今天: [], 昨天: [], 更早: [] };
-  for (const r of rows) {
-    const d = 日(r.lastAskedAt);
-    out[d >= 今 ? "今天" : d >= 昨 ? "昨天" : "更早"].push(r);
-  }
-  return [["今天", out.今天], ["昨天", out.昨天], ["更早", out.更早]];
 }
 
 /** 列表里出现不止一次的标题 */

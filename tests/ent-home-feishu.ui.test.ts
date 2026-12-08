@@ -170,3 +170,22 @@ for (const 宽 of [1024, 1440, 1920]) {
     } finally { await close(); }
   });
 }
+
+it("助手行（12-08）：头像和「用了 N 秒 · N 步」胶囊不挤（间距 = 用户行头像和气泡的间距 = --s3）、竖直居中对齐；已读勾读完变成功绿，发送中保持灰", async () => {
+  const { page, close } = await 开(1440);
+  try {
+    const 令牌 = (v: string, 属性: string) => page.evaluate(([名, 性]) => { const d = document.createElement("div"); d.style.setProperty(性, `var(${名})`); document.body.appendChild(d); const c = getComputedStyle(d).getPropertyValue(性); d.remove(); return c; }, [v, 属性]);
+    const 盒 = (sel: string) => page.locator(".cli-turn").first().locator(sel).first().evaluate((e) => { const r = e.getBoundingClientRect(); return { l: r.left, r: r.right, mid: (r.top + r.bottom) / 2 }; });
+    const 头像 = await 盒(".cli-ai-av"), 胶囊 = await 盒(".ais-hd-b");
+    const 间距 = parseFloat(await 令牌("--s3", "width"));
+    expect(胶囊.l - 头像.r).toBeGreaterThanOrEqual(间距 - 0.5);
+    expect(Math.abs(胶囊.mid - 头像.mid)).toBeLessThanOrEqual(1);
+    const 用户 = await 盒(".cli-user > .user-avatar"), 泡 = await 盒(".cli-bubble");
+    expect(Math.abs(用户.l - 泡.r - 间距)).toBeLessThanOrEqual(0.5);
+    const 勾色 = (i: number) => page.locator(".cli-turn").nth(i).locator(".cli-read").evaluate((e) => getComputedStyle(e).color);
+    const 绿 = await 令牌("--sc-ok", "color"), 灰 = await 令牌("--text-muted", "color");
+    expect(await 勾色(0)).toBe(绿);
+    expect(await 勾色(2)).toBe(绿);
+    expect(await 勾色(1)).toBe(灰);
+  } finally { await close(); }
+});

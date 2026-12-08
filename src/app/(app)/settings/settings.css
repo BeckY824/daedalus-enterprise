@@ -23,7 +23,7 @@
 */
 .set-sec { padding: var(--s4) 0; scroll-margin-top: var(--s4); }
 .set-sec:first-of-type { padding-top: 0; }
-.set-sec + .set-sec { border-top: 1px solid var(--line); }
+.set-sec + .set-sec { border-top: 0; }
 .set-sec-h { margin: 0; font-size: var(--fs-section); font-weight: 600; color: var(--ink); }
 .set-sec-sub { margin: 2px 0 var(--s3, 12px); font-size: var(--fs-note); color: var(--text-muted); }
 .set-sec-ph { display: flex; align-items: center; justify-content: center; color: var(--text-muted); font-size: var(--fs-note); }
@@ -218,12 +218,12 @@
 .set .set-body .ant-card > .ant-card-body { padding: 0; }
 .set .set-body .ant-card .ant-card-extra { padding: 0; font-size: var(--fs-note); }
 .set .set-body .ant-card + .ant-card,
-.set .set-body .ant-space > .ant-space-item + .ant-space-item > .ant-card:first-child { margin-top: var(--s4, 16px); padding-top: var(--s4, 16px); border-top: 1px solid var(--line); }
+.set .set-body .ant-space > .ant-space-item + .ant-space-item > .ant-card:first-child { margin-top: var(--s4, 16px); }
 /* 卡里套卡（如导入页里的快照、逐源块）：里层不再加线，只留间距 */
 .set .set-body .ant-card .ant-card + .ant-card { border-top: 0; padding-top: 0; margin-top: var(--s3, 12px); }
 /* 提示条：说明类（info / success）改成带图标的灰字一行，不要底色和描边；警告 / 错误是状态，保留底色 */
 .set .set-body .ant-alert-info { border: 0; background: transparent; padding-inline: 0; color: var(--text-muted); }
 /* 折叠面板（导入报告）：去掉外框和内容区底色，只留每项之间的细线 */
 .set .set-body .ant-collapse { border: 0; background: transparent; border-radius: 0; }
-.set .set-body .ant-collapse > .ant-collapse-item { border-bottom: 1px solid var(--line); border-radius: 0; }
+.set .set-body .ant-collapse > .ant-collapse-item { border-bottom: 0; border-radius: 0; }
 .set .set-body .ant-collapse .ant-collapse-panel, .set .set-body .ant-collapse .ant-collapse-content { background: transparent; border-top: 0; }

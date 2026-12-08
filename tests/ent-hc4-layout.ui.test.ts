@@ -128,6 +128,9 @@ it("C13-A（390）：左抽屉 82% 宽，顶上「新建对话」，行 44 高�
     expect(await page.locator(".pane-drawer-chat").count()).toBe(0);
     await page.evaluate(() => (window as unknown as { __开抽屉: () => void }).__开抽屉());
     await page.locator(".pane-drawer-phone .chat-new").waitFor();
+    // 「更早」默认收起（12-08）：第 4 条按今天星期几可能落在里面，先点开，行数不随星期几变
+    const 更早钮 = page.locator(".pane-drawer-phone .chat-g-h-b");
+    if ((await 更早钮.count()) && (await 更早钮.getAttribute("aria-expanded")) === "false") await 更早钮.click();
     const 抽 = await 盒(page, ".pane-drawer-phone .ant-drawer-content-wrapper");
     expect(Math.abs(抽.w - 390 * 0.82)).toBeLessThanOrEqual(1);
     expect(Math.abs(抽.l)).toBeLessThanOrEqual(1);
