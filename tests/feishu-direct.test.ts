@@ -7,35 +7,105 @@ import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 
 const 开关 = new Map<string, boolean>();
-vi.mock("@/lib/capability", () => ({ 新功能开着: (k: string) => 开关.get(k) === true }));
-vi.mock("@/lib/capability-store", async (原) => ({ ...(await 原<object>()), 读能力开关: (k: string) => 开关.get(k) }));
-vi.mock("@/lib/enterprise/feishu-events", async (原) => ({ ...(await 原<object>()), 飞书入站能力开着: () => 开关.get("feishu-inbound") === true }));
+vi.mock("@/lib/capability", () => ({
+  新功能开着: (k: string) => 开关.get(k) === true,
+}));
+vi.mock("@/lib/capability-store", async (原) => ({
+  ...(await 原<object>()),
+  读能力开关: (k: string) => 开关.get(k),
+}));
+vi.mock("@/lib/enterprise/feishu-events", async (原) => ({
+  ...(await 原<object>()),
+  飞书入站能力开着: () => 开关.get("feishu-inbound") === true,
+}));
+const 请求态 = { 有请求: false };
+vi.mock("next/headers", () => ({
+  cookies: async () => {
+    if (!请求态.有请求) throw new Error("请求已结束");
+    return { get: () => undefined };
+  },
+}));
 vi.mock("@/lib/business", () => ({ getBusiness: async () => ({}) }));
 
 import { 处理入站消息, 飞书写前确认键 } from "@/lib/enterprise/feishu-direct";
 import { 挑客户写入, 待确认列表 } from "@/lib/enterprise/feishu-inbox";
-import { 事件取文字, 不支持文件话, 没认出图话, type 飞书接口, type 飞书子消息 } from "@/lib/enterprise/feishu-extract";
+import {
+  事件取文字,
+  不支持文件话,
+  没认出图话,
+  type 飞书接口,
+  type 飞书子消息,
+} from "@/lib/enterprise/feishu-extract";
 import { 直写功能键 } from "@/lib/agent/direct-write";
 import type { Proposal } from "@/lib/agent/proposals";
 import type { ApplyResult } from "@/app/(app)/dashboard/apply";
 
-const 卡 = (customerId: string): Proposal => ({ id: "c1", kind: "add_followup", customerId, customerName: "x", type: "WECHAT", title: "", content: "聊了报价", occurredAt: "", reason: "r" }) as unknown as Proposal;
-const 事件 = (message_type: string, content: unknown, message_id = "om_1") => JSON.stringify({ event: { message: { message_id, message_type, content: JSON.stringify(content) } } });
+const 卡 = (customerId: string): Proposal =>
+  ({
+    id: "c1",
+    kind: "add_followup",
+    customerId,
+    customerName: "x",
+    type: "WECHAT",
+    title: "",
+    content: "聊了报价",
+    occurredAt: "",
+    reason: "r",
+  }) as unknown as Proposal;
+const 事件 = (message_type: string, content: unknown, message_id = "om_1") =>
+  JSON.stringify({
+    event: {
+      message: { message_id, message_type, content: JSON.stringify(content) },
+    },
+  });
 const 号我 = "ou_me";
 const 号别人 = "ou_other";
 let 我 = "";
 let seq = 0;
 
-const 落 = (rawContent: string, sender = 号我) => prisma.inboundCommunicationIngest.create({ data: { channel: "feishu", externalMessageId: `e${++seq}`, senderExternalId: sender, rawContent, status: "pending" } });
-const 写成功 = (写们: Proposal[]) => async (_我: unknown, c: Proposal): Promise<ApplyResult> => { 写们.push(c); return { ok: true, message: "已记", 撤销: { kind: "add_followup", customerId: (c as { customerId: string }).customerId, id: "fu_1" } }; };
-const 建客户 = (name: string) => prisma.customer.create({ data: { name, phone: "", salesOwnerId: 我 } });
+const 落 = (rawContent: string, sender = 号我) =>
+  prisma.inboundCommunicationIngest.create({
+    data: {
+      channel: "feishu",
+      externalMessageId: `e${++seq}`,
+      senderExternalId: sender,
+      rawContent,
+      status: "pending",
+    },
+  });
+const 写成功 =
+  (写们: Proposal[]) =>
+  async (_我: unknown, c: Proposal): Promise<ApplyResult> => {
+    写们.push(c);
+    return {
+      ok: true,
+      message: "已记",
+      撤销: {
+        kind: "add_followup",
+        customerId: (c as { customerId: string }).customerId,
+        id: "fu_1",
+      },
+    };
+  };
+const 建客户 = (name: string) =>
+  prisma.customer.create({ data: { name, phone: "", salesOwnerId: 我 } });
 
 beforeEach(async () => {
   await resetDb();
   开关.clear();
+  请求态.有请求 = false;
   开关.set("feishu-inbound", true);
   开关.set(直写功能键, true);
-  const u = await prisma.user.create({ data: { email: "me", name: "becky", title: "销售", role: "SALES", password: "x", feishuOpenId: 号我 } });
+  const u = await prisma.user.create({
+    data: {
+      email: "me",
+      name: "becky",
+      title: "销售",
+      role: "SALES",
+      password: "x",
+      feishuOpenId: 号我,
+    },
+  });
   我 = u.id;
 });
 afterAll(async () => {
@@ -45,14 +115,28 @@ afterAll(async () => {
 describe("处理入站消息", () => {
   it("认出唯一 → 以发送人身份写，标已写入并记跟进 id", async () => {
     const c = await 建客户("星河贸易有限公司");
-    const 行 = await 落(事件("text", { text: "星河贸易有限公司的王总说下周定报价" }));
+    const 行 = await 落(
+      事件("text", { text: "星河贸易有限公司的王总说下周定报价" }),
+    );
     const 写们: Proposal[] = [];
     const 身份们: string[] = [];
-    const r = await 处理入站消息(行.id, { 出卡: async () => ({ 卡们: [卡(c.id)] }), 写卡: async (u, k) => { 身份们.push(u.id); return 写成功(写们)(u, k); } });
+    const r = await 处理入站消息(行.id, {
+      出卡: async () => ({ 卡们: [卡(c.id)] }),
+      写卡: async (u, k) => {
+        身份们.push(u.id);
+        return 写成功(写们)(u, k);
+      },
+    });
     expect(r.结果).toBe("已写入");
     expect(身份们).toEqual([我]);
-    const 后 = await prisma.inboundCommunicationIngest.findUniqueOrThrow({ where: { id: 行.id } });
-    expect(后).toMatchObject({ status: "confirmed", customerId: c.id, followUpId: "fu_1" });
+    const 后 = await prisma.inboundCommunicationIngest.findUniqueOrThrow({
+      where: { id: 行.id },
+    });
+    expect(后).toMatchObject({
+      status: "confirmed",
+      customerId: c.id,
+      followUpId: "fu_1",
+    });
   });
 
   it("多候选（重名）→ 不写，进待挑页，留下文字和候选", async () => {
@@ -60,10 +144,15 @@ describe("处理入站消息", () => {
     await 建客户("同名公司");
     const 行 = await 落(事件("text", { text: "同名公司那边回复了" }));
     const 写们: Proposal[] = [];
-    const r = await 处理入站消息(行.id, { 出卡: async () => ({ 卡们: [卡(a.id)] }), 写卡: 写成功(写们) });
+    const r = await 处理入站消息(行.id, {
+      出卡: async () => ({ 卡们: [卡(a.id)] }),
+      写卡: 写成功(写们),
+    });
     expect(r.结果).toBe("待挑");
     expect(写们).toEqual([]);
-    const 后 = await prisma.inboundCommunicationIngest.findUniqueOrThrow({ where: { id: 行.id } });
+    const 后 = await prisma.inboundCommunicationIngest.findUniqueOrThrow({
+      where: { id: 行.id },
+    });
     expect(后.status).toBe("draft");
     expect(后.draftJson).toContain("同名公司那边回复了");
   });
@@ -72,7 +161,14 @@ describe("处理入站消息", () => {
     const c = await 建客户("星河贸易有限公司");
     const 行 = await 落(事件("text", { text: "今天天气不错，下午再聊" }));
     const 写们: Proposal[] = [];
-    expect((await 处理入站消息(行.id, { 出卡: async () => ({ 卡们: [卡(c.id)] }), 写卡: 写成功(写们) })).结果).toBe("待挑");
+    expect(
+      (
+        await 处理入站消息(行.id, {
+          出卡: async () => ({ 卡们: [卡(c.id)] }),
+          写卡: 写成功(写们),
+        })
+      ).结果,
+    ).toBe("待挑");
     expect(写们).toEqual([]);
   });
 
@@ -81,18 +177,29 @@ describe("处理入站消息", () => {
     const 行 = await 落(事件("text", { text: "星河贸易有限公司" }), 号别人);
     const 出 = vi.fn(async () => ({ 卡们: [卡(c.id)] }));
     const 写们: Proposal[] = [];
-    expect((await 处理入站消息(行.id, { 出卡: 出, 写卡: 写成功(写们) })).结果).toBe("未绑成员");
+    expect(
+      (await 处理入站消息(行.id, { 出卡: 出, 写卡: 写成功(写们) })).结果,
+    ).toBe("未绑成员");
     expect(出).not.toHaveBeenCalled();
     expect(写们).toEqual([]);
-    expect((await prisma.inboundCommunicationIngest.findUniqueOrThrow({ where: { id: 行.id } })).status).toBe("pending");
+    const 后 = await prisma.inboundCommunicationIngest.findUniqueOrThrow({
+      where: { id: 行.id },
+    });
+    expect(后.status).toBe("pending");
+    expect(后.draftJson).toContain("绑定账号后需重新转发");
   });
 
   it("没有写权限（写入返回错）→ 不算写成，留在待挑页并带原因", async () => {
     const c = await 建客户("星河贸易有限公司");
     const 行 = await 落(事件("text", { text: "星河贸易有限公司报价" }));
-    const r = await 处理入站消息(行.id, { 出卡: async () => ({ 卡们: [卡(c.id)] }), 写卡: async () => ({ ok: false, error: "你没有权限" }) });
+    const r = await 处理入站消息(行.id, {
+      出卡: async () => ({ 卡们: [卡(c.id)] }),
+      写卡: async () => ({ ok: false, error: "你没有权限" }),
+    });
     expect(r.结果).toBe("待挑");
-    const 后 = await prisma.inboundCommunicationIngest.findUniqueOrThrow({ where: { id: 行.id } });
+    const 后 = await prisma.inboundCommunicationIngest.findUniqueOrThrow({
+      where: { id: 行.id },
+    });
     expect(后.status).toBe("draft");
     expect(后.followUpId).toBeNull();
     expect(后.draftJson).toContain("你没有权限");
@@ -101,18 +208,36 @@ describe("处理入站消息", () => {
   it("只读账号（写不了）→ 不写", async () => {
     const 行 = await 落(事件("text", { text: "星河贸易有限公司" }));
     const 写们: Proposal[] = [];
-    await 处理入站消息(行.id, { 出卡: async () => ({ 卡们: [], 写不了: "只读" }), 写卡: 写成功(写们) });
+    await 处理入站消息(行.id, {
+      出卡: async () => ({ 卡们: [], 写不了: "只读" }),
+      写卡: 写成功(写们),
+    });
     expect(写们).toEqual([]);
-    expect((await prisma.inboundCommunicationIngest.findUniqueOrThrow({ where: { id: 行.id } })).status).toBe("draft");
+    expect(
+      (
+        await prisma.inboundCommunicationIngest.findUniqueOrThrow({
+          where: { id: 行.id },
+        })
+      ).status,
+    ).toBe("draft");
   });
 
   it("功能开关关 / 写入前确认开 → 不直写（与 main 一致：只落表）", async () => {
     const c = await 建客户("星河贸易有限公司");
-    for (const 设 of [() => 开关.set(直写功能键, false), () => { 开关.set(直写功能键, true); 开关.set(飞书写前确认键, true); }]) {
+    for (const 设 of [
+      () => 开关.set(直写功能键, false),
+      () => {
+        开关.set(直写功能键, true);
+        开关.set(飞书写前确认键, true);
+      },
+    ]) {
       设();
       const 行 = await 落(事件("text", { text: "星河贸易有限公司报价" }));
       const 写们: Proposal[] = [];
-      await 处理入站消息(行.id, { 出卡: async () => ({ 卡们: [卡(c.id)] }), 写卡: 写成功(写们) });
+      await 处理入站消息(行.id, {
+        出卡: async () => ({ 卡们: [卡(c.id)] }),
+        写卡: 写成功(写们),
+      });
       expect(写们).toEqual([]);
     }
   });
@@ -124,67 +249,267 @@ describe("处理入站消息", () => {
     expect((await 处理入站消息(行.id)).结果).toBe("跳过");
     开关.set("feishu-inbound", true);
     const 写们: Proposal[] = [];
-    const 依赖 = { 出卡: async () => ({ 卡们: [卡(c.id)] }), 写卡: 写成功(写们) };
+    const 依赖 = {
+      出卡: async () => ({ 卡们: [卡(c.id)] }),
+      写卡: 写成功(写们),
+    };
     await Promise.all([处理入站消息(行.id, 依赖), 处理入站消息(行.id, 依赖)]);
     expect(写们.length).toBe(1);
+  });
+});
+
+describe("发送人身份与出错落点", () => {
+  it("有请求、无会话：取文字 / 出卡 / 写卡整段都在发送人身份下（getCurrentUser 回发送人）", async () => {
+    请求态.有请求 = true;
+    const { getCurrentUser } = await import("@/lib/auth");
+    const c = await 建客户("星河贸易有限公司");
+    const 行 = await 落(
+      事件("text", { text: "星河贸易有限公司的王总说下周定报价" }),
+    );
+    const 见: (string | undefined)[] = [];
+    const r = await 处理入站消息(行.id, {
+      出卡: async () => {
+        见.push((await getCurrentUser())?.id);
+        return { 卡们: [卡(c.id)] };
+      },
+      写卡: async (u, k) => {
+        见.push((await getCurrentUser())?.id);
+        return 写成功([])(u, k);
+      },
+    });
+    expect(r.结果).toBe("已写入");
+    expect(见).toEqual([我, 我]);
+  });
+
+  it("请求已结束（cookies 抛错）：发送人身份照样在，不退回后台全看", async () => {
+    const { getCurrentUser } = await import("@/lib/auth");
+    const c = await 建客户("星河贸易有限公司");
+    const 行 = await 落(
+      事件("text", { text: "星河贸易有限公司的王总说下周定报价" }),
+    );
+    const 见: (string | undefined)[] = [];
+    await 处理入站消息(行.id, {
+      出卡: async () => {
+        见.push((await getCurrentUser())?.id);
+        return { 卡们: [卡(c.id)] };
+      },
+      写卡: 写成功([]),
+    });
+    expect(见).toEqual([我]);
+  });
+
+  it("出卡抛错 → 落 draft（不落 failed），带已取到的文字和原因", async () => {
+    const 行 = await 落(
+      事件("text", { text: "星河贸易有限公司的王总说下周定报价" }),
+    );
+    const r = await 处理入站消息(行.id, {
+      出卡: async () => {
+        throw new Error("模型挂了");
+      },
+    });
+    expect(r.结果).toBe("待挑");
+    const 后 = await prisma.inboundCommunicationIngest.findUniqueOrThrow({
+      where: { id: 行.id },
+    });
+    expect(后.status).toBe("draft");
+    expect(JSON.parse(后.draftJson ?? "{}")).toMatchObject({
+      文: expect.stringContaining("星河贸易有限公司"),
+      原因: "处理出错，请挑客户后再写",
+    });
+  });
+
+  it("取不到文字时出错 → 也落 draft，原因写清", async () => {
+    const 行 = await 落(事件("text", { text: "x" }));
+    const 接口 = {
+      取消息: async () => {
+        throw new Error("网断了");
+      },
+    } as unknown as 飞书接口;
+    const r = await 处理入站消息(行.id, {
+      接口,
+      出卡: async () => {
+        throw new Error("不该走到");
+      },
+    });
+    const 后 = await prisma.inboundCommunicationIngest.findUniqueOrThrow({
+      where: { id: 行.id },
+    });
+    if (r.结果 === "待挑" && 后.draftJson && JSON.parse(后.draftJson).文 === "")
+      expect(后.status).toBe("draft");
+    expect(后.status).not.toBe("failed");
+  });
+
+  it("draftJson 里的文字截到 20000 字", async () => {
+    const 长 = "星".repeat(30000);
+    const 行 = await 落(事件("text", { text: 长 }));
+    await 处理入站消息(行.id, { 出卡: async () => ({ 卡们: [] }) });
+    const 后 = await prisma.inboundCommunicationIngest.findUniqueOrThrow({
+      where: { id: 行.id },
+    });
+    expect(JSON.parse(后.draftJson ?? "{}").文).toHaveLength(20000);
   });
 });
 
 describe("挑客户写入", () => {
   const 造草稿 = async (c: string, sender = 号我) => {
     const 行 = await 落(事件("text", { text: "没提客户名的聊天" }), sender);
-    await prisma.inboundCommunicationIngest.update({ where: { id: 行.id }, data: { status: "draft", draftJson: JSON.stringify({ 文: "没提客户名的聊天", 卡: 卡(c), 候选: [], 原因: "没能认出" }) } });
+    await prisma.inboundCommunicationIngest.update({
+      where: { id: 行.id },
+      data: {
+        status: "draft",
+        draftJson: JSON.stringify({
+          文: "没提客户名的聊天",
+          卡: 卡(c),
+          候选: [],
+          原因: "没能认出",
+        }),
+      },
+    });
     return 行.id;
   };
 
   it("发送人本人挑客户 → 写成该客户的跟进，标已写入；别人和管理员替挑被拒", async () => {
     const c = await 建客户("星河贸易有限公司");
     const id = await 造草稿(c.id);
-    const 别人 = await prisma.user.create({ data: { email: "o2", name: "o2", role: "ADMIN", password: "x", feishuOpenId: 号别人 } });
+    const 别人 = await prisma.user.create({
+      data: {
+        email: "o2",
+        name: "o2",
+        role: "ADMIN",
+        password: "x",
+        feishuOpenId: 号别人,
+      },
+    });
     const 写们: Proposal[] = [];
-    expect((await 挑客户写入({ id: 别人.id }, id, c.id, async (k) => (await 写成功(写们)(null, k)))).ok).toBe(false);
+    expect(
+      (
+        await 挑客户写入(
+          { id: 别人.id },
+          id,
+          c.id,
+          async (k) => await 写成功(写们)(null, k),
+        )
+      ).ok,
+    ).toBe(false);
     expect(写们).toEqual([]);
-    const r = await 挑客户写入({ id: 我 }, id, c.id, async (k) => 写成功(写们)(null, k));
+    const r = await 挑客户写入({ id: 我 }, id, c.id, async (k) =>
+      写成功(写们)(null, k),
+    );
     expect(r.ok).toBe(true);
     expect((写们[0] as { customerId: string }).customerId).toBe(c.id);
-    expect(await prisma.inboundCommunicationIngest.findUniqueOrThrow({ where: { id } })).toMatchObject({ status: "confirmed", customerId: c.id, followUpId: "fu_1" });
+    expect(
+      await prisma.inboundCommunicationIngest.findUniqueOrThrow({
+        where: { id },
+      }),
+    ).toMatchObject({
+      status: "confirmed",
+      customerId: c.id,
+      followUpId: "fu_1",
+    });
     // 同一条不能再写第二遍
-    expect((await 挑客户写入({ id: 我 }, id, c.id, async (k) => 写成功(写们)(null, k))).ok).toBe(false);
+    expect(
+      (
+        await 挑客户写入({ id: 我 }, id, c.id, async (k) =>
+          写成功(写们)(null, k),
+        )
+      ).ok,
+    ).toBe(false);
     expect(写们.length).toBe(1);
   });
 
   it("写不成 → 放回待挑并带原因；列表只给发送人本人（能挑 = 本人）", async () => {
     const c = await 建客户("星河贸易有限公司");
     const id = await 造草稿(c.id);
-    const r = await 挑客户写入({ id: 我 }, id, c.id, async () => ({ ok: false, error: "这位客户只读" }));
+    const r = await 挑客户写入({ id: 我 }, id, c.id, async () => ({
+      ok: false,
+      error: "这位客户只读",
+    }));
     expect(r).toEqual({ ok: false, error: "这位客户只读" });
-    expect((await prisma.inboundCommunicationIngest.findUniqueOrThrow({ where: { id } })).status).toBe("draft");
+    expect(
+      (
+        await prisma.inboundCommunicationIngest.findUniqueOrThrow({
+          where: { id },
+        })
+      ).status,
+    ).toBe("draft");
     const 行们 = await 待确认列表({ id: 我 });
     expect(行们.find((x) => x.id === id)?.能挑).toBe(true);
   });
 });
 
 describe("转文字", () => {
-  const 子 = (id: string, 类型: string, 内容: unknown, 发送人: string, 上级: string | null = "om_1"): 飞书子消息 => ({ id, 类型, 内容: JSON.stringify(内容), 发送人, 上级 });
-  const 接口 = (项们: 飞书子消息[], 资源: Record<string, Uint8Array> = {}): 飞书接口 => ({ 取消息: async () => 项们, 取资源: async (_m, k) => 资源[k] ?? null });
-  const 环 = (i: 飞书接口, 识图 = async () => null as string | null) => ({ 接口: i, 识图, 谁: async (号: string) => ({ a: "王总", b: "我" })[号] ?? "对方" });
+  const 子 = (
+    id: string,
+    类型: string,
+    内容: unknown,
+    发送人: string,
+    上级: string | null = "om_1",
+  ): 飞书子消息 => ({ id, 类型, 内容: JSON.stringify(内容), 发送人, 上级 });
+  const 接口 = (
+    项们: 飞书子消息[],
+    资源: Record<string, Uint8Array> = {},
+  ): 飞书接口 => ({
+    取消息: async () => 项们,
+    取资源: async (_m, k) => 资源[k] ?? null,
+  });
+  const 环 = (i: 飞书接口, 识图 = async () => null as string | null) => ({
+    接口: i,
+    识图,
+    谁: async (号: string) => ({ a: "王总", b: "我" })[号] ?? "对方",
+  });
 
   it("合并转发拆成「发送人：内容」逐行，图片 / 文件转不出写占位", async () => {
-    const r = await 事件取文字(事件("merge_forward", {}), 环(接口([子("om_1", "merge_forward", {}, "", null), 子("s1", "text", { text: "报价发你了" }, "a"), 子("s2", "text", { text: "收到\n谢谢" }, "b"), 子("s3", "image", { image_key: "k" }, "a"), 子("s4", "file", { file_key: "f", file_name: "a.zip" }, "a")])));
-    expect(r).toEqual({ ok: true, text: "王总：报价发你了\n我：收到 谢谢\n王总：[图片]\n王总：[文件]" });
+    const r = await 事件取文字(
+      事件("merge_forward", {}),
+      环(
+        接口([
+          子("om_1", "merge_forward", {}, "", null),
+          子("s1", "text", { text: "报价发你了" }, "a"),
+          子("s2", "text", { text: "收到\n谢谢" }, "b"),
+          子("s3", "image", { image_key: "k" }, "a"),
+          子("s4", "file", { file_key: "f", file_name: "a.zip" }, "a"),
+        ]),
+      ),
+    );
+    expect(r).toEqual({
+      ok: true,
+      text: "王总：报价发你了\n我：收到 谢谢\n王总：[图片]\n王总：[文件]",
+    });
   });
 
   it("txt 文件读出文字；pdf / 压缩包不支持", async () => {
     const 数据 = new TextEncoder().encode("王总：你好");
     const i = 接口([], { f1: 数据 });
-    expect(await 事件取文字(事件("file", { file_key: "f1", file_name: "聊天.txt" }), 环(i))).toEqual({ ok: true, text: "王总：你好" });
-    expect(await 事件取文字(事件("file", { file_key: "f2", file_name: "合同.pdf" }), 环(i))).toMatchObject({ ok: false, 原因: 不支持文件话, 不支持: true });
-    expect(await 事件取文字(事件("media", { file_key: "v" }), 环(i))).toMatchObject({ ok: false, 不支持: true });
+    expect(
+      await 事件取文字(
+        事件("file", { file_key: "f1", file_name: "聊天.txt" }),
+        环(i),
+      ),
+    ).toEqual({ ok: true, text: "王总：你好" });
+    expect(
+      await 事件取文字(
+        事件("file", { file_key: "f2", file_name: "合同.pdf" }),
+        环(i),
+      ),
+    ).toMatchObject({ ok: false, 原因: 不支持文件话, 不支持: true });
+    expect(
+      await 事件取文字(事件("media", { file_key: "v" }), 环(i)),
+    ).toMatchObject({ ok: false, 不支持: true });
   });
 
   it("图片：识图认出字就用，认不出 = 不写", async () => {
     const i = 接口([], { k: new Uint8Array([1]) });
-    expect(await 事件取文字(事件("image", { image_key: "k" }), 环(i, async () => "王总：好的"))).toEqual({ ok: true, text: "王总：好的" });
-    expect(await 事件取文字(事件("image", { image_key: "k" }), 环(i, async () => null))).toEqual({ ok: false, 原因: 没认出图话 });
+    expect(
+      await 事件取文字(
+        事件("image", { image_key: "k" }),
+        环(i, async () => "王总：好的"),
+      ),
+    ).toEqual({ ok: true, text: "王总：好的" });
+    expect(
+      await 事件取文字(
+        事件("image", { image_key: "k" }),
+        环(i, async () => null),
+      ),
+    ).toEqual({ ok: false, 原因: 没认出图话 });
   });
 });

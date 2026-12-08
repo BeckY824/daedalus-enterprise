@@ -18,27 +18,52 @@ import { 号码脱敏器 } from "@/lib/enterprise/phone-mask";
 import { 读能力开关 } from "@/lib/capability-store";
 import { 以谁的身份 } from "./visibility";
 import { 飞书入站能力开着 } from "./feishu-events";
-import { 事件取文字, 真飞书接口, 服务器识图, type 飞书接口, type 识图函数 } from "./feishu-extract";
+import {
+  事件取文字,
+  真飞书接口,
+  服务器识图,
+  type 飞书接口,
+  type 识图函数,
+} from "./feishu-extract";
 import type { ApplyResult } from "@/app/(app)/dashboard/apply";
 
 /** 与首页同一个「写入前确认」开关键（直读开关值，不经授权层；写死在这里是因为核心文件的常量另一单在改） */
 export const 飞书写前确认键 = "home-paste-confirm-first";
 
-export type 草稿 = { 文: string; 卡: Proposal | null; 候选: string[]; 原因: string };
+export type 草稿 = {
+  文: string;
+  卡: Proposal | null;
+  候选: string[];
+  原因: string;
+};
 
 export type 依赖 = {
   接口?: 飞书接口;
   识图?: 识图函数;
   /** 测试注入：不跑模型，直接给卡 */
-  出卡?: (问: { 文: string; 我: SessionUser }) => Promise<{ 卡们: Proposal[]; 写不了?: string }>;
+  出卡?: (问: {
+    文: string;
+    我: SessionUser;
+  }) => Promise<{ 卡们: Proposal[]; 写不了?: string }>;
   /** 测试注入：不走 applyProposal */
   写卡?: (我: SessionUser, 卡: Proposal) => Promise<ApplyResult>;
 };
 
 async function 读成员(openId: string): Promise<SessionUser | null> {
   if (!openId.trim()) return null;
-  const u = await prisma.user.findFirst({ where: { feishuOpenId: openId.trim(), active: true } });
-  return u ? { id: u.id, name: u.name, email: u.email, role: u.role, title: u.title, avatar: u.avatar } : null;
+  const u = await prisma.user.findFirst({
+    where: { feishuOpenId: openId.trim(), active: true },
+  });
+  return u
+    ? {
+        id: u.id,
+        name: u.name,
+        email: u.email,
+        role: u.role,
+        title: u.title,
+        avatar: u.avatar,
+      }
+    : null;
 }
 
 /** 代发送人写一张跟进卡：和首页卡片确认同一条链（applyProposal），身份是发送人 */
@@ -47,34 +72,78 @@ async function 默认写卡(我: SessionUser, 卡: Proposal): Promise<ApplyResul
   return 代某人跑(我, () => 以谁的身份(我.id, () => applyProposal(卡)));
 }
 
-async function 默认出卡(问: { 文: string; 我: SessionUser }): Promise<{ 卡们: Proposal[]; 写不了?: string }> {
+async function 默认出卡(问: {
+  文: string;
+  我: SessionUser;
+}): Promise<{ 卡们: Proposal[]; 写不了?: string }> {
   const b = await getBusiness();
   const 原话 = 问.文.slice(0, 20000);
-  const r = await 代某人跑(问.我, () => 以谁的身份(问.我.id, () => runAgent({ question: 原话, 原话, user: { id: 问.我.id, name: 问.我.name }, b })));
+  const r = await 代某人跑(问.我, () =>
+    以谁的身份(问.我.id, () =>
+      runAgent({
+        question: 原话,
+        原话,
+        user: { id: 问.我.id, name: 问.我.name },
+        b,
+      }),
+    ),
+  );
   return { 卡们: r.proposals, ...(r.写不了 ? { 写不了: r.写不了 } : {}) };
 }
 
 /** 没有模型卡时兜底的一张微信沟通卡（挑客户后写）：内容 = 解出来的原文 */
-export function 兜底卡(文: string, customerId: string, customerName: string): Proposal {
-  return { id: "feishu-fallback", kind: "add_followup", customerId, customerName, type: "WECHAT", title: "", content: 文.slice(0, 2000), occurredAt: "", reason: "飞书转来的聊天记录" } as unknown as Proposal;
+export function 兜底卡(
+  文: string,
+  customerId: string,
+  customerName: string,
+): Proposal {
+  return {
+    id: "feishu-fallback",
+    kind: "add_followup",
+    customerId,
+    customerName,
+    type: "WECHAT",
+    title: "",
+    content: 文.slice(0, 2000),
+    occurredAt: "",
+    reason: "飞书转来的聊天记录",
+  } as unknown as Proposal;
 }
 
-const 存草稿 = (d: 草稿) => JSON.stringify(d);
+const 存草稿 = (d: 草稿) => JSON.stringify({ ...d, 文: d.文.slice(0, 20000) });
 
-async function 收尾(id: string, 状态: "draft" | "confirmed" | "failed" | "pending", 额外: { draft?: 草稿; customerId?: string; followUpId?: string } = {}) {
+async function 收尾(
+  id: string,
+  状态: "draft" | "confirmed" | "failed" | "pending",
+  额外: { draft?: 草稿; customerId?: string; followUpId?: string } = {},
+) {
   await prisma.inboundCommunicationIngest.update({
     where: { id },
-    data: { status: 状态, ...(额外.draft ? { draftJson: 存草稿(额外.draft) } : {}), ...(额外.customerId ? { customerId: 额外.customerId } : {}), ...(额外.followUpId ? { followUpId: 额外.followUpId } : {}) },
+    data: {
+      status: 状态,
+      ...(额外.draft ? { draftJson: 存草稿(额外.draft) } : {}),
+      ...(额外.customerId ? { customerId: 额外.customerId } : {}),
+      ...(额外.followUpId ? { followUpId: 额外.followUpId } : {}),
+    },
   });
 }
 
 /** 处理一条刚落表的飞书消息。只处理 pending 的聊天消息；认领用状态 pending → processing，重复触发不会写两遍 */
-export async function 处理入站消息(id: string, 依赖: 依赖 = {}): Promise<{ 结果: "已写入" | "待挑" | "未绑成员" | "跳过" | "失败" }> {
+export async function 处理入站消息(
+  id: string,
+  依赖: 依赖 = {},
+): Promise<{ 结果: "已写入" | "待挑" | "未绑成员" | "跳过" | "失败" }> {
   if (!飞书入站能力开着()) return { 结果: "跳过" };
-  const 认领 = await prisma.inboundCommunicationIngest.updateMany({ where: { id, channel: "feishu", status: "pending" }, data: { status: "processing" } });
+  const 认领 = await prisma.inboundCommunicationIngest.updateMany({
+    where: { id, channel: "feishu", status: "pending" },
+    data: { status: "processing" },
+  });
   if (认领.count === 0) return { 结果: "跳过" };
-  const 行 = await prisma.inboundCommunicationIngest.findUnique({ where: { id } });
+  const 行 = await prisma.inboundCommunicationIngest.findUnique({
+    where: { id },
+  });
   if (!行) return { 结果: "跳过" };
+  const 进度: { 已取文: string | null } = { 已取文: null };
   try {
     const 是消息 = /"message"\s*:/.test(行.rawContent);
     if (!是消息) {
@@ -84,41 +153,119 @@ export async function 处理入站消息(id: string, 依赖: 依赖 = {}): Promi
     const 我 = await 读成员(行.senderExternalId);
     if (!我) {
       // 没绑成员的一律不写（也不花力气转文字）：留着等管理员看（status 回 pending，不再自动处理）
-      await 收尾(id, "pending", { draft: { 文: "", 卡: null, 候选: [], 原因: "发送人的飞书号没有绑定系统成员，没有写入" } });
+      await 收尾(id, "pending", {
+        draft: {
+          文: "",
+          卡: null,
+          候选: [],
+          原因: "发送人的飞书号没有绑定系统成员，没有写入；绑定账号后需重新转发",
+        },
+      });
       return { 结果: "未绑成员" };
     }
-    const 接口 = 依赖.接口 ?? 真飞书接口();
-    const 谁 = async (号: string) => (号 ? (await prisma.user.findFirst({ where: { feishuOpenId: 号 }, select: { name: true } }))?.name : undefined) ?? "对方";
-    const 取 = await 事件取文字(行.rawContent, { 接口, 识图: 依赖.识图 ?? 服务器识图, 谁 });
-    if (!取.ok) {
-      await 收尾(id, "draft", { draft: { 文: "", 卡: null, 候选: [], 原因: 取.原因 } });
-      return { 结果: "待挑" };
-    }
-    const 出 = await (依赖.出卡 ?? 默认出卡)({ 文: 取.text, 我 });
-    if (出.写不了) {
-      await 收尾(id, "draft", { draft: { 文: 取.text, 卡: null, 候选: [], 原因: "你的账号只能查看，不能写入跟进" } });
-      return { 结果: "待挑" };
-    }
-    const 卡们 = 出.卡们.filter((c) => c.kind === "add_followup");
-    const 判 = await 认客户({ 原话: 取.text, 卡们: 出.卡们, 我: 我.id, 号: await 号码脱敏器(), 入口: "飞书" });
-    const 卡 = 卡们.length === 1 ? 卡们[0] : null;
-    if (判.状态 === "唯一" && 卡 && 读能力开关(飞书写前确认键) !== true) {
-      const 写 = await (依赖.写卡 ?? 默认写卡)(我, 卡);
-      if (写.ok && 写.撤销?.kind === "add_followup") {
-        await 收尾(id, "confirmed", { customerId: 判.客户id, followUpId: 写.撤销.id });
-        return { 结果: "已写入" };
-      }
-      await 收尾(id, "draft", { draft: { 文: 取.text, 卡, 候选: [判.客户id], 原因: 写.ok ? "写入没有成功" : 写.error }, customerId: 判.客户id });
-      return { 结果: "待挑" };
-    }
-    const 候选 = 判.状态 === "唯一" ? [判.客户id] : 判.状态 === "多候选" ? 判.候选 : [];
-    const 原因 = 判.状态 === "唯一" ? "已认出客户，按「写入前确认」设置等你确认" : 判.状态 === "多候选" ? "认出多位可能的客户，请挑一位" : "没能认出是哪位客户，请挑一位";
-    await 收尾(id, "draft", { draft: { 文: 取.text, 卡, 候选, 原因 } });
-    return { 结果: "待挑" };
+    // 取文字 / 出卡 / 认客户 / 号码脱敏 / 写卡整段在发送人身份下跑（没有浏览器会话，getCurrentUser 回发送人）
+    return await 代某人跑(我, () =>
+      以谁的身份(我.id, async () => {
+        const 接口 = 依赖.接口 ?? 真飞书接口();
+        const 谁 = async (号: string) =>
+          (号
+            ? (
+                await prisma.user.findFirst({
+                  where: { feishuOpenId: 号 },
+                  select: { name: true },
+                })
+              )?.name
+            : undefined) ?? "对方";
+        const 取 = await 事件取文字(行.rawContent, {
+          接口,
+          识图: 依赖.识图 ?? 服务器识图,
+          谁,
+        });
+        if (!取.ok) {
+          await 收尾(id, "draft", {
+            draft: { 文: "", 卡: null, 候选: [], 原因: 取.原因 },
+          });
+          return { 结果: "待挑" };
+        }
+        进度.已取文 = 取.text;
+        const 出 = await (依赖.出卡 ?? 默认出卡)({ 文: 取.text, 我 });
+        if (出.写不了) {
+          await 收尾(id, "draft", {
+            draft: {
+              文: 取.text,
+              卡: null,
+              候选: [],
+              原因: "你的账号只能查看，不能写入跟进",
+            },
+          });
+          return { 结果: "待挑" };
+        }
+        const 卡们 = 出.卡们.filter((c) => c.kind === "add_followup");
+        const 判 = await 认客户({
+          原话: 取.text,
+          卡们: 出.卡们,
+          我: 我.id,
+          号: await 号码脱敏器(我.id),
+          入口: "飞书",
+        });
+        const 卡 = 卡们.length === 1 ? 卡们[0] : null;
+        if (判.状态 === "唯一" && 卡 && 读能力开关(飞书写前确认键) !== true) {
+          const 写 = await (依赖.写卡 ?? 默认写卡)(我, 卡);
+          if (写.ok && 写.撤销?.kind === "add_followup") {
+            await 收尾(id, "confirmed", {
+              customerId: 判.客户id,
+              followUpId: 写.撤销.id,
+            });
+            return { 结果: "已写入" };
+          }
+          await 收尾(id, "draft", {
+            draft: {
+              文: 取.text,
+              卡,
+              候选: [判.客户id],
+              原因: 写.ok ? "写入没有成功" : 写.error,
+            },
+            customerId: 判.客户id,
+          });
+          return { 结果: "待挑" };
+        }
+        const 候选 =
+          判.状态 === "唯一"
+            ? [判.客户id]
+            : 判.状态 === "多候选"
+              ? 判.候选
+              : [];
+        const 原因 =
+          判.状态 === "唯一"
+            ? "已认出客户，按「写入前确认」设置等你确认"
+            : 判.状态 === "多候选"
+              ? "认出多位可能的客户，请挑一位"
+              : "没能认出是哪位客户，请挑一位";
+        await 收尾(id, "draft", { draft: { 文: 取.text, 卡, 候选, 原因 } });
+        return { 结果: "待挑" };
+      }),
+    );
   } catch (e) {
-    console.error(`[feishu-direct] 处理失败 id=${id} ${e instanceof Error ? e.message : ""}`);
-    await prisma.inboundCommunicationIngest.updateMany({ where: { id, status: "processing" }, data: { status: "failed" } }).catch(() => {});
-    return { 结果: "失败" };
+    console.error(
+      `[feishu-direct] 处理失败 id=${id} ${e instanceof Error ? e.message : ""}`,
+    );
+    // 不落 failed（没人看得见）：落 draft，发送人在待挑页看得到，挑客户后再写
+    const 草 = 存草稿({
+      文: 进度.已取文 ?? "",
+      卡: null,
+      候选: [],
+      原因:
+        进度.已取文 === null
+          ? "处理出错，没能取到消息文字，请重新转发"
+          : "处理出错，请挑客户后再写",
+    });
+    await prisma.inboundCommunicationIngest
+      .updateMany({
+        where: { id, status: "processing" },
+        data: { status: "draft", draftJson: 草 },
+      })
+      .catch(() => {});
+    return { 结果: "待挑" };
   }
 }
 
@@ -126,7 +273,14 @@ export function 读草稿(draftJson: string | null): 草稿 | null {
   if (!draftJson) return null;
   try {
     const d = JSON.parse(draftJson) as Partial<草稿>;
-    return { 文: typeof d.文 === "string" ? d.文 : "", 卡: d.卡 && typeof d.卡 === "object" ? (d.卡 as Proposal) : null, 候选: Array.isArray(d.候选) ? d.候选.filter((x): x is string => typeof x === "string") : [], 原因: typeof d.原因 === "string" ? d.原因 : "" };
+    return {
+      文: typeof d.文 === "string" ? d.文 : "",
+      卡: d.卡 && typeof d.卡 === "object" ? (d.卡 as Proposal) : null,
+      候选: Array.isArray(d.候选)
+        ? d.候选.filter((x): x is string => typeof x === "string")
+        : [],
+      原因: typeof d.原因 === "string" ? d.原因 : "",
+    };
   } catch {
     return null;
   }
