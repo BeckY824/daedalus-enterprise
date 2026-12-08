@@ -18,7 +18,6 @@
 import { dayjs } from "../utils";
 
 import { 新功能开着 } from "../capability";
-import { 能力表 } from "../capability-data";
 
 export type 意图 = {
   /** 规则名，出现在日志和用例里 */
@@ -216,7 +215,7 @@ const 系统用法配 = /^(?:这个|咱们的?|我们的?)?(?:系统|软件|CRM)
 function 认系统用法(q: string): 命中结果 | null {
   if (q.length > 24 || !/开关|系统|软件|CRM|能做什么|能干什么/.test(q)) return null;
   if (!系统用法配.test(q)) return null;
-  if (!新功能开着(能力表.引导助手)) return null; // 没开 = 照旧走模型
+  if (!新功能开着("guide-agent")) return null; // 没开 = 照旧走模型
   return { 名: "系统用法", 调用: [{ name: "explain_system_usage", args: { question: q } }] };
 }
 

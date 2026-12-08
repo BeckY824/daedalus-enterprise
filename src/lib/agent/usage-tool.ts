@@ -12,7 +12,7 @@ import { 开关现状 } from "@/app/(app)/settings/switch-actions";
 import { 造用法回答 } from "./usage-guide";
 import type { Tool } from "./tools";
 
-export const 引导助手开着 = (): boolean => 新功能开着(能力表.引导助手);
+export const 引导助手开着 = (): boolean => 新功能开着("guide-agent");
 
 export const explain_system_usage: Tool = {
   name: "explain_system_usage",
