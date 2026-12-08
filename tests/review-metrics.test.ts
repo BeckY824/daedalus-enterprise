@@ -26,35 +26,34 @@ import {
   type 一段项目, type 留痕, type 结局项目,
 } from "@/lib/review/metrics";
 
-const 年 = 2000; // 固定输入年（闰年），期望值都按输入推算，不依赖真实日历
-const 日 = (s: string) => new Date(`${年}-${s}T00:00:00+08:00`);
-const 今 = 日("06-15");
+const 日 = (s: string) => new Date(`${s}T00:00:00+08:00`);
+const 今 = 日("2026-06-15");
 const 字典 = 字典of(true);
 
 describe("和渠道页现在的算法一致", () => {
   const 渠道们 = [
-    { id: "a", createdAt: 日("05-01"), endDate: null },
-    { id: "b", createdAt: 日("06-01"), endDate: 日("06-10") },
+    { id: "a", createdAt: 日("2026-05-01"), endDate: null },
+    { id: "b", createdAt: 日("2026-06-01"), endDate: 日("2026-06-10") },
   ];
   const 项 = (p: Partial<统计用项目> & Pick<统计用项目, "channelId" | "phase">): 统计用项目 => ({
     result: null, amount: 0, currency: "CNY", ...p,
   });
   const 项目们: 统计用项目[] = [
-    项({ channelId: "a", phase: "线索", 判定: "有效线索", 起步阶段: "线索", createdAt: 日("06-02"), 在列表: true, 在公海: false }),
-    项({ channelId: "a", phase: "线索", result: "线索流失", 判定: "无效线索", 起步阶段: "线索", createdAt: 日("06-03"), 在列表: false, 在公海: true }),
-    项({ channelId: "a", phase: "商机", amount: 500, 起步阶段: "线索", createdAt: 日("06-04"), 到过阶段们: ["线索", "商机"], 节点们: [{ toPhase: "商机", at: 日("06-08") }], 在列表: true }),
-    项({ channelId: "a", phase: "订单", amount: 1000, 起步阶段: "订单", createdAt: 日("05-20"), 节点们: [{ toPhase: "订单", at: 日("06-09") }], 在列表: true, amountPending: true }),
-    项({ channelId: "a", phase: "订单", amount: 200, result: "异常状态", 起步阶段: "线索", createdAt: 日("06-05"), 在列表: true }),
-    项({ channelId: "a", phase: "线索", 待认领: true, createdAt: 日("06-06"), 在列表: false }),
-    项({ channelId: "a", phase: "线索", 补建: true, createdAt: 日("01-02"), 在列表: true }),
-    项({ channelId: "b", phase: "订单", amount: 50, currency: "USD", result: "交付结清", 起步阶段: "线索", createdAt: 日("06-06"), 到过阶段们: ["线索", "商机", "订单"], 在列表: true }),
+    项({ channelId: "a", phase: "线索", 判定: "有效线索", 起步阶段: "线索", createdAt: 日("2026-06-02"), 在列表: true, 在公海: false }),
+    项({ channelId: "a", phase: "线索", result: "线索流失", 判定: "无效线索", 起步阶段: "线索", createdAt: 日("2026-06-03"), 在列表: false, 在公海: true }),
+    项({ channelId: "a", phase: "商机", amount: 500, 起步阶段: "线索", createdAt: 日("2026-06-04"), 到过阶段们: ["线索", "商机"], 节点们: [{ toPhase: "商机", at: 日("2026-06-08") }], 在列表: true }),
+    项({ channelId: "a", phase: "订单", amount: 1000, 起步阶段: "订单", createdAt: 日("2026-05-20"), 节点们: [{ toPhase: "订单", at: 日("2026-06-09") }], 在列表: true, amountPending: true }),
+    项({ channelId: "a", phase: "订单", amount: 200, result: "异常状态", 起步阶段: "线索", createdAt: 日("2026-06-05"), 在列表: true }),
+    项({ channelId: "a", phase: "线索", 待认领: true, createdAt: 日("2026-06-06"), 在列表: false }),
+    项({ channelId: "a", phase: "线索", 补建: true, createdAt: 日("2026-01-02"), 在列表: true }),
+    项({ channelId: "b", phase: "订单", amount: 50, currency: "USD", result: "交付结清", 起步阶段: "线索", createdAt: 日("2026-06-06"), 到过阶段们: ["线索", "商机", "订单"], 在列表: true }),
     项({ channelId: null, phase: "订单", amount: 99999 }),
   ];
   // main 不认种类：带「充值」的一笔照加。L4c 才会把它拿掉
   const 投入们 = [
-    { channelId: "a", amount: 300, currency: "CNY", date: 日("06-02") },
-    { channelId: "a", amount: 40, currency: "CNY", date: 日("05-02"), kind: "充值" },
-    { channelId: "b", amount: 10, currency: "USD", date: 日("06-03") },
+    { channelId: "a", amount: 300, currency: "CNY", date: 日("2026-06-02") },
+    { channelId: "a", amount: 40, currency: "CNY", date: 日("2026-05-02"), kind: "充值" },
+    { channelId: "b", amount: 10, currency: "USD", date: 日("2026-06-03") },
   ];
 
   it("列表统计、合并、产出比分布和算渠道统计一致，充值那一笔也加进投入", () => {
@@ -67,7 +66,7 @@ describe("和渠道页现在的算法一致", () => {
   });
 
   it("分期、看板底数、看板一屏和 channel-dash 一致", () => {
-    const 区间 = { from: 日("06-01"), to: 日("06-30") };
+    const 区间 = { from: 日("2026-06-01"), to: 日("2026-06-30") };
     expect(渠道分期数(渠道们, 项目们, 投入们, 今, 字典, 区间)).toEqual(算分期统计(渠道们, 项目们, 投入们, 今, 字典, 区间));
     const 板项目: 看板项目[] = 项目们.filter((p) => p.channelId).map((p) => ({
       channelId: p.channelId, phase: p.phase, result: p.result, amount: p.amount, currency: p.currency,
@@ -89,7 +88,7 @@ describe("和渠道页现在的算法一致", () => {
     expect(层周期("本月", 今)?.toISOString()).toBe(周期起点("本月", 今)?.toISOString());
     expect(层周期("本季", 今)?.toISOString()).toBe(周期起点("本季", 今)?.toISOString());
     expect(层周期("全部", 今)).toBeNull();
-    const p = { phase: "订单", createdAt: 日("05-01"), 节点们: [{ toPhase: "商机", at: 日("05-02") }, { toPhase: "订单", at: 日("06-01") }] };
+    const p = { phase: "订单", createdAt: 日("2026-05-01"), 节点们: [{ toPhase: "商机", at: 日("2026-05-02") }, { toPhase: "订单", at: 日("2026-06-01") }] };
     expect(层商机时间(p)?.toISOString()).toBe(商机时间(p)?.toISOString());
     expect(层订单时间(p)?.toISOString()).toBe(订单时间(p)?.toISOString());
     expect(进累计成交({ phase: "订单", result: null })).toBe(算成交({ phase: "订单", result: null }));
@@ -108,33 +107,33 @@ describe("和渠道页现在的算法一致", () => {
       { channelId: "a", phase: "订单", result: null, amount: 0, currency: "CNY", 起步阶段: "订单" },
     ];
     expect(渠道转化(转化项目)).toEqual(算转化(转化项目));
-    expect(层天数(日("06-01"), null, 今)).toBe(运营天数(日("06-01"), null, 今));
+    expect(层天数(日("2026-06-01"), null, 今)).toBe(运营天数(日("2026-06-01"), null, 今));
   });
 });
 
 describe("和个人 / 团队复盘页现在的算法一致", () => {
   const 新全: 一段项目[] = [
-    { id: "p1", ownerId: "u1", createdAt: 日("06-02"), phase: "线索", node: "潜客培育", result: null, 起步阶段: "线索" },
-    { id: "p2", ownerId: "u1", createdAt: 日("06-03"), phase: "商机", node: "痛点挖掘", result: null, pooledAt: null, 起步阶段: "线索" },
-    { id: "p3", ownerId: "u2", createdAt: 日("06-04"), phase: "订单", node: "生产备货", result: null, 起步阶段: "订单" },
-    { id: "p4", ownerId: "u1", createdAt: 日("06-01"), phase: "线索", node: "线索验证", result: "线索流失" },
-    { id: "海", ownerId: "u1", createdAt: 日("06-05"), phase: "线索", node: "潜客培育", result: null, pooledAt: 日("06-06") },
+    { id: "p1", ownerId: "u1", createdAt: 日("2026-06-02"), phase: "线索", node: "潜客培育", result: null, 起步阶段: "线索" },
+    { id: "p2", ownerId: "u1", createdAt: 日("2026-06-03"), phase: "商机", node: "痛点挖掘", result: null, pooledAt: null, 起步阶段: "线索" },
+    { id: "p3", ownerId: "u2", createdAt: 日("2026-06-04"), phase: "订单", node: "生产备货", result: null, 起步阶段: "订单" },
+    { id: "p4", ownerId: "u1", createdAt: 日("2026-06-01"), phase: "线索", node: "线索验证", result: "线索流失" },
+    { id: "海", ownerId: "u1", createdAt: 日("2026-06-05"), phase: "线索", node: "潜客培育", result: null, pooledAt: 日("2026-06-06") },
     { id: "补", ownerId: "u1", createdAt: 日("2020-01-01"), phase: "线索", node: "潜客培育", result: null, creatorId: 补建创建人 },
-    { id: "史", ownerId: "u1", createdAt: 日("06-02"), phase: "线索", node: "潜客培育", result: null, source: 历史分析来源 },
-    { id: "记", ownerId: "u1", createdAt: 日("06-02"), phase: "线索", node: "潜客培育", result: null, source: 仅记录用来源 },
+    { id: "史", ownerId: "u1", createdAt: 日("2026-06-02"), phase: "线索", node: "潜客培育", result: null, source: 历史分析来源 },
+    { id: "记", ownerId: "u1", createdAt: 日("2026-06-02"), phase: "线索", node: "潜客培育", result: null, source: 仅记录用来源 },
   ];
   const 留痕: 留痕[] = [
-    { projectId: "p2", fromPhase: "线索", toPhase: "商机", at: 日("06-03"), ownerId: "u1" },
-    { projectId: "p2", fromPhase: "线索", toPhase: "商机", at: 日("06-04"), ownerId: "u1" },
-    { projectId: "p3", fromPhase: "商机", toPhase: "订单", at: 日("06-04"), ownerId: "u2" },
+    { projectId: "p2", fromPhase: "线索", toPhase: "商机", at: 日("2026-06-03"), ownerId: "u1" },
+    { projectId: "p2", fromPhase: "线索", toPhase: "商机", at: 日("2026-06-04"), ownerId: "u1" },
+    { projectId: "p3", fromPhase: "商机", toPhase: "订单", at: 日("2026-06-04"), ownerId: "u2" },
   ];
   const 结局: 结局项目[] = [
-    { id: "d1", ownerId: "u1", phase: "订单", result: "交付结清", closedAt: 日("06-10"), amount: 100, currency: "CNY", contractAmount: 180, contractCurrency: "CNY" },
-    { id: "d2", ownerId: "u2", phase: "订单", result: "成功交付", closedAt: 日("06-11"), amount: 40, currency: "USD", contractAmount: null, amountPending: true },
-    { id: "d3", ownerId: "u1", phase: "线索", result: "线索流失", closedAt: 日("06-08"), amount: 0, currency: "CNY" },
-    { id: "d4", ownerId: "u2", phase: "商机", result: "丢单", closedAt: 日("06-09"), amount: 0, currency: "CNY" },
-    { id: "d5", ownerId: "u1", phase: "订单", result: "异常状态", closedAt: 日("06-09"), amount: 9, currency: "CNY" },
-    { id: "d6", ownerId: "", phase: "订单", result: "交付结清", closedAt: 日("06-12"), amount: 7, currency: "CNY", source: "history-deal-no-contract" },
+    { id: "d1", ownerId: "u1", phase: "订单", result: "交付结清", closedAt: 日("2026-06-10"), amount: 100, currency: "CNY", contractAmount: 180, contractCurrency: "CNY" },
+    { id: "d2", ownerId: "u2", phase: "订单", result: "成功交付", closedAt: 日("2026-06-11"), amount: 40, currency: "USD", contractAmount: null, amountPending: true },
+    { id: "d3", ownerId: "u1", phase: "线索", result: "线索流失", closedAt: 日("2026-06-08"), amount: 0, currency: "CNY" },
+    { id: "d4", ownerId: "u2", phase: "商机", result: "丢单", closedAt: 日("2026-06-09"), amount: 0, currency: "CNY" },
+    { id: "d5", ownerId: "u1", phase: "订单", result: "异常状态", closedAt: 日("2026-06-09"), amount: 9, currency: "CNY" },
+    { id: "d6", ownerId: "", phase: "订单", result: "交付结清", closedAt: 日("2026-06-12"), amount: 7, currency: "CNY", source: "history-deal-no-contract" },
   ];
 
   /** 页面查库那段 SQL（不算补建 + 只看某人时 pooledAt: null）在内存里的样子：新全 里补建 / 历史分析 / 仅记录用的页面根本取不到 */
@@ -182,7 +181,7 @@ describe("和个人 / 团队复盘页现在的算法一致", () => {
   it("线索瀑布和线索节点of一致", () => {
     const 行 = [
       { phase: "线索", node: "潜客培育", result: null, pooledAt: null },
-      { phase: "线索", node: "潜客培育", result: null, pooledAt: 日("06-01"), 后售: true },
+      { phase: "线索", node: "潜客培育", result: null, pooledAt: 日("2026-06-01"), 后售: true },
       { phase: "线索", node: "线索验证", result: "线索流失", 判无效: true },
       { phase: "线索", node: "线索推进", result: "线索流失", 拆出: "重复线索" as const },
       { phase: "商机", node: "痛点挖掘", result: null },
@@ -194,7 +193,7 @@ describe("和个人 / 团队复盘页现在的算法一致", () => {
   it("问数据线索和页面原函数（项目起步阶段 / 线索已转）、rateRows 一致（守卫证明）", () => {
     const q = 问数据线索(新全);
     // 页面：SQL 先 不算补建，再按建项目那条日志的起步阶段筛；没有日志当线索。样例的 起步阶段 还原成日志，同时喂一条更晚的日志确认取最早
-    const 日志 = (p: 一段项目) => (p.起步阶段 ? [{ toPhase: p.起步阶段, at: 日("01-01") }, { toPhase: "订单", at: 日("12-01") }] : []);
+    const 日志 = (p: 一段项目) => (p.起步阶段 ? [{ toPhase: p.起步阶段, at: 日("2026-01-01") }, { toPhase: "订单", at: 日("2026-12-01") }] : []);
     const 页们 = 新全.filter((p) => !["补", "史", "记"].includes(p.id)).filter((p) => 项目起步阶段(日志(p)) === "线索");
     expect(q.新增).toBe(页们.length);
     expect(q.已转).toBe(页们.filter((p) => 线索已转(p)).length);
@@ -202,16 +201,16 @@ describe("和个人 / 团队复盘页现在的算法一致", () => {
     expect(q.已转).toBeGreaterThan(0);
     const 率 = rateRows(页们.map((p) => ({ key: "全部", label: "全部", created: 1, converted: 线索已转(p) ? 1 : 0 })));
     expect(率[0].note).toBe(`${q.已转}/${q.新增}`);
-    expect(项目起步阶段([{ toPhase: "订单", at: 日("06-03") }, { toPhase: "线索", at: 日("06-01") }])).toBe("线索");
+    expect(项目起步阶段([{ toPhase: "订单", at: 日("2026-06-03") }, { toPhase: "线索", at: 日("2026-06-01") }])).toBe("线索");
     expect(问数据线索([])).toEqual({ 新增: 0, 已转: 0 });
   });
 
   it("问数据签约和页面原函数（每项目取第一次 + sumRows）一致；一个项目一次、按币种分行（守卫证明）", () => {
     const 变 = [
-      { at: 日("06-01"), project: { id: "p3", amount: 1000, currency: "CNY" } },
-      { at: 日("06-02"), project: { id: "p3", amount: 1000, currency: "CNY" } },
-      { at: 日("06-03"), project: { id: "x", amount: 20, currency: "USD" } },
-      { at: 日("06-04"), project: { id: "y", amount: 5, currency: "CNY" } },
+      { at: 日("2026-06-01"), project: { id: "p3", amount: 1000, currency: "CNY" } },
+      { at: 日("2026-06-02"), project: { id: "p3", amount: 1000, currency: "CNY" } },
+      { at: 日("2026-06-03"), project: { id: "x", amount: 20, currency: "USD" } },
+      { at: 日("2026-06-04"), project: { id: "y", amount: 5, currency: "CNY" } },
     ];
     const 单们 = 每项目取第一次(变, (l) => l.project.id);
     const 页 = sumRows(单们.map((l) => ({ key: l.project.currency, label: l.project.currency, value: l.project.amount, currency: l.project.currency })));
@@ -287,10 +286,10 @@ describe("和个人 / 团队复盘页现在的算法一致", () => {
 describe("同名指标各页不相等，不改口径", () => {
   it("新建、问数据新增线索、渠道关联线索、看板总线索是四个数", () => {
     const 直接落订单: 一段项目 & { 起步阶段: string } = {
-      id: "直", ownerId: "u", createdAt: 日("06-02"), phase: "订单", node: "生产备货", result: null, 起步阶段: "订单",
+      id: "直", ownerId: "u", createdAt: 日("2026-06-02"), phase: "订单", node: "生产备货", result: null, 起步阶段: "订单",
     };
     const 还在线索: 一段项目 & { 起步阶段: string } = {
-      id: "线", ownerId: "u", createdAt: 日("06-02"), phase: "线索", node: "潜客培育", result: null, 起步阶段: "线索",
+      id: "线", ownerId: "u", createdAt: 日("2026-06-02"), phase: "线索", node: "潜客培育", result: null, 起步阶段: "线索",
     };
     const 批 = [直接落订单, 还在线索];
     expect(新建项目数(批, false)).toBe(2);
@@ -299,7 +298,7 @@ describe("同名指标各页不相等，不改口径", () => {
     const 渠道项: 统计用项目[] = 批.map((p) => ({
       channelId: "a", phase: p.phase, result: p.result, amount: p.phase === "订单" ? 500 : 0, currency: "CNY", 起步阶段: p.起步阶段,
     }));
-    const 表 = 渠道列表数([{ id: "a", createdAt: 日("01-01"), endDate: null }], 渠道项, [], 今, 字典);
+    const 表 = 渠道列表数([{ id: "a", createdAt: 日("2026-01-01"), endDate: null }], 渠道项, [], 今, 字典);
     expect(表.a.关联线索).toBe(1);
     expect(表.a.关联项目).toBe(2);
     expect(表.a.线索转商机.分子).toBe(0);
@@ -314,7 +313,7 @@ describe("同名指标各页不相等，不改口径", () => {
     expect(问数据签约([{ projectId: "o", amount: 在推订单.amount, currency: "CNY" }]).按币).toEqual([{ 币种: "CNY", 合计: 500 }]);
     const 映射后 = { ...在推订单, amount: 合计金额(在推订单).数, currency: 合计金额(在推订单).币种 };
     const 表 = 渠道列表数(
-      [{ id: "a", createdAt: 日("01-01"), endDate: null }],
+      [{ id: "a", createdAt: 日("2026-01-01"), endDate: null }],
       [{ channelId: "a", phase: "订单", result: null, amount: 映射后.amount, currency: 映射后.currency }],
       [], 今, 字典,
     );
@@ -326,7 +325,7 @@ describe("同名指标各页不相等，不改口径", () => {
 describe("边界：空输入、北京时间跨月跨季", () => {
   it("渠道列表、看板、一段合计、漏斗、线索瀑布喂空数组，和页面原函数一致", () => {
     expect(渠道列表数([], [], [], 今, 字典)).toEqual(算渠道统计([], [], [], 今, 字典));
-    const 渠道们 = [{ id: "a", createdAt: 日("05-01"), endDate: null }];
+    const 渠道们 = [{ id: "a", createdAt: 日("2026-05-01"), endDate: null }];
     expect(渠道列表数(渠道们, [], [], 今, 字典)).toEqual(算渠道统计(渠道们, [], [], 今, 字典));
     expect(渠道分期数(渠道们, [], [], 今, 字典)).toEqual(算分期统计(渠道们, [], [], 今, 字典));
     expect(看板底数(["a"], [], [], 今)).toEqual(算看板底数(["a"], [], [], 今));
@@ -352,14 +351,14 @@ describe("边界：空输入、北京时间跨月跨季", () => {
   });
 
   it.each([
-    ["北京 06-30 23:59:59", `${年}-06-30T15:59:59Z`],
-    ["北京 07-01 00:00:00", `${年}-06-30T16:00:00Z`],
-    ["北京 12-31 23:59:59", `${年}-12-31T15:59:59Z`],
-    ["北京 01-01 00:00:00", `${年}-12-31T16:00:00Z`],
-    ["北京 03-31 23:59:59", `${年}-03-31T15:59:59Z`],
-    ["北京 04-01 00:00:00", `${年}-03-31T16:00:00Z`],
-    ["北京 01-31 23:59:59 跨年里的月", `${年}-01-31T15:59:59Z`],
-    ["北京 02-01 00:00:00", `${年}-01-31T16:00:00Z`],
+    ["北京 06-30 23:59:59", "2026-06-30T15:59:59Z"],
+    ["北京 07-01 00:00:00", "2026-06-30T16:00:00Z"],
+    ["北京 12-31 23:59:59", "2026-12-31T15:59:59Z"],
+    ["北京 01-01 00:00:00", "2026-12-31T16:00:00Z"],
+    ["北京 03-31 23:59:59", "2026-03-31T15:59:59Z"],
+    ["北京 04-01 00:00:00", "2026-03-31T16:00:00Z"],
+    ["北京 01-31 23:59:59 跨年里的月", "2026-01-31T15:59:59Z"],
+    ["北京 02-01 00:00:00", "2026-01-31T16:00:00Z"],
   ])("周期起点 %s 和页面原函数一致", (_名, 时刻) => {
     const t = new Date(时刻);
     for (const 期 of ["本月", "本季", "全部"] as const) {
@@ -368,12 +367,12 @@ describe("边界：空输入、北京时间跨月跨季", () => {
   });
 
   it("周期起点：跨月、跨季的具体日子", () => {
-    expect(层周期("本月", new Date(`${年}-06-30T15:59:59Z`))?.toISOString()).toBe(`${年}-05-31T16:00:00.000Z`);
-    expect(层周期("本月", new Date(`${年}-06-30T16:00:00Z`))?.toISOString()).toBe(`${年}-06-30T16:00:00.000Z`);
-    expect(层周期("本季", new Date(`${年}-06-30T15:59:59Z`))?.toISOString()).toBe(`${年}-03-31T16:00:00.000Z`);
-    expect(层周期("本季", new Date(`${年}-06-30T16:00:00Z`))?.toISOString()).toBe(`${年}-06-30T16:00:00.000Z`);
-    expect(层周期("本季", new Date(`${年}-12-31T15:59:59Z`))?.toISOString()).toBe(`${年}-09-30T16:00:00.000Z`);
-    expect(层周期("本季", new Date(`${年}-12-31T16:00:00Z`))?.toISOString()).toBe(`${年}-12-31T16:00:00.000Z`);
-    expect(层周期("本月", new Date(`${年}-12-31T16:00:00Z`))?.toISOString()).toBe(`${年}-12-31T16:00:00.000Z`);
+    expect(层周期("本月", new Date("2026-06-30T15:59:59Z"))?.toISOString()).toBe("2026-05-31T16:00:00.000Z");
+    expect(层周期("本月", new Date("2026-06-30T16:00:00Z"))?.toISOString()).toBe("2026-06-30T16:00:00.000Z");
+    expect(层周期("本季", new Date("2026-06-30T15:59:59Z"))?.toISOString()).toBe("2026-03-31T16:00:00.000Z");
+    expect(层周期("本季", new Date("2026-06-30T16:00:00Z"))?.toISOString()).toBe("2026-06-30T16:00:00.000Z");
+    expect(层周期("本季", new Date("2026-12-31T15:59:59Z"))?.toISOString()).toBe("2026-09-30T16:00:00.000Z");
+    expect(层周期("本季", new Date("2026-12-31T16:00:00Z"))?.toISOString()).toBe("2026-12-31T16:00:00.000Z");
+    expect(层周期("本月", new Date("2026-12-31T16:00:00Z"))?.toISOString()).toBe("2026-12-31T16:00:00.000Z");
   });
 });
