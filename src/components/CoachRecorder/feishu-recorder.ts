@@ -172,7 +172,7 @@ export function 包飞书管理器(m: 管理器): 飞书录音器 {
     },
     停() {
       return new Promise<飞书一段>((成, 败) => {
-        // 只认第一个结果：读到文件以后 15 秒的超时不再算「坏了」
+        // 只认第一个结果：读到文件以后 30 秒的超时不再算「坏了」
         let 定了 = false;
         const ok = (x: 飞书一段) => { if (定了) return; 定了 = true; 成(x); };
         const 坏 = (e: Error) => { if (定了) return; 定了 = true; 原生坏了 = true; 败(e); };
@@ -180,6 +180,7 @@ export function 包飞书管理器(m: 管理器): 飞书录音器 {
         if (这段.已停) {
           这段.已停.then(ok, 坏);
           这段 = null;
+          setTimeout(() => 坏(new Error("飞书没回录音文件")), 30_000);
           return;
         }
         这段.等停 = { ok, 坏 };
@@ -192,6 +193,7 @@ export function 包飞书管理器(m: 管理器): 飞书录音器 {
       });
     },
     取消() {
+      if (这段?.已停) { 这段 = null; return; } // 飞书已先停过：不用再停，也不算「飞书录坏了」
       if (这段) 这段.取消 = true;
       try {
         m.stop();
