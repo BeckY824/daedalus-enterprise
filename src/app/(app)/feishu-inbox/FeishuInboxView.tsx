@@ -5,7 +5,7 @@ import Link from "next/link";
 import { App, Button, Empty, Select, Tag } from "antd";
 import { PageHead } from "@/components/ui";
 import { LinkPending } from "@/components/NavProgress";
-import { 入站状态名, type 入站状态 } from "@/lib/enterprise/inbound-ingest";
+import { 入站状态名, type 入站状态 } from "@/lib/enterprise/inbound-constants";
 import type { 入站行 } from "@/lib/enterprise/feishu-inbox";
 import { 处理飞书入站, 挑客户写入飞书入站, 搜飞书挑客户 } from "./actions";
 
