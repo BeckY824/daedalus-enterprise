@@ -176,6 +176,22 @@ describe("清零脚本 credit-zero-out.mjs", () => {
     expect(await prisma.entCreditGrant.count({ where: { source: "透支清零" } })).toBe(1);
   });
 
+  it("--dry 不占写锁：别的进程持有写锁时空跑照样出结果、不报忙，也不写任何行", async () => {
+    await 入账({ 点数: 10, 来源: "月额" });
+    await 透支(30); // -20
+    const 前 = await prisma.entCreditGrant.count();
+    // 另起进程持写锁（BEGIN IMMEDIATE），在锁内跑 --dry；若 --dry 也要写锁，会等 5 秒后报 locked
+    const 锁内 = `const { DatabaseSync } = require("node:sqlite");const { execFileSync } = require("node:child_process");
+const d = new DatabaseSync(process.argv[1]);d.exec("BEGIN IMMEDIATE");
+try { process.stdout.write(execFileSync("node", [process.argv[2], "--db", process.argv[1], "--key", "k1", "--dry", "--json"], { encoding: "utf8" })); } finally { d.exec("ROLLBACK"); d.close(); }`;
+    const t0 = Date.now();
+    const 出 = execFileSync("node", ["-e", 锁内, dbFile, 脚本路径], { encoding: "utf8", env: 脚本环境() });
+    expect(Date.now() - t0).toBeLessThan(4000);
+    expect(JSON.parse(出)).toEqual({ 状态: "预演", 点数: 20, 冻结中笔数: 0, 冻结中点数: 0 });
+    expect(await prisma.entCreditGrant.count()).toBe(前);
+    expect(await 余额()).toBe(-20);
+  });
+
   it("库内函数和脚本共用同一个请求号：先脚本后函数，不重复", async () => {
     await 透支(9);
     脚本清零({ db: dbFile, key: "k1", 已换正常授权: true });
