@@ -76,3 +76,37 @@ describe("小表接进客户钟和冷项目钟", () => {
     expect((await 钟(时(100))).归零日).toBe(日(9));
   });
 });
+
+describe("带导入批次：两批导入客户，只有一批在小表里挪 3 天", () => {
+  it("挪的那位客户钟与冷项目钟同日后移（含导入 +30 天）；另一批的客户钟、冷项目天数与没小表时一致", async () => {
+    const 造导入客户 = async (名: string, 手机: string) => {
+      const c = (await prisma.customer.create({ data: { name: 名, phone: 手机, salesOwnerId: 乙, createdAt: 时(-10) } })).id;
+      const p = (await prisma.project.create({ data: { name: `${名}线索`, customerId: c, ownerId: 乙, creatorId: 乙, createdAt: 时(0) } })).id;
+      const 批 = await prisma.entImportBatch.create({ data: { source: "excel", kind: "full", status: "done", createdAt: 时(0), finishedAt: 时(0) } });
+      await prisma.entImportRow.create({ data: { batchId: 批.id, entity: "customer", externalId: `ext-${名}`, targetId: c, kind: "create", written: "{}" } });
+      return { c, p };
+    };
+    const 甲批 = await 造导入客户("导入甲", "13800000011");
+    const 乙批 = await 造导入客户("导入乙", "13800000012");
+    const 现在 = 时(150); // 冷项目只返回满标冷（默认 90）天的；挪后 150 − 33 = 117 仍在表里，且客户钟还没到待回收
+    const 读 = async (x: { c: string; p: string }) => {
+      const c = (await 收三态客户(prisma, [x.c], 开三态, await 读组织(), 现在)).get(x.c)!;
+      const r = 算三态(c.事实, 开三态.三态, beijingDay(现在));
+      if (!r.计时) throw new Error("不计时");
+      return { 归零日: r.归零日, 冷: (await 读冷项目([x.p], 现在))[x.p] };
+    };
+    const 前 = { 甲: await 读(甲批), 乙: await 读(乙批) };
+    // 导入完成日 + 30 天 = 起算日，晚于系统起算日：归零日落在它那天
+    expect(前.甲.归零日).toBe(日(导入豁免天数));
+    expect(前.乙.归零日).toBe(日(导入豁免天数));
+
+    await prisma.entCustomerStartShift.create({ data: { customerId: 甲批.c, days: 3, basis: "t" } });
+    const 后 = { 甲: await 读(甲批), 乙: await 读(乙批) };
+    // 挪的一批：客户钟后移 3 天，冷项目钟起点与客户钟同日（今天 − 冷天数 = 归零日）
+    expect(后.甲.归零日).toBe(日(导入豁免天数 + 3));
+    expect(加天(beijingDay(现在), -后.甲.冷)).toBe(后.甲.归零日);
+    // 另一批不变
+    expect(后.乙).toEqual(前.乙);
+  });
+});
+
