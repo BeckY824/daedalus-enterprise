@@ -44,6 +44,13 @@ export type 能力key = (typeof 能力表)[能力名];
 
 export const 全部key: readonly 能力key[] = Object.values(能力表);
 
+/** 二阶段之前就已有的功能 key（授权无效时照开关取值；签发脚本 license-issue.mjs 的默认启用清单也读这份）。不在这里的 key 必须标「新增」（tests/capability.test.ts 有守卫）。 */
+export const 二阶段前已有: readonly string[] = Object.freeze([
+  "project", "customer-pool", "customer-import", "customer-merge", "soft-delete", "recycle-bin", "dedup-trace", "audit-log",
+  "lead", "auto-assign", "channel", "commission", "project-blocker", "reply-overdue", "objection-judge", "ai-assistant",
+  "ai-research", "coach-recording", "coach-topic", "attachment-perm", "dashboard", "follow-perm", "release-cap",
+]);
+
 /** 三层：恒开（任何模式都开、不进开关）/ 底线（非试验田授权恒开、不可关）/ 增强（全可关）。 */
 export type 能力层 = "恒开" | "底线" | "增强";
 export const 恒开能力: readonly 能力key[] = Object.freeze(["soft-delete"] as 能力key[]);

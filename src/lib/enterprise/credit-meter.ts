@@ -90,7 +90,7 @@ export class 点数不足错 extends Error {
 
 /** 请求号已收口 / 冲突：不能放行（放行 = 免费用一次），也不是记账故障 */
 export class 请求号错 extends Error {
-  constructor(状态: string) {
+  constructor(public readonly 状态: string) {
     super(`这次 AI 请求已经处理过或请求号冲突（${状态}），请刷新后重试`);
   }
 }
@@ -159,7 +159,7 @@ export function 清漏记统计() {
   漏记.次数 = 0;
   漏记.最近 = null;
 }
-export async function 记漏记(入口: string, 类型: "冻结没成" | "结算没成" | "退回没成" | "事后记账余额不足", 用户: string | null, e: unknown, 附加: Record<string, unknown> = {}): Promise<void> {
+export async function 记漏记(入口: string, 类型: "冻结没成" | "结算没成" | "退回没成" | "事后记账余额不足" | "请求号冲突", 用户: string | null, e: unknown, 附加: Record<string, unknown> = {}): Promise<void> {
   const 原因 = (e instanceof Error ? e.message : String(e)).slice(0, 200);
   漏记.次数 += 1;
   漏记.最近 = { 入口, 类型, 原因, 时刻: new Date().toISOString() };

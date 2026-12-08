@@ -5,7 +5,7 @@
  * 签的是「授权」这个字符串经 JSON 解析后的值按 UTF-8 编码的字节；验签用同一个解析出来的字符串，
  * 内层 JSON 不会重新序列化，所以不存在键序 / 空白导致验不过的问题。
  * 外层 JSON 若有重复键，JSON.parse 取最后一个，验签验的也是这个最后一个，二者一致；篡改后签名对不上。
- * 公钥内置在这里，私钥不进仓库（开发用私钥在 ~/CRM/.license-private-dev.pem，正式签发另行保管）。
+ * 公钥内置在这里（正式公钥），私钥不进仓库（正式私钥 ~/CRM/.license-private-prod.pem，开发私钥 ~/CRM/.license-private-dev.pem）。
  *
  * 只做读取和验签，不碰数据库、不接任何业务入口。
  * 缺失、读不了、签名不对、格式坏都返回明确状态，由调用方（能力注册表）决定怎么降级。
@@ -46,8 +46,13 @@ export type 授权状态 =
   | { 状态: "签名不对"; 原因: string }
   | { 状态: "格式错误"; 原因: string };
 
-/** 内置公钥（SPKI PEM）。开发钥对；正式签发前由 L0 换成正式公钥。 */
+/** 内置公钥（SPKI PEM）：正式公钥，对应私钥只在我方本机（~/CRM/.license-private-prod.pem），不进仓库。 */
 export const 内置公钥 = `-----BEGIN PUBLIC KEY-----
+MCowBQYDK2VwAyEAKz1O+kHEy1KZMij9t9HHa56/4HLoQDN8sjrx07sONc8=
+-----END PUBLIC KEY-----`;
+
+/** 开发公钥（对应私钥 ~/CRM/.license-private-dev.pem）：不再是默认，只供测试显式注入；生产验签不认它签的文件。 */
+export const 开发公钥 = `-----BEGIN PUBLIC KEY-----
 MCowBQYDK2VwAyEAUcMDN4nmmu/QuaUbHXPeFUqInuILVoCCZ4bmxSUfygQ=
 -----END PUBLIC KEY-----`;
 
@@ -57,6 +62,7 @@ function 断言公钥是ed25519(pem: string): void {
   if (类型 !== "ed25519") throw new Error(`内置授权公钥必须是 ed25519，实际是 ${类型 ?? "未知"}`);
 }
 断言公钥是ed25519(内置公钥);
+断言公钥是ed25519(开发公钥);
 
 /**
  * 授权文件位置：ENT_LICENSE_PATH → CRM_DATA_DIR/license.json → DATABASE_URL 所在目录/license.json。

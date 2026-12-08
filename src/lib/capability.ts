@@ -29,7 +29,7 @@
  */
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 读能力开关 } from "@/lib/capability-store";
-import { 能力表, 全部key, 恒开能力, 底线能力, 能力层级, 轻量预设, 新客户默认关, type 能力名, type 能力key, type 能力层 } from "@/lib/capability-data";
+import { 二阶段前已有, 能力表, 全部key, 恒开能力, 底线能力, 能力层级, 轻量预设, 新客户默认关, type 能力名, type 能力key, type 能力层 } from "@/lib/capability-data";
 
 export { 能力表, 恒开能力, 底线能力, 能力层级, 轻量预设, 新客户默认关 };
 export type { 能力名, 能力key, 能力层 };
@@ -70,12 +70,8 @@ export type 授权读取 = () => 授权状态;
 /** 读某能力的运行时开关：显式 false = 关，true / undefined = 不干预。 */
 export type 开关读取 = (key: 能力key) => boolean | undefined;
 
-/** 二阶段之前就已有的功能 key（授权无效时照开关取值）。不在这里的 key 必须标「新增」（tests/capability.test.ts 有守卫）。 */
-export const 二阶段前已有: readonly string[] = Object.freeze([
-  "project", "customer-pool", "customer-import", "customer-merge", "soft-delete", "recycle-bin", "dedup-trace", "audit-log",
-  "lead", "auto-assign", "channel", "commission", "project-blocker", "reply-overdue", "objection-judge", "ai-assistant",
-  "ai-research", "coach-recording", "coach-topic", "attachment-perm", "dashboard", "follow-perm", "release-cap",
-]);
+/** 二阶段之前就已有的功能 key：数据在 capability-data.ts（签发脚本也读它），这里重新导出，老 import 路径照旧能用。 */
+export { 二阶段前已有 };
 
 /** 每个 key 属于「现有」（二阶段之前就有的功能）还是「新增」（二阶段新做的）。授权无效时：现有照开关取值，新增一律关。只读（冻结）。 */
 export const 能力来源: Readonly<Record<能力key, "现有" | "新增">> = Object.freeze(
