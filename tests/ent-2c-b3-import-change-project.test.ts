@@ -39,7 +39,7 @@ const 造计划 = (projectId: string, ownerId: string) =>
   raw.followPlan.create({ data: { ownerId, customerId: 客户, projectId, subject: "自动培育", plannedAt: new Date("2026-12-20T02:00:00Z"), autoBy: 培育计划来源, done: false } as never });
 /** 跑一次导入「改项目」：现值取库里当前的（同导入执行的做法） */
 const 改 = (id: string, 改动: 值表) =>
-  prisma.$transaction(async (tx) => 改项目(tx, id, 改动, (await 读项目(tx, id))!, "2000-11-29T03:00:00.000Z", 导入人));
+  prisma.$transaction(async (tx) => 改项目(tx, id, 改动, (await 读项目(tx, id))!, "2026-11-29T03:00:00.000Z", 导入人));
 
 beforeEach(async () => {
   await resetDb();
@@ -80,7 +80,7 @@ describe("same-result：改项目的负责人 / 公海列 + 节点", () => {
   });
 
   it("出公海（给了负责人）+ 改节点：先节点痕、再 transfer 痕（userId 取新负责人），pooledAt 清空", async () => {
-    const id = await 项目({ ownerId: 公海无负责人, pooledAt: new Date(Date.now() - 30 * 86400_000) });
+    const id = await 项目({ ownerId: 公海无负责人, pooledAt: new Date("2026-11-20T00:00:00Z") });
     await 改(id, { ownerId: 丙, stage: "线索验证", status: "OPEN" });
     expect(await 项(id)).toMatchObject({ ownerId: 丙, node: "线索验证", pooledAt: null });
     expect(await 痕们(id)).toEqual([
@@ -140,7 +140,7 @@ describe("新行为 1：导入改进订单不固定实际提成（E-692 ③①A�
 describe("新行为 2：导入把线索从线索流失改回，作废没用掉的待补，已用掉的不回收", () => {
   const 补 = (projectId: string, 补充: Record<string, unknown> = {}) => raw.entLeadMakeup.create({ data: { userId: 乙, projectId, ...补充 } });
   it("会触发：判无效记的待补，没用掉的作废（voidAt 写上）、已用掉的不动", async () => {
-    const id = await 项目({ node: "线索验证", result: "线索流失", closedAt: new Date(Date.now() - 30 * 86400_000) });
+    const id = await 项目({ node: "线索验证", result: "线索流失", closedAt: new Date("2026-11-20T00:00:00Z") });
     const 未用 = await 补(id);
     const 已用 = await 补(id, { usedAt: new Date("2026-11-25T00:00:00Z"), usedAssignId: "a1", usedProjectId: "p1" });
     await 改(id, { stage: "线索验证", status: "OPEN" });
@@ -151,11 +151,11 @@ describe("新行为 2：导入把线索从线索流失改回，作废没用掉�
     expect(用.usedAt).toBeInstanceOf(Date);
   });
   it("不该触发：线索流失 → 线索流失（只换节点）、主动放弃记的待补（kind 有值）、进行中 → 线索流失，待补都不动", async () => {
-    const 仍流失 = await 项目({ node: "线索验证", result: "线索流失", closedAt: new Date(Date.now() - 30 * 86400_000) });
+    const 仍流失 = await 项目({ node: "线索验证", result: "线索流失", closedAt: new Date("2026-11-20T00:00:00Z") });
     const a = await 补(仍流失);
     await 改(仍流失, { stage: "线索推进", status: "线索流失" });
     expect((await raw.entLeadMakeup.findUniqueOrThrow({ where: { id: a.id } })).voidAt).toBeNull();
-    const 放弃 = await 项目({ node: "线索验证", result: "线索流失", closedAt: new Date(Date.now() - 30 * 86400_000) });
+    const 放弃 = await 项目({ node: "线索验证", result: "线索流失", closedAt: new Date("2026-11-20T00:00:00Z") });
     const b = await 补(放弃, { kind: "giveup" });
     await 改(放弃, { stage: "线索验证", status: "OPEN" });
     expect((await raw.entLeadMakeup.findUniqueOrThrow({ where: { id: b.id } })).voidAt).toBeNull();
@@ -174,7 +174,7 @@ const 提成固定了 = (c: { fixedAt: Date | null; fixedDeal: number | null; fi
 describe("第三处行为变化（审查必改 1）：导入把项目改出订单，清掉已固定的实际提成，再进订单按当时的比例重算", () => {
   it("订单上已固定 → 导入改回商机：fixed* 全清空（同手动那支兜底，保留这一行为）", async () => {
     const id = await 项目({ phase: "订单", node: "生产备货", amount: 100000 });
-    await raw.entCommission.create({ data: { projectId: id, basePrice: 80000, fixedAt: new Date(Date.now() - 30 * 86400_000), fixedDeal: 100000, fixedBase: 80000, fixedRateBase: 2, fixedRatePremium: 30, fixedTotal: 9999 } });
+    await raw.entCommission.create({ data: { projectId: id, basePrice: 80000, fixedAt: new Date("2026-11-20T00:00:00Z"), fixedDeal: 100000, fixedBase: 80000, fixedRateBase: 2, fixedRatePremium: 30, fixedTotal: 9999 } });
     await 改(id, { stage: "首款到账", status: "OPEN" });
     expect(await 项(id)).toMatchObject({ phase: "商机", node: "首款到账" });
     const c = await raw.entCommission.findUniqueOrThrow({ where: { projectId: id } });
@@ -254,7 +254,7 @@ describe("进公海 + 离开潜客培育：撤培育审计只记一条", () => {
 
 describe("撤回「线索流失改回进行中」的导入：作废的待补不复原（与撤培育撤回不重建同一种刻意不对称）", () => {
   it("改回作废待补；撤回（改回线索流失）后结局回到线索流失，待补仍是作废", async () => {
-    const id = await 项目({ node: "线索验证", result: "线索流失", closedAt: new Date(Date.now() - 30 * 86400_000) });
+    const id = await 项目({ node: "线索验证", result: "线索流失", closedAt: new Date("2026-11-20T00:00:00Z") });
     const m = await raw.entLeadMakeup.create({ data: { userId: 乙, projectId: id } });
     await 改(id, { stage: "线索验证", status: "OPEN" });
     expect((await raw.entLeadMakeup.findUniqueOrThrow({ where: { id: m.id } })).voidAt).toBeInstanceOf(Date);

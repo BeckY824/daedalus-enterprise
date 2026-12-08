@@ -16,12 +16,13 @@ import { 三态夜扫 } from "@/lib/enterprise/tri-state-db";
 import { 钟上三态提醒, 三态提醒时刻, 三态提醒最晚时刻 } from "@/lib/enterprise/tri-state-notice";
 import { 默认组织规则, 默认三态规则, type 组织规则 } from "@/lib/project/org-rules";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
+import { beijingDay } from "@/lib/business-clock";
 import { 加天 } from "@/lib/enterprise/tri-state";
 import { 只看某人键 } from "@/lib/enterprise/org-core";
 import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 
 // 起点按真实当天往前推 60 天（不写死日历日期）：客户 createdAt 是真实建库时刻，钟必须晚于它
-const 起 = 加天(new Date(Date.now() + 8 * 3600_000).toISOString().slice(0, 10), -60);
+const 起 = 加天(beijingDay(new Date()), -60);
 const 规则: 组织规则 = { ...默认组织规则, 超时回收: { ...默认组织规则.超时回收, 起算日: 起 }, 三态: { ...默认三态规则, 开: true, 内贸: { 沉睡: 21, 待回收: 42, 进公海: 1 }, 外贸: { 沉睡: 21, 待回收: 42, 进公海: 1 } } };
 const 钟点 = (n: number, hm: string) => new Date(`${加天(起, n)}T${hm}:00+08:00`);
 
@@ -46,7 +47,7 @@ beforeEach(async () => {
       { userId: 人.总内.id, bizRole: "director", line: "内贸" },
     ],
   });
-  客户 = (await prisma.customer.create({ data: { name: "客户甲", phone: "13800000001", salesOwnerId: 人.乙.id, createdAt: new Date("2000-10-01T10:00:00+08:00") } })).id;
+  客户 = (await prisma.customer.create({ data: { name: "客户甲", phone: "13800000001", salesOwnerId: 人.乙.id, createdAt: new Date(Date.now() - 100 * 86400_000) } })).id;
   await setSetting("business", { projectMode: true });
   await setSetting("orgRules", 规则);
 });
