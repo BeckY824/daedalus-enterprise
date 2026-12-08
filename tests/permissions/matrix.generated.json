@@ -160,7 +160,7 @@
     "共享判定": {
       "src/lib/agent/query.ts": "9f54ee595ad57779",
       "src/lib/agent/run.ts": "b3b6359a499a9820",
-      "src/lib/agent/tools.ts": "b208bdb9229497d7",
+      "src/lib/agent/tools.ts": "4b3d78125c51c484",
       "src/lib/ai-quota.ts": "45438537f76865eb",
       "src/lib/auth.ts": "32c9d77f63bced70",
       "src/lib/card-scan/server/auth.ts": "1ffdc13aac6d0430",
@@ -192,7 +192,7 @@
       "src/lib/enterprise/field-perm-table.ts": "a4f86a6417242c54",
       "src/lib/enterprise/field-perm.ts": "ce4dac65eda95978",
       "src/lib/enterprise/flow-line-core.ts": "eed4a722e025164c",
-      "src/lib/enterprise/follow-perm.ts": "a6d3550b8709befe",
+      "src/lib/enterprise/follow-perm.ts": "a4296eb96bcda22a",
       "src/lib/enterprise/handover-db.ts": "de55c915e14fde03",
       "src/lib/enterprise/import-perm.ts": "cd611728d3ccde23",
       "src/lib/enterprise/lead-assign.ts": "13414c692e45848e",
