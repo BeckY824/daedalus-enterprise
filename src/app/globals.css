@@ -506,6 +506,7 @@ html.os-win[data-mode] { --text-muted: color-mix(in srgb, var(--ink-soft) 80%, v
 /* 铃铛里「放弃（豁免）」（11-21）：和标题对齐（左边让过蓝点），成了换成一句「已放弃，转给 X」；
    按钮和首页置顶条那两颗同一规格（large + 40 高，.home-giveup-btn），手机上好点 */
 .notice-giveup { margin: -4px 0 0; padding: 0 16px 10px 58px; }
+/* 铃铛抽屉里每条通知下面一颗、没有首页条那样的紧凑行，手指点它比首页那两颗（电脑 28 / 手机 32）更要宽松，所以保持 40 高（ent-notice-bell.ui 守着 ≥40）；首页那两颗最小也是 32 */
 .notice-giveup-btn { min-height: 40px; }
 .notice-giveup-done { margin: -4px 0 0; padding: 0 16px 10px 58px; color: var(--success-text); font-size: var(--fs-note); overflow-wrap: anywhere; }
 .notice-more:focus-visible { outline: 2px solid var(--brand); outline-offset: -2px; }
@@ -5713,19 +5714,19 @@ span.cu-said { display: inline; margin: 0 0 0 var(--s2); }
   :root:root :is(.crec-form, .crec-acts, .crec-draft .pd-del-band) .ant-btn { min-height: var(--hit-touch); }
   :root:root .crec-draft-row .crec-acts { width: 100%; justify-content: flex-end; }
 }
-/* 首页待办「待回复主题」（overview 之外的首页，dashboard/CoachTopicTodo.tsx）：一行，窄了折行，长主题省略 */
+/* 首页待办的旧底座（待回复主题 / 待分配新线索 / 待回复客户 / 超上限都带 data-pill，由文件后面「方案 C」那段盖成白色柔影单行条；没有 data-pill 的（别处借用）才走这段：一行，窄了折行，长主题省略） */
 .home-cth-todo { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px var(--s3); margin-bottom: 16px; padding: var(--s2) var(--s3); border: 1px solid var(--line-soft); border-radius: var(--r-card); background: var(--panel); min-width: 0; }
 .home-cth-todo-t { font-weight: 600; color: var(--ink); white-space: nowrap; }
 .home-cth-todo-warn { color: var(--warning-text); }
 .home-cth-todo-s { flex: 1 1 200px; min-width: 0; color: var(--text-muted); font-size: var(--fs-note); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .home-cth-todo-a { white-space: nowrap; margin-inline-start: auto; }
-/* 只占一行的首页待办（待分配新线索，11-21）：不换行、高度固定，窄了先省略中间那段再省略标题，不把首页左卡撑高。
-   省略只放在标题、中间那段上，整行不 overflow: hidden——不然「去分配」的键盘焦点框会被裁掉 */
+/* 只占一行的首页待办（11-21 起的 .home-cth-todo-one，现在首页那几条都改走 data-pill 白条，这个类只剩兜底）：不换行、高度固定，窄了先省略中间那段再省略标题。
+   省略只放在标题、中间那段上，整行不 overflow: hidden——不然键盘焦点框会被裁掉 */
 .home-cth-todo-one { flex-wrap: nowrap; align-items: center; }
 .home-cth-todo-one .home-cth-todo-t { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .home-cth-todo-one .home-cth-todo-s { flex-basis: 0; }
-/* 首页置顶「新分到你的线索，可以放弃（豁免）」（dashboard/GiveUpHomeTodo.tsx，11-21）：名字 + 时限在左、两颗 40 高的按钮在右；
-   窄了按钮行折到名字下面、两颗各占一半，390 宽首屏可见、不横滚 */
+/* 首页置顶「新分到你的线索，可以放弃（豁免）」（dashboard/GiveUpHomeTodo.tsx，方案 C 12-07）：白色柔影单行条，名字 + 时限在左、两颗浅雾灰按钮在右
+   （电脑 28 高、手机 32 高，点击区都不小于 28 / 32）；多条汇总成一行、点开才逐条列；390 宽也是单行、名字省略、首屏可见、不横滚 */
 .home-giveup { display: grid; gap: var(--s2); margin-bottom: 16px; min-width: 0; }
 .home-giveup-name { font-weight: 600; }
 .home-giveup-panel { margin-top: 0; }
@@ -6310,26 +6311,32 @@ button.proj-miss-chip { cursor: pointer; }
 /* D16：模型备注绿字压浅绿底，小字用深一档的 --success-text（对比 ≥4.5:1），不拿状态纯色当小字 */
 :root:root .mp-note { color: var(--success-text); }
 
-/* H-新12 / 新13 / 新14：顶部提示同一种行（待分配新线索、待回复主题、待回复客户、自动分配、待复核）：
-   粗体短标题「X N 条」｜灰字说明（时间在最前、smartTime）｜右端动作。时间不拆行；窄屏说明整句折行、不省略 */
+/* H-新12 / 新13 / 新14：顶部提示同一种行（待分配新线索、待回复主题、待回复客户、超上限；待复核另有 home-verify 行）：
+   方案 C 以后这几条都是 data-pill 白色柔影单行条（见下一段），这里只管没有 data-pill 的旧写法：粗体短标题｜灰字说明（时间在最前、smartTime）｜右端动作。时间不拆行 */
 :root:root .home-cth-todo-time { white-space: nowrap; }
 :root:root .home-cth-todo-one { flex-wrap: wrap; align-items: baseline; }
 :root:root .home-cth-todo-one .home-cth-todo-s { flex-basis: 200px; }
 @media (max-width: 767px) {
   :root:root .home-cth-todo-s { white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; }
 }
-/* 方案 C：「待回复客户」单行白色柔影条（琥珀胶囊 + 标题 + 灰字说明 + ⓘ + 右侧「去联系 ›」），不叠框；手机 ≤480 说明整句进 ⓘ */
+/* 方案 C：首页待办单行白色柔影条（待回复客户 reply / 待回复主题 coach / 待分配新线索 await / 超上限 cap；左侧琥珀语义圆点胶囊 + 标题 + 灰字说明 + ⓘ + 右侧动作），不叠框、无彩底无彩色硬边；手机 ≤480 说明整句进 ⓘ */
 .home-reply-info { display: none; }
-:root:root .home-cth-todo[data-pill="reply"] { flex-wrap: nowrap; align-items: center; gap: 8px; min-height: 38px; margin-bottom: var(--s2); padding: 5px 10px; border: 0; border-radius: var(--r-card); box-shadow: var(--sc-edge), var(--sc-bar-shadow); font-size: var(--fs-note); line-height: 20px; }
-:root:root .home-cth-todo[data-pill="reply"] .home-cth-todo-t { min-width: 0; white-space: nowrap; font-weight: 500; }
-:root:root .home-cth-todo[data-pill="reply"] .home-cth-todo-s { flex: 1 1 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; overflow-wrap: normal; }
-:root:root .home-cth-todo[data-pill="reply"] .home-cth-todo-a { flex: none; margin-inline-start: 0; }
-:root:root .home-cth-todo[data-pill="reply"] .home-reply-info { display: inline-flex; flex: none; margin-inline-start: auto; }
-:root:root .home-cth-todo[data-pill="reply"] .home-cth-todo-s ~ .home-reply-info { margin-inline-start: 0; }
+:root:root .home-cth-todo[data-pill] { flex-wrap: nowrap; align-items: center; gap: 8px; min-height: 38px; margin-bottom: var(--s2); padding: 5px 10px; border: 0; border-radius: var(--r-card); box-shadow: var(--sc-edge), var(--sc-bar-shadow); font-size: var(--fs-note); line-height: 20px; }
+:root:root .home-cth-todo[data-pill] .home-cth-todo-t { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 500; }
+:root:root .home-cth-todo[data-pill] .home-cth-todo-warn { color: var(--sc-warn-text); }
+/* 汇总（待办同类 ≥2 条时顶上只画这一行，点开才逐条列） */
+.home-todo-grp { display: grid; gap: var(--s2); margin-bottom: 16px; min-width: 0; }
+.home-todo-grp .home-cth-todo[data-pill] { margin-bottom: 0; }
+.home-todo-grp .home-todo-panel { display: grid; gap: var(--s2); }
+.home-todo-grp .home-todo-panel[hidden] { display: none; }
+:root:root .home-cth-todo[data-pill] .home-cth-todo-s { flex: 1 1 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; overflow-wrap: normal; }
+:root:root .home-cth-todo[data-pill] .home-cth-todo-a { flex: none; margin-inline-start: 0; }
+:root:root .home-cth-todo[data-pill] .home-reply-info { display: inline-flex; flex: none; margin-inline-start: auto; }
+:root:root .home-cth-todo[data-pill] .home-cth-todo-s ~ .home-reply-info { margin-inline-start: 0; }
 @media (max-width: 480px) {
-  :root:root .home-cth-todo[data-pill="reply"] .home-cth-todo-s { display: none; }
-  :root:root .home-cth-todo[data-pill="reply"] .home-cth-todo-t { flex: 1 1 auto; overflow: hidden; text-overflow: ellipsis; }
-  :root:root .home-cth-todo[data-pill="reply"] .home-reply-info { margin-inline-start: 0; }
+  :root:root .home-cth-todo[data-pill] .home-cth-todo-s { display: none; }
+  :root:root .home-cth-todo[data-pill] .home-cth-todo-t { flex: 1 1 auto; overflow: hidden; text-overflow: ellipsis; }
+  :root:root .home-cth-todo[data-pill] .home-reply-info { margin-inline-start: 0; }
 }
 
 /* H-新7 / 新12：首页的待复核不再是带表头的卡，每条一行（VerifyInbox 首页）：标签 + 项目名｜负责人 · 时间 · 附言｜判有效 / 判无效（行内文字钮） */

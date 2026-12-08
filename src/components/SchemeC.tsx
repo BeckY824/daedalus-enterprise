@@ -34,11 +34,11 @@ export function SchemeAct({ children, onClick, disabled, testid, ariaLabel }: { 
 }
 
 /** ⓘ：悬停 / 聚焦 / 点击出浅色磨砂浮层，aria-label 带上说明文字（读屏、测试都读得到） */
-export function InfoTip({ text, label = "说明", testid }: { text: ReactNode; label?: string; testid?: string }) {
+export function InfoTip({ text, label = "说明", testid, suppressHydrationWarning }: { text: ReactNode; label?: string; testid?: string; /** 说明里带随时间变的字（「还剩 X 分」）时传：服务端与浏览器渲染的 aria-label 可能差一分钟 */ suppressHydrationWarning?: boolean }) {
   const 读屏 = typeof text === "string" ? `${label}：${text}` : label;
   return (
     <Tooltip title={text} trigger={["hover", "focus", "click"]} placement="top" styles={{ root: { maxWidth: 360 } }}>
-      <button type="button" className="sc-info" aria-label={读屏} data-testid={testid}><InfoCircleOutlined aria-hidden /></button>
+      <button type="button" className="sc-info" aria-label={读屏} data-testid={testid} suppressHydrationWarning={suppressHydrationWarning}><InfoCircleOutlined aria-hidden /></button>
     </Tooltip>
   );
 }

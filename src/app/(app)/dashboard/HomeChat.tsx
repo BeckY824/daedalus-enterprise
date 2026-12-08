@@ -17,9 +17,8 @@ import Welcome from "./Welcome";
 import TurnLog, { type 一轮的动作 } from "./TurnLog";
 import Composer, { type ComposerHandle } from "./Composer";
 import { useHomeTurns } from "./useHomeTurns";
-import AwaitAssignTodo from "../leads/AwaitAssignTodo";
-import CoachTopicTodo, { type 待回复主题数 } from "./CoachTopicTodo";
-import ReplyDueTodo from "./ReplyDueTodo";
+import HomeTodoGroup from "./HomeTodoGroup";
+import { type 待回复主题数 } from "./CoachTopicTodo";
 // 只有名下有人超上限的管理角色才画：Modal 那一串（antd）不进每个首页的首屏 JS（速度闸门 A，PR #596）
 const CapOverMark = dynamic(() => import("./CapOverMark").catch(() => ({ default: () => null })));
 import type { 超上限的人 } from "@/lib/enterprise/cap-over-mark";
@@ -186,9 +185,7 @@ export default function HomeChat({ 空屏快捷, 会话, userName, suggestions, 
   const 待办 = !窄 && (
     <>
       {放弃条}
-      <AwaitAssignTodo 数据={待分配} />
-      <CoachTopicTodo 数据={待回复主题} />
-      <ReplyDueTodo 数据={待回复客户} />
+      <HomeTodoGroup 待分配={待分配} 待回复主题={待回复主题} 待回复客户={待回复客户} 汇总={!一张纸} />
       {待复核}
       {!一张纸 && <RecyclePauseLine 提示={回收暂停} />}
       <AssignEtaLine 轮到={轮到} />

@@ -53,7 +53,7 @@ export default function ReplyDueTodo({ 数据 }: { 数据: 待回复客户数 | 
       ) : (
         <span className="home-cth-todo-s" title={`${时} · ${截止 ? `${截止} · ` : ""}${后}`}><span className="home-cth-todo-time">{时}</span> · {截止 ? <><span data-testid="home-reply-due-by">{截止}</span> · </> : null}{后}</span>
       )}
-      <span className="home-reply-info"><InfoTip text={全文} /></span>
+      <span className="home-reply-info"><InfoTip text={全文} suppressHydrationWarning /></span>
       <Link className="link-strong home-cth-todo-a" href={早.项目去 ?? `/projects/${encodeURIComponent(早.projectId)}`}>去联系 ›<LinkPending /></Link>
     </div>
   );
