@@ -231,6 +231,19 @@ export default function FilterSelect<V = any, O extends BaseOptionType | Default
     document.addEventListener("keydown", f, true);
     return () => document.removeEventListener("keydown", f, true);
   }, [弹, 开]);
+  // 非自画列表（≤12 项走 antd 菜单、多选、原生搜索）：rc-select 默认 Tab 会选中高亮项。开着时在 document 捕获 Tab，拦住不让 antd 收到，只收起、焦点留在胶囊，不 preventDefault（浏览器接着往后跳）
+  useEffect(() => {
+    if (弹 || !开) return;
+    const f = (e: KeyboardEvent) => {
+      if (e.key !== "Tab" || e.isComposing) return;
+      const 壳 = 选框.current?.nativeElement;
+      if (!壳 || !(e.target instanceof Node) || !壳.contains(e.target)) return;
+      e.stopPropagation();
+      设开ref.current(false); 回选择框();
+    };
+    document.addEventListener("keydown", f, true);
+    return () => document.removeEventListener("keydown", f, true);
+  }, [弹, 开]);
   const 弹层高 = listHeight ?? (带搜索框 ? 360 : Math.max(256, 总数(全部) * 34 + 12));
   const 渲染 = (menu: ReactElement): ReactElement => {
     let 序 = 0;
@@ -288,7 +301,7 @@ export default function FilterSelect<V = any, O extends BaseOptionType | Default
       popupMatchSelectWidth={popupMatchSelectWidth ?? false}
       listHeight={高度}
       {...rest}
-      {...(弹 ? { open: 开着 } : {})}
+      open={开着}
       allowClear={清除}
       classNames={浮层类 as SelectProps<V, O>["classNames"]}
       showSearch={搜}
@@ -299,8 +312,7 @@ export default function FilterSelect<V = any, O extends BaseOptionType | Default
           if (v) { if (Date.now() < 忽略到.current) { 忽略到.current = 0; return; } 忽略到.current = 0; 设开(true); }
           return;
         }
-        if (!v) set词("");
-        onOpenChange?.(v);
+        设开(v);
       }}
     />
   );

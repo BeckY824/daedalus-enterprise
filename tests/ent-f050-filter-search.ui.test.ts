@@ -58,6 +58,8 @@ beforeAll(async () => {
             options={['渠一','渠二','渠三','渠四','渠五','渠六','渠七','渠八','渠九','渠十','渠十一','渠十二'].map(x=>({value:'ch-'+x,label:x}))}/>
           <FilterSelect style={{width:150}} placeholder="全部客户状态" allowClear aria-label="客户状态" value={f.cs||undefined} onChange={(v)=>setF({...f,cs:v??''})}
             options={[{value:'',label:'全部客户状态'},...['潜在','意向','洽谈','成交','复购','沉睡','流失','暂缓','黑名单','异常'].map(x=>({value:'cs-'+x,label:x}))]}/>
+          <FilterSelect style={{width:140}} mode="multiple" placeholder="全部标签" aria-label="标签" onChange={(v)=>{window.__多值=v;}}
+            options={['标甲','标乙','标丙'].map(x=>({value:x,label:x}))}/>
           <FilterSelect style={{width:140}} placeholder="全部大区" allowClear aria-label="大区" value={f.zone||undefined} onChange={(v)=>setF({...f,zone:v??''})}
             options={[{label:'华东',options:['沪','苏','浙','皖','闽','赣','鲁'].map(x=>({value:'z-'+x,label:x}))},{label:'华北',options:['京','津','冀','晋','蒙','辽'].map(x=>({value:'z-'+x,label:x}))}]}/>
         </Space></div>
@@ -490,6 +492,25 @@ it("搜索框按 Tab：收起，焦点到胶囊后一个控件", async () => {
   await page.keyboard.press("Tab");
   await expect.poll(() => 弹层(page).count()).toBe(0);
   await expect.poll(() => page.evaluate(() => document.activeElement?.getAttribute("aria-label"))).toBe("状态");
+  expect(errors).toEqual([]);
+  await page.context().close();
+});
+
+it("不多于 12 项开着按 Tab：不选值、已收起、焦点离开弹层（单选与多选）", async () => {
+  const { page, errors } = await 打开();
+  await page.getByRole("combobox", { name: "状态", exact: true }).click();
+  await 看得见的项(page).then((x) => expect(x).toEqual(["跟进中", "已成交", "已流失"]));
+  await page.keyboard.press("Tab");
+  await expect.poll(() => page.locator(".ant-select-dropdown:not(.ant-select-dropdown-hidden)").count()).toBe(0);
+  expect((await 值(page)).status, "Tab 不选高亮项").toBe("");
+  expect(await page.evaluate(() => !!document.activeElement?.closest(".ant-select-dropdown")), "焦点不在弹层里").toBe(false);
+  // 多选同理
+  await page.getByRole("combobox", { name: "标签" }).click();
+  await expect.poll(() => 看得见的项(page)).toEqual(["标甲", "标乙", "标丙"]);
+  await page.keyboard.press("Tab");
+  await expect.poll(() => page.locator(".ant-select-dropdown:not(.ant-select-dropdown-hidden)").count()).toBe(0);
+  expect(await page.evaluate(() => (window as unknown as { __多值?: unknown }).__多值), "多选 Tab 不选值").toBeUndefined();
+  expect(await page.locator(".ant-select-selection-item").filter({ hasText: "标" }).count()).toBe(0);
   expect(errors).toEqual([]);
   await page.context().close();
 });
