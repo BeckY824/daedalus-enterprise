@@ -47,6 +47,7 @@ import { 记重复标记 } from "@/lib/enterprise/meaningless-dup";
 import { 能恢复, type 谁 } from "./permissions";
 import { 公海别线的 } from "./pool-line-guard";
 import { 清历史隐藏标记 } from "@/lib/enterprise/history-hide";
+import { 点评后有进展 } from "./review-progress-notice";
 
 type 库 = Prisma.TransactionClient | typeof prisma;
 
@@ -241,6 +242,7 @@ export async function 查重领取记沟通(tx: Prisma.TransactionClient, 记的
     await 记重复标记(tx, 跟进.id);
     await tx.followUpProject.create({ data: { followUpId: 跟进.id, projectId: p.id, node: 本套名(p.node, 字典of(企业版())), withProjectCreate: 建项目带出 } });
     await 记沟通编号(tx, 跟进.id, p.id, null, now);
+    if (!建项目带出) await 点评后有进展(tx, { projectId: p.id, 谁: 记的人, 事件: { 种: "跟进" }, 现在: now }); // F-072：挂到原有项目才算进展
     await 记沟通标记(tx, 跟进.id, p.id, p.phase, false);
     const c = await tx.customer.findUnique({ where: { id: p.customerId }, select: { lastFollowAt: true } });
     if (!c?.lastFollowAt || c.lastFollowAt < 好.occurredAt) await tx.customer.update({ where: { id: p.customerId }, data: { lastFollowAt: 好.occurredAt } });

@@ -330,9 +330,12 @@ describe("客户字段：saveCustomer / patchCustomer 真库", () => {
     expect(await 整表保存(id, { name: "老".repeat(301) })).toMatchObject({ ok: false });
   });
 
-  it("11-19 客户名称选填：只有空白 / 零宽字符按没填存空串", async () => {
-    for (const 空 of ["   ", "​​"]) {
-      expect((await 读(await 新建id({ name: 空 }))).name).toBe("");
+  it("E-1033 客户名称必填（取代 11-19 选填）：新建时空 / 只有空白 / 零宽字符都拒；编辑时清空照存空串", async () => {
+    for (const 空 of ["", "   ", "​​"]) {
+      expect(await 新建({ name: 空 })).toMatchObject({ ok: false });
     }
+    const id = await 新建id({ name: "有名字" });
+    expect(await 整表保存(id, { name: "   " })).toMatchObject({ ok: true });
+    expect((await 读(id)).name).toBe("");
   });
 });
