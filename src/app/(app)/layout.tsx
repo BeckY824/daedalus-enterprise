@@ -155,6 +155,7 @@ export default async function AppLayout({
   // 到期只读那套机制还在 computeWritable 里，共享工作区靠 paidUntil 设在很远来绕过它——
   // 机制留着是因为运营台还要用它停用工作区，不是因为网页版还在计时。
 
+  const 企项目 = 企业版() && business.projectMode === true;
   return (
     <ShortcutProvider mac={/Macintosh|Mac OS|iPhone|iPad/.test(ua)}>
     <BusinessProvider value={business} timeZone={businessTimeZone()}>
@@ -182,8 +183,8 @@ export default async function AppLayout({
         演示名单={演示名单}
         演示换人={演示登录}
         // ⌘K 顺带搜客户、项目、联系人（U-项目-04）：只在企业版项目模式给，范围按角色走（global-search.ts）
-        全局搜索={企业版() && business.projectMode === true ? 全局搜索 : undefined}
-        最近客户={企业版() && business.projectMode === true ? 最近客户 : undefined}
+        全局搜索={企项目 ? 全局搜索 : undefined}
+        最近客户={企项目 ? 最近客户 : undefined}
         视图名单={视图名单}
         视图换人={开始视图}
         视图退出={退出视图}
