@@ -5727,16 +5727,11 @@ span.cu-said { display: inline; margin: 0 0 0 var(--s2); }
 /* 首页置顶「新分到你的线索，可以放弃（豁免）」（dashboard/GiveUpHomeTodo.tsx，11-21）：名字 + 时限在左、两颗 40 高的按钮在右；
    窄了按钮行折到名字下面、两颗各占一半，390 宽首屏可见、不横滚 */
 .home-giveup { display: grid; gap: var(--s2); margin-bottom: 16px; min-width: 0; }
-.home-giveup-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s3); padding: var(--s3); border: 1px solid var(--warning-line); border-radius: var(--r-card); background: var(--warning-bg); min-width: 0; }
-.home-giveup-main { flex: 1 1 220px; min-width: 0; }
-.home-giveup-t { color: var(--ink); overflow-wrap: anywhere; }
 .home-giveup-name { font-weight: 600; }
-.home-giveup-s { margin-top: 2px; color: var(--warning-text); font-size: var(--fs-note); overflow-wrap: anywhere; }
-.home-giveup-a { display: flex; gap: var(--s2); flex: 0 0 auto; margin-inline-start: auto; }
-.home-giveup-btn { min-height: 40px; }
+.home-giveup-panel { margin-top: 0; }
+.home-giveup-a .sc-act { min-height: 28px; }
 @media (max-width: 767px) {
-  .home-giveup-a { flex: 1 1 100%; margin-inline-start: 0; }
-  .home-giveup-a .home-giveup-btn { flex: 1 1 0; min-width: 0; }
+  .home-giveup-a .sc-act { min-height: 32px; padding-inline: 8px; }
 }
 /* 首页「自动分配：前面约 N 条轮到你」（11-18，AssignEtaLine）：主句和估算说明都折行、不省略——说明是客户要求旁注的，不能被截掉 */
 .home-eta-t { white-space: normal; min-width: 0; overflow-wrap: anywhere; }
@@ -6323,6 +6318,20 @@ button.proj-miss-chip { cursor: pointer; }
 @media (max-width: 767px) {
   :root:root .home-cth-todo-s { white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; }
 }
+/* 方案 C：「待回复客户」单行白色柔影条（琥珀胶囊 + 标题 + 灰字说明 + ⓘ + 右侧「去联系 ›」），不叠框；手机 ≤480 说明整句进 ⓘ */
+.home-reply-info { display: none; }
+:root:root .home-cth-todo[data-pill="reply"] { flex-wrap: nowrap; align-items: center; gap: 8px; min-height: 38px; margin-bottom: var(--s2); padding: 5px 10px; border: 0; border-radius: var(--r-card); box-shadow: var(--sc-edge), var(--sc-bar-shadow); font-size: var(--fs-note); line-height: 20px; }
+:root:root .home-cth-todo[data-pill="reply"] .home-cth-todo-t { min-width: 0; white-space: nowrap; font-weight: 500; }
+:root:root .home-cth-todo[data-pill="reply"] .home-cth-todo-s { flex: 1 1 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; overflow-wrap: normal; }
+:root:root .home-cth-todo[data-pill="reply"] .home-cth-todo-a { flex: none; margin-inline-start: 0; }
+:root:root .home-cth-todo[data-pill="reply"] .home-reply-info { display: inline-flex; flex: none; margin-inline-start: auto; }
+:root:root .home-cth-todo[data-pill="reply"] .home-cth-todo-s ~ .home-reply-info { margin-inline-start: 0; }
+@media (max-width: 480px) {
+  :root:root .home-cth-todo[data-pill="reply"] .home-cth-todo-s { display: none; }
+  :root:root .home-cth-todo[data-pill="reply"] .home-cth-todo-t { flex: 1 1 auto; overflow: hidden; text-overflow: ellipsis; }
+  :root:root .home-cth-todo[data-pill="reply"] .home-reply-info { margin-inline-start: 0; }
+}
+
 /* H-新7 / 新12：首页的待复核不再是带表头的卡，每条一行（VerifyInbox 首页）：标签 + 项目名｜负责人 · 时间 · 附言｜判有效 / 判无效（行内文字钮） */
 :root:root .home-verify-t { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--s2); min-width: 0; white-space: normal; overflow-wrap: anywhere; }
 :root:root .home-verify-t .ant-tag { margin: 0; }
