@@ -67,20 +67,47 @@ step() {
 # git 从标准输入给：<本地 ref> <本地 sha> <远端 ref> <远端 sha>，一次推几个就几行。先整份读进文件，下面分流和原循环都读它
 cat > "$INFILE"
 
-# 12-08：测试专用引用 refs/mini/<sha8>（推去给 mini 机拉着跑全套，不是分支、不触发 CI）：
-# 每一行的远端 ref 都是 refs/mini/ 开头（含删除）才算；本机只跑类型检查 + 静态守门整档就收工，全套交 mini。混有别的引用就走下面原逻辑
-if [ -s "$INFILE" ] && ! awk '$3 !~ /^refs\/mini\// { bad=1 } END { exit bad ? 0 : 1 }' "$INFILE"; then
-  if ! awk '$2 !~ /^0+$/ { found=1 } END { exit found ? 0 : 1 }' "$INFILE"; then
-    exit 0   # 只是删测试引用
-  fi
-  echo "▶ 预推送：测试引用 refs/mini/*，只跑快检，全套交 mini"
+# 12-08：快检 = 类型检查 + 静态守门整档（refs/mini 快路和认 mini 回执共用）
+fast_checks() {
   step 类型检查 npx tsc --noEmit
   for t in $STATIC_GUARDS; do
     [ -f "$t" ] || { echo "  ✗ 静态守门清单里的 $t 不存在（改名或删了？改 hooks/static-guards.txt）"; exit 1; }
   done
   step "静态守门（$(printf '%s\n' $STATIC_GUARDS | wc -l | tr -d ' ') 个）" sh -c 'printf "%s\n" "$1" | grep . | tr "\n" "\0" | xargs -0 npx vitest run --maxWorkers=1 --reporter=dot' _ "$STATIC_GUARDS"
-  echo "✅ 预推送快检通过（refs/mini/*，全套交 mini）"
+}
+
+# 12-08：测试专用引用 refs/mini/<sha8>（推去给 mini 机拉着跑全套，不是分支、不触发 CI）：
+# 每一行的远端 ref 都是 refs/mini/ 开头（含删除）才算；本机零检查直接放行（tsc + 静态守门由 mini-run.sh 在 mini 上先跑，并行推几个也不压本机）。混有别的引用就走下面原逻辑
+if [ -s "$INFILE" ] && ! awk '$3 !~ /^refs\/mini\// { bad=1 } END { exit bad ? 0 : 1 }' "$INFILE"; then
+  echo "▶ 预推送：测试引用 refs/mini/*，本机不检查（tsc + 静态守门在 mini 上跑）"
   exit 0
+fi
+
+# 12-08：认 mini 回执。mini-run.sh 全套（tsc + 静态 + 全部分片）全绿后写 $MINI_RECEIPT_DIR/<完整SHA>：
+# 含一行 SHA=<完整SHA>、一行 片数=N、「tsc rc=0」「静态 rc=0」、N 行「片i rc=0」，且tsc、静态、各片 rc 全是 0。每个被推的本地 SHA 都有这样的回执才认，认了只跑快检；
+# 没有回执、不全绿、SHA 不符、片数对不上，都照旧本机全套。删除引用不参与判断
+RECEIPT_DIR=${MINI_RECEIPT_DIR:-$HOME/CRM/wt/mini-receipts}
+receipt_ok() {
+  f="$RECEIPT_DIR/$1"
+  [ -f "$f" ] || return 1
+  grep -qx "SHA=$1" "$f" || return 1
+  n=$(sed -n 's/^片数=//p' "$f" | head -1)
+  case "$n" in ''|*[!0-9]*|0) return 1 ;; esac
+  [ "$(grep -cE '^片[0-9]+ rc=' "$f")" = "$n" ] || return 1
+  grep -qE '^tsc rc=0$' "$f" && grep -qE '^静态 rc=0$' "$f" || return 1
+  ! grep -E '^(片[0-9]+|tsc|静态) rc=' "$f" | grep -vqE 'rc=0$' || return 1
+  return 0
+}
+RECEIPT_SHAS=$(awk -v z="$ZERO" '$2 != z { print $2 }' "$INFILE" | sort -u)
+if [ -n "$RECEIPT_SHAS" ]; then
+  ALL_OK=1
+  for sha in $RECEIPT_SHAS; do receipt_ok "$sha" || { ALL_OK=; break; }; done
+  if [ -n "$ALL_OK" ]; then
+    echo "▶ 预推送：认 mini 回执 $(printf '%s\n' "$RECEIPT_SHAS" | cut -c1-8 | tr '\n' ' ')，本机只跑快检"
+    fast_checks
+    echo "✅ 预推送快检通过（认 mini 回执）"
+    exit 0
+  fi
 fi
 
 ANY_REF=

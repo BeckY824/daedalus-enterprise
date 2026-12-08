@@ -1,4 +1,4 @@
-/** hooks/pre-push：推测试引用 refs/mini/* 只跑快检，混有别的引用走原逻辑（12-08）。临时仓库 + 假 npx，不真跑 tsc / vitest。 */
+/** hooks/pre-push：推测试引用 refs/mini/* 本机零检查；其余引用有 mini 绿回执只跑快检，否则走原逻辑（12-08）。临时仓库 + 假 npx，不真跑 tsc / vitest。 */
 import { describe, it, expect, beforeAll } from "vitest";
 import { spawnSync } from "node:child_process";
 import { mkdtempSync, mkdirSync, writeFileSync, copyFileSync, chmodSync, readFileSync, existsSync } from "node:fs";
@@ -9,14 +9,20 @@ const Z = "0".repeat(40);
 const S = "a".repeat(40);
 let 仓: string;
 let 记录: string;
+let 空回执目录: string;
 
-function 跑(stdin: string) {
+function 写回执(名: string, 内容: string[], 目录 = 空回执目录) {
+  writeFileSync(join(目录, 名), 内容.join("\n") + "\n");
+}
+const 全绿 = (sha: string, 片 = 2) => [`SHA=${sha}`, `片数=${片}`, "tsc rc=0", "静态 rc=0", ...Array.from({ length: 片 }, (_, i) => `片${i + 1} rc=0`), "总秒数=12", "日志=/x/mini.log"];
+
+function 跑(stdin: string, 回执目录 = 空回执目录) {
   writeFileSync(记录, "");
   const r = spawnSync("sh", ["hooks/pre-push", "ent", "git@example.invalid:x.git"], {
     cwd: 仓,
     input: stdin,
     encoding: "utf8",
-    env: { ...process.env, PATH: `${join(仓, "bin")}:${process.env.PATH}`, BUSY_CHECK_SKIP: "1", NPX_LOG: 记录 },
+    env: { ...process.env, PATH: `${join(仓, "bin")}:${process.env.PATH}`, BUSY_CHECK_SKIP: "1", NPX_LOG: 记录, MINI_RECEIPT_DIR: 回执目录 },
   });
   return { ...r, 调用: readFileSync(记录, "utf8") };
 }
@@ -30,6 +36,7 @@ beforeAll(() => {
   writeFileSync(join(仓, "hooks/static-guards.txt"), "# 清单\ntests/g.test.ts\n");
   writeFileSync(join(仓, "tests/g.test.ts"), "");
   记录 = join(仓, "npx.log");
+  空回执目录 = mkdtempSync(join(tmpdir(), "prepush-receipts-"));
   writeFileSync(join(仓, "bin/npx"), '#!/bin/sh\necho "$*" >> "$NPX_LOG"\nexit 0\n');
   chmodSync(join(仓, "bin/npx"), 0o755);
   const g = (...a: string[]) => spawnSync("git", a, { cwd: 仓, encoding: "utf8" });
@@ -37,14 +44,11 @@ beforeAll(() => {
 });
 
 describe("pre-push 分流测试引用", () => {
-  it("全是 refs/mini/：只跑类型检查 + 静态守门，不跑全套、不跑 eslint", () => {
+  it("全是 refs/mini/：本机零检查，直接放行", () => {
     const r = 跑(`refs/heads/x ${S} refs/mini/aaaaaaaa ${Z}\n`);
     expect(r.status).toBe(0);
-    expect(r.调用).toContain("tsc --noEmit");
-    expect(r.调用).toContain("vitest run --maxWorkers=1");
-    expect(r.调用).toContain("tests/g.test.ts");
-    expect(r.调用).not.toContain("eslint");
-    expect(r.stdout).toContain("全套交 mini");
+    expect(r.调用).toBe("");
+    expect(r.stdout).toContain("本机不检查");
   });
   it("只删 refs/mini/：直接放行，什么都不跑", () => {
     const r = 跑(`(delete) ${Z} refs/mini/aaaaaaaa ${S}\n`);
@@ -60,6 +64,46 @@ describe("pre-push 分流测试引用", () => {
     const r = 跑(`(delete) ${Z} refs/heads/x ${S}\n`);
     expect(r.status).toBe(0);
     expect(r.调用).toBe("");
+  });
+  it("有全绿回执：只跑 tsc + 静态守门，打印认回执，不跑 eslint", () => {
+    写回执(S, 全绿(S));
+    const r = 跑(`refs/heads/x ${S} refs/heads/x ${Z}\n`);
+    expect(r.status).toBe(0);
+    expect(r.stdout).toContain("认 mini 回执 aaaaaaaa");
+    expect(r.调用).toContain("tsc --noEmit");
+    expect(r.调用).toContain("tests/g.test.ts");
+    expect(r.调用).not.toContain("eslint");
+    expect(r.调用).not.toContain("vitest run --reporter=dot");
+  });
+  it("回执有红片：走全套", () => {
+    const B = "b".repeat(40);
+    写回执(B, [`SHA=${B}`, "片数=2", "tsc rc=0", "静态 rc=0", "片1 rc=0", "片2 rc=1"]);
+    const r = 跑(`refs/heads/x ${B} refs/heads/x ${Z}\n`);
+    expect(r.stdout).toContain("预推送：全套");
+    expect(r.stdout).not.toContain("认 mini 回执");
+    expect(r.调用).toContain("eslint");
+  });
+  it("回执 SHA 不符（文件名对、内容是别的 SHA）：走全套", () => {
+    const C = "c".repeat(40);
+    写回执(C, 全绿("d".repeat(40)));
+    const r = 跑(`refs/heads/x ${C} refs/heads/x ${Z}\n`);
+    expect(r.stdout).toContain("预推送：全套");
+    expect(r.调用).toContain("eslint");
+  });
+  it("片数对不上（少一片）：走全套", () => {
+    const E = "e".repeat(40);
+    写回执(E, [`SHA=${E}`, "片数=3", "tsc rc=0", "静态 rc=0", "片1 rc=0", "片2 rc=0"]);
+    const r = 跑(`refs/heads/x ${E} refs/heads/x ${Z}\n`);
+    expect(r.stdout).toContain("预推送：全套");
+  });
+  it("无回执：走全套；一次推两个 SHA 只有一个有回执也走全套", () => {
+    const F = "f".repeat(40);
+    const r1 = 跑(`refs/heads/x ${F} refs/heads/x ${Z}\n`);
+    expect(r1.stdout).toContain("预推送：全套");
+    expect(r1.调用).toContain("eslint");
+    写回执(S, 全绿(S));
+    const r2 = 跑(`refs/heads/x ${S} refs/heads/x ${Z}\nrefs/heads/y ${F} refs/heads/y ${Z}\n`);
+    expect(r2.stdout).toContain("预推送：全套");
   });
   it("源码约定：整份读进 INFILE，原循环读它；无日期字面量", () => {
     const s = readFileSync(join(process.cwd(), "hooks/pre-push"), "utf8");
