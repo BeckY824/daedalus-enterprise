@@ -12,6 +12,6 @@ export async function 跳过引导(节点: string): Promise<{ ok: boolean }> {
   const 状 = await 读引导状态(me.id, me.guideSeen);
   if (!状.弹) return { ok: false };
   const 身 = await 引导身份of(me.id);
-  await 记跳过(me.id, 节点, 角色节点们(身), await 读引导事实(me, 身, llmEnabled()));
+  await 记跳过(me.id, 节点, 角色节点们(身), await 读引导事实(me, 身, await llmEnabled()));
   return { ok: true };
 }

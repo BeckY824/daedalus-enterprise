@@ -55,7 +55,7 @@ function 条件成立(节点: 引导节点id, 事: 引导事实): boolean {
 }
 function 路径对上(路径: string, 节点: 引导节点id): boolean {
   const { 路径: p, 仅详情 } = 引导文案[节点];
-  return (!仅详情 && 路径 === p) || 路径.startsWith(p + "/");
+  return 仅详情 ? 路径.startsWith(p + "/") : 路径 === p;
 }
 
 /**
