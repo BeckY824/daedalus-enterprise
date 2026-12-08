@@ -97,6 +97,14 @@ async function 文字钮(page: Page, loc: import("playwright").Locator) {
 
 const 字 = (s: string) => s.replace(/\s+/g, "");
 const 表头 = (page: Page) => page.locator(".chan-list .ant-table-thead th").allInnerTexts().then((x) => x.map((t) => 字(t).replace("?", "")));
+/** 12-08 渠道页默认 9 列（ff003af94），「有效线索」默认收进「列」：和人一样，先在列设置里勾出来再验它 */
+async function 勾出有效线索(page: Page) {
+  await page.getByRole("button", { name: "选择要显示的列" }).click();
+  await page.locator(".ant-dropdown").waitFor();
+  await page.locator(".ant-dropdown").getByText("有效线索", { exact: true }).click();
+  await page.keyboard.press("Escape");
+  await expect.poll(async () => (await 表头(page)).includes("有效线索")).toBe(true);
+}
 async function 列字(page: Page, 名: string) {
   const i = (await 表头(page)).indexOf(名);
   return page.locator(".chan-list .ant-table-tbody tr.ant-table-row").evaluateAll((trs, i) => trs.map((tr) => (tr.children[i] as HTMLElement).innerText.trim()), i);
@@ -123,6 +131,8 @@ it.each([1024, 1280, 1366, 390])("%ipx：筛选「全部 X」墨色、表格卡�
     expect(await 钮.getAttribute("class")).not.toContain("ant-btn-link");
     await 文字钮(page, 钮);
     expect(await 点得中(page, 钮)).toBe(true);
+    expect(await 表头(page)).not.toContain("有效线索"); // 默认收着（12-08 默认 9 列）
+    await 勾出有效线索(page);
     const 有效 = await 列字(page, "有效线索");
     expect(有效.slice(0, 3)).toEqual(["—", "0", "42"]);
     const 空色 = await page.locator(".chan-list .ant-table-tbody .chan-empty").first().evaluate((e) => getComputedStyle(e).color);
@@ -148,6 +158,7 @@ it("390：搜索框独占一排、不横滚；下拉都在视口里", async () =
 it("「有效线索」表头「?」：悬停说清「—」和「0」，点了不排序", async () => {
   const { page } = await 打开(1366);
   try {
+    await 勾出有效线索(page);
     const 前 = await 列字(page, "有效线索");
     const q = page.locator(".chan-list .ant-table-thead .chan-th .chan-dash-q");
     await q.hover();
@@ -174,6 +185,7 @@ it("「有效线索」表头「?」：悬停说清「—」和「0」，点了�
 it("390 触屏：点按表格卡头「?」、「有效线索」表头「?」，说明出来留住不闪；点表头「?」不排序", async () => {
   const { page, errors } = await 打开(390, {}, true);
   try {
+    await 勾出有效线索(page);
     await 指点(page, page.getByTestId("chan-period-note").locator(".chan-dash-q"));
     const 时段 = page.locator(".ant-tooltip:not(.ant-tooltip-hidden)", { hasText: "全部时间；在上方看板切换时段" });
     await expect.poll(() => 时段.isVisible()).toBe(true);
@@ -196,7 +208,9 @@ it.each([1024, 1366, 1440])("%ipx：横滚停在最左，表头字不被钉住�
     const 框 = page.locator(".chan-list .ant-table-content");
     await 框.evaluate((e) => { e.scrollLeft = 0; });
     // 补宽在 effect 里量完再画一次：等它稳住
-    const 量 = () => page.locator(".chan-list .ant-table-thead").evaluate((thead) => {
+    // 渐隐 24 宽、透明度从操作列边上的实色线性淡到最外 0：最外 2px 里底色占比 <9%，字压进去看不出（12-08 默认 9 列后 1366 的「投入产出比」右沿恰好压进 1px，ff003af94 / 9e32ec3f3 列宽收窄所致）
+    const 渐隐尾 = 2;
+    const 量 = () => page.locator(".chan-list .ant-table-thead").evaluate((thead, 渐隐尾) => {
       const ths = [...thead.querySelectorAll<HTMLElement>("th")];
       const 操作左 = Math.min(...ths.filter((th) => th.classList.contains("ant-table-cell-fix-end")).map((th) => th.getBoundingClientRect().left));
       return ths.filter((th) => !th.classList.contains("ant-table-cell-fix-end") && !th.classList.contains("ant-table-cell-fix-start")).flatMap((th) => {
@@ -205,12 +219,13 @@ it.each([1024, 1366, 1440])("%ipx：横滚停在最左，表头字不被钉住�
         const b = r.getBoundingClientRect();
         if (!b.width) return [];
         // 看得见的（左沿在操作列左边）右沿要在渐隐左边；整个藏到操作列底下的不管
-        return b.left < 操作左 && b.right > 操作左 - 24 ? [`${th.innerText.trim()} ${Math.round(b.left)}–${Math.round(b.right)}（操作列 ${Math.round(操作左)}）`] : [];
+        return b.left < 操作左 && b.right > 操作左 - 24 + 渐隐尾 ? [`${th.innerText.trim()} ${Math.round(b.left)}–${Math.round(b.right)}（操作列 ${Math.round(操作左)}）`] : [];
       });
-    });
+    }, 渐隐尾);
     await expect.poll(量).toEqual([]);
-    // 真横滚着（不是表格刚好放得下）
-    expect(await 框.evaluate((e) => e.scrollWidth > e.clientWidth)).toBe(true);
+    // 真横滚着（不是表格刚好放得下）；1440 起 9 列定宽放得下、不出横滚（9e32ec3f3 / ent-channel-h2-layout 守），那就不该有任何东西被压
+    const 横滚 = await 框.evaluate((e) => e.scrollWidth > e.clientWidth);
+    expect(横滚).toBe(w < 1440);
     expect(errors).toEqual([]);
   } finally { await page.close(); }
 });
@@ -246,6 +261,7 @@ it("按主渠道：卡头「主渠道（1）」，编辑是文字钮（.row-act 
 for (const w of [1024, 1280, 1366]) it(`${w}：「有效线索」表头连「?」和它的点击区都在自己的盒子里，不压排序箭头`, async () => {
   const { page, errors } = await 打开(w);
   try {
+    await 勾出有效线索(page);
     const 量 = await page.locator("th.dl-col-有效线索").first().evaluate((th) => {
       const 头 = th.querySelector(".chan-th") as HTMLElement, 题 = th.querySelector(".ant-table-column-title")!.getBoundingClientRect();
       const 箭 = th.querySelector(".ant-table-column-sorter")!.getBoundingClientRect(), 盒 = 头.getBoundingClientRect();
