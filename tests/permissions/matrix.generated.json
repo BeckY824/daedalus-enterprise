@@ -158,8 +158,10 @@
     },
     "共享判定": {
       "src/lib/agent/query.ts": "9f54ee595ad57779",
-      "src/lib/agent/run.ts": "b3b6359a499a9820",
-      "src/lib/agent/tools.ts": "b208bdb9229497d7",
+      "src/lib/agent/run.ts": "bb78b404f93bab15",
+      "src/lib/agent/tools.ts": "96577053f6c4cd1a",
+      "src/lib/agent/usage-guide.ts": "dc73f1ba334456fd",
+      "src/lib/agent/usage-tool.ts": "298901989feff89d",
       "src/lib/ai-quota.ts": "45438537f76865eb",
       "src/lib/auth.ts": "32c9d77f63bced70",
       "src/lib/card-scan/server/auth.ts": "1ffdc13aac6d0430",

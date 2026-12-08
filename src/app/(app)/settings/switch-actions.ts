@@ -11,7 +11,7 @@ import { prisma } from "@/lib/prisma";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 能进设置 } from "@/lib/enterprise/permissions";
-import { 规则, 规则名们, type 规则名 } from "@/lib/enterprise/rules-table";
+import { 规则, 规则名们 } from "@/lib/enterprise/rules-table";
 import { 规则开着 } from "@/lib/enterprise/rules";
 import { 不设配额开着 } from "@/lib/enterprise/assign-eta";
 import { 扫库检测开着, 扫库检测开关key } from "@/lib/enterprise/scan-query";
@@ -33,6 +33,7 @@ import { 读转写设置 } from "@/lib/enterprise/coach-rec-asr-settings";
 import { 读飞书推送 } from "../notice-actions";
 import { 通讯录概况 } from "./org-actions";
 import type { 开关键 } from "@/lib/enterprise/switch-table";
+import { 规则开关 } from "@/lib/enterprise/rule-switch-map";
 import { 通道密钥状态 } from "@/lib/enterprise/asr/channel";
 import { 读起算时刻, type 起算时刻们 } from "@/lib/enterprise/since-readonly";
 
@@ -47,10 +48,6 @@ async function 认人(): Promise<{ me: Awaited<ReturnType<typeof requireUser>> }
   return { me };
 }
 
-/** 组织规则开关键 ↔ 总览开关 */
-const 规则开关: Record<规则名, 开关键> = {
-  按组织看客户: "org_scope", 字段权限: "field_perm", 线索分配: "lead_assign", 市场复核: "market_review", 超时自动转: "reply_overdue", 主动放弃: "lead_giveup", 无意义沟通拦: "block_meaningless",
-};
 
 export type 开关现状 = {
   ok: true;

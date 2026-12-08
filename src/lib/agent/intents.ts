@@ -17,6 +17,9 @@
 
 import { dayjs } from "../utils";
 
+import { 新功能开着 } from "../capability";
+import { 点到的开关 } from "./usage-guide";
+
 export type 意图 = {
   /** 规则名，出现在日志和用例里 */
   名: string;
@@ -205,6 +208,22 @@ export const 意图表: 意图[] = [
   },
 ];
 
+/**
+ * 「系统用法」：问系统怎么用 / 某个开关是什么 / 我能做什么。只认完整的短问句，宁可漏。
+ * 例：「系统怎么用」「这个系统有哪些开关」「超时未跟进自动转是什么开关」「我能做什么」
+ */
+const 系统用法配 = /^(?:这个|咱们的?|我们的?)?(?:系统|软件|CRM)(?:怎么用|怎么操作|有哪些(?:开关|功能)|的开关)|^(?:系统|软件)用法|^(?:这个|哪个)?开关(?:是什么|怎么用|在哪)|^我(?:现在)?能(?:做|干)什么/;
+function 认系统用法(q: string): 命中结果 | null {
+  if (q.length > 24 || !/开关|系统|软件|CRM|能做什么|能干什么/.test(q)) return null;
+  if (!系统用法配.test(q)) {
+    // 「X 是什么 / X 怎么设 / X 在哪改」：前半截必须点到某个开关的名字或别名，不然「张三在系统里是什么」也会命中
+    const m = q.match(/^(.{2,14}?)(?:开关)?(?:是什么|怎么设|在哪(?:里)?(?:改|设|开))(?:开关)?[？?。！!\s]*$/);
+    if (!m || 点到的开关(m[1]).length === 0) return null;
+  }
+  if (!新功能开着("guide-agent")) return null; // 没开 = 照旧走模型
+  return { 名: "系统用法", 调用: [{ name: "explain_system_usage", args: { question: q } }] };
+}
+
 export type 命中结果 = { 名: string; 调用: { name: string; args: Record<string, unknown> }[] };
 
 /**
@@ -283,7 +302,7 @@ export function 认意图(问题: string, 有上文 = false, 范围?: 页面范�
   // 一句话里塞了两个问题（「有哪些渠道？另外这个月谁签得最多？」）交给模型，别只答一半
   if ((q.match(/[？?]/g) ?? []).length > 1) return null;
   // 站在某一页上时那条更准（直接查那一页那张表）；否则走跨表的 find_person
-  const 页上 = 认页面上的一个(q, 范围) ?? 认要联系方式(q) ?? 认只发号码(q);
+  const 页上 = 认页面上的一个(q, 范围) ?? 认要联系方式(q) ?? 认只发号码(q) ?? 认系统用法(q);
   if (页上) return 页上;
   for (const it of 意图表) {
     const m = q.match(it.配);
