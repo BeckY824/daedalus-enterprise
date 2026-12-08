@@ -21,6 +21,7 @@ import { 设置原值们 } from "@/lib/settings";
 import { 生效组织规则 } from "@/lib/project/org-rules-store";
 import type { 组织规则 } from "@/lib/project/org-rules";
 import type { Prisma } from "@/generated/prisma";
+import { 分段查 } from "@/lib/sql-chunk";
 import { 无负责人占位Id只读 } from "@/lib/no-owner-db";
 import { 换负责人原行of } from "@/lib/owner-log-db";
 import { 算三态, 差天, 待回收提醒次数, 计时起算日 } from "./tri-state";
@@ -298,7 +299,7 @@ SELECT 'f' AS t, x.pid AS id, x.at AS a, x.cat AS b, x.content AS content, x.src
   const 今天 = beijingDay(现在);
   // 起算日与回收（客户钟）同口径：max(系统起算日, 导入完成日 + 30)，按项目所属客户取（E-1019）
   const 系统起算日 = 规则.超时回收.起算日 || undefined;
-  const 客户of = new Map((await prisma.project.findMany({ where: { id: { in: [...项目.keys()] } }, select: { id: true, customerId: true } })).map((x) => [x.id, x.customerId]));
+  const 客户of = new Map((await 分段查([...项目.keys()], (段) => prisma.project.findMany({ where: { id: { in: 段 } }, select: { id: true, customerId: true } }))).map((x) => [x.id, x.customerId]));
   const 导入 = await 导入完成日们(prisma, [...new Set(客户of.values())]);
   const 标冷 = 冷项目新节奏开() ? 新节奏档.标冷 : 规则.三态.冷项目.标冷;
   const 出: Record<string, number> = {};
