@@ -1229,7 +1229,6 @@ export async function 批项目入组申请(memberId: string, 同意: boolean) {
   try {
     const me = await requireUser();
     if (!(await 开着())) return 没开;
-    if (!企业版()) return { ok: false as const, error: "入组申请是企业版的功能" };
     const r = await 批入组申请(me, memberId, 同意 === true);
     if (r.ok && r.projectId && r.申请人 && r.申请于) {
       await recordAudit({ user: me, action: "update", entity: "ProjectMember", entityId: r.projectId, summary: `${同意 === true ? "批准" : "拒绝"}${await 组员说法(r.projectId, r.申请人)}加入` });
