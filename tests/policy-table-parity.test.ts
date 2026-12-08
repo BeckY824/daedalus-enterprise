@@ -13,7 +13,7 @@ vi.mock("@/lib/settings", () => ({ getSetting: async () => mem.配置 }));
 vi.mock("@/lib/auth", () => ({ getCurrentUser: async () => (mem.当前 ? { id: mem.当前 } : null) }));
 
 import { 注入授权读取, 注入开关读取 } from "@/lib/capability";
-import { 能分配线索, 能拨参与暂停, 能看公海小标, 能管公海, 能领公海, 能新建和领取, 能删一些, 能真删, 能转出自己的, 是经理 } from "@/lib/enterprise/permissions";
+import { 能分配线索, 能拨参与暂停, 能看公海小标, 能管公海, 能领公海, 能新建和领取, 能删一些, 能真删, 能转出自己的, 是经理, 能进设置, 能改后台设置, 是管理层, 有管理范围 } from "@/lib/enterprise/permissions";
 import { 建组织, type 组织 } from "@/lib/enterprise/org-core";
 import { 业务角色, type 业务角色 as 角色 } from "@/lib/sync/dept-policy";
 import { 设置项们, 设置项, 能改设置, 谁能改, type 改权限配置, type 能改的人 } from "@/lib/enterprise/edit-perm-table";
@@ -64,6 +64,8 @@ const 补身份们: { 名: string; 账号角色: string; 角色们: string; acti
   { 名: "已停用的销售管理", 账号角色: "SALES", 角色们: "sales_mgr", active: false },
   { 名: "已停用的总管理", 账号角色: "ADMIN", 角色们: "director", active: false },
   { 名: "已停用的销售", 账号角色: "SALES", 角色们: "sales", active: false },
+  { 名: "已停用的只读管理员", 账号角色: "ADMIN", 角色们: "admin", active: false },
+  { 名: "已停用的市场管理", 账号角色: "SALES", 角色们: "marketing_mgr", active: false },
 ];
 
 const 下属们 = { 直属: "u_sub_d", 虚线: "u_sub_v", 路人: "u_other" };
@@ -133,9 +135,9 @@ describe("项数一一对应", () => {
     expect(策略表数据.字段.flatMap((r) => r.客户列.map((c) => [c, r.键])).sort()).toEqual(Object.entries(客户列字段).sort());
     expect(策略表数据.字段.flatMap((r) => r.项目列.map((c) => [c, r.键])).sort()).toEqual(Object.entries(项目列字段).sort());
   });
-  it("动作能力：只有公海类六项、删除类两项、转让管理类两项有值，别的动作还没搬", () => {
-    expect(动作能力名们).toEqual(["增", "删", "改", "查", "分配", "转让", "导出", "导入", "退回", "公海领取", "拨参与暂停", "看公海小标", "管公海", "新建和领取", "删一些", "真删", "转出自己的", "销售管理或总管理"]);
-    expect(Object.keys(策略表数据.动作能力).sort()).toEqual(["分配", "公海领取", "拨参与暂停", "新建和领取", "看公海小标", "管公海", "删一些", "真删", "转出自己的", "销售管理或总管理"].sort());
+  it("动作能力：只有公海类六项、删除类两项、转让管理类两项、设置 / 管理层类两项有值，别的动作还没搬", () => {
+    expect(动作能力名们).toEqual(["增", "删", "改", "查", "分配", "转让", "导出", "导入", "退回", "公海领取", "拨参与暂停", "看公海小标", "管公海", "新建和领取", "删一些", "真删", "转出自己的", "销售管理或总管理", "进设置", "管理层"]);
+    expect(Object.keys(策略表数据.动作能力).sort()).toEqual(["分配", "公海领取", "拨参与暂停", "新建和领取", "看公海小标", "管公海", "删一些", "真删", "转出自己的", "销售管理或总管理", "进设置", "管理层"].sort());
     for (const 动作 of ["增", "删", "改", "查", "转让", "导出", "导入", "退回"] as const) for (const r of 业务角色) expect(查动作能力(动作, r)).toBeUndefined();
   });
 });
@@ -202,8 +204,8 @@ describe("字段权限：新表 = field-perm 现有判定", () => {
   });
 });
 
-describe("公海类判定：策略表开关关 / 开两条路径逐个对拍（26 身份 + 5 个补的身份 × 10 个函数（公海类 6 + 删除类 2 + 转让管理类 2））", () => {
-  const 函数们 = { 能分配线索, 能拨参与暂停, 能看公海小标, 能管公海, 能领公海, 能新建和领取, 能删一些, 能真删, 能转出自己的, 是经理 };
+describe("公海类判定：策略表开关关 / 开两条路径逐个对拍（26 身份 + 7 个补的身份 × 14 个函数（公海类 6 + 删除类 2 + 转让管理类 2 + 设置 / 管理层类 4：能进设置、能改后台设置、是管理层、有管理范围））", () => {
+  const 函数们 = { 能分配线索, 能拨参与暂停, 能看公海小标, 能管公海, 能领公海, 能新建和领取, 能删一些, 能真删, 能转出自己的, 是经理, 能进设置, 能改后台设置, 是管理层, 有管理范围 };
   const 还原: (() => void)[] = [];
   const 设开关 = (开: boolean | undefined) => {
     还原.push(注入授权读取(() => ({ 状态: "有效", 授权: { 试验田: true, 启用功能: [] } }) as never));
@@ -234,7 +236,7 @@ describe("公海类判定：策略表开关关 / 开两条路径逐个对拍（2
     while (还原.length) 还原.pop()!();
     设开关(true);
     const 开 = 全部结果();
-    expect(Object.keys(关).length).toBe((26 + 补身份们.length) * 10 * 2 * 2);
+    expect(Object.keys(关).length).toBe((26 + 补身份们.length) * 14 * 2 * 2);
     for (const k of Object.keys(关)) expect(开[k], k).toBe(关[k]);
   });
   it("没设业务角色的账号管理员 / 账号经理角色、已停用账号：转出自己的 和 是经理 开、关两边都不放行", () => {
@@ -301,5 +303,27 @@ describe("公海类判定：策略表开关关 / 开两条路径逐个对拍（2
       expect(是经理(管, 组)).toBe(false);
     } finally { 转.sales = 旧转; 经.sales_mgr = 旧经; }
     expect(是经理(管, 组)).toBe(true);
+  });
+  it("设置 / 管理层类也真的走了表：临时删掉 总管理 的 进设置 格、教练的 管理层 格，结果跟着变，finally 还原；勾了不管设置的总管理开、关都进不了设置", () => {
+    const 进 = 策略表数据.动作能力.进设置 as Record<string, unknown>;
+    const 管 = 策略表数据.动作能力.管理层 as Record<string, unknown>;
+    const 旧进 = 进.director;
+    const 旧管 = 管.coach;
+    设开关(true);
+    const 老板 = { id: `u${人们.findIndex((p) => p.名 === "老板")}` };
+    const 教 = { id: `u${人们.findIndex((p) => p.名 === "纯教练")}` };
+    const 不管 = { id: `u${人们.findIndex((p) => p.名 === "总管理（不管设置）")}` };
+    expect(能进设置(老板, 组)).toBe(true);
+    expect(能改后台设置(老板, 组)).toBe(true);
+    expect(能进设置(不管, 组)).toBe(false);
+    expect(是管理层(教, 组)).toBe(true);
+    delete 进.director;
+    delete 管.coach;
+    try {
+      expect(能进设置(老板, 组)).toBe(false);
+      expect(是管理层(教, 组)).toBe(false);
+    } finally { 进.director = 旧进; 管.coach = 旧管; }
+    expect(能进设置(老板, 组)).toBe(true);
+    expect(是管理层(教, 组)).toBe(true);
   });
 });
