@@ -311,9 +311,9 @@ it.each([[1280, true], [1280, false], [390, true], [390, false]] as const)("公�
       });
       expect(探.margin).toBe("0px");
       expect(探.bg).toBe(探.want);
-      expect(await page.locator(".clamp[title*='导入后未沟通即放回']").count()).toBe(1);
-      // 一行：标签和同格的文字不折行（clamp 一行省略）
-      expect(await page.locator(".clamp").first().evaluate((e) => getComputedStyle(e).whiteSpace)).toBe("nowrap");
+      expect(await page.locator(".pool-why-cell[title*='导入后未沟通即放回']").count()).toBe(1);
+      // 一行：标签和同格的文字不折行（胶囊整颗、原因文字整段省略，UI-1208g）
+      expect(await page.locator(".pool-why-cell").first().evaluate((e) => getComputedStyle(e).whiteSpace)).toBe("nowrap");
     }
     expect(await page.locator("td, .pool-card").filter({ hasText: "导入后未沟通即放回" }).count() > 0).toBe(能);
     await page.getByRole("button", { name: /更多筛选/ }).click();

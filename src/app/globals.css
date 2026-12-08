@@ -5171,7 +5171,7 @@ body:has(.update-bar) .undo-bar { margin-top: 36px; }
 .pool-pick-recent { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 10px 0 4px; font-size: var(--fs-min); }
 .pool-pick-chip { max-width: 100%; padding: 1px 8px; border: 0; border-radius: 999px; background: var(--hover); color: var(--ink); font: inherit; cursor: pointer; overflow-wrap: anywhere; transition: background var(--t-fast) var(--ease); }
 .pool-pick-chip:hover { background: var(--line); }
-.pool-pick-list { max-height: 260px; margin-top: 6px; overflow-y: auto; }
+.pool-pick-list { max-height: 260px; margin-top: 6px; padding-bottom: var(--s3); overflow-y: auto; }
 .pool-pick-p { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 5px 8px; border-radius: 8px; cursor: pointer; transition: background var(--t-fast) var(--ease); }
 .pool-pick-p[aria-selected="true"] { background: var(--hover); }
 .pool-pick-av { flex: none; display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: var(--line); font-size: var(--fs-min); }
@@ -6720,6 +6720,14 @@ button.proj-miss-chip { cursor: pointer; }
 :root:root .ant-tag.ant-tag.ant-tag.pool-attr { margin: 0; background: var(--tag-bg); color: var(--tag-fg); border-color: transparent; }
 /* E-604 三：导入后未沟通即放回小标（入池原因格里，和「无效」红标同位；一行放不下由外层 .clamp 省略） */
 :root:root .ant-tag.ant-tag.ant-tag.pool-imp-tag { margin-inline-end: 4px; }
+/* UI-1208g 一：入池原因格——胶囊整颗摆（不截半字），原因文字在后面整段省略；日期筛选占位字用深一级的说明色 */
+:root:root .pool-why-cell { display: flex; align-items: center; min-width: 0; overflow: hidden; white-space: nowrap; }
+:root:root .pool-why-cell > .ant-tag { flex: none; margin: 0 var(--s1) 0 0; }
+:root:root .pool-why-t { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+:root:root .ant-picker.pool-date input::placeholder { color: var(--text-muted); }
+/* UI-1208g 三.2：回收站里的「← 返回正常公海」链接钮、只读提示条 */
+:root:root .ant-btn.pool-back { padding-inline: var(--s2); flex: none; }
+:root:root .pool-bin-tip { margin-bottom: var(--s2); }
 :root:root .ant-table-cell .pool-same, :root:root .ant-table-cell a.pool-same { color: var(--text-muted); }
 :root:root .ant-table-cell.pool-tcol { font-size: var(--fs-note); }
 :root:root .pool-t { font-variant-numeric: tabular-nums; }
