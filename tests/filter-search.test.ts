@@ -32,7 +32,7 @@ describe("选项个数", () => {
     expect(选项个数([{ value: "", label: "全部成员" }, { value: "a" }, { value: "b" }])).toBe(2);
     expect(选项个数([{ label: "线索", options: [{ value: "1" }, { value: "2" }] }, { label: "报价", options: [{ value: "3" }] }])).toBe(3);
     expect(选项个数(undefined)).toBe(0);
-    expect(少选项上限).toBe(8);
+    expect(少选项上限).toBe(12);
   });
 });
 

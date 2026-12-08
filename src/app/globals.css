@@ -7721,7 +7721,7 @@ button.proj-miss-chip { cursor: pointer; }
 :root:root .fp-pop .fp-pop-search .ant-input-affix-wrapper { background: var(--sc-mist); border-radius: var(--r-ctl); padding-inline: var(--s2); }
 /* 长列表筛选的自渲染列表（FilterSelect 弹层形态，12-08 UI-1208e A1b）：role=listbox，高亮 / 选中 / 无匹配 */
 :root:root .fp-pop .fp-list-wrap { outline: none; min-width: 200px; }
-:root:root .fp-pop .fp-list { max-height: 360px; overflow-y: auto; padding: var(--s1); scrollbar-width: thin; scrollbar-color: var(--line-soft) transparent; }
+:root:root .fp-pop .fp-list { max-height: min(var(--fp-list-max, 360px), 80vh); outline: none; overflow-y: auto; padding: var(--s1); scrollbar-width: thin; scrollbar-color: var(--line-soft) transparent; }
 :root:root .fp-pop .fp-opt { display: flex; align-items: center; justify-content: space-between; gap: var(--s2); padding: var(--s1) var(--s2); border-radius: var(--r-ctl); cursor: pointer; color: var(--ink); }
 :root:root .fp-pop .fp-opt-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 :root:root .fp-pop .fp-opt-active { background: var(--sc-mist); }

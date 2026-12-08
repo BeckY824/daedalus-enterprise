@@ -4,19 +4,19 @@ import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactElement,
 import { Input, Select, type InputRef, type SelectProps } from "antd";
 import { CheckOutlined, CloseOutlined, SearchOutlined } from "@ant-design/icons";
 import type { BaseOptionType, DefaultOptionType } from "antd/es/select";
-import { 少选项上限, 没有匹配, 选项个数, 选项匹配, 选项文字 } from "@/lib/filter-search";
+import { 少选项上限, 没有匹配, 节点文字, 选项个数, 选项匹配, 选项文字 } from "@/lib/filter-search";
 
 /**
  * 列表页筛选下拉（F-050；12-08 UI-1208e A1 改版）：各列表页、复盘页的筛选行统一用它，不在各页各写一套 showSearch。
  *
- *   选项不多于 少选项上限（8，不算「全部 X」，lib/filter-search.ts）：纯点选，外面选择框没有输入框（无光标）、箭头不变放大镜，任何宽度都一样
- *   选项多于 8 个（或页面显式给了 showSearch=true）且选项是 options 数组：外面选择框同样干净无光标，搜索框放进弹出层顶部
+ *   选项不多于 少选项上限（12，不算「全部 X」，lib/filter-search.ts；固定枚举一般不超过 12）：纯点选，外面选择框没有输入框（无光标）、箭头不变放大镜，任何宽度都一样
+ *   选项多于 12 个且选项是 options 数组：外面选择框同样干净无光标，搜索框放进弹出层顶部；页面显式给 showSearch=true 只决定走弹层自画列表，不多于 12 项仍不出搜索框（列表自己拿焦点，键盘照样能用）
  *     （placeholder「搜索负责人…」，由 placeholder「全部负责人」推出），打字实时过滤；弹出层里是自己画的 role=listbox 列表（不用 antd 的菜单，避开 rc-select 的选项锁），
- *     上下键移高亮、回车选高亮项（直接拿选项对象）、Esc 关；点外面（pointerdown，含触屏）、焦点移走关；onOpenChange 只在真开 / 关时报
+ *     上下键移高亮、回车选高亮项（直接拿选项对象）、Esc 关（开着时 document 上捕获，不依赖焦点在哪）、Tab 关并回胶囊让浏览器往后跳；点外面（pointerdown，含触屏；弹层根 .fp-pop 里含 popupRender 外加的内容都算里面）、焦点移走关；onOpenChange 只在真开 / 关时报
  *   页面自己给了 filterOption / onSearch / showSearch 对象（自定比法）、或多选、或没有 options 数组（子节点写的选项）：照 antd 原样在选择框里打字
  *   showSearch 给 false 一律不出搜索
  *   比法：包含、忽略大小写和首尾空格，比看得见的字（选项匹配）
- *   弹出层默认跟内容走宽（popupMatchSelectWidth=false，页面给了的照页面）、高度按选项数放到 400 封顶，免得少量选项也出滚动条
+ *   弹出层默认跟内容走宽（popupMatchSelectWidth=false，页面给了的照页面）；自画列表高度走 CSS 变量 --fp-list-max（页面给的 listHeight 优先；带搜索框默认 360，不带搜索框按选项数放到一次放下），免得少量选项也出滚动条
  *   别的属性原样给 antd Select：筛选的值、地址栏参数、服务端查询都不变
  */
 type 选项们 = readonly { value?: unknown; label?: ReactNode; options?: unknown; [k: string]: unknown }[];
@@ -64,10 +64,11 @@ export default function FilterSelect<V = any, O extends BaseOptionType | Default
   const [高, set高] = useState(0);
   const 开ref = useRef(false);
   const 开时刻 = useRef(0);
-  const 忽略开 = useRef(false); // 点选择框收起时，antd 随后那一下「开」要忽略
+  const 忽略到 = useRef(0); // 点选择框收起时，antd 随后那一下「开」要忽略：记到几时为止（500ms 内的下一次开只吃一次），触屏拖动没有后续也会自己过期
   const 搜框 = useRef<InputRef>(null);
   const 选框 = useRef<{ nativeElement?: HTMLElement; focus?: () => void } | null>(null);
   const 弹根 = useRef<HTMLDivElement>(null);
+  const 列表ref = useRef<HTMLDivElement | null>(null);
   const 列表号 = useId();
   const 全部 = Array.isArray(rest.options) ? (rest.options as unknown as 选项们) : null;
   const 个数 = 选项个数(rest.options as never);
@@ -91,7 +92,7 @@ export default function FilterSelect<V = any, O extends BaseOptionType | Default
       }
     : false;
   const 弹 = 形态 === "弹层";
-  const 带搜索框 = 弹 && 个数 > 少选项上限; // 不多于 8 项不出搜索框（列表自己拿焦点，键盘照样能用）
+  const 带搜索框 = 弹 && 个数 > 少选项上限; // 不多于 12 项不出搜索框（列表自己拿焦点，键盘照样能用）
   const 搜名 = (typeof rest.placeholder === "string" ? rest.placeholder.replace(/^全部/, "") : "") || "";
   const 搜词 = `搜索${搜名}…`;
   const 过滤后 = 弹 && 全部 ? 过滤(全部, 词) : 全部;
@@ -120,37 +121,47 @@ export default function FilterSelect<V = any, O extends BaseOptionType | Default
     设开(false); 回选择框();
   };
 
-  // 打开后下一帧把焦点交给搜索框（没有搜索框就交给列表本身，键盘照样能用），再短重试一次防 antd 把焦点放回选择框
+  // 打开后下一帧把焦点交给搜索框（没有搜索框就交给 listbox 列表本身，键盘照样能用），再短重试一次防 antd 把焦点放回选择框；焦点已经在弹层里（含 popupRender 外加的内容）就不抢
+  const 弹池 = () => 弹根.current?.closest(".fp-pop") ?? null;
   const 聚焦 = () => {
-    const el = 搜框.current?.input ?? 弹根.current;
-    if (el && document.activeElement !== el) el.focus({ preventScroll: true });
+    if (!开ref.current) return;
+    const el = 搜框.current?.input ?? 列表ref.current;
+    const a = document.activeElement;
+    if (!el || a === el || (a && 弹池()?.contains(a))) return;
+    el.focus({ preventScroll: true });
   };
-  useLayoutEffect(() => { if (弹 && 开) 聚焦(); }); // 每次渲染后（弹层刚挂上那次也在内）能聚就聚，把焦点没到位的空档压到最短
+  useLayoutEffect(() => { if (弹 && 开) 聚焦(); }); // 每次渲染后焦点不在弹层里才聚，把没到位的空档压到最短
   useEffect(() => {
     if (!弹 || !开) return;
     // 弹层第二次起是「显示出来」而不是「挂上」，ref 回调赶不上：逐帧试到聚上为止（最多 8 帧），再补一次 60ms 防 antd 把焦点放回选择框
     let 帧号 = 0, n = 0;
-    const 逐帧 = () => { 聚焦(); if (++n < 8 && document.activeElement !== (搜框.current?.input ?? 弹根.current)) 帧号 = requestAnimationFrame(逐帧); };
+    const 逐帧 = () => { 聚焦(); if (++n < 8 && document.activeElement !== (搜框.current?.input ?? 列表ref.current)) 帧号 = requestAnimationFrame(逐帧); };
     帧号 = requestAnimationFrame(逐帧);
     const 重试 = setTimeout(聚焦, 60);
     // 弹层从隐藏变显示时（第二次起）尺寸会变：赶在画出来之前就聚上
     const 观 = 弹根.current && typeof ResizeObserver !== "undefined" ? new ResizeObserver(聚焦) : null;
     if (观 && 弹根.current) 观.observe(弹根.current);
     return () => { cancelAnimationFrame(帧号); clearTimeout(重试); 观?.disconnect(); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [弹, 开]);
   // 点外面（含触屏）、焦点移到别处关；点选择框自己的外壳 = 收起（清除钮不算）
   useEffect(() => {
     if (!弹 || !开) return;
     const 外面 = (e: Event) => {
       const t = e.target as Node | null;
-      if (!t || 弹根.current?.contains(t)) return;
+      if (!t) return;
+      const 元素 = t instanceof Element ? t : t.parentElement;
+      if (元素 && 弹池()?.contains(元素)) { // 弹层根里的都算里面：含 popupRender 在列表外加的内容
+        // 点到滚动条、分组头、空白处焦点会掉到 body：下一帧还给搜索框 / 列表（点在输入类控件上的不管）
+        if (e.type === "pointerdown" && !元素.closest("input,textarea,select,button,a,[contenteditable]")) requestAnimationFrame(聚焦);
+        return;
+      }
       const 壳 = 选框.current?.nativeElement;
       if (壳?.contains(t)) {
         // antd 打开后会把焦点放回选择框：当场还给弹层（只在打开那一阵，之后键盘从选择框上也能接）
         if (e.type === "focusin") { if (Date.now() - 开时刻.current < 400) queueMicrotask(聚焦); return; }
         if ((t as HTMLElement).closest?.(".ant-select-clear")) return;
-        忽略开.current = true;
-        document.addEventListener("click", () => { 忽略开.current = false; }, { capture: true, once: true });
+        忽略到.current = Date.now() + 500;
         设开(false);
         return;
       }
@@ -169,9 +180,31 @@ export default function FilterSelect<V = any, O extends BaseOptionType | Default
     document.getElementById(`${列表号}-${高亮}`)?.scrollIntoView?.({ block: "nearest" });
   }, [弹, 开, 高亮, 列表号, 词]);
 
+  // Esc：下拉开着时在 document 上捕获，不看焦点在哪（刚点开、焦点还没进弹层也能关）；全站同时只开一个，所以只关自己
+  useEffect(() => {
+    if (!弹 || !开) return;
+    const f = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" || e.isComposing) return;
+      e.preventDefault(); e.stopPropagation();
+      设开ref.current(false); 回选择框();
+    };
+    document.addEventListener("keydown", f, true);
+    return () => document.removeEventListener("keydown", f, true);
+  }, [弹, 开]);
+  // 选择框 input 的 aria-controls 指向自画列表（rc-select 默认的 ${id}_list 已不渲染）；关了还原
+  useLayoutEffect(() => {
+    if (!弹 || !开) return;
+    const 入 = 选框.current?.nativeElement?.querySelector("input");
+    if (!入) return;
+    const 原 = 入.getAttribute("aria-controls");
+    入.setAttribute("aria-controls", 列表号);
+    return () => { if (原 === null) 入.removeAttribute("aria-controls"); else 入.setAttribute("aria-controls", 原); };
+  }, [弹, 开, 列表号]);
+
   // 上下键、回车、Esc；弹层里和（焦点还没来得及移走的）选择框上共用。返回是否已处理
-  const 按键 = (e: { key: string; ctrlKey: boolean; metaKey: boolean; altKey: boolean; preventDefault: () => void; nativeEvent?: { isComposing?: boolean } }): boolean => {
-    if (e.nativeEvent?.isComposing) return false;
+  const 按键 = (e: { key: string; isComposing?: boolean; ctrlKey: boolean; metaKey: boolean; altKey: boolean; preventDefault: () => void; nativeEvent?: { isComposing?: boolean } }): boolean => {
+    if (e.nativeEvent?.isComposing || (e as { isComposing?: boolean }).isComposing || e.key === "Process") return false;
+    if (e.key === "Tab") { 设开(false); 回选择框(); return true; } // 不 preventDefault：焦点已回胶囊，浏览器接着从胶囊往后跳
     if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); set高(Math.max(0, Math.min(可选.length - 1, 高亮 + (e.key === "ArrowDown" ? 1 : -1)))); return true; }
     if (e.key === "Escape") { e.preventDefault(); 设开(false); 回选择框(); return true; }
     if (e.key === "Enter") { e.preventDefault(); const o = 可选[高亮]; if (o) 选中(o); return true; }
@@ -198,10 +231,11 @@ export default function FilterSelect<V = any, O extends BaseOptionType | Default
     document.addEventListener("keydown", f, true);
     return () => document.removeEventListener("keydown", f, true);
   }, [弹, 开]);
+  const 弹层高 = listHeight ?? (带搜索框 ? 360 : Math.max(256, 总数(全部) * 34 + 12));
   const 渲染 = (menu: ReactElement): ReactElement => {
     let 序 = 0;
     const 画 = (os: 选项们): ReactNode[] => os.map((o, i) => {
-      if (Array.isArray(o.options)) return <div key={`g${i}`} role="presentation" className="fp-group">{o.label}<div role="group">{画(o.options as 选项们)}</div></div>;
+      if (Array.isArray(o.options)) return <div key={`g${i}`} role="presentation" className="fp-group">{o.label}<div role="group" aria-label={节点文字(o.label as ReactNode) || undefined}>{画(o.options as 选项们)}</div></div>;
       const 禁 = !!o.disabled;
       const 号 = 禁 ? -1 : 序++;
       const 选了 = o.value === (rest.value as unknown);
@@ -220,7 +254,8 @@ export default function FilterSelect<V = any, O extends BaseOptionType | Default
     });
     const 带搜索 = 弹 ? (
       <div
-        ref={(el) => { 弹根.current = el; if (el && 开ref.current) 聚焦(); }} tabIndex={-1} className="fp-list-wrap"
+        ref={(el) => { 弹根.current = el; if (el && 开ref.current) 聚焦(); }} className="fp-list-wrap"
+        onMouseDown={(e) => { if (!(e.target as HTMLElement).closest?.("input")) e.preventDefault(); }} // 点分组头、滚动条、空白：焦点留在搜索框 / 列表里，之后打字照进搜索框
         onKeyDown={(e) => { e.stopPropagation(); 按键(e); }}
       >
         {带搜索框 && (
@@ -233,14 +268,19 @@ export default function FilterSelect<V = any, O extends BaseOptionType | Default
             />
           </div>
         )}
-        <div id={列表号} role="listbox" aria-label={搜词.replace(/^搜索|…$/g, "")} className="fp-list">
+        <div
+          id={列表号} role="listbox" aria-label={搜名 || (typeof rest["aria-label"] === "string" ? rest["aria-label"] : undefined)} className="fp-list"
+          tabIndex={带搜索框 ? undefined : -1} aria-activedescendant={!带搜索框 && 可选.length ? `${列表号}-${高亮}` : undefined}
+          ref={(el) => { 列表ref.current = el; el?.style.setProperty("--fp-list-max", `${弹层高}px`); }}
+        >
           {过滤后 && 过滤后.length ? 画(过滤后) : <div className="fp-empty">{没有匹配}</div>}
         </div>
       </div>
     ) : menu;
     return popupRender ? popupRender(带搜索 as ReactElement) : (带搜索 as ReactElement);
   };
-  const 高度 = listHeight ?? Math.min(400, Math.max(256, 总数(全部) * 34 + 12)); // 含「全部 X」那一行，7–8 项一次放下不出滚动条
+  // 含「全部 X」那一行：不多于 12 项一次放下不出滚动条；多于的 antd 菜单形态用不到（走自画列表），给 400
+  const 高度 = listHeight ?? (个数 <= 少选项上限 ? Math.max(256, 总数(全部) * 34 + 12) : 400);
   return (
     <Select<V, O>
       ref={选框 as never}
@@ -256,7 +296,7 @@ export default function FilterSelect<V = any, O extends BaseOptionType | Default
       notFoundContent={形态 === "原生" && 词.trim() ? 没有匹配 : notFoundContent}
       onOpenChange={(v) => {
         if (弹) { // antd 报的「关」（焦点移进弹层搜索框也算）一律不理，关只走 设开(false)
-          if (v) { if (忽略开.current) { 忽略开.current = false; return; } 设开(true); }
+          if (v) { if (Date.now() < 忽略到.current) { 忽略到.current = 0; return; } 忽略到.current = 0; 设开(true); }
           return;
         }
         if (!v) set词("");
