@@ -85,4 +85,31 @@ describe("现状放行新增", () => {
       回1();
     }
   });
+  it("⑥ 试验田模式：白名单有没有该新增 key，结果都一样", () => {
+    const 试验田: 授权状态 = { 状态: "有效", 授权: { 版本: 1, 客户: "t", 席位: null, 到期: null, 点数月额: null, 点数只记账: true, 启用功能: [], 签发时间: "x", 试验田: true } };
+    还原.push(注入授权读取(() => 试验田));
+    expect(授权模式判定()).toBe("试验田");
+    for (const 开关值 of [true, false, undefined]) {
+      const 结果: boolean[] = [];
+      for (const 表 of [[], [新增KEY]]) {
+        const 回1 = 注入现状放行(表);
+        const 回2 = 注入开关读取((k) => (k === 新增KEY ? 开关值 : undefined));
+        结果.push(新功能开着(新增KEY), 能力(新增KEY as never), 授权允许(新增KEY as never));
+        回2();
+        回1();
+      }
+      expect(结果.slice(0, 3)).toEqual(结果.slice(3));
+    }
+  });
+
+  it("⑦ 不注入白名单，用生产的现状放行新增：scene-pack 现状下写 true 仍关", () => {
+    // 注意：以后真把 scene-pack 加进生产白名单，这条要跟着改（改成断言写 true 开）。
+    expect(现状放行新增).not.toContain(新增KEY);
+    还原.push(注入授权读取(() => 缺失));
+    设开关(true);
+    expect(授权模式判定()).toBe("现状");
+    expect(新功能开着(新增KEY)).toBe(false);
+    expect(能力(新增KEY as never)).toBe(false);
+    expect(授权允许(新增KEY as never)).toBe(false);
+  });
 });
