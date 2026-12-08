@@ -53,6 +53,7 @@
   "src/app/(app)/customers/[id]/ContactForm.tsx": 1,
   "src/app/(app)/customers/[id]/ContactLinks.tsx": 1,
   "src/app/(app)/customers/[id]/CustomerStep.tsx": 2,
+  "src/app/(app)/customers/[id]/DupeTrailCard.tsx": 3,
   "src/app/(app)/customers/[id]/EntResearchCard.tsx": 5,
   "src/app/(app)/customers/[id]/HistoryChanges.tsx": 14,
   "src/app/(app)/customers/[id]/InlineField.tsx": 1,
