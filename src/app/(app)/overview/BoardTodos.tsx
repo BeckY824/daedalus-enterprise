@@ -153,7 +153,6 @@ export default function BoardTodos({ 数, 看板, 卡, 布局 = "list", 回收, 
     }
     showUndo({
       话: `已完成「${x.内容}」`,
-      毫秒: 6000,
       撤销: async () => {
         const u = x.kind === "plan" ? await completePlan(x.id, false) : await toggleTask(x.id, false);
         if (u.ok) { void window.desktopReminders?.刷新(); router.refresh(); }

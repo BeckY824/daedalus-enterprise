@@ -438,14 +438,13 @@ export default function ProjectsView({
       // 挑不到人 / 暂不分配：不是出错，留在新线索等手动指派——原因写在这一行
       if (!res.ok) return void 记果({ [r.id]: { ok: false, error: res.error } });
       记果({ [r.id]: { ok: true, 接手人: res.接手人, 为什么: res.为什么 } });
-      // 6 秒内可撤销（原型 pr.autoone，P-界面-40）：撤销 = 整批还原（P-撤销-01）——负责人、待分配标记、提醒和卡点认领、
+      // 8 秒内可撤销（原型 pr.autoone，P-界面-40）：撤销 = 整批还原（P-撤销-01）——负责人、待分配标记、提醒和卡点认领、
       // 市场转销售连带过去的客户和活、分配记录都还回去（服务端按 还原单 核对留痕，leads/assign-actions.ts 撤销自动分配）。
       // 撤成了这一行的结果收起、列表刷新；被挡（又改过、过了时限、原负责人停用）撤销条原地写原因
       const 还原 = res.还原;
       if (还原) {
         showUndo({
           话: `「${r.name}」${分给了(res)}`,
-          毫秒: 6000,
           撤销: async () => {
             const x = await 撤销自动分配(r.id, 还原);
             if (x.ok) {

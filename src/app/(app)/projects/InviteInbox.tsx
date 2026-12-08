@@ -13,7 +13,7 @@ export type 邀请行 = { id: string; projectId: string; 项目: string; 负责�
 
 /**
  * 企业版：别人邀我进的项目组，在项目列表顶上等我点。同意前只露项目名、组长、谁邀的、角色；
- * 同意了直接打开项目；拒绝一步完成（原型 pr.invite）：这一条马上收起，6 秒内能撤销，6 秒后才真的记成没接受
+ * 同意了直接打开项目；拒绝一步完成（原型 pr.invite）：这一条马上收起，8 秒内能撤销，8 秒后才真的记成没接受
  * （负责人那边显示「没接受」，不发通知）
  */
 export default function InviteInbox({ 邀请们 }: { 邀请们: 邀请行[] }) {
@@ -50,7 +50,6 @@ export default function InviteInbox({ 邀请们 }: { 邀请们: 邀请行[] }) {
     let 交过 = false;
     showUndo({
       话: `已拒绝「${r.项目}」`,
-      毫秒: 6000,
       撤销: () => 摆回(r.id),
       到点: async () => {
         if (交过) return;

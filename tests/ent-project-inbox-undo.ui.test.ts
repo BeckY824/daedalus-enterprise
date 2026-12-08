@@ -1,9 +1,9 @@
 /**
  * 项目页顶上两块收件箱（原型 pr.invite / pr.verify，11-15，P-界面-40「一步完成、可撤销」）：
- *   拒绝邀请：这一条马上收起、计数跟着变，6 秒内点「撤销」= 服务端什么都没收到；6 秒后才真的交上去
+ *   拒绝邀请：这一条马上收起、计数跟着变，8 秒内点「撤销」= 服务端什么都没收到；8 秒后才真的交上去
  *   判有效：同样一步完成、可撤销；「补一句」不再等计时，开说明框，写完点确定才交（带说明）
  *   判无效：照旧先弹框确认
- * 用 Playwright 的假时钟拨 6 秒，不真等
+ * 用 Playwright 的假时钟拨 8 秒，不真等
  */
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
@@ -50,7 +50,7 @@ async function open(width = 1280) {
 }
 const 调用 = (page: Page) => page.evaluate(() => (window as unknown as { __calls?: unknown[][] }).__calls ?? []);
 
-it("拒绝邀请：一步收起、计数变；6 秒内撤销 = 没交；再拒一次，6 秒后才交（拒绝）", async () => {
+it("拒绝邀请：一步收起、计数变；8 秒内撤销 = 没交；再拒一次，8 秒后才交（拒绝）", async () => {
   const { page, errors } = await open();
   try {
     await page.getByRole("button", { name: /^拒\s*绝$/ }).first().click();
@@ -63,9 +63,9 @@ it("拒绝邀请：一步收起、计数变；6 秒内撤销 = 没交；再拒�
     expect(await 调用(page)).toEqual([]);
     // 再拒一次：到点才交
     await page.getByRole("button", { name: /^拒\s*绝$/ }).first().click();
-    await page.clock.runFor(5000);
+    await page.clock.runFor(6000);
     expect(await 调用(page)).toEqual([]);
-    await page.clock.runFor(1500);
+    await page.clock.runFor(2500);
     await page.waitForFunction(() => ((window as unknown as { __calls?: unknown[] }).__calls ?? []).length > 0);
     expect(await 调用(page)).toEqual([["回邀请", "m1", false]]);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
@@ -73,21 +73,21 @@ it("拒绝邀请：一步收起、计数变；6 秒内撤销 = 没交；再拒�
   } finally { await page.close(); }
 });
 
-it("判有效：一步收起，6 秒后才交（不带说明）；「补一句」开说明框，写完确定才交、带说明；判无效照旧先弹框", async () => {
+it("判有效：一步收起，8 秒后才交（不带说明）；「补一句」开说明框，写完确定才交、带说明；判无效照旧先弹框", async () => {
   const { page, errors } = await open(1024);
   try {
     await page.getByTestId("verify-row-v1").getByRole("button", { name: "判有效" }).click();
     await page.getByText("待复核的线索（1）").waitFor();
     expect(await page.getByTestId("verify-row-v1").count()).toBe(0);
     expect(await 调用(page)).toEqual([]);
-    // 6 秒内撤销 = 没交，这一条摆回来
+    // 8 秒内撤销 = 没交，这一条摆回来
     await page.locator(".undo-bar").getByRole("button", { name: /撤销/ }).dispatchEvent("click");
     await page.getByText("待复核的线索（2）").waitFor();
     await page.clock.runFor(7000);
     expect(await 调用(page)).toEqual([]);
     await page.getByTestId("verify-row-v1").getByRole("button", { name: "判有效" }).click();
     await page.getByText("待复核的线索（1）").waitFor();
-    await page.clock.runFor(6500);
+    await page.clock.runFor(8500);
     await page.waitForFunction(() => ((window as unknown as { __calls?: unknown[] }).__calls ?? []).length > 0);
     expect(await 调用(page)).toEqual([["市场复核", "v1", true, ""]]);
     // 总管理终判那一条：补一句
@@ -113,13 +113,13 @@ it("到点交出去、撤销条还在收起时又拒一条 / 判一条：前一�
   const { page, errors } = await open();
   try {
     await page.getByRole("button", { name: /^拒\s*绝$/ }).first().click();
-    await page.clock.runFor(6100); // 到点（6 秒），收起动画还没放完（兜底 600ms）
+    await page.clock.runFor(8100); // 到点（8 秒），收起动画还没放完（兜底 600ms）
     await page.waitForFunction(() => ((window as unknown as { __calls?: unknown[] }).__calls ?? []).length > 0);
     await page.getByRole("button", { name: /^拒\s*绝$/ }).first().click();
     await page.getByTestId("verify-row-v1").getByRole("button", { name: "判有效" }).click();
     await page.clock.runFor(100);
     expect(await 调用(page)).toEqual([["回邀请", "m1", false], ["回邀请", "m2", false]]);
-    await page.clock.runFor(7000);
+    await page.clock.runFor(8500);
     await page.waitForFunction(() => ((window as unknown as { __calls?: unknown[] }).__calls ?? []).length > 2);
     expect(await 调用(page)).toEqual([["回邀请", "m1", false], ["回邀请", "m2", false], ["市场复核", "v1", true, ""]]);
     expect(errors).toEqual([]);

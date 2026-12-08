@@ -687,7 +687,6 @@ export default function FollowUpForm({
         if (!要收口) return;
         showUndo({
           话: `沟通已记下，计划「${要收口.subject}」一并完成`,
-          毫秒: 6000,
           撤销: async () => {
             const u = await completePlan(要收口.id, false).catch((出错) => ({ ok: false as const, error: 动作出错话(出错, "没撤销成，请稍后重试") }));
             void window.desktopReminders?.刷新();

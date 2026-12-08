@@ -287,11 +287,11 @@ function UndoBarView() {
 
   // 把条的高度写到 <html> 的 --undo-h：「我们回复了你的反馈」那条（.fbt）排在它下面，不叠（折行的长句也跟着量）
   const 框 = useRef<HTMLDivElement>(null);
-  const 有条 = !!条;
+  const 条id = 条?.id; // 换条（新条顶旧条）时 key 变、节点重建：依赖必须是 id，否则 ResizeObserver 还盯着已脱离的旧节点
   useLayoutEffect(() => {
     const el = 框.current;
     const root = document.documentElement;
-    if (!有条 || !el) return;
+    if (条id === undefined || !el) return;
     const 量 = () => root.style.setProperty("--undo-h", `${el.offsetHeight + 8}px`);
     量();
     if (typeof ResizeObserver === "undefined") return () => root.style.removeProperty("--undo-h");
@@ -301,7 +301,7 @@ function UndoBarView() {
       盯.disconnect();
       root.style.removeProperty("--undo-h");
     };
-  }, [有条]);
+  }, [条id]);
 
   if (!条) return null;
   const 错 = 条.态 === "挡了" || 条.态 === "没成" || 条.态 === "半";
