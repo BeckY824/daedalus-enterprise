@@ -33,6 +33,7 @@ const 天 = 86400000;
 const 起 = new Date(Date.UTC(2000, 5, 1, 2, 30)); // 假「现在」的起点（北京 10:30）
 let 甲: 人;
 let 乙: 人;
+let 丙: 人;
 let 序号 = 0;
 
 const 造人 = async (key: string, name: string): Promise<人> => {
@@ -66,6 +67,7 @@ beforeEach(async () => {
   公海规则.项目能单独领 = true;
   甲 = await 造人("jia", "销售甲");
   乙 = await 造人("yi", "销售乙");
+  丙 = await 造人("bing", "销售丙");
 });
 afterEach(() => {
   vi.useRealTimers();
@@ -152,10 +154,14 @@ describe("撤销领取不重置冷却", () => {
     const 最近放回 = await prisma.customerOwnerLog.findFirstOrThrow({ where: { customerId: c, kind: "pool-release", fromOwnerId: 乙.id }, orderBy: { at: "desc" } });
     await prisma.customerOwnerLog.update({ where: { id: 最近放回.id }, data: { at: 进2 } });
     到第(4);
-    const 领2 = await 以(甲, () => 领取([c]));
+    // E-926 二：冷却名单整名单挡、经手洗不掉。甲 40 天前被放回、中间经乙一手，第 46 天（离冷却满还远）仍被挡；第三人丙放行
+    const 甲领 = await 以(甲, () => 领取([c]));
+    expect(甲领.ok).toBe(false);
+    if (!甲领.ok) expect(甲领.error).toContain("46 天");
+    const 领2 = await 以(丙, () => 领取([c]));
     if (!领2.ok) throw new Error(领2.error);
     到第(5);
-    expect(await 以(甲, () => 撤销公海("领取", 领2.原负责人!, 领2.带过来))).toMatchObject({ ok: true, updated: 1 });
+    expect(await 以(丙, () => 撤销公海("领取", 领2.原负责人!, 领2.带过来))).toMatchObject({ ok: true, updated: 1 });
     expect((await prisma.customerPool.findUniqueOrThrow({ where: { customerId: c } })).at.getTime()).toBe(进2.getTime());
   });
 });

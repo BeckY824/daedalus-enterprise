@@ -179,4 +179,12 @@ describe("平均分配带冷却（审后必改 B）", () => {
     expect(r.分.get("x")).not.toContain("a");
     expect([...r.分.values()].flat().sort()).toEqual(["a", "c", "d", "e"]);
   });
+
+  it("E-978 第 5 条：导入放进公海的留痕不进冷却名单（客户、项目都排除），守卫导入理由与导入侧一致", async () => {
+    const { 无主入池理由 } = await import("@/lib/enterprise-import/project-target");
+    const 现 = new Date();
+    expect(客户留痕转事件([{ kind: "pool-release", userId: "u", fromOwnerId: "a", at: 现, reason: 无主入池理由 }])).toEqual([]);
+    expect(项目留痕转事件([{ kind: "pool-release", userId: "u", fromOwnerId: "a", at: 现, reason: 无主入池理由 }])).toEqual([]);
+    expect(客户留痕转事件([{ kind: "pool-release", userId: "a", fromOwnerId: "a", at: 现, reason: null }])).toHaveLength(1);
+  });
 });

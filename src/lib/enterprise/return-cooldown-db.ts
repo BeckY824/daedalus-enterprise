@@ -51,7 +51,7 @@ export async function 读冷却设置(db?: Pick<Prisma.TransactionClient, "setti
 
 /** 一批客户各自的收回事件（没有的不在 Map 里）。包看全部：被收回的人本来就看不到这些客户，读留痕不能被可见范围挡住 */
 export async function 客户收回事件们(db: Pick<Prisma.TransactionClient, "customerOwnerLog">, 客户ids: readonly string[]): Promise<Map<string, 收回事件[]>> {
-  const 行们 = await 看全部(() => 分段查([...new Set(客户ids)], (段) => db.customerOwnerLog.findMany({ where: { customerId: { in: 段 }, kind: { in: ["pool-release", "overdue-assign"] }, fromOwnerId: { not: null } }, select: { customerId: true, kind: true, userId: true, fromOwnerId: true, at: true } }), { 每段: 400 }));
+  const 行们 = await 看全部(() => 分段查([...new Set(客户ids)], (段) => db.customerOwnerLog.findMany({ where: { customerId: { in: 段 }, kind: { in: ["pool-release", "overdue-assign"] }, fromOwnerId: { not: null } }, select: { customerId: true, kind: true, userId: true, fromOwnerId: true, at: true, reason: true } }), { 每段: 400 }));
   const 出 = new Map<string, 收回事件[]>();
   for (const r of 行们) {
     const 事 = 客户留痕转事件([r]);

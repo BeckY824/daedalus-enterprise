@@ -101,11 +101,15 @@ export function 领客户项目应留公海(项目事件: readonly 收回事件[
 }
 
 /** 留痕行 → 收回事件（读库那边只管把行读出来，认法都在这里，好单测） */
-export type 客户留痕行 = { kind: string; userId: string; fromOwnerId: string | null; at: Date };
+export type 客户留痕行 = { kind: string; userId: string; fromOwnerId: string | null; at: Date; reason?: string | null };
 export type 项目留痕行 = { kind: string; userId: string; fromOwnerId: string | null; at: Date; reason: string | null };
 
 const 系统操作人 = "system"; // 同 lib/project/timeout.ts 系统.id；纯函数不引业务模块，读库那边有用例钉住两边一致
 const 超时自动转理由 = "超时未跟进自动转"; // 同 timeout.ts 超时自动转理由，同上
+
+/** 导入放进公海那行留痕的理由（同 enterprise-import 无主入池理由 的尾巴；E-978 第 5 条：导入不受冷却，E-926 二 读名单时排除；守卫用例钉两边一致） */
+export const 导入入池理由片段 = "导入时没有负责人";
+const 是导入入池 = (reason: string | null | undefined) => !!reason?.includes(导入入池理由片段);
 
 function 放回方式(userId: string, from: string): 收回方式 {
   return userId === from ? "自己放" : userId === 系统操作人 ? "系统收回" : "上级代放";
@@ -114,7 +118,7 @@ function 放回方式(userId: string, from: string): 收回方式 {
 export function 客户留痕转事件(行们: readonly 客户留痕行[]): 收回事件[] {
   const 出: 收回事件[] = [];
   for (const r of 行们) {
-    if (!r.fromOwnerId) continue;
+    if (!r.fromOwnerId || 是导入入池(r.reason)) continue;
     if (r.kind === "pool-release") 出.push({ 人: r.fromOwnerId, at: r.at, 方式: 放回方式(r.userId, r.fromOwnerId) });
     else if (r.kind === "overdue-assign") 出.push({ 人: r.fromOwnerId, at: r.at, 方式: "超时转走" });
   }
@@ -124,7 +128,7 @@ export function 客户留痕转事件(行们: readonly 客户留痕行[]): 收�
 export function 项目留痕转事件(行们: readonly 项目留痕行[]): 收回事件[] {
   const 出: 收回事件[] = [];
   for (const r of 行们) {
-    if (!r.fromOwnerId) continue;
+    if (!r.fromOwnerId || 是导入入池(r.reason)) continue;
     if (r.kind === "pool-release") 出.push({ 人: r.fromOwnerId, at: r.at, 方式: 放回方式(r.userId, r.fromOwnerId) });
     // 只认超时自动转；主动放弃（放弃转理由）是同事自己让出去的，不算被收回
     else if (r.kind === "transfer" && r.userId === 系统操作人 && !!r.reason?.includes(超时自动转理由)) 出.push({ 人: r.fromOwnerId, at: r.at, 方式: "超时转走" });
