@@ -6,7 +6,7 @@ import { 客户总数 } from "@/lib/pool-db";
 import { 数待分配 } from "@/lib/project/list";
 import { 拆已跳过, 全部节点, 已完成, type 引导事实, type 引导身份, type 引导节点id } from "./guide-core";
 
-/** 引导的开关键（能力 `onboarding-guide`，已进能力表）：默认关，没写 true 就是关；走 新功能开着，不另加 企业版() 调用 */
+/** 引导的开关键（能力 `onboarding-guide`，已进能力表）：默认关，没写 true 就是关；走 新功能开着，不另加企业版判断 */
 export const 引导开关key = 能力表.场景引导;
 
 /**
