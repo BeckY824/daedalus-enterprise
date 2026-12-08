@@ -126,13 +126,18 @@ export function 准备飞书录音(): Promise<飞书录音器 | null> {
       m = null;
     }
     if (!m || typeof m.start !== "function") return null;
-    return 包管理器(m);
+    return 包飞书管理器(m);
   })().catch(() => null);
   return 准备好;
 }
 
-function 包管理器(m: 管理器): 飞书录音器 {
-  let 这段: { 音量?: (v: number) => void; 断了?: (原因: 打断原因) => void; 取消: boolean; 等停?: { ok: (x: 飞书一段) => void; 坏: (e: Error) => void } } | null = null;
+/**
+ * 导出给测试用。F-071：飞书自己到 duration（10 分钟）会先停、先触发 onStop，那时我们还没调 停()。
+ * 原来这种「飞书先停」的文件直接被丢掉，停() 再被调就报「没在录」整段丢（最长的那条录音恰好丢）；
+ * 现在先把文件读出来存在 已停，停() 一来就交出去
+ */
+export function 包飞书管理器(m: 管理器): 飞书录音器 {
+  let 这段: { 音量?: (v: number) => void; 断了?: (原因: 打断原因) => void; 取消: boolean; 等停?: { ok: (x: 飞书一段) => void; 坏: (e: Error) => void }; 已停?: Promise<飞书一段> } | null = null;
   let 帧 = 0;
   m.onFrameRecorded?.(() => { 帧 += 1; 这段?.音量?.(0.2 + (帧 % 5) * 0.15); });
   m.onInterruptionBegin?.(() => 这段?.断了?.("来电或话筒被占用"));
@@ -145,11 +150,18 @@ function 包管理器(m: 管理器): 飞书录音器 {
   });
   m.onStop?.((r) => {
     const x = 这段;
-    这段 = null;
-    if (!x || x.取消 || !x.等停) return;
+    if (!x || x.取消) { 这段 = null; return; }
     const 路径 = r?.tempFilePath || r?.filePath || "";
-    if (!路径) return x.等停.坏(new Error("飞书没给录音文件"));
     const 格式 = (/\.([a-z0-9]+)(?:\?|$)/i.exec(路径)?.[1] ?? "").toLowerCase();
+    if (!x.等停) {
+      // 飞书先停（到了 duration 上限）：文件先读下来留着，等 停() 来取
+      if (x.已停) return;
+      x.已停 = 路径 ? 读文件(路径).then((数据) => ({ 数据, 格式 })) : Promise.reject(new Error("飞书没给录音文件"));
+      x.已停.catch(() => {});
+      return;
+    }
+    这段 = null;
+    if (!路径) return x.等停.坏(new Error("飞书没给录音文件"));
     读文件(路径).then((数据) => x.等停!.ok({ 数据, 格式 }), x.等停.坏);
   });
   return {
@@ -165,13 +177,18 @@ function 包管理器(m: 管理器): 飞书录音器 {
         const ok = (x: 飞书一段) => { if (定了) return; 定了 = true; 成(x); };
         const 坏 = (e: Error) => { if (定了) return; 定了 = true; 原生坏了 = true; 败(e); };
         if (!这段) return 败(new Error("没在录"));
+        if (这段.已停) {
+          这段.已停.then(ok, 坏);
+          这段 = null;
+          return;
+        }
         这段.等停 = { ok, 坏 };
         try {
           m.stop();
         } catch {
           坏(new Error("飞书录音停不下来"));
         }
-        setTimeout(() => 坏(new Error("飞书没回录音文件")), 15_000);
+        setTimeout(() => 坏(new Error("飞书没回录音文件")), 30_000);
       });
     },
     取消() {
