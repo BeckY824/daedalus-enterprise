@@ -104,7 +104,7 @@ export default function SwitchesTab({ 去卡 }: { 去卡: (tab: 原页签, 找: 
   function 值话(s: 开关定义): string {
     if (!现状 || !值) return "";
     if (s.opts) return String(值[s.k]);
-    if (!开着(s.k)) return "关";
+    if (!开着(s.k)) return s.k === "paste_direct_write" && 现状.粘贴直写授权未含 ? "关 · 授权未含，不起作用" : "关";
     if (s.k === "hold_cap") {
       const { 默认上限: c, 单设人数: n } = 现状.持有上限;
       if (是不限(c) && !n) return "开 · 不限";

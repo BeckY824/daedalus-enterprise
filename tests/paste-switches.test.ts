@@ -20,6 +20,7 @@ import { 开关现状, 读开关改动 } from "@/app/(app)/settings/switch-actio
 import { 设粘贴开关 } from "@/app/(app)/settings/paste-switch-actions";
 import { 开关表, 开关of } from "@/lib/enterprise/switch-table";
 import { 粘贴开关们 } from "@/lib/enterprise/paste-switches";
+import { 注入授权读取 } from "@/lib/capability";
 import { 清能力缓存, 读能力开关 } from "@/lib/capability-store";
 import { 直写功能键, 写前确认键 } from "@/lib/agent/direct-write";
 import { 自动填入键, 自动推进键, 自动填入开着, 自动推进开着 } from "@/lib/agent/paste-autofill";
@@ -27,6 +28,9 @@ import { 自动填入键, 自动推进键, 自动填入开着, 自动推进开�
 let 系统: string, 销售: string;
 const 当 = (id: string, role = "SALES") => { mocks.user = { ...mocks.user, id, role, name: id === 系统 ? "系统管理员甲" : "别人" }; };
 const 值 = async () => { const r = await 开关现状(); if (!r.ok) throw new Error(r.error); return r.值; };
+const 授权含 = (启用功能: string[]) => 注入授权读取(() => ({ 状态: "有效", 授权: { 版本: 1, 客户: "t", 席位: null, 到期: null, 点数月额: null, 点数只记账: true, 启用功能, 签发时间: "x" } }));
+let 还原授权: (() => void) | null = null;
+afterEach(() => { 还原授权?.(); 还原授权 = null; });
 const 库 = (k: string) => prisma.setting.findUnique({ where: { key: `enterprise.cap.${k}` } });
 
 beforeEach(async () => {
@@ -63,9 +67,31 @@ describe("设置页显示四开关和默认值", () => {
     expect(自动推进开着()).toBe(true);
   });
   it("库里设了显式值：照实显示", async () => {
+    还原授权 = 授权含([直写功能键]);
     for (const [k, v] of [[直写功能键, true], [写前确认键, true], [自动填入键, false], [自动推进键, false]] as const)
       await prisma.setting.create({ data: { key: `enterprise.cap.${k}`, value: JSON.stringify(v) } });
     expect(await 值()).toMatchObject({ paste_direct_write: true, paste_confirm_first: true, paste_autofill: false, paste_autoadvance: false });
+  });
+  it("直写：库里开着但授权未含 = 总览显示关并带「授权未含」标记，授权含了才显示开", async () => {
+    await prisma.setting.create({ data: { key: `enterprise.cap.${直写功能键}`, value: "true" } });
+    还原授权 = 授权含(["别的功能"]);
+    const 现 = await 开关现状();
+    if (!现.ok) throw new Error(现.error);
+    expect(现.值.paste_direct_write).toBe(false);
+    expect(现.粘贴直写授权未含).toBe(true);
+    还原授权();
+    还原授权 = 授权含([直写功能键]);
+    const 后 = await 开关现状();
+    if (!后.ok) throw new Error(后.error);
+    expect(后.值.paste_direct_write).toBe(true);
+    expect(后.粘贴直写授权未含).toBe(false);
+  });
+  it("直写：库里没开时不带「授权未含」标记", async () => {
+    还原授权 = 授权含(["别的功能"]);
+    const 现 = await 开关现状();
+    if (!现.ok) throw new Error(现.error);
+    expect(现.值.paste_direct_write).toBe(false);
+    expect(现.粘贴直写授权未含).toBe(false);
   });
   it("库里存了坏值：当没设（默认开的仍显示开）", async () => {
     await prisma.setting.create({ data: { key: `enterprise.cap.${自动填入键}`, value: "\"abc\"" } });
