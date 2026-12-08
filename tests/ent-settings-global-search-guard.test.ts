@@ -10,6 +10,7 @@ import path from "node:path";
 const 白名单: Record<string, string> = {
   org: "组织架构：企业版 + 开关 + 字段权限 + 改权限，系统管理员恒有（SettingsBody 组织架构）",
   perm: "我能做什么：企业版才摆，全局搜索本来只在企业版开",
+  rules: "全公司规则：全局搜索只在 只个人 范围才收 rules，和 SettingsView 的 企业版 && 只个人 同一条件",
   project: "项目模式：全局搜索只在 项目模式 开着时才收 project，和 SettingsBody 项目设置底 同一条件",
 };
 
