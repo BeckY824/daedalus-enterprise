@@ -71,11 +71,23 @@ describe("5 个节点（验收 5）", () => {
     expect(选节点("/projects", 总管, 全成立, 没跳过)).toBeNull();
     expect(读("src/lib/enterprise/guide.ts")).toMatch(/deletedAt: null, phase: \{ not: "线索" \}/);
   });
-  it("已完成：有客户 = 导入完成；没配 AI = AI 节点完成；别的不算", () => {
+  it("已完成 = 条件不成立：有客户 = 导入完成；没项目 / 没待分配 / 没配 AI 也算完成；复盘永远不算", () => {
     expect(已完成("import", 全成立)).toBe(false);
     expect(已完成("import", { ...全成立, 客户数: 1 })).toBe(true);
     expect(已完成("ai", { ...全成立, 有AI: false })).toBe(true);
-    for (const n of ["project", "assign", "review"] as const) expect(已完成(n, { ...全成立, 项目数: 0, 待分配数: 0 })).toBe(false);
+    expect(已完成("project", { ...全成立, 项目数: 0 })).toBe(true);
+    expect(已完成("assign", { ...全成立, 待分配数: 0 })).toBe(true);
+    expect(已完成("project", 全成立)).toBe(false);
+    expect(已完成("assign", 全成立)).toBe(false);
+    expect(已完成("review", { 客户数: 1, 项目数: 0, 待分配数: 0, 有AI: false })).toBe(false);
+  });
+  it("没有项目的销售走完其余节点后全完（guideSeen 能翻 true），不会因项目节点永远挂着", () => {
+    const 事: 引导事实 = { 客户数: 3, 项目数: 0, 待分配数: 0, 有AI: true };
+    const 全完 = (已: string[]) => 角色节点们(销售).every((n) => 已.includes(n) || 已完成(n, 事));
+    expect(全完([])).toBe(false); // AI 节点还没跳过
+    expect(全完(["ai"])).toBe(true); // import 有客户、project 没项目 = 已完成
+    const 有项目 = { ...事, 项目数: 2 };
+    expect(角色节点们(销售).every((n) => ["ai"].includes(n) || 已完成(n, 有项目))).toBe(false); // 有项目没推进 = 还要点
   });
   it("查询按身份裁：不能分配不查待分配数，只读不查客户数 / 项目数；四个查询并行", () => {
     const s = 读("src/lib/enterprise/guide.ts");
