@@ -58,7 +58,7 @@ for (const width of [1024, 1366]) {
     try {
       await page.locator(".ant-table-tbody tr.ant-table-row").first().waitFor();
       const 表头 = await page.locator(".ant-table-thead th").allInnerTexts();
-      expect(表头.map((t) => t.trim()).slice(0, 4)).toEqual(["客户", "级别", "项目", "接手人"]);
+      expect(表头.map((t) => t.trim()).slice(0, 4)).toEqual(["客户", "级别", "项目", "没沟通"]);
       const 级别格 = await page.locator(".ant-table-tbody tr.ant-table-row td:nth-child(2)").allInnerTexts();
       expect(级别格.map((t) => t.trim())).toEqual(["S", "A", "—", "B", "C", "A", "S"]);
       expect(await 不横滚(page)).toBe(true);

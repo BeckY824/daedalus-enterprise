@@ -171,7 +171,7 @@ function PersonCard({ p, 候选, 平均候选, 冷却, 项目模式, 定位 = fa
 
   /** E-945 二：距最近一条有效沟通几天；没有有效沟通「—」；超 90 天标橙 */
   const 沉默列 = <T extends { 沉默天数?: number }>(): ColumnsType<T>[number] => ({
-    title: "没沟通", dataIndex: "沉默天数", key: "silence", width: 84,
+    title: "没沟通", dataIndex: "沉默天数", key: "silence", width: 84, responsive: ["md"],
     render: (v?: number) => (v === undefined ? 空值符 : <span title={`距最近一条有效沟通 ${v} 天`} className={超了(v) ? "ls-ho-silence-over" : undefined}>{v} 天</span>),
   });
   const 接手列 = <T extends { id: string; 交接中?: 等确认 }>(kind: "c" | "p"): ColumnsType<T>[number] => ({
