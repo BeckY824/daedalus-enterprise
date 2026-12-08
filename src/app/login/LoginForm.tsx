@@ -236,7 +236,7 @@ export default function LoginForm({
                 {可注册 && 注册地址 && (
                   <>
                     {可找回密码 && " · "}
-                    还没有账号？<Link href={注册地址}>注册</Link>
+                    还没有账号？<a href={注册地址}>注册</a>
                   </>
                 )}
               </p>
