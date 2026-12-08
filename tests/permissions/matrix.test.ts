@@ -84,6 +84,7 @@ import { readSecret } from "@/lib/secret";
 import { invalidateSettingsCache } from "@/lib/settings";
 import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 规则 } from "@/lib/enterprise/rules";
+import { 只看某人键 } from "@/lib/enterprise/org-core";
 
 vi.stubGlobal("fetch", async (u: unknown) => {
   throw new Error(`测试里不许连网：fetch ${String(u).slice(0, 80)}`);
@@ -103,11 +104,17 @@ const 人: Record<Exclude<身份, "未登录">, { id: string; role: string; bizR
   老板: { id: "p_boss", role: "ADMIN", bizRole: "director", managerId: null },
 };
 /** 生成器（PERM_GEN）才多测的两种身份：只在 matrix.generated.json 里加两列，expected.json 和默认用例不动。只读管理员 = ADMIN 账号 + 业务角色 admin；渠道运营 = SALES 账号 + channel_ops */
-const 扩展身份们 = ["只读管理员", "渠道运营"] as const;
-const 扩展人: Record<(typeof 扩展身份们)[number], { id: string; role: string; bizRole: string | null; managerId: string | null }> = (process.env.PERM_GEN || process.env.PERM_EXPECT === "generated")
+const 扩展身份们 = ["只读管理员", "渠道运营", "系统管理员兼销售", "系统管理员兼销售管理设线", "系统管理员兼教练", "系统管理员兼销售只看某人"] as const;
+/** 系统管理员兼其他业务角色（P2 3.1b，并集原则）：bizRole 写成逗号串 "admin,sales"；line = 业务线；只看 = 设了「只看某人」指向 p_sales */
+type 人档 = { id: string; role: string; bizRole: string | null; managerId: string | null; line?: string | null; 只看?: string };
+const 扩展人: Record<(typeof 扩展身份们)[number], 人档> = (process.env.PERM_GEN || process.env.PERM_EXPECT === "generated")
   ? {
       只读管理员: { id: "p_ro", role: "ADMIN", bizRole: "admin", managerId: null },
       渠道运营: { id: "p_chops", role: "SALES", bizRole: "channel_ops", managerId: "p_boss" },
+      系统管理员兼销售: { id: "p_a_s", role: "ADMIN", bizRole: "admin,sales", managerId: null },
+      系统管理员兼销售管理设线: { id: "p_a_m", role: "ADMIN", bizRole: "admin,sales_mgr", managerId: null, line: "外贸" },
+      系统管理员兼教练: { id: "p_a_c", role: "ADMIN", bizRole: "admin,coach", managerId: null },
+      系统管理员兼销售只看某人: { id: "p_a_w", role: "ADMIN", bizRole: "admin,sales", managerId: null, 只看: "p_sales" },
     }
   : ({} as never);
 const 票们 = new Map<身份 | (typeof 扩展身份们)[number], string | undefined>();
@@ -265,18 +272,20 @@ async function 恢复基线() {
       await raw.entMember.deleteMany({ where: { userId: u.id } });
       continue;
     }
-    const data = { bizRole: u.bizRole, managerId: u.managerId, dottedManagerId: null, deptId: null };
+    const data = { bizRole: u.bizRole, managerId: u.managerId, dottedManagerId: null, deptId: null, line: (u as 人档).line ?? null };
     await raw.entMember.upsert({ where: { userId: u.id }, update: data, create: { userId: u.id, ...data } });
   }
   await raw.$executeRawUnsafe(`DELETE FROM "Setting"`);
   await 存设置(规则.按组织看客户.key, true);
   await 存设置(规则.线索分配.key, true);
+  const 只看们 = Object.fromEntries(Object.values(扩展人).filter((u) => u.只看).map((u) => [u.id, u.只看]));
+  if (Object.keys(只看们).length) await 存设置(只看某人键, 只看们);
   invalidateSettingsCache();
   忘掉企业版范围();
 }
 
 // ---------- 表 ----------
-type 表 = { 说明: string[]; 接口: Record<string, 条目> };
+type 表 = { 说明: string[]; 接口: Record<string, 条目>; 组合身份期望?: Record<string, Partial<Record<(typeof 扩展身份们)[number], 格>>> };
 const 读表 = (): 表 => (fs.existsSync(表文件) ? JSON.parse(fs.readFileSync(表文件, "utf8")) : { 说明: [], 接口: {} });
 /** 契约测试（matrix-generated.test.ts）把 PERM_EXPECT 设成 generated：期望改读生成的矩阵（放行 → 允许，其余照写），逐格断言同一套调用 */
 type 生成原型 = { 动作: Record<string, Record<string, string>> };
@@ -287,7 +296,7 @@ const 读生成表 = (): 表 => {
   for (const [k, row] of Object.entries(g.动作)) {
     接口[k] = Object.fromEntries(身份们.map((s) => [s, row[s] === "放行" ? "允许" : row[s]])) as 条目;
   }
-  return { 说明: [], 接口 };
+  return { 说明: [], 接口, 组合身份期望: 读表().组合身份期望 };
 };
 const 用生成表 = process.env.PERM_EXPECT === "generated";
 const 期望表 = 用生成表 ? 读生成表() : 读表();
@@ -305,7 +314,8 @@ function 写出(t: 表) {
       for (const x of ["公开", "注", "bug"] as const) if (e[x]) 有序[x] = e[x];
       return `    ${JSON.stringify(k)}: ${JSON.stringify(有序)}`;
     });
-  fs.writeFileSync(表文件, `{\n  "说明": ${JSON.stringify(t.说明, null, 2).replace(/\n/g, "\n  ")},\n  "接口": {\n${行.join(",\n")}\n  }\n}\n`);
+  const 组合 = t.组合身份期望 ? `,\n  "组合身份期望": {\n${Object.entries(t.组合身份期望).map(([k, v]) => `    ${JSON.stringify(k)}: ${JSON.stringify(v)}`).join(",\n")}\n  }` : "";
+  fs.writeFileSync(表文件, `{\n  "说明": ${JSON.stringify(t.说明, null, 2).replace(/\n/g, "\n  ")},\n  "接口": {\n${行.join(",\n")}\n  }${组合}\n}\n`);
 }
 
 beforeAll(async () => {
@@ -333,7 +343,7 @@ afterAll(async () => {
     fs.writeFileSync(process.env.PERM_GEN, JSON.stringify(出));
   }
   if (写表) {
-    const 新: 表 = { 说明: 期望表.说明, 接口: {} };
+    const 新: 表 = { 说明: 期望表.说明, 接口: {}, 组合身份期望: 期望表.组合身份期望 };
     for (const [键, 各] of 录到) {
       const 旧 = 期望表.接口[键] ?? {};
       const e: 条目 = {};
@@ -372,6 +382,16 @@ describe("权限表和代码对得上", () => {
     expect(多, `表里有、代码里已经没有了，从 expected.json 删掉：\n${多.join("\n")}`).toEqual([]);
   });
 
+  it("组合身份期望里的键都是扫得到的入口，且身份名都在扩展身份里", () => {
+    const 扫到 = new Set(被测们.map((t) => t.键));
+    const 错: string[] = [];
+    for (const [k, v] of Object.entries(期望表.组合身份期望 ?? {})) {
+      if (!扫到.has(k)) 错.push(`${k}：入口已不存在`);
+      for (const [s, 格值] of Object.entries(v)) if (!(扩展身份们 as readonly string[]).includes(s) || !["允许", "400", "401", "403", "404"].includes(格值 as string)) 错.push(`${k}：${s}=${格值} 写错了`);
+    }
+    expect(错, 错.join("\n")).toEqual([]);
+  });
+
   it.skipIf(用生成表 || !!process.env.PERM_GEN)("默认模式（没设 PERM_EXPECT）：期望表必须是 expected.json，不是生成文件", () => {
     expect(process.env.PERM_EXPECT).toBeUndefined();
     expect(期望表).toEqual(读表());
@@ -407,6 +427,12 @@ describe("逐条按五种身份调一遍", () => {
       for (const s of 扩展身份们) 扩[s] = await 调一次(t, s);
       录扩展.set(键, 扩);
       // 契约测试：生成文件里的两列扩展身份也逐格断言（放行 / 400 按「允许」的语义算一致）
+      // 组合身份（系统管理员兼其他业务角色）只为点名的关键格子写了期望（expected.json 的 组合身份期望），不整列照抄生成结果
+      const 组合期 = 期望表.组合身份期望?.[键];
+      if (组合期) {
+        const 不符组 = (Object.entries(组合期) as [(typeof 扩展身份们)[number], 格][]).filter(([s, 期]) => !符合(期, 扩[s].实际)).map(([s, 期]) => `${s}：组合身份期望 ${期}，实际 ${扩[s].实际}（${扩[s].细节}）`);
+        expect(不符组, `${键}（${t.文件}）\n${不符组.join("\n")}`).toEqual([]);
+      }
       const 行 = 生成原?.动作[键];
       if (用生成表 && 行) {
         const 不符扩 = 扩展身份们.filter((s) => 行[s] !== undefined && !符合(行[s] === "放行" ? "允许" : (行[s] as 格), 扩[s].实际)).map((s) => `${s}：生成文件 ${行[s]}，实际 ${扩[s].实际}（${扩[s].细节}）`);
