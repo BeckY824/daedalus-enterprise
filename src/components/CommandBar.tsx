@@ -123,7 +123,8 @@ export default function CommandBar({ 有AI, 企业版项目 = false, 全局搜�
     const 页 = 命中.map((p) => ({ key: `页:${p.去}`, 名: p.名, 说明: p.说明, 去: p.去, 组: "" }));
     if (!要搜 || !数据) return 页;
     const 组 = (名: string, xs: 全局搜索结果["客户"]) => xs.map((x) => ({ key: `${名}:${x.id}`, 名: x.name, 说明: x.附注 ?? "", 去: x.去, 组: 名 }));
-    return [...页, ...组(b.customer, 数据.客户), ...组("项目", 数据.项目), ...组("联系人", 数据.联系人)];
+    // 「设置」一组（E-1026）：服务端按身份只给进得去的栏；点了去设置页那一项（#<设置项 id>）
+    return [...页, ...组(b.customer, 数据.客户), ...组("项目", 数据.项目), ...组("联系人", 数据.联系人), ...组("设置", 数据.设置 ?? [])];
   }, [命中, 数据, 要搜, b.customer]);
 
   const 当问题 = 词.length >= 2 && 行们.length === 0 && !搜着;
@@ -205,7 +206,7 @@ export default function CommandBar({ 有AI, 企业版项目 = false, 全局搜�
           <input
             autoFocus
             value={q}
-            placeholder={企业版项目 ? `跳到哪一页，搜${b.customer} / 项目 / 联系人，或者问一句` : "跳到哪一页，或者直接问一句"}
+            placeholder={企业版项目 ? `跳到哪一页，搜${b.customer} / 项目 / 联系人 / 设置，或者问一句` : "跳到哪一页，或者直接问一句"}
             onChange={(e) => {
               setQ(e.target.value);
               setIdx(0);
@@ -256,7 +257,7 @@ export default function CommandBar({ 有AI, 企业版项目 = false, 全局搜�
                   </button>
                 </motion.div>
               ))}
-              {要搜 && 搜着 && <div className="cmdk-sec">正在搜{b.customer}、项目、联系人…</div>}
+              {要搜 && 搜着 && <div className="cmdk-sec">正在搜{b.customer}、项目、联系人、设置…</div>}
             </LayoutGroup>
           )}
         </div>
