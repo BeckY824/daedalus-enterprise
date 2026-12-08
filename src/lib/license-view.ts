@@ -34,6 +34,13 @@ function 去路径(原因: string): string {
   return 原因.replace(/[：:]\s*\S*[/\\]\S*\s*$/, "");
 }
 
+/** 授权文件是外部输入：到期值解析不出合法时刻就写「—」，不抛错 */
+function 转到期日(到期: unknown): string {
+  if (!到期) return "—";
+  const d = new Date(到期 as string);
+  return Number.isNaN(d.getTime()) ? "—" : beijingDay(d);
+}
+
 export function 整理授权信息(状: 授权状态, 已用席位: number): 授权信息视图 {
   if (状.状态 !== "有效") {
     return {
@@ -51,6 +58,6 @@ export function 整理授权信息(状: 授权状态, 已用席位: number): 授
     功能们: 转功能(全开 ? 全部 : a.启用功能), // 空数组由卡片显示「—」
     功能说明: 全开 ? "全部功能" : `共 ${a.启用功能.length} 项`,
     席位已用: 已用席位, 席位上限: a.席位 === null ? "不限" : String(a.席位),
-    有效期至: a.到期 ? beijingDay(new Date(a.到期)) : "—",
+    有效期至: 转到期日(a.到期),
   };
 }
