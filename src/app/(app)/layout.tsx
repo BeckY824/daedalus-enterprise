@@ -18,7 +18,7 @@ import ProfileSuggestLazy from "@/components/ProfileSuggestLazy";
 import { 自定产品名 } from "@/lib/enterprise/brand";
 import { 读演示名单 } from "@/lib/enterprise/demo-switch";
 import { 演示登录 } from "@/app/login/demo-actions";
-import { 全局搜索 } from "./global-search";
+import { 全局搜索, 最近客户 } from "./global-search";
 import { 读视图名单, 有切换视图, 视图身份说明 } from "@/lib/enterprise/view-as-menu";
 import { 当前视图 } from "@/lib/enterprise/view-as";
 import { 开始视图, 退出视图 } from "./view-as-actions";
@@ -183,6 +183,7 @@ export default async function AppLayout({
         演示换人={演示登录}
         // ⌘K 顺带搜客户、项目、联系人（U-项目-04）：只在企业版项目模式给，范围按角色走（global-search.ts）
         全局搜索={企业版() && business.projectMode === true ? 全局搜索 : undefined}
+        最近客户={最近客户}
         视图名单={视图名单}
         视图换人={开始视图}
         视图退出={退出视图}

@@ -154,7 +154,7 @@ export default function ConversationList({ rows }: { rows: 对话概要[] }) {
                       />
                     ) : (
                       <>
-                        <button type="button" className="chat-row-b" onClick={() => 打开(c.id)}>
+                        <button type="button" className="chat-row-b" data-tip-side="right" onClick={() => 打开(c.id)}>
                           {/* 每行：标题 + 右侧极淡日期；悬停 / 选中 / 菜单开着时日期淡出、让位给「⋯」（12-07 首页定稿） */}
                           <span className="chat-row-n">{c.title}</span>
                           <span className="chat-row-tm">{短时间(c.lastAskedAt)}</span>

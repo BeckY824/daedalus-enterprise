@@ -47,7 +47,7 @@ import FeedbackReplyToast from "./feedback/FeedbackReplyToast";
 import { AiMeterBar } from "./AiCost";
 import RailResizer from "./RailResizer";
 import CommandBar from "./CommandBar";
-import type { 全局搜索结果 } from "@/app/(app)/global-search";
+import type { 全局搜索结果, 搜到的一条 } from "@/app/(app)/global-search";
 import Shortcut, { useModifierKey } from "./Shortcut";
 import { useBusiness } from "@/lib/business-client";
 import { DockOpenContext, useNarrow, usePageOwnsCmdK } from "@/lib/roster";
@@ -126,6 +126,8 @@ type Props = {
   演示换人?: (userId: string) => Promise<LoginResult>;
   /** 企业版项目模式的全局搜索（U-项目-04，app/(app)/global-search.ts）：layout 传进来，原样交给 ⌘K 跳转单 */
   全局搜索?: (q: string) => Promise<全局搜索结果>;
+  /** ⌘K 空态「最近访问的客户」（K2-6）：浏览器只记 id，名字由服务端按权限现查 */
+  最近客户?: (ids: string[]) => Promise<搜到的一条[]>;
   /** 企业版切换视图（M-权限-08）：只有总管理员拿得到，按业务角色分组列人（lib/enterprise/view-as-menu.ts） */
   视图名单?: 演示组[] | null;
   /** 和视图名单一起给：服务端 action（app/(app)/view-as-actions.ts） */
@@ -198,7 +200,7 @@ function 要跟话(v: 要跟数据): { 数: number; 说法: string } {
   return { 数, 说法: 数 > 0 ? `要跟 ${数} 条${v.逾期 > 0 ? `（逾期 ${v.逾期}）` : ""}` : "" };
 }
 
-export default function AppShell({ user, workspace, 收藏 = [], 项目收藏 = [], 计数 = {}, 要跟, desktop, 反馈去向, 企业版项目 = false, 有开票入口 = false, 企业版 = false, 通知未读, 产品名 = "Daedalus CRM", pane, ai, 成员名, 演示名单, 演示换人, 全局搜索, 视图名单, 视图换人, 视图退出, 正在视图, 预热 = "全部", children }: Props) {
+export default function AppShell({ user, workspace, 收藏 = [], 项目收藏 = [], 计数 = {}, 要跟, desktop, 反馈去向, 企业版项目 = false, 有开票入口 = false, 企业版 = false, 通知未读, 产品名 = "Daedalus CRM", pane, ai, 成员名, 演示名单, 演示换人, 全局搜索, 最近客户, 视图名单, 视图换人, 视图退出, 正在视图, 预热 = "全部", children }: Props) {
   // 列表记的勾选、筛选、地址按人分（lib/list-return.ts，#381）：子组件渲染前先报现在是谁；幂等，换人后下一次渲染就换键
   // 只在浏览器里报：服务端渲染时这是整个进程共用的模块变量，各请求会串
   if (typeof window !== "undefined") 设列表主人(user.id);
@@ -799,7 +801,7 @@ export default function AppShell({ user, workspace, 收藏 = [], 项目收藏 = 
         {/* 设计语言 HC-1（C13-A）：首页对话栏左边那颗「对话列表」在手机上开左抽屉——列表得挂上才开得出来（关着不占地方） */}
         {pathname === "/dashboard" && <槽位 名="pane" 有AI={Boolean(ai)}>{pane}</槽位>}
         {/* D28：跳转单挂上，顶栏搜索才开得出来 */}
-        <CommandBar 有AI={Boolean(ai)} 企业版项目={企业版项目} 全局搜索={全局搜索} />
+        <CommandBar 有AI={Boolean(ai)} 企业版项目={企业版项目} 全局搜索={全局搜索} 最近客户={最近客户} 用户id={user.id} />
         <NavProgress />
       </Layout>
       </NavGoProvider></切换视图Provider>
@@ -923,7 +925,7 @@ export default function AppShell({ user, workspace, 收藏 = [], 项目收藏 = 
       </nav>
 
       {/* ⌘K：跳页或问一句。挂在壳上，哪一页都在 */}
-      <CommandBar 有AI={Boolean(ai)} 企业版项目={企业版项目} 全局搜索={全局搜索} />
+      <CommandBar 有AI={Boolean(ai)} 企业版项目={企业版项目} 全局搜索={全局搜索} 最近客户={最近客户} 用户id={user.id} />
       {/* 跳转等待条：新页慢于 150ms 才出，顶上 2px（lib/nav-pending.ts） */}
       <NavProgress />
       {/* 我们回了你的反馈、还没看：左下角一条轻提示（一次一条，可关） */}

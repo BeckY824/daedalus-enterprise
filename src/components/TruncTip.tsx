@@ -90,7 +90,15 @@ export default function TruncTip() {
       const vh = document.documentElement.clientHeight;
       let top = r.top - t.height - 隔;
       if (top < 边) top = Math.min(r.bottom + 隔, vh - t.height - 边);
-      const left = Math.max(边, Math.min(r.left, vw - t.width - 边));
+      let left = Math.max(边, Math.min(r.left, vw - t.width - 边));
+      // K2-4：挂了 data-tip-side="right" 的（首页对话行，上方就是「+ 新建对话」）浮在右侧、与行垂直居中；右边放不下才回到上 / 下方
+      if (el.closest("[data-tip-side=right]")) {
+        const 右 = (el.closest("[data-tip-side=right]") as HTMLElement).getBoundingClientRect().right + 隔;
+        if (右 + t.width + 边 <= vw) {
+          left = 右;
+          top = Math.max(边, Math.min(r.top + (r.height - t.height) / 2, vh - t.height - 边));
+        }
+      }
       tip.style.left = `${Math.round(left)}px`;
       tip.style.top = `${Math.round(Math.max(边, top))}px`;
       el.setAttribute("aria-describedby", tip.id);

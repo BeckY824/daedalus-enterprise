@@ -10,6 +10,7 @@ import { 项目链接们 } from "@/lib/project/customer-detail-direct";
 import { 客户显名, 显名列 } from "@/lib/enterprise/customer-title";
 import { 看已删 } from "@/lib/enterprise/soft-delete-core";
 import { 并入去向们, 并入后去处 } from "@/lib/enterprise/customer-merge";
+import { 分段查 } from "@/lib/sql-chunk";
 import type { Prisma } from "@/generated/prisma";
 
 /**
@@ -110,4 +111,23 @@ async function 搜到并入的(客户条件: Prisma.CustomerWhereInput, 已有: 
     out.push({ id: a.id, name: 公海名打码(客户显名(a), 公海.has(a.id)), 附注: `「${公海名打码(客户显名(b), 公海.has(b.id))}」已并入这位客户`, 去: 并入后去处(a.id, b.id) });
   }
   return out;
+}
+
+/**
+ * ⌘K 空态「最近访问的客户」（K2-6）：浏览器只记了 id，名字在这里按当前用户的权限现查——
+ * 走的是和上面搜客户同一套 prisma（限定、回收站软删都由它滤），看不到的、已删的这里查不出来就自动不显示；不放宽任何范围。
+ * 号码型名字在公海里照样打码；顺序按浏览器给的（最近在前）。
+ */
+export async function 最近客户(ids: string[]): Promise<搜到的一条[]> {
+  await requireUser();
+  if (!企业版() || !Array.isArray(ids)) return [];
+  const 取 = [...new Set(ids.filter((x): x is string => typeof x === "string" && x.length > 0 && x.length < 64))].slice(0, 20);
+  if (!取.length) return [];
+  const 行们 = await 分段查(取, (段) => prisma.customer.findMany({ where: { id: { in: 段 } }, select: { ...显名列, school: true } }));
+  const 公海 = await 在公海的客户们(行们.map((c) => c.id));
+  const 表 = new Map(行们.map((c) => [c.id, c]));
+  return 取.flatMap((id) => {
+    const c = 表.get(id);
+    return c ? [{ id, name: 公海名打码(客户显名(c), 公海.has(id)), 附注: c.school || null, 去: `/customers/${id}` }] : [];
+  }).slice(0, 5);
 }

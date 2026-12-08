@@ -32,7 +32,7 @@ vi.mock("@/lib/prisma", async () => {
 import { defaultClient as raw } from "@/lib/prisma";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 规则 } from "@/lib/enterprise/rules";
-import { 全局搜索, type 全局搜索结果 } from "@/app/(app)/global-search";
+import { 全局搜索, 最近客户, type 全局搜索结果 } from "@/app/(app)/global-search";
 
 const 销售A = "gs_a";
 const 销售B = "gs_b";
@@ -143,5 +143,26 @@ describe("全局搜索按角色限定范围（U-项目-04）", () => {
     expect(名字们(await 搜(老板, "Q", "ADMIN"))).toEqual({ 客户: [], 项目: [], 联系人: [] });
     process.env.CRM_ENTERPRISE = "";
     expect(名字们(await 搜(老板, "QA搜索", "ADMIN"))).toEqual({ 客户: [], 项目: [], 联系人: [] });
+  });
+});
+
+describe("⌘K 空态最近访问的客户（K2-6）：浏览器只给 id，名字按当前用户权限现查", () => {
+  const 近 = (id: string, ids: string[], role = "SALES") => {
+    登录.user = { ...登录.user, id, name: id, email: `${id}@x.com`, role };
+    return 以谁的身份(id, () => 最近客户(ids));
+  };
+  it("自己的出名字；别人的、已删的、不存在的自动不显示；顺序按给的；最多 5 位", async () => {
+    const 乙 = (await raw.customer.findFirstOrThrow({ where: { name: "QA搜索-乙公司" }, select: { id: true } })).id;
+    const 删 = (await raw.customer.findFirstOrThrow({ where: { name: "QA搜索-已删公司" }, select: { id: true } })).id;
+    const r = await 近(销售A, [乙, 删, "不存在的id", 甲]);
+    expect(r.map((x) => [x.name, x.去])).toEqual([["QA搜索-甲公司", `/customers/${甲}`]]);
+    const 老板看 = await 近(老板, [乙, 甲], "ADMIN");
+    expect(老板看.map((x) => x.name)).toEqual(["QA搜索-乙公司", "QA搜索-甲公司"]);
+    expect(await 近(销售A, [])).toEqual([]);
+    expect((await 近(老板, Array.from({ length: 30 }, () => 甲).concat([乙]), "ADMIN")).length).toBeLessThanOrEqual(5);
+  });
+  it("不是企业版给空", async () => {
+    delete process.env.CRM_ENTERPRISE;
+    expect(await 近(老板, [甲], "ADMIN")).toEqual([]);
   });
 });

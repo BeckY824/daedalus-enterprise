@@ -7341,7 +7341,10 @@ button.proj-miss-chip { cursor: pointer; }
 
 /* 客户列表「排序」按钮（E-332）：筛选行一行放不下就折两行（1024 宽差 1px 都会折），所以按钮窄于 1440 只留图标、搜索框让出一点宽；
    宽屏（≥1440）带「排序」两个字；手机宽（<768）另起一排，字照留 */
-.cust-sort-btn { flex: none; }
+/* K2-1：出了「重置」胶囊挤不下时让搜索框缩（搜索框有最小宽），「排序」两个字和按钮不缩 */
+.cust-sort-btn { flex: 0 0 auto; flex-shrink: 0; min-width: fit-content; }
+.list-bar:has(> .cust-sort-btn) > .ant-space > .ant-space-item:has(> .ant-input-affix-wrapper) { min-width: 0; flex-shrink: 1; }
+.list-bar:has(> .cust-sort-btn) > .ant-space > .ant-space-item > .ant-input-affix-wrapper { min-width: 96px; max-width: 100%; }
 .cust-sort-gap { display: inline-block; width: 14px; }
 @media (min-width: 768px) and (max-width: 1439px) {
   .cust-sort-btn .cust-sort-txt { display: none; }
