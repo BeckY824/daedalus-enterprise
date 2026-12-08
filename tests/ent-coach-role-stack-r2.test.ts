@@ -41,7 +41,6 @@ const 他下 = "st_sub"; // sales，叠 的实线下属
 
 const 作为 = <T,>(id: string, f: () => Promise<T>) => 以谁的身份(id, f);
 const 我 = (id: string) => ({ id, role: "SALES" });
-const 排 = (a: string[]) => [...a].sort();
 const 存设置 = async (key: string, v: unknown) => {
   await raw.setting.upsert({ where: { key }, update: { value: JSON.stringify(v) }, create: { key, value: JSON.stringify(v) } });
   invalidateSettingsCache();
