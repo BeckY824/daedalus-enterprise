@@ -388,6 +388,10 @@ describe("move-only-check：opus 第四轮 1、2、3 + 建议", () => {
   it("export * as ns from ./a 改成 ./b：报", () => {
     expect(比对(`export * as ns from "./a";`, [`export * as ns from "./b";`, ``], 名).length).toBeGreaterThan(0);
   });
+  it("内部 export * as x from 新文件：把值导出变成命名空间对象，报", () => {
+    const r = 比对(`export const x = 1; export function y(){}`, [`export * as x from "./n/x"; export { y } from "./n/x";`, `export const x = 1; export function y(){}`], 名);
+    expect(r.length).toBeGreaterThan(0);
+  });
   it("export * from 改引号不误报", () => {
     expect(比对(`export * from "./a";`, [`export * from './a';`, ``], 名)).toEqual([]);
   });
