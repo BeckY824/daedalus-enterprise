@@ -23,8 +23,8 @@ import type { 组织规则 } from "@/lib/project/org-rules";
 import type { Prisma } from "@/generated/prisma";
 import { 无负责人占位Id只读 } from "@/lib/no-owner-db";
 import { 换负责人原行of } from "@/lib/owner-log-db";
-import { 算三态, 差天, 待回收提醒次数 } from "./tri-state";
-import { 有效历史标记, 收三态客户, 三态开着, 读占位词, 读沟通附件们, 按行造词表, 判定词表键们, 待交接理由, type 三态客户 } from "./tri-state-db";
+import { 算三态, 差天, 待回收提醒次数, 计时起算日 } from "./tri-state";
+import { 有效历史标记, 收三态客户, 三态开着, 导入完成日们, 读占位词, 读沟通附件们, 按行造词表, 判定词表键们, 待交接理由, type 三态客户 } from "./tri-state-db";
 import { 继续持有身份, 暂缓回收不给, 能代选了, 代选起始, type 在计时 } from "./tri-state-hold";
 import { 无效沟通原因of, 二期无效原因, 有内容的沟通, 沟通生效时刻, 沟通生效时刻SQL, 生效时刻余量, type 判定词表, type 沟通附件, 暂缓回收, 让同事结束项目, 历史不算话, type 无效沟通原因 } from "./tri-state-quota";
 import { 能裁决三态, 能继续持有三态, 能代选三态, 是市场角色, 是销售角色, type 谁 } from "./permissions";
@@ -296,7 +296,10 @@ SELECT 'f' AS t, x.pid AS id, x.at AS a, x.cat AS b, x.content AS content, x.src
     }
   }
   const 今天 = beijingDay(现在);
-  const 起算日 = 规则.超时回收.起算日 || null;
+  // 起算日与回收（客户钟）同口径：max(系统起算日, 导入完成日 + 30)，按项目所属客户取（E-1019）
+  const 系统起算日 = 规则.超时回收.起算日 || null;
+  const 客户of = new Map((await prisma.project.findMany({ where: { id: { in: [...项目.keys()] } }, select: { id: true, customerId: true } })).map((x) => [x.id, x.customerId]));
+  const 导入 = await 导入完成日们(prisma, [...new Set(客户of.values())]);
   const 标冷 = 冷项目新节奏开() ? 新节奏档.标冷 : 规则.三态.冷项目.标冷;
   const 出: Record<string, number> = {};
   for (const [id, 时刻们] of 项目) {
@@ -304,6 +307,7 @@ SELECT 'f' AS t, x.pid AS id, x.at AS a, x.cat AS b, x.content AS content, x.src
     const 全 = 有效 === undefined ? 时刻们 : [...时刻们, 有效];
     if (!全.length) continue;
     const 日 = beijingDay(new Date(Math.max(...全)));
+    const 起算日 = 计时起算日({ 系统起算日, 导入完成日: 导入.get(客户of.get(id) ?? "") ?? null });
     const 天 = 差天(起算日 && 日 < 起算日 ? 起算日 : 日, 今天);
     if (天 >= 标冷) 出[id] = 天;
   }

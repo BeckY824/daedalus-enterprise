@@ -495,7 +495,7 @@ async function 最近沟通日们(db: 库, ids: readonly string[], 现在: Date,
 }
 
 /** 这些客户里导入建的那几位：建它们的那一批（完成了、没撤销）的完成日（上海日）；一位被几批碰过取最晚一批 */
-async function 导入完成日们(db: 库, ids: readonly string[]): Promise<Map<string, string>> {
+export async function 导入完成日们(db: 库, ids: readonly string[]): Promise<Map<string, string>> {
   const 行 = await db.entImportRow.findMany({
     where: { entity: "customer", kind: "create", targetId: { in: [...ids] }, batch: { revertedAt: null, finishedAt: { not: null } } },
     select: { targetId: true, batch: { select: { finishedAt: true } } },

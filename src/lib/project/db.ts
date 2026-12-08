@@ -75,6 +75,8 @@ import { 分到人补底价提醒 } from "@/lib/project/commission-db";
 import { 待分配占位, 待分配不能动 } from "@/lib/enterprise/await-assign";
 import { 规整指定回复, 时刻转北京墙钟, 回复键们 } from "./time-fields";
 import { 清历史隐藏标记 } from "@/lib/enterprise/history-hide";
+import { 冷项目新节奏开, 新节奏档 } from "@/lib/enterprise/cold-rhythm";
+import { 读冷项目 } from "@/lib/enterprise/tri-state-detail";
 
 type 谁 = { id: string; role: string };
 type 结果 = { ok: true } | { ok: false; error: string };
@@ -1140,7 +1142,9 @@ export async function 放回公海(me: 谁, projectId: string, 原因?: unknown,
     if (等着) return { ok: false as const, error: 等着 };
     // E-612：单人单日放回公海超 20 条，第 21 条起挂待直属上级审批（计数、挂起和下面的放回同一笔事务）。
     // 向导「公海捞取」不是退回、批准后照申请人再放（跳过限额）不走这里
-    if (企业版() && !选项?.分配放行 && !选项?.跳过限额) {
+    // E-990：冷项目新节奏开、该项目冷天数 ≥ 三选一档时放回不限量（等同跳过限额）；开关关原样
+    const 冷放回不限量 = 企业版() && 冷项目新节奏开() && ((await 看全部(() => 读冷项目([p.id], new Date())))[p.id] ?? -1) >= 新节奏档.三选一;
+    if (企业版() && !选项?.分配放行 && !选项?.跳过限额 && !冷放回不限量) {
       const 额 = await 占额度们(tx, me, org, "project", [p.id], { reason: 选.值 ? 选.值 : null, opts: 选项?.验证放行 ? { 验证放行: true } : null });
       if (!额.ok) return { ok: false as const, error: 额.error };
       if (额.已挂着.length) return { ok: false as const, error: 额度话.已在审批 };
