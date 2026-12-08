@@ -12,6 +12,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { LinkPending } from "@/components/NavProgress";
+import { InfoTip, SchemeChip } from "@/components/SchemeC";
 import type { 待回复客户数 } from "@/lib/enterprise/reply-notice";
 import { 时段smart, 带钟点smart, 剩余话 } from "./todo-time";
 
@@ -41,14 +42,18 @@ export default function ReplyDueTodo({ 数据 }: { 数据: 待回复客户数 | 
   const 主 = 剩 && !早.超时 ? `待首步跟进，${剩}` : 剩;
   const 后 = [早.name, 剩 && !早.超时 ? "" : 早.分配话 ?? (早.超时 ? "超时未跟进" : "")].filter(Boolean).join(" · ");
   const 起算 = 早.始 ? `${时} · ` : "";
+  // 方案 C 单行条；手机（≤480）灰字说明不摆、整句进 ⓘ（电脑上 ⓘ 也在，说明照旧摆在行里）
+  const 全文 = [剩 ? 主 : 时, 截止, 剩 ? 起算 + 后 : 后].filter(Boolean).join(" · ");
   return (
-    <div className="home-cth-todo" role="status" data-testid="home-reply-due">
+    <div className="home-cth-todo" role="status" data-testid="home-reply-due" data-pill="reply">
+      <SchemeChip kind="warn">跟进</SchemeChip>
       <span className="home-cth-todo-t">待回复客户 {数据.条数} 条{数据.超时 ? <span data-testid="home-reply-overdue" className="home-cth-todo-warn">（超时 {数据.超时} 条）</span> : null}</span>
       {剩 ? (
         <span className="home-cth-todo-s" suppressHydrationWarning title={`${主} · ${截止 ?? ""} · ${起算}${后}`}><span className="home-cth-todo-time" data-testid="home-reply-due-by" suppressHydrationWarning>{主}</span> · {后}</span>
       ) : (
         <span className="home-cth-todo-s" title={`${时} · ${截止 ? `${截止} · ` : ""}${后}`}><span className="home-cth-todo-time">{时}</span> · {截止 ? <><span data-testid="home-reply-due-by">{截止}</span> · </> : null}{后}</span>
       )}
+      <span className="home-reply-info"><InfoTip text={全文} /></span>
       <Link className="link-strong home-cth-todo-a" href={早.项目去 ?? `/projects/${encodeURIComponent(早.projectId)}`}>去联系 ›<LinkPending /></Link>
     </div>
   );
