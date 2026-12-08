@@ -176,7 +176,7 @@ export default async function CustomerDetailPage({
   const 占位P = 项目行P ? 项目行P.then((ps) => 占着待分配的项目在内(me.id, ps)) : Promise.resolve(false);
   // 客户详情合并（11-12 第 2 批）：企业版项目模式下右边是项目区，?project=<id> 选页签；按项目详情页同一个取数读当前项目
   // 右栏不摆「项目进程变更」卡（11-24 挪进「历史变更」弹窗）：当前项目不取那 200 条节点记录
-  const 项目区P = 项目们P ? 项目们P.then((ps) => 读项目区(me, customer.id, ps, sp.project ?? null, { 不取留痕: true })) : Promise.resolve(null);
+  const 项目区P = 项目们P ? 项目们P.then((ps) => 读项目区(me, customer.id, ps, sp.project ?? null, { 不取留痕: true, 客户负责人: 企 && !customer.pool && customer.salesOwnerId === me.id })) : Promise.resolve(null);
   const aiP = llmEnabled();
   // 待办计划那 20 条：下面「只项目几样」和「归属人们」共用同一次查询（归属人取这 20 条的 ownerId，不另查一遍）
   const 待办计划P = 只项目 ? prisma.followPlan.findMany({ where: { customerId: customer.id, done: false }, orderBy: [{ plannedAt: "asc" }, { id: "asc" }], take: 20 }) : null;

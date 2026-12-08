@@ -60,7 +60,7 @@ import { 落到渠道 } from "@/lib/enterprise/channel-main";
 import { 是主渠道入口, 渠道启用 } from "@/lib/enterprise/channel-main-core";
 import { 能转让客户, 是系统管理员, 转自己客户要申请 } from "@/lib/enterprise/permissions";
 import { 改客户挡, 公海先领话, 同事名下事项挡 } from "@/lib/enterprise/follow-perm";
-import { 有同事在推的客户, 同事在推不能删话 } from "@/lib/enterprise/colleague-projects";
+import { 有同事在推的客户, 同事在推不能删话, 同事在推项目说法 } from "@/lib/enterprise/colleague-projects";
 import { 权限组织, 读组织 } from "@/lib/enterprise/org";
 import { 补潜客培育, 要补潜客培育 } from "@/lib/project/nurture";
 import { 只用项目挡老入口 } from "@/lib/enterprise/project-only";
@@ -1103,7 +1103,11 @@ async function 删除依赖错误(db: Prisma.TransactionClient, ids: string[], �
   // 企业版 P-删-05（11-05）：名下有同事负责、还没结束的项目先挡；结束了的跟着客户进回收站
   if (软删开着() && !管) {
     const 有 = await 有同事在推的客户(db, visible);
-    if (有.size) return 同事在推不能删话(visible.filter((c) => 有.has(c.id)).map((c) => c.name), 客户叫法);
+    if (有.size) {
+      // E-1016：被拦的同事项目写项目名和负责人（Even 12-08 选 A；原来只写「有同事负责…的项目」）
+      const 被拦 = visible.filter((c) => 有.has(c.id));
+      return 同事在推不能删话(被拦.map((c) => c.name), 客户叫法, await 同事在推项目说法(db, 被拦, 被拦.length > 1));
+    }
   }
   // 项目模式（2026-10-23）：级联会把项目连同节点变更一起删掉，挂着项目的客户先拦；没开过项目模式的工作区这里查出来永远是空。
   // 企业版删客户是进回收站（P9）：项目跟着客户一起进、一起回来，不拦

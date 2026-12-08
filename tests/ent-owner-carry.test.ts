@@ -792,7 +792,7 @@ describe("客户页新建项目之前列出会一起转走的项目（P-转-07�
   const 建 = (me: 人, customerId: string, 分配方式: number, ownerId: string | null, 业务线 = "内贸") => 以(me, () => 给客户建项目({ customerId, 项目: { name: "页新建", amount: 0, currency: "CNY", ownerId, 分配方式, 业务线 }, 跟进: { type: "PHONE", content: "聊了需求", occurredAt: "2026-10-20 10:00", 节点: "潜客培育" } } as Parameters<typeof 给客户建项目>[0]));
   const 看 = (me: 人, customerId: string, 分配方式: number | null, ownerId: string | null, 业务线 = "内贸") => 以(me, () => 建项目带走的项目(customerId, { 分配方式, ownerId, 业务线 }));
 
-  it("指定分配给销售：列出市场自己的，同事在推的只给个数；真建完都到接手人名下（Even 口径）", async () => {
+  it("指定分配给销售：列出市场自己的，同事在推的写项目名和负责人（E-1016）；真建完都到接手人名下（Even 口径）", async () => {
     await 开项目模式();
     const c = await 客户(市场.id);
     const 自己的 = await 项目(c, 市场.id);
@@ -800,7 +800,8 @@ describe("客户页新建项目之前列出会一起转走的项目（P-转-07�
     const r = await 看(市场, c, 0, 甲.id);
     expect(r.项目数).toBe(2);
     expect(r.项目.map((x) => x.负责人)).toEqual([undefined]);
-    expect(r.同事).toEqual({ 项目数: 1 });
+    // E-1016：同事在推的写项目名和负责人
+    expect(r.同事).toEqual({ 项目数: 1, 名单: [{ 项目: (await 项目of(同事的)).name, 负责人: 乙.name }] });
     expect(await 建(市场, c, 0, 甲.id)).toMatchObject({ ok: true, 转走: true });
     expect((await 项目of(自己的)).ownerId).toBe(甲.id);
     expect((await 项目of(同事的)).ownerId).toBe(甲.id);
@@ -858,7 +859,7 @@ describe("客户页新建项目之前列出会一起转走的项目（P-转-07�
 });
 
 describe("分配前列出会一起转走的项目（P-转-07，只在 X-18 且客户名下有同事项目时）", () => {
-  it("市场手里的客户、名下有同事的项目：列出来（除了选中的这条），同事的只给个数；真分完都到接手人名下（Even 口径）", async () => {
+  it("市场手里的客户、名下有同事的项目：列出来（除了选中的这条），同事的写项目名和负责人（E-1016）；真分完都到接手人名下（Even 口径）", async () => {
     const c = await 客户(市场.id);
     const 选中 = await 项目(c, 市场.id);
     const 自己的 = await 项目(c, 市场.id);
@@ -866,7 +867,7 @@ describe("分配前列出会一起转走的项目（P-转-07，只在 X-18 且�
     const r = await 以(市场, () => 分配带走的项目([选中], 甲.id));
     expect(r.项目数).toBe(2);
     expect(r.项目.map((x) => x.负责人)).toEqual([undefined]);
-    expect(r.同事).toEqual({ 项目数: 1 });
+    expect(r.同事).toEqual({ 项目数: 1, 名单: [{ 项目: (await 项目of(同事的)).name, 负责人: 乙.name }] });
     expect(r.项目.map((x) => x.name)).not.toContain((await 项目of(选中)).name);
     expect((await 分配线索({ projectId: 选中, toUserId: 甲.id, kind: "营销", 原负责人: 市场.id })).ok).toBe(true);
     for (const p of [选中, 自己的, 同事的]) expect((await 项目of(p)).ownerId).toBe(甲.id);
@@ -916,8 +917,7 @@ describe("分配前列出会一起转走的项目（P-转-07，只在 X-18 且�
     const 没同事 = await 客户(市场.id);
     const L3 = await 项目(没同事, 市场.id);
     const r = await 以(市场, () => 分配带走的项目([L1, L2, L3]));
-    expect(r).toEqual({ 项目数: 1, 项目: [], 同事: { 项目数: 1 } });
-    expect(JSON.stringify(r)).not.toContain((await 项目of(同事的)).name);
+    expect(r).toEqual({ 项目数: 1, 项目: [], 同事: { 项目数: 1, 名单: [{ 项目: (await 项目of(同事的)).name, 负责人: 乙.name }] } });
 
     const 暂不 = await 客户(市场.id);
     const L4 = await 项目(暂不, 市场.id, { bizLine: "暂不分配" });
@@ -1817,7 +1817,7 @@ describe("转客户：名下全部项目（含同事在推的）随客户给接�
     });
   });
 
-  describe("转前预览：同事在推的算转走、只给个数（X-49 待定）", () => {
+  describe("转前预览：同事在推的算转走、写项目名和负责人（E-1016）", () => {
     it("自己的、公海里的列名字，同事的只进「同事」个数；转完的数和预览一致", async () => {
       const c = await 客户(市场.id);
       await 项目(c, 市场.id, { name: "自己的" });
@@ -1826,15 +1826,23 @@ describe("转客户：名下全部项目（含同事在推的）随客户给接�
       const 预 = await 以(市场, () => 转走项目预览of([c], 甲.id));
       expect(预.项目数).toBe(3);
       expect(预.项目.map((x) => [x.name, x.负责人])).toEqual([["自己的", undefined], ["公海里的", "线索公海"]]);
-      expect(预.同事).toEqual({ 项目数: 1 });
-      expect(JSON.stringify(预)).not.toContain("同事的");
+      expect(预.同事).toEqual({ 项目数: 1, 名单: [{ 项目: "同事的", 负责人: 乙.name }] });
       const r = await 以(市场, () => assignSalesOwner([c], 甲.id, null, undefined, { 说明: "测试原因" }));
       expect(r).toMatchObject({ ok: true, 带走: { 项目: 3 } });
     });
 
-    it("只有同事的：只说个数，不列名字", () => {
+    it("只有同事的、没有名单（取不到）：只说个数，不列名字", () => {
       const 说 = 转走项目说法({ 项目数: 1, 项目: [], 同事: { 项目数: 1 } });
-      expect(说).toEqual({ 标题: "会一起转走的 1 个项目", 行: [], 还有: "", 同事: "有 1 个同事在推的项目，负责人会一起改成新负责人" });
+      expect(说).toEqual({ 标题: "会一起转走的 1 个项目", 行: [], 还有: "", 同事: "有 1 个同事在推的项目，负责人会一起改成新负责人", 同事行: [], 同事还有: "" });
+    });
+
+    it("只有同事的、有名单：一句话 + 逐行「项目名（负责人）」；项目名缺失写（没写名字），负责人缺失写 —；名单少于总数写「等共 N 个」", () => {
+      const 说 = 转走项目说法({ 项目数: 12, 项目: [], 同事: { 项目数: 12, 名单: [{ 项目: "甲项目", 负责人: "张三" }, { 项目: "  ", 负责人: "" }] } });
+      expect(说).toMatchObject({
+        同事: "有 12 个同事在推的项目，负责人会一起改成新负责人：",
+        同事行: ["「甲项目」（张三）", "「（没写名字）」（—）"],
+        同事还有: "等共 12 个",
+      });
     });
 
     it("分配弹窗：有同事项目才弹，列转走的、同事的给个数，选中的那条不算", async () => {
@@ -1844,7 +1852,7 @@ describe("转客户：名下全部项目（含同事在推的）随客户给接�
       await 项目(c, 乙.id, { name: "同事的" });
       const 预 = await 以(市场, () => 分配带走的项目([选中], 甲.id));
       expect(预).toMatchObject({ 项目数: 2, 项目: [{ name: "另一个" }] });
-      expect(预.同事).toEqual({ 项目数: 1 });
+      expect(预.同事).toEqual({ 项目数: 1, 名单: [{ 项目: "同事的", 负责人: 乙.name }] });
     });
   });
 

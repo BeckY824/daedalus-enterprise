@@ -46,6 +46,7 @@ import { 项目回避人, 还原清掉的组员 } from "@/lib/project/pool-owner
 import { 换负责人待办 } from "@/lib/project/carry-tasks";
 import { 占额度们, 通知待审批, 作废已放回, 今日已用, 找审批人, 记管理员放回, 驳回后重新计时, 能批, 抢定, 通知申请人结果, 每日上限, 客户不在名下说明, 审批页, type 拆分结果 } from "@/lib/enterprise/release-cap";
 import { 查完再写 } from "@/lib/check-then-write";
+import { 分段查 } from "@/lib/sql-chunk";
 import { 有同事在推的客户, 同事在推不能放公海话, 同事在推项目说法, 订单项目说法 } from "@/lib/enterprise/colleague-projects";
 import { 交接中的客户 } from "@/lib/enterprise/handover-db";
 import { 客户验证中不能放公海 } from "@/lib/project/lead-verify-guard";
@@ -100,13 +101,13 @@ export type 公海结果 =
       无效说明?: string;
       /** 放进公海：名下有没结束的订单阶段项目、没放的几位（企业版，B1-4） */
       有订单?: number;
-      /** 拦住那几位的订单项目：自己负责的写名字，同事的只给个数（P-看-12 例外） */
+      /** 拦住那几位的订单项目：自己负责的写名字，同事的写项目名和负责人（E-1016，原来只给个数） */
       订单项目?: string;
       /** 放进公海：正在转让交接中、没放的几位（企业版，C3-2） */
       交接中?: number;
       /** 放进公海：名下有同事负责、还没结束的项目，没放的几位（企业版 P-公海-06，11-05） */
       同事在推?: number;
-      /** 拦住那几位的同事项目个数：「客户A」有 2 个同事在推的项目…（P-看-12 例外，只写个数，Even C4） */
+      /** 拦住那几位的同事项目：「客户A」有同事在推的项目：「甲」（张三）…（E-1016 起写项目名和负责人，原来 Even C4 只写个数） */
       同事项目?: string;
       /** 放进公海：联系方式空着或有号码不对、没放的几位（企业版，M-公海-15） */
       联系方式不全?: number;
@@ -224,7 +225,8 @@ async function 放进公海核心(me: Awaited<ReturnType<typeof requireUser>>, i
       }))
     : [];
   const 有订单 = new Set(订单们.map((p) => p.customerId));
-  const 订单项目 = 订单项目说法(订单们, me.id);
+  const 订单人名 = new Map((订单们.length ? await 分段查([...new Set(订单们.map((p) => p.ownerId).filter(Boolean))], (段) => 看全部(() => prisma.user.findMany({ where: { id: { in: 段 } }, select: { id: true, name: true } }))) : []).map((u) => [u.id, u.name] as const));
+  const 订单项目 = 订单项目说法(订单们, me.id, 订单人名);
   // 正在转让交接中的不能放（11-03 完成度 C3-2）：放了接手人确认后客户归他、公海那行还在，他看不到也领不到。别人发起的交接也算
   const 交接中 = 企业版() && 有权限.length ? await 看全部(() => 交接中的客户(有权限.map((c) => c.id))) : new Set<string>();
   // P-公海-06 / M-公海-02 例外二：名下有同事负责、还没结束的项目的不能放（同事的项目不跟着进公海，客户进了他就跟不了）
@@ -234,7 +236,7 @@ async function 放进公海核心(me: Awaited<ReturnType<typeof requireUser>>, i
   // X-77「推进和放公海都拦」（审核 11-18 P0）：名下有线索在验证中的不能放，放了验证状态被清、市场复核这一步就没了
   const 验证中 = 企业版() && 有权限.length ? await 客户验证中不能放公海(prisma, 有权限.map((c) => c.id)) : new Map<string, string>();
   const 能放 = 有权限.filter((c) => !有订单.has(c.id) && !交接中.has(c.id) && !同事在推.has(c.id) && !号码错.has(c.id) && !验证中.has(c.id));
-  // 同事的项目平时看不到，被拦时只说个数（P-看-12 例外、Even C4），按选的先后列
+  // 同事的项目平时看不到，被拦时写项目名和负责人（E-1016，Even 12-08 选 A；原来 P-看-12 例外只说个数），按选的先后列
   const 被同事拦 = 有权限.filter((c) => 同事在推.has(c.id)).sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id));
   // 别的照放时提示条只说「N 位…没放」，那就带上客户名
   // 客户名称选填（11-19）：说法里叫显名（简称 → 全称 → 客户编号），不出「」
