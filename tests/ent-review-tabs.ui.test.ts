@@ -85,6 +85,10 @@ const 分布 = { 总数: 9, 按主体: [{ 主体: "客户", 数: 5 }, { 主体: 
 it("卡点（R-A）：筛选条 / 概况卡 / 三栏各一块；点原因行写 br=、回第一页、ownerId 照带；范围三档", async () => {
   const { page, errors } = await 打开({ 页: "block" }, 1280, "/overview?tab=block&ownerId=u1&p=2");
   expect(await page.locator(".rbk-col").evaluateAll((els) => els.map((e) => e.getAttribute("aria-label")))).toEqual(["待接受的卡点", "处理中的卡点", "已解决的卡点"]);
+  // 预览包 C · P3-2：三栏等宽（没卡点的栏不再缩成 200，有卡点的栏不再占到一半多）
+  const 栏宽 = await page.locator(".rbk-col").evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().width)));
+  expect(栏宽.length).toBe(3);
+  expect(Math.max(...栏宽) - Math.min(...栏宽), `栏宽 ${栏宽}`).toBeLessThanOrEqual(1);
   // 栏头写「待接受（2）」，不再用状态胶囊
   expect((await page.locator(".rbk-col .rbk-card-t").allInnerTexts()).map((t) => t.replace(/\s+/g, ""))).toEqual(["待接受（2）", "处理中（1）", "已解决（1）"]);
   const 概况 = page.locator('section[aria-label="卡点概况"]');

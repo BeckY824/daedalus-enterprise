@@ -9,6 +9,7 @@ import { MoreOutlined } from "@ant-design/icons";
 import InlineConfirm from "@/components/InlineConfirm";
 import SaveButton from "@/components/SaveButton";
 import { dayjs, fmtDateTime, smartTime } from "@/lib/utils";
+import { beijingDay } from "@/lib/business-clock";
 import type { 卡点卡 } from "@/lib/project/blocker";
 import { 卡点类型们, 影响等级们, 动作叫法, 描述上限, 原因最多, 缺原因话, 清原因们, type 卡点默认 } from "@/lib/project/blocker-rules";
 import { 发布卡点Action, 认领卡点Action, 完成卡点Action, 删卡点Action } from "./blocker-actions";
@@ -58,13 +59,17 @@ function 流转文字(l: 卡点卡["流转"][number]): string {
 }
 
 /**
- * 卡点用了多久（10-27 会议：不设解决时限，只记从出现到解决的实际耗时）：没解决的「已开 N 天」，解决了的「用了 N 天解决」。
- * 不满一天算 1 天；dueAt / dueDays 照旧在库里，界面不显示
+ * 卡点用了多久（10-27 会议：不设解决时限，只记从出现到解决的实际耗时）：没解决的按北京日历日数「已开 N 天」（今天建的写「今天新建」），解决了的「用了 N 天解决」。
+ * 解决的不满一天算 1 天；dueAt / dueDays 照旧在库里，界面不显示
  */
 export function 耗时文字(b: Pick<卡点卡, "status" | "createdAt" | "resolvedAt">, now: Date = new Date()): string {
-  const 止 = b.status === "已解决" && b.resolvedAt ? dayjs(b.resolvedAt) : dayjs(now);
-  const 天 = Math.max(1, Math.ceil(止.diff(dayjs(b.createdAt), "hour", true) / 24));
-  return b.status === "已解决" && b.resolvedAt ? `用了 ${天} 天解决（${fmtDateTime(b.resolvedAt)}）` : `已开 ${天} 天`;
+  if (b.status === "已解决" && b.resolvedAt) {
+    const 天 = Math.max(1, Math.ceil(dayjs(b.resolvedAt).diff(dayjs(b.createdAt), "hour", true) / 24));
+    return `用了 ${天} 天解决（${fmtDateTime(b.resolvedAt)}）`;
+  }
+  // 没解决的按北京日历日数：今天建的写「今天新建」，不写「已开 1 天」（评估包 C · P3-2）
+  const 日差 = dayjs(beijingDay(now)).diff(dayjs(beijingDay(new Date(b.createdAt))), "day");
+  return 日差 <= 0 ? "今天新建" : `已开 ${日差} 天`;
 }
 
 /** 阻碍原因的多选（11-19 起选了卡点类型就必填）：下拉是设置里启用的原因，也能现打一个新的（发出去后进「待审核」，总管理员在设置里审）；空白、纯空格不算 */
@@ -215,7 +220,7 @@ export function 会签进度(b: Pick<卡点卡, "进度" | "认领">): string {
  *   ② 属性行：类型 · 影响 · 原因，灰字一行；只有「重要卡点」红小标、待审核原因橙小标；老卡点「原阻碍主体：X」照留
  *   ③ 正文：老卡点标题和描述一样时只写一次
  *   ④ 进度段：会签行（分栏里的待接受不写）、每人备注、资源申请、解决方案 / 结果
- *   ⑤ 底行：编号 · 发布人 · 来源沟通已删除｜认领、我已完成（描边小钮）、流转记录（N）、⋯（能删的人才有：删除 → 原地确认）
+ *   ⑤ 底行：发布人 · 来源沟通已删除 · 编号（编号弱化成小号等宽灰字，不隐藏——沟通里要引用）｜认领、我已完成（描边小钮）、流转记录（N）、⋯（能删的人才有：删除 → 原地确认）
  */
 export function BlockerList({ 们, 带项目 = false, 空 = "还没有卡点", 在分栏 = false }: 列表参数) {
   const { 忙, 跑 } = useRun();
@@ -293,7 +298,7 @@ export function BlockerList({ 们, 带项目 = false, 空 = "还没有卡点", �
               )}
               <div className="bk-foot">
                 <span className="bk-id">
-                  {b.code} · {b.发布人} 发布{b.followUpId ? "" : " · 来源沟通已删除"}
+                  {b.发布人} 发布{b.followUpId ? "" : " · 来源沟通已删除"} · <span className="bk-code" data-testid="bk-code">{b.code}</span>
                 </span>
                 <span className="bk-acts">
                   {b.能.认领 && !刚认领.has(b.id) && <Button size="small" disabled={忙} onClick={() => void 认领(b)}>认领</Button>}

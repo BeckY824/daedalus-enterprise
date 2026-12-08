@@ -57,11 +57,13 @@ async function open(what: "list" | "list新" | "publish" | "publish2" | "setting
   return { page, errors };
 }
 
-it("耗时：没解决按现在算「已开 N 天」，解决了按解决时间算；不满一天算 1 天", () => {
-  const now = new Date("2026-10-27T12:00:00+08:00");
-  expect(耗时文字({ status: "处理中", createdAt: "2026-10-24T12:00:00+08:00", resolvedAt: null }, now)).toBe("已开 3 天");
-  expect(耗时文字({ status: "待接受", createdAt: "2026-10-27T11:00:00+08:00", resolvedAt: null }, now)).toBe("已开 1 天");
-  expect(耗时文字({ status: "已解决", createdAt: "2026-10-20T12:00:00+08:00", resolvedAt: "2026-10-22T13:00:00+08:00" }, now)).toMatch(/^用了 3 天解决（/);
+it("耗时：没解决按北京日历日数「已开 N 天」、今天建的写「今天新建」，解决了按解决时间算、不满一天算 1 天", () => {
+  const now = new Date("2099-10-27T12:00:00+08:00");
+  expect(耗时文字({ status: "处理中", createdAt: "2099-10-24T12:00:00+08:00", resolvedAt: null }, now)).toBe("已开 3 天");
+  expect(耗时文字({ status: "待接受", createdAt: "2099-10-27T11:00:00+08:00", resolvedAt: null }, now)).toBe("今天新建");
+  // 按北京日历日数：昨天 23:30 建的、现在北京凌晨 00:30，只隔 1 小时也是「已开 1 天」
+  expect(耗时文字({ status: "待接受", createdAt: "2099-10-26T23:30:00+08:00", resolvedAt: null }, new Date("2099-10-27T00:30:00+08:00"))).toBe("已开 1 天");
+  expect(耗时文字({ status: "已解决", createdAt: "2099-10-20T12:00:00+08:00", resolvedAt: "2099-10-22T13:00:00+08:00" }, now)).toMatch(/^用了 3 天解决（/);
 });
 
 it("卡点列表：显示开了几天 / 用了几天解决，没有时限、没有「已超时」、不标红", async () => {
