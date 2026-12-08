@@ -9,6 +9,8 @@ import { 读演示名单 } from "@/lib/enterprise/demo-switch";
 import DemoLogin from "./DemoLogin";
 import { 飞书登录凭据, type 飞书登录失败 } from "@/lib/enterprise/feishu-login";
 import { 企业版 } from "@/lib/enterprise/switch";
+import { 读授权 } from "@/lib/license";
+import { 整理授权信息 } from "@/lib/license-view";
 import { 站内路径, 飞书登录地址 } from "@/lib/safe-next";
 
 /** 飞书登录没成时，回调带回来的原因（/login?reason=feishu-<原因>）怎么跟人说 */
@@ -53,8 +55,11 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
   */
   if (有飞书 && 去处 && !reason && admin !== "1" && 在飞书里((await headers()).get("user-agent") ?? "")) redirect(飞书登录地址(去处));
   const 飞书没成 = typeof reason === "string" && reason.startsWith("feishu-") ? 飞书原因[reason.slice(7) as 飞书登录失败] : undefined;
+  /* 商业版页脚：只原样显示授权文件里的有效期，不比较、不变色、不拦登录（2.2 口径） */
+  const 页脚 = `商业版 · 有效期至 ${整理授权信息(读授权(), 0).有效期至}`;
   return (
     <LoginForm
+      页脚={页脚}
       /* 企业版配了飞书应用才有「用飞书登录」（lib/enterprise/feishu-login.ts） */
       飞书登录={有飞书}
       初始错误={飞书没成}
