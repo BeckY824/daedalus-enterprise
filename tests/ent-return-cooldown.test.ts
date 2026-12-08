@@ -204,6 +204,6 @@ describe("平均分配带冷却（审后必改 B）", () => {
     const 账 = new Map([["c1", [new Date(现.getTime() + 导入对时毫秒)]], ["c2", [new Date(现.getTime() + 导入对时毫秒 + 1)]]]);
     const 出 = 补认导入入池([行("c1"), 行("c2"), 行("c3"), 行("c1", { reason: "回收原因：线索质量不达标" }), 行("c1", { kind: "overdue-assign" }), 行("c1", { reason: "" })], 账);
     expect(出.map((r) => r.reason)).toEqual([导入入池理由, null, null, "回收原因：线索质量不达标", null, 导入入池理由]);
-    expect(客户留痕转事件(出)).toHaveLength(3);
+    expect(客户留痕转事件(出)).toHaveLength(4); // 补认掉的 2 条排除，其余含超时转走各算一条
   });
 });
