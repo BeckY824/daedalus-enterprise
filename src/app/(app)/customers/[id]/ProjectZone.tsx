@@ -233,17 +233,26 @@ export function ProjectSwitch({ 数据, 当前id }: { 数据: 项目区数据; �
     const 档们: 折档[] = 条 === null ? [不折] : [不折, { 折: false, 藏字: true }, { 折: true, 藏字: false }, { 折: true, 藏字: true }];
     let 用 = 试(0), 定 = 档们[档们.length - 1];
     for (const 档 of 档们) {
-      const 底 = 档.折 ? 折宽 : (平宽 ?? 折宽 - 不折余量) + 不折余量;
+      const 底 = 档.折 ? 折宽 : 平宽 ?? 折宽;
       const 这 = 试(底 - (档.藏字 ? 0 : 字宽));
       用 = 这; 定 = 档;
       if (这.中) break;
     }
+    // 不借余量就要折两行时，才借 不折余量 回头试不折的档：字体多出的几像素不值得折成两行（84 高）。
+    // 平时（不折就放得下，或本来就只有不折一档）不借，免得多放一颗胶囊再把合同号挤截
+    let 借 = false;
+    if (定.折 && 平宽 !== null) {
+      for (const 档 of 档们.filter((x) => !x.折)) {
+        const 这 = 试(平宽 + 不折余量 - (档.藏字 ? 0 : 字宽));
+        if (这.中) { 用 = 这; 定 = 档; 借 = true; break; }
+      }
+    }
     const ids = 用.ids;
     const 多宽 = 用.短 ? 短宽 : 更多宽;
-    // 不折档多给了 不折余量：真放不下的那几像素由可见这几颗的名字平摊着多省略一点（最少 40），不顶出卡头
-    const 真可用 = !定.折 && 平宽 !== null ? 用.可用 - 不折余量 : 用.可用;
+    // 借了余量：真放不下的那几像素由可见这几颗的名字平摊着多省略一点（最少 40），不顶出卡头
+    const 真可用 = 借 ? 用.可用 - 不折余量 : 用.可用;
     const 超 = ids.reduce((s, i) => s + 最窄们[i] + 胶囊间隔, 0) + (ids.length < 胶囊们.length ? 多宽 : 0) - 真可用;
-    if (超 > 0 && ids.length > 1) for (const i of ids) 最窄们[i] = Math.max(40, 最窄们[i] - Math.ceil(超 / ids.length));
+    if (借 && 超 > 0 && ids.length > 1) for (const i of ids) 最窄们[i] = Math.max(40, 最窄们[i] - Math.ceil(超 / ids.length));
     if (ids.length === 1 && 胶囊们.length > 1 && 最窄们[ids[0]] + 胶囊间隔 + 多宽 > 真可用) 最窄们[ids[0]] = Math.max(40, Math.floor(真可用 - 胶囊间隔 - 多宽));
     set最窄((o) => (o.length === 最窄们.length && o.every((x, i) => x === 最窄们[i]) ? o : 最窄们));
     set可见((o) => (o && o.length === ids.length && o.every((x, i) => x === ids[i]) ? o : ids));
