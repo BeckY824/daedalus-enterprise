@@ -22,8 +22,8 @@ import type { 组织规则 } from "@/lib/project/org-rules";
 import type { Prisma } from "@/generated/prisma";
 import { 无负责人占位Id只读 } from "@/lib/no-owner-db";
 import { 换负责人原行of } from "@/lib/owner-log-db";
-import { 算三态, 差天, 待回收提醒次数 } from "./tri-state";
-import { 有效历史标记, 收三态客户, 三态开着, 读占位词, 读沟通附件们, 按行造词表, 判定词表键们, 待交接理由, type 三态客户 } from "./tri-state-db";
+import { 算三态, 差天, 待回收提醒次数, 计时起算日 } from "./tri-state";
+import { 起算偏移们, 导入完成日们, 有效历史标记, 收三态客户, 三态开着, 读占位词, 读沟通附件们, 按行造词表, 判定词表键们, 待交接理由, type 三态客户 } from "./tri-state-db";
 import { 继续持有身份, 暂缓回收不给, 能代选了, 代选起始, type 在计时 } from "./tri-state-hold";
 import { 无效沟通原因of, 二期无效原因, 有内容的沟通, 沟通生效时刻, 沟通生效时刻SQL, 生效时刻余量, type 判定词表, type 沟通附件, 暂缓回收, 让同事结束项目, 历史不算话, type 无效沟通原因 } from "./tri-state-quota";
 import { 能裁决三态, 能继续持有三态, 能代选三态, 是市场角色, 是销售角色, type 谁 } from "./permissions";
@@ -297,13 +297,16 @@ SELECT 'f' AS t, x.pid AS id, x.at AS a, x.cat AS b, x.content AS content, x.src
   const 今天 = beijingDay(现在);
   const 起算日 = 规则.超时回收.起算日 || null;
   const 标冷 = 规则.三态.冷项目.标冷;
+  // E-1021：起算往后挪了的客户，名下项目的钟起点跟客户钟同一天后移（没记录的客户不进这张表，走原来的 起算日）
+  const 起算地 = await 项目起算地们(projectIds, 起算日);
   const 出: Record<string, number> = {};
   for (const [id, 时刻们] of 项目) {
     const 有效 = 有效沟通.get(id);
     const 全 = 有效 === undefined ? 时刻们 : [...时刻们, 有效];
     if (!全.length) continue;
     const 日 = beijingDay(new Date(Math.max(...全)));
-    const 天 = 差天(起算日 && 日 < 起算日 ? 起算日 : 日, 今天);
+    const 地 = 起算地.get(id) ?? 起算日;
+    const 天 = 差天(地 && 日 < 地 ? 地 : 日, 今天);
     if (天 >= 标冷) 出[id] = 天;
   }
   return 出;
@@ -385,4 +388,21 @@ export async function 短沟通提示(followUpId: string | null | undefined): Pr
   } catch {
     return null;
   }
+}
+
+/** E-1021：项目 id → 客户起算日（= 客户钟的起算日，含挪的天数）；只给小表里有记录的客户的项目，没记录的不在表里 */
+async function 项目起算地们(projectIds: readonly string[], 系统起算日: string | null): Promise<Map<string, string>> {
+  const 出 = new Map<string, string>();
+  const 项目们 = await prisma.project.findMany({ where: { id: { in: [...projectIds] } }, select: { id: true, customerId: true } });
+  const 客户ids = [...new Set(项目们.map((p) => p.customerId))];
+  const 偏移 = await 起算偏移们(prisma, 客户ids);
+  if (!偏移.size) return 出;
+  const 导入 = await 导入完成日们(prisma, [...偏移.keys()]);
+  for (const p of 项目们) {
+    const 挪 = 偏移.get(p.customerId);
+    if (!挪) continue;
+    const 日 = 计时起算日({ 系统起算日: 系统起算日 ?? undefined, 导入完成日: 导入.get(p.customerId) ?? null, 起算偏移天: 挪 });
+    if (日) 出.set(p.id, 日);
+  }
+  return 出;
 }
