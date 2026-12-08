@@ -33,15 +33,15 @@ export default function NurtureHidePanel() {
   if (出不来 || !清单) return null;
   const 空 = 清单.个数 === 0;
   return (
-    <div className="org-rule org-rule-gap" data-testid="nurture-hide-panel" style={{ display: "block" }}>
+    <div className="org-rule org-rule-gap nurture-hide-panel" data-testid="nurture-hide-panel">
       <span className="org-rule-name">隐藏潜客培育：挪动清单</span>
       <p className="muted org-rule-say" data-testid="nurture-hide-summary">
         {空 ? "没有停在潜客培育的在推项目，不用挪。" : `将挪动 ${清单.个数} 个项目到线索验证、转为普通跟进计划 ${清单.转普通计划数} 条。确认前什么都不会动；挪走的不会回挪。`}
       </p>
       {!空 && (
-        <ul className="muted" style={{ margin: "4px 0 8px", paddingLeft: 18 }}>
+        <ul className="muted nurture-hide-list">
           {清单.项目们.slice(0, 最多列).map((p) => (
-            <li key={p.项目号} style={{ whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }} title={`${p.项目号} · ${姓名们[p.负责人] ?? p.负责人}`}>
+            <li key={p.项目号} className="nurture-hide-item" title={`${p.项目号} · ${姓名们[p.负责人] ?? p.负责人}`}>
               {p.项目号} · {姓名们[p.负责人] ?? (p.负责人 || "—")}
             </li>
           ))}
@@ -62,7 +62,7 @@ export default function NurtureHidePanel() {
       >
         <Button size="small" disabled={空} data-testid="nurture-hide-confirm">确认挪动</Button>
       </InlineConfirm>
-      {话 && <p className="muted" data-testid="nurture-hide-msg" style={{ marginTop: 6 }}>{话}</p>}
+      {话 && <p className="muted nurture-hide-msg" data-testid="nurture-hide-msg">{话}</p>}
     </div>
   );
 }

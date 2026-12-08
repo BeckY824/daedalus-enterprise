@@ -12,7 +12,7 @@ import type { Prisma } from "@/generated/prisma";
 import { 仅记录用来源 } from "./system-created";
 import { 批量改项目节点 } from "./node-write";
 import type { 撤用库 } from "./nurture-plan";
-import { 分段查 } from "@/lib/sql-chunk";
+import { 分段查, 分段写 } from "@/lib/sql-chunk";
 import { createHash } from "node:crypto";
 import { 培育计划来源 } from "./nurture-plan";
 
@@ -52,10 +52,9 @@ export async function 挪动潜客培育(
   const ps = await tx.project.findMany({ where: 挪动条件(), select: { id: true }, orderBy: { id: "asc" } });
   if (ps.length !== 确认个数 || 清单指纹(ps.map((p) => p.id)) !== 确认指纹) return { ok: false, 现有: ps.length };
   const ids = ps.map((p) => p.id);
-  let 转了计划 = 0;
+  // 先把自动培育计划转成普通跟进计划（autoBy 清空），批量改项目节点 里「离开潜客培育撤自动培育计划」就撤不到它们
+  const 转了计划 = (await 分段写(ids, (段) => tx.followPlan.updateMany({ where: { projectId: { in: 段 }, autoBy: 培育计划来源, done: false }, data: { autoBy: null } }))).count;
   await 分段查(ids, async (段) => {
-    // 先把自动培育计划转成普通跟进计划（autoBy 清空），批量改项目节点 里「离开潜客培育撤自动培育计划」就撤不到它们
-    转了计划 += (await tx.followPlan.updateMany({ where: { projectId: { in: 段 }, autoBy: 培育计划来源, done: false }, data: { autoBy: null } })).count;
     await 批量改项目节点(tx, { ids: 段, 从: { phase: "线索", node: 挪动从 }, 到节点: 挪动到, 操作人, reason: 挪动理由 });
     return [] as string[];
   });
