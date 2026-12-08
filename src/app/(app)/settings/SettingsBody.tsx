@@ -46,6 +46,8 @@ import { 读驻场暂缓, 暂缓概览 } from "@/lib/enterprise/tri-state-onsite
 import { beijingDay } from "@/lib/business-clock";
 import type { 客户回收设置 } from "./RecycleTab";
 import { 读历史起算显示 } from "@/lib/enterprise/reply-overdue";
+import { 带缓存读授权 } from "@/lib/capability-license";
+import { 整理授权信息 } from "@/lib/license-view";
 
 /**
  * 设置的正文（服务端组件，负责取数）。**两条路由共用它**：
@@ -322,6 +324,8 @@ export default async function SettingsBody() {
       身份={范围.身份}
       我的角色={[...(权限org?.成员.get(me.id)?.角色们 ?? [])]}
       条线={!!权限org?.成员.get(me.id)?.line && !是总管理(me, 权限org)}
+      /* 授权信息（2.2）：企业版（org 非空）的系统管理员和只读管理员（两者内容一样），其余身份不给；已用席位 = 在职成员数，只显示不拦 */
+      授权信息={org && (可看 || 范围.身份 === "只读管理员") ? 整理授权信息(带缓存读授权(), users.filter((u) => u.active).length) : null}
       线索配额={线索配额}
       仅回收暂停栏={仅回收暂停栏}
       线索分配栏={线索分配栏}
