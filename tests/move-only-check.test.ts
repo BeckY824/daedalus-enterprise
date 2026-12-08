@@ -401,11 +401,11 @@ describe("move-only-check：opus 第四轮 1、2、3 + 建议", () => {
     expect(新文件基线已存在(["a/y.ts"], () => false)).toEqual([]);
   });
   it("不同目录且含 __dirname / require(\"./：打提示不算差异；同目录或没有：不提示", () => {
-    const 前 = `export const p = 1;`;
+    const 前 = `export const p = __dirname;`;
     const a = 比对带提示(前, [`export { p } from "./n/x";`, `export const p = __dirname;`], 名);
     expect(a.差异).toEqual([]);
     expect(a.提示.some((t) => t.includes("相对路径"))).toBe(true);
-    expect(比对带提示(前, [`export { p } from "./n/x";`, `export const p = 1;`], 名).提示).toEqual([]);
+    expect(比对带提示(前, [`export { p } from "./n/x";`, `export const p = __dirname;`].map((t, i) => (i ? t.replace("__dirname", "1") : t)), 名).提示).toEqual([]);
     expect(比对带提示(前, [`export { p } from "./x";`, `export const p = __dirname;`], [O, "/r/a/x.ts"]).提示).toEqual([]);
   });
   it("export default async () => 算异步导出：新文件缺指令报，带指令不误报", () => {
