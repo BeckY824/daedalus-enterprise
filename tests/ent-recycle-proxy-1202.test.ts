@@ -20,7 +20,7 @@ import { 加天 } from "@/lib/enterprise/tri-state";
 import { 只看某人键 } from "@/lib/enterprise/org-core";
 import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 
-const 起 = "2026-11-01";
+const 起 = "2000-11-01";
 const 规则: 组织规则 = { ...默认组织规则, 三态: { ...默认三态规则, 开: true, 内贸: { 沉睡: 21, 待回收: 42, 进公海: 1 }, 外贸: { 沉睡: 21, 待回收: 42, 进公海: 1 } } };
 const 钟点 = (n: number, hm: string) => new Date(`${加天(起, n)}T${hm}:00+08:00`);
 
@@ -45,7 +45,7 @@ beforeEach(async () => {
       { userId: 人.总内.id, bizRole: "director", line: "内贸" },
     ],
   });
-  客户 = (await prisma.customer.create({ data: { name: "客户甲", phone: "13800000001", salesOwnerId: 人.乙.id, createdAt: new Date("2026-10-01T10:00:00+08:00") } })).id;
+  客户 = (await prisma.customer.create({ data: { name: "客户甲", phone: "13800000001", salesOwnerId: 人.乙.id, createdAt: new Date("2000-10-01T10:00:00+08:00") } })).id;
   await setSetting("business", { projectMode: true });
   await setSetting("orgRules", 规则);
 });

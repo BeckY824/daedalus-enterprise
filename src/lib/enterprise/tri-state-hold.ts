@@ -22,6 +22,7 @@ import { 留痕方式, 暂缓回收, 让同事结束项目, 暂缓回收次数, 
 import { 收三态客户, 写钟, 三态开着, 存归零, 读占位词, type 三态客户 } from "./tri-state-db";
 import { 读组织 } from "./org";
 import { recordAudit } from "@/lib/audit";
+import { 清历史隐藏标记 } from "./history-hide";
 import { 记重复标记 } from "./meaningless-dup";
 import { 不是同号留痕 } from "./same-number-mark";
 import { 能继续持有三态, 能代选三态, 能裁决三态, 能总管理继续持有三态, type 谁 } from "./permissions";
@@ -143,6 +144,7 @@ export async function 继续持有(me: 我, customerId: string, 理由?: string 
       // 最近跟进照普通记沟通取最新一条（不算同号留痕、不晚于现在）
       const 最新 = await tx.followUp.findFirst({ where: { customerId, occurredAt: { lte: 现在 }, deletedAt: null, ...不是同号留痕 }, orderBy: { occurredAt: "desc" }, select: { occurredAt: true } });
       await tx.customer.update({ where: { id: customerId }, data: { lastFollowAt: 最新?.occurredAt ?? null } });
+      await 清历史隐藏标记(tx, customerId); // 同普通记沟通：历史导入项目默认隐藏，有新沟通就放出来
     }
     const 留 = await tx.entCustomerStateLog.create({
       data: { customerId, fromState: 轮, toState: 轮, userId: me.id, via: 总管理 ? 留痕方式.总管理代选 : 上级 ? 留痕方式.上级代选 : 留痕方式.本人, reason: 代选 ? `由 ${me.name} 代选：${说}` : 说, holdDays: 上级 ? null : 天数, at: 现在 },

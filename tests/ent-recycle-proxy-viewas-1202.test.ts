@@ -58,7 +58,7 @@ describe("切换视图点上级代选被拒（E-726）", () => {
   afterAll(() => prisma.$disconnect());
 
   it("总管理切到甲、第 42 天点代选：回只读话，库里不多沟通 / 痕，最近跟进不变", async () => {
-    const 日 = (n: number, hm: string) => new Date(new Date(`2026-11-01T${hm}:00+08:00`).getTime() + n * 86400_000);
+    const 日 = (n: number, hm: string) => new Date(new Date(`2000-11-01T${hm}:00+08:00`).getTime() + n * 86400_000);
     await 三态夜扫(日(0, "00:05"));
     await 三态夜扫(日(42, "00:05"));
     vi.useFakeTimers({ toFake: ["Date"], now: 日(42, "10:00") });
