@@ -18,7 +18,7 @@ import { resetDb } from "./reset";
 import { invalidateSettingsCache } from "@/lib/settings";
 import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 单笔上限, 入账, 余额, 对账, 北京本月零点, 本月已用点数 } from "@/lib/enterprise/credit";
-import { 计量调用, 计量回执, 本月点数用完错, 点数不足错, 清授权缓存 } from "@/lib/enterprise/credit-meter";
+import { 计量调用, 计量回执, 本月点数用完错, 点数不足错, 请求号错, 转写前判月上限, 漏记统计, 清漏记统计, 清授权缓存 } from "@/lib/enterprise/credit-meter";
 import { 改月上限, 读月上限们, 取月上限, 月上限键, 规整月上限 } from "@/lib/enterprise/credit-cap";
 import { setSetting } from "@/lib/settings";
 import { 设成员月上限Action } from "@/app/(app)/settings/credit-cap-actions";
@@ -177,12 +177,60 @@ describe("计量前判定", () => {
     await expect(计量调用(参数(状态(), "u1", 5), async () => "ok")).rejects.toBeInstanceOf(本月点数用完错);
   });
 
-  it("只记账模式：设了上限的成员照样被挡（上限是管理员明确设的），没设的人照旧不拦", async () => {
+  it("只记账模式：和日上限对齐，不挡；到上限后每次放行并记一笔审计「超月上限（只记账未拦）」，没设的人无审计", async () => {
     const 记 = 有效({ 点数月额: null, 点数只记账: true });
     await 设("u1", 10);
     await 用掉(记, 10);
-    await expect(用掉(记, 1)).rejects.toBeInstanceOf(本月点数用完错);
+    expect(await prisma.auditLog.count({ where: { action: "credit_member_cap" } })).toBe(0);
+    expect(await 用掉(记, 3)).toBe("ok");
+    expect(await 本月已用点数("u1")).toBe(13);
+    const 审 = await prisma.auditLog.findMany({ where: { action: "credit_member_cap" } });
+    expect(审).toHaveLength(1);
+    expect(审[0].summary).toContain("超月上限（只记账未拦）");
+    expect(JSON.parse(审[0].detail as string)).toMatchObject({ 已用: 10, 上限: 10, 只记账: true });
     expect(await 用掉(记, 500, "u2")).toBe("ok");
+    expect(await prisma.auditLog.count({ where: { action: "credit_member_cap" } })).toBe(1);
+  });
+
+  it("同一请求号重复进来：先记一笔推到上限，再同号记一次——不抛、不新增漏记、不新增拦截审计", async () => {
+    await 入账({ 点数: 100, 来源: "月额" });
+    await 设("u1", 10);
+    清漏记统计();
+    const 带号 = { ...参数(状态(), "u1", 10), 请求号: "req-dup-1", 重复时: () => "dup" as const };
+    expect(await 计量调用(带号, async () => "ok", () => 10)).toBe("ok");
+    expect(await 本月已用点数("u1")).toBe(10);
+    // 同号再来（已收口）：交给冻结里现成的去重 → 请求号错，不是月上限错
+    await expect(计量调用(带号, async () => "ok", () => 10)).rejects.toBeInstanceOf(请求号错);
+    expect(漏记统计().次数).toBe(0);
+    expect(await prisma.auditLog.count({ where: { action: { in: ["credit_member_cap", "credit_leak"] } } })).toBe(0);
+    // 换新号才被月上限挡
+    await expect(计量调用({ ...带号, 请求号: "req-dup-2" }, async () => "ok")).rejects.toBeInstanceOf(本月点数用完错);
+  });
+
+  it("读上限出错：放行并记「上限没判」漏记（不混进「冻结没成」）", async () => {
+    await 入账({ 点数: 100, 来源: "月额" });
+    清漏记统计();
+    const spy = vi.spyOn(await import("@/lib/enterprise/credit-cap"), "取月上限").mockRejectedValueOnce(new Error("库挂了"));
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      expect(await 用掉(状态(), 3)).toBe("ok");
+      expect(漏记统计().最近).toMatchObject({ 类型: "上限没判" });
+    } finally {
+      spy.mockRestore();
+      warn.mockRestore();
+    }
+  });
+
+  it("转写前判月上限：到上限抛错并记审计；没到 / 没设 / 只记账 / 没授权都放行", async () => {
+    await 入账({ 点数: 100, 来源: "月额" });
+    await 设("u1", 10);
+    await 转写前判月上限("u1", 状态());
+    await 用掉(状态(), 10);
+    await expect(转写前判月上限("u1", 状态())).rejects.toBeInstanceOf(本月点数用完错);
+    expect(await prisma.auditLog.count({ where: { action: "credit_member_cap" } })).toBe(1);
+    await 转写前判月上限("u2", 状态());
+    await 转写前判月上限("u1", 有效({ 点数月额: null, 点数只记账: true }));
+    await 转写前判月上限("u1", { 状态: "缺失" } as 授权状态);
   });
 
   it("没有计量授权（c2 现状）：设了上限也不判、不查账", async () => {
@@ -217,6 +265,11 @@ describe("存取和留痕", () => {
     expect(审[0].userId).toBe(操作人.id);
     expect(await 读月上限们()).toEqual({});
   });
+  it("两位管理员几乎同时改不同成员：都保住（事务内读改写，不丢更新）", async () => {
+    await Promise.all([设("a", 10), 设("b", 20), 设("c", 30)]);
+    invalidateSettingsCache();
+    expect(await 读月上限们()).toEqual({ a: 10, b: 20, c: 30 });
+  });
   it("非法值拒绝；库里手写进去的坏值当不限", async () => {
     await expect(设("u1", 0)).rejects.toThrow();
     await setSetting(月上限键, { a: 5, b: -3, c: "x", d: 2.5 });
@@ -237,6 +290,17 @@ describe("设置页动作 设成员月上限Action：按角色", () => {
     vi.stubEnv("CRM_ENTERPRISE", "1");
     invalidateSettingsCache();
     忘掉企业版范围();
+  });
+
+  it("系统管理员勾了「不管设置」：拒绝且不留痕", async () => {
+    const 总 = await 建("boss2", "director");
+    const 销 = await 建("sale2", "sales");
+    await prisma.entMember.update({ where: { userId: 总.id }, data: { noSettings: true } });
+    忘掉企业版范围();
+    当(总);
+    expect(await 设成员月上限Action(销.id, 40)).toMatchObject({ ok: false, error: expect.stringContaining("系统管理员") });
+    expect(await 读月上限们()).toEqual({});
+    expect(await prisma.auditLog.count({ where: { entityId: 月上限键 } })).toBe(0);
   });
 
   it("系统管理员（总管理）能设、能清；销售、销售管理、管理员改不了且不留痕", async () => {

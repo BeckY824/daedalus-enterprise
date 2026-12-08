@@ -170,6 +170,11 @@ export async function 结算(冻结id: string, 实耗: number): Promise<Extract<
   });
 }
 
+/** 这个请求号是不是已经有过冻结（含已收口的）：月上限判定据此跳过，交给 冻结() 里现成的去重 */
+export async function 请求号已有冻结(请求号: string): Promise<boolean> {
+  return (await prisma.entCreditHold.findUnique({ where: { requestKey: 请求号 }, select: { id: true } })) !== null;
+}
+
 /** 退回：失败全退，冻结额原数回到余额 */
 export async function 退回(冻结id: string, 原因?: string): Promise<Extract<收口结果, { 状态: "已退回" | "已处理" | "没有这笔冻结" }>> {
   return 查完再写(async (tx) => {

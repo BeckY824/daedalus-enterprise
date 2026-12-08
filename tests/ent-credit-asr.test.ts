@@ -8,6 +8,7 @@ import { resetDb } from "./reset";
 import { 余额, 对账, 入账, 冻结 } from "@/lib/enterprise/credit";
 import { 转写点数, 清授权缓存, 点数配置键, 漏记统计, 清漏记统计 } from "@/lib/enterprise/credit-meter";
 import { 记转写计量, 转写请求号 } from "@/lib/enterprise/coach-rec-jobs";
+import { 改月上限 } from "@/lib/enterprise/credit-cap";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import type { 授权状态 } from "@/lib/license";
 
@@ -114,6 +115,21 @@ describe("记转写计量", () => {
       expect(审计).toHaveLength(1);
       expect(审计[0]).toMatchObject({ entityId: "asr" });
       expect(JSON.parse(String(审计[0].detail))).toMatchObject({ 录音id: "rec2", 需要: 25, 余额: 10, 类型: "事后记账余额不足" });
+    } finally {
+      warn.mockRestore();
+    }
+  });
+  it("转写做完才到月上限：不抛、不记账，记「事后记账超月上限」漏记（和余额不足分开）", async () => {
+    vi.useRealTimers(); // 账本行的 createdAt 是库引擎写的真实时刻，月初按真实现在算
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      vi.setSystemTime(真今); // 账本行的时间是库写的真实时刻，月上限按「现在」所在的北京月算：时钟拨回真实现在
+      await 入账({ 点数: 100, 来源: "调整" });
+      await 改月上限({ 操作人: { id: "adm", name: "管" }, 成员: { id: "u1", name: "甲" }, 新值: 5 });
+      await 记转写计量(录, 15 * 分, 授权(100, false)); // 10 点：此时已用 0 < 5，放行
+      await 记转写计量({ ...录, id: "rec2" }, 5 * 分, 授权(100, false)); // 已用 10 ≥ 5：挡
+      expect(漏记统计().最近).toMatchObject({ 入口: "asr", 类型: "事后记账超月上限" });
+      expect(await 余额()).toBe(90);
     } finally {
       warn.mockRestore();
     }

@@ -2260,10 +2260,6 @@ a.rkpi-i:hover { background: var(--hover); color: inherit; }
 .member-table .ant-table-thead th { white-space: nowrap; }
 /* 「有效/无效」格内「12/3」：整段不折行、不截（列宽 80 / 手机 90 放得下） */
 .member-table .member-follow-split { white-space: nowrap; font-variant-numeric: tabular-nums; }
-/* 「月上限」格（8.2）：数字 / 「—」一行、不折行；点一下变输入框，宽度不撑开格子（列宽 72 / 手机 80，格内左右各 4；上限最多 7 位数） */
-.member-table .member-cap-btn.ant-btn { padding: 0; height: auto; white-space: nowrap; font-variant-numeric: tabular-nums; }
-.member-table .member-cap-val { white-space: nowrap; font-variant-numeric: tabular-nums; }
-.member-table .member-cap-input.ant-input-number { width: 100%; max-width: 64px; }
 /* 桌面（≥ 768）：格子左右内边距 8 → 4、标签内边距 9 → 4，和 MembersTab「列宽三档」配套，设置正文里整表不横滚（11-23）；勾选列照旧 */
 @media (min-width: 768px) {
   .member-table.ant-table-wrapper .ant-table :is(.ant-table-thead > tr > th, .ant-table-tbody > tr > td):not(.ant-table-selection-column) { padding-inline: 4px; }
@@ -7313,3 +7309,6 @@ button.proj-miss-chip { cursor: pointer; }
 .prop-claim-card .ant-alert-section { min-width: 0; }
 .prop-claim-card .ant-alert-title, .prop-claim-card .prop-claim-line { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .prop-claim-card .ant-alert-title > span { display: block; overflow: hidden; text-overflow: ellipsis; }
+
+/* 8.2 成员编辑弹窗「月上限点数」占满一行 */
+.member-cap-num { width: 100%; }

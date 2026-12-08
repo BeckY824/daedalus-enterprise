@@ -6,7 +6,8 @@
  * 本月已用点数不存，从账本现算（credit.ts 本月已用点数），避免两份账不一致。
  * 判定在 credit-meter 的 计量调用 里、冻结前（接进现有判定链）；这里只管存取和留痕。
  */
-import { getSetting, setSetting } from "@/lib/settings";
+import { getSetting, invalidateSettingsCache } from "@/lib/settings";
+import { 查完再写 } from "@/lib/check-then-write";
 import { recordAudit } from "@/lib/audit";
 import { 单笔上限 } from "./credit";
 
@@ -41,12 +42,28 @@ export async function 取月上限(用户: string): Promise<number | null> {
 export async function 改月上限(参数: { 操作人: { id: string; name: string }; 成员: { id: string; name: string }; 新值: number | null }): Promise<{ 旧值: number | null; 新值: number | null; 变了: boolean }> {
   const 新 = 规整月上限(参数.新值);
   if (新 === "非法") throw new Error("月上限要是正整数，留空表示不限");
-  const 全 = await 读月上限们();
-  const 旧 = 全[参数.成员.id] ?? null;
-  if (旧 === 新) return { 旧值: 旧, 新值: 新, 变了: false };
-  if (新 === null) delete 全[参数.成员.id];
-  else 全[参数.成员.id] = 新;
-  await setSetting(月上限键, 全);
+  // 读改写放进一个事务、事务内直读 Setting 行再写（照 credit.ts 查完再写）：两位管理员同时改不同成员不丢更新
+  const { 旧, 变了 } = await 查完再写(async (tx) => {
+    const 行 = await tx.setting.findUnique({ where: { key: 月上限键 } });
+    let 原: unknown = null;
+    try { 原 = 行 ? JSON.parse(行.value) : null; } catch { /* 坏 JSON 当没有 */ }
+    const 全: Record<string, number> = {};
+    if (原 && typeof 原 === "object" && !Array.isArray(原)) {
+      for (const [id, v] of Object.entries(原 as Record<string, unknown>)) {
+        const n = 规整月上限(v);
+        if (typeof n === "number") 全[id] = n;
+      }
+    }
+    const 旧值 = 全[参数.成员.id] ?? null;
+    if (旧值 === 新) return { 旧: 旧值, 变了: false };
+    if (新 === null) delete 全[参数.成员.id];
+    else 全[参数.成员.id] = 新;
+    const raw = JSON.stringify(全);
+    await tx.setting.upsert({ where: { key: 月上限键 }, update: { value: raw }, create: { key: 月上限键, value: raw } });
+    return { 旧: 旧值, 变了: true };
+  });
+  if (!变了) return { 旧值: 旧, 新值: 新, 变了: false };
+  invalidateSettingsCache();
   const 话 = (n: number | null) => (n === null ? "不限" : `${n} 点`);
   await recordAudit({
     user: 参数.操作人, action: "update", entity: "Setting", entityId: 月上限键,
