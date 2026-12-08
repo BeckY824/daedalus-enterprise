@@ -108,7 +108,7 @@ describe("pre-push 分流测试引用", () => {
     expect(r.调用).toContain("tsc --noEmit");
     expect(r.调用).not.toContain("eslint");
   });
-  it("推 refs/heads/int/x：回执含 eslint rc=0 → 快检；不含 → 原逻辑（全套）", () => {
+  it("推 refs/heads/int/x：回执含 eslint rc=0 → 快检；不含 → 原逻辑（int 与功能分支同档，只跑相关用例，12-06）", () => {
     const 带 = 新回执目录();
     写回执(S, 含代码检查(S), 带);
     const r1 = 跑(`refs/heads/x ${S} refs/heads/int/x ${Z}\n`, 带);
@@ -117,7 +117,8 @@ describe("pre-push 分流测试引用", () => {
     const 不带 = 新回执目录();
     写回执(S, 全绿(S), 不带);
     const r2 = 跑(`refs/heads/x ${S} refs/heads/int/x ${Z}\n`, 不带);
-    expect(r2.stdout).toContain("预推送：全套");
+    expect(r2.stdout).toContain("功能分支：只跑相关用例");
+    expect(r2.stdout).not.toContain("预推送：全套");
     expect(r2.stdout).not.toContain("认 mini 回执");
   });
   it("功能分支：回执含 eslint rc=0 → 不再对改动文件补跑 eslint", () => {
