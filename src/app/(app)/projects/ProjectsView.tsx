@@ -917,7 +917,7 @@ export default function ProjectsView({
                             <span className="pipe-card-o" style={异常 ? { color: "var(--danger-text)" } : undefined}>
                               {小字}
                             </span>
-                            <span className="pipe-card-a">{r.amountPending && 待核角标}{金额(订单展示金额(r).数, 订单展示金额(r).币种)}</span>
+                            {(订单展示金额(r).数 > 0 || r.amountPending) && <span className="pipe-card-a">{r.amountPending && 待核角标}{金额(订单展示金额(r).数, 订单展示金额(r).币种)}</span>}
                           </div>
                           {r.pooled ? (
                             <div className="pipe-card-m"><span className="pipe-card-o"><Tag style={{ marginInlineEnd: 0 }}>在公海</Tag></span></div>

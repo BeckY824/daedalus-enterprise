@@ -709,7 +709,7 @@ export default function DataList<T extends { id: string }>({
         </ul>
       )}
       <Table<T>
-        className={卡行 ? "dl-cards-on" : undefined}
+        className={[空库 && !加载中 && 行.length === 0 ? "dl-lib-empty" : "", 卡行 ? "dl-cards-on" : ""].filter(Boolean).join(" ") || undefined}
         rowKey="id"
         size="middle"
         dataSource={加载中 && 行.length === 0 ? 占位行 : 行}

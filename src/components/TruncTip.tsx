@@ -24,6 +24,16 @@ function 被截了(el: HTMLElement): boolean {
   return el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 1;
 }
 
+/** 区域 / 卡片 / 表单这类容器：本身不是「一段被截的字」 */
+const 整块区域 = '[role="region"], section, article, aside, main, form, .ant-card, .ant-card-body, .ant-collapse-content, .ant-collapse-panel, .rec-zone, .rec-card, .rec-col';
+
+/** 里面有好几行、好几个块的元素，不是一段字：带 data-tip（一行显示的多行文字）的除外 */
+export function 太像整块(el: HTMLElement): boolean {
+  if (el.matches("[data-tip]") || el.querySelector("[data-tip]")) return false;
+  const 字 = (el.innerText ?? "").trim();
+  return 字.split("\n").filter((行) => 行.trim()).length > 6;
+}
+
 function 找截了的(起: Element | null): HTMLElement | null {
   let el = 起 as HTMLElement | null;
   for (let i = 0; el && i < 往上找几层 && el !== document.body; i++, el = el.parentElement) {
@@ -33,7 +43,9 @@ function 找截了的(起: Element | null): HTMLElement | null {
     if (s.overflowX === "auto" || s.overflowX === "scroll" || s.overflowY === "auto" || s.overflowY === "scroll") return null;
     // 12-07：装着多条链接 / 按钮 / 列表项的外框（首页对话列表那种）被截只是裁掉了后面几条，不是一段字被截，不出整列标题的大浮层
     if (el.querySelectorAll("a, button, li").length >= 2) continue;
-    if (被截了(el) && (el.innerText ?? "").trim()) return el;
+    // 整块区域（项目区、沟通区、卡片）自己溢出藏住了一截，不是「一段字被截了」：不拿整块的文字去弹浮层；往上也不再找
+    if (el.matches(整块区域)) return null;
+    if (被截了(el) && (el.innerText ?? "").trim()) return 太像整块(el) ? null : el;
   }
   return null;
 }

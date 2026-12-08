@@ -7960,3 +7960,15 @@ button.proj-miss-chip { cursor: pointer; }
 @media (max-width: 767px) {
   :root:root .set > .set-body { padding: var(--s4); }
 }
+
+/* 捞回（UI 1208-d，旧包 D）：看板卡片左边与其余三边同一根细线；钉住列让出渐隐宽、勾选底色铺到钉住列；渠道页空库不画表头；详情页头操作区顶对齐、卡头钮同高 */
+:root:root .pipe-card, :root:root .pipe-card:hover, :root:root .pipe-card.pipe-card-ro:hover { border-left: 1px solid var(--card-line); }
+:root:root .list .ant-table-cell:has(+ .ant-table-cell-fix-end) { padding-inline-end: calc(var(--edge-fade) + var(--s2)); }
+:root:root .list .ant-table-cell-fix-start + .ant-table-cell:not(.ant-table-cell-fix-start) { padding-inline-start: calc(var(--edge-fade) + var(--s2)); }
+:root:root .list .ant-table-row-selected > :is(.ant-table-cell-fix-start, .ant-table-cell-fix-end),
+:root:root .list .ant-table-row-selected:hover > :is(.ant-table-cell-fix-start, .ant-table-cell-fix-end) { background: var(--brand-bg); }
+.chan-list .dl-lib-empty .ant-table-thead { display: none; }
+:root:root .rec-page .rec-head > .rec-head-acts { align-self: flex-start; }
+:root:root .rec-page .rec-tags > .hist-entry { margin-left: auto; }
+:root:root .rec-page .rec-sec-t { align-items: center; min-height: 28px; }
+:root:root .rec-page .rec-sec-t .ant-btn { height: 28px; padding-inline: 10px; }

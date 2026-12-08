@@ -835,7 +835,7 @@ export default function PoolView({ 行, 总数, 分项, 当前页, pageSize, 快
       render: (_, r) => (r.有电话 === undefined ? <span className="muted">—</span> : r.有电话 ? <span className="nowrap">有</span> : <span className="muted nowrap">无</span>),
     },
     // 手机宽「领取」触屏 44 高、左右各 12 内边距（D34，约 54 宽）+「⋯」44：格子 136 才放得下，原来 120 撑出 12（PR #414 排版闸门 375 / 390）
-    { title: "操作", key: "操作", width: 手机 ? 136 : 104, 常驻: true, fixed: "right", render: (_, r) => 操作格(r) },
+    { title: "操作", key: "操作", width: 手机 ? 136 : 窄 ? 104 : 196, 常驻: true, fixed: "right", render: (_, r) => 操作格(r) },
   ];
   const 列们 = 全部列.filter((c) => !(只读 && c.key === "操作" && !能分配 && !能标无效 && !能恢复));
 

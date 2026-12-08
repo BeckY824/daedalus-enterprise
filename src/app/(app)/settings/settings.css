@@ -227,3 +227,6 @@
 .set .set-body .ant-collapse { border: 0; background: transparent; border-radius: 0; }
 .set .set-body .ant-collapse > .ant-collapse-item { border-bottom: 0; border-radius: 0; }
 .set .set-body .ant-collapse .ant-collapse-panel, .set .set-body .ant-collapse .ant-collapse-content { background: transparent; border-top: 0; }
+.set-days-card { margin-top: var(--s4, 16px); }
+.set-days-intro { margin: 0 0 12px; }
+.set-days-card .ant-alert { margin-bottom: 12px; }
