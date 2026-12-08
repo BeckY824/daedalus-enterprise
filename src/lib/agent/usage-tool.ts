@@ -54,9 +54,12 @@ export async function 读开关值们(): Promise<Partial<Record<开关键, boole
 
 export const 引导助手开着 = (): boolean => 新功能开着("guide-agent");
 
+/** 给模型的补充说明：界面不出按钮，去处只能靠文字说清。 */
+export const 用法工具说明 = "把「回答」原样说成人话，不要加没有的开关；界面不出按钮，回答里已写了去处，请把路径（如「设置 → 开关总览」）用文字说出来";
+
 export const explain_system_usage: Tool = {
   name: "explain_system_usage",
-  description: "回答「系统怎么用 / 某个开关是什么 / 我能做什么」。读当前角色和开关，答案里带「去设置」按钮。",
+  description: "回答「系统怎么用 / 某个开关是什么 / 我能做什么」。读当前角色和开关，答案用文字说清去哪一页（设置 › 哪一栏 / 我能做什么）。",
   args: '{"question": "原问句，原样传"}',
   async run(args, ctx) {
     if (!引导助手开着()) return { summary: "没开", data: { error: "系统用法助手没开" } };
@@ -76,6 +79,6 @@ export const explain_system_usage: Tool = {
       开关值,
       场景包可用: 能力(能力表.场景包),
     });
-    return { summary: "系统用法", data: { 回答: r.文, 按钮: r.按钮, 说明: "把「回答」原样说成人话，不要加没有的开关；按钮界面会显示；回答里已写了在设置的哪一页，请把路径（如「设置 → 开关总览」）说出来" } };
+    return { summary: "系统用法", data: { 回答: r.文, 说明: 用法工具说明 } };
   },
 };
