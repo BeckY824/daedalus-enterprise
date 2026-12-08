@@ -22,7 +22,7 @@ import { useNarrow } from "@/lib/roster";
 import type { 录音给界面 } from "@/lib/enterprise/coach-rec-db";
 import { 复制文字 } from "@/lib/clipboard";
 import { 按住上限毫秒, 点按上限毫秒, 最短录音毫秒, 录音每片毫秒, 片上限字节, type 打断原因 } from "@/lib/enterprise/coach-rec";
-import { 建片队列, 慢话, 丢段怎么办, 丢段怎么办, type 片队列, type 队列状态 } from "./uploader";
+import { 建片队列, 慢话, 丢段怎么办, type 片队列, type 队列状态 } from "./uploader";
 import { 能网页录, 麦克风权限, 开麦, 开麦错话, 开录, 网页录每秒字节, type 网页录音 } from "./web-recorder";
 import { 在飞书里, 准备飞书录音, 飞书录每秒字节, type 飞书录音器 } from "./feishu-recorder";
 

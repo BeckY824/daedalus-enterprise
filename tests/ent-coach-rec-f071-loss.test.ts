@@ -11,8 +11,9 @@ const 源 = readFileSync("src/components/CoachRecorder/HoldToTalkPanel.tsx", "ut
 
 it("beforeunload 不再只限点按；收（等传完）也挂", () => {
   expect(源).not.toMatch(/if \(式 === "点按"\) window\.addEventListener\("beforeunload"/);
-  expect((源.match(/addEventListener\("beforeunload"/g) ?? []).length).toBe(2);
-  expect(源).toMatch(/if \(阶 !== "收"\) return;/);
+  // 挂载条件含「录」「收」两态：各有一个 effect 在该阶才挂，且都成对摘掉
+  expect(源).toMatch(/if \(阶 !== "录"\) return;[\s\S]*?addEventListener\("beforeunload"[\s\S]*?removeEventListener\("beforeunload"/);
+  expect(源).toMatch(/if \(阶 !== "收"\) return;[\s\S]*?addEventListener\("beforeunload"[\s\S]*?removeEventListener\("beforeunload"/);
 });
 
 it("第一段被拒：提示带「草稿条」并 router.refresh()", () => {
@@ -23,8 +24,17 @@ it("第一段被拒：提示带「草稿条」并 router.refresh()", () => {
   expect(段).toContain("router.refresh()");
 });
 
-it("/drop 只剩两处直接调用（取消 / 太短、补段被拒）；飞书录出错、开录抛错走 丢或存", () => {
-  expect((源.match(/\/drop`/g) ?? []).length).toBe(2);
-  expect((源.match(/丢或存\(/g) ?? []).length).toBe(3); // 定义 + 2 个调用点
+it("/drop 只出现在取消 / 太短、补段被拒、（丢或存 里 drop 分支）；飞书录出错、开录抛错走 丢或存", () => {
+  // 直接调 /drop 的位置：取消 / 太短 分支（丢）、补段被拒分支（x.段 > 1）；其余都经 丢或存
+  const 行 = 源.split("\n");
+  const 处 = 行.map((l, n) => (l.includes("/drop`") ? n : -1)).filter((n) => n >= 0);
+  const 前文 = (n: number) => 行.slice(Math.max(0, n - 12), n + 1).join("\n");
+  const 在 = (n: number) => (/if \(丢\) \{/.test(前文(n)) ? "取消太短" : /x\.段 > 1/.test(前文(n)) ? "补段被拒" : /async function 丢或存/.test(前文(n)) ? "丢或存" : "别处");
+  const 各 = 处.map(在);
+  expect(各).not.toContain("别处");
+  expect(各).toEqual(expect.arrayContaining(["取消太短", "补段被拒"]));
+  // 飞书录出错、开录抛错：调用点都带队列已传片数走 丢或存
+  expect(源).toMatch(/await 丢或存\(id, x\.队列\.状态\(\)\.已传片\)/);
+  expect(源).toMatch(/await 丢或存\(id, 队列\.状态\(\)\.已传片\)/);
   expect(源).toContain("丢段怎么办(已传片)");
 });

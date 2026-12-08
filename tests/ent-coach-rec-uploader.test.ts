@@ -143,6 +143,19 @@ it("O3 PR-C 审查修复：队列里有片没传上去（含重试间隔里）�
   expect(忙数()).toBe(0);
 });
 
+
+/** node 环境没有 document / window：装个最小的，只管 visibilitychange / focus 监听 */
+function 装假页面() {
+  const 听: Record<string, Set<() => void>> = {};
+  const 目标 = {
+    addEventListener: (n: string, f: () => void) => { (听[n] ??= new Set()).add(f); },
+    removeEventListener: (n: string, f: () => void) => { 听[n]?.delete(f); },
+  };
+  vi.stubGlobal("document", { ...目标, visibilityState: "visible" });
+  vi.stubGlobal("window", { ...目标 });
+  return { 回来: () => { for (const f of [...(听["visibilitychange"] ?? [])]) f(); } };
+}
+
 // ---- F-071 丢段修复 ----
 it("401 登录过期：队列暂停、片不丢、不报错；30 秒后自己再试，传上去后待登录收掉", async () => {
   let 登了 = false;
@@ -154,7 +167,7 @@ it("401 登录过期：队列暂停、片不丢、不报错；30 秒后自己再
   q.放(1, 1, 块(100));
   await vi.advanceTimersByTimeAsync(10);
   expect(q.状态()).toMatchObject({ 待登录: true, 错: null, 停了: false, 待传字节: 200, 已传片: 0 });
-  expect(慢话(q.状态(), 3000)).toBe("登录已过期，重新登录后会接着传，已录的不会丢");
+  expect(慢话(q.状态(), 3000)).toBe("登录已过期，请在新标签页重新登录，这页别关，登录后会接着传，已录的不会丢");
   await vi.advanceTimersByTimeAsync(29_000);
   expect(次.length).toBe(1);
   登了 = true;
@@ -163,7 +176,8 @@ it("401 登录过期：队列暂停、片不丢、不报错；30 秒后自己再
   expect(q.状态()).toMatchObject({ 待登录: false, 待传字节: 0, 已传片: 2, 错: null });
 });
 
-it("401 暂停时 续传() 马上再试（重新登录 / 回到前台）；等传完 一直是 false 不判出错", async () => {
+it("401 暂停时 回到前台马上再试（不等 30 秒）；等传完 一直是 false 不判出错", async () => {
+  const 假前台 = 装假页面();
   let 登了 = false;
   const 次: string[] = [];
   const q = 建片队列({ 每秒字节: 3000, 取: (async (url: string) => { 次.push(url); return 登了 ? 回(200) : 回(401); }) as typeof fetch });
@@ -174,11 +188,12 @@ it("401 暂停时 续传() 马上再试（重新登录 / 回到前台）；等�
   expect(await 等).toBe(false);
   expect(q.状态()).toMatchObject({ 待登录: true, 错: null, 停了: false });
   登了 = true;
-  q.续传();
+  假前台.回来();
   await vi.advanceTimersByTimeAsync(10);
   expect(q.状态()).toMatchObject({ 待登录: false, 待传字节: 0, 已传片: 1 });
   expect(次.at(-1)).toBe("/api/coach-rec/c/chunk/1/0");
   expect(await q.等传完(1_000)).toBe(true);
+  vi.unstubAllGlobals();
 });
 
 it("401 暂停时 停() 立刻收掉、不再请求", async () => {
@@ -190,7 +205,8 @@ it("401 暂停时 停() 立刻收掉、不再请求", async () => {
   q.停();
   await vi.advanceTimersByTimeAsync(120_000);
   expect(n).toBe(1);
-  expect(q.状态()).toMatchObject({ 停了: true, 待传字节: 0 });
+  expect(q.状态()).toMatchObject({ 停了: true, 待传字节: 0, 待登录: false, 重试中: false });
+  expect(慢话(q.状态(), 3000)).toBeNull();
 });
 
 it("其他 4xx（409 磁盘满）仍停队列、报它的话，已传片数照记", async () => {
