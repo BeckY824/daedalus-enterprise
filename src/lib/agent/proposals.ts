@@ -564,7 +564,7 @@ export function missingFields(p: Proposal, b?: 叫法, 建档?: 建档必填): s
     // 企业版和新建项目同叫法：客户名称（组织 / 公司）。11-19 起选填，12-08 起又改回必填（E-1033，同新建弹窗、saveCustomer）
     const 企格 = 建档?.只用项目 ? 建档.企业 : undefined;
     // E-1033（12-08）：企业版页面上新建客户名称必填，AI 卡也一样（落库走 saveCustomer 同一条校验）；名称缺项让人在卡上补
-    if (!p.name.trim()) miss.push(企格 ? "客户名称" : "名称");
+    if (!hasVisibleText(p.name)) miss.push(企格 ? "客户名称" : "名称");
     // 联系人姓名 11-17 起选填（员工反馈：市场录入时常常不知道）；联系方式任一类型必填（M-必填-01），全空才拦
     // 备注里认得出的邮箱 / 微信 / 阿里国际站ID 也算（落库时 dashboard/apply.ts 同样认出来记进联系人）
     if (企格 && !线索号码行(p).length && !认出备注里的号码(p.remark || "").号们.length) miss.push("联系方式");

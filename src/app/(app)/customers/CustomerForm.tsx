@@ -540,7 +540,7 @@ function CustomerFormInner({
                 {全称灰字 ? <span className="fullname-hint" data-testid="fullname-hint" title={全称灰字}>{全称灰字}</span> : null}
               </> : undefined}
             >
-              <Input placeholder={企业 ? 名称框提示 : "如：张三"} maxLength={企业 ? 200 : undefined} />
+              <Input placeholder={企业 ? (editing ? "单位名称" : 名称框提示) : "如：张三"} maxLength={企业 ? 200 : undefined} />
             </Form.Item>
           </Col>
           {/* 企业版客户没有电话（E-260，11-24）：编辑不摆这一格（号码在联系人上改）；新建弹窗（项目模式没开时）这一格是主要联系人的电话，

@@ -2,6 +2,7 @@
 
 import { 只用项目挡老入口 } from "@/lib/enterprise/project-only";
 import { hasVisibleText } from "@/lib/form-validation";
+import { 新建客户名必填话 } from "@/lib/enterprise/fullname-hint";
 
 import { 规整外贸档案 } from "@/lib/customer-extra";
 import { 写外贸档案 } from "@/lib/customer-extra-db";
@@ -252,6 +253,8 @@ export async function convertLead(id: string, 跟进?: 向导跟进): Promise<
   if (!lead) return { ok: false as const, error: "线索不存在" };
   if (lead.customerId) return { ok: false as const, error: "该线索已转化" };
   const 是企业版 = 企业版();
+  // E-1033：企业版新建客户名称必填，线索转化建客户也一样；项目模式关着也挡，放在任何写库之前
+  if (是企业版 && !hasVisibleText(lead.name)) return { ok: false as const, error: 新建客户名必填话 };
   // 外贸：没有电话、有邮箱的线索按邮箱认人建档（2026-10-07，同客户表单和导入，lib/email-dedupe.ts）
   const 邮箱 = 线索认人邮箱(lead, b.template === "trade");
   // 手机号是学员的查重主键，没有就无法建档

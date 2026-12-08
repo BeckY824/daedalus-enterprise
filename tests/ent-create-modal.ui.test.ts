@@ -124,6 +124,11 @@ it("按钮不变灰：空着点「建好」就地标红、写「还差 N 项」�
     expect(await 框.locator("[data-ge='客户名'] [role=alert]").count()).toBe(0);
     await 框.getByLabel("客户名称").fill("华东展具");
     expect(await 框.locator("[data-ge='客户名'] [data-testid=fullname-hint]").count()).toBe(0);
+    // 零宽字符名同样算没填：报红、红字灰字同显（E-1033 审后）
+    await 框.getByLabel("客户名称").fill("\u200b\u200b");
+    await 建好.click();
+    expect(await 框.locator("[data-ge='客户名'] [role=alert]").innerText()).toContain("请填写客户名称");
+    expect(await 框.locator("[data-ge='客户名'] [data-testid=name-unit-hint]").count()).toBe(1);
     await 框.getByLabel("客户名称").fill("");
     expect((await 调(page)).filter((x) => String(x[0]).startsWith("建档")).length).toBe(0);
     await 框.getByLabel("号码", { exact: true }).fill("13905712266");
