@@ -74,6 +74,15 @@ describe("看：管理员给的看全部，兼销售 / 销管也有；设了业�
     expect(管理员看全部(asl, 组织)).toBe(false); // 设了业务线：按线只看，不是看全部
     expect(兼看全部(o, 组织)).toBe(false);
   });
+  it("设了「只看某人」的兼管理员：不给看全部（限制不因并集失效），详情、提成、看板范围都不放开", () => {
+    const 只看 = { ...组织, 只看某人: new Map([["as", "o"]]) };
+    expect(管理员看全部(as, 组织)).toBe(true); // 对照：没设时照给
+    expect(管理员看全部(as, 只看)).toBe(false);
+    expect(兼看全部(as, 只看)).toBe(false);
+    // 详情：别人（非他盯的那个人）负责的项目看不到；盯的人负责的看得到
+    expect(能看项目(as, { ownerId: "sub", 已加入: [] as string[] }, 只看)).toBe(false);
+    expect(能看项目(as, { ownerId: "o", 已加入: [] as string[] }, 只看)).toBe(true);
+  });
   it("列表范围：单身份不限定；兼的读到所有成员、写只有自己 / 实线下属；总管理不限定", () => {
     expect(组织范围of(组织, null, "a")).toBeNull();
     expect(组织范围of(组织, null, "ad")).toBeNull();

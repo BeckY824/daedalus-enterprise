@@ -13,7 +13,7 @@ import { 看全部, 主题写 } from "@/lib/team-scope";
 import { 为空或不是我 } from "@/lib/enterprise/pool-prev-owner-where";
 import { 自动删头, 自动删话 } from "@/lib/enterprise/coach-rec";
 import { 权限组织 } from "@/lib/enterprise/org";
-import { 创建人只读看, 管理员看全部, 能看全部, 只读按线, type 权限项目, type 谁 } from "@/lib/enterprise/permissions";
+import { 创建人只读看, 是兼管理员, 能看全部, 只读按线, type 权限项目, type 谁 } from "@/lib/enterprise/permissions";
 import { 在推项目条件 } from "./active";
 import { 进公海自动关 } from "@/lib/enterprise/coach-topic";
 
@@ -266,11 +266,13 @@ export async function 进公海关待办(
 
 /**
  * 回避豁免：只认「能看全部」的业务角色（总管理、管理员），账号 ADMIN / MANAGER 不豁免（11-01 权限只认业务角色，同 PR-E 口径）。
+ * 兼管理员（管理员兼销售 / 销售管理，P-角色-02）不豁免，设没设业务线都一样：回避是销售那一面的限制，并集不让它失效；
+ * 数据层（visibility.ts 公海回避of）本来就不给他豁免，这里同口径，列表、详情、统一公海三处才不会和数据层各说各的
  * 详情页、列表、统一公海、客户沟通流判「历史负责人要不要回避」都调这个
  */
 export async function 回避豁免(me: 谁): Promise<boolean> {
   const org = await 权限组织();
-  return 能看全部(me, org) || !!只读按线(me, org) || 管理员看全部(me, org);
+  return 能看全部(me, org) || (!!只读按线(me, org) && !是兼管理员(me, org));
 }
 
 /**

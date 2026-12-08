@@ -164,9 +164,12 @@ export function 教练看全部(me: 谁, org: 组织 | null): boolean {
 export function 是兼管理员(me: 谁, org: 组织 | null): boolean {
   return !老() && !!org && 是兼管理员们(角色们(org, me.id));
 }
-/** 兼管理员、没设业务线：管理员给的「看全部」（只管看；写按所兼角色，不在这里）。设了业务线的按线只看（按线范围of） */
+/**
+ * 兼管理员、没设业务线、没设「只看某人」：管理员给的「看全部」（只管看；写按所兼角色，不在这里）。设了业务线的按线只看（按线范围of）；
+ * 设了「只看某人」的不给看全部（限制不因并集失效，同 能看项目原路径 / visibility.ts 对只看某人提前返回）
+ */
 export function 管理员看全部(me: 谁, org: 组织 | null): boolean {
-  return 是兼管理员(me, org) && !按线的线(org!, me.id);
+  return 是兼管理员(me, org) && !按线的线(org!, me.id) && !只看的人(org, me.id);
 }
 /** 看全部但写不全放：兼教练的教练看全部、兼管理员的管理员看全部。总管理 / 纯只读各走 能看全部 */
 export function 兼看全部(me: 谁, org: 组织 | null): boolean {
