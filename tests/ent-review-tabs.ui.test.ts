@@ -268,7 +268,7 @@ it.each([1024, 1366])("Windows %ipx + 超长名字：三个页签都不横向溢
   await 数.page.close();
 });
 
-it("卡点 D2：待接受栏首屏 8 条 + 展开其余；空栏与有卡栏等高、空态居中；项目名单行整字省略并带 title", async () => {
+it("卡点 D2：待接受栏首屏 8 条 + 展开其余；空栏与有卡栏等高、空态居中；项目名单行整字省略", async () => {
   const { page, errors } = await 打开({ 页: "block", 多: 11 }, 1280, "/overview?tab=block");
   const 栏 = page.locator('.rbk-col[aria-label="待接受的卡点"]');
   expect(await 栏.locator("article.bk-card").count()).toBe(8);
@@ -277,9 +277,9 @@ it("卡点 D2：待接受栏首屏 8 条 + 展开其余；空栏与有卡栏等�
   expect(await 展开.count()).toBe(1);
   await 展开.click();
   expect(await 栏.locator("article.bk-card").count()).toBe(11);
-  // 项目名：单行省略号 + title 给全文
+  // 项目名：单行省略号；全文由全局 TruncTip 悬停显示（不挂原生 title，scheme-c-guard）
   const 名 = await 栏.locator(".bk-proj").first().evaluate((e) => ({ ws: getComputedStyle(e).whiteSpace, to: getComputedStyle(e).textOverflow, t: e.getAttribute("title") ?? "", 全: e.textContent ?? "" }));
-  expect(名.ws).toBe("nowrap"); expect(名.to).toBe("ellipsis"); expect(名.t.length).toBeGreaterThan(10);
+  expect(名.ws).toBe("nowrap"); expect(名.to).toBe("ellipsis"); expect(名.全.length).toBeGreaterThan(10);
   expect(errors).toEqual([]); await page.close();
   // 空栏：三栏等高，空态在栏内水平居中
   const 空 = await 打开({ 页: "block", 多: 3 }, 1280, "/overview?tab=block");

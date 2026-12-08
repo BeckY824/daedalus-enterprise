@@ -30,7 +30,7 @@ beforeAll(async () => {
     const 长='某某跨境直播间华东区旗舰店合作渠道';
     const users=[{id:'me',name:'小王',email:'s1',role:'SALES',active:true}];
     const 统=(n,i=0)=>({关联线索:12345+i*137,已流失:1234+i,有效线索:9876,已判定:12000,关联商机:2345+i,关联订单:1234+i,关联项目:15678+i,累计成交:[{币种:'CNY',合计:123456789+i*1111}],累计成交待核:i%2?12:0,当前投入:[{币种:'CNY',合计:23456789+i}],产出比:Number((5.26+i/100).toFixed(2)),产出比说明:null,累计运营天数:365,线索转商机:{分子:1,分母:n,比例:0.1234},商机转订单:{分子:0,分母:0,比例:null}});
-    const 行=(i)=>({id:'c'+i,name:'渠道'+i+长,phone:null,remark:null,active:i%4!==3,attr:i%3?'公域引流':'私域转化'+长,platform:'渠道'+i+长,mainId:'m1',strategies:[],endDate:null,createdAt:'2026-10-01T00:00:00.000Z',updatedAt:'2026-10-01T00:00:00.000Z',createdByName:'QA',channelOwnerId:'me',channelOwnerName:'小王',统计:统(40+i,i),客户数:0,投入数:i<3?1:0,项目数:0});
+    const 行=(i)=>({id:'c'+i,name:'渠道'+i+长,phone:null,remark:null,active:i%4!==3,attr:i%3?'公域引流':'私域转化'+长,platform:'渠道'+i+长,mainId:'m1',strategies:[],endDate:null,createdAt:'2000-10-01T00:00:00.000Z',updatedAt:'2000-10-01T00:00:00.000Z',createdByName:'QA',channelOwnerId:'me',channelOwnerName:'小王',统计:统(40+i,i),客户数:0,投入数:i<3?1:0,项目数:0});
     const rows=Array.from({length:12},(_,i)=>行(i));
     const 格=(i)=>({线索:12345+i,已判定:11000,有效:9876,商机:2345,订单:1234,成交:[{币种:'CNY',合计:123456789+i},{币种:'USD',合计:9876543+i}],投入:[{币种:'CNY',合计:23456789+i},{币种:'USD',合计:1234567+i}],起线索:12345,起有效:9876,起转商机:2345});
     const 份=()=>Object.fromEntries(rows.map((r,i)=>[r.id,格(i)]));

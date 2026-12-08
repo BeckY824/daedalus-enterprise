@@ -109,16 +109,16 @@ it("没有记录：展开写「暂无记录」，总数 0", async () => {
 });
 
 for (const w of [390, 768, 1280, 1536]) {
-  it(`${w} 宽：长「谁查的 / 入口 / 结果」一行省略号（悬停有全文）、空值「—」、页面不横向撑出`, async () => {
+  it(`${w} 宽：长「谁查的 / 入口 / 结果」一行省略号（全文由 TruncTip 悬停显示）、空值「—」、页面不横向撑出`, async () => {
     const { page, errors } = await 开(w, { 条数: 20, 总数: 20, 特殊: true });
     try {
       await page.getByTestId("dupe-trail-card").locator("summary").click();
       const 长行 = page.locator(".dt-row").nth(0);
       for (const [类, 全] of [[".dt-who", 长名], [".dt-e", 长入口]] as const) {
-        const m = await 长行.locator(类).evaluate((el) => ({ 溢: el.scrollWidth > el.clientWidth, 高: el.getBoundingClientRect().height, ws: getComputedStyle(el).whiteSpace, to: getComputedStyle(el).textOverflow, title: (el as HTMLElement).title }));
-        expect(m.ws).toBe("nowrap"); expect(m.to).toBe("ellipsis"); expect(m.溢, 类).toBe(true); expect(m.高).toBeLessThan(30); expect(m.title).toBe(全);
+        const m = await 长行.locator(类).evaluate((el) => ({ 溢: el.scrollWidth > el.clientWidth, 高: el.getBoundingClientRect().height, ws: getComputedStyle(el).whiteSpace, to: getComputedStyle(el).textOverflow, 全文: el.textContent }));
+        expect(m.ws).toBe("nowrap"); expect(m.to).toBe("ellipsis"); expect(m.溢, 类).toBe(true); expect(m.高).toBeLessThan(30); expect(m.全文).toBe(全); // 截断的悬停全文由全局 TruncTip 兜，不挂原生 title（scheme-c-guard）
       }
-      expect(await 长行.locator(".dt-r").evaluate((el) => (el as HTMLElement).title)).toContain("写进现有项目");
+      expect(await 长行.locator(".dt-r").evaluate((el) => el.textContent)).toContain("写进现有项目");
       expect(await 长行.locator(".dt-x").allInnerTexts()).toEqual(["确认重复咨询", "已触发预警"]);
       // 空值：谁 / 键类型 / 结果 / 入口 都是「—」
       const 空行 = page.locator(".dt-row").nth(1);
