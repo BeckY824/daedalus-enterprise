@@ -133,7 +133,7 @@ it("企业版：没主渠道、只挂触点的客户这一格写「公司资源�
   } finally { await page.close(); }
 });
 
-for (const [值, 该去] of [["未填", "/customers"], ["触点:客户介绍", "/customers"], ["ch1", "/customers?channelId=ch1"]] as const) {
+for (const [值, 该去] of [["未填", "/customers?view=out"], ["触点:客户介绍", "/customers?view=out"], ["ch1", "/customers?channelId=ch1&view=out"]] as const) {
   it(`市场角色切「我分出去的」：客户来源筛的是 ${值} 时${值 === "ch1" ? "留着" : "channelId 一并去掉"}（F-049 审查）`, async () => {
     const { page, errors } = await open({ what: "list", 企: true, 市场: true, 筛: { channelId: 值 }, 地址: `?${new URLSearchParams({ channelId: 值, scope: "mine" })}` }, 1280);
     try {
@@ -214,9 +214,9 @@ describe("客户来源下拉：未填 + 渠道触点一组（F-049）", () => {
     // 弹层还在放大（zoom 出场）时点框，下拉按半路的位置对齐：等弹层出场走完再点
     await 等出场完(弹层);
     await 弹层.getByLabel("客户来源").click();
-    const 下拉 = page.locator(".ant-select-dropdown:visible");
+    const 下拉 = page.locator(".fp-pop:visible");
     await 等出场完(下拉);
-    await 下拉.locator(".ant-select-item").first().waitFor();
+    await 下拉.locator(".fp-opt").first().waitFor();
     return 下拉;
   }
 
@@ -224,10 +224,10 @@ describe("客户来源下拉：未填 + 渠道触点一组（F-049）", () => {
     const { page, errors } = await open({ what: "list", 企: true, 渠道: 组 }, 宽);
     try {
       const 下拉 = await 打开来源下拉(page);
-      const 条们 = await 下拉.locator(".ant-select-item").evaluateAll((els) => els.map((e) => `${e.classList.contains("ant-select-item-group") ? "#" : ""}${e.textContent?.trim()}`));
+      const 条们 = await 下拉.locator(".fp-group, .fp-opt").evaluateAll((els) => els.map((e) => (e.classList.contains("fp-group") ? `#${e.firstChild?.textContent?.trim()}` : e.textContent?.trim())));
       expect(条们.slice(0, 7)).toEqual(["未填", "#渠道触点", "公司资源（触点）", "客户介绍（触点）", "#渠道", "展会渠道", "公司资源（已停用）"]);
       // 长渠道名：一行、省略号
-      const 长那条 = 下拉.locator(".ant-select-item-option-content", { hasText: "某某跨境电商" });
+      const 长那条 = 下拉.locator(".fp-opt-label", { hasText: "某某跨境电商" });
       expect(await 长那条.evaluate((el) => [getComputedStyle(el).whiteSpace, getComputedStyle(el).textOverflow, el.scrollWidth > el.clientWidth])).toEqual(["nowrap", "ellipsis", true]);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
       // 下拉整个在屏幕里（不按长名撑到屏幕外）；悬停长名浮出全文
@@ -241,8 +241,8 @@ describe("客户来源下拉：未填 + 渠道触点一组（F-049）", () => {
       }).toBe(长渠道);
       // 搜「公司资源」触点和停用的同名渠道都出来
       await page.keyboard.type("公司资源");
-      await 轮询(() => 下拉.locator(".ant-select-item-option").allInnerTexts()).toEqual(["公司资源（触点）", "公司资源（已停用）"]);
-      await 下拉.locator(".ant-select-item-option", { hasText: "公司资源（触点）" }).click();
+      await 轮询(() => 下拉.locator(".fp-opt").allInnerTexts()).toEqual(["公司资源（触点）", "公司资源（已停用）"]);
+      await 下拉.locator(".fp-opt", { hasText: "公司资源（触点）" }).click();
       await 轮询(() => page.evaluate(() => (window as unknown as { __push?: string }).__push ?? "")).toContain(`channelId=${encodeURIComponent(`${触点前缀}公司资源`)}`);
       expect(errors).toEqual([]);
     } finally { await page.close(); }
@@ -252,7 +252,7 @@ describe("客户来源下拉：未填 + 渠道触点一组（F-049）", () => {
     const { page, errors } = await open({ what: "list", 企: true, 渠道: 组 }, 1024);
     try {
       const 下拉 = await 打开来源下拉(page);
-      await 下拉.locator(".ant-select-item-option", { hasText: 来源未填 }).first().click();
+      await 下拉.locator(".fp-opt", { hasText: 来源未填 }).first().click();
       await 轮询(() => page.evaluate(() => (window as unknown as { __push?: string }).__push ?? "")).toContain(`channelId=${encodeURIComponent(来源未填)}`);
       expect(errors).toEqual([]);
     } finally { await page.close(); }

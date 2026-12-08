@@ -68,7 +68,8 @@ async function 开(width: number, 参: 参 = {}, 设: Record<string, unknown> = 
   await page.route("http://bulk-transfer-xpage.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><style>body{margin:0}</style><div id='root'></div>" }));
   await page.goto("http://bulk-transfer-xpage.test"); await page.addStyleTag({ path: path.resolve("src/app/globals.css") }); await page.addScriptTag({ content: 列表包 });
   await page.evaluate(([参, 设]) => { for (const [k, v] of Object.entries(设)) Reflect.set(window, k, v); (window as unknown as { __render: (x: unknown) => void }).__render(参); }, [参, 设] as const);
-  await page.locator("tr.ant-table-row").first().waitFor();
+  await page.addStyleTag({ content: ".dl-cards{display:none}.dl-cards-on .ant-table{display:block}" }); // ≤767 默认画轻卡片（表格只藏不卸）；本用例测的是表格的勾选 / 横滚，关掉卡片露出表格
+  await page.locator("tr.ant-table-row").first().waitFor(); // ≤767 是轻卡片、表格只藏不卸
   return { page, errors };
 }
 const 重画 = (page: Page, 参: 参) => page.evaluate((x) => (window as unknown as { __render: (x: unknown) => void }).__render(x), 参);

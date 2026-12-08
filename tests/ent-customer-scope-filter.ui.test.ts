@@ -66,7 +66,7 @@ async function 开(w: number, 设: Record<string, unknown> = {}): Promise<{ page
   await page.addStyleTag({ content: w >= 768 ? "#root{margin-left:220px;padding:22px 26px}" : "#root{padding:12px 16px}" });
   await page.evaluate((x) => Object.assign(window, x), 设);
   await page.addScriptTag({ content: 包 });
-  await page.locator(设.__空 ? ".cust-scope" : "tr.ant-table-row").first().waitFor();
+  await page.locator(设.__空 ? ".cust-scope" : "tr.ant-table-row").first().waitFor({ state: "attached" }); // ≤767 是轻卡片、表格只藏不卸
   return { page, errors };
 }
 const 范围格 = (page: Page) => page.locator(".cust-scope");

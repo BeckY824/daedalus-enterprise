@@ -111,7 +111,7 @@ async function 开(w: number, o: 开参): Promise<{ page: Page; errors: string[]
   if (o.前置) await page.addScriptTag({ content: o.前置 });
   await page.addScriptTag({ content: o.包 });
   await page.evaluate((x) => (window as unknown as { __render: (x: object) => void }).__render(x), o.参 ?? {});
-  await page.locator(o.等).first().waitFor();
+  await page.locator(o.等).first().waitFor({ state: "attached" }); // ≤767 是轻卡片、表格只藏不卸
   if (process.env.LB_SHOT) await page.screenshot({ path: `${process.env.LB_SHOT}/lb-${w}-${o.等.replace(/\W+/g, "")}-${Object.keys(o.参 ?? {}).join("_") || "base"}.png` });
   return { page, errors };
 }
@@ -175,6 +175,7 @@ it("L-新9：钉住列边上的渐隐 = 底色淡出、宽 24（--edge-fade）�
 it("L-新14：390 勾 3 位后的批量条整条露出来——每颗按钮点得中（不被钉住的客户列盖住）、不压在右下 AI 球上", async () => {
   const { page, errors } = await 开列表(390);
   try {
+    await page.addStyleTag({ content: ".dl-cards{display:none}.dl-cards-on .ant-table{display:block}" }); // ≤767 默认画轻卡片（表格只藏不卸）；本用例测的是表格的勾选 / 横滚，关掉卡片露出表格
     const 勾 = page.locator("tr.ant-table-row .ant-checkbox-input");
     for (let i = 0; i < 3; i++) await 勾.nth(i).check();
     const 条 = page.locator(".list-sel-float");

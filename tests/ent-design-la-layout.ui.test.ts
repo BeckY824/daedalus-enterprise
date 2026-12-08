@@ -107,7 +107,7 @@ async function 开(w: number, 参: Record<string, unknown> = {}): Promise<{ page
   await page.addStyleTag({ content: w >= 768 ? "#root{margin-left:220px;padding:22px 26px}" : "#root{padding:12px 16px}" });
   await page.addScriptTag({ content: 列表包 });
   await page.evaluate((x) => (window as unknown as { __render: (x: object) => void }).__render(x), 参);
-  await page.locator("tr.ant-table-row").first().waitFor();
+  await page.locator("tr.ant-table-row").first().waitFor({ state: "attached" }); // ≤767 是轻卡片、表格只藏不卸
   if (process.env.LA_SHOT) await page.screenshot({ path: `${process.env.LA_SHOT}/la-${w}-${Object.keys(参).join("_") || "base"}.png` });
   return { page, errors };
 }
