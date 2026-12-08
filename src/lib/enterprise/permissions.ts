@@ -315,6 +315,7 @@ function 能转让名下(me: 谁, ownerId: string, org: 组织): boolean {
  *  项目组员不能转。市管、总管理不进 负责人角色：那份名单还管软删，他们不删。转的是不是他自己的、在不在公海，调用处查 */
 export function 能转出自己的(me: 谁, org: 组织 | null): boolean {
   if (老()) return true;
+  if (org && 新功能开着(策略表开关)) return 查表("转出自己的", me, org);
   return !!org && !只读角色(me, org) && !只看的人(org, me.id) && 有(org, me.id, [...负责人角色, "marketing_mgr", "director"]);
 }
 
@@ -548,6 +549,7 @@ export function 能改后台设置(me: 谁, org: 组织 | null): boolean {
  */
 export function 是经理(me: 谁, org: 组织 | null): boolean {
   if (老()) return 老管(me);
+  if (org && 新功能开着(策略表开关)) return 查表("经理", me, org);
   return !!org && 有(org, me.id, ["director", "sales_mgr"]);
 }
 
