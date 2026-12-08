@@ -20,7 +20,7 @@ beforeEach(async () => {
   await resetDb();
   await prisma.user.create({ data: { id: "sc-boss", name: "总管理", email: "sc-boss@local", password: "x", role: "ADMIN" } });
   await prisma.entMember.create({ data: { userId: "sc-boss", bizRole: "director" } });
-  const at = new Date("2026-01-01T00:00:00Z");
+  const at = new Date(Date.now() - 365 * 86_400_000);
   for (let s = 0; s < 位数; s += 2000) {
     const 段 = Array.from({ length: Math.min(2000, 位数 - s) }, (_, k) => s + k);
     await prisma.customer.createMany({ data: 段.map((i) => ({ id: id(i), name: `规模客户${i}`, phone: "", salesOwnerId: "sc-boss", createdAt: new Date(at.getTime() + i * 1000), updatedAt: at })) });
