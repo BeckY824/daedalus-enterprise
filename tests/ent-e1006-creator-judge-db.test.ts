@@ -10,6 +10,7 @@ vi.mock("@/lib/sync/client", () => ({ 读团队: () => null }));
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { 销售初判, 市场复核, 销售终验 } from "@/lib/project/lead-verify";
+import { 必填叫法 } from "@/lib/project/required";
 import { 读组织 } from "@/lib/enterprise/org";
 import { 等我复核的 } from "@/lib/enterprise/market-view-db";
 import { 创建人代判, 我能代判, 步起点, type 验证钟步 } from "@/lib/project/lead-verify-creator";
@@ -90,7 +91,7 @@ describe("P-线索-07 E-1006 创建人代判（库级）", () => {
       expect(await 收到(市员.id, "线索验证请你代判")).toBe(1);
       expect(await 收到(乙.id, "线索验证请你代判")).toBe(0); // 被等的人不收「请你代判」
       expect(await 收到(乙.id, "线索验证待处理")).toBe(2); // 30 / 60 两拍
-      expect(await 我能代判(市员.id, id, t90)).toEqual({ 步: "销售初判", 称: "创建人", 选项: ["有效", "无效"] });
+      expect(await 我能代判(市员.id, id, t90)).toEqual({ 步: "销售初判", 称: "创建人", 选项: ["有效", "无效"], 缺项: [] });
       expect((await 创建人代判(市员, id, "销售初判", { 有效: true }, t90)).ok).toBe(true);
     });
 
@@ -214,7 +215,7 @@ describe("P-线索-07 E-1006 创建人代判（库级）", () => {
       expect(错(await 创建人代判(市员, id, "销售终验", { 有效: true }, t90))).toContain("只能接受复核");
       expect(错(await 创建人代判(市员, id, "销售终验", { 接受: false, 说明: "我觉得无效" }, t90))).toContain("只能接受复核");
       expect(错(await 创建人代判(乙, id, "销售终验", { 接受: true }, t90))).toContain("只有被指定的代判人");
-      expect(await 我能代判(市员.id, id, t90)).toEqual({ 步: "销售终验", 称: "创建人", 选项: ["接受复核"] });
+      expect(await 我能代判(市员.id, id, t90)).toEqual({ 步: "销售终验", 称: "创建人", 选项: ["接受复核"], 缺项: [] });
       expect((await 状态(id)).pending).toBe("销售终验");
       expect((await 创建人代判(市员, id, "销售终验", { 接受: true }, t90)).ok).toBe(true);
       expect((await 现(id)).node).not.toBe("线索验证");
@@ -442,6 +443,62 @@ describe("P-线索-07 E-1006 创建人代判（库级）", () => {
       expect(步起点("销售初判", v, 后(0), null)).toEqual(后(50));
       expect(步起点("销售初判", null, null, null)).toBeNull();
       expect(步起点("市场复核", v, 后(0), 后(120))).toEqual(后(5));
+    });
+  });
+  describe("P-线索-07 E-1012 代判有效 / 接受复核先填齐有效沟通（和正常判有效同一道门）", () => {
+    it("P-线索-07 初判：缺有效沟通时我能代判带缺项、代判有效被拒且不动；代判无效照过；补齐后代判有效过", async () => {
+      const id = await 项目({ demandStatus: null });
+      const t90 = await 扫到90(起);
+      const 能 = await 我能代判(市员.id, id, t90);
+      expect(能?.缺项).toEqual([必填叫法("需求")]);
+      expect(能?.选项).toEqual(["有效", "无效"]);
+      const 拒话 = 错(await 创建人代判(市员, id, "销售初判", { 有效: true }, t90));
+      expect(拒话).toContain("还差需求状态");
+      expect((await 现(id)).node).toBe("线索验证");
+      expect(await prisma.entLeadVerify.findUnique({ where: { projectId: id } })).toBeNull();
+      // 缺项时直接判无效不受限（交市场复核）
+      expect((await 创建人代判(市员, id, "销售初判", { 有效: false, invalidReason: "联系方式无效" }, t90)).ok).toBe(true);
+      expect((await 状态(id)).pending).toBe("市场复核");
+    });
+
+    it("P-线索-07 初判：销售补齐后（缺项空），代判有效照过、推进程", async () => {
+      const id = await 项目({ demandStatus: null });
+      const t90 = await 扫到90(起);
+      expect((await 我能代判(市员.id, id, t90))?.缺项).toEqual([必填叫法("需求")]);
+      expect(错(await 创建人代判(市员, id, "销售初判", { 有效: true }, t90))).toContain("还差");
+      await prisma.project.update({ where: { id }, data: { demandStatus: "有需求" } });
+      expect((await 我能代判(市员.id, id, t90))?.缺项).toEqual([]);
+      expect((await 创建人代判(市员, id, "销售初判", { 有效: true }, t90)).ok).toBe(true);
+      expect((await 现(id)).node).not.toBe("线索验证");
+    });
+
+    it("P-线索-07 终验：缺有效沟通时代判接受复核被拒（只能等销售补齐），补齐后过；期间节拍通知照发", async () => {
+      const id = await 项目();
+      await 初判无效(id);
+      expect((await 市场复核(市管, id, true)).ok).toBe(true);
+      const 复核时 = 后(40);
+      await 改起(id, { reviewedAt: 复核时 });
+      await prisma.project.update({ where: { id }, data: { demandStatus: null } });
+      const t90 = await 扫到90(复核时);
+      expect(await 收到(乙.id, "线索验证待处理")).toBe(2); // 30 / 60 拍照常发给销售
+      expect(await 收到(市员.id, "线索验证请你代判")).toBe(1);
+      expect((await 我能代判(市员.id, id, t90))?.缺项).toEqual([必填叫法("需求")]);
+      expect(错(await 创建人代判(市员, id, "销售终验", { 接受: true }, t90))).toContain("还差需求状态");
+      expect((await 现(id)).node).toBe("线索验证");
+      expect((await 状态(id)).pending).toBe("销售终验");
+      await prisma.project.update({ where: { id }, data: { demandStatus: "有需求" } });
+      expect((await 我能代判(市员.id, id, t90))?.缺项).toEqual([]);
+      expect((await 创建人代判(市员, id, "销售终验", { 接受: true }, t90)).ok).toBe(true);
+      expect((await 现(id)).node).not.toBe("线索验证");
+    });
+
+    it("P-线索-07 市场复核代判有效不受有效沟通卡（只回销售终验，不推进程）：缺项为空数组", async () => {
+      const id = await 项目({ demandStatus: null });
+      await 初判无效(id);
+      const t90 = await 扫到90(起);
+      const 能 = await 我能代判(总管.id, id, t90); // 创建人市员本人是复核人，兜底交总管理
+      expect(能?.步).toBe("市场复核");
+      expect(能?.缺项).toEqual([]);
     });
   });
 });

@@ -41,7 +41,7 @@ beforeAll(async () => {
 afterAll(async () => { await browser?.close(); });
 
 /** 主栏宽：视口扣掉左导航（约 220）和详情右栏（320 + 间距） */
-type 代判参 = { 步: string; 称: string; 选项: string[] };
+type 代判参 = { 步: string; 称: string; 选项: string[]; 缺项?: string[] };
 async function open(我能: string, width = 1366, 没有效沟通 = false, 配: string[] = [], 代判: 代判参 | null = null) {
   const page = await browser.newPage({ viewport: { width, height: 900 } }); page.setDefaultTimeout(5000);
   const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
@@ -203,6 +203,34 @@ it("非代判人（没给 代判）：代判区不出", async () => {
     expect(await page.getByTestId("lead-verify-valid").isVisible()).toBe(true);
     expect(errors).toEqual([]);
   } finally { await page.close(); }
+});
+
+it("P-线索-07 E-1012 初判代判：缺有效沟通时「代判有效」灰、写明缺哪几项，「代判无效」仍可点", async () => {
+  const { page, errors } = await open("市场复核", 1280, false, [], { ...初判代判, 缺项: ["需求状态", "项目级别"] });
+  try {
+    expect(await page.getByTestId("lead-verify-proxy-valid").isDisabled()).toBe(true);
+    expect(await page.getByTestId("lead-verify-proxy-invalid").isDisabled()).toBe(false);
+    const 话 = await page.getByTestId("lead-verify-proxy-miss").innerText();
+    expect(话).toContain("还差需求状态、项目级别");
+    expect(话).toContain("先代判无效");
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});
+
+it("P-线索-07 E-1012 终验代判：缺有效沟通时「代判接受复核」灰、写明缺项；补齐（缺项空）后能点", async () => {
+  const a = await open("初判", 1280, false, [], { ...终验代判, 缺项: ["需求状态"] });
+  try {
+    expect(await a.page.getByTestId("lead-verify-proxy-accept").isDisabled()).toBe(true);
+    const 话 = await a.page.getByTestId("lead-verify-proxy-miss").innerText();
+    expect(话).toContain("还差需求状态");
+    expect(话).toContain("只能等销售补齐");
+    expect(a.errors).toEqual([]);
+  } finally { await a.page.close(); }
+  const b = await open("初判", 1280, false, [], { ...终验代判, 缺项: [] });
+  try {
+    expect(await b.page.getByTestId("lead-verify-proxy-accept").isDisabled()).toBe(false);
+    expect(await b.page.getByTestId("lead-verify-proxy-miss").count()).toBe(0);
+  } finally { await b.page.close(); }
 });
 
 it("销售终验代判：只有「代判接受复核」，没有有效 / 无效 / 异议；点了只交接受", async () => {

@@ -19,7 +19,9 @@ import { notify } from "@/lib/enterprise/notify";
 import { 读市场成员们 } from "@/lib/enterprise/market-db";
 import { 系统 } from "./timeout";
 import { MQL合格去 } from "./mql";
-import { 改节点 } from "./db";
+import { 改节点, 有效沟通差of } from "./db";
+import { 生效组织规则 } from "./org-rules-store";
+import { 缺有效沟通还差 } from "./stage-gates";
 import {
   读当前, 在验证, 判过了, 清空, 快照, 抢这一步, 写状态, 判死, 核无效原因, 字, 说明上限, 创建人是销售, 无效交给,
   type 谁, type 结果, type 待挂凭证,
@@ -136,6 +138,17 @@ export function 被等们(org: 组织, 步: 验证钟步, p: { ownerId: string; 
 export const 代判键后缀 = ":90";
 const 拒 = (error: string): 结果 => ({ ok: false, error });
 
+/**
+ * E-1012：代判「有效」（销售初判）和代判「接受复核」（销售终验）要和正常判有效同一个标准——有效沟通先填齐。
+ * 缺哪几项 = 线索验证节点配的必填（没配看需求状态），就是 推进关 用的 有效沟通差of 同一个函数；页面灰按钮、服务端拦都走这里。
+ * 项目不在了 / 读不出 = 空数组（调用方自己已核过项目在不在）
+ */
+export async function 代判缺有效沟通(projectId: string): Promise<string[]> {
+  const 行 = await prisma.project.findUnique({ where: { id: projectId } });
+  if (!行) return [];
+  return 有效沟通差of(prisma, 行, await 生效组织规则())();
+}
+
 export type 代判选 = { 有效?: boolean; 接受?: boolean; invalidReason?: unknown; 凭证?: unknown; 说明?: unknown };
 
 /** 创建人（或兜底人）代判。me = 点按钮的人；只在服务端核资格后才动 */
@@ -157,6 +170,11 @@ export async function 创建人代判(me: 谁, projectId: string, 步: 验证钟
   const 建 = await 看全部(() => prisma.project.findUnique({ where: { id: p.id }, select: { createdAt: true } }));
   const 起 = 步起点(步, v, 建?.createdAt ?? null, 步 === "销售初判" ? await 换手于(p.id) : null);
   if (!(await 九十通知已发(p.id, 起, 现在))) return 拒("还没到 90 分钟，不能代判");
+  // E-1012：代判有效 / 接受复核和正常判有效同一道门（初判判无效、市场复核不受限；终验只能等销售补齐）
+  if (步 === "销售终验" || (步 === "销售初判" && 选.有效)) {
+    const 差 = await 代判缺有效沟通(p.id);
+    if (差.length) return 拒(缺有效沟通还差(差));
+  }
   const 说明 = 字(选.说明, 说明上限);
   const 记 = `${代.称}代判${说明 ? `：${说明}` : ""}`;
   const 做人: 谁 = { id: me.id, role: "ADMIN" };
@@ -221,7 +239,7 @@ export async function 创建人代判(me: 谁, projectId: string, 步: 验证钟
 }
 
 /** 当前登录人能不能代判这条线索的当前这一步（页面显示按钮用，也限定能点的选项）；不是代判人 / 没到点 / 已判 = null */
-export async function 我能代判(meId: string, projectId: string, 现在: Date = new Date()): Promise<{ 步: 验证钟步; 称: 代判人["称"]; 选项: ("有效" | "无效" | "接受复核")[] } | null> {
+export async function 我能代判(meId: string, projectId: string, 现在: Date = new Date()): Promise<{ 步: 验证钟步; 称: 代判人["称"]; 选项: ("有效" | "无效" | "接受复核")[]; 缺项: string[] } | null> {
   const { p, v, org, 待 } = await 读当前(projectId);
   if (!p || !在验证(p)) return null;
   const 步: 验证钟步 | null = 待 === "市场复核" || 待 === "销售终验" ? 待 : !待 && (!v || (v.verdict === "暂未判定" && !v.finalResult && !v.verifiedAt)) ? "销售初判" : null;
@@ -231,5 +249,7 @@ export async function 我能代判(meId: string, projectId: string, 现在: Date
   const 建 = await 看全部(() => prisma.project.findUnique({ where: { id: p.id }, select: { createdAt: true } }));
   const 起 = 步起点(步, v, 建?.createdAt ?? null, 步 === "销售初判" ? await 换手于(p.id) : null);
   if (!(await 九十通知已发(p.id, 起, 现在))) return null;
-  return { 步, 称: 代.称, 选项: 步 === "销售终验" ? ["接受复核"] : ["有效", "无效"] };
+  // E-1012：页面据此把「代判有效 / 代判接受复核」灰掉并写明缺哪几项（市场复核不受这道门管）
+  const 缺项 = 步 === "销售初判" || 步 === "销售终验" ? await 代判缺有效沟通(p.id) : [];
+  return { 步, 称: 代.称, 选项: 步 === "销售终验" ? ["接受复核"] : ["有效", "无效"], 缺项 };
 }

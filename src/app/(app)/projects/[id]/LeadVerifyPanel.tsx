@@ -7,7 +7,7 @@ import DictSelect from "@/components/DictSelect";
 import { 其他没写好 } from "@/lib/enterprise/dict-kinds";
 import { dayjs, fmtDateTime } from "@/lib/utils";
 import { 原因上限 } from "@/lib/project/nodes";
-import { 有效线索节点 } from "@/lib/project/stage-gates";
+import { 有效线索节点, 缺有效沟通还差 } from "@/lib/project/stage-gates";
 import type { 线索验证 } from "@/lib/project/lead-verify";
 import type { 验证钟步 } from "@/lib/project/lead-verify-creator";
 import { 线索验证依据 } from "@/lib/project/lead-verify-basis";
@@ -69,7 +69,7 @@ export default function LeadVerifyPanel({
   项目名?: string;
   v: 线索验证;
   /** E-1006：我是这一步的指定代判人、已到 90 分钟、该步没判才给（服务端 我能代判）；按钮和选项只认它，没给 = 不出代判区 */
-  代判?: { 步: 验证钟步; 称: string; 选项: ("有效" | "无效" | "接受复核")[] };
+  代判?: { 步: 验证钟步; 称: string; 选项: ("有效" | "无效" | "接受复核")[]; 缺项?: string[] };
   无效原因选项: string[];
   /** 培育计划、无效原因的字数上限（M-节点-03，组织规则）：null / 没给 = 不设，输入框不限字数 */
   字数上限?: { 培育计划: number | null; 无效原因: number | null };
@@ -155,6 +155,8 @@ export default function LeadVerifyPanel({
       </span>
     </Tooltip>
   );
+  // E-1012：代判有效 / 接受复核和正常判有效同一道门（服务端 代判缺有效沟通 算好给的缺项），缺着按钮灰、写明缺哪几项
+  const 代判缺 = 代判 && 代判.选项.some((o) => o === "有效" || o === "接受复核") && 代判.步 !== "市场复核" ? (代判.缺项 ?? []) : [];
   const 有字典 = 无效原因选项.length > 0;
   const 原因好了 = 有字典 ? !!无效原因 && !其他没写好(无效原因) : !!无效原因?.trim();
   const 复核步 = v.我能 === "市场复核" || v.我能 === "总管理终判" ? v.我能 : null;
@@ -330,15 +332,21 @@ export default function LeadVerifyPanel({
           <div className="lead-verify-proxy-h" data-testid="lead-verify-proxy-title">这一步已等 90 分钟，由你（{代判.称}）代判：{步叫法[代判.步] ?? 代判.步}</div>
           <div className="lead-verify-proxy-btns">
             {代判.选项.includes("有效") && (
-              <Button size="small" type="primary" disabled={忙} onClick={() => void 跑这(() => 线索代判Action(projectId, 代判.步, { 有效: true }), "已代判为有效")} data-testid="lead-verify-proxy-valid">代判有效</Button>
+              <Button size="small" type="primary" disabled={忙 || 代判缺.length > 0} onClick={() => void 跑这(() => 线索代判Action(projectId, 代判.步, { 有效: true }), "已代判为有效")} data-testid="lead-verify-proxy-valid">代判有效</Button>
             )}
             {代判.选项.includes("无效") && (
               <Button size="small" danger disabled={忙} onClick={() => 开("代判无效")} data-testid="lead-verify-proxy-invalid">代判无效</Button>
             )}
             {代判.选项.includes("接受复核") && (
-              <Button size="small" type="primary" disabled={忙} onClick={() => void 跑这(() => 线索代判Action(projectId, 代判.步, { 接受: true }), "已代判接受复核")} data-testid="lead-verify-proxy-accept">代判接受复核</Button>
+              <Button size="small" type="primary" disabled={忙 || 代判缺.length > 0} onClick={() => void 跑这(() => 线索代判Action(projectId, 代判.步, { 接受: true }), "已代判接受复核")} data-testid="lead-verify-proxy-accept">代判接受复核</Button>
             )}
           </div>
+          {代判缺.length > 0 && (
+            <div className="lead-verify-proxy-help" data-testid="lead-verify-proxy-miss">
+              {缺有效沟通还差(代判缺)}。
+              {代判.步 === "销售终验" ? "只能等销售补齐后再代判接受复核，期间系统照常提醒销售和他的直属上级。" : "可以先代判无效，或等销售补齐后再代判有效，期间系统照常提醒销售和他的直属上级。"}
+            </div>
+          )}
           {代判.步 === "销售终验" && <div className="lead-verify-proxy-help">销售终验只能代判「接受复核」；要提异议只能销售本人提。</div>}
         </div>
       )}
