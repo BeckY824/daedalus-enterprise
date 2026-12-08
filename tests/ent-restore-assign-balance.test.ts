@@ -121,6 +121,29 @@ describe("恢复后的分配计入本月已分（E-666 七）", () => {
     expect(await prisma.entLeadAssign.count({ where: { toUserId: 外二.id } })).toBe(0);
   });
 
+  it("#593：公海页分配恢复过的客户，分配行 projectId 写最近进公海的那条；一条都没有就留空", async () => {
+    const 单 = await 公海客户(true);
+    expect(await 以(系统管理员, () => 分配公海([单.c.id], 外一.id))).toMatchObject({ ok: true, updated: 1 });
+    const 单行 = await prisma.entLeadAssign.findMany({ where: { toUserId: 外一.id, counted: true, leadId: "" } });
+    expect(单行).toHaveLength(1);
+    expect(单行[0].projectId).toBe(单.p.id);
+
+    const 多 = await 公海客户(true);
+    const 早 = new Date(Date.now() - 120_000);
+    await prisma.project.update({ where: { id: 多.p.id }, data: { pooledAt: 早 } });
+    const 晚的 = await prisma.project.create({ data: { name: `更晚${序号}`, customerId: 多.c.id, ownerId: "", creatorId: 市场.id, pooledAt: new Date(), bizLine: "外贸" } });
+    expect(await 以(系统管理员, () => 分配公海([多.c.id], 外二.id))).toMatchObject({ ok: true, updated: 1 });
+    const 多行 = await prisma.entLeadAssign.findMany({ where: { toUserId: 外二.id, counted: true, leadId: "" } });
+    expect(多行).toHaveLength(1);
+    expect(多行[0].projectId).toBe(晚的.id);
+
+    const 零 = await 公海客户(true);
+    await prisma.project.delete({ where: { id: 零.p.id } });
+    expect(await 以(系统管理员, () => 分配公海([零.c.id], 外二.id))).toMatchObject({ ok: true, updated: 1 });
+    const 零行 = await prisma.entLeadAssign.findMany({ where: { toUserId: 外二.id, counted: true, projectId: null } });
+    expect(零行.map((x) => x.projectId)).toEqual([null]);
+  });
+
   it("公海页分配项目（分配公海项目）：恢复过的客户整包出公海，记 counted=true 一行；没恢复过不计", async () => {
     const 恢 = await 公海客户(true), 没 = await 公海客户(false);
     expect(await 以(系统管理员, () => 分配公海项目([恢.p.id], 外一.id))).toMatchObject({ ok: true, 分到: [恢.p.id] });
