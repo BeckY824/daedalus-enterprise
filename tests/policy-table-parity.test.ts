@@ -42,6 +42,10 @@ const 人们: { 名: string; 角色们: string; line?: string; sys?: boolean; �
   { 名: "销售+只读管理员", 角色们: "sales,admin" },
   { 名: "销售+渠道运营", 角色们: "sales,channel_ops" },
   { 名: "经理+市场", 角色们: "sales_mgr,marketing_mgr" },
+  { 名: "只读管理员+总管理", 角色们: "admin,director" },
+  { 名: "只读管理员+市场", 角色们: "admin,marketing_mgr" },
+  { 名: "只读管理员+经理", 角色们: "admin,sales_mgr" },
+  { 名: "教练+经理", 角色们: "coach,sales_mgr" },
   { 名: "条线总管理", 角色们: "director", line: "内贸" },
   { 名: "条线总管理+系统管理员标记", 角色们: "director", line: "内贸", sys: true },
   { 名: "条线总管理+经理", 角色们: "director,sales_mgr", line: "内贸" },
@@ -184,7 +188,7 @@ describe("字段权限：新表 = field-perm 现有判定", () => {
   });
 });
 
-describe("公海类判定：策略表开关关 / 开两条路径逐个对拍（22 身份 × 6 个函数）", () => {
+describe("公海类判定：策略表开关关 / 开两条路径逐个对拍（26 身份 × 6 个函数）", () => {
   const 函数们 = { 能分配线索, 能拨参与暂停, 能看公海小标, 能管公海, 能领公海, 能新建和领取 };
   const 还原: (() => void)[] = [];
   const 设开关 = (开: boolean | undefined) => {
@@ -208,14 +212,14 @@ describe("公海类判定：策略表开关关 / 开两条路径逐个对拍（2
     return 出;
   }
 
-  it("22 个身份", () => expect(人们.length).toBe(22));
+  it("26 个身份", () => expect(人们.length).toBe(26));
   it("开 = 关：每一格结果完全相同", () => {
     设开关(false);
     const 关 = 全部结果();
     while (还原.length) 还原.pop()!();
     设开关(true);
     const 开 = 全部结果();
-    expect(Object.keys(关).length).toBe(22 * 6 * 2 * 2);
+    expect(Object.keys(关).length).toBe(26 * 6 * 2 * 2);
     for (const k of Object.keys(关)) expect(开[k], k).toBe(关[k]);
   });
   it("开关缺键 / 没授权：按关走，结果和显式关一样", () => {

@@ -73,7 +73,6 @@ const 领公海角色: readonly 业务角色[] = ["sales", "sales_mgr", "directo
 
 const 角色们 = (org: 组织, id: string): readonly 业务角色[] => org.成员.get(id)?.角色们 ?? [];
 const 有 = (org: 组织, id: string, 们: readonly 业务角色[]) => 角色们(org, id).some((r) => 们.includes(r));
-
 /** 销售：销售、销售管理（市场分给销售算转客户时认这两个，只看业务角色） */
 const 销售角色: readonly 业务角色[] = ["sales", "sales_mgr"];
 export const 是市场角色 = (org: 组织, id: string): boolean => 有(org, id, 市场角色);
@@ -91,7 +90,8 @@ export const 只看某人话 = "你设了「只看某人」，只能看，不能
  * 企业版里不走这里：org 一定要传，传了 null 就拒。这是整个仓库里判权限唯一还看账号角色的地方
  */
 const 老 = () => !企业版();
-/** 公海类判定查 policy-table.ts（开关 策略表开关 开着才走，3.2） */ const 查表 = (动作: 动作能力名, me: 谁, org: 组织): boolean => 查动作放行(动作, 角色们(org, me.id), { 只读: 只读角色(me, org), 只看: !!只看的人(org, me.id), 系统管理员: 是系统管理员(me, org) });
+/** 公海类判定查 policy-table.ts（开关 策略表开关 开着才走，3.2） */
+const 查表 = (动作: 动作能力名, me: 谁, org: 组织): boolean => 查动作放行(动作, 角色们(org, me.id), { 只读: 只读角色(me, org), 只看: !!只看的人(org, me.id), 系统管理员: 是系统管理员(me, org) });
 const 老管 = (me: 谁) => me.role === "ADMIN" || me.role === "MANAGER";
 const 老板 = (me: 谁) => me.role === "ADMIN";
 
