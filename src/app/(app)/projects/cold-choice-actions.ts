@@ -8,7 +8,7 @@ import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/auth";
 import { 不在了 } from "@/lib/not-there";
 import { getBusiness } from "@/lib/business";
-import { 读三选一卡, 冷项目继续跟, 记三选一 } from "@/lib/enterprise/cold-project-choice";
+import { 读三选一卡, 冷项目继续跟, 记三选一, 顺延上限 } from "@/lib/enterprise/cold-project-choice";
 import { 终止项目进程, 放回项目公海 } from "./actions";
 
 const 没开 = { ok: false as const, error: "项目模式没开：请管理员在「设置 → 业务配置」里打开" };
@@ -44,13 +44,13 @@ export async function 冷项目三选一(projectId: string, 选: "结束项目" 
       // 照「判无效」那一支（ProjectDetail 判无效）：无效原因必选（字典 invalid，「其他」要写一句），备注只放补充说明，不拿别的原因混用
       if (!(typeof 附?.无效原因 === "string" && 附.无效原因.trim())) return { ok: false as const, error: "请选无效原因" };
       const r = await 终止项目进程(projectId, { 备注: 附?.备注 ?? null, 无效原因: 附.无效原因, 凭证: 附?.凭证 ?? null });
-      if (r.ok) await 记三选一(me, projectId, "结束项目").catch(() => {});
+      if (r.ok) await 记三选一(me, projectId, "结束项目", "", 卡.已顺延 >= 顺延上限).catch(() => {});
       return r;
     }
     // 照项目详情「退回公海」那一支：回收原因（字典 recycle）可不选，选了「其他」要写（服务端 放回公海 核）
     const r = await 放回项目公海(projectId, 附?.原因 ?? null);
-    if (r.ok) await 记三选一(me, projectId, "放回公海").catch(() => {});
-    else if ("待审批" in r && r.待审批) await 记三选一(me, projectId, "放回公海（待上级审批）").catch(() => {});
+    if (r.ok) await 记三选一(me, projectId, "放回公海", "", 卡.已顺延 >= 顺延上限).catch(() => {});
+    else if ("待审批" in r && r.待审批) await 记三选一(me, projectId, "放回公海（待上级审批）", "", 卡.已顺延 >= 顺延上限).catch(() => {});
     return r;
   } catch (e) { return 不在了(e); }
 }

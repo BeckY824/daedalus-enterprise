@@ -20,6 +20,7 @@ import { 分段查 } from "@/lib/sql-chunk";
 import { 看全部 } from "@/lib/team-scope";
 import { 成交条件满足, type 三态项目 } from "./tri-state";
 import { 是仅记录用 } from "@/lib/project/system-created";
+import { 冷项目新节奏开, 新节奏档 } from "./cold-rhythm";
 
 export const 顺延天数 = 30;
 export const 顺延上限 = 3;
@@ -31,7 +32,7 @@ export const 总管理天 = (档: 档, n: number): number => 档.推总管理 + 
 /** 放回被驳回后给负责人再选的天数（驳回日起） */
 export const 驳回后宽限天数 = 7;
 export const 能再顺延 = (n: number): boolean => n < 顺延上限;
-export const 冷档 = (规则: 组织规则) => 规则.三态.冷项目 ?? 默认三态规则.冷项目;
+export const 冷档 = (规则: 组织规则) => (冷项目新节奏开() ? 新节奏档 : 规则.三态.冷项目 ?? 默认三态规则.冷项目);
 
 /** 当前这一轮冷的起始日：现在往前推「没动静天数」（和 EntProjectCold.coldDay 同一把尺） */
 export const 冷日of = (天: number, 现在: Date): string => beijingDay(new Date(现在.getTime() - 天 * 86400000));
@@ -98,6 +99,7 @@ export type 三选一卡 = {
 
 /** 这个项目现在要不要出三选一卡（页面用）；不在条件内 = null。现在可注入 */
 export async function 读三选一卡(projectId: string, 我: string, 现在: Date = new Date()): Promise<三选一卡 | null> {
+  if (!冷项目新节奏开()) return null; // 开关关 = 和现状一致，不出卡
   const p = await prisma.project.findFirst({
     where: { id: projectId, phase: { in: ["线索", "商机"] }, result: null, pooledAt: null, deletedAt: null, customer: { deletedAt: null, pool: { is: null }, entClock: { is: { state: "活跃" } } } },
     select: { id: true, ownerId: true, customerId: true },
@@ -107,10 +109,9 @@ export async function 读三选一卡(projectId: string, 我: string, 现在: Da
   if (天 === undefined) return null;
   const 档 = 冷档(await 生效组织规则());
   const n = (await 读顺延次数({ [p.id]: 天 }, 现在)).get(p.id) ?? 0;
-  if (!能再顺延(n) || 天 < 三选一天(档, n)) return null;
+  if (天 < 三选一天(档, n)) return null; // 3 次用完仍出卡，只剩结束 / 放回（E-989）
   const 等审批 = (await 待审批的项目ids(prisma)).includes(p.id);
   const 推 = 推总管有效天(档, n, (await 读驳回时天数([{ id: p.id, ownerId: p.ownerId, customerId: p.customerId }], { [p.id]: 天 }, 现在)).get(p.id)?.天);
-  if (!等审批 && 天 >= 推) return null; // 已过推总管理日：交条线总管理，不再给负责人选
   return { 天, 已顺延: n, 能继续跟: 能再顺延(n), 等审批, 能选: p.ownerId === 我, 走成交365: await 结束后满足成交条件(p.customerId, p.id), 推总管理天: 推 };
 }
 
@@ -150,22 +151,23 @@ export async function 冷项目继续跟(me: { id: string; name?: string | null 
 }
 
 /** 三选一审计（三个动作都记，次日汇总读它通知直属上级）。detail 带负责人 / 线 / 客户名，不依赖事后再查 */
-export async function 记三选一(me: { id: string; name?: string | null }, projectId: string, 选: "结束项目" | "放回公海" | "继续跟" | "放回公海（待上级审批）", 附 = ""): Promise<void> {
+export async function 记三选一(me: { id: string; name?: string | null }, projectId: string, 选: "结束项目" | "放回公海" | "继续跟" | "放回公海（待上级审批）", 附 = "", 用满 = false): Promise<void> {
   // 放回之后原负责人看不到这个项目了（原负责人回避），名字 / 线要绕开限定读
   const p = await 看全部(() => prisma.project.findUnique({ where: { id: projectId }, select: { name: true, ownerId: true, customer: { select: { name: true, shortName: true, customerNo: true, bizLine: true } } } }));
   await recordAudit({
     user: me as never, action: "update", entity: "Project", entityId: projectId,
     summary: `${三选一审计前缀}项目「${p?.name ?? ""}」选了${选}${附}`,
-    detail: { 三选一: 选, 负责人: me.id, 线: p?.customer.bizLine ?? null, 客户名: p ? 通知里的客户名(p.customer) : "" },
+    detail: { 三选一: 选, 负责人: me.id, 线: p?.customer.bizLine ?? null, 客户名: p ? 通知里的客户名(p.customer) : "", 用满 },
   });
 }
 
-export type 读到的结果 = { 客户名: string; 负责人: string; 线: string | null; 选择: string };
+export type 读到的结果 = { 客户名: string; 负责人: string; 线: string | null; 选择: string; 用满: boolean };
 /**
  * 上次汇总日到今天（北京日界，当天汇总用，只发直属上级）：起点 = 今天之前最近一次三态每日汇总的那天（没有 = 昨天，最多回看 7 天）零点，终点 = 今天零点；
  * 每条结果只在它那天之后的第一次汇总里出现一次，不受汇总几点跑影响
  */
 export async function 读三选一结果(现在: Date): Promise<读到的结果[]> {
+  if (!冷项目新节奏开()) return [];
   const 今天 = beijingDay(现在);
   const 前 = await prisma.entNotice.findFirst({ where: { dedupeKey: { startsWith: "tri-daily:", lt: `tri-daily:${今天}` } }, orderBy: { dedupeKey: "desc" }, select: { dedupeKey: true } });
   const 昨天 = beijingDay(new Date(Date.parse(`${今天}T00:00:00+08:00`) - 86400000));
@@ -176,8 +178,8 @@ export async function 读三选一结果(现在: Date): Promise<读到的结果[
   const 出: 读到的结果[] = [];
   for (const r of 行们) {
     try {
-      const d = JSON.parse(r.detail ?? "{}") as { 三选一?: string; 负责人?: string; 线?: string | null; 客户名?: string };
-      if (d.三选一 && d.负责人) 出.push({ 客户名: d.客户名 ?? "", 负责人: d.负责人, 线: d.线 ?? null, 选择: d.三选一 });
+      const d = JSON.parse(r.detail ?? "{}") as { 三选一?: string; 负责人?: string; 线?: string | null; 客户名?: string; 用满?: boolean };
+      if (d.三选一 && d.负责人) 出.push({ 客户名: d.客户名 ?? "", 负责人: d.负责人, 线: d.线 ?? null, 选择: d.三选一, 用满: !!d.用满 });
     } catch { /* 坏 detail 跳过 */ }
   }
   return 出;

@@ -33,6 +33,7 @@ export const 能力表 = {
   首页看板: "dashboard", // app/(app)/dashboard
   跟进权限: "follow-perm", // enterprise/follow-perm.ts
   释放上限: "release-cap", // enterprise/release-cap.ts
+  冷项目新节奏: "cold-rhythm", // enterprise/cold-rhythm.ts、cold-project-remind.ts、cold-project-choice.ts（E-982 / E-989；新增，现状模式关）
   场景包: "scene-pack", // 设置 → 开关全览的场景包入口（P2-L3i；新增，现状模式关）
 } as const;
 

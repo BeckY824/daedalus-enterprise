@@ -12,6 +12,7 @@
  *
  * 同一请求里去重（客户详情页渲染）：客户行连钟、换负责人记录由页面递进来，占位人、占位词按请求缓存；按钮动作在事务里照旧现读
  */
+import { 冷项目新节奏开, 新节奏档 } from "./cold-rhythm";
 import { cache } from "react";
 import { prisma } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
@@ -296,7 +297,7 @@ SELECT 'f' AS t, x.pid AS id, x.at AS a, x.cat AS b, x.content AS content, x.src
   }
   const 今天 = beijingDay(现在);
   const 起算日 = 规则.超时回收.起算日 || null;
-  const 标冷 = 规则.三态.冷项目.标冷;
+  const 标冷 = 冷项目新节奏开() ? 新节奏档.标冷 : 规则.三态.冷项目.标冷;
   const 出: Record<string, number> = {};
   for (const [id, 时刻们] of 项目) {
     const 有效 = 有效沟通.get(id);
