@@ -23,10 +23,10 @@ export default function DupeTrailCard({ 数据 }: { 数据: 留痕卡数据 }) {
             {数据.近.map((r) => (
               <li key={r.id} className="dt-row">
                 <span className="dt-t">{时间话(r.时间)}</span>
-                <span className="dt-who" title={r.谁}>{r.谁}</span>
-                <span className="dt-k">按{r.键类型}撞上</span>
-                <span className="dt-r" title={r.结果}>{r.结果}{r.同组 ? "（同组）" : ""}</span>
-                <span className="dt-e" title={r.入口}>{r.入口}</span>
+                <span className="dt-who" title={r.谁}>{r.谁 || "—"}</span>
+                <span className="dt-k">{r.键类型 ? `按${r.键类型}撞上` : "—"}</span>
+                <span className="dt-r" title={r.结果}>{r.结果 || "—"}{r.同组 ? "（同组）" : ""}</span>
+                <span className="dt-e" title={r.入口}>{r.入口 || "—"}</span>
                 {r.重复咨询 && <span className="dt-x">{r.重复咨询}</span>}
                 {r.预警档 > 0 && <span className="dt-x">已触发预警</span>}
               </li>
