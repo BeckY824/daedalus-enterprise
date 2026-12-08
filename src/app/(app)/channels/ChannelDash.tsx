@@ -166,8 +166,8 @@ export default function ChannelDash({
   ];
   /** 三层转化率卡：有链接的整张卡是链接（悬停下划线 + 手型），没有的还是一张静态卡 */
   const 层壳 = (c: { href: string | null; 链说: string }, 内容: ReactNode) => c.href
-    ? <Link href={c.href} className="chan-dash-tier chan-dash-tier-link" title={c.链说}>{内容}<LinkPending /></Link>
-    : <div className="chan-dash-tier" title={c.链说}>{内容}</div>;
+    ? <Tooltip trigger={["hover", "focus"]} title={c.链说}><Link href={c.href} className="chan-dash-tier chan-dash-tier-link">{内容}<LinkPending /></Link></Tooltip>
+    : <Tooltip trigger={["hover", "focus"]} title={c.链说}><div className="chan-dash-tier">{内容}</div></Tooltip>;
   const 层链 = { 商机: 链("商机", 到达说("商机")), 订单: 链("订单", 到达说("订单")) };
   const 预警头数 = k.预警.length ? <span className="chan-count">（{k.预警.length}）</span> : null;
   const 时段钮 = (
@@ -352,11 +352,13 @@ export default function ChannelDash({
         <div className={`chan-dash-cell${收类("层")}`}>
           <div className="chan-dash-h">三层转化率{收钮("层", "三层转化率")}</div>
           <div className="chan-dash-tiers">
-            <div className="chan-dash-tier" title="按线索验证里判的数，项目列表筛不出来，所以不能点开">
-              <b>{百分(k.有效率)}</b>
-              <span>{判开 ? "SQL 有效率（销售验证）" : "MQL 有效率"}</span>
-              <small>有效线索 ÷ 已判定 {数(k.已判定)} 条</small>
-            </div>
+            <Tooltip trigger={["hover", "focus"]} title="按线索验证里判的数，项目列表筛不出来，所以不能点开">
+              <div className="chan-dash-tier">
+                <b>{百分(k.有效率)}</b>
+                <span>{判开 ? "SQL 有效率（销售验证）" : "MQL 有效率"}</span>
+                <small>有效线索 ÷ 已判定 {数(k.已判定)} 条</small>
+              </div>
+            </Tooltip>
             {层壳(层链.商机, <>
               <b>{百分(k.转商机.比例)}</b>
               <span>线索→商机</span>

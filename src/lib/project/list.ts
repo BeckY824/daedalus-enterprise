@@ -12,7 +12,7 @@ import { 视图中跳过 } from "@/lib/enterprise/view-as";
 import { 即将回收 } from "./timeout";
 import { 合计金额, 按展示金额分组含待核 } from "./order-amount";
 import { 企业版 } from "@/lib/enterprise/switch";
-import { SQL_每段 } from "@/lib/sql-chunk";
+import { SQL_每段, 分片 } from "@/lib/sql-chunk";
 import { 生效组织规则 } from "./org-rules-store";
 import { dayjs } from "@/lib/utils";
 import { 已立项天数 } from "./project-fields";
@@ -304,6 +304,9 @@ async function 列表条件(me: { id: string; role: string } & Parameters<typeof
   */
   const 客户范围 = 客户 || 号码 || 来源们.length ? await 客户读条件(defaultClient) : null;
   const 看得到的 = (w: Prisma.ProjectWhereInput): Prisma.ProjectWhereInput => (客户范围 ? { AND: [w, { customer: 客户范围 as Prisma.CustomerWhereInput }] } : w);
+  // 渠道条件分段（来源们最多 150 个，实际一段；走分片守 P2029 守卫）
+  const 渠道支: Prisma.ProjectWhereInput[] = [];
+  for (const 段 of 分片(来源们, 400)) 渠道支.push({ channelId: { in: 段 } }, 看得到的({ channelId: null, customer: { channelId: { in: 段 } } }));
   const 仅项目 = 客户 && sp.仅项目客户 && typeof sp.仅项目客户 === "object" ? sp.仅项目客户 : null;
   const 仅项目项目 = 仅项目 ? [...(await 仅项目客户们(me)).values()].flat() : [];
   const 按客户 = (c: Prisma.CustomerWhereInput): Prisma.ProjectWhereInput => (仅项目项目.length && 仅项目
@@ -324,7 +327,7 @@ async function 列表条件(me: { id: string; role: string } & Parameters<typeof
     */
     ...(号码 ? [看得到的({ customer: 号码 })] : []),
     // 客户看不到时不拿客户的来源（同列上的「渠道」，11-12 审查起和号码一样只认「客户看得到的」，自己负责的项目也不例外）：否则筛一下就试出客户从哪来
-    ...(来源们.length ? [{ OR: [{ channelId: { in: 来源们 } }, 看得到的({ channelId: null, customer: { channelId: { in: 来源们 } } })] }] : []),
+    ...(渠道支.length ? [{ OR: 渠道支 }] : []),
     ...(级别筛 ? [{ level: 级别筛 === 未分级 ? null : 级别筛 }] : []),
     ...(标签筛 ? [{ projTag: 标签筛 === 未填标签 ? null : 标签筛 }] : []),
     ...(来源筛 ? [{ source: 来源筛 }] : []),

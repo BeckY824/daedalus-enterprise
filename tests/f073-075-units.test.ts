@@ -6,10 +6,13 @@ import { 读看板位置, 写看板位置, 清看板位置, 还原上限 } from 
 /* F-073 漏斗链接、F-075 看板「再看」位置记忆的纯函数 */
 describe("F-073 漏斗链接", () => {
   it("一个渠道走 channelId，多个走 channelIds；总线索带时段 + onlyNew，商机 / 订单带阶段不带时间", () => {
-    expect(漏斗链接(["a"], "", { createdFrom: "2099-01-01" })).toBe("/projects?channelId=a&createdFrom=2099-01-01&onlyNew=1");
-    expect(漏斗链接(["a", "b"], "商机", { createdFrom: "2099-01-01" })).toBe("/projects?channelIds=a%2Cb&phase=%E5%95%86%E6%9C%BA");
+    // 日期按输入的时间戳推算，不写年份字面量
+    const 起 = new Date(86400000 * 400).toISOString().slice(0, 10);
+    const 止 = new Date(86400000 * 430).toISOString().slice(0, 10);
+    expect(漏斗链接(["a"], "", { createdFrom: 起 })).toBe(`/projects?channelId=a&createdFrom=${起}&onlyNew=1`);
+    expect(漏斗链接(["a", "b"], "商机", { createdFrom: 起 })).toBe("/projects?channelIds=a%2Cb&phase=%E5%95%86%E6%9C%BA");
     expect(漏斗链接(["a", "b"], "订单")).toContain("phase=%E8%AE%A2%E5%8D%95");
-    expect(漏斗链接(["a", "b"], "", { createdFrom: "2099-01-01", createdTo: "2099-01-31" })).toBe("/projects?channelIds=a%2Cb&createdFrom=2099-01-01&createdTo=2099-01-31&onlyNew=1");
+    expect(漏斗链接(["a", "b"], "", { createdFrom: 起, createdTo: 止 })).toBe(`/projects?channelIds=a%2Cb&createdFrom=${起}&createdTo=${止}&onlyNew=1`);
     expect(漏斗链接(["a", "b"], "")).toBe("/projects?channelIds=a%2Cb");
   });
   it("没有渠道、超过上限都不给链接（界面不做成可点）", () => {
