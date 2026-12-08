@@ -13,3 +13,5 @@ export const 回执未绑成员话 = "你的飞书号还没绑定系统账号，
 
 /** 飞书消息页的站内路径（拼站点地址用 feishu-push 的 完整链接） */
 export const 回执待挑页路径 = "/feishu-inbox";
+
+export const 回执没取到文字话 = "没能取到消息文字，请重新转发这条消息。";

@@ -325,6 +325,6 @@ export async function 收拾卡住的推送(现在: Date = new Date(), 不限频
 export async function 发飞书消息给(openId: string, m: 飞书消息): Promise<boolean> {
   const c = await 推送凭据();
   if (!c || !有值(openId)) return false;
-  await 发(c, openId.trim(), m);
+  await 发(c, openId.trim(), { ...m, 标题: 通知文字打码(m.标题), 正文: 通知文字打码(m.正文) });
   return true;
 }

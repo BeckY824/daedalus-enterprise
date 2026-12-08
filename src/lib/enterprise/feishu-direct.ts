@@ -19,8 +19,14 @@ import { 读能力开关 } from "@/lib/capability-store";
 import { 以谁的身份 } from "./visibility";
 import { 在公海的客户们, 公海名打码 } from "./phone-mask";
 import { 回执, type 回执发送 } from "./feishu-receipt";
-import { 回执已写入, 回执待挑话, 回执未绑成员话 } from "./feishu-receipt-text";
-import { 飞书入站能力开着 } from "./feishu-events";
+import {
+  回执已写入,
+  回执待挑话,
+  回执没取到文字话,
+  回执未绑成员话,
+} from "./feishu-receipt-text";
+import { 飞书直写开着 } from "./feishu-events";
+import { 粘贴直写后续 } from "@/lib/agent/paste-autofill";
 import {
   事件取文字,
   真飞书接口,
@@ -153,7 +159,7 @@ export async function 处理入站消息(
   id: string,
   依赖: 依赖 = {},
 ): Promise<{ 结果: "已写入" | "待挑" | "未绑成员" | "跳过" | "失败" }> {
-  if (!飞书入站能力开着()) return { 结果: "跳过" };
+  if (!飞书直写开着()) return { 结果: "跳过" };
   const 认领 = await prisma.inboundCommunicationIngest.updateMany({
     where: { id, channel: "feishu", status: "pending" },
     data: { status: "processing" },
@@ -163,7 +169,10 @@ export async function 处理入站消息(
     where: { id },
   });
   if (!行) return { 结果: "跳过" };
-  const 进度: { 已取文: string | null } = { 已取文: null };
+  const 进度: { 已取文: string | null; 读成员完: boolean } = {
+    已取文: null,
+    读成员完: false,
+  };
   try {
     const 是消息 = /"message"\s*:/.test(行.rawContent);
     if (!是消息) {
@@ -171,6 +180,7 @@ export async function 处理入站消息(
       return { 结果: "跳过" };
     }
     const 我 = await 读成员(行.senderExternalId);
+    进度.读成员完 = true;
     if (!我) {
       // 没绑成员的一律不写（也不花力气转文字）：留着等管理员看（status 回 pending，不再自动处理）
       await 收尾(id, "pending", {
@@ -248,8 +258,26 @@ export async function 处理入站消息(
               customerId: 判.客户id,
               followUpId: 写.撤销.id,
             });
+            // 第二步（粘贴直写后续）：同首页，补画像 / 自动推进；出错只当没补，不影响已写成的跟进和回执
+            let 后话 = "";
+            try {
+              后话 =
+                (
+                  await 粘贴直写后续(我, {
+                    跟进id: 写.撤销.id,
+                    业务: await getBusiness(),
+                  })
+                ).话 ?? "";
+            } catch (e) {
+              console.warn(
+                `[feishu-direct] 自动填入没跑成 id=${id} ${e instanceof Error ? e.message : ""}`,
+              );
+            }
             const 名 = await 回执名字(判.客户id, 写.撤销.id).catch(() => null);
-            await 回(回执已写入(名?.客户名 ?? "该客户", 名?.项目名 ?? null));
+            await 回(
+              回执已写入(名?.客户名 ?? "该客户", 名?.项目名 ?? null) +
+                (后话 ? `${后话}。` : ""),
+            );
             return { 结果: "已写入" };
           }
           await 收尾(id, "draft", {
@@ -286,25 +314,33 @@ export async function 处理入站消息(
       `[feishu-direct] 处理失败 id=${id} ${e instanceof Error ? e.message : ""}`,
     );
     // 不落 failed（没人看得见）：落 draft，发送人在待挑页看得到，挑客户后再写
+    const 取到 = 进度.已取文 !== null;
     const 草 = 存草稿({
       文: 进度.已取文 ?? "",
       卡: null,
       候选: [],
-      原因:
-        进度.已取文 === null
-          ? "处理出错，没能取到消息文字，请重新转发"
-          : "处理出错，请挑客户后再写",
+      原因: 取到
+        ? "处理出错，请挑客户后再写"
+        : "处理出错，没能取到消息文字，请重新转发",
     });
+    let 落成 = true;
     await prisma.inboundCommunicationIngest
       .updateMany({
         where: { id, status: "processing" },
         data: { status: "draft", draftJson: 草 },
       })
-      .catch(() => {});
-    await 回执(id, 行.senderExternalId, 回执待挑话, {
-      待挑页链接: true,
-      发: 依赖.回执发,
-    });
+      .catch(() => {
+        落成 = false;
+      });
+    // 落不进 draft（发送人在待挑页看不到）或没读到成员（发给谁都不确定）就不回
+    if (落成 && 进度.读成员完) {
+      await 回执(
+        id,
+        行.senderExternalId,
+        取到 ? 回执待挑话 : 回执没取到文字话,
+        { 待挑页链接: true, 发: 依赖.回执发 },
+      );
+    }
     return { 结果: "待挑" };
   }
 }

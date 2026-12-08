@@ -16,7 +16,7 @@ vi.mock("@/lib/capability-store", async (原) => ({
 }));
 vi.mock("@/lib/enterprise/feishu-events", async (原) => ({
   ...(await 原<object>()),
-  飞书入站能力开着: () => 开关.get("feishu-inbound") === true,
+  飞书入站能力开着: () => true,
   飞书直写开着: () => 开关.get("feishu-inbound") === true,
 }));
 const 请求态 = { 有请求: false };
@@ -27,6 +27,11 @@ vi.mock("next/headers", () => ({
   },
 }));
 vi.mock("@/lib/business", () => ({ getBusiness: async () => ({}) }));
+const 后续 = vi.fn(async (_u: unknown, _i: unknown): Promise<{ 话?: string }> => ({}));
+vi.mock("@/lib/agent/paste-autofill", async (原) => ({
+  ...(await 原<object>()),
+  粘贴直写后续: (u: unknown, i: unknown) => 后续(u, i),
+}));
 
 import { 处理入站消息, 飞书写前确认键 } from "@/lib/enterprise/feishu-direct";
 import { 挑客户写入, 待确认列表 } from "@/lib/enterprise/feishu-inbox";
@@ -94,6 +99,8 @@ const 建客户 = (name: string) =>
   prisma.customer.create({ data: { name, phone: "", salesOwnerId: 我 } });
 
 beforeEach(async () => {
+  后续.mockReset();
+  后续.mockResolvedValue({});
   await resetDb();
   开关.clear();
   请求态.有请求 = false;
@@ -258,6 +265,63 @@ describe("处理入站消息", () => {
     };
     await Promise.all([处理入站消息(行.id, 依赖), 处理入站消息(行.id, 依赖)]);
     expect(写们.length).toBe(1);
+  });
+});
+
+describe("第二步（粘贴直写后续）", () => {
+  it("飞书直写成功后调第二步：以发送人身份、带跟进 id 与业务", async () => {
+    const c = await 建客户("星河贸易有限公司");
+    const 行 = await 落(事件("text", { text: "星河贸易有限公司报价" }));
+    const r = await 处理入站消息(行.id, {
+      出卡: async () => ({ 卡们: [卡(c.id)] }),
+      写卡: 写成功([]),
+      回执发: async () => {},
+    });
+    expect(r.结果).toBe("已写入");
+    expect(后续).toHaveBeenCalledTimes(1);
+    expect(后续.mock.calls[0][0]).toMatchObject({ id: 我 });
+    expect(后续.mock.calls[0][1]).toEqual({ 跟进id: "fu_1", 业务: {} });
+  });
+
+  it("第二步抛错 → 不影响写入与回执", async () => {
+    后续.mockRejectedValue(new Error("补画像炸了"));
+    const c = await 建客户("星河贸易有限公司");
+    const 行 = await 落(事件("text", { text: "星河贸易有限公司报价" }));
+    const 发们: string[] = [];
+    const r = await 处理入站消息(行.id, {
+      出卡: async () => ({ 卡们: [卡(c.id)] }),
+      写卡: 写成功([]),
+      回执发: async (_o, m) => {
+        发们.push(m.正文);
+      },
+    });
+    expect(r.结果).toBe("已写入");
+    const 库 = await prisma.inboundCommunicationIngest.findUnique({ where: { id: 行.id } });
+    expect(库?.status).toBe("confirmed");
+    expect(库?.followUpId).toBe("fu_1");
+    expect(发们).toHaveLength(1);
+    expect(发们[0]).toContain("已记到");
+  });
+
+  it("第二步有话 → 接在回执后面", async () => {
+    后续.mockResolvedValue({ 话: "已自动补上项目画像 2 项" });
+    const c = await 建客户("星河贸易有限公司");
+    const 行 = await 落(事件("text", { text: "星河贸易有限公司报价" }));
+    const 发们: string[] = [];
+    await 处理入站消息(行.id, {
+      出卡: async () => ({ 卡们: [卡(c.id)] }),
+      写卡: 写成功([]),
+      回执发: async (_o, m) => {
+        发们.push(m.正文);
+      },
+    });
+    expect(发们[0]).toContain("已自动补上项目画像 2 项");
+  });
+
+  it("没写成（待挑）→ 不调第二步", async () => {
+    const 行 = await 落(事件("text", { text: "今天天气不错" }));
+    await 处理入站消息(行.id, { 出卡: async () => ({ 卡们: [] }) });
+    expect(后续).not.toHaveBeenCalled();
   });
 });
 

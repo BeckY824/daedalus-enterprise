@@ -16,7 +16,7 @@ vi.mock("@/lib/capability-store", async (原) => ({
 }));
 vi.mock("@/lib/enterprise/feishu-events", async (原) => ({
   ...(await 原<object>()),
-  飞书入站能力开着: () => 开关.get("feishu-inbound") === true,
+  飞书入站能力开着: () => true,
   飞书直写开着: () => 开关.get("feishu-inbound") === true,
 }));
 vi.mock("next/headers", () => ({
@@ -25,6 +25,20 @@ vi.mock("next/headers", () => ({
   },
 }));
 vi.mock("@/lib/business", () => ({ getBusiness: async () => ({}) }));
+let 取文字抛 = false;
+vi.mock("@/lib/enterprise/feishu-extract", async (原) => {
+  const m = await 原<typeof import("@/lib/enterprise/feishu-extract")>();
+  return {
+    ...m,
+    事件取文字: (...a: Parameters<typeof m.事件取文字>) => {
+      if (取文字抛) throw new Error("取文字炸了");
+      return m.事件取文字(...a);
+    },
+  };
+});
+vi.mock("@/lib/agent/paste-autofill", () => ({
+  粘贴直写后续: async () => ({}),
+}));
 
 import { 处理入站消息 } from "@/lib/enterprise/feishu-direct";
 import { 清回执记录 } from "@/lib/enterprise/feishu-receipt";
@@ -33,6 +47,7 @@ import {
   回执待挑话,
   回执未绑成员话,
   回执标题,
+  回执没取到文字话,
 } from "@/lib/enterprise/feishu-receipt-text";
 import {
   不支持文件话,
@@ -101,6 +116,7 @@ const 原链接 = process.env.ENT_PUBLIC_URL;
 beforeEach(async () => {
   await resetDb();
   开关.clear();
+  取文字抛 = false;
   发们 = [];
   清回执记录();
   开关.set("feishu-inbound", true);
@@ -124,6 +140,107 @@ afterEach(() => {
 });
 afterAll(async () => {
   await prisma.$disconnect();
+});
+
+describe("飞书入站回执：打码、开关、出错话术、不阻塞", () => {
+  it("客户名夹号码（不在公海）→ 回执正文是打码后的", async () => {
+    const c = await 建客户("星河13812345678贸易");
+    const 行 = await 落(事件("text", { text: "星河13812345678贸易的王总说下周定报价" }));
+    await 处理入站消息(行.id, {
+      出卡: async () => ({ 卡们: [卡(c.id)] }),
+      写卡: 写成功,
+      回执发: 假发,
+    });
+    expect(发们).toHaveLength(1);
+    expect(发们[0].正文).toContain("已记到");
+    expect(发们[0].正文).not.toContain("13812345678");
+    expect(发们[0].标题).not.toContain("13812345678");
+  });
+
+  it("先入队、再关直写开关、再执行 → 跳过，不写不回", async () => {
+    const c = await 建客户("星河贸易有限公司");
+    const 行 = await 落(事件("text", { text: "星河贸易有限公司报价" }));
+    开关.set("feishu-inbound", false); // 入站能力仍开着（替身恒 true），只关直写
+    const 写们: Proposal[] = [];
+    const r = await 处理入站消息(行.id, {
+      出卡: async () => ({ 卡们: [卡(c.id)] }),
+      写卡: async (_u, k) => {
+        写们.push(k);
+        return 写成功(_u, k);
+      },
+      回执发: 假发,
+    });
+    expect(r.结果).toBe("跳过");
+    expect(写们).toEqual([]);
+    expect(发们).toEqual([]);
+    const 库 = await prisma.inboundCommunicationIngest.findUnique({ where: { id: 行.id } });
+    expect(库?.status).toBe("pending");
+  });
+
+  it("出错：已取到文字 → 待挑话；没取到文字 → 请重新转发", async () => {
+    const 行1 = await 落(事件("text", { text: "星河贸易有限公司报价" }));
+    await 处理入站消息(行1.id, {
+      出卡: async () => {
+        throw new Error("模型挂了");
+      },
+      回执发: 假发,
+    });
+    expect(发们.map((x) => x.正文)).toEqual([回执待挑话]);
+
+    发们 = [];
+    取文字抛 = true;
+    const 行2 = await 落(事件("text", { text: "x" }, "om_x"));
+    await 处理入站消息(行2.id, { 回执发: 假发 });
+    expect(发们.map((x) => x.正文)).toEqual([回执没取到文字话]);
+    expect(发们[0].标题).toBe(回执标题);
+  });
+
+  it("出错且落 draft 的更新也失败 → 不回", async () => {
+    const 行 = await 落(事件("text", { text: "星河贸易有限公司报价" }));
+    const 真 = prisma.inboundCommunicationIngest.updateMany.bind(
+      prisma.inboundCommunicationIngest,
+    );
+    let n = 0;
+    const 探 = vi
+      .spyOn(prisma.inboundCommunicationIngest, "updateMany")
+      .mockImplementation(((a: never) =>
+        ++n === 1 ? 真(a) : Promise.reject(new Error("库挂了"))) as never);
+    try {
+      await 处理入站消息(行.id, {
+        出卡: async () => {
+          throw new Error("模型挂了");
+        },
+        回执发: 假发,
+      });
+    } finally {
+      探.mockRestore();
+    }
+    expect(发们).toEqual([]);
+  });
+
+  it("读成员抛错 → 不按待挑回", async () => {
+    const 行 = await 落(事件("text", { text: "星河贸易有限公司报价" }));
+    const 探 = vi
+      .spyOn(prisma.user, "findFirst")
+      .mockRejectedValue(new Error("库挂了"));
+    try {
+      await 处理入站消息(行.id, { 回执发: 假发 });
+    } finally {
+      探.mockRestore();
+    }
+    expect(发们).toEqual([]);
+  });
+
+  it("发送卡住不阻塞：回执发起后不等结果，处理入站消息照样返回", async () => {
+    const c = await 建客户("星河贸易有限公司");
+    const 行 = await 落(事件("text", { text: "星河贸易有限公司报价" }));
+    const r = await 处理入站消息(行.id, {
+      出卡: async () => ({ 卡们: [卡(c.id)] }),
+      写卡: 写成功,
+      回执发: () => new Promise(() => {}), // 永不返回
+    });
+    expect(r.结果).toBe("已写入");
+  });
 });
 
 describe("飞书入站回执", () => {
