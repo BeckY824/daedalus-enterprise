@@ -22,7 +22,7 @@ import { useNarrow } from "@/lib/roster";
 import type { 录音给界面 } from "@/lib/enterprise/coach-rec-db";
 import { 复制文字 } from "@/lib/clipboard";
 import { 按住上限毫秒, 点按上限毫秒, 最短录音毫秒, 录音每片毫秒, 片上限字节, type 打断原因 } from "@/lib/enterprise/coach-rec";
-import { 建片队列, 慢话, type 片队列, type 队列状态 } from "./uploader";
+import { 建片队列, 慢话, 丢段怎么办, 丢段怎么办, type 片队列, type 队列状态 } from "./uploader";
 import { 能网页录, 麦克风权限, 开麦, 开麦错话, 开录, 网页录每秒字节, type 网页录音 } from "./web-recorder";
 import { 在飞书里, 准备飞书录音, 飞书录每秒字节, type 飞书录音器 } from "./feishu-recorder";
 
@@ -53,6 +53,10 @@ const 倒数毫秒 = 30_000;
 async function 调(url: string, 体?: unknown): Promise<{ ok: boolean; 体: Record<string, unknown> }> {
   const r = await fetch(url, { method: "POST", credentials: "same-origin", cache: "no-store", headers: { "content-type": "application/json" }, body: JSON.stringify(体 ?? {}) });
   return { ok: r.ok, 体: (await r.json().catch(() => ({}))) as Record<string, unknown> };
+}
+/** 出错要收掉这一段：服务端已收到片就「保存已传的」（finish），一片没收到才 drop（F-071：飞书录出错 / 开录抛错不再连带删已传的片） */
+async function 丢或存(id: string, 已传片: number) {
+  return 调(`/api/coach-rec/${id}/${丢段怎么办(已传片)}`).catch(() => null);
 }
 const 话 = (x: { 体: Record<string, unknown> }, 默认: string) => (typeof x.体.error === "string" ? x.体.error : 默认);
 
@@ -152,7 +156,11 @@ export function HoldToTalkPanel({ projectId, 项目名, 续, 关, 改传文件 }
       set阶("空");
       set提示({ 话: 定的来源 === "飞书原生录" ? "这段没录下来（飞书录音出错）。这条前面是飞书录的，补的也得飞书录：先提交这条，要补的另录一条" : "这段没录下来（飞书录音出错），再按住一次会改用网页录", 坏: true });
       const id = await x.编号;
-      if (id) await 调(`/api/coach-rec/${id}/drop`).catch(() => null);
+      if (id) {
+        const r = await 丢或存(id, x.队列.状态().已传片);
+        if (r?.ok && r.体.录音) set录(r.体.录音 as 录音给界面);
+        router.refresh();
+      }
       return;
     }
     const id = await x.编号;
@@ -177,7 +185,9 @@ export function HoldToTalkPanel({ projectId, 项目名, 续, 关, 改传文件 }
         return;
       }
       set阶("空");
-      set提示({ 话: 错, 坏: true });
+      // 第一段被拒：和补段一样明说，并刷新让草稿条立刻出现（已传上去的片还在，可「保存已传的」）
+      set提示({ 话: `${错}（已传上去的在草稿条里，可以保存或删掉）`, 坏: true });
+      router.refresh();
       return;
     }
     const 秒 = Math.round((前面 + 时长) / 1000);
@@ -249,7 +259,12 @@ export function HoldToTalkPanel({ projectId, 项目名, 续, 关, 改传文件 }
       for (const t of 流?.getTracks() ?? []) t.stop();
       这次.current = null;
       set阶("空");
-      void 编号.then((id) => { if (id) void 调(`/api/coach-rec/${id}/drop`).catch(() => null); });
+      void 编号.then(async (id) => {
+        if (!id) return;
+        const r = await 丢或存(id, 队列.状态().已传片);
+        if (r?.ok && r.体.录音) set录(r.体.录音 as 录音给界面);
+        router.refresh();
+      });
       return set提示({ 话: "录音开不起来，可以改用「传录音文件」", 坏: true });
     }
     x.起 = Date.now();
@@ -280,15 +295,23 @@ export function HoldToTalkPanel({ projectId, 项目名, 续, 关, 改传文件 }
     return () => clearInterval(t);
   }, [阶, 还能, 收尾]);
 
-  // 打断：页面转后台（锁屏、切 App、来电界面盖上来）当作松手；点按录音录着离开页面先问
+  // 打断：页面转后台（锁屏、切 App、来电界面盖上来）当作松手；录着（按住、点按都一样）离开页面先问
   useEffect(() => {
     if (阶 !== "录") return;
     const 藏 = () => { if (document.visibilityState === "hidden") void 收尾({ 打断: "锁屏或切到后台" }); };
     const 走 = (e: BeforeUnloadEvent) => { e.preventDefault(); e.returnValue = ""; };
     document.addEventListener("visibilitychange", 藏);
-    if (式 === "点按") window.addEventListener("beforeunload", 走);
+    window.addEventListener("beforeunload", 走);
     return () => { document.removeEventListener("visibilitychange", 藏); window.removeEventListener("beforeunload", 走); };
-  }, [阶, 式, 收尾]);
+  }, [阶, 收尾]);
+
+  // 录完在等片传完（收）时刷新 / 关页也会丢内存里没传的片：同样挂 beforeunload
+  useEffect(() => {
+    if (阶 !== "收") return;
+    const 走 = (e: BeforeUnloadEvent) => { e.preventDefault(); e.returnValue = ""; };
+    window.addEventListener("beforeunload", 走);
+    return () => window.removeEventListener("beforeunload", 走);
+  }, [阶]);
 
   // 按住空格 = 按住按钮：只在焦点在录音按钮上、或者面板本身（面板、弹框框体、没有别的焦点）时；焦点在别的按钮、输入框、选项上不拦（PR3 审查）。
   // 按住说话录着按 Esc = 取消；点按录音 Esc 不管用（取消要点「取消」再确认）
