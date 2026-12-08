@@ -102,10 +102,13 @@ describe("单人单日点数上限", () => {
   });
 
   it("北京日界按固定 UTC+8：UTC 15:59 与 16:00 分属两个北京日", () => {
-    const a = 北京今日零点(new Date("2026-12-03T15:59:59.999Z"));
-    const b = 北京今日零点(new Date("2026-12-03T16:00:00.000Z"));
-    expect(a.toISOString()).toBe("2026-12-02T16:00:00.000Z");
-    expect(b.toISOString()).toBe("2026-12-03T16:00:00.000Z");
+    // 固定整天数的时刻（不写日历日期）；期望值跟着输入推算
+    const 日 = 86400e3;
+    const 某日零点UTC = 20000 * 日;
+    const a = 北京今日零点(new Date(某日零点UTC + 16 * 3600e3 - 1));
+    const b = 北京今日零点(new Date(某日零点UTC + 16 * 3600e3));
+    expect(a.getTime()).toBe(某日零点UTC - 8 * 3600e3);
+    expect(b.getTime()).toBe(某日零点UTC + 16 * 3600e3);
   });
 
   it("授权没写上限（不限）：用多少都不拦", async () => {

@@ -66,6 +66,8 @@ const 乙 = "pb_xs_b";
 let 客户: string, 项目: string, 乙客户: string;
 const 跟进们: string[] = [];
 
+/** 测试数据用的固定时刻（整天数毫秒，不写日历日期；期望值只看相对先后） */
+const 固定基准 = 20000 * 86400e3;
 const 基 = (改: Partial<授权> = {}): 授权 => ({ 版本: 1, 客户: "测试", 席位: null, 到期: null, 点数月额: 1000, 点数只记账: false, 启用功能: ["*"], 签发时间: "2026-12-01T00:00:00Z", ...改 });
 const 计量态 = (): 授权状态 => ({ 状态: "有效", 授权: 基() });
 const 非计量态 = (): 授权状态 => ({ 状态: "缺失", 原因: "x" });
@@ -82,11 +84,11 @@ beforeAll(async () => {
   客户 = (await raw.customer.create({ data: { name: "测试甲公司", phone: "13800138000", remark: "备注里写了 13911112222 和 a.b@demo.com", salesOwnerId: 甲 } })).id;
   乙客户 = (await raw.customer.create({ data: { name: "测试乙公司", phone: "13800000002", salesOwnerId: 乙 } })).id;
   const 联系人 = await raw.contact.create({ data: { customerId: 客户, name: "李联系", position: "采购", phone: "13700001111", email: "li@demo.com", wechat: "li_wx_123456", isPrimary: true } });
-  项目 = (await raw.project.create({ data: { name: "甲的项目", customerId: 客户, ownerId: 甲, creatorId: 甲, phase: "商机", node: "方案报价", nextStepText: "周五前发方案，打 13600002222 确认", nextStepAt: new Date("2026-12-05T02:00:00Z"), contactId: 联系人.id } })).id;
+  项目 = (await raw.project.create({ data: { name: "甲的项目", customerId: 客户, ownerId: 甲, creatorId: 甲, phase: "商机", node: "方案报价", nextStepText: "周五前发方案，打 13600002222 确认", nextStepAt: new Date(固定基准 + 5 * 86400e3), contactId: 联系人.id } })).id;
   await raw.project.create({ data: { name: "乙的项目", customerId: 乙客户, ownerId: 乙, creatorId: 乙 } });
   await raw.projectContact.create({ data: { projectId: 项目, contactId: 联系人.id, roles: JSON.stringify(["决策人"]), stance: "支持" } });
   const 记 = async (title: string, content: string, 分: number) => {
-    const f = await raw.followUp.create({ data: { type: "PHONE", title, content, customerId: 客户, ownerId: 甲, occurredAt: new Date(Date.UTC(2026, 10, 20, 2, 分)) } });
+    const f = await raw.followUp.create({ data: { type: "PHONE", title, content, customerId: 客户, ownerId: 甲, occurredAt: new Date(固定基准 - 10 * 86400e3 + 分 * 60e3) } });
     await raw.followUpProject.create({ data: { followUpId: f.id, projectId: 项目, node: "方案报价" } });
     跟进们.push(f.id);
   };
@@ -289,7 +291,7 @@ describe("战前速览", () => {
     const 分走项 = await raw.project.create({
       data: { name: "已分给销售的项目", customerId: 市建客.id, ownerId: 甲, creatorId: 市, phase: "商机", node: "方案报价", nextStepText: "销售私下报价机密", painPoints: "内部底价痛点" },
     });
-    const f分走 = await raw.followUp.create({ data: { type: "PHONE", title: "销售跟进", content: "销售在分走项目上的私密沟通", customerId: 市建客.id, ownerId: 甲, occurredAt: new Date("2026-12-01T02:00:00Z") } });
+    const f分走 = await raw.followUp.create({ data: { type: "PHONE", title: "销售跟进", content: "销售在分走项目上的私密沟通", customerId: 市建客.id, ownerId: 甲, occurredAt: new Date(固定基准 + 1 * 86400e3) } });
     await raw.followUpProject.create({ data: { followUpId: f分走.id, projectId: 分走项.id, node: "方案报价" } });
 
     // 部市（市场部但业务角色是 sales）自己建、已分给甲的项目：项目页去向 返回「转向」→ 按项目进入同样被拒
@@ -358,8 +360,8 @@ describe("战前速览", () => {
     const 批项ids = Array.from({ length: 105 }, (_, i) => `pb_pool_p_${i}`);
     const 转手客 = "pb_pool_c_turn";
     const 转手项 = "pb_pool_p_turn";
-    const 现在 = new Date("2026-12-02T01:00:00Z");
-    const 更晚 = new Date("2026-12-02T02:00:00Z");
+    const 现在 = new Date(固定基准 + 2 * 86400e3);
+    const 更晚 = new Date(固定基准 + 2 * 86400e3 + 3600e3);
     await raw.customer.createMany({
       data: [...批客ids, 转手客].map((id, i) => ({ id, name: `公海批量客户${i}`, phone: "", salesOwnerId: 占位 })),
     });
