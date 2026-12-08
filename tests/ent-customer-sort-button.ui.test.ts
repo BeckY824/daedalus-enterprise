@@ -60,7 +60,8 @@ async function 开(w: number, 设: Record<string, unknown> = {}): Promise<{ page
   await page.addStyleTag({ content: w >= 768 ? "#root{margin-left:220px;padding:22px 26px}" : "#root{padding:12px 16px}" });
   await page.evaluate((x) => Object.assign(window, x), 设);
   await page.addScriptTag({ content: 包 });
-  await page.locator("tr.ant-table-row").first().waitFor();
+  // 窄屏（≤767）是轻卡片、表格只藏不卸：等行挂上即可，不要求可见
+  await page.locator("tr.ant-table-row").first().waitFor({ state: "attached" });
   return { page, errors };
 }
 const 参数 = (page: Page) => page.evaluate(() => new URL(String((window as unknown as { __push?: string }).__push || "/x"), "http://a").searchParams.get("sort"));
