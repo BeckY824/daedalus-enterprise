@@ -24,20 +24,31 @@ export const 角色名: Record<业务角色, string> = {
  * 管理员（admin，11-01）、销售教练（coach，11-17「照只读管理员那套」）。permissions.ts 只读角色、line-viewer.ts 按线、卡点只读都认这一份
  */
 export const 只读业务角色: readonly 业务角色[] = ["admin", "coach"];
+/** 管理员能兼的业务角色（P-角色-02，E-789 三，12-03）：只销售、销售管理；不兼总管理，别的角色也不兼 */
+export const 管理员可兼角色: readonly 业务角色[] = ["sales", "sales_mgr"];
 /**
- * E-821（12-04）：多角色取并集——教练这条「只读」只在没有别的角色给写权限时生效：
- * 管理员（admin）照旧一票否决；教练只在角色全是 coach / admin 时才只读（纯教练），兼了销售等的按那些角色走。
+ * 兼管理员（P-角色-02）：有 admin、没有 director，又兼了销售 / 销售管理。权限取并集：
+ * 只读的部分照旧（不进后台设置、不导入导出，这些本来只认总管理）；写、当负责人、领公海按所兼角色走（只读角色() 对他是 false）；
+ * 管理员给的「看全部」落在 permissions.ts 管理员看全部（设了业务线的按线只看）
+ */
+export const 是兼管理员们 = (们: readonly string[]): boolean =>
+  们.includes("admin") && !们.includes("director") && 们.some((r) => 管理员可兼角色.includes(r as 业务角色));
+/**
+ * E-821（12-04）：多角色取并集——只读这条只在没有别的角色给写权限时生效：
+ * 管理员（admin）单身份（可加教练）= 只读；兼了销售 / 销售管理的（兼管理员，P-角色-02）按所兼角色走；
+ * 教练只在角色全是 coach / admin 时才只读（纯教练），兼了销售等的按别的角色走。总管理压过一切（不只读）
  */
 export const 是只读角色们 = (们: readonly string[]): boolean =>
-  !们.includes("director") && (们.includes("admin") || (们.includes("coach") && 们.every((r) => r === "coach")));
+  !们.includes("director") && !是兼管理员们(们) && (们.includes("admin") || (们.includes("coach") && 们.every((r) => r === "coach")));
 /** 兼教练：有 coach、没有 director / admin，另还有别的角色（并集：教练给看全部，别的角色给写） */
 export const 是兼教练们 = (们: readonly string[]): boolean =>
   们.includes("coach") && !们.includes("director") && !们.includes("admin") && 们.some((r) => r !== "coach");
 /** 这组角色能不能一起设：能 = null；不能 = 那一句（设置页下拉、服务端 设成员 共用） */
 export function 角色组合问题(们: readonly string[]): string | null {
-  // 只读管理员是这个人的身份（一票否决，P-判定-02、P-转-01）：兼别的角色会和「任一角色放行」打架，存的时候就拦（审核 11-18 权限 P2-1）
-  // 销售教练兼管理员照旧可以（Q10 定的：教练也是只看，不和一票否决打架）
-  if (们.includes("admin") && 们.some((r) => r !== "admin" && r !== "coach")) return "只读管理员不兼其他业务角色";
+  // 管理员不兼总管理（P-角色-02：总管理本来就能看全部、写全部）
+  if (们.includes("admin") && 们.includes("director")) return "管理员不兼总管理";
+  // 管理员只兼销售、销售管理（E-789 三，12-03）；教练照旧可兼；别的角色没定，仍拦
+  if (们.includes("admin") && 们.some((r) => r !== "admin" && r !== "coach" && !管理员可兼角色.includes(r as 业务角色))) return "管理员只能兼销售、销售管理，不兼其他业务角色";
   // P-教练-09「教练不兼角色」12-04 废（E-821）：教练可兼别的角色，权限取并集
   return null;
 }

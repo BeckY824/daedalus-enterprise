@@ -81,9 +81,9 @@ describe("系统管理员新增", () => {
     expect((await prisma.auditLog.findFirst({ where: { entity: "User", action: "create", entityId: plain2.id } }))?.summary).toContain("新建成员「plain2」");
   });
 
-  it("只读管理员兼销售、乱填的角色：拒，一行不写（教练兼销售类 E-821 起能存）", async () => {
+  it("管理员兼市管、乱填的角色：拒，一行不写（教练兼销售类 E-821 起能存）", async () => {
     当(系统);
-    expect(await saveUser(新("bad-adm", ["admin", "sales"]))).toMatchObject({ ok: false, error: "只读管理员不兼其他业务角色" });
+    expect(await saveUser(新("bad-adm", ["admin", "marketing_mgr"]))).toMatchObject({ ok: false, error: "管理员只能兼销售、销售管理，不兼其他业务角色" });
     expect(await saveUser(新("bad-x", ["boss"]))).toMatchObject({ ok: false, error: "没有这个角色" });
     expect(await prisma.user.count({ where: { email: { startsWith: "bad-" } } })).toBe(0);
   });

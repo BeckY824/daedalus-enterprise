@@ -152,13 +152,14 @@ describe("没设业务角色 = 只看公海（QA #2、V3.5.1）", () => {
 });
 
 describe("管理员（admin）：看全部、任何写都拒", () => {
-  it("只读角色：admin 是；兼了别的角色也是；兼了总管理就不是", () => {
+  it("只读角色：admin 是；兼了销售 / 销管就不是（P-角色-02，按所兼角色）；兼了总管理就不是", () => {
     const o = 组织of([{ id: "a", bizRole: "admin" }, { id: "a+s", bizRole: "admin,sales" }, { id: "a+d", bizRole: "admin,director" }]);
     expect(只读角色({ id: "a" }, o)).toBe(true);
-    expect(只读角色({ id: "a+s" }, o)).toBe(true);
+    expect(只读角色({ id: "a+s" }, o)).toBe(false);
     expect(只读角色({ id: "a+d" }, o)).toBe(false);
-    // 兼了销售、自己是负责人：照样改不了
-    expect(能编辑项目({ id: "a+s" }, { ownerId: "a+s" }, o)).toBe(false);
+    // 兼了销售、自己是负责人：能改（P-角色-02、P-判定-02）；别人负责的改不了
+    expect(能编辑项目({ id: "a+s" }, { ownerId: "a+s" }, o)).toBe(true);
+    expect(能编辑项目({ id: "a+s" }, { ownerId: "a" }, o)).toBe(false);
   });
   it("不是企业版没有只读角色", () => {
     vi.stubEnv("CRM_ENTERPRISE", "");
