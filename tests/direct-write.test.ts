@@ -144,6 +144,20 @@ describe("认客户", () => {
     expect(await 认客户({ 原话: "NO.00012 今天回复了报价", 卡们: [卡(c.id)], 我, 号, 入口: "首页AI框" })).toEqual({ 状态: "唯一", 客户id: c.id, 卡id: "followup-0-x" });
   });
 
+  it("编号后面紧跟数字不算：NO.123456 不当 NO.12345", async () => {
+    const c = await 建客户("某某公司", undefined, 12345);
+    expect((await 认客户({ 原话: "NO.123456 今天回复了报价", 卡们: [卡(c.id)], 我, 号, 入口: "首页AI框" })).状态).toBe("没认出");
+    expect((await 认客户({ 原话: "NO.12345，今天回复了报价", 卡们: [卡(c.id)], 我, 号, 入口: "首页AI框" })).状态).toBe("唯一");
+  });
+
+  it("两字个人客户名 / 带称呼的简称不单独作强依据；与号码同时出现则认", async () => {
+    const c = await 建客户("张伟", { name: "赵六七", phone: "13912345678" });
+    expect((await 认客户({ 原话: "张伟说下周定\n报价\n第三行", 卡们: [卡(c.id)], 我, 号, 入口: "首页AI框" })).状态).toBe("没认出");
+    expect((await 认客户({ 原话: "张伟 13912345678 说下周定", 卡们: [卡(c.id)], 我, 号, 入口: "首页AI框" })).状态).toBe("唯一");
+    const d = await prisma.customer.create({ data: { name: "星河贸易有限公司", shortName: "王总", phone: "", salesOwnerId: 我 } });
+    expect((await 认客户({ 原话: "王总说下周定", 卡们: [卡(d.id)], 我, 号, 入口: "首页AI框" })).状态).toBe("没认出");
+  });
+
   it("写前确认开关不经授权层：按授权模式只启用直写键，打开确认开关后不直写", async () => {
     const c = await 建客户("星河贸易有限公司");
     const 旧企业 = process.env.CRM_ENTERPRISE;
