@@ -14,7 +14,7 @@ import { useBusiness } from "@/lib/business-client";
 export default function MobileNoteSheet({ open, onClose, 去 }: { open: boolean; onClose: () => void; 去: (href: string) => void }) {
   const b = useBusiness();
   const [候选, set候选] = useState<可挑客户[]>([]);
-  const [搜着, set搜着] = useState(false);
+  const [搜着, set搜着] = useState(true);
   const 次 = useRef(0);
 
   function 搜(词: string) {
@@ -27,7 +27,14 @@ export default function MobileNoteSheet({ open, onClose, 去 }: { open: boolean;
   }
 
   // 挂上就拉一次「最近跟进的几位」（不靠 afterOpenChange：动画回调在部分环境不触发）
-  useEffect(() => { 搜(""); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  // 搜着 初值 true，effect 里只在异步回调里 set，不同步 setState
+  useEffect(() => {
+    const n = ++次.current;
+    void 搜客户("")
+      .then((rows) => { if (n === 次.current) set候选(rows); })
+      .catch(() => { if (n === 次.current) set候选([]); })
+      .finally(() => { if (n === 次.current) set搜着(false); });
+  }, []);
 
   return (
     <Modal
