@@ -1,0 +1,71 @@
+/**
+ * 合并客户：创建人、客户来源渠道、渠道触点、客户分配四项，两家不同时取「建档更早」那家的值（E-1050，客户 12-08 答复）。
+ * 本文件只放纯函数（不碰库、不取现在的时间），好单测。
+ *
+ * 「更早」按顺序判：
+ *   ① 两家都有建档时间且不一样 → 比建档时间；
+ *   ② 一家有一家空 → 空的算更晚；
+ *   ③ 建档时间都空（或一样）→ 编号小的更早，编号按数值比（去掉 NO. 前缀）；
+ *   ④ 编号也比不出（缺 / 相等 / 非数字）→ 比各自名下最早关联记录时间（项目、联系人、首条沟通取最小），空的算更晚；
+ *   都比不出 = 平，取值照旧不动（留下那家的）。
+ */
+export type 早晚材料 = {
+  建档时间?: Date | null;
+  /** 数字，或带 NO. 前缀的文字 */
+  编号?: number | string | null;
+  /** 名下最早关联记录时间（项目 createdAt、联系人 createdAt、首条沟通时间取最小）；第④档才需要 */
+  最早关联?: Date | null;
+};
+export type 谁早 = "留下" | "并掉" | "平";
+
+/** 编号取数值：数字、或去掉 NO. 前缀后全是数字的文字；其余（空、负、小数、非数字）= 比不出 */
+export function 编号数值(v: number | string | null | undefined): number | null {
+  if (v === null || v === undefined) return null;
+  const n = typeof v === "number" ? v : /^\d+$/.test(v.trim().replace(/^NO\./i, "")) ? Number(v.trim().replace(/^NO\./i, "")) : NaN;
+  return Number.isInteger(n) && n > 0 ? n : null;
+}
+
+const 时 = (d: Date | null | undefined): number | null => (d instanceof Date && !Number.isNaN(d.getTime()) ? d.getTime() : null);
+
+/** 两个可空时间比早晚：有的比空的早；都有且不同比大小；都空或相等 = 平（下一档接着比） */
+function 比时间(a: number | null, b: number | null): 谁早 {
+  if (a !== null && b !== null) return a < b ? "留下" : a > b ? "并掉" : "平";
+  if (a !== null) return "留下";
+  if (b !== null) return "并掉";
+  return "平";
+}
+
+/** 第④档要不要去查关联记录：前三档都判不出时才查 */
+export function 要查关联记录(留下: 早晚材料, 并掉: 早晚材料): boolean {
+  return 前三档(留下, 并掉) === "平";
+}
+
+function 前三档(留下: 早晚材料, 并掉: 早晚材料): 谁早 {
+  const 一 = 比时间(时(留下.建档时间), 时(并掉.建档时间));
+  if (一 !== "平") return 一;
+  const a = 编号数值(留下.编号);
+  const b = 编号数值(并掉.编号);
+  if (a !== null && b !== null && a !== b) return a < b ? "留下" : "并掉";
+  return "平";
+}
+
+export function 谁建档更早(留下: 早晚材料, 并掉: 早晚材料): 谁早 {
+  const 前 = 前三档(留下, 并掉);
+  if (前 !== "平") return 前;
+  return 比时间(时(留下.最早关联), 时(并掉.最早关联));
+}
+
+export const 取早四项 = ["创建人", "来源渠道", "渠道触点", "客户分配"] as const;
+export type 取早项 = (typeof 取早四项)[number];
+export type 取早值 = Record<取早项, string | null>;
+
+/**
+ * 四项各自取值：两家不一样、且更早那家有值时才取它；更早那家是空的不拿空去盖有值的（不抹掉数据）；平 = 都不动。
+ * 返回要改成的格（只含真要改的项，值 = 并掉那家的）。更早是留下那家 = 不用改，返回空。
+ */
+export function 取早要改的(早: 谁早, 留下: 取早值, 并掉: 取早值): Partial<Record<取早项, string>> {
+  const 改: Partial<Record<取早项, string>> = {};
+  if (早 !== "并掉") return 改;
+  for (const k of 取早四项) if (留下[k] !== 并掉[k] && 并掉[k] !== null && 并掉[k] !== "") 改[k] = 并掉[k]!;
+  return 改;
+}
