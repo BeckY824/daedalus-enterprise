@@ -20,7 +20,7 @@
  * 没配 SHARED_WORKSPACE 的话，这个工作区照样能用，只是少了共享环境该有的两道防护：
  * 手机号不打码、设置页仍然摆着管理员那几栏（其中「测试连接」会拿平台 Key 往外发请求）。
  *
- * 到期日设在 2099 年：`computeWritable` 判的是 trialEndsAt > now，所以它永远可写。
+ * 到期日设在 100 年后（当前时刻 + 100 年）：`computeWritable` 判的是 trialEndsAt > now，所以它永远可写。
  * **故意不标成已付费**——已付费等于 AI 不限次，而这套密码在多个团队手里，
  * 那就是把模型账单敞开。它按账本限次（注册赠送 + 每日补）。
  */
@@ -54,7 +54,11 @@ async function main() {
     name: 团队名,
     account,
     slug,
-    trialEndsAt: new Date("2099-12-31T00:00:00Z"),
+    trialEndsAt: (() => {
+      const d = new Date();
+      d.setUTCFullYear(d.getUTCFullYear() + 100);
+      return d;
+    })(),
   });
 
   console.log(`建了工作区：${团队名}  slug=${ws.slug}  库=${ws.dbFile}`);

@@ -15,7 +15,7 @@ import { 联系方式文, 记联系号码改动, 前后明细 } from "@/lib/ente
 import { 看全部, 读的我 } from "@/lib/team-scope";
 import { 不在了 } from "@/lib/not-there";
 import { 联系人姓名问题 } from "@/lib/enterprise/customer-v2";
-import { 认回打码号, 号键 } from "@/lib/phone";
+import { 认回其一, 打码号对不上话, 号键 } from "@/lib/phone";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 客户事项挡 } from "@/lib/enterprise/follow-perm";
 import { 仅项目可见 } from "@/lib/enterprise/project-only-customers";
@@ -45,11 +45,17 @@ async function 准备(input: 交来的, 原: 原联系人 | null, 跳过的联�
   const 企 = 规整企业联系人(input.企业 ?? {});
   if (!企.ok) return 企;
   const 原号们 = [...(原?.contactMethods ?? []), ...(原?.phone ? [{ kind: "phone", value: 原.phone }] : [])];
+  let 打码对不上 = false;
+  const 用过 = new Map<string, number>();
   const 交的号们 = input.企业 && Array.isArray(input.企业.号码们)
-    ? input.企业.号码们.map((r) => (r && typeof r.value === "string" && r.value.includes("*")
-        ? { ...r, value: 原号们.find((o) => o.kind === r.kind && 认回打码号(r.value, o.value) === o.value)?.value ?? r.value }
-        : r))
+    ? input.企业.号码们.map((r) => {
+        if (!(r && typeof r.value === "string" && r.value.includes("*"))) return r;
+        const 认 = 认回其一(r.value, r.kind, 原号们, 用过);
+        if ("不认" in 认) { 打码对不上 = true; return r; }
+        return { ...r, value: 认.号 };
+      })
     : null;
+  if (打码对不上) return { ok: false as const, error: 打码号对不上话 };
   // 只验新加的、改过的行（11-17，同 saveContact）
   const 号 = 交的号们 ? await 验联系人号码们(交的号们, 原?.contactMethods.map((x) => x.kind) ?? [], 原 ? (原.contactMethods.length ? 原.contactMethods : 联系人号码们(原, [])) : []) : null;
   if (号 && !号.ok) return 号;

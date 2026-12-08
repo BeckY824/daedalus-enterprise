@@ -14,7 +14,7 @@ import { businessTimeZone } from "@/lib/business-clock";
 import { 本地模式, 归属对不上, 读 as 读云端凭据 } from "@/lib/desktop/cloud";
 import { multiTenant } from "@/lib/tenant/context";
 import { 企业版 } from "@/lib/enterprise/switch";
-import ProfileSuggestHost from "@/components/ProfileSuggestHost";
+import ProfileSuggestLazy from "@/components/ProfileSuggestLazy";
 import { 自定产品名 } from "@/lib/enterprise/brand";
 import { 读演示名单 } from "@/lib/enterprise/demo-switch";
 import { 演示登录 } from "@/app/login/demo-actions";
@@ -32,11 +32,13 @@ import { 背调有入口 } from "@/lib/research/channel";
 import { 能首页背调 } from "@/lib/research/ent-store";
 import { 客户背调开着 } from "@/lib/research/ent-switch";
 import { 权限组织 } from "@/lib/enterprise/org";
+import { 在职成员名 } from "@/lib/enterprise/member-names";
 import { ResearchEntryProvider } from "@/components/research/ResearchEntry";
 import TruncTip from "@/components/TruncTip";
 import { 槽位 } from "@/components/SlotSkeleton";
 import { 读预热设置 } from "@/lib/nav-prewarm";
 import UpdateBanner from "@/components/UpdateBanner";
+import PageFreshness from "@/components/PageFreshness";
 import ErrorReporter from "@/components/ErrorReporter";
 import { 遥测开着 } from "@/lib/telemetry/store";
 import { 本次构建号 } from "@/lib/build-id";
@@ -107,7 +109,7 @@ export default async function AppLayout({
     剩下这些决定壳长什么样（菜单、账号菜单里的名单、收藏两栏），照旧等，但一起起、不再一样等完再起下一样：
     记下分机留存起、业务术语、UA、AI 面板要的模型清单和计次、收藏、切换视图、演示名单、工作区
   */
-  const [, business, ua, 有AI, models, 收藏, 项目收藏, 视图, AI计次, 演示名单, workspaces] = await Promise.all([
+  const [, business, ua, 有AI, models, 收藏, 项目收藏, 视图, AI计次, 演示名单, workspaces, 成员名] = await Promise.all([
     // 升级后第一次进来：记下「号码从这一刻起留着分机」，查重据此只拿主号认这之前的老记录（lib/phone-dedupe）。只写一次
     记下分机留存起(),
     // 业务术语（学员/客户、院校/年级/专业…）：全站客户端组件从这里拿
@@ -138,6 +140,8 @@ export default async function AppLayout({
     有AIP.then((有) => (有 ? 读AI计次({ 问余额: false }) : 不计次)),
     读演示名单(),
     user.accountId ? accessibleWorkspacesFor(user.accountId) : Promise.resolve([]),
+    // AI 面板把地址栏的负责人 id 说成人名用；只企业版查
+    有AIP.then((有) => (有 ? 在职成员名() : {})),
   ]);
   const [视图名单, 视图票在, 视图身份] = 视图;
   const 正在视图 = user.视图由 ? { 名: user.name, 身份: 视图身份 ?? (await 视图身份说明(user.id)) } : 视图票在 ? { 名: null } : null;
@@ -172,6 +176,7 @@ export default async function AppLayout({
         产品名={自定产品名() ?? undefined}
         pane={pane}
         ai={有AI ? { models } : null}
+        成员名={成员名}
         收藏={收藏}
         项目收藏={项目收藏}
         演示名单={演示名单}
@@ -192,9 +197,11 @@ export default async function AppLayout({
       <槽位 名="modal">{modal}</槽位>
       <TruncTip />
       {/* 沟通保存后的「补画像」建议卡（D2）：项目详情、客户页记沟通都发信号，这里接、浮在右下；只企业版只用项目时挂 */}
-      {企业版() && business.projectMode === true && <ProfileSuggestHost />}
+      {企业版() && business.projectMode === true && <ProfileSuggestLazy />}
       {/* 发过版了、这一页还是老的：顶上提示刷新（lib/stale-deploy.ts）。编号是这一次渲染时的，客户端只认第一次拿到的 */}
       <UpdateBanner 载入时={本次构建号()} />
+      {/* 先出缓存、后台更新（PR-D）：切到客户 / 项目详情时问「变了没」，变了才后台刷新；客户列表走 60 秒兜底 */}
+      <PageFreshness />
       {/* 企业版运行记录（28-⑤）：浏览器里没人接住的错报给服务器，每天出摘要（lib/telemetry/、scripts/telemetry-daily.mjs） */}
       {遥测开着() && <ErrorReporter />}
       </ResearchEntryProvider>

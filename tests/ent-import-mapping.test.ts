@@ -6,7 +6,9 @@ import {
   规则对值,
   规则对负责人,
   猜映射,
+  客户类型留空提醒,
   模拟建议,
+  汇总客户类型留空,
   选建议器,
   说明键,
   type 建议器,
@@ -253,6 +255,44 @@ describe("猜映射", () => {
     const 头 = ["联系人姓名", "手机"];
     const { 提醒 } = await 猜映射({ 表: [表("contact", 头, [["小王", "138"]])], 记录: [], 候选: 成员们, 默认负责人Id: "u-zhang", 建议器: null });
     expect(提醒.join("\n")).toContain("联系人表没认出「所属客户」列");
+  });
+
+  it("客户表没有电话、WhatsApp、邮箱、原系统 ID 时只提醒，映射上不加记号", async () => {
+    const 头 = ["客户全称", "客户负责人"];
+    const 行 = [["虚构甲公司", "张伟"]];
+    const { 映射, 提醒 } = await 猜映射({ 表: [表("customer", 头, 行)], 记录: 记录("customer", 头, 行), 候选: 成员们, 默认负责人Id: "u-zhang", 建议器: null });
+    expect(提醒.join("\n")).toContain("按「全称」认同一家");
+    expect(映射).not.toHaveProperty("认人缺列");
+    expect(Object.values(映射.列.customer ?? {})).not.toContain("认人缺列");
+  });
+
+  it.each([
+    ["手机", false],
+    ["whatsapp", false],
+    ["邮箱", false],
+    ["记录ID", false],
+    ["座机", true],
+  ])("认人列「%s」：缺四列才提醒（座机不算）", async (列, 要提醒) => {
+    const 头 = ["客户全称", 列];
+    const { 提醒 } = await 猜映射({ 表: [表("customer", 头, [["虚构甲公司", "样例"]])], 记录: [], 候选: 成员们, 默认负责人Id: "u-zhang", 建议器: null });
+    expect(提醒.join("\n").includes("按「全称」认同一家")).toBe(要提醒);
+  });
+
+  it("客户类型留空只汇总一般客户、意向客户、成交客户、新客户", () => {
+    const 记录 = [
+      { 实体: "customer", 字段: { 类型: "意向客户" } },
+      { 实体: "customer", 字段: { 类型: " 意向客户 " } },
+      { 实体: "customer", 字段: { 类型: "新客户" } },
+      { 实体: "customer", 字段: { 类型: "终端客户" } },
+      { 实体: "customer", 字段: { 类型: "" } },
+      { 实体: "contact", 字段: { 类型: "一般客户" } },
+    ];
+    const 汇总 = 汇总客户类型留空(记录, { 类型: "customerType" });
+    expect(汇总).toEqual([{ 词: "意向客户", 条数: 2 }, { 词: "新客户", 条数: 1 }]);
+    expect(客户类型留空提醒(汇总)).toContain("「意向客户」2 条");
+    expect(客户类型留空提醒(汇总)).toContain("「新客户」1 条");
+    expect(客户类型留空提醒(汇总)).not.toContain("终端客户");
+    expect(客户类型留空提醒([])).toBeNull();
   });
 });
 

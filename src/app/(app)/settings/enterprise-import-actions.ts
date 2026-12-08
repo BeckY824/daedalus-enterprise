@@ -78,6 +78,8 @@ export type 企业版概况 = {
   待定冲突: number;
   快照们: { id: string; 来源: 来源; 名: string; 条数: number; 人名: string; 时间: string }[];
   成员们: { id: string; name: string }[];
+  /** 已停用成员 id → 名字：映射里存着停用成员时，下拉按名字显示「（已停用）」，不露 id */
+  全部成员名: Record<string, string>;
   /** 报告上改「原值 → 我们的值」时能选的（跟进方式存英文，说法是中文） */
   合法值们: Record<值对照名, { 值: string; 说法: string }[]>;
 };
@@ -91,7 +93,7 @@ const 列多少批 = 200;
 export async function 企业版导入概况(): Promise<企业版概况> {
   await 要管理员();
   const 项目 = await 企业版只用项目();
-  const [批们, 待定冲突, 快照们, 成员们, 同步] = await Promise.all([
+  const [批们, 待定冲突, 快照们, 成员们, 同步, 下拉候选] = await Promise.all([
     prisma.entImportBatch.findMany({
       // 冲突处理批（定冲突「采用原系统」建的）也列：能撤回、恢复，不列界面上就撤不了（11-03 完成度 D7-2）
       where: { kind: { in: ["full", "sync", "resolve"] } },
@@ -103,6 +105,7 @@ export async function 企业版导入概况(): Promise<企业版概况> {
     列快照(),
     prisma.user.findMany({ orderBy: { createdAt: "asc" }, select: { id: true, name: true, active: true } }),
     Promise.all(来源们.map(async (源) => ({ 来源: 源, 名: 来源名[源], 能同步: 能同步的来源.includes(源), 接好了: await 接口接好了(源), 设置: await 读同步设置(源), 在同步: 正在同步(源) }))),
+    负责人候选(),
   ]);
   const 名 = new Map(成员们.map((u) => [u.id, u.name]));
   return {
@@ -133,7 +136,8 @@ export async function 企业版导入概况(): Promise<企业版概况> {
     同步,
     待定冲突,
     快照们: 快照们.map((s) => ({ id: s.id, 来源: s.来源, 名: 来源名[s.来源] ?? s.来源, 条数: s.条数, 人名: (s.人Id && 名.get(s.人Id)) || "", 时间: s.时间.toISOString() })),
-    成员们: 成员们.filter((u) => u.active).map((u) => ({ id: u.id, name: u.name })),
+    成员们: 下拉候选.map((u) => ({ id: u.id, name: u.name })),
+    全部成员名: Object.fromEntries(成员们.filter((u) => !u.active).map((u) => [u.id, u.name])),
     合法值们: Object.fromEntries(
       (Object.keys(值对照) as 值对照名[]).map((名) => [名, 合法值(名, 项目).map((v) => ({ 值: v, 说法: 值说法(名, v) }))]),
     ) as 企业版概况["合法值们"],

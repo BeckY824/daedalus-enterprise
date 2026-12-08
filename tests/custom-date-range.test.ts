@@ -36,6 +36,28 @@ describe("读日期段", () => {
     expect(是日期("2028-02-29")).toBe(true);
   });
 
+  it("年份上限 = 当前年 + 50：+50 能过、+51 不过，下限 2000", () => {
+    const 基 = new Date();
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(基);
+    try {
+      const 年 = dayjs(基).year();
+      expect(是日期(`${年 + 50}-06-15`, 基)).toBe(true);
+      expect(是日期(`${年 + 51}-06-15`, 基)).toBe(false);
+      expect(是日期(`${年 + 50}-06-15`)).toBe(true); // 默认取当前（注入）时钟
+      expect(是日期(`${年 + 51}-06-15`)).toBe(false);
+      expect(是日期("2000-01-01", 基)).toBe(true);
+      expect(是日期("1999-12-31", 基)).toBe(false);
+      // 时钟往后拨 10 年，上限跟着走
+      const 后 = new Date(基);
+      后.setFullYear(后.getFullYear() + 10);
+      expect(是日期(`${年 + 60}-06-15`, 后)).toBe(true);
+      expect(是日期(`${年 + 61}-06-15`, 后)).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("没给 now 用业务钟的今天", () => {
     const d = 读日期段();
     expect(d.to).toBe(dayjs().format("YYYY-MM-DD"));

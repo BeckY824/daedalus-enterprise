@@ -85,7 +85,7 @@ describe("官网说法 vs 工商登记", () => {
     expect(认官网说法("公司成立于 2008 年，拥有 12 年行业经验")).toMatchObject({ 成立年: 2008, 经验年: 12 });
     expect(认官网说法("Established in 2012. 20 years of experience")).toMatchObject({ 成立年: 2012, 经验年: 20, 原文: expect.stringContaining("Established in 2012") });
     expect(认官网说法("Copyright 2009-2025 LED panels 5W")).toBeUndefined();
-    expect(认官网说法("since 2099")).toBeUndefined();
+    expect(认官网说法(`since ${new Date().getFullYear() + 1}`)).toBeUndefined();
     expect(认官网说法("2 year warranty")).toBeUndefined();
     expect(认官网说法("")).toBeUndefined();
   });

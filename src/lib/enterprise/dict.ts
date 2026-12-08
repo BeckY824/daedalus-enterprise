@@ -7,6 +7,7 @@
  */
 import { cache } from "react";
 import { prisma } from "@/lib/prisma";
+import { 查完再写 } from "@/lib/check-then-write";
 import { 系统写 } from "@/lib/team-scope";
 import { 视图中跳过 } from "./view-as";
 import type { EntDictItem, Prisma } from "@/generated/prisma";
@@ -33,7 +34,10 @@ const 默认id = (kind: 字典种类, i: number) => 号id(kind, 默认号of(kind
 
 type 结果 = { ok: true } | { ok: false; error: string };
 
-/** 几个人同时第一次读同一类时，别人刚建好的那项会撞唯一键 = 已经有了，跳过（10-30 CI 压测撞出来的） */
+/**
+ * 几个人同时第一次读同一类时，别人刚建好的那项会撞唯一键 = 已经有了，跳过（10-30 CI 压测撞出来的）。
+ * 注意：吞 P2002 依赖 SQLite 语句级回滚——撞键的那条语句自己回滚、外层事务照常可继续；换成别的库（整个事务作废）这里要改
+ */
 async function 建了就算(建: PromiseLike<unknown>) {
   try {
     await 建;
@@ -62,7 +66,8 @@ async function 企业字典本体(kind: 字典种类, db: Prisma.TransactionClie
     await 补换默认(kind, db);
     await 删多出的旧默认(kind, db);
   }
-  if (kind === "custType") await 并入客户属性(db);
+  // 补缺那段「查最大排序 → 逐个建」包进一笔事务，两个人同时第一次读客户类型时不交错（调用方已给事务就沿用）
+  if (kind === "custType") await (db === prisma ? 查完再写((tx) => 并入客户属性(tx)) : 并入客户属性(db));
   if ((await db.entDictItem.count({ where: { kind } })) === 0) {
     for (const [i, name] of 字典定义[kind].默认.entries()) {
       await 建了就算(db.entDictItem.upsert({ where: { kind_name: { kind, name } }, update: {}, create: { id: 默认id(kind, i), kind, name, sort: 默认位置(kind, i), active: !停用.includes(name) } }));
@@ -99,27 +104,45 @@ async function 补停用(kind: 字典种类, 停用: readonly string[], db: Pris
  * 之前建好的库里，还叫某一轮旧名的默认项（固定 id、名字没被人改过）改成同序号的新名，每轮只改一次，按先后一轮一轮来
  * （很老的库先过第一轮再过第二轮）。新名已经被别的项占了的那一个跳过；人改过名、自己加的不动。每轮改完记一笔，以后不再碰。
  * 旧的第 i 项按号对（号是 i 的那个新默认，见 默认号）；对不上的（需求状态 4 号订单交付）还叫旧名就先停用，删不删看下面 删多出的旧默认。
- * 第一轮的记号沿用原来的 key（已经改过的库不会重来），第二轮起 key 后面带轮次
+ * 第一轮的记号沿用原来的 key（已经改过的库不会重来），第二轮起 key 后面带轮次。
+ * 客户分配（E-797）：记号还没写过时，这一项这次确实从旧名改成新名，或这个组织根本没有这一项，
+ * 同一笔事务里用裸 SQL 把客户上还存着的旧值改成新名（不走可见层、回收站里的也改、不刷新 updatedAt）。
+ * 人改过名、停用的不改。新名被占且这一项还在：字典项和客户值都不改。没有这一项时客户旧值仍改。记号只记一次
  */
 const 换默认记号 = (kind: 字典种类, 轮: number) => (轮 === 0 ? `entDict.defaultRenamed.${kind}` : `entDict.defaultRenamed.${kind}.${轮 + 1}`);
-async function 补换默认(kind: 字典种类, db: Prisma.TransactionClient) {
+async function 补换默认(kind: 字典种类, db: Prisma.TransactionClient): Promise<void> {
   const { 默认, 旧默认 = [] } = 字典定义[kind];
   const 记号们 = 旧默认.map((_, 轮) => 换默认记号(kind, 轮));
   const 记过 = new Set((await db.setting.findMany({ where: { key: { in: 记号们 } }, select: { key: true } })).map((x) => x.key));
   if (记号们.every((k) => 记过.has(k))) return;
-  const 现有 = await db.entDictItem.findMany({ where: { kind }, select: { id: true, name: true } });
+  // 还没记过才开事务：记过之后每次读字典不再为了看记号去占写锁。调用方已经在事务里就沿用那一笔
+  if (kind === "custAssign" && db === prisma) return 查完再写((tx) => 补换默认(kind, tx));
+  const 现有 = await db.entDictItem.findMany({ where: { kind }, select: { id: true, name: true, active: true } });
   const 占着 = new Set(现有.map((x) => x.name));
   for (const [轮, 这轮旧名] of 旧默认.entries()) {
     if (记过.has(记号们[轮])) continue;
     for (const [i, 旧名] of 这轮旧名.entries()) {
       const 新名 = 默认[默认序号of(kind, i)];
-      const 那项 = 现有.find((x) => x.id === 号id(kind, i) && x.name === 旧名);
+      const 按id = 现有.find((x) => x.id === 号id(kind, i));
+      const 那项 = 按id?.name === 旧名 ? 按id : undefined;
       if (那项 && !新名) await db.entDictItem.update({ where: { id: 那项.id }, data: { active: false } });
-      if (!那项 || !新名 || 新名 === 旧名 || 占着.has(新名)) continue;
-      await db.entDictItem.update({ where: { id: 那项.id }, data: { name: 新名 } });
-      那项.name = 新名;
-      占着.delete(旧名);
-      占着.add(新名);
+      // 停用的客户分配项照旧名留着，客户上的值也不动
+      if (kind === "custAssign" && 那项 && !那项.active) continue;
+      // 还叫旧名、且启用着，新名也没被别的项占：这次确实改名
+      let 这次改了名 = false;
+      if (那项 && 新名 && 新名 !== 旧名 && !占着.has(新名)) {
+        await db.entDictItem.update({ where: { id: 那项.id }, data: { name: 新名 } });
+        那项.name = 新名;
+        占着.delete(旧名);
+        占着.add(新名);
+        这次改了名 = true;
+      }
+      // 记号还没写过才进到这里。客户值两处都改：这次确实改了名，或这个组织根本没有这一项。
+      // 被人改过名（id 在、名字已不是旧名）、停用、新名被占且这一项还在：不改。
+      // 裸 SQL 不走可见层、不滤软删，也不刷新 updatedAt（Prisma 的 @updatedAt 只在自己的写上动）。
+      if (kind === "custAssign" && 新名 && 新名 !== 旧名 && (这次改了名 || !按id)) {
+        await db.$executeRaw`UPDATE "Customer" SET "assignWay" = ${新名} WHERE "assignWay" = ${旧名}`;
+      }
     }
     await 记下(记号们[轮], db);
   }
@@ -541,15 +564,25 @@ export async function 加字典项(me: { id: string; role: string }, kind: unkno
   const n = 规整名(name);
   if (typeof n !== "string") return { ok: false, ...n };
   await 企业字典(k);
-  const 有 = await prisma.entDictItem.findUnique({ where: { kind_name: { kind: k, name: n } } });
-  if (有) {
-    if (有.active) return { ok: false, error: `已经有「${n}」了` };
-    await prisma.entDictItem.update({ where: { id: 有.id }, data: { active: true } });
-    return { ok: true, id: 有.id };
+  // 查同名、查最大排序、写：一笔事务里做完；同时加同名的，后到的撞唯一键，回「已经有了」不抛
+  try {
+    return await 查完再写(async (tx) => {
+      const 有 = await tx.entDictItem.findUnique({ where: { kind_name: { kind: k, name: n } } });
+      if (有) {
+        if (有.active) return { ok: false as const, error: `已经有「${n}」了` };
+        await tx.entDictItem.update({ where: { id: 有.id }, data: { active: true } });
+        return { ok: true as const, id: 有.id };
+      }
+      const 末 = await tx.entDictItem.aggregate({ where: { kind: k }, _max: { sort: true } });
+      const r = await tx.entDictItem.create({ data: { kind: k, name: n, sort: (末._max.sort ?? -1) + 1 } });
+      return { ok: true as const, id: r.id };
+    });
+  } catch (e) {
+    const t = (e as { meta?: { target?: unknown } } | null)?.meta?.target;
+    const 撞名 = Array.isArray(t) ? t.some((x) => String(x).includes("name")) : typeof t === "string" ? t.includes("name") : true;
+    if ((e as { code?: string })?.code === "P2002" && 撞名) return { ok: false, error: `已经有「${n}」了` };
+    throw e;
   }
-  const 末 = await prisma.entDictItem.aggregate({ where: { kind: k }, _max: { sort: true } });
-  const r = await prisma.entDictItem.create({ data: { kind: k, name: n, sort: (末._max.sort ?? -1) + 1 } });
-  return { ok: true, id: r.id };
 }
 
 /** 改名 / 停用 / 启用。不删：停用的不能再选，已经用过的照样显示 */

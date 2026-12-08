@@ -100,7 +100,7 @@ afterAll(async () => {
   await browser?.close();
 });
 
-type 开法 = { 数据?: unknown; 下次数据?: unknown; 能发起?: boolean; 流?: "完" | "挂着" | "拒" | "收尾挡"; width?: number; 还剩?: number; 公司?: string | null; 写失败?: string; 关着?: boolean };
+type 开法 = { 数据?: unknown; 下次数据?: unknown; 能发起?: boolean; 流?: "完" | "挂着" | "拒" | "收尾挡" | "背调关"; width?: number; 还剩?: number; 公司?: string | null; 写失败?: string; 关着?: boolean };
 async function open(o: 开法 = {}): Promise<{ page: Page; 请求: unknown[]; errors: string[] }> {
   const page = await browser.newPage({ viewport: { width: o.width ?? 1366, height: 900 } });
   page.setDefaultTimeout(8000);
@@ -118,6 +118,7 @@ async function open(o: 开法 = {}): Promise<{ page: Page; 请求: unknown[]; er
       const 挡 = [{ type: "research-start", 扣次: 1 }, ...事件.map((e) => ({ type: "research", e })), { type: "result", ok: false, error: "这位客户已在公海", code: "research-final-blocked" }];
       return r.fulfill({ contentType: "text/event-stream", body: 挡.map((x) => `data: ${JSON.stringify(x)}\n\n`).join("") });
     }
+    if (o.流 === "背调关") return r.fulfill({ contentType: "text/event-stream", body: `data: ${JSON.stringify({ type: "result", ok: false, error: "背调未开启", code: "research-off" })}\n\n` });
     const sse = [{ type: "research-start", 扣次: 1 }, ...事件.map((e) => ({ type: "research", e })), { type: "result", ok: true, answer: { text: "报告", records: [], customers: [], proposals: [], research: 最终, 存了: { id: "r-2", customerId: "c1" } } }]
       .map((x) => `data: ${JSON.stringify(x)}\n\n`)
       .join("");
@@ -234,6 +235,22 @@ it("跑完收尾被客户背调挡挡下：卡上说清「结果没存、照常�
   }
 }, 30_000);
 
+it("流里收到「背调已关」(research-off)：提示「背调已关闭」，刷新一次后把这条旧错误从全局任务里清掉，卡上不再留「背调未开启」（#833）", async () => {
+  const { page, errors } = await open({ 流: "背调关" });
+  try {
+    const 卡 = page.locator(".ent-rs-card");
+    await 卡.getByRole("button", { name: "开始背调" }).click();
+    await 弹窗(page).getByRole("button", { name: "开始背调" }).click();
+    await page.getByText("背调已关闭").waitFor();
+    await expect.poll(() => page.evaluate(() => (window as unknown as { __刷新?: number }).__刷新)).toBe(1);
+    await expect.poll(() => 卡.getByRole("alert").count()).toBe(0);
+    expect(await 卡.textContent()).not.toContain("背调未开启");
+    expect(errors).toEqual([]);
+  } finally {
+    await page.close();
+  }
+}, 30_000);
+
 it("没公司、先写了公司名、发起被服务端拒（次数用完 / 别人在跑）：错误里说一句公司名已写进资料；有公司的不加这句", async () => {
   const 没公司 = await open({ 公司: null, 流: "拒" });
   try {
@@ -343,6 +360,9 @@ it("有结果：灯、分、五项（长的一行省略号 + 悬停全文）、�
     await page.locator(".ant-drawer .rs-card").waitFor();
     expect(Math.round((await 抽屉.boundingBox())!.width)).toBe(680);
     expect(await page.locator(".ant-drawer-title").textContent()).toBe("客户背调 · Lumora Trading GmbH");
+    // 标题一行省略 + title（长公司名不折两行）
+    expect(await page.locator(".ant-drawer-title .ent-rs-dtitle").getAttribute("title")).toBe("客户背调 · Lumora Trading GmbH");
+    expect(await page.locator(".ant-drawer-title .ent-rs-dtitle").evaluate((el) => { const c = getComputedStyle(el); return c.whiteSpace === "nowrap" && c.textOverflow === "ellipsis" && el.getBoundingClientRect().height < 32; })).toBe(true);
     expect(await page.locator(".ant-drawer .rs-card").textContent()).toContain("德国·汉堡");
     expect(errors).toEqual([]);
   } finally {

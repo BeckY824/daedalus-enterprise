@@ -18,7 +18,7 @@ import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 规则, 规则开着, 默认开的规则 } from "@/lib/enterprise/rules";
-import { 占位词键, 默认敷衍词, 判沟通无意义, 沟通意义提示, 无意义不能存话 } from "@/lib/enterprise/tri-state-quota";
+import { 首条起键, 占位词键, 默认敷衍词, 判沟通无意义, 沟通意义提示, 无意义不能存话 } from "@/lib/enterprise/tri-state-quota";
 import { 有效沟通标准话 } from "@/lib/enterprise/reply-overdue";
 import { 开关of } from "@/lib/enterprise/switch-table";
 import { 规整判定 } from "@/components/FollowMeaningLine";
@@ -29,7 +29,7 @@ import { 沟通项目在公海话 } from "@/lib/project/follow-needs-project-tex
 
 describe("判沟通无意义（一期判据：不足 4 个字）", () => {
   it("太短、空 = 无意义，带还差几个字；有效的、占位词、只有链接不算无意义", () => {
-    expect(判沟通无意义("开店", "PHONE")).toEqual({ 无意义: true, 种: "太短", 还差: 2 });
+    expect(判沟通无意义("开店", "PHONE")).toMatchObject({ 无意义: true, 种: "太短", 还差: 2 });
     expect(判沟通无意义("开店。！", "PHONE")).toMatchObject({ 无意义: true, 还差: 2 });
     expect(判沟通无意义("  ", "PHONE")).toMatchObject({ 无意义: true, 种: "空" });
     expect(判沟通无意义("开店的事", "PHONE")).toEqual({ 无意义: false, 种: null, 还差: 0 });
@@ -152,6 +152,23 @@ describe("服务端拦（企业版）", () => {
     expect(await 条数(a.customerId)).toBe(0);
     expect((await 记项目(a, "电话聊了开店的预算")).ok).toBe(true);
     expect(await 条数(a.customerId)).toBe(1);
+  });
+
+  it("带待传附件摘要（E-843 审查必改 3）：启用首条新门槛后，「开店」+ 录音 / 通话记录 / 聊天记录文件不被拦（项目页、客户页同一口径）；只有截图仍拦；摘要说谎的字段被丢掉", async () => {
+    await setSetting(首条起键, "2026-01-01T00:00:00.000Z");
+    invalidateSettingsCache();
+    const a = await 线索();
+    const 项目记 = (附件摘要?: Record<string, unknown>) => 记项目沟通Action(a.id, { type: "PHONE", content: "开店", occurredAt: 现在(), 阶段: "线索", 下一步: "明天再打一次", 下一步时间: null }, undefined, 附件摘要 as never);
+    expect(await 项目记()).toMatchObject({ ok: false, 无意义: true });
+    expect(await 项目记({ 图片: true })).toMatchObject({ ok: false, 无意义: true });
+    expect(await 项目记({ 其它: true })).toMatchObject({ ok: false, 无意义: true });
+    expect(await 项目记({ 录音通话: "yes", 别的: true })).toMatchObject({ ok: false, 无意义: true }); // 只认布尔 true、只认已知键
+    expect(await 条数(a.customerId)).toBe(0);
+    expect((await 项目记({ 录音通话: true })).ok).toBe(true);
+    expect((await 项目记({ 聊天记录文件: true })).ok).toBe(true);
+    expect(await 条数(a.customerId)).toBe(2);
+    expect(await 记客户(a, "开店", { 附件摘要: { 图片: true } })).toMatchObject({ ok: false, 无意义: true });
+    expect((await 记客户(a, "开店", { 附件摘要: { 录音通话: true } })).ok).toBe(true);
   });
 
   it("开关关着：照存（回到照存 + 轻提示）", async () => {

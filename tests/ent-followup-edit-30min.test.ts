@@ -14,6 +14,7 @@
  *   - 项目详情给界面的：本人可改到（30 分钟内、我记的）、下一步（最近一条）、已修改
  */
 import { describe, it, expect, beforeEach, afterEach, afterAll, vi } from "vitest";
+import { businessDayjs, businessValueOf } from "@/lib/business-clock";
 
 const mocks = vi.hoisted(() => ({
   user: { id: "", name: "QA", email: "qa-30", role: "SALES", title: "", avatar: null } as { id: string; name: string; email: string; role: string; title: string; avatar: null },
@@ -108,12 +109,13 @@ afterEach(() => { vi.unstubAllEnvs(); });
 describe("纯函数", () => {
   it("本人限时可改of：我记的、写入 30 分钟以内（含正好 30 分钟）；别人记的、没记录人的不行", () => {
     const 记 = new Date("2026-11-19T02:00:00.000Z");
+    const 后 = (分: number) => new Date(记.getTime() + 分 * 60_000); // 一切时刻由「记」按输入推算
     const f = { ownerId: "我", createdAt: 记 };
-    expect(本人可改到(记).toISOString()).toBe("2026-11-19T02:30:00.000Z");
-    expect(本人限时可改of({ id: "我" }, f, new Date("2026-11-19T02:29:00.000Z"))).toBe(true);
-    expect(本人限时可改of({ id: "我" }, f, new Date("2026-11-19T02:30:00.000Z"))).toBe(true);
-    expect(本人限时可改of({ id: "我" }, f, new Date("2026-11-19T02:31:00.000Z"))).toBe(false);
-    expect(本人限时可改of({ id: "别人" }, f, new Date("2026-11-19T02:01:00.000Z"))).toBe(false);
+    expect(本人可改到(记).toISOString()).toBe(后(30).toISOString());
+    expect(本人限时可改of({ id: "我" }, f, 后(29))).toBe(true);
+    expect(本人限时可改of({ id: "我" }, f, 后(30))).toBe(true);
+    expect(本人限时可改of({ id: "我" }, f, 后(31))).toBe(false);
+    expect(本人限时可改of({ id: "别人" }, f, 后(1))).toBe(false);
     expect(本人限时可改of({ id: "我" }, { ownerId: null, createdAt: 记 }, 记)).toBe(false);
   });
   it("下一步跟着改of：最近一条、负责人自己记的、能管、30 分钟内才认", () => {
@@ -208,7 +210,7 @@ describe("服务端：谁能改、几时能改", () => {
 });
 
 describe("下一步跟着改", () => {
-  const 后天 = () => dayjs().add(2, "day").format("YYYY-MM-DD");
+  const 后天 = () => businessDayjs().add(2, "day").format("YYYY-MM-DD");
   it("负责人最近记的那条：项目上的下一步、这条的下一步时间一起换，留痕；不是最近一条带下一步只丢下一步、内容照存", async () => {
     const 早 = await 记一条({ content: "早的那条" });
     await 记于(早, 5);
@@ -230,6 +232,21 @@ describe("下一步跟着改", () => {
     expect(await 改(早, { content: "早的改内容" })).toEqual({ ok: true });
     expect((await raw.project.findUniqueOrThrow({ where: { id: 项目 } })).nextStepText).toBe("改成周四打电话");
   });
+  it("F-062：老记录（库里北京 00:00）只改正文、下一步时间回显 08:30 原样交回 → 不记「改了下一步时间」、不回写库里的值；带钟点的新时间照常改", async () => {
+    const 日 = businessDayjs().add(3, "day").format("YYYY-MM-DD");
+    const id = await 记一条({ 下一步时间: 日 });
+    const 零点 = new Date(businessValueOf(日));
+    await raw.project.update({ where: { id: 项目 }, data: { nextStepAt: 零点 } });
+    await raw.entFollowUpMeta.update({ where: { followUpId: id }, data: { nextAt: 零点 } });
+    expect(await 改(id, { content: "只改了正文", 下一步: "周五前发报价单", 下一步时间: `${日} 08:30` })).toEqual({ ok: true });
+    expect((await raw.project.findUniqueOrThrow({ where: { id: 项目 } })).nextStepAt?.getTime()).toBe(零点.getTime());
+    expect((await raw.entFollowUpMeta.findUniqueOrThrow({ where: { followUpId: id } })).nextAt?.getTime()).toBe(零点.getTime());
+    expect((await 改沟通痕(id)).map((x) => JSON.parse(x.detail!).改了 as string[]).flat()).not.toContain("下一步时间");
+    // 真改成 15:00：认、写成 15:00 的瞬间
+    expect(await 改(id, { 下一步: "周五前发报价单", 下一步时间: `${日} 15:00` })).toEqual({ ok: true });
+    expect((await raw.project.findUniqueOrThrow({ where: { id: 项目 } })).nextStepAt?.getTime()).toBe(businessValueOf(日) + 15 * 3_600_000);
+  });
+
   it("下一步计划必填（同记的时候）", async () => {
     const id = await 记一条();
     expect(await 改(id, { 下一步: "  " })).toMatchObject({ ok: false });
@@ -244,12 +261,12 @@ describe("项目详情交给界面的", () => {
     return 载.props.p.followUps.find((f) => f.id === id);
   };
   it("我记的 30 分钟内给 本人可改到 和（最近一条）下一步；过了不给；别人看不给；改过标已修改", async () => {
-    const id = await 记一条({ 下一步时间: dayjs().add(3, "day").format("YYYY-MM-DD") });
+    const id = await 记一条({ 下一步时间: businessDayjs().add(3, "day").format("YYYY-MM-DD") });
     await 记于(id, 10);
     const 记时 = (await raw.followUp.findUniqueOrThrow({ where: { id } })).createdAt;
     const r = await 行(id);
     expect(r?.本人可改到).toBe(本人可改到(记时).toISOString());
-    expect(r?.下一步).toEqual({ 文字: "周五前发报价单", 时间: dayjs().add(3, "day").format("YYYY-MM-DD") });
+    expect(r?.下一步).toEqual({ 文字: "周五前发报价单", 时间: `${businessDayjs().add(3, "day").format("YYYY-MM-DD")} 08:30` }); // F-062：回显带钟点，纯日期 = 08:30
     expect(r?.已修改).toBeUndefined();
     expect(await 改(id)).toEqual({ ok: true });
     expect((await 行(id))?.已修改).toBe(true);
@@ -274,7 +291,7 @@ describe("③ 本人限时改只改沟通内容、方式、时间（直接调 sa
     const 别的状态 = 前.status === "待处理" ? "已完成" : "待处理";
     const 越界们: Record<string, Partial<Parameters<typeof saveFollowUp>[0]>> = {
       标题: { title: "改个标题" }, 状态: { status: 别的状态 }, 时长: { durationMinutes: 5 },
-      提醒时间: { dueAt: dayjs().add(2, "day").format("YYYY-MM-DD"), dueHasTime: false }, 联系人: { contactId: 联系人 }, 商机: { opportunityId: 商机 }, 参与人: { participants: "张三,李四" },
+      提醒时间: { dueAt: businessDayjs().add(2, "day").format("YYYY-MM-DD"), dueHasTime: false }, 联系人: { contactId: 联系人 }, 商机: { opportunityId: 商机 }, 参与人: { participants: "张三,李四" },
     };
     for (const [格, 改法] of Object.entries(越界们)) {
       expect(await 以(async () => saveFollowUp({ ...(await 原样(id)), content: `顺手改${格}`, ...改法 })), 格).toEqual({ ok: false, error: 本人改只改内容话 });
@@ -358,7 +375,7 @@ describe("「已修改」只认新格式留痕", () => {
 
 describe("审核第二轮", () => {
   it("中-1：负责人从客户页 / AI 卡记的（挂上项目、成了最近一条、没写下一步）——界面不给下一步两格；带了下一步只丢下一步，不覆盖项目下一步", async () => {
-    const 先 = await 记一条({ 下一步: "周五前发报价单", 下一步时间: dayjs().add(3, "day").format("YYYY-MM-DD") });
+    const 先 = await 记一条({ 下一步: "周五前发报价单", 下一步时间: businessDayjs().add(3, "day").format("YYYY-MM-DD") });
     await 记于(先, 5);
     const 项目前 = await raw.project.findUniqueOrThrow({ where: { id: 项目 } });
     const r = await 以(() => saveFollowUp({ customerId: 客户, type: "PHONE", content: "AI 卡上记的", status: "已完成", occurredAt: dayjs().format("YYYY-MM-DD HH:mm"), projectId: 项目 }));
@@ -375,7 +392,7 @@ describe("审核第二轮", () => {
     // 人没动下一步：不带就不校验、不覆盖
     expect(await 改(后, { content: "AI 卡记的改一下" })).toEqual({ ok: true });
     // 硬带下一步（老页面 / 伪造）：内容照存，下一步丢掉
-    expect(await 改(后, { content: "再改一次内容", 下一步: "乱写", 下一步时间: dayjs().add(9, "day").format("YYYY-MM-DD") })).toEqual({ ok: true, 提示: 下一步没同步话 });
+    expect(await 改(后, { content: "再改一次内容", 下一步: "乱写", 下一步时间: businessDayjs().add(9, "day").format("YYYY-MM-DD") })).toEqual({ ok: true, 提示: 下一步没同步话 });
     const 项目后 = await raw.project.findUniqueOrThrow({ where: { id: 项目 } });
     expect({ 文字: 项目后.nextStepText, 时间: 项目后.nextStepAt?.getTime() }).toEqual({ 文字: 项目前.nextStepText, 时间: 项目前.nextStepAt?.getTime() });
     expect(await 内容(后)).toBe("再改一次内容");
@@ -447,6 +464,6 @@ describe("审核第二轮", () => {
     await 记一条();
     const 载 = await 以(() => 读项目详情(mocks.user as never, 项目));
     if (载.种 !== "有") throw new Error("没给详情");
-    expect(Math.abs(Date.parse(载.props.p.服务器现在!) - Date.now())).toBeLessThan(60_000);
+    expect(Math.abs(businessValueOf(载.props.p.服务器现在!) - Date.now())).toBeLessThan(60_000);
   });
 });

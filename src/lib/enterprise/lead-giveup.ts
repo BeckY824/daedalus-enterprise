@@ -46,13 +46,14 @@ import { 不刷新页面 } from "@/lib/revalidate-safe";
 import { 放弃转理由 } from "@/lib/project/timeout";
 import { 超时转出 } from "@/app/(app)/leads/assign-actions";
 import { 企业版 } from "./switch";
+import { 项目有未裁定异议 } from "./objection-guard";
 import { 规则开着 } from "./rules";
 import { 自动分配池, 读线部门 } from "./assign-eta";
 import { 超时转的线 } from "./flow-line-core";
 import { 月份 } from "./lead-assign";
 import { 读组织于 } from "./org";
 import { 只读角色 } from "./permissions";
-import { 负责人跟过的, 分配后沟通过的, 读试过, 本轮排除, 客户随线索, 超时提醒到期, 超时转出到期, 客户在谁名下话, 放弃过的人, 会按超时计时, 超时时限们 } from "./reply-overdue";
+import { 负责人跟过的, 分配后沟通过的, 读试过, 本轮排除, 客户随线索, 首条提醒到期, 首条转出到期, 客户在谁名下话, 放弃过的人, 会按超时计时, 超时时限们 } from "./reply-overdue";
 import { 截止钟点话 } from "@/lib/project/time-fields";
 import type { 客户去向 } from "./reply-overdue";
 import { 超时转令牌 } from "./scheduled-assign-token";
@@ -252,6 +253,10 @@ async function 补上接手人(projectId: string, 新: string, 痕附: string, �
   await prisma.projectNodeLog.update({ where: { id: 行.id }, data: { reason: 行.reason.replace(痕附, `${痕附}，转给 ${接手人}`) } });
 }
 
+/** 有转让异议待裁定时点放弃的拦话（同超时转：裁定前不动，裁定后再放弃；没扣次数） */
+export const 放弃被异议拦话 = "这条线索有转让异议待裁定，裁定后再放弃（没扣本月放弃次数）";
+export const 放弃被合并异议拦话 = "这条线索有合并异议待裁定，裁定后再放弃（没扣本月放弃次数）";
+
 /** 只剩放弃过的人能接时那句（别说「都暂停或禁止了」：是放弃过的人不再分回） */
 const 只剩放弃过的话 = "本线其他人都不能接（放弃过的人不会再分回）";
 
@@ -270,6 +275,10 @@ export async function 放弃线索(me: SessionUser, projectId: string, 原因: u
     if (!资格) return { ok: false, error: "这条线索现在不能放弃：只有新分配给你、你还没记有效沟通的线索能放弃（刷新看看）" };
     if (!资格.可) return { ok: false, error: 资格.为什么 ?? "这条线索现在不能放弃" };
     if (!认.ok) return 认;
+    // 12-22 判定页 #20：这条项目（或随客户转走的那次）有转让异议待裁定时不能主动放弃（超时转对同一项目是暂停，这里同口径）。
+    // 在占次数之前拦：不扣本月次数、线索还在手上
+    const 异议拦 = await 项目有未裁定异议(prisma, [{ id: 资格.p.id, customerId: 资格.p.customerId, ownerId: me.id }]);
+    if (异议拦) return { ok: false, error: 异议拦.includes("合并异议") ? 放弃被合并异议拦话 : 放弃被异议拦话 };
     // 挑人要数全组本月已分、读同事的参与状态：同超时转在钟上那样看全部，不按点的人的可见范围。
     // 不刷新页面：转出走的 分项目给 会 revalidate，server action 里 revalidate 过 Next 就重画当前页，线索已转走 → 落「找不到」（3703 实操 r22）
     return await 不刷新页面(() => 看全部(() => 放出去(me, 资格, 认, 现在)));
@@ -306,10 +315,10 @@ async function 放出去(
   const 放弃过 = await 放弃过的人(projectId);
   let 排除 = [...new Set([...本轮排除(试过, me.id), ...放弃过])];
   const 新轮排除 = [...new Set([me.id, ...放弃过])];
-  let r = await 超时转出(超时转令牌, 系统操作人, projectId, me.id, 排除, 痕附, 现在);
+  let r = await 超时转出(超时转令牌, 系统操作人, projectId, me.id, 排除, 痕附, 现在, false);
   if (!r.ok && r.挑不到 && 新轮排除.length < 排除.length) {
     排除 = 新轮排除;
-    r = await 超时转出(超时转令牌, 系统操作人, projectId, me.id, 排除, 痕附, 现在);
+    r = await 超时转出(超时转令牌, 系统操作人, projectId, me.id, 排除, 痕附, 现在, false);
   }
   if (!r.ok) {
     await 退次数();
@@ -333,7 +342,7 @@ async function 放出去(
   if (链 && !链.stoppedAt) {
     await prisma.entReplyOverdue.update({
       where: { projectId },
-      data: { holderId: 新, since: 现在, overdueAt: null, tried: JSON.stringify([...new Set([...本轮排除(试过, me.id), me.id])]), transfers: 链.transfers + 1 },
+      data: { holderId: 新, since: 现在, overdueAt: null, overdue2At: null, tried: JSON.stringify([...new Set([...本轮排除(试过, me.id), me.id])]), transfers: 链.transfers + 1 },
     }).catch((e) => console.error(`[主动放弃] ${projectId} 超时链没跟上`, e));
   }
   // 5. 客户随线索（同超时转）
@@ -352,7 +361,7 @@ async function 放出去(
   });
   // 7. 通知：接手人收「分给你」+ 同事主动放弃那句；放弃人收确认
   // 接手人这条会按超时计时（开关开着、分配基准不早于生效时刻）才写那句；生效以前分的线索不计时，不吓人
-  const 计时话 = (await 会按超时计时(projectId, 现在).catch(() => false)) ? `；请在 ${截止钟点话(超时转出到期(超时提醒到期(现在)), 现在)} 前记一条有效沟通，没记会按超时规则再转走` : "";
+  const 计时话 = (await 会按超时计时(projectId, 现在).catch(() => false)) ? `；请在 ${截止钟点话(首条转出到期({ overdueAt: 首条提醒到期(现在) }), 现在)} 前记一条有效沟通，没记会按超时规则再转走` : "";
   await 分配通知(系统操作人, [{ projectId, toUserId: 新, ...(r.留下 ? { 留下: r.留下 } : {}) }], true, `${附}${客户名下 ? `；${客户在谁名下话(客户名下)}` : ""}${计时话}`);
   const 客户话 = 客户.去向 === "留给原负责人" ? "你手上还有这位客户别的项目，客户还在你名下；" : 客户.去向 === "跟着走" ? "客户一起给了接手人；" : "";
   await notify([me.id], {

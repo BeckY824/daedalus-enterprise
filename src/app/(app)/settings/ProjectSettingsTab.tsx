@@ -5,7 +5,7 @@ import { useState, type CSSProperties } from "react";
 import { useRouter } from "next/navigation";
 import { Button, Card, Checkbox, Input, InputNumber, Radio, Segmented, Select, Space, Switch, Tag } from "antd";
 import { 加组员角色, 改组员角色, 加项目异常类别, 改项目异常类别, 改组织规则 } from "@/app/(app)/projects/actions";
-import { 上限最大, 时长最大, 字数上限最大, 默认起算日, 是不限, 到上限的人数, 推进权限们, type 推进权限, type 组织规则, type 规则改动, type 节点推进范围 } from "@/lib/project/org-rules";
+import { 上限最大, 时长最大, 字数上限最大, 是不限, 到上限的人数, 推进权限们, type 推进权限, type 组织规则, type 规则改动, type 节点推进范围 } from "@/lib/project/org-rules";
 import BusinessDatePicker from "@/components/BusinessDatePicker";
 import { useConsequence } from "@/components/ConsequenceDialog";
 import { useCountConfirm } from "./use-count-confirm";
@@ -43,7 +43,8 @@ import {
 import { 动作出错话 } from "@/lib/stale-deploy";
 
 type 字典项 = { id: string; name: string; active: boolean; 用的人: number };
-type 结果 = Promise<{ ok: boolean; error?: string }>;
+type 存结果 = { ok: boolean; error?: string };
+type 结果<T extends 存结果 = 存结果> = Promise<T>;
 
 export type 项目设置 = {
   角色们: 字典项[];
@@ -136,11 +137,15 @@ export default function ProjectSettingsTab({ value, 成员 }: { value: 项目设
   /**
    * 保存键用（原型 g.save）：成没成显示在 SaveButton 按钮里，不再写就地小条；原因回给按钮，浮在按钮上面
    */
-  const 存 = async (键: string, f: () => 结果): Promise<{ ok: boolean; error?: string }> => {
+  const 存 = async <T extends 存结果>(键: string, f: () => 结果<T>, 成了?: string | ((r: T) => string | undefined)): Promise<T | { ok: false; error: string }> => {
     记忙(键, 1);
     try {
       const r = await f();
-      if (r.ok) router.refresh();
+      if (r.ok) {
+        const 话 = typeof 成了 === "function" ? 成了(r) : 成了;
+        if (话) 就地.success(话);
+        router.refresh();
+      }
       return r;
     } catch (出错) {
       return { ok: false, error: 动作出错话(出错, "没改成，请稍后再试") };
@@ -148,7 +153,7 @@ export default function ProjectSettingsTab({ value, 成员 }: { value: 项目设
       记忙(键, -1);
     }
   };
-  const 卡 = (键: string): 卡忙 => ({ 忙: (忙们[键] ?? 0) > 0, 跑: (f, 成了) => 跑(键, f, 成了), 存: (f) => 存(键, f) });
+  const 卡 = (键: string): 卡忙 => ({ 忙: (忙们[键] ?? 0) > 0, 跑: (f, 成了) => 跑(键, f, 成了), 存: (f, 成了) => 存(键, f, 成了) });
 
   // 卡点三张卡只认业务角色是不是总管理员；共享试用区照旧谁都不能改
   const 卡点挡 = value.挡.字典 === "共享试用区不能改" ? value.挡.字典 : value.能改卡点 ? null : "只有总管理能改";
@@ -255,8 +260,8 @@ function AssignUseCard({ 项们, 配置, 挡, 忙, 存 }: {
 
 /** 一张卡的忙和跑（父组件按卡分键，ProjectSettingsTab 里 卡()） */
 type 卡忙 = { 忙: boolean; 跑: (f: () => 结果, 成了?: string) => Promise<boolean>; 存: 存法 };
-/** 保存键的「做」：成没成交给 SaveButton 显示在按钮里 */
-type 存法 = (f: () => 结果) => Promise<{ ok: boolean; error?: string }>;
+/** 保存键的「做」：成没成交给 SaveButton 显示在按钮里；弹窗等也要写了就地提示时传 成了 */
+type 存法 = <T extends 存结果>(f: () => 结果<T>, 成了?: string | ((r: T) => string | undefined)) => Promise<T | { ok: false; error: string }>;
 
 /** 一张字典卡：列出每一项，能改的人（看卡片右上角）改名、停用 / 启用、加新的；只停用不删，用过的照样认 */
 function DictCard({
@@ -499,7 +504,7 @@ function TimeoutCard({
             if (起算日 !== 规则.起算日) void 确认后存({ 超时回收: { 起算日 } }, "已改起算日");
           }}
         />
-        <span style={{ color: "var(--text-muted)" }}>所有项目从这天起才开始计超时，之前的日子不算；默认 {默认起算日}。清空 = 不设，照原来的起点算。</span>
+        <span style={{ color: "var(--text-muted)" }}>所有项目从这天起才开始计超时，之前的日子不算。清空 = 不设，照原来的起点算。</span>
       </div>
       {/* 「仅记录用」项目也超时回收（X-147，默认关）：超时回收开着才拨得开（开关总览里它是 node_timeout 的子开关）；打开同样先数会收几个 */}
       <div className="org-rule org-rule-gap">

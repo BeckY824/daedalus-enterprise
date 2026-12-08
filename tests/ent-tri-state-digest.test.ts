@@ -160,17 +160,25 @@ describe("同一人几种合成 1 条", () => {
     const 丙 = await 建人("bing", "sales", 甲, null);
     const 抄 = (id: string, 外: string, 负责: string) => ({ ...收(id, 外), 原负责人: 负责 });
     const org = await 读组织();
+    // E-838 不留底：同晚第二次并进已有那条时从当晚留痕重建，所以这 5 位要有真实留痕（自动进公海 2 次 + pool-release）
+    const 夜 = new Date(`${今天}T01:00:00+08:00`);
+    for (const [id, 外, 负责] of [["c1", "一", 乙], ["c2", "二", 乙], ["c3", "三", 乙], ["c4", "四", 丙], ["c5", "五", 丙]]) {
+      await prisma.customer.create({ data: { id, name: `客户${外}`, phone: `1390000000${id.slice(1)}`, salesOwnerId: 负责 } });
+      for (const 前 of [10, 0]) await prisma.entCustomerStateLog.create({ data: { customerId: id, fromState: "待回收", toState: "公海", via: "自动", reason: "自动进客户公海", at: new Date(夜.getTime() - 前 * 86400_000) } });
+      await prisma.customerOwnerLog.create({ data: { customerId: id, userId: 负责, kind: "pool-release", fromOwnerId: 负责, toOwnerId: null, at: new Date(夜.getTime() + 1000) } });
+    }
     // 同一轮里调两次：乙名下 3 位、丙名下 2 位，第 2 次起都抄送上级 甲 → 甲在这一轮收到 2 组（3 + 2 位）
     await 在一轮里(async () => {
       await 已回公海通知([抄("c1", "一", 乙), 抄("c2", "二", 乙), 抄("c3", "三", 乙)], org, 今天);
       await 已回公海通知([抄("c4", "四", 丙), 抄("c5", "五", 丙)], org, 今天);
     });
     await 等通知推完();
-    expect(await 站内(甲, "tri-pooled:")).toHaveLength(2);
+    // E-838：同一晚同一收件人同一种只一条站内，两组抄送并成一条（5 位）
+    expect(await 站内(甲, "tri-pooled:")).toHaveLength(1);
     const 甲飞 = 发出的().filter((x) => x.receive_id === "ou_jia");
     expect(甲飞).toHaveLength(1);
-    expect(甲飞[0].content).toContain("下属 5 位客户被自动收回");
-    expect(甲飞[0].content).not.toContain("下属 2 位客户");
+    expect(甲飞[0].content).toContain("下属今天 5 位客户");
+    expect(甲飞[0].content).not.toContain("下属今天 2 位客户");
   });
 
   it("同一人既是原负责人又是别人的上级：飞书只 1 条，正文分段", async () => {
@@ -244,7 +252,7 @@ describe("交接挂起兜底：系统管理员合成", () => {
     const 早 = (n: number) => new Date(`${日(n)}T00:10:00+08:00`);
     const 八点 = (n: number) => new Date(`${日(n)}T08:10:00+08:00`);
     await setSetting("business", { projectMode: true });
-    await setSetting("orgRules", { ...默认组织规则, 三态: { ...默认三态规则, 开: true } });
+    await setSetting("orgRules", { ...默认组织规则, 超时回收: { ...默认组织规则.超时回收, 起算日: "2026-11-01" }, 三态: { ...默认三态规则, 开: true } });
     await prisma.customer.create({ data: { name: "老客户", phone: "13800000001", salesOwnerId: 系, createdAt: new Date("2026-10-01T10:00:00+08:00") } });
     for (const n of [180, 181, 190, 200, 209]) {
       await 三态夜扫(早(n));

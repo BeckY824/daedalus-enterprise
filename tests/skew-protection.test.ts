@@ -141,14 +141,20 @@ CREATE TRIGGER IF NOT EXISTS "t2" BEFORE INSERT ON "Customer" BEGIN SELECT RAISE
     expect(r).toHaveLength(10);
   });
 
-  it("仓库现有迁移里只有三个已知例外（066 删表、107 重建、141 回填删索引行）不算只加", () => {
+  it("仓库现有迁移里只有四个已知例外（066 删表、107 重建、141 回填删索引行、20261203200000 重建手机号键索引和搜索触发器）不算只加", () => {
     const 不只加: string[] = [];
     for (const d of ["migrations", "control-migrations"]) {
       for (const f of fs.readdirSync(d).filter((x) => x.endsWith(".sql"))) {
         if (判(fs.readFileSync(path.join(d, f), "utf8")).length) 不只加.push(f);
       }
     }
-    expect(不只加.sort()).toEqual(["066-drop-trade-tables.sql", "107-ent-blocker-title.sql", "141-search-trigram.sql"]);
+    expect(不只加.sort()).toEqual([
+      "066-drop-trade-tables.sql",
+      "107-ent-blocker-title.sql",
+      "141-search-trigram.sql",
+      // 只删老名 5 个手机号键表达式索引与 6 个搜索触发器（新名带 2 由 021/137/141/142/156 重建），不改表结构、不动业务数据
+      "20261203200000-phone-key-dot.sql",
+    ]);
   });
 
   it("整体判断：两版部署号不同、新迁移只加 → keep；号一样 / 缺号 / 迁移不只加 → skip 并写原因", () => {

@@ -136,6 +136,11 @@
 .sw-chg { flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--brand); }
 .sw-val { flex: none; max-width: 55%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-muted); font-size: var(--fs-note); }
 .sw-val.sw-on { color: var(--ink); font-weight: 500; }
+/* 总览里二值开关不写「开 / 关」，画成小滑动开关（开 = 品牌色，关 = --toggle-off）；整行仍是按钮，这只是它的状态示意 */
+.sw-mini { position: relative; flex: none; width: 28px; height: 16px; border-radius: 999px; background: var(--toggle-off); transition: background var(--t) var(--ease); }
+.sw-mini::after { content: ""; position: absolute; top: 2px; left: 2px; width: 12px; height: 12px; border-radius: 50%; background: var(--panel); box-shadow: var(--shadow-card); transition: transform var(--t) var(--ease); }
+.sw-mini.is-on { background: var(--brand); }
+.sw-mini.is-on::after { transform: translateX(12px); }
 .sw-empty { padding: var(--s5) var(--s4); text-align: center; color: var(--text-muted); font-size: var(--fs-note); border: 1px solid var(--line); border-radius: var(--r-card); background: var(--panel); }
 .sw-grp { display: grid; gap: var(--s2); margin-top: var(--s3); min-width: 0; }
 .sw-grp-h { display: flex; align-items: baseline; gap: 8px; }
@@ -194,12 +199,13 @@
 .ml-tip { margin-bottom: 14px; }
 .ml-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2, 8px); margin-bottom: 12px; min-width: 0; }
 .ml-range { flex: 0 1 260px; min-width: 0; }
+.ml-type { flex: 0 1 130px; min-width: 0; }
 .ml-search { flex: 1 1 180px; min-width: 0; max-width: 280px; }
 .ml-count { color: var(--ink-soft); font-size: var(--fs-note); min-width: 0; overflow-wrap: anywhere; }
 .ml-cell { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ml-tag { margin: 0; }
 @media (max-width: 767px) {
-  .ml-range, .ml-search { flex-basis: 100%; max-width: none; }
+  .ml-range, .ml-search, .ml-type { flex-basis: 100%; max-width: none; }
 }
 /* 日期范围弹层双月并排约 780 宽：窄屏档（≤ 1199）有左栏 220，弹层靠右对齐会冒出视口左边（1024/1199 实测 left -33），改成上下两个月、预设排在上面 */
 @media (max-width: 1199px) {
@@ -234,5 +240,26 @@
 /* 「节点 · 还差 xxx · 项目名」：前两段不省略（先说卡在哪、差什么），放不下只让项目名「…」，整句悬停看全 */
 .set-trial-list > li { min-width: 0; white-space: nowrap; } /* li 保持 list-item，序号才在；横排放进里面一层 */
 .set-trial-row { display: flex; min-width: 0; overflow: hidden; }
-.set-trial-node { flex: none; max-width: 60%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.set-trial-name { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.set-trial-node { flex: none; max-width: calc(100% - 6em); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.set-trial-name { flex: 1 1 0; min-width: 6em; overflow: hidden; text-overflow: ellipsis; }
+
+/* 能力评估权重（设置 → 业务配置，P2 6.1） */
+.abw-note { margin: 0 0 12px; }
+.abw-list { margin: 0; padding: 0; list-style: none; }
+.abw-row { display: flex; gap: 12px; align-items: center; padding: 4px 0; min-width: 0; }
+.abw-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.abw-input { width: 120px; }
+.abw-sum { margin-top: 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.abw-extra { display: inline-block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; }
+.abw-bad { color: var(--danger-text); }
+.abw-save { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.abw-ver { margin-top: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 767px) { .abw-row { min-height: 44px; } .abw-input { width: 140px; } .abw-input input, .abw-save .ant-btn { min-height: 44px; } }
+
+/* E-926 回收次数上限：设置块、成员行暂停标记、通知链接高亮行 */
+.org-recycle-cap-note { margin-bottom: 4px; }
+.org-recycle-cap-row { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.org-recycle-paused-row { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-inline-start: 8px; }
+.org-recycle-tag { margin-inline-end: 0; }
+.org-lead-assign-highlight { background: var(--warning-bg); }
+.org-recycle-cap-num { width: 84px; }

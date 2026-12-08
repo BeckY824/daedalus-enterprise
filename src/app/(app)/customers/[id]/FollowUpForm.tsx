@@ -1,5 +1,6 @@
 "use client";
 
+import { 禁已过钟点 } from "@/lib/project/next-step-picker";
 import { 空显 } from "@/lib/empty-value";
 import DatePicker from "@/components/BusinessDatePicker";
 
@@ -17,7 +18,7 @@ import { showUndo } from "@/components/UndoBar";
 import { DownOutlined, ThunderboltOutlined } from "@ant-design/icons";
 import { FOLLOW_TYPES, FOLLOW_RECORD_STATUSES, FOLLOW_TYPE_MAP, 跟进类型们 } from "@/lib/constants";
 import { dayjs, fmtDateTime } from "@/lib/utils";
-import { saveFollowUp, completePlan, saveTask, savePlan } from "./actions";
+import { saveFollowUp, completePlan, saveTask, savePlan, 读同客户上一条 } from "./actions";
 import { 请画像建议 } from "@/lib/profile-suggest-event";
 import { 项目沟通须知, 记项目沟通Action, type 项目沟通须知结果 } from "../../projects/actions";
 import { 回公海文案, 回公海颜色, 预演回收日 } from "@/lib/enterprise/recycle-text";
@@ -36,10 +37,12 @@ import { 对得上的方式, 方式对类型 } from "@/lib/follow-method";
 import { useFormGuard } from "@/lib/form-guard";
 import { 卡点类型们, 影响等级们, 原因最多, 缺原因话, 清原因们, type 卡点默认 } from "@/lib/project/blocker-rules";
 import { 选沟通附件, 传沟通附件 } from "@/components/FollowAttachments";
-import { 短沟通话of } from "@/lib/enterprise/tri-state-quota";
+import { 短沟通话of, 不算沟通的类型 } from "@/lib/enterprise/tri-state-quota";
 import { 提醒未计入 } from "@/components/NotCountedTag";
-import { MeaningNote, 意义话of, 内容没动不说 } from "@/components/FollowMeaningLine";
+import { MeaningNote, 意义话of, 内容没动不说, 首条状态条, 首条状态条要出, 拦与状态同因 } from "@/components/FollowMeaningLine";
+import { 附件of } from "@/lib/follow-attach-kind";
 import { useFollowJudge } from "@/components/useFollowJudge";
+import { useSameCustomerCopy } from "@/components/useSameCustomerCopy";
 import { 同号标题问题, 同号留痕标题不能改话, 是同号留痕 } from "@/lib/enterprise/same-number-mark";
 import { 自动推进话of } from "@/lib/project/auto-advance-text";
 import { 沟通没项目话, 请负责人建项目话, 要挂项目的类型, 售后回访主题 } from "@/lib/project/follow-needs-project-text";
@@ -100,6 +103,8 @@ const 字段名: Record<string, string> = {
 
 /** 当前毫秒。放在组件外：解析计时在事件里用、逾期判断按每次渲染的此刻算（原来就是这样），不当成纯值缓存 */
 const 此刻 = () => Date.now();
+/** F-062（E-792）：下一步时间默认北京 08:30（快捷钮、默认值共用）；日期选择器仍可改成别的钟点 */
+const 默认钟点的 = (d: ReturnType<typeof dayjs>) => d.hour(8).minute(30).second(0).millisecond(0);
 const 主区格 = new Set(["customerId", "projectId", "type", "initiator", "content", "下一步", "下一步时间"]);
 
 type Rec = {
@@ -529,7 +534,7 @@ export default function FollowUpForm({
         occurredAt: dayjs(),
         projectId: 默认项目,
         // P-界面-34（原型 dt.follow）：下一步时间默认 3 天后，可改可清
-        下一步时间: dayjs().add(3, "day").startOf("day"),
+        下一步时间: 默认钟点的(dayjs().add(3, "day")),
       });
     }
   // 只在开关面板、换记录时重置：runParse、initialAiText 这些每次渲染都变，放进来会把填到一半的表单清掉
@@ -626,7 +631,7 @@ export default function FollowUpForm({
       method: 对得上的方式(v.type, v.method),
       initiator: v.initiator ?? null,
       title: v.title,
-      content: v.content,
+      content: v.content ?? "",
       status: v.status,
       durationMinutes: v.durationMinutes ?? null,
       occurredAt: v.occurredAt.toISOString(),
@@ -638,6 +643,7 @@ export default function FollowUpForm({
       participants: v.participants ?? null,
       // 经 AI 解析过才带原文：手工写的跟进没有"原文"这个概念
       sourceText: !record?.id && extras ? aiText : null,
+      ...(!record?.id && 附件们.length ? { 附件摘要: 附件of(附件们) } : {}),
       ...(!record?.id ? { 附带: {
         tasks: 只读 ? [] : extras?.tasks.filter((t) => t.checked).map(({ title, dueAt }) => ({ title, dueAt })) ?? [],
         plan: !只读 && extras?.plan?.checked ? { subject: extras.plan.subject, plannedAt: extras.plan.plannedAt, method: extras.plan.method } : null,
@@ -706,9 +712,9 @@ export default function FollowUpForm({
     const 计划方式 = 方式名 ?? FOLLOW_TYPE_MAP[v.type]?.label ?? "电话沟通";
     const 下次 = v.下次回访 as ReturnType<typeof dayjs> | null | undefined;
     const res = await saveFollowUp({
-      customerId: 谁, type: v.type, method: 方式名, initiator: v.initiator ?? null, title: v.title, content: v.content, status: v.status ?? "已完成",
+      customerId: 谁, type: v.type, method: 方式名, initiator: v.initiator ?? null, title: v.title, content: v.content ?? "", status: v.status ?? "已完成",
       durationMinutes: v.durationMinutes ?? null, occurredAt: v.occurredAt.toISOString(), contactId: v.contactId ?? null, participants: v.participants ?? null,
-      projectId: v.projectId, 售后回访: true,
+      projectId: v.projectId, 售后回访: true, ...(附件们.length ? { 附件摘要: 附件of(附件们) } : {}),
       sourceText: extras ? aiText : null,
       附带: {
         tasks: 只读 ? [] : extras?.tasks.filter((t) => t.checked).map(({ title, dueAt }) => ({ title, dueAt })) ?? [],
@@ -751,14 +757,14 @@ export default function FollowUpForm({
     if (须知.卡点默认 && 卡点.type !== "暂无卡点" && !卡点.reasons.length) return { ok: false, error: 缺原因话 };
     // 标题、另选的联系人、状态、时长、参与人随这一次一起交（服务端 认沟通额外），不再事后拿 saveFollowUp 补——普通成员不能改沟通了（M-权限-09）
     const r = await 记项目沟通Action(v.projectId, {
-      type: v.type, method: 对得上的方式(v.type, v.method), initiator: v.initiator ?? null, content: v.content, occurredAt: v.occurredAt.toISOString(),
+      type: v.type, method: 对得上的方式(v.type, v.method), initiator: v.initiator ?? null, content: v.content ?? "", occurredAt: v.occurredAt.toISOString(),
       阶段: 须知.phase,
-      下一步: v.下一步, 下一步时间: v.下一步时间 ? v.下一步时间.format("YYYY-MM-DD") : null,
+      下一步: v.下一步, 下一步时间: v.下一步时间 ? v.下一步时间.format("YYYY-MM-DD HH:mm") : null,
       额外: {
         title: v.title ?? null, contactId: v.contactId ?? null, status: v.status ?? "已完成",
         durationMinutes: v.durationMinutes ?? null, participants: v.participants ?? null,
       },
-    }, 须知.卡点默认 ? 卡点 : undefined);
+    }, 须知.卡点默认 ? 卡点 : undefined, 附件们.length ? 附件of(附件们) : undefined);
     if (!r.ok) return { ok: false, error: "error" in r && r.error ? r.error : "没记上，请刷新后重试" };
     // 同项目详情的出口：沟通已存好，再异步请「补画像」建议卡（售后回访这条路不走这里）
     请画像建议(v.projectId, r.followUpId);
@@ -812,8 +818,15 @@ export default function FollowUpForm({
     AI 解析过的同样只量框里最后的内容，同服务端
   */
   const 意义话 = record?.id && 内容没动不说({ 新内容: 内容, 旧内容: record.content, 旧类型: record.type, 新类型: type }) ? null
-    : 意义话of({ 内容, 类型: type, 标题: record?.title }, 判定);
-  const 内容提示 = 意义话 ? <MeaningNote 话={意义话} /> : undefined;
+    : 意义话of({ 内容, 类型: type, 标题: record?.title, 附件: 附件of(附件们) }, 判定);
+  // E-843：新记的沟通下面再挂实时状态条（拦的那句 + 状态条并存）；改已有的不挂
+  // E-843：状态条与固化逐字一致——新记一条沟通时问一次同客户上一条（打开 / 换客户），之后本地比
+  const 复制 = useSameCustomerCopy(读同客户上一条, customerId, 内容, open && !record?.id);
+  const 同因 = !!意义话 && !record?.id && 拦与状态同因(内容, type, 判定, 附件of(附件们), record?.title, 复制);
+  const 状态条 = !record?.id && 首条状态条要出(内容, type, 附件of(附件们)) ? <首条状态条 内容={内容} 类型={type} 判定={判定} 附件={附件of(附件们)} 并存={!!意义话 && !同因} 同因拦={同因} 复制={复制} /> : null;
+  // K-03：新建沟通挂了附件（录音 / 聊天记录文件 / 截图）文字可空；没挂附件仍必填；服务端 saveFollowUp 同口径
+  const 内容可空 = !record?.id && 附件们.length > 0 && !不算沟通的类型.includes(type);
+  const 内容提示 = 意义话 || 状态条 ? <>{意义话 && !同因 && <MeaningNote 话={意义话} />}{状态条}</> : undefined;
   const showDuration = type === "PHONE" || type === "MEETING";
   const showDue = type === "TASK" || type === "REMIND";
   const showAi = aiEnabled && !record?.id;
@@ -975,7 +988,7 @@ export default function FollowUpForm({
               </Col>
             )}
             <Col span={24}>
-              <Form.Item name="content" label="沟通内容" rules={[requiredText("请填写沟通内容")]} extra={内容提示}>
+              <Form.Item name="content" label="沟通内容" rules={内容可空 ? [] : [requiredText("请填写沟通内容")]} extra={内容提示}>
                 <Input.TextArea rows={4} placeholder="记录沟通要点、客户反馈、下一步动作…" />
               </Form.Item>
             </Col>
@@ -1008,11 +1021,11 @@ export default function FollowUpForm({
                 ) : 须知.要下一步 ? "那天过完还没有新的沟通，项目会回公海" : "可不填"}
               >
                 <Form.Item name="下一步时间" preserve={false} noStyle rules={须知.要下一步 ? [{ required: true, message: "请填下一步时间" }] : []}>
-                  <DatePicker aria-label="下一步时间" style={{ width: 200 }} disabledDate={(x) => x.isBefore(dayjs(), "day")} />
+                  <DatePicker aria-label="下一步时间" style={{ width: 200 }} format="YYYY-MM-DD HH:mm" disabledTime={禁已过钟点} showTime={{ format: "HH:mm", minuteStep: 5, showSecond: false, defaultValue: 默认钟点的(dayjs()) }} disabledDate={(x) => x.isBefore(dayjs(), "day")} />
                 </Form.Item>
                 <Space size={4} wrap style={{ marginLeft: 8 }}>
                   {([["明天", 1], ["3 天后", 3], ["1 周后", 7]] as const).map(([名, 天]) => {
-                    const 日 = dayjs().add(天, "day");
+                    const 日 = 默认钟点的(dayjs().add(天, "day"));
                     const 选着 = 下一步时刻?.isSame(日, "day") ?? false;
                     return (
                       <Button
@@ -1037,7 +1050,7 @@ export default function FollowUpForm({
             </>)}
             <Col span={24}>
               <Form.Item label="截图 / 录音" extra="可不传，保存后挂在这条沟通上；也可以直接粘贴截图">
-                <选沟通附件 文件们={附件们} on改={(x) => { set附件们(x); 改了收错(); 记改(); }} />
+                <选沟通附件 文件们={附件们} on改={(x) => { set附件们(x); 改了收错(); 记改(); if (form.getFieldError("content").length) window.setTimeout(() => void form.validateFields(["content"]).catch(() => {}), 0); }} />
               </Form.Item>
             </Col>
             <Col span={24} style={{ marginBottom: 12 }}>
@@ -1136,7 +1149,7 @@ export default function FollowUpForm({
               </Form.Item>
             </Col>
             <Col span={24}>
-              <Form.Item name="content" label="沟通内容" rules={[requiredText("请填写沟通内容")]} extra={内容提示}>
+              <Form.Item name="content" label="沟通内容" rules={内容可空 ? [] : [requiredText("请填写沟通内容")]} extra={内容提示}>
                 <Input.TextArea rows={4} placeholder="记录沟通要点、客户反馈、下一步动作…" />
               </Form.Item>
             </Col>

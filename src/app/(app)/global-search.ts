@@ -3,8 +3,8 @@
 import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/auth";
 import { 企业版 } from "@/lib/enterprise/switch";
-import { 客户关键词条件, 搜索词, 拆搜索词, 号码片段, 号码藏着, 子表微信联系人ids } from "@/lib/search-keyword";
-import { 号码脱敏器 } from "@/lib/enterprise/phone-mask";
+import { 客户关键词条件, 搜索词, 拆搜索词, 号码藏着, 联系人号码微信条件, 项目关键词条件 } from "@/lib/search-keyword";
+import { 号码脱敏器, 公海脱敏, 公海名打码, 在公海的客户们 } from "@/lib/enterprise/phone-mask";
 import { 读市场身份, 市场进不了详情的 } from "@/lib/enterprise/market-view-db";
 import { 项目链接们 } from "@/lib/project/customer-detail-direct";
 import { 客户显名, 显名列 } from "@/lib/enterprise/customer-title";
@@ -37,10 +37,8 @@ export async function 全局搜索(关键词: string): Promise<全局搜索结�
   // 项目、联系人两组也按拆开的词比，每个词都要中（2F，同客户那一组 客户关键词条件）
   const 词们 = 拆搜索词(词);
   // 客户那一半全称、简称都比（11-19 客户名称选填：没全称的客户按简称也搜得到他的项目，同 relate-actions）
-  const 项目条件 = 词们.map((w) => ({ OR: [{ name: { contains: w } }, { customer: { name: { contains: w } } }, { customer: { shortName: { contains: w } } }] }));
-  // 联系人号码子表里的微信号也比（微信不是电话，电话「藏」着也照搜）
-  const 子表微信们 = await Promise.all(词们.map((w) => 子表微信联系人ids(w)));
-  const 联系人条件 = 词们.map((w, i) => ({ OR: [{ name: { contains: w } }, ...(藏号 ? [] : [{ phone: { contains: 号码片段(w) ?? w } }]), { wechat: { contains: w } }, ...(子表微信们[i].length ? [{ id: { in: 子表微信们[i] } }] : [])] }));
+  const 项目条件 = await Promise.all(词们.map((w) => 项目关键词条件(w)));
+  const 联系人条件 = await Promise.all(词们.map(async (w) => ({ OR: [{ name: { contains: w } }, ...(await 联系人号码微信条件(w, !藏号))] })));
 
   const [客户们, 项目们, 联系人们] = await Promise.all([
     prisma.customer.findMany({
@@ -74,12 +72,24 @@ export async function 全局搜索(关键词: string): Promise<全局搜索结�
   // 进得了客户详情的直接去客户页那个项目页签（第 2 批审查 #3），拿不准的照旧 /projects/<id> 由项目页判
   const 链 = await 项目链接们(me, 能开项目.map((p) => p.id));
   const 拼 = (...xs: (string | null | undefined)[]) => xs.filter(Boolean).join(" · ") || null;
+  // 搜索比对仍用原值。显示时：联系人号码、以及整串是号码的客户名 / 项目名，按在不在公海打码
+  const 公海客户 = await 在公海的客户们([
+    ...联系人们.map((c) => c.customerId),
+    ...客户们.map((c) => c.id),
+    ...能开项目.flatMap((p) => (p.customer ? [p.customer.id] : [])),
+  ]);
+  const 客名 = (c: Parameters<typeof 客户显名>[0], id: string) => 公海名打码(客户显名(c), 公海客户.has(id));
   return {
     // 全称选填（11-19）：名字空着的客户给显名（简称 → 全称 → 客户编号），结果里不出空白行
-    客户: [...客户们.map((c) => ({ id: c.id, name: 客户显名(c), 附注: 拼(c.school), 去: `/customers/${c.id}` })), ...并入的].slice(0, 每组上限),
-    项目: 能开项目.map((p) => ({ id: p.id, name: p.name, 附注: 拼(p.customer ? 客户显名(p.customer) : null, p.phase, p.node), 去: 链.get(p.id) ?? `/projects/${p.id}` })),
-    // 联系人没有自己的详情页，点了去所属客户
-    联系人: 联系人们.map((c) => ({ id: c.id, name: c.name, 附注: 拼(c.customer ? 客户显名(c.customer) : null, c.position, 号(c.phone)), 去: `/customers/${c.customerId}` })),
+    客户: [...客户们.map((c) => ({ id: c.id, name: 客名(c, c.id), 附注: 拼(c.school), 去: `/customers/${c.id}` })), ...并入的].slice(0, 每组上限),
+    项目: 能开项目.map((p) => ({
+      id: p.id,
+      name: 公海名打码(p.name, !!p.customer && 公海客户.has(p.customer.id)),
+      附注: 拼(p.customer ? 客名(p.customer, p.customer.id) : null, p.phase, p.node),
+      去: 链.get(p.id) ?? `/projects/${p.id}`,
+    })),
+    // 联系人没有自己的详情页，点了去所属客户。联系人自己的姓名不打
+    联系人: 联系人们.map((c) => ({ id: c.id, name: c.name, 附注: 拼(c.customer ? 客名(c.customer, c.customerId) : null, c.position, 公海脱敏(号, 公海客户.has(c.customerId))(c.phone)), 去: `/customers/${c.customerId}` })),
   };
 }
 
@@ -90,13 +100,14 @@ async function 搜到并入的(客户条件: Prisma.CustomerWhereInput, 已有: 
   const 去向 = await 并入去向们(prisma, 删了的.map((c) => c.id));
   if (!去向.size) return [];
   const 留下 = new Map((await prisma.customer.findMany({ where: { id: { in: [...new Set([...去向.values()].map((x) => x.intoId))] } }, select: 显名列 })).map((c) => [c.id, c]));
+  const 公海 = await 在公海的客户们([...删了的.map((c) => c.id), ...留下.keys()]);
   const out: 搜到的一条[] = [];
   for (const b of 删了的) {
     const 去 = 去向.get(b.id);
     const a = 去 && 留下.get(去.intoId);
     if (!去 || !a || 已有.has(a.id)) continue;
     已有.add(a.id);
-    out.push({ id: a.id, name: 客户显名(a), 附注: `「${客户显名(b)}」已并入这位客户`, 去: 并入后去处(a.id, b.id) });
+    out.push({ id: a.id, name: 公海名打码(客户显名(a), 公海.has(a.id)), 附注: `「${公海名打码(客户显名(b), 公海.has(b.id))}」已并入这位客户`, 去: 并入后去处(a.id, b.id) });
   }
   return out;
 }

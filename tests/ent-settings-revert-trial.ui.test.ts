@@ -162,3 +162,50 @@ it("试算没算完时再改清单：不发新请求，回来后按最新清单�
     expect(errors).toEqual([]);
   } finally { await page.close(); }
 }, 60_000);
+
+it("改回上一版：超时回收有变时写明收回个数或「下次扫库时收回」，没变只写已改回上一版", async () => {
+  const { page, errors } = await 开页(browser, bundle, { 开: true, 必填: {}, 生效于: null }, 1280);
+  try {
+    const 预览基 = { ok: true, 谁: "系统管理员甲", 后台: false, 行id: "行1", at: "2026-11-28T10:00:00.000Z", 话们: ["超时回收：7 → 3 天"], 试算: null, 节点推进关: false };
+    const 情况 = [
+      [{ ...预览基, 回收: { 超时: 2, 三态: null, 三态开关: null } }, { ok: true, 收回: 2 }, "已改回上一版，2 个项目回到了线索公海"],
+      [{ ...预览基, 回收: { 超时: 2, 三态: null, 三态开关: null } }, { ok: true }, "已改回上一版，下次扫库时收回"],
+      [{ ...预览基, 话们: ["持有上限：5 → 3"], 回收: { 超时: null, 三态: null, 三态开关: null } }, { ok: true }, "已改回上一版"],
+    ] as const;
+    const 卡 = page.getByTestId("改回上一版");
+    for (const [预, 执, 期望] of 情况) {
+      await page.evaluate(([p, r]) => {
+        (window as unknown as { __act: (n: string) => unknown }).__act = (n) => (n === "预览回退Action" ? p : r);
+      }, [预, 执]);
+      await 卡.getByRole("button", { name: "改回上一版" }).click();
+      const 框 = page.getByRole("dialog");
+      await 框.getByRole("button", { name: "改回上一版" }).click();
+      await 框.waitFor({ state: "hidden" });
+      const 条 = page.locator(".set-note");
+      await 条.waitFor();
+      expect((await 条.innerText()).replace(/^!\s*|✓\s*/, "").trim()).toBe(期望);
+    }
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+}, 60_000);
+
+it("改回上一版：执行失败（如并发竞态）时，真实原因显示在弹窗 .csq-err 里、不落到背后的 .set-note", async () => {
+  const { page, errors } = await 开页(browser, bundle, { 开: true, 必填: {}, 生效于: null }, 1280);
+  try {
+    await page.evaluate(() => {
+      (window as unknown as { __act: (n: string) => unknown }).__act = (n) =>
+        n === "预览回退Action"
+          ? { ok: true, 谁: "系统管理员甲", 后台: false, 行id: "行1", at: "2026-11-28T10:00:00.000Z", 话们: ["持有上限：5 → 3"], 试算: null, 节点推进关: false, 回收: { 超时: null, 三态: null, 三态开关: null } }
+          : { ok: false, error: "刚刚有人改过设置，没改回去；请刷新后再看" };
+    });
+    const 卡 = page.getByTestId("改回上一版");
+    await 卡.getByRole("button", { name: "改回上一版" }).click();
+    const 框 = page.getByRole("dialog");
+    await 框.getByRole("button", { name: "改回上一版" }).click();
+    const 错 = 框.locator(".csq-err");
+    await 错.waitFor();
+    expect(await 错.innerText()).toContain("刚刚有人改过设置，没改回去；请刷新后再看");
+    expect(await page.locator(".set-note").count()).toBe(0);
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+}, 60_000);

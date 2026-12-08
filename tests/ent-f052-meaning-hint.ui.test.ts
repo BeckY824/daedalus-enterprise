@@ -16,8 +16,8 @@ const plugin: Plugin = { name: "f052-meaning-hint", setup(b) {
   const stub = (filter: RegExp, code: string) => b.onResolve({ filter }, a => ({ path: a.path, namespace: "fixture", pluginData: code }));
   stub(/follow-method-actions$/, 补全动作桩("src/app/(app)/follow-method-actions.ts", "export const 沟通方式选项=async()=>null;export const 发起主体选项=async()=>null;export const 我常用的沟通方式=async()=>null;export const 沟通判定须知=async()=>window.__判定??null;", "async()=>null"));
   stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){},push(){}});");
-  stub(/projects\/actions$/, 补全动作桩("src/app/(app)/projects/actions.ts", "export const 项目沟通须知=async()=>({ok:true,能记:false});"));
-  stub(/^\.\/actions$/, "export const saveFollowUp=async x=>{window.__存=x;return window.__回??{ok:true,id:'f1'}},completePlan=async()=>({ok:true});export const saveTask=async()=>({ok:true,id:'t1'}),savePlan=async()=>({ok:true,id:'n1'});");
+  stub(/projects\/actions$/, 补全动作桩("src/app/(app)/projects/actions.ts", "export const 项目沟通须知=async()=>({ok:true,能记:false});export const 读项目客户上一条=async(id,内容)=>{(window.__问||(window.__问=[])).push([id,内容]);return {ok:true,复制:!!window.__上一条项目&&内容.trim()===window.__上一条项目}};"));
+  stub(/^\.\/actions$/, "export const 读同客户上一条=async()=>({ok:true,上一条:window.__上一条??null});export const saveFollowUp=async x=>{window.__存=x;return window.__回??{ok:true,id:'f1'}},completePlan=async()=>({ok:true});export const saveTask=async()=>({ok:true,id:'t1'}),savePlan=async()=>({ok:true,id:'n1'});");
   stub(/^\.\/ai$/, "export const parseFollowUpDraft=async()=>({ok:false,error:'no'});");
   stub(/^\.\/CustomerPick$/, "export default function C(){return null}");
   b.onLoad({ filter: /.*/, namespace: "fixture" }, a => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
@@ -44,7 +44,7 @@ async function open(opt: { 判定?: unknown; 回?: unknown; 宽?: number } = {})
   await page.goto("http://f052.test"); await page.addScriptTag({ content: bundle });
   await page.evaluate(({ 判定, 回 }) => { Reflect.set(window, "__判定", 判定); Reflect.set(window, "__回", 回); }, { 判定: opt.判定 ?? null, 回: opt.回 ?? null });
   // 全站样式里那一行的规矩（globals.css .follow-meaning）抄一份进来：量省略号、横向滚动
-  await page.addStyleTag({ content: ".follow-meaning{display:block;max-width:100%;min-width:0;margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}" });
+  await page.addStyleTag({ content: ".follow-meaning{display:block;max-width:100%;min-width:0;margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.follow-meaning-alert{margin-top:4px}.follow-meaning-alert .ant-alert-section{min-width:0}.follow-meaning-alert .ant-alert-title{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}" });
   await page.evaluate(() => (window as unknown as { __render: () => void }).__render());
   await page.getByRole("button", { name: /保\s*存/ }).waitFor();
   return { page, errors };
@@ -60,7 +60,7 @@ it("空内容不出；写「开店」说不能保存、还差 2 个字；写够�
   try {
     expect(await 行(page).count()).toBe(0);
     await page.locator("#content").fill("开店");
-    await expect.poll(() => 行(page).innerText()).toBe("这样写会被判为无意义，不能保存：不足 4 个字，还差 2 个字");
+    await expect.poll(() => 行(page).innerText()).toBe("还差 2 个字，暂不算，不能保存"); // E-843：拦与状态条同因，只出状态条那一句
     await page.locator("#content").fill("开店的事，客户下月开业");
     await expect.poll(() => 行(page).count()).toBe(0);
     await page.locator("#content").fill("跟进跟进");
@@ -118,7 +118,8 @@ it("手机 390 宽：那一行一条，放不下省略号，不出横向滚动",
   try {
     await page.locator("#content").fill("Call");
     await expect.poll(() => 行(page).count()).toBe(1);
-    const 量 = await 行(page).evaluate((el) => ({ 高: el.getBoundingClientRect().height, 截: el.scrollWidth > el.clientWidth, 省: getComputedStyle(el).textOverflow }));
+    // E-843：这一行是状态条的 Alert，文字在 .ant-alert-title 里；量文字那一格（Alert 外壳含图标和内边距）
+    const 量 = await 行(page).locator(".ant-alert-title").evaluate((el) => ({ 高: el.getBoundingClientRect().height, 截: el.scrollWidth > el.clientWidth, 省: getComputedStyle(el).textOverflow }));
     expect(量.高).toBeLessThan(30);
     expect(量.截).toBe(true);
     expect(量.省).toBe("ellipsis");
@@ -138,7 +139,7 @@ it("首页 AI 项目沟通卡：开关关着说不算有效沟通，开着说不
       return <ProjectProposalFields draft={d} setDraft={setD}/>;}
     window.__render=()=>createRoot(document.getElementById('root')).render(<ConfigProvider><App><卡/></App></ConfigProvider>);
   `, loader: "tsx", resolveDir: process.cwd() }, bundle: true, write: false, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, define: { "process.env.NODE_ENV": '"production"' }, plugins: [plugin], logLevel: "silent" })).outputFiles[0].text;
-  for (const [判定, 话] of [[{ 拦: false, 占位词: [] }, "不足 4 个字，还差 2 个字。这条不算有效沟通，也不会重置超时计时"], [{ 拦: true, 占位词: [] }, "这样写会被判为无意义，不能保存：不足 4 个字，还差 2 个字"]] as const) {
+  for (const [判定, 话] of [[{ 拦: false, 占位词: [] }, "还差 2 个字，暂不算"], [{ 拦: true, 占位词: [] }, "还差 2 个字，暂不算，不能保存"]] as const) {
     const page = await browser.newPage({ viewport: { width: 1366, height: 900 } }); page.setDefaultTimeout(5000);
     const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
     try {
@@ -150,4 +151,30 @@ it("首页 AI 项目沟通卡：开关关着说不算有效沟通，开着说不
       expect(errors).toEqual([]);
     } finally { await page.close(); }
   }
+}, 60_000);
+
+/** E-843：首页 AI 项目沟通卡只有项目 id，停顿后问服务端布尔，状态条真说「复制」那句；换一句不说 */
+it("首页 AI 项目沟通卡：服务端说和同客户上一条一字不差，状态条说「和同客户上一条一字不差（复制），不算」；内容改了不说", async () => {
+  const 句 = "电话确认了方案时间下周再约";
+  const 卡包 = (await build({ stdin: { contents: `
+    import React,{useState} from 'react';import {createRoot} from 'react-dom/client';import {App,ConfigProvider} from 'antd';
+    import ProjectProposalFields from '@/components/ProjectProposalFields';
+    function 卡(){const [d,setD]=useState({kind:'project_followup',targetId:'p1',targetName:'一号项目',type:'PHONE',content:'${句}',下一步:'',下一步时间:'',要时间:false});
+      window.__改=(c)=>setD(x=>({...x,content:c}));
+      return <ProjectProposalFields draft={d} setDraft={setD}/>;}
+    window.__render=()=>createRoot(document.getElementById('root')).render(<ConfigProvider><App><卡/></App></ConfigProvider>);
+  `, loader: "tsx", resolveDir: process.cwd() }, bundle: true, write: false, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, define: { "process.env.NODE_ENV": '"production"' }, plugins: [plugin], logLevel: "silent" })).outputFiles[0].text;
+  const page = await browser.newPage({ viewport: { width: 1366, height: 900 } }); page.setDefaultTimeout(5000);
+  const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
+  try {
+    await page.route("http://f052.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
+    await page.goto("http://f052.test"); await page.addScriptTag({ content: 卡包 });
+    await page.evaluate((x) => { Object.assign(window, x); }, { __判定: { 拦: true, 占位词: ["跟进"], 敷衍词: ["好的", "收到"], 门槛: { 字: 10, 词: 5 } }, __上一条项目: 句 });
+    await page.evaluate(() => (window as unknown as { __render: () => void }).__render());
+    await expect.poll(() => 行(page).innerText()).toContain("和同客户上一条一字不差（复制），不算");
+    expect(await page.evaluate(() => (window as unknown as { __问: unknown[][] }).__问)).toEqual([["p1", 句]]);
+    await page.evaluate((c) => (window as unknown as { __改: (c: string) => void }).__改(c), 句 + "，对方说周三");
+    await expect.poll(() => 行(page).count()).toBe(0);
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
 }, 60_000);

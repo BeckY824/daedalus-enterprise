@@ -33,7 +33,19 @@ async function 登录(page: Page) {
   await page.waitForURL(/\/dashboard/);
 }
 
+/** 企业版「客户背调」总开关默认关（12-02 Z12，没存过 = 关）：这组用例要的是开着的样子，库指纹一变服务端缓存就失效，直接写库即可 */
+async function 设背调开关(开: boolean) {
+  const db = 连库();
+  try {
+    if (开) await db.setting.upsert({ where: { key: "entResearchOn" }, create: { key: "entResearchOn", value: JSON.stringify({ 开: true }) }, update: { value: JSON.stringify({ 开: true }) } });
+    else await db.setting.deleteMany({ where: { key: "entResearchOn" } });
+  } finally {
+    await db.$disconnect();
+  }
+}
+
 test.beforeAll(async ({ browser }) => {
+  await 设背调开关(true);
   假模型 = await 起假模型(0);
   const page = await browser.newPage();
   try {
@@ -46,6 +58,7 @@ test.beforeAll(async ({ browser }) => {
 test.afterAll(async ({ browser }) => {
   await 拆掉假模型(browser);
   await 假模型?.close();
+  await 设背调开关(false);
   const db = 连库();
   await db.customer.deleteMany({ where: { name: "Lumora Trading GmbH" } });
   await db.$disconnect();
@@ -202,6 +215,8 @@ test("只有人名 + 电话（10-18）：先判号码，找公司出候选，点
   test.setTimeout(150_000);
   await 登录(page);
   await 进背调(page);
+  // 价目还没回来时背调发不出去（Composer 背调能发），Enter 会被静默吞掉：等价目那句出来再输入，同前几条
+  await expect(page.getByText("背调 · 开发环境用模拟数据，不扣次数")).toBeVisible();
   const 框 = page.getByPlaceholder("输入公司名、官网或一句需求，比如：帮我查 Rexel 适不适合我们");
 
   // 1. 名字 + 号码：模拟搜索里这个号码出现在 Lumora 的名录页上 → 候选 → 点选 → 背调这家

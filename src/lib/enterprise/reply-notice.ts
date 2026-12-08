@@ -29,14 +29,15 @@ import { 读组织 } from "./org";
 import { 企业版 } from "./switch";
 import { 视图中跳过 } from "./view-as";
 import { 能分配的人们 } from "./await-assign";
-import { 有内容的沟通, type 判定词表 } from "./tri-state-quota";
+import { 有内容的沟通, type 判定词表, type 沟通附件 } from "./tri-state-quota";
 import { 同号节点 } from "./same-number-collab";
 import { 同号标题 } from "./same-number-mark";
-import { 读占位词, 分段查 } from "./tri-state-db";
+import { 读占位词, 分段查, 读沟通附件们 } from "./tri-state-db";
+export { 读沟通附件们 };
 import { 扫描没扫成告警, 扫描扫成了 } from "@/lib/upstream-alert";
-import { 北京墙钟转时刻, 时刻转北京墙钟, 指定回复文字, 短时刻, 分配后未跟进话, 自建后未跟进话, 截止钟点话 } from "@/lib/project/time-fields";
+import { 北京墙钟转时刻, 时刻转北京墙钟, 指定回复文字, 短时刻, 截止钟点话 } from "@/lib/project/time-fields";
 import { 空值符 } from "@/lib/empty-value";
-import { 我超时未跟进的, 超时自动转开着, 超时提醒分钟, 自助提醒分钟, 起链截止们 } from "./reply-overdue";
+import { 我超时未跟进的, 超时自动转开着, 首条步分钟, 起链截止们 } from "./reply-overdue";
 import { 记夜扫结果 } from "@/lib/telemetry/job-error";
 
 /** 待客户方确认：问题 1。true = 到点提醒（建议答案 B）；客户选 A（只存不提醒）改 false */
@@ -101,9 +102,9 @@ export const 不是沟通的类型: readonly string[] = ["TASK", "REMIND"];
  * 节点 = 这条沟通挂在项目上的节点（没挂项目 = null）
  */
 export function 是有效沟通(
-  f: { type: string; title: string | null; content: string | null; dup?: unknown; createdAt?: Date }, 节点: string | null | undefined, 占位词: 判定词表,
+  f: { type: string; title: string | null; content: string | null; dup?: unknown; createdAt?: Date; 附件?: 沟通附件 }, 节点: string | null | undefined, 占位词: 判定词表,
 ): boolean {
-  return !不是沟通的类型.includes(f.type) && !(f.title ?? "").startsWith(同号标题) && 节点 !== 同号节点 && 有内容的沟通(f.content, { 占位词, 重复上一条: !!f.dup, 写入: f.createdAt });
+  return !不是沟通的类型.includes(f.type) && !(f.title ?? "").startsWith(同号标题) && 节点 !== 同号节点 && 有内容的沟通(f.content, { 占位词, 重复上一条: !!f.dup, 写入: f.createdAt, 附件: f.附件 });
 }
 
 /**
@@ -119,17 +120,18 @@ export async function 已回复的(们: readonly (两格 & { id: string; ownerId
   const [挂的, 词] = await Promise.all([
     分段查(们.map((p) => p.id), (段) => prisma.followUpProject.findMany({
       where: { projectId: { in: 段 }, followUp: { createdAt: { gte: 最早 }, deletedAt: null } },
-      select: { projectId: true, node: true, withProjectCreate: true, followUp: { select: { type: true, title: true, content: true, createdAt: true, ownerId: true, dup: { select: { followUpId: true } } } } },
+      select: { projectId: true, node: true, withProjectCreate: true, followUp: { select: { id: true, type: true, title: true, content: true, createdAt: true, ownerId: true, dup: { select: { followUpId: true } } } } },
     })),
     读占位词(),
   ]);
+  const 附件们 = await 读沟通附件们(挂的.map((f) => f.followUp.id), 词);
   const 提of = new Map(们.map((p) => [p.id, 回复提醒时刻(p)!.getTime()]));
   const 负责人of = new Map(们.map((p) => [p.id, p.ownerId]));
   // node 的否定放内存滤：大 IN 带否定 Prisma 6 拆不开、报 P2029
   return new Set(挂的.filter((f) => f.node !== 同号节点 && f.followUp.createdAt.getTime() >= (提of.get(f.projectId) ?? Infinity)
     && (只认负责人
-      ? !f.withProjectCreate && !!负责人of.get(f.projectId) && f.followUp.ownerId === 负责人of.get(f.projectId) && 是有效沟通(f.followUp, f.node, 词)
-      : !f.withProjectCreate && 有内容的沟通(f.followUp.content, { 占位词: 词, 重复上一条: !!f.followUp.dup, 写入: f.followUp.createdAt }))).map((f) => f.projectId));
+      ? !!负责人of.get(f.projectId) && f.followUp.ownerId === 负责人of.get(f.projectId) && 是有效沟通({ ...f.followUp, 附件: 附件们.get(f.followUp.id) }, f.node, 词)
+      : 有内容的沟通(f.followUp.content, { 占位词: 词, 重复上一条: !!f.followUp.dup, 写入: f.followUp.createdAt, 附件: 附件们.get(f.followUp.id) }))).map((f) => f.projectId));
 }
 
 /** E-496：同一人同一轮多个项目到指定回复时间 → 飞书 1 条（站内逐条照旧）；待分配的（发给能分配的人）另成一段 */
@@ -204,12 +206,12 @@ export const 钟上指定回复提醒 = 指定回复提醒扫一遍;
  */
 /** 最早.项目去：项目页会跳去的最终地址（首页服务端按 lib/project/customer-detail-direct.ts 算好，跳转优化 PR-A）；没给 = /projects/<id> */
 export type 待回复客户数 = { 条数: number; 超时?: number; 最早: { projectId: string; name: string; 时: string; 始?: string | null; 终?: string | null; 超时?: true; 分配话?: string; 起算字?: string; 截止话?: string; 截止于?: string; 项目去?: string } | null };
-/** 起链前的自建 / 自领线索（还没到 4 小时提醒、链没起）往回看几天：自领的以领取那刻改的 updatedAt 为准 */
+/** 起链前的自建 / 自领线索（还没到 30 分钟提醒、链没起）往回看几天：自领的以领取那刻改的 updatedAt 为准 */
 const 起链前往回看天 = 8;
 /** 一次最多看几条起链前的线索（最近动过的） */
 const 起链前最多条 = 50;
 
-/** 我手上「还在 4 小时内、链没起」的自建 / 自领线索：id → 截止（转走时刻，和建档提示、超时提醒同一个函数）。E-597：从建档起就上首页，不等到超时 */
+/** 我手上「还在首条 30 分钟内、链没起」的自建 / 自领线索：id → 截止（转走时刻，和建档提示、超时提醒同一个函数）。E-597：从建档起就上首页，不等到超时 */
 /** 第一步：只取候选行（和 我超时未跟进的 并发发；「超时自动转」关着连这次查询也不发）；超时的排除放事后 起链前算 */
 async function 起链前候选(userId: string, 现在: Date): Promise<{ id: string; name: string }[]> {
   if (!(await 超时自动转开着())) return [];
@@ -252,11 +254,11 @@ export async function 待回复客户of(userId: string, 现在: Date = new Date(
     // 截止话（文字）+ 截止于（ISO，首页按它每分钟算「还有 N 小时 M 分」）：只给会转走且还没到点的
     const 截止of = (x: { 转走于: Date | null }) => (x.转走于 && x.转走于.getTime() > 现在.getTime() ? { 截止话: `请在 ${截止钟点话(x.转走于, 现在)} 前记录一条有效沟通`, 截止于: x.转走于.toISOString() } : {});
     const 起前早 = [...起前].sort((a, b) => a.止.getTime() - b.止.getTime())[0];
-    // 起链前那条（刚建档 / 刚领取，4 小时还没过）：分配于 = 起算那一刻不知道，写「待首步跟进」；始 = null，首页只显示剩余时间
+    // 起链前那条（刚建档 / 刚领取，30 分钟还没过）：分配于 = 起算那一刻不知道，写「待首步跟进」；始 = null，首页只显示剩余时间
     const 起前最早 = 起前早 && { projectId: 起前早.id, name: 起前早.name, 时: 空值符, 始: null, 终: null, 分配话: "待首步跟进", 截止话: `请在 ${截止钟点话(起前早.止, 现在)} 前记录一条有效沟通`, 截止于: 起前早.止.toISOString() };
     const 最早 = 超
       ? 超.按分配
-        ? { projectId: 超.id, name: 超.name, 时: 短时刻(超.分配于, 现在) || 空值符, 始: 瞬间(超.分配于), 终: null, 超时: true as const, 分配话: 超.自助 ? 自建后未跟进话(自助提醒分钟) : 分配后未跟进话(超时提醒分钟), ...(超.自助 ? { 起算字: "起算" } : {}), ...截止of(超) }
+        ? { projectId: 超.id, name: 超.name, 时: 短时刻(超.分配于, 现在) || 空值符, 始: 瞬间(超.分配于), 终: null, 超时: true as const, 分配话: `拿到线索后 ${首条步分钟} 分钟未跟进`, ...截止of(超) }
         : { projectId: 超.id, name: 超.name, ...段of(超), 超时: true as const, ...截止of(超) }
       : 剩[0] && (!起前早 || 回复截止(剩[0])!.getTime() <= 起前早.止.getTime())
         ? { projectId: 剩[0].id, name: 剩[0].name, ...段of(剩[0]) }

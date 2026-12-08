@@ -295,7 +295,9 @@ describe("看得到 + 电话是否打码", () => {
     if (号 === null) return;
     // 原号 = 主要联系人的号（E-260 客户没有电话）
     const 原号 = (await raw.contact.findFirstOrThrow({ where: { customerId: id, isPrimary: true } })).phone!;
-    expect(号).toBe(mask ? maskPhone(原号) : 原号);
+    // 公海里的号码管理角色也打码（pool-phone-mask，E-628）：走真代码的出口（导出、AI）按公海码；列表 / 详情这里的取号只过号码脱敏器，不含公海码
+    const 公海码 = kind === "公海" && (api === "导出" || api === "AI查客户");
+    expect(号).toBe(mask || 公海码 ? maskPhone(原号) : 原号);
   });
 });
 

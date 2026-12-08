@@ -80,7 +80,7 @@ type 框 = { 种: "同意" | "拒绝"; 行: 合并申请一条 };
  * 办成了这一行留在表里、置灰写结果（刷新后从「等我同意」里去掉）；没办成原因写在框里、框不关。
  * 只读身份（只读管理员、销售教练、设了只看某人、切换视图在看别人）：列表照常，按钮置灰、悬停写原因；服务端本来就拦
  */
-export default function MergeRequestsView({ 等我, 我发起, 我, 只读原因 = null }: { 等我: 合并申请一条[]; 我发起: 合并申请一条[]; 我: string; 只读原因?: string | null }) {
+export default function MergeRequestsView({ 等我, 我发起, 我, 只读原因 = null, 项目区 = null }: { 等我: 合并申请一条[]; 我发起: 合并申请一条[]; 我: string; 只读原因?: string | null; /** 「项目合并」一节（跨负责人合并，E-380 阶段 2；page.tsx 递进来，摆在最上面） */ 项目区?: ReactNode }) {
   const router = useRouter();
   const 切换视图 = useViewAs();
   const 不能写 = 只读原因 ?? (切换视图 ? 看别人视角话 : null);
@@ -191,7 +191,7 @@ export default function MergeRequestsView({ 等我, 我发起, 我, 只读原因
     { title: "进度", key: "进度", width: 100, render: (_, r) => 进度话(r) },
     { title: "发起时间", dataIndex: "发起", width: 140, render: 时刻 },
     { title: "失效", key: "到期", width: 90, render: (_, r) => (办了[r.id] ? "—" : 剩(r)) },
-    { title: "", key: "op", width: 200, render: (_, r) => (办了[r.id] ? 结果格(办了[r.id]) : 处理钮(r)) },
+    { title: "", key: "op", width: 200, fixed: "right", render: (_, r) => (办了[r.id] ? 结果格(办了[r.id]) : 处理钮(r)) },
   ];
   const 我发起时间 = (r: 合并申请一条) => (r.状态 === "待同意" ? `${等了几天(r.发起)}，${剩几天(r.到期)}` : r.结束 ? `${时刻(r.结束)} 结束` : 时刻(r.发起));
   const 我发起时间全 = (r: 合并申请一条) => `${时刻(r.发起)} 发起${r.原因 ? `；${r.原因}` : ""}`;
@@ -200,7 +200,7 @@ export default function MergeRequestsView({ 等我, 我发起, 我, 只读原因
     { title: "状态", key: "状态", width: 90, render: (_, r) => <Tag color={状态色[显示状态(r)] ?? "default"}>{显示状态(r)}</Tag> },
     { title: "同意人", key: "同意人", width: 260, ...省略, render: (_, r) => { const 话 = r.同意人.map(同意人话).join("，"); return <span title={话}>{话}</span>; } },
     { title: "时间", key: "时间", width: 170, ...省略, render: (_, r) => <span title={我发起时间全(r)}>{我发起时间(r)}</span> },
-    { title: "", key: "op", width: 150, render: (_, r) => 撤回钮(r) },
+    { title: "", key: "op", width: 150, fixed: "right", render: (_, r) => 撤回钮(r) },
   ];
 
   /** 手机：一张一块，「项 值」一行一项，值一行省略 */
@@ -238,6 +238,7 @@ export default function MergeRequestsView({ 等我, 我发起, 我, 只读原因
     <div>
       <PageHead title="合并申请" subtitle={`同事负责的客户，或名下有同事在推的项目，合并要发申请：要同意的人都同意了才合并；${等待工作日} 个工作日内（法定节假日不算）没全部同意，申请失效`} />
       <div className="mrq-stack">
+        {项目区}
         {不能写 && <Alert type="info" showIcon title={`${不能写}：列表照常显示，同意、拒绝、撤回按钮都点不了`} data-testid="merge-req-ro" />}
         <Card title={<span>等我同意{待处理数 ? <span className="mrq-cnt">{待处理数} 张等你处理</span> : null}</span>} size="small">
           {等我行.length

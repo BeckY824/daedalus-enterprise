@@ -23,7 +23,7 @@ export type AuditRow = {
 /** 动作与对象的中文叫法，日志里直接显示英文没人看得懂 */
 const ACTION_LABEL: Record<string, string> = {
   create: "新建", update: "修改", delete: "删除", assign: "转派",
-  convert: "转化", deactivate: "停用", reactivate: "恢复", password: "改密码", device_revoke: "退出机器", ai_use: "AI", ai_apply: "确认 AI 建议", ai_undo: "撤销 AI 建议",
+  convert: "转化", deactivate: "停用", reactivate: "恢复", password: "改密码", device_revoke: "退出机器", ai_use: "AI", ai_apply: "确认 AI 建议", ai_undo: "撤销 AI 建议", credit_leak: "AI 点数漏记",
   pool: "放回公海", "admin-release": "管理员放回公海", "release-cap-approve": "批准放回公海", "release-cap-reject": "驳回放回公海", claim: "领取", import: "导入", merge: "合并",
   restore: "从回收站恢复", purge: "彻底删除", sync: "同步", export: "导出", handover: "离职交接",
   // 教练主题（11-17）
@@ -50,14 +50,16 @@ const ACTION_LABEL: Record<string, string> = {
   "not-dupe": "标不是同一个人", "not-dupe-undo": "撤销不是同一个人",
   // 项目改阶段 / 节点时清掉已固定的实际提成（commission-db.ts 直接写 auditLog，不走 recordAudit）
   "clear-commission": "清提成",
+  // 应用场景包的总留痕（P2-L3k，settings/scene-pack-actions.ts；对象仍是 Setting、entityId scenePack）
+  "scene-pack": "应用场景包",
 };
 /** 同一个动作按对象另起叫法：项目合并（第二批 2a，project-merge.ts 在两个项目上各记一条 merge / merge-undo）和客户合并分开 */
 const ACTION_LABEL_BY_ENTITY: Record<string, Record<string, string>> = {
-  Project: { merge: "合并项目", "merge-undo": "撤回合并项目" },
+  Project: { merge: "合并项目", "merge-undo": "撤回合并项目", "merge-undo-notice": "通知原负责人" },
 };
 const 动作叫法 = (action: string, entity: string) => ACTION_LABEL_BY_ENTITY[entity]?.[action] ?? ACTION_LABEL[action] ?? action;
 const ENTITY_LABEL: Record<string, string> = {
-  EntRequiredBlock: "必填拦截记录",
+  EntRequiredBlock: "必填拦截记录", EntRepeatTodo: "重复咨询待办", EntRepeatCreateGate: "二次新建审批", EntRepeatEntry: "重复咨询录入记录",
   Customer: "学员", Contract: "签约", Lead: "线索", User: "成员", Channel: "渠道", Setting: "系统设置", Ai: "AI 功能", Device: "机器",
   Opportunity: "商机", Contact: "联系人", FollowUp: "沟通记录", Task: "待办", FollowPlan: "跟进计划",
   // 订单 / 供应商表 2026-10-29 删了，老日志里还有这两类对象，叫法留着
@@ -68,7 +70,7 @@ const ENTITY_LABEL: Record<string, string> = {
   EntCommission: "提成", EntLeadVerify: "线索验证",
   // 2026-11-03 D6-2：这几类原来直接露英文表名；新加 recordAudit 记得补（tests/audit-labels 守着）
   EntBlockerReason: "阻碍原因", EntProjectPayment: "回款", EntDictItem: "字典", EntOrgSync: "通讯录同步", EntConn: "连接设置",
-  EntChannelMain: "主渠道", EntDupeHit: "挂靠申请", EntCoachTopic: "教练主题", EntCoachRecording: "点评录音",
+  EntChannelMain: "主渠道", EntDupeHit: "重复客户处理", EntCoachTopic: "教练主题", EntCoachRecording: "点评录音",
   // 合并台账导出（12-02，lib/enterprise/merge-ledger.ts）
   EntCustomerMerge: "合并台账",
 };

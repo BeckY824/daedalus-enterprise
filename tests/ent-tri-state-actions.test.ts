@@ -24,7 +24,7 @@ import { 加天 } from "@/lib/enterprise/tri-state";
 
 const 起 = "2026-11-01";
 const 第 = (n: number) => new Date(`${加天(起, n)}T10:00:00+08:00`);
-const 开三态 = (改: Partial<三态规则> = {}): 组织规则 => ({ ...默认组织规则, 三态: { ...默认三态规则, 开: true, ...改 } });
+const 开三态 = (改: Partial<三态规则> = {}): 组织规则 => ({ ...默认组织规则, 超时回收: { ...默认组织规则.超时回收, 起算日: 起 }, 三态: { ...默认三态规则, 开: true, ...改 } });
 
 const 人 = {} as Record<"乙" | "丙" | "甲" | "顶" | "总内" | "总外" | "系", { id: string; name: string }>;
 let 客户: string;
@@ -84,7 +84,7 @@ describe("权限判定（permissions.ts）", () => {
   });
 
   it("三态没开：动作一律拒", async () => {
-    await setSetting("orgRules", { ...默认组织规则 });
+    await setSetting("orgRules", { ...默认组织规则, 超时回收: { ...默认组织规则.超时回收, 起算日: 起 } });
     expect(await 继续持有(人.乙, 客户, null, 第(100))).toEqual({ ok: false, error: "客户三态没开" });
   });
 });

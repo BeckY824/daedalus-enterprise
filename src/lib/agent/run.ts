@@ -559,6 +559,8 @@ ${写不了 ? 只读规则(写不了) : 出卡规则}
   const 查询命中们: (number | null)[] = [];
   /** find_person 搜空时它写好的那段话（查过哪些、下一步怎么确认）。全搜空时用它替掉通用那句（批次 20a） */
   const 空查询话们: string[] = [];
+  /** 工具结果里带的「已排除历史导入 N 个项目」（E-822）：0 条时固定提示不能把它吞掉，接在后面 */
+  const 排除历史话们: string[] = [];
   /** 空手作答只顶一次，免得来回拉锯 */
   let 顶过 = false;
   /** 这一轮调过哪些「工具 + 参数」，值是当时的结果摘要。用来拦原地打转 */
@@ -585,6 +587,8 @@ ${写不了 ? 只读规则(写不了) : 出卡规则}
         if (n !== undefined) 查询命中们.push(n);
         const 话 = n === 0 && tool.name === "find_person" ? (result.data as { 结论?: unknown }).结论 : undefined;
         if (typeof 话 === "string" && !空查询话们.includes(话)) 空查询话们.push(话);
+        const 排 = (result.data as { 已排除历史导入?: unknown } | null | undefined)?.已排除历史导入;
+        if (typeof 排 === "string" && 排 && !排除历史话们.includes(排)) 排除历史话们.push(排);
       }
     } catch (e) {
       查询命中们.push(null);
@@ -862,7 +866,7 @@ ${写不了 ? 只读规则(写不了) : 出卡规则}
   const 推回答 = (value: string) => { if (!只有空查询()) ev.onToken?.(value); };
   // 空查询时先缓冲，不能把“不是权限问题、客户不存在”等无依据断言流到用户面前。
   let text = await 组织回答(finalPrompt, 零工具 || 只有空查询());
-  const 空查询话 = () => (空查询话们.length ? 空查询话们.join("\n\n") : 可见范围未找到);
+  const 空查询话 = () => (空查询话们.length ? 空查询话们.join("\n\n") : 可见范围未找到) + (排除历史话们.length ? `\n\n${排除历史话们.join("；")}。` : "");
   if (只有空查询() && !有DSML(text) && !不是答案(text, 工具名单)) {
     ev.onToken?.(空查询话());
     ev.emit?.({ id: "answer", label: "组织回答", status: "done" });

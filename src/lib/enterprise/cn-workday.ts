@@ -14,7 +14,7 @@
  *   离职交接 15 个工作日、线索验证超时）都经 是工作日，所以都认它。进程里存一份，异步入口先 await 刷新公司自定日()（10 秒内不重读），本进程保存时立刻换上。
  *
  * 合并申请 5 个工作日到期（merge-request.ts 到期时刻）也用这张表。
- * 离职交接「15 个工作日」（M-公海-49，tri-state.ts 工作日数）11-27 起也用这张表（E-431，12-02 起新挂起的交接生效；更早挂起的老交接照旧只数周一到周五）。
+ * 离职交接「15 个工作日」（M-公海-49，tri-state.ts 工作日数）11-27 起也用这张表（E-431，挂起日在 Setting enterprise.handover_holiday_since 那天及以后的交接生效；更早挂起的老交接照旧只数周一到周五）。
  */
 
 type 年表 = {
@@ -93,9 +93,35 @@ export function 规整公司自定日(v: unknown): 公司自定日[] {
   return [...m.values()].sort((a, b) => (a.日 < b.日 ? -1 : a.日 > b.日 ? 1 : 0)).slice(0, 公司自定日上限);
 }
 
+/**
+ * 离职交接 / 待交接「15 个工作日」改扣法定节假日的口径起日（北京日期）：存在 Setting（key 见 交接节假日起key，部署时由迁移补进去，不写死在代码里）。
+ * 挂起日在这一天及以后的走 是工作日（扣法定节假日、认调休），更早的老交接照旧只数周一到周五。
+ * 进程里存一份，随 刷新公司自定日 一起读；读不到 / 不是合法日期 = null = 一律按旧口径（周一到周五）并记一条日志
+ */
+export const 交接节假日起key = "enterprise.handover_holiday_since";
+let 交接节假日起: string | null = null;
+let 提醒过缺交接起 = false;
+/** 交接节假日起日是不是已经从库里读到过（设公司自定日 只动放假 / 补班，不代表读过它，所以节流要另看这个） */
+let 读过交接起 = false;
+/** 换上这个值（测试直接设；传 null 清掉） */
+export function 设交接节假日起(v: string | null): void {
+  交接节假日起 = v && 合法日(v) ? v : null;
+  if (交接节假日起 === null) 读过交接起 = false; // 清掉 = 当没读过，下次刷新不被节流跳过
+}
+/** 当前进程里的交接节假日口径起日；没读到记一次日志，返回 null */
+export function 取交接节假日起(): string | null {
+  if (交接节假日起 === null && !提醒过缺交接起) {
+    提醒过缺交接起 = true;
+    console.warn(`[工作日] Setting ${交接节假日起key} 没读到，离职交接的工作日数先一律按周一到周五算（不扣法定节假日）；部署迁移会补这一项`);
+  }
+  return 交接节假日起;
+}
+
 let 公司放假 = new Set<string>();
 let 公司补班 = new Set<string>();
 let 上次读 = 0;
+/** 上次读库失败的时刻：交接起日读不到时，10 秒内不重复读库、不重复打日志 */
+let 读失败于 = 0;
 /** 换上这一份（保存后本进程立刻生效；测试直接设） */
 export function 设公司自定日(列表: readonly 公司自定日[]): void {
   公司放假 = new Set(列表.filter((x) => x.类型 === "放假").map((x) => x.日));
@@ -104,18 +130,41 @@ export function 设公司自定日(列表: readonly 公司自定日[]): void {
 }
 /** 先读库里这份（动态引入，纯函数那边的测试不用连库）；10 秒内读过不重读；读不出来不抛、留着旧的 */
 export async function 刷新公司自定日(强制 = false): Promise<void> {
-  if (!强制 && Date.now() - 上次读 < 10_000) return;
+  const 节流中 = !强制 && Date.now() - 上次读 < 10_000;
+  if (节流中 && 读过交接起) return;
+  if (!强制 && Date.now() - 读失败于 < 10_000) return; // 刚失败过，下个周期再试
   try {
     const { getSetting } = await import("@/lib/settings");
-    设公司自定日(规整公司自定日(await getSetting<unknown>(公司自定日key)));
+    // 节流中（刚 设公司自定日 过）只补读交接起日，不拿库里的放假 / 补班覆盖刚设的
+    if (!节流中) 设公司自定日(规整公司自定日(await getSetting<unknown>(公司自定日key)));
+    const 起 = await getSetting<unknown>(交接节假日起key);
+    if (typeof 起 === "string") 设交接节假日起(起);
+    读过交接起 = true;
+    读失败于 = 0;
   } catch (e) {
-    console.error("[工作日] 读公司自定放假 / 补班日失败，先按已有的算", e);
-    上次读 = Date.now();
+    读失败于 = Date.now();
+    if (节流中) {
+      // 只是补读交接起日失败：不推后 上次读（放假 / 补班那份没动）
+      console.error(`[工作日] 补读 ${交接节假日起key} 失败，10 秒后再试，先按已有的算`, e);
+    } else {
+      console.error("[工作日] 读公司自定放假 / 补班日 / 交接起日失败，先按已有的算", e);
+      上次读 = Date.now();
+    }
   }
 }
 
 /** 这一年录没录节假日安排 */
 export const 有节假日表 = (年: number): boolean => 展开.has(年);
+
+/**
+ * 当前年和下一年里还没录节假日安排的年份（now 由调用方传，测试注入固定时钟）。
+ * 缺表时 是工作日 只能按周一到周五算（不扣法定节假日、不认调休），所以提前一年告警：
+ * 设置页给系统管理员提示，不静默回落。国务院通常 11 月前后发下一年通知，录入见本文件顶部说明；不许按往年规律编造。
+ */
+export function 缺节假日表的年(now: Date): number[] {
+  const 年 = +北京日(now).slice(0, 4);
+  return [年, 年 + 1].filter((y) => !展开.has(y));
+}
 
 /** 一个瞬间在北京是哪天（YYYY-MM-DD） */
 export const 北京日 = (t: Date): string => 日串(t.getTime() + 京偏);

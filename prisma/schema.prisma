@@ -139,6 +139,8 @@ model EntChannelMain {
 /// 学员（潜在或已签约）
 model Customer {
   id     String  @id @default(cuid())
+  /// 最近一次放进公海时的原负责人，只在在公海里时有意义；出公海不清（迁移 20261203220100-pool-prev-owner-customer；写在每处写 pool-release 留痕的同一笔事务里）
+  poolPrevOwnerId String?
   name   String /// 客户姓名
   phone  String /// 联系电话，查重主键
   school String? /// 院校
@@ -254,6 +256,7 @@ model Customer {
 
   @@index([phone])
   @@index([salesOwnerId])
+  @@index([poolPrevOwnerId])
   @@index([channelOwnerId])
   @@index([channelId])
   @@index([referrerCustomerId])
@@ -722,6 +725,8 @@ model FollowUp {
   entMeta     EntFollowUpMeta?
   /// 企业版客户三态：先存无效、后来改成有效的那条，第一次变有效的时刻（迁移 132）。见 EntFollowUpFirstValid
   firstValid  EntFollowUpFirstValid?
+  /// E-843 / E-848 保存时固化的「算不算首条有效沟通」状态条（迁移 20261204110000）。见 EntFollowJudgeNote
+  judgeNote   EntFollowJudgeNote?
   /// 企业版有效沟通二期：24 小时内和自己上一条一字不差的标记（迁移 197）。见 EntFollowUpDup
   dup         EntFollowUpDup?
   /// 企业版有效沟通二期：这条沟通不算有效沟通的标记（迁移 198，统计分列用）。见 EntFollowUpInvalid
@@ -991,8 +996,13 @@ model Project {
   /// 导入后未沟通即放回公海小标（迁移 197，客户 E-604 三）：导入的线索项目在负责人名下没有有效沟通就手动放回公海时，写放回那一刻（= 当时的 pooledAt）。
   /// 只在 poolTagAt = pooledAt 时算「现在带着这个小标」：之后被领走、再进公海（pooledAt 变了）自动失效，不用到处清；销管、总管理在公海里能按它筛
   poolTagAt            DateTime?
+  /// 历史导入隐藏标记（迁移 20261203000000，客户 E-679）：服务方批量写入的时刻；空 = 不隐藏。
+  /// 项目算「被隐藏」= pooledAt 非空 且 pooledAt <= historyHideAt 且（客户 lastFollowAt 空或 <= historyHideAt）；领走、再进公海、补跟进都自动失效，写沟通的入口另调 清历史隐藏标记 清掉它
+  historyHideAt        DateTime?
   /// 在公海里的那一刻；空 = 不在公海。在公海时 ownerId 留着放回去的人（历史负责人，他自己也能领回）
   pooledAt             DateTime?
+  /// 最近一次放进公海时的原负责人，只在在公海里时有意义；出公海不清（迁移 20261203220000-pool-prev-owner-project；写在每处写 pool-release 留痕的同一笔事务里）
+  poolPrevOwnerId      String?
   /// 下一步时间：在项目上记沟通时填（企业版开了超时回收时线索、商机阶段必填）。超时回收按它算、但不晚于节点时长，见 lib/project/timeout.ts；回到公海时清掉
   nextStepAt           DateTime?
   /// 下一步做什么（企业版 2026-10-29，迁移 096）：项目页记沟通时自己写的一句话，时间可空；老数据只有 nextStepAt、这里是空。和 nextStepAt 一起写、一起清
@@ -1174,8 +1184,10 @@ model Project {
   @@unique([repeatOfCustomerId, repeatSeq])
   @@index([customerId])
   @@index([ownerId])
+  @@index([creatorId])
   @@index([sourceLeadId])
   @@index([pooledAt])
+  @@index([poolPrevOwnerId])
   @@index([awaitAssignAt])
   @@index([poolTagAt])
   @@index([importTodo])
@@ -1734,7 +1746,7 @@ model EntLeadMakeup {
   voidAt        DateTime?
   /// 退名额的那一刻（= 判无效那一刻），多人有待补时按它先后
   createdAt     DateTime  @default(now())
-  /// 哪种待补（迁移 161）：空 = 判无效记的；giveup = 主动放弃（豁免）记的（lead-giveup.ts）。判无效那条线索被恢复时只作废空的那种
+  /// 哪种待补（迁移 161）：空 = 判无效记的；giveup = 主动放弃（豁免）记的（lead-giveup.ts）；merge-out = 项目被跨负责人并走记的（project-merge-request.ts）。判无效那条线索被恢复时只作废空的那种
   kind          String?
 
   @@index([userId, usedAt])
@@ -1980,6 +1992,12 @@ model EntDupeHit {
   /// 「未建线索」待补建记录（迁移 165，P-公海-15）：出口 C 挑不到人 / 负责人到持有上限整笔没建时存补建要用的字段（JSON，dupe-ledger.ts 未建线索记录）：
   /// 状态（待补建）、客户编号、渠道、对接人、沟通方式 / 时间 / 内容、没建原因、通知了谁、交的人和时间；不写客户名。别的行空
   unbuilt    String?
+  /// E-850 撞号确认卡「这次是不是重复咨询」的结果：确认重复咨询 / 填理由新建；空 = 没走确认卡
+  repeatChoice String?
+  /// 选「否」时必填的「不是同一客户」理由
+  repeatReason String?
+  /// 这条撞号是从哪个入口查出来的：服务端写（建档向导 / 空 = 首页「+」查重框、客户表单、AI 卡等）。确认重复咨询 认它判「建档向导来源」要不要核材料必填，不信前端传的参数（E-850 审查追加 7）
+  entry      String?
   createdAt  DateTime  @default(now())
 
   @@index([userId, customerId, createdAt])
@@ -2032,7 +2050,8 @@ model EntScanTrigger {
 /// 一张表按 kind 分。默认值由 lib/enterprise/dict.ts 第一次读时补上（迁移不许 INSERT），只停用不删。
 /// 只给选项、不设必填；谁能改同项目字典（「后台设置谁能改」的字典一行）
 /// 企业版渠道投入（2026-10-29，迁移 071）：一条一笔。渠道负责人、管理员、设置里勾了「录入渠道投入」的角色能录。
-/// 总投入产出比 = 累计成交 ÷ 投入合计，口径在 lib/enterprise/channel-stats.ts
+/// 总投入产出比 = 累计成交 ÷ 消耗合计（充值不算），口径在 lib/enterprise/channel-stats.ts 的 消耗投入 / 算产出比。
+/// kind（迁移 20261203040100）：消耗或充值。老行加列后都是消耗，现有产出比、合计不变。
 model EntChannelInvest {
   id        String   @id @default(cuid())
   channelId String
@@ -2046,6 +2065,8 @@ model EntChannelInvest {
   /// 谁录的。不建外键
   userId    String
   createdAt DateTime @default(now())
+  /// 消耗或充值。不填 = 消耗。产出比和投入合计只数消耗
+  kind      String   @default("消耗")
 
   @@index([channelId, date])
 }
@@ -2170,6 +2191,8 @@ model EntReplyOverdue {
   since     DateTime
   /// 超时提醒实际发出的那一刻；空 = 还没到 / 还没发。自动转出按它 + 30 分钟算
   overdueAt DateTime?
+  /// E-843 首条有效统一超时：第二次提醒（60 分钟那次）实际发出的那一刻；空 = 还没发。自动转出按它 + 30 分钟算（提醒 30 / 再提醒 60 / 收回 90）
+  overdue2At DateTime?
   /// 这一轮已经超时过的人（JSON 数组）；人人都轮过一遍了就开新一轮
   tried     String    @default("[]")
   /// 自动转了几次（只记数，不限次数）
@@ -2207,6 +2230,19 @@ model EntFollowUpInvalid {
   followUp   FollowUp @relation(fields: [followUpId], references: [id], onDelete: Cascade)
   /// 无效沟通原因of 回的那个原因（空 / 只有链接 / 占位词 / 太短 / 凑字 / 敷衍短句 / 重复上一条）
   reason     String
+  at         DateTime @default(now())
+}
+
+/// E-843 / E-848 首条有效沟通 · 沟通框下面那行实时状态的固化记录（2026-12-04）：保存沟通时按和前端同一个函数（tri-state-quota.ts 首条状态of）
+/// 判一次，把结论（ok）、那一行字（text）、不算时的原因（reason）、门槛版本（version）存下来，事后看得出当时按什么判的；改内容、后传附件时重判覆盖。
+/// 只服务「算不算首条有效沟通」，不是质量打分；只记新门槛启用时刻以后写的沟通。沟通删了随沟通级联
+model EntFollowJudgeNote {
+  followUpId String   @id
+  followUp   FollowUp @relation(fields: [followUpId], references: [id], onDelete: Cascade)
+  ok         Boolean
+  text       String
+  reason     String?
+  version    String
   at         DateTime @default(now())
 }
 
@@ -2413,6 +2449,55 @@ model EntCustomerMerge {
   @@index([status, at])
 }
 
+/// 12-22 第 2 阶段 · 转让异议（迁移 20261203210000-ent-transfer-objection，判定页 #7 #8 #18）：上级 / 条线总管理 / 系统管理员直接转客户后，被换掉的客户负责人、被随客户转走在推项目的同事
+/// 各有 30 天可以提异议（E-380:12、E-414）。一行 = 一位受影响的人对一次转让里的一个对象（客户本身 或 一个项目）的异议权：
+/// 转让做成、发通知的那一刻记一行 status「可提」（铃铛通知链到 /objections；「能提异议的通知」列表就是这些行），
+/// 提交后写 reason / judgeIds、status 变「待裁定」，裁定（第 2 阶段 B 段）再写 judgeNote / judgedAt / judgedById、status 变维持 / 撤回等。
+/// 指人的列都不建外键（停用的人也照样显示），靠 sync/tables.ts 的 指向人的列 改身份
+model EntTransferObjection {
+  id          String    @id @default(cuid())
+  /// 哪次转让：CustomerOwnerLog.id（没建外键，客户软删后留痕照留）；项目合并类异议为空，改挂 mergeId
+  ownerLogId  String?
+  /// 哪次项目合并（跨负责人直接并）：项目合并类异议才有，转让类为空（只建结构，流程另做；没建外键）
+  mergeId     String?
+  customerId  String
+  /// 项目异议才有；客户异议为空
+  projectId   String?
+  /// 项目 / 客户 / 项目合并（对象类别）
+  kind        String
+  /// 唯一键里用：项目 = 项目 id，客户 = "customer"（SQLite 唯一约束里空值不算重，所以不直接用 projectId）
+  targetKey   String
+  /// 对象名（项目名 / 客户显名），列表里直接显示，转让当时的样子
+  targetName  String
+  /// 谁有权提：被换掉的客户负责人 / 项目被随客户转走的同事
+  objectorUserId  String
+  /// 让这次变动生效的人（点转让的人）；裁定人 = 他的上一级
+  operatorUserId  String
+  /// 转让当时的新负责人
+  toOwnerId   String
+  /// 可提 / 待裁定 / 维持 / 撤回 / 待手工退回 / 已退回 / 已撤销（后四种属第 2 阶段 B 段；已撤销 = 转让被撤销、异议作废）
+  status      String    @default("可提")
+  /// 转让时刻 + 30 天；过了不能再提
+  expiresAt   DateTime
+  createdAt   DateTime  @default(now())
+  /// 异议理由（必填，≤200 字），提交时写
+  reason      String?
+  submittedAt DateTime?
+  /// 裁定人们（JSON 数组，提交时按「让变动生效那位的上一级」算好）与角色名（条线总管理 / 系统管理员）
+  judgeIds    String?
+  judgeRole   String?
+  judgeNote   String?
+  judgedAt    DateTime?
+  judgedById  String?
+
+  @@unique([ownerLogId, objectorUserId, targetKey])
+  @@unique([mergeId, objectorUserId, targetKey])
+  @@index([objectorUserId, status])
+  @@index([status, submittedAt])
+  @@index([customerId, status])
+  @@index([projectId])
+}
+
 /// 企业版跨负责人合并客户的合并申请（迁移 174，2026-11-26，客户 E-280 / E-331 第二批 2b）：一张申请一行，B（fromId）并进 A（intoId）。
 /// 留下那家的客户负责人发起（他不是销售时由他的直属上级或能接分配的销售发起，E-331 一.1）；要同意的人一位一行在 EntMergeApprover。
 /// 5 个工作日内没全同意就失效（周一到周五，扣法定节假日，按 cn-workday 表）；全同意时只比四项（负责人、阶段、回款或提成、被判无效）再判，
@@ -2447,6 +2532,45 @@ model EntMergeRequest {
 
   @@index([intoId, status])
   @@index([fromId, status])
+  @@index([byUserId, status])
+  @@index([status, expiresAt])
+}
+
+/// 跨负责人项目直接合并申请（迁移 20261203210100-ent-project-merge-request，E-380；方案 wt/plan-cross-owner-merge.md、终审 review/plan-xmerge-final.md）：
+/// 同一位客户下、负责人不同、都在线索阶段的两个项目，留下那个项目的负责人发起，被并走那位负责人的实线上级 / 同线条线总管理 / 系统管理员确认后同事务并。
+/// 确认人自己发起 = 直接并，不建申请。到期 5 个工作日失效；待确认期间被并那条新线索的验证时限、超时自动转暂停，结束后从头计时。
+/// 不建外键：指向项目、人、客户的列都不建（项目软删、人停用，申请照留）。说明见 lib/enterprise/project-merge-request.ts
+model EntProjectMergeRequest {
+  id             String    @id @default(cuid())
+  /// 被并走的项目（B）和它的负责人（发起时的，被并走的原负责人）
+  fromProjectId  String
+  fromOwnerId    String
+  /// 留下的项目（A）和它的负责人
+  intoProjectId  String
+  intoOwnerId    String
+  customerId     String
+  /// 谁发起的（留下项目的负责人）
+  byUserId       String
+  /// 确认人（JSON 数组，发起时算的）和他们凭什么：实线上级 / 条线总管理 / 系统管理员
+  confirmerIds   String    @default("[]")
+  confirmerRole  String
+  /// 待确认 / 已合并 / 已拒绝 / 已失效 / 已撤回；执行中 = 确认人点了确认、正在挪
+  status         String    @default("待确认")
+  /// 已拒绝 / 已失效 / 已撤回的一句原因
+  reason         String?
+  /// 发起时两个项目的快照（JSON）：负责人、阶段 / 结局、回款提成、被判无效；确认时只比这四项
+  snapshot       String
+  at             DateTime  @default(now())
+  /// 到期的那一刻：发起后第 5 个工作日的同一时刻
+  expiresAt      DateTime
+  endedAt        DateTime?
+  endedById      String?
+  /// 确认后的合并单（EntCustomerMerge.id）
+  mergeId        String?
+
+  @@index([fromProjectId, status])
+  @@index([intoProjectId, status])
+  @@index([customerId, status])
   @@index([byUserId, status])
   @@index([status, expiresAt])
 }
@@ -2550,4 +2674,184 @@ model EntCustomerResearch {
 
   @@index([customerId, createdAt])
   @@index([createdById, createdAt])
+}
+
+/// 企业版点数账本（P2-L1 阶段 2，总表 8.1 / 8.3）。迁移 20261205150000。只建表 + 读写骨架，没接任何 AI 入口。
+/// 企业池余额：一行（id 固定 "pool"），冻结 = 条件 UPDATE（余额够才扣），结算 / 退回也只改这一行，事务极短，多进程安全。
+/// 余额 = 入账总和 - 结算总和 - 冻结中总和；「点数只记账」时允许扣成负数（只记不拦）。指向人的列都不建外键。
+model EntCreditAccount {
+  id        String   @id
+  balance   Int      @default(0)
+  updatedAt DateTime @updatedAt
+}
+
+/// 入账：月额下发 / 充值码 / 人工调整。points 恒为正；扣减调整不走这里
+model EntCreditGrant {
+  id         String   @id @default(cuid())
+  accountId  String   @default("pool")
+  points     Int
+  /// 月额 / 充值码 / 调整
+  source     String
+  note       String?
+  operatorId String?
+  createdAt  DateTime @default(now())
+
+  @@index([accountId, createdAt])
+}
+
+/// 冻结：AI 入口调用前预扣。状态 冻结中 → 已结算 / 已退回（只能走一次，靠条件 UPDATE）
+model EntCreditHold {
+  id        String    @id @default(cuid())
+  accountId String    @default("pool")
+  /// AI 入口名（如 ai-chat、asr）
+  entry     String
+  userId    String
+  points    Int
+  /// 冻结中 / 已结算 / 已退回
+  status    String    @default("冻结中")
+  /// 只记账模式下冻结（余额可能因此为负）
+  ledgerOnly Boolean   @default(false)
+  /// 幂等键（可空）：同一个请求号重复冻结返回原来那笔
+  requestKey String?   @unique
+  createdAt DateTime  @default(now())
+  closedAt  DateTime?
+
+  @@index([status, createdAt])
+  @@index([userId, createdAt])
+}
+
+/// 结算：按实耗。points = 实耗，frozen = 当时冻结额，超出部分（points - frozen）照扣，不拦
+model EntCreditSettle {
+  id        String   @id @default(cuid())
+  holdId    String   @unique
+  entry     String
+  userId    String
+  points    Int
+  frozen    Int
+  createdAt DateTime @default(now())
+
+  @@index([userId, createdAt])
+}
+
+/// 退回：失败全退，points = 冻结额
+model EntCreditRefund {
+  id        String   @id @default(cuid())
+  holdId    String   @unique
+  entry     String
+  userId    String
+  points    Int
+  reason    String?
+  createdAt DateTime @default(now())
+
+  @@index([userId, createdAt])
+}
+
+/// 充值码（P2-L1 阶段 3，迁移 20261205150001）：只存码的 sha256，不存明文；我方用 scripts/credit-code-issue.mjs 签发。
+/// 未用 → 已用 / 作废；兑换走 lib/enterprise/credit.ts 兑换充值码（条件 UPDATE，只成一次，和入账同事务）。usedBy 不建外键
+model EntCreditCode {
+  id        String    @id @default(cuid())
+  codeHash  String    @unique
+  points    Int
+  expiresAt DateTime
+  /// 未用 / 已用 / 作废
+  status    String    @default("未用")
+  usedBy    String?
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([status, expiresAt])
+}
+
+/// E-850 重复咨询 · 活跃支给负责人的二选一待办（自己继续跟 / 邀请项目组员协同）：30 分钟提醒一次，90 分钟没选把直属上级加为项目组员。不建外键
+model EntRepeatTodo {
+  id            String    @id @default(cuid())
+  customerId    String
+  projectId     String
+  /// 待办给谁：撞号那一刻的现负责人
+  ownerId       String
+  /// 触发人（录入的人）
+  triggerUserId String
+  /// 推到负责人名下的那条沟通
+  followUpId    String?
+  /// 待选 / 自己继续跟 / 邀请协同 / 超时默认协同
+  status        String    @default("待选")
+  /// 邀请协同时选的人 / 超时默认协同时加进来的直属上级
+  memberUserId  String?
+  remindCount   Int       @default(0)
+  nextRemindAt  DateTime?
+  dueAt         DateTime
+  decidedAt     DateTime?
+  createdAt     DateTime  @default(now())
+
+  @@index([status, dueAt])
+  @@index([ownerId, status])
+  @@index([projectId])
+}
+
+/// E-850 重复咨询活跃支写的沟通是谁录入的（结构化存，判重复提交用）：沟通正文里不再写录入人 id（时间线、导出、AI 读沟通都会露出）。一条沟通一行，不建外键
+model EntRepeatEntry {
+  followUpId String   @id
+  /// 录入人（触发重复咨询的人）
+  userId     String
+  customerId String
+  /// 沟通记到谁名下（撞号那一刻的现负责人）
+  ownerId    String
+  createdAt  DateTime @default(now())
+
+  @@index([userId, customerId, createdAt])
+}
+
+/// E-850 同一号码 30 天内第二次新建：拦下转新建人的直属上级审批，24 小时没处理给总管理。不建外键
+model EntRepeatCreateGate {
+  id          String    @id @default(cuid())
+  /// 号码（规范化后）
+  numberValue String
+  userId String
+  /// 要新建的内容（JSON，批准后由新建人回来重提时对）
+  payload     String    @default("{}")
+  /// 上一次新建的时刻（拦下的依据）
+  prevAt      DateTime
+  approverId  String?
+  /// 待审批 / 已批准 / 已拒绝
+  status      String    @default("待审批")
+  escalatedAt DateTime?
+  decidedById String?
+  decidedAt   DateTime?
+  createdAt   DateTime  @default(now())
+
+  @@index([numberValue, userId, status])
+  @@index([approverId, status])
+  @@index([status, createdAt])
+}
+
+/// 沟通无感录入入站采集表（5.3，迁移 20261205160000-inbound-communication-ingest）：多通道消息先幂等落库，后续异步解析确认后再写沟通记录。
+/// 通道枚举见 lib/enterprise/inbound-ingest.ts（阶段二接入：feishu / web_voice / mobile_voice；阶段三占位：wechat / whatsapp / oem_card）。
+/// customerId / projectId 不建外键（客户软删、入站未认领时均照留原账）。
+model InboundCommunicationIngest {
+  id                String   @id @default(cuid())
+  /// 入站通道：feishu / web_voice / mobile_voice / wechat / whatsapp / oem_card
+  channel           String
+  /// 外部消息或事件唯一 ID（幂等用：飞书取 event_id，语音上传取上传单号）
+  externalMessageId String   @unique
+  /// 发送人外部 ID（如飞书 open_id / user_id）
+  senderExternalId  String
+  /// 原文或去敏原始载荷（纯文本或事件 JSON）
+  rawContent        String   @default("")
+  /// 附件引用（JSON 数组：如飞书 message_id + image_key / file_key，或站内 Attachment.id；无附件为空）
+  attachmentRef     String?
+  /// 收到时刻
+  receivedAt        DateTime @default(now())
+  /// 处理状态：pending / processing / draft / confirmed / discarded / failed
+  status            String   @default("pending")
+  /// 关联客户 ID（可空；未认出客户时为空）
+  customerId        String?
+  /// 关联项目 ID（可空；未关联项目时为空）
+  projectId         String?
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  @@index([channel, status, receivedAt])
+  @@index([senderExternalId, receivedAt])
+  @@index([customerId])
+  @@index([projectId])
 }

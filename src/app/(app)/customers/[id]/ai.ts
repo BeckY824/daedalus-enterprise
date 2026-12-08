@@ -1,6 +1,7 @@
 "use server";
 
 import { 客户跟进可见条件 } from "@/lib/enterprise/customer-follow-feed";
+import { 公海文字打码, 在公海的客户们 } from "@/lib/enterprise/phone-mask";
 import { scheduleValue, scheduleOrder, earliestScheduled } from "@/lib/schedule-date";
 import { 无负责人占位名 } from "@/lib/pool";
 import { prisma } from "@/lib/prisma";
@@ -30,6 +31,7 @@ import { 合计文字 } from "@/lib/currency";
 import { AI客户输入错误, AI文本输入错误 } from "@/lib/ai-input";
 import { 视图外部拒 } from "@/lib/enterprise/view-as";
 import { 全称或显名, 显名列 } from "@/lib/enterprise/customer-title";
+import { 计量回执, 计量调用, 当前用户id, 取预估点数 } from "@/lib/enterprise/credit-meter";
 
 /**
  * AI 只起草、不落库：这两个 action 都不写业务表。
@@ -50,7 +52,7 @@ export async function parseFollowUpDraft(input: {
   if (error) return { ok: false, error };
   const 拒 = await 视图外部拒();
   if (拒) return 拒;
-  return 带额度("parse", () => 解析速记(input));
+  return 带额度("parse", () => 计量回执(计量调用({ 入口: "ai-parse", 用户: 当前用户id, 预估点数: () => 取预估点数("ai-parse") }, () => 解析速记(input))));
 }
 
 async function 解析速记(input: {
@@ -155,7 +157,7 @@ export async function generateBrief(input: {
   if (error) return { ok: false, error };
   const 拒 = await 视图外部拒();
   if (拒) return 拒;
-  return 带额度("brief", () => 生成简报(input, emit));
+  return 带额度("brief", () => 计量回执(计量调用({ 入口: "ai-brief", 用户: 当前用户id, 预估点数: () => 取预估点数("ai-brief") }, () => 生成简报(input, emit))));
 }
 
 async function 生成简报(input: {
@@ -205,9 +207,13 @@ async function 生成简报(input: {
 
   // 时间线倒序给太多没意义，取最近 30 条、每条内容截断，控制 prompt 体量。
   // 不携带电话号码等联系方式——简报用不上，最小上下文原则。
-  const timeline = formatTimeline(customer.followUps, { numbered: true });
+  // 公海客户：时间线、原文摘录、备注、待办、计划里写的号码也打公海码（E-628 三 审查必改 1）
+  const 公 = (await 在公海的客户们([customer.id])).has(customer.id);
+  const 打 = <T extends string | null | undefined>(x: T): T => 公海文字打码(x, 公);
+  const followUps = customer.followUps.map((f) => ({ ...f, title: 打(f.title), content: 打(f.content), source: f.source ? { ...f.source, text: 打(f.source.text) } : f.source }));
+  const timeline = formatTimeline(followUps, { numbered: true });
   const question = input.question?.trim().slice(0, 200);
-  const records: BriefRecord[] = customer.followUps.map((f, i) => ({
+  const records: BriefRecord[] = followUps.map((f, i) => ({
     n: i + 1,
     id: f.id,
     date: dayjs(f.occurredAt).format("MM-DD"),
@@ -225,7 +231,7 @@ async function 生成简报(input: {
   stepStart(emit, "think", question ? "围绕问题重读" : `生成${名}`);
 
   const taskLines = customer.tasks.length
-    ? customer.tasks.map((t) => `- ${t.title}${t.dueAt ? `（截止 ${dayjs(scheduleValue(t.dueAt, t.dueOn)).format(t.dueOn ? "MM-DD" : "MM-DD HH:mm")}）` : ""}`).join("\n")
+    ? customer.tasks.map((t) => `- ${打(t.title)}${t.dueAt ? `（截止 ${dayjs(scheduleValue(t.dueAt, t.dueOn)).format(t.dueOn ? "MM-DD" : "MM-DD HH:mm")}）` : ""}`).join("\n")
     : "（无）";
   const plan = earliestScheduled(customer.plans, p => scheduleOrder(p.plannedAt, p.plannedOn), 1)[0];
   // 按币种写（不换汇）：「US$ 3,200 · ¥ 19,800」
@@ -244,13 +250,13 @@ ${外贸精简(b)
 已下单金额：${已签.length ? 合计文字(已签) : "还没有订单"}`
   : `推荐来源：${customer.referrerCustomer?.name ?? customer.channel?.name ?? "无记录"}
 预计签约：${customer.expectedSignOn ?? (customer.expectedSignAt ? dayjs(customer.expectedSignAt).format("YYYY-MM-DD") : "未定")}；已签约金额：${已签.length ? 合计文字(已签) : "未签约"}`}
-备注：${customer.remark || "（无）"}
+备注：${打(customer.remark) || "（无）"}
 
 【未完成的待办】
 ${taskLines}
 
 【下次跟进计划】
-${plan ? `${dayjs(scheduleValue(plan.plannedAt, plan.plannedOn)).format(plan.plannedOn ? "YYYY-MM-DD" : "YYYY-MM-DD HH:mm")} ${plan.method}：${plan.subject}` : "（未安排）"}
+${plan ? `${dayjs(scheduleValue(plan.plannedAt, plan.plannedOn)).format(plan.plannedOn ? "YYYY-MM-DD" : "YYYY-MM-DD HH:mm")} ${plan.method}：${打(plan.subject)}` : "（未安排）"}
 
 【跟进时间线（新→旧，最近 ${customer.followUps.length} 条，每条前面的 [编号] 是它的引用号；带「原文」的是当时的聊天记录原话）】
 ${timeline}

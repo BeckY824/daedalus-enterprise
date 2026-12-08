@@ -21,7 +21,7 @@ import { getSetting } from "@/lib/settings";
 import { 企业版 } from "./switch";
 import { 系统 } from "@/lib/project/timeout";
 import { 读组织 } from "./org";
-import { 权限项目选, 是教练, type 谁 } from "./permissions";
+import { 权限项目选, type 谁 } from "./permissions";
 import { 文件名打码, 打码还原, 还原超长话, 有对不上的码, 内容变了话, 版本变了 } from "./notice-mask";
 import { 正在切换视图 } from "./view-as";
 import type { 主题项目 } from "./coach-topic";
@@ -116,13 +116,13 @@ async function 给界面(me: 谁, r: 录音库行, 判: 主题项目 | null): Pr
   const 片们 = r.status === "上传中" ? await 已收片(录音目录(r)) : [];
   const 已收字节 = r.status === "上传中" ? 片们.reduce((a, x) => a + x.字节, 0) : r.bytes ?? 0;
   return {
-    id: r.id, status: r.status as 录音状态, sourceKind: r.sourceKind as 录音来源, 文件名: 给人看的文件名(r.fileName, me, org), 总字节: r.bytes, 已收字节,
+    id: r.id, status: r.status as 录音状态, sourceKind: r.sourceKind as 录音来源, 文件名: 给人看的文件名(r.fileName, me, org, 判), 总字节: r.bytes, 已收字节,
     已收片: 片们, 格式: r.format, 开始于: r.startedAt.toISOString(), 更新于: r.updatedAt.toISOString(),
     能听: !!判 && !!r.audioPath && 能听原声(me, r, 判, org),
     时长毫秒: r.durationMs, 错: r.status === "整理失败" || r.status === "待确认" ? r.error : null,
     段数: r.segCount, 打断们: 读打断们(r.interrupts), 能补: r.authorId === me.id && 能补段(r),
     ...(r.status === "待确认" || r.status === "整理失败"
-      ? { 确认: { 主题: 给人看的文字(r.draftTitle, me, org) ?? "", 要点: 给人看的文字(r.draftBody, me, org) ?? "", 转写: 给人看的文字(r.transcript, me, org) } }
+      ? { 确认: { 主题: 给人看的文字(r.draftTitle, me, org, 判) ?? "", 要点: 给人看的文字(r.draftBody, me, org, 判) ?? "", 转写: 给人看的文字(r.transcript, me, org, 判) } }
       : {}),
     ...(!r.deletedAt && (r.status === "待提交" || r.status === "待确认" || r.status === "整理失败") ? { 到期于: 草稿到期(r).toISOString() } : {}),
   };
@@ -507,12 +507,12 @@ export async function 存录音草稿(me: 人, id: unknown, 输入: { title?: un
   const 问题 = 草稿输入问题(输入);
   if (问题) return 不行(问题, 400);
   const 原文们 = [r.draftTitle, r.draftBody, r.transcript];
-  const 教练 = 是教练(me, await 读组织());
-  const title = 教练 ? 打码还原(String(输入.title ?? "").trim(), 原文们) : String(输入.title ?? "").trim();
-  const body = 教练 ? 打码还原(String(输入.body ?? "").trim(), 原文们) : String(输入.body ?? "").trim();
+  // 打码还原和对不上的码拒存不看身份：确认框打开到保存之间身份可能变（兼教练被加进组员 / 设为负责人），界面上的打码字不能原样落库（E-821）
+  const title = 打码还原(String(输入.title ?? "").trim(), 原文们);
+  const body = 打码还原(String(输入.body ?? "").trim(), 原文们);
   // 确认框开着时这条在别处重新整理过、原号码没了：打码段换不回去，别把「139****5678」存进库，整条拒存（3703 实操跟进）。
   // 版本 = 打开框时这条的 更新于；对得上的（没在别处动过）教练自己照着打码样子写的字照存
-  if (教练 && 版本变了(输入.版本, r.updatedAt) && (有对不上的码(title, 原文们) || 有对不上的码(body, 原文们))) return 不行(内容变了话, 412);
+  if (版本变了(输入.版本, r.updatedAt) && (有对不上的码(title, 原文们) || 有对不上的码(body, 原文们))) return 不行(内容变了话, 412);
   const 超 = 还原超长话(输入.title ?? "", title, 主题标题上限, "主题") ?? 还原超长话(输入.body ?? "", body, 主题内容上限, "要点");
   if (超) return 不行(超, 400);
   // 带了版本的（确认框）：只在库里还是上面读到的那一版时写（#428 审查）。读完到写之间别处又整理了，还原用的原文已经不是这一版，

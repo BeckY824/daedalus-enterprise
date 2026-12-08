@@ -138,7 +138,7 @@ it("733 线索转项目首条沟通：3 个字出灰字，写够不出", async (
   try {
     await 装(page, "转");
     await page.getByLabel("沟通内容").fill("开店了");
-    await expect.poll(() => page.getByTestId("follow-meaning").innerText()).toBe("不足 4 个字，还差 1 个字。这条不算有效沟通，也不会重置超时计时");
+    await expect.poll(() => page.getByTestId("follow-meaning").innerText()).toBe("还差 1 个字，暂不算"); // E-843 状态条新句；线索转项目服务端不拦，不带「不能保存」
     expect(await page.getByTestId("follow-meaning").innerText()).not.toContain("不能保存");
     await page.getByLabel("沟通内容").fill("开店了的事");
     await expect.poll(() => page.getByTestId("follow-meaning").count()).toBe(0);

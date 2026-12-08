@@ -3,14 +3,14 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import { usePathname, useSearchParams } from "next/navigation";
-import { 画像建议事件名 as 事件名 } from "@/lib/profile-suggest-event";
+import { 画像建议事件名 as 事件名, 画像建议收起事件名 } from "@/lib/profile-suggest-event";
 import type { 项目卡 } from "@/lib/agent/project-proposals";
 import type { 卡况 } from "@/components/ProposalCard";
 import { 记下建议结果, 记下回执 } from "@/lib/ai-jobs";
 import type { 恢复回执 } from "@/lib/project/profile-receipts";
 import { dayjs } from "@/lib/utils";
 
-const ProposalCard = dynamic(() => import("@/components/ProposalCard"), { ssr: false });
+const ProposalCard = dynamic(() => import("@/components/ProposalCard").catch(() => ({ default: () => null })), { ssr: false });
 
 type 画像卡 = Extract<项目卡, { kind: "project_profile" }>;
 /** 忽略（没有可撤的）之后回执留几秒再收起；确认后的回执（带撤销 / 逐项退回）不自动收，销售点「关闭」才收 */
@@ -34,6 +34,19 @@ const 项目页 = (路径: string | null, 查询项目: string | null): string |
   return /^\/customers\/[^/?#]+\/?$/.test(路径 ?? "") && 查询项目 ? 查询项目 : null;
 };
 
+/** 页面上有没有可见的弹窗（antd 弹窗，或 role=dialog 且 aria-modal）：卡里一直挂着、display:none / hidden 的「开始背调」弹窗不算（getClientRects 对 display:none 祖先和 hidden 都为空） */
+function 有可见弹窗(): boolean {
+  if (document.querySelector(".ant-modal-wrap:not([style*='display: none'])")) return true;
+  return Array.from(document.querySelectorAll<HTMLElement>("[role='dialog'][aria-modal='true']"))
+    .some((el) => el.getClientRects().length > 0 && getComputedStyle(el).visibility !== "hidden");
+}
+
+/** 焦点正在输入框 / 弹窗里：不能把它移走 */
+function 焦点不能抢(el: HTMLElement): boolean {
+  if (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName)) return true;
+  return !!el.closest("[role='dialog'], .ant-modal-wrap");
+}
+
 /**
  * 接 请画像建议 的信号、取建议、画 ProposalCard（卡种类 project_profile，确认只走改项目画像）。
  * 挂在 (app)/layout 里一份，项目详情和客户页共用、浮在右下（在 AI 浮标之上，手机宽度铺满）；不挂在页面组件里，页面的 UI 测试也就不用多拖一串服务端模块。
@@ -42,6 +55,10 @@ const 项目页 = (路径: string | null, 查询项目: string | null): string |
  */
 export default function ProfileSuggestHost() {
   const [卡们, set卡们] = useState<画像卡[]>([]);
+  /** 新取到的建议卡出现时把焦点移进卡（直接按 Esc 能收）；刷新后恢复的回执不抢焦点 */
+  const 要聚焦 = useRef(false);
+  const 原焦点 = useRef<HTMLElement | null>(null);
+  const 浮层 = useRef<HTMLDivElement>(null);
   const 况们 = useRef(new Map<string, 卡况["状态"]>());
   const 计时们 = useRef(new Map<string, ReturnType<typeof setTimeout>>());
   const [完们, set完们] = useState<ReadonlySet<string>>(new Set());
@@ -51,10 +68,13 @@ export default function ProfileSuggestHost() {
   const [恢复记号, set恢复记号] = useState<Readonly<Record<string, string>>>({});
   const 路径 = usePathname();
   const 当前项目 = 项目页(路径, useSearchParams()?.get("project") ?? null);
+  /** 第一次画出来时的页面（路径 + 项目）：回执恢复只在这一页做（刷新 / 直接打开）；站内跳到项目页不再把回执拉回来盖住画像行的「改」 */
+  const 初始页 = useRef(`${路径 ?? ""}|${当前项目 ?? ""}`);
 
-  const 收掉 = useCallback((id: string) => {
+  /** 记 = false：只清状态，不把恢复回执的审计号写进「× 关掉」记号（Esc / 点新建沟通收卡用，刷新后回执还在） */
+  const 收掉 = useCallback((id: string, 选项?: { 记?: boolean }) => {
     const 审计号 = 恢复们.current.get(id);
-    if (审计号) { 记关掉(审计号); 恢复们.current.delete(id); }
+    if (审计号) { if (选项?.记 !== false) 记关掉(审计号); 恢复们.current.delete(id); }
     const t = 计时们.current.get(id);
     if (t) clearTimeout(t);
     计时们.current.delete(id);
@@ -75,7 +95,7 @@ export default function ProfileSuggestHost() {
         signal: 控制.signal,
       })
         .then((res) => (res.ok ? (res.json() as Promise<{ 卡?: 画像卡 | null }>) : null))
-        .then((r) => { if (r?.卡) set卡们((cur) => [...cur.filter((c) => c.followUpId !== r.卡!.followUpId), r.卡!]); })
+        .then((r) => { if (r?.卡) 要聚焦.current = true; if (r?.卡) set卡们((cur) => [...cur.filter((c) => c.followUpId !== r.卡!.followUpId), r.卡!]); })
         .catch(() => {});
     };
     window.addEventListener(事件名, 收);
@@ -91,7 +111,7 @@ export default function ProfileSuggestHost() {
   // 跳到别的页面：已经确认 / 忽略过的回执不跟着走（还在等你确认的卡留着）
   useEffect(() => {
     set卡们((cur) => {
-      const 留 = cur.filter((c) => { const s = 况们.current.get(c.id); return s !== "done" && s !== "denied"; });
+      const 留 = cur.filter((c) => { const s = 况们.current.get(c.id); return s !== "done" && s !== "denied" && !恢复们.current.has(c.id); });
       for (const c of cur) if (!留.includes(c)) { clearTimeout(计时们.current.get(c.id)); 计时们.current.delete(c.id); 况们.current.delete(c.id); 恢复们.current.delete(c.id); }
       return 留.length === cur.length ? cur : 留;
     });
@@ -100,7 +120,7 @@ export default function ProfileSuggestHost() {
   // 进项目页：把我在这个项目上确认写入（不限时间）、还没撤完的回执恢复回来（服务端只给本人的）
   useEffect(() => {
     const 项目 = 当前项目;
-    if (!项目) return;
+    if (!项目 || `${路径 ?? ""}|${项目}` !== 初始页.current) return;
     let 作废 = false;
     void import("@/app/(app)/projects/actions")
       .then((m) => m.取恢复回执Action(项目))
@@ -123,7 +143,7 @@ export default function ProfileSuggestHost() {
       })
       .catch(() => {});
     return () => { 作废 = true; };
-  }, [当前项目]);
+  }, [路径, 当前项目]);
 
   const 报 = useCallback((id: string, 况: 卡况) => {
     // 恢复回来的回执整卡撤完回到「等你确认」：没有可写的东西了，直接收掉（不当成 × 记）
@@ -139,9 +159,46 @@ export default function ProfileSuggestHost() {
     }
   }, [收掉]);
 
-  if (!卡们.length) return null;
+  const 有卡 = 卡们.length > 0;
+  useEffect(() => {
+    if (!要聚焦.current || !有卡) return;
+    要聚焦.current = false;
+    const 现焦 = document.activeElement;
+    if (现焦 instanceof HTMLElement && 浮层.current?.contains(现焦)) return;
+    // 焦点在输入框 / 弹窗里（或页面上有可见弹窗）时不抢：销售正在打字，卡弹出来不能把光标拽走
+    if (有可见弹窗() || (现焦 instanceof HTMLElement && 焦点不能抢(现焦))) return;
+    原焦点.current = 现焦 instanceof HTMLElement && 现焦 !== document.body ? 现焦 : null;
+    浮层.current?.focus({ preventScroll: true });
+  }, [卡们, 有卡]);
+  // 卡收起（Esc / ×）时把焦点还给原来的元素；原元素已不在页面上就不还
+  useEffect(() => {
+    if (有卡) return;
+    const 原 = 原焦点.current;
+    原焦点.current = null;
+    if (!原 || !原.isConnected) return;
+    const 现焦 = document.activeElement;
+    if (现焦 && 现焦 !== document.body) return;
+    原.focus({ preventScroll: true });
+  }, [有卡]);
+  const 卡id们 = useRef<string[]>([]);
+  useEffect(() => { 卡id们.current = 卡们.map((c) => c.id); }, [卡们]);
+  // 卡开着时：焦点在卡外按 Esc 也收（有弹窗开着时让给弹窗）；开「记沟通」时（ent-profile-suggest-hide 事件）先收卡，不盖住弹窗和按钮
+  useEffect(() => {
+    if (!有卡) return;
+    const 全收 = () => 卡id们.current.slice().forEach((id) => 收掉(id, { 记: false }));
+    const 按键 = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" || e.defaultPrevented) return;
+      if (有可见弹窗()) return;
+      全收();
+    };
+    document.addEventListener("keydown", 按键);
+    window.addEventListener(画像建议收起事件名, 全收);
+    return () => { document.removeEventListener("keydown", 按键); window.removeEventListener(画像建议收起事件名, 全收); };
+  }, [有卡, 收掉]);
+
+  if (!有卡) return null;
   return (
-    <div className="profile-suggest-float" data-testid="profile-suggest-host" onKeyDown={(e) => { if (e.key === "Escape") 卡们.forEach((c) => 收掉(c.id)); }}>
+    <div ref={浮层} tabIndex={-1} className="profile-suggest-float" data-testid="profile-suggest-host">
       <div className="profile-suggest-head">
         <span>AI 建议 · 补画像</span>
         {/* 有回执时每张回执自己带 ×，头部再摆一个就是两个重复的 ×：只在没有回执（全是等你确认的卡）时留头部这个 */}

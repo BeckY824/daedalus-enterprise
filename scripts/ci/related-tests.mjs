@@ -15,6 +15,8 @@
  *        UI 测试模板串里 import 的组件 vitest 看不见，这里看得见
  *      - 按路径引用：用例里按路径读源码的（readFileSync("src/…")、补全动作桩("src/…")），用「仓库内路径」和「上一级目录/文件名」两种写法搜，
  *        同推送前钩子
+ *      - 权限矩阵（B2-8）：改到 route.ts、"use server" 文件、src/lib 下带权限判断的文件 → 固定加 tests/permissions/matrix.test.ts 和 matrix-generated.test.ts
+ *        （它们按变量路径动态 import 入口，依赖图看不到；判断逻辑在 scripts/perm-matrix-shared.mjs，推送前钩子经 `matrix` 命令共用）
  *      - 静态守门：hooks/static-guards.txt，不 import 业务代码，谁也选不中，固定跑
  *   3. 分片：选中的按文件名排序后轮流分进 N 片；分不到的那片直接通过（job 名不变）
  */
@@ -22,6 +24,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
+import { 矩阵牵连用例 } from "../perm-matrix-shared.mjs";
 
 const 代码后缀 = [".ts", ".tsx", ".mts", ".mjs", ".js", ".jsx", ".cjs"];
 
@@ -119,7 +122,7 @@ export function 选单测({ root, 改动, 分片数 = 8 }) {
   const 非代码 = 改动.find((c) => /^(src|public|deploy)\//.test(c.路径) && !代码后缀.includes(path.extname(c.路径)) && !c.路径.endsWith(".md"));
   if (非代码) return 全套(`改到非代码文件 ${非代码.路径}（测试可能按路径读，静态算不准）`);
   const 在的 = 改动.filter((c) => !/^D/.test(c.状态)).map((c) => c.路径);
-  const 用例 = [...new Set([...依赖图用例(root, 在的), ...按路径引用的用例(root, 在的), ...静态守门(root)])].filter((t) => fs.existsSync(path.join(root, t))).sort();
+  const 用例 = [...new Set([...依赖图用例(root, 在的), ...按路径引用的用例(root, 在的), ...矩阵牵连用例(root, 在的), ...静态守门(root)])].filter((t) => fs.existsSync(path.join(root, t))).sort();
   const 分片 = Array.from({ length: 分片数 }, () => []);
   用例.forEach((t, i) => 分片[i % 分片数].push(t));
   return { 模式: "相关", 原因: `${改动.length} 个改动文件牵连 ${用例.length} 个用例（含静态守门）`, 用例, 分片 };
@@ -140,7 +143,12 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.a
   const 取 = (k, d) => (参数.includes(k) ? 参数[参数.indexOf(k) + 1] : d);
   if (命令 === "graph") {
     const 文件们 = fs.readFileSync(0, "utf8").split("\n").map((s) => s.trim()).filter(Boolean);
-    console.log(依赖图用例(root, 文件们).join("\n"));
+    console.log([...new Set([...依赖图用例(root, 文件们), ...矩阵牵连用例(root, 文件们)])].sort().join("\n"));
+  } else if (命令 === "matrix") {
+    // 推送前钩子用：标准输入给改动文件，命中就打出两份矩阵测试
+    const 文件们 = fs.readFileSync(0, "utf8").split("\n").map((s) => s.trim()).filter(Boolean);
+    const 出 = 矩阵牵连用例(root, 文件们);
+    if (出.length) console.log(出.join("\n"));
   } else if (命令 === "select") {
     const base = 取("--base");
     if (!base) {
@@ -153,7 +161,7 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.a
     console.log(`${r.模式}：${r.原因}`);
     r.分片.forEach((s, i) => console.log(`  片 ${i + 1}：${s.length} 个`));
   } else {
-    console.error("用法：select --base <提交> | graph（标准输入给文件列表）");
+    console.error("用法：select --base <提交> | graph | matrix（标准输入给文件列表）");
     process.exit(2);
   }
 }

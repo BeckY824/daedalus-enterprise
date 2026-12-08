@@ -1,10 +1,12 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Button, Image, Spin, Upload } from "antd";
+import { Button, Image, Select, Spin, Upload } from "antd";
 import InlineConfirm from "@/components/InlineConfirm";
 import { AudioOutlined, DeleteOutlined, DownloadOutlined, PaperClipOutlined } from "@ant-design/icons";
-import { 合并附件, 沟通附件本人删分钟, 是图片, 是音频, 收的沟通类型, 读大小, type 附件 } from "@/lib/attachment-rules";
+import { 合并附件, 沟通附件本人删分钟, 是图片, 是音频, 收的沟通类型含文件, 读大小, type 附件 } from "@/lib/attachment-rules";
+import { 附件类型们 } from "@/lib/enterprise/tri-state-quota";
+import { 文件类型, 文件类型们 } from "@/lib/follow-attach-kind";
 import { 传附件 } from "@/lib/attachment-upload";
 import { usePasteUpload, 粘贴标记 } from "@/lib/paste-upload";
 import { useViewAs } from "@/components/ViewAsContext";
@@ -45,6 +47,8 @@ export default function FollowAttachments({ followUpId, 附件: 起始, 能传: 
   const [新传, set新传] = useState<附件[]>([]);
   const [删了, set删了] = useState<string[]>([]);
   const [传着, set传着] = useState(0);
+  /** 下一批传的类型（E-848）：普通 / 聊天记录 / 通话记录，默认普通 */
+  const [类型, set类型] = useState<string>("普通");
   // 同一批选的多个文件各走一遍 传一个：全传完才告诉外面一次，不每个都 refresh
   const 这批 = useRef({ 在传: 0, 传成: 0 });
   // 服务端那份已经带上了就从「新传」里拿掉：以后别人删了它，这里不会还留着
@@ -64,7 +68,7 @@ export default function FollowAttachments({ followUpId, 附件: 起始, 能传: 
     这批.current.在传++;
     set传着((n) => n + 1);
     try {
-      const r = await 传附件({ followUpId }, f);
+      const r = await 传附件({ followUpId }, f, 类型 === "普通" ? null : 类型);
       if (!r.ok) return void 说错(r.error);
       这批.current.传成++;
       const 新 = r.附件;
@@ -74,6 +78,7 @@ export default function FollowAttachments({ followUpId, 附件: 起始, 能传: 
       if (--这批.current.在传 === 0) {
         const 有传成 = 这批.current.传成 > 0;
         这批.current.传成 = 0;
+        set类型("普通"); // 每批传完类型回到普通，下一批别沿用上一批选的（审查建议 6）
         if (有传成) on变了?.();
       }
     }
@@ -119,7 +124,7 @@ export default function FollowAttachments({ followUpId, 附件: 起始, 能传: 
         <Image.PreviewGroup>
           <div className="follow-att-pics">
             {图们.map((a) => (
-              <div key={a.id} className="follow-att-pic" title={`${a.name} · ${读大小(a.size)}`}>
+              <div key={a.id} className="follow-att-pic" title={`${a.name} · ${读大小(a.size)}${a.类型 ? ` · ${a.类型}` : ""}`}>
                 <Image src={`/api/attachments/${a.id}`} alt={a.name} width={64} height={64} style={{ objectFit: "cover" }} />
                 {删钮(a)}
               </div>
@@ -131,6 +136,7 @@ export default function FollowAttachments({ followUpId, 附件: 起始, 能传: 
         <div key={a.id} className="follow-att-file">
           {是音频(a.mime) ? <AudioOutlined /> : <PaperClipOutlined />}
           <span className="follow-att-name" title={a.name}>{a.name}</span>
+          {a.类型 && <span className="muted follow-att-kind" data-testid="follow-att-kind">{a.类型}</span>}
           {是音频(a.mime) && <audio controls preload="none" src={`/api/attachments/${a.id}`} aria-label={`播放 ${a.name}`} />}
           {!视图中 && <a href={`/api/attachments/${a.id}?download`} download={a.name} aria-label={`下载 ${a.name}`}><DownloadOutlined /></a>}
           {删钮(a)}
@@ -139,7 +145,8 @@ export default function FollowAttachments({ followUpId, 附件: 起始, 能传: 
       {能传 && (
         <div className="follow-att-add">
           {/* 传着时灰掉（重复点不会多传一遍）；同一次选的多个文件照样都传 */}
-          <Upload multiple disabled={传着 > 0} showUploadList={false} accept={收的沟通类型} beforeUpload={(f) => { void 传一个(f); return false; }}>
+          <Select size="small" value={类型} onChange={set类型} disabled={传着 > 0} aria-label="附件类型" className="follow-att-type" options={附件类型们.map((v) => ({ value: v, label: v }))} />
+          <Upload multiple disabled={传着 > 0} showUploadList={false} accept={收的沟通类型含文件} beforeUpload={(f) => { void 传一个(f); return false; }}>
             <Button size="small" type="link" disabled={传着 > 0} icon={<PaperClipOutlined />} style={{ paddingInline: 0 }}>加截图 / 录音</Button>
           </Upload>
           {传着 > 0 ? <span className="muted"><Spin size="small" /> 正在传 {传着} 个…</span> : <span className="muted follow-att-tip">也可以直接粘贴截图</span>}
@@ -159,8 +166,8 @@ function PickFollowAttachments({ 文件们, on改, disabled = false }: { 文件�
   return (
     <div ref={根} {...(视图中 || disabled ? {} : { [粘贴标记]: "" })}>
       {/* 一次选了几个：beforeUpload 每个文件各调一次、拿的都是同一份旧的 文件们，逐个 on改 只剩最后一个；在第一个时整批加上（F-054 查出） */}
-      <Upload multiple showUploadList={false} accept={收的沟通类型} disabled={视图中 || disabled} beforeUpload={(f, 列) => { if (f === 列[0]) on改([...文件们, ...列]); return false; }}>
-        <Button size="small" icon={<PaperClipOutlined />} disabled={视图中 || disabled} title={视图中 ? 视图外部话 : undefined}>加截图 / 录音</Button>
+      <Upload multiple showUploadList={false} accept={收的沟通类型含文件} disabled={视图中 || disabled} beforeUpload={(f, 列) => { if (f === 列[0]) on改([...文件们, ...列]); return false; }}>
+        <Button size="small" icon={<PaperClipOutlined />} disabled={视图中 || disabled} title={视图中 ? 视图外部话 : undefined}>加截图 / 录音 / 聊天记录</Button>
       </Upload>
       {文件们.length > 0 && (
         <div style={{ marginTop: 6, display: "grid", gap: 4 }}>
@@ -169,6 +176,7 @@ function PickFollowAttachments({ 文件们, on改, disabled = false }: { 文件�
               {是图片(f.type) ? <PaperClipOutlined /> : <AudioOutlined />}
               <span className="follow-att-name" title={f.name}>{f.name}</span>
               <span className="muted">{读大小(f.size)}</span>
+              <Select size="small" value={文件类型(f)} disabled={disabled} aria-label={`${f.name} 的类型`} className="follow-att-type" options={附件类型们.map((v) => ({ value: v, label: v }))} onChange={(v) => { 文件类型们.set(f, v); on改([...文件们]); }} />
               <Button size="small" type="text" icon={<DeleteOutlined />} aria-label={`不传 ${f.name}`} disabled={disabled} onClick={() => on改(文件们.filter((_, j) => j !== i))} />
             </div>
           ))}
@@ -184,7 +192,8 @@ export { PickFollowAttachments as 选沟通附件 };
 export async function 传沟通附件(followUpId: string, 文件们: File[], 票?: string | null): Promise<string[]> {
   const 错: string[] = [];
   for (const f of 文件们) {
-    const r = await 传附件({ followUpId }, f, null, 票);
+    const 型 = 文件类型(f);
+    const r = await 传附件({ followUpId }, f, 型 === "普通" ? null : 型, 票);
     if (!r.ok) 错.push(r.error);
   }
   return 错;

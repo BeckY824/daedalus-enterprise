@@ -65,6 +65,8 @@ export const 不同步表 = [
   "EntCommission", "EntCommissionSplit",
   // 企业版「交接中」（2026-10-26）：同上
   "EntHandover",
+  // 12-22 第 2 阶段转让异议（迁移 20261203210000-ent-transfer-objection）：同上
+  "EntTransferObjection",
   // 企业版联系方式子表（2026-10-26，migrations/054）：同上
   "ContactMethod",
   // 企业版卡点、沟通记录编号（2026-10-26）：同上
@@ -108,6 +110,8 @@ export const 不同步表 = [
   "EntFollowUpDup",
   // 同上：不算有效沟通的标记（2026-12-01，migrations/198）
   "EntFollowUpInvalid",
+  // E-843 / E-848 首条有效状态条固化记录（2026-12-04）：同上
+  "EntFollowJudgeNote",
   // 同上：4 个待定入口带出的沟通不打未计入标（2026-12-01，migrations/199）
   "EntFollowUpP2Pending",
   // 企业版超时未跟进自动转（2026-11-17，migrations/150）：同上
@@ -126,6 +130,14 @@ export const 不同步表 = [
   "EntReleaseCap",
   // 企业版客户背调（2026-11-12，migrations/183）：同上
   "EntCustomerResearch",
+  // 跨负责人项目直接合并申请（2026-11-28，迁移 20261203210100-ent-project-merge-request）：同上
+  "EntProjectMergeRequest",
+  // E-850 重复咨询 v1（迁移 20261204130000）：同上
+  "EntRepeatTodo", "EntRepeatCreateGate", "EntRepeatEntry",
+  // 5.3 沟通无感录入入站采集表（迁移 20261205160000-inbound-communication-ingest）：企业版服务端入站流水，不走团队同步
+  "InboundCommunicationIngest",
+  // 企业版 AI 点数计费（P2-L1，迁移 20261205150001 等）：额度账、冻结、结算、退回、充值码都在企业版这一台服务器记账，不走团队同步
+  "EntCreditAccount", "EntCreditGrant", "EntCreditHold", "EntCreditSettle", "EntCreditRefund", "EntCreditCode",
 ] as const;
 
 /**
@@ -204,6 +216,10 @@ export const 指向人的列: [string, string][] = [
   ["EntDupeHit", "ownerId"],
   ["EntDupeHit", "approverId"],
   ["EntDupeHit", "decidedById"],
+  // 企业版 AI 点数计费（P2-L1）：冻结 / 结算 / 退回的调用人，不建外键
+  ["EntCreditHold", "userId"],
+  ["EntCreditSettle", "userId"],
+  ["EntCreditRefund", "userId"],
   // 企业版扫库检测（2026-11-27，迁移 178）：查询人、被查的人、通知收件人，不建外键
   ["EntScanQuery", "userId"],
   ["EntScanTrigger", "userId"],
@@ -255,6 +271,11 @@ export const 指向人的列: [string, string][] = [
   ["EntHandover", "toUserId"],
   ["EntHandover", "byUserId"],
   ["EntHandover", "doneById"],
+  // 12-22 转让异议（迁移 20261203210000-ent-transfer-objection）：不建外键
+  ["EntTransferObjection", "objectorUserId"],
+  ["EntTransferObjection", "operatorUserId"],
+  ["EntTransferObjection", "toOwnerId"],
+  ["EntTransferObjection", "judgedById"],
   // 企业版线索有效性验证、配额加额（2026-10-29）：不建外键
   ["EntLeadVerify", "verifiedById"],
   ["EntLeadVerify", "reviewedById"],
@@ -286,6 +307,20 @@ export const 指向人的列: [string, string][] = [
   ["EntReleaseCap", "decidedById"],
   // 企业版客户背调（2026-11-12，migrations/183）：谁发起的，不建外键
   ["EntCustomerResearch", "createdById"],
+  // 跨负责人项目合并申请（2026-11-28，迁移 20261203210100-ent-project-merge-request）：不建外键。confirmerIds 是 JSON 快照（确认人 id 在里面），不随改指走，确认时以现算 ∪ 存的为准
+  ["EntProjectMergeRequest", "byUserId"],
+  ["EntProjectMergeRequest", "fromOwnerId"],
+  ["EntProjectMergeRequest", "intoOwnerId"],
+  ["EntProjectMergeRequest", "endedById"],
+  // E-850 重复咨询 v1：不建外键
+  ["EntRepeatTodo", "ownerId"],
+  ["EntRepeatTodo", "triggerUserId"],
+  ["EntRepeatTodo", "memberUserId"],
+  ["EntRepeatEntry", "userId"],
+  ["EntRepeatEntry", "ownerId"],
+  ["EntRepeatCreateGate", "userId"],
+  ["EntRepeatCreateGate", "approverId"],
+  ["EntRepeatCreateGate", "decidedById"],
 ];
 
 /**

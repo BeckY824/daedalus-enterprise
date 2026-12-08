@@ -11,6 +11,7 @@ import { 成员表项目数条件 } from "@/lib/project/pending-claim";
 import { 读组织规则 } from "@/lib/project/org-rules-store";
 import { 读卡点默认, 读卡点角色开关, 原因字典, 卡点权限 } from "@/lib/project/blocker";
 import { 企业版 } from "@/lib/enterprise/switch";
+import { 能力 } from "@/lib/capability";
 import { 飞书登录凭据 } from "@/lib/enterprise/feishu-login";
 import { 能管回收站 } from "@/lib/enterprise/soft-delete";
 import { 能导入导出 } from "@/lib/enterprise/import-perm";
@@ -35,7 +36,7 @@ import { getSetting } from "@/lib/settings";
 import { 读改权限, 能改设置, 谁能改的话, 能改时限的节点, type 设置项名 } from "@/lib/enterprise/edit-perm";
 import type { 组织架构 } from "./OrgTab";
 import { 读起算时刻 } from "@/lib/enterprise/since-readonly";
-import { 本月分配情况, 读不设配额 } from "../leads/assign-actions";
+import { 本月分配情况, 读不设配额, 读回收暂停区 } from "../leads/assign-actions";
 import { 读提成比例, 读按人提成比例, 能改提成比例 } from "@/lib/project/commission-db";
 import { 提成范围of } from "@/lib/project/commission";
 import { 企业版只用项目 } from "@/lib/enterprise/project-only";
@@ -82,7 +83,7 @@ export default async function SettingsBody() {
   const 项目数 = (await 企业版只用项目())
     // 11-30（E-564）：照原口径（没结局、不在公海，三阶段含订单，弹层按阶段分）减掉仅记录用的和待认领，待认领单列一格（各人待认领数）。
     // 不用 算持有：它把订单阶段、待分配排掉了，弹层订单永远 0，和数据页按人对不上
-    ? await prisma.project.groupBy({ by: ["ownerId", "phase"], where: 成员表项目数条件, _count: { _all: true } })
+    ? await prisma.project.groupBy({ by: ["ownerId", "phase"], where: 成员表项目数条件(), _count: { _all: true } })
     : null;
   const 待认领们 = 项目数 ? await 各人待认领数() : null;
   // 企业版「团队成员」的角色列摆业务角色（10-28 用户：「看所有人的角色都是销售？这个不应该吧」）。
@@ -131,7 +132,7 @@ export default async function SettingsBody() {
         企业版() ? 读卡点角色开关() : null,
         企业版() ? 卡点权限(me).then((x) => x.能管) : false,
         // 每人手上的线索 / 商机项目数，直接用 lib/project/db.ts 持有数 那份条件（算持有：排待分配、仅记录用的）
-        !企业版() ? [] : prisma.project.groupBy({ by: ["ownerId"], where: 算持有, _count: { _all: true } }),
+        !企业版() ? [] : prisma.project.groupBy({ by: ["ownerId"], where: 算持有(), _count: { _all: true } }),
         // 提成比例 A / B 只企业版有：别的版本不读、卡片不出
         企业版() ? 读提成比例() : null,
       ]).then(([角色, 用量, 类别, 类别用量, 组织规则, 卡点默认, 卡点原因, 卡点开关, 能改卡点, 持有, 提成比例]) => {
@@ -155,7 +156,7 @@ export default async function SettingsBody() {
   // 导出记录（11-03）：只给系统管理员；单独取，不让「最近 200 条」操作日志把导出挤没了
   const 导出日志 = 可进 ? await prisma.auditLog.findMany({ where: { action: "export" }, orderBy: { at: "desc" }, take: 200 }) : null;
   // 企业版才多一栏「组织架构」：部门树、每个人的部门 / 角色 / 业务线 / 上级。老板和总管理员能改（字段权限、谁能改按「后台设置谁能改」）
-  const [org, 开关, 字段权限, 线索分配, 改权限, 不设配额, 市场部门, 市场单设] = 企业版()
+  const [org, 开关, 字段权限, 线索分配, 改权限, 不设配额, 市场部门, 市场单设, 回收区] = 企业版()
     ? await Promise.all([
         读组织(),
         Promise.all(规则名们.map(async (n) => [n, await 规则开着(n)] as const)).then((xs) => Object.fromEntries(xs) as Record<(typeof 规则名们)[number], boolean>),
@@ -169,8 +170,14 @@ export default async function SettingsBody() {
         getSetting<unknown>(市场部门key).then(规整市场部门),
         // 逐人设的市场成员（11-01）
         getSetting<unknown>(市场成员key).then(规整市场部门),
+        // 回收次数上限设置块（E-926）：系统管理员可改、市场管理只读
+        // 不依赖规则「线索分配和配额」：规则关着暂停照样生效
+        读回收暂停区(),
       ])
-    : [null, null, null, null, null, null, null, null];
+    : [null, null, null, null, null, null, null, null, null];
+  const 回收上限 = 回收区?.设置 ?? null;
+  // 规则关着（线索分配 = null）时没有成员表，被暂停的人单独给
+  const 规则关着的暂停们 = 线索分配 === null && 回收区 ? 回收区.暂停们 : null;
   /**
    * 每样后台设置这个人能不能改：null = 能改，否则是挡住的那句（卡片右上角显示，控件灰掉）。
    * 企业版按「后台设置谁能改」表（B2 第 6 条），别的版本照旧只有老板。和服务端 挡改设置 同一套。
@@ -238,6 +245,8 @@ export default async function SettingsBody() {
           字段权限挡: 挡("字段权限"),
           改权限,
           线索分配: 线索分配?.length ? 线索分配 : null,
+          回收上限,
+          回收暂停们: 规则关着的暂停们,
           线索不设配额: 不设配额,
           历史起算: 历史起算 ?? undefined,
           市场部门: 市场部门 ?? null,
@@ -276,12 +285,15 @@ export default async function SettingsBody() {
     市场管理（客户 11-21 选 A）：单给一栏「线索分配」，只能把销售在允许 / 暂停之间拨，别的后台设置照旧不开（只个人）。
     能不能拨只认服务端每行算好的 能改参与（lead-assign 参与可选）；这一栏里也有配额那一列，手下有能设配额的人时不再另摆「线索配额」
   */
-  const 线索分配栏 = 只个人 && 线索分配?.some((r) => r.能改参与) ? { 行: 线索分配, 不限额: 不设配额 === true } : null;
-  const 线索配额 = 只个人 && !线索分配栏 && 线索分配?.some((r) => r.能设配额) ? { 行: 线索分配, 不限额: 不设配额 === true } : null;
+  const 线索分配栏 = 只个人 && 线索分配?.some((r) => r.能改参与) ? { 行: 线索分配, 不限额: 不设配额 === true, 回收上限 } : null;
+  // 直属上级要看得到被暂停下属那一行：只给确认恢复，不给配额编辑（E-926）
+  const 线索配额 = 只个人 && !线索分配栏 && 线索分配?.some((r) => r.能设配额 || r.回收暂停?.能确认恢复) ? { 行: 线索分配, 不限额: 不设配额 === true } : null;
+  // 规则关着时：直属上级 / 兜底的系统管理员（只个人那种）仍要有地方确认恢复，不然人会永久卡住
+  const 仅回收暂停栏 = 只个人 && 规则关着的暂停们?.length ? { 暂停们: 规则关着的暂停们, 回收上限 } : null;
   // 谁能导入只认 import-perm.ts 一处（现在企业版是老板、总管理员），以后放宽只改那里
   const 能导入 = await 能导入导出(me);
   // 回收站：企业版的系统管理员、回收站副手（谁能看 / 恢复 / 彻底删除只认 lib/enterprise/soft-delete.ts）
-  const 有回收站 = 企业版() && (await 能管回收站(me));
+  const 有回收站 = 能力("recycle-bin") && (await 能管回收站(me));
 
   // 改回上一版：项目模式开着（项目设置在）+ 能改必填字段的人（同服务端 挡改设置）才摆；读不出上一版时按钮置灰、写原因
   const 回退卡 = 项目设置 && 企业版() && !项目设置.挡.必填字段
@@ -311,6 +323,7 @@ export default async function SettingsBody() {
       我的角色={[...(权限org?.成员.get(me.id)?.角色们 ?? [])]}
       条线={!!权限org?.成员.get(me.id)?.line && !是总管理(me, 权限org)}
       线索配额={线索配额}
+      仅回收暂停栏={仅回收暂停栏}
       线索分配栏={线索分配栏}
       /* 勾了「不管设置」的总管理进不了设置（C1）：导入、回收站这几栏也跟着「可进」走，不只看本人能不能导入（D2-1） */
       企业版导入={企业版() && 可进 && 能导入}

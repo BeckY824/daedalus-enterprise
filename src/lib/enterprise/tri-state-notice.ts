@@ -24,8 +24,9 @@ import { 生效组织规则 } from "@/lib/project/org-rules-store";
 import { getSetting, setSetting } from "@/lib/settings";
 import { beijingDay, beijingWallIso } from "@/lib/business-clock";
 import { 算三态, 解除后几天收, type 提醒级, type 今天提醒 } from "./tri-state";
-import { 通知里的客户名 } from "./notice-mask";
-import { 收三态客户, 候选客户, 分批, 分段查, 三态开着, 三态夜扫, 三态扫过键, 钟状态of, 离职交接中的, 待交接理由, type 自动收了 } from "./tri-state-db";
+import { 历史不算话, type 历史不算 } from "./tri-state-quota";
+import { 通知里的客户名, 通知文字打码 } from "./notice-mask";
+import { 有效历史标记, 收三态客户, 候选客户, 分批, 分段查, 三态开着, 三态夜扫, 三态扫过键, 钟状态of, 离职交接中的, 待交接理由, 重建当晚自动收了, type 自动收了 } from "./tri-state-db";
 import { 交接挂起超了, 交接兜底工作日, 交接兜底自然日 } from "./tri-state";
 import { 待确认, 离职盖住的客户, 离职盖住的项目 } from "./handover-db";
 import type { 组织规则 } from "@/lib/project/org-rules";
@@ -68,17 +69,19 @@ const 类叫法: Readonly<Record<今天提醒["事由"], string>> = {
   被挡请裁决: "到期进入暂缓待收、请裁决",
   暂缓解除: `暂缓待收已解除（${解除后几天收} 天内没人处理就回公海）`,
 };
+/** 带「历史沟通不算」原因的几类（到沉睡 / 即将回收节点；暂缓、被挡不带） */
+const 历史提醒事由: 今天提醒["事由"][] = ["进入沉睡", "沉睡周提醒", "待回收提醒"];
 const 类顺序: 今天提醒["事由"][] = ["进入沉睡", "沉睡周提醒", "待回收提醒", "暂缓解除", "被挡请裁决"];
 
-type 条 = { 客户: string; 名: string; 负责人: string; 事由: 今天提醒["事由"]; 第几次?: number };
+type 条 = { 客户: string; 名: string; 负责人: string; 事由: 今天提醒["事由"]; 第几次?: number; 历史不算?: 历史不算 };
 
 /** 一个人这一天那条汇总：标题按类数家数，正文逐家列（最多列 30 家） */
-export function 汇总文字(条们: readonly 条[], org名: (id: string) => string): { title: string; body: string } {
+export function 汇总文字(条们: readonly 条[], org名: (id: string) => string, 收件人?: string): { title: string; body: string } {
   const 数 = new Map<今天提醒["事由"], number>();
   for (const x of 条们) 数.set(x.事由, (数.get(x.事由) ?? 0) + 1);
   const title = `客户三态提醒：${类顺序.filter((k) => 数.get(k)).map((k) => `${数.get(k)} 家${类叫法[k]}`).join("、")}`;
   const 排 = [...条们].sort((a, b) => 类顺序.indexOf(a.事由) - 类顺序.indexOf(b.事由));
-  const 行 = 排.slice(0, 30).map((x) => `「${x.名}」${类叫法[x.事由]}${x.第几次 ? `（第 ${x.第几次} 次提醒）` : ""}，负责人 ${org名(x.负责人)}`);
+  const 行 = 排.slice(0, 30).map((x) => `「${x.名}」${类叫法[x.事由]}${x.第几次 ? `（第 ${x.第几次} 次提醒）` : ""}，负责人 ${org名(x.负责人)}${x.历史不算 ? `。${历史不算话(x.历史不算, 收件人 === undefined || x.负责人 === 收件人)}` : ""}`);
   if (排.length > 30) 行.push(`……另有 ${排.length - 30} 家，到客户列表按状态筛`);
   return { title, body: 行.join("\n") };
 }
@@ -168,7 +171,7 @@ async function 发三态提醒(规则: Awaited<ReturnType<typeof 生效组织规
         continue;
       }
       // 客户名称选填（11-19）：通知里叫客户同其他通知（通知里的客户名：全称空着兜简称 → 客户编号，号码打码）
-      const 条: 条 = { 客户: c.id, 名: 通知里的客户名(c), 负责人: c.salesOwnerId, 事由: r.提醒.事由, ...(r.提醒.第几次 ? { 第几次: r.提醒.第几次 } : {}) };
+      const 条: 条 = { 客户: c.id, 名: 通知里的客户名(c), 负责人: c.salesOwnerId, 事由: r.提醒.事由, ...(r.提醒.第几次 ? { 第几次: r.提醒.第几次 } : {}), ...(历史提醒事由.includes(r.提醒.事由) && 有效历史标记(c, r) ? { 历史不算: 有效历史标记(c, r) } : {}) };
       for (const u of 人们) 给.set(u, [...(给.get(u) ?? []), 条]);
       要记.set(c.id, { 收件人: new Set(人们), data });
     }
@@ -177,7 +180,7 @@ async function 发三态提醒(规则: Awaited<ReturnType<typeof 生效组织规
   const 名 = 给.size ? await 人名([...new Set([...给.values()].flat().map((x) => x.负责人))]) : new Map<string, string>();
   let 记了 = 0;
   for (const [u, 条们] of 给) {
-    const { title, body } = 汇总文字(条们, (id) => 名.get(id) ?? "（已停用）");
+    const { title, body } = 汇总文字(条们, (id) => 名.get(id) ?? "（已停用）", u);
     await 记或发([u], 每日种(title, body), "", { kind: "三态", title, body, link: "/customers", key });
     if (!(await prisma.entNotice.findFirst({ where: { userId: u, dedupeKey: key }, select: { id: true } }))) continue; // 没记上：这些客户今天不算提醒过
     for (const x of 条们) {
@@ -252,16 +255,9 @@ function 回海文字(种类: "本人" | "代收" | "抄送", 条们: readonly �
 }
 
 
-/**
- * 「已回公海」按人合成（M-公海-26，E-672）：同一位收件人、同一批里收到的客户合成一条站内（飞书照旧按人合成一条），不再每位客户一条；
- * 给原负责人（停用了改发他停用前的直属上级，T12 同一套找人）；第 2 次被三态自动收回起另抄原负责人的直属上级（停用了按他停用前填的上级，再没有不抄，M-公海-28）
- * 夜扫一批里同一位负责人的客户不拆（tri-state-db.ts 按负责人分批），所以一位负责人当晚一条。
- * key = tri-pooled:<日>:<这一组里最小的客户 id>（抄送另加 :cc）：同一人同一组重发不重复；补发（崩后重跑）取的是还没发过的那些，最小 id 不会和已发的撞
- */
-export async function 已回公海通知(们: readonly 自动收了[], org: 组织, 今天: string, 日标?: string): Promise<void> {
-  await 在一轮里((轮) => 攒已回公海(轮, 们, org, 今天, 日标));
-}
-async function 攒已回公海(轮: 一轮, 们: readonly 自动收了[], org: 组织, 今天: string, 日标?: string): Promise<void> {
+
+/** 按收件人分组：本人 / 代收（原负责人停用，发他停用前的直属上级）/ 抄送（第 2 次起抄原负责人的直属上级） */
+function 分组(们: readonly 自动收了[], org: 组织) {
   const 本 = new Map<string, 回海条[]>();
   const 代 = new Map<string, 回海条[]>();
   const 抄 = new Map<string, 回海条[]>();
@@ -280,15 +276,51 @@ async function 攒已回公海(轮: 一轮, 们: readonly 自动收了[], org: �
     }
     if (上 && 上 !== x.原负责人) 加(抄, 上, 条);
   }
+  return { 本, 代, 抄 };
+}
+
+/**
+ * 「已回公海」按人合成（M-公海-26，E-672）：同一位收件人、同一批里收到的客户合成一条站内（飞书照旧按人合成一条），不再每位客户一条；
+ * 给原负责人（停用了改发他停用前的直属上级，T12 同一套找人）；第 2 次被三态自动收回起另抄原负责人的直属上级（停用了按他停用前填的上级，再没有不抄，M-公海-28）
+ * 夜扫一批里同一位负责人的客户不拆（tri-state-db.ts 按负责人分批），所以一位负责人当晚一条。
+ * key = tri-pooled:<夜扫那一晚>:<本人|代收|抄送>:<收件人>（E-838）：同一晚同一人同一种只一条；重跑 / 断了重跑时从当晚留痕重建这一晚全部客户、重新分组，把这位那一组写回已有那条（不留底，E-838）
+ */
+export async function 已回公海通知(们: readonly 自动收了[], org: 组织, 今天: string, 日标?: string): Promise<void> {
+  await 在一轮里((轮) => 攒已回公海(轮, 们, org, 今天, 日标));
+}
+async function 攒已回公海(轮: 一轮, 们: readonly 自动收了[], org: 组织, 今天: string, 日标?: string): Promise<void> {
+  const { 本, 代, 抄 } = 分组(们, org);
+  // 同晚重跑才会用到：这一晚全部客户（从留痕重建）按同一套规则分好组，第一次遇到已有那条时才取一次
+  let 当晚: ReturnType<typeof 分组> | null = null;
   const 名 = await 人名([...new Set(们.map((x) => x.原负责人))]);
   // 站内按人合成一条（E-672），飞书那一轮里同一人再合成（E-496）：每组一条进这一轮，涉及家数 = 组里客户数
   const 发 = async (种类: "本人" | "代收" | "抄送", m: Map<string, 回海条[]>) => {
-    for (const [u, 条们] of m) {
-      const 最小 = 条们.map((c) => c.x.id).sort()[0];
+    for (const [u, 新条们] of m) {
+      // E-838：key = 种类 + 收件人 + 夜扫那一晚，和这一遍收到哪几位无关；同一晚重跑 / 断了重跑，已有的那条就地并进新收的，不再新发一条
+      const key = `tri-pooled:${今天}:${种类}:${u}`;
+      // 这一晚这位已经有那条站内（只有重跑才走到）：从当晚留痕重建这一晚全部客户，重新分组取这位这一组；没有就只用这一遍收到的
+      const 有 = await prisma.entNotice.findUnique({ where: { userId_dedupeKey: { userId: u, dedupeKey: key } }, select: { id: true, title: true, body: true } });
+      let 条们: 回海条[] = 新条们;
+      if (有) {
+        当晚 ??= 分组(await 重建当晚自动收了(今天), org);
+        const 合 = new Map<string, 回海条>();
+        for (const c of [...(当晚[种类 === "本人" ? "本" : 种类 === "代收" ? "代" : "抄"].get(u) ?? []), ...新条们]) 合.set(c.x.id, c);
+        条们 = [...合.values()];
+      }
+      // 重建出来的那几位，原负责人名字这一遍的 名 里可能没有，补查
+      const 缺 = [...new Set(条们.map((c) => c.负责人))].filter((id) => !名.has(id));
+      if (缺.length) for (const [id, n] of await 人名(缺)) 名.set(id, n);
       const { title, body } = 回海文字(种类, 条们, (id) => 名.get(id) ?? "（已停用）", 日标);
       const 种 = 回公海种[种类 === "抄送" ? "上级" : 种类];
       const 条名 = 条们.length === 1 ? 通知里的客户名(条们[0].x) : `${通知里的客户名(条们[0].x)} 等 ${条们.length} 位客户`;
-      await 轮.记([u], 种, 条名, { kind: "回收", title, body, link: "/pool", key: `tri-pooled:${今天}:${最小}${种类 === "抄送" ? ":cc" : ""}` }, 条们.length);
+      // 就地改标题 / 正文（飞书不再推、不再合成），回未读让他看到变了；重建后标题正文都没变就不动（已读保持已读）；没有就新记（飞书照旧按轮合成）
+      if (有) {
+        const 新题 = 通知文字打码(title).slice(0, 200);
+        const 新文 = 通知文字打码(body).slice(0, 2000);
+        if (新题 !== 有.title || 新文 !== 有.body) await prisma.entNotice.update({ where: { id: 有.id }, data: { title: 新题, body: 新文, readAt: null } });
+        continue;
+      }
+      await 轮.记([u], 种, 条名, { kind: "回收", title, body, link: "/pool", key }, 条们.length);
     }
   };
   await 发("本人", 本);

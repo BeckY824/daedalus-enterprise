@@ -15,6 +15,7 @@ import type { Prisma } from "@/generated/prisma";
 import { 通知文字打码 } from "@/lib/enterprise/notice-mask";
 import { 同名们 } from "./stage-dict";
 import { 查完再写 } from "../check-then-write";
+import { 分段查 } from "../sql-chunk";
 import { getSetting, invalidateSettingsCache } from "../settings";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 读组织, 直属上级of, 虚线上级of, 是系统管理员of, type 组织 } from "@/lib/enterprise/org";
@@ -179,7 +180,7 @@ export async function 改按人提成比例(me: 谁, input: unknown): Promise<�
   return r;
 }
 
-const 项目字段 = { id: true, name: true, ownerId: true, pooledAt: true, customerId: true, ...订单金额列 } as const;
+const 项目字段 = { id: true, name: true, ownerId: true, pooledAt: true, customerId: true, result: true, ...订单金额列 } as const;
 
 /**
  * 底价和现在的成交金额是不是同一个币种（12-01）：填底价时记下当时提成卡显示的成交币种（basePriceCurrency）。
@@ -237,6 +238,7 @@ export async function 更正实际提成(me: 谁, projectId: string, 金额: unk
     const p = await tx.project.findUnique({ where: { id: String(projectId ?? "") }, select: 项目字段 });
     if (!p) return 项目不在;
     const c = await tx.entCommission.findUnique({ where: { projectId: p.id } });
+    if (p.result === 异常结局) return { ok: false as const, error: "项目是异常状态，提成不计，不能更正；改回进程后再改" };
     if (!c?.fixedAt || c.fixedTotal == null) return { ok: false as const, error: "实际提成还没固定（赢单时才固定），不用更正" };
     const 前 = c.fixedTotal;
     if (前 === 后) return { ok: true as const, 变了: false };
@@ -284,8 +286,10 @@ export async function 存提成分配(me: 谁, projectId: string, 分: 分配): 
 export async function 固定实际提成(tx: Prisma.TransactionClient, projectId: string): Promise<boolean> {
   const c = await tx.entCommission.findUnique({ where: { projectId } });
   if (!c || c.basePrice == null || c.fixedAt) return false;
-  const p = await tx.project.findUnique({ where: { id: projectId }, select: { amount: true, currency: true, contractAmount: true, contractCurrency: true, ownerId: true, commissionOfflineSettledAt: true, commissionOfflinePendingAt: true } });
+  const p = await tx.project.findUnique({ where: { id: projectId }, select: { amount: true, currency: true, contractAmount: true, contractCurrency: true, ownerId: true, commissionOfflineSettledAt: true, commissionOfflinePendingAt: true, result: true } });
   if (!p) return false;
+  // 异常状态（作废、纠纷取消、项目停滞，E-789）：不算业绩、不算提成，不固定。按结局判、不按异常类别名（类别是后台可改名的字典）；改回进程后由 节点变了的提成 补固定
+  if (p.result === 异常结局) return false;
   // 提成已线下结清（E-564，lib/project/commission-offline.ts）：不在系统计提，底价照存、不固定
   // 待判定（E-566）：结清时由销售管理选线下还是系统算，在那之前也不固定、不按默认比例算，底价照填
   if (p.commissionOfflineSettledAt || p.commissionOfflinePendingAt) return false;
@@ -301,6 +305,9 @@ export async function 固定实际提成(tx: Prisma.TransactionClient, projectId
   });
   return true;
 }
+
+/** 订单阶段结局「异常状态」：不算业绩、不算提成（E-789）。和 board.ts / channel-stats 同一个字串 */
+const 异常结局 = "异常状态";
 
 export const 补底价通知种类 = "提成";
 export const 补底价键 = (projectId: string) => `commission-base-price:${projectId}`;
@@ -321,6 +328,8 @@ export async function 提醒补底价(tx: Pick<Prisma.TransactionClient, "projec
   if (!企业版()) return 0;
   const p = await tx.project.findUnique({ where: { id: projectId }, select: { name: true, ownerId: true, awaitAssignAt: true, pooledAt: true, phase: true, deletedAt: true, result: true } });
   if (!p || p.phase !== "订单" || p.deletedAt || p.awaitAssignAt || p.pooledAt || !p.ownerId) return 0;
+  // 异常状态不计提成（E-789）：不催底价；改回进程后再发（同一项目只发一次）
+  if (p.result === 异常结局) return 0;
   const u = await tx.user.findUnique({ where: { id: p.ownerId }, select: { active: true } });
   if (!u?.active) return 0;
   const c = await tx.entCommission.findUnique({ where: { projectId }, select: { basePrice: true } });
@@ -343,41 +352,75 @@ export async function 提醒补底价(tx: Pick<Prisma.TransactionClient, "projec
 }
 
 /**
+ * 订单项目新分到人 / 换了负责人之后补发底价提醒（E-797 第 3 条）：进订单时没有负责人（待分配、在公海）或负责人已停用的，当时不发；
+ * 之后分到在职的人，在这里补发一次，用「还没填底价，请补上」那句（同存量补发）。
+ * 每个项目最多一次：去重键按项目（补底价键），不看负责人、不看读没读——换负责人、退出又进订单、再分一遍都不重发；
+ * 阶段不是订单、有底价、还在公海 / 待分配、负责人停用的由 提醒补底价 自己判掉。每个写负责人的入口在写完负责人那一刻调（同一笔事务）。
+ * 返回新记的条数；不是企业版什么都不做
+ */
+export async function 分到人补底价提醒(tx: Pick<Prisma.TransactionClient, "project" | "entCommission" | "entNotice" | "user">, projectIds: readonly string[]): Promise<number> {
+  if (!企业版() || !projectIds.length) return 0;
+  const 订单们 = (await 分段查(projectIds, (段) => tx.project.findMany({ where: { id: { in: 段 }, phase: "订单" }, select: { id: true } }))).map((x) => x.id);
+  let 新 = 0;
+  for (const id of 订单们) 新 += await 提醒补底价(tx, id, { 补发: true });
+  return 新;
+}
+
+/**
  * 节点变了（lib/project/node-write.ts 的 改项目节点 在同一笔事务里调；改节点、按必填推进、导入、合并项目、线索验证都经它）：
- * 从别的阶段进到订单 = 赢单，固定实际提成。企业版改节点不让出订单（10-27 定），「从订单退回去就清掉」只是兜底，正常走不到。不是企业版什么都不做。
+ * 从别的阶段进到订单 = 赢单，固定实际提成。订单里同阶段结局变化（E-789）：异常改回进程补固定（标异常不清已固定，读时排除）。企业版改节点不让出订单（10-27 定），「从订单退回去就清掉」只是兜底，正常走不到。不是企业版什么都不做。
  * 退出订单清掉已固定的实际提成时写一条操作记录（E-531）：谁（操作人）、从哪、改到哪、清了几条、清掉的金额合计；一条没清到不写
  */
 export async function 节点变了的提成(
   tx: Prisma.TransactionClient, projectId: string,
-  从: { phase: string; node: string }, 到: { phase: string; node: string }, 操作人: { id: string },
+  从: { phase: string; node: string; result?: string | null }, 到: { phase: string; node: string; result?: string | null }, 操作人: { id: string },
   at?: Date,
   来源?: "导入",
 ): Promise<void> {
-  if (!企业版() || 从.phase === 到.phase) return;
+  if (!企业版()) return;
+  if (从.phase === 到.phase) {
+    // 同阶段只看订单里「异常 → 非异常」（E-789）：只补固定 + 补底价提醒；已固定的是 no-op、快照原样保留。标异常不清已固定（只在读时排除），避免固定后改底价被绕过
+    if (到.phase !== "订单") return;
+    if (从.result === 异常结局 && 到.result !== 异常结局) {
+      await 固定实际提成(tx, projectId);
+      await 提醒补底价(tx, projectId);
+    }
+    return;
+  }
   if (到.phase === "订单") {
     // 经导入改进订单不固定实际提成（E-692 ③①A）；补底价提醒照发。手动进订单不变
     if (来源 !== "导入") await 固定实际提成(tx, projectId);
     await 提醒补底价(tx, projectId);
   } else if (从.phase === "订单") {
-    const 清的 = await tx.entCommission.findMany({ where: { projectId, fixedAt: { not: null } }, select: { fixedTotal: true } });
-    if (!清的.length) return;
-    await tx.entCommission.updateMany({
-      where: { projectId, fixedAt: { not: null } },
-      data: { fixedAt: null, fixedDeal: null, fixedBase: null, fixedRateBase: null, fixedRatePremium: null, fixedTotal: null },
-    });
-    const 合计金额 = 两位(清的.reduce((n, r) => n + (r.fixedTotal ?? 0), 0));
-    const u = await tx.user.findUnique({ where: { id: 操作人.id }, select: { name: true } });
-    const p = await tx.project.findUnique({ where: { id: projectId }, select: { name: true, currency: true } });
-    await tx.auditLog.create({
-      data: {
-        userId: 操作人.id, userName: u?.name || "系统", ...(at ? { at } : {}),
-        action: "clear-commission", entity: "Project", entityId: projectId,
-        // 条数、金额放句首：操作记录的内容列一行省略号，只露前半句（11-29）
-        summary: `清掉 ${清的.length} 条已固定提成，合计 ${金额格式(合计金额, p?.currency)}：项目${p?.name ? `「${p.name}」` : ""}从「${从.phase}·${从.node}」改到「${到.phase}·${到.node}」`,
-        detail: JSON.stringify({ 操作人id: 操作人.id, 从阶段: 从.phase, 从节点: 从.node, 到阶段: 到.phase, 到节点: 到.node, 项目: p?.name || "—", 清掉条数: 清的.length, 清掉金额合计: 合计金额, 币种: p?.currency || "CNY" }),
-      },
-    });
+    await 清已固定提成(tx, projectId, 从, 到, 操作人, at);
   }
+}
+
+/** 清掉已固定的实际提成并写操作记录（E-531；退出订单用）：条数、金额放句首；一条没清到不写 */
+async function 清已固定提成(
+  tx: Prisma.TransactionClient, projectId: string,
+  从: { phase: string; node: string; result?: string | null }, 到: { phase: string; node: string; result?: string | null }, 操作人: { id: string },
+  at: Date | undefined,
+): Promise<void> {
+  const 清的 = await tx.entCommission.findMany({ where: { projectId, fixedAt: { not: null } }, select: { fixedTotal: true } });
+  if (!清的.length) return;
+  await tx.entCommission.updateMany({
+    where: { projectId, fixedAt: { not: null } },
+    data: { fixedAt: null, fixedDeal: null, fixedBase: null, fixedRateBase: null, fixedRatePremium: null, fixedTotal: null },
+  });
+  const 合计金额 = 两位(清的.reduce((n, r) => n + (r.fixedTotal ?? 0), 0));
+  const u = await tx.user.findUnique({ where: { id: 操作人.id }, select: { name: true } });
+  const p = await tx.project.findUnique({ where: { id: projectId }, select: { name: true, currency: true } });
+  const 位 = (x: { phase: string; node: string }) => `${x.phase}·${x.node}`;
+  await tx.auditLog.create({
+    data: {
+      userId: 操作人.id, userName: u?.name || "系统", ...(at ? { at } : {}),
+      action: "clear-commission", entity: "Project", entityId: projectId,
+      // 条数、金额放句首：操作记录的内容列一行省略号，只露前半句（11-29）
+      summary: `清掉 ${清的.length} 条已固定提成，合计 ${金额格式(合计金额, p?.currency)}：项目${p?.name ? `「${p.name}」` : ""}从「${位(从)}」改到「${位(到)}」`,
+      detail: JSON.stringify({ 操作人id: 操作人.id, 从阶段: 从.phase, 从节点: 从.node, 到阶段: 到.phase, 到节点: 到.node, 项目: p?.name || "—", 清掉条数: 清的.length, 清掉金额合计: 合计金额, 币种: p?.currency || "CNY" }),
+    },
+  });
 }
 
 /**
@@ -386,11 +429,12 @@ export async function 节点变了的提成(
  */
 export async function 读底价提示(
   me: 谁,
-  p: { id: string; ownerId: string; pooledAt: Date | null; phase?: string },
+  p: { id: string; ownerId: string; pooledAt: Date | null; phase?: string; result?: string | null },
   org: 组织 | null,
   db: Pick<Prisma.TransactionClient, "entCommission">,
 ): Promise<{ 能填: boolean } | null> {
-  if (!企业版() || p.phase !== "订单") return null;
+  // 异常状态不计提成（E-789）：头部不标「没填底价」
+  if (!企业版() || p.phase !== "订单" || p.result === 异常结局) return null;
   const c = await db.entCommission.findUnique({ where: { projectId: p.id }, select: { basePrice: true, fixedAt: true } });
   if (c?.basePrice != null || c?.fixedAt) return null;
   return { 能填: 能填底价(me, p, org) };
@@ -420,7 +464,9 @@ export async function 读项目提成(
   const { 比例, 范围, 单设 } = 取提成比例(三套, 按人, p.ownerId, org?.成员.get(p.ownerId)?.line);
   const 线下结清 = !!p.commissionOfflineSettledAt;
   // 标了线下结清：不算预估、不显示实际，也不分到每人（不在系统计提）
-  const 不计 = 线下结清 || 待判定;
+  // 异常状态（E-789）：同线下结清，不算预估、不显示实际、不分到每人
+  const 异常不计 = p.result === 异常结局;
+  const 不计 = 线下结清 || 待判定 || 异常不计;
   const 成交 = 订单展示金额(p);
   // 底价币种和现在的成交币种不同：预估不算，提示重填
   const 币种不符 = !底价币种对得上(c, 成交.币种, p.currency);
@@ -437,6 +483,7 @@ export async function 读项目提成(
   return {
     币种: 成交.币种, 成交金额: 成交.数, 项目底价: c?.basePrice ?? null, 比例, 范围, 单设, 预估, 实际, 每人,
     线下结清: 线下结清 ? { 时刻: p.commissionOfflineSettledAt!.toISOString() } : null,
+    ...(异常不计 ? { 异常不计: true as const } : {}),
     能标线下结清: 是系统管理员(me, org) && (线下结清 || !c?.fixedAt),
     待判定: 待判定 ? { 时刻: p.commissionOfflinePendingAt!.toISOString() } : null,
     // 只有结局已经是交付结清、销售管理 / 系统管理员才摆选项；销售只看得到提示
@@ -462,7 +509,7 @@ export async function 补发补底价提醒(
   if (!(since instanceof Date) || Number.isNaN(since.getTime())) throw new Error("补发补底价提醒：since 必须是有效日期");
   const 们 = await db.project.findMany({
     where: { phase: "订单", deletedAt: null, pooledAt: null, awaitAssignAt: null, OR: [{ entCommission: null }, { entCommission: { is: { basePrice: null } } }] },
-    select: { id: true, ownerId: true, createdAt: true }, orderBy: { id: "asc" },
+    select: { id: true, ownerId: true, createdAt: true, result: true }, orderBy: { id: "asc" },
   });
   const 在职 = new Set((await db.user.findMany({ where: { id: { in: [...new Set(们.map((x) => x.ownerId))] }, active: true }, select: { id: true } })).map((u) => u.id));
   const 进订单 = new Map<string, Date>();
@@ -476,7 +523,7 @@ export async function 补发补底价提醒(
   let 符合 = 0, 新记 = 0;
   const 来源 = { 节点记录: 0, 创建时间: 0 };
   for (const x of 们) {
-    if (!在职.has(x.ownerId)) continue;
+    if (!在职.has(x.ownerId) || x.result === 异常结局) continue;
     const 记 = 进订单.get(x.id);
     if ((记 ?? x.createdAt) < since) continue;
     符合++;

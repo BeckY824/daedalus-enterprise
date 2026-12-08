@@ -103,7 +103,7 @@ describe("新建客户（只建客户）：市场成员选项目分配方式", (
     expect(r).toMatchObject({ 转走: true });
     expect((r as { 提示?: string }).提示).toContain("分给 yi");
     const p = await 培育of(r.customerId);
-    expect([p.ownerId, p.creatorId, p.customer.salesOwnerId, p.assignMode, p.awaitAssignAt, p.bizLine, p.assignDir]).toEqual([乙, 市场, 乙, "自动分配", null, "内贸", null]);
+    expect([p.ownerId, p.creatorId, p.customer.salesOwnerId, p.assignMode, p.awaitAssignAt, p.bizLine, p.assignDir]).toEqual([乙, 市场, 乙, "自动分配", null, "内贸", "内贸"]);
     expect(await 记录们()).toMatchObject([{ projectId: p.id, toUserId: 乙, byUserId: 市场, way: "自动分配" }]);
   });
 
@@ -116,9 +116,45 @@ describe("新建客户（只建客户）：市场成员选项目分配方式", (
     expect(await 记录们()).toMatchObject([{ projectId: p.id, toUserId: 丙, way: "自动分配" }]);
   });
 
-  it("按部门认的市场成员选自动分配：按客户业务线分（外贸 → 丙）", async () => {
-    当(部门市场);
-    const r = await 建档只建客户(只建(部门市场, { 分配方式: 1 }, { 企业资料: { bizLine: "外贸" } }));
+  it("F-063 渠道运营 + 业务线外贸 + 无地址无电话、没交分配方向：方向 = 业务线外贸，分给丙，assignDir 存外贸", async () => {
+    当(渠运);
+    // 没有电话的外贸客户：联系人留一个邮箱才建得成（电话必填的老规矩）
+    const 入 = 只建(渠运, { 分配方式: 1 }, { phone: "", 企业资料: { bizLine: "外贸" } }) as unknown as { 联系人: Record<string, unknown> };
+    入.联系人 = { ...入.联系人, 号码们: [{ kind: "email", value: "buyer063@example.com" }] };
+    const r = await 建档只建客户(入 as never);
+    expect(r.ok, r.ok ? "" : (r as { error: string }).error).toBe(true);
+    if (!r.ok) return;
+    const p = await 培育of(r.customerId);
+    expect([p.ownerId, p.customer.salesOwnerId, p.bizLine, p.assignDir]).toEqual([丙, 丙, "外贸", "外贸"]);
+    expect(await 记录们()).toMatchObject([{ projectId: p.id, toUserId: 丙, way: "自动分配" }]);
+  });
+
+  it("F-063 业务线外贸 + 大陆手机号：业务线第一权重，仍分外贸（丙）", async () => {
+    const r = await 建档只建客户(只建(市场, { 分配方式: 1 }, { 企业资料: { bizLine: "外贸" } }));
+    expect(r.ok, r.ok ? "" : (r as { error: string }).error).toBe(true);
+    if (!r.ok) return;
+    const p = await 培育of(r.customerId);
+    expect([p.ownerId, p.bizLine, p.assignDir]).toEqual([丙, "外贸", "外贸"]);
+  });
+
+  it("F-063 交了手选方向（老草稿）：手选方向优先于业务线", async () => {
+    const r = await 建档只建客户(只建(市场, { 分配方式: 1, 分配方向: "外贸" }, { 企业资料: { bizLine: "内贸" } }));
+    expect(r.ok, r.ok ? "" : (r as { error: string }).error).toBe(true);
+    if (!r.ok) return;
+    const p = await 培育of(r.customerId);
+    expect([p.ownerId, p.assignDir]).toEqual([丙, "外贸"]);
+  });
+
+  it("F-063 业务线是「暂不分配」：不当方向，建好后仍按 区域 → 电话 → 本人事业部 现算（大陆手机 → 内贸乙）", async () => {
+    const r = await 建档只建客户(只建(市场, { 分配方式: 1 }, { 企业资料: { bizLine: "暂不分配" } }));
+    expect(r.ok, r.ok ? "" : (r as { error: string }).error).toBe(true);
+    if (!r.ok) return;
+    expect((await 培育of(r.customerId)).ownerId).toBe(乙);
+  });
+
+  it("渠运（业务角色认的市场成员）选自动分配：按客户业务线分（外贸 → 丙）；E-858 起逐人设的不再算", async () => {
+    当(渠运);
+    const r = await 建档只建客户(只建(渠运, { 分配方式: 1 }, { 企业资料: { bizLine: "外贸" } }));
     expect(r.ok, r.ok ? "" : (r as { error: string }).error).toBe(true);
     if (!r.ok) return;
     const p = await 培育of(r.customerId);
@@ -139,7 +175,7 @@ describe("新建客户（只建客户）：市场成员选项目分配方式", (
 
   it("渠道运营（新建客户平常只能记在自己名下）选指定分配：照样给选的销售", async () => {
     当(渠运);
-    const r = await 建档只建客户(只建(丙, { 分配方式: 0 }));
+    const r = await 建档只建客户(只建(丙, { 分配方式: 0 }, { 企业资料: { bizLine: "外贸" } }));
     expect(r.ok, r.ok ? "" : (r as { error: string }).error).toBe(true);
     if (!r.ok) return;
     const p = await 培育of(r.customerId);
@@ -229,8 +265,8 @@ describe("服务端拒：什么都不建", () => {
 });
 
 describe("默认值：建档向导、首页 AI 新线索卡（新建分配方式数据），新建客户的项目分配方式", () => {
-  it("市场管理 / 渠运 / 按部门认的市场成员：默认自动分配，是市场", async () => {
-    for (const id of [市场, 渠运, 部门市场]) {
+  it("市场管理 / 渠运：默认自动分配，是市场（逐人设的 project_ops 不再算，E-858）", async () => {
+    for (const id of [市场, 渠运]) {
       const 数 = await 新建分配方式数据({ ...mocks.user, id });
       expect([数.默认分配方式, 数.是市场, 数.是销售]).toEqual([1, true, false]);
       expect(新客户默认分配方式(新客户分配方式们(数.分配方式们).map((x) => x.i))).toBe(1);

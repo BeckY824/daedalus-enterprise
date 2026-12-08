@@ -1,3 +1,5 @@
+import { 分片 } from "@/lib/sql-chunk";
+import { 看全部 } from "@/lib/team-scope";
 /**
  * 号码出口的打码：企业版字段权限里电话设成「看不到」（藏）的角色，号码打码；其余原样返回。
  *
@@ -10,9 +12,96 @@
  * （原在 lib/shared-ws/current.ts，连同网页共享试用区那一半打码；企业版没有共享区，那一半随之去掉。）
  */
 import { 字段权限of } from "./field-perm";
+import { 企业版 } from "./switch";
 import { maskPhone } from "@/lib/utils";
+import { prisma } from "@/lib/prisma";
+import { 公海打码号, 公海打码文字, 号码类种类, 号码型名打码 } from "@/lib/pool-phone-mask";
+import { 逐个号码, 逐个微信号 } from "./notice-mask";
+
+async function 兼教练放行号码(userId?: string): Promise<{ has(p: string): boolean } | null> {
+  if (!企业版()) return null;
+  let id = userId;
+  if (id === undefined) {
+    try { id = (await (await import("@/lib/auth")).getCurrentUser())?.id; } catch (e) { if (e && typeof e === "object" && "digest" in e) throw e; return null; }
+  }
+  return (await import("./coach-union-phone")).兼教练可见号码(id);
+}
 
 export async function 号码脱敏器(userId?: string): Promise<<T extends string | null>(p: T) => T> {
   const 藏 = (await 字段权限of(userId))("电话") === "藏";
+  // 兼教练（E-821）：别的角色给得到的客户的号码按别的角色的字段权限走，其余照教练打码
+  const 放行 = await 兼教练放行号码(userId);
+  if (放行) return <T extends string | null>(p: T): T => (p && (藏 || !放行.has(p)) ? (maskPhone(p) as T) : p);
   return <T extends string | null>(p: T): T => (藏 && p ? (maskPhone(p) as T) : p);
+}
+
+// ———— 公海客户的号码（E-628 三）————
+export type 号码出口 = <T extends string | null>(p: T) => T;
+
+/**
+ * 公海里的客户号码在服务端打码：前 3 后 4 / 座机只留区号（规则见 lib/pool-phone-mask.ts），领回或分到自己名下（不在公海了）才看全。
+ * 「看不到」的角色照旧先走 号码脱敏器（藏优先，比公海码更严也不变）：藏过的值和原值不一样，原样用藏的结果；没藏才按公海码。
+ * 在公海为 false 时原样返回传进来的出口。管理角色没有例外：总管理、系统管理员在公海里一样打码，领回才看全。
+ * 所有出口（详情、联系人卡片、列表、搜索、选客户、导出、AI、复制、拨号）都过这一个函数，不各写一份。
+ */
+export function 公海脱敏(号: (p: string | null) => string | null, 在公海: boolean, 种类?: string): 号码出口 {
+  if (!在公海) return 号 as 号码出口;
+  return <T extends string | null>(p: T): T => {
+    if (!p) return p;
+    const 藏后 = 号(p);
+    if (藏后 !== p) return 藏后 as T;
+    return 公海打码号(p, 种类) as T;
+  };
+}
+
+/** 微信、邮箱、旺旺这类非电话的联系方式：公海里只留前 2 位，其余原样 */
+export function 公海脱敏文字(在公海: boolean): <T extends string | null | undefined>(p: T) => T {
+  return <T extends string | null | undefined>(p: T): T => (在公海 && p ? (公海打码文字(p) as T) : p);
+}
+
+/** 联系方式子表一行（kind + value）出口：号码类走 号（含藏，公海里再打公海码），非号码类公海里打前 2 位 */
+export function 联系方式脱敏(号: (p: string | null) => string | null, 在公海: boolean): (kind: string, value: string) => string {
+  return (kind, value) => (号码类种类.has(kind) ? 公海脱敏(号, 在公海, kind)(value) : 在公海 ? 公海打码文字(value) : value);
+}
+
+/**
+ * 公海里的客户名：整串是号码才打码（号码型名打码），正常名字原样。不在公海原样返回。
+ * 和号码用同一个「在不在公海」判断，不另起口径。管理角色没有例外。
+ */
+export { 公海名打码 } from "@/lib/pool-phone-mask";
+
+/**
+ * 这些客户里哪几位在公海里（有 CustomerPool 那一行）；按批点名，不拉全表。
+ * 在不在公海只看库里有没有这一行，不看打开的人看不看得到这位客户：原负责人回避会把公海行藏起来，
+ * 异议页仍拿得到当时的名字，打码必须认得出这一行。调用方已经有这些 id，这里不另拉别人的客户。
+ */
+export async function 在公海的客户们(ids: readonly string[]): Promise<Set<string>> {
+  const 出 = new Set<string>();
+  const 去重 = [...new Set(ids.filter(Boolean))];
+  for (const 段 of 分片(去重, 500)) {
+    const 行 = await 看全部(() => prisma.customerPool.findMany({ where: { customerId: { in: 段 } }, select: { customerId: true } }));
+    for (const r of 行) 出.add(r.customerId);
+  }
+  return 出;
+}
+
+/**
+ * 公海客户的自由文本（备注、沟通内容、历史变更理由、导出备注列、AI 读到的备注）里写的号码也打公海码（E-628 三 审查必改 1）。
+ * 认号码复用 notice-mask 的 逐个号码（通知文字打码那一套），打码样子用 公海打码号；不在公海原样返回。客户名、项目名不过这里（整串是号码的走 公海名打码）。
+ */
+export function 公海文字打码<T extends string | null | undefined>(s: T, 在公海: boolean): T {
+  if (!在公海 || !s) return s;
+  let 出: string = s;
+  let 换了 = false;
+  // 先逐个微信号、再逐个号码（E-815）：「wxid_13812345678」整个账号先按账号打，不会被号码规则先咬掉中间一段变成 wx********5678。
+  // 账号含字母 / 下划线（wxid_…、zhang_san）按公海打码文字；纯数字 5 位以上（微信 1234567、QQ 12345678）按号码形状打（手机 138****5678、其余只留后 2 位），不漏出。
+  // 日期、年份区间（2024-2025）含横线、不含字母，不是账号，也不碰。
+  const 带账号 = 逐个微信号(出, (账号) => (/[A-Za-z_]/.test(账号) ? 公海打码文字(账号) : /^\d{5,}$/.test(账号) ? 公海打码号(账号) : 账号));
+  if (带账号 !== 出) { 出 = 带账号; 换了 = true; }
+  if (/\d|[０-９]/.test(出)) {
+    // 全角括号区号：交给 公海打码号 前括号换成半角，（０２１）５５５５１２３４ 和 (021)55551234 一个样子（不然认不出座机，整段只留后 2 位）
+    出 = 逐个号码(出, (m) => { const 码 = 公海打码号(m.replace(/（/g, "(").replace(/）/g, ")")); if (码 !== m) 换了 = true; return 码; });
+  }
+  // 一个号码、账号都没换（文字里没有像的）原样返回，不做全角转半角之类的顺手改动
+  return (换了 ? 出 : s) as T;
 }

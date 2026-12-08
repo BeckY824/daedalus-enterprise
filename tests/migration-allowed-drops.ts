@@ -51,6 +51,13 @@ export const 许可搜索索引的表 = ["CustomerSearch", "CustomerExtraSearch"
 export const 许可搜索索引的源表 = ["Customer", "CustomerExtra"];
 
 /**
+ * 迁移目录里第五个例外（2026-12-05，12-05 起新规矩「代码里不写死日期」）：把原先写死在代码里的起点 / 起日以 Setting 现值的形式在部署时补进去。
+ * 只许 `INSERT OR IGNORE INTO "Setting"`（只补不覆盖）这一种写法，键只许下面名单里的；不碰别的表、不许 UPDATE / DELETE / DROP。
+ */
+export const 许可写设置的文件们 = ["20261205120000-ent-handover-holiday-since.sql", "20261205130000-ent-pending-claim-since.sql", "20261205140000-ent-src-date-bombs-3.sql"];
+export const 许可写设置的键 = ["enterprise.handover_holiday_since", "enterprise.pending_claim_since", "enterprise.pending_claim_stuck_since", "entAttachCancelAt", "enterprise.import_stuck_since", "enterprise.import_tag_since"];
+export const 许可写设置的语句 = new RegExp(`^INSERT OR IGNORE INTO "Setting" \\("key", "value", "updatedAt"\\) VALUES \\('(?:${许可写设置的键.join("|").replace(/\./g, "\\.")})', '[^']*', CAST\\(strftime\\('%s', 'now'\\) AS INTEGER\\) \\* 1000\\)$`);
+/**
  * 迁移目录里第四个例外（2026-12-03，migrations/20261203200000-phone-key-dot.sql）：号键替换表加了「.」，式子变了，
  * 老名字的五个号键表达式索引、141 的六个老触发器要删掉（新的由 021 / 137 / 142 / 156 / 141 用带 2 的新名字建）。
  * 只许 `DROP INDEX|TRIGGER IF EXISTS "<名单里的名字>"` 这一种写法，不碰任何表和数据。名单只许删、不许往里加。

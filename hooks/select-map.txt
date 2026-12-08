@@ -1,0 +1,31 @@
+# 推送前选测的「路径 → 要额外加跑的用例」映射（12-05，二阶段 0a.2）。由 hooks/select-map.mjs 读，hooks/pre-push 功能分支档调用。
+#
+# 格式：每行  <路径正则>  <TAB>  <用例 glob，空格分隔>   （# 开头为注释；glob 只认 * 和 **，相对仓库根）
+#  - 在原有「vitest related + 按路径引用 + 静态守门」之外「加跑」，只加不减：命中不到任何一行的路径照旧走原来的分档，不会因为没命中而少跑。
+#  - 映射里的用例单独成一步跑，不计入「相关用例超过 150 个交 CI」的估数，所以权限类改动哪怕 related 很多，权限与可见类也在本机跑。
+#  - 全套触发（vitest 配置、tests/setup-db.ts、build-template、tsconfig、eslint 配置、hooks/pre-push 本身）、推 main / tag、推 int/* 集成分支在 pre-push 里先判，不看这张表。
+#  - 全套触发项的真相在 hooks/pre-push；这里只是加跑项，改这里只会多跑。
+
+# 权限与可见类全档：权限、范围、可见、角色、归属（owner）、公海、权限矩阵
+^src/lib/enterprise/(permissions|visibility|customer-scope|log-scope|settings-scope|scope-epoch|edit-perm|edit-perm-table|field-perm|field-perm-table|follow-perm|import-perm|await-assign-scope|departed-owner|restore-inactive-owner|plan-owner-view)\.ts$	@perm
+^src/lib/(scope-sql|team-scope|owners|owner-log|owner-log-db|contract-owner|no-owner-db|auth|ops-auth)\.ts$	@perm
+^src/lib/(tenant|project|sync)/	@perm
+^src/lib/enterprise/pool-	@perm
+^src/lib/enterprise/unified-pool	@perm
+^src/lib/pool	@perm
+^src/lib/(agent|mcp)/	@perm
+^src/app/\(app\)/(@pane/)?pool/	@perm
+^src/app/api/(sync|auth)/	@perm
+^src/app/login/	@perm
+^prisma/	@perm
+^src/lib/.*(perm|scope|visib|role|owner|access)[^/]*\.tsx?$	@perm
+^src/app/.*/(permissions|roles|members|team)/	@perm
+
+# 计费类
+^src/lib/(ai-quota|ai-credit-cache|ai-usage|ai-meter|credits-copy|plans-groups|plans-light|plans-page|features)\.ts$	tests/billing.test.ts tests/credits-*.test.ts tests/plans-*.test.ts tests/*quota*.test.ts
+
+# @perm 的用例集合
+@perm	tests/permissions/*.test.ts tests/permissions-*.test.ts tests/ent-*perm*.test.ts tests/ent-*scope*.test.ts tests/ent-*visib*.test.ts tests/ent-*visible*.test.ts tests/ent-*role*.test.ts tests/ent-multi-role*.test.ts tests/*-scope.test.ts tests/*-scope.ui.test.ts tests/owner*.test.ts tests/ent-*owner*.test.ts tests/ent-pool-*.test.ts tests/agent-visibility-answer.test.ts
+
+# 钩子清单、辅助脚本（hooks/pre-push 本身不在此，它退回全套）
+^hooks/	tests/release-guards.test.ts

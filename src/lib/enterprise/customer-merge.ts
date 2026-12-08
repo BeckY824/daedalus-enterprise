@@ -14,6 +14,8 @@
  * （项目公海里的不算同事的，同 P-删-05 的口径）；系统管理员可代并。合并不成组：项目负责人、组员都不动（E-280 一.2）。
  * 第二批（合并申请、并进另一个项目）用同一张合并单：kind / parentId / approvals / status 留了口子，这里不写。
  */
+import { 客户有未裁定异议 } from "./objection-guard";
+import { 号码型名打码 } from "@/lib/pool-phone-mask";
 import type { PrismaClient, Prisma } from "@/generated/prisma";
 import { 看全部, 照限定 } from "@/lib/team-scope";
 import { prisma } from "@/lib/prisma";
@@ -35,9 +37,10 @@ import { 同事项目几个话 } from "@/lib/carry-over";
 import { 忘掉企业版范围, 以谁的身份 } from "./visibility";
 import { 合成一对, 拆开一对, 类叫 } from "./contact-merge";
 import { 挂靠联系人不能合成 } from "./merge-hints";
-import { 号码脱敏器 } from "./phone-mask";
+import { 号码脱敏器, 联系方式脱敏, 在公海的客户们 } from "./phone-mask";
 import { 撞上别的写入 } from "@/lib/check-then-write";
 import { 序号撞了 } from "./repeat-inquiry";
+import { 清历史隐藏标记 } from "@/lib/enterprise/history-hide";
 
 type 库 = PrismaClient;
 type Tx = Prisma.TransactionClient;
@@ -130,6 +133,9 @@ async function 拦的原因(db: Tx | 库, A: 客户行 | null, B: 客户行 | nu
   if (!org || 只读角色(me, org) || 只看的人(org, me.id)) return ["你只能看，不能合并客户"];
   const 管 = 是系统管理员(me, org);
   const 因: string[] = [];
+  // 12-22 异议：这两位客户（或名下项目）有没裁定的转让异议，裁定前不能合并（判定页 #20）
+  const 异议拦 = await 客户有未裁定异议(db, [A.id, B.id], "合并");
+  if (异议拦) 因.push(异议拦);
   const 在公海 = (c: 客户行) => !!c.pool;
   if (在公海(A) !== 在公海(B)) 因.push(`「${名(在公海(A) ? A : B)}」在公海里，先领出来再并`);
   else if (在公海(A) && !管) 因.push("两家都在公海里，只有系统管理员能合并");
@@ -231,15 +237,18 @@ export type 合并预览结果 = {
 };
 export type 预览联系人 = { id: string; name: string; position: string | null; 关键: boolean; 号: string[] };
 
-async function 预览联系人们(db: 库, customerId: string, me: 合并人): Promise<预览联系人[]> {
-  const [们, 号] = await Promise.all([
+export async function 预览联系人们(db: 库, customerId: string, me: 合并人): Promise<预览联系人[]> {
+  const [们, 号, 公海们] = await Promise.all([
     看全部(() => db.contact.findMany({
       where: { customerId, deletedAt: null }, orderBy: [{ isPrimary: "desc" }, { createdAt: "asc" }, { id: "asc" }],
       select: { id: true, name: true, position: true, isPrimary: true, contactMethods: { select: { kind: true, value: true }, orderBy: { createdAt: "asc" } } },
     })),
     号码脱敏器(me.id),
+    在公海的客户们([customerId]),
   ]);
-  return 们.map((c) => ({ id: c.id, name: c.name, position: c.position, 关键: c.isPrimary, 号: c.contactMethods.map((m) => (m.kind === "phone" ? 号(m.value) : m.value)) }));
+  // 在公海的那家：号码按公海码、微信邮箱前 2 位（联系方式脱敏，审查必改 2），领回才看全
+  const 出 = 联系方式脱敏(号, 公海们.has(customerId));
+  return 们.map((c) => ({ id: c.id, name: c.name, position: c.position, 关键: c.isPrimary, 号: c.contactMethods.map((m) => 出(m.kind, m.value)) }));
 }
 
 async function 人名们(db: Pick<Tx, "user">, ids: (string | null | undefined)[]): Promise<Map<string, string>> {
@@ -289,10 +298,14 @@ export async function 合并预览(db: 库, 留下id: string, 并掉id: string, 
   const 人 = await 人名们(db, [A.salesOwnerId, B.salesOwnerId, A.creator?.userId, B.creator?.userId]);
   const 日 = (d: Date) => d.toISOString().slice(0, 10);
   const 行 = (格: string, a: string, b: string, 标红 = false): 并排格 => ({ 格, 留下: a, 并掉: b, 不同: a !== b, ...(标红 && a !== b ? { 标红: true } : {}) });
+  const 侧名 = (c: 客户行, 格: "name" | "shortName") => {
+    const v = c[格] ?? "";
+    return c.pool ? 号码型名打码(v) : v;
+  };
   const 并排 = [
-    // 并进来那家发起人看不到（按号放行）：名称给代称、简称不给，同搜索行和确认框
-    行("客户名称", A.name ?? "", 藏B ? "同事负责的客户（号码撞上）" : B.name ?? ""),
-    行("客户简称", A.shortName ?? "", 藏B ? "" : B.shortName ?? ""),
+    // 并进来那家发起人看不到（按号放行）：名称给代称、简称不给，同搜索行和确认框。在公海的那一侧，整串是号码的名字打码
+    行("客户名称", 侧名(A, "name"), 藏B ? "同事负责的客户（号码撞上）" : 侧名(B, "name")),
+    行("客户简称", 侧名(A, "shortName"), 藏B ? "" : 侧名(B, "shortName")),
     行("客户编号", 客户编号文字(A.customerNo) ?? "", 客户编号文字(B.customerNo) ?? ""),
     行("负责人", 人.get(A.salesOwnerId) ?? (A.pool ? "公海" : ""), 人.get(B.salesOwnerId) ?? (B.pool ? "公海" : "")),
     行("来源渠道", A.channel?.name ?? "", B.channel?.name ?? "", true),
@@ -658,6 +671,7 @@ async function 留下项目挂回来的人(tx: Tx, A: string, 回了人: string[
 export async function 重算最近跟进(tx: Tx, customerId: string) {
   const latest = await tx.followUp.findFirst({ where: { customerId, deletedAt: null, occurredAt: { lte: new Date() }, ...不是同号留痕 }, orderBy: { occurredAt: "desc" }, select: { occurredAt: true } });
   await tx.customer.updateMany({ where: { id: customerId }, data: { lastFollowAt: latest?.occurredAt ?? null } });
+  await 清历史隐藏标记(tx, customerId);
 }
 
 /**
@@ -852,6 +866,7 @@ export async function 撤回合并(db: 库, mergeId: string, me: 合并人, 现�
   let 拆开项目 = 0;
   let 两家: [string, string] | null = null;
   let B名 = "被并的客户";
+  const 项目撤回通知: import("./project-merge").撤回通知要[] = [];
   try {
     await 看已删(() =>
       看全部(() =>
@@ -889,7 +904,9 @@ export async function 撤回合并(db: 库, mergeId: string, me: 合并人, 现�
               });
               for (const 子 of 们) {
                 if ((await tx.entCustomerMerge.findUnique({ where: { id: 子.id }, select: { status: true } }))?.status !== 单已合并) continue;
-                结.push(...(await 在事务里撤回项目合并(tx, 子, me, 现在, 开)).没还原);
+                const 撤 = await 在事务里撤回项目合并(tx, 子, me, 现在, 开);
+                结.push(...撤.没还原);
+                if (撤.通知) 项目撤回通知.push(撤.通知);
                 拆开项目++;
               }
             }
@@ -947,6 +964,7 @@ export async function 撤回合并(db: 库, mergeId: string, me: 合并人, 现�
   }
   忘掉企业版范围();
   const 这两家 = 两家 as [string, string] | null;
+  if (项目撤回通知.length) { const { 发撤回通知 } = await import("./project-merge"); for (const n of 项目撤回通知) await 发撤回通知(n); }
   if (这两家) {
     await 存沟通后重算三态(这两家, 现在).catch((e) => console.warn("[撤回合并] 三态没重算上：", e instanceof Error ? e.message : e));
     await 回来后停用负责人(这两家[1], me);

@@ -34,9 +34,12 @@ import { getBusiness } from "@/lib/business";
 import type { 同事待分配条 } from "@/lib/enterprise/notice-sources";
 import { 交接通知, 同事待分配随客户通知, 离职带走待分配通知 } from "@/lib/enterprise/notice-sources";
 import { 不能当负责人 } from "@/lib/owners";
+import { 回收暂停问题 } from "@/lib/enterprise/recycle-cap";
 import { notify } from "@/lib/enterprise/notify";
+import { 客户有未裁定异议 } from "@/lib/enterprise/objection-guard";
 
 import { 客户显名, 显名列 } from "@/lib/enterprise/customer-title";
+import { 公海名打码 } from "@/lib/enterprise/phone-mask";
 import { 分片, 分段查 } from "@/lib/sql-chunk";
 export type 交接行 = {
   id: string;
@@ -158,7 +161,7 @@ export async function 待确认的交接(): Promise<{ 等我确认: 交接行[];
     const 离职能管 = (h: (typeof 行)[number]) => 管 || (h.byUserId === me.id && 还管.has(h.fromUserId));
     const 人 = new Map((await prisma.user.findMany({ where: { id: { in: [...new Set(行.flatMap((h) => [h.fromUserId, h.toUserId, h.byUserId]))] } }, select: { id: true, name: true } })).map((u) => [u.id, u.name]));
     const 前几位 = 行.flatMap((h) => 读ids(h.customerIds).slice(0, 列几位));
-    const 名 = new Map((await 分段查(前几位, (段) => prisma.customer.findMany({ where: { id: { in: 段 } }, select: 显名列 }))).map((c) => [c.id, 客户显名(c)]));
+    const 名 = new Map((await 分段查(前几位, (段) => prisma.customer.findMany({ where: { id: { in: 段 } }, select: { ...显名列, pool: { select: { customerId: true } } } }))).map((c) => [c.id, 公海名打码(客户显名(c), !!c.pool)]));
     // 转让：确认那一刻会一起转来的项目，按此刻的数据数（同 确认交接：还归原负责人、不在公海的才转）；同事在推的 12-22 起不随客户转、不再数（原 P-转-07、X-49）
     const 项目句 = await 转让项目句(行.filter((h) => h.kind === "转让"));
     // 离职单条交项目：项目名（看板上交的是挂在别人客户上的项目，接手人要知道是哪个）
@@ -241,7 +244,7 @@ export async function 确认交接(id: string): Promise<结果> {
   {
     const 不行 = (await prisma.user.findUnique({ where: { id: me.id }, select: { active: true } }))?.active === false
       ? "该成员已停用"
-      : 公海分不给话(me, await 权限组织(), me.id);
+      : (公海分不给话(me, await 权限组织(), me.id) ?? (await 回收暂停问题(me.id)));
     if (不行) return { ok: false, error: `你现在接不了这笔${h.kind === "离职" ? "离职" : ""}交接（${不行}）；交接还在等确认，请发起人改接手人或撤回` };
   }
   const b = await getBusiness();
@@ -317,6 +320,16 @@ export async function 确认交接(id: string): Promise<结果> {
   const org = await 权限组织();
   // 改客户负责人、名下的活和项目跟着走、核持有上限，一个事务做完（M-公海-18，11-11）：超了整笔回滚，交接还是待确认、什么都没转
   const 整批 = await 整批或不做(() => 看全部(() => 查完再写(async (tx) => {
+    // 12-22 审查 M5：交出人名下这几位客户（或名下随客户走的项目）上有转让异议还在「待裁定」的，不能再转；裁定后再确认，交接留在待确认。
+    // 查在事务里、了结之前（拦下就什么都不写）；只查此刻还归交出人的（已换了人的本来就不转）。离职交接（上面两条分支）照常放行：人走了总要有人接，撤回时转手工退回（口径 B3 默认）
+    const 名下 = await 分段查(ids, (段) => tx.customer.findMany({ where: { id: { in: 段 }, salesOwnerId: h.fromUserId }, select: { ...显名列, pool: { select: { customerId: true } } } }));
+    // 整批查一次（交接几十上百位时不逐位各查一次）；命中了才逐位找第一个，名字用在拦话里
+    if (名下.length && (await 客户有未裁定异议(tx, 名下.map((c) => c.id)))) {
+      for (const c of 名下) {
+        const 拦 = await 客户有未裁定异议(tx, [c.id]);
+        if (拦) return { 话: `「${公海名打码(客户显名(c), !!c.pool)}」有${拦.includes("合并异议") ? "合并" : "转让"}异议待裁定；交接留在待确认，裁定后再确认` };
+      }
+    }
     if (!(await 了结(tx, h.id, "已确认", me))) return null;
     const 起 = await 持有上限起点(tx, 规则, me.id);
     // 交接期间进了公海的不转（11-03 完成度 C3-2）：转了负责人是接手人、人却在公海里，他看不到也领不到
@@ -329,6 +342,7 @@ export async function 确认交接(id: string): Promise<结果> {
   }, { timeout: 30_000 })));
   if (!整批.ok) return { ok: false, error: 整批.超 };
   if (!整批.值) return { ok: false, error: 已处理 };
+  if ("话" in 整批.值 && 整批.值.话 !== undefined) return { ok: false, error: 整批.值.话 };
   const { 换, 带: { 数, 记下, 没转成, 留下, 同事待分配 } } = 整批.值;
   // 转客户带走了同事的项目（待分配的、在推的）：事务提交了才告诉这位同事（P-转-19）
   if (同事待分配.length) await 同事待分配随客户通知(h.byUserId, me.id, 同事待分配);
@@ -393,7 +407,7 @@ export async function 改接手人(id: string, toUserId: string): Promise<结果
   if (!离职 && toUserId === me.id) return { ok: false, error: "不能改成自己；不想移交了就撤回申请" };
   const 新 = await prisma.user.findUnique({ where: { id: toUserId }, select: { name: true, active: true } });
   if (!新?.active) return { ok: false, error: "该成员不存在或已停用，请选择一位在职成员" };
-  const 不行 = 离职 ? await 公海分不给话(me, await 权限组织(), toUserId) : await 不能当负责人(toUserId);
+  const 不行 = (离职 ? await 公海分不给话(me, await 权限组织(), toUserId) : await 不能当负责人(toUserId)) ?? (await 回收暂停问题(toUserId));
   if (不行) return { ok: false, error: 不行 };
   const r = await 看全部(() => prisma.entHandover.updateMany({ where: { id, status: 待确认, toUserId: h.toUserId, ...(离职 ? {} : { byUserId: me.id }) }, data: { toUserId } }));
   if (r.count !== 1) return { ok: false, error: 已处理 };

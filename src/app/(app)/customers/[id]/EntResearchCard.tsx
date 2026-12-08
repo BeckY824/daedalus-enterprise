@@ -187,9 +187,13 @@ export default function EntResearchCard({
   useEffect(() => {
     if (背调关了 && job && 关了刷新.current !== job.startedAt) {
       关了刷新.current = job.startedAt;
+      // 和开框问价目那条路同一句：点了「开始背调」只看到刷新、入口消失时，说明是被关掉了
+      message.warning("背调已关闭");
       router.refresh();
+      // 旧错误留在全局任务里：刷新后再开背调会又冒出来、多刷一次并显示「背调未开启」，这里清掉
+      clearJob(键);
     }
-  }, [背调关了, job, router]);
+  }, [背调关了, job, router, 键, message]);
   const 能点 = 能发起 && !跑着 && !别人在跑;
   const 用完 = 框?.还剩 === 0;
 
@@ -317,14 +321,15 @@ export default function EntResearchCard({
       <Drawer
         open={抽屉 !== null}
         onClose={() => set抽屉(null)}
-        title={`客户背调 · ${(抽屉 === "报告" ? 上次?.公司 : 本次公司) || 客户公司 || customerName}`}
+        rootClassName="ent-rs-drawer"
+        title={(() => { const t = `客户背调 · ${(抽屉 === "报告" ? 上次?.公司 : 本次公司) || 客户公司 || customerName}`; return <span className="ent-rs-dtitle" title={t}>{t}</span>; })()}
         /* antd 6 里 Drawer 的 width 废了，宽度改在 wrapper 上给；窄屏占满 */
         styles={{ wrapper: { width: 屏.md ? 680 : "100%" } }}
         destroyOnHidden
       >
         {抽屉 === "报告" && 上次 ? (
           <>
-            {另按 && <p className="ent-rs-as">按「{另按}」背调（{b.customer}资料上是「{客户公司 || "空"}」）</p>}
+            {另按 && (() => { const t = `按「${另按}」背调（${b.customer}资料上是「${客户公司 || "空"}」）`; return <p className="ent-rs-as" title={t}>{t}</p>; })()}
             <ResearchCard
               s={上次.状态}
               running={false}

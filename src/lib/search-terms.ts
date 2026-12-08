@@ -87,6 +87,11 @@ export function 号码片段(k: string): string | null {
   return 规范.length >= 3 ? 规范 : null;
 }
 
+/** 公海客户整号比对用的号键们（见上）；片段不够长或不像号码返回空数组 = 公海客户不按号码命中 */
+export function 整号键们(phone: string | null): string[] {
+  if (!phone || phone.length < 7) return [];
+  return /^1[3-9]\d{9}$/.test(phone) ? [phone, `86${phone}`, `0086${phone}`] : [phone];
+}
 /**
  * 关键词像一个网址时，拿去比官网那一格的域名（2026-10-17 PR26 手测）。
  * 从「官网 ↗」打开、再从地址栏复制回来的是 https://www.acme.com/，或带着 /contact 这样的路径；
