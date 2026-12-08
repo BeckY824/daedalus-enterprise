@@ -176,3 +176,24 @@ it("[3703 实操 11-21] 首页（dashboard/page.tsx）企业版一直挂置顶�
   expect(首页).toMatch(/放弃条 = 企业版\(\) \? <GiveUpHomeTodo 们=\{能放弃们\} \/> : undefined/);
   expect(首页).not.toMatch(/能放弃们\.length \?/);
 });
+
+it("390：只有 1 条时单行（高 ≤42）、名字省略号、两颗按钮都在视口内且点击区 ≥32", async () => {
+  const { page, errors } = await 打开([两条[0]], 390);
+  try {
+    expect(await page.getByTestId("home-giveup-sum").count()).toBe(0);
+    const 行 = page.getByTestId("home-giveup-row");
+    expect(await 行.count()).toBe(1);
+    expect((await 行.boundingBox())!.height).toBeLessThanOrEqual(42);
+    const 名 = await page.locator(".home-giveup-t").evaluate((e) => ({ 溢出: e.scrollWidth > e.clientWidth, 省略号: getComputedStyle(e).textOverflow === "ellipsis" }));
+    expect(名, JSON.stringify(名)).toEqual({ 溢出: true, 省略号: true });
+    for (const id of ["home-giveup-go", "home-giveup-open"]) {
+      const 键 = (await page.getByTestId(id).boundingBox())!;
+      expect(键.height).toBeGreaterThanOrEqual(32);
+      expect(键.x).toBeGreaterThanOrEqual(0);
+      expect(键.x + 键.width).toBeLessThanOrEqual(390);
+      expect(键.y + 键.height).toBeLessThanOrEqual(812);
+    }
+    expect(await 不溢出(page)).toBe(true);
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});

@@ -24,6 +24,8 @@ export default function GiveUpHomeTodo({ 们 }: { 们: readonly 我能放弃的�
   const [成, set成] = useState<string | null>(null);
   const [展, set展] = useState(false);
   const 剩 = (们 ?? []).filter((x) => !走了.has(x.projectId));
+  // 只剩 1 条（或没了）时展开状态复位：之后又来多条，汇总回到收起
+  if (展 && 剩.length <= 1) set展(false);
   if (!剩.length && !成) return null;
   const 正放 = 剩.find((x) => x.projectId === 开);
   const 行 = (x: 我能放弃的线索, 面板?: boolean) => (
