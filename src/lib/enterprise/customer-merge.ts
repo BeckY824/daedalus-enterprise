@@ -71,7 +71,7 @@ export function 并发失败话(e: unknown): string | null {
 /* ───────────────────────── 读两家 ───────────────────────── */
 
 const 客户列 = {
-  id: true, name: true, shortName: true, customerNo: true, salesOwnerId: true, channelId: true, channelOwnerId: true, touchpoint: true,
+  id: true, name: true, shortName: true, customerNo: true, salesOwnerId: true, channelId: true, attributionChannelId: true, channelOwnerId: true, touchpoint: true,
   bizLine: true, customerType: true, customerAttr: true, custStatus: true, poolInvalidAt: true, poolReturns: true,
   addrCountry: true, addrProvince: true, addrCity: true, addrDistrict: true, addrDetail: true, createdAt: true, deletedAt: true,
   referrerCustomerId: true, attributionCustomerId: true, remark: true, assignWay: true,
@@ -105,6 +105,7 @@ export async function 判更早(db: Pick<Tx, "project" | "contact" | "followUp">
   const [甲, 乙] = await Promise.all([最早关联时间(db, A.id), 最早关联时间(db, B.id)]);
   return 谁建档更早({ ...一, 最早关联: 甲 }, { ...二, 最早关联: 乙 });
 }
+type 渠道三列 = { channelId: string | null; attributionChannelId: string | null; channelOwnerId: string | null };
 const 取早值之: (c: 客户行) => 取早值 = (c) => ({ 创建人: c.creator?.userId ?? null, 来源渠道: c.channelId ?? null, 渠道触点: c.touchpoint || null, 客户分配: c.assignWay || null });
 
 const 名 = (c: Pick<客户行, "name" | "shortName" | "customerNo" | "id">) => 通知里的客户名(c);
@@ -387,7 +388,7 @@ type 合并明细 = {
   审批人: { id: string; 原: string | null; 新: string | null }[];
   补空: 补空;
   /** 四项取建档更早那家（E-1050）：按谁取（留下 / 并掉 / 平）、真改了的格（原 = 留下那家合并前的值，新 = 写进去的值；渠道另记渠道负责人）。老合并单没有这一项 */
-  取早?: { 按: 谁早; 改: Partial<Record<取早项, { 原: string | null; 新: string }>>; 原渠道负责人?: string | null; 来源: Record<取早项, "留下" | "并掉"> };
+  取早?: { 按: 谁早; 改: Partial<Record<取早项, { 原: string | null; 新: string | null }>>; 渠道组?: { 原: 渠道三列; 写下: 渠道三列 }; 来源: Record<取早项, "留下" | "并掉"> };
   退回次数: number;
   /** 两家都在公海（系统管理员并）：合并台账靠它把这张客户合并单列进去（P-合并-07） */
   公海?: true;
@@ -594,17 +595,21 @@ async function 挪(tx: Tx, A: 客户行, B: 客户行, me: 合并人, 现在: Da
   const A值 = 取早值之(A);
   const B值 = 取早值之(B);
   const 要改 = 取早要改的(早, A值, B值);
+  // 渠道归属三列（来源渠道、归属渠道、渠道负责人）跟着来源渠道一起换：负责人取并掉那家自己的，空了取它渠道的负责人（同合并后通知）
+  const 写下渠道: 渠道三列 | undefined = 要改.来源渠道 !== undefined
+    ? { channelId: 要改.来源渠道, attributionChannelId: B.attributionChannelId ?? null, channelOwnerId: B.channelOwnerId || B.channel?.channelOwnerId || null }
+    : undefined;
   明.取早 = {
-    按: 早, 改: Object.fromEntries((Object.keys(要改) as 取早项[]).map((k) => [k, { 原: A值[k], 新: 要改[k]! }])),
-    ...(要改.来源渠道 !== undefined ? { 原渠道负责人: A.channelOwnerId } : {}),
+    按: 早, 改: Object.fromEntries((Object.keys(要改) as 取早项[]).map((k) => [k, { 原: A值[k], 新: 要改[k]! ?? null }])),
+    ...(写下渠道 ? { 渠道组: { 原: { channelId: A.channelId ?? null, attributionChannelId: A.attributionChannelId ?? null, channelOwnerId: A.channelOwnerId ?? null }, 写下: 写下渠道 } } : {}),
     来源: Object.fromEntries((["创建人", "来源渠道", "渠道触点", "客户分配"] as 取早项[]).map((k) => [k, k in 要改 ? "并掉" : "留下"])) as Record<取早项, "留下" | "并掉">,
   };
   const 取早数据: Prisma.CustomerUncheckedUpdateInput = {
-    ...(要改.来源渠道 !== undefined ? { channelId: 要改.来源渠道, channelOwnerId: B.channelOwnerId ?? null } : {}),
+    ...(写下渠道 ?? {}),
     ...(要改.渠道触点 !== undefined ? { touchpoint: 要改.渠道触点 } : {}),
     ...(要改.客户分配 !== undefined ? { assignWay: 要改.客户分配 } : {}),
   };
-  if (要改.创建人 !== undefined) await tx.customerCreator.upsert({ where: { customerId: A.id }, create: { customerId: A.id, userId: 要改.创建人 }, update: { userId: 要改.创建人 } });
+  if (要改.创建人 !== undefined) await tx.customerCreator.upsert({ where: { customerId: A.id }, create: { customerId: A.id, userId: 要改.创建人! }, update: { userId: 要改.创建人! } });
 
   // 只补空、退回次数
   await tx.customer.update({ where: { id: A.id }, data: { ...取早数据, ...明.补空.客户, poolReturns: { increment: B.poolReturns } } });
@@ -1196,15 +1201,20 @@ async function 挪回(tx: Tx, 原文: string, A: string, B: string, A退回: num
   // 四项取了建档更早那家的值：还是合并写下的值才换回原值，之后被改过的留下现在的值（E-1050）
   if (明.取早 && Object.keys(明.取早.改).length) {
     const 改 = 明.取早.改;
-    const 现 = await tx.customer.findUnique({ where: { id: A }, select: { channelId: true, touchpoint: true, assignWay: true, creator: { select: { userId: true } } } });
+    const 现 = await tx.customer.findUnique({ where: { id: A }, select: { channelId: true, attributionChannelId: true, channelOwnerId: true, touchpoint: true, assignWay: true, creator: { select: { userId: true } } } });
     const 回: Prisma.CustomerUncheckedUpdateInput = {};
-    if (改.来源渠道) {
-      if (现?.channelId === 改.来源渠道.新) { 回.channelId = 改.来源渠道.原; 回.channelOwnerId = 明.取早.原渠道负责人 ?? null; }
-      else 留.push({ 类: "客户资料", id: "来源渠道", 原因: "合并之后被改过，保留现在的值" });
-    }
-    if (改.渠道触点) {
-      if (现?.touchpoint === 改.渠道触点.新) 回.touchpoint = 改.渠道触点.原;
-      else 留.push({ 类: "客户资料", id: "渠道触点", 原因: "合并之后被改过，保留现在的值" });
+    if (改.来源渠道 || 改.渠道触点) {
+      // 渠道这几列成对：都还是合并写下的值才整组还原；有一列被改过就整组保留现在的值
+      const 组 = 明.取早.渠道组;
+      const 没动 = (!改.来源渠道 || (!!组 && 现?.channelId === 组.写下.channelId && 现?.attributionChannelId === 组.写下.attributionChannelId && 现?.channelOwnerId === 组.写下.channelOwnerId))
+        && (!改.渠道触点 || 现?.touchpoint === 改.渠道触点.新);
+      if (没动) {
+        if (改.来源渠道 && 组) Object.assign(回, 组.原);
+        if (改.渠道触点) 回.touchpoint = 改.渠道触点.原;
+      } else {
+        if (改.来源渠道) 留.push({ 类: "客户资料", id: "来源渠道", 原因: "合并之后被改过，保留现在的值" });
+        if (改.渠道触点) 留.push({ 类: "客户资料", id: "渠道触点", 原因: "合并之后被改过，保留现在的值" });
+      }
     }
     if (改.客户分配) {
       if (现?.assignWay === 改.客户分配.新) 回.assignWay = 改.客户分配.原;
