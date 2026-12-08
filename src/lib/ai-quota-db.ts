@@ -13,7 +13,8 @@ import { 授权模式判定, 新功能开着 } from "@/lib/capability";
 
 export function 落库频控生效(): boolean {
   try {
-    return 授权模式判定() !== "现状" && 新功能开着("ai-rate-limit");
+    // 先判开关（内部先判企业版），非企业版 / 托管版不读授权文件
+    return 新功能开着("ai-rate-limit") && 授权模式判定() !== "现状";
   } catch {
     return false;
   }
@@ -32,6 +33,7 @@ export async function consumeAiQuotaPersist(key: string, now = Date.now()): Prom
     const wait = 最早 ? Math.ceil((Number(最早.at) + AI_WINDOW_MS - now) / 1000) : 1;
     return Math.max(wait, 1);
   } catch {
+    // 退回内存窗口：多进程高争用时这一刻可能多放几次，设计上接受。
     return consumeAiQuota(key, now);
   }
 }
