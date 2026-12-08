@@ -58,7 +58,27 @@ describe("生效条件：没授权文件 / 开关没开 = 与内存窗口完全�
     expect(落库频控生效()).toBe(true);
     expect(await consumeAiQuotaPersist("u1", T0)).toBeNull();
     expect(await prisma.entAiHit.count()).toBe(1);
+  });  it("库出错：退回内存窗口，仍正确限流", async () => {
+    const 原 = prisma.entAiHit.deleteMany;
+    (prisma.entAiHit as { deleteMany: unknown }).deleteMany = () => { throw new Error("db down"); };
+    try {
+      for (let i = 0; i < AI_LIMIT; i++) expect(await consumeAiQuotaPersist("u1", T0 + i)).toBeNull();
+      const 等 = await consumeAiQuotaPersist("u1", T0 + AI_LIMIT);
+      expect(等).not.toBeNull();
+      expect(等!).toBeGreaterThanOrEqual(1);
+    } finally {
+      (prisma.entAiHit as { deleteMany: unknown }).deleteMany = 原;
+    }
+    expect(await prisma.entAiHit.count()).toBe(0);
   });
+  it("CRM_ENTERPRISE 未设：走内存、不碰 EntAiHit 表", async () => {
+    delete process.env.CRM_ENTERPRISE;
+    expect(落库频控生效()).toBe(false);
+    for (let i = 0; i < AI_LIMIT; i++) expect(await consumeAiQuotaPersist("u1", T0 + i)).toBeNull();
+    expect(await consumeAiQuotaPersist("u1", T0 + AI_LIMIT)).not.toBeNull();
+    expect(await prisma.entAiHit.count()).toBe(0);
+  });
+
 });
 
 describe("落库频控语义同内存版", () => {
