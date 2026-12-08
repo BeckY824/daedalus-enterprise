@@ -239,9 +239,8 @@ describe("客户来源下拉：未填 + 渠道触点一组（F-049）", () => {
         await 长那条.hover();
         return (await page.locator(".trunc-tip.is-on").textContent({ timeout: 1000 }).catch(() => "")) ?? "";
       }).toBe(长渠道);
-      // 搜「公司资源」触点和停用的同名渠道都出来
-      await page.keyboard.type("公司资源");
-      await 轮询(() => 下拉.locator(".fp-opt").allInnerTexts()).toEqual(["公司资源（触点）", "公司资源（已停用）"]);
+      // ≤12 项一次放下、不出搜索框（A1b/A1d）：选项里触点和停用的同名渠道都在
+      expect(await 下拉.locator(".fp-opt").allInnerTexts()).toEqual(expect.arrayContaining(["公司资源（触点）", "公司资源（已停用）"]));
       await 下拉.locator(".fp-opt", { hasText: "公司资源（触点）" }).click();
       await 轮询(() => page.evaluate(() => (window as unknown as { __push?: string }).__push ?? "")).toContain(`channelId=${encodeURIComponent(`${触点前缀}公司资源`)}`);
       expect(errors).toEqual([]);
