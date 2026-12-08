@@ -80,7 +80,7 @@ describe("页面", () => {
     expect(view).toContain('.filter((x) => !只个人 || 只个人可见段.includes(x.key) || (销管看日志 && (x.key === "audit" || x.key === "blocks")))');
     // 只个人可见的段清单在设置项注册表里（单 1），这里认那一份
     const reg = await readFile("src/lib/enterprise/settings-registry.ts", "utf8");
-    expect(reg).toContain('只个人可见段: readonly string[] = ["profile", "password", "keymap", "appearance", "perm", "quota", "assign", "rules", "trash"]');
+    expect(reg).toContain('只个人可见段: readonly string[] = ["profile", "password", "keymap", "appearance", "perm", "quota", "assign", "rules", "trash", "license"]');
     // 一页连续下拉：没带 ?tab= 或指到目录里没有的栏（如 members），落回第一个可见组（个人资料所在组）
     expect(view).toContain("落点(写明的栏, 段们, 身份 === \"系统管理员\")?.组 ?? 有的组[0]?.key");
     // 回收次数「确认恢复」通知链到 ?tab=quota：市场管理那一边没有线索配额栏时落到「线索分配」（assign），逻辑在 落点()

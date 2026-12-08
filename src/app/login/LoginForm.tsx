@@ -32,6 +32,7 @@ export default function LoginForm({
   用邮箱,
   可注册 = false,
   注册地址,
+  页脚,
   产品名,
   飞书登录 = false,
   初始错误,
@@ -44,6 +45,8 @@ export default function LoginForm({
   /** 托管版收不收新注册。收就摆一条注册入口（开的是桌面端用的云端账号） */
   可注册?: boolean;
   注册地址?: string;
+  /** 商业版页脚一行字（授权有效期原样显示）；不传不画 */
+  页脚?: string;
   /** 左栏的产品名。企业版部署可换（CRM_PRODUCT_NAME，lib/enterprise/brand.ts），不传是默认名 */
   产品名?: string;
   /** 企业版配了飞书应用：摆「用飞书登录」，点了走 /api/auth/feishu */
@@ -272,6 +275,7 @@ export default function LoginForm({
             )}
           </AnimatePresence>
         </form>
+        {页脚 && <p className="auth-foot">{页脚}</p>}
       </main>
     </div>
   );

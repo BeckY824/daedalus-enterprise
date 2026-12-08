@@ -423,7 +423,7 @@ const 派生: Record<string, Record<string, string>> = {
   EntCreditGrant: {
     accountId: "入账到哪个池，入账时定",
     points: "入账点数（正整数），入账时定",
-    source: "月额 / 充值码 / 调整，入账时定",
+    source: "月额 / 充值码 / 调整 / 透支清零，入账时定",
     note: "入账备注，入账时写",
     operatorId: "谁入的账，入账时打上",
   },

@@ -26,6 +26,10 @@ model User {
   feishuOpenId String? @unique
   /// 自部署改密时刻（11-03）：比它早签发的会话一律作废，见 src/lib/auth.ts getSessionUser
   passwordChangedAt DateTime?
+  /// 场景引导（7.1，迁移 20261208000000）：true = 引导已看过 / 不弹。迁移时已有账号全为 true；新建成员的代码路径显式写 false，导入的成员写 true。不做时间比较
+  guideSeen Boolean @default(true)
+  /// 已跳过的引导节点 id（逗号串）
+  guideDone String @default("")
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
@@ -2685,12 +2689,12 @@ model EntCreditAccount {
   updatedAt DateTime @updatedAt
 }
 
-/// 入账：月额下发 / 充值码 / 人工调整。points 恒为正；扣减调整不走这里
+/// 入账：月额下发 / 充值码 / 人工调整 / 透支清零（E-771：只记账切回正常扣点前把负余额补到 0，id = 透支清零-请求号）。points 恒为正；扣减调整不走这里
 model EntCreditGrant {
   id         String   @id @default(cuid())
   accountId  String   @default("pool")
   points     Int
-  /// 月额 / 充值码 / 调整
+  /// 月额 / 充值码 / 调整 / 透支清零
   source     String
   note       String?
   operatorId String?

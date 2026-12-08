@@ -31,7 +31,7 @@ export type 设置项 = {
   别名提示?: Record<string, string>;
 };
 
-export const 只个人可见段: readonly string[] = ["profile", "password", "keymap", "appearance", "perm", "quota", "assign", "rules", "trash"];
+export const 只个人可见段: readonly string[] = ["profile", "password", "keymap", "appearance", "perm", "quota", "assign", "rules", "trash", "license"];
 
 const 原表: readonly 设置项[] = [
   {"id":"profile.name","段":"profile","名":"名字","别名":["姓名","昵称"],"说明":"改自己的显示名","类型":"字段","锚":"profile.name"},
@@ -121,6 +121,10 @@ const 原表: readonly 设置项[] = [
   {"id":"member.form.role","段":"members","名":"系统管理员","别名":["管理员","账号角色","设系统管理员"],"说明":"成员弹窗里的账号角色","类型":"下拉","位置":"在「成员」弹窗里","入口":"member.add","锚":"member.add","写":true},
   {"id":"member.form.password","段":"members","名":"重置密码","别名":["密码","初始密码"],"说明":"成员弹窗里设密码","类型":"字段","位置":"在「成员」弹窗里","入口":"member.add","锚":"member.add","写":true},
   {"id":"member.form.active","段":"members","名":"账号状态","别名":["停用","启用","离职"],"说明":"成员弹窗里的在职停用","类型":"开关","位置":"在「成员」弹窗里","入口":"member.add","锚":"member.add","写":true},
+  {"id":"member.form.credit_cap","段":"members","名":"月上限点数","别名":["点数上限","AI 点数","每月点数"],"说明":"成员弹窗里的每月点数上限，空 = 不限；点数计量开着才出现","类型":"字段","位置":"在「成员」弹窗里","入口":"member.add","锚":"member.add","写":true,"企业版专属":true},
+  {"id":"scene.search","段":"scene","名":"搜开关","别名":["开关全览","搜索开关"],"说明":"在全部开关里按名字搜","类型":"字段","锚":"scene.search","企业版专属":true},
+  {"id":"scene.confirm_name","段":"scene","名":"输入包名确认","别名":["场景包确认"],"说明":"套用场景包前输入包名确认","类型":"字段","位置":"在「场景包」弹窗里","入口":"scene.search","锚":"scene.search","写":true,"企业版专属":true},
+  {"id":"project.stage.nurture_move","段":"project","名":"确认挪动","别名":["挪动清单","隐藏潜客培育"],"说明":"隐藏潜客培育开着时，确认一次性挪动清单里的项目","类型":"按钮","锚":"project.stage.nurture_move","写":true,"企业版专属":true},
   {"id":"member.unbind_feishu","段":"members","名":"解绑飞书","别名":["飞书","解绑"],"说明":"解除成员飞书绑定","类型":"按钮","位置":"在「成员」弹窗里","入口":"member.add","锚":"member.add","企业版专属":true,"写":true},
   {"id":"project.roles","段":"project","名":"项目组员角色","别名":["组员角色","角色字典"],"说明":"拉人进项目组时选的角色","类型":"字典","锚":"project.roles"},
   {"id":"project.exc_types","段":"project","名":"异常类别","别名":["类别","异常","卡点类别"],"说明":"项目停住的类别","类型":"字典","锚":"project.exc_types"},

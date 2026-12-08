@@ -175,8 +175,9 @@ describe("底线三层", () => {
     expect(Object.keys(轻量预设).sort()).toEqual([...全].sort());
     for (const k of 底线) expect(轻量预设[k]).toBe(true);
   });
-  it("轻量预设（E-771）：五项关，其余增强层全开，恒开 / 底线恒开", () => {
-    const 关五项 = ["ai-assistant", "ai-research", "coach-recording", "coach-topic", "objection-judge"];
+  it("轻量预设（E-771 + E-1018）：七项关，其余增强层全开，恒开 / 底线恒开", () => {
+    const 关五项 = ["ai-assistant", "ai-research", "coach-recording", "coach-topic", "objection-judge", "prebrief", "review-card"];
+    expect(关五项.length).toBe(7);
     expect([...新客户默认关].sort()).toEqual([...关五项].sort());
     for (const k of 全) {
       if (关五项.includes(k)) expect(轻量预设[k], k).toBe(false);
@@ -184,12 +185,13 @@ describe("底线三层", () => {
     }
     for (const k of ["soft-delete", "dedup-trace", "recycle-bin", "audit-log"] as const) expect(轻量预设[k]).toBe(true);
     expect(轻量预设["scene-pack"]).toBe(true);
+    expect(轻量预设["onboarding-guide"]).toBe(true);
   });
   it("c2 零变化：现状模式不读轻量预设——五项在没设开关时照旧开（现有功能），底线开；运行时代码只有预设数据文件 / 场景包引用它", () => {
     还原.push(注入授权读取(() => 无效状态[0][1]));
     还原.push(注入开关读取(() => undefined));
     expect(授权模式判定()).toBe("现状");
-    for (const k of ["ai-assistant", "ai-research", "coach-recording", "coach-topic", "objection-judge"] as const) {
+    for (const k of ["ai-assistant", "ai-research", "coach-recording", "coach-topic", "objection-judge", "prebrief", "review-card"] as const) {
       expect(能力(k), k).toBe(二阶段前已有.includes(k));
     }
     for (const k of 底线) expect(能力(k)).toBe(true);
@@ -301,6 +303,8 @@ describe("key 表守卫", () => {
     for (const k of 二阶段前已有) expect(快照).toContain(k);
     expect(二阶段前已有).not.toContain("scene-pack"); // P2-L3i 新增类：现状模式关
     expect(能力来源["scene-pack"]).toBe("新增");
+    expect(二阶段前已有).not.toContain("onboarding-guide"); // 7.1 场景引导：新增类，现状模式关
+    expect(能力来源["onboarding-guide"]).toBe("新增");
     for (const k of 全) expect(能力来源[k]).toBe(二阶段前已有.includes(k) ? "现有" : "新增");
   });
   it("key 命名：单数、小写短横线", () => {

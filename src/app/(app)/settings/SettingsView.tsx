@@ -40,6 +40,9 @@ import type { BusinessConfig } from "@/lib/business-config";
 import type { AiUsage } from "@/lib/ai-usage";
 import { 滚法 } from "@/lib/reduced-motion";
 import MergeLedgerTab from "./MergeLedgerTab";
+import ScenePackTab from "./ScenePackTab";
+import LicenseTab from "./LicenseTab";
+import type { 授权信息视图 } from "@/lib/license-view";
 import { 搜设置, 只个人可见段, 设置项们, 注册表按id, type 搜到项 } from "@/lib/enterprise/settings-registry";
 import SegBoundary from "./SegBoundary";
 import type { 查合并台账, 导出合并台账Action } from "./merge-ledger-actions";
@@ -67,6 +70,8 @@ const 说明表: Record<string, string> = {
   assign: "暂停 / 恢复销售参与自动分配",
   perm: "按你的身份，能做和不能做的",
   rules: "影响全公司的规则，只能看",
+  scene: "一次拨一组开关，下面看全部开关现在的值",
+  license: "版本、启用的功能、席位、授权有效期",
 };
 
 /** 搜设置：从设置项注册表（lib/enterprise/settings-registry.ts）生成，项级结果，按在场的段过滤 */
@@ -150,6 +155,8 @@ export default function SettingsView({
   身份 = "系统管理员",
   我的角色 = [],
   条线 = false,
+  授权信息 = null,
+  场景包 = false,
 }: {
   users: Row[];
   me: SessionUser;
@@ -205,6 +212,10 @@ export default function SettingsView({
   我的角色?: string[];
   /** 是条线总管理（总管理设了业务线） */
   条线?: boolean;
+  /** 「授权信息」只读卡（2.2）：只给能进设置的系统管理员 / 只读管理员；null = 不摆 */
+  授权信息?: 授权信息视图 | null;
+  /** 场景包页（P2-3.3）：能力("scene-pack") 开着 + 系统管理员；c2 现状模式下是 false，入口不出现 */
+  场景包?: boolean;
 }) {
   const 身份名 = 身份 === "系统管理员" ? "总管理（系统管理员）" : 身份 === "只读管理员" ? (我的角色.includes("coach") && !我的角色.includes("admin") ? "销售教练（只读）" : "管理员（只读）")
     : 我的角色.map((r) => (r === "director" && 条线 ? "条线总管理" : 角色名[r as 业务角色] ?? r)).join("、") || "还没设业务角色";
@@ -245,6 +256,10 @@ export default function SettingsView({
     ...(组织架构 ? [{ key: "org", label: "组织架构", children: <OrgTab value={组织架构} /> }] : []),
     ...(项目设置 ? [{ key: "project", label: "项目模式", children: <ProjectSettingsTab value={项目设置} 成员={持有成员} /> }] : []),
     ...(企业版 ? [{ key: "perm", label: "我能做什么", children: <PermTab 身份名={身份名} 项们={我能做什么(我的角色, 身份, 条线)} /> }] : []),
+    ...(企业版 && isAdmin && !只读 && 场景包 ? [{ key: "scene", label: "场景包", children: (
+      <ScenePackTab 去卡={(key, 找) => { 去Ref.current?.(key, { 词: 找, 闪: true }); }} />
+    ) }] : []),
+    ...(授权信息 ? [{ key: "license", label: "授权信息", children: <LicenseTab value={授权信息} /> }] : []),
     ...(企业版 && 只个人 ? [{ key: "rules", label: "全公司规则", children: <><RulesTab /><HolidayCard /></> }] : []),
     ...(线索配额 ? [{ key: "quota", label: "线索配额", children: <LeadAssignCard rows={线索配额.行} 不限额={线索配额.不限额} /> }] : []),
     ...(仅回收暂停栏 ? [{ key: "quota", label: "线索配额", children: <LeadAssignCard rows={[]} 回收上限={仅回收暂停栏.回收上限 ?? null} 仅回收暂停={仅回收暂停栏.暂停们} /> }] : []),
