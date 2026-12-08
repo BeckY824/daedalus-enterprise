@@ -94,7 +94,7 @@ export default function CommandBar({ 有AI, 企业版项目 = false, 全局搜�
     [b, 企业版项目],
   );
 
-  /** K2-6：打开客户详情就记一笔（按当前用户分键，最多 20 条，最近在前）；只企业版项目模式记 */
+  /** K2-6：打开客户详情就记一笔（按当前用户分键，最多 20 条，最近在前）；只企业版项目模式记；切换视图（以别人身份查看）时 AppShell 不给用户id，就不记也不读 */
   const 路径 = usePathname();
   useEffect(() => {
     const cid = 详情页客户id(路径);

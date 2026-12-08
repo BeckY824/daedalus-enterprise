@@ -121,7 +121,7 @@ async function 搜到并入的(客户条件: Prisma.CustomerWhereInput, 已有: 
 export async function 最近客户(ids: string[]): Promise<搜到的一条[]> {
   await requireUser();
   if (!企业版() || !Array.isArray(ids)) return [];
-  const 取 = [...new Set(ids.filter((x): x is string => typeof x === "string" && x.length > 0 && x.length < 64))].slice(0, 20);
+  const 取 = [...new Set(ids.slice(0, 50).filter((x): x is string => typeof x === "string" && x.length > 0 && x.length < 64))].slice(0, 20);
   if (!取.length) return [];
   const 行们 = await 分段查(取, (段) => prisma.customer.findMany({ where: { id: { in: 段 } }, select: { ...显名列, school: true } }));
   const 公海 = await 在公海的客户们(行们.map((c) => c.id));

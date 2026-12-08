@@ -5295,7 +5295,6 @@ html.fbt-room .main { --detail-tail: max(64px, var(--fbt-room)); }
 /* PR5b 首页 / 复盘 / 全局：没做成的原因就地写（g.save），页签切换先出骨架（g.tabswitch） */
 .ov-todo-err, .home-start-err, .empty-demo-err { min-width: 0; max-width: 320px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-note); color: var(--danger-text); }
 p.empty-demo-err, .home-rename-err { max-width: none; white-space: normal; overflow-wrap: anywhere; margin: 8px 0 0; font-size: var(--fs-note); color: var(--danger-text); }
-.ov-tab-skel { padding: 12px 0; }
 .ls-ct-del { display: inline-flex; align-items: center; gap: 8px; min-width: 0; }
 /* PR5b home.kpi / ov.recycle */
 .home-kpi-card { padding: 0; }

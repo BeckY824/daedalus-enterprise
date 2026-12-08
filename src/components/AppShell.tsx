@@ -801,7 +801,7 @@ export default function AppShell({ user, workspace, 收藏 = [], 项目收藏 = 
         {/* 设计语言 HC-1（C13-A）：首页对话栏左边那颗「对话列表」在手机上开左抽屉——列表得挂上才开得出来（关着不占地方） */}
         {pathname === "/dashboard" && <槽位 名="pane" 有AI={Boolean(ai)}>{pane}</槽位>}
         {/* D28：跳转单挂上，顶栏搜索才开得出来 */}
-        <CommandBar 有AI={Boolean(ai)} 企业版项目={企业版项目} 全局搜索={全局搜索} 最近客户={最近客户} 用户id={user.id} />
+        <CommandBar 有AI={Boolean(ai)} 企业版项目={企业版项目} 全局搜索={全局搜索} 最近客户={最近客户} 用户id={正在视图 ? undefined : user.id} />
         <NavProgress />
       </Layout>
       </NavGoProvider></切换视图Provider>
@@ -925,7 +925,7 @@ export default function AppShell({ user, workspace, 收藏 = [], 项目收藏 = 
       </nav>
 
       {/* ⌘K：跳页或问一句。挂在壳上，哪一页都在 */}
-      <CommandBar 有AI={Boolean(ai)} 企业版项目={企业版项目} 全局搜索={全局搜索} 最近客户={最近客户} 用户id={user.id} />
+      <CommandBar 有AI={Boolean(ai)} 企业版项目={企业版项目} 全局搜索={全局搜索} 最近客户={最近客户} 用户id={正在视图 ? undefined : user.id} />
       {/* 跳转等待条：新页慢于 150ms 才出，顶上 2px（lib/nav-pending.ts） */}
       <NavProgress />
       {/* 我们回了你的反馈、还没看：左下角一条轻提示（一次一条，可关） */}
