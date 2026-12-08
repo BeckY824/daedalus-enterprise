@@ -1,0 +1,168 @@
+/**
+ * 首页粘贴直写第二步（E-1084，lib/agent/paste-autofill.ts）：直写写成跟进之后，沟通里说到的项目画像字段补空填入，按必填该推进的推一格。
+ * 钉的是：两开关三态（没设算开、显式 false 才关、true 开）；只补空（已有值不动、覆盖整条丢）；留痕（来源：粘贴直写、旧 → 新）；
+ * 撤销（沿用画像卡逐项退回）；推进权限不足不推（非负责人什么都不写）；开关关时与第一步一致（不写）；apply.ts 只在直写写成后才接上。
+ */
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
+import fs from "node:fs";
+import path from "node:path";
+import { prisma } from "@/lib/prisma";
+import { resetDb } from "./reset";
+import { DEFAULT_BUSINESS } from "@/lib/business-config";
+import type { BusinessConfig } from "@/lib/business-config";
+import { 改项目画像 } from "@/lib/project/profile";
+
+const mocks = vi.hoisted(() => ({ 回: null as unknown, 当前人: { id: "", role: "SALES" } as { id: string; role: string }, 推到: [] as string[], 推进调用: 0 }));
+const 开关 = new Map<string, boolean>();
+vi.mock("@/lib/capability-store", async () => {
+  const 真 = await vi.importActual<typeof import("@/lib/capability-store")>("@/lib/capability-store");
+  return { ...真, 读能力开关: (k: string) => 开关.get(k) };
+});
+vi.mock("@/lib/llm", () => ({ llmEnabled: async () => true, chatJSON: async () => mocks.回 }));
+vi.mock("@/lib/project/required", async (orig) => ({ ...(await orig<Record<string, unknown>>()), 节点推进生效: () => true }));
+vi.mock("@/lib/project/db", async (orig) => ({
+  ...(await orig<Record<string, unknown>>()),
+  按必填推进: async () => { mocks.推进调用++; return mocks.推到; },
+}));
+vi.mock("@/app/(app)/projects/actions", async (orig) => ({
+  ...(await orig<Record<string, unknown>>()),
+  改项目画像Action: async (id: string, patch: never) => {
+    const r = await 改项目画像(mocks.当前人, id, patch);
+    return r.ok && r.自动推到?.length ? { ...r, 自动推到: r.自动推到 } : r;
+  },
+}));
+vi.mock("@/app/(app)/projects/blocker-actions", () => ({ 完成卡点Action: async () => ({ ok: false }) }));
+vi.mock("@/app/(app)/projects/payment-actions", () => ({ 记回款: async () => ({ ok: false }), 删回款: async () => ({ ok: false }) }));
+vi.mock("@/app/(app)/customers/[id]/actions", () => ({ saveContact: async () => ({ ok: false }) }));
+vi.mock("@/app/(app)/customers/actions", () => ({ deleteCustomers: async () => ({ ok: false }) }));
+vi.mock("@/lib/auth", () => ({ requireUser: async () => ({ id: mocks.当前人.id, name: "测试人", role: mocks.当前人.role }) }));
+vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
+
+const { 粘贴直写后续, 自动填入键, 自动推进键, 自动填入开着, 自动推进开着 } = await import("@/lib/agent/paste-autofill");
+const { 撤回画像卡 } = await import("@/lib/agent/apply-project");
+
+const B = DEFAULT_BUSINESS as BusinessConfig;
+let 乙: { id: string; role: string; name: string }; let 丙: { id: string; role: string; name: string };
+let 项目id: string; let 沟通id: string;
+const 人 = async (email: string) => ({ id: (await prisma.user.create({ data: { email, name: email, title: "", role: "SALES", password: "x" } })).id, role: "SALES", name: email });
+const 读 = () => prisma.project.findUniqueOrThrow({ where: { id: 项目id }, select: { budgetLevel: true, priceSense: true } });
+
+beforeEach(async () => {
+  vi.stubEnv("CRM_ENTERPRISE", "1");
+  await resetDb();
+  开关.clear();
+  mocks.推到 = []; mocks.推进调用 = 0;
+  乙 = await 人("pa-yi"); 丙 = await 人("pa-bing");
+  await prisma.entMember.createMany({ data: [{ userId: 乙.id, bizRole: "sales" }, { userId: 丙.id, bizRole: "sales" }] });
+  const 客户 = await prisma.customer.create({ data: { name: "QA-客户", phone: "13800002029", salesOwnerId: 乙.id } });
+  项目id = (await prisma.project.create({ data: { name: "QA项目", customerId: 客户.id, ownerId: 乙.id, creatorId: 乙.id } })).id;
+  const f = await prisma.followUp.create({ data: { customerId: 客户.id, ownerId: 乙.id, type: "PHONE", title: "", content: "客户说预算批下来了，价格也能接受" } });
+  沟通id = f.id;
+  await prisma.followUpProject.create({ data: { followUpId: f.id, projectId: 项目id, node: "明确需求" } });
+  mocks.当前人 = 乙;
+  mocks.回 = { 建议: [{ 键: "budgetLevel", 值: "预算充足", 来源: "预算批下来了" }, { 键: "priceSense", 值: "价格认可", 来源: "价格也能接受" }] };
+});
+afterEach(() => vi.unstubAllEnvs());
+
+describe("两个开关三态（没设算开，与第一步默认关相反）", () => {
+  it("没设 = 开；显式 true = 开；显式 false = 关", () => {
+    expect([自动填入开着(), 自动推进开着()]).toEqual([true, true]);
+    开关.set(自动填入键, true); 开关.set(自动推进键, true);
+    expect([自动填入开着(), 自动推进开着()]).toEqual([true, true]);
+    开关.set(自动填入键, false); 开关.set(自动推进键, false);
+    expect([自动填入开着(), 自动推进开着()]).toEqual([false, false]);
+  });
+  it("没设开关：照样补空写入", async () => {
+    const r = await 粘贴直写后续(乙, { 跟进id: 沟通id, 业务: B });
+    expect(r.画像项?.map((x) => x.键).sort()).toEqual(["budgetLevel", "priceSense"]);
+    expect(await 读()).toMatchObject({ budgetLevel: "预算充足", priceSense: "价格认可" });
+  });
+  it("home-paste-autofill 显式 false：不写，与第一步一致", async () => {
+    开关.set(自动填入键, false);
+    expect(await 粘贴直写后续(乙, { 跟进id: 沟通id, 业务: B })).toEqual({});
+    expect(await 读()).toMatchObject({ budgetLevel: null, priceSense: null });
+    expect(await prisma.auditLog.count({ where: { action: "ai_apply", entityId: "project_profile" } })).toBe(0);
+    expect(mocks.推进调用).toBe(0);
+  });
+  it("home-paste-autoadvance：没设 / true 会按必填推进（带推进不给撤）；显式 false 只补字段、不推进、可撤", async () => {
+    mocks.推到 = ["需求确认"];
+    const 开 = await 粘贴直写后续(乙, { 跟进id: 沟通id, 业务: B });
+    expect(mocks.推进调用).toBe(1);
+    expect(开.推进).toContain("需求确认");
+    expect(开.可撤).toBe(false);
+    // 再来一遍：显式关推进
+    await prisma.project.update({ where: { id: 项目id }, data: { budgetLevel: null, priceSense: null } });
+    mocks.推进调用 = 0;
+    开关.set(自动推进键, false);
+    const 关 = await 粘贴直写后续(乙, { 跟进id: 沟通id, 业务: B });
+    expect(mocks.推进调用).toBe(0);
+    expect(关.推进).toBeUndefined();
+    expect(关.可撤).toBe(true);
+    expect(await 读()).toMatchObject({ budgetLevel: "预算充足", priceSense: "价格认可" });
+  });
+});
+
+describe("只补空、留痕、撤销", () => {
+  it("已有值不动：现值有值的项，模型再明说覆盖也丢；只补原来为空的", async () => {
+    await 改项目画像(乙, 项目id, { priceSense: "闻价止步" });
+    mocks.回 = { 建议: [{ 键: "budgetLevel", 值: "预算充足", 来源: "x" }, { 键: "priceSense", 值: "价格认可", 覆盖: true, 来源: "y" }] };
+    const r = await 粘贴直写后续(乙, { 跟进id: 沟通id, 业务: B });
+    expect(r.画像项?.map((x) => x.键)).toEqual(["budgetLevel"]);
+    expect(await 读()).toMatchObject({ budgetLevel: "预算充足", priceSense: "闻价止步" });
+  });
+  it("没有可补的（全是覆盖 / 空）：什么都不写", async () => {
+    await 改项目画像(乙, 项目id, { priceSense: "闻价止步" });
+    mocks.回 = { 建议: [{ 键: "priceSense", 值: "价格认可", 覆盖: true, 来源: "y" }] };
+    expect(await 粘贴直写后续(乙, { 跟进id: 沟通id, 业务: B })).toEqual({});
+    expect(await 读()).toMatchObject({ priceSense: "闻价止步" });
+  });
+  it("留痕：ai_apply 带 来源=粘贴直写，每项旧值 → 新值", async () => {
+    await 粘贴直写后续(乙, { 跟进id: 沟通id, 业务: B });
+    const 留 = await prisma.auditLog.findFirst({ where: { action: "ai_apply", entityId: "project_profile" } });
+    const d = JSON.parse(留!.detail!);
+    expect(d.来源).toBe("粘贴直写");
+    expect(d.画像.写入).toEqual(expect.arrayContaining([{ 键: "budgetLevel", 旧: [], 新: ["预算充足"] }, { 键: "priceSense", 旧: [], 新: ["价格认可"] }]));
+  });
+  it("撤销：沿用画像卡逐项退回；退一项另一项还在，写入后又改过的不退", async () => {
+    const r = await 粘贴直写后续(乙, { 跟进id: 沟通id, 业务: B });
+    expect(r.撤销).toMatchObject({ kind: "project_profile", projectId: 项目id });
+    const u = await 撤回画像卡(乙, r.撤销 as never, ["budgetLevel"]);
+    expect(u.ok).toBe(true);
+    expect(await 读()).toMatchObject({ budgetLevel: null, priceSense: "价格认可" });
+    await 改项目画像(乙, 项目id, { priceSense: "闻价止步" });
+    const u2 = await 撤回画像卡(乙, r.撤销 as never, ["priceSense"]);
+    expect(u2.ok).toBe(false);
+    expect((await 读()).priceSense).toBe("闻价止步");
+  });
+});
+
+describe("权限与失败不影响跟进", () => {
+  it("非项目负责人：不写、不推进（权限同补画像）", async () => {
+    mocks.当前人 = 丙; mocks.推到 = ["需求确认"];
+    expect(await 粘贴直写后续(丙, { 跟进id: 沟通id, 业务: B })).toEqual({});
+    expect(await 读()).toMatchObject({ budgetLevel: null, priceSense: null });
+    expect(mocks.推进调用).toBe(0);
+  });
+  it("跟进没挂项目：不写", async () => {
+    await prisma.followUpProject.deleteMany({ where: { followUpId: 沟通id } });
+    expect(await 粘贴直写后续(乙, { 跟进id: 沟通id, 业务: B })).toEqual({});
+  });
+  it("模型给了字典外的值：不写；跟进仍在", async () => {
+    mocks.回 = { 建议: [{ 键: "budgetLevel", 值: "预算爆表", 来源: "x" }] };
+    expect(await 粘贴直写后续(乙, { 跟进id: 沟通id, 业务: B })).toEqual({});
+    expect(await prisma.followUp.count({ where: { id: 沟通id } })).toBe(1);
+  });
+});
+
+describe("apply.ts 只在直写写成后才接上", () => {
+  const 源 = fs.readFileSync(path.join(process.cwd(), "src/app/(app)/dashboard/apply.ts"), "utf8");
+  it("来源=粘贴直写 + add_followup + 撤销凭据是跟进（真写成）才调第二步", () => {
+    expect(源).toContain('r.ok && 选项?.来源 === "粘贴直写" && input?.kind === "add_followup" && r.撤销?.kind === "add_followup"');
+  });
+  it("开关读法是 !== false（没设算开），不经授权层", () => {
+    const s = fs.readFileSync(path.join(process.cwd(), "src/lib/agent/paste-autofill.ts"), "utf8");
+    expect(s).toContain("读能力开关(自动填入键) !== false");
+    expect(s).toContain("读能力开关(自动推进键) !== false");
+    expect(s).not.toContain("新功能开着(");
+  });
+});

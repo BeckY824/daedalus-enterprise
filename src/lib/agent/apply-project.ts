@@ -47,7 +47,10 @@ export type 项目卡落库 =
 const 话 = (r: unknown, 兜底 = "没写成"): string =>
   r && typeof r === "object" && "error" in r && typeof (r as { error: unknown }).error === "string" ? (r as { error: string }).error : 兜底;
 
-export async function 做项目卡(input: 项目卡, me: 我, b: BusinessConfig): Promise<项目卡落库> {
+/** 来源：只进留痕（区分粘贴直写第二步自动填的）；不推进：这次补画像不顺带按必填推进（home-paste-autoadvance 显式关） */
+export type 做卡选项 = { 来源?: "粘贴直写"; 不推进?: boolean };
+
+export async function 做项目卡(input: 项目卡, me: 我, b: BusinessConfig, 选项?: 做卡选项): Promise<项目卡落库> {
   // 卡上的值人能改、前端交回来的不可信：同一套校验从头收一遍
   const base = { id: String(input?.id ?? ""), customerId: String(input?.customerId ?? ""), customerName: String(input?.customerName ?? ""), reason: typeof input?.reason === "string" ? input.reason.trim().slice(0, 120) : "" };
   if (!base.reason) return { ok: false, error: "reason 必填" };
@@ -57,16 +60,16 @@ export async function 做项目卡(input: 项目卡, me: 我, b: BusinessConfig)
   const miss = 项目卡缺(p);
   if (miss.length) return { ok: false, error: `还差${miss.join("、")}，填好再确认` };
 
-  const done = await 分派(p, me);
+  const done = await 分派(p, me, 选项);
   if (!done.ok) return done;
   const summary = `确认 AI 建议：${描述项目卡(p)}`;
-  await recordAudit({ user: me, action: "ai_apply", entity: "Ai", entityId: p.kind, summary, detail: { 对象: p.targetName, 理由: p.reason, ...(done.留痕 ?? {}), targetId: p.targetId, customerId: p.customerId } });
+  await recordAudit({ user: me, action: "ai_apply", entity: "Ai", entityId: p.kind, summary, detail: { 对象: p.targetName, 理由: p.reason, ...(选项?.来源 ? { 来源: 选项.来源 } : {}), ...(done.留痕 ?? {}), targetId: p.targetId, customerId: p.customerId } });
   return { ok: true, message: summary.replace("确认 AI 建议：", "已") + (done.补话 ?? ""), ...(done.撤销 ? { 撤销: done.撤销 } : {}), ...(done.画像项 ? { 画像项: done.画像项 } : {}), ...(done.项目 ? { 项目: done.项目 } : {}), ...(done.推进 ? { 推进: done.推进 } : {}), ...(done.提示 ? { 提示: done.提示 } : {}) };
 }
 
 type 分派结果 = { ok: true; 补话?: string; 撤销?: 项目卡撤销; /** 并进 ai_apply 留痕的 detail（补画像：旧值在这里，撤回凭它认） */ 留痕?: Record<string, unknown>; 画像项?: 画像回执项[]; 项目?: string; 推进?: string; 提示?: string } | { ok: false; error: string };
 
-async function 分派(p: 项目卡, me: 我): Promise<分派结果> {
+async function 分派(p: 项目卡, me: 我, 选项?: 做卡选项): Promise<分派结果> {
   switch (p.kind) {
     case "project_node": {
       // 用库里此刻的位置把「去哪一步」重算一遍：和卡上的落点不一样 = 卡出来之后项目被人推过，不写
@@ -201,7 +204,7 @@ async function 分派(p: 项目卡, me: 我): Promise<分派结果> {
       const 结 = await 带事务内留痕(async (tx) => {
         const 回行 = await tx.project.findUnique({ where: { id: p.targetId }, select: Object.fromEntries(项目画像项.map((x) => [x.键, true])) });
         回读盒.值 = 回行 ? 读现值(回行 as unknown as Record<string, unknown>) : null;
-      }, () => 改项目画像Action(p.targetId, 落.patch));
+      }, () => 改项目画像Action(p.targetId, 落.patch), undefined, 选项?.不推进 ? { 不推进: true } : undefined);
       if (!结.ok) return { ok: false, error: 话(结) };
       const 推到 = "自动推到" in 结 && Array.isArray(结.自动推到) ? 结.自动推到 : [];
       const 推 = 推到.length ? `；按规则自动推到了 ${推到.join("、")}` : "";
