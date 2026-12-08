@@ -25,7 +25,7 @@ export const 入站通道名: Record<入站通道, string> = {
   oem_card: "录音卡",
 };
 
-export const 入站状态们 = ["pending", "processing", "draft", "confirmed", "discarded", "failed"] as const;
+export const 入站状态们 = ["pending", "processing", "draft", "confirmed", "discarded", "failed", "seen"] as const;
 export type 入站状态 = (typeof 入站状态们)[number];
 
 export const 入站状态名: Record<入站状态, string> = {
@@ -35,6 +35,7 @@ export const 入站状态名: Record<入站状态, string> = {
   confirmed: "已确认写入",
   discarded: "已丢弃",
   failed: "处理失败",
+  seen: "已看",
 };
 
 export const 是入站通道 = (v: unknown): v is 入站通道 =>

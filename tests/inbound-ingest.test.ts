@@ -60,7 +60,7 @@ describe("通道枚举与处理状态枚举", () => {
   });
 
   it("处理状态包含待处理、处理中、待确认草稿、已确认写入、已丢弃、处理失败", () => {
-    expect(入站状态们).toEqual(["pending", "processing", "draft", "confirmed", "discarded", "failed"]);
+    expect(入站状态们).toEqual(["pending", "processing", "draft", "confirmed", "discarded", "failed", "seen"]);
     for (const s of 入站状态们) {
       expect(是入站状态(s)).toBe(true);
       expect(入站状态名[s].length).toBeGreaterThan(0);

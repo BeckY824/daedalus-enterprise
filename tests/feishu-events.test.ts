@@ -15,6 +15,7 @@ import { encryptSecret, invalidateSettingsCache, setSetting } from "@/lib/settin
 import { 连接键 } from "@/lib/enterprise-import/adapter";
 import { POST } from "../src/app/api/feishu/events/route";
 import { 加密飞书事件, 算飞书事件签名 } from "@/lib/enterprise/feishu-events";
+import { 注入授权读取, 注入开关读取 } from "@/lib/capability";
 import { resetDb } from "./reset";
 
 const 测试加密钥 = "feishu-test-encrypt-key-0123456789";
@@ -79,6 +80,7 @@ function 假消息事件(p: {
 }
 
 let 外部请求拦截: ReturnType<typeof vi.fn>;
+let 还原能力: Array<() => void> = [];
 
 beforeEach(async () => {
   await resetDb();
@@ -87,6 +89,11 @@ beforeEach(async () => {
   vi.stubEnv("MULTI_TENANT", "");
   vi.stubEnv("ENT_FEISHU_ENCRYPT_KEY", "");
   vi.stubEnv("ENT_FEISHU_VERIFICATION_TOKEN", "");
+  // 5.1：飞书入站挂能力 feishu-inbound（默认关）；这里模拟授权放行 + 开关显式开
+  还原能力 = [
+    注入授权读取(() => ({ 状态: "有效", 授权: { 版本: 1, 客户: "x", 席位: null, 到期: null, 点数月额: null, 点数只记账: true, 启用功能: ["feishu-inbound"], 签发时间: "x" } })),
+    注入开关读取((k) => (k === "feishu-inbound" ? true : undefined)),
+  ];
   外部请求拦截 = vi.fn(async () => {
     throw new Error("禁止访问真实飞书或外部网络");
   });
@@ -94,6 +101,7 @@ beforeEach(async () => {
 });
 
 afterEach(() => {
+  for (const f of 还原能力.splice(0)) f();
   vi.unstubAllEnvs();
   vi.unstubAllGlobals();
   invalidateSettingsCache();
@@ -102,6 +110,17 @@ afterEach(() => {
 afterAll(() => prisma.$disconnect());
 
 describe("/api/feishu/events 门槛与配置读取", () => {
+  it("能力开关没开（授权放行但开关显式 false / 没授权）返回 404，不写库", async () => {
+    for (const f of 还原能力.splice(0)) f();
+    还原能力.push(
+      注入授权读取(() => ({ 状态: "有效", 授权: { 版本: 1, 客户: "x", 席位: null, 到期: null, 点数月额: null, 点数只记账: true, 启用功能: ["*"], 签发时间: "x" } })),
+      注入开关读取(() => false),
+    );
+    const res = await POST(构造请求(JSON.stringify({ type: "url_verification", token: 测试校验码, challenge: "ch_off" })));
+    expect(res.status).toBe(404);
+    expect(await prisma.inboundCommunicationIngest.count()).toBe(0);
+  });
+
   it("非企业版返回 404，不写库", async () => {
     vi.stubEnv("CRM_ENTERPRISE", "0");
     vi.stubEnv("ENT_FEISHU_VERIFICATION_TOKEN", 测试校验码);

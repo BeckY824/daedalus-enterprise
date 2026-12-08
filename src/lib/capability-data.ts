@@ -34,6 +34,7 @@ export const 能力表 = {
   跟进权限: "follow-perm", // enterprise/follow-perm.ts
   释放上限: "release-cap", // enterprise/release-cap.ts
   场景包: "scene-pack", // 设置 → 开关全览的场景包入口（P2-L3i；新增，现状模式关）
+  飞书入站: "feishu-inbound", // 5.1 飞书机器人首通：/api/feishu/events 回调 + /feishu-inbox 待确认列表（新增，用 新功能开着()：没设 = 关）
 } as const;
 
 export type 能力名 = keyof typeof 能力表;

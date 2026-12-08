@@ -1,0 +1,194 @@
+/**
+ * 5.1 飞书机器人首通：「待确认」列表与两个动作（真库、真组织架构范围，只换「这个请求是谁」）。
+ * 钉住：
+ *   - 能力 feishu-inbound 关着（没设 / 显式 false / 授权现状）：列表空、动作拒绝、回调入口 404，页面 notFound；
+ *   - 开着：系统管理员看全部；销售只看自己绑的飞书号发的、和自己看得见的客户 / 项目关联的；看不到别人的；
+ *   - 「忽略」「标为已看」只改入站表状态，FollowUp / Customer / Project 行数不变；看不到的条目动作一律拒绝；
+ *   - 源码守卫：入口、页面、动作都走同一个能力判断，不再写 企业版() && !multiTenant()，两个动作文件不碰跟进表。
+ * 用拷出来的一份库、显式单连接（同 contact-attachments-scope.test.ts）；不写死日历日期。
+ */
+import { describe, it, expect, beforeAll, afterAll, beforeEach, afterEach, vi } from "vitest";
+import fs from "node:fs";
+import path from "node:path";
+
+const 临时 = vi.hoisted(() => {
+  const fs = process.getBuiltinModule("node:fs") as typeof import("node:fs");
+  const os = process.getBuiltinModule("node:os") as typeof import("node:os");
+  const path = process.getBuiltinModule("node:path") as typeof import("node:path");
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "crm-fsinbox-"));
+  fs.copyFileSync(path.resolve(__dirname, "../prisma/test.db"), path.join(dir, "A.db"));
+  if (fs.existsSync(path.resolve(__dirname, "../prisma/test.db-wal"))) fs.copyFileSync(path.resolve(__dirname, "../prisma/test.db-wal"), path.join(dir, "A.db-wal"));
+  return { dir };
+});
+const 登录 = vi.hoisted(() => ({ user: { id: "", name: "", email: "", role: "SALES", title: "", avatar: null } }));
+vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
+vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), getCurrentUser: async () => 登录.user, requireUser: async () => 登录.user }));
+vi.mock("@/lib/prisma", async () => {
+  const { PrismaClient } = await import("@/generated/prisma");
+  const { 加上限定 } = await import("@/lib/team-scope");
+  const raw = new PrismaClient<import("@/generated/prisma").Prisma.PrismaClientOptions>({ datasourceUrl: `file:${path.join(临时.dir, "A.db")}?connection_limit=1` });
+  return { prisma: 加上限定(raw), defaultClient: raw };
+});
+
+import { defaultClient as raw } from "@/lib/prisma";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 规则 } from "@/lib/enterprise/rules";
+import { 注入授权读取, 注入开关读取, type 授权 } from "@/lib/capability";
+import { 待确认列表, 处理入站, 入站摘要 } from "@/lib/enterprise/feishu-inbox";
+import { 处理飞书入站 } from "@/app/(app)/feishu-inbox/actions";
+
+const 销售A = "fi_a";
+const 销售B = "fi_b";
+const 总管 = "fi_dir";
+const 号A = "ou_fake_a";
+const 号陌生 = "ou_fake_stranger";
+
+const 授权试验田: 授权 = { 版本: 1, 客户: "x", 席位: null, 到期: null, 点数月额: null, 点数只记账: true, 启用功能: [], 签发时间: "x", 试验田: true };
+const 还原: Array<() => void> = [];
+const 开关 = (值: boolean | undefined) => {
+  还原.push(注入授权读取(() => ({ 状态: "有效", 授权: 授权试验田 })));
+  还原.push(注入开关读取(() => 值));
+};
+
+const 作为 = <T,>(id: string, f: () => Promise<T>) => {
+  登录.user = { ...登录.user, id, name: id, email: `${id}@x.com` };
+  return 以谁的身份(id, f);
+};
+const 事件 = (text: string) => JSON.stringify({ event: { message: { message_type: "text", content: JSON.stringify({ text }) } } });
+
+let 客户A: string;
+let 项目A: string;
+let 条A: string; // A 的飞书号发的、无关联
+let 条客户: string; // 陌生号发的、关联 A 的客户
+let 条无关: string; // 陌生号、无关联
+const 数 = async () => ({ 跟进: await raw.followUp.count(), 客户: await raw.customer.count(), 项目: await raw.project.count() });
+
+beforeAll(async () => {
+  process.env.CRM_ENTERPRISE = "1";
+  delete process.env.DESKTOP_LOCAL;
+  delete process.env.MULTI_TENANT;
+  for (const t of ["InboundCommunicationIngest", "Attachment", "ProjectNodeLog", "Project", "AiConversation", "AiProject", "Setting", "AuditLog", "ImportBatch", "Task", "FollowPlan", "FollowUpSource", "FollowUp", "ContractOwner", "Contract", "Opportunity", "Contact", "UnassignedContact", "Lead", "CustomerPool", "CustomerClaim", "EntMember", "EntDept"]) await raw.$executeRawUnsafe(`DELETE FROM "${t}"`);
+  await raw.$executeRawUnsafe('UPDATE "Customer" SET referrerCustomerId = NULL, attributionCustomerId = NULL');
+  for (const t of ["Customer", "Channel", "User"]) await raw.$executeRawUnsafe(`DELETE FROM "${t}"`);
+  await raw.user.create({ data: { id: 销售A, email: "fi_a@x.com", name: 销售A, password: "x", role: "SALES", feishuOpenId: 号A } });
+  for (const id of [销售B, 总管]) await raw.user.create({ data: { id, email: `${id}@x.com`, name: id, password: "x", role: "SALES" } });
+  await raw.entMember.createMany({ data: [{ userId: 总管, bizRole: "director" }, { userId: 销售A }, { userId: 销售B }] });
+  const 客户 = await raw.customer.create({ data: { name: "QA-测试客户甲", phone: "13800002001", salesOwnerId: 销售A } });
+  客户A = 客户.id;
+  项目A = (await raw.project.create({ data: { name: "QA-项目甲", customerId: 客户A, ownerId: 销售A, creatorId: 销售A } })).id;
+  await raw.setting.upsert({ where: { key: 规则.按组织看客户.key }, update: { value: "true" }, create: { key: 规则.按组织看客户.key, value: "true" } });
+  忘掉企业版范围();
+});
+
+beforeEach(async () => {
+  process.env.CRM_ENTERPRISE = "1";
+  忘掉企业版范围();
+  await raw.inboundCommunicationIngest.deleteMany();
+  const 造 = (e: string, s: string, text: string, extra: object = {}) =>
+    raw.inboundCommunicationIngest.create({ data: { channel: "feishu", externalMessageId: e, senderExternalId: s, rawContent: 事件(text), ...extra } });
+  条A = (await 造("e1", 号A, "我自己发的")).id;
+  条客户 = (await 造("e2", 号陌生, "客户那边发的", { customerId: 客户A, projectId: 项目A })).id;
+  条无关 = (await 造("e3", 号陌生, "无关的人发的")).id;
+});
+afterEach(() => {
+  for (const f of 还原.splice(0)) f();
+});
+afterAll(async () => {
+  delete process.env.CRM_ENTERPRISE;
+  忘掉企业版范围();
+  await raw.$disconnect();
+  fs.rmSync(临时.dir, { recursive: true, force: true });
+});
+
+const ids = (rows: Array<{ id: string }>) => rows.map((r) => r.id).sort();
+
+describe("开关关着：页面、列表、动作、回调入口都不出现", () => {
+  for (const [名, 值] of [["没设", undefined], ["显式 false", false]] as const) {
+    it(`开关${名}（授权已放行）：列表空、动作拒绝、状态不变`, async () => {
+      开关(值 as boolean | undefined);
+      await 作为(总管, async () => {
+        expect(await 待确认列表({ id: 总管 })).toEqual([]);
+        expect(await 处理入站({ id: 总管 }, 条A, "已看")).toEqual({ ok: false, error: "此功能未开放" });
+        expect((await 处理飞书入站(条A, "忽略")).ok).toBe(false);
+      });
+      expect((await raw.inboundCommunicationIngest.findUnique({ where: { id: 条A } }))?.status).toBe("pending");
+    });
+  }
+
+  it("授权现状（没有授权文件）：新增能力一律关，哪怕开关写了 true", async () => {
+    还原.push(注入开关读取(() => true));
+    await 作为(总管, async () => expect(await 待确认列表({ id: 总管 })).toEqual([]));
+  });
+});
+
+describe("开关开着：只显示有权看的条目", () => {
+  it("系统管理员看全部三条；摘要来自消息正文", async () => {
+    开关(true);
+    await 作为(总管, async () => {
+      const 行 = await 待确认列表({ id: 总管 });
+      expect(ids(行)).toEqual(ids([{ id: 条A }, { id: 条客户 }, { id: 条无关 }]));
+      expect(行.find((r) => r.id === 条A)?.摘要).toBe("我自己发的");
+      expect(行.find((r) => r.id === 条客户)?.客户?.id).toBe(客户A);
+    });
+  });
+
+  it("销售 A：自己飞书号发的 + 关联自己客户的；看不到无关那条", async () => {
+    开关(true);
+    await 作为(销售A, async () => {
+      expect(ids(await 待确认列表({ id: 销售A }))).toEqual(ids([{ id: 条A }, { id: 条客户 }]));
+    });
+  });
+
+  it("销售 B：没绑飞书号、看不到那位客户 → 一条都没有；动作一律拒绝且状态不变", async () => {
+    开关(true);
+    await 作为(销售B, async () => {
+      expect(await 待确认列表({ id: 销售B })).toEqual([]);
+      for (const id of [条A, 条客户, 条无关]) expect((await 处理入站({ id: 销售B }, id, "忽略")).ok).toBe(false);
+    });
+    expect((await raw.inboundCommunicationIngest.findMany({ select: { status: true } })).every((r) => r.status === "pending")).toBe(true);
+  });
+});
+
+describe("两个动作：只改入站表状态，不写跟进 / 客户 / 项目", () => {
+  it("标为已看 → seen（仍在列表）；忽略 → discarded（从列表消失）；已忽略的不能再动", async () => {
+    开关(true);
+    const 前 = await 数();
+    await 作为(销售A, async () => {
+      expect(await 处理飞书入站(条A, "已看")).toEqual({ ok: true });
+      expect((await 待确认列表({ id: 销售A })).find((r) => r.id === 条A)?.状态).toBe("seen");
+      expect((await 处理入站({ id: 销售A }, 条A, "已看")).ok).toBe(false); // 已看不能再标已看
+      expect(await 处理飞书入站(条A, "忽略")).toEqual({ ok: true });
+      expect((await 待确认列表({ id: 销售A })).some((r) => r.id === 条A)).toBe(false);
+      expect((await 处理入站({ id: 销售A }, 条A, "已看")).ok).toBe(false);
+    });
+    expect((await raw.inboundCommunicationIngest.findUnique({ where: { id: 条A } }))?.status).toBe("discarded");
+    expect(await 数()).toEqual(前);
+    expect(await raw.followUp.count()).toBe(0);
+  });
+});
+
+describe("摘要", () => {
+  it("文本取正文、超长截断、非文本写类型名、坏 JSON 取原文头部", () => {
+    expect(入站摘要(事件("你好"))).toBe("你好");
+    expect(入站摘要(事件("长".repeat(200))).length).toBeLessThanOrEqual(81);
+    expect(入站摘要(JSON.stringify({ event: { message: { message_type: "image", content: "{}" } } }))).toBe("[图片]");
+    expect(入站摘要("不是 JSON")).toBe("不是 JSON");
+  });
+});
+
+describe("源码守卫", () => {
+  const 读 = (p: string) => fs.readFileSync(path.resolve(__dirname, "..", p), "utf8");
+  it("回调、页面都走 飞书入站能力开着；不再有 企业版() && !multiTenant() 占位写法", () => {
+    expect(读("src/lib/enterprise/feishu-events.ts")).toMatch(/新功能开着\(能力表\.飞书入站\)/);
+    expect(读("src/lib/enterprise/feishu-events.ts")).not.toMatch(/企业版\(\)\s*&&\s*!multiTenant\(\)/);
+    expect(读("src/app/(app)/feishu-inbox/page.tsx")).toMatch(/飞书入站能力开着\(\)/);
+    expect(读("src/lib/enterprise/feishu-inbox.ts")).toMatch(/飞书入站能力开着\(\)/);
+  });
+  it("动作与列表代码不碰跟进表", () => {
+    for (const f of ["src/lib/enterprise/feishu-inbox.ts", "src/app/(app)/feishu-inbox/actions.ts"]) {
+      const 码 = 读(f).split("\n").filter((l) => !/^\s*(\/\/|\*|\/\*)/.test(l)).join("\n");
+      expect(码).not.toMatch(/followUp|FollowUp|跟进表/);
+      expect(码).not.toMatch(/\.(create|createMany|upsert|delete|deleteMany)\(/);
+    }
+  });
+});

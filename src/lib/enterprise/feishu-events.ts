@@ -12,7 +12,7 @@
  */
 import { createCipheriv, createDecipheriv, createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { decryptSecret, getSetting } from "@/lib/settings";
-import { 企业版 } from "@/lib/enterprise/switch";
+import { 新功能开着, 能力表 } from "@/lib/capability";
 import { multiTenant } from "@/lib/tenant/context";
 import { 连接键 } from "@/lib/enterprise-import/adapter";
 import { 落入站消息 } from "./inbound-ingest";
@@ -29,11 +29,11 @@ const 是对象 = (v: unknown): v is Record<string, unknown> =>
   typeof v === "object" && v !== null && !Array.isArray(v);
 
 /**
- * 暂无飞书入站能力 key，加 key 时迁到 能力()（全分支仅此 1 处调用）；
- * 多租户托管版不开放私有飞书事件回调。
+ * 飞书入站能力（key feishu-inbound）：企业版 + 授权层放行 + 开关显式 true 才开，没设 = 关（新功能开着）；
+ * 多租户托管版不开放私有飞书事件回调。回调入口和 /feishu-inbox 页面、两个动作共用这一个判断。
  */
 export function 飞书入站能力开着(): boolean {
-  return 企业版() && !multiTenant();
+  return !multiTenant() && 新功能开着(能力表.飞书入站);
 }
 
 export class 飞书凭据解不开 extends Error {}
