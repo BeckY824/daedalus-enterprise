@@ -84,6 +84,7 @@ import { 备注上限 } from "@/lib/project/wizard";
 import { 文字格改动, 沟通正文改动, type 钱格值 } from "@/lib/project/inline-edit";
 import ProjectInlineField, { type 编辑器参数 } from "./ProjectInlineField";
 import { 钱编辑器, 钱格存法, 费编辑器 } from "./money-cell";
+import { 折叠合同与财务 } from "@/lib/project/money-fold";
 import { 可开票金额, 可开票币种 } from "@/lib/project/invoice-amount";
 import { 项目沟通预填, 沟通时间格式, 下一步文字上限 } from "@/lib/project/project-fields";
 import { 补默认钟点, 选择器取值 } from "@/lib/project/next-step-time";
@@ -679,6 +680,8 @@ export default function ProjectDetail({
   const [忙, set忙] = useState(false);
   /** 后果框（PR5a）：判无效（dt.invalid）、删回款（dt.pay） */
   const [问后果, 后果框] = useConsequence();
+  /** 合同与财务那组（定金、合同金额、居间费、其他费用、可开票）：整组都还空着、本节点也没配这几项必填时默认收起（P2-3） */
+  const [钱展开, set钱展开] = useState(false);
   /** 项目资料卡一行的 class / style：挂 .proj-info-row */
   const 资料行 = (样: React.CSSProperties = 行样) => ({ className: 样 === 多行行样 ? "proj-info-row is-top" : "proj-info-row", style: 现资料样.get(样) });
   /** 资料行的字段名挂 .proj-info-k（宽度、省略交给 globals.css，卡片改进统一成 68 列，和左栏客户资料同一列宽） */
@@ -767,6 +770,7 @@ export default function ProjectDetail({
   // 往前推另外的关：直属上级才推 / 需求状态补全期（p.不给推）、线索验证缺有效沟通
   const 往前不了 = p.不给推 ?? (卡有效沟通 ? 缺有效沟通话! : undefined);
   // 配了必填：缺着必填谁都不能往前推（客户 11-19 定稿，全员统一）；填齐了（占位值不算）照样能推（M-节点-05/09）
+  const 折钱 = !!p.成交钱 && 折叠合同与财务({ 定金: p.成交钱.depositAmount, 合同: p.成交钱.contractAmount, 居间费: p.成交钱.brokerFee, 其他费用: p.成交钱.otherFee, 可开票手改: p.可开票手改, 本节点必填: [...(p.必填?.配了 ?? []), ...(p.必填?.还差 ?? [])] });
   const 缺必填 = p.必填?.还差.length ? `还差必填：${p.必填.还差.map(必填叫法).join("、")}；补齐再推` : undefined;
   const 推不了 = 动不了 ?? 往前不了 ?? 缺必填
     ?? (下 ? undefined : p.result ? "先改回某个进程再往前推" : "这是最后一个进程了，接下来点结局");
@@ -1569,7 +1573,14 @@ export default function ProjectDetail({
       )}
       {p.企业版 && p.成交钱 && (
         <>
-          {!p.钱不给 && (<>
+          {/* 折不折：钱都空 + 本节点必填里没有这几项（配了的不折，只折空的非必填项） */}
+          {!p.钱不给 && 折钱 && (
+            <div {...资料行()}>
+              <span {...键}>合同与财务</span>
+              <Button type="link" size="small" data-testid="proj-money-fold" aria-expanded={钱展开} onClick={() => set钱展开(!钱展开)}>{钱展开 ? "收起" : "展开"}</Button>
+            </div>
+          )}
+          {!p.钱不给 && (!折钱 || 钱展开) && (<>
           <div {...资料行()}>
             <span {...键}>定金金额</span>
             <ProjectInlineField<钱格值>
