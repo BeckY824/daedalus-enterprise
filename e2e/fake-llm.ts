@@ -57,7 +57,8 @@ export async function 配好AI(page: Page, baseUrl = "http://127.0.0.1:9/v1") {
   // 纯 ASCII：中文塞进 Authorization 头会在 fetch 那一层就报错，掩盖掉真正的失败原因
   await page.locator("#apiKey").locator("visible=true").fill("e2e-not-a-real-key");
   await page.locator("#model").locator("visible=true").fill("e2e-model");
-  await page.getByRole("button", { name: /保\s*存/ }).locator("visible=true").click();
+  // 设置页现在一组一页：「业务与 AI」组里公司天数、能力权重等段落同时可见、各有各的「保存」，只认 AI 接入这一段的那颗
+  await page.locator('[data-set-id="ai.act.aisettingstab1"]').click();
   // 没测过连接会先拦一下：整套 AI 都走这套配置，地址不对会一起失灵
   await page.getByRole("button", { name: "仍然保存" }).locator("visible=true").click();
   // 设置页 11-15 起不弹顶部 message：成没成写在页签底部的就地小条里（InlineNote，role=status）

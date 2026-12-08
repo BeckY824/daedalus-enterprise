@@ -32,9 +32,9 @@ async function 登录(page: Page) {
 /** 别的分类里也有「保存」按钮，所以定位必须限定在当前这一栏里（批 4 起只渲染选中的那一栏，
  *  但限定这件事不该依赖「另一栏恰好没渲染」） */
 async function 打开业务配置(page: Page) {
-  await page.goto("/settings");
-  await page.getByRole("tab", { name: "业务配置" }).click();
-  const 面板 = page.getByRole("tabpanel", { name: "业务配置" });
+  // 设置页一组一页：左栏只列当前组的段，直接带 ?tab=business 落到「业务与 AI」组的这一段；段是 section#business（标题「业务配置」）
+  await page.goto("/settings?tab=business");
+  const 面板 = page.locator("section#business");
   await expect(面板.getByLabel("客户叫什么")).toBeVisible();
   return 面板;
 }
@@ -205,9 +205,8 @@ test.describe.serial("业务配置", () => {
 
   test("AI 接入：只有两个选择，接口地址收进「其它」里", async ({ page }) => {
     await 登录(page);
-    await page.goto("/settings");
-    await page.getByRole("tab", { name: "AI 接入" }).click();
-    const 面板 = page.getByRole("tabpanel", { name: "AI 接入" });
+    await page.goto("/settings?tab=ai");
+    const 面板 = page.locator("section#ai");
 
     // 两个选择，不是一堆字段。企业版装在客户自己的服务器上，「我们的」说成「服务器上配好的」
     const 企业版 = process.env.CRM_ENTERPRISE === "1";

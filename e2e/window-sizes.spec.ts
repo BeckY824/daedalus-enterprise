@@ -239,8 +239,8 @@ test.describe("窗口最窄、面板开着", () => {
       await page.setViewportSize({ width: 1024, height: 768 });
       await 登录(page);
       await page.goto(`/customers/${c.id}`);
-      const 开键 = page.getByRole("navigation", { name: "主导航" }).getByRole("button", { name: /打开 AI 面板/ });
-      if (await 开键.isVisible()) await 开键.click();
+      // 12-07 起侧栏没有「问一句」入口了（用户要求删），面板收着时靠 ⌘J / Ctrl+J 开
+      if (!(await page.locator("aside.dock").isVisible())) await page.keyboard.press("ControlOrMeta+j");
       await expect(page.locator("aside.dock")).toBeVisible();
       const 名 = page.getByRole("main").locator(".rec-head-name").first();
       await expect(名).toContainText("钱同学");

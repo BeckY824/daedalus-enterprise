@@ -3,7 +3,7 @@
 import { useBusinessTimeZone } from "@/lib/business-client";
 import { 同名带邮箱 } from "@/lib/utils";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { ConfigProvider } from "antd";
 import { useSearchParams, usePathname } from "next/navigation";
 import { PageHead } from "@/components/ui";
@@ -93,16 +93,19 @@ function 找卡(容器: HTMLElement, 词: string): HTMLElement | null {
  * 没有 IntersectionObserver（测试环境、极老浏览器）直接全挂。
  */
 function LazySeg({ 强, 最小高 = 320, children }: { 强: boolean; 最小高?: number; children: React.ReactNode }) {
-  const [挂, set挂] = useState(() => typeof IntersectionObserver === "undefined");
+  // 初值不能直接看 typeof IntersectionObserver：服务端没有它（得 true）、浏览器有（得 false），首帧两边画的不一样 = Hydration failed。
+  // useSyncExternalStore：服务端和水合那一帧都用 false，水合完才读真值——没有 IO（测试环境、极老浏览器）就全挂
+  const 无观察器 = useSyncExternalStore(() => () => {}, () => typeof IntersectionObserver === "undefined", () => false);
+  const [挂, set挂] = useState(false);
   const 框 = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const el = 框.current;
-    if (挂 || 强 || !el) return;
+    if (挂 || 强 || 无观察器 || !el) return;
     const io = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) set挂(true); }, { rootMargin: "1200px 0px" });
     io.observe(el);
     return () => io.disconnect();
-  }, [挂, 强]);
-  if (挂 || 强) return <>{children}</>;
+  }, [挂, 强, 无观察器]);
+  if (挂 || 强 || 无观察器) return <>{children}</>;
   const 样: React.CSSProperties = { minHeight: 最小高 };
   return <div ref={框} className="set-sec-ph" aria-busy="true" style={样}>正在加载…</div>;
 }

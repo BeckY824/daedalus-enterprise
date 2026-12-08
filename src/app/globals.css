@@ -7343,6 +7343,12 @@ button.proj-miss-chip { cursor: pointer; }
 :root:root .shell:has(.cli-ck) > .main:has(.cli-paper) { height: calc(100dvh - 2 * var(--shell-card-gap)); }
 :root:root .shell:has(.cli-ck) > .pane-chat { margin: var(--shell-card-gap) 0 var(--shell-card-gap) var(--shell-card-gap); top: var(--shell-card-gap); height: calc(100vh - 2 * var(--shell-card-gap)); border: 0; border-radius: var(--r-pop); overflow: hidden; background: var(--shell-card-bg); }
 :root:root .shell:has(.cli-ck):has(> .pane-chat) > .main { margin-left: var(--shell-card-gap); }
+/* 首页对话列表是 overflow: hidden 的白卡：宽度把手原来骑在卡右缘外 3px（right: -3px），被裁掉一半、中心点落在卡外的空隙里点不到，整条拖不动。收进卡里 */
+:root:root .shell:has(.cli-ck) > .pane-chat > .rail-resizer { right: 0; }
+/* 手机：白卡外边距 8 + 正文内边距 4 = 问答框离屏边 12（D-2 老规矩；原来 8 + 12 = 20，比 12 多 8） */
+@media (max-width: 767px) {
+  :root:root .shell:has(.cli-ck) > .main { --content-pad-x: 4px; }
+}
 /* 对话区里不再有第二层框：框内的白底、描边、圆角都去掉，只剩外面那块白卡；输入框自己的圆角描边照旧 */
 :root:root .cli-ck .cli-frame { border: 0; border-radius: 0; background: none; }
 

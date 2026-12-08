@@ -149,7 +149,7 @@ export default function TrashTab() {
             ),
           },
           {
-            title: "什么时候删的",
+            title: "删除时间",
             dataIndex: "deletedAt",
             width: 100,
             render: (v: string, r) => (

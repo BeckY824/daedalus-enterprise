@@ -190,6 +190,11 @@ it.each([390, 375])("%ipx（照 AppShell 外壳）：问答框左右各留 12、
   const { page, errors } = await 开({ 宽, 壳: true });
   try {
     await page.evaluate(() => { (document.querySelector(".shell > nav") as HTMLElement).style.display = "none"; });
+    // 等布局稳定再量：.main 上有 transition: all，白卡外边距（:has(.cli-ck) 命中后 0 → 8）在过渡中会量到中间值；连续两次间隔 200ms 读到同一个框左才算稳（12 这个数不放宽）
+    await page.waitForFunction(() => new Promise<boolean>((ok) => {
+      const 左 = () => document.querySelector(".cli-ck .cli-frame")!.getBoundingClientRect().left;
+      const a = 左(); setTimeout(() => ok(a === 左()), 200);
+    }));
     const 原 = await page.evaluate(() => {
       const 框 = document.querySelector(".cli-ck .cli-frame")!.getBoundingClientRect();
       const 行 = document.querySelector(".cli-frame .home-cth-todo")!.getBoundingClientRect();

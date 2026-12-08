@@ -79,6 +79,7 @@ const 总数字 = (page: Page) => page.getByText(/^共 \d+ 条$/).innerText();
 it("选中：下拉变成「负责人 · 李想 ×」标签，× 不用悬停就看得见；点 × 清掉回到原来的下拉；不弹顶部提示", async () => {
   const { page, errors } = await 打开();
   const 原宽 = (await page.getByText("全部负责人").evaluate((e) => e.closest(".list-bar .ant-space-item")!.getBoundingClientRect().width));
+  const 声明宽 = await page.getByText("全部负责人").evaluate((e) => parseFloat((e.closest(".ant-select") as HTMLElement).style.width));
   await 选(page, "负责人", "李想");
   // 标签是我们自己的类（cf-chip），只有正筛着的那一项有
   const 框 = () => page.locator(".cf-chip");
@@ -88,9 +89,12 @@ it("选中：下拉变成「负责人 · 李想 ×」标签，× 不用悬停就
   const 叉 = 框().getByRole("button", { name: /Clear|清除/ });
   expect(await 叉.evaluate((e) => getComputedStyle(e).opacity)).toBe("1");
   expect(await 叉.isVisible()).toBe(true);
-  // 标签跟着字宽，不是原来固定的 150
+  // 标签跟着字宽，不是原来固定的 150。拿「声明的固定宽」比，不拿量出来的 box 比：
+  // 测试页里没选时的下拉在 flex 行里会被挤到约 120（min-width 88 以上随行宽伸缩），而 12-07 的新皮肤（选中粗体 600、前缀左内边距 13px、「名 · 值」带空格）
+  // 让标签自然宽约 120–124（随字体回退不同），拿被挤过的 120 当上限等于拿一个随排版漂的数。标签仍须明显窄于原来那一格声明的 150
   const 宽 = (await 框().boundingBox())!.width;
-  expect(宽).toBeLessThan(原宽);
+  expect(声明宽).toBeGreaterThan(0);
+  expect(宽).toBeLessThan(声明宽 - 16);
   // 别的没选的还是原来的下拉
   expect(await page.getByText("全部阶段").isVisible()).toBe(true);
   await 叉.click();
