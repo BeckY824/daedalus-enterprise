@@ -88,6 +88,19 @@ it("多于 8 个：选择框无输入光标；搜索框在弹层顶部、点开�
   await page.context().close();
 });
 
+it("键盘：弹层里按下箭头移高亮，回车选高亮项", async () => {
+  const { page, errors } = await 打开();
+  await page.getByRole("combobox", { name: "负责人" }).click();
+  await 弹搜(page).waitFor();
+  await page.keyboard.type("王");
+  await expect.poll(() => 看得见的项(page)).toEqual(["王一", "王小二"]);
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Enter");
+  await expect.poll(() => 值(page).then((x) => x.owner)).toBe("id-王小二");
+  expect(errors).toEqual([]);
+  await page.context().close();
+});
+
 it("没对上写「没有匹配的选项」；Esc 关掉，值不变", async () => {
   const { page, errors } = await 打开();
   const 框 = page.getByRole("combobox", { name: "负责人" });
