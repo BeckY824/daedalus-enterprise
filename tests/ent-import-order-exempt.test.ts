@@ -1,6 +1,6 @@
 /**
  * 导入订单豁免节点必填（Even E-735 / E-737）：
- *   1. 订单阶段（phase = "订单"）且是导入来的项目（EntExternalRef(opportunity) ∪ EntImportRow ∪ importBatch ∪ source，不用 importedAt）：
+ *   1. 订单阶段（phase = "订单"）且是导入来的项目（EntExternalRef(opportunity) ∪ EntImportRow ∪ source，且没在系统里被推进订单；不认 importBatch / importedAt）：
  *      - 手动推节点不拦（项目页改节点、看板拖动和预检、首页 AI 推节点）
  *      - 保存后自动推进照常（齐了自动推、不齐不推、不算被拦）
  *      - 项目页不列「还差」、有 result 也不列，展示灰字「导入的历史订单，节点必填不强制」
@@ -107,8 +107,8 @@ afterAll(async () => { await resetDb(); await prisma.$disconnect(); });
 
 describe("导入订单豁免节点必填（各入口一致）", () => {
   it("风险 a：从生产备货一路推到尾款结算途中，提成不会再固定一次或重算", async () => {
-    const p = await 建项目({ phase: "订单", node: "生产备货", amount: 10000, contractAmount: 12000, importBatch: "hist-2026" });
-    const 固定时刻 = new Date("2099-06-01T00:00:00.000Z");
+    const p = await 建项目({ phase: "订单", node: "生产备货", amount: 10000, contractAmount: 12000, source: 历史成交无合同来源 });
+    const 固定时刻 = new Date(Date.now() - 30 * 86_400_000);
     await prisma.entCommission.create({
       data: {
         projectId: p.id,
@@ -132,7 +132,7 @@ describe("导入订单豁免节点必填（各入口一致）", () => {
     expect(c.fixedTotal).toBe(1360);
 
     // 另一单有底价但 fixedAt 为空（比如进订单后才补过、或未固定），订单阶段内推节点也不会触发固定
-    const p2 = await 建项目({ phase: "订单", node: "生产备货", amount: 10000, importBatch: "hist-2026" });
+    const p2 = await 建项目({ phase: "订单", node: "生产备货", amount: 10000, source: 历史成交无合同来源 });
     await prisma.entCommission.create({ data: { projectId: p2.id, basePrice: 8000 } });
     for (const node of ["物流运输", "安装实施", "交付验收", "尾款结算"]) {
       expect(await 改节点(乙, p2.id, { phase: "订单", node, result: null })).toMatchObject({ ok: true });
@@ -177,11 +177,20 @@ describe("导入订单豁免节点必填（各入口一致）", () => {
     expect(await prisma.entRequiredBlock.count({ where: { projectId: p.id } })).toBe(0);
   });
 
-  it("是导入项目单测：EntExternalRef(opportunity) ∪ EntImportRow ∪ importBatch ∪ source，不认 importedAt", async () => {
+  it("是导入项目单测：EntExternalRef(opportunity) ∪ EntImportRow ∪ source，不认 importBatch / importedAt、不豁免在系统里推进订单的", async () => {
     const 仅标记 = await 建项目({ name: "仅importedAt", importedAt: new Date() });
     const 重复 = await 建项目({ name: "重复咨询", source: 重复咨询来源 });
     const 仅记 = await 建项目({ name: "仅记录", source: 仅记录用来源 });
     const 批次 = await 建项目({ name: "带批次", importBatch: "batch-1" });
+    const 补建 = await 建项目({ name: "补建批次订单", importBatch: "fill-nurture-batch" });
+    const x147 = await 建项目({ name: "x147订单", importBatch: "x147-record-only" });
+    const 推进来 = await 建项目({ name: "商机后推进订单", phase: "商机", node: "方案报价", source: 历史分析来源 });
+    await 标对照(推进来.id);
+    await prisma.project.update({ where: { id: 推进来.id }, data: { phase: "订单", node: "生产备货" } });
+    await prisma.projectNodeLog.create({ data: { projectId: 推进来.id, userId: 乙.id, fromPhase: "商机", fromNode: "方案报价", toPhase: "订单", toNode: "生产备货" } });
+    const 导入建 = await 建项目({ name: "导入建项目留痕" });
+    await 标对照(导入建.id);
+    await prisma.projectNodeLog.create({ data: { projectId: 导入建.id, userId: 乙.id, toPhase: "订单", toNode: "生产备货" } });
     const 史源 = await 建项目({ name: "历史分析", source: 历史分析来源 });
     const 无合 = await 建项目({ name: "历史无合同", source: 历史成交无合同来源 });
     const 对照 = await 建项目({ name: "挂对照" });
@@ -192,24 +201,32 @@ describe("导入订单豁免节点必填（各入口一致）", () => {
     expect(是导入来源标记(仅标记)).toBe(false);
     expect(是导入来源标记(重复)).toBe(false);
     expect(是导入来源标记(仅记)).toBe(false);
-    expect(是导入来源标记(批次)).toBe(true);
+    expect(是导入来源标记(批次)).toBe(false);
     expect(是导入来源标记(史源)).toBe(true);
     expect(是导入来源标记(无合)).toBe(true);
 
     expect(await 是导入项目(prisma, 仅标记)).toBe(false);
     expect(await 是导入项目(prisma, 重复)).toBe(false);
     expect(await 是导入项目(prisma, 仅记)).toBe(false);
-    expect(await 是导入项目(prisma, 批次)).toBe(true);
+    expect(await 是导入项目(prisma, 批次)).toBe(false);
+    expect(await 是导入项目(prisma, 补建)).toBe(false);
+    expect(await 是导入项目(prisma, x147)).toBe(false);
+    expect(await 是导入项目(prisma, 推进来)).toBe(false);
+    expect(await 是导入项目(prisma, 导入建)).toBe(true);
     expect(await 是导入项目(prisma, 史源)).toBe(true);
     expect(await 是导入项目(prisma, 无合)).toBe(true);
     expect(await 是导入项目(prisma, 对照)).toBe(true);
     expect(await 是导入项目(prisma, 导行)).toBe(true);
 
-    const 集 = await 导入项目ids(prisma, [仅标记, 重复, 仅记, 批次, 史源, 无合, 对照, 导行]);
+    const 集 = await 导入项目ids(prisma, [仅标记, 重复, 仅记, 批次, 补建, x147, 推进来, 导入建, 史源, 无合, 对照, 导行]);
     expect(集.has(仅标记.id)).toBe(false);
     expect(集.has(重复.id)).toBe(false);
     expect(集.has(仅记.id)).toBe(false);
-    expect(集.has(批次.id)).toBe(true);
+    expect(集.has(批次.id)).toBe(false);
+    expect(集.has(补建.id)).toBe(false);
+    expect(集.has(x147.id)).toBe(false);
+    expect(集.has(推进来.id)).toBe(false);
+    expect(集.has(导入建.id)).toBe(true);
     expect(集.has(史源.id)).toBe(true);
     expect(集.has(无合.id)).toBe(true);
     expect(集.has(对照.id)).toBe(true);
@@ -343,7 +360,7 @@ describe("导入订单豁免节点必填（各入口一致）", () => {
   });
 
   it("导入订单停在没配必填的节点：不下发灰字", async () => {
-    const p = await 建项目({ name: "导入订单无必填", phase: "订单", node: "尾款结算", importBatch: "b1" });
+    const p = await 建项目({ name: "导入订单无必填", phase: "订单", node: "尾款结算", source: 历史成交无合同来源 });
     const 详 = await 读项目详情(乙 as never, p.id);
     if (详.种 !== "有") throw new Error("没读到");
     expect(详.props.p.必填).toBeNull();
