@@ -242,4 +242,14 @@ describe("3.1b 阶段二：「我能做什么」兼管理员按并集，不自�
     expect(单.find((x) => x.事 === "改任何数据")?.能).toBe(false);
     expect(单.find((x) => x.事 === "当负责人、接交接")?.能).toBe(false);
   });
+  it("设线管理员按线显示：设线兼管理员、设线单身份管理员都写「看本线客户和项目」，不再写「看全部」", () => {
+    const 兼 = 我能做什么(["admin", "sales_mgr"], "只读管理员", true);
+    expect(兼.find((x) => x.事 === "看本线客户和项目")?.能).toBe(true);
+    expect(兼.some((x) => x.事 === "看全部客户和项目")).toBe(false);
+    expect(兼.find((x) => x.事 === "看本线客户和项目")?.注).toContain("按所兼角色");
+    const 单 = 我能做什么(["admin"], "只读管理员", true);
+    expect(单.find((x) => x.事 === "看本线客户和项目")?.能).toBe(true);
+    expect(单.some((x) => x.事 === "看全部客户和项目")).toBe(false);
+    expect(我能做什么(["admin"], "只读管理员", false).some((x) => x.事 === "看全部客户和项目")).toBe(true);
+  });
 });
