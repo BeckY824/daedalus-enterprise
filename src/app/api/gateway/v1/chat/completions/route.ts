@@ -6,7 +6,7 @@ import { 按问题扣一次, 规整请求id, 退这一次, 每问最多步, 背�
 import { 背调超时 } from "@/lib/research/retry";
 import { 读价目, 模型花费元 } from "@/lib/research/price";
 import { 是背调 } from "@/lib/research/runs-memory";
-import { consumeAiQuota } from "@/lib/ai-quota";
+import { consumeAiQuotaPersist } from "@/lib/ai-quota-db";
 import { 读用量, 记一次 } from "@/lib/tenant/ai-cost";
 import { 抹掉密钥 } from "@/lib/secret";
 import { 是余额不足, 余额告警 } from "@/lib/upstream-alert";
@@ -140,7 +140,7 @@ async function 处理请求(req: Request) {
   // 背调（research/start 开过的 runId）一次要几十步，免频率闸的步数和扣费那边一样放宽到 背调最多步
   const 免闸步数 = 早问题id && 是背调(accountId, 早问题id) ? 背调最多步 : 每问最多步;
   if (!见过 || ++见过.n > 免闸步数) {
-    const 等 = consumeAiQuota(`gw:${accountId}`);
+    const 等 = await consumeAiQuotaPersist(`gw:${accountId}`);
     if (等 !== null) return 网关错误(429, `请求太频繁，请 ${等} 秒后再试`);
     if (早问题id && !见过) 记下问过(`${accountId}:${早问题id}`);
   }

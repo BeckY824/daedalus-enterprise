@@ -30,7 +30,7 @@ vi.mock("@/lib/business", async () => {
   return { getBusiness: async () => (业务.次数++, { ...DEFAULT_BUSINESS, projectMode: 业务.项目模式 }) };
 });
 vi.mock("@/lib/enterprise/view-as", async (orig) => ({ ...(await orig<typeof import("@/lib/enterprise/view-as")>()), 正在切换视图: async () => false, 视图外部拦: async () => {} }));
-vi.mock("@/lib/ai-quota", () => ({ consumeUserAiQuota: () => null }));
+vi.mock("@/lib/ai-quota-db", () => ({ consumeUserAiQuotaPersist: async () => null }));
 vi.mock("@/lib/ai-usage", () => ({ recordAiUse: async () => {} }));
 
 let runAgent调用 = 0;
