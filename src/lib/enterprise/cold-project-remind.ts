@@ -32,6 +32,17 @@ export async function 冷项目分档(org: 组织, 规则: 组织规则, 现在:
   const 出 = new Map<string, 冷项目收件>();
   if (!能力(能力表.项目) || !冷项目新节奏开()) return 出; // 新节奏开关关 = 不出冷项目提醒（和 c2 现状一致）
   const 档 = 新节奏档;
+  const 取 = (u: string) => { let s = 出.get(u); if (!s) { s = { 负责: [], 上级: [], 总管: [], 待选: [], 代管: [], 结果: [] }; 出.set(u, s); } return s; };
+  // 结束 / 放回后项目已不在冷项目里，结果行也要发（不能因为没有冷项目就提前返回）
+  const 收结果 = async () => {
+    // 三选一结果只通知直属上级、进当天汇总（E-908），不通知条线总管理
+    for (const r of await 读三选一结果(现在)) {
+      const u = 原负责人上级(org, r.负责人); // 无上级就跳过，不兜底到条线总管理（E-908）
+      if (u) 取(u).结果.push({ 客户名: r.客户名, 负责人: r.负责人, 选择: r.选择 });
+      // 3 次用完后选的结束 / 放回：抄条线总管理（E-989）；直属上级与总管理是同一人的不重复
+      if (r.用满) for (const t of 找条线总管理(org, r.线, r.负责人)) if (t !== u) 取(t).结果.push({ 客户名: r.客户名, 负责人: r.负责人, 选择: r.选择 });
+    }
+  };
   const 项目们 = await prisma.project.findMany({
     where: {
       phase: { in: ["线索", "商机"] }, result: null, pooledAt: null, deletedAt: null, ownerId: { not: "" },
@@ -39,7 +50,7 @@ export async function 冷项目分档(org: 组织, 规则: 组织规则, 现在:
     },
     select: { id: true, ownerId: true, customerId: true, customer: { select: { id: true, salesOwnerId: true, name: true, shortName: true, customerNo: true, bizLine: true } } },
   });
-  if (!项目们.length) return 出;
+  if (!项目们.length) { await 收结果(); return 出; }
   // 驻场暂缓（E-671）：客户负责人今天在暂缓中的客户不计冷项目（同客户页 tri-state-detail 用客户.salesOwnerId 判，不是项目负责人）；存档只读一遍
   const 暂缓存 = await 读驻场暂缓();
   const 今天 = beijingDay(现在);
@@ -98,7 +109,6 @@ export async function 冷项目分档(org: 组织, 规则: 组织规则, 现在:
     // 负责人已停用且今天已有「代管」行（到点）的项目：上级不再另收「抄送」行（同一批人收两条）
     if (提醒日 && !(到点 && !已选放回.has(p.id) && !本人在职(org, p.ownerId))) 并(上级行们, `${k}\n上级`, 天, p);
   }
-  const 取 = (u: string) => { let s = 出.get(u); if (!s) { s = { 负责: [], 上级: [], 总管: [], 待选: [], 代管: [], 结果: [] }; 出.set(u, s); } return s; };
   // 上级行和总管行装的是不同项目，各发一行不算重发；负责人本人收到哪一档的高档行，只扣掉负责人那一层里的那一档
   for (const [k, { 行, 线 }] of 总管行们) {
     const 前缀 = k.slice(0, -"\n总管".length);
@@ -122,13 +132,7 @@ export async function 冷项目分档(org: 组织, 规则: 组织规则, 现在:
     else for (const u of 找直属上级(org, 负.线, 负.负责人)) 取(u).代管.push(行); // 负责人已停用：标冷提醒发原直属上级（E-907）
   }
   for (const 行 of 待选们.values()) 取(行.负责人).待选.push(行);
-  // 三选一结果只通知直属上级、进当天汇总（E-908），不通知条线总管理
-  for (const r of await 读三选一结果(现在)) {
-    const u = 原负责人上级(org, r.负责人); // 无上级就跳过，不兜底到条线总管理（E-908）
-    if (u) 取(u).结果.push({ 客户名: r.客户名, 负责人: r.负责人, 选择: r.选择 });
-    // 3 次用完后选的结束 / 放回：抄条线总管理（E-989）；直属上级与总管理是同一人的不重复
-    if (r.用满) for (const t of 找条线总管理(org, r.线, r.负责人)) if (t !== u) 取(t).结果.push({ 客户名: r.客户名, 负责人: r.负责人, 选择: r.选择 });
-  }
+  await 收结果();
   return 出;
 }
 
