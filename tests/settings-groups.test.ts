@@ -96,6 +96,8 @@ describe("设置页 6 组一组一页", () => {
       "org.dept.name": "成员与部门 › 成员与部门",
       "org.member.role": "成员与部门 › 成员与部门",
       "member.table": "成员与部门 › 成员与部门",
+      "dict.custType": "业务与 AI › 字段选项",
+      "project.dict_tabs": "业务与 AI › 字段选项",
       "project.roles": "业务与 AI › 下拉选项",
       "business.sources": "业务与 AI › 下拉选项",
       "business.intro": "业务与 AI › 业务基础",

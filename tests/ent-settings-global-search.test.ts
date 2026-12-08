@@ -36,7 +36,7 @@ describe("E-1026 顶部全局搜索的「设置」一组", () => {
     const h = r.find((x) => x.id === "dict.custType");
     expect(h).toBeTruthy();
     expect(h!.去).toBe("/settings?tab=business#dict.custType");
-    expect(h!.附注).toContain("业务与 AI");
+    expect(h!.附注).toContain("业务与 AI › 字段选项");
   });
 
   it("每个字典类别都能在全局搜索里搜到", () => {
