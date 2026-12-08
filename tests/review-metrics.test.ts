@@ -4,7 +4,7 @@
  */
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { 算产出比, 算成交, 算转化, 算渠道统计, 合并统计, 产出比分布, 是有效线索, 判定落定, 有效线索显示, 合计, 运营天数, type 统计用项目 } from "@/lib/enterprise/channel-stats";
-import { 算看板, 算看板底数, 算分期统计, 周期起点, 商机时间, 订单时间, type 看板项目, type 看板渠道 } from "@/lib/enterprise/channel-dash";
+import { 算看板, 算看板底数, 算分期统计, 周期起点, 看板各档 as 页看板各档, 商机时间, 订单时间, type 看板项目, type 看板渠道 } from "@/lib/enterprise/channel-dash";
 import { 项目漏斗of } from "@/app/(app)/overview/funnel";
 import { 线索节点of, 线索转商机of, 加总一段, type 一段留痕行, type 一段结局行 } from "@/app/(app)/overview/project-stats";
 import { 按id汇总, 签约总额 } from "@/app/(app)/overview/data";
@@ -20,14 +20,14 @@ import { rateRows, sumRows } from "@/lib/report-query";
 import {
   按币种合计, 产出比, 进累计成交, 是有效线索 as 层有效, 判定已落定, 有效线索格, 运营天数 as 层天数,
   渠道转化, 渠道列表数, 合并渠道数, 产出比分布数, 周期起点 as 层周期, 商机时间 as 层商机时间, 订单时间 as 层订单时间,
-  渠道分期数, 看板底数, 看板一屏,
+  渠道分期数, 看板底数, 看板一屏, 看板各档,
   新建项目数, 留痕转化数, 赢单额, 成交笔数, 现状转商机数, 漏斗, 线索瀑布, 一段合计,
   问数据线索, 问数据签约, 合同签约额, 按维汇总, 沟通条数, 卡点分布, 回款, 客户分布, 按节点数 as 层按节点, 回收提醒,
   type 一段项目, type 留痕, type 结局项目,
 } from "@/lib/review/metrics";
 
-// 不写死日历日期：时钟固定在启动时刻（基），所有样例日期按「北京本月 1 日 00:00 + N 天」推算
-const 基 = Date.now();
+// 时钟固定注入（不读真实今天）：基是固定输入，所有样例日期按「基所在北京月 1 日 00:00 + N 天」推算，期望值由输入算出
+const 基 = Date.UTC(2031, 4, 20, 4, 0, 0);
 const 八时 = 8 * 3600_000;
 const 北京年月 = (t: number) => { const d = new Date(t + 八时); return { y: d.getUTCFullYear(), m: d.getUTCMonth() }; };
 const 月初 = Date.UTC(北京年月(基).y, 北京年月(基).m, 1) - 八时;
@@ -416,5 +416,76 @@ describe("边界：空输入、北京时间跨月跨季", () => {
       expect(层周期("本月", 下)?.toISOString()).toBe(北京(下年月.y, 下年月.m, 1).toISOString());
       expect(层周期("本季", 下)?.toISOString()).toBe(北京(下年月.y, 下季首, 1).toISOString());
     }
+  });
+
+  it("时钟已固定：Date.now() 等于注入的基，不随真实今天变", () => {
+    expect(Date.now()).toBe(基);
+    expect(北京年月(Date.now())).toEqual({ y: 北京年月(基).y, m: 北京年月(基).m });
+  });
+
+  // 三组边界：期望值只由输入的（年、月）按独立算术推出——月初 / 季初 = 北京当月、当季 1 日零点
+  describe.each([0, 3, 6, 9])("季度第一天（月 %i）", (月) => {
+    const 年 = 北京年月(基).y;
+    it("零点整：本月 = 本季 = 当天零点；前一秒回到上一季", () => {
+      const 首 = 北京(年, 月, 1);
+      expect(层周期("本月", 首)?.toISOString()).toBe(首.toISOString());
+      expect(层周期("本季", 首)?.toISOString()).toBe(首.toISOString());
+      const 前 = new Date(首.getTime() - 1000);
+      const 前年月 = 北京年月(前.getTime());
+      expect(层周期("本月", 前)?.toISOString()).toBe(北京(前年月.y, 前年月.m, 1).toISOString());
+      expect(层周期("本季", 前)?.toISOString()).toBe(北京(月 === 0 ? 年 - 1 : 年, 月 === 0 ? 9 : 月 - 3, 1).toISOString());
+      expect(层周期("全部", 首)).toBeNull();
+    });
+    it("当天 23:59:59 仍在本季第一个月；本季首月 1 日起 90 天内同一季起点", () => {
+      const 晚 = new Date(北京(年, 月, 2).getTime() - 1000);
+      expect(层周期("本月", 晚)?.toISOString()).toBe(北京(年, 月, 1).toISOString());
+      expect(层周期("本季", 晚)?.toISOString()).toBe(北京(年, 月, 1).toISOString());
+      expect(层周期("本季", 晚)?.toISOString()).toBe(周期起点("本季", 晚)?.toISOString());
+    });
+  });
+
+  describe("年末最后一天", () => {
+    const 年 = 北京年月(基).y;
+    it.each([["零点", 0], ["中午", 12 * 3600], ["最后一秒", 86400 - 1]])("12 月 31 日%s：本月 = 12 月 1 日，本季 = 10 月 1 日，年份不进位", (_n, 秒) => {
+      const t = 北京(年, 11, 31, 秒);
+      expect(层周期("本月", t)?.toISOString()).toBe(北京(年, 11, 1).toISOString());
+      expect(层周期("本季", t)?.toISOString()).toBe(北京(年, 9, 1).toISOString());
+      expect(层周期("本月", t)?.toISOString()).toBe(周期起点("本月", t)?.toISOString());
+      expect(层周期("本季", t)?.toISOString()).toBe(周期起点("本季", t)?.toISOString());
+    });
+    it("年末当天：看板各档的本月 / 本季起点与周期起点一致，终点无穷", () => {
+      const t = 北京(年, 11, 31, 12 * 3600);
+      const 档 = 看板各档(t);
+      expect(档.map((x) => x[0])).toEqual(["本月", "本季", "全部"]);
+      expect(档[0]).toEqual(["本月", 北京(年, 11, 1).getTime(), Infinity]);
+      expect(档[1]).toEqual(["本季", 北京(年, 9, 1).getTime(), Infinity]);
+      expect(档[2]).toEqual(["全部", -Infinity, Infinity]);
+      expect(档).toEqual(页看板各档(t));
+    });
+  });
+
+  describe("跨年", () => {
+    const 年 = 北京年月(基).y;
+    it("12 月 31 日 23:59:59 与次年 1 月 1 日 00:00:00 相差一秒，起点相差整整跨年", () => {
+      const 旧 = 北京(年, 11, 31, 86400 - 1), 新 = new Date(旧.getTime() + 1000);
+      expect(新.toISOString()).toBe(北京(年 + 1, 0, 1).toISOString());
+      expect(层周期("本月", 旧)?.toISOString()).toBe(北京(年, 11, 1).toISOString());
+      expect(层周期("本月", 新)?.toISOString()).toBe(北京(年 + 1, 0, 1).toISOString());
+      expect(层周期("本季", 旧)?.toISOString()).toBe(北京(年, 9, 1).toISOString());
+      expect(层周期("本季", 新)?.toISOString()).toBe(北京(年 + 1, 0, 1).toISOString());
+    });
+    it("跨年的看板各档、分期底数：新年第一秒起点是新年 1 月 1 日，旧年最后一秒的数据落在旧档", () => {
+      const 旧 = 北京(年, 11, 31, 86400 - 1), 新 = new Date(旧.getTime() + 1000);
+      expect(看板各档(新)).toEqual(页看板各档(新));
+      expect(看板各档(旧)).toEqual(页看板各档(旧));
+      const 项: 看板项目[] = [{ channelId: "a", phase: "线索", result: null, amount: 0, currency: "CNY", createdAt: 旧, 节点们: [] }];
+      const 新底 = 看板底数(["a"], 项, [], 新), 旧底 = 看板底数(["a"], 项, [], 旧);
+      expect(新底).toEqual(算看板底数(["a"], 项, [], 新));
+      expect(旧底).toEqual(算看板底数(["a"], 项, [], 旧));
+      // 旧年最后一秒创建的线索：旧年那一秒的本月里有，新年第一秒的本月里没有，「全部」两边都有
+      expect(旧底["本月"]!.a.线索).toBe(1);
+      expect(新底["本月"]!.a.线索).toBe(0);
+      expect(新底["全部"]!.a.线索).toBe(1);
+    });
   });
 });
