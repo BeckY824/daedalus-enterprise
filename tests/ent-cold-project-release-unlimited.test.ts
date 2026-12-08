@@ -161,7 +161,7 @@ describe("E-1019 读冷项目起算日与回收同口径", () => {
     const { c, p } = await 冷项目(新节奏档.三选一 * 3);
     const 导入于 = new Date(现在.getTime() - 新节奏档.三选一 * 2 * 天); // 导入完成日
     const 批 = await raw.entImportBatch.create({ data: { source: "excel", status: "done", finishedAt: 导入于 } });
-    await raw.entImportRow.create({ data: { batchId: 批.id, entity: "customer", externalId: "x", targetId: c, kind: "create" } });
+    await raw.entImportRow.create({ data: { batchId: 批.id, entity: "customer", externalId: "x", targetId: c, kind: "create", written: "{}" } });
     const 起算 = 计时起算日({ 系统起算日: (await 生效组织规则()).超时回收.起算日 || undefined, 导入完成日: beijingDay(导入于) });
     expect(起算).not.toBeNull();
     const 预期 = 差天(起算!, 今天);
