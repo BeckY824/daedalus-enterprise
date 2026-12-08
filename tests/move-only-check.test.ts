@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { 比对, 外部改动 } from "../scripts/ci/move-only-check.mjs";
+import { 比对, 比对带提示, 外部改动 } from "../scripts/ci/move-only-check.mjs";
 
 const 拆前 = `
 import { x } from "./x";
@@ -49,17 +49,17 @@ describe("move-only-check：改了的样例要报出来", () => {
 
   it("改了函数体", () => {
     const 新 = 新好.replace("a + b", "a - b");
-    expect(比对(拆前, [原, 新])).toEqual(["声明内容变了：加"]);
+    expect(比对(拆前, [原, 新])).toEqual(["声明内容变了：值:加"]);
   });
 
   it("改了初始值", () => {
     const 新 = 新好.replace('["a", "b"]', '["a", "c"]');
-    expect(比对(拆前, [原, 新])).toEqual(["声明内容变了：表"]);
+    expect(比对(拆前, [原, 新])).toEqual(["声明内容变了：值:表"]);
   });
 
   it("丢了声明、多了声明", () => {
-    expect(比对(拆前, [原, 新好.replace(/export type[^\n]*/, "")])).toContain("丢失声明：键");
-    expect(比对(拆前, [原, 新好 + "\nexport const 多 = 1;"])).toContain("多出声明：多");
+    expect(比对(拆前, [原, 新好.replace(/export type[^\n]*/, "")])).toContain("丢失声明：类型:键");
+    expect(比对(拆前, [原, 新好 + "\nexport const 多 = 1;"])).toContain("多出声明：值:多");
   });
 
   it("原文件没转出：对外导出少了", () => {
@@ -68,7 +68,7 @@ describe("move-only-check：改了的样例要报出来", () => {
   });
 
   it("同名声明出现在两个文件", () => {
-    expect(比对(拆前, [原 + `\nexport const 表: readonly string[] = ["a", "b"];`, 新好])).toContain("重复声明（拆后出现在多个文件）：表");
+    expect(比对(拆前, [原 + `\nexport const 表: readonly string[] = ["a", "b"];`, 新好])).toContain("重复声明（拆后出现在多个文件）：值:表");
   });
 });
 
@@ -128,14 +128,14 @@ describe("move-only-check：import / 指令 / 注释 / 解析（opus 七条里�
   // 3 注释
   it("JSDoc 改了：报声明内容变了", () => {
     const r = 比对(`/** 甲 */\nexport function f(){return 1}`, [`/** 乙 */\nexport function f(){return 1}`]);
-    expect(r).toEqual(["声明内容变了：f"]);
+    expect(r).toEqual(["声明内容变了：值:f"]);
   });
   it("JSDoc 被删：报", () => {
-    expect(比对(`/** 甲 */\nexport const a=1;`, [`export const a=1;`])).toEqual(["声明内容变了：a"]);
+    expect(比对(`/** 甲 */\nexport const a=1;`, [`export const a=1;`])).toEqual(["声明内容变了：值:a"]);
   });
   it("中间声明的前导行注释改了：报", () => {
     const r = 比对(`export const a=1;\n// 甲\nexport const b=2;`, [`export const a=1;\n// 乙\nexport const b=2;`]);
-    expect(r).toEqual(["声明内容变了：b"]);
+    expect(r).toEqual(["声明内容变了：值:b"]);
   });
   it("文件头注释（与第一条语句隔空行）不进哈希：随便改不误报", () => {
     expect(比对(`export const a=1;`, [`// 生成的文件 v1\n\nexport const a=1;`])).toEqual([]);
@@ -145,7 +145,7 @@ describe("move-only-check：import / 指令 / 注释 / 解析（opus 七条里�
   // 7 解析
   it(".tsx 按 TSX 解析：JSX 属性改了能报，不误报", () => {
     const 前 = `export const C=()=> <div a="1">x</div>;`;
-    expect(比对(前, [`export const C=()=> <div a="2">x</div>;`], ["/r/c.tsx"])).toEqual(["声明内容变了：C"]);
+    expect(比对(前, [`export const C=()=> <div a="2">x</div>;`], ["/r/c.tsx"])).toEqual(["声明内容变了：值:C"]);
     expect(比对(前, [前], ["/r/c.tsx"])).toEqual([]);
   });
   it("语法错：抛错（脚本退出码 2）", () => {
@@ -153,5 +153,98 @@ describe("move-only-check：import / 指令 / 注释 / 解析（opus 七条里�
   });
   it(".tsx 内容按 .ts 名字传会解析失败（证明文件名真传进去了）", () => {
     expect(() => 比对(`export const C=()=> <div>x</div>;`, [`export const C=()=> <div>x</div>;`], ["/r/c.ts"])).toThrow(/解析失败/);
+  });
+});
+
+describe("move-only-check：opus 第二轮 4、5、a、b", () => {
+  const O = "/r/a/o.ts";
+  const N = "/r/a/n/x.ts";
+  const 名 = [O, N];
+
+  // 4 同名声明
+  it("函数重载：改了其中一条签名报，原样挪走不误报", () => {
+    const 前 = `export function f(a: string): string;\nexport function f(a: number): number;\nexport function f(a: any) { return a; }`;
+    expect(比对(前, [`export { f } from "./n/x";`, 前], 名)).toEqual([]);
+    expect(比对(前, [`export { f } from "./n/x";`, 前.replace("a: number): number", "a: boolean): number")], 名)).toEqual(["声明内容变了：值:f"]);
+  });
+  it("重载少了一条：报（不能只留最后一个）", () => {
+    const 前 = `export function f(a: string): string;\nexport function f(a: any) { return a; }`;
+    expect(比对(前, [`export function f(a: any) { return a; }`])).toEqual(["声明内容变了：值:f"]);
+  });
+  it("zod 写法同名 const + type：各自一键，改 type 能报，原样挪走不误报", () => {
+    const 前 = `export const S = z.object({});\nexport type S = z.infer<typeof S>;`;
+    expect(比对(前, [`export { S } from "./n/x";`, 前], 名)).toEqual([]);
+    expect(比对(前, [前.replace("z.infer<typeof S>", "string")])).toEqual(["声明内容变了：类型:S"]);
+    expect(比对(前, [`export const S = z.object({});`])).toEqual(["丢失声明：类型:S"]);
+  });
+  it("interface 合并：两段都参与哈希，少一段报", () => {
+    const 前 = `export interface I { a: 1 }\nexport interface I { b: 2 }`;
+    expect(比对(前, [前])).toEqual([]);
+    expect(比对(前, [`export interface I { a: 1 }`])).toEqual(["声明内容变了：类型:I"]);
+    expect(比对(前, [`export interface I { b: 2 }\nexport interface I { a: 1 }`])).toEqual(["声明内容变了：类型:I"]);
+  });
+  it("namespace 合并：改后一段报", () => {
+    const 前 = `export namespace N { export const a = 1; }\nexport namespace N { export const b = 2; }`;
+    expect(比对(前, [前])).toEqual([]);
+    expect(比对(前, [前.replace("b = 2", "b = 3")])).toEqual(["声明内容变了：命名空间:N"]);
+  });
+  it("同名的值和命名空间不互相盖掉", () => {
+    const 前 = `export function g() {}\nexport namespace g { export const x = 1; }`;
+    expect(比对(前, [前.replace("x = 1", "x = 2")])).toEqual(["声明内容变了：命名空间:g"]);
+  });
+
+  // 5 export 状态
+  it("export 关键字不进哈希：只是导出状态变化，不报内容变了", () => {
+    const r = 比对带提示(`const a = 1;\nexport const b = a;`, [`export const a = 1;\nexport const b = a;`]);
+    expect(r.差异).toEqual([]);
+    expect(r.提示).toEqual(["非导出变成导出：值:a"]);
+  });
+  it("导出 → 非导出：报差异", () => {
+    expect(比对(`export const a = 1;`, [`const a = 1;`])).toEqual(["导出变成非导出：值:a", "被拆文件对外导出少了：a"]);
+  });
+  it("拆到新文件后导出 → 非导出：报差异", () => {
+    expect(比对(`export function f() {}`, [`export { f } from "./n/x";`, `function f() {}`], 名)).toContain("导出变成非导出：值:f");
+  });
+  it("函数 / class / type 的 export 也不进哈希", () => {
+    const r = 比对带提示(`function f() {}\nclass C {}\ntype T = 1;\ninterface I {}`, [`export function f() {}\nexport class C {}\nexport type T = 1;\nexport interface I {}`]);
+    expect(r.差异).toEqual([]);
+    expect(r.提示).toHaveLength(4);
+  });
+  it("export { a } 本地转出算导出", () => {
+    expect(比对(`export const a = 1;`, [`const a = 1;\nexport { a };`])).toEqual([]);
+  });
+
+  // a 转出路径
+  it("export { a } from 指向的新文件没声明 a：报", () => {
+    const r = 比对(`export const a = 1;\nexport const b = 2;`, [`export { a, b } from "./n/x";`, `export const a = 1;\nexport const b = 2;`.replace("export const b = 2;", "")], 名);
+    expect(r).toContain(`转出路径不对：${O} 从 /r/a/n/x 转出 b，但该文件没有这个声明`);
+  });
+  it("export { a } from 写成指向别的新文件：报", () => {
+    const M = "/r/a/n/y.ts";
+    const r = 比对(`export const a = 1;\nexport const b = 2;`, [`export { a } from "./n/y";\nexport { b } from "./n/x";`, `export const a = 1;`, `export const b = 2;`], [O, N, M]);
+    expect(r.some((x: string) => x.startsWith("转出路径不对"))).toBe(true);
+  });
+  it("export { a } from 路径正确：0 差异", () => {
+    expect(比对(`export const a = 1;`, [`export { a } from "./n/x";`, `export const a = 1;`], 名)).toEqual([]);
+  });
+
+  // b export = / export default
+  it("export default 换成 export =：报", () => {
+    const r = 比对(`const v = 1;\nexport default v;`, [`const v = 1;\nexport = v;`]);
+    expect(r.length).toBeGreaterThan(0);
+  });
+  it("export default function 改成命名导出：报", () => {
+    const r = 比对(`export default function f() {}`, [`export function f() {}`]);
+    expect(r.length).toBeGreaterThan(0);
+  });
+  it("export default 原样：0 差异", () => {
+    expect(比对(`export default function f() {}`, [`export default function f() {}`])).toEqual([]);
+  });
+});
+
+describe("move-only-check：opus 第二轮 6、c（外部改动 / --allow）", () => {
+  it("allow 里的工具文件不算外部改动", () => {
+    expect(外部改动(["a/o.ts", "scripts/ci/move-only-check.mjs", "scripts/gen.py"], ["a/o.ts", "scripts/ci/move-only-check.mjs"])).toEqual(["被拆文件和新文件之外有改动：scripts/gen.py"]);
+    expect(外部改动(["scripts/gen.py"], ["scripts/gen.py"])).toEqual([]);
   });
 });
