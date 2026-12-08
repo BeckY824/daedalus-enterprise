@@ -27,12 +27,17 @@ import { 片上限字节, 文件上限字节, 建议WiFi字节, 选文件accept 
 import { 文件名打码 } from "@/lib/enterprise/notice-mask";
 import { HoldToTalkPanel } from "@/components/CoachRecorder/HoldToTalkPanel";
 import { 传文件慢话, 建片队列 } from "@/components/CoachRecorder/uploader";
+import { 忙原因数 } from "@/lib/swap-guard";
 import { 建浏览器片存储, 按录音分组, type 片存储 } from "@/components/CoachRecorder/chunk-store";
 
 /** 字节数没有（空、0）写「—」，不写成 1KB */
 const 读大小 = (n: number | null | undefined) => (!n ? "—" : n >= 1024 * 1024 ? `${(n / 1024 / 1024).toFixed(1)}MB` : `${Math.max(1, Math.round(n / 1024))}KB`);
 const 读时长 = (秒: number) => `${Math.floor(秒 / 60)}:${String(Math.floor(秒 % 60)).padStart(2, "0")}`;
 const 百分 = (已: number, 总: number | null) => (总 ? Math.min(100, Math.floor((已 / 总) * 100)) : 0);
+/** 录音面板正在录 / 正在传（本页登记的忙）：这时暂存里有还没进草稿列表的新条，不能当「对不上」清掉 */
+const 面板在录 = () => 忙原因数("录音") + 忙原因数("录音上传") > 0;
+/** 接着传暂存最多等多久（一直 401 / 断网不能无限等） */
+const 续传总上限毫秒 = 10 * 60_000;
 const 等 = (毫秒: number) => new Promise((r) => setTimeout(r, 毫秒));
 const 重试间隔 = [2000, 5000, 15000];
 /** 服务器忙（429）不算进重试次数，但也不无限等：最多等这么多回 */
@@ -354,6 +359,7 @@ export function CoachRecDrafts({ projectId, 项目名, 草稿们, 可提交 = fa
   const 账号 = 数据?.填写人?.id;
   const [暂存们, set暂存们] = useState<{ 录音: string; 段数: number; 片们: { 段: number; 片: number; 数据: Blob }[] }[]>([]);
   const 存储 = useRef<片存储 | null>(null);
+  const 先停 = useRef(false);
   const 草稿号们 = 草稿们.filter((d) => d.status === "上传中" && d.sourceKind !== "上传").map((d) => d.id).join(",");
   useEffect(() => {
     if (!账号) return;
@@ -364,7 +370,7 @@ export function CoachRecDrafts({ projectId, 项目名, 草稿们, 可提交 = fa
       if (!库) return;
       const 组们 = 按录音分组(await 库.列(账号));
       const 在 = new Set(草稿号们.split(",").filter(Boolean));
-      for (const g of 组们) if (!在.has(g.录音)) await 库.清录音(账号, g.录音);
+      if (!面板在录()) for (const g of 组们) if (!在.has(g.录音)) await 库.清录音(账号, g.录音);
       if (!作废) set暂存们(组们.filter((g) => 在.has(g.录音)));
     })().catch(() => {});
     return () => { 作废 = true; };
@@ -380,10 +386,19 @@ export function CoachRecDrafts({ projectId, 项目名, 草稿们, 可提交 = fa
     const q = 建片队列({ 每秒字节: 3000, 账号, 存储: 存储.current });
     q.给编号(g.录音);
     for (const x of g.片们) q.放(x.段, x.片, x.数据);
+    先停.current = false;
+    const 止 = Date.now() + 续传总上限毫秒;
+    let 传完 = false;
     for (;;) {
-      if (await q.等传完(60_000)) break;
+      if (await q.等传完(5_000)) { 传完 = true; break; }
       const s = q.状态();
       if (s.错 || s.停了) break;
+      if (先停.current || Date.now() >= 止) break;
+    }
+    if (!传完 && !q.状态().错) {
+      q.停(true); // 不清暂存：片还在这台设备上，稍后能再点接着传
+      set忙(false);
+      return set错(先停.current ? "已停下，没传完的还在这台设备上，稍后再点「接着传」" : "没传完，稍后再点「接着传」");
     }
     const 失败 = q.状态().错;
     if (失败) { set忙(false); set暂存们((x) => x.filter((y) => y.录音 !== g.录音)); return set错(`${失败}（已传上去的还在，可以保存或删掉）`); }
@@ -446,11 +461,12 @@ export function CoachRecDrafts({ projectId, 项目名, 草稿们, 可提交 = fa
           ) : (
             <PendingCard 录={d} 删={() => set问删(d.id)} 可提交={可提交} 开确认={set确认} 补段={set补} />
           )}
-          {!已暂停 && 暂存们.filter((g) => g.录音 === d.id).map((g) => (
+          {!已暂停 && 补?.id !== d.id && !(d.status === "上传中" && d.sourceKind !== "上传" && 面板在录()) && 暂存们.filter((g) => g.录音 === d.id).map((g) => (
             <div key={g.录音} className="crec-draft-row" data-testid="crec-local-left">
               <span className="crec-draft-t">有 {g.段数} 段没传完（还在这台设备上）</span>
               <span className="crec-acts">
                 <Button size="small" type="primary" loading={忙} onClick={() => void 接着传暂存(g)} data-testid="crec-local-resume">接着传</Button>
+                {忙 && <Button size="small" onClick={() => { 先停.current = true; }} data-testid="crec-local-stop">先停下</Button>}
                 <Button size="small" danger type="text" disabled={忙} onClick={() => void 丢暂存(g.录音)} data-testid="crec-local-drop">丢掉</Button>
               </span>
             </div>

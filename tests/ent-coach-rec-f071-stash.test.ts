@@ -157,5 +157,48 @@ it("开关关时（已暂停）：草稿行只有保存已传的 / 删掉，没�
   expect(段).toContain("保存已传的");
   expect(段).toContain("删掉");
   expect(段).not.toMatch(/接着传|提交整理|补段|set续|set补/);
-  expect(草稿条).toContain("{!已暂停 && 暂存们.filter");
+  expect(草稿条).toContain("{!已暂停 && 补?.id !== d.id");
+});
+
+it("409「正在合成」只是这会儿不收：不清暂存；别的 4xx 照清", async () => {
+  const 存 = 建内存片存储();
+  const q = 建片队列({ 每秒字节: 3000, 账号: "u1", 存储: 存, 取: (async () => 回(409, { error: "正在合成录音文件，稍等几秒再看" })) as typeof fetch });
+  q.给编号("c1");
+  q.放(1, 0, 块(10));
+  await vi.advanceTimersByTimeAsync(50);
+  expect(q.状态().错).toContain("正在合成");
+  expect(键们(存)).toEqual(["u1/c1/1/0"]);
+  const 存2 = 建内存片存储();
+  const q2 = 建片队列({ 每秒字节: 3000, 账号: "u1", 存储: 存2, 取: (async () => 回(400, { error: "不行" })) as typeof fetch });
+  q2.给编号("c2");
+  q2.放(1, 0, 块(10));
+  await vi.advanceTimersByTimeAsync(50);
+  expect(键们(存2)).toEqual([]);
+});
+
+it("停(true) 保留暂存、停(不带) 清暂存；一直断网时等传完到点返回 false，不无限等", async () => {
+  const 存 = 建内存片存储();
+  const q = 建片队列({ 每秒字节: 3000, 账号: "u1", 存储: 存, 取: (async () => Promise.reject(new TypeError("断网"))) as typeof fetch });
+  q.给编号("c1");
+  q.放(1, 0, 块(10));
+  const 等完 = q.等传完(5_000);
+  await vi.advanceTimersByTimeAsync(6_000);
+  expect(await 等完).toBe(false);
+  q.停(true);
+  expect(键们(存)).toEqual(["u1/c1/1/0"]);
+  const q2 = 建片队列({ 每秒字节: 3000, 账号: "u1", 存储: 存, 取: (async () => Promise.reject(new TypeError("断网"))) as typeof fetch });
+  q2.给编号("c1");
+  q2.停();
+  await vi.advanceTimersByTimeAsync(10);
+  expect(键们(存)).toEqual([]);
+});
+
+it("草稿条源码约定：接着传有总时长上限 + 先停下按钮；清暂存和草稿上的提示在面板录着时让开", () => {
+  expect(草稿条).toContain("续传总上限毫秒");
+  expect(草稿条).toContain("没传完，稍后再点「接着传」");
+  expect(草稿条).toContain('data-testid="crec-local-stop"');
+  expect(草稿条).toContain("q.停(true)");
+  expect(草稿条).not.toMatch(/for \(;;\) \{\n\s+if \(await q\.等传完\(60_000\)\)/);
+  expect(草稿条).toContain("if (!面板在录()) for (const g of 组们)");
+  expect(草稿条).toContain("补?.id !== d.id && !(d.status");
 });
