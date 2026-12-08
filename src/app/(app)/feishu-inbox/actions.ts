@@ -6,11 +6,24 @@
  */
 import { revalidatePath } from "next/cache";
 import { requireUser } from "@/lib/auth";
-import { 处理入站, type 入站动作, type 入站动作结果 } from "@/lib/enterprise/feishu-inbox";
+import { 处理入站, 挑客户写入, 搜客户, type 入站动作, type 入站动作结果, type 挑客户结果 } from "@/lib/enterprise/feishu-inbox";
 
 export async function 处理飞书入站(id: string, 动作: 入站动作): Promise<入站动作结果> {
   const me = await requireUser();
   const r = await 处理入站(me, id, 动作);
   if (r.ok) revalidatePath("/feishu-inbox");
   return r;
+}
+
+/** 发送人本人挑一位（本人看得见的）客户，把这条消息写成跟进 */
+export async function 挑客户写入飞书入站(id: string, customerId: string): Promise<挑客户结果> {
+  const me = await requireUser();
+  const r = await 挑客户写入(me, id, customerId);
+  if (r.ok) revalidatePath("/feishu-inbox");
+  return r;
+}
+
+export async function 搜飞书挑客户(q: string): Promise<{ id: string; name: string }[]> {
+  await requireUser();
+  return 搜客户(q);
 }

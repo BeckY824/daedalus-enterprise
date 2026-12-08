@@ -26,6 +26,7 @@ import {
   落入站消息,
 } from "@/lib/enterprise/inbound-ingest";
 
+const 加列迁移们 = ["20261208100000-inbound-followup-id.sql", "20261208100001-inbound-draft-json.sql"].map((f) => path.resolve(__dirname, "../migrations", f));
 const 迁移文件 = path.resolve(__dirname, "../migrations/20261205160000-inbound-communication-ingest.sql");
 const 表名 = "InboundCommunicationIngest";
 
@@ -85,12 +86,16 @@ describe("两条安装路径一致（schema.prisma ↔ 迁移 SQL）", () => {
     const db = new DatabaseSync(path.join(目录, "mig.db"));
     try {
       const sql = readFileSync(迁移文件, "utf8");
+      // 加列迁移：第一遍加上；第二遍抛 duplicate column name 是预期（所有 runner 把它当跳过，见 migrations/README.md 第 4 条）
+      const 加列们 = 加列迁移们.map((f) => readFileSync(f, "utf8"));
       expect(() => db.exec(sql)).not.toThrow();
+      for (const c of 加列们) expect(() => db.exec(c)).not.toThrow();
       db.prepare(
         `INSERT INTO "${表名}" ("id","channel","externalMessageId","senderExternalId","rawContent","updatedAt") VALUES (?,?,?,?,?,?)`,
       ).run("ing-1", "feishu", "ev-1", "ou-1", '{"text":"hi"}', new Date().toISOString());
       // 第二遍重跑幂等，已有记录原样保留
       expect(() => db.exec(sql)).not.toThrow();
+      for (const c of 加列们) expect(() => db.exec(c)).toThrow(/duplicate column name/);
       expect((db.prepare(`SELECT count(*) AS n FROM "${表名}"`).get() as { n: number }).n).toBe(1);
 
       const 升级 = {

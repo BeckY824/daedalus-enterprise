@@ -132,10 +132,10 @@ describe("开关开着：只显示有权看的条目", () => {
     });
   });
 
-  it("销售 A：自己飞书号发的 + 关联自己客户的；看不到无关那条", async () => {
+  it("销售 A：只看自己飞书号发的（关联自己客户的别人发的也不看）；看不到无关那条", async () => {
     开关(true);
     await 作为(销售A, async () => {
-      expect(ids(await 待确认列表({ id: 销售A }))).toEqual(ids([{ id: 条A }, { id: 条客户 }]));
+      expect(ids(await 待确认列表({ id: 销售A }))).toEqual(ids([{ id: 条A }]));
     });
   });
 
@@ -172,17 +172,14 @@ describe("审后补：可见规则、发送人姓名、已处理的条目、非�
   const 造 = (e: string, s: string, extra: object = {}) =>
     raw.inboundCommunicationIngest.create({ data: { channel: "feishu", externalMessageId: e, senderExternalId: s, rawContent: 事件(e), ...extra } });
 
-  it("只靠「项目可见」放行：销售 B 是项目负责人但看不到客户 → 条目在列表里、项目名有、客户名不外露；动作可做", async () => {
+  it("E-1083 收窄：销售 B 是项目负责人但不是发送人 → 看不到、动作被拒（可见只认自己发的）", async () => {
     开关(true);
     const 项目B = (await raw.project.create({ data: { name: "QA-项目乙", customerId: 客户A, ownerId: 销售B, creatorId: 销售A } })).id;
     const 条 = (await 造("p1", 号陌生, { customerId: 客户A, projectId: 项目B })).id;
     忘掉企业版范围();
     await 作为(销售B, async () => {
-      const 行 = await 待确认列表({ id: 销售B });
-      expect(ids(行)).toEqual([条]);
-      expect(行[0].客户).toBeNull();
-      expect(行[0].项目?.id).toBe(项目B);
-      expect(await 处理飞书入站(条, "已看")).toEqual({ ok: true });
+      expect(ids(await 待确认列表({ id: 销售B }))).toEqual([]);
+      expect((await 处理飞书入站(条, "已看")).ok).toBe(false);
     });
     await raw.project.delete({ where: { id: 项目B } });
   });
@@ -213,7 +210,10 @@ describe("审后补：可见规则、发送人姓名、已处理的条目、非�
     const 已 = [(await 造("d1", 号A, { status: "discarded" })).id, (await 造("d2", 号A, { status: "confirmed" })).id, (await 造("d3", 号A, { status: "failed" })).id];
     await 作为(总管, async () => {
       const 行 = await 待确认列表({ id: 总管 });
-      for (const id of 已) expect(行.some((r) => r.id === id)).toBe(false);
+      // 已写入（confirmed）的留在列表里给发送人看结果；已忽略 / 失败的不进
+      expect(行.some((r) => r.id === 已[0])).toBe(false);
+      expect(行.some((r) => r.id === 已[1])).toBe(true);
+      expect(行.some((r) => r.id === 已[2])).toBe(false);
       for (const id of 已) for (const 动作 of ["忽略", "已看"] as const) expect((await 处理飞书入站(id, 动作)).ok).toBe(false);
     });
     expect((await raw.inboundCommunicationIngest.findMany({ where: { id: { in: 已 } }, orderBy: { externalMessageId: "asc" } })).map((r) => r.status)).toEqual(["discarded", "confirmed", "failed"]);
@@ -261,7 +261,8 @@ describe("源码守卫", () => {
   it("动作与列表代码不碰跟进表", () => {
     for (const f of ["src/lib/enterprise/feishu-inbox.ts", "src/app/(app)/feishu-inbox/actions.ts"]) {
       const 码 = 读(f).split("\n").filter((l) => !/^\s*(\/\/|\*|\/\*)/.test(l)).join("\n");
-      expect(码).not.toMatch(/followUp|FollowUp|跟进表/);
+      // 只读 / 记 followUpId 这一列可以；不碰跟进表本身（写跟进走 applyProposal）
+      expect(码).not.toMatch(/prisma\.followUp|跟进表/);
       expect(码).not.toMatch(/\.(create|createMany|upsert|delete|deleteMany)\(/);
     }
   });

@@ -1,0 +1,133 @@
+/**
+ * 飞书入站直写（E-1083，方案第 9 节）：收到的消息 → 转文字 → 认客户 → 认出唯一就以发送人身份写成跟进。
+ *
+ *   - 发送人的飞书号没绑成员 → 一律不写（留在表里，原因写明，只有系统管理员看得到）；
+ *   - 认出唯一（共用核心 认客户）→ 代发送人跑 applyProposal（同首页卡片确认那一条链：写权限 / 可见 / 查重 / 必挂项目 / 留痕 / 撤销都在里面），
+ *     成功标 confirmed 并记跟进 id；写不成（无写权限等）→ 留在待挑页，不算写成；
+ *   - 多候选 / 认不出 / 取不出文字 → status = draft，文字与跟进卡存 draftJson，只给发送人本人看，本人在页上挑客户后才写（挑客户写入）；
+ *   - 「写入前确认」开关（home-paste-confirm-first，与首页同一个）开着 = 不直写，认出唯一的也进待挑页，候选就是那一位。直读 读能力开关，不经授权层。
+ * 功能开关沿用 feishu-inbound（入口）+ home-paste-direct-write（认客户里判）。不看日期。
+ */
+import { prisma } from "@/lib/prisma";
+import { getBusiness } from "@/lib/business";
+import { 代某人跑, type SessionUser } from "@/lib/auth";
+import { runAgent } from "@/lib/agent/run";
+import { 认客户 } from "@/lib/agent/direct-write";
+import type { Proposal } from "@/lib/agent/proposals";
+import { 号码脱敏器 } from "@/lib/enterprise/phone-mask";
+import { 读能力开关 } from "@/lib/capability-store";
+import { 以谁的身份 } from "./visibility";
+import { 飞书入站能力开着 } from "./feishu-events";
+import { 事件取文字, 真飞书接口, 服务器识图, type 飞书接口, type 识图函数 } from "./feishu-extract";
+import type { ApplyResult } from "@/app/(app)/dashboard/apply";
+
+/** 与首页同一个「写入前确认」开关键（直读开关值，不经授权层；写死在这里是因为核心文件的常量另一单在改） */
+export const 飞书写前确认键 = "home-paste-confirm-first";
+
+export type 草稿 = { 文: string; 卡: Proposal | null; 候选: string[]; 原因: string };
+
+export type 依赖 = {
+  接口?: 飞书接口;
+  识图?: 识图函数;
+  /** 测试注入：不跑模型，直接给卡 */
+  出卡?: (问: { 文: string; 我: SessionUser }) => Promise<{ 卡们: Proposal[]; 写不了?: string }>;
+  /** 测试注入：不走 applyProposal */
+  写卡?: (我: SessionUser, 卡: Proposal) => Promise<ApplyResult>;
+};
+
+async function 读成员(openId: string): Promise<SessionUser | null> {
+  if (!openId.trim()) return null;
+  const u = await prisma.user.findFirst({ where: { feishuOpenId: openId.trim(), active: true } });
+  return u ? { id: u.id, name: u.name, email: u.email, role: u.role, title: u.title, avatar: u.avatar } : null;
+}
+
+/** 代发送人写一张跟进卡：和首页卡片确认同一条链（applyProposal），身份是发送人 */
+async function 默认写卡(我: SessionUser, 卡: Proposal): Promise<ApplyResult> {
+  const { applyProposal } = await import("@/app/(app)/dashboard/apply");
+  return 代某人跑(我, () => 以谁的身份(我.id, () => applyProposal(卡)));
+}
+
+async function 默认出卡(问: { 文: string; 我: SessionUser }): Promise<{ 卡们: Proposal[]; 写不了?: string }> {
+  const b = await getBusiness();
+  const 原话 = 问.文.slice(0, 20000);
+  const r = await 代某人跑(问.我, () => 以谁的身份(问.我.id, () => runAgent({ question: 原话, 原话, user: { id: 问.我.id, name: 问.我.name }, b })));
+  return { 卡们: r.proposals, ...(r.写不了 ? { 写不了: r.写不了 } : {}) };
+}
+
+/** 没有模型卡时兜底的一张微信沟通卡（挑客户后写）：内容 = 解出来的原文 */
+export function 兜底卡(文: string, customerId: string, customerName: string): Proposal {
+  return { id: "feishu-fallback", kind: "add_followup", customerId, customerName, type: "WECHAT", title: "", content: 文.slice(0, 2000), occurredAt: "", reason: "飞书转来的聊天记录" } as unknown as Proposal;
+}
+
+const 存草稿 = (d: 草稿) => JSON.stringify(d);
+
+async function 收尾(id: string, 状态: "draft" | "confirmed" | "failed" | "pending", 额外: { draft?: 草稿; customerId?: string; followUpId?: string } = {}) {
+  await prisma.inboundCommunicationIngest.update({
+    where: { id },
+    data: { status: 状态, ...(额外.draft ? { draftJson: 存草稿(额外.draft) } : {}), ...(额外.customerId ? { customerId: 额外.customerId } : {}), ...(额外.followUpId ? { followUpId: 额外.followUpId } : {}) },
+  });
+}
+
+/** 处理一条刚落表的飞书消息。只处理 pending 的聊天消息；认领用状态 pending → processing，重复触发不会写两遍 */
+export async function 处理入站消息(id: string, 依赖: 依赖 = {}): Promise<{ 结果: "已写入" | "待挑" | "未绑成员" | "跳过" | "失败" }> {
+  if (!飞书入站能力开着()) return { 结果: "跳过" };
+  const 认领 = await prisma.inboundCommunicationIngest.updateMany({ where: { id, channel: "feishu", status: "pending" }, data: { status: "processing" } });
+  if (认领.count === 0) return { 结果: "跳过" };
+  const 行 = await prisma.inboundCommunicationIngest.findUnique({ where: { id } });
+  if (!行) return { 结果: "跳过" };
+  try {
+    const 是消息 = /"message"\s*:/.test(行.rawContent);
+    if (!是消息) {
+      await 收尾(id, "pending");
+      return { 结果: "跳过" };
+    }
+    const 我 = await 读成员(行.senderExternalId);
+    if (!我) {
+      // 没绑成员的一律不写（也不花力气转文字）：留着等管理员看（status 回 pending，不再自动处理）
+      await 收尾(id, "pending", { draft: { 文: "", 卡: null, 候选: [], 原因: "发送人的飞书号没有绑定系统成员，没有写入" } });
+      return { 结果: "未绑成员" };
+    }
+    const 接口 = 依赖.接口 ?? 真飞书接口();
+    const 谁 = async (号: string) => (号 ? (await prisma.user.findFirst({ where: { feishuOpenId: 号 }, select: { name: true } }))?.name : undefined) ?? "对方";
+    const 取 = await 事件取文字(行.rawContent, { 接口, 识图: 依赖.识图 ?? 服务器识图, 谁 });
+    if (!取.ok) {
+      await 收尾(id, "draft", { draft: { 文: "", 卡: null, 候选: [], 原因: 取.原因 } });
+      return { 结果: "待挑" };
+    }
+    const 出 = await (依赖.出卡 ?? 默认出卡)({ 文: 取.text, 我 });
+    if (出.写不了) {
+      await 收尾(id, "draft", { draft: { 文: 取.text, 卡: null, 候选: [], 原因: "你的账号只能查看，不能写入跟进" } });
+      return { 结果: "待挑" };
+    }
+    const 卡们 = 出.卡们.filter((c) => c.kind === "add_followup");
+    const 判 = await 认客户({ 原话: 取.text, 卡们: 出.卡们, 我: 我.id, 号: await 号码脱敏器(), 入口: "飞书" });
+    const 卡 = 卡们.length === 1 ? 卡们[0] : null;
+    if (判.状态 === "唯一" && 卡 && 读能力开关(飞书写前确认键) !== true) {
+      const 写 = await (依赖.写卡 ?? 默认写卡)(我, 卡);
+      if (写.ok && 写.撤销?.kind === "add_followup") {
+        await 收尾(id, "confirmed", { customerId: 判.客户id, followUpId: 写.撤销.id });
+        return { 结果: "已写入" };
+      }
+      await 收尾(id, "draft", { draft: { 文: 取.text, 卡, 候选: [判.客户id], 原因: 写.ok ? "写入没有成功" : 写.error }, customerId: 判.客户id });
+      return { 结果: "待挑" };
+    }
+    const 候选 = 判.状态 === "唯一" ? [判.客户id] : 判.状态 === "多候选" ? 判.候选 : [];
+    const 原因 = 判.状态 === "唯一" ? "已认出客户，按「写入前确认」设置等你确认" : 判.状态 === "多候选" ? "认出多位可能的客户，请挑一位" : "没能认出是哪位客户，请挑一位";
+    await 收尾(id, "draft", { draft: { 文: 取.text, 卡, 候选, 原因 } });
+    return { 结果: "待挑" };
+  } catch (e) {
+    console.error(`[feishu-direct] 处理失败 id=${id} ${e instanceof Error ? e.message : ""}`);
+    await prisma.inboundCommunicationIngest.updateMany({ where: { id, status: "processing" }, data: { status: "failed" } }).catch(() => {});
+    return { 结果: "失败" };
+  }
+}
+
+export function 读草稿(draftJson: string | null): 草稿 | null {
+  if (!draftJson) return null;
+  try {
+    const d = JSON.parse(draftJson) as Partial<草稿>;
+    return { 文: typeof d.文 === "string" ? d.文 : "", 卡: d.卡 && typeof d.卡 === "object" ? (d.卡 as Proposal) : null, 候选: Array.isArray(d.候选) ? d.候选.filter((x): x is string => typeof x === "string") : [], 原因: typeof d.原因 === "string" ? d.原因 : "" };
+  } catch {
+    return null;
+  }
+}

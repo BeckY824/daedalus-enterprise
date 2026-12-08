@@ -341,6 +341,12 @@ export async function 处理飞书事件请求(req: { rawBody: string; headers: 
       attachmentRef: 提取附件引用(事件),
       status: "pending",
     });
+    // 新消息落表后在后台转文字、认客户、直写（飞书要求快速回 200；失败只标 failed，不影响回执）
+    if (结果.新建) {
+      const { 挂后台推 } = await import("./notify");
+      const { 处理入站消息 } = await import("./feishu-direct");
+      挂后台推(处理入站消息(结果.记录.id).then(() => {}));
+    }
     return { status: 200, body: { code: 0, msg: "ok", duplicate: !结果.新建 } };
   } catch (e) {
     const 码 = typeof (e as { code?: unknown })?.code === "string" ? (e as { code: string }).code : "unknown";
