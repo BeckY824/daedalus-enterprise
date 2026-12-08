@@ -81,7 +81,10 @@ describe("能力开关读取接 Setting 表", () => {
     for (const k of Object.values(能力表)) expect(读能力开关(k)).toBeUndefined();
     // 现状模式：现有照开、新增关；试验田：全开
     const r = 注入授权读取(() => ({ 状态: "缺失", 原因: "无" }));
-    for (const k of Object.values(能力表)) expect(能力(k)).toBe(k === "scene-pack" ? false : true);
+    // 接线之前结果为关的：scene-pack、feishu-inbound 都是二阶段新增（接线之前 c2 上没有这个功能，按「现状」本来就关；
+    // feishu-inbound 另外走 新功能开着()，库里没键 = 关）。其余 key 接线前后都是开。新增 key 要在这里登记并写依据，不许直接改断言
+    const 接线前关 = new Set<string>(["scene-pack", "feishu-inbound"]);
+    for (const k of Object.values(能力表)) expect(能力(k)).toBe(!接线前关.has(k));
     r();
   });
 });
