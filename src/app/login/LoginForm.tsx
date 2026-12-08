@@ -32,6 +32,7 @@ export default function LoginForm({
   用邮箱,
   可注册 = false,
   注册地址,
+  页脚,
   产品名,
   飞书登录 = false,
   初始错误,
@@ -44,6 +45,8 @@ export default function LoginForm({
   /** 托管版收不收新注册。收就摆一条注册入口（开的是桌面端用的云端账号） */
   可注册?: boolean;
   注册地址?: string;
+  /** 商业版页脚一行字（授权有效期原样显示）；不传不画 */
+  页脚?: string;
   /** 左栏的产品名。企业版部署可换（CRM_PRODUCT_NAME，lib/enterprise/brand.ts），不传是默认名 */
   产品名?: string;
   /** 企业版配了飞书应用：摆「用飞书登录」，点了走 /api/auth/feishu */
@@ -157,17 +160,7 @@ export default function LoginForm({
             <h1>{居中 && 产品名 ? <span className="auth-solo-name">{产品名}</span> : "登录"}</h1>
             {管理员登录 && <p className="auth-hint">系统管理员和没接入飞书的销售教练用账号密码登录。</p>}
             {居中 && 飞书登录 ? null : <p className="auth-hint">
-              {用邮箱 ? (
-                <>
-                  这里是 Daedalus 账号和云端服务。CRM 请到
-                  <a href="https://ai-daedalus.com/download.html" target="_blank" rel="noopener noreferrer">
-                    下载页
-                  </a>
-                  下载桌面端使用。
-                </>
-              ) : (
-                "使用此部署中的账号登录。"
-              )}
+              {用邮箱 ? "这里是 Daedalus 账号和云端服务。" : "使用此部署中的账号登录。"}
             </p>}
             {只飞书 && (
               <>
@@ -240,16 +233,10 @@ export default function LoginForm({
             {!只飞书 && (可找回密码 || (可注册 && 注册地址)) && (
               <p className="auth-alt">
                 {可找回密码 && <Link href="/forgot" onClick={()=>记找回邮箱(账号)}>忘记密码？</Link>}
-                {/* 注册已经在桌面端里做（2026-10-14 对外口径）：浏览器里的注册入口指向下载页，
-                    装好桌面端在软件里注册。/signup 这条路本身还在，老版本桌面端会开它 */}
                 {可注册 && 注册地址 && (
                   <>
                     {可找回密码 && " · "}
-                    还没有账号？
-                    <a href="https://ai-daedalus.com/download.html" target="_blank" rel="noopener noreferrer">
-                      下载桌面端
-                    </a>
-                    ，在软件里注册
+                    还没有账号？<Link href={注册地址}>注册</Link>
                   </>
                 )}
               </p>
@@ -272,6 +259,7 @@ export default function LoginForm({
             )}
           </AnimatePresence>
         </form>
+        {页脚 && <p className="auth-foot">{页脚}</p>}
       </main>
     </div>
   );
