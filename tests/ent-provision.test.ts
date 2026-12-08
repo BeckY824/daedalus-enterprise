@@ -147,6 +147,14 @@ describe("ent-provision", () => {
     expect(fs.existsSync(process.env.ENT_LICENSE_PATH!)).toBe(false);
   });
 
+  it("授权文件路径不存在：说清是找不到文件，不开通", async () => {
+    const r = await 开通({ ...基, 授权路径: path.join(临时.root, "no-such-license.json"), 公钥: 测试公钥 });
+    expect(r.码).toBe(1);
+    expect(r.话[0]).toContain("找不到授权文件");
+    expect(r.话[0]).toContain("no-such-license.json");
+    expect(await prisma.setting.count()).toBe(0);
+  });
+
   it("授权复制失败：库里没有 orgName，修好后重跑可完成（不是报已开通）", async () => {
     const 源 = path.join(临时.root, "copy-fail.json");
     fs.writeFileSync(源, 签发授权(授权内容, 测试私钥));
