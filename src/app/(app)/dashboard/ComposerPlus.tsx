@@ -55,7 +55,7 @@ export default function ComposerPlus({ 宽, 拍照, 在跑, files, setFiles, 摆
     <>
       <Dropdown
         trigger={["click"]}
-        placement="topLeft"
+        placement="bottomLeft"
         menu={{
           items: 项.map((x) => ({
             key: x.key,
