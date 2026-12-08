@@ -163,7 +163,14 @@ export async function 应用场景包(包: 包名, 预览指纹: string, 确认�
     },
   });
   // 全部写成才记「当前包」；改了为空（全没写成）不算套用过
-  if (失败.length === 0 && 成功.length > 0) await 记当前包(包);
+  if (失败.length === 0 && 成功.length > 0) {
+    // 开关都写成了，记当前包出错只记日志，不把已成功的套用报成失败
+    try {
+      await 记当前包(包);
+    } catch (e) {
+      console.error("记当前包失败（开关已写成）", e);
+    }
+  }
   revalidatePath("/settings");
   return { ok: 失败.length === 0, ...(失败.length ? { error: `有 ${失败.length} 项没写成，已写成的不回滚` } : {}), 成功, 失败 };
 }

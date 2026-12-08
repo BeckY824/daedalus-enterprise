@@ -83,7 +83,7 @@ export default function ScenePackTab({ 去卡 }: { 去卡?: (tab: string, 找: s
       // 写了一部分、或别人先改过（指纹已作废）：不带旧指纹留在框里，关框、报原因、刷新全览，让人重新点包看新预览
       if (r.成功.length || r.error === "设置已被别人改过，请重新预览") {
         set预(null);
-        就地.error(`${r.error ?? "没成功"}${r.成功.length ? "，已写成的不回滚；请重新点一次这个包看最新预览" : "，请重新点一次这个包"}`);
+        就地.error(`${r.error ?? "没成功"}${r.成功.length ? "，已写成的不回滚，当前包没变，重点完再看；请重新点一次这个包看最新预览" : "，请重新点一次这个包"}`);
         void 取();
         return;
       }
@@ -118,8 +118,11 @@ export default function ScenePackTab({ 去卡 }: { 去卡?: (tab: string, 找: s
         <h2>场景包</h2>
         <span className="scp-now" title={当前 ? `当前是「${当前}」` : "还没套用过场景包"}>
           现在：{当前 ? `「${当前}」${偏离 ? `，已偏离 ${偏离} 项` : ""}` : "—"}
-          {上一档 && <>　<button type="button" className="scp-link" disabled={忙 || !行们} onClick={() => void 点包(上一档)}>回到上一档「{上一档}」</button></>}
-        </span>
+          {上一档 && (() => {
+            const 不可用 = 上一档 === "轻量" && !轻量.可用;
+            return <>　<button type="button" className="scp-link" disabled={忙 || !行们 || 不可用} title={不可用 ? 轻量.原因 : undefined} onClick={() => void 点包(上一档)}>回到上一档「{上一档}」</button>{不可用 && <>（{轻量.原因}）</>}</>;
+          })()}
+          </span>
       </div>
       <p className="scp-lead">一次拨一组开关。拨完仍可在「开关总览」逐项改。</p>
       {错 && <p className="scp-lead" role="alert">{错}</p>}

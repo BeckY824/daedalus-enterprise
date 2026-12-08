@@ -3,6 +3,7 @@
 .scp-h { display: flex; align-items: baseline; justify-content: space-between; gap: var(--s2) var(--s3); flex-wrap: wrap; }
 .scp-h h2 { margin: 0; font-size: var(--fs-title); font-weight: 600; }
 .scp-now { color: var(--text-muted); font-size: var(--fs-note); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 767px) { .scp-now { overflow: visible; text-overflow: clip; white-space: normal; } }
 .scp-lead { margin: 0; color: var(--text-muted); font-size: var(--fs-note); }
 .scp-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: var(--s3); min-width: 0; }
 .scp-card { display: grid; gap: 6px; min-width: 0; padding: 14px 16px; border: 0; border-radius: var(--r-card); background: var(--panel); box-shadow: 0 0 0 .5px rgba(0,0,0,.08), var(--shadow-card); color: inherit; font: inherit; text-align: left; cursor: pointer; }
