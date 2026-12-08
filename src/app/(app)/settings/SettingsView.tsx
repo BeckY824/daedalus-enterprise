@@ -26,6 +26,7 @@ import ProfileTab from "./ProfileTab";
 import KeymapTab from "./KeymapTab";
 import AppearanceTab from "./AppearanceTab";
 import ProjectSettingsTab, { type 项目设置 } from "./ProjectSettingsTab";
+import EntDictSection, { type 企业选项块 } from "./EntDictSection";
 import OrgTab, { type 组织架构 } from "./OrgTab";
 import RecycleTab, { type 客户回收设置 } from "./RecycleTab";
 import LeadAssignCard from "./LeadAssignCard";
@@ -134,6 +135,7 @@ export default function SettingsView({
   机器,
   用邮箱登录 = false,
   项目设置 = null,
+  企业选项块 = null,
   企业版 = false,
   组织架构 = null,
   企业版导入 = false,
@@ -168,6 +170,8 @@ export default function SettingsView({
   机器: 机器[] | null;
   /** 托管版：成员的登录标识是邮箱，不是用户名。见 MembersTab 表单里那段注释 */
   用邮箱登录?: boolean;
+  /** 企业选项字典（分配方式、回收原因、客户类型、客户属性……），在「业务配置」栏的「字段选项」一块；null = 不是企业版 / 看不到设置，不摆 */
+  企业选项块?: 企业选项块 | null;
   /** 项目模式开着时多一栏「项目模式」；null = 开关关着，这一栏不出现 */
   项目设置?: 项目设置 | null;
   /**
@@ -242,7 +246,7 @@ export default function SettingsView({
     { key: "password", label: "登录与密码", children: <PasswordTab 机器={机器} /> },
     // AI 接入、业务配置全团队一份，只有老板（企业版：总管理）改；企业版管理员只读看，控件整栏灰掉（服务端 requireAdmin 另外拦）
     ...(isAdmin ? [{ key: "ai", label: "AI 接入", children: <ConfigProvider componentDisabled={只读}><AiSettingsTab llm={llm} usage={aiUsage} 企业版={企业版} /></ConfigProvider> }] : []),
-    ...(isAdmin ? [{ key: "business", label: "业务配置", children: <ConfigProvider componentDisabled={只读}><BusinessSettingsTab value={business} 多人={users.filter((u) => u.active).length > 1} 企业版={企业版} />{企业版 && <AbilityWeightsCard />}</ConfigProvider> }] : []),
+    ...(isAdmin ? [{ key: "business", label: "业务配置", children: <><ConfigProvider componentDisabled={只读}><BusinessSettingsTab value={business} 多人={users.filter((u) => u.active).length > 1} 企业版={企业版} />{企业版 && <AbilityWeightsCard />}</ConfigProvider>{企业选项块 && <EntDictSection value={企业选项块} />}</> }] : []),
     ...(组织架构 ? [{ key: "org", label: "组织架构", children: <OrgTab value={组织架构} /> }] : []),
     ...(项目设置 ? [{ key: "project", label: "项目模式", children: <ProjectSettingsTab value={项目设置} 成员={持有成员} /> }] : []),
     ...(企业版 ? [{ key: "perm", label: "我能做什么", children: <PermTab 身份名={身份名} 项们={我能做什么(我的角色, 身份, 条线)} /> }] : []),

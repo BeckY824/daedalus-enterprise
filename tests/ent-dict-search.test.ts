@@ -47,4 +47,20 @@ describe("E-1026 设置搜索覆盖企业选项字典的每一类", () => {
     const v = fs.readFileSync(path.join(根, "SettingsView.tsx"), "utf8");
     expect(v).toContain("dispatchEvent(new CustomEvent(跳到项事件");
   });
+
+  it("E-1026 第 2 项：企业选项卡归「业务配置」栏；旧锚（#project.dict_tabs 等）认路到业务配置；项目模式栏不再摆它", () => {
+    for (const id of ["project.dict_tabs", "project.assign_use", "project.act.projectsettingstab1"]) expect(注册表按id.get(id)!.段, id).toBe("business");
+    for (const id of ["project.dict_new", "project.dict_rename"]) expect(注册表按id.get(id)!.也在段, id).toContain("business");
+    for (const k of 字典种类们) expect(注册表按id.get(`dict.${k}`)!.段).toBe("business");
+    const 视 = fs.readFileSync(path.join(根, "SettingsView.tsx"), "utf8");
+    expect(视).toMatch(/key: "business"[^\n]*EntDictSection value=\{企业选项块\}/);
+    const 项目栏 = fs.readFileSync(path.join(根, "ProjectSettingsTab.tsx"), "utf8");
+    expect(项目栏).not.toContain("<EntDictCard");
+    // 读数不再挂在项目模式开关（项目设置底）下：只看能不能进设置
+    const 体 = fs.readFileSync(path.join(根, "SettingsBody.tsx"), "utf8");
+    expect(体).toContain("const 企业选项 = !只个人 ? await 全部企业字典() : null;");
+    expect(体).not.toContain("项目设置底 && (await 全部企业字典())");
+    // 谁能改仍是「后台设置谁能改」字典那一行（挡("字典")），没另起判定
+    expect(体).toContain('挡: 挡("字典")');
+  });
 });

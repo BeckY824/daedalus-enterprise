@@ -13,15 +13,17 @@ import { 卡忙, 存法, 字典项 } from "./project-shared";
 import DictCard from "./DictCard";
 
 /** 企业版选项字典：上面切换是哪一类，下面就是那一类的字典卡。只给选项，哪里都不强制必填 */
+/** 显示顺序（E-1026）：客户类型、客户属性排最前，其余照 字典种类们；只管下拉里的排列，不动种类本身的顺序 */
+const 显示顺序: readonly 字典种类[] = ["custType", "custAttr", ...字典种类们.filter((k) => k !== "custType" && k !== "custAttr")];
+
 export default function EntDictCard({ 各类, 谁能用配置, 挡, 卡 }: {
   各类: Record<string, 字典项[]>; 谁能用配置: 分配谁能用配置; 挡: string | null; 卡: (键: string) => 卡忙;
 }) {
-  const [种类, set种类] = useState<字典种类>(字典种类们[0]);
+  const [种类, set种类] = useState<字典种类>(显示顺序[0]);
   const 定义 = 字典定义[种类];
   /* 搜索 / 深链 #dict.<种类>：切到那一类（E-1026）。已挂载听跳转事件；刚挂上读一次地址栏的 # */
   useEffect(() => {
     const 认 = (id: string) => { const k = 字典锚种类(id); if (k) set种类(k); };
-    // eslint-disable-next-line react-hooks/set-state-in-effect
     认(decodeURIComponent(window.location.hash.slice(1)));
     const 听 = (e: Event) => 认(String((e as CustomEvent).detail ?? ""));
     window.addEventListener(跳到项事件, 听);
@@ -37,10 +39,10 @@ export default function EntDictCard({ 各类, 谁能用配置, 挡, 卡 }: {
           aria-label="选项类别"
           value={种类}
           onChange={(v) => set种类(v as 字典种类)}
-          options={字典种类们.map((k) => ({ value: k, label: 字典定义[k].名 }))}
+          options={显示顺序.map((k) => ({ value: k, label: 字典定义[k].名 }))}
         />
       </div>
-      <div data-set-id={`dict.${种类}`} style={{ minWidth: 0 }}>
+      <div data-set-id={`dict.${种类}`} className="ent-dict-anchor">
       <DictCard
         key={种类}
         title={`企业选项 · ${定义.名}`} 叫法="选项" 用的说法="处在用" 新的提示={`新${定义.名}`}
