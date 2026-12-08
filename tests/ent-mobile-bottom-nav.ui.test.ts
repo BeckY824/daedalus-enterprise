@@ -85,16 +85,19 @@ describe("手机底部导航", () => {
       try {
         const nav = page.getByRole("navigation", { name: "底部导航" });
         await nav.waitFor();
-        expect(await nav.getByRole("link").allInnerTexts()).toEqual(["待办", "客户", "速记", "工作台"]);
+        expect(await nav.locator(".m-bottom-tab").allInnerTexts()).toEqual(["待办", "客户", "速记", "工作台"]);
+        expect(await nav.getByRole("button", { name: "速记" }).count()).toBe(1);
+        expect(await nav.getByRole("link").allInnerTexts()).toEqual(["待办", "客户", "工作台"]);
         expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-        const 格 = await nav.getByRole("link").evaluateAll((a) => a.map((x) => { const r = x.getBoundingClientRect(); return [r.left, r.right, r.bottom]; }));
+        const 格 = await nav.locator(".m-bottom-tab").evaluateAll((a) => a.map((x) => { const r = x.getBoundingClientRect(); return [r.left, r.right, r.bottom]; }));
         for (const [l, r, b] of 格) { expect(l).toBeGreaterThanOrEqual(0); expect(r).toBeLessThanOrEqual(宽 + 0.5); expect(b).toBeLessThanOrEqual(800); }
-        const 去 = async (名: string) => { await page.evaluate(() => { (window as unknown as { __route: string }).__route = ""; }); await nav.getByRole("link", { name: 名 }).click(); return page.evaluate(() => (window as unknown as { __route: string }).__route); };
+        const 去 = async (名: string) => { await page.evaluate(() => { (window as unknown as { __route: string }).__route = ""; }); await nav.getByRole(名 === "速记" ? "button" : "link", { name: 名 }).click(); return page.evaluate(() => (window as unknown as { __route: string }).__route); };
         expect(await 去("待办")).toBe("/follow-ups/plans");
         expect(await 去("客户")).toBe("/customers");
         expect(await 去("速记")).toBe("");
         await page.getByRole("dialog", { name: "速记" }).waitFor();
         await page.keyboard.press("Escape");
+        await page.getByRole("dialog", { name: "速记" }).waitFor({ state: "hidden" });
         expect(await 去("工作台")).toBe("/dashboard");
         expect(errors).toEqual([]);
       } finally { await page.context().close(); }
@@ -151,11 +154,16 @@ describe("手机底部导航", () => {
     const { page } = await 开(390);
     try {
       const nav = page.getByRole("navigation", { name: "底部导航" });
-      await nav.getByRole("link", { name: "速记" }).click();
+      await nav.getByRole("button", { name: "速记" }).click();
       const 卡 = page.getByRole("dialog", { name: "速记" });
       await 卡.waitFor();
       expect(await 卡.getByRole("combobox", { name: "挑客户" }).count()).toBe(1);
       expect(await page.evaluate(() => (window as unknown as { __route: string }).__route)).toBe("");
+      await page.keyboard.press("Escape");
+      await 卡.waitFor({ state: "hidden" });
+      expect(await page.evaluate(() => (window as unknown as { __route: string }).__route)).toBe("");
+      await nav.getByRole("button", { name: "速记" }).click();
+      await 卡.waitFor();
       await expect.poll(() => 卡.evaluate((e) => e.closest(".ant-modal")!.getBoundingClientRect().bottom)).toBeGreaterThanOrEqual(799);
       await 卡.getByRole("combobox", { name: "挑客户" }).click();
       const 项 = page.getByText("最近的王总 · 某某公司");
