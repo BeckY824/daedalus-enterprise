@@ -85,7 +85,7 @@ export const 市场终止成功提示 = "已按线索流失终止，终止原因
  * 建好后弹层提示合成：判不合格选终止且终止成功 = 只说终止；终止没成功 = 原提示 + 失败原因；别的情况原样。
  * 回 undefined 表示没有提示（调用方不带这一项）
  */
-export function 合成建档提示(判: { 结论: string; 去向?: string } | null | undefined, 终止话: string | null, 原提示?: string | null): string | undefined {
+export function 合成建档提示(判: Pick<认好的判定, "结论"> & Partial<Pick<认好的判定, "去向">> | null | undefined, 终止话: string | null, 原提示?: string | null): string | undefined {
   if (终止话) return [原提示, 终止话].filter(Boolean).join("；");
   if (判 && 判.结论 === 判不合格 && 判.去向 === "终止") return 市场终止成功提示;
   return 原提示 || undefined;

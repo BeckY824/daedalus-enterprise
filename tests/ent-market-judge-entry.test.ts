@@ -30,6 +30,7 @@ import { 建档只建客户, 建档向导, type 建档向导输入 } from "@/app
 import { 给客户建项目 } from "@/app/(app)/customers/[id]/project-actions";
 import { 写市场判定开关 } from "@/lib/enterprise/market-judge";
 import { 市场判定步, 市场终止成功提示 } from "@/lib/enterprise/market-judge-core";
+import { 暂不分配提示 } from "@/lib/project/after-create-assign";
 import { saveCustomer } from "@/app/(app)/customers/actions";
 import { 读线索验证 } from "@/lib/project/lead-verify";
 import { 读验证痕们 } from "@/lib/project/list";
@@ -137,6 +138,7 @@ describe.each(入口们)("市场判定 · $名", ({ 建 }) => {
     expect(r.ok, r.error).toBe(true);
     expect(await 判们()).toMatchObject([{ verdict: "不合格", reason: "潜客培育", userId: 市场 }]);
     expect((await prisma.project.findFirstOrThrow({ where: { customerId: r.customerId } })).assignMode).toBe("暂不分配");
+    expect((r as { 提示?: string }).提示).toBe(暂不分配提示);
   });
 
   it("判不合格终止：缺原因被拒；给了原因建成并走现有终止进程（线索流失）", async () => {
