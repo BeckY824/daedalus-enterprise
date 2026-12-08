@@ -260,14 +260,18 @@ export default function ChannelDash({
           <ol className="chan-dash-fun">
             {漏斗.map((x, i) => (
               <li key={x.名}>
-                <span className={`chan-dash-fun-bar chan-fun-l${i} ${x.宽}`}>
-                  {x.名} <b>{x.值}</b>
+                <span className="chan-dash-fun-name">{x.名}</span>
+                <span className="chan-dash-fun-track" aria-hidden>
+                  <span className={`chan-dash-fun-bar chan-fun-l${i} ${x.宽}`} />
                 </span>
-                {x.旁 && (
-                  <Tooltip trigger={["hover", "focus"]} title={x.比 == null ? x.说 : `${x.说}；流失 ${百分(Math.max(0, 1 - x.比))}`}>
-                    <span className="chan-dash-fun-side" tabIndex={0}>→ {百分(x.比)}</span>
-                  </Tooltip>
-                )}
+                <span className="chan-dash-fun-val">
+                  <b>{x.值}</b>
+                  {x.旁 && (
+                    <Tooltip trigger={["hover", "focus"]} title={x.比 == null ? x.说 : `${x.说}；流失 ${百分(Math.max(0, 1 - x.比))}`}>
+                      <span className="chan-dash-fun-side" tabIndex={0}>→ {百分(x.比)}</span>
+                    </Tooltip>
+                  )}
+                </span>
               </li>
             ))}
           </ol>

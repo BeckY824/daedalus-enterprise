@@ -2996,7 +2996,7 @@ button.ais-hd-b { cursor: pointer; }
 /* 关联线索格旁「不含已流失 N 条」（E-578）：和数字同一行，放不下「…」；表格行一行不折 */
 .chan-num-money { display: inline-flex; flex-direction: column; align-items: flex-end; max-width: 100%; min-width: 0; }
 .chan-num-money .chan-num-note { font-size: var(--fs-note); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } /* 累计成交下一行「含待核 N 单」（E-658 二），一行放不下「…」悬停看全 */
-.chan-num-lost { display: inline-flex; align-items: baseline; justify-content: flex-end; gap: 6px; max-width: 100%; min-width: 0; white-space: nowrap; }
+.chan-num-lost { display: inline-flex; flex-direction: column; align-items: flex-end; justify-content: flex-end; gap: 0; max-width: 100%; min-width: 0; white-space: nowrap; }
 .chan-num-lost .chan-lost-note { font-size: var(--fs-note); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* 渠道总览看板（11-03，ChannelDash.tsx）：一排 6 个数 / 漏斗·分布·预警 / 三层转化率·TOP5。按看板自己的宽度排（container query），
    字只用正文色、次要色，颜色只给色块。分布那格收起时剩两格撑满 */
@@ -6182,7 +6182,12 @@ button.proj-miss-chip { cursor: pointer; }
 :root:root .chan-todo-go::after { content: ""; position: absolute; left: 0; right: 0; top: 50%; height: var(--hit); transform: translateY(-50%); }
 /* 切到「按主渠道」时开关旁的灰字「看板按子渠道算」 */
 :root:root .chan-dash-basis { color: var(--text-muted); font-size: var(--fs-note); white-space: nowrap; }
-:root:root .chan-dash-fun li { grid-template-columns: minmax(0, 1fr) minmax(56px, auto); }
+:root:root .chan-dash-fun li { grid-template-columns: 56px minmax(0, 1fr) auto; }
+:root:root .chan-dash-fun-bar { clip-path: none; padding: 0; height: 10px; border-radius: var(--r-tag); text-align: left; }
+:root:root .chan-dash-fun-track { display: block; min-width: 0; height: 10px; border-radius: var(--r-tag); background: var(--line-soft); overflow: hidden; }
+:root:root .chan-dash-fun-name { font-size: var(--fs-min); color: var(--text-muted); white-space: nowrap; }
+:root:root .chan-dash-fun-val { display: inline-flex; align-items: baseline; justify-content: flex-end; gap: var(--s2); white-space: nowrap; font-size: var(--fs-min); color: var(--ink); font-variant-numeric: tabular-nums; }
+:root:root .chan-dash-fun-val b { font-weight: 600; }
 :root:root .chan-dash-fun-side { overflow: visible; text-overflow: clip; color: var(--ink); }
 :root:root .chan-dash-warn { gap: 0; }
 :root:root .chan-dash-warn li { display: grid; grid-template-columns: 8px minmax(0, 1fr); align-items: center; column-gap: var(--s2); padding: 6px 0; border: 0; border-bottom: 1px solid var(--line-soft); border-radius: 0; background: none; }
