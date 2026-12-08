@@ -128,7 +128,9 @@ describe("按角色出（验收 8）", () => {
 describe("非阻断与开关（验收 6 / 9）", () => {
   it("浮层不是模态框：没有 Modal / 遮罩，不挂键盘监听（只有「跳过」按钮）", () => {
     const s = 读("src/components/guide/GuideCard.tsx");
-    expect(s).not.toMatch(/Modal|Drawer|mask|aria-modal/);
+    // 7.2 起「看 30 秒视频」由用户点击才开 Drawer（浮层卡本身仍不弹模态、不盖遮罩），所以 Drawer 只允许出现在视频入口之后
+    expect(s).not.toMatch(/Modal|mask|aria-modal/);
+    expect(s.replace(/^import .*$/gm, "").replace(/\{视频 && \([\s\S]*$/, "")).not.toMatch(/Drawer/);
     expect(s).not.toMatch(/Escape|keydown|addEventListener/);
   });
   it("开关走 新功能开着（默认关），key 已登记进能力表（新增、现状模式关），引导里不新增 企业版() 调用、不强转能力key", () => {
