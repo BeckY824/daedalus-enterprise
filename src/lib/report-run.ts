@@ -123,22 +123,6 @@ export async function runQuery(spec: QuerySpec, b: BusinessConfig, customerWhere
   );
 }
 
-/** 项目起步阶段 = 建项目那条节点日志的 toPhase（最早一条）；没有日志的老项目当从线索起。P2-L4d-r1 从 企业版按项目 抽出，行为不变 */
-export function 项目起步阶段(logs: readonly { toPhase: string; at: Date }[]): string {
-  return [...logs].sort((a, b) => a.at.getTime() - b.at.getTime())[0]?.toPhase ?? "线索";
-}
-
-/** 线索转化：现在已经进了商机 / 订单、且不是线索流失 */
-export function 线索已转(p: { phase: string; result: string | null }): boolean {
-  return p.phase !== "线索" && p.result !== "线索流失";
-}
-
-/** 一个项目只数一次，按输入顺序留第一次出现的（输入已按时间从早到晚） */
-export function 每项目取第一次<T>(行们: readonly T[], idOf: (x: T) => string): T[] {
-  const 数过 = new Set<string>();
-  return 行们.filter((l) => !数过.has(idOf(l)) && !!数过.add(idOf(l)));
-}
-
 /**
  * 企业版只用项目时，线索、签约四个指标按项目数（审核 11-18 统计 P1-2）。口径跟数据页（overview/project-stats.ts）、首页卡走：
  *   新增线索（leads_count）：这一段新建、从「线索」阶段起步的项目（建项目那条节点日志的 toPhase；没有日志的老项目当从线索起）。
@@ -174,11 +158,12 @@ async function 企业版按项目(spec: QuerySpec, customerWhere?: Prisma.Custom
       select: { ...项目选, createdAt: true, logs: { where: { kind: "node", fromPhase: null }, select: { toPhase: true, at: true } } },
     });
     // 建项目那条日志的 toPhase = 起步阶段（channel-stats-db.ts 同一条）；没有的当从线索起
-    const 线索们 = 们.filter((p) => 项目起步阶段(p.logs) === "线索");
+    const 起步 = (p: (typeof 们)[number]) => [...p.logs].sort((a, b) => a.at.getTime() - b.at.getTime())[0]?.toPhase ?? "线索";
+    const 线索们 = 们.filter((p) => 起步(p) === "线索");
     const 名 = await 名们(线索们.map((p) => p.ownerId));
     const shaped = 线索们.map((p) => ({
       ...keyOf(spec.groupBy, p.createdAt, 维度(p, 名)),
-      converted: 线索已转(p) ? 1 : 0,
+      converted: p.phase !== "线索" && p.result !== "线索流失" ? 1 : 0,
     }));
     if (spec.metric === "leads_count") return sumRows(shaped.map((s) => ({ key: s.key, label: s.label, value: 1 })), { byMonth });
     return rateRows(shaped.map((s) => ({ key: s.key, label: s.label, created: 1, converted: s.converted })), { byMonth });
@@ -194,8 +179,9 @@ async function 企业版按项目(spec: QuerySpec, customerWhere?: Prisma.Custom
     orderBy: { at: "asc" },
   });
   // 一个项目只数一次，按这一段里第一次进订单落（同数据页 转订单）
+  const 数过 = new Set<string>();
   // 金额不算的项目（E-846：只因创建人看得到的，钱不给）：签约金额把这批排除；签约单数照算
-  const 单们 = 每项目取第一次(变, (l) => l.project.id).filter((l) => !(spec.metric === "contract_amount" && 金额不算的项目?.has(l.project.id)));
+  const 单们 = 变.filter((l) => !数过.has(l.project.id) && !!数过.add(l.project.id) && !(spec.metric === "contract_amount" && 金额不算的项目?.has(l.project.id)));
   const 名 = await 名们(单们.map((l) => l.project.ownerId));
   const 金额 = spec.metric === "contract_amount";
   const 多币 = 金额 && new Set(单们.map((l) => l.project.currency)).size > 1;

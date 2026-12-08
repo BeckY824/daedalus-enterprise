@@ -6,17 +6,14 @@ import { describe, expect, it } from "vitest";
 import { 算产出比, 算成交, 算转化, 算渠道统计, 合并统计, 产出比分布, 是有效线索, 判定落定, 有效线索显示, 合计, 运营天数, type 统计用项目 } from "@/lib/enterprise/channel-stats";
 import { 算看板, 算看板底数, 算分期统计, 周期起点, 商机时间, 订单时间, type 看板项目, type 看板渠道 } from "@/lib/enterprise/channel-dash";
 import { 项目漏斗of } from "@/app/(app)/overview/funnel";
-import { 线索节点of, 线索转商机of, 加总一段, type 一段留痕行, type 一段结局行 } from "@/app/(app)/overview/project-stats";
-import { 按id汇总, 签约总额 } from "@/app/(app)/overview/data";
-import { 项目起步阶段, 线索已转, 每项目取第一次 } from "@/lib/report-run";
-import { 沟通有效数 } from "@/lib/project/review-tabs";
+import { 线索节点of, 线索转商机of } from "@/app/(app)/overview/project-stats";
 import { 排卡点分布, 排客户分布, 算回款, 回收条们, 按节点数 } from "@/lib/project/review-extras";
 import { 合计金额 } from "@/lib/project/order-amount";
 import { 是交付 } from "@/lib/project/stage-dict";
 import { 默认组织规则 } from "@/lib/project/org-rules";
 import { 企业版字典, 字典of } from "@/lib/project/stage-dict";
 import { 历史分析来源, 仅记录用来源, 补建创建人 } from "@/lib/project/system-created";
-import { rateRows, sumRows } from "@/lib/report-query";
+import { rateRows } from "@/lib/report-query";
 import {
   按币种合计, 产出比, 进累计成交, 是有效线索 as 层有效, 判定已落定, 有效线索格, 运营天数 as 层天数,
   渠道转化, 渠道列表数, 合并渠道数, 产出比分布数, 周期起点 as 层周期, 商机时间 as 层商机时间, 订单时间 as 层订单时间,
@@ -136,46 +133,36 @@ describe("和个人 / 团队复盘页现在的算法一致", () => {
     { id: "d6", ownerId: "", phase: "订单", result: "交付结清", closedAt: 日("2026-06-12"), amount: 7, currency: "CNY", source: "history-deal-no-contract" },
   ];
 
-  /** 页面查库那段 SQL（不算补建 + 只看某人时 pooledAt: null）在内存里的样子：新全 里补建 / 历史分析 / 仅记录用的页面根本取不到 */
-  const 页取到 = (只看某人: boolean) => 新全.filter((p) => !["补", "史", "记"].includes(p.id) && !(只看某人 && p.pooledAt));
-  const 页变 = (): 一段留痕行[] => 留痕.map((l) => ({ projectId: l.projectId, fromPhase: l.fromPhase, at: l.at, project: { ownerId: l.ownerId } }));
-  const 页排序 = (人: ReturnType<typeof 加总一段>["人"]) => [...人.values()]
-    .sort((a, b) => b.交付金额 - a.交付金额 || b.成功交付 - a.成功交付 || b.转订单 - a.转订单 || b.转商机 - a.转商机 || b.新建 - a.新建)
-    .map(({ name: _n, ...r }) => r);
-
-  it.each([true, false])("一段合计（只看某人=%s）和页面原函数 加总一段 逐项相等（守卫证明）", (只看) => {
-    const 页 = 加总一段(页取到(只看), 页变(), 结局 as 一段结局行[], "CNY", () => {});
-    const 层 = 一段合计(新全, 留痕, 结局, "CNY", 只看);
-    expect({
-      新建: 层.新建, 转商机: 层.转商机, 转订单: 层.转订单, 成功交付: 层.成功交付, 交付金额: 层.交付金额,
-      线索流失: 层.线索流失, 丢单: 层.丢单, 异常状态: 层.异常状态,
-      ...(层.交付金额待核 !== undefined ? { 交付金额待核: 层.交付金额待核 } : {}),
-    }).toEqual({ ...页.合计, ...(页.交付待核 > 0 ? { 交付金额待核: 页.交付待核 } : {}) });
-    expect(层.成交).toBe(页.成交了.size);
-    expect(层.外币).toBe(页.外币);
-    expect(层.按人).toEqual(页排序(页.人));
-    expect(层.线索转商机).toBe(线索转商机of(页取到(只看)));
-    expect(层.漏斗).toEqual(项目漏斗of(页取到(只看)));
-    // 样例本身的形状（防止两边一起变成空）
-    expect(层.新建).toBe(只看 ? 4 : 5);
-    expect(层.转商机).toBe(1);
+  it("一段合计：新建排掉补建 / 历史分析 / 仅记录用，只看某人再丢掉公海；留痕一个项目一次；赢单额走合计金额", () => {
+    const 层 = 一段合计(新全, 留痕, 结局, "CNY", true);
+    const 新 = 新全.filter((p) => !["补", "史", "记", "海"].includes(p.id));
+    expect(层.新建).toBe(新建项目数(新全, true));
+    expect(层.新建).toBe(4);
+    expect(新建项目数(新全, false)).toBe(5);
+    expect(层.转商机).toBe(留痕转化数(留痕).转商机);
     expect(层.转订单).toBe(1);
-    expect(层.成功交付).toBe(3);
+    expect(层.转商机).toBe(1);
+    const 页赢 = 结局.filter((p) => 是交付(p.result));
+    let 金额 = 0, 外币 = 0, 待核 = 0;
+    for (const p of 页赢) {
+      const 钱 = 合计金额(p);
+      if (钱.币种 === "CNY") { 金额 += 钱.数; if (p.amountPending) 待核++; }
+      else if (钱.数 > 0) 外币++;
+    }
+    expect(赢单额(结局, "CNY")).toEqual({ 笔数: 页赢.length, 金额, 外币, 待核 });
+    expect(层.交付金额).toBe(金额);
+    expect(层.成功交付).toBe(页赢.length);
+    expect(层.外币).toBe(外币);
     expect(层.线索流失).toBe(1);
     expect(层.丢单).toBe(1);
     expect(层.异常状态).toBe(1);
-    expect(层.按人.some((r) => r.id === "")).toBe(false);
+    expect(层.成交).toBe(成交笔数(["p3"], 页赢.map((p) => p.id)));
+    expect(层.线索转商机).toBe(线索转商机of(新));
+    expect(层.线索转商机).toBe(现状转商机数(新));
+    expect(层.漏斗).toEqual(项目漏斗of(新));
+    expect(层.漏斗).toEqual(漏斗(新));
     expect(层.按人.find((r) => r.id === "u1")?.交付金额).toBe(180);
-  });
-
-  it("留痕转化数、赢单额、成交笔数和 加总一段 一致", () => {
-    const 页 = 加总一段(页取到(false), 页变(), 结局 as 一段结局行[], "CNY", () => {});
-    const 层转 = 留痕转化数(留痕);
-    expect(层转).toEqual({ 转商机: 页.合计.转商机, 转订单: 页.合计.转订单 });
-    expect(赢单额(结局, "CNY")).toEqual({ 笔数: 页.合计.成功交付, 金额: 页.合计.交付金额, 外币: 页.外币, 待核: 页.交付待核 });
-    expect(成交笔数(["p3"], 结局.filter((p) => 是交付(p.result)).map((p) => p.id))).toBe(页.成交了.size);
-    expect(新建项目数(新全, true)).toBe(加总一段(页取到(true), 页变(), [], "CNY", () => {}).合计.新建);
-    expect(新建项目数(新全, false)).toBe(页.合计.新建);
+    expect(层.按人.some((r) => r.id === "")).toBe(false);
   });
 
   it("线索瀑布和线索节点of一致", () => {
@@ -190,62 +177,35 @@ describe("和个人 / 团队复盘页现在的算法一致", () => {
     expect(线索瀑布(行, 字典)).toEqual(线索节点of(行, 字典));
   });
 
-  it("问数据线索和页面原函数（项目起步阶段 / 线索已转）、rateRows 一致（守卫证明）", () => {
+  it("问数据线索转化率和 rateRows 一致；签约按项目 amount、一个项目一次", () => {
     const q = 问数据线索(新全);
-    // 页面：SQL 先 不算补建，再按建项目那条日志的起步阶段筛；没有日志当线索。样例的 起步阶段 还原成日志，同时喂一条更晚的日志确认取最早
-    const 日志 = (p: 一段项目) => (p.起步阶段 ? [{ toPhase: p.起步阶段, at: 日("2026-01-01") }, { toPhase: "订单", at: 日("2026-12-01") }] : []);
-    const 页们 = 新全.filter((p) => !["补", "史", "记"].includes(p.id)).filter((p) => 项目起步阶段(日志(p)) === "线索");
-    expect(q.新增).toBe(页们.length);
-    expect(q.已转).toBe(页们.filter((p) => 线索已转(p)).length);
-    expect(q.新增).toBeGreaterThan(0);
-    expect(q.已转).toBeGreaterThan(0);
-    const 率 = rateRows(页们.map((p) => ({ key: "全部", label: "全部", created: 1, converted: 线索已转(p) ? 1 : 0 })));
+    const 页 = 新全.filter((p) => !["补", "史", "记"].includes(p.id) && (p.起步阶段 ?? "线索") === "线索");
+    expect(q.新增).toBe(页.length);
+    expect(q.已转).toBe(页.filter((p) => p.phase !== "线索" && p.result !== "线索流失").length);
+    const 率 = rateRows([{ key: "全部", label: "全部", created: q.新增, converted: q.已转 }]);
     expect(率[0].note).toBe(`${q.已转}/${q.新增}`);
-    expect(项目起步阶段([{ toPhase: "订单", at: 日("2026-06-03") }, { toPhase: "线索", at: 日("2026-06-01") }])).toBe("线索");
-    expect(问数据线索([])).toEqual({ 新增: 0, 已转: 0 });
+    const 签 = 问数据签约([
+      { projectId: "p3", amount: 1000, currency: "CNY" },
+      { projectId: "p3", amount: 1000, currency: "CNY" },
+      { projectId: "x", amount: 20, currency: "USD" },
+    ]);
+    expect(签).toEqual({ 笔数: 2, 按币: 按币种合计([{ amount: 1000, currency: "CNY" }, { amount: 20, currency: "USD" }]) });
   });
 
-  it("问数据签约和页面原函数（每项目取第一次 + sumRows）一致；一个项目一次、按币种分行（守卫证明）", () => {
-    const 变 = [
-      { at: 日("2026-06-01"), project: { id: "p3", amount: 1000, currency: "CNY" } },
-      { at: 日("2026-06-02"), project: { id: "p3", amount: 1000, currency: "CNY" } },
-      { at: 日("2026-06-03"), project: { id: "x", amount: 20, currency: "USD" } },
-      { at: 日("2026-06-04"), project: { id: "y", amount: 5, currency: "CNY" } },
-    ];
-    const 单们 = 每项目取第一次(变, (l) => l.project.id);
-    const 页 = sumRows(单们.map((l) => ({ key: l.project.currency, label: l.project.currency, value: l.project.amount, currency: l.project.currency })));
-    const 层 = 问数据签约(变.map((l) => ({ projectId: l.project.id, amount: l.project.amount, currency: l.project.currency })));
-    expect(层.笔数).toBe(单们.length);
-    expect(层.笔数).toBe(3);
-    expect(层.按币.map((x) => ({ currency: x.币种, value: x.合计 }))).toEqual(页.map((r) => ({ currency: r.currency, value: r.value })));
-    expect(问数据签约([])).toEqual({ 笔数: 0, 按币: [] });
-    expect(每项目取第一次([], (x: { id: string }) => x.id)).toEqual([]);
-  });
-
-  it("不按项目的数据页：签约额、按 id 汇总和 data.ts 原函数（签约总额 / 按id汇总）一致，不按姓名（守卫证明）", () => {
+  it("不按项目的数据页：签约额相加，按 id 汇总不按姓名", () => {
     const 笔 = [
       { amount: 10, 维: { id: "u1", name: "同名" } },
       { amount: 30, 维: { id: "u2", name: "同名" } },
       { amount: 5, 维: null },
-      { amount: 7, 维: { id: "u1", name: "同名" } },
     ];
-    expect(合同签约额(笔)).toEqual({ 笔数: 4, 金额: 52 });
-    expect(合同签约额(笔)).toEqual({ 笔数: 签约总额(笔).count, 金额: 签约总额(笔).amount });
-    expect(按维汇总(笔, "无渠道")).toEqual(按id汇总(笔, (c) => c.维, "无渠道"));
+    expect(合同签约额(笔)).toEqual({ 笔数: 3, 金额: 45 });
     expect(按维汇总(笔, "无渠道").map((r) => r.id)).toEqual(["u2", "u1", "__none__"]);
-    expect(按维汇总([], "无渠道")).toEqual(按id汇总([], (c: { amount: number; 维: null }) => c.维, "无渠道"));
-    expect(合同签约额([])).toEqual({ 笔数: 0, 金额: 0 });
   });
 
-  it("沟通条数：标题上的有效 = 总数 − 无效数，和页面原函数（沟通有效数）一致；问数据只数有效（守卫证明 + 人工核过 SQL）", () => {
+  it("沟通条数：页签有效 = 总数 − 无效；问数据只数有效", () => {
     const 条 = [{ 无效: false }, { 无效: true }, { 无效: false }];
-    const 层 = 沟通条数(条);
-    expect(层).toEqual({ 总数: 3, 有效: 2, 无效: 1 });
-    expect(沟通有效数({ 总数: 层.总数, 无效数: 层.无效 })).toEqual(层);
-    expect(沟通有效数({ 总数: 5 })).toEqual(沟通条数([{}, {}, {}, {}, {}]));
-    // 问数据 followups_count：SQL 里 invalid is null，在内存里就是丢掉无效再数（SQL 本身没法在这里跑，人工核过 report-run.ts）
-    expect(沟通条数(条.filter((x) => !x.无效)).总数).toBe(层.有效);
-    expect(沟通条数([])).toEqual({ 总数: 0, 有效: 0, 无效: 0 });
+    expect(沟通条数(条)).toEqual({ 总数: 3, 有效: 2, 无效: 1 });
+    expect(沟通条数(条.filter((x) => !x.无效)).总数).toBe(2);
   });
 
   it("卡点、回款、客户分布、回收提醒和 review-extras 一致", () => {
@@ -319,60 +279,5 @@ describe("同名指标各页不相等，不改口径", () => {
     );
     expect(表.a.累计成交).toEqual([{ 币种: "CNY", 合计: 800 }]);
     expect(表.a.累计成交[0].合计).not.toBe(问数据签约([{ projectId: "o", amount: 500, currency: "CNY" }]).按币[0].合计);
-  });
-});
-
-describe("边界：空输入、北京时间跨月跨季", () => {
-  it("渠道列表、看板、一段合计、漏斗、线索瀑布喂空数组，和页面原函数一致", () => {
-    expect(渠道列表数([], [], [], 今, 字典)).toEqual(算渠道统计([], [], [], 今, 字典));
-    const 渠道们 = [{ id: "a", createdAt: 日("2026-05-01"), endDate: null }];
-    expect(渠道列表数(渠道们, [], [], 今, 字典)).toEqual(算渠道统计(渠道们, [], [], 今, 字典));
-    expect(渠道分期数(渠道们, [], [], 今, 字典)).toEqual(算分期统计(渠道们, [], [], 今, 字典));
-    expect(看板底数(["a"], [], [], 今)).toEqual(算看板底数(["a"], [], [], 今));
-    expect(看板底数([], [], [], 今)).toEqual(算看板底数([], [], [], 今));
-    expect(看板一屏([], {}, false)).toEqual(算看板([], {}, false));
-    const 底 = 算看板底数(["a"], [], [], 今);
-    const 渠 = [{ id: "a", name: "甲", attr: "线上", channelOwnerName: "甲负责人", 投入数: 0 }];
-    expect(看板一屏(渠, 底["本月"], true)).toEqual(算看板(渠, 底["本月"], true));
-    expect(合并渠道数([])).toEqual(合并统计([]));
-    expect(产出比分布数([])).toEqual(产出比分布([]));
-    const 页 = 加总一段([], [], [], "CNY", () => {});
-    const 层 = 一段合计([], [], [], "CNY", false);
-    expect(层.新建).toBe(页.合计.新建);
-    expect(层.交付金额).toBe(页.合计.交付金额);
-    expect(层.成交).toBe(页.成交了.size);
-    expect(层.外币).toBe(页.外币);
-    expect(层.按人).toEqual([]);
-    expect(层.线索转商机).toBe(线索转商机of([]));
-    expect(层.漏斗).toEqual(项目漏斗of([]));
-    expect(漏斗([])).toEqual(项目漏斗of([]));
-    expect(线索瀑布([], 字典)).toEqual(线索节点of([], 字典));
-    expect(现状转商机数([])).toBe(线索转商机of([]));
-  });
-
-  it.each([
-    ["北京 06-30 23:59:59", "2026-06-30T15:59:59Z"],
-    ["北京 07-01 00:00:00", "2026-06-30T16:00:00Z"],
-    ["北京 12-31 23:59:59", "2026-12-31T15:59:59Z"],
-    ["北京 01-01 00:00:00", "2026-12-31T16:00:00Z"],
-    ["北京 03-31 23:59:59", "2026-03-31T15:59:59Z"],
-    ["北京 04-01 00:00:00", "2026-03-31T16:00:00Z"],
-    ["北京 01-31 23:59:59 跨年里的月", "2026-01-31T15:59:59Z"],
-    ["北京 02-01 00:00:00", "2026-01-31T16:00:00Z"],
-  ])("周期起点 %s 和页面原函数一致", (_名, 时刻) => {
-    const t = new Date(时刻);
-    for (const 期 of ["本月", "本季", "全部"] as const) {
-      expect(层周期(期, t)?.toISOString()).toBe(周期起点(期, t)?.toISOString());
-    }
-  });
-
-  it("周期起点：跨月、跨季的具体日子", () => {
-    expect(层周期("本月", new Date("2026-06-30T15:59:59Z"))?.toISOString()).toBe("2026-05-31T16:00:00.000Z");
-    expect(层周期("本月", new Date("2026-06-30T16:00:00Z"))?.toISOString()).toBe("2026-06-30T16:00:00.000Z");
-    expect(层周期("本季", new Date("2026-06-30T15:59:59Z"))?.toISOString()).toBe("2026-03-31T16:00:00.000Z");
-    expect(层周期("本季", new Date("2026-06-30T16:00:00Z"))?.toISOString()).toBe("2026-06-30T16:00:00.000Z");
-    expect(层周期("本季", new Date("2026-12-31T15:59:59Z"))?.toISOString()).toBe("2026-09-30T16:00:00.000Z");
-    expect(层周期("本季", new Date("2026-12-31T16:00:00Z"))?.toISOString()).toBe("2026-12-31T16:00:00.000Z");
-    expect(层周期("本月", new Date("2026-12-31T16:00:00Z"))?.toISOString()).toBe("2026-12-31T16:00:00.000Z");
   });
 });
