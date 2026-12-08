@@ -1,7 +1,7 @@
 import { 待认领条件, 数据页按人排待认领 } from "@/lib/project/pending-claim";
 import { prisma } from "@/lib/prisma";
 import { 成员选项 } from "@/lib/utils";
-import { 线索瀑布, 现状转商机数 } from "@/lib/review/metrics";
+import { 一段合计, 线索瀑布, 现状转商机数 } from "@/lib/review/metrics";
 import { 阶段们, 字典of, 本套位置, 结局们of, 是交付, type 阶段, type 阶段字典 } from "@/lib/project/nodes";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 是我放回的公海项目条件 } from "@/lib/project/pool-owner";
@@ -463,14 +463,25 @@ export async function 项目一段(from: Date, to: Date, 粒: 粒度, 本位币:
     b[k]++;
     桶.set(label, b);
   };
-  const { 合计, 外币, 交付待核, 人, 成交了 } = 加总一段(新, 变, 结, 本位币, 进桶);
+  // 合计、按人、成交、外币读复盘口径层（一段合计）；走势图落桶是页面自己的事，这里只喂桶
+  const 留痕们 = 变.map((l) => ({ projectId: l.projectId, fromPhase: l.fromPhase ?? "", toPhase: l.fromPhase === "线索" ? "商机" : "订单", at: l.at, ownerId: l.project.ownerId, 现结局: l.project.result ?? null }));
+  const 层 = 一段合计(新全, 留痕们, 结 as 一段结局行[], 本位币, 只看 !== undefined);
+  for (const p of 新) 进桶(p.createdAt, "新建");
+  const 桶数过 = new Set<string>();
+  for (const l of 变) {
+    const k = l.fromPhase === "线索" ? "转商机" : "转订单";
+    if (桶数过.has(`${k}:${l.projectId}`)) continue;
+    桶数过.add(`${k}:${l.projectId}`);
+    进桶(l.at, k);
+  }
+  for (const p of 结) if (是交付(p.result)) 进桶(p.closedAt!, "成功交付");
 
   return {
-    合计: { ...合计, ...(交付待核 > 0 ? { 交付金额待核: 交付待核 } : {}) },
-    成交: 成交了.size,
+    合计: { 新建: 层.新建, 转商机: 层.转商机, 转订单: 层.转订单, 成功交付: 层.成功交付, 交付金额: 层.交付金额, 线索流失: 层.线索流失, 丢单: 层.丢单, 异常状态: 层.异常状态, ...(层.交付金额待核 ? { 交付金额待核: 层.交付金额待核 } : {}) },
+    成交: 层.成交,
     trend: [...桶.values()].sort((a, b) => a.label.localeCompare(b.label)),
-    按人: (await 起名(人)).sort((a, b) => b.交付金额 - a.交付金额 || b.成功交付 - a.成功交付 || b.转订单 - a.转订单 || b.转商机 - a.转商机 || b.新建 - a.新建),
-    外币,
+    按人: (await 起名(new Map(层.按人.map((r) => [r.id, { ...r, name: "" }])))).sort((a, b) => b.交付金额 - a.交付金额 || b.成功交付 - a.成功交付 || b.转订单 - a.转订单 || b.转商机 - a.转商机 || b.新建 - a.新建),
+    外币: 层.外币,
     漏斗: 项目漏斗of(新),
     线索节点: 线索节点of(新全.map((p) => ({ ...p, ...流失.去向.get(p.id), 后售: 后售的.has(p.id) })), 字典),
     线索转商机: 线索转商机of(新),
