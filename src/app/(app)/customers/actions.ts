@@ -66,6 +66,7 @@ import { 能转让客户, 是系统管理员, 转自己客户要申请 } from "@
 import { 改客户挡, 公海先领话, 同事名下事项挡 } from "@/lib/enterprise/follow-perm";
 import { 有同事在推的客户, 同事在推不能删话, 同事在推项目说法 } from "@/lib/enterprise/colleague-projects";
 import { 权限组织, 读组织 } from "@/lib/enterprise/org";
+import { 条线的线 } from "@/lib/enterprise/line-viewer";
 import { 补潜客培育, 要补潜客培育 } from "@/lib/project/nurture";
 import { 只用项目挡老入口 } from "@/lib/enterprise/project-only";
 import { 算市场转客户 } from "@/lib/enterprise/market-transfer";
@@ -1888,6 +1889,9 @@ export async function 撤销改负责人(原值: { id: string; 值: string }[], 
 export async function 条线撤回转让(customerId: string, 理由: string): Promise<{ ok: true } | { ok: false; error: string }> {
   const me = await requireUser();
   if (!能力("customer-pool")) return { ok: false, error: "没有这个功能" };
+  // 权限挡先于参数校验：不是条线总管理，不看理由直接回
+  const 组织 = await 权限组织();
+  if (!组织 || !条线的线(组织, me.id)) return { ok: false, error: "只有条线总管理能撤回本线同事发起的转让" };
   const 说明 = (理由 ?? "").trim().slice(0, 理由上限);
   if (!说明) return { ok: false, error: "撤回要写理由" };
   const 判 = await 能撤回的转让(me, customerId, 说明, new Date());
