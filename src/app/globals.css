@@ -604,10 +604,9 @@ button.rail-upd.hot:hover { background: color-mix(in srgb, var(--brand) 16%, var
 .fb-title-link:hover { color: var(--brand); }
 .fb-title-link:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; border-radius: 4px; }
 /* 「我们回复了你的反馈」轻提示（12-08 起在顶部，与撤销条同一套 --fb-top；同时出现时撤销条在上、它排在下面）。方案 C：纯白柔影、无边框、语义圆点。不是模态，不抢焦点 */
-.fbt { --fb-top: 16px; position: fixed; z-index: 1055; left: 50%; top: calc(var(--fb-top) + var(--undo-h, 0px)); transform: translateX(-50%);
+.fbt { position: fixed; z-index: 990; /* 弹窗（1000）之下，不压弹窗头部 */ left: 50%; top: calc(var(--fb-top) + var(--undo-h, 0px)); transform: translateX(-50%);
   display: flex; align-items: center; gap: 10px; width: min(380px, calc(100vw - 32px)); min-height: 44px; padding: 6px 8px 6px 16px; border: 0; border-radius: var(--r-card);
   background: var(--panel); box-shadow: var(--sc-edge), 0 2px 4px rgb(0 0 0 / 0.05), 0 10px 28px rgb(0 0 0 / 0.14); animation: undo-in var(--t) var(--ease-spring) both; }
-@media (max-width: 767px) { .fbt { --fb-top: calc(env(safe-area-inset-top, 0px) + 56px); } }
 .fbt-ic { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--sc-info); }
 body:has(.update-bar) .fbt { margin-top: 36px; }
 .fbt-t { display: flex; flex-direction: column; flex: 1; min-width: 0; }
@@ -3832,8 +3831,12 @@ button.ais-hd-b { cursor: pointer; }
 /* 撤销条（components/UndoBar.tsx）。全站一条，顶部居中的白色柔影条（12-08 由底部挪上来，方案 C：纯白、柔影、左侧语义圆点，不上彩底彩边）：
    圆点 + 一句话 + 撤销 + 倒计时环。醒目靠位置、阴影和字号；从上面落下来（--ease-spring），收的时候只淡出；鼠标停在上面倒计时（环）一起停。
    --fb-top：反馈条离视口顶的距离，antd message 同用。桌面没有固定顶栏，留 16px；手机避开安全区和 48px 顶栏 */
-.undo-bar, .ant-message { --fb-top: 16px; }
-@media (max-width: 767px) { .undo-bar, .ant-message { --fb-top: calc(env(safe-area-inset-top, 0px) + 56px); } }
+/* --fb-top 定义在 :root（第二份根块，--modal-gap 那份）和下面的手机媒体查询里：撤销条、antd message、.fbt、copy-tip 兜底都从这里取 */
+/* 弹窗 / 抽屉开着：条与提示下移到标题和 × 之下（--modal-gap 是弹窗离窗口顶的距离，再加一个标题栏的高；抽屉头贴窗口顶，同样让出 64px）；手机全屏弹窗 / 抽屉头部也避开 */
+body:has(.ant-modal-wrap:not([style*="display: none"]), .ant-drawer-open) { --fb-top: calc(var(--modal-gap) + 64px); }
+@media (max-width: 767px) { body:has(.ant-modal-wrap:not([style*="display: none"]), .ant-drawer-open) { --fb-top: calc(env(safe-area-inset-top, 0px) + 64px); } }
+/* antd message 在「有新版本」条下面同样让 36px（撤销条那条规则同款） */
+body:has(.update-bar) .ant-message { margin-top: 36px; }
 .undo-bar { position: fixed; left: 50%; top: var(--fb-top); z-index: 1060; transform: translateX(-50%);
   display: flex; align-items: center; gap: 10px; max-width: min(520px, calc(100vw - 32px)); min-height: 44px; padding: 6px 8px 6px 16px;
   border-radius: var(--r-card); border: 0; box-shadow: var(--sc-edge), 0 2px 4px rgb(0 0 0 / 0.05), 0 10px 28px rgb(0 0 0 / 0.14);
@@ -3922,6 +3925,7 @@ body:has(.update-bar) .undo-bar { margin-top: 36px; }
    全站弹框都用 antd 自带的底栏（onOk / footer），一条规则管全部 */
 :root {
   --modal-gap: clamp(16px, 5vh, 48px);
+  --fb-top: 16px;
   --sc-info: var(--brand); --sc-info-bg: var(--brand-bg); --sc-info-text: var(--brand-deep);
   --sc-warn: var(--warning); --sc-warn-bg: var(--warning-bg); --sc-warn-text: var(--warning-text);
   --sc-err: var(--danger); --sc-err-bg: var(--danger-bg); --sc-err-text: var(--danger-text);
@@ -3932,6 +3936,8 @@ body:has(.update-bar) .undo-bar { margin-top: 36px; }
   --sc-glass: color-mix(in srgb, var(--panel) 86%, transparent);
   --fp-shadow: var(--sc-edge), var(--sc-bar-shadow); --fp-shadow-hover: var(--sc-edge), 0 2px 10px rgb(0 0 0 / 0.09); --fp-h: 32px; /* 列表筛选胶囊 */
 }
+/* 手机：避开安全区和 48px 顶栏 */
+@media (max-width: 767px) { :root { --fb-top: calc(env(safe-area-inset-top, 0px) + 56px); } }
 .ant-modal-wrap { display: flex; align-items: center; justify-content: center; }
 .ant-modal-wrap .ant-modal { top: 0; margin: 0; padding-bottom: 0; max-width: calc(100vw - 2 * var(--modal-gap)); }
 .ant-modal-wrap .ant-modal .ant-modal-container {

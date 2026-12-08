@@ -169,7 +169,6 @@ export default function PlanForm({
         话: `已给${名}排上「${String(v.subject).trim()}」`,
         撤销: () => deletePlan(res.id),
         另一个动作: { 话: `去${名}的记录页`, 做: () => 去页.push(`/customers/${谁}`) },
-        毫秒: 6000,
       });
     };
     return { ok: true };

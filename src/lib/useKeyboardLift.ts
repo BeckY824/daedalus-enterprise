@@ -13,6 +13,8 @@ export function useKeyboardLift() {
     if (!vv) return;
     const 量 = () => {
       if (window.innerWidth >= 768) return void root.style.removeProperty("--kb-lift");
+      // 双指放大时 visualViewport 也会变矮，不是键盘：放大了（scale > 1.01）就不抬
+      if (vv.scale > 1.01) return void root.style.removeProperty("--kb-lift");
       const 差 = Math.round(window.innerHeight - vv.height - vv.offsetTop);
       if (差 > 80) root.style.setProperty("--kb-lift", `${差}px`);
       else root.style.removeProperty("--kb-lift");

@@ -6,9 +6,11 @@
 import { ConfigProvider, message } from "antd";
 import zhCN from "antd/locale/zh_CN";
 import { themeConfig } from "@/lib/theme";
+import { 软提示合并 } from "@/lib/message-soft";
 
 /* 不经 App.useApp、直接 import { message } 的静态调用（NotCountedTag 等）也走同一套：顶部居中、同一时刻一条（12-08） */
-message.config({ top: "var(--fb-top)", duration: 4, maxCount: 1 });
+message.config({ top: "calc(var(--fb-top) + var(--undo-h, 0px))", duration: 4, maxCount: 3 });
+软提示合并(message);
 
 export default function AntdConfig({ children }: { children: React.ReactNode }) {
   // 两个字的按钮 antd 默认中间插空格（「客 户」「确 定」），全站不插（10-27 界面统一）

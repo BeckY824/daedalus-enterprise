@@ -343,7 +343,6 @@ export default function PlansView({
     // 顶部撤销条：撤销 = 反着做（改回未完成）。全站一条，换页它还在
     showUndo({
       话: `已完成「${x.标题}」`,
-      毫秒: 6000,
       // 计划做完顺手排下一次（客户改不了的不给）；点了 = 完成就这么定了，撤销条收掉
       ...(x.kind === "plan" && !改不了.has(x.customerId)
         ? { 另一个动作: { 话: "排下一次", 做: () => set排给({ customerId: x.customerId, 有WhatsApp: x.有WhatsApp }) } }

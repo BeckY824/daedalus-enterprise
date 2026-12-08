@@ -445,7 +445,7 @@ export default function PoolView({ 行, 总数, 分项, 当前页, pageSize, 快
     return { ok: true, 文案, 没领到, 撤销, 到行, 字, ...(限时 ? { 限时: true } : {}) };
   }
 
-  /** 做成了：底部 6 秒撤销条（原型 pool.undo：撤销后行回原位、不再多弹提示）；有没领到的在表格上方就地列出来 */
+  /** 做成了：顶部 8 秒撤销条（原型 pool.undo：撤销后行回原位、不再多弹提示）；有没领到的在表格上方就地列出来 */
   function 报(r: Extract<动手结果, { ok: true }>) {
     set结果(r.没领到.length ? { 文案: r.文案, 没领到: r.没领到 } : null);
     set走的(Object.fromEntries(r.到行.map((id) => [id, r.字])));
@@ -454,7 +454,6 @@ export default function PoolView({ 行, 总数, 分项, 当前页, pageSize, 快
     else router.refresh();
     showUndo({
       话: r.文案,
-      毫秒: r.限时 ? 8000 : 6000,
       ...(r.限时 ? { 折行: true } : {}),
       // 撤成了：那几行滑回原位、淡亮一下（撤销条自己写「已撤销」，不另弹提示）
       撤销: async () => {
@@ -514,7 +513,7 @@ export default function PoolView({ 行, 总数, 分项, 当前页, pageSize, 快
         { 标: "换负责人", 话: `这 ${们.length} 个归 ${名} 负责，${名} 会收到通知`, 级: "警" },
         ...(待办 ? [{ 标: "待办", 话: 待办 }] : []),
         ...(不全 ? [{ 标: "号码不全", 话: `其中 ${不全} 位客户号码不全，分出去后记得补全`, 级: "警" as const }] : []),
-        { 标: "之后", 话: "分完 6 秒内可撤销" },
+        { 标: "之后", 话: "分完 8 秒内可撤销" },
       ],
       是: "分配",
       危: false,
@@ -563,7 +562,6 @@ export default function PoolView({ 行, 总数, 分项, 当前页, pageSize, 快
     if (!res.updated) return { ok: false, error: "已经恢复过了" };
     showUndo({
       话: `已恢复「${行名(r)}」，现在能领了`,
-      毫秒: 6000,
       撤销: async () => {
         const x = await 标无效客户([r.customerId]);
         router.refresh();
@@ -1081,7 +1079,7 @@ export default function PoolView({ 行, 总数, 分项, 当前页, pageSize, 快
         题={选人 ? (选人.们.length === 1 && !选人.批 ? `把「${行名(选人.们[0])}」分配给` : `把 ${选人.们.length} 个分配给`) : ""}
         人们={分给谁.map((o) => ({ ...o, ...候选信息[o.value] }))}
         批={选人?.批}
-        后果={(名) => [`${名} 会收到通知`, 待办说法(名), 选人 && 不全数(选人.们) ? "号码不全，分出去后记得补全" : "", 选人?.批 ? "" : "6 秒内可撤销"].filter(Boolean).join(" · ")}
+        后果={(名) => [`${名} 会收到通知`, 待办说法(名), 选人 && 不全数(选人.们) ? "号码不全，分出去后记得补全" : "", 选人?.批 ? "" : "8 秒内可撤销"].filter(Boolean).join(" · ")}
         做={async (id, 名) => {
           const 这次 = 选人;
           if (!这次) return;

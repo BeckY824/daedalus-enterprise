@@ -1665,7 +1665,7 @@ export default function CustomersView({
               </>
             ) : (选中行.some((r) => !r.pool && !放不了.has(r.id)) &&
               <Button size="small" icon={<InboxOutlined />}
-                // 一批转出去先问一声（交互规则 B），放完照旧 6 秒内能撤；企业版还要选退回原因、写明联系人和项目一起退（U-客户-04）
+                // 一批转出去先问一声（交互规则 B），放完照旧 8 秒内能撤；企业版还要选退回原因、写明联系人和项目一起退（U-客户-04）
                 onClick={async () => {
                   if (企业) {
                     const ids = [...selected];
@@ -1680,7 +1680,7 @@ export default function CustomersView({
                   const ids = [...selected];
                   if (await 问后果({
                     题: 批量退回题(ids.length, `把 ${ids.length} 位放回公海`),
-                    后果: [{ 标: "谁都能领", 级: "警", 话: "放回后谁都能领" }, { 标: "可撤", 话: "6 秒内可以撤销" }],
+                    后果: [{ 标: "谁都能领", 级: "警", 话: "放回后谁都能领" }, { 标: "可撤", 话: "8 秒内可以撤销" }],
                     是: "放回公海",
                     做: () => 退回做(ids),
                   })) 清空();

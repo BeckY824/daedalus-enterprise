@@ -17,6 +17,14 @@ type W = Record<string, any>;
 beforeAll(async () => {
   bundle = (await build({ stdin: { contents: `
     import { showUndo } from '@/components/UndoBar';
+    import { message } from 'antd';
+    import { 软提示合并 } from '@/lib/message-soft';
+    软提示合并(message);
+    const 配置 = document.querySelector('meta[name=fb-msg-top]')?.getAttribute('content');
+    message.config({ top: 配置 || 'var(--fb-top)', duration: 4, maxCount: 3 });
+    window.__错 = () => message.error('保存失败了');
+    window.__成 = (t) => message.success(t);
+    window.__弹长 = () => showUndo({ 话: '已把一整批客户退回公海，这句话故意写得很长很长很长很长很长很长很长很长很长很长很长很长很长很长很长很长很长很长很长很长很长很长很长，要折行', 折行: true, 撤销: async () => {} });
     const W = window;
     W.__撤次 = 0;
     W.__关次 = 0;
@@ -32,6 +40,10 @@ async function open(width: number, height = 800) {
   page.setDefaultTimeout(5000);
   await page.route("http://fb.test/**", (r) => r.fulfill({ contentType: "text/html", body: "<!doctype html><meta charset='utf-8'><div id='root' style='height:2000px'></div>" }));
   await page.goto("http://fb.test");
+  // message 的 top 取 layout.tsx 里写的那一串（源码是真的）
+  const 布局 = fs.readFileSync("src/app/layout.tsx", "utf8");
+  const 顶 = /<AntdApp message=\{\{[^}]*top: "([^"]+)"/.exec(布局)![1];
+  await page.evaluate((v) => document.head.insertAdjacentHTML("beforeend", `<meta name="fb-msg-top" content="${v}">`), 顶);
   await page.addStyleTag({ path: path.resolve("src/app/globals.css") });
   await page.addScriptTag({ content: bundle });
   return page;
@@ -148,16 +160,73 @@ describe("FeedbackReplyToast 在顶部、排在撤销条下面", () => {
 });
 
 describe("antd message 全局在顶部", () => {
-  it("layout 的 App 与 AntdConfig 都把 message 顶到 var(--fb-top)，并只留一条", () => {
+  it("layout 的 App 与 AntdConfig 都把 message 顶到 var(--fb-top)，排在撤销条下面", () => {
     const 布局 = fs.readFileSync("src/app/layout.tsx", "utf8");
     const 配置 = fs.readFileSync("src/components/AntdConfig.tsx", "utf8");
-    expect(布局).toMatch(/<AntdApp message=\{\{[^}]*top: "var\(--fb-top\)"[^}]*maxCount: 1/);
-    expect(配置).toMatch(/message\.config\(\{[^}]*top: "var\(--fb-top\)"/);
+    expect(布局).toMatch(/<AntdApp message=\{\{[^}]*top: "calc\(var\(--fb-top\) \+ var\(--undo-h, 0px\)\)"/);
+    expect(配置).toMatch(/message\.config\(\{[^}]*top: "calc\(var\(--fb-top\) \+ var\(--undo-h, 0px\)\)"/);
   });
   it("没有任何反馈条再钉在窗口下方（撤销条 / copy-tip 兜底）", () => {
     const css = fs.readFileSync("src/app/globals.css", "utf8");
     expect(css).toMatch(/\.undo-bar \{ position: fixed; left: 50%; top: var\(--fb-top\)/);
     expect(css).not.toMatch(/\.undo-bar \{[^}]*bottom:/);
     expect(css).toMatch(/\.copy-tip\.is-free \{[^}]*top: var\(--fb-top/);
+  });
+});
+
+describe("撤销条与提示的排布（12-08 审后）", () => {
+  it("连续两条、第二条折行：--undo-h 等于第二条高度 + 8，反馈条排在它下面", async () => {
+    const page = await open(390, 844);
+    await page.evaluate(() => (window as unknown as W).__弹());
+    await page.locator(".undo-bar").waitFor();
+    await page.waitForTimeout(300);
+    await page.evaluate(() => (window as unknown as W).__弹长());
+    await page.waitForTimeout(700);
+    expect(await page.locator(".undo-bar").count()).toBe(1);
+    const 高 = (await page.locator(".undo-bar").evaluate((el) => (el as HTMLElement).offsetHeight));
+    expect(高).toBeGreaterThan(60); // 折行了
+    const 量 = await page.evaluate(() => document.documentElement.style.getPropertyValue("--undo-h"));
+    expect(量).toBe(`${高 + 8}px`);
+    await page.close();
+  });
+  it("撤销条在时弹 message.error：提示顶边 ≥ 撤销条底边", async () => {
+    for (const 宽 of [1366, 390]) {
+      const page = await open(宽, 800);
+      await page.evaluate(() => (window as unknown as W).__弹());
+      await page.locator(".undo-bar").waitFor();
+      await page.evaluate(() => (window as unknown as W).__错());
+      const 提 = page.locator(".ant-message .ant-message-notice").first();
+      await 提.waitFor();
+      await page.waitForTimeout(600);
+      const 撤 = (await page.locator(".undo-bar").boundingBox())!;
+      const 示 = (await 提.boundingBox())!;
+      expect(示.y).toBeGreaterThanOrEqual(撤.y + 撤.height - 1);
+      await page.close();
+    }
+  });
+  it("message：成功类只留最新一条（共用 key），error 不被后来的成功顶掉", async () => {
+    const page = await open(1366, 800);
+    await page.evaluate(() => { const w = window as unknown as W; w.__错(); w.__成("甲"); w.__成("乙"); });
+    await page.waitForTimeout(600);
+    const 可见 = await page.locator(".ant-message .ant-message-notice").evaluateAll((els) => els.map((e) => e.textContent));
+    expect(可见).toEqual(["保存失败了", "乙"]);
+    await page.close();
+  });
+  it("弹窗 / 抽屉开着：条下移到标题之下；有新版本条时 message 让 36px；.fbt 在弹窗层之下", async () => {
+    const page = await open(1366, 800);
+    await page.evaluate(() => document.body.insertAdjacentHTML("beforeend", '<div class="ant-modal-wrap"></div>'));
+    await page.evaluate(() => (window as unknown as W).__弹());
+    await page.locator(".undo-bar").waitFor();
+    await page.waitForTimeout(500);
+    expect((await page.locator(".undo-bar").boundingBox())!.y).toBeGreaterThanOrEqual(16 + 64);
+    await page.close();
+    const css = fs.readFileSync("src/app/globals.css", "utf8");
+    expect(css).toMatch(/body:has\(\.update-bar\) \.ant-message \{ margin-top: 36px/);
+    expect(css).toMatch(/\.fbt \{ position: fixed; z-index: (\d+)/);
+    expect(Number(/\.fbt \{ position: fixed; z-index: (\d+)/.exec(css)![1])).toBeLessThan(1000);
+    expect(css).toMatch(/:root \{\n  --modal-gap[^}]*--fb-top: 16px/);
+  });
+  it("双指放大（visualViewport.scale > 1.01）不抬", () => {
+    expect(fs.readFileSync("src/lib/useKeyboardLift.ts", "utf8")).toMatch(/vv\.scale > 1\.01/);
   });
 });
