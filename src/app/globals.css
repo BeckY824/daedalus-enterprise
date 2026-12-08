@@ -2181,7 +2181,7 @@ a.rec-step-b:hover { background: var(--row-hover); color: var(--ink); }
 .rblk-pager { margin-top: var(--s4); text-align: right; }
 /* 沟通：时间线 + 右边还没沟通过的项目（窄了落到下面） */
 .rtalk-wrap.rtalk-has-side { display: grid; grid-template-columns: minmax(0, 1fr) 260px; gap: var(--s4); align-items: start; }
-.rtalk-wrap.rtalk-has-side > .btodo-list + .rtalk-side { margin-top: 0; }
+.rtalk-wrap.rtalk-has-side > .btodo-list + .rtalk-side { margin-top: 0; position: sticky; top: 16px; }
 /* 复盘「沟通」页签的「沟通 | 主题」和主题列表（教练主题，11-17，overview/BoardTopics.tsx）：主题一条一张卡，不画时间线圆点 */
 .rtopic-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--s2); min-width: 0; }
 .rtopic-i { min-width: 0; }
@@ -2207,7 +2207,7 @@ a.rec-step-b:hover { background: var(--row-hover); color: var(--ink); }
 .rtalk-t { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink-soft); }
 .rtalk-t > b { font-weight: 500; color: var(--ink); }
 .rtalk-meta { white-space: nowrap; }
-.rtalk-who { margin-left: auto; max-width: 8em; overflow: hidden; text-overflow: ellipsis; }
+.rtalk-who { margin-left: auto; min-width: 0; overflow-wrap: anywhere; text-align: right; }
 .rtalk-side .btodo-head { flex-wrap: nowrap; }
 .rtalk-miss { display: flex; flex-direction: column; gap: 2px; margin: 0 0 var(--s2); padding: 0; list-style: none; }
 .rtalk-miss-a { display: flex; flex-direction: column; min-width: 0; padding: var(--s1) var(--s2); border-radius: 8px; color: inherit; }
@@ -6849,6 +6849,7 @@ button.proj-miss-chip { cursor: pointer; }
   /* 390：时间线和「还没沟通过的项目」上下摆、各占一整行。基础那条 @container (max-width: 760px) 查的是 .rtalk-wrap 自己（它就是容器），
      容器查询管不到容器本身、一直没生效，390 被挤成 90 + 260 两列（3703 实操）；手机档直接改单列 */
   :root:root .rtalk-wrap.rtalk-has-side { grid-template-columns: minmax(0, 1fr); }
+  :root:root .rtalk-wrap.rtalk-has-side > .btodo-list + .rtalk-side { position: static; }
   /* 390：「还没沟通过的项目」整块收成一行（R-新10） */
   :root:root .rtalk-side.is-now:has(.rtalk-side-line) { padding: 0; }
   :root:root .rtalk-side.is-now:has(.rtalk-side-line) > :not(.rtalk-side-line) { display: none; }

@@ -6,7 +6,7 @@ import { useNavGo } from "@/lib/nav-pending";
 import Link from "next/link";
 import { LinkPending } from "@/components/NavProgress";
 import { Pagination, Segmented, Tooltip } from "antd";
-import { dayjs, fmtDateTime } from "@/lib/utils";
+import { dayjs } from "@/lib/utils";
 import { isCalendarDate } from "@/lib/schedule-date";
 import { 有值 } from "@/lib/empty-value";
 import EmptyState from "@/components/EmptyState";
@@ -18,7 +18,8 @@ import {
 import type { 缺沟通 } from "@/lib/project/review-extras";
 import CustomRangePicker from "@/components/CustomRangePicker";
 import { 读日期段, type 日期段 } from "@/lib/custom-date-range";
-import { 沟通按天 } from "@/lib/project/talk-days";
+import { 沟通按天, 沟通时刻, 有字 } from "@/lib/project/talk-days";
+import { 项目名另写 } from "@/lib/project/board-todos";
 import { TalkKindSwitch } from "./BoardTopics";
 import FilterSelect from "@/components/FilterSelect";
 
@@ -149,6 +150,12 @@ export default function BoardTalks({ 数, 段, 区间, 方式 = "", 只看自己
 function 沟通条({ x, 去 }: { x: 复盘沟通行; 去: () => void }) {
   // 页面记的沟通没有标题，只显示内容，别留个「：」打头（11-03 测试 C6-1）
   const 全 = 有值(x.内容) && x.内容 !== x.标题 ? (有值(x.标题) ? `${x.标题}：${x.内容}` : x.内容) : x.标题;
+  // 项目名 = 客户名只写一次；没节点 / 没客户的整段省略，不留「 · —」
+  const 另 = 项目名另写({ customerName: x.客户, projectName: x.项目 });
+  const 名 = 另 ?? (有字(x.项目) ? x.项目 : x.客户);
+  const 副 = [x.节点, 另 ? x.客户 : null].filter(有字).join(" · ");
+  const 提示 = [名, ...(副 ? [副] : [])].join(" · ");
+  const 末 = [x.方式, x.发起, x.附件 > 0 ? `附件 ${x.附件} 个` : null, x.负责人].filter(有字).join(" · ");
   return (
     <li className="rtalk-i">
       <span className="rtalk-pt" aria-hidden />
@@ -162,11 +169,11 @@ function 沟通条({ x, 去 }: { x: 复盘沟通行; 去: () => void }) {
       >
         <div className="rtalk-k-top">
           {/* 日子在分组标题上，这里只写钟点；只记了日子的（没有钟点）写「—」不写 00:00。悬停看全 */}
-          <time className="btodo-time nowrap" dateTime={x.时间} title={fmtDateTime(x.时间)}>{isCalendarDate(x.时间) ? "—" : dayjs(x.时间).format("HH:mm")}</time>
-          <Tooltip title={`${x.项目} · ${x.节点} · ${x.客户}`} placement="topLeft" mouseEnterDelay={0.4}>
+          <time className="btodo-time nowrap" dateTime={x.时间} title={沟通时刻(x.时间)}>{isCalendarDate(x.时间) ? "—" : dayjs(x.时间).format("HH:mm")}</time>
+          <Tooltip title={提示} placement="topLeft" mouseEnterDelay={0.4}>
             <span className="rtalk-proj">
-              {x.项目}
-              <span className="btodo-proj"> · {x.节点} · {x.客户}</span>
+              {名}
+              {副 && <span className="btodo-proj"> · {副}</span>}
             </span>
           </Tooltip>
         </div>
@@ -177,9 +184,7 @@ function 沟通条({ x, 去 }: { x: 复盘沟通行; 去: () => void }) {
           </div>
         </Tooltip>
         {/* 末行 13 muted 一行字（不用胶囊）；编号悬停看，不常显 */}
-        <div className="rtalk-foot" title={x.编号 ? `编号 ${x.编号}` : undefined}>
-          {[x.方式, x.发起 ? `${x.发起}` : null, x.附件 > 0 ? `附件 ${x.附件} 个` : null, x.负责人].filter(Boolean).join(" · ")}
-        </div>
+        {末 && <div className="rtalk-foot" title={x.编号 ? `编号 ${x.编号}` : undefined}>{末}</div>}
       </article>
     </li>
   );
