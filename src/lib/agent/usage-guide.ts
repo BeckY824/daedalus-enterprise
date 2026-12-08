@@ -21,9 +21,13 @@ export type 用法入参 = {
   场景包可用: boolean;
 };
 
-const 值字 = (v: boolean | string | undefined, 默认: boolean | string): string => {
-  const x = v ?? 默认;
-  return typeof x === "string" ? x : x ? "开着" : "关着";
+/** 字符串值（往前推权限）已是中文选项；认不得的不原样露出，说读不到 */
+const 字值中文: Record<string, string> = { 负责人可推: "负责人可推", 仅上级推: "仅上级推" };
+/** 开关值没读到（没给 / 读失败）= 不说开着还是关着，免得把默认值说成现值 */
+const 值字 = (v: boolean | string | undefined): string => {
+  if (v === undefined) return "暂时读不到";
+  if (typeof v === "string") return 字值中文[v] ?? "暂时读不到";
+  return v ? "开着" : "关着";
 };
 
 /** 问句里点到了哪几个开关（按名字和别名）。最多 3 个，再多说明问得太泛 */
@@ -47,7 +51,7 @@ export function 造用法回答(a: 用法入参): 用法回答 {
       const d = 开关of[k];
       行.push(`「${d.名}」：${d.what}`);
       行.push(`影响：${d.影响.replace("{全员}", "全员")}；生效：${d.when}。`);
-      if (a.能看开关) 行.push(`现在：${值字(a.开关值?.[k], d.默认)}。`);
+      if (a.能看开关) 行.push(`现在：${值字(a.开关值?.[k])}。`);
       if (d.位) 行.push(`在哪改：设置 → ${d.位}。`);
     }
     if (!a.能看开关) 行.push(`开关由${改的人}管，你这个账号（${角色}）看不到现值，要看或要改请找他。`);
