@@ -10,7 +10,7 @@ import { requireUser } from "@/lib/auth";
 import { recordAudit } from "@/lib/audit";
 import { setSetting } from "@/lib/settings";
 import { 企业版 } from "@/lib/enterprise/switch";
-import { 能力 } from "@/lib/capability";
+import { 能力, 能力表 } from "@/lib/capability";
 import { prisma } from "@/lib/prisma";
 import { 权限组织, 读组织 } from "@/lib/enterprise/org";
 import { 能改后台设置 } from "@/lib/enterprise/permissions";
@@ -85,7 +85,7 @@ export async function 全部标已读(): Promise<number> {
 
 /** 「不再提醒这个项目」（F-072，点评后项目有进展的提醒上）：记一行静音；他再次点评这个项目就自动恢复 */
 export async function 不再提醒点评进展(projectId: string): Promise<{ ok: true } | { ok: false; error: string }> {
-  if (!能力("教练话题")) return { ok: false, error: "只有企业版能用" };
+  if (!能力(能力表.教练话题)) return { ok: false, error: "只有企业版能用" };
   const me = await requireUser();
   if (typeof projectId !== "string" || !projectId.trim() || projectId.length > 100) return { ok: false, error: "项目不对" };
   await 静音点评进展(prisma, me.id, projectId.trim());

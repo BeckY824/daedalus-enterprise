@@ -19,7 +19,7 @@
  */
 import type { Prisma } from "@/generated/prisma";
 import { randomUUID } from "node:crypto";
-import { 能力 } from "@/lib/capability";
+import { 能力, 能力表 } from "@/lib/capability";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 看全部 } from "@/lib/team-scope";
 import { 读组织于 } from "./org";
@@ -63,7 +63,7 @@ export type 进展入参 = { projectId: string; /** 做这件事的人（本人�
  */
 export async function 点评后有进展(tx: Prisma.TransactionClient, 入: 进展入参): Promise<number> {
   try {
-    if (!能力("教练话题")) return 0;
+    if (!能力(能力表.教练话题)) return 0;
     const 现在 = 入.现在 ?? new Date();
     const 线 = new Date(现在.getTime() - 点评提醒天 * 86_400_000);
     // 点评：这个项目上 30 天内的主题，按发起人取最近一次（没有比 线 更晚的 = 不在 30 天内）
