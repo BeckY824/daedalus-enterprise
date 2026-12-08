@@ -38,7 +38,6 @@ export const 能力表 = {
   复盘卡: "review-card", // project/review-card.ts、projects/review-card-actions.ts（新增，同上）
   个人资产导出: "personal-export", // enterprise/personal-export.ts（新增，同上；无页面入口）
   场景引导: "onboarding-guide", // 新成员场景引导浮层（二阶段 7.1，lib/enterprise/guide.ts；新增，现状模式关）
-  AI落库频控: "ai-rate-limit", // AI 调用频控改落库（二阶段 8.3 第一段，lib/ai-quota-db.ts；新增，现状模式关；用 新功能开着，没设 = 关）
 } as const;
 
 export type 能力名 = keyof typeof 能力表;
