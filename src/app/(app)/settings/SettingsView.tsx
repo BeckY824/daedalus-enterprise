@@ -32,6 +32,7 @@ import LeadAssignCard from "./LeadAssignCard";
 import type { 分配情况, 回收上限块, 回收暂停成员 } from "../leads/assign-actions";
 import { 我能做什么, type 设置身份 } from "@/lib/enterprise/settings-scope";
 import { 落点, 组们, 段新位置 } from "@/lib/enterprise/settings-groups";
+import { 跳到项事件 } from "@/lib/settings-jump";
 import { 没存数, 清没存, 订阅没存, 脏键们 } from "@/lib/settings-dirty";
 import { PermTab, RulesTab } from "./IdentityTabs";
 import HolidayCard from "./HolidayCard";
@@ -301,6 +302,8 @@ export default function SettingsView({
     参.set("tab", key);
     const 项id = o.项id ?? (o.锚 && !o.锚.startsWith("seg.") ? o.锚 : null);
     window.history.replaceState(null, "", `${pathname}?${参.toString()}${项id ? `#${项id}` : ""}`);
+    // 要落到某张卡里「先切一下」的项（企业选项的哪一类）：已挂载的听这个事件，还没挂的挂上后读地址栏的 #
+    if (项id) window.dispatchEvent(new CustomEvent(跳到项事件, { detail: 项id }));
     定时们.current.forEach((t) => window.clearTimeout(t));
     const 段 = () => document.getElementById(key);
     const 对齐 = (行为: ScrollBehavior) => {
