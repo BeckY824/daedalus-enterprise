@@ -30,7 +30,8 @@ vi.mock("@/lib/business", async () => {
   return { getBusiness: async () => (业务.次数++, { ...DEFAULT_BUSINESS, projectMode: 业务.项目模式 }) };
 });
 vi.mock("@/lib/enterprise/view-as", async (orig) => ({ ...(await orig<typeof import("@/lib/enterprise/view-as")>()), 正在切换视图: async () => false, 视图外部拦: async () => {} }));
-vi.mock("@/lib/ai-quota-db", () => ({ consumeUserAiQuotaPersist: async () => null }));
+const 频控 = vi.hoisted(() => ({ 等: null as number | null }));
+vi.mock("@/lib/ai-quota-db", () => ({ consumeUserAiQuotaPersist: async () => 频控.等 }));
 vi.mock("@/lib/ai-usage", () => ({ recordAiUse: async () => {} }));
 
 let runAgent调用 = 0;
@@ -84,6 +85,7 @@ beforeEach(async () => {
   清授权缓存();
   重置模型探测();
   runAgent调用 = 0;
+  频控.等 = null;
   业务.项目模式 = false;
   业务.次数 = 0;
   请求体们.length = 0;
@@ -303,5 +305,21 @@ describe("E-771 路由级：名片识别免费", () => {
     await 入账({ 点数: 100, 来源: "月额" });
     await 问({ questionId: "q-card-0002", cards: [卡] });
     expect(await prisma.entCreditHold.count()).toBe(1);
+  });
+});
+
+describe("频控在计量之前", () => {
+  it("被频控挡下：不冻结、不退回、不调模型；余额为 0 时提示也是太频繁而不是点数不足", async () => {
+    授权态 = 有效();
+    装假模型();
+    频控.等 = 7;
+    const r = await 问({ questionId: "q-rate-0001" });
+    expect(r.事件[r.事件.length - 1]).toMatchObject({ type: "result", ok: false });
+    expect(String(r.事件[r.事件.length - 1].error)).toContain("太频繁");
+    expect(String(r.事件[r.事件.length - 1].error)).not.toContain("点数不足");
+    expect(runAgent调用).toBe(0);
+    expect(await prisma.entCreditHold.count()).toBe(0);
+    expect(await prisma.entCreditRefund.count()).toBe(0);
+    expect(await prisma.entCreditSettle.count()).toBe(0);
   });
 });

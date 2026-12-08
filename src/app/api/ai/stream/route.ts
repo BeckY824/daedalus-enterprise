@@ -115,6 +115,9 @@ export async function POST(req: Request) {
                 请求号：浏览器可带 questionId（同一问重发时同号）；没带就每问新生成。命中「已冻结（重复）」说明这一问还在处理，不再调模型。
                 点数不足 / 请求号错转成 { ok:false, error }，走下面正常的 result 事件，流正常结束，不抛 500。
               */
+              // 频控放在计量之前：被挡下的请求不冻结、不退回，余额为 0 时也提示「太频繁」
+              const wait = await consumeUserAiQuotaPersist(user);
+              if (wait !== null) return { ok: false as const, error: `AI 调用太频繁，请 ${wait} 秒后再试` };
               const 问题号 = typeof body.questionId === "string" && /^[\w-]{8,64}$/.test(body.questionId) ? body.questionId : globalThis.crypto.randomUUID();
               // E-771：名片识别（带了认得出的名片卡）免费，不进点数计量；判定和下面主体里的 卡们 同一个条件
               // 到进了计量模式（授权有效）才算：c2 没授权时不读设置、不扫名片卡
@@ -126,8 +129,6 @@ export async function POST(req: Request) {
                 计量调用(
                   { 入口: "ai-ask", 免费: 名片免费, 用户: user.id, 预估点数: () => 取预估点数("ai-ask"), 请求号: `ask-${问题号}`, 重复时: () => ({ ok: false as const, error: "这个问题正在处理，请稍等" }) },
                   async () => {
-              const wait = await consumeUserAiQuotaPersist(user);
-              if (wait !== null) throw new Error(`AI 调用太频繁，请 ${wait} 秒后再试`);
               const b = await getBusiness();
               const abort = new AbortController();
               req.signal.addEventListener("abort", () => abort.abort());

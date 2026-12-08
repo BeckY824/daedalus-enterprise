@@ -2,7 +2,7 @@
  * 二阶段 8.3 第一段：AI 频控落库 + 30 人并发守卫。
  * 假时钟（固定整数毫秒，不读真实时间、不真等）；用户 id 都是编造的。
  */
-import { describe, it, expect, beforeEach, afterAll } from "vitest";
+import { describe, it, expect, beforeEach, afterAll, vi } from "vitest";
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { 注入授权读取, 注入开关读取, 新功能开着 } from "@/lib/capability";
@@ -115,6 +115,8 @@ describe("落库频控语义同内存版", () => {
 
 describe("30 人并发", () => {
   it("30 个用户同时各打 AI_LIMIT+5 次：每人恰好放行 AI_LIMIT 次，库里计数准", async () => {
+    const 内存版 = vi.spyOn(await import("@/lib/ai-quota"), "consumeAiQuota");
+    还原.push(() => 内存版.mockRestore());
     const 用户 = Array.from({ length: 30 }, (_, i) => `u${i}`);
     const 结果 = await Promise.all(用户.flatMap((u) => Array.from({ length: AI_LIMIT + 5 }, () => consumeAiQuotaPersist(u, T0).then((r) => [u, r] as const))));
     for (const u of 用户) {
@@ -123,6 +125,7 @@ describe("30 人并发", () => {
       expect(await prisma.entAiHit.count({ where: { key: u } }), u).toBe(AI_LIMIT);
     }
     expect(await prisma.entAiHit.count()).toBe(30 * AI_LIMIT);
+    expect(内存版).not.toHaveBeenCalled();
   });
   it("同一用户并发 3 倍额度：不超放", async () => {
     const r = await Promise.all(Array.from({ length: AI_LIMIT * 3 }, () => consumeAiQuotaPersist("solo", T0)));

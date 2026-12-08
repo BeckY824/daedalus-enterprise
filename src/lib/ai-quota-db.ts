@@ -33,6 +33,7 @@ export async function consumeAiQuotaPersist(key: string, now = Date.now()): Prom
     const wait = 最早 ? Math.ceil((Number(最早.at) + AI_WINDOW_MS - now) / 1000) : 1;
     return Math.max(wait, 1);
   } catch {
+    console.warn("[ai-quota] 落库频控出错，退回内存窗口");
     // 退回内存窗口：多进程高争用时这一刻可能多放几次，设计上接受。
     return consumeAiQuota(key, now);
   }

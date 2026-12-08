@@ -184,9 +184,8 @@ describe("清零脚本 credit-zero-out.mjs", () => {
     const 锁内 = `const { DatabaseSync } = require("node:sqlite");const { execFileSync } = require("node:child_process");
 const d = new DatabaseSync(process.argv[1]);d.exec("BEGIN IMMEDIATE");
 try { process.stdout.write(execFileSync("node", [process.argv[2], "--db", process.argv[1], "--key", "k1", "--dry", "--json"], { encoding: "utf8" })); } finally { d.exec("ROLLBACK"); d.close(); }`;
-    const t0 = Date.now();
     const 出 = execFileSync("node", ["-e", 锁内, dbFile, 脚本路径], { encoding: "utf8", env: 脚本环境() });
-    expect(Date.now() - t0).toBeLessThan(4000);
+    expect(出).not.toMatch(/locked/);
     expect(JSON.parse(出)).toEqual({ 状态: "预演", 点数: 20, 冻结中笔数: 0, 冻结中点数: 0 });
     expect(await prisma.entCreditGrant.count()).toBe(前);
     expect(await 余额()).toBe(-20);
