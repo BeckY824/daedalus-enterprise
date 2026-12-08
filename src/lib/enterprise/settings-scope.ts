@@ -10,6 +10,7 @@
  */
 import { 能改后台设置, 能进设置, 只读角色, type 谁 } from "./permissions";
 import type { 组织 } from "./org-core";
+import { 是兼管理员们 } from "@/lib/sync/dept-policy";
 
 export type 设置身份 = "系统管理员" | "只读管理员" | "成员";
 
@@ -93,12 +94,21 @@ const 各角色: Record<角色键 | "条线总管理", 能做项[]> = {
   ],
 };
 
+/** 管理员兼销售 / 销售管理时管理员那份：只剩看全部、导入导出和后台设置不能（写、当负责人、接交接并进所兼角色那几行） */
+const 兼管理员行: 能做项[] = [
+  { 事: "看全部客户和项目", 能: true, 注: "管理员给的；改和当负责人只限自己负责的" },
+  { 事: "导入导出", 能: false, 注: "只有系统管理员" }, { 事: "进后台设置", 能: false, 注: "只有系统管理员" },
+];
+
 export function 我能做什么(角色们: readonly string[], 身份: 设置身份, 条线: boolean): 能做项[] {
   if (身份 === "系统管理员") return 各角色.director;
+  // 管理员兼销售 / 销售管理（P-角色-02）：管理员只贡献「看全部」，不再带「改任何数据：不能 / 当负责人：不能」，免得和销售那几行打架；按并集写一份。
+  // 导入导出、后台设置照旧不能（本来只认总管理）
+  const 兼 = 是兼管理员们(角色们);
   const 键们: (角色键 | "条线总管理")[] = 角色们.flatMap((r) => (r === "director" ? (条线 ? ["条线总管理" as const] : []) : r in 各角色 ? [r as 角色键] : []));
   if (!键们.length) return [{ 事: "看公海", 能: true }, { 事: "其他操作", 能: false, 注: "还没设业务角色，请找总管理设置" }];
   const 合: 能做项[] = [];
-  for (const k of 键们) for (const x of 各角色[k]) {
+  for (const k of 键们) for (const x of (k === "admin" && 兼 ? 兼管理员行 : 各角色[k])) {
     const 有 = 合.find((y) => y.事 === x.事);
     if (!有) 合.push({ ...x });
     else if (x.能 && !有.能) Object.assign(有, x);
