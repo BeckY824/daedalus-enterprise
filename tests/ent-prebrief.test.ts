@@ -353,7 +353,55 @@ describe("战前速览", () => {
     }
   });
 
+  it("市场挡覆盖沟通挂着的全部项目：已有结局的分走项目，按客户进入时它上面的沟通也不进速览", async () => {
+    const 市 = "pb_mkt_res";
+    const 市场部 = await raw.entDept.create({ data: { name: "市场部结局", sort: 2 } });
+    await raw.user.create({ data: { id: 市, email: "mktres@x.com", name: "市场结局主管", password: "x", role: "SALES" } });
+    await raw.entMember.create({ data: { userId: 市, bizRole: "marketing_mgr", deptId: 市场部.id } });
+    const 客 = await raw.customer.create({ data: { name: "结局挡客户", phone: "13800005555", salesOwnerId: 甲 } });
+    await raw.customerCreator.create({ data: { customerId: 客.id, userId: 市 } });
+    const 结局项 = await raw.project.create({
+      data: { name: "已有结局的分走项目", customerId: 客.id, ownerId: 甲, creatorId: 市, phase: "商机", node: "方案报价", result: "成交" },
+    });
+    const 自持项 = await raw.project.create({ data: { name: "市场自持项目结局", customerId: 客.id, ownerId: 市, creatorId: 市, phase: "线索", node: "潜客培育" } });
+    const f结局 = await raw.followUp.create({ data: { type: "PHONE", title: "结局项沟通", content: "结局项目上的私密沟通内容", customerId: 客.id, ownerId: 甲, occurredAt: new Date(固定基准 + 1 * 86400e3) } });
+    await raw.followUpProject.create({ data: { followUpId: f结局.id, projectId: 结局项.id, node: "方案报价" } });
+    忘掉企业版范围();
+    try {
+      剧本.回 = 好回();
+      expect((await 生成战前速览({ customerId: 客.id }, 市, { 授权状态: 非计量态() })).ok).toBe(true);
+      expect(剧本.提示词们[0]).toContain("市场自持项目结局");
+      expect(剧本.提示词们[0]).not.toContain("结局项目上的私密沟通内容");
+    } finally {
+      await raw.followUpProject.deleteMany({ where: { projectId: 结局项.id } });
+      await raw.followUp.deleteMany({ where: { customerId: 客.id } });
+      await raw.project.deleteMany({ where: { id: { in: [结局项.id, 自持项.id] } } });
+      await raw.customerCreator.deleteMany({ where: { customerId: 客.id } });
+      await raw.customer.delete({ where: { id: 客.id } });
+      await raw.entMember.deleteMany({ where: { userId: 市 } });
+      await raw.user.delete({ where: { id: 市 } });
+      await raw.entDept.delete({ where: { id: 市场部.id } });
+      忘掉企业版范围();
+    }
+  });
+
+  it("lib 直接调：能力 prebrief 关着时被拒，不冻结不结算、账本 0 行，且不调模型（计量授权态也一样）", async () => {
+    const 还原 = 注入授权读取(() => ({ 状态: "缺失", 原因: "x" }));
+    try {
+      const 冻前 = await raw.entCreditHold.count();
+      const 结前 = await raw.entCreditSettle.count();
+      剧本.回 = 好回();
+      expect(await 生成战前速览({ customerId: 客户 }, 甲, { 授权状态: 计量态() })).toEqual({ ok: false, error: "该功能暂未开放" });
+      expect(剧本.提示词们).toHaveLength(0);
+      expect(await raw.entCreditHold.count()).toBe(冻前);
+      expect(await raw.entCreditSettle.count()).toBe(结前);
+    } finally {
+      还原();
+    }
+  });
+
   it("公海原负责人回避名单超上限（>100 走 null 关联条件另一条路）：原负责人按项目、按客户进入都被拒；转手再退只避最后一任，总管理豁免", async () => {
+    const { 现在的公海回避 } = await import("@/lib/team-scope");
     const 占位 = "pb_pool_holder";
     const 总管 = "pb_dir";
     await raw.user.createMany({
@@ -412,7 +460,10 @@ describe("战前速览", () => {
     忘掉企业版范围();
 
     try {
-      // 105 个客户 / 项目都是甲放回的，超过回避名单上限：下面只断言超上限时的结果（该拒的拒、该放的放），不看内部用哪种条件
+      // 钉住过上限路径：确认已进入「超 回避名单上限(100) → 客户:null, 项目:null」的关联条件分支，下面再断言该拒的拒、该放的放
+      const 避 = await 以谁的身份(甲, () => 现在的公海回避(raw));
+      expect(避).toMatchObject({ 客户: null, 项目: null });
+
       剧本.回 = 好回();
       // 原负责人甲：按项目、按客户进入都被拒，不调模型
       expect(await 生成战前速览({ projectId: 批项ids[0] }, 甲, { 授权状态: 非计量态() })).toEqual({ ok: false, error: expect.stringContaining("没有权限") });

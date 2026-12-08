@@ -310,7 +310,9 @@ export async function 记转写计量(r: { id: string; authorId: string; asrTask
       await 记漏记("asr", "事后记账余额不足", r.authorId, e, { 录音id: r.id, 需要: e.需要, 余额: e.余额 });
       console.warn(`[录音转写] ${r.id} 转写已完成但点数不足，未记账：${e.message}`);
     } else if (e instanceof 请求号错) {
-      // 同一轮转写的请求号已收口（重复进来）：已经记过，安静跳过
+      // 「已收口」= 同一轮转写重复进来、已经记过，安静跳过；「冲突」= 同号对不上账，不是重复，打一行调试日志留线索
+      // 请求号错 的原文带状态（credit-meter.ts：「…请求号冲突（<状态>）…」），按状态串区分，不改计量文件
+      if (!e.message.includes("请求号已收口")) console.debug(`[录音转写] ${r.id} 记账请求号冲突，已跳过：${e.message.slice(0, 200)}`);
     } else console.warn(`[录音转写] ${r.id} 记账出错：${e instanceof Error ? e.message.slice(0, 200) : e}`);
   }
 }

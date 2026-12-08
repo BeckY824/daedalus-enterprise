@@ -94,16 +94,21 @@ function 来源(key: 能力key): "现有" | "新增" {
   return 来源覆盖[key] ?? 能力来源[key];
 }
 
-let 授权源: 授权读取 = () => ({ 状态: "缺失", 原因: "未注入授权读取" });
+// 授权源放 globalThis：instrumentation 和各路由 bundle 可能各有一份本模块，注入要全进程可见（同 capability-store 的 __capStore）
+const 全局 = globalThis as unknown as { __capLicenseSrc?: 授权读取 };
+const 默认授权源: 授权读取 = () => ({ 状态: "缺失", 原因: "未注入授权读取" });
+function 取授权源(): 授权读取 {
+  return 全局.__capLicenseSrc ?? 默认授权源;
+}
 /** 默认读 Setting 表 `enterprise.cap.<key>`（进程内缓存，见 capability-store.ts）；库里没有这些键 = 全部不干预 = 和接线前一样 */
 let 开关源: 开关读取 = (key) => 读能力开关(key);
 
 /** 启动时 / 测试里换授权读取（L1 合入后在启动处注入 `读授权`）。返回还原函数。 */
 export function 注入授权读取(f: 授权读取): () => void {
-  const 旧 = 授权源;
-  授权源 = f;
+  const 旧 = 全局.__capLicenseSrc;
+  全局.__capLicenseSrc = f;
   return () => {
-    授权源 = 旧;
+    全局.__capLicenseSrc = 旧;
   };
 }
 /** 换开关读取。返回还原函数。 */
@@ -122,7 +127,7 @@ export type 授权模式 = "试验田" | "按授权" | "现状";
 function 判定(): { 模式: 授权模式; 启用: readonly string[] } {
   let 状: 授权状态;
   try {
-    状 = 授权源();
+    状 = 取授权源()();
   } catch {
     return { 模式: "现状", 启用: [] };
   }

@@ -175,6 +175,8 @@ const 在途请求号 = new Map<string, { 号: string; 数: number }>();
  * `授权状态` 只给测试注入，生产不传。
  */
 export async function 生成战前速览(input: 战前速览入参, userId: string, 选项: { 授权状态?: 授权状态 } = {}): Promise<战前速览回执> {
+  // 能力("prebrief") 关着（含非企业版）直接拒，放在计量之前：被拒时不冻结、不结算、账本 0 行
+  if (!能力("prebrief")) return { ok: false, error: "该功能暂未开放" };
   const 客户id = typeof input?.customerId === "string" ? input.customerId.trim() : "";
   const 项目id = typeof input?.projectId === "string" ? input.projectId.trim() : "";
   if (!客户id && !项目id) return { ok: false, error: "请先选择客户或项目" };
@@ -296,7 +298,8 @@ async function 生成(客户id: string, 项目id: string, userId: string): Promi
       select: { id: true, name: true, customerId: true, ownerId: true, phase: true, node: true, result: true, contactId: true, nextStepAt: true, nextStepText: true, pooledAt: true, source: true, expectedDealAt: true, painPoints: true },
     });
     const 初筛 = 仅创建 ? [] : 候选.filter((p) => !是历史分析(p) && !是仅记录用(p));
-    const ids = 初筛.map((p) => p.id);
+    // 挡的范围 = 候选里要展示的 + 沟通上挂着的全部项目（含已有结局、公海、超候选上限的）：这些项目上的沟通同样不能漏给进不了详情的人
+    const ids = [...new Set([...初筛.map((p) => p.id), ...customer.followUps.flatMap((f) => (f.projectNode ? [f.projectNode.projectId] : []))])];
     const 市场挡 = 企业 && ids.length
       ? new Set([...(await 市场进不了详情的(userId, ids)), ...(await 被遮项目们(我, ids))])
       : new Set<string>();
