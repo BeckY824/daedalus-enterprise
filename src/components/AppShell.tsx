@@ -41,6 +41,7 @@ import AiDock from "./AiDock";
 import AiFab from "./AiFab";
 import { 浮标显示 } from "@/lib/enterprise/ai-fab";
 import { 手机底栏格 } from "@/lib/enterprise/mobile-tabs";
+import MobileNoteSheet from "./MobileNoteSheet";
 import { usePageUnderOverlay } from "@/lib/page-under-overlay";
 import { 排预热, 常用在前, 意图间隔, 开预热器, 省流量, useHoverPrefetch } from "@/lib/prefetch-full";
 import { 按设置筛, type 预热设置 } from "@/lib/nav-prewarm";
@@ -359,6 +360,8 @@ export default function AppShell({ user, workspace, 收藏 = [], 项目收藏 = 
    * 换一页自然就收起，不用「pathname 变了就 setState」的 effect（和 AiDock 里不带上下文的页同一个做法）。
    */
   const [手机开在, set手机开在] = useState<string | null>(null);
+  /** 手机底栏「速记」挑客户那张卡（MobileNoteSheet） */
+  const [速记开着, set速记开着] = useState(false);
   const 手机开着 = 手机开在 === 底下那页;
   /** 这一次是从浮标点开的：面板从右下角长出来，接上刚才点的那个位置；关掉就清 */
   const [从浮标开, set从浮标开] = useState(false);
@@ -748,7 +751,7 @@ export default function AppShell({ user, workspace, 收藏 = [], 项目收藏 = 
     ],
   };
 
-  const 底栏 = 小屏 ? 手机底栏格({ 开着: 手机底栏, 路径: 底下那页, 左栏键: nav.map((n) => n.key), 客户叫法: b.customer }) : [];
+  const 底栏 = 小屏 ? 手机底栏格({ 开着: 手机底栏, 路径: 底下那页, 左栏键: nav.map((n) => n.key), 客户叫法: b.customer, 要跟数 }) : [];
   if (小屏) {
     // 底色走 --page-bg：外观选白底时地面跟着变白（antd 的 bodyBg 是 JS 里写死的色值，读不到外观）
     return (
@@ -829,15 +832,18 @@ export default function AppShell({ user, workspace, 收藏 = [], 项目收藏 = 
                 onClick={(e) => {
                   if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
                   e.preventDefault();
+                  if (t.动作 === "挑客户速记") return void set速记开着(true);
                   跳.push(t.href);
                 }}
               >
                 {底栏图标[t.key]}
                 <span>{t.label}</span>
+                {t.角标 ? <b className="m-bottom-badge" aria-label={要跟说法}>{t.角标 > 99 ? "99+" : t.角标}</b> : null}
               </a>
             ))}
           </nav>
         )}
+        {底栏.some((t) => t.动作 === "挑客户速记") && 速记开着 && <MobileNoteSheet open onClose={() => set速记开着(false)} 去={(h) => 跳.push(h)} />}
         {显示浮标 && <AiFab onClick={() => set手机开在(底下那页)} />}
         {/* 设计语言 D2 · M2-c（K8）：客户详情页头那颗「显示客户名单」在手机上开底部抽屉——名单得挂上才开得出来。
             挂客户详情和项目详情两处（槽位在手机上是一只关着的抽屉，不占地方）；项目详情页头那颗「显示项目列表」同理，

@@ -19,6 +19,8 @@ const 插件: Plugin = { name: "ent-ai-float", setup(b) {
   b.onResolve({ filter: /^next\/(navigation|link)$/ }, (a) => ({ path: a.path, namespace: "fixture" }));
   b.onResolve({ filter: /(^|\/)(WhatsNew|UpdateRow|FeedbackButton|AiCost|RailResizer|AwaitAssignTodo|RecordView|ProjectDetail|NoticeBell|DockThreads)$/ }, (a) => ({ path: a.path, namespace: "empty-child" }));
   b.onLoad({ filter: /.*/, namespace: "empty-child" }, () => ({ contents: "export default function Empty(){return null} export function AiMeterBar(){return null}" }));
+  b.onResolve({ filter: /customers\/\[id\]\/pick$/ }, (a) => ({ path: a.path, namespace: "pick" }));
+  b.onLoad({ filter: /.*/, namespace: "pick" }, () => ({ contents: "export async function 搜客户(){return []}" }));
   b.onResolve({ filter: /dashboard\/HomeChat$/ }, (a) => ({ path: a.path, namespace: "homechat" }));
   b.onLoad({ filter: /.*/, namespace: "homechat" }, () => ({ resolveDir: process.cwd(), loader: "jsx", contents: `
     import React from 'react';import {useThread,addTurn} from '@/lib/home-thread';import {runJob} from '@/lib/ai-jobs';
@@ -53,7 +55,7 @@ beforeAll(async () => {
     function 页(){return <div>{Array.from({length:40},(_,i)=><div key={i} style={{padding:'8px 0',borderBottom:'1px solid #eee'}}>第{i}家{长}</div>)}<div id="末行">最后一行</div></div>;}
     createRoot(document.getElementById('root')).render(<MotionTheme><App><BusinessProvider value={{...DEFAULT_BUSINESS,projectMode:true}}>
       <Shell user={{id:'qa',name:'测试同事',email:'qa@example.test',role:'ADMIN',title:''}} workspace={{name:'工作区'}} desktop={false} 反馈去向="none"
-        企业版项目={true} 企业版={true} 手机底栏={window.__底栏!==false} pane={null} ai={null} 要跟={{逾期:0,今天:0}} 收藏={[]} 项目收藏={[]}
+        企业版项目={true} 企业版={true} 手机底栏={window.__底栏!==false} pane={null} ai={null} 要跟={window.__要跟||{逾期:0,今天:0}} 收藏={[]} 项目收藏={[]}
         全局搜索={async()=>({客户:[],项目:[],联系人:[]})}><页/></Shell>
     </BusinessProvider></App></MotionTheme>);` } });
   包 = r.outputFiles[0].text;
@@ -90,7 +92,9 @@ describe("手机底部导航", () => {
         const 去 = async (名: string) => { await page.evaluate(() => { (window as unknown as { __route: string }).__route = ""; }); await nav.getByRole("link", { name: 名 }).click(); return page.evaluate(() => (window as unknown as { __route: string }).__route); };
         expect(await 去("待办")).toBe("/follow-ups/plans");
         expect(await 去("客户")).toBe("/customers");
-        expect(await 去("速记")).toBe("/follow-ups/plans?new=1");
+        expect(await 去("速记")).toBe("");
+        await page.getByRole("dialog", { name: "速记" }).waitFor();
+        await page.keyboard.press("Escape");
         expect(await 去("工作台")).toBe("/dashboard");
         expect(errors).toEqual([]);
       } finally { await page.context().close(); }
@@ -117,6 +121,44 @@ describe("手机底部导航", () => {
       } finally { await page.context().close(); }
     }
   }, 40_000);
+
+  it("待办角标：要跟 3 条（逾期 1）显 3，读屏带「要跟 3 条（逾期 1）」；0 条不显", async () => {
+    const 带 = async (要跟: { 逾期: number; 今天: number }) => {
+      const ctx = await browser.newContext({ viewport: { width: 390, height: 800 } });
+      const page = await ctx.newPage();
+      page.setDefaultTimeout(5000);
+      await page.route("http://ent.test/**", (r) => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
+      await page.goto("http://ent.test/overview");
+      await page.evaluate((v) => { (window as unknown as { __底栏: boolean; __要跟: unknown }).__底栏 = true; (window as unknown as { __要跟: unknown }).__要跟 = v; }, 要跟);
+      await page.addStyleTag({ path: path.resolve("src/app/globals.css") });
+      await page.addScriptTag({ content: 包 });
+      await page.getByRole("navigation", { name: "底部导航" }).waitFor();
+      return page;
+    };
+    const a = await 带({ 逾期: 1, 今天: 2 });
+    try {
+      const 待办 = a.getByRole("navigation", { name: "底部导航" }).getByRole("link", { name: /待办/ });
+      expect(await 待办.locator(".m-bottom-badge").innerText()).toBe("3");
+      expect(await 待办.locator(".m-bottom-badge").getAttribute("aria-label")).toBe("要跟 3 条（逾期 1）");
+      expect(await a.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    } finally { await a.context().close(); }
+    const z = await 带({ 逾期: 0, 今天: 0 });
+    try { expect(await z.locator(".m-bottom-badge").count()).toBe(0); } finally { await z.context().close(); }
+  }, 40_000);
+
+  it("速记：点开弹出挑客户卡，卡里有搜索框，Esc 关掉；不跳页", async () => {
+    const { page } = await 开(390);
+    try {
+      const nav = page.getByRole("navigation", { name: "底部导航" });
+      await nav.getByRole("link", { name: "速记" }).click();
+      const 卡 = page.getByRole("dialog", { name: "速记" });
+      await 卡.waitFor();
+      expect(await 卡.getByRole("combobox", { name: "挑客户" }).count()).toBe(1);
+      expect(await page.evaluate(() => (window as unknown as { __route: string }).__route)).toBe("");
+      await page.keyboard.press("Escape");
+      await 卡.waitFor({ state: "hidden" });
+    } finally { await page.context().close(); }
+  }, 30_000);
 
   it("开关关着：没有底栏", async () => {
     const { page } = await 开(390, false);
