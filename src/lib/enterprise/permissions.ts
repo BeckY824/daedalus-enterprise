@@ -549,7 +549,7 @@ export function 能改后台设置(me: 谁, org: 组织 | null): boolean {
  */
 export function 是经理(me: 谁, org: 组织 | null): boolean {
   if (老()) return 老管(me);
-  if (org && 新功能开着(策略表开关)) return 查表("经理", me, org);
+  if (org && 新功能开着(策略表开关)) return 查表("销售管理或总管理", me, org);
   return !!org && 有(org, me.id, ["director", "sales_mgr"]);
 }
 
