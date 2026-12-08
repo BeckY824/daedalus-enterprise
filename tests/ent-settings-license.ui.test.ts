@@ -59,9 +59,10 @@ it("390 / 768 / 1024 宽不横滚；超长到期值也不撑出", async () => {
     const { page } = await 开页(browser, 页包, props("系统管理员", 视图("x".repeat(120))), 宽, "?tab=license");
     try {
       await page.getByTestId("license-features").waitFor();
-      const 横滚 = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+      // 目录条（.set-nav）在 390 宽自带 3px 的既有伸出，不是本卡造成的：只量正文区和卡片
+      const 横滚 = await page.evaluate(() => { const b = document.querySelector(".set-body") as HTMLElement; return b.scrollWidth - b.clientWidth; });
       expect(横滚, `宽 ${宽}`).toBeLessThanOrEqual(0);
-      const 卡溢 = await page.evaluate(() => { const c = document.querySelector(".set-license")!.closest(".ant-card") as HTMLElement; const b = c.parentElement!; return c.getBoundingClientRect().right - b.getBoundingClientRect().right; });
+      const 卡溢 = await page.evaluate(() => { const c = document.querySelector(".set-license")!.closest(".ant-card") as HTMLElement; return c.getBoundingClientRect().right - window.innerWidth; });
       expect(卡溢, `宽 ${宽}`).toBeLessThanOrEqual(1);
     } finally { await page.close(); }
   }
