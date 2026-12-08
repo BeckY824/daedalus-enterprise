@@ -4,8 +4,9 @@ import { useListKeep } from "@/lib/list-keep";
 import { useBusinessTimeZone } from "@/lib/business-client";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, useTransition } from "react";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 import { Segmented, Space, Button, Tag } from "antd";
-import { PlusOutlined, CheckCircleOutlined, EditOutlined, DeleteOutlined, ProjectOutlined } from "@ant-design/icons";
+import { PlusOutlined, ArrowLeftOutlined, CheckCircleOutlined, EditOutlined, DeleteOutlined, ProjectOutlined } from "@ant-design/icons";
 import { PageHead, RowLink, UserCell } from "@/components/ui";
 import EmptyState from "@/components/EmptyState";
 import { fmtDateTime } from "@/lib/utils";
@@ -144,6 +145,8 @@ export default function PlansView({
   进不了的客户 = 没有,
   改不了的客户 = 没有,
   存下一步,
+  嵌入 = false,
+  刷新,
 }: {
   plans: Plan[];
   tasks: Task[];
@@ -180,11 +183,17 @@ export default function PlansView({
   改不了的客户?: string[];
   /** F-062：能改时把「来自项目」这一格存回去。不传 = 纯文字 */
   存下一步?: 存下一步时间;
+  /** 客户页右侧抽屉里摆：不要页头 / 整页宽度壳，「新建计划」自己带一颗；每组加批时不改地址栏（走 刷新 带 n） */
+  嵌入?: boolean;
+  /** 嵌入时用：重新取抽屉数据；「再看 N 条」带上新的每组写法 n */
+  刷新?: (n?: string) => void;
 }) {
   const 进不了 = useMemo(() => new Set(进不了的客户), [进不了的客户]);
   const 改不了 = useMemo(() => new Set(改不了的客户), [改不了的客户]);
   const timeZone = useBusinessTimeZone();
   const router = useRouter();
+  /** 嵌入（客户页右侧抽屉）时刷新 = 重新取抽屉那份数据，不动底下客户页；整页照旧 router.refresh */
+  const 刷新页 = () => { if (刷新) 刷新(); else router.refresh(); };
   /*
     「我的 / 全部成员」「待办 / 已完成」记在这个标签页里（29R 推广，11-20「之前筛选栏的保持，对其他页面也一样」）：
     点进客户详情再回来、刷新都还在。从数据页带 ?scope=all 进来的另记一份，默认「全部成员」，不被平常那份盖掉
@@ -232,7 +241,7 @@ export default function PlansView({
     set收起((v) => [...v, x.key]);
     // Dock 上的数、到点提醒要马上跟上
     void window.desktopReminders?.刷新();
-    setTimeout(() => router.refresh(), 240);
+    setTimeout(() => 刷新页(), 240);
   }
   /** 手里有详情的事项：服务端给的，加上分批时页面后来补取的（换了一版 plans / tasks 就作废，新的一版里有） */
   const 带来的 = useMemo(() => new Map([...plans.map(计划成事项), ...tasks.map(待办成事项)].map((x) => [x.key, x])), [plans, tasks]);
@@ -320,8 +329,9 @@ export default function PlansView({
   /** 换 URL 参数重新取（每组几条 n），页面不跳回顶上；和商机看板同一个做法 */
   const [翻着, 开始翻] = useTransition();
   const 再看 = (i: number) => {
-    const p = new URLSearchParams(window.location.search);
+    const p = new URLSearchParams(嵌入 ? "" : window.location.search);
     p.set("n", 写每组(组名.map((_, j) => (每组?.[j] ?? 每批) + (j === i ? 每批 : 0))));
+    if (嵌入) { 刷新?.(p.get("n") ?? undefined); return; }
     开始翻(() => router.replace(`${window.location.pathname}?${p}`, { scroll: false }));
   };
 
@@ -350,7 +360,7 @@ export default function PlansView({
         : {}),
       撤销: async () => {
         const u = x.kind === "plan" ? await completePlan(x.id, false) : await toggleTask(x.id, false);
-        if (u.ok) { void window.desktopReminders?.刷新(); router.refresh(); }
+        if (u.ok) { void window.desktopReminders?.刷新(); 刷新页(); }
         return u;
       },
     });
@@ -360,7 +370,7 @@ export default function PlansView({
     setTimeout(() => set收起((v) => [...v, x.key]), 540);
     setTimeout(() => {
       set刚完成((v) => v.filter((k) => k !== x.key));
-      router.refresh();
+      刷新页();
     }, 800);
   }
 
@@ -373,20 +383,31 @@ export default function PlansView({
   const 空了 = 全部.length === 0 && done.length === 0 && 项目下一步.length === 0;
 
   return (
-    <>
+    <div className={嵌入 ? "plans-embed" : "plans-page"}>
       {/* 「沟通记录」主页 11-15 删了（沟通在客户档案里看）：页头只剩「新建计划」。
-          「新建计划」就地弹框、第一格挑人；「上次谈到哪儿」跟着挑中的人进框里 */}
-      <PageHead
-        title="跟进计划"
-        subtitle={`逾期、今天、本周要联系的人 · ${timeZone ? "北京时间（UTC+8）" : "本机时区"}`}
-        extra={
-          <Space>
-            <Button type="primary" icon={<PlusOutlined />} onClick={() => set新建开着(true)}>
-              新建计划
-            </Button>
-          </Space>
-        }
-      />
+          「新建计划」就地弹框、第一格挑人；「上次谈到哪儿」跟着挑中的人进框里。
+          UI-1208e B1 方案 C：整页限定居中阅读宽 + 「返回客户列表」；嵌入抽屉时没有页头，新建钮在正文顶 */}
+      {嵌入 ? (
+        <div className="plans-embed-bar">
+          <span className="plans-embed-sub">{`逾期、今天、本周要联系的人 · ${timeZone ? "北京时间（UTC+8）" : "本机时区"}`}</span>
+          <Button type="primary" size="small" icon={<PlusOutlined />} onClick={() => set新建开着(true)}>新建计划</Button>
+        </div>
+      ) : (
+        <>
+          <Link href="/customers" className="plans-back"><ArrowLeftOutlined />返回客户列表</Link>
+          <PageHead
+            title="跟进计划"
+            subtitle={`逾期、今天、本周要联系的人 · ${timeZone ? "北京时间（UTC+8）" : "本机时区"}`}
+            extra={
+              <Space>
+                <Button type="primary" icon={<PlusOutlined />} onClick={() => set新建开着(true)}>
+                  新建计划
+                </Button>
+              </Space>
+            }
+          />
+        </>
+      )}
 
       {空了 ? (
         <div className="card-soft">
@@ -458,13 +479,13 @@ export default function PlansView({
       )}
 
       {排给 && (
-        <PlanForm open onClose={() => set排给(null)} onSaved={() => { set排给(null); router.refresh(); }} customerId={排给.customerId} 有WhatsApp={排给.有WhatsApp} record={null} />
+        <PlanForm open onClose={() => set排给(null)} onSaved={() => { set排给(null); 刷新页(); }} customerId={排给.customerId} 有WhatsApp={排给.有WhatsApp} record={null} />
       )}
       {在改?.kind === "plan" && (
         <PlanForm
           open
           onClose={() => set在改(null)}
-          onSaved={() => { set在改(null); void window.desktopReminders?.刷新(); router.refresh(); }}
+          onSaved={() => { set在改(null); void window.desktopReminders?.刷新(); 刷新页(); }}
           customerId={在改.customerId}
           record={改计划}
         />
@@ -473,7 +494,7 @@ export default function PlansView({
         <TaskForm
           open
           onClose={() => set在改(null)}
-          onSaved={() => { set在改(null); router.refresh(); }}
+          onSaved={() => { set在改(null); 刷新页(); }}
           customerId={在改.customerId}
           record={改待办}
         />
@@ -486,12 +507,12 @@ export default function PlansView({
           // 新的一条在「待办」里；人正看着「已完成」的话切回来，不然亮的那行看不见
           set看("待办");
           if (id) { set刚建(`plan:${id}`); set新建过((v) => [...v, `plan:${id}`]); }
-          router.refresh();
+          刷新页();
         }}
         预选客户={预选客户}
         record={null}
       />
-    </>
+    </div>
   );
 }
 

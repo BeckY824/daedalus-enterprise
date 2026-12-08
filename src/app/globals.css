@@ -3171,6 +3171,18 @@ button.ais-hd-b { cursor: pointer; }
    原来是左右两张卡：左边「待办任务」、右边「跟进计划」。可早上打开这一页想知道的
    不是「哪些是任务哪些是计划」，而是哪些已经拖了、今天必须做哪些。 */
 .plans { display: flex; flex-direction: column; gap: var(--s5); }
+/* UI-1208e B1 方案 C：整页限定居中阅读宽（原来满宽横扫）+「返回客户列表」；客户页右侧 560 抽屉里摆同一份内容 */
+.plans-page { width: 100%; max-width: 880px; margin-inline: auto; min-width: 0; }
+.plans-back { display: inline-flex; align-items: center; gap: var(--s1); margin-bottom: var(--s3); color: var(--text-muted); font-size: var(--fs-note); }
+.plans-back:hover { color: var(--ink); }
+.plans-embed { min-width: 0; }
+.plans-embed-bar { display: flex; align-items: center; justify-content: space-between; gap: var(--s2); margin-bottom: var(--s3); min-width: 0; }
+.plans-embed-sub { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-note); color: var(--text-muted); }
+.plans-drawer .ant-drawer-body { padding: var(--s4); }
+.plans-drawer-full { font-size: var(--fs-note); color: var(--text-muted); }
+.plans-drawer-full:hover { color: var(--ink); }
+.plans-drawer-err { padding: var(--s5) 0; text-align: center; color: var(--text-muted); font-size: var(--fs-note); }
+@media (max-width: 767px) { :root:root .plans-drawer .ant-drawer-body { padding: var(--s3); } }
 .plan-g-h { display: flex; align-items: baseline; gap: var(--s2); padding-bottom: var(--s2); border-bottom: 1px solid var(--line); }
 .plan-g-h b { font-size: var(--fs-section); font-weight: 600; color: var(--ink); flex: none; }
 .plan-g-n { font-size: var(--fs-note); color: var(--text-muted); font-variant-numeric: tabular-nums; }

@@ -17,7 +17,7 @@
   "app/(app)/customers/query.ts": 5,
   "app/(app)/customers/repeat-inquiry-actions.ts": 2,
   "app/(app)/favorites.ts": 1,
-  "app/(app)/follow-ups/plans/page.tsx": 1,
+  "app/(app)/follow-ups/plans/load.ts": 1,
   "app/(app)/global-search.ts": 1,
   "app/(app)/leads/actions.ts": 3,
   "app/(app)/leads/assign-actions.ts": 11,
