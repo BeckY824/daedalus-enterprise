@@ -96,10 +96,11 @@ beforeEach(async () => {
   vi.stubEnv("MULTI_TENANT", "");
   vi.stubEnv("ENT_FEISHU_ENCRYPT_KEY", "");
   vi.stubEnv("ENT_FEISHU_VERIFICATION_TOKEN", "");
-  // 5.1：飞书入站挂能力 feishu-inbound（默认关）；这里模拟授权放行 + 开关显式开
+  // 回调落表不受 feishu-inbound 开关管（开关只管落表后的直写与页面）；本文件验的是「只落库不处理」，
+  // 所以授权放行但开关不设（= 关），免得后台直写改状态、发回执。直写本身的用例在 feishu-direct 系列文件里。
   还原能力 = [
     注入授权读取(() => ({ 状态: "有效", 授权: { 版本: 1, 客户: "x", 席位: null, 到期: null, 点数月额: null, 点数只记账: true, 启用功能: ["feishu-inbound"], 签发时间: "x" } })),
-    注入开关读取((k) => (k === "feishu-inbound" ? true : undefined)),
+    注入开关读取(() => undefined),
   ];
   外部请求拦截 = vi.fn(async () => {
     throw new Error("禁止访问真实飞书或外部网络");
