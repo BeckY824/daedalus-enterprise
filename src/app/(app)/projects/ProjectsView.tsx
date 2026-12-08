@@ -37,7 +37,7 @@ import { 主渠道显示名, 渠道显示名 } from "@/lib/enterprise/channel-ma
 import { 回公海文案 } from "@/lib/enterprise/recycle-text";
 import { 卡片小字, 拆出的流失of, 未填标签, type 项目行, type 看板一列, type 看板卡片 } from "@/lib/project/board";
 import { 客户页项目地址 } from "@/lib/project/customer-detail-href";
-import { 换客户页看法, 市场视图名 } from "@/lib/customers-view-pref";
+import { 换市场视图, 市场视图名, 市场视图参数 } from "@/lib/customers-view-pref";
 import type { 看板列 } from "@/lib/project/nodes";
 import { 待分配筛, 待分配筛名, 待分配筛说明, type 待分配数 } from "@/lib/enterprise/await-assign-core";
 import { 字典of, 结局叫法, 阶段与进程, 阶段们, 后售培育名, type 阶段, type 阶段字典, type 出口叫法改动 } from "@/lib/project/stage-dict";
@@ -261,7 +261,7 @@ export default function ProjectsView({
     return () => cancelAnimationFrame(帧);
   }, [高亮]);
   // 排序跟筛选一起记在地址栏（sort），翻页、改筛选都带着；每页条数（pageSize）由 翻页 记
-  const { f, setF, apply, 翻页: 按筛选翻页, reset, pending: 筛选中 } = useUrlFilters(新线索 ? "/leads" : 基址, { ...filters, sort: 排序 }, 每页);
+  const { f, setF, apply, 翻页: 按筛选翻页, reset, pending: 筛选中 } = useUrlFilters(新线索 ? "/leads" : 基址, { ...filters, sort: 排序 }, 每页, 换回客户列表 ? { [市场视图参数.键]: 市场视图参数.我分出去的 } : undefined);
   // 「项目标签」筛选的候选：第一次点开下拉才取，取过不再取；没取到（出错）下次点开再试
   const [标签项, set标签项] = useState<string[] | null>(null);
   const [标签取中, set标签取中] = useState(false);
@@ -677,7 +677,7 @@ export default function ProjectsView({
      点「客户列表」记下并回客户列表。页头那颗「看板 / 列表」是原项目页自己的（这一视图内部两种形态），照原样留着；两颗字不一样，免得看成一回事 */
   const 换回切换 = 换回客户列表 ? (
     <div className="list-view-seg">
-      <Segmented<string> aria-label="客户列表 / 我分出去的" options={[...市场视图名]} value={市场视图名[1]} onChange={(v) => v === 市场视图名[0] && 换客户页看法("list", router, ["ownerId"])} />
+      <Segmented<string> className="mkt-seg-c" aria-label="客户列表 / 我分出去的" options={[...市场视图名]} value={市场视图名[1]} onChange={(v) => v === 市场视图名[0] && 换市场视图("list", router, ["ownerId"])} />
     </div>
   ) : null;
   const 筛选 = (<>

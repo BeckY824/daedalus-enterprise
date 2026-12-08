@@ -155,7 +155,8 @@ describe("市场管理在客户列表（P-界面-51，3703 实操发现）", () 
     const 是我分出去的 = (p: unknown) => (p as { 换回客户列表?: boolean }).换回客户列表 === true;
     for (const 记 of [undefined, "board"]) {
       mocks.看法 = 记;
-      expect(是我分出去的(await 打开(市管)), String(记)).toBe(true);
+      expect(是我分出去的(await 打开(市管)), String(记)).toBe(false);
+      expect(是我分出去的(await 打开(市管, { view: "out" })), String(记)).toBe(true);
       const 我的 = await 打开(市管, { scope: "mine" });
       expect(是我分出去的(我的), String(记)).toBe(false);
       expect(我的.filters.scope, String(记)).toBe("mine");
@@ -167,7 +168,8 @@ describe("市场管理在客户列表（P-界面-51，3703 实操发现）", () 
       // 「我可见的」也是列表那一项
       expect((await 打开(市管, { scope: "visible" })).total, String(记)).toBe(2);
       // 认不出的 scope 当没带
-      expect(是我分出去的(await 打开(市管, { scope: "乱写" })), String(记)).toBe(true);
+      expect(是我分出去的(await 打开(市管, { scope: "乱写" })), String(记)).toBe(false);
+      expect(是我分出去的(await 打开(市管, { scope: "乱写", view: "out" })), String(记)).toBe(true);
       expect(是我分出去的(await 打开(市管, { scope: "mine", hl: "x" })), String(记)).toBe(true);
     }
   });

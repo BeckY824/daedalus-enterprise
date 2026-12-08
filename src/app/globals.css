@@ -3341,6 +3341,9 @@ button.ais-hd-b { cursor: pointer; }
 /* 筛选行最左那颗「列表 / 看板」（11-12 用户：「列表｜看板 放到和筛选栏一行，最左边」）：筛选组之外单独一格、不缩，
    窄宽度筛选组自己折 / 收进「更多筛选」，它一直在第一行最左；高和筛选控件一样（32） */
 .list-view-seg { flex: none; display: flex; align-items: center; min-height: 32px; }
+/* UI-1208e B2 方案 C：市场角色「客户列表 / 我分出去的」= 纯白柔影胶囊，选中项换浅雾灰（外槽已是白，选中再白就看不出了）；两边同一个位置、同一个样子 */
+:root:root .mkt-seg-c { background: var(--panel); box-shadow: var(--sc-edge), var(--sc-bar-shadow); }
+:root:root .mkt-seg-c .ant-segmented-item-selected, :root:root .mkt-seg-c .ant-segmented-thumb { background: var(--hover); box-shadow: none; }
 /* 客户页看板视图筛选行右端那一格（customers/board-slot.ts）：只放分配、我分出去的、回到看板（「→ 还有 N 列」在看板上方，不进这一格）；排在「列」那一格之后，空着不占位 */
 .list-bar-end { order: 1; flex: none; display: flex; align-items: center; gap: var(--s2); min-height: 32px; }
 .list-bar-end:empty { display: none; }

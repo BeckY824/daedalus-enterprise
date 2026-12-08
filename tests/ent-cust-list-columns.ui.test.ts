@@ -707,8 +707,8 @@ it("市场成员、市场管理（X-107）：切换叫「客户列表 / 我分�
     expect(await 切.locator(".ant-segmented-item-label").allInnerTexts()).toEqual(["客户列表", "我分出去的"]);
     expect(await 切.locator(".ant-segmented-item-selected").innerText()).toBe("客户列表");
     await 切.getByText("我分出去的", { exact: true }).click();
-    expect(await page.evaluate(() => document.cookie)).toContain("customers-view=board");
-    expect(await page.evaluate(() => (window as unknown as { __push?: string }).__push)).toBe("/customers");
+    // B2：同一路由，视图写在地址 view=out 上（不再记 cookie）
+    expect(await page.evaluate(() => (window as unknown as { __push?: string }).__push)).toBe("/customers?view=out");
   } finally { await page.close(); }
 });
 

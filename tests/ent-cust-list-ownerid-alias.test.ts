@@ -107,12 +107,12 @@ describe("?ownerId= 是 ?salesOwnerId= 的别名", () => {
   it("市场角色打开 /customers 带 ownerId：交给项目页原样当项目负责人，不被别名吃掉", async () => {
     const 市管 = await 造人("mkt", "marketing_mgr");
     忘掉企业版范围();
-    const p = await 打开({ ownerId: 乙.id }, 市管);
+    const p = await 打开({ ownerId: 乙.id, view: "out" }, 市管);
     expect(p.filters.ownerId).toBe(乙.id);
     expect(p.filters.salesOwnerId).toBeUndefined();
   });
   it("市场角色「换回客户列表」去掉项目负责人 ownerId（项目负责人不当销售负责人用）", () => {
     const 源 = readFileSync("src/app/(app)/projects/ProjectsView.tsx", "utf8");
-    expect(源).toMatch(/换客户页看法\("list", router, \["ownerId"\]\)/);
+    expect(源).toMatch(/换市场视图\("list", router, \["ownerId"\]\)/);
   });
 });

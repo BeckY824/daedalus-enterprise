@@ -31,7 +31,7 @@ import { 读团队 } from "@/lib/sync/client";
 import { 客户页签归属 } from "@/lib/pool";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 能管公海, 能转出自己的, 能删除, 能新建和领取, 能放回客户公海, 有管理范围 } from "@/lib/enterprise/permissions";
-import { 生效客户范围, 默认客户范围, 客户范围选项, 是客户范围 } from "@/lib/enterprise/customer-scope";
+import { 生效客户范围, 默认客户范围, 客户范围选项 } from "@/lib/enterprise/customer-scope";
 import { 公海别线的 } from "@/lib/enterprise/pool-line-guard";
 import { 摊平部门 } from "@/lib/sync/dept-policy";
 import { 拦原负责人 } from "@/lib/enterprise/pool-rules";
@@ -129,6 +129,8 @@ type SP = Promise<{
   /** 市场角色被挡在项目详情外转来的（P-界面-11）：q 搜项目名、hl 高亮那一行，落在「我分出去的」视图 */
   q?: string;
   hl?: string;
+  /** 市场角色：view=out 才画「我分出去的」，不带 = 客户列表（UI-1208e B2，地址可直达、可分享） */
+  view?: string;
   /** 「范围」（客户 11-18 第 12 题，lib/enterprise/customer-scope.ts）：mine / joined / visible；不给 = 按角色默认 */
   scope?: string;
 }>;
@@ -191,11 +193,9 @@ export default async function CustomersPage({ searchParams }: { searchParams: SP
   // projects/[id]/load.ts 市场去向）给同一套项目页，搜上项目名、高亮那一行，不落在不认 q / hl 的客户列表上
   const 被挡转来 = 企业版() && b.projectMode && !市场角色 && !!sp.hl && (await 是部门市场无市场角色(me.id));
   if ((市场角色 || 被挡转来) && !sp.new && !sp.import && !在看子集(sp)) {
-    // 两个视图（用户 11-12「按第 1 种做」）：列表 = 原来的客户列表；看板 = 我分出去的。记了哪个进哪个，没记过进我分出去的；带 hl（被挡转来的）一律进我分出去的。
-    // 地址上写明了「范围」（客户详情左侧名单「我负责的 N 位在表格里 ›」= ?scope=mine，P-界面-51）：要的是客户列表的那一项，记着看板也进列表——
-    // 我分出去的那套不认 scope，原来落过去列的是全部成员的、一搜 scope 也丢了（3703 实操 11-21）。从列表切回「我分出去的」时 scope 去掉（CustomersView）
-    const 记 = await 记的看法();
-    if (sp.hl || (!是客户范围(sp.scope) && (记 === "board" || 记 === undefined))) {
+    // 两个视图（用户 11-12「按第 1 种做」，12-08 B2 改默认列表）：列表 = 原来的客户列表；我分出去的 = 地址带 view=out，或被挡转来的（带 hl）。
+    // 不再看 cookie 记的看法：地址就是视图，刷新、前进后退、发给同事都落在同一边；不带 view 一律是客户列表（含 ?scope=mine 那种入口）
+    if (sp.hl || (市场角色 && sp.view === "out")) {
       // 页头「新建 ▾」里的「新建客户」和客户列表那一边同一个判定（没设业务角色、只读管理员不摆）
       return 项目页(me, sp as 项目页参数, undefined, { 基址: "/customers", 标题: b.customer, 换回客户列表: true, 能新建客户: 能新建和领取(me, await 权限组织()) });
     }
