@@ -69,6 +69,7 @@ async function 开(w: number, o: 参 = {}): Promise<{ page: Page; errors: string
   await page.route("http://design-ga.test/**", (r) => r.fulfill({ contentType: "text/html", body: `<!doctype html><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><style>body{margin:0}</style>${壳}` }));
   await page.goto("http://design-ga.test/pool");
   await page.addStyleTag({ path: path.resolve("src/app/globals.css") });
+  if (手) await page.addStyleTag({ content: ".dl-cards{display:none}.dl-cards-on .ant-table{display:block}" }); // ≤767 默认画轻卡片（表格只藏不卸）；本文件测的是表格版式，关掉卡片
   await page.addStyleTag({ content: 手 ? ".app-content{display:block}" : ".app-content{display:block;margin-left:220px;padding:22px 26px}" });
   await page.addScriptTag({ content: 包 });
   await page.evaluate((x) => (window as unknown as { __render: (x: object) => void }).__render(x), o);
@@ -284,7 +285,7 @@ for (const w of [1024, 1366, 390, 375, 768, 1280]) {
       const 宽 = await 条.evaluate((el) => { const t = el.closest(".ant-table-container")!.getBoundingClientRect(); const r = el.getBoundingClientRect(); return { 条: r.width, 表: t.width, 右: r.right <= t.right + 1 }; });
       expect(宽.条).toBeGreaterThan(宽.表 * 0.8);
       expect(宽.右).toBe(true);
-      expect((await 点得中(page, ".pool-ask .inlc-yes, .pool-ask .inlc-no")).every((x) => x.中 && x.在屏)).toBe(true);
+      expect((await 点得中(page, ".ant-table .pool-ask .inlc-yes, .ant-table .pool-ask .inlc-no")).every((x) => x.中 && x.在屏)).toBe(true);
       // 每一行后果字的右端（字最容易被钉住的操作列盖的那头）露得出来、在屏里
       const 后果行 = await 条.locator(".pool-why > div").evaluateAll((es) => es.map((e) => {
         const g = document.createRange(); g.selectNodeContents(e); const r = g.getBoundingClientRect();

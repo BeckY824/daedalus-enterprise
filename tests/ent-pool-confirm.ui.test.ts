@@ -389,8 +389,8 @@ it.each([1024, 1280])("回收站（原型 pool.bin）%ipx：不能恢复的人�
       const 顶 = document.elementFromPoint(x.left + x.width / 2, x.top + x.height / 2);
       return { 没截: el.scrollWidth <= el.clientWidth + 1, 在格里: x.right <= 格.right + 1, 在表里: x.right <= 框.right + 1, 看得见: !!顶 && el.contains(顶) };
     });
-    // 操作列 1024 窄档 104 宽放不下整句：一行省略号、整句在 title 里（c35331fd5）；1280 宽 196 放得下，整句写完
-    expect(量).toEqual({ 没截: w >= 1280, 在格里: true, 在表里: true, 看得见: true });
+    // 操作列 1440 以下都是 104 宽放不下整句：一行省略号、整句在 title 里（c35331fd5）
+    expect(量).toEqual({ 没截: false, 在格里: true, 在表里: true, 看得见: true });
     expect(await 因.getAttribute("title")).toBe("标了无效，要系统管理员先恢复");
     expect(errors).toEqual([]);
   } finally { await page.close(); }
