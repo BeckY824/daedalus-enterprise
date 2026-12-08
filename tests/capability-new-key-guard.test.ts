@@ -49,7 +49,7 @@ function 扫描(): { 文件: string; 行: number; key: string }[] {
 }
 
 describe("新增类能力 key 只许经 新功能开着()", () => {
-  const 新增key = new Set(新增.map(([, k]) => k));
+  const 新增key = new Set<string>(新增.map(([, k]) => k));
   const 违例 = 扫描().filter((h) => 新增key.has(h.key));
 
   it("新增类清单非空（防止清单取空、守卫形同虚设）", () => {
