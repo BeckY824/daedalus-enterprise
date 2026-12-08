@@ -8,6 +8,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import fs from "node:fs";
 import path from "node:path";
 import { 整理授权信息 } from "@/lib/license-view";
+import { 北京日 } from "./helpers/beijing-date";
 import { 试验田授权 } from "@/lib/license";
 import type { 授权, 授权状态 } from "@/lib/license";
 
@@ -42,8 +43,18 @@ describe("整理授权信息", () => {
     expect(v.席位上限).toBe("30");
     expect(v.版本).toBe("v1");
   });
-  it("到期原样显示", () => {
-    expect(整理授权信息(有效({ 到期: 到期值 }), 0).有效期至).toBe(到期值);
+  it("到期换成北京日期显示（只转格式）", () => {
+    expect(整理授权信息(有效({ 到期: 到期值 }), 0).有效期至).toBe(北京日(new Date(到期值)));
+    expect(整理授权信息(有效({ 到期: 到期值 }), 0).有效期至).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+  });
+  it("启用功能为空数组：功能们为空（卡片显示「—」）", () => {
+    expect(整理授权信息(有效({ 启用功能: [] }), 0).功能们).toEqual([]);
+  });
+  it("原因不带服务器路径", () => {
+    const v = 整理授权信息({ 状态: "缺失", 原因: "没有授权文件：/srv/data/license.json" }, 0);
+    expect(v.原因).toBe("没有授权文件");
+    expect(v.原因).not.toContain("/");
+    expect(整理授权信息({ 状态: "读不了", 原因: "授权文件读不了（EACCES）：/a/b" }, 0).原因).toBe("授权文件读不了（EACCES）");
   });
   it("无有效授权：现状能力、上限「—」、带原因", () => {
     const v = 整理授权信息({ 状态: "缺失", 原因: "没有授权文件：x" }, 5);
@@ -65,7 +76,7 @@ describe("整理授权信息", () => {
   it("守卫：视图源码不读时钟、不比较时间", () => {
     for (const f of ["src/lib/license-view.ts", "src/app/(app)/settings/LicenseTab.tsx"]) {
       const 源 = fs.readFileSync(path.resolve(__dirname, "..", f), "utf8").split("\n").filter((l) => !/^\s*(\/\/|\*|\/\*)/.test(l)).join("\n");
-      expect(源, f).not.toMatch(/\bDate\b|Date\.now|setTimeout|setInterval|performance\.now/);
+      expect(源, f).not.toMatch(/Date\.now|new Date\(\s*\)|setTimeout|setInterval|performance\.now/);
     }
   });
 });

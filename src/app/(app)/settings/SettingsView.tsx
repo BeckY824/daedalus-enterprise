@@ -301,7 +301,7 @@ export default function SettingsView({
       }} />
     ) }] : []),
   ]
-    .filter((x) => !只个人 || ["profile", "password", "keymap", "appearance", "perm", "quota", "assign", "rules", "trash"].includes(x.key) || (销管看日志 && (x.key === "audit" || x.key === "blocks")))
+    .filter((x) => !只个人 || ["profile", "password", "keymap", "appearance", "perm", "quota", "assign", "rules", "trash", "license"].includes(x.key) || (销管看日志 && (x.key === "audit" || x.key === "blocks")))
     // 不是托管版没有「已登录的机器」这一块（机器 = null），说明别提它（D1-2）
     .map((x) => ({ ...x, 说明: x.key === "password" && !机器 ? "改自己的登录密码" : 说明表[x.key] ?? "" })) as { key: string; label: string; 说明: string; children: React.ReactNode }[];
 
@@ -317,7 +317,7 @@ export default function SettingsView({
         ["带团队", ["quota"]],
         ["线索分配", ["assign"]],
         ["数据", ["trash", "audit", "blocks"]],
-        ["全公司规则", ["rules"]],
+        ["全公司规则", ["rules", "license"]],
       ]
     : [
         ["我自己", ["profile", "password", "keymap", "appearance", "perm"]],

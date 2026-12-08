@@ -20,14 +20,14 @@ export default function LicenseTab({ value }: { value: 授权信息视图 }) {
         {行.map(([k, v]) => (
           <div key={k} className="set-license-row">
             <dt>{k}</dt>
-            <dd>{v}</dd>
+            <dd title={typeof v === "string" ? v : undefined}>{v}</dd>
           </div>
         ))}
       </dl>
       <div className="set-license-feat">
         <div className="set-license-feat-h">启用的功能（{value.功能说明}）</div>
         <div className="set-license-tags" data-testid="license-features">
-          {value.功能们.map((f) => <Tag key={f.key}>{f.名}</Tag>)}
+          {value.功能们.length ? value.功能们.map((f) => <Tag key={f.key}>{f.名}</Tag>) : "—"}
         </div>
       </div>
     </Card>
