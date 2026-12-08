@@ -363,6 +363,13 @@ it("E-628：项目卡合同金额后面是居间费、其他费用、可开票�
   } finally { await page.close(); }
 });
 
+/** 12-08 评估 P2-3：钱格（定金 / 合同金额 / 居间费 / 其他费用 / 可开票）全空、本节点没配这几项必填时默认收起，要先点「展开」才看得到这几格 */
+async function 展开合同与财务(page: import("playwright").Page) {
+  const 钮 = page.locator('.proj-side [data-testid="proj-money-fold"]');
+  await 钮.waitFor();
+  if ((await 钮.getAttribute("aria-expanded")) !== "true") await 钮.click();
+}
+
 it("10-31 改版 R4 + 11-01 会议：项目卡定金在合同前；空着一律写「—」（浅灰、悬停写未填哪格）；0 算填了", async () => {
   const { page, errors } = await open(true);
   try {
@@ -387,6 +394,7 @@ it("10-31 改版 R4 + 11-01 会议：项目卡定金在合同前；空着一律�
     expect(色).toBe(空色);
     // 项目金额落库默认 0、分不出没填和填了 0：0 也写 —，不写 ¥ 0
     await page.evaluate(() => (window as unknown as { __over: (x: object) => void }).__over({ amount: 0, 成交钱: { contractAmount: null, contractCurrency: null, depositAmount: null, depositCurrency: null, dealDemand: null } }));
+    await 展开合同与财务(page);
     await 卡.locator('[data-empty="金额"]').waitFor();
     expect(await 卡.innerText()).toMatch(/(^|\n)金额\s*—/);
     expect(await 卡.innerText()).not.toMatch(/¥\s*0\b/);
@@ -400,6 +408,7 @@ it("10-31 必填 + 11-01 会议：这个进程配了必填、还没填的项目�
     await page.evaluate(() => (window as unknown as { __over: (x: object) => void }).__over({
       成交钱: { contractAmount: null, contractCurrency: null, depositAmount: null, depositCurrency: null, dealDemand: null }, expectedDealAt: null, 项目来源: null,
       必填: { 配了: ["金额", "预计成交日期"], 还差: ["金额", "预计成交日期"] } }));
+    await 展开合同与财务(page);
     const 卡 = page.locator(".proj-side .ant-card").filter({ hasText: "定金金额" }).first();
     await 卡.locator("[data-required]").first().waitFor();
     expect(await 卡.locator("[data-required]").evaluateAll(es => es.map(e => e.getAttribute("data-empty")))).toEqual(["金额", "预计成交日期"]);
@@ -803,6 +812,7 @@ it("迁移 101：没给项目新字段（不是企业版 / 藏了）就不摆这
   try {
     await page.evaluate(() => (window as unknown as { __over: (x: object) => void }).__over({
       成交钱: { contractAmount: null, contractCurrency: null, depositAmount: null, depositCurrency: null, dealDemand: null }, 项目新字段: { contractStatus: "已生效" } }));
+    await 展开合同与财务(page);
     const 卡 = page.locator(".proj-side .ant-card").filter({ hasText: "定金金额" }).first();
     await 卡.getByText("已生效").waitFor();
     expect(await 卡.innerText()).not.toContain("痛点标注");

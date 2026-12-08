@@ -60,8 +60,8 @@ it.each([1024, 1280, 1366])("Windows %ipx：卡片只 5 个，完整排行进弹
     expect(await 全.locator("li").count()).toBe(12);
     expect(await page.getByText("线索排行（全部 12 个渠道）").isVisible()).toBe(true);
     // 从多到少：第一行 c11（12 条），最后一行 c0（1 条）；没线索的 c12 不列
-    expect(await 全.locator("li").first().locator("button").getAttribute("title")).toMatch(/11$/);
-    expect(await 全.locator("li").last().locator("button").getAttribute("title")).toMatch(/很0$/);
+    expect(await 全.locator("li").first().locator("button").innerText()).toMatch(/11$/);
+    expect(await 全.locator("li").last().locator("button").innerText()).toMatch(/很0$/);
     const 量 = await 全.evaluate((e) => ({ sw: e.scrollWidth, cw: e.clientWidth }));
     expect(量.sw).toBeLessThanOrEqual(量.cw + 1);
     // 弹层面板实底
