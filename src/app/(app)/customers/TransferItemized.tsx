@@ -26,9 +26,12 @@ export function 随转的(选: 逐项选择): string[] {
 export function 含勾选(p: 转走项目预览 | null | undefined, 选: 逐项选择): 转走项目预览 | null | undefined {
   if (!p) return p;
   const 在 = new Set((p.同事在推 ?? []).map((x) => x.id));
-  const 勾 = 随转的(选).filter((id) => 在.has(id)).length;
+  const 勾们 = 随转的(选).filter((id) => 在.has(id));
+  const 勾 = 勾们.length;
   if (!勾) return p;
-  return { ...p, 项目数: p.项目数 + 勾, 同事: { 项目数: (p.同事?.项目数 ?? 0) + 勾 } };
+  // E-1016：勾了随客户转的也写进「同事在推」那几行（项目名 + 负责人）
+  const 勾的 = (p.同事在推 ?? []).filter((x) => 勾们.includes(x.id)).map((x) => ({ 项目: x.项目, 负责人: x.负责人 }));
+  return { ...p, 项目数: p.项目数 + 勾, 同事: { 项目数: (p.同事?.项目数 ?? 0) + 勾, 名单: [...(p.同事?.名单 ?? []), ...勾的] } };
 }
 
 export function 逐项选块({ 预览, 选, 改, 忙 }: { 预览: 转走项目预览 | null | undefined; 选: 逐项选择; 改: (n: 逐项选择) => void; 忙: boolean }) {

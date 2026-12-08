@@ -40,7 +40,7 @@ import { fmtDateTime, smartTime, 成员选项, type 可选成员 } from "@/lib/u
 import { useUrlFilters } from "@/lib/url-filters";
 import BatchFilterTag from "@/components/BatchFilterTag";
 import { 带走说法, 转走项目说法, type 转走项目预览 } from "@/lib/carry-over";
-import { 转走项目列表 } from "../customers/useCarryConfirm";
+import { 同事项目列表, 转走项目列表 } from "../customers/useCarryConfirm";
 import { 公海规则, 原负责人不能领回提示, 项目不能单独领提示, 无效客户不能领短话, 并入无效说明 } from "@/lib/enterprise/pool-rules";
 import { 导入未沟通小标, 公海属性们, 快捷们, 排序们, 默认排序, 多次退回起, 没原因, 入池类叫法, type 公海行, type 公海属性, type 快捷 } from "@/lib/enterprise/unified-pool";
 import { 领取, 分配公海, 撤销公海, type 公海结果 } from "../customers/pool-actions";
@@ -688,7 +688,7 @@ export default function PoolView({ 行, 总数, 分项, 当前页, pageSize, 快
     if (条里) requestAnimationFrame(() => document.querySelector<HTMLElement>(`[data-claim="${CSS.escape(id)}"]`)?.focus());
   }
 
-  /** 原地确认里「会一起转走的 N 个项目」：项目名一行一个（同客户详情页领取框，useCarryConfirm 的 转走项目列表）；同事在推的只说个数 */
+  /** 原地确认里「会一起转走的 N 个项目」：项目名一行一个（同客户详情页领取框，useCarryConfirm 的 转走项目列表）；同事在推的写项目名和负责人 */
   function 转走说法(r: 公海行): ReactNode {
     const 说 = 转走[r.id];
     if (说 === "取中") return <div className="muted">在数会一起转走的项目…</div>;
@@ -698,6 +698,7 @@ export default function PoolView({ 行, 总数, 分项, 当前页, pageSize, 快
         <div>{说.标题}{说.行.length ? "，负责人一起改成你" : ""}</div>
         <转走项目列表 说法={说} />
         {说.同事 && <div>{说.同事}</div>}
+        <同事项目列表 说法={说} />
       </div>
     );
   }

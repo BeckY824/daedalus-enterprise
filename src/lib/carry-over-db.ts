@@ -54,7 +54,7 @@ export function 同事在推的项目(customerId: string, 主人: string, 新: s
  * 转之前先数一数会一起转走哪些项目（企业版 D-36「转之前先列出会一起转走的 N 个项目」，2026-10-24；P-转-07 Even 口径）。
  * 条件和真转的一样，数出来的就是转完说的那个数：线索公海里的 + 原负责人（公海里的客户：进公海前负责人）自己的；
  * 不在公海的客户再加同事负责、正在待分配的；再加同事在推的（同事在推的项目，见 带走一位）。
- * 项目数是全部；公海里的、待分配的在预览里写明，同事在推的不列名字、只另给 同事 个数（Even C4，X-49 待定）。
+ * 项目数是全部；公海里的、待分配的在预览里写明，同事在推的另给 同事：个数 + 前几个的项目名和负责人（E-1016，Even 12-08 选 A；原来 C4 只给个数）。
  * 客户按调用方能看到的算（限定着查，看不到的本来也转不了）；项目看全部：同事负责的也得列出来
  */
 export async function 数转走的项目(ids: string[], 新: string, 除了: string[] = [], 含同事在推 = true): Promise<转走项目预览> {
@@ -87,6 +87,9 @@ export async function 数转走的项目(ids: string[], 新: string, 除了: str
     const 没选中 = 除了.length && !内存滤 ? [{ id: { notIn: 除了 } }] : [];
     let 列名的数 = 0;
     let 同事数 = 0;
+    // E-1016：同事在推的项目写名字和负责人，每段取最早建的前 预览列几个 条，最后合起来排一次再切
+    const 同事们: { name: string; ownerId: string; createdAt: Date; customerId: string }[] = [];
+    const 同事选 = { name: true, ownerId: true, createdAt: true, customerId: true } as const;
     const 们: { name: string; ownerId: string; pooledAt: Date | null; customerId: string; createdAt: Date; customer: Parameters<typeof 客户显名>[0] & { pool?: { customerId: string } | null } }[] = [];
     // 每位客户拼好几条 OR 条件，一段最多 60 位（参数数 ≈ 60 × 条数）
     for (const 段 of 分片(换人的, 60)) {
@@ -106,19 +109,22 @@ export async function 数转走的项目(ids: string[], 新: string, 除了: str
       const select = { name: true, ownerId: true, pooledAt: true, customerId: true, createdAt: true, customer: { select: { ...显名列, pool: { select: { customerId: true } } } } } as const;
       if (内存滤) {
         const 全 = (await prisma.project.findMany({ where, orderBy: { createdAt: "asc" }, select: { id: true, ...select } })).filter((p) => !内存滤.has(p.id));
-        const 同 = !含同事在推 ? [] : (await prisma.project.findMany({ where: 同事where, select: { id: true } })).filter((p) => !内存滤.has(p.id));
+        const 同 = !含同事在推 ? [] : (await prisma.project.findMany({ where: 同事where, orderBy: { createdAt: "asc" }, select: { id: true, ...同事选 } })).filter((p) => !内存滤.has(p.id));
         列名的数 += 全.length;
         同事数 += 同.length;
+        同事们.push(...同.slice(0, 预览列几个));
         们.push(...全.slice(0, 预览列几个));
       } else {
-        const [数, 这段, 同事] = await Promise.all([
+        const [数, 这段, 同事, 同事这段] = await Promise.all([
           prisma.project.count({ where }),
           prisma.project.findMany({ where, orderBy: { createdAt: "asc" }, take: 预览列几个, select }),
           含同事在推 ? prisma.project.count({ where: 同事where }) : Promise.resolve(0),
+          含同事在推 ? prisma.project.findMany({ where: 同事where, orderBy: { createdAt: "asc" }, take: 预览列几个, select: 同事选 }) : Promise.resolve([]),
         ]);
         列名的数 += 数;
         同事数 += 同事;
         们.push(...这段);
+        同事们.push(...同事这段);
       }
     }
     们.sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
@@ -130,8 +136,13 @@ export async function 数转走的项目(ids: string[], 新: string, 除了: str
         return { name: 公海名打码(p.name, !!p.customer.pool), 客户: 公海名打码(客户显名(p.customer), !!p.customer.pool), ...(负责人 ? { 负责人 } : {}) };
       }),
     };
-    // 同事在推的只给个数，不回名字和负责人（Even C4，见 同事项目几个话）
-    return 同事数 ? { ...预, 同事: { 项目数: 同事数 } } : 预;
+    // 同事在推的：个数 + 前几个的项目名和负责人（E-1016，Even 12-08 选 A；原来 Even C4 只给个数）。项目名按客户在不在公海打码
+    if (!同事数) return 预;
+    同事们.sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
+    const 切 = 同事们.slice(0, 预览列几个);
+    const 人 = new Map((await 分段查([...new Set(切.map((p) => p.ownerId))], (段) => prisma.user.findMany({ where: { id: { in: 段 } }, select: { id: true, name: true } }))).map((u) => [u.id, u.name]));
+    const 在公海 = new Set(换人的.filter((c) => c.pool).map((c) => c.id));
+    return { ...预, 同事: { 项目数: 同事数, 名单: 切.map((p) => ({ 项目: 公海名打码(p.name, 在公海.has(p.customerId)), 负责人: 人.get(p.ownerId) ?? "（已删除的成员）" })) } };
   });
 }
 

@@ -13,7 +13,11 @@ import { 读市场成员们 } from "@/lib/enterprise/market-db";
 import { 只看进度, 部门市场无市场角色, 部门市场无市场角色该转向 } from "@/lib/enterprise/market-view";
 import { 取转走回执 } from "@/lib/project/profile-receipts";
 import { 读项目详情 } from "../../projects/[id]/load";
+import { 短时刻 } from "@/lib/project/time-fields";
+import { 显示节点名 } from "@/lib/project/stage-dict";
+import { 企业版字典 } from "@/lib/project/nodes";
 import type { 项目区数据 } from "./ProjectZone";
+import type { 同事项目行 } from "./ColleagueProjectRows";
 import { 默认页签 } from "@/lib/project/customer-detail-href";
 // 页签上写的当前节点（有结局写结局，异常写「异常 · 节点」），和客户列表「当前节点」一列同一句
 import { 节点字 } from "@/lib/project/customer-list-projects";
@@ -61,6 +65,43 @@ export function 看不到的在推数(customerId: string, 可看ids: readonly st
   const 可看 = new Set(可看ids);
   return 看全部(() => prisma.project.findMany({ where: { customerId, ...在推项目条件, deletedAt: null, NOT: 仅记录用的 }, select: { id: true } }))
     .then((行) => 行.filter((r) => !可看.has(r.id)).length);
+}
+
+/** 客户页项目区这一行最多列几个，再多写「等共 N 个」（E-1016） */
+export const 同事项目区列几个 = 20;
+
+/**
+ * E-1016（Even 12-08 选 A）：客户负责人本人看这位客户名下他看不到的同事项目，一行一个——项目名、到哪一步（当前节点显示名，有结局写结局）、
+ * 负责人、最近推进时间（项目最近一次有动静，同页签排序用的 updatedAt）、在推 / 已结束。纯文字，不给项目链接、不给金额 / 联系人 / 沟通。
+ * 只给客户负责人本人：调用方（页面）判「我是这位客户的负责人、客户不在公海」才传 true；这里再不做第二套判断，别的角色不调。
+ * 不含：公海里的（没有负责人）、删了的、仅记录用的（X-147，还停在潜客培育，和锁数同口径）；已结束的算「已结束」。
+ * 今 = 注入的时钟（测试固定），时间写「MM-DD」（今年）/「YYYY-MM-DD」（别的年），同页上其它短时刻的写法
+ */
+export async function 客户负责人看的同事项目(customerId: string, 可看ids: readonly string[], 今 = new Date()): Promise<{ 行们: 同事项目行[]; 共: number }> {
+  const 可看 = new Set(可看ids);
+  const 行 = (await 看全部(() => prisma.project.findMany({
+    where: { customerId, deletedAt: null, pooledAt: null, NOT: 仅记录用的 },
+    orderBy: { updatedAt: "desc" },
+    select: { id: true, name: true, phase: true, node: true, result: true, ownerId: true, updatedAt: true, createdAt: true },
+  }))).filter((p) => !可看.has(p.id));
+  if (!行.length) return { 行们: [], 共: 0 };
+  const 切 = 行.slice(0, 同事项目区列几个);
+  const [人们, 后售们] = await Promise.all([
+    分段查([...new Set(切.map((p) => p.ownerId).filter(Boolean))], (段) => 看全部(() => prisma.user.findMany({ where: { id: { in: 段 } }, select: { id: true, name: true } }))),
+    后售项目们(切.map((p) => ({ ...p, customerId }))),
+  ]);
+  const 名 = new Map(人们.map((u) => [u.id, u.name]));
+  return {
+    共: 行.length,
+    行们: 切.map((p) => ({
+      id: p.id,
+      名: p.name.trim() || "—",
+      节点: 节点字({ node: 显示节点名(p.node, 后售们.has(p.id), 企业版字典), result: p.result }),
+      负责人: 名.get(p.ownerId)?.trim() || "—",
+      时间: (短时刻(p.updatedAt, 今) ?? "—").split(" ")[0],
+      在推: p.result === null,
+    })),
+  };
 }
 
 /**
@@ -125,14 +166,14 @@ export async function 创建人看的项目们(me: SessionUser, customerId: stri
 /**
  * 客户详情的项目区（11-12 客户详情合并第 2 批）：
  *   - 页签 = 这位客户名下我能看的项目（列表已经过限定层、去掉了我回避的公海项目；这里再按 能看项目 挡一遍，同项目详情页）
- *   - 锁数 = 看不到的同事在推项目个数（只给个数，P-看-12）
+ *   - 锁数 = 看不到的同事在推项目个数（只给个数，P-看-12）；客户负责人本人（选项.客户负责人）另得 同事项目行：一行一个项目（E-1016）
  *   - 当前 = 选中那个项目的详情数据，和项目详情页同一个取数（projects/[id]/load.ts），权限 props 一个算法
  *   - 不数锁：受限客户详情（restricted.ts，只负责项目的人）连同事在推项目的个数也不给，锁数恒 0
  *   - 不取留痕：客户详情右栏不摆「项目进程变更」卡（挪进「历史变更」弹窗，11-24），当前项目不取那 200 条节点记录（load.ts 读项目详情）
  *   - 不取回执：受限客户详情不出「项目已转走」回执（会带出别的项目名和现负责人名）
  *   - 页签 = 可看去掉读详情时读不了的那几个（过得了能看、读详情被拦的转向类，点了会跳回默认项目，不摆）；「历史变更」弹窗按可看算，极少数情况下比页签多几条（11-24 定，不改现有页签行为）
  */
-export async function 读项目区(me: SessionUser, customerId: string, 列表: readonly 列表项目[], 要的: string | null, 选项?: { 不数锁?: boolean; 不取留痕?: boolean; 不取回执?: boolean }): Promise<项目区数据> {
+export async function 读项目区(me: SessionUser, customerId: string, 列表: readonly 列表项目[], 要的: string | null, 选项?: { 不数锁?: boolean; 不取留痕?: boolean; 不取回执?: boolean; /** E-1016：我是这位客户的负责人（客户不在公海）= 看得到同事项目一行行的名单；只有页面传 */ 客户负责人?: boolean; 今?: Date }): Promise<项目区数据> {
   const 能看 = await 能看的项目(me, 列表.map((p) => p.id));
   const 可看 = 列表.filter((p) => 能看.has(p.id));
 
@@ -143,6 +184,8 @@ export async function 读项目区(me: SessionUser, customerId: string, 列表: 
     ...可看.map((p) => p.id),
   ];
   // 锁数和下面读当前项目详情并行（审查 #4）；读详情里的负责人候选、组织、组织规则是请求内缓存，和客户页同一份
+  const 同事行P = 选项?.客户负责人 && !选项?.不数锁 ? 客户负责人看的同事项目(customerId, 可看.map((p) => p.id), 选项.今) : Promise.resolve(null);
+  同事行P.catch(() => undefined);
   const 锁数P = 选项?.不数锁 ? Promise.resolve(0) : 看不到的在推数(customerId, 可看.map((p) => p.id));
   锁数P.catch(() => undefined); // 下面读详情先抛错时别留一个没人接的 rejection；结果照样在后面 await
   let 当前: 项目区数据["当前"] = null;
@@ -169,5 +212,6 @@ export async function 读项目区(me: SessionUser, customerId: string, 列表: 
   ]);
   // 创建人只读（E-602）：页签空着才查，别的人只多一次判断都不进库；受限客户详情（不数锁）不给
   const 创建人看 = 选项?.不数锁 || 当前 || 页签们.length ? [] : await 创建人看的项目们(me, customerId, [...可看ids]);
-  return { customerId, ...(创建人看.length ? { 创建人看的项目: 创建人看 } : {}), 页签们: 页签们.map((p) => ({ id: p.id, name: p.name, 节点: 节点字(后售们.has(p.id) ? { ...p, node: 后售培育名 } : p), 阶段: p.phase, 结局: p.result })), 锁数, 当前, ...(只看.length ? { 只看进度数: 只看.length, ...(按部门 ? { 只看进度按部门: true } : {}), 只看进度去: `/customers?q=${encodeURIComponent(只看[0].name)}&hl=${encodeURIComponent(只看[0].id)}` } : {}), ...(转走回执.length ? { 转走回执 } : {}) };
+  const 同事 = await 同事行P;
+  return { customerId, ...(同事?.行们.length ? { 同事项目行: 同事.行们, 同事项目共: 同事.共 } : {}), ...(创建人看.length ? { 创建人看的项目: 创建人看 } : {}), 页签们: 页签们.map((p) => ({ id: p.id, name: p.name, 节点: 节点字(后售们.has(p.id) ? { ...p, node: 后售培育名 } : p), 阶段: p.phase, 结局: p.result })), 锁数, 当前, ...(只看.length ? { 只看进度数: 只看.length, ...(按部门 ? { 只看进度按部门: true } : {}), 只看进度去: `/customers?q=${encodeURIComponent(只看[0].name)}&hl=${encodeURIComponent(只看[0].id)}` } : {}), ...(转走回执.length ? { 转走回执 } : {}) };
 }

@@ -41,7 +41,8 @@ import { 已开票动作们, 已开票历史文, 已开票明细人 } from "@/li
 import { 放回留痕标识 } from "@/lib/enterprise/pool-release-trace";
 import { 是市场创建全看客户 } from "@/lib/enterprise/market-view-db";
 import { 我回避的公海项目, 回避豁免 } from "@/lib/project/pool-owner";
-import { 客户页项目列表, 能看的项目, 看不到的在推数 } from "./project-zone";
+import { 客户页项目列表, 能看的项目, 看不到的在推数, 客户负责人看的同事项目 } from "./project-zone";
+import type { 同事项目行 } from "./ColleagueProjectRows";
 import { 历史每页, type 历史筛选, type 历史事件, type 历史行, type 历史游标, type 建档格, type 历史页, type 项目概要, type 历史摘要 } from "./history-types";
 
 /** 首页对话（AI）新建线索时首条沟通的开头（dashboard/apply.ts 建成项目 写的那句）：客户建档入口认「AI 建档」靠它 */
@@ -368,7 +369,7 @@ export async function 客户页可看项目(me: SessionUser, customerId: string)
  * 项目页签：每个看得到的项目一节（名字、阶段节点、条数）；看不到的只给个数——只数同事在推的（P-看-12），
  * 和客户详情项目区的锁数同一个函数（project-zone.ts 看不到的在推数），结束了的、公海里的不数
  */
-export async function 历史项目们(me: SessionUser, customerId: string, 号: 号码器): Promise<{ 项目们: 项目概要[]; 看不到: number }> {
+export async function 历史项目们(me: SessionUser, customerId: string, 号: 号码器, 选项?: { 客户负责人?: boolean; 今?: Date }): Promise<{ 项目们: 项目概要[]; 看不到: number; 同事项目行?: 同事项目行[]; 同事项目共?: number }> {
   const 可看 = await 客户页可看项目(me, customerId);
   const ids = 可看.map((p) => p.id);
   const [节点, 验证, 卡点, 开票, 共, 后售们] = await 看全部(() => Promise.all([
@@ -385,7 +386,10 @@ export async function 历史项目们(me: SessionUser, customerId: string, 号: 
   for (const r of 验证) 数.set(r.projectId, (数.get(r.projectId) ?? 0) + r._count._all);
   for (const r of 卡点) 数.set(r.projectId, (数.get(r.projectId) ?? 0) + r._count.logs);
   for (const r of 开票) if (r.entityId) 数.set(r.entityId, (数.get(r.entityId) ?? 0) + r._count._all);
+  // E-1016：客户负责人本人（调用方判过：客户不在公海、我是负责人）看到的同事项目一行行，替掉「还有 N 个同事在推的项目你看不到」那句；变更照旧不显示
+  const 同事 = 选项?.客户负责人 ? await 客户负责人看的同事项目(customerId, ids, 选项.今) : null;
   return {
+    ...(同事?.行们.length ? { 同事项目行: 同事.行们.map((r) => ({ ...r, 名: 文字打码(r.名, 号) })), 同事项目共: 同事.共 } : {}),
     项目们: 可看.map((p) => ({ id: p.id, 名: 文字打码(p.name, 号), 阶段: `${p.phase} · ${节点字({ ...p, node: 显示节点名(p.node, 后售们.has(p.id), 企业版字典) })}`, 条数: 数.get(p.id) ?? 0 })),
     看不到: 共,
   };
