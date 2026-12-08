@@ -57,6 +57,8 @@ export const 验证时限生效key = "enterprise.lead_verify_timeout.since";
  */
 export const 初判计时生效key = "enterprise.lead_verify_timeout.initial_since";
 export const 九十拍生效key = "enterprise.lead_verify_timeout.nudge90_since";
+/** E-1017 补发（90 后再提醒销售 + 直属上级一次）的生效记录：首遍扫描记下当时时刻；上线前已发过 90 的不补发 */
+export const 补发生效key = "enterprise.lead_verify_timeout.remind_since";
 const 记过坏值 = new Map<string, string>();
 async function 读或记生效时刻(key: string, 现在: Date): Promise<Date> {
   let v = await getSetting<unknown>(key);
@@ -134,6 +136,7 @@ export async function 验证时限扫一遍(现在: Date = new Date(), 上限: n
     const 生效 = new Date(Math.max((await 本钟生效时刻(现在)).getTime(), 转生效.getTime()));
     const 初判生效 = new Date(Math.max(生效.getTime(), (await 读或记生效时刻(初判计时生效key, 现在)).getTime()));
     const 九十生效 = await 读或记生效时刻(九十拍生效key, 现在);
+    const 补发生效 = await 读或记生效时刻(补发生效key, 现在);
     const 项目条件 = { source: 重复咨询来源, phase: "线索", node: 有效线索节点, result: null, pooledAt: null, awaitAssignAt: null, deletedAt: null };
     const 行们 = await 看全部(() => prisma.entLeadVerify.findMany({
       where: {
@@ -214,7 +217,7 @@ export async function 验证时限扫一遍(现在: Date = new Date(), 上限: n
         const 加上级 = (人们: string[]) => [...new Set(人们.flatMap((id) => { const 上 = 直属上级of(org, id); return 上 && org.成员.has(上) ? [id, 上] : [id]; }))];
         if (!拍) {
           // 90 通知已发给创建人、创建人因缺项代判不了（终验只能等销售补齐）：再提醒销售 + 直属上级一次（键 头:补），之后不再催
-          if (c.步 === "销售终验" && 已发[90] && !已补 && !旧节拍 && !不执行(现在)) {
+          if (c.步 === "销售终验" && 已发[90] && 已发[90].getTime() >= 补发生效.getTime() && !已补 && !旧节拍 && !不执行(现在)) {
             const 差 = await 代判缺有效沟通(c.id);
             if (差.length) {
               const n = await 轮.记(加上级(被等), 提醒汇总种, c.name, {
@@ -234,7 +237,8 @@ export async function 验证时限扫一遍(现在: Date = new Date(), 上限: n
           const 差 = await 代判缺有效沟通(c.id);
           if (差.length) {
             收 = 加上级(被等);
-            话 = `这条重复咨询线索在等销售终验，已等满 ${拍} 分钟，有效沟通还没填齐（${缺有效沟通还差(差)}）。请销售尽快补齐并终验，已同步提醒直属上级；系统不会自动落定。`;
+            const 有上级 = 收.length > 被等.length; // 没有在职直属上级时不写「已同步提醒直属上级」
+            话 = `这条重复咨询线索在等销售终验，已等满 ${拍} 分钟，有效沟通还没填齐（${缺有效沟通还差(差)}）。请销售尽快补齐并终验，${有上级 ? "已同步提醒直属上级；" : ""}系统不会自动落定。`;
           }
         }
         if (拍 === "90") {

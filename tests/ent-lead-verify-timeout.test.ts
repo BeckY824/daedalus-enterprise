@@ -14,7 +14,7 @@ import { 销售初判, 市场复核, 销售终验, 总管理终判 } from "@/lib
 import { 验证时限扫一遍, 验证时限通知种类, 起钟时刻 } from "@/lib/project/lead-verify-timeout";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 是工作日, 北京日 } from "@/lib/enterprise/cn-workday";
-import { 验证时限生效key, 初判计时生效key, 九十拍生效key } from "@/lib/project/lead-verify-timeout";
+import { 验证时限生效key, 初判计时生效key, 九十拍生效key, 补发生效key } from "@/lib/project/lead-verify-timeout";
 import { 超时转生效key } from "@/lib/enterprise/reply-overdue";
 import { 月份 } from "@/lib/enterprise/lead-assign";
 import { 通知键头 } from "@/lib/project/lead-verify-creator";
@@ -84,6 +84,7 @@ describe("重复咨询线索的验证时限", () => {
     await setSetting(验证时限生效key, 早于用例);
     await setSetting(初判计时生效key, 早于用例);
     await setSetting(九十拍生效key, 早于用例);
+    await setSetting(补发生效key, 早于用例);
     vi.stubEnv("CRM_ENTERPRISE", "1");
     老板 = await 建人("boss", "ADMIN");
     总管 = await 建人("director", "SALES");
@@ -325,8 +326,11 @@ describe("重复咨询线索的验证时限", () => {
   describe("P-线索-05 E-1017 销售终验缺有效沟通：提醒销售和直属上级", () => {
     let 上: 人;
     const 键尾 = async (id: string) => (await prisma.entNotice.findMany({ where: { kind: 验证时限通知种类, dedupeKey: { contains: id } }, select: { userId: true, dedupeKey: true } })).map((n) => `${n.userId}|${n.dedupeKey?.split(":").pop()}`).sort();
-    const 到终验 = async (补: Record<string, unknown> = {}, 有上级 = true) => {
-      if (有上级) {
+    const 到终验 = async (补: Record<string, unknown> = {}, 有上级 = true, 上级是创建人 = false, 复核于 = "10:00") => {
+      if (上级是创建人) {
+        上 = 市场;
+        await prisma.entMember.update({ where: { userId: 乙.id }, data: { managerId: 市场.id } });
+      } else if (有上级) {
         上 = await 建人("boss-yi", "SALES");
         await prisma.entMember.create({ data: { userId: 上.id, bizRole: "sales_mgr" } });
         await prisma.entMember.update({ where: { userId: 乙.id }, data: { managerId: 上.id } });
@@ -334,7 +338,7 @@ describe("重复咨询线索的验证时限", () => {
       const id = await 项目(补);
       await 初判无效于(id, 京(`${基准周三} 09:00`));
       await 市场复核(市场, id, true);
-      await prisma.entLeadVerify.update({ where: { projectId: id }, data: { reviewedAt: 京(`${基准周三} 10:00`) } });
+      await prisma.entLeadVerify.update({ where: { projectId: id }, data: { reviewedAt: 京(`${基准周三} ${复核于}`) } });
       expect((await 状态(id)).pending).toBe("销售终验");
       return id;
     };
@@ -371,6 +375,59 @@ describe("重复咨询线索的验证时限", () => {
       const id = await 到终验({ demandStatus: null }, false);
       await 扫(京(`${基准周三} 10:30`)); await 扫(京(`${基准周三} 11:00`)); await 扫(京(`${基准周三} 11:30`)); await 扫(京(`${基准周三} 11:31`));
       expect((await 键尾(id)).sort()).toEqual([`${乙.id}|30`, `${乙.id}|60`, `${市场.id}|90`, `${乙.id}|补`].sort());
+      // 无上级时正文不写「已同步提醒直属上级」（30 / 60 / 补发）；有上级的那条用例照旧有
+      const 正文们 = (await prisma.entNotice.findMany({ where: { kind: 验证时限通知种类, dedupeKey: { contains: id } }, select: { body: true, dedupeKey: true } })).filter((n) => !n.dedupeKey?.endsWith(":90"));
+      expect(正文们.length).toBe(3);
+      expect(正文们.some((n) => n.body.includes("直属上级"))).toBe(false);
+    });
+
+    it("有上级时 30 / 60 正文写「已同步提醒直属上级」", async () => {
+      const id = await 到终验({ demandStatus: null });
+      await 扫(京(`${基准周三} 10:30`));
+      const 文 = await prisma.entNotice.findMany({ where: { kind: 验证时限通知种类, dedupeKey: { endsWith: ":30" }, userId: 乙.id }, select: { body: true } });
+      expect(文).toHaveLength(1);
+      expect(文[0].body).toContain("已同步提醒直属上级");
+      expect(id).toBeTruthy();
+    });
+
+    it("补发生效门槛：生效前已发过 90 的不补发；生效后发的 90 才补", async () => {
+      const id = await 到终验({ demandStatus: null });
+      await 扫(京(`${基准周三} 10:30`)); await 扫(京(`${基准周三} 11:00`)); await 扫(京(`${基准周三} 11:30`)); // 90 发于 11:30
+      await setSetting(补发生效key, 京(`${基准周三} 11:31`).toISOString());
+      invalidateSettingsCache();
+      expect((await 扫(京(`${基准周三} 11:32`))).提醒).toBe(0);
+      expect((await 键尾(id)).some((x) => x.endsWith("|补"))).toBe(false);
+      await setSetting(补发生效key, 京(`${基准周三} 11:30`).toISOString()); // 90 的发出时刻 = 生效时刻：算生效后
+      invalidateSettingsCache();
+      expect((await 扫(京(`${基准周三} 11:33`))).提醒).toBe(2);
+    });
+
+    it("补发生效记录第一次运行时写入当时时刻（不写日历日期）", async () => {
+      await prisma.setting.deleteMany({ where: { key: 补发生效key } });
+      invalidateSettingsCache();
+      await 扫(京(`${基准周三} 10:00`));
+      expect((await prisma.setting.findUnique({ where: { key: 补发生效key } }))?.value).toContain(京(`${基准周三} 10:00`).toISOString());
+    });
+
+    it("90 发在不执行时段前：夜里不补发，顺延到下一执行时段（次日早上）才补", async () => {
+      const id = await 到终验({ demandStatus: null }, true, false, "20:00");
+      await 扫(京(`${基准周三} 20:30`)); await 扫(京(`${基准周三} 21:00`));
+      expect((await 扫(京(`${基准周三} 21:30`))).提醒).toBe(1); // 90 交创建人
+      expect((await 扫(京(`${基准周三} 22:30`))).提醒).toBe(0); // 夜里不执行
+      expect((await 键尾(id)).some((x) => x.endsWith("|补"))).toBe(false);
+      expect((await 扫(京(`${距基准(1)} 08:00`))).提醒).toBe(0); // 08:30 前仍不执行
+      expect((await 扫(京(`${距基准(1)} 08:30`))).提醒).toBe(2); // 下一执行时段：补发销售 + 上级
+      expect((await 键尾(id)).filter((x) => x.endsWith("|补"))).toEqual([`${乙.id}|补`, `${上.id}|补`].sort());
+    });
+
+    it("直属上级就是创建人：30 / 60 / 补发收件人 = 销售 + 创建人（去重），90 只发创建人一条", async () => {
+      const id = await 到终验({ demandStatus: null }, true, true);
+      await 扫(京(`${基准周三} 10:30`)); await 扫(京(`${基准周三} 11:00`)); await 扫(京(`${基准周三} 11:30`)); await 扫(京(`${基准周三} 11:31`));
+      const ks = await 键尾(id);
+      expect(ks.filter((x) => x.endsWith("|30"))).toEqual([`${乙.id}|30`, `${市场.id}|30`].sort());
+      expect(ks.filter((x) => x.endsWith("|60"))).toEqual([`${乙.id}|60`, `${市场.id}|60`].sort());
+      expect(ks.filter((x) => x.endsWith("|90"))).toEqual([`${市场.id}|90`]);
+      expect(ks.filter((x) => x.endsWith("|补"))).toEqual([`${乙.id}|补`, `${市场.id}|补`].sort());
     });
 
     it("销售初判不受影响：缺有效沟通也只发被等的销售、没有补发", async () => {
