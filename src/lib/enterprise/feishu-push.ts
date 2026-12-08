@@ -317,3 +317,14 @@ export async function 收拾卡住的推送(现在: Date = new Date(), 不限频
     throw e;
   }
 }
+
+/**
+ * 直接给某位飞书号发一条消息（入站回执用，不经通知表 / 发送队列）。
+ * 没配飞书应用返回 false，不发请求；发送失败会抛，由调用方决定怎么记（回执只记日志）。
+ */
+export async function 发飞书消息给(openId: string, m: 飞书消息): Promise<boolean> {
+  const c = await 推送凭据();
+  if (!c || !有值(openId)) return false;
+  await 发(c, openId.trim(), m);
+  return true;
+}

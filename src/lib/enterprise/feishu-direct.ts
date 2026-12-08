@@ -17,6 +17,9 @@ import type { Proposal } from "@/lib/agent/proposals";
 import { 号码脱敏器 } from "@/lib/enterprise/phone-mask";
 import { 读能力开关 } from "@/lib/capability-store";
 import { 以谁的身份 } from "./visibility";
+import { 在公海的客户们, 公海名打码 } from "./phone-mask";
+import { 回执, type 回执发送 } from "./feishu-receipt";
+import { 回执已写入, 回执待挑话, 回执未绑成员话 } from "./feishu-receipt-text";
 import { 飞书入站能力开着 } from "./feishu-events";
 import {
   事件取文字,
@@ -47,7 +50,24 @@ export type 依赖 = {
   }) => Promise<{ 卡们: Proposal[]; 写不了?: string }>;
   /** 测试注入：不走 applyProposal */
   写卡?: (我: SessionUser, 卡: Proposal) => Promise<ApplyResult>;
+  /** 测试注入：回执发给谁、发什么（默认走 feishu-push 的发消息） */
+  回执发?: 回执发送;
 };
+
+/** 写成后回执里的客户名 / 项目名：走发送人身份的带范围 prisma（看不见的不露），公海里整串是号码的客户名打码 */
+async function 回执名字(客户id: string, 跟进id: string) {
+  const c = await prisma.customer.findUnique({
+    where: { id: 客户id },
+    select: { name: true },
+  });
+  const 公海 = await 在公海的客户们([客户id]);
+  const 名 = c ? 公海名打码(c.name, 公海.has(客户id)) : "该客户";
+  const 链 = await prisma.followUpProject.findUnique({
+    where: { followUpId: 跟进id },
+    select: { project: { select: { name: true } } },
+  });
+  return { 客户名: 名, 项目名: 链?.project?.name ?? null };
+}
 
 async function 读成员(openId: string): Promise<SessionUser | null> {
   if (!openId.trim()) return null;
@@ -161,9 +181,19 @@ export async function 处理入站消息(
           原因: "发送人的飞书号没有绑定系统成员，没有写入；绑定账号后需重新转发",
         },
       });
+      await 回执(id, 行.senderExternalId, 回执未绑成员话, { 发: 依赖.回执发 });
       return { 结果: "未绑成员" };
     }
     // 取文字 / 出卡 / 认客户 / 号码脱敏 / 写卡整段在发送人身份下跑（没有浏览器会话，当前用户就是发送人）
+    const 回 = (话: string) =>
+      回执(id, 行.senderExternalId, 话, { 发: 依赖.回执发 });
+    const 待挑回执 = (话?: string) =>
+      话
+        ? 回(话)
+        : 回执(id, 行.senderExternalId, 回执待挑话, {
+            待挑页链接: true,
+            发: 依赖.回执发,
+          });
     return await 代某人跑(我, () =>
       以谁的身份(我.id, async () => {
         const 接口 = 依赖.接口 ?? 真飞书接口();
@@ -185,6 +215,7 @@ export async function 处理入站消息(
           await 收尾(id, "draft", {
             draft: { 文: "", 卡: null, 候选: [], 原因: 取.原因 },
           });
+          await 待挑回执(取.不支持 ? 取.原因 : undefined);
           return { 结果: "待挑" };
         }
         进度.已取文 = 取.text;
@@ -198,6 +229,7 @@ export async function 处理入站消息(
               原因: "你的账号只能查看，不能写入跟进",
             },
           });
+          await 待挑回执();
           return { 结果: "待挑" };
         }
         const 卡们 = 出.卡们.filter((c) => c.kind === "add_followup");
@@ -216,6 +248,8 @@ export async function 处理入站消息(
               customerId: 判.客户id,
               followUpId: 写.撤销.id,
             });
+            const 名 = await 回执名字(判.客户id, 写.撤销.id).catch(() => null);
+            await 回(回执已写入(名?.客户名 ?? "该客户", 名?.项目名 ?? null));
             return { 结果: "已写入" };
           }
           await 收尾(id, "draft", {
@@ -227,6 +261,7 @@ export async function 处理入站消息(
             },
             customerId: 判.客户id,
           });
+          await 待挑回执();
           return { 结果: "待挑" };
         }
         const 候选 =
@@ -242,6 +277,7 @@ export async function 处理入站消息(
               ? "认出多位可能的客户，请挑一位"
               : "没能认出是哪位客户，请挑一位";
         await 收尾(id, "draft", { draft: { 文: 取.text, 卡, 候选, 原因 } });
+        await 待挑回执();
         return { 结果: "待挑" };
       }),
     );
@@ -265,6 +301,10 @@ export async function 处理入站消息(
         data: { status: "draft", draftJson: 草 },
       })
       .catch(() => {});
+    await 回执(id, 行.senderExternalId, 回执待挑话, {
+      待挑页链接: true,
+      发: 依赖.回执发,
+    });
     return { 结果: "待挑" };
   }
 }
