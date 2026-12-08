@@ -34,7 +34,7 @@ async function 登录(page: Page) {
 async function 打开业务配置(page: Page) {
   // 设置页一组一页：左栏只列当前组的段，直接带 ?tab=business 落到「业务与 AI」组的这一段；段是 section#business（标题「业务配置」）
   await page.goto("/settings?tab=business");
-  const 面板 = page.locator("section#business");
+  const 面板 = page.getByRole("main").locator("section#business");
   await expect(面板.getByLabel("客户叫什么")).toBeVisible();
   return 面板;
 }
@@ -206,7 +206,7 @@ test.describe.serial("业务配置", () => {
   test("AI 接入：只有两个选择，接口地址收进「其它」里", async ({ page }) => {
     await 登录(page);
     await page.goto("/settings?tab=ai");
-    const 面板 = page.locator("section#ai");
+    const 面板 = page.getByRole("main").locator("section#ai");
 
     // 两个选择，不是一堆字段。企业版装在客户自己的服务器上，「我们的」说成「服务器上配好的」
     const 企业版 = process.env.CRM_ENTERPRISE === "1";

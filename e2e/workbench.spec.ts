@@ -731,6 +731,8 @@ test("设置：左目录分组（一组一页）、带搜索，一页上只有�
   // 12-07 起设置页「一组一页」：左栏先列「组」按钮（我的 / 成员与部门 / 项目与公海 / 业务与 AI / 数据与记录；线索分配组要有配额才出现），
   // 当前组（默认「我的」）底下才列它的段。限定在正文里：流式渲染时 Next 会先把新内容放进 body 下一块隐藏的容器再挪过来，
   // allInnerTexts 连隐藏的也读，赶上那一瞬间就是两份
+  // 前提：这个账号没有线索分配配额，「线索分配」组不出现；出现了就先看是不是种子数据变了，别直接改下面的全等
+  expect(await page.locator("main .set-nav-grp b").allInnerTexts()).not.toContain("线索分配");
   expect(await page.locator("main .set-nav-grp b").allInnerTexts()).toEqual(["我的", "成员与部门", "项目与公海", "业务与 AI", "数据与记录"]);
   expect(await page.locator("main .set-nav-i b").allInnerTexts()).toEqual([
     "我的", "个人资料", "登录与密码", "快捷键", "外观", "我能做什么", "成员与部门", "项目与公海", "业务与 AI", "数据与记录",
@@ -778,7 +780,7 @@ test("AI 接入：没测过连接就保存会先拦一下", async ({ page }) => 
   // 限定在正文：流式出页时 body 下有一份藏着的同样内容
   await page.getByRole("main").locator("#model").fill("e2e-model-2");
   // 一组一页：同页还有公司天数、能力权重等段落各自的「保存」，认 AI 接入那一颗
-  await page.locator('[data-set-id="ai.act.aisettingstab1"]').click();
+  await page.getByRole("main").locator('[data-set-id="ai.act.aisettingstab1"]').click();
   await expect(page.getByRole("dialog")).toContainText("还没测试过连接");
   // 11-15 起拦的是后果框（ConsequenceDialog）：写明会影响全团队、Key 不对要等用的时候才发现，键是「取消 / 仍然保存」，不再有「先测一下」。点取消 = 不存，回去测
   await expect(page.getByRole("dialog")).toContainText("全团队");

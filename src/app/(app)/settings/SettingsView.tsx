@@ -92,10 +92,11 @@ function 找卡(容器: HTMLElement, 词: string): HTMLElement | null {
  * 滚近了（或被点中 / 搜中 / ?tab= 指到）才挂真内容，挂上后不再卸（卸了会丢没存的编辑）。
  * 没有 IntersectionObserver（测试环境、极老浏览器）直接全挂。
  */
+const 无订阅 = () => () => {};
 function LazySeg({ 强, 最小高 = 320, children }: { 强: boolean; 最小高?: number; children: React.ReactNode }) {
   // 初值不能直接看 typeof IntersectionObserver：服务端没有它（得 true）、浏览器有（得 false），首帧两边画的不一样 = Hydration failed。
   // useSyncExternalStore：服务端和水合那一帧都用 false，水合完才读真值——没有 IO（测试环境、极老浏览器）就全挂
-  const 无观察器 = useSyncExternalStore(() => () => {}, () => typeof IntersectionObserver === "undefined", () => false);
+  const 无观察器 = useSyncExternalStore(无订阅, () => typeof IntersectionObserver === "undefined", () => false);
   const [挂, set挂] = useState(false);
   const 框 = useRef<HTMLDivElement>(null);
   useEffect(() => {

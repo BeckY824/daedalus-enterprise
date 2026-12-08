@@ -14,7 +14,7 @@ test.afterAll(async({browser})=>{
  }finally{await page.close();const db=连库();try{await 清空业务数据(db);await db.setting.deleteMany({where:{key:"business"}})}finally{await db.$disconnect()}}
 });
 async function login(page:Page){await page.goto("/login");await page.getByPlaceholder("用户名").fill("admin");await page.getByPlaceholder("登录密码").fill("admin123");await page.getByRole("button",{name:/登\s*录/}).click();await page.waitForURL(/\/dashboard/)}
-async function settings(page:Page){await page.goto("/settings?tab=business");const panel=page.getByRole("tabpanel",{name:"业务配置"});await expect(panel.locator("#customer")).toBeVisible();return panel}
+async function settings(page:Page){await page.goto("/settings?tab=business");const panel=page.getByRole("main").locator("section#business");await expect(panel.locator("#customer")).toBeVisible();return panel}
 test("切外贸整组待保存再生效，名词跨数据/成员/渠道一致，切设置分类零整页RSC",async({page})=>{
  const errors:string[]=[];page.on("pageerror",e=>errors.push(e.message));await login(page);const panel=await settings(page);
  await panel.getByText("外贸",{exact:true}).click();await expect(panel.locator("#statusLabels_已签约")).toHaveValue("已下单");await expect(panel).toContainText("已填入「外贸出口」，还没保存");await expect(panel).toContainText("采购负责人");
@@ -24,7 +24,7 @@ test("切外贸整组待保存再生效，名词跨数据/成员/渠道一致，
  await page.goto("/channels");await expect(page.getByRole("main")).toContainText("展会、线上平台、代理商");await expect(page.getByRole("main")).not.toContainText("家长社群");
  await page.goto("/settings?tab=members");await expect(page.getByRole("columnheader",{name:"负责伙伴"})).toBeVisible();await page.getByRole("button",{name:/新增成员/}).click();await expect(page.getByRole("dialog")).toContainText(process.env.CRM_ENTERPRISE==="1"?"业务角色在「组织架构」里设":"销售主管与销售目前使用相同业务权限");/* 企业版角色列摆组织架构的业务角色，编辑框里只剩「账号权限」（10-28） */await page.getByRole("dialog").getByRole("button",{name:/取\s*消/}).click();
  const rsc:string[]=[];page.on("request",r=>{if(r.method()==="GET"&&new URL(r.url()).pathname==="/settings"&&r.headers().rsc==="1")rsc.push(r.url())});
- for(const name of ["个人资料","登录与密码","业务配置","团队成员"]){await page.getByRole("tab",{name}).click();await expect(page.getByRole("tabpanel",{name})).toBeVisible()}
+ for(const [tab,id] of [["profile","profile"],["password","password"],["business","business"],["members","members"]]){await page.goto(`/settings?tab=${tab}`);await expect(page.getByRole("main").locator(`section#${id}`)).toBeVisible()}
  expect(rsc).toEqual([]);expect(errors).toEqual([]);
 });
 test("线索删除明确不可恢复，取消无写入；渠道停用/启用名称一致",async({page})=>{
