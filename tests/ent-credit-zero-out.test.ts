@@ -17,7 +17,7 @@ import type { 授权, 授权状态 } from "@/lib/license";
 const 记账 = { 点数只记账: true };
 const 正常 = { 点数只记账: false };
 const dbFile = path.resolve(__dirname, "../prisma/test.db");
-const 基 = (改: Partial<授权> = {}): 授权状态 => ({ 状态: "有效", 授权: { 版本: 1, 客户: "测试", 席位: null, 到期: null, 点数月额: 1000, 点数只记账: false, 启用功能: ["*"], 签发时间: "2026-12-01T00:00:00Z", ...改 } });
+const 基 = (改: Partial<授权> = {}): 授权状态 => ({ 状态: "有效", 授权: { 版本: 1, 客户: "测试", 席位: null, 到期: null, 点数月额: 1000, 点数只记账: false, 启用功能: ["*"], 签发时间: "2000-12-01T00:00:00Z", ...改 } });
 
 /**
  * 脚本一律开子进程跑（和线上一样是另一个进程）：同进程里 node:sqlite 开关同一个库文件，会丢掉 Prisma 持有的文件锁，
