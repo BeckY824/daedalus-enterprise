@@ -90,7 +90,7 @@ export class 点数不足错 extends Error {
 
 /** 请求号已收口 / 冲突：不能放行（放行 = 免费用一次），也不是记账故障 */
 export class 请求号错 extends Error {
-  constructor(public readonly 状态: string) {
+  constructor(public readonly 状态: "请求号已收口" | "请求号冲突") {
     super(`这次 AI 请求已经处理过或请求号冲突（${状态}），请刷新后重试`);
   }
 }

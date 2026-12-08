@@ -8,7 +8,8 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { 验授权文本, 内置公钥, 开发公钥 } from "@/lib/license";
+import { 验授权文本, 内置公钥 } from "@/lib/license";
+import { 开发公钥 } from "./fixtures/license-dev-key";
 import { 二阶段前已有 } from "@/lib/capability-data";
 import { 二阶段前已有 as 能力导出 } from "@/lib/capability";
 
@@ -84,6 +85,31 @@ describe("license-issue", () => {
     expect(过.status).toBe(0);
     expect(过.stderr).toContain("project");
     expect(fs.existsSync(出)).toBe(true);
+  });
+
+  it("传 --public-key 时输出醒目提示：自检未用正式公钥，不可发给客户", () => {
+    const 出 = path.join(目录, "pk.json");
+    const r = 签([...基础(), "--out", 出]);
+    expect(r.status).toBe(0);
+    expect(r.stdout).toContain("自检未用正式公钥，此文件不可发给客户");
+  });
+
+  it("试验田带 --seats / --days / --credits 报用法错（退出码 2、不写文件）", () => {
+    for (const 参 of [["--seats", "5"], ["--days", "30"], ["--credits", "100"]]) {
+      const 出 = path.join(目录, `tr-${参[0].slice(2)}.json`);
+      const r = 签(["--customer", "客户乙", "--mode", "试验田", "--private", 私, "--public-key", 公文件, ...参, "--out", 出]);
+      expect(r.status).toBe(2);
+      expect(fs.existsSync(出)).toBe(false);
+    }
+  });
+
+  it("--seats 必须正整数：0 / 负数 / 小数 / 非数字都是用法错", () => {
+    for (const v of ["0", "-1", "1.5", "abc"]) {
+      const 出 = path.join(目录, "seat-bad.json");
+      const r = 签([...基础(), "--seats", v, "--out", 出]);
+      expect(r.status).toBe(2);
+      expect(fs.existsSync(出)).toBe(false);
+    }
   });
 
   it("试验田：全开、不限席位和到期", () => {

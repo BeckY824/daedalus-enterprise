@@ -51,18 +51,12 @@ export const 内置公钥 = `-----BEGIN PUBLIC KEY-----
 MCowBQYDK2VwAyEAKz1O+kHEy1KZMij9t9HHa56/4HLoQDN8sjrx07sONc8=
 -----END PUBLIC KEY-----`;
 
-/** 开发公钥（对应私钥 ~/CRM/.license-private-dev.pem）：不再是默认，只供测试显式注入；生产验签不认它签的文件。 */
-export const 开发公钥 = `-----BEGIN PUBLIC KEY-----
-MCowBQYDK2VwAyEAUcMDN4nmmu/QuaUbHXPeFUqInuILVoCCZ4bmxSUfygQ=
------END PUBLIC KEY-----`;
-
 /** 加载时断言内置公钥是 ed25519，否则直接抛错（不会静默验成别的算法） */
 function 断言公钥是ed25519(pem: string): void {
   const 类型 = crypto.createPublicKey(pem).asymmetricKeyType;
   if (类型 !== "ed25519") throw new Error(`内置授权公钥必须是 ed25519，实际是 ${类型 ?? "未知"}`);
 }
 断言公钥是ed25519(内置公钥);
-断言公钥是ed25519(开发公钥);
 
 /**
  * 授权文件位置：ENT_LICENSE_PATH → CRM_DATA_DIR/license.json → DATABASE_URL 所在目录/license.json。

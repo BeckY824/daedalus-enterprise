@@ -311,7 +311,7 @@ export async function 记转写计量(r: { id: string; authorId: string; asrTask
       console.warn(`[录音转写] ${r.id} 转写已完成但点数不足，未记账：${e.message}`);
     } else if (e instanceof 请求号错) {
       // 「已收口」= 同一轮转写重复进来、已经记过，安静跳过；「冲突」= 同号对不上账，不是重复，记一笔漏记（审计 + 统计）留线索
-      if (e.状态 !== "请求号已收口") await 记漏记("asr", "请求号冲突", r.authorId, e, { 录音id: r.id });
+      if (e.状态 !== "请求号已收口") await 记漏记("asr", "请求号冲突", r.authorId, e, { 录音id: r.id, 请求号: 转写请求号(r) });
     } else console.warn(`[录音转写] ${r.id} 记账出错：${e instanceof Error ? e.message.slice(0, 200) : e}`);
   }
 }

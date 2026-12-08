@@ -5,7 +5,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
-import { 余额, 对账, 入账 } from "@/lib/enterprise/credit";
+import { 余额, 对账, 入账, 冻结 } from "@/lib/enterprise/credit";
 import { 转写点数, 清授权缓存, 点数配置键, 漏记统计, 清漏记统计 } from "@/lib/enterprise/credit-meter";
 import { 记转写计量, 转写请求号 } from "@/lib/enterprise/coach-rec-jobs";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
@@ -76,6 +76,20 @@ describe("记转写计量", () => {
       expect(warn.mock.calls.filter((c) => String(c[0]).includes("记账出错"))).toHaveLength(0);
       expect(漏记统计().次数).toBe(0);
       expect(await prisma.auditLog.count({ where: { action: "credit_leak" } })).toBe(0);
+    } finally {
+      warn.mockRestore();
+    }
+  });
+  it("请求号冲突（同号但点数对不上）：不是重复，记一笔漏记（统计 +1、审计带请求号）", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      await 冻结({ 入口: "asr", 用户: "u1", 点数: 99, 请求号: 转写请求号(录), 授权: 只记账.状态 === "有效" ? 只记账.授权 : undefined });
+      await 记转写计量(录, 5 * 分, 只记账);
+      expect(漏记统计().次数).toBe(1);
+      expect(漏记统计().最近).toMatchObject({ 入口: "asr", 类型: "请求号冲突" });
+      const 审计 = await prisma.auditLog.findMany({ where: { action: "credit_leak" } });
+      expect(审计).toHaveLength(1);
+      expect(JSON.parse(String(审计[0].detail))).toMatchObject({ 请求号: 转写请求号(录), 录音id: "rec1" });
     } finally {
       warn.mockRestore();
     }

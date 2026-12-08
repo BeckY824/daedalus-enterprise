@@ -4,9 +4,9 @@
  *   node scripts/license-issue.mjs --customer <客户代号> --mode <按授权|试验田> --out <输出路径>
  *       [--add key1,key2]        按授权：在「二阶段前已有」全部之上追加的新增项
  *       [--features k1,k2,...]   按授权：整份清单手写（少了「二阶段前已有」的 key 会报警，需 --allow-drop）
- *       [--seats <数>]           席位，不写 = 不限
- *       [--days <天数>]          到期 = 签发时刻 + 天数（相对天数，不写日历日期），不写 = 不到期
- *       [--credits <数>]         每月点数额度，不写 = 不限
+ *       [--seats <正整数>]       席位，不写 = 不限（试验田不能带）
+ *       [--days <天数>]          到期 = 签发时刻 + 天数（相对天数，不写日历日期），不写 = 不到期；到期只用于显示，不会自动失效（试验田不能带）
+ *       [--credits <数>]         每月点数额度，不写 = 不限（试验田不能带）
  *       [--record-only]          点数只记账不拦截（试验田默认就是）
  *       [--private <私钥路径>]   默认 ~/CRM/.license-private-prod.pem
  *       [--allow-drop]           确认要关掉清单里漏列的旧功能
@@ -43,6 +43,11 @@ export function 解析参数(argv) {
 export class 用法错 extends Error {}
 
 const 逗号 = (s) => String(s).split(",").map((x) => x.trim()).filter(Boolean);
+const 正整数 = (名, v) => {
+  const n = Number(v);
+  if (!Number.isSafeInteger(n) || n <= 0) throw new 用法错(`--${名} 要是正整数`);
+  return n;
+};
 const 非负整数 = (名, v) => {
   const n = Number(v);
   if (!Number.isSafeInteger(n) || n < 0) throw new 用法错(`--${名} 要是非负整数`);
@@ -69,6 +74,7 @@ export async function 签发文件(选项) {
   let 漏列 = [];
   if (试验田) {
     if (选项.清单 || 选项.新增?.length) throw new 用法错("试验田是全开，不能再指定 --features / --add");
+    if (选项.席位 !== undefined || 选项.天数 !== undefined || 选项.点数月额 !== undefined) throw new 用法错("试验田是不限席位、不到期、只记账，不能带 --seats / --days / --credits");
     启用 = ["*"];
   } else {
     const 合法 = new Set(全部key);
@@ -123,7 +129,7 @@ async function main() {
       模式: o.mode,
       新增: o.add ? 逗号(o.add) : undefined,
       清单: o.features ? 逗号(o.features) : undefined,
-      席位: o.seats !== undefined ? 非负整数("seats", o.seats) : undefined,
+      席位: o.seats !== undefined ? 正整数("seats", o.seats) : undefined,
       天数: o.days !== undefined ? 非负整数("days", o.days) : undefined,
       点数月额: o.credits !== undefined ? 非负整数("credits", o.credits) : undefined,
       只记账: !!o["record-only"],
@@ -141,6 +147,7 @@ async function main() {
     fs.writeFileSync(出, r.文本, { flag: "wx" });
     const a = r.状态.授权;
     console.log(`已签发并自检通过：${出}`);
+    if (o["public-key"]) console.log("【注意】自检未用正式公钥，此文件不可发给客户");
     console.log(`模式：${a.试验田 === true ? "试验田" : "按授权"}｜启用功能：${a.启用功能.includes("*") ? "全开(*)" : `${a.启用功能.length} 项`}｜席位：${a.席位 ?? "不限"}｜到期：${a.到期 ?? "不到期"}`);
   } catch (e) {
     console.error(e instanceof Error ? e.message : String(e));
