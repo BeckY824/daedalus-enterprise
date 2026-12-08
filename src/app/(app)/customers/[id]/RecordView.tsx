@@ -249,6 +249,7 @@ export default function RecordView({
   抬头节点 = null,
   三态条 = null,
   历史变更 = null,
+  查重留痕 = null,
   当前项目菜单 = null,
   发起点评钮 = null,
   项目动作口 = null,
@@ -1566,6 +1567,8 @@ export default function RecordView({
         )}
         {/* 「历史变更」小方框（11-24）：这一行末尾，放不下随这一行折到下一行；点开是弹窗（HistoryChanges.tsx） */}
         {历史变更}
+        {/* 「查重留痕」只读卡（二阶段 4.4）：开关开着且有权看才有；服务端渲染好传进来 */}
+        {查重留痕}
       </div>
       {就地话 && <div role={就地话.错 ? "alert" : "status"} className={就地话.错 ? "cd-task-err rec-said" : "rec-plan-said rec-said"}>{就地话.话}</div>}
 

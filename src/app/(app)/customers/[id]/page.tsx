@@ -21,6 +21,8 @@ import { 读项目区, 客户页项目列表 } from "./project-zone";
 import { 历史变更摘要, 客户页可看项目 } from "./history-data";
 import { 是市场创建全看客户 } from "@/lib/enterprise/market-view-db";
 import HistoryChanges from "./HistoryChanges";
+import DupeTrailCard from "./DupeTrailCard";
+import { 查重留痕卡开着, 能看留痕卡, 读留痕卡 } from "@/lib/enterprise/dupe-trail";
 import MergedIntoLine from "../../projects/[id]/MergedIntoLine";
 import { 客户页项目地址 } from "@/lib/project/customer-detail-href";
 import MergeHost from "./MergeHost";
@@ -313,6 +315,8 @@ export default async function CustomerDetailPage({
     customer.plans = earliestScheduled(滤同事项目计划(候选, 可见项目, me.id, 我是客户负责人).留下, (p) => scheduleOrder(p.plannedAt, p.plannedOn), 1);
   }
   const 我是系统管理员 = 企 && 是系统管理员(me, 组织);
+  // 「查重留痕」只读卡（二阶段 4.4）：开关默认关，关着 / 没权限 0 查询；开着且有权才读台账两句（总数 + 近 20 条）
+  const 留痕卡 = 企 && 查重留痕卡开着() && 能看留痕卡(me, 组织, customer) ? await 读留痕卡(customer.id) : null;
   // 我看不到的同事项目（只在客户负责人看全时有用）：这些项目上的计划标签写项目名 + 当前节点名（E-1011）
   // E-1011：标签写实际项目名 + 当前节点名（项目 id → 标签），只露名称不给链接、不露负责人
   const 看不到的ids = 我是客户负责人 && 可见项目 ? [...new Set((全待办计划 ?? []).flatMap((p) => (p.projectId && !可见项目.has(p.projectId) ? [p.projectId] : [])))] : [];
@@ -388,6 +392,7 @@ export default async function CustomerDetailPage({
       疑似重复数={疑似重复.数}
       疑似重复只公海={疑似重复.只公海}
       历史变更={历史摘要 ? <HistoryChanges customerId={customer.id} 摘要={历史摘要} 当前项目={项目区?.当前?.p.id ?? null} 客户名={[公海名打码(customer.name.trim() || customer.shortName || "", 在公海), 客户编号文字(customer.customerNo)].filter(Boolean).join(" · ")} /> : null}
+      查重留痕={留痕卡 ? <DupeTrailCard 数据={留痕卡} /> : null}
       sourceLead={sourceLead}
       users={users}
       channels={channels}
