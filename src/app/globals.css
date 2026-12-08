@@ -5495,7 +5495,7 @@ p.empty-demo-err, .home-rename-err { max-width: none; white-space: normal; overf
 /* ===== 公海补齐（11-15 fill-c，原型 pool.claim / pool.bin / pool.undo / pool.attr / pool.assign） ===== */
 /* 操作格：按钮在上，灰着的原因在下；原因折行写完（回收站「标了无效，要系统管理员先恢复」不被表格右边裁掉） */
 .pool-op { display: flex; flex-direction: column; align-items: flex-start; min-width: 0; max-width: 100%; }
-.pool-op-why { display: block; max-width: 100%; font-size: var(--fs-min); line-height: 18px; white-space: normal; overflow-wrap: anywhere; }
+.pool-op-why { display: block; max-width: 100%; font-size: var(--fs-min); line-height: 18px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* 名字下的后果 / 没领到原因：高度由 motion 从 0 长出来，收回也收（行高不跳一下） */
 .pool-why-box { overflow: hidden; white-space: normal; }
 .pool-done { margin-inline-end: 0; }
