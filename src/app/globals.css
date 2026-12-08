@@ -7309,3 +7309,33 @@ button.proj-miss-chip { cursor: pointer; }
 .prop-claim-card .ant-alert-section { min-width: 0; }
 .prop-claim-card .ant-alert-title, .prop-claim-card .prop-claim-line { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .prop-claim-card .ant-alert-title > span { display: block; overflow: hidden; text-overflow: ellipsis; }
+
+/* ---------- 手机底部导航（二阶段 10.3 小单 A，开关 mobile-bottom-nav；AppShell 小屏那支，lib/enterprise/mobile-tabs.ts） ----------
+   四格等分、固定在屏底，上沿一根线；iOS 安全区留在底下。z-index 20：在正文和顶栏（10）之上、AI 浮标（25）、AI 面板（40）和所有浮层之下。
+   正文底下给它让出一截（滚到底，最后一行不被挡）；AI 浮标和首页底部输入条都抬到它上面。 */
+.m-bottom-nav { display: none; }
+@media (max-width: 767px) {
+  .has-bottom-nav { --bnav-h: calc(56px + env(safe-area-inset-bottom)); }
+  .m-bottom-nav {
+    display: flex; position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; box-sizing: border-box;
+    height: var(--bnav-h); padding-bottom: env(safe-area-inset-bottom);
+    background: var(--rail-bg); border-top: 1px solid var(--mod-line);
+  }
+  .m-bottom-tab {
+    flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+    color: var(--text-muted); font-size: 11px; line-height: 1.2; text-decoration: none; -webkit-tap-highlight-color: transparent;
+  }
+  .m-bottom-tab .anticon { font-size: 20px; }
+  .m-bottom-tab span:not(.anticon) { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .m-bottom-tab.on { color: var(--brand); font-weight: 600; }
+  .m-bottom-tab:focus-visible { outline: 2px solid var(--brand); outline-offset: -4px; }
+  .has-bottom-nav .app-content:not(:has(.cli-composer-sticky)) { padding-bottom: calc(var(--bnav-h) + 22px) !important; }
+  .has-bottom-nav.has-ai-fab .app-content:not(:has(.cli-composer-sticky)) { padding-bottom: calc(var(--bnav-h) + 72px) !important; }
+  .has-bottom-nav .cli-composer-sticky { bottom: var(--bnav-h); }
+  html.fbt-room .has-bottom-nav .app-content:not(:has(.cli-composer-sticky)) { padding-bottom: calc(var(--bnav-h) + var(--fbt-room) + 22px) !important; }
+}
+/* AI 浮标在底栏上面（浮标挂在 Layout 里，兄弟选择器够得着 .has-bottom-nav 的子孙不行，所以用 :has） */
+@media (max-width: 767px) {
+  body:has(.m-bottom-nav) .ai-fab { bottom: calc(56px + 12px + env(safe-area-inset-bottom)); }
+  html.fbt-room body:has(.m-bottom-nav) .ai-fab { bottom: calc(56px + var(--fbt-room) + 6px + env(safe-area-inset-bottom)); }
+}
