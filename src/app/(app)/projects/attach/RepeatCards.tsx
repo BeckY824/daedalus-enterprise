@@ -35,7 +35,7 @@ export default function RepeatCards({ 栏 }: { 栏: 重复咨询栏 }) {
   };
 
   const 待办列: ColumnsType<重复咨询待办行> = [
-    { title: "客户", dataIndex: "客户名", width: 120, ellipsis: { showTitle: false }, render: (v: string) => <span title={v}>{v}</span> },
+    { title: "客户", dataIndex: "客户名", width: 120, ...省略 },
     { title: "项目", dataIndex: "项目名", width: 120, ...省略 },
     { title: "录入的人", dataIndex: "触发人", width: 80, ...省略 },
     { title: "收到时间", dataIndex: "收到时间", width: 136, render: 时刻 },
@@ -53,7 +53,7 @@ export default function RepeatCards({ 栏 }: { 栏: 重复咨询栏 }) {
             />
             <Button size="small" disabled={!邀请选[r.id] || (!!忙 && 忙 !== r.id)} loading={忙 === r.id} onClick={() => void 跑(r.id, () => 选待办(r.id, 邀请选[r.id]))}>邀请协同</Button>
           </Space>
-          {行错?.id === r.id && <div className="ls-row-err" role="alert" title={行错.话}>{行错.话}</div>}
+          {行错?.id === r.id && <div className="ls-row-err" role="alert">{行错.话}</div>}
         </div>
       ),
     },
@@ -74,7 +74,7 @@ export default function RepeatCards({ 栏 }: { 栏: 重复咨询栏 }) {
               <Button size="small" disabled={!!忙 && 忙 !== r.id}>拒绝</Button>
             </InlineConfirm>
           </Space>
-          {行错?.id === r.id && <div className="ls-row-err" role="alert" title={行错.话}>{行错.话}</div>}
+          {行错?.id === r.id && <div className="ls-row-err" role="alert">{行错.话}</div>}
         </div>
       ),
     },
