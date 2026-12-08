@@ -18,8 +18,13 @@
 #   功能分支还会提示：这次在 src/ 里删掉或改掉的中文文案，e2e 里还在用（hooks/e2e-copy-check.mjs，约 0.5 秒；
 #     本机不跑 E2E，以前要到 CI 才红）。只提示、不拦。
 #
+#   同副本已有 vitest / 另一个 pre-push 在跑会被拦（busy-check.sh）；确认是误判时 BUSY_CHECK_SKIP=1 git push … 放行（只在单条命令前临时加，不要 export，否则后面每次推送都绕过检查）。
+#
 # 启用：git config core.hooksPath hooks
 set -e
+
+# 12-07：同副本已有 vitest / 另一个 pre-push 在跑就先拦下，放在最前面（不影响下面的分档逻辑）
+sh "$(dirname "$0")/busy-check.sh" "$(pwd -P)" || exit 1
 
 # 11-17：git 跑钩子时会带 GIT_DIR 等变量，外面也可能漏进来；子进程里的 git（含测试里调的 git）只认它们、
 # 不看当前目录，读到了别的副本。先全清掉，再要求仓库根就是当前目录。
@@ -38,11 +43,12 @@ FULL=${PREPUSH_FULL:-}
 # 别继承环境变量里的同名值
 BASE=
 ZERO="0000000000000000000000000000000000000000"
+INFILE=$(mktemp)
 CHANGED=$(mktemp)
 TESTS=$(mktemp)
 LOG=$(mktemp)
 RANGES=$(mktemp)
-trap 'rm -f "$CHANGED" "$TESTS" "$LOG" "$RANGES"' EXIT
+trap 'rm -f "$INFILE" "$CHANGED" "$TESTS" "$LOG" "$RANGES"' EXIT
 
 # 每步只打一行结论；失败才把最后 40 行吐出来（10-24：推送输出要短）
 step() {
@@ -58,7 +64,81 @@ step() {
   fi
 }
 
-# git 从标准输入给：<本地 ref> <本地 sha> <远端 ref> <远端 sha>，一次推几个就几行
+# git 从标准输入给：<本地 ref> <本地 sha> <远端 ref> <远端 sha>，一次推几个就几行。先整份读进文件，下面分流和原循环都读它
+cat > "$INFILE"
+
+# 12-08：快检 = 类型检查 + 静态守门整档（refs/mini 快路和认 mini 回执共用）
+fast_checks() {
+  step 类型检查 npx tsc --noEmit
+  for t in $STATIC_GUARDS; do
+    [ -f "$t" ] || { echo "  ✗ 静态守门清单里的 $t 不存在（改名或删了？改 hooks/static-guards.txt）"; exit 1; }
+  done
+  step "静态守门（$(printf '%s\n' $STATIC_GUARDS | wc -l | tr -d ' ') 个）" sh -c 'printf "%s\n" "$1" | grep . | tr "\n" "\0" | xargs -0 npx vitest run --maxWorkers=1 --reporter=dot' _ "$STATIC_GUARDS"
+}
+
+# 12-08：测试专用引用 refs/mini/<sha8>（推去给 mini 机拉着跑全套，不是分支、不触发 CI）：
+# 每一行的远端 ref 都是 refs/mini/ 开头（含删除）才算；本机零检查直接放行（tsc + 静态守门由 mini-run.sh 在 mini 上先跑，并行推几个也不压本机）。混有别的引用就走下面原逻辑
+if [ -s "$INFILE" ] && ! awk '$3 !~ /^refs\/mini\// { bad=1 } END { exit bad ? 0 : 1 }' "$INFILE"; then
+  echo "▶ 预推送：测试引用 refs/mini/*，本机不检查（tsc + 静态守门在 mini 上跑）"
+  exit 0
+fi
+
+# 12-08：认 mini 回执。mini-run.sh 全套（tsc + 静态 + 全部分片）全绿后写 $MINI_RECEIPT_DIR/<完整SHA>：
+# 含一行 SHA=<完整SHA>、一行 片数=N、「tsc rc=0」「静态 rc=0」、N 行「片i rc=0」，且tsc、静态、各片 rc 全是 0。每个被推的本地 SHA 都有这样的回执才认，认了只跑快检；
+# 没有回执、不全绿、SHA 不符、片数对不上，都照旧本机全套。删除引用不参与判断
+RECEIPT_DIR=${MINI_RECEIPT_DIR:-$HOME/CRM/wt/mini-receipts}
+receipt_ok() {
+  f="$RECEIPT_DIR/$1"
+  [ -f "$f" ] || return 1
+  grep -qx "SHA=$1" "$f" || return 1
+  n=$(sed -n 's/^片数=//p' "$f" | head -1)
+  case "$n" in ''|*[!0-9]*|0) return 1 ;; esac
+  [ "$(grep -cE '^片[0-9]+ rc=' "$f")" = "$n" ] || return 1
+  grep -qE '^tsc rc=0$' "$f" && grep -qE '^静态 rc=0$' "$f" || return 1
+  ! grep -E '^(片[0-9]+|tsc|静态|eslint|界面) rc=' "$f" | grep -vqE 'rc=0$' || return 1
+  return 0
+}
+RECEIPT_SHAS=$(awk -v z="$ZERO" '$2 != z { print $2 }' "$INFILE" | sort -u)
+# 推 main / 标签 / int/* 要求回执里有「eslint rc=0」（mini 全套含整仓 eslint）才认，没有就走原逻辑；PREPUSH_FULL=1 不认回执
+NEED_ESLINT=
+awk -v z="$ZERO" '$2 != z && $3 ~ /^refs\/(heads\/main$|tags\/|heads\/int\/)/ { hit=1 } END { exit hit ? 0 : 1 }' "$INFILE" && NEED_ESLINT=1
+has_eslint() { grep -qx 'eslint rc=0' "$RECEIPT_DIR/$1"; }
+if [ -z "$FULL" ] && [ -n "$RECEIPT_SHAS" ]; then
+  ALL_OK=1; ALL_LINT=1
+  for sha in $RECEIPT_SHAS; do
+    receipt_ok "$sha" || { ALL_OK=; break; }
+    has_eslint "$sha" || ALL_LINT=
+  done
+  [ -n "$NEED_ESLINT" ] && [ -z "$ALL_LINT" ] && ALL_OK=
+  if [ -n "$ALL_OK" ]; then
+    echo "▶ 预推送：认 mini 回执 $(printf '%s\n' "$RECEIPT_SHAS" | cut -c1-8 | tr '\n' ' ')，本机只跑快检"
+    fast_checks
+    # 回执有 eslint rc=0（整仓）就不再补；没有（旧回执，只可能是功能分支）才对改动文件补跑。读不出基线就往下走原逻辑
+    if [ -n "$ALL_LINT" ]; then echo "✅ 预推送快检通过（认 mini 回执，含 eslint）"; exit 0; fi
+    RC_REMOTE=origin
+    git show-ref -q --verify "refs/remotes/$1/main" 2>/dev/null && RC_REMOTE=$1
+    git fetch -q "$RC_REMOTE" main 2>/dev/null || true
+    RC_CHANGED=$(mktemp); RC_OK=1
+    for sha in $RECEIPT_SHAS; do
+      rb=$(git merge-base "refs/remotes/$RC_REMOTE/main" "$sha" 2>/dev/null) || { RC_OK=; break; }
+      git -c core.quotePath=false diff --name-only --diff-filter=d "$rb" "$sha" >> "$RC_CHANGED"
+    done
+    if [ -n "$RC_OK" ]; then
+      sort -u -o "$RC_CHANGED" "$RC_CHANGED"
+      LINT_FILES=$(grep -E '\.(ts|tsx|js|jsx|mjs|cjs)$' "$RC_CHANGED" || true)
+      if [ -n "$LINT_FILES" ]; then
+        step "代码检查（$(printf '%s\n' "$LINT_FILES" | wc -l | tr -d ' ') 个改过的文件）" \
+          sh -c 'printf "%s\n" "$1" | tr "\n" "\0" | xargs -0 npx eslint --no-warn-ignored --' _ "$LINT_FILES"
+      fi
+      rm -f "$RC_CHANGED"
+      echo "✅ 预推送快检通过（认 mini 回执）"
+      exit 0
+    fi
+    rm -f "$RC_CHANGED"
+    echo "  ! 读不出基线，不认回执，走原逻辑"
+  fi
+fi
+
 ANY_REF=
 ONLY_DELETE=
 while read -r local_ref local_sha remote_ref remote_sha; do
@@ -81,7 +161,7 @@ while read -r local_ref local_sha remote_ref remote_sha; do
     [ -n "$BASE" ] && git -c core.quotePath=false diff --name-only --diff-filter=d "$BASE" "$local_sha" >> "$CHANGED"
     [ -n "$BASE" ] && printf '%s %s\n' "$BASE" "$local_sha" >> "$RANGES"
   fi
-done
+done < "$INFILE"
 if [ -z "$ANY_REF" ]; then
   # 这次只删分支：没有代码要查
   [ -n "$ONLY_DELETE" ] && exit 0

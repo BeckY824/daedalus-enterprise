@@ -28,7 +28,8 @@ import { 销售初判, 市场复核 } from "@/lib/project/lead-verify";
 import { 改节点 } from "@/lib/project/db";
 import { 待补数们, 作废补位 } from "@/lib/enterprise/invalid-makeup";
 import { 验证待办通知 } from "@/lib/enterprise/notice-sources";
-import { 估算轮到 } from "@/lib/enterprise/assign-eta";
+import { 估算轮到, 轮到话 } from "@/lib/enterprise/assign-eta";
+import { 待补来源话 } from "@/lib/enterprise/lead-giveup-core";
 import { 读组织 } from "@/lib/enterprise/org";
 import { 超时转令牌, 定时分配令牌 } from "@/lib/enterprise/scheduled-assign-token";
 import { 系统操作人 } from "@/lib/enterprise/scheduled-assign";
@@ -135,6 +136,22 @@ describe("纯函数：挑接手人 / 前面几条 / 挑的理由 / 挂补位", (
   it("挑的理由说清是判无效补名额", () => {
     const 们 = 挂补位(人们(), [{ userId: "a", at: 时(10), line: null }], null);
     expect(挑的理由(们, new Set(), true, "a", true)).toContain("判无效补发");
+  });
+  it("挑的理由按被用掉那条待补的来源说话：人工补不说判无效；最早那条是判无效就照旧", () => {
+    const 人工 = 挂补位(人们(), [{ userId: "a", at: 时(10), line: null, kind: "manual" }], null);
+    const 话 = 挑的理由(人工, new Set(), true, "a", true);
+    expect(话).toContain("补发：他有 1 条待补，优先补给他");
+    expect(话).toContain("补发不算本月已分");
+    expect(话).not.toContain("判无效");
+    const 混 = 挂补位(人们(), [{ userId: "a", at: 时(10), line: null }, { userId: "a", at: 时(11), line: null, kind: "manual" }], null);
+    expect(挑的理由(混, new Set(), true, "a", true)).toContain("判无效补发");
+  });
+  it("待补来源话：判无效 / 放弃 / 人工补各一档，人工补并存时合成一句", () => {
+    expect(待补来源话(1)).toBe("判无效待补 1 条");
+    expect(待补来源话(1, 1)).toBe("放弃记的待补 1 条");
+    expect(待补来源话(1, 0, 1)).toBe("补发 1 条");
+    expect(待补来源话(2, 0, 1)).toBe("待补 2 条（判无效 1、补发 1）");
+    expect(待补来源话(3, 1, 1)).toBe("待补 3 条（判无效 1、放弃 1、补发 1）");
   });
 });
 
@@ -366,6 +383,19 @@ describe("看得到", () => {
     expect(行?.find((x) => x.userId === 乙.id)).toMatchObject({ 待补: 0 });
     const 估 = await 估算轮到(await 读组织());
     expect(估.get(甲.id)).toEqual({ 数: 0, 待补: 1 });
+  });
+  it("人工补（kind=manual）单独说「补发 N 条」、不说判无效；和判无效并存合成一句", async () => {
+    const L = await 分来又判死(甲);
+    expect(await 作废补位(prisma, L)).toBe(1);
+    await prisma.entLeadMakeup.create({ data: { userId: 甲.id, projectId: "人工补-1", kind: "manual" } });
+    const 单 = (await 估算轮到(await 读组织())).get(甲.id)!;
+    expect(单).toMatchObject({ 待补: 1, 人工待补: 1 });
+    expect(轮到话(单)).toContain("补发 1 条");
+    expect(轮到话(单)).not.toContain("判无效");
+    await 分来又判死(甲);
+    const 混 = (await 估算轮到(await 读组织())).get(甲.id)!;
+    expect(混).toMatchObject({ 待补: 2, 人工待补: 1 });
+    expect(轮到话(混)).toContain("待补 2 条（判无效 1、补发 1）");
   });
 });
 

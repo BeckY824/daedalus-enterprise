@@ -81,9 +81,15 @@ export const 在放弃窗口 = (接手: Date, 现在: Date): boolean => 接手.g
  * 「待补 N 条」按来源说（快轮到提醒、首页那一行）：总 = 待补几条，放弃 = 其中主动放弃（豁免）记的几条，余下是判无效记的。
  * 没有待补回空串
  */
-export function 待补来源话(总: number, 放弃 = 0): string {
+export function 待补来源话(总: number, 放弃 = 0, 人工 = 0): string {
   const 放 = Math.min(Math.max(放弃, 0), 总);
-  const 判 = 总 - 放;
+  const 人 = Math.min(Math.max(人工, 0), 总 - 放);
+  const 判 = 总 - 放 - 人;
+  // 人工补（E-968）：只有人工补 = 「补发 N 条」；几档并存合成一句
+  if (人 > 0) {
+    if (判 === 0 && 放 === 0) return `补发 ${人} 条`;
+    return `待补 ${总} 条（${[判 > 0 ? `判无效 ${判}` : "", 放 > 0 ? `放弃 ${放}` : "", `补发 ${人}`].filter(Boolean).join("、")}）`;
+  }
   return [判 > 0 ? `判无效待补 ${判} 条` : "", 放 > 0 ? `放弃记的待补 ${放} 条` : ""].filter(Boolean).join("、");
 }
 
