@@ -1,4 +1,4 @@
-// 由 phone-region-data.ts 拆出（只挪不改）。注意：scripts/make-phone-region.py 仍按旧单文件写法生成，重新生成数据时要改它
+// 生成的文件，别手改：python3 -I scripts/make-phone-region.py <phone.dat>（与 ../phone-region-data.ts 同源，数据版本见该文件）
 
 /** 城市序号 → 「省|市」 */
 export const 城市表: readonly string[] = [
