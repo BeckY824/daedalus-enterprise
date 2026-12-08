@@ -4810,7 +4810,7 @@ html.fbt-room .main { --detail-tail: max(64px, var(--fbt-room)); }
 .cd-cpj-s { flex: 0 1 22%; color: var(--text-muted); }
 .cd-cpj-o { flex: 0 1 18%; }
 .cd-cpj-t { flex: none; color: var(--text-muted); }
-.cd-cpj-st { flex: none; color: var(--text-faint); }
+.cd-cpj-st { flex: none; color: var(--text-muted); }
 .cd-cpj-st[data-on] { color: var(--ink); }
 .cd-cpj-more { margin-top: 2px; color: var(--text-muted); font-size: var(--fs-min); }
 /* 创建人只读（E-602）：项目区只列项目名、负责人、阶段 / 节点，一行省略 + 悬停 */
