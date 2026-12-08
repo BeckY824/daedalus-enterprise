@@ -9,7 +9,7 @@
  *
  * 同步提醒：页面算法和这里目前是两份拷贝。改了页面口径（channel-stats / channel-dash / project-stats 加总一段 /
  * report-run 企业版按项目 / overview/data.ts / review-extras），要同步改这里，守卫（tests/review-metrics.test.ts）会报差。
- * 阶段 2 再让页面直接 import 这一层。
+ * 4.3 C 起页面直接 import 这一层（页面函数是这里函数的同名别名，守卫 tests/review-metrics-parity.test.ts 对照改前拷贝）。
  */
 import { businessTimeZone } from "@/lib/business-clock";
 import type { 币种合计, 转化, 渠道统计, 统计用投入, 统计用渠道, 统计用项目 } from "@/lib/enterprise/channel-stats";
@@ -228,7 +228,7 @@ export function 周期起点(周期: 周期, 今: Date): Date | null {
 const 周期们 = ["本月", "本季", "全部"] as const;
 const 自定义 = "自定义";
 
-function 看板各档(今: Date, 区间?: 看板区间 | null): [档, number, number][] {
+export function 看板各档(今: Date, 区间?: 看板区间 | null): [档, number, number][] {
   const 预设 = 周期们.map((期): [档, number, number] => [期, 周期起点(期, 今)?.getTime() ?? -Infinity, Infinity]);
   return 区间 ? [...预设, [自定义, 区间.from.getTime(), 区间.to.getTime()]] : 预设;
 }
@@ -367,7 +367,7 @@ function 合币(份: 币种合计[][]): 币种合计[] {
   return 按币种合计(份.flat().map((x) => ({ amount: x.合计, currency: x.币种 })));
 }
 
-function 环形(渠道们: readonly 看板渠道[], 底: Record<string, 渠道期数>, 筛了负责人: boolean): 看板["环"] {
+export function 环形(渠道们: readonly 看板渠道[], 底: Record<string, 渠道期数>, 筛了负责人: boolean): 看板["环"] {
   if (筛了负责人) return null;
   const 按 = new Set(渠道们.map((c) => c.attr || "未填属性")).size >= 2 ? "属性" : "负责人";
   const m = new Map<string, number>();
@@ -381,7 +381,7 @@ function 环形(渠道们: readonly 看板渠道[], 底: Record<string, 渠道�
   return { 按, 段: [...段.slice(0, 环最多 - 1), { 名: "其他", 数: 其他 }] };
 }
 
-function 低效预警(
+export function 低效预警(
   渠道们: readonly 看板渠道[],
   底: Record<string, 渠道期数>,
   全员: { 有效率: number | null; 转商机: number | null },
