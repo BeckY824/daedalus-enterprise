@@ -81,9 +81,9 @@ describe("能力开关读取接 Setting 表", () => {
     for (const k of Object.values(能力表)) expect(读能力开关(k)).toBeUndefined();
     // 现状模式：现有照开、新增关；试验田：全开
     const r = 注入授权读取(() => ({ 状态: "缺失", 原因: "无" }));
-    const 新增五个 = ["scene-pack", "prebrief", "review-card", "personal-export", "onboarding-guide"];
-    // 现有照开；新增五个没设开关 = 关（五个都在白名单：现状下按新功能开着，显式 true 才开）
-    for (const k of Object.values(能力表)) expect(新增五个.includes(k) ? 新功能开着(k) : 能力(k), k).toBe(!新增五个.includes(k));
+    const 新增六个 = ["scene-pack", "prebrief", "review-card", "personal-export", "onboarding-guide", "dedup-trace-card"];
+    // 现有照开；新增六个没设开关 = 关（都在白名单：现状下按新功能开着，显式 true 才开）
+    for (const k of Object.values(能力表)) expect(新增六个.includes(k) ? 新功能开着(k) : 能力(k), k).toBe(!新增六个.includes(k));
     r();
   });
 });
