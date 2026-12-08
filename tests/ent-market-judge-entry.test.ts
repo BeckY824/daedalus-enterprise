@@ -29,7 +29,7 @@ import { 自动分配不参与key } from "@/lib/enterprise/lead-assign";
 import { 建档只建客户, 建档向导, type 建档向导输入 } from "@/app/(app)/projects/actions";
 import { 给客户建项目 } from "@/app/(app)/customers/[id]/project-actions";
 import { 写市场判定开关 } from "@/lib/enterprise/market-judge";
-import { 市场判定步 } from "@/lib/enterprise/market-judge-core";
+import { 市场判定步, 市场终止成功提示 } from "@/lib/enterprise/market-judge-core";
 import { saveCustomer } from "@/app/(app)/customers/actions";
 import { 读线索验证 } from "@/lib/project/lead-verify";
 import { 读验证痕们 } from "@/lib/project/list";
@@ -146,6 +146,9 @@ describe.each(入口们)("市场判定 · $名", ({ 建 }) => {
     expect(await 客户数()).toBe(0);
     const r = await 建(3, { 结论: "不合格", 去向: "终止", 原因: "客户明确不需要" });
     expect(r.ok, r.error).toBe(true);
+    // 弹层底部提示：终止就说终止，不再沿用「已记在你名下，在潜客培育自己跟进」
+    expect((r as { 提示?: string }).提示).toBe(市场终止成功提示);
+    expect((r as { 提示?: string }).提示).not.toContain("已记在你名下");
     expect(await 判们()).toMatchObject([{ verdict: "不合格", reason: "终止", userId: 市场 }]);
     // P-看-06：市场成员是暂不分配项目的负责人兼创建人，能走终止进程
     const p = await prisma.project.findFirstOrThrow({ where: { customerId: r.customerId } });
@@ -204,6 +207,7 @@ describe("市场判定 · 给客户建项目（客户页新增项目、首页卡
     const id = await 老客户();
     const r = await 建(id, 3, { 结论: "不合格", 去向: "终止", 原因: "客户明确不需要" });
     expect(r.ok, (r as { error?: string }).error).toBe(true);
+    expect((r as { 提示?: string }).提示).toBe(市场终止成功提示);
     expect(await 判们()).toMatchObject([{ verdict: "不合格", reason: "终止" }]);
     expect((await prisma.project.findUniqueOrThrow({ where: { id: (r as { projectId: string }).projectId } })).result).toBe("线索流失");
   });
