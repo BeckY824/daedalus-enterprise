@@ -68,6 +68,15 @@ for (const w of 宽们) it(`${w}：长数字下表格${w >= 1349 ? "不横滚（
   const { page, errors } = await 打开(w);
   try {
     const 框 = await page.locator(".chan-list .ant-table-content").evaluate((e) => ({ 内容: e.scrollWidth, 容器: e.clientWidth }));
+    // 所有表头一行（11-01「所有列都要一行显示」）：每个表头里的字只占一条行盒，且各表头一样高（th 高度 ≤ 1.3 倍最矮那个）
+    const 头量 = await page.locator(".chan-list .ant-table-thead th").evaluateAll((ths) => ths.map((th) => {
+      const r = document.createRange(); r.selectNodeContents(th);
+      const 行 = new Set([...r.getClientRects()].filter((x) => x.width > 0).map((x) => Math.round(x.top / 4)));
+      return { 字: th.textContent!.trim(), 行: 行.size, 高: th.getBoundingClientRect().height };
+    }));
+    console.log(`[长数字] ${w}px 表头最大高 ${Math.max(...头量.map((x) => x.高)).toFixed(1)} / 最矮 ${Math.min(...头量.map((x) => x.高)).toFixed(1)}`);
+    for (const x of 头量) expect(x.行, x.字).toBeLessThanOrEqual(1);
+    expect(Math.max(...头量.map((x) => x.高))).toBeLessThanOrEqual(Math.min(...头量.map((x) => x.高)) * 1.3);
     console.log(`[长数字] ${w}px 表内容宽 ${框.内容} / 容器宽 ${框.容器}`);
     if (w >= 1349) expect(框.内容).toBeLessThanOrEqual(框.容器);
     // 表头：每个表头的字（含「?」、排序箭头之前）都在自己的格子里，且没被截（scrollWidth ≤ clientWidth）；字号不低于 12
@@ -104,10 +113,28 @@ for (const w of 宽们) it(`${w}：长数字下表格${w >= 1349 ? "不横滚（
       if (parseFloat(getComputedStyle(e).fontSize) < 12) 问.push("字号<12");
       return 问.length ? [`${(e as HTMLElement).innerText}：${问.join("、")}`] : [];
     }));
-    expect(小.length).toBeLessThan(1000);
+    const 字们 = await page.locator(".chan-list .chan-lost-note").evaluateAll((els) => els.map((e) => (e as HTMLElement).innerText));
+    expect(字们.length).toBeGreaterThan(0);
+    for (const t of 字们) expect(t).toMatch(/^不含已流失 [\d,]+ 条$/);
     expect(小).toEqual([]);
     expect(await page.locator(".chan-list .chan-lost-note").count()).toBeGreaterThan(0);
     expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});
+
+it("1440：不横滚、每个带排序的表头排序箭头在字右边不重叠、自己的格子里", async () => {
+  const { page } = await 打开(1440);
+  try {
+    const 框 = await page.locator(".chan-list .ant-table-content").evaluate((e) => ({ 内容: e.scrollWidth, 容器: e.clientWidth }));
+    expect(框.内容).toBeLessThanOrEqual(框.容器);
+    const 箭头 = await page.locator(".chan-list .ant-table-thead th.ant-table-column-has-sorters").evaluateAll((ths) => ths.map((th) => {
+      const s = th.querySelector(".ant-table-column-sorter")!.getBoundingClientRect(), c = th.getBoundingClientRect();
+      const t = th.querySelector(".ant-table-column-title")!, r = document.createRange(); r.selectNodeContents(t);
+      const b = r.getBoundingClientRect();
+      return { 字: th.textContent!.trim(), 不重叠: b.right <= s.left + 0.5, 在格里: s.left >= c.left && s.right <= c.right + 0.5 };
+    }));
+    expect(箭头.length).toBeGreaterThan(3);
+    for (const x of 箭头) { expect(x.不重叠, x.字).toBe(true); expect(x.在格里, x.字).toBe(true); }
   } finally { await page.close(); }
 });
 

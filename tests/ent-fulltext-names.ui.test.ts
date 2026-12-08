@@ -72,7 +72,7 @@ for (const width of [1024, 1280, 1366]) {
         const 表 = document.querySelector<HTMLElement>(".chan-list .ant-table-content, .chan-list .ant-table-body");
         return { 表头, 折行格, 行高, 名们, 属性格, 表横滚: 表 ? 表.scrollWidth > 表.clientWidth : false,
           页横滚: document.documentElement.scrollWidth > document.documentElement.clientWidth,
-          表头折行: [...document.querySelectorAll<HTMLElement>(".chan-list .ant-table-thead th.dl-col-name, .chan-list .ant-table-thead th.dl-col-attr")].filter((th) => getComputedStyle(th).whiteSpace !== "nowrap").map((th) => th.textContent) };
+          表头折行: [...document.querySelectorAll<HTMLElement>(".chan-list .ant-table-thead th")].filter((th) => getComputedStyle(th).whiteSpace !== "nowrap").map((th) => th.textContent) };
       });
       // 两列：「渠道」「渠道属性」挨着
       const i = 量.表头.indexOf("渠道");
