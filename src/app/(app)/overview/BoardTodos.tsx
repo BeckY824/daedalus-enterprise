@@ -30,7 +30,7 @@ import { 动画行上限 } from "@/components/FlipRows";
 import { 少动 } from "@/lib/reduced-motion";
 import { toggleTask, completePlan } from "../customers/[id]/actions";
 import {
-  待办卡们, 待办卡叫法, 状态of, 复盘待办每页,
+  项目名另写, 待办卡们, 待办卡叫法, 状态of, 复盘待办每页,
   看板列们, 看板列叫法, 看板列的卡, 逾天数,
   type 待办卡, type 待办布局, type 复盘待办, type 复盘待办行, type 复盘看板,
 } from "@/lib/project/board-todos";
@@ -211,26 +211,35 @@ export default function BoardTodos({ 数, 看板, 卡, 布局 = "list", 回收, 
       width: "26%",
       ellipsis: { showTitle: false },
       render: (_: unknown, x: 复盘待办行) => {
-        const 全 = x.projectName ? `${x.customerName} · ${x.projectName}` : x.customerName;
+        const 副 = 项目名另写(x);
+        const 全 = 副 ? `${x.customerName} · ${副}` : x.customerName;
         return (
           <Tooltip title={全} placement="topLeft" mouseEnterDelay={0.4}>
             <span>
               {x.customerName}
-              {x.projectName && <span className="btodo-proj"> · {x.projectName}</span>}
+              {副 && <span className="btodo-proj"> · {副}</span>}
             </span>
           </Tooltip>
         );
       },
     },
-    { title: "负责人", key: "负责人", width: 88, ellipsis: true, render: (_: unknown, x: 复盘待办行) => x.ownerName },
+    { title: "负责人", key: "负责人", width: 96, ellipsis: true, render: (_: unknown, x: 复盘待办行) => x.ownerName },
     {
       title: "状态",
       key: "状态",
-      width: 60,
+      width: 64,
       render: (_: unknown, x: 复盘待办行) => {
         const s = 状态of(x.组);
         return <span className={`btodo-s btodo-s-${s === "逾期" ? "late" : s === "今天" ? "today" : "later"}`}>{s}</span>;
       },
+    },
+    {
+      title: "操作",
+      key: "操作",
+      width: 84,
+      render: (_: unknown, x: 复盘待办行) => x.去
+        ? <Link href={x.去} className="btodo-go nowrap" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>去跟进 ›<LinkPending /></Link>
+        : null,
     },
   ];
 
@@ -248,7 +257,7 @@ export default function BoardTodos({ 数, 看板, 卡, 布局 = "list", 回收, 
             <button
               key={k}
               type="button"
-              className={`home-card btodo-card${选中 ? " is-on" : ""}${k === "overdue" && n > 0 ? " home-card-warn" : ""}${k === "overdue" && n === 0 ? " is-zero" : ""}`}
+              className={`home-card btodo-card${选中 ? " is-on" : ""}${k === "overdue" && n > 0 ? " home-card-warn" : ""}${n === 0 ? " is-zero" : ""}`}
               aria-pressed={选中}
               onClick={() => { if (!选中) 改({ f: k }); }}
             >
@@ -299,7 +308,7 @@ export default function BoardTodos({ 数, 看板, 卡, 布局 = "list", 回收, 
                       ))}
                     </ul>
                   ) : (
-                    <p className="btodo-col-empty">{c === "overdue" ? "没有逾期的" : c === "today" ? "今天没有到期的" : "没有排着的"}</p>
+                    <p className="btodo-col-empty">{c === "today" && <span className="btodo-col-empty-ok" aria-hidden>✓</span>}<span>{c === "overdue" ? "没有逾期的" : c === "today" ? "今天没有到期的" : "没有排着的"}</span></p>
                   )}
                   {列.总数 > 列.行.length && (
                     <button type="button" className="btodo-col-more" onClick={() => 改({ f: 看板列的卡[c], lay: "list" })}>
@@ -351,7 +360,8 @@ export default function BoardTodos({ 数, 看板, 卡, 布局 = "list", 回收, 
 /** 看板上的一张卡：项目（没有写客户）+ 级别、内容、到期 + 逾几天、负责人（看全员时）、「去跟进」；左边的勾直接完成 */
 function 待办卡片({ x, 完成中, 看全员, 只读 = false, 完成 }: { x: 复盘待办行; 完成中: boolean; 看全员: boolean; 只读?: boolean; 完成: () => void }) {
   const 名 = x.projectName ?? x.customerName;
-  const 全名 = x.projectName ? `${x.customerName} · ${x.projectName}` : x.customerName;
+  const 副 = 项目名另写(x);
+  const 全名 = 副 ? `${x.customerName} · ${副}` : x.customerName;
   const 级 = 企业级别(x.projectLevel);
   const 逾 = x.组 === "逾期" ? 逾天数(x.时间, dayjs()) : 0;
   return (
@@ -364,14 +374,18 @@ function 待办卡片({ x, 完成中, 看全员, 只读 = false, 完成 }: { x: 
           </Tooltip>
           {级 && <span className={`cust-level cust-level-${级}`} title={`项目级别 ${企业级别说明[级]}`} aria-label={`项目级别 ${企业级别说明[级]}`}>{级}</span>}
         </div>
-        <Tooltip title={x.内容} placement="topLeft" mouseEnterDelay={0.4}>
-          <span className="btodo-k-t btodo-t">{x.内容}</span>
-        </Tooltip>
-        <div className="btodo-k-meta">
-          <span className="btodo-time nowrap" title={x.时间 ? fmtDateTime(x.时间) : undefined} suppressHydrationWarning>{x.时间 ? 到期字(x.时间, x.明确钟点) : "没定日期"}</span>
-          {逾 > 0 && <span className="btodo-k-over nowrap" suppressHydrationWarning>逾 {逾} 天</span>}
-          {看全员 && <span className="btodo-k-owner">{x.ownerName}</span>}
+        <div className="btodo-k-sub">
+          <Tooltip title={x.内容} placement="topLeft" mouseEnterDelay={0.4}>
+            <span className="btodo-k-t btodo-t">{x.内容}</span>
+          </Tooltip>
           {x.接手自 && <Tag className="btodo-carry" title={`从 ${x.接手自} 接手带来`}>从 {x.接手自} 接手带来</Tag>}
+        </div>
+        <div className="btodo-k-meta">
+          <span className="btodo-k-info">
+            <span className="btodo-time nowrap" title={x.时间 ? fmtDateTime(x.时间) : undefined} suppressHydrationWarning>{x.时间 ? 到期字(x.时间, x.明确钟点) : "没定日期"}</span>
+            {逾 > 0 && <span className="btodo-k-over nowrap" suppressHydrationWarning>逾 {逾} 天</span>}
+            {看全员 && <span className="btodo-k-owner">{x.ownerName}</span>}
+          </span>
           {x.去 && <Link href={x.去} className="btodo-k-go nowrap">去跟进 ›<LinkPending /></Link>}
         </div>
       </div>
@@ -387,6 +401,17 @@ function 待办卡片({ x, 完成中, 看全员, 只读 = false, 完成 }: { x: 
 function RecycleBlock({ 回收, 项目, 只读 = false }: { 回收: 回收提醒; 项目: 预警行[]; 只读?: boolean }) {
   const 最多 = Math.max(1, ...回收.条.map((c) => c.数));
   const [开着, set开着] = useState<string | null>(null);
+  if (!回收.开 || 回收.条.length === 0) {
+    return (
+      <section className="btodo-notice btodo-recycle" aria-label="回收提醒">
+        <div className="btodo-notice-t">
+          <span className="btodo-notice-tag nowrap">回收提醒</span>
+          <p className="btodo-recycle-off">{!回收.开 ? "组织规则里没开超时回收，项目不会因为没跟进自动回公海。" : "线索、商机的节点都没设回收天数。"}</p>
+        </div>
+        <Link href="/projects?f=due-soon" className="link-strong nowrap">去看 ›</Link>
+      </section>
+    );
+  }
   return (
     <section className="btodo-list btodo-recycle" aria-label="回收提醒">
       <div className="btodo-head">
@@ -396,41 +421,35 @@ function RecycleBlock({ 回收, 项目, 只读 = false }: { 回收: 回收提醒
           <Link href="/projects?f=due-soon" className="link-strong nowrap">去看 ›</Link>
         </div>
       </div>
-      {!回收.开 ? (
-        <p className="btodo-recycle-off">组织规则里没开超时回收，项目不会因为没跟进自动回公海。</p>
-      ) : 回收.条.length === 0 ? (
-        <p className="btodo-recycle-off">线索、商机的节点都没设回收天数。</p>
-      ) : (
-        <ul className="btodo-rc">
-          {回收.条.map((c) => {
-            const 键 = `${c.阶段}-${c.节点}`;
-            const 开 = 开着 === 键;
-            const 这节点 = 项目.filter((p) => p.节点 === c.节点);
-            return (
-              <li key={键} className={`ov-rc-item${开 ? " is-open" : ""}`}>
-                <Tooltip title={`${c.阶段} · ${c.节点}：${c.天数} 天没跟进收回公海，${即将逾期天数} 天内要收回 ${c.数} 个`} placement="topLeft" mouseEnterDelay={0.2}>
-                  <button type="button" className="btodo-rc-row ov-rc-head" aria-expanded={开} disabled={c.数 === 0} onClick={() => set开着(开 ? null : 键)}>
-                    <span className="btodo-rc-k">{c.节点} · {c.天数} 天没跟进收回</span>
-                    <span className="btodo-rc-bar" aria-hidden><i style={{ width: `${(c.数 / 最多) * 100}%` }} /></span>
-                    <b className="btodo-rc-v">{c.数}</b>
-                    <span className="ov-rc-ar" aria-hidden>›</span>
-                  </button>
-                </Tooltip>
-                {开 && (
-                  <ul className="ov-rc-list" aria-label={`${c.节点} 快到期的项目`}>
-                    {这节点.map((p) => <RecycleProjectRow key={p.id} p={p} 只读={只读} />)}
-                    {c.数 > 这节点.length && (
-                      <li className="ov-rc-more">
-                        <Link href="/projects?f=due-soon" className="link-strong">还有 {c.数 - 这节点.length} 个 · 去项目页看 ›</Link>
-                      </li>
-                    )}
-                  </ul>
-                )}
-              </li>
-            );
-          })}
-        </ul>
-      )}
+      <ul className="btodo-rc">
+        {回收.条.map((c) => {
+          const 键 = `${c.阶段}-${c.节点}`;
+          const 开 = 开着 === 键;
+          const 这节点 = 项目.filter((p) => p.节点 === c.节点);
+          return (
+            <li key={键} className={`ov-rc-item${开 ? " is-open" : ""}`}>
+              <Tooltip title={`${c.阶段} · ${c.节点}：${c.天数} 天没跟进收回公海，${即将逾期天数} 天内要收回 ${c.数} 个`} placement="topLeft" mouseEnterDelay={0.2}>
+                <button type="button" className="btodo-rc-row ov-rc-head" aria-expanded={开} disabled={c.数 === 0} onClick={() => set开着(开 ? null : 键)}>
+                  <span className="btodo-rc-k">{c.节点} · {c.天数} 天没跟进收回</span>
+                  <span className="btodo-rc-bar" aria-hidden><i style={{ width: `${(c.数 / 最多) * 100}%` }} /></span>
+                  <b className="btodo-rc-v">{c.数}</b>
+                  <span className="ov-rc-ar" aria-hidden>›</span>
+                </button>
+              </Tooltip>
+              {开 && (
+                <ul className="ov-rc-list" aria-label={`${c.节点} 快到期的项目`}>
+                  {这节点.map((p) => <RecycleProjectRow key={p.id} p={p} 只读={只读} />)}
+                  {c.数 > 这节点.length && (
+                    <li className="ov-rc-more">
+                      <Link href="/projects?f=due-soon" className="link-strong">还有 {c.数 - 这节点.length} 个 · 去项目页看 ›</Link>
+                    </li>
+                  )}
+                </ul>
+              )}
+            </li>
+          );
+        })}
+      </ul>
     </section>
   );
 }
@@ -507,5 +526,5 @@ function RecycleProjectRow({ p, 只读 = false }: { p: 预警行; 只读?: boole
   );
 }
 
-/** 横滚的下限：勾 44 + 到期 132 + 负责人 88 + 状态 60 + 内容、客户各留 140 */
-const 最窄 = 44 + 132 + 88 + 60 + 140 + 140;
+/** 横滚的下限：勾 44 + 到期 132 + 负责人 96 + 状态 64 + 操作 84 + 内容、客户各留 140 */
+const 最窄 = 44 + 132 + 96 + 64 + 84 + 140 + 140;

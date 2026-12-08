@@ -163,3 +163,9 @@ export function 复盘地址(q: {
   const t = s.toString();
   return `/overview${t ? `?${t}` : ""}`;
 }
+
+/** 项目名和客户名一样时只写一次：返回要另写的项目名，没有或同名返回 null（列表「客户」列、卡片提示共用） */
+export function 项目名另写(x: { customerName: string; projectName?: string | null }): string | null {
+  const p = x.projectName?.trim();
+  return p && p !== x.customerName.trim() ? p : null;
+}

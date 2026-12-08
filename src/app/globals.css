@@ -2059,6 +2059,10 @@ a.rec-step-b:hover { background: var(--row-hover); color: var(--ink); }
 .btodo-row-done .btodo-t { text-decoration: line-through; }
 .btodo-row-late .btodo-time { color: var(--danger-text); }
 .btodo-s { white-space: nowrap; font-size: var(--fs-note); }
+/* 列表行高自适应：不写固定 height，行高 ≥1.4，同行的字与小标签垂直居中、不叠 */
+.btodo .ant-table-tbody > tr > td { height: auto; line-height: 1.5; vertical-align: middle; }
+.btodo .btodo-carry { line-height: 20px; height: auto; }
+.btodo-go { white-space: nowrap; }
 .btodo-s-late { color: var(--danger-text); font-weight: 600; }
 .btodo-s-today { color: var(--ink); font-weight: 500; }
 .btodo-s-later { color: var(--text-muted); }
@@ -2102,7 +2106,9 @@ a.rec-step-b:hover { background: var(--row-hover); color: var(--ink); }
 .btodo-col-later .btodo-col-dot { background: var(--success); }
 .btodo-col-n { margin-left: auto; min-width: 20px; padding: 0 6px; border-radius: 999px; background: var(--hover); color: var(--text-muted); font-size: var(--fs-min); line-height: 20px; text-align: center; font-variant-numeric: tabular-nums; }
 .btodo-col-list { display: flex; flex-direction: column; gap: var(--s2); margin: 0; padding: 0; list-style: none; min-width: 0; }
-.btodo-col-empty { margin: 0; padding: var(--s3) var(--s1); color: var(--text-muted); font-size: var(--fs-note); }
+/* 空列：占满列高、内容居中，带一个浅绿对勾（今天没有到期的 = 好事） */
+.btodo-col-empty { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--s1); min-height: 120px; margin: 0; padding: var(--s3) var(--s1); color: var(--text-muted); font-size: var(--fs-note); text-align: center; }
+.btodo-col-empty-ok { color: var(--success-text); font-size: var(--fs-section); line-height: 1.2; }
 .btodo-col-more { align-self: flex-start; padding: 0 var(--s1); border: 0; background: none; color: var(--brand); font: inherit; font-size: var(--fs-note); cursor: pointer; }
 .btodo-col-more:hover { text-decoration: underline; }
 .btodo-col-more:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; border-radius: 4px; }
@@ -2110,15 +2116,20 @@ a.rec-step-b:hover { background: var(--row-hover); color: var(--ink); }
 .btodo-k:hover { border-color: var(--brand-line); }
 .btodo-k-late { border-left: 3px solid var(--danger); }
 .btodo-k-main { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }
-.btodo-k-top { display: flex; align-items: center; gap: var(--s1); min-width: 0; }
+.btodo-k-top { display: flex; align-items: center; gap: var(--s2); min-width: 0; }
 .btodo-k-proj { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; color: var(--ink); }
 .btodo-k-top .cust-level { flex: none; height: 18px; min-width: 18px; font-size: var(--fs-min); }
 .btodo-k-t { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink-soft); }
-.btodo-k-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 2px var(--s2); min-width: 0; font-size: var(--fs-min); color: var(--text-muted); }
+/* 副标题行：内容 + 接手胶囊同一行（胶囊不再掉到下面的时间行里把「去跟进」挤歪） */
+.btodo-k-sub { display: flex; align-items: center; gap: var(--s2); min-width: 0; line-height: 1.5; }
+.btodo-k-sub .btodo-k-t { flex: 0 1 auto; min-width: 0; }
+.btodo-k-sub .btodo-carry { flex: none; max-width: 12em; line-height: 20px; }
+.btodo-k-meta { display: flex; flex-wrap: nowrap; align-items: center; gap: var(--s2); min-width: 0; font-size: var(--fs-min); line-height: 1.5; color: var(--text-muted); }
+.btodo-k-info { display: flex; align-items: center; flex: 1 1 auto; gap: var(--s2); min-width: 0; overflow: hidden; white-space: nowrap; }
 .btodo-k-meta .btodo-time { font-size: var(--fs-min); }
 .btodo-k-over { color: var(--danger-text); font-weight: 600; white-space: nowrap; }
 .btodo-k-owner { max-width: 8em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.btodo-k-go { margin-left: auto; white-space: nowrap; }
+.btodo-k-go { flex: none; margin-left: auto; white-space: nowrap; }
 /* 从某某接手带来（E-597 四.3）：列表内容列、看板卡各一个，一行省略、悬停看全，窄屏不撑出横向滚动 */
 .btodo-ct { display: flex; align-items: center; gap: var(--s1); min-width: 0; }
 .btodo-ct .btodo-t { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -2126,6 +2137,11 @@ a.rec-step-b:hover { background: var(--row-hover); color: var(--ink); }
 /* 任务：回收提醒 + 通用细横条（卡点分布也用） */
 .btodo-recycle-sum { color: var(--warning-text); font-size: var(--fs-note); }
 .btodo-recycle-off { margin: 0; color: var(--text-muted); font-size: var(--fs-note); }
+/* 回收提醒没开 / 没设天数：一条轻条（标签 + 一句话 + 去看），不占整张卡 */
+.btodo-notice { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s2) var(--s3); min-width: 0; padding: var(--s2) var(--s4); border: 1px solid var(--line); border-radius: var(--r-ctl); background: var(--panel); font-size: var(--fs-note); line-height: 1.5; }
+.btodo-notice-t { display: flex; align-items: center; gap: var(--s2); min-width: 0; flex: 1 1 auto; }
+.btodo-notice-t > .btodo-recycle-off { min-width: 0; }
+.btodo-notice-tag { flex: none; padding: 0 var(--s2); border-radius: var(--r-tag); background: var(--hover); color: var(--text-muted); line-height: 20px; }
 .btodo-rc { display: flex; flex-direction: column; gap: var(--s2); margin: 0; padding: 0; list-style: none; min-width: 0; }
 .btodo-rc-row { display: grid; grid-template-columns: minmax(0, 14em) minmax(0, 1fr) 3em; align-items: center; gap: var(--s3); min-width: 0; padding: 2px 0; border-radius: 4px; }
 .btodo-rc-row:hover { background: var(--hover); }
@@ -6792,7 +6808,7 @@ button.proj-miss-chip { cursor: pointer; }
 :root:root .data-shell-body .home-card:not(.is-on):hover { border-color: var(--card-line); background: var(--row-hover); }
 :root:root .data-shell-body .home-card:not(.home-card-warn, .home-card-good):hover .home-card-v { color: inherit; }
 /* R1 逾期 0 条：数字灰（不是 0 也标红） */
-:root:root .btodo-card.is-zero .home-card-v { color: var(--count-fg); }
+:root:root .btodo-card.is-zero .home-card-v { color: var(--text-faint); font-weight: 500; }
 /* 换筛选：旧内容淡一档不低于 0.7（R-新1，卡点页签 R-A 已改） */
 :root:root .data-shell-pending,
 :root:root .data-shell-body .is-pending { opacity: 0.7; }
@@ -7046,8 +7062,7 @@ button.proj-miss-chip { cursor: pointer; }
 :root:root:root .btodo-cards > .btodo-card { position: relative; gap: 2px; padding: 14px var(--card-pad) var(--card-pad); border: 0; border-radius: 0; background: transparent; box-shadow: none; }
 :root:root:root .btodo-cards > .btodo-card + .btodo-card { border-left: 1px solid var(--field-line); }
 :root:root:root .btodo-cards > .btodo-card:is(:hover, :active) { border-color: var(--field-line); background: var(--row-hover); box-shadow: none; transform: none; }
-:root:root:root .btodo-cards > .btodo-card.is-on:is(*, :hover, :active) { border-color: var(--field-line); background: var(--brand-bg); box-shadow: none; }
-:root:root:root .btodo-cards > .btodo-card.is-on::after { content: ""; position: absolute; left: var(--card-pad); right: var(--card-pad); bottom: 0; height: 2px; background: var(--brand); pointer-events: none; }
+:root:root:root .btodo-cards > .btodo-card.is-on:is(*, :hover, :active) { border-color: var(--field-line); background: var(--brand-bg); box-shadow: inset 0 0 0 1px var(--brand), inset 0 0 0 4px var(--brand-line); }
 :root:root:root .btodo-cards > .btodo-card.is-on .home-card-k { color: var(--brand-deep); font-weight: 600; }
 :root:root:root .btodo-cards > .btodo-card:focus-visible { outline: 2px solid var(--brand); outline-offset: -2px; border-radius: 0; }
 @container (max-width: 480px) {

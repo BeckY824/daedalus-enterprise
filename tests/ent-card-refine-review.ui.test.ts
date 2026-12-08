@@ -79,6 +79,8 @@ const 量变量 = (page: Page, v: string, 属 = "color") => page.evaluate(([v, �
 const 框 = async (l: import("playwright").Locator) => { const b = (await l.boundingBox())!; return { x: Math.round(b.x), y: Math.round(b.y), w: Math.round(b.width), h: Math.round(b.height) }; };
 const 字 = (l: import("playwright").Locator) => l.first().evaluate(e => { const s = getComputedStyle(e); return { 号: s.fontSize, 重: s.fontWeight, 色: s.color, 行高: s.lineHeight }; });
 /** 选中那一格的底边色条（::after）：相对格子的左右缩进、离底边、高、色 */
+/** 选中那一格的整圈描边 + 浅光环（inset box-shadow，12-08 UI-1208f D1 取代原来的底边色条）：返回两圈的色 */
+const 环 = (l: import("playwright").Locator) => l.evaluate(e => { const v = getComputedStyle(e).boxShadow; const 段 = v.match(/rgba?\([^)]*\)/g) ?? []; return { 有环: v !== "none", 圈数: 段.length, 里: 段[0] ?? "", 外: 段[1] ?? "", 底条: getComputedStyle(e, "::after").content !== "none" }; });
 const 色条 = (l: import("playwright").Locator) => l.evaluate(e => { const s = getComputedStyle(e, "::after"); return { 有: s.content !== "none", 左: s.left, 右: s.right, 底: s.bottom, 高: s.height, 色: s.backgroundColor, 定位: s.position }; });
 const 不横滚 = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
 
@@ -119,7 +121,7 @@ it("统计条选中：--brand-bg 底 + 底边 2px 品牌色条左右各缩 16、
     const 中 = page.locator(".btodo-cards > .btodo-card.is-on");
     expect(await 中.locator(".home-card-k").innerText()).toBe("全部待办");
     expect(await 中.evaluate(e => getComputedStyle(e).backgroundColor)).toBe(await 量变量(page, "--brand-bg", "background-color"));
-    expect(await 色条(中)).toEqual({ 有: true, 左: "16px", 右: "16px", 底: "0px", 高: "2px", 色: 品, 定位: "absolute" });
+    expect(await 环(中)).toEqual({ 有环: true, 圈数: 2, 里: 品, 外: await 量变量(page, "--brand-line", "background-color"), 底条: false });
     expect(await 字(中.locator(".home-card-k"))).toMatchObject({ 号: "13px", 重: "600", 色: 品深 });
     // 没选中的：标签 13 灰常规，大数 26 · 600 行高 32
     const 平 = page.locator(".btodo-cards > .btodo-card:not(.is-on)");
@@ -129,7 +131,7 @@ it("统计条选中：--brand-bg 底 + 底边 2px 品牌色条左右各缩 16、
     const 今 = 平.nth(1);
     await 今.hover(); await page.waitForTimeout(300);
     expect(await 今.evaluate(e => { const s = getComputedStyle(e); return { 底: s.backgroundColor, 影: s.boxShadow, 移: s.transform }; })).toEqual({ 底: 浅, 影: "none", 移: "none" });
-    expect((await 色条(今)).有).toBe(false);
+    expect((await 环(今)).有环).toBe(false);
     expect(errors).toEqual([]);
   } finally { await close(); }
 });
@@ -147,7 +149,7 @@ it("390：统计条 2×2 横竖线都贯通，选中「今天到期」（右上�
     expect(await 格.nth(3).evaluate(e => getComputedStyle(e).borderTopColor)).toBe(线);
     const 中 = 格.nth(1);
     expect(await 中.getAttribute("aria-pressed")).toBe("true");
-    expect(await 色条(中)).toMatchObject({ 有: true, 左: "16px", 右: "16px", 底: "0px", 高: "2px" });
+    expect(await 环(中)).toMatchObject({ 有环: true, 圈数: 2, 底条: false });
     expect(await 不横滚(page)).toBe(true);
     expect(errors).toEqual([]);
   } finally { await close(); }
@@ -215,7 +217,7 @@ it("暗黑（现状）：统计条线是暗黑的 --field-line、影 .30，选�
     expect(await page.locator(".btodo-cards").evaluate(e => `${getComputedStyle(e).borderTopColor} ${getComputedStyle(e).boxShadow}`)).toBe(`${线} rgba(0, 0, 0, 0.3) 0px 1px 2px 0px`);
     const 中 = page.locator(".btodo-cards > .btodo-card.is-on");
     expect(await 中.evaluate(e => getComputedStyle(e).backgroundColor)).toBe(await 量变量(page, "--brand-bg", "background-color"));
-    expect((await 色条(中)).色).toBe(await 量变量(page, "--brand", "background-color"));
+    expect((await 环(中)).里).toBe(await 量变量(page, "--brand", "background-color"));
     expect(await page.locator(".btodo-cards > .btodo-card").nth(1).evaluate(e => getComputedStyle(e).borderLeftColor)).toBe(线);
     expect(errors).toEqual([]);
   } finally { await close(); }
