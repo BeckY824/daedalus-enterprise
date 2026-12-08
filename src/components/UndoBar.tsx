@@ -325,7 +325,7 @@ function UndoBarView() {
       onAnimationEnd={(e) => 条.出 && e.target === e.currentTarget && 拿掉(条.id)}
     >
       <span className="undo-ic" aria-hidden />
-      <span className="undo-t" title={条.话}>{条.话}</span>
+      <span className="undo-t">{条.话}</span>
       {(条.态 === "数" || 条.态 === "撤着") && (
         <>
           {条.另 && 条.态 === "数" && (
@@ -363,7 +363,6 @@ function UndoBarView() {
           type="button"
           className="undo-x"
           aria-label="关闭"
-          title={条.态 === "数" ? "关闭（不撤销）" : undefined}
           onClick={() => (条.态 === "数" ? 到点了(条.id) : 收起(条.id))}
         >
           <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden><path d="M2 2l6 6M8 2l-6 6" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" /></svg>

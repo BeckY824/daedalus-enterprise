@@ -54,6 +54,6 @@ describe("首页左框高度：至少和卡列一样高，内容多了跟着长"
     expect(列).toMatch(/\{一张纸 \? <ChatHead [\s\S]*?待办=\{待办\} \/> : 待办\}/);
     expect(列).toContain("<Composer");
     const 待办 = /const 待办 = !窄 && \(([\s\S]*?)\n  \);/.exec(src)?.[1] ?? "";
-    for (const 件 of ["放弃条", "<AwaitAssignTodo", "<CoachTopicTodo", "<ReplyDueTodo", "待复核", "<AssignEtaLine"]) expect(待办).toContain(件);
+    for (const 件 of ["放弃条", "<HomeTodoGroup", "待复核", "<AssignEtaLine"]) expect(待办).toContain(件);
   });
 });
