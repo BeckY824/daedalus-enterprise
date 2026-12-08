@@ -20,7 +20,7 @@ import { requireUser } from "@/lib/auth";
 import { 看全部 } from "@/lib/team-scope";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 权限组织 } from "@/lib/enterprise/org";
-import { 是系统管理员, 只读角色, 只看的人 } from "@/lib/enterprise/permissions";
+import { 是兼管理员, 是系统管理员, 只读角色, 只看的人 } from "@/lib/enterprise/permissions";
 import { 看已删 } from "@/lib/enterprise/soft-delete-core";
 import { 交接中的客户, 离职交接中的客户, 离职交接中的项目 } from "@/lib/enterprise/handover-db";
 import { 客户关键词条件, 搜索词 } from "@/lib/search-keyword";
@@ -117,13 +117,15 @@ export async function 搜合并候选(留下id: string, 关键词: string): Prom
   const org = await 权限组织();
   const 管 = 是系统管理员(me, org);
   const 能写 = !!org && !只读角色(me, org) && !只看的人(org, me.id);
+  // 兼管理员（P-角色-02）：看得到全部，但能写、能发申请的只有自己负责的（同事的靠完整号码精确命中才给申请入口，和销售一样），不列「能点、点了被拒」的
+  const 只列自己的 = !能写 || (!管 && 是兼管理员(me, org));
   const 条件 = await 客户关键词条件(词, true, me.id);
   const 选列 = { ...显名列, salesOwnerId: true, salesOwner: { select: { name: true } }, pool: { select: { customerId: true } } } as const;
   const 排 = [{ lastFollowAt: "desc" as const }, { createdAt: "desc" as const }, { id: "desc" as const }];
   // 系统管理员看全部；别人走带限定的 prisma（= 看得到的），只读 / 只看某人的照旧只列自己负责的（反正并不了、也发不了申请）
   const 们 = Object.keys(条件).length
     ? await (管 ? 看全部 : <T,>(f: () => T) => f())(() => prisma.customer.findMany({
-        where: { AND: [条件, { id: { not: 留下id } }, ...(管 ? [] : [{ pool: null }, ...(能写 ? [] : [{ salesOwnerId: me.id }])])] },
+        where: { AND: [条件, { id: { not: 留下id } }, ...(管 ? [] : [{ pool: null }, ...(只列自己的 ? [{ salesOwnerId: me.id }] : [])])] },
         orderBy: 排, take: 10, select: 选列,
       }))
     : [];

@@ -14,7 +14,7 @@ import { 按教练字段 } from "@/lib/enterprise/field-perm-table";
 import { 能用分配方式, 分配方式id } from "@/lib/enterprise/assign-use";
 import { 管理员同事只读话 } from "@/lib/enterprise/visibility";
 import { 组织范围of } from "@/lib/enterprise/visibility";
-import { 设置范围of } from "@/lib/enterprise/settings-scope";
+import { 设置范围of, 我能做什么 } from "@/lib/enterprise/settings-scope";
 
 process.env.CRM_ENTERPRISE = "1";
 const 成 = (userId: string, bizRole: string, managerId: string | null = null, line: string | null = null) => ({ userId, deptId: null, bizRole, line, managerId, dottedManagerId: null });
@@ -206,5 +206,40 @@ describe("3.1b 审后建议 5：admin + coach + sales 电话（钉住现状）",
     expect(角色组合问题(们)).toBeNull();
     // 对照：admin + coach（没兼销售）仍按教练固定藏电话
     expect(按教练字段(["admin", "coach"])).toBe(true);
+  });
+});
+
+describe("3.1b 审后建议：设线兼管理员本线之外不截住详情（本线放开看得到，P-转-42）", () => {
+  const aml = 谁("aml");
+  const 待分配 = { ownerId: "o", creatorId: "o", bizLine: "暂不分配", phase: "线索", awaitAssignAt: new Date(0), scheduledAssignAt: null, pooledAt: null, result: null, deletedAt: null } as never;
+  const 开着 = { ...组织, 线索分配开着: true } as typeof 组织;
+  it("设线兼销管：负责人不在本线、待分配里「暂不分配」的新线索，详情看得到；内贸线的看不到", () => {
+    expect(能看项目(aml, 待分配, 开着)).toBe(true);
+    expect(能看项目(aml, { ...(待分配 as object), bizLine: "内贸" } as never, 开着)).toBe(false);
+    // 开关关着不放
+    expect(能看项目(aml, 待分配, { ...组织, 线索分配开着: false } as typeof 组织)).toBe(false);
+  });
+  it("单身份设线管理员（没兼销管）照旧只看本线：同一条待分配看不到", () => {
+    const 线管只读 = 建组织(["x", "o"].map(号), [成("x", "admin", null, "外贸"), 成("o", "sales")], []);
+    expect(能看项目(谁("x"), 待分配, { ...线管只读, 线索分配开着: true } as typeof 线管只读)).toBe(false);
+  });
+});
+
+describe("3.1b 阶段二：「我能做什么」兼管理员按并集，不自相矛盾", () => {
+  const 事们 = (角色: string[]) => new Map(我能做什么(角色, 设置范围of(谁(角色[0] === "admin" ? "am" : "o"), 组织, true).身份, false).map((x) => [x.事, x]));
+  it("管理员兼销售：看全部能、改自己负责的能、导入导出 / 后台设置不能；没有「改任何数据：不能」「当负责人：不能」", () => {
+    const m = 事们(["admin", "sales"]);
+    expect(m.get("看全部客户和项目")?.能).toBe(true);
+    expect(m.get("改自己负责的客户和项目")?.能).toBe(true);
+    expect(m.get("导入导出")?.能).toBe(false);
+    expect(m.get("进后台设置")?.能).toBe(false);
+    expect(m.has("改任何数据")).toBe(false);
+    expect(m.has("当负责人、接交接")).toBe(false);
+  });
+  it("管理员兼销管同；单身份管理员仍写「改任何数据：不能」「当负责人：不能」", () => {
+    expect(事们(["admin", "sales_mgr"]).get("给下属设线索配额")?.能).toBe(true);
+    const 单 = 我能做什么(["admin"], "只读管理员", false);
+    expect(单.find((x) => x.事 === "改任何数据")?.能).toBe(false);
+    expect(单.find((x) => x.事 === "当负责人、接交接")?.能).toBe(false);
   });
 });

@@ -143,3 +143,24 @@ describe("3.1b 审后必改 2：设了业务线的兼销管（aml）按普通销
     expect(编号们).not.toContain(项目.线外.id);
   });
 });
+
+describe("3.1b 审后建议：设线兼销管，实线下属但不在本线（内贸）的项目", () => {
+  const 下内 = "ua_subin"; // sales，内贸，线管的实线直属下属，但不在本线
+  it("读得到（下属）、写不了、转不了；公海里的本线项目不进卡点可见范围（C-01）", async () => {
+    await raw.user.create({ data: { id: 下内, email: `${下内}@x.com`, name: 下内, password: "x", role: "SALES", active: true } });
+    await raw.entMember.create({ data: { userId: 下内, bizRole: "sales", line: "内贸", managerId: 线管 } });
+    忘掉企业版范围();
+    const 内项 = await 项("下属内贸", 下内);
+    const { 读组织 } = await import("@/lib/enterprise/org");
+    const { 能转让项目 } = await import("@/lib/enterprise/permissions");
+    const org = await 读组织();
+    expect((await 作为(线管, () => prisma.project.findMany({ select: { id: true } }))).map((x) => x.id)).toContain(内项.id);
+    await expect(作为(线管, () => 改名(内项.id, "x"))).rejects.toThrow();
+    expect(能转让项目({ id: 线管 }, { ownerId: 下内 }, org)).toBe(false);
+    // 卡点（C-01）：并入的本线项目条件要带 pooledAt: null。夹具里公海项目的客户本来就经客户那一支看得到，所以单测限定条件本身
+    const { 限定条件 } = await import("@/lib/team-scope");
+    const 记号 = { ownerId: { in: ["线内记号"] } };
+    const 条件 = JSON.stringify(限定条件("EntBlocker", [线管], false, undefined, { 本人: 线管, 项目: 记号, 客户: {}, 并入: true } as never));
+    expect(条件).toContain(JSON.stringify({ AND: [{ pooledAt: null }, 记号] }));
+  });
+});

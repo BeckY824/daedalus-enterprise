@@ -727,7 +727,7 @@ function 看得到的项目(我: string | { in: string[] }, 客户: Record<strin
 function 看得到的卡点(我: string | { in: string[] }, 客户: Record<string, unknown>, 按线?: 按线读, 避项?: Record<string, unknown> | null, 组员人: string | { in: string[] } = 我) {
   const 项目 = 按线 && !按线.并入
     ? { OR: [{ AND: [{ pooledAt: null }, 按线.项目] }, { members: { some: { userId: 按线.本人, inviteStatus: "JOINED" } } }] }
-    : { OR: [{ ownerId: 我 }, { customer: 客户 }, { members: { some: { userId: 组员人, inviteStatus: "JOINED" } } }, ...(按线?.并入 ? [按线.项目] : [])] };
+    : { OR: [{ ownerId: 我 }, { customer: 客户 }, { members: { some: { userId: 组员人, inviteStatus: "JOINED" } } }, ...(按线?.并入 ? [{ AND: [{ pooledAt: null }, 按线.项目] }] : [])] };
   // 11-01 起没有处理人，认领人一人一行（claims）；角色「可看全部」、直属上级在 lib/project/blocker.ts 里另算（那边绕开这层）
   const 卡点 = { OR: [{ claims: { some: { userId: 我 } } }, { creatorId: 我 }, { project: 项目 }] };
   return 避项 ? { AND: [卡点, { project: 避项 }] } : 卡点;

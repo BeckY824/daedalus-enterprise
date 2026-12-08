@@ -255,7 +255,12 @@ function 能看项目原路径(me: 谁, p: 权限项目, org: 组织 | null): bo
   const 条线 = 条线范围of(org, me.id);
   if (条线 && 本线的项目(条线, p)) return true;
   const 按线 = 按线范围of(org, me.id);
-  if (按线) return 按线.人们.includes(p.ownerId) || (!!p.creatorId && 按线.人们.includes(p.creatorId)) || 项目业务线(p, org.成员) === 按线.线;
+  if (按线) {
+    const 命中 = 按线.人们.includes(p.ownerId) || (!!p.creatorId && 按线.人们.includes(p.creatorId)) || 项目业务线(p, org.成员) === 按线.线;
+    if (命中) return true;
+    // 设线的兼管理员（P-角色-02）：本线之外不截住，往下判待分配放开、下属的（同销售管理）；单身份管理员照旧只看本线
+    if (!是兼管理员(me, org)) return false;
+  }
   // 市场管理：直属下级建的项目（线索）不管什么状态都看得到（11-05 客户定；列表同 team-scope 的 市场全看）
   if (p.creatorId && 有(org, me.id, ["marketing_mgr"]) && 实线下属(org, me.id, 1).has(p.creatorId)) return true;
   // 还在待分配的新线索对本线销售管理、条线总管理放开看（P-转-42，用户 11-21 定）：只看和分配，改、推进、删、转让照旧按负责人判（能编辑项目 等不放）。
