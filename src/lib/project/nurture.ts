@@ -10,6 +10,10 @@
 import type { Prisma } from "@/generated/prisma";
 import { 默认币种 } from "../currency";
 import { 第一个节点 } from "./nodes";
+import { 新项目起点 } from "./first-node-db";
+import { 新项目第一个节点 } from "./nodes";
+
+const 验证起点节点 = 新项目第一个节点(true, true).node;
 import { 项目名上限 } from "./wizard";
 import { 新项目默认值 } from "./proj-fields";
 import { 系统建项目分配方式, type 建给自己记 } from "./self-assign-mode";
@@ -52,15 +56,18 @@ export async function 补潜客培育(
     不取客户标签：A1 的顺序里没有它，取了会让标签和负责人线对不上的客户悄悄换分配候选
   */
   const 负责人线 = a.ownerId ? (await tx.entMember.findUnique({ where: { userId: a.ownerId }, select: { line: true } }))?.line : null;
+  // 分配方式先定（隐藏潜客培育开着且是暂不分配时第一个节点落线索验证，M-节点-12 ①）
+  const 分配方式 = a.分配方式 ?? (await 系统建项目分配方式(tx, a.ownerId, a.creatorId, 记));
+  const 落 = await 新项目起点(分配方式, { db: tx });
   const 项目 = await tx.project.create({
     data: {
       name: a.客户名.trim().slice(0, 项目名上限) || "潜客培育", customerId: a.customerId, contactId: 联系人?.id ?? null,
       ownerId: a.ownerId, creatorId: a.creatorId, amount: 0, currency: 默认币种, bizLine: 项目业务线({ ownerId: a.ownerId }, new Map(a.ownerId ? [[a.ownerId, { line: 负责人线 }]] : [])),
-      phase: 第一个节点.phase, node: 第一个节点.node,
-      ...新项目默认值(true, { 分配方式: a.分配方式 ?? (await 系统建项目分配方式(tx, a.ownerId, a.creatorId, 记)), 项目来源: null }),
+      phase: 落.phase, node: 落.node,
+      ...新项目默认值(true, { 分配方式, 项目来源: null }),
     },
   });
-  await tx.projectNodeLog.create({ data: { projectId: 项目.id, userId: a.creatorId, toPhase: 第一个节点.phase, toNode: 第一个节点.node } });
+  await tx.projectNodeLog.create({ data: { projectId: 项目.id, userId: a.creatorId, toPhase: 落.phase, toNode: 落.node } });
   return 项目.id;
 }
 
@@ -130,7 +137,7 @@ export async function 沟通挂潜客培育(
     });
     if (培育) return { projectId: 培育.id, node: 培育.node };
     const id = await 补潜客培育(tx, { customerId, 客户名: 全称或显名(c), ownerId: c.salesOwnerId, creatorId: 操作人 || c.salesOwnerId });
-    return id ? { projectId: id, node: 第一个节点.node } : null;
+    return id ? { projectId: id, node: (await tx.project.findUnique({ where: { id }, select: { node: true } }))?.node ?? 第一个节点.node } : null;
   });
 }
 
@@ -161,7 +168,8 @@ export async function 潜客培育动没动(
   if (!p || p.deletedAt) return "不在了";
   if (p.customerId !== a.customerId || p.ownerId !== a.负责人 || (a.创建人 !== undefined && p.creatorId !== a.创建人)) return "动过";
   if (p.pooledAt || p.result || p.awaitAssignAt || p.entLeadVerify) return "动过";
-  if (p.phase !== 第一个节点.phase || p.node !== 第一个节点.node) return "动过";
+  // 隐藏潜客培育开着时暂不分配的补建项目落线索验证（first-node-db.ts），也算还在起点
+  if (p.phase !== 第一个节点.phase || (p.node !== 第一个节点.node && p.node !== 验证起点节点)) return "动过";
   const n = p._count;
   if (n.logs !== 1 || n.followUps || n.members || n.blockers || n.entPayments || n.customerLinks || n.contactLinks || n.entLeadVerifyLogs) return "动过";
   if (p.updatedAt.getTime() - p.createdAt.getTime() > 没改过宽限毫秒) return "动过";

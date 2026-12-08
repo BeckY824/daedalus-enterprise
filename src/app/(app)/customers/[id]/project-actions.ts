@@ -43,6 +43,7 @@ import { 持有上限起点, 写前核上限, 整批或不做 } from "@/lib/proj
 import { 生效组织规则 } from "@/lib/project/org-rules-store";
 import { 客户存了推项目 } from "@/lib/project/auto-advance";
 import { 客户状态自动, 跟着项目重算 } from "@/lib/enterprise/cust-status-auto-db";
+import { 新项目起点 } from "@/lib/project/first-node-db";
 import { 定分配方式, 建好再分, 新建分配方式数据, 认新建定时 } from "@/lib/project/after-create-assign";
 import { 新建指定方向挡 } from "@/lib/enterprise/assign-direction-pick";
 import { 指定问题 } from "@/lib/enterprise/assign-eta";
@@ -278,9 +279,11 @@ export async function 给客户建项目(输入: 给客户建项目输入): Prom
         const 另进 = 起 && 转这位 ? await 数进手的持有项目([customerId], 项目.ownerId, { 同事待分配: true }, tx) : 0;
         await 写前核上限(tx, 起, (记录用 ? 0 : 1) + 另进, "分配", 建项目超上限尾);
       }
+      // 隐藏潜客培育开着且分配方式是暂不分配：落线索验证（first-node-db.ts，M-节点-12 ①）；仅记录用的不动
+      const 起点节点 = (await 新项目起点(分配?.名 ?? 指定分配名, { 原节点: 落.节点, 仅记录用: 记录用, db: tx })).node;
       const p = await tx.project.create({
         data: {
-          ...项目, ...(业务线 ? { bizLine: 业务线 } : {}), ...(手选方向 ? { assignDir: 手选方向 } : {}), ...地.值, ...回复.值, customerId, contactId: 联系人?.id ?? null, creatorId: me.id, phase: "线索", node: 落.节点,
+          ...项目, ...(业务线 ? { bizLine: 业务线 } : {}), ...(手选方向 ? { assignDir: 手选方向 } : {}), ...地.值, ...回复.值, customerId, contactId: 联系人?.id ?? null, creatorId: me.id, phase: "线索", node: 起点节点,
           nextStepAt: 跟进.nextStepAt, nextStepText: 跟进.nextStepText,
           // 分配方式：选了的那一项；没选、指定给别人的记「指定分配」。项目来源：另选的，没选带客户来源（P-删-03 建时可选，审核 11-18 P1-1）
           ...新项目默认值(true, { 分配方式: 分配?.名 ?? 指定分配名, 项目来源 }),
@@ -288,14 +291,14 @@ export async function 给客户建项目(输入: 给客户建项目输入): Prom
           ...(记录用 ? { source: 仅记录用来源 } : {}),
         },
       });
-      await tx.projectNodeLog.create({ data: { projectId: p.id, userId: me.id, toPhase: "线索", toNode: 落.节点 } });
+      await tx.projectNodeLog.create({ data: { projectId: p.id, userId: me.id, toPhase: "线索", toNode: 起点节点 } });
       const f = await tx.followUp.create({
         data: { type: 跟进.type, method: 跟进.method, initiator: 跟进.initiator, content: 跟进.content, occurredAt: 跟进.occurredAt, title: "", status: "已完成", customerId, contactId: 联系人?.id ?? null, ownerId: me.id },
       });
       // 二期（P-沟通-16 ③）：重复标记 + 无效标记都记（不属于 E-562 待定的那 4 个入口）
       await 记重复标记(tx, f.id);
       // 建项目带出的首条沟通（M-公海-54：建项目 + 首条沟通合计 1 次，补录早日期也回满额度，tri-state-quota.ts 额度沟通日of）
-      await tx.followUpProject.create({ data: { followUpId: f.id, projectId: p.id, node: 落.节点, withProjectCreate: true } });
+      await tx.followUpProject.create({ data: { followUpId: f.id, projectId: p.id, node: 起点节点, withProjectCreate: true } });
       await 记沟通编号(tx, f.id, p.id, 跟进.nextStepAt);
       await 记沟通标记(tx, f.id, p.id, "线索", false);
       // 这位可能有更晚的跟进：只往后挪，不往回改

@@ -8,7 +8,6 @@
 import { revalidatePath } from "next/cache";
 import { requireUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { recordAudit } from "@/lib/audit";
 import { 读组织 } from "@/lib/enterprise/org";
 import { 能改后台设置 } from "@/lib/enterprise/permissions";
 import { 生效组织规则 } from "@/lib/project/org-rules-store";
@@ -30,24 +29,32 @@ export async function 读挪动清单(): Promise<{ ok: true; 清单: 挪动清�
   }
 }
 
-export async function 确认挪动潜客培育(确认个数: number): Promise<{ ok: true; 挪了: number } | { ok: false; error: string }> {
+export async function 确认挪动潜客培育(确认个数: number, 确认指纹: string): Promise<{ ok: true; 挪了: number; 转了计划: number } | { ok: false; error: string }> {
   const me = await requireUser();
   try {
     const org = await 读组织();
     if (!org || !能改后台设置(me, org)) return 不给;
     if (!Number.isInteger(确认个数) || 确认个数 < 0) return { ok: false, error: "个数不对，刷新清单再确认" };
     if ((await 生效组织规则()).阶段.隐藏潜客培育 !== true) return { ok: false, error: "先打开「隐藏潜客培育」开关，再确认挪动" };
-    const r = await 看全部(() => prisma.$transaction((tx) => 挪动潜客培育(tx, me.id, 确认个数), { timeout: 60_000 }));
-    if (!r.ok) return { ok: false, error: `清单已变：现在是 ${r.现有} 个，你确认的是 ${确认个数} 个，刷新清单再确认` };
-    if (r.挪了.length) {
-      await recordAudit({
-        user: me, action: "update", entity: "Setting", entityId: "nurtureHideMove",
-        summary: `隐藏潜客培育：挪动 ${r.挪了.length} 个项目到线索验证`, detail: { 理由: 挪动理由, 项目号: r.挪了 },
-      });
-    }
+    if (typeof 确认指纹 !== "string" || !确认指纹) return { ok: false, error: "清单指纹缺失，刷新清单再确认" };
+    // 审计和挪动在同一个事务里：审计写不进 = 整笔回滚、错误报出来，不吞（recordAudit 是旁路吞错的，这里不用）
+    const r = await 看全部(() => prisma.$transaction(async (tx) => {
+      const 挪 = await 挪动潜客培育(tx, me.id, 确认个数, 确认指纹);
+      if (挪.ok && 挪.挪了.length) {
+        await tx.auditLog.create({
+          data: {
+            userId: me.id, userName: me.name, action: "update", entity: "Setting", entityId: "nurtureHideMove",
+            summary: `隐藏潜客培育：挪动 ${挪.挪了.length} 个项目到线索验证，${挪.转了计划} 条自动培育计划转为普通跟进计划`,
+            detail: JSON.stringify({ 理由: 挪动理由, 项目号: 挪.挪了, 转为普通计划: 挪.转了计划 }),
+          },
+        });
+      }
+      return 挪;
+    }, { timeout: 60_000 }));
+    if (!r.ok) return { ok: false, error: `清单已变（现在 ${r.现有} 个，你确认的是 ${确认个数} 个，或名单不一样），一个都没挪，刷新清单再确认` };
     revalidatePath("/settings");
     revalidatePath("/customers");
-    return { ok: true, 挪了: r.挪了.length };
+    return { ok: true, 挪了: r.挪了.length, 转了计划: r.转了计划 };
   } catch (e) {
     return 不在了(e);
   }
