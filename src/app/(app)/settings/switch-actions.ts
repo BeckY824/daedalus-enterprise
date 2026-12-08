@@ -26,6 +26,10 @@ import { 字典of } from "@/lib/project/stage-dict";
 import { 算持有 } from "@/lib/project/db";
 import { 待审批的项目ids } from "@/lib/enterprise/release-cap";
 import { getSetting } from "@/lib/settings";
+import { 读库能力开关, 载入能力开关, 能力键前缀 } from "@/lib/capability-store";
+import { 粘贴开关们, 粘贴开关值of } from "@/lib/enterprise/paste-switches";
+import { 新功能开着 } from "@/lib/capability";
+import { 直写功能键 } from "@/lib/agent/direct-write";
 import { 规整字段配置, 字段权限key } from "@/lib/enterprise/field-perm";
 import { 飞书推送开关键 } from "@/lib/enterprise/feishu-push";
 import { 录音点评开关键 } from "@/lib/enterprise/coach-rec-db";
@@ -64,6 +68,8 @@ export type 开关现状 = {
   节点推进: { 范围: "全部" | "新建"; 必填进程数: number };
   超时回收: { 内贸进程数: number; 外贸进程数: number; 起算日: string | null };
   /** 字段权限表有没有改过一格（没改过 = 开着也不限） */
+  /** 直写库里开着、但授权层没含这项（实际不起作用） */
+  粘贴直写授权未含: boolean;
   字段权限表改过: boolean;
   飞书: { 推送凭据齐了: boolean; 通讯录凭据齐了: boolean; 通讯录间隔分钟: number };
   录音: { 能打开: boolean; 测过: boolean; 密钥: string };
@@ -81,12 +87,13 @@ export async function 开关现状(): Promise<开关现状 | 拒> {
   if ("ok" in 人) return 人;
   const org = await 权限组织();
   const 在职 = org ? [...org.成员.keys()] : [];
-  const [开们, 不设, 扫库, 沉睡分, 待认领, 组织规则, 字段表, 推送, 通讯录, 录音, 持有, 起算, 密钥态] = await Promise.all([
+  const [开们, 不设, 扫库, 沉睡分, 待认领, 能力库值, 组织规则, 字段表, 推送, 通讯录, 录音, 持有, 起算, 密钥态] = await Promise.all([
     Promise.all(规则名们.map(async (n) => [n, await 规则开着(n)] as const)),
     不设配额开着(),
     扫库检测开着(),
     重复咨询沉睡开着(),
     待认领提醒开着(),
+    读库能力开关().catch(() => new Map<string, boolean>()),
     读组织规则(),
     getSetting<unknown>(字段权限key).then(规整字段配置),
     读飞书推送(),
@@ -97,6 +104,7 @@ export async function 开关现状(): Promise<开关现状 | 拒> {
     读起算时刻(),
     通道密钥状态(),
   ]);
+  await 载入能力开关().catch(() => {}); // 进程缓存刷到最新，下面「直写实际生效」才和业务读法同一份
   const 飞书源 = 通讯录.ok ? 通讯录.来源们.find((s) => s.源 === "feishu") : undefined;
   const 录音概况 = 录音 && "密钥" in 录音 ? 录音 : null;
   const 值 = {
@@ -105,6 +113,9 @@ export async function 开关现状(): Promise<开关现状 | 拒> {
     scan_detect: 扫库,
     repeat_sleep_assign: 沉睡分,
     pending_claim_remind: 待认领,
+    ...Object.fromEntries(粘贴开关们.map((x) => [x.k, 粘贴开关值of(x.k, 能力库值)])),
+    // 直写实际生效还要过授权层（新功能开着 = 能力() 且 库值显式 true），总览照实际生效显示；其余三项不变
+    paste_direct_write: 新功能开着(直写功能键),
     node_advance: 组织规则.节点推进.开,
     first_two: 组织规则.阶段.前两节点要沟通,
     fill_period: 组织规则.阶段.需求补全期,
@@ -131,6 +142,7 @@ export async function 开关现状(): Promise<开关现状 | 拒> {
     },
     节点推进: { 范围: 组织规则.节点推进.范围 === "新建" ? "新建" : "全部", 必填进程数: Object.keys(组织规则.节点推进.必填).length },
     超时回收: { 内贸进程数: Object.keys(组织规则.超时回收.节点天数).length, 外贸进程数: Object.keys(组织规则.超时回收.外贸节点天数 ?? {}).length, 起算日: 组织规则.超时回收.起算日 },
+    粘贴直写授权未含: 粘贴开关值of("paste_direct_write", 能力库值) && !新功能开着(直写功能键),
     字段权限表改过: Object.values(字段表).some((行) => Object.keys(行 ?? {}).length > 0),
     飞书: { 推送凭据齐了: !!推送?.配了应用, 通讯录凭据齐了: !!飞书源?.凭据.齐了, 通讯录间隔分钟: 飞书源?.间隔分钟 ?? 60 },
     录音: {
@@ -160,6 +172,7 @@ const 单键开关: Record<string, 开关键> = {
   [扫库检测开关key]: "scan_detect",
   [重复咨询沉睡开关key]: "repeat_sleep_assign",
   [待认领提醒开关key]: "pending_claim_remind",
+  ...(Object.fromEntries(粘贴开关们.map((x) => [能力键前缀 + x.键, x.k])) as Record<string, 开关键>),
 };
 const 单键动作 = (summary: string): string | null =>
   /^打开|改成不设配额/.test(summary) ? "打开" : /^关掉|改回按配额/.test(summary) ? "关掉" : null;
