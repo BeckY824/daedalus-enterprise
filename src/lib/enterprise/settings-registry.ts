@@ -6,6 +6,7 @@
  * 不做拼音首字母：仓库里没有现成的拼音 helper。
  */
 import { 新位置of } from "./settings-groups";
+import { 字典种类们, 字典定义 } from "./dict-kinds";
 
 export type 设置项 = {
   id: string;
@@ -33,7 +34,19 @@ export type 设置项 = {
 
 export const 只个人可见段: readonly string[] = ["profile", "password", "keymap", "appearance", "perm", "quota", "assign", "rules", "trash"];
 
+/**
+ * 企业选项字典的每一类一条（E-1026）：由 字典定义 生成，不手抄；新加一类自动能搜到。
+ * 锚 dict.<种类> 落在 EntDictSeg 里那一类的字典卡上，打开设置页带 #dict.<种类> 就切到那一类（seg/EntDictSeg.tsx 听地址栏和跳转事件）
+ */
+const 说明关键词 = (说明: string): string[] => 说明.split(/[，。、；：（）()\s的时或和在是]/).map((x) => x.trim()).filter((x) => x.length >= 2);
+export const 字典设置项们: readonly 设置项[] = 字典种类们.map((k) => {
+  const 定义 = 字典定义[k];
+  const 别名 = [...new Set(["选项", "下拉", "自定义", "字典", `${定义.名}选项`, `自定义${定义.名}`, `${定义.名}下拉`, ...说明关键词(定义.说明)])].filter((a) => a !== 定义.名);
+  return { id: `dict.${k}`, 段: "project", 名: 定义.名, 别名, 说明: 定义.说明, 类型: "字典", 锚: `dict.${k}`, 企业版专属: true };
+});
+
 const 原表: readonly 设置项[] = [
+  ...字典设置项们,
   {"id":"profile.name","段":"profile","名":"名字","别名":["姓名","昵称"],"说明":"改自己的显示名","类型":"字段","锚":"profile.name"},
   {"id":"profile.title","段":"profile","名":"职位","别名":["岗位"],"说明":"职位由系统管理员改","类型":"字段","锚":"seg.profile"},
   {"id":"profile.login","段":"profile","名":"登录名","别名":["账号","邮箱"],"说明":"建好后不能改","类型":"字段","锚":"profile.login"},

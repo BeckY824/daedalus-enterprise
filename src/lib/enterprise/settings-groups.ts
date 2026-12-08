@@ -67,6 +67,7 @@ const 项新位置: ReadonlyArray<[string, { 组: string; 新段: string }]> = [
   ["org.dept", { 组: "people", 新段: "成员与部门" }],
   ["org.member", { 组: "people", 新段: "成员与部门" }],
   ["org.act.orgtab", { 组: "people", 新段: "成员与部门" }],
+  ["dict", { 组: "biz", 新段: "下拉选项" }],
   ["project.roles", { 组: "biz", 新段: "下拉选项" }],
   ["project.exc_types", { 组: "biz", 新段: "下拉选项" }],
   ["project.dict", { 组: "biz", 新段: "下拉选项" }],
