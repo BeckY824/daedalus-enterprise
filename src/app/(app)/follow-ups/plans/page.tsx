@@ -107,6 +107,7 @@ export default async function PlansPage({
       存下一步={改项目下一步时间}
       进不了的客户={够不着.进不了}
       改不了的客户={够不着.改不了}
+      我负责项目的客户={够不着.我负责项目的客户}
       {...(轻 ? { ...(紧 ? { 紧 } : { 轻, 负责人 }), 每组, 补详情: 补计划详情 } : {})}
       done={[
         ...[...new Map([...teamPlans, ...myPlans].map(p => [p.id, p])).values()].map((p) => ({

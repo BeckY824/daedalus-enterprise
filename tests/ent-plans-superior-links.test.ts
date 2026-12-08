@@ -72,7 +72,7 @@ describe("计划页：上级看下属留下的事项", () => {
     // 前提：事项看得到、客户看不到（可见范围不动）
     expect(await 以谁的身份(上级.id, () => prisma.followPlan.count({ where: { customerId: c } }))).toBe(1);
     expect(await 以谁的身份(上级.id, () => prisma.customer.findUnique({ where: { id: c } }))).toBeNull();
-    expect(await 查(上级)).toEqual({ 进不了: [c], 改不了: [c] });
+    expect(await 查(上级)).toMatchObject({ 进不了: [c], 改不了: [c] });
   });
 
   it("下属留下的待办、已完成的事项也算（已完成区同样有客户名）", async () => {
@@ -88,27 +88,27 @@ describe("计划页：上级看下属留下的事项", () => {
     const c = await 客户(成员.id);
     await 计划(c, 成员.id);
     // 进得去（给链接）；上级对下属客户上的事项只能看（客户事项挡），改、删、完成入口不给
-    expect(await 查(上级)).toEqual({ 进不了: [], 改不了: [c] });
+    expect(await 查(上级)).toMatchObject({ 进不了: [], 改不了: [c] });
   });
 
   it("圈外同事的事项：上级本来就看不到，不会算进来（范围没放宽）", async () => {
     const c = await 客户(甲.id);
     await 计划(c, 甲.id);
     expect(await 以谁的身份(上级.id, () => prisma.followPlan.count({ where: { customerId: c } }))).toBe(0);
-    expect(await 查(上级)).toEqual({ 进不了: [], 改不了: [] });
+    expect(await 查(上级)).toMatchObject({ 进不了: [], 改不了: [] });
   });
 
   it("成员本人的结论不变：进不了、改不了都只有自己留下的那位", async () => {
     const c = await 客户(甲.id);
     await 计划(c, 成员.id);
-    expect(await 查(成员)).toEqual({ 进不了: [c], 改不了: [c] });
+    expect(await 查(成员)).toMatchObject({ 进不了: [c], 改不了: [c] });
   });
 
   it("不是企业版：一律空，不查", async () => {
     vi.stubEnv("CRM_ENTERPRISE", "");
     const c = await 客户(甲.id);
     await 计划(c, 成员.id);
-    expect(await 名下事项够不着(上级)).toEqual({ 进不了: [], 改不了: [] });
+    expect(await 名下事项够不着(上级)).toMatchObject({ 进不了: [], 改不了: [] });
   });
 });
 

@@ -300,7 +300,8 @@ export const 只能动自己的话 = "这条是同事名下的，你只能看，
 /**
  * 客户负责人看得到客户名下全部待办 / 计划，只能动自己名下的（E-1005，Even 12-07 定案，不做开关）：
  * 我是这位客户的负责人（客户不在公海）、事项负责人不是我、我不是系统管理员 = 拒。
- * 系统管理员照旧全可动；不是客户负责人的角色（只因项目负责人放行的等）行为不变，仍走 客户事项挡 的口径。
+ * E-1011（选 A）：只是这位客户上某个项目（没进公海）的负责人、不是客户负责人，也一样只能动自己名下的，别人的（含客户负责人的）只能看，不倒挂。
+ * 系统管理员照旧全可动；其余角色行为不变，仍走 客户事项挡 的口径。
  * 勾完成 / 取消完成、编辑、删除、顺手完成、撤销记一笔都在服务端调这一句。不是企业版 null
  */
 export async function 同事名下事项挡(me: 谁, customerId: string | null | undefined, ownerId: string | null | undefined): Promise<string | null> {
@@ -323,7 +324,9 @@ async function 同事名下事项挡于(me: 谁, 取: () => Promise<{ customerId
   const org = await 权限组织();
   if (是系统管理员(me, org)) return null;
   const c = await 看全部(() => defaultClient.customer.findUnique({ where: { id: customerId }, select: { salesOwnerId: true, pool: { select: { customerId: true } } } }));
-  return c && 是同事名下的({ 我id: me.id, 事项负责人id: ownerId, 客户负责人id: c.salesOwnerId, 客户在公海: !!c.pool, 我是系统管理员: false }) ? 只能动自己的话 : null;
+  if (!c || c.pool) return null;
+  const 项目负责人 = c.salesOwnerId !== me.id && !!(await 看全部(() => defaultClient.project.findFirst({ where: { customerId, ownerId: me.id, pooledAt: null }, select: { id: true } })));
+  return 是同事名下的({ 我id: me.id, 事项负责人id: ownerId, 客户负责人id: c.salesOwnerId, 客户在公海: false, 我是系统管理员: false, 我是项目负责人: 项目负责人 }) ? 只能动自己的话 : null;
 }
 
 /**
@@ -331,10 +334,13 @@ async function 同事名下事项挡于(me: 谁, 取: () => Promise<{ customerId
  * 市场分出去后活还归他 P-转-10；上级看下属留下的这些也一样）。只管页面上给不给入口，谁能看、谁能改的范围不在这里定。
  * - 进不了：客户详情开不了，也记不了沟通（saveFollowUp 走限定层）。客户名不给链接，计划点完成不弹记沟通的小框
  * - 改不了：进不了里头，这位客户下也没有我负责的项目，客户事项挡 不让改删。改、删按钮不给
- * 不限定的（个人版、团队版不走这里，老板、没开按组织看的）两样都空
+ * 不限定的（个人版、团队版不走这里，老板、没开按组织看的）前两样都空；第三样 我负责项目的客户 企业版下谁都给（E-1011）
  */
-export async function 名下事项够不着(me: 谁): Promise<{ 进不了: string[]; 改不了: string[] }> {
-  if (!企业版() || !(await 限定的我(defaultClient))) return { 进不了: [], 改不了: [] };
+export async function 名下事项够不着(me: 谁): Promise<{ 进不了: string[]; 改不了: string[]; 我负责项目的客户: string[] }> {
+  if (!企业版()) return { 进不了: [], 改不了: [], 我负责项目的客户: [] };
+  // E-1011：我名下有没进公海的项目的客户（页面判「只是项目负责人也只能动自己名下的」的 我是项目负责人，同 同事名下事项挡 服务端）；不限定的人也要给
+  const 我负责项目的客户 = (await defaultClient.project.findMany({ where: { ownerId: me.id, pooledAt: null }, distinct: ["customerId"], select: { customerId: true } })).map((x) => x.customerId);
+  if (!(await 限定的我(defaultClient))) return { 进不了: [], 改不了: [], 我负责项目的客户 };
   const [计划们, 待办们] = await Promise.all([
     prisma.followPlan.findMany({ distinct: ["customerId"], select: { customerId: true } }),
     prisma.task.findMany({ distinct: ["customerId"], select: { customerId: true } }),
@@ -357,5 +363,5 @@ export async function 名下事项够不着(me: 谁): Promise<{ 进不了: strin
   // 公海客户 客户事项挡 一律拒（不看有没有我负责的项目），不参与项目豁免
   const 公海的 = 客户们.filter((c) => !!c.pool).map((c) => c.id);
   const 改不了 = [...new Set([...[...进不了, ...只能看].filter((c) => !能改.has(c)), ...公海的])];
-  return { 进不了, 改不了 };
+  return { 进不了, 改不了, 我负责项目的客户 };
 }

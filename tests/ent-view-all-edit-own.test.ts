@@ -30,7 +30,8 @@ vi.mock("@/lib/prisma", async () => {
 import { defaultClient as raw } from "@/lib/prisma";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 规则 } from "@/lib/enterprise/rules";
-import { 只能动自己的话 } from "@/lib/enterprise/follow-perm";
+import { 只能动自己的话, 名下事项够不着 } from "@/lib/enterprise/follow-perm";
+import { 同事项目标签们 } from "@/lib/enterprise/plan-project-label";
 import { 是同事名下的 } from "@/lib/enterprise/colleague-item";
 import { savePlan, deletePlan, completePlan, saveFollowUp, 撤销记一笔, saveTask, toggleTask, deleteTask, deleteFollowUp } from "@/app/(app)/customers/[id]/actions";
 
@@ -191,6 +192,88 @@ describe("P-看-22 客户负责人动自己名下的计划：成", () => {
     }));
     expect(r.ok).toBe(true);
     expect((await raw.followPlan.findUnique({ where: { id: b } }))!.done).toBe(true);
+  });
+});
+
+describe("E-1011 P-看-22 只是项目负责人（不是客户负责人）也只能动自己名下的：动客户负责人名下的拒、话为只能动自己的话", () => {
+  // 销售B = 甲的项目负责人（B项目），甲的客户负责人是销售A：不能出现「客户负责人动不了项目负责人的、项目负责人却能动客户负责人的」
+  // 「按组织看客户」开着时限定层本来就让销售B 读不到 A 名下的计划（回「已经不在了」）；这里关掉它，才测到这一道「只能动自己的」
+  const 设按组织 = async (v: string) => { await raw.setting.update({ where: { key: 规则.按组织看客户.key }, data: { value: v } }); 忘掉企业版范围(); };
+  beforeAll(async () => { await 设按组织("false"); });
+  afterAll(async () => { await 设按组织("true"); });
+  it("勾选、编辑、删除客户负责人名下的待办：拒、库不变", async () => {
+    const id = await 办(甲, "客户负责人A的待办-项目负责人动", 销售A);
+    const r1 = await 以(销售B, () => toggleTask(id, true));
+    expect(r1).toEqual({ ok: false, error: 只能动自己的话 });
+    const r2 = await 以(销售B, () => saveTask({ id, customerId: 甲, title: "被改了", dueAt: new Date(基准 + 40 * 864e5).toISOString() }));
+    expect(r2).toEqual({ ok: false, error: 只能动自己的话 });
+    const r3 = await 以(销售B, () => deleteTask(id));
+    expect(r3).toEqual({ ok: false, error: 只能动自己的话 });
+    const 行 = (await raw.task.findUnique({ where: { id } }))!;
+    expect([行.done, 行.title]).toEqual([false, "客户负责人A的待办-项目负责人动"]);
+  });
+  for (const [名, 项目] of [["没挂项目", null], ["挂自己的项目", "B"]] as const) {
+    it(`${名}：编辑、删除、勾选（完成与撤销）客户负责人名下的计划：拒、库不变`, async () => {
+      const id = await 排(甲, `A的计划-项目负责人动-${名}`, 销售A, 项目 && B项目);
+      expect(await 以(销售B, () => savePlan(改计划(甲, id, "被改了")))).toEqual({ ok: false, error: 只能动自己的话 });
+      expect(await 以(销售B, () => deletePlan(id))).toEqual({ ok: false, error: 只能动自己的话 });
+      expect(await 以(销售B, () => completePlan(id))).toEqual({ ok: false, error: 只能动自己的话 });
+      await raw.followPlan.update({ where: { id }, data: { done: true, doneAt: new Date() } });
+      expect((await 以(销售B, () => completePlan(id, false))).ok).toBe(false);
+      const 行 = (await raw.followPlan.findUnique({ where: { id } }))!;
+      expect([行.subject, 行.done]).toEqual([`A的计划-项目负责人动-${名}`, true]);
+    });
+  }
+  it("顺手完成 saveFollowUp 带客户负责人名下的计划：拒、计划没完成", async () => {
+    const id = await 排(甲, "A的计划-项目负责人顺手", 销售A, B项目);
+    const r = await 以(销售B, () => saveFollowUp({
+      customerId: 甲, type: "PHONE", content: "电话沟通了下一步安排，客户确认了时间", status: "已完成",
+      occurredAt: new Date().toISOString(), 附带: { tasks: [], 完成计划: id },
+    }));
+    expect(r.ok).toBe(false);
+    expect((await raw.followPlan.findUnique({ where: { id } }))!.done).toBe(false);
+  });
+  it("勾自己名下的待办、计划、编辑删除自己的：过", async () => {
+    const t = await 办(甲, "B自己的待办", 销售B);
+    expect((await 以(销售B, () => toggleTask(t, true))).ok).toBe(true);
+    expect((await raw.task.findUnique({ where: { id: t } }))!.done).toBe(true);
+    expect((await 以(销售B, () => deleteTask(t))).ok).toBe(true);
+    const p = await 排(甲, "B自己的计划", 销售B, B项目);
+    expect((await 以(销售B, () => savePlan(改计划(甲, p, "B改的")))).ok).toBe(true);
+    expect((await 以(销售B, () => completePlan(p))).ok).toBe(true);
+    expect((await raw.followPlan.findUnique({ where: { id: p } }))!.done).toBe(true);
+    const q = await 排(甲, "B自己的计划二", 销售B, B项目);
+    expect((await 以(销售B, () => deletePlan(q))).ok).toBe(true);
+    expect(await 计划在(q)).toBe(false);
+  });
+  it("不倒挂：客户负责人动项目负责人名下的也拒（同一个话）", async () => {
+    const id = await 办(甲, "B的待办-客户负责人动", 销售B);
+    expect(await 以(销售A, () => toggleTask(id, true))).toEqual({ ok: false, error: 只能动自己的话 });
+  });
+  it("系统管理员照旧能动", async () => {
+    const id = await 办(甲, "B的待办-管理员动", 销售A);
+    expect((await 以(总管, () => toggleTask(id, true))).ok).toBe(true);
+  });
+  it("页面同一判定：项目负责人看客户负责人名下的不可勾；自己的、公海、系统管理员可勾", () => {
+    const 可勾 = (q: Partial<Parameters<typeof 是同事名下的>[0]>) => !是同事名下的({ 我id: 销售B, 事项负责人id: 销售A, 客户负责人id: 销售A, 客户在公海: false, 我是系统管理员: false, 我是项目负责人: true, ...q });
+    expect(可勾({})).toBe(false);
+    expect(可勾({ 事项负责人id: 销售B })).toBe(true);
+    expect(可勾({ 客户在公海: true })).toBe(true);
+    expect(可勾({ 我是系统管理员: true })).toBe(true);
+    expect(可勾({ 我是项目负责人: false })).toBe(true); // 既不是客户负责人也不是项目负责人：不进这一道
+  });
+  it("计划页 / 复盘页拿到的「我负责项目的客户」：项目负责人 = 有她的客户；客户负责人没项目的客户不在里面", async () => {
+    expect((await 以(销售B, () => 名下事项够不着({ id: 销售B, role: 角色[销售B] }))).我负责项目的客户).toEqual([甲]);
+    expect((await 以(销售A, () => 名下事项够不着({ id: 销售A, role: 角色[销售A] }))).我负责项目的客户).toEqual([戊]);
+  });
+  it("看不到的同事项目上的计划标签写实际项目名 · 当前节点名（项目名要露出）", async () => {
+    const m = await 以(销售A, () => 同事项目标签们(甲, [B项目, "不存在的项目"]));
+    const 项目 = (await raw.project.findUnique({ where: { id: B项目 } }))!;
+    expect(m.get(B项目)).toContain("QA-B的项目");
+    expect(m.get(B项目)).toContain(" · ");
+    expect(m.get(B项目)).not.toContain(销售B);
+    expect(m.has("不存在的项目")).toBe(false);
+    expect(项目.name).toBe("QA-B的项目");
   });
 });
 
