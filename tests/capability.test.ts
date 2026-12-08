@@ -2,7 +2,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { 能力, 能力表, 能力来源, 二阶段前已有, 恒开能力, 底线能力, 能力层级, 轻量预设, 新客户默认关, 注入能力来源, 注入授权读取, 注入开关读取, 授权模式判定, type 授权, type 授权状态 } from "@/lib/capability";
-import { 新功能默认关 } from "@/lib/capability-data";
 
 const 还原: Array<() => void> = [];
 let 旧环境: string | undefined;
@@ -181,7 +180,7 @@ describe("底线三层", () => {
     expect([...新客户默认关].sort()).toEqual([...关五项].sort());
     for (const k of 全) {
       if (关五项.includes(k)) expect(轻量预设[k], k).toBe(false);
-      else expect(轻量预设[k], k).toBe(!新功能默认关.includes(k));
+      else expect(轻量预设[k], k).toBe(true);
     }
     for (const k of ["soft-delete", "dedup-trace", "recycle-bin", "audit-log"] as const) expect(轻量预设[k]).toBe(true);
     expect(轻量预设["scene-pack"]).toBe(true);

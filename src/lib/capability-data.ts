@@ -33,7 +33,6 @@ export const 能力表 = {
   首页看板: "dashboard", // app/(app)/dashboard
   跟进权限: "follow-perm", // enterprise/follow-perm.ts
   释放上限: "release-cap", // enterprise/release-cap.ts
-  查重留痕卡: "dedup-trace-card", // 客户详情「查重留痕」只读卡（二阶段 4.4；新增，默认关，用 新功能开着() 判断）
   场景包: "scene-pack", // 设置 → 开关全览的场景包入口（P2-L3i；新增，现状模式关）
 } as const;
 
@@ -63,13 +62,10 @@ export const 新客户默认关: readonly 能力key[] = Object.freeze([
   能力表.异议判断,
 ] as 能力key[]);
 
-/** 二阶段新功能（用 新功能开着() 判断、没签字不开）：轻量预设也写 false，开通新客户时不会被预设成开。和 E-771 那五项分开列，不动原件 */
-export const 新功能默认关: readonly 能力key[] = Object.freeze([能力表.查重留痕卡] as 能力key[]);
-
 /**
  * 「轻量预设」：新客户开通时写进开关的默认值（开通脚本用；c2 没有授权文件、处在「现状能力」，不读它）。
  * 恒开和底线恒 true；增强层除 新客户默认关 五项外全开。
  */
 export const 轻量预设: Readonly<Record<能力key, boolean>> = Object.freeze(
-  Object.fromEntries(全部key.map((k) => [k, 能力层级(k) !== "增强" || (!新客户默认关.includes(k) && !新功能默认关.includes(k))])) as Record<能力key, boolean>,
+  Object.fromEntries(全部key.map((k) => [k, 能力层级(k) !== "增强" || (!新客户默认关.includes(k))])) as Record<能力key, boolean>,
 );
