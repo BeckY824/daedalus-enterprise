@@ -1005,7 +1005,7 @@ export async function 读项目列表(
 
   const [users, { 邀请, 申请: 申请们 }, 待复核] = await Promise.all([
     负责人候选(),
-    待我回的邀请与待我批的申请(me),
+    待我回的邀请与待我批的申请(me, 企),
     企 ? 待我复核的(me) : Promise.resolve([]),
   ]);
   const 全部行 = await 拼项目行(me, rows, { ...条件, 超时线们, 待复核, 跳过: 列表跳过 });
