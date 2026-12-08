@@ -169,6 +169,6 @@ describe("压轻：同一份轻列表只压一次", () => {
 describe("页面接线", () => {
   it("跟进计划页按 限定的我 判不限定", () => {
     const 源 = fs.readFileSync(path.resolve(__dirname, "../src/app/(app)/follow-ups/plans/page.tsx"), "utf8");
-    expect(源).toMatch(/取计划页\(prisma, 每组, me\.id, \(await 限定的我\(defaultClient\)\) \? undefined : 缓存着\)/);
+    expect(源).toMatch(/取计划页\(prisma, 每组, me\.id, \(await 限定的我\(defaultClient\)\) \? undefined : 缓存着(, 可见)?\)/);
   });
 });

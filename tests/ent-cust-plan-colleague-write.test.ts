@@ -108,12 +108,23 @@ describe("销售（客户负责人）动同事项目上的计划：服务端拦"
     expect(r.ok).toBe(false);
     expect((await raw.followPlan.findUnique({ where: { id } }))!.done).toBe(false);
   });
-  it("没挂项目的（含市场留下的）、自己项目上的、自己名下的照旧能删、能改", async () => {
+  it("自己项目上的、自己名下的照旧能删、能改；市场留下的不挂项目计划被拒（E-927）", async () => {
     const 市场的 = await 排("市场留下的客户层计划", 市场, null);
     const A的 = await 排("A项目计划", 销售A, A项目);
-    expect((await 以(销售A, () => deletePlan(市场的))).ok).toBe(true);
+    expect((await 以(销售A, () => deletePlan(市场的))).ok).toBe(false);
+    expect(await 存在(市场的)).toBe(true);
     expect((await 以(销售A, () => savePlan(改参(A的, "A改自己的")))).ok).toBe(true);
     expect((await 以(销售A, () => completePlan(A的))).ok).toBe(true);
+  });
+  it("E-925：别人名下不挂项目的计划（销售 B 的客户层计划）：客户负责人 A 改 / 删 / 完成都被拒，计划不变；销售 B 自己照旧能动", async () => {
+    const id = await 排("B客户层计划", 销售B, null);
+    expect((await 以(销售A, () => savePlan(改参(id, "A想改")))).ok).toBe(false);
+    expect((await 以(销售A, () => deletePlan(id))).ok).toBe(false);
+    expect((await 以(销售A, () => completePlan(id))).ok).toBe(false);
+    const 行 = await raw.followPlan.findUnique({ where: { id } });
+    expect(行!.subject).toBe("B客户层计划");
+    expect(行!.done).toBe(false);
+    expect((await 以(销售B, () => savePlan(改参(id, "B改自己的")))).ok).toBe(true);
   });
   it("B 自己动自己项目上的计划照旧可以（本人的永远留下）", async () => {
     const id = await 排("B自己的", 销售B, B项目);

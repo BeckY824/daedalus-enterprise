@@ -1,7 +1,8 @@
 import { prisma, defaultClient } from "@/lib/prisma";
 import { 限定的我 } from "@/lib/team-scope";
 import { 缓存着 } from "@/lib/home-cache";
-import { 未完成轻列表, 取详情 } from "@/lib/plans-page";
+import { 未完成轻列表, 取详情, type 可见条件 } from "@/lib/plans-page";
+import { 跨客户计划可见条件, 跨客户待办可见条件 } from "@/lib/enterprise/customer-follow-feed";
 import { 回访计划去项目 } from "./after-sale-plan-link";
 import { 看得到的客户 } from "@/lib/project/db";
 import { 市场进不了详情的 } from "@/lib/enterprise/market-view-db";
@@ -22,12 +23,23 @@ import {
  * 分页在服务端：轻列表上挑出当页的 20 条（挑一页），只取这 20 条的详情和它们客户的进行中项目。
  */
 /**
+ * 待办同藏（E-925 / E-928，12-07 补复盘页）：复盘页、首页「今日待办」卡的计划 + 待办同计划页同一把可见条件，
+ * 客户负责人看不到同事不挂项目的计划 / 待办；带条件时 未完成轻列表 不走共用缓存键（因人而异）。没给 我 = 不滤（老调用照旧）。
+ * 非企业版 / 不用藏 / 系统管理员 = 两条都是 null = 全列、仍走共用缓存
+ */
+async function 可见of(我?: 谁): Promise<可见条件 | undefined> {
+  if (!我) return undefined;
+  const 人 = { id: 我.id, role: 我.role ?? undefined };
+  return { 计划: await 跨客户计划可见条件(人), 待办: await 跨客户待办可见条件(人) };
+}
+
+/**
  * 只要四张卡的条数时（首页「今日待办」卡）：同一份轻列表、同一层限定、同一个 挑一页，
  * 所以首页卡上的数 = 点进 /overview?f=today（或 f=overdue）列出来的条数。不取详情
  */
-export async function 复盘待办计数(只看?: string | readonly string[], now: ReturnType<typeof dayjs> = dayjs()): Promise<复盘待办["计数"]> {
+export async function 复盘待办计数(只看?: string | readonly string[], now: ReturnType<typeof dayjs> = dayjs(), 我?: 谁): Promise<复盘待办["计数"]> {
   const 共用 = (await 限定的我(defaultClient)) ? undefined : 缓存着;
-  return 挑一页(await 未完成轻列表(prisma, 共用), { 只看, now }).计数;
+  return 挑一页(await 未完成轻列表(prisma, 共用, await 可见of(我)), { 只看, now }).计数;
 }
 
 export async function 复盘待办of(
@@ -35,9 +47,10 @@ export async function 复盘待办of(
   q: { 卡?: 待办卡; 页?: number; now?: ReturnType<typeof dayjs>; 每页?: number; 我id?: string; 我?: 谁 } = {},
 ): Promise<复盘待办> {
   const 共用 = (await 限定的我(defaultClient)) ? undefined : 缓存着;
-  const 全部 = await 未完成轻列表(prisma, 共用);
+  const 可见 = await 可见of(q.我 ?? (q.我id ? { id: q.我id } : undefined));
+  const 全部 = await 未完成轻列表(prisma, 共用, 可见);
   const { 计数, 总数, 页, 要 } = 挑一页(全部, { 只看, 卡: q.卡, 页: q.页, now: q.now ?? dayjs(), 每页: q.每页 ?? 复盘待办每页 });
-  return { 计数, 总数, 页, 行: await 补详情(要, q.我id, q.我) };
+  return { 计数, 总数, 页, 行: await 补详情(要, q.我id, q.我, 可见) };
 }
 
 /** 「全部待办」的三列看板（挑看板）：同一份轻列表、同一层限定，三列各取前几条的详情，一次查 */
@@ -46,9 +59,10 @@ export async function 复盘看板of(
   q: { now?: ReturnType<typeof dayjs>; 每列?: number; 我id?: string; 我?: 谁 } = {},
 ): Promise<复盘看板> {
   const 共用 = (await 限定的我(defaultClient)) ? undefined : 缓存着;
-  const 全部 = await 未完成轻列表(prisma, 共用);
+  const 可见 = await 可见of(q.我 ?? (q.我id ? { id: q.我id } : undefined));
+  const 全部 = await 未完成轻列表(prisma, 共用, 可见);
   const { 计数, 列 } = 挑看板(全部, { 只看, now: q.now ?? dayjs(), 每列: q.每列 ?? 看板每列 });
-  const 行们 = await 补详情(看板列们.flatMap((k) => 列[k].要), q.我id, q.我);
+  const 行们 = await 补详情(看板列们.flatMap((k) => 列[k].要), q.我id, q.我, 可见);
   const 按键 = new Map(行们.map((r) => [r.key, r]));
   const 摆 = (k: 看板列) => ({ 总数: 列[k].总数, 行: 列[k].要.flatMap((x) => (按键.has(x.key) ? [按键.get(x.key)!] : [])) });
   return { 计数, 列: { overdue: 摆("overdue"), today: 摆("today"), later: 摆("later") } };
@@ -58,10 +72,10 @@ export async function 复盘看板of(
  * 挑出来的那几条取详情 + 客户的进行中项目（名字、级别、去哪）；顺序照 要。
  * 给了 我（id + 角色）：去项目页的直接给它会跳去的客户页地址（customer-detail-direct.ts 项目链接们，跳转优化 PR-A：不经过重定向那段空白）
  */
-async function 补详情(要: readonly { key: string; 组: 组 }[], 给的我id?: string, 我?: 谁): Promise<复盘待办行[]> {
+async function 补详情(要: readonly { key: string; 组: 组 }[], 给的我id?: string, 我?: 谁, 可见?: 可见条件): Promise<复盘待办行[]> {
   if (!要.length) return [];
   const 我id = 我?.id ?? 给的我id;
-  const { plans, tasks } = await 取详情(prisma, 要.map((x) => x.key));
+  const { plans, tasks } = await 取详情(prisma, 要.map((x) => x.key), undefined, 可见);
   const 客户们 = [...new Set([...plans.map((p) => p.customerId), ...tasks.map((t) => t.customerId)])];
   // Task / FollowPlan 不挂项目：客户有进行中的项目就带它的名字、点了去项目页；同一个客户几个都在进行的，取最近动过的那个
   const 项目们 = await prisma.project.findMany({

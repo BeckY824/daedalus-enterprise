@@ -1,4 +1,6 @@
 import { 角色名, type 业务角色 } from "@/lib/sync/dept-policy";
+import type { 组织 } from "@/lib/enterprise/org-core";
+import { 是系统管理员 } from "@/lib/enterprise/permissions";
 
 /**
  * 客户详情页计划块的归属标注（E-560 第 6 项）：市场把客户转给销售后，市场留下的计划不搬（P-转-10），
@@ -28,21 +30,48 @@ export function 计入待办数的计划<T extends { 他人?: boolean }>(计划�
   return 计划们.filter((p) => !p.他人);
 }
 
+/** 待办（Task）同口径：卡头 N 只数自己的，别人名下的（上级等看卡时列出的）不进数（12-07）；没标 他人 = 本人 */
+export function 计入待办数的待办<T extends { 他人?: boolean }>(待办们: T[]): T[] {
+  return 待办们.filter((t) => !t.他人);
+}
+
 /**
- * 客户详情页待办计划只留我看得到的（P-看-12、P-界面-62）：没挂项目的（含 P-转-10 市场留下的客户层计划）、
- * 挂在我看得到的项目上的、本人的；其余只数条数，标题、负责人、链接都不给。可见项目 id 用沟通汇总已算好的那一份
+ * 客户详情页待办计划只留我看得到的（P-看-12、P-界面-62）：挂在我看得到的项目上的、本人的；其余只数条数，标题、负责人、链接都不给。
+ * 没挂项目的：默认照给（含 P-转-10 市场留下的客户层计划）；传了 藏无项目 时（E-925，Even 选 A：客户负责人看到别人名下不挂项目的计划也动不了、
+ * 还会误以为是自己的事）别人名下的也进隐藏（含市场 / 渠运转客户时留下的，E-927 Even 选 A：例外人名单恒空，字段留着不动接口）。可见项目 id 用沟通汇总已算好的那一份
  */
 export function 滤同事项目计划<T extends { ownerId: string; projectId: string | null }>(
   计划们: T[],
   可见项目: ReadonlySet<string>,
   我: string,
+  藏无项目?: { 例外人: ReadonlySet<string> } | null,
 ): { 留下: T[]; 隐藏数: number; 隐藏: T[] } {
-  const 留下 = 计划们.filter((p) => p.projectId == null || p.ownerId === 我 || 可见项目.has(p.projectId));
+  const 留下 = 计划们.filter((p) => {
+    if (p.ownerId === 我) return true;
+    if (p.projectId == null) return !藏无项目 || 藏无项目.例外人.has(p.ownerId);
+    return 可见项目.has(p.projectId);
+  });
   const 隐藏 = 计划们.filter((p) => !留下.includes(p));
   return { 留下, 隐藏数: 隐藏.length, 隐藏 };
 }
 
-/** 「同事项目上还有 N 条」只数挂在还在推的同事项目上的（P-看-12、P-界面-62 只数同事在推的）：已结束 / 公海里的项目上的不数也不显示。在推项目 id 由调用方按 在推项目条件 查 */
+/** 「同事还有 N 条待办」：挂在还在推的同事项目上的 + 别人名下不挂项目的（P-看-12、P-界面-62 项目只数同事在推的）：已结束 / 公海里的项目上的不数也不显示。在推项目 id 由调用方按 在推项目条件 查 */
 export function 数同事在推项目的计划(隐藏: readonly { projectId: string | null }[], 在推项目: ReadonlySet<string>): number {
-  return 隐藏.filter((p) => p.projectId != null && 在推项目.has(p.projectId)).length;
+  return 隐藏.filter((p) => p.projectId == null || 在推项目.has(p.projectId)).length;
+}
+
+/**
+ * 「谁触发隐藏不挂项目的同事计划」唯一的一份口径（E-925）：客户页、AI 查客户详情、AI 通用查数、服务端写计划的挡共用，不再各写一遍。
+ * 我是这位客户的负责人、又不是系统管理员（销售、销售管理、总管理当了客户负责人都算）→ 返回 { 例外人 }（E-927：市场 / 渠运留下的也藏、只计数，例外人恒空）；
+ * 其余（不是客户负责人、系统管理员、组织读不到）→ null = 不藏。项目负责人 B 不是客户负责人 → null
+ */
+export function 藏无项目of(
+  org: 组织 | null,
+  我: { id: string; role?: string },
+  客户负责人id: string | null | undefined,
+  计划人们: Iterable<string>,
+): { 例外人: Set<string> } | null {
+  if (!org || !客户负责人id || 客户负责人id !== 我.id || 是系统管理员(我, org)) return null;
+  void 计划人们;
+  return { 例外人: new Set<string>() };
 }

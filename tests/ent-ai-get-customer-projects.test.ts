@@ -154,4 +154,19 @@ describe("get_customer 带项目", () => {
     const 经理看 = await 以谁的身份(经理.id, () => 读客户(c, 经理));
     expect((经理看.data as { nextPlan: string | null }).nextPlan).toContain("丙项目的计划");
   });
+  it("E-925 二：待办（Task）同藏——客户负责人查不到同事 / 市场留下的待办标题，自己的照给；经理非负责人看得全", async () => {
+    await setSetting(规则.按组织看客户.key, true);
+    await prisma.entMember.createMany({ data: [{ userId: 经理.id, bizRole: "sales_mgr" }, { userId: 乙.id, managerId: 经理.id }, { userId: 丙.id, managerId: 经理.id }] });
+    invalidateSettingsCache();
+    忘掉企业版范围();
+    const c = await 客户(乙.id);
+    const 排待办 = (title: string, ownerId: string) => prisma.task.create({ data: { customerId: c, ownerId, title, dueAt: new Date(基准 + 400 * 864e5) } });
+    await 排待办("丙留下的待办", 丙.id);
+    await 排待办("乙自己的待办", 乙.id);
+    const 乙看 = JSON.stringify(await 以谁的身份(乙.id, () => 读客户(c, 乙)));
+    expect(乙看).not.toContain("丙留下的待办");
+    expect(乙看).toContain("乙自己的待办");
+    const 经理看 = JSON.stringify(await 以谁的身份(经理.id, () => 读客户(c, 经理)));
+    expect(经理看).toContain("丙留下的待办");
+  });
 });

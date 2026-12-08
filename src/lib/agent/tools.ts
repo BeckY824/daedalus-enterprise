@@ -6,7 +6,7 @@
  *   data：   喂回模型的结构化内容（截断过，控制上下文）
  *   records：这次读到的跟进记录（带编号），最终回答里的 [n] 引用它们
  */
-import { 滤同事项目计划 } from "@/lib/enterprise/plan-owner-view";
+import { 滤同事项目计划, 藏无项目of } from "@/lib/enterprise/plan-owner-view";
 import { 订单展示金额, 合计金额, 按展示金额分组 } from "@/lib/project/order-amount";
 import { 后售条件, 后售项目们 } from "@/lib/project/after-sale";
 import type { Dayjs } from "dayjs";
@@ -34,7 +34,7 @@ import { 仅创建人ids, 仅创建人条件 } from "../project/list";
 import { 已排除历史导入字, 不进统计, 历史分析的, 仅记录用的, 是历史分析, 是仅记录用, 是历史成交无合同, 来源字, 并条件, 人名显示 } from "../project/system-created";
 import { 企业版 } from "../enterprise/switch";
 import { 只算有效, 只算无效 } from "../enterprise/meaningless-dup";
-import { 客户跟进可见条件, 跨客户跟进可见条件 } from "../enterprise/customer-follow-feed";
+import { 客户跟进可见条件, 跨客户跟进可见条件, 跨客户计划可见条件, 跨客户待办可见条件, 计划项目被省略, 计划项目省略话 } from "../enterprise/customer-follow-feed";
 import { 认渠道触点 } from "../enterprise/touchpoint";
 import { 主联系人号码选, 主联系人电话, 客户电话 } from "../enterprise/primary-contact-phone";
 import { 启用渠道条件 } from "../enterprise/channel-main";
@@ -62,7 +62,7 @@ import { 校验规格, 说人话, 编译, 能查的表, 查询表, 分组上限,
 import { 限定的我 } from "../team-scope";
 import { 字段权限of } from "../enterprise/field-perm";
 import { 能看提成 } from "../project/commission-db";
-import { 读组织 } from "../enterprise/org";
+import { 读组织, 权限组织 } from "../enterprise/org";
 import { buildProposal, 默认填到客户, describeProposal, missingFields, 可改字段表, 档案能改的字段, type Proposal, type ProposalKind } from "./proposals";
 import { FOLLOW_TYPES, FOLLOW_METHODS, FOLLOW_STATUSES, DECISION_STATUSES, LEAD_STATUSES } from "../constants";
 import { 项目写工具 } from "./project-tools";
@@ -509,7 +509,7 @@ export const TOOLS: Tool[] = [
             select: { name: true, position: true, phone: true, wechat: true, email: true, isPrimary: true, contactMethods: 主联系人号码选.select.contactMethods },
             orderBy: 主联系人号码选.orderBy,
           },
-          tasks: { where: { done: false }, select: { title: true, dueAt: true, dueOn: true } },
+          tasks: { where: { done: false }, select: { title: true, dueAt: true, dueOn: true, ownerId: true } },
           plans: { where: { done: false }, select: { id: true, subject: true, plannedAt: true, plannedOn: true, method: true, projectId: true, ownerId: true } },
           followUps: { ...(可见跟进 ? { where: 可见跟进 } : {}), orderBy: { occurredAt: "desc" }, take: 20, select: { id: true, type: true, title: true, content: true, occurredAt: true, duration: true, owner: { select: { name: true } }, source: { select: { text: true } } } },
         },
@@ -541,7 +541,12 @@ export const TOOLS: Tool[] = [
           })
         : [];
       // 同事项目上的计划不给（P0-3，P-看-12）：只留没挂项目的、挂在上面这几个看得到的项目上的、本人的（和客户页同一个滤法，lib/enterprise/plan-owner-view.ts）
-      c.plans = earliestScheduled(只用项目 ? 滤同事项目计划(c.plans, new Set(项目行.map((p) => p.id)), ctx.userId).留下 : c.plans, (p) => scheduleOrder(p.plannedAt, p.plannedOn), 1);
+      // E-925：我是客户负责人（不是系统管理员）时，别人名下不挂项目的计划也不给（含市场 / 渠运留下的也藏，E-927），同客户页
+      const 组织 = 只用项目 && c.salesOwnerId === ctx.userId ? await 权限组织() : null;
+      const 藏无项目 = 藏无项目of(组织, { id: ctx.userId }, c.salesOwnerId, c.plans.map((p) => p.ownerId));
+      // 待办（Task）同口径：要藏时只留本人的
+      if (只用项目 && 藏无项目) c.tasks = c.tasks.filter((t) => t.ownerId === ctx.userId);
+      c.plans = earliestScheduled(只用项目 ? 滤同事项目计划(c.plans, new Set(项目行.map((p) => p.id)), ctx.userId, 藏无项目).留下 : c.plans, (p) => scheduleOrder(p.plannedAt, p.plannedOn), 1);
       const 项目负责人 = 项目行.length
         ? new Map((await prisma.user.findMany({ where: { id: { in: [...new Set(项目行.map((p) => p.ownerId))] } }, select: { id: true, name: true } })).map((u) => [u.id, u.name]))
         : new Map<string, string>();
@@ -1293,6 +1298,18 @@ export const TOOLS: Tool[] = [
         const 可见跟进 = await 跨客户跟进可见条件(await 读我(ctx.userId));
         if (可见跟进) where = { AND: [where, 可见跟进] };
       }
+      // 跟进计划同客户页（E-925）：同事项目上的、客户负责人名下别人不挂项目的计划主题不给，计数、分组、取行共用这个 where；不是企业版只用项目 = null 不变
+      let 计划省略话 = "";
+      if (规格.表 === "跟进计划") {
+        const 可见计划 = await 跨客户计划可见条件(await 读我(ctx.userId));
+        if (可见计划) where = { AND: [where, 可见计划] };
+        if (可见计划 && 计划项目被省略.has(可见计划)) 计划省略话 = `；${计划项目省略话}`;
+      }
+      // 任务（待办）同口径：客户转给新负责人后，同事留下的待办对客户负责人藏起；计数、分组、取行共用这个 where；不是企业版只用项目 / 不用藏 = null 不变
+      if (规格.表 === "任务") {
+        const 可见待办 = await 跨客户待办可见条件(await 读我(ctx.userId));
+        if (可见待办) where = { AND: [where, 可见待办] };
+      }
       const 表定义 = 查询表(规格.表, ctx.b);
       /*
         E-846 创建人只读视图：只因「自己建的」才看得到的项目（仅创建人ids），钱和合同状态不给——
@@ -1370,6 +1387,7 @@ export const TOOLS: Tool[] = [
       const 排除话 = 企业版() && 提丢单流失(规格) ? 已排除历史导入字(await 数已排除历史导入()) : null;
       const 补一句 = (未归属 ? `；另有 ${未归属} 位未归属联系人（从客户上移出的）不在这张表里，联系人页里看得到` : "")
         + 隐话
+        + 计划省略话
         + (排除话 ? `；${排除话}（回答丢单 / 流失时在答案末尾原样带上这一句）` : "")
         + (无效沟通数 ? `；另有 ${无效沟通数} 条不算有效沟通，没数进来` : "");
       const 额外可见 = {

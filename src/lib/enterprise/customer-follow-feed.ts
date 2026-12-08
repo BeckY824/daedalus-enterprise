@@ -27,8 +27,9 @@ import { 客户名下交付结清 } from "@/lib/project/after-sale";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 视图中跳过 } from "@/lib/enterprise/view-as";
 import { 企业版只用项目 } from "@/lib/enterprise/project-only";
+import { 藏无项目of } from "@/lib/enterprise/plan-owner-view";
 import { 被遮沟通条件, 被遮沟通条件宽, 被遮的沟通们, 市场可全看创建人们, 是市场创建全看客户, 是导入旧跟进们, 客户非导入跟进ids, 创建人们客户非导入跟进ids } from "./market-view-db";
-import { 分段查, 分片 } from "@/lib/sql-chunk";
+import { 分段查, 分片, SQL_每段 } from "@/lib/sql-chunk";
 
 /** 判客户看不看得到用哪个：服务端动作（翻页）现读 看得到的客户；客户页渲染传请求内缓存的 页面看得到的客户（lib/project/visible-customers.ts） */
 export type 可见法 = (ids: string[]) => Promise<Set<string>>;
@@ -408,6 +409,74 @@ export async function 跨客户跟进可见条件(me: { id: string; role?: strin
   const 非导入ids = await 创建人们客户非导入跟进ids([...创建人们]);
   if (!非导入ids.length) return 基线;
   return { OR: [非导入条件(非导入ids), 基线] };
+}
+
+/**
+ * 跨客户版的客户页计划口径（AI 通用查数查「跟进计划」表，E-925 补口子）：和客户页 滤同事项目计划 同一把尺——
+ *   本人的；挂在我看得到的项目上的（项目条件同 跨客户跟进可见条件）；不挂项目的：我不是这位客户的负责人 / 我是系统管理员时照给，
+ *   我是客户负责人时别人名下的不给，含市场 / 渠运留下的也藏（E-927）（口径来自 plan-owner-view 的 藏无项目of，这里只翻成 where）。
+ * 不是企业版只用项目、或什么都不用滤（系统管理员）= null
+ */
+export async function 跨客户计划可见条件(me: { id: string; role?: string }): Promise<Prisma.FollowPlanWhereInput | null> {
+  if (!(await 企业版只用项目())) return null;
+  const [项目读, 客户读, 回避, org] = await Promise.all([
+    项目读条件(defaultClient),
+    客户读条件(defaultClient),
+    回避豁免(me).then((免) => (免 ? null : 不回避条件(prisma, me.id))),
+    权限组织(),
+  ]);
+  // 「我是客户负责人时」藏不藏、谁是例外（市场 / 渠运）：问同一个纯函数（把客户负责人设成我自己），客户是不是我的在 where 里按客户判
+  const 藏 = 藏无项目of(org, me, me.id, org?.成员.keys() ?? []);
+  if (!项目读 && !客户读 && !回避 && !藏) return null;
+  const 看得到的项目: Prisma.ProjectWhereInput = { AND: [
+    ...(项目读 ? [项目读 as Prisma.ProjectWhereInput] : []),
+    { OR: [{ customer: { AND: [...(客户读 ? [客户读 as Prisma.CustomerWhereInput] : []), { deletedAt: null }] } }, { pooledAt: null, ownerId: me.id }] },
+    ...(回避 ? [回避] : []),
+  ] };
+  // 计划表上没有项目关联（只有 projectId 列）：先取计划上出现过的项目 id，再按「看得到的项目」滤出看得到的；名单长的一边改写成 notIn。
+  // 过 SQLite 参数上限（P2029）的一边不写进 where：两边都超 SQL_每段（500）时只留不挂项目的和本人的（宁可少给，不能多给），
+  // 并把返回的 where 记进 计划项目被省略，调用方（AI 查数）据此在答案里带一句「项目上的计划未计入」，不静默。
+  // 门槛 500 而不是 900：这段名单之外还有团队范围客户条件、me.id、例外人、查数过滤共用同一句 SQL 的 999 个参数
+  const 计划项目ids = (await defaultClient.followPlan.findMany({ where: { projectId: { not: null } }, distinct: ["projectId"], select: { projectId: true } })).map((r) => r.projectId!);
+  const 看得到 = new Set((await 分段查(计划项目ids, (段) => defaultClient.project.findMany({ where: { AND: [{ id: { in: 段 } }, 看得到的项目] }, select: { id: true } }))).map((x) => x.id));
+  const 看不到ids = 计划项目ids.filter((id) => !看得到.has(id));
+  const 项目段: Prisma.FollowPlanWhereInput[] = 看得到.size <= 看不到ids.length
+    ? (看得到.size <= SQL_每段 ? [{ OR: 按段("projectId", [...看得到], false) }] : [])
+    : (看不到ids.length <= SQL_每段 ? [{ projectId: { not: null }, AND: 按段("projectId", 看不到ids, true) }] : []);
+  const 条件: Prisma.FollowPlanWhereInput = { OR: [
+    { ownerId: me.id },
+    {
+      projectId: null,
+      OR: [
+        ...(藏 ? [{ NOT: { customer: { is: { salesOwnerId: me.id } } } }, ...按段("ownerId", [...藏.例外人], false)] : [{}]),
+      ],
+    },
+    ...项目段,
+  ] };
+  if (!项目段.length) 计划项目被省略.add(条件);
+  return 条件;
+}
+
+/**
+ * 跨客户版的待办（Task）可见条件（计划页「全部成员」「已完成」，E-925 二）：同 跨客户计划可见条件 的不挂项目那一半——
+ * 我是客户负责人（不是系统管理员）时别人名下的待办不给，含市场 / 渠运留下的；本人的照给。待办不挂项目，没有项目那一段。
+ * 不是企业版只用项目、或不用藏 = null（口径同 藏无项目of，把客户负责人设成我自己，客户是不是我的在 where 里按客户判）
+ */
+export async function 跨客户待办可见条件(me: { id: string; role?: string }): Promise<Prisma.TaskWhereInput | null> {
+  if (!(await 企业版只用项目())) return null;
+  const 藏 = 藏无项目of(await 权限组织(), me, me.id, []);
+  return 藏 ? { OR: [{ ownerId: me.id }, { NOT: { customer: { is: { salesOwnerId: me.id } } } }] } : null;
+}
+
+/** 名单超门槛、项目上的计划没算进条件的那个 where（AI 查数据此带一句说明，不静默少给） */
+export const 计划项目被省略 = new WeakSet<object>();
+export const 计划项目省略话 = "数据量大，项目上的计划未计入";
+
+/** 一串 id 按段写成 in / notIn 条件（每段 400 个，走 分片，守 P2029）；空名单 in = 什么都不中、notIn = 全中 */
+function 按段(列: "projectId" | "ownerId", ids: string[], 非: boolean): Prisma.FollowPlanWhereInput[] {
+  const 出: Prisma.FollowPlanWhereInput[] = [];
+  for (const 段 of 分片(ids, 400)) 出.push({ [列]: 非 ? { notIn: 段 } : { in: 段 } });
+  return 出.length ? 出 : [非 ? {} : { id: { in: [] } }];
 }
 
 /**
