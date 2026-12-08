@@ -113,12 +113,12 @@ it("按钮不变灰：空着点「建好」就地标红、写「还差 N 项」�
     expect(await 建好.isDisabled()).toBe(false);
     await 建好.click();
     await 框.getByRole("status").filter({ hasText: /还差 \d+ 项/ }).waitFor();
-    // 客户名称选填（11-19）：不标红、不摆红星；号码照旧必填
-    expect(await 框.locator("[data-ge='客户名'] [role=alert]").count()).toBe(0);
-    expect(await 框.locator("[data-ge='客户名'] .cr-req").count()).toBe(0);
+    // 客户名称必填（E-1033，12-08）：摆红星、空着点保存在格子下报红
+    expect(await 框.locator("[data-ge='客户名'] .cr-req").count()).toBe(1);
+    expect(await 框.locator("[data-ge='客户名'] [role=alert]").innerText()).toContain("请填写客户名称");
     expect(await 框.locator("[data-ge='号码'] [role=alert]").innerText()).toContain("请填号码");
-    // 灰字（PR-7 摘来）：空着说列表上怎么显示；像人名只提醒、不拦（P-抬头-13）；写成单位名灰字就没了
-    expect(await 框.locator("[data-ge='客户名'] [data-testid=fullname-hint]").innerText()).toContain("没填全称");
+    // 灰字（PR-7 摘来）：空着不摆灰字（报红说话）；像人名只提醒、不拦（P-抬头-13）；写成单位名灰字就没了
+    expect(await 框.locator("[data-ge='客户名'] [data-testid=fullname-hint]").count()).toBe(0);
     await 框.getByLabel("客户名称").fill("张伟");
     expect(await 框.locator("[data-ge='客户名'] [data-testid=fullname-hint]").innerText()).toContain("像联系人姓名");
     expect(await 框.locator("[data-ge='客户名'] [role=alert]").count()).toBe(0);
@@ -144,6 +144,10 @@ it("空着点「保存」：焦点跳到第一处缺项「号码」（类型框�
       // 填了号码（联系人那条跟着过了）：下一处是渠道（antd 6 级联里的 input）
       await 框.getByLabel("号码", { exact: true }).fill("13905712266");
       await 保存.click();
+      // 客户名称必填（E-1033）：排在来源前面，下一处先是客户名
+      await expect.poll(焦点格).toBe("客户名");
+      await 框.getByLabel("客户名称").fill("华东展具");
+      await 保存.click();
       await expect.poll(焦点格).toBe("来源");
       // 选了触点、渠道不卡了：下一处是业务线（antd 6 下拉没有 .ant-select-selector，落在它的 input 上）
       await 选(page, "渠道触点", "公司资源");
@@ -155,18 +159,12 @@ it("空着点「保存」：焦点跳到第一处缺项「号码」（类型框�
   }
 });
 
-it("客户名称选填（11-19 用户「客户名称设为不必填」）：名称空着照样建，不查客户名，交上去 name 是空串；1024 / 1280 / 1366 和手机 390 不横向溢出", async () => {
+it("客户名称必填（E-1033，12-08 取代 11-19 选填）：名称空着点保存不交、格子下报红、焦点落在客户名；填了名称照建；1024 / 1280 / 1366 和手机 390 不横向溢出", async () => {
   for (const w of [1024, 1280, 1366, 390]) {
     const page = await 开(w);
     try {
       const 框 = page.getByRole("dialog");
-      expect(await 框.getByLabel("客户名称").getAttribute("placeholder")).toMatch(/^单位名称，可留空/);
-      // 空着那行灰字窄屏也折得下（不撑出横向滚动，下面统一量）
-      const 灰字 = 框.locator("[data-ge='客户名'] [data-testid=fullname-hint]");
-      expect(await 灰字.isVisible()).toBe(true);
-      // 一行，放不下「…」、悬停看全文（审查 11-19，企业版一行 + 省略号 + 悬停）
-      expect(await 灰字.evaluate((el) => [getComputedStyle(el).whiteSpace, getComputedStyle(el).textOverflow])).toEqual(["nowrap", "ellipsis"]);
-      expect(await 灰字.getAttribute("title")).toContain("没填全称");
+      expect(await 框.getByLabel("客户名称").getAttribute("placeholder")).toMatch(/^单位名称，必填/);
       await 框.getByLabel("号码", { exact: true }).fill("13905712266");
       await 框.getByLabel("联系人姓名").click();
       await 框.getByText("首次录入").waitFor();
@@ -174,11 +172,20 @@ it("客户名称选填（11-19 用户「客户名称设为不必填」）：名�
       await 选(page, "渠道触点", "公司资源");
       await 选(page, "业务线", "内贸");
       await 框.getByLabel("沟通内容").fill("客户要 3 套方案报价");
-      await 框.getByRole("button", { name: /^保\s*存$/ }).click();
+      const 保存 = 框.getByRole("button", { name: /^保\s*存$/ });
+      await 保存.click();
+      // 名称空着：不交、报红「请填写客户名称」一行、焦点落客户名；窄屏不撑出横向滚动
+      const 红字 = 框.locator("[data-ge='客户名'] [role=alert]");
+      await 红字.waitFor();
+      expect(await 红字.innerText()).toContain("请填写客户名称");
+      expect(await page.evaluate(() => document.activeElement?.closest("[data-ge]")?.getAttribute("data-ge") ?? null)).toBe("客户名");
+      expect((await 调(page)).some((x) => String(x[0]).startsWith("建档"))).toBe(false);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+      await 框.getByLabel("客户名称").fill("华东展具");
+      await 保存.click();
       await expect.poll(async () => (await 调(page)).find((x) => x[0] === "建档只建客户")).toBeTruthy();
       const 交 = (await 调(page)).find((x) => x[0] === "建档只建客户")![1] as { 客户: Record<string, unknown> };
-      expect(交.客户.name).toBe("");
-      expect((await 调(page)).some((x) => x[0] === "查客户名")).toBe(false);
+      expect(交.客户.name).toBe("华东展具");
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     } finally { await page.close(); }
   }
@@ -504,6 +511,7 @@ it("填了号码不离开输入框直接点「保存」：查重照常触发，�
       const 框 = page.getByRole("dialog");
       // 查重晚回来（真服务端要走一趟网络）：点保存那一下联系人电话还没被号码带上
       await page.evaluate(() => { (window as unknown as { __查号慢: boolean }).__查号慢 = true; });
+      await 框.getByLabel("客户名称").fill("华东展具"); // E-1033 名称必填，先填好，免得它排在来源前面抢焦点
       const 号码 = 框.getByLabel("号码", { exact: true });
       await 号码.fill("13905712266");
       expect(await page.evaluate(() => document.activeElement?.getAttribute("aria-label") ?? null)).toBe("号码");

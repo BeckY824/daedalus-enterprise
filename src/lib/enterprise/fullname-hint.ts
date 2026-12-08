@@ -7,7 +7,10 @@
 import { hasVisibleText } from "@/lib/form-validation";
 
 /** 企业版客户名称框的占位提示（11-19 三处统一，不再说「公司或个人」「营业执照上的全称」「组织或公司名」） */
-export const 名称框提示 = "单位名称，可留空";
+export const 名称框提示 = "单位名称，必填";
+
+/** 企业版页面上新建客户名称空着的报错（E-1033：服务端 saveCustomer、建档向导、只建客户、AI 建档卡落库同一句；导入不走它） */
+export const 新建客户名必填话 = "请填写客户名称";
 
 /** 没填全称时摆的那行灰字 */
 export const 没填全称提示 = "没填全称：列表按抬头显示，都没有时显示客户编号";
@@ -49,10 +52,11 @@ export function 全称像人名(全称: string | null | undefined): boolean {
 }
 
 /** 全称那一格下面摆的灰字：没填 → 怎么显示；像人名 → 提醒；其余没有 */
-export function 全称提示(全称: string | null | undefined): string | null {
+/** 新建 = 页面上新建客户（E-1033 必填）：空着不摆「没填全称」那行灰字，由提交时的报红说话；编辑老空名客户仍摆 */
+export function 全称提示(全称: string | null | undefined, 新建 = false): string | null {
   const t = String(全称 ?? "").trim();
   // 判空和保存同一条（hasVisibleText）：只有空白 / 零宽字符的也算没填
-  if (!hasVisibleText(t)) return 没填全称提示;
+  if (!hasVisibleText(t)) return 新建 ? null : 没填全称提示;
   return 全称像人名(t) ? 像人名提示 : null;
 }
 

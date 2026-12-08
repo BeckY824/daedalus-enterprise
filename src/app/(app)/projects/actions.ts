@@ -38,6 +38,8 @@ import type { Prisma } from "@/generated/prisma";
 import { 登记接着建, 记联系人带号 } from "@/lib/project/hook";
 import { 签首条附件票 } from "@/lib/enterprise/first-follow-ticket";
 import { 清历史隐藏标记 } from "@/lib/enterprise/history-hide";
+import { hasVisibleText } from "@/lib/form-validation";
+import { 新建客户名必填话 } from "@/lib/enterprise/fullname-hint";
 import { 规整向导, 规整沟通, 向导接着建, 规整只建客户, 只建客户接着建, 项目来源默认, 占位名提示, 下一步不能早于今天, type 建好的, type 建好的客户, type 向导联系人, type 向导项目, type 向导跟进 } from "@/lib/project/wizard";
 import { 补潜客培育 } from "@/lib/project/nurture";
 import { 记重复标记 } from "@/lib/enterprise/meaningless-dup";
@@ -197,6 +199,8 @@ export async function 建档向导(输入: 建档向导输入) {
     let 建档方向: 分配方向 | undefined;
     // 企业版新建线索要选渠道或渠道触点（10-26：直接选渠道，不是来源类型；P-渠道-08 起触点也算）
     if (企业版()) {
+      // E-1033：页面上新建客户名称必填（saveCustomer 也拦，这里先挡、不留半截）
+      if (!hasVisibleText(String(input.客户.name ?? ""))) return { ok: false as const, error: 新建客户名必填话 };
       if (是占位值(String(input.客户.name ?? ""))) return { ok: false as const, error: 占位名提示("客户名称") };
       // 渠道和渠道触点至少一个（P-渠道-08）：公司资源 / 客户介绍来的主渠道留空、选触点
       const 触点 = 认渠道触点(input.客户.touchpoint);
@@ -455,6 +459,7 @@ async function 只建客户写(me: Awaited<ReturnType<typeof requireUser>>, 输�
     const 客源 = await 落到渠道(客户.channelId ? String(客户.channelId) : null, me);
     if (!客源.ok) return { ok: false as const, error: 客源.error };
     if (是主渠道入口(客户.channelId)) 客户 = { ...客户, channelId: 客源.id };
+    if (!hasVisibleText(String(客户.name ?? ""))) return { ok: false as const, error: 新建客户名必填话 };
     if (是占位值(String(客户.name ?? ""))) return { ok: false as const, error: 占位名提示("客户名称") };
     const 触点 = 认渠道触点(客户.touchpoint);
     if (触点 === undefined) return { ok: false as const, error: `渠道触点只能是 ${渠道触点们.join(" / ")}` };
