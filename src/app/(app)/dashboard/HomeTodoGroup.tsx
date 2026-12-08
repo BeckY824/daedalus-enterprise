@@ -32,7 +32,7 @@ export default function HomeTodoGroup({ 待分配, 待回复主题, 待回复客
     <div className="home-todo-grp" data-testid="home-todo-grp">
       <div className="sc-bar home-todo-sum" role="status" data-testid="home-todo-sum">
         <SchemeChip kind="warn">待办</SchemeChip>
-        <span className="sc-bar-text" title={话们.join(" · ")}>{话们.join(" · ")}</span>
+        <span className="sc-bar-text">{话们.join(" · ")}</span>
         <span className="sc-bar-act"><SchemeAct onClick={() => set展((v) => !v)} testid="home-todo-toggle">查看并处理 ({话们.length}) {展 ? "▴" : "▾"}</SchemeAct></span>
       </div>
       {/* 收起时仍挂着（hidden），ReplyDueTodo 的剩余时间定时器不因展开 / 收起重起；各条没数据时自己画空 */}

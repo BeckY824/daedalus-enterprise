@@ -311,7 +311,7 @@ function UndoBarView() {
           <svg width="14" height="14" viewBox="0 0 14 14"><path d="M3 7.4l2.6 2.5L11 4.4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
         )}
       </span>
-      <span className="undo-t" title={条.话}>{条.话}</span>
+      <span className="undo-t">{条.话}</span>
       {(条.态 === "数" || 条.态 === "撤着") && (
         <>
           {条.另 && 条.态 === "数" && (

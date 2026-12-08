@@ -6333,7 +6333,7 @@ button.proj-miss-chip { cursor: pointer; }
 :root:root .home-cth-todo[data-pill] .home-cth-todo-a { flex: none; margin-inline-start: 0; }
 :root:root .home-cth-todo[data-pill] .home-reply-info { display: inline-flex; flex: none; margin-inline-start: auto; }
 :root:root .home-cth-todo[data-pill] .home-cth-todo-s ~ .home-reply-info { margin-inline-start: 0; }
-@media (max-width: 480px) {
+@media (max-width: 767px) {
   :root:root .home-cth-todo[data-pill] .home-cth-todo-s { display: none; }
   :root:root .home-cth-todo[data-pill] .home-cth-todo-t { flex: 1 1 auto; overflow: hidden; text-overflow: ellipsis; }
   :root:root .home-cth-todo[data-pill] .home-reply-info { margin-inline-start: 0; }
