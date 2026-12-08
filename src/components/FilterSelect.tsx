@@ -4,7 +4,7 @@ import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactElement,
 import { Input, Select, type InputRef, type SelectProps } from "antd";
 import { CheckOutlined, CloseOutlined, SearchOutlined } from "@ant-design/icons";
 import type { BaseOptionType, DefaultOptionType } from "antd/es/select";
-import { 少选项上限, 没有匹配, 节点文字, 选项个数, 选项匹配, 选项文字 } from "@/lib/filter-search";
+import { 少选项上限, 没有匹配, 节点文字, 选项个数, 选项匹配 } from "@/lib/filter-search";
 
 /**
  * 列表页筛选下拉（F-050；12-08 UI-1208e A1 改版）：各列表页、复盘页的筛选行统一用它，不在各页各写一套 showSearch。
