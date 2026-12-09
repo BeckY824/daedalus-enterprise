@@ -165,16 +165,6 @@ export function 上级只推(me: 谁, p: { ownerId: string; pooledAt?: Date | nu
 }
 
 /**
- * 需求状态补全期（组织规则 阶段.需求补全期，M-权限-07，默认关）：开着时只有销售管理、总管理能往前推进程；
- * 负责人本人、直属上级（销售账号）都不给。只管往前推：往回退、终止进程、记沟通、改字段照常
- */
-export const 补全期提示 = "需求状态补全期：只有销售管理、总管理能往前推进程，沟通照常记";
-export function 补全期不给(me: 谁, org: 组织 | null, 规则: 组织规则): string | null {
-  if (!规则.阶段.需求补全期 || 是经理(me, org)) return null;
-  return 补全期提示;
-}
-
-/**
  * 项目公海里的项目谁都看得到（才能领），但客户可能是同事的：客户名、公司、联系人、沟通内容这时都不给，
  * 领了（成了负责人）再看（质量审 10-23）。看得到这位客户（自己的、客户公海里的、老板 / 主管、开了互看）照常给
  */
@@ -367,7 +357,7 @@ export async function 改节点(
     /** 被缺必填拦下时记哪个入口（lib/project/required-block.ts）；不给记「其他」 */
     入口?: 拦截入口;
     /**
-     * 系统代推（线索验证时限到期替负责人落定，P-线索-05）：调用方传 系统 身份进来，这里只跳过「能改节点 / 仅上级推 / 补全期 / 字段权限（阶段只读）」四道谁能推的闸，
+     * 系统代推（线索验证时限到期替负责人落定，P-线索-05）：调用方传 系统 身份进来，这里只跳过「能改节点 / 仅上级推 / 字段权限（阶段只读）」四道谁能推的闸，
      * 必填、推进关、被并拦照旧；缺必填被拦时不写必填拦截记录（不是负责人自己点的）；节点变更的操作人记 系统。不传 = 和原来一样
      */
     系统代推?: boolean;
@@ -450,7 +440,7 @@ export async function 改节点(
     }
     if (上级代推 && !往前) return { ok: false as const, error: 只有负责人改进程 };
     const 不给 = 往前 && !代
-      ? (企业版() ? 补全期不给(me, org, 规则) : null) ?? 往前推不给(me, p.ownerId, 推的组织, 负责人可推(规则))
+      ? 往前推不给(me, p.ownerId, 推的组织, 负责人可推(规则))
       : null;
     if (不给) return { ok: false as const, error: 不给 };
     // 缺必填被拦下记一行（必填拦截记录，客户 11-23）：入口、代推跟着记；没权限那几种上面已经回了，不记
@@ -545,7 +535,7 @@ export async function 改节点(
 /**
  * 企业版「终止进程」（M-节点-04）：按项目现在所在的阶段落到「没走成」的结局——线索→线索流失、商机→丢单、订单→异常状态，
  * 节点停在现在这个。线索流失、丢单要写原因（附.备注），异常状态要选在用的异常类别（附.categoryId，备注可空）。
- * 权限、校验、节点变更、提成、客户状态都走 改节点（结局不算往前推，补全期也照样能终止）
+ * 权限、校验、节点变更、提成、客户状态都走 改节点（结局不算往前推）
  */
 export async function 终止进程(
   me: 谁, projectId: string, 附?: { categoryId?: string | null; 备注?: string | null },
@@ -2201,11 +2191,11 @@ async function 往前进来的(tx: Prisma.TransactionClient, p: { id: string; ph
 
 /**
  * 这个人现在存一下，项目会不会按必填自动推一格：会 = 推到的位置，不会 = null。只查不写；按必填推进 和项目页「存一下会自动推」提示共用。
- * 节点推进没生效、需求补全期（M-权限-07）这两条由调用方先挡（按必填推进 开头挡了）。
+ * 节点推进没生效由调用方先挡（按必填推进 开头挡了）。
  * 已读：渲染路径（项目页 load.ts）已经读好的 读必填数据 结果，传了就不再读；写库路径（按必填推进）不传，用 tx 现读
  */
 export async function 自动推得到(tx: Prisma.TransactionClient, 规则: 组织规则, me: { id: string }, p: Project, 已读?: () => Promise<必填数据>): Promise<{ phase: string; node: string } | null> {
-  if (!节点推进生效(规则) || (企业版() && 规则.阶段.需求补全期)) return null;
+  if (!节点推进生效(规则)) return null;
   // 节点推进不管的项目不自动推（项目按必填走：默认全部都管；设置成只管新建的时看 createdAt）；已结束、在公海的不推
   if (p.pooledAt || p.result || !项目按必填走(规则, p)) return null;
   // 仅记录用的（X-147，来源仅记录用、还停在潜客培育）不自动推：口径「一律停在潜客培育」，记沟通、存字段把潜客培育必填填齐了也不推出去，
@@ -2245,8 +2235,7 @@ export type 推前 = { phase: string; node: string; 下一步文字: string | nu
  * 不清时节点变更备注里也不记「原下一步」。手动「完成节点」（改节点）、没写下一步的保存照旧清，老值记进备注
  */
 export async function 按必填推进详(tx: Prisma.TransactionClient, 规则: 组织规则, me: { id: string }, projectId: string, opt: { 留下一步?: boolean } = {}): Promise<{ 到: string[]; 推前?: 推前 }> {
-  // 需求状态补全期（M-权限-07）：只有销售管理、总管理手动推，填齐了也不自动推
-  if (!节点推进生效(规则) || (企业版() && 规则.阶段.需求补全期)) return { 到: [] };
+  if (!节点推进生效(规则)) return { 到: [] };
   const p = await tx.project.findUnique({ where: { id: projectId } });
   if (!p) return { 到: [] };
   const 下 = await 自动推得到(tx, 规则, me, p);

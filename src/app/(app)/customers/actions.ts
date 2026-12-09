@@ -46,6 +46,7 @@ import { 同号条件, 分机留存起 } from "@/lib/phone-dedupe";
 import { 同邮箱条件, 同微信条件, 同阿里条件, 邮箱键 } from "@/lib/email-dedupe";
 import { 转让说明上限, type 带走数, type 转走项目预览, type 同事在推条 } from "@/lib/carry-over";
 import { 分片, 分段查 } from "@/lib/sql-chunk";
+import { 查并改跟进状态 } from "@/lib/enterprise/bulk-follow-status-db";
 import { 带走并记下在事务里, 还带过来的活, 还项目, 重建带走的, 带过来对不上, 数转走的项目, 数进手的持有项目, 同事在推的项目, type 带走的, type 逐项选项 } from "@/lib/carry-over-db";
 import { 等确认的申请移交, 作废申请移交 } from "@/lib/enterprise/handover-void";
 import { 同事项目保留知会 } from "@/lib/enterprise/notice-sources";
@@ -1968,16 +1969,9 @@ export async function bulkFollowStatus(ids: string[], followStatus: string): Pro
     if (改挡) return { ok: false, error: 改挡 };
   }
 
-  const already = await prisma.customer.count({ where: { id: { in: ids }, followStatus } });
-  // 先记下每位原来的状态，给撤销用（排查 D1）
-  const 要改的 = await prisma.customer.findMany({
-    where: { id: { in: ids }, followStatus: { not: followStatus } },
-    select: { id: true, followStatus: true },
-  });
-  const res = await prisma.customer.updateMany({
-    where: { id: { in: 要改的.map((c) => c.id) }, followStatus: { not: followStatus } },
-    data: { followStatus },
-  });
+  // 读 / 写都按 500 一段（ids 可达跨页全选的上千位，带 not 的 where Prisma 不拆批）：见 bulk-follow-status-db.ts；先记下每位原来的状态给撤销用（排查 D1）
+  const { already, 要改的, count } = await 查并改跟进状态(ids, followStatus);
+  const res = { count };
 
   if (res.count) {
     await recordAudit({

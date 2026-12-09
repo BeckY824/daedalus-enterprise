@@ -131,12 +131,6 @@ export type 组织规则 = {
      */
     隐藏潜客培育?: boolean;
     /**
-     * 需求状态补全期（M-权限-07，默认关）：导入的老项目需求状态几乎全空，给负责人一段时间自己补。
-     * 开着时只有经理（主管）、老板、总管理员能往前推进程，负责人本人、直属上级都不行；填齐必填也不自动推。
-     * 记沟通、改字段、往后退、终止照旧（lib/project/db.ts 补全期不给）
-     */
-    需求补全期: boolean;
-    /**
      * 字数上限（M-节点-03，客户更新版 B2：数据交接期不设上限，正式使用后由管理员设；覆盖原来写死的各 200）：
      * 培育计划 = MQL 不合格 / 还需培育时写的下一步计划内容（lib/project/mql.ts），无效原因 = 线索验证判无效、字典空着自由写的那句（lead-verify.ts）。
      * null = 不设（默认），设了 1–字数上限最大
@@ -274,7 +268,7 @@ export const 默认组织规则: 组织规则 = {
   公海: { 持有上限开: false, 默认上限: 30, 每人上限: {}, 多项目客户: "客户可转让" },
   超时回收: { 开: false, 节点天数: {}, 外贸节点天数: {}, 起算日: null, 仅记录用也回收: false },
   节点推进: { 开: false, 必填: {}, 生效于: null, 范围: "全部" },
-  阶段: { 推进权限: "负责人可推", 出口叫法: {}, 前两节点要沟通: false, 仅记录用: false, 隐藏潜客培育: false, 需求补全期: false, 培育计划上限: null, 无效原因上限: null },
+  阶段: { 推进权限: "负责人可推", 出口叫法: {}, 前两节点要沟通: false, 仅记录用: false, 隐藏潜客培育: false, 培育计划上限: null, 无效原因上限: null },
   三态: 默认三态规则,
 };
 
@@ -398,7 +392,6 @@ function 规整阶段块(raw: unknown): 组织规则["阶段"] {
     前两节点要沟通: a.前两节点要沟通 === true,
     仅记录用: a.仅记录用 === true,
     隐藏潜客培育: a.隐藏潜客培育 === true,
-    需求补全期: a.需求补全期 === true,
     培育计划上限: 整数(a.培育计划上限, 1, 字数上限最大),
     无效原因上限: 整数(a.无效原因上限, 1, 字数上限最大),
   };
@@ -412,7 +405,7 @@ export type 规则改动 = {
   /** 必填整份替换（界面每次带全），传 null / 空的节点 = 不配、照原来手动推 */
   节点推进?: { 开?: boolean; 必填?: Record<string, string[] | null>; 范围?: 节点推进范围 };
   /** 出口叫法整份替换（界面每次带全） */
-  阶段?: { 推进权限?: 推进权限; 出口叫法?: Record<string, readonly [string | null, string | null] | null>; 前两节点要沟通?: boolean; 仅记录用?: boolean; 隐藏潜客培育?: boolean; 需求补全期?: boolean; 培育计划上限?: number | null; 无效原因上限?: number | null };
+  阶段?: { 推进权限?: 推进权限; 出口叫法?: Record<string, readonly [string | null, string | null] | null>; 前两节点要沟通?: boolean; 仅记录用?: boolean; 隐藏潜客培育?: boolean; 培育计划上限?: number | null; 无效原因上限?: number | null };
   /** 三态：只改传了的那几个数；每个数都必填，传空 / 越界报错 */
   三态?: { 开?: boolean } & { [K in 三态数块名]?: Partial<Record<keyof 三态规则[K], number | string>> };
 };
@@ -561,10 +554,6 @@ export function 合上改动(现在: 组织规则, 改: 规则改动, 此刻: Da
     if (a.隐藏潜客培育 !== undefined) {
       if (typeof a.隐藏潜客培育 !== "boolean") return { error: "「隐藏潜客培育」的开关只能开或关" };
       阶段.隐藏潜客培育 = a.隐藏潜客培育;
-    }
-    if (a.需求补全期 !== undefined) {
-      if (typeof a.需求补全期 !== "boolean") return { error: "需求状态补全期的开关只能开或关" };
-      阶段.需求补全期 = a.需求补全期;
     }
     for (const [k, 叫] of [["培育计划上限", "培育计划"], ["无效原因上限", "无效原因"]] as const) {
       const v = a[k] as unknown;
