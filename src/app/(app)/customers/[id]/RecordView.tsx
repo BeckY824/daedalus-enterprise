@@ -1152,19 +1152,21 @@ export default function RecordView({
     <>
       {待办行.length === 0 && 计划行.length === 0 && 下一步行.length === 0 && 同事待办数 === 0 && <Typography.Text type="secondary" style={{ fontSize: 13 }}>还没有待办</Typography.Text>}
       {计划行.map((p) => (
-        <div key={`plan-${p.id}`} data-focus={`plan:${p.id}`} className={`rec-task${p.他人 ? " is-others" : ""}`} data-others={p.他人 ? "1" : undefined}>
+        <div key={`plan-${p.id}`} data-focus={`plan:${p.id}`} className={`rec-task${p.他人 || p.可操作 === false ? " is-others" : ""}`} data-others={p.他人 || p.可操作 === false ? "1" : undefined}>
           <span className="rec-task-k">计划</span>
           {/* E-560：别人名下的计划（市场转销售后留在市场手里的）淡显、标出是谁的；系统管理员照旧给「去办」的链接，别人只读 */}
-          {p.他人 && !p.可操作
+          {(p.他人 && !p.可操作) || p.可操作 === false
             ? <span className="rec-task-t" title={p.标签 ?? undefined}>{p.subject}</span>
             : <Link className="rec-task-t" href="/follow-ups/plans" title="到「跟进计划」里办">{p.subject}</Link>}
-          {p.他人 && p.标签 && <span className="rec-task-who" title={p.标签}>{p.标签}</span>}
+          {p.标签 && (p.他人 || p.可操作 === false) && <span className="rec-task-who" title={p.标签}>{p.标签}</span>}
           <span className="rec-task-due" title={p.plannedAt ? fmtDateTime(p.plannedAt) : undefined} style={{ color: 已过期(p.plannedAt) ? "var(--danger)" : undefined }}>
             {p.plannedAt ? 截止说法(p.plannedAt) : ""}
           </span>
           {p.接手自 && <Tag className="rec-task-carry" title={`从 ${p.接手自} 接手带来`}>从 {p.接手自} 接手带来</Tag>}
         </div>
       ))}
+      {/* 标题的数只算我的工作量（E-560 客户口径）：别人名下的计划仍列出，行数比标题的数多，就地说清多出来的是哪几条（E-1005 实操：标题（3）、列 5 行对不上） */}
+      {计划行.length > 计入待办数的计划(计划行).length && <Typography.Text type="secondary" className="rec-task-colleague" data-testid="others-plan-note">另有 {计划行.length - 计入待办数的计划(计划行).length} 条同事名下的计划只列出，不计入上面的数</Typography.Text>}
       {同事待办数 > 0 && <Typography.Text type="secondary" className="rec-task-colleague" data-testid="colleague-plan-count">同事项目上还有 {同事待办数} 条待办</Typography.Text>}
       {下一步行.map((p) => (
         <div key={`next-${p.id}`} className="rec-task">
@@ -1188,19 +1190,21 @@ export default function RecordView({
           <motion.div
             key={t.id}
             data-focus={`task:${t.id}`}
-            className={`rec-task${已完成(t) ? " is-done" : ""}`}
+            className={`rec-task${已完成(t) ? " is-done" : ""}${t.可操作 === false ? " is-others" : ""}`}
+            data-others={t.可操作 === false ? "1" : undefined}
             exit={{ opacity: 0 }}
             transition={{ duration: 时长.base, ease: 曲线.ease }}
           >
-            <Checkbox checked={已完成(t)} disabled={只读} onChange={(e) => void 勾待办(t, e.target.checked)} aria-label={`完成 ${t.title}`} />
+            <Checkbox checked={已完成(t)} disabled={只读 || t.可操作 === false} onChange={(e) => void 勾待办(t, e.target.checked)} aria-label={`完成 ${t.title}`} />
             <span className="rec-task-t">{t.title}</span>
+            {t.可操作 === false && t.标签 && <span className="rec-task-who" title={t.标签}>{t.标签}</span>}
             {t.接手自 && <Tag className="rec-task-carry" title={`从 ${t.接手自} 接手带来`}>从 {t.接手自} 接手带来</Tag>}
             {/* 「逾期 2 天」而不是「2 天前」（审查 D1）：欠着没做的事，不是发生过的事 */}
             <span className="rec-task-due" title={t.dueAt ? fmtDateTime(t.dueAt) : undefined} style={{ color: !已完成(t) && 已过期(t.dueAt) ? "var(--danger)" : undefined }}>
               {t.dueAt ? 截止说法(t.dueAt) : ""}
             </span>
             {/* 就地确认：一条待办删了还能再建，一句话说得完，不值得弹框（见 components/InlineConfirm.tsx） */}
-            {!只读 && (
+            {!只读 && t.可操作 !== false && (
               <InlineConfirm
                 问="删除这条？"
                 做={async () => {
@@ -1869,7 +1873,7 @@ export default function RecordView({
               <span className={`rec-plan-m${已过期(plan.plannedAt) ? " is-over" : ""}`} title={fmtDateTime(plan.plannedAt)}>
                 {截止说法(plan.plannedAt)}
               </span>
-              {plan.他人 && plan.标签 && <span className="rec-task-who" title={plan.标签}>{plan.标签}</span>}
+              {plan.标签 && (plan.他人 || plan.可操作 === false) && <span className="rec-task-who" title={plan.标签}>{plan.标签}</span>}
               {!只读 && plan.可操作 !== false && (
                 <>
                   <Button size="small" type="text" onClick={() => { set排新计划(false); setPlanOpen(true); }}>

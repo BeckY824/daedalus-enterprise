@@ -256,7 +256,7 @@ export type RecordProps = {
   customer: CustomerRow;
   contacts: ContactRow[];
   contracts: ContractRow[];
-  tasks: { id: string; title: string; dueAt: string | null; dueHasTime?: boolean | null; done: boolean; /** 搬过来的：原负责人姓名（E-597 四.3） */ 接手自?: string }[];
+  tasks: { id: string; title: string; dueAt: string | null; dueHasTime?: boolean | null; done: boolean; /** 搬过来的：原负责人姓名（E-597 四.3） */ 接手自?: string; /** E-1005：同事名下的待办，客户负责人只能看（不给 = 可动） */ 他人?: boolean; 可操作?: boolean; 标签?: string }[];
   /** updatedAt：编辑框的版本号（J-105） */
   plan: { id: string; subject: string; plannedAt: string; plannedHasTime?: boolean | null; method: string; updatedAt: string; /** E-560：负责人不是我的 = 淡显只读（系统管理员 可操作 仍为真） */ 他人?: boolean; 可操作?: boolean; 标签?: string | null } | null;
   followUps: FollowUpRow[];

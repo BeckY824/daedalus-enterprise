@@ -38,6 +38,9 @@ const 读 = (谁: { id: string; name: string; role: string }) => 以谁的身份
 const 行们 = (页: Awaited<ReturnType<typeof 读>>) => 页.行.map((r) => (r.种 === "客户" ? r.customerId : r.项目名 ?? r.id)).sort();
 
 beforeEach(async () => {
+  // E-978 冷却按进公海时刻算：固定「现在」= 种子时刻后几天，别随真实时间滑出 90 天
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date(前.getTime() + 3 * 86400000));
   await resetDb();
   invalidateSettingsCache();
   忘掉企业版范围();
@@ -52,6 +55,7 @@ beforeEach(async () => {
   await setSetting("business", { projectMode: true });
 });
 afterEach(() => {
+  vi.useRealTimers();
   测试里开公海分组缓存(false);
   vi.unstubAllEnvs();
   忘掉企业版范围();

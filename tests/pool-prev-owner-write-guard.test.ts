@@ -106,6 +106,8 @@ const 读 = new Set([
   "src/lib/enterprise/pool-rules.ts",
   "src/lib/enterprise/pool-undo.ts",
   "src/lib/enterprise/restore-inactive-owner.ts",
+  "src/lib/enterprise/return-cooldown-db.ts", // 只读留痕推「被收回人名单」（E-926 二），不写
+  "src/lib/enterprise/return-cooldown.ts", // 纯函数：留痕行转收回事件，不写
   "src/lib/enterprise/tri-state-db.ts",
   "src/lib/enterprise/tri-state-label.ts",
   "src/lib/enterprise/unbuilt-record.ts",

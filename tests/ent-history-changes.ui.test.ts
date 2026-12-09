@@ -22,7 +22,7 @@ const 动作 = `
   export const 读客户历史=async(id,筛,前)=>{(window.__调??=[]).push(['客户',筛,!!前]);return 前?客户页2:筛==='全部'?客户页1:筛==='资料修改'?{ok:false,error:'服务忙'}:{ok:true,建档:null,行们:[],更早:null}};
   export const 读项目历史们=async(id,展开)=>{(window.__调??=[]).push(['项目们',展开]);return {ok:true,项目们:[
       {id:'p1',名:'${"超长的项目名称".repeat(8)}',阶段:'商机 · 方案报价',条数:12},{id:'p2',名:'第二个项目',阶段:'线索 · 潜客培育',条数:3}],
-    看不到:2,展开:展开?{id:展开,...项目页(展开)}:null}};
+    看不到:2,...(window.__同事行?{同事项目行:window.__同事行,同事项目共:window.__同事共}:{}),展开:展开?{id:展开,...项目页(展开)}:null}};
   export const 读项目历史=async(id,pid)=>{(window.__调??=[]).push(['项目',pid]);return {ok:true,...项目页(pid)}};`;
 const 合并动作 = `
   export const 并进来的合并单=async(id)=>{(window.__合并调??=[]).push(['合并单',id]);if(window.__合并慢)await new Promise(r=>{window.__合并放=r});if(window.__合并坏)throw new Error('连不上');return window.__合并单??[]};
@@ -220,6 +220,38 @@ it("服务端先画再水合：服务端那一版入口不带「· 最近」（�
     expect(await page.locator(".hist-entry-ago").innerText()).toMatch(/^· (今天 \d\d:\d\d|昨天( \d\d:\d\d)?)$/);
     expect(错.filter((x) => /水合|hydrat|Hydrat/.test(x))).toEqual([]);
   } finally { await page.close(); }
+}, 60_000);
+
+it("E-1016 项目块：客户负责人拿到同事项目行时写成一行行（项目名、到哪一步、负责人、时间、在推 / 已结束），不再写「还有 N 个…你看不到」，纯文字无链接，窄屏不横滚", async () => {
+  for (const 宽 of [1280, 390]) {
+    const { page, 错 } = await open(宽);
+    try {
+      await page.evaluate((长名) => {
+        const w = window as unknown as Record<string, unknown>;
+        w.__同事行 = [
+          { id: "c1", 名: 长名, 节点: "方案报价", 负责人: "乙某某", 时间: "12-03", 在推: true },
+          { id: "c2", 名: "短名", 节点: "丢单", 负责人: "—", 时间: "—", 在推: false },
+        ];
+        w.__同事共 = 5;
+      }, "超长的同事项目名称".repeat(8));
+      await page.getByTestId("history-entry").click();
+      await page.getByTestId("history-event").first().waitFor();
+      await page.getByRole("tab", { name: /项目/ }).click();
+      await page.getByTestId("history-colleague").waitFor();
+      expect(await page.getByTestId("history-hidden").count()).toBe(0);
+      const 行 = page.getByTestId("project-zone-colleague-row");
+      expect(await 行.count()).toBe(2);
+      expect(await 行.nth(0).innerText()).toContain("乙某某");
+      expect(await 行.nth(0).innerText()).toContain("在推");
+      expect(await 行.nth(1).innerText()).toContain("已结束");
+      expect(await page.getByTestId("history-colleague").innerText()).toContain("等共 5 个");
+      expect(await page.getByTestId("history-colleague").locator("a").count()).toBe(0);
+      const 名 = 行.nth(0).locator(".cd-cpj-n");
+      expect(await 名.evaluate(e => [getComputedStyle(e).textOverflow, e.scrollWidth > e.clientWidth])).toEqual(["ellipsis", true]);
+      expect(await 横滚(page)).toEqual([false, false]);
+      expect(错).toEqual([]);
+    } finally { await page.close(); }
+  }
 }, 60_000);
 
 it("合并单（合并客户第一批 11-25）：客户块筛选行下面列出并进来的合并单和单独合成的联系人；能撤的才给「撤回合并」，后果框确认后写明留下几条、为什么；手机 390 不横滚", async () => {

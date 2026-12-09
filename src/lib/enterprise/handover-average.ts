@@ -21,3 +21,24 @@ export function 平均分配(客户们: readonly 待分客户[], 接手们: read
   排.forEach((c, i) => 结果.get(接手们[i % 接手们.length])!.push(c.id));
   return 结果;
 }
+
+/**
+ * 带冷却的平均分配（E-926）：冷却 = 客户 id → 对这位客户还在冷却的接手人们。逐位客户（先按级别从高到低）发给「没在冷却、此刻分到最少」的接手人，
+ * 同数取传入顺序靠前的；没人冷却时和 平均分配 的轮流发结果一样。谁都接不了的客户进 单列（不分给任何人，提示「需单独交接」）
+ */
+export function 平均分配带冷却(客户们: readonly 待分客户[], 接手们: readonly string[], 冷却: ReadonlyMap<string, ReadonlySet<string>>): { 分: Map<string, string[]>; 单列: string[] } {
+  const 分 = new Map<string, string[]>(接手们.map((id) => [id, []]));
+  const 单列: string[] = [];
+  const 排 = [...客户们].sort((a, b) => 级别权重(b.级别) - 级别权重(a.级别));
+  for (const c of 排) {
+    const 冷 = 冷却.get(c.id);
+    let 选: string | null = null;
+    for (const to of 接手们) {
+      if (冷?.has(to)) continue;
+      if (选 === null || 分.get(to)!.length < 分.get(选)!.length) 选 = to;
+    }
+    if (选 === null) 单列.push(c.id);
+    else 分.get(选)!.push(c.id);
+  }
+  return { 分, 单列 };
+}

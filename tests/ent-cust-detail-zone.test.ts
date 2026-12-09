@@ -76,10 +76,10 @@ beforeEach(async () => {
 afterAll(async () => { vi.unstubAllEnvs(); invalidateSettingsCache(); await prisma.$disconnect(); });
 
 describe("客户详情的项目区", () => {
-  it("页签只列我能看的；同事在推的只给个数；默认停在没结束、最近动过的那个", async () => {
+  it("页签只列我能看的；同事在推的不进页签（客户负责人另得一行行名单，见下一条）；默认停在没结束、最近动过的那个", async () => {
     const r = (await 区(甲, 客户))!;
     expect(r.页签们.map((t) => t.id).sort()).toEqual([我的, 我结束的].sort());
-    expect(JSON.stringify(r)).not.toContain("同事在推的项目");
+    expect(JSON.stringify(r.页签们)).not.toContain("同事在推的项目");
     expect(r.锁数).toBe(1);
     expect(r.当前?.p.id).toBe(我的);
     expect(r.页签们.find((t) => t.id === 我结束的)?.节点).toBe("丢单");

@@ -31,6 +31,7 @@ vi.mock("@/lib/enterprise/notice-sources", async (原) => {
 });
 
 import { prisma } from "@/lib/prisma";
+import { 冷却过完 } from "./helpers/cooldown-elapsed";
 import { resetDb } from "./reset";
 import { setSetting } from "@/lib/settings";
 import { 无负责人占位邮箱 } from "@/lib/pool";
@@ -200,6 +201,7 @@ describe("公海撤销只撤自己刚才那一下", () => {
     当(小李);
     await 放进公海([c.id], "线索质量不达标");
     当(老板);
+    await 冷却过完(prisma); // 测的是撤销范围；冷却期过了，冷却自己的用例见 ent-return-cooldown-claim.test.ts
     const r = await 分配公海([c.id], 小李.id);
     if (!r.ok) throw new Error(r.error);
     expect(await 撤销公海("分配", r.原负责人!, r.带过来, 小李.id)).toMatchObject({ ok: true, updated: 1 });
