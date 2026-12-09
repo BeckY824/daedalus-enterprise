@@ -1,10 +1,12 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Alert, Button, Modal, Select, Space } from "antd";
+import { LinkPending } from "@/components/NavProgress";
 import InlineConfirm from "@/components/InlineConfirm";
-import { 确认交接, 撤回交接, 拒收交接, 改接手人, type 交接行 } from "./handover-actions";
+import { 确认交接, 撤回交接, 拒收交接, 改接手人, type 交接行, type 接手名单 } from "./handover-actions";
 
 /**
  * 企业版「交接中」（D10）：客户页顶上列出等我确认的交接、我发起还没被确认的。
@@ -24,13 +26,13 @@ export default function HandoverPending({ 等我确认, 我发起的, 候选 = [
    * 接手成了的那几笔：按钮原地变「✓ 已接手」（原型 cu.handover）。服务端回了一句「说」（接了哪些、几位在交接期间被处理没转）的，
    * 刷新后这笔已不在「等我确认」里，横幅照样留着把这句写出来，点 ✕ 才收；没有「说」的跟着刷新自己收
    */
-  const [接了, set接了] = useState<Map<string, { h: 交接行; 说?: string }>>(() => new Map());
+  const [接了, set接了] = useState<Map<string, { h: 交接行; 说?: string; 接手?: 接手名单 }>>(() => new Map());
   /** 没办成的原因：写在这一条横幅里，不弹顶部提示 */
   const [错, set错] = useState<Record<string, string>>({});
   const [改, set改] = useState<交接行 | null>(null);
   const [新, set新] = useState<string | undefined>();
   const [改错, set改错] = useState("");
-  const 留着的 = [...接了.values()].filter((x) => x.说 && !等我确认.some((h) => h.id === x.h.id)).map((x) => x.h);
+  const 留着的 = [...接了.values()].filter((x) => (x.说 || x.接手?.客户.length) && !等我确认.some((h) => h.id === x.h.id)).map((x) => x.h);
   if (!等我确认.length && !我发起的.length && !留着的.length) return null;
 
   /** 负责人本人转自己的 = 申请移交（X4）：说「接受 / 拒绝 / 撤回申请」 */
@@ -49,7 +51,7 @@ export default function HandoverPending({ 等我确认, 我发起的, 候选 = [
         set错((e) => ({ ...e, [h.id]: r.error }));
         return { ok: false, error: r.error };
       }
-      if (做 === "确认") set接了((m) => new Map(m).set(h.id, { h, 说: "说" in r && r.说 ? r.说 : undefined }));
+      if (做 === "确认") set接了((m) => new Map(m).set(h.id, { h, 说: "说" in r && r.说 ? r.说 : undefined, 接手: "接手" in r ? r.接手 : undefined }));
     } catch {
       set错((e) => ({ ...e, [h.id]: "没办成，刷新再试" }));
       return { ok: false, error: "没办成，刷新再试" };
@@ -96,6 +98,11 @@ export default function HandoverPending({ 等我确认, 我发起的, 候选 = [
             {h.确认说明 && <div className="cu-ho-what">{h.确认说明}</div>}
             {错[h.id] && <div className="cu-ho-err" role="alert">{错[h.id]}</div>}
             {接了.get(h.id)?.说 && <div className="cu-ho-said" role="status">{接了.get(h.id)?.说}</div>}
+            {/* F-078：接手后落点——已转到你名下的前几位（点名字去客户页），多了给去列表的入口；跟着 ✕ 收起 */}
+            {接了.get(h.id)?.接手?.客户.length ? <div className="cu-ho-said" role="status" data-testid="ho-landing">
+              已转到你名下：{接了.get(h.id)!.接手!.客户.map((c, i) => <span key={c.id}>{i ? "、" : ""}<Link href={`/customers/${c.id}`}>{c.name}<LinkPending /></Link></span>)}
+              {接了.get(h.id)!.接手!.总数 > 接了.get(h.id)!.接手!.客户.length && <> 等 {接了.get(h.id)!.接手!.总数} 位，<Link href="/customers">去客户列表查看</Link></>}
+            </div> : null}
           </>}
           action={接了.has(h.id) ? <span className="cu-ho-done" role="status">✓ {是申请(h) ? "已接受" : "已接手"}</span> : <Space>
             <Button size="small" type="primary" loading={忙 === h.id} onClick={() => void 办(h, "确认")}>{是申请(h) ? "接受" : "确认接手"}</Button>
