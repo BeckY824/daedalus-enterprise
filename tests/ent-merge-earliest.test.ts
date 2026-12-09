@@ -17,7 +17,7 @@ type 人 = { id: string; name: string; role: string };
 let 乙: 人;
 let 市场: 人;
 let 序 = 0;
-const 现在 = Date.now();
+const 现在 = 1_800_000_000_000; // 固定时间戳，只用于排先后
 const 早前 = (天: number) => new Date(现在 - 天 * 86_400_000);
 
 async function 造人(email: string, name: string, role: string): Promise<人> {

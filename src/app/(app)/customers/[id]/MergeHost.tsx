@@ -26,6 +26,7 @@ import {
   预览合并申请, 发起客户合并申请, 撤回客户合并申请,
 } from "../merge-actions";
 import { 合并申请页, 凭叫法, 等待工作日 } from "../merge-request-words";
+import { 取早说明 } from "@/lib/enterprise/merge-earliest";
 import { 合并桥, type 合成候选人 } from "./merge-bridge";
 
 /** 两家来源 / 创建人不一样时要勾的那句（同 customer-merge.ts 已核对话） */
@@ -362,7 +363,7 @@ function MergeCustomerDialog({ customerId, 客户名, 预选, 关 }: { customerI
             })}
           </div>
           {预.补空.length > 0 && <p className="mrg-note">留下这家空着的{预.补空.join("、")}，用并进来那家的补上；其余两家不同的格（除下面按建档较早取的四项）都按留下这家。</p>}
-          {预.取早 && 预.取早.不同.length > 0 && <p className="mrg-note" data-testid="merge-earliest">{预.取早.不同.join("、")}两家不一样：按建档较早的那家取，合并后将是 {预.取早.取.map((x) => `${x.格}「${x.值 || "—"}」`).join("、")}。</p>}
+          {预.取早 && 预.取早.不同.length > 0 && <p className="mrg-note" data-testid="merge-earliest">{取早说明(预.取早.按, 预.取早.不同, 预.取早.取)}</p>}
           {(预.号格留下有值?.length ?? 0) > 0 && <p className="mrg-note" data-testid="merge-keep-keys">{预.号格留下有值.join("、")}两家都填了：留下这家的不动，并进来那家的随它进回收站（撤回时一起回来）。</p>}
           {预.要勾选 && (
             <div className="mrg-check" data-testid="merge-check">
