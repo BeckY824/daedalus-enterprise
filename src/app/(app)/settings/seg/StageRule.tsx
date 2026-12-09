@@ -33,7 +33,7 @@ export default function StageRuleCard({
   const 出口名 = 字典of(true, 规则.出口叫法).出口们;
   // 往前推权限、前两个进程要沟通、需求补全期一点就改全员能不能推（设置开关 N6）：先弹后果框，和开关总览同一份文案
   const [问后果, 后果框] = useConsequence();
-  const 确认改 = (键: "push_perm" | "first_two" | "fill_period" | "record_only", 值: boolean | string, 改: 规则改动["阶段"]) => void 问后果({
+  const 确认改 = (键: "push_perm" | "first_two" | "fill_period" | "record_only" | "hide_nurture", 值: boolean | string, 改: 规则改动["阶段"]) => void 问后果({
     ...开关后果of(键, 值),
     做: async () => ({ ok: await 跑(() => 改组织规则({ 阶段: 改 }), "已保存") }),
   });
@@ -89,6 +89,18 @@ export default function StageRuleCard({
         />
         <span className="org-rule-name">「仅记录用」项目</span>
         <p className="muted org-rule-say">开了：客户没有能记的在推项目、记沟通时点「新建项目」建的项目默认标「仅记录用」（建的人可以取消勾选），停在潜客培育，不算在推、不进新建数和转化率、不占持有数；推进出潜客培育后照常统计。默认关</p>
+      </div>
+      {/* 隐藏潜客培育（Even E-789 四、M-节点-12，默认关）：原「开关总览」删掉后开关搬到这里；开着才出下面的挪动清单 */}
+      <div className="org-rule org-rule-gap">
+        <Switch data-set-id="project.stage.hide_nurture"
+          aria-label="隐藏潜客培育"
+          size="small"
+          disabled={!!挡 || 忙}
+          checked={规则.隐藏潜客培育 === true}
+          onChange={(v) => 确认改("hide_nurture", v, { 隐藏潜客培育: v })}
+        />
+        <span className="org-rule-name">隐藏潜客培育</span>
+        <p className="muted org-rule-say">开了：市场「暂不分配 / 待认领」的项目停在线索验证；潜客培育原必填项并到线索验证，销售初判去掉「还需培育」；统计里潜客培育不单列。打开本身不挪项目，挪动在下面的清单里确认。默认关</p>
       </div>
       {/* 隐藏潜客培育开着才出挪动清单（M-节点-12 ③）：只总管理看得到、点得了（服务端同样拦）；关着不出 */}
       {规则.隐藏潜客培育 === true && !挡 && <NurtureHidePanel />}

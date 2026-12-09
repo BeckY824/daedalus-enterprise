@@ -195,6 +195,7 @@ const 原表: readonly 设置项[] = [
   {"id":"project.stage.push","段":"project","名":"往前推权限","别名":["推进权限","谁能推"],"说明":"谁能把项目往前推","类型":"选项","锚":"project.stage.push"},
   {"id":"project.stage.talk","段":"project","名":"前两个进程要沟通","别名":["沟通","必须沟通"],"说明":"前两个进程是否要沟通","类型":"开关","锚":"project.stage.talk"},
   {"id":"project.stage.record_only","段":"project","名":"仅记录用项目","别名":["仅记录"],"说明":"是否有仅记录用项目","类型":"开关","锚":"project.stage.record_only"},
+  {"id":"project.stage.hide_nurture","段":"project","名":"隐藏潜客培育","别名":["潜客培育","线索验证","暂不分配","待认领"],"说明":"潜客培育并入线索验证、不单列","类型":"开关","锚":"project.stage.hide_nurture"},
   {"id":"project.stage.demand","段":"project","名":"需求状态补全期","别名":["补全期","需求"],"说明":"需求状态补全期开关","类型":"开关","锚":"project.stage.demand"},
   {"id":"project.stage.days","段":"project","名":"补全期天数","别名":["补全期"],"说明":"补全期多少天","类型":"字段","锚":"project.stage.days"},
   {"id":"project.stage.label","段":"project","名":"阶段标签","别名":["阶段名"],"说明":"阶段的名称","类型":"字段","锚":"project.stage.label"},
