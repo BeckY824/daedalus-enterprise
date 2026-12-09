@@ -54,7 +54,7 @@ describe.runIf(process.env.BIG === "1")("转入时间排序 · 8.5 万客户", (
       await prisma.customerOwnerLog.createMany({
         data: ids.flatMap((j) => {
           const 主 = j < 公海数 ? "u-ph" : `u${j % 20}`;
-          const 条 = [{ customerId: `c${j}`, userId: "u-dir", fromOwnerId: null, toOwnerId: `u${(j + 1) % 20}`, kind: "assign", at: new Date(基 + j * 1000) }];
+          const 条: { customerId: string; userId: string; fromOwnerId: string | null; toOwnerId: string; kind: string; at: Date }[] = [{ customerId: `c${j}`, userId: "u-dir", fromOwnerId: null, toOwnerId: `u${(j + 1) % 20}`, kind: "assign", at: new Date(基 + j * 1000) }];
           条.push({ customerId: `c${j}`, userId: "u-dir", fromOwnerId: `u${(j + 1) % 20}`, toOwnerId: 主, kind: j < 公海数 ? "pool-release" : "assign", at: new Date(基 + j * 1000 + 500) });
           if (j % 2 === 0) 条.push({ customerId: `c${j}`, userId: "u-dir", fromOwnerId: 主, toOwnerId: 主, kind: "claim", at: new Date(基 + j * 1000 + 900) });
           return 条;
