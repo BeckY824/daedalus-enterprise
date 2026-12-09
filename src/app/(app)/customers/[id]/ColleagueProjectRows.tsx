@@ -14,9 +14,9 @@ export function 同事项目区({ 们, 共 }: { 们?: 同事项目行[]; 共?: n
       {们.map((p, i) => (
         <div key={i} role="listitem" className="cd-cpj-r" data-testid="project-zone-colleague-row">
           <span className="cd-cpj-n">{p.名}</span>
-          <span className="cd-cpj-s" aria-label={`到哪一步：${p.节点}`}>{p.节点 || "—"}</span>
-          <span className="cd-cpj-o" aria-label={`负责人 ${p.负责人}`}>{p.负责人}</span>
-          <span className="cd-cpj-t" aria-label={`最近推进 ${p.时间}`}>{p.时间}</span>
+          <span className="cd-cpj-s" data-tip={p.节点 ? `到哪一步 ${p.节点}` : undefined}>{p.节点 ? <><span className="sr-only">到哪一步 </span>{p.节点}</> : "—"}</span>
+          <span className="cd-cpj-o" data-tip={`负责人 ${p.负责人}`}><span className="sr-only">负责人 </span>{p.负责人}</span>
+          <span className="cd-cpj-t" data-tip={`最近推进 ${p.时间}`}><span className="sr-only">最近推进 </span>{p.时间}</span>
           <span className="cd-cpj-st" data-on={p.在推 ? "" : undefined}>{p.在推 ? "在推" : "已结束"}</span>
         </div>
       ))}

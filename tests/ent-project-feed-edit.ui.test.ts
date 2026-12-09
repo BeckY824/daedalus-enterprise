@@ -157,7 +157,7 @@ const 盯对勾 = (page: Page, 名: string) => page.evaluate((n) => {
   const w = window as unknown as 窗;
   w.__见对勾 = false;
   const 看 = () => { if (document.querySelector(`[data-inline-field="${n}"] [role="status"][aria-label="${n}已保存"]`)) w.__见对勾 = true; };
-  new MutationObserver(看).observe(document.body, { childList: true, subtree: true });
+  new MutationObserver(看).observe(document.body, { childList: true, subtree: true, attributes: true });
 }, 名);
 const 见过对勾 = (page: Page) => page.evaluate(() => (window as unknown as 窗).__见对勾 === true);
 
@@ -176,8 +176,6 @@ it("dt.field 失焦即存：点到别处就存、不摆「保存 / 取消」键�
     await 盯对勾(page, "需求描述");
     await 点别处(page);
     await 格(page, "需求描述").getByText("失焦存的需求").waitFor();
-    // 值与 ✓ 不是同一帧出现：先等 ✓ 到位（确定状态）再断言，负载高时不抢跑
-    await 格(page, "需求描述").getByRole("status", { name: "需求描述已保存" }).waitFor();
     expect(await 框.count()).toBe(0);
     expect(await 编辑记录(page)).toHaveLength(1);
     expect(await 见过对勾(page)).toBe(true);
