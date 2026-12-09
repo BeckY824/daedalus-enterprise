@@ -24,6 +24,7 @@ import { 复盘沟通of } from "@/lib/project/review-tabs-db";
 import { 卡点看板 } from "@/lib/project/blocker";
 import { 负责人条件, 回收条们, 按节点数, 排卡点分布, 算回款 } from "@/lib/project/review-extras";
 import { 将回公海of, 缺沟通of, 卡点分布of, 复盘概况of } from "@/lib/project/review-extras-db";
+import { 排原因行 } from "@/lib/project/blocker-rules";
 import { 默认组织规则 } from "@/lib/project/org-rules";
 import { 存组织规则 } from "@/lib/project/org-rules-store";
 import { 企业版字典 } from "@/lib/project/stage-dict";
@@ -265,6 +266,12 @@ describe("库里取数和范围", () => {
     }
     const 板序 = [...板数].map(([主体, 数]) => ({ 主体, 数 })).sort((a, b) => (a.主体 === "未分类（老数据）" ? 1 : b.主体 === "未分类（老数据）" ? -1 : b.数 - a.数 || a.主体.localeCompare(b.主体, "zh")));
     expect(分.按主体).toEqual(板序);
+    // T-0311：卡点页「按原因」统计本身（含已解决那条客户 + 物流，不能计入）同数据页逐名逐数一致，前三名字和数一致
+    const 页统计 = 板.统计.按原因.map((r) => ({ 主体: r.名, 数: r.数 }));
+    expect(页统计).toEqual(分.按主体);
+    expect(页统计.slice(0, 3)).toEqual(分.按主体.slice(0, 3));
+    expect(页统计.find((x) => x.主体 === "客户")?.数).toBe(3);
+    expect(页统计.at(-1)?.主体).toBe("未分类（老数据）");
     expect(分.按主体.slice(0, 3).map((x) => x.主体)).toEqual(["客户", "内部", "外部"]);
     expect(分.按主体[0]).toEqual({ 主体: "客户", 数: 3 });
     // 总数 = 卡点条数（5 条未解决），不是原因数之和
@@ -274,6 +281,16 @@ describe("库里取数和范围", () => {
     const 全 = await 卡点分布of({ id: 老板, role: "SALES" });
     expect(全.总数).toBe(6);
     expect(全.按主体.find((x) => x.主体 === "物流")?.数).toBe(2);
+  });
+
+  it("T-0311 排原因行：数多在前、同数按名字、没填倒数第二、未分类（老数据）最后；不改入参", () => {
+    const 入 = [
+      { 名: "未分类（老数据）", 数: 9 }, { 名: "没填", 数: 8 }, { 名: "乙", 数: 1 }, { 名: "甲", 数: 1 }, { 名: "丙", 数: 4 },
+    ];
+    const 副本 = JSON.stringify(入);
+    expect(排原因行(入).map((x) => x.名)).toEqual(["丙", "甲", "乙", "没填", "未分类（老数据）"]);
+    expect(JSON.stringify(入)).toBe(副本);
+    expect(排原因行([])).toEqual([]);
   });
 
   it("将回公海：没开超时回收 = 不摆条、预警空；开了按负责人圈数 3 天内要收的、回收日早的在前", async () => {
