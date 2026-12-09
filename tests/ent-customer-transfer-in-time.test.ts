@@ -15,7 +15,8 @@ const 基 = 1e12; // 固定基准毫秒（不是今天），各时刻都按它�
 const 时 = (h: number) => new Date(基 + h * 3600_000);
 let 甲: string, 乙: string, 占位: string;
 const 造人 = async (key: string) => (await prisma.user.create({ data: { email: `${key}@x`, name: key, title: "", role: "SALES", password: "x" } })).id;
-const 造客户 = async (name: string, owner: string, 建档h: number) => (await prisma.customer.create({ data: { name, phone: `1390000${String(Math.floor(Math.random() * 9000) + 1000)}`, salesOwnerId: owner, createdAt: 时(建档h) } })).id;
+let 号序 = 0;
+const 造客户 = async (name: string, owner: string, 建档h: number) => (await prisma.customer.create({ data: { name, phone: `1390000${String(1000 + 号序++)}`, salesOwnerId: owner, createdAt: 时(建档h) } })).id;
 const 记 = (customerId: string, from: string | null, to: string, kind: string, h: number) =>
   prisma.customerOwnerLog.create({ data: { customerId, userId: 甲, fromOwnerId: from, toOwnerId: to, kind, at: 时(h) } });
 

@@ -388,27 +388,30 @@ export async function 取转入时间(客户们: readonly { id: string; salesOwn
   return 出;
 }
 
-/** 按转入时间排好的全部 id（同一刻按建档新的在前、再按 id）。公海里的客户没有转入时间，排最后 */
+/**
+ * 按转入时间排好的全部 id（同一刻按建档新的在前、再按 id 倒序）。公海里的客户没有转入时间，排最后、之间按 id 倒序。
+ * 排序在库里一句 SQL 做完（每位客户一个相关子查询取 CustomerOwnerLog 里 toOwnerId = 当前负责人 且 kind <> pool-release 的最大 at，
+ * 走 (customerId, toOwnerId, at) 索引；没有就退回建档时间），可见范围复用 看得到的范围SQL 先收窄；
+ * 筛选条件（Prisma where，翻不成 SQL）另用一句只取 id 的查询得到名单，按库里排好的次序取交集。共 2 句查询，和客户数无关（原来按 1000 一批约 250 句）
+ */
 export async function 转入排序ids(where: Prisma.CustomerWhereInput, order: 转入排序): Promise<string[]> {
-  const 行们: { id: string; createdAt: number; at: number | null }[] = [];
-  let after: string | undefined;
-  for (;;) {
-    const batch = await prisma.customer.findMany({
-      where: after ? { AND: [where, { id: { gt: after } }] } : where,
-      orderBy: { id: "asc" }, take: 1000,
-      select: { id: true, createdAt: true, salesOwnerId: true, pool: { select: { customerId: true } } },
-    });
-    const 时 = await 取转入时间(batch.map((r) => ({ id: r.id, salesOwnerId: r.salesOwnerId, createdAt: r.createdAt, 在公海: !!r.pool })));
-    for (const r of batch) 行们.push({ id: r.id, createdAt: r.createdAt.getTime(), at: 时.get(r.id)?.getTime() ?? null });
-    if (batch.length < 1000) break;
-    after = batch[batch.length - 1].id;
-  }
-  const 向 = order === "in-asc" ? 1 : -1;
-  行们.sort((a, b) => {
-    if (a.at === null || b.at === null) return a.at === b.at ? 0 : a.at === null ? 1 : -1;
-    return 向 * (a.at - b.at) || b.createdAt - a.createdAt || (a.id < b.id ? 1 : a.id > b.id ? -1 : 0);
-  });
-  return 行们.map((r) => r.id);
+  const 范围 = await 看得到的范围SQL();
+  const 向 = order === "in-asc" ? "ASC" : "DESC";
+  const [排好, 名单] = await Promise.all([
+    prisma.$queryRawUnsafe<{ id: string }[]>(
+      `SELECT c.id FROM "Customer" c LEFT JOIN "CustomerPool" pl ON pl."customerId" = c.id${范围 ? ` WHERE ${范围.where}` : ""}
+       ORDER BY (pl."customerId" IS NOT NULL) ASC,
+         CASE WHEN pl."customerId" IS NULL THEN COALESCE((SELECT MAX(l."at") FROM "CustomerOwnerLog" l WHERE l."customerId" = c.id AND l."toOwnerId" = c."salesOwnerId" AND l."kind" <> 'pool-release'), c."createdAt") END ${向},
+         CASE WHEN pl."customerId" IS NULL THEN c."createdAt" END DESC, c.id DESC`,
+      ...(范围?.参数 ?? []),
+    ),
+    prisma.customer.findMany({ where, select: { id: true } }),
+  ]);
+  const 要 = new Set(名单.map((r) => r.id));
+  const 出: string[] = [];
+  for (const r of 排好) if (要.delete(r.id)) 出.push(r.id);
+  // 库里那句范围没收进来的（如回收站视图里的已删客户）接在最后，id 倒序
+  return [...出, ...[...要].sort().reverse()];
 }
 
 /** 全范围按转入时间排，再取页（同 客户金额分页） */

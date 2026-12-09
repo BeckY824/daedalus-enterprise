@@ -93,7 +93,7 @@ export async function 客户列表取页(raw: Record<string, string>): Promise<(
   const pageSize = 每页条数(raw.pageSize);
   /** 地址上的页码钳到末页（同 page.tsx 的 Math.min(page, ceil(total / pageSize))，0 条回第 1 页） */
   const 钳 = (p: number, total: number) => Math.min(p, Math.max(1, Math.ceil(total / pageSize)));
-  const 序 = 客户排序(sp.sort);
+  const 序 = 客户排序(!企业版() && sp.sort && 转入排序们.has(sp.sort) ? undefined : sp.sort);
   // 条件只在用到时拼：关键词快路接住了就不跑 客户筛选条件（它里头的 客户关键词条件 先对全表跑一遍不限范围的 GLOB，10 万客户搜一次 1.6–1.9 s）
   let whereP: ReturnType<typeof 客户筛选条件> | null = null;
   const 条件 = () => (whereP ??= 客户筛选条件(sp));
@@ -128,7 +128,7 @@ export async function 客户列表取页(raw: Record<string, string>): Promise<(
     return { ids: rows.slice(0, pageSize).map((r) => r.id), 还有下页: rows.length > pageSize, page };
   };
   // 同 page.tsx 慢路：按金额 / 等级 / 建档 / 跟进排了的不走关键词快路；其余（含没排、乱写的 sort）先试 关键词分页，和列表同一条 SQL
-  let 能快 = !(sp.sort && 列表认的排序.has(sp.sort));
+  let 能快 = !(sp.sort && (列表认的排序.has(sp.sort) || (企业版() && 转入排序们.has(sp.sort))));
   return async (p) => {
     if (能快) {
       const 快 = await 关键词分页(sp, p, pageSize);
@@ -141,4 +141,6 @@ export async function 客户列表取页(raw: Record<string, string>): Promise<(
 }
 
 /** 列表页（page.tsx）认的几种排序：带了这些 = 慢路，不走关键词快路 */
-const 列表认的排序 = new Set(["amount-asc", "amount-desc", "level-asc", "level-desc", "created-asc", "created-desc", "follow-asc", "follow-desc", "in-asc", "in-desc"]);
+const 列表认的排序 = new Set(["amount-asc", "amount-desc", "level-asc", "level-desc", "created-asc", "created-desc", "follow-asc", "follow-desc"]);
+/** 转入时间排序只有企业版认（同列表页 page.tsx 的 企 && …） */
+const 转入排序们 = new Set(["in-asc", "in-desc"]);

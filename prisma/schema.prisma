@@ -1444,6 +1444,8 @@ model CustomerOwnerLog {
   repeatCount Int?
 
   @@index([customerId])
+  /// 12-09 客户列表按转入时间排序：每位客户取 toOwnerId = 当前负责人的最大 at（迁移 20261209120000）
+  @@index([customerId, toOwnerId, at])
 }
 
 // ───────────────────────── 企业版数据接入（2026-10-24） ─────────────────────────
