@@ -293,9 +293,12 @@ describe("和个人 / 团队复盘页现在的算法一致", () => {
       { obstacle: "", _count: { _all: 5 } },
       { obstacle: "内部", _count: { _all: 3 } },
       { obstacle: "  ", _count: { _all: 1 } },
+      { obstacle: "未分类（老数据）", _count: { _all: 9 } },
     ];
     const 状态 = [{ status: "处理中", _count: { _all: 4 } }, { status: "待接受", _count: { _all: 7 } }];
     expect(卡点分布(主体, 状态)).toEqual(排卡点分布(主体, 状态));
+    // 垫底顺序固定：即使「未分类」数最多，也在「没填」之后、排在最后
+    expect(卡点分布(主体, 状态).按主体.map((x) => x.主体)).toEqual(["内部", "客户", "没填", "未分类（老数据）"]);
     expect(卡点分布([], [])).toEqual(排卡点分布([], []));
     const 钱 = [
       { contractAmount: 100, contractCurrency: "CNY", result: null, entPayments: [{ currency: "CNY", amount: 30 }] },
