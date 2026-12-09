@@ -9,7 +9,7 @@ import { prisma, defaultClient } from "@/lib/prisma";
 import { 历史负责人of, 我放出去的公海客户 } from "@/lib/owner-log-db";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 列无效凭证 } from "@/lib/enterprise/invalid-attach-gate";
-import { 页面能改沟通, 页面能删沟通, 改客户挡of } from "@/lib/enterprise/follow-perm";
+import { 页面能改沟通, 页面能删沟通, 改客户挡of, 客户事项挡of } from "@/lib/enterprise/follow-perm";
 import { 企业版只用项目 } from "@/lib/enterprise/project-only";
 import { 拦原负责人 } from "@/lib/enterprise/pool-rules";
 import { requireUser } from "@/lib/auth";
@@ -451,6 +451,8 @@ export default async function CustomerDetailPage({
         if (!话) return null;
         return customer.pool ? { 话, 公海: true, 公海删: { 联系人: 能删除(me, org, customer.salesOwnerId), 附件: 能删除(me, org, null) } } : { 话, 公海: false };
       })() : null}
+      // D-52：新增联系人、挂到本客户跟 saveContact / 挂到客户 的 客户事项挡 同一口径，点之前就收起
+      能改联系人={!企 || !(await 客户事项挡of(me, { salesOwnerId: customer.salesOwnerId, 在公海: !!customer.pool }, 组织, () => prisma.project.findMany({ where: { customerId: customer.id, pooledAt: null }, select: { ownerId: true } }).then((ps) => ps.map((x) => x.ownerId))))}
       // 摆不摆可点的「领取」（含无效客户灰着的领取和「要先恢复」那句）：和服务端 领取 同一把尺（能领公海：市管、渠运、项目组员、只看某人的都不摆，审查 29A）
       能领={!企 || 能领公海(me, 组织)}
       // 公海回收站里的无效客户：系统管理员、回收站副手在详情页也能「恢复」（同公海列表 P-界面-44）；设了业务线的副手只恢复本线的（P-公海-07，服务端另拦）

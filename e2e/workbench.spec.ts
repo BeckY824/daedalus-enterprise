@@ -741,7 +741,7 @@ test("设置：左目录分组（一组一页）、带搜索，一页上只有�
   expect(await page.locator("main .set-nav-grp b").allInnerTexts()).not.toContain("线索分配");
   expect(await page.locator("main .set-nav-grp b").allInnerTexts()).toEqual(["我的", "成员与部门", "项目与公海", "业务与 AI", "数据与记录"]);
   expect(await page.locator("main .set-nav-i b").allInnerTexts()).toEqual([
-    "我的", "个人资料", "登录与密码", "快捷键", "外观", "我能做什么", "成员与部门", "项目与公海", "业务与 AI", "数据与记录",
+    "我的", "个人资料", "登录与密码", "快捷键", "外观", "我能做什么", "授权信息", "成员与部门", "项目与公海", "业务与 AI", "数据与记录",
   ]);
   // 中栏撤了：一页上摆两列目录，人得先弄清它们有什么区别
   await expect(page.locator("aside.pane")).toHaveCount(0);

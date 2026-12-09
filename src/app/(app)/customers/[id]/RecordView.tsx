@@ -222,6 +222,7 @@ export default function RecordView({
   管理员只读 = false,
   企业背调,
   资料改挡 = null,
+  能改联系人 = true,
   能领 = true,
   能改沟通 = true,
   能删沟通 = true,
@@ -1005,6 +1006,8 @@ export default function RecordView({
     删是另一把尺（#403 审查）：删联系人、删联系人附件服务端走 删除挡，公海里系统管理员照常能删——「删除」和附件里的删单独按 公海删 摆
   */
   const 联系人只读 = 只读 || !!资料改挡?.公海;
+  // D-52：新增、挂到本客户跟服务端 客户事项挡 同一口径。编辑笔、删除不收进来（删走删除挡，公海另走 公海删）
+  const 能新增联系人 = !联系人只读 && 能改联系人;
   const 公海删 = !只读 && 资料改挡?.公海 ? 资料改挡.公海删 : undefined;
   const 能编联系人 = (c: ContactRow) => !联系人只读 && (!c.挂靠 || c.挂靠.能改);
   /** 摆不摆「移出 / 删除」：能编的照旧两颗都给；公海里只按删除挡给「删除」一颗（移出走 客户事项挡，公海里拒） */
@@ -1727,7 +1730,7 @@ export default function RecordView({
 
           {/* 11-12 用户：去掉「全部 ›」（原来跳 /contacts?keyword=客户名），卡头只留一颗「＋」新增联系人（同一个 ContactForm、同样的只读判断）；
              企业版项目模式原来不给加（U-客户-03），这次用户点名要加回来 */}
-          {节(去项目跟进 ? 客户详情左栏.联系人 : "联系人", contacts.length, !联系人只读 && (
+          {节(去项目跟进 ? 客户详情左栏.联系人 : "联系人", contacts.length, 能新增联系人 && (
                 企业
                   /* 设计语言 D3 · M4-b（D09）：卡头动作「＋ 新增」图标 + 字，和关联组织的「＋ 关联」同一款 */
                   ? <Button type="text" size="small" className="rec-sec-add rec-head-act" icon={<PlusOutlined />} aria-label="新增联系人" onClick={() => { setEditingContact(null); setContactOpen(true); }}>新增</Button>
@@ -2063,7 +2066,7 @@ export default function RecordView({
         </div>
         {换负责人条们}
       </Drawer>
-      <ContactForm open={contactOpen} onClose={() => setContactOpen(false)} onSaved={(新加的) => { setContactOpen(false); if (新加的) set刚加的联系人(新加的); router.refresh(); }} customerId={customer.id} record={editingContact} 号码种类={企业 ? 号码种类 : undefined} 职务选项={企业 ? 职务选项 : undefined} />
+      <ContactForm open={contactOpen} onClose={() => setContactOpen(false)} onSaved={(新加的) => { setContactOpen(false); if (新加的) set刚加的联系人(新加的); router.refresh(); }} customerId={customer.id} record={editingContact} 号码种类={企业 ? 号码种类 : undefined} 职务选项={企业 ? 职务选项 : undefined} 能挂到本客户={能新增联系人} />
       <ContractForm
         open={contractOpen}
         customerId={customer.id}

@@ -30,6 +30,7 @@ import ProjectSettingsTab, { type 项目设置 } from "./ProjectSettingsTab";
 import EntDictSection, { type 企业选项块 } from "./EntDictSection";
 import OrgTab, { type 组织架构 } from "./OrgTab";
 import RecycleTab, { type 客户回收设置 } from "./RecycleTab";
+import ScenePackTab from "./ScenePackTab";
 import LeadAssignCard from "./LeadAssignCard";
 import type { 分配情况, 回收上限块, 回收暂停成员 } from "../leads/assign-actions";
 import { 我能做什么, type 设置身份 } from "@/lib/enterprise/settings-scope";
@@ -45,6 +46,8 @@ import { 滚法 } from "@/lib/reduced-motion";
 import MergeLedgerTab from "./MergeLedgerTab";
 import { 搜设置, 只个人可见段, 设置项们, 注册表按id, type 搜到项 } from "@/lib/enterprise/settings-registry";
 import SegBoundary from "./SegBoundary";
+import LicenseTab from "./LicenseTab";
+import type { 授权信息视图 } from "@/lib/license-view";
 import type { 查合并台账, 导出合并台账Action } from "./merge-ledger-actions";
 
 /** 左目录里每一项底下那句话。放在组件外面，免得每次渲染重建 */
@@ -70,6 +73,8 @@ const 说明表: Record<string, string> = {
   assign: "暂停 / 恢复销售参与自动分配",
   perm: "按你的身份，能做和不能做的",
   rules: "影响全公司的规则，只能看",
+  scene: "一次拨一组开关，下面看全部开关现在的值",
+  license: "版本、启用的功能、席位、授权有效期",
 };
 
 /** 搜设置：从设置项注册表（lib/enterprise/settings-registry.ts）生成，项级结果，按在场的段过滤 */
@@ -142,6 +147,7 @@ export default function SettingsView({
   企业版导入 = false,
   导入记录 = true,
   回收站 = false,
+  场景包 = false,
   导出记录 = null,
   合并台账 = null,
   只个人 = false,
@@ -154,6 +160,7 @@ export default function SettingsView({
   身份 = "系统管理员",
   我的角色 = [],
   条线 = false,
+  授权信息 = null,
 }: {
   users: Row[];
   me: SessionUser;
@@ -188,6 +195,8 @@ export default function SettingsView({
   导入记录?: boolean;
   /** 企业版：系统管理员、回收站副手多一栏「回收站」（删了的客户 / 项目 / 联系人 / 沟通记录，30 天内能恢复） */
   回收站?: boolean;
+  /** 场景包页（P2-3.3）：新功能开着("scene-pack") 开着 + 系统管理员；c2 现状模式下是 false，入口不出现 */
+  场景包?: boolean;
   /** 「导出记录」那一栏（11-03）：最近 200 次导出，只给系统管理员；null = 不摆 */
   导出记录?: AuditRow[] | null;
   /** 「合并台账」那一栏（12-02，客户 E-336 / E-337 / E-339）：项目合并一单一行，只给系统管理员；两个动作由 SettingsBody 传进来，null = 不摆 */
@@ -211,6 +220,8 @@ export default function SettingsView({
   我的角色?: string[];
   /** 是条线总管理（总管理设了业务线） */
   条线?: boolean;
+  /** 「授权信息」只读卡（2.2）：只给能进设置的系统管理员 / 只读管理员；null = 不摆 */
+  授权信息?: 授权信息视图 | null;
 }) {
   const 身份名 = 身份 === "系统管理员" ? "总管理（系统管理员）" : 身份 === "只读管理员" ? (我的角色.includes("coach") && !我的角色.includes("admin") ? "销售教练（只读）" : "管理员（只读）")
     : 我的角色.map((r) => (r === "director" && 条线 ? "条线总管理" : 角色名[r as 业务角色] ?? r)).join("、") || "还没设业务角色";
@@ -263,6 +274,11 @@ export default function SettingsView({
     ...(合并台账 ? [{ key: "merges", label: "合并台账", children: <MergeLedgerTab 查={合并台账.查} 导出={合并台账.导出} /> }] : []),
     { key: "audit", label: "操作日志", children: <AuditTab logs={logs} 范围={销管看日志 ? "自己和下属" : undefined} /> },
     ...(销管看日志 && 拦截记录 ? [{ key: "blocks", label: "必填拦截记录", children: <RequiredBlockTab rows={拦截记录} /> }] : []),
+    // 场景包（h2）：只给系统管理员；原「开关总览」一栏已并入搜索框「只看开关」，「去看」直接跳到那张卡
+    ...(企业版 && isAdmin && !只读 && 场景包 ? [{ key: "scene", label: "场景包", children: (
+      <ScenePackTab 去卡={(key, 找) => { 跳到(key, { 词: 找, 闪: true }); }} />
+    ) }] : []),
+    ...(授权信息 ? [{ key: "license", label: "授权信息", children: <LicenseTab value={授权信息} /> }] : []),
   ]
     .filter((x) => !只个人 || 只个人可见段.includes(x.key) || (销管看日志 && (x.key === "audit" || x.key === "blocks")))
     // 不是托管版没有「已登录的机器」这一块（机器 = null），说明别提它（D1-2）

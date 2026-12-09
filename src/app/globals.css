@@ -322,6 +322,7 @@
 .auth-solo .auth-step h1 { text-align: center; }
 .auth-solo-name { overflow-wrap: anywhere; }
 .auth-solo-alt { text-align: center; }
+.auth-foot { margin: var(--s4) 0 0; max-width: 100%; font-size: var(--fs-min); color: var(--text-muted); text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 /* 演示部署的选人门（login/DemoLogin.tsx）：按角色分组，一人一行，点了就进 */
 .demo-login { width: min(400px, 100%); }
@@ -3558,6 +3559,10 @@ button.ais-hd-b { cursor: pointer; }
 .org-hist-since { margin-top: 4px; }
 /* 项目模式卡里单摆的一条开关（「仅记录用」两条，X-147）：和上下几行一样隔 16px */
 .org-rule-gap { margin-bottom: 16px; }
+.nurture-hide-panel { display: block; }
+.nurture-hide-list { margin: 4px 0 8px; padding-left: 18px; }
+.nurture-hide-item { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.nurture-hide-msg { margin-top: 6px; }
 @media (max-width: 767px) {
   /* 手机上说明从开关底下起、占满整行 */
   .org-rule-say, .org-rule-sub, .org-rule > .since-line { grid-column: 1 / -1; }
@@ -7516,6 +7521,15 @@ button.proj-miss-chip { cursor: pointer; }
 .prop-claim-card .ant-alert-title, .prop-claim-card .prop-claim-line { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .prop-claim-card .ant-alert-title > span { display: block; overflow: hidden; text-overflow: ellipsis; }
 
+/* 8.2 成员编辑弹窗「月上限点数」占满一行 */
+.member-cap-num { width: 100%; }
+/* 场景引导浮层（7.1）：非阻断，固定右下，不盖遮罩；标题和说明各一行省略 */
+.guide-card { position: fixed; right: 16px; bottom: calc(120px + env(safe-area-inset-bottom)); z-index: calc(var(--z-sheet) - 10); width: min(300px, calc(100vw - 32px)); padding: 10px 12px; box-sizing: border-box; background: var(--panel); border-radius: 10px; box-shadow: var(--shadow-pop); }
+.guide-card-t { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.guide-card-s { color: var(--text-muted); font-size: var(--fs-min); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.guide-card-video { width: 100%; max-width: 100%; }
+/* 补画像建议卡（.profile-suggest-float，有卡才渲染）和引导卡同在右下：补画像在页上时藏起引导卡 */
+body:has(.profile-suggest-float) .guide-card { display: none; }
 /* ---------- 外壳配色（12-07 参考飞书桌面端消息页；变量见 :root 的 --shell-*，暗黑见 dark.css）----------
    左栏直接铺在整页浅蓝灰底上（无右边框）；首页的对话列表和对话区是两块同圆角、无描边的白卡，外边距和两卡之间的缝同为 --shell-card-gap。
    手机顶栏（.m-top）不在这一档 */

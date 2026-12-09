@@ -33,7 +33,7 @@ export type 设置项 = {
   别名提示?: Record<string, string>;
 };
 
-export const 只个人可见段: readonly string[] = ["profile", "password", "keymap", "appearance", "perm", "quota", "assign", "rules", "trash"];
+export const 只个人可见段: readonly string[] = ["profile", "password", "keymap", "appearance", "perm", "quota", "assign", "rules", "trash", "license"];
 
 /**
  * 企业选项字典的每一类一条（E-1026）：由 字典定义 生成，不手抄；新加一类自动能搜到。

@@ -236,3 +236,12 @@
 .ent-dict-sec-head { font-weight: 600; }
 .ent-dict-sec-note { color: var(--text-muted); }
 .ent-dict-anchor { min-width: 0; }
+/* 授权信息（2.2）：只读卡，窄屏不撑出 */
+.set-license { margin: 0; min-width: 0; }
+.set-license-row { display: flex; gap: var(--s3, 12px); padding: 4px 0; min-width: 0; }
+.set-license-row dt { flex: 0 0 7em; color: var(--text-muted); }
+.set-license-row dd { margin: 0; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.set-license-feat { margin-top: var(--s2, 8px); }
+.set-license-feat-h { color: var(--text-muted); margin-bottom: 4px; }
+.set-license-tags { display: flex; flex-wrap: wrap; gap: 4px; min-width: 0; }
+.set-license-tags .ant-tag { margin: 0; }

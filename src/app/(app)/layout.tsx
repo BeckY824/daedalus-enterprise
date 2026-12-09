@@ -40,6 +40,9 @@ import { 读预热设置 } from "@/lib/nav-prewarm";
 import UpdateBanner from "@/components/UpdateBanner";
 import PageFreshness from "@/components/PageFreshness";
 import ErrorReporter from "@/components/ErrorReporter";
+import GuideCard from "@/components/guide/GuideCard";
+import { 读引导事实, 读引导状态 } from "@/lib/enterprise/guide";
+import { 引导身份of } from "@/lib/enterprise/guide-who";
 import { 遥测开着 } from "@/lib/telemetry/store";
 import { 本次构建号 } from "@/lib/build-id";
 
@@ -151,6 +154,19 @@ export default async function AppLayout({
    */
   const desktop = /Electron\//.test(ua);
   const workspace = workspaces.find(w => w.id === user.workspaceId);
+  // 场景引导（7.1）：开关开着 && 这个账号没有「已看过」标记才查；会话里已带 guideSeen，老账号 / 已看过 / 开关关 = 一次查询都不加
+  const 引导 = 带通知 ? await 读引导状态(user.id, user.guideSeen) : null;
+  const 引导props = 引导?.弹
+    ? await (async () => {
+        const 身份 = await 引导身份of(user.id).catch((e: unknown) => {
+          unstable_rethrow(e);
+          return null;
+        });
+        // 读不出身份就不弹引导（不拖垮整页）
+        if (!身份) return null;
+        return { 身份, 已跳过: [...引导.已跳过], 事实: await 读引导事实(user, 身份, 有AI) };
+      })()
+    : null;
   // 网页版不再有试用期：只有一个长期运行的共享工作区，横条整条去掉了（2026-09-16）。
   // 到期只读那套机制还在 computeWritable 里，共享工作区靠 paidUntil 设在很远来绕过它——
   // 机制留着是因为运营台还要用它停用工作区，不是因为网页版还在计时。
@@ -198,6 +214,7 @@ export default async function AppLayout({
       {/* 浮层槽位：首屏骨架在这里什么都不画（components/SlotSkeleton.tsx） */}
       <槽位 名="modal">{modal}</槽位>
       <TruncTip />
+      {引导props && <GuideCard {...引导props} />}
       {/* 沟通保存后的「补画像」建议卡（D2）：项目详情、客户页记沟通都发信号，这里接、浮在右下；只企业版只用项目时挂 */}
       {企业版() && business.projectMode === true && <ProfileSuggestLazy />}
       {/* 发过版了、这一页还是老的：顶上提示刷新（lib/stale-deploy.ts）。编号是这一次渲染时的，客户端只认第一次拿到的 */}

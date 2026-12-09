@@ -473,7 +473,7 @@ async function 写进去(源: 通讯录来源, s: 通讯录设置, 本: 通讯�
           continue;
         }
         const n = p.新建!;
-        const u = await tx.user.create({ data: { email: n.email, name: n.name, title: n.title, role: "SALES", password: 不能登录 } });
+        const u = await tx.user.create({ data: { email: n.email, name: n.name, title: n.title, role: "SALES", password: 不能登录, guideSeen: true } });
         p.userId = u.id;
         职位给过[u.id] = n.title;
         人对照[p.外部ID] = u.id;
