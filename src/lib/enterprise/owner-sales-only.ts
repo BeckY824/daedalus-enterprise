@@ -28,7 +28,7 @@ export const 已分出的项目 = {
   pooledAt: null,
   awaitAssignAt: null,
   result: null,
-  NOT: { phase: "线索", node: { in: 同名们("潜客培育") } },
+  NOT: 同名们("潜客培育").map((n) => ({ phase: "线索", node: n })),
 } satisfies Prisma.ProjectWhereInput;
 
 /** 公海分配（领出公海）用：公海里的项目一出公海就是已分出，所以不看 pooledAt */
@@ -36,7 +36,7 @@ export const 出公海后算已分出的项目 = {
   deletedAt: null,
   awaitAssignAt: null,
   result: null,
-  NOT: { phase: "线索", node: { in: 同名们("潜客培育") } },
+  NOT: 同名们("潜客培育").map((n) => ({ phase: "线索", node: n })),
 } satisfies Prisma.ProjectWhereInput;
 
 /** 同 已分出的项目 的纯函数版（给已读出的行用） */

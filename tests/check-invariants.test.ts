@@ -363,7 +363,7 @@ describe("附录 C 补的 13 条（待核·仅提示）：命中 1 行、对照 
 
 /** T-0226：已分出的项目 / 客户负责人只能是销售——并进不变量，和独立脚本 check-owner-sales-only.mjs 同一把尺 */
 describe("已分出的项目 / 客户负责人只能是销售（T-0226，待核·仅提示）", () => {
-  const t = 毫秒("2026-11-02T00:00:00Z");
+  const t = 毫秒("2000-01-01T00:00:00Z");
   const 造 = (名: string) => {
     const 库 = 复制(名);
     const db = new DatabaseSync(库);
