@@ -6,7 +6,6 @@
  */
 import { requireUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { 企业版 } from "@/lib/enterprise/switch";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 能进设置 } from "@/lib/enterprise/permissions";
 import { 遥测目录, 遥测开着 } from "@/lib/telemetry/store";
@@ -26,8 +25,10 @@ export type 自检结果 =
 
 export async function 读系统自检(现在: number = Date.now()): Promise<自检结果> {
   const me = await requireUser();
-  if (!企业版()) return { ok: false, status: 404, error: "系统自检是企业版的功能" };
-  if (!能进设置(me, await 权限组织())) return { ok: false, status: 403, error: "只有总管理能看系统自检" };
+  const org = await 权限组织();
+  // 没有组织（非企业版）= 没这个功能；不直接调 企业版()（调用数守门，capability-guard）
+  if (!org) return { ok: false, status: 404, error: "系统自检是企业版的功能" };
+  if (!能进设置(me, org)) return { ok: false, status: 403, error: "只有总管理能看系统自检" };
   const 行们 = 遥测开着() ? 读近期记录(遥测目录(), 现在) : null;
   const 起 = new Date(现在 - 看窗口天数 * 86_400_000);
   const [各态, 失败们] = await Promise.all([

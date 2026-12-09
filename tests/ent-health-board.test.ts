@@ -17,9 +17,10 @@ import { 整理夜扫, 整理报错, 整理通知, 读近期记录 } from "@/lib
 import { 读系统自检 } from "@/app/(app)/settings/health-actions";
 import type { 一行 } from "@/lib/telemetry/fields";
 
-const 现在 = Date.UTC(2040, 5, 15, 12, 0, 0);
+const 现在 = 4_000_000_000_000; // 固定注入的时钟（毫秒数），文件名里的日期从它算
 const 前 = (ms: number) => new Date(现在 - ms).toISOString();
 const H = 3_600_000;
+const 日 = (ms: number) => new Date(ms).toISOString().slice(0, 10);
 const 完成 = (ms前: number, items: { 项: string; ms: number; 出错?: boolean }[]): 一行 => ({ t: 前(ms前), k: "info", src: "server", type: "夜扫完成", route: "夜扫/完成", role: "系统", ms: 1500, items });
 const 出错 = (ms前: number, 项: string, n: number): 一行 => ({ t: 前(ms前), k: "err", src: "server", type: "夜扫任务出错", route: `夜扫/${项}`, role: "系统", ms: 30, n });
 const 服务端 = (ms前: number, type = "服务端出错"): 一行 => ({ t: 前(ms前), k: "err", src: "server", type, route: "/x", role: "销售" });
@@ -63,8 +64,8 @@ describe("读近期记录", () => {
     expect(读近期记录("/no/such/dir-x", 现在)).toBeNull();
     const d = fs.mkdtempSync(path.join(os.tmpdir(), "crm-health-"));
     try {
-      fs.writeFileSync(path.join(d, "tel-2040-06-15.p1.jsonl"), JSON.stringify(服务端(H)) + "\n{坏\n");
-      fs.writeFileSync(path.join(d, "tel-2040-05-01.p1.jsonl"), JSON.stringify(服务端(H)) + "\n");
+      fs.writeFileSync(path.join(d, `tel-${日(现在)}.p1.jsonl`), JSON.stringify(服务端(H)) + "\n{坏\n");
+      fs.writeFileSync(path.join(d, `tel-${日(现在 - 40 * 86_400_000)}.p1.jsonl`), JSON.stringify(服务端(H)) + "\n");
       expect(读近期记录(d, 现在)).toHaveLength(1);
     } finally { fs.rmSync(d, { recursive: true, force: true }); }
   });
