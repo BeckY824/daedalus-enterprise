@@ -20,7 +20,7 @@ import { invalidateSettingsCache, getSetting } from "@/lib/settings";
 import { 设统计起算日期 } from "@/app/(app)/settings/org-actions";
 import { 项目现在, 项目一段 } from "../src/app/(app)/overview/project-stats";
 import { 复盘概况of } from "@/lib/project/review-extras-db";
-import { 起算条件, 起算时刻, 读统计起算日, 统计起算key } from "@/lib/enterprise/stats-start";
+import { 起算在今天之后, 起算条件, 起算时刻, 读统计起算日, 统计起算key } from "@/lib/enterprise/stats-start";
 
 let 老板: string, 销售: string, 管员: string, 客户: { id: string };
 const 当 = (id: string, role = "SALES") => { mocks.user = { ...mocks.user, id, role }; };
@@ -74,6 +74,18 @@ describe("纯函数", () => {
     for (const 坏 of [`${年}-13-01`, `${年}-02-30`, "明天", `${年}/03/10`, `${年}-3-10`, null, 5]) expect(起算时刻(坏)).toBeNull();
     expect(起算条件(null)).toBeUndefined();
     expect(起算条件(起算日)).toEqual({ createdAt: { gte: 当天 } });
+  });
+});
+
+describe("起算日在今天之后（保存提示）", () => {
+  it("按注入时钟的北京日判：北京日当天 / 过去不提示，之后提示；夜里 UTC 还是前一天但北京已是次日", () => {
+    const 钟 = new Date("2099-06-10T02:00:00+08:00");
+    expect(起算在今天之后("2099-06-10", 钟)).toBe(false);
+    expect(起算在今天之后("2099-06-09", 钟)).toBe(false);
+    expect(起算在今天之后("2099-06-11", 钟)).toBe(true);
+    expect(起算在今天之后("2099-06-11", new Date("2099-06-10T20:00:00Z"))).toBe(false);
+    expect(起算在今天之后("2099-06-11", new Date("2099-06-10T15:00:00Z"))).toBe(false);
+    expect(起算在今天之后("坏", 钟)).toBe(false);
   });
 });
 

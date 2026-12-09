@@ -5,13 +5,14 @@ import { useRouter } from "next/navigation";
 import { Button, Input, Space } from "antd";
 import { useConsequence } from "@/components/ConsequenceDialog";
 import { 设统计起算日期 } from "./org-actions";
+import { 起算在今天之后 } from "@/lib/enterprise/stats-start";
 import { 动作出错话 } from "@/lib/stale-deploy";
 
 /**
  * 设置 → 组织架构 →「数据统计起算日」（T-0220）：系统管理员填一个北京日期，建档在这天之前的项目只留存、不进数据页统计；空 = 不启用。其他能看设置的人只读。
  * 电脑、手机网页是同一个设置页组件。
  */
-export default function StatsStartRow({ 日期, 能改 }: { 日期: string | null; 能改: boolean }) {
+export default function StatsStartRow({ 日期, 能改, 现在 }: { 日期: string | null; 能改: boolean; /** 注入的时钟（测试用），不传取当前时刻 */ 现在?: Date }) {
   const router = useRouter();
   const [问后果, 后果框] = useConsequence();
   const [草稿, set草稿] = useState<{ 基于: string | null; 日: string } | null>(null);
@@ -29,6 +30,7 @@ export default function StatsStartRow({ 日期, 能改 }: { 日期: string | nul
         题: `把数据统计起算日设成 ${新}？`,
         后果: [
           { 标: "全员", 级: "警", 话: `数据页的统计从 ${新}（北京）起算：建档在这天之前的项目只留存，不再进「数据」页的各项数字` },
+          ...(起算在今天之后(新, 现在 ?? new Date()) ? [{ 标: "数据页为 0", 级: "警" as const, 话: "起算日在今天之后，到那天之前数据页统计都为 0" }] : []),
           { 标: "能改回", 话: "随时可以改日期，或改成不启用，数字立刻按新的算" },
         ],
         是: "确认保存",

@@ -19,6 +19,11 @@ export function 起算时刻(日: unknown): Date | null {
   return Number.isNaN(t.getTime()) || 北京日(t) !== 日 ? null : t;
 }
 
+/** 起算日在「今天」（按传入时钟的北京日）之后：保存允许，但要提示到那天之前数据页统计都为 0。今天本身、过去 = false；坏日期 = false */
+export function 起算在今天之后(日: string, 现在: Date): boolean {
+  return !!起算时刻(日) && 日 > 北京日(现在);
+}
+
 /** 现在设的起算日（北京日期）；没设 / 存的不对 = null（不启用） */
 export async function 读统计起算日(): Promise<string | null> {
   const v = await getSetting<unknown>(统计起算key);
