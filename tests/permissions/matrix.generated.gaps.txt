@@ -42,6 +42,7 @@
     src/lib/enterprise/phone-mask.ts
     src/lib/enterprise/plan-owner-view.ts
     src/lib/enterprise/repeat-inquiry-v1-board.ts
+    src/lib/enterprise/settings-scope-data.ts
     src/lib/enterprise/settings-scope.ts
     src/lib/enterprise/view-as-menu.ts
     src/lib/enterprise/view-as.ts

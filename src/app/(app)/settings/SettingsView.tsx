@@ -30,7 +30,7 @@ import RecycleTab, { type 客户回收设置 } from "./RecycleTab";
 import SwitchesTab from "./SwitchesTab";
 import LeadAssignCard from "./LeadAssignCard";
 import type { 分配情况, 回收上限块, 回收暂停成员 } from "../leads/assign-actions";
-import { 我能做什么, type 设置身份 } from "@/lib/enterprise/settings-scope";
+import { 我能做什么, type 设置身份 } from "@/lib/enterprise/settings-scope-data";
 import { PermTab, RulesTab } from "./IdentityTabs";
 import HolidayCard from "./HolidayCard";
 import { 角色名, type 业务角色 } from "@/lib/sync/dept-policy";

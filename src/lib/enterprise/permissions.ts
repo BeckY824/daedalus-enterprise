@@ -94,7 +94,7 @@ export const 只看某人话 = "你设了「只看某人」，只能看，不能
 // 只供 permissions-delete.ts 用，别处别引
 export const 老 = () => !企业版();
 /** 公海类、删除类判定查 policy-table.ts（公海类开关 策略表开关 开着才走，3.2）。只供 permissions-delete.ts 用，别处别引 */
-export const 查表 = (动作: 动作能力名, me: 谁, org: 组织): boolean => 查动作放行(动作, 角色们(org, me.id), { 只读: 只读角色(me, org), 只看: !!只看的人(org, me.id), 系统管理员: 是系统管理员(me, org) });
+export const 查表 = (动作: 动作能力名, me: 谁, org: 组织): boolean => 查动作放行(动作, 角色们(org, me.id), { 只读: 只读角色(me, org), 只看: !!只看的人(org, me.id), 系统管理员: 是系统管理员(me, org), 不管设置: !!org.成员.get(me.id)?.不管设置 });
 const 老管 = (me: 谁) => me.role === "ADMIN" || me.role === "MANAGER";
 // 只供 permissions-delete.ts 用，别处别引
 export const 老板 = (me: 谁) => me.role === "ADMIN";
@@ -535,6 +535,7 @@ export function 公海分不给话(_me: 谁, org: 组织 | null, 目标: string)
 /** 进设置页：只有系统管理员（V3.5.1 后台设置只给系统管理员），勾了「不管设置」的不行（C1） */
 export function 能进设置(me: 谁, org: 组织 | null): boolean {
   if (老()) return 老板(me);
+  if (org && 新功能开着(策略表开关)) return 查表("进设置", me, org);
   return 是系统管理员(me, org) && !org?.成员.get(me.id)?.不管设置;
 }
 
@@ -570,6 +571,7 @@ export function 有管理范围(me: 谁, org: 组织 | null): boolean {
 export function 是管理层(me: 谁, org: 组织 | null): boolean {
   if (老()) return 老管(me);
   if (!org || 只看的人(org, me.id)) return false;
+  if (新功能开着(策略表开关)) return 查表("管理层", me, org) || 实线下属(org, me.id, 1).size > 0 || 虚线下属(org, me.id, 1).size > 0;
   return 有(org, me.id, ["director", "admin", "coach", "sales_mgr", "marketing_mgr"]) || 实线下属(org, me.id, 1).size > 0 || 虚线下属(org, me.id, 1).size > 0;
 }
 

@@ -7,7 +7,7 @@
  */
 import { useState } from "react";
 import { Button, Tag } from "antd";
-import { 锁着的规则, type 能做项 } from "@/lib/enterprise/settings-scope";
+import { 锁着的规则, type 能做项 } from "@/lib/enterprise/settings-scope-data";
 import { 找总管理开通 } from "./actions";
 import { 动作出错话 } from "@/lib/stale-deploy";
 
