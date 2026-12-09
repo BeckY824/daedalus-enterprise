@@ -15,6 +15,10 @@ const mocks = vi.hoisted(() => ({
   项目模式: true,
   /** 确认事务里后一步抛错（离职带走一批客户 炸） */
   炸: false,
+  /** 确认提交之后：取落点名单（公海名打码）抛错 */
+  名单炸: false,
+  /** 确认提交之后：发通知（交接通知）抛错 */
+  通知炸: false,
 }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 // 并发用例里两个人同时点：按调用链各认各的（以 跑的那一路），没设就用 mocks.user
@@ -27,6 +31,14 @@ vi.mock("@/lib/auth", async (原) => {
 vi.mock("@/lib/offboard-move", async (原) => {
   const m = await 原<typeof import("@/lib/offboard-move")>();
   return { ...m, 离职带走一批客户: async (...a: Parameters<typeof m.离职带走一批客户>) => { if (mocks.炸) throw new Error("带走一位炸了"); return m.离职带走一批客户(...a); } };
+});
+vi.mock("@/lib/enterprise/phone-mask", async (原) => {
+  const m = await 原<typeof import("@/lib/enterprise/phone-mask")>();
+  return { ...m, 公海名打码: (...a: Parameters<typeof m.公海名打码>) => { if (mocks.名单炸) throw new Error("取名单炸了"); return m.公海名打码(...a); } };
+});
+vi.mock("@/lib/enterprise/notice-sources", async (原) => {
+  const m = await 原<typeof import("@/lib/enterprise/notice-sources")>();
+  return { ...m, 交接通知: async (...a: Parameters<typeof m.交接通知>) => { if (mocks.通知炸) throw new Error("发通知炸了"); return m.交接通知(...a); } };
 });
 vi.mock("@/lib/sync/dedupe-client", async (原) => ({ ...(await 原<object>()), 问同事: async () => null }));
 vi.mock("@/lib/business", async (原) => {
@@ -75,6 +87,8 @@ beforeEach(async () => {
   invalidateSettingsCache();
   mocks.项目模式 = true;
   mocks.炸 = false;
+  mocks.名单炸 = false;
+  mocks.通知炸 = false;
   号 = 0;
   系统 = await 建人("sys", "director", null, "ADMIN");
   上级 = await 建人("mgr", "sales_mgr");
@@ -582,5 +596,59 @@ describe("审查补丁：并发、回滚、老行备注", () => {
       expect(await 归谁(c.id)).toBe(接手);
       expect(await 备注(c.id)).toBe(`原来的\n${交接备注行(beijingDay(new Date()), "leaver", "taker", "sys")}`);
     }
+  });
+});
+
+describe("确认成功后的落点名单与通知（F-078b：事务已提交，后面出错不能让前端以为没办成）", () => {
+  it("全部交给：名单总数 = 实际转成数，发起后放进公海的不在名单里", async () => {
+    const d = await 摆数据();
+    const c2 = await 建客户(离职);
+    const id = 发起了(await 交接全部(离职, 接手));
+    await prisma.customerPool.create({ data: { customerId: d.c.id, reason: "手动" } });
+    当(接手);
+    const r = await 确认交接(id);
+    expect(r).toMatchObject({ ok: true, 客户: 1, 接手: { 总数: 1 } });
+    if (!r.ok) throw new Error("应成功");
+    expect(r.接手?.客户.map((x) => x.id)).toEqual([c2.id]);
+    expect(await 归谁(c2.id)).toBe(接手);
+    expect(await 归谁(d.c.id)).toBe(离职);
+  });
+
+  it("老行（办离职时发起的 way=公海）：只列转给接手人的，进公海的不在名单里", async () => {
+    const 签了 = await 建客户(离职);
+    await prisma.customer.update({ where: { id: 签了.id }, data: { followStatus: "已签约" } });
+    const 没签 = await 建客户(离职);
+    await prisma.user.update({ where: { id: 离职 }, data: { active: false } });
+    const h = await prisma.entHandover.create({ data: { kind: "离职", way: "公海", fromUserId: 离职, toUserId: 接手, byUserId: 系统, customerIds: JSON.stringify([签了.id, 没签.id]), counts: JSON.stringify({ 客户: 2 }) } });
+    当(接手);
+    const r = await 确认交接(h.id);
+    expect(r).toMatchObject({ ok: true, 接手: { 总数: 1 } });
+    if (!r.ok) throw new Error("应成功");
+    expect(r.接手?.客户.map((x) => x.id)).toEqual([签了.id]);
+    expect(await prisma.customerPool.findUnique({ where: { customerId: 没签.id } })).not.toBeNull();
+  });
+
+  it("取落点名单抛错：确认照样返回 ok:true，只是不带接手名单；客户已转成", async () => {
+    const d = await 摆数据();
+    const id = 发起了(await 交接客户(离职, d.c.id, 接手));
+    当(接手);
+    mocks.名单炸 = true;
+    const r = await 确认交接(id);
+    mocks.名单炸 = false;
+    expect(r).toMatchObject({ ok: true, 客户: 1 });
+    expect("接手" in r).toBe(false);
+    expect(await 归谁(d.c.id)).toBe(接手);
+    expect(await 状态(id)).toBe("已确认");
+  });
+
+  it("发通知抛错：确认照样返回 ok:true，名单照给", async () => {
+    const d = await 摆数据();
+    const id = 发起了(await 交接客户(离职, d.c.id, 接手));
+    当(接手);
+    mocks.通知炸 = true;
+    const r = await 确认交接(id);
+    mocks.通知炸 = false;
+    expect(r).toMatchObject({ ok: true, 客户: 1, 接手: { 总数: 1 } });
+    expect(await 归谁(d.c.id)).toBe(接手);
   });
 });

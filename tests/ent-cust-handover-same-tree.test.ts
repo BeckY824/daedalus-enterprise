@@ -21,4 +21,21 @@ describe("客户页交接条：始终同一棵树", () => {
     const h = readFileSync("src/app/(app)/customers/HandoverPending.tsx", "utf8");
     expect(h).toMatch(/if \(!等我确认\.length && !我发起的\.length && !留着的\.length\) return null/);
   });
+  it("F-078b 看板视图：市场角色整页换成 项目页 的那一支，也在看板上面挂同一个 HandoverPending（同一份 待确认的交接 数据）", () => {
+    const 支 = page.slice(page.indexOf("if ((市场角色 || 被挡转来)"), page.indexOf("// ?ownerId= 是"));
+    expect(支).toContain("待确认的交接()");
+    expect(支).toMatch(/<HandoverPending 等我确认=\{交接们\.等我确认\} 我发起的=\{交接们\.我发起的\}/);
+    // 条作为 顶条 传进 项目页（页首由 ProjectsView 画），返回的还是那一个 ProjectsView 元素：外面不再包 Fragment（包了按 props 取页数据的用例会取不到）
+    expect(支).toMatch(/return 项目页\(me, sp as 项目页参数, undefined, \{ \.\.\.落, 顶条: 条 \}\)/);
+    expect(支).not.toMatch(/<>\s*\{条\}/);
+    expect(readFileSync("src/app/(app)/projects/ProjectsView.tsx", "utf8")).toMatch(/\{顶条\}/);
+    // 这一支的前提（市场角色 / 被挡转来）都已含企业版，不另加 企业版() 调用（capability-guard 基线）
+    expect(支).not.toContain("企业版()) return 项目页(");
+  });
+  it("F-078b 普通角色的看板视图走 CustomersView，交接条不受 看板体 影响", () => {
+    const 前 = view.slice(0, view.indexOf("{交接条}"));
+    // 交接条那一行之前最近一处 看板体 判断都不包着它
+    expect(view).toMatch(/\{交接条\}\s*<PageHead/);
+    expect(前.lastIndexOf("看板体 !== undefined &&")).toBeLessThan(前.lastIndexOf("return (\n    <>"));
+  });
 });
