@@ -53,6 +53,7 @@ import CountUp from "@/components/CountUp";
 import { 量变形起点, 放变形 } from "./view-morph";
 import { 看板要点, 三态标说明, type 三态标 } from "@/lib/enterprise/tri-state-label";
 import { 再看一列 } from "../customers/board-actions";
+import { 读看板位置, 写看板位置, 刷新则清 } from "@/lib/board-more-keep";
 import { 再看项目页一列, 项目标签筛选项 } from "./board-actions";
 import { useNewProjectFlow } from "./NewProjectFlow";
 import { useBoardDrag } from "./board-drag";
@@ -131,7 +132,7 @@ export default function ProjectsView({
   排序?: string;
   users: 可选成员[];
   /** f：企业版首页指标卡点进来的筛选（lib/project/home-cards.ts），或首页待办「待分配新线索」点进来的 await-assign，页头标出来、能清掉 */
-  filters: { keyword: string; ownerId: string; pool: string; recycled: string; f: string; phase: string; node: string; creator?: string; channelId?: string; level?: string; projTag?: string; source?: string; createdFrom?: string; createdTo?: string; phone?: string;
+  filters: { keyword: string; ownerId: string; pool: string; recycled: string; f: string; phase: string; node: string; creator?: string; channelId?: string; channelIds?: string; level?: string; projTag?: string; source?: string; createdFrom?: string; createdTo?: string; phone?: string;
     /** 导入批次（11-19，lib/project/import-batch.ts）：数据页卡片点进来带的，页头挂一枚能关掉的标签，不进筛选栏 */
     batch?: string; histTodo?: string;
     /** 「待认领」筛选（E-885）：""全部 / "1"待认领 / "14"待认领超 14 天 */
@@ -354,6 +355,86 @@ export default function ProjectsView({
       set取中((m) => (m.源 === 源 ? { 源, 列: { ...m.列, [c.列]: false } } : m));
     }
   }
+  /*
+    点进详情再返回，看板回到原样（F-075）：每列「再看」展开了多少、页面竖向和看板横向滚到哪，按「路径 + 筛选」记在 sessionStorage（lib/board-more-keep.ts）；
+    返回时（这一屏重新挂上）一次取回各列展开的那几张，再把滚动位置放回去。刷新、换筛选不还原。
+    还原期间不记滚动（那时页面还没撑到原来的高，记下的是被夹小的值）
+  */
+  const 位 = useRef({ 多: {} as Record<string, number>, y: 0, x: 0 });
+  const 还原中 = useRef(false);
+  const 追加最新 = useRef(追加);
+  追加最新.current = 追加;
+  const 看板最新 = useRef(看板);
+  看板最新.current = 看板;
+  const 记位 = () => {
+    if (!每列取数 || 还原中.current) return;
+    const 多: Record<string, number> = {};
+    for (const [列, v] of Object.entries(追加最新.current.们)) if (v.行.length) 多[列] = v.行.length;
+    位.current = { ...位.current, 多 };
+    写看板位置(location.pathname, location.search, 位.current);
+  };
+  useEffect(() => {
+    if (!每列取数 || 看法 !== "看板") return;
+    let 停 = false;
+    let 定时: ReturnType<typeof setTimeout> | undefined;
+    const 记滚 = () => {
+      clearTimeout(定时);
+      定时 = setTimeout(() => {
+        if (停 || 还原中.current) return;
+        位.current = { ...位.current, y: Math.round(window.scrollY), x: Math.round(看板框.current?.scrollLeft ?? 0) };
+        记位();
+      }, 120);
+    };
+    window.addEventListener("scroll", 记滚, { passive: true });
+    const 框 = 看板框.current;
+    框?.addEventListener("scroll", 记滚, { passive: true });
+    刷新则清();
+    const 存 = 读看板位置(location.pathname, location.search);
+    const 源 = 看板最新.current;
+    if (存) {
+      还原中.current = true;
+      void (async () => {
+        const 取回: Record<string, { 行: 看板卡片[]; 总: number }> = {};
+        let 点: Record<string, 三态标> = {};
+        try {
+          for (const c of 源) {
+            const 要 = 存.多[c.列] ?? 0;
+            if (!要) continue;
+            let 行: 看板卡片[] = [];
+            let 总 = c.数;
+            while (行.length < 要 && !停) {
+              const r = await (客户页 ? 再看一列 : 再看项目页一列)(location.search, c.列, c.行.length + 行.length, Math.min(100, 要 - 行.length));
+              if (!r.ok || !r.行.length) break;
+              行 = [...行, ...r.行];
+              总 = r.总;
+              if ("三态点" in r && r.三态点) 点 = { ...点, ...r.三态点 };
+            }
+            if (行.length) 取回[c.列] = { 行, 总 };
+          }
+          if (停 || 看板最新.current !== 源) return;
+          if (Object.keys(取回).length) set追加({ 源, 代: 最新.current.代, 们: 取回, 点 });
+        } catch { /* 取不回就留在默认每列前 20，不报错打扰 */ }
+        // 等卡片画出来再放滚动位置（两帧：撑高、布局稳）
+        await new Promise<void>((ok) => requestAnimationFrame(() => requestAnimationFrame(() => ok())));
+        if (!停) {
+          if (存.x && 看板框.current) 看板框.current.scrollLeft = 存.x;
+          if (存.y) window.scrollTo(0, 存.y);
+          位.current = { ...位.current, y: 存.y, x: 存.x };
+        }
+        还原中.current = false;
+        if (!停) 记位();
+      })();
+    }
+    return () => {
+      停 = true;
+      clearTimeout(定时);
+      window.removeEventListener("scroll", 记滚);
+      框?.removeEventListener("scroll", 记滚);
+      还原中.current = false;
+    };
+  }, [每列取数, 看法, 客户页]); // eslint-disable-line react-hooks/exhaustive-deps
+  // 必须排在上面那个挂载效果之后：同一次挂载里先让它读到存下的位置、置上「还原中」，这里才不会拿空的盖掉
+  useEffect(() => { 记位(); }, [追加]); // eslint-disable-line react-hooks/exhaustive-deps
   const 还有列钮 = useRef<HTMLButtonElement>(null);
   const [右边还有, 滑一列, 横向溢出] = useKanbanMoreCols(看板框, 看法 === "看板" ? 看板 : null, 还有列钮);
   // 看板拖动换进程（P-界面-45，原型 pr.drag / cu.board）：企业版进程列才有；规则全在服务端（board-drag.tsx）
@@ -412,6 +493,13 @@ export default function ProjectsView({
     </Tag>
   ) : undefined;
   // 从数据页按导入批次点进来：同样挂一枚能关掉的标签，说清只看 / 排掉了哪一批
+  // 渠道页漏斗点进来带的一批渠道（F-073）：页头一枚能关的标签，不进筛选栏
+  const 渠道们数 = filters.channelIds ? filters.channelIds.split(",").filter(Boolean).length : 0;
+  const 渠道们标 = 渠道们数 > 1 ? (
+    <Tag className="batch-filter-tag" closable onClose={(e) => { e.preventDefault(); apply({ channelIds: "" }); }} closeIcon={<CloseOutlined aria-label="清掉渠道筛选" />}>
+      <span className="batch-filter-t" aria-label={`来自渠道页当前筛选的 ${渠道们数} 个渠道`}>渠道：{渠道们数} 个（渠道页筛选）</span>
+    </Tag>
+  ) : undefined;
   const 批标 = filters.batch ? <BatchFilterTag batch={filters.batch} 清掉={() => apply({ batch: "" })} /> : undefined;
   // 历史沟通待补筛（histTodo=1）：和批次标签各自成枚，两个筛同时在时都显示
   const 待补筛标 = filters.histTodo ? (
@@ -760,7 +848,7 @@ export default function ProjectsView({
       ) : (
       <PageHead
         title={新线索 ? "新线索" : 标题 ?? "项目"}
-        titleAside={卡标 || 批标 || 待补筛标 ? <>{卡标}{批标}{待补筛标}</> : undefined}
+        titleAside={卡标 || 批标 || 待补筛标 || 渠道们标 ? <>{卡标}{批标}{待补筛标}{渠道们标}</> : undefined}
         subtitle={
           新线索
               ? "项目的线索阶段：潜客培育 → 线索验证 → 线索推进，以转商机或线索流失结束；转了商机到「项目」里接着走"
