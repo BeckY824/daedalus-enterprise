@@ -36,7 +36,8 @@ it("系统管理员：有「授权信息」栏，内容齐；有效期原样；�
   const { page, errors } = await 开页(browser, 页包, props("系统管理员", 视图(到期时刻)), 1280, "?tab=license");
   try {
     await page.getByTestId("license-features").waitFor();
-    const 文 = await page.locator(".set-body").innerText();
+    // 一页连续下拉（包 5）：所有段摆在同一页，.set-body 不止一个，只取授权卡本身
+    const 文 = await page.locator(".ant-card").filter({ has: page.getByTestId("license-features") }).innerText();
     expect(文).toContain("已用 7 / 上限 30");
     expect(文).toContain("授权有效期至");
     expect(文).toContain(到期值);
@@ -109,7 +110,8 @@ it("卡片不带到期提醒：过期的值也只原样显示，不出倒计时 
   const { page } = await 开页(browser, 页包, props("系统管理员", 视图(到期时刻)), 1280, "?tab=license");
   try {
     await page.getByTestId("license-features").waitFor();
-    const 文 = await page.locator(".set-body").innerText();
+    // 一页连续下拉（包 5）：所有段摆在同一页，.set-body 不止一个，只取授权卡本身
+    const 文 = await page.locator(".ant-card").filter({ has: page.getByTestId("license-features") }).innerText();
     expect(文).toContain(到期值);
     expect(文).not.toMatch(/过期|到期提醒|剩余|天后|续约/);
   } finally { await page.close(); }
