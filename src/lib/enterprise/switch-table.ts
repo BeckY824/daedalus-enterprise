@@ -14,7 +14,7 @@ export const 只有总管理能改 = "只有总管理能改";
 
 export type 开关键 =
   | "org_scope" | "field_perm" | "lead_assign" | "no_quota" | "reply_overdue" | "lead_giveup" | "market_review" | "block_meaningless" | "quiet_hours"
-  | "node_advance" | "first_two" | "push_perm" | "record_only"
+  | "node_advance" | "first_two" | "push_perm" | "record_only" | "hide_nurture"
   | "hold_cap" | "node_timeout" | "record_only_recall" | "tri_state"
   | "feishu_push" | "sync_feishu" | "coach_rec" | "scan_detect" | "repeat_sleep_assign" | "pending_claim_remind" | "market_judge";
 
@@ -143,6 +143,11 @@ export const 开关表: readonly 开关定义[] = [
     what: "开着：客户没有能记的在推项目、记沟通时点「新建项目」建的项目默认标「仅记录用」，停在潜客培育，不算在推、不进新建数和转化率、不占持有数；推进出潜客培育后照常统计。",
     影响: "全员（{全员} 人）记沟通时新建的项目", when: "之后新建时；已经建好的项目不改", 默认: false,
     off: "关掉以后记沟通时新建的项目都是普通项目；已经标了「仅记录用」的照旧不算统计" },
+  { k: "hide_nurture", g: "flow", 名: "隐藏潜客培育", tab: "project", 找: "阶段规则", 位: "项目模式 → 阶段规则", alias: "潜客培育 隐藏 线索验证 暂不分配 待认领 还需培育 并入",
+    what: "开着：市场「暂不分配 / 待认领」的项目停在线索验证、保留待分配标记；潜客培育原必填项并到线索验证（默认选填，必填由总管理在设置里勾）；销售初判去掉「还需培育」，用跟进计划 / 待办代替；统计里「潜客培育」（含后售培育）不单列、并进线索验证，页脚注明「已含原潜客培育」，历史快照不重算。",
+    开后果: "打开开关本身不挪任何项目。已经停在潜客培育的在推项目，项目模式 → 阶段规则里会列出「将挪动 N 个项目、转为普通跟进计划 M 条」的清单（只有总管理看得到），点「确认挪动」后才一次性挪到线索验证并留痕（清单之后变了就一个都不挪）；重复点不会重复挪。",
+    影响: "市场、销售、总管理（{全员} 人）", when: "开关立即；已停在潜客培育的项目要在设置里确认清单后才挪", 默认: false, 关不问: true,
+    off: "关掉只恢复显示：已挪到线索验证的项目不挪回，「还需培育」选项回来；统计恢复单列潜客培育（历史数不重算）" },
   { k: "push_perm", g: "flow", 名: "谁能往前推进程", tab: "project", 找: "阶段规则", 位: "项目模式 → 阶段规则", alias: "推进权限 上级 负责人可推 仅上级推",
     opts: [["负责人可推", "负责人本人往前推；上级只看、只转让"], ["仅上级推", "有直属上级的负责人自己推不动，由直属上级和总管理推；没有直属上级的照旧自己推"]],
     what: "二选一：负责人可推 / 仅上级推。往后退、点结局不归这条管。",

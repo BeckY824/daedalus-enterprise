@@ -9,6 +9,7 @@ import { 放回公海 } from "@/lib/project/db";
 import { 读组织 } from "@/lib/enterprise/org";
 import { 没设业务角色 } from "@/lib/enterprise/permissions";
 import { 标待分配 } from "@/lib/enterprise/await-assign";
+import { 待分配停线索验证 } from "./first-node-db";
 import { 挑不到原因 } from "@/lib/enterprise/await-assign-core";
 import { 读市场成员们 } from "@/lib/enterprise/market-db";
 import { 默认分配方式, 是销售角色, 算市场, type 项目线 } from "@/lib/enterprise/assign-line";
@@ -73,12 +74,14 @@ export async function 建好再分(me: 我, 分配: 定好的分配, projectId: 
   方向?: 分配方向): Promise<{ 提示: string; 转走: boolean } | null> {
   if (分配.i === 1 && 业务线 === "暂不分配") {
     await 标待分配(projectId, null);
+    await 待分配停线索验证(projectId, me.id);
     刷新(projectId);
     return { 提示: `业务线是「暂不分配」，不自动分：已留在新线索待分配，等${能分配的人}分`, 转走: false };
   }
   // 指定分配时间（11-17 PR3）：选了「指定时间」= 先留在我名下待分配（定时），不发催分提醒，到点由后台分（scheduled-assign.ts）
   if (定时 && (分配.i === 0 || 分配.i === 1)) {
     await 标定时分配(projectId, 定时.at, 定时.接手人);
+    await 待分配停线索验证(projectId, me.id);
     刷新(projectId);
     const 给谁 = 定时.接手人 ? `分给 ${(await prisma.user.findUnique({ where: { id: 定时.接手人 }, select: { name: true } }))?.name ?? "选的那位"}` : "按自动分配分出去";
     return { 提示: `已定时：${短时刻(定时.at)} ${给谁}；到点前留在新线索待分配`, 转走: false };
@@ -91,6 +94,7 @@ export async function 建好再分(me: 我, 分配: 定好的分配, projectId: 
     // 只交原因本身：r.error 带着「这条新线索留在原处，可以手动指派」，和「已留在新线索待分配」一句里两种说法（11-21）
     const 为什么 = 挑不到原因(r.error);
     await 标待分配(projectId, { org: await 读组织(), 名: 项目名, 谁建的: me.name, 为什么 });
+    await 待分配停线索验证(projectId, me.id);
     刷新(projectId);
     return { 提示: `「${分配.名}」没分出去：${为什么}。已留在新线索待分配，已提醒${能分配的人}`, 转走: false };
   }
