@@ -4,7 +4,7 @@
  *
  * 造 8.5 万位客户、其中 6 万位在公海，每位 2–3 条留痕（含 pool-release 占位），总管理（director，全范围）：
  * in-desc 第一页 + 中间页 + 详情页上一条 / 下一条（同一份排好的 id，取邻居）；每样量 5 次取中位数。
- * 过关线 = 单次排序 + 取页中位 < 2500 ms（防数量级退化；金额排序在这个量级没有现成的性能用例可参照，线按同文件别的列表取数用例的宽松程度定）。
+ * 过关线 = 单次排序 + 取页中位 < 1500 ms（mini 实测中位：第一页 287 / 中间页 298 / 邻居 118 ms，线留 5 倍余量防数量级退化；同目录没有金额排序的性能用例可参照）。
  * 顺带钉：库里的次序和内存里按定义排出来的一样（只对前 200 位 + 末 50 位核，全量比对在 ent-customer-transfer-in-time）。
  */
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
@@ -16,7 +16,7 @@ import { 客户转入分页, 转入排序ids } from "@/app/(app)/customers/query
 
 const 客户数 = 85_000;
 const 公海数 = 60_000;
-const 线毫秒 = 2500;
+const 线毫秒 = 1500;
 const 基 = 1e12;
 const 结果: string[] = [];
 
