@@ -464,6 +464,8 @@ test.describe("记录页的几处样子（1440、配了 AI）", () => {
 
   test("J-213：打开记录页时时间线逐条进场（原来 initial={false}，进场动画从没生效）", async ({ page }) => {
     const { p, id } = await 备一位("进场动画");
+    // 全局配置默认「减弱动态」（动画不是被测对象）；这条本来就断言进场动画，要自己切回「不偏好」，且要在页面加载前切
+    await page.emulateMedia({ reducedMotion: "no-preference" });
     try {
       await 登录(page);
       await page.goto(`/customers/${id}`);

@@ -53,6 +53,8 @@ export default defineConfig({
     timezoneId: "Asia/Shanghai",
     trace: "retain-on-failure",
     screenshot: "only-on-failure",
+    // 动画不是被测对象：让页面走「减弱动态」分支，抽屉 / 弹层不再滑入中途被点（globals.css 的 prefers-reduced-motion 响应它）
+    contextOptions: { reducedMotion: "reduce" },
   },
   projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
   webServer: {

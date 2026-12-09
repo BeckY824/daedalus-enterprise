@@ -85,7 +85,7 @@ afterAll(async () => {
 });
 
 async function 开(): Promise<Page> {
-  const page = await browser.newPage();
+  const page = await browser.newPage({ keepMotion: true } as Parameters<Browser["newPage"]>[0]);
   await page.route("http://ai-settings.test/**", (r) => r.fulfill({ contentType: "text/html", body: `<!doctype html><meta charset="utf-8"><div id="root"></div>` }));
   await page.goto("http://ai-settings.test/");
   await page.addScriptTag({ content: 包 });
