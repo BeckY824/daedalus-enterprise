@@ -190,7 +190,6 @@ describe("客户详情一次打开的查询条数", () => {
     await prisma.entCustomerClock.create({ data: { customerId: 客户, state: "活跃", enteredDay: "2026-11-01" } });
     invalidateSettingsCache();
     const 活跃 = (await 量稳()).length;
-    // 四条：客户钟、状态留痕、冷项目一句 SQL，加 E-1021 起算往后挪小表一条（按客户 id 分段查，一页最多一段）；都不随项目数涨
     expect(活跃 - 关着).toBeLessThanOrEqual(4);
     await prisma.entCustomerClock.update({ where: { customerId: 客户 }, data: { state: "沉睡", enteredDay: "2026-11-01" } });
     const 沉睡 = (await 量稳()).length;
