@@ -101,11 +101,11 @@ export async function 三态标们(
  * 沉睡 / 待回收 / 暂缓回收中按钟上的状态，排掉负责人是市场成员的（他们写「不计时」）；不计时 = 负责人是市场成员。
  * 公海那一层由调用方的页签条件管（客户页签本来就不含公海里的）
  */
-export async function 三态筛选条件(值: string | undefined): Promise<Prisma.CustomerWhereInput | null> {
+export async function 三态筛选条件(值: string | undefined, 今天: string = beijingDay(new Date())): Promise<Prisma.CustomerWhereInput | null> {
   if (!是三态筛选值(值) || !(await 三态界面开着())) return null;
   const 市场 = 市场成员们(await 读组织());
   if (值 === "不计时") return { salesOwnerId: { in: 市场 } };
-  const 暂缓们 = 现在暂缓中们(await 读驻场暂缓(), beijingDay(new Date()));
+  const 暂缓们 = 现在暂缓中们(await 读驻场暂缓(), 今天);
   const 暂缓人们 = 暂缓们.map((c) => c.userId).filter((id) => !市场.includes(id));
   // 按人拼条件（T-0212 ②）：每位暂缓人只排除自己那份「不受影响」名单；免已定=false（还没定）的按没有算，同 客户在暂缓
   const 免们 = 暂缓们.filter((c) => !市场.includes(c.userId) && (c.免已定 === false ? [] : c.不受影响ids ?? []).length > 0);

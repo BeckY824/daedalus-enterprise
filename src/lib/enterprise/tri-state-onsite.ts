@@ -55,11 +55,15 @@ export type 驻场暂缓存档 = { 当前们: 驻场暂缓当前[]; 历史: { us
 const 空存档 = (): 驻场暂缓存档 => ({ 当前们: [], 历史: [] });
 const 是日 = (v: unknown): v is string => typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v);
 
+/** 写回时明确保留的旧版本字段名（现无已知旧字段；以后发现线上存档里有要留的，在这里列出） */
+const 旧当前字段们: readonly string[] = [];
+
 /** 一条「当前」规整：缺字段 / 存坏了 = null */
 function 规整当前(c: Partial<驻场暂缓当前> | null | undefined): 驻场暂缓当前 | null {
   if (!c || typeof c !== "object" || typeof c.userId !== "string" || !是日(c.起日) || !是日(c.到期日) || typeof c.发起人Id !== "string") return null;
-  // 写回保留旧当前字段（T-0212 ③）：没认出的字段（旧版本 / 以后加的）原样带着，不在读一写一次后丢掉
-  return { ...c, userId: c.userId, 起日: c.起日, 到期日: c.到期日, 发起人Id: c.发起人Id, 撤销日: 是日(c.撤销日) ? c.撤销日 : null, 续了几次: Number(c.续了几次) || 0, 到期已提醒: !!c.到期已提醒, 预告已发: !!c.预告已发, 免已定: c.免已定 !== false, 不受影响ids: Array.isArray(c.不受影响ids) ? c.不受影响ids.filter((x): x is string => typeof x === "string") : [] };
+  // 写回保留旧当前字段（T-0212 ③）：白名单——已知字段 + 明确列出的旧字段（旧当前字段们）；其余不认识的丢掉，不原样带回
+  const 旧 = Object.fromEntries(旧当前字段们.filter((k) => k in c).map((k) => [k, (c as Record<string, unknown>)[k]]));
+  return { ...旧, userId: c.userId, 起日: c.起日, 到期日: c.到期日, 发起人Id: c.发起人Id, 撤销日: 是日(c.撤销日) ? c.撤销日 : null, 续了几次: Number(c.续了几次) || 0, 到期已提醒: !!c.到期已提醒, 预告已发: !!c.预告已发, 免已定: c.免已定 !== false, 不受影响ids: Array.isArray(c.不受影响ids) ? c.不受影响ids.filter((x): x is string => typeof x === "string") : [] };
 }
 
 /** 读 Setting，存坏了 / 没存当没有（不抛）。新格式 当前们 = 数组；旧格式 当前 = 单条，当成只有一人。同一个人出现两条只留后一条 */
