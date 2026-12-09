@@ -170,10 +170,10 @@ describe("客户详情一次打开的查询条数", () => {
   });
 
   /*
-    客户三态（P-界面-19）：关着一条都不多（先量关着的基数，同上面那条）；开着时活跃的客户只多 客户钟、状态留痕、冷项目一句 SQL 三条，
+    客户三态（P-界面-19）：关着一条都不多（先量关着的基数，同上面那条）；开着时活跃的客户只多 客户钟、状态留痕、冷项目一句 SQL、起算往后挪小表（E-1021）四条，
     不随项目数涨；钟上沉睡 / 待回收的才收齐事实现算（收三态客户 一套固定条数，也不随项目数涨），另给一个上限
   */
-  it("三态关着不多查；开着、活跃的客户多 ≤ 3 条；沉睡的客户另有上限，都不随项目数涨", async () => {
+  it("三态关着不多查；开着、活跃的客户多 ≤ 4 条；沉睡的客户另有上限，都不随项目数涨", async () => {
     // 每种情形量两遍取第二遍：第一遍会顺手建默认字典、存归零这类一次性的写
     const 量稳 = async () => { await 量(); return 量(); };
     const 关着句 = await 量稳();
@@ -190,7 +190,8 @@ describe("客户详情一次打开的查询条数", () => {
     await prisma.entCustomerClock.create({ data: { customerId: 客户, state: "活跃", enteredDay: "2026-11-01" } });
     invalidateSettingsCache();
     const 活跃 = (await 量稳()).length;
-    expect(活跃 - 关着).toBeLessThanOrEqual(3);
+    // 四条：客户钟、状态留痕、冷项目一句 SQL，加 E-1021 起算往后挪小表一条（按客户 id 分段查，一页最多一段）；都不随项目数涨
+    expect(活跃 - 关着).toBeLessThanOrEqual(4);
     await prisma.entCustomerClock.update({ where: { customerId: 客户 }, data: { state: "沉睡", enteredDay: "2026-11-01" } });
     const 沉睡 = (await 量稳()).length;
     expect(沉睡 - 关着).toBeLessThanOrEqual(三态沉睡多查上限);
