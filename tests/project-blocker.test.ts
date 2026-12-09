@@ -29,7 +29,7 @@ import * as 卡点模块 from "@/lib/project/blocker";
 import {
   发布卡点, 认领卡点, 完成卡点, 交接卡点, 卡点随项目换人, 项目的卡点, 能发卡点, 卡点看板, 卡点权限,
   存卡点默认, 读卡点默认, 存卡点角色开关, 离职交接理由, 离职转上级理由, 离职去掉理由, 卡点脱离沟通, 删卡点,
-  原因字典, 可选原因们, 新增原因, 改原因名, 改原因状态, 删原因, 合并原因,
+  发卡点预检, 原因字典, 可选原因们, 新增原因, 改原因名, 改原因状态, 删原因, 合并原因,
   公海领走接手理由, 转让接手理由, 移出组员接手理由,
 } from "@/lib/project/blocker";
 import { 卡点改版, 卡点改版记号键 } from "@/lib/project/blocker-migrate";
@@ -605,14 +605,33 @@ describe("企业版卡点", () => {
   });
 
   describe("阻碍原因字典", () => {
-    it("T-0311 保留字：「没填」「未分类（老数据）」不能新建 / 改名 / 发布时新加", async () => {
+    it("T-0311 保留字：「没填」「未分类（老数据）」（含空白 / 全角半角写法）不能新建 / 改名 / 发布时新加；存的名字不被改", async () => {
       const 新 = await 新增原因(总管, "场地没定");
-      for (const 名 of ["没填", "未分类（老数据）"]) {
-        expect(await 新增原因(总管, 名)).toMatchObject({ ok: false, error: expect.stringContaining("固定名字") });
-        expect(await 改原因名(总管, 新.id!, 名)).toMatchObject({ ok: false, error: expect.stringContaining("固定名字") });
-        expect(规整原因们([名])).toMatchObject({ error: expect.stringContaining("固定名字") });
+      for (const 名 of ["没填", "未分类（老数据）", "没 填", "没\u3000填", "未分类(老数据)", " 未分类 （老数据） "]) {
+        expect(await 新增原因(总管, 名), 名).toMatchObject({ ok: false, error: expect.stringContaining("固定名字") });
+        expect(await 改原因名(总管, 新.id!, 名), 名).toMatchObject({ ok: false, error: expect.stringContaining("固定名字") });
+        expect(await 发卡点预检(销售, 项目, [名]), 名).toEqual(expect.stringContaining("固定名字"));
+        expect(await 发布卡点(销售, await 沟通(), { ...卡, reasons: [名] }), 名).toMatchObject({ ok: false, error: expect.stringContaining("固定名字") });
       }
+      // 纯规整不拦（字典里有没有由读写库那边判）；存的名字原样
+      expect(规整原因们(["没 填"])).toEqual(["没 填"]);
+      expect(await prisma.entBlockerReason.count({ where: { name: { in: ["没填", "没 填", "未分类（老数据）"] } } })).toBe(0);
       expect(await 改原因名(总管, 新.id!, "场地还没定")).toMatchObject({ ok: true });
+    });
+    it("T-0311 老库里已有叫「没填」「未分类（老数据）」的原因行：发布卡点、记沟通预检、改成别的名字都照常；只拒字典里没有的新名字", async () => {
+      const 老 = [await prisma.entBlockerReason.create({ data: { name: "没填", sort: 90 } }), await prisma.entBlockerReason.create({ data: { name: "未分类（老数据）", sort: 91 } })];
+      for (const 名 of ["没填", "未分类（老数据）"]) {
+        expect(await 发卡点预检(销售, 项目, [名]), 名).toBeNull();
+        const r = await 发布卡点(销售, await 沟通(), { ...卡, reasons: [名] });
+        expect(r, 名).toMatchObject({ ok: true });
+        expect(await 新增原因(总管, 名), 名).toMatchObject({ ok: false, error: `已经有「${名}」了` });
+      }
+      // 新名字照拦
+      expect(await 发卡点预检(销售, 项目, ["没 填"])).toEqual(expect.stringContaining("固定名字"));
+      // 老行改名只校验新名字：改成别的正常名字 OK，改成另一个保留字写法被拦
+      expect(await 改原因名(总管, 老[0].id, "没 填")).toMatchObject({ ok: false, error: expect.stringContaining("固定名字") });
+      expect(await 改原因名(总管, 老[0].id, "没填")).toMatchObject({ ok: true });
+      expect(await 改原因名(总管, 老[0].id, "资料没填")).toMatchObject({ ok: true });
     });
     it("11 个种子；只有总管理员能增删改停合并；用过的只能停用；合并把卡点挪过去", async () => {
       const 字典 = await 原因字典();

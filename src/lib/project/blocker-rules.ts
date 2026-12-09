@@ -92,6 +92,11 @@ export const 未分类原因名 = "未分类（老数据）";
 export const 没填原因名 = "没填";
 /** 保留字：统计里这两个名字是系统垫底的桶，原因字典（新建 / 改名 / 发布时新加）不许用，免得和统计桶混在一起 */
 export const 保留原因名们: readonly string[] = [没填原因名, 未分类原因名];
+/** 比较用的归一：去全部空白、全角半角归一（NFKC）。只用来比较，不改存的名字 */
+const 比对名 = (n: string): string => n.normalize("NFKC").replace(/[\s\u3000]+/g, "");
+const 保留比对们 = new Set(保留原因名们.map(比对名));
+/** 是不是保留字（「没 填」「未分类(老数据)」也算）。只在要新建名字时判；字典里已有的同名老行不受影响 */
+export const 是保留原因名 = (n: string): boolean => 保留比对们.has(比对名(n));
 export const 保留原因名报错 = `「${没填原因名}」「${未分类原因名}」是统计里的固定名字，换一个原因名`;
 const 垫底序 = (名: string) => (名 === 未分类原因名 ? 2 : 名 === 没填原因名 ? 1 : 0);
 export function 排原因行<T extends { 名: string; 数: number }>(行们: readonly T[]): T[] {
@@ -127,7 +132,6 @@ export function 规整原因们(v: unknown): string[] | { error: string } {
     const s = 清原因名(x);
     if (!s) continue;
     if (s.length > 原因名上限) return { error: `阻碍原因每个不超过 ${原因名上限} 个字` };
-    if (保留原因名们.includes(s)) return { error: 保留原因名报错 };
     if (!们.includes(s)) 们.push(s);
   }
   if (们.length > 原因最多) return { error: `阻碍原因最多选 ${原因最多} 个` };
