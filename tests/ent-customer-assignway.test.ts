@@ -155,7 +155,7 @@ describe("市场交给销售：客户分配空着补「指定分配」，已有�
     expect(await 分配of(c2)).toBeNull();
   });
 
-  it("部署后、迁移脚本前：客户上还是旧三值的不当空、不覆盖；撤销时旧值作为原值照样还回", async () => {
+  it("部署后、迁移脚本前：客户上还是旧三值的不当空、不覆盖；撤销时带回的旧值先转五值再还", async () => {
     const c = await 客户(市场.id, "非自持");
     const p = await 项目(c, 市场.id);
     expect(await 以(市场, () => 分配线索({ projectId: p, toUserId: 甲.id, line: "内贸" }))).toEqual({ ok: true });
@@ -167,7 +167,7 @@ describe("市场交给销售：客户分配空着补「指定分配」，已有�
     expect(await 分配of(公海)).toBe("公海捞取");
     expect(r.原负责人).toEqual([{ id: 公海, 值: 乙.id, 分: "自持" }]);
     await 以(丙, () => 撤销公海("领取", JSON.parse(JSON.stringify(r.原负责人)), r.带过来, undefined, r.公海项目));
-    expect(await 分配of(公海)).toBe("自持");
+    expect(await 分配of(公海)).toBe("个人自持");
   });
 
   it("不是企业版：不写", async () => {
