@@ -21,7 +21,7 @@ const plugin: Plugin = { name: "ent-design-ha", setup(b) {
   stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){},push(){},prefetch(){}});export const usePathname=()=>location.pathname;export const useSearchParams=()=>new URLSearchParams();");
   stub(/^next\/link$/, "export default function L({href,prefetch,...p}){return <a href={href} {...p}/>}");
   // 待复核（VerifyInbox）的判有效 / 判无效：服务端那串进不了浏览器包
-  const 动作 = "const r=async()=>({ok:true});export const 线索初判Action=r,市场复核Action=r,销售终验Action=r,总管理终判Action=r,销售认领Action=r,撤回验证Action=r;";
+  const 动作 = "const r=async()=>({ok:true});export const 线索初判Action=r,市场复核Action=r,销售终验Action=r,总管理终判Action=r,销售认领Action=r,撤回验证Action=r,线索代判Action=r;";
   stub(/^\.\/actions$/, 动作);
   b.onLoad({ filter: /.*/, namespace: "fixture" }, (a) => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
 } };

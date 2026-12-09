@@ -8,7 +8,7 @@ import { build, type Plugin } from "esbuild";
 import path from "node:path";
 import { chromium, type Browser, type Page } from "playwright";
 
-let browser: Browser, 有候选: string, 无候选: string;
+let browser: Browser, 有候选: string, 无候选: string, 有冷却: string;
 const plugin: Plugin = { name: "e805-avg", setup(b) {
   const stub = (filter: RegExp, code: string) => b.onResolve({ filter }, (a) => ({ path: a.path, namespace: "fixture", pluginData: code }));
   stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){},push(){},replace(){},prefetch(){}});export const usePathname=()=>location.pathname;export const useSearchParams=()=>new URLSearchParams();");
@@ -19,7 +19,7 @@ const plugin: Plugin = { name: "e805-avg", setup(b) {
   stub(/handover-actions$/, `${记}export const 确认交接=记('确认交接'),撤回交接=记('撤回交接'),拒收交接=记('拒收交接'),改接手人=记('改接手人');`);
   b.onLoad({ filter: /.*/, namespace: "fixture" }, (a) => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
 } };
-const 打包 = async (候选: string) => (await build({
+const 打包 = async (候选: string, 冷却 = "{}") => (await build({
   stdin: { loader: "tsx", resolveDir: process.cwd(), contents: `
     import React from 'react';import {createRoot} from 'react-dom/client';import {App,ConfigProvider} from 'antd';import zhCN from 'antd/locale/zh_CN';
     import {BusinessProvider} from '@/lib/business-client';import {DEFAULT_BUSINESS} from '@/lib/business-config';
@@ -28,7 +28,7 @@ const 打包 = async (候选: string) => (await build({
     const 客户=级别.map((l,i)=>({id:'c'+(i+1),name:'某某超长公司名'.repeat(i===0?8:1)+(i+1),项目数:i,...(l?{级别:l}:{})}));
     const 人们=[{id:'a',name:'离职甲',上级:'上级',交接中:false,单条等确认:0,客户,项目:[],其余:{线索:2,渠道:0,主渠道:0,待办:0}}];
     window.__go=()=>createRoot(document.getElementById('root')).render(<ConfigProvider locale={zhCN}><App><BusinessProvider value={DEFAULT_BUSINESS}>
-      <HandoverView 人们={人们} 候选={${候选}} 平均候选={{a:${候选}.filter((u)=>u.id!=='a')}} 项目模式 系统管理员 下属={[]}/></BusinessProvider></App></ConfigProvider>);
+      <HandoverView 人们={人们} 候选={${候选}} 平均候选={{a:${候选}.filter((u)=>u.id!=='a')}} 平均冷却={{a:${冷却}}} 项目模式 系统管理员 下属={[]}/></BusinessProvider></App></ConfigProvider>);
   ` }, bundle: true, write: false, format: "iife", jsx: "automatic",
   alias: { "@": path.resolve("src") }, define: { "process.env.NODE_ENV": '"production"' }, plugins: [plugin], logLevel: "silent",
 })).outputFiles[0].text;
@@ -36,6 +36,7 @@ const 打包 = async (候选: string) => (await build({
 beforeAll(async () => {
   有候选 = await 打包("[{id:'a',name:'离职甲'},{id:'x',name:'接手甲'},{id:'y',name:'接手乙'},{id:'z',name:'接手丙'}]");
   无候选 = await 打包("[{id:'a',name:'离职甲'}]");
+  有冷却 = await 打包("[{id:'a',name:'离职甲'},{id:'x',name:'接手甲'},{id:'y',name:'接手乙'},{id:'z',name:'接手丙'}]", "{c1:['x'],c2:['x','y','z'],c7:['x','z']}");
   browser = await chromium.launch();
 }, 120_000);
 afterAll(async () => { await browser?.close(); });
@@ -57,7 +58,7 @@ for (const width of [1024, 1366]) {
     try {
       await page.locator(".ant-table-tbody tr.ant-table-row").first().waitFor();
       const 表头 = await page.locator(".ant-table-thead th").allInnerTexts();
-      expect(表头.map((t) => t.trim()).slice(0, 4)).toEqual(["客户", "级别", "项目", "接手人"]);
+      expect(表头.map((t) => t.trim()).slice(0, 4)).toEqual(["客户", "级别", "项目", "没沟通"]);
       const 级别格 = await page.locator(".ant-table-tbody tr.ant-table-row td:nth-child(2)").allInnerTexts();
       expect(级别格.map((t) => t.trim())).toEqual(["S", "A", "—", "B", "C", "A", "S"]);
       expect(await 不横滚(page)).toBe(true);
@@ -117,4 +118,22 @@ it("候选 0 位：平均移交点不了并说明；390 宽级别列折掉、不
     expect(await 不横滚(窄.page)).toBe(true);
     expect(窄.errors).toEqual([]);
   } finally { await 窄.page.close(); }
+}, 60_000);
+
+it("有接手人在公海转回冷却：预览和服务端同一个 平均分配带冷却，每人数量一致，谁都接不了的客户单列提示", async () => {
+  const { 平均分配带冷却 } = await import("@/lib/enterprise/handover-average");
+  const 级别 = ["S", "A", undefined, "B", "C", "A", "S"];
+  const 冷 = new Map([["c1", new Set(["x"])], ["c2", new Set(["x", "y", "z"])], ["c7", new Set(["x", "z"])]]);
+  const 服务端 = 平均分配带冷却(级别.map((l, i) => ({ id: `c${i + 1}`, 级别: l })), ["x", "y", "z"], 冷);
+  expect(服务端.单列).toEqual(["c2"]);
+  const { page, errors } = await 开(1280, 有冷却);
+  try {
+    await page.locator(".ant-table-tbody tr.ant-table-row").first().waitFor();
+    await page.getByRole("button", { name: "平均移交" }).click();
+    const 框 = page.locator(".ls-ho-avg-pop");
+    await 框.waitFor();
+    expect(await 框.locator(".ls-ho-avg-row").allInnerTexts()).toEqual(["x", "y", "z"].map((id, i) => `${["接手甲", "接手乙", "接手丙"][i]}：${服务端.分.get(id)!.length} 位客户`));
+    expect(await 框.innerText()).toContain("其中 1 位客户谁都接不了");
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
 }, 60_000);

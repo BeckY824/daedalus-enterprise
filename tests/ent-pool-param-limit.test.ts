@@ -95,6 +95,9 @@ async function 公海项目们(n: number, hist: (i: number) => string, 起 = 0) 
 describe("统一公海过 999 行", () => {
   let 报错: ReturnType<typeof vi.spyOn>;
   beforeEach(async () => {
+    // E-978 冷却按进公海时刻算：固定「现在」= 种子时刻后几天，别随真实时间滑出 90 天
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(时刻(0).getTime() + 3 * 86400000));
     await resetDb();
     invalidateSettingsCache();
     忘掉企业版范围();
@@ -105,6 +108,7 @@ describe("统一公海过 999 行", () => {
     报错 = vi.spyOn(console, "error");
   });
   afterEach(() => {
+    vi.useRealTimers();
     报错.mockRestore();
     vi.unstubAllEnvs();
     忘掉企业版范围();

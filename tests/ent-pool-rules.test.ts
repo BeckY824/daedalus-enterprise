@@ -22,6 +22,7 @@ vi.mock("@/lib/sync/client", () => ({ 读团队: () => mocks.团队 }));
 vi.mock("@/lib/llm", () => ({ llmEnabled: async () => false }));
 
 import { prisma } from "@/lib/prisma";
+import { 冷却过完 } from "./helpers/cooldown-elapsed";
 import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
@@ -424,6 +425,8 @@ describe("原负责人不能领回（10-26 定稿）", () => {
     const c = await 客户(乙.id);
     当(乙);
     await 放进公海([c], "线索质量不达标");
+    // 开关只管回避；冷却（90 天内谁领都回不到原负责人）另有开关，这里把冷却期摘掉，冷却内的见 ent-return-cooldown-claim.test.ts
+    await 冷却过完(prisma);
     expect(await 领取([c])).toMatchObject({ ok: true, updated: 1 });
   });
 });
@@ -937,6 +940,7 @@ describe("客户级放公海、占位负责人的原负责人（11-03 完成度 
       return { c, p };
     };
     const { c, p } = await 造();
+    await 冷却过完(prisma); // 测的是领客户优先于回避；冷却期过了，冷却自己的用例见 ent-return-cooldown-claim.test.ts
     当(乙);
     expect(await 以谁的身份(乙.id, () => 领取公海项目(乙, p))).toEqual({ ok: false, error: 原负责人不能领回提示 });
     expect(await 以谁的身份(乙.id, () => 领取([c]))).toMatchObject({ ok: true, updated: 1 });

@@ -35,7 +35,11 @@ import { 定分配方式, 建好再分, type 定好的分配 } from "./after-cre
 type 我 = Awaited<ReturnType<typeof requireUser>>;
 
 /** 新建客户交上来的那一格：分配方式（序号 0 / 1 / 3）、分配方向（只在按区域的市场成员选自动分配、人改过时交内贸 / 外贸） */
-export type 新客户分配交 = { 分配方式?: unknown; 分配方向?: unknown };
+export type 新客户分配交 = { 分配方式?: unknown; 分配方向?: unknown;
+  /** 市场判定（E-951，开关开着才认）：{ 结论: 合格 / 不合格, 去向?: 潜客培育 / 终止, 原因?: 终止原因 }，口径见 enterprise/market-judge-core.ts */
+  市场判定?: unknown;
+  /** 下一步有没有填：只由服务端（建档只建客户）按首条沟通的下一步覆盖，浏览器自己交的不算（saveCustomer 只认服务端登记过的 接着 时才看） */
+  下一步已填?: unknown };
 
 export type 认好的新客户分配 = {
   分配: 定好的分配;

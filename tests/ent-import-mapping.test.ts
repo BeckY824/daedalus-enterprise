@@ -257,7 +257,7 @@ describe("猜映射", () => {
     expect(提醒.join("\n")).toContain("联系人表没认出「所属客户」列");
   });
 
-  it("客户表没有电话、WhatsApp、邮箱、原系统 ID 时只提醒，映射上不加记号", async () => {
+  it("客户表没有电话、WhatsApp、原系统 ID 时只提醒，映射上不加记号", async () => {
     const 头 = ["客户全称", "客户负责人"];
     const 行 = [["虚构甲公司", "张伟"]];
     const { 映射, 提醒 } = await 猜映射({ 表: [表("customer", 头, 行)], 记录: 记录("customer", 头, 行), 候选: 成员们, 默认负责人Id: "u-zhang", 建议器: null });
@@ -269,10 +269,10 @@ describe("猜映射", () => {
   it.each([
     ["手机", false],
     ["whatsapp", false],
-    ["邮箱", false],
+    ["邮箱", true],
     ["记录ID", false],
     ["座机", true],
-  ])("认人列「%s」：缺四列才提醒（座机不算）", async (列, 要提醒) => {
+  ])("认人列「%s」：缺三列才提醒（座机、邮箱不算）", async (列, 要提醒) => {
     const 头 = ["客户全称", 列];
     const { 提醒 } = await 猜映射({ 表: [表("customer", 头, [["虚构甲公司", "样例"]])], 记录: [], 候选: 成员们, 默认负责人Id: "u-zhang", 建议器: null });
     expect(提醒.join("\n").includes("按「全称」认同一家")).toBe(要提醒);

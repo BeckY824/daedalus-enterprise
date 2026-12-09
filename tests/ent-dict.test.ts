@@ -197,4 +197,20 @@ describe("加字典项：两笔交错（O5-S2 C6）", () => {
     const 行们 = await prisma.entDictItem.findMany({ where: { kind: "recycle", name: { startsWith: "并发" } } });
     expect(new Set(行们.map((x) => x.sort)).size).toBe(3);
   });
+
+  it("回收原因字典不许存「导入时没有负责人」（冷却名单靠它认导入入池）：加 / 改名 / 重新启用 / 选都拒，带别的字的照常", async () => {
+    const { 保留回收原因 } = await import("@/lib/enterprise/dict");
+    expect(await 加字典项(老板, "recycle", ` ${保留回收原因} `)).toMatchObject({ ok: false });
+    expect(await 加字典项(老板, "recycle", `${保留回收原因}（人工）`)).toMatchObject({ ok: true });
+    expect(await 加字典项(老板, "assign", 保留回收原因)).toMatchObject({ ok: true });
+    const 项 = (await 企业字典("recycle")).find((x) => x.name === "销售离职")!;
+    expect(await 改字典项(老板, 项.id, { name: 保留回收原因 })).toMatchObject({ ok: false });
+    // 老库里已存的这一项：不能再启用、可选项里没有、选的原因拒
+    const 老 = await prisma.entDictItem.create({ data: { kind: "recycle", name: 保留回收原因, sort: 99, active: false } });
+    expect(await 改字典项(老板, 老.id, { active: true })).toMatchObject({ ok: false });
+    await prisma.entDictItem.update({ where: { id: 老.id }, data: { active: true } });
+    expect(await 可选项("recycle")).not.toContain(保留回收原因);
+    const { 选的原因 } = await import("@/lib/enterprise/dict");
+    expect(await 选的原因("recycle", 保留回收原因)).toMatchObject({ ok: false });
+  });
 });

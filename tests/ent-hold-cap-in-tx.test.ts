@@ -124,7 +124,7 @@ describe("1. 确认交接：核和转在同一个事务里", () => {
     await 上限(3);
     await 先有(丙, 1);
     const x = await 甲移交给丙(2);
-    expect(await 以(丙, () => 确认交接(x.h))).toEqual({ ok: true, 客户: 1 });
+    expect(await 以(丙, () => 确认交接(x.h))).toMatchObject({ ok: true, 客户: 1 });
     expect(await 持有数(prisma, 丙.id)).toBe(3);
   });
 
@@ -144,7 +144,7 @@ describe("1. 确认交接：核和转在同一个事务里", () => {
     expect(await 客户负责人(c)).toBe(甲.id);
     expect(await 通知数()).toBe(通知前);
     await 上限(3);
-    expect(await 以(丙, () => 确认交接(h.id))).toEqual({ ok: true, 客户: 1 });
+    expect(await 以(丙, () => 确认交接(h.id))).toMatchObject({ ok: true, 客户: 1 });
     expect(await 持有数(prisma, 丙.id)).toBe(3);
   });
 

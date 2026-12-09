@@ -6,6 +6,7 @@
  * 规矩见 lib/enterprise/handover-db.ts。
  * 不是企业版一律什么都不做：列表回空，确认 / 撤回 / 拒收回错
  */
+import { 客户冷却问题, 项目冷却问题, 名下冷却问题 } from "@/lib/enterprise/return-cooldown-db";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/auth";
@@ -213,7 +214,17 @@ function 离职说(h: { way: string | null; counts: string; customerIds: string;
   return `全部（${离职段(读个数(h.counts)) || "名下剩下的"}）`;
 }
 
-type 结果 = { ok: true; 客户: number; 说?: string } | { ok: false; error: string };
+/** 接手后落点（F-078）：最多前 3 位的 id 与名字 + 总数，横幅「已转到你名下：…」用 */
+export type 接手名单 = { 总数: number; 客户: { id: string; name: string }[] };
+type 结果 = { ok: true; 客户: number; 说?: string; 接手?: 接手名单 } | { ok: false; error: string };
+const 落点几位 = 3;
+/** 确认成功后读接手的前几位名字（公海名照样打码）；读不到的跳过，总数照给 */
+async function 读接手名单(ids: readonly string[]): Promise<接手名单> {
+  const 前 = ids.slice(0, 落点几位);
+  const 行 = await 分段查([...前], (段) => 看全部(() => prisma.customer.findMany({ where: { id: { in: 段 } }, select: { ...显名列, pool: { select: { customerId: true } } } })));
+  const 名 = new Map(行.map((c) => [c.id, 公海名打码(客户显名(c), !!c.pool)]));
+  return { 总数: ids.length, 客户: 前.flatMap((id) => (名.has(id) ? [{ id, name: 名.get(id)! }] : [])) };
+}
 const 已处理 = "这笔交接已经处理过了（被确认、撤回或拒收），刷新看看";
 
 function 刷新() {
@@ -247,6 +258,12 @@ export async function 确认交接(id: string): Promise<结果> {
       : (公海分不给话(me, await 权限组织(), me.id) ?? (await 回收暂停问题(me.id)));
     if (不行) return { ok: false, error: `你现在接不了这笔${h.kind === "离职" ? "离职" : ""}交接（${不行}）；交接还在等确认，请发起人改接手人或撤回` };
   }
+  // E-926 二：公海转回冷却（先回收暂停、再冷却）：这笔里有被收回过的、冷却期内的，接手人不能是原负责人
+  {
+    const 经上级 = h.byUserId !== h.fromUserId;
+    const 冷 = (h.kind === "离职" && h.way === "全部" ? await 名下冷却问题(h.fromUserId, me.id, h.byUserId, undefined, 经上级) : null) ?? (await 客户冷却问题(读ids(h.customerIds), me.id, h.byUserId, undefined, 经上级)) ?? (await 项目冷却问题(读ids(h.projectIds), me.id, h.byUserId, undefined, 经上级));
+    if (冷) return { ok: false, error: `你现在接不了这笔${h.kind === "离职" ? "离职" : ""}交接（${冷}）；交接还在等确认，请发起人改接手人或撤回` };
+  }
   const b = await getBusiness();
   // 规则、组织在事务外读（事务占着库的唯一连接，事务里读设置会等到超时）
   const 规则 = await 生效组织规则();
@@ -270,7 +287,7 @@ export async function 确认交接(id: string): Promise<结果> {
     刷新();
     revalidatePath("/projects/handover");
     const 说 = r.段 ? `已接手 ${r.段}` : "这笔交接里的都在交接期间已被处理（放回公海、换了人或结束了），没有转到你名下";
-    return { ok: true, 客户: r.客户.length, 说: r.段 && r.跳过 ? `${说}；另有 ${r.跳过}在交接期间已被处理，没转` : 说 };
+    return { ok: true, 客户: r.客户.length, 说: r.段 && r.跳过 ? `${说}；另有 ${r.跳过}在交接期间已被处理，没转` : 说, 接手: await 读接手名单(r.客户) };
   }
 
   if (h.kind === "离职") {
@@ -307,7 +324,7 @@ export async function 确认交接(id: string): Promise<结果> {
     });
     await 交接通知(me, h.id, "已确认", undefined, 分.客户);
     刷新();
-    return { ok: true, 客户: 分.客户.length };
+    return { ok: true, 客户: 分.客户.length, 接手: await 读接手名单(分.客户) };
   }
 
   const ids = 读ids(h.customerIds);
@@ -356,7 +373,7 @@ export async function 确认交接(id: string): Promise<结果> {
   });
   await 交接通知(me, h.id, "已确认", 留下, 转成了);
   刷新();
-  return { ok: true, 客户: 转成了.length };
+  return { ok: true, 客户: 转成了.length, 接手: await 读接手名单(转成了) };
 }
 
 /** 发起人或总管理撤回：什么都不转，数据留在原负责人名下。离职的成员仍是停用的（要换接手人就再办一次离职，或恢复成员） */
@@ -409,6 +426,11 @@ export async function 改接手人(id: string, toUserId: string): Promise<结果
   if (!新?.active) return { ok: false, error: "该成员不存在或已停用，请选择一位在职成员" };
   const 不行 = (离职 ? await 公海分不给话(me, await 权限组织(), toUserId) : await 不能当负责人(toUserId)) ?? (await 回收暂停问题(toUserId));
   if (不行) return { ok: false, error: 不行 };
+  {
+    const 经上级 = 离职 || h.byUserId !== h.fromUserId;
+    const 冷 = (离职 && h.way === "全部" ? await 名下冷却问题(h.fromUserId, toUserId, me.id, undefined, 经上级) : null) ?? (await 客户冷却问题(读ids(h.customerIds), toUserId, me.id, undefined, 经上级)) ?? (await 项目冷却问题(读ids(h.projectIds), toUserId, me.id, undefined, 经上级)); // E-926 二
+    if (冷) return { ok: false, error: 冷 };
+  }
   const r = await 看全部(() => prisma.entHandover.updateMany({ where: { id, status: 待确认, toUserId: h.toUserId, ...(离职 ? {} : { byUserId: me.id }) }, data: { toUserId } }));
   if (r.count !== 1) return { ok: false, error: 已处理 };
   const 原 = await prisma.user.findUnique({ where: { id: h.toUserId }, select: { name: true } });
