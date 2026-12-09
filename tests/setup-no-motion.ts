@@ -18,6 +18,9 @@ const 注入脚本 = `(() => {
   if (document.documentElement) add(); else document.addEventListener("DOMContentLoaded", add, { once: true });
 })();`;
 
+/** 个别用例（如 whats-new-version.ui.test.ts：生产包里的 antd 弹层不触发 CSS 动效事件、关掉后弹层不出现）要保留动效：开页时传 { keepMotion: true }（本包装会先去掉这个键再交给 playwright） */
+export type 留动效选项 = BrowserContextOptions & { keepMotion?: boolean };
+
 type 已包 = { __noMotion?: true };
 const g = chromium as typeof chromium & 已包;
 
@@ -27,13 +30,14 @@ if (!g.__noMotion) {
   chromium.launch = (async (...args: Parameters<typeof chromium.launch>) => {
     const browser: Browser = await 原launch(...args);
     const 原newContext = browser.newContext.bind(browser);
-    browser.newContext = (async (opt?: BrowserContextOptions) => {
-      const ctx: BrowserContext = await 原newContext(opt);
-      await ctx.addInitScript(注入脚本);
+    browser.newContext = (async (opt?: 留动效选项) => {
+      const { keepMotion, ...rest } = opt ?? {};
+      const ctx: BrowserContext = await 原newContext(rest);
+      if (!keepMotion) await ctx.addInitScript(注入脚本);
       return ctx;
     }) as typeof browser.newContext;
     // newPage 在 Playwright 内部不走公开的 newContext，要自己拆成 context + page，样式才赶在首个文档之前
-    browser.newPage = (async (opt?: BrowserContextOptions) => {
+    browser.newPage = (async (opt?: 留动效选项) => {
       const ctx = await browser.newContext(opt);
       return ctx.newPage();
     }) as typeof browser.newPage;
