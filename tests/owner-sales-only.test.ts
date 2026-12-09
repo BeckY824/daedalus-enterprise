@@ -110,9 +110,11 @@ describe("各写入口：已分出的记录拒绝非销售负责人，销售放�
     // 后面还有转让规矩的别的挡（市场接手等），这里只认「分出后只能销售」这一道不拦它
     const r = await 以(管, () => assignSalesOwner([ids.cF], 市管乙.id, null, undefined, { 说明: "客户原话摘要" }));
     expect((r as { error?: string }).error ?? "").not.toBe(客户分出后只能销售话);
-    // 直接调用「分出后只能销售」那道：它不拦（cF 没有已分出的项目），所以上面的报错来自别的挡
+    // 直接调用「分出后只能销售」那道：它不拦（cF 没有已分出的项目），所以转让没被分出后只能销售挡住
     expect(await 客户分出后只能销售(市管乙.id, [ids.cF])).toBeNull();
-    expect((r as { error?: string }).error).toBe("PROBE");
+    // 实测：这次转让整体放行（没有别的挡拦它），没有报错
+    expect(r.ok).toBe(true);
+    expect((r as { error?: string }).error).toBeUndefined();
   });
   it("客户页 / 列表就地改负责人（patchCustomer）", async () => {
     // 企业版换负责人一律走「转让」，就地改在更前面就拒了（12-22）；这里只核：改不动、负责人没变（分出后只能销售那道是它后面的兜底）
