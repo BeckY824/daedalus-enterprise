@@ -18,6 +18,7 @@
  *   - 同一笔冻结第二次结算 / 退回、对已结算的冻结退回，返回「已处理」，不动余额。
  *   - 透支清零（E-771 第 3 条）：「只记账」切回正常扣点之前，把负余额补到 0（入账一笔来源「透支清零」，金额 = 负数绝对值），透支不收费、从 0 开始扣。
  *     换授权文件触发，代码里没有「切换」动作，所以是手工动作（scripts/credit-zero-out.mjs 调同一套规则），请求号放进入账行的 id 防重复。
+ *     8.3 补强（移植自旧分支 feat/ent-credit-neg-zero）：事务里读余额 + 有冻结中不清、备注带原值、审计同事务、可按请求号撤回；脚本写前备份、--expect 校验。
  */
 import { createHash } from "node:crypto";
 import { Prisma } from "@/generated/prisma";
@@ -214,22 +215,37 @@ export type 清零结果 =
   | { 状态: "不用清零"; 余额: number }
   | { 状态: "已清过"; 请求号: string }
   /** 授权仍是只记账：现在清零，后面的透支又会冒出来，拒绝 */
-  | { 状态: "仍是只记账" };
+  | { 状态: "仍是只记账" }
+  /** 还有冻结中的笔：清了会和迟到的结算 / 超时退回打架，不清，等收口后再跑（事务里读，不用事务外的数） */
+  | { 状态: "有冻结中"; 笔数: number; 点数: number }
+  /** --expect：事务里读到的透支点数和调用方预期的不一样（余额在预演后又动了），不写 */
+  | { 状态: "与预期不符"; 预期: number; 实际: number };
 
 /** 清零入账行的 id：请求号做主键，同一个请求号天然只能入一次（并发撞主键也只成一边）。scripts/credit-zero-out.mjs 是同一个写法 */
 export function 清零行id(请求号: string): string {
   return `透支清零-${请求号}`;
 }
 export const 清零备注 = "只记账期间透支不收费（E-771）";
+/** 入账行备注：固定说明 + 原值 + 清零时刻 + 操作来源（撤回 / 对账时一眼看到清零前是多少）。scripts/credit-zero-out.mjs 是同一个写法 */
+export function 清零备注全(原值: number, 现在: Date, 来源: string): string {
+  return `${清零备注}；原值 ${原值}；清零时刻 ${现在.toISOString()}；来源 ${来源}`;
+}
+export const 清零审计动作 = "credit_zero_out";
+export const 撤回清零审计动作 = "credit_zero_out_undo";
 
 /**
  * 透支清零：余额为负就入账一笔「透支清零」补到 0；余额 ≥ 0 不动；同一请求号只清一次。
  * 授权传了且仍是只记账 → 拒绝（切换前不许清）。预演（只看）不写任何东西，只报会补多少点。
+ * 事务里读余额和冻结中：有冻结中不清；传了 预期点数 且和事务里读到的不一样不清。
+ * 入账、余额、审计在同一个事务里：要么三样都在、要么都没有，写到一半失败自动回滚。
  * 对账：入账多了这一笔，余额同步回到 0，等式照样成立。
  */
-export async function 透支清零(参数: { 请求号: string; 授权?: Pick<授权, "点数只记账"> | null; 操作人?: string; 预演?: boolean }): Promise<清零结果> {
+export async function 透支清零(参数: { 请求号: string; 授权?: Pick<授权, "点数只记账"> | null; 操作人?: string; 预演?: boolean; 预期点数?: number; 操作来源?: string; 现在?: Date }): Promise<清零结果> {
   if (!参数.请求号 || /\s/.test(参数.请求号)) throw new Error("请求号不能为空、不能带空白");
+  if (参数.预期点数 !== undefined && (!Number.isSafeInteger(参数.预期点数) || 参数.预期点数 <= 0)) throw new Error("预期点数要正整数");
   if (参数.授权?.点数只记账 === true) return { 状态: "仍是只记账" };
+  const 现在 = 参数.现在 ?? new Date();
+  const 来源 = 参数.操作来源 ?? "库内函数";
   return 查完再写(async (tx) => {
     if (await tx.entCreditGrant.findUnique({ where: { id: 清零行id(参数.请求号) } })) return { 状态: "已清过" as const, 请求号: 参数.请求号 };
     const a = await tx.entCreditAccount.findUnique({ where: { id: 池 } });
@@ -237,9 +253,32 @@ export async function 透支清零(参数: { 请求号: string; 授权?: Pick<�
     if (余 >= 0) return { 状态: "不用清零" as const, 余额: 余 };
     const 补 = -余;
     if (参数.预演) return { 状态: "预演" as const, 点数: 补 };
-    await tx.entCreditGrant.create({ data: { id: 清零行id(参数.请求号), accountId: 池, points: 补, source: "透支清零", note: 清零备注, operatorId: 参数.操作人 ?? null } });
+    const 冻 = await tx.entCreditHold.aggregate({ where: { status: "冻结中" }, _count: { _all: true }, _sum: { points: true } });
+    if (冻._count._all > 0) return { 状态: "有冻结中" as const, 笔数: 冻._count._all, 点数: 冻._sum.points ?? 0 };
+    if (参数.预期点数 !== undefined && 参数.预期点数 !== 补) return { 状态: "与预期不符" as const, 预期: 参数.预期点数, 实际: 补 };
+    await tx.entCreditGrant.create({ data: { id: 清零行id(参数.请求号), accountId: 池, points: 补, source: "透支清零", note: 清零备注全(余, 现在, 来源), operatorId: 参数.操作人 ?? null, createdAt: 现在 } });
     await tx.entCreditAccount.update({ where: { id: 池 }, data: { balance: { increment: 补 } } });
+    await tx.auditLog.create({
+      data: { at: 现在, userId: 参数.操作人 ?? "system", userName: "透支清零", action: 清零审计动作, entity: "EntCreditAccount", entityId: 池, summary: `只记账切回正常扣点：透支 ${补} 点清零`, detail: JSON.stringify({ 请求号: 参数.请求号, 原值: 余, 补, 来源 }) },
+    });
     return { 状态: "已清零" as const, 点数: 补, 余额: 0 as const };
+  });
+}
+
+/** 撤回一次清零（按请求号）：同一事务里删入账行、余额减回、写审计；没有这条 / 已撤回返回「没有这条」。清零后又有新消耗时余额 = 现余额 − 补的点数，不会丢新账 */
+export async function 撤回清零(参数: { 请求号: string; 操作人?: string; 操作来源?: string; 现在?: Date }): Promise<{ 状态: "已撤回"; 点数: number; 余额: number } | { 状态: "没有这条" }> {
+  if (!参数.请求号 || /\s/.test(参数.请求号)) throw new Error("请求号不能为空、不能带空白");
+  const 现在 = 参数.现在 ?? new Date();
+  return 查完再写(async (tx) => {
+    const g = await tx.entCreditGrant.findUnique({ where: { id: 清零行id(参数.请求号) } });
+    if (!g || g.source !== "透支清零") return { 状态: "没有这条" as const };
+    const d = await tx.entCreditGrant.deleteMany({ where: { id: g.id, source: "透支清零" } });
+    if (d.count === 0) return { 状态: "没有这条" as const };
+    const a = await tx.entCreditAccount.update({ where: { id: g.accountId }, data: { balance: { decrement: g.points } } });
+    await tx.auditLog.create({
+      data: { at: 现在, userId: 参数.操作人 ?? "system", userName: "透支清零", action: 撤回清零审计动作, entity: "EntCreditAccount", entityId: g.accountId, summary: "撤回透支清零，余额恢复为清零前的负数", detail: JSON.stringify({ 请求号: 参数.请求号, 点数: g.points, 来源: 参数.操作来源 ?? "库内函数", 原备注: g.note }) },
+    });
+    return { 状态: "已撤回" as const, 点数: g.points, 余额: a.balance };
   });
 }
 
