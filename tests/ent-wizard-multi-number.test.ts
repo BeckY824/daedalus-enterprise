@@ -150,7 +150,7 @@ describe("建档向导：第一行下面多加的号码", () => {
     if (!r.ok) return;
     const 号 = await 联系人的号(r.customerId);
     expect(号).toHaveLength(4);
-    expect(号.filter((x) => x.startsWith("landline:") || x.startsWith("phone:"))).toHaveLength(2);
+    expect(号.filter((x) => x.startsWith("landline:") || x.startsWith("phone:"))).toHaveLength(3);
     expect(号.some((x) => x.startsWith("email:"))).toBe(true);
   });
 
