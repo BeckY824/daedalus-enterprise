@@ -191,6 +191,11 @@ const 要选负责人 = (d: 稿, 企业: 企业建档) => !!企业 && (!企业.�
 const 只建分配们 = (企业: 企业建档) => (企业?.是市场 ? 新客户分配方式们(企业.分配方式们) : []);
 /** 这次只建客户交不交项目分配方式：没开项目、摆了这一格 */
 const 摆只建分配 = (带项目: boolean, 企业: 企业建档) => !带项目 && 只建分配们(企业).length > 0;
+/** 名字放行要核的本次提交号码（P-挂靠-06）：同服务端 向导号们（第一行 + 联系人电话 + 更多号码里的手机）；查名结果缓存也按它判「名对上」 */
+function 取当前号们(d: { 号码类型?: string | null; phone: string; 联系人: { phone?: string | null }; 更多号码?: { kind?: string; value?: string }[] | null }): string[] {
+  return [d.号码类型 === "手机号" || !d.号码类型 ? d.phone : null, d.联系人.phone, ...(d.更多号码 ?? []).filter((x) => x.kind === "phone").map((x) => x.value)].filter((x): x is string => typeof x === "string" && !!x.trim());
+}
+
 function 空稿(ownerId: string, currency: string, 首类型: string): 稿 {
   return {
     phone: "",
@@ -405,7 +410,7 @@ function WizardBody({ users, 要下一步, 企业, 新线索, 弹窗, 开关, �
   const 只建预填中 = !原稿.项目.业务线手选 && 摆只建分配(带项目, 企业) && !!企业?.按区域;
   const 只建方向默认 = 默认分配方向({
     客户: 向导客户地址值(原稿.客户.地址),
-    号们: [原稿.号码类型 === "手机号" || !原稿.号码类型 ? 原稿.phone : null, 原稿.联系人.phone, ...(原稿.更多号码 ?? []).filter((x) => x.kind === "phone").map((x) => x.value)],
+    号们: 取当前号们(原稿),
     本人线: 企业?.本人线 ?? null,
   });
   const d: 稿 = 只建预填中 ? { ...原稿, 项目: { ...原稿.项目, 业务线: 只建方向默认.线 } } : 原稿;
@@ -423,7 +428,7 @@ function WizardBody({ users, 要下一步, 企业, 新线索, 弹窗, 开关, �
   const [领成话, set领成话] = useState("");
   const [查中, set查中] = useState(false);
   // 企业版客户名查重（P-挂靠-01）：离开客户名那格就查；撞了就地摆出负责人和申请挂靠，改了名字再查
-  const [名查, set名查] = useState<{ 名: string; 撞: 名撞结论 | null; 提示: string } | null>(null);
+  const [名查, set名查] = useState<{ 名: string; 号键: string; 撞: 名撞结论 | null; 提示: string } | null>(null);
   const [名查中, set名查中] = useState(false);
   // 老客户新增项目（原型 cr.old）：弹窗里客户名直接搜到老客户，挑中后客户段收成一行，下面接着填项目和沟通（企业版，走 给客户建项目）
   const 能挑老客户 = 企业版 && !!弹窗;
@@ -561,14 +566,16 @@ function WizardBody({ users, 要下一步, 企业, 新线索, 弹窗, 开关, �
   /** 企业版客户名查重：没撞 = true；不是企业版不查 */
   const 查名 = async (名 = d.客户.name.trim()): Promise<boolean> => {
     if (!企业版) return true;
+    // 名字放行要核本次提交的号码（P-挂靠-06）：同 服务端 向导号们（第一行 + 联系人电话 + 更多号码里的手机），名字那步和保存同一结论
+    const 当前号们 = 取当前号们(d);
     // 名称选填（11-19）：没填就没有名字可查，算没撞（号码那一半照查）
     if (!名) return true;
     set名查中(true);
     set查错("");
     try {
-      const r = await 向导查客户名(名, undefined);
+      const r = await 向导查客户名(名, undefined, 当前号们);
       if (!r.ok) { set查错(r.error); return false; }
-      set名查({ 名, 撞: r.撞 ?? null, 提示: r.撞 ? r.提示 : "" });
+      set名查({ 名, 号键: 当前号们.join("|"), 撞: r.撞 ?? null, 提示: r.撞 ? r.提示 : "" });
       return !r.撞;
     } catch (出错) {
       set查错(动作出错话(出错, "查重没查成，请稍后再试"));
@@ -583,7 +590,7 @@ function WizardBody({ users, 要下一步, 企业, 新线索, 弹窗, 开关, �
   const 已放行 = (id: string | null | undefined, 已选?: string, 已批准?: boolean) => 已选 === "填理由新建" || !!已批准 || (!!id && 放行们.includes(id));
   const 号放行 = !!企查 && 企查.ok && 企查.状态 === "重复" && !!企查.挂靠 && 已放行(企查.挂靠.撞号id, 企查.挂靠.重复咨询已选, 企查.挂靠.二次新建已批准);
   const 号拦 = 号查过 && !号放行 && (企业版 ? !!企查 && !(企查.ok && 企查.状态 === "首次录入") : !!撞);
-  const 名对上 = !!名查 && 名查.名 === d.客户.name.trim();
+  const 名对上 = !!名查 && 名查.名 === d.客户.name.trim() && 名查.号键 === 取当前号们(d).join("|");
   const 名放行 = !!名查?.撞 && "撞" in 名查.撞 && 已放行(名查.撞.撞.撞号id, 名查.撞.撞.重复咨询已选, 名查.撞.撞.二次新建已批准);
   const 名拦 = 企业版 && 名对上 && !!名查?.撞 && !名放行;
   const 差们 = 还差们(d, 带项目, 下一步必填, 企业, !!老客户, !号查过, 记录用中);
@@ -787,7 +794,7 @@ function WizardBody({ users, 要下一步, 企业, 新线索, 弹窗, 开关, �
       // 填的这段时间有人录了同名客户（saveCustomer 按名字挡）：就地摆出负责人和申请挂靠
       const 名撞 = !r.ok && "撞号" in r ? (r.撞号 as 名撞结论 | undefined) : undefined;
       if (!r.ok && 名撞 && ("我名下" in 名撞 || 名撞.撞.键类型 === "客户名" || 名撞.撞.键类型 === "公司名")) {
-        set名查({ 名: 稿面.客户.name.trim(), 撞: 名撞, 提示: r.error });
+        set名查({ 名: 稿面.客户.name.trim(), 号键: 取当前号们(稿面).join("|"), 撞: 名撞, 提示: r.error });
         滚到("客户名");
         return;
       }
@@ -878,7 +885,7 @@ function WizardBody({ users, 要下一步, 企业, 新线索, 弹窗, 开关, �
     // 新客户：这一屏填的客户地址（审核 11-18 P1-2）先于项目所在地
     客户: 老客户 ? null : 向导客户地址值(d.客户.地址),
     号们: 老客户 ? [] : [
-      d.号码类型 === "手机号" || !d.号码类型 ? d.phone : null, d.联系人.phone, ...(d.更多号码 ?? []).filter((x) => x.kind === "phone").map((x) => x.value),
+      ...取当前号们(d),
       // 只留了 WhatsApp 的，电话那步按国际号读（审核 11-18 P1-6，服务端同一个 电话定线）
       ...(d.更多号码 ?? []).filter((x) => x.kind === "whatsapp" && x.value?.trim()).map((x) => ({ whatsapp: x.value })),
     ],
@@ -1116,7 +1123,7 @@ function WizardBody({ users, 要下一步, 企业, 新线索, 弹窗, 开关, �
               ] : []}
               onChange={(v: string) => { if (!v.startsWith("old:") && v !== "new") 改("客户", { name: v }); }}
               onSelect={(v: string) => { if (v.startsWith("old:")) 挑老(v.slice(4)); }}
-              onBlur={() => { const 名 = d.客户.name.trim(); if (名 && 名查?.名 !== 名) void 查名(名); }}
+              onBlur={() => { const 名 = d.客户.name.trim(); if (名 && !名对上) void 查名(名); }}
             >
               <Input aria-label={`${b.customer}名称`} placeholder={企业版 ? `${名称框提示}；已有的直接搜到` : "公司或个人；已有的直接搜到"} />
             </AutoComplete>
@@ -1127,7 +1134,7 @@ function WizardBody({ users, 要下一步, 企业, 新线索, 弹窗, 开关, �
               status={红("客户名") ?? (名拦 ? "error" : undefined)}
               placeholder={企业版 ? 名称框提示 : "公司或个人"}
               onChange={(e) => 改("客户", { name: e.target.value })}
-              onBlur={() => { const 名 = d.客户.name.trim(); if (企业版 && 名 && 名查?.名 !== 名) void 查名(名); }}
+              onBlur={() => { const 名 = d.客户.name.trim(); if (企业版 && 名 && !名对上) void 查名(名); }}
             />
           ), !企业版, false, 企业版 && 名对上 && !名查?.撞
             // 灰字（PR-7 摘来）：没填 → 列表上怎么显示；像人名 → 提醒写单位名称，都不拦（P-抬头-13 / 16）

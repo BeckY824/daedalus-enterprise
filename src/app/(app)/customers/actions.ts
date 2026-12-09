@@ -34,6 +34,8 @@ import {
 import { FOLLOW_STATUSES, DECISION_STATUSES, OPP_STAGES } from "@/lib/constants";
 import { 客户存了推项目 } from "@/lib/project/auto-advance";
 import { recordAudit, describeCustomerChanges } from "@/lib/audit";
+import { 接手方已有效沟通, 接手方在跟进话, 原负责人停用话, 能撤回的转让, 理由上限 } from "@/lib/enterprise/line-withdraw";
+import { notify } from "@/lib/enterprise/notify";
 import { 唯一负责人, 不能当负责人, 不能接收 } from "@/lib/owners";
 import { getBusiness } from "@/lib/business";
 import { 写签约金额, 带币种, 商机币种, 签约币种, 签约金额, 签约合计 } from "@/lib/money-db";
@@ -44,7 +46,7 @@ import { 同号条件, 分机留存起 } from "@/lib/phone-dedupe";
 import { 同邮箱条件, 同微信条件, 同阿里条件, 邮箱键 } from "@/lib/email-dedupe";
 import { 转让说明上限, type 带走数, type 转走项目预览, type 同事在推条 } from "@/lib/carry-over";
 import { 分片, 分段查 } from "@/lib/sql-chunk";
-import { 带走并记下在事务里, 还带过来的活, 还项目, 带过来对不上, 数转走的项目, 数进手的持有项目, 同事在推的项目, type 带走的, type 逐项选项 } from "@/lib/carry-over-db";
+import { 带走并记下在事务里, 还带过来的活, 还项目, 重建带走的, 带过来对不上, 数转走的项目, 数进手的持有项目, 同事在推的项目, type 带走的, type 逐项选项 } from "@/lib/carry-over-db";
 import { 等确认的申请移交, 作废申请移交 } from "@/lib/enterprise/handover-void";
 import { 同事项目保留知会 } from "@/lib/enterprise/notice-sources";
 import { 记转让异议入口 } from "@/lib/enterprise/objection";
@@ -55,6 +57,7 @@ import { 还待分配状态 } from "@/lib/enterprise/market-transfer";
 import { 记换负责人, 是我刚换的, 删被撤的换负责人记录, 公海前负责人, 取转让留痕 } from "@/lib/owner-log-db";
 import { 撤回项目公海 } from "@/lib/enterprise/pool-undo";
 import { 企业版 } from "@/lib/enterprise/switch";
+import { 能力 } from "@/lib/capability";
 import { 客户显名, 客户引, 全称或显名, 显名列 } from "@/lib/enterprise/customer-title";
 import { 公海名打码 } from "@/lib/enterprise/phone-mask";
 import { 落到渠道 } from "@/lib/enterprise/channel-main";
@@ -63,6 +66,7 @@ import { 能转让客户, 是系统管理员, 转自己客户要申请 } from "@
 import { 改客户挡, 公海先领话, 同事名下事项挡 } from "@/lib/enterprise/follow-perm";
 import { 有同事在推的客户, 同事在推不能删话, 同事在推项目说法 } from "@/lib/enterprise/colleague-projects";
 import { 权限组织, 读组织 } from "@/lib/enterprise/org";
+import { 条线的线 } from "@/lib/enterprise/line-viewer";
 import { 补潜客培育, 要补潜客培育 } from "@/lib/project/nurture";
 import { 只用项目挡老入口 } from "@/lib/enterprise/project-only";
 import { 算市场转客户 } from "@/lib/enterprise/market-transfer";
@@ -79,7 +83,7 @@ import { 号码记到主联系人 } from "@/lib/enterprise/primary-contact-numbe
 import { 撞号说法, 撞号说法详, 撞到的字段 } from "@/lib/enterprise/dupe-say";
 import { 入口建档向导, 号码撞上, 客户名查重, 名撞放行, 名撞说法, type 名撞结论 } from "@/lib/enterprise/dupe-ledger";
 import { setOppStatus } from "../opportunities/actions";
-import { 认得, 联系人带号 } from "@/lib/project/hook";
+import { 认得, 联系人带号, 接着号们 } from "@/lib/project/hook";
 import { 市场判定闸, 落市场判定, 市场判定终止 } from "@/lib/enterprise/market-judge-entry";
 import { 合成建档提示, 判不合格 } from "@/lib/enterprise/market-judge-core";
 import { 看得到的客户, 客户的项目数, 持有上限起点, 写前核上限, 整批或不做, 整批超上限 } from "@/lib/project/db";
@@ -346,6 +350,7 @@ async function 规整企业资料(
 const 换负责人请用转让话 = "换负责人请用「转让」，要填原因";
 
 export async function saveCustomer(input: CustomerInput, 接着?: unknown, 入口输入?: string): Promise<SaveCustomerResult> {
+  // 联系人上的号码（建档向导 / 首页 AI 建档）挂在登记过的「接着」上（hook.ts 记接着号们），只在 认得(接着) 时取；不设函数参数，浏览器直调塞不进来
   const me = await requireUser();
   // 入口白名单（E-850 审查）：前端能直接调到这个动作，入口只认「建档向导」一种，别的值一律当没带，不信任意字符串
   const 入口 = 入口输入 === 入口建档向导 ? 入口输入 : undefined;
@@ -485,9 +490,11 @@ export async function saveCustomer(input: CustomerInput, 接着?: unknown, 入�
     }
   }
 
+  // 本次提交的号码（二次新建挡、名字放行 / 名字查重共用一组；P-挂靠-06）
+  const 提交号们: (string | null)[] = [企号?.ok ? 企号.值 : null, 企电话?.ok ? 企电话.值 : null, phone, ...接着号们(接着)];
   // E-850：手工建档也接二次新建挡（同一号码 30 天内第二次新建 → 转直属上级审批）；只拦新建，编辑不走
   if (企业版() && !改前) {
-    const 话 = await 二次新建挡号码(me, [企号?.ok ? 企号.值 : null, 企电话?.ok ? 企电话.值 : null, phone], input);
+    const 话 = await 二次新建挡号码(me, 提交号们, input);
     if (话) return { ok: false, error: 话 };
   }
 
@@ -564,8 +571,8 @@ export async function saveCustomer(input: CustomerInput, 接着?: unknown, 入�
     撞的是自己名下的只说「你名下已有」；公海、没负责人的不提示。第一期不做强录。编辑不查（改名不算新建）
   */
   // E-850：确认卡点过「不是同一客户」（24 小时内、撞的每位都点过）的，名字撞也放行；30 天二次新建挡上面已按号码照判
-  if (企业版() && !改前 && !(await 名撞放行(me.id, input.name, input.school))) {
-    const 名撞 = await 客户名查重(me.id, await 读的我(defaultClient), input.name, input.school, 入口);
+  if (企业版() && !改前 && !(await 名撞放行(me.id, input.name, input.school, 提交号们))) {
+    const 名撞 = await 客户名查重(me.id, await 读的我(defaultClient), input.name, input.school, 入口, 提交号们);
     if (名撞) return { ok: false, error: 名撞说法(名撞, b.customer), 撞号: 名撞 };
   }
 
@@ -1872,6 +1879,69 @@ export async function 撤销改负责人(原值: { id: string; 值: string }[], 
   }
   revalidateCustomer();
   return { ok: true, updated: 退了.length, unchanged: ids.length - 退了.length, missing: 0 };
+}
+
+/**
+ * 条线总管理撤回本线同事发起的转让（P-转-59，E-881 二）：规则和判定见 lib/enterprise/line-withdraw.ts。
+ * 成立后和发起人自己撤销一样：负责人还给原负责人、被撤那条换负责人记录删掉，次数和钟照 M-公海-48（含 7 天护栏）还原；
+ * 作废这次转让的异议；写操作日志（理由、操作人身份）；通知发起人和接手方（带理由）。发起人自己撤销（撤销改负责人）不动
+ */
+export async function 条线撤回转让(customerId: string, 理由: string): Promise<{ ok: true } | { ok: false; error: string }> {
+  const me = await requireUser();
+  if (!能力("customer-pool")) return { ok: false, error: "没有这个功能" };
+  // 权限挡先于参数校验：不是条线总管理，不看理由直接回
+  const 组织 = await 权限组织();
+  if (!组织 || !条线的线(组织, me.id)) return { ok: false, error: "只有条线总管理能撤回本线同事发起的转让" };
+  const 说明 = (理由 ?? "").trim().slice(0, 理由上限);
+  if (!说明) return { ok: false, error: "撤回要写理由" };
+  const 判 = await 能撤回的转让(me, customerId, 说明, new Date());
+  if (!判.ok) return { ok: false, error: 判.error };
+  // 同 撤销改负责人：动到负责人之前先钉住老签约（要在事务外）
+  await 钉住老签约();
+  const 作废的待裁定: EntTransferObjection[] = [];
+  let 在跟进 = false;
+  let 原人停用 = false;
+  const 成了 = await 看全部(() => 查完再写(async (tx) => {
+    作废的待裁定.length = 0;
+    在跟进 = false;
+    原人停用 = false;
+    // 判定后、进事务前发起人自撤又重转的：最近那条换负责人记录已不是判定时那条，撤回会删掉新的转让、按旧时刻算带走窗口，所以这里核同一条
+    const 现最近 = await tx.customerOwnerLog.findFirst({ where: { customerId }, orderBy: [{ at: "desc" }, { id: "desc" }], select: { id: true } });
+    if (现最近?.id !== 判.记录id) return false;
+    // 有效沟通在事务里再复查一次（判定后接手方刚记的）
+    if (await 接手方已有效沟通(customerId, 判.接手方, 判.转让时刻, new Date(), tx)) { 在跟进 = true; return false; }
+    // 原负责人在职也在事务里复查（判定后刚停用的，不能把客户还给停用的人）
+    if (!(await tx.user.findFirst({ where: { id: 判.原负责人, active: true }, select: { id: true } }))) { 原人停用 = true; return false; }
+    const 还在 = await tx.customer.updateMany({ where: { id: customerId, salesOwnerId: 判.接手方 }, data: { salesOwnerId: 判.原负责人 } });
+    if (还在.count !== 1) return false;
+    await 删被撤的换负责人记录(tx, customerId, 判.原负责人, 判.接手方, me.id);
+    // 带过来的活和项目也还给原负责人（M-公海-48：撤销 = 没发生过）；第三方拿不到浏览器清单，服务端按 carriedFrom / 转让痕重建
+    const 带 = await 重建带走的(tx, customerId, 判.原负责人, 判.接手方, 判.转让时刻, 判.发起人);
+    await 还带过来的活(tx, 带, customerId, 判.接手方, 判.原负责人);
+    await 还项目(tx, 带.项目, customerId, 判.接手方, 判.原负责人, me.id);
+    const 条件 = { customerId, operatorUserId: 判.发起人, toOwnerId: 判.接手方 };
+    作废的待裁定.push(...(await tx.entTransferObjection.findMany({ where: { ...条件, status: 异议待裁定 } })));
+    await tx.entTransferObjection.updateMany({ where: { ...条件, status: { in: [异议可提, 异议待裁定] } }, data: { status: 异议已撤销, judgeNote: "转让已被条线总管理撤回，异议作废" } });
+    return true;
+  }));
+  if (!成了 && 在跟进) return { ok: false, error: 接手方在跟进话 };
+  if (!成了 && 原人停用) return { ok: false, error: 原负责人停用话 };
+  if (!成了) return { ok: false, error: "这位客户的负责人刚又被改过，没有撤回；请刷新再看" };
+  if (作废的待裁定.length) await 通知撤销作废异议(作废的待裁定).catch((e) => console.warn("[异议] 撤回作废通知没发出：", e));
+  const 名 = new Map((await prisma.user.findMany({ where: { id: { in: [me.id, 判.发起人, 判.接手方, 判.原负责人] } }, select: { id: true, name: true } })).map((u) => [u.id, u.name]));
+  const 客 = await 看全部(() => prisma.customer.findUnique({ where: { id: customerId }, select: { name: true } }));
+  await recordAudit({
+    user: me, action: "assign", entity: "Customer", entityId: customerId,
+    summary: `条线总管理「${名.get(me.id) ?? me.id}」撤回了「${名.get(判.发起人) ?? 判.发起人}」发起的转让：负责人由「${名.get(判.接手方) ?? 判.接手方}」改回「${名.get(判.原负责人) ?? 判.原负责人}」，理由：${说明}`,
+    detail: { ids: [customerId], 条线总管理撤回: true, 操作人身份: "条线总管理", 理由: 说明, 发起人: 判.发起人, 接手方: 判.接手方, 改回: 判.原负责人 },
+  });
+  await notify([判.发起人, 判.接手方].filter((u) => u !== me.id), {
+    kind: "交接", title: `转让被条线总管理撤回：${客?.name ?? "客户"}`,
+    body: `${名.get(me.id) ?? "条线总管理"} 撤回了这次转让（由 ${名.get(判.发起人) ?? "发起人"} 发起，接手方 ${名.get(判.接手方) ?? "接手方"}），客户已改回 ${名.get(判.原负责人) ?? "原负责人"}。理由：${说明}`,
+    link: `/customers/${customerId}`, key: `line-withdraw:${customerId}:${判.记录id}`,
+  }).catch((e) => console.warn("[通知] 撤回转让没发出：", e));
+  revalidateCustomer();
+  return { ok: true };
 }
 
 /** 撤销改负责人的事务超时：500 位以下用默认 15 秒（同单条），500 位及以上给 60 秒（不低于转让那一侧：接待分配写 30 秒、确认交接 30 秒） */

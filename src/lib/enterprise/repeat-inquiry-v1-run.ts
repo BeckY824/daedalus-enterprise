@@ -17,7 +17,7 @@ import { 重复咨询转令牌 } from "./scheduled-assign-token";
 import { 挑要换的项目 } from "./repeat-sleep";
 import { 无负责人占位邮箱 } from "@/lib/pool";
 import { 同号标题, 同号节点 } from "./same-number-mark";
-import { 活跃支重复咨询, 客户当前状态, 沉睡收回原因, 沉睡支算名额, type 客户状态 } from "./repeat-inquiry-v1";
+import { 活跃支重复咨询, 查重键行, 客户当前状态, 沉睡收回原因, 沉睡支算名额, type 客户状态 } from "./repeat-inquiry-v1";
 
 export type 走分支结果 = { 状态: 客户状态; 走了: "活跃支" | "沉睡支" | "公海支"; 提示: string; 已推: boolean };
 
@@ -35,7 +35,7 @@ async function 挂的项目(customerId: string, 我id: string): Promise<{ id: st
   return 们.find((p) => p.ownerId && p.ownerId !== 我id && 行.has(p.ownerId)) ?? null;
 }
 
-export type 咨询材料 = { 渠道?: string | null; 联系人?: string | null; 原文?: string | null };
+export type 咨询材料 = { 渠道?: string | null; 联系人?: string | null; 原文?: string | null; 号码?: string | null };
 /** 服务端规整录入材料：只认字符串，去首尾空白，限长；空 = 不带 */
 export function 规整材料(m: unknown): 咨询材料 {
   const o = (m && typeof m === "object" ? m : {}) as Record<string, unknown>;
@@ -45,7 +45,7 @@ export function 规整材料(m: unknown): 咨询材料 {
 
 /** 沉睡支把这次材料（渠道、联系人、原文、录入人）记成一条沟通：分出去了写到项目上（归接手人），没分出去写到客户上（归录入人） */
 async function 记沉睡材料(我: { id: string; name: string }, customerId: string, 项目Id: string | null, 归: string, 入口: string, 材料: 咨询材料, 现在: Date): Promise<void> {
-  const 内容 = [`来源：重复咨询（客户已收回公海）`, 材料.渠道 ? `渠道：${材料.渠道}` : null, 材料.联系人 ? `联系人：${材料.联系人}` : null, 材料.原文 ? `原文：${材料.原文}` : null, `录入人：${我.name}`, `入口：${入口}`, `时间：${现在.toISOString()}`].filter(Boolean).join("\n");
+  const 内容 = [`来源：重复咨询（客户已收回公海）`, 材料.渠道 ? `渠道：${材料.渠道}` : null, 材料.联系人 ? `联系人：${材料.联系人}` : null, 材料.原文 ? `原文：${材料.原文}` : null, `录入人：${我.name}`, 材料.号码 ? 查重键行(材料.号码) : null, `入口：${入口}`, `时间：${现在.toISOString()}`].filter(Boolean).join("\n");
   try {
     await 看全部(async () => {
       const f = await prisma.followUp.create({ data: { type: "OTHER", title: `${同号标题}（重复咨询）`, content: 内容, status: "已完成", occurredAt: 现在, customerId, ownerId: 归 }, select: { id: true } });

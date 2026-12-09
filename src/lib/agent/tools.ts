@@ -18,7 +18,7 @@ import type { Prisma } from "@/generated/prisma";
 import { scheduleValue, scheduleOrder, earliestScheduled } from "@/lib/schedule-date";
 import { calendarColumns, readCalendarSorted } from "./calendar-query";
 import { 客户筛选条件 } from "@/app/(app)/customers/query";
-import { 客户关键词条件, 号码藏着, 公海联系人整号命中, 公海名字例外, 项目关键词条件, 客户名或整号, 子表号码联系人ids } from "../search-keyword";
+import { 客户关键词条件, 线索关键词条件, 号码藏着, 公海联系人整号命中, 公海名字例外, 项目关键词条件, 客户名或整号, 子表号码联系人ids } from "../search-keyword";
 import type { 页面客户筛选 } from "../ai-page-filters";
 import { 签约归属人 } from "../contract-owner";
 import { 是逾期, 数逾期跟进 } from "../overdue";
@@ -847,8 +847,8 @@ export const TOOLS: Tool[] = [
       const status = str(args.status, 10);
       const source = str(args.source, 20);
       const where = {
-        // 电话藏着的人不按号码搜（Y27），不然号码打了码、拿号码一搜还是能对上是哪条
-        ...(q ? { OR: [{ name: { contains: q } }, { contact: { contains: q } }, ...(await 号码藏着(ctx.userId) ? [] : [{ phone: { contains: q } }])] } : {}),
+        // 电话藏着的人不按号码搜（Y27，线索关键词条件里按藏号跳过电话列）；带横线存的电话按号键比，纯数字也搜得到
+        ...(q ? await 线索关键词条件(q, ctx.userId) : {}),
         ...(status ? { status } : {}),
         ...(source ? { source } : {}),
       };
