@@ -65,7 +65,7 @@ async function 开(w: number, 设: Record<string, unknown> = {}): Promise<{ page
   await page.locator("tr.ant-table-row").first().waitFor();
   return { page, errors };
 }
-const 参数 = (page: Page) => page.evaluate(() => new URL(String((window as unknown as { __push?: string }).__push || "/x"), "http://a").searchParams.get("sort"));
+const 参数 = (page: Page) => page.evaluate(() => new URL(String((window as unknown as { __push?: string }).__push || "/x"), "http://a").searchParams.get("sort") ?? "");
 
 const 有箭头的列 = (page: Page) => page.evaluate(() => [...document.querySelectorAll("thead th")].filter((th) => th.querySelector(".ant-table-column-sorters")).map((th) => (th.textContent ?? "").trim()));
 const 亮着的 = (page: Page) => page.evaluate(() => [...document.querySelectorAll("thead th.ant-table-column-sort")].map((th) => `${(th.textContent ?? "").trim()}:${th.querySelector(".ant-table-column-sorter-up.active") ? "升" : th.querySelector(".ant-table-column-sorter-down.active") ? "降" : "?"}`));

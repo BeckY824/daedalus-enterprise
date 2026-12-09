@@ -1211,6 +1211,7 @@ export default function CustomersView({
     ...(企业 ? [{
       title: "转入时间", key: "transferInAt", dataIndex: "转入时间", width: 104, 默认: false,
       sorter: true,
+      sortDirections: ["descend", "ascend"] as ("descend" | "ascend")[], // 先点是新转入的在最上
       sortOrder: 转入排序 === "in-asc" ? "ascend" as const : 转入排序 === "in-desc" ? "descend" as const : null,
       render: (v: string | null) => (v ? <span className="muted nowrap">{fmtDate(v)}</span> : <span className="muted">—</span>),
     } satisfies 列<CustomerRow>] : []),
