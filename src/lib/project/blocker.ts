@@ -761,7 +761,7 @@ export async function 卡点看板(me: 谁, f: 看板筛选 = {}): Promise<卡�
         按影响: 影响等级们.map((名) => ({ 名, 数: 按影响.find((x) => x.impact === 名)?._count._all ?? 0 })),
         按原因: 原因数
           .map((r) => ({ id: r.reasonId, 名: 原因of.get(r.reasonId)?.name ?? "—", 状态: 原因of.get(r.reasonId)?.status ?? "启用", 数: r._count._all }))
-          .sort((a, b) => b.数 - a.数 || a.名.localeCompare(b.名))
+          .sort((a, b) => b.数 - a.数 || a.名.localeCompare(b.名, "zh")) // 同数按名字（"zh"，和数据页卡点前三一致）
           .concat(未分类数 ? [{ id: 未分类原因id, 名: 未分类原因名, 状态: "未分类", 数: 未分类数 }] : []),
       },
       项目们: 项目们.map((x) => ({ id: x.project.id, name: 公海名打码(x.project.name, x.project.pooledAt !== null || 项目公海.has(x.project.customerId)) })).sort((a, b) => a.name.localeCompare(b.name)),

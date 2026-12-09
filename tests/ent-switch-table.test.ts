@@ -1,6 +1,6 @@
 /**
  * 设置开关 N7（11-23）守卫：开关文案表、总览、原卡三处对得上。漏一处不报错，只会是总览少一项、两边说法不一样。
- *   - switch-table 26 项、键不重复；组织规则 8 条每条都有对应的总览开关（switch-actions 规则开关）
+ *   - switch-table 25 项、键不重复；组织规则 8 条每条都有对应的总览开关（switch-actions 规则开关）
  *   - 子开关的父开关在表里；二选一有默认那一项
  *   - 原卡（ProjectSettingsTab）和总览（SwitchesTab）用同一个确认钩子、同一份后果文案
  *   - 后果框：父开关关掉时写「连带」；仅上级推在「按组织架构看客户」关着时写不起作用
@@ -16,9 +16,9 @@ import { 设置项们 } from "@/lib/enterprise/settings-registry";
 const 读 = (p: string) => fs.readFileSync(path.resolve(__dirname, "../src", p), "utf8");
 
 describe("开关文案表", () => {
-  it("26 项、键不重复；子开关的父开关在表里；二选一的默认是其中一项", () => {
-    expect(开关表).toHaveLength(26);
-    expect(new Set(开关表.map((s) => s.k)).size).toBe(26);
+  it("25 项、键不重复；子开关的父开关在表里；二选一的默认是其中一项", () => {
+    expect(开关表).toHaveLength(25);
+    expect(new Set(开关表.map((s) => s.k)).size).toBe(25);
     for (const s of 开关表) {
       if (s.parent) expect(开关of[s.parent]).toBeTruthy();
       if (s.opts) expect(s.opts.map(([v]) => v)).toContain(s.默认);
@@ -77,7 +77,7 @@ const 开关入口: Record<开关键, string> = {
   market_review: "org.rule.switch", reply_overdue: "org.rule.switch", block_meaningless: "org.rule.switch", quiet_hours: "org.rule.switch",
   no_quota: "org.rule.no_quota",
   scan_detect: "org.switch.scan_detect", repeat_sleep_assign: "org.switch.repeat_sleep", pending_claim_remind: "org.switch.pending_claim", market_judge: "org.switch.market_judge",
-  node_advance: "project.advance.switch", first_two: "project.stage.talk", record_only: "project.stage.record_only", hide_nurture: "project.stage.hide_nurture", fill_period: "project.stage.demand",
+  node_advance: "project.advance.switch", first_two: "project.stage.talk", record_only: "project.stage.record_only", hide_nurture: "project.stage.hide_nurture",
   push_perm: "project.stage.push", hold_cap: "project.limit.switch", node_timeout: "project.timeout.switch", record_only_recall: "project.timeout.record_only",
   tri_state: "recycle.switch", feishu_push: "org.feishu_push", sync_feishu: "org.sync.switch", coach_rec: "asr.switch",
 };

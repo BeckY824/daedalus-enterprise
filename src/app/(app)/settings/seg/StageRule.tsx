@@ -31,9 +31,9 @@ export default function StageRuleCard({
 }) {
   const 阶段们 = ["线索", "商机"] as const;
   const 出口名 = 字典of(true, 规则.出口叫法).出口们;
-  // 往前推权限、前两个进程要沟通、需求补全期一点就改全员能不能推（设置开关 N6）：先弹后果框，和开关总览同一份文案
+  // 往前推权限、前两个进程要沟通一点就改全员能不能推（设置开关 N6）：先弹后果框，和开关总览同一份文案
   const [问后果, 后果框] = useConsequence();
-  const 确认改 = (键: "push_perm" | "first_two" | "fill_period" | "record_only" | "hide_nurture", 值: boolean | string, 改: 规则改动["阶段"]) => void 问后果({
+  const 确认改 = (键: "push_perm" | "first_two" | "record_only" | "hide_nurture", 值: boolean | string, 改: 规则改动["阶段"]) => void 问后果({
     ...开关后果of(键, 值),
     做: async () => ({ ok: await 跑(() => 改组织规则({ 阶段: 改 }), "已保存") }),
   });
@@ -104,21 +104,6 @@ export default function StageRuleCard({
       </div>
       {/* 隐藏潜客培育开着才出挪动清单（M-节点-12 ③）：只总管理看得到、点得了（服务端同样拦）；关着不出 */}
       {规则.隐藏潜客培育 === true && !挡 && <NurtureHidePanel />}
-      {/* 需求状态补全期（M-权限-07）：导入的项目需求状态大多空着，给负责人一段时间补；这期间只有经理、总管理员能往前推 */}
-      <div style={{ display: "flex", gap: 8, alignItems: "flex-start", marginBottom: 16, minWidth: 0 }}>
-        <Switch data-set-id="project.stage.demand"
-          aria-label="需求状态补全期"
-          size="small"
-          style={{ flex: "none", marginTop: 3 }}
-          disabled={!!挡 || 忙}
-          checked={规则.需求补全期}
-          onChange={(v) => 确认改("fill_period", v, { 需求补全期: v })}
-        />
-        <div style={{ minWidth: 0 }}>
-          <div>需求状态补全期</div>
-          <div style={{ color: "var(--text-muted)" }}>开了：只有销售管理、总管理能往前推进程，负责人只补字段、记沟通；填齐必填也不自动推。往回退、终止进程照常。补完了记得关。默认关</div>
-        </div>
-      </div>
       {/* 字数上限（M-节点-03）：样式在 globals.css .org-len-*（行内样式只减不增） */}
       <div className="org-len-h">线索验证的字数上限</div>
       <div className="org-len-tip">空着 = 不设、不限字数（数据交接期先不设，正式使用后再设）。只管以后新写的，已经写下的不动。</div>

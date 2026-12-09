@@ -11,6 +11,7 @@
  * report-run 企业版按项目 / overview/data.ts / review-extras），要同步改这里，守卫（tests/review-metrics.test.ts）会报差。
  * 4.3 C 起页面直接 import 这一层（页面函数是这里函数的同名别名，守卫 tests/review-metrics-parity.test.ts 对照改前拷贝）。
  */
+import { 未分类原因名 } from "@/lib/project/blocker-rules";
 import { businessTimeZone } from "@/lib/business-clock";
 import type { 币种合计, 转化, 渠道统计, 统计用投入, 统计用渠道, 统计用项目 } from "@/lib/enterprise/channel-stats";
 import type { 看板, 看板区间, 看板投入, 看板底数, 看板渠道, 看板项目, 周期, 档, 渠道期数 } from "@/lib/enterprise/channel-dash";
@@ -715,6 +716,11 @@ export function 沟通条数(条们: readonly { 无效?: boolean }[]): { 总数:
 
 const 卡点状态序 = ["待接受", "处理中", "已解决"] as const;
 
+/** 排在最后的两格：没填原因的、没挂原因的老卡点（同卡点页「未分类」放最后） */
+const 垫底 = (名: string) => 名 === "没填" || 名 === 未分类原因名;
+/** 垫底几格的先后固定：没填在前、未分类（老数据）在最后；非垫底为 0 */
+const 垫底序 = (名: string) => (名 === 未分类原因名 ? 2 : 名 === "没填" ? 1 : 0);
+
 /**
  * 卡点分布。同 review-extras.ts 排卡点分布。
  * 页面取数先去掉「已解决」（review-extras-db.ts 卡点分布of）再交给这个函数；函数本身不滤状态。
@@ -728,11 +734,11 @@ export function 卡点分布(
     const k = g.obstacle.trim() || "没填";
     主体.set(k, (主体.get(k) ?? 0) + g._count._all);
   }
-  const 按主体 = [...主体].map(([k, 数]) => ({ 主体: k, 数 })).sort((a, b) => (a.主体 === "没填" ? 1 : b.主体 === "没填" ? -1 : b.数 - a.数 || a.主体.localeCompare(b.主体, "zh")));
+  const 按主体 = [...主体].map(([k, 数]) => ({ 主体: k, 数 })).sort((a, b) => (垫底(a.主体) || 垫底(b.主体) ? 垫底序(a.主体) - 垫底序(b.主体) : b.数 - a.数 || a.主体.localeCompare(b.主体, "zh")));
   const 状态 = new Map(状态们.map((g) => [g.status, g._count._all]));
   const 序表 = [...卡点状态序, ...[...状态.keys()].filter((s) => !(卡点状态序 as readonly string[]).includes(s))];
   const 按状态 = 序表.flatMap((s) => (状态.get(s) ? [{ 状态: s, 数: 状态.get(s)! }] : []));
-  return { 总数: 按主体.reduce((s, x) => s + x.数, 0), 按主体, 按状态 };
+  return { 总数: 状态们.reduce((s, g) => s + g._count._all, 0), 按主体, 按状态 };
 }
 
 const 不催回款的结局 = ["线索流失", "丢单"] as const;

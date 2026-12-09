@@ -106,7 +106,7 @@ function ReviewAlertRow({ 分布, 预警, 将回公海, 不跟批次 = false }: 
           <p className="btodo-recycle-off">没有未解决的卡点</p>
         ) : (
           <p className="rkpi-blk-sum">
-            未解决 <b>{分布.总数}</b> 条{前三.length > 0 && <> · 按阻碍主体前 {前三.length}：{前三.map((x) => `${x.主体} ${x.数}`).join("、")}</>}
+            未解决卡点 <b>{分布.总数}</b> 条{前三.length > 0 && <> · 原因前{前三.length === 3 ? "三" : ` ${前三.length}`}：{前三.map((x) => `${x.主体} ${x.数}`).join("、")}</>}
           </p>
         )}
       </section>

@@ -86,7 +86,7 @@
   "app/(app)/settings/seg/PerUserRates.tsx": 15,
   "app/(app)/settings/seg/PoolRoute.tsx": 1,
   "app/(app)/settings/seg/Rates.tsx": 11,
-  "app/(app)/settings/seg/StageRule.tsx": 19,
+  "app/(app)/settings/seg/StageRule.tsx": 15,
   "app/(app)/settings/seg/Timeout.tsx": 15,
   "app/(app)/settings/seg/TrashHelpers.tsx": 2,
   "app/(app)/settings/seg/org-shared.tsx": 1,
