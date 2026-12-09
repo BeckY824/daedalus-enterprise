@@ -1,6 +1,6 @@
 /**
  * 12-09 3703 实操补的两条：设置页「有未保存改动时离开」要拦。
- *   - 个人资料里把名字改了不保存，点左目录别的组：吸顶弹离开提示（留下 / 放弃改动 / 去保存），不直接切走
+ *   - 个人资料里把名字改了不保存，点左目录别的组：吸顶弹离开提示（留下 / 放弃并离开 / 去保存），不直接切走
  *   - 点「留下」：还在原来这一组
  * 认 role、文字和 data-testid，不认 antd 内部类名；不依赖真实日期
  */
@@ -40,10 +40,43 @@ it("改了名字没保存，点左目录别的组：弹离开提示，留下就�
     await page.locator('[data-set-group="people"] .set-nav-grp').click();
     await page.getByTestId("set-leave-stay").waitFor();
     expect(await page.getByText(/处没保存/).count()).toBeGreaterThan(0);
-    expect(await page.getByRole("button", { name: /放弃改动/ }).count()).toBeGreaterThan(0);
+    expect(await page.getByTestId("set-leave-drop").count()).toBe(1);
     await page.getByTestId("set-leave-stay").click();
     expect(await page.getByTestId("set-leave-stay").count()).toBe(0);
     expect(await page.locator('[data-set-group="me"] .set-nav-grp[aria-current="true"]').count()).toBe(1);
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+}, 60_000);
+
+const 线索分配栏 = { 行: [], 不限额: false, 回收上限: { 超时: 3, 沉睡: null, 能自领公海: false, 能改: true } };
+
+it("线索分配卡里回收上限改了没保存：切组弹离开提示；beforeunload 只在脏时挂、改回来（干净）就摘", async () => {
+  const { page, errors } = await 开页(browser, 页包, props("系统管理员", { 线索分配栏 }), 1280);
+  try {
+    // 记 beforeunload 当前挂了几个（只数页面打开后新挂的）
+    await page.evaluate(() => {
+      const w = window as unknown as { __bu: number };
+      w.__bu = 0;
+      const 加 = window.addEventListener.bind(window), 摘 = window.removeEventListener.bind(window);
+      window.addEventListener = ((t: string, ...a: unknown[]) => { if (t === "beforeunload") w.__bu++; return (加 as (...x: unknown[]) => void)(t, ...a); }) as typeof window.addEventListener;
+      window.removeEventListener = ((t: string, ...a: unknown[]) => { if (t === "beforeunload") w.__bu--; return (摘 as (...x: unknown[]) => void)(t, ...a); }) as typeof window.removeEventListener;
+    });
+    const bu = () => page.evaluate(() => (window as unknown as { __bu: number }).__bu);
+    const 框 = page.getByTestId("org-recycle-cap-overdue");
+    await 框.waitFor();
+    expect(await bu()).toBe(0);
+    await 框.fill("5");
+    await page.waitForTimeout(200);
+    expect(await bu()).toBe(1);
+    // 改回原值 = 干净：摘掉
+    await 框.fill("3");
+    await page.waitForTimeout(200);
+    expect(await bu()).toBe(0);
+    // 再改一次，切组弹提示
+    await 框.fill("5");
+    await page.locator('[data-set-group="people"] .set-nav-grp').click();
+    await page.getByTestId("set-leave-stay").waitFor();
+    expect(await page.getByTestId("set-leave-drop").count()).toBe(1);
     expect(errors).toEqual([]);
   } finally { await page.close(); }
 }, 60_000);

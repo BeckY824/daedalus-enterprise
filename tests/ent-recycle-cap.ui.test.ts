@@ -92,3 +92,23 @@ it("首页提示：有上级写直属上级，没上级写系统管理员，没�
   expect(await c.page.getByTestId("home-recycle-pause").count()).toBe(0);
   await c.page.close();
 });
+
+it("回收上限：改了又改回现值不算脏；保存失败保留草稿和脏标记", async () => {
+  const p = await 开页(browser, 包, { rows: [行("u1", "甲", null)], 回收上限: { 超时: 3, 沉睡: null, 能自领公海: false, 能改: true } });
+  await p.page.evaluate(() => { (window as unknown as { __act: unknown }).__act = () => ({ ok: false, error: "不测" }); });
+  const 框 = p.page.getByTestId("org-recycle-cap-overdue");
+  const 脏 = () => p.page.locator("[data-dirty-key]").count();
+  await 框.fill("5");
+  await p.page.waitForTimeout(200);
+  expect(await 脏()).toBe(1);
+  await 框.fill("3");
+  await p.page.waitForTimeout(200);
+  expect(await 脏()).toBe(0);
+  await 框.fill("5");
+  await p.page.getByTestId("org-recycle-cap-save").click();
+  await p.page.waitForTimeout(300);
+  expect(await 框.inputValue()).toBe("5");
+  expect(await 脏()).toBe(1);
+  expect(p.errors).toEqual([]);
+  await p.page.close();
+});

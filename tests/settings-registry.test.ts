@@ -212,4 +212,15 @@ describe("设置项能被自己的名字搜到（12-09 3703：搜「免打扰」
       expect(搜设置(s.名, 全段, { 企业版: true }).some((h) => h.项.id.startsWith("org.switch.")), s.名).toBe(true);
     }
   });
+
+  it("旧笼统项 org.rule.switch 只留「规则」别名；规则项说明超长补「…」、别名不写死钟点", () => {
+    const 旧 = 设置项们.find((x) => x.id === "org.rule.switch")!;
+    expect(旧.别名).toEqual(["规则"]);
+    for (const 名 of 规则名们) {
+      const 项 = 设置项们.find((x) => x.id.startsWith("org.rule.") && x.名 === 规则[名].名)!;
+      const 全 = 规则[名].说明;
+      expect(项.说明, 名).toBe(全.length > 40 ? `${全.slice(0, 40)}…` : 全);
+      expect(项.别名.some((b) => /\d{1,2}:\d{2}/.test(b)), 名).toBe(false);
+    }
+  });
 });

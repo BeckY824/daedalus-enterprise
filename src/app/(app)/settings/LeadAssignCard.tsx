@@ -57,7 +57,9 @@ export default function LeadAssignCard({ rows, 不限额 = false, 只拨暂停 =
   // 回收次数上限设置块的草稿
   const [上限草稿, set上限草稿] = useState<{ 超时: number | null; 沉睡: number | null; 能自领公海: boolean } | null>(null);
   // 回收次数上限、配额框改了还没存：离开这一组先弹离开提示
-  useDirtyMark("quota-recycle-cap", (上限草稿 ? 1 : 0) + Object.keys(草稿).length);
+  // 上限草稿与现值逐项相同（改了又改回去）不算脏
+  const 上限脏 = !!上限草稿 && !!回收上限 && (上限草稿.超时 !== 回收上限.超时 || 上限草稿.沉睡 !== 回收上限.沉睡 || 上限草稿.能自领公海 !== 回收上限.能自领公海);
+  useDirtyMark("quota-recycle-cap", (上限脏 ? 1 : 0) + Object.keys(草稿).length);
   const 上限值 = 上限草稿 ?? (回收上限 ? { 超时: 回收上限.超时, 沉睡: 回收上限.沉睡, 能自领公海: 回收上限.能自领公海 } : null);
 
   const 清 = (id: string) => {
@@ -76,9 +78,11 @@ export default function LeadAssignCard({ rows, 不限额 = false, 只拨暂停 =
       就地.error(动作出错话(出错, "没改成，请稍后再试"));
     } finally {
       set忙(null);
-      // 成了：草稿和新数据同一个过渡里换，新数据到了才一起显示；没成：马上退回页面上的值
-      if (ok) 开始刷新(() => { router.refresh(); 清(id); });
-      else 清(id);
+      // 成了：草稿和新数据同一个过渡里换，新数据到了才一起显示。
+      // 没成：配额格马上退回页面上的值（单格、错误提示就在旁边，退回后与页面一致、不留脏标记）；
+      // 回收上限块是三项一起填的，保存失败要保留草稿和脏标记，别冲掉用户刚填的
+      if (ok) 开始刷新(() => { router.refresh(); 清(id); if (id === "__cap") set上限草稿(null); });
+      else if (id !== "__cap") 清(id);
     }
   };
 
@@ -92,7 +96,6 @@ export default function LeadAssignCard({ rows, 不限额 = false, 只拨暂停 =
   const 存上限 = () => {
     if (!上限草稿 || 忙 || 刷新中) return;
     void 跑("__cap", () => 存回收上限设置(上限草稿), "回收次数上限存好了");
-    set上限草稿(null);
   };
 
   const 回收暂停格 = (userId: string, name: string, 停: { 本月次数: 回收次数; 能确认恢复: boolean; 由: "直属上级" | "系统管理员" }) => (

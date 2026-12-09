@@ -68,7 +68,7 @@ export default function FeatureSwitchesCard({ ctx }: { ctx: OrgCtx }) {
           const 打不开 = 父关了 && !开着(p.键);
           const 不起作用 = 父关了 && 开着(p.键);
           return (
-            <div className="org-rule" key={p.键} id={p.锚} data-set-row="">
+            <div className="org-rule" key={p.键} id={p.锚}>
               {p.渲({ checked: 开着(p.键), disabled: !能改 || 忙(`功能-${p.键}`) || 打不开, "aria-label": s.名, title: 打不开 ? 父关着打不开(规则.线索分配.名) : undefined,
                 onChange: (v) => void 拨(p, v), "data-testid": p.testid })}
               <b className="org-rule-name">{s.名}</b>
