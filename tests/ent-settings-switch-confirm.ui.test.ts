@@ -1,6 +1,6 @@
 /**
  * 设置开关 N6 / N8（11-23）：项目模式原卡上一点就生效的四项补后果框，「先数再确认」抽成共用钩子后原卡照旧。
- *   - 节点推进开关（开、关）、「管哪些项目」改回全部项目、前两个进程要沟通、需求补全期、往前推权限：先弹后果框，取消不存，确认才调 改组织规则
+ *   - 节点推进开关（开、关）、「管哪些项目」改回全部项目、前两个进程要沟通、往前推权限：先弹后果框，取消不存，确认才调 改组织规则
  *   - 改成「开启之后新建的」只少管：不问，当场存（ent-node-advance-scope 也钉着）
  *   - 超时回收打开：预览 0 个不弹框直接存；有的话框里写个数
  *   - 持有上限打开：框里写现在几人到上限
@@ -27,7 +27,7 @@ const 开 = (p: { 推进开?: boolean; 范围?: "全部" | "新建"; 预览?: nu
 });
 const 改了 = async (page: Page) => (await 调用们(page)).filter(([n]) => n === "改组织规则").map(([, a]) => a[0]);
 
-it("前两个进程要沟通、需求补全期、往前推权限：先弹后果框；取消不存，确认才存", async () => {
+it("前两个进程要沟通、往前推权限：先弹后果框；取消不存，确认才存", async () => {
   const { page, errors } = await 开();
   try {
     await page.getByRole("switch", { name: "前两个进程要沟通" }).click();
@@ -39,15 +39,14 @@ it("前两个进程要沟通、需求补全期、往前推权限：先弹后果�
     expect(await 改了(page)).toEqual([]);
     expect(await page.getByRole("switch", { name: "前两个进程要沟通" }).isChecked()).toBe(false);
 
-    await page.getByRole("switch", { name: "需求状态补全期" }).click();
-    await page.getByRole("dialog", { name: "打开「需求状态补全期」？" }).getByRole("button", { name: "确认打开" }).click();
-    await expect.poll(() => 改了(page)).toEqual([{ 阶段: { 需求补全期: true } }]);
+    // 需求状态补全期已去掉（E-1107 第 4 题）：页面上不再有这个开关
+    expect(await page.getByRole("switch", { name: "需求状态补全期" }).count()).toBe(0);
 
     await page.getByRole("radio", { name: /仅上级推/ }).click();
     const 框2 = page.getByRole("dialog", { name: "「谁能往前推进程」改成「仅上级推」？" });
     expect(await 框2.innerText()).toContain("有直属上级的负责人自己推不动，由直属上级和总管理推");
     await 框2.getByRole("button", { name: "确认改" }).click();
-    await expect.poll(() => 改了(page)).toEqual([{ 阶段: { 需求补全期: true } }, { 阶段: { 推进权限: "仅上级推" } }]);
+    await expect.poll(() => 改了(page)).toEqual([{ 阶段: { 推进权限: "仅上级推" } }]);
     expect(errors).toEqual([]);
   } finally { await page.close(); }
 });
