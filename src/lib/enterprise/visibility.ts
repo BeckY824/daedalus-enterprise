@@ -27,6 +27,7 @@ import { jwtVerify } from "jose";
 import type { PrismaClient } from "@/generated/prisma";
 import { readSecret } from "@/lib/secret";
 import { 看得到, type 限定, type 公海回避, type 条线建的读, type 创建人客户读 } from "@/lib/team-scope";
+import { 分段查 } from "@/lib/sql-chunk";
 import { 创建人算市场成员 } from "./creator-market";
 import { 回收站副手键, 只看某人键, 系统管理员标记键, 填组织设置, 建组织, 实线下属, 虚线下属, 管理员类别们of, type 组织 } from "./org-core";
 import { 按线范围of, 按线项目, 按线客户, 条线范围of, 本线建的项目条件, 本线建的客户条件, type 按线范围 } from "./line-viewer";
@@ -357,7 +358,11 @@ async function 算原(db: PrismaClient, id: string | null, 旗: { 创建人读?:
       where: { salesOwnerId: { in: 读 } },
       select: { id: true, salesOwnerId: true, channelOwnerId: true, pool: { select: { customerId: true } } },
     });
-    for (const c of 那些) if (!看得到(c, 范围.写)) 别人的.add(c.id);
+    // 自己（含实线下属）负责的项目挂着的客户不算只读（P-教练-25：兼教练按所兼角色并集，不比纯销售写得少；同组员、市场那两支）。
+    // 读范围可达全公司（约 8.6 万客户），不给客户整批带项目关联：只查「写范围内的人负责的项目」拿客户编号集合再比（审后建议 1）
+    const 自己项目客户 = new Set<string>();
+    for (const r of await 分段查(范围.写, (段) => db.project.findMany({ where: { ownerId: { in: 段 }, deletedAt: null }, select: { customerId: true } }))) if (r.customerId) 自己项目客户.add(r.customerId);
+    for (const c of 那些) if (!看得到(c, 范围.写) && !自己项目客户.has(c.id)) 别人的.add(c.id);
   }
   const [并入, 并入项目] = 市场.length ? await Promise.all([并入留下客户(db, 市场), 并入留下项目(db, 市场)]) : [[], []];
   if (市场.length) {

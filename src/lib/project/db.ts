@@ -10,7 +10,7 @@ import { parseScheduleDate, calendarDay, type ScheduleDate } from "@/lib/schedul
 import { 项目退回前查联系方式, 退回号码种类表 } from "@/lib/enterprise/return-contact-check";
 import { Prisma, type Project } from "@/generated/prisma";
 import { prisma, defaultClient } from "../prisma";
-import { 分片 } from "../sql-chunk";
+import { 分片, 分段查 } from "../sql-chunk";
 import { 不能当负责人 } from "../owners";
 import { 回收暂停问题, 记回收 } from "@/lib/enterprise/recycle-cap";
 import { 项目冷却问题 } from "@/lib/enterprise/return-cooldown-db";
@@ -23,15 +23,15 @@ import { 持有上限of, 负责人可推, type 组织规则 } from "./org-rules"
 import { 企业版推进关, 记沟通阶段问题, 记沟通标记, 有效线索节点, 缺本节点沟通 } from "./stage-gates";
 import { 记必填拦截, type 拦截入口, type 拦截种类 } from "./required-block";
 import { 等复核拦, 复核判死拦, 验证中不能改派, 进公海清验证 } from "./lead-verify-guard";
-import { 能力 } from "@/lib/capability";
 import { 企业版 } from "@/lib/enterprise/switch";
+import { 能力, 能力表 } from "@/lib/capability";
 import { 同号标题问题, 不是同号留痕SQL } from "@/lib/enterprise/same-number-mark";
 import { 落到渠道 } from "@/lib/enterprise/channel-main";
 import { 是主渠道入口, 渠道启用 } from "@/lib/enterprise/channel-main-core";
 import { parseDateInput } from "@/lib/date-input";
 import { 直属上级of, 权限组织, 读组织, 负责人和上级, type 组织 } from "@/lib/enterprise/org";
 import { 占额度们, 每日上限, 通知待审批, 额度话, 待审批的项目ids, 记管理员放回 } from "@/lib/enterprise/release-cap";
-import { 能编辑项目, 能转让项目, 能放回公海 as 能放回公海判, 是总管理, 是经理, 能删除, 能删一些, 没设业务角色, 没业务角色不能领话, 不能领公海话, 能领公海, 只读角色, 只读话of, 有业务角色, 是系统管理员, 只看的人, 只看某人话 } from "@/lib/enterprise/permissions";
+import { 能编辑项目, 能转让项目, 能放回公海 as 能放回公海判, 是总管理, 是经理, 能删除, 能删一些, 没设业务角色, 没业务角色不能领话, 不能领公海话, 能领公海, 只读角色, 只读话of, 有业务角色, 是系统管理员, 只看的人, 只看某人话, 是教练, 是兼教练 } from "@/lib/enterprise/permissions";
 import { 公海按线拦 } from "@/lib/enterprise/pool-line-guard";
 import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 软删一条 } from "@/lib/enterprise/soft-delete";
@@ -64,7 +64,8 @@ import { 项目级别和地址改成, 项目成交钱改成, 读产品需求, ty
 import { 项目新字段改成, 备货单号改成, 运输中要单号, type 项目新字段, type 备货单号 } from "./proj-fields";
 import { 客户状态自动, 跟着项目重算, 项目变了重算, 进出公海重算 } from "@/lib/enterprise/cust-status-auto-db";
 import { 读客户状态, 项目的客户们, 原状态记到出公海痕 } from "@/lib/enterprise/cust-status-undo";
-import { 视图中跳过 } from "@/lib/enterprise/view-as";
+import { 视图中跳过, 正在切换视图 } from "@/lib/enterprise/view-as";
+import { 视图只读话 } from "@/lib/enterprise/view-as-words";
 import { notify } from "@/lib/enterprise/notify";
 import { 记或发, 简种 } from "@/lib/enterprise/digest-round";
 import { 项目业务线, 认业务线, 业务线不认得, 业务线必填, type 成员线查 } from "@/lib/enterprise/assign-line";
@@ -1992,6 +1993,12 @@ export async function 加组员(me: 谁, projectId: string, userId: string, role
       await tx.projectMember.update({ where: { id: 有.id }, data: { roleId: 角色, inviteStatus: "INVITED", invitedById: me.id } });
       return { ok: true as const };
     }
+    // 他申请过入组、负责人这边直接拉他 = 批准（没过期的）；过期的当没申请，改发邀请
+    if (有?.inviteStatus === 入组申请状态) {
+      const 批 = 负责人拉 && !申请已过期(有.createdAt);
+      await tx.projectMember.update({ where: { id: 有.id }, data: { roleId: 角色, inviteStatus: 批 ? "JOINED" : 发邀请 ? "INVITED" : "JOINED", invitedById: me.id, createdAt: new Date() } });
+      return { ok: true as const };
+    }
     if (有) return { ok: false as const, error: 有.inviteStatus === "INVITED" ? "已经邀请过这位了，等对方同意" : "这位已经在项目组里了" };
     await tx.projectMember.create({ data: { projectId: p.id, userId: uid, roleId: 角色, inviteStatus: 发邀请 ? "INVITED" : "JOINED", invitedById: me.id } });
     if (!负责人拉) 组员拉 = { 项目: p.id, 名: p.name, 负责人: p.ownerId, 谁: uid };
@@ -2016,7 +2023,9 @@ export async function 回邀请(me: 谁, memberId: string, 同意: boolean): Pro
     const m = await 看全部(() => tx.projectMember.findUnique({ where: { id: String(memberId ?? "") }, select: { id: true, userId: true, projectId: true, inviteStatus: true } }));
     if (!m || m.userId !== me.id) return { ok: false as const, error: "这个邀请已经不在了，刷新看看" };
     if (m.inviteStatus !== "INVITED") return { ok: false as const, error: m.inviteStatus === "JOINED" ? "你已经在项目组里了" : "你已经拒绝过这个邀请了" };
-    await 看全部(() => tx.projectMember.update({ where: { id: m.id }, data: { inviteStatus: 同意 ? "JOINED" : "DECLINED" } }));
+    // 回邀请的是本人（上面认过 userId），纯教练是只读角色：这一行是他自己的进组回复，不是改项目数据
+    if (await 正在切换视图()) return { ok: false as const, error: 视图只读话 }; // 切换视图只读：系统写绕过只读拦，这里先问
+    await 系统写(() => 看全部(() => tx.projectMember.update({ where: { id: m.id }, data: { inviteStatus: 同意 ? "JOINED" : "DECLINED" } })));
     return { ok: true as const, projectId: m.projectId };
   }).then((r) => { if (r.ok) 忘掉企业版范围(); return r; }); // 同意了马上看得到客户
 }
@@ -2038,6 +2047,124 @@ export async function 待我回的邀请(me: 谁): Promise<待回邀请[]> {
     // invitedById 空 = 系统发的（同号再次录入，lib/enterprise/same-number-collab.ts）
     邀请人: r.invitedById ? 名.get(r.invitedById) ?? "—" : "系统（同号再次录入）", 角色: r.role?.name ?? null, createdAt: r.createdAt,
   }));
+}
+
+/* ───────────── 教练申请入组（12-03，客户原话：教练可被邀请入组，也可申请入组） ─────────────
+ * 不另建表：申请 = ProjectMember 一行，inviteStatus = "APPLYING"（userId = 申请人，invitedById 空）。
+ * 其余代码都只认 JOINED（权限项目选、列表、提成），APPLYING 在批准前不算组员、不影响任何看的 / 写的范围。
+ * 7 天没批自动作废：读的时候按 createdAt 判（过期的当没有），再申请时原行重置；同一人同一项目只有一行 = 同一时间只留一条待批。
+ */
+export const 入组申请状态 = "APPLYING";
+export const 入组申请有效天 = 7;
+const 申请有效毫秒 = 入组申请有效天 * 24 * 3600 * 1000;
+export const 申请已过期 = (createdAt: Date, 现在 = Date.now()) => 现在 - createdAt.getTime() > 申请有效毫秒;
+
+/** 能不能点「申请入组」：有销售教练角色（含叠在别的角色上的）、不是负责人、还没进组、项目不在公海。能不能看到这个项目由调用方（页面）先判 */
+export function 能申请入组(me: 谁, p: { ownerId: string; pooledAt: Date | null }, org: 组织 | null, 已加入: boolean): boolean {
+  return 能力(能力表.项目) && !!org && (是教练(me, org) || 是兼教练(me, org)) && !已加入 && !p.pooledAt && p.ownerId !== me.id;
+}
+
+/** 教练申请入组：写一行 APPLYING 给项目负责人批。回负责人、项目名给调用方发通知 */
+export async function 申请入组(me: 谁, projectId: string): Promise<(结果 & { 负责人?: string; 项目名?: string })> {
+  if (!能力(能力表.项目)) return { ok: false, error: "入组申请是企业版的功能" };
+  const org = await 权限组织();
+  if (!org || !(是教练(me, org) || 是兼教练(me, org))) return { ok: false, error: "只有销售教练能申请入组；别的角色请让项目负责人邀请你" };
+  const r = await 查完再写(async (tx) => {
+    const p = await tx.project.findUnique({ where: { id: String(projectId ?? "") }, select: { id: true, name: true, ownerId: true, pooledAt: true } });
+    if (!p) return { ok: false as const, error: "这个项目已经不在了，刷新看看" };
+    if (p.pooledAt) return { ok: false as const, error: "这个项目在公海里，没有负责人，领走以后才能申请入组" };
+    if (p.ownerId === me.id) return { ok: false as const, error: "你就是这个项目的负责人" };
+    const 有 = await 看全部(() => tx.projectMember.findUnique({ where: { projectId_userId: { projectId: p.id, userId: me.id } } }));
+    if (有?.inviteStatus === "JOINED") return { ok: false as const, error: "你已经在项目组里了" };
+    if (有?.inviteStatus === "INVITED") return { ok: false as const, error: "负责人已经邀请你了，在项目列表顶上或通知里点「同意」就进组" };
+    if (有?.inviteStatus === 入组申请状态 && !申请已过期(有.createdAt)) return { ok: false as const, error: "已经申请过了，等项目负责人处理（7 天没处理会自动作废，到时可以再申请）" };
+    // 身份上面已判过（有教练）；纯教练是只读角色，这一行是他自己的申请，不是改项目数据
+    if (await 正在切换视图()) return { ok: false as const, error: 视图只读话 };
+    await 系统写(() => 有
+      ? tx.projectMember.update({ where: { id: 有.id }, data: { inviteStatus: 入组申请状态, invitedById: null, roleId: null, createdAt: new Date() } })
+      : tx.projectMember.create({ data: { projectId: p.id, userId: me.id, inviteStatus: 入组申请状态, invitedById: null } }));
+    return { ok: true as const, 负责人: p.ownerId, 项目名: p.name };
+  });
+  return r;
+}
+
+export type 待批申请 = { id: string; projectId: string; 项目: string; 申请人: string; userId: string; createdAt: Date };
+
+/** 项目负责人（能改组员的人）这个项目上等批的申请（没过期的） */
+export async function 项目待批申请(projectId: string): Promise<{ id: string; userId: string; createdAt: Date }[]> {
+  if (!能力(能力表.项目)) return [];
+  const rows = await 看全部(() => prisma.projectMember.findMany({ where: { projectId, inviteStatus: 入组申请状态 }, select: { id: true, userId: true, createdAt: true }, orderBy: { createdAt: "asc" } }));
+  return rows.filter((r) => !申请已过期(r.createdAt));
+}
+
+/** 等我批的入组申请（我是负责人的项目，不在公海；没过期的）：项目列表顶上、通知点进来都用这一份 */
+export async function 待我批的申请(me: 谁): Promise<待批申请[]> {
+  if (!能力(能力表.项目)) return [];
+  const rows = await 看全部(() => prisma.projectMember.findMany({
+    where: { inviteStatus: 入组申请状态, project: { ownerId: me.id, pooledAt: null, deletedAt: null } },
+    select: { id: true, userId: true, projectId: true, createdAt: true, project: { select: { name: true } } },
+    orderBy: { createdAt: "desc" },
+  }));
+  const 活的 = rows.filter((r) => !申请已过期(r.createdAt));
+  if (!活的.length) return [];
+  const 名 = new Map((await 看全部(() => 分段查([...new Set(活的.map((r) => r.userId))], (段) => prisma.user.findMany({ where: { id: { in: 段 } }, select: { id: true, name: true, email: true } })))).map((u) => [u.id, u.name || u.email]));
+  return 活的.map((r) => ({ id: r.id, projectId: r.projectId, 项目: r.project.name, 申请人: 名.get(r.userId) ?? "—", userId: r.userId, createdAt: r.createdAt }));
+}
+
+/**
+ * 项目列表顶上要的两样（等我回的邀请 + 等我批的申请）合成一句取（项目页首屏查询数钉住，申请那一句不另加；口径同上面两个函数，
+ * 各自仍给别处单用）。申请只在有项目能力时取，邀请只在企业版取（同原来各自的闸）
+ */
+export async function 待我回的邀请与待我批的申请(me: 谁, 企: boolean): Promise<{ 邀请: 待回邀请[]; 申请: 待批申请[] }> {
+  const 要邀请 = 企; // 调用方已判过是不是企业版，传进来用，不在这里再判一遍（调用数守卫）
+  const 要申请 = 能力(能力表.项目);
+  if (!要邀请 && !要申请) return { 邀请: [], 申请: [] };
+  const 或 = [
+    ...(要邀请 ? [{ userId: me.id, inviteStatus: "INVITED" }] : []),
+    ...(要申请 ? [{ inviteStatus: 入组申请状态, project: { ownerId: me.id, pooledAt: null, deletedAt: null } }] : []),
+  ];
+  const rows = await 看全部(() => prisma.projectMember.findMany({
+    where: { OR: 或 },
+    select: { id: true, userId: true, projectId: true, invitedById: true, inviteStatus: true, createdAt: true, role: { select: { name: true } }, project: { select: { name: true, ownerId: true } } },
+    orderBy: { createdAt: "desc" },
+  }));
+  const 邀请行 = rows.filter((r) => 要邀请 && r.inviteStatus === "INVITED" && r.userId === me.id);
+  const 申请行 = rows.filter((r) => 要申请 && r.inviteStatus === 入组申请状态 && r.project.ownerId === me.id && !申请已过期(r.createdAt));
+  const ids = [...new Set([...邀请行.flatMap((r) => [r.project.ownerId, r.invitedById]), ...申请行.map((r) => r.userId)].filter((x): x is string => !!x))];
+  const 名 = new Map((ids.length ? await 看全部(() => 分段查(ids, (段) => prisma.user.findMany({ where: { id: { in: 段 } }, select: { id: true, name: true, email: true } }))) : []).map((u) => [u.id, u.name || u.email]));
+  return {
+    邀请: 邀请行.map((r) => ({
+      id: r.id, projectId: r.projectId, 项目: r.project.name, 负责人: 名.get(r.project.ownerId) ?? "—",
+      邀请人: r.invitedById ? 名.get(r.invitedById) ?? "—" : "系统（同号再次录入）", 角色: r.role?.name ?? null, createdAt: r.createdAt,
+    })),
+    申请: 申请行.map((r) => ({ id: r.id, projectId: r.projectId, 项目: r.project.name, 申请人: 名.get(r.userId) ?? "—", userId: r.userId, createdAt: r.createdAt })),
+  };
+}
+
+/** 批准 / 拒绝入组申请：能改组员的人（负责人、系统管理员）。批准 = 进组（JOINED，同被邀请同意）；拒绝 = 删这行（可再申请）；过期的一律「已作废」 */
+export async function 批入组申请(me: 谁, memberId: string, 同意: boolean): Promise<(结果 & { projectId?: string; 申请人?: string; 项目名?: string })> {
+  if (!能力(能力表.项目)) return { ok: false, error: "入组申请是企业版的功能" };
+  const org = await 权限组织();
+  const r = await 查完再写(async (tx) => {
+    const m = await 看全部(() => tx.projectMember.findUnique({ where: { id: String(memberId ?? "") }, include: { project: { select: { name: true, ownerId: true, pooledAt: true } } } }));
+    if (!m || m.inviteStatus !== 入组申请状态) return { ok: false as const, error: "这条申请已经处理过或已经不在了，刷新看看" };
+    if (申请已过期(m.createdAt)) return { ok: false as const, error: `这条申请超过 ${入组申请有效天} 天没处理，已经作废了；需要的话请对方重新申请，或直接邀请他` };
+    if (!能改组员(me, m.project, org)) return { ok: false as const, error: "只有项目负责人能批入组申请" };
+    if (m.project.pooledAt) return { ok: false as const, error: "项目在公海里，先领取再处理申请" };
+    // P-教练-28：申请人批的时候还得是教练（申请后被改成别的角色，这条申请作废）。拒绝照常删，不走这一判
+    // 申请人的身份与申请入组判身份同一入参写法：{ id, role: 账号角色 }
+    const 申请人账号 = 同意 ? await 看全部(() => tx.user.findUnique({ where: { id: m.userId }, select: { role: true } })) : null;
+    const 申请人: 谁 = { id: m.userId, role: 申请人账号?.role ?? "" };
+    if (同意 && !(是教练(申请人, org) || 是兼教练(申请人, org))) {
+      await 看全部(() => tx.projectMember.delete({ where: { id: m.id } }));
+      return { ok: false as const, error: "对方已经不是销售教练，这条申请作废了；需要的话请直接邀请他" };
+    }
+    if (同意) await 看全部(() => tx.projectMember.update({ where: { id: m.id }, data: { inviteStatus: "JOINED", invitedById: me.id } }));
+    else await 看全部(() => tx.projectMember.delete({ where: { id: m.id } }));
+    return { ok: true as const, projectId: m.projectId, 申请人: m.userId, 项目名: m.project.name };
+  });
+  if (r.ok) 忘掉企业版范围(); // 批准了他马上进组
+  return r;
 }
 
 /** 角色 id → 能用的角色 id（null = 不选）；停用的、不在的给一句话 */

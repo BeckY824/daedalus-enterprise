@@ -36,6 +36,8 @@ import { 本线放开看得到 } from "./await-assign-open";
 import { 按线的线, 按线范围of, 条线范围of, 本线的项目 } from "./line-viewer";
 import { 实线下属, 虚线下属, 是系统管理员of, type 组织 } from "./org-core";
 import { 企业版 } from "./switch";
+import { 新功能开着 } from "@/lib/new-feature-gate";
+import { 查动作放行, 策略表开关, type 动作能力名 } from "./policy-table";
 import { 找条线总管理 } from "./tri-state-people";
 
 export type 谁 = { id: string; role?: string | null };
@@ -61,7 +63,8 @@ export const 带已加入 = <T extends { members: readonly { userId: string }[] 
 /** 负责人规则能编辑的角色：销售、销管、渠运，项目组员被指定为负责人时也能（V3.5.1） */
 const 可编辑角色: readonly 业务角色[] = ["sales", "sales_mgr", "channel_ops", "project_ops"];
 /** 能转出、软删自己名下的：销售、销管、渠运（项目组员不能） */
-const 负责人角色: readonly 业务角色[] = ["sales", "sales_mgr", "channel_ops"];
+// 只供 permissions-delete.ts 用，别处别引
+export const 负责人角色: readonly 业务角色[] = ["sales", "sales_mgr", "channel_ops"];
 /** 「市场」：自己创建的项目只能看 */
 const 市场角色: readonly 业务角色[] = ["marketing_mgr", "channel_ops"];
 /** 能分配线索（A7） */
@@ -70,8 +73,8 @@ const 分线索角色: readonly 业务角色[] = ["director", "sales_mgr", "mark
 const 领公海角色: readonly 业务角色[] = ["sales", "sales_mgr", "director"];
 
 const 角色们 = (org: 组织, id: string): readonly 业务角色[] => org.成员.get(id)?.角色们 ?? [];
-const 有 = (org: 组织, id: string, 们: readonly 业务角色[]) => 角色们(org, id).some((r) => 们.includes(r));
-
+// 只供 permissions-delete.ts 用，别处别引
+export const 有 = (org: 组织, id: string, 们: readonly 业务角色[]) => 角色们(org, id).some((r) => 们.includes(r));
 /** 销售：销售、销售管理（市场分给销售算转客户时认这两个，只看业务角色） */
 const 销售角色: readonly 业务角色[] = ["sales", "sales_mgr"];
 export const 是市场角色 = (org: 组织, id: string): boolean => 有(org, id, 市场角色);
@@ -88,9 +91,13 @@ export const 只看某人话 = "你设了「只看某人」，只能看，不能
  * 不是企业版时的老规矩（团队版 / 老测试）：账号 ADMIN / MANAGER 放行，org 传不传都不看。
  * 企业版里不走这里：org 一定要传，传了 null 就拒。这是整个仓库里判权限唯一还看账号角色的地方
  */
-const 老 = () => !企业版();
+// 只供 permissions-delete.ts 用，别处别引
+export const 老 = () => !企业版();
+/** 公海类、删除类判定查 policy-table.ts（公海类开关 策略表开关 开着才走，3.2）。只供 permissions-delete.ts 用，别处别引 */
+export const 查表 = (动作: 动作能力名, me: 谁, org: 组织): boolean => 查动作放行(动作, 角色们(org, me.id), { 只读: 只读角色(me, org), 只看: !!只看的人(org, me.id), 系统管理员: 是系统管理员(me, org) });
 const 老管 = (me: 谁) => me.role === "ADMIN" || me.role === "MANAGER";
-const 老板 = (me: 谁) => me.role === "ADMIN";
+// 只供 permissions-delete.ts 用，别处别引
+export const 老板 = (me: 谁) => me.role === "ADMIN";
 
 /** 没设业务角色（不在职、没有 EntMember 行、角色串空） */
 export function 没设业务角色(org: 组织 | null, userId: string): boolean {
@@ -397,6 +404,7 @@ export function 能放回公海(me: 谁, p: 权限项目, org: 组织 | null): b
 /** 分配线索（A7）：市场管理、销售管理、总管理；设了「只看某人」的不行（11-03） */
 export function 能分配线索(me: 谁, org: 组织 | null): boolean {
   if (老()) return 老管(me);
+  if (org && 新功能开着(策略表开关)) return 查表("分配", me, org);
   return !!org && !只读角色(me, org) && !只看的人(org, me.id) && 有(org, me.id, 分线索角色);
 }
 
@@ -405,6 +413,7 @@ export function 能分配线索(me: 谁, org: 组织 | null): boolean {
  * 「禁止」仍只给系统管理员，那一道在 lead-assign 参与改动挡；只读管理员、设了「只看某人」的不行。只认业务角色，别的后台设置不跟着放开
  */
 export function 能拨参与暂停(me: 谁, org: 组织 | null): boolean {
+  if (org && !老() && 新功能开着(策略表开关)) return 查表("拨参与暂停", me, org);
   if (是系统管理员(me, org)) return true;
   return !老() && !!org && !只读角色(me, org) && !只看的人(org, me.id) && 有(org, me.id, ["marketing_mgr"]);
 }
@@ -416,6 +425,7 @@ export function 能拨参与暂停(me: 谁, org: 组织 | null): boolean {
 export function 能看公海小标(me: 谁, org: 组织 | null): boolean {
   if (老()) return false;
   if (!org || 只读角色(me, org)) return false;
+  if (新功能开着(策略表开关)) return 查表("看公海小标", me, org);
   return 是系统管理员(me, org) || 有(org, me.id, ["director", "sales_mgr"]);
 }
 
@@ -426,39 +436,8 @@ export function 能看公海小标(me: 谁, org: 组织 | null): boolean {
 export function 能管公海(me: 谁, org: 组织 | null): boolean {
   if (老()) return 老管(me);
   // 设了「只看某人」的什么都不能改（P-看-09），兼销管也不管公海（审核 11-18 权限 P2-2）
+  if (org && 新功能开着(策略表开关)) return 查表("管公海", me, org);
   return !!org && !只读角色(me, org) && !只看的人(org, me.id) && 有(org, me.id, ["director", "sales_mgr"]);
-}
-
-/**
- * 软删（客户、联系人、项目、线索、沟通记录进回收站）：系统管理员；销售、销管、渠运删自己负责的（V3.5.1）。
- * 条线总管理、市管、项目组员、管理员只读、只看某人的不能删。负责人 = 这一行的负责人（客户 salesOwnerId、项目 ownerId）；
- * 跟进、附件这类挂在项目 / 客户下的，传它所属那一行的负责人。
- * 一人多个角色按任一角色放行（P-判定-01，客户 11-18 第 11 题选 A）：条线总管理兼销管 / 销售 / 渠运的，自己负责的能删，
- * 别人负责的照旧不能删；条线身份不再一票否决
- */
-export function 能删除(me: 谁, org: 组织 | null, 负责人: string | null | undefined): boolean {
-  if (老()) return 老板(me);
-  if (!org || 只读角色(me, org) || 只看的人(org, me.id)) return false;
-  if (是系统管理员(me, org)) return true;
-  return !!负责人 && 负责人 === me.id && 有(org, me.id, 负责人角色);
-}
-
-/** 列表上摆不摆删除按钮（批量删）：有可能删得了任何一行的人。每行删不删得了，服务端再按 能删除 逐行判 */
-export function 能删一些(me: 谁, org: 组织 | null): boolean {
-  if (老()) return 老板(me);
-  if (!org || 只读角色(me, org) || 只看的人(org, me.id)) return false;
-  return 是系统管理员(me, org) || 有(org, me.id, 负责人角色);
-}
-
-/** 真删（回收站里彻底删除、清空回收站）：只有系统管理员 */
-export function 能真删(me: 谁, org: 组织 | null): boolean {
-  return 是系统管理员(me, org);
-}
-
-/** 回收站：看、恢复，公海里恢复无效客户：系统管理员 + 回收站副手（V3.5.1） */
-export function 能恢复(me: 谁, org: 组织 | null): boolean {
-  if (是系统管理员(me, org)) return true;
-  return !老() && !!org?.成员.has(me.id) && !!org.回收站副手?.has(me.id);
 }
 
 /**
@@ -526,12 +505,14 @@ export function 取消已开票不给(me: 谁, org: 组织 | null, 勾的时刻:
 /** 领公海（V3.5.1）：销售、销管、条线总管理、系统管理员；管理员只读、市管、项目组员、没设角色的不能领 */
 export function 能领公海(me: 谁, org: 组织 | null): boolean {
   if (老()) return true;
+  if (org && 新功能开着(策略表开关)) return 查表("公海领取", me, org);
   return !!org && !只读角色(me, org) && !只看的人(org, me.id) && 有(org, me.id, 领公海角色);
 }
 
 /** 摆不摆「领取」「新建客户」「新线索」（11-03 D3-7 ④）：没设业务角色、只读管理员看不到；服务端各入口另拦。不是企业版一律摆 */
 export function 能新建和领取(me: 谁, org: 组织 | null): boolean {
   if (老()) return true;
+  if (org && 新功能开着(策略表开关)) return 查表("新建和领取", me, org);
   return !!org && !没设业务角色(org, me.id) && !只读角色(me, org);
 }
 
@@ -589,3 +570,5 @@ export function 是管理层(me: 谁, org: 组织 | null): boolean {
   if (!org || 只看的人(org, me.id)) return false;
   return 有(org, me.id, ["director", "admin", "coach", "sales_mgr", "marketing_mgr"]) || 实线下属(org, me.id, 1).size > 0 || 虚线下属(org, me.id, 1).size > 0;
 }
+
+export { 能删除, 能删一些, 能真删, 能恢复 } from "./permissions-delete";

@@ -29,6 +29,7 @@
  */
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 读能力开关 } from "@/lib/capability-store";
+import { 注册新功能判断 } from "@/lib/new-feature-gate";
 import { 能力表, 全部key, 恒开能力, 底线能力, 能力层级, 轻量预设, 新客户默认关, type 能力名, type 能力key, type 能力层 } from "@/lib/capability-data";
 
 export { 能力表, 恒开能力, 底线能力, 能力层级, 轻量预设, 新客户默认关 };
@@ -184,3 +185,6 @@ export function 新功能开着(key: string): boolean {
     return false;
   }
 }
+
+// 把真判断交给无依赖的 new-feature-gate（permissions.ts 经它读开关，客户端包不引本文件）；没加载本文件 = 没注册 = 一律关
+注册新功能判断(新功能开着);

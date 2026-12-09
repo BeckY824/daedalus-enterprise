@@ -296,10 +296,12 @@ describe("查询数", () => {
     // 中间几位合成的那一句带 take 兜底（= 这几位应取的条数之和），计数之后又进来的不多取
     expect(一段.句.some((q) => /`ownerId` IN \(/.test(q) && /LIMIT/.test(q) && !/GROUP BY/.test(q))).toBe(true);
     const 首屏句 = async () => (await 数句(() => 作为(管, () => 读项目列表(管, { sort: "owner-desc" }, undefined, { 每列: true, 要列表页: true })))).句.length;
+    await 首屏句(); // 暖一遍：进程里第一次开列表要多做一回「预计成交回填」的一次性查询（回填一次），不算在条数里
     const 少 = await 首屏句();
     await 加人(22, 30);
     expect((await 数句(段)).句.length).toBe(一段.句.length);
-    expect(await 首屏句()).toBe(少);
+    // 不随人数涨：多 30 位负责人，若一人一句会多出 30 句；设置缓存按库指纹失效（别的进程一写就重读一次），所以容 1 句的上下浮动，不钉死相等
+    expect(await 首屏句()).toBeLessThanOrEqual(少 + 1);
     await prisma.project.deleteMany({ where: { name: { startsWith: "负责" } } });
   });
 
