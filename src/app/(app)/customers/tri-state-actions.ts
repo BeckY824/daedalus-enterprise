@@ -98,7 +98,7 @@ async function 词表改了(me: { id: string; name: string }, 名: string, 旧: 
 }
 
 /**
- * 驻场暂缓（E-671 / E-675）：设置页「客户回收」里给一位负责人暂停回收计时。权限、只限一位、操作日志都在 lib/enterprise/tri-state-onsite.ts，
+ * 驻场暂缓（E-671 / E-675）：设置页「客户回收」里给一位负责人暂停回收计时。权限、同一人只能一条、操作日志都在 lib/enterprise/tri-state-onsite.ts，
  * 这里只套登录、刷新，和只读被拦（切换视图、团队互看）的那一句
  */
 async function 暂缓接住(做: (me: Awaited<ReturnType<typeof requireUser>>) => Promise<暂缓结果>): Promise<暂缓结果> {
@@ -118,9 +118,9 @@ async function 暂缓接住(做: (me: Awaited<ReturnType<typeof requireUser>>) =
 export async function 三态开驻场暂缓(userId: string, 起日: string): Promise<暂缓结果> {
   return 暂缓接住((me) => 开驻场暂缓(me, userId, 起日));
 }
-export async function 三态撤驻场暂缓(): Promise<暂缓结果> {
-  return 暂缓接住((me) => 撤驻场暂缓(me));
+export async function 三态撤驻场暂缓(userId: string): Promise<暂缓结果> {
+  return 暂缓接住((me) => 撤驻场暂缓(me, userId));
 }
-export async function 三态续驻场暂缓(): Promise<暂缓结果> {
-  return 暂缓接住((me) => 续驻场暂缓(me));
+export async function 三态续驻场暂缓(userId: string): Promise<暂缓结果> {
+  return 暂缓接住((me) => 续驻场暂缓(me, userId));
 }
