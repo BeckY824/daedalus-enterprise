@@ -16,7 +16,7 @@ import { 币种符号 } from "@/lib/currency";
 import { dayjs } from "@/lib/utils";
 import { 卡点类型们, 影响等级们, 原因最多, 清原因们 } from "@/lib/project/blocker-rules";
 import { 性别们 } from "@/lib/enterprise/customer-v2";
-import { 每步能判, 联系人可改, 跨阶段提醒, 并进描述, type 项目卡 } from "@/lib/agent/project-proposals";
+import { 能判, 联系人可改, 跨阶段提醒, 并进描述, type 项目卡 } from "@/lib/agent/project-proposals";
 
 /**
  * 全页面 AI 的项目类建议卡（project-proposals.ts）在卡片上的那几格。
@@ -188,7 +188,7 @@ export default function ProjectProposalFields({ draft, setDraft }: { draft: 项�
           </F>
           {draft.步 && (
             <F label="判定">
-              <Select size="small" style={{ width: 140 }} value={draft.判 || undefined} placeholder="选" options={每步能判[draft.步].map((v) => ({ value: v, label: v }))} onChange={(v) => 设({ 判: v })} />
+              <Select size="small" style={{ width: 140 }} value={draft.判 || undefined} placeholder="选" options={能判(draft.步, draft.隐藏培育).map((v) => ({ value: v, label: v }))} onChange={(v) => 设({ 判: v })} />
             </F>
           )}
           {draft.步 === "初判" && draft.判 === "无效" && (

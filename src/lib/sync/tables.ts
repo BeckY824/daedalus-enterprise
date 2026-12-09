@@ -140,6 +140,8 @@ export const 不同步表 = [
   "InboundCommunicationIngest",
   // 企业版 AI 点数计费（P2-L1，迁移 20261205150001 等）：额度账、冻结、结算、退回、充值码都在企业版这一台服务器记账，不走团队同步
   "EntCreditAccount", "EntCreditGrant", "EntCreditHold", "EntCreditSettle", "EntCreditRefund", "EntCreditCode",
+  // 二阶段 8.3 AI 落库频控放行流水（迁移 20261208100000-ent-ai-hit）：服务端本机流水，不走团队同步
+  "EntAiHit",
 ] as const;
 
 /**
