@@ -26,8 +26,8 @@ describe("客户页交接条：始终同一棵树", () => {
     expect(支).toContain("待确认的交接()");
     expect(支).toMatch(/<HandoverPending 等我确认=\{交接们\.等我确认\} 我发起的=\{交接们\.我发起的\}/);
     expect(支).toMatch(/return <>\{条\}\{看板页\}<\/>/);
-    // 不是企业版不查、不放（和列表视图那一条同一个口径）
-    expect(支).toContain("if (!企业版()) return 项目页(");
+    // 这一支的前提（市场角色 / 被挡转来）都已含企业版，不另加 企业版() 调用（capability-guard 基线）
+    expect(支).not.toContain("企业版()) return 项目页(");
   });
   it("F-078b 普通角色的看板视图走 CustomersView，交接条不受 看板体 影响", () => {
     const 前 = view.slice(0, view.indexOf("{交接条}"));
