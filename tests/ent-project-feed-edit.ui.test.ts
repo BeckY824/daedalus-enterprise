@@ -175,6 +175,8 @@ it("dt.field 失焦即存：点到别处就存、不摆「保存 / 取消」键�
     await 框.fill("失焦存的需求");
     await 盯对勾(page, "需求描述");
     await 点别处(page);
+    // 输入框里的字也会被 getByText 认到：先等输入框收起，再认值格里的字，不然慢机器上还没存完就往下数
+    await 框.waitFor({ state: "detached" });
     await 格(page, "需求描述").getByText("失焦存的需求").waitFor();
     expect(await 框.count()).toBe(0);
     expect(await 编辑记录(page)).toHaveLength(1);
