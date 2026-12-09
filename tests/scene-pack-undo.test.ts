@@ -7,6 +7,7 @@ const mocks = vi.hoisted(() => ({
   user: { id: "", name: "", email: "a@x", role: "SALES", title: "", avatar: null },
   坏键: null as string | null,
   坏记包: false,
+  写后钩: null as null | (() => Promise<void>),
 }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
 vi.mock("@/lib/auth", () => ({ requireUser: async () => mocks.user }));
