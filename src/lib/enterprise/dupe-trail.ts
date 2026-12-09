@@ -6,7 +6,6 @@
  */
 import { prisma } from "@/lib/prisma";
 import { 新功能开着 } from "@/lib/capability";
-import { 能力表 } from "@/lib/capability-data";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 是系统管理员, type 谁 } from "./permissions";
 import { 客户在市场手里 } from "./market-transfer";
@@ -17,7 +16,9 @@ import { 没人接前缀, 写进现有项目带渠道前缀 } from "./dupe-ledge
 export const 留痕卡条数 = 20;
 
 /** 新功能开着 里已含 企业版 + 授权层（能力()），不另判 企业版() */
-export const 查重留痕卡开着 = (): boolean => 新功能开着(能力表.查重留痕卡);
+/** 能力 key：与 能力表.查重留痕卡 同值；已列进 现状放行新增，现状模式下缺键 = 关、显式 true 才开 */
+export const 查重留痕卡KEY = "dedup-trace-card";
+export const 查重留痕卡开着 = (): boolean => 新功能开着(查重留痕卡KEY);
 
 /** 谁能看这位客户的留痕卡：系统管理员；客户当前负责人；负责人的直属上级。没负责人（公海占位）只有系统管理员；客户在市场手里（负责人只有市场角色，同 客户在市场手里 口径）不显示，负责人与直属上级都看不到 */
 export function 能看留痕卡(me: 谁, org: 组织 | null, 客户: { salesOwnerId: string | null }): boolean {
