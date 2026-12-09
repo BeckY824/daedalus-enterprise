@@ -6,7 +6,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { 建组织, type 组织 } from "@/lib/enterprise/org-core";
-import { 有管理范围 } from "@/lib/enterprise/permissions";
+import { 看得到下属的, 能看全部, 有管理范围 } from "@/lib/enterprise/permissions";
 import { 回显负责人 } from "@/lib/enterprise/customer-scope";
 
 type 行 = { id: string; role?: string; bizRole: string; managerId?: string | null };
@@ -22,7 +22,7 @@ const org: 组织 = 建组织(
   [],
 );
 const 当 = (id: string) => ({ id, role: 人们.find((x) => x.id === id)?.role ?? "SALES" });
-const 框 = (谁: string, raw: string | null | undefined) => 回显负责人(raw, 谁, 有管理范围(当(谁), org));
+const 框 = (谁: string, raw: string | null | undefined) => 回显负责人(raw, 谁, (id) => 能看全部(当(谁), org) || 看得到下属的(org, 谁, id));
 
 beforeEach(() => vi.stubEnv("CRM_ENTERPRISE", "1"));
 afterEach(() => vi.unstubAllEnvs());
@@ -42,11 +42,16 @@ describe("负责人筛选框回显", () => {
     expect(有管理范围(当("mgr"), org)).toBe(true);
     expect(框("mgr", "s1")).toBe("s1");
   });
+  it("销售管理带非下属的 id：不回显", () => {
+    expect(框("mgr", "s2")).toBe("");
+    expect(框("mgr", "dir")).toBe("");
+    expect(框("mgr", "mgr")).toBe("mgr");
+  });
   it("系统管理员照旧：谁都回显", () => {
     expect(框("dir", "s1")).toBe("s1");
     expect(框("dir", "s2")).toBe("s2");
   });
   it("读不到组织（团队版）传有管理范围=true：不改原行为", () => {
-    expect(回显负责人("x", "me", true)).toBe("x");
+    expect(回显负责人("x", "me", () => true)).toBe("x");
   });
 });
