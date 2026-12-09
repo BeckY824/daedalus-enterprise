@@ -1,7 +1,7 @@
 "use client";
 
-import { useState } from "react";
-import { Card, Switch } from "antd";
+import { useState, type ReactNode } from "react";
+import { Card, Switch, type SwitchProps } from "antd";
 import { 开关of, 开关后果of, 父关着打不开, type 开关键 } from "@/lib/enterprise/switch-table";
 import { 规则 } from "@/lib/enterprise/rules-table";
 import { 设扫库检测, 设重复咨询沉睡自动分配, 设待认领提醒, 设市场判定 } from "../../leads/assign-actions";
@@ -12,12 +12,12 @@ import type { OrgCtx } from "./org-shared";
  * 12-07 单 2b 删掉总览后没地方拨，12-09 补回）。文案、后果框、默认值都读开关表（switch-table.ts），不另写一份。
  * 谁能拨：同原来，只有系统管理员（界面 能改，服务端各动作再判一次）。
  */
-type 项 = { 键: 开关键; 锚: string; testid: string; 动作: (v: boolean) => Promise<{ ok: boolean; error?: string }> };
+type 项 = { 键: 开关键; testid: string; 渲: (p: SwitchProps) => ReactNode; 动作: (v: boolean) => Promise<{ ok: boolean; error?: string }> };
 const 项们: readonly 项[] = [
-  { 键: "market_judge", 锚: "org.switch.market_judge", testid: "feat-switch-market-judge", 动作: 设市场判定 },
-  { 键: "scan_detect", 锚: "org.switch.scan_detect", testid: "feat-switch-scan-detect", 动作: 设扫库检测 },
-  { 键: "repeat_sleep_assign", 锚: "org.switch.repeat_sleep", testid: "feat-switch-repeat-sleep", 动作: 设重复咨询沉睡自动分配 },
-  { 键: "pending_claim_remind", 锚: "org.switch.pending_claim", testid: "feat-switch-pending-claim", 动作: 设待认领提醒 },
+  { 键: "market_judge", 渲: (p) => <Switch data-set-id="org.switch.market_judge" {...p} />, testid: "feat-switch-market-judge", 动作: 设市场判定 },
+  { 键: "scan_detect", 渲: (p) => <Switch data-set-id="org.switch.scan_detect" {...p} />, testid: "feat-switch-scan-detect", 动作: 设扫库检测 },
+  { 键: "repeat_sleep_assign", 渲: (p) => <Switch data-set-id="org.switch.repeat_sleep" {...p} />, testid: "feat-switch-repeat-sleep", 动作: 设重复咨询沉睡自动分配 },
+  { 键: "pending_claim_remind", 渲: (p) => <Switch data-set-id="org.switch.pending_claim" {...p} />, testid: "feat-switch-pending-claim", 动作: 设待认领提醒 },
 ];
 
 export default function FeatureSwitchesCard({ ctx }: { ctx: OrgCtx }) {
@@ -63,15 +63,17 @@ export default function FeatureSwitchesCard({ ctx }: { ctx: OrgCtx }) {
         {项们.map((p) => {
           const s = 开关of[p.键];
           // 子开关：父关着只拦「打开」，开着的照样能关
-          const 打不开 = !!s.parent && s.parent === "lead_assign" && !value.规则开着.线索分配 && !开着(p.键);
+          const 父关了 = !!s.parent && s.parent === "lead_assign" && !value.规则开着.线索分配;
+          const 打不开 = 父关了 && !开着(p.键);
+          const 不起作用 = 父关了 && 开着(p.键);
           return (
             <div className="org-rule" key={p.键}>
-              <Switch data-set-id={p.锚} checked={开着(p.键)} disabled={!能改 || 忙(`功能-${p.键}`) || 打不开} aria-label={s.名} data-testid={p.testid}
-                title={打不开 ? 父关着打不开(规则.线索分配.名) : undefined}
-                onChange={(v) => void 拨(p, v)} />
+              {p.渲({ checked: 开着(p.键), disabled: !能改 || 忙(`功能-${p.键}`) || 打不开, "aria-label": s.名, title: 打不开 ? 父关着打不开(规则.线索分配.名) : undefined,
+                onChange: (v) => void 拨(p, v), ...({ "data-testid": p.testid } as object) })}
               <b className="org-rule-name">{s.名}</b>
               <p className="muted org-rule-say">{s.what}</p>
               {打不开 && <p className="org-rule-say org-rule-lock" role="note">{父关着打不开(规则.线索分配.名)}，现在打不开</p>}
+              {不起作用 && <p className="org-rule-say org-rule-lock" role="note">{父关着打不开(规则.线索分配.名)}；现在开着不起作用，可以关掉</p>}
             </div>
           );
         })}

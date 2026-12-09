@@ -9,8 +9,9 @@
 import { describe, it, expect } from "vitest";
 import fs from "node:fs";
 import path from "node:path";
-import { 开关表, 开关of, 开关后果of, 改回全部项目后果, 改的人 } from "@/lib/enterprise/switch-table";
+import { 开关表, 开关of, 开关后果of, 改回全部项目后果, 改的人, type 开关键 } from "@/lib/enterprise/switch-table";
 import { 规则名们, 规则 } from "@/lib/enterprise/rules-table";
+import { 设置项们 } from "@/lib/enterprise/settings-registry";
 
 const 读 = (p: string) => fs.readFileSync(path.resolve(__dirname, "../src", p), "utf8");
 
@@ -63,5 +64,28 @@ describe("后果文案", () => {
 
   it("改回全部项目：存量项目也按必填走", () => {
     expect(改回全部项目后果(43).后果[0].话).toContain("开启之前建的项目也按必填走");
+  });
+});
+
+/**
+ * 开关都有设置页入口（12-09）：12-07 删开关总览后四个开关丢了入口而没有用例变红。
+ * 穷举表的类型是 Record<开关键, id>：以后加新开关不填这张表，类型检查就红。
+ * 填的 id 都核过源码：该锚在设置页里是一个能拨的 Switch（push_perm 是 Radio.Group 选项）；8 条组织规则共用 org.rule.switch（循环渲染）。
+ */
+const 开关入口: Record<开关键, string> = {
+  org_scope: "org.rule.switch", field_perm: "org.rule.switch", lead_assign: "org.rule.switch", lead_giveup: "org.rule.switch",
+  market_review: "org.rule.switch", reply_overdue: "org.rule.switch", block_meaningless: "org.rule.switch", quiet_hours: "org.rule.switch",
+  no_quota: "org.rule.no_quota",
+  scan_detect: "org.switch.scan_detect", repeat_sleep_assign: "org.switch.repeat_sleep", pending_claim_remind: "org.switch.pending_claim", market_judge: "org.switch.market_judge",
+  node_advance: "project.advance.switch", first_two: "project.stage.talk", record_only: "project.stage.record_only", fill_period: "project.stage.demand",
+  push_perm: "project.stage.push", hold_cap: "project.limit.switch", node_timeout: "project.timeout.switch", record_only_recall: "project.timeout.record_only",
+  tri_state: "recycle.switch", feishu_push: "org.feishu_push", sync_feishu: "org.sync.switch", coach_rec: "asr.switch",
+};
+
+describe("开关都有设置页入口", () => {
+  it("开关表每一项都在入口表里，入口 id 都在设置注册表", () => {
+    expect(Object.keys(开关入口).sort()).toEqual(开关表.map((s) => s.k).sort());
+    const ids = new Set(设置项们.map((x) => x.id));
+    for (const [k, id] of Object.entries(开关入口)) expect(ids.has(id), `${k} → ${id}`).toBe(true);
   });
 });

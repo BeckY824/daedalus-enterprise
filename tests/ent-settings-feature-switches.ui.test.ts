@@ -80,9 +80,14 @@ it("扫库检测、待认领提醒：扫库一步完成；待认领打开先弹�
 
 it("重复咨询沉睡分配：线索分配规则关着、本开关关着时打不开；开着的能关；规则开着能打开", async () => {
   const a = await 开页(browser, 包, { 沉睡: false, 分配: false });
-  try { expect(await a.page.getByTestId("feat-switch-repeat-sleep").isDisabled()).toBe(true); } finally { await a.page.close(); }
+  try {
+    expect(await a.page.getByTestId("feat-switch-repeat-sleep").isDisabled()).toBe(true);
+    expect(await a.page.getByTestId("org-feature-switches").innerText()).not.toContain("不起作用");
+  } finally { await a.page.close(); }
   const b = await 开页(browser, 包, { 沉睡: true, 分配: false });
   try {
+    // 父关着、自己开着：说清不起作用、可以关掉（旧开关总览同款话）
+    expect(await b.page.getByTestId("org-feature-switches").innerText()).toContain("现在开着不起作用，可以关掉");
     await b.page.getByTestId("feat-switch-repeat-sleep").click();
     await expect.poll(() => 调的(b.page, "设重复咨询沉睡自动分配")).toEqual([false]);
   } finally { await b.page.close(); }

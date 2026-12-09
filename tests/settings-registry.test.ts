@@ -26,8 +26,6 @@ describe("设置项注册表 守门", () => {
     { 文件: "seg/BizOptions.tsx", 前缀: ["business."] },
     // 企业选项每一类一个锚（dict.<种类>，E-1026）：模板写法，种类由 字典种类们 生成；每类都能搜到见 tests/ent-dict-search.test.ts
     { 文件: "seg/EntDictSeg.tsx", 前缀: ["dict."] },
-    // 功能开关卡（12-09）：四个单键开关一个循环渲染，锚在 项们 表里以带引号的字面量写出
-    { 文件: "seg/FeatureSwitches.tsx", 前缀: ["org.switch."] },
   ];
 
   it("① 注册表每条的锚都能在组件源码里找到；动态锚只许白名单里的文件", () => {
@@ -145,6 +143,7 @@ describe("设置项注册表 守门", () => {
     const 只读 = (w: string, 段: ReadonlySet<string>) => 搜设置(w, 段, { 只读: true });
     expect(只读("添加成员", 系统管理员段).find((h) => h.项.id === "member.add")!.只能看).toBe(true);
     expect(只读("重置密码", 系统管理员段).find((h) => h.项.id === "member.form.password")!.只能看).toBe(true);
+    expect(只读("解绑飞书", 系统管理员段).find((h) => h.项.id === "member.unbind_feishu")!.只能看).toBe(true);
     expect(只读("本位币", 系统管理员段).find((h) => h.项.id === "business.currency")!.只能看).toBe(true);
     expect(搜设置("添加成员", 系统管理员段).find((h) => h.项.id === "member.add")!.只能看).toBe(false);
     // 只读管理员不带只能看的不会误标
