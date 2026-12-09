@@ -241,7 +241,7 @@
 .appr-opt { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; width: 200px; padding: 10px; border: 1px solid var(--line); border-radius: var(--r-card); background: var(--panel); text-align: left; cursor: pointer; color: var(--ink);
   transition: border-color var(--t-fast) var(--ease), box-shadow var(--t-fast) var(--ease); }
 .appr-opt:hover { border-color: var(--field-line); }
-.appr-opt.on { border-color: var(--brand); box-shadow: 0 0 0 1px var(--brand); }
+.appr-opt.on { border-color: var(--brand); box-shadow: 0 0 0 1px var(--brand); background: var(--brand-bg); } /* 选中项要有底色：深色下 --panel 与页面底同色，只剩描边看不出选了哪个；--brand-bg 浅深两套都有 */
 .appr-opt b { font-size: var(--fs-body); font-weight: 600; }
 .appr-opt > span:last-child { font-size: var(--fs-min); color: var(--text-muted); line-height: 1.5; }
 .appr-opt:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
