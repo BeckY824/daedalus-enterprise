@@ -605,6 +605,15 @@ describe("企业版卡点", () => {
   });
 
   describe("阻碍原因字典", () => {
+    it("T-0311 保留字：「没填」「未分类（老数据）」不能新建 / 改名 / 发布时新加", async () => {
+      const 新 = await 新增原因(总管, "场地没定");
+      for (const 名 of ["没填", "未分类（老数据）"]) {
+        expect(await 新增原因(总管, 名)).toMatchObject({ ok: false, error: expect.stringContaining("固定名字") });
+        expect(await 改原因名(总管, 新.id!, 名)).toMatchObject({ ok: false, error: expect.stringContaining("固定名字") });
+        expect(规整原因们([名])).toMatchObject({ error: expect.stringContaining("固定名字") });
+      }
+      expect(await 改原因名(总管, 新.id!, "场地还没定")).toMatchObject({ ok: true });
+    });
     it("11 个种子；只有总管理员能增删改停合并；用过的只能停用；合并把卡点挪过去", async () => {
       const 字典 = await 原因字典();
       expect(字典.map((r) => r.name)).toEqual([...原因种子们]);

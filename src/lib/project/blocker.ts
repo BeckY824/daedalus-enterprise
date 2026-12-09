@@ -33,7 +33,7 @@ import { 能编辑项目, 业务线放行, 只读按线, 是系统管理员, 只
 import { 按线范围of, 按线项目 } from "@/lib/enterprise/line-viewer";
 import {
   规整卡点默认, 合上卡点默认, 规整发布, 规整文字, 拼卡点编号, 卡点编号头, 下一个卡点流水, 写库时限天数, 会签进度,
-  规整卡点角色开关, 合上卡点角色开关, 卡点角色键, 卡点权限of, 看得到卡点, 原因种子们, 种子原因id, 规整原因名, 兜底原因,
+  规整卡点角色开关, 合上卡点角色开关, 卡点角色键, 卡点权限of, 看得到卡点, 原因种子们, 种子原因id, 规整原因名, 兜底原因, 保留原因名们, 保留原因名报错,
   卡点状态们, 卡点类型们, 影响等级们, 卡点只读, 能管卡点, 未分类原因id, 未分类原因名, 卡点显示名, 排原因行,
   type 卡点默认, type 发布输入, type 卡点角色开关, type 卡点状态, type 原因状态,
 } from "./blocker-rules";
@@ -174,6 +174,7 @@ export async function 新增原因(me: 谁, name: unknown): Promise<结果 & { i
   return 管字典(me, async (tx) => {
     const n = 规整原因名(name);
     if (!n) return { ok: false as const, error: "原因名要填，不超过 20 个字" };
+    if (保留原因名们.includes(n)) return { ok: false as const, error: 保留原因名报错 };
     if (await tx.entBlockerReason.findUnique({ where: { name: n } })) return { ok: false as const, error: `已经有「${n}」了` };
     const 末 = await tx.entBlockerReason.findFirst({ orderBy: { sort: "desc" }, select: { sort: true } });
     const r = await tx.entBlockerReason.create({ data: { name: n, sort: (末?.sort ?? 0) + 1, createdById: me.id } });
@@ -185,6 +186,7 @@ export async function 改原因名(me: 谁, id: string, name: unknown): Promise<
   return 管字典(me, async (tx) => {
     const n = 规整原因名(name);
     if (!n) return { ok: false as const, error: "原因名要填，不超过 20 个字" };
+    if (保留原因名们.includes(n)) return { ok: false as const, error: 保留原因名报错 };
     const r = await tx.entBlockerReason.findUnique({ where: { id: String(id ?? "") } });
     if (!r) return { ok: false as const, error: "这个原因不在了，刷新看看" };
     const 撞 = await tx.entBlockerReason.findUnique({ where: { name: n } });

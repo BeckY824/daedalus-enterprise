@@ -89,7 +89,11 @@ export const 未分类原因名 = "未分类（老数据）";
  * 数多的在前、一样多按名字（"zh"）；「没填」放倒数第二、「未分类（老数据）」放最后。
  * 只排不滤——调用方先去掉已解决的卡点再数（两页都只数未解决）。
  */
-const 垫底序 = (名: string) => (名 === 未分类原因名 ? 2 : 名 === "没填" ? 1 : 0);
+export const 没填原因名 = "没填";
+/** 保留字：统计里这两个名字是系统垫底的桶，原因字典（新建 / 改名 / 发布时新加）不许用，免得和统计桶混在一起 */
+export const 保留原因名们: readonly string[] = [没填原因名, 未分类原因名];
+export const 保留原因名报错 = `「${没填原因名}」「${未分类原因名}」是统计里的固定名字，换一个原因名`;
+const 垫底序 = (名: string) => (名 === 未分类原因名 ? 2 : 名 === 没填原因名 ? 1 : 0);
 export function 排原因行<T extends { 名: string; 数: number }>(行们: readonly T[]): T[] {
   return [...行们].sort((a, b) => (垫底序(a.名) || 垫底序(b.名) ? 垫底序(a.名) - 垫底序(b.名) : b.数 - a.数 || a.名.localeCompare(b.名, "zh")));
 }
@@ -123,6 +127,7 @@ export function 规整原因们(v: unknown): string[] | { error: string } {
     const s = 清原因名(x);
     if (!s) continue;
     if (s.length > 原因名上限) return { error: `阻碍原因每个不超过 ${原因名上限} 个字` };
+    if (保留原因名们.includes(s)) return { error: 保留原因名报错 };
     if (!们.includes(s)) 们.push(s);
   }
   if (们.length > 原因最多) return { error: `阻碍原因最多选 ${原因最多} 个` };
