@@ -298,18 +298,17 @@ describe("驻场暂缓 · 落库", () => {
     });
 
     it("沉睡来自真实沟通（不是起算日）：撤销 / 到期 / 补设后仍沉睡、天数接着算", async () => {
-      await setSetting("orgRules", { ...默认组织规则, 超时回收: { ...默认组织规则.超时回收, 起算日: 基日(-400) }, 三态: { ...默认三态规则, 开: true } });
-      invalidateSettingsCache();
-      await prisma.followUp.create({ data: { customerId: 客户, ownerId: 乙, type: "PHONE", title: "", content: "电话聊了预算和交付时间", occurredAt: 基时(-95) } });
-      expect(await 算基(0)).toMatchObject({ 计时: true, 第几天: 95, 状态: "沉睡" });
-      await 开驻场暂缓(管, 乙, 基日(0), 基时(0));
-      await 撤驻场暂缓(管, 乙, 基时(4));
-      expect(await 算基(4)).toMatchObject({ 第几天: 95, 状态: "沉睡" });
+      await 开三态(400);
+      await prisma.followUp.create({ data: { customerId: 客户, ownerId: 乙, type: "PHONE", title: "", content: "电话聊了预算和交付时间", occurredAt: 时(-95) } });
+      expect(await 算(0)).toMatchObject({ 计时: true, 第几天: 95, 状态: "沉睡" });
+      await 开驻场暂缓(管, 乙, 日(0), 时(0));
+      await 撤驻场暂缓(管, 乙, 时(4));
+      expect(await 算(4)).toMatchObject({ 第几天: 95, 状态: "沉睡" });
       expect(await 钟态()).toBe("沉睡");
       // 再开一段（补设，起日在过去）后到期
-      expect(await 开驻场暂缓(管, 乙, 基日(2), 基时(5))).toMatchObject({ ok: true });
-      await 三态夜扫(基时(16));
-      expect(await 算基(16)).toMatchObject({ 计时: true, 状态: "沉睡" });
+      expect(await 开驻场暂缓(管, 乙, 日(2), 时(5))).toMatchObject({ ok: true });
+      await 三态夜扫(时(16));
+      expect(await 算(16)).toMatchObject({ 计时: true, 状态: "沉睡" });
       expect(await 钟态()).toBe("沉睡");
     });
 
