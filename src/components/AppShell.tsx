@@ -41,7 +41,7 @@ import AiDock from "./AiDock";
 import AiFab from "./AiFab";
 import { 浮标显示 } from "@/lib/enterprise/ai-fab";
 import { 手机底栏格 } from "@/lib/enterprise/mobile-tabs";
-import MobileNoteSheet from "./MobileNoteSheet";
+import dynamic from "next/dynamic";
 import { usePageUnderOverlay } from "@/lib/page-under-overlay";
 import { 排预热, 常用在前, 意图间隔, 开预热器, 省流量, useHoverPrefetch } from "@/lib/prefetch-full";
 import { 按设置筛, type 预热设置 } from "@/lib/nav-prewarm";
@@ -162,6 +162,9 @@ type Props = {
  */
 /** 面板常驻要的最小窗口宽度，见 AppShell 里 窄窗 那段 */
 const 面板放不下 = "(max-width: 1599px)";
+/** 手机底栏「速记」挑客户卡：点了才出现，不进首屏 JS（客户列表首屏闸门，12-09） */
+const MobileNoteSheet = dynamic(() => import("./MobileNoteSheet"), { ssr: false });
+
 /** 手机宽度：没有图标栏和中栏，左栏也不空闲预热 */
 const 手机宽 = "(max-width: 767px)";
 
