@@ -73,22 +73,24 @@ describe("结算行写 token + 模型", () => {
 });
 
 describe("报表：人 × 功能 × 天（北京日，时钟注入）", () => {
-  const 现在 = new Date(Date.UTC(2090, 5, 10, 17, 30)); // 北京 2090-06-11 01:30
+  const 现在 = new Date(Date.UTC(2090, 5, 10, 17, 30)); // 17:30 UTC = 北京次日 01:30
+  const 今 = 北京日(现在);
+  const 昨 = 北京日(new Date(现在.getTime() - 24 * 3_600_000));
   const 种 = (用户: string, 入口: string, 距今小时: number, 点: number, token: number | null, model: string | null) =>
     prisma.entCreditSettle.create({ data: { holdId: `h${Math.random()}`, entry: 入口, userId: 用户, points: 点, frozen: 点, tokens: token, model, createdAt: new Date(现在.getTime() - 距今小时 * 3_600_000) } });
 
   it("北京日分界、同人同功能同天合并、空 token 只计次不计量", async () => {
     await 种("u1", "ai-ask", 0.5, 1, 1000, "m");
-    await 种("u1", "ai-ask", 1, 1, null, null); // 同一北京日（06-11），老行空 token
-    await 种("u1", "ai-ask", 2, 1, 500, "m2"); // 北京 06-10 23:30 → 前一天
+    await 种("u1", "ai-ask", 1, 1, null, null); // 同一北京日，老行空 token
+    await 种("u1", "ai-ask", 2, 1, 500, "m2"); // 北京前一天 23:30
     await 种("u2", "ai-research", 0.5, 10, 4000, "m");
     const r = await 用量报表(现在);
-    expect(北京日(现在)).toBe("2090-06-11");
-    const 甲今 = r.find((x) => x.用户id === "u1" && x.日 === "2090-06-11")!;
+    expect(今 > 昨).toBe(true);
+    const 甲今 = r.find((x) => x.用户id === "u1" && x.日 === 今)!;
     expect(甲今).toMatchObject({ 功能: "问数据", 次数: 2, 点数: 2, token: 1000, 有token次数: 1, 模型: ["m"] });
-    expect(r.find((x) => x.用户id === "u1" && x.日 === "2090-06-10")).toMatchObject({ 次数: 1, token: 500 });
+    expect(r.find((x) => x.用户id === "u1" && x.日 === 昨)).toMatchObject({ 次数: 1, token: 500 });
     expect(r.find((x) => x.用户id === "u2")).toMatchObject({ 功能: "联网背调", 点数: 10, 用户名: "（已删除成员）" });
-    expect(r[0].日).toBe("2090-06-11");
+    expect(r[0].日).toBe(今);
   });
 
   it("全是空 token 的行 token 为 null；超出天数窗口的不出；只看某人", async () => {

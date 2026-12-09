@@ -1,6 +1,6 @@
 "use client";
 
-import { Table, Typography } from "antd";
+import { Divider, Flex, Table, Typography } from "antd";
 import type { 用量行 } from "@/lib/enterprise/credit-usage-report";
 
 /**
@@ -8,11 +8,12 @@ import type { 用量行 } from "@/lib/enterprise/credit-usage-report";
  */
 export default function AiUsageReport({ 行 }: { 行: 用量行[] }) {
   return (
-    <div className="ai-usage-report" style={{ marginTop: 24 }}>
-      <Typography.Text strong>每人每次 AI 用量</Typography.Text>
-      <Typography.Text type="secondary" style={{ marginLeft: 8, fontSize: 13 }}>
-        最近 14 天（北京日）。token 为空的行只计次；token 数从功能上线那天起才有
-      </Typography.Text>
+    <div className="ai-usage-report">
+      <Divider />
+      <Flex vertical gap={4}>
+        <Typography.Text strong>每人每次 AI 用量</Typography.Text>
+        <Typography.Text type="secondary">最近 14 天（北京日）。token 为空的行只计次；token 数从功能上线那天起才有</Typography.Text>
+      </Flex>
       <Table<用量行>
         rowKey={(r) => `${r.日}|${r.用户id}|${r.入口}`}
         size="small"
@@ -20,7 +21,6 @@ export default function AiUsageReport({ 行 }: { 行: 用量行[] }) {
         scroll={{ x: 560 }}
         pagination={{ pageSize: 20, showSizeChanger: false, hideOnSinglePage: true }}
         locale={{ emptyText: "最近 14 天还没有记账的 AI 调用" }}
-        style={{ marginTop: 8 }}
         columns={[
           { title: "日期", dataIndex: "日", width: 104 },
           { title: "成员", dataIndex: "用户名", width: 96, ellipsis: true },

@@ -5,6 +5,7 @@
  * 报表从这些列上线那天起才有 token 数。
  */
 import { prisma } from "@/lib/prisma";
+import { 分段查 } from "@/lib/sql-chunk";
 
 const 日毫秒 = 86_400_000;
 const 八时 = 8 * 3_600_000;
@@ -55,7 +56,7 @@ export async function 用量报表(现在: Date, 天数 = 14, 只看用户?: str
     orderBy: { createdAt: "desc" },
   });
   const ids = [...new Set(rows.map((r) => r.userId))];
-  const 人 = ids.length ? await prisma.user.findMany({ where: { id: { in: ids } }, select: { id: true, name: true } }) : [];
+  const 人 = await 分段查(ids, (段) => prisma.user.findMany({ where: { id: { in: 段 } }, select: { id: true, name: true } }));
   const 名 = new Map(人.map((u) => [u.id, u.name]));
   const 汇 = new Map<string, 用量行>();
   for (const r of rows) {
