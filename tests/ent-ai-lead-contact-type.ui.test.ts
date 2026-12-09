@@ -124,14 +124,14 @@ it("老卡：电话、微信、WhatsApp 并成几行（电话、WhatsApp 都当�
   const { page } = await open(1024, { id: "card-x", phone: "13800000101", wechat: "wx_test02", whatsapp: "+44 7700 900101", 待确认: ["phone", "wechat"] });
   try {
     expect(await 行(page).count()).toBe(3);
-    expect(await 行(page).locator(".ant-select-content").allInnerTexts()).toEqual(["手机", "手机", "微信"]);
+    expect(await 行(page).locator(".ant-select-content").allInnerTexts()).toEqual(["手机", "微信", "手机"]);
     expect(await page.locator(".prop-f-l:text-is('微信')").count()).toBe(0);
     expect(await page.locator(".prop-f-wait").count()).toBe(1);
     await page.locator(".prop-f-wait").click();
     await page.locator(".prop-ok").click();
     await page.waitForFunction(() => !!(window as unknown as { __交?: unknown }).__交);
     const 交 = await 交上去的(page);
-    expect(交.联系方式).toEqual([{ kind: "phone", value: "13800000101" }, { kind: "phone", value: "+44 7700 900101" }, { kind: "wechat", value: "wx_test02" }]);
+    expect(交.联系方式).toEqual([{ kind: "phone", value: "13800000101" }, { kind: "wechat", value: "wx_test02" }, { kind: "phone", value: "+44 7700 900101" }]);
     expect([交.phone, 交.wechat, 交.whatsapp]).toEqual(["", undefined, undefined]);
   } finally { await page.close(); }
 });
