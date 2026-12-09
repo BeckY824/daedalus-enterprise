@@ -6,7 +6,7 @@ import { prisma } from "@/lib/prisma";
 import { 授权允许, 能力有效 } from "@/lib/capability";
 import type { 能力key } from "@/lib/capability-data";
 import { 读库能力开关 } from "@/lib/capability-store";
-import { getSetting, setSetting } from "@/lib/settings";
+import { getSetting, setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 包名们, 包能力值, type 包名, type 现状值 } from "@/lib/scene-packs";
 import { 开关现状 } from "./switch-actions";
 
@@ -59,4 +59,30 @@ export async function 记当前包(包: 包名): Promise<void> {
   const { 当前 } = await 读当前包();
   if (当前 && 当前 !== 包) await setSetting(上一档key, 当前);
   if (当前 !== 包) await setSetting(当前包key, 包);
+}
+
+/** 一次应用的撤回快照（一层：只留最近一次；应用前先写，撤回成功后删） */
+export const 撤回快照key = "enterprise.scenePack.undo";
+export type 撤回项 = { 键: string; 名: string; 从: boolean | string; 到: boolean | string };
+export type 撤回快照 = { 包: 包名; 时间: string; 项: 撤回项[]; 前当前包: 包名 | null; 前上一档: 包名 | null };
+
+export async function 读撤回快照(): Promise<撤回快照 | null> {
+  const v = await getSetting<Partial<撤回快照>>(撤回快照key);
+  if (!v || !认包(v.包) || !Array.isArray(v.项) || v.项.length === 0) return null;
+  return { 包: v.包 as 包名, 时间: String(v.时间 ?? ""), 项: v.项 as 撤回项[], 前当前包: 认包(v.前当前包), 前上一档: 认包(v.前上一档) };
+}
+export async function 写撤回快照(v: 撤回快照): Promise<void> {
+  await setSetting(撤回快照key, v);
+}
+export async function 清撤回快照(): Promise<void> {
+  await prisma.setting.deleteMany({ where: { key: 撤回快照key } });
+  invalidateSettingsCache();
+}
+/** 撤回后把「当前包 / 上一档」放回应用前的样子（应用前没有 = 删掉） */
+export async function 还原当前包(前当前包: 包名 | null, 前上一档: 包名 | null): Promise<void> {
+  for (const [key, v] of [[当前包key, 前当前包], [上一档key, 前上一档]] as const) {
+    if (v) await setSetting(key, v);
+    else await prisma.setting.deleteMany({ where: { key } });
+  }
+  invalidateSettingsCache();
 }

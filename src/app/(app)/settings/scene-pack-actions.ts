@@ -21,14 +21,16 @@ import { requireUser } from "@/lib/auth";
 import { recordAudit } from "@/lib/audit";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 能进设置 } from "@/lib/enterprise/permissions";
-import { 新功能开着 } from "@/lib/capability";
-import { 能力表, type 能力key } from "@/lib/capability-data";
+import { 新功能开着, 授权允许 } from "@/lib/capability";
+import { 能力表, 能力层级, type 能力key } from "@/lib/capability-data";
 import { 写能力开关 } from "@/lib/capability-store";
-import { 包名们, 预览, type 包名, type 场景包预览, type 预览条 } from "@/lib/scene-packs";
-import type { 开关键 } from "@/lib/enterprise/switch-table";
+import { 包名们, 预览, 高危等级, 指纹of, type 包名, type 场景包预览, type 预览条 } from "@/lib/scene-packs";
+import { 开关of, type 开关键 } from "@/lib/enterprise/switch-table";
 import type { 规则名 } from "@/lib/enterprise/rules-table";
 import type { 规则改动 } from "@/lib/project/org-rules";
-import { 读现状值, 记当前包, 轻量不可用原因 } from "./scene-pack-state";
+import {
+  读现状值, 记当前包, 轻量不可用原因, 读当前包, 读撤回快照, 写撤回快照, 清撤回快照, 还原当前包, type 撤回项, type 撤回快照,
+} from "./scene-pack-state";
 import { 设规则 } from "./org-actions";
 import { 改组织规则 } from "../projects/actions";
 import { 设不设配额, 设扫库检测, 设重复咨询沉睡自动分配 } from "../leads/assign-actions";
@@ -87,6 +89,26 @@ const 现状 = 读现状值;
 
 const 能力名of = (k: string): string => (Object.entries(能力表).find(([, v]) => v === k)?.[0] ?? k);
 
+
+/** 一条（开关或功能模块）照 到 写一次，单项留痕照旧；出错收成失败，不抛 */
+async function 写一条(条: { 键: string; 从: boolean | string; 到: boolean | string }, me: Awaited<ReturnType<typeof requireUser>>, 缘由: string): Promise<单项结果> {
+  try {
+    if (条.键.startsWith("cap:")) {
+      const key = 条.键.slice(4) as 能力key;
+      await 写能力开关(key, 条.到 === true);
+      await recordAudit({
+        user: me, action: "update", entity: "Setting", entityId: `enterprise.cap.${key}`,
+        summary: `${条.到 === true ? "打开" : "关掉"}功能模块「${能力名of(key)}」（${缘由}）`,
+        detail: { 从: 条.从, 到: 条.到 },
+      });
+      return { ok: true };
+    }
+    return await 写开关项(条.键 as 开关键 | "node_range", 条.到);
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : "写入出错" };
+  }
+}
+
 export async function 预览场景包(包: 包名): Promise<预览结果> {
   if (!新功能开着(能力表.场景包)) return { ok: false, error: 没开 };
   const me = await 认人();
@@ -127,27 +149,20 @@ export async function 应用场景包(包: 包名, 预览指纹: string, 确认�
   const 条们: 预览条[] = [...预.打开, ...预.关掉];
   const 成功: 成功项[] = [];
   const 失败: 失败项[] = [];
+  // 撤回快照：第一条写入之前先落库（应用前的值 + 应用前的当前包 / 上一档）；写完后只留真写成的项
+  const 旧快照 = await 读撤回快照();
+  const { 当前: 前当前包, 上一档: 前上一档 } = await 读当前包();
+  await 写撤回快照({ 包, 时间: new Date().toISOString(), 项: 条们.map((x) => ({ 键: x.键, 名: x.名, 从: x.从, 到: x.到 })), 前当前包, 前上一档 });
   for (const 条 of 条们) {
-    let 结果: 单项结果;
-    try {
-      if (条.键.startsWith("cap:")) {
-        const key = 条.键.slice(4) as 能力key;
-        await 写能力开关(key, 条.到 === true);
-        await recordAudit({
-          user: me, action: "update", entity: "Setting", entityId: `enterprise.cap.${key}`,
-          summary: `${条.到 === true ? "打开" : "关掉"}功能模块「${能力名of(key)}」（应用场景包「${包}」）`,
-          detail: { 从: 条.从, 到: 条.到 },
-        });
-        结果 = { ok: true };
-      } else {
-        结果 = await 写开关项(条.键 as 开关键 | "node_range", 条.到);
-      }
-    } catch (e) {
-      结果 = { ok: false, error: e instanceof Error ? e.message : "写入出错" };
-    }
+    const 结果 = await 写一条(条, me, `应用场景包「${包}」`);
     if (结果.ok) 成功.push({ 键: 条.键, 名: 条.名, 从: 条.从, 到: 条.到 });
     else 失败.push({ 键: 条.键, 名: 条.名, 从: 条.从, 到: 条.到, 错: 结果.error ?? "没写成" });
   }
+
+  if (成功.length > 0) {
+    await 写撤回快照({ 包, 时间: new Date().toISOString(), 项: 成功.map((x) => ({ 键: x.键, 名: x.名, 从: x.从, 到: x.到 })), 前当前包, 前上一档 });
+  } else if (旧快照) await 写撤回快照(旧快照);
+  else await 清撤回快照();
 
   // 4. 总留痕：应用前（只存会变的项的原值，不存全量快照和应用后的值）+ 这次改了哪些 + 哪些没成
   await recordAudit({
@@ -174,4 +189,102 @@ export async function 应用场景包(包: 包名, 预览指纹: string, 确认�
   }
   revalidatePath("/settings");
   return { ok: 失败.length === 0, ...(失败.length ? { error: `有 ${失败.length} 项没写成，已写成的不回滚` } : {}), 成功, 失败 };
+}
+
+/* ---------- 撤回上一次应用 / 把被关掉的功能模块开回来 ---------- */
+
+export type 撤回预览 = {
+  包: 包名;
+  时间: string;
+  /** 会还原的项（现值 = 应用时写的值） */
+  还原: { 键: string; 名: string; 现: boolean | string; 回到: boolean | string; 级: "红" | "黄" | "无" }[];
+  /** 不动的项和原因（应用之后被别人改过 / 本来就是应用前的值） */
+  不动: { 名: string; 原因: string }[];
+  指纹: string;
+  需二次确认: boolean;
+};
+export type 撤回预览结果 = { ok: true; 有: false } | { ok: true; 有: true; 预览: 撤回预览 } | { ok: false; error: string };
+
+const 现值of = (现: Extract<Awaited<ReturnType<typeof 读现状值>>, { ok: true }>["值"], 键: string): boolean | string =>
+  键.startsWith("cap:") ? (现.能力[键.slice(4) as 能力key] ?? true) : 键 === "node_range" ? (现.节点范围 ?? "全部") : (现.开关[键 as 开关键] ?? 开关of[键 as 开关键].默认);
+
+async function 算撤回(快: 撤回快照): Promise<{ ok: true; 预览: 撤回预览 } | { ok: false; error: string }> {
+  const 现 = await 读现状值();
+  if (!现.ok) return { ok: false, error: 现.error };
+  const 还原: 撤回预览["还原"] = [];
+  const 不动: 撤回预览["不动"] = [];
+  const 料: [string, boolean | string][] = [];
+  for (const x of 快.项) {
+    const 现在 = 现值of(现.值, x.键);
+    料.push([x.键, 现在]);
+    if (现在 === x.到 && 现在 !== x.从) 还原.push({ 键: x.键, 名: x.名, 现: 现在, 回到: x.从, 级: x.键 === "org_scope" ? "红" : 高危等级(x.键) });
+    else if (现在 === x.从) 不动.push({ 名: x.名, 原因: "已经是应用前的值" });
+    else 不动.push({ 名: x.名, 原因: "应用之后被改过，不动" });
+  }
+  const 指纹 = 指纹of(JSON.stringify([快.时间, ...料.sort((a, b) => (a[0] < b[0] ? -1 : 1))]));
+  return { ok: true, 预览: { 包: 快.包, 时间: 快.时间, 还原, 不动, 指纹, 需二次确认: 还原.some((x) => x.级 === "红") || 还原.length >= 3 } };
+}
+
+export async function 预览撤回场景包(): Promise<撤回预览结果> {
+  if (!新功能开着(能力表.场景包)) return { ok: false, error: 没开 };
+  if (!(await 认人())) return { ok: false, error: 只总管 };
+  const 快 = await 读撤回快照();
+  if (!快) return { ok: true, 有: false };
+  const r = await 算撤回(快);
+  return r.ok ? { ok: true, 有: true, 预览: r.预览 } : r;
+}
+
+export async function 撤回场景包(预览指纹: string, 确认?: string): Promise<应用结果> {
+  const 拒 = (error: string): 应用结果 => ({ ok: false, error, 成功: [], 失败: [] });
+  if (!新功能开着(能力表.场景包)) return 拒(没开);
+  const me = await 认人();
+  if (!me) return 拒(只总管);
+  const 快 = await 读撤回快照();
+  if (!快) return 拒("没有可以撤回的场景包应用");
+  const 算 = await 算撤回(快);
+  if (!算.ok) return 拒(算.error);
+  const 预 = 算.预览;
+  if (typeof 预览指纹 !== "string" || 预.指纹 !== 预览指纹) return 拒(改过了);
+  if (预.需二次确认 && 确认 !== "撤回") return 拒("这次撤回会改动影响较大的项，请输入「撤回」再确认一次");
+
+  const 成功: 成功项[] = [];
+  const 失败: 失败项[] = [];
+  // 反着写回：应用时先开后关，撤回先把关掉的开回、最后才动节点范围 / 父开关
+  for (const 条 of [...预.还原].reverse()) {
+    const r = await 写一条({ 键: 条.键, 从: 条.现, 到: 条.回到 }, me, `撤回场景包「${快.包}」`);
+    if (r.ok) 成功.push({ 键: 条.键, 名: 条.名, 从: 条.现, 到: 条.回到 });
+    else 失败.push({ 键: 条.键, 名: 条.名, 从: 条.现, 到: 条.回到, 错: r.error ?? "没写成" });
+  }
+  await recordAudit({
+    user: me, action: "scene-pack-undo", entity: "Setting", entityId: "scenePack",
+    summary: `撤回场景包「${快.包}」：还原了 ${成功.length} 项${失败.length ? `，${失败.length} 项没成功` : ""}`,
+    detail: { 包: 快.包, 应用于: 快.时间, 已打确认: 确认 === "撤回", 还原了: 成功, ...(失败.length ? { 没成功: 失败 } : {}), 不动: 预.不动 },
+  });
+  if (失败.length === 0) {
+    await 还原当前包(快.前当前包, 快.前上一档);
+    await 清撤回快照();
+  } else {
+    // 只留没还原成的项，管理员可再撤一次
+    const 没成 = new Set(失败.map((x) => x.键));
+    await 写撤回快照({ ...快, 项: 快.项.filter((x) => 没成.has(x.键)) });
+  }
+  revalidatePath("/settings");
+  return { ok: 失败.length === 0, ...(失败.length ? { error: `有 ${失败.length} 项没写成，已写成的不回滚` } : {}), 成功, 失败 };
+}
+
+/** 把一个被关掉的功能模块开回来（场景包页「已关掉的功能模块」逐个开；只许开，不在这里关） */
+export async function 开回功能模块(key: string): Promise<单项结果> {
+  if (!新功能开着(能力表.场景包)) return { ok: false, error: 没开 };
+  const me = await 认人();
+  if (!me) return { ok: false, error: 只总管 };
+  const k = (Object.values(能力表) as string[]).includes(key) ? (key as 能力key) : null;
+  if (!k || k === "scene-pack" || 能力层级(k) !== "增强") return { ok: false, error: "这个功能模块不能在这里开" };
+  if (!授权允许(k)) return { ok: false, error: "授权文件没包含这个功能模块，开不了" };
+  const 现 = await 读现状值();
+  if (!现.ok) return { ok: false, error: 现.error };
+  if (现.值.能力[k] === undefined) return { ok: false, error: "这个功能模块不归场景包管，请到它自己的地方开" };
+  if (现.值.能力[k] !== false) return { ok: true }; // 已经开着
+  const r = await 写一条({ 键: `cap:${k}`, 从: false, 到: true }, me, "手动开回");
+  revalidatePath("/settings");
+  return r;
 }

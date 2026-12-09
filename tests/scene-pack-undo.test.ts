@@ -1,0 +1,159 @@
+/**
+ * T-0309：场景包可撤回 / 可开回。应用前预览列出开关项、确认才写；撤回还原到应用前并留日志；被关掉的功能模块有开回入口。
+ */
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
+
+const mocks = vi.hoisted(() => ({
+  user: { id: "", name: "", email: "a@x", role: "SALES", title: "", avatar: null },
+  坏键: null as string | null,
+  坏记包: false,
+}));
+vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
+vi.mock("@/lib/auth", () => ({ requireUser: async () => mocks.user }));
+vi.mock("@/lib/settings", async (orig) => {
+  const m = await orig<typeof import("@/lib/settings")>();
+  return { ...m, setSetting: async (k: string, v: string) => { if (mocks.坏记包 && k === "enterprise.scenePack.current") throw new Error("模拟记包失败"); return m.setSetting(k, v); } };
+});
+vi.mock("@/lib/capability-store", async (orig) => {
+  const m = await orig<typeof import("@/lib/capability-store")>();
+  return { ...m, 写能力开关: async (k: string, v: boolean | undefined) => { if (mocks.坏键 === k) throw new Error("模拟写失败"); return m.写能力开关(k, v); } };
+});
+
+import { prisma } from "@/lib/prisma";
+import { resetDb } from "./reset";
+import { invalidateSettingsCache } from "@/lib/settings";
+import { 注入授权读取, 注入能力来源, 新功能开着, 能力, 能力来源, 能力表 } from "@/lib/capability";
+import { 载入能力开关, 能力键前缀, 清能力缓存, 读能力开关 } from "@/lib/capability-store";
+import { 包开关值, 包能力值 } from "@/lib/scene-packs";
+import { 应用场景包, 预览场景包, 预览撤回场景包, 撤回场景包, 开回功能模块 } from "@/app/(app)/settings/scene-pack-actions";
+import { 开关现状 } from "@/app/(app)/settings/switch-actions";
+import { 规则 } from "@/lib/enterprise/rules-table";
+import { 当前包key, 读当前包, 读现状值, 拼现状值, 读撤回快照 } from "@/app/(app)/settings/scene-pack-state";
+import { 读库能力开关 } from "@/lib/capability-store";
+import { readFileSync } from "node:fs";
+
+let 系统: string, 销售: string;
+const 还原: (() => void)[] = [];
+const 当 = (id: string, role = "SALES") => { mocks.user = { ...mocks.user, id, role, name: id === 系统 ? "系统管理员甲" : "别人" }; };
+const 授权 = (试验田: boolean, 启用功能: string[] = []) => 注入授权读取(() => ({
+  状态: "有效",
+  授权: { 版本: 1, 客户: "测试", 席位: null, 到期: null, 点数月额: null, 点数只记账: true, 启用功能, 试验田, 签发时间: new Date().toISOString() },
+}));
+
+beforeEach(async () => {
+  vi.stubEnv("CRM_ENTERPRISE", "1");
+  await resetDb();
+  // scene-pack 是新增 key：现状 / 授权下都要显式 true 才开（用例要「关着」时自己删掉这行）
+  await prisma.setting.upsert({ where: { key: 能力键前缀 + "scene-pack" }, update: { value: "true" }, create: { key: 能力键前缀 + "scene-pack", value: "true" } });
+  invalidateSettingsCache();
+  清能力缓存();
+  await 载入能力开关(); // 能力() 读的是进程缓存，要先载入
+  mocks.坏键 = null;
+  mocks.坏记包 = false;
+  const 建人 = async (email: string, bizRole: string, role: string) => {
+    const id = (await prisma.user.create({ data: { email, name: email, title: "", role, password: "x" } })).id;
+    await prisma.entMember.create({ data: { userId: id, bizRole } });
+    return id;
+  };
+  系统 = await 建人("sys", "director", "ADMIN");
+  销售 = await 建人("s", "sales", "SALES");
+  当(系统, "ADMIN");
+});
+afterEach(async () => {
+  while (还原.length) 还原.pop()!();
+  vi.unstubAllEnvs();
+  await prisma.setting.deleteMany({ where: { key: { startsWith: 能力键前缀 } } });
+  清能力缓存();
+});
+
+
+const 预 = async (包: "轻量" | "协同" | "强管控") => {
+  const r = await 预览场景包(包);
+  if (!r.ok) throw new Error(r.error);
+  return r.预览;
+};
+const 开着 = async (k: string) => (await 读库能力开关()).get(k);
+const 应用轻量 = async () => {
+  const p = await 预("轻量");
+  return { p, r: await 应用场景包("轻量", p.指纹, p.需二次确认 ? "轻量" : undefined) };
+};
+
+describe("应用前预览、确认才写", () => {
+  it("预览列出会关掉的功能模块，且不写库；没确认包名（需二次确认时）不写", async () => {
+    还原.push(授权(true));
+    const p = await 预("轻量");
+    const 名们 = p.关掉.map((x) => x.键);
+    expect(名们).toEqual(expect.arrayContaining(["cap:ai-research", "cap:coach-recording", "cap:coach-topic"]));
+    expect(await prisma.setting.count({ where: { key: { startsWith: 能力键前缀 }, NOT: { key: 能力键前缀 + "scene-pack" } } })).toBe(0);
+    expect(await 读撤回快照()).toBeNull();
+    if (p.需二次确认) expect(await 应用场景包("轻量", p.指纹)).toMatchObject({ ok: false });
+    expect(await 读撤回快照()).toBeNull();
+  });
+});
+
+describe("撤回", () => {
+  it("应用后有撤回快照；撤回还原到应用前（含当前包），并留撤回日志", async () => {
+    还原.push(授权(true));
+    const 前 = (await 读库能力开关()).get("ai-research");
+    const { r } = await 应用轻量();
+    expect(r.ok).toBe(true);
+    expect(await 开着("ai-research")).toBe(false);
+    expect((await 读当前包()).当前).toBe("轻量");
+    const u = await 预览撤回场景包();
+    expect(u).toMatchObject({ ok: true, 有: true });
+    if (!u.ok || !u.有) throw new Error("应有撤回");
+    expect(u.预览.还原.map((x) => x.键)).toContain("cap:ai-research");
+    // 指纹不对 / 需二次确认没打：拒绝
+    expect(await 撤回场景包("bad", "撤回")).toMatchObject({ ok: false });
+    if (u.预览.需二次确认) expect(await 撤回场景包(u.预览.指纹)).toMatchObject({ ok: false });
+    expect(await 开着("ai-research")).toBe(false);
+    const 结果 = await 撤回场景包(u.预览.指纹, "撤回");
+    expect(结果).toMatchObject({ ok: true });
+    expect(await 开着("ai-research")).toBe(前 === undefined ? true : 前);
+    expect((await 读当前包()).当前).toBeNull();
+    expect(await 读撤回快照()).toBeNull();
+    expect(await 预览撤回场景包()).toEqual({ ok: true, 有: false });
+    expect(await prisma.auditLog.count({ where: { entityId: "scenePack", action: "scene-pack-undo" } })).toBe(1);
+  });
+
+  it("应用后被别人又改过的项，撤回不动它", async () => {
+    还原.push(授权(true));
+    await 应用轻量();
+    await 开回功能模块("coach-topic");
+    const u = await 预览撤回场景包();
+    if (!u.ok || !u.有) throw new Error("应有撤回");
+    expect(u.预览.还原.map((x) => x.键)).not.toContain("cap:coach-topic");
+    expect(u.预览.不动.some((x) => x.名.includes("教练话题"))).toBe(true);
+  });
+
+  it("销售不能预览 / 撤回", async () => {
+    还原.push(授权(true));
+    await 应用轻量();
+    当(销售);
+    expect(await 预览撤回场景包()).toMatchObject({ ok: false });
+    expect(await 撤回场景包("x", "撤回")).toMatchObject({ ok: false, error: "只有系统管理员能用场景包" });
+  });
+});
+
+describe("开回被关掉的功能模块", () => {
+  it("系统管理员逐个开回，留日志；销售不行；不归场景包管的 / 底线模块不行", async () => {
+    还原.push(授权(true));
+    await 应用轻量();
+    expect(await 开着("coach-recording")).toBe(false);
+    当(销售);
+    expect(await 开回功能模块("coach-recording")).toMatchObject({ ok: false });
+    当(系统);
+    expect(await 开回功能模块("coach-recording")).toEqual({ ok: true });
+    expect(await 开着("coach-recording")).toBe(true);
+    expect(await prisma.auditLog.count({ where: { entityId: "enterprise.cap.coach-recording", summary: { contains: "手动开回" } } })).toBe(1);
+    expect(await 开回功能模块("soft-delete")).toMatchObject({ ok: false });
+    expect(await 开回功能模块("不存在")).toMatchObject({ ok: false });
+  });
+
+  it("设置页场景包组件有「已关掉的功能模块」和「撤回上次应用」入口", () => {
+    const t = readFileSync("src/app/(app)/settings/ScenePackTab.tsx", "utf8");
+    expect(t).toContain("已关掉的功能模块");
+    expect(t).toContain("撤回上次应用");
+    expect(t).toContain("开回功能模块");
+  });
+});
