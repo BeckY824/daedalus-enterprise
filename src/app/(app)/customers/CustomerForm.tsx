@@ -78,6 +78,8 @@ export type CustomerRow = {
   touchpoint?: string | null;
   expectedSignAt: string | null;
   lastFollowAt: string | null;
+  /** 转入时间（企业版客户列表「转入时间」列）：负责人最近一次变成现在这位的时间；公海里的客户 null */
+  转入时间?: string | null;
   remark: string | null;
   /** 直接推荐人 */
   referrerCustomerId: string | null;

@@ -30,8 +30,6 @@ import {
   MoreOutlined,
   InboxOutlined,
   UserAddOutlined,
-  SwapOutlined,
-  CheckOutlined,
 } from "@ant-design/icons";
 import { FOLLOW_STATUSES, DECISION_STATUSES } from "@/lib/constants";
 import { 合计文字 } from "@/lib/currency";
@@ -148,6 +146,8 @@ type Props = {
   创建排序?: string;
   /** 按最近跟进排（员工反馈 1I，11-16，企业版）：follow-asc = 最久没跟进的在前（从没跟进过的最前）/ follow-desc */
   跟进排序?: string;
+  /** 按转入时间排（负责人最近一次变成当前负责人的时间，企业版）：in-asc / in-desc */
+  转入排序?: string;
   /** 摆不摆「手机号」筛选：电话藏着的人（字段权限 Y27）不摆，服务端也不认。不给 = 摆 */
   能按号码筛?: boolean;
   排序币种?: string;
@@ -369,7 +369,7 @@ type Props = {
 const 无订阅 = () => () => {};
 
 export default function CustomersView({
-  rows, total, page, requestedPage, pageSize, users, 能分配公海 = false, 能转出自己的 = false, 能导入导出 = true, 能删 = true, 负责人只能自己 = false, 能新建和领取 = true, 公海分给, channels, 渠道筛选项 = [], filters, 直接新建, 直接粘贴, 本月新增, 直接推荐 = null, 本批, 公海数 = null, 客户数 = null, 客户页签 = "我的", 公海里匹配 = 0, 公海里隐藏 = 0, aiEnabled, 旧职位 = [], 国家们 = [], 部门选项 = [], 只读ids = [], 删不了ids = [], 放不了ids = [], 转让待分配ids = [], 转让待分配话 = "", 公海别线ids = [], 原负责人领不回ids = [], 转让原因, 自动分配预看, 批量自动分配客户, 金额排序 = "", 等级排序 = "", 创建排序 = "", 跟进排序 = "", 能按号码筛 = true, 排序币种, 企业版: 企业 = false, 客户状态选项 = [], 客户状态色, 客户状态自动 = false, 分配方式选项 = [], 客户类型选项 = [], 客户属性选项 = [], 客户属性字典 = [], 字典释义, 建档 = null, 建档要取 = false, 待交接 = null, 重复待处理 = null, 项目概况, 最近一句, 抬头节点, 仅项目行 = [], 仅项目超了 = false, 待复核, 交接条, 三态标, 出口叫法, 项目看板 = false, 看板体, 市场视图 = false, 阶段太多 = false, 客户范围,
+  rows, total, page, requestedPage, pageSize, users, 能分配公海 = false, 能转出自己的 = false, 能导入导出 = true, 能删 = true, 负责人只能自己 = false, 能新建和领取 = true, 公海分给, channels, 渠道筛选项 = [], filters, 直接新建, 直接粘贴, 本月新增, 直接推荐 = null, 本批, 公海数 = null, 客户数 = null, 客户页签 = "我的", 公海里匹配 = 0, 公海里隐藏 = 0, aiEnabled, 旧职位 = [], 国家们 = [], 部门选项 = [], 只读ids = [], 删不了ids = [], 放不了ids = [], 转让待分配ids = [], 转让待分配话 = "", 公海别线ids = [], 原负责人领不回ids = [], 转让原因, 自动分配预看, 批量自动分配客户, 金额排序 = "", 等级排序 = "", 创建排序 = "", 跟进排序 = "", 转入排序 = "", 能按号码筛 = true, 排序币种, 企业版: 企业 = false, 客户状态选项 = [], 客户状态色, 客户状态自动 = false, 分配方式选项 = [], 客户类型选项 = [], 客户属性选项 = [], 客户属性字典 = [], 字典释义, 建档 = null, 建档要取 = false, 待交接 = null, 重复待处理 = null, 项目概况, 最近一句, 抬头节点, 仅项目行 = [], 仅项目超了 = false, 待复核, 交接条, 三态标, 出口叫法, 项目看板 = false, 看板体, 市场视图 = false, 阶段太多 = false, 客户范围,
 }: Props) {
   const router = useRouter();
   const 要跟 = useContext(要跟Context);
@@ -577,7 +577,7 @@ export default function CustomersView({
     });
   };
 
-  const { f, setF, apply, 翻页, reset, pending } = useUrlFilters("/customers", { ...filters, sort: 金额排序 || 等级排序 || 创建排序 || 跟进排序, sortCurrency: 排序币种 ?? b.currency }, pageSize);
+  const { f, setF, apply, 翻页, reset, pending } = useUrlFilters("/customers", { ...filters, sort: 金额排序 || 等级排序 || 创建排序 || 跟进排序 || 转入排序, sortCurrency: 排序币种 ?? b.currency }, pageSize);
   /**
    * 「空库」是「一条都没有 **且** 没在筛」。筛出 0 条不算——
    * 那时筛选栏必须留着，否则人看不见自己筛了什么，也点不到重置。
@@ -730,30 +730,6 @@ export default function CustomersView({
     ],
   });
   const 进程选项: SelectProps["options"] = f.phase && (阶段们 as readonly string[]).includes(f.phase) ? 进程组(f.phase as 阶段).options : 阶段们.map(进程组);
-  /**
-   * 排序按钮（E-332）：和表头点排序用同一个地址栏参数 sort（amount / level / created / follow × asc / desc），
-   * 选了 = apply({ sort })，表头的箭头、刷新后保持都跟着地址栏走；金额排序多带 sortCurrency，同表头
-   */
-  const [排序单开着, set排序单开着] = useState(false);
-  const 排序字段们 = [
-    { 键: "amount", 名: `${签约叫(b)}金额` },
-    { 键: "level", 名: "客户等级" },
-    { 键: "created", 名: "创建时间" },
-    { 键: "follow", 名: "最近跟进" },
-  ];
-  const 当前排序 = f.sort || "";
-  const 当前排序字段 = 排序字段们.find((x) => 当前排序.startsWith(`${x.键}-`));
-  const 当前排序方向: "asc" | "desc" | null = 当前排序.endsWith("-asc") ? "asc" : 当前排序.endsWith("-desc") ? "desc" : null;
-  const 选排序 = (键: string, 方向: "asc" | "desc") =>
-    apply({ sort: 键 ? `${键}-${方向}` : "", ...(键 === "amount" ? { sortCurrency: f.sortCurrency || b.currency } : {}) });
-  const 排序菜单项: MenuProps["items"] = [
-    ...排序字段们.map((x) => ({ key: x.键, label: x.名, icon: 当前排序字段?.键 === x.键 ? <CheckOutlined /> : <span className="cust-sort-gap" /> })),
-    { type: "divider" as const },
-    { key: "dir-asc", label: "升序", disabled: !当前排序字段, icon: 当前排序方向 === "asc" ? <CheckOutlined /> : <span className="cust-sort-gap" /> },
-    { key: "dir-desc", label: "降序", disabled: !当前排序字段, icon: 当前排序方向 === "desc" ? <CheckOutlined /> : <span className="cust-sort-gap" /> },
-    { type: "divider" as const },
-    { key: "default", label: "默认排序", disabled: !当前排序字段 },
-  ];
   /** 筛选项（11-06 可自定义）：默认外露 = 系统原来摆在外面的；顺序也是原来的顺序 */
   const { 外露: 筛选外露, 更多按钮: 更多筛选按钮 } = useCustomFilters("customers", [
     ...(企业
@@ -1224,10 +1200,20 @@ export default function CustomersView({
     // 创建（入库）时间（11-11）：默认收在「列」里；点表头在全部筛选结果里排（服务端 sort=created-asc / created-desc），不点就是默认的新的在前
     {
       title: "创建时间", key: "createdAt", dataIndex: "createdAt", width: 104, 默认: false,
+      // 没点过别的排序时默认就是创建时间新的在前：箭头直接亮在降序上（一眼看得出当前序）；点一下 = 升序，再点回默认
       sorter: true,
-      sortOrder: 创建排序 === "created-asc" ? "ascend" : 创建排序 === "created-desc" ? "descend" : null,
+      sortDirections: ["descend", "ascend"] as ("descend" | "ascend")[],
+      sortOrder: 创建排序 === "created-asc" ? "ascend" : 创建排序 === "created-desc" || !(f.sort || "") ? "descend" : null,
       render: (v: string) => <span className="muted nowrap">{fmtDate(v)}</span>,
     },
+    // 转入时间（12-09）：负责人最近一次变成现在这位的时间（转让 / 移交确认、分配、公海领取都算；没换过 = 建档时间）；公海里的客户没有负责人 = 「—」
+    // 点表头在全部筛选结果里排（sort=in-asc / in-desc），新转入的在最上
+    ...(企业 ? [{
+      title: "转入时间", key: "transferInAt", dataIndex: "转入时间", width: 104, 默认: false,
+      sorter: true,
+      sortOrder: 转入排序 === "in-asc" ? "ascend" as const : 转入排序 === "in-desc" ? "descend" as const : null,
+      render: (v: string | null) => (v ? <span className="muted nowrap">{fmtDate(v)}</span> : <span className="muted">—</span>),
+    } satisfies 列<CustomerRow>] : []),
     { title: b.fields.grade, key: "grade", dataIndex: "grade", width: 90, 默认: false, render: (v) => v ?? <span className="muted">—</span> },
     // 企业版不摆决策状态、签约金额（10-28 去遗留 A1 / A4）
     ...(企业 ? [] : [{ title: "决策状态", key: "decisionStatus", dataIndex: "decisionStatus", width: 128, 默认: false, render: (v: string) => <DecisionStatusTag status={v} /> },
@@ -1613,22 +1599,6 @@ export default function CustomersView({
           {看板体 !== undefined && <div className="list-bar-end" ref={set工具位} />}
           </>
         }
-        排序钮={看板体 === undefined ? (
-              <Dropdown trigger={["click"]} open={排序单开着}
-                onOpenChange={(开, info) => { if (!开 && info.source === "menu") return; set排序单开着(开); }}
-                menu={{
-                  className: "cust-sort-menu",
-                  items: 排序菜单项,
-                  onClick: ({ key }) => {
-                    const k = String(key);
-                    if (k === "dir-asc" || k === "dir-desc") { if (当前排序字段) 选排序(当前排序字段.键, k === "dir-asc" ? "asc" : "desc"); return; }
-                    if (k === "default") { 选排序("", "desc"); set排序单开着(false); return; }
-                    选排序(k, 当前排序方向 ?? "desc");
-                  },
-                }}>
-                <Button icon={<SwapOutlined rotate={90} />} aria-label="排序" title="排序" className="cust-sort-btn"><span className="cust-sort-txt">排序</span></Button>
-              </Dropdown>
-            ) : undefined}
         // 跨页全选只客户页开（公海页签、看板不开）；筛键 = 服务端这次查询用的条件（不含页码），一变就清空勾选
         跨页选={!公海页 && 看板体 === undefined && 看法 !== "看板" ? { 总数: total, 筛键: JSON.stringify(filters), 取全部: () => 取全部客户ids(filters) } : undefined}
         批量={(selected, 清空, 选中行) => {
@@ -1744,6 +1714,7 @@ export default function CustomersView({
           if (key === "signedAmount") apply({ sort: order === "ascend" ? "amount-asc" : order === "descend" ? "amount-desc" : "", sortCurrency: f.sortCurrency || b.currency });
           if (key === "level") apply({ sort: order === "ascend" ? "level-asc" : order === "descend" ? "level-desc" : "" });
           if (key === "createdAt") apply({ sort: order === "ascend" ? "created-asc" : order === "descend" ? "created-desc" : "" });
+          if (key === "transferInAt") apply({ sort: order === "ascend" ? "in-asc" : order === "descend" ? "in-desc" : "" });
           if (key === "lastFollowAt") apply({ sort: order === "ascend" ? "follow-asc" : order === "descend" ? "follow-desc" : "" });
         }}
         替表格={看板体 !== undefined ? 看板体 : 看法 === "看板" ? <CustomerBoard 行们={rows} 字典={客户属性字典} 加载中={pending} 页={page} 每页={pageSize} 总数={total} 翻页={翻页} 去={(id) => { set去的卡(id); 去页.push(`/customers/${id}`); }} 去的={去页.pending ? 去的卡 : null} 抬头节点={抬头节点} /> : undefined}

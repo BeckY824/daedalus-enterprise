@@ -17,7 +17,7 @@ import { 号码脱敏器 } from "@/lib/enterprise/phone-mask";
 import { 离职交接入口 } from "@/lib/enterprise/offboard-handover";
 import { 重复客户处理待办数 } from "@/lib/enterprise/repeat-inquiry-v1-board";
 import { llmEnabled } from "@/lib/llm";
-import { 客户筛选条件, 客户行字段, 成列表行, 客户金额分页, 在看子集, 只按页签, 关键词分页, 按序取客户行, 客户排序 } from "./query";
+import { 客户筛选条件, 客户行字段, 成列表行, 客户金额分页, 在看子集, 只按页签, 关键词分页, 按序取客户行, 客户排序, 客户转入分页, 取转入时间 } from "./query";
 import type { Prisma } from "@/generated/prisma";
 import { 规整币种 } from "@/lib/currency";
 import { 号码藏着 } from "@/lib/search-keyword";
@@ -179,6 +179,8 @@ export default async function CustomersPage({ searchParams }: { searchParams: SP
    * 只在点了这个排序时整段排一次，默认的按建档时间翻页不受影响
    */
   const 跟进排序 = sp.sort === "follow-asc" || sp.sort === "follow-desc" ? sp.sort : "";
+  /** 按转入时间排（12-09，企业版）：in-asc / in-desc，负责人最近一次变成现在这位的时间；新转入的在最前 */
+  const 转入排序 = 企业版() && (sp.sort === "in-asc" || sp.sort === "in-desc") ? sp.sort : "";
   const sortCurrency = 规整币种(sp.sortCurrency, b.currency);
   /*
     市场成员、市场管理（X-107，用户 11-12「按第 1 种做」）：左栏只有「客户」，客户页给他们的就是原来项目页给他们的那套只读视图
@@ -245,7 +247,7 @@ export default async function CustomersPage({ searchParams }: { searchParams: SP
   号码藏着P.catch(() => {});
   const 删权限orgP = 企 ? 权限组织() : Promise.resolve(null);
   删权限orgP.catch(() => {});
-  const 慢路 = !!(sort || 等级排序 || 创建排序 || 跟进排序);
+  const 慢路 = !!(sort || 等级排序 || 创建排序 || 跟进排序 || 转入排序);
   /*
     「客户」页签搜不到、公海里却有对得上的：数出来给一条去公海页签的路（领导点「搜一下」找不到人，多半是掉进公海了）。
     负责人条件不带：换到公海页签时它会清掉（公海里的负责人是「原负责人」），数要和点过去看到的对得上。
@@ -304,7 +306,7 @@ export default async function CustomersPage({ searchParams }: { searchParams: SP
   // 这一页的行和页面上别的几样互不依赖，一次并起来取（10-29 提速：原来行取完以后再一个个 await，十来次往返串着）
   const [号藏, 删权限org] = await Promise.all([号码藏着P, 删权限orgP]);
   const 能按号码筛 = !号藏;
-  const 行P = 看板视图 ? Promise.resolve([]) : 快 ? 按序取客户行(快.ids) : sort ? 客户金额分页(where!, sort, sortCurrency, page, pageSize) : prisma.customer.findMany({
+  const 行P = 看板视图 ? Promise.resolve([]) : 快 ? 按序取客户行(快.ids) : sort ? 客户金额分页(where!, sort, sortCurrency, page, pageSize) : 转入排序 ? 客户转入分页(where!, 转入排序, page, pageSize) : prisma.customer.findMany({
       where: where!,
       // 顺序和详情页「上一条 / 下一条」同一份（query.ts 客户排序；金额的上面另走）
       orderBy: 客户排序(等级排序 || 跟进排序 || 创建排序) as Prisma.CustomerOrderByWithRelationInput[],
@@ -334,7 +336,7 @@ export default async function CustomersPage({ searchParams }: { searchParams: SP
     rows, users, channels, 用着的职位, 用着的国家,
     号, aiEnabled, 交接, 可导入导出, 只给自己, 客户状态选项, 分配方式选项, 客户类型选项, 只读ids, 转让选项, 直接推荐, 业务员,
     建档, 客户状态字典, 状态自动, 客户属性选项, 客户属性字典, 字典释义, 待交接, 重复待处理, 渠道筛选项, 项目概况, 组织规则, 三态标, 最近一句, 抬头节点,
-    公海分给, 删挡, 公海别线ids, 原负责人领不回ids, 可自动分配, 仅项目行, 阶段太多, 看板, 待复核原,
+    公海分给, 删挡, 公海别线ids, 原负责人领不回ids, 可自动分配, 仅项目行, 阶段太多, 看板, 待复核原, 转入时间们,
   ] = await Promise.all([
     行P,
     负责人候选(),
@@ -416,6 +418,8 @@ export default async function CustomersPage({ searchParams }: { searchParams: SP
     看板P ?? undefined,
     // 「待我复核」（审核 11-18 节点 P2-3）：列表视图顶上摆（看板视图里的项目列表自己带）；读不出来不挡列表
     企 && 按项目 && !看板视图 ? 待我复核的(me).catch((e) => { console.error("[待我复核] 客户页没读出来", e); return []; }) : [],
+    // 「转入时间」列（12-09）：这一页每位客户的负责人最近一次变成现在这位的时间，来源 CustomerOwnerLog（query.ts 取转入时间）；一页一句
+    企 && !看板视图 ? 行P.then((rs) => 取转入时间(rs.map((r) => ({ id: r.id, salesOwnerId: r.salesOwnerId, createdAt: r.createdAt, 在公海: !!r.pool })))) : undefined,
   ]);
   const 三态开 = !!组织规则?.三态.开;
   /*
@@ -461,7 +465,7 @@ export default async function CustomersPage({ searchParams }: { searchParams: SP
       // P-公海-07：公海里不是我这条业务线的（销管、条线总管理），不摆「分配给…」；服务端 分配公海 另拦
       公海别线ids={公海别线ids}
       负责人只能自己={只给自己}
-      rows={rows.map((r) => 成列表行(r, 号))}
+      rows={rows.map((r) => ({ ...成列表行(r, 号), 转入时间: 转入时间们?.get(r.id)?.toISOString() ?? null }))}
       total={total}
       page={page}
       // 看板视图的 page 是看板翻项目用的（项目页自己纠正），不按客户总数改地址
@@ -471,6 +475,7 @@ export default async function CustomersPage({ searchParams }: { searchParams: SP
       等级排序={等级排序}
       创建排序={创建排序}
       跟进排序={跟进排序}
+      转入排序={转入排序}
       能按号码筛={能按号码筛}
       排序币种={sortCurrency}
       users={带部门的人}

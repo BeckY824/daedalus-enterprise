@@ -19,7 +19,7 @@ import { 有管理范围 } from "@/lib/enterprise/permissions";
 import { 生效客户范围, 是客户范围 } from "@/lib/enterprise/customer-scope";
 import { 读市场身份, 是部门市场无市场角色 } from "@/lib/enterprise/market-view-db";
 import { 规整币种 } from "@/lib/currency";
-import { 客户筛选条件, 客户排序, 金额排序ids, 在看子集, 关键词分页, type 客户条件 } from "../query";
+import { 客户筛选条件, 客户排序, 金额排序ids, 转入排序ids, 在看子集, 关键词分页, type 客户条件 } from "../query";
 
 export type 相邻一位 = { id: string; page: number };
 export type 相邻 = { 上: 相邻一位 | null; 下: 相邻一位 | null };
@@ -97,6 +97,15 @@ export async function 客户列表取页(raw: Record<string, string>): Promise<(
   // 条件只在用到时拼：关键词快路接住了就不跑 客户筛选条件（它里头的 客户关键词条件 先对全表跑一遍不限范围的 GLOB，10 万客户搜一次 1.6–1.9 s）
   let whereP: ReturnType<typeof 客户筛选条件> | null = null;
   const 条件 = () => (whereP ??= 客户筛选条件(sp));
+  if ("转入" in 序) {
+    let 全部: Promise<string[]> | null = null;
+    return async (p) => {
+      全部 ??= 条件().then((where) => 转入排序ids(where, 序.转入));
+      const ids = await 全部;
+      const page = 钳(p, ids.length);
+      return { ids: ids.slice((page - 1) * pageSize, page * pageSize), 还有下页: ids.length > page * pageSize, page };
+    };
+  }
   if ("金额" in 序) {
     let 全部: Promise<string[]> | null = null;
     return async (p) => {
@@ -132,4 +141,4 @@ export async function 客户列表取页(raw: Record<string, string>): Promise<(
 }
 
 /** 列表页（page.tsx）认的几种排序：带了这些 = 慢路，不走关键词快路 */
-const 列表认的排序 = new Set(["amount-asc", "amount-desc", "level-asc", "level-desc", "created-asc", "created-desc", "follow-asc", "follow-desc"]);
+const 列表认的排序 = new Set(["amount-asc", "amount-desc", "level-asc", "level-desc", "created-asc", "created-desc", "follow-asc", "follow-desc", "in-asc", "in-desc"]);
