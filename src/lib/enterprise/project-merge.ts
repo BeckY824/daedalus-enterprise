@@ -598,6 +598,7 @@ async function 挪(tx: Tx, A: 项目行, B: 项目行, me: 合并人, 现在: Da
     projectId: B.id, 从: { phase: B.phase, node: B.node, result: null }, 到: { phase: B.phase, node: B.node, result: "线索流失" },
     操作人: me, 另写: { closedAt: 现在 },
     留痕: { userId: me.id, at: 现在, reason: `无效原因：${无效原因}；并入「${A.name}」`.slice(0, 500) },
+    不提醒点评人: true, // F-072：系统合并不是人推进
   });
 
   const 单 = await tx.entCustomerMerge.create({
