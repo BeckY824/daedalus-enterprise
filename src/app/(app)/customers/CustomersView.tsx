@@ -1046,7 +1046,7 @@ export default function CustomersView({
     },
     {
       title: "客户类型", key: "customerType", width: 96, 默认: false,
-      render: (_: unknown, r) => (有值(r.customerType) ? <span className="clamp-1" style={{ display: "block" }} title={r.customerType}>{r.customerType}</span> : 空),
+      render: (_: unknown, r) => (有值(r.customerType) ? <span className="clamp-1" style={{ display: "block" }}>{r.customerType}</span> : 空),
     },
     ...(企业 ? [{
       title: "客户属性", key: "customerAttr", width: 112, 默认: false,

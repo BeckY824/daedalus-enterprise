@@ -1981,7 +1981,7 @@ export default function ProjectDetail({
               值={备货物流.物流单号 ?? ""}
               能改={能就地改}
               回车存
-              显示={(v) => (有值(v) ? <span className="proj-one" title={v}>{v}</span> : p.必填?.还差.includes("物流单号") ? 占位确认("物流单号") : 待填("物流单号"))}
+              显示={(v) => (有值(v) ? <span className="proj-one">{v}</span> : p.必填?.还差.includes("物流单号") ? 占位确认("物流单号") : 待填("物流单号"))}
               存={async (v) => {
                 const 错 = await 存项目项({ trackingNo: 文字格改动(v), ...(待运输中 && v ? { logisticsStatus: 待运输中 } : {}) });
                 if (!错) set刚存单号({ 值: 文字格改动(v) ?? "", 页上: 备货物流 });

@@ -434,7 +434,7 @@ export default function ChannelDash({
                 const 明细 = 进公海明细(r);
                 return (
                   <li key={r.id}>
-                    <span className="chan-dash-ell" title={r.name}>{r.name}</span>
+                    <span className="chan-dash-ell">{r.name}</span>
                     <b title={`${r.name}：同期新建 ${数(r.线索)} 条线索，进公海 ${数(r.进)} 条`}>{数(r.进)}</b>
                     <span className="chan-pool-pct" title={`占同期新建线索 ${百分(r.占)}`}>{百分(r.占)}</span>
                     <span className="chan-dash-ell chan-dash-pool-d" title={明细 || undefined}>{明细 || "—"}</span>

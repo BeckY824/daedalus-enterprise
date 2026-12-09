@@ -1771,7 +1771,7 @@ export default function RecordView({
               {项目们.length === 0 && <div className="rec-empty">{全只读 ? "没有你能看的项目" : "还没有项目"}</div>}
               {项目们.map((p) => (
                 <RowLink key={p.id} href={`/projects/${encodeURIComponent(p.id)}`} className="rec-mini rec-mini-2">
-                  <span className="rec-mini-n" title={p.name}>{p.name}</span>
+                  <span className="rec-mini-n">{p.name}</span>
                   <span className="rec-mini-sub">
                     <Tag style={{ margin: 0 }}>{p.phase}</Tag>
                     <span className="rec-mini-m" title={p.result ?? p.node}>{p.result === "异常状态" ? `异常 · ${p.node}` : p.result ?? p.node}</span>
