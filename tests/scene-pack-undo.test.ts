@@ -191,8 +191,9 @@ describe("快照只许收尾方动自己那份（两个系统管理员并发）"
     const id = (await 读撤回快照())!.id;
     const u = await 预览撤回场景包();
     if (!u.ok || !u.有) throw new Error("应有撤回");
-    const 真 = prisma.$transaction.bind(prisma) as (fn: (tx: any) => Promise<unknown>) => Promise<unknown>;
-    const 事务 = vi.spyOn(prisma, "$transaction").mockImplementation(((fn: (tx: any) => Promise<unknown>) =>
+    type 事务客户端 = { setting: { deleteMany: (a: { where: { key?: string } }) => Promise<unknown> } };
+    const 真 = prisma.$transaction.bind(prisma) as unknown as (fn: (tx: 事务客户端) => Promise<unknown>) => Promise<unknown>;
+    const 事务 = vi.spyOn(prisma, "$transaction").mockImplementation(((fn: (tx: unknown) => Promise<unknown>) =>
       真(async (tx) => fn({
         setting: {
           deleteMany: (a: { where: { key?: string } }) => { if (a.where.key === 当前包key) throw new Error("模拟还原写失败"); return tx.setting.deleteMany(a); },
