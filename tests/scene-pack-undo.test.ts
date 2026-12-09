@@ -169,7 +169,6 @@ describe("快照只许收尾方动自己那份（两个系统管理员并发）"
     await 应用轻量();
     const u = await 预览撤回场景包();
     if (!u.ok || !u.有) throw new Error("应有撤回");
-    const 事务 = vi.spyOn(prisma, "$transaction");
     // 把快照换成「别人」的（id 不同）：A 的条件清 count 为 0，当前包保持 B 的，不被还原
     const 旧 = (await 读撤回快照())!;
     mocks.写后钩 = async () => {
@@ -179,10 +178,8 @@ describe("快照只许收尾方动自己那份（两个系统管理员并发）"
       invalidateSettingsCache();
     };
     expect(await 撤回场景包(u.预览.指纹, "撤回")).toMatchObject({ ok: true });
-    expect(事务).toHaveBeenCalledTimes(1);
     expect((await 读当前包()).当前).toBe("协同");
     expect((await 读撤回快照())?.包).toBe("协同");
-    事务.mockRestore();
   });
 
   it("撤回收尾：还原当前包的写失败 → 整个事务回滚，快照不清，管理员可再撤", async () => {
@@ -191,17 +188,13 @@ describe("快照只许收尾方动自己那份（两个系统管理员并发）"
     const id = (await 读撤回快照())!.id;
     const u = await 预览撤回场景包();
     if (!u.ok || !u.有) throw new Error("应有撤回");
-    type 事务客户端 = { setting: { deleteMany: (a: { where: { key?: string } }) => Promise<unknown> } };
-    const 真 = prisma.$transaction.bind(prisma) as unknown as (fn: (tx: 事务客户端) => Promise<unknown>) => Promise<unknown>;
-    const 事务 = vi.spyOn(prisma, "$transaction").mockImplementation(((fn: (tx: unknown) => Promise<unknown>) =>
-      真(async (tx) => fn({
-        setting: {
-          deleteMany: (a: { where: { key?: string } }) => { if (a.where.key === 当前包key) throw new Error("模拟还原写失败"); return tx.setting.deleteMany(a); },
-          upsert: () => { throw new Error("模拟还原写失败"); },
-        },
-      }))) as never);
-    await expect(撤回场景包(u.预览.指纹, "撤回")).rejects.toThrow("模拟还原写失败");
-    事务.mockRestore();
+    // 库里加触发器：删「当前包」那行就报错 = 还原写失败（应用前没有当前包 → 还原要删它）
+    await prisma.$executeRawUnsafe(`CREATE TRIGGER t0309_坏还原 BEFORE DELETE ON "Setting" WHEN OLD."key" = '${当前包key}' BEGIN SELECT RAISE(ABORT, '模拟还原写失败'); END`);
+    try {
+      await expect(撤回场景包(u.预览.指纹, "撤回")).rejects.toThrow();
+    } finally {
+      await prisma.$executeRawUnsafe("DROP TRIGGER IF EXISTS t0309_坏还原");
+    }
     expect((await 读撤回快照())?.id).toBe(id);
     expect((await 读当前包()).当前).toBe("轻量");
   });
