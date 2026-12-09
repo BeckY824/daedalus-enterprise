@@ -12,7 +12,8 @@ import type { OrgCtx } from "./org-shared";
  * 12-07 单 2b 删掉总览后没地方拨，12-09 补回）。文案、后果框、默认值都读开关表（switch-table.ts），不另写一份。
  * 谁能拨：同原来，只有系统管理员（界面 能改，服务端各动作再判一次）。
  */
-type 项 = { 键: 开关键; testid: string; 渲: (p: SwitchProps) => ReactNode; 动作: (v: boolean) => Promise<{ ok: boolean; error?: string }> };
+type 开关属性 = SwitchProps & { "aria-label"?: string; "data-testid"?: string };
+type 项 = { 键: 开关键; testid: string; 渲: (p: 开关属性) => ReactNode; 动作: (v: boolean) => Promise<{ ok: boolean; error?: string }> };
 const 项们: readonly 项[] = [
   { 键: "market_judge", 渲: (p) => <Switch data-set-id="org.switch.market_judge" {...p} />, testid: "feat-switch-market-judge", 动作: 设市场判定 },
   { 键: "scan_detect", 渲: (p) => <Switch data-set-id="org.switch.scan_detect" {...p} />, testid: "feat-switch-scan-detect", 动作: 设扫库检测 },
@@ -69,7 +70,7 @@ export default function FeatureSwitchesCard({ ctx }: { ctx: OrgCtx }) {
           return (
             <div className="org-rule" key={p.键}>
               {p.渲({ checked: 开着(p.键), disabled: !能改 || 忙(`功能-${p.键}`) || 打不开, "aria-label": s.名, title: 打不开 ? 父关着打不开(规则.线索分配.名) : undefined,
-                onChange: (v) => void 拨(p, v), ...({ "data-testid": p.testid } as object) })}
+                onChange: (v) => void 拨(p, v), "data-testid": p.testid })}
               <b className="org-rule-name">{s.名}</b>
               <p className="muted org-rule-say">{s.what}</p>
               {打不开 && <p className="org-rule-say org-rule-lock" role="note">{父关着打不开(规则.线索分配.名)}，现在打不开</p>}
