@@ -73,7 +73,7 @@ describe("结算行写 token + 模型", () => {
 });
 
 describe("报表：人 × 功能 × 天（北京日，时钟注入）", () => {
-  const 现在 = new Date(Date.UTC(2090, 5, 10, 17, 30)); // 17:30 UTC = 北京次日 01:30
+  const 现在 = new Date(40_000 * 86_400_000 + 17.5 * 3_600_000); // 远期、UTC 17:30 = 北京次日 01:30
   const 今 = 北京日(现在);
   const 昨 = 北京日(new Date(现在.getTime() - 24 * 3_600_000));
   const 种 = (用户: string, 入口: string, 距今小时: number, 点: number, token: number | null, model: string | null) =>
