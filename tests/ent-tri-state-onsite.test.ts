@@ -370,7 +370,7 @@ describe("驻场暂缓 · 落库", () => {
     expect(await 续驻场暂缓(管, 乙, 基时(10))).toMatchObject({ ok: true });
     const 后 = (await 读驻场暂缓()).当前们[0] as unknown as Record<string, unknown>;
     expect(后.备注X).toBeUndefined();
-    expect(后).toMatchObject({ userId: 乙, 起日: 基日(0), 预告已发: true });
+    expect(后).toMatchObject({ userId: 乙, 起日: 基日(0), 续了几次: 1 });
   });
 
   it("T-0212 ① 多人：两人同时暂缓、其中一人撤销，另一人名下的沉睡客户不变（仍冻结，到期后接着第 95 天）", async () => {
