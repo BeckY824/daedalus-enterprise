@@ -21,4 +21,18 @@ describe("客户页交接条：始终同一棵树", () => {
     const h = readFileSync("src/app/(app)/customers/HandoverPending.tsx", "utf8");
     expect(h).toMatch(/if \(!等我确认\.length && !我发起的\.length && !留着的\.length\) return null/);
   });
+  it("F-078b 看板视图：市场角色整页换成 项目页 的那一支，也在看板上面挂同一个 HandoverPending（同一份 待确认的交接 数据）", () => {
+    const 支 = page.slice(page.indexOf("if ((市场角色 || 被挡转来)"), page.indexOf("// ?ownerId= 是"));
+    expect(支).toContain("待确认的交接()");
+    expect(支).toMatch(/<HandoverPending 等我确认=\{交接们\.等我确认\} 我发起的=\{交接们\.我发起的\}/);
+    expect(支).toMatch(/return <>\{条\}\{看板页\}<\/>/);
+    // 不是企业版不查、不放（和列表视图那一条同一个口径）
+    expect(支).toContain("if (!企业版()) return 项目页(");
+  });
+  it("F-078b 普通角色的看板视图走 CustomersView，交接条不受 看板体 影响", () => {
+    const 前 = view.slice(0, view.indexOf("{交接条}"));
+    // 交接条那一行之前最近一处 看板体 判断都不包着它
+    expect(view).toMatch(/\{交接条\}\s*<PageHead/);
+    expect(前.lastIndexOf("看板体 !== undefined &&")).toBeLessThan(前.lastIndexOf("return (\n    <>"));
+  });
 });
