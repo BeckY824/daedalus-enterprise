@@ -1,16 +1,17 @@
 /**
- * 客户三态 · 驻场暂缓（E-671 / E-675）：给一位负责人暂停回收计时，同一时间系统硬限 1 位。
+ * 客户三态 · 驻场暂缓（E-671 / E-675 / E-1103）：给负责人暂停回收计时；可同时多位，同一个人同一时间仍只能一条。
  *
  * 口径：
  *   - 只有系统管理员（业务角色判，没设业务角色就没权限）能打 / 撤 / 续，不设申请入口；打、撤、续、到期都写操作日志
  *   - 暂缓中：他名下客户状态「驻场暂缓」，计时停住、不进沉睡待定 / 即将回收、不发回收提醒、夜扫不收（算三态 返回 不计时）
  *   - 撤销 / 到期后：接着原来的天数走，暂缓那整段天数不算（基准日顺延，同「推后天数」做法，见 tri-state.ts 驻场暂缓顺延天）
  *   - 暂缓期间有有效沟通：从那天起照常重新算第 0 天（不再扣暂缓天数）
- *   - 一次最多 14 天（E-680），开始日由系统管理员在设置页手填（今天或以后，不填不生效，不自动给任何人打）；到期前 2 天预告、到期自动恢复计时，
+ *   - 一次最多 14 天（E-680），开始日由系统管理员在设置页手填（不填不生效，不自动给任何人打）；开始日可以是过去的日子（补设：从那天起算暂缓，
+ *     到期 = 开始 + 14 天，到期日已过的不让设；区间内已发的提醒不撤回，补设那一刻不补发、不集中弹）；到期前 2 天预告、到期自动恢复计时，
  *     都给所有系统管理员发提醒（站内 + 飞书走现有通知通道），写清恢复后放掉多少位客户；要续必须系统管理员再点「续 14 天」，每次续最多 14 天
  *
- * 存哪：Setting 一格（驻场暂缓键）：当前 = 现在这一条（负责人、开始日、到期日、发起人、撤销日、续了几次、到期提醒发了没），
- * 历史 = 已经结束的几段（撤销、到期后又换人 / 重新打的）。日子都是北京日；一段 = 起（含）～ 止（不含）。
+ * 存哪：Setting 一格（驻场暂缓键）：当前们 = 每人一条（负责人、开始日、到期日、发起人、撤销日、续了几次、到期提醒发了没），
+ * 历史 = 已经结束的几段（撤销、到期后又换人 / 重新打的）。旧格式（单条「当前」）读时当成只有一人的当前们，写回时改成新格式。日子都是北京日；一段 = 起（含）～ 止（不含）。
  * 算三态读它（tri-state-db.ts 收三态客户）：暂缓中 → 驻场暂缓中；已结束的段 → 驻场暂缓段们
  */
 import { getSetting, invalidateSettingsCache } from "@/lib/settings";
@@ -49,23 +50,31 @@ export type 驻场暂缓当前 = {
   /** 不受影响名单已经定下（起日是今天 / 以前就是开的那刻定；起日在以后的，到起日夜扫前定）；false = 还没定，按没有人不受影响算 */
   免已定?: boolean;
 };
-export type 驻场暂缓存档 = { 当前: 驻场暂缓当前 | null; 历史: { userId: string; 起日: string; 止日: string; 不受影响ids?: string[] }[] };
+export type 驻场暂缓存档 = { 当前们: 驻场暂缓当前[]; 历史: { userId: string; 起日: string; 止日: string; 不受影响ids?: string[] }[] };
 
-const 空存档 = (): 驻场暂缓存档 => ({ 当前: null, 历史: [] });
+const 空存档 = (): 驻场暂缓存档 => ({ 当前们: [], 历史: [] });
 const 是日 = (v: unknown): v is string => typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v);
 
-/** 读 Setting，存坏了 / 没存当没有（不抛） */
+/** 一条「当前」规整：缺字段 / 存坏了 = null */
+function 规整当前(c: Partial<驻场暂缓当前> | null | undefined): 驻场暂缓当前 | null {
+  if (!c || typeof c !== "object" || typeof c.userId !== "string" || !是日(c.起日) || !是日(c.到期日) || typeof c.发起人Id !== "string") return null;
+  return { userId: c.userId, 起日: c.起日, 到期日: c.到期日, 发起人Id: c.发起人Id, 撤销日: 是日(c.撤销日) ? c.撤销日 : null, 续了几次: Number(c.续了几次) || 0, 到期已提醒: !!c.到期已提醒, 预告已发: !!c.预告已发, 免已定: c.免已定 !== false, 不受影响ids: Array.isArray(c.不受影响ids) ? c.不受影响ids.filter((x): x is string => typeof x === "string") : [] };
+}
+
+/** 读 Setting，存坏了 / 没存当没有（不抛）。新格式 当前们 = 数组；旧格式 当前 = 单条，当成只有一人。同一个人出现两条只留后一条 */
 export function 规整存档(v: unknown): 驻场暂缓存档 {
   if (!v || typeof v !== "object") return 空存档();
-  const o = v as { 当前?: Partial<驻场暂缓当前> | null; 历史?: unknown };
-  const c = o.当前;
-  const 当前 = c && typeof c.userId === "string" && 是日(c.起日) && 是日(c.到期日) && typeof c.发起人Id === "string"
-    ? { userId: c.userId, 起日: c.起日, 到期日: c.到期日, 发起人Id: c.发起人Id, 撤销日: 是日(c.撤销日) ? c.撤销日 : null, 续了几次: Number(c.续了几次) || 0, 到期已提醒: !!c.到期已提醒, 预告已发: !!c.预告已发, 免已定: c.免已定 !== false, 不受影响ids: Array.isArray(c.不受影响ids) ? c.不受影响ids.filter((x): x is string => typeof x === "string") : [] }
-    : null;
+  const o = v as { 当前们?: unknown; 当前?: Partial<驻场暂缓当前> | null; 历史?: unknown };
+  const 原: unknown[] = Array.isArray(o.当前们) ? o.当前们 : o.当前 ? [o.当前] : [];
+  const 按人 = new Map<string, 驻场暂缓当前>();
+  for (const x of 原) {
+    const c = 规整当前(x as Partial<驻场暂缓当前>);
+    if (c) 按人.set(c.userId, c);
+  }
   const 历史 = Array.isArray(o.历史)
     ? o.历史.filter((x): x is { userId: string; 起日: string; 止日: string; 不受影响ids?: string[] } => !!x && typeof x.userId === "string" && 是日(x.起日) && 是日(x.止日))
     : [];
-  return { 当前, 历史 };
+  return { 当前们: [...按人.values()], 历史 };
 }
 
 export async function 读驻场暂缓(): Promise<驻场暂缓存档> {
@@ -75,10 +84,13 @@ export async function 读驻场暂缓(): Promise<驻场暂缓存档> {
 /** 这一条实际结束的日子：撤销日和到期日取早的 */
 const 止日of = (c: 驻场暂缓当前) => (c.撤销日 && c.撤销日 < c.到期日 ? c.撤销日 : c.到期日);
 
-/** 今天还在暂缓里的那一条（没撤、起日已到、没到期）；没有 null。只限一位，所以最多一条 */
-export function 现在暂缓中(存: 驻场暂缓存档, 今天: string): 驻场暂缓当前 | null {
-  const c = 存.当前;
-  return c && 今天 >= c.起日 && 今天 < 止日of(c) ? c : null;
+/** 今天还在暂缓里的那些条（没撤、起日已到、没到期），每人最多一条 */
+export function 现在暂缓中们(存: 驻场暂缓存档, 今天: string): 驻场暂缓当前[] {
+  return 存.当前们.filter((c) => 今天 >= c.起日 && 今天 < 止日of(c));
+}
+/** 这位负责人今天在暂缓里的那一条；没有 null */
+export function 某人现在暂缓中(存: 驻场暂缓存档, 今天: string, userId: string | null | undefined): 驻场暂缓当前 | null {
+  return userId ? 现在暂缓中们(存, 今天).find((c) => c.userId === userId) ?? null : null;
 }
 
 /** 某位负责人已经结束 / 排好结束日的暂缓段们（算三态 加到基准日）；还在暂缓的那段也带上，止日是到期日，提前撤销再改短 */
@@ -86,7 +98,8 @@ export function 某人的暂缓段们(存: 驻场暂缓存档, userId: string, c
   const 受 = (免: string[] | undefined) => !customerId || !(免 ?? []).includes(customerId);
   const 段: 驻场暂缓段[] = 存.历史.filter((x) => x.userId === userId && 受(x.不受影响ids)).map((x) => ({ 起: x.起日, 止: x.止日 }));
   // 起日在以后的（排好还没开始）不算：现在还在正常计时
-  if (存.当前 && 存.当前.userId === userId && 受(存.当前.不受影响ids) && (!今天 || 存.当前.起日 <= 今天)) 段.push({ 起: 存.当前.起日, 止: 止日of(存.当前) });
+  const 当 = 存.当前们.find((c) => c.userId === userId);
+  if (当 && 受(当.不受影响ids) && (!今天 || 当.起日 <= 今天)) 段.push({ 起: 当.起日, 止: 止日of(当) });
   return 段;
 }
 
@@ -121,8 +134,8 @@ export function 客户的暂缓段们(存: 驻场暂缓存档, 现任Id: string,
 
 /** 这位客户今天算不算在暂缓里：负责人在暂缓中、且开始暂缓时它没到期（不在不受影响名单里） */
 export function 客户在暂缓(存: 驻场暂缓存档, 今天: string, ownerId: string | null | undefined, customerId: string): boolean {
-  const 在 = 现在暂缓中(存, 今天);
-  return !!在 && 在.userId === ownerId && !(在.免已定 === false ? [] : 在.不受影响ids ?? []).includes(customerId);
+  const 在 = 某人现在暂缓中(存, 今天, ownerId);
+  return !!在 && !(在.免已定 === false ? [] : 在.不受影响ids ?? []).includes(customerId);
 }
 
 export type 暂缓结果 = { ok: true; 到期日: string } | { ok: false; error: string };
@@ -146,11 +159,11 @@ async function 改存档(me: 谁, org: 组织, 改: (存: 驻场暂缓存档) =>
   }).finally(() => invalidateSettingsCache());
 }
 
-/** 把当前这一条收进历史（它已经结束：撤销了或到期了） */
-function 收进历史(存: 驻场暂缓存档): 驻场暂缓存档 {
-  const c = 存.当前;
+/** 把这位的当前那一条收进历史（它已经结束：撤销了或到期了），当前们里去掉；没有就原样 */
+function 收进历史(存: 驻场暂缓存档, userId: string): 驻场暂缓存档 {
+  const c = 存.当前们.find((x) => x.userId === userId);
   if (!c) return 存;
-  return { 当前: null, 历史: [...存.历史, { userId: c.userId, 起日: c.起日, 止日: 止日of(c), 不受影响ids: c.不受影响ids ?? [] }] };
+  return { 当前们: 存.当前们.filter((x) => x.userId !== userId), 历史: [...存.历史, { userId: c.userId, 起日: c.起日, 止日: 止日of(c), 不受影响ids: c.不受影响ids ?? [] }] };
 }
 
 type 名表 = Map<string, string>;
@@ -185,10 +198,17 @@ async function 已到期的客户(userId: string, 现在: Date): Promise<string[
   }
 }
 
-/** 排着的、在暂缓的、没结束的那一条（今天以前没撤、没到期）：同一时间只能一位，有它就不能再设别人 */
-const 占用中 = (存: 驻场暂缓存档, 今天: string): 驻场暂缓当前 | null => (存.当前 && !存.当前.撤销日 && 今天 < 存.当前.到期日 ? 存.当前 : null);
+/** 这位排着的、在暂缓的、没结束的那一条（没撤、没到期）：同一个人同一时间只能一条；别的人不受影响 */
+const 占用中 = (存: 驻场暂缓存档, 今天: string, userId: string): 驻场暂缓当前 | null => 存.当前们.find((c) => c.userId === userId && !c.撤销日 && 今天 < c.到期日) ?? null;
 
-/** 打：给 userId 排一段暂缓，起日手填（今天或以后，不许过去），共 14 天。已有一位排着 / 在暂缓中 = 拒（提示是谁） */
+/** 补设时「那一刻」：起日已过的，按起日中午算「开始那刻已经到期」的客户 */
+const 起日中午 = (起日: string) => new Date(`${起日}T12:00:00+08:00`);
+
+/**
+ * 打：给 userId 排一段暂缓，起日手填，共 14 天；可以同时给多位，同一个人已有排着 / 在暂缓中的 = 拒（后到的拒，先写的算数，不覆盖）。
+ * 起日可以是过去（补设）：从那天起算暂缓，到期 = 起日 + 14 天；到期日已过（<= 今天）的不让设。
+ * 补设不补发任何提醒：这里不发通知；到期前 2 天预告若补设时已进窗口，视为已发（不集中弹）
+ */
 export async function 开驻场暂缓(me: 谁, userId: string, 起日: string, 现在: Date = new Date()): Promise<暂缓结果> {
   const org = await 读组织();
   const 表 = await 读名表();
@@ -196,33 +216,37 @@ export async function 开驻场暂缓(me: 谁, userId: string, 起日: string, �
   if (!org.成员.has(userId)) return { ok: false, error: "这位成员不在职，不能设置驻场暂缓" };
   const 今天 = beijingDay(现在);
   if (!是日(起日)) return { ok: false, error: "请填驻场暂缓的开始日期；不填不生效" };
-  if (起日 < 今天) return { ok: false, error: `开始日期不能早于今天（${今天}）` };
   const 到期日 = 加天(起日, 驻场暂缓天数);
-  // 起日就是今天：马上把「这一刻已经到期的客户」定下来；起日在以后的，起日当晚夜扫前再定（驻场暂缓开始检查）
-  const 免 = 起日 === 今天 ? await 已到期的客户(userId, 现在) : [];
+  if (到期日 <= 今天) return { ok: false, error: `开始日期太早：${起日} 起 ${驻场暂缓天数} 天，${到期日} 就已到期（今天 ${今天}），不用补设` };
+  // 起日是今天 / 以前：马上把「开始那刻已经到期的客户」定下来（补设按起日中午算）；起日在以后的，起日当晚夜扫前再定（驻场暂缓开始检查）
+  const 免 = 起日 <= 今天 ? await 已到期的客户(userId, 起日 < 今天 ? 起日中午(起日) : 现在) : [];
+  const 补设 = 起日 < 今天;
   const r = await 改存档(me, org, (存) => {
-    const 在 = 占用中(存, 今天);
-    if (在) return `已有一位在驻场暂缓（${名字(表, 在.userId)}，${在.起日} ～ ${在.到期日}），同一时间只能一位；先撤销再设置`;
-    return { 当前: { userId, 起日, 到期日, 发起人Id: me.id, 撤销日: null, 续了几次: 0, 到期已提醒: false, 预告已发: false, 免已定: 起日 === 今天, 不受影响ids: 免 }, 历史: 收进历史(存).历史 };
+    const 在 = 占用中(存, 今天, userId);
+    if (在) return `${名字(表, userId)} 已经有一条驻场暂缓（${在.起日} ～ ${在.到期日}），同一个人同一时间只能一条；先撤销再设置`;
+    const 底 = 收进历史(存, userId);
+    return { 当前们: [...底.当前们, { userId, 起日, 到期日, 发起人Id: me.id, 撤销日: null, 续了几次: 0, 到期已提醒: false, 预告已发: 补设 && 差天(今天, 到期日) <= 预告提前天数, 免已定: 起日 <= 今天, 不受影响ids: 免 }], 历史: 底.历史 };
   });
   if (!r.ok) return r;
-  await recordAudit({ user: { id: me.id, name: me.name ?? "" }, action: "update", entity: "User", entityId: userId, summary: `驻场暂缓：给 ${名字(表, userId)} 设置，${起日} 起 ${驻场暂缓天数} 天（${到期日} 到期自动恢复计时）`, detail: { 驻场暂缓: "开启", 起日, 到期日 } });
+  await recordAudit({ user: { id: me.id, name: me.name ?? "" }, action: "update", entity: "User", entityId: userId, summary: `驻场暂缓：给 ${名字(表, userId)} ${补设 ? "补设" : "设置"}，${起日} 起 ${驻场暂缓天数} 天（${到期日} 到期自动恢复计时）`, detail: { 驻场暂缓: 补设 ? "补设" : "开启", 起日, 到期日 } });
+  // 补设：名下客户的钟按扣掉暂缓区间重算（写钟、不发提醒、不收公海）
+  if (补设) await 重算名下(userId, 现在);
   return { ok: true, 到期日 };
 }
 
-/** 撤：回岗，今天起恢复计时（接着原来的天数走）。没有在暂缓中的 = 拒 */
-export async function 撤驻场暂缓(me: 谁, 现在: Date = new Date()): Promise<暂缓结果> {
+/** 撤：回岗，今天起恢复计时（接着原来的天数走）。这位没有在暂缓中的 = 拒 */
+export async function 撤驻场暂缓(me: 谁, userId: string, 现在: Date = new Date()): Promise<暂缓结果> {
   const org = await 读组织();
   const 表 = await 读名表();
   const 今天 = beijingDay(现在);
   let 撤的: 驻场暂缓当前 | null = null;
   const r = await 改存档(me, org, (存) => {
-    const 在 = 占用中(存, 今天);
-    if (!在) return "现在没有人在驻场暂缓";
+    const 在 = 占用中(存, 今天, userId);
+    if (!在) return "这位现在没有在驻场暂缓";
     撤的 = 在;
     // 还没开始的（起日在以后）：取消，不进历史、不影响任何人
-    if (今天 < 在.起日) return { ...存, 当前: null };
-    return { ...存, 当前: { ...在, 撤销日: 今天 } };
+    if (今天 < 在.起日) return { ...存, 当前们: 存.当前们.filter((c) => c.userId !== userId) };
+    return { ...存, 当前们: 存.当前们.map((c) => (c.userId === userId ? { ...在, 撤销日: 今天 } : c)) };
   });
   if (!r.ok) return r;
   const c = 撤的 as 驻场暂缓当前 | null;
@@ -236,64 +260,64 @@ export async function 撤驻场暂缓(me: 谁, 现在: Date = new Date()): Promi
 }
 
 /**
- * 续 14 天：还在暂缓中 = 到期日往后 14 天；已经到期（自动恢复了计时）= 从今天起重新暂缓 14 天（中间恢复计时的几天照常算）。
+ * 续 14 天（按人）：还在暂缓中 = 到期日往后 14 天；已经到期（自动恢复了计时）= 从今天起重新暂缓 14 天（中间恢复计时的几天照常算）。
  * 已经撤销的不能续，要重新设置
  */
-export async function 续驻场暂缓(me: 谁, 现在: Date = new Date()): Promise<暂缓结果> {
+export async function 续驻场暂缓(me: 谁, userId: string, 现在: Date = new Date()): Promise<暂缓结果> {
   const org = await 读组织();
   const 表 = await 读名表();
   const 今天 = beijingDay(现在);
   let 新到期 = "";
-  let 对象 = "";
   // 到期后再续 = 重新停表，那一刻已经到期的客户同样不受影响；只在已经到期的分支里查（冻结期内续用不到）
-  const 旧 = (await 读驻场暂缓()).当前;
+  const 旧 = (await 读驻场暂缓()).当前们.find((c) => c.userId === userId);
   const 免2 = 旧 && 今天 >= 旧.到期日 ? await 已到期的客户(旧.userId, 现在) : [];
   const r = await 改存档(me, org, (存) => {
-    const c = 存.当前;
-    if (!c || (c.撤销日 && c.撤销日 <= 今天)) return "现在没有可续的驻场暂缓；已撤销的请重新设置";
-    对象 = c.userId;
+    const c = 存.当前们.find((x) => x.userId === userId);
+    if (!c || (c.撤销日 && c.撤销日 <= 今天)) return "这位现在没有可续的驻场暂缓；已撤销的请重新设置";
     if (今天 < c.起日) return "这一段还没开始，不用续；要改请先取消再设置";
     if (今天 < c.到期日) {
       // 封顶：冻结最多 14 天、每次续最多 14 天 → 任何时刻剩余冻结不超过 14 天（两个窗口连点也叠不过今天 + 14）
       const 顶 = 加天(今天, 驻场暂缓天数);
       新到期 = (加天(c.到期日, 驻场暂缓天数) < 顶 ? 加天(c.到期日, 驻场暂缓天数) : 顶);
       if (新到期 <= c.到期日) return `剩余暂缓已满 ${驻场暂缓天数} 天（到 ${c.到期日}），暂不用续；临近到期再续`;
-      return { ...存, 当前: { ...c, 到期日: 新到期, 续了几次: c.续了几次 + 1, 到期已提醒: false, 预告已发: false } };
+      return { ...存, 当前们: 存.当前们.map((x) => (x.userId === userId ? { ...c, 到期日: 新到期, 续了几次: c.续了几次 + 1, 到期已提醒: false, 预告已发: false } : x)) };
     }
     新到期 = 加天(今天, 驻场暂缓天数);
-    const 收 = 收进历史(存);
-    return { 当前: { userId: c.userId, 起日: 今天, 到期日: 新到期, 发起人Id: me.id, 撤销日: null, 续了几次: c.续了几次 + 1, 到期已提醒: false, 预告已发: false, 免已定: true, 不受影响ids: 免2 }, 历史: 收.历史 };
+    const 收 = 收进历史(存, userId);
+    return { 当前们: [...收.当前们, { userId, 起日: 今天, 到期日: 新到期, 发起人Id: me.id, 撤销日: null, 续了几次: c.续了几次 + 1, 到期已提醒: false, 预告已发: false, 免已定: true, 不受影响ids: 免2 }], 历史: 收.历史 };
   });
   if (!r.ok) return r;
-  await recordAudit({ user: { id: me.id, name: me.name ?? "" }, action: "update", entity: "User", entityId: 对象, summary: `驻场暂缓：续 ${驻场暂缓天数} 天（${名字(表, 对象)}），新到期日 ${新到期}`, detail: { 驻场暂缓: "续期", 到期日: 新到期 } });
+  await recordAudit({ user: { id: me.id, name: me.name ?? "" }, action: "update", entity: "User", entityId: userId, summary: `驻场暂缓：续 ${驻场暂缓天数} 天（${名字(表, userId)}），新到期日 ${新到期}`, detail: { 驻场暂缓: "续期", 到期日: 新到期 } });
   // 到期后再续 = 从今天重新停表，名下客户钟要按暂缓中重算
-  await 重算名下(对象, 现在);
+  await 重算名下(userId, 现在);
   return { ok: true, 到期日: 新到期 };
 }
 
-/** 改存档里当前这一条的某个标记（只在还是同一条时改：中间被续了 / 换了就不动） */
+/** 改存档里这位当前那一条的某个标记（只在还是同一条时改：中间被续了 / 换了就不动） */
 async function 标记当前(c: 驻场暂缓当前, 改: Partial<驻场暂缓当前>) {
   await 查完再写(async (tx) => {
     const 行 = await tx.setting.findUnique({ where: { key: 驻场暂缓键 }, select: { value: true } });
     let 旧: unknown = null;
     try { 旧 = 行 ? JSON.parse(行.value) : null; } catch { 旧 = null; }
     const 现 = 规整存档(旧);
-    if (!现.当前 || 现.当前.起日 !== c.起日 || 现.当前.到期日 !== c.到期日) return;
-    const value = JSON.stringify({ ...现, 当前: { ...现.当前, ...改 } });
+    const 在 = 现.当前们.find((x) => x.userId === c.userId);
+    if (!在 || 在.起日 !== c.起日 || 在.到期日 !== c.到期日) return;
+    const value = JSON.stringify({ ...现, 当前们: 现.当前们.map((x) => (x.userId === c.userId ? { ...x, ...改 } : x)) });
     await tx.setting.upsert({ where: { key: 驻场暂缓键 }, update: { value }, create: { key: 驻场暂缓键, value } });
   });
   invalidateSettingsCache();
 }
 
 /**
- * 夜扫里先调（按客户扫之前）：起日在以后、今天到了的那一段，把「这一刻已经该进公海的客户」定下来（不受影响名单），
- * 当晚的扫再按冻结算。起日当天开的已经在开的时候定过，不再动
+ * 夜扫里先调（按客户扫之前）：起日在以后、今天到了的那些段，把「这一刻已经该进公海的客户」定下来（不受影响名单），
+ * 当晚的扫再按冻结算。起日当天 / 补设时开的已经在开的时候定过，不再动
  */
 export async function 驻场暂缓开始检查(今天: string, 现在: Date): Promise<void> {
-  const c = (await 读驻场暂缓()).当前;
-  if (!c || c.撤销日 || c.免已定 !== false || 今天 < c.起日 || 今天 >= c.到期日) return;
-  const 免 = await 已到期的客户(c.userId, 现在);
-  await 标记当前(c, { 免已定: true, 不受影响ids: 免 });
+  for (const c of (await 读驻场暂缓()).当前们) {
+    if (c.撤销日 || c.免已定 !== false || 今天 < c.起日 || 今天 >= c.到期日) continue;
+    const 免 = await 已到期的客户(c.userId, 现在);
+    await 标记当前(c, { 免已定: true, 不受影响ids: 免 });
+  }
 }
 
 export type 恢复影响 = { 总数: number; 最早日: string | null; 最早数: number; 窗内数: number; 窗止: string };
@@ -347,8 +371,13 @@ export function 影响话(x: 恢复影响 | null): string {
  */
 export async function 驻场暂缓到期检查(org: 组织, 今天: string): Promise<string[]> {
   const 表 = await 读名表();
-  const c = (await 读驻场暂缓()).当前;
-  if (!c || c.撤销日 || 今天 < c.起日) return [];
+  const 全 = new Set<string>();
+  for (const c of (await 读驻场暂缓()).当前们) for (const id of await 单条到期检查(org, 今天, c, 表)) 全.add(id);
+  return [...全];
+}
+
+async function 单条到期检查(org: 组织, 今天: string, c: 驻场暂缓当前, 表: 名表): Promise<string[]> {
+  if (c.撤销日 || 今天 < c.起日) return [];
   const 收件 = [...new Set([c.发起人Id, ...系统管理员们(org)])].filter((id) => org.成员.has(id));
   const 名 = 名字(表, c.userId);
   if (今天 < c.到期日) {
@@ -366,16 +395,16 @@ export async function 驻场暂缓到期检查(org: 组织, 今天: string): Pro
   return 收件;
 }
 
-/** 设置页要的一眼：今天在暂缓中 / 已到期没续 / 没有 */
-export type 驻场暂缓概览 =
-  | { 态: "无" }
-  | { 态: "暂缓中" | "已到期" | "待开始"; userId: string; 起日: string; 到期日: string; 续了几次: number }
-  | { 态: "已撤销"; userId: string; 起日: string; 撤销日: string };
-export function 暂缓概览(存: 驻场暂缓存档, 今天: string): 驻场暂缓概览 {
-  const c = 存.当前;
-  if (!c) return { 态: "无" };
-  if (!c.撤销日 && 今天 < c.起日) return { 态: "待开始", userId: c.userId, 起日: c.起日, 到期日: c.到期日, 续了几次: c.续了几次 };
-  if (现在暂缓中(存, 今天)) return { 态: "暂缓中", userId: c.userId, 起日: c.起日, 到期日: c.到期日, 续了几次: c.续了几次 };
-  if (c.撤销日 && c.撤销日 <= 今天 && c.撤销日 < c.到期日) return { 态: "已撤销", userId: c.userId, 起日: c.起日, 撤销日: c.撤销日 };
-  return { 态: "已到期", userId: c.userId, 起日: c.起日, 到期日: c.到期日, 续了几次: c.续了几次 };
+/** 设置页要的一眼：每人一行，今天在暂缓中 / 排着没开始 / 已到期没续（已撤销的不列） */
+export type 驻场暂缓行 = { 态: "暂缓中" | "已到期" | "待开始"; userId: string; 起日: string; 到期日: string; 续了几次: number };
+export function 暂缓概览(存: 驻场暂缓存档, 今天: string): 驻场暂缓行[] {
+  const 行们: 驻场暂缓行[] = [];
+  for (const c of 存.当前们) {
+    const 底 = { userId: c.userId, 起日: c.起日, 到期日: c.到期日, 续了几次: c.续了几次 };
+    if (!c.撤销日 && 今天 < c.起日) 行们.push({ 态: "待开始", ...底 });
+    else if (某人现在暂缓中(存, 今天, c.userId)) 行们.push({ 态: "暂缓中", ...底 });
+    else if (c.撤销日 && c.撤销日 <= 今天 && c.撤销日 < c.到期日) continue;
+    else 行们.push({ 态: "已到期", ...底 });
+  }
+  return 行们.sort((x, y) => (x.起日 < y.起日 ? -1 : x.起日 > y.起日 ? 1 : x.userId < y.userId ? -1 : 1));
 }
