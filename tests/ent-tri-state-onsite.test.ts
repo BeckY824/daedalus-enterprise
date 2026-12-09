@@ -510,7 +510,7 @@ describe("驻场暂缓 · 落库", () => {
     const 规则们 = await 生效组织规则();
     const 无效 = (await prisma.customer.create({ data: { name: "无效客户", phone: "", salesOwnerId: 乙, poolInvalidAt: new Date(), createdAt: new Date(`${日(-400)}T00:00:00+08:00`), contacts: { create: { name: "联系人四", phone: "13800000004", isPrimary: true } } } })).id;
     await 开驻场暂缓(管, 乙, 今天, new Date());
-    const 条件 = await 三态筛选条件("驻场暂缓", 基日(0));
+    const 条件 = await 三态筛选条件("驻场暂缓", 日(0));
     expect(await prisma.customer.findMany({ where: 条件 ?? {}, select: { id: true } })).toEqual([{ id: 客户 }]);
     const 标 = await 三态标们([{ id: 客户, salesOwnerId: 乙, 在公海: false }, { id: 无效, salesOwnerId: 乙, 在公海: false }, { id: "公海客户", salesOwnerId: 乙, 在公海: true }], 规则们.三态, 今天);
     expect(标[客户]).toEqual({ 态: "驻场暂缓" });
