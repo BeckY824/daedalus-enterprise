@@ -10,14 +10,13 @@
  */
 import { prisma } from "@/lib/prisma";
 import { AI_LIMIT, AI_WINDOW_MS, consumeAiQuota, userAiQuotaKey } from "@/lib/ai-quota";
-import { 授权模式判定 } from "@/lib/capability";
-import { 企业版 } from "@/lib/enterprise/switch";
+import { 企业版且授权有效 } from "@/lib/capability";
 import { 读能力开关 } from "@/lib/capability-store";
 
 export function 落库频控生效(): boolean {
   try {
     // 先判企业版与开关，非企业版 / 托管版不读授权文件
-    return 企业版() && 读能力开关("ai-rate-limit") === true && 授权模式判定() !== "现状";
+    return 企业版且授权有效() && 读能力开关("ai-rate-limit") === true;
   } catch {
     return false;
   }

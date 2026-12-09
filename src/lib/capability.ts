@@ -150,6 +150,11 @@ export function 授权模式判定(): 授权模式 {
   return 判定().模式;
 }
 
+/** 企业版且授权文件有效（授权模式不是「现状」）。无对应能力 key 的新开关（如 ai-rate-limit）用它做前置，先判企业版，非企业版不读授权文件。 */
+export function 企业版且授权有效(): boolean {
+  return 企业版() && 判定().模式 !== "现状";
+}
+
 /** 授权这一层允不允许这个能力（不看运行时开关）。场景包预览用它标出「授权未含」。 */
 export function 授权允许(key: 能力key): boolean {
   if (!企业版()) return false;
