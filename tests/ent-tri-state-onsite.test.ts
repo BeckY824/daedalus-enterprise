@@ -269,17 +269,17 @@ describe("驻场暂缓 · 落库", () => {
   });
 
   it("补设过去的开始日：回收天数按扣掉暂缓区间重算；不发任何提醒、夜扫也不集中补发；区间之后照常提醒", async () => {
-    // 今天 = 第 100 天（没冻结本来是沉睡），钟上已是沉睡
-    await 开三态(100);
+    // 今天 = 第 95 天（没冻结本来是沉睡），钟上已是沉睡
+    await 开三态(95);
     await prisma.entCustomerClock.create({ data: { customerId: 客户, state: "沉睡", enteredDay: 日(-5), noticeCount: 0 } });
-    expect(await 算(0)).toMatchObject({ 计时: true, 第几天: 100, 状态: "沉睡" });
+    expect(await 算(0)).toMatchObject({ 计时: true, 第几天: 95, 状态: "沉睡" });
     const 前通知 = await prisma.entNotice.count();
     // 补设：10 天前开始，14 天，到期 = 日(4)
     expect(await 开驻场暂缓(管, 乙, 日(-10), 时(0))).toMatchObject({ ok: true, 到期日: 日(4) });
     expect(await prisma.entNotice.count()).toBe(前通知);
-    // 区间内不计时；到期日当天恢复，第几天 = 起日那天的天数（第 90 天）：12 天的区间被扣掉
+    // 区间内不计时；到期日当天恢复，第几天 = 起日那天的天数（第 85 天）：10 天的区间被扣掉
     expect(await 算(0)).toMatchObject({ 计时: false, 原因: "驻场暂缓" });
-    expect(await 算(4)).toMatchObject({ 计时: true, 第几天: 90 });
+    expect(await 算(4)).toMatchObject({ 计时: true, 第几天: 85, 状态: "活跃" });
     // 补设后马上夜扫：冻结中不动钟、没有任何提醒弹出
     await 三态夜扫(时(0));
     await 等通知推完();
