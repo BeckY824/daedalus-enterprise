@@ -105,9 +105,9 @@ it("不能改的身份四个开关都灰；没给功能开关整张卡不出", a
 
 it("搜「市场判定」搜得到功能开关，且跳到的锚在页面上", async () => {
   const 项们 = 搜设置("市场判定", new Set(["org"]), { 企业版: true });
-  const 中 = 项们.find((x) => x.id === "org.switch.market_judge");
+  const 中 = 项们.find((x) => x.项.id === "org.switch.market_judge");
   expect(中).toBeTruthy();
-  for (const 词 of ["扫库", "重复咨询", "待认领"]) expect(搜设置(词, new Set(["org"]), { 企业版: true }).some((x) => x.id.startsWith("org.switch.")), 词).toBe(true);
+  for (const 词 of ["扫库", "重复咨询", "待认领"]) expect(搜设置(词, new Set(["org"]), { 企业版: true }).some((x) => x.项.id.startsWith("org.switch.")), 词).toBe(true);
   const { page } = await 开页(browser, 包, {});
   try {
     for (const 锚 of ["market_judge", "scan_detect", "repeat_sleep", "pending_claim"]) expect(await page.locator(`[data-set-id="org.switch.${锚}"]`).count(), 锚).toBe(1);

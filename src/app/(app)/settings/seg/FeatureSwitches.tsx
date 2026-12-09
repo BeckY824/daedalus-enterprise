@@ -22,13 +22,13 @@ const 项们: readonly 项[] = [
 
 export default function FeatureSwitchesCard({ ctx }: { ctx: OrgCtx }) {
   const { value, 能改, 忙, 占, 刷新, 问后果, 就地, 只看 } = ctx;
-  const 值 = value.功能开关;
+  const 值 = value.功能开关 as Partial<Record<开关键, boolean>> | null | undefined;
   // 刚拨的先按拨的显示；「基于」是拨时页面上的值，页面数据一变就听页面的（同 OrgRules）
   const [拨了, set拨了] = useState<Partial<Record<开关键, { 基于: boolean; 开: boolean }>>>({});
   if (!值) return null;
   const 开着 = (k: 开关键) => {
     const x = 拨了[k];
-    return x && x.基于 === 值[k] ? x.开 : 值[k];
+    return x && x.基于 === !!值[k] ? x.开 : !!值[k];
   };
   const 拨 = async (p: 项, v: boolean) => {
     const s = 开关of[p.键];
@@ -36,7 +36,7 @@ export default function FeatureSwitchesCard({ ctx }: { ctx: OrgCtx }) {
     if (忙(键)) return;
     const 做 = async () => {
       const r = await p.动作(v);
-      if (r.ok) set拨了((x) => ({ ...x, [p.键]: { 基于: 值[p.键], 开: v } }));
+      if (r.ok) set拨了((x) => ({ ...x, [p.键]: { 基于: !!值[p.键], 开: v } }));
       return r;
     };
     占(键, true);
