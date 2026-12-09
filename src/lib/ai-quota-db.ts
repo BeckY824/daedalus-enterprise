@@ -15,7 +15,7 @@ import { 读能力开关 } from "@/lib/capability-store";
 
 export function 落库频控生效(): boolean {
   try {
-    // 先判企业版与开关，非企业版 / 托管版不读授权文件
+    // 判定顺序：企业版 → 授权文件有效 → 开关；非企业版 / 托管版在第一步就短路，不读授权文件
     return 企业版且授权有效() && 读能力开关("ai-rate-limit") === true;
   } catch {
     return false;
