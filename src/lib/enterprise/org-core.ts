@@ -287,7 +287,15 @@ export function 管理员类别们of(org: 组织, userId: string): Set<管理员
   return 们;
 }
 /** 市场复核要看的项目：创建人、负责人，再带上客户创建人（CustomerCreator）；读库时用 市场复核要读的 一起取 */
-export type 复核看的项目 = { creatorId?: string | null; ownerId: string; customer?: { creator?: { userId: string } | null } | null };
+export type 复核看的项目 = {
+  creatorId?: string | null; ownerId: string; customer?: { creator?: { userId: string } | null } | null;
+  /** E-1006：销售初判是别人代判的（创建人 / 直属上级 / 总管理代判）时那位的 id；复核名单排除他，不自问自答（Even） */
+  代判人?: string | null;
+};
+/** 从验证行认出「初判是谁代判的」：初判记录写着「创建人代判 / 直属上级代判 / 总管理代判」开头；不是代判 = null */
+export function 初判代判者(v: { verifiedById?: string | null; verifyNote?: string | null } | null | undefined): string | null {
+  return v?.verifiedById && /^(创建人|直属上级|总管理)代判/.test(v.verifyNote ?? "") ? v.verifiedById : null;
+}
 /** 读项目时并进 select：市场复核人们 要的那几格 */
 export const 市场复核要读的 = { creatorId: true, ownerId: true, customer: { select: { creator: { select: { userId: true } } } } } as const;
 
@@ -323,11 +331,11 @@ export function 市场复核人们(org: 组织, p: 复核看的项目): string[]
     if (!c) return [];
     const 在 = org.成员.has(c);
     const 出: string[] = [];
-    if (在 && c !== p.ownerId && 是市场成员of(org, c)) 出.push(c);
+    if (在 && c !== p.ownerId && c !== p.代判人 && 是市场成员of(org, c)) 出.push(c);
     // 在职的不是市场成员（总管理、销售建的）：整条链不算，交下一步
     if (在 && !是市场成员of(org, c)) return [];
     const 上 = 在 ? 直属上级of(org, c) : 离职直属上级(org, c);
-    if (上 && 市管(上) && !出.includes(上)) 出.push(上);
+    if (上 && 市管(上) && 上 !== p.代判人 && !出.includes(上)) 出.push(上);
     return 出;
   };
   const 项目链 = 一条链(p.creatorId);
@@ -335,8 +343,11 @@ export function 市场复核人们(org: 组织, p: 复核看的项目): string[]
   const 客户链 = 一条链(p.customer?.creator?.userId);
   if (客户链.length) return 客户链;
   const 兜 = org.无主线索复核人;
-  if (兜 && org.成员.has(兜) && 兜 !== p.ownerId) return [兜];
-  return [...org.成员.keys()].filter((id) => 是系统管理员of(org, id));
+  // 回退口径待 Even 定（见下方最后一步）
+  if (兜 && org.成员.has(兜) && 兜 !== p.ownerId && 兜 !== p.代判人) return [兜];
+  // 回退口径待 Even 定：排除代判人后一个都不剩时，现在回退给代判人本人（他自问自答）
+  const 管们 = [...org.成员.keys()].filter((id) => 是系统管理员of(org, id) && id !== p.代判人);
+  return 管们.length ? 管们 : [...org.成员.keys()].filter((id) => 是系统管理员of(org, id));
 }
 
 /** 能不能拍「市场复核」：在 市场复核人们 里（通知、拍板、待我复核列表都走这一份） */

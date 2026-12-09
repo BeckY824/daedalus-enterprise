@@ -10,7 +10,7 @@ import { 能看项目, 权限项目选, 带已加入 } from "./permissions";
 import { 企业版 } from "./switch";
 import { 读组织 } from "./org";
 import { 读市场成员们 } from "./market-db";
-import { 能市场复核, 市场复核要读的, 是市场成员of, 管理员类别们of, 实线下属, type 组织 } from "./org-core";
+import { 初判代判者, 能市场复核, 市场复核要读的, 是市场成员of, 管理员类别们of, 实线下属, type 组织 } from "./org-core";
 import { 并入留下项目 } from "./visibility";
 import { 市场视角of, 市场圈, 市场挡详情, 部门市场无市场角色, type 市场视角 } from "./market-view";
 import { 无效交给 } from "@/lib/project/lead-verify";
@@ -49,9 +49,9 @@ export async function 等我复核的(我: string, org: 组织, projectIds?: str
   if ((await 无效交给(org)) !== "市场复核") return new Set();
   const 行 = await 看全部(() => prisma.entLeadVerify.findMany({
     where: { pending: "市场复核", ...(projectIds ? { projectId: { in: projectIds } } : {}), project: { pooledAt: null, result: null } },
-    select: { projectId: true, project: { select: 市场复核要读的 } },
+    select: { projectId: true, verifiedById: true, verifyNote: true, project: { select: 市场复核要读的 } },
   }));
-  return new Set(行.filter((v) => 能市场复核(org, 我, v.project)).map((v) => v.projectId));
+  return new Set(行.filter((v) => 能市场复核(org, 我, { ...v.project, 代判人: 初判代判者(v) })).map((v) => v.projectId));
 }
 
 /**

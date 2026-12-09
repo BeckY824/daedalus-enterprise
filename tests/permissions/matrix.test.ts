@@ -85,6 +85,7 @@ import { invalidateSettingsCache } from "@/lib/settings";
 import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 规则 } from "@/lib/enterprise/rules";
 import { 只看某人键 } from "@/lib/enterprise/org-core";
+import { 入参表, 夹具, 验证夹具, 字典夹具, 放回夹具, 关联客户夹具, 交接夹具, 离职交接夹具, 公海夹具 } from "./matrix-args";
 
 vi.stubGlobal("fetch", async (u: unknown) => {
   throw new Error(`测试里不许连网：fetch ${String(u).slice(0, 80)}`);
@@ -94,17 +95,29 @@ const 身份们 = ["未登录", "销售", "市场", "经理", "老板"] as const
 type 身份 = (typeof 身份们)[number];
 type 格 = "允许" | "400" | "401" | "403" | "404";
 type 实际 = "放行" | "400" | "401" | "403" | "404" | "超时";
-type 条目 = Partial<Record<身份, 格>> & { 公开?: string; 注?: string; bug?: string };
+type 条目 = Partial<Record<身份, 格>> & { 公开?: string; 注?: string; bug?: string; 用例?: Record<string, Partial<Record<身份, 格>> & { 注?: string }> };
+
+/** 一个入口的一组入参（C-2）：名 = null 表示旧写法（单组）；设置 = 调这一组前临时写的 Setting（入口级 + 用例级合并，用例覆盖） */
+type 一组 = { 名: string | null; 入参: unknown[] | undefined; 设置: Record<string, unknown> };
+function 取用例(键: string): 一组[] {
+  const e = 入参表[键];
+  if (e === undefined) return [{ 名: null, 入参: undefined, 设置: {} }];
+  if (Array.isArray(e)) return [{ 名: null, 入参: e, 设置: {} }];
+  if (e.cases) return e.cases.map((c) => ({ 名: c.name, 入参: c.args, 设置: { ...e.settings, ...c.settings } }));
+  return [{ 名: null, 入参: e.args ?? [], 设置: e.settings ?? {} }];
+}
+/** 逐组的行键：旧写法 = 入口键；有用例 = 入口键 + 〔用例名〕（只在录到 / 录扩展这两张内部表里用） */
+const 行键of = (键: string, 名: string | null) => (名 === null ? 键 : `${键}〔${名}〕`);
 
 /** 五种身份是谁。业务角色照企业版组织里的写法：销售 sales、市场 marketing_mgr、经理 sales_mgr；老板是 ADMIN 账号 + 业务角色总管理（11-01 起权限只认业务角色） */
-const 人: Record<Exclude<身份, "未登录">, { id: string; role: string; bizRole: string | null; managerId: string | null }> = {
-  销售: { id: "p_sales", role: "SALES", bizRole: "sales", managerId: "p_mgr" },
+const 人: Record<Exclude<身份, "未登录">, { id: string; role: string; bizRole: string | null; managerId: string | null; line?: string }> = {
+  销售: { id: "p_sales", role: "SALES", bizRole: "sales", managerId: "p_mgr", line: "内贸" },
   市场: { id: "p_mkt", role: "SALES", bizRole: "marketing_mgr", managerId: "p_boss" },
-  经理: { id: "p_mgr", role: "MANAGER", bizRole: "sales_mgr", managerId: "p_boss" },
+  经理: { id: "p_mgr", role: "MANAGER", bizRole: "sales_mgr", managerId: "p_boss", line: "内贸" },
   老板: { id: "p_boss", role: "ADMIN", bizRole: "director", managerId: null },
 };
 /** 生成器（PERM_GEN）才多测的身份：matrix.generated.json 里多出的列；只读管理员、渠道运营两列 expected.json 不动，组合身份只比点名格子。只读管理员 = ADMIN 账号 + 业务角色 admin；渠道运营 = SALES 账号 + channel_ops */
-const 扩展身份们 = ["只读管理员", "渠道运营", "管理员兼销售", "管理员兼销售管理设线", "管理员兼教练", "管理员兼销售只看某人"] as const;
+const 扩展身份们 = ["只读管理员", "渠道运营", "管理员兼销售", "管理员兼销售管理设线", "管理员兼教练", "管理员兼销售只看某人", "条线总管理"] as const;
 /** 管理员兼其他业务角色（P2 3.1b，并集原则）：bizRole 写成逗号串 "admin,sales"；line = 业务线；只看 = 设了「只看某人」指向 p_sales */
 type 人档 = { id: string; role: string; bizRole: string | null; managerId: string | null; line?: string | null; 只看?: string };
 const 扩展人: Record<(typeof 扩展身份们)[number], 人档> = (process.env.PERM_GEN || process.env.PERM_EXPECT === "generated")
@@ -115,6 +128,8 @@ const 扩展人: Record<(typeof 扩展身份们)[number], 人档> = (process.env
       管理员兼销售管理设线: { id: "p_a_m", role: "ADMIN", bizRole: "admin,sales_mgr", managerId: null, line: "外贸" },
       管理员兼教练: { id: "p_a_c", role: "ADMIN", bizRole: "admin,coach", managerId: null },
       管理员兼销售只看某人: { id: "p_a_w", role: "ADMIN", bizRole: "admin,sales", managerId: null, 只看: "p_sales" },
+      // 条线总管理 = 真实成员（进组织表）、业务角色总管理、业务线和销售（p_sales）同一条；不是 ADMIN、不是只读管理员、不兼销售管理
+      条线总管理: { id: "p_line_dir", role: "SALES", bizRole: "director", managerId: "p_boss", line: "内贸" },
     }
   : ({} as never);
 const 票们 = new Map<身份 | (typeof 扩展身份们)[number], string | undefined>();
@@ -141,7 +156,7 @@ const 参数们 = (p: string) => {
   return o;
 };
 
-type 被测 = { 键: string; 文件: string; 调: () => Promise<unknown>; 是路由: boolean };
+type 被测 = { 键: string; 文件: string; 调: (入参?: unknown[]) => Promise<unknown>; 是路由: boolean };
 const 被测们: 被测[] = [];
 for (const f of 路由文件们) {
   const mod = (await import(f)) as Record<string, unknown>;
@@ -172,7 +187,8 @@ for (const f of 动作文件们) {
       文件: path.relative(path.resolve(源根, ".."), f),
       是路由: false,
       // 参数一律给空表单：取字段拿到 null，当字符串用会报错，当编号查库查不到——都算参数错，不会误放行
-      调: () => (fn as (...a: unknown[]) => Promise<unknown>)(...Array.from({ length: Math.max(fn.length, 1) }, () => new FormData())),
+      // 入参表（matrix-args.ts）里登记过的动作改用合法位置参数，才走得到权限判断（B2-8b）
+      调: (入参) => (fn as (...a: unknown[]) => Promise<unknown>)(...(入参 ?? Array.from({ length: Math.max(fn.length, 1) }, () => new FormData()))),
     });
   }
 }
@@ -232,20 +248,36 @@ async function 归类返回(v: unknown, 是路由: boolean): Promise<记录> {
   }
   return { 实际: "放行", 细节: `回 ${(JSON.stringify(v) ?? String(v)).slice(0, 120)}` };
 }
-/** 400 的原因分类（B2-8 第 7 条，只记录、不改判定）：挡住 / Prisma 参数错 / 参数错 / 其他 */
+/** 400 的原因分类（B2-8 第 7 条，只记录、不改判定）：挡住 / 看不到 / Prisma 参数错 / 参数错 / 其他 */
 function 原因分类(r: { 实际: string; 细节: string }): string | undefined {
   if (r.实际 !== "400") return undefined;
   if (r.细节.startsWith("【挡住】")) return "挡住";
+  // 可见性门挡住（看不到 / 找不到 / 无权查看）：和「参数错」分开单列，按报错文案判
+  if (/看不到|找不到|不存在或无权|无权查看/.test(r.细节)) return "看不到";
   if (r.细节.startsWith("抛 Prisma 参数错")) return "Prisma 参数错";
   if (/^(400|422) /.test(r.细节) || /^(抛|回) (?!\{)/.test(r.细节)) return "参数错";
   return "其他";
 }
-async function 调一次(t: 被测, 谁: 身份 | (typeof 扩展身份们)[number]): Promise<记录> {
+async function 调一次(t: 被测, 谁: 身份 | (typeof 扩展身份们)[number], 组: 一组): Promise<记录> {
   await 恢复基线();
+  const 要夹具 = t.键 in 入参表;
+  if (要夹具) await 种夹具();
+  // undoDetachContact：先按 detachContact 真写入的形状造一条未归属行（拆出人 = 销售 p_sales），调用才走到「客户事项挡」；清夹具时按 id 删
+  if (t.键.endsWith("#undoDetachContact")) {
+    await raw.contact.deleteMany({ where: { id: 夹具.联系人 } });
+    await raw.unassignedContact.create({ data: { id: 夹具.联系人, name: "测试联系人", fromCustomerId: 夹具.客户, fromCustomerName: "夹具客户", wasPrimary: false, ownerId: "p_sales" } });
+  }
+  // 入口 / 用例带 settings：调前写、调完还原（只影响这一次调用）
+  const 有设置 = Object.keys(组.设置).length > 0;
+  if (有设置) {
+    for (const [k, v] of Object.entries(组.设置)) await 存设置(k, v);
+    invalidateSettingsCache();
+    忘掉企业版范围();
+  }
   临时.票 = 票们.get(谁);
   let 计时: ReturnType<typeof setTimeout> | undefined;
   try {
-    const v = await Promise.race([t.调(), new Promise<"超时">((r) => (计时 = setTimeout(() => r("超时"), 5000)))]);
+    const v = await Promise.race([t.调(组.入参), new Promise<"超时">((r) => (计时 = setTimeout(() => r("超时"), 5000)))]);
     if (v === "超时") return { 实际: "超时", 细节: "5 秒没回" };
     return await 归类返回(v, t.是路由);
   } catch (e) {
@@ -253,6 +285,8 @@ async function 调一次(t: 被测, 谁: 身份 | (typeof 扩展身份们)[numbe
   } finally {
     clearTimeout(计时);
     临时.票 = undefined;
+    if (要夹具) await 清夹具();
+    if (有设置) await 基线设置();
   }
 }
 /** 实际结果符不符合表里这一格 */
@@ -262,6 +296,8 @@ const 符合 = (期: 格 | undefined, 实: 实际) => (期 === "允许" ? 实 ==
 const 存设置 = (key: string, v: unknown) => raw.setting.upsert({ where: { key }, update: { value: JSON.stringify(v) }, create: { key, value: JSON.stringify(v) } });
 /** 每一次调用前都把人、组织、设置拉回原样：前一个身份真放行了改了什么，也影响不到后一个 */
 async function 恢复基线() {
+  // detachContact 真放行后留下的未归属行（id = 联系人 id）：按 id 删，undoDetach 各格不依赖执行顺序
+  await raw.unassignedContact.deleteMany({ where: { id: { in: [夹具.联系人, 放回夹具.联系人] } } });
   for (const [名, u] of Object.entries({ ...人, ...扩展人 })) {
     const data = { email: `${u.id}@x.com`, name: 名, password: "x", role: u.role, active: true };
     await raw.user.upsert({ where: { id: u.id }, update: data, create: { id: u.id, ...data } });
@@ -275,6 +311,10 @@ async function 恢复基线() {
     const data = { bizRole: u.bizRole, managerId: u.managerId, dottedManagerId: null, deptId: null, line: (u as 人档).line ?? null };
     await raw.entMember.upsert({ where: { userId: u.id }, update: data, create: { userId: u.id, ...data } });
   }
+  await 基线设置();
+}
+/** 设置拉回基线：清空，再写回两条默认开着的规则 */
+async function 基线设置() {
   await raw.$executeRawUnsafe(`DELETE FROM "Setting"`);
   await 存设置(规则.按组织看客户.key, true);
   await 存设置(规则.线索分配.key, true);
@@ -284,17 +324,63 @@ async function 恢复基线() {
   忘掉企业版范围();
 }
 
+/** 入参表登记过的入口调用前种一组固定夹具、调完清掉：客户 / 联系人 / 待办 / 项目，负责人都是销售（B2-8b） */
+async function 种夹具() {
+  await 清夹具();
+  await raw.customer.create({ data: { id: 夹具.客户, name: "夹具客户", phone: "13800000000", salesOwnerId: "p_sales" } });
+  await raw.customer.create({ data: { id: 关联客户夹具.加, name: "夹具客户关联加", phone: "13800000001", salesOwnerId: "p_sales" } });
+  await raw.customer.create({ data: { id: 关联客户夹具.解, name: "夹具客户关联解", phone: "13800000002", salesOwnerId: "p_sales" } });
+  await raw.contact.create({ data: { id: 夹具.联系人, name: "夹具联系人", customerId: 夹具.客户 } });
+  await raw.task.create({ data: { id: 夹具.待办, title: "夹具待办", customerId: 夹具.客户, ownerId: "p_sales" } });
+  await raw.project.create({ data: { id: 夹具.项目, name: "夹具项目", customerId: 夹具.客户, ownerId: "p_sales", creatorId: "p_sales" } });
+  await raw.projectCustomer.create({ data: { projectId: 夹具.项目, customerId: 关联客户夹具.解 } });
+  await raw.contact.create({ data: { id: 放回夹具.联系人, name: "夹具联系人池", phone: "13900000000", customerId: 夹具.客户 } });
+  await raw.project.create({ data: { id: 放回夹具.项目, name: "夹具项目池", customerId: 夹具.客户, contactId: 放回夹具.联系人, ownerId: "p_sales", creatorId: "p_sales" } });
+  // B2-8h：一笔待确认的转让交接（客户单独造一位，不和共用的 c_perm 搅在一起）
+  await raw.customer.create({ data: { id: 交接夹具.客户, name: "夹具客户交接", phone: "13800000003", salesOwnerId: 交接夹具.发起 } });
+  await raw.entHandover.create({ data: { id: 交接夹具.id, kind: "转让", fromUserId: 交接夹具.发起, toUserId: 交接夹具.接手, byUserId: 交接夹具.发起, customerIds: JSON.stringify([交接夹具.客户]), counts: JSON.stringify({ 客户: 1 }) } });
+  // 离职交接两笔：离职成员 = 停用账号 + 手填直属上级（上级线 = 经理，别线 = 市场）；发起人 = 各自的上级，接手人 = 销售
+  for (const o of Object.values(离职交接夹具)) {
+    await raw.user.create({ data: { id: o.离职人, email: `${o.离职人}@x.com`, name: o.离职人, password: "x", role: "SALES", active: false } });
+    await raw.entMember.create({ data: { userId: o.离职人, bizRole: "sales", managerId: o.上级, dottedManagerId: null, deptId: null, line: null } });
+    await raw.entHandover.create({ data: { id: o.id, kind: "离职", fromUserId: o.离职人, toUserId: o.接手, byUserId: o.上级, customerIds: "[]", counts: JSON.stringify({ 客户: 0 }) } });
+  }
+  // B2-8i：客户公海里的一位客户（公海行 + 原负责人销售）
+  await raw.customer.create({ data: { id: 公海夹具.客户, name: "夹具客户公海", phone: "13800000004", salesOwnerId: "p_sales" } });
+  await raw.customerPool.create({ data: { customerId: 公海夹具.客户 } });
+  // B2-8c：线索验证各状态的项目（另造，不动 pj_perm）+ 字典项（回收原因 / 无效原因）
+  for (const v of 验证夹具) {
+    await raw.project.create({ data: { id: v.id, name: `夹具项目${v.id}`, customerId: 夹具.客户, ownerId: "p_sales", creatorId: v.创建人 ?? "p_sales", phase: "线索", node: "线索验证" } });
+    if (v.待) await raw.entLeadVerify.create({ data: { projectId: v.id, pending: v.待, verdict: "初验无效", verifiedById: "p_sales" } });
+  }
+  for (const d of 字典夹具) await raw.entDictItem.create({ data: { kind: d.kind, name: d.name } });
+}
+async function 清夹具() {
+  await raw.unassignedContact.deleteMany({ where: { id: { in: [夹具.联系人, 放回夹具.联系人] } } });
+  await raw.entHandover.deleteMany({ where: { id: { in: [交接夹具.id, ...Object.values(离职交接夹具).map((o) => o.id)] } } });
+  await raw.entMember.deleteMany({ where: { userId: { in: Object.values(离职交接夹具).map((o) => o.离职人) } } });
+  await raw.user.deleteMany({ where: { id: { in: Object.values(离职交接夹具).map((o) => o.离职人) } } });
+  await raw.projectCustomer.deleteMany({ where: { projectId: 夹具.项目 } });
+  await raw.project.deleteMany({ where: { id: { in: [夹具.项目, 放回夹具.项目, ...验证夹具.map((v) => v.id)] } } });
+  await raw.entDictItem.deleteMany({ where: { OR: 字典夹具.map((d) => ({ kind: d.kind, name: d.name })) } });
+  await raw.task.deleteMany({ where: { id: 夹具.待办 } });
+  await raw.contact.deleteMany({ where: { customerId: 夹具.客户 } });
+  await raw.customer.deleteMany({ where: { id: { in: [公海夹具.客户, 交接夹具.客户, 夹具.客户, 关联客户夹具.加, 关联客户夹具.解] } } });
+}
+
 // ---------- 表 ----------
 type 表 = { 说明: string[]; 接口: Record<string, 条目>; 组合身份期望?: Record<string, Partial<Record<(typeof 扩展身份们)[number], 格>>> };
 const 读表 = (): 表 => (fs.existsSync(表文件) ? JSON.parse(fs.readFileSync(表文件, "utf8")) : { 说明: [], 接口: {} });
 /** 契约测试（matrix-generated.test.ts）把 PERM_EXPECT 设成 generated：期望改读生成的矩阵（放行 → 允许，其余照写），逐格断言同一套调用 */
-type 生成原型 = { 动作: Record<string, Record<string, string>> };
+type 生成原型 = { 动作: Record<string, Record<string, string> & { 用例?: Record<string, Record<string, string>> }> };
 const 生成原: 生成原型 | undefined = process.env.PERM_EXPECT === "generated" ? (JSON.parse(fs.readFileSync(path.resolve(__dirname, "matrix.generated.json"), "utf8")) as 生成原型) : undefined;
 const 读生成表 = (): 表 => {
   const g = 生成原!;
   const 接口: Record<string, 条目> = {};
   for (const [k, row] of Object.entries(g.动作)) {
-    接口[k] = Object.fromEntries(身份们.map((s) => [s, row[s] === "放行" ? "允许" : row[s]])) as 条目;
+    const 格们 = (r: Record<string, string>) => Object.fromEntries(身份们.map((s) => [s, r[s] === "放行" ? "允许" : r[s]]));
+    const 用例们 = (row as unknown as { 用例?: Record<string, Record<string, string>> }).用例;
+    接口[k] = (用例们 ? { 用例: Object.fromEntries(Object.entries(用例们).map(([n, r]) => [n, 格们(r)])) } : 格们(row)) as 条目;
   }
   return { 说明: [], 接口, 组合身份期望: 读表().组合身份期望 };
 };
@@ -312,6 +398,7 @@ function 写出(t: 表) {
       const 有序: Record<string, unknown> = {};
       for (const s of 身份们) 有序[s] = e[s];
       for (const x of ["公开", "注", "bug"] as const) if (e[x]) 有序[x] = e[x];
+      if (e.用例) 有序.用例 = e.用例;
       return `    ${JSON.stringify(k)}: ${JSON.stringify(有序)}`;
     });
   const 组合 = t.组合身份期望 ? `,\n  "组合身份期望": {\n${Object.entries(t.组合身份期望).map(([k, v]) => `    ${JSON.stringify(k)}: ${JSON.stringify(v)}`).join(",\n")}\n  }` : "";
@@ -331,33 +418,53 @@ beforeAll(async () => {
 afterAll(async () => {
   // 矩阵生成器（scripts/perm-matrix-gen.mjs）用：按现行代码的实际判定，把每个动作 × 身份的结果原样写到 PERM_GEN 指的文件，不动 expected.json
   if (process.env.PERM_GEN && 录到.size > 0) {
-    const 出: Record<string, { 文件: string; 实际: Record<string, string>; 细节: Record<string, string>; 原因: Record<string, string> }> = {};
-    for (const [键, 各] of [...录到].sort(([a], [b]) => a.localeCompare(b))) {
-      出[键] = {
-        文件: 被测们.find((t) => t.键 === 键)?.文件 ?? "",
-        实际: { ...Object.fromEntries(身份们.map((s) => [s, 各[s].实际])), ...Object.fromEntries(Object.entries(录扩展.get(键) ?? {}).map(([s, r]) => [s, r.实际])) },
-        细节: Object.fromEntries(身份们.map((s) => [s, 各[s].细节.slice(0, 80)])),
-        原因: Object.fromEntries([...身份们.map((s) => [s, 原因分类(各[s])]), ...Object.entries(录扩展.get(键) ?? {}).map(([s, r]) => [s, 原因分类(r)])].filter(([, v]) => v)),
-      };
+    type 一行 = { 实际: Record<string, string>; 细节: Record<string, string>; 原因: Record<string, string> };
+    const 出: Record<string, { 文件: string } & Partial<一行> & { 用例?: Record<string, 一行> }> = {};
+    const 行of = (各: Record<身份, 记录>, 扩?: Record<string, 记录>): 一行 => ({
+      实际: { ...Object.fromEntries(身份们.map((s) => [s, 各[s].实际])), ...Object.fromEntries(Object.entries(扩 ?? {}).map(([s, r]) => [s, r.实际])) },
+      细节: Object.fromEntries(身份们.map((s) => [s, 各[s].细节.slice(0, 80)])),
+      原因: Object.fromEntries([...身份们.map((s) => [s, 原因分类(各[s])]), ...Object.entries(扩 ?? {}).map(([s, r]) => [s, 原因分类(r)])].filter(([, v]) => v)),
+    });
+    for (const t of 被测们) {
+      const 组们 = 取用例(t.键).filter((g) => 录到.has(行键of(t.键, g.名)));
+      if (!组们.length) continue;
+      const 文件 = t.文件;
+      if (组们[0].名 === null) 出[t.键] = { 文件, ...行of(录到.get(t.键)!, 录扩展.get(t.键)) };
+      else 出[t.键] = { 文件, 用例: Object.fromEntries(组们.map((g) => [g.名!, 行of(录到.get(行键of(t.键, g.名))!, 录扩展.get(行键of(t.键, g.名)))])) };
     }
     fs.writeFileSync(process.env.PERM_GEN, JSON.stringify(出));
   }
   if (写表) {
     const 新: 表 = { 说明: 期望表.说明, 接口: {}, 组合身份期望: 期望表.组合身份期望 };
-    for (const [键, 各] of 录到) {
-      const 旧 = 期望表.接口[键] ?? {};
-      const e: 条目 = {};
+    const 重写格 = (旧: Partial<Record<身份, 格>>, 各: Record<身份, 记录>) => {
+      const e: Partial<Record<身份, 格>> = {};
       for (const s of 身份们) {
         const 实 = 各[s].实际;
         // 表里特意写成 "400" 的格（参数错先于权限判断）照旧保留，其余按实际重写
         e[s] = 旧[s] === "400" && 实 === "400" ? "400" : 实 === "放行" || 实 === "400" ? "允许" : 实 === "超时" ? "400" : 实;
       }
+      return e;
+    };
+    for (const t of 被测们) {
+      const 组们 = 取用例(t.键).filter((g) => 录到.has(行键of(t.键, g.名)));
+      if (!组们.length) continue;
+      const 旧 = 期望表.接口[t.键] ?? {};
+      const e: 条目 = {};
+      if (组们[0].名 === null) Object.assign(e, 重写格(旧, 录到.get(t.键)!));
+      else {
+        e.用例 = {};
+        for (const g of 组们) {
+          const 旧用例 = 旧.用例?.[g.名!] ?? {};
+          const 格们 = 重写格(旧用例, 录到.get(行键of(t.键, g.名))!);
+          e.用例[g.名!] = 旧用例.注 ? { ...格们, 注: 旧用例.注 } : 格们;
+        }
+      }
       for (const x of ["公开", "注", "bug"] as const) if (旧[x]) e[x] = 旧[x];
-      新.接口[键] = e;
+      新.接口[t.键] = e;
     }
     写出(新);
     if (process.env.PERM_DUMP) {
-      const 行 = [...录到].sort(([a], [b]) => a.localeCompare(b)).map(([k, v]) => JSON.stringify({ 键: k, 文件: 被测们.find((t) => t.键 === k)?.文件, ...Object.fromEntries(身份们.map((s) => [s, `${v[s].实际} | ${v[s].细节}`])) }));
+      const 行 = [...录到].sort(([a], [b]) => a.localeCompare(b)).map(([k, v]) => JSON.stringify({ 键: k, 文件: 被测们.find((t) => k === t.键 || k.startsWith(`${t.键}〔`))?.文件, ...Object.fromEntries(身份们.map((s) => [s, `${v[s].实际} | ${v[s].细节}`])), ...Object.fromEntries(Object.entries(录扩展.get(k) ?? {}).map(([s, r]) => [s, `${r.实际} | ${r.细节}`])) }));
       fs.writeFileSync(process.env.PERM_DUMP, 行.join("\n") + "\n");
     }
   }
@@ -372,6 +479,38 @@ describe("权限表和代码对得上", () => {
     expect(动作文件们.length).toBeGreaterThan(30);
     expect(被测们.filter((t) => t.是路由).length).toBeGreaterThan(50);
     expect(被测们.filter((t) => !t.是路由).length).toBeGreaterThan(200);
+  });
+
+  it("入参表里每个键都在被测入口里（键写错会静默回退成空参数）", () => {
+    const 有 = new Set(被测们.map((t) => t.键));
+    const 错键 = Object.keys(入参表).filter((k) => !有.has(k));
+    expect(错键, `入参表里这些键不在被测入口列表里：\n${错键.join("\n")}`).toEqual([]);
+  });
+
+  it("入参表的用例写法合规（用例名非空、同入口不重名、有 cases 就别再写 args）", () => {
+    const 错: string[] = [];
+    for (const [k, e] of Object.entries(入参表)) {
+      if (Array.isArray(e) || !e.cases) continue;
+      if (e.args) 错.push(`${k}：cases 和 args 不能同时写`);
+      if (!e.cases.length) 错.push(`${k}：cases 是空的`);
+      const 名们 = e.cases.map((c) => c.name);
+      if (名们.some((n) => !n?.trim())) 错.push(`${k}：有用例没写名字`);
+      if (new Set(名们).size !== 名们.length) 错.push(`${k}：用例名重复`);
+    }
+    expect(错, 错.join("\n")).toEqual([]);
+  });
+
+  it.skipIf(写表)("表里每个入口的用例名和入参表的 cases 一一对上", () => {
+    const 错: string[] = [];
+    for (const t of 被测们) {
+      const e = 期望表.接口[t.键];
+      if (!e) continue;
+      const 码 = 取用例(t.键).map((g) => g.名).filter((n): n is string => n !== null);
+      const 表 = Object.keys(e.用例 ?? {});
+      for (const n of 码) if (!表.includes(n)) 错.push(`${t.键}：入参表有用例「${n}」，expected.json 没有这一组格`);
+      for (const n of 表) if (!码.includes(n)) 错.push(`${t.键}：expected.json 有用例「${n}」，入参表已没有`);
+    }
+    expect(错, 错.join("\n")).toEqual([]);
   });
 
   it.skipIf(写表)("每个扫出来的接口表里都有，表里每条代码里都还在", () => {
@@ -400,7 +539,10 @@ describe("权限表和代码对得上", () => {
 
   it.skipIf(写表 || 用生成表)("表本身守规矩：未登录都拒、写成 400 的都有注、公开的都有理由", () => {
     const 错: string[] = [];
-    for (const [k, e] of Object.entries(期望表.接口)) {
+    for (const [k0, e0] of Object.entries(期望表.接口)) {
+      // 有用例的入口：每个用例各按一条检查（顶层只剩 公开 / 注 / bug）
+      const 条们: [string, 条目][] = e0.用例 ? Object.entries(e0.用例).map(([n, c]) => [`${k0}〔${n}〕`, { ...c, 公开: e0.公开, bug: e0.bug, 注: c.注 ?? e0.注 } as 条目]) : [[k0, e0]];
+      for (const [k, e] of 条们) {
       for (const s of 身份们) if (!["允许", "400", "401", "403", "404"].includes(e[s] as string)) 错.push(`${k}：${s} 这一格没写或写错了（${e[s]}）`);
       const 登录的 = 身份们.filter((s) => s !== "未登录").map((s) => e[s]);
       // 整条在这个部署里关着：谁来都一样被拒，未登录拿到同一个拒绝码也行
@@ -410,6 +552,7 @@ describe("权限表和代码对得上", () => {
       if (e.未登录 !== "401" && !整条关着 && !有说法) 错.push(`${k}：未登录应为 401，实际表里是 ${e.未登录}（明确公开的写「公开」+ 理由）`);
       if (e.公开 !== undefined && !e.公开.trim()) 错.push(`${k}：「公开」要写理由`);
       for (const s of 身份们) if (e[s] === "400" && !e.注) 错.push(`${k}：${s} 写成 400（参数错先于权限判断）要写「注」`);
+      }
     }
     expect(错, 错.join("\n")).toEqual([]);
   });
@@ -417,32 +560,38 @@ describe("权限表和代码对得上", () => {
 
 describe("逐条按五种身份调一遍", () => {
   it.each(被测们.map((t) => [t.键, t] as const))("%s", async (键, t) => {
-    const 期 = 期望表.接口[键];
-    const 各 = {} as Record<身份, 记录>;
-    // 老板放最后：权限最大的那位真放行了，不连累前面几位的结果（每次调用前也都恢复基线）
-    for (const s of 身份们) 各[s] = await 调一次(t, s);
-    录到.set(键, 各);
-    if (process.env.PERM_GEN || 用生成表) {
-      const 扩: Record<string, 记录> = {};
-      for (const s of 扩展身份们) 扩[s] = await 调一次(t, s);
-      录扩展.set(键, 扩);
-      // 契约测试：生成文件里的两列扩展身份也逐格断言（放行 / 400 按「允许」的语义算一致）
-      // 组合身份（管理员兼其他业务角色）只为点名的关键格子写了期望（expected.json 的 组合身份期望），不整列照抄生成结果
-      const 组合期 = 期望表.组合身份期望?.[键];
-      if (组合期) {
-        const 不符组 = (Object.entries(组合期) as [(typeof 扩展身份们)[number], 格][]).filter(([s, 期]) => !符合(期, 扩[s].实际)).map(([s, 期]) => `${s}：组合身份期望 ${期}，实际 ${扩[s].实际}（${扩[s].细节}）`);
-        expect(不符组, `${键}（${t.文件}）\n${不符组.join("\n")}`).toEqual([]);
+    for (const 组 of 取用例(键)) {
+      const 行键 = 行键of(键, 组.名);
+      const 标 = 组.名 === null ? 键 : `${键}〔${组.名}〕`;
+      const 总 = 期望表.接口[键];
+      const 期 = 组.名 === null ? 总 : 总?.用例?.[组.名];
+      const 各 = {} as Record<身份, 记录>;
+      // 老板放最后：权限最大的那位真放行了，不连累前面几位的结果（每次调用前也都恢复基线）
+      for (const s of 身份们) 各[s] = await 调一次(t, s, 组);
+      录到.set(行键, 各);
+      if (process.env.PERM_GEN || 用生成表) {
+        const 扩: Record<string, 记录> = {};
+        for (const s of 扩展身份们) 扩[s] = await 调一次(t, s, 组);
+        录扩展.set(行键, 扩);
+        // 组合身份（管理员兼其他业务角色）只为点名的关键格子写了期望（expected.json 的 组合身份期望），不整列照抄生成结果；按入口键点名，只在无用例分组的入口（组.名 === null）比
+        const 组合期 = 组.名 === null ? 期望表.组合身份期望?.[键] : undefined;
+        if (组合期) {
+          const 不符组 = (Object.entries(组合期) as [(typeof 扩展身份们)[number], 格][]).filter(([s, 期]) => !符合(期, 扩[s].实际)).map(([s, 期]) => `${s}：组合身份期望 ${期}，实际 ${扩[s].实际}（${扩[s].细节}）`);
+          expect(不符组, `${键}（${t.文件}）\n${不符组.join("\n")}`).toEqual([]);
+        }
+        // 契约测试：生成文件里的两列扩展身份也逐格断言（放行 / 400 按「允许」的语义算一致）
+        const 总行 = 生成原?.动作[键];
+        const 行 = 组.名 === null ? 总行 : 总行?.用例?.[组.名];
+        if (用生成表 && 行) {
+          const 不符扩 = 扩展身份们.filter((s) => 行[s] !== undefined && !符合(行[s] === "放行" ? "允许" : (行[s] as 格), 扩[s].实际)).map((s) => `${s}：生成文件 ${行[s]}，实际 ${扩[s].实际}（${扩[s].细节}）`);
+          expect(不符扩, `${标}（${t.文件}）\n${不符扩.join("\n")}`).toEqual([]);
+        }
       }
-      const 行 = 生成原?.动作[键];
-      if (用生成表 && 行) {
-        const 不符扩 = 扩展身份们.filter((s) => 行[s] !== undefined && !符合(行[s] === "放行" ? "允许" : (行[s] as 格), 扩[s].实际)).map((s) => `${s}：生成文件 ${行[s]}，实际 ${扩[s].实际}（${扩[s].细节}）`);
-        expect(不符扩, `${键}（${t.文件}）\n${不符扩.join("\n")}`).toEqual([]);
-      }
+      if (写表) continue;
+      expect(各.未登录.实际 === "超时" || 身份们.some((s) => 各[s].实际 === "超时"), `${标} 有身份 5 秒没回：${JSON.stringify(各)}`).toBe(false);
+      if (!期) continue; // 缺表那条在上面报
+      const 不符 = 身份们.filter((s) => !符合(期[s], 各[s].实际)).map((s) => `${s}：表里 ${期[s]}，实际 ${各[s].实际}（${各[s].细节}）`);
+      expect(不符, `${标}（${t.文件}）\n${不符.join("\n")}`).toEqual([]);
     }
-    if (写表) return;
-    expect(各.未登录.实际 === "超时" || 身份们.some((s) => 各[s].实际 === "超时"), `${键} 有身份 5 秒没回：${JSON.stringify(各)}`).toBe(false);
-    if (!期) return; // 缺表那条在上面报
-    const 不符 = 身份们.filter((s) => !符合(期[s], 各[s].实际)).map((s) => `${s}：表里 ${期[s]}，实际 ${各[s].实际}（${各[s].细节}）`);
-    expect(不符, `${键}（${t.文件}）\n${不符.join("\n")}`).toEqual([]);
-  }, 40_000);
+  }, 120_000);
 });

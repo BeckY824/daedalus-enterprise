@@ -172,7 +172,7 @@ describe("P-删-06 例外（M-公海-02 / X-31）：不能进公海的照原样�
     expect(收到[0].body).toContain("离职交接");
     expect(收到[0].body).toContain("有没结束的订单阶段项目");
     expect(收到[0].body).not.toContain("同事在推");
-    expect(收到[0].link).toBe("/projects/handover");
+    expect(收到[0].link).toBe(`/projects/handover?focus=${乙.id}`);
     for (const u of [总管, 总管二, 丙, 乙]) expect(await 通知of(u)).toHaveLength(0);
   });
 
@@ -186,7 +186,7 @@ describe("P-删-06 例外（M-公海-02 / X-31）：不能进公海的照原样�
     expect(await raw.project.findUnique({ where: { id: p }, select: { ownerId: true, pooledAt: true } })).toEqual({ ownerId: 丙.id, pooledAt: null });
     const 收到 = await 通知of(总管二);
     expect(收到).toHaveLength(1);
-    expect(收到[0].link).toBe("/projects/handover");
+    expect(收到[0].link).toBe(`/projects/handover?focus=${丁.id}`);
     expect(收到[0].body).toContain("有同事在推的项目");
     expect(收到[0].body).not.toContain("订单");
     expect(await 通知of(总管)).toHaveLength(0);
@@ -202,7 +202,7 @@ describe("P-删-06 例外（M-公海-02 / X-31）：不能进公海的照原样�
     expect(收到).toHaveLength(1);
     expect(收到[0].body).toContain("已签约");
     expect(收到[0].body).not.toContain("订单");
-    expect(收到[0].link).toBe("/projects/handover");
+    expect(收到[0].link).toBe(`/projects/handover?focus=${乙.id}`);
   });
 
   it("一次回来几位：按收件人合成一条，进公海的和留在停用的人名下的分开说", async () => {

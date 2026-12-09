@@ -15,6 +15,7 @@ import { 公海规则, 单项目客户进公海理由, 客户整体进公海理�
 import { 看全部 } from "@/lib/team-scope";
 import { 查完再写 } from "@/lib/check-then-write";
 import { 带走一位, 带走公海项目, type 带走的 } from "@/lib/carry-over-db";
+import { 读冷却设置 } from "@/lib/enterprise/return-cooldown-db";
 import { 公海分配痕 } from "@/lib/project/carry-tasks";
 import { 记转让, 能进公海的阶段, 超上限n, 算持有的项目, 算一个持有含待认领, type 持有判定项目 } from "@/lib/project/db";
 import type { 组织规则 } from "@/lib/project/org-rules";
@@ -228,6 +229,7 @@ export type 整包出公海 = { customerId: string; 旧: string; 公海项目: s
  */
 export async function 领客户带走公海项目(customerIds: string[], 新: string, 操作人: string, 带待办?: boolean): Promise<string[]> {
   if (!企业版() || !公海规则.领客户带走公海里的项目 || !customerIds.length) return [];
-  return 看全部(() => 查完再写((tx) => 带走公海项目(tx, customerIds, 新, 操作人, 带待办)));
+  const 冷却 = await 读冷却设置(); // 事务前读好（E-926）
+  return 看全部(() => 查完再写((tx) => 带走公海项目(tx, customerIds, 新, 操作人, 带待办, null, 冷却)));
 }
 

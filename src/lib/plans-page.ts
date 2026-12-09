@@ -26,11 +26,11 @@ const 原待办排序: Prisma.TaskOrderByWithRelationInput = { dueAt: { sort: "a
 
 const 计划详情 = {
   // 有 WhatsApp 号的：完成小框的方式默认 WhatsApp（2026-10-17 PR26 手测）
-  customer: { select: { ...显名列, extra: { select: { whatsapp: true } }, pool: { select: { customerId: true } } } },
+  customer: { select: { ...显名列, salesOwnerId: true, extra: { select: { whatsapp: true } }, pool: { select: { customerId: true } } } },
   owner: { select: { id: true, name: true } },
 } satisfies Prisma.FollowPlanInclude;
 const 待办详情 = {
-  customer: { select: { ...显名列, pool: { select: { customerId: true } } } },
+  customer: { select: { ...显名列, salesOwnerId: true, pool: { select: { customerId: true } } } },
   owner: { select: { id: true, name: true } },
 } satisfies Prisma.TaskInclude;
 
@@ -46,6 +46,9 @@ export type 计划行 = {
   有WhatsApp: boolean;
   ownerId: string;
   ownerName: string;
+  /** E-1005：客户负责人 / 客户在不在公海，页面判「同事名下的不给勾」用（lib/enterprise/colleague-item.ts） */
+  客户负责人id?: string | null;
+  客户在公海?: boolean;
   /** 从谁手里接手带来的（原负责人姓名，E-597 四.3）；没换过人的没有这一格 */
   接手自?: string;
   /** 售后回访顺手排的下次回访（E-283）：给哪个交付结清项目排的；普通计划没有这一格 */
@@ -64,6 +67,8 @@ export type 待办行 = {
   customerName: string;
   ownerId: string;
   ownerName: string;
+  客户负责人id?: string | null;
+  客户在公海?: boolean;
   /** 从谁手里接手带来的（原负责人姓名，E-597 四.3）；没换过人的没有这一格 */
   接手自?: string;
 };
@@ -93,6 +98,8 @@ const 成计划 = (p: Prisma.FollowPlanGetPayload<{ include: typeof 计划详情
   有WhatsApp: !!p.customer.extra?.whatsapp?.trim(),
   ownerId: p.owner.id,
   ownerName: p.owner.name,
+  客户负责人id: p.customer.salesOwnerId,
+  客户在公海: !!p.customer.pool,
   ...(p.carriedFrom ? { 接手自: p.carriedFrom } : {}),
   ...(p.afterSaleProjectId ? { afterSaleProjectId: p.afterSaleProjectId } : {}),
 });
@@ -107,6 +114,8 @@ const 成待办 = (t: Prisma.TaskGetPayload<{ include: typeof 待办详情 }>): 
   customerName: 公海名打码(客户显名(t.customer), !!t.customer.pool),
   ownerId: t.owner.id,
   ownerName: t.owner.name,
+  客户负责人id: t.customer.salesOwnerId,
+  客户在公海: !!t.customer.pool,
   ...(t.carriedFrom ? { 接手自: t.carriedFrom } : {}),
 });
 

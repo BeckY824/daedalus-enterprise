@@ -7,6 +7,7 @@ import type { 换负责人记录 } from "@/lib/owner-log";
 import { 无负责人占位邮箱 } from "@/lib/pool";
 import { 系统 } from "@/lib/project/timeout";
 import { 当下归零, 记撤销转让 } from "@/lib/enterprise/tri-state-transfer";
+import { 冷却起点 } from "@/lib/enterprise/pool-cooldown";
 import { 待补建进公海关 } from "@/lib/enterprise/unbuilt-record";
 import { 去掉合并挪来的 } from "@/lib/enterprise/merge-moved-logs";
 
@@ -226,23 +227,24 @@ export async function 公海客户原负责人是(db: Pick<Prisma.TransactionCli
 
 /**
  * 公海里的客户，人们 里谁是「最近一次进公海时的负责人」（回避认 Customer.poolPrevOwnerId，E-417 包 2）：回 客户 id → 那位。
- * 在公海、没删、列在 人们 里的才算；领走时列留着、不在公海的不算。不再区分占位负责人 / 真人负责人（老数据靠回填写了列）。
+ * 在公海、没删、列在 人们 里、进公海还没满 90 天（E-978 冷却，pool-cooldown.ts）的才算；领走时列留着、不在公海的不算。不再区分占位负责人 / 真人负责人（老数据靠回填写了列）。
  * 包 看全部：公海里的客户原负责人本来就看不到，读列不能被回避自己挡住
  */
-export async function 公海客户放回人们(db: Pick<Prisma.TransactionClient, "customer">, 人们: string[], 限定客户?: string[]): Promise<Map<string, string>> {
+export async function 公海客户放回人们(db: Pick<Prisma.TransactionClient, "customer">, 人们: string[], 限定客户?: string[], 现在: Date = new Date()): Promise<Map<string, string>> {
   const 出 = new Map<string, string>();
+  const 冷却内 = { is: { at: { gte: 冷却起点(现在) } } }; // E-978：进公海满 90 天的不算（他能领回、看得到）
   if (!人们.length || (限定客户 && !限定客户.length)) return 出;
   for (const 人段 of 分片(人们, 400)) {
     if (限定客户) {
       for (const 客户段 of 分片(限定客户, 400)) {
         for (const r of await 看全部(() => db.customer.findMany({
-          where: { pool: { isNot: null }, deletedAt: null, poolPrevOwnerId: { in: 人段 }, id: { in: 客户段 } },
+          where: { pool: 冷却内, deletedAt: null, poolPrevOwnerId: { in: 人段 }, id: { in: 客户段 } },
           select: { id: true, poolPrevOwnerId: true },
         }))) if (r.poolPrevOwnerId) 出.set(r.id, r.poolPrevOwnerId);
       }
     } else {
       for (const r of await 看全部(() => db.customer.findMany({
-        where: { pool: { isNot: null }, deletedAt: null, poolPrevOwnerId: { in: 人段 } },
+        where: { pool: 冷却内, deletedAt: null, poolPrevOwnerId: { in: 人段 } },
         select: { id: true, poolPrevOwnerId: true },
       }))) if (r.poolPrevOwnerId) 出.set(r.id, r.poolPrevOwnerId);
     }
@@ -253,10 +255,10 @@ export async function 公海客户放回人们(db: Pick<Prisma.TransactionClient
 /**
  * 界面灰领取按钮用（接口拦在 pool-actions.ts 领取）：这几位公海客户里原负责人是我的（Customer.poolPrevOwnerId，E-417 包 2）。回客户 id
  */
-export async function 我放出去的公海客户(们: { id: string; 在公海: boolean; salesOwnerId: string }[], 我: string): Promise<string[]> {
+export async function 我放出去的公海客户(们: { id: string; 在公海: boolean; salesOwnerId: string }[], 我: string, 现在: Date = new Date()): Promise<string[]> {
   const 公海们 = 们.filter((c) => c.在公海);
   if (!公海们.length) return [];
-  return [...(await 公海客户放回人们(prisma, [我], 公海们.map((c) => c.id))).keys()];
+  return [...(await 公海客户放回人们(prisma, [我], 公海们.map((c) => c.id), 现在)).keys()];
 }
 
 /**
