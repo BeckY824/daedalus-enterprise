@@ -110,7 +110,8 @@ describe("企业版只用项目：导入线索建线索阶段的项目", () => {
     expect((await prisma.project.findFirstOrThrow({ where: { customerId: 无.id } })).creatorId).toBe(李娜);
     // 节点日志首行记录人不跟创建人走：仍是负责人（李娜）
     const 老项目 = await prisma.project.findFirstOrThrow({ where: { customerId: 老.id } });
-    const 日志 = await prisma.projectNodeLog.findMany({ where: { projectId: 老项目.id }, orderBy: { createdAt: "asc" } });
+    const 日志 = await prisma.projectNodeLog.findMany({ where: { projectId: 老项目.id } });
+    expect(日志).toHaveLength(1);
     expect(日志[0].userId).toBe(李娜);
     expect(日志[0].userId).not.toBe(建档人);
   });
