@@ -66,11 +66,11 @@ it("线索分配卡里回收上限改了没保存：切组弹离开提示；befo
     await 框.waitFor();
     expect(await bu()).toBe(0);
     await 框.fill("5");
-    await page.waitForTimeout(200);
+    await page.waitForFunction(() => (window as unknown as { __bu: number }).__bu === 1);
     expect(await bu()).toBe(1);
     // 改回原值 = 干净：摘掉
     await 框.fill("3");
-    await page.waitForTimeout(200);
+    await page.waitForFunction(() => (window as unknown as { __bu: number }).__bu === 0);
     expect(await bu()).toBe(0);
     // 再改一次，切组弹提示
     await 框.fill("5");
