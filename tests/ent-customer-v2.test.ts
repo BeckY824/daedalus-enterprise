@@ -20,7 +20,7 @@ vi.mock("@/lib/auth", () => ({
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache, getSetting } from "@/lib/settings";
-import { 可选项, 字典定义 } from "@/lib/enterprise/dict";
+import { 可选项, 字典定义, 企业字典 } from "@/lib/enterprise/dict";
 import {
   企业级别, 认企业级别, 规整地址, 拼地址, 关联对, 另一头, 认生日, 是附件分类,
   认号码种类, 验一行号码, 老三格, 客户页摆法, 规整详细地址, 地址叫法,
@@ -192,12 +192,31 @@ describe("级别 D 改 C", () => {
 describe("字典默认", () => {
   it("分配方式、号码类型", async () => {
     expect(await 可选项("custAssign")).toEqual(["自持", "非自持", 出公海归您叫法]);
-    expect(字典定义.contactKind.默认).toEqual(["手机", "座机", "微信", "邮箱", "WhatsApp", "阿里国际站ID", "传真", "Telegram"]);
+    // T-0221（E-1107 第 6、9 题）：类型里去掉 WhatsApp、Telegram；其余各项的字典号不变（默认号跳过 4、7）
+    expect(字典定义.contactKind.默认).toEqual(["手机", "座机", "微信", "邮箱", "阿里国际站ID", "传真"]);
+    expect(字典定义.contactKind.默认号).toEqual([0, 1, 2, 3, 5, 6]);
     const 表 = await 号码种类表();
-    expect(表.map((x) => x.kind)).toEqual(["phone", "landline", "wechat", "email", "whatsapp", "wangwang", "fax", "telegram"]);
+    expect(表.map((x) => x.kind)).toEqual(["phone", "landline", "wechat", "email", "wangwang", "fax"]);
+    expect(认号码种类({ id: "dict-contactKind-5", name: "阿里国际站ID" }).kind).toBe("wangwang");
+    // 迁移前的过渡态：库里老行 kind 还是 whatsapp / telegram，仍显示老叫法
     expect(种类叫法(表, "telegram")).toBe("Telegram");
+    expect(种类叫法(表, "whatsapp")).toBe("WhatsApp");
     expect(种类叫法(表, "custom:钉钉")).toBe("钉钉");
     expect(种类叫法(表, "landline")).toBe("座机");
+  });
+
+  it("字典里 WhatsApp / Telegram 两行迁移前还启用着：号码种类表一律按停用给；新选 / 新加拦下，这位联系人原来就带着的照认", async () => {
+    await 企业字典("contactKind");
+    await prisma.entDictItem.createMany({ data: [
+      { id: "dict-contactKind-4", kind: "contactKind", name: "WhatsApp", sort: 4, active: true },
+      { id: "dict-contactKind-7", kind: "contactKind", name: "Telegram", sort: 7, active: true },
+    ] });
+    const 表 = await 号码种类表();
+    expect(表.filter((x) => ["whatsapp", "telegram"].includes(x.kind)).map((x) => [x.名, x.active])).toEqual([["WhatsApp", false], ["Telegram", false]]);
+    expect(表.find((x) => x.kind === "phone")?.active).toBe(true);
+    const 新 = await 验联系人号码们([{ kind: "whatsapp", value: "+44 7911 123456" }]);
+    expect(新).toMatchObject({ ok: false, error: expect.stringContaining("已去掉") });
+    expect(await 验联系人号码们([{ kind: "whatsapp", value: "+44 7911 123456" }], ["whatsapp"])).toMatchObject({ ok: true });
   });
 
   it("验联系人号码们：同类同号去重、乱给的类型拒、原来就有的类型认", async () => {

@@ -256,25 +256,27 @@ describe("纯函数：级别星级、查重键", () => {
     expect(await 页面释义("custType")).toEqual({});
   });
 
-  it("号码类型老库（只有前六项 + 自己加的）：补上传真、Telegram，自己加的排在后面；Telegram 被自己加的占了名就不重建", async () => {
-    for (const [i, name] of 字典定义.contactKind.默认.slice(0, 6).entries()) {
+  it("号码类型老库（只有前六项 + 自己加的）：补上传真，老的 WhatsApp 行留着不动（T-0221 迁移脚本处理），自己加的排在后面；传真被自己加的占了名就不重建", async () => {
+    const 老六 = ["手机", "座机", "微信", "邮箱", "WhatsApp", "阿里国际站ID"];
+    for (const [i, name] of 老六.entries()) {
       await prisma.entDictItem.create({ data: { id: `dict-contactKind-${i}`, kind: "contactKind", name, sort: i } });
     }
     await prisma.entDictItem.create({ data: { kind: "contactKind", name: "QQ", sort: 6 } });
     const 全 = await 企业字典("contactKind");
-    expect(全.map((x) => x.name)).toEqual([...字典定义.contactKind.默认, "QQ"]);
-    expect(全.slice(6, 8).map((x) => x.id)).toEqual(["dict-contactKind-6", "dict-contactKind-7"]);
-    expect(await 企业字典("contactKind")).toHaveLength(9);
+    expect(全.map((x) => x.name)).toEqual([...老六, "传真", "QQ"]);
+    expect(全.find((x) => x.name === "传真")?.id).toBe("dict-contactKind-6");
+    expect(全.some((x) => x.name === "Telegram")).toBe(false);
+    expect(await 企业字典("contactKind")).toHaveLength(8);
 
     await prisma.entDictItem.deleteMany();
     await prisma.setting.deleteMany({ where: { key: "entDict.defaultAdded.contactKind" } });
-    for (const [i, name] of 字典定义.contactKind.默认.slice(0, 6).entries()) {
+    for (const [i, name] of 老六.entries()) {
       await prisma.entDictItem.create({ data: { id: `dict-contactKind-${i}`, kind: "contactKind", name, sort: i } });
     }
-    await prisma.entDictItem.create({ data: { kind: "contactKind", name: "Telegram", sort: 6 } });
+    await prisma.entDictItem.create({ data: { kind: "contactKind", name: "传真", sort: 6 } });
     const 再 = await 企业字典("contactKind");
-    expect(再.map((x) => x.name)).toEqual(["手机", "座机", "微信", "邮箱", "WhatsApp", "阿里国际站ID", "传真", "Telegram"]);
-    expect(再.some((x) => x.id === "dict-contactKind-7")).toBe(false);
+    expect(再.map((x) => x.name)).toEqual([...老六, "传真"]);
+    expect(再.some((x) => x.id === "dict-contactKind-6")).toBe(false);
   });
 });
 
@@ -438,20 +440,20 @@ describe("联系方式查重", () => {
     expect((await saveContact({ id: 李.id, customerId: 乙, name: "李七", isPrimary: false, phone: "13900000072", position: "经理", 版本: 李.updatedAt.toISOString() })).ok).toBe(true);
   });
 
-  it("传真、Telegram 也查重：传真只比数字，Telegram 用户名去 @ 不分大小写；saveContact 撞了不存", async () => {
+  it("传真也查重（只比数字）；迁移前库里老的 Telegram 行照样参与查重，但新加 Telegram 一律拦（T-0221）", async () => {
     const 甲 = await 新建id();
     const 乙 = await 新建id();
-    const 张 = await 建联系人(甲, "张三示例", [{ kind: "fax", value: "021-1234 5678" }, { kind: "telegram", value: "@Shi_Li01" }]);
+    const 张 = await 建联系人(甲, "张三示例", [{ kind: "fax", value: "021-1234 5678" }]);
+    // 迁移前的老行：直接写库（页面已经不能新加了）
+    await prisma.contactMethod.create({ data: { customerId: 甲, contactId: 张, kind: "telegram", value: "@Shi_Li01", numberKey: "shi_li01" } });
     const 存 = (号: { kind: string; value: string }) => saveContact({ customerId: 乙, name: "李四示例", isPrimary: false, 企业: { 号码们: [号] } });
     expect(await 存({ kind: "fax", value: "(021) 12345678" })).toMatchObject({ ok: false, 撞了: [{ contactId: 张, kind: "fax" }] });
-    expect(await 存({ kind: "telegram", value: "shi_li01" })).toMatchObject({ ok: false, 撞了: [{ contactId: 张, kind: "telegram" }] });
+    expect(await 存({ kind: "telegram", value: "shi_li01" })).toMatchObject({ ok: false, error: expect.stringContaining("已去掉") });
+    expect(await 存({ kind: "whatsapp", value: "+44 7911 123456" })).toMatchObject({ ok: false, error: expect.stringContaining("已去掉") });
     // 同一个号换了类型也算撞（11-20 全局查重）
     expect(await 存({ kind: "landline", value: "021-12345678" })).toMatchObject({ ok: false, 撞了: [{ contactId: 张, kind: "landline" }] });
     expect(await prisma.contactMethod.findMany({ where: { contactId: 张 }, select: { kind: true, numberKey: true }, orderBy: { kind: "asc" } }))
       .toEqual([{ kind: "fax", numberKey: "02112345678" }, { kind: "telegram", numberKey: "shi_li01" }]);
-    // Telegram 写号码的，和手机一样去 +86
-    await 建联系人(甲, "王五示例", [{ kind: "telegram", value: "+86 139 0000 0051" }]);
-    expect(await 存({ kind: "telegram", value: "13900000051" })).toMatchObject({ ok: false });
   });
 
   it("撞号那一句：看得到说名字和客户，看不到只说负责人", () => {

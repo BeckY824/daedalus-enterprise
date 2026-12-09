@@ -66,9 +66,11 @@ export const 字典定义: Record<字典种类, { 名: string; 说明: string; �
   /*
     联系人号码类型（2026-10-29，定稿 P5 第 24 条）：联系人「联系方式」一行 = 类型 + 号码。
     默认几项按序号对到 ContactMethod.kind（customer-v2.ts 内置号码种类），改名不影响已存的号；自己加的存成 custom:<叫法>。
-    10-30 末尾加了传真、Telegram（只能往后加，序号对着 内置号码种类）
+    10-30 末尾加了传真、Telegram（只能往后加，序号对着 内置号码种类）。
+    12-09 T-0221（Even E-1107 第 6、9 题）：去掉 WhatsApp（号 4）、Telegram（号 7），默认号跳过它们，其余各项 id 不变；
+    库里老行 kind = whatsapp / telegram 还认得、显示老叫法（见 号码类型退役名），迁移脚本 scripts/ent-t0221-contact-kinds.ts 把号码并入手机、Telegram 转备注
   */
-  contactKind: { 名: "号码类型", 说明: "联系人联系方式的类型。", 默认: ["手机", "座机", "微信", "邮箱", "WhatsApp", "阿里国际站ID", "传真", "Telegram"] },
+  contactKind: { 名: "号码类型", 说明: "联系人联系方式的类型。", 默认: ["手机", "座机", "微信", "邮箱", "阿里国际站ID", "传真"], 默认号: [0, 1, 2, 3, 5, 6] },
   /*
     项目画像五项（2026-10-29）：项目详情页「项目画像」里填，都可不填，存在 Project 的五列上（迁移 087）。
     需求类型（10-31 前叫产品需求）可多选，另外四项单选。这五类不带「其他」：选项不够就在这里加
@@ -212,6 +214,11 @@ export function 字典项释义(kind: 字典种类, id: string): string | null {
   const i = 默认序号of(kind, Number(m[2]));
   return i < 0 ? null : (字典定义[kind].释义?.[i] ?? null);
 }
+
+/** 号码类型里已去掉的两项（字典号 → 老叫法）：内置号码种类 里还留着它们的位置，库里老行显示用 */
+export const 号码类型退役名: Readonly<Record<number, string>> = { 4: "WhatsApp", 7: "Telegram" };
+/** 内置号码种类 第 n 项（= 字典号）的默认叫法：现在字典里有的取字典，已去掉的取老叫法 */
+export const 内置号码叫法 = (n: number): string => { const i = 默认序号of("contactKind", n); return i >= 0 ? 字典定义.contactKind.默认[i] : (号码类型退役名[n] ?? ""); };
 
 /** 第 i 个默认项的 id 序号（见上面 默认号） */
 export const 默认号of = (kind: 字典种类, i: number) => 字典定义[kind].默认号?.[i] ?? i;
