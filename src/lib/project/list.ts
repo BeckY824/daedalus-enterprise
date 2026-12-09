@@ -822,13 +822,13 @@ async function 拼项目行(
     ...(企 && 是历史成交无合同(p) ? { 历史成交无合同: true as const } : {}),
     // 指定分配时间（PR3）：还没到点的定时，负责人那格写「定时 11-20 15:00」，悬停看分给谁
     ...(企 && p.awaitAssignAt && !p.pooledAt && p.scheduledAssignAt ? { 定时分配: { 时: 短时刻(p.scheduledAssignAt, 今) ?? "", 给谁: p.scheduledAssignTo ? 名字.get(p.scheduledAssignTo) ?? "已不在的成员" : null } } : {}),
-    ...(企 ? { 即将回收: 将收(p), 回收日: 规则 && !p.pooledAt ? 项目回收日(规则, p, 超时线们) : null, 下一步时间: p.nextStepAt ? dayjs(p.nextStepAt).format("YYYY-MM-DD") : null, 下一步墙钟: 下一步墙钟(p.nextStepAt), 能改下一步: !跳过 && 能改项目下一步时间(me, p, 下一步组织), 指定回复: p.replyStartAt || p.replyEndAt ? 指定回复文字(p.replyStartAt, p.replyEndAt, 今) : null } : {}),
+    ...(企 ? { 即将回收: 将收(p), 回收日: 规则 && !p.pooledAt ? 项目回收日(规则, p, 超时线们) : null, 下一步时间: p.nextStepAt ? dayjs(p.nextStepAt).format("YYYY-MM-DD") : null, 下一步墙钟: 下一步墙钟(p.nextStepAt), 能改下一步: !跳过 && !仅创行.has(p.id) && 能改项目下一步时间(me, p, 下一步组织), 指定回复: p.replyStartAt || p.replyEndAt ? 指定回复文字(p.replyStartAt, p.replyEndAt, 今) : null } : {}),
     // 项目来源和渠道统计同一条规则：项目自己选的优先，没选跟客户来源（lib/enterprise/channel-stats.ts 项目算哪个渠道）；客户不露时不拿客户的来源
     ...(企 ? { expectedDealAt: p.expectedDealAt ? dayjs(p.expectedDealAt).format("YYYY-MM-DD") : null, 已立项天数: 已立项天数(p.createdAt, 今), 项目来源: p.channel?.name ?? (可见.has(p.customerId) ? p.customer.channel?.name : null) ?? null, level: p.level, 项目标签: p.projTag, 备货状态: p.stockStatus, 物流状态: p.logisticsStatus, 物流单号: p.trackingNo } : {}),
     ...(收回 ? { 收回次数: 收回.get(p.id) ?? 0 } : {}),
     ...市场格(p),
     ...(仅创行.has(p.id) ? { 创建人只读: true as const } : {}),
-    amount: 仅创行.has(p.id) ? 0 : p.amount, currency: p.currency, contractAmount: 仅创行.has(p.id) ? null : p.contractAmount, contractCurrency: p.contractCurrency, ...(p.amountPending ? { amountPending: true as const } : {}), updatedAt: p.updatedAt.toISOString(), createdAt: p.createdAt.toISOString(),
+    amount: 仅创行.has(p.id) ? 0 : p.amount, currency: p.currency, contractAmount: 仅创行.has(p.id) ? null : p.contractAmount, contractCurrency: p.contractCurrency, ...(p.amountPending && !仅创行.has(p.id) ? { amountPending: true as const } : {}), updatedAt: p.updatedAt.toISOString(), createdAt: p.createdAt.toISOString(),
   }));
 }
 

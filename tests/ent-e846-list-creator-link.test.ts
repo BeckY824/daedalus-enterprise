@@ -88,6 +88,10 @@ describe("E-846 项目列表 / 看板：创建人点得进自己建的项目", (
     expect(卡.创建人只读).toBe(true);
     expect(卡.amount).toBe(0);
     expect(卡.contractAmount).toBeNull();
+    // 接口不透出「金额待核」、也不能改下一步
+    expect(行.amountPending).toBeUndefined();
+    expect(卡.amountPending).toBeUndefined();
+    expect(行.能改下一步 ?? false).toBe(false);
     // 行数据里没有底价 / 提成 / 客户负责人 / 客户级别这类键，也没有原金额（4321 / 8765 按字段值断言，不扫整串）
     for (const r of [行, 卡]) {
       expect(Object.keys(r).filter((k) => /底价|提成|commission|floor|客户负责|客户级别/i.test(k))).toEqual([]);
@@ -107,5 +111,15 @@ describe("E-846 项目列表 / 看板：创建人点得进自己建的项目", (
   it("别的市场成员不因此多看到别人建的圈外项目", async () => {
     const id = await 项目("别人建的", 同事, 渠运);
     expect((await 读行(渠运乙)).map((r) => r.id)).not.toContain(id);
+  });
+});
+
+describe("E-846 看板：创建人只读卡不可拖", () => {
+  it("board-drag 的 能拖 同时认 只看进度 与 创建人只读（源码守门）", async () => {
+    const { readFileSync } = await import("node:fs");
+    const 源 = readFileSync("src/app/(app)/projects/board-drag.tsx", "utf8");
+    const 行 = 源.split("\n").find((l) => l.includes("const 能拖 ="))!;
+    expect(行).toContain("!r.只看进度");
+    expect(行).toContain("!r.创建人只读");
   });
 });
