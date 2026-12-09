@@ -14,7 +14,7 @@ export const 只有总管理能改 = "只有总管理能改";
 
 export type 开关键 =
   | "org_scope" | "field_perm" | "lead_assign" | "no_quota" | "reply_overdue" | "lead_giveup" | "market_review" | "block_meaningless" | "quiet_hours"
-  | "node_advance" | "first_two" | "fill_period" | "push_perm" | "record_only" | "hide_nurture"
+  | "node_advance" | "first_two" | "push_perm" | "record_only" | "hide_nurture"
   | "hold_cap" | "node_timeout" | "record_only_recall" | "tri_state"
   | "feishu_push" | "sync_feishu" | "coach_rec" | "scan_detect" | "repeat_sleep_assign" | "pending_claim_remind" | "market_judge"
   | "paste_direct_write" | "paste_confirm_first" | "paste_autofill" | "paste_autoadvance";
@@ -150,10 +150,6 @@ export const 开关表: readonly 开关定义[] = [
     开后果: "打开开关本身不挪任何项目。已经停在潜客培育的在推项目，项目模式 → 阶段规则里会列出「将挪动 N 个项目、转为普通跟进计划 M 条」的清单（只有总管理看得到），点「确认挪动」后才一次性挪到线索验证并留痕（清单之后变了就一个都不挪）；重复点不会重复挪。",
     影响: "市场、销售、总管理（{全员} 人）", when: "开关立即；已停在潜客培育的项目要在设置里确认清单后才挪", 默认: false, 关不问: true,
     off: "关掉只恢复显示：已挪到线索验证的项目不挪回，「还需培育」选项回来；统计恢复单列潜客培育（历史数不重算）" },
-  { k: "fill_period", g: "flow", 名: "需求状态补全期", tab: "project", 找: "阶段规则", 位: "项目模式 → 阶段规则", alias: "补全 导入 老数据",
-    what: "开着：只有销售管理、总管理能往前推进程，负责人只补字段、记沟通；填齐必填也不自动推。补完记得关。",
-    影响: "负责人、销售管理", when: "立即", 默认: false,
-    off: "关掉以后负责人照常往前推，填齐必填的项目下次保存时自动推" },
   { k: "push_perm", g: "flow", 名: "谁能往前推进程", tab: "project", 找: "阶段规则", 位: "项目模式 → 阶段规则", alias: "推进权限 上级 负责人可推 仅上级推",
     opts: [["负责人可推", "负责人本人往前推；上级只看、只转让"], ["仅上级推", "有直属上级的负责人自己推不动，由直属上级和总管理推；没有直属上级的照旧自己推"]],
     what: "二选一：负责人可推 / 仅上级推。往后退、点结局不归这条管。",

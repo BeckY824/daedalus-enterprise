@@ -51,7 +51,7 @@ import { 勾已开票 } from "@/lib/project/invoiced";
 import { 标提成已线下结清, 判待判定提成, type 判定选择 } from "@/lib/project/commission-offline";
 import { 切金额待核 } from "@/lib/project/amount-pending";
 import { 核无效原因附件, 需附件的无效原因, 凭证附件编号 } from "@/lib/enterprise/invalid-attach-gate";
-import { 读必填数据, 有效沟通差of, 补全期不给, 往前推不给, 能改节点, 上级只推, 直属才推, 只有负责人改进程, 改节点, 终止进程, 勾交付, 加角色, 改角色, 加异常类别, 改异常类别, 删项目, 交付项们, 改项目, type 编辑项目改动, 加组员, 回邀请, 换组员角色, 移出组员, 放回公海, 领取公海项目, 持有上限起点, 写前核上限, 整批超上限, 记项目沟通, 超时预览, 公海超时收回, 超时成员线, 超时线, 补回收起点留痕, 回收认的最近跟进, 能管项目, 能改项目下一步时间, type 交付项 } from "@/lib/project/db";
+import { 读必填数据, 有效沟通差of, 往前推不给, 能改节点, 上级只推, 直属才推, 只有负责人改进程, 改节点, 终止进程, 勾交付, 加角色, 改角色, 加异常类别, 改异常类别, 删项目, 交付项们, 改项目, type 编辑项目改动, 加组员, 回邀请, 换组员角色, 移出组员, 放回公海, 领取公海项目, 持有上限起点, 写前核上限, 整批超上限, 记项目沟通, 超时预览, 公海超时收回, 超时成员线, 超时线, 补回收起点留痕, 回收认的最近跟进, 能管项目, 能改项目下一步时间, type 交付项 } from "@/lib/project/db";
 import { 合上改动, 三态改动摘要, 负责人可推, type 规则改动 } from "@/lib/project/org-rules";
 import { 组织规则改动摘要 } from "@/lib/project/org-rules-diff";
 import { 读组织规则, 生效组织规则, 存组织规则 } from "@/lib/project/org-rules-store";
@@ -671,8 +671,8 @@ export async function 看板推进预检(projectId: string, 到: 位置): Promis
     if (!往前 || !项目按必填走(规则, p)) return { ok: true, 还差: [] };
     const 差 = 必填还差(规则, await 读必填数据(prisma, p, 规则));
     // 缺着必填拖不过去 = 被拦一次（必填拦截记录，客户 11-23）；卡片弹回、就地补填。补齐后真推再被拦，10 分钟内不重复记。
-    // 和 记完成节点被拦 同一套排除：待分配占位、补全期、往前推不给（「仅上级推」时负责人本人往前推）是没权限，真推也推不动，不记
-    const 没权限 = 待分配占位(me, p) || (企业版() && 补全期不给(me, org, 规则)) || 往前推不给(me, p.ownerId, 推的组织, 负责人可推(规则));
+    // 和 记完成节点被拦 同一套排除：待分配占位、往前推不给（「仅上级推」时负责人本人往前推）是没权限，真推也推不动，不记
+    const 没权限 = 待分配占位(me, p) || 往前推不给(me, p.ownerId, 推的组织, 负责人可推(规则));
     if (差.length && !没权限) {
       await 记必填拦截(prisma, {
         userId: me.id, p: { id: p.id, customerId: p.customerId, phase: 现.phase, node: 现.node }, 到: { phase: 去.phase, node: 去.node },
@@ -687,7 +687,7 @@ export async function 看板推进预检(projectId: string, 到: 位置): Promis
  * 项目页「完成节点」被缺必填拦下、没经服务端推进时记一次被拦（必填拦截记录，客户 11-23）：
  *   - 这个节点还差必填、点了弹出补填框（节点必填）
  *   - 推过线索验证还缺几样、按钮灰着、点了灰按钮（线索验证 / 本节点沟通，节点推进开关关着也有）
- * 只认服务端自己算的，和 改节点 同一套判断、同样的先后：能推这个项目（负责人或「仅上级推」下的直属上级）、不是补全期 / 推进权限挡下的、
+ * 只认服务端自己算的，和 改节点 同一套判断、同样的先后：能推这个项目（负责人或「仅上级推」下的直属上级）、不是推进权限挡下的、
  * 往前一格；先看推进关、再看节点必填。界面交的只有项目 id。只留痕、不回话
  */
 export async function 记完成节点被拦(projectId: string): Promise<void> {
@@ -701,7 +701,7 @@ export async function 记完成节点被拦(projectId: string): Promise<void> {
     const 推的组织 = await 直属才推(org);
     const 自己能 = 能改节点(me, p, org);
     if (!自己能 && !上级只推(me, p, 推的组织, 规则)) return;
-    if (待分配占位(me, p) || 补全期不给(me, org, 规则) || 往前推不给(me, p.ownerId, 推的组织, 负责人可推(规则))) return;
+    if (待分配占位(me, p) || 往前推不给(me, p.ownerId, 推的组织, 负责人可推(规则))) return;
     const 字典 = 字典of(true, 规则.阶段.出口叫法);
     const 现 = 本套位置(p, 字典);
     const 下 = 下一步(现, 字典);

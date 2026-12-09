@@ -48,7 +48,7 @@ const props = (身份: "系统管理员" | "只读管理员" | "成员") => ({
 const 现状 = (改: Record<string, unknown> = {}) => ({
   ok: true,
   值: { org_scope: true, field_perm: true, lead_assign: false, no_quota: false, reply_overdue: true, lead_giveup: true, market_review: true, block_meaningless: true, quiet_hours: true,
-    node_advance: true, first_two: false, fill_period: false, push_perm: "负责人可推", hold_cap: true, node_timeout: false, tri_state: false, record_only: false, record_only_recall: false,
+    node_advance: true, first_two: false, push_perm: "负责人可推", hold_cap: true, node_timeout: false, tri_state: false, record_only: false, record_only_recall: false,
     feishu_push: true, sync_feishu: false, coach_rec: false, scan_detect: true, repeat_sleep_assign: false, pending_claim_remind: false, hide_nurture: false, market_judge: false, paste_direct_write: false, paste_confirm_first: false, paste_autofill: true, paste_autoadvance: true, ...改 },
   全员: 43,
   组织规则: { 公海: { 持有上限开: true, 默认上限: 999, 每人上限: {}, 多项目客户: "客户可转让" } },
@@ -78,7 +78,7 @@ it("系统管理员：目录「团队与权限」第一项是开关总览；30 �
     expect(页签.indexOf("开关总览")).toBe(页签.indexOf("团队成员") - 1);
     expect(await page.getByRole("tab", { name: /开关总览/ }).getAttribute("aria-selected")).toBe("true");
     const 左 = await page.locator(".sw-card").evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().left)));
-    expect(左).toHaveLength(30);
+    expect(左).toHaveLength(29);
     expect(new Set(左).size).toBe(1);
     expect(await page.getByTestId("sw-parent-no_quota").innerText()).toBe("属于：线索分配和配额");
     expect(await page.getByTestId("sw-parent-lead_giveup").innerText()).toBe("属于：线索分配和配额");

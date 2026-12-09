@@ -7,6 +7,7 @@
  * 原因值是字典里的一项（客户服务器上写入的数据，不在默认项里），所以按值认，文案只写在这里一处。
  */
 import { prisma } from "@/lib/prisma";
+import { 分段查 } from "@/lib/sql-chunk";
 import type { Prisma } from "@/generated/prisma";
 import { 不算沟通的类型 } from "@/lib/enterprise/tri-state-quota";
 import { 不是同号留痕 } from "@/lib/enterprise/same-number-mark";
@@ -84,9 +85,11 @@ export async function 列无效凭证(where: { customerId?: string; projectId?: 
  * 范围：只认本人上传、且属本项目或本批客户的（防别人的凭证编号混进审计）
  */
 export async function 凭证附件编号(凭证ids: readonly unknown[], 范围: { 用户: string; 项目?: string | null; 客户们?: readonly string[] }, 库: Prisma.TransactionClient = prisma): Promise<string[]> {
-  const ids = 凭证ids.filter((x): x is string => typeof x === "string" && !!x);
+  const ids = [...new Set(凭证ids.filter((x): x is string => typeof x === "string" && !!x))];
   if (!ids.length) return [];
-  const 属于 = [...(范围.项目 ? [{ projectId: 范围.项目 }] : []), ...(范围.客户们?.length ? [{ customerId: { in: [...范围.客户们] } }] : [])];
-  if (!属于.length) return [];
-  return (await 库.entInvalidProof.findMany({ where: { id: { in: ids }, usedAt: { not: null }, createdById: 范围.用户, OR: 属于 }, select: { attachmentId: true } })).map((x) => x.attachmentId);
+  const 客户集 = new Set(范围.客户们 ?? []);
+  if (!范围.项目 && !客户集.size) return [];
+  // 凭证 id 和客户们 各可到 500 个（公海批量标无效），原来两个 in 放一句里会过 999：按凭证 id 分段查，「属于本项目或本批客户」在内存里判（同原 OR 条件）
+  const 行们 = await 分段查(ids, (段) => 库.entInvalidProof.findMany({ where: { id: { in: 段 }, usedAt: { not: null }, createdById: 范围.用户 }, select: { attachmentId: true, projectId: true, customerId: true } }));
+  return 行们.filter((x) => (范围.项目 ? x.projectId === 范围.项目 : false) || 客户集.has(x.customerId)).map((x) => x.attachmentId);
 }

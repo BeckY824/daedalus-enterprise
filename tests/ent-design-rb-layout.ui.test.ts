@@ -322,7 +322,7 @@ it.each([1024, 1280, 390])("数据·现在 %ipx：漏斗个数在条外不压条
   expect(await page.locator(".data-shell-body > * > p.muted", { hasText: "已经结束的" }).count()).toBe(0);
   const 卡点 = page.locator('section[aria-label="卡点"]');
   expect(字(await 卡点.locator(".section-title").innerText())).toBe("卡点（9）");
-  expect(字(await 卡点.locator(".rkpi-blk-sum").innerText())).toContain(字("未解决 9 条 · 按阻碍主体前 3：客户 5"));
+  expect(字(await 卡点.locator(".rkpi-blk-sum").innerText())).toContain(字("未解决卡点 9 条 · 原因前三：客户 5"));
   expect(await 卡点.getByRole("link", { name: "去卡点页签 ›" }).getAttribute("href")).toBe("/overview?tab=block");
   expect(await page.locator('section[aria-label="卡点分布"]').count()).toBe(0);
   expect(await 不横滚(page)).toBe(true);
