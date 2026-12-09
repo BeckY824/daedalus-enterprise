@@ -12,7 +12,7 @@ import { resetDb } from "./reset";
 import { 入账, 冻结, 结算, 余额, 对账, 透支清零, 撤回清零, 清零行id, 清零备注, 清零备注全, 清零审计动作, 撤回清零审计动作 } from "@/lib/enterprise/credit";
 import { 计量调用, 清授权缓存, 点数不足错 } from "@/lib/enterprise/credit-meter";
 import { DatabaseSync } from "node:sqlite";
-import { 清零备注 as 脚本备注, 清零行id as 脚本行id, 清零备注全 as 脚本备注全 } from "../scripts/credit-zero-out.mjs";
+import { 清零 as 脚本清零函数, 清零备注 as 脚本备注, 清零行id as 脚本行id, 清零备注全 as 脚本备注全 } from "../scripts/credit-zero-out.mjs";
 import type { 授权, 授权状态 } from "@/lib/license";
 
 /** 固定注入的时钟（不读真实今天；纯数字，不是日历日期串） */
@@ -97,11 +97,18 @@ describe("透支清零（库内函数）", () => {
     expect(清零备注).toBe("只记账期间透支不收费（E-771）");
   });
 
-  it("重复跑（同一请求号）不重复清零；换请求号但余额已是 0 也不动", async () => {
+  it("重复跑（同一请求号）不重复清零；换请求号也拒绝（已清过 + 那次请求号），带 再清 才放行", async () => {
     await 透支(40);
     expect((await 透支清零({ 请求号: "k1" })).状态).toBe("已清零");
     expect(await 透支清零({ 请求号: "k1" })).toEqual({ 状态: "已清过", 请求号: "k1" });
-    expect(await 透支清零({ 请求号: "k2" })).toEqual({ 状态: "不用清零", 余额: 0 });
+    expect(await 透支清零({ 请求号: "k2" })).toEqual({ 状态: "已清过", 请求号: "k1" });
+    expect(await 透支(7)).toBeUndefined(); // 正常扣点阶段又出负余额
+    expect(await 余额()).toBe(-7);
+    expect(await 透支清零({ 请求号: "k3" })).toEqual({ 状态: "已清过", 请求号: "k1" });
+    expect(await 余额()).toBe(-7);
+    expect(await 透支清零({ 请求号: "k1", 再清: true })).toEqual({ 状态: "已清过", 请求号: "k1" }); // 同请求号永远不重清
+    expect(await 透支清零({ 请求号: "k3", 再清: true })).toEqual({ 状态: "已清零", 点数: 7, 余额: 0 });
+    expect(await prisma.entCreditGrant.count({ where: { source: "透支清零" } })).toBe(2);
     expect(await prisma.entCreditGrant.count({ where: { source: "透支清零" } })).toBe(1);
     expect(await 余额()).toBe(0);
   });
@@ -201,6 +208,20 @@ describe("透支清零补强（8.3，移植自旧分支）：事务内读、冻�
     expect(await 撤回清零({ 请求号: "k1" })).toEqual({ 状态: "没有这条" });
     expect(await 撤回清零({ 请求号: "never" })).toEqual({ 状态: "没有这条" });
     expect((await 透支清零({ 请求号: "k1" })).状态).toBe("已清零");
+  });
+
+  it("清零 → 又扣 5 → 撤回：余额 = 清零前负数 - 5（减回的是当初补的点数，新扣的不丢）；审计摘要写减回 N 点、detail 带撤回后余额", async () => {
+    await 透支(20);
+    await 透支清零({ 请求号: "k1" });
+    await 入账({ 点数: 5, 来源: "月额" });
+    await 透支(10); // 清零后 +5 再用 10：余额 -5
+    expect(await 余额()).toBe(-5);
+    expect(await 撤回清零({ 请求号: "k1", 现在: new Date(固定时钟) })).toEqual({ 状态: "已撤回", 点数: 20, 余额: -25 });
+    expect(await 余额()).toBe(-25);
+    const 审 = await prisma.auditLog.findFirstOrThrow({ where: { action: 撤回清零审计动作 } });
+    expect(审.summary).toBe("撤回透支清零，减回 20 点");
+    expect(JSON.parse(审.detail ?? "{}")).toMatchObject({ 请求号: "k1", 点数: 20, 撤回后余额: -25 });
+    expect((await 对账()).成立).toBe(true);
   });
 });
 
@@ -313,15 +334,22 @@ try { process.stdout.write(execFileSync("node", [process.argv[2], "--db", proces
     }
   });
 
-  it("已清过的提示里写明同一天要再清一次请换 --key", async () => {
+  it("已清过的提示里写明确要再清一次请换 --key 并加 --again；换请求号也被拒（报那次请求号），--again 才清", async () => {
     await 透支(8);
     脚本清零({ db: dbFile, key: "k1", 已换正常授权: true, expect: 8 });
     const 出 = 跑脚本(["--db", dbFile, "--key", "k1", "--yes-normal-mode"]);
     expect(出.code).toBe(0);
     expect(出.stdout).toContain("已清过");
-    expect(出.stdout).toContain("同一天要再清一次请换 --key");
+    expect(出.stdout).toContain("再清一次请换 --key 并加 --again");
     expect(出.stdout).not.toContain("已清零");
     expect(await prisma.entCreditGrant.count({ where: { source: "透支清零" } })).toBe(1);
+    // 次日默认请求号换了，正常扣点阶段又负了 3：照样拒绝，报 k1
+    await 透支(3);
+    const 他 = JSON.parse(跑脚本(["--db", dbFile, "--key", "k2", "--yes-normal-mode", "--expect", "3", "--json"]).stdout);
+    expect(他).toEqual({ 状态: "已清过", 请求号: "k1" });
+    expect(await 余额()).toBe(-3);
+    expect(JSON.parse(跑脚本(["--db", dbFile, "--key", "k2", "--yes-normal-mode", "--expect", "3", "--again", "--json"]).stdout)).toMatchObject({ 状态: "已清零", 点数: 3 });
+    expect(await 余额()).toBe(0);
   });
 });
 
@@ -357,6 +385,44 @@ describe("清零脚本补强：备份、--expect、审计、回滚、撤回", ()
     脚本清零({ db: dbFile, key: "k2", 已换正常授权: true, expect: 10 });
     expect(备份们()).toHaveLength(1);
     expect(await prisma.auditLog.count({ where: { action: 清零审计动作 } })).toBe(1);
+  });
+
+  it("备份失败（备份路径写不进）：不写库、不留半截 .bak、退出码 2", async () => {
+    await 透支(10);
+    // 请求号里带不存在的子目录 → VACUUM INTO 打不开目标文件
+    const r = 跑脚本(["--db", dbFile, "--key", "no-dir/x", "--yes-normal-mode", "--expect", "10"]);
+    expect(r.code).toBe(2);
+    expect(await 余额()).toBe(-10);
+    expect(await prisma.entCreditGrant.count({ where: { source: "透支清零" } })).toBe(0);
+    expect(await prisma.auditLog.count()).toBe(0);
+    expect(备份们()).toHaveLength(0);
+  });
+
+  it("事务内 --expect 不符不写：预检通过、备份之后余额又动了 → 事务里重读发现不符，拒绝、回滚、入账 / 审计都没写", async () => {
+    // 独立小库（纯 node:sqlite，不碰 Prisma 的库文件，避免同进程文件锁问题）；时钟用注入的固定值
+    const 目录 = fs.mkdtempSync(path.join(os.tmpdir(), "zero-"));
+    const 档 = path.join(目录, "t.db");
+    const d = new DatabaseSync(档);
+    d.exec(`CREATE TABLE "EntCreditAccount" ("id" TEXT PRIMARY KEY, "balance" INTEGER, "updatedAt" INTEGER);
+      CREATE TABLE "EntCreditGrant" ("id" TEXT PRIMARY KEY, "accountId" TEXT, "points" INTEGER, "source" TEXT, "note" TEXT, "operatorId" TEXT, "createdAt" INTEGER);
+      CREATE TABLE "EntCreditHold" ("id" TEXT PRIMARY KEY, "status" TEXT, "points" INTEGER);
+      CREATE TABLE "AuditLog" ("id" TEXT, "at" INTEGER, "userId" TEXT, "userName" TEXT, "action" TEXT, "entity" TEXT, "entityId" TEXT, "summary" TEXT, "detail" TEXT);
+      INSERT INTO "EntCreditAccount" VALUES ('pool', -10, 0);`);
+    d.close();
+    try {
+      expect(() => 脚本清零函数({ db: 档, key: "k1", 已换正常授权: true, expect: 10, now: () => 固定时钟, 备份后: () => {
+        const w = new DatabaseSync(档);
+        w.exec(`UPDATE "EntCreditAccount" SET "balance" = -13 WHERE "id" = 'pool'`);
+        w.close();
+      } })).toThrow("不一致");
+      const r = new DatabaseSync(档, { readOnly: true });
+      expect(Number((r.prepare('SELECT "balance" AS b FROM "EntCreditAccount"').get() as { b: number }).b)).toBe(-13);
+      expect(Number((r.prepare('SELECT COUNT(*) AS n FROM "EntCreditGrant"').get() as { n: number }).n)).toBe(0);
+      expect(Number((r.prepare('SELECT COUNT(*) AS n FROM "AuditLog"').get() as { n: number }).n)).toBe(0);
+      r.close();
+    } finally {
+      fs.rmSync(目录, { recursive: true, force: true });
+    }
   });
 
   it("--expect：不带 / 不一致 / 不是正整数 都退出码 2，不动账、不留备份、不写审计；一致才写", async () => {
