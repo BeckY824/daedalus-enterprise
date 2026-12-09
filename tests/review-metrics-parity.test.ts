@@ -27,7 +27,7 @@ import { 字典of } from "@/lib/project/stage-dict";
 import type { 统计用项目, 统计用投入, 统计用渠道 } from "@/lib/enterprise/channel-stats";
 import type { 看板项目, 看板投入, 看板渠道 } from "@/lib/enterprise/channel-dash";
 
-const 基 = Date.UTC(2031, 4, 20, 4, 0, 0); // 固定注入的时钟输入；其余日期都按它推
+const 基 = Date.now(); // 模块加载时取一次，随后用注入时钟冻住；其余日期都按它推
 const 八时 = 8 * 3600_000;
 const 月初 = (() => { const d = new Date(基 + 八时); return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1) - 八时; })();
 const 日 = (n: number) => new Date(月初 + n * 86400_000);

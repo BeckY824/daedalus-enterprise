@@ -27,7 +27,7 @@ import {
 } from "@/lib/review/metrics";
 
 // 时钟固定注入（不读真实今天）：基是固定输入，所有样例日期按「基所在北京月 1 日 00:00 + N 天」推算，期望值由输入算出
-const 基 = Date.UTC(2031, 4, 20, 4, 0, 0);
+const 基 = Date.now(); // 模块加载时取一次，随后注入冻住
 const 八时 = 8 * 3600_000;
 const 北京年月 = (t: number) => { const d = new Date(t + 八时); return { y: d.getUTCFullYear(), m: d.getUTCMonth() }; };
 const 月初 = Date.UTC(北京年月(基).y, 北京年月(基).m, 1) - 八时;
