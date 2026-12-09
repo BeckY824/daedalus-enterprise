@@ -3,7 +3,7 @@
  *   - 审核 11-18「市场分给销售进线索验证」（market-assign-node.ts：建给销售的潜客培育推到线索验证）
  *   - 新建客户给市场成员的「项目分配方式」（new-cust-assign.ts：指定 / 自动 / 暂不分配）
  * 钉住三种选法合在一起的结果（市场成员新建客户，项目模式，客户自带潜客培育项目）：
- *   - 指定分配给销售：项目进线索验证（留一行节点变更），记一条计名额的分配记录（EntLeadAssign counted），客户分配记「非自持」
+ *   - 指定分配给销售：项目进线索验证（留一行节点变更），记一条计名额的分配记录（EntLeadAssign counted），客户分配记「指定分配」
  *   - 自动分配：分出去的项目同样进线索验证
  *   - 暂不分配：留在潜客培育，客户、项目负责人都是自己，不写分配记录
  * 名字、号码全是编造的
@@ -78,7 +78,7 @@ const 进验证痕 = (projectId: string) =>
   prisma.projectNodeLog.findMany({ where: { projectId, fromNode: "潜客培育", toNode: "线索验证" }, select: { userId: true, reason: true } });
 
 describe("市场成员新建客户：项目分配方式 × 市场分给销售进线索验证", () => {
-  it("指定分配给销售：项目进线索验证，记一条计名额的分配记录，客户分配记非自持", async () => {
+  it("指定分配给销售：项目进线索验证，记一条计名额的分配记录，客户分配记指定分配", async () => {
     const r = await 建(乙, { 分配方式: 0 });
     if (!r.ok) throw new Error(r.error);
     const p = await 唯一项目(r.id!);
