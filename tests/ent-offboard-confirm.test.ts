@@ -212,7 +212,7 @@ describe("接手人确认：才真转", () => {
     expect(await 归谁(d.c.id)).toBe(离职);
     当(接手);
     const r = await 确认交接(id);
-    expect(r).toEqual({ ok: true, 客户: 1, 说: "已接手 1 位客户" });
+    expect(r).toMatchObject({ ok: true, 客户: 1, 说: "已接手 1 位客户", 接手: { 总数: 1 } });
     expect(await 状态(id)).toBe("已确认");
     expect(await 归谁(d.c.id)).toBe(接手);
     expect(await 项目归谁(d.p跟客户.id)).toBe(接手);
