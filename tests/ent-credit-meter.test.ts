@@ -2,12 +2,14 @@
  * P2-L1e：AI 计量包装。用户 id、入口名都是编造的；授权状态直接注入（不读盘验签）。
  */
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
+import fs from "node:fs";
+import path from "node:path";
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { 入账, 余额, 对账 } from "@/lib/enterprise/credit";
 import { 计量调用, 计量回执, 点数不足错, 请求号错, 清授权缓存, 每点token, 漏记统计, 清漏记统计, 超时退回一轮, 启动超时退回钟 } from "@/lib/enterprise/credit-meter";
 import { 整理请求号 } from "@/lib/enterprise/coach-rec-jobs";
-import { 记模型用量, 当前计量, 内容字符数 } from "@/lib/enterprise/credit-meter-ctx";
+import { 记模型用量, 当前计量, 内容字符数, 标超时 } from "@/lib/enterprise/credit-meter-ctx";
 import type { 授权, 授权状态 } from "@/lib/license";
 import { chatJSON, chatTextStream } from "@/lib/llm";
 
@@ -266,6 +268,113 @@ describe("L1g 审查返工", () => {
     const r = { id: "r1", asrTaskId: "[{\"t\":\"9\"}]", asrSubmittedAt: new Date(1000), endedAt: null };
     expect(整理请求号(r)).toBe(整理请求号({ ...r }));
     expect(整理请求号(r)).not.toBe(整理请求号({ ...r, endedAt: new Date(5000) }));
+  });
+
+  describe("AI 调用超时那一次不扣点（E-771 第 2 条）", () => {
+    const 原 = globalThis.fetch;
+    beforeEach(() => {
+      process.env.LLM_API_KEY = "k";
+      process.env.LLM_BASE_URL = "https://relay.invalid/v1";
+      process.env.LLM_MODEL = "m";
+    });
+    afterEach(() => {
+      globalThis.fetch = 原;
+      delete process.env.LLM_API_KEY;
+      delete process.env.LLM_BASE_URL;
+      delete process.env.LLM_MODEL;
+    });
+    const 超时 = () => new DOMException("The operation was aborted due to timeout", "TimeoutError");
+    async function 核全退(余额应为: number, 点数 = 100) {
+      expect(await 余额()).toBe(余额应为);
+      expect(await prisma.entCreditHold.findFirstOrThrow()).toMatchObject({ status: "已退回" });
+      expect(await prisma.entCreditSettle.count()).toBe(0); // 实耗记 0：连结算行都没有
+      expect(await prisma.entCreditRefund.findFirstOrThrow()).toMatchObject({ reason: "AI超时", points: 10 });
+      expect(点数).toBeGreaterThan(0);
+    }
+
+    it("原样的 TimeoutError：整笔退回，哪怕前面几步已经记过用量", async () => {
+      await 入账({ 点数: 100, 来源: "月额" });
+      await expect(计量调用(参数(有效(), 10), async () => { 记模型用量(undefined, { total_tokens: 5000 }, 0); throw 超时(); })).rejects.toThrow(/timeout/);
+      await 核全退(100);
+    });
+
+    it("llm.ts 改写成人话后打了超时记号的错：同样整笔退回", async () => {
+      await 入账({ 点数: 100, 来源: "月额" });
+      await expect(计量调用(参数(有效(), 10), async () => { 记模型用量(undefined, { total_tokens: 5000 }, 0); throw 标超时(new Error("AI 响应超时，请稍后重试")); })).rejects.toThrow("AI 响应超时");
+      await 核全退(100);
+    });
+
+    it("非流式 chatJSON 超时：退回，错误文案不变", async () => {
+      globalThis.fetch = (async () => { throw 超时(); }) as typeof fetch;
+      await 入账({ 点数: 100, 来源: "月额" });
+      await expect(计量调用(参数(有效(), 10), () => chatJSON("hi", { 不重发: true }))).rejects.toThrow("AI 响应超时，请稍后重试");
+      await 核全退(100);
+    });
+
+    it("流式读到一半超时（已写出一大段字）：退回、不按字符结算，文案同原来的「断了」", async () => {
+      const 编 = new TextEncoder();
+      let 已发 = false;
+      globalThis.fetch = (async () => {
+        const body = new ReadableStream({
+          pull(c) {
+            if (已发) return c.error(超时());
+            已发 = true;
+            c.enqueue(编.encode(`data: ${JSON.stringify({ choices: [{ delta: { content: "你".repeat(3000) } }] })}\n\n`));
+          },
+        });
+        return new Response(body, { status: 200, headers: { "content-type": "text/event-stream" } });
+      }) as typeof fetch;
+      await 入账({ 点数: 100, 来源: "月额" });
+      await expect(计量调用(参数(有效(), 10), () => chatTextStream([{ role: "user", content: "hi" }], {}, () => {}))).rejects.toThrow(/写到一半断了/);
+      await 核全退(100);
+    });
+
+    it("流式一个字没出就超时：退回", async () => {
+      globalThis.fetch = (async () => new Response(new ReadableStream({ pull(c) { c.error(超时()); } }), { status: 200, headers: { "content-type": "text/event-stream" } })) as typeof fetch;
+      await 入账({ 点数: 100, 来源: "月额" });
+      await expect(计量调用(参数(有效(), 10), () => chatTextStream([{ role: "user", content: "hi" }], {}, () => {}))).rejects.toThrow(/还没开始就断了/);
+      await 核全退(100);
+    });
+
+    it("只记账模式超时同样退回（余额不因这一次变负）", async () => {
+      await 入账({ 点数: 100, 来源: "月额" });
+      await expect(计量调用(参数(有效({ 点数只记账: true }), 10), async () => { 记模型用量(undefined, { total_tokens: 5000 }, 0); throw 超时(); })).rejects.toThrow();
+      await 核全退(100);
+    });
+
+    it("任何 TimeoutError 都整笔退（不限模型那一句，比如名单下载）；原因仍是「AI超时」", async () => {
+      await 入账({ 点数: 100, 来源: "月额" });
+      const e = new Error("制裁名单下载超时");
+      e.name = "TimeoutError";
+      await expect(计量调用(参数(有效(), 10), async () => { 记模型用量(undefined, { total_tokens: 8000 }, 0); throw e; })).rejects.toThrow(/制裁名单/);
+      await 核全退(100);
+    });
+
+    it("AI 超时原因是「AI超时」，悬挂收回仍是「超时」，两条对得开", async () => {
+      await 入账({ 点数: 100, 来源: "月额" });
+      const { 冻结 } = await import("@/lib/enterprise/credit");
+      const h = await 冻结({ 入口: "t", 用户: "u9", 点数: 4, 授权: 基() });
+      if (h.状态 !== "已冻结") throw new Error("冻结没成");
+      await prisma.entCreditHold.update({ where: { id: h.冻结id }, data: { createdAt: new Date(Date.now() - 40 * 60_000) } });
+      await expect(计量调用(参数(有效(), 10), async () => { throw 超时(); })).rejects.toThrow();
+      expect(await 超时退回一轮(30 * 60_000)).toMatchObject({ 笔数: 1, 点数: 4 });
+      const 退 = await prisma.entCreditRefund.findMany();
+      expect(退.map((r) => r.reason).sort()).toEqual(["AI超时", "超时"]);
+      expect(退.find((r) => r.points === 10)?.reason).toBe("AI超时");
+      expect(退.find((r) => r.points === 4)?.reason).toBe("超时");
+      expect(await 余额()).toBe(100);
+    });
+
+    it("是超时错处注明：任何 TimeoutError 都整笔退，新加计量入口要注意", () => {
+      const src = fs.readFileSync(path.resolve(__dirname, "../src/lib/enterprise/credit-meter.ts"), "utf8");
+      expect(src).toContain("任何 TimeoutError 都整笔退，新加计量入口要注意。");
+    });
+
+    it("非超时的抛错行为不变：调过模型按累计结算", async () => {
+      await 入账({ 点数: 100, 来源: "月额" });
+      await expect(计量调用(参数(有效(), 10), async () => { 记模型用量(undefined, { total_tokens: 3000 }, 0); throw new Error("回的不对"); })).rejects.toThrow("回的不对");
+      expect(await 余额()).toBe(97);
+    });
   });
 
   describe("流式中途断开", () => {

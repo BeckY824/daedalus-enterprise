@@ -185,6 +185,7 @@ export default function SwitchesTab({ 去卡 }: { 去卡: (tab: 原页签, 找: 
       case "first_two": return () => 改组织规则({ 阶段: { 前两节点要沟通: v === true } });
       case "fill_period": return () => 改组织规则({ 阶段: { 需求补全期: v === true } });
       case "record_only": return () => 改组织规则({ 阶段: { 仅记录用: v === true } });
+      case "hide_nurture": return () => 改组织规则({ 阶段: { 隐藏潜客培育: v === true } });
       case "push_perm": return () => 改组织规则({ 阶段: { 推进权限: v as 推进权限 } });
       case "hold_cap": return () => 改组织规则({ 公海: { 持有上限开: v === true } });
       case "node_timeout": return () => 改组织规则({ 超时回收: { 开: v === true } });

@@ -145,6 +145,26 @@ it("D5 遗留 · 公海客户的联系人：服务端改联系人、挂靠、附
   } finally { await 公海.close(); }
 }, 60_000);
 
+it("D-52：非负责人不摆「新增联系人」（电脑宽、手机宽同一只卡），负责人照旧摆；改不了资料的项目负责人仍摆", async () => {
+  const 非负责人话 = "只有负责人能改这位客户的待办、计划和联系人";
+  for (const width of [1366, 390]) {
+    const 负责人 = await open({ width, 项目模式: true, 加: { 能改联系人: true } });
+    try {
+      expect(await 负责人.getByRole("button", { name: "新增联系人" }).count(), `${width} 负责人`).toBe(1);
+    } finally { await 负责人.close(); }
+    const 非负责人 = await open({ width, 项目模式: true, 加: { 能改联系人: false, 资料改挡: { 话: 非负责人话, 公海: false } } });
+    try {
+      expect(await 非负责人.getByRole("button", { name: "新增联系人" }).count(), `${width} 非负责人`).toBe(0);
+      // 编辑笔不在这次：资料没标公海时原来就有，删走的是另一把尺
+      expect(await 非负责人.locator(".rec-contact-edit").count(), `${width} 编辑笔仍在`).toBeGreaterThan(0);
+    } finally { await 非负责人.close(); }
+  }
+  const 项目负责人 = await open({ 项目模式: true, 加: { 能改联系人: true, 资料改挡: { 话: "只有负责人或系统管理员能改客户资料（上级、条线总管理只能看、转让）", 公海: false } } });
+  try {
+    expect(await 项目负责人.getByRole("button", { name: "新增联系人" }).count()).toBe(1);
+  } finally { await 项目负责人.close(); }
+}, 60_000);
+
 it("#403 审查 · 公海客户：改的入口不摆，删按删除挡另判——系统管理员照常有「删除」（不给「移出」）和联系人附件的删；删不了的人两样都没有", async () => {
   const 话 = "公海里的客户先领取或分配，再改";
   for (const 能删 of [true, false]) {
