@@ -334,12 +334,12 @@ test("申请移交：销售甲把自己的客户转给销售乙，接受前还�
   await expect(转框).toContainText(`要「${种.名字.销售2}」点接受`);
   await 转框.getByRole("button", { name: `转给${种.名字.销售2}` }).click();
   await expect(转框).toBeHidden();
-  // 12-07 起横幅只写一句摘要，明细收在「查看并处理」里：先展开，再认「移交申请中」标签和「等 xx 确认」
+  // 12-07 起横幅只写一句摘要，明细收在「查看并处理」里：先展开，再认「移交申请中」标签和「待「xx」确认」（包 5 起「等」改「待」）
   await expect(正文.getByTestId("cu-handover-bar")).toBeVisible();
   await 正文.getByTestId("cu-handover-toggle").click();
   const 待对方行 = 正文.getByTestId("cu-handover-panel").getByTestId(/^cu-ho-row-/);
   await expect(待对方行.getByText("移交申请中", { exact: true })).toBeVisible();
-  await expect(待对方行.getByText(new RegExp(`等「${种.名字.销售2}」确认`))).toBeVisible();
+  await expect(待对方行.getByText(new RegExp(`待「${种.名字.销售2}」确认`))).toBeVisible();
   expect(await 归谁()).toBe(销售1.id);
 
   await page.context().clearCookies();

@@ -2153,8 +2153,8 @@ a.rec-step-b:hover { background: var(--row-hover); color: var(--ink); }
 .btodo-k-sub { display: flex; align-items: center; gap: var(--s2); min-width: 0; line-height: 1.5; }
 .btodo-k-sub .btodo-k-t { flex: 0 1 auto; min-width: 0; }
 .btodo-k-sub .btodo-carry { flex: none; max-width: 12em; line-height: 20px; }
-.btodo-k-meta { display: flex; flex-wrap: nowrap; align-items: center; gap: var(--s2); min-width: 0; font-size: var(--fs-min); line-height: 1.5; color: var(--text-muted); }
-.btodo-k-info { display: flex; align-items: center; flex: 1 1 auto; gap: var(--s2); min-width: 0; overflow: hidden; white-space: nowrap; }
+.btodo-k-meta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); min-width: 0; font-size: var(--fs-min); line-height: 1.5; color: var(--text-muted); }
+.btodo-k-info { display: flex; flex-wrap: wrap; align-items: center; flex: 1 1 auto; gap: 0 var(--s2); min-width: 0; white-space: nowrap; }
 .btodo-k-meta .btodo-time { font-size: var(--fs-min); }
 .btodo-k-over { color: var(--danger-text); font-weight: 600; white-space: nowrap; }
 .btodo-k-owner { max-width: 8em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

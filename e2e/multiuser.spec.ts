@@ -184,7 +184,7 @@ test.describe("D 组：批量操作交叉", () => {
     // 11-15 起（原型 cu.transfer）：批量条上「转让给同事」，选人、一起转走的、原因在同一个框里；管理员已不在负责人候选里，转给另一名销售
     await 转给(乙.page, "李四");
     // 直接转了是底部撤销条「已转给 李四」；规则「交接要接手人确认」开着时不弹，页顶「交接中」横幅就是反馈
-    await expect(乙.page.getByRole("status").filter({ hasText: "已转给 李四" }).or(乙.page.getByText(/交接中：.*等「李四」确认/))).toBeVisible();
+    await expect(乙.page.getByRole("status").filter({ hasText: "已转给 李四" }).or(乙.page.getByText(/待「李四」确认/))).toBeVisible();
 
     // 甲改的是公司，不是负责人，应当自动合并
     await 甲.page.getByRole("dialog").getByLabel("公司").fill("星辰科技");
