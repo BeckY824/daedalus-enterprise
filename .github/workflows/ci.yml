@@ -29,6 +29,9 @@ env:
 jobs:
   lint:
     name: 类型 / 代码检查（tsc + eslint）
+    # 12-09：公开仓库的 ubuntu-latest 是 16GB，Node 默认堆约 4GB，next build / tsc 在 TypeScript 阶段 heap out of memory（#663 #669 #654 同时红）；Playwright webServer 的 next build 继承本 job 的环境变量
+    env:
+      NODE_OPTIONS: --max-old-space-size=8192
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -207,6 +210,9 @@ jobs:
 
   e2e-web-ent:
     name: E2E 网页·企业版开 ${{ matrix.shard }}/6
+    # 12-09：公开仓库的 ubuntu-latest 是 16GB，Node 默认堆约 4GB，next build / tsc 在 TypeScript 阶段 heap out of memory（#663 #669 #654 同时红）；Playwright webServer 的 next build 继承本 job 的环境变量
+    env:
+      NODE_OPTIONS: --max-old-space-size=8192
     runs-on: ubuntu-latest
     container:
       image: mcr.microsoft.com/playwright:v1.56.1-noble
@@ -262,6 +268,9 @@ jobs:
 
   e2e-ent-flow:
     name: E2E 企业版主流程 ${{ matrix.shard }}/3
+    # 12-09：公开仓库的 ubuntu-latest 是 16GB，Node 默认堆约 4GB，next build / tsc 在 TypeScript 阶段 heap out of memory（#663 #669 #654 同时红）；Playwright webServer 的 next build 继承本 job 的环境变量
+    env:
+      NODE_OPTIONS: --max-old-space-size=8192
     runs-on: ubuntu-latest
     container:
       image: mcr.microsoft.com/playwright:v1.56.1-noble
@@ -307,6 +316,9 @@ jobs:
 
   e2e-layout:
     name: 排版闸门 ${{ matrix.shard }}/3
+    # 12-09：公开仓库的 ubuntu-latest 是 16GB，Node 默认堆约 4GB，next build / tsc 在 TypeScript 阶段 heap out of memory（#663 #669 #654 同时红）；Playwright webServer 的 next build 继承本 job 的环境变量
+    env:
+      NODE_OPTIONS: --max-old-space-size=8192
     runs-on: ubuntu-latest
     container:
       image: mcr.microsoft.com/playwright:v1.56.1-noble
@@ -359,6 +371,9 @@ jobs:
   # needs.perf.result 是两片合起来的结果，下面 E2E 聚合不用改；job 名仍以「速度闸门」开头（merge-now.sh 按前缀认）
   perf:
     name: 速度闸门 ${{ matrix.part }}
+    # 12-09：公开仓库的 ubuntu-latest 是 16GB，Node 默认堆约 4GB，next build / tsc 在 TypeScript 阶段 heap out of memory（#663 #669 #654 同时红）；Playwright webServer 的 next build 继承本 job 的环境变量
+    env:
+      NODE_OPTIONS: --max-old-space-size=8192
     runs-on: ubuntu-latest
     timeout-minutes: 20
     strategy:
@@ -490,4 +505,12 @@ jobs:
             echo "gitleaks 第 $i 轮下载或校验失败，10 秒后重试"; sleep 10
           done
       - name: 扫描全部提交
-        run: ./gitleaks git --redact --no-banner --exit-code 1 .
+        # 12-09：加 --verbose，命中时日志直接列出文件 / 行号 / 规则 / 提交（--redact 仍把值打成 REDACTED），不用再在本机克隆全分支去找；
+        # 同时把 JSON 报告传成 artifact（报告里的值同样已 REDACTED）
+        run: ./gitleaks git --redact --verbose --no-banner --exit-code 1 --report-format json --report-path gitleaks-report.json .
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: gitleaks-report
+          path: gitleaks-report.json
+          retention-days: 7
