@@ -368,6 +368,7 @@ it("确认接手后服务端回了一句（部分没转成）：横幅里写出�
 it("F-078 确认接手后落点：1 位写名字并链到客户页；多于 3 位写「等 N 位」并给客户列表入口；刷新后留着、可收起", async () => {
   const { page, errors } = await 开(交接包, 1024, "button");
   try {
+    await 点开交接面板(page);
     await page.evaluate(() => { (window as unknown as { __交接回: unknown }).__交接回 = { ok: true, 客户: 1, 接手: { 总数: 1, 客户: [{ id: "cx1", name: "落点客户甲" }] } }; });
     await page.getByRole("button", { name: /^确认接手$/ }).click();
     await expect.poll(() => page.getByTestId("ho-landing").innerText()).toMatch(/已转到你名下：落点客户甲$/);
@@ -381,6 +382,7 @@ it("F-078 确认接手后落点：1 位写名字并链到客户页；多于 3 �
   } finally { await page.close(); }
   const 二 = await 开(交接包, 1024, "button");
   try {
+    await 点开交接面板(二.page);
     await 二.page.evaluate(() => { (window as unknown as { __交接回: unknown }).__交接回 = { ok: true, 客户: 5, 接手: { 总数: 5, 客户: [{ id: "a", name: "甲" }, { id: "b", name: "乙" }, { id: "c", name: "丙" }] } }; });
     await 二.page.getByRole("button", { name: /^确认接手$/ }).click();
     await expect.poll(() => 二.page.getByTestId("ho-landing").innerText()).toMatch(/已转到你名下：甲、乙、丙 等 5 位，去客户列表查看/);
