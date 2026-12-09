@@ -360,13 +360,14 @@ describe("申请入组要看得到该项目（P-教练-28）", () => {
   });
 
   it("切换视图（只读）中批 / 拒入组申请都被拒，申请行不动", async () => {
-    const 纯行 = (await 行(别人的项目.id, 纯教))!;
+    const 待批 = (await 行(看得到.id, 窄教))!;
+    expect(待批.inviteStatus).toBe("APPLYING");
     视图.切换中 = true;
     try {
       for (const 同意 of [true, false]) {
-        expect(await 作为(他, () => 批入组申请(我(他), 纯行.id, 同意))).toMatchObject({ ok: false, error: expect.stringContaining("切换视图") });
+        expect(await 作为(别销售, () => 批入组申请(我(别销售), 待批.id, 同意))).toMatchObject({ ok: false, error: expect.stringContaining("切换视图") });
       }
     } finally { 视图.切换中 = false; }
-    expect((await 行(别人的项目.id, 纯教))?.inviteStatus).toBe("APPLYING");
+    expect((await 行(看得到.id, 窄教))?.inviteStatus).toBe("APPLYING");
   });
 });
