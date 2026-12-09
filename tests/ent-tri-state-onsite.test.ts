@@ -268,6 +268,92 @@ describe("驻场暂缓 · 落库", () => {
     expect(await 开驻场暂缓(管, 乙, 日(4), 时(4))).toMatchObject({ ok: true });
   });
 
+  describe("T-0212 ① 暂缓前已沉睡的客户：撤销 / 到期重算不归零成活跃（E-675 接着原来的天数走）", () => {
+    // 固定注入时钟：基准日用远期固定日，期望按输入日期推算；不碰真实今天
+    const 基 = "2099-06-10";
+    const 基日 = (n: number) => 加天(基, n);
+    const 基时 = (n: number) => new Date(`${基日(n)}T10:00:00+08:00`);
+    const 算基 = async (n: number, id = 客户) => {
+      const 规则们 = await 生效组织规则();
+      const c = (await 收三态客户(prisma, [id], 规则们, await 读组织(), 基时(n))).get(id)!;
+      return 算三态(c.事实, 规则们.三态, 基日(n));
+    };
+    const 钟态 = async (id = 客户) => (await prisma.entCustomerClock.findUnique({ where: { customerId: id } }))?.state;
+    beforeEach(async () => {
+      // 起算日 = 基 - 95：开始暂缓当天是第 95 天，已沉睡（默认 90 天进沉睡）
+      await setSetting("orgRules", { ...默认组织规则, 超时回收: { ...默认组织规则.超时回收, 起算日: 基日(-95) }, 三态: { ...默认三态规则, 开: true } });
+      invalidateSettingsCache();
+      await prisma.entCustomerClock.upsert({ where: { customerId: 客户 }, update: { state: "沉睡", enteredDay: 基日(-5) }, create: { customerId: 客户, state: "沉睡", enteredDay: 基日(-5), noticeCount: 0 } });
+    });
+
+    it("撤销：暂缓前第 95 天已沉睡，暂缓 5 天后撤销，回岗仍是第 95 天沉睡，钟没被写回活跃", async () => {
+      expect(await 算基(0)).toMatchObject({ 计时: true, 第几天: 95, 状态: "沉睡" });
+      expect(await 开驻场暂缓(管, 乙, 基日(0), 基时(0))).toMatchObject({ ok: true });
+      await 三态夜扫(基时(3));
+      expect(await 撤驻场暂缓(管, 乙, 基时(5))).toMatchObject({ ok: true });
+      expect(await 算基(5)).toMatchObject({ 计时: true, 第几天: 95, 状态: "沉睡" });
+      expect(await 钟态()).toBe("沉睡");
+      // 之后接着走：再过 4 天第 99 天，仍沉睡
+      expect(await 算基(9)).toMatchObject({ 第几天: 99, 状态: "沉睡" });
+    });
+
+    it("到期：暂缓满 14 天自动恢复，夜扫后仍是沉睡、第 95 天接着走", async () => {
+      await 开驻场暂缓(管, 乙, 基日(0), 基时(0));
+      await 三态夜扫(基时(14));
+      expect(await 算基(14)).toMatchObject({ 计时: true, 第几天: 95, 状态: "沉睡" });
+      expect(await 钟态()).toBe("沉睡");
+    });
+
+    it("T-0212 ② 筛选条件按人拼：每位暂缓人只排除自己的「不受影响」名单，不串给别人", async () => {
+    // 甲=管理员；乙、丙各一条暂缓，丙名下一位客户是「开始那刻已到期」的不受影响；这位客户的 id 不能排除乙名下的客户
+    const 丙客 = (await prisma.customer.create({ data: { name: "客户丙", phone: "", salesOwnerId: 丙, createdAt: new Date(`${日(-400)}T00:00:00+08:00`), contacts: { create: { name: "联系人三", phone: "13800000003", isPrimary: true } } } })).id;
+    await setSetting("entTriOnsiteHold", {
+      当前们: [
+        { userId: 乙, 起日: 日(0), 到期日: 日(14), 发起人Id: 甲, 撤销日: null, 续了几次: 0, 到期已提醒: false, 免已定: true, 不受影响ids: [] },
+        { userId: 丙, 起日: 日(0), 到期日: 日(14), 发起人Id: 甲, 撤销日: null, 续了几次: 0, 到期已提醒: false, 免已定: true, 不受影响ids: [丙客] },
+      ],
+      历史: [],
+    });
+    invalidateSettingsCache();
+    const 条件 = await 三态筛选条件("驻场暂缓");
+    const ids = (await prisma.customer.findMany({ where: 条件 ?? {}, select: { id: true } })).map((x) => x.id);
+    expect(ids).toEqual([客户]);
+    // 客户转给丙之后，乙名下那份免名单里没有它：它属于丙，丙的免名单里也没有 → 仍被筛出（以前合并成一张名单会因乙的免名单误排）
+    await setSetting("entTriOnsiteHold", {
+      当前们: [
+        { userId: 乙, 起日: 日(0), 到期日: 日(14), 发起人Id: 甲, 撤销日: null, 续了几次: 0, 到期已提醒: false, 免已定: true, 不受影响ids: [客户] },
+        { userId: 丙, 起日: 日(0), 到期日: 日(14), 发起人Id: 甲, 撤销日: null, 续了几次: 0, 到期已提醒: false, 免已定: true, 不受影响ids: [] },
+      ],
+      历史: [],
+    });
+    invalidateSettingsCache();
+    await prisma.customer.update({ where: { id: 客户 }, data: { salesOwnerId: 丙 } });
+    const ids2 = (await prisma.customer.findMany({ where: (await 三态筛选条件("驻场暂缓")) ?? {}, select: { id: true } })).map((x) => x.id).sort();
+    expect(ids2).toEqual([客户, 丙客].sort());
+    // 免已定=false（还没定名单）按没有免算：和 客户在暂缓 一致
+    await setSetting("entTriOnsiteHold", { 当前们: [{ userId: 乙, 起日: 日(0), 到期日: 日(14), 发起人Id: 甲, 撤销日: null, 续了几次: 0, 到期已提醒: false, 免已定: false, 不受影响ids: [客户] }], 历史: [] });
+    invalidateSettingsCache();
+    await prisma.customer.update({ where: { id: 客户 }, data: { salesOwnerId: 乙 } });
+    expect((await prisma.customer.findMany({ where: (await 三态筛选条件("驻场暂缓")) ?? {}, select: { id: true } })).map((x) => x.id)).toEqual([客户]);
+  });
+
+  it("T-0212 ③ 写回保留旧当前字段：读一写一次后没认出的字段还在", async () => {
+    const 带 = { userId: 乙, 起日: 日(0), 到期日: 日(14), 发起人Id: 甲, 撤销日: null, 续了几次: 0, 到期已提醒: false, 备注X: "旧字段" };
+    expect((规整存档({ 当前们: [带], 历史: [] }).当前们[0] as unknown as Record<string, unknown>).备注X).toBe("旧字段");
+    await setSetting("entTriOnsiteHold", { 当前们: [带], 历史: [] });
+    invalidateSettingsCache();
+    expect(await 续驻场暂缓(管, 乙, 时(10))).toMatchObject({ ok: true });
+    expect(((await 读驻场暂缓()).当前们[0] as unknown as Record<string, unknown>).备注X).toBe("旧字段");
+  });
+
+  it("补设过去的开始日：暂缓前已沉睡，补设后重算（含到期当晚）不归零", async () => {
+      expect(await 开驻场暂缓(管, 乙, 基日(-3), 基时(0))).toMatchObject({ ok: true });
+      expect(await 钟态()).toBe("沉睡");
+      await 三态夜扫(基时(11));
+      expect(await 算基(11)).toMatchObject({ 计时: true, 第几天: 95 - 3, 状态: "沉睡" });
+    });
+  });
+
   it("补设过去的开始日：回收天数按扣掉暂缓区间重算；不发任何提醒、夜扫也不集中补发；区间之后照常提醒", async () => {
     // 今天 = 第 95 天（没冻结本来是沉睡），钟上已是沉睡
     await 开三态(95);
