@@ -21,7 +21,6 @@ import {
   SettingOutlined,
   DeploymentUnitOutlined,
   CalendarOutlined,
-  EditOutlined,
   MenuOutlined,
   LogoutOutlined,
   DownOutlined,
@@ -40,7 +39,6 @@ import AiTasks from "./AiTasks";
 import AiDock from "./AiDock";
 import AiFab from "./AiFab";
 import { 浮标显示 } from "@/lib/enterprise/ai-fab";
-import { 手机底栏格 } from "@/lib/enterprise/mobile-tabs";
 import dynamic from "next/dynamic";
 import { usePageUnderOverlay } from "@/lib/page-under-overlay";
 import { 排预热, 常用在前, 意图间隔, 开预热器, 省流量, useHoverPrefetch } from "@/lib/prefetch-full";
@@ -162,20 +160,11 @@ type Props = {
  */
 /** 面板常驻要的最小窗口宽度，见 AppShell 里 窄窗 那段 */
 const 面板放不下 = "(max-width: 1599px)";
-/** 手机底栏「速记」挑客户卡：点了才出现，不进首屏 JS（客户列表首屏闸门，12-09） */
-const MobileNoteSheet = dynamic(() => import("./MobileNoteSheet"), { ssr: false });
+/** 手机底栏（含「速记」挑客户卡）：开关默认关、仅手机宽，整块按需加载，不进首屏 JS（客户列表首屏闸门，12-09） */
+const MobileBottomNav = dynamic(() => import("./MobileBottomNav"), { ssr: false });
 
 /** 手机宽度：没有图标栏和中栏，左栏也不空闲预热 */
 const 手机宽 = "(max-width: 767px)";
-
-/** 手机底栏四格的图标（格子本身见 lib/enterprise/mobile-tabs.ts） */
-const 底栏图标: Record<string, React.ReactNode> = {
-  // antd 图标默认带 role="img" + 英文 aria-label（calendar / team / edit / home），读屏会念英文；格子的名字在文字上，图标只是装饰，藏起来
-  todo: <CalendarOutlined aria-hidden="true" />,
-  customers: <TeamOutlined aria-hidden="true" />,
-  note: <EditOutlined aria-hidden="true" />,
-  home: <HomeOutlined aria-hidden="true" />,
-};
 
 /** 企业版六个根目录的图标（lib/enterprise/nav.ts 只管名字和去处，不碰界面） */
 const 根目录图标: Record<根目录图, React.ReactNode> = {
@@ -364,8 +353,6 @@ export default function AppShell({ user, workspace, 收藏 = [], 项目收藏 = 
    * 换一页自然就收起，不用「pathname 变了就 setState」的 effect（和 AiDock 里不带上下文的页同一个做法）。
    */
   const [手机开在, set手机开在] = useState<string | null>(null);
-  /** 手机底栏「速记」挑客户那张卡（MobileNoteSheet） */
-  const [速记开着, set速记开着] = useState(false);
   const 手机开着 = 手机开在 === 底下那页;
   /** 这一次是从浮标点开的：面板从右下角长出来，接上刚才点的那个位置；关掉就清 */
   const [从浮标开, set从浮标开] = useState(false);
@@ -755,12 +742,13 @@ export default function AppShell({ user, workspace, 收藏 = [], 项目收藏 = 
     ],
   };
 
-  const 底栏 = 小屏 ? 手机底栏格({ 开着: 手机底栏, 路径: 底下那页, 左栏键: nav.map((n) => n.key), 客户叫法: b.customer, 要跟数 }) : [];
+  // 开着就至少有「待办」「工作台」两格（lib/enterprise/mobile-tabs.ts），留白类名不必等底栏代码到
+  const 有底栏 = 小屏 && 手机底栏;
   if (小屏) {
     // 底色走 --page-bg：外观选白底时地面跟着变白（antd 的 bodyBg 是 JS 里写死的色值，读不到外观）
     return (
       <切换视图Provider value={!!正在视图}><NavGoProvider>
-      <Layout className={[显示浮标 && "has-ai-fab", 底栏.length > 0 && "has-bottom-nav"].filter(Boolean).join(" ") || undefined} style={{ minHeight: "100vh", background: "var(--page-bg)" }}>
+      <Layout className={[显示浮标 && "has-ai-fab", 有底栏 && "has-bottom-nav"].filter(Boolean).join(" ") || undefined} style={{ minHeight: "100vh", background: "var(--page-bg)" }}>
         {视图条}
         {挑人框}
         {/* 底线和底色在 globals.css .m-top（设计语言 D-1：顶栏白底 + 一根 --line） */}
@@ -825,39 +813,7 @@ export default function AppShell({ user, workspace, 收藏 = [], 项目收藏 = 
         {ai && 企业版项目 && (
           <AiDock userName={user.name} userId={user.id} models={ai.models} 开着={手机开着} set开着={(开) => set手机开在(开 ? 底下那页 : null)} 企业版={企业版} 成员名={成员名} 手机 />
         )}
-        {底栏.length > 0 && (
-          <nav className="m-bottom-nav" aria-label="底部导航">
-            {底栏.map((t) => {
-              const 内 = (
-                <>
-                  {底栏图标[t.key]}
-                  <span>{t.label}</span>
-                  {t.角标 ? <b className={要跟到了 && 要跟到了.逾期 > 0 ? "m-bottom-badge m-bottom-badge-late" : "m-bottom-badge"} aria-hidden="true">{t.角标 > 99 ? "99+" : t.角标}</b> : null}
-                </>
-              );
-              const 类 = t.选中 ? "m-bottom-tab on" : "m-bottom-tab";
-              // 速记不去别的页、只开挑客户的卡：用按钮，不是链接
-              if (t.动作 === "挑客户速记") return <button key={t.key} type="button" className={类} aria-label={t.label} onClick={() => set速记开着(true)}>{内}</button>;
-              return (
-                <a
-                  key={t.key}
-                  href={t.href}
-                  className={类}
-                  aria-current={t.选中 ? "page" : undefined}
-                  aria-label={t.角标 && 要跟说法 ? `${t.label}，${要跟说法}` : t.label}
-                  onClick={(e) => {
-                    if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
-                    e.preventDefault();
-                    跳.push(t.href);
-                  }}
-                >
-                  {内}
-                </a>
-              );
-            })}
-          </nav>
-        )}
-        {底栏.some((t) => t.动作 === "挑客户速记") && 速记开着 && <MobileNoteSheet open onClose={() => set速记开着(false)} 去={(h) => 跳.push(h)} />}
+        {有底栏 && <MobileBottomNav 路径={底下那页} 左栏键={nav.map((n) => n.key)} 客户叫法={b.customer} 要跟数={要跟数} 逾期={!!要跟到了 && 要跟到了.逾期 > 0} 要跟说法={要跟说法} 去={(h) => 跳.push(h)} />}
         {显示浮标 && <AiFab onClick={() => set手机开在(底下那页)} />}
         {/* 设计语言 D2 · M2-c（K8）：客户详情页头那颗「显示客户名单」在手机上开底部抽屉——名单得挂上才开得出来。
             挂客户详情和项目详情两处（槽位在手机上是一只关着的抽屉，不占地方）；项目详情页头那颗「显示项目列表」同理，
