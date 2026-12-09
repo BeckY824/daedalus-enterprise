@@ -14,6 +14,8 @@ export type 计量上下文 = {
   次数: number;
   /** 其中按字符估的次数（评估估算偏差用） */
   估算次数: number;
+  /** 有请求因输入超长被截掉了最早的历史消息（只在计量模式下发生，见 截断超长输入） */
+  已截断?: boolean;
 };
 
 const 存 = new AsyncLocalStorage<计量上下文>();
@@ -34,6 +36,17 @@ export function 在计量里<T>(ctx: 计量上下文, fn: () => Promise<T>): Pro
 export const 每token字符 = 2;
 export function 估token(字符数: number): number {
   return Math.max(0, Math.ceil(字符数 / 每token字符));
+}
+
+/**
+ * AI 调用超时（E-771 第 2 条：「AI 超时那次不扣点」）。llm.ts 把超时改写成人话再抛时，名字会丢（变成普通 Error），
+ * 所以改写的地方用 标超时 打个记号；计量外壳用 是超时错 认：原样的 TimeoutError 和打了记号的都算。
+ */
+export function 标超时<E extends Error>(e: E): E {
+  return Object.assign(e, { 超时: true as const });
+}
+export function 是超时错(e: unknown): boolean {
+  return e instanceof Error && (e.name === "TimeoutError" || (e as { 超时?: unknown }).超时 === true);
 }
 
 /** chatRaw 在有计量上下文时记下「这次请求发了多少字符」，按 Response 对象挂着，调用方读完回包再认领（并发调用互不串） */
@@ -71,4 +84,57 @@ export function 内容字符数(content: unknown): number {
     else if (p && typeof p === "object" && typeof (p as { text?: unknown }).text === "string") n += (p as { text: string }).text.length;
   }
   return n;
+}
+
+/** 计量模式下单次请求输入字符数上限（占位，12-05 定价后随点数口径一起定） */
+export const 输入字符上限 = 60_000;
+
+type 可截消息 = { role: string; content?: unknown; tool_calls?: unknown };
+
+/**
+ * 超长输入截断（只给计量模式用，调用方先判 当前计量()）：总字符（消息文本 + toolsChars）超过上限时，
+ * 从最早的非 system 消息起整条丢掉，直到不超或只剩「system + 最后一条用户消息及其后的消息」。
+ * 丢 assistant 的 tool_calls 时连带它后面的 tool 结果一起丢，不留孤儿 tool 消息。system 和最后一条 user 永不丢。
+ * 没超或丢不动返回原数组（同一个引用）；丢过东西返回新数组并把上下文标 已截断。
+ */
+/** 一条消息的字符数：文本 + assistant 的 tool_calls（函数名 + 参数，参数常是大段 JSON，一样算输入） */
+function 消息字符数(m: 可截消息): number {
+  let n = 内容字符数(m.content);
+  if (Array.isArray(m.tool_calls)) {
+    for (const t of m.tool_calls as { function?: { name?: unknown; arguments?: unknown } }[]) {
+      const a = t?.function?.arguments;
+      n += (typeof t?.function?.name === "string" ? t.function.name.length : 0) + (typeof a === "string" ? a.length : a == null ? 0 : JSON.stringify(a).length);
+    }
+  }
+  return n;
+}
+
+export function 截断超长输入<M extends 可截消息>(messages: M[], toolsChars = 0, 上限 = 输入字符上限): M[] {
+  const 总 = (ms: M[]) => ms.reduce((n, m) => n + 消息字符数(m), 0) + toolsChars;
+  if (总(messages) <= 上限) return messages;
+  let 末用户 = -1;
+  for (let i = messages.length - 1; i >= 0; i--) {
+    if (messages[i].role === "user") {
+      末用户 = i;
+      break;
+    }
+  }
+  if (末用户 < 0) return messages;
+  const 丢 = new Set<number>();
+  let 余 = 总(messages);
+  for (let i = 0; i < 末用户 && 余 > 上限; i++) {
+    if (messages[i].role === "system" || 丢.has(i)) continue;
+    丢.add(i);
+    余 -= 消息字符数(messages[i]);
+    if (messages[i].role === "assistant" && messages[i].tool_calls) {
+      for (let j = i + 1; j < 末用户 && messages[j].role === "tool"; j++) {
+        丢.add(j);
+        余 -= 消息字符数(messages[j]);
+      }
+    }
+  }
+  if (丢.size === 0) return messages;
+  const ctx = 当前计量();
+  if (ctx) ctx.已截断 = true;
+  return messages.filter((_, i) => !丢.has(i));
 }

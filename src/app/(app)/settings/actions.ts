@@ -294,7 +294,7 @@ export async function saveUser(input: {
     if (托管版()) {
       const t = await resolveCurrentTenant();
       if (!t) return { ok: false as const, error: "解析不到当前工作区，请刷新重试" };
-      const user = await prisma.user.create({ data: { ...base, password: "!managed" } });
+      const user = await prisma.user.create({ data: { ...base, password: "!managed", guideSeen: false } });
       新id = user.id;
       const 配 = await 配账号({
         workspaceId: t.workspaceId,
@@ -315,7 +315,7 @@ export async function saveUser(input: {
       // 账号和业务角色一起落：角色没存上账号也别留（留下的是一个没角色、什么都做不了的人）
       // 企业版库只开一条连接：默认 2 秒排队会报 P2028，等待时长照 org-actions 的 事务选项
       新id = await prisma.$transaction(async (tx) => {
-        const user = await tx.user.create({ data: { ...base, password: 密码 } });
+        const user = await tx.user.create({ data: { ...base, password: 密码, guideSeen: false } });
         if (新角色们) await tx.entMember.create({ data: { userId: user.id, bizRole: 合角色(新角色们) } });
         return user.id;
       }, { maxWait: 15_000, timeout: 20_000 });

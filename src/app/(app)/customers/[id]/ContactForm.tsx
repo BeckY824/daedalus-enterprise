@@ -53,6 +53,7 @@ export default function ContactForm({
   号码种类,
   职务选项,
   存法,
+  能挂到本客户 = true,
 }: {
   open: boolean;
   onClose: () => void;
@@ -86,6 +87,11 @@ export default function ContactForm({
    * 给了就不摆「关键联系人」开关、撞号时不摆「挂到本客户」（那边都不收）
    */
   存法?: (x: Parameters<typeof saveContact>[0]) => Promise<{ ok: true; id: string } | { ok: false; error: string; 撞了?: 撞到的联系人[]; 回收站?: { 类型: string; 值: string } }>;
+  /**
+   * 客户页上新建时摆不摆「挂到本客户」（D-52）：页面用 客户事项挡 算好传进来。
+   * 不给 = 摆。给了 存法（受限详情）本来就不摆
+   */
+  能挂到本客户?: boolean;
 }) {
   const [form] = Form.useForm();
   const b = useBusiness();
@@ -129,6 +135,8 @@ export default function ContactForm({
     return 们;
   })();
   const 叫法 = (kind: string) => 号码种类?.find((x) => x.kind === kind)?.名 ?? (kind.startsWith("custom:") ? kind.slice(7) : kind);
+  /** 撞号黄条里摆不摆「挂到本客户」，话术和按钮用同一个条件 */
+  const 能挂过来 = !record && !!customerId && !存法 && 能挂到本客户;
   /** 撞到的那位直接挂到本客户上（不新建），关框 */
   async function 挂过来(contactId: string) {
     if (!customerId || 存着) return;
@@ -325,7 +333,7 @@ export default function ContactForm({
                         <LinkPending />
                       </Link>
                       {/* 客户页上新建：多半就是同一个人，直接挂过来比再建一位好 */}
-                      {!record && customerId && !存法 && x.customerId !== customerId && (
+                      {能挂过来 && x.customerId !== customerId && (
                         <Button type="link" size="small" style={{ padding: "0 4px", height: "auto" }} disabled={存着} onClick={() => void 挂过来(x.contactId!)}>
                           关联到本{b.customer}
                         </Button>
@@ -337,7 +345,7 @@ export default function ContactForm({
                 </div>
               ))}
               {/* 按真给得出的动作说（11-20 3703 实操）：摆了「挂到本客户」键才提它，撞本客户自己的联系人叫改号码 */}
-              <div data-testid="contact-dup-advice">{撞号怎么办(撞号, customerId ?? 挑的, !record && !!customerId && !存法, b.customer)}</div>
+              <div data-testid="contact-dup-advice">{撞号怎么办(撞号, customerId ?? 挑的, 能挂过来, b.customer)}</div>
             </div>
           }
         />

@@ -30,7 +30,7 @@ import { 收尾挡话 } from "./stream-texts";
 import { 占一次, 锁客户 } from "./ent-limits";
 import { 客户背调开着, 背调未开话 } from "./ent-switch";
 import { 客户背调挡, 存企业背调, 首页背调挡 } from "./ent-store";
-import { 计量调用, 点数不足错, 取预估点数 } from "@/lib/enterprise/credit-meter";
+import { 计量调用, 点数不足错, 今日点数用完错, 本月点数用完错, 取预估点数 } from "@/lib/enterprise/credit-meter";
 
 /** 存了 = 企业版跑完自动存进 EntCustomerResearch 的那一行（客户页发起的才有） */
 export type 背调回答 = { text: string; records: []; customers: { id: string; name: string; followStatus: string }[]; proposals: []; research: 背调状态; 存了?: { id: string; customerId: string } };
@@ -144,7 +144,7 @@ async function 找人跑(
     },
     signal,
   })).catch((e) => {
-    if (e instanceof 点数不足错) return { ok: false as const, error: e.message, 退了: false };
+    if (e instanceof 点数不足错 || e instanceof 今日点数用完错 || e instanceof 本月点数用完错) return { ok: false as const, error: e.message, 退了: false };
     throw e;
   });
   if (!r.ok) return { ok: false, error: r.退了 ? `${r.error}（没扣次数）` : r.error };
@@ -310,7 +310,7 @@ async function 背调跑(
     return { ok: false, error: "已停止", 退了: false, 花过: true };
   })).catch((e): Awaited<ReturnType<typeof 跑背调>> => {
     // 点数不够：开跑前就拦了，没花钱
-    if (e instanceof 点数不足错) return { ok: false, error: e.message, 退了: false, 花过: false };
+    if (e instanceof 点数不足错 || e instanceof 今日点数用完错 || e instanceof 本月点数用完错) return { ok: false, error: e.message, 退了: false, 花过: false };
     throw e;
   });
   if (!r.ok) {

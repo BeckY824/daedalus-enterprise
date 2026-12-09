@@ -45,6 +45,9 @@ vi.mock("@/lib/prisma", async () => {
   const raw = new PrismaClient<import("@/generated/prisma").Prisma.PrismaClientOptions>({ datasourceUrl: `file:${path.join(临时.dir, "A.db")}?connection_limit=1` });
   return { prisma: 加上限定(raw), defaultClient: raw };
 });
+// 计量授权：默认缺失 = 非计量（c2 现状，其余用例不受影响）；计量那条用例临时放一份只记账授权
+const 授权桩 = vi.hoisted(() => ({ 状态: { 状态: "缺失", 原因: "x" } as unknown }));
+vi.mock("@/lib/license", async (原) => ({ ...(await 原<Record<string, unknown>>()), 读授权: () => 授权桩.状态 }));
 vi.mock("@/lib/enterprise/feishu-push", () => ({ 推通知们: async () => {} }));
 vi.mock("@/lib/enterprise/coach-rec-store", async (原) => {
   const m = await 原<typeof import("@/lib/enterprise/coach-rec-store")>();
@@ -77,6 +80,9 @@ import { 转写一轮, 清转写内存, 大文件交法键, 读任务们, 拼全
 import { 读转写设置, 设录音点评开关, 设大文件交法, 测转写连接, 重试转写失败, 上次测试键 } from "@/lib/enterprise/coach-rec-asr-settings";
 import { 通道错, 请求体上限字节, type 转写通道, type 提交输入, type 查询结果 } from "@/lib/enterprise/asr/channel";
 import { 腾讯云通道 } from "@/lib/enterprise/asr/tencent";
+import { 清授权缓存 } from "@/lib/enterprise/credit-meter";
+import { 入账, 冻结, 结算 } from "@/lib/enterprise/credit";
+import { 改月上限 } from "@/lib/enterprise/credit-cap";
 import { 清自检缓存 } from "@/lib/enterprise/asr/ffmpeg";
 import { 签取文件地址 } from "@/lib/enterprise/coach-rec-sign";
 import { POST as 开始 } from "@/app/api/coach-rec/start/route";
@@ -323,6 +329,28 @@ describe.skipIf(!有ffmpeg)("全链路（假通道）", () => {
 
 describe.skipIf(!有ffmpeg)("交不上、重试", () => {
   beforeEach(() => 开关(true));
+  it("录音人已到月上限：不调通道.提交，整理失败，原因是「本月点数已用到上限，请找管理员调整」", async () => {
+    授权桩.状态 = { 状态: "有效", 授权: { 版本: 1, 客户: "测试", 席位: null, 到期: null, 点数月额: 1000, 点数只记账: false, 启用功能: ["*"], 签发时间: new Date().toISOString() } };
+    清授权缓存();
+    try {
+      await 入账({ 点数: 100, 来源: "调整" });
+      await 改月上限({ 操作人: { id: "adm", name: "管" }, 成员: { id: 人.教练, name: "教练" }, 新值: 5 });
+      const h = await 冻结({ 入口: "ai-ask", 用户: 人.教练, 点数: 5 });
+      if (h.状态 !== "已冻结") throw new Error("冻结没成");
+      await 结算(h.冻结id, 5); // 本月已用 5 ≥ 上限 5
+      const id = await 传好(音.短!);
+      await 交(id);
+      const c = 记通道();
+      await 转写一轮({ 通道: c.通 });
+      expect(c.交们).toHaveLength(0);
+      const x = await 行(id);
+      expect(x.status).toBe("整理失败");
+      expect(x.error).toBe("本月点数已用到上限，请找管理员调整");
+    } finally {
+      授权桩.状态 = { 状态: "缺失", 原因: "x" };
+      清授权缓存();
+    }
+  });
   it("可重试的：30 秒 / 2 分钟 / 10 分钟各再试一次，第 4 次还不行 → 整理失败 + 通知录的人；不可重试的当场失败", async () => {
     const id = await 传好(音.短!);
     await 交(id);
@@ -456,6 +484,28 @@ describe("轮询、重启（不要文件）", () => {
     expect(await 行(败)).toMatchObject({ status: "整理失败", error: "腾讯云读不了这个录音（格式或内容有问题）" });
     expect((await 行(断)).status).toBe("转写中");
     expect(await raw.entNotice.count({ where: { kind: "录音", userId: 人.教练 } })).toBe(2);
+  });
+
+  it("计量走 查一条（假转写通道）：转写成功记 1 笔，再轮询一次不多记", async () => {
+    授权桩.状态 = { 状态: "有效", 授权: { 版本: 1, 客户: "测试", 席位: null, 到期: null, 点数月额: null, 点数只记账: true, 启用功能: ["*"], 签发时间: new Date().toISOString() } };
+    清授权缓存();
+    try {
+      const 现在 = Date.now();
+      const id = await 放一条({ status: "转写中", asrTaskId: JSON.stringify([{ t: "ok", 起: 0 }]), asrSubmittedAt: new Date(现在 - 60_000), durationMs: 2000 });
+      const c = 记通道();
+      await 转写一轮({ 通道: c.通, 现在 });
+      expect((await 行(id)).status).toBe("整理中");
+      expect(await raw.entCreditHold.count({ where: { entry: "asr" } })).toBe(1);
+      expect(await raw.entCreditHold.findFirstOrThrow({ where: { entry: "asr" } })).toMatchObject({ status: "已结算", ledgerOnly: true, points: 5 });
+      // 再轮询一次：已不是转写中，不再查也不再记
+      await 转写一轮({ 通道: c.通, 现在: 现在 + 60_000 });
+      expect(c.查们).toEqual(["ok"]);
+      expect(await raw.entCreditHold.count({ where: { entry: "asr" } })).toBe(1);
+      expect(await raw.entCreditSettle.count({ where: { entry: "asr" } })).toBe(1);
+    } finally {
+      授权桩.状态 = { 状态: "缺失", 原因: "x" };
+      清授权缓存();
+    }
   });
 
   it("轮询节奏：交后 2 分钟内 10 秒一次，之后 30 秒一次", async () => {
