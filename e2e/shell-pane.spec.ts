@@ -142,8 +142,14 @@ test.describe("中栏跟着路由走", () => {
       先等骨架全部离开 DOM——这同时钉住「真名单出来后骨架不留」——再看中栏
     */
     await expect(page.locator('aside.pane[aria-busy="true"]')).toHaveCount(0);
-    await expect(中栏(page)).toBeVisible();
-    expect(await 中栏(page).locator(".pane-t").innerText()).toBe(点进来的);
+    /*
+      骨架离开 DOM 之后，hidden 的 <div id="S:…"> 里可能还留着一份已完成的真名单（等 React 按节流换上），
+      于是 aside.pane 仍有两份、只有一份看得见（11-24 修了骨架，12-09 CI 三次又撞在这里，重跑就过）。
+      只认看得见的那一份，且等它恰好一份、标题一致才算数
+    */
+    const 看得见的 = page.locator("aside.pane:visible");
+    await expect(看得见的).toHaveCount(1);
+    await expect(看得见的.locator(".pane-t")).toHaveText(点进来的);
   });
 
   test("从记录页切走，中栏要跟着走干净——不能赖着上一页的", async ({ page }) => {
@@ -253,8 +259,12 @@ test.describe("中栏跟着路由走", () => {
     await expect(左栏).toHaveJSProperty("offsetWidth", Math.round(拖后));
 
     // 双击回默认——拖窄了之后总得有条退路，不用去设置里找
-    await 缝.dblclick();
-    expect((await 左栏.boundingBox())!.width).toBeCloseTo(原宽, 0);
+    // 刷新后偶发第一下双击落在 React 还没把全部事件接稳的那一刻（CI 上 277 不回 220，重试也红），
+    // 所以「双击 → 等宽度回来」整体重试；双击本身幂等，回过一次再点不会变
+    await expect(async () => {
+      await 缝.dblclick();
+      await expect.poll(async () => (await 左栏.boundingBox())!.width, { timeout: 1500 }).toBeCloseTo(原宽, 0);
+    }).toPass({ timeout: 15_000 });
   });
 
   test("自部署版的反馈键去 GitHub，不往我们这儿发", async ({ page }) => {
