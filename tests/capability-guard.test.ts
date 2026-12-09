@@ -48,3 +48,20 @@ describe("企业版() 调用数守卫", () => {
     expect(n, `企业版() 现有 ${n} 处，超过基线 ${基线}：新功能请用 src/lib/capability.ts 的 能力()`).toBeLessThanOrEqual(基线);
   });
 });
+
+describe("企业版且授权有效() 调用数守卫", () => {
+  // 这个助手只为 ai-rate-limit（无能力 key、授权清单签发不出）而设，不是新功能绕开 企业版() 基线的通道。
+  // 在 capability.ts 以外目前只许 1 处调用（src/lib/ai-quota-db.ts）；要新增，先在提交里写理由，再抬这个数。
+  const 上限 = 1;
+  it(`capability.ts 以外不超过 ${上限} 处`, () => {
+    const 处: string[] = [];
+    for (const f of 源文件("src")) {
+      if (f === "src/lib/capability.ts") continue;
+      fs.readFileSync(path.join(根, f), "utf8").split("\n").forEach((行, i) => {
+        if (/^\s*(\/\/|\*|\/\*)/.test(行)) return;
+        if (行.includes("企业版且授权有效(")) 处.push(`${f}:${i + 1}`);
+      });
+    }
+    expect(处.length, `企业版且授权有效( 在 capability.ts 以外有 ${处.length} 处（${处.join("、")}），上限 ${上限}：新功能请走 能力()`).toBeLessThanOrEqual(上限);
+  });
+});

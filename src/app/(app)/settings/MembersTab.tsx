@@ -4,7 +4,7 @@ import { useSettingsNote } from "./InlineNote";
 import { 跳到第一处 } from "@/lib/form-validation";
 import { useEffect, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
-import { Table, Button, Space, Tag, Modal, Form, Input, Select, Switch, Row as 行, Col, Alert, Typography, Grid, Popover, Tooltip } from "antd";
+import { Table, Button, Space, Tag, Modal, Form, Input, InputNumber, Select, Switch, Row as 行, Col, Alert, Typography, Grid, Popover, Tooltip } from "antd";
 import type { ColumnsType } from "antd/es/table";
 import { PlusOutlined, EditOutlined, StopOutlined, UndoOutlined, SafetyCertificateFilled, SafetyCertificateOutlined, SettingOutlined } from "@ant-design/icons";
 import { UserCell } from "@/components/ui";
@@ -17,6 +17,7 @@ import { 设不管设置, 设系统管理员 } from "./org-actions";
 import { 按阶段说, 三阶段 } from "@/lib/project/member-count";
 import { 角色名, 是只读角色们, 角色组合问题, type 业务角色 } from "@/lib/sync/dept-policy";
 import BizRoleSelect from "./BizRoleSelect";
+import { 设成员月上限Action } from "./credit-cap-actions";
 import { useConsequence } from "@/components/ConsequenceDialog";
 import InlineConfirm from "@/components/InlineConfirm";
 import FilterSelect from "@/components/FilterSelect";
@@ -55,6 +56,8 @@ export type Row = {
   无效跟进数?: number;
   /** 企业版飞书登录：第一次用飞书登录时按姓名绑上了飞书身份 */
   飞书已绑?: boolean;
+  /** 企业版计量模式下才下发（二阶段 8.2）：每月点数上限，null = 不限；没下发 = 没开点数计量，编辑弹窗不摆「月上限点数」 */
+  月上限?: number | null;
 };
 
 /** 管人的红、带团队的蓝，其余默认灰——跟账号角色那套颜色同一个意思 */
@@ -175,13 +178,30 @@ export default function MembersTab({
       set存着(false);
     }
   }
+  /** 编辑弹窗里「月上限点数」：值变了才调动作（空 = 清回不限）；没摆这一项（没开计量 / 非管理员）不动 */
+  async function 存月上限(新: number | null | undefined): Promise<boolean> {
+    if (!摆月上限 || !editing) return true;
+    const 值 = typeof 新 === "number" ? 新 : null;
+    if (值 === (editing.月上限 ?? null)) return true;
+    const r = await 设成员月上限Action(editing.id, 值);
+    if (!r.ok) {
+      就地.error(`月上限没改成：${r.error}`);
+      return false; // 没存上：只出错误提示，弹窗不关（其余字段已存，再点保存只会重试月上限）
+    }
+    return true;
+  }
   async function 存() {
     const v = await form.validateFields().catch(跳到第一处(form));
     if (!v) return;
-    const 提交 = (force?: boolean) => saveUser({ id: editing?.id, ...v, force });
+    const { 月上限: 新月上限, ...其余 } = v as { 月上限?: number | null } & Record<string, unknown>;
+    const 提交 = (force?: boolean) => saveUser({ id: editing?.id, ...其余, force } as Parameters<typeof saveUser>[0]);
 
     const res = await 提交();
     if (res.ok) {
+      if (!(await 存月上限(新月上限))) {
+        router.refresh();
+        return;
+      }
       就地.success(editing ? "已保存" : "成员已创建");
       setOpen(false);
       router.refresh();
@@ -210,6 +230,10 @@ export default function MembersTab({
       做: async () => {
         const again = await 提交(true);
         if (!again.ok) return { ok: false, error: "error" in again ? again.error : "没保存上，请稍后再试" };
+        if (!(await 存月上限(新月上限))) {
+          router.refresh();
+          return { ok: true }; // 同名确认框里已建好；月上限的错误提示已出，编辑弹窗不关
+        }
         就地.success(editing ? "已保存" : "成员已创建");
         setOpen(false);
         router.refresh();
@@ -358,6 +382,10 @@ export default function MembersTab({
   /** 行尾动作：「图标 + 字」（D09，.row-act 文字款；窄屏只留字） */
   const 行钮 = (字: string, 图标: ReactNode) => ({ className: "row-act", size: "small" as const, children: 字, icon: 窄 ? undefined : 图标 });
   const 有无效列 = users.some((u) => u.无效跟进数 !== undefined);
+  /** 「月上限点数」只在成员编辑弹窗里（8.2，总控定：不加列、不动其他列）：点数计量开着时服务端才下发 月上限，系统管理员才能改 */
+  // 弹窗里把账号状态切到停用也要藏（停用成员不设月上限）：看表单里的当前值，没取到按在职
+  const 表单在职 = Form.useWatch("active", form) as boolean | undefined;
+  const 摆月上限 = isAdmin && !!editing && editing.active && 表单在职 !== false && editing.月上限 !== undefined;
   const columns: ColumnsType<Row> = [
     // 姓名这一列只放姓名（11-01 用户：「系统清除掉小字。只留姓名即可」）：权限只看「角色」那一栏，
     // 职位、登录名这些小字容易被误当成权限。登录名在编辑弹窗里看；职位数据不动，只是不显示
@@ -757,6 +785,13 @@ export default function MembersTab({
                 <Switch checkedChildren="在职" unCheckedChildren="停用" />
               </Form.Item>
             </Col>
+            {摆月上限 && (
+              <Col span={12}>
+                <Form.Item name="月上限" label="月上限点数" extra="空 = 不限（显示「—」）；本月用到上限，这位成员的 AI 请求会被挡">
+                  <InputNumber min={1} max={1000000} precision={0} controls={false} placeholder="—" className="member-cap-num" aria-label="月上限点数" />
+                </Form.Item>
+              </Col>
+            )}
           </行>
           {editing?.飞书已绑 && 刚解绑 !== editing.id && (
             <div className="member-feishu">

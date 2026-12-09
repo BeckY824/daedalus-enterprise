@@ -28,6 +28,7 @@ import ProjectSettingsTab, { type 项目设置 } from "./ProjectSettingsTab";
 import OrgTab, { type 组织架构 } from "./OrgTab";
 import RecycleTab, { type 客户回收设置 } from "./RecycleTab";
 import SwitchesTab from "./SwitchesTab";
+import ScenePackTab from "./ScenePackTab";
 import LeadAssignCard from "./LeadAssignCard";
 import type { 分配情况, 回收上限块, 回收暂停成员 } from "../leads/assign-actions";
 import { 我能做什么, type 设置身份 } from "@/lib/enterprise/settings-scope";
@@ -40,6 +41,9 @@ import { 滚法 } from "@/lib/reduced-motion";
 import MergeLedgerTab from "./MergeLedgerTab";
 import AttachUsageTab from "./AttachUsageTab";
 import type { 查附件占比 } from "./attach-usage-actions";
+
+import LicenseTab from "./LicenseTab";
+import type { 授权信息视图 } from "@/lib/license-view";
 import type { 查合并台账, 导出合并台账Action } from "./merge-ledger-actions";
 
 /** 左目录里每一项底下那句话。放在组件外面，免得每次渲染重建 */
@@ -66,6 +70,8 @@ const 说明表: Record<string, string> = {
   perm: "按你的身份，能做和不能做的",
   rules: "影响全公司的规则，只能看",
   switches: "影响全公司的开关，一处看、一处改",
+  scene: "一次拨一组开关，下面看全部开关现在的值",
+  license: "版本、启用的功能、席位、授权有效期",
 };
 
 /**
@@ -95,7 +101,9 @@ const 搜词表: Record<string, string[]> = {
   perm: ["权限", "能做什么"],
   rules: ["公海", "回收天数", "持有上限", "进程时限", "字段权限", "市场部门", "组织架构", "开通"],
   // 开关总览（设置开关 N3）：老叫法、别名也搜得到
+  scene: ["场景包", "轻量", "协同", "强管控", "开关全览", "一键", "套用"],
   switches: ["开关", "进程推进", "节点推进", "三态", "客户回收", "进程时限", "超时回收", "录音", "飞书推送", "通讯录同步", "持有上限", "配额", "主动放弃", "豁免", "市场复核", "字段权限", "推进权限", "销售教练", "教练", "点评"],
+  license: ["授权", "席位", "有效期", "版本", "功能", "试验田"],
 };
 
 /**
@@ -165,6 +173,7 @@ export default function SettingsView({
   企业版导入 = false,
   导入记录 = true,
   回收站 = false,
+  场景包 = false,
   导出记录 = null,
   合并台账 = null,
   附件占比 = null,
@@ -178,6 +187,7 @@ export default function SettingsView({
   身份 = "系统管理员",
   我的角色 = [],
   条线 = false,
+  授权信息 = null,
 }: {
   users: Row[];
   me: SessionUser;
@@ -210,6 +220,8 @@ export default function SettingsView({
   导入记录?: boolean;
   /** 企业版：系统管理员、回收站副手多一栏「回收站」（删了的客户 / 项目 / 联系人 / 沟通记录，30 天内能恢复） */
   回收站?: boolean;
+  /** 场景包页（P2-3.3）：新功能开着("scene-pack") 开着 + 系统管理员；c2 现状模式下是 false，入口不出现 */
+  场景包?: boolean;
   /** 「导出记录」那一栏（11-03）：最近 200 次导出，只给系统管理员；null = 不摆 */
   导出记录?: AuditRow[] | null;
   /** 「合并台账」那一栏（12-02，客户 E-336 / E-337 / E-339）：项目合并一单一行，只给系统管理员；两个动作由 SettingsBody 传进来，null = 不摆 */
@@ -235,6 +247,8 @@ export default function SettingsView({
   我的角色?: string[];
   /** 是条线总管理（总管理设了业务线） */
   条线?: boolean;
+  /** 「授权信息」只读卡（2.2）：只给能进设置的系统管理员 / 只读管理员；null = 不摆 */
+  授权信息?: 授权信息视图 | null;
 }) {
   const 身份名 = 身份 === "系统管理员" ? "总管理（系统管理员）" : 身份 === "只读管理员" ? (我的角色.includes("coach") && !我的角色.includes("admin") ? "销售教练（只读）" : "管理员（只读）")
     : 我的角色.map((r) => (r === "director" && 条线 ? "条线总管理" : 角色名[r as 业务角色] ?? r)).join("、") || "还没设业务角色";
@@ -291,6 +305,14 @@ export default function SettingsView({
       数据它自己读（switch-actions.ts，服务端再判一次）。放在数组最后：搜「节点推进」这类词时项目模式那张卡排在前面，分组看 分组表
       「在 X 里看」= 切到那一栏、滚到那张卡亮一下（同搜索直达）
     */
+    ...(企业版 && isAdmin && !只读 && 场景包 ? [{ key: "scene", label: "场景包", children: (
+      <ScenePackTab 去卡={(key, 找) => {
+        待跳.current = { key, 词: 找, 闪: true };
+        window.history.replaceState(null, "", `${pathname}?tab=${key}`);
+        set跳次((n) => n + 1);
+      }} />
+    ) }] : []),
+    ...(授权信息 ? [{ key: "license", label: "授权信息", children: <LicenseTab value={授权信息} /> }] : []),
     ...(企业版 && isAdmin && !只读 ? [{ key: "switches", label: "开关总览", children: (
       <SwitchesTab 去卡={(key, 找) => {
         待跳.current = { key, 词: 找, 闪: true };
@@ -299,7 +321,7 @@ export default function SettingsView({
       }} />
     ) }] : []),
   ]
-    .filter((x) => !只个人 || ["profile", "password", "keymap", "appearance", "perm", "quota", "assign", "rules", "trash"].includes(x.key) || (销管看日志 && (x.key === "audit" || x.key === "blocks")))
+    .filter((x) => !只个人 || ["profile", "password", "keymap", "appearance", "perm", "quota", "assign", "rules", "trash", "license"].includes(x.key) || (销管看日志 && (x.key === "audit" || x.key === "blocks")))
     // 不是托管版没有「已登录的机器」这一块（机器 = null），说明别提它（D1-2）
     .map((x) => ({ ...x, 说明: x.key === "password" && !机器 ? "改自己的登录密码" : 说明表[x.key] ?? "" })) as { key: string; label: string; 说明: string; children: React.ReactNode }[];
 
@@ -315,11 +337,11 @@ export default function SettingsView({
         ["带团队", ["quota"]],
         ["线索分配", ["assign"]],
         ["数据", ["trash", "audit", "blocks"]],
-        ["全公司规则", ["rules"]],
+        ["全公司规则", ["rules", "license"]],
       ]
     : [
         ["我自己", ["profile", "password", "keymap", "appearance", "perm"]],
-        ["团队与权限", ["switches", "members", "org"]],
+        ["团队与权限", ["scene", "switches", "members", "org", "license"]],
         ["线索和公海", ["recycle", "project"]],
         ["业务与 AI", ["business", "ai"]],
         ["数据", ["imports", "enterprise", "exports", "merges", "attach-usage", "trash", "audit"]],

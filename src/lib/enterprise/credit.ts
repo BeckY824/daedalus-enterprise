@@ -14,8 +14,10 @@
  *   - 结算 < 冻结：差额退回余额。
  *   - 点数只记账（授权 点数只记账 = true）：冻结永不因余额不足拒绝，余额可以为负，其余记账照常。
  *   - 冻结可带「请求号」（幂等键）：同一个请求号再冻结，返回原来那笔，不冻第二笔。
- *   - 超时退回：创建早于某时刻、还「冻结中」的冻结一律退回（原因「超时」）。没挂定时任务，只有函数。
+ *   - 超时退回：创建早于某时刻、还「冻结中」的冻结一律退回（原因「超时」）。没挂定时任务，只有函数。AI 调用超时整笔退回写「AI超时」，不写这个词。
  *   - 同一笔冻结第二次结算 / 退回、对已结算的冻结退回，返回「已处理」，不动余额。
+ *   - 透支清零（E-771 第 3 条）：「只记账」切回正常扣点之前，把负余额补到 0（入账一笔来源「透支清零」，金额 = 负数绝对值），透支不收费、从 0 开始扣。
+ *     换授权文件触发，代码里没有「切换」动作，所以是手工动作（scripts/credit-zero-out.mjs 调同一套规则），请求号放进入账行的 id 防重复。
  */
 import { createHash } from "node:crypto";
 import { Prisma } from "@/generated/prisma";
@@ -168,6 +170,11 @@ export async function 结算(冻结id: string, 实耗: number): Promise<Extract<
   });
 }
 
+/** 这个请求号是不是已经有过冻结（含已收口的）：月上限判定据此跳过，交给 冻结() 里现成的去重 */
+export async function 请求号已有冻结(请求号: string): Promise<boolean> {
+  return (await prisma.entCreditHold.findUnique({ where: { requestKey: 请求号 }, select: { id: true } })) !== null;
+}
+
 /** 退回：失败全退，冻结额原数回到余额 */
 export async function 退回(冻结id: string, 原因?: string): Promise<Extract<收口结果, { 状态: "已退回" | "已处理" | "没有这笔冻结" }>> {
   return 查完再写(async (tx) => {
@@ -183,6 +190,7 @@ export async function 退回(冻结id: string, 原因?: string): Promise<Extract
 
 /**
  * 超时退回：创建早于「早于」、状态还是「冻结中」的冻结（进程崩溃 / 部署重启 / 调用方漏收口留下的悬挂冻结）一律退回，原因「超时」。
+ * AI 调用超时的整笔退回不写这个词，写「AI超时」（credit-meter.ts）。按原因对账时两个词不要并成一个。
  * 逐笔走 退回()（各自一个短事务，复用条件 UPDATE），和迟到的结算天然互斥：谁先改到状态谁赢，后到的拿「已处理」。
  * 只是函数，没挂定时任务。返回这次退回了几笔、共多少点
  */
@@ -198,6 +206,77 @@ export async function 超时退回(早于: Date): Promise<{ 笔数: number; 点�
     }
   }
   return { 笔数, 点数 };
+}
+
+export type 清零结果 =
+  | { 状态: "已清零"; 点数: number; 余额: 0 }
+  | { 状态: "预演"; 点数: number }
+  | { 状态: "不用清零"; 余额: number }
+  | { 状态: "已清过"; 请求号: string }
+  /** 授权仍是只记账：现在清零，后面的透支又会冒出来，拒绝 */
+  | { 状态: "仍是只记账" };
+
+/** 清零入账行的 id：请求号做主键，同一个请求号天然只能入一次（并发撞主键也只成一边）。scripts/credit-zero-out.mjs 是同一个写法 */
+export function 清零行id(请求号: string): string {
+  return `透支清零-${请求号}`;
+}
+export const 清零备注 = "只记账期间透支不收费（E-771）";
+
+/**
+ * 透支清零：余额为负就入账一笔「透支清零」补到 0；余额 ≥ 0 不动；同一请求号只清一次。
+ * 授权传了且仍是只记账 → 拒绝（切换前不许清）。预演（只看）不写任何东西，只报会补多少点。
+ * 对账：入账多了这一笔，余额同步回到 0，等式照样成立。
+ */
+export async function 透支清零(参数: { 请求号: string; 授权?: Pick<授权, "点数只记账"> | null; 操作人?: string; 预演?: boolean }): Promise<清零结果> {
+  if (!参数.请求号 || /\s/.test(参数.请求号)) throw new Error("请求号不能为空、不能带空白");
+  if (参数.授权?.点数只记账 === true) return { 状态: "仍是只记账" };
+  return 查完再写(async (tx) => {
+    if (await tx.entCreditGrant.findUnique({ where: { id: 清零行id(参数.请求号) } })) return { 状态: "已清过" as const, 请求号: 参数.请求号 };
+    const a = await tx.entCreditAccount.findUnique({ where: { id: 池 } });
+    const 余 = a?.balance ?? 0;
+    if (余 >= 0) return { 状态: "不用清零" as const, 余额: 余 };
+    const 补 = -余;
+    if (参数.预演) return { 状态: "预演" as const, 点数: 补 };
+    await tx.entCreditGrant.create({ data: { id: 清零行id(参数.请求号), accountId: 池, points: 补, source: "透支清零", note: 清零备注, operatorId: 参数.操作人 ?? null } });
+    await tx.entCreditAccount.update({ where: { id: 池 }, data: { balance: { increment: 补 } } });
+    return { 状态: "已清零" as const, 点数: 补, 余额: 0 as const };
+  });
+}
+
+/** 北京日界的当天零点（瞬间）：北京固定 UTC+8，不看宿主 TZ */
+export function 北京今日零点(现在: Date = new Date()): Date {
+  const 日 = 86_400_000;
+  const 八时 = 8 * 3_600_000;
+  return new Date(Math.floor((现在.getTime() + 八时) / 日) * 日 - 八时);
+}
+
+/** 某用户北京今天已用点数 = 今天创建的「冻结中」冻结额 + 今天结算的实耗（已退回的不算；走 userId+createdAt 索引） */
+export async function 今日已用点数(用户: string, 现在: Date = new Date()): Promise<number> {
+  const 起 = 北京今日零点(现在);
+  const [冻, 结] = await Promise.all([
+    prisma.entCreditHold.aggregate({ where: { userId: 用户, status: "冻结中", createdAt: { gte: 起 } }, _sum: { points: true } }),
+    prisma.entCreditSettle.aggregate({ where: { userId: 用户, createdAt: { gte: 起 } }, _sum: { points: true } }),
+  ]);
+  return (冻._sum.points ?? 0) + (结._sum.points ?? 0);
+}
+
+/** 北京自然月的月初零点（瞬间）：北京固定 UTC+8，不看宿主 TZ；不写死日期，期望值跟着输入算（二阶段 8.2） */
+export function 北京本月零点(现在: Date = new Date()): Date {
+  const 北京 = new Date(现在.getTime() + 8 * 3_600_000);
+  return new Date(Date.UTC(北京.getUTCFullYear(), 北京.getUTCMonth(), 1) - 8 * 3_600_000);
+}
+
+/**
+ * 某用户北京本月已用点数 = 本月创建的「冻结中」冻结额 + 本月结算的实耗（已退回的不算）。
+ * 口径和 今日已用点数 一样，从账本现算、不另存计数（两份账会不一致）；走 userId+createdAt 索引，不全表扫。
+ */
+export async function 本月已用点数(用户: string, 现在: Date = new Date()): Promise<number> {
+  const 起 = 北京本月零点(现在);
+  const [冻, 结] = await Promise.all([
+    prisma.entCreditHold.aggregate({ where: { userId: 用户, status: "冻结中", createdAt: { gte: 起 } }, _sum: { points: true } }),
+    prisma.entCreditSettle.aggregate({ where: { userId: 用户, createdAt: { gte: 起 } }, _sum: { points: true } }),
+  ]);
+  return (冻._sum.points ?? 0) + (结._sum.points ?? 0);
 }
 
 export type 对账结果 = { 入账: number; 结算: number; 冻结中: number; 余额: number; 成立: boolean };

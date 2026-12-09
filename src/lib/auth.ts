@@ -42,6 +42,8 @@ export type SessionUser = {
   workspaceId?: string;
   /** 企业版切换视图（M-权限-08）：这是总管理员在以别人的视图查看，这里是真身。有它 = 服务端只读 */
   视图由?: { id: string; name: string };
+  /** 场景引导（7.1）：true = 已看过 / 不弹。会话里就带着，layout 先看它，老账号不用再查一次库 */
+  guideSeen?: boolean;
 };
 
 /**
@@ -113,7 +115,7 @@ async function 视图里的人(票: string, 真: SessionUser, 会话票: string 
     if (!能切换视图(org, 真.id) || !能被看(org, v.谁)) return null;
     const t = await prisma.user.findUnique({ where: { id: v.谁 } });
     if (!t || !t.active) return null;
-    return { id: t.id, name: t.name, email: t.email, role: t.role, title: t.title, avatar: t.avatar, 视图由: { id: 真.id, name: 真.name } };
+    return { id: t.id, name: t.name, email: t.email, role: t.role, title: t.title, avatar: t.avatar, guideSeen: t.guideSeen, 视图由: { id: 真.id, name: 真.name } };
   } catch {
     return null;
   }
@@ -160,7 +162,7 @@ async function 按票认人(token: string): Promise<SessionUser | null> {
         if (!link) return null;
         const me = await prisma.user.findFirst({ where: { id: link.userId, active: true } });
         if (!me) return null;
-        return { id: me.id, name: me.name, email: me.email, role: me.role, title: me.title, avatar: me.avatar, accountId: id, workspaceId: tenant.workspaceId };
+        return { id: me.id, name: me.name, email: me.email, role: me.role, title: me.title, avatar: me.avatar, guideSeen: me.guideSeen, accountId: id, workspaceId: tenant.workspaceId };
       });
     }
 
@@ -175,6 +177,7 @@ async function 按票认人(token: string): Promise<SessionUser | null> {
       role: user.role,
       title: user.title,
       avatar: user.avatar,
+      guideSeen: user.guideSeen,
     };
   } catch {
     return null;

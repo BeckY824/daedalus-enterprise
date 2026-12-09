@@ -11,7 +11,7 @@ import { 成员表项目数条件 } from "@/lib/project/pending-claim";
 import { 读组织规则 } from "@/lib/project/org-rules-store";
 import { 读卡点默认, 读卡点角色开关, 原因字典, 卡点权限 } from "@/lib/project/blocker";
 import { 企业版 } from "@/lib/enterprise/switch";
-import { 能力 } from "@/lib/capability";
+import { 新功能开着, 能力, 能力表 } from "@/lib/capability";
 import { 飞书登录凭据 } from "@/lib/enterprise/feishu-login";
 import { 能管回收站 } from "@/lib/enterprise/soft-delete";
 import { 能导入导出 } from "@/lib/enterprise/import-perm";
@@ -37,6 +37,8 @@ import { 市场部门key, 市场成员key, 规整市场部门 } from "@/lib/ente
 import { getSetting } from "@/lib/settings";
 import { 读改权限, 能改设置, 谁能改的话, 能改时限的节点, type 设置项名 } from "@/lib/enterprise/edit-perm";
 import type { 组织架构 } from "./OrgTab";
+import { 计量开着 } from "@/lib/enterprise/credit-meter";
+import { 读月上限们 } from "@/lib/enterprise/credit-cap";
 import { 读起算时刻 } from "@/lib/enterprise/since-readonly";
 import { 本月分配情况, 读不设配额, 读回收暂停区 } from "../leads/assign-actions";
 import { 读提成比例, 读按人提成比例, 能改提成比例 } from "@/lib/project/commission-db";
@@ -48,6 +50,8 @@ import { 读驻场暂缓, 暂缓概览 } from "@/lib/enterprise/tri-state-onsite
 import { beijingDay } from "@/lib/business-clock";
 import type { 客户回收设置 } from "./RecycleTab";
 import { 读历史起算显示 } from "@/lib/enterprise/reply-overdue";
+import { 带缓存读授权 } from "@/lib/capability-license";
+import { 整理授权信息 } from "@/lib/license-view";
 
 /**
  * 设置的正文（服务端组件，负责取数）。**两条路由共用它**：
@@ -312,6 +316,9 @@ export default async function SettingsBody() {
     detail: l.detail,
   });
 
+  // 成员月上限（二阶段 8.2）：只有点数计量开着（授权写了点数，只有企业版会有授权）才下发，c2 现状（没授权）不出这一列
+  const 月上限们 = 可看 && 计量开着() ? await 读月上限们().catch(() => ({} as Record<string, number>)) : null;
+
   return (
     <SettingsView
       项目设置={项目设置 && { ...项目设置, 能改提成比例: !!项目设置.提成比例 && 能改提成比例(me, org), 导出拦截: 企业版() && 能导入 ? 导出必填拦截Action : undefined, 试算必填: 企业版() ? 试算必填Action : undefined, 回退: 回退卡 }}
@@ -324,6 +331,8 @@ export default async function SettingsBody() {
       身份={范围.身份}
       我的角色={[...(权限org?.成员.get(me.id)?.角色们 ?? [])]}
       条线={!!权限org?.成员.get(me.id)?.line && !是总管理(me, 权限org)}
+      /* 授权信息（2.2）：企业版（org 非空）的系统管理员和只读管理员（两者内容一样），其余身份不给；已用席位 = 在职成员数，只显示不拦 */
+      授权信息={org && (可看 || 范围.身份 === "只读管理员") ? 整理授权信息(带缓存读授权(), users.filter((u) => u.active).length) : null}
       线索配额={线索配额}
       仅回收暂停栏={仅回收暂停栏}
       线索分配栏={线索分配栏}
@@ -333,6 +342,7 @@ export default async function SettingsBody() {
       导入记录={能导入 && (!企业版() || 可进)}
       /* 回收站副手（V3.5.1）不是系统管理员、进不了后台设置，回收站这栏照样给；勾了「不管设置」的系统管理员仍跟着「可进」走 */
       回收站={有回收站 && (可进 || !是总管理(me, 权限org))}
+      场景包={可进 && 新功能开着(能力表.场景包)}
       /* 托管版的登录标识是邮箱（控制面账号按邮箱认，找回密码也靠它）；
          自部署版是用户名，既有账号是 admin / zhangsan 这种，不能改 */
       用邮箱登录={multiTenant()}
@@ -366,6 +376,7 @@ export default async function SettingsBody() {
         // 系统管理员开关（P-判定-06）：只摆给在职的总管理；停用的人不在 权限org 里，不摆
         ...(权限org?.成员.get(u.id)?.角色们.includes("director") ? { 系统管理员: { on: 是系统管理员of(权限org, u.id), 有线: 有线们.has(u.id) } } : {}),
         followCount: u._count.followUps,
+        ...(月上限们 ? { 月上限: 月上限们[u.id] ?? null } : {}),
         // 只下发布尔（已绑 / 未绑），不下发 open_id；没接飞书的部署（没配飞书应用、也没人绑过）整列不下发，成员表不出「飞书」列
         ...(飞书开着 ? { 飞书已绑: !!u.feishuOpenId } : {}),
         ...(无效数们 ? { 无效跟进数: 无效数们.get(u.id) ?? 0 } : {}),

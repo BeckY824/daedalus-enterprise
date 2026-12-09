@@ -29,9 +29,9 @@
  */
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 读能力开关 } from "@/lib/capability-store";
-import { 能力表, 全部key, 恒开能力, 底线能力, 能力层级, 轻量预设, 新客户默认关, type 能力名, type 能力key, type 能力层 } from "@/lib/capability-data";
+import { 二阶段前已有, 能力表, 全部key, 恒开能力, 底线能力, 能力层级, 轻量预设, 新客户默认关, 现状放行新增, type 能力名, type 能力key, type 能力层 } from "@/lib/capability-data";
 
-export { 能力表, 恒开能力, 底线能力, 能力层级, 轻量预设, 新客户默认关 };
+export { 能力表, 恒开能力, 底线能力, 能力层级, 轻量预设, 新客户默认关, 现状放行新增 };
 export type { 能力名, 能力key, 能力层 };
 
 /**
@@ -70,12 +70,8 @@ export type 授权读取 = () => 授权状态;
 /** 读某能力的运行时开关：显式 false = 关，true / undefined = 不干预。 */
 export type 开关读取 = (key: 能力key) => boolean | undefined;
 
-/** 二阶段之前就已有的功能 key（授权无效时照开关取值）。不在这里的 key 必须标「新增」（tests/capability.test.ts 有守卫）。 */
-export const 二阶段前已有: readonly string[] = Object.freeze([
-  "project", "customer-pool", "customer-import", "customer-merge", "soft-delete", "recycle-bin", "dedup-trace", "audit-log",
-  "lead", "auto-assign", "channel", "commission", "project-blocker", "reply-overdue", "objection-judge", "ai-assistant",
-  "ai-research", "coach-recording", "coach-topic", "attachment-perm", "dashboard", "follow-perm", "release-cap",
-]);
+/** 二阶段之前就已有的功能 key：数据在 capability-data.ts（签发脚本也读它），这里重新导出，老 import 路径照旧能用。 */
+export { 二阶段前已有 };
 
 /** 每个 key 属于「现有」（二阶段之前就有的功能）还是「新增」（二阶段新做的）。授权无效时：现有照开关取值，新增一律关。只读（冻结）。 */
 export const 能力来源: Readonly<Record<能力key, "现有" | "新增">> = Object.freeze(
@@ -94,16 +90,35 @@ function 来源(key: 能力key): "现有" | "新增" {
   return 来源覆盖[key] ?? 能力来源[key];
 }
 
-let 授权源: 授权读取 = () => ({ 状态: "缺失", 原因: "未注入授权读取" });
+let 放行表: readonly string[] = 现状放行新增;
+function 现状放行(key: 能力key): boolean {
+  return 放行表.includes(key);
+}
+/** 仅测试用：临时换「现状放行新增」白名单。返回还原函数。 */
+export function 注入现状放行(list: readonly string[]): () => void {
+  const 旧 = 放行表;
+  放行表 = list;
+  return () => {
+    放行表 = 旧;
+  };
+}
+
+
+// 授权源放 globalThis：instrumentation 和各路由 bundle 可能各有一份本模块，注入要全进程可见（同 capability-store 的 __capStore）
+const 全局 = globalThis as unknown as { __capLicenseSrc?: 授权读取 };
+const 默认授权源: 授权读取 = () => ({ 状态: "缺失", 原因: "未注入授权读取" });
+function 取授权源(): 授权读取 {
+  return 全局.__capLicenseSrc ?? 默认授权源;
+}
 /** 默认读 Setting 表 `enterprise.cap.<key>`（进程内缓存，见 capability-store.ts）；库里没有这些键 = 全部不干预 = 和接线前一样 */
 let 开关源: 开关读取 = (key) => 读能力开关(key);
 
 /** 启动时 / 测试里换授权读取（L1 合入后在启动处注入 `读授权`）。返回还原函数。 */
 export function 注入授权读取(f: 授权读取): () => void {
-  const 旧 = 授权源;
-  授权源 = f;
+  const 旧 = 全局.__capLicenseSrc;
+  全局.__capLicenseSrc = f;
   return () => {
-    授权源 = 旧;
+    全局.__capLicenseSrc = 旧;
   };
 }
 /** 换开关读取。返回还原函数。 */
@@ -122,7 +137,7 @@ export type 授权模式 = "试验田" | "按授权" | "现状";
 function 判定(): { 模式: 授权模式; 启用: readonly string[] } {
   let 状: 授权状态;
   try {
-    状 = 授权源();
+    状 = 取授权源()();
   } catch {
     return { 模式: "现状", 启用: [] };
   }
@@ -135,6 +150,15 @@ export function 授权模式判定(): 授权模式 {
   return 判定().模式;
 }
 
+/**
+ * 企业版且授权文件有效（授权模式不是「现状」）。仅 ai-rate-limit（src/lib/ai-quota-db.ts）使用：
+ * 它没有能力 key、授权清单签发不出，走 能力() 会因清单不含而永远关，所以单独设这一个前置。先判企业版，非企业版不读授权文件。
+ * 不是新功能的通用做法：新功能一律走 能力()。tests/capability-guard.test.ts 限定本函数在本文件以外只许 1 处调用，新增须写理由。
+ */
+export function 企业版且授权有效(): boolean {
+  return 企业版() && 判定().模式 !== "现状";
+}
+
 /** 授权这一层允不允许这个能力（不看运行时开关）。场景包预览用它标出「授权未含」。 */
 export function 授权允许(key: 能力key): boolean {
   if (!企业版()) return false;
@@ -142,13 +166,17 @@ export function 授权允许(key: 能力key): boolean {
   if (层 === "恒开") return true;
   const { 模式, 启用 } = 判定();
   if (层 === "底线" && 模式 !== "试验田") return true;
-  if (模式 === "现状") return 来源(key) !== "新增";
+  if (模式 === "现状") return 来源(key) !== "新增" || 现状放行(key);
   if (模式 === "按授权") return 启用.includes("*") || 启用.includes(key);
   return true;
 }
 
-/** 这个能力现在能不能用。 */
-export function 能力(key: 能力key): boolean {
+/**
+ * 给定开关值，这个能力有没有效（授权层 + 开关层）。`能力()` 和场景包预览共用这一份，判法只此一处。
+ * 严格 = true：开关必须显式 true（同 `新功能开着`）；默认按来源：「新增」key 严格，「现有」key 没设 = 不干预。
+ * 开关值由调用方给（场景包预览直接读库，不走进程缓存）。
+ */
+export function 能力有效(key: 能力key, 开关: boolean | undefined, 严格: boolean = 来源(key) === "新增"): boolean {
   if (!企业版()) return false;
   const 层 = 能力层级(key);
   if (层 === "恒开") return true;
@@ -156,17 +184,22 @@ export function 能力(key: 能力key): boolean {
   // 底线：只要不是试验田授权就恒开，不看授权和开关
   if (层 === "底线" && 模式 !== "试验田") return true;
   if (模式 === "现状") {
-    if (来源(key) === "新增") return false;
+    if (来源(key) === "新增" && !现状放行(key)) return false; // 白名单里的新增照常看开关
   } else if (模式 === "按授权") {
     if (!启用.includes("*") && !启用.includes(key)) return false;
   }
+  return 严格 ? 开关 === true : 开关 !== false;
+}
+
+/** 这个能力现在能不能用。 */
+export function 能力(key: 能力key): boolean {
   let 开关: boolean | undefined;
   try {
     开关 = 开关源(key);
   } catch {
     开关 = undefined; // 读不到 = 不干预
   }
-  return 开关 !== false;
+  return 能力有效(key, 开关, false);
 }
 
 /**

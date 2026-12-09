@@ -121,6 +121,7 @@ export async function 开关现状(): Promise<开关现状 | 拒> {
     first_two: 组织规则.阶段.前两节点要沟通,
     fill_period: 组织规则.阶段.需求补全期,
     record_only: 组织规则.阶段.仅记录用 === true,
+    hide_nurture: 组织规则.阶段.隐藏潜客培育 === true,
     push_perm: 组织规则.阶段.推进权限,
     hold_cap: 组织规则.公海.持有上限开,
     node_timeout: 组织规则.超时回收.开,
