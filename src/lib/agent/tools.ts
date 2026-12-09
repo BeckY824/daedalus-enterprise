@@ -541,8 +541,8 @@ export const TOOLS: Tool[] = [
             select: { id: true, name: true, phase: true, node: true, result: true, nextStepAt: true, nextStepText: true, ownerId: true, pooledAt: true, source: true },
           })
         : [];
-      // 同事项目上的计划不给（P0-3，P-看-12）：只留没挂项目的、挂在上面这几个看得到的项目上的、本人的（和客户页同一个滤法，lib/enterprise/plan-owner-view.ts）
-      c.plans = earliestScheduled(只用项目 ? 滤同事项目计划(c.plans, new Set(项目行.map((p) => p.id)), ctx.userId).留下 : c.plans, (p) => scheduleOrder(p.plannedAt, p.plannedOn), 1);
+      // 同事项目上的计划不给（P0-3，P-看-12；E-1005：客户负责人看自己客户的全部，不藏）：只留没挂项目的、挂在上面这几个看得到的项目上的、本人的（和客户页同一个滤法，lib/enterprise/plan-owner-view.ts）
+      c.plans = earliestScheduled(只用项目 ? 滤同事项目计划(c.plans, new Set(项目行.map((p) => p.id)), ctx.userId, !c.pool && c.salesOwnerId === ctx.userId).留下 : c.plans, (p) => scheduleOrder(p.plannedAt, p.plannedOn), 1);
       const 项目负责人 = 项目行.length
         ? new Map((await prisma.user.findMany({ where: { id: { in: [...new Set(项目行.map((p) => p.ownerId))] } }, select: { id: true, name: true } })).map((u) => [u.id, u.name]))
         : new Map<string, string>();

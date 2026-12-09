@@ -1,0 +1,151 @@
+/**
+ * 权限矩阵的「合法入参表」（B2-8b）：空参数在参数校验就被挡（400），到不了权限判断，矩阵分不出角色。
+ * 表里登记的动作，调用时改用这里的位置参数，并先种一组固定夹具（客户 / 联系人 / 待办 / 项目，负责人 = 销售），调完清掉；
+ * 没登记的入口照旧给空表单，格值不变。夹具只在登记过的入口调用前后存在，不影响其他入口。
+ * 键 = 动作键（和 matrix.generated.json 一致）。参数里不写日历日期。
+ */
+import { 规则 } from "@/lib/enterprise/rules";
+import { 回收上限key, 回收事件key, 回收解除key } from "@/lib/enterprise/recycle-cap";
+export const 夹具 = { 客户: "c_perm", 联系人: "ct_perm", 待办: "tk_perm", 项目: "pj_perm" } as const;
+/** 关联客户用的另两家客户（不能关联项目自己的主客户）：客户2 = 没关联、给加关联用；客户3 = 已关联到 pj_perm、给解除关联用 */
+export const 关联客户夹具 = { 加: "c_perm_rel_add", 解: "c_perm_rel_del" } as const;
+/**
+ * 线索验证类入口要「处于对应状态」的项目（B2-8c）：另造，不改共用夹具项目 pj_perm 的状态。
+ * 都在 线索 / 线索验证 节点、没结果、没进公海；待 = EntLeadVerify.pending（null = 没在等哪步，也不建验证行）。
+ * 验证人（verifiedById）= 销售，撤回验证才分得出「提交验证的人」。
+ */
+/** 放回公海要项目有联系方式：单独造一个挂了带号码联系人的项目（pj_perm 不动） */
+export const 放回夹具 = { 项目: "pj_perm_pool", 联系人: "ct_perm_pool" } as const;
+/** 创建人（缺省 = 销售 p_sales）：市场复核看「创建人是不是市场成员」，另造一个创建人是市场（p_mkt）的 */
+export const 验证夹具: { id: string; 待: string | null; 创建人?: string }[] = [
+  { id: "pj_perm_v0", 待: null },
+  { id: "pj_perm_vrev", 待: "市场复核" },
+  { id: "pj_perm_vrev_mkt", 待: "市场复核", 创建人: "p_mkt" },
+  { id: "pj_perm_vack", 待: "销售终验" },
+  { id: "pj_perm_vfin", 待: "总管理终判" },
+  { id: "pj_perm_vclaim", 待: "销售认领" },
+];
+/** 字典项：放回公海要选「回收原因」、判无效 / 终止要选「无效原因」，入参里写的「测试」必须是字典里启用的一项 */
+export const 字典夹具 = [{ kind: "recycle", name: "测试" }, { kind: "invalid", name: "测试" }] as const;
+/**
+ * 交接类入口要一笔「待确认」的转让交接（B2-8h）：原负责人 = 发起人 = 销售（p_sales），接手人 = 经理（p_mgr），带单独一位夹具客户（不用共用的 c_perm：它在转让交接中会让 deleteCustomers 变 403）。
+ * 确认 / 拒收只有接手人能做，撤回只有发起人或总管理能做，改接手人只有发起的负责人本人能做；每个入口只登记这一组入参
+ */
+export const 交接夹具 = { id: "ho_perm", 客户: "c_perm_ho", 发起: "p_sales", 接手: "p_mgr", 改给: "p_boss" } as const;
+/**
+ * 离职交接两笔（同一入口多组入参，让每组都走到权限判断）：离职成员是停用的账号，手填直属上级决定谁能处理；接手人 = 销售（p_sales）。
+ * 上级 = 离职人直属上级是经理（p_mgr）、经理发起；别线 = 离职人直属上级是市场（p_mkt）、市场发起，经理不管 TA。
+ * 两位离职成员只在登记过的入口调用前后存在（种 / 清夹具），不进共用基线
+ */
+export const 离职交接夹具 = {
+  上级: { id: "ho_perm_off_up", 离职人: "p_off_up", 上级: "p_mgr", 接手: "p_sales" },
+  别线: { id: "ho_perm_off_other", 离职人: "p_off_other", 上级: "p_mkt", 接手: "p_sales" },
+} as const;
+/** 分配公海要一位在客户公海里的客户（CustomerPool 行 + 原负责人销售（Customer 必填负责人）），分给销售（B2-8i）；每个入口只登记这一组入参 */
+export const 公海夹具 = { 客户: "c_perm_pool", 分给: "p_mgr" } as const;
+const 项 = 夹具.项目;
+const 客 = 夹具.客户;
+const P = "动作 app/(app)/projects/actions.ts#";
+const C = "动作 app/(app)/customers/actions.ts#";
+const D = "动作 app/(app)/customers/[id]/actions.ts#";
+const CM = "动作 app/(app)/projects/commission-actions.ts#";
+const H = "动作 app/(app)/customers/handover-actions.ts#";
+const R = "动作 app/(app)/projects/relate-actions.ts#";
+const M = "动作 app/(app)/customers/merge-actions.ts#";
+const PL = "动作 app/(app)/customers/pool-actions.ts#";
+const L = "动作 app/(app)/leads/assign-actions.ts#";
+
+/**
+ * 解除回收暂停：被暂停的人要靠设置现造（上限 1 次 + 一条已发生的超时回收事件），谁能解除按直属上级判。
+ * 时刻用 Unix 起点（不写日历日期、不随当前时间变，指纹稳定）；解除表每组清空，免得上一组放行后把人解除了。
+ */
+const 起点 = new Date(0).toISOString();
+const 暂停设置 = (谁: string): Record<string, unknown> => ({
+  [回收上限key]: { 超时: 1, 沉睡: null, 能自领公海: false, 启用于: 起点 },
+  [回收事件key]: [{ userId: 谁, 种: "超时", 对象: `perm:${谁}`, at: new Date(1000).toISOString() }],
+  [回收解除key]: {},
+});
+
+/**
+ * 入口条目的三种写法（C-2 机制，老写法照旧）：
+ *   [参数...]                                    旧：一组入参
+ *   { args, settings }                           入参 + 跑这个入口前临时写的设置 { Setting.key: 值 }（调前写、调完还原，别的入口不受影响）
+ *   { cases: [{ name, args, settings? }], settings? }  一个入口多组入参：expected.json 里该入口的格按 name 分（"用例": { name: { 身份: 格 } }），
+ *                                                   生成文件同样按 name 分；entry 级 settings 对每个 case 生效，case 自己的 settings 同 key 覆盖
+ * 400 格的「注」：只在 matrix.generated.json 里手写 "400注": { 身份: 文字 }（有用例的写在 "用例" 里该 case 下）；
+ * 重新生成时保留已有的注（格子不再是 400 就丢掉），--check 不比注。
+ * 设置值直接写 JS 值（会 JSON.stringify 存进 Setting）；键用 规则.xxx.key，别写死字符串。
+ */
+export type 入参用例 = { name: string; args: unknown[]; settings?: Record<string, unknown> };
+export type 入参条目 = unknown[] | { args?: unknown[]; settings?: Record<string, unknown>; cases?: 入参用例[] };
+
+export const 入参表: Record<string, 入参条目> = {
+  [`${P}放回项目公海`]: ["pj_perm_pool", "测试"],
+  [`${P}终止项目进程`]: [项, { 无效原因: "测试" }],
+  [`${P}编辑项目`]: [项, { name: "测试改名" }],
+  [`${P}加项目组员`]: [项, "p_mkt"],
+  [`${P}判MQLAction`]: ["pj_perm_v0", true],
+  // 市场复核只登记一组入参：选「创建人是市场」那组（P-线索-03 真实场景，市场该放行）；创建人是销售的 pj_perm_vrev 留给撤回验证
+  [`${P}市场复核Action`]: ["pj_perm_vrev_mkt", true],
+  [`${P}销售终验Action`]: ["pj_perm_vack", true],
+  [`${P}总管理终判Action`]: ["pj_perm_vfin", true],
+  [`${P}销售认领Action`]: ["pj_perm_vclaim", true],
+  [`${P}撤回验证Action`]: ["pj_perm_vrev"],
+  [`${CM}存项目底价`]: [项, 100],
+  [`${R}加关联客户Action`]: [项, 关联客户夹具.加, []],
+  [`${R}解除关联客户Action`]: [项, 关联客户夹具.解],
+  [`${C}deleteCustomers`]: [[客]],
+  [`${C}patchCustomer`]: [客, "name", "测试改名"],
+  [`${C}patchCustomerRegion`]: [客, { province: "测试省" }],
+  // 确认交接只登记申请移交这一组：离职交接那两笔接手人（销售）真放行后进「离职确认」事务，测试库单连接下事务内读库卡到 30 秒回滚，5 秒超时；权限门（只有接手人）两种交接是同一句，不另补
+  [`${H}确认交接`]: [交接夹具.id],
+  [`${H}拒收交接`]: {
+    cases: [
+      { name: "本人发起的申请移交", args: [交接夹具.id] },
+      { name: "离职交接直属上级发起", args: [离职交接夹具.上级.id] },
+      { name: "离职交接别线上级发起", args: [离职交接夹具.别线.id] },
+    ],
+  },
+  [`${H}撤回交接`]: {
+    cases: [
+      { name: "本人发起的申请移交", args: [交接夹具.id] },
+      { name: "离职交接直属上级发起", args: [离职交接夹具.上级.id] },
+      { name: "离职交接别线上级发起", args: [离职交接夹具.别线.id] },
+    ],
+  },
+  [`${H}改接手人`]: {
+    cases: [
+      { name: "本人发起的申请移交", args: [交接夹具.id, 交接夹具.改给] },
+      { name: "离职交接直属上级发起", args: [离职交接夹具.上级.id, 交接夹具.改给] },
+      { name: "离职交接别线上级发起", args: [离职交接夹具.别线.id, 交接夹具.改给] },
+    ],
+  },
+  // 给项目换客户：项目 pj_perm 从 c_perm 换到另一位同负责人的客户（销售本人名下两位客户之间换，P-转-01 的本人范围）
+  [`${M}给项目换客户`]: [项, 关联客户夹具.加],
+  [`${PL}分配公海`]: [[公海夹具.客户], 公海夹具.分给],
+  // 有直属上级（销售 p_sales 的上级 = 经理 p_mgr）：只有经理放行；没有直属上级（老板 p_boss）：只有系统管理员放行
+  [`${L}解除回收暂停动作`]: {
+    cases: [
+      { name: "有直属上级的人被暂停", args: ["p_sales"], settings: 暂停设置("p_sales") },
+      { name: "没有直属上级的人被暂停", args: ["p_boss"], settings: 暂停设置("p_boss") },
+    ],
+  },
+  [`${D}deleteContact`]: [夹具.联系人],
+  // 0400 补参（12-07）：原先空参数在参数校验 / 查不到行就 400，给了夹具里的联系人 / 客户才走到权限判断
+  [`${D}detachContact`]: [夹具.联系人],
+  [`${D}undoDetachContact`]: [夹具.联系人, false],
+  [`${R}加关联联系人Action`]: [项, 夹具.联系人],
+  [`${R}解除关联联系人Action`]: [项, 夹具.联系人],
+  [`${R}改客户身份Action`]: [项, 关联客户夹具.解, ["业主方"]], // 原值是 null，传 null 会在 relate.ts:133 判「没变」提前成功（假放行）；换成字典里的真项目身份才走到权限门
+  [`${D}deleteTask`]: [夹具.待办],
+  [`${D}toggleTask`]: [夹具.待办, true],
+  [`${D}saveContact`]: [{ name: "测试联系人", customerId: 客, isPrimary: false }],
+  // 示范（C-2）：一个入口三组入参。新建 / 编辑待办是 cases；第三组还带 settings，临时关掉「按组织看客户」再新建，看关着时谁能存
+  [`${D}saveTask`]: {
+    cases: [
+      { name: "新建待办", args: [{ customerId: 客, title: "测试待办" }] },
+      { name: "编辑待办", args: [{ id: 夹具.待办, customerId: 客, title: "测试待办改" }] },
+      { name: "关按组织看客户时新建", args: [{ customerId: 客, title: "测试待办" }], settings: { [规则.按组织看客户.key]: false } },
+    ],
+  },
+};

@@ -25,6 +25,7 @@ import { resetDb } from "./reset";
 import { 看全部 } from "@/lib/team-scope";
 import { prisma } from "@/lib/prisma";
 import { invalidateSettingsCache, setSetting, getSetting } from "@/lib/settings";
+import { 冷却设置键 } from "@/lib/enterprise/return-cooldown";
 import { 规则 } from "@/lib/enterprise/rules";
 import { 忘掉企业版范围, 以谁的身份 } from "@/lib/enterprise/visibility";
 import { 等通知推完 } from "@/lib/enterprise/notify";
@@ -619,6 +620,9 @@ describe("E-706 审查建议（12-03）", () => {
     const x = await 现场();
     await 开开关();
     await 沉睡着();
+    // 测的是起算基准；公海转回冷却里「超时转走也记」关掉，免得编的那条超时转让小甲冷却中被跳过（冷却自己的用例见 ent-return-cooldown*.test.ts）
+    await setSetting(冷却设置键, { 超时转走也记: false });
+    invalidateSettingsCache();
     // 换人之前这条项目已被超时自动转过一次（系统操作人、理由带 超时自动转），转给了小甲
     const 早 = new Date(Date.now() - 5 * 86_400_000);
     await prisma.projectNodeLog.create({ data: { projectId: x.项目.id, userId: 系统.id, kind: "transfer", toPhase: "线索", toNode: "潜客培育", reason: "超时未跟进自动转（编的）", fromOwnerId: x.候选.id, toOwnerId: x.负责人.id, at: 早 } });

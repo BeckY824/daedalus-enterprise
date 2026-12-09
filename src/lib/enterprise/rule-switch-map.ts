@@ -7,5 +7,5 @@ import type { 规则名 } from "./rules-table";
 import type { 开关键 } from "./switch-table";
 
 export const 规则开关: Record<规则名, 开关键> = {
-  按组织看客户: "org_scope", 字段权限: "field_perm", 线索分配: "lead_assign", 市场复核: "market_review", 超时自动转: "reply_overdue", 主动放弃: "lead_giveup", 无意义沟通拦: "block_meaningless",
+  按组织看客户: "org_scope", 字段权限: "field_perm", 线索分配: "lead_assign", 市场复核: "market_review", 超时自动转: "reply_overdue", 主动放弃: "lead_giveup", 无意义沟通拦: "block_meaningless", 免打扰: "quiet_hours",
 };

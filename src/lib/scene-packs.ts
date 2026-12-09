@@ -18,7 +18,7 @@ type 开关值 = boolean | string;
 /** 待 Even 确认：下面所有取值。 */
 const 值 = (轻: 开关值 | undefined, 协: 开关值 | undefined, 强: 开关值 | undefined): Record<包名, 开关值 | undefined> => ({ 轻量: 轻, 协同: 协, 强管控: 强 });
 
-/** 开关取值（待 Even 确认）。undefined = 不入包。fill_period / feishu_push / sync_feishu / coach_rec / pending_claim_remind 不入包（临时态 / 依赖凭据，客户亲手开） */
+/** 开关取值（待 Even 确认）。undefined = 不入包。fill_period / feishu_push / sync_feishu / coach_rec / pending_claim_remind / market_judge 不入包（临时态 / 依赖凭据，客户亲手开） */
 export const 包开关值: Readonly<Record<开关键, Readonly<Record<包名, 开关值 | undefined>>>> = Object.freeze({
   org_scope: 值(false, true, true),
   field_perm: 值(false, false, true), // ★ 表没配过则开了也不限，预览提示
@@ -30,6 +30,7 @@ export const 包开关值: Readonly<Record<开关键, Readonly<Record<包名, �
   lead_giveup: 值(false, true, false),
   market_review: 值(false, true, true),
   block_meaningless: 值(false, true, true),
+  quiet_hours: 值(true, true, true),
   node_advance: 值(false, true, true), // 范围（新建 / 全部）不在开关里，阶段 3 应用时另定
   first_two: 值(false, false, true),
   record_only: 值(false, true, true),
@@ -47,6 +48,7 @@ export const 包开关值: Readonly<Record<开关键, Readonly<Record<包名, �
   paste_confirm_first: 值(undefined, undefined, undefined),
   paste_autofill: 值(undefined, undefined, undefined),
   paste_autoadvance: 值(undefined, undefined, undefined),
+  market_judge: 值(undefined, undefined, undefined), // 从打开时刻起算、市场成员多一步判定，客户亲手开
 });
 
 /** 不入包的开关（三个包里都是 undefined） */

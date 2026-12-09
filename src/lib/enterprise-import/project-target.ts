@@ -228,7 +228,8 @@ export async function 改项目(tx: Tx, id: string, 改动: 值表, 现值: 值�
   const 位 = { phase: 节点变了 ? 新.phase : 原.phase, node: 节点变了 ? 新.node : 原.node, result: 节点变了 ? 新.result : 原.result };
   if (进) {
     await tx.projectNodeLog.create({ data: 无主留痕(位, id, 原.ownerId || 原.creatorId, 原.ownerId || null, 现在) });
-    await 记放回人(tx, [{ id, 从: 原.ownerId || null }]);
+    // E-978 第 5 条：导入放进公海不记原负责人（留痕上面照记），不受 90 天冷却
+    await 记放回人(tx, [{ id, 从: null }]);
   }
   // 导入把负责人清空使项目进公海：自动培育计划一起撤（E-396；撤回导入不重建）
   if (进) await 撤培育计划(tx, { id: 操作人 || 原.ownerId || 原.creatorId }, id);

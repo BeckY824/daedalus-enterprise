@@ -48,10 +48,12 @@ export async function 读客户历史(customerId: string, 筛: string, before?: 
 export async function 读项目历史们(customerId: string, 展开?: string | null) {
   const me = await requireUser();
   if (!企业版() || !是id(customerId)) return 不在;
-  if (!(await 看得到的客户(customerId))) return 不在;
+  const 客 = await 看得到的客户(customerId);
+  if (!客) return 不在;
   if (!(await 企业版只用项目())) return { ok: true as const, 项目们: [], 看不到: 0, 展开: null };
   const 号 = await 历史号出口(me.id, customerId);
-  const r = await 历史项目们(me, customerId, 号);
+  // E-1016：只有客户负责人本人（客户不在公海）多得同事项目一行行；号 的 在公海 同客户页判法
+  const r = await 历史项目们(me, customerId, 号, { 客户负责人: 客.salesOwnerId === me.id && !号.在公海 });
   const 开 = 是id(展开) && r.项目们.some((p) => p.id === 展开) ? 展开 : null;
   return { ok: true as const, ...r, 展开: 开 ? { id: 开, ...(await 项目历史页(开, 号)) } : null };
 }
