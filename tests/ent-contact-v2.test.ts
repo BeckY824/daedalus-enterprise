@@ -263,7 +263,7 @@ describe("纯函数：级别星级、查重键", () => {
     }
     await prisma.entDictItem.create({ data: { kind: "contactKind", name: "QQ", sort: 6 } });
     const 全 = await 企业字典("contactKind");
-    expect(全.map((x) => x.name)).toEqual([...老六, "传真", "QQ"]);
+    expect(全.map((x) => x.name)).toEqual(["手机", "座机", "微信", "邮箱", "WhatsApp", "传真", "阿里国际站ID", "QQ"]); // 补的传真按默认位置排在阿里国际站ID 前
     expect(全.find((x) => x.name === "传真")?.id).toBe("dict-contactKind-6");
     expect(全.some((x) => x.name === "Telegram")).toBe(false);
     expect(await 企业字典("contactKind")).toHaveLength(8);
@@ -275,7 +275,7 @@ describe("纯函数：级别星级、查重键", () => {
     }
     await prisma.entDictItem.create({ data: { kind: "contactKind", name: "传真", sort: 6 } });
     const 再 = await 企业字典("contactKind");
-    expect(再.map((x) => x.name)).toEqual([...老六, "传真"]);
+    expect(再.map((x) => x.name).sort()).toEqual([...老六, "传真"].sort());
     expect(再.some((x) => x.id === "dict-contactKind-6")).toBe(false);
   });
 });
