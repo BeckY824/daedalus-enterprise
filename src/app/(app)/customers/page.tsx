@@ -29,7 +29,7 @@ import { defaultClient } from "@/lib/prisma";
 import { 读团队 } from "@/lib/sync/client";
 import { 客户页签归属 } from "@/lib/pool";
 import { 权限组织 } from "@/lib/enterprise/org";
-import { 能管公海, 能转出自己的, 能删除, 能新建和领取, 能放回客户公海, 有管理范围 } from "@/lib/enterprise/permissions";
+import { 能管公海, 能转出自己的, 能删除, 能新建和领取, 能放回客户公海, 有管理范围, 能领公海 } from "@/lib/enterprise/permissions";
 import { 生效客户范围, 默认客户范围, 客户范围选项, 是客户范围, 回显负责人 } from "@/lib/enterprise/customer-scope";
 import { 公海别线的 } from "@/lib/enterprise/pool-line-guard";
 import { 摊平部门 } from "@/lib/sync/dept-policy";
@@ -448,6 +448,8 @@ export default async function CustomersPage({ searchParams }: { searchParams: SP
       能导入导出={可导入导出}
       // 没设业务角色、只读管理员不摆「新建」「领取」（11-03 D3-7 ④）
       能新建和领取={能新建和领取(me, 删权限org)}
+      // 领取钮和服务端同一把尺：市场管理、渠道运营能新建、不能领公海，不摆（P-公海-01）
+      能领公海={能领公海(me, 删权限org)}
       // 公海「分配给…」只列分得过去的（11-03 B2-7）；不是企业版同 users
       公海分给={公海分给}
       // 企业版能删的角色才摆删除（V3.5.1：系统管理员；销售、销管、渠运删自己负责的），不是自己负责的行不摆

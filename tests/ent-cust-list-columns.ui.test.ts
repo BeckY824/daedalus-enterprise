@@ -56,7 +56,7 @@ beforeAll(async () => {
     const 项目概况={c1:{项目数:12,当前节点:'异常 · 某个后台改得特别特别长的节点名字',当前阶段:'订单'},c2:{项目数:1,当前节点:'方案敲定',当前阶段:'商机'}};
     const 根=()=>{const [板,set板]=React.useState(!!window.__看板);window.__设板=set板;return 树里(板)};
     const 树里=(板)=>(<ConfigProvider locale={zhCN}><App><BusinessProvider value={{...DEFAULT_BUSINESS,projectMode:true}}><我Provider value={{id:'me',name:'小王'}}>
-      <CustomersView rows={rows} total={3} page={1} requestedPage="1" pageSize={20} users={users} channels={[]} filters={{phase:window.__阶段||'',node:'',...(window.__三态?{triState:''}:{})}} 三态标={window.__三态?{c1:{态:'待回收',几天后进公海:12},c2:{态:'暂缓回收中'},c3:{态:'不计时'}}:undefined} 客户数={3} 企业版 项目概况={项目概况} 最近一句={window.__一句} 项目看板={!window.__非项目} 能新建和领取={!window.__不能新建} 待交接={window.__交接??null} 看板体={板?<假看板/>:undefined} 市场视图={!!window.__市场} 客户范围={window.__范围?{值:'mine',默认:'mine',选项:['mine','joined','visible']}:undefined} 仅项目行={window.__仅项目?[{id:'x1',name:'仅项目的'+长,shortName:null,school:null,customerNo:123456,customerType:'某个特别长的客户类型名字',customerAttr:null,地区:'浙江省 杭州市 西湖区',当前节点:'某个后台改得特别特别长的节点名字',当前阶段:'商机',项目数:2,仅项目:true}]:undefined} 仅项目超了={!!window.__超了}/>
+      <CustomersView rows={rows} total={3} page={1} requestedPage="1" pageSize={20} users={users} channels={[]} filters={{phase:window.__阶段||'',node:'',...(window.__三态?{triState:''}:{})}} 三态标={window.__三态?{c1:{态:'待回收',几天后进公海:12},c2:{态:'暂缓回收中'},c3:{态:'不计时'}}:undefined} 客户数={3} 企业版 项目概况={项目概况} 最近一句={window.__一句} 项目看板={!window.__非项目} 能新建和领取={!window.__不能新建} 能领公海={!window.__不能领公海} 待交接={window.__交接??null} 看板体={板?<假看板/>:undefined} 市场视图={!!window.__市场} 客户范围={window.__范围?{值:'mine',默认:'mine',选项:['mine','joined','visible']}:undefined} 仅项目行={window.__仅项目?[{id:'x1',name:'仅项目的'+长,shortName:null,school:null,customerNo:123456,customerType:'某个特别长的客户类型名字',customerAttr:null,地区:'浙江省 杭州市 西湖区',当前节点:'某个后台改得特别特别长的节点名字',当前阶段:'商机',项目数:2,仅项目:true}]:undefined} 仅项目超了={!!window.__超了}/>
     </我Provider></BusinessProvider></App></ConfigProvider>);
     const 树=<根/>;
     const el=document.getElementById('root');
@@ -540,6 +540,24 @@ it("375 宽：操作列只有「⋯」时不钉右；这一页有公海行（132
         return { 钉右: /ant-table-cell-fix-(right|end)/.test(th.className), 宽: th.offsetWidth, 领取在里: r ? r.left >= 0 && r.right <= document.documentElement.clientWidth : null };
       });
       expect(量, `公海 ${公海} 不能领 ${不能领} ${JSON.stringify(量)}`).toEqual(公海 && !不能领 ? { 钉右: true, 宽: 132, 领取在里: true } : { 钉右: false, 宽: 56, 领取在里: null });
+      expect(errors).toEqual([]);
+    } finally { await page.close(); }
+  }
+});
+// P-公海-01：领取钮按 能领公海（和服务端同一把尺）。市场管理 / 渠道运营能新建、不能领 = 公海行里没有「领取」、操作列 56 宽；销售能领 = 有「领取」、132 宽
+it("公海行的「领取」按能领公海摆：市场管理（能新建不能领）不显示，销售显示", async () => {
+  for (const [角色, 不能领公海] of [["市场管理", true], ["销售", false]] as const) {
+    const errors: string[] = [];
+    const page = await 新列表页(1440, errors);
+    try {
+      await page.evaluate((x) => Object.assign(window, { __不能领公海: x }), 不能领公海);
+      await 开列表(page, { 公海: true });
+      const 量 = await page.evaluate(() => ({
+        领取数: document.querySelectorAll("tr.ant-table-row td.dl-col-action button[aria-label^='领取']").length,
+        宽: document.querySelector<HTMLElement>("thead th.dl-col-action")!.offsetWidth,
+      }));
+      expect(量.领取数 > 0, `${角色} ${JSON.stringify(量)}`).toBe(!不能领公海);
+      expect(量.宽 === 132, `${角色} ${JSON.stringify(量)}`).toBe(!不能领公海);
       expect(errors).toEqual([]);
     } finally { await page.close(); }
   }
