@@ -167,10 +167,11 @@ const 手机宽 = "(max-width: 767px)";
 
 /** 手机底栏四格的图标（格子本身见 lib/enterprise/mobile-tabs.ts） */
 const 底栏图标: Record<string, React.ReactNode> = {
-  todo: <CalendarOutlined />,
-  customers: <TeamOutlined />,
-  note: <EditOutlined />,
-  home: <HomeOutlined />,
+  // antd 图标默认带 role="img" + 英文 aria-label（calendar / team / edit / home），读屏会念英文；格子的名字在文字上，图标只是装饰，藏起来
+  todo: <CalendarOutlined aria-hidden="true" />,
+  customers: <TeamOutlined aria-hidden="true" />,
+  note: <EditOutlined aria-hidden="true" />,
+  home: <HomeOutlined aria-hidden="true" />,
 };
 
 /** 企业版六个根目录的图标（lib/enterprise/nav.ts 只管名字和去处，不碰界面） */
@@ -833,14 +834,14 @@ export default function AppShell({ user, workspace, 收藏 = [], 项目收藏 = 
               );
               const 类 = t.选中 ? "m-bottom-tab on" : "m-bottom-tab";
               // 速记不去别的页、只开挑客户的卡：用按钮，不是链接
-              if (t.动作 === "挑客户速记") return <button key={t.key} type="button" className={类} onClick={() => set速记开着(true)}>{内}</button>;
+              if (t.动作 === "挑客户速记") return <button key={t.key} type="button" className={类} aria-label={t.label} onClick={() => set速记开着(true)}>{内}</button>;
               return (
                 <a
                   key={t.key}
                   href={t.href}
                   className={类}
                   aria-current={t.选中 ? "page" : undefined}
-                  aria-label={t.角标 && 要跟说法 ? `${t.label}，${要跟说法}` : undefined}
+                  aria-label={t.角标 && 要跟说法 ? `${t.label}，${要跟说法}` : t.label}
                   onClick={(e) => {
                     if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
                     e.preventDefault();

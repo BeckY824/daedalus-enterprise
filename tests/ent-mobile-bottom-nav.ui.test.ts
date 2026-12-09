@@ -154,6 +154,23 @@ describe("手机底部导航", () => {
     try { expect(await z.locator(".m-bottom-badge").count()).toBe(0); } finally { await z.context().close(); }
   }, 40_000);
 
+  it("读屏：底栏图标藏起来（不念 calendar / team / edit / home），每格有中文名；待办页上点速记照样弹卡、不跳页", async () => {
+    const { page } = await 开(390, true, "/follow-ups/plans");
+    try {
+      const nav = page.getByRole("navigation", { name: "底部导航" });
+      await nav.waitFor();
+      // 图标不再是 role=img 的英文名字
+      expect(await nav.locator("[role=img]:not([aria-hidden=true])").count()).toBe(0);
+      expect(await nav.locator(".anticon").evaluateAll((a) => a.map((x) => x.getAttribute("aria-hidden")))).toEqual(["true", "true", "true", "true"]);
+      // 每一格的读屏名字是中文
+      expect(await nav.locator(".m-bottom-tab").evaluateAll((a) => a.map((x) => x.getAttribute("aria-label")))).toEqual(["待办", "客户", "速记", "工作台"]);
+      await page.evaluate(() => { (window as unknown as { __route: string }).__route = ""; });
+      await nav.getByRole("button", { name: "速记" }).click();
+      await page.getByRole("dialog", { name: "速记" }).waitFor();
+      expect(await page.evaluate(() => (window as unknown as { __route: string }).__route)).toBe("");
+    } finally { await page.context().close(); }
+  }, 30_000);
+
   it("速记：点开弹出挑客户卡，卡里有搜索框，Esc 关掉；不跳页", async () => {
     const { page } = await 开(390);
     try {
