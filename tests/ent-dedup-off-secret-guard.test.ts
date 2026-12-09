@@ -57,15 +57,17 @@ describe("否记忆 cookie 的 secure", () => {
 });
 
 describe("最近一条kind", () => {
+  const 基 = 1_000_000_000_000;
+  const 在 = (天: number) => new Date(基 + 天 * 86_400_000).toISOString();
   it("乱序给入仍按最新那条判", () => {
     expect(最近一条kind([
-      { at: "2026-03-02T00:00:00.000Z", kind: "assign" },
-      { at: "2026-03-03T00:00:00.000Z", kind: "undo" },
-      { at: "2026-03-01T00:00:00.000Z", kind: "claim" },
+      { at: 在(2), kind: "assign" },
+      { at: 在(3), kind: "undo" },
+      { at: 在(1), kind: "claim" },
     ])).toBe("undo");
   });
   it("空数组 undefined；同时刻取靠后的", () => {
     expect(最近一条kind([])).toBeUndefined();
-    expect(最近一条kind([{ at: "2026-03-01T00:00:00.000Z", kind: "a" }, { at: "2026-03-01T00:00:00.000Z", kind: "b" }])).toBe("b");
+    expect(最近一条kind([{ at: 在(1), kind: "a" }, { at: 在(1), kind: "b" }])).toBe("b");
   });
 });
