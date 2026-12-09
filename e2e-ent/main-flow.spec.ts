@@ -349,7 +349,8 @@ test("申请移交：销售甲把自己的客户转给销售乙，接受前还�
   await 正文.getByTestId("cu-handover-toggle").click();
   const 待确认 = 正文.getByTestId("cu-handover-panel").getByTestId(/^cu-ho-row-/);
   await expect(待确认.getByText("等你确认", { exact: true })).toBeVisible();
-  await expect(待确认).toContainText(new RegExp(`「${种.名字.销售1}」申请把自己名下的 1 位客户移交给你`));
+  // 包 5 起逐笔一行：「发起人」→ 你 + 「N 位客户」胶囊 + 「申请移交，你接受后才生效」（申请人、数量、移交三要素仍在）
+  await expect(待确认).toContainText(new RegExp(`「${种.名字.销售1}」→ 你\\s*1 位客户[\\s\\S]*申请移交`));
   // 接手人确认前看得到接的是谁（客户名；前面的用例可能改过名，只认开头）
   await 待确认.getByTestId(/^cu-ho-names-/).click();
   await expect(待确认.getByTestId(/^cu-ho-namelist-/)).toContainText(/销售甲的客户/);
