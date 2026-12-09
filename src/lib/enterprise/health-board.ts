@@ -9,6 +9,7 @@
  */
 import fs from "node:fs";
 import path from "node:path";
+import readline from "node:readline";
 import type { 一行 } from "../telemetry/fields";
 import { 文件名式 } from "../telemetry/store";
 import { 夜扫出错类, 夜扫完成类 } from "../telemetry/job-error";
@@ -61,8 +62,16 @@ export type 报错概况 = {
   按类: { 类: string; 次数: number }[];
 };
 
-/** 读运行记录目录里近 窗口 天的全部行；目录不在 / 读不了返回 null（= 暂无记录，不是 0 条） */
-export function 读近期记录(目录: string, 现在: number, 窗口 = 看窗口天数): 一行[] | null {
+/** 逐行流式读时只留这些行：夜扫完成 / 夜扫任务出错，以及 k=err 且 src=server；先字符串粗筛，其余行不 parse */
+function 粗筛要(l: string): boolean {
+  return l.includes(夜扫完成类) || l.includes(夜扫出错类) || (l.includes('"err"') && l.includes('"server"'));
+}
+function 要留(r: 一行): boolean {
+  return r.type === 夜扫完成类 || r.type === 夜扫出错类 || (r.k === "err" && r.src === "server");
+}
+
+/** 读运行记录目录里近 窗口 天的目标行（逐行流式，不整读文件）；目录不在 / 读不了返回 null（= 暂无记录，不是 0 条） */
+export async function 读近期记录(目录: string, 现在: number, 窗口 = 看窗口天数): Promise<一行[] | null> {
   let 名们: string[];
   try {
     名们 = fs.readdirSync(目录);
@@ -74,17 +83,24 @@ export function 读近期记录(目录: string, 现在: number, 窗口 = 看窗�
   for (const 名 of 名们) {
     const m = 名.match(文件名式);
     if (!m || m[1] < 界) continue;
+    const 全 = path.join(目录, 名);
     try {
-      const 全 = path.join(目录, 名);
       if (fs.statSync(全).size > 每文件最多读字节 + 1024) continue;
-      for (const l of fs.readFileSync(全, "utf8").split("\n")) {
-        if (!l) continue;
-        try {
-          const r = JSON.parse(l) as 一行;
-          if (r && typeof r.t === "string") 行们.push(r);
-        } catch {
-          /* 半行 / 坏行跳过 */
+      const 流 = fs.createReadStream(全, { encoding: "utf8" });
+      const rl = readline.createInterface({ input: 流, crlfDelay: Infinity });
+      try {
+        for await (const l of rl) {
+          if (!l || !粗筛要(l)) continue;
+          try {
+            const r = JSON.parse(l) as 一行;
+            if (r && typeof r.t === "string" && 要留(r)) 行们.push(r);
+          } catch {
+            /* 半行 / 坏行跳过 */
+          }
         }
+      } finally {
+        rl.close();
+        流.destroy();
       }
     } catch {
       /* 单个文件读不了跳过 */

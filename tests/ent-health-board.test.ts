@@ -15,6 +15,7 @@ import { resetDb } from "./reset";
 import { invalidateSettingsCache } from "@/lib/settings";
 import { 整理夜扫, 整理报错, 整理通知, 读近期记录 } from "@/lib/enterprise/health-board";
 import { 读系统自检 } from "@/app/(app)/settings/health-actions";
+import { 系统自检取数 } from "@/lib/enterprise/health-run";
 import type { 一行 } from "@/lib/telemetry/fields";
 
 const 现在 = 4_000_000_000_000; // 固定注入的时钟（毫秒数），文件名里的日期从它算
@@ -60,13 +61,29 @@ describe("整理报错", () => {
 });
 
 describe("读近期记录", () => {
-  it("目录不在 = null；只读窗口内文件，坏行跳过", () => {
-    expect(读近期记录("/no/such/dir-x", 现在)).toBeNull();
+  it("目录不在 = null；只读窗口内文件，坏行跳过", async () => {
+    expect(await 读近期记录("/no/such/dir-x", 现在)).toBeNull();
     const d = fs.mkdtempSync(path.join(os.tmpdir(), "crm-health-"));
     try {
       fs.writeFileSync(path.join(d, `tel-${日(现在)}.p1.jsonl`), JSON.stringify(服务端(H)) + "\n{坏\n");
       fs.writeFileSync(path.join(d, `tel-${日(现在 - 40 * 86_400_000)}.p1.jsonl`), JSON.stringify(服务端(H)) + "\n");
-      expect(读近期记录(d, 现在)).toHaveLength(1);
+      expect(await 读近期记录(d, 现在)).toHaveLength(1);
+    } finally { fs.rmSync(d, { recursive: true, force: true }); }
+  });
+});
+
+describe("读近期记录：流式只留目标行", () => {
+  it("大量无关行（info、浏览器报错）不进结果，目标行全在", async () => {
+    const d = fs.mkdtempSync(path.join(os.tmpdir(), "crm-health-"));
+    try {
+      const 行: string[] = [];
+      for (let i = 0; i < 5000; i++) 行.push(JSON.stringify({ t: 前(H), k: "info", src: "server", type: "页面访问", route: `/p/${i}`, role: "销售" }));
+      for (let i = 0; i < 200; i++) 行.push(JSON.stringify({ ...服务端(H), src: "browser", route: `/b/${i}` }));
+      行.push(JSON.stringify(完成(H, [{ 项: "甲", ms: 5 }])), JSON.stringify(出错(H, "甲", 1)), JSON.stringify(服务端(H)));
+      fs.writeFileSync(path.join(d, `tel-${日(现在)}.p1.jsonl`), 行.join("\n") + "\n");
+      const r = await 读近期记录(d, 现在);
+      expect(r).toHaveLength(3);
+      expect(r!.map((x) => x.type).sort()).toEqual(["夜扫任务出错", "夜扫完成", "服务端出错"]);
     } finally { fs.rmSync(d, { recursive: true, force: true }); }
   });
 });
@@ -87,17 +104,21 @@ describe("动作：只给系统管理员", () => {
   });
   afterEach(() => { vi.unstubAllEnvs(); });
 
+  it("导出动作不接受外部时间参数", () => {
+    expect(读系统自检.length).toBe(0);
+  });
+
   it("条线总管理、销售管理、只读管理员、销售：403；系统管理员读到通知计数，记录关着时夜扫 / 报错为 null", async () => {
     for (const id of [条线, 销管, 只读, 销售]) {
       mocks.user = { ...mocks.user, id };
-      expect(await 读系统自检(现在)).toMatchObject({ ok: false, status: 403 });
+      expect(await 系统自检取数(现在)).toMatchObject({ ok: false, status: 403 });
     }
     await prisma.entNotice.createMany({ data: [
       { userId: 销售, kind: "分配", title: "t", dedupeKey: "a", feishuStatus: "已推", createdAt: new Date(现在 - H) },
       { userId: 销售, kind: "分配", title: "t", dedupeKey: "b", feishuStatus: "失败", feishuError: "code 9", createdAt: new Date(现在 - H) },
     ] });
     mocks.user = { ...mocks.user, id: 系统 };
-    const r = await 读系统自检(现在);
+    const r = await 系统自检取数(现在);
     expect(r).toMatchObject({ ok: true, 夜扫: null, 报错: null });
     if (r.ok) expect(r.通知).toMatchObject({ 已推: 1, 失败: 1, 失败率: 0.5 });
   });
