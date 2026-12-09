@@ -14,8 +14,9 @@ it("服务端先过 看得到的客户 / 客户页可看项目（和历史变更
   expect(动作).toMatch(/客户页可看项目\(me, customerId\)/);
 });
 it("取数不取理由 / 备注 / 人名 / 客户名文字列（只 select id、时间、枚举）", () => {
-  const 取 = 动作.match(/select: \{[^}]*\}/g) ?? [];
-  expect(取.length).toBeGreaterThanOrEqual(3);
+  // 例外：状态留痕要取 reason 才能判「没变不记」（状态记不记），下一条用例钉死它不进事件
+  const 取 = (动作.match(/select: \{[^}]*\}/g) ?? []).filter((x) => !x.includes("fromState: true"));
+  expect(取.length).toBeGreaterThanOrEqual(2);
   for (const s of 取) expect(s).not.toMatch(/\b(reason|note|name|detail|title|content)\s*:\s*true/);
 });
 it("状态留痕的 reason 只用来判「记不记」，不进事件", () => {
