@@ -25,7 +25,10 @@ describe("客户页交接条：始终同一棵树", () => {
     const 支 = page.slice(page.indexOf("if ((市场角色 || 被挡转来)"), page.indexOf("// ?ownerId= 是"));
     expect(支).toContain("待确认的交接()");
     expect(支).toMatch(/<HandoverPending 等我确认=\{交接们\.等我确认\} 我发起的=\{交接们\.我发起的\}/);
-    expect(支).toMatch(/return <>\{条\}\{看板页\}<\/>/);
+    // 条作为 顶条 传进 项目页（页首由 ProjectsView 画），返回的还是那一个 ProjectsView 元素：外面不再包 Fragment（包了按 props 取页数据的用例会取不到）
+    expect(支).toMatch(/return 项目页\(me, sp as 项目页参数, undefined, \{ \.\.\.落, 顶条: 条 \}\)/);
+    expect(支).not.toMatch(/<>\s*\{条\}/);
+    expect(readFileSync("src/app/(app)/projects/ProjectsView.tsx", "utf8")).toMatch(/\{顶条\}/);
     // 这一支的前提（市场角色 / 被挡转来）都已含企业版，不另加 企业版() 调用（capability-guard 基线）
     expect(支).not.toContain("企业版()) return 项目页(");
   });
