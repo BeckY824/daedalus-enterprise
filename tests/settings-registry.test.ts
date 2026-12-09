@@ -70,6 +70,8 @@ describe("设置项注册表 守门", () => {
           const 标 = 头.split(/\/?>\s*(?:$|\{|<)/)[0];
           // Button 只管「有 onClick 的独立操作」；type="submit" 的提交按钮随表单，不单列
           if (m[1] === "Button" && !/onClick=/.test(标)) continue;
+          // 场景包页（h2）里的「搜开关」筛选框和二次确认的「输入包名」框不是设置项（场景包本身靠整页段 scene 搜到）
+          if (f === "ScenePackTab.tsx" && m[1] === "Input") continue;
           // 设置页自己的搜索框不是设置项
           if (m[1] === "input" && f === "SettingsView.tsx" && /type="search"/.test(标)) continue;
           if (组行 >= 0 && i > 组行 && !放行过) { 放行过 = true; continue; }
