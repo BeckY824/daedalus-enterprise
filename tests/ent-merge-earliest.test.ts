@@ -160,12 +160,12 @@ describe("四项取建档较早那家", () => {
     expect(JSON.parse(单.undoLeft ?? "{}").没还原).toContainEqual({ 类: "客户资料", id: "来源渠道", 原因: "合并之后被改过，保留现在的值" });
   });
 
-  it("同一渠道：更早家（X，触点空）并进留下家（X，公司资源）→ 合后仍是（X，公司资源）", async () => {
+  it("同一渠道：更早家（X，触点空）并进留下家（X，公司资源）→ 成对取更早家，触点清空", async () => {
     const x = await raw.channel.create({ data: { name: "渠道X", channelOwnerId: 市场.id } });
     const a = await 客户({ createdAt: 早前(1), channelId: x.id, attributionChannelId: x.id, channelOwnerId: 市场.id, touchpoint: "公司资源" });
     const b = await 客户({ createdAt: 早前(9), channelId: x.id, attributionChannelId: x.id, channelOwnerId: 市场.id, touchpoint: null });
     expect((await 执行合并(prisma, a, b, 乙, { 已核对: true })).ok).toBe(true);
-    expect(await 读(a)).toMatchObject({ channelId: x.id, touchpoint: "公司资源" });
+    expect(await 读(a)).toMatchObject({ channelId: x.id, touchpoint: null });
   });
 
   it("合并后只改了触点：撤回时渠道三列一起保留、来源渠道和渠道触点都进没还原", async () => {
