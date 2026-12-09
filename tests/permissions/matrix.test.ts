@@ -103,18 +103,18 @@ const 人: Record<Exclude<身份, "未登录">, { id: string; role: string; bizR
   经理: { id: "p_mgr", role: "MANAGER", bizRole: "sales_mgr", managerId: "p_boss" },
   老板: { id: "p_boss", role: "ADMIN", bizRole: "director", managerId: null },
 };
-/** 生成器（PERM_GEN）才多测的两种身份：只在 matrix.generated.json 里加两列，expected.json 和默认用例不动。只读管理员 = ADMIN 账号 + 业务角色 admin；渠道运营 = SALES 账号 + channel_ops */
-const 扩展身份们 = ["只读管理员", "渠道运营", "系统管理员兼销售", "系统管理员兼销售管理设线", "系统管理员兼教练", "系统管理员兼销售只看某人"] as const;
-/** 系统管理员兼其他业务角色（P2 3.1b，并集原则）：bizRole 写成逗号串 "admin,sales"；line = 业务线；只看 = 设了「只看某人」指向 p_sales */
+/** 生成器（PERM_GEN）才多测的身份：matrix.generated.json 里多出的列；只读管理员、渠道运营两列 expected.json 不动，组合身份只比点名格子。只读管理员 = ADMIN 账号 + 业务角色 admin；渠道运营 = SALES 账号 + channel_ops */
+const 扩展身份们 = ["只读管理员", "渠道运营", "管理员兼销售", "管理员兼销售管理设线", "管理员兼教练", "管理员兼销售只看某人"] as const;
+/** 管理员兼其他业务角色（P2 3.1b，并集原则）：bizRole 写成逗号串 "admin,sales"；line = 业务线；只看 = 设了「只看某人」指向 p_sales */
 type 人档 = { id: string; role: string; bizRole: string | null; managerId: string | null; line?: string | null; 只看?: string };
 const 扩展人: Record<(typeof 扩展身份们)[number], 人档> = (process.env.PERM_GEN || process.env.PERM_EXPECT === "generated")
   ? {
       只读管理员: { id: "p_ro", role: "ADMIN", bizRole: "admin", managerId: null },
       渠道运营: { id: "p_chops", role: "SALES", bizRole: "channel_ops", managerId: "p_boss" },
-      系统管理员兼销售: { id: "p_a_s", role: "ADMIN", bizRole: "admin,sales", managerId: null },
-      系统管理员兼销售管理设线: { id: "p_a_m", role: "ADMIN", bizRole: "admin,sales_mgr", managerId: null, line: "外贸" },
-      系统管理员兼教练: { id: "p_a_c", role: "ADMIN", bizRole: "admin,coach", managerId: null },
-      系统管理员兼销售只看某人: { id: "p_a_w", role: "ADMIN", bizRole: "admin,sales", managerId: null, 只看: "p_sales" },
+      管理员兼销售: { id: "p_a_s", role: "ADMIN", bizRole: "admin,sales", managerId: null },
+      管理员兼销售管理设线: { id: "p_a_m", role: "ADMIN", bizRole: "admin,sales_mgr", managerId: null, line: "外贸" },
+      管理员兼教练: { id: "p_a_c", role: "ADMIN", bizRole: "admin,coach", managerId: null },
+      管理员兼销售只看某人: { id: "p_a_w", role: "ADMIN", bizRole: "admin,sales", managerId: null, 只看: "p_sales" },
     }
   : ({} as never);
 const 票们 = new Map<身份 | (typeof 扩展身份们)[number], string | undefined>();
@@ -427,7 +427,7 @@ describe("逐条按五种身份调一遍", () => {
       for (const s of 扩展身份们) 扩[s] = await 调一次(t, s);
       录扩展.set(键, 扩);
       // 契约测试：生成文件里的两列扩展身份也逐格断言（放行 / 400 按「允许」的语义算一致）
-      // 组合身份（系统管理员兼其他业务角色）只为点名的关键格子写了期望（expected.json 的 组合身份期望），不整列照抄生成结果
+      // 组合身份（管理员兼其他业务角色）只为点名的关键格子写了期望（expected.json 的 组合身份期望），不整列照抄生成结果
       const 组合期 = 期望表.组合身份期望?.[键];
       if (组合期) {
         const 不符组 = (Object.entries(组合期) as [(typeof 扩展身份们)[number], 格][]).filter(([s, 期]) => !符合(期, 扩[s].实际)).map(([s, 期]) => `${s}：组合身份期望 ${期}，实际 ${扩[s].实际}（${扩[s].细节}）`);
