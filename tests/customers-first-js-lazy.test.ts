@@ -39,4 +39,12 @@ describe("客户列表首屏不带点了才用的块", () => {
     expect(静态引了(bell, /notice-display/)).toBe(false);
     expect(bell).toMatch(/import\("@\/lib\/enterprise\/notice-display"\)/);
   });
+  it("客户页的待交接条走 HandoverPendingLazy（next/dynamic），不静态引本体", () => {
+    const page = 读("app/(app)/customers/page.tsx");
+    expect(静态引了(page, /from "\.\/HandoverPending"/)).toBe(false);
+    expect(静态引了(page, /from "\.\/HandoverPendingLazy"/)).toBe(true);
+    const lazy = 读("app/(app)/customers/HandoverPendingLazy.tsx");
+    expect(静态引了(lazy, /from "\.\/HandoverPending"/)).toBe(false);
+    expect(lazy).toMatch(/import\("\.\/HandoverPending"\)/);
+  });
 });

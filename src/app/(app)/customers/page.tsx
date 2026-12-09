@@ -7,7 +7,7 @@ import { 客户在市场手里 } from "@/lib/enterprise/market-transfer";
 import { requireUser } from "@/lib/auth";
 import CustomersView from "./CustomersView";
 import VerifyInbox from "../projects/VerifyInbox";
-import HandoverPending from "./HandoverPending";
+import HandoverPending from "./HandoverPendingLazy";
 import { 待确认的交接 } from "./handover-actions";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 公海页能搜到几位 } from "@/lib/enterprise/unified-pool-db";
