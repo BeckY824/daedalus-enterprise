@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useDirtyMark } from "@/lib/settings-dirty";
 import { Button, Card, Checkbox, Segmented, Space } from "antd";
 import SaveButton from "@/components/SaveButton";
@@ -8,15 +8,27 @@ import { 加企业选项, 改企业选项, 存分配谁能用 } from "../ent-dic
 import { 字典种类们, 字典定义, type 字典种类 } from "@/lib/enterprise/dict-kinds";
 import { 分配可选角色, 谁能用, type 分配谁能用配置 } from "@/lib/enterprise/assign-use";
 import { 角色名 } from "@/lib/sync/dept-policy";
+import { 跳到项事件, 字典锚种类 } from "@/lib/settings-jump";
 import { 卡忙, 存法, 字典项 } from "./project-shared";
 import DictCard from "./DictCard";
 
 /** 企业版选项字典：上面切换是哪一类，下面就是那一类的字典卡。只给选项，哪里都不强制必填 */
+/** 显示顺序（E-1026）：客户类型、客户属性排最前，其余照 字典种类们；只管下拉里的排列，不动种类本身的顺序 */
+const 显示顺序: readonly 字典种类[] = ["custType", "custAttr", ...字典种类们.filter((k) => k !== "custType" && k !== "custAttr")];
+
 export default function EntDictCard({ 各类, 谁能用配置, 挡, 卡 }: {
   各类: Record<string, 字典项[]>; 谁能用配置: 分配谁能用配置; 挡: string | null; 卡: (键: string) => 卡忙;
 }) {
-  const [种类, set种类] = useState<字典种类>(字典种类们[0]);
+  const [种类, set种类] = useState<字典种类>(显示顺序[0]);
   const 定义 = 字典定义[种类];
+  /* 搜索 / 深链 #dict.<种类>：切到那一类（E-1026）。已挂载听跳转事件；刚挂上读一次地址栏的 # */
+  useEffect(() => {
+    const 认 = (id: string) => { const k = 字典锚种类(id); if (k) set种类(k); };
+    认(decodeURIComponent(window.location.hash.slice(1)));
+    const 听 = (e: Event) => 认(String((e as CustomEvent).detail ?? ""));
+    window.addEventListener(跳到项事件, 听);
+    return () => window.removeEventListener(跳到项事件, 听);
+  }, []);
   return (
     // data-set-find：设置搜索直达的锚点（SettingsView 找卡），这几个词落在这一块，标题里没有
     <div style={{ display: "grid", gap: 8, minWidth: 0 }} data-set-find="字典 分配方式 回收原因">
@@ -27,9 +39,10 @@ export default function EntDictCard({ 各类, 谁能用配置, 挡, 卡 }: {
           aria-label="选项类别"
           value={种类}
           onChange={(v) => set种类(v as 字典种类)}
-          options={字典种类们.map((k) => ({ value: k, label: 字典定义[k].名 }))}
+          options={显示顺序.map((k) => ({ value: k, label: 字典定义[k].名 }))}
         />
       </div>
+      <div data-set-id={`dict.${种类}`} className="ent-dict-anchor">
       <DictCard
         key={种类}
         title={`企业选项 · ${定义.名}`} 叫法="选项" 用的说法="处在用" 新的提示={`新${定义.名}`}
@@ -38,6 +51,7 @@ export default function EntDictCard({ 各类, 谁能用配置, 挡, 卡 }: {
         项们={各类[种类] ?? []} 挡={挡} 跑={卡(`企业选项-${种类}`).跑}
         加={(name) => 加企业选项(种类, name)} 改={改企业选项}
       />
+      </div>
       {种类 === "assign" && <AssignUseCard 项们={各类.assign ?? []} 配置={谁能用配置} 挡={挡} {...卡("分配谁能用")} />}
     </div>
   );

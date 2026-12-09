@@ -27,12 +27,14 @@ import ProfileTab from "./ProfileTab";
 import KeymapTab from "./KeymapTab";
 import AppearanceTab from "./AppearanceTab";
 import ProjectSettingsTab, { type 项目设置 } from "./ProjectSettingsTab";
+import EntDictSection, { type 企业选项块 } from "./EntDictSection";
 import OrgTab, { type 组织架构 } from "./OrgTab";
 import RecycleTab, { type 客户回收设置 } from "./RecycleTab";
 import LeadAssignCard from "./LeadAssignCard";
 import type { 分配情况, 回收上限块, 回收暂停成员 } from "../leads/assign-actions";
 import { 我能做什么, type 设置身份 } from "@/lib/enterprise/settings-scope";
 import { 落点, 组们, 段新位置 } from "@/lib/enterprise/settings-groups";
+import { 跳到项事件 } from "@/lib/settings-jump";
 import { 没存数, 清没存, 订阅没存, 脏键们 } from "@/lib/settings-dirty";
 import { PermTab, RulesTab } from "./IdentityTabs";
 import HolidayCard from "./HolidayCard";
@@ -134,6 +136,7 @@ export default function SettingsView({
   机器,
   用邮箱登录 = false,
   项目设置 = null,
+  企业选项块 = null,
   企业版 = false,
   组织架构 = null,
   企业版导入 = false,
@@ -168,6 +171,8 @@ export default function SettingsView({
   机器: 机器[] | null;
   /** 托管版：成员的登录标识是邮箱，不是用户名。见 MembersTab 表单里那段注释 */
   用邮箱登录?: boolean;
+  /** 企业选项字典（分配方式、回收原因、客户类型、客户属性……），在「业务配置」栏的「字段选项」一块；null = 不是企业版 / 看不到设置，不摆 */
+  企业选项块?: 企业选项块 | null;
   /** 项目模式开着时多一栏「项目模式」；null = 开关关着，这一栏不出现 */
   项目设置?: 项目设置 | null;
   /**
@@ -242,7 +247,7 @@ export default function SettingsView({
     { key: "password", label: "登录与密码", children: <PasswordTab 机器={机器} /> },
     // AI 接入、业务配置全团队一份，只有老板（企业版：总管理）改；企业版管理员只读看，控件整栏灰掉（服务端 requireAdmin 另外拦）
     ...(isAdmin ? [{ key: "ai", label: "AI 接入", children: <ConfigProvider componentDisabled={只读}><AiSettingsTab llm={llm} usage={aiUsage} 企业版={企业版} /></ConfigProvider> }] : []),
-    ...(isAdmin ? [{ key: "business", label: "业务配置", children: <ConfigProvider componentDisabled={只读}><BusinessSettingsTab value={business} 多人={users.filter((u) => u.active).length > 1} 企业版={企业版} />{企业版 && <AbilityWeightsCard />}</ConfigProvider> }] : []),
+    ...(isAdmin ? [{ key: "business", label: "业务配置", children: <><ConfigProvider componentDisabled={只读}><BusinessSettingsTab value={business} 多人={users.filter((u) => u.active).length > 1} 企业版={企业版} />{企业版 && <AbilityWeightsCard />}</ConfigProvider>{企业选项块 && <EntDictSection value={企业选项块} />}</> }] : []),
     ...(组织架构 ? [{ key: "org", label: "组织架构", children: <OrgTab value={组织架构} /> }] : []),
     ...(项目设置 ? [{ key: "project", label: "项目模式", children: <ProjectSettingsTab value={项目设置} 成员={持有成员} /> }] : []),
     ...(企业版 ? [{ key: "perm", label: "我能做什么", children: <PermTab 身份名={身份名} 项们={我能做什么(我的角色, 身份, 条线)} /> }] : []),
@@ -302,6 +307,8 @@ export default function SettingsView({
     参.set("tab", key);
     const 项id = o.项id ?? (o.锚 && !o.锚.startsWith("seg.") ? o.锚 : null);
     window.history.replaceState(null, "", `${pathname}?${参.toString()}${项id ? `#${项id}` : ""}`);
+    // 要落到某张卡里「先切一下」的项（企业选项的哪一类）：已挂载的听这个事件，还没挂的挂上后读地址栏的 #
+    if (项id) window.dispatchEvent(new CustomEvent(跳到项事件, { detail: 项id }));
     定时们.current.forEach((t) => window.clearTimeout(t));
     const 段 = () => document.getElementById(key);
     const 对齐 = (行为: ScrollBehavior) => {
@@ -451,6 +458,13 @@ export default function SettingsView({
   /* ?tab= 进页、或页内别处软导航到 设置页并带上 tab 参数又指了一次：滚到那段。没写 tab = 停在页顶 */
   useEffect(() => {
     if (写明的栏 === 我写的栏.current) return;
+    // 带 # 进页：# 对应的注册项有本身份在场的段、且与写明的栏不同，就让 # 说了算（第一个 effect 已按 # 去了）
+    if (typeof window !== "undefined" && window.location.hash) {
+      const hid = decodeURIComponent(window.location.hash.slice(1));
+      const 项 = hid ? (注册表按id.get(hid) ?? 设置项们.find((x) => x.锚 === hid)) : undefined;
+      const 栏 = 项 ? [项.段, ...(项.也在段 ?? [])].find((k) => 段们.includes(k)) : undefined;
+      if (栏 && 栏 !== 写明的栏) { 我写的栏.current = 写明的栏; return; }
+    }
     const 点 = 落点(写明的栏, 段们, 身份 === "系统管理员");
     const 落 = 点?.段 ?? null;
     我写的栏.current = 写明的栏;

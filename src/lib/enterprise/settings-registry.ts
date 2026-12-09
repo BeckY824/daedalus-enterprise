@@ -6,6 +6,7 @@
  * 不做拼音首字母：仓库里没有现成的拼音 helper。
  */
 import { 新位置of } from "./settings-groups";
+import { 字典种类们, 字典定义 } from "./dict-kinds";
 
 export type 设置项 = {
   id: string;
@@ -33,7 +34,20 @@ export type 设置项 = {
 
 export const 只个人可见段: readonly string[] = ["profile", "password", "keymap", "appearance", "perm", "quota", "assign", "rules", "trash"];
 
+/**
+ * 企业选项字典的每一类一条（E-1026）：由 字典定义 生成，不手抄；新加一类自动能搜到。
+ * 锚 dict.<种类> 落在 EntDictSeg 里那一类的字典卡上，打开设置页带 #dict.<种类> 就切到那一类（seg/EntDictSeg.tsx 听地址栏和跳转事件）
+ */
+// 只按标点和空白切，不按「的 / 时 / 是 / 和」这类单字切（切了会让每个字典都搜到一堆无关词）
+export const 说明关键词 = (说明: string): string[] => 说明.split(/[，。、；：（）()\s]/).map((x) => x.trim()).filter((x) => x.length >= 2);
+export const 字典设置项们: readonly 设置项[] = 字典种类们.map((k) => {
+  const 定义 = 字典定义[k];
+  const 别名 = [...new Set(["选项", "下拉", "自定义", "字典", `${定义.名}选项`, `自定义${定义.名}`, `${定义.名}下拉`, ...说明关键词(定义.说明)])].filter((a) => a !== 定义.名);
+  return { id: `dict.${k}`, 段: "business", 名: 定义.名, 别名, 说明: 定义.说明, 类型: "字典", 锚: `dict.${k}`, 企业版专属: true };
+});
+
 const 原表: readonly 设置项[] = [
+  ...字典设置项们,
   {"id":"profile.name","段":"profile","名":"名字","别名":["姓名","昵称"],"说明":"改自己的显示名","类型":"字段","锚":"profile.name"},
   {"id":"profile.title","段":"profile","名":"职位","别名":["岗位"],"说明":"职位由系统管理员改","类型":"字段","锚":"seg.profile"},
   {"id":"profile.login","段":"profile","名":"登录名","别名":["账号","邮箱"],"说明":"建好后不能改","类型":"字段","锚":"profile.login"},
@@ -124,9 +138,9 @@ const 原表: readonly 设置项[] = [
   {"id":"member.unbind_feishu","段":"members","名":"解绑飞书","别名":["飞书","解绑"],"说明":"解除成员飞书绑定","类型":"按钮","位置":"在「成员」弹窗里","入口":"member.add","锚":"member.add","企业版专属":true,"写":true},
   {"id":"project.roles","段":"project","名":"项目组员角色","别名":["组员角色","角色字典"],"说明":"拉人进项目组时选的角色","类型":"字典","锚":"project.roles"},
   {"id":"project.exc_types","段":"project","名":"异常类别","别名":["类别","异常","卡点类别"],"说明":"项目停住的类别","类型":"字典","锚":"project.exc_types"},
-  {"id":"project.dict_tabs","段":"project","名":"选项类别","别名":["字典","分类"],"说明":"切换字典类别","类型":"选项","锚":"project.dict_tabs"},
-  {"id":"project.assign_use","段":"project","名":"分配方式谁能用","别名":["分配方式"],"说明":"各分配方式谁能用","类型":"选项","锚":"project.assign_use"},
-  {"id":"project.dict_new","段":"project","名":"新增字典项","别名":["新增","新角色","新类别"],"说明":"加一个字典项","类型":"字段","锚":"project.dict_new"},
+  {"id":"project.dict_tabs","段":"business","名":"选项类别","别名":["字典","分类"],"说明":"切换字典类别","类型":"选项","锚":"project.dict_tabs"},
+  {"id":"project.assign_use","段":"business","名":"分配方式谁能用","别名":["分配方式"],"说明":"各分配方式谁能用","类型":"选项","锚":"project.assign_use"},
+  {"id":"project.dict_new","段":"project","也在段":["business"],"名":"新增字典项","别名":["新增","新角色","新类别"],"说明":"加一个字典项","类型":"字段","锚":"project.dict_new"},
   {"id":"project.limit.switch","段":"project","名":"项目持有上限","别名":["持有上限","上限"],"说明":"开关项目持有上限","类型":"开关","锚":"project.limit.switch"},
   {"id":"project.limit.default","段":"project","名":"默认持有上限","别名":["默认上限","个数"],"说明":"每人默认能持有几个","类型":"字段","锚":"project.limit.default"},
   {"id":"project.limit.person","段":"project","名":"持有上限（按人）","别名":["个人上限","单独上限"],"说明":"给某人单独设上限","类型":"字段","锚":"project.limit.person"},
@@ -188,7 +202,7 @@ const 原表: readonly 设置项[] = [
   {"id":"blocks.table","段":"blocks","名":"必填拦截记录","别名":["拦截","被拦","必填"],"说明":"被缺必填拦下的记录","类型":"表格","锚":"blocks.table"},
   {"id":"perm.list","段":"perm","名":"我能做什么","别名":["权限","能做和不能做"],"说明":"按身份列出能做的事","类型":"段","锚":"seg.perm"},
   {"id":"rules.list","段":"rules","名":"全公司规则","别名":["公海","回收天数","持有上限","进程时限","字段权限","市场部门"],"说明":"只能看的公司规则","类型":"段","锚":"seg.rules"},
-  {"id":"project.dict_rename","段":"project","名":"字典项改名","别名":["改名","角色改名","类别改名"],"说明":"给字典项改名字","类型":"字段","锚":"project.dict_rename"},
+  {"id":"project.dict_rename","段":"project","也在段":["business"],"名":"字典项改名","别名":["改名","角色改名","类别改名"],"说明":"给字典项改名字","类型":"字段","锚":"project.dict_rename"},
   {"id":"enterprise.rep.col_target","段":"enterprise","名":"列落到我们的哪一项","别名":["落到我们的","列对应"],"说明":"导入报告里的下拉","类型":"下拉","锚":"enterprise.rep.col_target"},
   {"id":"enterprise.rep.files","段":"enterprise","名":"报告里的文件","别名":["文件"],"说明":"导入报告里的表格","类型":"表格","锚":"enterprise.rep.files"},
   {"id":"enterprise.rep.file_kind","段":"enterprise","名":"文件是哪一类","别名":["是哪一类","文件类别"],"说明":"导入报告里的下拉","类型":"下拉","锚":"enterprise.rep.file_kind"},
@@ -257,7 +271,7 @@ const 原表: readonly 设置项[] = [
   {"id":"org.act.orgtab5","段":"members","名":"取消","别名":[],"说明":"「取消」按钮","类型":"按钮","锚":"org.act.orgtab5"},
   {"id":"org.act.orgtab6","段":"members","名":"建部门","别名":[],"说明":"「建部门」按钮","类型":"按钮","锚":"org.act.orgtab6"},
   {"id":"password.act.passwordtab1","段":"password","名":"退出","别名":[],"说明":"「退出」按钮","类型":"按钮","锚":"password.act.passwordtab1"},
-  {"id":"project.act.projectsettingstab1","段":"project","名":"还原","别名":[],"说明":"「还原」按钮","类型":"按钮","锚":"project.act.projectsettingstab1"},
+  {"id":"project.act.projectsettingstab1","段":"business","名":"还原","别名":[],"说明":"「还原」按钮","类型":"按钮","锚":"project.act.projectsettingstab1"},
   {"id":"project.act.projectsettingstab2","段":"project","名":"保存","别名":[],"说明":"「保存」按钮","类型":"按钮","锚":"project.act.projectsettingstab2"},
   {"id":"project.act.projectsettingstab3","段":"project","名":"取消","别名":[],"说明":"「取消」按钮","类型":"按钮","锚":"project.act.projectsettingstab3"},
   {"id":"project.act.projectsettingstab4","段":"project","名":"改名","别名":[],"说明":"「改名」按钮","类型":"按钮","锚":"project.act.projectsettingstab4"},

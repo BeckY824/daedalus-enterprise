@@ -24,6 +24,8 @@ describe("设置项注册表 守门", () => {
   const 动态锚白名单: { 文件: string; 前缀: string[] }[] = [
     { 文件: "AuditTab.tsx", 前缀: ["audit.", "exports."] },
     { 文件: "seg/BizOptions.tsx", 前缀: ["business."] },
+    // 企业选项每一类一个锚（dict.<种类>，E-1026）：模板写法，种类由 字典种类们 生成；每类都能搜到见 tests/ent-dict-search.test.ts
+    { 文件: "seg/EntDictSeg.tsx", 前缀: ["dict."] },
   ];
 
   it("① 注册表每条的锚都能在组件源码里找到；动态锚只许白名单里的文件", () => {
@@ -33,7 +35,7 @@ describe("设置项注册表 守门", () => {
       const 白 = 动态锚白名单.find((w) => w.前缀.some((p) => 锚.startsWith(p)));
       const ok = 锚.startsWith("seg.")
         ? /data-set-id=\{`seg\.\$\{x\.key\}`\}/.test(源码["SettingsView.tsx"])
-        : 全部源码.includes(`data-set-id="${锚}"`) || new RegExp(`set-id-group:[^*]*\\b${锚.replace(/\./g, "\\.")}(\\s|\\*)`).test(全部源码) || (!!白 && 源码[白.文件].includes(`"${锚}"`) && /data-set-id=\{/.test(源码[白.文件]));
+        : 全部源码.includes(`data-set-id="${锚}"`) || new RegExp(`set-id-group:[^*]*\\b${锚.replace(/\./g, "\\.")}(\\s|\\*)`).test(全部源码) || (!!白 && (锚.startsWith("dict.") ? 源码[白.文件].includes("data-set-id={`dict.${") : 源码[白.文件].includes(`"${锚}"`)) && /data-set-id=\{/.test(源码[白.文件]));
       if (!ok) 缺.push(x.id);
       if (x.入口) expect(设置项们.some((y) => y.id === x.入口 || y.锚 === x.入口), `${x.id} 的入口`).toBe(true);
     }

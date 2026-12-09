@@ -199,13 +199,17 @@ export default async function SettingsBody() {
   };
   // 企业版选项字典（分配方式、回收原因……）也放在项目模式这一栏。分配 / 回收 / 转让 / 判无效的记录里存的是当时的叫法（文字），
   // 改名、停用、删都不动旧记录，所以用的人记 0
-  const 企业选项 = 项目设置底 && (await 全部企业字典());
+  // E-1026：企业选项卡归「业务配置」栏，不再依赖项目模式开关，单独读（能进设置的人；不是企业版 全部企业字典 返回 null）
+  const 企业选项 = !只个人 ? await 全部企业字典() : null;
+  const 企业选项块 = 企业选项
+    ? {
+        各类: Object.fromEntries(Object.entries(企业选项).map(([k, xs]) => [k, xs.map((x) => ({ id: x.id, name: x.name, active: x.active, 用的人: 0 }))])),
+        谁能用配置: await 读分配谁能用(),
+        挡: 挡("字典"),
+      }
+    : null;
   const 项目设置 = 项目设置底 && {
     ...项目设置底,
-    企业选项: 企业选项
-      ? Object.fromEntries(Object.entries(企业选项).map(([k, xs]) => [k, xs.map((x) => ({ id: x.id, name: x.name, active: x.active, 用的人: 0 }))]))
-      : null,
-    分配谁能用: 企业选项 ? await 读分配谁能用() : undefined,
     挡: { 字典: 挡("字典"), 持有上限: 挡("持有上限"), 节点时限: 挡("节点时限"), 必填字段: 挡("必填字段"), 阶段规则: 挡("阶段规则") },
     // 节点时限能改的话再按节点拆（销售管理只改潜客培育……），和服务端 挡时限改动 同一套
     时限节点: org && 改权限 ? 能改时限的节点(org, me, 改权限) : undefined,
@@ -310,6 +314,7 @@ export default async function SettingsBody() {
   return (
     <SettingsView
       项目设置={项目设置 && { ...项目设置, 能改提成比例: !!项目设置.提成比例 && 能改提成比例(me, org), 导出拦截: 企业版() && 能导入 ? 导出必填拦截Action : undefined, 试算必填: 企业版() ? 试算必填Action : undefined, 回退: 回退卡 }}
+      企业选项块={企业选项块}
       组织架构={组织架构}
       客户回收={客户回收}
       me={me}
