@@ -43,10 +43,7 @@ if (!g.__noMotion) {
     // newPage 在 Playwright 内部不走公开的 newContext，要自己拆成 context + page，样式才赶在首个文档之前
     browser.newPage = (async (opt?: 留动效选项) => {
       const ctx = await browser.newContext(opt);
-      const page = await ctx.newPage();
-      // 本包装自己开的 context 没人持有引用，page 关时一起关，免得每个用例漏一个 context
-      page.once("close", () => { void ctx.close().catch(() => {}); });
-      return page;
+      return ctx.newPage();
     }) as typeof browser.newPage;
     return browser;
   }) as typeof chromium.launch;
