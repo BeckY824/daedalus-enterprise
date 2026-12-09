@@ -92,11 +92,10 @@ describe("设置项注册表 守门", () => {
       const n = 搜设置(w, 系统管理员段).length;
       expect(n, w).toBeGreaterThan(0);
     }
-    // 免打扰：设置里没有这一项，只挂到「夜里和节假日」那块，并带说明；飞书推送不再挂它
+    // 免打扰：12-09 起是组织规则里的一条开关（org.rule.quiet_hours），搜得到、锚落在那一条上；飞书推送不挂它
     const 免 = 搜设置("免打扰", 系统管理员段);
-    expect(免.map((h) => h.项.id)).toEqual(["business.holiday"]);
-    expect(免[0].提示).toContain("暂无单独的免打扰设置");
-    expect(免[0].项.锚).toBe("business.holiday");
+    expect(免.map((h) => h.项.id)).toEqual(["org.rule.quiet_hours"]);
+    expect(免[0].项.锚).toBe("org.rule.quiet_hours");
     expect(搜设置("角色", 系统管理员段).some((h) => h.项.id === "org.member.role")).toBe(true);
     expect(搜设置("上级", 系统管理员段).some((h) => h.项.id === "org.member.boss")).toBe(true);
     expect(搜设置("回收站", 系统管理员段).some((h) => h.项.段 === "trash")).toBe(true);

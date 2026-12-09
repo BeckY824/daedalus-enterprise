@@ -105,7 +105,7 @@ const 原表: readonly 设置项[] = [
   {"id":"business.industries","段":"business","名":"行业选项","别名":["行业"],"说明":"行业候选","类型":"字段","锚":"business.industries"},
   {"id":"business.status_labels","段":"business","名":"状态显示名","别名":["状态叫法","状态名"],"说明":"改状态的显示名","类型":"字段","锚":"business.status_labels"},
   {"id":"business.stage_labels","段":"business","名":"阶段显示名","别名":["阶段叫法","步骤名"],"说明":"改阶段的显示名","类型":"字段","锚":"business.stage_labels"},
-  {"id":"business.holiday","段":"business","名":"公司自定放假日 补班日","别名":["放假","节假日","调休","补班","免打扰"],"说明":"公司自己的休息日","类型":"卡片","锚":"business.holiday","企业版专属":true,"也在段":["rules"],"别名提示":{"免打扰":"暂无单独的免打扰设置，夜里按非工作时段顺延"}},
+  {"id":"business.holiday","段":"business","名":"公司自定放假日 补班日","别名":["放假","节假日","调休","补班"],"说明":"公司自己的休息日","类型":"卡片","锚":"business.holiday","企业版专属":true,"也在段":["rules"]},
   {"id":"business.holiday_date","段":"business","名":"放假日期","别名":["日期","加入"],"说明":"选日期加入","类型":"字段","锚":"business.holiday_date","企业版专属":true,"也在段":["rules"]},
   {"id":"business.holiday_kind","段":"business","名":"放假或补班","别名":["休息","上班"],"说明":"选放假还是补班","类型":"选项","锚":"business.holiday_kind","企业版专属":true,"也在段":["rules"]},
   {"id":"business.holiday_note","段":"business","名":"放假说明","别名":["备注"],"说明":"说明可不写","类型":"字段","锚":"business.holiday_note","企业版专属":true,"也在段":["rules"]},
