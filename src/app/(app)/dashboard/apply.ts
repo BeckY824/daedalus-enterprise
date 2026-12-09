@@ -12,6 +12,7 @@ import type { 撞号露出 } from "@/lib/enterprise/dupe-ledger";
 import { requireUser } from "@/lib/auth";
 import { getBusiness } from "@/lib/business";
 import { recordAudit } from "@/lib/audit";
+import { 记有用 } from "@/lib/ai-feedback";
 import { buildProposal, missingFields, summarizeApplied, 可改字段表, 线索号码行, 线索卡地址, type Proposal, type 一处改动 } from "@/lib/agent/proposals";
 import { statusLabel, type BusinessConfig } from "@/lib/business-config";
 import { patchCustomer, saveCustomer, saveContract } from "../customers/actions";
@@ -272,6 +273,12 @@ function 放掉凭据(userId: string, u: unknown) {
     确认过的卡.delete(卡);
     凭据对应卡.delete(凭据键(userId, u));
   }
+}
+
+/** 卡上「有用 / 没用」（T-0209）：只记一条操作日志，记不上不挡 */
+export async function 记AI有用(kind: string, 有用: boolean): Promise<{ ok: boolean }> {
+  const me = await requireUser();
+  return { ok: await 记有用(me, kind, 有用) };
 }
 
 export async function applyProposal(input: Proposal, 选项?: 确认选项): Promise<ApplyResult> {
