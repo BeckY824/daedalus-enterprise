@@ -53,7 +53,7 @@ import CountUp from "@/components/CountUp";
 import { 量变形起点, 放变形 } from "./view-morph";
 import { 看板要点, 三态标说明, type 三态标 } from "@/lib/enterprise/tri-state-label";
 import { 再看一列 } from "../customers/board-actions";
-import { 读看板位置, 写看板位置, 刷新则清 } from "@/lib/board-more-keep";
+import { 读看板位置, 写看板位置, 刷新则清, 设看板用户 } from "@/lib/board-more-keep";
 import { 再看项目页一列, 项目标签筛选项 } from "./board-actions";
 import { useNewProjectFlow } from "./NewProjectFlow";
 import { useBoardDrag } from "./board-drag";
@@ -117,8 +117,10 @@ function 待分配格({ r }: { r: 项目行 }) {
 }
 
 export default function ProjectsView({
-  行, 列: 看板, 总数, 页, 每页, 要的页, 排序 = "", users, filters, 企业版 = false, 出口叫法, 要下一步 = false, 存下一步, 邀请们 = [], 待复核们 = [], 阶段, 线索分配开着 = false, 能自动分配 = false, 能分公海客户项目 = false, 待分配 = null, 能按号码筛 = false, 待认领提醒开 = false, 能新建 = true, 待交接 = null, 市场 = null, 高亮, 渠道筛选项 = [], 客户页 = false, 基址 = "/projects", 标题, 换回客户列表 = false, 能新建客户 = false, 三态点, 每列,
+  行, 列: 看板, 总数, 页, 每页, 要的页, 排序 = "", users, filters, 企业版 = false, 出口叫法, 要下一步 = false, 存下一步, 邀请们 = [], 待复核们 = [], 阶段, 线索分配开着 = false, 能自动分配 = false, 能分公海客户项目 = false, 待分配 = null, 能按号码筛 = false, 待认领提醒开 = false, 能新建 = true, 待交接 = null, 市场 = null, 高亮, 渠道筛选项 = [], 客户页 = false, 基址 = "/projects", 标题, 换回客户列表 = false, 能新建客户 = false, 三态点, 每列, 我id,
 }: {
+  /** 当前登录用户 id（F-075 看板位置记忆的键带它） */
+  我id?: string;
   行: 项目行[];
   列: 看板一列[];
   /**
@@ -366,6 +368,7 @@ export default function ProjectsView({
   追加最新.current = 追加;
   const 看板最新 = useRef(看板);
   看板最新.current = 看板;
+  设看板用户(我id);
   const 记位 = () => {
     if (!每列取数 || 还原中.current) return;
     const 多: Record<string, number> = {};

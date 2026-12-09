@@ -157,18 +157,19 @@ export default function ChannelDash({
     const href = 漏斗链接(渠道ids, 阶段, 时段);
     return { href, 链说: href ? 说 : 渠道ids.length > 漏斗渠道上限 ? 超限说 : "当前没有渠道可看" };
   };
-  const 到达说 = (阶: string) => `点开去项目列表，看这批渠道全部时间的${阶}（项目列表不按到达时间筛，条数可能和左边的数不同；在公海的在公海页）`;
+  // 商机 / 订单层的数是「到过该阶段」（含已进订单、按到达时间分档），项目列表只会按「眼下在哪个阶段」筛、也不按到达时间筛，点进去条数对不上漏斗：不做成可点（F-073 审查定）
+  const 只看数 = { href: null as string | null, 链说: "只看数，明细在项目页按阶段筛" };
   const 漏斗 = [
     { 名: "总线索", 值: 数(k.线索), 旁: null as string | null, 说: null as string | null, 比: null as number | null, ...链("", "点开去项目列表，看这批渠道、这段时间新建的项目（在公海的在公海页）") },
     { 名: "有效线索", 值: k.已判定 ? 数(k.有效) : "—", 旁: `${有效率叫} ${百分(k.有效率)}`, 说: `有效线索 ÷ 已判定（已判定 ${数(k.已判定)} 条）`, 比: k.已判定 ? k.有效率 : null, href: null as string | null, 链说: "按线索验证里判的数，项目列表筛不出来，所以不能点开" },
-    { 名: "商机", 值: 数(k.商机), 旁: 差(k.转商机.比例), 说: `按 ${转商机分母} 算，只看从线索起步的（导入时就是商机、订单的不算）`, 比: k.转商机.比例, ...链("商机", 到达说("商机")) },
-    { 名: "订单", 值: 数(k.订单), 旁: 差(k.转订单), 说: "按 订单 ÷ 商机 算", 比: k.转订单, ...链("订单", 到达说("订单")) },
+    { 名: "商机", 值: 数(k.商机), 旁: 差(k.转商机.比例), 说: `按 ${转商机分母} 算，只看从线索起步的（导入时就是商机、订单的不算）`, 比: k.转商机.比例, ...只看数 },
+    { 名: "订单", 值: 数(k.订单), 旁: 差(k.转订单), 说: "按 订单 ÷ 商机 算", 比: k.转订单, ...只看数 },
   ];
   /** 三层转化率卡：有链接的整张卡是链接（悬停下划线 + 手型），没有的还是一张静态卡 */
   const 层壳 = (c: { href: string | null; 链说: string }, 内容: ReactNode) => c.href
     ? <Tooltip trigger={["hover", "focus"]} title={c.链说}><Link href={c.href} className="chan-dash-tier chan-dash-tier-link">{内容}<LinkPending /></Link></Tooltip>
     : <Tooltip trigger={["hover", "focus"]} title={c.链说}><div className="chan-dash-tier">{内容}</div></Tooltip>;
-  const 层链 = { 商机: 链("商机", 到达说("商机")), 订单: 链("订单", 到达说("订单")) };
+  const 层链 = { 商机: 只看数, 订单: 只看数 };
   const 预警头数 = k.预警.length ? <span className="chan-count">（{k.预警.length}）</span> : null;
   const 时段钮 = (
     <>
