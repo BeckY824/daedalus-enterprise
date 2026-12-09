@@ -416,15 +416,14 @@ it("打开后第一项完整可见（顶边不低于列表顶边）；列表回�
     const o = l.querySelector(".fp-opt") as HTMLElement;
     return { 顶差: o.getBoundingClientRect().top - l.getBoundingClientRect().top, scrollTop: l.scrollTop };
   });
-  const a = await 差();
-  expect(a.scrollTop).toBe(0);
-  expect(a.顶差).toBeGreaterThanOrEqual(0);
+  // 弹层在入场动画 / 离场节点还没清走时量位置会偶红：等量值稳定（顶边不低于列表顶边、scrollTop 为 0）再断言
+  await expect.poll(async () => { const a = await 差(); return a.scrollTop === 0 && a.顶差 >= 0; }).toBe(true);
   // 滚到底再关再开：回到顶
   await page.evaluate(() => { const l = document.querySelector(".fp-list") as HTMLElement; l.style.maxHeight = "60px"; l.scrollTop = 999; });
   await page.keyboard.press("Escape");
   await page.getByRole("combobox", { name: "负责人" }).click();
   await 弹搜(page).waitFor();
-  expect((await 差()).scrollTop).toBe(0);
+  await expect.poll(async () => (await 差()).scrollTop).toBe(0);
   expect(errors).toEqual([]);
   await page.context().close();
 });
