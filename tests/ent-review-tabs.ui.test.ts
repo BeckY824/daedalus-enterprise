@@ -211,7 +211,7 @@ it("数据 · 现在：六格 KPI、链接、逾期有数标红；卡点摘要 +
   expect(await 格.nth(5).getAttribute("href")).toBe("/projects?f=due-soon");
   expect(await 格.nth(1).locator(".rkpi-v").getAttribute("class")).toContain("rkpi-v-hot");
   expect(await 格.nth(2).locator(".rkpi-v").getAttribute("class")).not.toContain("rkpi-v-hot");
-  expect((await page.locator('.rkpi-pair section[aria-label="卡点"] .rkpi-blk-sum').innerText()).replace(/\s+/g, "")).toBe("未解决9条·按阻碍主体前3：客户5、某个特别长特别长特别长特别长特别长的阻碍主体3、没填1");
+  expect((await page.locator('.rkpi-pair section[aria-label="卡点"] .rkpi-blk-sum').innerText()).replace(/\s+/g, "")).toBe("未解决卡点9条·原因前三：客户5、某个特别长特别长特别长特别长特别长的阻碍主体3、没填1");
   const 警 = page.locator(".rkpi-warn li");
   expect(await 警.count()).toBe(2);
   expect(await 警.first().innerText()).toMatch(/要回公海的项目0[\s\S]*潜客培育 · 小0[\s\S]*2026-11-02 收回/);

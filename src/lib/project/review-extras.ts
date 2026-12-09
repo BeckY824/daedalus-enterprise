@@ -1,4 +1,5 @@
 import type { Prisma } from "@/generated/prisma";
+import { 未分类原因名 } from "@/lib/project/blocker-rules";
 import type { 组织规则 } from "./org-rules";
 import { 节点超时天数 } from "./timeout";
 import { 本套名, type 阶段字典 } from "./stage-dict";
@@ -62,9 +63,12 @@ export type 缺沟通行 = { id: string; 名: string; 客户: string; 节点: st
 export type 缺沟通 = { 总数: number; 行: 缺沟通行[] };
 export const 缺沟通最多 = 5;
 
-/** 卡点分布：按阻碍主体（多的在前，没填的叫「没填」放最后）+ 按状态 */
+/** 卡点分布：按阻碍原因（T-0081：「按主体」列装的是原因；多的在前，没填 / 未分类放最后）+ 按状态 */
 export type 卡点分布 = { 总数: number; 按主体: { 主体: string; 数: number }[]; 按状态: { 状态: string; 数: number }[] };
 export const 卡点状态序 = ["待接受", "处理中", "已解决"] as const;
+
+/** 排在最后的两格：没填原因的、没挂原因的老卡点（同卡点页「未分类」放最后） */
+const 垫底 = (名: string) => 名 === "没填" || 名 === 未分类原因名;
 
 export function 排卡点分布(
   主体们: readonly { obstacle: string; _count: { _all: number } }[],
@@ -75,11 +79,11 @@ export function 排卡点分布(
     const k = g.obstacle.trim() || "没填";
     主体.set(k, (主体.get(k) ?? 0) + g._count._all);
   }
-  const 按主体 = [...主体].map(([k, 数]) => ({ 主体: k, 数 })).sort((a, b) => (a.主体 === "没填" ? 1 : b.主体 === "没填" ? -1 : b.数 - a.数 || a.主体.localeCompare(b.主体, "zh")));
+  const 按主体 = [...主体].map(([k, 数]) => ({ 主体: k, 数 })).sort((a, b) => (垫底(a.主体) ? 1 : 垫底(b.主体) ? -1 : b.数 - a.数 || a.主体.localeCompare(b.主体, "zh")));
   const 状态 = new Map(状态们.map((g) => [g.status, g._count._all]));
   const 序 = [...卡点状态序, ...[...状态.keys()].filter((s) => !(卡点状态序 as readonly string[]).includes(s))];
   const 按状态 = 序.flatMap((s) => (状态.get(s) ? [{ 状态: s, 数: 状态.get(s)! }] : []));
-  return { 总数: 按主体.reduce((s, x) => s + x.数, 0), 按主体, 按状态 };
+  return { 总数: 状态们.reduce((s, g) => s + g._count._all, 0), 按主体, 按状态 };
 }
 
 /** 数据页签「现在」最上面那排 */
