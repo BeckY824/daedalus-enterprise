@@ -171,7 +171,7 @@
       "src/lib/agent/run.ts": "bb78b404f93bab15",
       "src/lib/agent/tools.ts": "9b8b9b0c39a51298",
       "src/lib/agent/usage-guide.ts": "dc73f1ba334456fd",
-      "src/lib/agent/usage-tool.ts": "298901989feff89d",
+      "src/lib/agent/usage-tool.ts": "7be6713472fe3bda",
       "src/lib/ai-quota.ts": "fadb0a7d0941f24f",
       "src/lib/auth.ts": "c8eb44795cbe9bea",
       "src/lib/card-scan/server/auth.ts": "1ffdc13aac6d0430",
