@@ -13,6 +13,8 @@ import { 客户页项目地址 } from "@/lib/project/customer-detail-href";
 import { 放弃参数 } from "@/lib/enterprise/lead-giveup-core";
 import { 异议页名, 异议页地址 } from "@/lib/project/profile-undo-hint";
 import type { 项目区槽 } from "./types";
+import { 同事项目区, type 同事项目行 } from "./ColleagueProjectRows";
+export type { 同事项目行 };
 import type { 项目动作键 } from "../../projects/[id]/project-menu";
 
 /** 项目区切换行上的一个项目：名字 + 当前节点（有结局写结局）+ 所在阶段 */
@@ -33,6 +35,10 @@ export type 项目区数据 = {
   页签们: 项目页签[];
   /** 看不到的同事项目个数：只显示带锁的个数，点不开（P-看-12 只给个数） */
   锁数: number;
+  /** E-1016：只给客户负责人本人（别组、别线的也列）：他看不到的同事项目，一行一个；有了就不再摆「同事项目 N」的锁。没有 = 不给 */
+  同事项目行?: 同事项目行[];
+  /** 上面那份名单背后一共几个（名单只列前若干条，多的写「等共 N 个」） */
+  同事项目共?: number;
   /** 我自己建、已分给销售的项目个数（只看进度，不当页签、不计入锁数）：空状态说「有 N 个项目已分给销售」；没有 = 不给 */
   只看进度数?: number;
   /** 上面那几个项目的去处：客户页「我分出去的」，搜到最近那个并高亮（同 projects/[id]/load.ts 市场转向地址） */
@@ -128,7 +134,10 @@ export function 算可见(宽们: number[], 可用: number, 更多宽: number, �
 /** 卡头怎么摆：折 = 折两行（项目切换占满一行，「完成节点」落下一行）；藏字 = 行首「项目」小字藏起来（胶囊组自带 aria-label） */
 export type 折档 = { 折: boolean; 藏字: boolean };
 const 不折: 折档 = { 折: false, 藏字: false };
-export const 要折 = (要宽: number, 不折可用: number | null): boolean => 不折可用 !== null && 要宽 > 不折可用;
+/** 不折时多给的宽（px）：字体不同（Windows 微软雅黑、macOS 新版苹方比旧版宽 1–2px，全角标点更宽）量出来的要宽会多几像素，
+ *  不能为这几像素就折成两行（84 高，三栏卡头不齐）；项目名那段自己 min-width:0 一行省略，吃掉这点差 */
+export const 不折余量 = 16;
+export const 要折 = (要宽: number, 不折可用: number | null): boolean => 不折可用 !== null && 要宽 > 不折可用 + 不折余量;
 
 /** 落地高亮多久（PR8：新建弹窗建好落到客户页 ?project=<新项目>，新项目卡亮 2 秒） */
 export const 落地亮毫秒 = 2000;
@@ -200,8 +209,11 @@ export function ProjectSwitch({ 数据, 当前id }: { 数据: 项目区数据; �
     if (页签们.length <= 1) {
       // 一个项目：名字（放得下合同号的那截）+ 阶段小标 放不下就折；折了还长的照旧一行省略
       const 一 = 框.querySelector<HTMLElement>(":scope > .cd-pj-one"), 名 = 一?.querySelector<HTMLElement>(".cd-pj-nm");
-      const 要宽 = 一 && 名 ? 宽(一) - 名.clientWidth + Math.min(名.scrollWidth, 样本宽(".cd-pj-sample.is-one")) + 字宽 : 0;
-      set档(要折(要宽, 平宽) ? { 折: true, 藏字: false } : 不折);
+      const 样本 = 样本宽(".cd-pj-sample.is-one");
+      const 要宽 = 一 && 名 ? 宽(一) - 名.clientWidth + Math.min(名.scrollWidth, 样本) + 字宽 : 0;
+      // 不折余量只给「名字本来就比合同号样本长、反正一行省略」的；名字刚好是合同号那么长的，余量会把它挤截，宁可照旧折行
+      const 余 = 名 && 名.scrollWidth > 样本 ? 不折余量 : 0;
+      set档(平宽 !== null && 要宽 > 平宽 + 余 ? { 折: true, 藏字: false } : 不折);
       return;
     }
     const 胶囊组 = 框.querySelector<HTMLElement>(":scope > .cd-pj-pills");
@@ -232,9 +244,22 @@ export function ProjectSwitch({ 数据, 当前id }: { 数据: 项目区数据; �
       用 = 这; 定 = 档;
       if (这.中) break;
     }
+    // 不借余量就要折两行时，才借 不折余量 回头试不折的档：字体多出的几像素不值得折成两行（84 高）。
+    // 平时（不折就放得下，或本来就只有不折一档）不借，免得多放一颗胶囊再把合同号挤截
+    let 借 = false;
+    if (定.折 && 平宽 !== null) {
+      for (const 档 of 档们.filter((x) => !x.折)) {
+        const 这 = 试(平宽 + 不折余量 - (档.藏字 ? 0 : 字宽));
+        if (这.中) { 用 = 这; 定 = 档; 借 = true; break; }
+      }
+    }
     const ids = 用.ids;
     const 多宽 = 用.短 ? 短宽 : 更多宽;
-    if (ids.length === 1 && 胶囊们.length > 1 && 最窄们[ids[0]] + 胶囊间隔 + 多宽 > 用.可用) 最窄们[ids[0]] = Math.max(40, Math.floor(用.可用 - 胶囊间隔 - 多宽));
+    // 借了余量：真放不下的那几像素由可见这几颗的名字平摊着多省略一点（最少 40），不顶出卡头
+    const 真可用 = 借 ? 用.可用 - 不折余量 : 用.可用;
+    const 超 = ids.reduce((s, i) => s + 最窄们[i] + 胶囊间隔, 0) + (ids.length < 胶囊们.length ? 多宽 : 0) - 真可用;
+    if (借 && 超 > 0 && ids.length > 1) for (const i of ids) 最窄们[i] = Math.max(40, 最窄们[i] - Math.ceil(超 / ids.length));
+    if (ids.length === 1 && 胶囊们.length > 1 && 最窄们[ids[0]] + 胶囊间隔 + 多宽 > 真可用) 最窄们[ids[0]] = Math.max(40, Math.floor(真可用 - 胶囊间隔 - 多宽));
     set最窄((o) => (o.length === 最窄们.length && o.every((x, i) => x === 最窄们[i]) ? o : 最窄们));
     set可见((o) => (o && o.length === ids.length && o.every((x, i) => x === ids[i]) ? o : ids));
     set短更多(用.短 && ids.length < 胶囊们.length);
@@ -269,7 +294,7 @@ export function ProjectSwitch({ 数据, 当前id }: { 数据: 项目区数据; �
             {t.冷天数 != null && <span className="cd-cold" title={`${t.冷天数} 天没有推进`}>冷</span>}
           </span>
         )}
-        <锁格 数={数据.锁数} />
+        <锁格 数={数据.同事项目行?.length ? 0 : 数据.锁数} />
         <div className="cd-pj-ruler" ref={尺} aria-hidden>
           <b className="cd-pj-sample is-one">{合同号样本}</b>
         </div>
@@ -323,7 +348,7 @@ export function ProjectSwitch({ 数据, 当前id }: { 数据: 项目区数据; �
           </Dropdown>
         )}
       </div>
-      <锁格 数={数据.锁数} />
+      <锁格 数={数据.同事项目行?.length ? 0 : 数据.锁数} />
       {/* 量尺：每颗胶囊按真样式量一遍宽，读屏不念、点不到 */}
       <div className="cd-pj-ruler" ref={尺} aria-hidden>
         {页签们.map((t) => <span key={t.id} className={`cd-pj-pill${t.id === 当前id ? " on" : ""}`}><胶囊身 t={t} /></span>)}
@@ -371,6 +396,7 @@ export default function ProjectZone({ 数据, 槽, 挂动作, 报忙 }: { 数据
         {/* 没有项目也有提醒：仍在项目区（中栏）顶上 */}
         {槽.提醒 && <div className="cd-alert">{槽.提醒}</div>}
         <div className="cd-zh"><ProjectSwitch 数据={数据} 当前id={null} /></div>
+        <同事项目区 们={数据.同事项目行} 共={数据.同事项目共} />
         <div className="cd-empty" data-testid="project-zone-empty">
           {/* 名下有我能记售后回访的交付结清项目（我看不到它，所以没有页签）：不说「还没有项目」，指到下面的「记售后回访」（3703 实操 r84）；
               同事还有锁着的项目时不说「没有在推的项目」（同事可能正在推），说我这边看不到 */}
@@ -425,6 +451,7 @@ export default function ProjectZone({ 数据, 槽, 挂动作, 报忙 }: { 数据
       嵌入={{
         页签行: <ProjectSwitch 数据={数据} 当前id={当前.p.id} />,
         转走回执: <转走回执条 们={数据.转走回执} />,
+        同事项目: <同事项目区 们={数据.同事项目行} 共={数据.同事项目共} />,
         提醒: 槽.提醒,
         挂动作,
         报忙,

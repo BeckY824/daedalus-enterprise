@@ -2,7 +2,7 @@
 /**
  * 权限矩阵生成器（二阶段 v2 杠杆 2「总表即测试」，12-05）。
  *
- * 矩阵 = 每个受权限保护的入口（route.ts 的 HTTP 方法 + "use server" 文件导出的动作）× 七种身份（五种身份 + 只读管理员、渠道运营两列） 的「现行代码实际判定」。
+ * 矩阵 = 每个受权限保护的入口（route.ts 的 HTTP 方法 + "use server" 文件导出的动作）× 八种身份（五种身份 + 只读管理员、渠道运营、条线总管理三列） 的「现行代码实际判定」。
  * 期望值只取代码的实际结果：由 tests/permissions/matrix.test.ts 的同一套调用（测试库逐身份真调）录出，不凭总表、不凭 expected.json。
  *
  *   node scripts/perm-matrix-gen.mjs           重新生成 tests/permissions/matrix.generated.json（起 vitest，约几分钟），
@@ -28,7 +28,7 @@ const 生成文件 = path.join(仓库, "tests/permissions/matrix.generated.json"
 const 期望文件 = path.join(仓库, "tests/permissions/expected.json");
 const 身份们 = ["未登录", "销售", "市场", "经理", "老板"];
 /** 生成文件多出的两列（matrix.test.ts 在 PERM_GEN 下多测；expected.json 不动，比期望时不比这两列） */
-const 扩展身份们 = ["只读管理员", "渠道运营"];
+const 扩展身份们 = ["只读管理员", "渠道运营", "条线总管理"];
 
 const 走 = (d) => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? 走(path.join(d, e.name)) : [path.join(d, e.name)]));
 const 相对 = (f) => path.relative(仓库, f).split(path.sep).join("/");
@@ -77,6 +77,8 @@ function 指纹() {
     else if (是动作文件(s)) 入口键[相对(f)] = 导出名(s, 相对(f));
   }
   const 共享 = Object.fromEntries(共享判定文件().map((p) => [p, sha(path.join(仓库, p))]));
+  // 合法入参表也进指纹（12-07）：改了入参 / 夹具，同一入口各格的结果会变，--check 要报旧、逼着重新生成
+  共享["tests/permissions/matrix-args.ts"] = sha(path.join(仓库, "tests/permissions/matrix-args.ts"));
   return { 入口键: Object.fromEntries(Object.keys(入口键).sort().map((k) => [k, 入口键[k]])), 共享判定: 共享 };
 }
 
@@ -142,12 +144,23 @@ function 生成() {
   }
   const 原 = 读(临时);
   收尾();
+  // 400 格的「注」是手写的（生成文件里 "400注"，有用例的写在 "用例" 里该用例下）：重新生成时保留，格子不再是 400 就丢掉；--check 不比注
+  const 旧动作 = fs.existsSync(生成文件) ? (读(生成文件).动作 ?? {}) : {};
+  const 全身份 = [...身份们, ...扩展身份们];
+  const 一格行 = (r, 旧) => {
+    const o = {};
+    for (const s of 全身份) o[s] = r.实际[s];
+    const 因 = Object.fromEntries(全身份.filter((x) => r.实际[x] === "400" && r.原因?.[x]).map((x) => [x, r.原因[x]]));
+    if (Object.keys(因).length) o["400原因"] = 因;
+    const 注 = Object.fromEntries(全身份.filter((x) => r.实际[x] === "400" && typeof 旧?.["400注"]?.[x] === "string" && 旧["400注"][x]).map((x) => [x, 旧["400注"][x]]));
+    if (Object.keys(注).length) o["400注"] = 注;
+    return o;
+  };
   const 动作 = {};
   for (const k of Object.keys(原).sort((a, b) => a.localeCompare(b))) {
     const 行 = { 测试ID: `perm:${k}`, 文件: 原[k].文件 };
-    for (const s of [...身份们, ...扩展身份们]) 行[s] = 原[k].实际[s];
-    const 因 = Object.fromEntries([...身份们, ...扩展身份们].filter((x) => 原[k].实际[x] === "400" && 原[k].原因?.[x]).map((x) => [x, 原[k].原因[x]]));
-    if (Object.keys(因).length) 行["400原因"] = 因;
+    if (原[k].用例) 行["用例"] = Object.fromEntries(Object.entries(原[k].用例).map(([n, r]) => [n, 一格行(r, 旧动作[k]?.用例?.[n])]));
+    else Object.assign(行, 一格行(原[k], 旧动作[k]));
     动作[k] = 行;
   }
   // 行数必须等于 expected.json 的条目数：少了说明 matrix.test.ts 有入口没录到
@@ -160,9 +173,10 @@ function 生成() {
     说明: [
       `权限矩阵（生成物，勿手改）：每个入口 × ${身份们.length + 扩展身份们.length} 种身份 在现行代码上的实际判定，由 node scripts/perm-matrix-gen.mjs 起 tests/permissions/matrix.test.ts 的同一套调用录出`,
       "格值：放行 = 过了权限门（真放行）；400 = 过门后参数错或被不连网挡住；401 / 403 / 404 = 被拒；超时 = 5 秒没回（不应出现）",
-      "400原因（只记录、不参与判定）：参数错 = 过门后返回 400 / 422 或带文案的业务报错；挡住 = 测试里不许连网 / 控制面库被挡；Prisma 参数错 = 调库时参数类型不对；其他 = 别的 4xx / 5xx / 不带文案的失败",
+      "400原因（只记录、不参与判定）：看不到 = 可见性门挡住（报错文案含看不到 / 找不到 / 无权查看）；参数错 = 过门后返回 400 / 422 或带文案的业务报错；挡住 = 测试里不许连网 / 控制面库被挡；Prisma 参数错 = 调库时参数类型不对；其他 = 别的 4xx / 5xx / 不带文案的失败",
       "测试ID：行 perm:<键>，逐格 perm:<键>@<身份>；契约测试 tests/permissions/matrix-generated.test.ts 逐格断言",
-      "指纹：入口键集合（各入口文件的方法 / 导出名）+ 共享判定文件的内容哈希；入口文件内部权限改动不进指纹，PR 阶段靠 related-tests 的固定选中规则（改到入口文件或 src/lib 下带权限判断的文件，两份矩阵测试必跑）+ 契约测试动态抓；node scripts/perm-matrix-gen.mjs --check 对不上就红，重新生成后把变化的格子逐条过一遍再提交",
+      "指纹：入口键集合（各入口文件的方法 / 导出名）+ 共享判定文件的内容哈希（含 tests/permissions/matrix-args.ts 入参表，12-07 起）；入口文件内部权限改动不进指纹，PR 阶段靠 related-tests 的固定选中规则（改到入口文件或 src/lib 下带权限判断的文件，两份矩阵测试必跑）+ 契约测试动态抓；node scripts/perm-matrix-gen.mjs --check 对不上就红，重新生成后把变化的格子逐条过一遍再提交",
+      "400注（可选，手写）：某个 400 格的补充说明，格式 \"400注\": { 身份: 文字 }；重新生成时保留（格子不再是 400 就丢），--check 不比注。一个入口多组入参时，各格在 \"用例\": { 用例名: { 身份: 格值 … } } 下（入参写法见 tests/permissions/matrix-args.ts 顶部）",
     ],
     指纹: 指纹(),
     动作,
@@ -185,10 +199,15 @@ function 比期望() {
   let 重叠格 = 0, 弱 = 0;
   for (const [k, row] of Object.entries(g.动作)) {
     if (!e[k]) continue;
-    for (const s of 身份们) {
-      重叠格++;
-      if (!符合(e[k][s], row[s])) 不一致.push(`${k} @${s}：expected.json=${e[k][s]}，现行代码=${row[s]}`);
-      else if (e[k][s] === "允许" && row[s] === "400") 弱++;
+    // 有用例的入口：按用例名逐组比；旧写法就是一组
+    const 组们 = row.用例 ? Object.entries(row.用例).map(([n, r]) => [`${k}〔${n}〕`, e[k].用例?.[n], r]) : [[k, e[k], row]];
+    for (const [名, 期, 实行] of 组们) {
+      if (!期) { 不一致.push(`${名}：expected.json 没有这一组`); continue; }
+      for (const s of 身份们) {
+        重叠格++;
+        if (!符合(期[s], 实行[s])) 不一致.push(`${名} @${s}：expected.json=${期[s]}，现行代码=${实行[s]}`);
+        else if (期[s] === "允许" && 实行[s] === "400") 弱++;
+      }
     }
   }
   const 只在期望 = Object.keys(e).filter((k) => !g.动作[k]);

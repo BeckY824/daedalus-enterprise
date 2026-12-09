@@ -1,7 +1,10 @@
 import type { Prisma } from "@/generated/prisma";
+import { 读冷却设置, 项目收回事件们 } from "@/lib/enterprise/return-cooldown-db";
+import { 领客户项目应留公海, type 冷却设置 } from "@/lib/enterprise/return-cooldown";
 import { prisma } from "@/lib/prisma";
 import { 记转让, 转让痕, 收回提醒尾, 旧收回提醒尾, 将回收提醒跟着换人, 算持有的项目 } from "@/lib/project/db";
 import { 企业版 } from "@/lib/enterprise/switch";
+import { 能力 } from "@/lib/capability";
 import { 看全部 } from "@/lib/team-scope";
 import { 卡点随项目换人, 转让接手理由 } from "@/lib/project/blocker";
 import { 记换负责人, 公海前负责人, 公海前负责人们, type 换负责人种类, type 转让留痕 } from "@/lib/owner-log-db";
@@ -54,7 +57,7 @@ export function 同事在推的项目(customerId: string, 主人: string, 新: s
  * 转之前先数一数会一起转走哪些项目（企业版 D-36「转之前先列出会一起转走的 N 个项目」，2026-10-24；P-转-07 Even 口径）。
  * 条件和真转的一样，数出来的就是转完说的那个数：线索公海里的 + 原负责人（公海里的客户：进公海前负责人）自己的；
  * 不在公海的客户再加同事负责、正在待分配的；再加同事在推的（同事在推的项目，见 带走一位）。
- * 项目数是全部；公海里的、待分配的在预览里写明，同事在推的不列名字、只另给 同事 个数（Even C4，X-49 待定）。
+ * 项目数是全部；公海里的、待分配的在预览里写明，同事在推的另给 同事：个数 + 前几个的项目名和负责人（E-1016，Even 12-08 选 A；原来 C4 只给个数）。
  * 客户按调用方能看到的算（限定着查，看不到的本来也转不了）；项目看全部：同事负责的也得列出来
  */
 export async function 数转走的项目(ids: string[], 新: string, 除了: string[] = [], 含同事在推 = true): Promise<转走项目预览> {
@@ -87,6 +90,9 @@ export async function 数转走的项目(ids: string[], 新: string, 除了: str
     const 没选中 = 除了.length && !内存滤 ? [{ id: { notIn: 除了 } }] : [];
     let 列名的数 = 0;
     let 同事数 = 0;
+    // E-1016：同事在推的项目写名字和负责人，每段取最早建的前 预览列几个 条，最后合起来排一次再切
+    const 同事们: { name: string; ownerId: string; createdAt: Date; customerId: string }[] = [];
+    const 同事选 = { name: true, ownerId: true, createdAt: true, customerId: true } as const;
     const 们: { name: string; ownerId: string; pooledAt: Date | null; customerId: string; createdAt: Date; customer: Parameters<typeof 客户显名>[0] & { pool?: { customerId: string } | null } }[] = [];
     // 每位客户拼好几条 OR 条件，一段最多 60 位（参数数 ≈ 60 × 条数）
     for (const 段 of 分片(换人的, 60)) {
@@ -106,19 +112,22 @@ export async function 数转走的项目(ids: string[], 新: string, 除了: str
       const select = { name: true, ownerId: true, pooledAt: true, customerId: true, createdAt: true, customer: { select: { ...显名列, pool: { select: { customerId: true } } } } } as const;
       if (内存滤) {
         const 全 = (await prisma.project.findMany({ where, orderBy: { createdAt: "asc" }, select: { id: true, ...select } })).filter((p) => !内存滤.has(p.id));
-        const 同 = !含同事在推 ? [] : (await prisma.project.findMany({ where: 同事where, select: { id: true } })).filter((p) => !内存滤.has(p.id));
+        const 同 = !含同事在推 ? [] : (await prisma.project.findMany({ where: 同事where, orderBy: { createdAt: "asc" }, select: { id: true, ...同事选 } })).filter((p) => !内存滤.has(p.id));
         列名的数 += 全.length;
         同事数 += 同.length;
+        同事们.push(...同.slice(0, 预览列几个));
         们.push(...全.slice(0, 预览列几个));
       } else {
-        const [数, 这段, 同事] = await Promise.all([
+        const [数, 这段, 同事, 同事这段] = await Promise.all([
           prisma.project.count({ where }),
           prisma.project.findMany({ where, orderBy: { createdAt: "asc" }, take: 预览列几个, select }),
           含同事在推 ? prisma.project.count({ where: 同事where }) : Promise.resolve(0),
+          含同事在推 ? prisma.project.findMany({ where: 同事where, orderBy: { createdAt: "asc" }, take: 预览列几个, select: 同事选 }) : Promise.resolve([]),
         ]);
         列名的数 += 数;
         同事数 += 同事;
         们.push(...这段);
+        同事们.push(...同事这段);
       }
     }
     们.sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
@@ -130,8 +139,13 @@ export async function 数转走的项目(ids: string[], 新: string, 除了: str
         return { name: 公海名打码(p.name, !!p.customer.pool), 客户: 公海名打码(客户显名(p.customer), !!p.customer.pool), ...(负责人 ? { 负责人 } : {}) };
       }),
     };
-    // 同事在推的只给个数，不回名字和负责人（Even C4，见 同事项目几个话）
-    return 同事数 ? { ...预, 同事: { 项目数: 同事数 } } : 预;
+    // 同事在推的：个数 + 前几个的项目名和负责人（E-1016，Even 12-08 选 A；原来 Even C4 只给个数）。项目名按客户在不在公海打码
+    if (!同事数) return 预;
+    同事们.sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
+    const 切 = 同事们.slice(0, 预览列几个);
+    const 人 = new Map((await 分段查([...new Set(切.map((p) => p.ownerId))], (段) => prisma.user.findMany({ where: { id: { in: 段 } }, select: { id: true, name: true } }))).map((u) => [u.id, u.name]));
+    const 在公海 = new Set(换人的.filter((c) => c.pool).map((c) => c.id));
+    return { ...预, 同事: { 项目数: 同事数, 名单: 切.map((p) => ({ 项目: 公海名打码(p.name, 在公海.has(p.customerId)), 负责人: 人.get(p.ownerId) ?? "—" })) } };
   });
 }
 
@@ -508,12 +522,21 @@ export async function 带走一位(tx: Prisma.TransactionClient, customerId: str
  * 每个记一行 pool-claim（同单独领项目）。不在公海里的不碰（那些归谁由 带走一位 管）。
  * 带待办：每个项目进公海时关掉的那批待办照勾重新打开（carry-tasks.ts），几条写进各自那行 pool-claim
  */
-export async function 带走公海项目(tx: Prisma.TransactionClient, customerIds: string[], 新: string, 操作人: string, 带待办?: boolean, 痕说明: string | null = null): Promise<string[]> {
+export async function 带走公海项目(tx: Prisma.TransactionClient, customerIds: string[], 新: string, 操作人: string, 带待办?: boolean, 痕说明: string | null = null, 冷却设置传入?: 冷却设置, 现在: Date = new Date()): Promise<string[]> {
   // 只认现在真归 新 的客户：领的事务和这里之间又被人改给了别人的不带
   // 带否定条件 Prisma 不会自己拆批，一次分过 999 位客户报 P2029（11-03 B2-3）：500 位一批查
-  const 们 = await 分段查(customerIds, (段) => tx.project.findMany({ where: { customerId: { in: 段 }, pooledAt: { not: null }, customer: { salesOwnerId: 新 } },
+  const 全部们 = await 分段查(customerIds, (段) => tx.project.findMany({ where: { customerId: { in: 段 }, pooledAt: { not: null }, customer: { salesOwnerId: 新 } },
     select: { id: true, ownerId: true, phase: true, node: true, result: true, customerId: true, name: true, pooledAt: true },
   }));
+  // E-926 二：领客户带公海项目——项目名单里领取人还在冷却的，留在公海不带（设置 领客户项目留公海，默认开；X-36 / M-公海-05 例外）。设置由调用方事务前读好传入；没传就用 tx 自己读那一行（不走 getSetting：缓存失效会走全局 prisma，事务占着唯一连接会等到超时），项目名单一次批量读
+  let 们 = 全部们;
+  if (能力("customer-pool") && 全部们.length) {
+    const 设置 = 冷却设置传入 ?? (await 读冷却设置(tx));
+    if (设置.领客户项目留公海) {
+      const 事件们 = await 项目收回事件们(tx, 全部们.map((p) => p.id));
+      们 = 全部们.filter((p) => !领客户项目应留公海(事件们.get(p.id) ?? [], 新, 现在, 设置));
+    }
+  }
   if (!们.length) return [];
   const ids = 们.map((p) => p.id);
   await tx.project.updateMany({ where: { id: { in: ids } }, data: { ...换负责人(新), pooledAt: null, nextStepAt: null, nextStepText: null } });

@@ -17,7 +17,7 @@ import { 其他项, 其他补充上限, 合其他 } from "@/lib/enterprise/dict-
 import { 转走项目说法, type 转走项目预览 } from "@/lib/carry-over";
 import { 跑出原因, type 做的结果 } from "@/lib/confirm-result";
 import { 移交作废天数 } from "@/lib/enterprise/handover-expire-days";
-import { 转走项目列表 } from "./useCarryConfirm";
+import { 同事项目列表, 转走项目列表 } from "./useCarryConfirm";
 import { 逐项选块, 说明框, 默认选, 随转的, 含勾选, type 逐项选择 } from "./TransferItemized";
 import { 自动分配说明, 自动分配生效话 } from "@/lib/enterprise/cust-auto-assign-words";
 import { 动作出错话 } from "@/lib/stale-deploy";
@@ -371,8 +371,9 @@ export default function TransferDialog({
                   </span>
                   <span className="csq-t">
                     {转走说法.标题}
-                    {转走说法.同事 && `；${转走说法.同事}`}
                     <转走项目列表 说法={转走说法} />
+                    {转走说法.同事 && <div className="cu-carry-more">{转走说法.同事}</div>}
+                    <同事项目列表 说法={转走说法} />
                   </span>
                 </li>
               )}

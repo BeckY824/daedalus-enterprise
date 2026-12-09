@@ -8,7 +8,7 @@
  * 包只改开 / 关，不改数值和表（天数、上限个数、必填清单、字段权限表）；undefined = 这个开关不入包、保持现值。
  */
 import { 开关表, 开关of, type 开关键 } from "@/lib/enterprise/switch-table";
-import { 能力表, 能力层级, 轻量预设, type 能力key } from "@/lib/capability-data";
+import { 能力表, 能力层级, 轻量预设, 新功能默认关, type 能力key } from "@/lib/capability-data";
 
 export type 包名 = "轻量" | "协同" | "强管控";
 export const 包名们: readonly 包名[] = Object.freeze(["轻量", "协同", "强管控"] as 包名[]);
@@ -18,7 +18,7 @@ type 开关值 = boolean | string;
 /** 待 Even 确认：下面所有取值。 */
 const 值 = (轻: 开关值 | undefined, 协: 开关值 | undefined, 强: 开关值 | undefined): Record<包名, 开关值 | undefined> => ({ 轻量: 轻, 协同: 协, 强管控: 强 });
 
-/** 开关取值（待 Even 确认）。undefined = 不入包。fill_period / feishu_push / sync_feishu / coach_rec / pending_claim_remind 不入包（临时态 / 依赖凭据，客户亲手开） */
+/** 开关取值（待 Even 确认）。undefined = 不入包。fill_period / feishu_push / sync_feishu / coach_rec / pending_claim_remind / market_judge 不入包（临时态 / 依赖凭据，客户亲手开） */
 export const 包开关值: Readonly<Record<开关键, Readonly<Record<包名, 开关值 | undefined>>>> = Object.freeze({
   org_scope: 值(false, true, true),
   field_perm: 值(false, false, true), // ★ 表没配过则开了也不限，预览提示
@@ -30,6 +30,7 @@ export const 包开关值: Readonly<Record<开关键, Readonly<Record<包名, �
   lead_giveup: 值(false, true, false),
   market_review: 值(false, true, true),
   block_meaningless: 值(false, true, true),
+  quiet_hours: 值(true, true, true),
   node_advance: 值(false, true, true), // 范围（新建 / 全部）不在开关里，阶段 3 应用时另定
   first_two: 值(false, false, true),
   record_only: 值(false, true, true),
@@ -43,6 +44,7 @@ export const 包开关值: Readonly<Record<开关键, Readonly<Record<包名, �
   sync_feishu: 值(undefined, undefined, undefined),
   coach_rec: 值(undefined, undefined, undefined),
   pending_claim_remind: 值(undefined, undefined, undefined), // 只发提醒、从打开时刻起算，客户亲手开
+  market_judge: 值(undefined, undefined, undefined), // 从打开时刻起算、市场成员多一步判定，客户亲手开
 });
 
 /** 不入包的开关（三个包里都是 undefined） */
@@ -50,11 +52,11 @@ export const 不入包开关: readonly 开关键[] = Object.freeze(开关表.map
 
 /**
  * 能力开关取值（待 Even 确认）。只含「增强」层 key；恒开 / 底线（soft-delete、recycle-bin、dedup-trace、audit-log）不入包；
- * `scene-pack` 本身不入包（它是入口，不是被切的东西）。
+ * `scene-pack` 本身不入包（它是入口，不是被切的东西）；二阶段新功能（新功能默认关，如查重留痕卡）也不入包：没签字前套哪个包都不替它动开关。
  * 轻量 = 轻量预设（新客户默认关五项：AI 助手 / AI 调研 / 教练录音 / 教练话题 / 异议判断，E-771）；协同 = 轻量 + ai-assistant、objection-judge；强管控 = 协同 + attachment-perm、follow-perm、release-cap 明写 true。
  */
 export const 包能力值: Readonly<Record<包名, Readonly<Partial<Record<能力key, boolean>>>>> = (() => {
-  const 增强 = Object.values(能力表).filter((k) => 能力层级(k) === "增强" && k !== "scene-pack");
+  const 增强 = Object.values(能力表).filter((k) => 能力层级(k) === "增强" && k !== "scene-pack" && !新功能默认关.includes(k));
   const 轻 = Object.fromEntries(增强.map((k) => [k, 轻量预设[k]])) as Partial<Record<能力key, boolean>>;
   const 协 = { ...轻, "ai-assistant": true, "objection-judge": true } as Partial<Record<能力key, boolean>>;
   const 强 = { ...协, "attachment-perm": true, "follow-perm": true, "release-cap": true } as Partial<Record<能力key, boolean>>;

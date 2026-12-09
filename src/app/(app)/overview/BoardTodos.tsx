@@ -1,5 +1,6 @@
 "use client";
 
+import { 是同事名下的 } from "@/lib/enterprise/colleague-item";
 import { 下一步选择器属性, 几天后默认钟点 } from "@/lib/project/next-step-picker";
 import { useLayoutEffect, useRef, useState, useTransition } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -49,7 +50,7 @@ import { 即将逾期天数 } from "@/lib/project/home-cards";
  * 右上角「看板 / 列表」切换（lay=list 回到上面那张表）；点逾期 / 今天 / 本周那几张卡照旧是筛过的表。
  * 看板下面是「回收提醒」：按节点一条，天数从组织规则读，条长 = 这一圈 3 天内要回公海的项目数。
  */
-export default function BoardTodos({ 数, 看板, 卡, 布局 = "list", 回收, 回收项目 = [], 只看自己, 看全员, 只读 = false }: {
+export default function BoardTodos({ 数, 看板, 卡, 布局 = "list", 回收, 回收项目 = [], 只看自己, 看全员, 只读 = false, 我id, 我是系统管理员 = false, 改不了的客户 = [], 我负责项目的客户 = [] }: {
   /** 表格那份（列表时给） */
   数?: 复盘待办;
   /** 三列看板那份（全部待办、没选列表时给）；给了就摆看板、不摆表 */
@@ -63,6 +64,13 @@ export default function BoardTodos({ 数, 看板, 卡, 布局 = "list", 回收, 
   只看自己: boolean; 看全员: boolean;
   /** 只读角色（业务角色只读管理员 / 销售教练，lib/enterprise/permissions.ts 只读角色）：不摆行首的勾、回收提醒里不摆「记一条沟通」——点了服务端也拒（3703 实操：只读管理员能点） */
   只读?: boolean;
+  /** E-1005：客户负责人只能勾自己名下的，同事（下属）名下的不摆勾（colleague-item.ts，服务端同一条判定） */
+  我id?: string;
+  我是系统管理员?: boolean;
+  /** 我只能看的客户（上级看下属客户上的事项，follow-perm.ts 名下事项够不着）：别人名下的事项不给勾 */
+  改不了的客户?: string[];
+  /** E-1011：我名下有项目的客户（只是项目负责人也只能勾自己名下的，follow-perm.ts 我负责项目的客户们） */
+  我负责项目的客户?: string[];
 }) {
   const router = useRouter();
   /** 去别的页 / 详情：等新页时顶上的条亮（lib/nav-pending.ts） */
@@ -168,13 +176,16 @@ export default function BoardTodos({ 数, 看板, 卡, 布局 = "list", 回收, 
     }, 600);
   }
 
+  const 只能看的客户 = new Set(改不了的客户);
+  const 我的项目客户 = new Set(我负责项目的客户);
+  const 同事的 = (x: 复盘待办行) => !!x.客户在公海 || (!!我id && ((只能看的客户.has(x.customerId) && x.ownerId !== 我id) || 是同事名下的({ 我id, 事项负责人id: x.ownerId, 客户负责人id: x.客户负责人id, 客户在公海: !!x.客户在公海, 我是系统管理员, 我是项目负责人: 我的项目客户.has(x.customerId) })));
   const 去 = (x: 复盘待办行) => { if (x.去) 去页.push(x.去); };
 
   const cols = [
     ...(只读 ? [] : [{
       key: "勾",
       width: 44,
-      render: (_: unknown, x: 复盘待办行) => (
+      render: (_: unknown, x: 复盘待办行) => 同事的(x) ? <span aria-hidden className="btodo-gap" /> : (
         <span onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
           <Checkbox
             aria-label={`完成「${x.内容}」`}
@@ -294,7 +305,7 @@ export default function BoardTodos({ 数, 看板, 卡, 布局 = "list", 回收, 
                     <ul className="btodo-col-list">
                       {列.行.map((x) => (
                         <li key={x.key} data-morph-key={x.key}>
-                          <待办卡片 x={x} 完成中={刚完成.includes(x.key)} 看全员={看全员} 只读={只读} 完成={() => void 完成(x)} />
+                          <待办卡片 x={x} 完成中={刚完成.includes(x.key)} 看全员={看全员} 只读={只读 || 同事的(x)} 完成={() => void 完成(x)} />
                         </li>
                       ))}
                     </ul>

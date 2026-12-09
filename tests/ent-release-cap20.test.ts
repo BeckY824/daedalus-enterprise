@@ -1,5 +1,5 @@
 /**
- * E-612：放回公海单人单日 20 条上限。第 20 条直接放、第 21 条起挂「待直属上级审批」（线索仍在他名下、不在公海），
+ * E-612（E-984 起默认不限，本文件把设置 ent.releaseCapPerDay 设 20 验证可回退的限额路径）：放回公海单人单日 20 条上限。第 20 条直接放、第 21 条起挂「待直属上级审批」（线索仍在他名下、不在公海），
  * 上级批了才进公海、驳回线索留在他名下；北京自然日；批量跨界拆开；直属上级没有 / 离职 → 总管理；系统管理员不受限；
  * 超时自动收回、向导「公海捞取」不算；撤销放进公海不占额度；通知与去重。
  */
@@ -16,7 +16,8 @@ vi.mock("@/lib/llm", () => ({ llmEnabled: async () => false }));
 import { readFileSync } from "node:fs";
 import { defaultClient as raw } from "@/lib/prisma";
 import { resetDb } from "./reset";
-import { invalidateSettingsCache } from "@/lib/settings";
+import { invalidateSettingsCache, setSetting } from "@/lib/settings";
+import { 每日上限设置键 } from "@/lib/enterprise/release-cap";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 规则 } from "@/lib/enterprise/rules";
 import { 等通知推完 } from "@/lib/enterprise/notify";
@@ -78,6 +79,7 @@ beforeEach(async () => {
   当(总管);
   await saveBusiness({ ...(await getBusiness()), projectMode: true });
   await raw.setting.upsert({ where: { key: 规则.按组织看客户.key }, update: { value: JSON.stringify(true) }, create: { key: 规则.按组织看客户.key, value: JSON.stringify(true) } });
+  await setSetting(每日上限设置键, 20); // E-984：默认不限；本文件测「把上限设回 20」时的旧规则（可回退路径）
   invalidateSettingsCache();
   忘掉企业版范围();
 });
