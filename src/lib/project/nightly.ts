@@ -46,6 +46,7 @@ import { 钟上待认领提醒 } from "@/lib/enterprise/pending-claim-remind";
 import { 钟上指定回复提醒 } from "@/lib/enterprise/reply-notice";
 import { 钟上定时分配, type 定时分配明细 } from "@/lib/enterprise/scheduled-assign";
 import { 钟上超时自动转, type 超时转明细 } from "@/lib/enterprise/reply-overdue";
+import { 钟上未读抄送 } from "@/lib/enterprise/unread-cc";
 import { 夜里分析链表 } from "@/lib/enterprise/reply-overdue-stats";
 import { 钟上验证时限 } from "./lead-verify-timeout";
 import { 钟上特殊裁定月通知 } from "@/lib/enterprise/objection-judge";
@@ -172,6 +173,9 @@ export function 启动夜扫(间隔毫秒 = 60_000, 先等?: Promise<unknown>): 
       .then(() => 盯夜扫任务("超时自动转", () => 钟上超时自动转(现在)))
       .then((x) => { r.超时转 = x; })
       .then(() => undefined, (e) => console.error("[超时自动转] 出错，下一遍再试", e))
+      // 超时提醒 15 分钟没读抄送直属上级、超时收回告知直属上级（T-0207）：同一个钟、紧跟超时自动转；自己不抛，这里再兜一道
+      .then(() => 钟上未读抄送(现在))
+      .then(() => undefined, (e) => console.error("[超时抄送] 出错，下一遍再试", e))
       // 重复咨询线索的验证时限（P-线索-05）：同一个钟，等验证的 1 小时提醒、再 30 分钟自动落定；自己不抛，这里再兜一道
       .then(() => 盯夜扫任务("验证时限", () => 钟上验证时限(现在)))
       .then(() => undefined, (e) => console.error("[验证时限] 出错，下一遍再试", e))
