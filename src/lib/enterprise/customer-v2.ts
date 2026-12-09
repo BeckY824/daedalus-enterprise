@@ -231,6 +231,11 @@ export const 内置号码种类: readonly { kind: string; 验?: 号码类型 }[]
   { kind: "fax" },
   { kind: "telegram" },
 ];
+/**
+ * 已从号码类型里去掉的两类（T-0221，E-1107 第 6、9 题）：不能再新选 / 新存，库里老行（迁移前的过渡态）照认、显示老叫法、标「已停用」，
+ * 下拉里只给原来就带着它的那位联系人。WhatsApp 号码并入手机，Telegram 转备注，见 scripts/ent-t0221-contact-kinds.ts
+ */
+export const 已去掉的号码种类: ReadonlySet<string> = new Set(["whatsapp", "telegram"]);
 /** 自己加的号码类型存成 custom:<叫法> */
 export const 自定种类前缀 = "custom:";
 export const 号码上限 = 80;
