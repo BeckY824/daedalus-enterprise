@@ -12,7 +12,7 @@
 import { describe, it, expect } from "vitest";
 import fs from "node:fs";
 import path from "node:path";
-import { 能力表 } from "@/lib/capability-data";
+import { 能力表, 现状放行新增 } from "@/lib/capability-data";
 import { 二阶段前已有 } from "@/lib/capability";
 
 const 新增 = Object.entries(能力表).filter(([, k]) => !二阶段前已有.includes(k));
@@ -66,8 +66,9 @@ describe("新增类能力 key 只许经 新功能开着()", () => {
     expect(基线白名单.filter((x) => !实有.has(x))).toEqual([]);
   });
 
-  it("经 新功能开着(<key>) 读的 key 不许出现在 能力表（否则现状模式永远关）", () => {
-    const 表内 = new Set(Object.values(能力表) as string[]);
+  it("经 新功能开着(<key>) 读的 key 不许出现在 能力表，除非已列进 现状放行新增（否则现状模式永远关）", () => {
+    const 放行 = new Set<string>(现状放行新增);
+    const 表内 = new Set((Object.values(能力表) as string[]).filter((k) => !放行.has(k)));
     const 违例2: string[] = [];
     for (const f of 全部源码(path.resolve("src"))) {
       const rel = path.relative(process.cwd(), f).split(path.sep).join("/");
@@ -76,7 +77,7 @@ describe("新增类能力 key 只许经 新功能开着()", () => {
         if (/^\s*(\/\/|\*|\/\*)/.test(line)) return;
         for (const m of line.matchAll(/(?<![\w一-龥])新功能开着\(\s*(?:"([^"]+)"|'([^']+)'|能力表\.([\w一-龥]+))/g)) {
           const key = m[1] ?? m[2] ?? (m[3] ? (能力表 as Record<string, string>)[m[3]] : undefined);
-          if (key && 表内.has(key)) 违例2.push(`${rel}:${i + 1} 新功能开着("${key}") 的 key 在 能力表 里：现状模式永远关，请移出 能力表（写成模块内常量）`);
+          if (key && 表内.has(key)) 违例2.push(`${rel}:${i + 1} 新功能开着("${key}") 的 key 在 能力表 里：现状模式永远关，请移出 能力表（写成模块内常量），或列进 现状放行新增`);
         }
       });
     }

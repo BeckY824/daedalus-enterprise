@@ -28,6 +28,14 @@ export const 节点们: Record<阶段, readonly string[]> = 团队版字典.节�
 
 export const 第一个节点 = { phase: "线索" as 阶段, node: 节点们.线索[0] };
 
+/**
+ * 新项目的第一个节点（M-节点-12 ①，隐藏潜客培育）：隐藏开着且这个项目是「暂不分配 / 待分配」（市场暂时没分给销售）时，落在线索验证、不进潜客培育；
+ * 其余照旧落 第一个节点。纯函数（界面、服务端都能引）：开关值和「是不是暂不分配」由调用方读好传进来，读法见 first-node-db.ts。
+ */
+export function 新项目第一个节点(隐藏潜客培育: boolean, 暂不分配: boolean): { phase: 阶段; node: string } {
+  return 隐藏潜客培育 && 暂不分配 ? { phase: "线索", node: 节点们.线索[1] } : 第一个节点;
+}
+
 export type 位置 = { phase: string; node: string; result?: string | null };
 
 /**

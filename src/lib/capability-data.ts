@@ -33,13 +33,25 @@ export const 能力表 = {
   首页看板: "dashboard", // app/(app)/dashboard
   跟进权限: "follow-perm", // enterprise/follow-perm.ts
   释放上限: "release-cap", // enterprise/release-cap.ts
+  复盘卡: "review-card", // project/review-card.ts（项目一键 AI 复盘卡 L1；新增，现状模式关）
+  查重留痕卡: "dedup-trace-card", // 客户详情「查重留痕」只读卡（二阶段 4.4；新增，默认关，用 新功能开着() 判断）
   场景包: "scene-pack", // 设置 → 开关全览的场景包入口（P2-L3i；新增，现状模式关）
+  战前速览: "prebrief", // agent/prebrief.ts、agent/prebrief-actions.ts（新增，授权含它才开；增强层，可关）
+  个人资产导出: "personal-export", // enterprise/personal-export.ts（新增，同上；无页面入口）
+  场景引导: "onboarding-guide", // 新成员场景引导浮层（二阶段 7.1，lib/enterprise/guide.ts；新增，现状模式关）
 } as const;
 
 export type 能力名 = keyof typeof 能力表;
 export type 能力key = (typeof 能力表)[能力名];
 
 export const 全部key: readonly 能力key[] = Object.values(能力表);
+
+/** 二阶段之前就已有的功能 key（授权无效时照开关取值；签发脚本 license-issue.mjs 的默认启用清单也读这份）。不在这里的 key 必须标「新增」（tests/capability.test.ts 有守卫）。 */
+export const 二阶段前已有: readonly string[] = Object.freeze([
+  "project", "customer-pool", "customer-import", "customer-merge", "soft-delete", "recycle-bin", "dedup-trace", "audit-log",
+  "lead", "auto-assign", "channel", "commission", "project-blocker", "reply-overdue", "objection-judge", "ai-assistant",
+  "ai-research", "coach-recording", "coach-topic", "attachment-perm", "dashboard", "follow-perm", "release-cap",
+]);
 
 /** 三层：恒开（任何模式都开、不进开关）/ 底线（非试验田授权恒开、不可关）/ 增强（全可关）。 */
 export type 能力层 = "恒开" | "底线" | "增强";
@@ -51,7 +63,8 @@ export function 能力层级(key: 能力key): 能力层 {
 }
 
 /**
- * 新客户开通默认关掉的五项（E-771 第 1 条，Even 12-03 定）：AI 助手、AI 调研、教练录音、教练话题、异议判断。
+ * 新客户开通默认关掉的七项：E-771 第 1 条（Even 12-03 定）的五项（AI 助手、AI 调研、教练录音、教练话题、异议判断）
+ * + E-1018 加的两项（战前速览、复盘卡）。CGM 现状不变（现状模式不读这份）。
  * 其余增强层全开；恒开 / 底线（soft-delete、dedup-trace、recycle-bin、audit-log）不受影响，恒 true。
  */
 export const 新客户默认关: readonly 能力key[] = Object.freeze([
@@ -60,7 +73,12 @@ export const 新客户默认关: readonly 能力key[] = Object.freeze([
   能力表.教练录音,
   能力表.教练话题,
   能力表.异议判断,
+  能力表.战前速览, // E-1018
+  能力表.复盘卡, // E-1018
 ] as 能力key[]);
+
+/** 二阶段新功能（用 新功能开着() 判断、没签字不开）：轻量预设也写 false，开通新客户时不会被预设成开。和 E-771 那五项分开列，不动原件 */
+export const 新功能默认关: readonly 能力key[] = Object.freeze([能力表.查重留痕卡, 能力表.场景引导, 能力表.个人资产导出] as 能力key[]);
 
 /**
  * 「轻量预设」：新客户开通时写进开关的默认值（开通脚本用；c2 没有授权文件、处在「现状能力」，不读它）。
@@ -69,3 +87,19 @@ export const 新客户默认关: readonly 能力key[] = Object.freeze([
 export const 轻量预设: Readonly<Record<能力key, boolean>> = Object.freeze(
   Object.fromEntries(全部key.map((k) => [k, 能力层级(k) !== "增强" || (!新客户默认关.includes(k))])) as Record<能力key, boolean>,
 );
+
+/**
+ * 现状放行新增（用户 12-08「白名单放行」）：c2 没有授权文件（现状模式）时，来源为「新增」的能力一律关；
+ * 列在这里的新增 key 例外——现状下照常看开关（默认关，显式 true 才开），c2 不用进授权体系。
+ * 只许列「能力表里登记、来源为新增」的 key（tests/capability-status-quo-allow.test.ts 守卫）。
+ * 授权模式（按授权 / 试验田）不看这张表。**每加一项都要发版**（改代码，不是配置）；各功能分支合 main 后把自己的 key 加进来。
+ * 未登记的字符串 key 不需要列（现状下本来就只看开关）。
+ */
+export const 现状放行新增: readonly 能力key[] = Object.freeze([
+  能力表.场景包,
+  能力表.战前速览,
+  能力表.复盘卡,
+  能力表.个人资产导出,
+  能力表.场景引导,
+  能力表.查重留痕卡,
+] as 能力key[]);

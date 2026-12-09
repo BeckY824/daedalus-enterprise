@@ -7,9 +7,9 @@ const 默认现状: 现状值 = { 开关: {}, 能力: {} };
 const 全关: 现状值 = { 开关: Object.fromEntries(开关表.map((s) => [s.k, typeof s.默认 === "string" ? s.默认 : false])), 能力: {} };
 
 describe("包取值表守卫", () => {
-  it("每个开关都在表里；不入包的就是那 5 项", () => {
+  it("每个开关都在表里；不入包的就是那 5 项（轻量另不写 no_quota）", () => {
     for (const s of 开关表) expect(包开关值[s.k]).toBeTruthy();
-    expect([...不入包开关].sort()).toEqual(["coach_rec", "feishu_push", "fill_period", "market_judge", "pending_claim_remind", "sync_feishu"]);
+    expect([...不入包开关].sort()).toEqual(["coach_rec", "feishu_push", "fill_period", "hide_nurture", "market_judge", "pending_claim_remind", "sync_feishu"]);
   });
   it("子开关打开的包里父开关也打开（父关着子打不开）", () => {
     for (const 包 of 包名们) for (const s of 开关表) {
@@ -25,16 +25,16 @@ describe("包取值表守卫", () => {
       expect(能力层级(k as never)).toBe("增强");
       expect(k).not.toBe("scene-pack");
     }
-    // E-771：轻量 = 新客户默认值，五项关、其余增强全开；底线三项不在包里（不受预设影响）
-    for (const k of ["ai-assistant", "ai-research", "coach-recording", "coach-topic", "objection-judge"] as const) expect(包能力值.轻量[k], k).toBe(false);
-    for (const [k, v] of Object.entries(包能力值.轻量)) if (!["ai-assistant", "ai-research", "coach-recording", "coach-topic", "objection-judge"].includes(k)) expect(v, k).toBe(true);
-    for (const k of ["dedup-trace", "recycle-bin", "audit-log", "soft-delete", "dedup-trace-card"]) for (const 包 of 包名们) expect(k in 包能力值[包]).toBe(false);
+    // E-771 + E-1018：轻量 = 新客户默认值，七项关、其余增强全开；底线三项不在包里（不受预设影响）
+    for (const k of ["ai-assistant", "ai-research", "coach-recording", "coach-topic", "objection-judge", "prebrief", "review-card"] as const) expect(包能力值.轻量[k], k).toBe(false);
+    for (const [k, v] of Object.entries(包能力值.轻量)) if (!["ai-assistant", "ai-research", "coach-recording", "coach-topic", "objection-judge", "prebrief", "review-card"].includes(k)) expect(v, k).toBe(true);
+    for (const k of ["dedup-trace", "recycle-bin", "audit-log", "soft-delete", "dedup-trace-card", "onboarding-guide", "personal-export"]) for (const 包 of 包名们) expect(k in 包能力值[包]).toBe(false);
     expect(包能力值.轻量["ai-assistant"]).toBe(false);
     expect(包能力值.协同["ai-assistant"]).toBe(true);
     expect(包能力值.协同["objection-judge"]).toBe(true);
     expect(包能力值.协同["coach-recording"]).toBe(false);
     for (const k of ["attachment-perm", "follow-perm", "release-cap"] as const) expect(包能力值.强管控[k]).toBe(true);
-    expect(Object.keys(包能力值.轻量).length).toBe(Object.values(能力表).filter((k) => 能力层级(k) === "增强" && k !== "scene-pack").length);
+    expect(Object.keys(包能力值.轻量).length).toBe(Object.values(能力表).filter((k) => 能力层级(k) === "增强" && k !== "scene-pack" && k !== "dedup-trace-card" && k !== "onboarding-guide" && k !== "personal-export").length);
   });
 });
 
@@ -59,10 +59,11 @@ describe("预览（P2-L3j 补）", () => {
 });
 
 describe("预览", () => {
-  it("四块 + 指纹齐全；不入包的 5 项永远在不动里", () => {
+  it("四块 + 指纹齐全；不入包的 6 项永远在不动里", () => {
     for (const 包 of 包名们) {
       const p = 预览(包, 默认现状);
-      expect(p.不动.不入包.sort()).toEqual(["coach_rec", "feishu_push", "fill_period", "market_judge", "pending_claim_remind", "sync_feishu"]);
+      // 轻量另不写 no_quota（Even 认过的预览稿轻量不动不设配额）
+      expect(p.不动.不入包.sort()).toEqual(包 === "轻量" ? ["coach_rec", "feishu_push", "fill_period", "hide_nurture", "market_judge", "no_quota", "pending_claim_remind", "sync_feishu"] : ["coach_rec", "feishu_push", "fill_period", "hide_nurture", "market_judge", "pending_claim_remind", "sync_feishu"]);
       expect(p.指纹).toMatch(/^[0-9a-f]{16}$/);
       expect(p.关掉.every((x) => x.到 !== x.从)).toBe(true);
       expect(p.打开.every((x) => x.到 !== x.从)).toBe(true);
@@ -89,7 +90,7 @@ describe("预览", () => {
   it("切到和现状完全一致的包：四块都空，不用二次确认", () => {
     const 现开关: Record<string, boolean | string> = {};
     for (const s of 开关表) 现开关[s.k] = 包开关值[s.k].协同 ?? (s.默认 as boolean | string);
-    const p = 预览("协同", { 开关: 现开关, 能力: { ...包能力值.协同 } });
+    const p = 预览("协同", { 开关: 现开关, 能力: { ...包能力值.协同 }, 节点范围: "新建" });
     expect(p.关掉).toEqual([]);
     expect(p.打开).toEqual([]);
     expect(p.需二次确认).toBe(false);
@@ -100,7 +101,7 @@ describe("预览", () => {
     const 现开关: Record<string, boolean | string> = {};
     for (const s of 开关表) 现开关[s.k] = 包开关值[s.k].协同 ?? (s.默认 as boolean | string);
     现开关.hold_cap = false;
-    const p = 预览("协同", { 开关: 现开关, 能力: { ...包能力值.协同 } });
+    const p = 预览("协同", { 开关: 现开关, 能力: { ...包能力值.协同 }, 节点范围: "新建" });
     expect(p.打开.map((x) => x.键)).toEqual(["hold_cap"]);
     expect(p.需二次确认).toBe(false);
   });
@@ -133,5 +134,40 @@ describe("预览", () => {
     const 快 = JSON.stringify(现);
     预览("强管控", 现);
     expect(JSON.stringify(现)).toBe(快);
+  });
+});
+
+describe("阶段二：开了也不起作用 / 节点推进范围", () => {
+  const 全关现状 = (改: Partial<Parameters<typeof 预览>[1]> = {}) => ({ 开关: Object.fromEntries(开关表.map((s) => [s.k, false])) as Record<string, boolean>, 能力: {}, ...改 });
+  it("字段权限表没改过 / 没配必填：强管控预览各给一条提示并带跳转；改过 / 配过就没有", () => {
+    const 空 = 预览("强管控", 全关现状({ 字段权限表改过: false, 必填进程数: 0 }));
+    expect(空.提示们.find((t) => t.话.includes("字段权限") && t.话.includes("打开了也不会起作用"))?.去).toBeTruthy();
+    expect(空.提示们.find((t) => t.话.includes("节点推进") && t.话.includes("打开了也不会起作用"))?.去?.tab).toBeTruthy();
+    expect(空.要注意).toEqual(空.提示们.map((t) => t.话));
+    const 有 = 预览("强管控", 全关现状({ 字段权限表改过: true, 必填进程数: 2 }));
+    expect(有.要注意.some((t) => t.includes("打开了也不会起作用"))).toBe(false);
+  });
+  it("仅上级推但组织看客户没开（包也没开它）：提示；包里开了就不提示", () => {
+    const 现 = 全关现状();
+    expect(预览("强管控", 现).要注意.some((t) => t.includes("仅上级推") || t.includes("没有上下级"))).toBe(false); // 强管控同时开 org_scope
+    // 现状里 org_scope 关、包也不开它的情形，用不开 org_scope 的包定义模拟
+    const 原 = 包开关值.org_scope.强管控;
+    (包开关值.org_scope as Record<string, boolean>).强管控 = false;
+    try {
+      expect(预览("强管控", 现).要注意.some((t) => t.includes("按组织架构看客户") && t.includes("打开了也不会起作用"))).toBe(true);
+    } finally {
+      (包开关值.org_scope as Record<string, boolean>).强管控 = 原 as boolean;
+    }
+  });
+  it("节点推进范围：协同 = 新建、强管控 = 全部，进打开列表、进指纹；轻量不写范围", () => {
+    const 协 = 预览("协同", 全关现状({ 节点范围: "全部" }));
+    expect(协.打开.find((x) => x.键 === "node_range")).toMatchObject({ 从: "全部", 到: "新建" });
+    const 强 = 预览("强管控", 全关现状({ 节点范围: "新建" }));
+    expect(强.打开.find((x) => x.键 === "node_range")).toMatchObject({ 从: "新建", 到: "全部" });
+    expect(预览("轻量", 全关现状({ 节点范围: "新建" })).打开.some((x) => x.键 === "node_range")).toBe(false);
+    expect(预览("协同", 全关现状({ 节点范围: "全部" })).指纹).not.toBe(预览("协同", 全关现状({ 节点范围: "新建" })).指纹);
+  });
+  it("轻量包不写 no_quota", () => {
+    expect(包开关值.no_quota.轻量).toBeUndefined();
   });
 });

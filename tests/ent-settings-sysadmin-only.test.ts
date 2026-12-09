@@ -77,7 +77,8 @@ describe("页面", () => {
 
   it("只个人时目录只留个人资料、登录与密码、快捷键、外观、我能做什么、线索配额（PR10b ③）、线索分配（市场管理才有，11-21）、全公司规则（PR9）、回收站", async () => {
     const view = await readFile("src/app/(app)/settings/SettingsView.tsx", "utf8");
-    expect(view).toContain('.filter((x) => !只个人 || ["profile", "password", "keymap", "appearance", "perm", "quota", "assign", "rules", "trash"].includes(x.key) || (销管看日志 && (x.key === "audit" || x.key === "blocks")))');
+    // 授权信息（2.2 审后必改 5b8a1cffd）：目录放行 license，但数据只给系统管理员、只读管理员（SettingsBody 其余身份传 null，栏目不出现）
+    expect(view).toContain('.filter((x) => !只个人 || ["profile", "password", "keymap", "appearance", "perm", "quota", "assign", "rules", "trash", "license"].includes(x.key) || (销管看日志 && (x.key === "audit" || x.key === "blocks")))');
     // 没带 ?tab= 时默认 members 不在目录里，落到第一栏（个人资料）
     // 回收次数「确认恢复」通知链到 ?tab=quota：市场管理那一边没有线索配额栏时落到「线索分配」（assign）
     expect(view).toContain("const 当前 = 目录.some((x) => x.key === 要的栏) ? 要的栏 : 目录[0].key;");

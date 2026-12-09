@@ -17,7 +17,7 @@
  */
 import type { Prisma } from "@/generated/prisma";
 import { 默认币种 } from "../currency";
-import { 第一个节点 } from "./nodes";
+import { 新项目起点 } from "./first-node-db";
 import { 项目名上限, type 规整好的沟通 } from "./wizard";
 import { 新项目默认值 } from "./proj-fields";
 import { 企业版 } from "@/lib/enterprise/switch";
@@ -36,16 +36,17 @@ export async function 线索建项目(
     a.联系人Id !== undefined
       ? a.联系人Id ? { id: a.联系人Id } : null
       : await tx.contact.findFirst({ where: { customerId: a.customerId, isPrimary: true }, select: { id: true } });
+  const 落 = await 新项目起点(a.分配方式, { db: tx as Prisma.TransactionClient });
   const 项目 = await tx.project.create({
     data: {
       name: a.线索名.trim().slice(0, 项目名上限), customerId: a.customerId, contactId: 联系人?.id ?? null,
       ownerId: a.ownerId, creatorId: a.creatorId, amount: 0, currency: 默认币种,
-      phase: 第一个节点.phase, node: 第一个节点.node, nextStepAt: a.跟进?.nextStepAt ?? null, nextStepText: a.跟进?.nextStepText ?? null, sourceLeadId: a.leadId,
+      phase: 落.phase, node: 落.node, nextStepAt: a.跟进?.nextStepAt ?? null, nextStepText: a.跟进?.nextStepText ?? null, sourceLeadId: a.leadId,
       // 项目来源不写：线索没有渠道，渠道统计回落客户来源
       ...新项目默认值(企业版(), { 分配方式: a.分配方式, 项目来源: null }),
     },
   });
-  await tx.projectNodeLog.create({ data: { projectId: 项目.id, userId: a.creatorId, toPhase: 第一个节点.phase, toNode: 第一个节点.node } });
+  await tx.projectNodeLog.create({ data: { projectId: 项目.id, userId: a.creatorId, toPhase: 落.phase, toNode: 落.node } });
   if (!a.跟进) return 项目.id;
   const 跟进 = await tx.followUp.create({
     data: {
@@ -56,7 +57,7 @@ export async function 线索建项目(
   // 二期（P-沟通-16 ③）：E-564 定 5 个入口都标，重复标记和「未计入」标签都走正常判定
   await 记重复标记(tx, 跟进.id);
   // 建项目带出的首条沟通（M-公海-54：建项目 + 首条沟通合计 1 次，补录早日期也回满额度，tri-state-quota.ts 额度沟通日of）
-  await tx.followUpProject.create({ data: { followUpId: 跟进.id, projectId: 项目.id, node: 第一个节点.node, withProjectCreate: true } });
+  await tx.followUpProject.create({ data: { followUpId: 跟进.id, projectId: 项目.id, node: 落.node, withProjectCreate: true } });
   // 并到已有客户时那位可能有更晚的跟进：只往后挪，不往回改
   await tx.customer.updateMany({
     where: { id: a.customerId, OR: [{ lastFollowAt: null }, { lastFollowAt: { lt: a.跟进.occurredAt } }] },

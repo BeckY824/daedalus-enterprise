@@ -16,7 +16,7 @@ import { 没人接前缀, 写进现有项目带渠道前缀 } from "./dupe-ledge
 export const 留痕卡条数 = 20;
 
 /** 新功能开着 里已含 企业版 + 授权层（能力()），不另判 企业版() */
-/** 能力 key：不进 能力表（进表又属新增类，现状模式 能力() 永远 false，开关写 true 也打不开），写成模块内常量，缺键 = 关、显式 true 才开 */
+/** 能力 key：与 能力表.查重留痕卡 同值；已列进 现状放行新增，现状模式下缺键 = 关、显式 true 才开 */
 export const 查重留痕卡KEY = "dedup-trace-card";
 export const 查重留痕卡开着 = (): boolean => 新功能开着(查重留痕卡KEY);
 
