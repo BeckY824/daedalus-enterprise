@@ -207,6 +207,16 @@ describe("出客户公海归销售：记「公海捞取」，原值盖掉，撤�
     expect(await 分配of(c)).toBeNull();
   });
 
+  it("撤销时带回来的原值是旧三值：先转五值再还（不把旧值写回）", async () => {
+    for (const [旧, 新] of [["自持", "个人自持"], ["非自持", "指定分配"]] as const) {
+      const c = await 公海客户("指定分配");
+      const r = await 以(丙, () => 领取([c]));
+      if (!r.ok) throw new Error("没领成");
+      await 以(丙, () => 撤销公海("领取", [{ id: c, 值: 乙.id, 分: 旧 }], r.带过来, undefined, r.公海项目));
+      expect(await 分配of(c)).toBe(新);
+    }
+  });
+
   it("撤销时带回来的原值不在字典里：不还，留公海捞取", async () => {
     const c = await 公海客户("指定分配");
     const r = await 以(丙, () => 领取([c]));

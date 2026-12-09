@@ -11,6 +11,7 @@
  */
 import type { Prisma } from "@/generated/prisma";
 import { 分段写 } from "@/lib/sql-chunk";
+import { 旧分配方式转五值 } from "./dict-kinds";
 import { 客户分配叫法, 是客户分配项, 客户分配序号 } from "./dict";
 import { 企业版 } from "./switch";
 import { 读组织 } from "./org";
@@ -65,13 +66,16 @@ export async function 还补的客户分配(db: 库, customerIds: unknown, 只�
 }
 
 /**
- * 撤销公海领取 / 分配：「公海捞取」还回领之前的值。原值是浏览器带回来的：只收空或字典「分配方式」里有的一项（过渡期的旧三值也认）；
+ * 撤销公海领取 / 分配：「公海捞取」还回领之前的值。原值是浏览器带回来的：只收空或字典「分配方式」里有的一项（过渡期的旧三值先转成五值再还）；
  * 没带（老页面）、带的不认得、这一格已被人改过都不动
  */
 export async function 还公海捞取前的客户分配(db: 库, customerId: string, 原: unknown): Promise<void> {
   if (!企业版() || 原 === undefined) return;
-  if (原 !== null && (typeof 原 !== "string" || (原 !== "" && !(await 是客户分配项(原, db))))) return;
+  if (原 !== null && typeof 原 !== "string") return;
+  // 带回来的若是旧三值（部署前领取、迁移前撤销）：先转五值再还，免得把旧值写回库；转出来的值要在字典里（没启用就不还）
+  const 还成 = typeof 原 === "string" ? (旧分配方式转五值[原] ?? 原) : 原;
+  if (还成 !== null && 还成 !== "" && !(await 是客户分配项(还成, db))) return;
   const 叫法 = await 客户分配叫法(客户分配序号.公海捞取, db);
   if (!叫法) return;
-  await db.customer.updateMany({ where: { id: customerId, assignWay: 叫法 }, data: { assignWay: 原 || null } });
+  await db.customer.updateMany({ where: { id: customerId, assignWay: 叫法 }, data: { assignWay: 还成 || null } });
 }

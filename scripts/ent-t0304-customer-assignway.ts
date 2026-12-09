@@ -1,9 +1,9 @@
 /**
  * T-0304（Even E-1111 第 1 题 + E-1112 更正）：客户档案「分配方式」（Customer.assignWay）旧值统一成五值（指定分配 / 自动分配 / 公海捞取 / 暂不分配 / 个人自持）。
  * 映射（总控按 Even 口径定）：
- *   「自持」→ 个人自持；「出公海归您（含他人分配）」→ 公海捞取；
+ *   「自持」→ 个人自持；「出公海归您（含他人分配）」/ 老叫法「公海领取」→ 公海捞取（复用 dict-kinds 的 旧分配方式转五值）；
  *   「非自持」→ 该客户未删项目（Project.deletedAt 为空）的 assignMode 只有一种（非空）时照抄它；否则（项目都空 / 无项目 / 多种）→ 指定分配；
- *   空值（NULL / 空串）不动；已是五值之一的不动；其他意外值不动、单列报数（含老叫法「公海领取」，若有）。
+ *   空值（NULL / 空串）不动；已是五值之一的不动；其他意外值不动、单列报数。
  * 不碰：updatedAt（不动乐观锁版本）、Project、字典；Customer 软删的行也一并转（口径按整表）。
  *
  * 写前必须整库备份（拷 crm.db 连同 -wal / -shm，或 sqlite3 .backup）；回滚 = 还原这份备份，或按 AuditLog 的 detail「旧」整行回写（批次前缀可筛出本批）。
@@ -19,6 +19,7 @@
 import { DatabaseSync } from "node:sqlite";
 import { randomBytes } from "node:crypto";
 import * as 前缀件 from "./ent-batch-audit-prefix";
+import { 旧分配方式转五值, 出公海归您叫法 } from "../src/lib/enterprise/dict-kinds";
 
 const 脚本 = "ent-t0304-customer-assignway.ts";
 const 件名 = "T-0304 客户分配方式统一五值";
@@ -63,9 +64,12 @@ type 计划 = { 改: 项[]; 意外: Map<string, number>; 空: number; 已五值:
 
 /** 纯映射：旧值 + 该客户未删项目的 assignMode 集合 → 新值（null = 不动） */
 function 映射(旧: string, 项目模式们: ReadonlySet<string>): { 新: string; 因: string } | null {
-  if (旧 === "自持") return { 新: "个人自持", 因: "自持" };
-  if (旧 === "出公海归您（含他人分配）") return { 新: "公海捞取", 因: "出公海归您" };
-  if (旧 === 非自持) {
+  if (旧 !== 非自持) {
+    // 复用 dict-kinds 的「旧分配方式转五值」（自持 / 出公海归您 / 公海领取），避免两份映射分叉；非自持在下面按项目细分
+    const 转 = 旧分配方式转五值[旧];
+    return 转 ? { 新: 转, 因: 旧 === 出公海归您叫法 ? "出公海归您" : 旧 } : null;
+  }
+  {
     if (项目模式们.size === 1) return { 新: [...项目模式们][0], 因: "非自持·跟项目" };
     return { 新: "指定分配", 因: 项目模式们.size === 0 ? "非自持·兜底（无项目或项目都空）" : "非自持·兜底（项目多种）" };
   }
