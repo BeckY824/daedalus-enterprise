@@ -93,21 +93,21 @@ describe("空跑 / 写 / 再跑", () => {
     expect(r.out).toContain("非自持\t→\t指定分配\t非自持·兜底（无项目或项目都空）\t2");
     expect(r.out).toContain("意外值（不动）\t公海领取\t1");
     expect(r.out).toContain("意外值（不动）\t乱写\t1");
-    expect(r.out).toContain("汇总：改 9 条；空值不动 2；已是五值不动 1；意外值不动 2（2 种）");
-    expect(r.out).toContain("写入时带：--expect 9");
+    expect(r.out).toContain("汇总：改 8 条；空值不动 2；已是五值不动 1；意外值不动 2（2 种）");
+    expect(r.out).toContain("写入时带：--expect 8");
     expect(样子()).toBe(前);
   });
 
   it("--expect 不一致：整批不写、退出码 1", () => {
     const 前 = 样子();
-    const r = 跑([库, "--write", "--expect", "8", ...必带], true);
+    const r = 跑([库, "--write", "--expect", "9", ...必带], true);
     expect(r.code, r.out).toBe(1);
     expect(r.out).toContain("已回滚，库不变");
     expect(样子()).toBe(前);
   });
 
   it("写：每行映射；空 / 五值 / 意外值不动；updatedAt 不动；每行一条日志记旧；重跑 0 条", () => {
-    const 写 = 跑([库, "--write", "--expect", "9", ...必带], true);
+    const 写 = 跑([库, "--write", "--expect", "8", ...必带], true);
     expect(写.code, 写.out).toBe(0);
     expect(值们()).toEqual({
       c1: "个人自持", c2: "公海捞取", c3: "自动分配", c4: "指定分配", c5: "指定分配", c6: "指定分配", c7: "指定分配", c8: "暂不分配",
@@ -115,13 +115,13 @@ describe("空跑 / 写 / 再跑", () => {
     });
     expect(读("SELECT updatedAt FROM Customer ORDER BY rowid").map((r) => (r as { updatedAt: number }).updatedAt)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]);
     const 日志 = 读<{ summary: string; detail: string; userId: string; entityId: string }>("SELECT * FROM AuditLog");
-    expect(日志).toHaveLength(9);
+    expect(日志).toHaveLength(8);
     for (const l of 日志) { expect(l.userId).toBe("u-op"); expect(l.summary.startsWith("[批次 t0304-")).toBe(true); expect(JSON.parse(l.detail).旧.assignWay).toBeTruthy(); }
     expect(JSON.parse(日志.find((l) => l.entityId === "c3")!.detail).旧).toEqual({ assignWay: "非自持" });
     const 再 = 跑([库, "--dry-run", ...必带]);
-    expect(再.out).toContain("汇总：改 0 条；空值不动 2；已是五值不动 10；意外值不动 2（2 种）");
+    expect(再.out).toContain("汇总：改 0 条；空值不动 2；已是五值不动 9；意外值不动 2（2 种）");
     expect(跑([库, "--write", "--expect", "0", ...必带], true).code).toBe(0);
-    expect(读("SELECT id FROM AuditLog")).toHaveLength(9);
+    expect(读("SELECT id FROM AuditLog")).toHaveLength(8);
   });
 
   it("分段写：1200 个自持客户（>500 行）全部写完、日志同数", () => {
@@ -131,9 +131,9 @@ describe("空跑 / 写 / 再跑", () => {
     for (let i = 0; i < 1200; i++) s.run(`bulk${i}`);
     db.exec("COMMIT");
     db.close();
-    const r = 跑([库, "--write", "--expect", "1209", ...必带], true);
+    const r = 跑([库, "--write", "--expect", "1208", ...必带], true);
     expect(r.code, r.out).toBe(0);
     expect(读("SELECT id FROM Customer WHERE assignWay = '自持'")).toHaveLength(0);
-    expect(读("SELECT id FROM AuditLog")).toHaveLength(1209);
+    expect(读("SELECT id FROM AuditLog")).toHaveLength(1208);
   });
 });
