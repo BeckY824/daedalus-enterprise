@@ -2,11 +2,12 @@
  * 场景包的服务端共用读取（P2-3.3 阶段二）：预览 / 应用 / 全览三处用同一份「现状」和同一条「当前包」「轻量门」。
  * 不是 "use server" 文件：这里的函数不暴露给浏览器，调用方各自先过 新功能开着("scene-pack") + 能进设置。
  */
+import { randomUUID } from "node:crypto";
 import { prisma } from "@/lib/prisma";
 import { 授权允许, 能力有效 } from "@/lib/capability";
 import type { 能力key } from "@/lib/capability-data";
 import { 读库能力开关 } from "@/lib/capability-store";
-import { getSetting, setSetting } from "@/lib/settings";
+import { getSetting, setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 包名们, 包能力值, type 包名, type 现状值 } from "@/lib/scene-packs";
 import { 开关现状 } from "./switch-actions";
 
@@ -59,4 +60,73 @@ export async function 记当前包(包: 包名): Promise<void> {
   const { 当前 } = await 读当前包();
   if (当前 && 当前 !== 包) await setSetting(上一档key, 当前);
   if (当前 !== 包) await setSetting(当前包key, 包);
+}
+
+/**
+ * 一次应用的撤回快照（一层：只留最近一次；应用前先写，撤回成功后删）。
+ * 每份快照带随机 id：收尾（改写 / 清掉）只在库里那份还是自己开头写下的那份时才动——
+ * 两个系统管理员并发时，慢的一方收尾不会删掉 / 盖掉对方刚写的快照。
+ */
+export const 撤回快照key = "enterprise.scenePack.undo";
+export type 撤回项 = { 键: string; 名: string; 从: boolean | string; 到: boolean | string };
+export type 撤回快照 = { id: string; 包: 包名; 时间: string; 项: 撤回项[]; 前当前包: 包名 | null; 前上一档: 包名 | null };
+
+export const 新快照id = (): string => randomUUID();
+
+export async function 读撤回快照(): Promise<撤回快照 | null> {
+  const v = await getSetting<Partial<撤回快照>>(撤回快照key);
+  if (!v || !认包(v.包) || !Array.isArray(v.项) || v.项.length === 0) return null;
+  return { id: typeof v.id === "string" ? v.id : "", 包: v.包 as 包名, 时间: String(v.时间 ?? ""), 项: v.项 as 撤回项[], 前当前包: 认包(v.前当前包), 前上一档: 认包(v.前上一档) };
+}
+/** 无条件写（应用开头那一次：这一刻起「最近一次应用」就是自己） */
+export async function 写撤回快照(v: 撤回快照): Promise<void> {
+  await setSetting(撤回快照key, v);
+}
+/** 库里的快照 id 的匹配条件（id 是随机 uuid，不会和别的内容撞；空 id = 没有 id 的旧值，一律不匹配） */
+const 是这份 = (id: string) => ({ key: 撤回快照key, value: { contains: `"id":${JSON.stringify(id)}` } });
+/** 条件改写：库里那份的 id 还是 旧id 才写，返回写没写成 */
+export async function 条件写撤回快照(旧id: string, 新: 撤回快照): Promise<boolean> {
+  if (!旧id) return false;
+  const r = await prisma.setting.updateMany({ where: 是这份(旧id), data: { value: JSON.stringify(新) } });
+  invalidateSettingsCache();
+  return r.count > 0;
+}
+/** 条件清：库里那份的 id 还是 id 才删，返回删没删成 */
+export async function 条件清撤回快照(id: string): Promise<boolean> {
+  if (!id) return false;
+  const r = await prisma.setting.deleteMany({ where: 是这份(id) });
+  invalidateSettingsCache();
+  return r.count > 0;
+}
+/** 撤回后把「当前包 / 上一档」放回应用前的样子（应用前没有 = 删掉） */
+export async function 还原当前包(前当前包: 包名 | null, 前上一档: 包名 | null): Promise<void> {
+  for (const [key, v] of [[当前包key, 前当前包], [上一档key, 前上一档]] as const) {
+    if (v) await setSetting(key, v);
+    else await prisma.setting.deleteMany({ where: { key } });
+  }
+  invalidateSettingsCache();
+}
+
+/**
+ * 撤回成功收尾：条件清快照 + 还原当前包 / 上一档，同一个事务（T-0309）。
+ * 清的 count 为 0（别人期间又应用了、快照换了）就不往下写；还原写失败整个回滚，快照不清、管理员可再撤。
+ * 返回快照是否清掉了（= 当前包是否还原了）。
+ */
+export async function 清撤回快照并还原当前包(id: string, 前当前包: 包名 | null, 前上一档: 包名 | null): Promise<boolean> {
+  if (!id) return false;
+  try {
+    return await prisma.$transaction(async (tx) => {
+      const r = await tx.setting.deleteMany({ where: 是这份(id) });
+      if (r.count === 0) return false;
+      for (const [key, v] of [[当前包key, 前当前包], [上一档key, 前上一档]] as const) {
+        if (v) {
+          const raw = JSON.stringify(v);
+          await tx.setting.upsert({ where: { key }, update: { value: raw }, create: { key, value: raw } });
+        } else await tx.setting.deleteMany({ where: { key } });
+      }
+      return true;
+    });
+  } finally {
+    invalidateSettingsCache();
+  }
 }

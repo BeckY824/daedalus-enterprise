@@ -51,7 +51,7 @@ const ACTION_LABEL: Record<string, string> = {
   // 项目改阶段 / 节点时清掉已固定的实际提成（commission-db.ts 直接写 auditLog，不走 recordAudit）
   "clear-commission": "清提成",
   // 应用场景包的总留痕（P2-L3k，settings/scene-pack-actions.ts；对象仍是 Setting、entityId scenePack）
-  "scene-pack": "应用场景包",
+  "scene-pack": "应用场景包", "scene-pack-undo": "撤回场景包",
 };
 /** 同一个动作按对象另起叫法：项目合并（第二批 2a，project-merge.ts 在两个项目上各记一条 merge / merge-undo）和客户合并分开 */
 const ACTION_LABEL_BY_ENTITY: Record<string, Record<string, string>> = {
