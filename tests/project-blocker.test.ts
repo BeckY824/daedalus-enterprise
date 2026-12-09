@@ -714,12 +714,12 @@ describe("企业版卡点", () => {
     const 视图们 = await 项目的卡点(总管, 项目);
     expect(视图们.find((x) => x.id === 处理中)?.原阻碍主体).toBe("客户");
     expect(视图们.find((x) => x.id === 解决)?.原阻碍主体).toBe("总管拍板");
-    // 统计：全进「未分类（老数据）」；按它筛 = 没挂原因的
+    // 统计：全进「未分类（老数据）」；T-0311 起只数未解决，那条已解决的老卡点（解决）不计 → 5 条老卡点 + 新发 1 条（挂了原因）里未分类 = 4；按它筛 = 没挂原因的（筛选不滤状态，栏里仍 5 条）
     const 新 = await 发();
     expect(视图们.length + 1).toBe((await 项目的卡点(总管, 项目)).length);
     expect((await 项目的卡点(总管, 项目)).find((x) => x.id === 新.id)?.原阻碍主体).toBeNull();
     const 板 = await 卡点看板(总管);
-    expect(板.统计.按原因).toContainEqual({ id: 未分类原因id, 名: 未分类原因名, 状态: "未分类", 数: 5 });
+    expect(板.统计.按原因).toContainEqual({ id: 未分类原因id, 名: 未分类原因名, 状态: "未分类", 数: 4 });
     expect(板.原因们.at(-1)).toEqual({ id: 未分类原因id, name: 未分类原因名, status: "未分类" });
     const 筛 = await 卡点看板(总管, { 原因: 未分类原因id });
     expect([...筛.栏.待接受, ...筛.栏.处理中, ...筛.栏.已解决].map((x) => x.id).sort()).toEqual([看板, 待接受, 处理中, 没人处理中, 解决].sort());
