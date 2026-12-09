@@ -108,7 +108,7 @@ it("合并客户：搜 → 并排预览标红 → 勾已核对才能合并 → �
     // 没勾「已核对」合并点不了
     const 合并 = page.getByTestId("merge-go");
     expect(await 合并.isDisabled()).toBe(true);
-    await page.getByTestId("merge-check").getByText("已核对，按留下那家的来源和创建人").click();
+    await page.getByTestId("merge-check").getByText("已核对，按建档较早那家取来源和创建人").click();
     expect(await 合并.isDisabled()).toBe(false);
     // 联系人：同名「张三」先配上，「是同一个人」不替人勾；王五没配，勾不了
     const 人们 = page.getByTestId("merge-contact");
@@ -272,7 +272,7 @@ it("搜不到：不是系统管理员写明只列看得到、不在公海的，�
     await 管.page.evaluate((c) => Object.assign(window, { __候选: c }), [{ id: "b", name: "乙", 编号: "NO.00012", 负责人: "QA" }]);
     await 管.page.getByLabel("搜客户").fill("乙");
     await 管.page.getByTestId("merge-candidate").first().click();
-    await 管.page.getByTestId("merge-check").getByText("已核对，按留下那家的来源和创建人").click();
+    await 管.page.getByTestId("merge-check").getByText("已核对，按建档较早那家取来源和创建人").click();
     await 管.page.getByTestId("merge-go").click();
     const 框 = 管.page.locator(".csq");
     await 框.waitFor();

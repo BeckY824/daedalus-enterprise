@@ -5,7 +5,7 @@
  *   - 慢：攒着没传的超过 20 秒的录音量、或者速度跟不上码率；慢话 / 传文件慢话 的写法
  */
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { 建片队列, 慢话, 传文件慢话, type 队列状态 } from "@/components/CoachRecorder/uploader";
+import { 建片队列, 慢话, 传文件慢话, 丢段怎么办, type 队列状态 } from "@/components/CoachRecorder/uploader";
 
 beforeEach(() => { vi.useFakeTimers(); });
 afterEach(() => { vi.useRealTimers(); });
@@ -89,7 +89,7 @@ it("停：没传的扔掉、不再发；等传完立刻回 false，状态里 停
 });
 
 it("慢：攒着超过 20 秒录音量 = 慢；速度跟不上码率且攒了 5 秒以上 = 慢", () => {
-  const 基 = { 重试中: false, 错: null, 停了: false };
+  const 基 = { 重试中: false, 错: null, 停了: false, 待登录: false, 已传片: 0 };
   expect(慢话({ ...基, 待传字节: 0, 速度: 1000, 慢: false }, 3000)).toBeNull();
   expect(慢话({ ...基, 待传字节: 90_000, 速度: 1500, 慢: true }, 3000)).toBe("网络较慢：还有约 30 秒的录音没传上去（大约还要 1 分钟），先别关页面");
   expect(慢话({ ...基, 待传字节: 30_000, 速度: 3000, 慢: true }, 3000)).toBe("网络较慢：还有约 10 秒的录音没传上去（大约还要 10 秒），先别关页面");
@@ -141,4 +141,86 @@ it("O3 PR-C 审查修复：队列里有片没传上去（含重试间隔里）�
   expect(忙数()).toBe(1);
   q3.停();
   expect(忙数()).toBe(0);
+});
+
+
+/** node 环境没有 document / window：装个最小的，只管 visibilitychange / focus 监听 */
+function 装假页面() {
+  const 听: Record<string, Set<() => void>> = {};
+  const 目标 = {
+    addEventListener: (n: string, f: () => void) => { (听[n] ??= new Set()).add(f); },
+    removeEventListener: (n: string, f: () => void) => { 听[n]?.delete(f); },
+  };
+  vi.stubGlobal("document", { ...目标, visibilityState: "visible" });
+  vi.stubGlobal("window", { ...目标 });
+  return { 回来: () => { for (const f of [...(听["visibilitychange"] ?? [])]) f(); } };
+}
+
+// ---- F-071 丢段修复 ----
+it("401 登录过期：队列暂停、片不丢、不报错；30 秒后自己再试，传上去后待登录收掉", async () => {
+  let 登了 = false;
+  const 次: number[] = [];
+  const q = 建片队列({ 每秒字节: 3000, 取: (async () => { 次.push(Date.now()); return 登了 ? 回(200) : 回(401, { error: "请先登录" }); }) as typeof fetch });
+  const 起 = Date.now();
+  q.给编号("c");
+  q.放(1, 0, 块(100));
+  q.放(1, 1, 块(100));
+  await vi.advanceTimersByTimeAsync(10);
+  expect(q.状态()).toMatchObject({ 待登录: true, 错: null, 停了: false, 待传字节: 200, 已传片: 0 });
+  expect(慢话(q.状态(), 3000)).toBe("登录已过期，请在新标签页重新登录，这页别关，登录后会接着传，已录的不会丢");
+  await vi.advanceTimersByTimeAsync(29_000);
+  expect(次.length).toBe(1);
+  登了 = true;
+  await vi.advanceTimersByTimeAsync(1_100);
+  expect(次.map((t) => t - 起)).toEqual([0, 30_000, 30_000]);
+  expect(q.状态()).toMatchObject({ 待登录: false, 待传字节: 0, 已传片: 2, 错: null });
+});
+
+it("401 暂停时 回到前台马上再试（不等 30 秒）；等传完 一直是 false 不判出错", async () => {
+  const 假前台 = 装假页面();
+  let 登了 = false;
+  const 次: string[] = [];
+  const q = 建片队列({ 每秒字节: 3000, 取: (async (url: string) => { 次.push(url); return 登了 ? 回(200) : 回(401); }) as typeof fetch });
+  q.给编号("c");
+  q.放(1, 0, 块(50));
+  const 等 = q.等传完(3_000);
+  await vi.advanceTimersByTimeAsync(3_100);
+  expect(await 等).toBe(false);
+  expect(q.状态()).toMatchObject({ 待登录: true, 错: null, 停了: false });
+  登了 = true;
+  假前台.回来();
+  await vi.advanceTimersByTimeAsync(10);
+  expect(q.状态()).toMatchObject({ 待登录: false, 待传字节: 0, 已传片: 1 });
+  expect(次.at(-1)).toBe("/api/coach-rec/c/chunk/1/0");
+  expect(await q.等传完(1_000)).toBe(true);
+  vi.unstubAllGlobals();
+});
+
+it("401 暂停时 停() 立刻收掉、不再请求", async () => {
+  let n = 0;
+  const q = 建片队列({ 每秒字节: 3000, 取: (async () => { n += 1; return 回(401); }) as typeof fetch });
+  q.给编号("c");
+  q.放(1, 0, 块(50));
+  await vi.advanceTimersByTimeAsync(10);
+  q.停();
+  await vi.advanceTimersByTimeAsync(120_000);
+  expect(n).toBe(1);
+  expect(q.状态()).toMatchObject({ 停了: true, 待传字节: 0, 待登录: false, 重试中: false });
+  expect(慢话(q.状态(), 3000)).toBeNull();
+});
+
+it("其他 4xx（409 磁盘满）仍停队列、报它的话，已传片数照记", async () => {
+  let 第 = 0;
+  const q = 建片队列({ 每秒字节: 3000, 取: (async () => { 第 += 1; return 第 === 1 ? 回(200) : 回(409, { error: "服务器磁盘满了" }); }) as typeof fetch });
+  q.给编号("c");
+  q.放(1, 0, 块(10));
+  q.放(1, 1, 块(10));
+  expect(await (async () => { const r = q.等传完(5_000); await vi.advanceTimersByTimeAsync(100); return r; })()).toBe(false);
+  expect(q.状态()).toMatchObject({ 错: "服务器磁盘满了", 待登录: false, 已传片: 1 });
+});
+
+it("丢段怎么办：已传过片 → finish（保存已传的）；一片没传上 → drop", () => {
+  expect(丢段怎么办(0)).toBe("drop");
+  expect(丢段怎么办(1)).toBe("finish");
+  expect(丢段怎么办(40)).toBe("finish");
 });

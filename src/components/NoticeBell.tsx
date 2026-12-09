@@ -10,7 +10,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { businessDayjs } from "@/lib/business-clock";
 import { useSystemReducedMotion } from "@/lib/reduced-motion";
 import { 时长, 曲线, 间隔 } from "@/lib/motion";
-import { 读我的通知, 读通知动静, 标已读, 全部标已读, 驳回恢复申请 } from "@/app/(app)/notice-actions";
+import { 读我的通知, 读通知动静, 标已读, 全部标已读, 驳回恢复申请, 不再提醒点评进展 } from "@/app/(app)/notice-actions";
 import type { 通知行 } from "@/lib/enterprise/notify";
 import { 去放弃参数, 放弃后要离开 } from "@/lib/enterprise/lead-giveup-core";
 import GiveUpDialog from "@/app/(app)/projects/[id]/GiveUpDialog";
@@ -193,6 +193,22 @@ export default function NoticeBell({ 初始未读 = 0, 手机 = false }: { 初�
     if (成了) set驳回成((原) => new Set(原).add(客));
   };
 
+  /** 「不再提醒这个项目」（F-072，点评后项目有进展的提醒）：记静音，这条换成「已设置」 */
+  const [静音成, set静音成] = useState<ReadonlySet<string>>(new Set());
+  const [静音败, set静音败] = useState<ReadonlySet<string>>(new Set());
+  const 点静音 = async (r: 通知行) => {
+    const 项 = r.静音项目;
+    if (!项) return;
+    const x = await 不再提醒点评进展(项).catch(() => null);
+    if (x?.ok) {
+      set静音成((原) => new Set(原).add(项));
+      set静音败((原) => { const n = new Set(原); n.delete(项); return n; });
+    } else {
+      // 开关关了 / 调用失败：给一句话，别点了没反应
+      set静音败((原) => new Set(原).add(项));
+    }
+  };
+
   const 全读 = async () => {
     set忙(true);
     try {
@@ -278,6 +294,14 @@ export default function NoticeBell({ 初始未读 = 0, 手机 = false }: { 初�
                       ) : r.驳回客户 ? (
                         <div className="notice-giveup">
                           <Button size="large" className="notice-giveup-btn" onClick={() => void 点驳回(r)} data-testid="notice-reject-restore">驳回</Button>
+                        </div>
+                      ) : null}
+                      {r.静音项目 && 静音成.has(r.静音项目) ? (
+                        <div className="notice-giveup-done" role="status" data-testid="notice-mute-done">已设置，这个项目的点评进展不再提醒你（再点评它会恢复）</div>
+                      ) : r.静音项目 ? (
+                        <div className="notice-giveup">
+                          <Button size="large" className="notice-giveup-btn" onClick={() => void 点静音(r)} data-testid="notice-mute-project">不再提醒这个项目</Button>
+                          {静音败.has(r.静音项目) ? <div className="notice-giveup-done" role="alert" data-testid="notice-mute-failed">没设置成功，请稍后再试</div> : null}
                         </div>
                       ) : null}
                       {通知要展开(r.body) && (
