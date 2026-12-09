@@ -123,6 +123,21 @@ describe("新建：企业版名称必填（E-1033，12-08 取代 11-19 选填；
     expect(后.remark).toBe("改了备注");
   });
 
+  it("编辑时原来有名字的不许清空；原来就空名的留空照过；新建空名照拒（T-0307）", async () => {
+    const r0 = await 新建({ name: "华东展具", phone: "13800000012" });
+    if (!r0.ok) throw new Error(r0.error);
+    const c = await prisma.customer.findUniqueOrThrow({ where: { id: r0.id! } });
+    for (const name of ["", "   "]) {
+      expect(await 新建({ id: c.id, name, phone: c.phone, updatedAt: c.updatedAt.toISOString(), base: null })).toEqual({ ok: false, error: 新建客户名必填话 });
+    }
+    expect((await prisma.customer.findUniqueOrThrow({ where: { id: c.id } })).name).toBe("华东展具");
+    const r1 = await 建老空名客户({ phone: "13800000013" });
+    if (!r1.ok) throw new Error(r1.error);
+    const e = await prisma.customer.findUniqueOrThrow({ where: { id: r1.id! } });
+    expect(await 新建({ id: e.id, name: "", phone: e.phone, remark: "留空照过", updatedAt: e.updatedAt.toISOString(), base: null })).toMatchObject({ ok: true });
+    expect(await 新建({ name: "", phone: "13800000014" })).toEqual({ ok: false, error: 新建客户名必填话 });
+  });
+
   it("有名字的照旧按名字查重（同名挡下）", async () => {
     expect(await 新建({ name: "华东展具", phone: "13800000021", salesOwnerId: 销售 })).toMatchObject({ ok: true });
     mocks.user = { ...mocks.user, id: "tester-id" };
