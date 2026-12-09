@@ -276,7 +276,7 @@ export default function SettingsView({
     ...(销管看日志 && 拦截记录 ? [{ key: "blocks", label: "必填拦截记录", children: <RequiredBlockTab rows={拦截记录} /> }] : []),
     // 场景包（h2）：只给系统管理员；原「开关总览」一栏已并入搜索框「只看开关」，「去看」直接跳到那张卡
     ...(企业版 && isAdmin && !只读 && 场景包 ? [{ key: "scene", label: "场景包", children: (
-      <ScenePackTab 去卡={(key, 找) => { 跳到(key, { 词: 找, 闪: true }); }} />
+      <ScenePackTab 去卡={(key, 找) => { 去Ref.current?.(key, { 词: 找, 闪: true }); }} />
     ) }] : []),
     ...(授权信息 ? [{ key: "license", label: "授权信息", children: <LicenseTab value={授权信息} /> }] : []),
   ]
