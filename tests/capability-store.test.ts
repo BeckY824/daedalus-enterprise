@@ -81,7 +81,7 @@ describe("能力开关读取接 Setting 表", () => {
     for (const k of Object.values(能力表)) expect(读能力开关(k)).toBeUndefined();
     // 现状模式：现有照开、新增关；试验田：全开
     const r = 注入授权读取(() => ({ 状态: "缺失", 原因: "无" }));
-    for (const k of Object.values(能力表)) expect(能力(k)).toBe(k === "scene-pack" || k === "dedup-trace-card" ? false : true);
+    for (const k of Object.values(能力表)) expect(能力(k)).toBe(k === "scene-pack" ? false : true);
     r();
   });
 });

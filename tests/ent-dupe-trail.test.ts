@@ -12,18 +12,17 @@ vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {}
 
 import { resetDb } from "./reset";
 import { prisma } from "@/lib/prisma";
-import { 注入授权读取, 注入开关读取, 新功能开着, 轻量预设, type 授权状态 } from "@/lib/capability";
-import { 能力表, 新功能默认关 } from "@/lib/capability-data";
+import { 注入授权读取, 注入开关读取, 新功能开着, 轻量预设, 能力表, type 授权状态 } from "@/lib/capability";
 import { beijingWallIso } from "@/lib/business-clock";
 import { 无负责人占位邮箱 } from "@/lib/pool";
 import { 读组织于 } from "@/lib/enterprise/org";
-import { 查重留痕卡开着, 能看留痕卡, 读留痕卡, 留痕卡条数 } from "@/lib/enterprise/dupe-trail";
+import { 查重留痕卡KEY, 查重留痕卡开着, 能看留痕卡, 读留痕卡, 留痕卡条数 } from "@/lib/enterprise/dupe-trail";
 import DupeTrailCard from "@/app/(app)/customers/[id]/DupeTrailCard";
 
 // 固定的钟（远期毫秒数）：UTC 05:06 = 北京 13:06
 const 钟 = new Date(3_792_287_160_000);
 const 现 = (n: number) => new Date(钟.getTime() + n * 60_000);
-const KEY = 能力表.查重留痕卡;
+const KEY = 查重留痕卡KEY;
 const 授权全开: 授权状态 = { 状态: "有效", 授权: { 版本: 1, 客户: "测试", 席位: null, 到期: null, 点数月额: null, 点数只记账: true, 启用功能: ["*"], 签发时间: 钟.toISOString() } };
 
 async function 人(id: string, name: string, bizRole: string, managerId?: string) {
@@ -56,18 +55,22 @@ describe("开关：默认关，显式 true 才开", () => {
       const 还2 = 注入开关读取(() => undefined);
       expect(查重留痕卡开着()).toBe(false);
       还2();
-      const 还3 = 注入开关读取((k) => (k === KEY ? true : undefined));
+      const 还3 = 注入开关读取((k) => ((k as string) === KEY ? true : undefined));
       expect(查重留痕卡开着()).toBe(true);
       还3();
-      const 还4 = 注入开关读取((k) => (k === KEY ? false : undefined));
+      const 还4 = 注入开关读取((k) => ((k as string) === KEY ? false : undefined));
       expect(查重留痕卡开着()).toBe(false);
       还4();
     } finally { 还1(); }
   });
-  it("没有授权文件（现状）：新增类能力一律关，哪怕开关 true", () => {
+  it("没有授权文件（现状）：缺键 = 关，显式 true 才开（key 不在能力表，不被现状模式一刀关死）", () => {
     const 还1 = 注入授权读取(() => ({ 状态: "缺失", 原因: "无" }));
-    const 还2 = 注入开关读取(() => true);
-    try { expect(新功能开着(KEY)).toBe(false); } finally { 还2(); 还1(); }
+    try {
+      const 还2 = 注入开关读取(() => undefined);
+      try { expect(新功能开着(KEY)).toBe(false); } finally { 还2(); }
+      const 还3 = 注入开关读取((k) => ((k as string) === KEY ? true : undefined));
+      try { expect(新功能开着(KEY)).toBe(true); } finally { 还3(); }
+    } finally { 还1(); }
   });
   it("不是企业版 = 关", () => {
     delete process.env.CRM_ENTERPRISE;
@@ -75,9 +78,9 @@ describe("开关：默认关，显式 true 才开", () => {
     const 还2 = 注入开关读取(() => true);
     try { expect(查重留痕卡开着()).toBe(false); } finally { 还2(); 还1(); }
   });
-  it("轻量预设给新客户写 false（不被预设成开）", () => {
-    expect(新功能默认关).toContain(KEY);
-    expect(轻量预设[KEY]).toBe(false);
+  it("key 不进能力表、也不在轻量预设里（模块内常量，新客户开通不替它动开关）", () => {
+    expect(Object.values(能力表) as string[]).not.toContain(KEY);
+    expect(KEY in 轻量预设).toBe(false);
   });
 });
 
