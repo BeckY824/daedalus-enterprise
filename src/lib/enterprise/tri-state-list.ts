@@ -79,7 +79,7 @@ export async function 三态标们(
   const 项目of = new Map<string, 三态项目[]>();
   if (要选套) {
     const 成员线 = new Map([...org.成员].map(([id, m]) => [id, { line: m.line }]));
-    const ps = await 看全部(() => prisma.project.findMany({ where: { customerId: { in: 待回收们.map((k) => k.customerId) }, pooledAt: null }, select: { customerId: true, ownerId: true, bizLine: true } }));
+    const ps = await 看全部(() => 分段查(待回收们.map((k) => k.customerId), (段) => prisma.project.findMany({ where: { customerId: { in: 段 }, pooledAt: null }, select: { customerId: true, ownerId: true, bizLine: true } })));
     // 选套只看业务线，别的格子填个样子
     for (const p of ps) 项目of.set(p.customerId, [...(项目of.get(p.customerId) ?? []), { 阶段: "线索", 业务线: 项目业务线(p, 成员线), 同事负责: false, 最近推进日: 今天, 结束: false }]);
   }
@@ -111,7 +111,7 @@ export async function 三态筛选条件(值: string | undefined): Promise<Prism
   const 免of = (c: (typeof 暂缓们)[number]) => (c.免已定 === false ? [] : c.不受影响ids ?? []);
   if (值 === "驻场暂缓") {
     const 无免人们 = 暂缓人们.filter((id) => !免们.some((c) => c.userId === id));
-    const 分 = [...(无免人们.length ? [{ salesOwnerId: { in: 无免人们 } }] : []), ...免们.map((c) => ({ salesOwnerId: c.userId, id: { notIn: 免of(c) } }))];
+    const 分 = [...无免人们.map((id) => ({ salesOwnerId: id })), ...免们.map((c) => ({ salesOwnerId: c.userId, id: { notIn: 免of(c) } }))];
     if (!免们.length) return { salesOwnerId: { in: 暂缓人们 }, pool: { is: null }, poolInvalidAt: null };
     return { OR: 分.length ? 分 : [{ salesOwnerId: { in: [] as string[] } }], pool: { is: null }, poolInvalidAt: null };
   }
