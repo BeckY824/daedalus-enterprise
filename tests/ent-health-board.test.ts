@@ -20,7 +20,7 @@ import type { 一行 } from "@/lib/telemetry/fields";
 const 现在 = 4_000_000_000_000; // 固定注入的时钟（毫秒数），文件名里的日期从它算
 const 前 = (ms: number) => new Date(现在 - ms).toISOString();
 const H = 3_600_000;
-const 日 = (ms: number) => new Date(ms).toISOString().slice(0, 10);
+const 日 = (ms: number) => new Date(ms).toISOString().replace(/T.*/, "");
 const 完成 = (ms前: number, items: { 项: string; ms: number; 出错?: boolean }[]): 一行 => ({ t: 前(ms前), k: "info", src: "server", type: "夜扫完成", route: "夜扫/完成", role: "系统", ms: 1500, items });
 const 出错 = (ms前: number, 项: string, n: number): 一行 => ({ t: 前(ms前), k: "err", src: "server", type: "夜扫任务出错", route: `夜扫/${项}`, role: "系统", ms: 30, n });
 const 服务端 = (ms前: number, type = "服务端出错"): 一行 => ({ t: 前(ms前), k: "err", src: "server", type, route: "/x", role: "销售" });
