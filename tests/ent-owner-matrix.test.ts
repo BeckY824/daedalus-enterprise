@@ -527,21 +527,20 @@ describe("C 客户进公海：清空负责人、记历史负责人、原负责�
     expect(await 客户在公海(c)).toBe(false);
   });
 
-  it("P-看-12 例外：订单项目拦住放公海时，自己负责的写项目名，同事的只写个数", async () => {
+  it("P-看-12 例外：订单项目拦住放公海时，自己负责的写项目名，同事的写项目名和负责人（E-1016）", async () => {
     const c = await 客户(甲.id);
     await 项目(c, 甲.id, { phase: "订单", name: "自己的大单" });
     await 项目(c, 乙.id, { phase: "订单", name: "同事的单子" });
     const r = await 以(甲, () => 放进公海([c], "线索质量不达标"));
     if (r.ok) throw new Error("应被拦");
     expect(r.error).toContain("「自己的大单」");
-    expect(r.error).toContain("另外有 1 个同事在推的项目");
-    expect(r.error).not.toContain("同事的单子");
-    expect(r.error).not.toContain(乙.name);
+    // E-1016：别人负责的也写项目名和负责人
+    expect(r.error).toContain(`另外有同事在推的项目：「同事的单子」（${乙.name}）`);
     // 一位能放、一位被订单拦：提示条也带上名字
     const 能放的 = await 客户(甲.id);
     const 部分 = await 以(甲, () => 放进公海([c, 能放的], "线索质量不达标"));
     expect(部分).toMatchObject({ ok: true, updated: 1, 有订单: 1 });
-    if (部分.ok) expect(部分.订单项目).toBe("「自己的大单」；另外有 1 个同事在推的项目");
+    if (部分.ok) expect(部分.订单项目).toBe(`「自己的大单」；另外有同事在推的项目：「同事的单子」（${乙.name}）`);
   });
 });
 

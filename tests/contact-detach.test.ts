@@ -145,6 +145,19 @@ describe("只移出", () => {
   });
 });
 
+describe("撤销移出只动自己拆出的", () => {
+  it("别人拆出的那条：调用后库里不变，静默成功", async () => {
+    const { 王 } = await 造人();
+    await detachContact(王.id);
+    const 别人 = await prisma.user.create({ data: { email: "b@x", name: "乙", title: "管理员", role: "ADMIN", password: "x" } });
+    await prisma.unassignedContact.update({ where: { id: 王.id }, data: { ownerId: 别人.id } });
+    const 前 = await prisma.unassignedContact.findUniqueOrThrow({ where: { id: 王.id } });
+    expect(await undoDetachContact(王.id, true)).toEqual({ ok: true });
+    expect(await prisma.unassignedContact.findUniqueOrThrow({ where: { id: 王.id } })).toEqual(前);
+    expect(await prisma.contact.findUnique({ where: { id: 王.id } })).toBeNull();
+  });
+});
+
 describe("联系人页上改未归属的人", () => {
   it("不挑客户只改资料，还留在未归属", async () => {
     const { 王 } = await 造人();

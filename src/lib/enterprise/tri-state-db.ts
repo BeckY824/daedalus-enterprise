@@ -403,8 +403,8 @@ export async function 存占位词(词们: readonly string[]): Promise<string[]>
 }
 
 /** 每位客户先看最近几条（按沟通生效日倒排）；都无效再只这位往前翻，一次 200 条 */
-const 最近沟通先看条数 = 20;
-const 转时刻 = (v: unknown): Date | null => {
+export const 最近沟通先看条数 = 20;
+export const 转时刻 = (v: unknown): Date | null => {
   if (v == null) return null;
   if (v instanceof Date) return v;
   const n = typeof v === "number" || typeof v === "bigint" ? Number(v) : /^\d+$/.test(String(v)) ? Number(v) : Date.parse(String(v));
@@ -419,7 +419,7 @@ const 转时刻 = (v: unknown): Date | null => {
  */
 /** 一位客户的有效沟通：最近那条的生效日（拨钟用），和看到的有效沟通（按生效日倒排，额度重置判定用，tri-state-quota.ts 额度沟通日of） */
 type 客户沟通 = { 日: string; 候选们: 额度候选沟通[]; 历史不算?: 历史不算型 };
-async function 最近沟通日们(db: 库, ids: readonly string[], 现在: Date, 预读词们?: 判定词表): Promise<Map<string, 客户沟通>> {
+export async function 最近沟通日们(db: 库, ids: readonly string[], 现在: Date, 预读词们?: 判定词表): Promise<Map<string, 客户沟通>> {
   const 出 = new Map<string, 客户沟通>();
   if (!ids.length) return 出;
   const 词们: 判定词表 = 预读词们 ?? await 读占位词(db);
