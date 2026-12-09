@@ -96,7 +96,7 @@ export async function 扫未读抄送(现在: Date = new Date()): Promise<抄送
     const 项目ids = [...new Set([...新提醒.map((n) => 项目idOf(n.dedupeKey, 提醒键前缀)), ...新收回.map((n) => 项目idOf(n.dedupeKey, 收回键前缀))].filter(Boolean))];
     const 项目们 = new Map((await 分段查(项目ids, (段) => prisma.project.findMany({ where: { id: { in: 段 } }, select: { id: true, name: true, ownerId: true } }))).map((p) => [p.id, p]));
     const 链们 = new Map((await 分段查(项目ids, (段) => prisma.entReplyOverdue.findMany({ where: { projectId: { in: 段 } }, select: { projectId: true, stoppedAt: true, holderId: true } }))).map((c) => [c.projectId, c]));
-    const 人名 = new Map((await prisma.user.findMany({ where: { id: { in: [...new Set([...新提醒, ...新收回].map((n) => n.userId))] } }, select: { id: true, name: true } })).map((u) => [u.id, u.name]));
+    const 人名 = new Map((await 分段查([...new Set([...新提醒, ...新收回].map((n) => n.userId))], (段) => prisma.user.findMany({ where: { id: { in: 段 } }, select: { id: true, name: true } }))).map((u) => [u.id, u.name]));
     const 上级of = (id: string): string | null => 直属上级of(org, id) ?? (org.成员.has(id) ? null : 离职直属上级(org, id));
 
     const 收齐 = new Map<string, string[]>(); // 上级 → 这一遍新记的行 id（飞书按人合成）
