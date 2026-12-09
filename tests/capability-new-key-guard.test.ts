@@ -19,8 +19,6 @@ const 新增 = Object.entries(能力表).filter(([, k]) => !二阶段前已有.i
 
 /** 基线白名单（待迁）：「文件:key」。main 上已有的 能力(新增类) 读取，不在本守卫里改业务代码。 */
 const 基线白名单: readonly string[] = [
-  // 待迁：场景包入口按「现状模式关」设计，门只看 能力()；scene-pack-actions.ts 里两处
-  "src/app/(app)/settings/scene-pack-actions.ts:scene-pack",
 ];
 
 function 全部源码(dir: string, out: string[] = []): string[] {
