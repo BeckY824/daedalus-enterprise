@@ -1,6 +1,6 @@
 /**
  * 企业版推进 / 终止（P2：M-权限-07、M-节点-04/05/06/07/09、A-12）
- *   - 需求状态补全期开关：开着只有自己当负责人的销售管理能往前推，成员拦下（11-01：总管理、上级改不了进程）；往后退、记沟通照旧；自动推进停；关着照旧
+ *   - 需求状态补全期开关已去掉（E-1107 第 4 题）：一律按关，往前推、往后退、记沟通照旧；库里残留的旧值读不到
  *   - 终止进程：线索→线索流失、商机→丢单、订单→异常状态，留节点变更；有结局了不再终止；不是企业版没有
  *   - 线索最后一个节点完成：进商机第一个节点，项目上的字段跟着走
  *   - 占位值（暂无、- 等）不算填了；销售本人填齐了能手动完成节点
@@ -12,7 +12,7 @@ vi.mock("@/lib/sync/client", () => ({ 读团队: () => null }));
 
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
-import { 改节点, 改项目, 记项目沟通, 终止进程, 异常类别字典, 补全期提示, 只有负责人改进程 } from "@/lib/project/db";
+import { 改节点, 改项目, 记项目沟通, 终止进程, 异常类别字典, 只有负责人改进程 } from "@/lib/project/db";
 import { 默认组织规则, type 组织规则 } from "@/lib/project/org-rules";
 import { 是占位值, 还差, type 必填数据 } from "@/lib/project/required";
 import { 终止结局 } from "@/lib/project/nodes";
@@ -30,7 +30,7 @@ const 规则 = (补: Partial<组织规则["阶段"]> = {}, 必填: Record<string
 });
 
 describe("企业版推进 / 终止（P2）", () => {
-  let 老板: 人, 经理: 人, 总: 人, 成员: 人;
+  let 经理: 人, 总: 人, 成员: 人;
   let 客户: string;
 
   async function 建(email: string, role: string): Promise<人> {
@@ -48,7 +48,6 @@ describe("企业版推进 / 终止（P2）", () => {
   beforeEach(async () => {
     await resetDb();
     invalidateSettingsCache();
-    老板 = await 建("boss", "ADMIN");
     经理 = await 建("mgr", "MANAGER");
     总 = await 建("top", "SALES"); // 组织里设成总管理员，账号角色还是 SALES
     成员 = await 建("sales", "SALES");
@@ -66,10 +65,10 @@ describe("企业版推进 / 终止（P2）", () => {
   });
   afterEach(() => { vi.unstubAllEnvs(); });
 
-  describe("需求状态补全期（M-权限-07）", () => {
+  describe("需求状态补全期已去掉（E-1107 第 4 题）：一律按「关」", () => {
     const 往前 = { phase: "线索", node: "线索验证" };
 
-    it("关着（默认）：负责人（成员、自己当负责人的经理）、系统管理员都能往前推", async () => {
+    it("负责人（成员、自己当负责人的经理）、系统管理员都能往前推", async () => {
       // V3.5.1：进程负责人改；总管理没设业务线 = 系统管理员，也能改；经理推的是自己负责的项目
       for (const who of [成员, 经理]) {
         const p = await 项目({ ownerId: who.id });
@@ -81,29 +80,14 @@ describe("企业版推进 / 终止（P2）", () => {
       expect((await 现(p.id)).node).toBe("线索验证");
     });
 
-    it("开着：成员往前推拦下、节点不动；自己当负责人的经理、系统管理员照样能推；上级、没业务角色的推不了", async () => {
-      await 设(规则({ 需求补全期: true }));
+    it("库里残留的旧值（需求补全期: true）读不到：成员照样往前推", async () => {
+      await 设(规则({ 需求补全期: true } as never));
       const p = await 项目();
-      expect(await 改节点(成员, p.id, 往前)).toEqual({ ok: false, error: 补全期提示 });
-      expect((await 现(p.id)).node).toBe("潜客培育");
-      expect(await prisma.projectNodeLog.count({ where: { projectId: p.id } })).toBe(0);
-
-      // 11-01 权限只认业务角色：经理是成员的上级也改不了下属的进程；没 EntMember 的老板一样推不了
-      for (const who of [经理, 老板]) expect(await 改节点(who, p.id, 往前)).toEqual({ ok: false, error: 只有负责人改进程 });
-      // V3.5.1：系统管理员（总管理、没设线）补全期也能推
-      const q = await 项目();
-      expect(await 改节点(总, q.id, 往前)).toMatchObject({ ok: true, 变了: true });
-      // 转给经理当负责人后，经理（销售管理）补全期照样能推
-      await prisma.project.update({ where: { id: p.id }, data: { ownerId: 经理.id } });
-      expect(await 改节点(经理, p.id, 往前)).toMatchObject({ ok: true });
-      await 记有效沟通(p.id);
-      expect(await 改节点(经理, p.id, { phase: "线索", node: "线索推进" })).toMatchObject({ ok: true });
-      expect(await 现(p.id)).toMatchObject({ node: "线索推进" });
-      expect(await 改节点(经理, p.id, { phase: "商机", node: "痛点挖掘" })).toMatchObject({ ok: true });
+      expect(await 改节点(成员, p.id, 往前)).toMatchObject({ ok: true, 变了: true });
+      expect((await 现(p.id)).node).toBe("线索验证");
     });
 
-    it("开着：往后退、终止、记沟通照旧", async () => {
-      await 设(规则({ 需求补全期: true }));
+    it("往后退、终止、记沟通照旧", async () => {
       const p = await 项目({ node: "线索推进" });
       expect(await 改节点(成员, p.id, { phase: "线索", node: "线索验证" })).toMatchObject({ ok: true });
       const r = await 记项目沟通(成员, p.id, {
@@ -116,22 +100,10 @@ describe("企业版推进 / 终止（P2）", () => {
       expect((await 现(p.id)).result).toBe("线索流失");
     });
 
-    it("开着：必填填齐了也不自动推进；关掉后再保存照常推", async () => {
-      await 设(规则({ 需求补全期: true }, { 潜客培育: ["金额"] }));
-      const p = await 项目();
-      const r = await 改项目(成员, p.id, { name: "一号项目", amount: 100 });
-      expect(r).toMatchObject({ ok: true });
-      expect(r).not.toHaveProperty("自动推到");
-      expect((await 现(p.id)).node).toBe("潜客培育");
+    it("必填填齐了照常自动推进", async () => {
       await 设(规则({}, { 潜客培育: ["金额"] }));
-      expect(await 改项目(成员, p.id, { name: "一号项目", amount: 200 })).toMatchObject({ ok: true, 自动推到: ["线索验证"] });
-    });
-
-    it("不是企业版：开关存着也不拦", async () => {
-      await 设(规则({ 需求补全期: true }));
-      vi.stubEnv("CRM_ENTERPRISE", "");
       const p = await 项目();
-      expect(await 改节点(成员, p.id, 往前)).toMatchObject({ ok: true });
+      expect(await 改项目(成员, p.id, { name: "一号项目", amount: 100 })).toMatchObject({ ok: true, 自动推到: ["线索验证"] });
     });
   });
 

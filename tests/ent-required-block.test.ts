@@ -169,16 +169,11 @@ describe("界面上拦下（不经服务端推进）也记", () => {
     expect(行.map((x) => [x.phase, x.node, x.toPhase, x.toNode])).toEqual([["商机", "痛点挖掘", "商机", "方案敲定"]]);
   });
 
-  it("看板拖动预检：待分配占位、补全期、「仅上级推」时负责人本人往前推都是没权限，照回还差、不记", async () => {
+  it("看板拖动预检：待分配占位、「仅上级推」时负责人本人往前推都是没权限，照回还差、不记", async () => {
     await 规则({ 节点推进: { 开: true, 必填: { 潜客培育: ["项目级别"] } } });
     // 待分配占位：占着负责人一格的建的人
     const a = await 项目({ name: "待分配的", awaitAssignAt: new Date() });
     expect(await 看板推进预检(a.id, { phase: "线索", node: "线索验证", result: null })).toEqual({ ok: true, 还差: ["项目级别"] });
-    // 补全期：销售推不动
-    await 规则({ 节点推进: { 开: true, 必填: { 潜客培育: ["项目级别"] } }, 阶段: { 需求补全期: true } });
-    const b = await 项目({ name: "补全期的" });
-    expect(await 看板推进预检(b.id, { phase: "线索", node: "线索验证", result: null })).toEqual({ ok: true, 还差: ["项目级别"] });
-    expect(await 记录()).toEqual([]);
     // 仅上级推：负责人本人推不动、不记；直属上级代推照记（代推）
     await 规则({ 节点推进: { 开: true, 必填: { 潜客培育: ["项目级别"] } }, 阶段: { 推进权限: "仅上级推" } });
     await setSetting(开关.按组织看客户.key, true);

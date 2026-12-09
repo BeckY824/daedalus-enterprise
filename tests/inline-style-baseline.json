@@ -70,7 +70,7 @@
   "app/(app)/settings/OrgTab.tsx": 19,
   "app/(app)/settings/PasswordTab.tsx": 7,
   "app/(app)/settings/ProfileTab.tsx": 6,
-  "app/(app)/settings/ProjectSettingsTab.tsx": 108,
+  "app/(app)/settings/ProjectSettingsTab.tsx": 104,
   "app/(app)/settings/TrashTab.tsx": 9,
   "app/forgot/ForgotForm.tsx": 3,
   "app/login/LoginForm.tsx": 1,

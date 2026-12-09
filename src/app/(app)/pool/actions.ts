@@ -231,6 +231,7 @@ function 规整整包(x: unknown): 整包撤销 | null {
  */
 async function 刚撤回过的项目(我: string, 动作: "领取" | "分配", ids: string[]): Promise<Set<string>> {
   if (!ids.length) return new Set();
+  // 上界（P2029 核对）：ids 来自 撤销公海项目 的 规整ids（去重后 .slice(0, 500)），下面两条 in 最多 500 个 + 几个固定条件，不会过 999
   // 包 看全部：回了公海，限定着查不到
   const 在公海 = (await 看全部(() => prisma.project.findMany({ where: { id: { in: ids }, pooledAt: { not: null } }, select: { id: true } }))).map((p) => p.id);
   if (!在公海.length) return new Set();
