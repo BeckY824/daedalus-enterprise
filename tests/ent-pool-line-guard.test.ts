@@ -45,7 +45,8 @@ const 公海客户 = async (o: { 标签?: string | null; 放的人?: 人 | null;
     data: { name: `公海客户${序号}`, phone: `139${String(序号).padStart(8, "0")}`, salesOwnerId: 占位, bizLine: o.标签 ?? null, ...(o.无效 ? { poolInvalidAt: new Date() } : {}) },
   });
   await prisma.customerPool.create({ data: { customerId: c.id, reason: "手动", userId: o.放的人?.id ?? null } });
-  if (o.放的人) await prisma.customerOwnerLog.create({ data: { customerId: c.id, userId: o.放的人.id, fromOwnerId: o.放的人.id, toOwnerId: 占位, kind: "pool-release" } });
+  // 放进公海的留痕记在冷却期之前（测的是按历史负责人判线，不是冷却）
+  if (o.放的人) await prisma.customerOwnerLog.create({ data: { customerId: c.id, userId: o.放的人.id, fromOwnerId: o.放的人.id, toOwnerId: 占位, kind: "pool-release", at: new Date(Date.now() - 100 * 86400_000) } });
   return c;
 };
 /** 线索公海里的项目（客户不在客户公海，归 内贸销售）：负责人清空；标签 = bizLine；放的人 = 记一条项目 pool-release */

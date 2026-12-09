@@ -67,6 +67,13 @@ export type CustomerRow = {
   bizLine?: string | null;
   /** 归档档位（企业版，迁移 114，M-导入-23）：A1 / A2 / B / C / D / E，只由归档导入写，详情页只读；空 = 不是归档导入来的 */
   archiveTier?: string | null;
+  /** 列表可选列（F-068，企业版）：联系人 = 主联系人姓名、介绍人 = 已有客户的名字、业务线、归档档位。只给列表显示，表单不读不交 */
+  colContactName?: string | null;
+  colEmail?: string | null;
+  colWechat?: string | null;
+  colBizLine?: string | null;
+  colReferrerName?: string | null;
+  colArchiveTier?: string | null;
   /** 渠道触点（企业版，迁移 116，P-渠道-08）：公司资源 / 客户介绍，这两类主渠道留空；列表行没带 = undefined，不交、不清 */
   touchpoint?: string | null;
   expectedSignAt: string | null;

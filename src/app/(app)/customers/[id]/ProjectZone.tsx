@@ -14,6 +14,8 @@ import { 客户页项目地址 } from "@/lib/project/customer-detail-href";
 import { 放弃参数 } from "@/lib/enterprise/lead-giveup-core";
 import { 异议页名, 异议页地址 } from "@/lib/project/profile-undo-hint";
 import type { 项目区槽 } from "./types";
+import { 同事项目区, type 同事项目行 } from "./ColleagueProjectRows";
+export type { 同事项目行 };
 import type { 项目动作键 } from "../../projects/[id]/project-menu";
 
 /** 项目区切换行上的一个项目：名字 + 当前节点（有结局写结局）+ 所在阶段 */
@@ -34,6 +36,10 @@ export type 项目区数据 = {
   页签们: 项目页签[];
   /** 看不到的同事项目个数：只显示带锁的个数，点不开（P-看-12 只给个数） */
   锁数: number;
+  /** E-1016：只给客户负责人本人（别组、别线的也列）：他看不到的同事项目，一行一个；有了就不再摆「同事项目 N」的锁。没有 = 不给 */
+  同事项目行?: 同事项目行[];
+  /** 上面那份名单背后一共几个（名单只列前若干条，多的写「等共 N 个」） */
+  同事项目共?: number;
   /** 我自己建、已分给销售的项目个数（只看进度，不当页签、不计入锁数）：空状态说「有 N 个项目已分给销售」；没有 = 不给 */
   只看进度数?: number;
   /** 上面那几个项目的去处：客户页「我分出去的」，搜到最近那个并高亮（同 projects/[id]/load.ts 市场转向地址） */
@@ -190,7 +196,7 @@ export function ProjectSwitch({ 数据, 当前id, 计数 }: { 数据: 项目区�
           {能滚.右 && <button type="button" className="cd-pj-scroll" aria-label="往右看项目" onClick={() => 滚一下(1)}><RightOutlined /></button>}
         </>
       )}
-      <锁格 数={数据.锁数} />
+      <锁格 数={数据.同事项目行?.length ? 0 : 数据.锁数} />
     </div>
   );
 }
@@ -234,6 +240,7 @@ export default function ProjectZone({ 数据, 槽, 挂动作, 报忙 }: { 数据
         {/* 空态卡（12-08 J）：「项目 N」收进纯白卡顶栏，下面是居中的图标 + 标题 + 副文案 + 主按钮；N 照现有可见项目数 */}
         <div className="cd-empty-card" data-testid="project-zone-empty-card">
         <div className="cd-zh cd-empty-hd"><ProjectSwitch 数据={数据} 当前id={null} 计数={数据.页签们.length + (数据.创建人看的项目?.length ?? 0)} /></div>
+        <同事项目区 们={数据.同事项目行} 共={数据.同事项目共} />
         <div className={`cd-empty${数据.创建人看的项目?.length ? " cd-empty-compact" : ""}`} data-testid="project-zone-empty">
           {/* 名下有我能记售后回访的交付结清项目（我看不到它，所以没有页签）：不说「还没有项目」，指到下面的「记售后回访」（3703 实操 r84）；
               同事还有锁着的项目时不说「没有在推的项目」（同事可能正在推），说我这边看不到 */}
@@ -293,6 +300,7 @@ export default function ProjectZone({ 数据, 槽, 挂动作, 报忙 }: { 数据
       嵌入={{
         页签行: <ProjectSwitch 数据={数据} 当前id={当前.p.id} />,
         转走回执: <转走回执条 们={数据.转走回执} />,
+        同事项目: <同事项目区 们={数据.同事项目行} 共={数据.同事项目共} />,
         提醒: 槽.提醒,
         挂动作,
         报忙,

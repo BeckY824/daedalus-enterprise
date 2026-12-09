@@ -1,0 +1,42 @@
+/**
+ * 市场判定（E-951）接进建线索入口的公共一步：开关开 + 操作人是市场成员 → 入参必带判定，校验过了在建项目同一事务里记一行；
+ * 开关关或不是市场成员 = 不认、不拦、不记，行为完全不变。口径见 market-judge-core.ts
+ */
+import type { Prisma } from "@/generated/prisma";
+import { 读组织 } from "@/lib/enterprise/org";
+import { 读市场成员们 } from "@/lib/enterprise/market-db";
+import { 算市场 } from "@/lib/enterprise/assign-line";
+import { 市场判定开着, 记市场判定 } from "./market-judge";
+import { 认市场判定, 判不合格, type 认好的判定 } from "./market-judge-core";
+import { 终止进程 } from "@/lib/project/db";
+import { recordAudit } from "@/lib/audit";
+
+type 谁 = Parameters<typeof 终止进程>[0] & Parameters<typeof recordAudit>[0]["user"];
+
+/** 建档前（事务外）：这次要不要判、判得对不对。判 = null 表示不用判（开关关 / 不是市场成员 / 不是企业版） */
+export async function 市场判定闸(
+  me: { id: string }, 交: unknown, a: { 分配方式: number; 下一步已填: boolean },
+): Promise<{ ok: true; 判: 认好的判定 | null } | { ok: false; error: string }> {
+  if (!(await 市场判定开着())) return { ok: true, 判: null };
+  const org = await 读组织();
+  if (!算市场(org.成员.get(me.id)?.角色们 ?? [], (await 读市场成员们(org)).has(me.id))) return { ok: true, 判: null };
+  return 认市场判定(true, 交 && typeof 交 === "object" ? (交 as Record<string, unknown>) : null, a);
+}
+
+/** 建项目同一个事务里记一行（时钟由调用方传） */
+export async function 落市场判定(tx: Pick<Prisma.TransactionClient, "entLeadVerifyLog">, 判: 认好的判定 | null, a: { projectId: string; userId: string; at: Date }): Promise<void> {
+  if (!判) return;
+  await 记市场判定(tx, { ...a, 判 });
+}
+
+/**
+ * 建好之后（事务外）：判不合格选终止的，按现有「终止进程」（线索流失、原因必填，权限同项目负责人）落结局；
+ * 市场成员建的暂不分配项目负责人就是他自己。没成功回一句话，调用方附在提示里（项目已建好、判定已记）
+ */
+export async function 市场判定终止(me: 谁, 判: 认好的判定 | null, projectId: string | null | undefined): Promise<string | null> {
+  if (!判 || 判.结论 !== 判不合格 || 判.去向 !== "终止" || !projectId) return null;
+  const r = await 终止进程(me, projectId, { 备注: 判.原因 ?? null }, { 市场判定终止: true });
+  if (!r.ok) return `线索已建好并记了不合格，但终止没成功：${r.error}；请到项目页点「终止进程」`;
+  if (r.变了) await recordAudit({ user: me, action: "update", entity: "Project", entityId: projectId, summary: "终止进程：市场判定不合格，直接终止", detail: { 终止进程: true, 市场判定: true, 备注: 判.原因 ?? null } });
+  return null;
+}

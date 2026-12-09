@@ -10,7 +10,7 @@ import HistoryFromRow from "../HistoryFromRow";
 import type { OrgCtx } from "./org-shared";
 
 /** 开关的 data-testid：第一条沿用老名字，E2E 在用 */
-const 规则testid: Record<规则名, string> = { 按组织看客户: "org-rule-scope", 线索分配: "org-rule-lead-assign", 字段权限: "org-rule-field-perm", 市场复核: "org-rule-market-review", 超时自动转: "org-rule-reply-overdue", 主动放弃: "org-rule-lead-giveup", 无意义沟通拦: "org-rule-block-meaningless" };
+const 规则testid: Record<规则名, string> = { 按组织看客户: "org-rule-scope", 线索分配: "org-rule-lead-assign", 字段权限: "org-rule-field-perm", 市场复核: "org-rule-market-review", 超时自动转: "org-rule-reply-overdue", 主动放弃: "org-rule-lead-giveup", 无意义沟通拦: "org-rule-block-meaningless", 免打扰: "org-rule-quiet-hours" };
 export default function OrgRulesCard({ ctx }: { ctx: OrgCtx }) {
   const { value, 能改, 忙, 占, 刷新, 问后果, 不设配额, 拨不设, 只看 } = ctx;
   // 刚拨的开关先按拨的显示；「基于」是拨时页面上的值，页面数据一变（新数据回来、别人也改了）就听页面的

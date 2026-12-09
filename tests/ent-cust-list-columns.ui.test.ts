@@ -84,7 +84,7 @@ it("两列紧跟客户名；节点标签一行省略、—、0；三种宽度每
       const 头 = await page.locator("thead th").allInnerTexts();
       const 名位 = 头.findIndex((t) => t.trim() === "客户");
       expect(头.slice(名位, 名位 + 4).map((t) => t.trim()), `宽 ${w}`).toEqual(["客户", "编号", "当前节点", "项目数"]);
-      // 客户编号（11-17 客户抬头 PR-1）：常驻一列紧跟客户名；NO. + 5 位、过了 99999 的 6 位都一行放全不截；还没编号的写短号
+      // 客户编号（11-17 客户抬头 PR-1）：默认显示（可收起）、紧跟客户名；NO. + 5 位、过了 99999 的 6 位都一行放全不截；还没编号的写短号
       const 号 = await page.evaluate((列) => [...document.querySelectorAll("tr.ant-table-row")].map((tr) => {
         const td = tr.children[列] as HTMLElement, cs = getComputedStyle(td);
         const r = document.createRange(); r.selectNodeContents(td);
@@ -209,7 +209,7 @@ it("三态开着：默认列在 1280 / 1366 不横向滚、最后一列看得全
       const 右 = await 量("右");
       expect(右.截了的头, `宽 ${w} 表头不截`).toEqual([]);
       expect(右.末右, `宽 ${w} 最后一列不被操作列盖住`).toBeLessThanOrEqual(右.操作左 + 0.5);
-      // 11-17 PR-1：多了常驻的「编号」；「预计签约」三态开着默认收进「列」（腾位置给编号）；
+      // 11-17 PR-1：多了默认显示的「编号」；「预计签约」三态开着默认收进「列」（腾位置给编号）；
       // PR #384：「联系电话」默认显示、紧跟编号，三态开着「项目数」默认收进「列」（用户定方案 A）
       if (三) expect(右.头, `宽 ${w}`).toEqual(["客户", "编号", "联系电话", "当前节点", "回收状态", "客户状态", "级别", "国家", "负责人", "最近跟进"]);
       // 12-08 UI-1208e A1：各列给合理最小宽，放不下就表内横滚；1280 内部横滚不超过 300，1366 不超过 210，滚到最左时客户 / 编号 / 联系电话整列看得见

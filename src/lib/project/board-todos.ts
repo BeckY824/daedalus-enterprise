@@ -130,6 +130,9 @@ export type 复盘待办行 = {
   projectLevel: string | null;
   ownerId: string;
   ownerName: string;
+  /** E-1005：客户负责人 / 客户在不在公海（页面判同事名下的不给勾，lib/enterprise/colleague-item.ts） */
+  客户负责人id?: string | null;
+  客户在公海?: boolean;
   /** 搬过来的（转让、分配、超时转、交接）：原负责人姓名（E-597 四.3）；自己建的没有 */
   接手自?: string;
   组: 组;

@@ -20,6 +20,7 @@ import { dayjs, fmtDateTime, smartTime } from "@/lib/utils";
 import { 动作出错话 } from "@/lib/stale-deploy";
 import { 历史筛选们, type 历史筛选, type 历史行, type 历史事件, type 历史游标, type 建档格, type 项目概要, type 历史摘要 } from "./history-types";
 import { 读客户历史, 读项目历史, 读项目历史们 } from "./history-actions";
+import { 同事项目区, type 同事项目行 } from "./ColleagueProjectRows";
 import { 并进来的合并单, 撤回合并单, 项目合并单们, 撤回项目合并单, type 合并单一条 } from "../merge-actions";
 import type { 项目合并单一条 } from "@/lib/enterprise/project-merge";
 import { 项目合并撤回后果, 撤回结果话, type 撤回结果 } from "./project-merge-undo";
@@ -200,7 +201,7 @@ function CustomerPanel({ customerId, 有状态 }: { customerId: string; 有状�
 }
 
 function ProjectsPanel({ customerId, 当前项目 }: { customerId: string; 当前项目: string | null }) {
-  const [概要, set概要] = useState<{ 项目们: 项目概要[]; 看不到: number } | null>(null);
+  const [概要, set概要] = useState<{ 项目们: 项目概要[]; 看不到: number; 同事项目行?: 同事项目行[]; 同事项目共?: number } | null>(null);
   const [各, set各] = useState<Record<string, 一列>>({});
   const [开着, set开着] = useState<Set<string>>(new Set());
   const [忙于, set忙于] = useState<Set<string>>(new Set());
@@ -218,7 +219,7 @@ function ProjectsPanel({ customerId, 当前项目 }: { customerId: string; 当�
     读项目历史们(customerId, 当前项目).then((r) => {
       if (!还在) return;
       if (!r.ok) { set错(r.error); return; }
-      set概要({ 项目们: r.项目们, 看不到: r.看不到 });
+      set概要({ 项目们: r.项目们, 看不到: r.看不到, 同事项目行: r.同事项目行, 同事项目共: r.同事项目共 });
       if (r.展开) {
         const { id, ...列 } = r.展开;
         set各({ [id]: 列 });
@@ -256,7 +257,7 @@ function ProjectsPanel({ customerId, 当前项目 }: { customerId: string; 当�
   if (!概要) return <p className="hist-empty" aria-live="polite">正在读取…</p>;
   return (
     <>
-      {概要.项目们.length === 0 && !概要.看不到 && <p className="hist-empty">这位客户名下还没有项目</p>}
+      {概要.项目们.length === 0 && !概要.看不到 && !概要.同事项目行?.length && <p className="hist-empty">这位客户名下还没有项目</p>}
       {概要.项目们.map((p) => {
         const 开 = 开着.has(p.id);
         // 合并单还在取：时间线先摆「正在读取…」，回来一起画（同客户块，不先画再被顶）
@@ -280,7 +281,12 @@ function ProjectsPanel({ customerId, 当前项目 }: { customerId: string; 当�
           </section>
         );
       })}
-      {概要.看不到 > 0 && <p className="hist-lock" data-testid="history-hidden">还有 {概要.看不到} 个同事在推的项目你看不到，变更不显示。</p>}
+      {概要.同事项目行?.length ? (
+        <div className="hist-colleague" data-testid="history-colleague">
+          <p className="hist-lock">同事的项目，只看，变更不显示：</p>
+          <同事项目区 们={概要.同事项目行} 共={概要.同事项目共} />
+        </div>
+      ) : 概要.看不到 > 0 && <p className="hist-lock" data-testid="history-hidden">还有 {概要.看不到} 个同事在推的项目你看不到，变更不显示。</p>}
     </>
   );
 }

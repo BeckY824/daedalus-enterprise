@@ -38,6 +38,7 @@ import { 客户单, 项目单, 单已合并 } from "./merge-kinds";
 import { 读纪元, 加纪元 } from "./scope-epoch";
 import { 本线放开的线, 本线放开条件 } from "./await-assign-open";
 import { 读通道不限定 } from "@/lib/read-pool";
+import { 冷却起点 } from "./pool-cooldown";
 
 /** lib/auth.ts 的 COOKIE */
 const 会话票 = "crm_session";
@@ -520,10 +521,11 @@ export const 回避名单上限 = 100;
 async function 公海回避of(db: PrismaClient, id: string, 创建人豁免 = false): Promise<公海回避 | undefined> {
   const { 原负责人回避, 一批id数 } = await import("@/lib/project/pool-owner");
   if (!原负责人回避()) return undefined;
-  const 他的客户 = (await db.customer.findMany({ where: { poolPrevOwnerId: id, pool: { isNot: null }, deletedAt: null }, select: { id: true }, take: 回避名单上限 + 1 })).map((c) => c.id);
+  const 起点 = 冷却起点(); // E-978：进公海满 90 天的不回避（名单和按列写的条件同一个起点）
+  const 他的客户 = (await db.customer.findMany({ where: { poolPrevOwnerId: id, pool: { is: { at: { gte: 起点 } } }, deletedAt: null }, select: { id: true }, take: 回避名单上限 + 1 })).map((c) => c.id);
   // 他放回的公海项目（只进项目回避，不连带回避所在客户）
   const 他的项目 = await db.project.findMany({
-    where: { poolPrevOwnerId: id, pooledAt: { not: null }, deletedAt: null },
+    where: { poolPrevOwnerId: id, pooledAt: { gte: 起点 }, deletedAt: null },
     select: { id: true },
     take: 回避名单上限 + 1,
   });
@@ -539,6 +541,7 @@ async function 公海回避of(db: PrismaClient, id: string, 创建人豁免 = fa
   if (!客户们.size && !项目们.size) return undefined;
   return {
     本人: id,
+    冷却起点: 起点,
     客户: 客户超 ? null : [...客户们],
     项目: 客户超 || 项目们.size > 回避名单上限 ? null : [...项目们],
     // 市场成员创建人自己建的项目：回避只拦领、不拦看（E-855 / E-857），项目那一段（回避项目条件）放过他建的

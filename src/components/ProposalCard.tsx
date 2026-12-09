@@ -7,6 +7,8 @@ import { 选择器取值 } from "@/lib/project/next-step-time";
 import DatePicker from "@/components/BusinessDatePicker";
 import OptionInput from "@/components/OptionInput";
 import Shortcut from "./Shortcut";
+import { 判定格们 } from "@/components/MarketJudgeFields";
+import { 判定还差短, 判后分配方式, 判后可选分配, type 判定稿 } from "@/lib/enterprise/market-judge-ui";
 import type { 项去向 } from "@/lib/project/profile-receipts";
 
 import AmountTextInput from "@/components/AmountTextInput";
@@ -104,7 +106,9 @@ export type 新线索企业格 = { 成员: { value: string; label: string }[]; �
   /** 本人事业部（分配方向第三步的默认） */
   本人线?: "内贸" | "外贸" | null;
   /** 指定分配的负责人下拉只列这些人（审核 11-18 追加，同建档向导；没给 = 不筛） */
-  可指定?: string[] };
+  可指定?: string[];
+  /** 市场判定（E-951）：开关开着 + 我是市场成员才 true，卡上多摆「这条合不合格」；别的人 / 开关关着没有这格，卡和原来一样 */
+  市场判定?: boolean };
 export const 新线索企业 = createContext<新线索企业格 | null>(null);
 /** 新建只能落在线索验证及之前（11-05：过了线索验证要看它的必填项，新建时填不了；lib/project/wizard.ts 同口径） */
 const 线索节点们 = 企业版字典.节点们.线索.slice(0, 企业版字典.节点们.线索.indexOf(有效线索节点) + 1 || undefined);
@@ -306,6 +310,11 @@ export default function ProposalCard({
   const 撞上后售 = 撞上后售签 !== null && 撞上后售签 === 号码签;
   const 停用卡 = draft.kind === "add_opportunity";
   const 撞上我名下 = 我名下客户 && 撞上客户名 !== null && draft.kind === "add_lead" && draft.name === 撞上客户名 ? 我名下客户 : null;
+  // 市场判定（E-951）：只有开关开着的市场成员的新线索卡才要判；还差的并进「还差…」一行
+  const 判显 = !!企?.市场判定 && draft.kind === "add_lead";
+  const 判稿 = draft.kind === "add_lead" ? (draft.市场判定 as 判定稿 | undefined) : undefined;
+  const 判差 = 判显 && draft.kind === "add_lead" ? 判定还差短(判稿, { 分配方式: draft.分配方式, 下一步已填: !!draft.下一步?.trim() }) : null;
+  if (判差) missing.push(判差);
   const 能确认 = state !== "saving" && !停用卡 && missing.length === 0 && 勾了.length > 0;
 
   /* 销售选自动分配：分出去自己就看不到了。原来点确认后再弹一次框问（两次点击才是一次决定），
@@ -900,14 +909,22 @@ export default function ProposalCard({
             {/* 企业版建成项目时不读「状态」（dashboard/apply.ts 的 建成项目），选了也没用：不摆下拉，直接写明会建成什么（10-30 交互审核 P0-4） */}
             {企卡 && 企 ? (
               <>
+                {/* 市场判定（E-951）：开关开着的市场成员才有；判完分配方式跟着定（不合格 = 暂不分配、锁住；合格 = 只剩指定 / 自动） */}
+                {判显 && 判定格们(判稿, (n) => setDraft({ ...draft, 市场判定: n, 分配方式: 判后分配方式(n.结论, draft.分配方式) }), { size: "small", 窄: true }).map((c) => (
+                  <Field key={c.key} label={c.label} block>
+                    {c.el}
+                    {c.注 && <span className="muted mj-note">{c.注}</span>}
+                  </Field>
+                ))}
                 {企.分配方式们.length > 0 && (
                   <Field label="分配方式" block>
                     <Select
                       size="small"
                       style={{ width: 160 }}
                       placeholder="选一种"
-                      value={draft.分配方式}
-                      options={企.分配方式们.map((x) => ({ value: x.i, label: x.名 }))}
+                      value={判显 && !判后可选分配(判稿?.结论, 企.分配方式们).some((x) => x.i === draft.分配方式) ? undefined : draft.分配方式}
+                      disabled={判显 && 判稿?.结论 === "不合格"}
+                      options={(判显 ? 判后可选分配(判稿?.结论, 企.分配方式们) : 企.分配方式们).map((x) => ({ value: x.i, label: x.名 }))}
                       onChange={(v) => setDraft({ ...draft, 分配方式: v })}
                     />
                     {typeof draft.分配方式 === "number" && 分配说明[draft.分配方式] && <span className="muted" style={{ fontSize: 12 }}>{分配说明[draft.分配方式]}</span>}

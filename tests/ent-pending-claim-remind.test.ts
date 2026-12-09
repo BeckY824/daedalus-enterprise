@@ -218,7 +218,8 @@ describe("钟上扫", () => {
     const 十四 = await 通知(管);
     expect(十四).toHaveLength(1);
     expect(十四[0].body).toBe("销 名下有 1 个待认领超过 14 天（账号已停用，需你代为安排）");
-    expect(十四[0].link).toBe(`/projects?pc=14&ownerId=${销售}`);
+    // E-945 二：只代收一位已停用同事的，点进去去离职交接看板并定位到那位（不再是项目页待认领筛选）
+    expect(十四[0].link).toBe(`/projects/handover?focus=${销售}`);
     for (const d of [15, 21, 22, 27]) await 钟上待认领提醒(京午(d));
     await 钟上待认领提醒(京午(28));
     const 全 = await 通知(管);

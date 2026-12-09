@@ -9,6 +9,7 @@ import { 读每组 } from "@/lib/plans-groups";
 import { 下一步有效时刻, 下一步墙钟 } from "@/lib/project/next-step-time";
 import { 能改项目下一步时间 } from "@/lib/project/db";
 import { 权限组织 } from "@/lib/enterprise/org";
+import { 是系统管理员 } from "@/lib/enterprise/permissions";
 import { 视图中跳过 } from "@/lib/enterprise/view-as";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 名下事项够不着 } from "@/lib/enterprise/follow-perm";
@@ -54,8 +55,9 @@ export async function 取计划页属性(me: Awaited<ReturnType<typeof requireUs
     return [团队, 团队.length < 已完成上限 ? [] : await 取(me.id)];
   };
   // 企业版：项目上填的下一步时间一起摆进来（只读，标「来自项目」）。进行中、不在公海的；看得到哪些项目跟着按团队范围收窄的 prisma
+  const 是企业版 = 企业版();
   const 项目下一步们 = async () => {
-    if (!企业版()) return [];
+    if (!是企业版) return [];
     const rows = await prisma.project.findMany({
       where: { result: null, pooledAt: null, nextStepAt: { not: null } },
       orderBy: [{ nextStepAt: "asc" }, { id: "asc" }],
@@ -79,6 +81,7 @@ export async function 取计划页属性(me: Awaited<ReturnType<typeof requireUs
     项目下一步们(),
     名下事项够不着(me),
   ]);
+  const 我是系统管理员 = 是系统管理员(me, await 权限组织());
 
   // 轻列表按列压紧再给页面（lib/plans-light.ts）：企业版 1.5 万条时页面小一半；压不了的照原样给
   const 紧 = 轻 && 负责人 ? 压轻(轻, 负责人) : null;
@@ -87,6 +90,8 @@ export async function 取计划页属性(me: Awaited<ReturnType<typeof requireUs
 
   return {
     meId: me.id,
+    我是系统管理员,
+    公海事项锁: 是企业版,
     预选客户,
     直接新建: sp.new === "1",
     全员: sp.scope === "all",
@@ -96,6 +101,7 @@ export async function 取计划页属性(me: Awaited<ReturnType<typeof requireUs
     项目下一步,
     进不了的客户: 够不着.进不了,
     改不了的客户: 够不着.改不了,
+    我负责项目的客户: 够不着.我负责项目的客户,
     ...(轻 ? { ...(紧 ? { 紧 } : { 轻, 负责人 }), 每组 } : {}),
     done: [
         ...[...new Map([...teamPlans, ...myPlans].map(p => [p.id, p])).values()].map((p) => ({
