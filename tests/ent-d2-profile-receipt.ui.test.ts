@@ -85,8 +85,8 @@ it.each([1280, 390])("回执逐项列出、每项一个「退回」，%ipx 不�
     expect(r.页).toBe(true);
     expect(r.出).toEqual([]);
     if (w <= 767) for (const b of await page.locator(".prop-done-item-b").all()) { const x = (await b.boundingBox())!; expect(x.width).toBeGreaterThanOrEqual(44); expect(x.height).toBeGreaterThanOrEqual(44); }
-    if (w <= 767) expect(await page.locator(".prop-done-acts > .cli-link").count()).toBe(2);
-    if (w <= 767) for (const b of await page.locator(".prop-done-acts > .cli-link").all()) { const x = (await b.boundingBox())!; expect(x.width).toBeGreaterThanOrEqual(44); expect(x.height).toBeGreaterThanOrEqual(44); } // 撤销 / 查看
+    if (w <= 767) expect(await page.locator(".prop-done-acts > .cli-link").count()).toBe(4);
+    if (w <= 767) for (const b of await page.locator(".prop-done-acts > .cli-link").all()) { const x = (await b.boundingBox())!; expect(x.width).toBeGreaterThanOrEqual(44); expect(x.height).toBeGreaterThanOrEqual(44); } // 撤销 / 有用 / 没用 / 查看
     const 省略 = await page.locator("[data-testid=prop-done-item-priceSense] .prop-done-item-t").evaluate((e) => ({ 省: getComputedStyle(e).textOverflow, 截: e.scrollWidth > e.clientWidth }));
     expect(省略).toEqual({ 省: "clip", 截: false }); // 备注类明细：折行，不省略
     expect(errors).toEqual([]);
