@@ -9,6 +9,8 @@ import { 读演示名单 } from "@/lib/enterprise/demo-switch";
 import DemoLogin from "./DemoLogin";
 import { 飞书登录凭据, type 飞书登录失败 } from "@/lib/enterprise/feishu-login";
 import { 企业版 } from "@/lib/enterprise/switch";
+import { 读授权 } from "@/lib/license";
+import { 登录页页脚 } from "@/lib/license-view";
 import { 站内路径, 飞书登录地址 } from "@/lib/safe-next";
 
 /** 飞书登录没成时，回调带回来的原因（/login?reason=feishu-<原因>）怎么跟人说 */
@@ -53,8 +55,12 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
   */
   if (有飞书 && 去处 && !reason && admin !== "1" && 在飞书里((await headers()).get("user-agent") ?? "")) redirect(飞书登录地址(去处));
   const 飞书没成 = typeof reason === "string" && reason.startsWith("feishu-") ? 飞书原因[reason.slice(7) as 飞书登录失败] : undefined;
+  /* 商业版页脚：只企业版且非托管才有（与「居中」同条件）；只原样显示授权文件里的有效期，不比较、不变色、不拦登录（2.2 口径） */
+  const 居中卡 = 企业版() && !multiTenant();
+  const 页脚 = 登录页页脚(居中卡, 读授权);
   return (
     <LoginForm
+      页脚={页脚}
       /* 企业版配了飞书应用才有「用飞书登录」（lib/enterprise/feishu-login.ts） */
       飞书登录={有飞书}
       初始错误={飞书没成}
@@ -67,7 +73,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
       注册地址="/signup"
       产品名={自定产品名() ?? undefined}
       /* 企业版（自部署）：去掉左栏、正中一张卡；配了飞书时只有飞书登录（U-登录-01，11-03） */
-      居中={企业版() && !multiTenant()}
+      居中={居中卡}
       /* 隐藏的系统管理员入口 /login?admin=1：配了飞书时才有意义，只露表单；能不能登服务端另判（lib/enterprise/password-login.ts） */
       管理员入口={admin === "1"}
       去处={去处}

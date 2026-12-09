@@ -5,7 +5,7 @@
  * 签的是「授权」这个字符串经 JSON 解析后的值按 UTF-8 编码的字节；验签用同一个解析出来的字符串，
  * 内层 JSON 不会重新序列化，所以不存在键序 / 空白导致验不过的问题。
  * 外层 JSON 若有重复键，JSON.parse 取最后一个，验签验的也是这个最后一个，二者一致；篡改后签名对不上。
- * 公钥内置在这里，私钥不进仓库（开发用私钥在 ~/CRM/.license-private-dev.pem，正式签发另行保管）。
+ * 公钥内置在这里（正式公钥），私钥不进仓库（正式私钥 ~/CRM/.license-private-prod.pem，开发私钥 ~/CRM/.license-private-dev.pem）。
  *
  * 只做读取和验签，不碰数据库、不接任何业务入口。
  * 缺失、读不了、签名不对、格式坏都返回明确状态，由调用方（能力注册表）决定怎么降级。
@@ -29,6 +29,8 @@ export type 授权 = {
   点数月额: number | null;
   /** true 只记账不拦截（试验田）；false 余额不足就拦 */
   点数只记账: boolean;
+  /** 单人单日点数上限（北京日界，已冻结 + 已结算）；不写或 null 不限。只在计量模式下生效 */
+  单人单日点数上限?: number | null;
   /** 启用的功能名；含 "*" 表示全开 */
   启用功能: string[];
   /** 签发时刻（ISO 字符串） */
@@ -44,9 +46,9 @@ export type 授权状态 =
   | { 状态: "签名不对"; 原因: string }
   | { 状态: "格式错误"; 原因: string };
 
-/** 内置公钥（SPKI PEM）。开发钥对；正式签发前由 L0 换成正式公钥。 */
+/** 内置公钥（SPKI PEM）：正式公钥，对应私钥只在我方本机（~/CRM/.license-private-prod.pem），不进仓库。 */
 export const 内置公钥 = `-----BEGIN PUBLIC KEY-----
-MCowBQYDK2VwAyEAUcMDN4nmmu/QuaUbHXPeFUqInuILVoCCZ4bmxSUfygQ=
+MCowBQYDK2VwAyEAKz1O+kHEy1KZMij9t9HHa56/4HLoQDN8sjrx07sONc8=
 -----END PUBLIC KEY-----`;
 
 /** 加载时断言内置公钥是 ed25519，否则直接抛错（不会静默验成别的算法） */
@@ -89,6 +91,7 @@ function 是授权(x: unknown): x is 授权 {
     时刻或空(o.到期) &&
     数或空(o.点数月额) &&
     typeof o.点数只记账 === "boolean" &&
+    (o.单人单日点数上限 === undefined || o.单人单日点数上限 === null || (typeof o.单人单日点数上限 === "number" && Number.isSafeInteger(o.单人单日点数上限) && o.单人单日点数上限 > 0)) &&
     (o.试验田 === undefined || typeof o.试验田 === "boolean") &&
     Array.isArray(o.启用功能) &&
     o.启用功能.every((f) => typeof f === "string") &&
