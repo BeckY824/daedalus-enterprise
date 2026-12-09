@@ -25,6 +25,7 @@ import { 判断特征, 是动作文件 } from "./perm-matrix-shared.mjs";
 const 仓库 = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const 源根 = path.join(仓库, "src");
 const 生成文件 = path.join(仓库, "tests/permissions/matrix.generated.json");
+const 缺口文件 = path.join(仓库, "tests/permissions/matrix.generated.gaps.txt");
 const 期望文件 = path.join(仓库, "tests/permissions/expected.json");
 const 身份们 = ["未登录", "销售", "市场", "经理", "老板"];
 /** 生成文件多出的两列（matrix.test.ts 在 PERM_GEN 下多测；expected.json 不动，比期望时不比这两列） */
@@ -106,11 +107,25 @@ function 检查() {
   // 冲突标记、同一入口出现两行、JSON 读不开，都当过期，提示重新生成
   const 原文 = fs.readFileSync(生成文件, "utf8");
   if (/^(<{7}|={7}|>{7})( |$)/m.test(原文)) 错.push("[合并痕迹] 生成文件里有冲突标记：取 main 版后重新生成");
-  const 见过 = new Set();
-  for (const m of 原文.matchAll(/^    ("(?:[^"\\]|\\.)*"): \{/gm)) {
-    if (见过.has(m[1])) 错.push(`[合并痕迹] 入口 ${m[1]} 在生成文件里出现了两行（两边各改一行被 merge=union 都留下）`);
-    见过.add(m[1]);
+  // 4 空格缩进 = 动作下的入口行；6 空格缩进 = 指纹下的入口键 / 共享判定。同一父块（上一级缩进的最近一行）下键重复即报
+  {
+    const 父 = { 2: "", 4: "" };
+    const 见过 = new Map();
+    for (const 行 of 原文.split("\n")) {
+      const m = /^( {2}| {4}| {6})("(?:[^"\\]|\\.)*"): /.exec(行);
+      if (!m) continue;
+      const n = m[1].length;
+      if (n === 2) { 父[2] = m[2]; 父[4] = ""; continue; }
+      if (n === 4) 父[4] = m[2];
+      const 域 = n === 4 ? 父[2] : 父[2] + "/" + 父[4];
+      const 键 = 域 + "#" + m[2];
+      if (见过.has(键)) 错.push(`[合并痕迹] ${m[2]} 在生成文件的 ${域} 块里出现了两行（两边各改一行被 merge=union 都留下）`);
+      见过.set(键, 1);
+    }
   }
+  // 缺口清单（gaps.txt 也设了 merge=union）：必须和 --gaps 的输出逐字一致
+  if (!fs.existsSync(缺口文件)) 错.push("[缺口清单] tests/permissions/matrix.generated.gaps.txt 不存在：缺口清单过期或有合并痕迹，请重新生成");
+  else if (fs.readFileSync(缺口文件, "utf8") !== 缺口文本()) 错.push("[缺口清单] tests/permissions/matrix.generated.gaps.txt 与现在的 --gaps 输出不一致：缺口清单过期或有合并痕迹，请重新生成");
   let g;
   try { g = JSON.parse(原文); } catch (e) { return [...错, `[合并痕迹] 生成文件不是合法 JSON（${e.message}）：取 main 版后重新生成`]; }
   const 现 = 指纹();
@@ -198,6 +213,8 @@ function 生成() {
     生成文件,
     `{\n  "说明": ${JSON.stringify(出.说明, null, 2).replace(/\n/g, "\n  ")},\n  "指纹": {\n    "入口键": {\n${键行(出.指纹.入口键)}\n    },\n    "共享判定": {\n${指(出.指纹.共享判定)}\n    }\n  },\n  "动作": {\n${行.join(",\n")}\n  }\n}\n`,
   );
+  fs.writeFileSync(缺口文件, 缺口文本());
+  console.log(`已写 ${相对(缺口文件)}`);
   console.log(`已写 ${相对(生成文件)}：${Object.keys(动作).length} 个入口 × ${身份们.length + 扩展身份们.length} 种身份 = ${Object.keys(动作).length * (身份们.length + 扩展身份们.length)} 格`);
 }
 
@@ -227,13 +244,20 @@ function 比期望() {
   for (const l of 不一致) console.log("  ✗ " + l);
 }
 
-function 列缺口() {
+function 缺口文本() {
   const g = 缺口();
-  console.log(`覆盖缺口（有权限判断、但不在矩阵里的文件）：页面 / 布局 ${g.页面.length} 个，库函数 / 动作辅助文件 ${g.库函数文件.length} 个`);
-  console.log("  页面 / 布局：");
-  for (const x of g.页面) console.log("    " + x);
-  console.log("  库函数文件：");
-  for (const x of g.库函数文件) console.log("    " + x);
+  const 行 = [];
+  const log = (x) => 行.push(x);
+  log(`覆盖缺口（有权限判断、但不在矩阵里的文件）：页面 / 布局 ${g.页面.length} 个，库函数 / 动作辅助文件 ${g.库函数文件.length} 个`);
+  log("  页面 / 布局：");
+  for (const x of g.页面) log("    " + x);
+  log("  库函数文件：");
+  for (const x of g.库函数文件) log("    " + x);
+  return 行.join("\n") + "\n";
+}
+
+function 列缺口() {
+  process.stdout.write(缺口文本());
 }
 
 const 参数 = process.argv.slice(2);

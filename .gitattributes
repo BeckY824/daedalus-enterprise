@@ -6,7 +6,7 @@ deploy/enterprise/COMMIT export-subst
 
 # 可重生成的生成文件：两边各改一处时不再出冲突标记（内置 union 驱动，两边的行都留，零配置、每个克隆 / mini / CI 都认）。
 # 结果可能是重复行或不合法 JSON：靠守门挡（tests/permissions-generated-fresh.test.ts → perm-matrix-gen --check；tests/rule-map-fresh.test.ts → rule-test-gen --check），
-# 红了就跑 merge-main.sh 或手动重新生成：node scripts/rule-test-gen.mjs ；MODE=matrix zsh ~/CRM/wt/mini-run.sh <副本>（矩阵）。清单见 crm-merge/scripts/gen-files.txt
+# 红了就跑 merge-main.sh 或手动重新生成：node scripts/rule-test-gen.mjs ；重生成矩阵用 scripts/perm-matrix-gen.mjs（起 vitest，几分钟；缺口清单随之一并重写）。清单见 crm-merge/scripts/gen-files.txt
 tests/permissions/matrix.generated.json merge=union
 tests/permissions/rules-mapped.generated.test.ts merge=union
 tests/permissions/matrix.generated.gaps.txt merge=union
