@@ -11,7 +11,8 @@ import { chromium, type Browser } from "playwright";
 let browser: Browser; let bundle: string;
 const plugin: Plugin = { name: "ent-handover-expired", setup(b) {
   const stub = (filter: RegExp, code: string) => b.onResolve({ filter }, a => ({ path: a.path, namespace: "stub", pluginData: code }));
-  stub(/^next\/navigation$/, "export const useRouter=()=>({push(){},refresh(){},replace(){}});");
+  stub(/^next\/navigation$/, "export const useRouter=()=>({push(){},refresh(){},replace(){},prefetch(){}});export const usePathname=()=>location.pathname;export const useSearchParams=()=>new URLSearchParams();");
+  stub(/^next\/link$/, "export default function L({prefetch,...p}){return <a {...p}/>}");
   // 组件引的 server action 一律 stub
   stub(/handover-actions$/, `
     const 记=(n)=>async(...a)=>{(window.__调||=[]).push([n,...a]);return {ok:true,客户:0}};

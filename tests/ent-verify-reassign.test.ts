@@ -102,7 +102,7 @@ describe("X-77 客户转让：名下有验证中的线索不能换负责人", ()
     expect((await prisma.entHandover.findUniqueOrThrow({ where: { id: h.id } })).status).toBe("待确认");
     expect(await 归谁(a)).toBe(销售.id);
     expect((await 撤回验证(销售, p)).ok).toBe(true);
-    expect(await 确认交接(h.id)).toEqual({ ok: true, 客户: 1 });
+    expect(await 确认交接(h.id)).toMatchObject({ ok: true, 客户: 1 });
     expect([await 归谁(a), await 负责(p)]).toEqual([接手.id, 接手.id]);
   });
 

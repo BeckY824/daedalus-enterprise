@@ -214,7 +214,17 @@ function 离职说(h: { way: string | null; counts: string; customerIds: string;
   return `全部（${离职段(读个数(h.counts)) || "名下剩下的"}）`;
 }
 
-type 结果 = { ok: true; 客户: number; 说?: string } | { ok: false; error: string };
+/** 接手后落点（F-078）：最多前 3 位的 id 与名字 + 总数，横幅「已转到你名下：…」用 */
+export type 接手名单 = { 总数: number; 客户: { id: string; name: string }[] };
+type 结果 = { ok: true; 客户: number; 说?: string; 接手?: 接手名单 } | { ok: false; error: string };
+const 落点几位 = 3;
+/** 确认成功后读接手的前几位名字（公海名照样打码）；读不到的跳过，总数照给 */
+async function 读接手名单(ids: readonly string[]): Promise<接手名单> {
+  const 前 = ids.slice(0, 落点几位);
+  const 行 = await 分段查([...前], (段) => 看全部(() => prisma.customer.findMany({ where: { id: { in: 段 } }, select: { ...显名列, pool: { select: { customerId: true } } } })));
+  const 名 = new Map(行.map((c) => [c.id, 公海名打码(客户显名(c), !!c.pool)]));
+  return { 总数: ids.length, 客户: 前.flatMap((id) => (名.has(id) ? [{ id, name: 名.get(id)! }] : [])) };
+}
 const 已处理 = "这笔交接已经处理过了（被确认、撤回或拒收），刷新看看";
 
 function 刷新() {
@@ -277,7 +287,7 @@ export async function 确认交接(id: string): Promise<结果> {
     刷新();
     revalidatePath("/projects/handover");
     const 说 = r.段 ? `已接手 ${r.段}` : "这笔交接里的都在交接期间已被处理（放回公海、换了人或结束了），没有转到你名下";
-    return { ok: true, 客户: r.客户.length, 说: r.段 && r.跳过 ? `${说}；另有 ${r.跳过}在交接期间已被处理，没转` : 说 };
+    return { ok: true, 客户: r.客户.length, 说: r.段 && r.跳过 ? `${说}；另有 ${r.跳过}在交接期间已被处理，没转` : 说, 接手: await 读接手名单(r.客户) };
   }
 
   if (h.kind === "离职") {
@@ -314,7 +324,7 @@ export async function 确认交接(id: string): Promise<结果> {
     });
     await 交接通知(me, h.id, "已确认", undefined, 分.客户);
     刷新();
-    return { ok: true, 客户: 分.客户.length };
+    return { ok: true, 客户: 分.客户.length, 接手: await 读接手名单(分.客户) };
   }
 
   const ids = 读ids(h.customerIds);
@@ -363,7 +373,7 @@ export async function 确认交接(id: string): Promise<结果> {
   });
   await 交接通知(me, h.id, "已确认", 留下, 转成了);
   刷新();
-  return { ok: true, 客户: 转成了.length };
+  return { ok: true, 客户: 转成了.length, 接手: await 读接手名单(转成了) };
 }
 
 /** 发起人或总管理撤回：什么都不转，数据留在原负责人名下。离职的成员仍是停用的（要换接手人就再办一次离职，或恢复成员） */
