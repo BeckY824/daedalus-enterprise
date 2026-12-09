@@ -69,7 +69,7 @@ export async function 项目分出后只能销售(userId: string, projectIds: st
 export async function 客户分出后只能销售(userId: string, customerIds: string[], db: Db = prisma, org?: 组织 | null, 含公海 = false): Promise<string | null> {
   const o = org === undefined ? await 权限组织() : org;
   if (!o || !customerIds.length || 接手人是销售(o, userId)) return null;
-  const 行们 = await 分段查(customerIds, (段) => 看全部(() => db.customer.findMany({ where: { id: { in: 段 }, salesOwnerId: { not: userId }, deletedAt: null, projects: { some: 已分出的项目 } }, select: { id: true } })));
+  const 行们 = await 分段查(customerIds, (段) => 看全部(() => db.customer.findMany({ where: { id: { in: 段 }, salesOwnerId: { not: userId }, deletedAt: null, projects: { some: 含公海 ? 出公海后算已分出的项目 : 已分出的项目 } }, select: { id: true } })));
   return 行们.length ? 客户分出后只能销售话 : null;
 }
 
@@ -77,7 +77,7 @@ export async function 客户分出后只能销售(userId: string, customerIds: s
 export async function 名下有已分出的(fromId: string, db: Db = prisma): Promise<boolean> {
   const 项目 = await 看全部(() => db.project.count({ where: { ownerId: fromId, ...已分出的项目 } }));
   if (项目 > 0) return true;
-  return (await 看全部(() => db.customer.count({ where: { salesOwnerId: fromId, deletedAt: null, projects: { some: 含公海 ? 出公海后算已分出的项目 : 已分出的项目 } } }))) > 0;
+  return (await 看全部(() => db.customer.count({ where: { salesOwnerId: fromId, deletedAt: null, projects: { some: 已分出的项目 } } }))) > 0;
 }
 
 /**
