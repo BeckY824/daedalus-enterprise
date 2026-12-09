@@ -98,6 +98,18 @@ describe("企业版只用项目：导入线索建线索阶段的项目", () => {
     expect((await prisma.project.findFirstOrThrow()).customerId).toBe(老.id);
   });
 
+  it("拆分项目创建人（E-1107 第 18 题）：连上的同号客户有创建人，项目创建人取客户的创建人，不取负责人；客户没记创建人照旧取负责人", async () => {
+    const 建档人 = (await prisma.user.create({ data: { email: "jd@x", name: "建档人", title: "销售", role: "SALES", password: "x" } })).id;
+    const 老 = await prisma.customer.create({ data: { name: "已有客户", phone: "", salesOwnerId: 我.id } });
+    await prisma.contact.create({ data: { name: "老联系人", phone: "13600000001", isPrimary: true, customerId: 老.id } });
+    await prisma.customerCreator.create({ data: { customerId: 老.id, userId: 建档人 } });
+    const 无 = await prisma.customer.create({ data: { name: "没记创建人", phone: "", salesOwnerId: 我.id } });
+    await prisma.contact.create({ data: { name: "老联系人二", phone: "13600000002", isPrimary: true, customerId: 无.id } });
+    await 导([线索表([["L1", "温州小厂", "陈总", "13600000001", "李娜", ""], ["L2", "宁波小厂", "王总", "13600000002", "李娜", ""]])]);
+    expect((await prisma.project.findFirstOrThrow({ where: { customerId: 老.id } })).creatorId).toBe(建档人);
+    expect((await prisma.project.findFirstOrThrow({ where: { customerId: 无.id } })).creatorId).toBe(李娜);
+  });
+
   it("同一批的客户行刚建、号还记着待补（E-260 审查单 A-1）：后面同号的线索挂到它上面，不另建客户 / 联系人", async () => {
     const 客户表: 读出的表 = { 名: "客户.xlsx", 实体: "customer", 表头: ["记录ID", "客户名称", "手机号码", "客户负责人"], 行: [["C1", "虚构远帆科技", "13600000009", "李娜"]], 行号: [2], 提醒: [] };
     await 导([客户表, 线索表([["L1", "虚构远帆线索", "", "136 0000 0009", "李娜", ""]])]);
