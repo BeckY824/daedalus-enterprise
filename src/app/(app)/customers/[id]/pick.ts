@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { 客户关键词条件 } from "@/lib/search-keyword";
 import { scheduleValue, scheduleOrder, earliestScheduled } from "@/lib/schedule-date";
 import { requireUser } from "@/lib/auth";
+import { 同事名下事项挡 } from "@/lib/enterprise/follow-perm";
 import { 客户跟进可见条件 } from "@/lib/enterprise/customer-follow-feed";
 import { 号码脱敏器, 公海脱敏, 公海文字打码, 公海名打码, 在公海的客户们 } from "@/lib/enterprise/phone-mask";
 import { 客户显名, 显名列 } from "@/lib/enterprise/customer-title";
@@ -74,8 +75,7 @@ export async function 取客户近况(id: string): Promise<客户近况 | null> 
     select: {
       ...显名列,
       followUps: { ...(可见 ? { where: 可见 } : {}), orderBy: { occurredAt: "desc" }, take: 1, select: { occurredAt: true, type: true, method: true, title: true, content: true } },
-      plans: { where: { done: false }, orderBy: [{ plannedAt: "asc" }, { id: "asc" }], select: { id: true, subject: true, plannedAt: true, plannedOn: true, method: true } },
-      _count: { select: { plans: { where: { done: false } } } },
+      plans: { where: { done: false }, orderBy: [{ plannedAt: "asc" }, { id: "asc" }], select: { id: true, subject: true, ownerId: true, plannedAt: true, plannedOn: true, method: true } },
       contacts: { orderBy: [{ isPrimary: "desc" }, { createdAt: "asc" }], select: { id: true, name: true, position: true } },
       opportunities: { orderBy: { createdAt: "desc" }, select: { id: true, name: true } },
       extra: { select: { whatsapp: true } },
@@ -84,13 +84,17 @@ export async function 取客户近况(id: string): Promise<客户近况 | null> 
   if (!c) return null;
   const f = c.followUps[0];
   const 公 = (await 在公海的客户们([c.id])).has(c.id);
-  const p = earliestScheduled(c.plans, p => scheduleOrder(p.plannedAt, p.plannedOn), 1)[0];
+  // E-1011：「同时完成计划」默认只取我能动的（我自己名下的；同事名下的只能看，不能顺手完成）；口径同 同事名下事项挡，系统管理员、非企业版不拦
+  const 挡过 = new Map<string, boolean>();
+  for (const x of c.plans) if (!挡过.has(x.ownerId)) 挡过.set(x.ownerId, !!(await 同事名下事项挡(me, id, x.ownerId)));
+  const 我的计划 = c.plans.filter((x) => !挡过.get(x.ownerId));
+  const p = earliestScheduled(我的计划, p => scheduleOrder(p.plannedAt, p.plannedOn), 1)[0];
   return {
     id: c.id,
     name: 公海名打码(客户显名(c), 公),
     上次跟进: f ? { occurredAt: f.occurredAt.toISOString(), type: f.type, method: f.method, title: 公海文字打码(f.title, 公), content: 公海文字打码(f.content, 公) } : null,
     未完成计划: p ? { id: p.id, subject: 公海文字打码(p.subject, 公), plannedAt: scheduleValue(p.plannedAt, p.plannedOn)!, method: p.method } : null,
-    未完成计划数: c._count.plans,
+    未完成计划数: 我的计划.length,
     contacts: c.contacts,
     opportunities: c.opportunities,
     有WhatsApp: !!c.extra?.whatsapp?.trim(),

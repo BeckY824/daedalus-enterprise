@@ -14,6 +14,7 @@
  */
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { AnimatePresence, motion } from "motion/react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Button, Checkbox, Dropdown, Grid, Segmented, Select, Space, Tag } from "antd";
 import type { MenuProps } from "antd";
@@ -39,7 +40,7 @@ import { fmtDateTime, smartTime, 成员选项, type 可选成员 } from "@/lib/u
 import { useUrlFilters } from "@/lib/url-filters";
 import BatchFilterTag from "@/components/BatchFilterTag";
 import { 带走说法, 转走项目说法, type 转走项目预览 } from "@/lib/carry-over";
-import { 转走项目列表 } from "../customers/useCarryConfirm";
+import { 同事项目列表, 转走项目列表 } from "../customers/useCarryConfirm";
 import { 公海规则, 原负责人不能领回提示, 项目不能单独领提示, 无效客户不能领短话, 并入无效说明 } from "@/lib/enterprise/pool-rules";
 import { 导入未沟通小标, 公海属性们, 快捷们, 排序们, 默认排序, 多次退回起, 没原因, 入池类叫法, type 公海行, type 公海属性, type 快捷 } from "@/lib/enterprise/unified-pool";
 import { 领取, 分配公海, 撤销公海, type 公海结果 } from "../customers/pool-actions";
@@ -107,6 +108,8 @@ type Props = {
   号码不全数?: number | null;
   /** 能看「导入后未沟通即放回」小标和筛选（销售管理、总管理、系统管理员，E-604 三）；销售没有，行上不带这一格、筛选不摆 */
   能看小标?: boolean;
+  /** E-990：系统管理员 / 条线总管理（本线）才有的「退回记录」轻链接，直达审批页的退回记录段 */
+  能看退回记录?: boolean;
   /**
    * 领客户前数「会一起转走的项目」（customers/actions 转走项目预览of，页面当参数递进来）：行内点「领取」时原地确认里列出来，
    * 和客户详情页领取前那个框同一份数（P-转-07 / M-公海-05）。不给 = 不列（老调用方、界面测试）
@@ -167,7 +170,7 @@ function ResultNote({ 文案, 没领到, 关 }: { 文案: string; 没领到: 没
   );
 }
 
-export default function PoolView({ 行, 总数, 分项, 当前页, pageSize, 快捷数, 属性数, 截断, 库里有, 隐藏历史数, filters, 渠道筛选项, 能标无效, 能恢复, 能分配, 别线ids = [], users, 候选信息 = {}, 无效原因选项 = [], 转走预览, 持有, 只读 = false, 三态开 = false, 号码不全数 = null, 能看小标 = false }: Props) {
+export default function PoolView({ 行, 总数, 分项, 当前页, pageSize, 快捷数, 属性数, 截断, 库里有, 隐藏历史数, filters, 渠道筛选项, 能标无效, 能恢复, 能分配, 别线ids = [], users, 候选信息 = {}, 无效原因选项 = [], 转走预览, 持有, 只读 = false, 三态开 = false, 号码不全数 = null, 能看小标 = false, 能看退回记录 = false }: Props) {
   const 别线 = new Set(别线ids);
   const router = useRouter();
   /*
@@ -685,7 +688,7 @@ export default function PoolView({ 行, 总数, 分项, 当前页, pageSize, 快
     if (条里) requestAnimationFrame(() => document.querySelector<HTMLElement>(`[data-claim="${CSS.escape(id)}"]`)?.focus());
   }
 
-  /** 原地确认里「会一起转走的 N 个项目」：项目名一行一个（同客户详情页领取框，useCarryConfirm 的 转走项目列表）；同事在推的只说个数 */
+  /** 原地确认里「会一起转走的 N 个项目」：项目名一行一个（同客户详情页领取框，useCarryConfirm 的 转走项目列表）；同事在推的写项目名和负责人 */
   function 转走说法(r: 公海行): ReactNode {
     const 说 = 转走[r.id];
     if (说 === "取中") return <div className="muted">在数会一起转走的项目…</div>;
@@ -695,6 +698,7 @@ export default function PoolView({ 行, 总数, 分项, 当前页, pageSize, 快
         <div>{说.标题}{说.行.length ? "，负责人一起改成你" : ""}</div>
         <转走项目列表 说法={说} />
         {说.同事 && <div>{说.同事}</div>}
+        <同事项目列表 说法={说} />
       </div>
     );
   }
@@ -993,7 +997,7 @@ export default function PoolView({ 行, 总数, 分项, 当前页, pageSize, 快
         titleAside={<><span className="pool-head-n" title="四个池加起来">{数(属性数.全部)}</span>{名单标}{批标}{进行中标}{历史开关}</>}
         subtitle="没人负责的客户和项目都在这里：领了就归你"
         // G0：「我手上 N / 上限 M」做成右上一枚中性胶囊（--tag-bg），到上限换要人处理的橙底（--warning-bg）
-        extra={持有 ? <span className="pool-hold nowrap" data-full={到上限 || undefined}>我手上 {持有.有} / 上限 {持有.上限}</span> : undefined}
+        extra={持有 || 能看退回记录 ? <>{能看退回记录 && <Link className="nowrap" href="/pool/approvals#return-log">退回记录</Link>}{持有 && <span className="pool-hold nowrap" data-full={到上限 || undefined}>我手上 {持有.有} / 上限 {持有.上限}</span>}</> : undefined}
       />
       <DataList<公海行>
         页="pool"

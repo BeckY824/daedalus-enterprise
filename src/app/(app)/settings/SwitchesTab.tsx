@@ -17,10 +17,10 @@ import { Input, Radio, Switch } from "antd";
 import { useConsequence } from "@/components/ConsequenceDialog";
 import { useSettingsNote } from "./InlineNote";
 import { useCountConfirm } from "./use-count-confirm";
-import SinceLines, { 超时转起算行 } from "./SinceLines";
+import SinceLines, { 超时转起算行, 线索验证起算行 } from "./SinceLines";
 import { 开关现状, 读开关改动, type 开关现状 as 现状型, type 一次改动 } from "./switch-actions";
 import { 设规则, 设通讯录同步 } from "./org-actions";
-import { 设不设配额, 设扫库检测, 设重复咨询沉睡自动分配, 设待认领提醒 } from "../leads/assign-actions";
+import { 设不设配额, 设扫库检测, 设重复咨询沉睡自动分配, 设待认领提醒, 设市场判定 } from "../leads/assign-actions";
 import { 改组织规则 } from "@/app/(app)/projects/actions";
 import { 设飞书推送 } from "../notice-actions";
 import { 设录音点评开关 } from "./asr-actions";
@@ -39,7 +39,7 @@ type 筛 = "all" | "on" | "off" | "chg";
 
 /** 组织规则那 7 条：总览开关键 → 规则名（设规则 的第二个参数） */
 const 规则名of: Partial<Record<开关键, 规则名>> = {
-  org_scope: "按组织看客户", field_perm: "字段权限", lead_assign: "线索分配", market_review: "市场复核", reply_overdue: "超时自动转", lead_giveup: "主动放弃", block_meaningless: "无意义沟通拦",
+  org_scope: "按组织看客户", field_perm: "字段权限", lead_assign: "线索分配", market_review: "市场复核", reply_overdue: "超时自动转", lead_giveup: "主动放弃", block_meaningless: "无意义沟通拦", quiet_hours: "免打扰",
 };
 
 /** 北京时间的「今天 09:30 / 昨天 / 11 月 3 日」 */
@@ -180,6 +180,7 @@ export default function SwitchesTab({ 去卡 }: { 去卡: (tab: 原页签, 找: 
       case "scan_detect": return () => 设扫库检测(v === true);
       case "repeat_sleep_assign": return () => 设重复咨询沉睡自动分配(v === true);
       case "pending_claim_remind": return () => 设待认领提醒(v === true);
+      case "market_judge": return () => 设市场判定(v === true);
       case "node_advance": return () => 改组织规则({ 节点推进: { 开: v === true } });
       case "first_two": return () => 改组织规则({ 阶段: { 前两节点要沟通: v === true } });
       case "fill_period": return () => 改组织规则({ 阶段: { 需求补全期: v === true } });
@@ -328,7 +329,7 @@ export default function SwitchesTab({ 去卡 }: { 去卡: (tab: 原页签, 找: 
           <div><dt>谁能改</dt><dd>{改的人}{s.k === "lead_assign" ? "（每人配额：直属 / 虚线上级）" : ""}</dd></div>
           <div><dt>什么时候生效</dt><dd>{s.when}</dd></div>
         </dl>
-        {s.k === "reply_overdue" && <SinceLines 行们={超时转起算行(现状.起算时刻)} />}
+        {s.k === "reply_overdue" && <SinceLines 行们={[...超时转起算行(现状.起算时刻), ...线索验证起算行(现状.起算时刻)]} />}
         {依.length > 0 && (
           <div className="sw-deps" aria-label="要先有的">
             {依.map((d) => (
