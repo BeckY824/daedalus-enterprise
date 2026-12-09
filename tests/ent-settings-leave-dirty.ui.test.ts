@@ -51,7 +51,7 @@ it("改了名字没保存，点左目录别的组：弹离开提示，留下就�
 const 线索分配栏 = { 行: [], 不限额: false, 回收上限: { 超时: 3, 沉睡: null, 能自领公海: false, 能改: true } };
 
 it("线索分配卡里回收上限改了没保存：切组弹离开提示；beforeunload 只在脏时挂、改回来（干净）就摘", async () => {
-  const { page, errors } = await 开页(browser, 页包, props("系统管理员", { 线索分配栏 }), 1280);
+  const { page, errors } = await 开页(browser, 页包, props("成员", { 我的角色: ["marketing_mgr"], 线索分配栏 }), 1280, "?tab=assign");
   try {
     // 记 beforeunload 当前挂了几个（只数页面打开后新挂的）
     await page.evaluate(() => {
@@ -74,7 +74,7 @@ it("线索分配卡里回收上限改了没保存：切组弹离开提示；befo
     expect(await bu()).toBe(0);
     // 再改一次，切组弹提示
     await 框.fill("5");
-    await page.locator('[data-set-group="people"] .set-nav-grp').click();
+    await page.locator('[data-set-group="me"] .set-nav-grp').click();
     await page.getByTestId("set-leave-stay").waitFor();
     expect(await page.getByTestId("set-leave-drop").count()).toBe(1);
     expect(errors).toEqual([]);
