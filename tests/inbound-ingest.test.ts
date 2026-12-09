@@ -26,7 +26,7 @@ import {
   落入站消息,
 } from "@/lib/enterprise/inbound-ingest";
 
-const 加列迁移们 = ["20261208100000-inbound-followup-id.sql", "20261208100001-inbound-draft-json.sql"].map((f) => path.resolve(__dirname, "../migrations", f));
+const 加列迁移们 = ["20261208100002-inbound-followup-id.sql", "20261208100001-inbound-draft-json.sql"].map((f) => path.resolve(__dirname, "../migrations", f));
 const 迁移文件 = path.resolve(__dirname, "../migrations/20261205160000-inbound-communication-ingest.sql");
 const 表名 = "InboundCommunicationIngest";
 
