@@ -41,7 +41,7 @@ async function 放回的项目们(db: PrismaClient, id: string): Promise<string[
     const 行 = await 去掉导入写的(db, "opportunity", await db.projectNodeLog.findMany({
       where: { projectId: { in: 段 }, kind: "pool-release" },
       orderBy: [{ at: "desc" }, { id: "desc" }],
-      select: { projectId: true, fromOwnerId: true, at: true },
+      select: { projectId: true, fromOwnerId: true, at: true, userId: true },
     }), (x) => x.projectId);
     const 看过 = new Set<string>();
     for (const l of 行) {
@@ -65,7 +65,7 @@ async function 放走的客户们(db: PrismaClient, id: string): Promise<string[
     const 记录 = await 去掉导入写的(db, "customer", await 去掉合并挪来的(db, await db.customerOwnerLog.findMany({
       where: { customerId: { in: 段 }, toOwnerId: 占位 },
       orderBy: [{ at: "desc" }, { id: "desc" }],
-      select: { id: true, customerId: true, fromOwnerId: true, at: true },
+      select: { id: true, customerId: true, fromOwnerId: true, at: true, userId: true },
     })), (x) => x.customerId);
     const 看过 = new Set<string>();
     for (const r of 记录) {

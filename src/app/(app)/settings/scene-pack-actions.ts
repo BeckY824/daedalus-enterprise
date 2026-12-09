@@ -55,7 +55,7 @@ async function 认人() {
 /** 规则类开关 → 规则名（同 switch-actions 的 规则开关，反过来） */
 const 规则名of: Partial<Record<开关键, 规则名>> = {
   org_scope: "按组织看客户", field_perm: "字段权限", lead_assign: "线索分配", market_review: "市场复核",
-  reply_overdue: "超时自动转", lead_giveup: "主动放弃", block_meaningless: "无意义沟通拦",
+  reply_overdue: "超时自动转", lead_giveup: "主动放弃", block_meaningless: "无意义沟通拦", quiet_hours: "免打扰",
 };
 /** 整份组织规则里的开关 → 一次「改组织规则」的入参 */
 const 组织规则入参: Partial<Record<开关键, (v: boolean | string) => 规则改动>> = {

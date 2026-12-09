@@ -22,6 +22,7 @@ import { 本人线of } from "@/lib/enterprise/assign-direction-db";
 import { 可指定的人 } from "@/lib/enterprise/assign-eta";
 import { 新建指定候选表, type 指定候选表 } from "@/lib/enterprise/assign-direction-pick";
 import type { 线 } from "@/lib/enterprise/lead-assign";
+import { 市场判定开着 } from "@/lib/enterprise/market-judge";
 
 /** 新线索能手动分配 / 点自动分配的（A7）：和 lead-assign.ts 能分配 同一组业务角色 */
 /** 提醒谁（11-21 起按线索算，同首页「待分配新线索」：本线销售管理、条线总管理、系统管理员，市场管理只管自己圈里建的，P-转-42） */
@@ -132,6 +133,8 @@ export function 认新建定时(分配: 定好的分配, 值: unknown, 接手人
 export async function 新建分配方式数据(me: 我): Promise<{ 分配方式们: 定好的分配[]; 默认分配方式: number | null; 是销售: boolean; 没角色: boolean; 按区域: boolean;
   /** 算市场（市场管理、渠运、按部门 / 逐人认的市场成员，X-93）：新建客户没开项目时摆「项目分配方式」（11-18，new-cust-assign.ts） */
   是市场: boolean;
+  /** 市场判定（E-951）：开关开着 + 我是市场成员才 true；界面据此多摆「这条合不合格」，false 时界面和原来一样 */
+  市场判定: boolean;
   /** 本人事业部（11-18 分配方向第三步：区域、电话都判不出时的默认）；不是按区域分配的人不算，给 null */
   本人线: 线 | null;
   /** 指定分配的负责人下拉只列这些人（审核 11-18 追加，assign-eta.ts 可指定的人；和服务端 指定问题 同一口径） */
@@ -146,5 +149,5 @@ export async function 新建分配方式数据(me: 我): Promise<{ 分配方式�
   // 没角色：向导一进来就提示、不让往下填，免得填完五步才被服务端拦（D3-6）
   // 按区域：市场成员（按岗位：市场管理、渠道运营，X-141 ②）选自动分配时业务线不用选，按客户区域定（P-转-26）
   const 按区域 = 按区域分配(角色们);
-  return { 分配方式们: 能用, 默认分配方式: 默认 ?? null, 是销售: 是销售角色(角色们, 部门市场), 是市场: 算市场(角色们, 部门市场), 没角色: 没设业务角色(org, me.id), 按区域, 本人线: 按区域 ? await 本人线of(org, me.id) : null, 可指定: await 可指定的人(org), 指定候选表: await 新建指定候选表(me, org) };
+  return { 分配方式们: 能用, 默认分配方式: 默认 ?? null, 是销售: 是销售角色(角色们, 部门市场), 是市场: 算市场(角色们, 部门市场), 市场判定: 算市场(角色们, 部门市场) && (await 市场判定开着()), 没角色: 没设业务角色(org, me.id), 按区域, 本人线: 按区域 ? await 本人线of(org, me.id) : null, 可指定: await 可指定的人(org), 指定候选表: await 新建指定候选表(me, org) };
 }

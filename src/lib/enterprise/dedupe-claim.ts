@@ -19,6 +19,7 @@
  *     候选 = 自动分配池（销售；内贸含销售管理；义乌档口整组不进，P-转-27），参与状态、配额、本月已分最少优先（P-转-29）
  *   - 沟通写进领到的那条项目（P-沟通-03），和领取同一个事务
  */
+import { 还在冷却 } from "@/lib/enterprise/pool-cooldown";
 import type { Prisma } from "@/generated/prisma";
 import { prisma } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
@@ -92,7 +93,11 @@ export class 查重领取换人 extends Error {
  * 向导里「原负责人是我」和这里一个口径）。认不出（空列）= null。整个包 看全部：公海回避会把「我放进公海的客户」藏起来，读成 null 就等于放行原负责人领回
  */
 export async function 公海客户的原负责人(db: 库, customerId: string): Promise<string | null> {
-  return 看全部(async () => (await db.customer.findUnique({ where: { id: customerId }, select: { poolPrevOwnerId: true } }))?.poolPrevOwnerId ?? null);
+  return 看全部(async () => {
+    const c = await db.customer.findUnique({ where: { id: customerId }, select: { poolPrevOwnerId: true, pool: { select: { at: true } } } });
+    // E-978：进公海满 90 天的原负责人不再回避；不在公海（没有进公海时刻）照旧回列
+    return c?.poolPrevOwnerId && (!c.pool || 还在冷却(c.pool.at)) ? c.poolPrevOwnerId : null;
+  });
 }
 
 /** 客户创建人（CustomerCreator）；没记 = null */

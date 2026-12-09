@@ -1,7 +1,7 @@
 /**
  * 设置 →「开关总览」（设置开关 N1 / N3 / N7，11-23）：
  *   - 只系统管理员目录里有（「团队与权限」第一项）；别的身份带 ?tab=switches 落回个人资料，也不调 开关现状
- *   - 23 张卡左边对齐（用户 11-23），子开关卡头写「属于：线索分配和配额」
+ *   - 25 张卡左边对齐（用户 11-23），子开关卡头写「属于：线索分配和配额」
  *   - 父开关关着：子开关开着的能关（照样弹后果框）、关着的打不开
  *   - 拨开关先弹后果框，取消不调 action；超时回收先数个数；持有上限只读显示、不放输入框
  *   - 每卡「上次：谁 · 几点 · 动作」，组织规则比不出的只写「操作日志里比不出」；搜「卡点」给一条去项目模式；「在 X 里看」切到那一栏
@@ -47,9 +47,9 @@ const props = (身份: "系统管理员" | "只读管理员" | "成员") => ({
 /** 正式服务器 11-23 的现值（线索分配这里拨成关，看子开关的规矩） */
 const 现状 = (改: Record<string, unknown> = {}) => ({
   ok: true,
-  值: { org_scope: true, field_perm: true, lead_assign: false, no_quota: false, reply_overdue: true, lead_giveup: true, market_review: true, block_meaningless: true,
+  值: { org_scope: true, field_perm: true, lead_assign: false, no_quota: false, reply_overdue: true, lead_giveup: true, market_review: true, block_meaningless: true, quiet_hours: true,
     node_advance: true, first_two: false, fill_period: false, push_perm: "负责人可推", hold_cap: true, node_timeout: false, tri_state: false, record_only: false, record_only_recall: false,
-    feishu_push: true, sync_feishu: false, coach_rec: false, scan_detect: true, repeat_sleep_assign: false, pending_claim_remind: false, hide_nurture: false, ...改 },
+    feishu_push: true, sync_feishu: false, coach_rec: false, scan_detect: true, repeat_sleep_assign: false, pending_claim_remind: false, hide_nurture: false, market_judge: false, ...改 },
   全员: 43,
   组织规则: { 公海: { 持有上限开: true, 默认上限: 999, 每人上限: {}, 多项目客户: "客户可转让" } },
   持有上限: { 默认上限: 999, 单设人数: 0, 到上限: 0 },
@@ -63,14 +63,14 @@ const 现状 = (改: Record<string, unknown> = {}) => ({
 });
 const 改动 = { ok: true, 上次: { reply_overdue: { 谁: "总管理", at: "2026-11-20T17:47:08Z", 动作: "打开" }, hold_cap: { 比不出: true } } };
 
-const 起算 = { 超时转: "2026-11-29 00:30（北京）", 历史起算: null, 验证时限: "2026-11-30 09:05（北京）", 存坏: [] as string[] };
+const 起算 = { 超时转: `${北京日期(-30)} 00:30（北京）`, 历史起算: null, 验证时限: `${北京日期(-29)} 09:05（北京）`, 初判计时: null, 九十拍: null, 存坏: [] as string[] };
 
 async function 开(身份: Parameters<typeof props>[0], 宽 = 1280, 预览 = 0, mode?: "dark", 录音态?: boolean | "解不开") {
   return 开页(browser, 页包, { ...props(身份), __现: { ...现状(), ...(录音态 === undefined ? {} : { 环境自检: { 飞书推送: true, 通讯录同步: true, 录音: 录音态 } }) }, __改: 改动, __预览: 预览, __mode: mode }, 宽, "?tab=switches");
 }
 const 调了 = async (page: Page, 名: string) => (await 调用们(page)).filter(([n]) => n === 名).map(([, a]) => a);
 
-it("系统管理员：目录「团队与权限」第一项是开关总览；24 张卡左边对齐，子开关写「属于」", async () => {
+it("系统管理员：目录「团队与权限」第一项是开关总览；26 张卡左边对齐，子开关写「属于」", async () => {
   const { page, errors } = await 开("系统管理员");
   try {
     await page.getByTestId("switches-tab").waitFor();
@@ -78,7 +78,7 @@ it("系统管理员：目录「团队与权限」第一项是开关总览；24 �
     expect(页签.indexOf("开关总览")).toBe(页签.indexOf("团队成员") - 1);
     expect(await page.getByRole("tab", { name: /开关总览/ }).getAttribute("aria-selected")).toBe("true");
     const 左 = await page.locator(".sw-card").evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().left)));
-    expect(左).toHaveLength(24);
+    expect(左).toHaveLength(26);
     expect(new Set(左).size).toBe(1);
     expect(await page.getByTestId("sw-parent-no_quota").innerText()).toBe("属于：线索分配和配额");
     expect(await page.getByTestId("sw-parent-lead_giveup").innerText()).toBe("属于：线索分配和配额");
@@ -211,14 +211,14 @@ it("起算时刻只读行（#5）：总览卡有值显示北京时间、空显�
     try {
       await page.getByTestId("switches-tab").waitFor();
       const 行 = page.getByTestId("sw-card-reply_overdue").locator(".since-line");
-      expect(await 行.allInnerTexts()).toEqual(["从这个时刻起算超时：2026-11-29 00:30（北京）", "历史数据从这个时刻起算：未启用"]);
+      expect(await 行.allInnerTexts()).toEqual([`从这个时刻起算超时：${起算.超时转}`, "历史数据从这个时刻起算：未启用", "线索初判计时起算：未启用", "90 分钟找创建人起算：未启用"]);
       // E-850：「重复咨询到期自动落定」开关作废，卡已拿掉，不再有验证时限起算行
       expect(await page.getByTestId("sw-card-reply_overdue").locator(".since-line input, .since-line button").count()).toBe(0);
       const 量 = await page.locator(".since-line").evaluateAll((els) => els.map((e) => {
         const c = getComputedStyle(e);
         return { 单行: c.whiteSpace === "nowrap" && c.textOverflow === "ellipsis", 溢出内: e.scrollWidth <= e.parentElement!.clientWidth + 1 || c.overflow === "hidden", 标题: e.getAttribute("title") === e.textContent };
       }));
-      expect(量.length).toBe(2);
+      expect(量.length).toBe(4);
       for (const m of 量) expect(m).toEqual({ 单行: true, 溢出内: true, 标题: true });
       // 同上面 390 用例的量法：量正文（目录 .set-nav 自带 -3px 外边距），再看每个起算行没伸出卡外
       expect(await page.evaluate(() => { const b = document.querySelector(".set-body") as HTMLElement; return b.scrollWidth - b.clientWidth; })).toBeLessThanOrEqual(0);
@@ -233,7 +233,7 @@ it("起算时刻只读行（#5）：组织规则原卡「超时自动转」下�
     const { page } = await 开页(browser, 组织包, { 放弃: false, 起算 }, 宽);
     try {
       const 行 = page.locator("[data-testid^=since-]");
-      expect(await 行.allInnerTexts()).toEqual(["从这个时刻起算超时：2026-11-29 00:30（北京）"]);
+      expect(await 行.allInnerTexts()).toEqual([`从这个时刻起算超时：${起算.超时转}`]);
       expect(await page.evaluate(() => [...document.querySelectorAll(".since-line")].every((e) => e.getBoundingClientRect().right <= window.innerWidth + 0.5 && getComputedStyle(e).whiteSpace === "nowrap"))).toBe(true);
     } finally { await page.close(); }
   }
@@ -242,7 +242,7 @@ it("起算时刻只读行（#5）：组织规则原卡「超时自动转」下�
 });
 
 it("起算时刻只读行（#5 r2）：存坏了写「读不出」、历史起算将来带（未到）、超时自动转关着加一句；开着没有", async () => {
-  const 坏 = { 超时转: null, 历史起算: `${北京日期(365)} 08:00（北京）（未到）`, 验证时限: null, 存坏: ["超时转", "验证时限"] };
+  const 坏 = { 超时转: null, 历史起算: `${北京日期(365)} 08:00（北京）（未到）`, 验证时限: null, 初判计时: null, 九十拍: null, 存坏: ["超时转", "验证时限"] };
   for (const 宽 of [390, 1280]) {
     const { page } = await 开页(browser, 组织包, { 放弃: false, 起算: 坏, 超时开: false }, 宽);
     try {

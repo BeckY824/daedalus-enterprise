@@ -147,6 +147,9 @@ async function 翻完(做: <T>(fn: () => Promise<T>) => Promise<T>, 筛 = "全�
   return 页们;
 }
 
+/** 回包去掉客户负责人专有的「同事项目行 / 共」（E-1016）后的文本：看不到的项目名只准出在那一块 */
+const 除同事行 = (r: object): string => { const { 同事项目行: _行, 同事项目共: _共, ...余 } = r as Record<string, unknown>; return JSON.stringify(余); };
+
 describe("历史变更：看不到的项目不出名字也不出变更（服务端回包里就没有）", () => {
   it("销售 A：项目块只有自己的项目，B 的项目只回个数；回包里搜不到 B 项目的名字和理由", async () => {
     const 可看 = await A做(() => 客户页可看项目({ ...登录.user, id: 销售A }, 甲));
@@ -158,7 +161,9 @@ describe("历史变更：看不到的项目不出名字也不出变更（服务�
     expect(r.看不到).toBe(1);
     expect(r.展开?.id).toBe(A的项目);
     expect(事件们(r.展开!.行们).map((e) => e.因.join("|") + e.文).join()).toContain("A推进");
-    const 包 = JSON.stringify(r);
+    // E-1016：A 是这位客户的负责人，B 的项目名和负责人只在「同事项目行」里（一行行，别处不出）；项目块、展开里仍没有
+    const 包 = 除同事行(r);
+    expect(r.同事项目行?.map((x) => x.名)).toEqual(["QA-B私密项目"]);
     expect(包).not.toContain("QA-B私密项目");
     expect(包).not.toContain("B私密理由");
     expect(包).not.toContain(B的项目);
@@ -394,7 +399,8 @@ describe("历史变更：看不到的项目只数同事在推的（P-看-12，�
     const r = await A做(() => 读项目历史们(丙, null));
     expect(r.ok && r.看不到).toBe(1);
     expect(r.ok && r.项目们.map((p) => p.名)).toEqual(["QA-丙的项目"]);
-    const 包 = JSON.stringify(r);
+    const 包 = 除同事行(r);
+    expect(r.ok && r.同事项目行?.map((x) => x.名).sort()).toEqual(["QA-丙B丢单", "QA-丙B在推"]);
     expect(包).not.toContain("QA-丙B");
   });
 });
@@ -407,6 +413,7 @@ describe("历史变更：后售培育（E-290，P-界面-63）", () => {
     忘掉企业版范围();
     const r = await A做(() => 读项目历史们(戊, null));
     expect(r.ok && r.项目们.map((p) => [p.名, p.阶段])).toEqual([["QA-戊A培育", "线索 · 后售培育"]]);
-    expect(JSON.stringify(r)).not.toContain("QA-戊B");
+    expect(r.ok && r.同事项目行?.map((x) => x.名)).toEqual(["QA-戊B交付"]);
+    expect(除同事行(r)).not.toContain("QA-戊B");
   });
 });

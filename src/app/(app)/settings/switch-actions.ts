@@ -17,6 +17,8 @@ import { 不设配额开着 } from "@/lib/enterprise/assign-eta";
 import { 扫库检测开着, 扫库检测开关key } from "@/lib/enterprise/scan-query";
 import { 重复咨询沉睡开着, 重复咨询沉睡开关key } from "@/lib/enterprise/repeat-sleep-switch";
 import { 待认领提醒开着 } from "@/lib/enterprise/pending-claim-remind";
+import { 市场判定开着 } from "@/lib/enterprise/market-judge";
+import { 市场判定开关key } from "@/lib/enterprise/market-judge-core";
 import { 待认领提醒开关key } from "@/lib/enterprise/pending-claim-remind-core";
 import { 不设配额key } from "@/lib/enterprise/lead-assign";
 import { 读组织规则 } from "@/lib/project/org-rules-store";
@@ -49,7 +51,7 @@ async function 认人(): Promise<{ me: Awaited<ReturnType<typeof requireUser>> }
 
 /** 组织规则开关键 ↔ 总览开关 */
 const 规则开关: Record<规则名, 开关键> = {
-  按组织看客户: "org_scope", 字段权限: "field_perm", 线索分配: "lead_assign", 市场复核: "market_review", 超时自动转: "reply_overdue", 主动放弃: "lead_giveup", 无意义沟通拦: "block_meaningless",
+  按组织看客户: "org_scope", 字段权限: "field_perm", 线索分配: "lead_assign", 市场复核: "market_review", 超时自动转: "reply_overdue", 主动放弃: "lead_giveup", 无意义沟通拦: "block_meaningless", 免打扰: "quiet_hours",
 };
 
 export type 开关现状 = {
@@ -81,12 +83,13 @@ export async function 开关现状(): Promise<开关现状 | 拒> {
   if ("ok" in 人) return 人;
   const org = await 权限组织();
   const 在职 = org ? [...org.成员.keys()] : [];
-  const [开们, 不设, 扫库, 沉睡分, 待认领, 组织规则, 字段表, 推送, 通讯录, 录音, 持有, 起算, 密钥态] = await Promise.all([
+  const [开们, 不设, 扫库, 沉睡分, 待认领, 市场判, 组织规则, 字段表, 推送, 通讯录, 录音, 持有, 起算, 密钥态] = await Promise.all([
     Promise.all(规则名们.map(async (n) => [n, await 规则开着(n)] as const)),
     不设配额开着(),
     扫库检测开着(),
     重复咨询沉睡开着(),
     待认领提醒开着(),
+    市场判定开着(),
     读组织规则(),
     getSetting<unknown>(字段权限key).then(规整字段配置),
     读飞书推送(),
@@ -105,6 +108,7 @@ export async function 开关现状(): Promise<开关现状 | 拒> {
     scan_detect: 扫库,
     repeat_sleep_assign: 沉睡分,
     pending_claim_remind: 待认领,
+    market_judge: 市场判,
     node_advance: 组织规则.节点推进.开,
     first_two: 组织规则.阶段.前两节点要沟通,
     fill_period: 组织规则.阶段.需求补全期,
@@ -161,6 +165,7 @@ const 单键开关: Record<string, 开关键> = {
   [扫库检测开关key]: "scan_detect",
   [重复咨询沉睡开关key]: "repeat_sleep_assign",
   [待认领提醒开关key]: "pending_claim_remind",
+  [市场判定开关key]: "market_judge",
 };
 const 单键动作 = (summary: string): string | null =>
   /^打开|改成不设配额/.test(summary) ? "打开" : /^关掉|改回按配额/.test(summary) ? "关掉" : null;

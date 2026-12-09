@@ -12,6 +12,7 @@
  * 详情页、搜索、提醒链接、收藏、直接输网址都在服务端挡（见 市场挡详情）。
  * 例外：等「市场复核」、我能拍板的那条（复核要进详情看来龙去脉），照旧能进。
  */
+import { 冷却起点 } from "./pool-cooldown";
 import { 实线下属, type 组织 } from "./org-core";
 import { 只看的人, 业务线放行, 是市场角色, 能看全部, 只读角色 } from "./permissions";
 
@@ -51,7 +52,7 @@ export function 市场项目条件(我: string, 圈: readonly string[], 创建�
 }
 
 /** 我建的、我最近一次放回公海、现在还在公海的项目（市场成员创建人豁免，E-857） */
-export const 本人放回的公海项目 = (我: string) => ({ pooledAt: { not: null }, creatorId: 我, poolPrevOwnerId: 我 });
+export const 本人放回的公海项目 = (我: string) => ({ pooledAt: { gte: 冷却起点() }, creatorId: 我, poolPrevOwnerId: 我 });
 
 function 非公海市场项目条件(我: string, 圈: readonly string[], 筛: string, 并入: readonly string[]) {
   return {

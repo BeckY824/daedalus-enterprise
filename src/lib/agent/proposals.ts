@@ -228,7 +228,7 @@ export function 是号码当名字(名: string, 号们: readonly 线索联系方
  */
 export type 区域去处 = "客户" | "联系人" | "项目";
 export const 区域去处叫法: Record<区域去处, string> = { 客户: "客户所在区域", 联系人: "联系人所在区域", 项目: "项目所在地" };
-export type 线索建档格 = { 分配方式?: number; ownerId?: string; 业务线?: string; 节点?: string; 下一步?: string; 区域去处?: 区域去处[];
+export type 线索建档格 = { /** 市场判定（E-951）：卡上市场成员当场判的结论，原样交给建档向导（服务端按开关和市场成员认，不是大模型生成） */ 市场判定?: unknown; 分配方式?: number; ownerId?: string; 业务线?: string; 节点?: string; 下一步?: string; 区域去处?: 区域去处[];
   /** 原话里说的「分给谁」（模型原样给的名字，1E）：卡上按负责人候选认出唯一一位才预选指定分配 + 那一位（assign-line.ts 认分给），落库只认 分配方式 / ownerId */
   分给?: string;
   /** 指定回复时间（11-17，选填）：卡上人选的两格，北京墙钟「YYYY-MM-DD HH:mm」（lib/project/time-fields.ts） */
@@ -301,6 +301,13 @@ function 收线索建档格(args: Record<string, unknown>): 线索建档格 {
   const 定时 = str(args.定时分配, 20);
   if (北京墙钟转时刻(定时)) 出.定时分配 = 定时;
   if (args.分配方向 === "内贸" || args.分配方向 === "外贸") 出.分配方向 = args.分配方向;
+  // 市场判定（E-951）：卡上市场成员当场判的（合格 / 不合格 + 去向 + 终止原因），只收这三个字符串；认不认、对不对由服务端 认市场判定 说了算
+  const 判 = args.市场判定;
+  if (判 && typeof 判 === "object") {
+    const o = 判 as Record<string, unknown>;
+    const 结论 = str(o.结论, 10), 去向 = str(o.去向, 10), 原因 = str(o.原因, 200);
+    if (结论) 出.市场判定 = { 结论, ...(去向 ? { 去向 } : {}), ...(原因 ? { 原因 } : {}) };
+  }
   return 出;
 }
 

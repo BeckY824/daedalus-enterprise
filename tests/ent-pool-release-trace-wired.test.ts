@@ -19,7 +19,8 @@ vi.mock("@/lib/llm", () => ({ llmEnabled: async () => false }));
 
 import { defaultClient as raw } from "@/lib/prisma";
 import { resetDb } from "./reset";
-import { invalidateSettingsCache } from "@/lib/settings";
+import { invalidateSettingsCache, setSetting } from "@/lib/settings";
+import { 每日上限设置键 } from "@/lib/enterprise/release-cap";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 规则 } from "@/lib/enterprise/rules";
 import { 放进公海, 退回原因选项, 批准放回 } from "@/app/(app)/customers/pool-actions";
@@ -66,6 +67,7 @@ beforeEach(async () => {
   invalidateSettingsCache();
   忘掉企业版范围();
   vi.stubEnv("CRM_ENTERPRISE", "1");
+  await setSetting(每日上限设置键, 20); // E-984：默认不限、不挂审批；本文件的审批用例靠垫满 20 条走限额路径，把每日上限设回 20（同 ent-release-cap20 的做法）
   总管 = await 造人("dir@x", "总管某", "ADMIN", "director");
   上级 = await 造人("mgr@x", "上级某", "MANAGER", "sales_mgr");
   乙 = await 造人("yi@x", "销售乙", "SALES", "sales", 上级.id);

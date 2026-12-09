@@ -44,7 +44,7 @@ async function 满(id: string, 对象 = "o1", 现在 = new Date()) {
   await 记回收(id, "超时", 对象, 现在);
 }
 
-describe("谁能确认恢复（服务端判）", () => {
+describe("M-公海-78 谁能确认恢复（服务端判）", () => {
   it("直属上级能；不自动恢复；恢复后留操作记录并重数", async () => {
     await 满(小王);
     expect(await 回收暂停了(小王)).toBe(true);

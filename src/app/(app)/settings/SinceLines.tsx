@@ -19,6 +19,12 @@ export const 验证时限起算行 = (s: 起算时刻们): 起算行[] => [
   { id: "verify-since", 标: "从这个时刻起算验证时限", 值: s.验证时限, 坏: s.存坏.includes("验证时限") },
 ];
 
+/** 线索验证两个自记起算时刻（E-1006）：线索初判计时、90 分钟找创建人 */
+export const 线索验证起算行 = (s: 起算时刻们): 起算行[] => [
+  { id: "initial-since", 标: "线索初判计时起算", 值: s.初判计时, 坏: s.存坏.includes("初判计时") },
+  { id: "nudge90-since", 标: "90 分钟找创建人起算", 值: s.九十拍, 坏: s.存坏.includes("九十拍") },
+];
+
 export default function SinceLines({ 行们, 关着 = false }: { 行们: 起算行[]; 关着?: boolean }) {
   return (
     <>

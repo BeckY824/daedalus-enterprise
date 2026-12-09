@@ -75,7 +75,12 @@ export type 向导项目 = { name: string; ownerId?: string | null; amount?: num
    * 项目名空着时按客户起名（11-19 客户名称选填）：首页 AI 新线索卡没填客户名称、项目名跟着空，建好客户后按 全称或显名
    * （全称 → 简称 → 客户编号，customer-title.ts）起名，和潜客培育、新客户建好再分同一个口径。向导界面不传，项目名照旧必填
    */
-  跟客户起名?: boolean };
+  跟客户起名?: boolean;
+  /**
+   * 市场判定（E-951，开关 enterprise.market_judge.on 开着、操作人是市场成员才认，别的人 / 开关关着交了也忽略）：
+   * { 结论: 合格 / 不合格, 去向?: 潜客培育 / 终止, 原因?: 终止原因 }；口径见 lib/enterprise/market-judge-core.ts。建档向导、首页 AI 新线索卡共用
+   */
+  市场判定?: unknown };
 /** 下一步时间：企业版开了超时回收时线索、商机阶段必填（lib/project/timeout.ts），没开可不填 */
 /**
  * 阶段：企业版记沟通必选（lib/project/stage-gates.ts 的 记沟通阶段问题），团队版不传、不看。
