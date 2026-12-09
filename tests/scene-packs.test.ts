@@ -9,7 +9,7 @@ const 全关: 现状值 = { 开关: Object.fromEntries(开关表.map((s) => [s.k
 describe("包取值表守卫", () => {
   it("每个开关都在表里；不入包的就是那 5 项", () => {
     for (const s of 开关表) expect(包开关值[s.k]).toBeTruthy();
-    expect([...不入包开关].sort()).toEqual(["coach_rec", "feishu_push", "fill_period", "pending_claim_remind", "sync_feishu"]);
+    expect([...不入包开关].sort()).toEqual(["coach_rec", "feishu_push", "fill_period", "market_judge", "pending_claim_remind", "sync_feishu"]);
   });
   it("子开关打开的包里父开关也打开（父关着子打不开）", () => {
     for (const 包 of 包名们) for (const s of 开关表) {
@@ -62,7 +62,7 @@ describe("预览", () => {
   it("四块 + 指纹齐全；不入包的 5 项永远在不动里", () => {
     for (const 包 of 包名们) {
       const p = 预览(包, 默认现状);
-      expect(p.不动.不入包.sort()).toEqual(["coach_rec", "feishu_push", "fill_period", "pending_claim_remind", "sync_feishu"]);
+      expect(p.不动.不入包.sort()).toEqual(["coach_rec", "feishu_push", "fill_period", "market_judge", "pending_claim_remind", "sync_feishu"]);
       expect(p.指纹).toMatch(/^[0-9a-f]{16}$/);
       expect(p.关掉.every((x) => x.到 !== x.从)).toBe(true);
       expect(p.打开.every((x) => x.到 !== x.从)).toBe(true);

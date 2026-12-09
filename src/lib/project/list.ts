@@ -1,4 +1,5 @@
 import { prisma, defaultClient } from "@/lib/prisma";
+import { 市场判定步 } from "@/lib/enterprise/market-judge-core";
 import { 搜索词, 拆搜索词, 全半角写法, 客户号码条件, 号码藏着 } from "@/lib/search-keyword";
 import { 负责人候选 } from "@/lib/owners";
 import { 看板落列, 看板列键们, 未填标签, 流失细分列键, 拆出的流失of, type 项目行, type 看板合计组, type 看板卡片, type 拆出的流失 } from "./board";
@@ -79,7 +80,7 @@ export function 痕一行(l: { step: string; verdict: string; reason: string | n
 export async function 读验证痕们(projectIds: string[]): Promise<Map<string, string>> {
   const 全文 = new Map<string, string>();
   if (!projectIds.length) return 全文;
-  const 痕 = await 看全部(() => prisma.entLeadVerifyLog.findMany({ where: { projectId: { in: projectIds } }, orderBy: { at: "asc" } }));
+  const 痕 = await 看全部(() => prisma.entLeadVerifyLog.findMany({ where: { projectId: { in: projectIds }, step: { not: 市场判定步 } }, orderBy: { at: "asc" } }));
   if (!痕.length) return 全文;
   const 名 = new Map((await 看全部(() => prisma.user.findMany({ where: { id: { in: [...new Set(痕.map((l) => l.userId))] } }, select: { id: true, name: true } }))).map((u) => [u.id, u.name]));
   const 按项目 = new Map<string, string[]>();

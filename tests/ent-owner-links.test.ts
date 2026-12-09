@@ -106,7 +106,7 @@ describe("名下事项够不着", () => {
     const c = await 客户(丁.id);
     await 项目(c, 丙.id);
     await 活(c, 丙.id);
-    expect(await 查(丙)).toEqual({ 进不了: [c], 改不了: [] });
+    expect(await 查(丙)).toMatchObject({ 进不了: [c], 改不了: [] });
   });
 
   it("项目已结束也算项目负责人；项目在公海不算", async () => {
@@ -121,22 +121,31 @@ describe("名下事项够不着", () => {
     expect(r.改不了).toEqual([公海]);
   });
 
+  it("公海客户：我名下有没进公海的项目、也有我名下的计划，照旧改不了（客户事项挡对公海一律拒，不参与项目豁免）", async () => {
+    const c = await 客户(丁.id);
+    await prisma.customerPool.create({ data: { customerId: c } });
+    await 项目(c, 丙.id);
+    await 活(c, 丙.id);
+    const r = await 查(丙);
+    expect(r.改不了).toContain(c);
+  });
+
   it("市场成员分出去的客户：进不了、改不了", async () => {
     const c = await 客户(丁.id);
     await 活(c, 市场.id);
-    expect(await 查(市场)).toEqual({ 进不了: [c], 改不了: [c] });
+    expect(await 查(市场)).toMatchObject({ 进不了: [c], 改不了: [c] });
   });
 
   it("客户负责人：都够得着", async () => {
     const c = await 客户(丁.id);
     await 活(c, 丁.id);
-    expect(await 查(丁)).toEqual({ 进不了: [], 改不了: [] });
+    expect(await 查(丁)).toEqual({ 进不了: [], 改不了: [], 我负责项目的客户: [] });
   });
 
   it("不是企业版：一律空", async () => {
     vi.stubEnv("CRM_ENTERPRISE", "");
     const c = await 客户(丁.id);
     await 活(c, 市场.id);
-    expect(await 名下事项够不着(市场)).toEqual({ 进不了: [], 改不了: [] });
+    expect(await 名下事项够不着(市场)).toEqual({ 进不了: [], 改不了: [], 我负责项目的客户: [] });
   });
 });

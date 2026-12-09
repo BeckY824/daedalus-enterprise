@@ -7,6 +7,7 @@ import { 超上限标记 } from "@/lib/enterprise/market-transfer";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 能管公海, 能恢复, 能领公海, 能看公海小标 } from "@/lib/enterprise/permissions";
+import { 退回记录范围 } from "@/lib/enterprise/release-cap";
 import { 读公海页 } from "@/lib/enterprise/unified-pool-db";
 import { 渠道筛选选项 } from "@/lib/enterprise/channel-options";
 import { 公海分配候选 } from "@/lib/owners";
@@ -94,6 +95,7 @@ export default async function PoolPage({
       pageSize={pageSize}
       filters={能看小标 ? 筛 : { ...筛, poolTag: "" }}
       能看小标={能看小标}
+      能看退回记录={退回记录范围(me, 权限org) !== null}
       三态开={规则.三态.开}
       渠道筛选项={渠道筛选项}
       能标无效={能分配}

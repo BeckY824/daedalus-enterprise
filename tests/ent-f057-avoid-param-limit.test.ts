@@ -42,6 +42,9 @@ describe.each([5, 150, 1500])("F-057 回避 %i 个公海项目", (N) => {
   let X自己: string[], X回避: string, X丙: string;
 
   beforeEach(async () => {
+    // E-978 冷却按进公海时刻算：固定「现在」= 种子时刻后几天，别随真实时间滑出 90 天
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(时刻(0).getTime() + 3 * 86400000));
     await resetDb();
     invalidateSettingsCache();
     忘掉企业版范围();
@@ -80,6 +83,7 @@ describe.each([5, 150, 1500])("F-057 回避 %i 个公海项目", (N) => {
     忘掉企业版范围();
   });
   afterEach(() => {
+    vi.useRealTimers();
     vi.unstubAllEnvs();
     公海规则.原负责人看得到公海项目 = false;
     忘掉企业版范围();

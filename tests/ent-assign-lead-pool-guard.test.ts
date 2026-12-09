@@ -16,6 +16,7 @@ vi.mock("@/lib/auth", () => ({ requireUser: async () => mocks.user }));
 vi.mock("@/lib/enterprise/switch", () => ({ 企业版: () => true }));
 
 import { prisma } from "@/lib/prisma";
+import { 冷却过完 } from "./helpers/cooldown-elapsed";
 import { 回填放回人列 } from "./helpers/pool-prev-owner-seed";
 import { setSetting } from "@/lib/settings";
 import { resetDb } from "./reset";
@@ -144,6 +145,7 @@ describe("线索公海里的项目：原负责人回避（P-公海-04）", () =>
 
   it("对照：系统管理员指定分回原负责人照放行（X-67）", async () => {
     const P = await 公海项目("外二放的", 外二);
+    await 冷却过完(prisma); // 测的是回避不挡上级指定（X-67），冷却期过了再分；冷却内上级也挡见 ent-return-cooldown-claim.test.ts
     当(老板, "老板");
     expect(await 分配线索({ projectId: P, toUserId: 外二, 原负责人: null })).toEqual({ ok: true });
     expect((await 项目(P)).ownerId).toBe(外二);
