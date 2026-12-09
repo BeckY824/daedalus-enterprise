@@ -207,7 +207,7 @@ export async function 读开关改动(): Promise<开关改动 | 拒> {
     if (!上次[k]) 上次[k] = { 谁: 行.userName || "系统", at: 行.at.toISOString(), 动作 };
   };
   const 规则行们 = 行们.filter((r) => r.entityId === "orgRules");
-  const 规则开关们: 开关键[] = ["hold_cap", "node_timeout", "node_advance", "first_two", "fill_period", "push_perm", "tri_state", "record_only", "record_only_recall"];
+  const 规则开关们: 开关键[] = ["hold_cap", "node_timeout", "node_advance", "first_two", "push_perm", "tri_state", "record_only", "record_only_recall"];
   for (const r of 行们) {
     if (r.entity === "EntOrgSync") {
       const 动作 = 单键动作(r.summary);
