@@ -15,6 +15,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
+import { 认出备注里的号码 } from "../src/lib/enterprise/remark-numbers";
 
 const ROOT = path.resolve(__dirname, "..");
 let 目录 = "", 包 = "", 库 = "";
@@ -46,8 +47,8 @@ beforeEach(() => {
   const db = new DatabaseSync(库);
   db.exec(`
     CREATE TABLE User (id TEXT PRIMARY KEY, name TEXT);
-    CREATE TABLE Customer (id TEXT PRIMARY KEY, customerNo INTEGER, phone TEXT, remark TEXT, updatedAt INTEGER);
-    CREATE TABLE Contact (id TEXT PRIMARY KEY, customerId TEXT, phone TEXT, remark TEXT, updatedAt INTEGER);
+    CREATE TABLE Customer (id TEXT PRIMARY KEY, customerNo INTEGER, phone TEXT, remark TEXT, updatedAt INTEGER, deletedAt INTEGER);
+    CREATE TABLE Contact (id TEXT PRIMARY KEY, customerId TEXT, phone TEXT, remark TEXT, updatedAt INTEGER, deletedAt INTEGER);
     CREATE TABLE ContactMethod (id TEXT PRIMARY KEY, customerId TEXT NOT NULL, contactId TEXT, kind TEXT NOT NULL, value TEXT NOT NULL, numberKey TEXT NOT NULL,
       formatStatus TEXT NOT NULL DEFAULT 'ok', region TEXT, createdAt INTEGER NOT NULL);
     CREATE TABLE EntDictItem (id TEXT PRIMARY KEY, kind TEXT, name TEXT, sort INTEGER, active BOOLEAN NOT NULL DEFAULT 1);
@@ -55,8 +56,8 @@ beforeEach(() => {
     CREATE TABLE FollowUp (id TEXT PRIMARY KEY, type TEXT);
     CREATE TABLE CustomerExtra (customerId TEXT PRIMARY KEY, whatsapp TEXT);
     INSERT INTO User VALUES ('u-op', '执行账号');
-    INSERT INTO Customer VALUES ('c1', 101, '13800000001', NULL, 5), ('c2', 102, NULL, 'Telegram：@acct_two', 6);
-    INSERT INTO Contact VALUES ('k1', 'c1', '13800000002', '老备注', 7);
+    INSERT INTO Customer VALUES ('c1', 101, '13800000001', NULL, 5, NULL), ('c2', 102, NULL, 'Telegram：@acct_two', 6, NULL);
+    INSERT INTO Contact VALUES ('k1', 'c1', '13800000002', '老备注', 7, NULL);
     INSERT INTO ContactMethod VALUES
       ('m1', 'c1', NULL, 'whatsapp', '138 0000 0001', '13800000001', 'ok', NULL, 1),
       ('m2', 'c1', 'k1', 'whatsapp', '13800000002', '13800000002', 'ok', NULL, 2),
@@ -115,6 +116,28 @@ describe("空跑 / 写 / 再跑", () => {
     expect(样子()).toBe(前);
   });
 
+  it("按原因出数：已有手机号（含仅变体）/ 同客户同号只留一条；撞别家只报不拦；软删联系人的号不算已有", () => {
+    const db = new DatabaseSync(库);
+    db.exec(`
+      INSERT INTO Customer VALUES ('c3', 103, NULL, NULL, 8, NULL);
+      INSERT INTO Contact VALUES ('k3', 'c3', '13700000001', NULL, 9, 1);
+      INSERT INTO ContactMethod VALUES
+        ('m10', 'c3', NULL, 'whatsapp', '13700000001', '13700000001', 'ok', NULL, 10),
+        ('m11', 'c3', NULL, 'whatsapp', '13700000002', '13700000002', 'ok', NULL, 11),
+        ('m15', 'c3', NULL, 'phone', '8613700000002', '8613700000002', 'ok', NULL, 15),
+        ('m12', 'c3', 'k3', 'phone', '13700000003', '13700000003', 'ok', NULL, 12),
+        ('m13', 'c3', NULL, 'whatsapp', '13700000003', '13700000003', 'ok', NULL, 13),
+        ('m14', 'c3', NULL, 'whatsapp', '13800000001', '13800000001', 'ok', NULL, 14);
+    `);
+    db.close();
+    const r = 跑([库, "--dry-run", ...必带]);
+    expect(r.code, r.out).toBe(0);
+    // 新增：m10（软删联系人 k3 的号 → 转手机）、m11（子表老行键带 86、WhatsApp 不带 → 仅变体去重）、m13（挂已删 k3 的子表手机不算 → 转手机）、m14（转手机且撞 c1 的电话）
+    expect(r.out).toContain("汇总：WhatsApp 去重 4 条（其中同客户已有手机号 3），转手机号 6 条");
+    expect(r.out).toContain("去重分原因：同客户已有手机号 3（其中仅靠带不带 86 的号键变体认成同号 1）；同客户另一条 WhatsApp 同号只留一条 1");
+    expect(r.out).toContain("转成手机号后与别的客户手机号相同 1 条");
+  });
+
   it("--expect 不一致：整批不写、退出码 1", () => {
     const 前 = 样子();
     const r = 跑([库, "--write", "--expect", "9/9/9", ...必带], true);
@@ -148,5 +171,13 @@ describe("空跑 / 写 / 再跑", () => {
     const 再写 = 跑([库, "--write", "--expect", "0/0/0", ...必带], true);
     expect(再写.code, 再写.out).toBe(0);
     expect(读("SELECT id FROM AuditLog")).toHaveLength(11);
+  });
+});
+
+describe("Telegram 写进备注后不会被当成号码", () => {
+  it("纯数字账号带「Telegram：」前缀：备注里认号码的函数不认、原样留", () => {
+    const 备注 = "老备注；Telegram：123456789";
+    expect(认出备注里的号码(备注)).toEqual({ 号们: [], 剩: 备注 });
+    expect(认出备注里的号码("Telegram：13800000001")).toEqual({ 号们: [], 剩: "Telegram：13800000001" });
   });
 });

@@ -12,6 +12,10 @@
  *       formatStatus 记 验号码 的状态（格式错误 / 无法识别：不挡、只标，同导入老数据）
  *   kind = telegram → 「Telegram：<账号>」追加进备注（已经有这一句不重复追加）后删那一行
  *   字典 contactKind 的 WhatsApp（dict-contactKind-4）、Telegram（dict-contactKind-7）两项停用（不删行：老号显示老叫法）
+ * 写前必须整库备份（拷 crm.db 连同 -wal / -shm，或 sqlite3 .backup）；回滚 = 还原这份备份，或按 AuditLog 的 detail「旧」整行回写（批次前缀可筛出本批）。
+ * 「已有手机号」不含软删联系人（Contact.deletedAt 非空）的电话，也不含 contactId 指向软删联系人的子表手机行。
+ * 汇总分原因出数（去重：同客户已有手机号 / 其中仅靠带不带 86 的变体认成同号 / 同客户另一条 WhatsApp 同号），另报「转手机号后与别的客户手机号相同」N 条（只报不拦，按 numberKey 比）。
+ * Telegram 写进备注用「Telegram：账号」前缀；备注里认号码的函数（remark-numbers.ts 认出备注里的号码）只认 邮箱 / 微信 / 阿里国际站ID 行头，不认 Telegram，纯数字账号也不会被当号码。
  * 不碰：Contact / Customer 的电话、邮箱、微信三格，updatedAt（不动乐观锁版本），号码以外的任何表。
  *
  * **只写副本 / 测试库**：正式库写入是另一单（T-0301，先报 Even 再写），本脚本开发阶段只在空库 / 夹具上演练。
@@ -71,37 +75,47 @@ const OP = 一('SELECT id, name FROM "User" WHERE id = ?', 操作人id) as { id:
 if (!OP) 停(`找不到操作人「${操作人id}」（--操作人 要填账号的 userId）`);
 
 type 计划 = {
-  去重: { id: string; customerId: string; 因: "同客户已有手机号" | "同客户另一条 WhatsApp 同号" }[];
-  转手机: { id: string; customerId: string; 新: { value: string; numberKey: string; formatStatus: string; region: string | null } }[];
+  去重: { id: string; customerId: string; 因: "同客户已有手机号" | "同客户另一条 WhatsApp 同号"; 仅变体?: boolean }[];
+  转手机: { id: string; customerId: string; 撞别家?: boolean; 新: { value: string; numberKey: string; formatStatus: string; region: string | null } }[];
   转备注: { id: string; customerId: string; 去处: "联系人备注" | "客户备注"; 句: string; 新备注: string; 旧备注: string | null; 表: "Contact" | "Customer"; 表id: string }[];
   字典: string[];
 };
 
 function 算计划(): 计划 {
   const 客户们 = new Map<string, Set<string>>(); // customerId → 已有手机号的键（含老行带 86 的写法）
+  const 原键们 = new Map<string, Set<string>>(); // customerId → 已有手机号的原键（不含变体）
+  const 谁有 = new Map<string, Set<string>>(); // 号键 → 有这个号的客户们（未删客户；跨客户比对用）
   const 加键 = (c: string, 号: unknown, 键直接 = false) => {
     if (typeof 号 !== "string" || !号.trim()) return;
     const k = 键直接 ? 号 : 通号键(号);
     if (!k) return;
     const s = 客户们.get(c) ?? new Set<string>();
-    for (const v of 号键变体(k)) s.add(v);
+    for (const v of [...号键变体(k), ...(键直接 ? 号键变体(通号键(k) || k) : [])]) s.add(v); // 老行子表键可能带着 86：归一后的写法也认
     客户们.set(c, s);
+    const o = 原键们.get(c) ?? new Set<string>();
+    o.add(k);
+    原键们.set(c, o);
+    if (!已删客户.has(c)) for (const v of 号键变体(通号键(k) || k)) { const w = 谁有.get(v) ?? new Set<string>(); w.add(c); 谁有.set(v, w); }
   };
+  const 已删客户 = new Set(全(`SELECT id FROM "Customer" WHERE "deletedAt" IS NOT NULL`).map((r) => String(r.id)));
   for (const r of 全(`SELECT id, phone FROM "Customer" WHERE phone IS NOT NULL AND phone <> ''`)) 加键(String(r.id), r.phone);
-  for (const r of 全(`SELECT "customerId" c, phone FROM "Contact" WHERE phone IS NOT NULL AND phone <> ''`)) 加键(String(r.c), r.phone);
-  for (const r of 全(`SELECT "customerId" c, "numberKey" k FROM "ContactMethod" WHERE kind = 'phone'`)) 加键(String(r.c), r.k, true);
+  // 软删联系人的电话、挂在软删联系人上的子表手机行都不算「已有」
+  for (const r of 全(`SELECT "customerId" c, phone FROM "Contact" WHERE "deletedAt" IS NULL AND phone IS NOT NULL AND phone <> ''`)) 加键(String(r.c), r.phone);
+  for (const r of 全(`SELECT "customerId" c, "numberKey" k FROM "ContactMethod" WHERE kind = 'phone'
+      AND ("contactId" IS NULL OR "contactId" IN (SELECT id FROM "Contact" WHERE "deletedAt" IS NULL))`)) 加键(String(r.c), r.k, true);
 
   const p: 计划 = { 去重: [], 转手机: [], 转备注: [], 字典: [] };
   const 本次留 = new Map<string, Set<string>>(); // 同客户两条 WhatsApp 同号：留最早一条
   for (const m of 全(`SELECT * FROM "ContactMethod" WHERE kind = 'whatsapp' ORDER BY "createdAt", id`)) {
     const id = String(m.id), c = String(m.customerId), 键 = 通号键(String(m.value ?? "")) || String(m.numberKey ?? "");
-    if (键 && 客户们.get(c)?.has(键)) { p.去重.push({ id, customerId: c, 因: "同客户已有手机号" }); continue; }
+    if (键 && 客户们.get(c)?.has(键)) { p.去重.push({ id, customerId: c, 因: "同客户已有手机号", 仅变体: !原键们.get(c)?.has(键) }); continue; }
     const 留 = 本次留.get(c) ?? new Set<string>();
     if (键 && 留.has(键)) { p.去重.push({ id, customerId: c, 因: "同客户另一条 WhatsApp 同号" }); continue; }
     if (键) { 留.add(键); 本次留.set(c, 留); }
     const r = 验号码("手机号", String(m.value ?? ""), { 放过占位: true });
+    const 撞别家 = !!键 && [...(谁有.get(键) ?? [])].some((x) => x !== c);
     p.转手机.push({
-      id, customerId: c,
+      id, customerId: c, 撞别家,
       新: r.ok
         ? { value: r.值, numberKey: r.键, formatStatus: "ok", region: 号码归属地("手机号", r.值)?.文字 ?? null }
         : { value: String(m.value ?? ""), numberKey: String(m.numberKey ?? 键), formatStatus: r.状态, region: null },
@@ -195,7 +209,10 @@ for (const x of P!.转手机) 说(`${编号(一(`SELECT "customerNo" n FROM "Cus
 for (const x of P!.转备注) 说(`${编号(一(`SELECT "customerNo" n FROM "Customer" WHERE id = ?`, x.customerId)?.n)}\t${写 ? "已" : "将"}转备注\t${x.id}\t${x.表id ? x.去处 : "（联系人和客户都找不到，只删行）"}`);
 for (const d of P!.字典) 说(`字典\t${写 ? "已" : "将"}停用\t${d}`);
 const 未过 = P!.转手机.filter((x) => x.新.formatStatus !== "ok").length;
-说(`汇总：WhatsApp 去重 ${P!.去重.length} 条（其中同客户已有手机号 ${P!.去重.filter((x) => x.因 === "同客户已有手机号").length}），转手机号 ${P!.转手机.length} 条（其中格式未过 ${未过}），Telegram 转备注 ${P!.转备注.length} 条；涉及客户 ${客户数(P!)} 家；字典项停用 ${P!.字典.length} 个`);
+const 已有 = P!.去重.filter((x) => x.因 === "同客户已有手机号");
+说(`汇总：WhatsApp 去重 ${P!.去重.length} 条（其中同客户已有手机号 ${已有.length}），转手机号 ${P!.转手机.length} 条（其中格式未过 ${未过}），Telegram 转备注 ${P!.转备注.length} 条；涉及客户 ${客户数(P!)} 家；字典项停用 ${P!.字典.length} 个`);
+说(`去重分原因：同客户已有手机号 ${已有.length}（其中仅靠带不带 86 的号键变体认成同号 ${已有.filter((x) => x.仅变体).length}）；同客户另一条 WhatsApp 同号只留一条 ${P!.去重.length - 已有.length}`);
+说(`只报不拦：转成手机号后与别的客户手机号相同 ${P!.转手机.filter((x) => x.撞别家).length} 条（按号键比，不含已删客户；写入照转）`);
 if (!写) 说(`写入时带：--expect ${计数(P!)}`);
 说(写 ? `已写，批次 ${批次}；AuditLog 的 detail「旧」记着改前整行，要恢复照它回写` : "空跑结束，一行没写");
 db.close();
