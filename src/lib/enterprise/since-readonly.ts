@@ -5,9 +5,9 @@
  */
 import { getSetting } from "@/lib/settings";
 import { 超时转生效key, 历史起算key } from "@/lib/enterprise/reply-overdue";
-import { 验证时限生效key } from "@/lib/project/lead-verify-timeout";
+import { 验证时限生效key, 初判计时生效key, 九十拍生效key } from "@/lib/project/lead-verify-timeout";
 
-export type 起算键 = "超时转" | "历史起算" | "验证时限";
+export type 起算键 = "超时转" | "历史起算" | "验证时限" | "初判计时" | "九十拍";
 export type 起算时刻们 = {
   /** 超时自动转：从这个时刻起算（开关从关拨到开时重记） */
   超时转: string | null;
@@ -15,6 +15,10 @@ export type 起算时刻们 = {
   历史起算: string | null;
   /** 重复咨询验证时限：实际起算 = max(验证时限自记时刻, 超时转起算时刻)；超时转读不出 = null */
   验证时限: string | null;
+  /** 线索初判计时：从这个时刻起算（之后新进入初判这一步的线索才计时）；没记 = null */
+  初判计时: string | null;
+  /** 90 分钟找创建人：从这个时刻起算（之后新进入的才走 30/60/90 节拍和代判）；没记 = null */
+  九十拍: string | null;
   /** 库里有值但读不出时刻的（和「没设 = 未启用」分开显示） */
   存坏: 起算键[];
 };
@@ -37,22 +41,28 @@ function 读时刻(v: unknown): Date | null {
 }
 
 export async function 读起算时刻(现在: Date = new Date()): Promise<起算时刻们> {
-  const [a, b, c] = await Promise.all([
+  const [a, b, c, d, e] = await Promise.all([
     getSetting<unknown>(超时转生效key),
     getSetting<unknown>(历史起算key),
     getSetting<unknown>(验证时限生效key),
+    getSetting<unknown>(初判计时生效key),
+    getSetting<unknown>(九十拍生效key),
   ]);
-  const ta = 读时刻(a), tb = 读时刻(b), tc = 读时刻(c);
+  const ta = 读时刻(a), tb = 读时刻(b), tc = 读时刻(c), td = 读时刻(d), te = 读时刻(e);
   // 验证时限实际生效 = max(自己记的, 超时转的)；超时转读不出时模块每遍按「现在」算（一条都不计），这里显示 null
   const 验证 = ta && tc ? new Date(Math.max(ta.getTime(), tc.getTime())) : null;
   const 存坏: 起算键[] = [];
   if (a != null && !ta) 存坏.push("超时转");
   if (b != null && !tb) 存坏.push("历史起算");
   if ((c != null && !tc) || (a != null && !ta)) 存坏.push("验证时限");
+  if (d != null && !td) 存坏.push("初判计时");
+  if (e != null && !te) 存坏.push("九十拍");
   return {
     超时转: ta ? 北京时刻话(a) : null,
     历史起算: tb ? `${北京时刻话(b)}${tb.getTime() > 现在.getTime() ? "（未到）" : ""}` : null,
     验证时限: 验证 ? 北京时刻话(验证.toISOString()) : null,
+    初判计时: td ? 北京时刻话(d) : null,
+    九十拍: te ? 北京时刻话(e) : null,
     存坏,
   };
 }

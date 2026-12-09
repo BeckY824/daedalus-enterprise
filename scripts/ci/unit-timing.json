@@ -333,7 +333,7 @@
   "tests/ent-cust-status-auto.test.ts": 0.0,
   "tests/ent-cust-transfer-auto.test.ts": 2.3,
   "tests/ent-cust-transfer-auto.ui.test.ts": 27.8,
-  "tests/ent-cust-type-merge.test.ts": 0.5,
+  "tests/ent-cust-type-no-attr.test.ts": 0.5,
   "tests/ent-customer-assignway.test.ts": 2.0,
   "tests/ent-customer-detail-scroll.ui.test.ts": 30.3,
   "tests/ent-customer-follow-feed-once.test.ts": 0.4,

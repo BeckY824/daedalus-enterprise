@@ -46,7 +46,9 @@ import { 创建人只读话, 创建人或同事只读话, 虚线只读话 } from
 import { getBusiness } from "@/lib/business";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 待分配不能转让, 占着待分配的项目在内 } from "@/lib/enterprise/await-assign";
-import { 标计划归属, 滤同事项目计划, 数同事在推项目的计划 } from "@/lib/enterprise/plan-owner-view";
+import { 公海事项锁话 } from "@/lib/enterprise/colleague-item";
+import { 同事项目标签们 } from "@/lib/enterprise/plan-project-label";
+import { 标计划归属, 滤同事项目计划, 数同事在推项目的计划, 待办可操作 } from "@/lib/enterprise/plan-owner-view";
 import { 正在切换视图 } from "@/lib/enterprise/view-as";
 import { 能发起客户背调 } from "@/lib/research/ent-store";
 import { 客户背调开着 } from "@/lib/research/ent-switch";
@@ -176,7 +178,7 @@ export default async function CustomerDetailPage({
   const 占位P = 项目行P ? 项目行P.then((ps) => 占着待分配的项目在内(me.id, ps)) : Promise.resolve(false);
   // 客户详情合并（11-12 第 2 批）：企业版项目模式下右边是项目区，?project=<id> 选页签；按项目详情页同一个取数读当前项目
   // 右栏不摆「项目进程变更」卡（11-24 挪进「历史变更」弹窗）：当前项目不取那 200 条节点记录
-  const 项目区P = 项目们P ? 项目们P.then((ps) => 读项目区(me, customer.id, ps, sp.project ?? null, { 不取留痕: true })) : Promise.resolve(null);
+  const 项目区P = 项目们P ? 项目们P.then((ps) => 读项目区(me, customer.id, ps, sp.project ?? null, { 不取留痕: true, 客户负责人: 企 && !customer.pool && customer.salesOwnerId === me.id })) : Promise.resolve(null);
   const aiP = llmEnabled();
   // 待办计划那 20 条：下面「只项目几样」和「归属人们」共用同一次查询（归属人取这 20 条的 ownerId，不另查一遍）
   const 待办计划P = 只项目 ? prisma.followPlan.findMany({ where: { customerId: customer.id, done: false }, orderBy: [{ plannedAt: "asc" }, { id: "asc" }], take: 20 }) : null;
@@ -271,7 +273,7 @@ export default async function CustomerDetailPage({
     企
       ? (待办计划P ?? Promise.resolve([] as { ownerId: string }[]))
           .then(async (待办们) => {
-            const 负责人们 = [...new Set([...待办们, ...customer.plans].map((p) => p.ownerId))];
+            const 负责人们 = [...new Set([...待办们, ...customer.plans, ...customer.tasks].map((p) => p.ownerId))];
             if (!负责人们.some((x) => x !== me.id)) return {} as Record<string, { name: string; bizRole: string | null }>;
             const [us, ms] = await Promise.all([
               prisma.user.findMany({ where: { id: { in: 负责人们 } }, select: { id: true, name: true } }),
@@ -299,7 +301,10 @@ export default async function CustomerDetailPage({
   const [[汇总, 跟进去处, 可见项目], 转让选项, 全待办计划] = 只项目几样 ?? [[null, null, null], null, null];
   // 同事项目上的待办计划不露标题 / 负责人 / 链接，只数条数（P0-3，P-看-12、P-界面-62）：留下没挂项目的（含 P-转-10 市场留下的）、挂在我看得到的项目上的、本人的；
   // 可见项目用沟通汇总已算好的那一份，不另查库。「下次跟进」那一条同口径：被滤掉的话换成留下的里最早的
-  const 滤过 = 全待办计划 && 可见项目 ? 滤同事项目计划(全待办计划, 可见项目, me.id) : null;
+  // E-1005（Even 12-07）：我是这位客户的负责人 = 名下全部计划、待办的内容都看得到（挂在我看不到的同事项目上的，项目名不露、标「同事在推的项目」，P-看-12），只能动自己的；
+  // 系统管理员、不是客户负责人的角色行为不变
+  const 我是客户负责人 = 企 && !customer.pool && customer.salesOwnerId === me.id;
+  const 滤过 = 全待办计划 && 可见项目 ? 滤同事项目计划(全待办计划, 可见项目, me.id, 我是客户负责人) : null;
   const 待办计划 = 滤过 ? 滤过.留下 : 全待办计划;
   // 只数挂在还在推的同事项目上的（已结束 / 公海里的不数）：有被藏的才多查一句，没有就不查
   const 隐藏项目ids = 滤过 ? [...new Set(滤过.隐藏.flatMap((p) => (p.projectId ? [p.projectId] : [])))] : [];
@@ -307,13 +312,22 @@ export default async function CustomerDetailPage({
   const 同事待办数 = 滤过 ? 数同事在推项目的计划(滤过.隐藏, 在推的) : 0;
   if (滤过 && 可见项目) {
     const 候选 = 要看的计划 ? customer.plans : [...customer.plans, ...滤过.留下.filter((p) => !customer.plans.some((x) => x.id === p.id))];
-    customer.plans = earliestScheduled(滤同事项目计划(候选, 可见项目, me.id).留下, (p) => scheduleOrder(p.plannedAt, p.plannedOn), 1);
+    customer.plans = earliestScheduled(滤同事项目计划(候选, 可见项目, me.id, 我是客户负责人).留下, (p) => scheduleOrder(p.plannedAt, p.plannedOn), 1);
   }
   const 我是系统管理员 = 企 && 是系统管理员(me, 组织);
   // 「查重留痕」只读卡（二阶段 4.4）：开关默认关，关着 / 没权限 0 查询；开着且有权才读台账两句（总数 + 近 20 条）
   const 留痕卡 = 企 && 查重留痕卡开着() && 能看留痕卡(me, 组织, customer) ? await 读留痕卡(customer.id) : null;
-  const 标过的计划 = 企 ? 标计划归属(customer.plans, me.id, 我是系统管理员, 归属人们)[0] : null;
-  const 标过的待办计划 = 待办计划 ? (企 ? 标计划归属(待办计划, me.id, 我是系统管理员, 归属人们) : 待办计划.map((p) => ({ ...p, 他人: false, 可操作: true, 标签: null }))) : undefined;
+  // 我看不到的同事项目（只在客户负责人看全时有用）：这些项目上的计划标签写项目名 + 当前节点名（E-1011）
+  // E-1011：标签写实际项目名 + 当前节点名（项目 id → 标签），只露名称不给链接、不露负责人
+  const 看不到的ids = 我是客户负责人 && 可见项目 ? [...new Set((全待办计划 ?? []).flatMap((p) => (p.projectId && !可见项目.has(p.projectId) ? [p.projectId] : [])))] : [];
+  const 看不到的项目 = await 同事项目标签们(customer.id, 看不到的ids);
+  // E-1011：只是这位客户上某个项目的负责人（不是客户负责人）也只能动自己名下的待办、计划，别人的（含客户负责人的）只能看
+  const 我是项目负责人 = 企 && !customer.pool && !我是客户负责人 && !我是系统管理员 && !!(await 看全部(() => prisma.project.findFirst({ where: { customerId: customer.id, ownerId: me.id, pooledAt: null }, select: { id: true } })));
+  const 只动自己的 = 我是客户负责人 || 我是项目负责人;
+  // 公海客户上的待办、计划，不管谁名下、什么角色都不给勾 / 改 / 删（服务端 客户事项挡 一律「先领取再改」，两边同一句）
+  const 公海锁 = <T extends { 可操作?: boolean; 标签?: string | null }>(x: T): T => (企 && 在公海 ? { ...x, 可操作: false, 标签: x.标签 ?? 公海事项锁话 } : x);
+  const 标过的计划 = 企 ? 标计划归属(customer.plans, me.id, 我是系统管理员, 归属人们, 看不到的项目).map(公海锁)[0] : null;
+  const 标过的待办计划 = 待办计划 ? (企 ? 标计划归属(待办计划, me.id, 我是系统管理员, 归属人们, 看不到的项目).map(公海锁) : 待办计划.map((p) => ({ ...p, 他人: false, 可操作: true, 标签: null }))) : undefined;
   // 号码类的几种（手机、座机、WhatsApp、传真）和电话一样过脱敏器；微信、邮箱、旺旺：藏的角色照旧，公海里只留前 2 位（联系方式脱敏）
   const 联系人一行 = (c: (typeof customer.contacts)[number], 主在公海 = false) => {
     const 出 = 联系方式脱敏(号藏, 在公海 || 主在公海);
@@ -530,6 +544,9 @@ export default async function CustomerDetailPage({
         dueHasTime: t.dueHasTime,
         done: t.done,
         ...(t.carriedFrom ? { 接手自: t.carriedFrom } : {}),
+        // E-1005：客户负责人看得到同事名下的待办，只能看；不是客户负责人 / 系统管理员 / 本人名下的照旧
+        ...(企 && !待办可操作(t.ownerId, me.id, 我是系统管理员, 只动自己的) ? { 他人: true, 可操作: false, 标签: (归属人们[t.ownerId]?.name ?? "同事") + "的待办" } : {}),
+        ...(企 && 在公海 && 待办可操作(t.ownerId, me.id, 我是系统管理员, 只动自己的) ? { 可操作: false, 标签: 公海事项锁话 } : {}),
       }))}
       plan={
         customer.plans[0]

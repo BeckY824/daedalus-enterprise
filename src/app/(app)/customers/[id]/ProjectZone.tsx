@@ -13,6 +13,8 @@ import { 客户页项目地址 } from "@/lib/project/customer-detail-href";
 import { 放弃参数 } from "@/lib/enterprise/lead-giveup-core";
 import { 异议页名, 异议页地址 } from "@/lib/project/profile-undo-hint";
 import type { 项目区槽 } from "./types";
+import { 同事项目区, type 同事项目行 } from "./ColleagueProjectRows";
+export type { 同事项目行 };
 import type { 项目动作键 } from "../../projects/[id]/project-menu";
 
 /** 项目区切换行上的一个项目：名字 + 当前节点（有结局写结局）+ 所在阶段 */
@@ -33,6 +35,10 @@ export type 项目区数据 = {
   页签们: 项目页签[];
   /** 看不到的同事项目个数：只显示带锁的个数，点不开（P-看-12 只给个数） */
   锁数: number;
+  /** E-1016：只给客户负责人本人（别组、别线的也列）：他看不到的同事项目，一行一个；有了就不再摆「同事项目 N」的锁。没有 = 不给 */
+  同事项目行?: 同事项目行[];
+  /** 上面那份名单背后一共几个（名单只列前若干条，多的写「等共 N 个」） */
+  同事项目共?: number;
   /** 我自己建、已分给销售的项目个数（只看进度，不当页签、不计入锁数）：空状态说「有 N 个项目已分给销售」；没有 = 不给 */
   只看进度数?: number;
   /** 上面那几个项目的去处：客户页「我分出去的」，搜到最近那个并高亮（同 projects/[id]/load.ts 市场转向地址） */
@@ -288,7 +294,7 @@ export function ProjectSwitch({ 数据, 当前id }: { 数据: 项目区数据; �
             {t.冷天数 != null && <span className="cd-cold" title={`${t.冷天数} 天没有推进`}>冷</span>}
           </span>
         )}
-        <锁格 数={数据.锁数} />
+        <锁格 数={数据.同事项目行?.length ? 0 : 数据.锁数} />
         <div className="cd-pj-ruler" ref={尺} aria-hidden>
           <b className="cd-pj-sample is-one">{合同号样本}</b>
         </div>
@@ -342,7 +348,7 @@ export function ProjectSwitch({ 数据, 当前id }: { 数据: 项目区数据; �
           </Dropdown>
         )}
       </div>
-      <锁格 数={数据.锁数} />
+      <锁格 数={数据.同事项目行?.length ? 0 : 数据.锁数} />
       {/* 量尺：每颗胶囊按真样式量一遍宽，读屏不念、点不到 */}
       <div className="cd-pj-ruler" ref={尺} aria-hidden>
         {页签们.map((t) => <span key={t.id} className={`cd-pj-pill${t.id === 当前id ? " on" : ""}`}><胶囊身 t={t} /></span>)}
@@ -390,6 +396,7 @@ export default function ProjectZone({ 数据, 槽, 挂动作, 报忙 }: { 数据
         {/* 没有项目也有提醒：仍在项目区（中栏）顶上 */}
         {槽.提醒 && <div className="cd-alert">{槽.提醒}</div>}
         <div className="cd-zh"><ProjectSwitch 数据={数据} 当前id={null} /></div>
+        <同事项目区 们={数据.同事项目行} 共={数据.同事项目共} />
         <div className="cd-empty" data-testid="project-zone-empty">
           {/* 名下有我能记售后回访的交付结清项目（我看不到它，所以没有页签）：不说「还没有项目」，指到下面的「记售后回访」（3703 实操 r84）；
               同事还有锁着的项目时不说「没有在推的项目」（同事可能正在推），说我这边看不到 */}
@@ -444,6 +451,7 @@ export default function ProjectZone({ 数据, 槽, 挂动作, 报忙 }: { 数据
       嵌入={{
         页签行: <ProjectSwitch 数据={数据} 当前id={当前.p.id} />,
         转走回执: <转走回执条 们={数据.转走回执} />,
+        同事项目: <同事项目区 们={数据.同事项目行} 共={数据.同事项目共} />,
         提醒: 槽.提醒,
         挂动作,
         报忙,

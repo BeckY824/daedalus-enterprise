@@ -213,20 +213,21 @@ describe("P-转-48 转满 3 次留在最后一位", () => {
     const p = await prisma.project.create({ data: { name: "老线索", customerId: cid, ownerId: 甲.id, creatorId: 市场成员.id, phase: "线索", node: "潜客培育", bizLine: "内贸", createdAt: 京(`${距基准(-60)} 00:00`) } });
     await setSetting(历史起算key, 京(`${周二} 00:00`).toISOString());
     invalidateSettingsCache();
-    // 北京「周二」（基准周一+1）：08:00 起算，08:30 提醒、09:00 再提醒、09:30 转；接手人 10:00 / 10:30 / 11:00 转；11:30 / 12:00 / 12:30 转（共 3 次）
-    for (const t of ["08:00", "08:30", "09:00", "09:30", "10:00", "10:30", "11:00", "11:30", "12:00", "12:30"]) await 超时转扫一遍(京(`${周二} ${t}`));
+    // E-994 5B：历史起算 00:00 落免打扰 → 周二 08:30 起算（旧口径 08:00），09:00 提醒、09:30 再提醒、10:00 转；接手人从被收回那一刻起算：
+    // 10:30 / 11:00 / 11:30 转；12:00 / 12:30 / 13:00 转（共 3 次）
+    for (const t of ["08:00", "08:30", "09:00", "09:30", "10:00", "10:30", "11:00", "11:30", "12:00", "12:30", "13:00"]) await 超时转扫一遍(京(`${周二} ${t}`));
     expect(await 已自动转次数(p.id)).toBe(自动转上限);
     const 最后 = (await prisma.project.findUniqueOrThrow({ where: { id: p.id } })).ownerId;
     expect(最后).not.toBe(甲.id);
-    // 第 4 次：13:00 提醒（写明不再转）、13:30 再提醒、14:00 该收回的点不转，只提醒直属市场管理一条
-    expect(await 超时转扫一遍(京(`${周二} 13:00`))).toMatchObject({ 提醒: 1, 转出: 0 });
+    // 第 4 次（E-994 5B，整体后移 30 分钟）：13:30 提醒（写明不再转）、14:00 再提醒、14:30 该收回的点不转，只提醒直属市场管理一条
     expect(await 超时转扫一遍(京(`${周二} 13:30`))).toMatchObject({ 提醒: 1, 转出: 0 });
-    expect(await 超时转扫一遍(京(`${周二} 14:00`))).toMatchObject({ 转出: 0, 没转成: 0 });
+    expect(await 超时转扫一遍(京(`${周二} 14:00`))).toMatchObject({ 提醒: 1, 转出: 0 });
+    expect(await 超时转扫一遍(京(`${周二} 14:30`))).toMatchObject({ 转出: 0, 没转成: 0 });
     expect((await prisma.project.findUniqueOrThrow({ where: { id: p.id } })).ownerId).toBe(最后);
     expect(await 已自动转次数(p.id)).toBe(3);
     expect(await 满通知(市管.id)).toHaveLength(1);
     for (const 别人 of [别的市管, 老板, 市场成员]) expect(await 满通知(别人.id)).toHaveLength(0);
-    await 超时转扫一遍(京(`${周二} 14:30`));
+    await 超时转扫一遍(京(`${周二} 15:00`));
     expect(await 已自动转次数(p.id)).toBe(3);
     expect(await 满通知(市管.id)).toHaveLength(1);
   });
@@ -385,6 +386,9 @@ describe("P-转-48 转满 3 次留在最后一位", () => {
     await prisma.entMember.create({ data: { userId: 销管.id, bizRole: "sales_mgr" } });
     await prisma.entMember.update({ where: { userId: 丁.id }, data: { managerId: 销管.id } });
     忘掉企业版范围();
+    // E-994 5B：转 3 次在 3.5 小时内连着转，冷却里的原负责人不再挑（E-926），停用一位后 4 位销售只剩 2 位可接 → 补第 5 位销售，保持「转满 3 次」
+    const 戊 = await 造人("wu", "戊");
+    await prisma.entMember.create({ data: { userId: 戊.id, bizRole: "sales", line: "内贸" } });
     const id = await 建线索(甲, 丁, 京(`${周五} 15:00`));
     await prisma.user.update({ where: { id: 丁.id }, data: { active: false } });
     忘掉企业版范围();
@@ -422,6 +426,9 @@ describe("P-转-48 转满 3 次留在最后一位", () => {
   it("E-532 销售的直属上级已停用：只记日志不报错，谁都不提醒", async () => {
     await prisma.entMember.update({ where: { userId: 丁.id }, data: { managerId: 乙.id } });
     忘掉企业版范围();
+    // E-994 5B：转 3 次在 3.5 小时内连着转，冷却里的原负责人不再挑（E-926），停用一位后 4 位销售只剩 2 位可接 → 补第 5 位销售，保持「转满 3 次」
+    const 戊 = await 造人("wu", "戊");
+    await prisma.entMember.create({ data: { userId: 戊.id, bizRole: "sales", line: "内贸" } });
     const id = await 建线索(甲, 丁, 京(`${周五} 15:00`));
     await prisma.user.update({ where: { id: 乙.id }, data: { active: false } });
     忘掉企业版范围();
@@ -469,13 +476,14 @@ describe("P-转-49 公司自定放假日 / 补班日", () => {
     expect(规整公司自定日("不是数组")).toEqual([]);
   });
 
-  it("超时转：放假日整天不执行、提醒顺延到下一个工作日 09:00；周六补班日照常计时", () => {
-    // 周二 21:30 起算：22:30 该提醒落夜里 → 次日 09:00；次日是公司放假日 → 再下一天 09:00
-    expect(超时提醒到期(京(`${距基准(1)} 21:30`))).toEqual(京(`${距基准(2)} 09:00`));
+  it("超时转：放假日整天不执行、提醒顺延到下一个工作日 08:30；周六补班日照常计时", () => {
+    // E-994 5B：免打扰止点 08:30，顺延落点 08:30（原 09:00 是 E-978 旧口径）
+    // 周二 21:30 起算：22:30 该提醒落夜里 → 次日 08:30；次日是公司放假日 → 再下一天 08:30
+    expect(超时提醒到期(京(`${距基准(1)} 21:30`))).toEqual(京(`${距基准(2)} 08:30`));
     expect(不执行(京(`${距基准(2)} 10:00`))).toBe(false);
     设公司自定日([{ 日: 距基准(2), 类型: "放假", 说明: "" }, { 日: 距基准(5), 类型: "补班", 说明: "" }]);
     expect(不执行(京(`${距基准(2)} 10:00`))).toBe(true);
-    expect(超时提醒到期(京(`${距基准(1)} 21:30`))).toEqual(京(`${距基准(3)} 09:00`));
+    expect(超时提醒到期(京(`${距基准(1)} 21:30`))).toEqual(京(`${距基准(3)} 08:30`));
     // 周六补班：10:00 起算 11:00 提醒，不用等到周一
     expect(不执行(京(`${距基准(5)} 11:00`))).toBe(false);
     expect(超时提醒到期(京(`${距基准(5)} 10:00`))).toEqual(京(`${距基准(5)} 11:00`));

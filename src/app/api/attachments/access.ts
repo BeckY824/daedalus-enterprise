@@ -14,6 +14,7 @@ import { 能改这条沟通 } from "@/lib/enterprise/follow-perm";
 import { 沟通附件删权of } from "@/lib/enterprise/follow-attach-del";
 import { 能管公海, 能删除, 能改客户, 没设业务角色, 只读角色, 只读话of, 只看的人, 只看某人话 } from "@/lib/enterprise/permissions";
 import { 只有总管理能删话 } from "@/lib/enterprise/soft-delete";
+import { 公海事项锁话 } from "@/lib/enterprise/colleague-item";
 import { 能往项目记沟通, 核售后回访 } from "@/lib/project/follow-needs-project";
 import { 是交付 } from "@/lib/project/stage-dict";
 import { 被遮项目们, 是市场创建全看客户, 是导入旧跟进们 } from "@/lib/enterprise/market-view-db";
@@ -94,7 +95,7 @@ async function 企业版改附件挡(要改: true | "删", 客户: string | null
   const c = 客户 ? await defaultClient.customer.findUnique({ where: { id: 客户 }, select: { salesOwnerId: true, pool: { select: { customerId: true } } } }) : null;
   if (要改 === "删" && 能删除(我, org, c && !c.pool ? c.salesOwnerId : null)) return null;
   if (!c) return 没挂客户的线索挡(我, org, 要改, 线索);
-  if (c.pool) return 要改 === "删" ? 只有总管理能删话 : "这位客户在公海里，先领取再改";
+  if (c.pool) return 要改 === "删" ? 只有总管理能删话 : 公海事项锁话;
   return 能改客户(我, { salesOwnerId: c.salesOwnerId, 在公海: false }, org) ? null : 要改 === "删" ? "只有负责人能删附件" : "只有负责人能改附件";
 }
 
