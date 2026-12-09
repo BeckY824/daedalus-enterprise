@@ -3,6 +3,7 @@
 tests/audit-labels.test.ts
 tests/ci-workflow-shards.test.ts
 tests/click-buttons.test.ts
+tests/client-no-server-deps.test.ts
 tests/compose-env.test.ts
 tests/customer-owner-write-guard.test.ts
 tests/design-tokens.test.ts
@@ -45,3 +46,5 @@ tests/tests-no-date-literal-guard.test.ts
 tests/rule-map-fresh.test.ts
 tests/date-guard-scope.test.ts
 tests/col-label-guard.test.ts
+tests/capability-new-key-guard.test.ts
+tests/no-motion-setup-guard.test.ts
