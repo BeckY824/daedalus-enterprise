@@ -187,7 +187,7 @@
       "src/lib/enterprise/credit-meter.ts": "95d8fea2574de8ef",
       "src/lib/enterprise/cust-auto-assign.ts": "3f6e687414b991d6",
       "src/lib/enterprise/customer-region.ts": "a2a708c9c11f0ef8",
-      "src/lib/enterprise/customer-scope.ts": "8aa1093864711416",
+      "src/lib/enterprise/customer-scope.ts": "341f3e77cea40c02",
       "src/lib/enterprise/dedupe-claim.ts": "f40005d38fef2746",
       "src/lib/enterprise/demo-switch.ts": "57fc28e6703dac60",
       "src/lib/enterprise/dict.ts": "e330fa75eb8c6e20",
