@@ -34,6 +34,8 @@ import { 生效客户范围, 默认客户范围, 客户范围选项, 是客户�
 import { 公海别线的 } from "@/lib/enterprise/pool-line-guard";
 import { 摊平部门 } from "@/lib/sync/dept-policy";
 import { 拦原负责人 } from "@/lib/enterprise/pool-rules";
+import { 回显可见 } from "@/lib/enterprise/visibility";
+import { 规则开着 } from "@/lib/enterprise/rules";
 import { 页面可选项, 页面字典, 页面客户释义, 预读页面字典 } from "@/lib/enterprise/dict";
 import { 渠道筛选选项 } from "@/lib/enterprise/channel-options";
 import { 客户来源筛选项 } from "@/lib/enterprise/customer-source-filter";
@@ -429,6 +431,8 @@ export default async function CustomersPage({ searchParams }: { searchParams: SP
   */
   // 权限组织() 就是 删权限org 那一份（企业版读组织缓存，别的版本 null），不再另 await
   const 组织 = 删权限org;
+  // 负责人框回显要按列表同一口径（规则「按组织看客户」开没开）；地址栏没带负责人就不读
+  const 按组织看开着 = !!组织 && !!sp.salesOwnerId && (await 规则开着("按组织看客户"));
   const 带部门的人 = 组织 ? users.map((u) => {
     const 部门id = 组织.成员.get(u.id)?.deptId;
     return { ...u, 部门: 部门id ? 组织.部门.get(部门id)?.name ?? null : null };
@@ -495,7 +499,7 @@ export default async function CustomersPage({ searchParams }: { searchParams: SP
         followStatus: sp.followStatus ?? "",
         decisionStatus: sp.decisionStatus ?? "",
         // 无管理范围的人带别人的 id：列表照旧（0 条），框里不回显那人（回显负责人，customer-scope.ts）
-        salesOwnerId: 回显负责人(sp.salesOwnerId, me.id, !组织 || 有管理范围(me, 组织)),
+        salesOwnerId: 回显负责人(sp.salesOwnerId, me.id, (id) => !组织 || 回显可见(组织, me.id, id, 按组织看开着)),
         channelOwnerId: sp.channelOwnerId ?? "",
         createdWithin: sp.createdWithin ?? "",
         directOf: sp.directOf ?? "",
