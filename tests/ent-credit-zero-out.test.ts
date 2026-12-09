@@ -410,7 +410,7 @@ describe("清零脚本补强：备份、--expect、审计、回滚、撤回", ()
       INSERT INTO "EntCreditAccount" VALUES ('pool', -10, 0);`);
     d.close();
     try {
-      expect(() => 脚本清零函数({ db: 档, key: "k1", 已换正常授权: true, expect: 10, now: () => 固定时钟, 备份后: () => {
+      expect(() => 脚本清零函数({ db: 档, key: "k1", operator: undefined, license: undefined, 已换正常授权: true, expect: 10, now: () => 固定时钟, 备份后: () => {
         const w = new DatabaseSync(档);
         w.exec(`UPDATE "EntCreditAccount" SET "balance" = -13 WHERE "id" = 'pool'`);
         w.close();
