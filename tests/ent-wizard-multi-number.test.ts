@@ -1,8 +1,8 @@
 /**
  * 建档向导多个号码（员工反馈「客户会留多个电话或者微信号，需要可以新增多个添加框」）：
  * 第一行照旧是客户的号（企业号码：验格式、全公司查重、主号）；下面多加的几行（联系人.号码们，kind + value）
- * 和 AI 新线索卡、联系人表单同一套类型（号码类型字典八种）：手机、邮箱、微信、阿里国际站ID 同第一行全公司查重，
- * 座机、WhatsApp 这些只验格式；都记进联系方式子表、挂在主要联系人身上。连第一行最多 20 个（同联系人表单）。
+ * 和 AI 新线索卡、联系人表单同一套类型（号码类型字典六种）：手机、邮箱、微信、阿里国际站ID 同第一行全公司查重，
+ * 座机这些只验格式；都记进联系方式子表、挂在主要联系人身上。连第一行最多 20 个（同联系人表单）。
  * 只填第一行的和原来一样。带项目（建档向导）和只建客户（建档只建客户）两条都走。
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
@@ -130,24 +130,27 @@ describe("建档向导：第一行下面多加的号码", () => {
   it("类型校验：不是号码类型字典里的拒；号码格式不对的拒；一行不写", async () => {
     expect(await 建档向导(输入([{ kind: "pager", value: "12345678" }]))).toMatchObject({ ok: false, error: expect.stringContaining("号码类型不对") });
     expect(await 建档向导(输入([{ kind: "wechat", value: "wx_ok01" }, { kind: "phone", value: "12345" }]))).toMatchObject({ ok: false, error: expect.stringContaining("12345") });
+    // T-0221：WhatsApp / Telegram 类型去掉了，新加的行拦（号码按手机填）
+    expect(await 建档向导(输入([{ kind: "whatsapp", value: "+44 7700 900123" }]))).toMatchObject({ ok: false, error: expect.stringContaining("已去掉") });
+    expect(await 建档向导(输入([{ kind: "telegram", value: "@tg_test01" }]))).toMatchObject({ ok: false, error: expect.stringContaining("已去掉") });
     expect(await 建档向导(输入([{ kind: "", value: "13900000102" }]))).toMatchObject({ ok: false, error: expect.stringContaining("号码类型不对") });
     expect(await 建档向导(输入([{ kind: "landline", value: "abc" }]))).toMatchObject({ ok: false, error: expect.stringContaining("格式不对") });
     expect(await 行数()).toEqual({ customer: 0, contact: 0, project: 0 });
   });
 
-  it("八种类型都能加（同 AI 新线索卡）；座机、WhatsApp 也全公司查重（11-17）：同事客户有同一个座机不建", async () => {
+  it("六种类型都能加（同 AI 新线索卡）；座机也全公司查重（11-17）；WhatsApp 类型没了，新加一律拦：同事客户有同一个座机不建", async () => {
     const 乙客户 = await prisma.customer.create({ data: { name: "乙的客户", phone: "", followStatus: "待跟进", decisionStatus: "了解中", salesOwnerId: 乙 } });
     const 撞的 = await prisma.contactMethod.create({ data: { customerId: 乙客户.id, kind: "landline", value: "021-12345678", numberKey: "02112345678", formatStatus: "ok" } });
     const 前 = await 行数();
     expect(await 建档向导(输入([{ kind: "landline", value: "021-12345678" }]))).toMatchObject({ ok: false });
     expect(await 行数()).toEqual(前);
     await prisma.contactMethod.delete({ where: { id: 撞的.id } });
-    const r = await 建档向导(输入([{ kind: "landline", value: "021-12345678" }, { kind: "whatsapp", value: "+44 7700 900123" }, { kind: "email", value: "Buyer@Example.com" }]));
+    const r = await 建档向导(输入([{ kind: "landline", value: "021-12345678" }, { kind: "phone", value: "+44 7700 900123" }, { kind: "email", value: "Buyer@Example.com" }]));
     expect(r).toMatchObject({ ok: true });
     if (!r.ok) return;
     const 号 = await 联系人的号(r.customerId);
     expect(号).toHaveLength(4);
-    expect(号.filter((x) => x.startsWith("landline:") || x.startsWith("whatsapp:"))).toHaveLength(2);
+    expect(号.filter((x) => x.startsWith("landline:") || x.startsWith("phone:"))).toHaveLength(2);
     expect(号.some((x) => x.startsWith("email:"))).toBe(true);
   });
 

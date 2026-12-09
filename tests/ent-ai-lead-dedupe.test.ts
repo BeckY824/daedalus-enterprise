@@ -305,13 +305,13 @@ describe("客户名撞上自己名下的客户：「记到这位客户上」（1
 });
 
 describe("认图出的卡：微信、邮箱、国家有自己的格（2026-11-01）", () => {
-  it("微信、邮箱格进联系人和查重，国家城市进客户地址，WhatsApp 记进联系人的联系方式（11-17 起不写进备注）", async () => {
+  it("微信、邮箱格进联系人和查重，国家城市进客户地址，WhatsApp 号当手机记进联系人的联系方式（11-17 起不写进备注；T-0221 起类型里没有 WhatsApp）", async () => {
     当(乙);
     const r = await applyProposal(卡({ id: "card-t1", wechat: "Zhou_JL88", email: "zhou@star.com", whatsapp: "+1 416 555 0100", country: "加拿大", city: "多伦多", 区域去处: ["客户"], remark: "职位：采购" }) as never);
     expect(r).toMatchObject({ ok: true });
     const c = await prisma.customer.findFirstOrThrow({ include: { contacts: true } });
     expect(c).toMatchObject({ addrCountry: "加拿大", addrCity: "多伦多", remark: "职位：采购" });
-    expect(await prisma.contactMethod.findFirst({ where: { kind: "whatsapp" }, select: { value: true, contactId: true } })).toEqual({ value: "+1 416 555 0100", contactId: c.contacts[0].id });
+    expect(await prisma.contactMethod.findFirst({ where: { kind: "phone" }, select: { value: true, contactId: true } })).toEqual({ value: "+1 416 555 0100", contactId: c.contacts[0].id });
     expect(c.contacts[0]).toMatchObject({ email: "zhou@star.com", wechat: "Zhou_JL88" });
     当(甲);
     expect(await applyProposal(卡({ id: "card-t2", name: "别家", wechat: "zhou_jl88" }) as never)).toMatchObject({ ok: false, error: 查重提示.AI建档重复("小乙 · 销售成员 · 在职") });
