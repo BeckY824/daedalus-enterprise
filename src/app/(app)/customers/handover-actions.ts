@@ -221,7 +221,7 @@ const 落点几位 = 3;
 /** 确认成功后读接手的前几位名字（公海名照样打码）；读不到的跳过，总数照给 */
 async function 读接手名单(ids: readonly string[]): Promise<接手名单> {
   const 前 = ids.slice(0, 落点几位);
-  const 行 = 前.length ? await 看全部(() => prisma.customer.findMany({ where: { id: { in: [...前] } }, select: { ...显名列, pool: { select: { customerId: true } } } })) : [];
+  const 行 = await 分段查([...前], (段) => 看全部(() => prisma.customer.findMany({ where: { id: { in: 段 } }, select: { ...显名列, pool: { select: { customerId: true } } } })));
   const 名 = new Map(行.map((c) => [c.id, 公海名打码(客户显名(c), !!c.pool)]));
   return { 总数: ids.length, 客户: 前.flatMap((id) => (名.has(id) ? [{ id, name: 名.get(id)! }] : [])) };
 }
