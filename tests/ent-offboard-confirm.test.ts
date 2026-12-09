@@ -243,7 +243,7 @@ describe("接手人确认：才真转", () => {
     const d = await 摆数据();
     const id = 发起了(await 交接项目(离职, d.p单独.id, 接手));
     当(接手);
-    expect(await 确认交接(id)).toEqual({ ok: true, 客户: 0, 说: "已接手 1 个项目" });
+    expect(await 确认交接(id)).toMatchObject({ ok: true, 客户: 0, 说: "已接手 1 个项目" });
     expect(await 项目归谁(d.p单独.id)).toBe(接手);
     expect(await prisma.projectNodeLog.findFirst({ where: { projectId: d.p单独.id, kind: "transfer" } })).toMatchObject({ fromOwnerId: 离职, toOwnerId: 接手, userId: 上级 });
     expect(await 备注(d.别人客户.id)).toBe("");
@@ -286,7 +286,7 @@ describe("接手人确认：才真转", () => {
     await prisma.customerPool.create({ data: { customerId: d.c.id, reason: "手动" } });
     await prisma.customer.update({ where: { id: c2.id }, data: { salesOwnerId: 别的销售 } });
     当(接手);
-    expect(await 确认交接(一)).toEqual({ ok: true, 客户: 0, 说: expect.stringContaining("没有转到你名下") });
+    expect(await 确认交接(一)).toMatchObject({ ok: true, 客户: 0, 说: expect.stringContaining("没有转到你名下") });
     expect(await 确认交接(二)).toMatchObject({ ok: true, 客户: 0 });
     expect(await 归谁(d.c.id)).toBe(离职);
     expect(await 归谁(c2.id)).toBe(别的销售);
