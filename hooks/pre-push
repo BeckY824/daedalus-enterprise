@@ -18,6 +18,9 @@
 #   功能分支还会提示：这次在 src/ 里删掉或改掉的中文文案，e2e 里还在用（hooks/e2e-copy-check.mjs，约 0.5 秒；
 #     本机不跑 E2E，以前要到 CI 才红）。只提示、不拦。
 #
+#   相关用例超过上限交 CI 时，先跑一组烟雾集（hooks/smoke-tests.txt，约 30 个快用例、约 40 秒，覆盖权限 / 可见 / 公海 / 项目 / 迁移主链路）：
+#     只提示、不拦推送（红了打印醒目警告 + 失败文件，推送照常继续，CI 会跑全套）；PREPUSH_SMOKE=0 关。其余档位不变。
+#
 #   同副本已有 vitest / 另一个 pre-push 在跑会被拦（busy-check.sh）；确认是误判时 BUSY_CHECK_SKIP=1 git push … 放行（只在单条命令前临时加，不要 export，否则后面每次推送都绕过检查）。
 #
 # 启用：git config core.hooksPath hooks
@@ -254,6 +257,25 @@ if [ -s "$CHANGED" ]; then
   if [ -n "$N" ] && { [ "$N" = Infinity ] || [ "$N" -gt "$RELATED_MAX" ]; }; then
     [ "$N" = Infinity ] && N=全部
     echo "  - 单元测试：相关用例 $N 个，超过 $RELATED_MAX，单测全套交 CI（估法：$(echo "$EST" | cut -d' ' -f2)，$(echo "$EST" | cut -d' ' -f3)ms）"
+    # 烟雾集：只提示不拦（红了推送照常继续，CI 跑全套）。清单读不出 / 里面有不存在的文件就跳过那几个并说明
+    if [ "${PREPUSH_SMOKE:-1}" != 0 ] && [ -f hooks/smoke-tests.txt ]; then
+      SMOKE=$(mktemp)
+      sed 's/[[:space:]]*#.*//; s/^[[:space:]]*//' hooks/smoke-tests.txt | grep . | while IFS= read -r t; do
+        if [ -f "$t" ]; then printf '%s\n' "$t"; else echo "  ! 烟雾集里的 $t 不存在，跳过（改名或删了？改 hooks/smoke-tests.txt）" >&2; fi
+      done > "$SMOKE"
+      if [ -s "$SMOKE" ]; then
+        S_START=$(date +%s)
+        if tr "\n" "\0" < "$SMOKE" | xargs -0 npx vitest run --reporter=dot > "$LOG" 2>&1; then
+          echo "  ✓ 烟雾集（$(wc -l < "$SMOKE" | tr -d ' ') 个，$(( $(date +%s) - S_START ))s）：相关用例交 CI 前的快速自检"
+        else
+          echo "  ⚠⚠⚠ 烟雾集红了（只提示，不拦推送；CI 会跑全套）。失败文件："
+          grep -E '^ *(FAIL|❯) .*\.test\.tsx?' "$LOG" | sed 's/^ */    /' | sort -u | head -20
+          echo "  ⚠⚠⚠ 建议先看一眼再等 CI；最后 15 行："
+          tail -15 "$LOG"
+        fi
+      fi
+      rm -f "$SMOKE"
+    fi
   else
     [ -n "$N" ] && echo "  · 相关用例最多 $N 个（估法：$(echo "$EST" | cut -d' ' -f2)，$(echo "$EST" | cut -d' ' -f3)ms），不超过 $RELATED_MAX，本机照跑"
     step 单元测试（相关用例） sh -c 'cat "$1" "$2" | sort -u | tr "\n" "\0" | xargs -0 npx vitest related --run --passWithNoTests --reporter=dot' _ "$CHANGED" "$TESTS"
