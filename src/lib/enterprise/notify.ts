@@ -15,6 +15,7 @@ import { 企业版 } from "@/lib/enterprise/switch";
 import { 推通知们 } from "@/lib/enterprise/feishu-push";
 import { 通知文字打码 } from "./notice-mask";
 import { 市场进不了详情的 } from "./market-view-db";
+import { 点评进展静音种类, 静音项目of } from "./review-progress-notice";
 import { 通知兜底链接 } from "./offboard-notice-link";
 
 export type 通知 = {
@@ -95,13 +96,16 @@ export type 通知行 = {
   id: string; kind: string; title: string; body: string; link: string | null; read: boolean; createdAt: string;
   /** 这条带「放弃（豁免）」、且此刻我还能放弃那条线索（notice-actions.ts 读我的通知 现判，11-21）：那条项目 id；铃铛原地弹放弃框 */
   放弃项目?: string;
+  /** 这条是「点评后项目有进展」提醒（F-072）：那个项目的 id；铃铛里多一颗「不再提醒这个项目」 */
+  静音项目?: string;
   /** 这条是「申请恢复」、我是接收人、客户此刻还是无效且申请还在等（notice-actions.ts 现判，E-599 二）：那位客户 id；铃铛里多一颗「驳回」 */
   驳回客户?: string;
 };
 
 export async function 我的通知(userId: string, 条数 = 30): Promise<通知行[]> {
   const 行们 = await prisma.entNotice.findMany({
-    where: { userId },
+    // 静音记号（点评进展静音，F-072）只是个记号，不进铃铛
+    where: { userId, kind: { not: 点评进展静音种类 } },
     orderBy: { createdAt: "desc" },
     take: Math.min(Math.max(1, 条数), 100),
     select: { id: true, kind: true, title: true, body: true, link: true, dedupeKey: true, readAt: true, createdAt: true },
@@ -116,7 +120,10 @@ export async function 我的通知(userId: string, 条数 = 30): Promise<通知�
     const id = 项目id(link);
     return id && 挡.has(decodeURIComponent(id)) ? "/projects" : link;
   };
-  return 行们.map((r) => ({ id: r.id, kind: r.kind, title: r.title, body: r.body, link: 链(通知兜底链接(r)), read: r.readAt !== null, createdAt: r.createdAt.toISOString() }));
+  return 行们.map((r) => {
+    const 静 = 静音项目of(r.kind, r.dedupeKey);
+    return { id: r.id, kind: r.kind, title: r.title, body: r.body, link: 链(通知兜底链接(r)), read: r.readAt !== null, createdAt: r.createdAt.toISOString(), ...(静 ? { 静音项目: 静 } : {}) };
+  });
 }
 
 export async function 未读通知数(userId: string): Promise<number> {

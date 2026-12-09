@@ -254,6 +254,7 @@ model Customer {
   linksTo        EntCustomerLink[] @relation("EntCustomerLinkTo")
   /// 企业版客户三态（迁移 121 / 122）：钟一位客户一行、状态留痕每次一行。见 EntCustomerClock / EntCustomerStateLog
   entClock       EntCustomerClock?
+  startShift     EntCustomerStartShift?
   entStateLogs   EntCustomerStateLog[]
   /// 企业版客户背调（迁移 183）：每跑完一次一行，取最新为「上次背调」。见 EntCustomerResearch
   entResearch    EntCustomerResearch[]
@@ -2108,6 +2109,18 @@ model EntCustomerLink {
 /// 企业版客户三态的「客户钟」（2026-11-11，迁移 121，机制表 M-公海-16）：钟挂在客户身上，一位客户一行；没有这一行 = 还没算过。
 /// 只在企业版、组织规则开了三态时写：夜扫按「最近沟通 / 最近项目推进 / 最近一次算数的换负责人」算出状态写回来，
 /// 「我还在跟」「写理由继续持有」等按钮改继续持有那几列。日子都存上海时间的 YYYY-MM-DD（和超时回收日同一种写法）。客户删了随客户级联
+/// 计时起算往后挪几天（E-1021）：没记录 = 0，行为与没有这张表时完全一致；撤回 = 清表，无其它残留。
+/// 只改「哪天开始计时」（客户钟和冷项目钟同一天），规则一条不动；同一客户整体后挪 0 至 9 天，没人提前
+model EntCustomerStartShift {
+  customerId String   @id
+  customer   Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  /// 往后挪几天（0 至 9）
+  days       Int
+  /// 依据（写入脚本的编号 + 计划 sha，不写客户信息）
+  basis      String
+  createdAt  DateTime @default(now())
+}
+
 model EntCustomerClock {
   customerId    String   @id
   customer      Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)

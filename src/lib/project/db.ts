@@ -77,6 +77,7 @@ import { 分到人补底价提醒 } from "@/lib/project/commission-db";
 import { 待分配占位, 待分配不能动 } from "@/lib/enterprise/await-assign";
 import { 规整指定回复, 时刻转北京墙钟, 回复键们 } from "./time-fields";
 import { 清历史隐藏标记 } from "@/lib/enterprise/history-hide";
+import { 点评后有进展 } from "@/lib/enterprise/review-progress-notice";
 
 type 谁 = { id: string; role: string };
 type 结果 = { ok: true } | { ok: false; error: string };
@@ -1854,6 +1855,7 @@ export async function 记项目沟通(
       });
       // 挂的节点写新名（库里存着旧名的企业版项目按 本套名 对上）
       await tx.followUpProject.create({ data: { followUpId: 跟进.id, projectId: p.id, node: 本套名(p.node, 字典of(企业版())) } });
+      await 点评后有进展(tx, { projectId: p.id, 谁: me.id, 事件: { 种: "跟进" }, 现在: now }); // F-072
       await 记沟通编号(tx, 跟进.id, p.id, 好.nextStepAt, now);
       await 记沟通标记(tx, 跟进.id, p.id, p.phase, false);
       // 二期（P-沟通-16 ③）：和自己上一条 24 小时内一字不差的记标记（放行能存，不拨钟、不重置额度）

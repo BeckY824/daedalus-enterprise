@@ -223,6 +223,7 @@ export async function 改项目(tx: Tx, id: string, 改动: 值表, 现值: 值�
       操作人: { id: 操作人 || 记谁 },
       另写: {},
       留痕: { userId: 记谁 },
+      不提醒点评人: true, // F-072：导入批量改数据不是人推进
     });
   }
   const 位 = { phase: 节点变了 ? 新.phase : 原.phase, node: 节点变了 ? 新.node : 原.node, result: 节点变了 ? 新.result : 原.result };

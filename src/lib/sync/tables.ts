@@ -104,6 +104,8 @@ export const 不同步表 = [
   "EntCoachRecording",
   // 企业版客户三态：客户钟、状态留痕、冷项目（2026-11-11，migrations/121–123）：同上
   "EntCustomerClock", "EntCustomerStateLog", "EntProjectCold",
+  // E-1021 起算往后挪小表（迁移 E-1021）：同上，企业版一台服务器上的写入脚本落的，不走团队同步
+  "EntCustomerStartShift",
   // 企业版客户三态：沟通第一次有效的时刻（2026-11-12，migrations/132）：同上
   "EntFollowUpFirstValid",
   // 企业版有效沟通二期：24 小时内重复上一条的标记（2026-12-01，migrations/197）：同上
