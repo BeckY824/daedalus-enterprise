@@ -7,7 +7,7 @@
  * 逐项改仍在「开关总览」，这里不改单项。空值写「—」，每行一行省略号。
  */
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Input, Modal } from "antd";
+import { Input, Modal, Tooltip } from "antd";
 import { 包名们, type 包名, type 场景包预览 } from "@/lib/scene-packs";
 import type { 全览行 } from "@/lib/switch-overview";
 import { 预览场景包, 应用场景包 } from "./scene-pack-actions";
@@ -116,21 +116,21 @@ export default function ScenePackTab({ 去卡 }: { 去卡?: (tab: string, 找: s
     <div className="scp" data-set-find="场景包">
       <div className="scp-h">
         <h2>场景包</h2>
-        <span className="scp-now" title={当前 ? `当前是「${当前}」` : "还没套用过场景包"}>
+        <Tooltip title={当前 ? `当前是「${当前}」` : "还没套用过场景包"}><span className="scp-now">
           现在：{当前 ? `「${当前}」${偏离 ? `，已偏离 ${偏离} 项` : ""}` : "—"}
           {上一档 && (() => {
             const 不可用 = 上一档 === "轻量" && !轻量.可用;
-            return <>　<button type="button" className="scp-link" disabled={忙 || !行们 || 不可用} title={不可用 ? 轻量.原因 : undefined} onClick={() => void 点包(上一档)}>回到上一档「{上一档}」</button>{不可用 && <>（{轻量.原因}）</>}</>;
+            return <>　<button type="button" className="scp-link" disabled={忙 || !行们 || 不可用} onClick={() => void 点包(上一档)}>回到上一档「{上一档}」</button>{不可用 && <>（{轻量.原因}）</>}</>;
           })()}
-          </span>
+          </span></Tooltip>
       </div>
       <p className="scp-lead">一次拨一组开关。拨完仍可在「开关总览」逐项改。</p>
       {错 && <p className="scp-lead" role="alert">{错}</p>}
       <div className="scp-cards">
         {包名们.map((n) => (
-          <button key={n} type="button" className="scp-card" disabled={忙 || !行们 || (n === "轻量" && !轻量.可用)} title={n === "轻量" && !轻量.可用 ? 轻量.原因 : undefined} onClick={() => void 点包(n)}>
+          <button key={n} type="button" className="scp-card" disabled={忙 || !行们 || (n === "轻量" && !轻量.可用)} onClick={() => void 点包(n)}>
             <b className="scp-ell">{n}{当前 === n ? `（当前${偏离 ? `，已偏离 ${偏离} 项` : ""}）` : ""}</b>
-            <p className="scp-ell" title={一句话[n]}>{一句话[n]}</p>
+            <p className="scp-ell">{一句话[n]}</p>
             {n === "轻量" && !轻量.可用 && <p className="scp-why">{轻量.原因}</p>}
           </button>
         ))}
@@ -144,9 +144,9 @@ export default function ScenePackTab({ 去卡 }: { 去卡?: (tab: string, 找: s
           <h3>{g.g} · {g.行们.filter((x) => x.值 === true).length}/{g.行们.filter((x) => typeof x.值 === "boolean").length} 开</h3>
           {g.行们.map((x) => (
             <div key={x.键} className="scp-row">
-              <span className="scp-ell" title={x.名}>{x.名}</span>
-              <span className={`scp-val scp-ell${x.值话 ? "" : " is-empty"}`} title={x.值话 || "—"}>{x.值话 || "—"}</span>
-              <span className="scp-pill scp-ell" data-tone={调(x.来源)} title={x.来源话}>{x.来源 === "场景包" ? "来自场景包" : x.来源}</span>
+              <span className="scp-ell">{x.名}</span>
+              <span className={`scp-val scp-ell${x.值话 ? "" : " is-empty"}`}>{x.值话 || "—"}</span>
+              <Tooltip title={x.来源话}><span className="scp-pill scp-ell" data-tone={调(x.来源)}>{x.来源 === "场景包" ? "来自场景包" : x.来源}</span></Tooltip>
             </div>
           ))}
         </section>
