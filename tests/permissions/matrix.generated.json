@@ -238,7 +238,7 @@
       "src/lib/enterprise/same-number-collab.ts": "5baf375d362b38d1",
       "src/lib/enterprise/scheduled-assign.ts": "a3d05f18b6e51053",
       "src/lib/enterprise/scope-epoch.ts": "e710d10689e755e3",
-      "src/lib/enterprise/settings-registry.ts": "4bf4b6dfa1cd4215",
+      "src/lib/enterprise/settings-registry.ts": "feb9066da29cf09c",
       "src/lib/enterprise/settings-scope.ts": "5288fe1abd40e87b",
       "src/lib/enterprise/switch-table.ts": "32d0dd92e9fc9f45",
       "src/lib/enterprise/tri-state-hold.ts": "72f5abdcc8b3d35f",
