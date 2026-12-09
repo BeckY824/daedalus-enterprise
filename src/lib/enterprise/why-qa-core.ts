@@ -75,8 +75,9 @@ function 句子(e: 原始事件, 叫: { 操作: 叫法; 从: 叫法; 到: 叫法
 export function 裁剪脱敏(事件们: readonly 原始事件[], 我: string, 范围: 讲的范围, 公海ids: ReadonlySet<string> = new Set()): 脱敏事件[] {
   const 链们 = [...new Set(事件们.map((e) => e.链))].sort((a, b) => (a === "customer" ? -1 : b === "customer" ? 1 : 0));
   const 出: 脱敏事件[] = [];
-  链们.forEach((链, 链号) => {
-    const 前缀 = 链 === "customer" ? "" : `项目${链号}：`;
+  const 时刻们: number[] = [];
+  链们.forEach((链) => {
+    const 前缀 = 链 === "customer" ? "" : `项目${链们.filter((x) => x !== "customer").indexOf(链) + 1}：`;
     const 本链 = 事件们.filter((e) => e.链 === 链).sort(先后);
     const 人 = (id: string | null) => (id === null || id === "system" ? null : id);
     // 整条链：负责人按首次出现编号（只数出现在从 / 到上的人）
@@ -115,18 +116,22 @@ export function 裁剪脱敏(事件们: readonly 原始事件[], 我: string, �
         句 = 句子(e, { 操作: 叫操作, 从: (id) => 别人(id, false), 到: (id) => 别人(id, true) }, 前缀, true, 我);
       }
       出.push({ 序: 0, 日: 北京日(e.at), 链, 句 });
+      时刻们.push(new Date(e.at).getTime());
     }
   });
-  出.sort((a, b) => (a.日 < b.日 ? -1 : a.日 > b.日 ? 1 : 0));
-  return 出.map((x, i) => ({ ...x, 序: i + 1 }));
+  // 按发生时刻排（同日跨链也分先后；时刻相同保持原顺序）
+  const 次序 = 出.map((_, i) => i).sort((a, b) => 时刻们[a] - 时刻们[b] || a - b);
+  return 次序.map((k, i) => ({ ...出[k], 序: i + 1 }));
 }
 
 /* ============================ 模板句（AI 失败时用） ============================ */
 
 export const 没有经过话 = "这里还没有可讲的变更记录。";
+export const 角色裁空话 = "按你的角色只讲你经手的部分。";
 
-export function 模板句(事件们: readonly 脱敏事件[], 范围: 讲的范围): string {
-  if (!事件们.length) return 没有经过话;
+/** 裁空 = 原本有记录、只因看的人角色裁剪才一条不剩（真无记录仍用原句） */
+export function 模板句(事件们: readonly 脱敏事件[], 范围: 讲的范围, 裁空 = false): string {
+  if (!事件们.length) return 裁空 && 范围 === "自己那段" ? 角色裁空话 : 没有经过话;
   const 头 = 范围 === "自己那段" ? "按你经手的这一段，它的经过是：" : "按历史变更里看得到的记录，它的经过是：";
   return `${头}${事件们.map((e) => `${e.序}. ${e.日}，${e.句}`).join("；")}。`;
 }
@@ -156,8 +161,8 @@ export const AI等多久毫秒 = 20_000;
  * 让 AI 讲；超时、报错、空回、回的话里带号码 / 邮箱，一律退回模板句（不报错）。
  * 没有事件时不调模型。超时用 Promise.race，等到点就放弃（调用方的请求自己也带超时）
  */
-export async function 讲为什么(事件们: readonly 脱敏事件[], 范围: 讲的范围, 问: 问模型, 超时毫秒 = AI等多久毫秒): Promise<讲的结果> {
-  const 退 = (): 讲的结果 => ({ 来源: "模板", 文: 模板句(事件们, 范围) });
+export async function 讲为什么(事件们: readonly 脱敏事件[], 范围: 讲的范围, 问: 问模型, 超时毫秒 = AI等多久毫秒, 裁空 = false): Promise<讲的结果> {
+  const 退 = (): 讲的结果 => ({ 来源: "模板", 文: 模板句(事件们, 范围, 裁空) });
   if (!事件们.length) return 退();
   let 钟: ReturnType<typeof setTimeout> | undefined;
   try {

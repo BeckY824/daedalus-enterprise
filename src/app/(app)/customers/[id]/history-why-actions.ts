@@ -7,6 +7,7 @@
  * 模型走仓库已有的中转站客户端，失败 / 超时退回模板句。
  */
 import { requireUser } from "@/lib/auth";
+import { 企业版 } from "@/lib/enterprise/switch";
 import { prisma } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
 import { 分段查 } from "@/lib/sql-chunk";
@@ -33,6 +34,7 @@ const 客户种 = new Set(["assign", "market-assign", "claim", "pool-assign", "d
 
 export async function 问为什么(customerId: string) {
   const me = await requireUser();
+  if (!企业版()) return 不在;
   if (typeof customerId !== "string" || !customerId || customerId.length > 256) return 不在;
   const c = await 看得到的客户(customerId);
   if (!c) return 不在;
@@ -52,6 +54,6 @@ export async function 问为什么(customerId: string) {
     ...节点.map((r): 原始事件 => ({ 链: r.projectId, at: r.at, 种: 项目种(r.kind), 操作人: r.userId, 从: r.fromOwnerId, 到: r.toOwnerId })),
   ];
   const 事件 = 裁剪脱敏(事件们, me.id, 范围, new Set(占位 ? [占位] : []));
-  const 讲 = await 讲为什么(事件, 范围, 走中转站);
+  const 讲 = await 讲为什么(事件, 范围, 走中转站, undefined, 事件们.length > 0 && 事件.length === 0);
   return { ok: true as const, 来源: 讲.来源, 文: 讲.文 };
 }
