@@ -10,6 +10,8 @@
  * 输出的句子同时是 AI 讲的素材和失败时的退回模板（模板句 = 事件句顺序拼起来）。
  */
 
+import { beijingDay } from "@/lib/business-clock";
+
 export type 种 = "assign" | "market-assign" | "claim" | "pool-assign" | "deactivate" | "pool-release" | "node" | "state";
 
 /** 一条原始事件：只收 id 和枚举，不收任何文字（理由、备注、人名都不进） */
@@ -38,7 +40,7 @@ export function 讲的范围of(角色们: readonly string[]): 讲的范围 {
   return 角色们.some((r) => r === "director" || r === "sales_mgr") ? "整条链" : "自己那段";
 }
 
-const 北京日 = (d: Date | string): string => new Date(new Date(d).getTime() + 8 * 3600_000).toISOString().slice(0, 10);
+const 北京日 = (d: Date | string): string => beijingDay(new Date(d));
 const 先后 = (a: 原始事件, b: 原始事件) => new Date(a.at).getTime() - new Date(b.at).getTime();
 
 /** 一个人 id 在这条链里叫什么 */
