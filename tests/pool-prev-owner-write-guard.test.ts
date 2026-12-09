@@ -120,6 +120,8 @@ const 读 = new Set([
   "src/lib/project/node-log-text.ts",
   "src/lib/project/pool-owner.ts",
   "src/lib/project/recycle-count.ts",
+  "src/lib/enterprise/why-qa-core.ts", // 「为什么？」纯函数：只把留痕种类枚举转成句子，不写
+  "src/app/(app)/customers/[id]/history-why-actions.ts", // 「为什么？」只读留痕，不写
 ]);
 
 const 源 = (f: string) => fs.readFileSync(path.join(ROOT, f), "utf8");

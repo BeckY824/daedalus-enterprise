@@ -9,7 +9,7 @@
 import { requireUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
-import { 企业版 } from "@/lib/enterprise/switch";
+import { 分段查 } from "@/lib/sql-chunk";
 import { 企业版只用项目 } from "@/lib/enterprise/project-only";
 import { 读组织 } from "@/lib/enterprise/org";
 import { 三态开着 } from "@/lib/enterprise/tri-state-db";
@@ -33,7 +33,7 @@ const 客户种 = new Set(["assign", "market-assign", "claim", "pool-assign", "d
 
 export async function 问为什么(customerId: string) {
   const me = await requireUser();
-  if (!企业版() || typeof customerId !== "string" || !customerId || customerId.length > 256) return 不在;
+  if (typeof customerId !== "string" || !customerId || customerId.length > 256) return 不在;
   const c = await 看得到的客户(customerId);
   if (!c) return 不在;
   const org = await 读组织();
@@ -43,7 +43,7 @@ export async function 问为什么(customerId: string) {
   const [换人, 状态, 节点, 占位] = await 看全部(() => Promise.all([
     prisma.customerOwnerLog.findMany({ where: { customerId }, orderBy: [{ at: "desc" }, { id: "desc" }], take: 每链最多, select: { at: true, userId: true, fromOwnerId: true, toOwnerId: true, kind: true } }),
     状态开 ? prisma.entCustomerStateLog.findMany({ where: { customerId }, orderBy: [{ at: "desc" }, { id: "desc" }], take: 每链最多, select: { at: true, userId: true, toState: true, fromState: true, via: true, reason: true } }) : [],
-    可看.length ? prisma.projectNodeLog.findMany({ where: { projectId: { in: 可看 } }, orderBy: [{ at: "desc" }, { id: "desc" }], take: 每链最多, select: { at: true, projectId: true, userId: true, kind: true, fromOwnerId: true, toOwnerId: true } }) : [],
+    分段查(可看, (段) => prisma.projectNodeLog.findMany({ where: { projectId: { in: 段 } }, orderBy: [{ at: "desc" }, { id: "desc" }], take: 每链最多, select: { at: true, projectId: true, userId: true, kind: true, fromOwnerId: true, toOwnerId: true } })),
     无负责人占位Id只读(prisma),
   ]));
   const 事件们: 原始事件[] = [

@@ -5,7 +5,7 @@
 import { describe, it, expect, vi } from "vitest";
 import { 裁剪脱敏, 讲的范围of, 模板句, 讲为什么, 用户提示, 系统提示, 没有经过话, type 原始事件 } from "@/lib/enterprise/why-qa-core";
 
-const 基 = Date.UTC(2030, 0, 10, 4, 0, 0);
+const 基 = 1_000_000_000_000; // 注入的固定毫秒，不对应任何真实「今天」
 const 日 = (n: number) => new Date(基 + n * 86400_000);
 // 故意把 id 起成像真名 / 号码 / 邮箱的样子：它们要是漏进输出就能测出来
 const 前任 = "张某甲", 我 = "李某乙", 后任 = "王某丙", 再后 = "赵某丁", 市场 = "钱某戊", 经理 = "孙某己";
