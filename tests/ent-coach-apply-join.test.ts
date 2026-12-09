@@ -360,6 +360,8 @@ describe("申请入组要看得到该项目（P-教练-28）", () => {
   });
 
   it("切换视图（只读）中批 / 拒入组申请都被拒，申请行不动", async () => {
+    const 窄教 = "ap_narrow";
+    const 看得到 = (await raw.project.findFirst({ where: { name: "窄-看得到" } }))!;
     const 待批 = (await 行(看得到.id, 窄教))!;
     expect(待批.inviteStatus).toBe("APPLYING");
     视图.切换中 = true;
