@@ -101,9 +101,19 @@ function 读(f) {
 
 function 检查() {
   if (!fs.existsSync(生成文件)) return ["tests/permissions/matrix.generated.json 不存在：跑 node scripts/perm-matrix-gen.mjs 生成"];
-  const g = 读(生成文件);
-  const 现 = 指纹();
   const 错 = [];
+  // 合并痕迹（.gitattributes 给生成文件设了 merge=union，两边都改同一行时会把两行都留下，不再出冲突标记）：
+  // 冲突标记、同一入口出现两行、JSON 读不开，都当过期，提示重新生成
+  const 原文 = fs.readFileSync(生成文件, "utf8");
+  if (/^(<{7}|={7}|>{7})( |$)/m.test(原文)) 错.push("[合并痕迹] 生成文件里有冲突标记：取 main 版后重新生成");
+  const 见过 = new Set();
+  for (const m of 原文.matchAll(/^    ("(?:[^"\\]|\\.)*"): \{/gm)) {
+    if (见过.has(m[1])) 错.push(`[合并痕迹] 入口 ${m[1]} 在生成文件里出现了两行（两边各改一行被 merge=union 都留下）`);
+    见过.add(m[1]);
+  }
+  let g;
+  try { g = JSON.parse(原文); } catch (e) { return [...错, `[合并痕迹] 生成文件不是合法 JSON（${e.message}）：取 main 版后重新生成`]; }
+  const 现 = 指纹();
   const 旧键 = g.指纹?.入口键 ?? {};
   for (const p of Object.keys({ ...旧键, ...现.入口键 })) {
     if (!(p in 现.入口键)) 错.push(`[入口键] ${p}：生成文件里有，代码里已经没有`);
