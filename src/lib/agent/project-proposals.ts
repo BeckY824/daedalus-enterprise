@@ -51,6 +51,10 @@ type 项目Base = {
 /** 线索验证的几步（初判 = 销售初判；其余和 lib/project/lead-verify.ts 待哪步 一样） */
 export const 验证步们 = ["初判", "市场复核", "销售终验", "总管理终判", "销售认领"] as const;
 export type 验证步 = (typeof 验证步们)[number];
+/** 隐藏潜客培育开着时（M-节点-12 ④）初判去掉「还需培育」；其余步不受影响。卡上、提示词、校验都走这一个 */
+export function 能判(步: 验证步, 隐藏培育?: boolean): readonly string[] {
+  return 步 === "初判" && 隐藏培育 ? 每步能判.初判.filter((x) => x !== "还需培育") : 每步能判[步];
+}
 export const 每步能判: Record<验证步, readonly string[]> = {
   初判: ["有效", "无效", "还需培育"],
   市场复核: ["有效", "无效"],
@@ -112,7 +116,7 @@ export type 项目卡 =
   | (项目Base & { kind: "blocker_resolve"; solution: string; result: string; 最后一个?: boolean })
   | (项目Base & { kind: "payment_add"; paidAt: string; currency: string; amount: number })
   | (项目Base & { kind: "payment_delete" })
-  | (项目Base & { kind: "lead_verify"; 步: 验证步 | ""; 判: string; 说明: string; 无效原因: string; 无效原因们?: string[]; 下一步时间: string; 计划内容: string })
+  | (项目Base & { kind: "lead_verify"; 步: 验证步 | ""; 判: string; 说明: string; 无效原因: string; 无效原因们?: string[]; 隐藏培育?: boolean; 下一步时间: string; 计划内容: string })
   | (项目Base & { kind: "contact_update"; 改: { field: 联系人可改字段; value: string }[] })
   | (项目Base & { kind: "customer_delete" })
   | (项目Base & { kind: "project_profile"; /** 这条建议是从哪条沟通来的（忽略记在这条上，同一条不再提醒） */ followUpId: string; 条们: 画像条[] });
@@ -266,14 +270,15 @@ export function buildProjectProposal(
     const 步 = str(args.步, 10);
     if (步 && !(验证步们 as readonly string[]).includes(步)) return { ok: false, error: `没有「${步}」这一步` };
     const 判 = str(args.判, 10);
-    if (判 && 步 && !每步能判[步 as 验证步].includes(判)) return { ok: false, error: `${步}只能判 ${每步能判[步 as 验证步].join(" / ")}` };
+    const 隐 = args.隐藏培育 === true;
+    if (判 && 步 && !能判(步 as 验证步, 隐).includes(判)) return { ok: false, error: `${步}只能判 ${能判(步 as 验证步, 隐).join(" / ")}${隐 && 判 === "还需培育" ? "（已隐藏潜客培育，请用跟进计划 / 待办）" : ""}` };
     const 时间 = 收日子(args.下一步时间);
     if (时间 === null) return { ok: false, error: "下一步时间看不懂，写成 YYYY-MM-DD" };
     const 们 = 名单(args.无效原因们);
     return {
       ok: true,
       proposal: {
-        ...共, kind, 步: 步 as 验证步 | "", 判, 说明: str(args.说明, 原因上限), 无效原因: str(args.无效原因, 100), ...(们 ? { 无效原因们: 们 } : {}),
+        ...共, kind, 步: 步 as 验证步 | "", 判, 说明: str(args.说明, 原因上限), 无效原因: str(args.无效原因, 100), ...(们 ? { 无效原因们: 们 } : {}), ...(隐 ? { 隐藏培育: true } : {}),
         下一步时间: 时间, 计划内容: str(args.计划内容, 原因上限),
       },
     };

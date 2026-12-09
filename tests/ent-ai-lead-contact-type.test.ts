@@ -176,10 +176,10 @@ describe("确认后：按类型落库", () => {
     const 数据 = await prisma.$transaction((tx) => 读必填数据(tx, p as never));
     // 主联系人：姓名空着也算挂好了（有座机）；同一位一个号都没有就不算
     expect((await prisma.contact.findFirstOrThrow()).name).toBe("");
-    const 只要主联系人 = { 节点推进: { 开: true, 必填: { [p.node]: ["主联系人"] } } } as unknown as Parameters<typeof 还差>[0];
+    const 只要主联系人 = { 阶段: { 隐藏潜客培育: false }, 节点推进: { 开: true, 必填: { [p.node]: ["主联系人"] } } } as unknown as Parameters<typeof 还差>[0];
     expect(还差(只要主联系人, 数据)).toEqual([]);
     expect(还差(只要主联系人, { ...数据, 联系人们: 数据.联系人们.map((c) => ({ ...c, phone: null, email: null, wechat: null, contactMethods: [] })) })).toEqual(["主联系人"]);
-    const 只要联系方式 = { 节点推进: { 开: true, 必填: { [p.node]: ["联系方式"] } } } as unknown as Parameters<typeof 还差>[0];
+    const 只要联系方式 = { 阶段: { 隐藏潜客培育: false }, 节点推进: { 开: true, 必填: { [p.node]: ["联系方式"] } } } as unknown as Parameters<typeof 还差>[0];
     expect(还差(只要联系方式, 数据)).toEqual([]);
     // 对照：联系人一个号都没有就差
     expect(还差(只要联系方式, { ...数据, 联系人们: 数据.联系人们.map((c) => ({ ...c, contactMethods: [] })) })).toEqual(["联系方式"]);

@@ -8,7 +8,7 @@ import { dayjs } from "../utils";
 import { prisma } from "../prisma";
 import { parseDateInput } from "../date-input";
 import { 企业版 } from "@/lib/enterprise/switch";
-import { 改节点 } from "./db";
+import { 改节点, 隐藏潜客培育不能进 } from "./db";
 import { 有效线索节点 } from "./stage-gates";
 import { 生效组织规则 } from "./org-rules-store";
 import { 培育计划来源 } from "./nurture-plan";
@@ -28,6 +28,8 @@ export async function 判MQL(
   if (p.result || p.phase !== "线索" || p.node !== 有效线索节点) return { ok: false, error: `只有停在「${有效线索节点}」的项目能判 MQL` };
   const 等着 = await 等复核拦(prisma, p.id);
   if (等着) return { ok: false, error: 等着 };
+  // 隐藏潜客培育（M-节点-12 ④）：不合格要回潜客培育，开着时不给判（销售初判「还需培育」同一个闸）；合格照旧
+  if (!合格 && (await 生效组织规则()).阶段.隐藏潜客培育 === true) return { ok: false, error: 隐藏潜客培育不能进 };
   if (合格) return 改节点(me, p.id, { phase: "线索", node: MQL合格去 }, undefined, { 入口: "判MQL" });
   const 日 = parseDateInput(下一步时间);
   if (!日) return { ok: false, error: "MQL 不合格要定下一次培育跟进的日期" };

@@ -4,7 +4,7 @@
  *   预览场景包(包名)                         —— 按当前值出预览（含指纹），不写库
  *   应用场景包(包名, 预览指纹, 确认包名?)    —— 重判授权、重算指纹，一致才逐项写
  *
- * 门：先看 `能力("scene-pack")`（c2 现状模式下是关的，所以对 c2 没有任何影响），再看「能进设置」（系统管理员；
+ * 门：先看 `新功能开着("scene-pack")`（c2 现状模式下是关的，所以对 c2 没有任何影响），再看「能进设置」（系统管理员；
  * 勾了「不管设置」的不算，同 switch-actions 的做法）。不是企业版 / 没开通 = 直接拒绝，不读库、不写库。
  *
  * 逐项写不自己拼 Setting：开关项调现有的单项 action（设规则 / 设不设配额 / 设扫库检测 / 设重复咨询沉睡自动分配 / 改组织规则），
@@ -21,14 +21,14 @@ import { requireUser } from "@/lib/auth";
 import { recordAudit } from "@/lib/audit";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 能进设置 } from "@/lib/enterprise/permissions";
-import { 能力, 授权允许 } from "@/lib/capability";
+import { 新功能开着 } from "@/lib/capability";
 import { 能力表, type 能力key } from "@/lib/capability-data";
-import { 写能力开关, 读库能力开关 } from "@/lib/capability-store";
-import { 包名们, 包能力值, 预览, type 包名, type 场景包预览, type 预览条, type 现状值 } from "@/lib/scene-packs";
+import { 写能力开关 } from "@/lib/capability-store";
+import { 包名们, 预览, type 包名, type 场景包预览, type 预览条 } from "@/lib/scene-packs";
 import type { 开关键 } from "@/lib/enterprise/switch-table";
 import type { 规则名 } from "@/lib/enterprise/rules-table";
 import type { 规则改动 } from "@/lib/project/org-rules";
-import { 开关现状 } from "./switch-actions";
+import { 读现状值, 记当前包, 轻量不可用原因 } from "./scene-pack-state";
 import { 设规则 } from "./org-actions";
 import { 改组织规则 } from "../projects/actions";
 import { 设不设配额, 设扫库检测, 设重复咨询沉睡自动分配 } from "../leads/assign-actions";
@@ -62,6 +62,7 @@ const 组织规则入参: Partial<Record<开关键, (v: boolean | string) => 规
   node_advance: (v) => ({ 节点推进: { 开: v === true } }),
   first_two: (v) => ({ 阶段: { 前两节点要沟通: v === true } }),
   record_only: (v) => ({ 阶段: { 仅记录用: v === true } }),
+  hide_nurture: (v) => ({ 阶段: { 隐藏潜客培育: v === true } }),
   push_perm: (v) => ({ 阶段: { 推进权限: v as NonNullable<NonNullable<规则改动["阶段"]>["推进权限"]> } }),
   hold_cap: (v) => ({ 公海: { 持有上限开: v === true } }),
   node_timeout: (v) => ({ 超时回收: { 开: v === true } }),
@@ -70,7 +71,8 @@ const 组织规则入参: Partial<Record<开关键, (v: boolean | string) => 规
 };
 
 /** 一个开关项走原来的单项 action；不认识的键报错（不会静默跳过） */
-async function 写开关项(k: 开关键, 到: boolean | string): Promise<单项结果> {
+async function 写开关项(k: 开关键 | "node_range", 到: boolean | string): Promise<单项结果> {
+  if (k === "node_range") return 改组织规则({ 节点推进: { 范围: 到 === "新建" ? "新建" : "全部" } });
   const 名 = 规则名of[k];
   if (名) return 设规则(到 === true, 名);
   const 入参 = 组织规则入参[k];
@@ -81,34 +83,19 @@ async function 写开关项(k: 开关键, 到: boolean | string): Promise<单项
   return { ok: false, error: `开关「${k}」不在场景包里` };
 }
 
-/** 现在的取值（预览和应用共用，指纹两边才对得上） */
-async function 现状(): Promise<{ ok: true; 值: 现状值 } | { ok: false; error: string }> {
-  const r = await 开关现状();
-  if (!r.ok) return { ok: false, error: r.error };
-  // 三个包 key 的并集（以后某包多一项也不漏）
-  const 键们 = [...new Set(包名们.flatMap((n) => Object.keys(包能力值[n])))] as 能力key[];
-  // 直接读库算有效值，不用 能力() 的进程缓存（最多滞后 3 秒，会盖掉别的进程刚改的值）；授权层仍同 能力()
-  let 库值: Map<string, boolean>;
-  try {
-    库值 = await 读库能力开关();
-  } catch {
-    return { ok: false, error: "读设置失败，请稍后重试" };
-  }
-  const 能: Partial<Record<能力key, boolean>> = {};
-  for (const k of 键们) 能[k] = 授权允许(k) && 库值.get(k) !== false;
-  return {
-    ok: true,
-    值: { 开关: r.值, 能力: 能, 授权未含: 键们.filter((k) => !授权允许(k)), 全员: r.全员 },
-  };
-}
+const 现状 = 读现状值;
 
 const 能力名of = (k: string): string => (Object.entries(能力表).find(([, v]) => v === k)?.[0] ?? k);
 
 export async function 预览场景包(包: 包名): Promise<预览结果> {
-  if (!能力(能力表.场景包)) return { ok: false, error: 没开 };
+  if (!新功能开着(能力表.场景包)) return { ok: false, error: 没开 };
   const me = await 认人();
   if (!me) return { ok: false, error: 只总管 };
   if (!包名们.includes(包)) return { ok: false, error: "没有这个场景包" };
+  if (包 === "轻量") {
+    const 原因 = await 轻量不可用原因();
+    if (原因) return { ok: false, error: 原因 };
+  }
   const 现 = await 现状();
   if (!现.ok) return { ok: false, error: 现.error };
   return { ok: true, 包, 预览: 预览(包, 现.值) };
@@ -117,11 +104,15 @@ export async function 预览场景包(包: 包名): Promise<预览结果> {
 export async function 应用场景包(包: 包名, 预览指纹: string, 确认包名?: string): Promise<应用结果> {
   const 拒 = (error: string): 应用结果 => ({ ok: false, error, 成功: [], 失败: [] });
   // 1. 先看能力开关（c2 现状模式下是关的）：关着就不往下走，不读库
-  if (!能力(能力表.场景包)) return 拒(没开);
+  if (!新功能开着(能力表.场景包)) return 拒(没开);
   const me = await 认人();
   if (!me) return 拒(只总管);
   if (!包名们.includes(包)) return 拒("没有这个场景包");
   if (typeof 预览指纹 !== "string" || !预览指纹) return 拒(改过了);
+  if (包 === "轻量") {
+    const 原因 = await 轻量不可用原因();
+    if (原因) return 拒(原因);
+  }
   // 2. 重新判授权、按当前值重算预览和指纹，和传入的不一致就拒绝
   const 现 = await 现状();
   if (!现.ok) return 拒(现.error);
@@ -132,7 +123,8 @@ export async function 应用场景包(包: 包名, 预览指纹: string, 确认�
   // 3. 红项 / 关掉 ≥3 项：必须把包名再打一遍
   if (预.需二次确认 && 确认包名 !== 包) return 拒(`这个包会改动影响较大的项，请输入包名「${包}」再确认一次`);
 
-  const 条们: 预览条[] = [...预.关掉, ...预.打开];
+  // 先开后关：不设配额这类子开关要父开关（线索分配）开着才写得进；节点推进范围在打开末尾，排在节点推进之后
+  const 条们: 预览条[] = [...预.打开, ...预.关掉];
   const 成功: 成功项[] = [];
   const 失败: 失败项[] = [];
   for (const 条 of 条们) {
@@ -148,7 +140,7 @@ export async function 应用场景包(包: 包名, 预览指纹: string, 确认�
         });
         结果 = { ok: true };
       } else {
-        结果 = await 写开关项(条.键 as 开关键, 条.到);
+        结果 = await 写开关项(条.键 as 开关键 | "node_range", 条.到);
       }
     } catch (e) {
       结果 = { ok: false, error: e instanceof Error ? e.message : "写入出错" };
@@ -171,6 +163,15 @@ export async function 应用场景包(包: 包名, 预览指纹: string, 确认�
       ...(失败.length ? { 没成功: 失败 } : {}),
     },
   });
+  // 全部写成才记「当前包」；改了为空（全没写成）不算套用过
+  if (失败.length === 0 && 成功.length > 0) {
+    // 开关都写成了，记当前包出错只记日志，不把已成功的套用报成失败
+    try {
+      await 记当前包(包);
+    } catch (e) {
+      console.error("记当前包失败（开关已写成）", e);
+    }
+  }
   revalidatePath("/settings");
   return { ok: 失败.length === 0, ...(失败.length ? { error: `有 ${失败.length} 项没写成，已写成的不回滚` } : {}), 成功, 失败 };
 }
