@@ -88,7 +88,7 @@ describe("离职交接中（升级前留下的）", () => {
     expect(列.等我确认[0]).toMatchObject({ kind: "离职", way: "转交", 客户: [c.name], 客户总数: 1, 我能确认: true, 我能撤回: false });
     expect(列.我发起的).toEqual([]);
 
-    expect(await 确认交接(列.等我确认[0].id)).toEqual({ ok: true, 客户: 1 });
+    expect(await 确认交接(列.等我确认[0].id)).toMatchObject({ ok: true, 客户: 1 });
     expect(await 归谁(c.id)).toBe(接手.id);
     expect((await prisma.task.findUniqueOrThrow({ where: { id: t.id } })).ownerId).toBe(接手.id);
     expect((await 接手看得到()).map((x) => x.id)).toEqual([c.id]);
@@ -178,7 +178,7 @@ describe("转让交接中", () => {
     await prisma.customer.update({ where: { id: b.id }, data: { salesOwnerId: 组长.id } });
 
     当(接手);
-    expect(await 确认交接((await 一笔()).id)).toEqual({ ok: true, 客户: 1 });
+    expect(await 确认交接((await 一笔()).id)).toMatchObject({ ok: true, 客户: 1 });
     expect(await 归谁(a.id)).toBe(接手.id);
     expect(await 归谁(b.id)).toBe(组长.id);
     expect((await prisma.task.findUniqueOrThrow({ where: { id: t.id } })).ownerId).toBe(接手.id);
@@ -252,7 +252,7 @@ describe("转让交接中放公海（11-03 完成度 C3-2）", () => {
     // 老数据：交接期间已经进了公海
     await prisma.customerPool.create({ data: { customerId: a.id, userId: 销售.id, reason: "手动" } });
     当(接手);
-    expect(await 确认交接((await 一笔()).id)).toEqual({ ok: true, 客户: 0 });
+    expect(await 确认交接((await 一笔()).id)).toMatchObject({ ok: true, 客户: 0 });
     expect(await 归谁(a.id)).toBe(销售.id);
   });
 });
@@ -303,7 +303,7 @@ describe("离职交接时本来在公海的客户（11-03 完成度 C4-1）", ()
     expect(await 停用清点(销售.id)).toMatchObject({ ok: true, 原地: { 客户: 1 } });
     await 老离职交接();
     当(接手);
-    expect(await 确认交接((await 一笔()).id)).toEqual({ ok: true, 客户: 1 });
+    expect(await 确认交接((await 一笔()).id)).toMatchObject({ ok: true, 客户: 1 });
     expect(await 归谁(a.id)).toBe(接手.id);
     await 不动();
 
@@ -471,7 +471,7 @@ describe("交接通知（11-03 C3-3 / C3-5 / C4-7 / C8-1）", () => {
     const h = await 组长连下属一起转([a.id, b.id]);
     await prisma.customer.update({ where: { id: b.id }, data: { salesOwnerId: 组长.id } });
     当(接手);
-    expect(await 确认交接(h.id)).toEqual({ ok: true, 客户: 1 });
+    expect(await 确认交接(h.id)).toMatchObject({ ok: true, 客户: 1 });
     const 给发起人 = (await 通知(组长.id, "已确认", h.id))?.title ?? "";
     expect(给发起人).toContain("1 位客户");
     expect(给发起人).toContain(a.name);
@@ -486,7 +486,7 @@ describe("交接通知（11-03 C3-3 / C3-5 / C4-7 / C8-1）", () => {
     const h = await 组长连下属一起转([a.id]);
     await prisma.customer.update({ where: { id: a.id }, data: { salesOwnerId: 组长.id } });
     当(接手);
-    expect(await 确认交接(h.id)).toEqual({ ok: true, 客户: 0 });
+    expect(await 确认交接(h.id)).toMatchObject({ ok: true, 客户: 0 });
     const t = (await 通知(组长.id, "已确认", h.id))?.title ?? "";
     expect(t).toContain("没有转");
     expect(t).not.toContain("1 位客户");
@@ -499,7 +499,7 @@ describe("交接通知（11-03 C3-3 / C3-5 / C4-7 / C8-1）", () => {
     expect((await 通知(接手.id, "发起", h.id))?.readAt).toBeNull();
 
     当(接手);
-    expect(await 确认交接(h.id)).toEqual({ ok: true, 客户: 1 });
+    expect(await 确认交接(h.id)).toMatchObject({ ok: true, 客户: 1 });
     expect((await 通知(接手.id, "发起", h.id))?.readAt).not.toBeNull();
     expect((await 通知(组长.id, "已确认", h.id))?.title).toContain(a.name);
     const 给原负责人 = await 通知(销售.id, "已确认", h.id);
