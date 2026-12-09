@@ -43,9 +43,12 @@ const 豁免 = (id: string) => 以谁的身份(id, () => 回避豁免({ id, role
 beforeAll(async () => {
   process.env.CRM_ENTERPRISE = "1";
   delete process.env.DESKTOP_LOCAL;
-  await raw.$executeRawUnsafe('DELETE FROM "Setting"');
-  await raw.$executeRawUnsafe('DELETE FROM "User"');
-  for (const id of [兼售, 兼管线, 兼售只看, 只读, 只读线, 总管, 目标]) await raw.user.create({ data: { id, email: `${id}@x.com`, name: id, password: "x", role: "SALES", active: true } });
+  const 全部 = [兼售, 兼管线, 兼售只看, 只读, 只读线, 总管, 目标];
+  // 拷来的库里别的表可能引用 User，不整表清；只清自己这几行（不撞唯一键）
+  await raw.entMember.deleteMany({ where: { userId: { in: 全部 } } });
+  await raw.setting.deleteMany({ where: { key: 只看某人键 } });
+  await raw.user.deleteMany({ where: { id: { in: 全部 } } });
+  for (const id of 全部) await raw.user.create({ data: { id, email: `${id}@x.com`, name: id, password: "x", role: "SALES", active: true } });
   await raw.entMember.createMany({
     data: [
       { userId: 兼售, bizRole: "admin,sales" },
