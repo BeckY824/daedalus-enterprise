@@ -135,7 +135,7 @@ export async function 搜合并候选(留下id: string, 关键词: string): Prom
   if (号) {
     const 已有 = new Set([留下id, ...出.map((c) => c.id)]);
     const ids = (await 全公司查号(prisma, 号.类型, 号.值, 号.键)).filter((id) => !已有.has(id));
-    if (ids.length) {
+    if (ids.length) { // 上界（P2029）：ids 是同号客户（个位数，远不到 999）；带 NOT 要 take + 排序，不能分段拼
       const 撞的 = await 看全部(() => prisma.customer.findMany({
         where: { id: { in: ids }, pool: null, deletedAt: null, NOT: { salesOwnerId: me.id } },
         orderBy: 排, take: 按号最多, select: { id: true, customerNo: true, salesOwner: { select: { name: true } } },
