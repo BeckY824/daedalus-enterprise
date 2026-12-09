@@ -9,7 +9,7 @@ const 全关: 现状值 = { 开关: Object.fromEntries(开关表.map((s) => [s.k
 describe("包取值表守卫", () => {
   it("每个开关都在表里；不入包的就是那 5 项", () => {
     for (const s of 开关表) expect(包开关值[s.k]).toBeTruthy();
-    expect([...不入包开关].sort()).toEqual(["coach_rec", "feishu_push", "fill_period", "pending_claim_remind", "sync_feishu"]);
+    expect([...不入包开关].sort()).toEqual(["coach_rec", "feishu_push", "fill_period", "market_judge", "pending_claim_remind", "sync_feishu"]);
   });
   it("子开关打开的包里父开关也打开（父关着子打不开）", () => {
     for (const 包 of 包名们) for (const s of 开关表) {
@@ -28,13 +28,13 @@ describe("包取值表守卫", () => {
     // E-771：轻量 = 新客户默认值，五项关、其余增强全开；底线三项不在包里（不受预设影响）
     for (const k of ["ai-assistant", "ai-research", "coach-recording", "coach-topic", "objection-judge"] as const) expect(包能力值.轻量[k], k).toBe(false);
     for (const [k, v] of Object.entries(包能力值.轻量)) if (!["ai-assistant", "ai-research", "coach-recording", "coach-topic", "objection-judge"].includes(k)) expect(v, k).toBe(true);
-    for (const k of ["dedup-trace", "recycle-bin", "audit-log", "soft-delete"]) for (const 包 of 包名们) expect(k in 包能力值[包]).toBe(false);
+    for (const k of ["dedup-trace", "recycle-bin", "audit-log", "soft-delete", "dedup-trace-card"]) for (const 包 of 包名们) expect(k in 包能力值[包]).toBe(false);
     expect(包能力值.轻量["ai-assistant"]).toBe(false);
     expect(包能力值.协同["ai-assistant"]).toBe(true);
     expect(包能力值.协同["objection-judge"]).toBe(true);
     expect(包能力值.协同["coach-recording"]).toBe(false);
     for (const k of ["attachment-perm", "follow-perm", "release-cap"] as const) expect(包能力值.强管控[k]).toBe(true);
-    expect(Object.keys(包能力值.轻量).length).toBe(Object.values(能力表).filter((k) => 能力层级(k) === "增强" && k !== "scene-pack").length);
+    expect(Object.keys(包能力值.轻量).length).toBe(Object.values(能力表).filter((k) => 能力层级(k) === "增强" && k !== "scene-pack" && k !== "dedup-trace-card").length);
   });
 });
 
@@ -62,7 +62,7 @@ describe("预览", () => {
   it("四块 + 指纹齐全；不入包的 5 项永远在不动里", () => {
     for (const 包 of 包名们) {
       const p = 预览(包, 默认现状);
-      expect(p.不动.不入包.sort()).toEqual(["coach_rec", "feishu_push", "fill_period", "pending_claim_remind", "sync_feishu"]);
+      expect(p.不动.不入包.sort()).toEqual(["coach_rec", "feishu_push", "fill_period", "market_judge", "pending_claim_remind", "sync_feishu"]);
       expect(p.指纹).toMatch(/^[0-9a-f]{16}$/);
       expect(p.关掉.every((x) => x.到 !== x.从)).toBe(true);
       expect(p.打开.every((x) => x.到 !== x.从)).toBe(true);

@@ -99,6 +99,8 @@ export type RecordProps = {
    * 原来项目区「进程变更」卡、卡里的「客户状态」一段（C13）、没项目时左栏的状态留痕（A1）都挪进这个弹窗。不给 = 不摆
    */
   历史变更?: ReactNode;
+  /** 「查重留痕」只读卡（二阶段 4.4，DupeTrailCard.tsx）：开关开着且我有权看才有 */
+  查重留痕?: ReactNode;
   /** 摆在整页最上面的提醒条（客户详情顶上的同号再次录入醒目条，11-03 B6-9）；没有就不摆 */
   醒目条?: ReactNode;
   /** 「← 回到客户列表」那一行右端的「上一条 / 下一条」（E-332，CustomerStep.tsx，页面画好递进来）；不给 = 不摆 */
@@ -254,7 +256,7 @@ export type RecordProps = {
   customer: CustomerRow;
   contacts: ContactRow[];
   contracts: ContractRow[];
-  tasks: { id: string; title: string; dueAt: string | null; dueHasTime?: boolean | null; done: boolean; /** 搬过来的：原负责人姓名（E-597 四.3） */ 接手自?: string }[];
+  tasks: { id: string; title: string; dueAt: string | null; dueHasTime?: boolean | null; done: boolean; /** 搬过来的：原负责人姓名（E-597 四.3） */ 接手自?: string; /** E-1005：同事名下的待办，客户负责人只能看（不给 = 可动） */ 他人?: boolean; 可操作?: boolean; 标签?: string }[];
   /** updatedAt：编辑框的版本号（J-105） */
   plan: { id: string; subject: string; plannedAt: string; plannedHasTime?: boolean | null; method: string; updatedAt: string; /** E-560：负责人不是我的 = 淡显只读（系统管理员 可操作 仍为真） */ 他人?: boolean; 可操作?: boolean; 标签?: string | null } | null;
   followUps: FollowUpRow[];

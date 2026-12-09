@@ -34,7 +34,7 @@ beforeAll(async () => {
     const 人=(id,name,bizRole)=>({id,name,deptId:null,bizRole,line:null,managerId:null,dottedManagerId:null});
     window.__render=({能改})=>root.render(<App><OrgTab value={{
       部门:[],成员:[人('a','老板','director'),人('b','小王','sales')],能改,是老板:能改,
-      规则开着:{按组织看客户:false,线索分配:false,字段权限:false,市场复核:true,超时自动转:true},字段权限:{},字段权限挡:null,改权限:{},线索分配:null}}/></App>);
+      规则开着:{按组织看客户:false,线索分配:false,字段权限:false,市场复核:true,超时自动转:true,免打扰:true},字段权限:{},字段权限挡:null,改权限:{},线索分配:null}}/></App>);
   `, loader: "tsx", resolveDir: process.cwd() }, bundle: true, write: false, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, define: { "process.env.NODE_ENV": '"production"' }, plugins: [plugin], logLevel: "silent" })).outputFiles[0].text;
   browser = await chromium.launch();
 }, 120_000);
@@ -58,7 +58,7 @@ it("组织规则里有「超时未跟进自动转」，开着；开头那句列�
     expect(await 开关.isChecked()).toBe(true);
     expect(await 开关.isDisabled()).toBe(false);
     const 卡 = await page.getByTestId("org-rules").innerText();
-    expect(卡).toContain("除了「无效线索要市场复核」「超时未跟进自动转」「无意义沟通不能保存」都默认关着");
+    expect(卡).toContain("除了「无效线索要市场复核」「超时未跟进自动转」「无意义沟通不能保存」「免打扰（夜里不计超时）」都默认关着");
     expect(卡).toContain("不再发超时提醒、不再自动转");
     expect(errors).toEqual([]);
   } finally { await page.close(); }
@@ -86,6 +86,25 @@ it("拨关：先弹后果框写清已转的不收回；取消不动，确认才�
     expect(await 开关.isChecked()).toBe(false);
     expect(errors).toEqual([]);
   } finally { await page.close(); }
+});
+
+it("[E-978] 「免打扰（夜里不计超时）」开着；拨关弹框确认后调 设规则(false, 免打扰)；不能改的人灰着", async () => {
+  const { page, errors } = await open(true);
+  try {
+    const 开关 = page.getByTestId("org-rule-quiet-hours");
+    expect(await 开关.getAttribute("aria-label")).toBe("免打扰（夜里不计超时）");
+    expect(await 开关.isChecked()).toBe(true);
+    await 开关.click();
+    await page.getByRole("dialog").getByRole("button", { name: /确认关掉/ }).click();
+    await page.waitForFunction(() => (window as unknown as { __refresh?: number }).__refresh === 1);
+    expect(await 调用们(page)).toEqual([[false, "免打扰"]]);
+    expect(await 开关.isChecked()).toBe(false);
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+  const 灰 = await open(false);
+  try {
+    expect(await 灰.page.getByTestId("org-rule-quiet-hours").isDisabled()).toBe(true);
+  } finally { await 灰.page.close(); }
 });
 
 it("不能改的人（不是能管设置的系统管理员）：开关灰着", async () => {

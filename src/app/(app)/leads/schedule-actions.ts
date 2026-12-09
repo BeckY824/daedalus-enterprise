@@ -3,6 +3,7 @@
  * 定时分配到点前改 / 取消 / 改成现在分配（11-17，两字段方案 PR3；机制见 lib/enterprise/scheduled-assign.ts）。
  * 谁能动：录入人（还占着负责人一格的那位）和能分配的人（市场管理、销售管理、总管理员）；到点执行了（定时两列清了）就不能再改。
  */
+import { 项目冷却问题 } from "@/lib/enterprise/return-cooldown-db";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/auth";
@@ -52,6 +53,8 @@ export async function 改定时分配(projectId: string, 输入: { 时间?: stri
       if (!输入.接手人) return { ok: false, error: "请选到点分给谁" };
       const 问题 = await 指定问题(org, 输入.接手人);
       if (问题) return { ok: false, error: 问题 };
+      const 冷却满 = await 项目冷却问题([p.id], 输入.接手人, me.id); // E-926 二：先回收暂停（指定问题里）、再冷却
+      if (冷却满) return { ok: false, error: 冷却满 };
       if (!(await prisma.user.findUnique({ where: { id: 输入.接手人 }, select: { active: true } }))?.active) return { ok: false, error: "接手人不存在或已停用" };
       接手人 = 输入.接手人;
     }

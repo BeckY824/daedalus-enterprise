@@ -132,6 +132,9 @@ export default function ChannelDash({
     [公海, 渠道们, 期, 创建人],
   );
   const 进合计 = 进公海们.reduce((s, r) => s + r.进, 0);
+  // 市场判定开关开着（E-951）：销售验证的有效率改叫「SQL 有效率（销售验证）」，另有「MQL 合格率（市场判定）」；关着一个字都不变
+  const 判开 = 底数.市场判定开 === true;
+  const 有效率叫 = 判开 ? "SQL 有效率（销售验证）" : "有效率";
   const 转商机分母 = k.转商机.分母 === "有效线索" ? "到商机 ÷ 有效线索" : "到商机 ÷ 线索";
   const 投入空 = k.投入.length === 0;
   const 环合计 = k.环?.段.reduce((s, x) => s + x.数, 0) ?? 0;
@@ -148,7 +151,7 @@ export default function ChannelDash({
   // 右侧写到这一层的转化率（P-渠道-19/20/21，和 KPI、三层转化率同一个数），流失率进悬停（C-新2）；比例算法不动
   const 漏斗 = [
     { 名: "总线索", 值: 数(k.线索), 旁: null as string | null, 说: null as string | null, 比: null as number | null },
-    { 名: "有效线索", 值: k.已判定 ? 数(k.有效) : "—", 旁: `有效率 ${百分(k.有效率)}`, 说: `有效线索 ÷ 已判定（已判定 ${数(k.已判定)} 条）`, 比: k.已判定 ? k.有效率 : null },
+    { 名: "有效线索", 值: k.已判定 ? 数(k.有效) : "—", 旁: `${有效率叫} ${百分(k.有效率)}`, 说: `有效线索 ÷ 已判定（已判定 ${数(k.已判定)} 条）`, 比: k.已判定 ? k.有效率 : null },
     { 名: "商机", 值: 数(k.商机), 旁: 差(k.转商机.比例), 说: `按 ${转商机分母} 算，只看从线索起步的（导入时就是商机、订单的不算）`, 比: k.转商机.比例 },
     { 名: "订单", 值: 数(k.订单), 旁: 差(k.转订单), 说: "按 订单 ÷ 商机 算", 比: k.转订单 },
   ];
@@ -191,9 +194,15 @@ export default function ChannelDash({
           <Tooltip trigger={["hover", "focus"]} title={总线索悬停(k.关联线索, k.已流失, k.已转, k.线索)}><span tabIndex={0} className="chan-dash-ks chan-dash-eq">{总线索三项话(k.关联线索, k.已流失, k.已转)}</span></Tooltip>
         </div>
         <div className="chan-dash-k">
-          <span className="chan-dash-kk">MQL 有效线索</span>
+          <span className="chan-dash-kk">{判开 ? "SQL 有效线索（销售验证）" : "MQL 有效线索"}</span>
           <span className="chan-dash-kv">{k.已判定 ? 滚数(k.有效, "有效") : "—"}</span>
-          <span className="chan-dash-ks">{k.已判定 ? `有效率 ${百分(k.有效率)} · ` : ""}已判定 {数(k.已判定)} 条</span>
+          <span className="chan-dash-ks">{k.已判定 ? `${有效率叫} ${百分(k.有效率)} · ` : ""}已判定 {数(k.已判定)} 条</span>
+          {/* 市场判定（E-951）：起算后市场判合格 ÷ 判过，未判不进分母；一条没判「—」。不是销售验证的口径，各算各的 */}
+          {判开 && (
+            <span className="chan-dash-ks" data-testid="chan-mql-rate" title={`起算后市场判合格 ÷ 市场判过（判过 ${数(k.市场判过)} 条，合格 ${数(k.市场合格)} 条）；未判的不算`}>
+              MQL 合格率（市场判定）{k.市场判过 ? 百分(k.市场合格率) : "—"}
+            </span>
+          )}
         </div>
         <div className="chan-dash-k">
           <span className="chan-dash-kk">
@@ -324,7 +333,7 @@ export default function ChannelDash({
           <div className="chan-dash-tiers">
             <div className="chan-dash-tier">
               <b>{百分(k.有效率)}</b>
-              <span>MQL 有效率</span>
+              <span>{判开 ? "SQL 有效率（销售验证）" : "MQL 有效率"}</span>
               <small>有效线索 ÷ 已判定 {数(k.已判定)} 条</small>
             </div>
             <div className="chan-dash-tier">

@@ -423,6 +423,25 @@ it("10-31 必填 + 11-01 会议：这个进程配了必填、还没填的项目�
   } finally { await page.close(); }
 });
 
+it("所属联系人缺联系方式：黄框说明行名字一行省略号；联系人没留名字时说「请给这位联系人补一条」、不出「—」", async () => {
+  const { page, errors } = await open(true);
+  try {
+    const 设 = (name: string | null) => page.evaluate((n) => (window as unknown as { __over: (x: object) => void }).__over({
+      必填: { 配了: ["主联系人"], 还差: ["主联系人"], 缺联系方式: { id: "k1", name: n } } }), name);
+    await 设("很长的联系人名字".repeat(10));
+    const 帮 = page.getByTestId("node-required-miss").locator(".proj-miss-help");
+    await 帮.waitFor();
+    expect(await 帮.innerText()).toContain("所属联系人要至少有一条联系方式（比如手机、座机、微信），请给");
+    expect(await 帮.locator(".proj-fill-contact-name").evaluate((e) => e.scrollWidth > e.clientWidth && getComputedStyle(e).textOverflow === "ellipsis")).toBe(true);
+    await 设(null);
+    await expect.poll(() => 帮.locator(".proj-fill-contact-name").count()).toBe(0);
+    const 字 = await 帮.innerText();
+    expect(字).toContain("请给这位联系人补一条");
+    expect(字).not.toContain("—");
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});
+
 it("迁移 101：项目卡有合同状态、痛点标注（多行），左栏合同附件后面有「项目方案」附件格；编辑框能改这两格、交上去", async () => {
   const { page, errors } = await open(true);
   try {

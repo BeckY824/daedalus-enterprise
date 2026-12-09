@@ -34,7 +34,7 @@ const plugin: Plugin = { name: "card-refine", setup(b) {
   stub(/^\.\.\/actions$|projects\/actions$/, 补全动作桩("src/app/(app)/projects/actions.ts", `const f=${空跑};
     export const patchCustomer=async()=>({ok:true});export const 转走项目预览of=async()=>({项目数:0,项目:[]}),deleteContract=async()=>({ok:false}),删签约前清点=async()=>({退回商机:[]}),assignSalesOwner=async()=>({ok:false}),撤销改负责人=async()=>({ok:false}),patchCustomerRegion=f;
     export const 项目沟通须知=async()=>({ok:true,能记:false}),记项目沟通Action=async()=>({ok:true,followUpId:'f1'});
-    export const 编辑项目=f,改项目沟通=f,改项目节点=f,记完成节点被拦=f,终止项目进程=f,勾项目交付=f,勾项目已开票=f,判项目提成待判定=f,标项目提成已线下结清=f,删除项目=f,放回项目公海=(...a)=>window.__挂起?new Promise(()=>{}):f(...a),领取项目=f,判MQLAction=f,线索初判Action=f,市场复核Action=f,销售终验Action=f,总管理终判Action=f,销售认领Action=f,撤回验证Action=f,改项目画像Action=f,撤回补画像Action=f,删项目沟通=f,加项目组员=f,换项目组员角色=f,移出项目组员=f,切项目金额待核=f,项目放回额度预告=async()=>({会挂起:0,已用:0,审批人:null});`));
+    export const 编辑项目=f,改项目沟通=f,改项目节点=f,记完成节点被拦=f,终止项目进程=f,勾项目交付=f,勾项目已开票=f,判项目提成待判定=f,标项目提成已线下结清=f,删除项目=f,放回项目公海=(...a)=>window.__挂起?new Promise(()=>{}):f(...a),领取项目=f,判MQLAction=f,线索初判Action=f,市场复核Action=f,销售终验Action=f,总管理终判Action=f,销售认领Action=f,撤回验证Action=f,线索代判Action=f,改项目画像Action=f,撤回补画像Action=f,删项目沟通=f,加项目组员=f,换项目组员角色=f,移出项目组员=f,切项目金额待核=f,项目放回额度预告=async()=>({会挂起:0,已用:0,审批人:null});`));
   stub(/^\.\/actions$/, `
     export const 客户删除预检=async()=>({ok:true}),删除前清点=async()=>({}),deleteCustomers=async()=>({ok:false});
     export const toggleTask=async()=>({ok:true}),deleteTask=toggleTask,completePlan=toggleTask,撤销记一笔=toggleTask,沟通可选项目=async()=>({ok:true,项目们:null,能建项目:true}),saveFollowUp=toggleTask,deleteFollowUp=toggleTask;
@@ -140,7 +140,7 @@ beforeAll(async () => {
 }, 120_000);
 afterAll(async () => { await browser?.close(); });
 
-type 参 = { 无区?: boolean; 全?: boolean; 项目页?: boolean; 单?: boolean; 多?: boolean; 空?: boolean; 只读?: boolean; 公司名?: string; 暗?: boolean; 项目改?: Record<string, unknown> };
+type 参 = { 无区?: boolean; 全?: boolean; 项目页?: boolean; 单?: boolean; 多?: boolean; 空?: boolean; 只读?: boolean; 公司名?: string; 暗?: boolean; 字宽加?: number; 项目改?: Record<string, unknown> };
 async function 开(width: number, o: 参 = {}, height = 900) {
   const 手机 = width < 768;
   const ctx = await browser.newContext({ viewport: { width, height }, hasTouch: 手机 });
@@ -152,6 +152,8 @@ async function 开(width: number, o: 参 = {}, height = 900) {
   await page.goto("http://card-refine.test/customers/a");
   // 和 layout.tsx 同序：globals → antd-dark → dark（dark.css 只在 data-mode="dark" 下生效，浅色也挂上无妨）
   for (const f of ["globals.css", "antd-dark.css", "dark.css"]) await page.addStyleTag({ path: path.resolve("src/app", f) });
+  // 模拟宽字体（Windows 微软雅黑、macOS 新版苹方比旧版宽几像素）：每个字多 N px，在挂载前注入，量尺也吃得到
+  if (o.字宽加) await page.addStyleTag({ content: `*{letter-spacing:${o.字宽加}px !important}` });
   await page.addScriptTag({ content: bundle });
   if (o.项目页) { await page.evaluate(() => (window as unknown as { __renderP: () => void }).__renderP()); await page.locator(".proj-wrap").first().waitFor(); }
   else { await page.evaluate(a => (window as unknown as { __render: (o: object) => void }).__render(a), o as object); await page.locator(o.无区 ? ".rec-col-blocks" : ".rec-zone").first().waitFor(); }
@@ -196,6 +198,27 @@ it("三栏（1024 / 1280 / 1366）：卡头同一条顶线、都 48；卡四边 
       const [mid, side] = await Promise.all([框(page.locator(".cd-proc")), 框(page.locator(".cd-side > .proj-fold").first())]);
       expect(side.x - (mid.x + mid.w), `宽 ${w}：中栏和右栏`).toBe(12);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+      expect(errors).toEqual([]);
+    } finally { await close(); }
+  }
+});
+
+it("进程卡卡头：每个字多 0.5–0.8px（宽字体，1024 一整行约多 15px）时 1024 / 1280 三栏卡头仍一行 48、「完成节点」不折行、项目名一行省略", async () => {
+  for (const [w, 加, 几] of [[1024, 0.5, "单"], [1024, 0.8, "单"], [1024, 0.5, "两"], [1024, 0.5, "多"], [1280, 0.8, "单"], [1280, 0.8, "两"], [1280, 0.8, "多"]] as const) {
+    const { page, errors, close } = await 开(w, { 字宽加: 加, 单: 几 === "单", 多: 几 === "多" });
+    try {
+      const [左, 中, 右] = await 三卡头(page);
+      const 说 = `宽 ${w} 字宽 +${加}px ${几}个项目`;
+      expect([左.h, 中.h, 右.h], 说).toEqual([48, 48, 48]);
+      expect([中.y, 右.y], `${说}：顶线齐`).toEqual([左.y, 左.y]);
+      const 头 = page.locator(".cd-proc .proj-stage-bar.has-head");
+      expect(await 头.evaluate(e => e.querySelector(".cd-pj[data-wrap]") === null), `${说}：没折两行`).toBe(true);
+      const 钮 = await 框(头.locator(".proj-stage-acts"));
+      const 头框 = await 框(头);
+      expect(Math.abs(钮.y + 钮.h / 2 - (头框.y + 头框.h / 2)), `${说}：完成节点在卡头里竖向居中`).toBeLessThanOrEqual(1);
+      expect(await 头.locator(".proj-stage-acts").evaluate(e => e.scrollWidth <= e.clientWidth + 1 && getComputedStyle(e).flexShrink), `${说}：按钮区不收缩`).toBe("0");
+      if (几 === "单") expect(await 头.locator(".cd-pj-one > .cd-pj-nm").evaluate(e => getComputedStyle(e).textOverflow + " " + (e.scrollWidth > e.clientWidth)), `${说}：项目名一行省略`).toBe("ellipsis true");
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 说).toBe(true);
       expect(errors).toEqual([]);
     } finally { await close(); }
   }

@@ -78,6 +78,30 @@ describe("E-857 市场成员创建人本人放回公海：判法", () => {
   });
 });
 
+describe("E-978 90 天冷却：满 90 天后创建人豁免口径一致（判法 / 详情 / 列表 / 客户页项目区同判）", () => {
+  const 天 = 86400000;
+  const 改到 = (id: string, 天前: number) => prisma.project.update({ where: { id }, data: { pooledAt: new Date(Date.now() - 天前 * 天) } });
+
+  it("进公海第 89 天还算靠豁免（只读、列表列出），满 90 天不再算：判法 false、详情不走只读视图、列表不列", async () => {
+    const 第89 = await 公海项目("冷却内", 渠运, 渠运);
+    const 满90 = await 公海项目("冷却满", 渠运, 渠运);
+    await 改到(第89, 89);
+    await 改到(满90, 100);
+    const 谁 = (id: string) => ({ id, role: "SALES" }) as never;
+    const 行 = async (id: string) => prisma.project.findUniqueOrThrow({ where: { id } });
+    expect(await 以谁的身份(渠运, () => 回避下靠创建人豁免(谁(渠运), { pooledAt: null, creatorId: 渠运 }, 渠运))).toBe(false);
+    expect(await 以谁的身份(渠运, async () => 回避下靠创建人豁免(谁(渠运), await 行(第89), 渠运))).toBe(true);
+    expect(await 以谁的身份(渠运, async () => 回避下靠创建人豁免(谁(渠运), await 行(满90), 渠运))).toBe(false);
+    当(渠运);
+    const 读 = async (id: string) => { const r = await 以谁的身份(渠运, () => 读项目详情(mocks.user, id)); if (r.种 !== "有") throw new Error(`读不到：${r.种}`); return r.props.p; };
+    expect((await 读(第89)).钱不给).toBe(true);
+    expect((await 读(满90)).钱不给).toBeUndefined();
+    const 列 = (await 以谁的身份(渠运, () => 读项目列表(mocks.user, { pageSize: "100" }))).行.map((r) => r.id);
+    expect(列).toContain(第89);
+    expect(列).not.toContain(满90);
+  });
+});
+
 describe("E-857 本人放回公海的项目：详情走创建人只读视图", () => {
   it("创建人本人放回的：钱不给、不露金额 / 合同金额 / 可开票金额、没有必填差；跳转留在项目页", async () => {
     const id = await 公海项目("本人放回", 渠运, 渠运);

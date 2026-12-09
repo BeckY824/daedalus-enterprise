@@ -108,12 +108,12 @@ async function 原来全取(加id = false): Promise<计划页> {
     prisma.followPlan.findMany({
       where: { done: false },
       orderBy: 加id ? [{ plannedAt: "asc" }, { id: "asc" }] : { plannedAt: "asc" },
-      include: { customer: { select: { id: true, name: true, extra: { select: { whatsapp: true } } } }, owner: { select: { id: true, name: true } } },
+      include: { customer: { select: { id: true, name: true, salesOwnerId: true, pool: { select: { customerId: true } }, extra: { select: { whatsapp: true } } } }, owner: { select: { id: true, name: true } } },
     }),
     prisma.task.findMany({
       where: { done: false },
       orderBy: 加id ? [{ dueAt: { sort: "asc", nulls: "last" } }, { id: "asc" }] : { dueAt: { sort: "asc", nulls: "last" } },
-      include: { customer: { select: { id: true, name: true } }, owner: { select: { id: true, name: true } } },
+      include: { customer: { select: { id: true, name: true, salesOwnerId: true, pool: { select: { customerId: true } } } }, owner: { select: { id: true, name: true } } },
     }),
   ]);
   return {
@@ -121,10 +121,12 @@ async function 原来全取(加id = false): Promise<计划页> {
       id: p.id, subject: p.subject, plannedAt: scheduleValue(p.plannedAt, p.plannedOn)!, plannedHasTime: p.plannedHasTime, method: p.method,
       updatedAt: p.updatedAt.toISOString(), customerId: p.customer.id, customerName: p.customer.name, 有WhatsApp: !!p.customer.extra?.whatsapp?.trim(),
       ownerId: p.owner.id, ownerName: p.owner.name,
+      客户负责人id: p.customer.salesOwnerId, 客户在公海: !!p.customer.pool,
     })),
     tasks: tasks.map((t) => ({
       id: t.id, title: t.title, dueAt: scheduleValue(t.dueAt, t.dueOn), dueHasTime: t.dueHasTime, updatedAt: t.updatedAt.toISOString(),
       customerId: t.customer.id, customerName: t.customer.name, ownerId: t.owner.id, ownerName: t.owner.name,
+      客户负责人id: t.customer.salesOwnerId, 客户在公海: !!t.customer.pool,
     })),
   };
 }
