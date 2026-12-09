@@ -41,16 +41,20 @@ async function open(width: number, n = 3) {
 const 参 = (href: string) => new URL(href, "http://x").searchParams;
 
 for (const 宽 of [1366, 1024]) {
-  it(`${宽}：总线索 / 商机 / 订单是链接，带渠道名单；有效线索不是链接、有 ⓘ`, async () => {
+  it(`${宽}：只有总线索是链接，带渠道名单；有效线索 / 商机 / 订单不是链接、有 ⓘ`, async () => {
     const { page, errors } = await open(宽);
     try {
       const 链 = page.locator(".chan-dash-fun a.chan-dash-fun-link");
-      expect(await 链.count()).toBe(3);
+      expect(await 链.count()).toBe(1);
       const hrefs = await 链.evaluateAll((els) => els.map((e) => e.getAttribute("href")!));
       for (const h of hrefs) { expect(h.startsWith("/projects?")).toBe(true); expect(参(h).get("channelIds")).toBe("c0,c1,c2"); }
       expect(参(hrefs[0]).get("phase")).toBeNull();
-      expect(参(hrefs[1]).get("phase")).toBe("商机");
-      expect(参(hrefs[2]).get("phase")).toBe("订单");
+      // 商机 / 订单层是「到过」口径，项目列表筛不出来：不可点，旁边有 ⓘ 说明
+      for (const [i, 名] of [[2, "商机"], [3, "订单"]] as const) {
+        const li = page.locator(".chan-dash-fun li").nth(i);
+        expect(await li.locator("a").count()).toBe(0);
+        expect(await li.getByLabel(`${名}为什么不能点开`).count()).toBe(1);
+      }
       // 有效线索：不是链接、旁边有「为什么不能点开」
       const 有效 = page.locator(".chan-dash-fun li").nth(1);
       expect(await 有效.locator("a").count()).toBe(0);
@@ -59,9 +63,8 @@ for (const 宽 of [1366, 1024]) {
       const 卡 = page.locator(".chan-dash-tiers > *");
       expect(await 卡.count()).toBe(3);
       expect(await 卡.nth(0).evaluate((e) => e.tagName)).toBe("DIV");
-      expect(await 卡.nth(1).evaluate((e) => e.tagName)).toBe("A");
-      expect(参((await 卡.nth(1).getAttribute("href"))!).get("phase")).toBe("商机");
-      expect(参((await 卡.nth(2).getAttribute("href"))!).get("phase")).toBe("订单");
+      expect(await 卡.nth(1).evaluate((e) => e.tagName)).toBe("DIV");
+      expect(await 卡.nth(2).evaluate((e) => e.tagName)).toBe("DIV");
       // 手型；悬停有下划线
       expect(await 链.first().evaluate((e) => getComputedStyle(e).cursor)).toBe("pointer");
       await 链.first().hover();
@@ -73,7 +76,7 @@ for (const 宽 of [1366, 1024]) {
   });
 }
 
-it("切到本月：总线索带创建时间段；商机 / 订单不带时间（项目列表不按到达时间筛）；只剩一个渠道走 channelId", async () => {
+it("切到本月：总线索带创建时间段；只剩一个渠道走 channelId", async () => {
   const { page, errors } = await open(1366, 1);
   try {
     const 链 = page.locator(".chan-dash-fun a.chan-dash-fun-link");
@@ -85,9 +88,7 @@ it("切到本月：总线索带创建时间段；商机 / 订单不带时间（�
     const 总 = 参((await 链.nth(0).getAttribute("href"))!);
     expect(总.get("createdFrom")).toMatch(/^\d{4}-\d{2}-01$/);
     expect(总.get("onlyNew")).toBe("1");
-    const 机 = 参((await 链.nth(1).getAttribute("href"))!);
-    expect(机.get("createdFrom")).toBeNull();
-    expect(机.get("phase")).toBe("商机");
+    expect(await 链.count()).toBe(1);
     expect(errors).toEqual([]);
   } finally { await page.close(); }
 });

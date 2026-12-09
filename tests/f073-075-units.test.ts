@@ -2,7 +2,7 @@ import { describe, expect, it, beforeEach } from "vitest";
 import fs from "node:fs";
 import { 漏斗链接, 漏斗渠道上限 } from "@/lib/enterprise/channel-stats";
 import { 北京日 } from "./helpers/beijing-date";
-import { 读看板位置, 写看板位置, 清看板位置, 还原上限 } from "@/lib/board-more-keep";
+import { 读看板位置, 写看板位置, 清看板位置, 还原上限, 设看板用户 } from "@/lib/board-more-keep";
 
 /* F-073 漏斗链接、F-075 看板「再看」位置记忆的纯函数 */
 describe("F-073 漏斗链接", () => {
@@ -40,6 +40,16 @@ describe("F-075 看板位置记忆", () => {
     写看板位置("/projects", "phase=线索", { 多: { 新: 10 }, y: 0, x: 0 });
     expect(读看板位置("/projects", "phase=商机")).toBeNull(); // 换了筛选，旧的清掉
     expect(读看板位置("/projects", "phase=线索")?.多).toEqual({ 新: 10 });
+  });
+  it("键带当前用户 id：同一标签页换账号读不到上一位的展开数", () => {
+    设看板用户("u1");
+    写看板位置("/projects", "", { 多: { a: 30 }, y: 5, x: 0 });
+    expect(读看板位置("/projects", "")?.多).toEqual({ a: 30 });
+    设看板用户("u2");
+    expect(读看板位置("/projects", "")).toBeNull();
+    设看板用户("u1");
+    expect(读看板位置("/projects", "")?.多).toEqual({ a: 30 });
+    设看板用户(undefined);
   });
   it("没展开过也没滚过的不留；展开条数封顶、非法值丢掉", () => {
     写看板位置("/projects", "", { 多: {}, y: 0, x: 0 });

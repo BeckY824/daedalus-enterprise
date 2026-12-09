@@ -7,6 +7,10 @@
 export type 看板位置 = { 多: Record<string, number>; y: number; x: number };
 
 const 前缀 = "crm:board-more:v1:";
+/** 当前登录用户 id：键里带上，同一标签页换了账号不会还原上一位的展开数（挂载时由 ProjectsView 先设） */
+let 当前用户 = "";
+export function 设看板用户(id: string | undefined): void { 当前用户 = id ?? ""; }
+const 本人前缀 = () => `${前缀}${当前用户}|`;
 /** 一列最多还原多少张（和一次最多取的 100 个对齐，再多不还原，宁可回到默认 20） */
 export const 还原上限 = 400;
 
@@ -19,7 +23,7 @@ function 库(): 存 | null {
     return null;
   }
 }
-const 键of = (路径: string, 查询: string) => `${前缀}${路径}?${查询.replace(/^\?/, "")}`;
+const 键of = (路径: string, 查询: string) => `${本人前缀()}${路径}?${查询.replace(/^\?/, "")}`;
 
 export function 读看板位置(路径: string, 查询: string): 看板位置 | null {
   const k = 键of(路径, 查询);
@@ -47,14 +51,14 @@ export function 写看板位置(路径: string, 查询: string, 位: 看板位�
     if (s) {
       for (let i = s.length - 1; i >= 0; i--) {
         const 名 = s.key(i);
-        if (名 && 名.startsWith(`${前缀}${路径}?`) && 名 !== k) s.removeItem(名);
+        if (名 && 名.startsWith(`${本人前缀()}${路径}?`) && 名 !== k) s.removeItem(名);
       }
       if (空) s.removeItem(k);
       else s.setItem(k, JSON.stringify(位));
       return;
     }
   } catch { /* 存储满了 / 被禁：退回内存 */ }
-  for (const 名 of [...内存.keys()]) if (名.startsWith(`${前缀}${路径}?`) && 名 !== k) 内存.delete(名);
+  for (const 名 of [...内存.keys()]) if (名.startsWith(`${本人前缀()}${路径}?`) && 名 !== k) 内存.delete(名);
   if (空) 内存.delete(k);
   else 内存.set(k, JSON.stringify(位));
 }
