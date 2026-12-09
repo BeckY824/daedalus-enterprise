@@ -19,7 +19,8 @@ beforeAll(async () => {
 }, 120000);
 afterAll(() => browser?.close());
 async function open(config = {}) {
-  const p = await browser.newPage();
+  // 保留动效：生产包里的 antd 弹层靠 CSS 动效事件显示，全局关动画（tests/setup-no-motion.ts）会让它不出现
+  const p = await browser.newPage({ keepMotion: true } as Parameters<Browser["newPage"]>[0]);
   p.setDefaultTimeout(5000);
   await p.route("http://notes.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
   await p.goto("http://notes.test");
