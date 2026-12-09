@@ -54,6 +54,11 @@ const 项新位置: ReadonlyArray<[string, { 组: string; 新段: string }]> = [
   ["org.line_dept", { 组: "lead", 新段: "线索分配" }],
   ["org.act.linedeptcard", { 组: "lead", 新段: "线索分配" }],
   ["org.orphan_reviewer", { 组: "lead", 新段: "线索分配" }],
+  // 功能开关（FeatureSwitches）：市场判定、扫库检测、重复咨询沉睡分配落线索分配；待认领提醒落公海与回收
+  ["org.switch.market_judge", { 组: "lead", 新段: "线索分配" }],
+  ["org.switch.scan_detect", { 组: "lead", 新段: "线索分配" }],
+  ["org.switch.repeat_sleep", { 组: "lead", 新段: "线索分配" }],
+  ["org.switch.pending_claim", { 组: "project", 新段: "公海与回收" }],
   ["org.sync", { 组: "people", 新段: "飞书通讯录与推送" }],
   ["org.feishu_push", { 组: "people", 新段: "飞书通讯录与推送" }],
   ["org.act.orgsynccard", { 组: "people", 新段: "飞书通讯录与推送" }],

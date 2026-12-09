@@ -8,6 +8,7 @@ import { type 改权限配置 } from "@/lib/enterprise/edit-perm-table";
 import { type 分配情况, type 回收上限块, type 回收暂停成员 } from "../leads/assign-actions";
 import { type 历史起算 } from "./HistoryFromRow";
 import OrgRulesCard from "./seg/OrgRules";
+import FeatureSwitchesCard from "./seg/FeatureSwitches";
 import LeadAssignSeg from "./seg/LeadAssignSeg";
 import OrgSyncSeg from "./seg/OrgSyncSeg";
 import FieldPermCard from "./seg/FieldPerm";
@@ -44,6 +45,8 @@ export type 组织架构 = {
   回收暂停们?: 回收暂停成员[] | null;
   /** 规则「线索分配和配额」里的「不设配额（人人参与、不限额）」开着没（10-30）；规则关着 = null */
   线索不设配额?: boolean | null;
+  /** 四个单键开关现在开着没（市场判定、扫库检测、重复咨询沉睡分配、待认领提醒；原「开关总览」里的入口）；不是企业版 / 读不到 = 不摆 */
+  功能开关?: Record<"market_judge" | "scan_detect" | "repeat_sleep_assign" | "pending_claim_remind", boolean> | null;
   /** 「超时未跟进自动转」旁的「历史数据起算日期」和生效时刻（E-572） */
   历史起算?: 历史起算;
   /** 组织规则「市场部门」（10-31）：设了的部门编号；null = 没设，按名字带「市场」的部门和下级 */
@@ -73,6 +76,7 @@ export default function OrgTab({ value }: { value: 组织架构 }) {
       {后果框}
       {提示条}
       <OrgRulesCard ctx={ctx} />
+      <FeatureSwitchesCard ctx={ctx} />
       <LeadAssignSeg ctx={ctx} />
       <OrgSyncSeg ctx={ctx} />
       <FieldPermCard ctx={ctx} />
