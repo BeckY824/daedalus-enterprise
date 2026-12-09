@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Button, Card, Empty, Select, Space, Table, Tag } from "antd";
+import { Button, Card, Empty, Grid, Select, Space, Table, Tag } from "antd";
 import type { ColumnsType } from "antd/es/table";
 import InlineConfirm from "@/components/InlineConfirm";
 import { dayjs } from "@/lib/utils";
@@ -19,6 +19,9 @@ const 断网 = { ok: false as const, error: "没办成，网络可能断了，�
  */
 export default function RepeatCards({ 栏 }: { 栏: 重复咨询栏 }) {
   const router = useRouter();
+  // 窄屏（<768）操作列不 sticky：340px 的固定列在 375 手机上比容器还宽，会盖住客户 / 项目列；窄屏改随表格横向滚动
+  const 宽屏 = !!Grid.useBreakpoint().md;
+  const 固定右 = 宽屏 ? ("right" as const) : undefined;
   const [忙, set忙] = useState<string | null>(null);
   const [行错, set行错] = useState<{ id: string; 话: string } | null>(null);
   const [邀请选, set邀请选] = useState<Record<string, string | undefined>>({});
@@ -41,7 +44,7 @@ export default function RepeatCards({ 栏 }: { 栏: 重复咨询栏 }) {
     { title: "收到时间", dataIndex: "收到时间", width: 136, render: 时刻 },
     { title: "默认协同时间", dataIndex: "到期时间", width: 136, render: 时刻 },
     {
-      title: "", key: "op", width: 340, fixed: "right", render: (_, r) => (
+      title: "", key: "op", width: 340, fixed: 固定右, render: (_, r) => (
         <div className="ls-at-op">
           <Space size={4} wrap={false}>
             <InlineConfirm 问="这条咨询由你继续跟，不再提醒" 是="自己继续跟" 中性 做={() => 跑(r.id, () => 选待办(r.id))}>
@@ -64,7 +67,7 @@ export default function RepeatCards({ 栏 }: { 栏: 重复咨询栏 }) {
     { title: "上次新建", dataIndex: "上次新建", width: 150, render: 时刻 },
     { title: "提交时间", dataIndex: "提交时间", width: 150, render: 时刻 },
     {
-      title: "", key: "op", width: 300, fixed: "right", render: (_, r) => (
+      title: "", key: "op", width: 300, fixed: 固定右, render: (_, r) => (
         <div className="ls-at-op">
           <Space size={4}>
             <InlineConfirm 问="对方可以重新提交新建" 是="批准" 中性 做={() => 跑(r.id, () => 审二次新建申请(r.id, true))}>

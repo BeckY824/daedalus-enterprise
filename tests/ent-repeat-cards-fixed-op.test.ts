@@ -5,8 +5,12 @@ import { readFileSync } from "node:fs";
 const 源 = readFileSync("src/app/(app)/projects/attach/RepeatCards.tsx", "utf8");
 
 describe("RepeatCards 操作列", () => {
-  it("两张表的操作列都 fixed right", () => {
-    expect((源.match(/key: "op", width: \d+, fixed: "right"/g) ?? []).length).toBe(2);
+  it("两张表的操作列宽屏 fixed right、窄屏（<768）不 sticky（375 下 340 宽固定列会盖住客户 / 项目列）", () => {
+    expect((源.match(/key: "op", width: \d+, fixed: 固定右/g) ?? []).length).toBe(2);
+    expect(源).toMatch(/const 宽屏 = !!Grid\.useBreakpoint\(\)\.md;/);
+    expect(源).toMatch(/const 固定右 = 宽屏 \? \("right" as const\) : undefined;/);
+    // 客户列在操作列之前、不固定，窄屏横向滚动里可见
+    expect(源).not.toMatch(/dataIndex: "客户名"[^\n]*fixed/);
   });
   it("待办表 scroll.x 与列宽合计一致且 ≤ 972", () => {
     const 块 = 源.slice(源.indexOf("待办列"), 源.indexOf("待审列"));
