@@ -47,7 +47,7 @@ const 建客户 = (key: string, owner: string, 项目: { 阶段: "分出" | "培
       const 行 = await prisma.project.create({ data: {
         name: `项目${key}${i}`, customerId: c.id, ownerId: p.owner ?? owner, creatorId: owner,
         ...(p.阶段 === "培育" ? { phase: "线索", node: "潜客培育" } : { phase: "商机", node: "痛点挖掘" }),
-        ...(p.阶段 === "公海" ? { pooledAt: new Date("2026-01-01T00:00:00Z") } : {}),
+        ...(p.阶段 === "公海" ? { pooledAt: new Date("2000-01-01T00:00:00Z") } : {}),
       } });
       ids[`p${key}${i}`] = 行.id;
     }
@@ -75,7 +75,7 @@ beforeAll(async () => {
   await 建客户("H", 销售甲.id, [{ 阶段: "分出" }]); // 申请移交 / 确认
   await prisma.customer.create({ data: { name: "客户G", phone: "", salesOwnerId: 销售甲.id, pool: { create: { reason: "手动" } } } }).then(async (c) => {
     ids.cG = c.id;
-    ids.pG0 = (await prisma.project.create({ data: { name: "公海项目", customerId: c.id, ownerId: 销售甲.id, creatorId: 销售甲.id, phase: "商机", node: "痛点挖掘", pooledAt: new Date("2026-01-01T00:00:00Z") } })).id;
+    ids.pG0 = (await prisma.project.create({ data: { name: "公海项目", customerId: c.id, ownerId: 销售甲.id, creatorId: 销售甲.id, phase: "商机", node: "痛点挖掘", pooledAt: new Date("2000-01-01T00:00:00Z") } })).id;
   });
   await 建客户("I", 销售甲.id, [{ 阶段: "公海" }, { 阶段: "公海" }]); // 公海项目分配 / 领取
 }, 60_000);
