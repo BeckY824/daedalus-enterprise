@@ -58,6 +58,23 @@ describe("结算行写 token + 模型", () => {
     expect(await prisma.entCreditSettle.findFirstOrThrow()).toMatchObject({ tokens: null, tokensIn: null });
   });
 
+  it("usage 异常（小数 / Infinity / 负数 / 超大）：扣点照常成功，不合法的列为 null", async () => {
+    const 例: [string, Record<string, unknown>][] = [
+      ["u1", { prompt_tokens: 10.5, completion_tokens: 20.5, total_tokens: 31 }],
+      ["u2", { prompt_tokens: Infinity, completion_tokens: Infinity, total_tokens: Infinity }],
+      ["u3", { prompt_tokens: -5, completion_tokens: -7, total_tokens: -12 }],
+      ["u4", { prompt_tokens: 3000000000, completion_tokens: 1, total_tokens: 3000000001 }],
+    ];
+    for (const [用户, usage] of 例) {
+      await 计量调用(参("ai-ask", 用户), async () => 记模型用量({}, usage, 4000, "m"));
+    }
+    const 行 = await prisma.entCreditSettle.findMany({ orderBy: { userId: "asc" } });
+    expect(行).toHaveLength(4);
+    expect(行[0]).toMatchObject({ tokensIn: null, tokensOut: null, tokens: 31 }); // 小数拆分不合法，合计 31 合法
+    for (const r of 行.slice(1)) expect(r).toMatchObject({ tokensIn: null, tokensOut: null, tokens: null });
+    for (const r of 行) expect(r.points).toBeGreaterThan(0);
+  });
+
   it("没调过模型（转写事后记账）：全空", async () => {
     await 计量调用({ ...参("asr", "u1"), 事后记账: true }, async () => undefined, () => 5);
     expect(await prisma.entCreditSettle.findFirstOrThrow()).toMatchObject({ points: 5, tokensIn: null, tokensOut: null, tokens: null, model: null });

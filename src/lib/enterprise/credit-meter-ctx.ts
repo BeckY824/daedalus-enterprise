@@ -72,10 +72,12 @@ export function 记模型用量(res: object | undefined, usage: unknown, 输出�
   if (模型名 && !(ctx.模型 ?? []).includes(模型名)) ctx.模型 = [...(ctx.模型 ?? []), 模型名];
   const u = usage && typeof usage === "object" ? (usage as Record<string, unknown>) : null;
   const total = u && Number.isFinite(Number(u.total_tokens)) && Number(u.total_tokens) > 0 ? Number(u.total_tokens) : null;
-  const 拆 = u ? (Number(u.prompt_tokens) || 0) + (Number(u.completion_tokens) || 0) : 0;
-  if (u && (Number(u.prompt_tokens) > 0 || Number(u.completion_tokens) > 0)) {
-    ctx.实测输入 = (ctx.实测输入 ?? 0) + (Number(u.prompt_tokens) || 0);
-    ctx.实测输出 = (ctx.实测输出 ?? 0) + (Number(u.completion_tokens) || 0);
+  // Infinity / NaN / 负数一律当没给（不进累加，避免扣点算出 Infinity）；小数、超大值照累加，落库前由 取实测用量 校验
+  const 正 = (x: unknown) => (Number.isFinite(Number(x)) && Number(x) > 0 ? Number(x) : 0);
+  const 拆 = u ? 正(u.prompt_tokens) + 正(u.completion_tokens) : 0;
+  if (u && (正(u.prompt_tokens) > 0 || 正(u.completion_tokens) > 0)) {
+    ctx.实测输入 = (ctx.实测输入 ?? 0) + 正(u.prompt_tokens);
+    ctx.实测输出 = (ctx.实测输出 ?? 0) + 正(u.completion_tokens);
   }
   if (total !== null || 拆 > 0) ctx.实测合计 = (ctx.实测合计 ?? 0) + (total ?? 拆);
   if (total !== null) ctx.token += total;
@@ -156,14 +158,28 @@ export function 截断超长输入<M extends 可截消息>(messages: M[], toolsC
  * 这次有任何一次模型调用没带 usage（按字符估过）= 合计不完整，token 三列一律留空，只记模型名；没调过模型也留空。
  */
 export type 结算用量 = { 输入token: number | null; 输出token: number | null; token: number | null; 模型: string | null };
+const INT32_MAX = 2147483647;
+/** 落库前校验：必须是 0..2^31-1 的安全整数，否则当作取不到（null）；Prisma Int 列收到小数 / Infinity / 负数 / 超大会抛错 */
+function 合法Int(x: number | null | undefined): number | null {
+  return typeof x === "number" && Number.isSafeInteger(x) && x >= 0 && x <= INT32_MAX ? x : null;
+}
+/**
+ * 三列各自独立校验，不合法的那列置 null；扣点本身不受 usage 异常影响。
+ * 合计规则：合计列自己合法就用它；否则输入、输出都合法时用两者之和（和也须合法）；否则 null。
+ * 拆分（输入 / 输出）只在合计也合法且两者相加等于合计时保留。
+ */
 export function 取实测用量(ctx: 计量上下文): 结算用量 {
   const 完整 = ctx.估算次数 === 0 && (ctx.实测合计 ?? 0) > 0;
+  const 输入 = 合法Int(ctx.实测输入);
+  const 输出 = 合法Int(ctx.实测输出);
+  let 合计 = 完整 ? 合法Int(ctx.实测合计) : null;
+  if (完整 && 合计 === null && 输入 !== null && 输出 !== null) 合计 = 合法Int(输入 + 输出);
   // 输入 + 输出 对不上合计（有的调用只回了 total）时，拆分不可信，只留合计
-  const 拆得上 = 完整 && ctx.实测输入 !== undefined && (ctx.实测输入 ?? 0) + (ctx.实测输出 ?? 0) === ctx.实测合计;
+  const 拆得上 = 合计 !== null && 输入 !== null && 输出 !== null && 输入 + 输出 === 合计;
   return {
-    输入token: 拆得上 ? ctx.实测输入 ?? null : null,
-    输出token: 拆得上 ? ctx.实测输出 ?? null : null,
-    token: 完整 ? ctx.实测合计 ?? null : null,
+    输入token: 拆得上 ? 输入 : null,
+    输出token: 拆得上 ? 输出 : null,
+    token: 合计,
     模型: ctx.模型 && ctx.模型.length ? ctx.模型.join(",").slice(0, 200) : null,
   };
 }
