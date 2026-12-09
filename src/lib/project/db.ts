@@ -351,6 +351,9 @@ export const 带推进 = (到: string[]) => (到.length ? { 自动推到: 到 } 
  * 进异常状态要选一个在用的异常类别，备注可空；类别和备注只在异常状态时留在项目上，节点变更里永远留着。
  * 企业版点线索流失、丢单要写原因（第四个参数的 备注），只记在节点变更里
  */
+/** 隐藏潜客培育开着时往潜客培育改节点的拒绝话（改节点、判 MQL 共用） */
+export const 隐藏潜客培育不能进 = "已隐藏潜客培育，不能改到潜客培育：请用跟进计划 / 待办代替";
+
 export async function 改节点(
   me: 谁, projectId: string, 到: 位置, 异常?: { categoryId?: string | null; 备注?: string | null },
   选项?: {
@@ -432,6 +435,10 @@ export async function 改节点(
     // 项目页 load.ts 交付只在尾款 用同一个判断
     const 问题 = 改节点问题({ ...到, result }, { ...p, 有验收报告 }, 异常, 企业版(), 字典, 企业版() && 节点推进管(规则, p));
     if (问题) return { ok: false as const, error: 问题 };
+    // 隐藏潜客培育（M-节点-12 ④）：开着时手动改节点 / 回退都不能进潜客培育（判 MQL 不合格、手动退回等都走这里）；撤销（回原 / 期望在）还原原位不拦
+    if (规则.阶段.隐藏潜客培育 === true && !result && 到.phase === "线索" && 同名们(到.node).includes("潜客培育") && !(现.phase === "线索" && 现.node === 到.node) && !选项?.回原 && !选项?.期望在) {
+      return { ok: false as const, error: 隐藏潜客培育不能进 };
+    }
     // 系统代推：操作人是系统身份、不在组织成员里，字段权限规则开着会一律回「藏」，不是人在改，不查
     const 挡 = !代 && (到.phase !== 现.phase || 到.node !== 现.node || result !== 现.result) ? 改不了的话(级别, ["商机阶段"]) : null;
     if (挡) return { ok: false as const, error: 挡 };
