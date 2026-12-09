@@ -17,6 +17,7 @@ vi.mock("@/lib/sync/client", () => ({ 读团队: () => null }));
 vi.mock("@/lib/llm", () => ({ llmEnabled: async () => false }));
 
 import { prisma } from "@/lib/prisma";
+import { 冷却过完 } from "./helpers/cooldown-elapsed";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 规则 } from "@/lib/enterprise/rules";
@@ -144,6 +145,7 @@ describe("领取：只认历史负责人", () => {
     await 领取公海项目(丙, p);
     await 放回公海(丙, p);
     expect(await 历史负责人(prisma, p)).toBe(丙.id);
+    await 冷却过完(prisma); // 测的是回避只认最近一次；冷却期过了，冷却自己的用例见 ent-return-cooldown-claim.test.ts
     expect(await 领取公海项目(丙, p)).toEqual({ ok: false, error: "原负责人不能领回" });
     expect(await 领取公海项目(乙, p)).toEqual({ ok: true });
   });

@@ -30,7 +30,7 @@ import { 读团队 } from "@/lib/sync/client";
 import { 客户页签归属 } from "@/lib/pool";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 能管公海, 能转出自己的, 能删除, 能新建和领取, 能放回客户公海, 有管理范围 } from "@/lib/enterprise/permissions";
-import { 生效客户范围, 默认客户范围, 客户范围选项, 是客户范围 } from "@/lib/enterprise/customer-scope";
+import { 生效客户范围, 默认客户范围, 客户范围选项, 是客户范围, 回显负责人 } from "@/lib/enterprise/customer-scope";
 import { 公海别线的 } from "@/lib/enterprise/pool-line-guard";
 import { 摊平部门 } from "@/lib/sync/dept-policy";
 import { 拦原负责人 } from "@/lib/enterprise/pool-rules";
@@ -489,7 +489,8 @@ export default async function CustomersPage({ searchParams }: { searchParams: SP
         grade: sp.grade ?? "",
         followStatus: sp.followStatus ?? "",
         decisionStatus: sp.decisionStatus ?? "",
-        salesOwnerId: sp.salesOwnerId ?? "",
+        // 无管理范围的人带别人的 id：列表照旧（0 条），框里不回显那人（回显负责人，customer-scope.ts）
+        salesOwnerId: 回显负责人(sp.salesOwnerId, me.id, !组织 || 有管理范围(me, 组织)),
         channelOwnerId: sp.channelOwnerId ?? "",
         createdWithin: sp.createdWithin ?? "",
         directOf: sp.directOf ?? "",

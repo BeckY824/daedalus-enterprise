@@ -19,6 +19,7 @@ import { 能力, 能力表 } from "@/lib/capability";
 import { 视图中跳过 } from "./view-as";
 import { 在一轮里, 列项, type 汇总种 } from "./digest-round";
 import { 分段查 } from "./tri-state-db";
+import { 只代收一位停用者, 离职交接链接 } from "./offboard-notice-link";
 import {
   上抛天数, 提醒天数, 提醒时刻, 待认领提醒开关key, 待认领提醒水位key, 待认领提醒起点key, 待认领筛参数,
   满N天的界, 满几天, 今天命中, 隔几天, 起算时刻, 谁收, 是销售管理,
@@ -129,7 +130,8 @@ export async function 钟上待认领提醒(现在: Date = new Date()): Promise<
       // 链接带负责人，点进去的范围和通知说的人一致：只有自己 = 自己；只有一位被抄 / 渠运 = 那位（抄送行说的是超 28 天，筛选是超 14 天，点进去条数 ≥ 通知数）；多人混合不带
       const 只一人 = s.自己 > 0 && !s.渠运.size && !s.抄.size && !s.代收.size ? u : !s.自己 && s.渠运.size + s.抄.size + s.代收.size === 1 ? [...s.渠运.keys(), ...s.抄.keys(), ...s.代收.keys()][0] : "";
       const 总 = s.自己 + [...s.渠运.values(), ...s.抄.values(), ...[...s.代收.values()].map((x) => x.满14)].reduce((a, b) => a + b, 0);
-      const link = `/projects?${待认领筛参数}=${提醒天数}${只一人 ? `&ownerId=${encodeURIComponent(只一人)}` : ""}`;
+      const 代收停用者 = 只代收一位停用者(s);
+      const link = 代收停用者 ? 离职交接链接(代收停用者) : `/projects?${待认领筛参数}=${提醒天数}${只一人 ? `&ownerId=${encodeURIComponent(只一人)}` : ""}`;
       通知 += await 轮.记([u], 待认领提醒种, `待认领 ${总} 个`, {
         kind: 待认领提醒kind, title: s.自己 ? `你有 ${s.自己} 个待认领超过 ${提醒天数} 天` : `待认领提醒：${总} 个超过 ${提醒天数} 天`,
         body: 行.join("\n"), link, key: `pcr:${今}:${u}`,

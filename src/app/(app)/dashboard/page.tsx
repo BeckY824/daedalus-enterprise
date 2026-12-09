@@ -154,6 +154,8 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
           本人线: 分配.本人线,
           // 指定给自己 = 记在自己名下（服务端不查参与状态），也列
           可指定: [...分配.可指定, user.id],
+          // 市场判定（E-951）：开关开着的市场成员才有，卡上多摆「这条合不合格」
+          ...(分配.市场判定 ? { 市场判定: true } : {}),
         }
       : undefined;
     return (

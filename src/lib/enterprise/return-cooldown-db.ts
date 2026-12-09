@@ -1,0 +1,172 @@
+/**
+ * 公海转回冷却 · 读库（E-926 二，底层；纯判断在 return-cooldown.ts）。只读，不写任何表，不新建表 / 列、不用迁移：
+ * 名单从现有留痕推（CustomerOwnerLog、ProjectNodeLog，索引 customerId / projectId+at 够用，查询只带 id 集合）。
+ * 合并客户：B 的换人记录整体改指留下那家（merge-moved-logs.ts），这里故意不去掉挪来的行：名单跟到留下那家。
+ * 项目留痕不随客户合并挪（项目本身没动），不需要处理。
+ *
+ * 接入口清单（给「接入口」那一单；入口已按下面清单接上（见 入口清单-冷却.md）；入口调 取客户冷却 / 取项目冷却 → 冷却挡，挡住回 结果.原因）：
+ *  客户换负责人
+ *   - src/app/(app)/customers/actions.ts：assignSalesOwner（批量转、转让）、patchCustomer（改负责人那一格）
+ *   - src/app/(app)/customers/handover-actions.ts：确认交接、改接手人（发起转让交接的入口同走 assignSalesOwner）
+ *   - src/app/(app)/customers/pool-actions.ts：分配公海（上级分配；经上级 = true）；领取 / 查重领取也挡冷却（领取经上级 = false；查重领取自动挑人跳过冷却中的人，创建人豁免在冷却期内不放行）
+ *   - src/lib/enterprise/offboard-handover.ts：发起平均交给（逐位客户跳过冷却中的接手人，谁都接不了的客户单列「需单独交接」；分完按每人实际拿到的那批再核）；平均接手人们（名单层只排除对这批客户全部都在冷却的人）；交接全部带筛选只核筛中的客户
+ *   - src/lib/offboard-move.ts：离职转给接手人、离职带走一批客户（接手人换人；放进公海那一支不用）
+ *   - src/lib/enterprise/customer-merge.ts：执行合并（合并后负责人会是名单里的人时拦或要先换人；预览 / 申请拦的原因 同步提示）
+ *   - src/lib/project/new-cust-assign.ts、src/app/(app)/projects/actions.ts、src/app/(app)/customers/[id]/project-actions.ts：首页 AI 建档、新建向导指定负责人（走 assign-eta.ts 指定问题，同一个闸）
+ *  项目换负责人
+ *   - src/lib/project/db.ts：改项目（ownerId 变了那段，约 :742）、领取公海项目 / 领取公海项目们（本人领，经上级 = false，领公海项目准备 事务外查好）
+ *   - src/app/(app)/pool/actions.ts：分配公海项目（经上级 = true）
+ *   - src/app/(app)/leads/assign-actions.ts：分配线索（改分）、接手问题（src/lib/enterprise/lead-assign.ts）
+ *   - src/app/(app)/leads/schedule-actions.ts：改定时分配、定时分配现在分
+ *   - src/lib/enterprise/assign-eta.ts：指定问题（指定分配、定时、新建向导共用）
+ *   - 自动分配挑人要直接跳过名单里的人：src/lib/enterprise/lead-assign.ts 自动候选人们 / 挑接手人；src/lib/enterprise/reply-overdue.ts 挑下一位（本来排除本轮超时过的人，名单更宽）
+ *  领客户带公海项目（和 X-36 / M-公海-05 冲突，需用户口径已在方案里写明；设置 领客户项目留公海 默认开）
+ *   - src/lib/carry-over-db.ts：带走公海项目（一次批量读 项目收回事件们 → 领客户项目应留公海 为真的留在公海；设置由调用方事务前读好传入，没传就用 tx 自己读那一行）；调用处 pool-actions.ts 领取 / 分配公海（公海客户出手 事务前读设置）、pool-link.ts 整包出公海 / 领客户带走公海项目
+ *   - src/lib/enterprise/pool-assign-projects.ts：在事务里分公海项目们（分项目上下文.冷却 事务前读好；没传用 tx 读；循环前批量读一次项目收回事件们）
+ *  不接：撤销放进公海 / 撤销领取 / 撤销分配（pool-undo.ts、auto-assign-undo.ts、owner-log-db.ts 还原进公海前负责人，撤销不算交回）；超时自动转下一位这一步本身不新增接入口（挑人时跳过冷却中的人，挡在 src/app/(app)/leads/assign-actions.ts 自动挑人处，见上「自动分配挑人」）
+ */
+import type { Prisma } from "@/generated/prisma";
+import { 分段查 } from "@/lib/sql-chunk";
+import { 看全部 } from "@/lib/team-scope";
+import { getSetting } from "@/lib/settings";
+import { prisma } from "@/lib/prisma";
+import { 能力 } from "@/lib/capability";
+import { 系统, 超时自动转理由 } from "@/lib/project/timeout";
+import {
+  冷却设置键, 解析冷却设置, 冷却挡, 客户留痕转事件, 项目留痕转事件, 补认导入入池,
+  type 冷却设置, type 冷却结果, type 收回事件,
+} from "./return-cooldown";
+
+/**
+ * 读设置。事务里要读就传 db = tx：走事务自己的连接直接查那一行，不走 getSetting（缓存失效时它走全局 prisma，
+ * 事务占着唯一连接会等到超时）。事务外不传，走缓存
+ */
+export async function 读冷却设置(db?: Pick<Prisma.TransactionClient, "setting">): Promise<冷却设置> {
+  if (!db) return 解析冷却设置(await getSetting<unknown>(冷却设置键));
+  const 行 = await db.setting.findUnique({ where: { key: 冷却设置键 }, select: { value: true } });
+  let 值: unknown = null;
+  try { 值 = 行 ? JSON.parse(行.value) : null; } catch { 值 = null; }
+  return 解析冷却设置(值);
+}
+
+/** 一批客户各自的收回事件（没有的不在 Map 里）。包看全部：被收回的人本来就看不到这些客户，读留痕不能被可见范围挡住 */
+export async function 客户收回事件们(db: Pick<Prisma.TransactionClient, "customerOwnerLog" | "entImportRow">, 客户ids: readonly string[]): Promise<Map<string, 收回事件[]>> {
+  const 原行们 = await 看全部(() => 分段查([...new Set(客户ids)], (段) => db.customerOwnerLog.findMany({ where: { customerId: { in: 段 }, kind: { in: ["pool-release", "overdue-assign"] }, fromOwnerId: { not: null } }, select: { customerId: true, kind: true, userId: true, fromOwnerId: true, at: true, reason: true } }), { 每段: 400 }));
+  // 老数据补认导入入池：只查「reason 空的 pool-release」那几位客户的导入账本时刻
+  const 待认 = [...new Set(原行们.filter((r) => r.kind === "pool-release" && !r.reason).map((r) => r.customerId))];
+  const 导入写入时刻 = new Map<string, Date[]>();
+  if (待认.length) {
+    const 账 = await 看全部(() => 分段查(待认, (段) => db.entImportRow.findMany({ where: { entity: "customer", targetId: { in: 段 } }, select: { targetId: true, createdAt: true } }), { 每段: 400 }));
+    for (const a of 账) 导入写入时刻.set(a.targetId, [...(导入写入时刻.get(a.targetId) ?? []), a.createdAt]);
+  }
+  const 行们 = 补认导入入池(原行们, 导入写入时刻);
+  const 出 = new Map<string, 收回事件[]>();
+  for (const r of 行们) {
+    const 事 = 客户留痕转事件([r]);
+    if (事.length) 出.set(r.customerId, [...(出.get(r.customerId) ?? []), ...事]);
+  }
+  return 出;
+}
+
+/** 一批项目各自的收回事件 */
+export async function 项目收回事件们(db: Pick<Prisma.TransactionClient, "projectNodeLog">, 项目ids: readonly string[]): Promise<Map<string, 收回事件[]>> {
+  const 行们 = await 看全部(() => 分段查([...new Set(项目ids)], (段) => db.projectNodeLog.findMany({ where: { projectId: { in: 段 }, fromOwnerId: { not: null }, OR: [{ kind: "pool-release" }, { kind: "transfer", userId: 系统.id, reason: { contains: 超时自动转理由 } }] }, select: { projectId: true, kind: true, userId: true, fromOwnerId: true, at: true, reason: true } }), { 每段: 400 }));
+  const 出 = new Map<string, 收回事件[]>();
+  for (const r of 行们) {
+    const 事 = 项目留痕转事件([r]);
+    if (事.length) 出.set(r.projectId, [...(出.get(r.projectId) ?? []), ...事]);
+  }
+  return 出;
+}
+
+/** 入口用：这位客户能不能交给 新负责人（读库 + 冷却挡）。设置、现在由调用方传（一批客户只读一次设置） */
+export async function 取客户冷却(db: Pick<Prisma.TransactionClient, "customerOwnerLog" | "entImportRow">, 客户id: string, 新负责人id: string, 现在: Date, 设置: 冷却设置, 经上级 = false): Promise<冷却结果 | null> {
+  const 事件 = (await 客户收回事件们(db, [客户id])).get(客户id) ?? [];
+  return 冷却挡({ 类: "客户", 事件, 经上级 }, 新负责人id, 现在, 设置);
+}
+
+export async function 取项目冷却(db: Pick<Prisma.TransactionClient, "projectNodeLog">, 项目id: string, 新负责人id: string, 现在: Date, 设置: 冷却设置, 经上级 = false): Promise<冷却结果 | null> {
+  const 事件 = (await 项目收回事件们(db, [项目id])).get(项目id) ?? [];
+  return 冷却挡({ 类: "项目", 事件, 经上级 }, 新负责人id, 现在, 设置);
+}
+
+/**
+ * 接入口用的整套闸（E-926 二 接入口）：读设置 + 读名单 + 冷却挡，回 null = 放行，回字符串 = 提示（只写剩余天数）。
+ * 尽量在事务外调（读库不占事务的唯一连接）；一定要在事务里调的传 db = tx 和 设置（调用方事务前读好；不传设置会走全局缓存读，缓存失效时占着连接会等到超时）；批量时一批只读一次设置、一次名单，回第一条被挡的。
+ * 经上级：默认按「操作人不是现负责人」算（本人转让不算上级）；调用方知道更准的传进来。
+ * 先回收暂停、再冷却：调用方把 回收暂停问题 放前面，这里只管冷却。客户公海能力没开不挡。
+ */
+export async function 客户冷却问题(客户ids: readonly string[], 新负责人id: string, 操作人id: string | null, 现在: Date = new Date(), 经上级?: boolean, db: Pick<Prisma.TransactionClient, "customerOwnerLog" | "entImportRow" | "customer" | "user"> = prisma, 传入设置?: 冷却设置): Promise<string | null> {
+  if (!能力("customer-pool") || !新负责人id || !客户ids.length) return null;
+  const 设置 = 传入设置 ?? (await 读冷却设置());
+  const 事件们 = await 客户收回事件们(db, 客户ids);
+  const 有 = [...事件们.keys()].filter((id) => 事件们.get(id)!.some((e) => e.人 === 新负责人id));
+  if (!有.length) return null;
+  const 现 = new Map((await 分段查(有, (段) => db.customer.findMany({ where: { id: { in: 段 } }, select: { id: true, salesOwnerId: true } }), { 每段: 400 })).map((c) => [c.id, c.salesOwnerId]));
+  for (const id of 有) {
+    if (现.get(id) === 新负责人id) continue; // 没换人（还是他自己）不算
+    const r = 冷却挡({ 类: "客户", 事件: 事件们.get(id)!, 经上级: 经上级 ?? 现.get(id) !== 操作人id }, 新负责人id, 现在, 设置, await 名字of(db, 新负责人id));
+    if (r) return r.原因;
+  }
+  return null;
+}
+
+export async function 项目冷却问题(项目ids: readonly string[], 新负责人id: string, 操作人id: string | null, 现在: Date = new Date(), 经上级?: boolean, db: Pick<Prisma.TransactionClient, "projectNodeLog" | "project" | "user"> = prisma, 传入设置?: 冷却设置, 预读事件们?: ReadonlyMap<string, 收回事件[]>): Promise<string | null> {
+  if (!能力("customer-pool") || !新负责人id || !项目ids.length) return null;
+  const 设置 = 传入设置 ?? (await 读冷却设置());
+  const 事件们 = 预读事件们 ?? (await 项目收回事件们(db, 项目ids));
+  const 有 = [...事件们.keys()].filter((id) => 事件们.get(id)!.some((e) => e.人 === 新负责人id));
+  if (!有.length) return null;
+  const 现 = new Map((await 分段查(有, (段) => db.project.findMany({ where: { id: { in: 段 } }, select: { id: true, ownerId: true } }), { 每段: 400 })).map((p) => [p.id, p.ownerId]));
+  for (const id of 有) {
+    if (现.get(id) === 新负责人id) continue;
+    const r = 冷却挡({ 类: "项目", 事件: 事件们.get(id)!, 经上级: 经上级 ?? 现.get(id) !== 操作人id }, 新负责人id, 现在, 设置, await 名字of(db, 新负责人id));
+    if (r) return r.原因;
+  }
+  return null;
+}
+
+async function 名字of(db: Pick<Prisma.TransactionClient, "user">, id: string): Promise<string | null> {
+  return (await db.user.findUnique({ where: { id }, select: { name: true } }))?.name ?? null;
+}
+
+/** 自动挑人用：项目 / 客户的冷却名单里、此刻还在冷却的人（挑人时整批跳过）；设置里没开或没人返回空集 */
+export async function 项目冷却中的人们(项目id: string, 现在: Date = new Date(), db: Pick<Prisma.TransactionClient, "projectNodeLog"> = prisma): Promise<Set<string>> {
+  const 出 = new Set<string>();
+  if (!能力("customer-pool")) return 出;
+  const 设置 = await 读冷却设置();
+  const 事件 = (await 项目收回事件们(db, [项目id])).get(项目id) ?? [];
+  for (const 人 of new Set(事件.map((e) => e.人))) if (冷却挡({ 类: "项目", 事件 }, 人, 现在, 设置)) 出.add(人);
+  return 出;
+}
+export async function 客户冷却中的人们(客户id: string, 现在: Date = new Date(), db: Pick<Prisma.TransactionClient, "customerOwnerLog" | "entImportRow"> = prisma): Promise<Set<string>> {
+  const 出 = new Set<string>();
+  if (!能力("customer-pool")) return 出;
+  const 设置 = await 读冷却设置();
+  const 事件 = (await 客户收回事件们(db, [客户id])).get(客户id) ?? [];
+  for (const 人 of new Set(事件.map((e) => e.人))) if (冷却挡({ 类: "客户", 事件 }, 人, 现在, 设置)) 出.add(人);
+  return 出;
+}
+
+/** 离职交接「全部」：名单在确认那一刻才分拣，这里按他此刻名下的客户 + 项目整批核（调用方：发起、改接手人、确认） */
+export async function 名下冷却问题(原负责人id: string, 接手人id: string, 操作人id: string | null, 现在: Date = new Date(), 经上级 = true, 仅客户?: readonly string[]): Promise<string | null> {
+  if (!能力("customer-pool")) return null;
+  // 仅客户 = 带筛选的「全部交给」：只交筛中的客户，不带项目，只核这几位
+  if (仅客户) return 客户冷却问题(仅客户, 接手人id, 操作人id, 现在, 经上级);
+  const 客户们 = (await prisma.customer.findMany({ where: { salesOwnerId: 原负责人id }, select: { id: true } })).map((c) => c.id);
+  const 项目们 = (await prisma.project.findMany({ where: { ownerId: 原负责人id }, select: { id: true } })).map((p) => p.id);
+  return (await 客户冷却问题(客户们, 接手人id, 操作人id, 现在, 经上级)) ?? (await 项目冷却问题(项目们, 接手人id, 操作人id, 现在, 经上级));
+}
+
+/** 一批客户各自此刻还在冷却的人（客户 id → 人们；没人冷却的客户不在 Map 里）。离职平均移交逐位客户挑接手人用。设置可由调用方事务前读好传入 */
+export async function 客户冷却表(客户ids: readonly string[], 现在: Date = new Date(), db: Pick<Prisma.TransactionClient, "customerOwnerLog" | "entImportRow"> = prisma, 传入设置?: 冷却设置, 经上级 = false): Promise<Map<string, Set<string>>> {
+  const 出 = new Map<string, Set<string>>();
+  if (!能力("customer-pool") || !客户ids.length) return 出;
+  const 设置 = 传入设置 ?? (await 读冷却设置());
+  for (const [id, 事件] of await 客户收回事件们(db, 客户ids)) {
+    const 人们 = new Set<string>();
+    for (const 人 of new Set(事件.map((e) => e.人))) if (冷却挡({ 类: "客户", 事件, 经上级 }, 人, 现在, 设置)) 人们.add(人);
+    if (人们.size) 出.set(id, 人们);
+  }
+  return 出;
+}

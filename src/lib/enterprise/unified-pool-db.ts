@@ -46,6 +46,7 @@ import {
 import { 客户显名 } from "./customer-title";
 import { 号码型名打码, 名字数字串, 公海分段名中 } from "@/lib/pool-phone-mask";
 import { 后售项目们 } from "@/lib/project/after-sale";
+import { 还在冷却 } from "@/lib/enterprise/pool-cooldown";
 /**
  * 改前（11-14 以前）客户公海、项目公海各最多取这么多（按入池时间新的在前），更早入池的搜不到、也不进各池的数。
  * 现在不再截：客户行在库里筛、数、分页（unified-pool-sql.ts），项目行、渠道名单的行量小，全取。只留给 tests/helpers 里改前的写法对拍用
@@ -349,7 +350,8 @@ async function 读公海骨架(me: { id: string; name: string; role?: string }, 
   const 客户行: 公海行[] = 客户们.map((c) => ({ ...拼客户行(me, c, c.pool, 项目of客户?.get(c.id) ?? [], 字典, 没项目客户.has(c.id), 全部项目of客户.get(c.id) ?? [], 拦, 后售们), ...(带标客户.has(c.id) ? { 导入未沟通: true } : {}) }));
   // 市场成员创建人自己建的、自己放回的：回避只拦领、不拦看（E-855 / E-857，同 pool-owner.ts 不回避条件）
   const 创建豁免 = 回避 && 创建人算市场成员(await 权限组织(), me.id);
-  const 留下的项目 = 项目们.filter((p) => !(回避 && p.poolPrevOwnerId === me.id && !(创建豁免 && p.creatorId === me.id)));
+  const 现在 = new Date();
+  const 留下的项目 = 项目们.filter((p) => !(回避 && p.poolPrevOwnerId === me.id && 还在冷却(p.pooledAt, 现在) && !(创建豁免 && p.creatorId === me.id)));
   const 项目行: 公海行[] = 留下的项目.map((p) => {
     const 留痕 = 最近放回.get(p.id) ?? null;
     const 类 = 项目入池类(留痕);
@@ -369,7 +371,7 @@ async function 读公海骨架(me: { id: string; name: string; role?: string }, 
       类, 累计, 入池原因: 入池原因文字(类, 留痕?.reason), 快捷: 归到快捷({ 类, 累计 }),
       // 项目公海原负责人一律领不回（企业版看规则，别的版本本来就不能）
       // 列没记（老数据没留痕）、ownerId 还挂着的，照旧按 ownerId 认，同改前
-      原负责人是我: (p.poolPrevOwnerId || p.ownerId) === me.id,
+      原负责人是我: (p.poolPrevOwnerId || p.ownerId) === me.id && 还在冷却(p.pooledAt, 现在),
     };
   });
   return {
@@ -499,7 +501,7 @@ async function 回避掉的公海客户(): Promise<string[]> {
       pool: { isNot: null },
       OR: 避.客户 === null
         // 名单过上限：按客户列圈（和 team-scope 回避客户条件 同一口径，E-417 包 2）
-        ? [{ poolPrevOwnerId: 避.本人 }]
+        ? [{ poolPrevOwnerId: 避.本人, ...(避.冷却起点 ? { pool: { is: { at: { gte: 避.冷却起点 } } } } : {}) }]
         : [{ id: { in: 避.客户.length ? 避.客户 : ["__无"] } }],
     },
     select: { id: true },
