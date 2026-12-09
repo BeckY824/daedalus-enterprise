@@ -1,5 +1,5 @@
 /**
- * 短板 9 单 A：SQL 参数上限（P2029）——大名单过千也不报错、结果和小批一致。名字、号码全是编造的，时间全按当下算，不写死日期
+ * 短板 9 单 A：SQL 参数上限（P2029）——大名单过千也不报错、结果和小批一致。名字、号码全是编造的，时刻全由固定注入的时钟往回推，不依赖真实今天
  *   - 我能放弃的（lead-giveup.ts）：8 天内分给我的项目 1200 个，销售照出前 N 条（顶层 in 过千 Prisma 自拆，这里钉住不被「从不抛」吞成空）；总管理不在分配池，照旧空
  *   - 凭证附件编号（invalid-attach-gate.ts）：凭证 id 1200 + 客户 1200，两个 in 不再同句
  *   - 批量改跟进状态（customers/actions.ts bulkFollowStatus）：1200 位，销售（自己的）和总管理（别人的）都改得动，原值、计数一致
@@ -30,6 +30,8 @@ import { 撤销公海项目 } from "@/app/(app)/pool/actions";
 
 afterAll(() => prisma.$disconnect());
 const N = 1200;
+/** 固定注入的时钟（毫秒时间戳，不依赖真实「今天」）；分配时刻都从它往回推 */
+const 固定现在 = () => new Date(1_800_000_000_000);
 const 号 = (p: string, i: number) => `${p}-${String(i).padStart(5, "0")}`;
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };
@@ -81,7 +83,7 @@ afterEach(() => { vi.unstubAllEnvs(); 忘掉企业版范围(); invalidateSetting
 
 describe("我能放弃的：8 天内分给我的项目过千", () => {
   it("销售：1200 个候选也照出最新的 首页放弃最多 条，和只有 5 个时同一套顺序；总管理照旧空", async () => {
-    const 现在 = new Date();
+    const 现在 = 固定现在();
     const 小 = await 批分来的(乙, "s", 5, 现在);
     const 小批 = await 以(乙, () => 我能放弃的(乙, 现在));
     expect(小批.map((x) => x.projectId)).toEqual(小.slice(0, 首页放弃最多));
@@ -159,11 +161,44 @@ describe("批量改跟进状态：1200 位", () => {
       expect(再).toMatchObject({ ok: true, updated: 0, unchanged: 10, missing: 2 });
     }, 180_000);
   }
+
+  const 审计 = () => prisma.auditLog.findMany({ where: { entity: "Customer", action: "assign" } });
+
+  it("只记 1 条审计，原状态条数 = 实际改的位数（本来就是的不进）", async () => {
+    const ids = await 造客户(甲, "a", N, 100);
+    const 结 = await 以(甲, () => bulkFollowStatus(ids, 改成));
+    expect(结).toMatchObject({ ok: true, updated: N - 100 });
+    const 条 = await 审计();
+    expect(条).toHaveLength(1);
+    const d = JSON.parse(条[0].detail ?? "{}") as { 原状态: { id: string; followStatus: string }[] };
+    expect(d.原状态).toHaveLength(N - 100);
+    expect(条[0].summary).toContain(`${N - 100} 名`);
+  }, 180_000);
+
+  it("事务里限定层照样生效：销售在 tx 里改同事的客户 = 0 条（权限不靠事务外）", async () => {
+    const 乙的 = await 造客户(乙, "t", 3, 0);
+    const n = await 以(甲, () => prisma.$transaction((tx) => tx.customer.updateMany({ where: { id: { in: 乙的 } }, data: { followStatus: 改成 } })));
+    expect(n.count).toBe(0);
+    expect(await prisma.customer.count({ where: { id: { in: 乙的 }, followStatus: 改成 } })).toBe(0);
+  });
+
+  it("中途一段失败：一条都没改、没有审计，错误照抛", async () => {
+    const ids = await 造客户(甲, "x", N, 0);
+    // 第 2 段（第 501 位起）的更新触发器报错；第 1 段的 500 位已写进事务，必须跟着回滚
+    await prisma.$executeRawUnsafe(`CREATE TRIGGER 测试第二段失败 BEFORE UPDATE ON "Customer" WHEN NEW.id = '${ids[600]}' BEGIN SELECT RAISE(ABORT, '第二段失败'); END`);
+    try {
+      await expect(以(甲, () => bulkFollowStatus(ids, 改成))).rejects.toThrow();
+    } finally {
+      await prisma.$executeRawUnsafe('DROP TRIGGER IF EXISTS 测试第二段失败');
+    }
+    expect(await prisma.customer.count({ where: { id: { in: ids }, followStatus: 改成 } })).toBe(0);
+    expect(await 审计()).toHaveLength(0);
+  }, 180_000);
 });
 
 describe("撤销公海项目：上界 500 的证据", () => {
   it("销售传 1200 个 id、总管理撤销分配传 1200 个，都不抛 P2029（只收前 500）", async () => {
-    const 现在 = new Date();
+    const 现在 = 固定现在();
     const ids = await 批分来的(甲, "u", N, 现在);
     await prisma.project.updateMany({ where: { id: { in: ids.slice(0, 500) } }, data: { pooledAt: 现在 } });
     const 销 = await 以(甲, () => 撤销公海项目("领取", ids));
