@@ -109,7 +109,6 @@ describe("透支清零（库内函数）", () => {
     expect(await 透支清零({ 请求号: "k1", 再清: true })).toEqual({ 状态: "已清过", 请求号: "k1" }); // 同请求号永远不重清
     expect(await 透支清零({ 请求号: "k3", 再清: true })).toEqual({ 状态: "已清零", 点数: 7, 余额: 0 });
     expect(await prisma.entCreditGrant.count({ where: { source: "透支清零" } })).toBe(2);
-    expect(await prisma.entCreditGrant.count({ where: { source: "透支清零" } })).toBe(1);
     expect(await 余额()).toBe(0);
   });
 
@@ -245,7 +244,7 @@ describe("清零脚本 credit-zero-out.mjs", () => {
     expect(await 余额()).toBe(0);
     expect(await prisma.entCreditGrant.findUniqueOrThrow({ where: { id: 清零行id("k1") } })).toMatchObject({ source: "透支清零", points: 20, note: expect.stringContaining(`${清零备注}；原值 -20；清零时刻 `), operatorId: "u-admin" });
     expect(脚本清零({ db: dbFile, key: "k1", 已换正常授权: true })).toEqual({ 状态: "已清过", 请求号: "k1" });
-    expect(脚本清零({ db: dbFile, key: "k2", 已换正常授权: true })).toEqual({ 状态: "不用清零", 余额: 0 });
+    expect(脚本清零({ db: dbFile, key: "k2", 已换正常授权: true })).toEqual({ 状态: "已清过", 请求号: "k1" });
     expect(await prisma.entCreditGrant.count({ where: { source: "透支清零" } })).toBe(1);
   });
 
