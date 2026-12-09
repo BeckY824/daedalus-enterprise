@@ -1,7 +1,8 @@
 /**
  * 大文件行数只减不增 + 基线外所有文件 ≤600 行（短板清单 Z11）。
  *
- *   1. file-size-baseline.json 里的文件：行数不许超过基线值
+ *   1. file-size-baseline.json 里的文件：行数不许超过基线值。增长由动了该文件的 PR 负责：同 PR 手抬这一个文件的基线（评审可见），
+ *      不依赖 git 历史，CI 可跑；别的分支合 main 时若基线冲突取较大值，所以 main 上别人的增长不会让本分支无故变红
  *   2. 不在基线里的 src 下 .ts/.tsx（跳过 generated，老文件也算）：不许超过 600 行
  *   3. 基线按文件名排序
  * 拆小了之后可以收紧基线（可选）：node scripts/gen-file-size-baseline.mjs（只收紧，不会调大、不新增）
@@ -42,7 +43,7 @@ describe("文件行数守卫", () => {
     const 超 = Object.entries(基线表)
       .filter(([f, n]) => (现状[f] ?? 0) > n)
       .map(([f, n]) => `${f}: ${现状[f]} > 基线 ${n}`);
-    expect(超.join("\n"), "大文件变长了：先拆出去一部分再加，或在同文件删掉等量旧代码；不要改基线").toBe("");
+    expect(超.join("\n"), "大文件变长了：优先拆出去一部分，或删掉等量旧代码。确实要长：在同一个 PR 里手改 tests/file-size-baseline.json 里这个文件的数（只改自己动的文件，PR 说明理由）；合 main 冲突时取较大值，不要整体 --rebuild").toBe("");
   });
 
   it("不在大文件名单里的文件 ≤600 行", () => {
