@@ -90,7 +90,7 @@ describe("新建客户（只建客户）：市场成员选项目分配方式", (
     expect(r).toMatchObject({ 转走: true, 提示: "已指派给 yi" });
     const p = await 培育of(r.customerId);
     expect([p.ownerId, p.creatorId, p.customer.salesOwnerId, p.assignMode, p.awaitAssignAt]).toEqual([乙, 市场, 乙, "指定分配", null]);
-    expect(p.customer.assignWay).toBe("非自持");
+    expect(p.customer.assignWay).toBe("指定分配");
     // 市场转一位：换负责人记录记「分配」（market-assign），不算转客户
     expect(await prisma.customerOwnerLog.findMany({ where: { customerId: r.customerId, toOwnerId: 乙 }, select: { fromOwnerId: true, kind: true } })).toEqual([{ fromOwnerId: 市场, kind: "market-assign" }]);
     expect(await 记录们()).toMatchObject([{ projectId: p.id, toUserId: 乙, byUserId: 市场, way: "指定分配", counted: true }]);

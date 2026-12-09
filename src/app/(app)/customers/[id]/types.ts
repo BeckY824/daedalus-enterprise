@@ -196,7 +196,7 @@ export type RecordProps = {
   号码种类?: { 名: string; kind: string; active: boolean }[];
   /** 企业版联系人「职务」下拉的候选（字典 contactTitle 启用中的，10-31）；也能手填 */
   职务选项?: string[];
-  /** 企业版客户分配方式的可选项（字典 custAssign 启用中的） */
+  /** 企业版客户分配方式的可选项（字典 assign（分配方式五值）启用中的） */
   分配方式选项?: string[];
   /** 企业版客户类型的可选项（字典 custType 启用中的，2026-10-29 P13 第 4 条） */
   客户类型选项?: string[];

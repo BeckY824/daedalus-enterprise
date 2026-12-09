@@ -58,7 +58,7 @@ import { 客户退回前查联系方式, 退回号码种类表 } from "@/lib/ent
 import { 还负责人 } from "@/lib/project/owner-write";
 import { 要补潜客培育, 零项目客户补潜客培育, 撤回补的潜客培育 } from "@/lib/project/nurture";
 import { 系统分配方式 } from "@/lib/project/proj-fields";
-import { 写公海领取, 还公海领取前的客户分配, type 出公海原值 } from "@/lib/enterprise/customer-assign-way";
+import { 写公海捞取, 还公海捞取前的客户分配, type 出公海原值 } from "@/lib/enterprise/customer-assign-way";
 import { 验号码 } from "@/lib/enterprise/contact-format";
 import { 全公司查号, 首条撞的 } from "@/lib/enterprise/contact-dedupe";
 import { 认跟进方式 } from "@/lib/enterprise/dict";
@@ -565,8 +565,8 @@ async function 公海客户出手(
         // 客户状态原值不在这里记：事务末尾 原状态记到出公海痕 统一记（prevCustStatus 先清掉，免得留着上一次领取的）
         await tx.customerClaim.upsert({ where: { customerId: id }, update: { userId: 给, at: new Date(), prevCustStatus: null }, create: { customerId: id, userId: 给 } });
         await tx.customerPool.deleteMany({ where: { customerId: id } });
-        // 出客户公海归 给：客户分配记「公海领取」（领取、分配公海都是，customer-assign-way.ts）；盖掉的原值带回去，撤销按它还
-        const 分 = await 写公海领取(tx, id);
+        // 出客户公海归 给：客户分配记「公海捞取」（领取、分配公海都是，customer-assign-way.ts）；盖掉的原值带回去，撤销按它还
+        const 分 = await 写公海捞取(tx, id);
         到.push({ id, 值: c.salesOwnerId, ...(分 ? { 分: 分.原 } : {}) });
       }
       const { 数, 记下 } = await 带走并记下在事务里(tx, 到.map((x) => ({ customerId: x.id, 旧: x.值 })), 给, 操作人, kind);
@@ -910,8 +910,8 @@ export async function 撤销公海(动作: "放进" | "领取" | "分配", 原: 
       else await 记换负责人(tx, [{ customerId: x.id, from: 现, to: x.值 }], me.id, "undo");
       const 还 = await tx.customer.updateMany({ where: { id: x.id, salesOwnerId: 现 }, data: { salesOwnerId: x.值 } });
       if (!还.count) throw new Error(负责人被改过);
-      // 出公海时盖成「公海领取」的客户分配还回原值（P-撤销-01）
-      await 还公海领取前的客户分配(tx, x.id, x.分);
+      // 出公海时盖成「公海捞取」的客户分配还回原值（P-撤销-01）
+      await 还公海捞取前的客户分配(tx, x.id, x.分);
       // 出公海前存的客户状态记在领取这一行（cust-status-undo.ts），删之前读出来；不是 现 领的那一行不认
       const 领 = await tx.customerClaim.findUnique({ where: { customerId: x.id }, select: { userId: true, prevCustStatus: true, at: true } });
       const 原状态 = 领?.userId === 现 ? 读原状态(领.prevCustStatus) : undefined;

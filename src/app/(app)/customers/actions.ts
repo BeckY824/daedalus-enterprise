@@ -304,7 +304,7 @@ function 企业版客户太长(叫法: string, 交: { name?: string | null; rema
 
 /**
  * 企业版主表新几格（迁移 072）：简称、地址、分配方式、客户类型、客户属性、业务线。没交的格不进结果（不写、不比对）。
- * 字典格（分配方式 custAssign、客户类型 custType 迁移 092、客户属性 custAttr 迁移 104）：得是字典里启用中的一项，
+ * 字典格（客户档案分配方式 assign、客户类型 custType 迁移 092、客户属性 custAttr 迁移 104）：得是字典里启用中的一项，
  * 原值停用了（10-31 换过一套）原样交回也认
  */
 async function 规整企业资料(
@@ -327,7 +327,7 @@ async function 规整企业资料(
     if (!详.ok) return { ok: false, error: 详.error };
     企资料.addrDetail = 详.值;
   }
-  for (const [格, 字典, 叫法] of [["assignWay", "custAssign", "客户分配"], ["customerType", "custType", "客户类型"], ["customerAttr", "custAttr", "客户属性"]] as const) {
+  for (const [格, 字典, 叫法] of [["assignWay", "assign", "客户分配"], ["customerType", "custType", "客户类型"], ["customerAttr", "custAttr", "客户属性"]] as const) {
     const 交的 = 交[格];
     if (交的 === undefined) continue;
     const v = (交的 ?? "").trim() || null;
@@ -811,7 +811,7 @@ export async function saveCustomer(input: CustomerInput, 接着?: unknown, 入�
       看全部：团队版业务员录到同事已有的号码也要挡，和线索转客户同一条（上面那次查重只看得到自己的）
     */
     const 起 = await 分机留存起();
-    // 销售自己建档、记在自己名下：客户分配空着就记「自持」（11-17，customer-assign-way.ts）；表单里选了的不改
+    // 销售自己建档、记在自己名下：客户分配空着就记「个人自持」（11-17，customer-assign-way.ts）；表单里选了的不改
     const 记自持 = await 建档记自持(me, salesOwnerId);
     // 市场成员建档直接给销售（新建客户页、只建客户）：带的潜客培育项目进线索验证（审核 11-18）；建档向导先落在我名下、转客户时再推
     // 选了项目分配方式、指定给销售算市场转客户的：先建在自己名下（这里是 false），由 落新客户分配 → 转客户给销售 推节点
@@ -845,7 +845,7 @@ export async function saveCustomer(input: CustomerInput, 接着?: unknown, 入�
       }
       // 客户编号（11-17 PR-1）：同一个事务里取号，建不成号跟着回滚
       const created = await tx.customer.create({ data: await 带客户编号(tx, data) });
-      if (记自持) await 补客户分配(tx, created.id, 客户分配序号.自持);
+      if (记自持) await 补客户分配(tx, created.id, 客户分配序号.个人自持);
       // 企业版选了邮箱 / 微信类型的号不再写进客户档案（E-260：客户本身没有号码，记到主联系人）
       await 写外贸档案(tx, created.id, 档案.data, false);
       if (认得(接着)) await 接着(tx, created.id);
@@ -2387,7 +2387,7 @@ export async function patchCustomer(id: string, key: PatchableKey, value: string
   } else if (key === "assignWay") {
     const 原 = await prisma.customer.findUnique({ where: { id }, select: { assignWay: true } });
     if (!原) return { ok: false, error: `这条${b.customer}已被删除` };
-    if (v && v !== 原.assignWay && !(await 可选项("custAssign")).includes(v)) return { ok: false, error: `客户分配「${v}」不在可选范围内，请刷新后重选` };
+    if (v && v !== 原.assignWay && !(await 可选项("assign")).includes(v)) return { ok: false, error: `客户分配「${v}」不在可选范围内，请刷新后重选` };
     data.assignWay = v || null;
   } else if (key === "customerType") {
     const 原 = await prisma.customer.findUnique({ where: { id }, select: { customerType: true } });

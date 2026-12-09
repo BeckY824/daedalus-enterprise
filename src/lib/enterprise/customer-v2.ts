@@ -9,7 +9,7 @@
  *   附件分类们 —— 联系人附件的两格：名片 / 相册；项目附件分类们 —— 项目附件的四格：合同 / 方案（项目方案，迁移 101 那批）/ 验收报告（M-必填-11）/ 其它
  *   内置号码种类 —— 号码类型字典（contactKind）默认几项分别记成 ContactMethod 的哪种 kind、按什么规矩验
  *   客户页摆法 —— 企业版项目模式下客户页留哪几块（待定 14：蓝留、黄移到项目、红不放）
- * 分配方式、号码类型、客户类型的选项本身在企业版字典（dict-kinds.ts 的 custAssign / contactKind / custType），设置里能改能加。
+ * 分配方式、号码类型、客户类型的选项本身在企业版字典（dict-kinds.ts 的 assign / contactKind / custType），设置里能改能加。
  */
 import { 验号码, type 号码类型 } from "./contact-format";
 import { 号键 } from "../phone";
