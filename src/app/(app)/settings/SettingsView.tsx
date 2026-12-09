@@ -15,6 +15,7 @@ import PasswordTab from "./PasswordTab";
 import RequiredBlockTab from "./RequiredBlockTab";
 import type { 拦截记录行 } from "@/lib/enterprise/log-read";
 import AuditTab, { type AuditRow } from "./AuditTab";
+import type { 用量行 } from "@/lib/enterprise/credit-usage-report";
 import AiSettingsTab, { type LlmView } from "./AiSettingsTab";
 import BusinessSettingsTab from "./BusinessSettingsTab";
 import AbilityWeightsCard from "./AbilityWeightsCard";
@@ -162,6 +163,7 @@ export default function SettingsView({
   llm,
   business,
   aiUsage,
+  用量明细,
   机器,
   用邮箱登录 = false,
   项目设置 = null,
@@ -194,6 +196,8 @@ export default function SettingsView({
   llm: LlmView;
   business: BusinessConfig;
   aiUsage: AiUsage;
+  /** 点数计量开着才有（T-0208）：AI 接入页签里「人 × 功能 × 天」 */
+  用量明细?: 用量行[];
   /**
    * 用这个云端账号登录着的桌面端机器。**null 表示这一栏不适用**（自部署版、共享工作区），
    * 空数组表示一台都没有。见 actions.ts 的 我的控制面账号。
@@ -276,7 +280,7 @@ export default function SettingsView({
     { key: "appearance", label: "外观", children: <AppearanceTab /> },
     { key: "password", label: "登录与密码", children: <PasswordTab 机器={机器} /> },
     // AI 接入、业务配置全团队一份，只有老板（企业版：总管理）改；企业版管理员只读看，控件整栏灰掉（服务端 requireAdmin 另外拦）
-    ...(isAdmin ? [{ key: "ai", label: "AI 接入", children: <ConfigProvider componentDisabled={只读}><AiSettingsTab llm={llm} usage={aiUsage} 企业版={企业版} /></ConfigProvider> }] : []),
+    ...(isAdmin ? [{ key: "ai", label: "AI 接入", children: <ConfigProvider componentDisabled={只读}><AiSettingsTab llm={llm} usage={aiUsage} 用量明细={用量明细} 企业版={企业版} /></ConfigProvider> }] : []),
     ...(isAdmin ? [{ key: "business", label: "业务配置", children: <ConfigProvider componentDisabled={只读}><BusinessSettingsTab value={business} 多人={users.filter((u) => u.active).length > 1} 企业版={企业版} />{企业版 && <AbilityWeightsCard />}</ConfigProvider> }] : []),
     ...(组织架构 ? [{ key: "org", label: "组织架构", children: <OrgTab value={组织架构} /> }] : []),
     ...(项目设置 ? [{ key: "project", label: "项目模式", children: <ProjectSettingsTab value={项目设置} 成员={持有成员} /> }] : []),
