@@ -19,7 +19,7 @@
 #     本机不跑 E2E，以前要到 CI 才红）。只提示、不拦。
 #
 #   相关用例超过上限交 CI 时，先跑一组烟雾集（hooks/smoke-tests.txt，约 30 个快用例、约 40 秒，覆盖权限 / 可见 / 公海 / 项目 / 迁移主链路）：
-#     只提示、不拦推送（红了打印醒目警告 + 失败文件，推送照常继续，CI 会跑全套）；PREPUSH_SMOKE=0 关。其余档位不变。
+#     只提示、不拦推送（红了打印醒目警告 + 失败文件，推送照常继续，CI 会跑全套）；PREPUSH_SMOKE=0 关；本机空闲内存 < 3GB（vm_stat）自动跳过。其余档位不变。
 #
 #   同副本已有 vitest / 另一个 pre-push 在跑会被拦（busy-check.sh）；确认是误判时 BUSY_CHECK_SKIP=1 git push … 放行（只在单条命令前临时加，不要 export，否则后面每次推送都绕过检查）。
 #
@@ -51,7 +51,8 @@ CHANGED=$(mktemp)
 TESTS=$(mktemp)
 LOG=$(mktemp)
 RANGES=$(mktemp)
-trap 'rm -f "$INFILE" "$CHANGED" "$TESTS" "$LOG" "$RANGES"' EXIT
+SMOKE=
+trap 'rm -f "$INFILE" "$CHANGED" "$TESTS" "$LOG" "$RANGES" "$SMOKE"' EXIT
 
 # 每步只打一行结论；失败才把最后 40 行吐出来（10-24：推送输出要短）
 step() {
@@ -258,7 +259,15 @@ if [ -s "$CHANGED" ]; then
     [ "$N" = Infinity ] && N=全部
     echo "  - 单元测试：相关用例 $N 个，超过 $RELATED_MAX，单测全套交 CI（估法：$(echo "$EST" | cut -d' ' -f2)，$(echo "$EST" | cut -d' ' -f3)ms）"
     # 烟雾集：只提示不拦（红了推送照常继续，CI 跑全套）。清单读不出 / 里面有不存在的文件就跳过那几个并说明
-    if [ "${PREPUSH_SMOKE:-1}" != 0 ] && [ -f hooks/smoke-tests.txt ]; then
+    # 本机内存紧（vm_stat 的 free+inactive+speculative < 3GB）就跳过，别再挤；没有 vm_stat（Linux / CI）不判
+    SMOKE_MEM_LOW=0
+    if command -v vm_stat >/dev/null 2>&1; then
+      FREE_GB=$(vm_stat 2>/dev/null | awk '/page size of/ { for (i=1;i<=NF;i++) if ($i ~ /^[0-9]+$/) ps=$i } /^Pages (free|inactive|speculative)/ { gsub(/\./,"",$3); f+=$3 } END { if (ps>0) printf "%.2f", f*ps/1073741824 }')
+      [ -n "$FREE_GB" ] && [ "$(echo "$FREE_GB" | awk '{ print ($1 < 3) }')" = 1 ] && SMOKE_MEM_LOW=1
+    fi
+    if [ "$SMOKE_MEM_LOW" = 1 ] && [ "${PREPUSH_SMOKE:-1}" != 0 ]; then
+      echo "  · 烟雾集跳过：本机空闲内存约 ${FREE_GB}GB < 3GB（free+inactive+speculative），不再挤；CI 会跑全套"
+    elif [ "${PREPUSH_SMOKE:-1}" != 0 ] && [ -f hooks/smoke-tests.txt ]; then
       SMOKE=$(mktemp)
       sed 's/[[:space:]]*#.*//; s/^[[:space:]]*//' hooks/smoke-tests.txt | grep . | while IFS= read -r t; do
         if [ -f "$t" ]; then printf '%s\n' "$t"; else echo "  ! 烟雾集里的 $t 不存在，跳过（改名或删了？改 hooks/smoke-tests.txt）" >&2; fi
@@ -274,7 +283,7 @@ if [ -s "$CHANGED" ]; then
           tail -15 "$LOG"
         fi
       fi
-      rm -f "$SMOKE"
+      rm -f "$SMOKE"; SMOKE=
     fi
   else
     [ -n "$N" ] && echo "  · 相关用例最多 $N 个（估法：$(echo "$EST" | cut -d' ' -f2)，$(echo "$EST" | cut -d' ' -f3)ms），不超过 $RELATED_MAX，本机照跑"

@@ -33,6 +33,9 @@ beforeAll(() => {
   记录 = join(仓, "npx.log");
   writeFileSync(join(仓, "bin/npx"), '#!/bin/sh\necho "$*" >> "$NPX_LOG"\ncase "$*" in *s1.test.ts*) exit ${SMOKE_RC:-0};; esac\nexit 0\n');
   // 假 node：count-related 给估数，其余吃掉输入
+  // 假 vm_stat：VM_FREE_PAGES 页 free，其余两项 0（页大小 16384；默认 1M 页 = 16GB）
+  writeFileSync(join(仓, "bin/vm_stat"), '#!/bin/sh\necho "Mach Virtual Memory Statistics: (page size of 16384 bytes)"\necho "Pages free:                       ${VM_FREE_PAGES:-1000000}."\necho "Pages inactive:                   0."\necho "Pages speculative:                0."\n');
+  chmodSync(join(仓, "bin/vm_stat"), 0o755);
   writeFileSync(join(仓, "bin/node"), '#!/bin/sh\ncase "$*" in *count-related*) cat >/dev/null; cat "$EST_FILE";; *) cat >/dev/null;; esac\nexit 0\n');
   chmodSync(join(仓, "bin/npx"), 0o755);
   chmodSync(join(仓, "bin/node"), 0o755);
@@ -64,6 +67,16 @@ describe("pre-push 烟雾集（相关用例超上限时）", () => {
     expect(r.输出).toContain("烟雾集红了");
     expect(r.输出).toContain("只提示，不拦推送");
     expect(r.输出).toContain("预推送检查通过");
+  });
+
+  it("本机内存紧（free+inactive+speculative < 3GB）：跳过烟雾集并提示，推送照常通过", () => {
+    const r = 跑({ VM_FREE_PAGES: "1000" });
+    expect(r.status).toBe(0);
+    expect(r.调用).not.toContain("tests/s1.test.ts");
+    expect(r.输出).toContain("烟雾集跳过：本机空闲内存");
+    expect(r.输出).toContain("预推送检查通过");
+    // 内存够就照跑
+    expect(跑({ VM_FREE_PAGES: "1000000" }).调用).toContain("tests/s1.test.ts");
   });
 
   it("PREPUSH_SMOKE=0 关闭；相关用例没超上限时也不跑", () => {
