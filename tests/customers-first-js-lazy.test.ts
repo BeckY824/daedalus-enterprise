@@ -31,4 +31,12 @@ describe("客户列表首屏不带点了才用的块", () => {
     expect(静态引了(src, /from "\.\/ProjectsView"/)).toBe(false);
     expect(静态引了(src, /from "\.\/ProjectsViewLazy"/)).toBe(true);
   });
+  it("待交接条的撤回理由框、铃铛的通知显示映射点了 / 拉到了才取", () => {
+    const ho = 读("app/(app)/customers/HandoverPending.tsx");
+    expect(静态引了(ho, /HandoverLineWithdrawDialog/)).toBe(false);
+    expect(ho).toMatch(/import\("\.\/HandoverLineWithdrawDialog"\)/);
+    const bell = 读("components/NoticeBell.tsx");
+    expect(静态引了(bell, /notice-display/)).toBe(false);
+    expect(bell).toMatch(/import\("@\/lib\/enterprise\/notice-display"\)/);
+  });
 });
