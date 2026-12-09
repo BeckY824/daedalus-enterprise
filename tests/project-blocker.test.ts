@@ -356,6 +356,44 @@ describe("企业版卡点", () => {
       expect((await 项目的卡点(大主管, 项目)).map((x) => x.id)).toContain(b.id);
     });
 
+    it("兼管理员（admin + sales）设了业务线：卡点权限不是「全部」，看不到别线的卡点（3.1b 审后必改 3）；没设线的兼管理员仍看全部", async () => {
+      const 线兼 = await 建("admin-sales-line");
+      const 无线兼 = await 建("admin-sales-noline");
+      await prisma.entMember.createMany({ data: [
+        { userId: 线兼.id, bizRole: "admin,sales", line: "外贸" },
+        { userId: 无线兼.id, bizRole: "admin,sales" },
+      ] });
+      expect(卡点只读(["admin", "sales"])).toBe(false);
+      const b = await 发(); // 负责人 销售（没设业务线，不在外贸线）
+      expect(await 卡点权限(线兼)).toMatchObject({ 开: true, 全部: false, 能写: true });
+      expect(await 卡点权限(无线兼)).toMatchObject({ 开: true, 全部: true, 能写: true });
+      expect((await 项目的卡点(线兼, 项目)).map((x) => x.id)).not.toContain(b.id);
+      expect((await 项目的卡点(无线兼, 项目)).map((x) => x.id)).toContain(b.id);
+    });
+
+    it("卡点「全部」只有设了线的兼管理员被收回：单身份 / 兼教练的只读管理员设线本来就不是全部，条线总管理（总管理设线）照旧全部，兼销管设线同兼销售（3.1b 审后必核 3）", async () => {
+      const 管线 = await 建("admin-line-only");
+      const 教线 = await 建("admin-coach-line");
+      const 条线总 = await 建("director-line");
+      const 销管线 = await 建("admin-mgr-line");
+      await prisma.entMember.createMany({ data: [
+        { userId: 管线.id, bizRole: "admin", line: "外贸" },
+        { userId: 教线.id, bizRole: "admin,coach", line: "外贸" },
+        { userId: 条线总.id, bizRole: "director", line: "外贸" },
+        { userId: 销管线.id, bizRole: "admin,sales_mgr", line: "外贸" },
+      ] });
+      expect(卡点只读(["admin"])).toBe(true);
+      expect(卡点只读(["admin", "coach"])).toBe(true);
+      expect((await 卡点权限(管线)).全部).toBe(false);
+      expect((await 卡点权限(教线)).全部).toBe(false);
+      // 条线总管理不是「按线只读」，全部照旧（改动前后一样，不被一并收回）
+      expect(await 卡点权限(条线总)).toMatchObject({ 开: true, 全部: true });
+      expect(await 卡点权限(销管线)).toMatchObject({ 开: true, 全部: false, 能写: true });
+      const b = await 发();
+      expect((await 项目的卡点(销管线, 项目)).map((x) => x.id)).not.toContain(b.id);
+      expect((await 项目的卡点(条线总, 项目)).map((x) => x.id)).toContain(b.id);
+    });
+
     it("管理员（业务角色 admin）只读：看全部，发、认领、完成、改设置、管原因、删都拒；兼总管理就能写", async () => {
       const 管 = await 建("admin-only");
       const 兼 = await 建("admin-director");

@@ -2,7 +2,7 @@
 /**
  * 权限矩阵生成器（二阶段 v2 杠杆 2「总表即测试」，12-05）。
  *
- * 矩阵 = 每个受权限保护的入口（route.ts 的 HTTP 方法 + "use server" 文件导出的动作）× 八种身份（五种身份 + 只读管理员、渠道运营、条线总管理三列） 的「现行代码实际判定」。
+ * 矩阵 = 每个受权限保护的入口（route.ts 的 HTTP 方法 + "use server" 文件导出的动作）× 十二种身份（五种身份 + 只读管理员、渠道运营、条线总管理 + 四种「管理员兼…」组合身份（账号 ADMIN + 业务角色 admin,…，即兼管理员，不是系统管理员）） 的「现行代码实际判定」。
  * 期望值只取代码的实际结果：由 tests/permissions/matrix.test.ts 的同一套调用（测试库逐身份真调）录出，不凭总表、不凭 expected.json。
  *
  *   node scripts/perm-matrix-gen.mjs           重新生成 tests/permissions/matrix.generated.json（起 vitest，约几分钟），
@@ -27,8 +27,8 @@ const 源根 = path.join(仓库, "src");
 const 生成文件 = path.join(仓库, "tests/permissions/matrix.generated.json");
 const 期望文件 = path.join(仓库, "tests/permissions/expected.json");
 const 身份们 = ["未登录", "销售", "市场", "经理", "老板"];
-/** 生成文件多出的两列（matrix.test.ts 在 PERM_GEN 下多测；expected.json 不动，比期望时不比这两列） */
-const 扩展身份们 = ["只读管理员", "渠道运营", "条线总管理"];
+/** 生成文件多出的七列（matrix.test.ts 在 PERM_GEN 下多测）：只读管理员、渠道运营、条线总管理三列整列不比 expected.json；四个「管理员兼…」组合身份只比 expected.json 里「组合身份期望」点名的格子 */
+const 扩展身份们 = ["只读管理员", "渠道运营", "条线总管理", "管理员兼销售", "管理员兼销售管理设线", "管理员兼教练", "管理员兼销售只看某人"];
 
 const 走 = (d) => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? 走(path.join(d, e.name)) : [path.join(d, e.name)]));
 const 相对 = (f) => path.relative(仓库, f).split(path.sep).join("/");
