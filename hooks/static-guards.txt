@@ -45,3 +45,4 @@ tests/tests-no-date-literal-guard.test.ts
 tests/rule-map-fresh.test.ts
 tests/date-guard-scope.test.ts
 tests/col-label-guard.test.ts
+tests/guard-client-no-controlled-perm.test.ts

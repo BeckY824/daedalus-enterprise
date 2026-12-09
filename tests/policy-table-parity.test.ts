@@ -13,7 +13,7 @@ vi.mock("@/lib/settings", () => ({ getSetting: async () => mem.配置 }));
 vi.mock("@/lib/auth", () => ({ getCurrentUser: async () => (mem.当前 ? { id: mem.当前 } : null) }));
 
 import { 注入授权读取, 注入开关读取 } from "@/lib/capability";
-import { 能分配线索, 能拨参与暂停, 能看公海小标, 能管公海, 能领公海, 能新建和领取, 能删一些, 能真删 } from "@/lib/enterprise/permissions";
+import { 能分配线索, 能拨参与暂停, 能看公海小标, 能管公海, 能领公海, 能新建和领取, 能删一些, 能真删, 能转出自己的, 是经理 } from "@/lib/enterprise/permissions";
 import { 建组织, type 组织 } from "@/lib/enterprise/org-core";
 import { 业务角色, type 业务角色 as 角色 } from "@/lib/sync/dept-policy";
 import { 设置项们, 设置项, 能改设置, 谁能改, type 改权限配置, type 能改的人 } from "@/lib/enterprise/edit-perm-table";
@@ -53,12 +53,26 @@ const 人们: { 名: string; 角色们: string; line?: string; sys?: boolean; �
   { 名: "没设业务角色", 角色们: "" },
 ];
 
+/**
+ * 补的身份（只进公海类 / 删除类 / 转让管理类的对拍）：
+ * - 账号角色 ADMIN / MANAGER 但没设业务角色：企业版「没设业务角色就没权限」，不按账号角色推，两个转让类判定都应为 false；
+ * - 已停用账号：建组织 不把停用的人放进成员，角色们空，由组织这一层拦住（判定本身不看 active），所以也应为 false。
+ */
+const 补身份们: { 名: string; 账号角色: string; 角色们: string; active: boolean }[] = [
+  { 名: "账号管理员没设业务角色", 账号角色: "ADMIN", 角色们: "", active: true },
+  { 名: "账号经理角色没设业务角色", 账号角色: "MANAGER", 角色们: "", active: true },
+  { 名: "已停用的销售管理", 账号角色: "SALES", 角色们: "sales_mgr", active: false },
+  { 名: "已停用的总管理", 账号角色: "ADMIN", 角色们: "director", active: false },
+  { 名: "已停用的销售", 账号角色: "SALES", 角色们: "sales", active: false },
+];
+
 const 下属们 = { 直属: "u_sub_d", 虚线: "u_sub_v", 路人: "u_other" };
 
 function 搭组织(): 组织 {
-  const users = [...人们.map((_, i) => ({ id: `u${i}`, role: "SALES", active: true })), ...Object.values(下属们).map((id) => ({ id, role: "SALES", active: true }))];
+  const users = [...人们.map((_, i) => ({ id: `u${i}`, role: "SALES", active: true })), ...补身份们.map((p, j) => ({ id: `v${j}`, role: p.账号角色, active: p.active })), ...Object.values(下属们).map((id) => ({ id, role: "SALES", active: true }))];
   const members: Parameters<typeof 建组织>[1][number][] = [
     ...人们.map((p, i) => ({ userId: `u${i}`, deptId: null, bizRole: p.角色们, line: p.line ?? null, managerId: null, dottedManagerId: null, noSettings: p.不管设置 })),
+    ...补身份们.map((p, j) => ({ userId: `v${j}`, deptId: null, bizRole: p.角色们, line: null, managerId: null, dottedManagerId: null, noSettings: false })),
   ];
   // 下属：直属上级 / 虚线上级都指向 u0（销售），再让 u1（市场）当另一组的上级，覆盖「我是他的上级」两种来源
   members.push(
@@ -119,9 +133,9 @@ describe("项数一一对应", () => {
     expect(策略表数据.字段.flatMap((r) => r.客户列.map((c) => [c, r.键])).sort()).toEqual(Object.entries(客户列字段).sort());
     expect(策略表数据.字段.flatMap((r) => r.项目列.map((c) => [c, r.键])).sort()).toEqual(Object.entries(项目列字段).sort());
   });
-  it("动作能力：只有公海类六项加删除类两项有值，别的动作还没搬", () => {
-    expect(动作能力名们).toEqual(["增", "删", "改", "查", "分配", "转让", "导出", "导入", "退回", "公海领取", "拨参与暂停", "看公海小标", "管公海", "新建和领取", "删一些", "真删"]);
-    expect(Object.keys(策略表数据.动作能力).sort()).toEqual(["分配", "公海领取", "拨参与暂停", "新建和领取", "看公海小标", "管公海", "删一些", "真删"].sort());
+  it("动作能力：只有公海类六项、删除类两项、转让管理类两项有值，别的动作还没搬", () => {
+    expect(动作能力名们).toEqual(["增", "删", "改", "查", "分配", "转让", "导出", "导入", "退回", "公海领取", "拨参与暂停", "看公海小标", "管公海", "新建和领取", "删一些", "真删", "转出自己的", "销售管理或总管理"]);
+    expect(Object.keys(策略表数据.动作能力).sort()).toEqual(["分配", "公海领取", "拨参与暂停", "新建和领取", "看公海小标", "管公海", "删一些", "真删", "转出自己的", "销售管理或总管理"].sort());
     for (const 动作 of ["增", "删", "改", "查", "转让", "导出", "导入", "退回"] as const) for (const r of 业务角色) expect(查动作能力(动作, r)).toBeUndefined();
   });
 });
@@ -188,8 +202,8 @@ describe("字段权限：新表 = field-perm 现有判定", () => {
   });
 });
 
-describe("公海类判定：策略表开关关 / 开两条路径逐个对拍（26 身份 × 8 个函数（公海类 6 + 删除类 2））", () => {
-  const 函数们 = { 能分配线索, 能拨参与暂停, 能看公海小标, 能管公海, 能领公海, 能新建和领取, 能删一些, 能真删 };
+describe("公海类判定：策略表开关关 / 开两条路径逐个对拍（26 身份 + 5 个补的身份 × 10 个函数（公海类 6 + 删除类 2 + 转让管理类 2））", () => {
+  const 函数们 = { 能分配线索, 能拨参与暂停, 能看公海小标, 能管公海, 能领公海, 能新建和领取, 能删一些, 能真删, 能转出自己的, 是经理 };
   const 还原: (() => void)[] = [];
   const 设开关 = (开: boolean | undefined) => {
     还原.push(注入授权读取(() => ({ 状态: "有效", 授权: { 试验田: true, 启用功能: [] } }) as never));
@@ -200,12 +214,13 @@ describe("公海类判定：策略表开关关 / 开两条路径逐个对拍（2
   /** 每个身份再加「设了只看某人」的变体，覆盖 可写 条件里的只看那一支 */
   function 全部结果(): Record<string, boolean> {
     const 出: Record<string, boolean> = {};
-    const 只看们 = new Map<string, string>(人们.map((_, i) => [`u${i}`, "u_other"]));
+    const 全员 = [...人们.map((p, i) => ({ 名: p.名, id: `u${i}`, role: "SALES" })), ...补身份们.map((p, j) => ({ 名: p.名, id: `v${j}`, role: p.账号角色 }))];
+    const 只看们 = new Map<string, string>(全员.map((p) => [p.id, "u_other"]));
     for (const [变体, org] of [["常规", 组], ["只看某人", { ...组, 只看某人: 只看们 } as 组织]] as const) {
-      for (const [i, p] of 人们.entries()) {
+      for (const p of 全员) {
         for (const [名, f] of Object.entries(函数们)) {
-          出[`${变体} / ${p.名} / ${名}`] = f({ id: `u${i}`, role: "SALES" }, org);
-          出[`${变体} / ${p.名} / ${名}（org 空）`] = f({ id: `u${i}`, role: "SALES" }, null);
+          出[`${变体} / ${p.名} / ${名}`] = f({ id: p.id, role: p.role }, org);
+          出[`${变体} / ${p.名} / ${名}（org 空）`] = f({ id: p.id, role: p.role }, null);
         }
       }
     }
@@ -219,8 +234,21 @@ describe("公海类判定：策略表开关关 / 开两条路径逐个对拍（2
     while (还原.length) 还原.pop()!();
     设开关(true);
     const 开 = 全部结果();
-    expect(Object.keys(关).length).toBe(26 * 8 * 2 * 2);
+    expect(Object.keys(关).length).toBe((26 + 补身份们.length) * 10 * 2 * 2);
     for (const k of Object.keys(关)) expect(开[k], k).toBe(关[k]);
+  });
+  it("没设业务角色的账号管理员 / 账号经理角色、已停用账号：转出自己的 和 是经理 开、关两边都不放行", () => {
+    for (const 开 of [false, true]) {
+      while (还原.length) 还原.pop()!();
+      设开关(开);
+      for (const 变体 of [组, { ...组, 只看某人: new Map<string, string>() } as 组织]) {
+        for (const [j, p] of 补身份们.entries()) {
+          const 我 = { id: `v${j}`, role: p.账号角色 };
+          expect(能转出自己的(我, 变体), `${p.名} / 转出自己的 / 开=${开}`).toBe(false);
+          expect(是经理(我, 变体), `${p.名} / 是经理 / 开=${开}`).toBe(false);
+        }
+      }
+    }
   });
   it("开关缺键 / 没授权：按关走，结果和显式关一样", () => {
     设开关(false);
@@ -255,5 +283,23 @@ describe("公海类判定：策略表开关关 / 开两条路径逐个对拍（2
       expect(能真删(老板, 组)).toBe(false);
     } finally { 一些.sales = 旧一; 真.director = 旧真; }
     expect(能删一些(销, 组)).toBe(true);
+  });
+  it("转让 / 管理类也真的走了表：临时删掉 销售 的 转出自己的 格、销售管理的 销售管理或总管理 格，结果跟着变，finally 还原", () => {
+    const 转 = 策略表数据.动作能力.转出自己的 as Record<string, unknown>;
+    const 经 = 策略表数据.动作能力.销售管理或总管理 as Record<string, unknown>;
+    const 旧转 = 转.sales;
+    const 旧经 = 经.sales_mgr;
+    设开关(true);
+    const 销 = { id: `u${人们.findIndex((p) => p.名 === "销售")}` };
+    const 管 = { id: `u${人们.findIndex((p) => p.名 === "经理")}` };
+    expect(能转出自己的(销, 组)).toBe(true);
+    expect(是经理(管, 组)).toBe(true);
+    delete 转.sales;
+    delete 经.sales_mgr;
+    try {
+      expect(能转出自己的(销, 组)).toBe(false);
+      expect(是经理(管, 组)).toBe(false);
+    } finally { 转.sales = 旧转; 经.sales_mgr = 旧经; }
+    expect(是经理(管, 组)).toBe(true);
   });
 });
