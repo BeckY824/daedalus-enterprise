@@ -1,0 +1,36 @@
+# 推送前烟雾集（约 30 个用例文件，目标总耗时 ≤60 秒）：功能分支受影响用例超过 PREPUSH_RELATED_MAX 交 CI 时，pre-push 先跑它们，只提示、不拦推送。
+# 选法：单文件 <3 秒、非 .ui、覆盖权限 / 可见范围 / 公海 / 客户 / 项目 / 迁移主链路（scripts/ci/unit-timing.json 实测秒数）。
+# 格式：每行 一个路径 + 空格 + # 理由。文件改名 / 删了钩子会跳过并提示。PREPUSH_SMOKE=0 关闭。
+# tests/permissions/matrix.test.ts 单个 20 秒，不进烟雾集（权限类改动走 hooks/select-map.txt 加跑）。
+tests/enterprise-visibility.test.ts # 可见范围核心（0.3s）
+tests/enterprise-market-visibility.test.ts # 市场/公海可见
+tests/enterprise-edit-perm.test.ts # 编辑权限
+tests/enterprise-field-perm.test.ts # 字段权限
+tests/ent-multi-role.test.ts # 多角色并存
+tests/ent-wave4c-mgmt-roles.test.ts # 管理角色分层
+tests/ent-creator-visible.test.ts # 创建人可见
+tests/scope-sql.test.ts # 范围 SQL 拼装，被各列表引用
+tests/ops-auth.test.ts # 运营鉴权
+tests/tenant-isolation.test.ts # 租户隔离
+tests/ent-customer-items-perm.test.ts # 客户条目权限
+tests/ent-customer-scope-filter.test.ts # 客户列表范围过滤
+tests/ent-list-detail-scope.test.ts # 列表-详情范围一致
+tests/ent-review-scope.test.ts # 审核范围
+tests/ent-follow-mgr-only.test.ts # 跟进仅管理可操作
+tests/ent-import-export-perm.test.ts # 导入导出权限
+tests/pool.test.ts # 公海核心逻辑
+tests/ent-unified-pool.test.ts # 统一公海
+tests/ent-pool-return-perm-matrix.test.ts # 公海退回权限矩阵
+tests/ent-undo-pool-scope.test.ts # 公海撤销范围
+tests/ent-pool-owner.test.ts # 公海归属
+tests/owner-log.test.ts # 归属日志
+tests/ent-customer-merge.test.ts # 客户合并主链路
+tests/project-db.test.ts # 项目核心读写
+tests/project-advance.test.ts # 项目推进
+tests/project-required-matrix.test.ts # 项目必填矩阵
+tests/project-stage-gates-enterprise.test.ts # 阶段门槛
+tests/project-timeout.test.ts # 项目超时
+tests/ent-tri-state-quota-backdated-first.test.ts # 三态配额
+tests/migrations.test.ts # 业务库迁移一致性
+tests/control-migrations.test.ts # 控制库迁移一致性
+tests/sync-scoped-start-rights.test.ts # 同步范围权利
