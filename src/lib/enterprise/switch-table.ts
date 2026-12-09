@@ -14,7 +14,7 @@ export const 只有总管理能改 = "只有总管理能改";
 
 export type 开关键 =
   | "org_scope" | "field_perm" | "lead_assign" | "no_quota" | "reply_overdue" | "lead_giveup" | "market_review" | "block_meaningless" | "quiet_hours"
-  | "node_advance" | "first_two" | "fill_period" | "push_perm" | "record_only"
+  | "node_advance" | "first_two" | "push_perm" | "record_only"
   | "hold_cap" | "node_timeout" | "record_only_recall" | "tri_state"
   | "feishu_push" | "sync_feishu" | "coach_rec" | "scan_detect" | "repeat_sleep_assign" | "pending_claim_remind" | "market_judge";
 
@@ -143,10 +143,6 @@ export const 开关表: readonly 开关定义[] = [
     what: "开着：客户没有能记的在推项目、记沟通时点「新建项目」建的项目默认标「仅记录用」，停在潜客培育，不算在推、不进新建数和转化率、不占持有数；推进出潜客培育后照常统计。",
     影响: "全员（{全员} 人）记沟通时新建的项目", when: "之后新建时；已经建好的项目不改", 默认: false,
     off: "关掉以后记沟通时新建的项目都是普通项目；已经标了「仅记录用」的照旧不算统计" },
-  { k: "fill_period", g: "flow", 名: "需求状态补全期", tab: "project", 找: "阶段规则", 位: "项目模式 → 阶段规则", alias: "补全 导入 老数据",
-    what: "开着：只有销售管理、总管理能往前推进程，负责人只补字段、记沟通；填齐必填也不自动推。补完记得关。",
-    影响: "负责人、销售管理", when: "立即", 默认: false,
-    off: "关掉以后负责人照常往前推，填齐必填的项目下次保存时自动推" },
   { k: "push_perm", g: "flow", 名: "谁能往前推进程", tab: "project", 找: "阶段规则", 位: "项目模式 → 阶段规则", alias: "推进权限 上级 负责人可推 仅上级推",
     opts: [["负责人可推", "负责人本人往前推；上级只看、只转让"], ["仅上级推", "有直属上级的负责人自己推不动，由直属上级和总管理推；没有直属上级的照旧自己推"]],
     what: "二选一：负责人可推 / 仅上级推。往后退、点结局不归这条管。",
