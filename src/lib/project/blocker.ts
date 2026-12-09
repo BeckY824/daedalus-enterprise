@@ -34,7 +34,7 @@ import { 按线范围of, 按线项目 } from "@/lib/enterprise/line-viewer";
 import {
   规整卡点默认, 合上卡点默认, 规整发布, 规整文字, 拼卡点编号, 卡点编号头, 下一个卡点流水, 写库时限天数, 会签进度,
   规整卡点角色开关, 合上卡点角色开关, 卡点角色键, 卡点权限of, 看得到卡点, 原因种子们, 种子原因id, 规整原因名, 兜底原因,
-  卡点状态们, 卡点类型们, 影响等级们, 卡点只读, 能管卡点, 未分类原因id, 未分类原因名, 卡点显示名,
+  卡点状态们, 卡点类型们, 影响等级们, 卡点只读, 能管卡点, 未分类原因id, 未分类原因名, 卡点显示名, 排原因行,
   type 卡点默认, type 发布输入, type 卡点角色开关, type 卡点状态, type 原因状态,
 } from "./blocker-rules";
 
@@ -735,14 +735,15 @@ export async function 卡点看板(me: 谁, f: 看板筛选 = {}): Promise<卡�
   await 备好原因();
   const 范围 = 权.全部 && !f.只看自己 ? {} : await 自己的条件(me.id, org);
   const where: Prisma.EntBlockerWhereInput = { AND: [范围, 看板条件(f, me.id)] };
+  const 未解决: Prisma.EntBlockerWhereInput = { AND: [where, { status: { not: "已解决" } }] };
   return 看全部(async () => {
     const [开着, 解决了, 已解决共, 按影响, 原因数, 未分类数, 项目们] = await Promise.all([
       prisma.entBlocker.findMany({ where: { AND: [where, { status: { not: "已解决" } }] }, include: 卡点带, orderBy: [{ createdAt: "asc" }] }),
       prisma.entBlocker.findMany({ where: { AND: [where, { status: "已解决" }] }, include: 卡点带, orderBy: [{ resolvedAt: "desc" }], take: 已解决栏上限 }),
       prisma.entBlocker.count({ where: { AND: [where, { status: "已解决" }] } }),
       prisma.entBlocker.groupBy({ by: ["impact"], where, _count: { _all: true } }),
-      prisma.entBlockerReasonLink.groupBy({ by: ["reasonId"], where: { blocker: where }, _count: { _all: true } }),
-      prisma.entBlocker.count({ where: { AND: [where, { reasons: { none: {} } }] } }),
+      prisma.entBlockerReasonLink.groupBy({ by: ["reasonId"], where: { blocker: 未解决 }, _count: { _all: true } }),
+      prisma.entBlocker.count({ where: { AND: [未解决, { reasons: { none: {} } }] } }),
       // 项目筛选的下拉：我看得到的卡点挂在哪些项目上（不带项目筛选本身）
       prisma.entBlocker.findMany({ where: 范围, distinct: ["projectId"], select: { project: { select: { id: true, name: true, pooledAt: true, customerId: true } } } }),
     ]);
@@ -759,10 +760,11 @@ export async function 卡点看板(me: 谁, f: 看板筛选 = {}): Promise<卡�
       统计: {
         未解决: 开着.length, 已解决: 已解决共,
         按影响: 影响等级们.map((名) => ({ 名, 数: 按影响.find((x) => x.impact === 名)?._count._all ?? 0 })),
-        按原因: 原因数
-          .map((r) => ({ id: r.reasonId, 名: 原因of.get(r.reasonId)?.name ?? "—", 状态: 原因of.get(r.reasonId)?.status ?? "启用", 数: r._count._all }))
-          .sort((a, b) => b.数 - a.数 || a.名.localeCompare(b.名, "zh")) // 同数按名字（"zh"，和数据页卡点前三一致）
-          .concat(未分类数 ? [{ id: 未分类原因id, 名: 未分类原因名, 状态: "未分类", 数: 未分类数 }] : []),
+        // 只数未解决的（T-0311，同数据页卡点前三）；排序同一处 排原因行
+        按原因: 排原因行([
+          ...原因数.map((r) => ({ id: r.reasonId, 名: 原因of.get(r.reasonId)?.name ?? "—", 状态: 原因of.get(r.reasonId)?.status ?? "启用", 数: r._count._all })),
+          ...(未分类数 ? [{ id: 未分类原因id, 名: 未分类原因名, 状态: "未分类", 数: 未分类数 }] : []),
+        ]),
       },
       项目们: 项目们.map((x) => ({ id: x.project.id, name: 公海名打码(x.project.name, x.project.pooledAt !== null || 项目公海.has(x.project.customerId)) })).sort((a, b) => a.name.localeCompare(b.name)),
       // 下拉最后多一项「未分类（老数据）」，筛没挂原因的老卡点
