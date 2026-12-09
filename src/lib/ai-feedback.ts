@@ -21,6 +21,7 @@ export type 信号行 = { action: string; entityId: string | null; detail?: stri
 export function 汇总信号(rows: 信号行[]): Record<string, { 采纳: number; 有用: number; 没用: number }> {
   const out: Record<string, { 采纳: number; 有用: number; 没用: number }> = {};
   for (const r of rows) {
+    if (r.action !== "ai_apply" && r.action !== "ai_helpful") continue;
     const k = r.entityId ?? "other";
     const o = (out[k] ??= { 采纳: 0, 有用: 0, 没用: 0 });
     if (r.action === "ai_apply") o.采纳++;
