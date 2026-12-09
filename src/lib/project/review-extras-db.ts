@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { 未分类原因名 } from "@/lib/project/blocker-rules";
+import { 分段查 } from "@/lib/sql-chunk";
 import { 看全部 } from "@/lib/team-scope";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { dayjs } from "@/lib/utils";
@@ -103,7 +104,7 @@ export async function 卡点分布of(me: 谁): Promise<卡点分布> {
       prisma.entBlocker.count({ where: { AND: [where, { reasons: { none: {} } }] } }),
       prisma.entBlocker.groupBy({ by: ["status"], where, _count: { _all: true } }),
     ]);
-    const 名们 = await prisma.entBlockerReason.findMany({ where: { id: { in: 原因数.map((r) => r.reasonId) } }, select: { id: true, name: true } });
+    const 名们 = await 分段查(原因数.map((r) => r.reasonId), (段) => prisma.entBlockerReason.findMany({ where: { id: { in: 段 } }, select: { id: true, name: true } }));
     const 名of = new Map(名们.map((r) => [r.id, r.name]));
     const 主体们 = [
       ...原因数.map((r) => ({ obstacle: 名of.get(r.reasonId) ?? "—", _count: r._count })),
