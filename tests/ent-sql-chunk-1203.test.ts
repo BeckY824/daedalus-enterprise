@@ -86,7 +86,7 @@ describe("12-03 大数组分段", () => {
   it("还成暂不分配 / 还补的客户分配：1200 个 id 分段改，条件不符的不动", async () => {
     const ids = await 批造("c", N, 京("2026-11-30 09:00"), { assignMode: "指定分配" });
     const cids = ids.map((_, i) => 号("cc", i));
-    await prisma.customer.updateMany({ where: { id: { in: cids.slice(0, 500) } }, data: { assignWay: "非自持" } });
+    await prisma.customer.updateMany({ where: { id: { in: cids.slice(0, 500) } }, data: { assignWay: "指定分配" } });
     await prisma.$transaction(async (tx) => {
       await 还成暂不分配(tx, ids, { ownerId: 甲, phase: "线索" }, new Set(cids.slice(0, 1100)));
     }, { timeout: 60_000 });

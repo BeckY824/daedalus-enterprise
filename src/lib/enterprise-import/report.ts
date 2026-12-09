@@ -109,7 +109,7 @@ export async function 读本地索引(源: 来源): Promise<本地索引> {
     // 企业版：只有主渠道（没有子渠道）、现在就落得成渠道的也认（P-渠道-01；同来源下拉、客户导入，channel-main 能落的主渠道入口），
     // 记占位 id，正式写之前才落成渠道（apply.ts 落主渠道来源）
     渠道: 渠道索引(渠道们, 企业版() ? await 能落的主渠道入口() : undefined),
-    分配方式: await 可选项("custAssign"),
+    分配方式: await 可选项("assign"),
     客户类型: await 可选项("custType"),
   };
   const 加 = (m: Map<string, string[]>, k: string, id: string) => {

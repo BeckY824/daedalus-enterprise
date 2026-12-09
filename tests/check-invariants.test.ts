@@ -11,7 +11,7 @@ import os from "node:os";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { 不变量们, 不过, 字典默认, 跑不变量 } from "../scripts/check-invariants.mjs";
-import { 字典定义, 出公海归您旧叫法 } from "@/lib/enterprise/dict-kinds";
+import { 字典定义 } from "@/lib/enterprise/dict-kinds";
 
 const ROOT = path.resolve(__dirname, "..");
 const 脚本 = path.join(ROOT, "scripts/check-invariants.mjs");
@@ -73,8 +73,8 @@ describe("空库全过", () => {
     expect(new Set(不变量们.map((x) => x.键)).size).toBe(不变量们.length);
   });
 
-  it("脚本里抄的两类字典默认项和 dict-kinds.ts 一样（脚本要单独 scp 去跑，不 import ts）；客户分配改名前的叫法也认", () => {
-    expect(字典默认.custAssign).toEqual([...字典定义.custAssign.默认, 出公海归您旧叫法]);
+  it("脚本里抄的两类字典默认项和 dict-kinds.ts 一样（脚本要单独 scp 去跑，不 import ts）；客户分配（T-0304 起）用 assign 五值", () => {
+    expect(字典默认.assign).toEqual([...字典定义.assign.默认]);
     expect(字典默认.followMethod).toEqual([...字典定义.followMethod.默认]);
   });
 });
@@ -208,12 +208,12 @@ describe("附录 C 补的 13 条（待核·仅提示）：命中 1 行、对照 
     },
     {
       键: "客户分配字典外",
-      // cA 乱写 → 命中；cB 是库里自建的一项、cC 是默认项（库里这一类没建过）→ 不算
+      // cA 旧值「自持」（T-0304 迁移后不该再有）→ 命中；cB 是库里 assign 自建的一项、cC 是五值默认项（库里这一类没建过）→ 不算；乱写同理命中
       造: (db) => {
-        db.prepare(`UPDATE "Customer" SET assignWay = '乱写' WHERE id = 'cA'`).run();
-        db.prepare(`INSERT INTO "EntDictItem" (id, kind, name) VALUES ('d1', 'custAssign', '自建一项')`).run();
+        db.prepare(`UPDATE "Customer" SET assignWay = '自持' WHERE id = 'cA'`).run();
+        db.prepare(`INSERT INTO "EntDictItem" (id, kind, name) VALUES ('d1', 'assign', '自建一项')`).run();
         db.prepare(`UPDATE "Customer" SET assignWay = '自建一项' WHERE id = 'cB'`).run();
-        插客户(db, "cC", { assignWay: "非自持" });
+        插客户(db, "cC", { assignWay: "指定分配" });
       },
       命中: "cA",
     },

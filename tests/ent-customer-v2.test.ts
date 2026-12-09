@@ -2,7 +2,7 @@
  * 企业版客户与联系人（2026-10-29，定稿 P5 第 6、22–24、29、30 条 + 待定 14–17、19）：
  *   - 纯函数：级别 S/A/B/C（D→C）、地址规整 / 拼一行、关联对、生日、号码种类与验号、老三格、客户页摆法、档案改动只交改了的
  *   - 级别 D 改 C：只改一次（设置里记号），非企业版不动
- *   - 字典：分配方式 custAssign、号码类型 contactKind 的默认
+ *   - 字典：分配方式 assign（五值）、号码类型 contactKind 的默认
  *   - saveCustomer：级别只收 S/A/B/C、来源（第一次的渠道）不能改、简称 / 地址 / 分配方式落库
  *   - patchCustomer：级别 S、简称、分配方式；非企业版不收这两格
  *   - saveContact：性别 / 生日 / 爱好 / 地址、号码几行整组换、老三格回写、乱给的拒
@@ -32,7 +32,6 @@ import { saveContact } from "@/app/(app)/customers/[id]/actions";
 import { 关联客户, 改关联说明, 取消关联 } from "@/app/(app)/customers/[id]/link-actions";
 import { 给客户建项目 } from "@/app/(app)/customers/[id]/project-actions";
 import { 企业档案改动 } from "@/app/(app)/customers/CustomerForm";
-import { 出公海归您叫法 } from "@/lib/enterprise/dict-kinds";
 
 let 销售: string;
 let 序 = 0;
@@ -191,7 +190,7 @@ describe("级别 D 改 C", () => {
 
 describe("字典默认", () => {
   it("分配方式、号码类型", async () => {
-    expect(await 可选项("custAssign")).toEqual(["自持", "非自持", 出公海归您叫法]);
+    expect(await 可选项("assign")).toEqual(["指定分配", "自动分配", "公海捞取", "暂不分配", "个人自持"]);
     expect(字典定义.contactKind.默认).toEqual(["手机", "座机", "微信", "邮箱", "WhatsApp", "阿里国际站ID", "传真", "Telegram"]);
     const 表 = await 号码种类表();
     expect(表.map((x) => x.kind)).toEqual(["phone", "landline", "wechat", "email", "whatsapp", "wangwang", "fax", "telegram"]);
@@ -210,10 +209,10 @@ describe("字典默认", () => {
 
 describe("saveCustomer 企业版几格", () => {
   it("级别 S 收、D 不收；简称、地址、分配方式落库", async () => {
-    const id = await 新建id({ extra: { level: "S", website: "example.com" }, 企业资料: { shortName: " 简 称 ", addrCountry: "美国", addrProvince: "加州", addrCity: "纽约", assignWay: "自持" } });
+    const id = await 新建id({ extra: { level: "S", website: "example.com" }, 企业资料: { shortName: " 简 称 ", addrCountry: "美国", addrProvince: "加州", addrCity: "纽约", assignWay: "个人自持" } });
     expect(await 级别(id)).toBe("S");
     const c = await prisma.customer.findUniqueOrThrow({ where: { id } });
-    expect([c.shortName, c.addrCountry, c.addrProvince, c.addrCity, c.assignWay]).toEqual(["简 称", "美国", null, "纽约", "自持"]);
+    expect([c.shortName, c.addrCountry, c.addrProvince, c.addrCity, c.assignWay]).toEqual(["简 称", "美国", null, "纽约", "个人自持"]);
     const 坏 = await 整表保存(id, { extra: { level: "D" } });
     expect(坏).toMatchObject({ ok: false, error: "客户级别只能是 S / A / B / C" });
     expect((await 整表保存(id, { 企业资料: { assignWay: "乱填" } })).ok).toBe(false);
@@ -265,10 +264,10 @@ describe("patchCustomer 企业版几格", () => {
     expect(await 级别(id)).toBe("S");
     expect((await patchCustomer(id, "level" as never, "D")).ok).toBe(false);
     expect((await patchCustomer(id, "shortName", "小名")).ok).toBe(true);
-    expect((await patchCustomer(id, "assignWay", "非自持")).ok).toBe(true);
+    expect((await patchCustomer(id, "assignWay", "指定分配")).ok).toBe(true);
     expect((await patchCustomer(id, "assignWay", "乱填")).ok).toBe(false);
     const c = await prisma.customer.findUniqueOrThrow({ where: { id } });
-    expect([c.shortName, c.assignWay]).toEqual(["小名", "非自持"]);
+    expect([c.shortName, c.assignWay]).toEqual(["小名", "指定分配"]);
     vi.stubEnv("CRM_ENTERPRISE", "");
     expect(await patchCustomer(id, "shortName", "别的")).toMatchObject({ ok: false });
   });

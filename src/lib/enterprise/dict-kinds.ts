@@ -1,6 +1,6 @@
 /** 企业版选项字典有哪几类、默认选项（纯数据，设置页客户端组件也 import）。读写库在 dict.ts */
 import { 空值符 } from "@/lib/empty-value";
-export const 字典种类们 = ["assign", "recycle", "invalid", "transfer", "verify", "custStatus", "projTag", "channelAttr", "custAssign", "contactKind", "projBudget", "projPrice", "projDecision", "projDemand", "projProduct", "custType", "projCustRole", "projContactRole", "projStance", "followMethod", "projCycle", "projFit", "projValue", "projReach", "projRival", "projDeploy", "projSite", "contactTitle", "custAttr", "followInitiator", "channelStrategy", "projLogistics"] as const;
+export const 字典种类们 = ["assign", "recycle", "invalid", "transfer", "verify", "custStatus", "projTag", "channelAttr", "contactKind", "projBudget", "projPrice", "projDecision", "projDemand", "projProduct", "custType", "projCustRole", "projContactRole", "projStance", "followMethod", "projCycle", "projFit", "projValue", "projReach", "projRival", "projDeploy", "projSite", "contactTitle", "custAttr", "followInitiator", "channelStrategy", "projLogistics"] as const;
 export type 字典种类 = (typeof 字典种类们)[number];
 
 /**
@@ -17,13 +17,22 @@ export type 字典种类 = (typeof 字典种类们)[number];
  */
 /**
  * 客户分配里「出客户公海归销售」那一项的叫法（E-797 第 2 条，Even 12-03 按建议）：原来叫「公海领取」，别人从公海分给员工、脚本把客户放出公海也写它，
- * 员工会以为是自己点了领取。新叫法 = 出公海归您（含他人分配）。老库还叫旧名、且启用着的这一项，第一次读字典时按下面的 旧默认 改名（dict.ts 补换默认），
- * 同一笔事务里把客户上还存着的旧值改成新叫法；人改过名、停用的不动，只做一次。
+ * 员工会以为是自己点了领取。新叫法 = 出公海归您（含他人分配）。（T-0304 起这一类字典取消、客户分配改用 assign 五值，这两个叫法只留给导入认老值和数据迁移）
  * 换人记录里再分「自己领取」/「他人分配」（lib/owner-log.ts）
  */
 export const 出公海归您叫法 = "出公海归您（含他人分配）";
 /** 改名前的叫法：老系统导入文件里写这个值的，导入时认成新叫法（enterprise-import/clean.ts） */
 export const 出公海归您旧叫法 = "公海领取";
+/**
+ * T-0304 旧三值（及 E-797 两种叫法）→ 五值（assign）的映射：自持→个人自持；非自持→指定分配；公海领取 / 出公海归您→公海捞取。
+ * 导入老表时用（enterprise-import/clean.ts）；数据迁移脚本 scripts/ent-t0304-customer-assignway.ts 另有「非自持跟项目」的细分，不用这张
+ */
+export const 旧分配方式转五值: Readonly<Record<string, string>> = {
+  自持: "个人自持",
+  非自持: "指定分配",
+  [出公海归您旧叫法]: "公海捞取",
+  [出公海归您叫法]: "公海捞取",
+};
 
 /** 客户属性的 10 项默认（10-31 会议定的顺序）；11-17 起曾接在客户类型默认末尾（P-抬头-01），12-07 E-963 又拿掉，只留在客户属性 */
 const 属性默认 = ["自用非商用", "个人投资者", "个体工商户", "商贸代理公司", "文旅商业公司", "文旅主管单位", "科教文体单位", "国企国资平台", "园区管委会", "招标代理商"] as const;
@@ -61,8 +70,7 @@ export const 字典定义: Record<字典种类, { 名: string; 说明: string; �
   projTag: { 名: "项目标签", 说明: "给项目分优先级。", 默认: ["A 重点推进", "B 潜力跟进", "C 正常培育"] },
   // 渠道属性（2026-10-29）：渠道页新建、筛选和渠道选择器第一级都用这一份
   channelAttr: { 名: "渠道属性", 说明: "渠道是哪一类来源，新建渠道时必选。", 默认: ["公域引流", "客户介绍", "人脉引荐", "分销合作", "个人自拓"] },
-  // 客户分配方式（2026-10-29，定稿 P5 第 23 条）：跟线索的 assign 不是一回事，单列一类
-  custAssign: { 名: "客户分配", 说明: "客户是怎么到销售手上的。", 默认: ["自持", "非自持", 出公海归您叫法], 旧默认: [["自持", "非自持", 出公海归您旧叫法]] },
+  // 客户档案的「分配方式」（Customer.assignWay）T-0304 起不再单列字典，直接用上面的 assign（五值同一套叫法，设置里改一处两处跟着）
   /*
     联系人号码类型（2026-10-29，定稿 P5 第 24 条）：联系人「联系方式」一行 = 类型 + 号码。
     默认几项按序号对到 ContactMethod.kind（customer-v2.ts 内置号码种类），改名不影响已存的号；自己加的存成 custom:<叫法>。

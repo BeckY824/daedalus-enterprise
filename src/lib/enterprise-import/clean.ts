@@ -42,7 +42,7 @@ import { 去联系人名渠道词, 原名备注 } from "./contact-name";
 import { 查电话, 号键, 号码带着字, 号码粘着字母 } from "../phone";
 import { 是占位号 } from "../placeholder-phone";
 import { 无负责人占位名 } from "../pool";
-import { 出公海归您叫法, 出公海归您旧叫法 } from "../enterprise/dict-kinds";
+import { 旧分配方式转五值 } from "../enterprise/dict-kinds";
 import { 拆多人, 进备注, 输单, 对客户类型, 客户类型留空, 客户类型未定, 客户类型等级, 值说法 } from "./mapping";
 import { 第一个节点, 是结局 } from "../project/nodes";
 import { 结局默认节点, 节点所在阶段 } from "./project-values";
@@ -72,7 +72,7 @@ export type 本地索引 = {
   客户状态?: readonly string[];
   /** 渠道名键 → 渠道 id（启用中的；渠道全称和「渠道名称」那一段都认，一段对上几家的不认）。没给 = 来源只存文字，不挂渠道 */
   渠道?: Map<string, string>;
-  /** 企业版字典里启用着的客户分配方式（custAssign）。没给 = 不认，原系统的分配方式一律进备注 */
+  /** 企业版字典里启用着的客户分配方式（字典 assign 的五值，T-0304）。没给 = 不认，原系统的分配方式一律进备注 */
   分配方式?: readonly string[];
   /** 企业版字典里启用着的客户类型（custType）。没给 = 不认，一律进备注 */
   客户类型?: readonly string[];
@@ -806,8 +806,9 @@ export function 清洗(记录: readonly 原始记录[], m: 映射, 本地: 本�
     const t = v?.trim();
     if (!t) return null;
     if (本地.分配方式?.includes(t)) return t;
-    // 老导入文件里写的是改名前的「公海领取」（E-797 第 2 条）：认成现在的叫法，启用着才落
-    if (t === 出公海归您旧叫法 && 本地.分配方式?.includes(出公海归您叫法)) return 出公海归您叫法;
+    // 老导入文件 / 老系统写的是旧三值（自持 / 非自持 / 公海领取 / 出公海归您（含他人分配））：按 T-0304 映射表转成五值，目标启用着才落
+    const 转 = 旧分配方式转五值[t];
+    if (转 && 本地.分配方式?.includes(转)) return 转;
     附加.push(`分配方式：${t}`);
     出问题(r, "提醒", "值对不上", `分配方式「${t}」不在我们的分配方式选项里，原样放进了备注`);
     return null;

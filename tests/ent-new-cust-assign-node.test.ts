@@ -84,7 +84,7 @@ describe("市场成员新建客户：项目分配方式 × 市场分给销售进
     const p = await 唯一项目(r.id!);
     expect([p.ownerId, p.creatorId, p.customer.salesOwnerId, p.phase, p.node, p.assignMode]).toEqual([乙, 市场, 乙, "线索", "线索验证", "指定分配"]);
     expect(await 进验证痕(p.id)).toEqual([{ userId: 市场, reason: 市场分配进验证理由 }]);
-    expect(p.customer.assignWay).toBe("非自持");
+    expect(p.customer.assignWay).toBe("指定分配");
     const 记录 = await prisma.entLeadAssign.findMany({ where: { projectId: p.id } });
     expect(记录).toHaveLength(1);
     expect(记录[0]).toMatchObject({ toUserId: 乙, byUserId: 市场, way: "指定分配", counted: true });

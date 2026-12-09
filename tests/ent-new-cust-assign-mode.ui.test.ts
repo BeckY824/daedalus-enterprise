@@ -102,7 +102,7 @@ it("市场成员：摆「项目分配方式」，只给指定 / 自动 / 暂不�
       expect(await 为什么.innerText()).toContain("自动分配按这里选的业务线分");
       await 框.getByLabel("号码", { exact: true }).fill("13905712266");
       await expect.poll(() => 为什么.innerText()).toContain("按电话（大陆手机号）预填为内贸，可改");
-      // 和客户分配（custAssign）不混：这张表上没有「客户分配」这一格
+      // 和客户分配（Customer.assignWay，同样是 assign 五值）不混：这张表上没有「客户分配」这一格
       expect(await 框.getByText("客户分配", { exact: true }).count()).toBe(0);
       await 框.getByLabel("客户名称").fill("某某超长名字的智能制造装备与工业自动化系统集成有限公司华东区域采购中心第二分部");
       const 量 = await page.evaluate(() => {
