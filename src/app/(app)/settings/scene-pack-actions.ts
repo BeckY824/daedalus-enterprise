@@ -29,7 +29,7 @@ import { 开关of, type 开关键 } from "@/lib/enterprise/switch-table";
 import type { 规则名 } from "@/lib/enterprise/rules-table";
 import type { 规则改动 } from "@/lib/project/org-rules";
 import {
-  读现状值, 记当前包, 轻量不可用原因, 读当前包, 读撤回快照, 写撤回快照, 清撤回快照, 还原当前包, type 撤回项, type 撤回快照,
+  读现状值, 记当前包, 轻量不可用原因, 读当前包, 读撤回快照, 写撤回快照, 条件写撤回快照, 条件清撤回快照, 新快照id, 还原当前包, type 撤回项, type 撤回快照,
 } from "./scene-pack-state";
 import { 设规则 } from "./org-actions";
 import { 改组织规则 } from "../projects/actions";
@@ -152,17 +152,19 @@ export async function 应用场景包(包: 包名, 预览指纹: string, 确认�
   // 撤回快照：第一条写入之前先落库（应用前的值 + 应用前的当前包 / 上一档）；写完后只留真写成的项
   const 旧快照 = await 读撤回快照();
   const { 当前: 前当前包, 上一档: 前上一档 } = await 读当前包();
-  await 写撤回快照({ 包, 时间: new Date().toISOString(), 项: 条们.map((x) => ({ 键: x.键, 名: x.名, 从: x.从, 到: x.到 })), 前当前包, 前上一档 });
+  const 我的快照id = 新快照id();
+  await 写撤回快照({ id: 我的快照id, 包, 时间: new Date().toISOString(), 项: 条们.map((x) => ({ 键: x.键, 名: x.名, 从: x.从, 到: x.到 })), 前当前包, 前上一档 });
   for (const 条 of 条们) {
     const 结果 = await 写一条(条, me, `应用场景包「${包}」`);
     if (结果.ok) 成功.push({ 键: 条.键, 名: 条.名, 从: 条.从, 到: 条.到 });
     else 失败.push({ 键: 条.键, 名: 条.名, 从: 条.从, 到: 条.到, 错: 结果.error ?? "没写成" });
   }
 
+  // 收尾只在库里还是自己那份时才动：别的管理员并发应用写了他的快照，就让他的留着（我们这次不再可撤，不报错）
   if (成功.length > 0) {
-    await 写撤回快照({ 包, 时间: new Date().toISOString(), 项: 成功.map((x) => ({ 键: x.键, 名: x.名, 从: x.从, 到: x.到 })), 前当前包, 前上一档 });
-  } else if (旧快照) await 写撤回快照(旧快照);
-  else await 清撤回快照();
+    await 条件写撤回快照(我的快照id, { id: 我的快照id, 包, 时间: new Date().toISOString(), 项: 成功.map((x) => ({ 键: x.键, 名: x.名, 从: x.从, 到: x.到 })), 前当前包, 前上一档 });
+  } else if (旧快照) await 条件写撤回快照(我的快照id, 旧快照);
+  else await 条件清撤回快照(我的快照id);
 
   // 4. 总留痕：应用前（只存会变的项的原值，不存全量快照和应用后的值）+ 这次改了哪些 + 哪些没成
   await recordAudit({
@@ -261,12 +263,12 @@ export async function 撤回场景包(预览指纹: string, 确认?: string): Pr
     detail: { 包: 快.包, 应用于: 快.时间, 已打确认: 确认 === "撤回", 还原了: 成功, ...(失败.length ? { 没成功: 失败 } : {}), 不动: 预.不动 },
   });
   if (失败.length === 0) {
-    await 还原当前包(快.前当前包, 快.前上一档);
-    await 清撤回快照();
+    // 快照还是自己读到的那份才清、才还原「当前包」；期间别人又应用了一次（快照换了），他的快照和当前包都不动
+    if (await 条件清撤回快照(快.id)) await 还原当前包(快.前当前包, 快.前上一档);
   } else {
-    // 只留没还原成的项，管理员可再撤一次
+    // 只留没还原成的项，管理员可再撤一次（同样只改自己读到的那份）
     const 没成 = new Set(失败.map((x) => x.键));
-    await 写撤回快照({ ...快, 项: 快.项.filter((x) => 没成.has(x.键)) });
+    await 条件写撤回快照(快.id, { ...快, 项: 快.项.filter((x) => 没成.has(x.键)) });
   }
   revalidatePath("/settings");
   return { ok: 失败.length === 0, ...(失败.length ? { error: `有 ${失败.length} 项没写成，已写成的不回滚` } : {}), 成功, 失败 };

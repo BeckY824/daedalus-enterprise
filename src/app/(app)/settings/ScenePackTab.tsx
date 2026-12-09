@@ -178,7 +178,7 @@ export default function ScenePackTab({ 去卡 }: { 去卡?: (tab: string, 找: s
 
       {撤 && (
         <p className="scp-lead" data-testid="scp-undo">
-          上次应用「{撤.包}」可以整体撤回，会还原 {撤.还原.length} 项到应用前的值。{" "}
+          上次应用「{撤.包}」可以整体撤回（只能撤最近一次应用），会还原 {撤.还原.length} 项到应用前的值。{" "}
           <button type="button" className="scp-link" disabled={忙 || !撤.还原.length} onClick={点撤回}>撤回上次应用</button>
           {!撤.还原.length && "（这些项应用后都被改过或已是原值，没有可还原的）"}
         </p>
@@ -227,6 +227,7 @@ export default function ScenePackTab({ 去卡 }: { 去卡?: (tab: string, 找: s
       >
         {撤框 && (
           <div>
+            <p className="scp-dlg-note">只能撤最近一次应用；撤回后更早的应用不会再出现。</p>
             <div className="scp-dlg-sec">
               <h4>将还原 {撤框.还原.length}</h4>
               {撤框.还原.map((x) => <p key={x.键}>{x.名}：{话(x.现)} → {话(x.回到)}</p>)}

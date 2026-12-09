@@ -16,7 +16,7 @@ vi.mock("@/lib/settings", async (orig) => {
 });
 vi.mock("@/lib/capability-store", async (orig) => {
   const m = await orig<typeof import("@/lib/capability-store")>();
-  return { ...m, 写能力开关: async (k: string, v: boolean | undefined) => { if (mocks.坏键 === k) throw new Error("模拟写失败"); return m.写能力开关(k, v); } };
+  return { ...m, 写能力开关: async (k: string, v: boolean | undefined) => { if (mocks.坏键 === k) throw new Error("模拟写失败"); await m.写能力开关(k, v); const 钩 = mocks.写后钩; mocks.写后钩 = null; if (钩) await 钩(); } };
 });
 
 import { prisma } from "@/lib/prisma";
@@ -50,6 +50,7 @@ beforeEach(async () => {
   await 载入能力开关(); // 能力() 读的是进程缓存，要先载入
   mocks.坏键 = null;
   mocks.坏记包 = false;
+  mocks.写后钩 = null;
   const 建人 = async (email: string, bizRole: string, role: string) => {
     const id = (await prisma.user.create({ data: { email, name: email, title: "", role, password: "x" } })).id;
     await prisma.entMember.create({ data: { userId: id, bizRole } });
@@ -135,7 +136,80 @@ describe("撤回", () => {
   });
 });
 
+describe("快照只许收尾方动自己那份（两个系统管理员并发）", () => {
+  it("A 撤回期间 B 应用了另一个包：A 收尾不删 B 的快照，也不把「当前包」还原掉，B 仍可撤", async () => {
+    还原.push(授权(true));
+    await 应用轻量();
+    const u = await 预览撤回场景包();
+    if (!u.ok || !u.有) throw new Error("应有撤回");
+    const 我的id = (await 读撤回快照())!.id;
+    expect(我的id).toBeTruthy();
+    let B结果: Awaited<ReturnType<typeof 应用场景包>> | null = null;
+    // A 写回第一项之后、收尾之前，B 把「协同」应用了
+    mocks.写后钩 = async () => {
+      const p = await 预("协同");
+      B结果 = await 应用场景包("协同", p.指纹, "协同");
+    };
+    const A结果 = await 撤回场景包(u.预览.指纹, "撤回");
+    expect(A结果.ok).toBe(true);
+    expect(B结果).toMatchObject({ ok: true });
+    const 快 = await 读撤回快照();
+    expect(快).not.toBeNull();
+    expect(快!.包).toBe("协同");
+    expect(快!.id).not.toBe(我的id);
+    expect((await 读当前包()).当前).toBe("协同");
+    // B 的快照还能撤
+    const ub = await 预览撤回场景包();
+    expect(ub).toMatchObject({ ok: true, 有: true });
+  });
+
+  it("A 应用收尾时快照已被 B 换成他的：A 不覆盖、不清掉", async () => {
+    还原.push(授权(true));
+    const p = await 预("轻量");
+    let B快id = "";
+    mocks.写后钩 = async () => {
+      // B 在 A 写入中途应用（直接写快照 = 他的应用开头那一步）
+      const { 写撤回快照, 新快照id } = await import("@/app/(app)/settings/scene-pack-state");
+      B快id = 新快照id();
+      await 写撤回快照({ id: B快id, 包: "协同", 时间: "t", 项: [{ 键: "cap:coach-topic", 名: "x", 从: true, 到: false }], 前当前包: null, 前上一档: null });
+    };
+    const r = await 应用场景包("轻量", p.指纹, p.需二次确认 ? "轻量" : undefined);
+    expect(r.ok).toBe(true);
+    expect((await 读撤回快照())?.id).toBe(B快id);
+  });
+
+  it("撤回部分失败后快照只留没成的项（id 不变），再撤一次就清掉", async () => {
+    还原.push(授权(true));
+    await 应用轻量();
+    const id = (await 读撤回快照())!.id;
+    mocks.坏键 = "ai-research";
+    const u1 = await 预览撤回场景包();
+    if (!u1.ok || !u1.有) throw new Error("应有撤回");
+    const r1 = await 撤回场景包(u1.预览.指纹, "撤回");
+    expect(r1.ok).toBe(false);
+    expect(r1.失败.map((x) => x.键)).toEqual(["cap:ai-research"]);
+    const 留 = await 读撤回快照();
+    expect(留?.id).toBe(id);
+    expect(留?.项.map((x) => x.键)).toEqual(["cap:ai-research"]);
+    expect(await 开着("ai-research")).toBe(false);
+    mocks.坏键 = null;
+    const u2 = await 预览撤回场景包();
+    if (!u2.ok || !u2.有) throw new Error("应还能撤");
+    expect(u2.预览.还原.map((x) => x.键)).toEqual(["cap:ai-research"]);
+    expect(await 撤回场景包(u2.预览.指纹, u2.预览.需二次确认 ? "撤回" : undefined)).toMatchObject({ ok: true });
+    expect(await 读撤回快照()).toBeNull();
+  });
+});
+
 describe("开回被关掉的功能模块", () => {
+  it("授权文件没包含的模块开回被拒，不写库", async () => {
+    还原.push(授权(false, ["scene-pack"]));
+    const r = await 开回功能模块("coach-recording");
+    expect(r).toMatchObject({ ok: false });
+    expect(r.ok === false && r.error).toContain("授权");
+    expect(await prisma.auditLog.count({ where: { summary: { contains: "手动开回" } } })).toBe(0);
+  });
+
   it("系统管理员逐个开回，留日志；销售不行；不归场景包管的 / 底线模块不行", async () => {
     还原.push(授权(true));
     await 应用轻量();
@@ -155,5 +229,6 @@ describe("开回被关掉的功能模块", () => {
     expect(t).toContain("已关掉的功能模块");
     expect(t).toContain("撤回上次应用");
     expect(t).toContain("开回功能模块");
+    expect(t).toContain("只能撤最近一次应用");
   });
 });
