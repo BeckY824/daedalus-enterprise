@@ -179,8 +179,6 @@ export default async function CustomersPage({ searchParams }: { searchParams: SP
    * 只在点了这个排序时整段排一次，默认的按建档时间翻页不受影响
    */
   const 跟进排序 = sp.sort === "follow-asc" || sp.sort === "follow-desc" ? sp.sort : "";
-  /** 按转入时间排（12-09，企业版）：in-asc / in-desc，负责人最近一次变成现在这位的时间；新转入的在最前 */
-  const 转入排序 = 企业版() && (sp.sort === "in-asc" || sp.sort === "in-desc") ? sp.sort : "";
   const sortCurrency = 规整币种(sp.sortCurrency, b.currency);
   /*
     市场成员、市场管理（X-107，用户 11-12「按第 1 种做」）：左栏只有「客户」，客户页给他们的就是原来项目页给他们的那套只读视图
@@ -229,6 +227,8 @@ export default async function CustomersPage({ searchParams }: { searchParams: SP
   // 中间那两步先抛了的话，这条别成「没人接的拒绝」；它自己出错照样在下面 Promise.all 里抛
   页签数P.catch(() => {});
   const 企 = 企业版();
+  /** 按转入时间排（12-09，企业版）：in-asc / in-desc，负责人最近一次变成现在这位的时间；新转入的在最前 */
+  const 转入排序 = 企 && (sp.sort === "in-asc" || sp.sort === "in-desc") ? sp.sort : "";
   /** 企业版项目模式：客户表格多「当前节点」「项目数」两列和「阶段」「进程」两个筛选（第 3 批） */
   const 按项目 = 企 && b.projectMode;
   /*

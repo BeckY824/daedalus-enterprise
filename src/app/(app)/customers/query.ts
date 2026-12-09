@@ -359,6 +359,13 @@ export function 客户排序(sort: string | undefined): { 金额: 金额排序 }
   return [{ createdAt: "desc" }, { id: "desc" }];
 }
 
+/** 排好的一页 id → 客户行（按 ids 的顺序）；金额、转入时间两种全范围排序共用 */
+async function 按排好的ids取行(where: Prisma.CustomerWhereInput, ids: string[]): Promise<取到的行[]> {
+  const rows = await prisma.customer.findMany({ where: { AND: [where, { id: { in: ids } }] }, select: 客户行字段 });
+  const positions = new Map(ids.map((id, index) => [id, index]));
+  return rows.sort((a, b) => positions.get(a.id)! - positions.get(b.id)!);
+}
+
 /** 按转入时间排的两种（in-asc 最早转入的在前 / in-desc 最近转入的在前；全范围算完再排，见 客户转入分页） */
 export type 转入排序 = "in-asc" | "in-desc";
 
@@ -374,11 +381,7 @@ export async function 取转入时间(客户们: readonly { id: string; salesOwn
   for (const c of 客户们) if (c.在公海) 出.set(c.id, null);
   if (!要.length) return 出;
   const 负责人 = new Map(要.map((c) => [c.id, c.salesOwnerId]));
-  const 记 = await 分段查(要.map((c) => c.id), (段) => prisma.customerOwnerLog.findMany({
-    where: { customerId: { in: 段 }, kind: { not: "pool-release" }, toOwnerId: { not: null } },
-    select: { customerId: true, toOwnerId: true, at: true },
-    orderBy: [{ at: "desc" }, { id: "desc" }],
-  }));
+  const 记 = await 分段查(要.map((c) => c.id), (段) => prisma.customerOwnerLog.findMany({ where: { customerId: { in: 段 }, kind: { not: "pool-release" }, toOwnerId: { not: null } }, select: { customerId: true, toOwnerId: true, at: true }, orderBy: [{ at: "desc" }, { id: "desc" }] }));
   const 最近 = new Map<string, Date>();
   for (const r of 记) if (r.toOwnerId === 负责人.get(r.customerId) && !最近.has(r.customerId)) 最近.set(r.customerId, r.at);
   for (const c of 要) 出.set(c.id, 最近.get(c.id) ?? c.createdAt);
@@ -412,9 +415,7 @@ export async function 转入排序ids(where: Prisma.CustomerWhereInput, order: �
 export async function 客户转入分页(where: Prisma.CustomerWhereInput, order: 转入排序, page: number, pageSize: number): Promise<取到的行[]> {
   const ids = (await 转入排序ids(where, order)).slice((page - 1) * pageSize, page * pageSize);
   if (!ids.length) return [];
-  const rows = await prisma.customer.findMany({ where: { AND: [where, { id: { in: ids } }] }, select: 客户行字段 });
-  const positions = new Map(ids.map((id, index) => [id, index]));
-  return rows.sort((a, b) => positions.get(a.id)! - positions.get(b.id)!);
+  return 按排好的ids取行(where, ids);
 }
 
 /** 按金额排好的全部 id（客户金额分页 切页前那一步，详情页上下条也用它） */
@@ -440,9 +441,7 @@ export async function 金额排序ids(where: Prisma.CustomerWhereInput, order: �
 export async function 客户金额分页(where: Prisma.CustomerWhereInput, order: 金额排序, currency: string, page: number, pageSize: number): Promise<取到的行[]> {
   const ids = (await 金额排序ids(where, order, currency)).slice((page - 1) * pageSize, page * pageSize);
   if (!ids.length) return [];
-  const rows = await prisma.customer.findMany({ where: { AND: [where, { id: { in: ids } }] }, select: 客户行字段 });
-  const positions = new Map(ids.map((id, index) => [id, index]));
-  return rows.sort((a, b) => positions.get(a.id)! - positions.get(b.id)!);
+  return 按排好的ids取行(where, ids);
 }
 
 /** 快路径接得住的本表等值筛选（列名固定，值参数绑定） */

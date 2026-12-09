@@ -4,14 +4,14 @@
  *   - 取转入时间：toOwnerId = 当前负责人的最新一条；kind=pool-release 的不算（进公海 to 是占位账号）；换走又换回取后一次；没换过退回建档时间；公海里的客户 null
  *   - 转入排序ids：in-desc 最近转入的在最前（新转入能排到最上）、in-asc 反过来，公海里的排最后
  *   - 客户排序：in-asc / in-desc 认成 { 转入 }，别的老排序不变
- * 日期都是固定造的（远期基准），不依赖今天
+ * 时刻都按固定基准毫秒加小时造，不依赖今天
  */
 import { describe, it, expect, beforeEach, afterAll } from "vitest";
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { 客户排序, 取转入时间, 转入排序ids } from "@/app/(app)/customers/query";
 
-const 基 = Date.UTC(2090, 0, 1);
+const 基 = 1e12; // 固定基准毫秒（不是今天），各时刻都按它加小时
 const 时 = (h: number) => new Date(基 + h * 3600_000);
 let 甲: string, 乙: string, 占位: string;
 const 造人 = async (key: string) => (await prisma.user.create({ data: { email: `${key}@x`, name: key, title: "", role: "SALES", password: "x" } })).id;

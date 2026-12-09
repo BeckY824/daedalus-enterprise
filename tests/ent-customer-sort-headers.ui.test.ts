@@ -40,7 +40,8 @@ beforeAll(async () => {
     import {BusinessProvider} from '@/lib/business-client';import {DEFAULT_BUSINESS} from '@/lib/business-config';import {我Provider} from '@/lib/me-client';
     import CustomersView from '@/app/(app)/customers/CustomersView';
     const users=[{id:'me',name:'小王',email:'s1',role:'SALES',active:true}];
-    const 行=(id)=>({id,name:'客户'+id,phone:'1380000000'+id.slice(1),school:null,grade:null,major:null,followStatus:'待跟进',decisionStatus:'了解中',custStatus:'跟进中',salesOwnerId:'me',salesOwnerName:'小王',createdAt:'2026-10-01T00:00:00.000Z',updatedAt:'2026-10-01T00:00:00.000Z',lastFollowAt:'2026-11-01T00:00:00.000Z',转入时间:id==='c1'?'2026-10-05T00:00:00.000Z':null,signedAmount:0,referrerCustomerId:null,referrerName:null,channelId:null,channelName:null,expectedSignAt:null,remark:null,addrCountry:null,extra:{level:'A'},customerNo:12});
+    const 行=(id)=>({id,name:'客户'+id,phone:'1380000000'+id.slice(1),school:null,grade:null,major:null,followStatus:'待跟进',decisionStatus:'了解中',custStatus:'跟进中',salesOwnerId:'me',salesOwnerName:'小王',createdAt:T(1),updatedAt:T(1),lastFollowAt:T(30),转入时间:id==='c1'?T(5):null,signedAmount:0,referrerCustomerId:null,referrerName:null,channelId:null,channelName:null,expectedSignAt:null,remark:null,addrCountry:null,extra:{level:'A'},customerNo:12});
+    const T=(d)=>new Date(1e12+d*864e5).toISOString();
     const rows=[行('c1'),行('c2')];
     const s=window.__sort||'';
     createRoot(document.getElementById('root')).render(<ConfigProvider locale={zhCN}><App><BusinessProvider value={{...DEFAULT_BUSINESS,projectMode:true}}><我Provider value={{id:'me',name:'小王'}}>
