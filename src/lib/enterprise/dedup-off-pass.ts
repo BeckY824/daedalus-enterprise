@@ -5,7 +5,7 @@
  * c2 与非试验田授权 dedup-trace 恒开：不走这里，台账行 id 照旧（见 dupe-ledger.ts 记撞号）。
  */
 import { createCipheriv, createDecipheriv, createHash, randomBytes } from "node:crypto";
-import { readSecret } from "@/lib/secret";
+import { readSecretStrict } from "@/lib/secret";
 
 export const 无台账前缀 = "off.";
 export const 否记忆cookie = "ent_dedup_no";
@@ -19,7 +19,7 @@ export type 无台账凭据 = { u: string; c: string; kt: string; kv: string; e?
 export type 否记忆 = { c: string; kv: string; x: number };
 
 /** 凭据加密用的子密钥：和签名子密钥域隔离（前缀不同） */
-const 加密密钥 = () => createHash("sha256").update(`dedup-off-pass-enc:${readSecret()}`).digest();
+const 加密密钥 = () => createHash("sha256").update(`dedup-off-pass-enc:${readSecretStrict()}`).digest();
 const 过期于 = (现在: Date) => Math.floor(现在.getTime() / 1000) + 有效小时 * 3600;
 
 /** 签一张撞号确认卡的凭据（绑 本人 + 客户 + 键 + 来源入口）。正文 AES-256-GCM 加密：前端看不到客户 id，改一个字节就解不开 */
@@ -58,7 +58,7 @@ async function 取存取(): Promise<否记忆存取 | null> {
     const jar = await cookies();
     return {
       读: async () => jar.get(否记忆cookie)?.value,
-      写: async (v) => { jar.set(否记忆cookie, v, { httpOnly: true, sameSite: "lax", path: "/", maxAge: 有效小时 * 3600 }); },
+      写: async (v) => { jar.set(否记忆cookie, v, { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax", path: "/", maxAge: 有效小时 * 3600 }); },
     };
   } catch { return null; } // 不在请求里（定时任务、脚本）：没有记忆
 }

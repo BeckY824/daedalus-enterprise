@@ -34,6 +34,17 @@ export function readSecret(env: NodeJS.ProcessEnv | Record<string, string | unde
 }
 
 /**
+ * 派生子密钥的地方用：生产环境拿到公开的开发回落密钥（含 AUTH_SECRET 被设成同一串）一律抛错，不静默用公开值；开发 / 测试照旧
+ */
+export function readSecretStrict(env: NodeJS.ProcessEnv | Record<string, string | undefined> = process.env): string {
+  const s = readSecret(env);
+  if (env.NODE_ENV === "production" && s === 开发回落密钥) {
+    throw new Error("生产环境拿到的是公开的开发回落密钥，拒绝用它派生子密钥。请注入真正的 AUTH_SECRET。");
+  }
+  return s;
+}
+
+/**
  * 把一段要回给客户端或写进错误的文本里的 Key 抹掉。
  * 有些上游鉴权失败时会把收到的 Key 原样回显在错误体里，那一刻「Key 不进日志、不回浏览器」就破了。
  * 太短的不抹：几个字符的串到处都是，抹了反而把正常文本弄花。

@@ -148,18 +148,6 @@ while read -r local_ref local_sha remote_ref remote_sha; do
     refs/heads/main | refs/tags/* | refs/heads/int/*) FULL=1 ;;
   esac
   ANY_REF=1
-  # 12-06：推 int/*（集成分支）远端已有、且是这次推送的祖先（普通快进）：只算这次新推的一段 remote_sha..local_sha。
-  # 集成分支和 main 比是分叉以来的累计，常带着 hooks/ 等影响整套的文件，会次次退回全套、相关用例也常超上限。
-  # 首推（远端全零）、强推（不是祖先）、远端对象本地没有：照旧和 main 比
-  case "$remote_ref" in
-    refs/heads/int/*)
-      if [ -z "$FULL" ] && [ "$remote_sha" != "$ZERO" ] && git merge-base --is-ancestor "$remote_sha" "$local_sha" 2>/dev/null; then
-        git -c core.quotePath=false diff --name-only --diff-filter=d "$remote_sha" "$local_sha" >> "$CHANGED"
-        printf '%s %s\n' "$remote_sha" "$local_sha" >> "$RANGES"
-        continue
-      fi
-      ;;
-  esac
   if [ -z "$FULL" ]; then
     # 跟推去的那个远端的 main 比：企业版推 ent，和桌面端的 origin/main 差了几百个文件，会次次退回全量（10-27）。
     # 推到裸地址（桌面端推 GitHub 地址）时 $1 是网址，没有对应的远端分支，照旧用 origin
@@ -206,7 +194,7 @@ if [ -n "$FULL" ]; then
   exit 0
 fi
 
-echo "▶ 功能 / 集成分支：只跑相关用例，全套交 CI"
+echo "▶ 功能分支：只跑相关用例，全套交 CI"
 sort -u -o "$CHANGED" "$CHANGED"
 
 step 类型检查 npx tsc --noEmit

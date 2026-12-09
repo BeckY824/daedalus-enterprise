@@ -61,6 +61,7 @@ import { 页面可自动分配, 暂不分配项目of, 市场分配限指定 } fr
 import { 客户默认分配方向 } from "@/lib/enterprise/assign-direction-db";
 import { 读组织 } from "@/lib/enterprise/org";
 import { 详情页撤回入口 } from "@/lib/enterprise/line-withdraw";
+import { 最近一条kind } from "@/lib/owner-log";
 import { 有待驳回申请 } from "@/lib/enterprise/restore-request";
 import { 系统管理员们 } from "@/lib/enterprise/tri-state-people";
 import { 驳回恢复申请 } from "@/app/(app)/notice-actions";
@@ -317,7 +318,7 @@ export default async function CustomerDetailPage({
   }
   const 我是系统管理员 = 企 && 是系统管理员(me, 组织);
   // 条线总管理在最近一次转让上看「撤回」（P-转-59 三）：能不能撤、不能撤的原因复用服务端那一套校验；别的角色不读这一遍
-  const 线撤判 = 企 ? await 详情页撤回入口(me, customer.id, 换负责人记录.at(-1)?.kind) : null;
+  const 线撤判 = 企 ? await 详情页撤回入口(me, customer.id, 最近一条kind(换负责人记录)) : null;
   // 「查重留痕」只读卡（二阶段 4.4）：开关默认关，关着 / 没权限 0 查询；开着且有权才读台账两句（总数 + 近 20 条）
   const 留痕卡 = 企 && 查重留痕卡开着() && 能看留痕卡(me, 组织, customer) ? await 读留痕卡(customer.id) : null;
   // 我看不到的同事项目（只在客户负责人看全时有用）：这些项目上的计划标签写项目名 + 当前节点名（E-1011）
