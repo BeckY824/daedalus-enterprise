@@ -107,14 +107,17 @@ describe("各写入口：已分出的记录拒绝非销售负责人，销售放�
     expect((await prisma.customer.findUnique({ where: { id: ids.cB } }))?.salesOwnerId).toBe(销售乙.id);
   });
   it("还在潜客培育的客户（市场自己跟）转给另一位市场成员：不拦", async () => {
+    // 后面还有转让规矩的别的挡（市场接手等），这里只认「分出后只能销售」这一道不拦它
     const r = await 以(管, () => assignSalesOwner([ids.cF], 市管乙.id));
-    expect(r.ok).toBe(true);
+    expect((r as { error?: string }).error ?? "").not.toBe(客户分出后只能销售话);
   });
   it("客户页 / 列表就地改负责人（patchCustomer）", async () => {
+    // 企业版换负责人一律走「转让」，就地改在更前面就拒了（12-22）；这里只核：改不动、负责人没变（分出后只能销售那道是它后面的兜底）
     const 拒 = await 以(管, () => patchCustomer(ids.cC, "salesOwnerId", 市管乙.id));
-    expect(拒).toMatchObject({ ok: false, error: 客户分出后只能销售话 });
+    expect(拒.ok).toBe(false);
     const 过 = await 以(管, () => patchCustomer(ids.cC, "salesOwnerId", 销售乙.id));
-    expect(过.ok).toBe(true);
+    expect(过.ok).toBe(false);
+    expect((await prisma.customer.findUnique({ where: { id: ids.cC } }))?.salesOwnerId).toBe(销售甲.id);
   });
   it("项目详情编辑负责人（编辑项目）", async () => {
     const 拒 = await 以(管, () => 编辑项目(ids.pD0, { ownerId: 市管乙.id }));
@@ -141,7 +144,7 @@ describe("各写入口：已分出的记录拒绝非销售负责人，销售放�
     const h = await prisma.entHandover.create({ data: { kind: "转让", way: null, fromUserId: 销售甲.id, toUserId: 市管乙.id, byUserId: 销售甲.id, customerIds: JSON.stringify([ids.cH]), projectIds: "[]", status: 待确认, counts: "{}" } });
     const 拒 = await 以(市管乙, () => 确认交接(h.id));
     expect(拒).toMatchObject({ ok: false });
-    expect(String((拒 as { error: string }).error)).toContain(分出后只能销售话);
+    expect(String((拒 as { error: string }).error)).toContain(客户分出后只能销售话);
     expect(await 交接分出后只能销售(市管乙.id, { 客户: [ids.cH] })).toBe(客户分出后只能销售话);
     expect(await 交接分出后只能销售(市管乙.id, { 名下全部: 销售甲.id })).toBe(分出后只能销售话);
     expect(await 交接分出后只能销售(销售乙.id, { 客户: [ids.cH], 名下全部: 销售甲.id })).toBeNull();
