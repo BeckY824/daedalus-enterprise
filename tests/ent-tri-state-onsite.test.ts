@@ -279,16 +279,18 @@ describe("驻场暂缓 · 落库", () => {
     expect(await prisma.entNotice.count()).toBe(前通知);
     // 区间内不计时；到期日当天恢复，第几天 = 起日那天的天数（第 90 天）：12 天的区间被扣掉
     expect(await 算(0)).toMatchObject({ 计时: false, 原因: "驻场暂缓" });
-    expect(await 算(4)).toMatchObject({ 计时: true, 第几天: 90, 状态: "活跃" });
-    // 补设后马上夜扫：钟回到活跃（不是沉睡），没有任何提醒弹出
+    expect(await 算(4)).toMatchObject({ 计时: true, 第几天: 90 });
+    // 补设后马上夜扫：冻结中不动钟、没有任何提醒弹出
     await 三态夜扫(时(0));
     await 等通知推完();
     expect((await prisma.entNotice.count({ where: { dedupeKey: { startsWith: "tri-" } } }))).toBe(0);
     // 同一人再补设被拒
     expect(await 开驻场暂缓(管, 乙, 日(-9), 时(0))).toMatchObject({ ok: false });
-    // 到期当天恢复提醒只发一次
+    // 到期当天恢复：钟按扣掉区间的天数回到活跃（不是原来的沉睡），回收类提醒一条没有，只有「已恢复计时」那一条
     await 三态夜扫(时(4));
     await 等通知推完();
+    expect((await prisma.entCustomerClock.findUnique({ where: { customerId: 客户 } }))?.state).toBe("活跃");
+    expect(await prisma.entNotice.count({ where: { NOT: { dedupeKey: { startsWith: "tri-onsite-expire" } } } })).toBe(前通知);
     expect(await prisma.entNotice.count({ where: { dedupeKey: { startsWith: "tri-onsite-expire" } } })).toBe(1);
   });
 
