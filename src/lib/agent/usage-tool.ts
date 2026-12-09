@@ -45,7 +45,7 @@ export async function 读开关值们(): Promise<Partial<Record<开关键, boole
   try {
     const r = 规整组织规则(await 读组织规则());
     Object.assign(值, {
-      node_advance: r.节点推进.开, first_two: r.阶段.前两节点要沟通, fill_period: r.阶段.需求补全期, record_only: r.阶段.仅记录用 === true,
+      node_advance: r.节点推进.开, first_two: r.阶段.前两节点要沟通, record_only: r.阶段.仅记录用 === true,
       push_perm: r.阶段.推进权限, hold_cap: r.公海.持有上限开, node_timeout: r.超时回收.开, record_only_recall: r.超时回收.仅记录用也回收 === true, tri_state: r.三态.开,
     });
   } catch { /* 组织规则读不到：这几项不给 */ }
