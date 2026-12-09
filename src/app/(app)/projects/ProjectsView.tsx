@@ -493,7 +493,7 @@ export default function ProjectsView({
       if (r.下一步墙钟) return <span className="fulltext" title={fmtDateTime(r.下一步墙钟)}>{截止说法(r.下一步墙钟)}</span>;
       return r.下一步时间 ? dayjs(r.下一步时间).format("MM-DD") : 无;
     } }] : []),
-    { title: "金额", key: "amount", width: 110, align: "right", render: (_, r) => { const 钱 = 订单展示金额(r); return r.amountPending ? <>{待核角标}{金额(钱.数, 钱.币种)}</> : 金额(钱.数, 钱.币种); } },
+    { title: "金额", key: "amount", width: 110, align: "right", render: (_, r) => { if (r.创建人只读) return "—"; const 钱 = 订单展示金额(r); return r.amountPending ? <>{待核角标}{金额(钱.数, 钱.币种)}</> : 金额(钱.数, 钱.币种); } },
     // 企业版项目公海：被收回过几次（放回、超时回收都算）
     // 企业版（10-29 P6）：预计成交日期（能排，没填的总在最后）、已立项几天、渠道（项目没选跟客户的渠道走；P-渠道-01 列里只显示主渠道，悬停看全称）
     // P11 定稿 -2 版：项目级别显示成实心星（S 4 颗 … C 1 颗），悬停看档名；没分级的是 —
@@ -872,7 +872,7 @@ export default function ProjectsView({
                           tabIndex={能进 ? 0 : undefined}
                           role={能进 ? "link" : undefined}
                           title={异常 && 异常说明(r) ? `异常：${异常说明(r)}` : `${r.customerName ?? 领了再看(r)} · ${小字}${能进 ? "" : " · 已分给他人，只看进度"}`}
-                          aria-label={`${企业版 ? `${r.customerName ?? 领了再看(r)}，${r.name}` : `${r.name}，${r.customerName ?? 领了再看(r)}`}，${小字}，${金额(订单展示金额(r).数, 订单展示金额(r).币种)}${r.pooled ? "，在公海" : ""}${r.即将回收 ? `，${回公海文案(r.即将回收).短文字}` : ""}${能进 ? "" : "，已分给他人，只看进度"}`}
+                          aria-label={`${企业版 ? `${r.customerName ?? 领了再看(r)}，${r.name}` : `${r.name}，${r.customerName ?? 领了再看(r)}`}，${小字}，${r.创建人只读 ? "金额不可见" : 金额(订单展示金额(r).数, 订单展示金额(r).币种)}${r.pooled ? "，在公海" : ""}${r.即将回收 ? `，${回公海文案(r.即将回收).短文字}` : ""}${能进 ? "" : "，已分给他人，只看进度"}`}
                           onClick={() => { if (!卡拖?.刚拖过()) 去(); }}
                           onMouseEnter={能进 ? () => 预取.进(项目地址(r)) : undefined}
                           onMouseLeave={能进 ? 预取.出 : undefined}
@@ -922,7 +922,7 @@ export default function ProjectsView({
                             <span className="pipe-card-o" style={异常 ? { color: "var(--danger-text)" } : undefined}>
                               {小字}
                             </span>
-                            <span className="pipe-card-a">{r.amountPending && 待核角标}{金额(订单展示金额(r).数, 订单展示金额(r).币种)}</span>
+                            <span className="pipe-card-a">{r.创建人只读 ? "—" : <>{r.amountPending && 待核角标}{金额(订单展示金额(r).数, 订单展示金额(r).币种)}</>}</span>
                           </div>
                           {r.pooled ? (
                             <div className="pipe-card-m"><span className="pipe-card-o"><Tag style={{ marginInlineEnd: 0 }}>在公海</Tag></span></div>

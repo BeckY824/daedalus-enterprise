@@ -793,12 +793,13 @@ async function 拼项目行(
   const 痕们 = 市场 ? await 读验证痕们(rows.filter((r) => (r as { entLeadVerify?: unknown }).entLeadVerify).map((r) => r.id)) : new Map<string, string>();
   const 转向行 = 企 && !市场 ? await 部门市场无市场角色转向行(me, rows) : new Set<string>();
   const 市场格 = (p: 行带include): Pick<项目行, "只看进度" | "验证结果" | "验证全文"> => {
-    if (!市场) return 转向行.has(p.id) ? { 只看进度: true } : {};
+    // E-846：创建人永远点得进自己建的项目（进的是只读详情）。只放链接（只看进度 = false），钱已在行里置空（仅创行）
+    if (!市场) return 转向行.has(p.id) && !仅创行.has(p.id) ? { 只看进度: true } : {};
     const v = (p as { entLeadVerify?: { verdict: string; pending: string | null; salesAck: string | null; invalidReason: string | null } | null }).entLeadVerify;
     const 已加入 = ((p as { members?: { userId: string }[] }).members ?? []).map((m) => m.userId);
     const 叫法 = v ? 验证结果叫法({ 判定: v.verdict, 待: 实际待(v.pending, 交给), 终验: v.salesAck }) : null;
     return {
-      只看进度: 只看进度(市场.圈, me.id, { ownerId: p.ownerId, 已加入 }, 我复核.has(p.id)),
+      只看进度: 仅创行.has(p.id) ? false : 只看进度(市场.圈, me.id, { ownerId: p.ownerId, 已加入 }, 我复核.has(p.id)),
       验证结果: 叫法 ? 验证摘要(叫法, v?.invalidReason ?? null) : p.phase === "线索" && !p.result ? "暂未验证" : null,
       验证全文: 痕们.get(p.id) ?? null,
     };
@@ -826,6 +827,7 @@ async function 拼项目行(
     ...(企 ? { expectedDealAt: p.expectedDealAt ? dayjs(p.expectedDealAt).format("YYYY-MM-DD") : null, 已立项天数: 已立项天数(p.createdAt, 今), 项目来源: p.channel?.name ?? (可见.has(p.customerId) ? p.customer.channel?.name : null) ?? null, level: p.level, 项目标签: p.projTag, 备货状态: p.stockStatus, 物流状态: p.logisticsStatus, 物流单号: p.trackingNo } : {}),
     ...(收回 ? { 收回次数: 收回.get(p.id) ?? 0 } : {}),
     ...市场格(p),
+    ...(仅创行.has(p.id) ? { 创建人只读: true as const } : {}),
     amount: 仅创行.has(p.id) ? 0 : p.amount, currency: p.currency, contractAmount: 仅创行.has(p.id) ? null : p.contractAmount, contractCurrency: p.contractCurrency, ...(p.amountPending ? { amountPending: true as const } : {}), updatedAt: p.updatedAt.toISOString(), createdAt: p.createdAt.toISOString(),
   }));
 }
