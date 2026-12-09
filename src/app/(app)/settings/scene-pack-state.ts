@@ -106,3 +106,27 @@ export async function 还原当前包(前当前包: 包名 | null, 前上一档:
   }
   invalidateSettingsCache();
 }
+
+/**
+ * 撤回成功收尾：条件清快照 + 还原当前包 / 上一档，同一个事务（T-0309）。
+ * 清的 count 为 0（别人期间又应用了、快照换了）就不往下写；还原写失败整个回滚，快照不清、管理员可再撤。
+ * 返回快照是否清掉了（= 当前包是否还原了）。
+ */
+export async function 清撤回快照并还原当前包(id: string, 前当前包: 包名 | null, 前上一档: 包名 | null): Promise<boolean> {
+  if (!id) return false;
+  try {
+    return await prisma.$transaction(async (tx) => {
+      const r = await tx.setting.deleteMany({ where: 是这份(id) });
+      if (r.count === 0) return false;
+      for (const [key, v] of [[当前包key, 前当前包], [上一档key, 前上一档]] as const) {
+        if (v) {
+          const raw = JSON.stringify(v);
+          await tx.setting.upsert({ where: { key }, update: { value: raw }, create: { key, value: raw } });
+        } else await tx.setting.deleteMany({ where: { key } });
+      }
+      return true;
+    });
+  } finally {
+    invalidateSettingsCache();
+  }
+}

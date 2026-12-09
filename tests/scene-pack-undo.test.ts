@@ -164,6 +164,47 @@ describe("快照只许收尾方动自己那份（两个系统管理员并发）"
     expect(ub).toMatchObject({ ok: true, 有: true });
   });
 
+  it("撤回收尾：清快照与还原当前包同一事务；条件清不中（快照已被别人换了）就不往下写", async () => {
+    还原.push(授权(true));
+    await 应用轻量();
+    const u = await 预览撤回场景包();
+    if (!u.ok || !u.有) throw new Error("应有撤回");
+    const 事务 = vi.spyOn(prisma, "$transaction");
+    // 把快照换成「别人」的（id 不同）：A 的条件清 count 为 0，当前包保持 B 的，不被还原
+    const 旧 = (await 读撤回快照())!;
+    mocks.写后钩 = async () => {
+      const { 写撤回快照, 新快照id } = await import("@/app/(app)/settings/scene-pack-state");
+      await 写撤回快照({ ...旧, id: 新快照id(), 包: "协同" });
+      await prisma.setting.upsert({ where: { key: 当前包key }, update: { value: JSON.stringify("协同") }, create: { key: 当前包key, value: JSON.stringify("协同") } });
+      invalidateSettingsCache();
+    };
+    expect(await 撤回场景包(u.预览.指纹, "撤回")).toMatchObject({ ok: true });
+    expect(事务).toHaveBeenCalledTimes(1);
+    expect((await 读当前包()).当前).toBe("协同");
+    expect((await 读撤回快照())?.包).toBe("协同");
+    事务.mockRestore();
+  });
+
+  it("撤回收尾：还原当前包的写失败 → 整个事务回滚，快照不清，管理员可再撤", async () => {
+    还原.push(授权(true));
+    await 应用轻量();
+    const id = (await 读撤回快照())!.id;
+    const u = await 预览撤回场景包();
+    if (!u.ok || !u.有) throw new Error("应有撤回");
+    const 真 = prisma.$transaction.bind(prisma) as (fn: (tx: any) => Promise<unknown>) => Promise<unknown>;
+    const 事务 = vi.spyOn(prisma, "$transaction").mockImplementation(((fn: (tx: any) => Promise<unknown>) =>
+      真(async (tx) => fn({
+        setting: {
+          deleteMany: (a: { where: { key?: string } }) => { if (a.where.key === 当前包key) throw new Error("模拟还原写失败"); return tx.setting.deleteMany(a); },
+          upsert: () => { throw new Error("模拟还原写失败"); },
+        },
+      }))) as never);
+    await expect(撤回场景包(u.预览.指纹, "撤回")).rejects.toThrow("模拟还原写失败");
+    事务.mockRestore();
+    expect((await 读撤回快照())?.id).toBe(id);
+    expect((await 读当前包()).当前).toBe("轻量");
+  });
+
   it("A 应用收尾时快照已被 B 换成他的：A 不覆盖、不清掉", async () => {
     还原.push(授权(true));
     const p = await 预("轻量");

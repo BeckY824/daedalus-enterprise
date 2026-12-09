@@ -29,7 +29,7 @@ import { 开关of, type 开关键 } from "@/lib/enterprise/switch-table";
 import type { 规则名 } from "@/lib/enterprise/rules-table";
 import type { 规则改动 } from "@/lib/project/org-rules";
 import {
-  读现状值, 记当前包, 轻量不可用原因, 读当前包, 读撤回快照, 写撤回快照, 条件写撤回快照, 条件清撤回快照, 新快照id, 还原当前包, type 撤回项, type 撤回快照,
+  读现状值, 记当前包, 轻量不可用原因, 读当前包, 读撤回快照, 写撤回快照, 条件写撤回快照, 条件清撤回快照, 新快照id, 清撤回快照并还原当前包, type 撤回项, type 撤回快照,
 } from "./scene-pack-state";
 import { 设规则 } from "./org-actions";
 import { 改组织规则 } from "../projects/actions";
@@ -264,7 +264,7 @@ export async function 撤回场景包(预览指纹: string, 确认?: string): Pr
   });
   if (失败.length === 0) {
     // 快照还是自己读到的那份才清、才还原「当前包」；期间别人又应用了一次（快照换了），他的快照和当前包都不动
-    if (await 条件清撤回快照(快.id)) await 还原当前包(快.前当前包, 快.前上一档);
+    await 清撤回快照并还原当前包(快.id, 快.前当前包, 快.前上一档);
   } else {
     // 只留没还原成的项，管理员可再撤一次（同样只改自己读到的那份）
     const 没成 = new Set(失败.map((x) => x.键));
