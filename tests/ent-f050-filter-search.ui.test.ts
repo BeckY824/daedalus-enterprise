@@ -462,6 +462,8 @@ it("点滚动条 / 分组头不收起，之后打字仍进搜索框", async () =
   const { page, errors } = await 打开();
   await page.getByRole("combobox", { name: "负责人" }).click();
   await 弹搜(page).waitFor();
+  // 按坐标点之前先等弹层动画落定（连续两帧位置不变）：弹出动画中量到的坐标，点下去时弹层已挪走，会点到弹层外而收起
+  await 弹层(page).locator(".fp-list").evaluate((l) => new Promise<void>((ok) => { let 前 = ""; let 稳 = 0; const 帧 = () => { const r = l.getBoundingClientRect(); const now = `${r.left},${r.top},${r.right},${r.bottom}`; 稳 = now === 前 ? 稳 + 1 : 0; 前 = now; if (稳 >= 5) ok(); else requestAnimationFrame(帧); }; requestAnimationFrame(帧); }));
   const 条 = await 弹层(page).locator(".fp-list").evaluate((l) => { const r = l.getBoundingClientRect(); return { x: r.right - 3, y: r.top + r.height / 2, 滚: l.scrollHeight > l.clientHeight }; });
   expect(条.滚, "13 项带搜索框：有滚动条").toBe(true);
   await page.mouse.click(条.x, 条.y);

@@ -98,9 +98,9 @@ for (const [宽, 高] of [[1366, 900], [1024, 768]] as const) {
       const 表 = page.locator(".cli-cmds-float > .cli-cmds").first();
       await 表.waitFor();
       const 盒 = (sel: string) => page.locator(sel).first().evaluate((e) => { const r = e.getBoundingClientRect(); return { top: r.top, bottom: r.bottom, left: r.left, right: r.right }; });
+      // 输入框随字数 / 命令表出现会再挪几帧：轮询到「表顶不高于输入底」成立再量后面几项，不拿挪动途中的坐标比
+      await expect.poll(async () => { const t = await 表.evaluate((e) => e.getBoundingClientRect().top); const b = (await 盒(".cli-composer .cli-input")).bottom; return t >= b - 1; }, { message: "命令表在输入框下沿以下" }).toBe(true);
       const 表盒 = await 表.evaluate((e) => { const r = e.getBoundingClientRect(); return { top: r.top, bottom: r.bottom, left: r.left, right: r.right }; });
-      const 输入 = await 盒(".cli-composer .cli-input");
-      expect(表盒.top, "命令表在输入框下沿以下").toBeGreaterThanOrEqual(输入.bottom - 1);
       expect(表盒.bottom, "没跑出视口底").toBeLessThanOrEqual(高 + 1);
       const 问候 = await 盒(".cli-welcome-t");
       expect(问候.bottom, "问候语在命令表上面、没被盖").toBeLessThanOrEqual(表盒.top);
