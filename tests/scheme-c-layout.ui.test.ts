@@ -11,6 +11,7 @@ let browser: Browser; let bundle: string;
 const plugin: Plugin = { name: "scheme-c-layout", setup(b) {
   const stub = (filter: RegExp, code: string) => b.onResolve({ filter }, a => ({ path: a.path, namespace: "stub", pluginData: code }));
   stub(/^next\/navigation$/, "export const useRouter=()=>({push(){},refresh(){},replace(){}});");
+  stub(/^next\/link$/, "export default function L({prefetch,...p}){return <a {...p}/>}");
   stub(/handover-actions$/, `
     const 记=()=>async()=>({ok:true,客户:0});
     export const 确认交接=记(),撤回交接=记(),拒收交接=记(),改接手人=记();
