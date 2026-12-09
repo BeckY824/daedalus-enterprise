@@ -339,7 +339,7 @@ export async function 回避下靠创建人豁免(me: 谁, p: { pooledAt: Date |
 
 /**
  * 上一任放回人的统一取法（E-850 同单）：Project.poolPrevOwnerId，空列（老数据）退回项目上的 ownerId，都空 = null。
- * 项目详情（load.ts）、项目列表（list.ts）、客户页项目区、直跳客户页等判「回避下靠创建人豁免」都从这一个函数取，别各写一份
+ * 项目列表（list.ts）、客户页项目区等判「回避下靠创建人豁免」从这一个函数取，别各写一份；不带 90 天冷却，「拦」的地方（项目详情 load.ts、复盘卡）用 项目回避人含老数据
  */
 export function 上一任放回人(p: { poolPrevOwnerId?: string | null; ownerId?: string | null }): string | null {
   return p.poolPrevOwnerId ?? (p.ownerId || null);

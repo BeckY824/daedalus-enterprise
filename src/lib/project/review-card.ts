@@ -20,7 +20,7 @@ import { chatJSON } from "@/lib/llm";
 import { 计量回执, 计量调用, 取预估点数 } from "@/lib/enterprise/credit-meter";
 import { 带已加入, 权限项目选 } from "@/lib/enterprise/permissions";
 import { 权限组织 } from "@/lib/enterprise/org";
-import { 创建人只读看带豁免, 露沟通判, 原负责人回避, 回避豁免, 项目放回人, 上一任放回人 } from "@/lib/project/pool-owner";
+import { 创建人只读看带豁免, 露沟通判, 原负责人回避, 回避豁免, 项目回避人含老数据 } from "@/lib/project/pool-owner";
 import { 创建人算市场成员 } from "@/lib/enterprise/creator-market";
 import { 露客户, 看得到的客户 } from "@/lib/project/db";
 import { 项目页去向 } from "@/app/(app)/projects/[id]/load";
@@ -240,7 +240,7 @@ async function 生成(projectId: string, userId: string): Promise<复盘结果> 
     // 公海原负责人回避：项目页去向 在「客户看不到 → 留」那一支会先返回、挡不到，所以这里仍要拦；口径同 load.ts 末尾的检查
     // （含 E-855 / E-857：市场成员创建人自己放回的，回避只拦领、不拦看，走下面的创建人只读）
     if (项目.pooledAt && 原负责人回避()) {
-      const 上一任 = 上一任放回人({ poolPrevOwnerId: await 项目放回人(prisma, 项目.id), ownerId: 项目.ownerId }); // 与 load.ts 同一取法（pool-owner.ts 统一，别各写一份）
+      const 上一任 = await 项目回避人含老数据(prisma, 项目); // 与 load.ts 同一取法：带 90 天冷却（满 90 天不再回避），空列老数据退回 ownerId
       if (我.id === 上一任 && !(项目.creatorId === 我.id && 创建人算市场成员(await 权限组织(), 我.id)) && !(await 回避豁免(我))) return 无权;
     }
     // 创建人只读（E-846 / E-857）：与详情页 load.ts 同判法；为真时不给金额、客户内容也不开，沟通是否露与详情页同一个条件（露沟通判）

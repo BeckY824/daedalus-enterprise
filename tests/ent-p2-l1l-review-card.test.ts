@@ -173,6 +173,21 @@ describe("权限（与项目详情页同口径）", () => {
     忘掉企业版范围();
     expect((await 生成项目复盘卡(总管退项, 总管)).ok).toBe(true);
   });
+  it("公海原负责人 90 天冷却（与项目详情同口径）：放回第 89 天仍被拒，满 90 天当天起能出卡", async () => {
+    await setSetting("enterprise.rule.org_scope", true);
+    await prisma.customerPool.create({ data: { customerId: 客户id } });
+    const 放回 = async (名: string, 前天数: number) => {
+      const 项 = (await prisma.project.create({ data: { name: 名, customerId: 客户id, ownerId: "", creatorId: 乙, pooledAt: new Date(基准 - 前天数 * 86400e3), poolPrevOwnerId: 甲 } })).id;
+      await prisma.projectNodeLog.create({ data: { projectId: 项, userId: 甲, toPhase: "线索", toNode: "明确需求", kind: "pool-release", fromOwnerId: 甲 } });
+      return 项;
+    };
+    const 未满 = await 放回("冷却内项目", 89);
+    const 已满 = await 放回("冷却满项目", 90);
+    忘掉企业版范围();
+    expect(await 生成项目复盘卡(未满, 甲)).toEqual({ ok: false, error: expect.stringContaining("没有查看权限") });
+    expect(mocks.提示们).toHaveLength(0);
+    expect((await 生成项目复盘卡(已满, 甲)).ok).toBe(true);
+  });
   it("负责人能出卡；依据 id 换回真实记录 id、不在材料里的编号丢掉，关键节点日期与金额保留", async () => {
     const r = await 生成项目复盘卡(项目id, 甲);
     expect(r.ok).toBe(true);
