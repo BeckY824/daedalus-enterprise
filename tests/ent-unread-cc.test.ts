@@ -99,6 +99,53 @@ describe("15 分钟边界", () => {
     expect(await 扫(加(发, 20))).toMatchObject({ 抄送: 0 });
     expect(await 抄送行()).toHaveLength(0);
   });
+  it("已抄不撤、之后不再抄：先抄送 → 设已读 → 再扫，抄送行数仍为 1", async () => {
+    const pid = await 造项目(销售);
+    const 发 = 加(上线, 30);
+    const n = await 提醒(销售.id, pid, 发);
+    expect(await 扫(加(发, 15))).toMatchObject({ 抄送: 1 });
+    await prisma.entNotice.update({ where: { id: n.id }, data: { readAt: 加(发, 16) } });
+    expect(await 扫(加(发, 20))).toMatchObject({ 抄送: 0 });
+    expect(await 抄送行()).toHaveLength(1);
+  });
+});
+
+describe("同一线索多条提醒只抄最新", () => {
+  it("一条线索连发多条提醒（首次 / 再 / 晨）：只抄最新那条，一次", async () => {
+    const pid = await 造项目(销售);
+    const a = await 提醒(销售.id, pid, 加(上线, 30));
+    const b = await 提醒(销售.id, pid, 加(上线, 60));
+    const c = await 提醒(销售.id, pid, 加(上线, 90));
+    expect(await 扫(加(上线, 120))).toMatchObject({ 抄送: 1, 已失效: 2 });
+    const 行 = await 抄送行();
+    expect(行).toHaveLength(1);
+    expect(行[0].dedupeKey).toBe(提醒抄送键(c.id));
+    expect([a.id, b.id]).not.toContain(行[0].dedupeKey.slice("unread-cc:".length));
+  });
+  it("更新的提醒还没满 15 分钟：旧的也不抄（被覆盖），等新的满了再抄新的", async () => {
+    const pid = await 造项目(销售);
+    await 提醒(销售.id, pid, 加(上线, 30));
+    const 新 = await 提醒(销售.id, pid, 加(上线, 60));
+    expect(await 扫(加(上线, 70))).toMatchObject({ 抄送: 0, 已失效: 1 });
+    expect(await 扫(加(上线, 75))).toMatchObject({ 抄送: 1 });
+    expect((await 抄送行())[0].dedupeKey).toBe(提醒抄送键(新.id));
+  });
+  it("免打扰前 21:45 的提醒 + 次日 08:45 晨提醒：09:00 那遍只抄晨那条（规则：只抄最新）", async () => {
+    const pid = await 造项目(销售);
+    await 提醒(销售.id, pid, 周一("21:45"));
+    const 晨 = await 提醒(销售.id, pid, 周二("08:45"));
+    expect(await 扫(周二("09:00"))).toMatchObject({ 抄送: 1, 已失效: 1 });
+    const 行 = await 抄送行();
+    expect(行).toHaveLength(1);
+    expect(行[0].dedupeKey).toBe(提醒抄送键(晨.id));
+  });
+  it("不同线索各抄各的", async () => {
+    const p1 = await 造项目(销售);
+    const p2 = await 造项目(销售);
+    await 提醒(销售.id, p1, 加(上线, 30));
+    await 提醒(销售.id, p2, 加(上线, 31));
+    expect(await 扫(加(上线, 60))).toMatchObject({ 抄送: 2 });
+  });
 });
 
 describe("上级的各种情形", () => {
@@ -168,14 +215,21 @@ describe("上线那一刻在途的旧提醒不补发", () => {
     expect(await 扫(加(上线, 30))).toMatchObject({ 抄送: 0 });
     expect(await 抄送行()).toHaveLength(0);
   });
-  it("生效值坏了：不覆盖，按现在算，什么都不抄", async () => {
+  it("生效值坏了：改写成现在（不补发），之前的提醒不抄，之后发的照抄", async () => {
     await setSetting(抄送生效key, "坏的");
     invalidateSettingsCache();
     const pid = await 造项目(销售);
     await 提醒(销售.id, pid, 加(上线, 30));
-    expect(await 扫(加(上线, 60))).toMatchObject({ 抄送: 0 });
-    expect((await prisma.setting.findUnique({ where: { key: 抄送生效key } }))?.value).toContain("坏的");
+    const 现 = 加(上线, 60);
+    expect(await 扫(现)).toMatchObject({ 抄送: 0 });
+    expect((await prisma.setting.findUnique({ where: { key: 抄送生效key } }))?.value).toContain(现.toISOString());
+    invalidateSettingsCache();
+    const pid2 = await 造项目(销售);
+    await 提醒(销售.id, pid2, 加(现, 5));
+    expect(await 扫(加(现, 20))).toMatchObject({ 抄送: 1 });
+    expect(await 抄送行()).toHaveLength(1);
   });
+});
 });
 
 describe("免打扰", () => {

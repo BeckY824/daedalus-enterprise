@@ -13,7 +13,7 @@
  * 抄送键 = unread-cc:<原通知 id> / out-cc:<原通知 id>，同一条只抄一次；两台进程同时扫，upsert 只有一边算「新记」、只有它推飞书。
  *
  * 上线那一刻已在途的旧提醒不补发：生效时刻 = 第一遍扫记下的那一刻（Setting），早于它发出的提醒 / 收回通知一律不抄；
- * 值坏了不覆盖、按现在算（等于这一遍什么都不抄）。再加回看 7 天，停机很久后也不会翻出一大堆旧的。
+ * 值坏了改写成现在（不补发）。再加回看 7 天，停机很久后也不会翻出一大堆旧的。
  *
  * 过了 15 分钟的那一遍落在免打扰里：不丢，免打扰结束后第一遍扫到时仍没读、那条线索还在原负责人手上、链没停，就抄；
  * 线索已不在他手上（已收回）或链已停（他记了有效沟通）= 那条提醒已无意义，不抄；已收回的由「收回告知」那一条覆盖，所以收回和抄送撞在同一遍只发一条（告知）。
@@ -44,18 +44,18 @@ export const 收回告知键 = (原id: string): string => `out-cc:${原id}`;
 export type 抄送明细 = { 抄送: number; 收回告知: number; 没人可抄: number; 已失效: number };
 
 const 分 = 60_000;
-let 记过坏生效值: string | null = null;
 
-/** 生效时刻：没记过 = 现在记下（上线那一刻）并返回现在；值坏了 = 不覆盖、按现在算 */
+/** 生效时刻：没记过 = 现在记下（上线那一刻）并返回现在；值坏了 = 改写成现在（不补发） */
 async function 读生效(现在: Date): Promise<Date> {
   const v = await getSetting<unknown>(抄送生效key);
   const t = typeof v === "string" ? new Date(v) : null;
   if (t && !Number.isNaN(t.getTime())) return t;
   const 有行 = await prisma.setting.findUnique({ where: { key: 抄送生效key }, select: { value: true } });
   if (!有行) await setSetting(抄送生效key, 现在.toISOString());
-  else if (记过坏生效值 !== 有行.value) {
-    记过坏生效值 = 有行.value;
-    console.warn(`[超时抄送] 生效时刻 ${抄送生效key} 存的值解析不出时刻，不覆盖，这一遍按现在算（什么都不抄）`);
+  else {
+    // 值坏了：改写成现在（等于这一刻重新上线，之前的不补发），不再每遍按现在算却不写
+    await setSetting(抄送生效key, 现在.toISOString());
+    console.warn(`[超时抄送] 生效时刻 ${抄送生效key} 存的值解析不出时刻（${String(有行.value).slice(0, 40)}），已改写成现在，之前的提醒不补发`);
   }
   return 现在;
 }
@@ -91,6 +91,14 @@ export async function 扫未读抄送(现在: Date = new Date()): Promise<抄送
     if (!新提醒.length && !新收回.length) return 明细;
 
     const org = await 读组织于(prisma);
+    // 同一线索、同一负责人有多条未读超时提醒（首次 / :再 / :晨，键不同）：只抄最新那条，被更新提醒（无论读没读、满没满 15 分钟）覆盖的旧提醒失效
+    const 提醒项目ids = [...new Set(新提醒.map((n) => 项目idOf(n.dedupeKey, 提醒键前缀)).filter(Boolean))];
+    const 最新提醒 = new Map<string, { id: string; t: number }>();
+    for (const r of await 分段查(提醒项目ids, (段) => prisma.entNotice.findMany({ where: { kind: 超时通知种类, createdAt: { gte: 起, lte: 现在 }, OR: 段.map((id) => ({ dedupeKey: { startsWith: `${提醒键前缀}${id}:` } })) }, select: { id: true, userId: true, dedupeKey: true, createdAt: true } }))) {
+      const k = `${项目idOf(r.dedupeKey, 提醒键前缀)}|${r.userId}`;
+      const 旧 = 最新提醒.get(k);
+      if (!旧 || r.createdAt.getTime() > 旧.t || (r.createdAt.getTime() === 旧.t && r.id > 旧.id)) 最新提醒.set(k, { id: r.id, t: r.createdAt.getTime() });
+    }
     const 项目ids = [...new Set([...新提醒.map((n) => 项目idOf(n.dedupeKey, 提醒键前缀)), ...新收回.map((n) => 项目idOf(n.dedupeKey, 收回键前缀))].filter(Boolean))];
     const 项目们 = new Map((await 分段查(项目ids, (段) => prisma.project.findMany({ where: { id: { in: 段 } }, select: { id: true, name: true, ownerId: true } }))).map((p) => [p.id, p]));
     const 链们 = new Map((await 分段查(项目ids, (段) => prisma.entReplyOverdue.findMany({ where: { projectId: { in: 段 } }, select: { projectId: true, stoppedAt: true, holderId: true } }))).map((c) => [c.projectId, c]));
@@ -122,6 +130,7 @@ export async function 扫未读抄送(现在: Date = new Date()): Promise<抄送
       const 链 = 链们.get(pid);
       // 已失效：线索不在他手上了（收回 / 手动转走）、链停了（记了有效沟通）、同一条已有收回告知（收回那条覆盖）
       if (!p || p.ownerId !== n.userId || 链?.stoppedAt || (收回于.get(pid) ?? -1) >= n.createdAt.getTime() || !org.成员.has(n.userId)) { 明细.已失效++; continue; }
+      if (最新提醒.get(`${pid}|${n.userId}`)?.id !== n.id) { 明细.已失效++; continue; } // 有更新的提醒，只抄最新那条
       const 上 = 上级of(n.userId);
       if (!上) { 明细.没人可抄++; continue; }
       if (await 记(上, n, 提醒抄送键(n.id), `超时提醒未读：${p.name}`, `${人名.get(n.userId) ?? "负责人"} 收到的超时未跟进提醒已 ${未读抄送分钟} 分钟没读，这条线索还没记有效沟通，抄送给你。`, `/projects/${encodeURIComponent(pid)}`)) 明细.抄送++;
