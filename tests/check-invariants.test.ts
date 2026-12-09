@@ -327,7 +327,8 @@ describe("附录 C 补的 13 条（待核·仅提示）：命中 1 行、对照 
 
   it("13 条都在、都是待核·仅提示", () => {
     for (const { 键 } of 用例) expect(不变量们.find((x) => x.键 === 键), 键).toMatchObject({ 级别: "待核", 仅提示: true });
-    expect(不变量们.filter((x) => x.仅提示).map((x) => x.键).sort()).toEqual(用例.map((x) => x.键).sort());
+    // T-0226 的两条另有用例（文件末尾 describe），不在这 13 条里
+    expect(不变量们.filter((x) => x.仅提示 && !x.依据.startsWith("E-1111")).map((x) => x.键).sort()).toEqual(用例.map((x) => x.键).sort());
   });
 
   for (const 例 of 用例) {

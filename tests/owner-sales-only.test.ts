@@ -99,16 +99,16 @@ describe("口径纯函数", () => {
 
 describe("各写入口：已分出的记录拒绝非销售负责人，销售放行", () => {
   it("批量转让 / 单个转让（assignSalesOwner）", async () => {
-    const 拒 = await 以(管, () => assignSalesOwner([ids.cA], 市管乙.id));
+    const 拒 = await 以(管, () => assignSalesOwner([ids.cA], 市管乙.id, null, undefined, { 说明: "客户原话摘要" }));
     expect(拒).toMatchObject({ ok: false, error: 客户分出后只能销售话 });
     expect((await prisma.customer.findUnique({ where: { id: ids.cA } }))?.salesOwnerId).toBe(销售甲.id);
-    const 过 = await 以(管, () => assignSalesOwner([ids.cB], 销售乙.id));
+    const 过 = await 以(管, () => assignSalesOwner([ids.cB], 销售乙.id, null, undefined, { 说明: "客户原话摘要" }));
     expect(过.ok).toBe(true);
     expect((await prisma.customer.findUnique({ where: { id: ids.cB } }))?.salesOwnerId).toBe(销售乙.id);
   });
   it("还在潜客培育的客户（市场自己跟）转给另一位市场成员：不拦", async () => {
     // 后面还有转让规矩的别的挡（市场接手等），这里只认「分出后只能销售」这一道不拦它
-    const r = await 以(管, () => assignSalesOwner([ids.cF], 市管乙.id));
+    const r = await 以(管, () => assignSalesOwner([ids.cF], 市管乙.id, null, undefined, { 说明: "客户原话摘要" }));
     expect((r as { error?: string }).error ?? "").not.toBe(客户分出后只能销售话);
   });
   it("客户页 / 列表就地改负责人（patchCustomer）", async () => {
