@@ -4,6 +4,7 @@ import { useSettingsNote } from "./InlineNote";
 import { 空值符 } from "@/lib/empty-value";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
+import { useDirtyMark } from "@/lib/settings-dirty";
 import { Button, Card, InputNumber, Popconfirm, Segmented, Switch, Tag } from "antd";
 import { 设配额, 设自动分配参与, 存回收上限设置, 解除回收暂停动作, type 分配情况, type 回收上限块, type 回收暂停成员 } from "../leads/assign-actions";
 // lead-assign 那边连着库，这里只拿类型
@@ -55,6 +56,8 @@ export default function LeadAssignCard({ rows, 不限额 = false, 只拨暂停 =
   useEffect(() => { 高亮行.current?.scrollIntoView?.({ block: "center" }); }, [高亮]);
   // 回收次数上限设置块的草稿
   const [上限草稿, set上限草稿] = useState<{ 超时: number | null; 沉睡: number | null; 能自领公海: boolean } | null>(null);
+  // 回收次数上限、配额框改了还没存：离开这一组先弹离开提示
+  useDirtyMark("quota-recycle-cap", (上限草稿 ? 1 : 0) + Object.keys(草稿).length);
   const 上限值 = 上限草稿 ?? (回收上限 ? { 超时: 回收上限.超时, 沉睡: 回收上限.沉睡, 能自领公海: 回收上限.能自领公海 } : null);
 
   const 清 = (id: string) => {

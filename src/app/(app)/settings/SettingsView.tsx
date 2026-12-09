@@ -311,7 +311,14 @@ export default function SettingsView({
     if (项id) window.dispatchEvent(new CustomEvent(跳到项事件, { detail: 项id }));
     定时们.current.forEach((t) => window.clearTimeout(t));
     const 段 = () => document.getElementById(key);
+    /** 搜索 / # 指到具体某一项后记着它：后面几次「对齐」按它居中，不再把页面拉回段顶（12-09 3703：开关卡在组织架构段下面 2000px，被拉回段顶、高亮落在屏外） */
+    let 目标行: HTMLElement | null = null;
     const 对齐 = (行为: ScrollBehavior) => {
+      if (目标行?.isConnected) {
+        const r = 目标行.getBoundingClientRect();
+        if (r.top < 0 || r.bottom > window.innerHeight) 目标行.scrollIntoView({ block: "center", behavior: "instant" });
+        return;
+      }
       const el = 段();
       if (!el) return;
       const 边 = parseFloat(getComputedStyle(el).scrollMarginTop) || 0;
@@ -329,7 +336,7 @@ export default function SettingsView({
         const 找 = () => {
           const el = 段();
           const 行 = el?.querySelector<HTMLElement>(`[data-set-id="${锚}"]`);
-          if (行) { 行.scrollIntoView({ block: "center", behavior: "instant" }); 闪(行, "set-hit2", 2000); return; }
+          if (行) { const 块 = 行.closest<HTMLElement>(".org-rule") ?? 行; 目标行 = 块; 块.scrollIntoView({ block: "center", behavior: "instant" }); 闪(块, "set-hit2", 2000); return; }
           if (++次 < 10) 隔(150, 找);
           else if (el && o.闪) 闪(el, "set-flash", 1600);
         };
@@ -484,7 +491,8 @@ export default function SettingsView({
     // URL 变了要切组、滚到对应段并挂载它：这是在把外部（地址栏）状态同步进页面，必须在 effect 里
     // 只写了组 key：切到那一组，停在页顶
     if (点 && !点.段) set选组(点.组);
-    if (落) 跳到(落);
+    // 旧链接 ?tab=switches：落到成员与部门后定位到「功能开关」卡（第一个开关），不停在段顶
+    if (落) 跳到(落, 点?.只开关 ? { 锚: "org.switch.market_judge", 闪: true } : {});
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [写明的栏]);
 

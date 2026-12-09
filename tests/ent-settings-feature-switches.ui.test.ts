@@ -118,3 +118,17 @@ it("搜「市场判定」搜得到功能开关，且跳到的锚在页面上", a
     for (const 锚 of ["market_judge", "scan_detect", "repeat_sleep", "pending_claim"]) expect(await page.locator(`[data-set-id="org.switch.${锚}"]`).count(), 锚).toBe(1);
   } finally { await page.close(); }
 });
+
+it("12-09 3703：开关行外层带与搜索结果一致的 id；每条组织规则（含「免打扰」）搜得到、锚在页面上", async () => {
+  expect(搜设置("免打扰", new Set(["org"]), { 企业版: true }).some((x) => x.项.id === "org.rule.quiet_hours")).toBe(true);
+  const { page } = await 开页(browser, 包, {});
+  try {
+    for (const 锚 of ["market_judge", "scan_detect", "repeat_sleep", "pending_claim"]) {
+      expect(await page.locator(`[id="org.switch.${锚}"] [data-set-id="org.switch.${锚}"]`).count(), 锚).toBe(1);
+    }
+    // 每条规则的外层 div 带 org.rule.<末段>，注册表里都有同 id 的项
+    for (const 后缀 of ["org_scope", "lead_assign", "field_perm", "market_review", "reply_overdue", "quiet_hours", "lead_giveup", "block_meaningless"]) {
+      expect(await page.locator(`.org-rule[data-set-id="org.rule.${后缀}"]`).count(), 后缀).toBe(1);
+    }
+  } finally { await page.close(); }
+});

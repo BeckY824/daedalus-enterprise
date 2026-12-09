@@ -7,6 +7,7 @@ import { Form, Input, Avatar } from "antd";
 import SaveButton from "@/components/SaveButton";
 import { avatarColor, initial, AVATAR_TEXT } from "@/lib/utils";
 import { 改我的资料 } from "./actions";
+import { useDirtyMark } from "@/lib/settings-dirty";
 
 /**
  * 个人资料：**你自己的名字和职位**。
@@ -27,6 +28,8 @@ export default function ProfileTab({ me }: {
   // 没改时不传 disabled（保存键仍可点，空名由校验拦住）；改过传 false，静默换版才登记未提交
   const 名 = Form.useWatch("name", form);
   const 改了 = 名 !== undefined && 名.trim() !== me.name;
+  // 改了名字还没存：离开这一组（点左目录别的组、搜索跳走）先弹离开提示
+  useDirtyMark("profile-name", 改了 ? 1 : 0);
 
   /** 保存（原型 st.profile）：按钮原地转圈 → ✓「已保存」，不弹顶部提示；没成的原因浮在按钮上 */
   async function 保存() {

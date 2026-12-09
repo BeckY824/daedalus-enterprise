@@ -2,6 +2,8 @@ import { describe, it, expect } from "vitest";
 import fs from "node:fs";
 import path from "node:path";
 import { 设置项们, 搜设置, 只个人可见段 } from "@/lib/enterprise/settings-registry";
+import { 规则, 规则名们 } from "@/lib/enterprise/rules-table";
+import { 开关of } from "@/lib/enterprise/switch-table";
 
 const 目录 = path.join(__dirname, "../src/app/(app)/settings");
 /** 递归读：段文件在 settings/seg/*.tsx（单 2 拆段），键是相对 settings/ 的路径 */
@@ -26,6 +28,8 @@ describe("设置项注册表 守门", () => {
     { 文件: "seg/BizOptions.tsx", 前缀: ["business."] },
     // 企业选项每一类一个锚（dict.<种类>，E-1026）：模板写法，种类由 字典种类们 生成；每类都能搜到见 tests/ent-dict-search.test.ts
     { 文件: "seg/EntDictSeg.tsx", 前缀: ["dict."] },
+    // 组织规则每条一个锚（org.rule.<规则 key 末段>，挂在每条规则的外层 div 上，12-09 3703）：地图写成字面量，见 seg/OrgRules.tsx 的 规则锚
+    { 文件: "seg/OrgRules.tsx", 前缀: ["org.rule.org_scope", "org.rule.lead_assign", "org.rule.field_perm", "org.rule.market_review", "org.rule.reply_overdue", "org.rule.quiet_hours", "org.rule.lead_giveup", "org.rule.block_meaningless"] },
   ];
 
   it("① 注册表每条的锚都能在组件源码里找到；动态锚只许白名单里的文件", () => {
@@ -187,5 +191,26 @@ describe("设置项注册表 守门", () => {
     expect(带词.length).toBeGreaterThan(0);
     for (const h of 带词) expect(h.项.类型).toBe("开关");
     expect(搜设置("教练", 全).length).toBeGreaterThan(带词.length);
+  });
+});
+
+describe("设置项能被自己的名字搜到（12-09 3703：搜「免打扰」暂无此设置）", () => {
+  const 全段 = new Set(设置项们.flatMap((x) => [x.段, ...(x.也在段 ?? [])]));
+  it("注册表每一项，用它自己的名字搜，结果里有它", () => {
+    const 漏 = 设置项们.filter((x) => 搜设置(x.名, 全段, { 企业版: true }).every((h) => h.项.id !== x.id) && 搜设置(x.名, 全段, { 企业版: true }).length === 0).map((x) => x.id);
+    // 通用按钮名（保存 / 还原 …）按设计不进搜索，只看有名字却一条都搜不出的
+    expect(漏.filter((id) => !id.includes(".act."))).toEqual([]);
+  });
+  it("每条组织规则、每个单键开关都有注册项：用规则名 / 开关名搜得到", () => {
+    for (const 名 of 规则名们) {
+      const 中 = 搜设置(规则[名].名, 全段, { 企业版: true }).find((h) => h.项.id.startsWith("org.rule.") && h.项.名 === 规则[名].名);
+      expect(中, 规则[名].名).toBeTruthy();
+      expect(源码["seg/OrgRules.tsx"], 规则[名].名).toContain(`"${中!.项.锚}"`);
+    }
+    expect(搜设置("免打扰", 全段, { 企业版: true }).some((h) => h.项.id === "org.rule.quiet_hours")).toBe(true);
+    for (const k of ["market_judge", "scan_detect", "repeat_sleep_assign", "pending_claim_remind"] as const) {
+      const s = 开关of[k];
+      expect(搜设置(s.名, 全段, { 企业版: true }).some((h) => h.项.id.startsWith("org.switch.")), s.名).toBe(true);
+    }
   });
 });

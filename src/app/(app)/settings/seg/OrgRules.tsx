@@ -10,6 +10,8 @@ import HistoryFromRow from "../HistoryFromRow";
 import type { OrgCtx } from "./org-shared";
 
 /** 开关的 data-testid：第一条沿用老名字，E2E 在用 */
+/** 每条规则外层 div 的锚（注册表 org.rule.<key 末段>）：搜索 / 地址 # 跳过来滚到这一条并闪一下 */
+const 规则锚: Record<规则名, string> = { 按组织看客户: "org.rule.org_scope", 线索分配: "org.rule.lead_assign", 字段权限: "org.rule.field_perm", 市场复核: "org.rule.market_review", 超时自动转: "org.rule.reply_overdue", 免打扰: "org.rule.quiet_hours", 主动放弃: "org.rule.lead_giveup", 无意义沟通拦: "org.rule.block_meaningless" };
 const 规则testid: Record<规则名, string> = { 按组织看客户: "org-rule-scope", 线索分配: "org-rule-lead-assign", 字段权限: "org-rule-field-perm", 市场复核: "org-rule-market-review", 超时自动转: "org-rule-reply-overdue", 主动放弃: "org-rule-lead-giveup", 无意义沟通拦: "org-rule-block-meaningless", 免打扰: "org-rule-quiet-hours" };
 export default function OrgRulesCard({ ctx }: { ctx: OrgCtx }) {
   const { value, 能改, 忙, 占, 刷新, 问后果, 不设配额, 拨不设, 只看 } = ctx;
@@ -54,7 +56,7 @@ export default function OrgRulesCard({ ctx }: { ctx: OrgCtx }) {
             const 打不开 = 名 === "主动放弃" && !开着("线索分配") && !开着(名);
             const 不起作用 = 名 === "主动放弃" && !开着("线索分配") && 开着(名);
             return (
-            <div className="org-rule" key={名}>
+            <div className="org-rule" key={名} data-set-id={规则锚[名]}>
               <Switch data-set-id="org.rule.switch" checked={开着(名)} disabled={!能改 || 忙(`规则-${名}`) || 打不开} aria-label={规则[名].名} data-testid={规则testid[名]}
                 title={打不开 ? 父关着打不开(规则.线索分配.名) : undefined}
                 onChange={(v) => void 拨(名, v)} />
