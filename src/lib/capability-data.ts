@@ -85,7 +85,7 @@ export const 新功能默认关: readonly 能力key[] = Object.freeze([能力表
  * 恒开和底线恒 true；增强层除 新客户默认关 五项外全开。
  */
 export const 轻量预设: Readonly<Record<能力key, boolean>> = Object.freeze(
-  Object.fromEntries(全部key.map((k) => [k, 能力层级(k) !== "增强" || (!新客户默认关.includes(k))])) as Record<能力key, boolean>,
+  Object.fromEntries(全部key.map((k) => [k, 能力层级(k) !== "增强" || (!新客户默认关.includes(k) && !新功能默认关.includes(k))])) as Record<能力key, boolean>,
 );
 
 /**

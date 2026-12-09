@@ -182,7 +182,7 @@ describe("底线三层", () => {
     expect([...新客户默认关].sort()).toEqual([...关五项].sort());
     for (const k of 全) {
       if (关五项.includes(k)) expect(轻量预设[k], k).toBe(false);
-      else expect(轻量预设[k], k).toBe(true);
+      else expect(轻量预设[k], k).toBe(!新功能默认关.includes(k));
     }
     for (const k of ["soft-delete", "dedup-trace", "recycle-bin", "audit-log"] as const) expect(轻量预设[k]).toBe(true);
     expect(轻量预设["scene-pack"]).toBe(true);
