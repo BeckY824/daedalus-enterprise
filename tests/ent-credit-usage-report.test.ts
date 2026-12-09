@@ -18,11 +18,11 @@ beforeEach(async () => {
   清授权缓存();
   await 入账({ 点数: 1000, 来源: "月额" });
 });
-afterEach(async () => {
-  expect(await 对账()).toMatchObject({ 成立: true });
-});
 
 describe("结算行写 token + 模型", () => {
+  afterEach(async () => {
+    expect(await 对账()).toMatchObject({ 成立: true });
+  });
   it("回包带 usage：写输入 / 输出 / 合计 / 模型名", async () => {
     await 计量调用(参("ai-ask", "u1"), async () => {
       记模型用量(undefined, { prompt_tokens: 300, completion_tokens: 200 }, 0, "m-a");
