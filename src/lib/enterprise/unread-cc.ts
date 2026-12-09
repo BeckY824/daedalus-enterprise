@@ -22,7 +22,6 @@
  */
 import { prisma } from "@/lib/prisma";
 import { getSetting, setSetting } from "@/lib/settings";
-import { 企业版 } from "./switch";
 import { 读组织于 } from "./org";
 import { 直属上级of, 离职直属上级 } from "./org-core";
 import { 视图中跳过 } from "./view-as";
@@ -65,11 +64,10 @@ const 项目idOf = (key: string, 前缀: string): string => key.slice(前缀.len
 
 export async function 扫未读抄送(现在: Date = new Date()): Promise<抄送明细> {
   const 明细: 抄送明细 = { 抄送: 0, 收回告知: 0, 没人可抄: 0, 已失效: 0 };
-  if (!企业版()) return 明细;
   try {
     await 刷新公司自定日();
     if (不执行(现在)) return 明细; // 免打扰（夜里 + 周末 + 节假日）不发，下一遍能执行时再扫，没读的那时照样在
-    if (!(await 超时自动转开着())) return 明细;
+    if (!(await 超时自动转开着())) return 明细; // 含企业版判断：非企业版一律 false
     if (await 视图中跳过()) return 明细;
     const 生效 = await 读生效(现在);
     const 起 = new Date(Math.max(生效.getTime(), 现在.getTime() - 抄送回看天数 * 24 * 60 * 分));
