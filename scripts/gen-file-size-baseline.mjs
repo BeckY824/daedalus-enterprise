@@ -3,6 +3,7 @@
 // 用法：node scripts/gen-file-size-baseline.mjs                      收紧：已有条目写 min(旧值, 现值)，降到 ≤600 或文件不存在的删掉；不新增条目
 //       node scripts/gen-file-size-baseline.mjs --check              只打印会变的差异
 //       node scripts/gen-file-size-baseline.mjs --rename 旧路径 新路径   改名：旧文件必须已不存在（真 git mv 过）、新文件存在；值取 min(旧值, 新文件行数)，新文件 ≤600 就删键
+//       node scripts/gen-file-size-baseline.mjs --rebuild                合并 main 后按现值整体重算（所有 >600 行的文件记现值；仅跟 main 对齐时用）
 //       --root <目录>                                                 指向别的仓库根（测试用）
 // 发现超旧值的文件、或基线外 >600 的文件：打印出来并 exit 1，不会改基线。先拆，或在 PR 里说明理由后手改 JSON。
 import fs from "node:fs";
@@ -61,6 +62,14 @@ const now = {};
 for (const f of walk(path.join(root, "src"))) {
   const s = fs.readFileSync(f, "utf8");
   now[path.relative(root, f).split(path.sep).join("/")] = s.split("\n").length - (s.endsWith("\n") ? 1 : 0);
+}
+if (args.includes("--rebuild")) {
+  // 合并 main 后重新记账：基线 = 当前所有 >600 行文件的现值（只在跟 main 对齐时用，PR 里要写明）
+  const all = {};
+  for (const [f, n] of Object.entries(now)) if (n > CAP) all[f] = n;
+  save(all);
+  console.log(`重算 ${Object.keys(all).length} 个文件 → tests/file-size-baseline.json`);
+  process.exit(0);
 }
 const bad = [];
 const next = {};
