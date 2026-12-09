@@ -108,6 +108,11 @@ describe("企业版只用项目：导入线索建线索阶段的项目", () => {
     await 导([线索表([["L1", "温州小厂", "陈总", "13600000001", "李娜", ""], ["L2", "宁波小厂", "王总", "13600000002", "李娜", ""]])]);
     expect((await prisma.project.findFirstOrThrow({ where: { customerId: 老.id } })).creatorId).toBe(建档人);
     expect((await prisma.project.findFirstOrThrow({ where: { customerId: 无.id } })).creatorId).toBe(李娜);
+    // 节点日志首行记录人不跟创建人走：仍是负责人（李娜）
+    const 老项目 = await prisma.project.findFirstOrThrow({ where: { customerId: 老.id } });
+    const 日志 = await prisma.projectNodeLog.findMany({ where: { projectId: 老项目.id }, orderBy: { createdAt: "asc" } });
+    expect(日志[0].userId).toBe(李娜);
+    expect(日志[0].userId).not.toBe(建档人);
   });
 
   it("同一批的客户行刚建、号还记着待补（E-260 审查单 A-1）：后面同号的线索挂到它上面，不另建客户 / 联系人", async () => {
