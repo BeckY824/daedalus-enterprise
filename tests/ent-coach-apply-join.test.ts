@@ -15,6 +15,8 @@ const 临时 = vi.hoisted(() => {
   if (fs.existsSync(path.resolve(__dirname, "../prisma/test.db-wal"))) fs.copyFileSync(path.resolve(__dirname, "../prisma/test.db-wal"), path.join(dir, "A.db-wal"));
   return { dir };
 });
+const 视图 = vi.hoisted(() => ({ 切换中: false }));
+vi.mock("@/lib/enterprise/view-as", async (原) => ({ ...(await 原<object>()), 正在切换视图: async () => 视图.切换中 }));
 const 登录 = vi.hoisted(() => ({ user: { id: "", name: "", email: "", role: "SALES", title: "", avatar: null } }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), requireUser: async () => 登录.user, getCurrentUser: async () => 登录.user }));
@@ -355,5 +357,16 @@ describe("申请入组要看得到该项目（P-教练-28）", () => {
     expect((await 行(看得到.id, 窄教))?.inviteStatus).toBe("APPLYING");
     await raw.setting.delete({ where: { key: 只看某人键 } });
     invalidateSettingsCache(); 忘掉企业版范围();
+  });
+
+  it("切换视图（只读）中批 / 拒入组申请都被拒，申请行不动", async () => {
+    const 纯行 = (await 行(别人的项目.id, 纯教))!;
+    视图.切换中 = true;
+    try {
+      for (const 同意 of [true, false]) {
+        expect(await 作为(他, () => 批入组申请(我(他), 纯行.id, 同意))).toMatchObject({ ok: false, error: expect.stringContaining("切换视图") });
+      }
+    } finally { 视图.切换中 = false; }
+    expect((await 行(别人的项目.id, 纯教))?.inviteStatus).toBe("APPLYING");
   });
 });

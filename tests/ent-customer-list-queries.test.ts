@@ -323,6 +323,19 @@ describe("客户页「看板」视图（11-12 第 3 批 C17 / C18：页头、筛
     expect((await 项目页({ sort: "owner-asc" })).句.length).toBe(项目页按负责人查询数 + 1);
   });
 
+  it("/projects 首屏：甲名下有待批的入组申请（多个项目、多人申请）时条数不涨，仍是上限；申请再多也不涨", async () => {
+    const 项目页 = () => 量({}, 甲, ProjectsPage as never);
+    const 基 = (await 项目页()).句.length;
+    const 乙 = await 造人("apply_a", "sales");
+    const 申请人们 = [乙, await 造人("apply_b", "sales"), await 造人("apply_c", "sales")];
+    const 他们的 = await prisma.project.findMany({ where: { ownerId: 甲.id }, select: { id: true }, take: 3 });
+    expect(他们的.length).toBeGreaterThan(0);
+    for (const p of 他们的) for (const u of 申请人们) await prisma.projectMember.create({ data: { projectId: p.id, userId: u.id, inviteStatus: "APPLYING" } });
+    const 有 = (await 项目页()).句.length;
+    expect(有).toBe(基);
+    expect(有).toBeLessThanOrEqual(项目页查询数 + 1);
+  });
+
   it("同一行筛选（C18）：先按客户筛、再出这些客户的项目卡；阶段 / 进程按项目筛；只按页签 = 不收窄", async () => {
     mocks.看法 = "board";
     const 全 = 看板of((await 量()).el)!;
