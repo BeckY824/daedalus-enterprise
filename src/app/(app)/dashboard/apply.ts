@@ -276,9 +276,9 @@ function 放掉凭据(userId: string, u: unknown) {
 }
 
 /** 卡上「有用 / 没用」（T-0209）：只记一条操作日志，记不上不挡 */
-export async function 记AI有用(kind: string, 有用: boolean): Promise<{ ok: boolean }> {
+export async function 记AI有用(kind: string, 有用: boolean, 卡id: string): Promise<{ ok: boolean }> {
   const me = await requireUser();
-  return { ok: await 记有用(me, kind, 有用) };
+  return { ok: await 记有用(me, kind, 有用, 卡id) };
 }
 
 export async function applyProposal(input: Proposal, 选项?: 确认选项): Promise<ApplyResult> {
@@ -623,7 +623,7 @@ async function 做这张卡(input: Proposal, me: Awaited<ReturnType<typeof requi
 
   const summary = summarizeApplied(c.name ? { ...p, customerName: c.name } : p, b.customer, b);
   // 记跟进卡：把建出来的那条跟进 id 记进留痕，撤销时凭它认「这条是 AI 卡建的」（凭据是前端带回来的，多进程下内存里那张表也认不全）
-  await recordAudit({ user: me, action: "ai_apply", entity: "Ai", entityId: p.kind, summary, detail: { 对象: c.name || p.customerName, 理由: p.reason, ...(撤销?.kind === "add_followup" ? { 跟进: 撤销.id } : {}) } });
+  await recordAudit({ user: me, action: "ai_apply", entity: "Ai", entityId: p.kind, summary, detail: { 对象: c.name || p.customerName, 理由: p.reason, 卡: p.id, ...(撤销?.kind === "add_followup" ? { 跟进: 撤销.id } : {}) } });
   const 话 = summary.replace("确认 AI 建议：", "已") + (done.提示 ? `；${done.提示}` : "");
   return { ok: true, message: 话, 撤销, ...(done.附件去处 ? { 附件去处: done.附件去处 } : {}), ...(done.项目 ? { 项目: done.项目 } : {}), ...(done.首条附件票 ? { 首条附件票: done.首条附件票 } : {}), ...(done.推进 ? { 推进: done.推进 } : {}), ...(done.短话 ? { 提示: done.短话 } : {}) };
 }

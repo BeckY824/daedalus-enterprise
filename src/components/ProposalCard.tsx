@@ -550,8 +550,8 @@ export default function ProposalCard({
             <span className="prop-done-item-s" data-testid="prop-feedback-done">谢谢反馈</span>
           ) : (
             <>
-              <button type="button" className="cli-link" data-testid="prop-feedback-up" onClick={() => { set反馈("有用"); void 记AI有用(draft.kind, true).catch(() => {}); }}>有用</button>
-              <button type="button" className="cli-link" data-testid="prop-feedback-down" onClick={() => { set反馈("没用"); void 记AI有用(draft.kind, false).catch(() => {}); }}>没用</button>
+              <button type="button" className="cli-link" data-testid="prop-feedback-up" onClick={() => { set反馈("有用"); void 记AI有用(draft.kind, true, proposal.id).catch(() => {}); }}>有用</button>
+              <button type="button" className="cli-link" data-testid="prop-feedback-down" onClick={() => { set反馈("没用"); void 记AI有用(draft.kind, false, proposal.id).catch(() => {}); }}>没用</button>
             </>
           )}
           <Link href={查看去处(draft, 落印)} className="cli-link">

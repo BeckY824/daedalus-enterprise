@@ -39,7 +39,7 @@ describe("AI 评测集", () => {
 });
 
 describe("AI 信号汇总（采纳 / 有用）", () => {
-  it("按卡种类数采纳、有用、没用；坏明细算没用", () => {
+  it("按卡种类数采纳、有用、没用；坏明细跳过、不算没用", () => {
     const s = 汇总信号([
       { action: "ai_apply", entityId: "add_followup" },
       { action: "ai_apply", entityId: "add_followup" },
@@ -49,7 +49,15 @@ describe("AI 信号汇总（采纳 / 有用）", () => {
       { action: "ai_use", entityId: "parse" },
     ]);
     expect(s.add_followup).toEqual({ 采纳: 2, 有用: 1, 没用: 1 });
-    expect(s.set_status).toEqual({ 采纳: 0, 有用: 0, 没用: 1 });
+    expect(s.set_status).toEqual({ 采纳: 0, 有用: 0, 没用: 0 });
     expect(s.parse).toBeUndefined();
+  });
+  it("明细不是对象 / 有用不是布尔：也跳过", () => {
+    const s = 汇总信号([
+      { action: "ai_helpful", entityId: "k_a", detail: "null" },
+      { action: "ai_helpful", entityId: "k_a", detail: JSON.stringify({ 有用: "yes" }) },
+      { action: "ai_helpful", entityId: "k_a", detail: null },
+    ]);
+    expect(s.k_a).toEqual({ 采纳: 0, 有用: 0, 没用: 0 });
   });
 });
