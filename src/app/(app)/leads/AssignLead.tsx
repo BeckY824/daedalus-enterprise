@@ -39,6 +39,8 @@ function 一起转说明({ 说法 }: { 说法: NonNullable<ReturnType<typeof 转
       {说法.行.length > 0 && <ul className="assign-carry-list">{说法.行.map((l, i) => <li key={i} title={l}>{l}</li>)}</ul>}
       {说法.还有 && <div className="muted">{说法.还有}</div>}
       {说法.同事 && <div className="muted">{说法.同事}</div>}
+      {说法.同事行.length > 0 && <ul className="assign-carry-list" data-testid="carry-colleague-list">{说法.同事行.map((l, i) => <li key={i} title={l}>{l}</li>)}</ul>}
+      {说法.同事还有 && <div className="muted">{说法.同事还有}</div>}
     </div>
   );
 }

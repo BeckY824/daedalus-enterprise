@@ -32,6 +32,7 @@ import { defaultClient as raw } from "@/lib/prisma";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 规则 } from "@/lib/enterprise/rules";
 import { 同事项目计划挡, 同事项目计划话 } from "@/lib/enterprise/plan-project-guard";
+import { 只能动自己的话 } from "@/lib/enterprise/follow-perm";
 import { savePlan, deletePlan, completePlan, saveFollowUp, 撤销记一笔 } from "@/app/(app)/customers/[id]/actions";
 
 const 销售A = "cplw_a";
@@ -108,10 +109,11 @@ describe("销售（客户负责人）动同事项目上的计划：服务端拦"
     expect(r.ok).toBe(false);
     expect((await raw.followPlan.findUnique({ where: { id } }))!.done).toBe(false);
   });
-  it("没挂项目的（含市场留下的）、自己项目上的、自己名下的照旧能删、能改", async () => {
+  it("没挂项目的（含市场留下的）：E-1005 起客户负责人只能看，不能删；自己名下的照旧能删、能改", async () => {
     const 市场的 = await 排("市场留下的客户层计划", 市场, null);
     const A的 = await 排("A项目计划", 销售A, A项目);
-    expect((await 以(销售A, () => deletePlan(市场的))).ok).toBe(true);
+    expect((await 以(销售A, () => deletePlan(市场的))).ok).toBe(false);
+    expect(await 存在(市场的)).toBe(true);
     expect((await 以(销售A, () => savePlan(改参(A的, "A改自己的")))).ok).toBe(true);
     expect((await 以(销售A, () => completePlan(A的))).ok).toBe(true);
   });
@@ -154,7 +156,8 @@ describe("顺手完成计划、撤销记一笔：同事项目计划也拦（审�
     const id = await 排("B项目计划-顺手完成", 销售B, B项目);
     const r = await 以(销售A, () => saveFollowUp(记参(甲, id, A项目)));
     expect(r.ok).toBe(false);
-    if (!r.ok) expect(r.error).toBe(同事项目计划话);
+    // 甲是销售A 负责的客户：actions 先走 本人勾完成挡（含同事名下这道），再走 同事项目计划挡，拒绝话固定是前者
+    if (!r.ok) expect(r.error).toBe(只能动自己的话);
     expect((await raw.followPlan.findUnique({ where: { id } }))!.done).toBe(false);
   });
   it("saveFollowUp 公海客户上带 B 项目计划：事务前就拒，计划没完成", async () => {

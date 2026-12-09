@@ -25,7 +25,7 @@ import { 自动推进话of } from "@/lib/project/auto-advance-text";
 import { 其他没写好, 不填项, 去不填, 未选占位 } from "@/lib/enterprise/dict-kinds";
 import { 有值, 空值符, 空显 } from "@/lib/empty-value";
 import { 原负责人不能领回提示, 客户在公海不能改回话 } from "@/lib/enterprise/pool-rules";
-import { 必填叫法, 必填项们, type 必填项 } from "@/lib/project/required";
+import { 必填叫法, 必填项们, 缺联系方式前半, 缺联系方式后半, type 必填项 } from "@/lib/project/required";
 import { PageHead, CustomerLink, FOLLOW_TYPE_ICON } from "@/components/ui";
 import { 跟进方式名 } from "@/lib/follow-method";
 import { useBusiness } from "@/lib/business-client";
@@ -48,6 +48,7 @@ import { 进公海理由显示 } from "@/lib/enterprise/tri-state-label";
 import { 阶段与进程, 带流失细分, type 出口叫法改动 } from "@/lib/project/stage-dict";
 import { 有效线索节点, 缺有效沟通还差 } from "@/lib/project/stage-gates";
 import type { 线索验证 } from "@/lib/project/lead-verify";
+import type { 验证钟步 } from "@/lib/project/lead-verify-creator";
 import LeadVerifyPanel from "./LeadVerifyPanel";
 import { 历史待补详情提示 } from "@/lib/project/import-history";
 import GiveUpBanner from "./GiveUpBanner";
@@ -141,6 +142,8 @@ export type 项目详情 = {
   字数上限?: { 培育计划: number | null; 无效原因: number | null };
   /** 企业版线索阶段：线索有效性验证（P12）的判定、待哪步、时间线 */
   线索验证?: 线索验证;
+  /** E-1006：我是这条线索当前这一步的指定代判人、已到 90 分钟、该步还没判才有（服务端 我能代判 算好，选项也是它给的） */
+  线索验证代判?: { 步: 验证钟步; 称: string; 选项: ("有效" | "无效" | "接受复核")[]; 缺项?: string[] };
   /** 企业版：这个项目上挂着的客户终止凭证（无效原因「销售自述客户终止、无沟通佐证」，E-637）；没有 = 不给 */
   无效凭证?: { attachmentId: string; name: string }[];
   ownerId: string; ownerName: string; creatorName: string; createdAt: string;
@@ -272,7 +275,7 @@ export type 项目详情 = {
    */
   /** 交付结清只能在尾款结算点（客户 11-19 定稿；现在受节点推进开关管，load.ts 和 db.ts 改节点 同一个判断）；不传 = 不查 */
   交付只在尾款?: boolean;
-  必填: { 配了: string[]; 还差: string[]; /** 「仅上级推」下这个节点已经齐了、看的人存一下就会自动推一格（load.ts） */ 存一下就推?: boolean } | null;
+  必填: { 配了: string[]; 还差: string[]; /** 「仅上级推」下这个节点已经齐了、看的人存一下就会自动推一格（load.ts） */ 存一下就推?: boolean; /** 还差所属联系人、因为选的这位没有联系方式：是哪一位（name 可空 = 没留名字） */ 缺联系方式?: { id: string; name: string | null } } | null;
   /** 企业版 D-37：负责人有直属上级、我又不是这位上级（也不是老板）时，往前推不给的那句话；null = 能推 */
   不给推: string | null;
   /** 不给推时谁能点「完成节点」：上级 / 负责人 / 销售管理或总管理（load.ts）；不传按「上级」说 */
@@ -623,6 +626,8 @@ export type 嵌在客户页 = {
   页签行: ReactNode;
   /** 客户三态提醒条（客户页给，有才摆）：只占中栏宽、在进程卡正上方 */
   提醒?: ReactNode;
+  /** E-1016：客户负责人看的同事项目一行行（客户页给，有才摆）：.cd-zb 的直接子项、横跨整行，在回执后、告示前 */
+  同事项目?: ReactNode;
   /** 补画像 / 项目已转走的只读回执条（客户页给，有才摆）：和提醒条一样是 .cd-zb 的直接子项，放在进程卡卡头外面，长名 / 多条不撑高卡头 */
   转走回执?: ReactNode;
   /** 客户页「更多操作 ▾」点了哪项：这里把处理函数挂给客户页（卸载时挂 null），客户页调它 */
@@ -700,6 +705,14 @@ export default function ProjectDetail({
   const [编辑开着, set编辑开着] = useState(false);
   // 企业版线索验证弹窗（11-01）：项目卡「线索验证」那一行点开，从初判到判定都在框里做
   const [验证开着, set验证开着] = useState(false);
+  // 通知链接带 #lead-verify（线索验证时限、代判通知）：打开页面时自动弹出线索验证面板；页内再改锚点也认
+  useEffect(() => {
+    if (!p.线索验证) return;
+    const 看 = () => { if (window.location.hash === "#lead-verify") set验证开着(true); };
+    看();
+    window.addEventListener("hashchange", 看);
+    return () => window.removeEventListener("hashchange", 看);
+  }, [p.线索验证 != null]); // eslint-disable-line react-hooks/exhaustive-deps
   const [记一条开着, set记一条开着] = useState(false);
   const 开记一条 = () => { 请收起画像建议(); set记一条开着(true); };
   const [发卡点于, set发卡点于] = useState<string | null>(null);
@@ -1412,12 +1425,17 @@ export default function ProjectDetail({
             ))}
           </div>
           <div className="proj-miss-help">
-            {[
+            {([
               判有效数 > 0 && 节点缺.length > 0 ? `带 • 的 ${判有效数} 项也是判「有效」要的` : "",
               缺需求 && !能去填 ? "需求状态在「项目画像」里选" : "",
+              p.必填?.缺联系方式 && 缺项们.some((x) => x.键 === "主联系人")
+                ? (p.必填.缺联系方式.name?.trim()
+                  ? <>{缺联系方式前半}，请给 <span className="proj-fill-contact-name" title={p.必填.缺联系方式.name}>{p.必填.缺联系方式.name}</span> 补一条</>
+                  : `${缺联系方式前半}，${缺联系方式后半}`)
+                : "",
               能去填 ? "点一项直接去填" : "",
               "「暂无」「-」这类占位不算填了",
-            ].filter(Boolean).join("；")}{显示验证缺 ? 沟通半句 : ""}
+            ] as ReactNode[]).filter(Boolean).map((x, i) => <Fragment key={i}>{i > 0 && "；"}{x}</Fragment>)}{显示验证缺 ? 沟通半句 : ""}
           </div>
         </div>
       )}
@@ -2377,8 +2395,8 @@ export default function ProjectDetail({
           平时什么都不画。放这里不放告示里：嵌在客户页时告示块只在公海 / 异常 / 客户在别人名下 / 有入口时才画（3703 实操 11-21） */}
       {!p.放弃 && <GiveUpBanner projectId={p.id} />}
       {p.线索验证 && (
-        <Modal open={验证开着} title="线索验证" footer={null} width={560} onCancel={() => set验证开着(false)} destroyOnHidden>
-          <LeadVerifyPanel projectId={p.id} 项目名={显项目名} v={p.线索验证} 无效原因选项={p.原因选项.无效} 字数上限={p.字数上限} 跑={跑} 忙={忙} 缺有效沟通话={缺有效沟通话} 不给推={p.不给推} 线索验证必填={p.线索验证必填 ?? []} 无效凭证={p.无效凭证}
+        <Modal open={验证开着} title="线索验证" footer={null} width={560} onCancel={() => { set验证开着(false); if (window.location.hash === "#lead-verify") window.history.replaceState(null, "", window.location.pathname + window.location.search); }} destroyOnHidden>
+          <LeadVerifyPanel projectId={p.id} 项目名={显项目名} v={p.线索验证} 代判={p.线索验证代判} 无效原因选项={p.原因选项.无效} 字数上限={p.字数上限} 跑={跑} 忙={忙} 缺有效沟通话={缺有效沟通话} 不给推={p.不给推} 线索验证必填={p.线索验证必填 ?? []} 无效凭证={p.无效凭证}
             重复线索名={p.重复咨询?.重复线索名}
             有效还差={没有效沟通 ? p.有效沟通差 : []}
             沟通半句={沟通半句}
@@ -2554,6 +2572,7 @@ export default function ProjectDetail({
         <div className="cd-zb">
           {嵌入.提醒 && <div className="cd-alert">{嵌入.提醒}</div>}
           {嵌入.转走回执}
+          {嵌入.同事项目}
           {/* 「已并入」那一行自己套 .cd-notice（撤回后结果还要写在原处，没并入时画空、不留空格子） */}
           {已并入口}
           {(p.pooled || 异常 || p.客户在谁名下 || p.放弃 || p.历史待补) && <div className="cd-notice">{告示}</div>}

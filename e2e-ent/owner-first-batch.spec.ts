@@ -389,17 +389,15 @@ test("A3 A4 市场成员的客户分给销售：弹窗没有带待办的勾，�
   await page.goto(`/customers/${客户}`);
   await expect(正文.getByText(`市场二${后缀}待办`).first()).toBeVisible();
   await expect(正文.getByText(`市场二${后缀}计划`).first()).toBeVisible();
-  // 客户负责人勾别人留下的待办、计划（M：不搬不关，新负责人能勾）
-  await page.getByRole("main").getByRole("checkbox", { name: `完成 市场二${后缀}待办` }).click();
-  await expect.poll(async () => (await db.task.findUniqueOrThrow({ where: { id: 活2.待办 } })).done).toBe(true);
-  expect((await db.task.findUniqueOrThrow({ where: { id: 活2.待办 } })).ownerId).toBe(市场乙.id);
-  // 客户页上的计划行写「到跟进计划里办」：计划页切全部成员，能找到别人留下的这条并勾掉
+  // 客户负责人只能动自己名下的（E-1005）：别人留下的待办勾是禁用的，不搬不关（M），库里原样
+  await expect(page.getByRole("main").getByRole("checkbox", { name: `完成 市场二${后缀}待办` })).toBeDisabled();
+  expect(await db.task.findUniqueOrThrow({ where: { id: 活2.待办 } })).toMatchObject({ done: false, ownerId: 市场乙.id });
+  // 计划页切全部成员，别人留下的那条也不给勾（和服务端同一句判定）
   await page.goto("/follow-ups/plans");
   await 正文.getByText("全部成员", { exact: true }).click();
-  // 11-15 起点 ✓ 直接完成（原型 ls.pl.done），不再先弹「记一笔 / 跳过」小框；底部撤销条说完成了哪条
-  await 正文.getByRole("button", { name: `完成 市场二${后缀}计划` }).click();
-  await expect(page.getByRole("status").filter({ hasText: `已完成「市场二${后缀}计划」` })).toBeVisible();
-  await expect.poll(async () => (await db.followPlan.findUniqueOrThrow({ where: { id: 活2.计划 } })).done).toBe(true);
+  await expect(正文.getByText(`市场二${后缀}计划`).first()).toBeVisible();
+  await expect(正文.getByRole("button", { name: `完成 市场二${后缀}计划` })).toHaveCount(0);
+  expect((await db.followPlan.findUniqueOrThrow({ where: { id: 活2.计划 } })).done).toBe(false);
 });
 
 test("A4 销售路径：项目不在公海，弹窗没有带待办的勾（一律搬，P-转-53）", async ({ page }) => {

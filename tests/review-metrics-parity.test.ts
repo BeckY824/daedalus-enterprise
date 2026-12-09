@@ -86,6 +86,7 @@ function 造看板项目(ps: 统计用项目[], g: ReturnType<typeof 种子>, �
     createdAt: p.createdAt ?? 日(g.整(-100, 30)),
     ...(p.补建 ? { 补建: true } : {}),
     判定: p.判定 ?? null,
+    ...(g.有(0.5) ? { 市场判: g.选(["合格", "不合格", null] as const) } : {}),
     ...(p.起步阶段 ? { 起步: p.起步阶段 } : {}),
     节点们: p.节点们 ?? [],
     ...(带名单 ? { 名单: g.选(["列表", "公海", null] as const) } : {}),
@@ -149,11 +150,11 @@ describe("渠道页（channel-stats / channel-dash）改前改后 0 差异", () 
       const 项目们 = 造看板项目(造项目(g, g.整(0, 50), false), g, 带名单);
       const 投入们: 看板投入[] = 造投入(g, g.整(0, 15)).map((x) => ({ channelId: x.channelId, amount: x.amount, currency: x.currency, date: x.date ?? 日(g.整(-60, 30)), ...(x.kind !== undefined ? { kind: x.kind } : {}) }));
       for (const 区间 of 区间们) {
-        const 新底 = 页板.算看板底数(渠道ids, 项目们, 投入们, 今, 区间);
-        const 旧底 = 基板.算看板底数(渠道ids, 项目们, 投入们, 今, 区间);
+        const 新底 = 页板.算看板底数(渠道ids, 项目们, 投入们, 今, 区间, true);
+        const 旧底 = 基板.算看板底数(渠道ids, 项目们, 投入们, 今, 区间, true);
         expect(新底, `底数 种子${s}`).toStrictEqual(旧底);
         const 渠道们: 看板渠道[] = 渠道ids.map((id, i) => ({ id, name: `渠道${id}`, attr: g.选(["付费", "自然", null, i % 2 ? "付费" : "自然"]), channelOwnerName: g.选(["甲", "乙", "丙"]), ...(g.有(0.6) ? { 投入数: g.整(0, 3) } : {}) }));
-        for (const 期 of Object.keys(新底) as (keyof typeof 新底)[]) {
+        for (const 期 of Object.keys(新底).filter((k) => k !== "市场判定开") as ("本月" | "本季" | "全部" | "自定义")[]) {
           for (const 筛 of [false, true]) {
             const 子 = 渠道们.slice(0, g.整(0, 4));
             expect(页板.算看板(子, 新底[期]!, 筛), `看板 种子${s} ${期}`).toStrictEqual(基板.算看板(子, 旧底[期]!, 筛));

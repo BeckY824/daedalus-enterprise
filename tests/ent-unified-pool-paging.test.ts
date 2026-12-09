@@ -192,6 +192,9 @@ const 客户几位 = 46;
 const 项目几个 = 34;
 
 beforeAll(async () => {
+  // E-978 冷却按进公海时刻算：固定「现在」= 种子基点（时刻(0)）后第 10 天，种子最晚约 6 天，别随真实时间滑出 90 天
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date(时刻(0).getTime() + 10 * 86400000));
   vi.stubEnv("CRM_ENTERPRISE", "1");
   vi.stubEnv("CRM_READ_POOL", "0");
   await resetDb();
@@ -216,6 +219,7 @@ beforeAll(async () => {
   忘掉企业版范围();
 }, 120_000);
 afterAll(async () => {
+  vi.useRealTimers();
   vi.unstubAllEnvs();
   忘掉企业版范围();
   await prisma.$disconnect();

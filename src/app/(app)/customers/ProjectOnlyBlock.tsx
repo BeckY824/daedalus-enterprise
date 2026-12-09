@@ -13,7 +13,7 @@ const 格 = (t: string | number | null | undefined) => {
   return <span className="cust-ponly-c" role="cell" title={有值(字) ? 字! : undefined}>{有值(字) ? 字 : null}</span>;
 };
 /** 列头：和下面的格同一套网格列（globals.css .cust-ponly-r） */
-// 「编号」紧跟客户名（11-17 客户抬头 PR-1b）：和下面客户表格的常驻编号列一样，抬头可以重名、靠编号认人
+// 「编号」紧跟客户名（11-17 客户抬头 PR-1b）：和下面客户表格的默认显示的编号列一样，抬头可以重名、靠编号认人
 const 列头 = ["客户", "编号", "客户类型", "地区", "当前节点", "项目数", "负责人", "级别", "客户状态", "最近跟进"];
 
 /**

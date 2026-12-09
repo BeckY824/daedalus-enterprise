@@ -63,6 +63,8 @@ import { 客户引, 全称或显名, 显名列 } from "@/lib/enterprise/customer
 import { 新建后定线 } from "@/lib/enterprise/flow-line";
 import { 清历史隐藏标记 } from "@/lib/enterprise/history-hide";
 import { 记重复标记 } from "@/lib/enterprise/meaningless-dup";
+import { 市场判定闸, 落市场判定, 市场判定终止 } from "@/lib/enterprise/market-judge-entry";
+import { 合成建档提示, 判不合格 } from "@/lib/enterprise/market-judge-core";
 
 export type 给客户建项目输入 = {
   customerId: string;
@@ -119,7 +121,7 @@ export async function 新项目分配数据(customerId: string): Promise<新项�
 }
 
 /**
- * 客户页新建项目之前列出会一起转走的项目（含同事在推的，只给个数；P-转-07）：这次建完会走 X-18（指定给销售 / 自动分配）、客户名下有同事的项目才有，条件同分配弹窗（分配带走的项目）。
+ * 客户页新建项目之前列出会一起转走的项目（含同事在推的，写项目名和负责人；P-转-07、E-1016）：这次建完会走 X-18（指定给销售 / 自动分配）、客户名下有同事的项目才有，条件同分配弹窗（分配带走的项目）。
  * 门和 给客户建项目 一样；看不到的、建不了的、算不出来的都回 0 个：不拦，建的时候服务端照常查。只读
  */
 export async function 建项目带走的项目(customerId: string, 项目: { 分配方式?: number | null; ownerId?: string | null; 业务线?: string | null }): Promise<转走项目预览> {
@@ -237,6 +239,9 @@ export async function 给客户建项目(输入: 给客户建项目输入): Prom
     const 要下一步 = 记沟通要下一步时间(规则, { phase: "线索", node: 落.节点, result: null, source: 记录用 ? 仅记录用来源 : null });
     const 跟进 = 规整沟通(认, { 要下一步, 叫法: "首条", 要下一步文字: 要下一步 });
     if ("error" in 跟进) return { ok: false, error: 跟进.error };
+    // 市场判定（E-951）：给已有客户建项目也是建一条新线索（线索阶段项目 + 首条沟通），开关开着、操作人是市场成员时同样要当场判；仅记录用的不是真线索（不进统计），不判
+    const 市场判 = 记录用 ? ({ ok: true, 判: null } as const) : await 市场判定闸(me, 输入.项目.市场判定, { 分配方式: 分配?.i ?? -1, 下一步已填: !!跟进.nextStepText });
+    if (!市场判.ok) return { ok: false, error: 市场判.error };
 
     const 负责人 = await prisma.user.findUnique({ where: { id: 项目.ownerId }, select: { name: true, active: true } });
     if (!负责人?.active) return { ok: false, error: "项目负责人不存在或已停用，请选一位在职成员" };
@@ -289,6 +294,7 @@ export async function 给客户建项目(输入: 给客户建项目输入): Prom
         },
       });
       await tx.projectNodeLog.create({ data: { projectId: p.id, userId: me.id, toPhase: "线索", toNode: 落.节点 } });
+      await 落市场判定(tx, 市场判.判, { projectId: p.id, userId: me.id, at: new Date() });
       const f = await tx.followUp.create({
         data: { type: 跟进.type, method: 跟进.method, initiator: 跟进.initiator, content: 跟进.content, occurredAt: 跟进.occurredAt, title: "", status: "已完成", customerId, contactId: 联系人?.id ?? null, ownerId: me.id },
       });
@@ -339,7 +345,10 @@ export async function 给客户建项目(输入: 给客户建项目输入): Prom
     // 市场成员新建项目当场指定给销售 = 指定分配，记进分配数（11-18，direct-assign.ts）；建好再分 那几种走分配线索自己记
     if (!分了 && 项目.ownerId !== me.id) await 记新建指定分配(me, projectId);
     if (同事待分配.length) await 同事待分配随客户通知(me.id, 项目.ownerId, 同事待分配);
-    const 去向 = { ...(分了 ?? {}), ...(留下 ? { 提示: `已指派给 ${负责人.name}`, 转走: true } : {}) };
+    // 市场判定判不合格选终止：建好后走现有终止进程；没成功把话带回去，项目和判定已记
+    const 终止话 = await 市场判定终止(me, 市场判.判, projectId);
+    const 去向0 = { ...(分了 ?? {}), ...(留下 ? { 提示: `已指派给 ${负责人.name}`, 转走: true } : {}) };
+    const 去向 = 终止话 || (市场判.判?.结论 === 判不合格 && 市场判.判.去向 === "终止") ? { ...去向0, 提示: 合成建档提示(市场判.判, 终止话, (去向0 as { 提示?: string }).提示) } : 去向0;
     // 分走之后这位客户我可能看不到了（市场转给销售）：弹窗据此离开客户页，留着刷新就是 404
     const 还看得到 = !去向.转走 || !!(await prisma.customer.findUnique({ where: { id: customerId }, select: { id: true } }));
     // 首条沟通的截图 / 附件（11-18）：同 建档向导，建好这一刻签票给录入人
