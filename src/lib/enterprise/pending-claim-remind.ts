@@ -22,7 +22,7 @@ import { 分段查 } from "./tri-state-db";
 import { 只代收一位停用者, 离职交接链接 } from "./offboard-notice-link";
 import {
   上抛天数, 提醒天数, 提醒时刻, 待认领提醒开关key, 待认领提醒水位key, 待认领提醒起点key, 待认领筛参数,
-  满N天的界, 满几天, 今天命中, 隔几天, 起算时刻, 谁收, 是销售管理,
+  满N天的界, 满几天, 今天命中, 补扫间隔, 起算时刻, 谁收, 是销售管理,
 } from "./pending-claim-remind-core";
 
 export const 待认领提醒kind = "待认领";
@@ -81,7 +81,7 @@ export async function 钟上待认领提醒(现在: Date = new Date()): Promise<
   if (await 视图中跳过()) return 空;
   const 打开 = await 读打开时刻();
   if (!打开) return 空;
-  const 间隔 = 隔几天((await getSetting<string>(待认领提醒水位key)) ?? beijingDay(打开), 今); // 从没扫过：按打开日算，头几天一次没扫到也不漏第 14 天
+  const 间隔 = 补扫间隔(await getSetting<string>(待认领提醒水位key), beijingDay(打开), 今); // 从没扫过：按打开日算（头几天一次没扫到也不漏第 14 天）；水位落后很久：封顶 6，不一天全发（见 待认领间隔封顶）
 
   const 行们 = await 看全部(() => prisma.project.findMany({ where: { ...待认领在走条件(), ownerId: { not: "" } }, select: { ownerId: true, createdAt: true } }));
   const 按人 = new Map<string, { 满14: number; 满28: number; 命中: boolean }>();
