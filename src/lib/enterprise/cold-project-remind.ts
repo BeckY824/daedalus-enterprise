@@ -16,7 +16,7 @@ import type { 组织 } from "./org";
 import { 通知里的客户名 } from "./notice-mask";
 import { 读冷项目 } from "./tri-state-detail";
 import { 分批, 离职交接中的 } from "./tri-state-db";
-import { 读驻场暂缓, 客户在暂缓, 现在暂缓中 } from "./tri-state-onsite";
+import { 读驻场暂缓, 客户在暂缓, 现在暂缓中们 } from "./tri-state-onsite";
 import { beijingDay } from "@/lib/business-clock";
 import { 找条线总管理, 找直属上级, 本人在职 } from "./tri-state-people";
 
@@ -68,7 +68,7 @@ export async function 冷项目分档(org: 组织, 规则: 组织规则, 现在:
   // 驻场暂缓（E-671）：客户负责人今天在暂缓中的客户不计冷项目（同客户页 tri-state-detail 用客户.salesOwnerId 判，不是项目负责人）；存档只读一遍
   const 暂缓存 = await 读驻场暂缓();
   const 今天 = beijingDay(现在);
-  const 暂缓中 = !!现在暂缓中(暂缓存, 今天);
+  const 暂缓中 = 现在暂缓中们(暂缓存, 今天).length > 0;
   const 挂起 = await 离职交接中的(prisma, [...new Set(项目们.map((p) => p.customerId))]);
   const 天们: Record<string, number> = {};
   for (const 批 of 分批(项目们.filter((p) => !挂起.has(p.customerId) && !(暂缓中 && 客户在暂缓(暂缓存, 今天, p.customer.salesOwnerId, p.customerId))).map((p) => p.id), 300)) Object.assign(天们, await 读冷项目(批, 现在));
