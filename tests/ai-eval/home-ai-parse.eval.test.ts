@@ -171,7 +171,8 @@ describe("首页 AI 解析评估：其它卡的后处理", () => {
     expect(r.ok && missingFields(r.proposal)).toEqual(["沟通内容"]);
   });
 
-  it("28 改资料：电话字段不收（号码在联系人上）", () => {
-    expect(拒("update_customer", { reason: "x", changes: { phone: "13800000028" } })).toMatch(/联系人/);
+  it("28 改资料：不存在的字段拒；空 changes 拒", () => {
+    expect(拒("update_customer", { reason: "x", changes: { 火星字段: "1" } })).toMatch(/没有「火星字段」/);
+    expect(拒("update_customer", { reason: "x", changes: {} })).toMatch(/空的/);
   });
 });
