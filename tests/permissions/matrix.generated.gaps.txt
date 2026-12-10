@@ -1,4 +1,4 @@
-覆盖缺口（有权限判断、但不在矩阵里的文件）：页面 / 布局 20 个，库函数 / 动作辅助文件 105 个
+覆盖缺口（有权限判断、但不在矩阵里的文件）：页面 / 布局 21 个，库函数 / 动作辅助文件 107 个
   页面 / 布局：
     src/app/(app)/channels/page.tsx
     src/app/(app)/contacts/page.tsx
@@ -7,6 +7,7 @@
     src/app/(app)/customers/merge-requests/page.tsx
     src/app/(app)/customers/page.tsx
     src/app/(app)/dashboard/page.tsx
+    src/app/(app)/feishu-inbox/page.tsx
     src/app/(app)/follow-ups/plans/page.tsx
     src/app/(app)/invoicing/page.tsx
     src/app/(app)/layout.tsx
@@ -24,6 +25,8 @@
     src/lib/agent/query.ts
     src/lib/agent/run.ts
     src/lib/agent/tools.ts
+    src/lib/agent/usage-guide.ts
+    src/lib/agent/usage-tool.ts
     src/lib/ai-quota.ts
     src/lib/auth.ts
     src/lib/card-scan/server/auth.ts

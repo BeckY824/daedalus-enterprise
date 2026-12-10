@@ -170,10 +170,8 @@
     },
     "共享判定": {
       "src/lib/agent/query.ts": "9f54ee595ad57779",
-      "src/lib/agent/run.ts": "b3b6359a499a9820",
-      "src/lib/agent/tools.ts": "dd3ab679b12759e3",
       "src/lib/agent/run.ts": "bb78b404f93bab15",
-      "src/lib/agent/tools.ts": "9b8b9b0c39a51298",
+      "src/lib/agent/tools.ts": "51a6378cf08336c7",
       "src/lib/agent/usage-guide.ts": "dc73f1ba334456fd",
       "src/lib/agent/usage-tool.ts": "be7d1d3e5155dd81",
       "src/lib/ai-quota.ts": "fadb0a7d0941f24f",
