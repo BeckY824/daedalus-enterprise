@@ -12,6 +12,7 @@
  *     11-05 起不再问「客户明确回复了吗」，下一步计划必填；
  *     选下一步时间时预演回收日（记完这条 → 回收日变为 MM-DD，11-18 起下一步时间不改回收日）；下一步时间默认 3 天后（P-界面-34），可改
  */
+import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
 import path from "node:path";
@@ -54,7 +55,7 @@ async function open(p: 参数, width = 1366, height = 900) {
   const page = await browser.newPage({ viewport: { width, height } }); page.setDefaultTimeout(5000);
   const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
   await page.route("http://fup.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
-  await page.goto("http://fup.test"); await page.addStyleTag({ path: path.resolve("src/app/globals.css") }); await page.addScriptTag({ content: bundle });
+  await page.goto("http://fup.test"); await page.addStyleTag({ content: 读全局样式() }); await page.addScriptTag({ content: bundle });
   await page.evaluate(x => { Reflect.set(window, "__须知", x.须知); (window as unknown as { __render: (x: 参数) => void }).__render(x); }, p);
   await page.getByRole("button", { name: /保\s*存/ }).waitFor();
   return { page, errors };

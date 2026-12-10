@@ -7,6 +7,7 @@
  *   - 确认后顺带按必填推了一格：落印下面一行说推到哪（回执句子，折行看全）
  *   1366 / 375 两个宽度都量：页面不横滚、每一格的右边不出卡
  */
+import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
 import path from "node:path";
@@ -60,7 +61,7 @@ async function open(width: number, 卡: unknown, 可选?: unknown) {
   const page = await browser.newPage({ viewport: { width, height: 900 } }); page.setDefaultTimeout(5000);
   const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
   await page.route("http://oneline.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
-  await page.goto("http://oneline.test"); await page.addStyleTag({ path: path.resolve("src/app/globals.css") }); await page.addScriptTag({ content: bundle });
+  await page.goto("http://oneline.test"); await page.addStyleTag({ content: 读全局样式() }); await page.addScriptTag({ content: bundle });
   await page.evaluate(([卡, 可选]) => { if (可选) Reflect.set(window, "__可选", 可选); (window as unknown as { __render: (a: unknown) => void }).__render(卡); }, [卡, 可选] as const);
   await page.locator(".prop-ok").waitFor();
   return { page, errors };

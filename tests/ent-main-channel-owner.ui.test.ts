@@ -6,6 +6,7 @@
  *   拨开关不带这两样（服务端 不交 = 不动，不会被冲掉）
  *   1024 / 1280 / 1366 宽：超长主渠道名、超长人名、超长属性一行省略，弹窗不出视口、表格不横滚、页面不横滚
  */
+import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
 import path from "node:path";
@@ -48,7 +49,7 @@ async function open(width = 1366) {
   const page = await browser.newPage({ viewport: { width, height: 900 } }); page.setDefaultTimeout(5000);
   const errors: string[] = []; page.on("pageerror", (e) => errors.push(e.message));
   await page.route("http://src.test/**", (r) => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
-  await page.goto("http://src.test"); await page.addStyleTag({ path: path.resolve("src/app/globals.css") }); await page.addScriptTag({ content: bundle });
+  await page.goto("http://src.test"); await page.addStyleTag({ content: 读全局样式() }); await page.addScriptTag({ content: bundle });
   await page.evaluate(([x, u]) => (window as unknown as { __render: (x: unknown, u: unknown) => void }).__render(x, u), [主渠道们, users] as const);
   await page.locator(".ant-table-tbody tr.ant-table-row").first().waitFor();
   return { page, errors };

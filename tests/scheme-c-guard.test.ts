@@ -4,13 +4,14 @@
  *  2. 悬停提示不许黑底：antd Tooltip 主题、.ant-tooltip-inner、.trunc-tip 都是浅色磨砂
  *  3. 可见元素上的原生 title 只许越用越少（原生 title 浮层由浏览器画、改不了样式，需要说明的用 InfoTip）
  */
+import { 读全局样式 } from "./css-read";
 import { describe, it, expect } from "vitest";
 import fs from "node:fs";
 import path from "node:path";
 
 const 根 = path.resolve(__dirname, "../src");
 const 白 = JSON.parse(fs.readFileSync(path.join(__dirname, "fixtures/scheme-c-whitelist.json"), "utf8")) as { alert: Record<string, number>; title: Record<string, number> };
-const css = fs.readFileSync(path.join(根, "app/globals.css"), "utf8");
+const css = 读全局样式();
 const TT = /<(?:span|div|a|button|li|td|th|p|h[1-6]|label|Tag|Button|Avatar|Link|i|b|strong|em|section|Badge)\b[^<>]*?\stitle=/g;
 
 function 文件们(dir: string): string[] {

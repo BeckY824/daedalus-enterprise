@@ -1,10 +1,11 @@
+import { 读全局样式 } from "./css-read";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { 按部门分组, 未分部门 } from "@/lib/enterprise/settings-page";
 
 const tsx = readFileSync("src/app/(app)/settings/MembersTab.tsx", "utf8");
 const view = readFileSync("src/app/(app)/settings/SettingsView.tsx", "utf8");
-const css = readFileSync("src/app/globals.css", "utf8");
+const css = 读全局样式();
 
 const 部门 = [
   { id: "a", name: "内贸", parentId: null, sort: 0 },

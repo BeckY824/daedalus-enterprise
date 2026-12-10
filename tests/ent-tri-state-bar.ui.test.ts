@@ -4,6 +4,7 @@
  *   - 窄了只留主按钮，其余收进「更多」；宽的时候三颗都在、没有「更多」
  *   - 点按钮开确认框，写理由继续持有不填理由不交；填了交上去调动作
  */
+import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
 import path from "node:path";
@@ -46,7 +47,7 @@ async function 开(w: number, AI: boolean, 条: unknown) {
   // 导航 56px；正文两边各 24 的留白；AI 栏开着再让出 360
   await page.route("http://tri.test/**", r => r.fulfill({ contentType: "text/html", body: `<meta charset='utf-8'><body style='margin:0;display:flex'><nav style='width:56px;flex:none'></nav><main style='flex:1;min-width:0;padding:0 24px'><div id='root'></div></main>${AI ? "<aside style='width:360px;flex:none'></aside>" : ""}</body>` }));
   await page.goto("http://tri.test/c");
-  await page.addStyleTag({ path: path.resolve("src/app/globals.css") });
+  await page.addStyleTag({ content: 读全局样式() });
   await page.addScriptTag({ content: bundle });
   await page.evaluate((x) => (window as unknown as { __画: (x: unknown) => void }).__画(x), 条);
   await page.locator("[data-testid=tri-state-bar]").waitFor();

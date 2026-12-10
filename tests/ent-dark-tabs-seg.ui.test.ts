@@ -1,3 +1,4 @@
+import { 读样式文件 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build } from "esbuild";
 import path from "node:path";
@@ -29,7 +30,7 @@ async function 量(属性: { mode?: string }) {
   const 根 = 属性.mode ? ` data-mode="${属性.mode}"` : "";
   await page.route("http://dark-tabs.test/**", r => r.fulfill({ contentType: "text/html", body: `<!doctype html><html${根}><meta charset='utf-8'><style>body{margin:0;background:var(--page-bg)}</style><div id='root'></div></html>` }));
   await page.goto("http://dark-tabs.test");
-  for (const f of ["globals.css", "antd-dark.css", "dark.css"]) await page.addStyleTag({ path: path.resolve("src/app", f) });
+  for (const f of ["globals.css", "antd-dark.css", "dark.css"]) await page.addStyleTag({ content: 读样式文件(f) });
   await page.addScriptTag({ content: bundle });
   await page.locator("#tabs .ant-tabs-tab").first().waitFor();
   const r = await page.evaluate(() => {

@@ -108,7 +108,9 @@ test("对话历史：中栏列着问过的，点一条能把它读回来", async
   await page.goto("/dashboard");
 
   // 中栏在，标题是「对话」，里面有那一条
-  const 中栏 = page.locator("aside.pane");
+  // 只认看得见的那一栏：流式渲染刚落地时，Suspense 补丁段（<div hidden>）里还躺着一份同样的 aside.pane，
+  // 严格模式会把两份都数进去，直接报 strict mode violation（不是超时）；等它换进来后只剩一份可见的
+  const 中栏 = page.locator("aside.pane:visible");
   await expect(中栏.locator(".pane-t")).toContainText("对话");
   // 12-07 起每一行行尾都带时间（「标题 09:30」是按钮的可读名）；以标题开头 + 时间结尾认，不会同时命中旁边那颗「… 的操作」
   const 这一条 = 中栏.getByRole("button", { name: /^这个月谁签得最多 \d{2}[:-]\d{2}$/ });

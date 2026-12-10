@@ -2,6 +2,7 @@
  * 方案 C 版面（ui-1207，用户 12-07）：390 宽不横向溢出；交接横幅同类只占一行、不平铺客户名；详情页标题下只读说明是胶囊、没有 .ant-alert 默认彩底。
  * 带真的 globals.css；客户名用长串占位（不用真实名）。
  */
+import { 读全局样式 } from "./css-read";
 import { beforeAll, afterAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
 import path from "node:path";
@@ -47,7 +48,7 @@ for (const w of [390, 1280]) {
     const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
     await page.route("http://sc.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><body style='margin:0'><div style='padding:0 12px'><div id='root'></div></div></body>" }));
     await page.goto("http://sc.test/customers");
-    await page.addStyleTag({ path: path.resolve("src/app/globals.css") });
+    await page.addStyleTag({ content: 读全局样式() });
     await page.addScriptTag({ content: bundle });
     await page.evaluate((x) => (window as unknown as { __画: (x: unknown) => void }).__画(x), [行("h1"), 行("h2"), 行("h3"), 行("h4")]);
     const 条 = page.getByTestId("cu-handover-bar");

@@ -4,6 +4,7 @@
  *   名单宽 220：超长国家地区 + 状态标签不横撑、省略号收住，悬停 title 给全文；名字照旧在下一行；没有地区的时间并到名字行（D2 · M2-a）
  *   1280 / 1366 名单常驻，1024 名单收进抽屉（globals.css 1213 门槛），这里量常驻的两档
  */
+import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
 import path from "node:path";
@@ -38,7 +39,7 @@ it("名字上方是国家地区：超长不横撑、省略号收住、title 给�
     const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
     try {
       await page.route("http://roster.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
-      await page.goto("http://roster.test/customers/c1"); await page.addStyleTag({ path: path.resolve("src/app/globals.css") }); await page.addScriptTag({ content: bundle });
+      await page.goto("http://roster.test/customers/c1"); await page.addStyleTag({ content: 读全局样式() }); await page.addScriptTag({ content: bundle });
       await page.evaluate(() => (window as unknown as { __render: () => void }).__render());
       await page.locator(".roster-row").first().waitFor();
       const r = await page.evaluate(() => {
@@ -66,7 +67,7 @@ it("dt.roster：换页签整片名单淡入（重挂 .roster-swap、动画用令
     const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
     try {
       await page.route("http://roster.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
-      await page.goto("http://roster.test/customers/c1"); await page.addStyleTag({ path: path.resolve("src/app/globals.css") }); await page.addScriptTag({ content: bundle });
+      await page.goto("http://roster.test/customers/c1"); await page.addStyleTag({ content: 读全局样式() }); await page.addScriptTag({ content: bundle });
       await page.evaluate(() => (window as unknown as { __render: () => void }).__render());
       await page.locator(".roster-row").first().waitFor();
       await page.evaluate(() => { (document.querySelector(".roster-swap") as HTMLElement & { __旧?: boolean }).__旧 = true; });

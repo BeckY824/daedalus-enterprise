@@ -6,6 +6,7 @@
  *   不能改的人：开关灰着
  *   Windows 1024 / 1280 / 1366：说明不横向撑出
  */
+import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { 补全动作桩 } from "./helpers/action-stubs";
 import { build, type Plugin } from "esbuild";
@@ -44,7 +45,7 @@ async function open(能改: boolean, width = 1366) {
   const page = await browser.newPage({ viewport: { width, height: 900 } }); page.setDefaultTimeout(5000);
   const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
   await page.route("http://org.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
-  await page.goto("http://org.test"); await page.addStyleTag({ path: path.resolve("src/app/globals.css") }); await page.addScriptTag({ content: bundle });
+  await page.goto("http://org.test"); await page.addStyleTag({ content: 读全局样式() }); await page.addScriptTag({ content: bundle });
   await page.evaluate(x => (window as unknown as { __render: (x: { 能改: boolean }) => void }).__render(x), { 能改 });
   await page.getByTestId("org-rules").waitFor();
   return { page, errors };

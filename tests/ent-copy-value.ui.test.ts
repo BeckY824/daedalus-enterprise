@@ -1,3 +1,4 @@
+import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
 import path from "node:path";
@@ -44,7 +45,7 @@ async function open(host: "localhost" | "copy-value.test", 先跑?: string, widt
   await page.route(`http://${host}/**`, r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><style>body{margin:0}</style><div id='root'></div>" }));
   if (先跑) await page.addInitScript(先跑);
   await page.goto(`http://${host}/`);
-  await page.addStyleTag({ path: path.resolve("src/app/globals.css") });
+  await page.addStyleTag({ content: 读全局样式() });
   await page.addScriptTag({ content: bundle });
   await page.locator(".rec-field[data-field=phone] .copy-val-b").waitFor();
   return page;

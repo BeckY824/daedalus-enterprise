@@ -1,3 +1,4 @@
+import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
 import path from "node:path";
@@ -59,7 +60,7 @@ async function open(width: number, height = 560, fab = false, 老 = false, 没�
   await page.route("http://cust-scroll.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><style>body{margin:0}</style><div id='root'></div>" }));
   await page.goto("http://cust-scroll.test");
   // 没量：开着 AI、量宽度的 ResizeObserver 不回话——等于服务端渲染出来、页面还没接管的那一帧
-  if (没量) await page.evaluate(() => { const w = window as unknown as { __ai: boolean; ResizeObserver: unknown }; w.__ai = true; w.ResizeObserver = class { observe() {} unobserve() {} disconnect() {} }; }); await page.addStyleTag({ path: path.resolve("src/app/globals.css") }); await page.addScriptTag({ content: bundle });
+  if (没量) await page.evaluate(() => { const w = window as unknown as { __ai: boolean; ResizeObserver: unknown }; w.__ai = true; w.ResizeObserver = class { observe() {} unobserve() {} disconnect() {} }; }); await page.addStyleTag({ content: 读全局样式() }); await page.addScriptTag({ content: bundle });
   await page.evaluate(([f, o]) => (window as unknown as { __render: (fab: boolean, 老: boolean) => void }).__render(f, o), [fab, 老] as const);
   await page.locator(".rec-contact").first().waitFor();
   return { page, errors };

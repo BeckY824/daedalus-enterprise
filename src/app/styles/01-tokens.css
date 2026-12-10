@@ -1,0 +1,231 @@
+/* Windows 字重（2026-10-14）：微软雅黑只有常规和粗体两档，没有 500。CSS 选字时 500 会退到常规，
+   Mac 上苹方 Medium 撑起来的层次（标签、小标题、按钮）在 Windows 上全平了。
+   英文和数字交给前面的 Segoe UI（Windows 自带软件就是这么配的），中文落到这里：先找 YaHei UI（行距为界面调过）再找雅黑。
+   这里给雅黑起个别名，把 ≥500 都接到雅黑粗体：Mac 上苹方排在它前面、根本轮不到；没装雅黑的机器 local() 落空，照旧往后找 */
+@font-face { font-family: "Daedalus YaHei"; src: local("Microsoft YaHei UI"), local("MicrosoftYaHeiUI"), local("Microsoft YaHei"), local("MicrosoftYaHei"); font-weight: 100 450; }
+@font-face { font-family: "Daedalus YaHei"; src: local("Microsoft YaHei UI Bold"), local("MicrosoftYaHeiUI-Bold"), local("Microsoft YaHei Bold"), local("MicrosoftYaHei-Bold"); font-weight: 451 900; }
+
+:root {
+  /* ---------- 色板 ----------
+     十组，每组「底 / 字 / 线」齐全。页面里不再出现裸 hex。
+     以前同一个浅蓝有 #e9eefb / #eaf2ff / #eef2ff / #eef5ff 四个版本，
+     谁也说不出它们的分工——只是不同时候各拍了一个。 */
+  --brand: #0a66d8;          /* 主动作、焦点、链接。一页只给一个主动作 */
+  --brand-deep: #0850a8;     /* 压在浅蓝上的字 */
+  --brand-bg: #e8f0fb;       /* 选中行、AI 的浅蓝材质 */
+  --brand-line: #b9d2f2;
+  --violet: #6d4bd1;          /* 「重复咨询」标签：紫，只这一处（标签别的色仍按 D10 归档） */
+  --violet-bg: rgb(109 75 209 / 12%); --violet-text: var(--violet); /* 标签底 = 紫 12% 透明、字 = 紫（原 color-mix 现调色；E6 · D27 不现调色、亮色颜色总数封顶 48，字不再混正文色，对比度仍 ≥4.5） */
+
+  --ink: #1d1d1f;            /* 正文 */
+  --ink-soft: #424245;       /* 次一级正文：长段落、时间线内容 */
+  --text-muted: #6e6e73;     /* 说明、元数据。字色最浅到此为止 */
+  --text-faint: #aeaeb2;     /* 只给弱提示：placeholder、禁用、装饰点。不许当正文 */
+
+  --line: #e3e3e8;           /* 主分隔线 */
+  --line-soft: #ededf0;      /* 次分隔线：行与行之间 */
+  /* 控件的框（D1 · 设计语言 11-21，D17）：--field-line 替换原来的 --line-strong（#d2d2d7），两者不并存。
+     输入框、搜索框白底 + --field-line，悬停 --field-line-hover（对白 3.6:1）；复选框、单选框的框 --ctl-line（对白 3.6:1，
+     压在行悬停灰、选中浅蓝上也 ≥3:1） */
+  --field-line: #c7c7cc;
+  --field-line-hover: #86868b;
+  --toggle-off: var(--field-line); /* 开关关着的底（冷灰，复用 --field-line，不另加色值）。暗黑在 dark.css 换 */
+  --ctl-line: #86868b;
+  --panel: #ffffff;          /* 面板底 */
+  --workbench: #f5f5f7;      /* 工作台底 */
+  --hover: #ececee;          /* 悬停灰 */
+  --row-hover: #f5f5f7;      /* 表格整行悬停，比 --hover 再淡一档 */
+
+  --success: #16a34a; --success-text: #15803d; --success-bg: #f0fdf4; --success-line: #bbf7d0;
+  --warning: #d97706; --warning-text: #92400e; --warning-bg: #fffbeb; --warning-line: #fde68a;
+  --danger:  #dc2626; --danger-text:  #b91c1c; --danger-bg:  #fef2f2; --danger-line:  #fecaca;
+  --on-ink: #ffffff;         /* 压在深色底上的字。以前是散在各处的 #fff */
+  /* 铅笔与墨水：AI 起草、还没确认的一律铅笔（虚线、浅灰）；你确认过的是墨水（实线、墨色）。
+     全站只有这一条视觉语法区分「AI 说的」和「已经是事实的」，不新增颜色，只借现有的两级 */
+  --pencil: var(--text-faint);
+  --pencil-text: var(--text-muted);
+  /* 冷热信号条：亮的格子用主色，灭的用分隔线色 */
+  --heat-on: var(--brand);
+  --heat-off: var(--line);
+
+  /* 分类色：给"只是不同、没有高低"的东西（商机阶段、跟进类型、并列的图表线）。
+     八个色相拉开；好坏另有 success / warning / danger。JS 那边同一套在 lib/palette.ts */
+  --cat-blue: #2563eb; --cat-green: #22c55e; --cat-yellow: #eab308; --cat-orange: #f97316;
+  --cat-pink: #ec4899; --cat-violet: #8b5cf6; --cat-cyan: #06b6d4; --cat-amber: #f59e0b;
+  --cat-teal: #128c7e; /* WhatsApp 跟进（2026-10-16） */
+  --cat-lime: #65a30d; /* 微信沟通跟进（2026-10-19） */
+  /* 头像底色：八个淡色，按名字哈希选 */
+  --avatar-1: #dbeafe; --avatar-2: #dcfce7; --avatar-3: #fef3c7; --avatar-4: #fde2e2;
+  --avatar-5: #ede9fe; --avatar-6: #e0f2fe; --avatar-7: #fce7f3; --avatar-8: #e2e8f0;
+  /* 标的两色（components/Logo.tsx）：浅底深框蓝线，暗底由 dark.css / tech.css 换成浅框亮蓝 */
+  --logo-frame: #0b1b33; --logo-line: #1554e8;
+
+  /* ---------- 字号：四级，外加一个下限 ----------
+     方案里原写「正文 9pt、说明 7pt」，那是印刷品的尺寸，1440 屏上读不了。
+     四级各带自己的字重，层级不靠字号一个人扛。 */
+  --fs-title: 22px;          /* 页面标题，600 */
+  --fs-section: 15px;        /* 区块标题，600 */
+  --fs-body: 14px;           /* 正文与表格，400 */
+  --fs-note: 13px;           /* 说明与元数据，400 */
+  --fs-min: 12px;            /* 下限，500。比这更小的字这套界面里不存在 */
+  --fs-num: 26px;            /* 大数字：指标值、金额。不属于文字四级 */
+  --ic: 16px;                /* 图标。也不属于文字四级，跟着字号一起缩会缩没 */
+
+  /* ---------- 间距与圆角 ---------- */
+  --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px; --s6: 32px;
+  --r-ctl: 8px;              /* 控件（16a 起 6 → 8：32 高的控件配 8 圆角；五档 4 / 8 / 10 / 14 / 999） */
+  --r-card: 10px;            /* 卡片 */
+  --r-pop: 14px;             /* 浮层、抽屉、气泡 */
+  --r-seg: 12px;             /* 分段切换槽（外槽 = 内项 9 + 内边距 3） */
+  --r-seg-in: 9px;           /* 分段切换里选中的那一项 */
+  --r-hero: 16px;            /* 纯白大卡（空态卡） */
+  --r-icon: 13px;            /* 44×44 图标容器 */
+  /* 内容卡（16a 那段卡片、列表表格卡）的圆角（设计语言 D-1，11-22）：统一到卡片那档 10（原来借浮层的 --r-pop 14） */
+  --r-mod: var(--r-card);
+
+  /* ---------- 动效 ----------
+     2026-11 动效底座（P-界面-38）：照 Apple 默认的「不回弹」弹簧走——快、能打断、到位不越过。
+     JS 那边直接用弹簧参数（lib/motion.ts 的 弹簧：snap / ui / panel 三档，都是临界阻尼）；
+     CSS 用不了弹簧，用 linear() 把 ui 那档弹簧从起步到到位均分 32 段采下来——一字不差是 lib/motion.ts 的 弹簧CSS，
+     tests/motion-tokens.test.ts 逐字对。临界阻尼的弹簧按到位时间归一化后形状几乎一样，所以 CSS 一条就够，快慢交给时长。
+
+     三条曲线，**全站只有这三条**：
+       --ease        绝大多数：出现、消失、位移。弹簧形状：起步很快、收尾很软
+       --ease-spring 「弹出来」的东西：菜单、开关拨柄、确认态。和 --ease 同一条弹簧，**不过冲**
+                     （原来是 cubic-bezier(.24, 1.34, .38, 1)，冲出去三成再回来；全站不回弹以后去掉）
+       --ease-morph  一个东西变成另一个东西（浮层展开、尺寸变化）。两头都慢，中间快
+     老浏览器不认 linear()（Safari 17.2 以前）：文件里紧跟 :root 的 @supports 把前两条退回 cubic-bezier，不至于整条 transition 作废。
+
+     时长四档，外加两档专用。**按下那档 90ms 是故意最短的**：按下要立刻，松开才慢慢回来——
+     手感的差别几乎全在这一档上。上限 320ms，超过就是在让人等。
+       --t-press 90   按下
+       --t-fast  120  悬停、收起、撤销：要跟手的
+       --t       180  绝大多数过渡：进场、展开、换页、列表
+       --t-morph 320  一个东西变成另一个东西（浮层长出来、卡片收成一行）
+       --t-pop   100  浮层（菜单、下拉、气泡）从触发处 --pop-scale 缩放 + 淡入出现
+       --t-leave 150  悬停离开。进入是即时的（不走过渡），离开才用这一档慢慢褪
+     2026-09-28 并档：原来还有 --t 160 / --t-slow 180 / --t-enter 200 三档挤在 40ms 里，
+     人分不出来，写的人每次都要挑一个——挑来挑去就是「各拍各的」。三档并成现在的 --t。
+     不做的：表格行不缩放、页面不整体弹跳；减弱动态只留透明度（文件末尾那段 @media）。
+     JS 那边的镜像在 lib/motion.ts，数值逐个对得上（tests/motion-tokens.test.ts 钉着）。 */
+  --t-press: 90ms; --t-fast: 120ms; --t: 180ms; --t-morph: 320ms;
+  --t-pop: 100ms; --t-leave: 150ms;
+  /* 浮层出现时从多大缩放起：只缩一点点，看得出「从这里长出来」，看不出「弹」 */
+  --pop-scale: .97;
+  /* 进场排队的一档间隔（Rise、时间线）。不是过渡时长，所以不叫 --t-*，也不受 320 上限管 */
+  --stagger: 70ms;
+  /* 呼吸那种一直循环的提示（阶段条当前节点的小圆点）一圈多久。是循环周期不是过渡时长，所以不叫 --t-*、不受 320 上限管；
+     别处写死 1.6s / 2.4s 的旧闪环先不动 */
+  --breath: 2.4s;
+  /* 落印（建议卡确认那一下）专用，也只许它用。别的都守 320，唯独它上限放到 480（2026-09-28 拍板）：
+     那一刻数据已经写了、还能撤，它是回执不是等待；一天十几次；盖章要落下、压实两段，
+     压进 320 看不出是在盖。眼下先用 320 */
+  --t-seal: 320ms;
+  --ease: linear(0, 0.041, 0.121, 0.228, 0.34, 0.445, 0.533, 0.618, 0.69, 0.746, 0.796, 0.838, 0.872, 0.897, 0.919, 0.936, 0.95, 0.96, 0.969, 0.976, 0.981, 0.985, 0.989, 0.991, 0.993, 0.995, 0.996, 0.997, 0.997, 0.998, 0.999, 0.999, 1);
+  --ease-spring: linear(0, 0.041, 0.121, 0.228, 0.34, 0.445, 0.533, 0.618, 0.69, 0.746, 0.796, 0.838, 0.872, 0.897, 0.919, 0.936, 0.95, 0.96, 0.969, 0.976, 0.981, 0.985, 0.989, 0.991, 0.993, 0.995, 0.996, 0.997, 0.997, 0.998, 0.999, 0.999, 1);
+  --ease-morph: cubic-bezier(.33, .55, .2, 1);
+
+  /* ---------- 骨架尺寸 ----------
+     这几个数样式表和 lib/theme.ts 都要用，改一处不算改。 */
+  --rail-w: 192px;           /* 左栏，永远在。比例照 Claude 桌面端：窗口的两成出头 */
+  --pane-w: 312px;           /* 中栏 */
+  --caption-h: 36px;         /* Windows：系统画的最小化 / 最大化 / 关闭那条的高度，和 desktop/main.js 的 titleBarOverlay.height 一致 */
+  --drag-h: 52px;            /* 顶部拖动区，任何页头都从它下面开始 */
+  --row-h: 40px;             /* 表格行高 */
+  --th-h: 36px;              /* 表头 */
+  --field-h: 48px;           /* 主输入框下限 */
+  --roster-w: 220px;         /* 记录页的窄名单 */
+  --chat-w: 232px;           /* 首页的对话列表。比中栏窄：一行就是一句话，主角是右边那块对话 */
+  --ai-w: 340px;             /* 记录页的 AI 栏 */
+  --dock-w: 380px;           /* 全局 AI 面板。照记录页那个抽屉的宽度，用户定的 */
+
+  /* 页面的「地面」：页面本身、登录页、设置浮层都铺这一层。
+     卡片改进（11-23 用户定最终外观）：除了导航栏（左栏、手机顶栏，--rail-bg 浅灰），页面底和卡片都是白（--panel；暗黑下跟着 dark.css 的 --panel 变深），
+     白卡压白底靠四边 --field-line + 很淡的影（--card-raise-a）认出来。
+     和 --workbench 分开，是因为卡片里那些小灰块（草稿框、文件签）还得是 --workbench */
+  --page-bg: var(--panel);
+  --border: var(--line);
+  /* --rail-bg   左栏底（导航栏，11-23 起页面底是白、只有它铺浅灰 --workbench）
+     --mod-line  手机顶栏下面那根线。= --line #E3E3E8，比行线 --line-soft 深一档
+     --pop-bg    浮层底（弹窗、抽屉、下拉、气泡、⌘K） */
+  --rail-bg: var(--workbench);
+  --mod-line: var(--line);
+  --pop-bg: var(--panel);
+
+  /* ---------- 几个外观钩子（2026-09-28） ----------
+     每一个都等于原来写死的那个值，所以加上它们界面一个像素都不变；暗黑要换的在 dark.css 里换值。 */
+  /* 左栏当前项的底：16a 起不用蓝底（蓝留给要人点的东西）。2026-11 PR2 外壳（原型 g.feel / g.nav）：
+     浅灰底改成白底 + 一层很薄的阴影，像从灰色侧栏里浮起来的一块（Apple 侧栏的选中态）；
+     阴影只给明亮（下面 .rail-on-bg 那条），暗黑用自己的 --nav-on-bg、不带阴影 */
+  --nav-on-bg: var(--panel);
+  --nav-on-fg: var(--ink);             /* 左栏当前项的字 */
+  /* ---------- 外壳配色（12-07 用户：导航栏和首页参考飞书桌面端消息页的颜色搭配，内容不变）----------
+     只管左栏、中栏（@pane 列表）、首页正文三处；暗黑在 dark.css 给同名变量 */
+  --shell-rail-bg: var(--shell-gap-bg);   /* 左栏底：和整页外层同一浅蓝灰，直接铺在底上（不另起白底、不加右边框） */
+  --shell-gap-bg: #eef1f6;             /* 栏与白卡之间的浅底（首页白卡浮在它上面） */
+  --shell-nav-hover: rgb(0 0 0 / 6%);   /* 左栏导航项悬停：浅灰 */
+  --shell-nav-on-bg: var(--panel);     /* 左栏选中项：比底色更亮的圆角块（飞书） */
+  --shell-nav-on-fg: var(--ink);     /* 左栏选中项的字和图标：主文字黑（飞书），未选中是次文字灰 */
+  --shell-pane-bg: var(--panel);       /* 中栏底：白 */
+  --shell-pane-on-bg: var(--brand-bg); /* 中栏选中行：浅蓝 */
+  --shell-card-bg: var(--panel);       /* 首页正文白卡底 */
+  --shell-card-gap: 8px;               /* 白卡离浅底边缘的间隙，两卡之间的缝同一个数 */
+  --nav-h: 40px;                       /* 左栏一行的高 */
+  --font-ui: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI Variable Text", "Segoe UI", "SF Pro SC", "PingFang SC", "Noto Sans SC", "Daedalus YaHei", "Microsoft YaHei", Roboto, sans-serif;
+  /* 等宽：中文要有落脚处——Mac 落苹方，Windows 落雅黑（2026-10-14 之前没写雅黑，Windows 上中文掉到宋体） */
+  --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, "PingFang SC", "Daedalus YaHei", "Microsoft YaHei", monospace;
+  --font-display: var(--font-ui);      /* 页面标题、记录页名字、首页问候 */
+  --font-num: var(--font-ui);          /* 大数字 */
+  --fw-display: 600;
+  --r-tag: 999px;                      /* 状态标签 */
+  --bw: 1px;                           /* 控件边框粗细（喂给 antd 的 lineWidth） */
+  --draft: dashed;                     /* 铅笔的线型：AI 起草、还没确认的 */
+  /* 16a：卡片不画边框，靠很淡的阴影从地面（#F5F5F7）上浮起来；PR2 外壳加过一圈 0.5px 发丝描边。
+     设计语言 D-1（11-22）：卡片去阴影、卡边接回 1px --line。
+     卡片改进 D-55（11-23 用户定白页面底 + 白卡，原型-卡片改进「改后 · 页面底白」）：--line 压白底约 1.28:1 看不出边，
+     全站卡片外框（antd Card、16a 那几类自家卡、列表表格卡、看板卡、状态条、设置开关卡）一律四边 --field-line（浅 #c7c7cc / 深 #3a3f48）
+     + 一层很淡的影（0 1px 2px 黑，透明度 --card-raise-a：浅 .04 / 深 .30）。表格行线、卡头线、分隔线仍是 --line / --line-soft，不跟着深 */
+  --card-raise-a: 0.04;
+  --shadow-card: 0 1px 2px rgb(0 0 0 / var(--card-raise-a));
+  --card-line: var(--field-line);      /* 卡片外框：明暗都是 --field-line */
+  --shadow-pop: 0 0 0 0.5px rgba(0, 0, 0, 0.08), 0 2px 6px rgba(0, 0, 0, 0.04), 0 12px 32px rgba(0, 0, 0, 0.10);
+  /* 聚焦 / 报错的光晕（D1 · 设计语言 11-21）：输入框、按钮键盘聚焦 --focus-ring，报错格子 --error-ring。
+     原来的「输入框铺 4% 墨色灰底、不画框」（--field-bg）和底色只有约 1.08:1，用户 11-21 定为缺陷（D17），整段换掉 */
+  --focus-ring: 0 0 0 3px color-mix(in srgb, var(--brand) 18%, transparent);
+  --error-ring: 0 0 0 3px color-mix(in srgb, var(--danger) 12%, transparent);
+  /* 大数字的字距（PR2 外壳 g.feel「KPI 字号收紧」）：26px 的数字照正文字距会显得松，收 2%。各页的指标值按需接这个 token */
+  --num-track: -0.02em;
+  --page-pattern: none;                /* 地面纹理（现在不铺） */
+  --page-pattern-size: auto;
+
+  /* ---------- 设计语言 11-21（客户详情规范，全站同样成立） ----------
+     用户 11-21 定：全部页面按这套走。值的出处是 05-反馈与复盘/设计语言调研/规范-客户详情-20261121.md「本页定下的规范」 */
+  --empty-fg: var(--text-muted);       /* 空值「—」全站一个色：客户资料、项目资料、联系人、列表、菜单里的「—」选项（D02） */
+  --count-fg: var(--text-muted);       /* 名单总数、分组计数（原来 faint，白底 2.21:1，D01） */
+  --tag-bg: var(--hover);              /* 中性标签：客户状态、号码保护、阶段……只有完成绿 / 出问题红 / 要人处理橙带色（D10） */
+  --tag-fg: var(--ink-soft);
+  --hit: 28px;                         /* 指针设备上图标钮、复制、星标、⋯、收起的点击区下限（D05） */
+  --hit-touch: 44px;                   /* 触屏（≤767 或 pointer: coarse）点击区下限 */
+  --ctl-h-sm: 28px; --ctl-h: 32px; --ctl-h-lg: 40px;   /* 控件三档高；lib/theme.ts 的 controlHeight* 抄这三个（tests/design-tokens.test.ts 对） */
+  --card-pad: 16px;                    /* 卡片左右内边距 */
+  --card-head-h: 48px;                 /* 卡头高；lib/theme.ts 的 Card.headerHeight 抄这个 */
+  --card-gap: 12px;                    /* 卡与卡之间 */
+  --edge-fade: 24px;                   /* 横滑条两端渐隐宽度（节点条） */
+  --skel-delay: 180ms;                 /* 加载多久后才出骨架：快的不闪（D07）。是延迟不是过渡，所以不叫 --t-* */
+  --nav-wait-delay: 150ms;             /* 跳转等多久后顶上才出等待条（跳转优化 PR-A）：快的跳转看不见它。是延迟不是过渡 */
+  --ai-safe: 72px;                     /* 滚动区底部留白，不让右下 AI 球盖住末行（D40） */
+  /* 浮层层级（D22，设计语言 E4）：自绘的浮层按 antd 的刻度排——弹框 1000、气泡 1030、下拉 1050、提示 1070。
+     --z-sheet 整页浮层（设置）在弹框之下：设置里开的弹框、下拉、气泡总在它上面，不靠谁后挂进页面；
+     --z-pop 自绘小浮层（看板闸门「没推过去」）同 antd 气泡层，不和下拉抢同一层 */
+  --z-sheet: 990;
+  --z-pop: 1030;
+}
+/* 不认 linear() 的浏览器（Safari 17.2 以前）：var(--ease) 落到 transition 里会让整条 transition 作废、一点动效都没有。
+   退回原来那条不过冲的 ease-out；--ease-spring 也退到它，不再回到 1.34 的过冲 */
+@supports not (transition-timing-function: linear(0, 1)) {
+  :root { --ease: cubic-bezier(.22, 1, .36, 1); --ease-spring: cubic-bezier(.22, 1, .36, 1); }
+}
+
+/* 看不见、读屏念得到（列表操作列的表头「操作」，components/DataList） */
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+

@@ -11,6 +11,7 @@
  *   「申请恢复」那条服务端给了 驳回客户（E-599 二）：多一颗「驳回」，点了弹后果框、理由预选「该客户已核实为无效，不予恢复」可改成「其他」自己写（必填）、交了换成「已驳回，申请人已收到通知」；没给的没有这颗
  *   链接带 ?giveup=1 但服务端没给 放弃项目（现在放弃不了）的没有这颗；点条目本身去不带参数的
  */
+import { 读全局样式 } from "./css-read";
 import { beforeAll, afterAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
 import { 补全动作桩 } from "./helpers/action-stubs";
@@ -71,7 +72,7 @@ async function 打开(行们: unknown[] = 三条, o: { width?: number; 暗?: boo
   const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
   await page.route("http://ent.test/**", r => r.fulfill({ contentType: "text/html", body: `<!doctype html><html${o.暗 ? ' data-mode="dark"' : ""}><meta charset='utf-8'><body><div id='root'></div></body></html>` }));
   await page.goto(`http://ent.test${o.地址 ?? "/customers"}`);
-  await page.addStyleTag({ path: path.resolve("src/app/globals.css") });
+  await page.addStyleTag({ content: 读全局样式() });
   await page.addStyleTag({ path: path.resolve("src/app/dark.css") });
   await page.addScriptTag({ content: bundle });
   await page.evaluate(([x, 晚]) => (window as unknown as { __画: (o: unknown) => void }).__画({ 行们: x, 晚 }), [行们, !!o.晚] as const);

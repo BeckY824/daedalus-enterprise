@@ -1,0 +1,405 @@
+/* ---------- 设计语言 L-A · 客户列表页头、工具栏 / 筛选（11-21） ---------- */
+/* L-新7 客户状态下拉：每项释义只占一行，放不下省略号、悬停看全（components/DictNote.tsx 一行） */
+:root:root .dict-note-1l { font-size: var(--fs-min); line-height: 1.4; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* 390 筛选格的短写（客户状态「全部状态」）：电脑上只出全写（短写在 CustomersView 里渲染） */
+:root:root .ph-short { display: none; }
+/* L-新13 导出中：进度 +「取消导出」在页头下一行，不挤页头按钮 */
+:root:root .cust-export-row { display: flex; align-items: center; flex-wrap: wrap; gap: var(--s2); }
+/* D37 筛选行「全部 X」一个颜色：占位字原来是 faint（2.21:1，像禁用），和选中值（墨色）一排两种深浅；客户页、市场管理客户页 */
+/* L-新5「更多筛选」写字：1200 起摆得下（1280 / 1366 和 390 一样写「更多筛选」）；1024 正文只有 752，照旧只留图标和数字 */
+@media (min-width: 1200px) and (max-width: 1439px) {
+  :root:root :is(.cu-morph-wrap, .cust-market) .cf-more-t { display: inline; }
+}
+@media (max-width: 767px) {
+  /* D06 手机宽首屏多露行：页头副标题收起；导入、导出只留图标（D35 图标已分开，字靠 aria-label），四颗一排 */
+  :root:root .page-head:has(.cust-scope) > :first-child > p { display: none; }
+  /* M1-c：只剩图标也守触屏点击区 44（--hit-touch），不是 32 */
+  :root:root .cust-head-io { width: var(--hit-touch); min-width: var(--hit-touch); height: var(--hit-touch); padding-inline: 0; }
+  :root:root .cust-head-io > span:not(.ant-btn-icon) { display: none; }
+  /* F-056「跟进计划 N」：手机顶栏已有日历 + 红数入口（AppShell），页头这颗整个不要，免得把导入 / 导出 / 新建那一排挤到换行 */
+  :root:root .cust-head-follow, :root:root .cust-head-follow-ph { display: none; }
+  /* 筛选行三排：①「列表 | 看板」…「列」②搜索 + 重置 ③客户状态、负责人、更多筛选（阶段 / 进程收进更多筛选，同 1366，L-新5）。
+     原来五排（列表 | 看板 / 搜索 / 状态 + 负责人 / 阶段 + 进程 / 更多筛选 + 重置）再单独一排「列」，表格从 y≈420 才开始。
+     市场管理的客户页（我分出去的，.cust-market）同一摆法：「客户列表 | 我分出去的」…「列」/ 搜索 + 重置 / 成员、创建人、更多筛选；
+     项目页（.proj-page，设计语言 E2 · D31）同一摆法：「列表 | 看板」…「列」/ 搜索 + 重置 / 负责人等、更多筛选 */
+  :root:root :is(.cu-morph-wrap, .cust-market, .proj-page) .list-bar > .ant-space { order: 1; flex-basis: 100%; }
+  :root:root :is(.cu-morph-wrap, .cust-market, .proj-page) .list-bar > .list-bar-end { order: 2; }
+  :root:root :is(.cu-morph-wrap, .cust-market, .proj-page) .list-bar > .ant-space > .ant-space-item { order: 2; min-width: 0; }
+  :root:root :is(.cu-morph-wrap, .cust-market, .proj-page) .list-bar > .ant-space > .ant-space-item:has(> .ant-tag) { order: 0; }
+  :root:root :is(.cu-morph-wrap, .cust-market, .proj-page) .list-bar > .ant-space > .ant-space-item:has(> .ant-input-affix-wrapper) { order: 0; flex: 1 1 200px; }
+  :root:root :is(.cu-morph-wrap, .cust-market, .proj-page) .list-bar > .ant-space > .ant-space-item > .ant-input-affix-wrapper { width: 100% !important; }
+  :root:root :is(.cu-morph-wrap, .cust-market, .proj-page) .list-bar > .ant-space > .ant-space-item:has(> .list-reset) { order: 1; flex: none; }
+  :root:root :is(.cu-morph-wrap, .cust-market, .proj-page) .list-bar > .ant-space > .ant-space-item:has(> .ant-select) { flex: 1 1 96px; }
+  :root:root :is(.cu-morph-wrap, .cust-market, .proj-page) .list-bar > .ant-space > .ant-space-item > .ant-select { width: 100% !important; }
+  /* 「全部客户状态」手机上换短写「全部状态」，一格放得下不截 */
+  :root:root .ph-full { display: none; }
+  :root:root .ph-short { display: inline; }
+  /* K9 市场管理的客户页（我分出去的）：标题块独占一行，按钮换到下一行，标题不再挤成「客…」、副标题不竖排；
+     项目页同（K3，设计语言 E2：带「离职交接」的角色 375 宽标题原来挤成一字一行） */
+  :root:root :is(.cust-market, .proj-page) > .page-head > :first-child { flex-basis: 100% !important; }
+}
+/* ==============================================================   设计语言 H-A（11-21，首页骨架、顶部提示、输入框、指标卡；依据 现在-首页-20261121.md H0 / H4 / H6 / H7）。
+   ===================================================================== */
+/* H-新4：还没问时问答卡 + 指标卡这一组上下居中照留（11-11 用户定）；问答卡变高（多行、命令表、展开指标卡）时
+   HomeChat usePinCenter 把多出来的那半往下挪（--ck-nudge），顶边不动、整块不往上跳 */
+:root:root .cli-empty .cli-ck-g { position: relative; top: var(--ck-nudge, 0px); }
+/* H-新4：首页外框里的命令表从输入框上沿往上浮出（0 高的锚 + 绝对定位），不占高度、不撑高问答卡；输入框保持整圈圆角 */
+:root:root .cli-cmds-float { position: relative; height: 0; z-index: 3; }
+:root:root .cli-cmds-float > .cli-cmds {
+  position: absolute; left: 0; right: 0; bottom: 6px; margin: 0; max-height: min(50vh, 320px); overflow-y: auto;
+  border: 1px solid var(--line); border-radius: var(--r-card); box-shadow: var(--shadow-pop);
+  animation: cli-drop-in var(--t-pop) var(--ease) backwards;
+}
+/* K1-5：欢迎态向下弹——锚改摆在输入框下面，命令表从锚往下长，问候语和快捷提问不被盖 */
+:root:root .cli-cmds-down > .cli-cmds { bottom: auto; top: 6px; }
+@media (prefers-reduced-motion: reduce) { :root:root .cli-cmds-float > .cli-cmds { animation: none; } }
+/* H-新3：键盘选中、鼠标悬停只亮一行——指到哪行选中就挪到哪行（Composer on指命令），没选中的行悬停不再另铺一层灰 */
+:root:root .cli-cmds-one .cli-cmd:hover:not(.cli-cmd-on) { background: transparent; }
+/* H-新5：首页（外框 .cli-frame）的发送钮（打断钮同）用品牌蓝，这一屏只这一颗主色钮；空的时候照旧浅灰。
+   别的页右侧 AI 面板不改：那些页已有页面自己的主色钮（每屏一个主色钮） */
+:root:root .cli-frame .cli-send:not(:disabled) { background: var(--brand); color: var(--on-ink); }
+:root:root .cli-frame .cli-send:not(:disabled):hover { background: var(--brand-deep); }
+/* D38：手机（P-界面-14 飞书网页 390）不写键盘提示，触屏没有 Enter / Shift / 「/」这几个键 */
+@media (max-width: 767px) {
+  :root:root .cli-hints-keys { display: none; }
+}
+/* D16：模型备注绿字压浅绿底，小字用深一档的 --success-text（对比 ≥4.5:1），不拿状态纯色当小字 */
+:root:root .mp-note { color: var(--success-text); }
+
+/* H-新12 / 新13 / 新14：顶部提示同一种行（待分配新线索、待回复主题、待回复客户、超上限；待复核另有 home-verify 行）：
+   方案 C 以后这几条都是 data-pill 白色柔影单行条（见下一段），这里只管没有 data-pill 的旧写法：粗体短标题｜灰字说明（时间在最前、smartTime）｜右端动作。时间不拆行 */
+:root:root .home-cth-todo-time { white-space: nowrap; }
+:root:root .home-cth-todo-one { flex-wrap: wrap; align-items: baseline; }
+:root:root .home-cth-todo-one .home-cth-todo-s { flex-basis: 200px; }
+@media (max-width: 767px) {
+  :root:root .home-cth-todo-s { white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; }
+}
+/* 方案 C：首页待办单行白色柔影条（待回复客户 reply / 待回复主题 coach / 待分配新线索 await / 超上限 cap；左侧琥珀语义圆点胶囊 + 标题 + 灰字说明 + ⓘ + 右侧动作），不叠框、无彩底无彩色硬边；手机 ≤480 说明整句进 ⓘ */
+.home-reply-info { display: none; }
+:root:root .home-cth-todo[data-pill] { flex-wrap: nowrap; align-items: center; gap: 8px; min-height: 38px; margin-bottom: var(--s2); padding: 5px 10px; border: 0; border-radius: var(--r-card); box-shadow: var(--sc-edge), var(--sc-bar-shadow); font-size: var(--fs-note); line-height: 20px; }
+:root:root .home-cth-todo[data-pill] .home-cth-todo-t { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 500; }
+:root:root .home-cth-todo[data-pill] .home-cth-todo-warn { color: var(--sc-warn-text); }
+/* 汇总（待办同类 ≥2 条时顶上只画这一行，点开才逐条列） */
+.home-todo-grp { display: grid; gap: var(--s2); margin-bottom: 16px; min-width: 0; }
+.home-todo-grp .home-cth-todo[data-pill] { margin-bottom: 0; }
+.home-todo-grp .home-todo-panel { display: grid; gap: var(--s2); }
+.home-todo-grp .home-todo-panel[hidden] { display: none; }
+:root:root .home-cth-todo[data-pill] .home-cth-todo-s { flex: 1 1 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; overflow-wrap: normal; }
+:root:root .home-cth-todo[data-pill] .home-cth-todo-a { flex: none; margin-inline-start: 0; }
+:root:root .home-cth-todo[data-pill] .home-reply-info { display: inline-flex; flex: none; margin-inline-start: auto; }
+:root:root .home-cth-todo[data-pill] .home-cth-todo-s ~ .home-reply-info { margin-inline-start: 0; }
+@media (max-width: 767px) {
+  :root:root .home-cth-todo[data-pill] .home-cth-todo-s { display: none; }
+  :root:root .home-cth-todo[data-pill] .home-cth-todo-t { flex: 1 1 auto; overflow: hidden; text-overflow: ellipsis; }
+  :root:root .home-cth-todo[data-pill] .home-reply-info { margin-inline-start: 0; }
+}
+
+/* H-新7 / 新12：首页的待复核不再是带表头的卡，每条一行（VerifyInbox 首页）：标签 + 项目名｜负责人 · 时间 · 附言｜判有效 / 判无效（行内文字钮） */
+:root:root .home-verify-t { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--s2); min-width: 0; white-space: normal; overflow-wrap: anywhere; }
+:root:root .home-verify-t .ant-tag { margin: 0; }
+:root:root .home-verify-name { font-weight: 600; }
+:root:root .home-verify-s { flex-basis: 240px; white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; }
+:root:root .home-verify-a { display: inline-flex; align-items: center; gap: var(--s1); }
+:root:root .home-verify-a .ant-btn { height: var(--ctl-h-sm); padding-inline: 6px; }
+:root:root .home-verify-err { flex-basis: 100%; }
+@media (max-width: 767px), (pointer: coarse) {
+  :root:root .home-verify-a .ant-btn { height: var(--hit-touch); }
+}
+
+/* H-新1 / 新2（D30）：指标卡悬停只换底色——不上浮、不加阴影、数字不变蓝（「暂未跟进」橙数悬停还是橙）；右上一个 ›，展开时转朝下 */
+:root:root .home-kpi-card:is(:hover, :active) { transform: none; box-shadow: none; background: var(--row-hover); border-color: var(--line); }
+:root:root .home-kpi-card:hover { transition: none; }
+:root:root .home-kpi-card { transition: background var(--t-leave) var(--ease), border-color var(--t-leave) var(--ease); }
+:root:root .home-kpi-card:hover .home-card-v { color: var(--ink); }
+:root:root .home-kpi-card:hover .home-card-v.home-kpi-soon { color: var(--warning); }
+:root:root .home-kpi-card.home-card-good:hover .home-card-v { color: var(--success-text); }
+:root:root .home-kpi-head { position: relative; padding-right: calc(var(--s4) + 16px); }
+:root:root .home-kpi-chev {
+  position: absolute; top: var(--s3); right: var(--s3); width: 16px; text-align: center;
+  color: var(--text-muted); font-size: var(--fs-section); line-height: 20px; transition: rotate var(--t) var(--ease);
+}
+:root:root .home-kpi-card.is-open .home-kpi-chev { rotate: 90deg; }
+/* H-新15：展开后「看这 N 个项目 ›」放不下就折行、不截；「收起」不竖着折 */
+:root:root .home-kpi-body { flex-wrap: wrap; align-items: baseline; }
+:root:root .home-kpi-go { flex: 1 1 auto; white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: break-word; }
+:root:root .home-kpi-close { flex: none; white-space: nowrap; }
+
+/* ===== 设计语言 R-A（11-22，落地计划-三页设计）：复盘「卡点」页签四块 + 卡点卡片五段 + 人员行并进页签行 ===== */
+/* 人员选择在页签行右端：行高跟页签走（控件 32 < 页签 46），切到卡点右端空着，页签顶不挪 */
+:root:root .data-shell-tabs-who > .ant-tabs-nav .ant-tabs-extra-content { display: flex; align-items: center; min-width: 0; }
+:root:root .data-shell-who-inline { display: flex; align-items: center; gap: var(--s2); margin: 0; }
+:root:root .data-shell-who-btn { display: none; }
+:root:root .data-shell-who-sheet-body { display: flex; flex-direction: column; gap: var(--s3); }
+:root:root .data-shell-who-sheet-body .data-shell-who { width: 100%; }
+@media (max-width: 767px) {
+  :root:root .data-shell-who-inline { display: none; }
+  :root:root .data-shell-who-btn { display: inline-flex; max-width: 30vw; min-height: var(--hit-touch); }
+  :root:root .data-shell-who-btn > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+}
+
+:root:root .rbk { container-type: inline-size; display: flex; flex-direction: column; gap: var(--card-gap); min-width: 0; transition: opacity var(--t) var(--ease); }
+:root:root .rbk.is-pending { opacity: 0.7; }
+/* ① 筛选条：卡外一行；1024 固定两行；390 同客户列表 L-A：范围 + 重置一排，四个下拉两两一排摆在外面 */
+:root:root .rbk-filter { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); min-width: 0; }
+:root:root .rbk-scope { flex: none; }
+:root:root .rbk-sels { display: flex; align-items: center; gap: var(--s2); min-width: 0; flex: 1 1 auto; }
+:root:root .rbk-sel { width: 140px; min-width: 0; }
+:root:root .rbk-sels > .rbk-sel:first-child, :root:root .rbk-sels > .rbk-sel:last-child { width: 176px; }
+:root:root .rbk-sel .ant-select-content { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+:root:root .rbk-reset { flex: none; margin-inline-start: auto; }
+@container (max-width: 1000px) {
+  :root:root .rbk-filter { display: grid; grid-template-columns: auto 1fr auto; }
+  :root:root .rbk-reset { grid-column: 3; grid-row: 1; justify-self: end; }
+  :root:root .rbk-sels { grid-column: 1 / -1; grid-row: 2; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  :root:root .rbk-sels > .rbk-sel, :root:root .rbk-sels > .rbk-sel:first-child, :root:root .rbk-sels > .rbk-sel:last-child { width: auto; }
+}
+@container (max-width: 560px) {
+  :root:root .rbk-filter { grid-template-columns: minmax(0, 1fr) auto; }
+  :root:root .rbk-reset { grid-column: 2; }
+  :root:root .rbk-sels { display: flex; flex-wrap: wrap; }
+  :root:root .rbk-sels > .rbk-sel, :root:root .rbk-sels > .rbk-sel:first-child, :root:root .rbk-sels > .rbk-sel:last-child { flex: 1 1 140px; width: auto; }
+  :root:root .rbk-scope { min-width: 0; max-width: 100%; overflow-x: auto; }
+}
+
+/* 卡：客户详情那款（卡头 48、标题 15/600、左右 16） */
+:root:root .rbk-card { min-width: 0; padding: 0 var(--card-pad) var(--card-pad); border: 1px solid var(--line); border-radius: var(--r-card); background: var(--panel); }
+:root:root .rbk-card-h { display: flex; align-items: center; gap: var(--s2); min-height: var(--card-head-h); }
+:root:root .rbk-card-t { display: inline-flex; align-items: center; gap: var(--s2); margin: 0; font-size: var(--fs-section); font-weight: 600; color: var(--ink); }
+:root:root .rbk-card-note { margin-inline-start: auto; color: var(--text-muted); font-size: var(--fs-note); }
+:root:root .rbk-count { color: var(--count-fg); font-weight: 400; font-variant-numeric: tabular-nums; }
+/* 空态卡：还没有 X + 一句说明，不放插图 */
+:root:root .rbk-empty { display: flex; flex-direction: column; gap: var(--s1); padding: var(--s5) var(--card-pad); }
+:root:root .rbk-empty-t { font-size: var(--fs-section); font-weight: 600; color: var(--ink); }
+:root:root .rbk-empty-s { color: var(--text-muted); font-size: var(--fs-note); overflow-wrap: anywhere; }
+:root:root .rbk-filter-none { flex-direction: row; align-items: center; justify-content: space-between; gap: var(--s3); }
+
+/* ② 概况卡：三格，竖线分开；窄了竖排 */
+:root:root .rbk-sum-body { display: grid; grid-template-columns: minmax(150px, 0.6fr) minmax(0, 1fr) minmax(0, 1.3fr); }
+:root:root .rbk-cell { display: flex; flex-direction: column; gap: 6px; min-width: 0; padding: 0 var(--s4); border-inline-start: 1px solid var(--line-soft); }
+:root:root .rbk-cell:first-child { padding-inline-start: 0; border-inline-start: 0; }
+:root:root .rbk-cell:last-child { padding-inline-end: 0; }
+:root:root .rbk-cell-h { display: flex; align-items: center; gap: var(--s2); color: var(--text-muted); font-size: var(--fs-note); }
+:root:root .rbk-cell-none { color: var(--text-muted); font-size: var(--fs-note); }
+:root:root .rbk-cell-n { flex-direction: row; gap: var(--s5); align-items: flex-start; }
+:root:root .rbk-num { display: flex; flex-direction: column; }
+:root:root .rbk-num b { font-family: var(--font-num); font-size: var(--fs-num); font-weight: 600; line-height: 1.2; color: var(--ink); font-variant-numeric: tabular-nums; }
+:root:root .rbk-num span { color: var(--text-muted); font-size: var(--fs-note); }
+:root:root .rbk-audit { margin-inline-start: auto; font-size: var(--fs-note); }
+/* 横条行：名称｜条｜数 三列对齐 */
+:root:root .rbk-bar-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(48px, 0.8fr) 4ch; align-items: center; gap: var(--s2); width: 100%; min-height: 24px; padding: 0 var(--s1); border: 0; border-radius: var(--r-ctl); background: none; color: var(--ink); font: inherit; font-size: var(--fs-note); text-align: start; }
+:root:root .rbk-bar-row.is-btn { cursor: pointer; border-inline-start: 2px solid transparent; }
+:root:root .rbk-bar-row.is-btn:hover { background: var(--row-hover); }
+:root:root .rbk-bar-row.is-btn:focus-visible { outline: 2px solid var(--brand); outline-offset: 1px; }
+:root:root .rbk-bar-row.is-on { background: var(--brand-bg); border-inline-start-color: var(--brand); }
+:root:root .rbk-bar-k { display: inline-flex; align-items: center; gap: var(--s1); min-width: 0; }
+:root:root .rbk-bar-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+:root:root .rbk-bar-track { display: block; height: 6px; border-radius: 999px; background: var(--line-soft); overflow: hidden; }
+:root:root .rbk-bar-track > i { display: block; height: 100%; background: var(--brand); }
+:root:root .rbk-bar-v { text-align: end; font-variant-numeric: tabular-nums; font-weight: 600; }
+:root:root .rbk-w0 { width: 0%; }
+:root:root .rbk-w5 { width: 5%; }
+:root:root .rbk-w10 { width: 10%; }
+:root:root .rbk-w15 { width: 15%; }
+:root:root .rbk-w20 { width: 20%; }
+:root:root .rbk-w25 { width: 25%; }
+:root:root .rbk-w30 { width: 30%; }
+:root:root .rbk-w35 { width: 35%; }
+:root:root .rbk-w40 { width: 40%; }
+:root:root .rbk-w45 { width: 45%; }
+:root:root .rbk-w50 { width: 50%; }
+:root:root .rbk-w55 { width: 55%; }
+:root:root .rbk-w60 { width: 60%; }
+:root:root .rbk-w65 { width: 65%; }
+:root:root .rbk-w70 { width: 70%; }
+:root:root .rbk-w75 { width: 75%; }
+:root:root .rbk-w80 { width: 80%; }
+:root:root .rbk-w85 { width: 85%; }
+:root:root .rbk-w90 { width: 90%; }
+:root:root .rbk-w95 { width: 95%; }
+:root:root .rbk-w100 { width: 100%; }
+:root:root .rbk-flag { flex: none; padding: 0 6px; border-radius: 999px; background: var(--tag-bg); color: var(--tag-fg); font-size: var(--fs-min); line-height: 18px; white-space: nowrap; }
+:root:root .rbk-flag.is-warn { background: var(--warning-bg); color: var(--warning-text); }
+:root:root .rbk-more-rows { align-self: flex-start; padding: 0 var(--s1); border: 0; background: none; color: var(--brand); font: inherit; font-size: var(--fs-note); cursor: pointer; min-height: var(--hit); }
+@container (max-width: 720px) {
+  :root:root .rbk-sum-body { grid-template-columns: minmax(0, 1fr); gap: var(--s3); }
+  :root:root .rbk-cell { padding: var(--s3) 0 0; border-inline-start: 0; border-top: 1px solid var(--line-soft); }
+  :root:root .rbk-cell:first-child { padding-top: 0; border-top: 0; }
+}
+
+/* ③ 三栏：空栏收成 200 窄栏，有内容的栏分剩下的宽；栏里卡片自动排多列。窄了上下排，空栏一行 */
+/* 预览包 C · P3-2：三栏等宽（原来没卡点的栏固定 200、有卡点的那栏吃掉剩下的，「待接受」占到 55%）；窄屏照旧叠成一列 */
+:root:root .rbk-cols { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: stretch; gap: var(--card-gap); min-width: 0; }
+:root:root .rbk-col { min-width: 0; display: flex; flex-direction: column; }
+:root:root .rbk-col-list .bk-list.is-col { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: var(--s3); }
+:root:root .rbk-col-none { flex: 1 1 auto; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--s1); min-height: 160px; margin: 0; text-align: center; color: var(--text-muted); font-size: var(--fs-note); }
+:root:root .rbk-col-none-ic { font-style: normal; font-size: var(--fs-section); color: var(--text-muted); }
+:root:root .rbk-col-none small { color: var(--text-muted); font-size: var(--fs-min); }
+:root:root .rbk-col-more { align-self: center; margin-top: var(--s2); }
+/* UI-1208f D2：看板 | 列表切换条、列表视图、卡片标题整字省略（title 给全文）、流转记录缩进 */
+:root:root .rbk-viewbar { display: flex; justify-content: flex-end; }
+:root:root .rbk-list-card { padding-top: var(--card-pad); }
+:root:root .rbk-tbl-wrap { min-width: 0; overflow-x: auto; }
+:root:root .rbk-tbl { width: 100%; border-collapse: collapse; table-layout: fixed; }
+:root:root .rbk-tbl th { padding: var(--s2) var(--s3); text-align: start; font-weight: 500; font-size: var(--fs-note); color: var(--text-muted); border-bottom: 1px solid var(--line); white-space: nowrap; }
+:root:root .rbk-tbl td { padding: var(--s2) var(--s3); border-bottom: 1px solid var(--line-soft); vertical-align: middle; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+:root:root .rbk-tbl tr:hover td { background: var(--row-hover); }
+:root:root .rbk-tbl th:nth-child(1) { width: 24%; }
+:root:root .rbk-tbl th:nth-child(2) { width: 10%; }
+:root:root .rbk-tbl th:nth-child(3) { width: 17%; }
+:root:root .rbk-tbl th:nth-child(4) { width: 19%; }
+:root:root .rbk-tbl th:nth-child(5) { width: 10%; }
+:root:root .rbk-tbl th:nth-child(6) { width: 10%; }
+:root:root .rbk-tbl th:nth-child(7) { width: 10%; }
+:root:root .rbk-tbl-proj a { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+:root:root .rbk-tbl-why { white-space: nowrap; }
+:root:root .rbk-tbl-age { white-space: nowrap; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+:root:root .rbk-col .bk-proj { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; -webkit-line-clamp: unset; }
+:root:root .rbk-col .bk-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* 预览包 C · P3-2：编号（BLK-日期-流水）是给人引用的，不是给人读的——放在发布人后面、略淡的等宽数字，不隐藏（字号已是最小一档 --fs-min，不能再小） */
+:root:root .bk-code { font-variant-numeric: tabular-nums; opacity: .8; }
+:root:root .bk-timeline.ant-timeline { margin-inline-start: var(--s3); margin-top: var(--s2); padding: var(--s3) var(--s3) 0; border-radius: var(--r-ctl); background: var(--hover); }
+@container (max-width: 760px) {
+  :root:root .rbk-cols { grid-template-columns: minmax(0, 1fr); align-items: stretch; }
+  :root:root .rbk-col, :root:root .rbk-col.is-empty { flex: none; }
+  :root:root .rbk-col.is-empty { display: flex; flex-wrap: wrap; align-items: center; column-gap: var(--s3); padding-bottom: 0; }
+  :root:root .rbk-col.is-empty .rbk-col-none { padding-bottom: var(--s2); min-height: 0; flex-direction: row; justify-content: flex-start; }
+}
+/* 390：AI 球不压最后一栏 */
+@media (max-width: 767px) { :root:root .rbk { padding-bottom: var(--ai-safe); } }
+
+/* ④ 卡点卡片（BlockerList；复盘分栏 / 项目详情 / 客户详情共用） */
+:root:root .bk-list { display: flex; flex-direction: column; gap: var(--s3); min-width: 0; }
+:root:root .bk-none { margin: 0; color: var(--text-muted); font-size: var(--fs-note); }
+:root:root .bk-card { display: flex; flex-direction: column; gap: 6px; min-width: 0; padding: var(--s3); border: 1px solid var(--line); border-radius: var(--r-ctl); background: var(--panel); transition: background var(--t-fast) var(--ease); overflow-wrap: anywhere; }
+:root:root .bk-card:hover { background: var(--row-hover); }
+:root:root .bk-r1 { display: flex; align-items: flex-start; gap: var(--s2); min-width: 0; }
+:root:root .bk-proj { min-width: 0; font-weight: 600; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+:root:root .bk-st { display: inline-flex; align-items: center; gap: 6px; flex: none; font-weight: 600; }
+:root:root .bk-age { flex: none; margin-inline-start: auto; color: var(--text-muted); font-size: var(--fs-note); white-space: nowrap; font-variant-numeric: tabular-nums; }
+:root:root .bk-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 0 4px; color: var(--text-muted); font-size: var(--fs-note); min-width: 0; }
+:root:root .bk-reason { display: inline-flex; align-items: center; gap: 4px; min-width: 0; }
+:root:root .bk-sep { color: var(--text-muted); }
+:root:root .bk-flag { padding: 0 6px; border-radius: 999px; font-size: var(--fs-min); line-height: 18px; white-space: nowrap; }
+:root:root .bk-flag.is-bad { background: var(--danger-bg); color: var(--danger-text); }
+:root:root .bk-flag.is-warn { background: var(--warning-bg); color: var(--warning-text); }
+:root:root .bk-title { font-weight: 600; }
+:root:root .bk-desc { white-space: pre-wrap; }
+:root:root .bk-prog { display: flex; flex-direction: column; gap: 2px; font-size: var(--fs-note); }
+:root:root .bk-line { white-space: pre-wrap; }
+:root:root .bk-line.is-muted { color: var(--text-muted); }
+:root:root .bk-k { margin-inline-end: var(--s2); color: var(--text-muted); }
+:root:root .bk-foot { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s1) var(--s2); min-width: 0; margin-top: 2px; }
+:root:root .bk-id { min-width: 0; color: var(--text-muted); font-size: var(--fs-min); }
+:root:root .bk-acts { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--s1); margin-inline-start: auto; }
+:root:root .bk-acts .ant-btn-sm { min-height: var(--ctl-h-sm); }
+:root:root .bk-more.ant-btn { min-width: var(--hit); }
+:root:root .bk-when { color: var(--text-muted); font-size: var(--fs-min); }
+@media (max-width: 767px), (pointer: coarse) { :root:root .bk-acts .ant-btn { min-height: var(--hit-touch); } }
+@media (max-width: 767px), (pointer: coarse) {
+  :root:root :is(.rbk-more, .rbk-reset, .rbk-none-reset).ant-btn { min-height: var(--hit-touch); }
+  /* 范围分段：触屏点击区 44（同 L-A 导入导出） */
+  :root:root .rbk-scope .ant-segmented-item-label { min-height: var(--hit-touch); line-height: var(--hit-touch); }
+}
+/* 「我已完成」框：每格有标签，格间 12 */
+:root:root .bk-done-form { display: flex; flex-direction: column; gap: var(--s3); }
+/* ==============================================================   设计语言 H-B（11-22，全站外壳：左栏 / 顶栏、⌘K、铃铛；依据 现在-首页-20261121.md H1 / H2 / H3）。
+   ===================================================================== */
+/* H-新11：铃铛的红数收进钮的右上角（NoticeBell 不给 offset）：不压出 32 的钮、不压到左栏边，99+ 也一样；
+   窄栏（rail-mini）同一条 */
+:root:root .notice-bell-badge > .ant-badge-dot {
+  top: 6px; right: 6px; inset-inline-end: 6px; width: 6px; height: 6px; min-width: 6px; transform: none; transform-origin: 100% 0%; pointer-events: none;
+  background: var(--danger); box-shadow: none; opacity: .85;
+}
+/* D01：计数、分组小标题、通知时间、⌘K / ⌘J 提示从 faint 提到 muted（faint 只留给占位字和停用） */
+:root:root :is(.rail-num, .chat-g-h, .cmdk-sec, .notice-meta, .rail-search kbd, .rail-ask-k) { color: var(--text-muted); }
+/* H-新10：⌘K 底部只一行三颗键，放不下也不折 */
+:root:root .cmdk-foot-one { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* ---------- 设计语言 L-B · 客户列表表格、批量条、仅项目、看板（11-22） ---------- */
+/* L-新9 钉住列边上那道渐隐：原来贴边压一层墨色、从表头通到底，像一根滚动条；现在只留底色淡出，宽收成 --edge-fade（24）。
+   滑到钉住列底下的字（国家「土耳其」，L-新8 后半）是淡出去的，不是一刀切成半截再压一道灰边 */
+:root:root .list :is(.ant-table-cell-fix-end, .ant-table-container)::after {
+  width: var(--edge-fade); background: linear-gradient(to left, var(--panel), transparent);
+}
+:root:root .list .ant-table-cell-fix-start::after {
+  width: var(--edge-fade); background: linear-gradient(to right, var(--panel), transparent);
+}
+/* 选中 / 悬停的行底色不同：渐隐接这一行自己的底色，不在浅蓝底上透出一截白 */
+:root:root .list .ant-table-row:hover > .ant-table-cell-fix-end::after { background: linear-gradient(to left, var(--row-hover), transparent); }
+:root:root .list .ant-table-row:hover > .ant-table-cell-fix-start::after { background: linear-gradient(to right, var(--row-hover), transparent); }
+:root:root .list .ant-table-row-selected > .ant-table-cell-fix-end::after { background: linear-gradient(to left, var(--brand-bg), transparent); }
+:root:root .list .ant-table-row-selected > .ant-table-cell-fix-start::after { background: linear-gradient(to right, var(--brand-bg), transparent); }
+/* L-新14 批量条：表格单独成一层（isolation），钉住列的层级（antd 按列数算，二三十）只在表格里比，浮起的批量条（z 5）不再被客户列压住 */
+:root:root .cu-morph-wrap .list .ant-table-wrapper { isolation: isolate; }
+/* D20 筛选行「只看…」胶囊：同筛选控件一个高（32），圆角、字号同全站标签；关闭钮点得中 */
+:root:root .ant-tag.list-chip { margin: 0; height: var(--ctl-h); display: inline-flex; align-items: center; padding-inline: var(--s3); font-size: var(--fs-note); }
+/* D20 表格里的小标签一套：回收状态（三态，tri-state-ui.css 自写的 20 高）和全站 antd 标签同高 22、全圆角、12 号字；
+   沉睡接中性灰（--tag-bg / --tag-fg），待回收（要人处理）橙不变 */
+:root:root .tri-tag { height: 22px; line-height: 22px; }
+:root:root .tri-tag.tri-沉睡 { background: var(--tag-bg); color: var(--tag-fg); }
+/* D30 看板卡悬停只换底色（规范：悬停只换底色），不再浮起换阴影；拖着的卡片照旧浮起，只看进度的卡片悬停不变 */
+:root:root .pipe-card:not(.pipe-card-ro, .is-dragging):hover { background: var(--row-hover); box-shadow: var(--shadow-card); }
+:root:root .pipe-card.pipe-card-ro:hover { box-shadow: var(--shadow-card); }
+:root:root .pipe-card { transition: background var(--t-fast) var(--ease), box-shadow var(--t-fast) var(--ease); }
+/* 「仅项目」小表的「个项目」：只在手机宽两排摆法里出（电脑宽有列头「项目数」） */
+:root:root .cust-ponly-unit { display: none; }
+@media (min-width: 768px) {
+  /* F-040 / L-新11：仅项目小表后四列（负责人、级别、客户状态、最近跟进）他永远看不到、一直空着，却占了 32% 宽，
+     1024 宽客户名那列只剩 ~47px；这里不摆这四列，宽度还给客户名 */
+  :root:root .cust-ponly-r { grid-template-columns: minmax(0, 1fr) 96px 12% 14% 14% 9%; }
+  :root:root .cust-ponly-r > :nth-child(n + 7) { display: none; }
+}
+@media (max-width: 767px) {
+  /* L-新14 批量条：手机宽靠左、右边让出 --ai-safe（72），不压在右下 AI 球上；放不下就在条里折行（折行后圆角换卡片档） */
+  :root:root .list-sel.list-sel-float { margin-inline: 0 auto; max-width: calc(100% - var(--ai-safe)); border-radius: var(--r-card); row-gap: var(--s1); }
+  /* L-新11「仅项目」小表 390：标题不折成两行、说明折行写完；列头收起，每位客户两排——
+     ①「仅项目」+ 客户名（折行写完，不省略，一点不再冒黑气泡盖住整行）②编号 · 类型 · 地区 · 节点 · N 个项目（空的不摆）。
+     原来十列网格（96px + 81%）在 358 宽里把客户名那列挤成 0 宽（3703 实操 F-040 截图） */
+  :root:root .cust-ponly-h { flex-wrap: wrap; row-gap: 2px; }
+  :root:root .cust-ponly-h > :first-child { flex: none; }
+  :root:root .cust-ponly-h .muted { flex: 1 1 200px; white-space: normal; overflow: visible; }
+  :root:root .cust-ponly-head { display: none; }
+  :root:root .cust-ponly-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s1) var(--s3); padding: var(--s2) var(--s3); }
+  :root:root .cust-ponly-head + .cust-ponly-row { border-top: 0; }
+  :root:root .cust-ponly-row > .cust-ponly-c { padding: 0; flex: none; max-width: 100%; font-size: var(--fs-note); color: var(--text-muted); }
+  :root:root .cust-ponly-row > .cust-ponly-c:empty { display: none; }
+  :root:root .cust-ponly-row > .cust-ponly-name { flex: 1 0 100%; align-items: flex-start; overflow: visible; font-size: var(--fs-body); color: var(--ink); }
+  :root:root .cust-ponly-row > .cust-ponly-name > a { white-space: normal; overflow: visible; overflow-wrap: anywhere; }
+  :root:root .cust-ponly-unit { display: inline; }
+}
+/* L-B · 行内动作 .row-act 一种款（D09，落地计划「只在 L-B 改一次」）：带字的行内按钮（领取、录投入、详情、恢复、展开……）是文字按钮——
+   蓝字、不带框、悬停浅蓝底；行上不标红。只剩图标的（⋯、编辑、停用，本来就是 type="text"）不变。触屏点击区 44 照旧（上面 pointer: coarse 那条）。
+   用在：渠道、客户列表、公海、成员表（跟进计划行尾是 .plan-row-act 图标钮，不用这一款） */
+:root:root .ant-btn.row-act.ant-btn-variant-outlined { border-color: transparent; background: transparent; box-shadow: none; color: var(--brand); padding-inline: var(--s1); }
+:root:root .ant-btn.row-act.ant-btn-variant-outlined:not(:disabled):hover { border-color: transparent; background: var(--brand-bg); color: var(--brand-deep); }
+:root:root .ant-btn.row-act.ant-btn-variant-outlined:disabled { border-color: transparent; background: transparent; color: var(--text-faint); }
+/* D37 补（L-A 补点发现）：市场管理客户页（我分出去的）的「看板」视图，筛选在看板上方 .pipe-top，不在 .list-bar——
+   「全部成员 / 全部创建人 / 全部进程」占位字也墨色，和「全部阶段」（选中值）一个颜色。销售客户页的看板筛选仍是 .list-bar，上面 L-A 那条已管 */
+:root:root :is(.cu-morph-wrap, .cust-market) .pipe-top .ant-select-placeholder { color: var(--ink); }
+/* ===== 设计语言 C-A2（11-22，落地计划-三页设计）：渠道筛选 + 列表 ===== */
+/* C1 筛选：下拉「全部主渠道 / 全部属性 / 全部负责人」墨色（D37，同客户页 L-A）；「更多筛选」1200 起写字 */
+@media (min-width: 1200px) and (max-width: 1439px) {
+  :root:root .chan-list .cf-more-t { display: inline; }
+}
+@media (max-width: 767px) {
+  /* 390（D06，同客户页 L-A 摆法）：① 搜索 + 重置 ② 下拉两两一排 + 更多筛选；「列」在第一排右端 */
+  :root:root .chan-list .list-bar > .ant-space { order: 1; flex-basis: 100%; }
+  :root:root .chan-list .list-bar > .ant-space > .ant-space-item { order: 2; min-width: 0; }
+  :root:root .chan-list .list-bar > .ant-space > .ant-space-item:has(> .ant-input-affix-wrapper) { order: 0; flex: 1 1 200px; }
+  :root:root .chan-list .list-bar > .ant-space > .ant-space-item > .ant-input-affix-wrapper { width: 100% !important; }
+  :root:root .chan-list .list-bar > .ant-space > .ant-space-item:has(> .list-reset) { order: 1; flex: none; }
+  :root:root .chan-list .list-bar > .ant-space > .ant-space-item:has(> .ant-select) { flex: 1 1 120px; }
+  :root:root .chan-list .list-bar > .ant-space > .ant-space-item > .ant-select { width: 100% !important; }
+}
+/* C3 表格卡头：「渠道（N）· 统计：…」+「?」 */
+:root:root .chan-period-note.chan-list-head { align-items: center; gap: var(--s1) var(--s2); min-height: var(--card-head-h); margin: 0; }
+:root:root .chan-list-head .section-title { font-size: var(--fs-section); font-weight: 600; }
+:root:root .chan-list-head .chan-period-label { font-weight: 400; color: var(--text-muted); }
+/* C4 列表：「—」没有数据（--empty-fg），「0」照数字色（C-新5）；表头「?」；末行不被 AI 球盖（D40） */
+:root:root .chan-empty { color: var(--empty-fg); }
+:root:root .chan-th { display: inline-flex; align-items: center; gap: var(--s1); }
+/* 「?」的 ::after 点击区（--hit 28）比 16 的圈每边多出 6px，在 nowrap 的表头里算作字冲出盒子（PR #413 排版闸门「有效线索? 字宽 79，盒子 73」）。
+   右边先留出这一截：点击区不伸到排序箭头上，盒子也装得下 */
+:root:root .chan-th:has(> .chan-dash-q:last-child) { padding-inline-end: calc((var(--hit) - 16px) / 2); }
+:root:root .chan-list { padding-bottom: var(--ai-safe); }
+

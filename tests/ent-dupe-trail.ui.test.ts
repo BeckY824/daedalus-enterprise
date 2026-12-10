@@ -5,6 +5,7 @@
  * 「谁能看」口径待 Even 定：下面按当前实现（系统管理员 / 负责人 / 负责人直属上级）断言，口径改了这里一起改。
  * 时间：固定注入的时钟（基准毫秒数 + 分钟差），不写死日历日期。
  */
+import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build } from "esbuild";
 import { readFileSync } from "node:fs";
@@ -45,7 +46,7 @@ async function 开(w: number, props: { 条数: number; 总数: number; 特殊?: 
   page.on("pageerror", (e) => errors.push(e.message));
   await page.route("http://dupetrail.test/**", (r) => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
   await page.goto("http://dupetrail.test/customers/a");
-  await page.addStyleTag({ path: path.resolve("src/app/globals.css") });
+  await page.addStyleTag({ content: 读全局样式() });
   await page.addStyleTag({ path: path.resolve("src/app/(app)/customers/[id]/dupe-trail.css") });
   // 客户名下那一行的壳：只为摆位（左右内边距 16、flex 折行），样式走样式表不写行内
   await page.addStyleTag({ content: ".h-page{padding:0 16px}.h-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px}" });
