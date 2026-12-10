@@ -26,7 +26,8 @@ const 版面门槛: Record<string, string> = {
   "app/styles/16-pool.css (max-width: 1799px)": "AI 面板常驻时 xl 栅格重映射：正文 = 窗口 - 左栏 220 - 面板 380，窗口 1800 正文才有 1200",
   "components/AppShell.tsx (max-width: 1599px)": "AI 面板能不能常驻（面板放不下），面板 380 + 左栏 220 + 正文下限",
   "app/(app)/customers/CustomersView.tsx (max-width: 1599px)": "UI-08 1e：客户表 1200–1599 宽用紧凑列宽、项目数 / 预计签约默认收进「列」；1600 起各列放得下（同 AppShell 面板放不下的那条线）",
-  "app/(app)/customers/cust-first-frame.css (min-width: 1600px)": "UI-08 1e 首帧：与上一条同一条线的另一侧——服务端按 1200–1599 出版面，1600 以上水合前先藏表格区、不画错的列"
+  "app/(app)/customers/cust-default-cols.css (min-width: 1200px) and (max-width: 1599px)": "UI-08 1e 首帧：与上一条同一条线——1200–1599 且没动过「列」设置时，项目数 / 预计签约由 CSS 收起（服务端始终出这两列，首帧与稳定后一致、不藏表格区）",
+  "app/(app)/customers/CustomersView.tsx (min-width: 1200px)": "同上：DataList 默认态按宽收的查询（只给「列」菜单的勾按 CSS 实际收没收来显示）"
 };
 
 function 所有源文件(dir: string, 后缀: RegExp): string[] {

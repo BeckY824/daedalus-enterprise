@@ -92,7 +92,7 @@ import { 客户抬头, 客户显名, type 抬头节点格 } from "@/lib/enterpri
 import { 出错原话 } from "@/lib/stale-deploy";
 import { 切我分出去的去掉, 触点显示名, type 来源筛选组 } from "@/lib/enterprise/customer-source-filter";
 import FilterSelect from "@/components/FilterSelect";
-import "./cust-first-frame.css";
+import "./cust-default-cols.css";
 
 /** 「新增客户」弹窗（10-31 P5，整套建档向导）：点了才要，单拆一包，不压客户列表首屏 JS（速度闸门 850 KB） */
 // 客户看板（U-客户-06）只在切到「看板」时用，连同分页条单独一块，别压在客户列表首屏（速度闸门）
@@ -1011,8 +1011,9 @@ export default function CustomersView({
   // UI-08 2-二-1e：1200–1599 宽（1440 / 1280）三态没开也用紧凑列宽、项目数 / 预计签约默认收进「列」（同三态开着的做法），负责人 / 最近跟进 / 国家不再被推出可视区；1024 及以下照旧内部横滚、不动
   const 中宽 = useNarrow("(min-width: 1200px) and (max-width: 1599px)", true);
   const 紧凑 = 三态挤 || (企业 && 中宽);
-  // 首帧不闪：服务端不知道窗口宽，按 1200–1599 出（上面 useNarrow 的服务端值）；其余宽水合后才换成真值。水合那一遍 已水合 = false（和服务端一致），换真值那一遍 = true；
-  // 没定（已水合 = false）之前，页面级 CSS（cust-first-frame.css）只在 1200–1599 以外的宽度把表格区先藏住（visibility，占位不动），换好再显示——不靠 JS 判宽改状态，错的版面不会画出来
+  // 首帧不闪：「项目数」「预计签约」始终在服务端那一份列定义里（不靠 JS 判宽决定在不在）；1200–1599 且用户没动过「列」设置（默认态）时，由页面级 CSS（cust-default-cols.css）把这两列
+  // 连同 colgroup 的 col 一起收起、表格总宽也扣掉它们；动过「列」设置的按用户偏好由 JS 显隐（DataList 的 默认态按宽收）。三态开着是另一回事（那条一直收，不看宽）
+  // 其余列的宽度（宽()）仍随 紧凑 在水合后换一次（只是宽窄，不增减列）
   const 宽 = (常: number, 三态开: number) => (紧凑 ? 三态开 : 常);
   // D20：筛选行「只看…」胶囊同筛选控件一个高（32，.list-chip），不再各写各的内边距
   // L-新8：号码不再被省略号截掉——「联系电话」列宽按这一页最长的号码给（数字、+、空格按 0.62em，中文 1em；
@@ -1132,7 +1133,8 @@ export default function CustomersView({
       // 三态开着默认收进「列」（PR #384，用户定方案 A「收起项目数」）：给默认显示的「联系电话」腾位置，1280 宽内部横滚压在 80 以内、1366 不横滚。
       // 只认三态开着之后在「列」里主动勾出来的：列设置存的是全部可见列，三态开着动过任何一列的老设置都带着 projectCount，那不算主动。
       // 所以三态开着换一个存键「+projectCount」，老设置里的 projectCount 不算（留着不删，三态关了照旧生效）；勾上就一直显示，取消又收起。三态关着不变
-      title: "项目数", key: "projectCount", width: 72, ...(紧凑 ? { 默认: false, 存键: "+projectCount" } : {}),
+      title: "项目数", key: "projectCount", width: 72, ...(三态挤 ? { 默认: false, 存键: "+projectCount" } : {}),
+      ...(企业 ? { 默认态按宽收: true } : {}),
       render: (_: unknown, r: CustomerRow) => <span className="nowrap">{项目概况[r.id]?.项目数 ?? 0}</span>,
     }] satisfies 列<CustomerRow>[] : []),
     /*
@@ -1171,7 +1173,8 @@ export default function CustomersView({
     // 外贸不摆预计签约（2026-10-05 外贸客户：「没有意义」——采购时间点看商机的询盘时间）
     // 三态开着默认收进「列」（11-17 客户抬头 PR-1）：给默认显示的「编号」腾位置，1280 宽照旧不出表格内部横滚；要看的人在「列」里勾回来
     ...(外贸 ? [] : [{
-      title: "预计签约", key: "expectedSignAt", dataIndex: "expectedSignAt", width: 宽(116, 100), ...(紧凑 ? { 默认: false } : {}),
+      title: "预计签约", key: "expectedSignAt", dataIndex: "expectedSignAt", width: 宽(116, 100), ...(三态挤 ? { 默认: false } : {}),
+      ...(企业 ? { 默认态按宽收: true } : {}),
       render: (v: string | null) => <span className="muted nowrap">{有值(v) ? fmtDate(v) : 空值符}</span>,
     }]),
     /*
@@ -1529,7 +1532,7 @@ export default function CustomersView({
       {阶段太多 && <div role="status" className="cust-too-many">结果太多，请再加筛选条件</div>}
       {/* 看板视图：看板（ProjectsView 客户页）的分配、「→ 还有 N 列」画进筛选行右端那一格（board-slot.ts），不在看板上面另占一行 */}
       <看板工具位.Provider value={看板体 !== undefined ? 工具位 : undefined}>
-      <div ref={变形包} className={!已水合 && 企业 ? "cu-morph-wrap cust-first-frame" : "cu-morph-wrap"}>
+      <div ref={变形包} className="cu-morph-wrap">
       <DataList<CustomerRow>
         白底
         浮起操作条
@@ -1542,6 +1545,7 @@ export default function CustomersView({
         // 企业版每格一行、放不下省略号悬停看全（11-01 会议 §11）
         单行={企业}
         不可勾={只读的.size ? (r) => 只读的.has(r.id) : undefined}
+        默认态按宽收={企业 ? { 类: "cust-mid-hide", 查询: "(min-width: 1200px) and (max-width: 1599px)" } : undefined}
         空库={空库}
         没对上={
           公海里匹配 > 0 || 公海里隐藏 > 0 ? (
