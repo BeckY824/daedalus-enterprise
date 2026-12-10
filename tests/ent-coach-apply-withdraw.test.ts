@@ -37,6 +37,7 @@ const 纯教 = "ap_coach"; // coach
 const 老板 = "ap_boss"; // director
 const 他 = "ap_other"; // sales：别人的项目负责人
 const 别销售 = "ap_peer"; // sales，不是负责人
+const 销教 = "ap_salescoach"; // sales + coach，非负责人、非组员（3703 实操：撤回被限定挡成 0 行）
 
 const 作为 = <T,>(id: string, f: () => Promise<T>) => 以谁的身份(id, f);
 const 我 = (id: string) => ({ id, role: "SALES" });
@@ -69,7 +70,7 @@ beforeAll(async () => {
   await raw.$executeRawUnsafe('UPDATE "Customer" SET referrerCustomerId = NULL, attributionCustomerId = NULL');
   await raw.$executeRawUnsafe('DELETE FROM "Customer"');
   await raw.$executeRawUnsafe('DELETE FROM "User"');
-  for (const id of [叠, 纯教, 老板, 他, 别销售]) await raw.user.create({ data: { id, email: `${id}@x.com`, name: id, password: "x", role: "SALES", active: true } });
+  for (const id of [叠, 纯教, 老板, 他, 别销售, 销教]) await raw.user.create({ data: { id, email: `${id}@x.com`, name: id, password: "x", role: "SALES", active: true } });
   await raw.entMember.createMany({
     data: [
       { userId: 叠, bizRole: "project_ops,coach" },
@@ -77,6 +78,7 @@ beforeAll(async () => {
       { userId: 老板, bizRole: "director" },
       { userId: 他, bizRole: "sales" },
       { userId: 别销售, bizRole: "sales" },
+      { userId: 销教, bizRole: "sales,coach" },
     ],
   });
   await 存设置(规则.按组织看客户.key, true);
@@ -103,7 +105,7 @@ describe("入组申请：结局项目、撤回与同时处理（P-教练-28 12-1
     const 乙行 = (await 行(p2.id, 纯教))!;
     for (const [p, r] of [[p1, "丢单"], [p2, "重复线索"]] as const) await raw.project.update({ where: { id: p.id }, data: { result: r } });
     expect((await 作为(他, () => 待我批的申请(我(他)))).some((x) => [p1.id, p2.id].includes(x.projectId))).toBe(false);
-    expect(await 作为(他, () => 批入组申请(我(他), 甲行.id, true))).toMatchObject({ ok: false, error: expect.stringContaining("已经结束") });
+    expect(await 作为(他, () => 批入组申请(我(他), 甲行.id, true))).toMatchObject({ ok: false, 已清掉: true, error: expect.stringContaining("已经结束") }); // 已清掉 = 前端据此收掉收件箱卡片
     expect(await 行(p1.id, 纯教)).toBeNull(); // 没进组、行已作废
     expect(await 作为(他, () => 批入组申请(我(他), 乙行.id, false))).toMatchObject({ ok: true }); // 拒绝照常
     expect(await 行(p2.id, 纯教)).toBeNull();
@@ -143,6 +145,17 @@ describe("入组申请：结局项目、撤回与同时处理（P-教练-28 12-1
     expect((await 行(p.id, 叠))?.inviteStatus).toBe("JOINED");
   });
 
+  it("销售 + 教练（非负责人、非组员）申请后能撤回：走真实限定层，行被删掉、别人的行不动、不能删别人的", async () => {
+    const p = await 项("销教撤回", 他);
+    expect(await 申请(销教, p.id)).toMatchObject({ ok: true });
+    await 申请(纯教, p.id);
+    expect((await 行(p.id, 销教))?.inviteStatus).toBe("APPLYING");
+    expect(await 作为(销教, () => 撤回入组申请(我(销教), p.id))).toMatchObject({ ok: true });
+    expect(await 行(p.id, 销教)).toBeNull();
+    expect((await 行(p.id, 纯教))?.inviteStatus).toBe("APPLYING");
+    expect(await 作为(销教, () => 撤回入组申请(我(销教), p.id))).toMatchObject({ ok: false });
+  });
+
   it("批与撤回同时发生：状态条件更新，先落库的算，另一方拿「已处理过」；批准后不被撤回删掉、撤回后不被批准复活", async () => {
     const p = await 项("同时处理", 他);
     await 申请(纯教, p.id);
@@ -178,5 +191,12 @@ describe("入组申请：结局项目、撤回与同时处理（P-教练-28 12-1
       expect(await 作为(纯教, () => 撤回入组申请(我(纯教), p.id))).toMatchObject({ ok: false });
     } finally { 视图.切换中 = false; }
     expect((await 行(p.id, 纯教))?.inviteStatus).toBe("APPLYING");
+  });
+});
+
+describe("收件箱卡片：作废返回后收掉（静态守门）", () => {
+  it("InviteInbox 批申请遇到「已清掉」就收起该卡并刷新，不留同意 / 拒绝", () => {
+    const src = fs.readFileSync(path.resolve(__dirname, "../src/app/(app)/projects/InviteInbox.tsx"), "utf8");
+    expect(src).toMatch(/已清掉[\s\S]{0,200}set收起的[\s\S]{0,80}router\.refresh\(\)/);
   });
 });
