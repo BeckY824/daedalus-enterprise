@@ -92,13 +92,14 @@ export async function 校验(行们: 确认行[], db: Prisma.TransactionClient |
   const 找接手人 = async (登录名: string): Promise<{ id: string } | string> => {
     const 缓 = 接手缓存.get(登录名);
     if (缓 !== undefined) return 缓 ?? "找不到这位接手人";
-    const u = await db.user.findFirst({ where: { email: { in: [登录名, `${登录名}@import.invalid`] } }, select: { id: true, active: true, entMember: { select: { bizRole: true } } } });
+    const u = await db.user.findFirst({ where: { email: { in: [登录名, `${登录名}@import.invalid`] } }, select: { id: true, active: true } });
+    const 员 = u ? await db.entMember.findUnique({ where: { userId: u.id }, select: { bizRole: true } }) : null;
     let 话: string | null = null;
     if (!u) 话 = "找不到这位接手人（登录名不对）";
     else if (!u.active) 话 = "接手人已停用，要在职的";
     else {
-      const 角 = (u.entMember?.bizRole ?? "").split(",").map((s) => s.trim());
-      if (!角.some((r) => 销售角色们.includes(r))) 话 = "接手人不是销售 / 销售管理";
+      const 角 = (员?.bizRole ?? "").split(",").map((x: string) => x.trim());
+      if (!角.some((r: string) => 销售角色们.includes(r))) 话 = "接手人不是销售 / 销售管理";
     }
     接手缓存.set(登录名, 话 ? null : u!.id);
     return 话 ?? { id: u!.id };
@@ -178,17 +179,16 @@ export async function 无效结束(me: { id: string }, projectId: string, 现在
     const p = await tx.project.findUnique({ where: { id: projectId } });
     if (!p) return { ok: false as const, error: "项目不在了" };
     if (p.result) return { ok: false as const, error: "项目已经有结局" };
-    const 结局 = p.phase === "线索" ? 企业版字典.出口们.线索[1].结局 : "丢单";
-    if (!结局) return { ok: false as const, error: "认不出阶段" };
+    const 结局 = p.phase === "线索" ? "线索流失" : "丢单";
     await 改项目节点(tx, {
       projectId: p.id,
       从: { phase: p.phase, node: p.node, result: p.result },
       到: { phase: p.phase, node: p.node, result: 结局 },
-      操作人: me.id,
+      操作人: me,
       另写: { closedAt: 现在, nextStepAt: null, nextStepText: null },
       留痕: { userId: me.id, at: 现在, reason: 无效原因 },
       状态重算: { 开, 客户ids: [p.customerId] },
-    } as Parameters<typeof 改项目节点>[1]);
+    });
     return { ok: true as const };
   });
 }
@@ -204,11 +204,11 @@ export async function 回潜客培育(me: { id: string }, projectId: string, 现
       projectId: p.id,
       从: { phase: p.phase, node: p.node, result: p.result },
       到: { phase: "线索", node: 节点, result: null },
-      操作人: me.id,
+      操作人: me,
       另写: { closedAt: null, nextStepAt: null, nextStepText: null },
       留痕: { userId: me.id, at: 现在, reason: "E-1157 继续潜客培育" },
       状态重算: { 开, 客户ids: [p.customerId] },
-    } as Parameters<typeof 改项目节点>[1]);
+    });
     return { ok: true as const };
   });
 }

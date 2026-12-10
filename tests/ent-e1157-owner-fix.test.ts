@@ -13,6 +13,8 @@ vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), requireUser: a
 
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
+import { 写xlsx } from "@/lib/xlsx-write";
+import { 读xlsx } from "@/lib/import/xlsx";
 import { 读csv, 读确认行, 规整去向, 校验, 执行, 回滚 } from "@/lib/enterprise/owner-fix-e1157";
 
 const 钟 = new Date(Date.UTC(2099, 0, 5, 3, 0, 0));
@@ -52,6 +54,12 @@ describe("读表", () => {
     expect(规整去向("②分配给指定销售")).toBe("分配给指定销售");
     expect(规整去向("③ 退回公海")).toBe("退回公海");
     expect(规整去向("乱写")).toBeNull();
+  });
+  it("xlsx：第一行说明 + 表头，读得出行", () => {
+    const b = 写xlsx([{ 名: "确认表", 表头: ["说明一句"], 行: [["项目编号", "项目名", "客户编号", "客户名", "当前阶段", "在跟金额", "去向", "接手人登录名", "备注"], ["p9", "n", "NO.00009", "c", "订单·生产备货", 5, "无效结束", "", ""]] }]);
+    const r = 读确认行(读xlsx(b));
+    expect(r.错).toEqual([]);
+    expect(r.行.map((x) => [x.项目编号, x.去向原文])).toEqual([["p9", "无效结束"]]);
   });
   it("缺表头报错", () => { expect(读确认行([["a", "b"]]).错[0].话).toMatch(/表头/); });
 });
