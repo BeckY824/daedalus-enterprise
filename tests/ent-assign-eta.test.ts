@@ -196,18 +196,18 @@ describe("谁能看", () => {
   it("设置「线索分配」那一屏：组长那一屏只有本组几行带数，别的写空；市场那一屏只有本线、系统管理员全有", async () => {
     await 自动分一条();
     当(组长, "组长");
-    const 组长看 = (await 本月分配情况())!;
+    const 组长看 = (await 本月分配情况(true))!;
     const 格 = (行们: typeof 组长看, id: string) => 行们.find((r) => r.userId === id)?.轮到;
     expect(格(组长看, 内[1])).toEqual({ 数: 0 });
     expect(格(组长看, 内[4])).toBeNull();
     expect(组长看.some((r) => r.userId === 外一)).toBe(false); // E-1128：外贸行在本线之外，不出现
     当(市场, "市场");
-    const 市场看 = (await 本月分配情况())!;
+    const 市场看 = (await 本月分配情况(true))!;
     expect(格(市场看, 内[4])).toEqual({ 数: 3 });
     // E-1128：内贸市场管理这一屏只有内贸的行，外贸成员不出现；系统管理员全有
     expect(市场看.some((r) => r.userId === 外一)).toBe(false);
     当(老板, "老板");
-    expect(格((await 本月分配情况())!, 外一)).toEqual({ 数: 0 });
+    expect(格((await 本月分配情况(true))!, 外一)).toEqual({ 数: 0 });
     // 销售管理自己不参加自动分配：他那一行没有数
     expect(格(市场看, 组长)).toBeNull();
   });

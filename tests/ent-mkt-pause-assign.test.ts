@@ -145,7 +145,7 @@ describe("市场管理拨暂停 / 允许", () => {
 describe("E-1128 市场管理只管自己这条业务线", () => {
   it("外贸市场管理看不到、也改不了内贸成员（越权调接口被拒、存的不变、不留痕）；内贸市场管理对外贸同理", async () => {
     当(外贸市场);
-    expect((await 本月分配情况())!.map((r) => r.userId)).toEqual([销售乙]);
+    expect((await 本月分配情况(true))!.map((r) => r.userId)).toEqual([销售乙]);
     for (const 目标 of [销售, 销管]) {
       expect(await 设自动分配参与(目标, "暂停")).toMatchObject({ ok: false, error: expect.stringContaining("只能管自己业务线") });
     }
@@ -162,11 +162,19 @@ describe("E-1128 市场管理只管自己这条业务线", () => {
     名字[无线] = "市场丁";
     await prisma.entMember.create({ data: { userId: 无线, bizRole: "marketing_mgr" } });
     当(无线);
-    expect((await 本月分配情况())!.length).toBe(0);
+    expect((await 本月分配情况(true))!.length).toBe(0);
     expect(await 设自动分配参与(销售, "暂停")).toMatchObject({ ok: false, error: expect.stringContaining("只能管自己业务线") });
     当(老板);
     expect(await 设自动分配参与(销售, "暂停")).toEqual({ ok: true });
     expect(await 设自动分配参与(销售乙, "暂停")).toEqual({ ok: true });
+  });
+});
+
+describe("E-1128 范围只到设置那一屏：分配弹窗的候选人不按线收敛", () => {
+  it("不传按线收敛（弹窗用）：外贸市场管理照样看到内贸成员；传 true（设置页）只剩本线", async () => {
+    当(外贸市场);
+    expect((await 本月分配情况())!.map((r) => r.userId).sort()).toEqual([销管, 销售, 销售乙].sort());
+    expect((await 本月分配情况(true))!.map((r) => r.userId)).toEqual([销售乙]);
   });
 });
 
@@ -175,7 +183,7 @@ describe("E-1128 设配额也要同线", () => {
   it("改权限勾了市场管理：外贸市场管理看不到内贸行、行上无按钮；跨线设配额被拒、库不变、不留痕；本线照常", async () => {
     await setSetting(改权限key, { 线索配额: ["市场管理"] });
     当(外贸市场);
-    const 行 = (await 本月分配情况())!;
+    const 行 = (await 本月分配情况(true))!;
     expect(行.map((r) => r.userId)).toEqual([销售乙]);
     expect(行[0]).toMatchObject({ 能设配额: true });
     expect(await 设配额(销售, 5)).toMatchObject({ ok: false, error: expect.stringContaining("只能管自己业务线") });
@@ -191,7 +199,7 @@ describe("E-1128 设配额也要同线", () => {
     名字[外总] = "外总";
     await prisma.entMember.create({ data: { userId: 外总, bizRole: "director", line: "外贸" } });
     当(外总);
-    expect((await 本月分配情况())!.map((r) => r.userId)).toEqual([销售乙]);
+    expect((await 本月分配情况(true))!.map((r) => r.userId)).toEqual([销售乙]);
     expect(await 设配额(销售, 5)).toMatchObject({ ok: false, error: expect.stringContaining("只能管自己业务线") });
     expect(await prisma.entLeadQuota.count()).toBe(0);
     expect(await 设配额(销售乙, 6)).toEqual({ ok: true });
@@ -213,18 +221,18 @@ describe("设置页数据（本月分配情况）", () => {
   it("市场管理看全部能接的人；每行能选：允许 / 暂停，禁止的那行空；系统管理员三态；销售管理不能改", async () => {
     await 设自动分配参与(销售乙, "禁止");
     当(市场);
-    const 行 = (await 本月分配情况())!;
+    const 行 = (await 本月分配情况(true))!;
     // E-1128：内贸市场管理只看内贸的行，外贸的销售乙不出现
     expect(行.map((r) => r.userId).sort()).toEqual([销管, 销售].sort());
     expect(行.find((r) => r.userId === 销售)).toMatchObject({ 能改参与: true, 参与可选: ["允许", "暂停"] });
     当(外贸市场);
-    expect((await 本月分配情况())!.map((r) => r.userId)).toEqual([销售乙]);
-    expect((await 本月分配情况())!.find((r) => r.userId === 销售乙)).toMatchObject({ 参与状态: "禁止", 能改参与: false, 参与可选: [] });
+    expect((await 本月分配情况(true))!.map((r) => r.userId)).toEqual([销售乙]);
+    expect((await 本月分配情况(true))!.find((r) => r.userId === 销售乙)).toMatchObject({ 参与状态: "禁止", 能改参与: false, 参与可选: [] });
     当(老板);
-    expect((await 本月分配情况())!.map((r) => r.userId).sort()).toEqual([销管, 销售, 销售乙].sort());
-    expect((await 本月分配情况())!.every((r) => r.参与可选.length === 3)).toBe(true);
+    expect((await 本月分配情况(true))!.map((r) => r.userId).sort()).toEqual([销管, 销售, 销售乙].sort());
+    expect((await 本月分配情况(true))!.every((r) => r.参与可选.length === 3)).toBe(true);
     当(销管);
-    expect((await 本月分配情况())!.some((r) => r.能改参与)).toBe(false);
+    expect((await 本月分配情况(true))!.some((r) => r.能改参与)).toBe(false);
   });
 });
 
