@@ -338,7 +338,7 @@ export async function 合并预览(db: 库, 留下id: string, 并掉id: string, 
     行("来源渠道", A.channel?.name ?? "", B.channel?.name ?? "", true),
     行("渠道触点", A.touchpoint ?? "", B.touchpoint ?? "", true),
     行("创建人", 人.get(A.creator?.userId ?? "") ?? "", 人.get(B.creator?.userId ?? "") ?? "", true),
-    行("客户分配", A.assignWay ?? "", B.assignWay ?? "", true),
+    行("分配方式", A.assignWay ?? "", B.assignWay ?? "", true),
     ...(藏B ? [] : [行("业务线", A.bizLine ?? "", B.bizLine ?? "")]),
     行("客户类型", A.customerType ?? "", B.customerType ?? ""),
     行("客户属性", A.customerAttr ?? "", B.customerAttr ?? ""),
@@ -1222,7 +1222,7 @@ async function 挪回(tx: Tx, 原文: string, A: string, B: string, A退回: num
     }
     if (改.客户分配) {
       if (现?.assignWay === 改.客户分配.新) 回.assignWay = 改.客户分配.原;
-      else 留.push({ 类: "客户资料", id: "客户分配", 原因: "合并之后被改过，保留现在的值" });
+      else 留.push({ 类: "客户资料", id: "分配方式", 原因: "合并之后被改过，保留现在的值" });
     }
     if (Object.keys(回).length) await tx.customer.update({ where: { id: A }, data: 回 });
     if (改.创建人) {

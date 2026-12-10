@@ -334,7 +334,7 @@ async function 规整企业资料(
     if (!详.ok) return { ok: false, error: 详.error };
     企资料.addrDetail = 详.值;
   }
-  for (const [格, 字典, 叫法] of [["assignWay", "assign", "客户分配"], ["customerType", "custType", "客户类型"], ["customerAttr", "custAttr", "客户属性"]] as const) {
+  for (const [格, 字典, 叫法] of [["assignWay", "assign", "分配方式"], ["customerType", "custType", "客户类型"], ["customerAttr", "custAttr", "客户属性"]] as const) {
     const 交的 = 交[格];
     if (交的 === undefined) continue;
     const v = (交的 ?? "").trim() || null;
@@ -2468,7 +2468,7 @@ export async function patchCustomer(id: string, key: PatchableKey, value: string
   } else if (key === "assignWay") {
     const 原 = await prisma.customer.findUnique({ where: { id }, select: { assignWay: true } });
     if (!原) return { ok: false, error: `这条${b.customer}已被删除` };
-    if (v && v !== 原.assignWay && !(await 可选项("assign")).includes(v)) return { ok: false, error: `客户分配「${v}」不在可选范围内，请刷新后重选` };
+    if (v && v !== 原.assignWay && !(await 可选项("assign")).includes(v)) return { ok: false, error: `分配方式「${v}」不在可选范围内，请刷新后重选` };
     data.assignWay = v || null;
   } else if (key === "customerType") {
     const 原 = await prisma.customer.findUnique({ where: { id }, select: { customerType: true } });

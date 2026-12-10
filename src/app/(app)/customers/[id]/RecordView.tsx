@@ -1653,7 +1653,7 @@ export default function RecordView({
                 {摆(customer.addrDetail) && <InlineField 空时横线={企业} customerId={customer.id} field="addrDetail" label={地址叫法.addrDetail} value={customer.addrDetail ?? null} />}
                 {摆(档?.website) && <InlineField 空时横线={企业} customerId={customer.id} field="website" label="官网" value={档?.website ?? null} placeholder="如 www.example.com" />}
                 {摆(customer.assignWay) && (
-                  <InlineField 空时横线={企业} customerId={customer.id} field="assignWay" label="客户分配" value={去空(customer.assignWay)} kind="select"
+                  <InlineField 空时横线={企业} customerId={customer.id} field="assignWay" label="分配方式" value={去空(customer.assignWay)} kind="select"
                     options={[...new Set([...分配方式选项, ...(有值(customer.assignWay) ? [customer.assignWay] : [])])].map((x) => ({ value: x, label: x }))} placeholder={空值符} 可清空 />
                 )}
                 {/* 归档档位（M-导入-23）：只由归档导入写，只读；空的（不是归档导入来的）不摆，资料全开也不摆 */}
