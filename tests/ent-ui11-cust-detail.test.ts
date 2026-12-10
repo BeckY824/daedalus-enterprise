@@ -4,7 +4,8 @@
  */
 import { describe, expect, it } from "vitest";
 import fs from "node:fs";
-import { 发起标, 教练发起标签 } from "@/lib/enterprise/coach-topic";
+import { 教练发起标签 } from "@/lib/enterprise/coach-topic";
+import { 发起标 } from "@/lib/enterprise/coach-topic-badge";
 import { 客户详情待办 } from "@/app/(app)/projects/[id]/card-names";
 
 const 读 = (p: string) => fs.readFileSync(p, "utf8");
