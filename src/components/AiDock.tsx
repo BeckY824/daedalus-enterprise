@@ -21,6 +21,7 @@ import { CloseOutlined, HolderOutlined, MinusOutlined } from "@ant-design/icons"
 import WidthHandle, { 面板把手 } from "./WidthHandle";
 import DockThreads from "./DockThreads";
 import LazyChat from "./LazyChat";
+import { 可放光标 } from "./ai-dock-focus";
 import type { Suggestion } from "@/app/(app)/dashboard/HomeChat";
 import type HomeChatType from "@/app/(app)/dashboard/HomeChat";
 import type { ModelOption } from "@/lib/llm";
@@ -139,10 +140,7 @@ export default function AiDock({
   // 对话那一包晚于面板打开才到（首次打开没预取好）：到了再放一次光标；面板收着（inert）时不抢
   // 只在焦点没被别处占着（body / 空）或本来就在浮窗里（点重试）时放光标；用户已点进搜索框、正文就不抢；收拢成一行也不聚焦
   const 对话到了 = () => {
-    const 框 = 浮窗框.current;
-    if (!框 || 框.inert || 收拢) return;
-    const 焦 = document.activeElement;
-    if (!焦 || 焦 === document.body || 框.contains(焦)) 聚焦();
+    if (可放光标(浮窗框.current, 收拢, document.activeElement)) 聚焦();
   };
 
   // 点页面别处（正文、左栏）：对话缩成一行。弹层（下拉、确认框）挂在 body 上，不在正文里，点它们不算「别处」
