@@ -104,9 +104,7 @@ async function 补停用(kind: 字典种类, 停用: readonly string[], db: Pris
  * （很老的库先过第一轮再过第二轮）。新名已经被别的项占了的那一个跳过；人改过名、自己加的不动。每轮改完记一笔，以后不再碰。
  * 旧的第 i 项按号对（号是 i 的那个新默认，见 默认号）；对不上的（需求状态 4 号订单交付）还叫旧名就先停用，删不删看下面 删多出的旧默认。
  * 第一轮的记号沿用原来的 key（已经改过的库不会重来），第二轮起 key 后面带轮次。
- * 客户分配（E-797）：记号还没写过时，这一项这次确实从旧名改成新名，或这个组织根本没有这一项，
- * 同一笔事务里用裸 SQL 把客户上还存着的旧值改成新名（不走可见层、回收站里的也改、不刷新 updatedAt）。
- * 人改过名、停用的不改。新名被占且这一项还在：字典项和客户值都不改。没有这一项时客户旧值仍改。记号只记一次
+ * （T-0304 起客户分配不再单列字典、不再有这一路；客户上的旧值由数据迁移脚本 scripts/ent-t0304-customer-assignway.ts 统一换）
  */
 const 换默认记号 = (kind: 字典种类, 轮: number) => (轮 === 0 ? `entDict.defaultRenamed.${kind}` : `entDict.defaultRenamed.${kind}.${轮 + 1}`);
 async function 补换默认(kind: 字典种类, db: Prisma.TransactionClient): Promise<void> {
@@ -115,7 +113,6 @@ async function 补换默认(kind: 字典种类, db: Prisma.TransactionClient): P
   const 记过 = new Set((await db.setting.findMany({ where: { key: { in: 记号们 } }, select: { key: true } })).map((x) => x.key));
   if (记号们.every((k) => 记过.has(k))) return;
   // 还没记过才开事务：记过之后每次读字典不再为了看记号去占写锁。调用方已经在事务里就沿用那一笔
-  if (kind === "custAssign" && db === prisma) return 查完再写((tx) => 补换默认(kind, tx));
   const 现有 = await db.entDictItem.findMany({ where: { kind }, select: { id: true, name: true, active: true } });
   const 占着 = new Set(现有.map((x) => x.name));
   for (const [轮, 这轮旧名] of 旧默认.entries()) {
@@ -125,22 +122,12 @@ async function 补换默认(kind: 字典种类, db: Prisma.TransactionClient): P
       const 按id = 现有.find((x) => x.id === 号id(kind, i));
       const 那项 = 按id?.name === 旧名 ? 按id : undefined;
       if (那项 && !新名) await db.entDictItem.update({ where: { id: 那项.id }, data: { active: false } });
-      // 停用的客户分配项照旧名留着，客户上的值也不动
-      if (kind === "custAssign" && 那项 && !那项.active) continue;
       // 还叫旧名、且启用着，新名也没被别的项占：这次确实改名
-      let 这次改了名 = false;
       if (那项 && 新名 && 新名 !== 旧名 && !占着.has(新名)) {
         await db.entDictItem.update({ where: { id: 那项.id }, data: { name: 新名 } });
         那项.name = 新名;
         占着.delete(旧名);
         占着.add(新名);
-        这次改了名 = true;
-      }
-      // 记号还没写过才进到这里。客户值两处都改：这次确实改了名，或这个组织根本没有这一项。
-      // 被人改过名（id 在、名字已不是旧名）、停用、新名被占且这一项还在：不改。
-      // 裸 SQL 不走可见层、不滤软删，也不刷新 updatedAt（Prisma 的 @updatedAt 只在自己的写上动）。
-      if (kind === "custAssign" && 新名 && 新名 !== 旧名 && (这次改了名 || !按id)) {
-        await db.$executeRaw`UPDATE "Customer" SET "assignWay" = ${新名} WHERE "assignWay" = ${旧名}`;
       }
     }
     await 记下(记号们[轮], db);
@@ -380,24 +367,33 @@ export async function 分配方式叫法(i: 分配方式序号, db: Prisma.Trans
   return 有?.name ?? 字典定义.assign.默认[i];
 }
 
-/** 客户分配（custAssign）默认三项的序号：0 自持、1 非自持、2 公海领取（默认id("custAssign", i)） */
-export const 客户分配序号 = { 自持: 0, 非自持: 1, 公海领取: 2 } as const;
+/**
+ * 客户分配（Customer.assignWay）T-0304 起和项目的「分配方式」用同一份字典 assign（五值：指定分配 / 自动分配 / 公海捞取 / 暂不分配 / 个人自持，同序同叫法）。
+ * 不另起一类的理由：设置里改一处两处跟着；只借「选项」，不借项目上「谁能用」（assign-use.ts，限制销售能选哪几种）——那是项目分配动作的限制，
+ * 客户档案的下拉和保存校验只认「字典里启用中的」，所以客户页不会因谁能用而少选项。
+ * 系统自动写的映射：自持 → 个人自持；非自持 → 指定分配；公海领取 / 出公海归您 → 公海捞取。
+ */
+export const 客户分配序号 = { 指定分配: 0, 公海捞取: 2, 个人自持: 4 } as const;
 export type 客户分配序号 = (typeof 客户分配序号)[keyof typeof 客户分配序号];
 
 /**
- * 系统自动写客户「客户分配」时用的叫法：按默认项 id 取字典里这一项现在的叫法（改过名跟着改）；
+ * 系统自动写客户「客户分配」时用的叫法：按 assign 默认项 id 取字典里这一项现在的叫法（改过名跟着改）；
  * 这一类还没建过 = 默认叫法；被停用了 = null（不写）。只读、不建默认项，事务里也能调（传 tx）
  */
 export async function 客户分配叫法(i: 客户分配序号, db: Pick<Prisma.TransactionClient, "entDictItem"> = prisma): Promise<string | null> {
-  const 有 = await db.entDictItem.findUnique({ where: { id: 默认id("custAssign", i) }, select: { name: true, active: true } });
-  if (!有) return 字典定义.custAssign.默认[i];
+  const 有 = await db.entDictItem.findUnique({ where: { id: 默认id("assign", i) }, select: { name: true, active: true } });
+  if (!有) return 字典定义.assign.默认[i];
   return 有.active ? 有.name : null;
 }
 
-/** 客户分配这一格的值是不是字典「客户分配」里的一项（停用的也算；撤销时还回原值前核一下，原值是浏览器带回来的） */
+/** 部署后、数据迁移脚本跑之前，客户上还存着的旧三值（含 E-797 前的旧叫法）：下拉里照显示当前值、保存不报错、撤销还原时认得 */
+export const 客户分配旧值们 = ["自持", "非自持", "公海领取", "出公海归您（含他人分配）"] as const;
+
+/** 客户分配这一格的值是不是字典「分配方式」里的一项（停用的也算；撤销时还回原值前核一下，原值是浏览器带回来的）。过渡期的旧三值也认 */
 export async function 是客户分配项(v: string, db: Pick<Prisma.TransactionClient, "entDictItem"> = prisma): Promise<boolean> {
-  if ((字典定义.custAssign.默认 as readonly string[]).includes(v)) return true;
-  return !!(await db.entDictItem.findFirst({ where: { kind: "custAssign", name: v }, select: { id: true } }));
+  if ((字典定义.assign.默认 as readonly string[]).includes(v)) return true;
+  if ((客户分配旧值们 as readonly string[]).includes(v)) return true;
+  return !!(await db.entDictItem.findFirst({ where: { kind: "assign", name: v }, select: { id: true } }));
 }
 
 /** 物流状态默认项里「已签收」那一项的 id（dict-projLogistics-2）：改名不变 */

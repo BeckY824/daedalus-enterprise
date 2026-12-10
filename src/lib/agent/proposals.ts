@@ -18,8 +18,8 @@ import { 是币种, 金额 } from "../currency";
 import { 认金额, 金额字带币, 币种对不上话 } from "../money-input";
 import { 有效线索节点, 建档不能过线索验证 } from "../project/stage-gates";
 import { 是项目卡, buildProjectProposal, 项目卡缺, 描述项目卡, type 项目卡, type 项目卡Kind } from "./project-proposals";
-import { 内置号码种类, 每人最多号码, 号码上限 } from "../enterprise/customer-v2";
-import { 字典定义 } from "../enterprise/dict-kinds";
+import { 内置号码种类, 已去掉的号码种类, 每人最多号码, 号码上限 } from "../enterprise/customer-v2";
+import { 内置号码叫法 } from "../enterprise/dict-kinds";
 import { 认出备注里的号码 } from "../enterprise/remark-numbers";
 import { 没国家认得出 } from "../enterprise/cn-place";
 import { 对得上的方式 } from "../follow-method";
@@ -153,19 +153,19 @@ function 收线索多的格(args: Record<string, unknown>): 线索卡多的格 {
  * 确认后按类型记进联系人的联系方式子表（dashboard/apply.ts 建成项目 → 建档向导），和手工加联系人存的一样
  */
 export type 线索联系方式 = { kind: string; value: string };
-export const 线索号码种类: readonly { kind: string; 名: string }[] = 内置号码种类.map((x, i) => ({ kind: x.kind, 名: 字典定义.contactKind.默认[i] }));
+export const 线索号码种类: readonly { kind: string; 名: string }[] = 内置号码种类.flatMap((x, i) => (已去掉的号码种类.has(x.kind) ? [] : [{ kind: x.kind, 名: 内置号码叫法(i) }]));
 export const 线索号码上限 = 每人最多号码;
 /**
  * 给模型的那句（工具参数说明、系统提示里都用这一句）：类型按格式判断，判断不了就问；号码不进名称 / 联系人姓名（P-抬头-13）
  */
 export const 线索号码说明 =
-  "联系方式，可多条。用户只给了号码时按格式判断类型：含 @ 的是邮箱；纯数字长串多为手机（+ 开头的国外号、人提到 WhatsApp 的算 WhatsApp）；" +
+  "联系方式，可多条。用户只给了号码时按格式判断类型：含 @ 的是邮箱；纯数字长串多为手机（+ 开头的国外号、人提到 WhatsApp 的也按手机填；没有 Telegram 这一类，写进备注）；" +
   "字母开头、字母数字混合的多为微信号；判断不了就先问人。号码、微信号、邮箱只放这里，不要填进 name（客户名称）或 contact（联系人姓名）——不知道名字就留空";
 /** 模型给的类型认法：kind 本身、字典叫法，再加几个常见说法 */
 const 号码类型别名: Record<string, string> = {
   手机号: "phone", 电话: "phone", 移动电话: "phone", mobile: "phone", 固话: "landline", 固定电话: "landline", 座机号: "landline",
   微信号: "wechat", email: "email", 电子邮箱: "email", 邮件: "email", 旺旺: "wangwang", 旺旺id: "wangwang", 阿里id: "wangwang", 阿里旺旺: "wangwang", 阿里国际站: "wangwang",
-  传真号: "fax", tg: "telegram",
+  传真号: "fax", whatsapp: "phone", // WhatsApp 号码就是手机号（T-0221：类型里去掉了 WhatsApp）
 };
 export function 认号码种类名(v: unknown): string | null {
   const s = typeof v === "string" ? v.trim() : "";
@@ -181,7 +181,7 @@ export function 认号码种类名(v: unknown): string | null {
  */
 export function 线索号码行(p: { 联系方式?: 线索联系方式[]; phone?: string; wechat?: string; email?: string; whatsapp?: string }): 线索联系方式[] {
   if (Array.isArray(p.联系方式)) return p.联系方式.filter((x) => x.value.trim());
-  return ([["phone", p.phone], ["wechat", p.wechat], ["email", p.email], ["whatsapp", p.whatsapp]] as const)
+  return ([["phone", p.phone], ["wechat", p.wechat], ["email", p.email], ["phone", p.whatsapp]] as const)
     .flatMap(([kind, v]) => (v?.trim() ? [{ kind, value: v.trim() }] : []));
 }
 

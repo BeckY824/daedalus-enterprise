@@ -176,7 +176,29 @@ export function 名单链接(channelId: string, 键: 名单键, 时段?: 名单�
   const q = new URLSearchParams({ channelId });
   if (名单键们[键]) q.set("phase", 名单键们[键]);
   if (只看没结局键.includes(键)) q.set("open", "1");
+  q.set("stat", "1");
   return `/projects?${带时段(q, 时段)}`;
+}
+
+/** 渠道页转化漏斗 / 三层转化率点进项目列表：一次带多少个渠道 id 封顶（地址栏长度；超了不做成可点，ⓘ 里说） */
+export const 漏斗渠道上限 = 150;
+/**
+ * 漏斗那一层点开去哪（F-073）：当前页筛出来的这批渠道（主渠道 / 属性 / 负责人筛完剩下的）+ 同口径阶段 + 创建时间段。
+ * 一个渠道走原来的 channelId（筛选栏的渠道框能回显）；多个走 channelIds（逗号分隔，项目列表带一枚能关的标签）。
+ * 阶段 ""= 不筛阶段（总线索）；渠道为空或超上限给 null（不做成可点）。可见范围不在这里放宽，落地的项目列表自己按权限收
+ */
+export function 漏斗链接(ids: string[], 阶段: "" | "商机" | "订单", 时段?: 名单时段): string | null {
+  if (!ids.length || ids.length > 漏斗渠道上限) return null;
+  const q = new URLSearchParams(ids.length === 1 ? { channelId: ids[0] } : { channelIds: ids.join(",") });
+  if (阶段) q.set("phase", 阶段);
+  q.set("stat", "1");
+  return `/projects?${阶段 ? q : 带时段(q, 时段)}`;
+}
+
+/** 漏斗总线索里在公海的那部分去公海页（F-073 3703 实操 5-1）：这批渠道（逗号分隔，同 漏斗链接 的上限）+ 同一段创建时间；公海页自己按看的人收可见范围 */
+export function 漏斗公海链接(ids: string[], 时段?: 名单时段): string | null {
+  if (!ids.length || ids.length > 漏斗渠道上限) return null;
+  return `/pool?${带时段(new URLSearchParams({ projChannel: ids.join(",") }), 时段)}`;
 }
 
 /**
@@ -196,6 +218,16 @@ export function 名单段(总数: number, 名单: { 列表: number; 公海: numb
   const 差 = Math.max(0, 总数 - 名单.列表);
   const 公海 = Math.min(名单.公海, 差);
   return { 列表: 名单.列表, 公海, 其余: 差 - 公海 };
+}
+
+/** 漏斗总线索：列表 N + 公海 M 还凑不满总线索的差额（名单 = null 的渠道只能数到、两边都不列）；凑得满 / 超了给 0 */
+export function 总线索只计数(总: number, 列表: number, 公海: number): number {
+  return Math.max(0, 总 - 列表 - 公海);
+}
+
+/** 上面那个差额的一句话（措辞同 名单差话 的「只能数到」）；差额 0 给 null */
+export function 总线索只计数话(其余: number): string | null {
+  return 其余 > 0 ? `另 ${其余} 条只计数、两边都不列（不在你的项目列表里，公海页也不给你看）` : null;
 }
 
 /** 点这个数先去哪：项目列表里一条都没有、全在公海的，直接去公海页（不先落到空的项目列表）；两边都没有就还去项目列表 */

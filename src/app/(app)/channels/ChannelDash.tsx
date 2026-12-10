@@ -18,7 +18,7 @@ import {
   周期们, 周期起点, 算看板, 判够占比, 预警线索下限, 自定义, 算进公海, 进公海明细, 原因最多, 看板时段, 榜链接, 榜最多,
   type 档, type 看板底数, type 看板渠道, type 看板公海,
 } from "@/lib/enterprise/channel-dash";
-import { 名单段, 总线索三项话, 总线索悬停 } from "@/lib/enterprise/channel-stats";
+import { 名单段, 总线索只计数, 总线索只计数话, 总线索三项话, 总线索悬停, 漏斗公海链接, 漏斗链接, 漏斗渠道上限 } from "@/lib/enterprise/channel-stats";
 import Link from "next/link";
 import { LinkPending } from "@/components/NavProgress";
 import { RosterNote } from "./RosterNote";
@@ -149,12 +149,36 @@ export default function ChannelDash({
   const 含公海 = (m: number | undefined) => (m === undefined ? "含公海" : `含公海 ${数(m)} 条`);
 
   // 右侧写到这一层的转化率（P-渠道-19/20/21，和 KPI、三层转化率同一个数），流失率进悬停（C-新2）；比例算法不动
+  // 漏斗 / 三层转化率点开（F-073）：去项目列表，带当前页筛出来的这批渠道（主渠道 / 属性 / 负责人筛完剩下的）+ 同一段创建时间；
+  // 可见范围由项目列表自己按权限收，这里不放宽。有效线索按线索验证的判定数、项目列表筛不出来，不做成可点，ⓘ 里说
+  const 渠道ids = 渠道们.map((r) => r.id);
+  const 超限说 = `这批渠道有 ${渠道ids.length} 个，一次最多带 ${漏斗渠道上限} 个去列表，先在上面把渠道筛窄再点`;
+  const 链 = (阶段: "" | "商机" | "订单", 说: string) => {
+    const href = 漏斗链接(渠道ids, 阶段, 时段);
+    return { href, 链说: href ? 说 : 渠道ids.length > 漏斗渠道上限 ? 超限说 : "当前没有渠道可看" };
+  };
+  // 商机 / 订单层的数是「到过该阶段」（含已进订单、按到达时间分档），项目列表只会按「眼下在哪个阶段」筛、也不按到达时间筛，点进去条数对不上漏斗：不做成可点（F-073 审查定）
+  const 只看数 = { href: null as string | null, 链说: "只看数，明细在项目页按阶段筛" };
+  // 总线索含公海（P-界面-09 口径、卡上写「含公海 M 条」），项目列表只列看得到的非公海项目（P-看-03）：带了名单就拆开说「列表 N 条 + 另 M 条在公海」，
+  // 另 M 条单独能点去公海页（同一批渠道 + 同一段时间）；列表一条都没有、全在公海的，整条漏斗直接去公海页（不落在空列表里）
+  const 公海数 = k.公海?.线索 ?? 0;
+  const 列表数 = k.榜.reduce((s, r) => s + (r.名单?.列表 ?? 0), 0);
+  const 公海href = 公海数 > 0 ? 漏斗公海链接(渠道ids, 时段) : null;
+  // 渠道的名单 = null 的只能数到、两边都不列：N + M 凑不满总线索时把差额说出来（总线索的链说、tooltip）
+  const 只计数话 = 总线索只计数话(总线索只计数(k.线索, 列表数, 公海数));
+  const 加说 = (t: string) => (只计数话 ? `${t}；${只计数话}` : t);
+  const 总线索链 = 链("", 加说(公海数 > 0 ? `点开去项目列表（${数(列表数)} 条，看得到的非公海项目）；另 ${数(公海数)} 条在公海，${公海href ? `点右边「另 ${数(公海数)} 条在公海」去公海页看` : "这批渠道太多，先在上面筛窄再去公海页看"}` : "点开去项目列表，看这批渠道、这段时间新建的项目（在公海的在公海页）"));
   const 漏斗 = [
-    { 名: "总线索", 值: 数(k.线索), 旁: null as string | null, 说: null as string | null, 比: null as number | null },
-    { 名: "有效线索", 值: k.已判定 ? 数(k.有效) : "—", 旁: `${有效率叫} ${百分(k.有效率)}`, 说: `有效线索 ÷ 已判定（已判定 ${数(k.已判定)} 条）`, 比: k.已判定 ? k.有效率 : null },
-    { 名: "商机", 值: 数(k.商机), 旁: 差(k.转商机.比例), 说: `按 ${转商机分母} 算，只看从线索起步的（导入时就是商机、订单的不算）`, 比: k.转商机.比例 },
-    { 名: "订单", 值: 数(k.订单), 旁: 差(k.转订单), 说: "按 订单 ÷ 商机 算", 比: k.转订单 },
+    { 名: "总线索", 值: 数(k.线索), 旁: null as string | null, 说: null as string | null, 比: null as number | null, ...总线索链, ...(公海href && 列表数 === 0 ? { href: 公海href, 链说: 加说(`这批渠道的 ${数(公海数)} 条都在公海，直接去公海页看`) } : {}) },
+    { 名: "有效线索", 值: k.已判定 ? 数(k.有效) : "—", 旁: `${有效率叫} ${百分(k.有效率)}`, 说: `有效线索 ÷ 已判定（已判定 ${数(k.已判定)} 条）`, 比: k.已判定 ? k.有效率 : null, href: null as string | null, 链说: "按线索验证里判的数，项目列表筛不出来，所以不能点开" },
+    { 名: "商机", 值: 数(k.商机), 旁: 差(k.转商机.比例), 说: `按 ${转商机分母} 算，只看从线索起步的（导入时就是商机、订单的不算）`, 比: k.转商机.比例, ...只看数 },
+    { 名: "订单", 值: 数(k.订单), 旁: 差(k.转订单), 说: "按 订单 ÷ 商机 算", 比: k.转订单, ...只看数 },
   ];
+  /** 三层转化率卡：有链接的整张卡是链接（悬停下划线 + 手型），没有的还是一张静态卡 */
+  const 层壳 = (c: { href: string | null; 链说: string }, 内容: ReactNode) => c.href
+    ? <Tooltip trigger={["hover", "focus"]} title={c.链说}><Link href={c.href} className="chan-dash-tier chan-dash-tier-link">{内容}<LinkPending /></Link></Tooltip>
+    : <Tooltip trigger={["hover", "focus"]} title={c.链说}><div className="chan-dash-tier">{内容}</div></Tooltip>;
+  const 层链 = { 商机: 只看数, 订单: 只看数 };
   const 预警头数 = k.预警.length ? <span className="chan-count">（{k.预警.length}）</span> : null;
   const 时段钮 = (
     <>
@@ -251,9 +275,21 @@ export default function ChannelDash({
           <ol className="chan-dash-fun">
             {漏斗.map((x, i) => (
               <li key={x.名}>
-                <span className={`chan-dash-fun-bar chan-fun-l${i}`}>
-                  {x.名} <b>{x.值}</b>
-                </span>
+                {x.href ? (
+                  <Tooltip trigger={["hover", "focus"]} title={x.链说}>
+                    <Link href={x.href} className={`chan-dash-fun-bar chan-fun-l${i} chan-dash-fun-link`}>{x.名} <b>{x.值}</b><LinkPending /></Link>
+                  </Tooltip>
+                ) : (
+                  <span className={`chan-dash-fun-bar chan-fun-l${i}`}>
+                    {x.名} <b>{x.值}</b>
+                    <Tooltip trigger={["hover", "focus"]} title={x.链说}><span className="chan-dash-q" tabIndex={0} aria-label={`${x.名}为什么不能点开`}>?</span></Tooltip>
+                  </span>
+                )}
+                {x.名 === "总线索" && 公海href && 列表数 > 0 && (
+                  <Tooltip trigger={["hover", "focus"]} title={加说("总线索里在公海的那部分，项目列表不列；去公海页看（同一批渠道、同一段时间）")}>
+                    <Link href={公海href} className="chan-dash-fun-pool">另 {数(公海数)} 条在公海 ›<LinkPending /></Link>
+                  </Tooltip>
+                )}
                 {x.旁 && (
                   <Tooltip trigger={["hover", "focus"]} title={x.比 == null ? x.说 : `${x.说}；流失 ${百分(Math.max(0, 1 - x.比))}`}>
                     <span className="chan-dash-fun-side" tabIndex={0}>→ {百分(x.比)}</span>
@@ -331,24 +367,26 @@ export default function ChannelDash({
         <div className={`chan-dash-cell${收类("层")}`}>
           <div className="chan-dash-h">三层转化率{收钮("层", "三层转化率")}</div>
           <div className="chan-dash-tiers">
-            <div className="chan-dash-tier">
-              <b>{百分(k.有效率)}</b>
-              <span>{判开 ? "SQL 有效率（销售验证）" : "MQL 有效率"}</span>
-              <small>有效线索 ÷ 已判定 {数(k.已判定)} 条</small>
-            </div>
-            <div className="chan-dash-tier">
+            <Tooltip trigger={["hover", "focus"]} title="按线索验证里判的数，项目列表筛不出来，所以不能点开">
+              <div className="chan-dash-tier">
+                <b>{百分(k.有效率)}</b>
+                <span>{判开 ? "SQL 有效率（销售验证）" : "MQL 有效率"}</span>
+                <small>有效线索 ÷ 已判定 {数(k.已判定)} 条</small>
+              </div>
+            </Tooltip>
+            {层壳(层链.商机, <>
               <b>{百分(k.转商机.比例)}</b>
               <span>线索→商机</span>
               <small>
                 {转商机分母}
                 {k.转商机.分母 === "总线索" ? `（已判定不到 ${Math.round(判够占比 * 100)}%）` : ""}
               </small>
-            </div>
-            <div className="chan-dash-tier">
+            </>)}
+            {层壳(层链.订单, <>
               <b>{百分(k.转订单)}</b>
               <span>商机→订单</span>
               <small>订单 ÷ 商机</small>
-            </div>
+            </>)}
           </div>
         </div>
         <div className={`chan-dash-cell${收类("榜")}`}>
