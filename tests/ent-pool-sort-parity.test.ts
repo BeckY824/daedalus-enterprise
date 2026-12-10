@@ -58,7 +58,9 @@ async function 库里路(排序: string): Promise<string[]> {
   const 前于 = 合并前于(排序);
   const 项目键 = (p: (typeof 项目们)[number]) => { const v = 基 === "follow" ? p.跟进 : p.入池; return v === null ? Number.NEGATIVE_INFINITY : 固定(v).getTime(); };
   const 客户段 = 段.map((x) => ({ k: 键毫秒(x.k), id: `c:${x.id}`, 名: id名[x.id] }));
-  const 项目段 = 项目们.map((p) => ({ k: 项目键(p), id: p.名, 名: p.名 }));
+  // 项目行进来时已是 筛排 排好的（读公海页_库里分页 里 项目筛.行），落位按这个序数
+  const 项目序 = 筛排(项目们.map((p) => 行(p.名, "项目", p.跟进, p.入池)), { 排序 } as Parameters<typeof 筛排>[1]).行.map((r) => r.id);
+  const 项目段 = 项目序.map((名) => 项目们.find((p) => p.名 === 名)!).map((p) => ({ k: 项目键(p), id: p.名, 名: p.名 }));
   // 取一页的落位：客户段本身已按 SQL 序，项目行逐个数前面有几个
   const 位 = new Map<string, number>();
   客户段.forEach((c, i) => 位.set(c.名, i + 项目段.filter((p) => 前于(p.k, p.id, c.k, c.id)).length));
