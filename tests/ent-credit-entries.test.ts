@@ -1,5 +1,5 @@
 /**
- * B1-3：9 个 AI 计量入口逐个守住——源码里确实调了计量（入口名 + 配置取点数），
+ * B1-3：10 个 AI 计量入口逐个守住——源码里确实调了计量（入口名 + 配置取点数），
  * 且每个入口名在「只记账」授权下点数不够也照常跑、照常记账；点数基准走配置、读不到用默认。
  * 授权状态直接注入；用户 id 是编造的；时钟拨到当下 +400 天。
  */
@@ -22,6 +22,9 @@ const 入口们: [计量入口名, string, number][] = [
   ["ai-coach-rec", "src/lib/enterprise/coach-rec-jobs.ts", 1],
   ["ai-profile-suggest", "src/lib/project/profile-suggest.ts", 1],
   ["ai-ask", "src/app/api/ai/stream/route.ts", 1],
+  ["asr", "src/lib/enterprise/coach-rec-jobs.ts", 1],
+  ["ai-prebrief", "src/lib/agent/prebrief.ts", 1],
+  ["ai-review-card", "src/lib/project/review-card.ts", 1],
 ];
 
 /** 模块加载时取的真实今天（假时钟之前） */
@@ -39,7 +42,7 @@ afterEach(async () => {
   expect(await 对账()).toMatchObject({ 成立: true });
 });
 
-describe("9 个入口源码都接了计量（入口名 + 配置取点数，不再用写死常量）", () => {
+describe("12 个入口源码都接了计量（入口名 + 配置取点数，不再用写死常量）", () => {
   for (const [名, 文件, 次数] of 入口们) {
     it(`${名}：${文件} 里 ${次数} 处`, () => {
       const src = readFileSync(文件, "utf8");
@@ -49,7 +52,7 @@ describe("9 个入口源码都接了计量（入口名 + 配置取点数，不�
       expect(src).not.toMatch(/预估点数\["/);
     });
   }
-  it("入口表恰好 9 个，和默认点数表一一对应", () => {
+  it("入口表恰好 12 个，和默认点数表一一对应", () => {
     expect(入口们.map((x) => x[0]).sort()).toEqual(Object.keys(默认预估点数).sort());
   });
 });

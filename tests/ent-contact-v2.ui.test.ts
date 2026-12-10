@@ -43,6 +43,7 @@ beforeAll(async () => {
     const 种类=[{名:'手机',kind:'phone',active:true},{名:'邮箱',kind:'email',active:true}];
     const 人={id:'c1',name:'王五',position:null,phone:null,email:null,wechat:null,isPrimary:false,remark:null,updatedAt:'2026-01-01T00:00:00.000Z'};
     window.__表单=()=>root.render(壳(<ContactForm open onClose={()=>{}} onSaved={()=>{window.__存好=1}} customerId='k0' record={null} 号码种类={种类}/>));
+    window.__不能挂=()=>root.render(壳(<ContactForm open onClose={()=>{}} onSaved={()=>{}} customerId='k0' record={null} 号码种类={种类} 能挂到本客户={false}/>));
     // 10-31：企业版「职务」下拉（字典 contactTitle 的 19 项），也能手填；库里已有的字典外职务原样显示
     const 职务=['董事长','总经理','CEO','董事长秘书','总经理助理','分管副总','部门总监','业务负责人','项目经理','项目设计负责人','采购','财务','法务','技术','国企高管','店长','店员','运营主管','场馆经理'];
     window.__职务=()=>root.render(壳(<ContactForm open onClose={()=>{}} onSaved={()=>{}} customerId='k0' record={null} 号码种类={种类} 职务选项={职务}/>));
@@ -86,7 +87,7 @@ beforeAll(async () => {
   browser = await chromium.launch();
 }, 120_000);
 afterAll(async () => { await browser?.close(); });
-async function open(画: "__表单" | "__挂靠" | "__挂靠头" | "__合成灰" | "__主号" | "__新建" | "__编无名" | "__职务" | "__职务老" | "__非企业" | "__回收站" | "__联系人页", width = 1024) {
+async function open(画: "__表单" | "__不能挂" | "__挂靠" | "__挂靠头" | "__合成灰" | "__主号" | "__新建" | "__编无名" | "__职务" | "__职务老" | "__非企业" | "__回收站" | "__联系人页", width = 1024) {
   const page = await browser.newPage({ viewport: { width, height: 900 } }); page.setDefaultTimeout(5000);
   await page.route("http://cv2.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
   await page.goto("http://cv2.test"); await page.addStyleTag({ path: path.resolve("src/app/globals.css") });
@@ -182,6 +183,32 @@ it("联系人页挑客户（3703 实操 #384）：失焦先查带上挑的客户
     // 联系人页没有「关联到本客户」这条路
     expect(await 条.getByRole("button", { name: /关联到本/ }).count()).toBe(0);
   } finally { await page.close(); }
+});
+
+it("D-52：非负责人撞号不摆「关联到本客户」，话里也不提关联；负责人（默认）看得到", async () => {
+  const 撞 = [{ contactId: "p1", name: "张三", customerId: "k1", customerName: "甲公司", 同事: "销售", kind: "phone", value: "13900000001" }];
+  const 负责人 = await open("__表单");
+  try {
+    await 负责人.evaluate((x) => { Reflect.set(window, "__先查撞", x); }, 撞);
+    await 负责人.getByLabel("姓名").fill("李四");
+    await 负责人.getByPlaceholder(/号码/).first().fill("13900000001");
+    await 负责人.getByLabel("姓名").click();
+    const 条 = 负责人.locator(".ant-alert-warning");
+    await 条.waitFor();
+    expect(await 条.getByRole("button", { name: /关联到本/ }).count()).toBe(1);
+    expect(await 负责人.getByTestId("contact-dup-advice").innerText()).toContain("关联到本客户");
+  } finally { await 负责人.close(); }
+  const 非负责人 = await open("__不能挂");
+  try {
+    await 非负责人.evaluate((x) => { Reflect.set(window, "__先查撞", x); }, 撞);
+    await 非负责人.getByLabel("姓名").fill("李四");
+    await 非负责人.getByPlaceholder(/号码/).first().fill("13900000001");
+    await 非负责人.getByLabel("姓名").click();
+    const 条 = 非负责人.locator(".ant-alert-warning");
+    await 条.waitFor();
+    expect(await 条.getByRole("button", { name: /关联到本/ }).count()).toBe(0);
+    expect(await 非负责人.getByTestId("contact-dup-advice").innerText()).toBe("号码全公司唯一，不能重复登记：核对后改号码");
+  } finally { await 非负责人.close(); }
 });
 
 it("撞号那一句按真给得出的动作说（11-20 3703 实操）：看不到的 / 客户本身只叫改号码；本客户自己的联系人说清是哪位；看得到的别家才提挂", async () => {

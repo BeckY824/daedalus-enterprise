@@ -423,7 +423,7 @@ const 派生: Record<string, Record<string, string>> = {
   EntCreditGrant: {
     accountId: "入账到哪个池，入账时定",
     points: "入账点数（正整数），入账时定",
-    source: "月额 / 充值码 / 调整，入账时定",
+    source: "月额 / 充值码 / 调整 / 透支清零，入账时定",
     note: "入账备注，入账时写",
     operatorId: "谁入的账，入账时打上",
   },
@@ -458,6 +458,10 @@ const 派生: Record<string, Record<string, string>> = {
     status: "未用 → 已用 / 作废；兑换时条件 UPDATE（带「未用」条件，只成一次），作废由我方处理",
     usedBy: "谁兑换的，兑换时打上",
     usedAt: "兑换那一刻，系统打上",
+  },
+  EntAiHit: {
+    key: "频控键（用户 / 网关账号），放行时打上",
+    at: "放行时刻（毫秒），放行时打上；只增不改，过窗口的行由下一次放行顺手清",
   },
   EntImportBatch: {
     source: "从哪来（excel / feishu / dingtalk），建批时定",
@@ -712,6 +716,10 @@ const 派生: Record<string, Record<string, string>> = {
     quotaResetDay: "额度上次重置日，有内容的沟通让继续持有额度回满时系统写（迁移 125）",
     progressDay: "项目推进底日，夜扫按算到的最近项目推进日系统写、只往后挪（迁移 131）",
     poolDueDay: "最早进公海日，待回收时写钟按完整事实系统算、列表读（迁移 133）",
+  },
+  // E-1021：起算往后挪几天，只由写入脚本（e1021-start-shift）系统写，界面不填
+  EntCustomerStartShift: {
+    customerId: "哪位客户，写入脚本按名单写", days: "往后挪几天（0 至 9），写入脚本按负责人均衡算出来写", basis: "依据编号和计划摘要，写入脚本写",
   },
   EntCustomerStateLog: {
     customerId: "哪位客户，系统写", fromState: "变更前的状态，系统写", toState: "变更后的状态，系统写", userId: "谁改的，当前登录账号；自动的留空",

@@ -10,6 +10,7 @@ import { requireUser } from "@/lib/auth";
 import { recordAudit } from "@/lib/audit";
 import { setSetting } from "@/lib/settings";
 import { 企业版 } from "@/lib/enterprise/switch";
+import { 能力, 能力表 } from "@/lib/capability";
 import { prisma } from "@/lib/prisma";
 import { 权限组织, 读组织 } from "@/lib/enterprise/org";
 import { 能改后台设置 } from "@/lib/enterprise/permissions";
@@ -18,6 +19,7 @@ import { 飞书推送开着, 飞书推送开关键, 推送凭据 } from "@/lib/e
 import { 我能放弃的, 放弃链接项目 } from "@/lib/enterprise/lead-giveup";
 import { 改直达链接们 } from "@/lib/project/customer-detail-direct";
 import { 申请通知种类, 有待驳回申请, 驳回恢复申请 as 驳回恢复申请内核, type 驳回结果 } from "@/lib/enterprise/restore-request";
+import { 静音点评进展, 点评进展静音种类 } from "@/lib/enterprise/review-progress-notice";
 import { 系统管理员们 } from "@/lib/enterprise/tri-state-people";
 
 /** 铃铛里一批最多判几条能放弃（通知最近 30 条，带放弃链接的只是其中一部分） */
@@ -63,7 +65,7 @@ export async function 读未读通知数(): Promise<number> {
 export async function 读通知动静(): Promise<{ 未读: number; 最新: number }> {
   if (!企业版()) return { 未读: 0, 最新: 0 };
   const me = await requireUser();
-  const [未读, 最新] = await Promise.all([未读通知数(me.id), prisma.entNotice.aggregate({ where: { userId: me.id }, _max: { createdAt: true } })]);
+  const [未读, 最新] = await Promise.all([未读通知数(me.id), prisma.entNotice.aggregate({ where: { userId: me.id, kind: { not: 点评进展静音种类 } }, _max: { createdAt: true } })]);
   return { 未读, 最新: 最新._max.createdAt?.getTime() ?? 0 };
 }
 
@@ -79,6 +81,15 @@ export async function 全部标已读(): Promise<number> {
   const me = await requireUser();
   await 全部通知已读(me.id);
   return 0;
+}
+
+/** 「不再提醒这个项目」（F-072，点评后项目有进展的提醒上）：记一行静音；他再次点评这个项目就自动恢复 */
+export async function 不再提醒点评进展(projectId: string): Promise<{ ok: true } | { ok: false; error: string }> {
+  if (!能力(能力表.教练话题)) return { ok: false, error: "只有企业版能用" };
+  const me = await requireUser();
+  if (typeof projectId !== "string" || !projectId.trim() || projectId.length > 100) return { ok: false, error: "项目不对" };
+  await 静音点评进展(prisma, me.id, projectId.trim());
+  return { ok: true };
 }
 
 /** 驳回「申请恢复无效客户」（E-599 二）：铃铛、客户详情页共用；只有收到申请的在岗系统管理员，理由必填 */

@@ -40,8 +40,11 @@ import { 市场判定闸, 落市场判定, 市场判定终止 } from "@/lib/ente
 import { 合成建档提示, 判不合格 } from "@/lib/enterprise/market-judge-core";
 import { 签首条附件票 } from "@/lib/enterprise/first-follow-ticket";
 import { 清历史隐藏标记 } from "@/lib/enterprise/history-hide";
+import { hasVisibleText } from "@/lib/form-validation";
+import { 新建客户名必填话 } from "@/lib/enterprise/fullname-hint";
 import { 规整向导, 规整沟通, 向导接着建, 规整只建客户, 只建客户接着建, 项目来源默认, 占位名提示, 下一步不能早于今天, type 建好的, type 建好的客户, type 向导联系人, type 向导项目, type 向导跟进 } from "@/lib/project/wizard";
 import { 补潜客培育 } from "@/lib/project/nurture";
+import { 新项目起点 } from "@/lib/project/first-node-db";
 import { 记重复标记 } from "@/lib/enterprise/meaningless-dup";
 import { 读客户复制上一条 } from "@/lib/enterprise/copy-hint";
 import { 客户状态自动, 跟着项目重算 } from "@/lib/enterprise/cust-status-auto-db";
@@ -50,7 +53,7 @@ import { 勾已开票 } from "@/lib/project/invoiced";
 import { 标提成已线下结清, 判待判定提成, type 判定选择 } from "@/lib/project/commission-offline";
 import { 切金额待核 } from "@/lib/project/amount-pending";
 import { 核无效原因附件, 需附件的无效原因, 凭证附件编号 } from "@/lib/enterprise/invalid-attach-gate";
-import { 读必填数据, 有效沟通差of, 补全期不给, 往前推不给, 能改节点, 上级只推, 直属才推, 只有负责人改进程, 改节点, 终止进程, 勾交付, 加角色, 改角色, 加异常类别, 改异常类别, 删项目, 交付项们, 改项目, type 编辑项目改动, 加组员, 回邀请, 换组员角色, 移出组员, 放回公海, 领取公海项目, 持有上限起点, 写前核上限, 整批超上限, 记项目沟通, 超时预览, 公海超时收回, 超时成员线, 超时线, 补回收起点留痕, 回收认的最近跟进, 能管项目, 能改项目下一步时间, type 交付项 } from "@/lib/project/db";
+import { 读必填数据, 有效沟通差of, 往前推不给, 能改节点, 上级只推, 直属才推, 只有负责人改进程, 改节点, 终止进程, 勾交付, 加角色, 改角色, 加异常类别, 改异常类别, 删项目, 交付项们, 改项目, type 编辑项目改动, 加组员, 回邀请, 换组员角色, 移出组员, 放回公海, 领取公海项目, 持有上限起点, 写前核上限, 整批超上限, 记项目沟通, 超时预览, 公海超时收回, 超时成员线, 超时线, 补回收起点留痕, 回收认的最近跟进, 能管项目, 能改项目下一步时间, type 交付项 } from "@/lib/project/db";
 import { 合上改动, 三态改动摘要, 负责人可推, type 规则改动 } from "@/lib/project/org-rules";
 import { 组织规则改动摘要 } from "@/lib/project/org-rules-diff";
 import { 读组织规则, 生效组织规则, 存组织规则 } from "@/lib/project/org-rules-store";
@@ -307,7 +310,7 @@ export async function 建档向导(输入: 建档向导输入) {
     }
 
     const 建了: Partial<建好的> = {};
-    const 向导 = 向导接着建(me, 好, 建了, 清历史隐藏标记, 记重复标记);
+    const 向导 = 向导接着建(me, 好, 建了, 清历史隐藏标记, 记重复标记, async (名, 原) => (await 新项目起点(名, { 原节点: 原 })).node);
     // 企业版客户状态跟着项目算（cust-status-auto-db.ts）：开关事务外读，建好项目后在同一笔事务里算
     const 状态开 = 企 && (await 客户状态自动());
     // 这笔事务只写刚建的这个客户和它名下的东西，放开范围（11-05 bug）：
@@ -411,8 +414,12 @@ async function 建档前挡(me: Awaited<ReturnType<typeof requireUser>>, 输入:
   const 客户 = 输入 && typeof 输入 === "object" ? (输入 as { 客户?: unknown }).客户 : null;
   if (!客户 || typeof 客户 !== "object") return { ok: false as const, error: "建档信息不完整，请从头再走一遍" };
   // 页面上「新建」「新线索」不摆，这里再拦
-  const 新建挡 = 企业版() ? 不能新建项目话(me, await 权限组织()) : null;
-  return 新建挡 ? { ok: false as const, error: 新建挡 } : null;
+  const 企 = 企业版();
+  const 新建挡 = 企 ? 不能新建项目话(me, await 权限组织()) : null;
+  if (新建挡) return { ok: false as const, error: 新建挡 };
+  // E-1033：页面上新建客户名称必填，建档向导 / 只建客户一律在最前面挡（后面各步不留半截；saveCustomer 落库也拦）
+  if (企 && !hasVisibleText(String((客户 as { name?: unknown }).name ?? ""))) return { ok: false as const, error: 新建客户名必填话 };
+  return null;
 }
 
 /*
@@ -670,8 +677,8 @@ export async function 看板推进预检(projectId: string, 到: 位置): Promis
     if (!往前 || !项目按必填走(规则, p)) return { ok: true, 还差: [] };
     const 差 = 必填还差(规则, await 读必填数据(prisma, p, 规则));
     // 缺着必填拖不过去 = 被拦一次（必填拦截记录，客户 11-23）；卡片弹回、就地补填。补齐后真推再被拦，10 分钟内不重复记。
-    // 和 记完成节点被拦 同一套排除：待分配占位、补全期、往前推不给（「仅上级推」时负责人本人往前推）是没权限，真推也推不动，不记
-    const 没权限 = 待分配占位(me, p) || (企业版() && 补全期不给(me, org, 规则)) || 往前推不给(me, p.ownerId, 推的组织, 负责人可推(规则));
+    // 和 记完成节点被拦 同一套排除：待分配占位、往前推不给（「仅上级推」时负责人本人往前推）是没权限，真推也推不动，不记
+    const 没权限 = 待分配占位(me, p) || 往前推不给(me, p.ownerId, 推的组织, 负责人可推(规则));
     if (差.length && !没权限) {
       await 记必填拦截(prisma, {
         userId: me.id, p: { id: p.id, customerId: p.customerId, phase: 现.phase, node: 现.node }, 到: { phase: 去.phase, node: 去.node },
@@ -686,7 +693,7 @@ export async function 看板推进预检(projectId: string, 到: 位置): Promis
  * 项目页「完成节点」被缺必填拦下、没经服务端推进时记一次被拦（必填拦截记录，客户 11-23）：
  *   - 这个节点还差必填、点了弹出补填框（节点必填）
  *   - 推过线索验证还缺几样、按钮灰着、点了灰按钮（线索验证 / 本节点沟通，节点推进开关关着也有）
- * 只认服务端自己算的，和 改节点 同一套判断、同样的先后：能推这个项目（负责人或「仅上级推」下的直属上级）、不是补全期 / 推进权限挡下的、
+ * 只认服务端自己算的，和 改节点 同一套判断、同样的先后：能推这个项目（负责人或「仅上级推」下的直属上级）、不是推进权限挡下的、
  * 往前一格；先看推进关、再看节点必填。界面交的只有项目 id。只留痕、不回话
  */
 export async function 记完成节点被拦(projectId: string): Promise<void> {
@@ -700,7 +707,7 @@ export async function 记完成节点被拦(projectId: string): Promise<void> {
     const 推的组织 = await 直属才推(org);
     const 自己能 = 能改节点(me, p, org);
     if (!自己能 && !上级只推(me, p, 推的组织, 规则)) return;
-    if (待分配占位(me, p) || 补全期不给(me, org, 规则) || 往前推不给(me, p.ownerId, 推的组织, 负责人可推(规则))) return;
+    if (待分配占位(me, p) || 往前推不给(me, p.ownerId, 推的组织, 负责人可推(规则))) return;
     const 字典 = 字典of(true, 规则.阶段.出口叫法);
     const 现 = 本套位置(p, 字典);
     const 下 = 下一步(现, 字典);

@@ -11,6 +11,10 @@ import { 企业版 } from "@/lib/enterprise/switch";
 import { 作废补位 } from "@/lib/enterprise/invalid-makeup";
 import { 跟着项目重算 } from "@/lib/enterprise/cust-status-auto-db";
 import { 节点变了的提成 } from "./commission-db";
+import { 点评后有进展 } from "@/lib/enterprise/review-progress-notice";
+import { 读组织于 } from "@/lib/enterprise/org";
+import { 节点序号 } from "./nodes";
+import { 企业版字典 } from "./stage-dict";
 import { 在潜客培育, 离开了潜客培育, 撤培育计划, type 撤用库 } from "./nurture-plan";
 
 type 落点 = { phase: string; node: string; result: string | null };
@@ -32,6 +36,8 @@ export type 改项目节点入参 = {
   留痕: { userId: string; categoryId?: string | null; reason?: string | null; at?: Date };
   /** 给了就在留痕之后重算这几位客户的状态（开 = 客户状态自动开关）；不给 = 调用方自己补 */
   状态重算?: { 开: boolean; 客户ids: Iterable<string | null | undefined> };
+  /** F-072：系统批量改数据（项目合并、导入改项目）不是人推进，不提醒点评人 */
+  不提醒点评人?: boolean;
 };
 
 /** 返回撤了几条自动培育计划 */
@@ -58,6 +64,8 @@ export async function 改项目节点(tx: Prisma.TransactionClient, 入: 改项�
     },
   });
   if (入.状态重算) await 跟着项目重算(tx, 入.状态重算.开, 入.状态重算.客户ids);
+  // F-072：节点往前推进才提醒这个项目 30 天内的点评人（总控定，E-1029「推进到下一个节点」）：往回退、只换结局不算；项目合并、导入改项目是系统批量改数据，也不算
+  if (!入.不提醒点评人 && (从.phase !== 到.phase || 从.node !== 到.node) && 节点序号(到, 企业版字典) > 节点序号(从, 企业版字典)) await 点评后有进展(tx, { projectId, 谁: 留痕.userId, 事件: { 种: "节点", 到: 到.node }, ...(留痕.at ? { 现在: 留痕.at } : {}) });
   return 撤了;
 }
 
@@ -91,4 +99,10 @@ export async function 批量改项目节点(tx: Pick<Prisma.TransactionClient, "
   });
   // 离开潜客培育：判 MQL 不合格自动建的培育计划一起撤（E-396）
   if (企业版() && 离开了潜客培育(从.node, 到节点)) for (const projectId of ids) await 撤培育计划(tx, { id: 操作人 }, projectId);
+  // F-072：同上，节点往前推进才提醒各项目的点评人。调用方传的是整个事务（这里的类型只收窄到用到的几张表），没有教练主题表的桩跳过
+  if (节点序号({ phase: 从.phase, node: 到节点 }, 企业版字典) > 节点序号(从, 企业版字典) && "entCoachTopic" in tx) {
+    const full = tx as unknown as Prisma.TransactionClient;
+    const org = await 读组织于(full).catch(() => undefined); // 循环外读一次，各项目共用（读不到就让每个项目自己读，不挡节点推进）
+    for (const projectId of ids) await 点评后有进展(full, { projectId, 谁: 操作人, 事件: { 种: "节点", 到: 到节点 }, org });
+  }
 }

@@ -7,6 +7,7 @@ import { 负责人显示名, 无负责人占位邮箱 } from "@/lib/pool";
 import { 软删开着, 软删客户, 回收站保留天数, 删除挡 } from "@/lib/enterprise/soft-delete";
 import { businessDayjs } from "@/lib/business-clock";
 import { hasVisibleText } from "@/lib/form-validation";
+import { 新建客户名必填话 } from "@/lib/enterprise/fullname-hint";
 
 import { scheduleValue, parseSignDate } from "@/lib/schedule-date";
 
@@ -44,6 +45,7 @@ import { 同号条件, 分机留存起 } from "@/lib/phone-dedupe";
 import { 同邮箱条件, 同微信条件, 同阿里条件, 邮箱键 } from "@/lib/email-dedupe";
 import { 转让说明上限, type 带走数, type 转走项目预览, type 同事在推条 } from "@/lib/carry-over";
 import { 分片, 分段查 } from "@/lib/sql-chunk";
+import { 查并改跟进状态 } from "@/lib/enterprise/bulk-follow-status-db";
 import { 带走并记下在事务里, 还带过来的活, 还项目, 带过来对不上, 数转走的项目, 数进手的持有项目, 同事在推的项目, type 带走的, type 逐项选项 } from "@/lib/carry-over-db";
 import { 等确认的申请移交, 作废申请移交 } from "@/lib/enterprise/handover-void";
 import { 同事项目保留知会 } from "@/lib/enterprise/notice-sources";
@@ -350,9 +352,12 @@ export async function saveCustomer(input: CustomerInput, 接着?: unknown, 入�
   // 入口白名单（E-850 审查）：前端能直接调到这个动作，入口只认「建档向导」一种，别的值一律当没带，不信任意字符串
   const 入口 = 入口输入 === 入口建档向导 ? 入口输入 : undefined;
   // 名字只有空格不收（第二轮 r2-data：原来存出一条没有名字的）。
-  // 企业版客户全称选填（11-19 用户「新增客户里面：客户名称设为不必填」，P-抬头-16）：新建弹窗、建档向导、AI 建档卡都走这里，
-  // 空着（含只有空格）照存空串；认是哪家靠号码（照旧必填）和客户编号，显示走抬头 / 客户显名（lib/enterprise/customer-title.ts）
-  if (企业版()) input = { ...input, name: hasVisibleText(input.name) ? input.name : "" };
+  // 企业版客户全称：11-19 曾选填，12-08 起页面上新建必填（E-1033，见下）；编辑时老空名客户照旧存空串，显示走抬头 / 客户显名（lib/enterprise/customer-title.ts）
+  // E-1033（12-08 Even「客户名改成新建时必填，页面上新建不填不让保存；导入可以留空」）：页面上新建（没带 id）空名拒，服务端为准；
+  // 编辑（带 id）仍可空着（已有空名客户不强制补）。导入不走这里（import-actions / enterprise-import 各自的落库）
+  if (企业版()) {
+    input = { ...input, name: hasVisibleText(input.name) ? input.name : "" };
+  }
   else if (!hasVisibleText(input.name)) return { ok: false, error: "请填写姓名" };
   const b = await getBusiness();
   const labels = customerFieldLabels(b);
@@ -368,6 +373,9 @@ export async function saveCustomer(input: CustomerInput, 接着?: unknown, 入�
   if (input.id && await 同事的客户(defaultClient, input.id)) return { ok: false, error: await 只读话(defaultClient) };
   const 改挡 = await 改客户挡(me, input.id);
   if (改挡) return { ok: false, error: 改挡 };
+  // E-1033：权限挡一律先于参数校验，新建空名在所有权限挡之后、任何写库之前拦（服务端为准）
+  // 审查建议（T-0307）：编辑时只有「原来就是空名」的老客户可以留空，原来有名字的不许清空（读原值比对）
+  if (企业版() && !hasVisibleText(input.name) && (!input.id || hasVisibleText(改前?.name))) return { ok: false, error: 新建客户名必填话 };
   // 编辑里换了负责人：同转让（只转自己的；管理、总管理随便转）
   // 旧表单：打开表单时的负责人（base）和这次提交的一样 = 用户没动负责人，只是别人刚把客户转走了；负责人字段换成库里现值、照常保存，
   // 不拿「请用转让」去拦一个只改了备注的人。只有用户真改了负责人（提交值和 base 不同）才往下拦。base 是客户端交的，伪造成和提交值一样
@@ -1898,16 +1906,9 @@ export async function bulkFollowStatus(ids: string[], followStatus: string): Pro
     if (改挡) return { ok: false, error: 改挡 };
   }
 
-  const already = await prisma.customer.count({ where: { id: { in: ids }, followStatus } });
-  // 先记下每位原来的状态，给撤销用（排查 D1）
-  const 要改的 = await prisma.customer.findMany({
-    where: { id: { in: ids }, followStatus: { not: followStatus } },
-    select: { id: true, followStatus: true },
-  });
-  const res = await prisma.customer.updateMany({
-    where: { id: { in: 要改的.map((c) => c.id) }, followStatus: { not: followStatus } },
-    data: { followStatus },
-  });
+  // 读 / 写都按 500 一段（ids 可达跨页全选的上千位，带 not 的 where Prisma 不拆批）：见 bulk-follow-status-db.ts；先记下每位原来的状态给撤销用（排查 D1）
+  const { already, 要改的, count } = await 查并改跟进状态(ids, followStatus);
+  const res = { count };
 
   if (res.count) {
     await recordAudit({

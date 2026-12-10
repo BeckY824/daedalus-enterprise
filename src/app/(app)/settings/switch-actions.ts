@@ -111,8 +111,8 @@ export async function 开关现状(): Promise<开关现状 | 拒> {
     market_judge: 市场判,
     node_advance: 组织规则.节点推进.开,
     first_two: 组织规则.阶段.前两节点要沟通,
-    fill_period: 组织规则.阶段.需求补全期,
     record_only: 组织规则.阶段.仅记录用 === true,
+    hide_nurture: 组织规则.阶段.隐藏潜客培育 === true,
     push_perm: 组织规则.阶段.推进权限,
     hold_cap: 组织规则.公海.持有上限开,
     node_timeout: 组织规则.超时回收.开,
@@ -208,7 +208,7 @@ export async function 读开关改动(): Promise<开关改动 | 拒> {
     if (!上次[k]) 上次[k] = { 谁: 行.userName || "系统", at: 行.at.toISOString(), 动作 };
   };
   const 规则行们 = 行们.filter((r) => r.entityId === "orgRules");
-  const 规则开关们: 开关键[] = ["hold_cap", "node_timeout", "node_advance", "first_two", "fill_period", "push_perm", "tri_state", "record_only", "record_only_recall"];
+  const 规则开关们: 开关键[] = ["hold_cap", "node_timeout", "node_advance", "first_two", "push_perm", "tri_state", "record_only", "record_only_recall"];
   for (const r of 行们) {
     if (r.entity === "EntOrgSync") {
       const 动作 = 单键动作(r.summary);

@@ -17,9 +17,10 @@ import { 生效组织规则 } from "../project/org-rules-store";
 import { 有效线索节点 } from "../project/stage-gates";
 import { 认金额, 金额字带币 } from "../money-input";
 import { 读线索验证, 待我复核的 } from "../project/lead-verify";
+import { 隐藏潜客培育开着 } from "../project/first-node-db";
 import { 可选项 } from "../enterprise/dict";
 import { buildProposal, describeProposal, missingFields } from "./proposals";
-import { 认目标, 每步能判, 联系人可改, type 候选, type 项目卡Kind, type 验证步 } from "./project-proposals";
+import { 认目标, 能判, 联系人可改, type 候选, type 项目卡Kind, type 验证步 } from "./project-proposals";
 import { 卡点类型们, 影响等级们, 卡点显示名, 清原因们 } from "../project/blocker-rules";
 import { 可选原因们, 发卡点判断 } from "../project/blocker";
 import { dayjs } from "../utils";
@@ -354,7 +355,7 @@ export const 项目写工具: Tool[] = [
   {
     name: "propose_lead_verify",
     description: `建议对一条在「${有效线索节点}」的线索做验证这一步（初判 / 市场复核 / 销售终验 / 总管理终判 / 销售认领，走到哪步工具自己算）。只出建议卡，人确认后才判。\
-判：初判 有效/无效/还需培育；市场复核、总管理终判 有效/无效；销售终验 接受/异议；销售认领 继续/退回公海。初判无效要给无效原因；还需培育要给下一步时间和计划内容；异议要写说明。`,
+判：初判 有效/无效/还需培育（组织隐藏了潜客培育时没有「还需培育」，选了会被拒，请改用跟进计划 / 待办）；市场复核、总管理终判 有效/无效；销售终验 接受/异议；销售认领 继续/退回公海。初判无效要给无效原因；还需培育要给下一步时间和计划内容；异议要写说明。`,
     args: `{"project": "项目名或客户名", "projectId": "项目 id，可空", "判": "这一步的判定", "说明": "说明，可空", "无效原因": "初判无效时的原因，可空", "下一步时间": "还需培育时 YYYY-MM-DD，可空", "计划内容": "还需培育时的计划，可空", "reason": "一句话理由"}`,
     async run(a, ctx) {
       const me = await prisma.user.findUnique({ where: { id: ctx.userId }, select: { id: true, role: true } });
@@ -385,10 +386,11 @@ export const 项目写工具: Tool[] = [
       const 原因们 = await 可选项("invalid");
       const 无效原因 = str(a.无效原因, 100);
       if (无效原因 && 原因们.length && !原因们.includes(无效原因)) return { summary: "无效原因不认得", data: { error: `无效原因只能选：${原因们.join(" / ")}` } };
-      const 共 = { 判, 说明: a.说明, 无效原因, 无效原因们: 原因们, 下一步时间: a.下一步时间, 计划内容: a.计划内容, reason: a.reason };
+      const 隐藏培育 = await 隐藏潜客培育开着();
+      const 共 = { 判, 说明: a.说明, 无效原因, 无效原因们: 原因们, 隐藏培育, 下一步时间: a.下一步时间, 计划内容: a.计划内容, reason: a.reason };
       if (候们.length === 1) {
         const c = 候们[0];
-        if (判 && !每步能判[c.步].includes(判)) return { summary: "这一步判不了这个", data: { error: `这条线索现在该「${c.步}」，只能判 ${每步能判[c.步].join(" / ")}` } };
+        if (判 && !能判(c.步, 隐藏培育).includes(判)) return { summary: "这一步判不了这个", data: { error: `这条线索现在该「${c.步}」，只能判 ${能判(c.步, 隐藏培育).join(" / ")}` } };
         return 出卡(ctx, "lead_verify", { id: c.客户.customerId, name: c.客户.customerName }, { ...共, targetId: c.id, targetName: c.名, projectId: c.id, 步: c.步 },
           c.我能 ? "" : `注意：这一步（${c.步}）现在不归你拍板，确认时会被拒，回答里照实说。`);
       }

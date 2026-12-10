@@ -242,6 +242,19 @@ describe("开关关着：和原来一样只转客户", () => {
   });
 });
 
+describe("企业版转化：名称必填（E-1033）", () => {
+  it("企业版 + 项目模式关 + 线索无名（空白 / 零宽）→ 拒，线索不变，不建客户", async () => {
+    mocks.开 = false;
+    for (const name of ["   ", "\u200b\u200b"]) {
+      const l = await 线索({ name });
+      const r = await convertLead(l.id);
+      expect(r).toEqual({ ok: false, error: "请填写客户名称" });
+      expect(await prisma.lead.findUniqueOrThrow({ where: { id: l.id } })).toMatchObject({ status: l.status, customerId: null });
+    }
+    expect(await prisma.customer.count()).toBe(0);
+  });
+});
+
 describe("线索页（10-26：企业版只用项目时 /leads = 项目的线索阶段）", () => {
   type 交出的 = { type: unknown; props: { 阶段?: string; 行?: { name: string; phase: string }[] } };
   const 交出 = async () => (await LeadsPage({ searchParams: Promise.resolve({}) })) as unknown as 交出的;

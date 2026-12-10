@@ -306,6 +306,7 @@
 .auth-solo .auth-step h1 { text-align: center; }
 .auth-solo-name { overflow-wrap: anywhere; }
 .auth-solo-alt { text-align: center; }
+.auth-foot { margin: var(--s4) 0 0; max-width: 100%; font-size: var(--fs-min); color: var(--text-muted); text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 /* 演示部署的选人门（login/DemoLogin.tsx）：按角色分组，一人一行，点了就进 */
 .demo-login { width: min(400px, 100%); }
@@ -2610,6 +2611,8 @@ button.ais-hd-b { cursor: pointer; }
 .prop-name-hint { width: 100%; font-size: var(--fs-note); color: var(--text-muted); }
 /* 全称灰字（客户表单、新建弹窗、AI 建档卡同一套，11-19 审查）：一行放不下「…」，悬停 title 看全文（同 11-04 全站一行规矩） */
 .fullname-hint { display: block; max-width: 100%; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+/* E-1035：名称框下常驻灰字单独占一行（窄屏放不下允许换行，不截断） */
+.cr-note .cr-hint { display: block; }
 .prop-f-arrow { color: var(--text-faint); text-decoration: none; display: inline-block; margin-left: 2px; }
 .prop-err { margin-top: 8px; color: var(--danger-text); font-size: var(--fs-note); }
 .prop-err-inline { margin: 0; }
@@ -3508,6 +3511,10 @@ button.ais-hd-b { cursor: pointer; }
 .org-hist-since { margin-top: 4px; }
 /* 项目模式卡里单摆的一条开关（「仅记录用」两条，X-147）：和上下几行一样隔 16px */
 .org-rule-gap { margin-bottom: 16px; }
+.nurture-hide-panel { display: block; }
+.nurture-hide-list { margin: 4px 0 8px; padding-left: 18px; }
+.nurture-hide-item { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.nurture-hide-msg { margin-top: 6px; }
 @media (max-width: 767px) {
   /* 手机上说明从开关底下起、占满整行 */
   .org-rule-say, .org-rule-sub, .org-rule > .since-line { grid-column: 1 / -1; }
@@ -4080,6 +4087,9 @@ button.ais-hd-b { cursor: pointer; }
   .ant-cascader-dropdown, .ant-mentions-dropdown, .ant-tour {
     transition: none !important;
   }
+  /* 能拖宽的三栏（左栏 / 对话列表 / AI 面板）：宽度由 :root 上的变量定，改一次变量就该立刻到位。
+     transition-property 默认 all，0.01ms 也要等下一帧才落定——双击缝回默认后立刻量，量到的还是拖宽时的值（E2E「左栏能拖宽」稳定红的原因） */
+  .rail, .pane-chat, .dock { transition: none; }
   /* 弹层、模态框（P-界面-38「减弱动态只留透明度」）：上面那些进场规则的分量比兜底的 * 高，时长压不下来，
      不管的话照样从 .97 放大出来。这里只把关键帧换成纯淡入淡出，时长照旧（浮层 --t-pop、模态 --t），缩放一点都不做 */
   :is(.ant-dropdown, .ant-dropdown-menu-submenu-popup, .ant-select-dropdown, .ant-picker-dropdown, .ant-cascader-dropdown, .ant-tooltip, .ant-popover):is(
@@ -7340,3 +7350,13 @@ button.proj-miss-chip { cursor: pointer; }
 .prop-claim-card .ant-alert-section { min-width: 0; }
 .prop-claim-card .ant-alert-title, .prop-claim-card .prop-claim-line { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .prop-claim-card .ant-alert-title > span { display: block; overflow: hidden; text-overflow: ellipsis; }
+
+/* 8.2 成员编辑弹窗「月上限点数」占满一行 */
+.member-cap-num { width: 100%; }
+/* 场景引导浮层（7.1）：非阻断，固定右下，不盖遮罩；标题和说明各一行省略 */
+.guide-card { position: fixed; right: 16px; bottom: calc(120px + env(safe-area-inset-bottom)); z-index: calc(var(--z-sheet) - 10); width: min(300px, calc(100vw - 32px)); padding: 10px 12px; box-sizing: border-box; background: var(--panel); border-radius: 10px; box-shadow: var(--shadow-pop); }
+.guide-card-t { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.guide-card-s { color: var(--text-muted); font-size: var(--fs-min); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.guide-card-video { width: 100%; max-width: 100%; }
+/* 补画像建议卡（.profile-suggest-float，有卡才渲染）和引导卡同在右下：补画像在页上时藏起引导卡 */
+body:has(.profile-suggest-float) .guide-card { display: none; }
