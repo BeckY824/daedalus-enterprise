@@ -32,10 +32,11 @@ describe("待分配新线索那一行", () => {
     expect(渲({ 条数: 1, 最早: "11-20 16:00" })).toContain('<span class="home-cth-todo-time">11-20 16:00</span>');
     expect(html).toContain('href="/leads?f=await-assign"');
     expect(html).toContain("去分配 ›");
-    expect(html).toContain('class="home-cth-todo home-cth-todo-one"');
-    expect(html).not.toMatch(/<button|关闭/);
+    expect(html).toContain('class="home-cth-todo" role="status" data-testid="home-await-assign" data-pill="await"');
+    // 方案 C：说明收进 ⓘ（sc-info 按钮），除它以外不许有按钮、不许有关闭
+    expect(html.replace(/<button[^>]*class="sc-info"[\s\S]*?<\/button>/, "")).not.toMatch(/<button|关闭/);
     // 不再一条线索一张卡、不列线索名
-    expect(html.match(/home-cth-todo-one/g)).toHaveLength(1);
+    expect(html.match(/data-pill="await"/g)).toHaveLength(1);
   });
 
   it("和别的待办同一种行，放不下折行、时间不截（H-A）", () => {

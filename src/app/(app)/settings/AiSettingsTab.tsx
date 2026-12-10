@@ -194,7 +194,7 @@ export default function AiSettingsTab({ llm, usage, 用量明细, 企业版 = fa
         />
       )}
 
-      <Radio.Group
+      <Radio.Group data-set-id="ai.mode"
         value={用自己的 ? "own" : "ours"}
         onChange={(e) => {
           /*
@@ -251,7 +251,7 @@ export default function AiSettingsTab({ llm, usage, 用量明细, 企业版 = fa
           {/* 这一项不受 Form 管（值在外面的 state 里），所以 antd 不会替它把 label 绑上去，
               自己补一个无障碍名字：读屏和 e2e 都按它找 */}
           <Form.Item label="用哪一家">
-            <Select
+            <Select data-set-id="ai.provider"
               aria-label="用哪一家"
               value={providerId}
               onChange={选服务商}
@@ -266,7 +266,7 @@ export default function AiSettingsTab({ llm, usage, 用量明细, 企业版 = fa
               extra="任何 OpenAI 兼容接口。填错了「测试连接」会告诉你。"
               rules={[{ required: true, message: "请填写接口地址" }, { pattern: /^https?:\/\//, message: "要以 http:// 或 https:// 开头" }]}
             >
-              <Input placeholder="https://api.example.com/v1" />
+              <Input data-set-id="ai.baseurl" placeholder="https://api.example.com/v1" />
             </Form.Item>
           )}
 
@@ -289,14 +289,14 @@ export default function AiSettingsTab({ llm, usage, 用量明细, 企业版 = fa
             }
             rules={已有key ? [] : [{ required: true, message: "请填写 API Key" }]}
           >
-            <Input.Password placeholder={已有key ? "留空沿用已保存的 Key" : provider?.keyHint ?? "sk-…"} autoComplete="off" />
+            <Input.Password data-set-id="ai.key" placeholder={已有key ? "留空沿用已保存的 Key" : provider?.keyHint ?? "sk-…"} autoComplete="off" />
           </Form.Item>
 
           <Form.Item name="model" label="模型" rules={[{ required: true, message: "请选择模型" }]}>
             {providerId === "custom" ? (
-              <Input placeholder="deepseek-chat" />
+              <Input data-set-id="ai.model" placeholder="deepseek-chat" />
             ) : (
-              <Select
+              <Select data-set-id="ai.model"
                 options={(provider?.models ?? []).map((m) => ({
                   value: m.id,
                   label: m.note ? `${m.id}（${m.note}）` : m.id,
@@ -306,14 +306,14 @@ export default function AiSettingsTab({ llm, usage, 用量明细, 企业版 = fa
           </Form.Item>
 
           <Space wrap>
-            <Button onClick={onTest} loading={testing} disabled={视图中} title={视图中 ? 视图外部话 : undefined}>
+            <Button data-set-id="ai.test" onClick={onTest} loading={testing} disabled={视图中} title={视图中 ? 视图外部话 : undefined}>
               测试连接
             </Button>
-            <Button type="primary" onClick={onSave} loading={saving}>
+            <Button data-set-id="ai.act.aisettingstab1" type="primary" onClick={onSave} loading={saving}>
               保存
             </Button>
             {llm.source === "ui" && (
-              <Button danger type="text" onClick={删Key}>
+              <Button data-set-id="ai.act.aisettingstab2" danger type="text" onClick={删Key}>
                 删掉这把 Key
               </Button>
             )}
@@ -402,7 +402,7 @@ function AssistBlock({ 企业版 }: { 企业版: boolean }) {
       {提示条}
       <h4>
         导入时让 AI 认列
-        <Switch
+        <Switch data-set-id="ai.import_clean"
           checked={状态.已开}
           loading={忙}
           onChange={切}
@@ -431,7 +431,7 @@ function McpCmd({ 命令, 多行 = false }: { 命令: string; 多行?: boolean }
   return (
     <div className="mcp-cmd">
       <code style={多行 ? { whiteSpace: "pre" } : undefined}>{命令}</code>
-      <Button
+      <Button data-set-id="ai.mcp"
         size="small"
         onClick={() => void 复制(命令, "命令已复制，去终端里粘贴执行", "复制不了，手动选中拷贝吧")}
       >
@@ -529,11 +529,11 @@ function McpBlock() {
             <InlineConfirm 问="旧令牌立即作废，各处要换成新的" 是="重新生成" 中性 做={开}>
               <Button size="small" loading={忙}>重新生成令牌</Button>
             </InlineConfirm>
-            <Button size="small" danger type="text" onClick={关}>关掉接入</Button>
+            <Button data-set-id="ai.act.aisettingstab3" size="small" danger type="text" onClick={关}>关掉接入</Button>
           </Space>
         </>
       ) : (
-        <Button onClick={() => void 开()} loading={忙}>生成接入令牌</Button>
+        <Button data-set-id="ai.act.aisettingstab4" onClick={() => void 开()} loading={忙}>生成接入令牌</Button>
       )}
     </div>
   );
@@ -569,7 +569,7 @@ function ResearchSwitchBlock() {
       {提示条}
       <h4>
         客户背调
-        <Switch checked={状态.已开} loading={忙} onChange={切} checkedChildren="开" unCheckedChildren="关" />
+        <Switch data-set-id="ai.coach_review" checked={状态.已开} loading={忙} onChange={切} checkedChildren="开" unCheckedChildren="关" />
       </h4>
       <p>
         打开后，能编辑客户的人可以在客户详情发起背调，首页也能「帮我背调 X」。背调会联网搜索、读公开网页，每人每天有次数上限，跑一次约几分钟。

@@ -138,7 +138,7 @@ export default function MergeLedgerTab({ 查, 导出 }: { 查: typeof 查合并�
         description="每周一拿它和财务开票清单对一遍：开票自查勾错的，30 天内到被并项目详情里撤回（点项目名在新标签页打开）；公海客户合并到留下那家客户详情的历史变更里撤回。只有系统管理员看得到。"
       />
       <div className="ml-bar">
-        <DatePicker.RangePicker
+        <DatePicker.RangePicker data-set-id="merges.range"
           aria-label="合并时间范围"
           className="ml-range"
           classNames={{ popup: { root: "ml-range-pop" } }}
@@ -148,14 +148,14 @@ export default function MergeLedgerTab({ 查, 导出 }: { 查: typeof 查合并�
           onChange={(v) => 改范围(v as 段)}
           onCalendarChange={(v) => 改范围(v as 段)}
         />
-        <Select
+        <Select data-set-id="merges.type"
           aria-label="按类型筛"
           className="ml-type"
           value={类型}
           options={类型选项}
           onChange={(v: string) => { set类型(v); 重拉(范围, 词, v); }}
         />
-        <Input.Search
+        <Input.Search data-set-id="merges.search"
           aria-label="按客户名、项目名、确认人或原负责人搜"
           className="ml-search"
           placeholder="客户 / 项目 / 确认人 / 原负责人"
@@ -168,7 +168,7 @@ export default function MergeLedgerTab({ 查, 导出 }: { 查: typeof 查合并�
           }}
           onSearch={(v) => 重拉(范围, v)}
         />
-        <Button onClick={() => void 导()} loading={导着} disabled={!行?.length}>导出</Button>
+        <Button data-set-id="merges.act.mergeledgertab1" onClick={() => void 导()} loading={导着} disabled={!行?.length}>导出</Button>
         {行 && !读不到 && (
           <span className="ml-count" role="status">
             共 {行.length} 单{截断 ? "（超上限，只列了最新的，缩小时间范围再看）" : ""}
@@ -176,7 +176,7 @@ export default function MergeLedgerTab({ 查, 导出 }: { 查: typeof 查合并�
         )}
       </div>
       {提示条}
-      <Table<台账行>
+      <Table<台账行> data-set-id="merges.table"
         rowKey="id"
         size="middle"
         loading={行 === null}
@@ -188,7 +188,7 @@ export default function MergeLedgerTab({ 查, 导出 }: { 查: typeof 查合并�
           emptyText: 读不到 ? (
             <span>
               {读不到}
-              <Button type="link" size="small" onClick={() => 重拉(范围, 词)}>重试</Button>
+              <Button data-set-id="merges.act.mergeledgertab2" type="link" size="small" onClick={() => 重拉(范围, 词)}>重试</Button>
             </span>
           ) : 范围 || 词 || 类型 ? "这个范围里没有合并单" : "还没有项目合并或公海客户合并",
         }}
@@ -216,7 +216,7 @@ export default function MergeLedgerTab({ 查, 导出 }: { 查: typeof 查合并�
             title: "撤回", key: "撤回", width: 170, ellipsis: true,
             render: (_: unknown, r) => 一行([r.撤回人, 时(r.撤回时间)].filter(Boolean).join(" · ")),
           },
-          { title: "撤回路径", dataIndex: "撤回路径", width: 110, ellipsis: true, render: (v?: string) => 一行(v ?? "") },
+          { title: <span data-set-id="merges.col.revert">撤回路径</span>, dataIndex: "撤回路径", width: 110, ellipsis: true, render: (v?: string) => 一行(v ?? "") },
           { title: "发起方式", dataIndex: "发起方式", width: 96, ellipsis: true, render: (v?: string) => 一行(v ?? "") },
           { title: "申请时间", dataIndex: "申请时间", width: 140, ellipsis: true, render: (v?: string | null) => 一行(时(v ?? null)) },
           {

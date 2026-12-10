@@ -109,7 +109,7 @@ export default function TrashTab() {
       <Typography.Paragraph type="secondary" style={{ marginBottom: 14 }}>
         删了的{b.customer}、项目、联系人、沟通记录先放这里，30 天内能恢复，过了自动清掉。删{b.customer}时连带的那些跟着{b.customer}一起回来。
       </Typography.Paragraph>
-      <Table<回收站条目>
+      <Table<回收站条目> data-set-id="trash.table"
         rowKey={(r) => `${r.表}:${r.id}`}
         size="middle"
         // K6（设计语言 E4，29K⑧）：按列宽排（同成员表）。原来自动排，长客户名的省略号量的是整串，名称列按全长撑开，
@@ -122,7 +122,7 @@ export default function TrashTab() {
           emptyText: 读不到 ? (
             <span>
               {读不到}
-              <Button type="link" size="small" onClick={() => { set行(null); void 拉(); }}>再读一次</Button>
+              <Button data-set-id="trash.act.trashtab1" type="link" size="small" onClick={() => { set行(null); void 拉(); }}>再读一次</Button>
             </span>
           ) : "回收站是空的",
         }}
@@ -149,7 +149,7 @@ export default function TrashTab() {
             ),
           },
           {
-            title: "什么时候删的",
+            title: "删除时间",
             dataIndex: "deletedAt",
             width: 100,
             render: (v: string, r) => (
@@ -175,7 +175,7 @@ export default function TrashTab() {
               </Tooltip>
             ) : (
               <span style={{ display: "inline-flex", flexDirection: "column", alignItems: "flex-end", gap: 2 }}>
-                <Button
+                <Button data-set-id="trash.act.trashtab2"
                   size="small"
                   loading={忙 === r.id}
                   disabled={!!r.客户?.也删了}
@@ -185,7 +185,7 @@ export default function TrashTab() {
                   恢复
                 </Button>
                 {能真删 && (
-                  <Button size="small" type="link" danger disabled={忙 === r.id} onClick={() => 真删(r)} style={{ paddingInline: 0 }}>
+                  <Button data-set-id="trash.act.trashtab3" size="small" type="link" danger disabled={忙 === r.id} onClick={() => 真删(r)} style={{ paddingInline: 0 }}>
                     彻底删除
                   </Button>
                 )}

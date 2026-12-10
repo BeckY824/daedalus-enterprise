@@ -32,7 +32,7 @@ describe("选项个数", () => {
     expect(选项个数([{ value: "", label: "全部成员" }, { value: "a" }, { value: "b" }])).toBe(2);
     expect(选项个数([{ label: "线索", options: [{ value: "1" }, { value: "2" }] }, { label: "报价", options: [{ value: "3" }] }])).toBe(3);
     expect(选项个数(undefined)).toBe(0);
-    expect(少选项上限).toBe(6);
+    expect(少选项上限).toBe(12);
   });
 });
 
@@ -60,9 +60,7 @@ describe("列表页筛选行都用 FilterSelect", () => {
     "app/(app)/overview/BoardTalks.tsx": [],
     "app/(app)/overview/BoardTopics.tsx": [],
     "app/(app)/overview/DataShell.tsx": [],
-    "app/(app)/pool/PoolView.tsx": [
-      { 含: "<Select className=\"pool-sort\" aria-label=\"排序\"", 因: "排序，不是筛选；固定几个选项" },
-    ],
+    "app/(app)/pool/PoolView.tsx": [],
     "app/(app)/projects/ProjectsView.tsx": [],
     "components/CustomFilters.tsx": [],
     "components/IdleDaysFilter.tsx": [],

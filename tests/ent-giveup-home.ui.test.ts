@@ -68,10 +68,16 @@ const 不溢出 = (page: Page) => page.evaluate(() => document.documentElement.s
 const 窗 = <T,>(page: Page, k: string) => page.evaluate((k) => (window as unknown as Record<string, unknown>)[k], k) as Promise<T>;
 
 for (const width of [1366, 390]) {
-  it(`${width}：置顶在问候语前面，每条名字 + 时限 + 两颗 ≥40 高的按钮；首屏看得到、不横滚`, async () => {
+  it(`${width}：置顶在问候语前面，多条汇总一行、展开后每条名字 + 时限 + 两颗浅雾灰按钮同一行；首屏看得到、不横滚`, async () => {
     const { page, errors } = await 打开(两条, width);
     try {
+      // 方案 C：同类多条汇总成一行，点「查看并处理 (N) ▾」才逐条列；汇总条单行（≤42 高）
       const 行们 = page.getByTestId("home-giveup-row");
+      expect(await 行们.count()).toBe(0);
+      const 汇 = (await page.getByTestId("home-giveup-sum").boundingBox())!;
+      expect(汇.height).toBeLessThanOrEqual(42);
+      expect(await page.getByTestId("home-giveup-sum").innerText()).toContain("2 条新分到你");
+      await page.getByTestId("home-giveup-toggle").click();
       expect(await 行们.count()).toBe(2);
       expect(await 行们.first().innerText()).toContain(长名);
       expect(await page.getByTestId("home-giveup-left").first().innerText()).toContain("还剩 50 分钟 超时");
@@ -80,22 +86,15 @@ for (const width of [1366, 390]) {
       expect(条.y + 条.height).toBeLessThanOrEqual(问候.y + 1);
       for (const id of ["home-giveup-go", "home-giveup-open"]) {
         const 键 = (await page.getByTestId(id).first().boundingBox())!;
-        expect(键.height).toBeGreaterThanOrEqual(40);
+        expect(键.height).toBeGreaterThanOrEqual(width < 768 ? 32 : 28);
         expect(键.x).toBeGreaterThanOrEqual(0);
         expect(键.x + 键.width).toBeLessThanOrEqual(width);
-        // 首屏：第一条的两颗按钮都在视口里
         expect(键.y + 键.height).toBeLessThanOrEqual(width < 768 ? 812 : 800);
       }
+      // 每条单行：名字和按钮同一行
       const 名 = (await page.locator(".home-giveup-t").first().boundingBox())!;
       const 放 = (await page.getByTestId("home-giveup-open").first().boundingBox())!;
-      if (width < 768) {
-        // 手机：按钮行折到名字下面、两颗各占一半
-        expect(放.y).toBeGreaterThanOrEqual(名.y + 名.height - 1);
-        const 去 = (await page.getByTestId("home-giveup-go").first().boundingBox())!;
-        expect(Math.abs(去.width - 放.width)).toBeLessThanOrEqual(2);
-      } else {
-        expect(放.y).toBeLessThan(名.y + 名.height);
-      }
+      expect(放.y).toBeLessThan(名.y + 名.height);
       expect(await 不溢出(page)).toBe(true);
       expect(errors).toEqual([]);
     } finally { await page.close(); }
@@ -105,6 +104,7 @@ for (const width of [1366, 390]) {
 it("390：「放弃（豁免）」原地弹放弃框（能完整操作、不横滚），交了这一行消失、顶上说转给谁，首页重拉一遍", async () => {
   const { page, errors } = await 打开(两条, 390);
   try {
+    await page.getByTestId("home-giveup-toggle").click();
     await page.getByTestId("home-giveup-open").nth(1).click();
     const 框 = page.getByRole("dialog", { name: "放弃这条线索（豁免）" });
     await 框.waitFor();
@@ -175,4 +175,25 @@ it("[3703 实操 11-21] 首页（dashboard/page.tsx）企业版一直挂置顶�
   const 首页 = readFileSync(path.resolve("src/app/(app)/dashboard/page.tsx"), "utf8");
   expect(首页).toMatch(/放弃条 = 企业版\(\) \? <GiveUpHomeTodo 们=\{能放弃们\} \/> : undefined/);
   expect(首页).not.toMatch(/能放弃们\.length \?/);
+});
+
+it("390：只有 1 条时单行（高 ≤42）、名字省略号、两颗按钮都在视口内且点击区 ≥32", async () => {
+  const { page, errors } = await 打开([两条[0]], 390);
+  try {
+    expect(await page.getByTestId("home-giveup-sum").count()).toBe(0);
+    const 行 = page.getByTestId("home-giveup-row");
+    expect(await 行.count()).toBe(1);
+    expect((await 行.boundingBox())!.height).toBeLessThanOrEqual(42);
+    const 名 = await page.locator(".home-giveup-t").evaluate((e) => ({ 溢出: e.scrollWidth > e.clientWidth, 省略号: getComputedStyle(e).textOverflow === "ellipsis" }));
+    expect(名, JSON.stringify(名)).toEqual({ 溢出: true, 省略号: true });
+    for (const id of ["home-giveup-go", "home-giveup-open"]) {
+      const 键 = (await page.getByTestId(id).boundingBox())!;
+      expect(键.height).toBeGreaterThanOrEqual(32);
+      expect(键.x).toBeGreaterThanOrEqual(0);
+      expect(键.x + 键.width).toBeLessThanOrEqual(390);
+      expect(键.y + 键.height).toBeLessThanOrEqual(812);
+    }
+    expect(await 不溢出(page)).toBe(true);
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
 });

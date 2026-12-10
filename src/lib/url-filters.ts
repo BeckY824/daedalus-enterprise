@@ -18,7 +18,7 @@ export function 拼列表地址(path: string, 每页: number | undefined, 条件
   return q.size ? `${path}?${q}` : path;
 }
 
-export function useUrlFilters<F extends Record<string, string>>(path: string, 初始: F, 初始每页?: number) {
+export function useUrlFilters<F extends Record<string, string>>(path: string, 初始: F, 初始每页?: number, 固定?: Record<string, string>) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [f, setF] = useState(初始);
@@ -31,7 +31,8 @@ export function useUrlFilters<F extends Record<string, string>>(path: string, �
   }
 
   const 去 = (条件: Record<string, string | number>) => {
-    const 址 = 拼列表地址(path, 每页, 条件);
+    // 固定参数不属于筛选（如客户页 view=out），翻页、筛选、重置都带着，不然一筛就掉回另一个视图
+    const 址 = 拼列表地址(path, 每页, { ...条件, ...(固定 ?? {}) });
     startTransition(() => router.push(址, { scroll: false }));
   };
 

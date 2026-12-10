@@ -158,7 +158,7 @@ it("漏斗写转化率「→ x%」不写流失率；三层转化率卡留着、�
   const { page, errors } = await 打开(1366);
   try {
     const 漏斗 = await page.locator(".chan-dash-fun-side").allInnerTexts();
-    expect(漏斗).toHaveLength(3);
+    expect(漏斗).toHaveLength(2);
     for (const t of 漏斗) expect(t).toMatch(/^→ /);
     expect(漏斗.join("")).not.toMatch(/−/);
     const 三层 = page.locator(".chan-dash-cell").filter({ hasText: "三层转化率" });

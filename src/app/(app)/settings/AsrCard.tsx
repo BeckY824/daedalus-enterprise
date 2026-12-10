@@ -58,7 +58,7 @@ export default function AsrCard() {
       {提示条}
       <h4>
         语音转文字（录音点评）
-        <Switch
+        <Switch data-set-id="asr.switch"
           checked={概况.开}
           loading={忙 === "开关"}
           disabled={!概况.能改 || 打不开}
@@ -105,7 +105,7 @@ export default function AsrCard() {
       </dl>
       <div className="asr-big">
         <span>大文件（规整后超过约 3.6MB）怎么交给腾讯云</span>
-        <Radio.Group
+        <Radio.Group data-set-id="asr.mode"
           value={概况.交法}
           disabled={!概况.能改 || 忙 === "交法"}
           onChange={(e) => void 包("交法", () => 设大文件交法(e.target.value), (r) => { set概况(r.概况); 就地.success("已保存"); })}
@@ -116,7 +116,7 @@ export default function AsrCard() {
         />
         <span className="mcp-hint">「测试连接」里签名地址那条不通时（腾讯云取不了这台服务器的地址），改成切段提交。</span>
       </div>
-      <Button
+      <Button data-set-id="asr.test"
         onClick={() => void 包("测", () => 测转写连接(), (r) => { set概况(r.概况); 就地.success("测完了，结果在下面"); })}
         loading={忙 === "测"}
         disabled={!概况.能改 || !齐了}

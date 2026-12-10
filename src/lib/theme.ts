@@ -153,5 +153,7 @@ export const themeConfig: ThemeConfig = {
     Dropdown: { borderRadiusLG: 14 },
     Select: { optionSelectedBg: palette.brandBg, borderRadiusLG: 14 },
     Alert: { borderRadiusLG: 10 },
+    /* 方案 C（12-07）：悬停提示不要黑底——白底、正文色字；磨砂和柔影在 globals.css */
+    Tooltip: { colorBgSpotlight: palette.panel, colorTextLightSolid: palette.ink },
   },
 };

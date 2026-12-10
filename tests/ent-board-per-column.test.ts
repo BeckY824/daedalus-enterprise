@@ -209,7 +209,12 @@ describe("列里恒按最近改过在前（审查 Q3）；「再看」接着取�
 
   for (const sort of ["created-asc", "created-desc", "deal-asc", "deal-desc", "owner-asc", "owner-desc"]) {
     it(`读看板一列 仍认 sort=${sort}（给临时列表 / 以后用）：0 / 20 / 40 三段 = 列表里这一列的序`, async () => {
-      const 照 = (await 对照(人们.经理, { sort })).get("潜客培育")!;
+      // 列表已不认 owner-*（负责人列无箭头，丢回默认）：负责人排的参照 = 默认序的这一列按负责人拼音位次稳定重排（丙 < 甲，降序倒过来；同一位仍默认序）
+      const 默认列 = (await 对照(人们.经理)).get("潜客培育")!;
+      const 人序 = sort === "owner-desc" ? ["甲", "丙"] : ["丙", "甲"];
+      const 照 = sort.startsWith("owner-")
+        ? 默认列.map((id, i) => ({ id, i, 位: 人序.indexOf((名of.get(id) ?? "").split("-")[0]) })).sort((a, b) => a.位 - b.位 || a.i - b.i).map((x) => x.id)
+        : (await 对照(人们.经理, { sort })).get("潜客培育")!;
       const 段 = (偏移: number) => 作为(人们.经理, () => 读看板一列(人们.经理, { sort }, "潜客培育", 偏移));
       const 拼 = [...(await 段(0))!.行, ...(await 段(20))!.行, ...(await 段(40))!.行].map((r) => r.id);
       expect(名们(拼)).toEqual(名们(照));

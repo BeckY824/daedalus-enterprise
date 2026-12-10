@@ -22,6 +22,7 @@ const 列表桩: Plugin = { name: "design-la-boundaries", setup(b) {
   stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){},push(u){window.__push=u},replace(){},prefetch(){}});export const usePathname=()=>location.pathname;export const useSearchParams=()=>new URLSearchParams();");
   stub(/^next\/link$/, "export default function L({prefetch,...p}){return <a {...p}/>}");
   stub(/^\.\/ImportDrawer$/, "export default function D({open}){return <div data-testid='import-drawer' data-open={String(open)}/>}");
+  stub(/follow-ups\/plans\/PlansDrawer$/, "export default function P(){return null}");
   // 导出：window.__导出放 拿到放行的钩子（看导出中那一行），放了回一个结果（看导完那一句）
   stub(/^\.\/export-client$/, "export const 完整导出=async(f,b,进度)=>{进度('正在导出客户：18000 / 19497');await new Promise(r=>window.__导出放=r);return {客户:19497,跟进:63794}};");
   stub(/^\.\/pool-actions$/, `const f=${空跑};export const 放进公海=f,领取=f,分配公海=f,撤销公海=f,退回原因选项=async()=>[];`);
@@ -106,7 +107,7 @@ async function 开(w: number, 参: Record<string, unknown> = {}): Promise<{ page
   await page.addStyleTag({ content: w >= 768 ? "#root{margin-left:220px;padding:22px 26px}" : "#root{padding:12px 16px}" });
   await page.addScriptTag({ content: 列表包 });
   await page.evaluate((x) => (window as unknown as { __render: (x: object) => void }).__render(x), 参);
-  await page.locator("tr.ant-table-row").first().waitFor();
+  await page.locator("tr.ant-table-row").first().waitFor({ state: "attached" }); // ≤767 是轻卡片、表格只藏不卸
   if (process.env.LA_SHOT) await page.screenshot({ path: `${process.env.LA_SHOT}/la-${w}-${Object.keys(参).join("_") || "base"}.png` });
   return { page, errors };
 }
@@ -409,5 +410,29 @@ for (const w of [375, 390, 768, 1024, 1199, 1200, 1240, 1280, 1440, 1536]) {
         expect(errors).toEqual([]);
       } finally { await page.close(); }
     }
+  });
+}
+
+/* F-049 补点（待办 740）：「更多筛选」弹层整个在视口里（右缘 ≤ innerWidth），页面不横滚，弹层里每个字段不比弹层宽、弹层自己不出滚动条 */
+for (const w of [390, 768, 1024, 1199, 1200, 1280, 1440]) {
+  it(`「更多筛选」弹层右缘不过视口、页面不横滚、弹层内字段不截（${w} 宽）`, async () => {
+    const { page, errors } = await 开(w);
+    try {
+      await page.getByRole("button", { name: /^更多筛选/ }).click();
+      await expect.poll(() => page.locator(".ant-popover:visible").count()).toBeGreaterThan(0);
+      await page.waitForTimeout(350);
+      const m = await page.evaluate(() => {
+        const p = [...document.querySelectorAll<HTMLElement>(".ant-popover")].find((e) => !e.classList.contains("ant-popover-hidden") && e.getBoundingClientRect().width > 0)!;
+        const pr = p.getBoundingClientRect(), inner = p.querySelector<HTMLElement>(".ant-popover-container, .ant-popover-inner") ?? p;
+        const 越界 = [...inner.querySelectorAll<HTMLElement>("*")].filter((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.right > pr.right + 0.5; }).length;
+        const d = document.documentElement;
+        return { 右: pr.right, 视口: window.innerWidth, 页宽: d.scrollWidth, 页可视: d.clientWidth, 内宽: inner.scrollWidth, 内可视: inner.clientWidth, 越界 };
+      });
+      expect(m.右, `${w} 宽弹层右缘`).toBeLessThanOrEqual(m.视口);
+      expect(m.页宽, `${w} 宽页面横滚`).toBeLessThanOrEqual(m.页可视);
+      expect(m.内宽, `${w} 宽弹层内容被截`).toBeLessThanOrEqual(m.内可视);
+      expect(m.越界, `${w} 宽弹层内伸出弹层右缘的元素`).toBe(0);
+      expect(errors).toEqual([]);
+    } finally { await page.close(); }
   });
 }

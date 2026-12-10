@@ -15,6 +15,7 @@ export default function AiUsageReport({ 行 }: { 行: 用量行[] }) {
         <Typography.Text type="secondary">最近 14 天（北京日）。token 为空的行只计次；token 数从功能上线那天起才有</Typography.Text>
       </Flex>
       <Table<用量行>
+        data-set-id="ai.usage_report"
         rowKey={(r) => `${r.日}|${r.用户id}|${r.入口}`}
         size="small"
         dataSource={行}

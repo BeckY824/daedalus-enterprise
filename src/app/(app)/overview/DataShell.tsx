@@ -7,7 +7,6 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Button, Drawer, Segmented, Tabs } from "antd";
 import { DownOutlined } from "@ant-design/icons";
 import { PageHead } from "@/components/ui";
-import Skeleton from "@/components/Skeleton";
 import { 视图们, type 视图 } from "./views";
 import { 读页签, 复盘页签们, 复盘页签叫法, type 复盘页签 } from "@/lib/project/board-todos";
 import CustomRangePicker from "@/components/CustomRangePicker";
@@ -190,18 +189,11 @@ export default function DataShell({
               <div className="data-shell-who-sheet-body">{我的团队(() => set看谁开(false))}{人下拉(() => set看谁开(false))}</div>
             </Drawer>
           )}
-          {/* g.tabswitch：换了页签——立刻切过去、先出骨架（旧页签的内容不再灰着留 1 秒）；
-              同一页签里换筛选 / 换人——旧内容留在原地淡一点（不清空，下面不塌一截再撑开） */}
-          {切着 && 显签 !== 页签 ? (
-            <div className="data-shell-body ov-tab-skel" aria-busy>
-              <Skeleton 行={6} 说法={`正在打开「${显签 ? 复盘页签叫法[显签] : ""}」`} />
-            </div>
-          ) : (
-            <div className={`data-shell-body${切着 ? " data-shell-pending" : ""}`} aria-busy={切着 || undefined}>
-              {页签 === "data" && 视图条}
-              {children}
-            </div>
-          )}
+          {/* K2-5：换页签 / 换筛选 / 换人一样处理——旧内容留在原地变淡（opacity 过渡用 --t），数据到了再替换，不出骨架、不闪白 */}
+          <div className={`data-shell-body${切着 ? " data-shell-pending" : ""}`} aria-busy={切着 || undefined}>
+            {页签 === "data" && 视图条}
+            {children}
+          </div>
         </>
       ) : (
         <>

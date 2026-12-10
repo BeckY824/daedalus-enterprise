@@ -21,3 +21,22 @@ export function 沟通按天<T extends { 时间: string }>(行: T[], 今天 = da
   }
   return 组;
 }
+
+/**
+ * 复盘沟通 / 主题卡上的时刻（12-08 UI-1208f D3）：今天 / 昨天 HH:mm，别的日子「M 月 D 日 HH:mm」，业务钟；
+ * 只记了日子的（YYYY-MM-DD）不写钟点；空 / 解析不了 = 「—」。今天由调用方注入，测试不依赖真实时间。
+ */
+export function 沟通时刻(时间: string | null | undefined, 今天 = dayjs()): string {
+  if (!时间) return "—";
+  const t = dayjs(时间);
+  if (!t.isValid()) return "—";
+  const 只日子 = /^\d{4}-\d{2}-\d{2}$/.test(时间);
+  const 差 = 今天.startOf("day").diff(t.startOf("day"), "day");
+  const 钟 = 只日子 ? "" : ` ${t.format("HH:mm")}`;
+  if (差 === 0) return `今天${钟}`;
+  if (差 === 1) return `昨天${钟}`;
+  return `${t.format("M 月 D 日")}${钟}`;
+}
+
+/** 卡片上一段文字有没有东西可写：空、纯空白、「—」都当没有（脏数据整段省略，不留「—」） */
+export const 有字 = (v: string | null | undefined): v is string => !!v && v.trim() !== "" && v.trim() !== "—";

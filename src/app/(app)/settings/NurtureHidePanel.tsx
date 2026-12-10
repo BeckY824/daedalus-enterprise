@@ -6,7 +6,7 @@
  * 确认挪动把看到的个数和指纹一起交回，清单之后变了服务端一个都不挪。
  */
 import { useCallback, useEffect, useState } from "react";
-import { Button } from "antd";
+import { Button, Tooltip } from "antd";
 import InlineConfirm from "@/components/InlineConfirm";
 import { 读挪动清单, 确认挪动潜客培育 } from "./nurture-hide-actions";
 import type { 挪动清单 } from "@/lib/project/nurture-hide-move";
@@ -41,9 +41,9 @@ export default function NurtureHidePanel() {
       {!空 && (
         <ul className="muted nurture-hide-list">
           {清单.项目们.slice(0, 最多列).map((p) => (
-            <li key={p.项目号} className="nurture-hide-item" title={`${p.项目号} · ${姓名们[p.负责人] ?? p.负责人}`}>
-              {p.项目号} · {姓名们[p.负责人] ?? (p.负责人 || "—")}
-            </li>
+            <Tooltip key={p.项目号} title={`${p.项目号} · ${姓名们[p.负责人] ?? p.负责人}`}>
+              <li className="nurture-hide-item">{p.项目号} · {姓名们[p.负责人] ?? (p.负责人 || "—")}</li>
+            </Tooltip>
           ))}
           {清单.项目们.length > 最多列 && <li>…另有 {清单.项目们.length - 最多列} 个</li>}
         </ul>

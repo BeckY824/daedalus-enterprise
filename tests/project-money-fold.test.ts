@@ -1,0 +1,32 @@
+import { describe, expect, it } from "vitest";
+import { readFileSync } from "node:fs";
+import { 折叠合同与财务 } from "../src/lib/project/money-fold";
+
+const 空 = { 定金: null, 合同: null, 居间费: null, 其他费用: null, 可开票手改: null, 本节点必填: [] as string[] };
+
+describe("项目资料「合同与财务」默认折叠（P2-3）", () => {
+  it("钱格全空、本节点没配这几项必填：折", () => {
+    expect(折叠合同与财务(空)).toBe(true);
+    expect(折叠合同与财务({ ...空, 本节点必填: ["需求描述"] })).toBe(true);
+  });
+  it("本节点必填里有钱格：不折（必填的不折）", () => {
+    expect(折叠合同与财务({ ...空, 本节点必填: ["合同金额"] })).toBe(false);
+    expect(折叠合同与财务({ ...空, 本节点必填: ["定金金额", "需求描述"] })).toBe(false);
+  });
+  it("任何一格有值（含 0）：不折", () => {
+    expect(折叠合同与财务({ ...空, 合同: 5000 })).toBe(false);
+    expect(折叠合同与财务({ ...空, 居间费: 0 })).toBe(false);
+    expect(折叠合同与财务({ ...空, 可开票手改: 1 })).toBe(false);
+  });
+});
+
+const 读 = (p: string) => readFileSync(new URL(`../${p}`, import.meta.url), "utf8");
+
+describe("P2-3 项目资料「合同与财务」按空和必填折叠", () => {
+  it("折叠由纯函数决定，页面按它切换展开", () => {
+    const s = 读("src/app/(app)/projects/[id]/ProjectDetail.tsx");
+    expect(s).toMatch(/折叠合同与财务\(\{/);
+    expect(s).toMatch(/\{!p\.钱不给 && \(!折钱 \|\| 钱展开\) && \(<>/);
+    expect(s).toMatch(/data-testid="proj-money-fold"/);
+  });
+});

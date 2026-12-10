@@ -19,6 +19,7 @@ import PaneToggle from "@/components/PaneToggle";
 import { useLocalPref } from "@/lib/local-pref";
 import { RowLink } from "@/components/ui";
 import type { 名单项目 } from "@/lib/project/list";
+import SegTabs from "@/components/SegTabs";
 
 export type ProjectRosterData = { rows: 名单项目[]; 取到上限: boolean };
 
@@ -170,12 +171,8 @@ export default function ProjectRoster({ data: 服务端给的 }: { data: Project
       ) : (
         页头
       )}
-      <div className="roster-tabs" role="tablist" aria-label={叫}>
-        {(["全部", "本周"] as const).map((t) => (
-          <button key={t} type="button" role="tab" aria-selected={页签 === t} className={`roster-tab${页签 === t ? " on" : ""}`} onClick={() => set页签(t)}>
-            {t === "本周" ? "本周要跟" : t}
-          </button>
-        ))}
+      <div className="roster-tabs">
+        <SegTabs ariaLabel={叫} value={页签} onChange={set页签} options={(["全部", "本周"] as const).map((t) => ({ value: t, label: t === "本周" ? "本周要跟" : t }))} />
       </div>
       <div className="pane-search">
         <SearchOutlined style={{ color: "var(--text-muted)" }} />

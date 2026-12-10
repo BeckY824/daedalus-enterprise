@@ -78,7 +78,7 @@ export function RequiredTrialBar({ 必填, 改了, 试算 }: { 必填: Record<st
         <>
           <span className={当前.结果.总数 ? "set-trial-warn" : undefined}>{试算话(当前.结果)}</span>
           {当前.结果.总数 > 0 && (
-            <Button type="link" size="small" aria-expanded={展开} onClick={() => set展开((v) => !v)}>{展开 ? "收起名单" : "看项目名单"}</Button>
+            <Button data-set-id="project.act.reverttrial1" type="link" size="small" aria-expanded={展开} onClick={() => set展开((v) => !v)}>{展开 ? "收起名单" : "看项目名单"}</Button>
           )}
           {展开 && 当前.结果.总数 > 0 && <名单 r={当前.结果} />}
         </>
@@ -139,7 +139,7 @@ export function RevertLastCard({
         组织规则、必填清单和里面的开关（持有上限、超时回收、节点推进、阶段规则）保存错了，可以只改回最近一次保存之前的样子；回之前会先列出改动和必填会拦几个项目。别的开关没留旧值，不在这里回。
       </div>
       {回退.不能回 && <div className="set-trial-hint" data-testid="不能回原因">{回退.不能回}</div>}
-      <Button disabled={忙 || 看 || !!回退.不能回} loading={看} onClick={点}>改回上一版</Button>
+      <Button data-set-id="project.act.reverttrial2" disabled={忙 || 看 || !!回退.不能回} loading={看} onClick={点}>改回上一版</Button>
       {错 && <div role="alert" className="set-trial-err">{错}</div>}
     </Card>
   );

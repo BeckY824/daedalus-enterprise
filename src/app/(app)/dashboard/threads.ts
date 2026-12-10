@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/auth";
 import { 正在切换视图 } from "@/lib/enterprise/view-as";
 import type { 历史消息 } from "@/lib/thread-history";
+import { 标题去ID, 标题里的id片段 } from "@/lib/chat-title";
 
 /**
  * 「一条消息长什么样」定义在 lib/thread-history.ts——面板要在浏览器里
@@ -50,6 +51,21 @@ function 取标题(问题: string, 前缀?: string | null): string {
   return p ? `${p} · ${正文}` : 正文;
 }
 
+/**
+ * 标题里的 cuid（或被截断的前缀）→ 客户显示名（12-07 首页定稿）。prisma 这一层已按本人可见范围限定客户：
+ * 前缀只对上唯一一位、且读得到才换，否则写「某位客户」。不改库，列表 / 读对话渲染时现换
+ */
+async function 去掉标题里的ID<T extends { title: string }>(rows: T[]): Promise<T[]> {
+  const 片段们 = [...new Set(rows.flatMap((r) => 标题里的id片段(r.title)))];
+  if (片段们.length === 0) return rows;
+  const 名 = new Map<string, string>();
+  for (const 片 of 片段们) {
+    const 行们 = await prisma.customer.findMany({ where: { id: { startsWith: 片 }, deletedAt: null }, select: { name: true }, take: 2 });
+    if (行们.length === 1 && 行们[0].name) 名.set(片, 行们[0].name);
+  }
+  return rows.map((r) => ({ ...r, title: 标题去ID(r.title, (片) => 名.get(片)) }));
+}
+
 function 解析(s: string | null): unknown {
   if (!s) return null;
   try {
@@ -80,13 +96,13 @@ export async function 列对话(筛?: { scope?: string; 条数?: number }): Prom
     take: Math.min(Math.max(筛?.条数 ?? 200, 1), 200),
     select: { id: true, title: true, lastAskedAt: true, pinnedAt: true, _count: { select: { messages: true } } },
   });
-  return rows.map((r) => ({
+  return 去掉标题里的ID(rows.map((r) => ({
     id: r.id,
     title: r.title,
     lastAskedAt: r.lastAskedAt.toISOString(),
     pinnedAt: r.pinnedAt?.toISOString() ?? null,
     条数: r._count.messages,
-  }));
+  })));
 }
 
 export async function 读对话(id: string): Promise<{ id: string; title: string; messages: 历史消息[] } | null> {
@@ -101,9 +117,10 @@ export async function 读对话(id: string): Promise<{ id: string; title: string
     },
   });
   if (!c) return null;
+  const [标题行] = await 去掉标题里的ID([{ title: c.title }]);
   return {
     id: c.id,
-    title: c.title,
+    title: 标题行.title,
     messages: c.messages.map((m) => ({
       id: m.id,
       role: m.role === "user" ? "user" : "assistant",
@@ -121,7 +138,7 @@ export async function 读对话(id: string): Promise<{ id: string; title: string
 export async function 新建对话(标题 = "新对话", 标题前缀?: string | null, scope?: string | null): Promise<{ id: string }> {
   const me = await requireUser();
   const c = await prisma.aiConversation.create({
-    data: { title: 取标题(标题, 标题前缀), ownerId: me.id, scope: scope ?? null },
+    data: { title: 取标题((await 去掉标题里的ID([{ title: 标题 }]))[0].title, 标题前缀), ownerId: me.id, scope: scope ?? null },
     select: { id: true },
   });
   return c;

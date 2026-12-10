@@ -24,6 +24,7 @@ const 列表桩: Plugin = { name: "import-perm-boundaries", setup(b) {
   stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){},push(u){window.__push=u;if(window.__服务端换)setTimeout(()=>window.__设板(b=>!b),60)},replace(){},prefetch(){}});export const usePathname=()=>location.pathname;export const useSearchParams=()=>new URLSearchParams();");
   stub(/^next\/link$/, "export default function L({prefetch,...p}){return <a {...p}/>}");
   stub(/^\.\/ImportDrawer$/, "export default function D({open}){return <div data-testid='import-drawer' data-open={String(open)}/>}");
+  stub(/follow-ups\/plans\/PlansDrawer$/, "export default function P(){return null}");
   stub(/^\.\/export-client$/, "export const 完整导出=async()=>({ok:true});");
   stub(/^\.\/pool-actions$/, `const f=${空跑};export const 放进公海=async(ids)=>{window.__放=ids;return{ok:true,updated:1,unchanged:0,没权限:ids.length-1}},领取=f,分配公海=f,撤销公海=f,退回原因选项=async()=>[];`);
   stub(/^@\/app\/\(app\)\/demo-data$/, "export const 查演示数据状态=async()=>({可灌:false,可清:false}),灌一套演示数据=async()=>({ok:true}),清除演示数据=灌一套演示数据;");
@@ -56,7 +57,7 @@ beforeAll(async () => {
     const 项目概况={c1:{项目数:12,当前节点:'异常 · 某个后台改得特别特别长的节点名字',当前阶段:'订单'},c2:{项目数:1,当前节点:'方案敲定',当前阶段:'商机'}};
     const 根=()=>{const [板,set板]=React.useState(!!window.__看板);window.__设板=set板;return 树里(板)};
     const 树里=(板)=>(<ConfigProvider locale={zhCN}><App><BusinessProvider value={{...DEFAULT_BUSINESS,projectMode:true}}><我Provider value={{id:'me',name:'小王'}}>
-      <CustomersView rows={rows} total={3} page={1} requestedPage="1" pageSize={20} users={users} channels={[]} filters={{phase:window.__阶段||'',node:'',...(window.__池页?{pool:'1'}:{}),...(window.__三态?{triState:''}:{})}} 三态标={window.__三态?{c1:{态:'待回收',几天后进公海:12},c2:{态:'暂缓回收中'},c3:{态:'不计时'}}:undefined} 客户数={3} 企业版 项目概况={项目概况} 最近一句={window.__一句} 项目看板={!window.__非项目} 能新建和领取={!window.__不能新建} 能领公海={!window.__不能领公海} 待交接={window.__交接??null} 看板体={板?<假看板/>:undefined} 市场视图={!!window.__市场} 客户范围={window.__范围?{值:'mine',默认:'mine',选项:['mine','joined','visible']}:undefined} 仅项目行={window.__仅项目?[{id:'x1',name:'仅项目的'+长,shortName:null,school:null,customerNo:123456,customerType:'某个特别长的客户类型名字',customerAttr:null,地区:'浙江省 杭州市 西湖区',当前节点:'某个后台改得特别特别长的节点名字',当前阶段:'商机',项目数:2,仅项目:true}]:undefined} 仅项目超了={!!window.__超了}/>
+      <CustomersView rows={rows} total={3} page={1} requestedPage="1" pageSize={20} users={users} channels={[]} filters={{phase:window.__阶段||'',node:'',...(window.__池页?{pool:'1'}:{}),...(window.__三态?{triState:''}:{})}} 三态标={window.__三态?{c1:{态:'待回收',几天后进公海:12},c2:{态:'暂缓回收中'},c3:{态:'不计时'}}:undefined} 客户数={3} 企业版 项目概况={项目概况} 最近一句={window.__一句} 项目看板={!window.__非项目} 能新建和领取={!window.__不能新建} 能领公海={!window.__不能领公海} 待交接={window.__交接??null} 看板体={板?<假看板/>:undefined} 市场视图={!!window.__市场} 客户范围={window.__范围?{值:'mine',默认:'mine',选项:['mine','joined','visible']}:undefined} 仅项目行={window.__仅项目?[{id:'x1',name:'仅项目的'+长,shortName:null,school:null,customerNo:123456,customerType:'某个特别长的客户类型名字',customerAttr:null,地区:'浙江省 杭州市 西湖区',当前节点:'某个后台改得特别特别长的节点名字',当前阶段:'商机',项目数:2,仅项目:true}]:undefined} 仅项目超了={!!window.__超了} 疑似重复数={window.__重复数??null}/>
     </我Provider></BusinessProvider></App></ConfigProvider>);
     const 树=<根/>;
     const el=document.getElementById('root');
@@ -211,16 +212,18 @@ it("三态开着：默认列在 1280 / 1366 不横向滚、最后一列看得全
       // 11-17 PR-1：多了默认显示的「编号」；「预计签约」三态开着默认收进「列」（腾位置给编号）；
       // PR #384：「联系电话」默认显示、紧跟编号，三态开着「项目数」默认收进「列」（用户定方案 A）
       if (三) expect(右.头, `宽 ${w}`).toEqual(["客户", "编号", "联系电话", "当前节点", "回收状态", "客户状态", "级别", "国家", "负责人", "最近跟进"]);
-      if (三 && w === 1366) expect(右.内宽, `宽 ${w} 不出表格内部横向滚动`).toBeLessThanOrEqual(右.框宽);
+      // 12-08 UI-1208e A1：各列给合理最小宽，放不下就表内横滚；1280 内部横滚不超过 300，1366 不超过 210，滚到最左时客户 / 编号 / 联系电话整列看得见
+      if (三 && w === 1366) expect(右.内宽 - 右.框宽, `宽 ${w} 内部横滚不超过 210`).toBeLessThanOrEqual(210);
       if (三 && w === 1280) {
-        expect(右.内宽 - 右.框宽, `宽 ${w} 内部横滚不超过 80`).toBeLessThanOrEqual(80);
+        expect(右.内宽 - 右.框宽, `宽 ${w} 内部横滚不超过 300`).toBeLessThanOrEqual(300);
         expect((await 量("左")).前三整列, `宽 ${w} 滚到最左`).toEqual(["客户:全", "编号:全", "联系电话:全"]);
       }
       if (w === 1024) {
         const 左 = await 量("左");
         expect(左.首左, `宽 ${w} 第一列不被勾选列盖住`).toBeGreaterThanOrEqual(左.勾右 - 0.5);
-        // 1024 宽表格本来就横滚，列宽 = 设的宽：三态关着照旧（项目数 64 → 72），开着按收过的
-        expect(左.宽们, `宽 ${w} 三态${三 ? "开" : "关"}`).toEqual(三 ? [136, 104, 150, 80, 136, 76, 60, 68, 92, 92] : [200, 104, 150, 112, 72, 110, 116, 76, 96, 140, 180]);
+        // 1024 宽表格本来就横滚，列宽 = 设的宽：三态关着照旧（项目数 64 → 72）；三态开着按 12-08 UI-1208e A1 的合理最小宽
+        // （客户 148、当前节点 108、客户状态 92、级别 76、国家 84、负责人 140、最近跟进 148），放不下就表内横滚，不再压窄列
+        expect(左.宽们, `宽 ${w} 三态${三 ? "开" : "关"}`).toEqual(三 ? [148, 128, 150, 108, 136, 92, 76, 84, 140, 148] : [200, 128, 150, 112, 72, 110, 116, 76, 96, 140, 180]);
       }
       if (!三) {
         // 大一号的表头字（换皮肤 / 系统字体更宽时）：「项目数」三个字照样放得下（三态开着它默认收着，在三态关着的这一轮、量完列宽之后量）
@@ -284,9 +287,8 @@ it("最近跟进带一句：时间在前、一句接后面一行省略；没有�
       for (const g of 量.格) expect([g.格在格里, g.时间在前, g.一行], `宽 ${w}`).toEqual([true, true, true]);
       expect(Math.max(...量.格.map((g) => g.高)) - Math.min(...量.格.map((g) => g.高)), `宽 ${w} 行高不变`).toBeLessThanOrEqual(1);
       expect(一.高, `宽 ${w}`).toBeLessThanOrEqual(60);
-      // 带默认显示的号码（PR #384）：1366 不出内部横滚，1280 内部横滚不超过 80
-      if (三 && w === 1366) expect(量.内宽, `宽 ${w} 不出表格内部横向滚动`).toBeLessThanOrEqual(量.框宽);
-      if (三 && w === 1280) expect(量.内宽 - 量.框宽, `宽 ${w} 内部横滚不超过 80`).toBeLessThanOrEqual(80);
+      // 12-08 UI-1208e A1：各列给合理最小宽，放不下就表格内横滚（不压窄列、不藏列）；1280 内部横滚不超过 300，页面本身不撑出
+      if (三 && w === 1280) expect(量.内宽 - 量.框宽, `宽 ${w} 内部横滚不超过 300`).toBeLessThanOrEqual(300);
       expect(量.页宽, `宽 ${w} 页面不横向撑出`).toBeLessThanOrEqual(w);
       摆法.push(`一句 ${w}${三 ? " 三态" : ""}: 框 ${量.框宽} 内 ${量.内宽} 页 ${量.页宽} 行高 ${一.高}`);
       expect(errors).toEqual([]);
@@ -332,9 +334,8 @@ it("这一页没人填国家：「国家」一列照摆、每格「—」；三�
       expect(量.高, `宽 ${w} 每格一行`).toBeLessThanOrEqual(60);
       expect(量.末, `宽 ${w}`).toBe("最近跟进");
       expect(量.末右, `宽 ${w} 最后一列不被操作列盖住`).toBeLessThanOrEqual(量.操作左 + 0.5);
-      // 带默认显示的号码（PR #384）：1366 不出内部横滚，1280 内部横滚不超过 80
-      if (三 && w === 1366) expect(量.内宽, `宽 ${w} 不出表格内部横向滚动`).toBeLessThanOrEqual(量.框宽);
-      if (三 && w === 1280) expect(量.内宽 - 量.框宽, `宽 ${w} 内部横滚不超过 80`).toBeLessThanOrEqual(80);
+      // 12-08 UI-1208e A1：各列给合理最小宽，放不下就表格内横滚（不压窄列、不藏列）；1280 内部横滚不超过 300，页面本身不撑出
+      if (三 && w === 1280) expect(量.内宽 - 量.框宽, `宽 ${w} 内部横滚不超过 300`).toBeLessThanOrEqual(300);
       expect(量.页宽, `宽 ${w} 页面不横向撑出`).toBeLessThanOrEqual(w);
       if (!(await page.getByRole("combobox", { name: "国家" }).count())) {
         await page.getByRole("button", { name: /^更多筛选/ }).click();
@@ -458,7 +459,8 @@ async function 开列表(page: import("playwright").Page, 设: { 三态?: boolea
   await page.addStyleTag({ path: path.resolve("src/app/globals.css") }); await page.addStyleTag({ path: path.resolve("src/app/(app)/tri-state-ui.css") });
   await page.evaluate((x) => Object.assign(window, { __三态: !!x.三态, __公海: !!x.公海 }), 设);
   await page.addScriptTag({ content: 包 });
-  await page.locator("tr.ant-table-row").first().waitFor();
+  // 手机宽表格是藏着的（卡片替代），等它挂上即可，不等可见
+  await page.locator("tr.ant-table-row").first().waitFor({ state: "attached" });
 }
 async function 新列表页(w: number, errors: string[]) {
   const page = await browser.newPage({ viewport: { width: w, height: 900 } }); page.setDefaultTimeout(5000);
@@ -524,10 +526,9 @@ it("三态开着在「列」里主动勾上项目数：显示、刷新后仍显�
   } finally { await page.close(); }
 });
 
-// 手机宽操作列钉不钉（PR #384 跟进）：只一颗「⋯」（56 宽）才不钉，让出中间给号码列；这一页有公海行、多出「领取」（132 宽）照旧钉右
-// 32B：有公海行但我领不了（能新建和领取 = 否：没设业务角色、只读）——行里没有领取，操作列只剩「⋯」，照 56 宽、不钉
-it("375 宽：操作列只有「⋯」时不钉右；这一页有公海行（132 宽、带领取）照旧钉右、领取整颗在视口里；有公海行但领不了照 56 宽不钉", async () => {
-  // 第三位 = 不能领公海（能新建但不能领：市场管理、渠道运营）：行内钮、批量「领取」钮 + 「领不回」提示都不摆（32B）
+// 手机宽（≤767）现状：一行一张轻卡片（.dl-cards），表格只藏不卸（.dl-cards-on .ant-table { display: none }），不再有「操作列钉不钉右」；
+// 公海行的「领取」画在卡片右上角，整颗在视口里；非公海行没有领取钮
+it("375 宽：客户列表是轻卡片、表格藏起；公海行的领取钮在卡片里、整颗在视口里，没有公海行或领不了（没设业务角色 / 不能领公海）就没有领取钮", async () => {
   for (const [公海, 不能领, 不能领公海] of [[false, false, false], [true, false, false], [true, true, false], [true, false, true]] as const) {
     const errors: string[] = [];
     const page = await 新列表页(375, errors);
@@ -535,20 +536,14 @@ it("375 宽：操作列只有「⋯」时不钉右；这一页有公海行（132
       await page.evaluate((x) => Object.assign(window, { __不能新建: x[0], __不能领公海: x[1], __池页: x[2] }), [不能领, 不能领公海, 公海]);
       await 开列表(page, { 公海 });
       const 量 = await page.evaluate(() => {
-        const th = document.querySelector<HTMLElement>("thead th.dl-col-action")!;
-        const 领 = document.querySelector<HTMLElement>("tr.ant-table-row td.dl-col-action button[aria-label^='领取']");
-        const r = 领?.getBoundingClientRect();
-        return { 钉右: /ant-table-cell-fix-(right|end)/.test(th.className), 宽: th.offsetWidth, 领取在里: r ? r.left >= 0 && r.right <= document.documentElement.clientWidth : null };
+        const 卡们 = [...document.querySelectorAll<HTMLElement>(".dl-card")];
+        const 领们 = [...document.querySelectorAll<HTMLElement>(".dl-card button[aria-label^='领取']")];
+        const 表 = document.querySelector<HTMLElement>(".ant-table")!;
+        const 全在 = 领们.every((b) => { const r = b.getBoundingClientRect(); return r.left >= 0 && r.right <= document.documentElement.clientWidth; });
+        return { 卡数: 卡们.length, 表藏了: getComputedStyle(表).display === "none", 领取数: 领们.length, 领取全在视口里: 全在, 页宽: document.documentElement.scrollWidth };
       });
       const 摆 = 公海 && !不能领 && !不能领公海;
-      expect(量, `公海 ${公海} 不能领 ${不能领} 不能领公海 ${不能领公海} ${JSON.stringify(量)}`).toEqual(摆 ? { 钉右: true, 宽: 132, 领取在里: true } : { 钉右: false, 宽: 56, 领取在里: null });
-      // 公海页勾一行（别人当原负责人的 c2）：批量工具条的「领取」钮同行内钮条件，能领才有
-      if (公海) {
-        await page.locator("tr.ant-table-row").nth(1).locator("input[type=checkbox]").check();
-        const 批量领取数 = () => page.evaluate(() => [...document.querySelectorAll<HTMLElement>("button")].filter((b) => !b.closest("table") && b.innerText.replace(/\s/g, "") === "领取").length);
-        if (摆) await expect.poll(批量领取数, { message: "批量领取钮" }).toBe(1);
-        else { await page.waitForTimeout(400); expect(await 批量领取数(), `批量领取钮不摆：不能领 ${不能领} 不能领公海 ${不能领公海}`).toBe(0); }
-      }
+      expect(量, `公海 ${公海} 不能领 ${不能领} 不能领公海 ${不能领公海} ${JSON.stringify(量)}`).toEqual({ 卡数: 3, 表藏了: true, 领取数: 摆 ? 3 : 0, 领取全在视口里: true, 页宽: 375 });
       expect(errors).toEqual([]);
     } finally { await page.close(); }
   }
@@ -735,13 +730,13 @@ it("市场成员、市场管理（X-107）：切换叫「客户列表 / 我分�
     expect(await 切.locator(".ant-segmented-item-label").allInnerTexts()).toEqual(["客户列表", "我分出去的"]);
     expect(await 切.locator(".ant-segmented-item-selected").innerText()).toBe("客户列表");
     await 切.getByText("我分出去的", { exact: true }).click();
-    expect(await page.evaluate(() => document.cookie)).toContain("customers-view=board");
-    expect(await page.evaluate(() => (window as unknown as { __push?: string }).__push)).toBe("/customers");
+    // B2：同一路由，视图写在地址 view=out 上（不再记 cookie）
+    expect(await page.evaluate(() => (window as unknown as { __push?: string }).__push)).toBe("/customers?view=out");
   } finally { await page.close(); }
 });
 
-it("疑似重复入口（12-15 C，cust-dupes）：企业版项目模式（有「范围」）在「范围」旁摆一句淡链、点了去 /customers/dupes；市场视图不摆；没有「范围」（非项目模式）不摆", async () => {
-  for (const [设, 有] of [[{ __范围: true }, true], [{ __范围: true, __市场: true }, false], [{}, false]] as const) {
+it("疑似重复入口（12-08 UI-1208e A1 起是页头胶囊 .cust-dupe-pill）：企业版项目模式（有「范围」）且有组时摆「疑似重复 N ›」胶囊、点了去 /customers/dupes；0 条 / 没给数、市场视图、没有「范围」（非项目模式）都不摆", async () => {
+  for (const [设, 有] of [[{ __范围: true, __重复数: 3 }, true], [{ __范围: true, __重复数: 0 }, false], [{ __范围: true }, false], [{ __范围: true, __市场: true, __重复数: 3 }, false], [{ __重复数: 3 }, false]] as const) {
     const page = await browser.newPage({ viewport: { width: 1280, height: 900 } }); page.setDefaultTimeout(5000);
     try {
       await page.route("http://cust-cols.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><style>body{margin:0}</style><div id='root'></div>" }));
@@ -749,10 +744,12 @@ it("疑似重复入口（12-15 C，cust-dupes）：企业版项目模式（有�
       await page.evaluate((x) => { Object.assign(window, x); }, 设);
       await page.addScriptTag({ content: 包 });
       await page.locator("tr.ant-table-row").first().waitFor();
-      const 钮 = page.getByTestId("cust-dupes");
+      const 钮 = page.locator(".cust-dupe-pill");
       expect(await 钮.count(), JSON.stringify(设)).toBe(有 ? 1 : 0);
+      // 旧的淡链（.cust-dupe-a）已删，任何情形都不再出现
+      expect(await page.locator(".cust-dupe-a").count()).toBe(0);
       if (有) {
-        expect((await 钮.innerText()).trim()).toBe("疑似重复 ›");
+        expect((await 钮.innerText()).trim()).toBe("疑似重复 3 ›");
         await 钮.click();
         await page.waitForFunction(() => (window as unknown as { __push?: string }).__push !== undefined);
         expect(await page.evaluate(() => (window as unknown as { __push?: string }).__push)).toBe("/customers/dupes");
@@ -1006,8 +1003,8 @@ it("列表 ⇄ 看板原地变形（原型 cu.view）：点了滑块先到；服
       await page.locator("tr.ant-table-row").first().waitFor();
       const 切 = page.getByRole("radiogroup", { name: "列表 / 看板" });
       await 切.getByText("看板", { exact: true }).click();
-      // 滑块先到（服务端还没回）
-      expect(await 切.locator(".ant-segmented-item-selected").innerText()).toBe("看板");
+      // 滑块先到（服务端还没回）。选中态认单选框 checked：滑块滑动期间 antd 6 暂时摘掉 .ant-segmented-item-selected，认 class 会量在动画中间
+      expect(await 切.getByRole("radio", { name: "看板" }).isChecked()).toBe(true);
       await page.locator(".fake-board").waitFor();
       const 动 = () => page.evaluate(() => (window as unknown as { __动: { 标签: string; 键: string; 起: string }[] }).__动.filter((x) => x.起.startsWith("translate(")));
       if (少) expect(await 动()).toEqual([]);

@@ -4,6 +4,7 @@ import { useSettingsNote } from "./InlineNote";
 import { 空值符 } from "@/lib/empty-value";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
+import { useDirtyMark } from "@/lib/settings-dirty";
 import { Button, Card, InputNumber, Popconfirm, Segmented, Switch, Tag } from "antd";
 import { 设配额, 设自动分配参与, 存回收上限设置, 解除回收暂停动作, type 分配情况, type 回收上限块, type 回收暂停成员 } from "../leads/assign-actions";
 // lead-assign 那边连着库，这里只拿类型
@@ -55,6 +56,10 @@ export default function LeadAssignCard({ rows, 不限额 = false, 只拨暂停 =
   useEffect(() => { 高亮行.current?.scrollIntoView?.({ block: "center" }); }, [高亮]);
   // 回收次数上限设置块的草稿
   const [上限草稿, set上限草稿] = useState<{ 超时: number | null; 沉睡: number | null; 能自领公海: boolean } | null>(null);
+  // 回收次数上限、配额框改了还没存：离开这一组先弹离开提示
+  // 上限草稿与现值逐项相同（改了又改回去）不算脏
+  const 上限脏 = !!上限草稿 && !!回收上限 && (上限草稿.超时 !== 回收上限.超时 || 上限草稿.沉睡 !== 回收上限.沉睡 || 上限草稿.能自领公海 !== 回收上限.能自领公海);
+  useDirtyMark("quota-recycle-cap", (上限脏 ? 1 : 0) + Object.keys(草稿).length);
   const 上限值 = 上限草稿 ?? (回收上限 ? { 超时: 回收上限.超时, 沉睡: 回收上限.沉睡, 能自领公海: 回收上限.能自领公海 } : null);
 
   const 清 = (id: string) => {
@@ -73,9 +78,11 @@ export default function LeadAssignCard({ rows, 不限额 = false, 只拨暂停 =
       就地.error(动作出错话(出错, "没改成，请稍后再试"));
     } finally {
       set忙(null);
-      // 成了：草稿和新数据同一个过渡里换，新数据到了才一起显示；没成：马上退回页面上的值
-      if (ok) 开始刷新(() => { router.refresh(); 清(id); });
-      else 清(id);
+      // 成了：草稿和新数据同一个过渡里换，新数据到了才一起显示。
+      // 没成：配额格马上退回页面上的值（单格、错误提示就在旁边，退回后与页面一致、不留脏标记）；
+      // 回收上限块是三项一起填的，保存失败要保留草稿和脏标记，别冲掉用户刚填的
+      if (ok) 开始刷新(() => { router.refresh(); 清(id); if (id === "__cap") set上限草稿(null); });
+      else if (id !== "__cap") 清(id);
     }
   };
 
@@ -89,7 +96,6 @@ export default function LeadAssignCard({ rows, 不限额 = false, 只拨暂停 =
   const 存上限 = () => {
     if (!上限草稿 || 忙 || 刷新中) return;
     void 跑("__cap", () => 存回收上限设置(上限草稿), "回收次数上限存好了");
-    set上限草稿(null);
   };
 
   const 回收暂停格 = (userId: string, name: string, 停: { 本月次数: 回收次数; 能确认恢复: boolean; 由: "直属上级" | "系统管理员" }) => (
@@ -120,18 +126,18 @@ export default function LeadAssignCard({ rows, 不限额 = false, 只拨暂停 =
           </p>
           <span className="org-recycle-cap-row">
             <span>超时转走每月</span>
-            <InputNumber size="small" min={1} max={999} precision={0} placeholder="不限" className="org-recycle-cap-num" aria-label="超时转走每月上限" disabled={!回收上限.能改}
+            <InputNumber data-set-id="quota.recycle_cap.overdue" size="small" min={1} max={999} precision={0} placeholder="不限" className="org-recycle-cap-num" aria-label="超时转走每月上限" disabled={!回收上限.能改}
               value={上限值.超时} onChange={(v) => set上限草稿({ ...上限值, 超时: typeof v === "number" ? v : null })} data-testid="org-recycle-cap-overdue" />
             <span>次</span>
             <span>沉睡进公海每月</span>
-            <InputNumber size="small" min={1} max={999} precision={0} placeholder="不限" className="org-recycle-cap-num" aria-label="沉睡进公海每月上限" disabled={!回收上限.能改}
+            <InputNumber data-set-id="quota.recycle_cap.sleep" size="small" min={1} max={999} precision={0} placeholder="不限" className="org-recycle-cap-num" aria-label="沉睡进公海每月上限" disabled={!回收上限.能改}
               value={上限值.沉睡} onChange={(v) => set上限草稿({ ...上限值, 沉睡: typeof v === "number" ? v : null })} data-testid="org-recycle-cap-sleep" />
             <span>次</span>
             <span>暂停期间可自己去公海领</span>
-            <Switch size="small" aria-label="暂停期间可自己去公海领" disabled={!回收上限.能改} checked={上限值.能自领公海}
+            <Switch data-set-id="quota.recycle_cap.self_claim" size="small" aria-label="暂停期间可自己去公海领" disabled={!回收上限.能改} checked={上限值.能自领公海}
               onChange={(v) => set上限草稿({ ...上限值, 能自领公海: v })} data-testid="org-recycle-cap-self-claim" />
             {回收上限.能改
-              ? <Button size="small" type="primary" disabled={!上限草稿 || 忙 !== null || 刷新中} onClick={存上限} data-testid="org-recycle-cap-save">保存</Button>
+              ? <Button data-set-id="quota.act.leadassigncard2" size="small" type="primary" disabled={!上限草稿 || 忙 !== null || 刷新中} onClick={存上限} data-testid="org-recycle-cap-save">保存</Button>
               : <span className="muted" data-testid="org-recycle-cap-readonly">只有系统管理员能改</span>}
           </span>
         </div>
@@ -193,7 +199,7 @@ export default function LeadAssignCard({ rows, 不限额 = false, 只拨暂停 =
                     <span className="org-lead-assign-quota">
                       <span>{r.已分}{r.另补 > 0 && <span className="muted" title="判无效补发的，不算进本月已分、不影响轮转" data-testid={`org-lead-extra-${r.userId}`}>（另补 {r.另补}）</span>} /</span>
                       {r.能设配额 ? (
-                        <InputNumber size="small" min={0} max={10000} precision={0} placeholder="没填" style={{ width: 84 }}
+                        <InputNumber data-set-id="quota.person" size="small" min={0} max={10000} precision={0} placeholder="没填" style={{ width: 84 }}
                           aria-label={`${r.name} 的每月配额`} disabled={不限额 || 忙 === r.userId || 刷新中}
                           title={不限额 ? "现在不设配额，配额不起作用" : undefined}
                           value={r.userId in 草稿 ? 草稿[r.userId] : r.设的配额}
@@ -231,14 +237,14 @@ export default function LeadAssignCard({ rows, 不限额 = false, 只拨暂停 =
                       };
                       return (
                         <span style={{ display: "inline-flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
-                          <Segmented size="small" options={可选} value={现在} disabled={不能动} title={灰话}
+                          <Segmented data-set-id="assign.auto" size="small" options={可选} value={现在} disabled={不能动} title={灰话}
                             aria-label={`${r.name} 参与自动分配`} data-testid={`org-lead-auto-${r.userId}`}
                             onChange={(v) => 改成(v as 参与状态)} />
                           {现在 === "暂停" && (
                             <>
                               <Tag color="processing" style={{ marginInlineEnd: 0 }} data-testid={`org-lead-paused-${r.userId}`}>可随时恢复</Tag>
                               {r.能改参与 && (
-                                <Button size="small" type="link" disabled={不能动} data-testid={`org-lead-resume-${r.userId}`}
+                                <Button data-set-id="quota.act.leadassigncard1" size="small" type="link" disabled={不能动} data-testid={`org-lead-resume-${r.userId}`}
                                   onClick={() => 改成("允许")}>恢复</Button>
                               )}
                             </>

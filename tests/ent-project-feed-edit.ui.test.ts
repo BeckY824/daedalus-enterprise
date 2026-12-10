@@ -157,7 +157,7 @@ const 盯对勾 = (page: Page, 名: string) => page.evaluate((n) => {
   const w = window as unknown as 窗;
   w.__见对勾 = false;
   const 看 = () => { if (document.querySelector(`[data-inline-field="${n}"] [role="status"][aria-label="${n}已保存"]`)) w.__见对勾 = true; };
-  new MutationObserver(看).observe(document.body, { childList: true, subtree: true });
+  new MutationObserver(看).observe(document.body, { childList: true, subtree: true, attributes: true });
 }, 名);
 const 见过对勾 = (page: Page) => page.evaluate(() => (window as unknown as 窗).__见对勾 === true);
 

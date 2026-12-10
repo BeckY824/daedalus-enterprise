@@ -45,6 +45,8 @@ const 不算列表页 = [
   "src/app/(app)/overview/BoardBlockers.tsx",
   // 设置里的成员、登录机器、操作日志：都是一页就放得下的小表，没有筛选分页批量
   "src/app/(app)/settings/MembersTab.tsx",
+  // 单 3（12-07）成员表搬进「成员与部门」的 MemberTree：只有部门树筛选、没有分页和列设置
+  "src/app/(app)/settings/seg/MemberTree.tsx",
   "src/app/(app)/settings/PasswordTab.tsx",
   "src/app/(app)/settings/AuditTab.tsx",
   // AI 用量「人 × 功能 × 天」汇总（T-0208）：列的是汇总数，不是业务记录

@@ -21,6 +21,7 @@ import { 是三态筛选值 } from "@/lib/enterprise/tri-state-label";
 import { 按主键取没删的 } from "@/lib/enterprise/soft-delete-core";
 import { 是客户范围 } from "@/lib/enterprise/customer-scope";
 import { 看得到的范围SQL } from "@/lib/scope-sql";
+import { 分段查 } from "@/lib/sql-chunk";
 import { 组员客户编号 } from "@/lib/enterprise/visibility";
 import { 来源筛选条件, 来源筛选SQL } from "@/lib/enterprise/customer-source-filter";
 
@@ -348,13 +349,76 @@ export type 金额排序 = "amount-asc" | "amount-desc";
  * 列表页（page.tsx）和详情页「上一条 / 下一条」（E-332，adjacent.ts）共用这一份，两边的顺序才一样。
  * 带关键词的快路（关键词分页）只接默认排序，那条 SQL 的序（createdAt DESC, id DESC）和这里默认的一样
  */
-export function 客户排序(sort: string | undefined): { 金额: 金额排序 } | Prisma.CustomerOrderByWithRelationInput[] {
+export function 客户排序(sort: string | undefined): { 金额: 金额排序 } | { 转入: 转入排序 } | Prisma.CustomerOrderByWithRelationInput[] {
   if (sort === "amount-asc" || sort === "amount-desc") return { 金额: sort };
+  if (sort === "in-asc" || sort === "in-desc") return { 转入: sort };
   if (sort === "level-asc" || sort === "level-desc") return [{ extra: { level: { sort: sort === "level-asc" ? "asc" : "desc", nulls: "last" } } }, { createdAt: "desc" }, { id: "desc" }];
   if (sort === "follow-asc") return [{ lastFollowAt: { sort: "asc", nulls: "first" } }, { createdAt: "asc" }, { id: "asc" }];
   if (sort === "follow-desc") return [{ lastFollowAt: { sort: "desc", nulls: "last" } }, { createdAt: "desc" }, { id: "desc" }];
   if (sort === "created-asc") return [{ createdAt: "asc" }, { id: "asc" }];
   return [{ createdAt: "desc" }, { id: "desc" }];
+}
+
+/** 排好的一页 id → 客户行（按 ids 的顺序）；金额、转入时间两种全范围排序共用 */
+async function 按排好的ids取行(where: Prisma.CustomerWhereInput, ids: string[]): Promise<取到的行[]> {
+  const rows = await prisma.customer.findMany({ where: { AND: [where, { id: { in: ids } }] }, select: 客户行字段 });
+  const positions = new Map(ids.map((id, index) => [id, index]));
+  return rows.sort((a, b) => positions.get(a.id)! - positions.get(b.id)!);
+}
+
+/** 按转入时间排的两种（in-asc 最早转入的在前 / in-desc 最近转入的在前；全范围算完再排，见 客户转入分页） */
+export type 转入排序 = "in-asc" | "in-desc";
+
+/**
+ * 转入时间（12-09）= 负责人最近一次变成「现在这位」的时间。来源是 CustomerOwnerLog（换负责人的唯一留痕，
+ * 改负责人 / 批量分配 / 转让 / 移交确认 / 公海领取 / 公海分配 / 成员停用转交 / 自动分配 / 撤销都走 记换负责人 写它）：
+ * 取 toOwnerId = 当前负责人、kind 不是 pool-release（进公海时 to 是占位账号）的最新一条；一次都没换过的（建档时就是他）退回建档时间。
+ * 公海里的客户（Customer.pool 有行）没有负责人，不给。
+ */
+export async function 取转入时间(客户们: readonly { id: string; salesOwnerId: string; createdAt: Date; 在公海?: boolean }[]): Promise<Map<string, Date | null>> {
+  const 出 = new Map<string, Date | null>();
+  const 要 = 客户们.filter((c) => !c.在公海);
+  for (const c of 客户们) if (c.在公海) 出.set(c.id, null);
+  if (!要.length) return 出;
+  const 负责人 = new Map(要.map((c) => [c.id, c.salesOwnerId]));
+  const 记 = await 分段查(要.map((c) => c.id), (段) => prisma.customerOwnerLog.findMany({ where: { customerId: { in: 段 }, kind: { not: "pool-release" }, toOwnerId: { not: null } }, select: { customerId: true, toOwnerId: true, at: true }, orderBy: [{ at: "desc" }, { id: "desc" }] }));
+  const 最近 = new Map<string, Date>();
+  for (const r of 记) if (r.toOwnerId === 负责人.get(r.customerId) && !最近.has(r.customerId)) 最近.set(r.customerId, r.at);
+  for (const c of 要) 出.set(c.id, 最近.get(c.id) ?? c.createdAt);
+  return 出;
+}
+
+/**
+ * 按转入时间排好的全部 id（同一刻按建档新的在前、再按 id 倒序）。公海里的客户没有转入时间，排最后、之间按 id 倒序。
+ * 排序在库里一句 SQL 做完（每位客户一个相关子查询取 CustomerOwnerLog 里 toOwnerId = 当前负责人 且 kind <> pool-release 的最大 at，
+ * 走 (customerId, toOwnerId, at) 索引；没有就退回建档时间），可见范围复用 看得到的范围SQL 先收窄；
+ * 筛选条件（Prisma where，翻不成 SQL）另用一句只取 id 的查询得到名单，按库里排好的次序取交集。共 2 句查询，和客户数无关（原来按 1000 一批约 250 句）
+ */
+export async function 转入排序ids(where: Prisma.CustomerWhereInput, order: 转入排序): Promise<string[]> {
+  const 范围 = await 看得到的范围SQL();
+  const 向 = order === "in-asc" ? "ASC" : "DESC";
+  const [排好, 名单] = await Promise.all([
+    prisma.$queryRawUnsafe<{ id: string }[]>(
+      `SELECT c.id FROM "Customer" c LEFT JOIN "CustomerPool" pl ON pl."customerId" = c.id${范围 ? ` WHERE ${范围.where}` : ""}
+       ORDER BY (pl."customerId" IS NOT NULL) ASC,
+         CASE WHEN pl."customerId" IS NULL THEN COALESCE((SELECT MAX(l."at") FROM "CustomerOwnerLog" l WHERE l."customerId" = c.id AND l."toOwnerId" = c."salesOwnerId" AND l."kind" <> 'pool-release'), c."createdAt") END ${向},
+         CASE WHEN pl."customerId" IS NULL THEN c."createdAt" END DESC, c.id DESC`,
+      ...(范围?.参数 ?? []),
+    ),
+    prisma.customer.findMany({ where, select: { id: true } }),
+  ]);
+  const 要 = new Set(名单.map((r) => r.id));
+  const 出: string[] = [];
+  for (const r of 排好) if (要.delete(r.id)) 出.push(r.id);
+  // 库里那句范围没收进来的（如回收站视图里的已删客户）接在最后，id 倒序
+  return [...出, ...[...要].sort().reverse()];
+}
+
+/** 全范围按转入时间排，再取页（同 客户金额分页） */
+export async function 客户转入分页(where: Prisma.CustomerWhereInput, order: 转入排序, page: number, pageSize: number): Promise<取到的行[]> {
+  const ids = (await 转入排序ids(where, order)).slice((page - 1) * pageSize, page * pageSize);
+  if (!ids.length) return [];
+  return 按排好的ids取行(where, ids);
 }
 
 /** 按金额排好的全部 id（客户金额分页 切页前那一步，详情页上下条也用它） */
@@ -380,9 +444,7 @@ export async function 金额排序ids(where: Prisma.CustomerWhereInput, order: �
 export async function 客户金额分页(where: Prisma.CustomerWhereInput, order: 金额排序, currency: string, page: number, pageSize: number): Promise<取到的行[]> {
   const ids = (await 金额排序ids(where, order, currency)).slice((page - 1) * pageSize, page * pageSize);
   if (!ids.length) return [];
-  const rows = await prisma.customer.findMany({ where: { AND: [where, { id: { in: ids } }] }, select: 客户行字段 });
-  const positions = new Map(ids.map((id, index) => [id, index]));
-  return rows.sort((a, b) => positions.get(a.id)! - positions.get(b.id)!);
+  return 按排好的ids取行(where, ids);
 }
 
 /** 快路径接得住的本表等值筛选（列名固定，值参数绑定） */

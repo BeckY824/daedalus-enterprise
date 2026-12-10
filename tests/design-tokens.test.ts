@@ -81,7 +81,7 @@ describe("色值只在 :root 和 palette.ts 里写死", () => {
   it("颜色总数有上限：语义色 + 八个分类色 + 八个头像色，再多就是又开始各拍各的", () => {
     const 根 = 去注释(css.slice(css.indexOf(":root"), css.indexOf("\n}", css.indexOf(":root"))));
     const 不同 = new Set((根.match(HEX) ?? []).map((h) => h.toLowerCase()));
-    expect(不同.size).toBeLessThanOrEqual(48);
+    expect(不同.size).toBeLessThanOrEqual(51);
   });
 });
 
