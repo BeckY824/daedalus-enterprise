@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Button, Card, Input, Modal, Select, Space, Tag } from "antd";
+import { Button, Card, Input, Modal, Select, Space, Tag, Tooltip } from "antd";
 import InlineConfirm from "@/components/InlineConfirm";
 import DatePicker from "@/components/BusinessDatePicker";
 import { 币种选项, 默认币种 } from "@/lib/currency";
@@ -370,7 +370,7 @@ export function ProjectTeamCard({
       {!!待批?.length && 待批.map((x) => (
         <div key={`apply-${x.id}`} className="pd-team-row-wrap">
           <div className="proj-info-row pd-team-row">
-            <span className="pd-team-who"><span className="pd-team-name" title={x.name}>{x.name}</span><Tag>申请入组</Tag></span>
+            <span className="pd-team-who"><Tooltip title={x.name}><span className="pd-team-name">{x.name}</span></Tooltip><Tag>申请入组</Tag></span>
             <span className="pd-team-ops">
               <Button size="small" type="primary" disabled={在忙} onClick={() => void 做(`apply-${x.id}`, () => 批项目入组申请(x.id, true))}>同意</Button>
               <InlineConfirm 问={`拒绝${x.name}的入组申请`} 是="拒绝" 做={() => 做(`apply-${x.id}`, () => 批项目入组申请(x.id, false))}>
