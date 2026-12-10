@@ -173,21 +173,28 @@ describe("新建：企业版名称必填（E-1033，12-08 取代 11-19 选填；
   });
 });
 
-describe("就地改全称：企业版能清空", () => {
-  it("清空存空串，日志里叫改前的名（原来没名的叫编号，不出「」）", async () => {
+describe("就地改全称：有名字的不许清空（T-0353），老空名的照旧", () => {
+  it("清空被拒并给「客户名称必填」，库里名字不动；原来就空名的补名、再留空都行", async () => {
     const r = await 新建({ name: "华东展具", phone: "13800000041" });
     if (!r.ok) throw new Error(r.error);
     const id = r.id!;
+    expect(await patchCustomer(id, "name", "")).toEqual({ ok: false, error: 新建客户名必填话 });
+    expect((await prisma.customer.findUniqueOrThrow({ where: { id } })).name).toBe("华东展具");
+    // 老空名客户：补名、日志按编号叫，不出「」
+    await prisma.customer.update({ where: { id }, data: { name: "" } });
     expect(await patchCustomer(id, "name", "")).toMatchObject({ ok: true });
-    const c = await prisma.customer.findUniqueOrThrow({ where: { id } });
-    expect(c.name).toBe("");
-    const l = await prisma.auditLog.findFirstOrThrow({ where: { entity: "Customer", action: "update", entityId: id }, orderBy: { at: "desc" } });
-    expect(l.summary).toContain("「华东展具」");
-    // 原来就没名：给它补名，日志里按编号叫
     expect(await patchCustomer(id, "name", "华东展具二号")).toMatchObject({ ok: true });
+    const c = await prisma.customer.findUniqueOrThrow({ where: { id } });
     const l2 = await prisma.auditLog.findFirstOrThrow({ where: { entity: "Customer", action: "update", entityId: id }, orderBy: { at: "desc" } });
     expect(l2.summary).not.toContain("「」");
     expect(l2.summary).toContain(客户显名(c));
+  });
+  it("简称清空生效（单格入口；整表入口见 ent-full-fields）", async () => {
+    const r = await 新建({ name: "华东展具", phone: "13800000042", 企业资料: { shortName: "华东" } } as never);
+    if (!r.ok) throw new Error(r.error);
+    const id = r.id!;
+    expect(await patchCustomer(id, "shortName", "")).toMatchObject({ ok: true });
+    expect((await prisma.customer.findUniqueOrThrow({ where: { id } })).shortName).toBeNull();
   });
 });
 

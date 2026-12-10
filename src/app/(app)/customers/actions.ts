@@ -2378,6 +2378,8 @@ export async function patchCustomer(id: string, key: PatchableKey, value: string
     if (!原) return { ok: false, error: `这条${b.customer}已被删除` };
     const 名 = hasVisibleText(v) ? (v as string).trim() : "";
     if (名 === 原.name) return { ok: true, 值: 原.name };
+    // T-0353（E-1033 同口径）：原来有名字的不许清空，明确提示；原本就空名的老客户不受影响（名 === 原.name 已先放行）
+    if (企业版() && !名 && hasVisibleText(原.name)) return { ok: false, error: 新建客户名必填话 };
     const 太长 = 企业版客户太长(b.customer, { name: 名 }, 原);
     if (太长) return { ok: false, error: 太长 };
     data.name = 名;
