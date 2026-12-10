@@ -79,7 +79,7 @@ it("扫库检测、待认领提醒：扫库一步完成；待认领打开先弹�
 });
 
 it("重复咨询沉睡分配：线索分配规则关着、本开关关着时打不开；开着的能关；规则开着能打开", async () => {
-  const a = await 开页(browser, 包, { 沉睡: false, 分配: false });
+  const a = await 开页(browser, 包, { 沉睡: false, 分配: false, 填入: false, 推进: false });
   try {
     expect(await a.page.getByTestId("feat-switch-repeat-sleep").isDisabled()).toBe(true);
     expect(await a.page.getByTestId("org-feature-switches").innerText()).not.toContain("不起作用");
