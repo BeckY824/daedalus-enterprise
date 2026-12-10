@@ -36,7 +36,6 @@ const 好号 = () => {
 };
 const 今天 = beijingDay(固定钟);
 const 那天 = (n: number) => new Date(`${加天(今天, -n)}T00:00:00+08:00`);
-const 开三态 = (起算前: number) => setSetting("orgRules", { ...默认组织规则, 超时回收: { ...默认组织规则.超时回收, 起算日: 加天(今天, -起算前) }, 三态: { ...默认三态规则, 开: true } });
 
 async function 人(id: string, name: string, bizRole: string, managerId?: string, line: string | null = "内贸") {
   const u = await prisma.user.create({ data: { id, email: `${id}@x.test`, name, title: "", role: "SALES", password: "x" } });
@@ -67,7 +66,6 @@ const 表单 = (x: Awaited<ReturnType<typeof 现场>>, 新: boolean) => ({
 }) as never;
 const 批 = (x: Awaited<ReturnType<typeof 现场>>, status: string, 前天数 = 0) =>
   prisma.entRepeatCreateGate.create({ data: { numberValue: 号码, userId: x.候选.id, payload: "{}", prevAt: new Date(固定钟.getTime() - 86400_000), approverId: x.销管.id, status, decidedAt: new Date(固定钟.getTime() - 前天数 * 86400_000) } });
-const 通知数 = () => prisma.entNotice.count();
 
 beforeEach(async () => {
   vi.useFakeTimers({ toFake: ["Date"] });

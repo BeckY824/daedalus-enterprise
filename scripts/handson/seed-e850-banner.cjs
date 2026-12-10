@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-require-imports */
 // E-1158 ② / E-850 实操造数（不跑，由 3703 实操时手动执行）：已批准二次新建撞号，卡头不再挂「本次录入已拦截」；撞待分配号码仍拦。
 // 全编造：号码 199 段、客户名 / 项目名带前缀「实操e850-」、id 前缀 e850-；不改 User / EntMember，只借用已有的两个销售号（环境变量给 userId）。
 // 用法：DB=<库路径> SALES_ID=<销售 userId> APPROVER_ID=<销售管理 userId> node seed-e850-banner.cjs         造数（先清掉上次本脚本造的）
