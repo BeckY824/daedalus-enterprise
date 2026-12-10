@@ -10,7 +10,6 @@
 */
 
 .data-shell-body {
-  --rv-radius: var(--r-pop); /* 14：圆角只有五档（radius-tokens 守门），设计稿的 16 要等 UI-00 加新档 */
   --rv-gap: 16px;
   --rv-kpi-gap: 12px;
   --rv-shadow: 0 1px 2px rgb(0 0 0 / 0.04), 0 6px 20px rgb(0 0 0 / 0.06);
@@ -23,7 +22,7 @@
 
 /* ---------- T-0235 卡：任务 / 卡点 / 沟通 / 数据四个页签 ---------- */
 :root:root:root:root .data-shell-body :is(.btodo-list, .rbk-card, .ant-card.rb-mod-card) {
-  border: 0; border-radius: var(--rv-radius); background: var(--panel); box-shadow: var(--rv-shadow);
+  border: 0; border-radius: var(--r-pop); background: var(--panel); box-shadow: var(--rv-shadow);
 }
 /* 卡与卡之间 16 */
 :root:root:root:root .data-shell-body .btodo-wrap > .btodo-list + :is(.btodo-list, .rtalk-side) { margin-top: var(--rv-gap); }
@@ -40,21 +39,21 @@
   gap: var(--rv-kpi-gap); border: 0; border-radius: 0; background: transparent; box-shadow: none; overflow: visible;
 }
 :root:root:root:root .data-shell-body .btodo-cards > .btodo-card {
-  border: 0; border-radius: var(--rv-radius); background: var(--panel); box-shadow: var(--rv-shadow);
+  border: 0; border-radius: var(--r-pop); background: var(--panel); box-shadow: var(--rv-shadow);
 }
 :root:root:root:root .data-shell-body .btodo-cards > .btodo-card:not(.is-on):is(:hover, :active) { background: var(--panel); box-shadow: var(--rv-shadow-hover); }
 :root:root:root:root .data-shell-body .btodo-cards > .btodo-card.is-on:is(*, :hover, :active) {
   background: var(--panel); box-shadow: 0 0 0 2px var(--brand-line), var(--rv-shadow);
 }
 :root:root:root:root .data-shell-body .btodo-cards > .btodo-card.is-on::after { content: none; display: none; }
-:root:root:root:root .data-shell-body .btodo-cards > .btodo-card:focus-visible { border-radius: var(--rv-radius); outline-offset: 2px; }
+:root:root:root:root .data-shell-body .btodo-cards > .btodo-card:focus-visible { border-radius: var(--r-pop); outline-offset: 2px; }
 
 /* 数据页签 6 格 / 4 格 */
 :root:root:root:root .data-shell-body .rkpi {
   gap: var(--rv-kpi-gap); border: 0; border-radius: 0; background: transparent; box-shadow: none; overflow: visible;
 }
 :root:root:root:root .data-shell-body .rkpi > .rkpi-i:nth-child(n) {
-  border: 0; border-radius: var(--rv-radius); background: var(--panel); box-shadow: var(--rv-shadow);
+  border: 0; border-radius: var(--r-pop); background: var(--panel); box-shadow: var(--rv-shadow);
 }
 :root:root:root:root .data-shell-body .rkpi > a.rkpi-i:hover { background: var(--panel); box-shadow: var(--rv-shadow-hover); }
 :root:root:root:root .data-shell-body .rkpi > .rkpi-i:focus-visible { outline-offset: 2px; }
