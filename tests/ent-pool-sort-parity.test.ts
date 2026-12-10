@@ -9,7 +9,7 @@ import { resetDb } from "./reset";
 import { 筛排, type 公海行 } from "@/lib/enterprise/unified-pool";
 import { 取一段SQL, 拆排序, 键毫秒, 合并前于, type 客户行筛 } from "@/lib/enterprise/unified-pool-sql";
 
-const 固定 = (天: number) => new Date(Date.UTC(2001, 0, 1) + 天 * 86400000);
+const 固定 = (天: number) => new Date(978307200000 + 天 * 86400000);
 type 种子 = { 名: string; 跟进: number | null; 入池: number };
 // 跟进有空、有同刻（c3 / c4 同一刻跟进，c5 / c6 同一刻入池）
 const 种子们: 种子[] = [
