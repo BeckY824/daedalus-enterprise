@@ -180,7 +180,7 @@
       "src/lib/enterprise/assign-use.ts": "03965a0ae1b95ccb",
       "src/lib/enterprise/attach-approval.ts": "f0d716678a5810e8",
       "src/lib/enterprise/await-assign-scope.ts": "ea7d27d5a60fea2c",
-      "src/lib/enterprise/channel-stats.ts": "474b300c202bfe13",
+      "src/lib/enterprise/channel-stats.ts": "e58658bbfbd0ff3a",
       "src/lib/enterprise/coach-topic-db.ts": "f15317b5ffbc7cd3",
       "src/lib/enterprise/coach-topic.ts": "a061977f43ceab83",
       "src/lib/enterprise/contact-guard.ts": "52e6a08e99b38ccd",
