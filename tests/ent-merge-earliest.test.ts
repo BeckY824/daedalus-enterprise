@@ -56,7 +56,7 @@ describe("四项取建档较早那家", () => {
     const a = await 客户({ createdAt: 早前(1), channelId: 渠道甲.id, attributionChannelId: 渠道甲.id, channelOwnerId: 乙.id, touchpoint: null, assignWay: "自持", creator: { create: { userId: 乙.id } } });
     const b = await 客户({ createdAt: 早前(9), channelId: 渠道乙.id, attributionChannelId: 渠道乙.id, channelOwnerId: 市场.id, touchpoint: null, assignWay: "非自持", creator: { create: { userId: 市场.id } } });
     const p = await 合并预览(prisma, a, b, 乙);
-    expect(p.并排.find((x) => x.格 === "客户分配")).toMatchObject({ 留下: "自持", 并掉: "非自持", 不同: true, 标红: true });
+    expect(p.并排.find((x) => x.格 === "分配方式")).toMatchObject({ 留下: "自持", 并掉: "非自持", 不同: true, 标红: true });
     expect(p.取早).toMatchObject({ 按: "并掉", 不同: ["创建人", "来源渠道", "客户分配"] });
     expect(p.取早!.取.map((x) => x.值)).toEqual(["市场甲", "渠道乙", "非自持"]);
     const r = await 执行合并(prisma, a, b, 乙, { 已核对: true });
@@ -102,7 +102,7 @@ describe("四项取建档较早那家", () => {
     expect(u.ok).toBe(true);
     expect(await 读(a)).toMatchObject({ assignWay: "出公海归您" });
     const 单 = await raw.entCustomerMerge.findUniqueOrThrow({ where: { id: r.mergeId } });
-    expect(JSON.parse(单.undoLeft ?? "{}").没还原).toContainEqual({ 类: "客户资料", id: "客户分配", 原因: "合并之后被改过，保留现在的值" });
+    expect(JSON.parse(单.undoLeft ?? "{}").没还原).toContainEqual({ 类: "客户资料", id: "分配方式", 原因: "合并之后被改过，保留现在的值" });
   });
 
   it("更早那家是空的：不拿空盖有值的", async () => {
