@@ -14,6 +14,8 @@ import { 赠送说明 } from "@/lib/credits-copy";
 import type { 云端余额 } from "@/lib/llm";
 import { saveLlmSettings, testLlmSettings, clearLlmSettings, 查MCP接入, 开启MCP, 关闭MCP, 查自动判断, 设自动判断开关, 查客户背调开关, 设客户背调开关 } from "./actions";
 import type { AiUsage } from "@/lib/ai-usage";
+import type { 用量行 } from "@/lib/enterprise/credit-usage-report";
+import AiUsageReport from "./AiUsageReport";
 import type { ModelOption } from "@/lib/llm";
 import { PROVIDERS, 认服务商 } from "@/lib/providers";
 import { MCP令牌变量, MCP接入命令 } from "@/lib/mcp/commands";
@@ -49,7 +51,7 @@ export type LlmView = {
  * 企业版（客户自己服务器上的网页版，2026-10-24）：没有我们的云端账号和免费次数，
  * 「用我们的」就是运维在这台服务器上配好的那套，文案照这个说，也不再指去我们的隐私政策。
  */
-export default function AiSettingsTab({ llm, usage, 企业版 = false }: { llm: LlmView; usage: AiUsage; 企业版?: boolean }) {
+export default function AiSettingsTab({ llm, usage, 用量明细, 企业版 = false }: { llm: LlmView; usage: AiUsage; 用量明细?: 用量行[]; 企业版?: boolean }) {
   const router = useRouter();
   // PR9：就地提示 + 后果框，不弹顶部 message、不用 modal.confirm
   const [就地, 提示条] = useSettingsNote();
@@ -355,6 +357,7 @@ export default function AiSettingsTab({ llm, usage, 企业版 = false }: { llm: 
           </Space>
         </div>
       )}
+      {用量明细 && <AiUsageReport 行={用量明细} />}
     </div>
   );
 }

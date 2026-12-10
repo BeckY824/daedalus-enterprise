@@ -47,6 +47,7 @@ import { 读改权限, 能改设置, 谁能改的话, 能改时限的节点, typ
 import type { 组织架构 } from "./OrgTab";
 import { 计量开着 } from "@/lib/enterprise/credit-meter";
 import { 读月上限们 } from "@/lib/enterprise/credit-cap";
+import { 用量报表 } from "@/lib/enterprise/credit-usage-report";
 import { 读起算时刻 } from "@/lib/enterprise/since-readonly";
 import { 本月分配情况, 读不设配额, 读回收暂停区 } from "../leads/assign-actions";
 import { 读提成比例, 读按人提成比例, 能改提成比例 } from "@/lib/project/commission-db";
@@ -58,6 +59,7 @@ import { 读驻场暂缓, 暂缓概览 } from "@/lib/enterprise/tri-state-onsite
 import { beijingDay } from "@/lib/business-clock";
 import type { 客户回收设置 } from "./RecycleTab";
 import { 读历史起算显示 } from "@/lib/enterprise/reply-overdue";
+import { 读统计起算日 } from "@/lib/enterprise/stats-start";
 import { 带缓存读授权 } from "@/lib/capability-license";
 import { 整理授权信息 } from "@/lib/license-view";
 
@@ -250,6 +252,7 @@ export default async function SettingsBody() {
   const 功能开关 = org && 可改 && 粘贴现
     ? { market_judge: await 市场判定开着(), scan_detect: await 扫库检测开着(), repeat_sleep_assign: await 重复咨询沉睡开着(), pending_claim_remind: await 待认领提醒开着(), ...粘贴现.值 }
     : null;
+  const 统计起算 = org ? await 读统计起算日() : undefined;
   const 开票原文 = org && 开关 && 字段权限 && 改权限 && !只个人 ? 名单原文ids((await prisma.setting.findUnique({ where: { key: 可标已开票键 }, select: { value: true } }))?.value) : [];
   const 组织架构: 组织架构 | null = org && 开关 && 字段权限 && 改权限 && !只个人
     ? (() => {
@@ -284,6 +287,7 @@ export default async function SettingsBody() {
           功能开关,
           直写授权未含: 粘贴现?.直写授权未含 ?? false,
           历史起算: 历史起算 ?? undefined,
+          统计起算,
           市场部门: 市场部门 ?? null,
           市场单设: 市场单设 ?? [],
           只看某人: Object.fromEntries(org.只看某人 ?? []),
@@ -348,6 +352,8 @@ export default async function SettingsBody() {
   // 成员月上限（二阶段 8.2）：只有点数计量开着（授权写了点数，只有企业版会有授权）才下发，c2 现状（没授权）不出这一列
   const 月上限们 = 可看 && 计量开着() ? await 读月上限们().catch(() => ({} as Record<string, number>)) : null;
 
+  // AI 用量「人 × 功能 × 天」（T-0208）：只有点数计量开着、且能进 AI 接入页签的人才查；天按北京日，时钟这里注入
+  const 用量明细 = 企业版() && 计量开着() && 可看 ? await 用量报表(new Date()) : undefined;
   return (
     <SettingsView
       项目设置={项目设置 && { ...项目设置, 能改提成比例: !!项目设置.提成比例 && 能改提成比例(me, org), 导出拦截: 企业版() && 能导入 ? 导出必填拦截Action : undefined, 试算必填: 企业版() ? 试算必填Action : undefined, 回退: 回退卡 }}
@@ -381,6 +387,7 @@ export default async function SettingsBody() {
       llm={llm}
       business={business}
       aiUsage={aiUsage}
+      用量明细={用量明细}
       机器={机器}
       logs={logs.map(成日志行)}
       销管看日志={销管看日志}

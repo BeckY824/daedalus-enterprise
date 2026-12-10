@@ -49,6 +49,8 @@ const 不算列表页 = [
   "src/app/(app)/settings/seg/MemberTree.tsx",
   "src/app/(app)/settings/PasswordTab.tsx",
   "src/app/(app)/settings/AuditTab.tsx",
+  // AI 用量「人 × 功能 × 天」汇总（T-0208）：列的是汇总数，不是业务记录
+  "src/app/(app)/settings/AiUsageReport.tsx",
   "src/app/(app)/settings/RequiredBlockTab.tsx",
   // 企业版设置「合并台账」（12-02，E-336）：系统管理员只读看项目合并 / 撤回记录，同操作记录；没有批量、列设置，筛选只有日期和搜索
   "src/app/(app)/settings/MergeLedgerTab.tsx",

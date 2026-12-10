@@ -7,6 +7,18 @@ export function 客户页项目地址(customerId: string, projectId: string, has
 }
 
 /**
+ * 列表 / 看板点项目名去哪：创建人只读行（E-846，客户页没有这条项目的详情）一律去 /projects/<id> 只读详情；
+ * 企业版看得到客户的去客户页项目区；客户看不到的照旧进项目详情
+ */
+export function 项目行地址(
+  r: { id: string; customerId?: string | null; customerName?: string | null; 进不了客户详情?: boolean; 创建人只读?: boolean },
+  企业版: boolean,
+): string {
+  if (!r.创建人只读 && 企业版 && r.customerId && r.customerName != null && !r.进不了客户详情) return 客户页项目地址(r.customerId, r.id);
+  return `/projects/${r.id}`;
+}
+
+/**
  * 默认选哪个页签（?project 没带、或带的那个看不了）：我能看的、没结束的、最近有动静的（不在公海的优先）；
  * 一个没结束的都没有就选最近结束的。列表已按 updatedAt 倒序
  */

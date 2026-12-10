@@ -8,6 +8,8 @@ import { type 字段配置 } from "@/lib/enterprise/field-perm-table";
 import { type 改权限配置 } from "@/lib/enterprise/edit-perm-table";
 import { type 分配情况, type 回收上限块, type 回收暂停成员 } from "../leads/assign-actions";
 import { type 历史起算 } from "./HistoryFromRow";
+import { Card } from "antd";
+import StatsStartRow from "./StatsStartRow";
 import OrgRulesCard from "./seg/OrgRules";
 import FeatureSwitchesCard from "./seg/FeatureSwitches";
 import LeadAssignSeg from "./seg/LeadAssignSeg";
@@ -52,6 +54,10 @@ export type 组织架构 = {
   直写授权未含?: boolean;
   /** 「超时未跟进自动转」旁的「历史数据起算日期」和生效时刻（E-572） */
   历史起算?: 历史起算;
+  /** 「数据统计起算日」（T-0220，北京日期）；null = 不启用 */
+  统计起算?: string | null;
+  /** 「数据统计起算日」（T-0220，北京日期）；null = 不启用 */
+  统计起算?: string | null;
   /** 组织规则「市场部门」（10-31）：设了的部门编号；null = 没设，按名字带「市场」的部门和下级 */
   市场部门?: string[] | null;
   /** 逐人设的市场成员（11-01）：用户编号；部门不在市场部门也算 */
@@ -80,6 +86,11 @@ export default function OrgTab({ value }: { value: 组织架构 }) {
       {提示条}
       <OrgRulesCard ctx={ctx} />
       <FeatureSwitchesCard ctx={ctx} />
+      {value.统计起算 !== undefined && (
+        <Card title="数据统计" data-testid="org-stats-card">
+          <StatsStartRow 日期={value.统计起算} 能改={ctx.能改} />
+        </Card>
+      )}
       <LeadAssignSeg ctx={ctx} />
       <OrgSyncSeg ctx={ctx} />
       <FieldPermCard ctx={ctx} />
