@@ -39,8 +39,10 @@ describe("设置页 6 组一组一页", () => {
     expect(找到.length).toBeGreaterThanOrEqual(7);
     const 期望: Record<string, string> = { enterprise: "data", org: "people", project: "project", ai: "biz" };
     for (const { 文件, key } of 找到) {
-      const 点 = 落点(key, 全部段);
+      const 点 = 落点(key, 全部段, true);
       expect(点, `${文件} ?tab=${key}`).not.toBeNull();
+      // 旧 key switches（开关总览已删）落「成员与部门」组并打开只看开关，没有自己那一段
+      if (key === "switches") { expect(点!.组, 文件).toBe("people"); continue; }
       expect(点!.段, 文件).toBe(key);
       if (期望[key]) expect(点!.组, `${文件} ?tab=${key}`).toBe(期望[key]);
     }

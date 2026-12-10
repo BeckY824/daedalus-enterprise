@@ -42,11 +42,11 @@ export default function AttachUsageTab({ 查 }: { 查: typeof 查附件占比 })
     <div>
       <p>附件合计 {数据.总件数} 件，{体积(数据.总字节)}。统计含已删记录上的附件。</p>
       <h4>按部门</h4>
-      <Table size="small" rowKey="key" pagination={false} columns={列("部门")} dataSource={数据.按部门} />
+      <Table data-set-id="attach-usage.dept" size="small" rowKey="key" pagination={false} columns={列("部门")} dataSource={数据.按部门} />
       <h4>按文件类型</h4>
-      <Table size="small" rowKey="key" pagination={false} columns={列("文件类型")} dataSource={数据.按类型} />
+      <Table data-set-id="attach-usage.type" size="small" rowKey="key" pagination={false} columns={列("文件类型")} dataSource={数据.按类型} />
       <h4>按人</h4>
-      <Table size="small" rowKey="key" pagination={{ pageSize: 20, hideOnSinglePage: true }} columns={人列} dataSource={数据.按人} scroll={{ x: "max-content" }} />
+      <Table data-set-id="attach-usage.person" size="small" rowKey="key" pagination={{ pageSize: 20, hideOnSinglePage: true }} columns={人列} dataSource={数据.按人} scroll={{ x: "max-content" }} />
     </div>
   );
 }

@@ -65,6 +65,7 @@ const 说明表: Record<string, string> = {
   imports: "导进来的那几批，可撤销",
   exports: "谁导出了哪张表、多少行",
   merges: "项目合并一单一行，对账、导出",
+  "attach-usage": "各部门、各类型、各人的附件占了多少",
   enterprise: "飞书 / 钉钉 / Excel 导进来、同步、切换",
   audit: "每一次改动的记录",
   blocks: "缺必填被拦下的记录，只看不导出",

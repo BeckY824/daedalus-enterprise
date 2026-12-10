@@ -15,8 +15,8 @@ const 源 = fs.readFileSync(path.resolve(__dirname, "../src/app/(app)/settings/S
 
 describe("目录 = 段集合", () => {
   // 同一个 key 在互斥分支里可能写两行（如 quota），按集合去重
-  const 目录键 = [...new Set([...源.matchAll(/\{ key: "([a-z]+)", label:/g)].map((m) => m[1]))];
-  const 说明键 = [...源.slice(源.indexOf("const 说明表"), 源.indexOf("/** 搜设置：从设置项注册表")).matchAll(/^ {2}([a-z]+):/gm)].map((m) => m[1]);
+  const 目录键 = [...new Set([...源.matchAll(/\{ key: "([a-z-]+)", label:/g)].map((m) => m[1]))];
+  const 说明键 = [...源.slice(源.indexOf("const 说明表"), 源.indexOf("/** 搜设置：从设置项注册表")).matchAll(/^ {2}"?([a-z-]+)"?:/gm)].map((m) => m[1]);
   // 12-07 单 2a：段 → 组的表挪到 lib/enterprise/settings-groups.ts（段新位置），不再是 SettingsView 里的分组表
   const 分组键 = Object.keys(段新位置);
 
