@@ -51,7 +51,11 @@ export default function HandoverView({ 人们, 候选, 平均候选 = {}, 平均
   const [词, set词] = useState("");
   const [成员, set成员] = useState<string | undefined>();
   const [页, set页] = useState(() => Math.floor(Math.max(0, 人们.findIndex((p) => p.id === 定位id)) / 20) + 1);
-  const 筛后 = 筛人们(人们, 词, 成员);
+  const 显示条 = 人们.length > 筛选条起;
+  // 人数降到阈值以下（如交接成功后刷新）条会消失：旧搜索词 / 选中成员一起清掉，免得无处清除
+  if (!显示条 && (词 || 成员)) { set词(""); set成员(undefined); }
+  // 条不显示时按全部离职成员显示，筛选条件只在条显示时参与计算
+  const 筛后 = 显示条 ? 筛人们(人们, 词, 成员) : 人们;
   const { 本页, 页: 当前页 } = 分页(筛后, 页);
   return (
     <div>
@@ -62,7 +66,7 @@ export default function HandoverView({ 人们, 候选, 平均候选 = {}, 平均
       />
       {下属.length > 0 && <OffboardReport 下属={下属} />}
       {三态开 && <TriPending 人们={人们} />}
-      {人们.length > 筛选条起 && (
+      {显示条 && (
         <div className="ho-bar" data-testid="handover-bar">
           <Input.Search className="ho-q" allowClear placeholder="搜离职成员、客户或项目名" value={词} onChange={(e) => { set词(e.target.value); set页(1); }} aria-label="搜索待交接" />
           <Select

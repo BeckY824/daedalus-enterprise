@@ -103,10 +103,12 @@ beforeAll(async () => {
     import React from 'react';import {createRoot} from 'react-dom/client';import {App,ConfigProvider} from 'antd';import zhCN from 'antd/locale/zh_CN';
     import {BusinessProvider} from '@/lib/business-client';import {DEFAULT_BUSINESS} from '@/lib/business-config';
     import HandoverView from '@/app/(app)/projects/handover/HandoverView';
+    let 根=null;
     window.__go=(n)=>{
       const 人们=Array.from({length:n},(_,i)=>({id:'u'+(i+1),name:(i===0?'离职成员超长名字'.repeat(6):'离职成员')+(i+1),上级:null,交接中:false,单条等确认:0,
         客户:[{id:'c'+(i+1),name:(i===24?'独特客户':'某某超长公司名'.repeat(6))+(i+1),项目数:0}],项目:[],其余:{线索:0,渠道:0,主渠道:0,待办:0}}));
-      createRoot(document.getElementById('root')).render(<ConfigProvider locale={zhCN}><App><BusinessProvider value={DEFAULT_BUSINESS}>
+      根=根||createRoot(document.getElementById('root'));
+      根.render(<ConfigProvider locale={zhCN}><App><BusinessProvider value={DEFAULT_BUSINESS}>
         <HandoverView 人们={人们} 候选={[{id:'x',name:'接手甲'}]} 项目模式={false} 系统管理员 下属={[]}/></BusinessProvider></App></ConfigProvider>);
     };`);
   重复包 = await 打包(`
@@ -161,6 +163,21 @@ it("离职成员不多（5 位以内）：不摆搜索条，页面其余照旧",
   try {
     await page.getByTestId("handover-back").waitFor();
     expect(await page.getByTestId("handover-bar").count()).toBe(0);
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+}, 60_000);
+
+it("离职成员从 >5 位降到 ≤5 位（交接后刷新）：旧搜索词清掉，全部成员可见、无空态", async () => {
+  const { page, errors } = await 开(1440, 交接包, 8, ["src/app/(app)/projects/handover/handover.css"]);
+  try {
+    await page.getByTestId("handover-bar").waitFor();
+    await page.getByLabel("搜索待交接").fill("zzz不存在");
+    await page.getByText("没有符合条件的离职成员").waitFor();
+    await page.evaluate(() => (window as unknown as Record<string, (n: number) => void>).__go(4));
+    await page.getByTestId("handover-bar").waitFor({ state: "detached" });
+    expect(await page.getByText("没有符合条件的离职成员").count()).toBe(0);
+    expect(await page.getByText("离职成员4", { exact: false }).count()).toBeGreaterThan(0);
+    expect(await page.getByText("离职成员3", { exact: false }).count()).toBeGreaterThan(0);
     expect(errors).toEqual([]);
   } finally { await page.close(); }
 }, 60_000);
