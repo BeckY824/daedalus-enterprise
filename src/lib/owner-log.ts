@@ -62,6 +62,16 @@ export function 历史负责人们(记录: 换负责人记录[], 现任: string)
   return 们;
 }
 
+/**
+ * 最近一条换负责人记录的 kind：不信传进来的数组顺序，显式按 at 取最大（同时刻取靠后的）。
+ * 详情页撤回入口按它判；来源 历史负责人of 本来按时间正序、且不截可见范围，这里是兜底
+ */
+export function 最近一条kind(记录: Pick<换负责人记录, "at" | "kind">[]): string | undefined {
+  let 最: Pick<换负责人记录, "at" | "kind"> | undefined;
+  for (const r of 记录) if (!最 || Date.parse(r.at) >= Date.parse(最.at)) 最 = r;
+  return 最?.kind;
+}
+
 /** 悬停里那一行：「王五 把负责人从 张三 换成 李四（改负责人）」，时间另摆 */
 export function 换负责人一句(r: 换负责人记录): string {
   const 公海 = 出公海怎么来的(r);
