@@ -40,6 +40,7 @@ import type { AiUsage } from "@/lib/ai-usage";
 import { 滚法 } from "@/lib/reduced-motion";
 import MergeLedgerTab from "./MergeLedgerTab";
 import LicenseTab from "./LicenseTab";
+import HealthTab from "./HealthTab";
 import type { 授权信息视图 } from "@/lib/license-view";
 import type { 查合并台账, 导出合并台账Action } from "./merge-ledger-actions";
 
@@ -69,6 +70,7 @@ const 说明表: Record<string, string> = {
   switches: "影响全公司的开关，一处看、一处改",
   scene: "一次拨一组开关，下面看全部开关现在的值",
   license: "版本、启用的功能、席位、授权有效期",
+  health: "夜扫跑没跑、通知失败率、近期报错",
 };
 
 /**
@@ -101,6 +103,7 @@ const 搜词表: Record<string, string[]> = {
   scene: ["场景包", "轻量", "协同", "强管控", "开关全览", "一键", "套用"],
   switches: ["开关", "进程推进", "节点推进", "三态", "客户回收", "进程时限", "超时回收", "录音", "飞书推送", "通讯录同步", "持有上限", "配额", "主动放弃", "豁免", "市场复核", "字段权限", "推进权限", "销售教练", "教练", "点评"],
   license: ["授权", "席位", "有效期", "版本", "功能", "试验田"],
+  health: ["自检", "夜扫", "定时任务", "推送失败", "报错", "耗时"],
 };
 
 /**
@@ -306,6 +309,8 @@ export default function SettingsView({
       }} />
     ) }] : []),
     ...(授权信息 ? [{ key: "license", label: "授权信息", children: <LicenseTab value={授权信息} /> }] : []),
+    // 系统自检（11.6 F）：只给系统管理员（同开关总览）；数据服务端另判，别的身份调不到
+    ...(企业版 && isAdmin && !只读 ? [{ key: "health", label: "系统自检", children: <HealthTab /> }] : []),
     ...(企业版 && isAdmin && !只读 ? [{ key: "switches", label: "开关总览", children: (
       <SwitchesTab 去卡={(key, 找) => {
         待跳.current = { key, 词: 找, 闪: true };
@@ -334,7 +339,7 @@ export default function SettingsView({
       ]
     : [
         ["我自己", ["profile", "password", "keymap", "appearance", "perm"]],
-        ["团队与权限", ["scene", "switches", "members", "org", "license"]],
+        ["团队与权限", ["scene", "switches", "members", "org", "license", "health"]],
         ["线索和公海", ["recycle", "project"]],
         ["业务与 AI", ["business", "ai"]],
         ["数据", ["imports", "enterprise", "exports", "merges", "trash", "audit"]],
