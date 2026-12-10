@@ -2108,7 +2108,7 @@ export type 待批申请 = { id: string; projectId: string; 项目: string; 申�
 export async function 待我批的申请(me: 谁): Promise<待批申请[]> {
   if (!(await 权限组织())) return []; // 非企业版 = null
   const rows = await 看全部(() => prisma.projectMember.findMany({
-    where: { inviteStatus: 入组申请状态, project: { ownerId: me.id, pooledAt: null, deletedAt: null } },
+    where: { inviteStatus: 入组申请状态, project: { ownerId: me.id, pooledAt: null, deletedAt: null, result: null } }, // 已结束的项目（含合并后的重复线索）不再等批
     select: { id: true, userId: true, projectId: true, createdAt: true, project: { select: { name: true } } },
     orderBy: { createdAt: "desc" },
   }));
@@ -2124,23 +2124,45 @@ export async function 批入组申请(me: 谁, memberId: string, 同意: boolean
   if (!org) return { ok: false, error: "入组申请是企业版的功能" };
   if (await 正在切换视图()) return { ok: false, error: new 视图只读错误().message };
   const r = await 查完再写(async (tx) => {
-    const m = await 看全部(() => tx.projectMember.findUnique({ where: { id: String(memberId ?? "") }, include: { project: { select: { name: true, ownerId: true, pooledAt: true, deletedAt: true } } } }));
+    const m = await 看全部(() => tx.projectMember.findUnique({ where: { id: String(memberId ?? "") }, include: { project: { select: { name: true, ownerId: true, pooledAt: true, deletedAt: true, result: true } } } }));
     if (!m || m.inviteStatus !== 入组申请状态) return { ok: false as const, error: "这条申请已经处理过或已经不在了，刷新看看" };
     if (申请已过期(m.createdAt)) return { ok: false as const, error: `这条申请超过 ${入组申请有效天} 天没处理，已经作废了；需要的话请对方重新申请，或直接邀请他` };
     if (m.project.deletedAt) return { ok: false as const, error: "这个项目已经不在了，刷新看看" };
     if (m.project.pooledAt) return { ok: false as const, error: "项目在公海里，先领取再处理申请" };
     if (m.project.ownerId !== me.id) return { ok: false as const, error: "只有项目负责人能批入组申请" };
+    // 12-10 补：项目已结束（含丢单 / 线索流失 / 异常、合并后的重复线索）时批同意一律作废：清掉这行并说原因；拒绝照常
+    if (同意 && m.project.result) {
+      await 看全部(() => tx.projectMember.deleteMany({ where: { id: m.id, inviteStatus: 入组申请状态 } }));
+      return { ok: false as const, error: "这个项目已经结束了，这条入组申请已作废；需要的话请对方在进行中的项目上再申请" };
+    }
     if (同意 && !(await 在职(tx, m.userId))) return { ok: false as const, error: "申请的人已经停用了，不能批准" };
     if (同意 && !有教练身份({ id: m.userId }, org)) {
       await 看全部(() => tx.projectMember.delete({ where: { id: m.id } }));
       return { ok: false as const, error: "申请的人现在已经不是销售教练了，这条申请已清掉；需要的话直接邀请他" };
     }
-    if (同意) await 看全部(() => tx.projectMember.update({ where: { id: m.id }, data: { inviteStatus: "JOINED", invitedById: me.id } }));
-    else await 看全部(() => tx.projectMember.delete({ where: { id: m.id } }));
+    // 状态条件更新防重：负责人批和申请人撤回同时来，谁先把 APPLYING 行改掉谁算数，后到的拿到 0 行 = 已处理过（以先落库的为准）
+    const 动 = 同意
+      ? await 看全部(() => tx.projectMember.updateMany({ where: { id: m.id, inviteStatus: 入组申请状态 }, data: { inviteStatus: "JOINED", invitedById: me.id } }))
+      : await 看全部(() => tx.projectMember.deleteMany({ where: { id: m.id, inviteStatus: 入组申请状态 } }));
+    if (动.count === 0) return { ok: false as const, error: "这条申请已经处理过或已经不在了（可能对方刚撤回），刷新看看" };
     return { ok: true as const, projectId: m.projectId, 申请人: m.userId, 项目名: m.project.name, 申请于: m.createdAt.getTime() };
   });
   if (r.ok) 忘掉企业版范围(); // 批准了他马上进组
   return r;
+}
+
+/** 申请人撤回自己还没处理的入组申请（删行，可再申请）。条件删除：行已被批准 / 拒绝 / 作废就拿到 0 行，说「已处理过」，不会把已进组的人删掉 */
+export async function 撤回入组申请(me: 谁, projectId: string): Promise<(结果 & { 项目名?: string; 负责人?: string })> {
+  const org = await 权限组织();
+  if (!org) return { ok: false, error: "入组申请是企业版的功能" };
+  if (await 正在切换视图()) return { ok: false, error: new 视图只读错误().message };
+  return 查完再写(async (tx) => {
+    const m = await 看全部(() => tx.projectMember.findUnique({ where: { projectId_userId: { projectId: String(projectId ?? ""), userId: me.id } }, include: { project: { select: { name: true, ownerId: true } } } }));
+    if (!m || m.inviteStatus !== 入组申请状态) return { ok: false as const, error: "这条申请已经处理过或已经不在了，刷新看看" };
+    const 动 = await 看全部(() => tx.projectMember.deleteMany({ where: { id: m.id, userId: me.id, inviteStatus: 入组申请状态 } }));
+    if (动.count === 0) return { ok: false as const, error: "这条申请已经处理过或已经不在了，刷新看看" };
+    return { ok: true as const, 项目名: m.project.name, 负责人: m.project.ownerId };
+  });
 }
 
 /** 角色 id → 能用的角色 id（null = 不选）；停用的、不在的给一句话 */

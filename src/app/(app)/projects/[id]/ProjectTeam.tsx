@@ -17,7 +17,7 @@ import { 合同状态们, 痛点标注上限, 备货状态们, 物流单号上�
 import { 三种业务线, 建议业务线, 所在地提示, type 项目线 } from "@/lib/enterprise/assign-line";
 import { 再邀默认角色 } from "@/lib/project/team-ui";
 import { 不填项, 去不填, 未选占位 } from "@/lib/enterprise/dict-kinds";
-import { 编辑项目, 加项目组员, 换项目组员角色, 移出项目组员, 申请入项目组, 批项目入组申请 } from "../actions";
+import { 编辑项目, 加项目组员, 换项目组员角色, 移出项目组员, 申请入项目组, 批项目入组申请, 撤回项目入组申请 } from "../actions";
 import SaveButton from "@/components/SaveButton";
 import { 跑给按钮, type 跑法 } from "./detail-note";
 import { useFormDraft } from "@/components/FormDraft";
@@ -471,7 +471,12 @@ export function ProjectTeamCard({
       {能申请 && (
         <div className="pd-team-add">
           {申请中 ? (
-            <span style={灰字}>已申请，等项目负责人批准（7 天没处理会自动作废）</span>
+            <>
+              <span style={灰字}>已申请，等项目负责人批准（7 天没处理会自动作废）</span>
+              <InlineConfirm 问="撤回后负责人不用再处理，要进组得重新申请" 是="撤回申请" 中性 做={() => 做("申请", () => 撤回项目入组申请(projectId))}>
+                <Button size="small" disabled={在忙}>撤回申请</Button>
+              </InlineConfirm>
+            </>
           ) : (
             <Button disabled={在忙} onClick={() => void 做("申请", () => 申请入项目组(projectId))}>申请入组</Button>
           )}
