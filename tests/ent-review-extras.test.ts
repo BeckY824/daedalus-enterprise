@@ -319,7 +319,7 @@ describe("库里取数和范围", () => {
     }
     const 名们 = async (范围: Parameters<typeof 超时未跟项目of>[0]) => ((await 超时未跟项目of(范围)) ?? []).map((x) => x.名).sort();
     // 总管理（不限人）：过时未跟 + 转满 = 2
-    expect(await 名们(undefined)).toEqual(["过时未跟", "转满三次"]);
+    expect(await 名们(undefined)).toEqual(["转满三次", "过时未跟"]);
     expect((await 按人异常of(undefined)).超时).toEqual({ [小王]: 2 });
     // 销售管理一圈（自己 + 下属）：小王 2；销售自己：只数自己；圈外的人看不到
     expect((await 按人异常of([经理, 小王])).超时).toEqual({ [小王]: 2 });
