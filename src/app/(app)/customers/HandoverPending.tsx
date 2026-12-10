@@ -37,7 +37,7 @@ export default function HandoverPending({ 等我确认, 我发起的, 候选 = [
   const [改错, set改错] = useState("");
   /** 条线总管理撤回本线同事发起的待生效交接：开框填理由（P-转-59），理由空时「撤回」灰 */
   const [线撤, set线撤] = useState<交接行 | null>(null);
-  const 留着的 = [...接了.values()].filter((x) => (x.说 || x.接手?.客户.length) && !等我确认.some((h) => h.id === x.h.id)).map((x) => x.h);
+  const 留着的 = [...接了.values()].filter((x) => (x.说 || x.接手?.客户.length || x.接手?.项目?.length) && !等我确认.some((h) => h.id === x.h.id)).map((x) => x.h);
   if (!等我确认.length && !我发起的.length && !留着的.length) return null;
 
   /** 负责人本人转自己的 = 申请移交（X4）：说「接受 / 拒绝 / 撤回申请」 */
@@ -107,6 +107,11 @@ export default function HandoverPending({ 等我确认, 我发起的, 候选 = [
             {接了.get(h.id)?.接手?.客户.length ? <div className="cu-ho-said" role="status" data-testid="ho-landing">
               已转到你名下：{接了.get(h.id)!.接手!.客户.map((c, i) => <span key={c.id}>{i ? "、" : ""}<Link href={`/customers/${c.id}`}>{c.name}<LinkPending /></Link></span>)}
               {接了.get(h.id)!.接手!.总数 > 接了.get(h.id)!.接手!.客户.length && <> 等 {接了.get(h.id)!.接手!.总数} 位，<Link href="/customers">去客户列表查看</Link></>}
+            </div> : null}
+            {/* 只交项目 / 全部交给带了项目：项目也给链接（点名字去项目页） */}
+            {接了.get(h.id)?.接手?.项目?.length ? <div className="cu-ho-said" role="status" data-testid="ho-landing-projects">
+              已转到你名下的项目：{接了.get(h.id)!.接手!.项目!.map((p, i) => <span key={p.id}>{i ? "、" : ""}<Link href={`/projects/${p.id}`}>{p.name}<LinkPending /></Link></span>)}
+              {(接了.get(h.id)!.接手!.项目总数 ?? 0) > 接了.get(h.id)!.接手!.项目!.length && <> 等 {接了.get(h.id)!.接手!.项目总数} 个，<Link href="/projects">去项目看板查看</Link></>}
             </div> : null}
           </>}
           action={接了.has(h.id) ? <span className="cu-ho-done" role="status">✓ {是申请(h) ? "已接受" : "已接手"}</span> : <Space>

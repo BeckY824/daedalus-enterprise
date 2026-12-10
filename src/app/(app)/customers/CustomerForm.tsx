@@ -541,7 +541,7 @@ function CustomerFormInner({
             <Form.Item
               label={企业 ? "客户全称" : `${b.customer}姓名`}
               name="name"
-              rules={企业 ? (editing ? undefined : [requiredText(新建客户名必填话)]) : [requiredText("请输入姓名")]}
+              rules={企业 ? (editing && !editing.name?.trim() ? undefined : [requiredText(新建客户名必填话)]) : [requiredText("请输入姓名")]}
               extra={企业 ? <>
                 <div className="cr-hint" data-testid="name-unit-hint">{客户名写单位话}</div>
                 {全称灰字 ? <span className="fullname-hint" data-testid="fullname-hint" title={全称灰字}>{全称灰字}</span> : null}

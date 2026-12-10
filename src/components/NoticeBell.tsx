@@ -296,7 +296,7 @@ export default function NoticeBell({ 初始未读 = 0, 手机 = false }: { 初�
                           <Button size="large" className="notice-giveup-btn" onClick={() => void 点驳回(r)} data-testid="notice-reject-restore">驳回</Button>
                         </div>
                       ) : null}
-                      {r.静音项目 && 静音成.has(r.静音项目) ? (
+                      {r.静音项目 && (r.已静音 || 静音成.has(r.静音项目)) ? (
                         <div className="notice-giveup-done" role="status" data-testid="notice-mute-done">已设置，这个项目的点评进展不再提醒你（再点评它会恢复）</div>
                       ) : r.静音项目 ? (
                         <div className="notice-giveup">

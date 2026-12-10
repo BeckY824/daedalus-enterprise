@@ -26,7 +26,7 @@ import {
   预览合并申请, 发起客户合并申请, 撤回客户合并申请,
 } from "../merge-actions";
 import { 合并申请页, 凭叫法, 等待工作日 } from "../merge-request-words";
-import { 取早说明 } from "@/lib/enterprise/merge-earliest";
+import { 取早说明, 合并框不变取早话 } from "@/lib/enterprise/merge-earliest";
 import { 合并桥, type 合成候选人 } from "./merge-bridge";
 
 /** 两家来源 / 创建人不一样时要勾的那句（同 customer-merge.ts 已核对话） */
@@ -287,7 +287,7 @@ function MergeCustomerDialog({ customerId, 客户名, 预选, 关 }: { customerI
           话: `${n.项目} 个项目（其中订单阶段 ${n.订单项目} 个）、回款 ${n.回款} 笔、${n.联系人} 位联系人、${n.沟通} 条沟通、${n.待办 + n.跟进计划} 条待办和跟进计划`,
         }] : []),
         ...(对们.length ? [{ 标: "合成", 话: `${对们.length} 对联系人合成一位，号码、沟通、名片收到留下那位，主号照留下那位的电话（他空着用并进来那位的），合成后可在联系人上换` }] : []),
-        { 标: "不变", 话: "项目负责人、组员都不变；来源和创建人按留下这家" },
+        { 标: "不变", 话: `项目负责人、组员都不变；${合并框不变取早话}` },
         { 标: "回收站", 话: `「${B}」进回收站，原来的链接都会跳到这里` },
         { 标: "可撤回", 话: 管 ? 撤回话 : `${撤回话}${撤回谁话}` },
       ],
