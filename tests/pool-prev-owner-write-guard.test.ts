@@ -79,7 +79,7 @@ const 写: Record<string, { 形态: 形态[]; 放回人: RegExp; 放回人次数
 };
 /** 只通过 记转让 / 记换负责人 写，次数钉死，必须真的调到它们 */
 const 走公共写法: Record<string, { re: RegExp; n: number }> = {
-  "src/lib/enterprise/owner-fix-e1157.ts": { re: /(记转让|记换负责人)\([^\n]*"pool-release"/g, n: 1 }, // E-1157 订单退公海：记转让 pool-release 内部写 poolPrevOwnerId；回滚按快照还原该列
+  "src/lib/enterprise/owner-fix-e1157.ts": { re: /(记转让|记换负责人)\([^\n]*"pool-release"/g, n: 1 }, // E-1157 退公海在事务里：记转让 pool-release 内部写 poolPrevOwnerId；回滚按快照还原该列
   "src/lib/enterprise/pool-link.ts": { re: /(记转让|记换负责人)\([^\n]*"pool-release"/g, n: 2 },
   "src/lib/enterprise-import/apply.ts": { re: /记换负责人\([^\n]*"pool-release"/g, n: 1 },
 };
@@ -264,7 +264,7 @@ describe("每处写 pool-release 都要同时写 poolPrevOwnerId（迁移 202612
       "src/lib/offboard-move.ts": 1,
       "src/lib/enterprise-import/project-target.ts": 2,
       "src/lib/enterprise/pool-undo.ts": 1,
-      "src/lib/enterprise/owner-fix-e1157.ts": 2, // E-1157 订单退公海 + 回滚还原
+      "src/lib/enterprise/owner-fix-e1157.ts": 1, // E-1157 退公海在事务里（回滚走 owner-fix-snap.ts 按快照还原，不在这里写 pooledAt）
     };
     const 实际: Record<string, number> = {};
     for (const f of 扫(path.join(ROOT, "src"))) {

@@ -6,7 +6,7 @@
  */
 import { Prisma } from "@/generated/prisma";
 import type { prisma as 全局库 } from "@/lib/prisma";
-import { 分片 } from "@/lib/sql-chunk";
+import { 分片, 分段查 } from "@/lib/sql-chunk";
 
 type 库 = Prisma.TransactionClient | typeof 全局库;
 export type 行 = Record<string, unknown>;
@@ -30,35 +30,29 @@ const 主键 = (模: string): string => {
 const 委托 = (db: 库, 模: string) => (db as unknown as Record<string, { findMany: (a: unknown) => Promise<行[]>; deleteMany: (a: unknown) => Promise<unknown>; create: (a: unknown) => Promise<unknown>; update: (a: unknown) => Promise<unknown>; upsert: (a: unknown) => Promise<unknown> }>)[模.charAt(0).toLowerCase() + 模.slice(1)];
 const 转平 = (rows: 行[]): 行[] => JSON.parse(JSON.stringify(rows, (_k, v) => (typeof v === "bigint" ? `${v}n` : v)));
 
-/** 这个模型按哪几列圈范围：Project 按 customerId、Customer 按 id、其余按有的 projectId / customerId */
-function 圈(模: string, 项目ids: string[], 客户ids: string[]): unknown | null {
-  if (模 === "Customer") return { id: { in: 客户ids } };
+/** 这个模型按哪几列圈范围（列名 + 对应 id 集合）：Project 按 customerId、Customer 按 id、其余按有的 projectId / customerId */
+function 圈们(模: string, 项目ids: string[], 客户ids: string[]): { 列: string; ids: string[] }[] {
+  if (模 === "Customer") return [{ 列: "id", ids: 客户ids }];
+  if (模 === "Project") return [{ 列: "customerId", ids: 客户ids }];
   const 列 = new Set((模型们.get(模)?.fields ?? []).map((f) => f.name));
-  if (模 === "Project") return { customerId: { in: 客户ids } };
-  const or: unknown[] = [];
-  if (列.has("projectId")) or.push({ projectId: { in: 项目ids } });
-  if (列.has("customerId")) or.push({ customerId: { in: 客户ids } });
-  return or.length ? { OR: or } : null;
+  const 出: { 列: string; ids: string[] }[] = [];
+  if (列.has("projectId")) 出.push({ 列: "projectId", ids: 项目ids });
+  if (列.has("customerId")) 出.push({ 列: "customerId", ids: 客户ids });
+  return 出;
 }
 
 export async function 拍表(db: 库, 客户ids: string[], 表们: readonly string[] = 要拍的表): Promise<表快照> {
-  // 按客户分段，每段连同这段客户名下的全部项目一起圈（保证表外项目、已删项目的子行也在）
-  const 段们: { 客: string[]; 项: string[] }[] = [];
-  for (const 段客 of 分片(客户ids, 200)) {
-    const 项 = (await (db as typeof 全局库).project.findMany({ where: { customerId: { in: 段客 } }, select: { id: true } })).map((p) => p.id);
-    段们.push({ 客: 段客, 项 });
-  }
+  // 客户名下的全部项目（含表外、已删的），子表按它们圈
+  const 项目ids = (await 分段查(客户ids, (段) => (db as typeof 全局库).project.findMany({ where: { customerId: { in: 段 } }, select: { id: true } }))).map((p) => p.id);
   const 出: 表快照 = {};
   for (const 模 of 表们) {
     if (!模型们.has(模)) continue;
     const 键 = 主键(模);
-    const 全: 行[] = [];
-    for (const { 客, 项 } of 段们) {
-      const where = 圈(模, 项, 客);
-      if (!where) continue;
-      全.push(...(await 委托(db, 模).findMany({ where })));
+    const 全 = new Map<string, 行>();
+    for (const { 列, ids } of 圈们(模, 项目ids, 客户ids)) {
+      for (const 段 of 分片(ids)) for (const r of await 委托(db, 模).findMany({ where: { [列]: { in: 段 } } })) 全.set(String(r[键]), r);
     }
-    出[模] = 转平(全).sort((a, b) => String(a[键]).localeCompare(String(b[键])));
+    出[模] = 转平([...全.values()]).sort((a, b) => String(a[键]).localeCompare(String(b[键])));
   }
   return 出;
 }
