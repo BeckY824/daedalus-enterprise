@@ -21,7 +21,7 @@ describe("公海排序值白名单", () => {
     expect(拆排序("created")).toEqual({ 键: "created", 升: false });
   });
   it("SQL：升序 NULL 垫底、降序保持原序", () => {
-    const 筛 = {} as Parameters<typeof 取一段SQL>[0];
+    const 筛 = { 商机: [], 订单: [], 排掉: [] } as Parameters<typeof 取一段SQL>[0];
     const 升 = 取一段SQL(筛, { 排序: "follow-asc", 跳过: 0, 取几: 10 }).sql;
     expect(升).toContain(`ORDER BY (c."lastFollowAt" IS NULL), c."lastFollowAt" ASC, c.id ASC`);
     expect(取一段SQL(筛, { 排序: "pooled-asc", 跳过: 0, 取几: 10 }).sql).toContain(`ORDER BY p."at" ASC, p."customerId" ASC`);
