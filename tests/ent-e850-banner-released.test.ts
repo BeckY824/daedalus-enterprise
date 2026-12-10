@@ -120,15 +120,25 @@ describe("E-1158 ②：已批准放行时卡头不挂「本次录入已拦截」
     const 线索 = await 作为(x.候选, () => 同号再次录入(x.候选 as never, 好号(), { 入口: "新建线索" }));
     expect(线索).toMatchObject({ 走: false, 原因: "二次新建已批准" });
   });
-  it("入口 4 首页 AI 建档：话里没有拦截话，挂靠带二次新建已批准，不写进现有项目的沟通", async () => {
+  it("入口 4 首页 AI 建档：已批准 → 查重放行（回 null，卡能新建），不写沟通、不通知、不记提醒待办", async () => {
     const x = await 现场();
     await 批(x, "已批准");
     const 号 = 好号();
     const r = await 作为(x.候选, () => AI建档查重详([{ 类型: 号.类型, 值: 号.值, 键: 号.键 }] as never, { id: x.候选.id, name: x.候选.name }, { 入口: "AI建档", 内容: "编的备注" }));
     await 等通知推完();
-    expect(r?.话).not.toContain(拦截话);
-    expect(r?.挂靠?.二次新建已批准).toBe(true);
+    expect(r).toBeNull();
     expect(await prisma.followUp.count({ where: { customerId: x.客户.id } })).toBe(0);
+    expect(await prisma.task.count({ where: { customerId: x.客户.id } })).toBe(0);
+  });
+  it("入口 4 首页 AI 建档：没批准 / 申请被拒 → 仍拦（回话并带申请挂靠）", async () => {
+    const x = await 现场();
+    const 号 = 好号();
+    const 查 = () => 作为(x.候选, () => AI建档查重详([{ 类型: 号.类型, 值: 号.值, 键: 号.键 }] as never, { id: x.候选.id, name: x.候选.name }, { 入口: "AI建档", 内容: "编的备注" }));
+    expect((await 查())?.话).toBeTruthy();
+    await 批(x, "已拒绝");
+    const r = await 查();
+    expect(r?.话).toBeTruthy();
+    expect(r?.挂靠?.二次新建已批准).toBeFalsy();
   });
 });
 
@@ -145,5 +155,13 @@ describe("E-1158 ② 锁住：撞到待分配 + 已批准 → 不放行，卡头
       expect(s).toMatchObject({ ok: false });
     }
     expect(await prisma.customer.count()).toBe(1);
+  });
+  it("首页 AI 建档：待分配 + 已批准 → 仍拦", async () => {
+    const x = await 现场();
+    await 造待分配(x);
+    await 批(x, "已批准");
+    const 号 = 好号();
+    const r = await 作为(x.候选, () => AI建档查重详([{ 类型: 号.类型, 值: 号.值, 键: 号.键 }] as never, { id: x.候选.id, name: x.候选.name }, { 入口: "AI建档", 内容: "编的备注" }));
+    expect(r?.话).toBeTruthy();
   });
 });
