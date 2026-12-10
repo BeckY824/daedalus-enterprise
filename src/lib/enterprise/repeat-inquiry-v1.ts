@@ -73,13 +73,13 @@ export async function 点过不是的客户(db: Pick<typeof prisma, "entDupeHit"
 }
 export async function 撞的都点过否(db: Pick<typeof prisma, "entDupeHit" | "entRepeatCreateGate" | "customer" | "user" | "project">, 我id: string, ids: readonly string[], 号值?: string | ((键值: string) => boolean)): Promise<boolean> {
   if (!企业版() || !ids.length) return false;
-  // 本人已批准的二次新建申请（同号）：批准即放行，不必再点一次「不是」
-  if (typeof 号值 === "string" && 号值 && (await 有已批准二次新建(db, 我id, 号值))) return true;
-  // 只要求「会出卡」的那几位点过（无负责人 / 占位负责人且不在公海的免点；与 撞上客户 同一个判断）。
-  // 撞到公海 / 本人名下 / 同组的客户，点过别人的「不是」绕不过去：直接 false（走原来的拦截 / 同组提示 / 公海领取），不能因为点过 B 就把本人 / 公海 A 建成重复客户
   const { 分类撞客户 } = await import("./dupe-ledger");
   const { 需点: 要点, 绕不过 } = await 分类撞客户(db, 我id, ids);
   if (绕不过.length || !要点.length) return false;
+  // 本人已批准的二次新建申请（同号）：批准即放行，不必再点一次「不是」。放在分类之后：撞到本人名下 / 公海 / 待分配的不放行，与同号再次录入（老表单）同一口径
+  if (typeof 号值 === "string" && 号值 && (await 有已批准二次新建(db, 我id, 号值))) return true;
+  // 只要求「会出卡」的那几位点过（无负责人 / 占位负责人且不在公海的免点；与 撞上客户 同一个判断）。
+  // 撞到公海 / 本人名下 / 同组的客户，点过别人的「不是」绕不过去：直接 false（走原来的拦截 / 同组提示 / 公海领取），不能因为点过 B 就把本人 / 公海 A 建成重复客户
   const 有 = await 点过不是的客户(db, 我id, 要点, 号值);
   return 要点.every((id) => 有.has(id));
 }
