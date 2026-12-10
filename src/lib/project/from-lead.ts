@@ -27,7 +27,7 @@ import { 记重复标记 } from "@/lib/enterprise/meaningless-dup";
 export async function 线索建项目(
   tx: Pick<Prisma.TransactionClient, "contact" | "project" | "projectNodeLog" | "followUp" | "followUpProject" | "customer" | "setting" | "entFollowUpDup" | "entFollowUpInvalid" | "entFollowUpP2Pending" | "entFollowJudgeNote" | "attachment">,
   a: {
-    线索名: string; leadId: string; customerId: string; ownerId: string; creatorId: string; 跟进?: 规整好的沟通; 联系人Id?: string | null;
+    线索名: string; leadId: string; customerId: string; ownerId: string; creatorId: string; /** 节点日志首行记录人和首条沟通责任人；不传取 creatorId（导入拆分时 creatorId 是客户创建人，这里仍传负责人 ?? 操作人） */ 记录人Id?: string; 跟进?: 规整好的沟通; 联系人Id?: string | null;
     /** 分配方式（11-18 复盘第 5 类，潜客培育必填清单要看它）：线索转化按谁建给谁（建给谁的分配方式），导入按原表那一行（导入分配方式） */
     分配方式: string | null;
   },
@@ -46,12 +46,12 @@ export async function 线索建项目(
       ...新项目默认值(企业版(), { 分配方式: a.分配方式, 项目来源: null }),
     },
   });
-  await tx.projectNodeLog.create({ data: { projectId: 项目.id, userId: a.creatorId, toPhase: 落.phase, toNode: 落.node } });
+  await tx.projectNodeLog.create({ data: { projectId: 项目.id, userId: a.记录人Id ?? a.creatorId, toPhase: 落.phase, toNode: 落.node } });
   if (!a.跟进) return 项目.id;
   const 跟进 = await tx.followUp.create({
     data: {
       type: a.跟进.type, method: a.跟进.method, initiator: a.跟进.initiator, content: a.跟进.content, occurredAt: a.跟进.occurredAt, title: "", status: "已完成",
-      customerId: a.customerId, contactId: 联系人?.id ?? null, ownerId: a.creatorId,
+      customerId: a.customerId, contactId: 联系人?.id ?? null, ownerId: a.记录人Id ?? a.creatorId,
     },
   });
   // 二期（P-沟通-16 ③）：E-564 定 5 个入口都标，重复标记和「未计入」标签都走正常判定
