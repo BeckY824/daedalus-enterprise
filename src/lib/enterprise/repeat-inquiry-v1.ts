@@ -80,8 +80,11 @@ export async function 撞的都点过否(db: Pick<typeof prisma, "entDupeHit" | 
   if (typeof 号值 === "string" && 号值 && (await 有已批准二次新建(db, 我id, 号值))) {
     // 撞到待分配的客户（没有真人在跟）不靠批准放行：和同号再次录入（老表单）一致，走原来的待分配处理
     const { 待分配占着 } = await import("./await-assign");
-    const 主们 = await 分段查([...要点], (段) => db.customer.findMany({ where: { id: { in: 段 } }, select: { id: true, salesOwnerId: true } }));
-    const 待 = await Promise.all(主们.map((c) => 待分配占着(db as typeof prisma, c.id, c.salesOwnerId)));
+    // 看全部：限定层按负责人滤，录入人看不到别人的客户 / 项目，不放开会查漏、把待分配当成没有（新表单漏放行的原因）
+    const 待 = await 看全部(async () => {
+      const 主们 = await 分段查([...要点], (段) => db.customer.findMany({ where: { id: { in: 段 } }, select: { id: true, salesOwnerId: true } }));
+      return Promise.all(主们.map((c) => 待分配占着(db as typeof prisma, c.id, c.salesOwnerId)));
+    });
     if (!待.some(Boolean)) return true;
   }
   // 只要求「会出卡」的那几位点过（无负责人 / 占位负责人且不在公海的免点；与 撞上客户 同一个判断）。
