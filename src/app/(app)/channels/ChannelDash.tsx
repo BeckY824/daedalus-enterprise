@@ -178,7 +178,7 @@ export default function ChannelDash({
     return (
       <li key={x.id}>
         {子
-          ? <span className="chan-dash-ell" title={x.name}>{x.name}</span>
+          ? <Tooltip title={x.name}><span className="chan-dash-ell">{x.name}</span></Tooltip>
           : <button type="button" className="link-plain chan-dash-ell" onClick={() => 看详情(x.id)}>{x.name}</button>}
         {/* 条宽：按 5% 一档给类 */}
         <span className="chan-dash-top-bar"><i className={宽类(榜顶 ? x.线索 / 榜顶 : 0)} /></span>
@@ -403,7 +403,7 @@ export default function ChannelDash({
                   {/* 普通卡 + 行首橙色圆点（要人处理），不再整块黄底（C-新3，P-渠道-22 门槛不变） */}
                   <i className="chan-dot is-warn" aria-hidden />
                   {主看
-                    ? <span className="chan-dash-ell" title={w.name}>{w.name}</span>
+                    ? <Tooltip title={w.name}><span className="chan-dash-ell">{w.name}</span></Tooltip>
                     : <button type="button" className="link-plain chan-dash-ell" title={w.name} onClick={() => 看详情(w.id)}>{w.name}</button>}
                   <span className="chan-dash-warn-v">
                     {数(w.线索)} 线索 · {w.项.map((x) => `${x.指标} ${x.值}`).join(" · ")}
