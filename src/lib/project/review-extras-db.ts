@@ -4,7 +4,7 @@ import { 未分类原因名 } from "@/lib/project/blocker-rules";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 看全部 } from "@/lib/team-scope";
 import { 企业版 } from "@/lib/enterprise/switch";
-import { 我超时未跟进的, 超时自动转开着 } from "@/lib/enterprise/reply-overdue";
+import { 我超时未跟进们, 超时自动转开着 } from "@/lib/enterprise/reply-overdue";
 import { dayjs } from "@/lib/utils";
 import { 生效组织规则 } from "./org-rules-store";
 import { 项目回收日, 算超时要的, 超时成员线, 补回收起点留痕 } from "./db";
@@ -190,8 +190,9 @@ export async function 超时未跟项目of(范围: 范围): Promise<超时未跟
     distinct: ["ownerId"],
   });
   const ids = 候选.map((x) => x.ownerId);
-  const [叫, 各人] = await Promise.all([叫们(ids), Promise.all(ids.map(async (id) => ({ id, 行们: await 我超时未跟进的(id) })))]);
-  return 各人.flatMap(({ id, 行们 }) => 行们.map((r) => ({ id: r.id, 名: r.name, 负责人id: id, 负责人: 叫.get(id) ?? "—", 回复时间: r.replyEndAt ?? r.replyStartAt, 按分配: r.按分配, 分配于: r.分配于 })));
+  // 批量判（公共查询只跑一次，不再逐人并发各发一轮）
+  const [叫, 各人] = await Promise.all([叫们(ids), 我超时未跟进们(ids)]);
+  return ids.flatMap((id) => [...(各人.get(id) ?? [])].map((r) => ({ id: r.id, 名: r.name, 负责人id: id, 负责人: 叫.get(id) ?? "—", 回复时间: r.replyEndAt ?? r.replyStartAt, 按分配: r.按分配, 分配于: r.分配于 })));
 }
 
 /**

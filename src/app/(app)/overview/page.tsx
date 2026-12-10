@@ -97,7 +97,7 @@ async function 项目数据({ view, user, sp }: { view: 视图; user: { id: stri
     const 去 = await 项目链接们(user, 行们?.map((r) => r.id) ?? []);
     return (
       <DataShell view={view} 项目 选人={选人} 页签="todo">
-        <OverdueFollowList 行们={行们} 项目去={去} 返回={sp.ownerId ? `/overview?tab=todo&ownerId=${encodeURIComponent(sp.ownerId)}` : "/overview?tab=todo"} />
+        <OverdueFollowList 行们={行们} 项目去={去} 返回={`/overview?tab=todo${sp.ownerId ? `&ownerId=${encodeURIComponent(sp.ownerId)}` : ""}${sp.batch ? `&batch=${encodeURIComponent(sp.batch)}` : ""}`} />
       </DataShell>
     );
   }
