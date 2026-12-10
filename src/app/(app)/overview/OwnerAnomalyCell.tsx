@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { LinkPending } from "@/components/NavProgress";
 
 /**
  * 数据页签「按负责人」表的「逾期任务 / 超时未跟」两列（UI-03 2-一-3c）。
@@ -14,5 +15,5 @@ export const 异常去处 = {
 export function 异常数格({ 数, 去 }: { 数: number | null | undefined; 去: string }) {
   if (数 === null || 数 === undefined) return <span className="muted">—</span>;
   if (!数) return <span>0</span>;
-  return <Link href={去} className="link-strong">{数}</Link>;
+  return <Link href={去} className="link-strong">{数}<LinkPending /></Link>;
 }

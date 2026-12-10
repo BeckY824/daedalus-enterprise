@@ -53,14 +53,15 @@ describe("3a 换页签清别的页签的参数", () => {
 });
 
 describe("3c 逾期任务按人数（范围同按负责人表，不扩大）", () => {
-  const 今 = dayjs("2099-06-15T10:00:00");
+  const 今 = dayjs(4_000_000_000_000); // 固定时钟，年份远在将来
+  const 前 = (天: number | null) => (天 === null ? null : 今.subtract(天, "day").format("YYYY-MM-DDTHH:mm:ss"));
   const 行 = [
-    { key: "a1", 时间: "2099-06-10T09:00:00", ownerId: "sales1" },
-    { key: "a2", 时间: "2099-06-11T09:00:00", ownerId: "sales1" },
-    { key: "b1", 时间: "2099-06-12T09:00:00", ownerId: "sales2" },
-    { key: "c1", 时间: "2099-06-20T09:00:00", ownerId: "sales1" }, // 没逾期
-    { key: "d1", 时间: null, ownerId: "sales2" }, // 没定时间不算逾期
-    { key: "e1", 时间: "2099-06-01T09:00:00", ownerId: "other" },
+    { key: "a1", 时间: 前(5), ownerId: "sales1" },
+    { key: "a2", 时间: 前(4), ownerId: "sales1" },
+    { key: "b1", 时间: 前(3), ownerId: "sales2" },
+    { key: "c1", 时间: 前(-5), ownerId: "sales1" }, // 没逾期
+    { key: "d1", 时间: 前(null), ownerId: "sales2" }, // 没定时间不算逾期
+    { key: "e1", 时间: 前(14), ownerId: "other" },
   ];
   it("总管理（不限人）：每个人都有数", () => {
     const m = 逾期按人(行, { now: 今 });
