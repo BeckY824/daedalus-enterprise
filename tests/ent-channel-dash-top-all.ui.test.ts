@@ -95,7 +95,7 @@ it("子渠道模式（默认）：榜单行名按钮悬停出 antd Tooltip 全�
     expect(await 钮.getAttribute("title")).toBeNull();
     await 钮.scrollIntoViewIfNeeded(); await 钮.hover({ position: { x: 10, y: 5 } });
     const 提示 = page.getByRole("tooltip");
-    await 提示.waitFor().catch(async (e) => { throw new Error(`${e.message}\nBODY:${(await page.evaluate(() => document.body.innerHTML.replace(/<style[\\s\\S]*?<\\/style>/g, "").slice(-1500)))}`); });
+    await 提示.waitFor().catch(async (e) => { const 体 = await page.evaluate(() => Array.from(document.querySelectorAll("[class*=ant-tooltip]")).map(n => n.outerHTML.slice(0, 300)).join("|")); throw new Error(`${e.message} TIP:${体}`); });
     expect(await 提示.innerText()).toMatch(/^超长渠道名很+\d+$/);
     expect(await 钮.evaluate(e => getComputedStyle(e).whiteSpace)).toBe("nowrap");
     expect(errors).toEqual([]);
