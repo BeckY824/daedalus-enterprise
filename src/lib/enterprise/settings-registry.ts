@@ -356,6 +356,9 @@ export type 搜设置选项 = { 企业版?: boolean; 只读?: boolean; 只开关
  */
 export function 搜设置(词: string, 在场段: ReadonlySet<string>, 选项: 搜设置选项 = {}): 搜到项[] {
   const w = 词.trim().toLowerCase();
+  // 去空格再比：「字段 选项」「字段选项」都能命中节标题（T-0355）
+  const 紧 = (t: string) => t.toLowerCase().replace(/\s+/g, "");
+  const w紧 = 紧(w);
   if (!w && !选项.只开关) return [];
   const 结果: 搜到项[] = [];
   for (const 项 of 设置项们) {
@@ -371,6 +374,7 @@ export function 搜设置(词: string, 在场段: ReadonlySet<string>, 选项: �
     else if (项.名.toLowerCase().includes(w)) 命中 = "名";
     else if (别名) 命中 = "别名";
     else if (项.说明.toLowerCase().includes(w) || 项.id.toLowerCase().includes(w)) 命中 = "说明";
+    else if (w紧 && (紧(项.名).includes(w紧) || 项.别名.some((a) => 紧(a).includes(w紧)) || 紧(项.说明).includes(w紧) || (!项.也在段?.length && 紧(项.newSection ?? "").includes(w紧)))) 命中 = "说明";
     if (!命中) continue;
     结果.push({ 项, 命中, 段, 只能看, 提示: 命中 === "别名" && 别名 ? 项.别名提示?.[别名] : undefined });
   }
