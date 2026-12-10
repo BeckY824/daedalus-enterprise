@@ -22,15 +22,15 @@ import type { 组织规则 } from "@/lib/project/org-rules";
 import type { Prisma } from "@/generated/prisma";
 import { 无负责人占位Id只读 } from "@/lib/no-owner-db";
 import { 换负责人原行of } from "@/lib/owner-log-db";
-import { 算三态, 差天, 待回收提醒次数 } from "./tri-state";
-import { 有效历史标记, 收三态客户, 三态开着, 读占位词, 读沟通附件们, 按行造词表, 判定词表键们, 待交接理由, type 三态客户 } from "./tri-state-db";
+import { 算三态, 差天, 待回收提醒次数, 计时起算日, 加天 } from "./tri-state";
+import { 分段查, 导入完成日们, 有效历史标记, 收三态客户, 三态开着, 读占位词, 读沟通附件们, 按行造词表, 判定词表键们, 待交接理由, type 三态客户 } from "./tri-state-db";
 import { 继续持有身份, 暂缓回收不给, 能代选了, 代选起始, type 在计时 } from "./tri-state-hold";
 import { 无效沟通原因of, 二期无效原因, 有内容的沟通, 沟通生效时刻, 沟通生效时刻SQL, 生效时刻余量, type 判定词表, type 沟通附件, 暂缓回收, 让同事结束项目, 历史不算话, type 无效沟通原因 } from "./tri-state-quota";
 import { 能裁决三态, 能继续持有三态, 能代选三态, 是市场角色, 是销售角色, type 谁 } from "./permissions";
 import { 找条线总管理 } from "./tri-state-people";
 import { 三态显示名, 换成新叫法, 暂缓回收按钮名 } from "./tri-state-label";
 import { 读组织, 是系统管理员of, type 组织 } from "./org";
-import { 读驻场暂缓, 客户在暂缓, 现在暂缓中 } from "./tri-state-onsite";
+import { 读驻场暂缓, 客户在暂缓, 某人现在暂缓中 } from "./tri-state-onsite";
 import { 不是同号留痕SQL } from "./same-number-mark";
 
 /** 状态条上的一颗按钮：动作对应 customers/tri-state-actions.ts（客户转让走客户页头那个框） */
@@ -180,7 +180,7 @@ export async function 读客户三态(me: 谁, 客户: 页面客户, 现在: Dat
   let 条: 三态条 | null = null, 活跃 = 钟?.state === "活跃";
   // 驻场暂缓（E-671）：负责人今天在暂缓中，不看钟（钟停在原状态），状态条写一句、不给按钮
   const 暂缓存 = await 读驻场暂缓();
-  const 暂缓 = 现在暂缓中(暂缓存, beijingDay(现在));
+  const 暂缓 = 某人现在暂缓中(暂缓存, beijingDay(现在), 客户.salesOwnerId);
   if (暂缓 && 客户在暂缓(暂缓存, beijingDay(现在), 客户.salesOwnerId, 客户.id) && !客户.pool && !客户.poolInvalidAt) {
     const 文字 = `负责人驻场期间不计回收时间，${暂缓.到期日} 前回岗接着原来的天数走`;
     return { 条: { 状态: "驻场暂缓", 文字, 悬停: `${文字}。暂缓期间有有效沟通，从那天起重新算第 0 天`, 按钮们: [], 旁注: null }, 活跃: false };
@@ -297,13 +297,17 @@ SELECT 'f' AS t, x.pid AS id, x.at AS a, x.cat AS b, x.content AS content, x.src
   const 今天 = beijingDay(现在);
   const 起算日 = 规则.超时回收.起算日 || null;
   const 标冷 = 规则.三态.冷项目.标冷;
+  // E-1021：起算往后挪了的客户，名下项目的钟起点跟客户钟同一天后移（没记录的客户不进这张表，走原来的 起算日）
+  const { 地们: 起算地, 在表: 客户在表 } = await 项目起算地们(projectIds, 起算日);
   const 出: Record<string, number> = {};
   for (const [id, 时刻们] of 项目) {
     const 有效 = 有效沟通.get(id);
     const 全 = 有效 === undefined ? 时刻们 : [...时刻们, 有效];
     if (!全.length) continue;
     const 日 = beijingDay(new Date(Math.max(...全)));
-    const 天 = 差天(起算日 && 日 < 起算日 ? 起算日 : 日, 今天);
+    // E-906：客户不在小表的老项目，起点按项目 id 稳定散列后推 0–9 天（只对起算日前就没动静的；在表的沿用客户偏移、不叠加；只推后）
+    const 地 = 起算地.get(id) ?? (起算日 && 日 < 起算日 && !客户在表.has(id) ? 加天(起算日, 项目起算偏移天(id)) : 起算日);
+    const 天 = 差天(地 && 日 < 地 ? 地 : 日, 今天);
     if (天 >= 标冷) 出[id] = 天;
   }
   return 出;
@@ -385,4 +389,32 @@ export async function 短沟通提示(followUpId: string | null | undefined): Pr
   } catch {
     return null;
   }
+}
+
+/** E-906：项目 id → 0–9 天的稳定偏移（FNV-1a，同一 id 永远同一个数；不写库） */
+export function 项目起算偏移天(id: string): number {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < id.length; i++) h = Math.imul(h ^ id.charCodeAt(i), 0x01000193) >>> 0;
+  return h % 10;
+}
+
+/** E-1021：项目 id → 客户起算日（= 客户钟的起算日，含挪的天数）；只给小表里有记录的客户的项目，没记录的不在表里 */
+async function 项目起算地们(projectIds: readonly string[], 系统起算日: string | null): Promise<{ 地们: Map<string, string>; 在表: Set<string> }> {
+  const 出 = new Map<string, string>();
+  const 在表 = new Set<string>();
+  // 一句 SQL 连项目和小表：没挪过的客户一条都不多查（不先单独查项目 → 客户）
+  const 行们 = await 分段查([...projectIds], (段) => prisma.$queryRawUnsafe<{ id: string; customerId: string; days: number | bigint }[]>(
+    `SELECT p.id AS id, p."customerId" AS "customerId", s.days AS days FROM "Project" p JOIN "EntCustomerStartShift" s ON s."customerId" = p."customerId" WHERE p.id IN (${段.map(() => "?").join(", ")})`,
+    ...段,
+  ));
+  if (!行们.length) return { 地们: 出, 在表 };
+  const 导入 = await 导入完成日们(prisma, [...new Set(行们.map((r) => r.customerId))]);
+  for (const r of 行们) {
+    在表.add(r.id);
+    if (Number(r.days) <= 0) continue;
+    const 挪 = Math.min(9, Number(r.days));
+    const 日 = 计时起算日({ 系统起算日: 系统起算日 ?? undefined, 导入完成日: 导入.get(r.customerId) ?? null, 起算偏移天: 挪 });
+    if (日) 出.set(r.id, 日);
+  }
+  return { 地们: 出, 在表 };
 }

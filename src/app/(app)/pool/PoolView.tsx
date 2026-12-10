@@ -12,7 +12,7 @@
  * 10-30 交互改版：领取、分配都带 6 秒撤销（规则 B）；老板、主管行内「⋯」和批量里有「分配给同事」（11-15 P-界面-43 写全、走选人框），业务员没有；
  * 领取灰着时原因写在按钮下面（规则 A）；持有上限开着时页头写「我手上 N / 上限 M」；批量有没领到的，提示条能展开看每一条为什么
  */
-import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -42,7 +42,7 @@ import BatchFilterTag from "@/components/BatchFilterTag";
 import { 带走说法, 转走项目说法, type 转走项目预览 } from "@/lib/carry-over";
 import { 同事项目列表, 转走项目列表 } from "../customers/useCarryConfirm";
 import { 公海规则, 原负责人不能领回提示, 项目不能单独领提示, 无效客户不能领短话, 并入无效说明 } from "@/lib/enterprise/pool-rules";
-import { 导入未沟通小标, 公海属性们, 快捷们, 排序们, 默认排序, 多次退回起, 没原因, 入池类叫法, type 公海行, type 公海属性, type 快捷 } from "@/lib/enterprise/unified-pool";
+import { 导入未沟通小标, 公海属性们, 快捷们, 默认排序, 多次退回起, 没原因, 入池类叫法, type 公海行, type 公海属性, type 快捷 } from "@/lib/enterprise/unified-pool";
 import { 领取, 分配公海, 撤销公海, type 公海结果 } from "../customers/pool-actions";
 import { 确认条行们 } from "@/lib/enterprise/pool-ask-rows";
 import { 需附件的无效原因 } from "@/lib/enterprise/invalid-attach-texts";
@@ -117,6 +117,16 @@ type Props = {
   转走预览?: (ids: string[]) => Promise<转走项目预览>;
 };
 
+/**
+ * 页脚计数（UI-1208g 三.4）：只有客户行「共 N 位客户」；混着项目行「共 N 行（客户 X 位、项目 Y 个）」。数字都千分位，没有多余的中点或冒号
+ * （原来是「N 位客户」「N 行：客户 X 位、项目 Y 个」，缺「共」，数字不分位）
+ */
+function 分页总数文案(总数: number, 分项: { 客户: number; 项目: number }, 数: (n: number) => string = (n) => n.toLocaleString("zh-CN")): ReactNode {
+  return (
+    <>共 <span className="list-total-n">{数(总数)}</span> {分项.项目 ? `行（客户 ${数(分项.客户)} 位、项目 ${数(分项.项目)} 个）` : "位客户"}</>
+  );
+}
+
 /** 「号码不全」标签的悬停说明（M-公海-51：同手动退回公海那把尺） */
 const 号码不全说明 = "到期自动收回时查过联系方式：一个号码都没有，或者有号码但不对。可以照常领取，领到后记得补全";
 
@@ -141,9 +151,13 @@ const 快捷说明: Record<快捷, string> = {
  * 筛选值、地址栏参数还是「无效客户」（老链接不坏）。和 设置 → 回收站（删掉的记录，30 天后清）是两回事
  */
 const 公海回收站 = "公海回收站";
+/** 回收站里分段不选中任何池：给 Segmented 一个不在选项里的值 */
+const 回收站无选中 = "__回收站__";
 const 快捷叫法 = (k: 快捷): string => (k === "无效客户" ? 公海回收站 : k);
 
 const 无效原因 = 无效客户不能领短话;
+/** 回收站里没有恢复权限的人看到的一句（口径 P-删-02：能恢复的是系统管理员和回收站副手） */
+const 回收站只读提示 = "以下客户已标为无效，不能直接领取；需要重新跟进请联系系统管理员或回收站副手恢复";
 
 const 行名 = (r: 公海行) => (r.种 === "项目" ? r.项目名 ?? r.客户名 : r.客户名 ?? r.项目名) ?? "这一行";
 /** 提示条里叫这一行：项目行写明是项目，别读成客户被领走 / 分走（11-03 B2-6：只动了项目，提示写的是客户名） */
@@ -182,6 +196,15 @@ export default function PoolView({ 行, 总数, 分项, 当前页, pageSize, 快
   const 手机 = 屏.md === false;
   /** 1024 这一档（< 1200）：不摆「当前进程」、两列时间并成一列，「入池原因」留着（G-新4） */
   const 窄 = 屏.xl === false;
+  /**
+   * 1440 起（UI-1208g 一）：容器够宽，各列给到放得下全文的宽（表头、公海属性、有无电话、当前进程、入池原因胶囊）；
+   * 1200–1439 仍是原来那组（Windows 纵向滚动条占 17 也不横滚，ent-design-ga-layout 守着）。服务端那一版按 false 画，水合后再放宽
+   */
+  const 宽档 = useSyncExternalStore(
+    (通知) => { const m = window.matchMedia("(min-width: 1440px)"); m.addEventListener("change", 通知); return () => m.removeEventListener("change", 通知); },
+    () => window.matchMedia("(min-width: 1440px)").matches,
+    () => false,
+  );
   const 数 = (n: number) => n.toLocaleString("zh-CN");
   const { f, setF, apply, 翻页, reset, pending } = useUrlFilters("/pool", filters, pageSize);
   const 在筛 = !!(f.keyword || f.attr || f.quick || f.sort || f.channelId || f.projChannel || f.createdFrom || f.createdTo || f.batch || (三态开 && f.phoneIncomplete) || (能看小标 && f.poolTag) || f.follow || f.followFrom || f.followTo);
@@ -191,7 +214,7 @@ export default function PoolView({ 行, 总数, 分项, 当前页, pageSize, 快
     apply(后.projChannel || 后.createdFrom || 后.createdTo || 后.batch ? 改 : { ...改, open: "", onlyNew: "" });
   };
   // 渠道名单：说清现在只看哪个渠道、哪个阶段的公海项目（一条一行，条数 = 渠道页的「另 M 条在公海」），能关掉
-  const 名单渠道 = filters.projChannel ? (渠道筛选项.find((o) => o.value === filters.projChannel)?.label ?? "这个渠道") : "";
+  const 名单渠道 = filters.projChannel?.includes(",") ? `${filters.projChannel.split(",").length} 个渠道` : filters.projChannel ? (渠道筛选项.find((o) => o.value === filters.projChannel)?.label ?? "这个渠道") : "";
   const 名单标 = filters.projChannel ? (
     <Tag closable title="从渠道页点进来的：这个渠道（项目没填来源的跟客户来源）在公海里的项目，一个一行" onClose={(e) => { e.preventDefault(); 改名单({ projChannel: "", phase: "" }); }} closeIcon={<CloseOutlined aria-label="清掉渠道名单筛选" />}>
       渠道名单：{名单渠道}{filters.phase ? ` · ${filters.phase}` : ""}
@@ -281,9 +304,22 @@ export default function PoolView({ 行, 总数, 分项, 当前页, pageSize, 快
     set去池(到);
     apply(改);
   };
+  /**
+   * 离开公海回收站（12-08 UI-1208g 三.2 + 交互专项 5）：清掉 quick=无效客户、回第 1 页（apply 重拼地址不带页码），表格换骨架等正常公海的数。
+   * 「← 返回正常公海」和点左侧任一正常池 Tab 走同一个函数；不在回收站里点 Tab 只换池、不碰别的入池方式筛选
+   */
+  const 离开回收站 = (改: { attr?: string } = {}) => 换池({ ...改, quick: "" });
+  const 点池 = (attr: string) => (f.quick === "无效客户" ? 离开回收站({ attr }) : 换池({ attr }));
   const { 曲线, 时长 } = useMotionTheme();
   /** 无效行、能恢复、本线：行上只一个「恢复」（P-界面-44） */
   const 可恢复 = (r: 公海行) => r.种 === "客户" && r.类 === "无效" && 能恢复 && !别线.has(r.id);
+  /**
+   * 公海回收站态（地址 ?quick=无效客户，12-08 UI-1208g）：按服务端给的筛选算（行是它查的），不按本地还没提交的草稿。
+   * 这一态里领取、分配、标无效一律不出：能恢复的人只有「恢复」（行上一个、批量一个），别人没有勾选列和操作列，只给一条只读提示
+   */
+  const 回收站态 = filters.quick === "无效客户";
+  /** 回收站里没有恢复权限的人（销售、渠道运营、只读、销售管理……）：只读看，不勾选、不出操作列 */
+  const 回收站只读 = 回收站态 && !能恢复;
 
   /** 领取按钮灰着的原因（规则 A：写在按钮下面）；能领返回 null。持有上限只拦项目（同 领取公海项目），客户行不拦 */
   function 领不了(r: 公海行): string | null {
@@ -297,7 +333,7 @@ export default function PoolView({ 行, 总数, 分项, 当前页, pageSize, 快
 
   /**
    * 领取 / 分配一行或几行：客户行、项目行一起勾的，一次交给 领取 / 分配公海（同一个事务，持有上限整批核，超了一个都不做）；只勾了项目行的分配走 分配公海项目。
-   * 不弹提示：回结果，调用方写在行下 / 批量条里 / 表格上方，成了的给底部撤销条（客户行走 撤销公海，项目行走 撤销公海项目）。
+   * 不弹提示：回结果，调用方写在行下 / 批量条里 / 表格上方，成了的给顶部撤销条（客户行走 撤销公海，项目行走 撤销公海项目）。
    * 号码不全（M-公海-51、C14：只提示，不拦）不再单独弹框，写进领取确认 / 分配后果里（原型 pool.phone）
    */
   async function 动手(动作: "领取" | "分配", 选的: 公海行[], 给?: string): Promise<动手结果> {
@@ -378,7 +414,7 @@ export default function PoolView({ 行, 总数, 分项, 当前页, pageSize, 快
       : (单 ? `已把${叫(们[0])}分给 ${给谁?.name ?? "同事"}${带走}` : `已分给 ${给谁?.name ?? "同事"} ${到数} 个${没领到.length ? `，${没领到.length} 个没分出去` : ""}`);
     // 混着标了无效的：服务端算好的「这几个是无效客户，没领 / 没分：名字…」原样接在后面（和客户列表页同一句）
     const 文案 = 并入无效说明(主文案, 客户res?.ok ? 客户res.无效说明 : undefined);
-    // 撤销（底部撤销条调）：没撤成的原因写在撤销条上（UndoBar「撤销不了：原因」），不另弹提示
+    // 撤销（顶部撤销条调）：没撤成的原因写在撤销条上（UndoBar「撤销不了：原因」），不另弹提示
     const 撤销 = async (): Promise<做的结果> => {
       let 撤了 = 0;
       // 客户、项目两部分各说各的（复审 11-26 S2）：一边撤成、另一边 ok:false 时，不让后者盖掉整条成「撤销不了」
@@ -448,7 +484,7 @@ export default function PoolView({ 行, 总数, 分项, 当前页, pageSize, 快
     return { ok: true, 文案, 没领到, 撤销, 到行, 字, ...(限时 ? { 限时: true } : {}) };
   }
 
-  /** 做成了：底部 6 秒撤销条（原型 pool.undo：撤销后行回原位、不再多弹提示）；有没领到的在表格上方就地列出来 */
+  /** 做成了：顶部 8 秒撤销条（原型 pool.undo：撤销后行回原位、不再多弹提示）；有没领到的在表格上方就地列出来 */
   function 报(r: Extract<动手结果, { ok: true }>) {
     set结果(r.没领到.length ? { 文案: r.文案, 没领到: r.没领到 } : null);
     set走的(Object.fromEntries(r.到行.map((id) => [id, r.字])));
@@ -457,7 +493,6 @@ export default function PoolView({ 行, 总数, 分项, 当前页, pageSize, 快
     else router.refresh();
     showUndo({
       话: r.文案,
-      毫秒: r.限时 ? 8000 : 6000,
       ...(r.限时 ? { 折行: true } : {}),
       // 撤成了：那几行滑回原位、淡亮一下（撤销条自己写「已撤销」，不另弹提示）
       撤销: async () => {
@@ -517,7 +552,7 @@ export default function PoolView({ 行, 总数, 分项, 当前页, pageSize, 快
         { 标: "换负责人", 话: `这 ${们.length} 个归 ${名} 负责，${名} 会收到通知`, 级: "警" },
         ...(待办 ? [{ 标: "待办", 话: 待办 }] : []),
         ...(不全 ? [{ 标: "号码不全", 话: `其中 ${不全} 位客户号码不全，分出去后记得补全`, 级: "警" as const }] : []),
-        { 标: "之后", 话: "分完 6 秒内可撤销" },
+        { 标: "之后", 话: "分完 8 秒内可撤销" },
       ],
       是: "分配",
       危: false,
@@ -566,7 +601,6 @@ export default function PoolView({ 行, 总数, 分项, 当前页, pageSize, 快
     if (!res.updated) return { ok: false, error: "已经恢复过了" };
     showUndo({
       话: `已恢复「${行名(r)}」，现在能领了`,
-      毫秒: 6000,
       撤销: async () => {
         const x = await 标无效客户([r.customerId]);
         router.refresh();
@@ -608,7 +642,7 @@ export default function PoolView({ 行, 总数, 分项, 当前页, pageSize, 快
           <SaveButton type="default" size="small" className="row-act" aria-label={`恢复 ${行名(r)}`} 已保存="已恢复" 没保存="没恢复上" 做={() => 恢复(r)}>
             恢复
           </SaveButton>
-        ) : !只读 && 行下确认 ? (
+        ) : 回收站态 ? null : !只读 && 行下确认 ? (
           <Button className="row-act" aria-label={`领取 ${行名(r)}`} aria-expanded={问} data-claim={r.id} disabled={!!因} size="small"
             onClick={(e) => { 清行错(r.id); if (问) set问着(null); else { 键盘开.current = e.detail === 0; set问着(r.id); 数转走(r); } }}>
             领取
@@ -713,8 +747,8 @@ export default function PoolView({ 行, 总数, 分项, 当前页, pageSize, 快
           return (
             <div key={c.id} className={走的[c.id] ? "pool-sub-row pool-sub-leave" : 回来的.includes(c.id) ? "pool-sub-row pool-sub-back" : "pool-sub-row"} role="listitem">
               <RowLink href={c.项目去 ?? `/projects/${c.projectId}`} className="fulltext" title={c.项目名 ?? ""}>{c.项目名 ?? "项目"}</RowLink>
-              <span className="clamp" title={c.进程 ?? ""}>{c.进程 ?? 没原因}</span>
-              <span className="clamp muted" title={`${方式}：${c.入池原因}`}>{方式} · {c.入池原因}</span>
+              <span className="clamp">{c.进程 ?? 没原因}</span>
+              <span className="clamp muted">{方式} · {c.入池原因}</span>
               <span className="nowrap muted" title={fmtDateTime(c.入池时间)}>{smartTime(c.入池时间)}</span>
               <span className="pool-sub-act">
                 {操作(c, 因, 更多(c))}
@@ -730,10 +764,11 @@ export default function PoolView({ 行, 总数, 分项, 当前页, pageSize, 快
 
   /** 入池原因那一格：退回原因（M-公海-09）；标了无效的前面多一个红标，原因照旧写（无效是入池方式，不是原因） */
   const 原因格 = (r: 公海行): ReactNode => (
-    <span className="clamp" title={`${能看小标 && r.导入未沟通 ? `${导入未沟通小标}。` : ""}${r.类 === "无效" ? `无效客户：${r.入池原因}` : r.入池原因}`}>
-      {r.类 === "无效" && <Tag color="red" style={{ marginInlineEnd: 4 }}>无效</Tag>}
+    // 胶囊整颗放得下才摆，原因文字在后面整段省略（悬停看全文）：不再把胶囊截成半个字（UI-1208g 一）
+    <span className="pool-why-cell" title={`${能看小标 && r.导入未沟通 ? `${导入未沟通小标}。` : ""}${r.类 === "无效" ? `无效客户：${r.入池原因}` : r.入池原因}`}>
+      {r.类 === "无效" && <Tag color="red">无效</Tag>}
       {能看小标 && r.导入未沟通 && <Tag className="pool-imp-tag">{导入未沟通小标}</Tag>}
-      <span className={r.入池原因 === 没原因 ? "muted" : undefined}>{r.入池原因}</span>
+      <span className={r.入池原因 === 没原因 ? "pool-why-t muted" : "pool-why-t"}>{r.入池原因}</span>
     </span>
   );
 
@@ -780,13 +815,27 @@ export default function PoolView({ 行, 总数, 分项, 当前页, pageSize, 快
    *   最后跟进跨年写全「2025 年 10 月 26 日」不截（D15）；日期 13 号字、右对齐、等宽数字（并成两行那一列 12 号）
    *   1024 这一档：不摆「当前进程」，「最后跟进」「入池时间」并成一列两行，「入池原因」留着（G-新4：领不领看它）
    */
+  /** 表头箭头（12-09，取代原「按入池 / 跟进 / 创建时间」下拉）：地址栏 sort = 键 / 键-asc；没选 = 默认入池时间新的在前，箭头亮在入池时间降序 */
+  const 当前序 = f.sort || 默认排序;
+  const 序列 = (键: "pooled" | "follow" | "created") => ({
+    sorter: true,
+    sortDirections: ["descend", "ascend"] as ("descend" | "ascend")[],
+    sortOrder: (当前序 === 键 ? "descend" : 当前序 === `${键}-asc` ? "ascend" : null) as "descend" | "ascend" | null,
+  });
+  const 点排序 = (key: string, order: "ascend" | "descend" | null) => {
+    const 键 = ({ 入池: "pooled", 跟进: "follow", 创建: "created", 时间: "pooled" } as Record<string, string>)[key];
+    if (!键) return;
+    // 再点一次回默认（入池时间新的在前，不写进地址）
+    const v = order === "ascend" ? `${键}-asc` : order === "descend" ? 键 : "";
+    apply({ sort: v === 默认排序 ? "" : v });
+  };
   const 时间 = (d: string | Date | null | undefined, 空 = "没跟进过") =>
     d ? <span className="nowrap pool-t" title={fmtDateTime(d)}>{smartTime(d)}</span> : <span className="muted">{空}</span>;
   const 全部列: 列<公海行>[] = [
     {
       // 列宽留余量（G-A 审查）：1366 各列 + 勾选列 1062 对内容区 1094、1024 是 720 对 752，各留 32——Windows 纵向滚动条占 17 也不横滚、
       // 钉住的操作列不冒阴影线；客户名、项目名各让出 8（原来 168 / 160、窄档 132 / 116，只留 16）
-      title: "客户名称", key: "客户", width: 窄 ? 108 : 148, 常驻: true,
+      title: "客户名称", key: "客户", width: 窄 ? 108 : 宽档 ? 140 : 148, 常驻: true,
       render: (_, r) => r.子 ? (
         <span className="pool-name">
           <RightOutlined className="pool-fold" rotate={展开的.includes(r.id) ? 90 : 0} aria-hidden />
@@ -799,7 +848,7 @@ export default function PoolView({ 行, 总数, 分项, 当前页, pageSize, 快
       render: (_: unknown, r: 公海行) => <Tag className="pool-attr">{r.属性}</Tag>,
     }]),
     {
-      title: "项目名称", key: "项目", width: 窄 ? 76 : 112,
+      title: "项目名称", key: "项目", width: 窄 ? 76 : 宽档 ? 100 : 112,
       render: (_, r) => {
         if (r.子) return (
           <span className="pool-many">
@@ -807,7 +856,7 @@ export default function PoolView({ 行, 总数, 分项, 当前页, pageSize, 快
             <span className="pool-many-n">{r.子.length} 个项目</span>
           </span>
         );
-        if (!r.项目名) return <span className="muted">领取后可见</span>;
+        if (!r.项目名) return <span className="muted">{只读 ? "暂不可见（只读）" : "领取后可见"}</span>;
         const 同 = !!r.客户名 && r.项目名 === r.客户名;
         const 类 = 同 ? "fulltext pool-same" : "fulltext";
         const 字 = 同 ? "同客户名" : r.项目名;
@@ -817,12 +866,12 @@ export default function PoolView({ 行, 总数, 分项, 当前页, pageSize, 快
       },
     },
     ...(窄 ? [] : [{
-      title: "当前进程", key: "进程", width: 112,
+      title: "当前进程", key: "进程", width: 宽档 ? 120 : 112,
       render: (_: unknown, r: 公海行) => r.进程 ? <span className="clamp" title={r.进程明细 ?? r.进程}>{r.进程}</span> : <span className="muted">—</span>,
     }]),
     ...(窄
       ? [{
-        title: "入池 / 跟进", key: "时间", width: 128, align: "right" as const, className: "pool-tcol",
+        title: "入池 / 跟进", key: "时间", width: 128, align: "right" as const, className: "pool-tcol", ...序列("pooled"),
         render: (_: unknown, r: 公海行) => (
           <div className="pool-t2">
             <div>{时间(r.入池时间)}</div>
@@ -831,19 +880,21 @@ export default function PoolView({ 行, 总数, 分项, 当前页, pageSize, 快
         ),
       }]
       : [
-        { title: "最后跟进", key: "跟进", width: 150, align: "right" as const, className: "pool-tcol", render: (_: unknown, r: 公海行) => 时间(r.最后跟进) },
-        { title: "入池时间", key: "入池", width: 104, align: "right" as const, className: "pool-tcol", render: (_: unknown, r: 公海行) => 时间(r.入池时间) },
+        { title: "最后跟进", key: "跟进", width: 150, align: "right" as const, className: "pool-tcol", ...序列("follow"), render: (_: unknown, r: 公海行) => 时间(r.最后跟进) },
+        { title: "入池时间", key: "入池", width: 宽档 ? 100 : 104, align: "right" as const, className: "pool-tcol", ...序列("pooled"), render: (_: unknown, r: 公海行) => 时间(r.入池时间) },
       ]),
-    { title: "入池原因", key: "原因", width: 窄 ? 104 : 124, render: (_, r) => 原因格(r) },
+    // 创建时间（原排序下拉里的一项）：默认收在「列」里，勾出来再点表头排
+    { title: "创建时间", key: "创建", width: 104, align: "right" as const, className: "pool-tcol", 默认: false, ...序列("created"), render: (_: unknown, r: 公海行) => (r.创建时间 ? <span className="nowrap pool-t">{smartTime(r.创建时间)}</span> : <span className="muted">—</span>) },
+    { title: "入池原因", key: "原因", width: 窄 ? 104 : 宽档 ? 164 : 124, render: (_, r) => 原因格(r) },
     // 有无电话（E-628 三）：公海里号码打码，列表只告诉有没有（任一电话类号码有值 = 有）；项目行（客户不在客户公海）没有这一说，写「—」
     {
-      title: "有无电话", key: "电话", width: 窄 ? 68 : 84,
+      title: "有无电话", key: "电话", width: 窄 ? 72 : 88,
       render: (_, r) => (r.有电话 === undefined ? <span className="muted">—</span> : r.有电话 ? <span className="nowrap">有</span> : <span className="muted nowrap">无</span>),
     },
     // 手机宽「领取」触屏 44 高、左右各 12 内边距（D34，约 54 宽）+「⋯」44：格子 136 才放得下，原来 120 撑出 12（PR #414 排版闸门 375 / 390）
-    { title: "操作", key: "操作", width: 手机 ? 136 : 104, 常驻: true, fixed: "right", render: (_, r) => 操作格(r) },
+    { title: "操作", key: "操作", width: 手机 ? 136 : 宽档 ? 180 : 104, /* 1440 起放宽到整句；1200–1439 与窄档同 104（一行省略号 + 悬停全文）：1366 内容区减 17px 滚动条后整表不横滚 */ 常驻: true, fixed: "right", render: (_, r) => 操作格(r) },
   ];
-  const 列们 = 全部列.filter((c) => !(只读 && c.key === "操作" && !能分配 && !能标无效 && !能恢复));
+  const 列们 = 全部列.filter((c) => !(c.key === "操作" && (回收站态 ? !能恢复 : 只读 && !能分配 && !能标无效 && !能恢复)));
 
   // 自定义筛选（11-06）：属性分段、排序、搜索固定；默认摆的和原来一样只有入池方式，「客户来源」收在更多筛选
   const { 外露: 筛选外露, 更多按钮: 更多筛选按钮 } = useCustomFilters("pool", [
@@ -852,6 +903,9 @@ export default function PoolView({ 行, 总数, 分项, 当前页, pageSize, 快
       渲染: (style: CSSProperties) => (
         <FilterSelect style={style} aria-label="入池方式" placeholder="全部入池方式" allowClear
           popupMatchSelectWidth={260}
+          // 6 项（每项两行：名称 + 一行说明）一次放下不滚动、不出搜索框（12-08 UI-1208g 二.1）
+          showSearch={false}
+          listHeight={420}
           value={f.quick || undefined}
           onChange={(v) => 换池({ quick: v ?? "" })}
           options={快捷们.map((k) => ({ value: k, label: `${快捷叫法(k)} ${快捷数[k]}` }))}
@@ -868,7 +922,7 @@ export default function PoolView({ 行, 总数, 分项, 当前页, pageSize, 快
       // 项目创建时间（11-11）：按项目算，筛了客户公海里的客户按名下项目拆成几行（同渠道名单），条数和渠道看板对得上
       键: "created", 名: "创建时间", 宽: 240, 默认外露: false, 有值: !!(f.createdFrom || f.createdTo),
       渲染: (style: CSSProperties) => (
-        <CreatedRangeFilter style={style} from={f.createdFrom} to={f.createdTo} 改={(v) => 改名单(v)} />
+        <CreatedRangeFilter style={style} className="pool-date" from={f.createdFrom} to={f.createdTo} 改={(v) => 改名单(v)} />
       ),
     },
     // 最后一条跟进时间（E-679 阶段 3）：快选档 + 自定义起止日，和「显示历史导入」独立；选一种就清掉另一种
@@ -884,7 +938,7 @@ export default function PoolView({ 行, 总数, 分项, 当前页, pageSize, 快
     {
       键: "followRange", 名: "跟进日期", 宽: 240, 默认外露: false, 有值: !!(f.followFrom || f.followTo),
       渲染: (style: CSSProperties) => (
-        <FollowRangeFilter style={style} from={f.followFrom ?? ""} to={f.followTo ?? ""} 改={(v) => apply(v)} />
+        <FollowRangeFilter style={style} className="pool-date" from={f.followFrom ?? ""} to={f.followTo ?? ""} 改={(v) => apply(v)} />
       ),
     },
     {
@@ -920,7 +974,7 @@ export default function PoolView({ 行, 总数, 分项, 当前页, pageSize, 快
 
   /** 公海回收站开关（P-公海-09）= 入池方式筛「无效客户」，再点一次取消；和入池方式下拉同一个值、联动照旧 */
   const 回收站开 = f.quick === "无效客户";
-  const 切回收站 = () => 换池({ quick: 回收站开 ? "" : "无效客户" });
+  const 切回收站 = () => (回收站开 ? 离开回收站() : 换池({ quick: "无效客户" }));
   /**
    * 设计语言 G-A · G1：两行固定结构——
    *   池子行：全部 / 线索池 / 商机池 / 订单池 / 客户池（数用 --count-fg 灰、等宽，0 的照摆）；最右「公海回收站」独立开关（按下态，不并进分段、不叫池），
@@ -936,12 +990,14 @@ export default function PoolView({ 行, 总数, 分项, 当前页, pageSize, 快
     <div className="pool-bar">
       <div className="pool-pools">
         {手机 ? (
-          <FilterSelect aria-label="公海属性" className="pool-pick-attr" value={f.attr || "全部"} popupMatchSelectWidth={false}
-            onChange={(v) => 换池({ attr: v === "全部" ? "" : String(v) })} options={池选项} />
+          <FilterSelect aria-label="公海属性" className="pool-pick-attr" value={回收站开 ? undefined : f.attr || "全部"} placeholder="正常公海" popupMatchSelectWidth={false}
+            onChange={(v) => 点池(v === "全部" ? "" : String(v))} options={池选项} />
         ) : (
-          <Segmented aria-label="公海属性" className="pool-seg-attr" value={f.attr || "全部"}
-            onChange={(v) => 换池({ attr: v === "全部" ? "" : String(v) })} options={池选项} />
+          // 在回收站里：池子都不亮（取消激活），点任一个回到正常公海（三.2 / 交互专项 5）；值给一个不在选项里的占位
+          <Segmented aria-label="公海属性" className="pool-seg-attr" value={回收站开 ? 回收站无选中 : f.attr || "全部"}
+            onChange={(v) => 点池(v === "全部" ? "" : String(v))} options={池选项} />
         )}
+        {回收站开 && <Button type="link" className="pool-back nowrap" onClick={() => 离开回收站()}>← 返回正常公海</Button>}
         <Button className="pool-bin nowrap" aria-pressed={回收站开}
           title={`标了无效的客户都在这里：全员看得到、查重查得到，不会自动删${f.attr ? `；数字是${f.attr}里的` : ""}`}
           onClick={切回收站}>
@@ -955,19 +1011,41 @@ export default function PoolView({ 行, 总数, 分项, 当前页, pageSize, 快
           onChange={(v) => setF({ ...f, keyword: v })}
           onSearch={(v) => apply({ keyword: v })}
           placeholder="搜客户名 / 项目名"
-          width={240}
         />
         {筛选外露}
-        <Select className="pool-sort" aria-label="排序"
-          value={f.sort || 默认排序}
-          onChange={(v) => apply({ sort: v === 默认排序 ? "" : v })}
-          options={排序们.map((o) => ({ value: o.value, label: `按${o.label}` }))}
-        />
         {更多筛选按钮}
         <ResetFilters 显示={在筛} onClick={reset} />
       </div>
     </div>
   );
+
+  /**
+   * 回收站里的批量条（UI-1208g 三.1）：只有「批量恢复到公海」，服务端 恢复有效客户(ids) 一次收一批、按 能恢复 + 公海按线拦 校验（前端不猜角色）。
+   * 正常公海里的领取 / 分配给同事 / 原负责人待办一起转，这里一律不出。错误原样写在条里；成功后刷新列表和计数
+   */
+  const 恢复批量条 = (选中: string[], 清空: () => void, 选中行: 公海行[]): ReactNode => {
+    const ids = 选中行.filter(可恢复).map((r) => r.customerId);
+    return (
+      <Space size={6} wrap>
+        <b className="pool-sel-n">已选 {选中.length} 位</b>
+        <Button size="small" type="primary" loading={批忙} disabled={!ids.length}
+          onClick={async () => {
+            if (批忙) return;
+            set批忙(true);
+            set批错("");
+            const res = await 恢复有效客户(ids);
+            set批忙(false);
+            if (!res.ok) return void set批错(res.error);
+            清空();
+            router.refresh();
+            set结果({ 文案: res.updated ? `已恢复 ${数(res.updated)} 位客户到公海，现在能领了${res.unchanged ? `；另有 ${数(res.unchanged)} 位已经恢复过` : ""}` : "这几位已经恢复过了", 没领到: [] });
+          }}>
+          批量恢复到公海（{数(ids.length)} 位）
+        </Button>
+        {批错 && <span className="pool-err" role="alert">{批错}</span>}
+      </Space>
+    );
+  };
 
   /** 显示历史导入（E-679 / E-696）：隐藏数为 0 且未勾时不渲染（程序先上线时页面和现在一致）；已勾（如 URL 带 hist=1）仍显示以便取消勾选 */
   const 历史开关 = 隐藏历史数 === undefined || (隐藏历史数 === 0 && f.hist !== "1") ? undefined : (
@@ -991,19 +1069,26 @@ export default function PoolView({ 行, 总数, 分项, 当前页, pageSize, 快
   return (
     <>
       <PageHead
-        title="公海"
+        title={回收站态 ? 公海回收站 : "公海"}
         // G0：标题后挂总数（四池之和，--count-fg，同客户列表「客户 N」的位置）；跟着搜索 / 来源变，不跟池子、入池方式变。
         // 名单类标签（渠道名单 / 导入批次 / 数据页点进来的「公海里进行中的项目」）跟在后面
-        titleAside={<><span className="pool-head-n" title="四个池加起来">{数(属性数.全部)}</span>{名单标}{批标}{进行中标}{历史开关}</>}
-        subtitle="没人负责的客户和项目都在这里：领了就归你"
+        titleAside={<>{回收站态
+          ? <span className="pool-head-n" title="标了无效的客户；数字是现在这一池里的">{`· ${数(快捷数.无效客户)} 位无效客户`}</span>
+          : <span className="pool-head-n" title="四个池加起来">{数(属性数.全部)}</span>}{名单标}{批标}{进行中标}{回收站态 ? null : 历史开关}</>}
+        // 只读角色（没有领取权限，如渠道运营）：副标题写明是总览、不是待领名单（UI-1208g 四）
+        subtitle={回收站态 ? "标了无效的客户都在这里：全员看得到、查重查得到，不能直接领取" : 只读 ? "公海客户与项目总览（只读）" : "没人负责的客户和项目都在这里：领了就归你"}
         // G0：「我手上 N / 上限 M」做成右上一枚中性胶囊（--tag-bg），到上限换要人处理的橙底（--warning-bg）
         extra={持有 || 能看退回记录 ? <>{能看退回记录 && <Link className="nowrap" href="/pool/approvals#return-log">退回记录</Link>}{持有 && <span className="pool-hold nowrap" data-full={到上限 || undefined}>我手上 {持有.有} / 上限 {持有.上限}</span>}</> : undefined}
       />
       <DataList<公海行>
+        白底
         页="pool"
+        // 手机宽（≤767）一行一张轻卡片（P3-4）：公海里没人负责，负责人写「—」
+        手机卡={{ 名: "客户", 节点: (r) => (r.进程 ? <Tag title={r.进程明细 ?? r.进程}>{r.进程}</Tag> : null), 负责人: () => null, 跟进: (r) => 时间(r.最后跟进), 操作: "操作" }}
         // 进详情再回来、刷新：勾选和横滚位置还原（29R）
         回来还原
         列={列们}
+        排序={点排序}
         行={行}
         空库={!库里有 && !在筛}
         // G7 / D21 空态句
@@ -1015,16 +1100,18 @@ export default function PoolView({ 行, 总数, 分项, 当前页, pageSize, 快
             </div>
           : <div className="list-none">{没对上话}</div>}
         筛选={筛选}
-        汇总={结果 || 截断 ? (
+        汇总={结果 || 截断 || 回收站只读 ? (
           <>
+            {回收站只读 && <div className="pool-note pool-bin-tip" role="note">{回收站只读提示}</div>}
             {结果 && <ResultNote 文案={结果.文案} 没领到={结果.没领到} 关={() => set结果(null)} />}
             {/* G2：13 号灰字、写数 */}
             {截断 && <div className="muted pool-cut">公海里太多了，这里只列最近入池的 {数(总数)} 条；更早的请用搜索找</div>}
           </>
         ) : undefined}
-        批量={只读 ? undefined : (选中, 清空, 选中行) => {
+        不可勾={回收站态 ? (r) => !可恢复(r) : undefined}
+        批量={回收站态 ? (能恢复 ? 恢复批量条 : undefined) : 只读 ? undefined : (选中, 清空, 选中行) => {
           const 键 = 选中.join(",");
-          // 原型 pool.batch：选择条原地变确认，写清后果；确认后清掉勾选、底部撤销条
+          // 原型 pool.batch：选择条原地变确认，写清后果；确认后清掉勾选、顶部撤销条
           // G6：批量条同客户列表那一款（浮在底部）；条头自己写「已选 N 个」——公海一行可能是客户也可能是项目，不说「位」
           const 已选 = <b className="pool-sel-n">已选 {选中.length} 个</b>;
           if (批问 === 键) return (
@@ -1077,7 +1164,7 @@ export default function PoolView({ 行, 总数, 分项, 当前页, pageSize, 快
         浮起操作条
         展开={{ expandedRowKeys: [...展开的, ...条行], showExpandColumn: false, rowExpandable: (r) => !!r.子 || 条行.includes(r.id), expandedRowRender: (r) => (r.子 ? 子列表(r) : 确认条(r)), expandedRowClassName: (r) => (r.子 ? "pool-sub-tr" : "pool-ask-tr") }}
         行类={(r) => [r.类 === "无效" ? "row-off" : "", 走的[r.id] ? "pool-row-leave" : "", 回来的.includes(r.id) ? "pool-row-back" : ""].filter(Boolean).join(" ") || undefined}
-        分页={{ 当前页, 每页: pageSize, 总数, 翻页, ...(分项 ? { 单位: (n: ReactNode) => (分项.项目 ? <>{n} 行：客户 {分项.客户} 位、项目 {分项.项目} 个</> : <>{n} 位客户</>) } : {}) }}
+        分页={{ 当前页, 每页: pageSize, 总数, 翻页, ...(分项 ? { 单位: () => <>{分页总数文案(总数, 分项, 数)}</> } : {}) }}
       />
       {后果框}
       <PoolAssignPicker
@@ -1085,7 +1172,7 @@ export default function PoolView({ 行, 总数, 分项, 当前页, pageSize, 快
         题={选人 ? (选人.们.length === 1 && !选人.批 ? `把「${行名(选人.们[0])}」分配给` : `把 ${选人.们.length} 个分配给`) : ""}
         人们={分给谁.map((o) => ({ ...o, ...候选信息[o.value] }))}
         批={选人?.批}
-        后果={(名) => [`${名} 会收到通知`, 待办说法(名), 选人 && 不全数(选人.们) ? "号码不全，分出去后记得补全" : "", 选人?.批 ? "" : "6 秒内可撤销"].filter(Boolean).join(" · ")}
+        后果={(名) => [`${名} 会收到通知`, 待办说法(名), 选人 && 不全数(选人.们) ? "号码不全，分出去后记得补全" : "", 选人?.批 ? "" : "8 秒内可撤销"].filter(Boolean).join(" · ")}
         做={async (id, 名) => {
           const 这次 = 选人;
           if (!这次) return;

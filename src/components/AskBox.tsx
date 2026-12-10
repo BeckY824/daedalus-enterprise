@@ -29,6 +29,7 @@ export default function AskBox({
   maxLength = 1000,
   发送,
   上方,
+  上方放下面 = false,
   底部,
   栏左,
   栏右,
@@ -52,6 +53,8 @@ export default function AskBox({
   /** 右边那个键。不给就用默认的发送箭头 */
   发送?: React.ReactNode;
   上方?: React.ReactNode;
+  /** 上方那一块改摆在输入框下面（欢迎态命令表向下弹，不盖问候语和快捷提问，K1-5）；摆的位置不同，其余不变 */
+  上方放下面?: boolean;
   底部?: React.ReactNode;
   /**
    * 框**里面**那一条：左边放动作（加文件），右边放选择（模型），发送键永远在最右。
@@ -116,7 +119,7 @@ export default function AskBox({
 
   return (
     <>
-      {上方}
+      {!上方放下面 && 上方}
       <div className={`cli-input${栏左 || 栏右 ? " cli-input-rich" : ""}${拖着 ? " is-drop" : ""}`} {...拖放}>
         {拖着 && <div className="cli-drop-hint" aria-live="polite">松开即带上文件</div>}
         {!(栏左 || 栏右) && <span className="cli-prompt">›</span>}
@@ -166,6 +169,7 @@ export default function AskBox({
           )
         )}
       </div>
+      {上方放下面 && 上方}
       {底部}
     </>
   );

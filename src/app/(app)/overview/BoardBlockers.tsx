@@ -6,7 +6,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Button, Segmented } from "antd";
 import { 卡点类型们, 影响等级们, type 卡点状态 } from "@/lib/project/blocker-rules";
 import type { 看板筛选, 看板统计 } from "@/lib/project/blocker";
-import { BlockerList, type 卡点卡 } from "../projects/BlockerPanel";
+import { BlockerList, BlockerTable, type 卡点卡 } from "../projects/BlockerPanel";
 import FilterSelect from "@/components/FilterSelect";
 
 /**
@@ -46,6 +46,10 @@ const 栏圆点: Record<卡点状态, string> = { 待接受: "rblk-dot-wait", �
 const 栏空话: Record<卡点状态, string> = { 待接受: "还没有待接受的卡点", 处理中: "还没有处理中的卡点", 已解决: "还没有解决的卡点" };
 /** 按原因先列这么多行，其余收在「其余 N 个」 */
 const 原因先列 = 5;
+/** 待接受栏首屏列这么多条，其余收在「展开其余 N 条 ›」（UI-1208f D2） */
+export const 待接受首屏 = 8;
+const 栏空提示: Record<卡点状态, string> = { 待接受: "", 处理中: "在待接受栏点「认领」后会流转到这里", 已解决: "" };
+const 栏空图标: Record<卡点状态, string> = { 待接受: "○", 处理中: "○", 已解决: "✓" };
 
 /** 横条行：名称｜条｜数。比例 = 数 / 底（底 0 时条为空），条宽用 rbk-w 档位类给（5% 一档），不写行内样式 */
 function BarRow({ 名, 数, 底, 标, 选中, 点, 说 }: { 名: string; 数: number; 底: number; 标?: React.ReactNode; 选中?: boolean; 点?: () => void; 说?: string }) {
@@ -69,6 +73,16 @@ export default function BoardBlockers({ 开, 全部, 栏, 已解决共, 统计, 
   const sp = useSearchParams();
   const [换着, start] = useTransition();
   const [原因全开, set原因全开] = useState(false);
+  const [待接受全开, set待接受全开] = useState(false);
+  // 看板 | 列表：地址栏 bv=list（刷新、深链保留），默认看板
+  const 列表视图 = sp.get("bv") === "list";
+  const 换视图 = (v: string) => {
+    const q = new URLSearchParams(sp.toString());
+    if (v === "list") q.set("bv", "list");
+    else q.delete("bv");
+    const t = q.toString();
+    start(() => router.replace(`/overview${t ? `?${t}` : ""}`, { scroll: false }));
+  };
 
   /** 一次改几个键（换范围要同时清掉另一个） */
   const 改多 = (kv: Partial<Record<keyof typeof 键, string | boolean | undefined>>) => {
@@ -175,8 +189,8 @@ export default function BoardBlockers({ 开, 全部, 栏, 已解决共, 统计, 
               </div>
               <div className="rbk-cell" aria-label="按阻碍原因">
                 <div className="rbk-cell-h">
-                  按阻碍原因
-                  {能管 && 有待审核 && <Link href="/settings?tab=project" className="rbk-audit">去审核 ›</Link>}
+                  按阻碍原因（未解决）
+                  {能管 && 有待审核 && <Link href="/settings?tab=project#project.reason.rename" className="rbk-audit">去审核 ›</Link>}
                 </div>
                 {统计.按原因.length ? (
                   <>
@@ -199,13 +213,27 @@ export default function BoardBlockers({ 开, 全部, 栏, 已解决共, 统计, 
                     )}
                   </>
                 ) : (
-                  <span className="rbk-cell-none">还没有按原因的数</span>
+                  <span className="rbk-cell-none">未解决的卡点里还没有按原因的数</span>
                 )}
               </div>
             </div>
           </section>
 
-          {有筛 && 栏序.every((s) => !栏[s].length) ? (
+          <div className="rbk-viewbar">
+            <Segmented
+              className="rbk-view"
+              aria-label="卡点视图"
+              value={列表视图 ? "list" : "board"}
+              onChange={(v) => 换视图(String(v))}
+              options={[{ value: "board", label: "看板" }, { value: "list", label: "列表" }]}
+            />
+          </div>
+
+          {列表视图 ? (
+            <section className="rbk-card rbk-list-card" aria-label="卡点列表">
+              <BlockerTable 们={栏序.flatMap((s) => 栏[s])} />
+            </section>
+          ) : 有筛 && 栏序.every((s) => !栏[s].length) ? (
             // 有筛选、三栏都空：整体收成一句 + 重置（不三栏各写一遍）
             <section className="rbk-card rbk-empty rbk-filter-none" aria-label="卡点">
               <span className="rbk-empty-s">没有对得上筛选的卡点</span>
@@ -214,20 +242,31 @@ export default function BoardBlockers({ 开, 全部, 栏, 已解决共, 统计, 
           ) : (
           <div className="rbk-cols">
             {栏序.map((s) => {
-              const 们 = 栏[s];
-              const n = s === "已解决" ? 已解决共 : 们.length;
-              const 计 = s === "已解决" && 已解决共 > 们.length ? `最近 ${们.length} / 共 ${已解决共}` : String(n);
+              const 全们 = 栏[s];
+              const 折 = s === "待接受" && !待接受全开 && 全们.length > 待接受首屏;
+              const 们 = 折 ? 全们.slice(0, 待接受首屏) : 全们;
+              const n = s === "已解决" ? 已解决共 : 全们.length;
+              const 计 = s === "已解决" && 已解决共 > 全们.length ? `最近 ${全们.length} / 共 ${已解决共}` : String(n);
               return (
-                <section key={s} className={`rbk-card rbk-col${们.length ? "" : " is-empty"}`} aria-label={`${s}的卡点`}>
+                <section key={s} className={`rbk-card rbk-col${全们.length ? "" : " is-empty"}`} aria-label={`${s}的卡点`}>
                   <div className="rbk-card-h">
                     <h3 className="rbk-card-t"><i className={`rblk-dot ${栏圆点[s]}`} aria-hidden />{s}<span className="rbk-count">（{计}）</span></h3>
                   </div>
-                  {们.length ? (
+                  {全们.length ? (
                     <div className="rbk-col-list">
                       <BlockerList 们={们} 带项目 在分栏 />
+                      {s === "待接受" && 全们.length > 待接受首屏 && (
+                        <button type="button" className="rbk-more-rows rbk-col-more" aria-expanded={待接受全开} onClick={() => set待接受全开((v) => !v)}>
+                          {待接受全开 ? "收起 ‹" : `展开其余 ${全们.length - 待接受首屏} 条 ›`}
+                        </button>
+                      )}
                     </div>
                   ) : (
-                    <p className="rbk-col-none">{有筛 ? "没有对得上筛选的卡点" : 栏空话[s]}</p>
+                    <div className="rbk-col-none">
+                      <i className="rbk-col-none-ic" aria-hidden>{栏空图标[s]}</i>
+                      <span>{有筛 ? "没有对得上筛选的卡点" : 栏空话[s]}</span>
+                      {!有筛 && 栏空提示[s] && <small>{栏空提示[s]}</small>}
+                    </div>
                   )}
                 </section>
               );

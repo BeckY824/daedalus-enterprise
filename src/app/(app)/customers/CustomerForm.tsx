@@ -8,7 +8,7 @@ import { requiredText, 电话格验, 跳到第一处 } from "@/lib/form-validati
 import OptionInput from "@/components/OptionInput";
 import { useEffect, useRef, useState } from "react";
 import SaveButton from "@/components/SaveButton";
-import { Alert, AutoComplete, Button, Col, Divider, Form, Input, Modal, Radio, Row, Select, Space, Spin, Tag, Typography } from "antd";
+import { Alert, AutoComplete, Button, Col, Divider, Form, Input, Modal, Segmented, Row, Select, Space, Spin, Tag, Typography } from "antd";
 import { PlusOutlined } from "@ant-design/icons";
 import { FOLLOW_STATUSES, DECISION_STATUSES } from "@/lib/constants";
 import { dayjs, 成员选项, 独自一人, 可选成员 } from "@/lib/utils";
@@ -35,7 +35,7 @@ import { 释义下拉, type 客户字典释义 } from "@/components/DictNote";
 import ChannelPicker, { type 可选渠道 } from "@/components/ChannelPicker";
 import { 渠道触点们, 客户介绍触点 } from "@/lib/enterprise/touchpoint";
 import { 动作出错话 } from "@/lib/stale-deploy";
-import { 全称提示, 名称框提示 } from "@/lib/enterprise/fullname-hint";
+import { 全称提示, 名称框提示, 新建客户名必填话, 客户名写单位话 } from "@/lib/enterprise/fullname-hint";
 
 export type CustomerRow = {
   id: string;
@@ -78,6 +78,8 @@ export type CustomerRow = {
   touchpoint?: string | null;
   expectedSignAt: string | null;
   lastFollowAt: string | null;
+  /** 转入时间（企业版客户列表「转入时间」列）：负责人最近一次变成现在这位的时间；公海里的客户 null */
+  转入时间?: string | null;
   remark: string | null;
   /** 直接推荐人 */
   referrerCustomerId: string | null;
@@ -130,7 +132,7 @@ type FormProps = {
   客户状态色?: Record<string, string>;
   /** 企业版项目模式：客户状态按名下项目自动算（10-30，cust-status-auto.ts），这里只读、不交 */
   客户状态自动?: boolean;
-  /** 企业版分配方式的可选项（字典 custAssign 启用中的，定稿 P5 第 30 条） */
+  /** 企业版分配方式的可选项（字典 assign（分配方式五值）启用中的，定稿 P5 第 30 条） */
   分配方式选项?: string[];
   /** 企业版客户类型的可选项（字典 custType 启用中的，P13 第 4 条） */
   客户类型选项?: string[];
@@ -221,7 +223,7 @@ function CustomerFormInner({
   const 触点 = Form.useWatch("touchpoint", form) as string | null | undefined;
   /** 全称那格下面的灰字（PR-7 摘来）：没填 → 列表上怎么显示；像人名 → 提醒写单位名称，不拦保存（P-抬头-13 / 16） */
   const 填的全称 = Form.useWatch("name", form) as string | undefined;
-  const 全称灰字 = 企业 ? 全称提示(填的全称) : null;
+  const 全称灰字 = 企业 ? 全称提示(填的全称, !editing) : null;
   const 选了客户介绍 = 企业 && 触点 === 客户介绍触点;
   const 推荐人 = useReferrerCandidates(
     (!外贸 && !企业) || 选了客户介绍,
@@ -537,14 +539,17 @@ function CustomerFormInner({
           <Col span={8}>
             {/* 跟业务配置的叫法走（2026-10-04 L-003）：改成「学员」后这里原来还写着「客户姓名」 */}
             {/* 企业版客户是单位：这一格叫「客户全称」，旁边另有一格简称（定稿 P5 第 22 条） */}
-            {/* 企业版全称选填（11-19 用户「客户名称设为不必填」）：不摆红星、不校验；空着保存后列表按抬头显示（区域 | 简称…，都没有显示客户编号） */}
+            {/* 企业版：新建时客户全称必填（E-1033，12-08）：摆红星、点保存在格子下报红；编辑老空名客户不强制补（11-19 起可留空，列表按抬头显示） */}
             <Form.Item
               label={企业 ? "客户全称" : `${b.customer}姓名`}
               name="name"
-              rules={企业 ? undefined : [requiredText("请输入姓名")]}
-              extra={全称灰字 ? <span className="fullname-hint" data-testid="fullname-hint" title={全称灰字}>{全称灰字}</span> : undefined}
+              rules={企业 ? (editing && !editing.name?.trim() ? undefined : [requiredText(新建客户名必填话)]) : [requiredText("请输入姓名")]}
+              extra={企业 ? <>
+                <div className="cr-hint" data-testid="name-unit-hint">{客户名写单位话}</div>
+                {全称灰字 ? <span className="fullname-hint" data-testid="fullname-hint" title={全称灰字}>{全称灰字}</span> : null}
+              </> : undefined}
             >
-              <Input placeholder={企业 ? 名称框提示 : "如：张三"} maxLength={企业 ? 200 : undefined} />
+              <Input placeholder={企业 ? (editing ? "单位名称" : 名称框提示) : "如：张三"} maxLength={企业 ? 200 : undefined} />
             </Form.Item>
           </Col>
           {/* 企业版客户没有电话（E-260，11-24）：编辑不摆这一格（号码在联系人上改）；新建弹窗（项目模式没开时）这一格是主要联系人的电话，
@@ -907,17 +912,13 @@ function CustomerFormInner({
         {/* 推荐人：决定渠道归属与渠道负责人，两者由系统按规则自动计算。外贸模版不摆（推荐分佣链是教培那一套） */}
         {!外贸 && !企业 && (<>
         <Form.Item label="推荐人" style={{ marginBottom: 12 }}>
-          <Radio.Group
+          <Segmented
+            aria-label="推荐人"
             value={referrerType}
-            onChange={(e) => setReferrerType(e.target.value)}
-            optionType="button"
-            buttonStyle="solid"
+            onChange={(v) => setReferrerType(v as typeof referrerType)}
             size="small"
-          >
-            <Radio value="none">无（自然流量）</Radio>
-            <Radio value="channel">外部渠道</Radio>
-            <Radio value="customer">已有{b.customer}</Radio>
-          </Radio.Group>
+            options={[{ value: "none", label: "无（自然流量）" }, { value: "channel", label: "外部渠道" }, { value: "customer", label: `已有${b.customer}` }]}
+          />
         </Form.Item>
 
         {referrerType === "channel" && (

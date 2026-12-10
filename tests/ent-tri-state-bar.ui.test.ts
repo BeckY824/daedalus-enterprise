@@ -61,13 +61,16 @@ it("1024 / 1280 / 1366、AI 栏开关：一行、不撑出、文字省略、按�
       const 条 = document.querySelector<HTMLElement>("[data-testid=tri-state-bar]")!;
       const 字 = 条.querySelector<HTMLElement>(".tri-tx")!;
       const b = 条.getBoundingClientRect();
-      const 钮 = [...条.querySelectorAll<HTMLElement>("button")].filter((el) => el.offsetParent !== null).map((el) => {
+      const 钮 = [...条.querySelectorAll<HTMLElement>("button")].filter((el) => el.offsetParent !== null && !el.classList.contains("sc-info")).map((el) => {
         const r = el.getBoundingClientRect();
         return { 字: el.textContent, 在屏内: r.left >= 0 && r.right <= 屏 + 1, 点得中: el.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)), 一行: r.height < 34 };
       });
-      return { 页: document.documentElement.scrollWidth <= 屏, 条在屏内: b.right <= 屏 + 1, 一行: b.height < 48, 不撑出: 条.scrollWidth <= 条.clientWidth + 1, 省略: 字.scrollWidth > 字.clientWidth, 有title: !!字.title, 宽: b.width, 钮 };
+      return { 页: document.documentElement.scrollWidth <= 屏, 条在屏内: b.right <= 屏 + 1, 一行: b.height < 48, 不撑出: 条.scrollWidth <= 条.clientWidth + 1, 省略: 字.scrollWidth > 字.clientWidth, // 方案 C（12-07）：文字上不再挂原生 title，说明收进「处理规则 ⓘ」，ⓘ 在屏内、点得中（下面再悬停看浮层里有全文）
+        有title: (() => { const i = 条.querySelector<HTMLElement>("[data-testid=tri-state-rules]"); if (!i) return false; const r = i.getBoundingClientRect(); return !字.title && r.left >= 0 && r.right <= 屏 + 1 && i.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)); })(), 宽: b.width, 钮 };
     });
     const 名 = `${w} 宽 AI${AI ? "开" : "关"}`;
+    await page.getByTestId("tri-state-rules").hover();
+    await page.locator(".ant-tooltip:not(.ant-tooltip-hidden)").filter({ hasText: "到期该进公海" }).waitFor();
     expect(量.页, 名).toBe(true);
     expect(量.条在屏内 && 量.一行 && 量.不撑出 && 量.省略 && 量.有title, 名).toBe(true);
     expect(量.钮.every((x) => x.在屏内 && x.点得中 && x.一行), `${名} ${JSON.stringify(量.钮)}`).toBe(true);

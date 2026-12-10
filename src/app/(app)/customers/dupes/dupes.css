@@ -15,7 +15,10 @@
 .dp-mem > .dp-one:first-child { flex: 0 1 auto; max-width: 45%; }
 .dp-sub, .dp-by { color: var(--text-muted); font-size: var(--fs-note); }
 .dp-one { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.dp-ops { display: flex; align-items: center; gap: var(--s2); justify-content: flex-end; }
+.dp-ops { display: flex; align-items: center; gap: var(--s2); justify-content: flex-end; flex-wrap: nowrap; }
+/* K2-2：带「公海里那家先领出来再并」提示的卡片，提示整行占满后按钮组掉到下一行，铺满整行并右对齐、不折行 */
+.dp-hint ~ .dp-ops { grid-column: 1 / -1; }
+.dp-ops > .ant-btn, .dp-ops > .dp-ro { flex: none; white-space: nowrap; }
 .dp-hint { grid-column: 1 / -1; display: flex; align-items: center; gap: var(--s2); min-width: 0; }
 .dp-note { color: var(--text-muted); font-size: var(--fs-note); flex: 0 1 auto; }
 .dp-ro { display: inline-flex; cursor: not-allowed; }

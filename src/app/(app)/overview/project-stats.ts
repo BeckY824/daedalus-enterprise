@@ -15,6 +15,8 @@ import { 合计金额, 合计金额列, 按展示金额分组, 展示外币条�
 import { 后售培育名, 同名们 } from "@/lib/project/stage-dict";
 import { 线索流失细分详, 细分候选行 } from "@/lib/enterprise/lost-split";
 import { 重复线索名们 } from "@/lib/enterprise/cust-status-auto-db";
+import { 隐藏潜客培育开着 } from "@/lib/project/first-node-db";
+import { 统计起算条件 } from "@/lib/enterprise/stats-start";
 
 /**
  * 企业版只用项目时「数据」页的数（10-26 用户：「「数据」页改成按项目统计」，线索 / 商机 / 订单是项目的三大阶段）。
@@ -51,6 +53,8 @@ export type 项目现在 = {
   线索节点: 线索节点格[];
   /** 已经进了商机 / 订单的 */
   线索转商机: number;
+  /** 隐藏潜客培育开着（M-节点-12 ⑤）：潜客培育（含后售培育）不单列，已并进线索验证；页脚注明「已含原潜客培育」。关着不带这一格 */
+  已含原潜客培育?: true;
 };
 
 /**
@@ -104,6 +108,25 @@ async function 后售那片(): Promise<Prisma.ProjectWhereInput> {
 /** 线索瀑布各节点的数（算法在复盘口径层 review/metrics.ts 线索瀑布；这里只补页面的默认字典：团队版字典） */
 export function 线索节点of(rows: readonly 线索行[], 字典: 阶段字典 = 字典of(false)): 线索节点格[] {
   return 线索瀑布(rows, 字典);
+}
+/**
+ * 隐藏潜客培育开着（M-节点-12 ⑤，Even E-789 四）：统计里潜客培育 / 后售培育两行不单列，数并进线索验证（只影响现算的数，历史快照不重算）。
+ * 纯函数：关着不调；两行没有也摆 0 的，调完只剩线索验证一行带上它们的数。阶段、按人、漏斗按 phase 数，不受影响
+ */
+export const 并入线索验证名们: readonly string[] = ["潜客培育", 后售行名];
+export function 节点格并入线索验证(节点: readonly 节点格[]): 节点格[] {
+  const 并 = (n: 节点格) => n.phase === "线索" && 并入线索验证名们.includes(n.node);
+  const 进 = 节点.filter(并);
+  return 节点.filter((n) => !并(n)).map((n) => (n.phase === "线索" && n.node === "线索验证"
+    ? { ...n, count: n.count + 进.reduce((s, x) => s + x.count, 0), amount: n.amount + 进.reduce((s, x) => s + x.amount, 0) }
+    : n));
+}
+export function 线索节点并入线索验证(节点: readonly 线索节点格[]): 线索节点格[] {
+  const 进 = 节点.filter((n) => 并入线索验证名们.includes(n.node));
+  const 加 = (k: Exclude<keyof 线索节点格, "node">) => 进.reduce((s, x) => s + x[k], 0);
+  return 节点.filter((n) => !并入线索验证名们.includes(n.node)).map((n) => (n.node === "线索验证"
+    ? { ...n, count: n.count + 加("count"), 流失: n.流失 + 加("流失"), 判无效: n.判无效 + 加("判无效"), 项目合并: n.项目合并 + 加("项目合并"), 重复线索: n.重复线索 + 加("重复线索"), 退回公海: n.退回公海 + 加("退回公海") }
+    : n));
 }
 /** 走出线索阶段、进了商机或订单的（有结局的按结局认阶段：线索流失归线索，不算）。算法在 review/metrics.ts 现状转商机数 */
 export function 线索转商机of(rows: readonly 线索行[]): number {
@@ -207,15 +230,18 @@ function 后售分组(行们: readonly 后售行[]) {
  */
 export async function 项目现在(本位币: string, 只看?: 只看谁, 批次?: 批次筛 | null): Promise<项目现在> {
   const 字典 = 字典of(企业版());
+  const 隐藏培育 = await 隐藏潜客培育开着();
   const 谁的 = 只看 === undefined ? undefined : await 这些人的(只看);
   // 导入批次（11-19，import-batch.ts）：只看 / 排掉某一批，所有项目的数都套上；不给 = 全部，和原来一样
   const 批 = 批次条件(批次);
+  // 统计起算日（T-0220）：建档在起算日前的只留存、不进数；没设 = 不加条件
+  const 起算 = await 统计起算条件();
   // 待认领按人怎么算还没定（E-564）：数据页按人排待认领 = false 只在「按人」那几列剔除（阶段分布照算），true 时整个范围都排掉
   const 排 = 数据页按人排待认领 ? { NOT: 待认领条件() } : undefined;
-  const 范围 = 并条件(谁的, 不进统计, 批, 排);
+  const 范围 = 并条件(谁的, 不进统计, 批, 排, 起算);
   // 历史分析的项目被人领走、还在推的（领客户时一起带走的进行中项目）：是这个人手上真在跟的，只进阶段 / 节点 / 按人 / 外币（同 持有数、复盘「在跟」），
   // 结局、公海、漏斗、线索瀑布、线索转商机照样不算
-  const 在跟条件 = 并条件(谁的, 批, { result: null, pooledAt: null, NOT: 数据页按人排待认领 ? [仅记录用的, 待认领条件()] : 仅记录用的 });
+  const 在跟条件 = 并条件(谁的, 批, 起算, { result: null, pooledAt: null, NOT: 数据页按人排待认领 ? [仅记录用的, 待认领条件()] : 仅记录用的 });
   const 键 = ["phase", "node", "result", "currency", "ownerId"] as const;
   // 金额按「合计金额」（订单展示金额，历史成交・无合同记 0）（订单阶段取合同金额 + 合同币种，空才取金额，lib/project/order-amount.ts）合计，币种也是展示币种
   const 数组 = async (where: Prisma.ProjectWhereInput) => (await 按展示金额分组(prisma, where, 键)) as unknown as (分组 & { currency: string; ownerId: string; _sum: { amount: number | null } })[];
@@ -311,7 +337,7 @@ export async function 项目现在(本位币: string, 只看?: 只看谁, 批次
 
   return {
     阶段,
-    节点,
+    节点: 隐藏培育 ? 节点格并入线索验证(节点) : 节点,
     结局: 结局们of(字典).map((result) => ({ result, count: 个数(rows.filter((p) => p.result === result)) })),
     流失拆出,
     公海: 个数(进行中.filter((p) => p.pooledAt)),
@@ -319,8 +345,9 @@ export async function 项目现在(本位币: string, 只看?: 只看谁, 批次
     外币,
     待核: { 商机: 待核组.filter((g) => g.phase === "商机" && g.currency === 本位币).reduce((s, g) => s + g._count._all, 0), 订单: 待核组.filter((g) => g.phase === "订单" && g.currency === 本位币).reduce((s, g) => s + g._count._all, 0) },
     漏斗: 项目漏斗of(rows),
-    线索节点: 线索节点of([...全部行.filter((p) => !p.result), ...[...结了.values()].filter((g) => (g.n ?? 1) > 0), ...拆出行], 字典),
+    线索节点: ((线索) => (隐藏培育 ? 线索节点并入线索验证(线索) : 线索))(线索节点of([...全部行.filter((p) => !p.result), ...[...结了.values()].filter((g) => (g.n ?? 1) > 0), ...拆出行], 字典)),
     线索转商机: 线索转商机of(rows),
+    ...(隐藏培育 ? { 已含原潜客培育: true as const } : {}),
   };
 }
 
@@ -344,6 +371,8 @@ export type 项目一段 = {
   线索节点: 线索节点格[];
   /** 这一段新建、现在已经进了商机 / 订单的 */
   线索转商机: number;
+  /** 同 项目现在：隐藏潜客培育开着时线索验证已含原潜客培育（含后售培育） */
+  已含原潜客培育?: true;
 };
 
 /** 一段里转商机 / 转订单的留痕行（只用到这几列） */
@@ -425,12 +454,14 @@ export function 加总一段(
  */
 export async function 项目一段(from: Date, to: Date, 粒: 粒度, 本位币: string, 只看?: 只看谁, 批次?: 批次筛 | null): Promise<项目一段> {
   const 字典 = 字典of(企业版());
+  const 隐藏培育 = await 隐藏潜客培育开着();
   const 批 = 批次条件(批次);
+  const 起算 = await 统计起算条件();
   const 段 = { gte: from, lte: to };
   // 同 项目现在：按人看时公海里的不算在谁头上（线索瀑布除外，它要数退回公海的）
   const 负责 = 只看 === undefined ? {} : await 这些人的(只看);
   const 谁 = 只看 === undefined ? {} : { ownerId: 负责人是(只看), pooledAt: null };
-  const 新条件 = 并条件({ createdAt: 段, ...负责, ...不算补建 }, 批);
+  const 新条件 = 并条件({ createdAt: 段, ...负责, ...不算补建 }, 批, 起算);
   const [新全, 变, 结, 后售的, 流失] = await Promise.all([
     prisma.project.findMany({
       where: 新条件,
@@ -441,13 +472,13 @@ export async function 项目一段(from: Date, to: Date, 粒: 粒度, 本位币:
       where: {
         kind: "node", at: 段, OR: [{ fromPhase: "线索", toPhase: "商机" }, { fromPhase: "商机", toPhase: "订单" }],
         userId: 留痕不算历史分析.userId,
-        project: 并条件(留痕不算历史分析.project, 只看 === undefined ? undefined : 谁, 批),
+        project: 并条件(留痕不算历史分析.project, 只看 === undefined ? undefined : 谁, 批, 起算),
       },
       select: { projectId: true, fromPhase: true, at: true, project: { select: { ownerId: true, result: true } } },
       orderBy: { at: "asc" },
     }),
     // 结局按 closedAt 落段：历史分析回填的 closedAt 是当年的时间，不算（不然 2022–25 年各月凭空多出流失、丢单）
-    prisma.project.findMany({ where: 并条件({ result: { not: null }, closedAt: 段, ...谁, ...不进统计 }, 批), select: { id: true, ownerId: true, result: true, closedAt: true, amountPending: true, ...合计金额列 } }),
+    prisma.project.findMany({ where: 并条件({ result: { not: null }, closedAt: 段, ...谁, ...不进统计 }, 批, 起算), select: { id: true, ownerId: true, result: true, closedAt: true, amountPending: true, ...合计金额列 } }),
     // 线索瀑布的后售培育那行（后售行名）：这一段新建的里落在 后售那片 的（线索 · 潜客培育这一格、有没有结局都算，同 项目现在），条件版一句取 id、不按行查
     后售那片().then((后) => prisma.project.findMany({ where: 并条件(新条件, 后), select: { id: true } })).then((rs) => new Set(rs.map((r) => r.id))),
     // 线索瀑布的流失拆项目合并 / 重复线索 / 判无效（P-界面-66，同 项目现在）
@@ -483,8 +514,9 @@ export async function 项目一段(from: Date, to: Date, 粒: 粒度, 本位币:
     按人: (await 起名(new Map(层.按人.map((r) => [r.id, { ...r, name: "" }])))).sort((a, b) => b.交付金额 - a.交付金额 || b.成功交付 - a.成功交付 || b.转订单 - a.转订单 || b.转商机 - a.转商机 || b.新建 - a.新建),
     外币: 层.外币,
     漏斗: 项目漏斗of(新),
-    线索节点: 线索节点of(新全.map((p) => ({ ...p, ...流失.去向.get(p.id), 后售: 后售的.has(p.id) })), 字典),
+    线索节点: ((线索) => (隐藏培育 ? 线索节点并入线索验证(线索) : 线索))(线索节点of(新全.map((p) => ({ ...p, ...流失.去向.get(p.id), 后售: 后售的.has(p.id) })), 字典)),
     线索转商机: 线索转商机of(新),
+    ...(隐藏培育 ? { 已含原潜客培育: true as const } : {}),
   };
 }
 

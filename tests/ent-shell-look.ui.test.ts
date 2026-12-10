@@ -28,7 +28,7 @@ const 打包选项 = { bundle: true, write: false as const, format: "iife" as co
 /** AppShell 用的假 next / 空子件（同 ent-rail-mini.ui.test.ts） */
 const 壳插件: Plugin = { name: "ent-shell-look", setup(b) {
   b.onResolve({ filter: /^next\/(navigation|link)$/ }, (a) => ({ path: a.path, namespace: "fixture" }));
-  b.onResolve({ filter: /(^|\/)(WhatsNew|UpdateRow|FeedbackButton|AiCost|RailResizer|AwaitAssignTodo|RecordView|ProjectDetail|NoticeBell|AiDock)$/ }, (a) => ({ path: a.path, namespace: "empty-child" }));
+  b.onResolve({ filter: /(^|\/)(WhatsNew|UpdateRow|FeedbackButton|AiCost|RailResizer|AwaitAssignTodo|RecordView|ProjectDetail|NoticeBell|AiDock|MobileNoteSheet)$/ }, (a) => ({ path: a.path, namespace: "empty-child" }));
   b.onLoad({ filter: /.*/, namespace: "empty-child" }, () => ({ contents: "export default function Empty(){return null} export function AiMeterBar(){return null}" }));
   b.onLoad({ filter: /.*/, namespace: "fixture" }, (a) => ({ resolveDir: process.cwd(), contents: a.path === "next/link"
     ? `import React from 'react';export default function Link({href,onClick,prefetch,unstable_dynamicOnHover,children,...p}){return React.createElement('a',{...p,href,onClick:e=>{onClick?.(e);if(!e.defaultPrevented){e.preventDefault();window.__route=href}}},children)}`
@@ -215,11 +215,11 @@ describe("左栏（g.nav）：Windows 常见宽度不溢出", () => {
         expect(量.点不到, `${宽}`).toEqual([]);
         expect(量.栏横滚, `${宽}`).toBe(false);
         expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-        // 选中底块就一块，压在「客户」那一项里；明亮下是白块 + 一层很薄的阴影，浮在浅灰左栏上（11-23 底色开关删了，回到原样）
+        // 选中底块就一块，压在「客户」那一项里；明亮下是 --shell-nav-on-bg 浅蓝块、无阴影，浮在浅蓝灰左栏上（12-07 飞书配色）
         expect(await 栏.evaluate((nav) => [...nav.querySelectorAll(".rail-on-bg")].map((x) => x.parentElement?.getAttribute("aria-label")?.split("，")[0]))).toEqual(["客户"]);
-        const 底块 = await 栏.evaluate((nav) => { const cs = getComputedStyle(nav.querySelector(".rail-on-bg")!); return { 底: cs.backgroundColor, 影: cs.boxShadow }; });
-        expect(底块.底).toBe("rgb(255, 255, 255)");
-        expect(底块.影).not.toBe("none");
+        const 底块 = await 栏.evaluate((nav) => { const cs = getComputedStyle(nav.querySelector(".rail-on-bg")!); const 探 = document.createElement("i"); 探.style.background = "var(--shell-nav-on-bg)"; nav.appendChild(探); const 令牌底 = getComputedStyle(探).backgroundColor; 探.remove(); return { 底: cs.backgroundColor, 令牌底, 影: cs.boxShadow }; });
+        expect(底块.底).toBe(底块.令牌底); // 12-07 飞书配色：选中块走 --shell-nav-on-bg（浅蓝），不再是白块
+        expect(底块.影).toBe("none"); // 飞书配色：选中块不带阴影（globals.css 外壳配色段）
         expect(errors).toEqual([]);
       } finally { await page.context().close(); }
     });

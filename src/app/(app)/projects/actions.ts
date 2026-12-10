@@ -35,13 +35,16 @@ import { 入口建档向导 } from "@/lib/enterprise/dupe-ledger";
 import { 验联系人号码们, 号码种类表, 种类叫法, type 验好的行 } from "@/lib/enterprise/customer-v2-db";
 import { 每人最多号码 } from "@/lib/enterprise/customer-v2";
 import type { Prisma } from "@/generated/prisma";
-import { 登记接着建, 记联系人带号 } from "@/lib/project/hook";
+import { 登记接着建, 记联系人带号, 记接着号们 } from "@/lib/project/hook";
 import { 市场判定闸, 落市场判定, 市场判定终止 } from "@/lib/enterprise/market-judge-entry";
 import { 合成建档提示, 判不合格 } from "@/lib/enterprise/market-judge-core";
 import { 签首条附件票 } from "@/lib/enterprise/first-follow-ticket";
 import { 清历史隐藏标记 } from "@/lib/enterprise/history-hide";
+import { hasVisibleText } from "@/lib/form-validation";
+import { 新建客户名必填话 } from "@/lib/enterprise/fullname-hint";
 import { 规整向导, 规整沟通, 向导接着建, 规整只建客户, 只建客户接着建, 项目来源默认, 占位名提示, 下一步不能早于今天, type 建好的, type 建好的客户, type 向导联系人, type 向导项目, type 向导跟进 } from "@/lib/project/wizard";
 import { 补潜客培育 } from "@/lib/project/nurture";
+import { 新项目起点 } from "@/lib/project/first-node-db";
 import { 记重复标记 } from "@/lib/enterprise/meaningless-dup";
 import { 读客户复制上一条 } from "@/lib/enterprise/copy-hint";
 import { 客户状态自动, 跟着项目重算 } from "@/lib/enterprise/cust-status-auto-db";
@@ -138,6 +141,10 @@ function 向导号们(input: Pick<建档向导输入, "客户" | "联系人">): 
   const WA = [input.客户.extra?.whatsapp, ...行们.filter((r) => r?.kind === "whatsapp").map((r) => r.value)]
     .filter((x): x is string => typeof x === "string" && !!x.trim()).map((whatsapp) => ({ whatsapp }));
   return [...[input.客户.phone, 企号, input.联系人?.phone, ...手机行].filter((x): x is string => typeof x === "string" && !!x.trim()), ...WA];
+}
+/** 向导号们 里的字符串号码（名字放行核本次提交的全部号码用，WhatsApp 不算；服务端自己算，不信前端直交） */
+function 向导号字们(input: Pick<建档向导输入, "客户" | "联系人">): string[] {
+  return 向导号们(input).filter((x): x is string => typeof x === "string");
 }
 /**
  * 新建弹窗没开「项目」开关（P-界面-36，11-15）：只建客户、主要联系人和首条沟通（团队版算客户沟通；企业版挂在新客户自带的潜客培育项目上，11-17）。
@@ -308,7 +315,7 @@ export async function 建档向导(输入: 建档向导输入) {
     }
 
     const 建了: Partial<建好的> = {};
-    const 向导 = 向导接着建(me, 好, 建了, 清历史隐藏标记, 记重复标记);
+    const 向导 = 向导接着建(me, 好, 建了, 清历史隐藏标记, 记重复标记, async (名, 原) => (await 新项目起点(名, { 原节点: 原 })).node);
     // 企业版客户状态跟着项目算（cust-status-auto-db.ts）：开关事务外读，建好项目后在同一笔事务里算
     const 状态开 = 企 && (await 客户状态自动());
     // 这笔事务只写刚建的这个客户和它名下的东西，放开范围（11-05 bug）：
@@ -333,6 +340,7 @@ export async function 建档向导(输入: 建档向导输入) {
     }));
     // 联系人带着号：第一行可以空着（M-必填-01 任一联系方式；只有座机这类占不了企业号码的号也能建）。第一行的号建好也记到主要联系人（saveCustomer，E-260）
     if (号码行?.有) 记联系人带号(接着);
+    记接着号们(接着, 向导号字们(input));
     let r: Awaited<ReturnType<typeof saveCustomer>>;
     try {
       // 新客户的业务线跟项目走（客户那一步没另选时；交了个空的也算没选，M-必填-13）。
@@ -412,8 +420,12 @@ async function 建档前挡(me: Awaited<ReturnType<typeof requireUser>>, 输入:
   const 客户 = 输入 && typeof 输入 === "object" ? (输入 as { 客户?: unknown }).客户 : null;
   if (!客户 || typeof 客户 !== "object") return { ok: false as const, error: "建档信息不完整，请从头再走一遍" };
   // 页面上「新建」「新线索」不摆，这里再拦
-  const 新建挡 = 企业版() ? 不能新建项目话(me, await 权限组织()) : null;
-  return 新建挡 ? { ok: false as const, error: 新建挡 } : null;
+  const 企 = 企业版();
+  const 新建挡 = 企 ? 不能新建项目话(me, await 权限组织()) : null;
+  if (新建挡) return { ok: false as const, error: 新建挡 };
+  // E-1033：页面上新建客户名称必填，建档向导 / 只建客户一律在最前面挡（后面各步不留半截；saveCustomer 落库也拦）
+  if (企 && !hasVisibleText(String((客户 as { name?: unknown }).name ?? ""))) return { ok: false as const, error: 新建客户名必填话 };
+  return null;
 }
 
 /*
@@ -522,6 +534,7 @@ async function 只建客户写(me: Awaited<ReturnType<typeof requireUser>>, 输�
     await 记别的号行(tx, customerId, 建了.contactId ?? null, 别的号行);
   }));
   if (号码行?.有) 记联系人带号(接着);
+  记接着号们(接着, 向导号字们({ 客户, 联系人: 输入.联系人 }));
   let r: Awaited<ReturnType<typeof saveCustomer>>;
   try {
     // 项目分配里的 下一步已填 只认服务端按首条沟通的下一步算的（E-951 市场判定要看），浏览器交的盖掉
@@ -671,8 +684,8 @@ export async function 看板推进预检(projectId: string, 到: 位置): Promis
     if (!往前 || !项目按必填走(规则, p)) return { ok: true, 还差: [] };
     const 差 = 必填还差(规则, await 读必填数据(prisma, p, 规则));
     // 缺着必填拖不过去 = 被拦一次（必填拦截记录，客户 11-23）；卡片弹回、就地补填。补齐后真推再被拦，10 分钟内不重复记。
-    // 和 记完成节点被拦 同一套排除：待分配占位、补全期、往前推不给（「仅上级推」时负责人本人往前推）是没权限，真推也推不动，不记
-    const 没权限 = 待分配占位(me, p) || (企业版() && 补全期不给(me, org, 规则)) || 往前推不给(me, p.ownerId, 推的组织, 负责人可推(规则));
+    // 和 记完成节点被拦 同一套排除：待分配占位、往前推不给（「仅上级推」时负责人本人往前推）是没权限，真推也推不动，不记
+    const 没权限 = 待分配占位(me, p) || 往前推不给(me, p.ownerId, 推的组织, 负责人可推(规则));
     if (差.length && !没权限) {
       await 记必填拦截(prisma, {
         userId: me.id, p: { id: p.id, customerId: p.customerId, phase: 现.phase, node: 现.node }, 到: { phase: 去.phase, node: 去.node },
@@ -687,7 +700,7 @@ export async function 看板推进预检(projectId: string, 到: 位置): Promis
  * 项目页「完成节点」被缺必填拦下、没经服务端推进时记一次被拦（必填拦截记录，客户 11-23）：
  *   - 这个节点还差必填、点了弹出补填框（节点必填）
  *   - 推过线索验证还缺几样、按钮灰着、点了灰按钮（线索验证 / 本节点沟通，节点推进开关关着也有）
- * 只认服务端自己算的，和 改节点 同一套判断、同样的先后：能推这个项目（负责人或「仅上级推」下的直属上级）、不是补全期 / 推进权限挡下的、
+ * 只认服务端自己算的，和 改节点 同一套判断、同样的先后：能推这个项目（负责人或「仅上级推」下的直属上级）、不是推进权限挡下的、
  * 往前一格；先看推进关、再看节点必填。界面交的只有项目 id。只留痕、不回话
  */
 export async function 记完成节点被拦(projectId: string): Promise<void> {
@@ -701,7 +714,7 @@ export async function 记完成节点被拦(projectId: string): Promise<void> {
     const 推的组织 = await 直属才推(org);
     const 自己能 = 能改节点(me, p, org);
     if (!自己能 && !上级只推(me, p, 推的组织, 规则)) return;
-    if (待分配占位(me, p) || 补全期不给(me, org, 规则) || 往前推不给(me, p.ownerId, 推的组织, 负责人可推(规则))) return;
+    if (待分配占位(me, p) || 往前推不给(me, p.ownerId, 推的组织, 负责人可推(规则))) return;
     const 字典 = 字典of(true, 规则.阶段.出口叫法);
     const 现 = 本套位置(p, 字典);
     const 下 = 下一步(现, 字典);

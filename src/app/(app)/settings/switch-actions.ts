@@ -1,6 +1,6 @@
 "use server";
 /**
- * 设置 →「开关总览」的两个只读动作（设置开关 N4 / N5，11-23）。不新增开关、不写库：
+ * 开关的两个只读动作（原「开关总览」页，12-07 并入搜索框「只看开关」）（设置开关 N4 / N5，11-23）。不新增开关、不写库：
  *   开关现状()   —— 20 项开关的现值和卡上要的依赖（包一层现有读函数），一次读齐
  *   读开关改动() —— 每个开关最近一次真变了是谁、几点、打开还是关掉（读操作日志）；组织规则比不出的写 { 比不出: true }
  * **服务端各自先判「能进设置」**（P-全局-02：只有系统管理员；勾了「不管设置」的不算）：别的身份直接调也拿不到，回 403。
@@ -11,7 +11,7 @@ import { prisma } from "@/lib/prisma";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 能进设置 } from "@/lib/enterprise/permissions";
-import { 规则, 规则名们, type 规则名 } from "@/lib/enterprise/rules-table";
+import { 规则, 规则名们 } from "@/lib/enterprise/rules-table";
 import { 规则开着 } from "@/lib/enterprise/rules";
 import { 不设配额开着 } from "@/lib/enterprise/assign-eta";
 import { 扫库检测开着, 扫库检测开关key } from "@/lib/enterprise/scan-query";
@@ -28,6 +28,10 @@ import { 字典of } from "@/lib/project/stage-dict";
 import { 算持有 } from "@/lib/project/db";
 import { 待审批的项目ids } from "@/lib/enterprise/release-cap";
 import { getSetting } from "@/lib/settings";
+import { 读库能力开关, 载入能力开关, 能力键前缀 } from "@/lib/capability-store";
+import { 粘贴开关们, 粘贴开关值of } from "@/lib/enterprise/paste-switches";
+import { 新功能开着 } from "@/lib/capability";
+import { 直写功能键 } from "@/lib/agent/direct-write";
 import { 规整字段配置, 字段权限key } from "@/lib/enterprise/field-perm";
 import { 飞书推送开关键 } from "@/lib/enterprise/feishu-push";
 import { 录音点评开关键 } from "@/lib/enterprise/coach-rec-db";
@@ -35,6 +39,7 @@ import { 读转写设置 } from "@/lib/enterprise/coach-rec-asr-settings";
 import { 读飞书推送 } from "../notice-actions";
 import { 通讯录概况 } from "./org-actions";
 import type { 开关键 } from "@/lib/enterprise/switch-table";
+import { 规则开关 } from "@/lib/enterprise/rule-switch-map";
 import { 通道密钥状态 } from "@/lib/enterprise/asr/channel";
 import { 读起算时刻, type 起算时刻们 } from "@/lib/enterprise/since-readonly";
 
@@ -44,15 +49,11 @@ const 不给 = (): 拒 => ({ ok: false, status: 403, error: "只有总管理能�
 /** 先认人：企业版、能进设置（系统管理员、没勾不管设置）；不然回拒绝 */
 async function 认人(): Promise<{ me: Awaited<ReturnType<typeof requireUser>> } | 拒> {
   const me = await requireUser();
-  if (!企业版()) return { ok: false, status: 404, error: "开关总览是企业版的功能" };
+  if (!企业版()) return { ok: false, status: 404, error: "当前账号不能修改这个开关" };
   if (!能进设置(me, await 权限组织())) return 不给();
   return { me };
 }
 
-/** 组织规则开关键 ↔ 总览开关 */
-const 规则开关: Record<规则名, 开关键> = {
-  按组织看客户: "org_scope", 字段权限: "field_perm", 线索分配: "lead_assign", 市场复核: "market_review", 超时自动转: "reply_overdue", 主动放弃: "lead_giveup", 无意义沟通拦: "block_meaningless", 免打扰: "quiet_hours",
-};
 
 export type 开关现状 = {
   ok: true;
@@ -66,6 +67,8 @@ export type 开关现状 = {
   节点推进: { 范围: "全部" | "新建"; 必填进程数: number };
   超时回收: { 内贸进程数: number; 外贸进程数: number; 起算日: string | null };
   /** 字段权限表有没有改过一格（没改过 = 开着也不限） */
+  /** 直写库里开着、但授权层没含这项（实际不起作用） */
+  粘贴直写授权未含: boolean;
   字段权限表改过: boolean;
   飞书: { 推送凭据齐了: boolean; 通讯录凭据齐了: boolean; 通讯录间隔分钟: number };
   录音: { 能打开: boolean; 测过: boolean; 密钥: string };
@@ -83,12 +86,13 @@ export async function 开关现状(): Promise<开关现状 | 拒> {
   if ("ok" in 人) return 人;
   const org = await 权限组织();
   const 在职 = org ? [...org.成员.keys()] : [];
-  const [开们, 不设, 扫库, 沉睡分, 待认领, 市场判, 组织规则, 字段表, 推送, 通讯录, 录音, 持有, 起算, 密钥态] = await Promise.all([
+  const [开们, 不设, 扫库, 沉睡分, 待认领, 能力库值, 市场判, 组织规则, 字段表, 推送, 通讯录, 录音, 持有, 起算, 密钥态] = await Promise.all([
     Promise.all(规则名们.map(async (n) => [n, await 规则开着(n)] as const)),
     不设配额开着(),
     扫库检测开着(),
     重复咨询沉睡开着(),
     待认领提醒开着(),
+    读库能力开关().catch(() => new Map<string, boolean>()),
     市场判定开着(),
     读组织规则(),
     getSetting<unknown>(字段权限key).then(规整字段配置),
@@ -100,6 +104,7 @@ export async function 开关现状(): Promise<开关现状 | 拒> {
     读起算时刻(),
     通道密钥状态(),
   ]);
+  await 载入能力开关().catch(() => {}); // 进程缓存刷到最新，下面「直写实际生效」才和业务读法同一份
   const 飞书源 = 通讯录.ok ? 通讯录.来源们.find((s) => s.源 === "feishu") : undefined;
   const 录音概况 = 录音 && "密钥" in 录音 ? 录音 : null;
   const 值 = {
@@ -108,11 +113,14 @@ export async function 开关现状(): Promise<开关现状 | 拒> {
     scan_detect: 扫库,
     repeat_sleep_assign: 沉睡分,
     pending_claim_remind: 待认领,
+    ...Object.fromEntries(粘贴开关们.map((x) => [x.k, 粘贴开关值of(x.k, 能力库值)])),
+    // 直写实际生效还要过授权层（新功能开着 = 能力() 且 库值显式 true），总览照实际生效显示；其余三项不变
+    paste_direct_write: 新功能开着(直写功能键),
     market_judge: 市场判,
     node_advance: 组织规则.节点推进.开,
     first_two: 组织规则.阶段.前两节点要沟通,
-    fill_period: 组织规则.阶段.需求补全期,
     record_only: 组织规则.阶段.仅记录用 === true,
+    hide_nurture: 组织规则.阶段.隐藏潜客培育 === true,
     push_perm: 组织规则.阶段.推进权限,
     hold_cap: 组织规则.公海.持有上限开,
     node_timeout: 组织规则.超时回收.开,
@@ -135,6 +143,7 @@ export async function 开关现状(): Promise<开关现状 | 拒> {
     },
     节点推进: { 范围: 组织规则.节点推进.范围 === "新建" ? "新建" : "全部", 必填进程数: Object.keys(组织规则.节点推进.必填).length },
     超时回收: { 内贸进程数: Object.keys(组织规则.超时回收.节点天数).length, 外贸进程数: Object.keys(组织规则.超时回收.外贸节点天数 ?? {}).length, 起算日: 组织规则.超时回收.起算日 },
+    粘贴直写授权未含: 粘贴开关值of("paste_direct_write", 能力库值) && !新功能开着(直写功能键),
     字段权限表改过: Object.values(字段表).some((行) => Object.keys(行 ?? {}).length > 0),
     飞书: { 推送凭据齐了: !!推送?.配了应用, 通讯录凭据齐了: !!飞书源?.凭据.齐了, 通讯录间隔分钟: 飞书源?.间隔分钟 ?? 60 },
     录音: {
@@ -164,6 +173,7 @@ const 单键开关: Record<string, 开关键> = {
   [扫库检测开关key]: "scan_detect",
   [重复咨询沉睡开关key]: "repeat_sleep_assign",
   [待认领提醒开关key]: "pending_claim_remind",
+  ...(Object.fromEntries(粘贴开关们.map((x) => [能力键前缀 + x.键, x.k])) as Record<string, 开关键>),
   [市场判定开关key]: "market_judge",
 };
 const 单键动作 = (summary: string): string | null =>
@@ -208,7 +218,7 @@ export async function 读开关改动(): Promise<开关改动 | 拒> {
     if (!上次[k]) 上次[k] = { 谁: 行.userName || "系统", at: 行.at.toISOString(), 动作 };
   };
   const 规则行们 = 行们.filter((r) => r.entityId === "orgRules");
-  const 规则开关们: 开关键[] = ["hold_cap", "node_timeout", "node_advance", "first_two", "fill_period", "push_perm", "tri_state", "record_only", "record_only_recall"];
+  const 规则开关们: 开关键[] = ["hold_cap", "node_timeout", "node_advance", "first_two", "push_perm", "tri_state", "record_only", "record_only_recall"];
   for (const r of 行们) {
     if (r.entity === "EntOrgSync") {
       const 动作 = 单键动作(r.summary);

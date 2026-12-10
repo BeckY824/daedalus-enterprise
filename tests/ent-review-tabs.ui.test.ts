@@ -42,7 +42,7 @@ beforeAll(async () => {
     window.__画=(o)=>{
       let 里;
       if(o.页==='block'){
-        里=<BoardBlockers 开 全部={o.全部??true} 栏={栏} 已解决共={1} 统计={统计} 项目们={[{id:'p0',name:'华东二期产线改造项目'+长}]} 原因们={[{id:'r1',name:'价格',status:'启用'}]} 筛={o.筛??{}}/>;
+        里=<BoardBlockers 开 全部={o.全部??true} 栏={o.多?{...栏,待接受:Array.from({length:o.多},(_,i)=>卡(10+i,'待接受'))}:栏} 已解决共={1} 统计={统计} 项目们={[{id:'p0',name:'华东二期产线改造项目'+长}]} 原因们={[{id:'r1',name:'价格',status:'启用'}]} 筛={o.筛??{}}/>;
       } else if(o.页==='talk'){
         const n=o.行数??4;
         里=<BoardTalks 数={{总数:o.总数??n,页:1,行:沟通(n)}} 段={o.段??'all'} 区间={o.区间} 方式={o.方式??''} 只看自己={false} 缺={o.缺==null?undefined:{总数:o.缺,行:缺行(Math.min(5,o.缺))}}/>;
@@ -85,6 +85,10 @@ const 分布 = { 总数: 9, 按主体: [{ 主体: "客户", 数: 5 }, { 主体: 
 it("卡点（R-A）：筛选条 / 概况卡 / 三栏各一块；点原因行写 br=、回第一页、ownerId 照带；范围三档", async () => {
   const { page, errors } = await 打开({ 页: "block" }, 1280, "/overview?tab=block&ownerId=u1&p=2");
   expect(await page.locator(".rbk-col").evaluateAll((els) => els.map((e) => e.getAttribute("aria-label")))).toEqual(["待接受的卡点", "处理中的卡点", "已解决的卡点"]);
+  // 预览包 C · P3-2：三栏等宽（没卡点的栏不再缩成 200，有卡点的栏不再占到一半多）
+  const 栏宽 = await page.locator(".rbk-col").evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().width)));
+  expect(栏宽.length).toBe(3);
+  expect(Math.max(...栏宽) - Math.min(...栏宽), `栏宽 ${栏宽}`).toBeLessThanOrEqual(1);
   // 栏头写「待接受（2）」，不再用状态胶囊
   expect((await page.locator(".rbk-col .rbk-card-t").allInnerTexts()).map((t) => t.replace(/\s+/g, ""))).toEqual(["待接受（2）", "处理中（1）", "已解决（1）"]);
   const 概况 = page.locator('section[aria-label="卡点概况"]');
@@ -211,7 +215,7 @@ it("数据 · 现在：六格 KPI、链接、逾期有数标红；卡点摘要 +
   expect(await 格.nth(5).getAttribute("href")).toBe("/projects?f=due-soon");
   expect(await 格.nth(1).locator(".rkpi-v").getAttribute("class")).toContain("rkpi-v-hot");
   expect(await 格.nth(2).locator(".rkpi-v").getAttribute("class")).not.toContain("rkpi-v-hot");
-  expect((await page.locator('.rkpi-pair section[aria-label="卡点"] .rkpi-blk-sum').innerText()).replace(/\s+/g, "")).toBe("未解决9条·按阻碍主体前3：客户5、某个特别长特别长特别长特别长特别长的阻碍主体3、没填1");
+  expect((await page.locator('.rkpi-pair section[aria-label="卡点"] .rkpi-blk-sum').innerText()).replace(/\s+/g, "")).toBe("未解决卡点9条·原因前三：客户5、某个特别长特别长特别长特别长特别长的阻碍主体3、没填1");
   const 警 = page.locator(".rkpi-warn li");
   expect(await 警.count()).toBe(2);
   expect(await 警.first().innerText()).toMatch(/要回公海的项目0[\s\S]*潜客培育 · 小0[\s\S]*2026-11-02 收回/);
@@ -262,4 +266,48 @@ it.each([1024, 1366])("Windows %ipx + 超长名字：三个页签都不横向溢
   expect(new Set(kpi).size).toBeLessThanOrEqual(2);
   await 单行省略(数.page, ".rkpi-warn-n", ".rkpi-warn-a");
   await 数.page.close();
+});
+
+it("卡点 D2：待接受栏首屏 8 条 + 展开其余；空栏与有卡栏等高、空态居中；项目名单行整字省略", async () => {
+  const { page, errors } = await 打开({ 页: "block", 多: 11 }, 1280, "/overview?tab=block");
+  const 栏 = page.locator('.rbk-col[aria-label="待接受的卡点"]');
+  expect(await 栏.locator("article.bk-card").count()).toBe(8);
+  expect((await 栏.locator(".rbk-card-t").innerText()).replace(/\s+/g, "")).toBe("待接受（11）");
+  const 展开 = 栏.getByRole("button", { name: /展开其余 3 条/ });
+  expect(await 展开.count()).toBe(1);
+  await 展开.click();
+  expect(await 栏.locator("article.bk-card").count()).toBe(11);
+  // 项目名：单行省略号；全文由全局 TruncTip 悬停显示（不挂原生 title，scheme-c-guard）
+  const 名 = await 栏.locator(".bk-proj").first().evaluate((e) => ({ ws: getComputedStyle(e).whiteSpace, to: getComputedStyle(e).textOverflow, t: e.getAttribute("title") ?? "", 全: e.textContent ?? "" }));
+  expect(名.ws).toBe("nowrap"); expect(名.to).toBe("ellipsis"); expect(名.全.length).toBeGreaterThan(10);
+  expect(errors).toEqual([]); await page.close();
+  // 空栏：三栏等高，空态在栏内水平居中
+  const 空 = await 打开({ 页: "block", 多: 3 }, 1280, "/overview?tab=block");
+  const 高 = await 空.page.locator(".rbk-col").evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().height)));
+  expect(Math.max(...高) - Math.min(...高), `栏高 ${高}`).toBeLessThanOrEqual(1);
+  await 空.page.close();
+});
+
+it("卡点 D2：bv=list 出只读列表（有认领钮、没有三栏）；点「列表」写 bv=list、点回「看板」去掉", async () => {
+  const { page, errors } = await 打开({ 页: "block" }, 1280, "/overview?tab=block&bv=list");
+  expect(await page.locator(".rbk-col").count()).toBe(0);
+  const 表 = page.getByRole("table", { name: "卡点列表" });
+  expect(await 表.locator("tbody tr").count()).toBe(4);
+  expect(await 表.locator("thead th").allInnerTexts()).toEqual(["项目 / 客户", "状态", "级别与影响", "阻碍原因", "发布人", "已开天数", "操作"]);
+  expect(await 表.getByRole("button", { name: /^认\s*领$/ }).count()).toBe(2);
+  expect(await page.getByLabel("卡点视图").locator(".ant-segmented-item-selected").innerText()).toBe("列表");
+  expect(await 不溢出(page)).toBe(true);
+  await page.getByLabel("卡点视图").locator(".ant-segmented-item", { hasText: "看板" }).click();
+  expect(await 去了(page)).toEqual(["/overview?tab=block"]);
+  expect(errors).toEqual([]); await page.close();
+  const 板 = await 打开({ 页: "block" }, 1280, "/overview?tab=block");
+  await 板.page.getByLabel("卡点视图").locator(".ant-segmented-item", { hasText: "列表" }).click();
+  expect(await 去了(板.page)).toEqual(["/overview?tab=block&bv=list"]);
+  await 板.page.close();
+  // 窄屏：整页不横滚（列表在自己的容器里滚）
+  for (const w of [390, 768, 1024, 1199]) {
+    const 窄 = await 打开({ 页: "block" }, w, "/overview?tab=block&bv=list");
+    expect(await 不溢出(窄.page), `宽 ${w} 整页横滚`).toBe(true);
+    await 窄.page.close();
+  }
 });

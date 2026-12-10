@@ -7,6 +7,7 @@ import { 负责人显示名, 无负责人占位邮箱 } from "@/lib/pool";
 import { 软删开着, 软删客户, 回收站保留天数, 删除挡 } from "@/lib/enterprise/soft-delete";
 import { businessDayjs } from "@/lib/business-clock";
 import { hasVisibleText } from "@/lib/form-validation";
+import { 新建客户名必填话 } from "@/lib/enterprise/fullname-hint";
 
 import { scheduleValue, parseSignDate } from "@/lib/schedule-date";
 
@@ -34,7 +35,10 @@ import {
 import { FOLLOW_STATUSES, DECISION_STATUSES, OPP_STAGES } from "@/lib/constants";
 import { 客户存了推项目 } from "@/lib/project/auto-advance";
 import { recordAudit, describeCustomerChanges } from "@/lib/audit";
+import { 接手方已有效沟通, 接手方在跟进话, 原负责人停用话, 能撤回的转让, 理由上限 } from "@/lib/enterprise/line-withdraw";
+import { notify } from "@/lib/enterprise/notify";
 import { 唯一负责人, 不能当负责人, 不能接收 } from "@/lib/owners";
+import { 客户分出后只能销售 } from "@/lib/enterprise/owner-sales-only";
 import { getBusiness } from "@/lib/business";
 import { 写签约金额, 带币种, 商机币种, 签约币种, 签约金额, 签约合计 } from "@/lib/money-db";
 import { 金额 as 显示金额, 是币种, 规整币种 } from "@/lib/currency";
@@ -44,7 +48,8 @@ import { 同号条件, 分机留存起 } from "@/lib/phone-dedupe";
 import { 同邮箱条件, 同微信条件, 同阿里条件, 邮箱键 } from "@/lib/email-dedupe";
 import { 转让说明上限, type 带走数, type 转走项目预览, type 同事在推条 } from "@/lib/carry-over";
 import { 分片, 分段查 } from "@/lib/sql-chunk";
-import { 带走并记下在事务里, 还带过来的活, 还项目, 带过来对不上, 数转走的项目, 数进手的持有项目, 同事在推的项目, type 带走的, type 逐项选项 } from "@/lib/carry-over-db";
+import { 查并改跟进状态 } from "@/lib/enterprise/bulk-follow-status-db";
+import { 带走并记下在事务里, 还带过来的活, 还项目, 重建带走的, 带过来对不上, 数转走的项目, 数进手的持有项目, 同事在推的项目, type 带走的, type 逐项选项 } from "@/lib/carry-over-db";
 import { 等确认的申请移交, 作废申请移交 } from "@/lib/enterprise/handover-void";
 import { 同事项目保留知会 } from "@/lib/enterprise/notice-sources";
 import { 记转让异议入口 } from "@/lib/enterprise/objection";
@@ -55,6 +60,7 @@ import { 还待分配状态 } from "@/lib/enterprise/market-transfer";
 import { 记换负责人, 是我刚换的, 删被撤的换负责人记录, 公海前负责人, 取转让留痕 } from "@/lib/owner-log-db";
 import { 撤回项目公海 } from "@/lib/enterprise/pool-undo";
 import { 企业版 } from "@/lib/enterprise/switch";
+import { 能力 } from "@/lib/capability";
 import { 客户显名, 客户引, 全称或显名, 显名列 } from "@/lib/enterprise/customer-title";
 import { 公海名打码 } from "@/lib/enterprise/phone-mask";
 import { 落到渠道 } from "@/lib/enterprise/channel-main";
@@ -63,6 +69,7 @@ import { 能转让客户, 是系统管理员, 转自己客户要申请 } from "@
 import { 改客户挡, 公海先领话, 同事名下事项挡 } from "@/lib/enterprise/follow-perm";
 import { 有同事在推的客户, 同事在推不能删话, 同事在推项目说法 } from "@/lib/enterprise/colleague-projects";
 import { 权限组织, 读组织 } from "@/lib/enterprise/org";
+import { 条线的线 } from "@/lib/enterprise/line-viewer";
 import { 补潜客培育, 要补潜客培育 } from "@/lib/project/nurture";
 import { 只用项目挡老入口 } from "@/lib/enterprise/project-only";
 import { 算市场转客户 } from "@/lib/enterprise/market-transfer";
@@ -79,7 +86,7 @@ import { 号码记到主联系人 } from "@/lib/enterprise/primary-contact-numbe
 import { 撞号说法, 撞号说法详, 撞到的字段 } from "@/lib/enterprise/dupe-say";
 import { 入口建档向导, 号码撞上, 客户名查重, 名撞放行, 名撞说法, type 名撞结论 } from "@/lib/enterprise/dupe-ledger";
 import { setOppStatus } from "../opportunities/actions";
-import { 认得, 联系人带号 } from "@/lib/project/hook";
+import { 认得, 联系人带号, 接着号们 } from "@/lib/project/hook";
 import { 市场判定闸, 落市场判定, 市场判定终止 } from "@/lib/enterprise/market-judge-entry";
 import { 合成建档提示, 判不合格 } from "@/lib/enterprise/market-judge-core";
 import { 看得到的客户, 客户的项目数, 持有上限起点, 写前核上限, 整批或不做, 整批超上限 } from "@/lib/project/db";
@@ -304,7 +311,7 @@ function 企业版客户太长(叫法: string, 交: { name?: string | null; rema
 
 /**
  * 企业版主表新几格（迁移 072）：简称、地址、分配方式、客户类型、客户属性、业务线。没交的格不进结果（不写、不比对）。
- * 字典格（分配方式 custAssign、客户类型 custType 迁移 092、客户属性 custAttr 迁移 104）：得是字典里启用中的一项，
+ * 字典格（客户档案分配方式 assign、客户类型 custType 迁移 092、客户属性 custAttr 迁移 104）：得是字典里启用中的一项，
  * 原值停用了（10-31 换过一套）原样交回也认
  */
 async function 规整企业资料(
@@ -327,7 +334,7 @@ async function 规整企业资料(
     if (!详.ok) return { ok: false, error: 详.error };
     企资料.addrDetail = 详.值;
   }
-  for (const [格, 字典, 叫法] of [["assignWay", "custAssign", "客户分配"], ["customerType", "custType", "客户类型"], ["customerAttr", "custAttr", "客户属性"]] as const) {
+  for (const [格, 字典, 叫法] of [["assignWay", "assign", "客户分配"], ["customerType", "custType", "客户类型"], ["customerAttr", "custAttr", "客户属性"]] as const) {
     const 交的 = 交[格];
     if (交的 === undefined) continue;
     const v = (交的 ?? "").trim() || null;
@@ -346,13 +353,17 @@ async function 规整企业资料(
 const 换负责人请用转让话 = "换负责人请用「转让」，要填原因";
 
 export async function saveCustomer(input: CustomerInput, 接着?: unknown, 入口输入?: string): Promise<SaveCustomerResult> {
+  // 联系人上的号码（建档向导 / 首页 AI 建档）挂在登记过的「接着」上（hook.ts 记接着号们），只在 认得(接着) 时取；不设函数参数，浏览器直调塞不进来
   const me = await requireUser();
   // 入口白名单（E-850 审查）：前端能直接调到这个动作，入口只认「建档向导」一种，别的值一律当没带，不信任意字符串
   const 入口 = 入口输入 === 入口建档向导 ? 入口输入 : undefined;
   // 名字只有空格不收（第二轮 r2-data：原来存出一条没有名字的）。
-  // 企业版客户全称选填（11-19 用户「新增客户里面：客户名称设为不必填」，P-抬头-16）：新建弹窗、建档向导、AI 建档卡都走这里，
-  // 空着（含只有空格）照存空串；认是哪家靠号码（照旧必填）和客户编号，显示走抬头 / 客户显名（lib/enterprise/customer-title.ts）
-  if (企业版()) input = { ...input, name: hasVisibleText(input.name) ? input.name : "" };
+  // 企业版客户全称：11-19 曾选填，12-08 起页面上新建必填（E-1033，见下）；编辑时老空名客户照旧存空串，显示走抬头 / 客户显名（lib/enterprise/customer-title.ts）
+  // E-1033（12-08 Even「客户名改成新建时必填，页面上新建不填不让保存；导入可以留空」）：页面上新建（没带 id）空名拒，服务端为准；
+  // 编辑（带 id）仍可空着（已有空名客户不强制补）。导入不走这里（import-actions / enterprise-import 各自的落库）
+  if (企业版()) {
+    input = { ...input, name: hasVisibleText(input.name) ? input.name : "" };
+  }
   else if (!hasVisibleText(input.name)) return { ok: false, error: "请填写姓名" };
   const b = await getBusiness();
   const labels = customerFieldLabels(b);
@@ -368,6 +379,9 @@ export async function saveCustomer(input: CustomerInput, 接着?: unknown, 入�
   if (input.id && await 同事的客户(defaultClient, input.id)) return { ok: false, error: await 只读话(defaultClient) };
   const 改挡 = await 改客户挡(me, input.id);
   if (改挡) return { ok: false, error: 改挡 };
+  // E-1033：权限挡一律先于参数校验，新建空名在所有权限挡之后、任何写库之前拦（服务端为准）
+  // 审查建议（T-0307）：编辑时只有「原来就是空名」的老客户可以留空，原来有名字的不许清空（读原值比对）
+  if (企业版() && !hasVisibleText(input.name) && (!input.id || hasVisibleText(改前?.name))) return { ok: false, error: 新建客户名必填话 };
   // 编辑里换了负责人：同转让（只转自己的；管理、总管理随便转）
   // 旧表单：打开表单时的负责人（base）和这次提交的一样 = 用户没动负责人，只是别人刚把客户转走了；负责人字段换成库里现值、照常保存，
   // 不拿「请用转让」去拦一个只改了备注的人。只有用户真改了负责人（提交值和 base 不同）才往下拦。base 是客户端交的，伪造成和提交值一样
@@ -485,9 +499,11 @@ export async function saveCustomer(input: CustomerInput, 接着?: unknown, 入�
     }
   }
 
+  // 本次提交的号码（二次新建挡、名字放行 / 名字查重共用一组；P-挂靠-06）
+  const 提交号们: (string | null)[] = [企号?.ok ? 企号.值 : null, 企电话?.ok ? 企电话.值 : null, phone, ...接着号们(接着)];
   // E-850：手工建档也接二次新建挡（同一号码 30 天内第二次新建 → 转直属上级审批）；只拦新建，编辑不走
   if (企业版() && !改前) {
-    const 话 = await 二次新建挡号码(me, [企号?.ok ? 企号.值 : null, 企电话?.ok ? 企电话.值 : null, phone], input);
+    const 话 = await 二次新建挡号码(me, 提交号们, input);
     if (话) return { ok: false, error: 话 };
   }
 
@@ -564,8 +580,8 @@ export async function saveCustomer(input: CustomerInput, 接着?: unknown, 入�
     撞的是自己名下的只说「你名下已有」；公海、没负责人的不提示。第一期不做强录。编辑不查（改名不算新建）
   */
   // E-850：确认卡点过「不是同一客户」（24 小时内、撞的每位都点过）的，名字撞也放行；30 天二次新建挡上面已按号码照判
-  if (企业版() && !改前 && !(await 名撞放行(me.id, input.name, input.school))) {
-    const 名撞 = await 客户名查重(me.id, await 读的我(defaultClient), input.name, input.school, 入口);
+  if (企业版() && !改前 && !(await 名撞放行(me.id, input.name, input.school, 提交号们))) {
+    const 名撞 = await 客户名查重(me.id, await 读的我(defaultClient), input.name, input.school, 入口, 提交号们);
     if (名撞) return { ok: false, error: 名撞说法(名撞, b.customer), 撞号: 名撞 };
   }
 
@@ -743,6 +759,8 @@ export async function saveCustomer(input: CustomerInput, 接着?: unknown, 入�
     // 编辑换负责人、新建给别人 = 接收，回收暂停的人也挡（Even：暂停接收新的分配和转让）；新建给自己不挡
     const 不行 = 改前 || salesOwnerId !== me.id ? await 不能接收(salesOwnerId) : await 不能当负责人(salesOwnerId);
     if (不行) return { ok: false, error: 不行 };
+    // T-0226：已分出的客户负责人只能是销售（编辑客户换负责人）
+    if (改前) { const 非销售 = await 客户分出后只能销售(salesOwnerId, [改前.id]); if (非销售) return { ok: false, error: 非销售 }; }
     // E-926 二：公海转回冷却（先回收暂停、再冷却）
     if (改前) { const 冷却满 = await 客户冷却问题([改前.id], salesOwnerId, me.id); if (冷却满) return { ok: false, error: 冷却满 }; }
   }
@@ -811,7 +829,7 @@ export async function saveCustomer(input: CustomerInput, 接着?: unknown, 入�
       看全部：团队版业务员录到同事已有的号码也要挡，和线索转客户同一条（上面那次查重只看得到自己的）
     */
     const 起 = await 分机留存起();
-    // 销售自己建档、记在自己名下：客户分配空着就记「自持」（11-17，customer-assign-way.ts）；表单里选了的不改
+    // 销售自己建档、记在自己名下：客户分配空着就记「个人自持」（11-17，customer-assign-way.ts）；表单里选了的不改
     const 记自持 = await 建档记自持(me, salesOwnerId);
     // 市场成员建档直接给销售（新建客户页、只建客户）：带的潜客培育项目进线索验证（审核 11-18）；建档向导先落在我名下、转客户时再推
     // 选了项目分配方式、指定给销售算市场转客户的：先建在自己名下（这里是 false），由 落新客户分配 → 转客户给销售 推节点
@@ -845,7 +863,7 @@ export async function saveCustomer(input: CustomerInput, 接着?: unknown, 入�
       }
       // 客户编号（11-17 PR-1）：同一个事务里取号，建不成号跟着回滚
       const created = await tx.customer.create({ data: await 带客户编号(tx, data) });
-      if (记自持) await 补客户分配(tx, created.id, 客户分配序号.自持);
+      if (记自持) await 补客户分配(tx, created.id, 客户分配序号.个人自持);
       // 企业版选了邮箱 / 微信类型的号不再写进客户档案（E-260：客户本身没有号码，记到主联系人）
       await 写外贸档案(tx, created.id, 档案.data, false);
       if (认得(接着)) await 接着(tx, created.id);
@@ -1493,6 +1511,9 @@ async function assignSalesOwner内(ids: string[], salesOwnerId: string, 原因?:
   // 没设角色的人、只读管理员不能接（交接也一样，原来能交接给管理员，11-03 完成度 C3-1）
   const 不行 = await 不能接收(salesOwnerId);
   if (不行) return { ok: false, error: 不行 };
+  // T-0226：已分出的客户负责人只能是销售（批量转让 / 单个转让 / 客户页转让都走这里）
+  const 非销售 = await 客户分出后只能销售(salesOwnerId, ids);
+  if (非销售) return { ok: false, error: 非销售 };
   // E-926 二：公海转回冷却（先回收暂停、再冷却）；本人转给原负责人的也算（他被收回过）
   const 冷却满 = await 客户冷却问题(ids, salesOwnerId, me.id);
   if (冷却满) return { ok: false, error: 冷却满 };
@@ -1874,6 +1895,69 @@ export async function 撤销改负责人(原值: { id: string; 值: string }[], 
   return { ok: true, updated: 退了.length, unchanged: ids.length - 退了.length, missing: 0 };
 }
 
+/**
+ * 条线总管理撤回本线同事发起的转让（P-转-59，E-881 二）：规则和判定见 lib/enterprise/line-withdraw.ts。
+ * 成立后和发起人自己撤销一样：负责人还给原负责人、被撤那条换负责人记录删掉，次数和钟照 M-公海-48（含 7 天护栏）还原；
+ * 作废这次转让的异议；写操作日志（理由、操作人身份）；通知发起人和接手方（带理由）。发起人自己撤销（撤销改负责人）不动
+ */
+export async function 条线撤回转让(customerId: string, 理由: string): Promise<{ ok: true } | { ok: false; error: string }> {
+  const me = await requireUser();
+  if (!能力("customer-pool")) return { ok: false, error: "没有这个功能" };
+  // 权限挡先于参数校验：不是条线总管理，不看理由直接回
+  const 组织 = await 权限组织();
+  if (!组织 || !条线的线(组织, me.id)) return { ok: false, error: "只有条线总管理能撤回本线同事发起的转让" };
+  const 说明 = (理由 ?? "").trim().slice(0, 理由上限);
+  if (!说明) return { ok: false, error: "撤回要写理由" };
+  const 判 = await 能撤回的转让(me, customerId, 说明, new Date());
+  if (!判.ok) return { ok: false, error: 判.error };
+  // 同 撤销改负责人：动到负责人之前先钉住老签约（要在事务外）
+  await 钉住老签约();
+  const 作废的待裁定: EntTransferObjection[] = [];
+  let 在跟进 = false;
+  let 原人停用 = false;
+  const 成了 = await 看全部(() => 查完再写(async (tx) => {
+    作废的待裁定.length = 0;
+    在跟进 = false;
+    原人停用 = false;
+    // 判定后、进事务前发起人自撤又重转的：最近那条换负责人记录已不是判定时那条，撤回会删掉新的转让、按旧时刻算带走窗口，所以这里核同一条
+    const 现最近 = await tx.customerOwnerLog.findFirst({ where: { customerId }, orderBy: [{ at: "desc" }, { id: "desc" }], select: { id: true } });
+    if (现最近?.id !== 判.记录id) return false;
+    // 有效沟通在事务里再复查一次（判定后接手方刚记的）
+    if (await 接手方已有效沟通(customerId, 判.接手方, 判.转让时刻, new Date(), tx)) { 在跟进 = true; return false; }
+    // 原负责人在职也在事务里复查（判定后刚停用的，不能把客户还给停用的人）
+    if (!(await tx.user.findFirst({ where: { id: 判.原负责人, active: true }, select: { id: true } }))) { 原人停用 = true; return false; }
+    const 还在 = await tx.customer.updateMany({ where: { id: customerId, salesOwnerId: 判.接手方 }, data: { salesOwnerId: 判.原负责人 } });
+    if (还在.count !== 1) return false;
+    await 删被撤的换负责人记录(tx, customerId, 判.原负责人, 判.接手方, me.id);
+    // 带过来的活和项目也还给原负责人（M-公海-48：撤销 = 没发生过）；第三方拿不到浏览器清单，服务端按 carriedFrom / 转让痕重建
+    const 带 = await 重建带走的(tx, customerId, 判.原负责人, 判.接手方, 判.转让时刻, 判.发起人);
+    await 还带过来的活(tx, 带, customerId, 判.接手方, 判.原负责人);
+    await 还项目(tx, 带.项目, customerId, 判.接手方, 判.原负责人, me.id);
+    const 条件 = { customerId, operatorUserId: 判.发起人, toOwnerId: 判.接手方 };
+    作废的待裁定.push(...(await tx.entTransferObjection.findMany({ where: { ...条件, status: 异议待裁定 } })));
+    await tx.entTransferObjection.updateMany({ where: { ...条件, status: { in: [异议可提, 异议待裁定] } }, data: { status: 异议已撤销, judgeNote: "转让已被条线总管理撤回，异议作废" } });
+    return true;
+  }));
+  if (!成了 && 在跟进) return { ok: false, error: 接手方在跟进话 };
+  if (!成了 && 原人停用) return { ok: false, error: 原负责人停用话 };
+  if (!成了) return { ok: false, error: "这位客户的负责人刚又被改过，没有撤回；请刷新再看" };
+  if (作废的待裁定.length) await 通知撤销作废异议(作废的待裁定).catch((e) => console.warn("[异议] 撤回作废通知没发出：", e));
+  const 名 = new Map((await prisma.user.findMany({ where: { id: { in: [me.id, 判.发起人, 判.接手方, 判.原负责人] } }, select: { id: true, name: true } })).map((u) => [u.id, u.name]));
+  const 客 = await 看全部(() => prisma.customer.findUnique({ where: { id: customerId }, select: { name: true } }));
+  await recordAudit({
+    user: me, action: "assign", entity: "Customer", entityId: customerId,
+    summary: `条线总管理「${名.get(me.id) ?? me.id}」撤回了「${名.get(判.发起人) ?? 判.发起人}」发起的转让：负责人由「${名.get(判.接手方) ?? 判.接手方}」改回「${名.get(判.原负责人) ?? 判.原负责人}」，理由：${说明}`,
+    detail: { ids: [customerId], 条线总管理撤回: true, 操作人身份: "条线总管理", 理由: 说明, 发起人: 判.发起人, 接手方: 判.接手方, 改回: 判.原负责人 },
+  });
+  await notify([判.发起人, 判.接手方].filter((u) => u !== me.id), {
+    kind: "交接", title: `转让被条线总管理撤回：${客?.name ?? "客户"}`,
+    body: `${名.get(me.id) ?? "条线总管理"} 撤回了这次转让（由 ${名.get(判.发起人) ?? "发起人"} 发起，接手方 ${名.get(判.接手方) ?? "接手方"}），客户已改回 ${名.get(判.原负责人) ?? "原负责人"}。理由：${说明}`,
+    link: `/customers/${customerId}`, key: `line-withdraw:${customerId}:${判.记录id}`,
+  }).catch((e) => console.warn("[通知] 撤回转让没发出：", e));
+  revalidateCustomer();
+  return { ok: true };
+}
+
 /** 撤销改负责人的事务超时：500 位以下用默认 15 秒（同单条），500 位及以上给 60 秒（不低于转让那一侧：接待分配写 30 秒、确认交接 30 秒） */
 function 撤销事务超时(位数: number): number {
   return 位数 >= 500 ? 60_000 : 15_000;
@@ -1898,16 +1982,9 @@ export async function bulkFollowStatus(ids: string[], followStatus: string): Pro
     if (改挡) return { ok: false, error: 改挡 };
   }
 
-  const already = await prisma.customer.count({ where: { id: { in: ids }, followStatus } });
-  // 先记下每位原来的状态，给撤销用（排查 D1）
-  const 要改的 = await prisma.customer.findMany({
-    where: { id: { in: ids }, followStatus: { not: followStatus } },
-    select: { id: true, followStatus: true },
-  });
-  const res = await prisma.customer.updateMany({
-    where: { id: { in: 要改的.map((c) => c.id) }, followStatus: { not: followStatus } },
-    data: { followStatus },
-  });
+  // 读 / 写都按 500 一段（ids 可达跨页全选的上千位，带 not 的 where Prisma 不拆批）：见 bulk-follow-status-db.ts；先记下每位原来的状态给撤销用（排查 D1）
+  const { already, 要改的, count } = await 查并改跟进状态(ids, followStatus);
+  const res = { count };
 
   if (res.count) {
     await recordAudit({
@@ -2337,6 +2414,8 @@ export async function patchCustomer(id: string, key: PatchableKey, value: string
     if (typeof v !== "string" || !v || !(await 在职(v))) return { ok: false, error: "负责人不存在或已停用" };
     const 不行 = await 不能接收(v);
     if (不行) return { ok: false, error: 不行 };
+    const 非销售 = await 客户分出后只能销售(v, [id]); // T-0226：就地改负责人
+    if (非销售) return { ok: false, error: 非销售 };
     const 冷却满 = await 客户冷却问题([id], v, me.id); // E-926 二：先回收暂停、再冷却
     if (冷却满) return { ok: false, error: 冷却满 };
     const 验 = await 验证中挡([id], v);
@@ -2377,6 +2456,8 @@ export async function patchCustomer(id: string, key: PatchableKey, value: string
     if (!原) return { ok: false, error: `这条${b.customer}已被删除` };
     const 名 = hasVisibleText(v) ? (v as string).trim() : "";
     if (名 === 原.name) return { ok: true, 值: 原.name };
+    // T-0353（E-1033 同口径）：原来有名字的不许清空，明确提示；原本就空名的老客户不受影响（名 === 原.name 已先放行）
+    if (企业版() && !名 && hasVisibleText(原.name)) return { ok: false, error: 新建客户名必填话 };
     const 太长 = 企业版客户太长(b.customer, { name: 名 }, 原);
     if (太长) return { ok: false, error: 太长 };
     data.name = 名;
@@ -2387,7 +2468,7 @@ export async function patchCustomer(id: string, key: PatchableKey, value: string
   } else if (key === "assignWay") {
     const 原 = await prisma.customer.findUnique({ where: { id }, select: { assignWay: true } });
     if (!原) return { ok: false, error: `这条${b.customer}已被删除` };
-    if (v && v !== 原.assignWay && !(await 可选项("custAssign")).includes(v)) return { ok: false, error: `客户分配「${v}」不在可选范围内，请刷新后重选` };
+    if (v && v !== 原.assignWay && !(await 可选项("assign")).includes(v)) return { ok: false, error: `客户分配「${v}」不在可选范围内，请刷新后重选` };
     data.assignWay = v || null;
   } else if (key === "customerType") {
     const 原 = await prisma.customer.findUnique({ where: { id }, select: { customerType: true } });

@@ -9,7 +9,7 @@ import { prisma, defaultClient } from "@/lib/prisma";
 import { 历史负责人of, 我放出去的公海客户 } from "@/lib/owner-log-db";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 列无效凭证 } from "@/lib/enterprise/invalid-attach-gate";
-import { 页面能改沟通, 页面能删沟通, 改客户挡of } from "@/lib/enterprise/follow-perm";
+import { 页面能改沟通, 页面能删沟通, 改客户挡of, 客户事项挡of } from "@/lib/enterprise/follow-perm";
 import { 企业版只用项目 } from "@/lib/enterprise/project-only";
 import { 拦原负责人 } from "@/lib/enterprise/pool-rules";
 import { requireUser } from "@/lib/auth";
@@ -60,6 +60,8 @@ import { 客户在市场手里 } from "@/lib/enterprise/market-transfer";
 import { 页面可自动分配, 暂不分配项目of, 市场分配限指定 } from "@/lib/enterprise/cust-auto-assign";
 import { 客户默认分配方向 } from "@/lib/enterprise/assign-direction-db";
 import { 读组织 } from "@/lib/enterprise/org";
+import { 详情页撤回入口 } from "@/lib/enterprise/line-withdraw";
+import { 最近一条kind } from "@/lib/owner-log";
 import { 有待驳回申请 } from "@/lib/enterprise/restore-request";
 import { 系统管理员们 } from "@/lib/enterprise/tri-state-people";
 import { 驳回恢复申请 } from "@/app/(app)/notice-actions";
@@ -144,6 +146,8 @@ export default async function CustomerDetailPage({
     }
     return <RestrictedCustomerDetail key={id} 数据={受限} />;
   }
+  // 页面手里已有的客户行（负责人、公海标记）：下面 页面能改沟通 / 页面能删沟通 带上它们，不再各按 id 查一遍客户
+  const 已取客户行 = { salesOwnerId: customer.salesOwnerId, 在公海: !!customer.pool };
   // 叫你的那条已经做完 / 删了：照旧摆最早那条没做完的
   if (要看的计划 && customer.plans.length === 0) {
     customer.plans = await prisma.followPlan.findMany({ where: { customerId: id, done: false }, orderBy: [{ plannedAt: "asc" }, { id: "asc" }] });
@@ -165,7 +169,7 @@ export default async function CustomerDetailPage({
   const 全部联系人idP = 挂来的P.then((挂来的) => [...customer.contacts.map((c) => c.id), ...挂来的.map((x) => x.contact.id)]);
   // 这一屏要读的字典先说一声，合成两句（客户层 7 类 + 项目区那几类，lib/enterprise/dict.ts 预读页面字典）
   // 记沟通表单的沟通方式、发起主体也一起（11-22 页面切换提速 C3：原来表单打开时各调一次 server action，和背调那次串着排队）
-  if (企) 预读页面字典(["custStatus", "custType", "custAttr", "custAssign", "contactTitle", "contactKind", "transfer", "followMethod", "followInitiator", ...(只项目 ? 项目详情字典们 : [])]);
+  if (企) 预读页面字典(["custStatus", "custType", "custAttr", "assign", "contactTitle", "contactKind", "transfer", "followMethod", "followInitiator", ...(只项目 ? 项目详情字典们 : [])]);
   const 规则P = 只项目 ? 生效组织规则() : null;
   // 企业版只用项目：商机一节换成这位名下的项目（10-26）；库里存着旧节点名 / 旧结局的按企业版的新名显示（10-31 改名）
   // 先摆成 promise：项目区（读项目区）挂在它后面和下面的大 Promise.all 并行（第 2 批审查 #4）
@@ -234,14 +238,14 @@ export default async function CustomerDetailPage({
     // 企业版客户改版（定稿 P5）：关联客户卡片、联系人号码类型、分配方式
     企 ? 关联客户们(customer.id) : null,
     企 ? 页面号码种类表().then((t) => t.map((x) => ({ 名: x.名, kind: x.kind, active: x.active }))) : undefined,
-    企 ? 页面可选项("custAssign") : undefined,
+    企 ? 页面可选项("assign") : undefined,
     企 ? 页面可选项("custType") : undefined,
     规则P,
     企 ? 全部联系人idP.then(async (ids) => Object.fromEntries((await 附件个数(defaultClient, { contactIds: ids })).联系人)) : null,
     // 下面这几样原来在 JSX 里一个个 await，各等一轮库（11-01 速度闸门：按组织看那组客户详情超 300ms），并进来一起取
     // 沟通（11-09 M-权限-09 原口径）：改 = 身为负责人的管理，删 = 系统管理员或身为负责人的管理（lib/enterprise/follow-perm.ts，服务端 saveFollowUp / deleteFollowUp 同样拦）
-    企 ? 页面能改沟通(me, customer.id) : true,
-    企 ? 页面能删沟通(me, customer.id) : true,
+    企 ? 页面能改沟通(me, customer.id, 已取客户行) : true,
+    企 ? 页面能删沟通(me, customer.id, 已取客户行) : true,
     企 ? 页面字典("custStatus") : null,
     企 ? 页面可选项("contactTitle") : undefined,
     企 ? 页面可选项("custAttr") : undefined,
@@ -315,6 +319,8 @@ export default async function CustomerDetailPage({
     customer.plans = earliestScheduled(滤同事项目计划(候选, 可见项目, me.id, 我是客户负责人).留下, (p) => scheduleOrder(p.plannedAt, p.plannedOn), 1);
   }
   const 我是系统管理员 = 企 && 是系统管理员(me, 组织);
+  // 条线总管理在最近一次转让上看「撤回」（P-转-59 三）：能不能撤、不能撤的原因复用服务端那一套校验；别的角色不读这一遍
+  const 线撤判 = 企 ? await 详情页撤回入口(me, customer.id, 最近一条kind(换负责人记录)) : null;
   // 「查重留痕」只读卡（二阶段 4.4）：开关默认关，关着 / 没权限 0 查询；开着且有权才读台账两句（总数 + 近 20 条）
   const 留痕卡 = 企 && 查重留痕卡开着() && 能看留痕卡(me, 组织, customer) ? await 读留痕卡(customer.id) : null;
   // 我看不到的同事项目（只在客户负责人看全时有用）：这些项目上的计划标签写项目名 + 当前节点名（E-1011）
@@ -418,6 +424,7 @@ export default async function CustomerDetailPage({
       自动分配方向={能自动分 ? await 客户默认分配方向(await 读组织(), customer.id, me.id, await 暂不分配项目of({ id: customer.id, salesOwnerId: customer.salesOwnerId!, bizLine: customer.bizLine })) : undefined}
       原负责人领不回={!!customer.pool && 拦原负责人() && (await 我放出去的公海客户([{ id: customer.id, 在公海: true, salesOwnerId: customer.salesOwnerId }], me.id)).length > 0}
       换负责人记录={换负责人记录}
+      线撤={线撤判}
       旺旺们={旺旺们}
       项目们={项目们}
       参与项目们={参与项目们}
@@ -449,6 +456,8 @@ export default async function CustomerDetailPage({
         if (!话) return null;
         return customer.pool ? { 话, 公海: true, 公海删: { 联系人: 能删除(me, org, customer.salesOwnerId), 附件: 能删除(me, org, null) } } : { 话, 公海: false };
       })() : null}
+      // D-52：新增联系人、挂到本客户跟 saveContact / 挂到客户 的 客户事项挡 同一口径，点之前就收起
+      能改联系人={!企 || !(await 客户事项挡of(me, { salesOwnerId: customer.salesOwnerId, 在公海: !!customer.pool }, 组织, () => prisma.project.findMany({ where: { customerId: customer.id, pooledAt: null }, select: { ownerId: true } }).then((ps) => ps.map((x) => x.ownerId))))}
       // 摆不摆可点的「领取」（含无效客户灰着的领取和「要先恢复」那句）：和服务端 领取 同一把尺（能领公海：市管、渠运、项目组员、只看某人的都不摆，审查 29A）
       能领={!企 || 能领公海(me, 组织)}
       // 公海回收站里的无效客户：系统管理员、回收站副手在详情页也能「恢复」（同公海列表 P-界面-44）；设了业务线的副手只恢复本线的（P-公海-07，服务端另拦）

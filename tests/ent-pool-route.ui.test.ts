@@ -20,7 +20,7 @@ const plugin: Plugin = { name: "pool-route-boundaries", setup(b) {
   stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){},push(){}});export const usePathname=()=>location.pathname;export const useSearchParams=()=>new URLSearchParams();");
   stub(/^next\/link$/, "export default function L({prefetch,...p}){return <a {...p}/>}");
   stub(/blocker-actions$/, `const f=${空跑};export const 存卡点默认Action=f,存卡点角色开关Action=f,新增原因Action=f,改原因名Action=f,改原因状态Action=f,删原因Action=f,合并原因Action=f;`);
-  stub(/\/projects\/actions$|\/ent-dict-actions$|\/commission-actions$/, `const f=${空跑};export const 加组员角色=f,改组员角色=f,加项目异常类别=f,改项目异常类别=f,改组织规则=f,预览超时回收=async()=>({ok:true,项目:[]}),改提成比例=f,改按人提成比例=f,加企业选项=f,改企业选项=f,存分配谁能用=f;`);
+  stub(/\/projects\/actions$|\/ent-dict-actions$|\/nurture-hide-actions$|\/commission-actions$/, `const f=${空跑};export const 读挪动清单=async()=>({ok:false}),确认挪动潜客培育=async()=>({ok:false}),加组员角色=f,改组员角色=f,加项目异常类别=f,改项目异常类别=f,改组织规则=f,预览超时回收=async()=>({ok:true,项目:[]}),改提成比例=f,改按人提成比例=f,加企业选项=f,改企业选项=f,存分配谁能用=f;`);
   b.onLoad({ filter: /.*/, namespace: "fixture" }, a => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
 } };
 beforeAll(async () => {
@@ -311,9 +311,9 @@ it.each([[1280, true], [1280, false], [390, true], [390, false]] as const)("公�
       });
       expect(探.margin).toBe("0px");
       expect(探.bg).toBe(探.want);
-      expect(await page.locator(".clamp[title*='导入后未沟通即放回']").count()).toBe(1);
-      // 一行：标签和同格的文字不折行（clamp 一行省略）
-      expect(await page.locator(".clamp").first().evaluate((e) => getComputedStyle(e).whiteSpace)).toBe("nowrap");
+      expect(await page.locator(".pool-why-cell[title*='导入后未沟通即放回']").count()).toBe(1);
+      // 一行：标签和同格的文字不折行（胶囊整颗、原因文字整段省略，UI-1208g）
+      expect(await page.locator(".pool-why-cell").first().evaluate((e) => getComputedStyle(e).whiteSpace)).toBe("nowrap");
     }
     expect(await page.locator("td, .pool-card").filter({ hasText: "导入后未沟通即放回" }).count() > 0).toBe(能);
     await page.getByRole("button", { name: /更多筛选/ }).click();

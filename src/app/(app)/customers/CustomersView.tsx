@@ -30,8 +30,6 @@ import {
   MoreOutlined,
   InboxOutlined,
   UserAddOutlined,
-  SwapOutlined,
-  CheckOutlined,
 } from "@ant-design/icons";
 import { FOLLOW_STATUSES, DECISION_STATUSES } from "@/lib/constants";
 import { 合计文字 } from "@/lib/currency";
@@ -40,7 +38,6 @@ import ListSearch from "@/components/ListSearch";
 import { RowLink, FollowStatusTag, PageHead, UserCell, DecisionStatusTag } from "@/components/ui";
 import DataList, { type 列 } from "@/components/DataList";
 import type { CustomerRow } from "./CustomerForm";
-import { 完整导出 } from "./export-client";
 import { 签约各币 } from "./export-table";
 import { assignSalesOwner, bulkFollowStatus, 撤销改负责人, 取全部客户ids, type BulkResult } from "./actions";
 import { useDeleteCustomers } from "./useDeleteCustomers";
@@ -86,7 +83,7 @@ import { 字典of, 阶段们, 后售培育名, type 阶段, type 出口叫法改
 import type { 客户项目概况 } from "@/lib/project/customer-list-projects";
 import type { 仅项目列表行 } from "@/lib/enterprise/project-only-list-rows";
 import ProjectOnlyBlock from "./ProjectOnlyBlock";
-import { 换客户页看法, 市场视图名 } from "@/lib/customers-view-pref";
+import { 换客户页看法, 换市场视图, 市场视图名 } from "@/lib/customers-view-pref";
 import NewMenuButton from "@/components/NewMenuButton";
 import { 取客户页表单料, type 客户页表单料 } from "./form-data-action";
 import { 看板工具位 } from "./board-slot";
@@ -111,6 +108,7 @@ const 新建项目流程 = dynamic(取新建项目流程, { ssr: false });
 */
 const 取客户表单 = () => import("./CustomerForm");
 const CustomerForm = dynamic(取客户表单, { ssr: false });
+const PlansDrawer = dynamic(() => import("../follow-ups/plans/PlansDrawer"), { ssr: false });
 const ImportDrawer = dynamic(() => import("./ImportDrawer"), { ssr: false });
 const 取转让框 = () => import("./TransferDialog");
 const TransferDialog = dynamic(取转让框, { ssr: false });
@@ -148,6 +146,8 @@ type Props = {
   创建排序?: string;
   /** 按最近跟进排（员工反馈 1I，11-16，企业版）：follow-asc = 最久没跟进的在前（从没跟进过的最前）/ follow-desc */
   跟进排序?: string;
+  /** 按转入时间排（负责人最近一次变成当前负责人的时间，企业版）：in-asc / in-desc */
+  转入排序?: string;
   /** 摆不摆「手机号」筛选：电话藏着的人（字段权限 Y27）不摆，服务端也不认。不给 = 摆 */
   能按号码筛?: boolean;
   排序币种?: string;
@@ -163,6 +163,8 @@ type Props = {
   负责人只能自己?: boolean;
   /** 企业版没设业务角色、只读管理员（11-03 D3-7 ④）：「新建」「领取」都不摆，服务端另拦；不是企业版一律 true */
   能新建和领取?: boolean;
+  /** 和服务端 领取 同一把尺（permissions.能领公海，P-公海-01）：市场管理、渠道运营能新建但不能领，不摆「领取」；不传按能领 */
+  能领公海?: boolean;
   /** 公海「分配给…」的下拉（11-03 B2-7）：只列能当负责人的，不是系统管理员再收到同业务线；没给 = 用 users */
   公海分给?: 可选成员[];
   /** 新建 / 编辑表单的渠道候选：只在进来就开表单（?new=1）时随首屏给，平时点开才取（form-data-action.ts，11-15） */
@@ -177,6 +179,8 @@ type Props = {
   待交接?: number | null;
   /** 企业版：「重复客户处理」页上等我动手的条数（重复咨询待选 / 待审、查看申请待审、待补建）；>0 才在页头摆按钮带角标，0 / null 不摆 */
   重复待处理?: number | null;
+  /** 疑似重复清单的组数（页头「疑似重复 N ›」胶囊）；0 / null 不摆 */
+  疑似重复数?: number | null;
   /** 进来就把导入抽屉开在「粘一段文本」那一栏。主线入口，见 dashboard/HomeChat.tsx */
   直接粘贴?: boolean;
   /**
@@ -341,7 +345,7 @@ type Props = {
   客户状态色?: Record<string, string>;
   /** 企业版项目模式：客户状态按项目自动算（10-30），表单里只读 */
   客户状态自动?: boolean;
-  /** 企业版分配方式的可选项（字典 custAssign 启用中的，定稿 P5 第 30 条）；别的版本空 */
+  /** 企业版分配方式的可选项（字典 assign（分配方式五值）启用中的，定稿 P5 第 30 条）；别的版本空 */
   分配方式选项?: string[];
   /** 企业版客户类型的可选项（字典 custType 启用中的，2026-10-29 P13 第 4 条）；别的版本空 */
   客户类型选项?: string[];
@@ -369,7 +373,7 @@ type Props = {
 const 无订阅 = () => () => {};
 
 export default function CustomersView({
-  rows, total, page, requestedPage, pageSize, users, 能分配公海 = false, 能转出自己的 = false, 能导入导出 = true, 能删 = true, 负责人只能自己 = false, 能新建和领取 = true, 公海分给, channels, 渠道筛选项 = [], filters, 直接新建, 直接粘贴, 本月新增, 直接推荐 = null, 本批, 公海数 = null, 客户数 = null, 客户页签 = "我的", 公海里匹配 = 0, 公海里隐藏 = 0, aiEnabled, 旧职位 = [], 国家们 = [], 部门选项 = [], 只读ids = [], 删不了ids = [], 放不了ids = [], 转让待分配ids = [], 转让待分配话 = "", 公海别线ids = [], 原负责人领不回ids = [], 转让原因, 自动分配预看, 批量自动分配客户, 金额排序 = "", 等级排序 = "", 创建排序 = "", 跟进排序 = "", 能按号码筛 = true, 排序币种, 企业版: 企业 = false, 客户状态选项 = [], 客户状态色, 客户状态自动 = false, 分配方式选项 = [], 客户类型选项 = [], 客户属性选项 = [], 客户属性字典 = [], 字典释义, 建档 = null, 建档要取 = false, 待交接 = null, 重复待处理 = null, 项目概况, 最近一句, 抬头节点, 仅项目行 = [], 仅项目超了 = false, 待复核, 交接条, 三态标, 出口叫法, 项目看板 = false, 看板体, 市场视图 = false, 阶段太多 = false, 客户范围,
+  rows, total, page, requestedPage, pageSize, users, 能分配公海 = false, 能转出自己的 = false, 能导入导出 = true, 能删 = true, 负责人只能自己 = false, 能新建和领取 = true, 能领公海: 能领 = true, 公海分给, channels, 渠道筛选项 = [], filters, 直接新建, 直接粘贴, 本月新增, 直接推荐 = null, 本批, 公海数 = null, 客户数 = null, 客户页签 = "我的", 公海里匹配 = 0, 公海里隐藏 = 0, aiEnabled, 旧职位 = [], 国家们 = [], 部门选项 = [], 只读ids = [], 删不了ids = [], 放不了ids = [], 转让待分配ids = [], 转让待分配话 = "", 公海别线ids = [], 原负责人领不回ids = [], 转让原因, 自动分配预看, 批量自动分配客户, 金额排序 = "", 等级排序 = "", 创建排序 = "", 跟进排序 = "", 转入排序 = "", 能按号码筛 = true, 排序币种, 企业版: 企业 = false, 客户状态选项 = [], 客户状态色, 客户状态自动 = false, 分配方式选项 = [], 客户类型选项 = [], 客户属性选项 = [], 客户属性字典 = [], 字典释义, 建档 = null, 建档要取 = false, 待交接 = null, 重复待处理 = null, 疑似重复数 = null, 项目概况, 最近一句, 抬头节点, 仅项目行 = [], 仅项目超了 = false, 待复核, 交接条, 三态标, 出口叫法, 项目看板 = false, 看板体, 市场视图 = false, 阶段太多 = false, 客户范围,
 }: Props) {
   const router = useRouter();
   const 要跟 = useContext(要跟Context);
@@ -464,11 +468,11 @@ export default function CustomersView({
     const 原值 = res.原值 ?? [];
     // 没改动的（都已是这个值）：没有可撤的，也不弹顶部提示——列表刷新就是反馈（11-15 原型 g.save）
     if (!原值.length) return;
-    // 底部撤销条（PR5a showUndo）：事情已经做了，撤销 = 反着做一遍；撤销被挡时条上写原因
+    // 顶部撤销条（PR5a showUndo）：事情已经做了，撤销 = 反着做一遍；撤销被挡时条上写原因
     showUndo({
       话: 文案,
-      // 批量转让一次转几百上千位，6 秒偏短：转 ≥100 位停 10 秒，<100 位仍 6 秒（悬停暂停照旧）
-      毫秒: 整批退回 && 原值.length >= 100 ? 10000 : 6000,
+      // 批量转让一次转几百上千位，6 秒偏短（12-08 起默认 8 秒）：转 ≥100 位停 10 秒，<100 位 8 秒（悬停暂停照旧）
+      毫秒: 整批退回 && 原值.length >= 100 ? 10000 : 8000,
       撤销: async () => {
         if (整批退回) {
           const r = await 整批退回();
@@ -520,10 +524,10 @@ export default function CustomersView({
     const 文案 = 限时 ? `${限时}；${主话}` : 主话;
     // 撤销放进只撤这次真放进去的（服务端回 放了）：没放的（本来就在公海、被拦下的）交上去会被报成「没撤成」（复审 M1）
     const 原 = 动作 === "放进" ? (res.放了 ?? ids).map((id) => ({ id, 值: "" })) : (res.原负责人 ?? []);
-    // 底部撤销条跟着走（换页也在，原型 cu.return「撤销条跟着」）：已经做了，撤销 = 撤销公海 反着做
+    // 顶部撤销条跟着走（换页也在，原型 cu.return「撤销条跟着」）：已经做了，撤销 = 撤销公海 反着做
     showUndo({
       话: 文案,
-      毫秒: 限时 ? 8000 : 6000,
+      毫秒: 8000,
       ...(限时 ? { 折行: true } : {}),
       撤销: async () => {
         const r = await 撤销公海(动作, 原, res.ok ? res.带过来 : undefined, res.ok ? res.给谁?.id : undefined, res.ok ? res.公海项目 : undefined);
@@ -577,7 +581,7 @@ export default function CustomersView({
     });
   };
 
-  const { f, setF, apply, 翻页, reset, pending } = useUrlFilters("/customers", { ...filters, sort: 金额排序 || 等级排序 || 创建排序 || 跟进排序, sortCurrency: 排序币种 ?? b.currency }, pageSize);
+  const { f, setF, apply, 翻页, reset, pending } = useUrlFilters("/customers", { ...filters, sort: 金额排序 || 等级排序 || 创建排序 || 跟进排序 || 转入排序, sortCurrency: 排序币种 ?? b.currency }, pageSize);
   /**
    * 「空库」是「一条都没有 **且** 没在筛」。筛出 0 条不算——
    * 那时筛选栏必须留着，否则人看不见自己筛了什么，也点不到重置。
@@ -730,30 +734,6 @@ export default function CustomersView({
     ],
   });
   const 进程选项: SelectProps["options"] = f.phase && (阶段们 as readonly string[]).includes(f.phase) ? 进程组(f.phase as 阶段).options : 阶段们.map(进程组);
-  /**
-   * 排序按钮（E-332）：和表头点排序用同一个地址栏参数 sort（amount / level / created / follow × asc / desc），
-   * 选了 = apply({ sort })，表头的箭头、刷新后保持都跟着地址栏走；金额排序多带 sortCurrency，同表头
-   */
-  const [排序单开着, set排序单开着] = useState(false);
-  const 排序字段们 = [
-    { 键: "amount", 名: `${签约叫(b)}金额` },
-    { 键: "level", 名: "客户等级" },
-    { 键: "created", 名: "创建时间" },
-    { 键: "follow", 名: "最近跟进" },
-  ];
-  const 当前排序 = f.sort || "";
-  const 当前排序字段 = 排序字段们.find((x) => 当前排序.startsWith(`${x.键}-`));
-  const 当前排序方向: "asc" | "desc" | null = 当前排序.endsWith("-asc") ? "asc" : 当前排序.endsWith("-desc") ? "desc" : null;
-  const 选排序 = (键: string, 方向: "asc" | "desc") =>
-    apply({ sort: 键 ? `${键}-${方向}` : "", ...(键 === "amount" ? { sortCurrency: f.sortCurrency || b.currency } : {}) });
-  const 排序菜单项: MenuProps["items"] = [
-    ...排序字段们.map((x) => ({ key: x.键, label: x.名, icon: 当前排序字段?.键 === x.键 ? <CheckOutlined /> : <span className="cust-sort-gap" /> })),
-    { type: "divider" as const },
-    { key: "dir-asc", label: "升序", disabled: !当前排序字段, icon: 当前排序方向 === "asc" ? <CheckOutlined /> : <span className="cust-sort-gap" /> },
-    { key: "dir-desc", label: "降序", disabled: !当前排序字段, icon: 当前排序方向 === "desc" ? <CheckOutlined /> : <span className="cust-sort-gap" /> },
-    { type: "divider" as const },
-    { key: "default", label: "默认排序", disabled: !当前排序字段 },
-  ];
   /** 筛选项（11-06 可自定义）：默认外露 = 系统原来摆在外面的；顺序也是原来的顺序 */
   const { 外露: 筛选外露, 更多按钮: 更多筛选按钮 } = useCustomFilters("customers", [
     ...(企业
@@ -1032,18 +1012,19 @@ export default function CustomersView({
   // L-新8：号码不再被省略号截掉——「联系电话」列宽按这一页最长的号码给（数字、+、空格按 0.62em，中文 1em；
   // 加格子左右留白 16 + 复制键 22），150 起、260 封顶，再长的才省略、悬停看全
   const 电话宽 = Math.min(260, Math.max(150, Math.ceil(Math.max(0, ...rows.map((r) => [...(r.phone ?? "")].reduce((w, c) => w + (/[\u3000-\u9fff\uff00-\uffef]/.test(c) ? 14 : 8.7), 0)))) + 16 + 22 + 6));
-  /** 这一页有公海里的：操作列多一颗「领取」、加宽到 132，手机宽照旧钉右 */
-  const 有领取 = !不问归属 && rows.some((r) => r.pool);
+  /** 这一页有公海里的、我又能领（能新建和领取、能领公海，同行内钮，批量「领取」钮 + 「领不回」提示也按这两条）：操作列多一颗「领取」、加宽到 132，手机宽照旧钉右。
+   *  领不了的角色（没设业务角色、只读）行里不摆领取，操作列只剩「⋯」，照 56 宽、手机宽不钉（32B） */
+  const 有领取 = !不问归属 && 能新建和领取 && 能领 && rows.some((r) => r.pool);
   const 企业列: 列<CustomerRow>[] = [
     {
-      title: "级别", key: "level", width: 宽(76, 60),
+      title: "级别", key: "level", width: 76,
       sorter: true,
       sortOrder: 等级排序 === "level-asc" ? "ascend" : 等级排序 === "level-desc" ? "descend" : null,
       render: (_: unknown, r) => <LevelLetter level={r.extra?.level} 空={空} />,
     },
     {
       title: "客户类型", key: "customerType", width: 96, 默认: false,
-      render: (_: unknown, r) => (有值(r.customerType) ? <span className="clamp-1" style={{ display: "block" }} title={r.customerType}>{r.customerType}</span> : 空),
+      render: (_: unknown, r) => (有值(r.customerType) ? <span className="clamp-1" style={{ display: "block" }}>{r.customerType}</span> : 空),
     },
     ...(企业 ? [{
       title: "客户属性", key: "customerAttr", width: 112, 默认: false,
@@ -1054,7 +1035,7 @@ export default function CustomersView({
       改成固定摆，没填的写「—」（X-08 空值都采用「—」）。客户名里带的「｜国家」（M-导入-54 补名字）不拆，另问业务方
     */
     {
-      title: "国家", key: "addrCountry", width: 宽(96, 68),
+      title: "国家", key: "addrCountry", width: 宽(96, 84),
       render: (_: unknown, r: CustomerRow) => (有值(r.addrCountry) ? <span className="clamp-1" style={{ display: "block" }} title={r.addrCountry ?? ""}>{r.addrCountry}</span> : 空),
     },
     { title: "地址", key: "address", width: 180, 默认: false, render: (_: unknown, r) => { const t = 拼地址(r); return t ? <span title={t}>{t}</span> : 空; } },
@@ -1102,7 +1083,7 @@ export default function CustomersView({
         企业版显示抬头（11-17 客户抬头 PR-5，出口 1）：区域|简称 / 全称 / 类型 / 当前节点，全空写当前项目名、没项目名写编号|节点（F-040，lib/enterprise/customer-title.ts）。
         一行、放不下省略号，悬停看全文（P-抬头-11，同 11-04 全站一行省略，.fulltext 现在就是一行；TruncTip 量到截了才出，title 兜底）
       */
-      width: 企业 ? 宽(200, 136) : 160,
+      width: 企业 ? 宽(200, 148) : 160,
       常驻: true,
       render: (v, r) => {
         if (!企业) return <RowLink href={`/customers/${r.id}`} className="link-strong">{v}</RowLink>;
@@ -1113,10 +1094,10 @@ export default function CustomersView({
     /*
       客户编号（11-17 客户抬头 PR-1）：以后列表上显示的抬头可以重名，唯一性只靠编号，紧跟客户名。
       12-07 E-962：默认显示，可在列里收起，按人记住（和其他列一样存在他自己的列设置里）。
-      104 宽：过了 99999 的「NO.123456」16px 字也一行放全（三态开着也不收）；存量回填前没有编号的写短号（#+ id 末 6 位，lib/customer-no.ts 客户编号显示）
+      128 宽（含钉住列后一格的渐隐左内边距）：过了 99999 的「NO.123456」16px 字也一行放全（三态开着也不收）；存量回填前没有编号的写短号（#+ id 末 6 位，lib/customer-no.ts 客户编号显示）
     */
     ...(企业 ? [{
-      title: "编号", 列名: "客户编号", key: "customerNo", width: 104,
+      title: "编号", 列名: "客户编号", key: "customerNo", width: 128,
       render: (_: unknown, r: CustomerRow) => <span className="cust-no">{客户编号显示(r)}</span>,
     }] satisfies 列<CustomerRow>[] : []),
     /*
@@ -1133,7 +1114,7 @@ export default function CustomersView({
       一行放不下省略号，悬停看全（全站 TruncTip）
     */
     ...(项目概况 ? [{
-      title: "当前节点", key: "projectNode", width: 宽(112, 80),
+      title: "当前节点", key: "projectNode", width: 宽(112, 108),
       render: (_: unknown, r: CustomerRow) => {
         const x = 项目概况[r.id];
         return x?.当前节点
@@ -1179,7 +1160,7 @@ export default function CustomersView({
     } satisfies 列<CustomerRow>]),
     // 企业版：跟进状态换成客户状态（字典 custStatus，10-28 去遗留 A1）
     企业
-      ? { title: "客户状态", key: "custStatus", dataIndex: "custStatus", width: 宽(110, 76), render: (v: string | null) => (有值(v) ? <Tag color={客户状态色of(客户状态色, v)} style={{ margin: 0 }}>{v}</Tag> : 空) }
+      ? { title: "客户状态", key: "custStatus", dataIndex: "custStatus", width: 宽(110, 92), render: (v: string | null) => (有值(v) ? <Tag color={客户状态色of(客户状态色, v)} style={{ margin: 0 }}>{v}</Tag> : 空) }
       : { title: "跟进状态", key: "followStatus", dataIndex: "followStatus", width: 110, render: (v: string) => <FollowStatusTag status={v} /> },
     // 外贸不摆预计签约（2026-10-05 外贸客户：「没有意义」——采购时间点看商机的询盘时间）
     // 三态开着默认收进「列」（11-17 客户抬头 PR-1）：给默认显示的「编号」腾位置，1280 宽照旧不出表格内部横滚；要看的人在「列」里勾回来
@@ -1194,15 +1175,15 @@ export default function CustomersView({
     ...(企业 ? 企业列 : 外贸 ? 外贸列 : []),
     ...(不问归属 ? [] : [{
       // 这一页有公海里的（「公海（原 X）」标签）照旧 140，三态开着也不收
-      title: "负责人", 列名: "负责人", key: "salesOwnerName", dataIndex: "salesOwnerName", width: rows.some((r) => r.pool) ? 140 : 宽(140, 92),
+      title: "负责人", 列名: "负责人", key: "salesOwnerName", dataIndex: "salesOwnerName", width: 140,
       // 在公海里：写「公海（原 X）」——原负责人还挂着，但谁都能领
       render: (v: string, r: CustomerRow) => r.pool
         ? <Tag className="pool-tag" title={`${公海标签(v)} · ${r.pool.reason === "手动" ? "手动放回公海" : 进公海理由显示(r.pool.reason)}`}>{公海标签(v)}</Tag>
         : <UserCell name={v} size={24} />,
     }]),
-    // 三列各收一点，1366 宽时默认列和公海列都不用左右拖（10-27）；负责人不收，「公海（原 X）」要放得下
+    // 12-08 UI-1208e A1：三态开着也给各列合理最小宽（负责人放下头像 + 3 字全名、级别表头不和排序箭头叠、当前节点 / 最近跟进可读）；放不下就表格内横向滚动，不再靠压窄列、也不藏列
     {
-      title: "最近跟进", key: "lastFollowAt", dataIndex: "lastFollowAt", width: 宽(180, 92),
+      title: "最近跟进", key: "lastFollowAt", dataIndex: "lastFollowAt", width: 宽(180, 148),
       // 企业版点表头在全部筛选结果里排（1I，11-16）：正序 = 最久没跟进的在前，从没跟进过的最前
       ...(企业 ? { sorter: true, sortOrder: 跟进排序 === "follow-asc" ? "ascend" as const : 跟进排序 === "follow-desc" ? "descend" as const : null } : {}),
       // 冷热在前：扫一眼这一列就知道谁凉了，日期留着给要细看的人
@@ -1224,10 +1205,22 @@ export default function CustomersView({
     // 创建（入库）时间（11-11）：默认收在「列」里；点表头在全部筛选结果里排（服务端 sort=created-asc / created-desc），不点就是默认的新的在前
     {
       title: "创建时间", key: "createdAt", dataIndex: "createdAt", width: 104, 默认: false,
+      // 没点过别的排序时默认就是创建时间新的在前：箭头直接亮在降序上（一眼看得出当前序）；点一下 = 升序，再点回默认
       sorter: true,
-      sortOrder: 创建排序 === "created-asc" ? "ascend" : 创建排序 === "created-desc" ? "descend" : null,
+      sortDirections: ["descend", "ascend"] as ("descend" | "ascend")[],
+      sortOrder: 创建排序 === "created-asc" ? "ascend" : 创建排序 === "created-desc" || !(f.sort || "") ? "descend" : null,
       render: (v: string) => <span className="muted nowrap">{fmtDate(v)}</span>,
     },
+    // 转入时间（12-09）：负责人最近一次变成现在这位的时间（转让 / 移交确认、分配、公海领取都算；没换过 = 建档时间）；公海里的客户没有负责人 = 「—」
+    // 点表头在全部筛选结果里排（sort=in-asc / in-desc），新转入的在最上
+    ...(企业 ? [{
+      title: "转入时间", key: "transferInAt", dataIndex: "转入时间", width: 104, 默认: false,
+      // 公海页签这一页的行都没有负责人 = 全是「—」，排了没意义：不给箭头
+      sorter: !(公海页 && rows.every((r) => !(r as { 转入时间?: string | null }).转入时间)),
+      sortDirections: ["descend", "ascend"] as ("descend" | "ascend")[], // 先点是新转入的在最上
+      sortOrder: 转入排序 === "in-asc" ? "ascend" as const : 转入排序 === "in-desc" ? "descend" as const : null,
+      render: (v: string | null) => (v ? <span className="muted nowrap">{fmtDate(v)}</span> : <span className="muted">—</span>),
+    } satisfies 列<CustomerRow>] : []),
     { title: b.fields.grade, key: "grade", dataIndex: "grade", width: 90, 默认: false, render: (v) => v ?? <span className="muted">—</span> },
     // 企业版不摆决策状态、签约金额（10-28 去遗留 A1 / A4）
     ...(企业 ? [] : [{ title: "决策状态", key: "decisionStatus", dataIndex: "decisionStatus", width: 128, 默认: false, render: (v: string) => <DecisionStatusTag status={v} /> },
@@ -1276,7 +1269,7 @@ export default function CustomersView({
         return (
           <div>
             <Space size={2}>
-              {公海里 && 能新建和领取 && (
+              {公海里 && 能新建和领取 && 能领 && (
                 <Button className="row-act" aria-label={`领取 ${叫(r)}`} disabled={领不回.has(r.id)} loading={领取中id === r.id} size="small"
                   onClick={async () => {
                     // 「⋯」菜单刚弹出 / 收起的半秒里位置在动，连点会穿过去点到这一行的领取；一次领取没回来前也不接第二次
@@ -1295,7 +1288,7 @@ export default function CustomersView({
                 <Button className="row-act" aria-label={`更多操作 ${叫(r)}`} type="text" size="small" icon={<MoreOutlined />} loading={编辑取中 === r.id} />
               </Dropdown>
             </Space>
-            {公海里 && 能新建和领取 && 领不回.has(r.id) && <div className="muted" style={{ fontSize: 12, lineHeight: "16px" }}>{原负责人不能领回提示}</div>}
+            {公海里 && 能新建和领取 && 能领 && 领不回.has(r.id) && <div className="muted" style={{ fontSize: 12, lineHeight: "16px" }}>{原负责人不能领回提示}</div>}
           </div>
         );
       },
@@ -1321,6 +1314,7 @@ export default function CustomersView({
     换客户页看法(v === "看板" ? "board" : "list", router);
   };
   useLayoutEffect(() => {
+    const 包 = 变形包.current;
     const 起 = 变形起点.current;
     变形起点.current = null;
     if (!起?.size) return;
@@ -1328,7 +1322,11 @@ export default function CustomersView({
     let id = 0;
     const 试 = () => { if (!放变形(变形包.current, 起, 动效时长.morph) && ++帧 < 12) id = requestAnimationFrame(试); };
     试();
-    return () => cancelAnimationFrame(id);
+    return () => {
+      cancelAnimationFrame(id);
+      // K1-1：切回时上一轮没放完的位移动画一律收掉，行回到表格自己排的位置（不让半截 transform 留在行上叠成重影）
+      包?.getAnimations?.({ subtree: true }).forEach((a) => { if (a.effect instanceof KeyframeEffect && a.effect.target instanceof HTMLTableRowElement) a.cancel(); });
+    };
   }, [项目看法, 动效时长]);
   /*
     「列表 / 看板」（11-12 用户：「列表｜看板 放到和筛选栏一行，最左边」）：筛选行第一格，列表、看板两个视图同一个位置，切换时不跳；
@@ -1338,7 +1336,7 @@ export default function CustomersView({
   */
   const 看法切换 = 项目看板
     ? (!空库 || 市场视图) && !子集 && (市场视图
-      ? <Segmented<string> aria-label="客户列表 / 我分出去的" options={[...市场视图名]} value={市场视图名[0]} onChange={(v) => v === 市场视图名[1] && 换客户页看法("board", router, 切我分出去的去掉(f.channelId))} />
+      ? <Segmented<string> className="mkt-seg-c" aria-label="客户列表 / 我分出去的" options={[...市场视图名]} value={市场视图名[0]} onChange={(v) => v === 市场视图名[1] && 换市场视图("out", router, 切我分出去的去掉(f.channelId))} />
       : <Segmented<"列表" | "看板"> aria-label="列表 / 看板" options={["列表", "看板"]} value={换项目看法到 ?? 项目看法} onChange={换项目看法} />)
     : 能看板 && !空库 && <Segmented<"列表" | "看板"> aria-label="列表 / 看板" options={["列表", "看板"]} value={看法} onChange={set看法} />;
   /** 「新建 ▾ → 新建项目」点一次挂一份（换 key 重挂 = 重新打开选新老客户的框）；0 = 还没点过、不加载 */
@@ -1366,6 +1364,8 @@ export default function CustomersView({
     set导出中(true);
     set导出话(null);
     try {
+      // 导出代码（拼包、校验、worker 调度）点了才拉，不压客户列表首屏 JS（12-10）
+      const { 完整导出 } = await import("./export-client");
       const r = await 完整导出(filters, b, set导出进度, controller.signal);
       set导出话({ 话: `已完整导出 ${r.客户} 位${b.customer}、${r.跟进} 条跟进，ZIP内附分批Excel和核对清单` });
     } catch (error) {
@@ -1385,6 +1385,9 @@ export default function CustomersView({
   /** 导出中旁边那颗「取消导出」：只有它 abort（离开页面不打断导出，D8-3）；摆在页头下一行 */
   const 取消导出钮 = <Button size="small" onClick={() => 导出取消.current?.abort()}>取消导出</Button>;
   // F-056：按钮只在收成图标时才挂悬停提示（宽屏字还在，再出一遍是重复）；服务端先按宽屏不挂，水合后按真实宽度。断点同 globals.css：导入 / 离职交接 ≤1199，跟进计划 ≤1439
+  // UI-1208e B1：跟进计划入口开右侧 560 抽屉（原地、不跳页）；整页 /follow-ups/plans 仍可直达。挂过一次后保持挂着，关闭有退场动画
+  const [计划开着, set计划开着] = useState(false);
+  const [计划挂过, set计划挂过] = useState(false);
   const 图标收了 = useNarrow("(min-width: 768px) and (max-width: 1199px)");
   const 跟进收了 = useNarrow("(max-width: 1439px)");
   // F-056：左栏「客户」红数是今天到期 + 逾期的跟进计划、待办条数；客户列表里看不到这些条，在页头给个入口去跟进计划页（数到了且为 0 不占位；数晚到时先放同宽隐形占位，避免硬刷新页头跳）
@@ -1393,16 +1396,18 @@ export default function CustomersView({
       <Button tabIndex={-1} className="cust-head-follow" icon={<CalendarOutlined />}><span className="cust-head-follow-t">跟进计划</span><span className="cust-head-follow-n">00</span></Button>
     </span>
   ) : 要跟数 > 0 && (
-    <Link key="followplans" href="/follow-ups/plans?scope=mine">
-      <Tooltip title={跟进收了 ? `跟进计划和待办：要跟 ${要跟数} 条${要跟.逾期 > 0 ? `（含逾期 ${要跟.逾期} 条）` : ""}` : undefined}>
-        <Button className="cust-head-follow" icon={<CalendarOutlined />} aria-label={`跟进计划和待办，要跟 ${要跟数} 条${要跟.逾期 > 0 ? `（逾期 ${要跟.逾期}）` : ""}`}><span className="cust-head-follow-t">跟进计划</span><span className={要跟.逾期 > 0 ? "cust-head-follow-n" : "cust-head-follow-n is-calm"}>{要跟数 > 99 ? "99+" : 要跟数}</span></Button>
+    <Tooltip key="followplans" title={跟进收了 ? `跟进计划和待办：要跟 ${要跟数} 条${要跟.逾期 > 0 ? `（含逾期 ${要跟.逾期} 条）` : ""}` : undefined}>
+        <Button className="cust-head-follow" icon={<CalendarOutlined />} onClick={() => { set计划挂过(true); set计划开着(true); }} aria-haspopup="dialog" aria-label={`跟进计划和待办，要跟 ${要跟数} 条${要跟.逾期 > 0 ? `（逾期 ${要跟.逾期}）` : ""}`}><span className="cust-head-follow-t">跟进计划</span><span className={要跟.逾期 > 0 ? "cust-head-follow-n" : "cust-head-follow-n is-calm"}>{要跟数 > 99 ? "99+" : 要跟数}</span></Button>
       </Tooltip>
-    </Link>
   );
   /** 离职交接（C15）：页头右端。谁看得见、数怎么数照原来的入口（离职交接入口），不是这页自己数 */
   const 离职交接钮 = 待交接 != null && <Link key="handover" href="/projects/handover"><Tooltip title={图标收了 ? (待交接 ? `离职交接 ${待交接}` : "离职交接") : undefined}><Button className="cust-head-ho" icon={<UserSwitchOutlined />} aria-label={待交接 ? `离职交接 ${待交接}` : "离职交接"}><span className="cust-head-ho-t">离职交接</span>{待交接 ? <span className="cust-head-ho-n">{待交接}</span> : null}</Button></Tooltip></Link>;
   /** 重复客户处理（左栏没有「项目」，/projects/attach 只能从通知进，所以页头摆一个入口）：有等我动手的才出、带数，窄宽度同 离职交接钮 收成图标 + 数；数怎么算在 lib/enterprise/repeat-inquiry-v1-board.ts 重复客户处理待办数 */
   const 重复处理钮 = 重复待处理 != null && 重复待处理 > 0 && <Link key="repeat-dup" href="/projects/attach"><Tooltip title={图标收了 ? `重复客户处理 ${重复待处理}` : undefined}><Button className="cust-head-ho" icon={<CopyOutlined />} aria-label={`重复客户处理 ${重复待处理}`}><span className="cust-head-ho-t">重复客户处理</span><span className="cust-head-ho-n">{重复待处理 > 99 ? "99+" : 重复待处理}</span></Button></Tooltip></Link>;
+  /** 疑似重复（12-15 P-合并-06 入口；12-08 UI-1208e 改成方案 C 纯白柔影胶囊，挪到页头右侧紧挨离职交接）：企业版项目模式、不是市场视图、不是空库，且清单里有组才摆（0 条不渲染）；点击去清单页，同原来 */
+  const 疑似重复钮 = 客户范围 && !市场视图 && !空库 && 疑似重复数 != null && 疑似重复数 > 0 && (
+    <button key="dupes" type="button" className="cust-dupe-pill" onClick={() => 去页.push(疑似重复页)} data-testid="cust-dupes" aria-label={`疑似重复 ${疑似重复数} 条`}><span className="cust-dupe-dot" aria-hidden />疑似重复 {疑似重复数 > 99 ? "99+" : 疑似重复数} ›</button>
+  );
   /** 「新建 ▾」（11-12 用户：「右上角改为新建，然后可以选择新建项目或者新建客户」）：只能建一样时直接是那一样，一样都不能不摆 */
   const 新建钮 = <NewMenuButton key="new" 项={新建项} 载入中={项目流程载入 || 表单料取中} 预取={() => { void 取新建项目流程().catch(() => {}); void 要表单料(false); }} />;
 
@@ -1462,13 +1467,6 @@ export default function CustomersView({
             onChange={(v) => apply({ scope: v })}
             options={客户范围.选项.map((k) => ({ value: k, label: <span title={客户范围说明[k]}>{客户范围名[k]}</span> }))}
           />
-          {/*
-            疑似重复清单（12-15 第三批 C，P-合并-06）入口：「范围」旁一句淡链（企业版项目模式、不是市场视图、不是空库），不进页头按钮那一排（L-新3 页头只放导入 / 导出 / 离职交接 / 新建）。
-            谁看哪些组服务端判（负责人只看自己名下有份的，系统管理员全部）；不在这里数组数（数要整库成组，列表每次打开都算不划算）
-          */}
-          {!市场视图 && !空库 && (
-            <button type="button" className="cust-dupe-a" onClick={() => 去页.push(疑似重复页)} data-testid="cust-dupes">疑似重复 ›</button>
-          )}
         </>) : !统一公海 && !空库 && !子集 && (users.length > 1 || (公海数 ?? 0) > 0 || f.pool) ? (
           <Segmented
             aria-label={`${b.customer} / 公海`}
@@ -1501,6 +1499,7 @@ export default function CustomersView({
             )}
             {跟进计划钮}
             {重复处理钮}
+            {疑似重复钮}
             {离职交接钮}
             {新建钮}
           </Space>
@@ -1526,8 +1525,12 @@ export default function CustomersView({
       <看板工具位.Provider value={看板体 !== undefined ? 工具位 : undefined}>
       <div ref={变形包} className="cu-morph-wrap">
       <DataList<CustomerRow>
+        白底
         浮起操作条
         页="customers"
+        // 手机宽（≤767）一行一张轻卡片（P3-4）：客户名、当前节点胶囊、负责人、最近跟进
+        // 胶囊 = 电脑表格里「当前节点」那一列（projectNode，按项目才有）；没这列（非项目模式）才退回客户状态 / 跟进状态
+        手机卡={{ 名: "name", 节点: 项目概况 ? "projectNode" : 企业 ? "custStatus" : "followStatus", 负责人: "salesOwnerName", 跟进: "lastFollowAt", 操作: "action" }}
         // 进详情再回来、刷新：勾选和横滚位置还原（29R）
         回来还原
         // 企业版每格一行、放不下省略号悬停看全（11-01 会议 §11）
@@ -1613,22 +1616,6 @@ export default function CustomersView({
           {看板体 !== undefined && <div className="list-bar-end" ref={set工具位} />}
           </>
         }
-        排序钮={看板体 === undefined ? (
-              <Dropdown trigger={["click"]} open={排序单开着}
-                onOpenChange={(开, info) => { if (!开 && info.source === "menu") return; set排序单开着(开); }}
-                menu={{
-                  className: "cust-sort-menu",
-                  items: 排序菜单项,
-                  onClick: ({ key }) => {
-                    const k = String(key);
-                    if (k === "dir-asc" || k === "dir-desc") { if (当前排序字段) 选排序(当前排序字段.键, k === "dir-asc" ? "asc" : "desc"); return; }
-                    if (k === "default") { 选排序("", "desc"); set排序单开着(false); return; }
-                    选排序(k, 当前排序方向 ?? "desc");
-                  },
-                }}>
-                <Button icon={<SwapOutlined rotate={90} />} aria-label="排序" title="排序" className="cust-sort-btn"><span className="cust-sort-txt">排序</span></Button>
-              </Dropdown>
-            ) : undefined}
         // 跨页全选只客户页开（公海页签、看板不开）；筛键 = 服务端这次查询用的条件（不含页码），一变就清空勾选
         跨页选={!公海页 && 看板体 === undefined && 看法 !== "看板" ? { 总数: total, 筛键: JSON.stringify(filters), 取全部: () => 取全部客户ids(filters) } : undefined}
         批量={(selected, 清空, 选中行) => {
@@ -1665,7 +1652,7 @@ export default function CustomersView({
                 </Button></span>;
               })()}
             {/* 「公海」页签只有领取，「客户」页签只有放进公海；子集里两种混着，看勾的是什么 */}
-            {!含页外 && !不问归属 && (公海页 || (子集 && 选中行.some((r) => r.pool)) ? (能新建和领取 &&
+            {!含页外 && !不问归属 && (公海页 || (子集 && 选中行.some((r) => r.pool)) ? (能新建和领取 && 能领 &&
               <>
                 <Button size="small" icon={<UserAddOutlined />}
                   // 勾的全是自己当原负责人的公海客户：领不了，灰着，原因写在旁边
@@ -1681,7 +1668,7 @@ export default function CustomersView({
               </>
             ) : (选中行.some((r) => !r.pool && !放不了.has(r.id)) &&
               <Button size="small" icon={<InboxOutlined />}
-                // 一批转出去先问一声（交互规则 B），放完照旧 6 秒内能撤；企业版还要选退回原因、写明联系人和项目一起退（U-客户-04）
+                // 一批转出去先问一声（交互规则 B），放完照旧 8 秒内能撤；企业版还要选退回原因、写明联系人和项目一起退（U-客户-04）
                 onClick={async () => {
                   if (企业) {
                     const ids = [...selected];
@@ -1696,7 +1683,7 @@ export default function CustomersView({
                   const ids = [...selected];
                   if (await 问后果({
                     题: 批量退回题(ids.length, `把 ${ids.length} 位放回公海`),
-                    后果: [{ 标: "谁都能领", 级: "警", 话: "放回后谁都能领" }, { 标: "可撤", 话: "6 秒内可以撤销" }],
+                    后果: [{ 标: "谁都能领", 级: "警", 话: "放回后谁都能领" }, { 标: "可撤", 话: "8 秒内可以撤销" }],
                     是: "放回公海",
                     做: () => 退回做(ids),
                   })) 清空();
@@ -1744,6 +1731,7 @@ export default function CustomersView({
           if (key === "signedAmount") apply({ sort: order === "ascend" ? "amount-asc" : order === "descend" ? "amount-desc" : "", sortCurrency: f.sortCurrency || b.currency });
           if (key === "level") apply({ sort: order === "ascend" ? "level-asc" : order === "descend" ? "level-desc" : "" });
           if (key === "createdAt") apply({ sort: order === "ascend" ? "created-asc" : order === "descend" ? "created-desc" : "" });
+          if (key === "transferInAt") apply({ sort: order === "ascend" ? "in-asc" : order === "descend" ? "in-desc" : "" });
           if (key === "lastFollowAt") apply({ sort: order === "ascend" ? "follow-asc" : order === "descend" ? "follow-desc" : "" });
         }}
         替表格={看板体 !== undefined ? 看板体 : 看法 === "看板" ? <CustomerBoard 行们={rows} 字典={客户属性字典} 加载中={pending} 页={page} 每页={pageSize} 总数={total} 翻页={翻页} 去={(id) => { set去的卡(id); 去页.push(`/customers/${id}`); }} 去的={去页.pending ? 去的卡 : null} 抬头节点={抬头节点} /> : undefined}
@@ -1787,6 +1775,8 @@ export default function CustomersView({
           if (saved) router.refresh();
         }}
       />}
+
+      {计划挂过 && <PlansDrawer open={计划开着} onClose={() => set计划开着(false)} />}
 
       {能导入导出 && !企业 && 导入挂过 && <ImportDrawer
         open={导入开着 && 已水合}

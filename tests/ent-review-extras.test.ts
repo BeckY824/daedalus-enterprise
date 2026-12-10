@@ -24,6 +24,7 @@ import { 复盘沟通of } from "@/lib/project/review-tabs-db";
 import { 卡点看板 } from "@/lib/project/blocker";
 import { 负责人条件, 回收条们, 按节点数, 排卡点分布, 算回款 } from "@/lib/project/review-extras";
 import { 将回公海of, 缺沟通of, 卡点分布of, 复盘概况of } from "@/lib/project/review-extras-db";
+import { 排原因行 } from "@/lib/project/blocker-rules";
 import { 默认组织规则 } from "@/lib/project/org-rules";
 import { 存组织规则 } from "@/lib/project/org-rules-store";
 import { 企业版字典 } from "@/lib/project/stage-dict";
@@ -160,12 +161,16 @@ describe("库里取数和范围", () => {
     const f = await prisma.followUp.create({ data: { customerId: 客户[谁], ownerId: 谁, type, title: "", content: 内容, status: "已完成", occurredAt: new Date() } });
     await prisma.followUpProject.create({ data: { followUpId: f.id, projectId: 项目id, node: "潜客培育" } });
   }
-  async function 发卡点(谁: string, obstacle: string, status = "待接受") {
+  /** reasons：原因名，逗号分隔多个；空 = 一个原因都不挂（老卡点）。obstacle 存第一个，同线上 */
+  async function 发卡点(谁: string, reasons: string, status = "待接受") {
+    const 名们 = reasons.split(",").filter(Boolean);
+    const obstacle = 名们[0] ?? "";
     const f = await prisma.followUp.create({ data: { customerId: 客户[谁], ownerId: 谁, type: "PHONE", title: "", content: "发卡点", status: "已完成" } });
     await prisma.entBlocker.create({
       data: {
         code: `KX${String(++序).padStart(4, "0")}`, projectId: 项目[谁], followUpId: f.id, customerId: 客户[谁], phase: "线索",
         type: "需求不清", impact: "一般", obstacle, description: `${谁}-${obstacle}`, dueDays: 3, dueAt: dayjs().add(3, "day").toDate(), creatorId: 谁, status,
+        reasons: { create: await Promise.all(名们.map(async (name) => ({ reasonId: (await prisma.entBlockerReason.upsert({ where: { name }, update: {}, create: { name } })).id }))) },
       },
     });
   }
@@ -233,13 +238,59 @@ describe("库里取数和范围", () => {
     const 板 = await 以谁的身份(经理, () => 卡点看板(经));
     expect(分.总数).toBe(板.统计.未解决);
     expect(分.总数).toBe(4);
-    expect(分.按主体).toEqual([{ 主体: "客户", 数: 2 }, { 主体: "内部", 数: 1 }, { 主体: "没填", 数: 1 }]);
+    expect(分.按主体).toEqual([{ 主体: "客户", 数: 2 }, { 主体: "内部", 数: 1 }, { 主体: "未分类（老数据）", 数: 1 }]);
     expect(分.按状态).toEqual([{ 状态: "待接受", 数: 1 }, { 状态: "处理中", 数: 3 }]);
     const 全 = await 卡点分布of({ id: 老板, role: "SALES" });
     expect(全.总数).toBe(5);
-    expect(全.按主体.at(-1)).toEqual({ 主体: "没填", 数: 1 });
+    expect(全.按主体.at(-1)).toEqual({ 主体: "未分类（老数据）", 数: 1 });
     vi.stubEnv("CRM_ENTERPRISE", "");
     expect(await 卡点分布of({ id: 老板, role: "SALES" })).toEqual({ 总数: 0, 按主体: [], 按状态: [] });
+  });
+
+  it("T-0081 卡点前三：数据页和卡点页按原因计数一致（同一份数据：多原因各算、未分类放最后、只取未解决）；总数仍是卡点条数；可见范围不变", async () => {
+    await 发卡点(小王, "客户,内部");
+    await 发卡点(小王, "客户", "处理中");
+    await 发卡点(小王, "外部", "处理中");
+    await 发卡点(小王, "");
+    await 发卡点(经理, "内部,物流,客户", "处理中");
+    await 发卡点(外人, "物流");
+    await 发卡点(小王, "客户,物流", "已解决");
+    const 经 = { id: 经理, role: "SALES" };
+    const 分 = await 以谁的身份(经理, () => 卡点分布of(经));
+    const 板 = await 以谁的身份(经理, () => 卡点看板(经));
+    // 卡点页那边：按原因计数，没挂原因的进「未分类（老数据）」放最后；这里只取未解决的两栏再数
+    const 板数 = new Map<string, number>();
+    for (const v of [...板.栏.待接受, ...板.栏.处理中]) {
+      const 原因们 = (await prisma.entBlockerReasonLink.findMany({ where: { blockerId: v.id }, select: { reason: { select: { name: true } } } })).map((l) => l.reason.name);
+      for (const 名 of 原因们.length ? 原因们 : ["未分类（老数据）"]) 板数.set(名, (板数.get(名) ?? 0) + 1);
+    }
+    const 板序 = [...板数].map(([主体, 数]) => ({ 主体, 数 })).sort((a, b) => (a.主体 === "未分类（老数据）" ? 1 : b.主体 === "未分类（老数据）" ? -1 : b.数 - a.数 || a.主体.localeCompare(b.主体, "zh")));
+    expect(分.按主体).toEqual(板序);
+    // T-0311：卡点页「按原因」统计本身（含已解决那条客户 + 物流，不能计入）同数据页逐名逐数一致，前三名字和数一致
+    const 页统计 = 板.统计.按原因.map((r) => ({ 主体: r.名, 数: r.数 }));
+    expect(页统计).toEqual(分.按主体);
+    expect(页统计.slice(0, 3)).toEqual(分.按主体.slice(0, 3));
+    expect(页统计.find((x) => x.主体 === "客户")?.数).toBe(3);
+    expect(页统计.at(-1)?.主体).toBe("未分类（老数据）");
+    expect(分.按主体.slice(0, 3).map((x) => x.主体)).toEqual(["客户", "内部", "外部"]);
+    expect(分.按主体[0]).toEqual({ 主体: "客户", 数: 3 });
+    // 总数 = 卡点条数（5 条未解决），不是原因数之和
+    expect(分.总数).toBe(板.统计.未解决);
+    expect(分.总数).toBe(5);
+    // 可见范围不变：老板看全部（含外人那条）
+    const 全 = await 卡点分布of({ id: 老板, role: "SALES" });
+    expect(全.总数).toBe(6);
+    expect(全.按主体.find((x) => x.主体 === "物流")?.数).toBe(2);
+  });
+
+  it("T-0311 排原因行：数多在前、同数按名字、没填倒数第二、未分类（老数据）最后；不改入参", () => {
+    const 入 = [
+      { 名: "未分类（老数据）", 数: 9 }, { 名: "没填", 数: 8 }, { 名: "乙", 数: 1 }, { 名: "甲", 数: 1 }, { 名: "丙", 数: 4 },
+    ];
+    const 副本 = JSON.stringify(入);
+    expect(排原因行(入).map((x) => x.名)).toEqual(["丙", "甲", "乙", "没填", "未分类（老数据）"]);
+    expect(JSON.stringify(入)).toBe(副本);
+    expect(排原因行([])).toEqual([]);
   });
 
   it("将回公海：没开超时回收 = 不摆条、预警空；开了按负责人圈数 3 天内要收的、回收日早的在前", async () => {

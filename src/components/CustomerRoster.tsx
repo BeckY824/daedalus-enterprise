@@ -23,6 +23,7 @@ import { useLocalPref } from "@/lib/local-pref";
 import { 名单底句 } from "@/lib/enterprise/customer-scope";
 import { RowLink } from "@/components/ui";
 import { 名单可到, 名单宽变量, 名单默认宽, 名单最窄, 夹名单宽, 存名单宽, 读名单宽 } from "@/lib/roster-width";
+import SegTabs from "@/components/SegTabs";
 
 export type CustomerRosterData = {
   total: number;
@@ -261,12 +262,8 @@ export default function CustomerRoster({ data: 服务端给的, 默认页签 = "
       ) : (
         页头
       )}
-      <div className="roster-tabs" role="tablist" aria-label={`${b.customer}名单`}>
-        {(有别人的 ? (["全部", "我的", "本周"] as const) : (["全部", "本周"] as const)).map((t) => (
-          <button key={t} type="button" role="tab" aria-selected={当前页签 === t} className={`roster-tab${当前页签 === t ? " on" : ""}`} onClick={() => set页签(t)}>
-            {t === "本周" ? "本周要跟" : t}
-          </button>
-        ))}
+      <div className="roster-tabs">
+        <SegTabs ariaLabel={`${b.customer}名单`} value={当前页签} onChange={set页签} options={(有别人的 ? (["全部", "我的", "本周"] as const) : (["全部", "本周"] as const)).map((t) => ({ value: t, label: t === "本周" ? "本周要跟" : t }))} />
       </div>
       <div className="pane-search">
         <SearchOutlined style={{ color: "var(--text-muted)" }} />

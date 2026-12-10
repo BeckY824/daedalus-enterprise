@@ -22,6 +22,7 @@ const 列表桩: Plugin = { name: "design-lb-boundaries", setup(b) {
   stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){},push(u){window.__push=u},replace(){},prefetch(){}});export const usePathname=()=>location.pathname;export const useSearchParams=()=>new URLSearchParams();");
   stub(/^next\/link$/, "export default function L({prefetch,...p}){return <a {...p}/>}");
   stub(/^\.\/ImportDrawer$/, "export default function D(){return null}");
+  stub(/follow-ups\/plans\/PlansDrawer$/, "export default function P(){return null}");
   stub(/^\.\/export-client$/, "export const 完整导出=async()=>({客户:0,跟进:0});");
   stub(/^\.\/pool-actions$/, `const f=${空跑};export const 放进公海=f,领取=f,分配公海=f,撤销公海=f,退回原因选项=async()=>[];`);
   stub(/^@\/app\/\(app\)\/demo-data$/, "export const 查演示数据状态=async()=>({可灌:false,可清:false}),灌一套演示数据=async()=>({ok:true}),清除演示数据=灌一套演示数据;");
@@ -110,7 +111,7 @@ async function 开(w: number, o: 开参): Promise<{ page: Page; errors: string[]
   if (o.前置) await page.addScriptTag({ content: o.前置 });
   await page.addScriptTag({ content: o.包 });
   await page.evaluate((x) => (window as unknown as { __render: (x: object) => void }).__render(x), o.参 ?? {});
-  await page.locator(o.等).first().waitFor();
+  await page.locator(o.等).first().waitFor({ state: "attached" }); // ≤767 是轻卡片、表格只藏不卸
   if (process.env.LB_SHOT) await page.screenshot({ path: `${process.env.LB_SHOT}/lb-${w}-${o.等.replace(/\W+/g, "")}-${Object.keys(o.参 ?? {}).join("_") || "base"}.png` });
   return { page, errors };
 }
@@ -174,6 +175,7 @@ it("L-新9：钉住列边上的渐隐 = 底色淡出、宽 24（--edge-fade）�
 it("L-新14：390 勾 3 位后的批量条整条露出来——每颗按钮点得中（不被钉住的客户列盖住）、不压在右下 AI 球上", async () => {
   const { page, errors } = await 开列表(390);
   try {
+    await page.addStyleTag({ content: ".dl-cards{display:none}.dl-cards-on .ant-table{display:block}" }); // ≤767 默认画轻卡片（表格只藏不卸）；本用例测的是表格的勾选 / 横滚，关掉卡片露出表格
     const 勾 = page.locator("tr.ant-table-row .ant-checkbox-input");
     for (let i = 0; i < 3; i++) await 勾.nth(i).check();
     const 条 = page.locator(".list-sel-float");

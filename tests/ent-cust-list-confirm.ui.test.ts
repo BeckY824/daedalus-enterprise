@@ -21,6 +21,7 @@ const 桩: Plugin = { name: "cust-list-confirm", setup(b) {
   stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){},push(u){window.__push=u},replace(){},prefetch(){}});export const usePathname=()=>location.pathname;export const useSearchParams=()=>new URLSearchParams();");
   stub(/^next\/link$/, "export default function L({prefetch,...p}){return <a {...p}/>}");
   stub(/^\.\/ImportDrawer$/, "export default function D(){return null}");
+  stub(/follow-ups\/plans\/PlansDrawer$/, "export default function P(){return null}");
   stub(/^\.\/export-client$/, "export const 完整导出=async()=>({ok:true});");
   stub(/^\.\/pool-actions$/, `const f=${空跑};export const 放进公海=async(ids,因)=>{(window.__调??=[]).push(['放',ids,因]);return{ok:true,updated:ids.length,unchanged:0}},领取=f,分配公海=f,撤销公海=f,退回原因选项=async()=>['联系不上','预算不足','其他'];`);
   stub(/^@\/app\/\(app\)\/demo-data$/, "export const 查演示数据状态=async()=>({可灌:false,可清:false}),灌一套演示数据=async()=>({ok:true}),清除演示数据=灌一套演示数据;");
@@ -82,6 +83,8 @@ async function 开(包: string, width: number, 等: string) {
   await page.locator(等).first().waitFor();
   return { page, errors };
 }
+/** 方案 C（12-07）：交接横幅默认只给汇总一条，「查看并处理」点开才见每笔的确认接手 / 拒收；点开后按钮、后果和原有断言一字不改 */
+const 点开交接面板 = async (page: Page) => { await page.getByTestId("cu-handover-toggle").click(); await page.getByTestId("cu-handover-panel").waitFor(); };
 const 调 = (page: Page) => page.evaluate(() => (window as unknown as { __调?: unknown[][] }).__调 ?? []);
 const 勾 = async (page: Page, ids: string[]) => { for (const id of ids) await page.locator(`tr[data-row-key="${id}"] .ant-checkbox-input`).check(); };
 const 批量钮 = (page: Page, 字: RegExp) => page.locator(".list-sel").getByRole("button", { name: 字 });
@@ -259,12 +262,14 @@ it("转让被服务端挡：原因写在框里，框不关，没有「已转给�
 it("确认接手：不再弹确认，按钮原地变「✓ 已接手」；拒收仍要原地确认，不确认不生效（1024 宽、超长名）", async () => {
   const { page, errors } = await 开(交接包, 1024, "button");
   try {
+    await 点开交接面板(page);
     await page.getByRole("button", { name: /^拒\s?收$/ }).click();
     expect(await 调(page), "点一下拒收只是问，不生效").toEqual([]);
     await page.getByRole("button", { name: /^取\s?消$/ }).click();
     expect(await 调(page)).toEqual([]);
     await page.getByRole("button", { name: /^确认接手$/ }).click();
-    await expect.poll(() => page.getByRole("status").innerText()).toMatch(/✓ 已接手/);
+    // 方案 C 横幅本身也是 role=status，认「已接手」那一格
+    await expect.poll(() => page.locator(".cu-ho-done").innerText()).toMatch(/✓ 已接手/);
     expect(await page.getByRole("dialog").count(), "没有确认框").toBe(0);
     expect(await 调(page)).toEqual([["确认", "h1"]]);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
@@ -275,6 +280,7 @@ it("确认接手：不再弹确认，按钮原地变「✓ 已接手」；拒收
 it("确认接手被挡：原因写在横幅里，按钮还在", async () => {
   const { page } = await 开(交接包, 1280, "button");
   try {
+    await 点开交接面板(page);
     await page.evaluate(() => { (window as unknown as { __交接回: unknown }).__交接回 = { ok: false, error: "这笔交接已被撤回" }; });
     await page.getByRole("button", { name: /^确认接手$/ }).click();
     await expect.poll(() => page.getByRole("alert").filter({ hasText: "这笔交接已被撤回" }).count()).toBeGreaterThan(0);
@@ -343,16 +349,58 @@ it("批量条浮在列表底部（cu.select）：表格不往下挪；条贴可�
 it("确认接手后服务端回了一句（部分没转成）：横幅里写出来，刷新后横幅留着、点收起才没", async () => {
   const { page, errors } = await 开(交接包, 1024, "button");
   try {
+    await 点开交接面板(page);
     await page.evaluate(() => { (window as unknown as { __交接回: unknown }).__交接回 = { ok: true, 客户: 1, 说: "已接手 1 位客户；另有 2 位客户在交接期间已被处理，没转" }; });
     await page.getByRole("button", { name: /^确认接手$/ }).click();
-    await expect.poll(() => page.getByRole("status").filter({ hasText: "没转" }).count()).toBe(1);
+    await expect.poll(() => page.locator(".cu-ho-said").filter({ hasText: "没转" }).count()).toBe(1);
     // 刷新后这笔已不在「等我确认」里：横幅留着把这句写出来
     await page.evaluate(() => (window as unknown as { __重画: () => void }).__重画());
     await expect.poll(() => page.locator("body").innerText()).toMatch(/另有 2 位客户在交接期间已被处理，没转/);
-    expect(await page.locator("body").innerText()).toMatch(/你已确认/);
+    // 方案 C：原横幅标题里的「，你已确认」改成这一行的「已确认」胶囊 + 「✓ 已接手」，仍要写出「我已确认」这件事
+    expect(await page.getByTestId("cu-ho-row-h1").innerText()).toMatch(/已确认[\s\S]*✓ 已接手/);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     await page.getByRole("button", { name: "收起" }).click();
     await expect.poll(() => page.locator("body").innerText()).not.toMatch(/没转/);
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});
+
+it("F-078 确认接手后落点：1 位写名字并链到客户页；多于 3 位写「等 N 位」并给客户列表入口；刷新后留着、可收起", async () => {
+  const { page, errors } = await 开(交接包, 1024, "button");
+  try {
+    await 点开交接面板(page);
+    await page.evaluate(() => { (window as unknown as { __交接回: unknown }).__交接回 = { ok: true, 客户: 1, 接手: { 总数: 1, 客户: [{ id: "cx1", name: "落点客户甲" }] } }; });
+    await page.getByRole("button", { name: /^确认接手$/ }).click();
+    await expect.poll(() => page.getByTestId("ho-landing").innerText()).toMatch(/已转到你名下：落点客户甲$/);
+    expect(await page.getByRole("link", { name: "落点客户甲" }).getAttribute("href")).toBe("/customers/cx1");
+    expect(await page.getByRole("link", { name: /客户列表/ }).count(), "1 位不给列表入口").toBe(0);
+    await page.evaluate(() => (window as unknown as { __重画: () => void }).__重画());
+    await expect.poll(() => page.getByTestId("ho-landing").count()).toBe(1);
+    await page.getByRole("button", { name: "收起" }).click();
+    await expect.poll(() => page.getByTestId("ho-landing").count()).toBe(0);
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+  const 二 = await 开(交接包, 1024, "button");
+  try {
+    await 点开交接面板(二.page);
+    await 二.page.evaluate(() => { (window as unknown as { __交接回: unknown }).__交接回 = { ok: true, 客户: 5, 接手: { 总数: 5, 客户: [{ id: "a", name: "甲" }, { id: "b", name: "乙" }, { id: "c", name: "丙" }] } }; });
+    await 二.page.getByRole("button", { name: /^确认接手$/ }).click();
+    await expect.poll(() => 二.page.getByTestId("ho-landing").innerText()).toMatch(/已转到你名下：甲、乙、丙 等 5 位，去客户列表查看/);
+    expect(await 二.page.getByRole("link", { name: "去客户列表查看" }).getAttribute("href")).toBe("/customers");
+    expect(await 二.page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    expect(二.errors).toEqual([]);
+  } finally { await 二.page.close(); }
+});
+
+it("T-0305 只交项目确认后：横幅给项目链接（点名字去项目页），多于 3 个给项目看板入口", async () => {
+  const { page, errors } = await 开(交接包, 1024, "button");
+  try {
+    await 点开交接面板(page);
+    await page.evaluate(() => { (window as unknown as { __交接回: unknown }).__交接回 = { ok: true, 客户: 0, 说: "已接手 1 个项目", 接手: { 总数: 0, 客户: [], 项目总数: 5, 项目: [{ id: "px1", name: "落点项目甲" }, { id: "px2", name: "乙" }, { id: "px3", name: "丙" }] } }; });
+    await page.getByRole("button", { name: /^确认接手$/ }).click();
+    await expect.poll(() => page.getByTestId("ho-landing-projects").innerText()).toMatch(/已转到你名下的项目：落点项目甲、乙、丙 等 5 个，去项目看板查看/);
+    expect(await page.getByRole("link", { name: "落点项目甲" }).getAttribute("href")).toBe("/projects/px1");
+    expect(await page.getByTestId("ho-landing").count(), "没有客户就不出客户那行").toBe(0);
     expect(errors).toEqual([]);
   } finally { await page.close(); }
 });

@@ -157,6 +157,8 @@ const 派生: Record<string, Record<string, string>> = {
     status: "pending → processing → draft → confirmed / discarded / failed，随解析与确认流程由系统推进",
     customerId: "自动匹配或确认入库时关联的客户 ID（未认出为空），不由表单直接编辑此表",
     projectId: "自动匹配或确认入库时关联的项目 ID（未关联为空），不由表单直接编辑此表",
+    followUpId: "直写成功后系统记下建出来的那条跟进 id，不给手改",
+    draftJson: "系统解出的文字、模型出的跟进卡、候选客户与没写的原因，发送人本人挑客户时读，不给手改",
   },
   // 企业版客户背调（2026-11-12，迁移 134）：跑完由服务端存一行（lib/research/ent-store.ts 存企业背调），只加不改
   EntCustomerResearch: {
@@ -423,7 +425,7 @@ const 派生: Record<string, Record<string, string>> = {
   EntCreditGrant: {
     accountId: "入账到哪个池，入账时定",
     points: "入账点数（正整数），入账时定",
-    source: "月额 / 充值码 / 调整，入账时定",
+    source: "月额 / 充值码 / 调整 / 透支清零，入账时定",
     note: "入账备注，入账时写",
     operatorId: "谁入的账，入账时打上",
   },
@@ -443,6 +445,10 @@ const 派生: Record<string, Record<string, string>> = {
     userId: "用户，随冻结抄来",
     points: "实耗点数，结算时定",
     frozen: "结算当时的冻结额，随冻结抄来",
+    tokensIn: "输入 token，结算时按回包 usage 写（T-0208）；拿不到留空、不估算",
+    tokensOut: "输出 token，同上",
+    tokens: "合计 token，同上；这次有任何一次调用没带 usage 就留空",
+    model: "模型名（多个逗号分隔），结算时按本次调用写",
   },
   EntCreditRefund: {
     holdId: "退回的是哪笔冻结，退回时定（唯一）",
@@ -458,6 +464,10 @@ const 派生: Record<string, Record<string, string>> = {
     status: "未用 → 已用 / 作废；兑换时条件 UPDATE（带「未用」条件，只成一次），作废由我方处理",
     usedBy: "谁兑换的，兑换时打上",
     usedAt: "兑换那一刻，系统打上",
+  },
+  EntAiHit: {
+    key: "频控键（用户 / 网关账号），放行时打上",
+    at: "放行时刻（毫秒），放行时打上；只增不改，过窗口的行由下一次放行顺手清",
   },
   EntImportBatch: {
     source: "从哪来（excel / feishu / dingtalk），建批时定",
@@ -712,6 +722,10 @@ const 派生: Record<string, Record<string, string>> = {
     quotaResetDay: "额度上次重置日，有内容的沟通让继续持有额度回满时系统写（迁移 125）",
     progressDay: "项目推进底日，夜扫按算到的最近项目推进日系统写、只往后挪（迁移 131）",
     poolDueDay: "最早进公海日，待回收时写钟按完整事实系统算、列表读（迁移 133）",
+  },
+  // E-1021：起算往后挪几天，只由写入脚本（e1021-start-shift）系统写，界面不填
+  EntCustomerStartShift: {
+    customerId: "哪位客户，写入脚本按名单写", days: "往后挪几天（0 至 9），写入脚本按负责人均衡算出来写", basis: "依据编号和计划摘要，写入脚本写",
   },
   EntCustomerStateLog: {
     customerId: "哪位客户，系统写", fromState: "变更前的状态，系统写", toState: "变更后的状态，系统写", userId: "谁改的，当前登录账号；自动的留空",

@@ -279,6 +279,14 @@ export default function ChannelDrawer({ row, 同名分布, 不问归属, 先录 
           form={form}
           layout="vertical"
           className="chan-invest-form"
+          // 浮层栈（K1-4）：录投入是抽屉里最上面一层，Esc 只收它、抽屉留着；下拉开着时那一下 Esc 归下拉
+          onKeyDown={(e) => {
+            if (e.key !== "Escape" || e.nativeEvent.isComposing || e.defaultPrevented) return;
+            if ((e.target as HTMLElement).closest?.("[aria-expanded='true']")) return;
+            e.stopPropagation();
+            form.resetFields();
+            set录(false);
+          }}
           style={{ margin: "8px 0 16px" }}
           initialValues={{ currency: b.currency, date: dayjs() }}
         >

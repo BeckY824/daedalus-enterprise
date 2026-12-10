@@ -165,9 +165,14 @@ describe("全称就地改（员工反馈：负责人改不了全称）", () => {
     expect((await 读(id)).name).toBe(原名);
   });
 
-  it("11-19 客户名称选填：空串、只有空格、null 都按清空存空串；超长拒、库不变", async () => {
+  it("名称必填（E-1033 取代 11-19 选填）：有名字的清空被拒、库不变；原本空名的清空 / 空格 / null 仍存空串；超长拒、库不变", async () => {
     for (const 空 of ["", "   ", null]) {
+      const id1 = await 新建();
+      const 原 = (await 读(id1)).name;
+      expect(await patchCustomer(id1, "name", 空)).toEqual({ ok: false, error: "请填写客户名称" });
+      expect((await 读(id1)).name).toBe(原);
       const id0 = await 新建();
+      await prisma.customer.update({ where: { id: id0 }, data: { name: "" } });
       expect(await patchCustomer(id0, "name", 空)).toMatchObject({ ok: true });
       expect((await 读(id0)).name).toBe("");
     }

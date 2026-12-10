@@ -1,4 +1,4 @@
-覆盖缺口（有权限判断、但不在矩阵里的文件）：页面 / 布局 20 个，库函数 / 动作辅助文件 39 个
+覆盖缺口（有权限判断、但不在矩阵里的文件）：页面 / 布局 21 个，库函数 / 动作辅助文件 110 个
   页面 / 布局：
     src/app/(app)/channels/page.tsx
     src/app/(app)/contacts/page.tsx
@@ -7,6 +7,7 @@
     src/app/(app)/customers/merge-requests/page.tsx
     src/app/(app)/customers/page.tsx
     src/app/(app)/dashboard/page.tsx
+    src/app/(app)/feishu-inbox/page.tsx
     src/app/(app)/follow-ups/plans/page.tsx
     src/app/(app)/invoicing/page.tsx
     src/app/(app)/layout.tsx
@@ -22,42 +23,112 @@
     src/app/page.tsx
   库函数文件：
     src/lib/agent/query.ts
+    src/lib/agent/run.ts
     src/lib/agent/tools.ts
+    src/lib/agent/usage-guide.ts
+    src/lib/agent/usage-tool.ts
     src/lib/ai-quota.ts
     src/lib/auth.ts
     src/lib/card-scan/server/auth.ts
+    src/lib/constants.ts
+    src/lib/enterprise-import/apply.ts
+    src/lib/enterprise-import/report.ts
+    src/lib/enterprise/assign-eta.ts
+    src/lib/enterprise/assign-line.ts
+    src/lib/enterprise/assign-use.ts
+    src/lib/enterprise/attach-approval.ts
+    src/lib/enterprise/channel-stats.ts
     src/lib/enterprise/coach-topic-db.ts
+    src/lib/enterprise/coach-topic.ts
+    src/lib/enterprise/copy-hint.ts
+    src/lib/enterprise/creator-market.ts
+    src/lib/enterprise/credit-meter.ts
+    src/lib/enterprise/cust-auto-assign.ts
+    src/lib/enterprise/customer-region.ts
     src/lib/enterprise/dedupe-claim.ts
     src/lib/enterprise/demo-switch.ts
+    src/lib/enterprise/dict.ts
+    src/lib/enterprise/direct-assign.ts
     src/lib/enterprise/dupe-ledger.ts
+    src/lib/enterprise/edit-perm-table.ts
     src/lib/enterprise/edit-perm.ts
+    src/lib/enterprise/field-perm-table.ts
     src/lib/enterprise/field-perm.ts
+    src/lib/enterprise/flow-line-core.ts
+    src/lib/enterprise/follow-perm.ts
+    src/lib/enterprise/guide-core.ts
+    src/lib/enterprise/guide-who.ts
+    src/lib/enterprise/handover-db.ts
+    src/lib/enterprise/health-run.ts
+    src/lib/enterprise/import-perm.ts
+    src/lib/enterprise/lead-assign.ts
+    src/lib/enterprise/lead-full-notice.ts
+    src/lib/enterprise/line-viewer.ts
+    src/lib/enterprise/log-scope.ts
+    src/lib/enterprise/market-assign-node.ts
+    src/lib/enterprise/market-transfer.ts
+    src/lib/enterprise/market-view.ts
     src/lib/enterprise/market.ts
     src/lib/enterprise/notice-sources.ts
+    src/lib/enterprise/offboard-handover.ts
     src/lib/enterprise/org-core.ts
     src/lib/enterprise/org-sync.ts
     src/lib/enterprise/org.ts
     src/lib/enterprise/password-login.ts
+    src/lib/enterprise/pending-claim-remind-core.ts
+    src/lib/enterprise/pending-claim-remind.ts
     src/lib/enterprise/permissions.ts
     src/lib/enterprise/phone-mask.ts
     src/lib/enterprise/plan-owner-view.ts
+    src/lib/enterprise/policy-table.ts
     src/lib/enterprise/repeat-inquiry-v1-board.ts
+    src/lib/enterprise/repeat-inquiry.ts
+    src/lib/enterprise/reply-overdue.ts
+    src/lib/enterprise/rules-table.ts
+    src/lib/enterprise/same-number-collab.ts
+    src/lib/enterprise/scheduled-assign.ts
+    src/lib/enterprise/settings-registry.ts
     src/lib/enterprise/settings-scope-data.ts
     src/lib/enterprise/settings-scope.ts
+    src/lib/enterprise/switch-table.ts
+    src/lib/enterprise/tri-state-hold.ts
+    src/lib/enterprise/tri-state-onsite.ts
     src/lib/enterprise/view-as-menu.ts
     src/lib/enterprise/view-as.ts
+    src/lib/enterprise/visibility.ts
+    src/lib/favorites.ts
+    src/lib/owners.ts
     src/lib/project/after-create-assign.ts
+    src/lib/project/amount-pending.ts
+    src/lib/project/blocker-rules.ts
     src/lib/project/blocker.ts
+    src/lib/project/board-member.ts
+    src/lib/project/commission-db.ts
+    src/lib/project/commission-offline.ts
+    src/lib/project/commission.ts
+    src/lib/project/customer-list-projects.ts
+    src/lib/project/db.ts
+    src/lib/project/follow-needs-project.ts
+    src/lib/project/home-cards-db.ts
     src/lib/project/import-history-db.ts
     src/lib/project/import-history.ts
+    src/lib/project/lead-verify.ts
     src/lib/project/new-cust-assign.ts
+    src/lib/project/nightly.ts
+    src/lib/project/pool-owner.ts
+    src/lib/project/profile-receipts.ts
+    src/lib/project/self-assign-mode.ts
+    src/lib/research/ent-store.ts
     src/lib/research/stream.ts
     src/lib/search-keyword.ts
     src/lib/sync/client.ts
+    src/lib/sync/dept-policy.ts
     src/lib/team-scope.ts
+    src/lib/telemetry/fields.ts
     src/lib/telemetry/who.ts
     src/lib/tenant/ai-allowance.ts
     src/lib/tenant/members.ts
     src/lib/tenant/resolve.ts
+    src/lib/tenant/sync-relay.ts
     src/lib/tenant/team-dept.ts
     src/lib/tenant/test-accounts.ts

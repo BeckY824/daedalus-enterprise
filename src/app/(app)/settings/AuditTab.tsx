@@ -23,7 +23,7 @@ export type AuditRow = {
 /** 动作与对象的中文叫法，日志里直接显示英文没人看得懂 */
 const ACTION_LABEL: Record<string, string> = {
   create: "新建", update: "修改", delete: "删除", assign: "转派",
-  convert: "转化", deactivate: "停用", reactivate: "恢复", password: "改密码", device_revoke: "退出机器", ai_use: "AI", ai_apply: "确认 AI 建议", ai_undo: "撤销 AI 建议", credit_leak: "AI 点数漏记",
+  convert: "转化", deactivate: "停用", reactivate: "恢复", password: "改密码", device_revoke: "退出机器", ai_use: "AI", ai_apply: "确认 AI 建议", ai_helpful: "AI 建议反馈", ai_undo: "撤销 AI 建议", credit_leak: "AI 点数漏记", credit_member_cap: "成员月上限",
   pool: "放回公海", "admin-release": "管理员放回公海", "release-cap-approve": "批准放回公海", "release-cap-reject": "驳回放回公海", claim: "领取", import: "导入", merge: "合并",
   restore: "从回收站恢复", purge: "彻底删除", sync: "同步", export: "导出", handover: "离职交接",
   // 教练主题（11-17）
@@ -51,7 +51,7 @@ const ACTION_LABEL: Record<string, string> = {
   // 项目改阶段 / 节点时清掉已固定的实际提成（commission-db.ts 直接写 auditLog，不走 recordAudit）
   "clear-commission": "清提成",
   // 应用场景包的总留痕（P2-L3k，settings/scene-pack-actions.ts；对象仍是 Setting、entityId scenePack）
-  "scene-pack": "应用场景包",
+  "scene-pack": "应用场景包", "scene-pack-undo": "撤回场景包",
 };
 /** 同一个动作按对象另起叫法：项目合并（第二批 2a，project-merge.ts 在两个项目上各记一条 merge / merge-undo）和客户合并分开 */
 const ACTION_LABEL_BY_ENTITY: Record<string, Record<string, string>> = {
@@ -78,7 +78,7 @@ const 是补画像 = (r: AuditRow) => r.action === "ai_apply" && !!r.detail && r
 
 const ACTION_COLOR: Record<string, string> = {
   create: "success", update: "processing", delete: "error",
-  assign: "cyan", convert: "gold", deactivate: "warning", reactivate: "default", password: "default", ai_use: "purple", ai_apply: "green", ai_undo: "default",
+  assign: "cyan", convert: "gold", deactivate: "warning", reactivate: "default", password: "default", ai_use: "purple", ai_apply: "green", ai_helpful: "default", ai_undo: "default",
   pool: "default", claim: "cyan", merge: "geekblue", restore: "green", purge: "error", export: "magenta",
   "merge-undo": "default", "project-move-customer": "geekblue", "project-move-customer-undo": "default",
   invoice: "gold", "invoice-undo": "default", "invoice-amount": "orange",
@@ -102,7 +102,7 @@ export default function AuditTab({ logs, 导出 = false, 范围 }: { logs: Audit
                 title={导出 ? "谁、什么时候导出了哪张表、多少行" : `${b.customer}等业务数据的修改会记录在这里`}
                 description={导出 ? "每导出一次记一条，展开看当时的筛选条件。只有系统管理员看得到，此处显示最近 200 条。" : 范围 ? "只显示你和你的下属的操作，只能看、不能导出；记录只增不改不删。此处显示最近 200 条。" : "记录只增不改不删，成员被停用或删除后其历史操作仍然保留。此处显示最近 200 条。"}
               />
-              <Table<AuditRow>
+              <Table<AuditRow> data-set-id={导出 ? "exports.table" : "audit.table"}
                 rowKey="id"
                 size="middle"
                 dataSource={logs}

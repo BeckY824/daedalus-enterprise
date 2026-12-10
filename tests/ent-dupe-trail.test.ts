@@ -12,7 +12,7 @@ vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {}
 
 import { resetDb } from "./reset";
 import { prisma } from "@/lib/prisma";
-import { 注入授权读取, 注入开关读取, 新功能开着, 轻量预设, type 授权状态 } from "@/lib/capability";
+import { 注入授权读取, 注入开关读取, 注入现状放行, 现状放行新增, 新功能开着, 轻量预设, type 授权状态 } from "@/lib/capability";
 import { 能力表, 新功能默认关 } from "@/lib/capability-data";
 import { beijingWallIso } from "@/lib/business-clock";
 import { 无负责人占位邮箱 } from "@/lib/pool";
@@ -64,10 +64,23 @@ describe("开关：默认关，显式 true 才开", () => {
       还4();
     } finally { 还1(); }
   });
-  it("没有授权文件（现状）：新增类能力一律关，哪怕开关 true", () => {
+  it("没有授权文件（现状）：本 key 在「现状放行新增」白名单里，开关没设 = 关、显式 true 才开、false = 关", () => {
+    expect(现状放行新增).toContain(KEY);
     const 还1 = 注入授权读取(() => ({ 状态: "缺失", 原因: "无" }));
-    const 还2 = 注入开关读取(() => true);
-    try { expect(新功能开着(KEY)).toBe(false); } finally { 还2(); 还1(); }
+    try {
+      const 还2 = 注入开关读取(() => undefined);
+      try { expect(新功能开着(KEY)).toBe(false); } finally { 还2(); }
+      const 还3 = 注入开关读取((k) => (k === KEY ? true : undefined));
+      try { expect(新功能开着(KEY)).toBe(true); } finally { 还3(); }
+      const 还4 = 注入开关读取((k) => (k === KEY ? false : undefined));
+      try { expect(新功能开着(KEY)).toBe(false); } finally { 还4(); }
+    } finally { 还1(); }
+  });
+  it("没有授权文件（现状）：不在白名单的新增类能力一律关，哪怕开关 true", () => {
+    const 还1 = 注入授权读取(() => ({ 状态: "缺失", 原因: "无" }));
+    const 还2 = 注入现状放行(现状放行新增.filter((k) => k !== KEY));
+    const 还3 = 注入开关读取(() => true);
+    try { expect(新功能开着(KEY)).toBe(false); } finally { 还3(); 还2(); 还1(); }
   });
   it("不是企业版 = 关", () => {
     delete process.env.CRM_ENTERPRISE;

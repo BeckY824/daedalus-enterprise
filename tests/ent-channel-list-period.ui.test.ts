@@ -76,8 +76,8 @@ for (const width of [1024, 1280, 1366]) {
       // 默认全部，和看板一致
       expect(await 说明(page).locator(".chan-period-label").innerText()).toBe("· 统计：全部");
       expect(await 线索列(page)).toEqual(["41", "23", "5"]);
-      // 有效线索另成一列：这批一条都没判过（没有已判定）→「—」（客户 11-18 第 10 题 A，同看板）
-      expect(await 列字(page, "有效线索")).toEqual(["—", "—", "—"]);
+      // 有效线索列 12-08 起默认收进「列」菜单（口径由 ent-channel-valid-leads-judged 守）；看板 MQL 从属行这批没判过 → 有效「—」
+      expect(await page.getByTestId("chan-dash-mql").innerText()).toContain("MQL 有效 —");
       const 首链 = page.locator(".chan-list .ant-table-tbody a.chan-num").first();
       expect(await 首链.getAttribute("href")).not.toContain("createdFrom");
 

@@ -68,7 +68,7 @@ it("首页待办：没有不画；有就写条数、最早一条，链到那个�
   await 空.page.close();
   const { page, errors } = await open("todo", { 条数: 2, 最早: { at: "2026-11-16T06:02:00.000Z", projectId: "p 1", title: "先问清预算" } });
   const 条 = page.getByTestId("home-coach-topics");
-  expect(await 条.textContent()).toMatch(/^待回复主题 2 条最早 .* · 先问清预算去回复 ›$/);
+  expect(await 条.textContent()).toMatch(/^教练待回复主题 2 条最早 .* · 先问清预算去回复 ›$/);
   expect(await 条.getByRole("link").getAttribute("href")).toBe("/projects/p%201");
   expect(errors).toEqual([]);
   await page.close();

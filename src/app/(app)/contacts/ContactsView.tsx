@@ -78,7 +78,7 @@ export default function ContactsView({
   /** 点开的那位未归属联系人（编辑、挂回某位客户、彻底删除都在这个框里） */
   const [在改, set在改] = useState<Row | null>(null);
   /**
-   * ls.ct.orphan：未归属的人在编辑框里「彻底删除」，就地确认一次；删成了关框、底部撤销条可撤（撤销 = 照快照恢复）。
+   * ls.ct.orphan：未归属的人在编辑框里「彻底删除」，就地确认一次；删成了关框、顶部撤销条可撤（撤销 = 照快照恢复）。
    * 没删成：问句留着，原因由框里就地确认那一行带回（不弹顶部提示）
    */
   async function 彻底删(r: Row) {
@@ -238,7 +238,7 @@ export default function ContactsView({
         }}
         筛选={
           <Space wrap size={[10, 10]}>
-            <ListSearch width={300} placeholder={`姓名 / 电话 / 微信 / ${b.customer} / ${b.fields.school}`} value={kw} onChange={setKw} onSearch={search} />
+            <ListSearch placeholder={`姓名 / 电话 / 微信 / ${b.customer} / ${b.fields.school}`} value={kw} onChange={setKw} onSearch={search} />
             <FilterSelect
               style={{ width: 140 }}
               placeholder="全部职位 / 角色"

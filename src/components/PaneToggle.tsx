@@ -7,8 +7,6 @@
  * 两处离得近，手不用找。窗口太窄时中栏收成抽屉，主区这颗就是开抽屉的；
  * 原来记录页上那颗「换一位（⌘K）」文字按钮去掉了，统一成它。
  */
-import { Tooltip } from "antd";
-import Shortcut from "@/components/Shortcut";
 import { useBusiness } from "@/lib/business-client";
 import { useMiddlePane, type 中栏 } from "@/lib/middle-pane";
 
@@ -31,28 +29,14 @@ export default function PaneToggle({ 栏, 位置, className, 名: 叫 }: { 栏: 
   const 开着 = 位置 === "中栏" ? true : p.抽屉开着;
   const 说 = `${开着 ? "隐藏" : "显示"}${名}`;
   return (
-    <Tooltip
-      title={
-        <span className="pane-toggle-tip">
-          {说}
-          <kbd>
-            <Shortcut>⌘\</Shortcut>
-          </kbd>
-        </span>
-      }
-      mouseEnterDelay={0.4}
-      /* 主区那颗贴着左边：默认朝上居中会被左栏边切掉一半（11-01 用户图 5），改成往下、左对齐 */
-      placement={位置 === "主区" ? "bottomLeft" : undefined}
+    <button
+      type="button"
+      className={`pane-ib pane-toggle${className ? ` ${className}` : ""}`}
+      aria-label={说}
+      aria-expanded={开着}
+      onClick={位置 === "中栏" ? p.收 : p.放}
     >
-      <button
-        type="button"
-        className={`pane-ib pane-toggle${className ? ` ${className}` : ""}`}
-        aria-label={说}
-        aria-expanded={开着}
-        onClick={位置 === "中栏" ? p.收 : p.放}
-      >
-        <侧栏图标 />
-      </button>
-    </Tooltip>
+      <侧栏图标 />
+    </button>
   );
 }

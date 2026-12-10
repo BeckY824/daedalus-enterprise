@@ -8,6 +8,7 @@ import { fmtDate } from "@/lib/utils";
 import { 回项目邀请, 批项目入组申请 } from "./actions";
 import { showUndo } from "@/components/UndoBar";
 import { 动作出错话 } from "@/lib/stale-deploy";
+import { useViewAs } from "@/components/ViewAsContext";
 
 const 卡间距: React.CSSProperties = { marginBottom: 16 };
 const 行样式: React.CSSProperties = { display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", marginBottom: 8 };
@@ -18,7 +19,7 @@ export type 邀请行 = { id: string; projectId: string; 项目: string; 负责�
 
 /**
  * 企业版：别人邀我进的项目组，在项目列表顶上等我点。同意前只露项目名、组长、谁邀的、角色；
- * 同意了直接打开项目；拒绝一步完成（原型 pr.invite）：这一条马上收起，6 秒内能撤销，6 秒后才真的记成没接受
+ * 同意了直接打开项目；拒绝一步完成（原型 pr.invite）：这一条马上收起，8 秒内能撤销，8 秒后才真的记成没接受
  * （负责人那边显示「没接受」，不发通知）
  */
 /** 教练申请入组、等项目负责人批的（12-03）：项目名、谁申请的、哪天 */
@@ -28,6 +29,8 @@ export default function InviteInbox({ 邀请们, 申请们 = [] }: { 邀请们: 
   const router = useRouter();
   /** 去别的页 / 详情：等新页时顶上的条亮（lib/nav-pending.ts） */
   const 去页 = useNavGo();
+  /** 切换视图（只读）中：写一律被服务端拒，拒绝不走「先收起、6 秒后才交」那条路，直接交、错就写在行下面（同同意） */
+  const 视图中 = useViewAs();
   const [忙, set忙] = useState<string | null>(null);
   // 没回成的原因写在那一行下面（原型 g.notice：不弹顶部提示），再点一次时清掉
   const [错, set错] = useState<Record<string, string>>({});
@@ -51,24 +54,37 @@ export default function InviteInbox({ 邀请们, 申请们 = [] }: { 邀请们: 
       set忙(null);
     }
   };
+  const 直接拒绝 = async (r: 邀请行) => {
+    set忙(r.id);
+    记错(r.id, null);
+    try {
+      const x = await 回项目邀请(r.id, false);
+      if (!x.ok) 记错(r.id, x.error ?? "没回成，请稍后再试");
+      else { set收起的((s) => new Set(s).add(r.id)); router.refresh(); }
+    } catch (出错) {
+      记错(r.id, 动作出错话(出错, "没回成，请稍后再试"));
+    } finally {
+      set忙(null);
+    }
+  };
   const 拒绝 = (r: 邀请行) => {
+    if (视图中) { void 直接拒绝(r); return; }
     set收起的((s) => new Set(s).add(r.id));
     记错(r.id, null);
-    // 底部撤销条（PR5a）：到点才交；没交成撤销条上写原因，这一条摆回来
+    // 顶部撤销条（PR5a）：到点才交；没交成撤销条上写原因，这一条摆回来
     // 只交一次：UndoBar 11-15 起已保证到点只调一次（收起动画里来新的一条、鼠标进出都不再重调），这里的 交过 只是双保险
     let 交过 = false;
     showUndo({
       话: `已拒绝「${r.项目}」`,
-      毫秒: 6000,
       撤销: () => 摆回(r.id),
       到点: async () => {
         if (交过) return;
         交过 = true;
         try {
           const x = await 回项目邀请(r.id, false);
-          if (x.ok) router.refresh(); else 摆回(r.id);
+          if (x.ok) router.refresh(); else { 摆回(r.id); 记错(r.id, x.error ?? "没回成，请稍后再试"); }
           return x;
-        } catch (e) { 摆回(r.id); throw e; }
+        } catch (e) { 摆回(r.id); 记错(r.id, 动作出错话(e, "没回成，请稍后再试")); throw e; }
       },
     });
   };

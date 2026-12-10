@@ -364,6 +364,7 @@ export const 建议SCHEMAS: Record<string, Schema> = {
  * 只让服务端在回答里带「拒了写」的标记。不进 只读SCHEMAS——MCP 不开它
  */
 export const 只读说明SCHEMAS: Record<string, Schema> = {
+  explain_system_usage: { type: "object", properties: { question: { type: "string" } }, additionalProperties: false },
   say_read_only: { type: "object", properties: {}, additionalProperties: false },
 };
 

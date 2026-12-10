@@ -9,6 +9,7 @@ import { MoreOutlined } from "@ant-design/icons";
 import InlineConfirm from "@/components/InlineConfirm";
 import SaveButton from "@/components/SaveButton";
 import { dayjs, fmtDateTime, smartTime } from "@/lib/utils";
+import { beijingDay } from "@/lib/business-clock";
 import type { 卡点卡 } from "@/lib/project/blocker";
 import { 卡点类型们, 影响等级们, 动作叫法, 描述上限, 原因最多, 缺原因话, 清原因们, type 卡点默认 } from "@/lib/project/blocker-rules";
 import { 发布卡点Action, 认领卡点Action, 完成卡点Action, 删卡点Action } from "./blocker-actions";
@@ -58,13 +59,17 @@ function 流转文字(l: 卡点卡["流转"][number]): string {
 }
 
 /**
- * 卡点用了多久（10-27 会议：不设解决时限，只记从出现到解决的实际耗时）：没解决的「已开 N 天」，解决了的「用了 N 天解决」。
- * 不满一天算 1 天；dueAt / dueDays 照旧在库里，界面不显示
+ * 卡点用了多久（10-27 会议：不设解决时限，只记从出现到解决的实际耗时）：没解决的按北京日历日数「已开 N 天」（今天建的写「今天新建」），解决了的「用了 N 天解决」。
+ * 解决的不满一天算 1 天；dueAt / dueDays 照旧在库里，界面不显示
  */
 export function 耗时文字(b: Pick<卡点卡, "status" | "createdAt" | "resolvedAt">, now: Date = new Date()): string {
-  const 止 = b.status === "已解决" && b.resolvedAt ? dayjs(b.resolvedAt) : dayjs(now);
-  const 天 = Math.max(1, Math.ceil(止.diff(dayjs(b.createdAt), "hour", true) / 24));
-  return b.status === "已解决" && b.resolvedAt ? `用了 ${天} 天解决（${fmtDateTime(b.resolvedAt)}）` : `已开 ${天} 天`;
+  if (b.status === "已解决" && b.resolvedAt) {
+    const 天 = Math.max(1, Math.ceil(dayjs(b.resolvedAt).diff(dayjs(b.createdAt), "hour", true) / 24));
+    return `用了 ${天} 天解决（${fmtDateTime(b.resolvedAt)}）`;
+  }
+  // 没解决的按北京日历日数：今天建的写「今天新建」，不写「已开 1 天」（评估包 C · P3-2）
+  const 日差 = dayjs(beijingDay(now)).diff(dayjs(beijingDay(new Date(b.createdAt))), "day");
+  return 日差 <= 0 ? "今天新建" : `已开 ${日差} 天`;
 }
 
 /** 阻碍原因的多选（11-19 起选了卡点类型就必填）：下拉是设置里启用的原因，也能现打一个新的（发出去后进「待审核」，总管理员在设置里审）；空白、纯空格不算 */
@@ -195,6 +200,14 @@ type 列表参数 = {
 };
 const 状态圆点: Record<string, string> = { 待接受: "rblk-dot-wait", 处理中: "rblk-dot-doing", 已解决: "rblk-dot-done" };
 
+/** 标题和描述是同一句话（相等，或一句是另一句的开头 / 包含）就只写一次：复盘卡片不出现两行重复的字（UI-1208f D2） */
+export function 标题重复(标题: string, 描述: string): boolean {
+  const a = 标题.replace(/\s+/g, " ").trim();
+  const d = 描述.replace(/\s+/g, " ").trim();
+  if (!a || !d) return a === d;
+  return a === d || d.includes(a) || a.includes(d);
+}
+
 /** 会签行：状态已在首行 / 栏头，这里只写进度（「会签 1/2 ✓甲 ⏳乙」）；没人认领 = 「还没人认领」 */
 export function 会签进度(b: Pick<卡点卡, "进度" | "认领">): string {
   if (!b.认领.length) return "还没人认领";
@@ -207,7 +220,7 @@ export function 会签进度(b: Pick<卡点卡, "进度" | "认领">): string {
  *   ② 属性行：类型 · 影响 · 原因，灰字一行；只有「重要卡点」红小标、待审核原因橙小标；老卡点「原阻碍主体：X」照留
  *   ③ 正文：老卡点标题和描述一样时只写一次
  *   ④ 进度段：会签行（分栏里的待接受不写）、每人备注、资源申请、解决方案 / 结果
- *   ⑤ 底行：编号 · 发布人 · 来源沟通已删除｜认领、我已完成（描边小钮）、流转记录（N）、⋯（能删的人才有：删除 → 原地确认）
+ *   ⑤ 底行：发布人 · 来源沟通已删除 · 编号（编号弱化成小号等宽灰字，不隐藏——沟通里要引用）｜认领、我已完成（描边小钮）、流转记录（N）、⋯（能删的人才有：删除 → 原地确认）
  */
 export function BlockerList({ 们, 带项目 = false, 空 = "还没有卡点", 在分栏 = false }: 列表参数) {
   const { 忙, 跑 } = useRun();
@@ -240,13 +253,13 @@ export function BlockerList({ 们, 带项目 = false, 空 = "还没有卡点", �
           const 认领中 = 刚认领.has(b.id) && b.status === "待接受";
           const 状态 = 认领中 ? "处理中" : b.status;
           const 重要 = b.type === "重要卡点";
-          const 标题另写 = b.有标题 && b.title.trim() !== b.description.trim();
+          const 标题另写 = b.有标题 && !标题重复(b.title, b.description);
           const 写会签 = !(在分栏 && b.status === "待接受" && !b.认领.length);
           return (
             <article key={b.id} className={`bk-card${认领中 ? " is-claimed" : ""}`} data-status={状态} aria-label={`卡点 ${b.code}`}>
               <div className="bk-r1">
                 {带项目 ? (
-                  <Link href={b.项目去 ?? `/projects/${b.projectId}`} className="bk-proj" title={b.项目}>{b.项目}<LinkPending /></Link>
+                  <Link href={b.项目去 ?? `/projects/${b.projectId}`} className="bk-proj">{b.项目}<LinkPending /></Link>
                 ) : null}
                 {!在分栏 && (
                   <span className="bk-st"><i className={`rblk-dot ${状态圆点[状态] ?? ""}`} aria-hidden />{状态}</span>
@@ -285,7 +298,7 @@ export function BlockerList({ 们, 带项目 = false, 空 = "还没有卡点", �
               )}
               <div className="bk-foot">
                 <span className="bk-id">
-                  {b.code} · {b.发布人} 发布{b.followUpId ? "" : " · 来源沟通已删除"}
+                  {b.发布人} 发布{b.followUpId ? "" : " · 来源沟通已删除"} · <span className="bk-code" data-testid="bk-code">{b.code}</span>
                 </span>
                 <span className="bk-acts">
                   {b.能.认领 && !刚认领.has(b.id) && <Button size="small" disabled={忙} onClick={() => void 认领(b)}>认领</Button>}
@@ -388,5 +401,62 @@ function CompleteBlockerModal({ b, 跑, 忙, 关 }: { b: 卡点卡; 跑: (f: () 
         <div className="fm-help">{最后 ? "你是最后一位：点了卡点就标为已解决，不能撤回。" : "点了就不能撤回；所有认领人都完成后卡点锁定为已解决。"}</div>
       </div>
     </Modal>
+  );
+}
+
+/**
+ * 复盘「卡点」页签的列表视图（UI-1208f D2，bv=list）：一行一条，只读扫，操作只有原有「认领」。
+ * 列：项目 / 客户｜状态｜级别与影响｜阻碍原因｜发布人｜已开天数｜操作。项目名整字省略 + title
+ */
+export function BlockerTable({ 们 }: { 们: 卡点卡[] }) {
+  const { 忙, 跑 } = useRun();
+  const [刚认领, set刚认领] = useState<Set<string>>(new Set());
+  const [错于, set错于] = useState<{ id: string; 话: string } | null>(null);
+  const 认领 = async (b: 卡点卡) => {
+    set错于(null);
+    set刚认领((x) => new Set(x).add(b.id));
+    const r = await 跑(() => 认领卡点Action(b.id));
+    if (!r.ok) {
+      set刚认领((x) => { const n = new Set(x); n.delete(b.id); return n; });
+      set错于({ id: b.id, 话: r.error ?? "没认领上，请稍后再试" });
+    }
+  };
+  if (!们.length) return <p className="bk-none">还没有卡点</p>;
+  return (
+    <div className="rbk-tbl-wrap">
+      <table className="rbk-tbl" aria-label="卡点列表">
+        <thead>
+          <tr><th>项目 / 客户</th><th>状态</th><th>级别与影响</th><th>阻碍原因</th><th>发布人</th><th>已开天数</th><th>操作</th></tr>
+        </thead>
+        <tbody>
+          {们.map((b) => {
+            const 认领中 = 刚认领.has(b.id) && b.status === "待接受";
+            const 状态 = 认领中 ? "处理中" : b.status;
+            const 因 = b.原因们.map((r) => r.name).concat(b.原阻碍主体 ? [`原阻碍主体：${b.原阻碍主体}`] : []).join("、");
+            return (
+              <tr key={b.id} data-status={状态}>
+                <td className="rbk-tbl-proj"><Link href={b.项目去 ?? `/projects/${b.projectId}`}>{b.项目}<LinkPending /></Link></td>
+                <td><span className="bk-st"><i className={`rblk-dot ${状态圆点[状态] ?? ""}`} aria-hidden />{状态}</span></td>
+                <td>
+                  {b.type === "重要卡点" ? <span className="bk-flag is-bad">{b.type}</span> : <span>{b.type}</span>}
+                  <span className="bk-sep" aria-hidden> · </span>{b.impact}
+                </td>
+                <td className="rbk-tbl-why" title={因 || undefined}>
+                  {因 || "—"}
+                  {b.原因们.some((r) => r.status === "待审核") && <span className="bk-flag is-warn">待审核</span>}
+                </td>
+                <td>{b.发布人}</td>
+                <td className="rbk-tbl-age">{耗时文字(b)}</td>
+                <td>
+                  {b.能.认领 && !刚认领.has(b.id) && <Button size="small" disabled={忙} onClick={() => void 认领(b)}>认领</Button>}
+                  {认领中 && <span role="status" className="pd-blk-claimed">已认领</span>}
+                  {错于?.id === b.id && <div role="alert" className="cd-task-err">{错于.话}</div>}
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
   );
 }

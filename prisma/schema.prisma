@@ -26,6 +26,10 @@ model User {
   feishuOpenId String? @unique
   /// 自部署改密时刻（11-03）：比它早签发的会话一律作废，见 src/lib/auth.ts getSessionUser
   passwordChangedAt DateTime?
+  /// 场景引导（7.1，迁移 20261208000000）：true = 引导已看过 / 不弹。迁移时已有账号全为 true；新建成员的代码路径显式写 false，导入的成员写 true。不做时间比较
+  guideSeen Boolean @default(true)
+  /// 已跳过的引导节点 id（逗号串）
+  guideDone String @default("")
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
@@ -202,7 +206,7 @@ model Customer {
   addrDistrict String?
   /// 客户地址第五格「客户地址」（迁移 091，2026-10-29 P14 第 7 条）：公司详细地址，国内国外都收，可空
   addrDetail   String?
-  /// 分配方式：自持 / 非自持 / 公海领取（企业版字典 custAssign）
+  /// 分配方式：指定分配 / 自动分配 / 公海捞取 / 暂不分配 / 个人自持（企业版字典 assign，同项目；T-0304 前是自持 / 非自持 / 公海领取）
   assignWay    String?
   /// 企业版客户类型（迁移 092，2026-10-29 P13 第 4 条）：个人买家 / 贸易商 / 代理商 / 经销商……（企业版字典 custType）。别的版本一直是空
   customerType String?
@@ -250,6 +254,7 @@ model Customer {
   linksTo        EntCustomerLink[] @relation("EntCustomerLinkTo")
   /// 企业版客户三态（迁移 121 / 122）：钟一位客户一行、状态留痕每次一行。见 EntCustomerClock / EntCustomerStateLog
   entClock       EntCustomerClock?
+  startShift     EntCustomerStartShift?
   entStateLogs   EntCustomerStateLog[]
   /// 企业版客户背调（迁移 183）：每跑完一次一行，取最新为「上次背调」。见 EntCustomerResearch
   entResearch    EntCustomerResearch[]
@@ -1444,6 +1449,8 @@ model CustomerOwnerLog {
   repeatCount Int?
 
   @@index([customerId])
+  /// 12-09 客户列表按转入时间排序：每位客户取 toOwnerId = 当前负责人的最大 at（迁移 20261209120000）
+  @@index([customerId, toOwnerId, at])
 }
 
 // ───────────────────────── 企业版数据接入（2026-10-24） ─────────────────────────
@@ -2104,6 +2111,18 @@ model EntCustomerLink {
 /// 企业版客户三态的「客户钟」（2026-11-11，迁移 121，机制表 M-公海-16）：钟挂在客户身上，一位客户一行；没有这一行 = 还没算过。
 /// 只在企业版、组织规则开了三态时写：夜扫按「最近沟通 / 最近项目推进 / 最近一次算数的换负责人」算出状态写回来，
 /// 「我还在跟」「写理由继续持有」等按钮改继续持有那几列。日子都存上海时间的 YYYY-MM-DD（和超时回收日同一种写法）。客户删了随客户级联
+/// 计时起算往后挪几天（E-1021）：没记录 = 0，行为与没有这张表时完全一致；撤回 = 清表，无其它残留。
+/// 只改「哪天开始计时」（客户钟和冷项目钟同一天），规则一条不动；同一客户整体后挪 0 至 9 天，没人提前
+model EntCustomerStartShift {
+  customerId String   @id
+  customer   Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  /// 往后挪几天（0 至 9）
+  days       Int
+  /// 依据（写入脚本的编号 + 计划 sha，不写客户信息）
+  basis      String
+  createdAt  DateTime @default(now())
+}
+
 model EntCustomerClock {
   customerId    String   @id
   customer      Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
@@ -2685,12 +2704,12 @@ model EntCreditAccount {
   updatedAt DateTime @updatedAt
 }
 
-/// 入账：月额下发 / 充值码 / 人工调整。points 恒为正；扣减调整不走这里
+/// 入账：月额下发 / 充值码 / 人工调整 / 透支清零（E-771：只记账切回正常扣点前把负余额补到 0，id = 透支清零-请求号）。points 恒为正；扣减调整不走这里
 model EntCreditGrant {
   id         String   @id @default(cuid())
   accountId  String   @default("pool")
   points     Int
-  /// 月额 / 充值码 / 调整
+  /// 月额 / 充值码 / 调整 / 透支清零
   source     String
   note       String?
   operatorId String?
@@ -2728,6 +2747,12 @@ model EntCreditSettle {
   userId    String
   points    Int
   frozen    Int
+  /// 本次模型回包 usage 里真实读到的 token（T-0208，迁移 20261209150000+）；可空：老行、没带 usage、转写、按字符估过的都留空，不估算、不回填
+  tokensIn  Int?
+  tokensOut Int?
+  tokens    Int?
+  /// 用到的模型名（多个用逗号）；老行 / 没调模型为空
+  model     String?
   createdAt DateTime @default(now())
 
   @@index([userId, createdAt])
@@ -2760,6 +2785,15 @@ model EntCreditCode {
   createdAt DateTime  @default(now())
 
   @@index([status, expiresAt])
+}
+
+/// 二阶段 8.3 AI 调用落库频控：每放行一次记一行（key = 用户 / 网关账号键，at = 放行时刻毫秒）；只在授权有效且开关 ai-rate-limit 开时写。不建外键
+model EntAiHit {
+  id  String @id @default(cuid())
+  key String
+  at  BigInt
+
+  @@index([key, at])
 }
 
 /// E-850 重复咨询 · 活跃支给负责人的二选一待办（自己继续跟 / 邀请项目组员协同）：30 分钟提醒一次，90 分钟没选把直属上级加为项目组员。不建外键
@@ -2847,6 +2881,10 @@ model InboundCommunicationIngest {
   customerId        String?
   /// 关联项目 ID（可空；未关联项目时为空）
   projectId         String?
+  /// 直写成功后建出来的那条跟进的 id（status = confirmed 时有值；撤销 / 追溯用）
+  followUpId        String?
+  /// 解出来的文字 + 模型出的那张跟进卡 + 候选客户 id + 没写的原因（JSON，认不出 / 多候选时供发送人本人挑客户后再写）
+  draftJson         String?
   createdAt         DateTime @default(now())
   updatedAt         DateTime @updatedAt
 

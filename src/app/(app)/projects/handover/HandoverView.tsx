@@ -204,7 +204,7 @@ function PersonCard({ p, 候选, 平均候选, 冷却, 项目模式, 定位 = fa
   ];
   const 项目列: ColumnsType<交接项目> = [
     { title: "项目", dataIndex: "name", ellipsis: true, render: (v: string, r) => <Link href={r.项目去 ?? `/projects/${r.id}`} title={v} style={省略}>{v}<LinkPending /></Link> },
-    { title: b.customer, dataIndex: "客户", ellipsis: true, width: "28%", render: (v: string) => <span title={v} style={省略}>{v}</span> },
+    { title: b.customer, dataIndex: "客户", ellipsis: true, width: "28%", render: (v: string) => <span style={省略}>{v}</span> },
     沉默列<交接项目>(),
     接手列<交接项目>("p"),
   ];

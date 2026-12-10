@@ -26,7 +26,12 @@ import type { 值表 } from "@/lib/enterprise-import/values";
 let 导入人: string, 乙: string, 丙: string, 客户: string;
 let 序 = 0;
 
-const 建人 = async (email: string) => (await raw.user.create({ data: { email, name: email, title: "", role: "SALES", password: "x" } })).id;
+// T-0226：已分出的项目负责人只能是销售，导入换负责人也过这道守卫，所以造的人都有「销售」业务角色
+const 建人 = async (email: string) => {
+  const id = (await raw.user.create({ data: { email, name: email, title: "", role: "SALES", password: "x" } })).id;
+  await raw.entMember.create({ data: { userId: id, bizRole: "sales" } });
+  return id;
+};
 const 项目 = async (补: Record<string, unknown> = {}) =>
   (await raw.project.create({ data: { name: `项目${++序}`, customerId: 客户, ownerId: 乙, creatorId: 导入人, phase: "线索", node: "潜客培育", ...补 } })).id;
 const 项 = (id: string) => raw.project.findUniqueOrThrow({ where: { id } });

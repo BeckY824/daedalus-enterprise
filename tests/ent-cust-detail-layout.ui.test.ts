@@ -26,7 +26,7 @@ const plugin: Plugin = { name: "customer-modules", setup(b) {
   stub(/^\.\/ai$/, "export const parseFollowUpDraft=async()=>({ok:false,error:'no AI'});");
   stub(/(^|\/)pool-actions$/, "export const 放进公海=async()=>({ok:false}),领取=放进公海,撤销公海=放进公海,退回原因选项=async()=>[];");
   stub(/(^|\/)tri-state-actions$/, "export const 三态继续持有=async()=>({ok:false,error:\"\"}),三态暂缓回收=三态继续持有,三态让同事结束项目=三态继续持有;");
-  stub(/^\.\.\/actions$/, "export const 转走项目预览of=async()=>(window.__预览??{项目数:0,项目:[]});export const patchCustomer=async()=>({ok:true});export const deleteContract=async()=>({ok:false}),删签约前清点=async()=>({退回商机:[]}),assignSalesOwner=async()=>({ok:false}),撤销改负责人=async()=>({ok:false}),patchCustomerRegion=async()=>({ok:true});");
+  stub(/^\.\.\/actions$/, 补全动作桩("src/app/(app)/customers/actions.ts", "export const 转走项目预览of=async()=>(window.__预览??{项目数:0,项目:[]});export const patchCustomer=async()=>({ok:true});export const deleteContract=async()=>({ok:false}),删签约前清点=async()=>({退回商机:[]}),assignSalesOwner=async()=>({ok:false}),撤销改负责人=async()=>({ok:false}),patchCustomerRegion=async()=>({ok:true});"));
   stub(/^\.\/follow-history-actions$/, "export const loadFollowHistory=async()=>({ok:true,rows:[],hasMore:false}),readFollowHistoryRow=async()=>({ok:true,row:null}),loadCustomerFeed=async()=>({ok:true,rows:[],hasMore:false}),readCustomerFeedRow=async()=>({ok:true,row:null});");
   stub(/projects\/actions$/, 补全动作桩("src/app/(app)/projects/actions.ts", "export const 项目沟通须知=async()=>({ok:true,能记:false}),记项目沟通Action=async()=>({ok:true,followUpId:'f1'});"));
   stub(/^\.\/actions$/, `
@@ -193,14 +193,14 @@ it("1024 / 1280 / 1366：不横滚、卡不出栏、模块互不重叠", async (
         const 叠 = Math.min(a.右, c.右) - Math.max(a.左, c.左) > 1 && Math.min(a.下, c.下) - Math.max(a.上, c.上) > 1;
         expect(叠, `${w} ${a.名} × ${c.名}`).toBe(false);
       }
-      // 同一栏的模块上下排开、不叠，也不许「贴死」：白卡之间留缝 ≥ 10（实际 14）。
+      // 同一栏的模块上下排开、不叠，也不许「贴死」：白卡之间留缝 ≥ 8（12-08 起同首页 --shell-card-gap）。
       // 11-23 D-2 方案 A「不画卡、靠线分开」删了，左栏中栏都是白卡
       for (const 栏 of ["左", "中"]) {
         const 列 = 有.filter(m => m.栏 === 栏).sort((a, c) => a.上 - c.上);
         for (let i = 1; i < 列.length; i++) {
           const 名 = `${w} ${列[i - 1].名} → ${列[i].名}`, 缝 = 列[i].上 - 列[i - 1].下;
           expect(缝, 名).toBeGreaterThanOrEqual(-0.5);
-          expect(缝, `${名} 卡与卡的缝`).toBeGreaterThanOrEqual(10);
+          expect(缝, `${名} 卡与卡的缝`).toBeGreaterThanOrEqual(8);
         }
       }
       expect(errors).toEqual([]);

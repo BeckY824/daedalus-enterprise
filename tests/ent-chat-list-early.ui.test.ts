@@ -121,3 +121,33 @@ it("兜底：认领后 rows 一直不含该 id → 10 秒后占位消失；之�
     expect(await p2.locator(".chat-row-b").count()).toBe(1);
   } finally { await p2.close(); }
 }, 60_000);
+
+it("对话列表分组：今天 / 本周 / 更早，标题带数量；「更早」默认收起、点标题展开；选中的在更早里时自动展开；空组不显示", async () => {
+  const 开列表 = async (url: string) => {
+    const page = await browser.newPage({ viewport: { width: 1366, height: 800 }, reducedMotion: "reduce" });
+    page.setDefaultTimeout(5000);
+    await page.route("http://early.test/**", (r) => r.fulfill({ contentType: "text/html", body: "<!doctype html><meta charset='utf-8'><div id='root'></div>" }));
+    await page.goto(url);
+    await page.addStyleTag({ path: path.resolve("src/app/globals.css") });
+    await page.addScriptTag({ content: bundle });
+    // 今天一条、很早以前（30 天前，任何星期几都落在更早）两条
+    await page.evaluate(() => { const w = window as unknown as W; const 旧 = (id: string) => ({ ...(w.__真行(id, "旧" + id) as object), lastAskedAt: new Date(Date.now() - 30 * 86_400_000).toISOString() }); w.__画(document.getElementById("root")!, [w.__真行("a", "今天的"), 旧("o1"), 旧("o2")]); });
+    await page.locator(".chat-g").first().waitFor();
+    return page;
+  };
+  const p1 = await 开列表("http://early.test/dashboard");
+  try {
+    expect(await p1.locator(".chat-g-h").allInnerTexts()).toEqual(["今天 1", "更早 2"]);
+    expect(await p1.locator(".chat-row-n").allInnerTexts()).toEqual(["今天的"]);
+    expect(await p1.locator(".chat-g-h-b").getAttribute("aria-expanded")).toBe("false");
+    await p1.locator(".chat-g-h-b").click();
+    expect(await p1.locator(".chat-row-n").allInnerTexts()).toEqual(["今天的", "旧o1", "旧o2"]);
+    await p1.locator(".chat-g-h-b").click();
+    expect(await p1.locator(".chat-row-n").count()).toBe(1);
+  } finally { await p1.close(); }
+  const p2 = await 开列表("http://early.test/dashboard?c=o2");
+  try {
+    expect(await p2.locator(".chat-g-h-b").getAttribute("aria-expanded")).toBe("true");
+    expect(await p2.locator(".chat-row.on .chat-row-n").innerText()).toBe("旧o2");
+  } finally { await p2.close(); }
+}, 60_000);

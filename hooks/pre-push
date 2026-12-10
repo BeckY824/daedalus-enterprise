@@ -18,6 +18,9 @@
 #   功能分支还会提示：这次在 src/ 里删掉或改掉的中文文案，e2e 里还在用（hooks/e2e-copy-check.mjs，约 0.5 秒；
 #     本机不跑 E2E，以前要到 CI 才红）。只提示、不拦。
 #
+#   相关用例超过上限交 CI 时，先跑一组烟雾集（hooks/smoke-tests.txt，约 30 个快用例、约 40 秒，覆盖权限 / 可见 / 公海 / 项目 / 迁移主链路）：
+#     只提示、不拦推送（红了打印醒目警告 + 失败文件，推送照常继续，CI 会跑全套）；PREPUSH_SMOKE=0 关；本机空闲内存 < 3GB（vm_stat）自动跳过。其余档位不变。
+#
 #   同副本已有 vitest / 另一个 pre-push 在跑会被拦（busy-check.sh）；确认是误判时 BUSY_CHECK_SKIP=1 git push … 放行（只在单条命令前临时加，不要 export，否则后面每次推送都绕过检查）。
 #
 # 启用：git config core.hooksPath hooks
@@ -48,7 +51,8 @@ CHANGED=$(mktemp)
 TESTS=$(mktemp)
 LOG=$(mktemp)
 RANGES=$(mktemp)
-trap 'rm -f "$INFILE" "$CHANGED" "$TESTS" "$LOG" "$RANGES"' EXIT
+SMOKE=
+trap 'rm -f "$INFILE" "$CHANGED" "$TESTS" "$LOG" "$RANGES" "$SMOKE"' EXIT
 
 # 每步只打一行结论；失败才把最后 40 行吐出来（10-24：推送输出要短）
 step() {
@@ -78,7 +82,10 @@ fast_checks() {
 
 # 12-08：测试专用引用 refs/mini/<sha8>（推去给 mini 机拉着跑全套，不是分支、不触发 CI）：
 # 每一行的远端 ref 都是 refs/mini/ 开头（含删除）才算；本机零检查直接放行（tsc + 静态守门由 mini-run.sh 在 mini 上先跑，并行推几个也不压本机）。混有别的引用就走下面原逻辑
-if [ -s "$INFILE" ] && ! awk '$3 !~ /^refs\/mini\// { bad=1 } END { exit bad ? 0 : 1 }' "$INFILE"; then
+# 只认两个远端：ent（GitHub，mini-run.sh 推测试引用）和直推 mini 的 ssh 地址（以 /crmtest/crm 结尾，mini-exec.sh 兜底）；别的远端推 refs/mini/ 照原逻辑
+MINI_REMOTE=
+case "${1:-}:${2:-}" in ent:*|*:ssh://*/crmtest/crm) MINI_REMOTE=1 ;; esac
+if [ -n "$MINI_REMOTE" ] && [ -s "$INFILE" ] && ! awk '$3 !~ /^refs\/mini\// { bad=1 } END { exit bad ? 0 : 1 }' "$INFILE"; then
   echo "▶ 预推送：测试引用 refs/mini/*，本机不检查（tsc + 静态守门在 mini 上跑）"
   exit 0
 fi
@@ -94,6 +101,8 @@ receipt_ok() {
   n=$(sed -n 's/^片数=//p' "$f" | head -1)
   case "$n" in ''|*[!0-9]*|0) return 1 ;; esac
   [ "$(grep -cE '^片[0-9]+ rc=' "$f")" = "$n" ] || return 1
+  # 片号必须正好是 1..N 各一行（防「片1 两行、缺片2」凑够数）
+  i=1; while [ "$i" -le "$n" ]; do [ "$(grep -cE "^片$i rc=" "$f")" = 1 ] || return 1; i=$((i + 1)); done
   grep -qE '^tsc rc=0$' "$f" && grep -qE '^静态 rc=0$' "$f" || return 1
   ! grep -E '^(片[0-9]+|tsc|静态|eslint|界面) rc=' "$f" | grep -vqE 'rc=0$' || return 1
   return 0
@@ -254,6 +263,33 @@ if [ -s "$CHANGED" ]; then
   if [ -n "$N" ] && { [ "$N" = Infinity ] || [ "$N" -gt "$RELATED_MAX" ]; }; then
     [ "$N" = Infinity ] && N=全部
     echo "  - 单元测试：相关用例 $N 个，超过 $RELATED_MAX，单测全套交 CI（估法：$(echo "$EST" | cut -d' ' -f2)，$(echo "$EST" | cut -d' ' -f3)ms）"
+    # 烟雾集：只提示不拦（红了推送照常继续，CI 跑全套）。清单读不出 / 里面有不存在的文件就跳过那几个并说明
+    # 本机内存紧（vm_stat 的 free+inactive+speculative < 3GB）就跳过，别再挤；没有 vm_stat（Linux / CI）不判
+    SMOKE_MEM_LOW=0
+    if command -v vm_stat >/dev/null 2>&1; then
+      FREE_GB=$(vm_stat 2>/dev/null | awk '/page size of/ { for (i=1;i<=NF;i++) if ($i ~ /^[0-9]+$/) ps=$i } /^Pages (free|inactive|speculative)/ { gsub(/\./,"",$3); f+=$3 } END { if (ps>0) printf "%.2f", f*ps/1073741824 }')
+      [ -n "$FREE_GB" ] && [ "$(echo "$FREE_GB" | awk '{ print ($1 < 3) }')" = 1 ] && SMOKE_MEM_LOW=1
+    fi
+    if [ "$SMOKE_MEM_LOW" = 1 ] && [ "${PREPUSH_SMOKE:-1}" != 0 ]; then
+      echo "  · 烟雾集跳过：本机空闲内存约 ${FREE_GB}GB < 3GB（free+inactive+speculative），不再挤；CI 会跑全套"
+    elif [ "${PREPUSH_SMOKE:-1}" != 0 ] && [ -f hooks/smoke-tests.txt ]; then
+      SMOKE=$(mktemp)
+      sed 's/[[:space:]]*#.*//; s/^[[:space:]]*//' hooks/smoke-tests.txt | grep . | while IFS= read -r t; do
+        if [ -f "$t" ]; then printf '%s\n' "$t"; else echo "  ! 烟雾集里的 $t 不存在，跳过（改名或删了？改 hooks/smoke-tests.txt）" >&2; fi
+      done > "$SMOKE"
+      if [ -s "$SMOKE" ]; then
+        S_START=$(date +%s)
+        if tr "\n" "\0" < "$SMOKE" | xargs -0 npx vitest run --reporter=dot > "$LOG" 2>&1; then
+          echo "  ✓ 烟雾集（$(wc -l < "$SMOKE" | tr -d ' ') 个，$(( $(date +%s) - S_START ))s）：相关用例交 CI 前的快速自检"
+        else
+          echo "  ⚠⚠⚠ 烟雾集红了（只提示，不拦推送；CI 会跑全套）。失败文件："
+          grep -E '^ *(FAIL|❯) .*\.test\.tsx?' "$LOG" | sed 's/^ */    /' | sort -u | head -20
+          echo "  ⚠⚠⚠ 建议先看一眼再等 CI；最后 15 行："
+          tail -15 "$LOG"
+        fi
+      fi
+      rm -f "$SMOKE"; SMOKE=
+    fi
   else
     [ -n "$N" ] && echo "  · 相关用例最多 $N 个（估法：$(echo "$EST" | cut -d' ' -f2)，$(echo "$EST" | cut -d' ' -f3)ms），不超过 $RELATED_MAX，本机照跑"
     step 单元测试（相关用例） sh -c 'cat "$1" "$2" | sort -u | tr "\n" "\0" | xargs -0 npx vitest related --run --passWithNoTests --reporter=dot' _ "$CHANGED" "$TESTS"

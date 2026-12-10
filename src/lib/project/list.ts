@@ -12,7 +12,7 @@ import { 视图中跳过 } from "@/lib/enterprise/view-as";
 import { 即将回收 } from "./timeout";
 import { 合计金额, 按展示金额分组含待核 } from "./order-amount";
 import { 企业版 } from "@/lib/enterprise/switch";
-import { SQL_每段 } from "@/lib/sql-chunk";
+import { SQL_每段, 分片 } from "@/lib/sql-chunk";
 import { 生效组织规则 } from "./org-rules-store";
 import { dayjs } from "@/lib/utils";
 import { 已立项天数 } from "./project-fields";
@@ -96,7 +96,7 @@ export async function 读验证痕们(projectIds: string[]): Promise<Map<string,
  * f：企业版首页四张指标卡点进来带的筛选（month-new / key / no-follow / due-soon，口径见 home-cards.ts）；
  * 或首页待办「待分配新线索」点进来的 await-assign（await-assign-core.ts，范围见 await-assign-scope.ts）
  */
-export type 项目筛选 = { keyword?: string; ownerId?: string; pool?: string; recycled?: string; f?: string; phase?: string; node?: string; creator?: string; channelId?: string; level?: string;
+export type 项目筛选 = { keyword?: string; ownerId?: string; pool?: string; recycled?: string; f?: string; phase?: string; node?: string; creator?: string; channelId?: string; /** 渠道页漏斗点进来带的一批渠道 id（逗号分隔，F-073，最多 150 个）；只有 channelId 没给时才认 */ channelIds?: string; level?: string;
   /** 项目标签（F-项目-14）：字典项名原样比；「未填标签」= 没填的 */
   projTag?: string;
   /** 数据来源（企业版）：只认「老客户重复咨询」（重复咨询来源）、「仅记录用」（X-147）= 只看带这个标记的项目，读 Project.source 不读项目名（客户 E-218）；别的值当没筛 */
@@ -108,6 +108,11 @@ export type 项目筛选 = { keyword?: string; ownerId?: string; pool?: string; 
    * 条数和卡上一致。自己在「更多筛选」里选创建时间的不带它，照旧不排
    */
   onlyNew?: string;
+  /**
+   * stat=1：从渠道页漏斗 / 名单数字点进来带（channel-stats.ts 漏斗链接、名单链接）：和渠道页「总线索」同一口径，排掉不进统计的（历史分析、仅记录用、历史导入隐藏）和还在走的待认领
+   * （渠道项目条件 + 取渠道底 的 待认领们），列表条数 = 漏斗上「列表 N」。不进筛选栏，同 onlyNew
+   */
+  stat?: string;
   /**
    * open=1：只看没结局的（审核 11-18 统计 P1-3）：渠道页「关联线索」（眼下还在线索阶段）点进来带它，和 phase 一起用，
    * 线索流失这些已结束的不列，条数和渠道页的数一致。不进筛选栏，同 onlyNew
@@ -205,6 +210,11 @@ function 认页码(v: unknown): number {
 export const 项目排序们 = ["created-asc", "created-desc", "deal-asc", "deal-desc", "owner-asc", "owner-desc"] as const;
 export type 项目排序 = (typeof 项目排序们)[number] | "";
 export const 认项目排序 = (v: unknown): 项目排序 => ((项目排序们 as readonly unknown[]).includes(v) ? (v as 项目排序) : "");
+/** 列表（/projects 列表视图、/leads）认的排序：负责人列已无箭头（无天然先后），旧链接里的 owner-* 在这一步丢掉回默认；看板「再看」（读看板一列）仍用 认项目排序 认 owner-* */
+export const 认列表排序 = (v: unknown): 项目排序 => {
+  const 排 = 认项目排序(v);
+  return 排 === "owner-asc" || 排 === "owner-desc" ? "" : 排;
+};
 const 默认序: Prisma.ProjectOrderByWithRelationInput[] = [{ updatedAt: "desc" }, { id: "desc" }];
 
 /** 客户页看板的客户条件里一共带了多少个 in / notIn 的值（关键词、批次那几串编号名单）：超过 客户名单一次取全线 看板改一句取全（读项目列表） */
@@ -281,6 +291,7 @@ async function 列表条件(me: { id: string; role: string } & Parameters<typeof
   // 市场角色从客户列表切「我分出去的」、或手改地址栏带过来的，当没筛（不然拿它当渠道 id 比，0 条、框里写原始值）
   const 来源f = 企 && typeof sp.channelId === "string" ? 认来源筛选(sp.channelId) : null;
   const 来源 = 来源f?.类 === "渠道" ? 来源f.id : "";
+  const 来源们 = 来源 ? [来源] : 企 && typeof sp.channelIds === "string" ? [...new Set(sp.channelIds.split(",").map((x) => x.trim()).filter((x) => /^[\w-]{1,40}$/.test(x)))].slice(0, 150) : [];
   const 级别筛 = !企 ? "" : sp.level === 未分级 ? 未分级 : (企业级别(sp.level) ?? "");
   const 标签筛 = 企 && typeof sp.projTag === "string" ? sp.projTag.trim().slice(0, 40) : "";
   // 仅记录用（X-147）也能筛：标了这个来源的都列（含已推进出潜客培育、照常统计的），读 Project.source
@@ -294,15 +305,18 @@ async function 列表条件(me: { id: string; role: string } & Parameters<typeof
   const 号码 = await 客户号码条件(sp.phone, me.id);
   // 客户条件只认服务端给的对象（客户页看板视图）；地址栏原样传进来的字符串（新线索页等直接把 searchParams 给进来）当没给
   const 客户 = sp.客户 && typeof sp.客户 === "object" ? sp.客户 : null;
-  const 露 = 词 || 来源 || 号码 || 客户 ? await 露客户条件(me) : null;
+  const 露 = 词 || 来源们.length || 号码 || 客户 ? await 露客户条件(me) : null;
   const 并露 = (w: Prisma.ProjectWhereInput): Prisma.ProjectWhereInput => (露 ? { AND: [w, 露] } : w);
   /*
     按客户的字段筛（客户页看板）：只算「客户看得到」那一支，不再对「自己负责的项目」放行（11-12 堵口子）——
     客户筛选的关键词会搜客户手机、备注、联系人电话，只负责项目的人输个号码看自己的卡留不留，就试得出看不到的客户的号码。
     他看不到的客户（仅项目，project-only-customers.ts）另并一支：只按白名单条件（名字 / 简称 / 公司、客户类型），筛了别的不参与
   */
-  const 客户范围 = 客户 || 号码 || 来源 ? await 客户读条件(defaultClient) : null;
+  const 客户范围 = 客户 || 号码 || 来源们.length ? await 客户读条件(defaultClient) : null;
   const 看得到的 = (w: Prisma.ProjectWhereInput): Prisma.ProjectWhereInput => (客户范围 ? { AND: [w, { customer: 客户范围 as Prisma.CustomerWhereInput }] } : w);
+  // 渠道条件分段（来源们最多 150 个，实际一段；走分片守 P2029 守卫）
+  const 渠道支: Prisma.ProjectWhereInput[] = [];
+  for (const 段 of 分片(来源们, 400)) 渠道支.push({ channelId: { in: 段 } }, 看得到的({ channelId: null, customer: { channelId: { in: 段 } } }));
   const 仅项目 = 客户 && sp.仅项目客户 && typeof sp.仅项目客户 === "object" ? sp.仅项目客户 : null;
   const 仅项目项目 = 仅项目 ? [...(await 仅项目客户们(me)).values()].flat() : [];
   const 按客户 = (c: Prisma.CustomerWhereInput): Prisma.ProjectWhereInput => (仅项目项目.length && 仅项目
@@ -312,6 +326,8 @@ async function 列表条件(me: { id: string; role: string } & Parameters<typeof
   const 收回筛 = 企 && sp.pool === "1" ? 收回次数筛(sp.recycled) : "";
   const 并且: Prisma.ProjectWhereInput[] = [
     ...(建于 ? [{ createdAt: 建于, ...(sp.onlyNew === "1" ? 不算补建 : {}) }] : []),
+    // 渠道页数字点进来（stat=1）：渠道页统计排掉的两类这里也不列，条数对得上（待认领只排还在走的，同 pending-claim-db.ts 待认领的ids）
+    ...(企 && sp.stat === "1" ? [不进统计, { NOT: { AND: [{ result: null, pooledAt: null }, 待认领条件()] } }] : []),
     ...(批 ? [批次条件(批)!] : []),
     // 历史沟通待补（只认负责人本人记的有效沟通，Prisma where 写不出）：现算后 ≤900 个按 id in，超了改「静态候选 + id notIn 排除集」，一句参数不超上限（import-history-db.ts 历史待补列表条件）
     ...(历史待补条件 ? [历史待补条件] : []),
@@ -323,7 +339,7 @@ async function 列表条件(me: { id: string; role: string } & Parameters<typeof
     */
     ...(号码 ? [看得到的({ customer: 号码 })] : []),
     // 客户看不到时不拿客户的来源（同列上的「渠道」，11-12 审查起和号码一样只认「客户看得到的」，自己负责的项目也不例外）：否则筛一下就试出客户从哪来
-    ...(来源 ? [{ OR: [{ channelId: 来源 }, 看得到的({ channelId: null, customer: { channelId: 来源 } })] }] : []),
+    ...(渠道支.length ? [{ OR: 渠道支 }] : []),
     ...(级别筛 ? [{ level: 级别筛 === 未分级 ? null : 级别筛 }] : []),
     ...(标签筛 ? [{ projTag: 标签筛 === 未填标签 ? null : 标签筛 }] : []),
     ...(来源筛 ? [{ source: 来源筛 }] : []),
@@ -354,7 +370,7 @@ async function 列表条件(me: { id: string; role: string } & Parameters<typeof
     ...(sp.pool === "1" ? { pooledAt: { not: null } } : 企 && !卡 ? (放回读 ? { OR: [{ pooledAt: null }, 本人放回的公海项目(me.id)] } : { pooledAt: null }) : {}),
     ...(并且.length || 回避条件 ? { AND: [...并且, ...(回避条件 ? [回避条件] : [])] } : {}),
   };
-  return { where, 词, 企, 规则, 今, 卡, 阶进, 市场, 创建人, 来源, 级别筛, 标签筛, 来源筛, 号码, 收回筛, 批, 待分配筛中, 待分配 };
+  return { where, 词, 企, 规则, 今, 卡, 阶进, 市场, 创建人, 来源, 来源们, 级别筛, 标签筛, 来源筛, 号码, 收回筛, 批, 待分配筛中, 待分配 };
 }
 
 /**
@@ -793,12 +809,13 @@ async function 拼项目行(
   const 痕们 = 市场 ? await 读验证痕们(rows.filter((r) => (r as { entLeadVerify?: unknown }).entLeadVerify).map((r) => r.id)) : new Map<string, string>();
   const 转向行 = 企 && !市场 ? await 部门市场无市场角色转向行(me, rows) : new Set<string>();
   const 市场格 = (p: 行带include): Pick<项目行, "只看进度" | "验证结果" | "验证全文"> => {
-    if (!市场) return 转向行.has(p.id) ? { 只看进度: true } : {};
+    // E-846：创建人永远点得进自己建的项目（进的是只读详情）。只放链接（只看进度 = false），钱已在行里置空（仅创行）
+    if (!市场) return 转向行.has(p.id) && !仅创行.has(p.id) ? { 只看进度: true } : {};
     const v = (p as { entLeadVerify?: { verdict: string; pending: string | null; salesAck: string | null; invalidReason: string | null } | null }).entLeadVerify;
     const 已加入 = ((p as { members?: { userId: string }[] }).members ?? []).map((m) => m.userId);
     const 叫法 = v ? 验证结果叫法({ 判定: v.verdict, 待: 实际待(v.pending, 交给), 终验: v.salesAck }) : null;
     return {
-      只看进度: 只看进度(市场.圈, me.id, { ownerId: p.ownerId, 已加入 }, 我复核.has(p.id)),
+      只看进度: 仅创行.has(p.id) ? false : 只看进度(市场.圈, me.id, { ownerId: p.ownerId, 已加入 }, 我复核.has(p.id)),
       验证结果: 叫法 ? 验证摘要(叫法, v?.invalidReason ?? null) : p.phase === "线索" && !p.result ? "暂未验证" : null,
       验证全文: 痕们.get(p.id) ?? null,
     };
@@ -821,12 +838,13 @@ async function 拼项目行(
     ...(企 && 是历史成交无合同(p) ? { 历史成交无合同: true as const } : {}),
     // 指定分配时间（PR3）：还没到点的定时，负责人那格写「定时 11-20 15:00」，悬停看分给谁
     ...(企 && p.awaitAssignAt && !p.pooledAt && p.scheduledAssignAt ? { 定时分配: { 时: 短时刻(p.scheduledAssignAt, 今) ?? "", 给谁: p.scheduledAssignTo ? 名字.get(p.scheduledAssignTo) ?? "已不在的成员" : null } } : {}),
-    ...(企 ? { 即将回收: 将收(p), 回收日: 规则 && !p.pooledAt ? 项目回收日(规则, p, 超时线们) : null, 下一步时间: p.nextStepAt ? dayjs(p.nextStepAt).format("YYYY-MM-DD") : null, 下一步墙钟: 下一步墙钟(p.nextStepAt), 能改下一步: !跳过 && 能改项目下一步时间(me, p, 下一步组织), 指定回复: p.replyStartAt || p.replyEndAt ? 指定回复文字(p.replyStartAt, p.replyEndAt, 今) : null } : {}),
+    ...(企 ? { 即将回收: 将收(p), 回收日: 规则 && !p.pooledAt ? 项目回收日(规则, p, 超时线们) : null, 下一步时间: p.nextStepAt ? dayjs(p.nextStepAt).format("YYYY-MM-DD") : null, 下一步墙钟: 下一步墙钟(p.nextStepAt), 能改下一步: !跳过 && !仅创行.has(p.id) && 能改项目下一步时间(me, p, 下一步组织), 指定回复: p.replyStartAt || p.replyEndAt ? 指定回复文字(p.replyStartAt, p.replyEndAt, 今) : null } : {}),
     // 项目来源和渠道统计同一条规则：项目自己选的优先，没选跟客户来源（lib/enterprise/channel-stats.ts 项目算哪个渠道）；客户不露时不拿客户的来源
     ...(企 ? { expectedDealAt: p.expectedDealAt ? dayjs(p.expectedDealAt).format("YYYY-MM-DD") : null, 已立项天数: 已立项天数(p.createdAt, 今), 项目来源: p.channel?.name ?? (可见.has(p.customerId) ? p.customer.channel?.name : null) ?? null, level: p.level, 项目标签: p.projTag, 备货状态: p.stockStatus, 物流状态: p.logisticsStatus, 物流单号: p.trackingNo } : {}),
     ...(收回 ? { 收回次数: 收回.get(p.id) ?? 0 } : {}),
     ...市场格(p),
-    amount: 仅创行.has(p.id) ? 0 : p.amount, currency: p.currency, contractAmount: 仅创行.has(p.id) ? null : p.contractAmount, contractCurrency: p.contractCurrency, ...(p.amountPending ? { amountPending: true as const } : {}), updatedAt: p.updatedAt.toISOString(), createdAt: p.createdAt.toISOString(),
+    ...(仅创行.has(p.id) ? { 创建人只读: true as const } : {}),
+    amount: 仅创行.has(p.id) ? 0 : p.amount, currency: p.currency, contractAmount: 仅创行.has(p.id) ? null : p.contractAmount, contractCurrency: p.contractCurrency, ...(p.amountPending && !仅创行.has(p.id) ? { amountPending: true as const } : {}), updatedAt: p.updatedAt.toISOString(), createdAt: p.createdAt.toISOString(),
   }));
 }
 
@@ -866,7 +884,7 @@ export async function 读项目列表(
   const 条件 = await 列表条件(me, sp, 只看阶段);
   const { where, 词, 企, 规则, 卡, 阶进, 市场, 创建人, 来源, 级别筛, 标签筛, 号码, 收回筛, 批 } = 条件;
   const 仅创 = await 仅创建人ids(me, where); // E-846：只因创建人看得到的项目，金额不给、合计不算
-  const 排 = 认项目排序(sp.sort);
+  const 排 = 认列表排序(sp.sort);
   const 每页 = 认每页(sp.pageSize);
   const 要页 = 认页码(sp.page);
   const 按负责人 = 排 === "owner-asc" || 排 === "owner-desc";
@@ -1043,12 +1061,14 @@ export async function 读项目列表(
     申请们: 申请们.map((r) => ({ ...r, createdAt: r.createdAt.toISOString() })),
     // 企业版线索验证（P12）：等我复核 / 终验 / 认领的线索
     待复核们: 待复核.map((r) => ({ ...r, 更新于: r.更新于.toISOString() })),
-    filters: { keyword: 词, ownerId: typeof sp.ownerId === "string" ? sp.ownerId : "", pool: sp.pool === "1" ? "1" : "", recycled: 收回筛, f: 卡 || (条件.待分配筛中 ? 待分配筛 : ""), phase: 阶进.阶段, node: 阶进.进程, creator: 创建人, channelId: 来源, level: 级别筛, projTag: 标签筛, source: 条件.来源筛,
+    filters: { keyword: 词, ownerId: typeof sp.ownerId === "string" ? sp.ownerId : "", pool: sp.pool === "1" ? "1" : "", recycled: 收回筛, f: 卡 || (条件.待分配筛中 ? 待分配筛 : ""), phase: 阶进.阶段, node: 阶进.进程, creator: 创建人, channelId: 来源, channelIds: 来源 ? "" : 条件.来源们.join(","), level: 级别筛, projTag: 标签筛, source: 条件.来源筛,
       // 原样回给界面（选择器回显）；写错的那头 创建时间段 当没给
       createdFrom: 是日期(sp.createdFrom) ? sp.createdFrom : "", createdTo: 是日期(sp.createdTo) ? sp.createdTo : "",
       phone: 号码 ? 搜索词(sp.phone) : "",
       // 导入批次：认得出的原样回给界面（页头标签），认不出的当没筛
-      batch: 批次参数(批), histTodo: 企 && sp.histTodo === "1" ? "1" : "", pc: 企 ? 认待认领筛(sp.pc, 待认领提醒开) : "" },
+      batch: 批次参数(批), histTodo: 企 && sp.histTodo === "1" ? "1" : "",
+      // 不进筛选栏但要原样回给界面：翻页、排序、视图切换、改筛选按 filters 重拼地址，缺了这三个翻到第 2 页条数就变（F-073 遗留）
+      stat: 企 && sp.stat === "1" ? "1" : "", open: sp.open === "1" ? "1" : "", onlyNew: sp.onlyNew === "1" ? "1" : "", pc: 企 ? 认待认领筛(sp.pc, 待认领提醒开) : "" },
     待认领提醒开,
     // 电话藏着的人（字段权限 Y27）不摆「手机号」筛选
     能按号码筛: !(await 号码藏着(me.id)),
@@ -1097,15 +1117,19 @@ export type 公海名单筛 = { channelId?: string; phase?: string; createdFrom?
 export function 公海名单候选(f: 公海名单筛): Prisma.ProjectWhereInput | null {
   const 建于 = 创建时间段(f.createdFrom, f.createdTo);
   const 批 = 读批次(f.batch);
+  const 渠道们 = [...new Set((f.channelId ?? "").split(",").map((x) => x.trim()).filter((x) => /^[\w-]{1,40}$/.test(x)))].slice(0, 150);
+  const 渠道支: Prisma.ProjectWhereInput[] = [];
+  for (const 段 of 分片(渠道们, 400)) 渠道支.push({ channelId: { in: 段 } }, { channelId: null, customer: { channelId: { in: 段 } } });
   const 并: Prisma.ProjectWhereInput[] = [
     // 渠道名单不列历史分析回填的、仅记录用的（渠道页数的 渠道项目条件 不算它们，点进来条数要对得上；X-147 不进统计）
-    ...(f.channelId ? [{ OR: [{ channelId: f.channelId }, { channelId: null, customer: { channelId: f.channelId } }], ...不进统计 }] : []),
+    // channelId 可带逗号分隔的一批（渠道页漏斗「另 M 条在公海」，最多 150 个）；给了但一个都没通过格式校验 = 匹配 0 条（不丢掉条件退回整个公海）
+    ...(渠道们.length ? [{ OR: 渠道支, ...不进统计 }] : f.channelId?.trim() ? [{ id: { in: [] as string[] } }] : []),
     ...(建于 ? [{ createdAt: 建于, ...(f.onlyNew === "1" ? 不算补建 : {}) }] : []),
     // 导入批次：数据页的线索池数不算历史分析回填的，点进来同样排掉，条数对得上
     ...(批 ? [批次条件(批)!, 不进统计] : []),
     // 只带 open=1（数据页没选导入批次时「公海里还有 N 个 ›」点进来，3703 实操）：公海里没结局的项目一个一行，
     // 同 项目现在 的「公海」那个数——不算历史分析回填的，条数对得上；open 跟着渠道 / 时间段 / 批次来的照旧只是附加条件
-    ...(f.open === "1" && !f.channelId && !建于 && !批 ? [不进统计] : []),
+    ...(f.open === "1" && !渠道们.length && !建于 && !批 ? [不进统计] : []),
   ];
   if (!并.length) return null;
   return { AND: [...并, ...(f.phase || f.open ? 阶段条件({ phase: f.phase, open: f.open }, 字典of(企业版())).where : [])] };

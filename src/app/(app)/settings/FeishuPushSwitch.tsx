@@ -43,7 +43,7 @@ export default function FeishuPushSwitch({ 凭据齐了 }: { 凭据齐了?: bool
   return (
     <div style={{ marginTop: 12, display: "grid", gap: 4 }}>
       <label style={{ display: "flex", alignItems: "center", gap: 8 }}>
-        <Switch size="small" checked={概况.开} loading={忙} disabled={!概况.能改 || 打不开} title={打不开 ? "先在上面填好飞书的 App ID 和 App Secret 再打开" : undefined} onChange={(v) => void 改(v)} aria-label="飞书推送" />
+        <Switch data-set-id="org.feishu_push" size="small" checked={概况.开} loading={忙} disabled={!概况.能改 || 打不开} title={打不开 ? "先在上面填好飞书的 App ID 和 App Secret 再打开" : undefined} onChange={(v) => void 改(v)} aria-label="飞书推送" />
         <span>飞书推送</span>
       </label>
       <span className="muted">

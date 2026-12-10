@@ -22,11 +22,13 @@ import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibil
 import { 规则 } from "@/lib/enterprise/rules";
 import { 市场成员key } from "@/lib/enterprise/market";
 import { 读渠道统计 } from "@/lib/enterprise/channel-stats-db";
-import { 名单链接, 公海名单链接, 数字链接, 名单段, 名单键们, 不点开键, type 名单键 } from "@/lib/enterprise/channel-stats";
-import { 读项目列表 } from "@/lib/project/list";
+import { 总线索只计数, 总线索只计数话, 漏斗公海链接, 漏斗链接, 名单链接, 公海名单链接, 数字链接, 名单段, 名单键们, 不点开键, type 名单键 } from "@/lib/enterprise/channel-stats";
+import { 公海名单候选, 读项目列表 } from "@/lib/project/list";
 import { 读公海页 } from "@/lib/enterprise/unified-pool-db";
 import { 读看板底数 } from "@/lib/enterprise/channel-dash-db";
 import { 算看板, 看板时段, 榜链接, 自定义, type 档 } from "@/lib/enterprise/channel-dash";
+import { 历史分析来源, 仅记录用来源, 补建批次 } from "@/lib/project/system-created";
+import { 设待认领起点 } from "@/lib/project/pending-claim-start";
 import { 日期段界 } from "@/lib/custom-date-range";
 import { 北京时刻 } from "./helpers/beijing-date";
 
@@ -179,6 +181,26 @@ describe("渠道「另 M 条在公海」点到公海页，落地条数 = M", () 
     expect(名单段(3, { 列表: 3, 公海: 0 })).toBeNull();
     expect(名单段(3, { 列表: 0, 公海: 9 })).toEqual({ 列表: 0, 公海: 3, 其余: 0 });
   });
+
+  it("总线索 N+M 凑不满：差额 X 只计数、两边都不列；凑得满（系统管理员）不出这句；整条去公海页（列表 0）也带", () => {
+    // 渠道运营：总 10，列表 4 + 公海 3，名单=null 的渠道 3 条两边都不列
+    expect(总线索只计数(10, 4, 3)).toBe(3);
+    expect(总线索只计数话(3)).toBe("另 3 条只计数、两边都不列（不在你的项目列表里，公海页也不给你看）");
+    // 列表 0、全去公海页那条：差额照样算
+    expect(总线索只计数(10, 0, 6)).toBe(4);
+    expect(总线索只计数话(4)).toContain("另 4 条只计数");
+    // 系统管理员：N + M = 总，不出
+    expect(总线索只计数(10, 6, 4)).toBe(0);
+    expect(总线索只计数话(0)).toBeNull();
+    expect(总线索只计数话(总线索只计数(10, 7, 4))).toBeNull();
+  });
+
+  it("公海页渠道名单：projChannel 给了但全没通过格式 = 匹配 0 条，不丢掉条件", () => {
+    const 空 = 公海名单候选({ channelId: "a b!,;;" });
+    expect(JSON.stringify(空)).toContain('"id":{"in":[]}');
+    expect(公海名单候选({ channelId: "" })).toBeNull();
+    expect(JSON.stringify(公海名单候选({ channelId: "c1" }))).toContain("c1");
+  });
 });
 
 /**
@@ -237,7 +259,7 @@ describe("渠道看板 TOP5：数字点进去 = 项目列表 N + 公海页 M", (
     expect(榜链接(全公海, 看板时段("全部", 今), "公海")).toBe(`/pool?projChannel=${全公海}`);
     // 本月：从北京 8-01 起、不写止（看板这档也没有上限）
     expect(看板时段("本月", 今)).toEqual({ createdFrom: "2026-08-01" });
-    expect(榜链接(甲渠道, 看板时段("本月", 今), "列表")).toBe(`/projects?channelId=${甲渠道}&createdFrom=2026-08-01`);
+    expect(榜链接(甲渠道, 看板时段("本月", 今), "列表")).toBe(`/projects?channelId=${甲渠道}&stat=1&createdFrom=${八月.from}`);
   });
 
   it("公海页只按创建时间筛（不带渠道）：按项目一条一行，范围外的不列", async () => {
@@ -249,5 +271,76 @@ describe("渠道看板 TOP5：数字点进去 = 项目列表 N + 公海页 M", (
     expect(名).not.toContain("全公海一");
     expect(名).toContain("全公海二");
     expect(new Set(d.行.map((r) => r.id)).size).toBe(d.行.length);
+  });
+
+  // 3703 实操 5-1：漏斗总线索含公海，点进去的项目列表只有非公海的 → 拆成「列表 N + 另 M 在公海」，两个落点各自对得上，渠道运营 / 系统管理员各一
+  it("漏斗总线索：项目列表 N + 公海页 M（同一批渠道、同一段时间）= 总线索；渠道运营看不到的公海行不会因此多出来", async () => {
+    await 设时间();
+    const 渠道ids = [甲渠道, 全公海];
+    for (const 谁 of [老板, 市场]) {
+      for (const 期 of ["全部", 自定义] as 档[]) {
+        const k = await 榜of(谁, 期);
+        const 时段 = 看板时段(期, 今, 八月);
+        const 列 = 漏斗链接(渠道ids, "", 时段)!;
+        const 公 = 漏斗公海链接(渠道ids, 时段)!;
+        const 名 = `${谁.name} ${期}`;
+        const n = await 列表总数(谁, 列);
+        const q = spof(公);
+        设(谁);
+        const m = (await 以谁的身份(谁.id, () => 读公海页(谁, {}, 1, 100, { channelId: q.projChannel, createdFrom: q.createdFrom, createdTo: q.createdTo, onlyNew: q.onlyNew }))).总数;
+        expect(new URL(公, "http://x").pathname, 名).toBe("/pool");
+        // 看板上拆开写的两个数 = 两个落点的条数
+        expect(k.榜.reduce((a, x) => a + x.名单!.列表, 0), 名).toBe(n);
+        expect(k.公海!.线索, 名).toBe(m);
+        expect(n + m, 名).toBeLessThanOrEqual(k.线索);
+        if (谁 === 老板) { expect(n + m, 名).toBe(k.线索); expect(m, 名).toBeGreaterThan(0); }
+        // 公海页逐渠道加起来 = 一次带一批
+        let 逐个 = 0;
+        for (const ch of 渠道ids) { const r = spof(漏斗公海链接([ch], 时段)!); 逐个 += (await 以谁的身份(谁.id, () => 读公海页(谁, {}, 1, 100, { channelId: r.projChannel, createdFrom: r.createdFrom, createdTo: r.createdTo, onlyNew: r.onlyNew }))).总数; }
+        expect(m, 名).toBe(逐个);
+      }
+    }
+    // 单渠道全在公海：列表 0 条，公海页 = 总线索
+    const 全 = (await 榜of(老板, "全部")).榜.find((x) => x.id === 全公海)!;
+    expect(全.名单!.列表).toBe(0);
+    expect(全.名单!.公海).toBe(全.线索);
+  });
+
+  // 3704 实操：漏斗「列表 N」点进项目列表条数 ≠ N——渠道页统计不数的两类（不进统计：历史分析 / 仅记录用；还在走的待认领）项目列表照列；链接带 stat=1 后两边一个口径。系统管理员（老板）、渠道运营（市场）各一
+  it("漏斗列表 N = 跳转项目列表条数：造历史分析 / 仅记录用 / 待认领三类差额行，N 不变、列表不多", async () => {
+    await 设时间();
+    设待认领起点({ 补建: new Date(0) });
+    try {
+      const 渠道ids = [甲渠道, 全公海];
+      const c = (await prisma.customer.findFirst({ where: { name: "甲客户" } }))!.id;
+      const 前 = new Map<string, number>();
+      for (const 谁 of [老板, 市场]) 前.set(谁.name, await 列表总数(谁, 漏斗链接(渠道ids, "", null)!));
+      const 造 = (name: string, extra: Record<string, unknown>) => prisma.project.create({ data: { name, customerId: c, ownerId: 销售.id, creatorId: 市场.id, phase: "线索", node: "潜客培育", currency: "CNY", createdAt: new Date(86400000 * 400), ...extra } });
+      await 造("差额历史分析", { source: 历史分析来源 });
+      await 造("差额仅记录用", { source: 仅记录用来源 });
+      await 造("差额待认领", { importBatch: 补建批次 });
+      for (const 谁 of [老板, 市场]) {
+        const k = await 榜of(谁, "全部");
+        const n = k.榜.reduce((a, x) => a + (x.名单?.列表 ?? 0), 0);
+        const 链 = 漏斗链接(渠道ids, "", null)!;
+        const 名 = 谁.name;
+        expect(await 列表总数(谁, 链), 名).toBe(n);
+        expect(n, 名).toBe(前.get(谁.name));
+        // 没带 stat 的老链接会多出这三条（证明用例造到了差额）
+        const 老链 = 链.replace("&stat=1", "").replace("stat=1&", "");
+        expect(老链).not.toContain("stat=1");
+        if (谁 === 老板) expect(await 列表总数(谁, 老链), 名).toBe(n + 3);
+        else expect(await 列表总数(谁, 老链), 名).toBeGreaterThanOrEqual(n);
+      }
+    } finally {
+      设待认领起点({ 补建: null });
+    }
+  });
+
+  it("漏斗公海链接：多个渠道逗号分隔带同一段时间；没渠道 / 超上限不给", () => {
+    expect(漏斗公海链接(["a", "b"])).toBe("/pool?projChannel=a%2Cb");
+    expect(漏斗公海链接(["a"], { createdFrom: "d1", createdTo: "d2" })).toContain("createdFrom=d1");
+    expect(漏斗公海链接([])).toBeNull();
+    expect(漏斗公海链接(Array.from({ length: 151 }, (_, i) => `c${i}`))).toBeNull();
   });
 });

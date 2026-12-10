@@ -31,3 +31,16 @@ export function 记联系人带号(fn: 接着建): 接着建 {
 export function 联系人带号(fn: unknown): boolean {
   return 认得(fn) && 带号的.has(fn);
 }
+
+/**
+ * 建档向导 / 首页 AI 建档把联系人上的号码交给 saveCustomer 核名字放行（P-挂靠-06）：
+ * 号码挂在已登记的「接着」上，saveCustomer 只在 认得(接着) 时才取；浏览器直调多传的参数一概不认
+ */
+const 接着号表 = new WeakMap<接着建, readonly string[]>();
+export function 记接着号们(fn: 接着建, 号们: readonly string[]): 接着建 {
+  接着号表.set(fn, 号们);
+  return fn;
+}
+export function 接着号们(fn: unknown): readonly string[] {
+  return 认得(fn) ? (接着号表.get(fn) ?? []) : [];
+}

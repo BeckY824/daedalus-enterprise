@@ -47,3 +47,10 @@ fd851cf21cf2ded88be2bcc6d3072bf1d37cb00b:src/lib/research/verify/sanctions.ts:ge
 # 没法加行尾注释，只能用指纹。若 #665 用 squash 合并，提交号会变，合并后要按 main 上的新提交号再核一遍。
 0f3d49f0e072b0a0290c7c9f39081521e536abfe:src/lib/enterprise/phone-region-data/runs.ts:generic-api-key:1355
 0f3d49f0e072b0a0290c7c9f39081521e536abfe:src/lib/enterprise/phone-region-data/runs.ts:generic-api-key:1719
+
+# 战前速览用量计量用例（tests/ent-prebrief.test.ts 第 462 行，分支 int/1208-h2 上的提交 ef2c8db9f，12-09 在三条 PR 的密钥扫描里一起红）：
+# 查 entCreditHold 时用的 requestKey，是用例自己拼的可读请求号（单词加连字符加四位序号），被 generic-api-key 按熵值判成 Key。
+# 不是任何凭证，值只存在于测试库。修法见 12-09：CI 的密钥扫描现在带 --verbose，以后命中会直接列出文件和规则。
+ef2c8db9fda7361d9ab1a0478f5a0a748e2f6de3:tests/ent-prebrief.test.ts:generic-api-key:462
+# #654（int/1208-c）分支测试 tests/ent-pool-phone-mask-r2.test.ts 里的假微信号夹具（wxid_secret99，测试造的值，不是凭据），CI 扫全部远端分支时被 generic-api-key 命中
+066baebf90b7c64cccca26f9fd40fabd65d0a3c4:tests/ent-pool-phone-mask-r2.test.ts:generic-api-key:203

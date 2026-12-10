@@ -1,7 +1,7 @@
 /**
  * 首页 AI 新线索卡的联系方式能选类型、联系人姓名选填（11-17 员工反馈：市场录入时客户名称、联系人姓名不一定知道；只能填电话，加不了别的联系方式）。
  *
- *   类型：号码类型字典默认八项（V-号码类型，顺序同取值表），工具参数的枚举也是这八项
+ *   类型：号码类型字典默认六项（T-0221 去掉 WhatsApp / Telegram，V-号码类型，顺序同取值表），工具参数的枚举也是这六项
  *   卡：可多条；模型给了号码类型名、kind 都认，认不出当场拒；空号丢掉；新老格一起给了不丢
  *   只给微信号：号码、微信号、邮箱不进客户名称 / 联系人姓名（P-抬头-13）
  *   必填：联系人姓名不再必填；联系方式全空才拦（M-必填-01，任一类型）
@@ -67,13 +67,14 @@ beforeEach(async () => {
   await prisma.entMember.createMany({ data: [{ userId: 甲.id, bizRole: "sales" }, { userId: 乙.id, bizRole: "sales" }, { userId: 老板.id, bizRole: "director" }] });
 });
 
-describe("类型：号码类型字典默认八项", () => {
-  it("顺序同取值表；工具参数的枚举也是这八项", () => {
-    const 八种 = ["手机", "座机", "微信", "邮箱", "WhatsApp", "阿里国际站ID", "传真", "Telegram"];
-    expect(线索号码种类.map((x) => x.名)).toEqual(八种);
-    expect(线索号码种类.map((x) => x.kind)).toEqual(["phone", "landline", "wechat", "email", "whatsapp", "wangwang", "fax", "telegram"]);
+describe("类型：号码类型字典默认六项", () => {
+  it("顺序同取值表；工具参数的枚举也是这六项", () => {
+    const 六种 = ["手机", "座机", "微信", "邮箱", "阿里国际站ID", "传真"];
+    expect(线索号码种类.map((x) => x.名)).toEqual(六种);
+    expect(线索号码种类.map((x) => x.kind)).toEqual(["phone", "landline", "wechat", "email", "wangwang", "fax"]);
+    expect(线索号码种类.some((x) => /whatsapp|telegram/i.test(x.kind + x.名))).toBe(false);
     const numbers = SCHEMAS.propose_lead.properties.numbers as { items: { properties: { type: { enum: string[] } } } };
-    expect(numbers.items.properties.type.enum).toEqual(八种);
+    expect(numbers.items.properties.type.enum).toEqual(六种);
     // 老的电话 / 微信 / 邮箱 / WhatsApp 格不再给模型（不然两处都填、对不上）
     for (const k of ["phone", "wechat", "email", "whatsapp"]) expect(SCHEMAS.propose_lead.properties).not.toHaveProperty(k);
     expect(线索号码说明).toContain("判断不了就先问");
@@ -84,13 +85,16 @@ describe("类型：号码类型字典默认八项", () => {
 describe("卡：收联系方式", () => {
   it("模型给类型名、卡片回传 kind 都认；多条；空号丢掉", () => {
     const p = 收({ name: "", numbers: [{ type: "微信", value: "wx_test01" }, { type: "座机", value: "021-5555 0101" }, { type: "邮箱", value: "" }, { type: "WhatsApp", value: "+44 7700 900101" }] });
-    expect(p.联系方式).toEqual([{ kind: "wechat", value: "wx_test01" }, { kind: "landline", value: "021-5555 0101" }, { kind: "whatsapp", value: "+44 7700 900101" }]);
-    expect(收({ 联系方式: [{ kind: "telegram", value: "@tg_test01" }, { kind: "fax", value: "021-5555 0102" }] }).联系方式).toEqual([{ kind: "telegram", value: "@tg_test01" }, { kind: "fax", value: "021-5555 0102" }]);
+    // 模型还说 WhatsApp：当手机
+    expect(p.联系方式).toEqual([{ kind: "wechat", value: "wx_test01" }, { kind: "landline", value: "021-5555 0101" }, { kind: "phone", value: "+44 7700 900101" }]);
+    expect(收({ 联系方式: [{ kind: "wangwang", value: "shop_test01" }, { kind: "fax", value: "021-5555 0102" }] }).联系方式).toEqual([{ kind: "wangwang", value: "shop_test01" }, { kind: "fax", value: "021-5555 0102" }]);
+    // Telegram 这一类没了：当场认不出
+    expect(建({ numbers: [{ type: "Telegram", value: "@tg_test01" }] }).ok).toBe(false);
   });
   it("类型认不出：当场拒，说清能用哪几种", () => {
     const r = 建({ numbers: [{ type: "QQ", value: "10001" }] });
     expect(r.ok).toBe(false);
-    expect(!r.ok && r.error).toContain("手机/座机/微信/邮箱/WhatsApp/阿里国际站ID/传真/Telegram");
+    expect(!r.ok && r.error).toContain("手机/座机/微信/邮箱/阿里国际站ID/传真");
   });
   it("新格和老格一起给了：老格多出来的并进来，不丢；最多 20 条", () => {
     expect(收({ phone: "13800000101", numbers: [{ type: "微信", value: "wx_test02" }] }).联系方式).toEqual([{ kind: "wechat", value: "wx_test02" }, { kind: "phone", value: "13800000101" }]);
@@ -148,16 +152,16 @@ describe("确认后：按类型落库", () => {
     当(甲);
     const r = await applyProposal(卡({ contact: "周经理", 联系方式: [
       { kind: "landline", value: "021-5555 0104" }, { kind: "phone", value: "+86 138 0000 0104" }, { kind: "phone", value: "13800000105" },
-      { kind: "email", value: "Buyer@Example.com" }, { kind: "whatsapp", value: "+44 7700 900104" }, { kind: "wangwang", value: "shop_test04" },
-      { kind: "fax", value: "021-5555 0105" }, { kind: "telegram", value: "@TG_test04" },
+      { kind: "email", value: "Buyer@Example.com" }, { kind: "wangwang", value: "shop_test04" },
+      { kind: "fax", value: "021-5555 0105" },
     ] }) as never);
     expect(r).toMatchObject({ ok: true });
     const { c, 行们 } = await 联系人号();
     expect(c).toMatchObject({ name: "周经理", phone: "13800000104", email: "Buyer@Example.com", wechat: null });
     expect(new Set(行们.map((x) => JSON.stringify(x)))).toEqual(new Set([
       ["landline", "021-5555 0104", "02155550104"], ["phone", "13800000104", "13800000104"], ["phone", "13800000105", "13800000105"],
-      ["email", "Buyer@Example.com", "buyer@example.com"], ["whatsapp", "+44 7700 900104", "447700900104"], ["wangwang", "shop_test04", "shop_test04"],
-      ["fax", "021-5555 0105", "02155550105"], ["telegram", "@TG_test04", "tg_test04"],
+      ["email", "Buyer@Example.com", "buyer@example.com"], ["wangwang", "shop_test04", "shop_test04"],
+      ["fax", "021-5555 0105", "02155550105"],
     ].map((x) => JSON.stringify(x))));
     // 都挂在这位联系人身上（退回公海前查联系方式、教练打码都按联系人的这几行看）
     expect(await prisma.contactMethod.count({ where: { contactId: null } })).toBe(0);
@@ -176,10 +180,10 @@ describe("确认后：按类型落库", () => {
     const 数据 = await prisma.$transaction((tx) => 读必填数据(tx, p as never));
     // 主联系人：姓名空着也算挂好了（有座机）；同一位一个号都没有就不算
     expect((await prisma.contact.findFirstOrThrow()).name).toBe("");
-    const 只要主联系人 = { 节点推进: { 开: true, 必填: { [p.node]: ["主联系人"] } } } as unknown as Parameters<typeof 还差>[0];
+    const 只要主联系人 = { 阶段: { 隐藏潜客培育: false }, 节点推进: { 开: true, 必填: { [p.node]: ["主联系人"] } } } as unknown as Parameters<typeof 还差>[0];
     expect(还差(只要主联系人, 数据)).toEqual([]);
     expect(还差(只要主联系人, { ...数据, 联系人们: 数据.联系人们.map((c) => ({ ...c, phone: null, email: null, wechat: null, contactMethods: [] })) })).toEqual(["主联系人"]);
-    const 只要联系方式 = { 节点推进: { 开: true, 必填: { [p.node]: ["联系方式"] } } } as unknown as Parameters<typeof 还差>[0];
+    const 只要联系方式 = { 阶段: { 隐藏潜客培育: false }, 节点推进: { 开: true, 必填: { [p.node]: ["联系方式"] } } } as unknown as Parameters<typeof 还差>[0];
     expect(还差(只要联系方式, 数据)).toEqual([]);
     // 对照：联系人一个号都没有就差
     expect(还差(只要联系方式, { ...数据, 联系人们: 数据.联系人们.map((c) => ({ ...c, contactMethods: [] })) })).toEqual(["联系方式"]);
@@ -204,14 +208,14 @@ describe("确认后：按类型落库", () => {
 });
 
 describe("老卡（只有 phone 那几格）照常确认", () => {
-  it("电话当手机；微信、WhatsApp 各自那一类", async () => {
+  it("电话当手机；微信一类；老卡的 WhatsApp 格并入手机", async () => {
     当(甲);
     const 老 = 卡({ contact: "周经理", phone: "13800000108", wechat: "wx_test08", whatsapp: "+1 416 555 0108" });
-    expect(线索号码行(老)).toEqual([{ kind: "phone", value: "13800000108" }, { kind: "wechat", value: "wx_test08" }, { kind: "whatsapp", value: "+1 416 555 0108" }]);
+    expect(线索号码行(老)).toEqual([{ kind: "phone", value: "13800000108" }, { kind: "wechat", value: "wx_test08" }, { kind: "phone", value: "+1 416 555 0108" }]);
     expect(await applyProposal(老 as never)).toMatchObject({ ok: true });
     const { c, 行们 } = await 联系人号();
     expect(c).toMatchObject({ phone: "13800000108", wechat: "wx_test08" });
-    expect(行们.map((x) => x[0]).sort()).toEqual(["phone", "wechat", "whatsapp"]);
+    expect(行们.map((x) => x[0]).sort()).toEqual(["phone", "phone", "wechat"]);
     // 企业版客户没有电话（E-260）：客户电话存空串，号只在联系人上
     expect((await prisma.customer.findFirstOrThrow()).phone).toBe("");
   });

@@ -1,7 +1,7 @@
 /**
  * 客户详情上左栏收成图标窄栏（11-12 客户详情第 1 批，AppShell 的 rail-mini，路由判断在 lib/rail-mini.ts）：
  *   /customers/<id> 收成 56 宽、只留图标，悬停 / 键盘聚焦在右边冒出名字，每项有 aria-label；
- *   列表 /customers、/customers/new、别的页照旧 220；手机宽度不渲染左栏，不受影响；
+ *   列表 /customers、/customers/new、别的页默认 192；手机宽度不渲染左栏，不受影响；
  *   1024 / 1280 / 1366 下窄栏里的东西不横向撑出、账号菜单点得开
  */
 import { beforeAll, afterAll, describe, expect, it } from "vitest";
@@ -20,7 +20,7 @@ describe("左栏收窄（路由）", () => {
 let browser: Browser; let bundle: string;
 const plugin: Plugin = { name: "ent-rail-mini", setup(b) {
   b.onResolve({ filter: /^next\/(navigation|link)$/ }, a => ({ path: a.path, namespace: "fixture" }));
-  b.onResolve({ filter: /(^|\/)(WhatsNew|UpdateRow|FeedbackButton|AiCost|RailResizer|AwaitAssignTodo|RecordView|ProjectDetail|NoticeBell)$/ }, a => ({ path: a.path, namespace: "empty-child" }));
+  b.onResolve({ filter: /(^|\/)(WhatsNew|UpdateRow|FeedbackButton|AiCost|RailResizer|AwaitAssignTodo|RecordView|ProjectDetail|NoticeBell|MobileNoteSheet)$/ }, a => ({ path: a.path, namespace: "empty-child" }));
   // AI 面板换成同样结构的假面板：<aside class="dock"> 里头一枚真的拖宽把手（和 AiDock 一样用 WidthHandle 面板把手）
   b.onResolve({ filter: /(^|\/)AiDock$/ }, a => ({ path: a.path, namespace: "dock" }));
   b.onLoad({ filter: /.*/, namespace: "dock" }, () => ({ resolveDir: process.cwd(), loader: "tsx", contents: "import WidthHandle, { 面板把手 } from '@/components/WidthHandle';export default function D(){return <aside className='dock' aria-label='AI 面板'><WidthHandle 规格={面板把手} /></aside>}" }));
@@ -61,7 +61,7 @@ it("客户详情：壳上有 rail-mini，左栏 56 宽、字藏起来只留图�
       expect(await 窄态(page), `${w}`).toBe(true);
       expect(await 栏宽(page), `${w}`).toBe(56);
       const 项 = page.locator("nav.rail a.rail-item");
-      expect(await 项.evaluateAll(as => as.map(a => a.getAttribute("aria-label")?.split("，")[0]))).toEqual(["首页", "复盘", "渠道", "公海", "客户"]); // 11-12 第 3 批去掉「项目」
+      expect(await 项.evaluateAll(as => as.map(a => a.getAttribute("aria-label")?.split("，")[0]))).toEqual(["首页", "复盘", "渠道", "公海", "客户", "设置"]); // 11-12 第 3 批去掉「项目」
       // 名字都藏了：导航项、搜索框、账号名都看不见
       expect(await 项.locator("b").evaluateAll(bs => bs.filter(b => (b as HTMLElement).offsetParent !== null).length)).toBe(0);
       expect(await page.locator(".rail-search > span:not(.anticon)").isVisible()).toBe(false);
@@ -75,33 +75,35 @@ it("客户详情：壳上有 rail-mini，左栏 56 宽、字藏起来只留图�
       expect(出界, `${w}`).toEqual([]);
       // 要跟的红数原来挂在「项目」上；11-12 C1 挪到「客户」，56px 图标态的角标同一个
       expect(await page.locator(".rail-count").innerText()).toBe("99+");
-      expect(await page.locator(".rail-count").getAttribute("title")).toMatch(/今天到期或逾期的跟进计划和待办 \d+ 条，点客户页顶上「跟进计划」看$/);
+      expect(await page.locator(".rail-count").getAttribute("aria-description")).toMatch(/今天到期或逾期的跟进计划和待办 \d+ 条，点客户页顶上「跟进计划」看$/);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
       expect(errors).toEqual([]);
     } finally { await page.close(); }
   }
 });
 
-it("客户详情：悬停导航项右边冒出名字；键盘 Tab 聚焦也冒；账号菜单点得开", async () => {
+it("客户详情：导航项不再冒悬浮提示（悬停、Tab 聚焦都没有），名字只在 aria-label；账号菜单点得开", async () => {
   const { page, errors } = await 打开("/customers/c1", 1280);
   try {
     await page.locator("nav.rail a.rail-item[aria-label='复盘']").hover();
-    await expect.poll(() => page.locator(".ant-tooltip:not(.ant-tooltip-hidden)").filter({ hasText: /^复盘$/ }).count()).toBe(1);
+    await page.waitForTimeout(500);
+    expect(await page.locator(".ant-tooltip:not(.ant-tooltip-hidden)").count()).toBe(0);
     await page.mouse.move(800, 400);
     await page.locator("nav.rail a.rail-item[aria-label='渠道']").focus();
-    await expect.poll(() => page.locator(".ant-tooltip:not(.ant-tooltip-hidden)").filter({ hasText: /^渠道$/ }).count()).toBe(1);
+    await page.waitForTimeout(500);
+    expect(await page.locator(".ant-tooltip:not(.ant-tooltip-hidden)").count()).toBe(0);
     await page.getByRole("button", { name: /账号菜单/ }).click();
     await page.getByRole("menuitem", { name: /退出登录/ }).waitFor();
     expect(errors).toEqual([]);
   } finally { await page.close(); }
 });
 
-it("客户列表、新建客户、项目详情：没有 rail-mini，左栏照旧 220、名字写出来、悬停不冒提示", async () => {
+it("客户列表、新建客户、项目详情：没有 rail-mini，左栏默认 192、名字写出来、悬停不冒提示", async () => {
   for (const 址 of ["/customers", "/customers/new", "/projects/p1"]) {
     const { page, errors } = await 打开(址, 1280);
     try {
       expect(await 窄态(page), 址).toBe(false);
-      expect(await 栏宽(page), 址).toBe(220);
+      expect(await 栏宽(page), 址).toBe(192);
       expect(await page.locator("nav.rail a.rail-item b").first().isVisible()).toBe(true);
       await page.locator("nav.rail a.rail-item[aria-label='复盘']").hover();
       await page.waitForTimeout(400);
@@ -148,28 +150,17 @@ it("窄态只藏左栏自己的拖宽把手：AI 面板左缘的拖宽把手还�
   } finally { await page.close(); }
 });
 
-it("窄态下 AI 任务留一枚图标：跑着有进度线、答完打勾；悬停 / aria-label 说是哪件事，点得到、不伸出左栏（审查 3）", async () => {
+it("窄态下左栏没有 AI 任务条（外壳改版已去掉），任务跑起来也不伸出左栏、不冒悬浮提示（审查 3 改）", async () => {
   const { page, errors } = await 打开("/customers/c1", 1280, { 带AI: true });
   try {
     await page.evaluate(() => {
-      const w = window as unknown as { __runJob: (k: string, fn: () => Promise<unknown>, m?: string, t?: { 名: string; 去?: string }) => void; __完?: () => void };
-      w.__runJob("t1", () => new Promise((ok) => { w.__完 = () => ok({ ok: true, value: 1 }); }), undefined, { 名: "整理沟通记录", 去: "/customers/c1" });
+      const w = window as unknown as { __runJob: (k: string, fn: () => Promise<unknown>, m?: string, t?: { 名: string; 去?: string }) => void };
+      w.__runJob("t1", () => new Promise(() => {}), undefined, { 名: "整理沟通记录", 去: "/customers/c1" });
     });
-    const 条 = page.locator("nav.rail .aitasks .aitask");
-    await 条.waitFor();
-    expect(await 条.getAttribute("aria-label")).toMatch(/^整理沟通记录/);
-    expect(await 条.locator(".anticon-sync").isVisible()).toBe(true);
-    expect(await 条.locator(".aitask-bar").count()).toBe(1);
-    expect(await 条.locator(".aitask-n").count()).toBe(0);
-    const 出界 = await page.locator("nav.rail").evaluate(nav => nav.querySelector(".aitask")!.getBoundingClientRect().right > nav.getBoundingClientRect().right + 0.5);
-    expect(出界).toBe(false);
-    await 条.hover();
-    await expect.poll(() => page.locator(".ant-tooltip:not(.ant-tooltip-hidden)").filter({ hasText: "整理沟通记录" }).count()).toBe(1);
-    await page.evaluate(() => (window as unknown as { __完: () => void }).__完());
-    await expect.poll(() => 条.locator(".anticon-check-circle").count()).toBe(1);
-    expect(await 条.locator(".aitask-bar").count()).toBe(0);
-    await 条.click();
-    expect(await page.evaluate(() => (window as unknown as { __route: string }).__route)).toBe("/customers/c1");
+    await page.waitForTimeout(300);
+    expect(await page.locator("nav.rail .aitasks, nav.rail .aitask").count()).toBe(0);
+    expect(await page.locator("nav.rail").evaluate((nav) => nav.scrollWidth <= nav.clientWidth + 0.5)).toBe(true);
+    expect(await page.locator(".ant-tooltip:not(.ant-tooltip-hidden)").count()).toBe(0);
     expect(errors).toEqual([]);
   } finally { await page.close(); }
 });
@@ -186,7 +177,7 @@ it("宽窄过渡只在切换那一下：首帧不动画，进出客户详情时�
     // 过一会儿自己摘掉，之后拖宽写入也不动画
     await expect.poll(() => page.locator(".shell.rail-anim").count(), { timeout: 2000 }).toBe(0);
     expect(await 过渡(page)).toBe("0s");
-    expect(await 栏宽(page)).toBe(220);
+    expect(await 栏宽(page)).toBe(192);
     expect(errors).toEqual([]);
   } finally { await page.close(); }
   const 少动 = await 打开("/customers", 1280, { 带AI: true });

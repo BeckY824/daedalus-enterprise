@@ -23,6 +23,7 @@
  * 企业版客户没有电话（E-260，11-24 客户「客户没有电话这一说法」）：客户主表电话存空串，原系统交来的客户电话落到主联系人（见 号码待补）。
  * 对照表里照旧记原系统的客户电话（三方比对靠它认原系统改没改号）；导入记录里客户那一行记库里真写的（电话空），撤回比对才对得上
  */
+import { 客户分出后只能销售 } from "@/lib/enterprise/owner-sales-only";
 import { revalidatePath } from "next/cache";
 import type { Prisma } from "@/generated/prisma";
 import { prisma } from "../prisma";
@@ -596,6 +597,11 @@ export async function 改(tx: Tx, e: 实体, id: string, 改动: 值表, 现值:
     if (有("phone") && !企业版()) data.phone = 串(改动.phone) ?? "";
     if (有("salesOwnerId")) {
       data.salesOwnerId = String(改动.salesOwnerId);
+      // T-0226：导入改已分出客户的负责人，新负责人只能是销售（占位账号 = 回公海，不在此列；只拦改，库里原有违规行不动）
+      if (!(await 是占位账号(tx, data.salesOwnerId))) {
+        const 非销售 = await 客户分出后只能销售(data.salesOwnerId, [id], tx);
+        if (非销售) throw new 写不进(非销售);
+      }
       // 无主客户后来有了负责人（指定默认负责人后再导）就出公海；撤回、采用原系统改回占位账号就回公海。别的原因进公海的不碰
       if (await 是占位账号(tx, data.salesOwnerId)) {
         await tx.customerPool.upsert({ where: { customerId: id }, update: {}, create: 无主客户入池(data.salesOwnerId, id, 现在) });
@@ -977,7 +983,10 @@ async function 线索落项目(tx: Tx, 现: 现场, w: 待写, leadId: string, v
       await 记("contact", 联系人Id);
     }
   }
-  const 项目Id = await 线索建项目(tx, { 线索名: String(v.name), leadId, customerId, ownerId: 负责人 ?? 公海无负责人, creatorId: 负责人 ?? 现.操作人, 联系人Id, 分配方式: 导入分配方式(w.原始) });
+  // 拆分项目的创建人（E-1107 第 18 题、E-1111 第 7 题）：一条线索拆成客户 + 项目，项目创建人取拆出（或连上）那位客户的创建人（CustomerCreator）；
+  // 客户没记创建人（导入的客户不写这一行）才照旧记负责人 / 导入的人。只管以后新导的，存量改写另走（T-0302）
+  const 客户创建人 = (await tx.customerCreator.findUnique({ where: { customerId }, select: { userId: true } }))?.userId ?? null;
+  const 项目Id = await 线索建项目(tx, { 线索名: String(v.name), leadId, customerId, ownerId: 负责人 ?? 公海无负责人, creatorId: 客户创建人 ?? 负责人 ?? 现.操作人, 记录人Id: 负责人 ?? 现.操作人, 联系人Id, 分配方式: 导入分配方式(w.原始) });
   if (!负责人) await 无主项目进公海(tx, 项目Id, 现.操作人, 现.现在);
   // 导入标记（E-577）：只写 importedAt；importTodo（历史待补 / 待认领）只在一次性回填里定，新导入 / 同步的一律留空
   await tx.project.update({ where: { id: 项目Id }, data: { bizLine: 现.业务线 || undefined, importedAt: new Date() } });

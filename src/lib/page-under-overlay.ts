@@ -4,10 +4,10 @@ import { useState } from "react";
 import { usePathname } from "next/navigation";
 
 /**
- * 盖在页面上的那几层浮层的地址。现在只有设置（拦截路由 app/(app)/@modal/(.)settings）。
+ * 盖在页面上的那几层浮层的地址。12-07 起设置不再是浮层（和别的页一样在正文里显示），目前没有；留着登记口。
  * 加了新的浮层要登记在这儿，不然它一开，底下那页就会被当成换了一页。
  */
-export const 浮层地址 = ["/settings"];
+export const 浮层地址: string[] = [];
 
 /**
  * **底下那一页**的地址——浮层开着时，是被盖住的那页，不是地址栏。

@@ -17,7 +17,8 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { 疑似重复页, 疑似重复公海页 } from "../dupe-words";
 import { LinkPending } from "@/components/NavProgress";
-import { Alert, Button, Card, Drawer, Dropdown, Input, Modal, Space, Tag, Avatar, Checkbox, Tooltip, Select, Typography, type MenuProps } from "antd";
+import { ReadonlyPill } from "@/components/SchemeC";
+import { Button, Card, Drawer, Dropdown, Input, Modal, Space, Tag, Avatar, Checkbox, Tooltip, Select, Typography, type MenuProps } from "antd";
 import { 客户状态色of } from "@/lib/enterprise/cust-status-color";
 import { 原负责人不能领回提示, 公海客户先领取话, 无效客户不能领短话 } from "@/lib/enterprise/pool-rules";
 import { 号码保护of } from "@/lib/enterprise/contact-guard";
@@ -40,6 +41,7 @@ import {
 import { motion, AnimatePresence } from "motion/react";
 import CopyValue from "@/components/CopyValue";
 import InlineConfirm from "@/components/InlineConfirm";
+import LineWithdrawBox from "./LineWithdrawBox";
 import { useConsequence } from "@/components/ConsequenceDialog";
 import { 其他项, 默认驳回理由 } from "@/lib/enterprise/dict-kinds";
 import TransferBox, { type 转让结果 } from "./TransferBox";
@@ -71,6 +73,7 @@ import AiPanel from "./AiPanel";
 import { 登记智能总结 } from "@/lib/ai-float";
 import LinkedCustomers from "./LinkedCustomers";
 import { FoldSplit, ProjectFold, 模块钮色, 计数题, type 连体主钮, type 连体色 } from "../../projects/[id]/ProjectFold";
+import 只显已填 from "../../projects/[id]/OnlyFilled";
 import { 客户详情左栏, 客户详情待办 } from "../../projects/[id]/card-names";
 import { 沟通都不能记话, 售后回访名 } from "@/lib/project/follow-needs-project-text";
 import NewProjectEntry from "./NewProjectEntry";
@@ -220,10 +223,12 @@ export default function RecordView({
   管理员只读 = false,
   企业背调,
   资料改挡 = null,
+  能改联系人 = true,
   能领 = true,
   能改沟通 = true,
   能删沟通 = true,
   换负责人记录 = [],
+  线撤 = null,
   客户状态选项 = [],
   客户状态色,
   客户状态自动 = false,
@@ -553,10 +558,10 @@ export default function RecordView({
     }
     router.refresh();
     if (!完成) return;
-    // 勾完成一步做完（P-界面-40）：底部撤销条，撤销 = 改回未完成
+    // 勾完成一步做完（P-界面-40）：顶部撤销条，撤销 = 改回未完成
     showUndo({
       话: `「${t.title}」已完成`,
-      毫秒: 留秒 * 1000,
+      毫秒: Math.max(留秒 * 1000, 8000),
       撤销: async () => {
         const u = await toggleTask(t.id, false).catch(() => ({ ok: false as const, error: "没改回来，再试一次" }));
         if (u.ok) {
@@ -641,10 +646,10 @@ export default function RecordView({
     const 话 = 顺带 ?? `「${p.subject}」已完成`;
     set刚完成(p.id);
     说计划({ 话 });
-    // 撤销走底部撤销条（撤销 = 改回未完成）；「排下一次」先用「下次跟进」那块里的文字链接（UndoBar 第二个动作合并后再换）
+    // 撤销走顶部撤销条（撤销 = 改回未完成）；「排下一次」先用「下次跟进」那块里的文字链接（UndoBar 第二个动作合并后再换）
     showUndo({
       话,
-      毫秒: 6000,
+      毫秒: 8000,
       撤销: async () => {
         const result = await completePlan(p.id, false).catch(() => ({ ok: false as const, error: "计划恢复失败，请稍后重试" }));
         if (result.ok) { set计划话(null); set刚完成(null); }
@@ -672,10 +677,10 @@ export default function RecordView({
     if (!res.ok) return void 说就地(res.error, true);
     if (!res.updated) return void 说就地(动作 === "放进" ? "已经在公海里了" : "已经被别人领走了");
     const 原 = 动作 === "领取" ? (res.原负责人 ?? []) : [{ id: customer.id, 值: "" }];
-    // 成了走底部撤销条（PR5a showUndo）：撤销 = 反着做一遍；撤不了原因写在条上
+    // 成了走顶部撤销条（PR5a showUndo）：撤销 = 反着做一遍；撤不了原因写在条上
     showUndo({
       话: 动作 === "放进" ? "已放回公海，谁都能领" : `${res.沟通限时 ? `${res.沟通限时}；` : ""}已领取，负责人改成你${带走说法(res.带走)}`,
-      毫秒: 动作 === "领取" && res.沟通限时 ? 8000 : 6000,
+      毫秒: 8000,
       ...(动作 === "领取" && res.沟通限时 ? { 折行: true } : {}),
       撤销: async () => {
         const r = await 撤销公海(动作, 原, res.ok ? res.带过来 : undefined, undefined, res.ok ? res.公海项目 : undefined);
@@ -802,7 +807,7 @@ export default function RecordView({
 
   /**
    * 企业版「客户退回公海」（dt.pool，P-界面-40 后果框 + P-界面-42 原因）：一个框写清后果、原因点选（其他原地写、必填）；
-   * 没成原因写在框里不关框。成了回列表（原负责人放进去后自己就看不到这位了，11-03），底部撤销条跟着到列表、6 秒内可撤
+   * 没成原因写在框里不关框。成了回列表（原负责人放进去后自己就看不到这位了，11-03），顶部撤销条跟着到列表、8 秒内可撤
    */
   async function 企业退回公海() {
     let 选项: string[] = [];
@@ -813,7 +818,7 @@ export default function RecordView({
       后果: [
         { 标: "一起退", 话: "名下联系人、项目一起进公海，同事领了客户就一起归他", 级: "警" },
         { 标: "看不到", 话: "你不能再领回来，也看不到它了", 级: "危" },
-        { 标: "能撤销", 话: "6 秒内可以撤销" },
+        { 标: "能撤销", 话: "8 秒内可以撤销" },
         ...(await 额度后果条(1)),
       ],
       ...(选项.length ? { 原因: { 选项, 叫: "退回原因（必选）" } } : {}),
@@ -834,7 +839,7 @@ export default function RecordView({
     }
     showUndo({
       话: `已把「${叫这位}」退回公海`,
-      毫秒: 6000,
+      毫秒: 8000,
       撤销: async () => {
         const u = await 撤销公海("放进", [{ id: customer.id, 值: "" }], r.带过来, undefined, r.公海项目);
         router.refresh();
@@ -846,7 +851,7 @@ export default function RecordView({
 
   /**
    * 「客户转让」（dt.transfer）：选人、一起转走的项目、原因在同一个框里（TransferBox），assignSalesOwner（权限、虚线只读、交接要确认都在服务端挡）。
-   * 回 ok:false = 框里写原因不关框；申请移交回一句话、框里原地说；直接转的给底部撤销条
+   * 回 ok:false = 框里写原因不关框；申请移交回一句话、框里原地说；直接转的给顶部撤销条
    */
   async function 发转让(o: { value: string; label: string }, 原因: string | null, 方向?: "内贸" | "外贸", 逐项?: { 说明?: string; 随转?: string[] }): Promise<转让结果> {
     const res = await assignSalesOwner([customer.id], o.value, 原因, 方向, 逐项);
@@ -858,7 +863,7 @@ export default function RecordView({
       return { ok: false, error: res.交接已在路上 ? `这位${b.customer}已在移交中（等对方确认），没再发起` : res.没转 ? `这位${b.customer}刚被别人改了负责人，没转` : res.missing ? `这位${b.customer}已不存在（可能已删除）` : `没有发起新的交接：已归 ${o.label}` };
     }
     if (!res.updated) return { ok: false, error: res.带走?.没转成 || res.没转 ? `这位${b.customer}刚被别人改了负责人，没转` : res.missing ? `这位${b.customer}已不存在（可能已删除）` : `本来就归 ${o.label}` };
-    // 直接转（实线上级、条线总管理、系统管理员，P-转-16）：底部撤销条，撤销 = 改回原负责人；撤不了原因写在条上
+    // 直接转（实线上级、条线总管理、系统管理员，P-转-16）：顶部撤销条，撤销 = 改回原负责人；撤不了原因写在条上
     showUndo({
       话: `已转给 ${o.label}${带走说法(res.带走)}`,
       撤销: async () => {
@@ -993,6 +998,10 @@ export default function RecordView({
   const 换负责人条们 = [...换负责人记录].reverse().map((r, i) => (
     <div key={i} className="rec-hist-row">
       <span className="rec-hist-t">{fmtDateTime(r.at)}</span> {换负责人一句(r)}
+      {/* 条线总管理：最近一次转让可撤的给「撤回」，不可撤的说原因（P-转-59 三）；其他角色 线撤 = null，什么都不摆 */}
+      {i === 0 && 线撤 && r.kind === "assign" && (线撤.可撤
+        ? <LineWithdrawBox customerId={customer.id} />
+        : <Tooltip title={线撤.原因 || "—"}><div className="rec-hist-why">{线撤.原因 || "—"}</div></Tooltip>)}
     </div>
   ));
   /** 联系人右边的编辑 / 删除：两种摆法共用 */
@@ -1003,6 +1012,8 @@ export default function RecordView({
     删是另一把尺（#403 审查）：删联系人、删联系人附件服务端走 删除挡，公海里系统管理员照常能删——「删除」和附件里的删单独按 公海删 摆
   */
   const 联系人只读 = 只读 || !!资料改挡?.公海;
+  // D-52：新增、挂到本客户跟服务端 客户事项挡 同一口径。编辑笔、删除不收进来（删走删除挡，公海另走 公海删）
+  const 能新增联系人 = !联系人只读 && 能改联系人;
   const 公海删 = !只读 && 资料改挡?.公海 ? 资料改挡.公海删 : undefined;
   const 能编联系人 = (c: ContactRow) => !联系人只读 && (!c.挂靠 || c.挂靠.能改);
   /** 摆不摆「移出 / 删除」：能编的照旧两颗都给；公海里只按删除挡给「删除」一颗（移出走 客户事项挡，公海里拒） */
@@ -1046,7 +1057,7 @@ export default function RecordView({
   const 联系人身 = (c: ContactRow) => {
     /* 号码保护单独一行、和其他字段同一种格式（11-24：原来跟在第一个号码后面，1280 卡宽放不下，见 号码保护标签）；每张卡一枚，出现条件同原来（这组行只在企业版摆） */
     const 保护行 = (
-      <div className="rec-contact-line">
+      <div className="rec-contact-line" data-keep="">
         <span className="rec-contact-k">号码保护</span>
         <span className="rec-contact-v"><号码保护标签 c={c} 客户={customer} /></span>
       </div>
@@ -1068,9 +1079,18 @@ export default function RecordView({
       ...(c.email ? [{ k: "邮箱", v: <CopyValue 种类="邮箱" 叫法="邮箱" value={c.email} /> }] : []),
       ...(c.wechat ? [{ k: "微信", v: c.wechat }] : []),
     ];
+    /* 联系人只显已填项（12-07 用户）：职务 / 性别 / 生日 / 爱好 / 地址 / 联系方式没填的藏起来，卡内底部「展开没填的 N 项」（同客户资料、项目资料，复用 OnlyFilled）；
+       常显：号码保护（有说明和入口）、本项目角色 / 立场（填了才有这一行）、名片 / 相册（有上传入口） */
+    const 填项行 = (k: string, v?: string | null) => (
+      <div className="rec-contact-line">
+        <span className="rec-contact-k">{k}</span>
+        <span className="rec-contact-v" title={v || undefined}>{v || <span className="rec-field-empty" title={`没填${k}`} data-empty={k}>{空值符}</span>}</span>
+      </div>
+    );
     return (
       <>
-        {c.position && <div className="rec-contact-line"><span className="rec-contact-k">职务</span><span className="rec-contact-v" title={c.position}>{c.position}</span></div>}
+        <只显已填 行选择器=".rec-contact-line" 钮测试id="contact-info-more">
+        {填项行("职务", c.position)}
         {/* 本项目里的角色 / 立场（项目关联联系人里勾的），一行，放不下省略、悬停看全 */}
         {本项目联系人.has(c.id) && (本项目联系人.get(c.id)!.角色.length > 0 || 本项目联系人.get(c.id)!.立场) && (
           <div className="rec-contact-line" data-testid="contact-project-role">
@@ -1084,19 +1104,20 @@ export default function RecordView({
             {c.号码们.map((m, i) =>
               号码行(号码叫法(号码种类, m.kind), m.kind === "phone" || m.kind === "landline" ? <CopyValue 叫法={号码叫法(号码种类, m.kind)} value={m.value} /> : m.kind === "email" ? <CopyValue 种类="邮箱" 叫法={号码叫法(号码种类, m.kind)} value={m.value} /> : m.value, `${m.kind}-${i}`, 标主号 && !!m.默认),
             )}
-            {c.号码们.length === 0 && 号码行("联系方式", <span className="rec-field-empty" title="没留联系方式">{空值符}</span>)}
+            {c.号码们.length === 0 && 号码行("联系方式", <span className="rec-field-empty" title="没留联系方式" data-empty="联系方式">{空值符}</span>)}
             {保护行}
-            {c.gender && <div className="rec-contact-line"><span className="rec-contact-k">性别</span><span className="rec-contact-v">{c.gender}</span></div>}
-            {c.birthday && <div className="rec-contact-line"><span className="rec-contact-k">生日</span><span className="rec-contact-v">{c.birthday}</span></div>}
-            {c.hobby && <div className="rec-contact-line"><span className="rec-contact-k">爱好</span><span className="rec-contact-v">{c.hobby}</span></div>}
-            {c.address && <div className="rec-contact-line"><span className="rec-contact-k">地址</span><span className="rec-contact-v">{c.address}</span></div>}
+            {填项行("性别", c.gender)}
+            {填项行("生日", c.birthday)}
+            {填项行("爱好", c.hobby)}
+            {填项行("地址", c.address)}
           </>
         ) : (
           <>
-            {老号.length > 0 ? 老号.map((x) => 号码行(x.k, x.v, x.k)) : 号码行("联系方式", <span className="rec-field-empty" title="没留联系方式">{空值符}</span>)}
+            {老号.length > 0 ? 老号.map((x) => 号码行(x.k, x.v, x.k)) : 号码行("联系方式", <span className="rec-field-empty" title="没留联系方式" data-empty="联系方式">{空值符}</span>)}
             {保护行}
           </>
         )}
+        </只显已填>
         {/* 名片、相册分两格（待定 19）；没给分格的个数时照旧一格 */}
         {联系人分类附件数
           ? (["名片", "相册"] as const).map((分类) => (
@@ -1406,6 +1427,15 @@ export default function RecordView({
               .filter(Boolean)
               .join(" · ")}
           </div>
+          {/* 方案 C（12-07）：只读说明降级成标题下的浅雾灰胶囊，长说明收进浅色磨砂浮层，不再摆全宽大蓝框 */}
+          {只读 && !管理员只读 && (
+            <div className="rec-head-ro">
+              <ReadonlyPill testid="rec-readonly"
+                info={<>{全只读 ? (只读横幅?.标题 ?? `${虚线的 ? "虚线下属 " : ""}${customer.salesOwnerName} 的${b.customer} · 只能看`) : `同事 ${customer.salesOwnerName} 的${b.customer} · 只能看和加跟进`}。{全只读 ? (只读横幅?.说明 ?? `${全只读话}。要改请找${虚线的 ? "他的直属上级" : "负责人"}或总管理`) : "团队开了「同事之间互相看得到客户」。改资料、删除、转交、排计划请找负责人或" + (企业 ? "总管理" : "老板")}</>}>
+                {全只读 ? "仅查看" : "仅查看和加跟进"} · {customer.salesOwnerName} 负责
+              </ReadonlyPill>
+            </div>
+          )}
         </div>
         <span className="rec-head-sp" style={{ flex: 1 }} />
         {/* 教练点评改版 PR1（11-21，原 11-12「AI / 项目操作 / 客户操作」三颗）：右端从左到右「发起点评 ▾」「更多操作 ▾」，「更多操作」永远在最右。
@@ -1572,16 +1602,6 @@ export default function RecordView({
       </div>
       {就地话 && <div role={就地话.错 ? "alert" : "status"} className={就地话.错 ? "cd-task-err rec-said" : "rec-plan-said rec-said"}>{就地话.话}</div>}
 
-      {只读 && !管理员只读 && (
-        <Alert
-          className="rec-readonly"
-          type="info"
-          showIcon
-          style={{ marginBottom: 12 }}
-          message={全只读 ? (只读横幅?.标题 ?? `${虚线的 ? "虚线下属 " : ""}${customer.salesOwnerName} 的${b.customer} · 只能看`) : `同事 ${customer.salesOwnerName} 的${b.customer} · 只能看和加跟进`}
-          description={全只读 ? (只读横幅?.说明 ?? `${全只读话}。要改请找${虚线的 ? "他的直属上级" : "负责人"}或总管理`) : "团队开了「同事之间互相看得到客户」。改资料、删除、转交、排计划请找负责人或" + (企业 ? "总管理" : "老板")}
-        />
-      )}
 
       <只读上下文.Provider value={只读}>
       <只能看的格上下文.Provider value={只能看的格}>
@@ -1716,7 +1736,7 @@ export default function RecordView({
 
           {/* 11-12 用户：去掉「全部 ›」（原来跳 /contacts?keyword=客户名），卡头只留一颗「＋」新增联系人（同一个 ContactForm、同样的只读判断）；
              企业版项目模式原来不给加（U-客户-03），这次用户点名要加回来 */}
-          {节(去项目跟进 ? 客户详情左栏.联系人 : "联系人", contacts.length, !联系人只读 && (
+          {节(去项目跟进 ? 客户详情左栏.联系人 : "联系人", contacts.length, 能新增联系人 && (
                 企业
                   /* 设计语言 D3 · M4-b（D09）：卡头动作「＋ 新增」图标 + 字，和关联组织的「＋ 关联」同一款 */
                   ? <Button type="text" size="small" className="rec-sec-add rec-head-act" icon={<PlusOutlined />} aria-label="新增联系人" onClick={() => { setEditingContact(null); setContactOpen(true); }}>新增</Button>
@@ -1760,7 +1780,7 @@ export default function RecordView({
               {项目们.length === 0 && <div className="rec-empty">{全只读 ? "没有你能看的项目" : "还没有项目"}</div>}
               {项目们.map((p) => (
                 <RowLink key={p.id} href={`/projects/${encodeURIComponent(p.id)}`} className="rec-mini rec-mini-2">
-                  <span className="rec-mini-n" title={p.name}>{p.name}</span>
+                  <span className="rec-mini-n">{p.name}</span>
                   <span className="rec-mini-sub">
                     <Tag style={{ margin: 0 }}>{p.phase}</Tag>
                     <span className="rec-mini-m" title={p.result ?? p.node}>{p.result === "异常状态" ? `异常 · ${p.node}` : p.result ?? p.node}</span>
@@ -2010,12 +2030,12 @@ export default function RecordView({
           void window.desktopReminders?.刷新();
           // 记下的这笔不算有效沟通之类的那句（框里说过一次，框收得快）：页头下面就地再说一遍
           if (r.提示) 说就地(r.提示);
-          // 记一笔并完成：「下次跟进」那块就地说一句，底部撤销条可撤（撤销 = 删掉刚记的那笔和刚排的下一条、计划回到待办）
+          // 记一笔并完成：「下次跟进」那块就地说一句，顶部撤销条可撤（撤销 = 删掉刚记的那笔和刚排的下一条、计划回到待办）
           const 话 = r.next ? `已记一笔，「${p.subject}」完成；下次 ${dayjs(r.next).format("M 月 D 日")}` : `已记一笔，「${p.subject}」完成`;
           if (!r.next) { set刚完成(p.id); 说计划({ 话 }); }
           showUndo({
             话,
-            毫秒: 6000,
+            毫秒: 8000,
             撤销: async () => {
               const u = await 撤销记一笔({ customerId: p.customerId, 跟进id: r.跟进id, 计划id: p.id, 下次计划id: r.下次计划id })
                 .catch((出错) => ({ ok: false as const, error: 动作出错话(出错, "没撤销成，请稍后重试") }));
@@ -2052,7 +2072,7 @@ export default function RecordView({
         </div>
         {换负责人条们}
       </Drawer>
-      <ContactForm open={contactOpen} onClose={() => setContactOpen(false)} onSaved={(新加的) => { setContactOpen(false); if (新加的) set刚加的联系人(新加的); router.refresh(); }} customerId={customer.id} record={editingContact} 号码种类={企业 ? 号码种类 : undefined} 职务选项={企业 ? 职务选项 : undefined} />
+      <ContactForm open={contactOpen} onClose={() => setContactOpen(false)} onSaved={(新加的) => { setContactOpen(false); if (新加的) set刚加的联系人(新加的); router.refresh(); }} customerId={customer.id} record={editingContact} 号码种类={企业 ? 号码种类 : undefined} 职务选项={企业 ? 职务选项 : undefined} 能挂到本客户={能新增联系人} />
       <ContractForm
         open={contractOpen}
         customerId={customer.id}

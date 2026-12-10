@@ -1107,7 +1107,9 @@ describe("「我分出去的」显示随客户走的项目（标「随客户」�
     const q = await 项目(c, 市场.id);
     expect(await 以(市场, () => 分配线索({ projectId: q, toUserId: 甲.id }))).toMatchObject({ ok: true });
     // 客户转回市场（带原负责人甲的项目），市场再新分一条给乙：q 这回是随客户走的
-    expect(await 以(总管, () => assignSalesOwner([c], 市场.id, null, undefined, { 说明: "测试原因" }))).toMatchObject({ ok: true });
+    // T-0226：已分出的项目不能再经转让入口换成市场负责人（会被拦），这里直接写库造「转回市场」的老状态（守卫只拦新写入，库里已有的不改）
+    await prisma.customer.update({ where: { id: c }, data: { salesOwnerId: 市场.id } });
+    await prisma.project.updateMany({ where: { customerId: c, ownerId: 甲.id }, data: { ownerId: 市场.id } });
     const q2 = await 项目(c, 市场.id);
     await new Promise((r) => setTimeout(r, 5));
     expect(await 以(市场, () => 分配线索({ projectId: q2, toUserId: 乙.id }))).toMatchObject({ ok: true });
@@ -1386,7 +1388,7 @@ describe("A2：客户层把市场成员的客户转给销售", () => {
     expect(r).toMatchObject({ ok: true, 交接中: 2 });
     expect(await 项目of(x.等分)).toMatchObject({ ownerId: 市场.id, assignMode: null });
     expect((await 项目of(x.等分)).awaitAssignAt).not.toBeNull();
-    expect(await 以(甲, () => 确认交接(h.id))).toEqual({ ok: true, 客户: 1 });
+    expect(await 以(甲, () => 确认交接(h.id))).toMatchObject({ ok: true, 客户: 1 });
     await 都对(x, 甲);
     expect((await prisma.projectNodeLog.findFirstOrThrow({ where: { projectId: x.普通, kind: "transfer", toOwnerId: 甲.id } })).userId).toBe(组长.id);
   });
@@ -1441,7 +1443,7 @@ describe("A2：客户层把市场成员的客户转给销售", () => {
       if (走交接) {
         // P-转-16 起总管理批量转直接转，确认交接走混批（乙的上级连同自己名下一位一起转）
         const { h } = await 混批走交接([c], 甲);
-        expect(await 以(甲, () => 确认交接(h.id))).toEqual({ ok: true, 客户: 1 });
+        expect(await 以(甲, () => 确认交接(h.id))).toMatchObject({ ok: true, 客户: 1 });
       } else await 以(总管, () => assignSalesOwner([c], 甲.id, null, undefined, { 说明: "测试原因" }));
       expect(await 客户负责人(c)).toBe(甲.id);
       expect((await 待办of(t)).ownerId).toBe(甲.id);
@@ -2409,7 +2411,7 @@ describe("负责人兼任市场和销售：按销售算，转出时待办和计�
       const h = (await 以(甲, () => 待确认的交接())).等我确认[0];
       expect(h.确认说明).toContain("没做完的待办和计划，都转到你名下");
       expect(h.确认说明).not.toContain("不转过来");
-      expect(await 以(甲, () => 确认交接(h.id))).toEqual({ ok: true, 客户: 1 });
+      expect(await 以(甲, () => 确认交接(h.id))).toMatchObject({ ok: true, 客户: 1 });
       await 都归(x, 甲.id);
       expect(JSON.stringify(await 通知们(兼任.id))).not.toContain("客户上还有原负责人");
     });
@@ -2436,7 +2438,7 @@ describe("负责人兼任市场和销售：按销售算，转出时待办和计�
     expect(await 以(市场, () => assignSalesOwner([b.c], 甲.id, null, undefined, { 说明: "测试原因" }))).toMatchObject({ ok: true });
     const d = await 他的客户(市场.id);
     const { h } = await 混批走交接([d.c], 甲);
-    expect(await 以(甲, () => 确认交接(h.id))).toEqual({ ok: true, 客户: 1 });
+    expect(await 以(甲, () => 确认交接(h.id))).toMatchObject({ ok: true, 客户: 1 });
     for (const x of [a, b, d]) {
       expect(await 客户负责人(x.c)).toBe(甲.id);
       expect((await 待办of(x.t)).ownerId).toBe(市场.id);

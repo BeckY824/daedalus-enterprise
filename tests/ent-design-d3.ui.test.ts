@@ -2,6 +2,7 @@ import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
 import path from "node:path";
 import { chromium, type Browser, type Page } from "playwright";
+import { 补全动作桩 } from "./helpers/action-stubs";
 /* D3 · 设计语言 11-21：客户页左栏的结构改动（联系人每人一组、号码保护灰底加锁、附件「— ＋ 添加」、卡头「＋ 新增」、「展开没填的」、
    背调「无」不挂标签、新建联系人标题和规矩行），资料格的号码、改不了 / 公海时的入口 */
 let browser: Browser, bundle: string;
@@ -19,7 +20,7 @@ const plugin: Plugin = { name: "d3-boundaries", setup(b) {
   stub(/^\.\/useContactRemoval$/, "export const useContactRemoval=()=>({});export const ContactRemoveInline=({c,只删})=><span data-testid='contact-remove' data-only-delete={只删?'1':'0'} hidden>{c.id}</span>;");
   stub(/^\.\/ai$/, "export const parseFollowUpDraft=async()=>({ok:false,error:'no AI'});");
   stub(/(^|\/)pool-actions$/, "export const 放进公海=async()=>({ok:false}),领取=放进公海,撤销公海=放进公海,退回原因选项=async()=>[];");
-  stub(/^\.\.\/actions$/, "export const 转走项目预览of=async()=>({项目数:0,项目:[]}),patchCustomer=async()=>({ok:true}),deleteContract=async()=>({ok:false}),删签约前清点=async()=>({退回商机:[]}),assignSalesOwner=async()=>({ok:false}),撤销改负责人=async()=>({ok:false}),patchCustomerRegion=async()=>({ok:true});");
+  stub(/^\.\.\/actions$/, 补全动作桩("src/app/(app)/customers/actions.ts", "export const 转走项目预览of=async()=>({项目数:0,项目:[]}),patchCustomer=async()=>({ok:true}),deleteContract=async()=>({ok:false}),删签约前清点=async()=>({退回商机:[]}),assignSalesOwner=async()=>({ok:false}),撤销改负责人=async()=>({ok:false}),patchCustomerRegion=async()=>({ok:true});"));
   stub(/^\.\/useCustomerResearch$/, "export function CustomerResearchCard(){return null} export function CustomerResearchTag(){return null}");
   stub(/^\.\/EntResearchCard$/, "export default function EntResearchCard(){return null}");
   stub(/^\.\/follow-history-actions$/, "export const loadFollowHistory=async()=>({ok:true,rows:[],hasMore:false}),readFollowHistoryRow=async()=>({ok:true,row:null}),loadCustomerFeed=async()=>({ok:true,rows:[],hasMore:false}),readCustomerFeedRow=async()=>({ok:true,row:null});");
@@ -93,7 +94,9 @@ it("每人一组、先露 3 位，号码保护灰底加锁，附件「— ＋ �
     expect((await page.locator(".rec-contact-guard").allInnerTexts()).every(t => t === "已开启" || t === "已关闭")).toBe(true);
     expect((await page.getByRole("button", { name: "新增联系人" }).innerText()).trim()).toBe("新增");
     expect(await page.locator(".att-empty").count()).toBeGreaterThan(0);
-    expect(await page.getByRole("button", { name: /^展开没填的 \d+ 项$/ }).count()).toBe(1);
+    // 12-07 起联系人也只显已填项：客户资料卡 1 个「展开没填的」+ 有没填项的联系人各 1 个（contact-info-more）
+    expect(await page.locator(".rec-sec-more:not([data-testid])", { hasText: /^展开没填的 \d+ 项$/ }).count()).toBe(1);
+    expect(await page.getByTestId("contact-info-more").count()).toBe(2);
   } finally { await page.close(); }
 }, 60_000);
 
@@ -143,6 +146,26 @@ it("D5 遗留 · 公海客户的联系人：服务端改联系人、挂靠、附
     expect(await 公海.getByRole("button", { name: /编辑联系人/ }).count()).toBe(0);
     expect(await 公海.getByRole("button", { name: "新增联系人" }).count()).toBe(0);
   } finally { await 公海.close(); }
+}, 60_000);
+
+it("D-52：非负责人不摆「新增联系人」（电脑宽、手机宽同一只卡），负责人照旧摆；改不了资料的项目负责人仍摆", async () => {
+  const 非负责人话 = "只有负责人能改这位客户的待办、计划和联系人";
+  for (const width of [1366, 390]) {
+    const 负责人 = await open({ width, 项目模式: true, 加: { 能改联系人: true } });
+    try {
+      expect(await 负责人.getByRole("button", { name: "新增联系人" }).count(), `${width} 负责人`).toBe(1);
+    } finally { await 负责人.close(); }
+    const 非负责人 = await open({ width, 项目模式: true, 加: { 能改联系人: false, 资料改挡: { 话: 非负责人话, 公海: false } } });
+    try {
+      expect(await 非负责人.getByRole("button", { name: "新增联系人" }).count(), `${width} 非负责人`).toBe(0);
+      // 编辑笔不在这次：资料没标公海时原来就有，删走的是另一把尺
+      expect(await 非负责人.locator(".rec-contact-edit").count(), `${width} 编辑笔仍在`).toBeGreaterThan(0);
+    } finally { await 非负责人.close(); }
+  }
+  const 项目负责人 = await open({ 项目模式: true, 加: { 能改联系人: true, 资料改挡: { 话: "只有负责人或系统管理员能改客户资料（上级、条线总管理只能看、转让）", 公海: false } } });
+  try {
+    expect(await 项目负责人.getByRole("button", { name: "新增联系人" }).count()).toBe(1);
+  } finally { await 项目负责人.close(); }
 }, 60_000);
 
 it("#403 审查 · 公海客户：改的入口不摆，删按删除挡另判——系统管理员照常有「删除」（不给「移出」）和联系人附件的删；删不了的人两样都没有", async () => {

@@ -9,6 +9,7 @@
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { 公海分不给 } from "@/lib/owners";
+import { 项目分出后只能销售 } from "@/lib/enterprise/owner-sales-only";
 import { requireUser } from "@/lib/auth";
 import { recordAudit } from "@/lib/audit";
 import { 权限组织 } from "@/lib/enterprise/org";
@@ -174,6 +175,8 @@ async function 分配公海项目内(ids: string[], userId: string, 带待办?: 
   const 不行 = await 公海分不给(me, 给.id);
   if (不行) return { ok: false, error: 不行 };
   const 们 = 规整ids(ids);
+  const 非销售 = await 项目分出后只能销售(给.id, 们, prisma, undefined, true); // T-0226：公海项目分出去负责人只能是销售
+  if (非销售) return { ok: false, error: 非销售 };
   // 销管、条线总管理只能分本业务线的（P-公海-07）：混了别线的整批不分
   const 别线 = await 公海按线拦(prisma, me, org, { 项目: 们 }, "分配");
   if (别线) return { ok: false, error: 别线 };
@@ -231,6 +234,7 @@ function 规整整包(x: unknown): 整包撤销 | null {
  */
 async function 刚撤回过的项目(我: string, 动作: "领取" | "分配", ids: string[]): Promise<Set<string>> {
   if (!ids.length) return new Set();
+  // 上界（P2029 核对）：ids 来自 撤销公海项目 的 规整ids（去重后 .slice(0, 500)），下面两条 in 最多 500 个 + 几个固定条件，不会过 999
   // 包 看全部：回了公海，限定着查不到
   const 在公海 = (await 看全部(() => prisma.project.findMany({ where: { id: { in: ids }, pooledAt: { not: null } }, select: { id: true } }))).map((p) => p.id);
   if (!在公海.length) return new Set();

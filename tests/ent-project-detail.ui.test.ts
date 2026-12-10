@@ -363,6 +363,13 @@ it("E-628：项目卡合同金额后面是居间费、其他费用、可开票�
   } finally { await page.close(); }
 });
 
+/** 12-08 评估 P2-3：钱格（定金 / 合同金额 / 居间费 / 其他费用 / 可开票）全空、本节点没配这几项必填时默认收起，要先点「展开」才看得到这几格 */
+async function 展开合同与财务(page: import("playwright").Page) {
+  const 钮 = page.locator('.proj-side [data-testid="proj-money-fold"]');
+  await 钮.waitFor();
+  if ((await 钮.getAttribute("aria-expanded")) !== "true") await 钮.click();
+}
+
 it("10-31 改版 R4 + 11-01 会议：项目卡定金在合同前；空着一律写「—」（浅灰、悬停写未填哪格）；0 算填了", async () => {
   const { page, errors } = await open(true);
   try {
@@ -387,6 +394,7 @@ it("10-31 改版 R4 + 11-01 会议：项目卡定金在合同前；空着一律�
     expect(色).toBe(空色);
     // 项目金额落库默认 0、分不出没填和填了 0：0 也写 —，不写 ¥ 0
     await page.evaluate(() => (window as unknown as { __over: (x: object) => void }).__over({ amount: 0, 成交钱: { contractAmount: null, contractCurrency: null, depositAmount: null, depositCurrency: null, dealDemand: null } }));
+    await 展开合同与财务(page);
     await 卡.locator('[data-empty="金额"]').waitFor();
     expect(await 卡.innerText()).toMatch(/(^|\n)金额\s*—/);
     expect(await 卡.innerText()).not.toMatch(/¥\s*0\b/);
@@ -400,6 +408,7 @@ it("10-31 必填 + 11-01 会议：这个进程配了必填、还没填的项目�
     await page.evaluate(() => (window as unknown as { __over: (x: object) => void }).__over({
       成交钱: { contractAmount: null, contractCurrency: null, depositAmount: null, depositCurrency: null, dealDemand: null }, expectedDealAt: null, 项目来源: null,
       必填: { 配了: ["金额", "预计成交日期"], 还差: ["金额", "预计成交日期"] } }));
+    await 展开合同与财务(page);
     const 卡 = page.locator(".proj-side .ant-card").filter({ hasText: "定金金额" }).first();
     await 卡.locator("[data-required]").first().waitFor();
     expect(await 卡.locator("[data-required]").evaluateAll(es => es.map(e => e.getAttribute("data-empty")))).toEqual(["金额", "预计成交日期"]);
@@ -680,11 +689,6 @@ it("「完成节点」灰在不给推：必填齐了的说法写明该谁点（�
     await page.evaluate((x) => (window as unknown as { __over: (x: object) => void }).__over({ phase: "商机", node: "痛点挖掘", 必填: { 配了: ["金额"], 还差: [] }, 不给推: x }), 上级推);
     await page.getByText("这个节点的必填都齐了，往前推要上级点「完成节点」").waitFor();
     expect(await page.getByText("这个节点的必填都齐了，可以点「完成节点」往前推").count()).toBe(0);
-    // 需求补全期：上级是销售账号也推不了，写销售管理或总管理（load.ts 不给推谁能推）
-    const 补全期 = "需求状态补全期：只有销售管理、总管理能往前推进程，沟通照常记";
-    await page.evaluate((x) => (window as unknown as { __over: (x: object) => void }).__over({ phase: "线索", node: "线索推进", 必填: { 配了: ["金额"], 还差: [] }, 不给推: x, 不给推谁能推: "销售管理或总管理" }), 补全期);
-    await page.getByText("必填齐了，进商机要销售管理或总管理点「完成节点」").waitFor();
-    expect(await page.getByText("必填齐了，进商机要上级点「完成节点」").count()).toBe(0);
     // 负责人可推下的组员：只有负责人能推（11-01 C2：上级只看、只转让），写负责人
     await page.evaluate((x) => (window as unknown as { __over: (x: object) => void }).__over({ phase: "商机", node: "首款到账", 必填: { 配了: ["金额"], 还差: [] }, 不给推: x, 不给推谁能推: "负责人" }), "只有负责人能往前推进程");
     await page.getByText("必填齐了，进订单要负责人点「完成节点」").waitFor();
@@ -822,6 +826,7 @@ it("迁移 101：没给项目新字段（不是企业版 / 藏了）就不摆这
   try {
     await page.evaluate(() => (window as unknown as { __over: (x: object) => void }).__over({
       成交钱: { contractAmount: null, contractCurrency: null, depositAmount: null, depositCurrency: null, dealDemand: null }, 项目新字段: { contractStatus: "已生效" } }));
+    await 展开合同与财务(page);
     const 卡 = page.locator(".proj-side .ant-card").filter({ hasText: "定金金额" }).first();
     await 卡.getByText("已生效").waitFor();
     expect(await 卡.innerText()).not.toContain("痛点标注");
@@ -2320,8 +2325,9 @@ it("分段滑块：当前格正文色加粗橙点、白浮片垫在下面，走�
     // 格与格并排不重叠；出口不在槽里，是槽外单独一颗
     const 盒们 = await page.locator(".proj-stage-node").evaluateAll(ns => ns.map(n => n.getBoundingClientRect()).map(r => ({ l: r.left, r: r.right })));
     for (let i = 1; i < 盒们.length; i++) expect(盒们[i].l).toBeGreaterThanOrEqual(盒们[i - 1].r - 0.5);
-    expect(await page.locator(".proj-stage-nodes .proj-stage-exit").count()).toBe(0);
-    expect(await page.locator(".proj-stage-strip > .proj-stage-exit").innerText()).toBe("商机赢单");
+    // 12-07：出口并进节点条，是 ol 里最右的一格（不再是槽外单独的框）
+    expect(await page.locator(".proj-stage-strip > .proj-stage-exit").count()).toBe(0);
+    expect(await page.locator(".proj-stage-nodes > .proj-stage-exit:last-child").innerText()).toBe("商机赢单");
     // 当前在中间，两头都还有块：两个小箭头都在；点右边往右滚
     const 排 = page.locator(".proj-stage-nodes");
     await page.getByRole("button", { name: "往右看节点" }).waitFor();

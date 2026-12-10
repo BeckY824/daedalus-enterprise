@@ -9,6 +9,7 @@ import { 即将逾期天数 } from "@/lib/project/home-cards";
 import EmptyState from "@/components/EmptyState";
 import CountUp from "@/components/CountUp";
 import CustomerWorldMap from "./CustomerWorldMap";
+import { 占比字 } from "./data-fmt";
 import type { 复盘概况, 预警行, 卡点分布, 客户分布 } from "@/lib/project/review-extras";
 
 /** 复盘页「数据 · 现在」多出来的三块（企业版按项目才传，团队版「数据」页不出）。口径见 review-extras.ts */
@@ -58,7 +59,7 @@ export function KPI排({ 格们, 名, 列 = 6 }: { 格们: 格[]; 名: string; �
         const 里 = (
           <>
             <span className="rkpi-k">{g.k}</span>
-            <b className={`rkpi-v${g.急 ? " rkpi-v-hot" : ""}`}>
+            <b className={`rkpi-v${g.急 ? " rkpi-v-hot" : ""}${g.数 === 0 || g.值 === "—" ? " rkpi-v-0" : ""}`}>
               {g.数 === undefined ? g.值 : <CountUp 值={g.数} 记号={`rkpi:${g.k}`} 只滚变化 格式={滚动写法(g.数, g.写法 ?? 千分)} />}
             </b>
             {g.小 != null && <span className="rkpi-s">{g.小}</span>}
@@ -105,7 +106,7 @@ function ReviewAlertRow({ 分布, 预警, 将回公海, 不跟批次 = false }: 
           <p className="btodo-recycle-off">没有未解决的卡点</p>
         ) : (
           <p className="rkpi-blk-sum">
-            未解决 <b>{分布.总数}</b> 条{前三.length > 0 && <> · 按阻碍主体前 {前三.length}：{前三.map((x) => `${x.主体} ${x.数}`).join("、")}</>}
+            未解决卡点 <b>{分布.总数}</b> 条{前三.length > 0 && <> · 原因前{前三.length === 3 ? "三" : ` ${前三.length}`}：{前三.map((x) => `${x.主体} ${x.数}`).join("、")}</>}
           </p>
         )}
       </section>
@@ -118,7 +119,13 @@ function ReviewAlertRow({ 分布, 预警, 将回公海, 不跟批次 = false }: 
           {!!将回公海 && <Link href="/projects?f=due-soon" className="link-strong">看全部 {将回公海} 个 ›</Link>}
         </div>
         {将回公海 === null ? (
-          <p className="btodo-recycle-off">组织规则里没开超时回收，项目不会因为没跟进自动回公海。</p>
+          // 规则没开：一条轻条（标签 + 一句话），不占一整块
+          <div className="btodo-notice">
+            <span className="btodo-notice-t">
+              <span className="btodo-notice-tag">规则未开启</span>
+              <span className="btodo-recycle-off">组织规则里没开超时回收，项目不会因为没跟进自动回公海。</span>
+            </span>
+          </div>
         ) : 预警.length === 0 ? (
           <EmptyState title={`${即将逾期天数} 天内没有要回公海的项目`} hint="按节点天数没跟进的项目会出现在这里。" demo={false} />
         ) : (
@@ -163,7 +170,7 @@ export function 客户分布排({ 分布, 不跟批次 = false }: { 分布: 客�
           <b className="section-title">客户分布 · 按业务线</b>
           {不跟批次 && <span className="muted rkpi-cap">{不跟批次话}</span>}
         </div>
-        {分布.总数 === 0 ? 空 : <分布横条 们={分布.按业务线} 单位="个" 最多={Infinity} />}
+        {分布.总数 === 0 ? 空 : <分布横条 们={分布.按业务线} 单位="个" 最多={Infinity} 总={分布.总数} 显占比 />}
       </section>
     </div>
   );
@@ -176,7 +183,7 @@ function CountryMapAndRank({ 分布 }: { 分布: 客户分布 }) {
     <div className={`cmap${地图坏 ? " no-map" : ""}`}>
       {!地图坏 && <CustomerWorldMap 全部国家={分布.全部国家} 出错={() => set地图坏(true)} />}
       <div className="cmap-rank">
-        {分布.按国家.length > 0 && <分布横条 们={分布.按国家} 单位="个" 最多={Infinity} />}
+        {分布.按国家.length > 0 && <分布横条 们={分布.按国家} 单位="个" 最多={Infinity} 总={分布.总数} />}
         {分布.未填国家 > 0 && <p className="muted cmap-unset">未填国家 {分布.未填国家} 个</p>}
       </div>
     </div>
@@ -184,17 +191,19 @@ function CountryMapAndRank({ 分布 }: { 分布: 客户分布 }) {
 }
 
 /** 单系列横条（数据页签的客户分布用；11-01 卡点页签换成卡点 v2 三栏看板后从 BoardBlockers 搬来）：默认最多摆 8 条，多的并成「其他」；已经并好的传 最多={Infinity} */
-export function 分布横条({ 们, 单位, 最多 = 8 }: { 们: readonly { 名: string; 数: number }[]; 单位: string; 最多?: number }) {
+/** 总 = 给了就按「占总数的比例」画条（国家榜 / 业务线）；显占比 = 数后面写百分比（业务线）；不给总 = 按最长那条（老写法） */
+export function 分布横条({ 们, 单位, 最多 = 8, 总, 显占比 = false }: { 们: readonly { 名: string; 数: number }[]; 单位: string; 最多?: number; 总?: number; 显占比?: boolean }) {
   const 前 = 们.length > 最多 ? [...们.slice(0, 最多 - 1), { 名: "其他", 数: 们.slice(最多 - 1).reduce((s, x) => s + x.数, 0) }] : 们;
-  const 顶 = Math.max(1, ...前.map((x) => x.数));
+  const 顶 = 总 && 总 > 0 ? 总 : Math.max(1, ...前.map((x) => x.数));
   return (
     <ul className="btodo-rc">
       {前.map((x, i) => (
-        <Tooltip key={`${i}-${x.名}`} title={`${x.名}：${x.数} ${单位}`} placement="topLeft" mouseEnterDelay={0.2}>
-          <li className="btodo-rc-row" tabIndex={0}>
+        <Tooltip key={`${i}-${x.名}`} title={`${x.名}：${x.数} ${单位}${总 ? ` · ${占比字(x.数, 总)}` : ""}`} placement="topLeft" mouseEnterDelay={0.2}>
+          <li className={`btodo-rc-row${显占比 ? " has-pct" : ""}`} tabIndex={0}>
             <span className="btodo-rc-k">{x.名}</span>
-            <span className="btodo-rc-bar" aria-hidden><i style={{ width: `${(x.数 / 顶) * 100}%` }} /></span>
+            <span className="btodo-rc-bar" aria-hidden>{x.数 > 0 && <i style={{ width: `${(x.数 / 顶) * 100}%` }} />}</span>
             <b className="btodo-rc-v">{x.数}</b>
+            {显占比 && 总 ? <span className="btodo-rc-p">{占比字(x.数, 总)}</span> : null}
           </li>
         </Tooltip>
       ))}

@@ -30,9 +30,9 @@ async function 登录(page: Page, who = 管理员) {
 }
 
 async function 改客户名词(page: Page, 名词: string) {
-  await page.goto("/settings");
-  await page.getByRole("tab", { name: "业务配置" }).click();
-  const 面板 = page.getByRole("tabpanel", { name: "业务配置" });
+  // 设置页一组一页：?tab=business 直达「业务与 AI」组的业务配置段（section#business）
+  await page.goto("/settings?tab=business");
+  const 面板 = page.locator("section#business");
   await 面板.getByLabel("客户叫什么").fill(名词);
   await 面板.locator("form").getByRole("button", { name: /^保\s*存$/ }).click();
   await expect(page.getByRole("button", { name: "已保存" })).toBeVisible({ timeout: 15_000 });
@@ -120,9 +120,8 @@ test("删客户（批量 3 位）+ 撤销导入批次：叫「学员」时确认
     }
 
     // 撤销导入批次：确认说清删几位、用学员这个叫法
-    await page.goto("/settings");
-    // 设置目录 11-15 起每项是「名字 + 一行说明」的页签（原型 st.role），按页签认，不按字（正文里也有「导入记录」几个字）
-    await page.getByRole("tab", { name: /^导入记录/ }).click();
+    // 设置页一组一页：?tab=imports 直达导入记录段
+    await page.goto("/settings?tab=imports");
     await expect(page.getByText(`名单${戳}.csv`)).toBeVisible();
     await page.getByRole("button", { name: /撤\s*销/ }).first().click();
     const 气泡 = page.locator(".ant-popover:not(.ant-popover-hidden)");

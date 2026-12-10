@@ -127,6 +127,8 @@ test.describe("全局 AI 面板", () => {
     await 等流式出页落定(列);
     const 原 = (await 列.boundingBox())!.width;
     const 缝 = page.getByRole("separator", { name: /调整对话列表宽度/ });
+    // 看得见不等于拖得动：缝是服务端画的，要等 React 接上事件（WidthHandle 挂载后打 data-ready），见 shell-pane.spec.ts
+    await expect(缝).toHaveAttribute("data-ready", "");
     const 框 = (await 缝.boundingBox())!;
     await page.mouse.move(框.x + 框.width / 2, 框.y + 200);
     await page.mouse.down();
@@ -464,6 +466,8 @@ test.describe("记录页的几处样子（1440、配了 AI）", () => {
 
   test("J-213：打开记录页时时间线逐条进场（原来 initial={false}，进场动画从没生效）", async ({ page }) => {
     const { p, id } = await 备一位("进场动画");
+    // 全局配置默认「减弱动态」（动画不是被测对象）；这条本来就断言进场动画，要自己切回「不偏好」，且要在页面加载前切
+    await page.emulateMedia({ reducedMotion: "no-preference" });
     try {
       await 登录(page);
       await page.goto(`/customers/${id}`);

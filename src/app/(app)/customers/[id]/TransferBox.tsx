@@ -2,7 +2,7 @@
 /**
  * 客户转让一个框（dt.transfer，P-转-16、P-界面-40）：选接手人、会一起转走的项目、转让原因放进同一个框，不再三个框接力。
  *   - 负责人本人发起（转让要申请）：写明接手人确认后生效、确认前仍在你名下、几天不确认自动作废；发出后框里原地说一句，没有撤销
- *   - 直接转（实线上级、条线总管理、系统管理员）：成了关框，底部撤销条由调用方给
+ *   - 直接转（实线上级、条线总管理、系统管理员）：成了关框，顶部撤销条由调用方给
  *   - 原因可不选；点「其他」原地变输入框，要写一句（P-界面-42）
  *   - 服务端挡了：原因写在框里，框不关、不报成功
  *   - 市场成员转「暂不分配」的客户（客户 11-17，给了 自动）：先选「指定分配 / 自动分配」。指定 = 上面这套；
@@ -238,7 +238,7 @@ export default function TransferBox({
                   <ul className="cd-transfer-list">{说.行.map((l, i) => <li key={i} title={l}>{l}</li>)}</ul>
                   {说.还有 && <div className="cd-transfer-mut">{说.还有}</div>}
                   {说.同事 && <div className="cd-transfer-mut">{说.同事}</div>}
-                  {说.同事行.length > 0 && <ul className="cd-transfer-list" data-testid="carry-colleague-list">{说.同事行.map((l, i) => <li key={i} title={l}>{l}</li>)}</ul>}
+                  {说.同事行.length > 0 && <ul className="cd-transfer-list" data-testid="carry-colleague-list">{说.同事行.map((l, i) => <li key={i}>{l}</li>)}</ul>}
                   {说.同事还有 && <div className="cd-transfer-mut">{说.同事还有}</div>}
                 </>
               )}

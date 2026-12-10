@@ -1,5 +1,5 @@
 /**
- * 设计语言 E6b · K1：深色提示框（antd Tooltip）里的链接，原来用品牌蓝压在深底上，对比只有 3.94:1，看不清。
+ * 设计语言 E6b · K1：提示框（antd Tooltip；12-07 起是浅色磨砂框，原深色框）里的链接，原来用品牌蓝压在深底上，对比只有 3.94:1，看不清。
  * 现在提示框里的链接跟提示框的字同色、加下划线认出是链接：对比 ≥ 4.5:1。
  */
 import { afterAll, beforeAll, expect, it } from "vitest";
@@ -21,7 +21,8 @@ afterAll(async () => { await browser?.close(); });
 
 /** 两个 rgb 色的对比度（WCAG），底色带透明的先压在白底上 */
 function 对比(前: string, 后: string): number {
-  const 数 = (c: string) => (c.match(/[\d.]+/g) ?? []).map(Number);
+  // 12-07 起提示框是浅色磨砂（--sc-glass），浏览器把带透明度的 color-mix 底色读成 color(srgb 1 1 1 / 0.86)：通道是 0–1，换算成 0–255
+  const 数 = (c: string) => { const v = (c.match(/[\d.]+/g) ?? []).map(Number); return c.startsWith("color(srgb") ? v.map((x, i) => (i < 3 ? x * 255 : x)) : v; };
   const [r2, g2, b2, a2 = 1] = 数(后);
   const 底 = [r2, g2, b2].map((x) => x * a2 + 255 * (1 - a2));
   const [r1, g1, b1, a1 = 1] = 数(前);

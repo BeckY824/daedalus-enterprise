@@ -87,8 +87,9 @@
   --ant-color-text-label: var(--text-muted);
   --ant-color-text-tertiary: var(--text-faint);
   --ant-color-text-quaternary: var(--text-faint);
-  --ant-color-text-placeholder: var(--text-faint);
-  --ant-color-text-disabled: var(--text-faint);
+  /* 占位字、禁用字是读得到的字（D-49）：--text-faint 在暗底上只有 3.1–3.6:1，改从 --text-muted 往底色混一点，仍比正文淡，对比度 >= 4.5 */
+  --ant-color-text-placeholder: color-mix(in srgb, var(--text-muted) 88%, var(--panel));
+  --ant-color-text-disabled: color-mix(in srgb, var(--text-muted) 94%, var(--hover));
   --ant-color-text-light-solid: var(--on-ink);
   --ant-color-white: var(--on-ink);
   --ant-color-icon: var(--text-faint);

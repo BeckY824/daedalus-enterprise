@@ -1,0 +1,81 @@
+"use client";
+
+import { useState } from "react";
+import { useDirtyMark } from "@/lib/settings-dirty";
+import { Card, InputNumber, Space, Switch, Tag } from "antd";
+import { 改组织规则 } from "@/app/(app)/projects/actions";
+import { 上限最大, 是不限, 到上限的人数, type 组织规则 } from "@/lib/project/org-rules";
+import { useCountConfirm } from "../use-count-confirm";
+import SaveButton from "@/components/SaveButton";
+import { 存法, 结果 } from "./project-shared";
+
+/**
+ * 项目持有上限（企业版组织规则，默认关）：开了以后每人手上线索 / 商机阶段的项目到了上限，就领不了公海、也不能再被指派。
+ * 自己建档、跟着客户转、离职交接不拦。每人可以单独设，空着 = 用默认；填 999 = 不限（10-26）
+ */
+export default function HoldCapCard({
+  规则, 持有, 成员, 挡, 忙, 跑, 存,
+}: {
+  规则: 组织规则["公海"]; 持有: Record<string, number>; 成员: { id: string; name: string }[];
+  挡: string | null; 忙: boolean; 跑: (f: () => 结果, 成了?: string) => Promise<boolean>; 存: 存法;
+}) {
+  const [默认, set默认] = useState<number | null>(规则.默认上限);
+  const [每人, set每人] = useState<Record<string, number | null>>(规则.每人上限);
+  const 改了 = 默认 !== 规则.默认上限 || 成员.some((u) => (每人[u.id] ?? null) !== (规则.每人上限[u.id] ?? null));
+  useDirtyMark("seg-hold-cap", 改了 ? 1 : 0);
+  const 保存 = () => 存(() => 改组织规则({ 公海: { 默认上限: 默认 ?? undefined, 每人上限: 每人 } }));
+  const [先数, 后果框] = useCountConfirm();
+  const 拨 = (开: boolean) => 跑(() => 改组织规则({ 公海: { 持有上限开: 开 } }), 开 ? "已开持有上限" : "已关持有上限");
+  // 开之前先说会挡住谁（10-30）：一开就生效，按存着的上限数一遍现在已经到了的人；关不用问。
+  // 「先数再确认」和开关总览共用一份（use-count-confirm.tsx，N8）
+  const 开前预览 = () => void 先数.持有上限(规则, 到上限的人数(规则, 持有, 成员.map((u) => u.id)), async () => ({ ok: await 拨(true) }));
+
+  return (
+    <Card
+      title="项目持有上限"
+      extra={
+        <Space>
+          {挡 && <span style={{ color: "var(--text-muted)" }}>{挡}</span>}
+          <Switch data-set-id="project.limit.switch"
+            aria-label="项目持有上限"
+            checked={规则.持有上限开}
+            disabled={!!挡 || 忙}
+            onChange={(开) => (开 ? 开前预览() : void 拨(false))}
+          />
+        </Space>
+      }
+    >
+      {后果框}
+      <div style={{ color: "var(--text-muted)", marginBottom: 12 }}>
+        开了以后，每人手上线索 / 商机阶段、还在跟的项目到了上限，就不能再从线索公海领、也不能再被指派新项目；自己建档的不拦。关着时不限个数。填 {上限最大} = 不限。
+      </div>
+      {规则.持有上限开 && (
+        <>
+          <div style={{ display: "flex", gap: 8, alignItems: "center", marginBottom: 12, flexWrap: "wrap" }}>
+            <span>默认每人最多</span>
+            <InputNumber data-set-id="project.limit.default" aria-label="默认持有上限" min={1} max={上限最大} precision={0} suffix="个" style={{ width: 120 }} disabled={!!挡} value={默认} onChange={(v) => set默认(v)} />
+            {是不限(默认) && <Tag color="processing" data-testid="hold-cap-unlimited-default">不限</Tag>}
+          </div>
+          {成员.map((u) => (
+            <div key={u.id} style={{ display: "flex", gap: 8, alignItems: "center", marginBottom: 8, minWidth: 0 }}>
+              <span style={{ flex: "1 1 auto", minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} title={u.name}>{u.name}</span>
+              <span style={{ color: "var(--text-muted)", fontSize: 12, flex: "0 0 auto" }}>手上 {持有[u.id] ?? 0} 个</span>
+              <InputNumber data-set-id="project.limit.person"
+                aria-label={`${u.name}的持有上限`}
+                min={0} max={上限最大} precision={0} suffix="个" style={{ width: 120, flex: "0 0 auto" }}
+                placeholder={`默认 ${是不限(默认 ?? 规则.默认上限) ? "不限" : (默认 ?? 规则.默认上限)}`}
+                disabled={!!挡}
+                value={每人[u.id] ?? null}
+                onChange={(v) => set每人((m) => ({ ...m, [u.id]: v }))}
+              />
+              {是不限(每人[u.id]) && <Tag color="processing" style={{ marginInlineEnd: 0, flex: "0 0 auto" }}>不限</Tag>}
+            </div>
+          ))}
+          {!挡 && (
+            <SaveButton style={{ marginTop: 4 }} disabled={忙 || !改了 || 默认 === null} 做={保存}>保存</SaveButton>
+          )}
+        </>
+      )}
+    </Card>
+  );
+}

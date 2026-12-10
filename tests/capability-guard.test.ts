@@ -10,11 +10,14 @@ import fs from "node:fs";
 import path from "node:path";
 
 const 根 = path.resolve(__dirname, "..");
-// 基线只降不升（见文件头）。12-06 集成抬到 1091，只因 4 处语义不是能力开关、无对应能力 key：
+// 基线只降不升（见文件头）。12-06 集成抬到 1091，12-09 再 +1 到 1092（共 5 处）；5 处语义不是能力开关、无对应能力 key：
 //  - src/lib/enterprise/ability-config.ts 2 处：能力评估权重的「看 / 改」入口，是企业版整体功能，本身不是一项可开关的能力；
 //  - src/lib/enterprise/feishu-events.ts 1 处：飞书入站事件回调，叠加 !multiTenant()；暂无飞书入站能力 key，加 key 时迁到 能力()；
+//  - src/app/(app)/customers/[id]/history-why-actions.ts 1 处（12-09 起）：「问为什么」动作开头的企业版闸，照同目录 history-actions.ts 三个读动作的写法；历史变更整体是企业版功能，无对应能力 key；
 //  - src/app/api/ai/stream/route.ts 1 处：名片识别免计量的前置判断，挂在计量模式内，沿用同文件另一处同写法。
-const 基线 = 1091;
+// 5.1 直写审后（总控定）：回调落表恢复 ent/main 原条件 企业版() && !multiTenant()（开关全关须与 main 一致），feishu-inbound 开关只管直写与 /feishu-inbox 入口，故基线回到 1091。
+// 本列（12-09）history-why-actions.ts 再 +1，故基线 1092。
+const 基线 = 1092;
 const 定义文件 = new Set(["src/lib/enterprise/switch.ts", "src/lib/capability.ts"]);
 
 function 源文件(目录: string): string[] {
@@ -45,5 +48,22 @@ describe("企业版() 调用数守卫", () => {
   it(`不超过基线 ${基线}（新功能走 能力()）`, () => {
     const n = 数调用();
     expect(n, `企业版() 现有 ${n} 处，超过基线 ${基线}：新功能请用 src/lib/capability.ts 的 能力()`).toBeLessThanOrEqual(基线);
+  });
+});
+
+describe("企业版且授权有效() 调用数守卫", () => {
+  // 这个助手只为 ai-rate-limit（无能力 key、授权清单签发不出）而设，不是新功能绕开 企业版() 基线的通道。
+  // 在 capability.ts 以外目前只许 1 处调用（src/lib/ai-quota-db.ts）；要新增，先在提交里写理由，再抬这个数。
+  const 上限 = 1;
+  it(`capability.ts 以外不超过 ${上限} 处`, () => {
+    const 处: string[] = [];
+    for (const f of 源文件("src")) {
+      if (f === "src/lib/capability.ts") continue;
+      fs.readFileSync(path.join(根, f), "utf8").split("\n").forEach((行, i) => {
+        if (/^\s*(\/\/|\*|\/\*)/.test(行)) return;
+        if (行.includes("企业版且授权有效(")) 处.push(`${f}:${i + 1}`);
+      });
+    }
+    expect(处.length, `企业版且授权有效( 在 capability.ts 以外有 ${处.length} 处（${处.join("、")}），上限 ${上限}：新功能请走 能力()`).toBeLessThanOrEqual(上限);
   });
 });

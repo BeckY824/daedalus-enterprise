@@ -155,8 +155,10 @@ describe("一单一行", () => {
     expect(日志[0].summary).toContain("2026-12-01 起、2026-12-01 止");
     expect(JSON.parse(日志[0].detail!)).toMatchObject({ 起: "2026-12-01", 止: "2026-12-01" });
     await 导出合并台账(prisma, 老板, { 起: "2026-12-01T00:00:00.000Z", 止: 5 as unknown as string });
-    const 日志2 = await raw.auditLog.findMany({ where: { action: "export", entity: "EntCustomerMerge" }, orderBy: { at: "desc" } });
-    expect(日志2[0].summary).toContain("导出合并台账：全部时间");
+    // 两条导出日志可能同毫秒，不靠 at 排序：共两条，恰一条是「全部时间」
+    const 日志2 = await raw.auditLog.findMany({ where: { action: "export", entity: "EntCustomerMerge" } });
+    expect(日志2).toHaveLength(2);
+    expect(日志2.filter((x) => x.summary.includes("导出合并台账：全部时间"))).toHaveLength(1);
   });
 
   it("旧单 detail 里没有自查：自查人、自查时间两格为空", async () => {

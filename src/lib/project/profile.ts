@@ -23,10 +23,10 @@ type 谁 = { id: string; role: string };
  */
 type 事务 = Prisma.TransactionClient;
 export type 事务内留痕写 = (tx: 事务, 变了: 画像字段[]) => Promise<void>;
-type 事务内留痕上下文 = { 写: 事务内留痕写; /** 取过一次就置 true：同一调用链里后面再写画像不再带这条留痕（防嵌套多记 ai_undo） */ 用过?: boolean; /** 写前期望值：键 → 现值；事务内读到的不一样就不写 */ 期望?: Partial<Record<画像字段, string[]>> };
+type 事务内留痕上下文 = { 写: 事务内留痕写; /** 取过一次就置 true：同一调用链里后面再写画像不再带这条留痕（防嵌套多记 ai_undo） */ 用过?: boolean; /** 写前期望值：键 → 现值；事务内读到的不一样就不写 */ 期望?: Partial<Record<画像字段, string[]>>; /** 粘贴直写第二步（home-paste-autoadvance 显式关）：这次写画像不顺带按必填推进（同样不经 Action 参数，浏览器伪造不了） */ 不推进?: boolean };
 const 事务内留痕 = new AsyncLocalStorage<事务内留痕上下文>();
-export function 带事务内留痕<T>(写: 事务内留痕写, fn: () => Promise<T>, 期望?: Partial<Record<画像字段, string[]>>): Promise<T> {
-  return 事务内留痕.run({ 写, 期望 }, fn);
+export function 带事务内留痕<T>(写: 事务内留痕写, fn: () => Promise<T>, 期望?: Partial<Record<画像字段, string[]>>, 选项?: { 不推进?: boolean }): Promise<T> {
+  return 事务内留痕.run({ 写, 期望, ...(选项?.不推进 ? { 不推进: true } : {}) }, fn);
 }
 
 /** 画像各列的 select（按 项目画像项 生成，加项不用改这里） */
@@ -84,10 +84,10 @@ export async function 改项目画像(me: 谁, projectId: string, patch: 画像�
   if (!变了.length) return { ok: true, 变了 };
 
   // 画像各项都在必填目录里（预算能力、决策链路……需求类型；需求状态是「需求」那项的依据，lib/project/required.ts）：
-  // 真变了任一项就按必填推一次（同 改项目：一次一格；组员改不了画像，公海 / 待分配 / 补全期 / 节点推进不管的由 按必填推进 挡）。
+  // 真变了任一项就按必填推一次（同 改项目：一次一格；组员改不了画像，公海 / 待分配 / 节点推进不管的由 按必填推进 挡）。
   // 节点推进没生效时不多读客户状态开关
   const 规则 = await 生效组织规则();
-  const 推 = 节点推进生效(规则);
+  const 推 = 节点推进生效(规则) && !留?.不推进;
   const 状态开 = 推 ? await 客户状态自动() : false;
   return 查完再写(async (tx) => {
     const p = await tx.project.findUnique({ where: { id }, select: { id: true, ownerId: true, pooledAt: true, customerId: true } });

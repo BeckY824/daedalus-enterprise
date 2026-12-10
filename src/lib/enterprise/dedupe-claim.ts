@@ -31,7 +31,8 @@ import { 两条线 } from "./assign-line";
 import { 计不计数, 月份, type 线 } from "./lead-assign";
 import { 方向分配理由, type 分配方向 } from "./customer-region";
 import { 客户默认分配方向 } from "./assign-direction-db";
-import { 本套名, 字典of, 第一个节点 } from "@/lib/project/nodes";
+import { 本套名, 字典of } from "@/lib/project/nodes";
+import { 新项目起点 } from "@/lib/project/first-node-db";
 import { 重复咨询来源 } from "@/lib/project/system-created";
 import { 记沟通编号 } from "@/lib/project/followup-meta";
 import { 记沟通标记 } from "@/lib/project/stage-gates";
@@ -47,6 +48,7 @@ import { 记重复标记 } from "@/lib/enterprise/meaningless-dup";
 import { 能恢复, type 谁 } from "./permissions";
 import { 公海别线的 } from "./pool-line-guard";
 import { 清历史隐藏标记 } from "@/lib/enterprise/history-hide";
+import { 点评后有进展 } from "./review-progress-notice";
 
 type 库 = Prisma.TransactionClient | typeof prisma;
 
@@ -241,6 +243,7 @@ export async function 查重领取记沟通(tx: Prisma.TransactionClient, 记的
     await 记重复标记(tx, 跟进.id);
     await tx.followUpProject.create({ data: { followUpId: 跟进.id, projectId: p.id, node: 本套名(p.node, 字典of(企业版())), withProjectCreate: 建项目带出 } });
     await 记沟通编号(tx, 跟进.id, p.id, null, now);
+    if (!建项目带出) await 点评后有进展(tx, { projectId: p.id, 谁: 记的人, 事件: { 种: "跟进" }, 现在: now }); // F-072：挂到原有项目才算进展
     await 记沟通标记(tx, 跟进.id, p.id, p.phase, false);
     const c = await tx.customer.findUnique({ where: { id: p.customerId }, select: { lastFollowAt: true } });
     if (!c?.lastFollowAt || c.lastFollowAt < 好.occurredAt) await tx.customer.update({ where: { id: p.customerId }, data: { lastFollowAt: 好.occurredAt } });
@@ -340,16 +343,17 @@ export async function 查重领取建线索项目(
   let 序: number | null = null;
   let 名: string;
   if (typeof a.项目名 === "function") { 序 = await 重复咨询下一序号(tx, a.customerId); 名 = a.项目名(序); } else 名 = a.项目名;
+  const 落 = await 新项目起点(a.分配方式, { db: tx });
   const p = await tx.project.create({
     data: {
       name: 名.trim().slice(0, 项目名上限) || "新线索", customerId: a.customerId, contactId: a.对接人,
       ownerId: a.接手人, creatorId: a.创建人, amount: 0, currency: 默认币种, bizLine: 接手人线 === "外贸" ? "外贸" : "内贸",
-      phase: 第一个节点.phase, node: 第一个节点.node,
+      phase: 落.phase, node: 落.node,
       ...新项目默认值(true, { 分配方式: a.分配方式, 项目来源: a.渠道 }),
       source: 重复咨询来源, repeatOfCustomerId: a.customerId, repeatSeq: 序,
     },
   });
-  await tx.projectNodeLog.create({ data: { projectId: p.id, userId: a.创建人, toPhase: 第一个节点.phase, toNode: 第一个节点.node } });
+  await tx.projectNodeLog.create({ data: { projectId: p.id, userId: a.创建人, toPhase: 落.phase, toNode: 落.node } });
   return p.id;
 }
 

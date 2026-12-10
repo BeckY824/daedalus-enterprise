@@ -22,7 +22,7 @@ vi.mock("@/lib/auth", () => ({
 }));
 vi.mock("@/lib/business", () => ({ getBusiness: async () => 状态.b }));
 vi.mock("@/lib/ai-usage", () => ({ recordAiUse: async () => {} }));
-vi.mock("@/lib/ai-quota", () => ({ consumeUserAiQuota: () => null }));
+vi.mock("@/lib/ai-quota-db", () => ({ consumeUserAiQuotaPersist: async () => null }));
 vi.mock("@/lib/tenant/ai-allowance", () => ({ 带额度: async (_k: string, fn: () => Promise<unknown>) => fn() }));
 vi.mock("@/lib/llm", () => ({ resolveModel: async () => undefined }));
 vi.mock("@/lib/project/org-rules-store", () => ({ 生效组织规则: async () => ({ 超时回收: { 开: 状态.回收, 节点天数: {} } }) }));

@@ -2,7 +2,7 @@ import { generateBrief } from "@/app/(app)/customers/[id]/ai";
 import type { Emit } from "@/lib/ai-steps";
 import { requireUser } from "@/lib/auth";
 import { getBusiness } from "@/lib/business";
-import { consumeUserAiQuota } from "@/lib/ai-quota";
+import { consumeUserAiQuotaPersist } from "@/lib/ai-quota-db";
 import { recordAiUse } from "@/lib/ai-usage";
 import { type 页面范围 } from "@/lib/agent/intents";
 import { runAgent } from "@/lib/agent/run";
@@ -18,6 +18,9 @@ import { missingFields } from "@/lib/agent/proposals";
 import { 收名片卡们, 名片要查, 名片提示词 } from "@/lib/card-scan/agent-prompt";
 import { 生效组织规则 } from "@/lib/project/org-rules-store";
 import { AI流错误码 } from "@/lib/ai-stream-codes";
+import { 号码脱敏器 } from "@/lib/enterprise/phone-mask";
+import { 判直写, 像粘贴的聊天, 没认出话, 直写功能键 } from "@/lib/agent/direct-write";
+import { 新功能开着 } from "@/lib/capability";
 import { 计量调用, 计量回执, 取预估点数 } from "@/lib/enterprise/credit-meter";
 
 /** 一个问题最多多长。300 太短，一句完整的业务问题经常就写不下 */
@@ -115,6 +118,9 @@ export async function POST(req: Request) {
                 请求号：浏览器可带 questionId（同一问重发时同号）；没带就每问新生成。命中「已冻结（重复）」说明这一问还在处理，不再调模型。
                 点数不足 / 请求号错转成 { ok:false, error }，走下面正常的 result 事件，流正常结束，不抛 500。
               */
+              // 频控放在计量之前：被挡下的请求不冻结、不退回，余额为 0 时也提示「太频繁」
+              const wait = await consumeUserAiQuotaPersist(user);
+              if (wait !== null) return { ok: false as const, error: `AI 调用太频繁，请 ${wait} 秒后再试` };
               const 问题号 = typeof body.questionId === "string" && /^[\w-]{8,64}$/.test(body.questionId) ? body.questionId : globalThis.crypto.randomUUID();
               // E-771：名片识别（带了认得出的名片卡）免费，不进点数计量；判定和下面主体里的 卡们 同一个条件
               // 到进了计量模式（授权有效）才算：c2 没授权时不读设置、不扫名片卡
@@ -126,8 +132,6 @@ export async function POST(req: Request) {
                 计量调用(
                   { 入口: "ai-ask", 免费: 名片免费, 用户: user.id, 预估点数: () => 取预估点数("ai-ask"), 请求号: `ask-${问题号}`, 重复时: () => ({ ok: false as const, error: "这个问题正在处理，请稍等" }) },
                   async () => {
-              const wait = consumeUserAiQuota(user);
-              if (wait !== null) throw new Error(`AI 调用太频繁，请 ${wait} 秒后再试`);
               const b = await getBusiness();
               const abort = new AbortController();
               req.signal.addEventListener("abort", () => abort.abort());
@@ -168,9 +172,18 @@ export async function POST(req: Request) {
                 只读（HC-2b）：写不了 = 这个账号只读（界面据此不给写的追问）；拒了写 = 这一轮要 AI 记 / 改 / 删被拒了（界面出一行带锁的说明）。
                 两个都是服务端定的固定标记，不靠模型那段原话
               */
+              /*
+                首页粘贴直写：功能开关开、确认开关关、认出唯一客户才带「直写」（卡片自己点确认，写入走原有 applyProposal）；
+                粘了一大段聊天却没出卡 / 没认出时补一句固定的「没有写入」，不让人以为写进去了
+              */
+              const 原话 = question.trim().slice(0, 问题上限);
+              const 直 = 名片 || body.入口 !== "首页AI框" || r.写不了 || !新功能开着(直写功能键) ? null : await 判直写({ 原话, 卡们: r.proposals, 我: user.id, 号: await 号码脱敏器(), 名片: false });
+              // 一张卡都没出时（含写前确认开着），且看得出是想记跟进（话里说要记 / 回答提到卡片或说写了）时补；单纯粘一段聊天问问题不补
+              const 想记跟进 = /(记|写|录|存|登记|保存|添加).{0,6}(跟进|沟通|记录)|跟进.{0,4}(记|写|录|存)/.test(原话) || /卡片|建议卡|已(经)?.{0,6}(记|写|保存|录)/.test(r.text);
+              const 补话 = 直 && !直.直写 && 像粘贴的聊天(原话) && 想记跟进 && r.proposals.length === 0 ? `\n\n${没认出话}` : "";
               return {
                 ok: true as const,
-                answer: { text: r.text, records: r.records, customers: r.customers, proposals: r.写不了 ? [] : (名片 ?? r.proposals), ...(r.写不了 ? { 写不了: r.写不了 } : {}), ...(r.拒了写 ? { 拒了写: true } : {}) },
+                answer: { text: r.text + 补话, ...(直?.直写 ? { 直写: 直.卡id } : {}), records: r.records, customers: r.customers, proposals: r.写不了 ? [] : (名片 ?? r.proposals), ...(r.写不了 ? { 写不了: r.写不了 } : {}), ...(r.拒了写 ? { 拒了写: true } : {}) },
               };
                   },
                 ),

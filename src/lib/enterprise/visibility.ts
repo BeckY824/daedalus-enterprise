@@ -100,6 +100,27 @@ export function 组织范围of(org: 组织, _账号角色: string | null, 我: s
   return 读.size > 写.size ? { 写: [...写], 读: [...读] } : { 写: [...写] };
 }
 
+/**
+ * 客户列表「负责人」筛选框要不要回显这个人（纯函数）：和列表查询（算原）同一口径——列表看得到他名下的就回显，看不到的不回显。
+ * 只管框里显示，列表查询和权限校验不动。规则开着：按 组织范围of（null = 看全部）的 读 ?? 写，再加市场的人；
+ * 规则关着：不限定，但没设业务角色的只看公海；管理员（只读角色）看全部（设了业务线的按线上的人）；只看某人只认「那个人和自己」
+ */
+export function 回显可见(org: 组织, 我: string, id: string, 规则开着: boolean): boolean {
+  if (!id || id === 我) return true;
+  if (只读角色({ id: 我 }, org)) {
+    const 线 = 按线范围of(org, 我);
+    return 线 ? 线.人们.includes(id) : true;
+  }
+  const 目标 = 只看的人(org, 我);
+  if (目标) return id === 目标;
+  if (!规则开着) return !没设业务角色(org, 我);
+  const 范围 = 组织范围of(org, null, 我);
+  if (!范围) return true;
+  if (教练看全部({ id: 我 }, org)) return true;
+  if ((范围.读 ?? 范围.写).includes(id)) return true;
+  return 市场的人(org, 我, 管理员类别们of(org, 我).has("市场管理"), undefined, undefined).includes(id);
+}
+
 const 身份 = 全进程上下文<string>("以谁的身份");
 
 /** 不走 cookie 的入口（MCP 用令牌认人）：这一段里的查询按这个人算范围 */
