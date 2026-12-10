@@ -1722,13 +1722,13 @@ export async function 我超时未跟进们(userIds: readonly string[]): Promise
   const 生效 = await 超时转生效时刻(现在);
   const 挂 = await 待审批的项目ids(prisma); // E-615（项目只归一个负责人，不分人查一次即可）：待审批放回的线索退出超时，首页不挂「已超时」
   const 挂集 = new Set(挂); // 待审批的在内存里滤，不进 SQL 的 notIn（待审批数不定）
-  const 们: 链行[] = (await prisma.project.findMany({
+  const 们: 链行[] = (await 分段查(人们, (段) => prisma.project.findMany({
     where: {
-      ownerId: { in: 人们 }, phase: "线索", result: null, pooledAt: null, awaitAssignAt: null, customer: { pool: null },
+      ownerId: { in: 段 }, phase: "线索", result: null, pooledAt: null, awaitAssignAt: null, customer: { pool: null },
       replyOverdue: { is: { overdueAt: { not: null }, stoppedAt: null, anchorAt: { gte: 生效 } } },
     },
     select: 链上列,
-  })).filter((p) => !挂集.has(p.id) && p.replyOverdue?.holderId === p.ownerId);
+  }))).filter((p) => !挂集.has(p.id) && p.replyOverdue?.holderId === p.ownerId);
   if (!们.length) return 出;
   // 填了指定回复时间的按它；没填的按链上记的基准（分配时刻）
   // 指定回复时间和链上的基准对不上 = 历史数据起算进的链（指定回复时间早就过了），同按分配
