@@ -77,8 +77,11 @@ for (const w of 宽们) {
       });
       expect(量.页横滚).toBe(false);
       expect(量.头截).toBe(0);
-      // 1024 档本来就允许表内横滚（正文 752，钉住操作列）；其余宽度整表放得下
-      if (w >= 1200) expect(量.横滚).toBeLessThanOrEqual(1);
+      // 3703 实操：「公海属性」「有无电话」列头被省略号截（th 的 scrollWidth > clientWidth）
+      const 两头 = await page.evaluate(() => ["公海属性", "有无电话"].map((t) => { const th = [...document.querySelectorAll("thead th")].find((e) => (e as HTMLElement).innerText.trim() === t) as HTMLElement | undefined; return th ? th.scrollWidth - th.clientWidth : 99; }));
+      expect(两头.every((d) => d <= 0)).toBe(true);
+      // 1024 也不横滚（3703 实操后两列加宽、入池原因 / 客户名让宽）
+      expect(量.横滚).toBeLessThanOrEqual(1);
     } finally { await page.close(); }
   });
 }
@@ -103,5 +106,17 @@ it("公海回收站：「← 返回正常公海」那一行与筛选行之间 �
       return 筛.getBoundingClientRect().top - 行.getBoundingClientRect().bottom;
     });
     expect(间).toBeGreaterThanOrEqual(12);
+  } finally { await page.close(); }
+});
+
+it("公海回收站：836 宽「客户池」胶囊与「← 返回正常公海」不相交", async () => {
+  const { page } = await open({ 回收站: true }, 836);
+  try {
+    const 交 = await page.evaluate(() => {
+      const a = document.querySelector(".pool-pools .ant-segmented") as HTMLElement, b = document.querySelector(".pool-back") as HTMLElement;
+      const 池 = [...a.querySelectorAll(".ant-segmented-item")].map((e) => e.getBoundingClientRect()), r = b.getBoundingClientRect();
+      return 池.some((p) => p.left < r.right - 0.5 && r.left < p.right - 0.5 && p.top < r.bottom - 0.5 && r.top < p.bottom - 0.5);
+    });
+    expect(交).toBe(false);
   } finally { await page.close(); }
 });
