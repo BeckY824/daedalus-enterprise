@@ -146,7 +146,7 @@ it("粘贴聊天 4 项 + 飞书入站：五个开关各点一次，写同一个�
       await sw.click();
       const 框 = page.getByRole("dialog");
       if (await 框.count()) await 框.getByRole("button", { name: /确认/ }).click();
-      await expect.poll(async () => (await 调用们(page)).filter(([n]) => n === "设粘贴开关").map(([, a]) => a), 键).toEqual([[键, !起]]);
+      await expect.poll(async () => (await 调用们(page)).filter(([n]) => n === "设粘贴开关").map(([, a]) => a)).toEqual([[键, !起]]);
       expect(errors).toEqual([]);
     } finally { await page.close(); }
   }
