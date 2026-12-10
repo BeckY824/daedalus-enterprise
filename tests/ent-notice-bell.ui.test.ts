@@ -22,7 +22,7 @@ const plugin: Plugin = { name: "ent-notice-bell", setup(b) {
   const stub = (filter: RegExp, code: string) => b.onResolve({ filter }, a => ({ path: a.path, namespace: "stub", pluginData: code }));
   stub(/^next\/navigation$/, "const 记=(u)=>{(window.__去||(window.__去=[])).push(u)};export const useRouter=()=>({push:记,refresh(){window.__刷=(window.__刷||0)+1},replace:记});export const usePathname=()=>location.pathname;export const useSearchParams=()=>new URLSearchParams(location.search);");
   // 服务端动作：读 window.__通知，标已读改它，并把调用记在 window.__调
-  stub(/notice-actions$/, `
+  stub(/notice-actions$/, 补全动作桩("src/app/(app)/notice-actions.ts", `
     const 记=(x)=>{(window.__调||(window.__调=[])).push(x)};
     const 未=()=>window.__通知.filter(r=>!r.read).length;
     export const 读我的通知=async()=>{记('读');return {行们:window.__通知.map(r=>({...r})),未读:未()}};
@@ -30,7 +30,7 @@ const plugin: Plugin = { name: "ent-notice-bell", setup(b) {
     export const 标已读=async(id)=>{记('标:'+id);window.__通知=window.__通知.map(r=>r.id===id?{...r,read:true}:r);return 未()};
     export const 全部标已读=async()=>{记('全部');window.__通知=window.__通知.map(r=>({...r,read:true}));return 0};
     export const 驳回恢复申请=async(...a)=>{记('驳回:'+a.join('|'));return window.__驳回回||{ok:true,提示:'已驳回'}};
-  `);
+  `));
   // 放弃框（projects/[id]/GiveUpDialog）的动作：记下调用，回 window.__放弃回 或成功
   stub(/^\.\/giveup-actions$/, 补全动作桩("src/app/(app)/projects/[id]/giveup-actions.ts",
     "export const 放弃线索Action=async(...a)=>{(window.__放弃||(window.__放弃=[])).push(a);return window.__放弃回||{ok:true,接手人:'乙'}};"));
