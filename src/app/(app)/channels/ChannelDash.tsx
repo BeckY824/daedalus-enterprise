@@ -179,7 +179,7 @@ export default function ChannelDash({
       <li key={x.id}>
         {子
           ? <Tooltip title={x.name}><span className="chan-dash-ell">{x.name}</span></Tooltip>
-          : <button type="button" className="link-plain chan-dash-ell" onClick={() => 看详情(x.id)}>{x.name}</button>}
+          : <Tooltip title={x.name}><button type="button" className="link-plain chan-dash-ell" onClick={() => 看详情(x.id)}>{x.name}</button></Tooltip>}
         {/* 条宽：按 5% 一档给类 */}
         <span className="chan-dash-top-bar"><i className={宽类(榜顶 ? x.线索 / 榜顶 : 0)} /></span>
         {名单段(x.线索, x.名单) && 去 ? <Tooltip title={<RosterNote 总数={x.线索} 名单={x.名单} channelId={x.id} 链={链} />}>{数字}</Tooltip> : 数字}
@@ -404,7 +404,7 @@ export default function ChannelDash({
                   <i className="chan-dot is-warn" aria-hidden />
                   {主看
                     ? <Tooltip title={w.name}><span className="chan-dash-ell">{w.name}</span></Tooltip>
-                    : <button type="button" className="link-plain chan-dash-ell" title={w.name} onClick={() => 看详情(w.id)}>{w.name}</button>}
+                    : <Tooltip title={w.name}><button type="button" className="link-plain chan-dash-ell" onClick={() => 看详情(w.id)}>{w.name}</button></Tooltip>}
                   <span className="chan-dash-warn-v">
                     {数(w.线索)} 线索 · {w.项.map((x) => `${x.指标} ${x.值}`).join(" · ")}
                   </span>
