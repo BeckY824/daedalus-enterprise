@@ -31,6 +31,7 @@ import { 规则 } from "@/lib/enterprise/rules";
 import { 读组织 } from "@/lib/enterprise/org";
 import { 能往项目记沟通 } from "@/lib/project/follow-needs-project";
 import { invalidateSettingsCache } from "@/lib/settings";
+import { 执行项目合并 } from "@/lib/enterprise/project-merge";
 import { 申请入组, 待我批的申请, 批入组申请, 加组员, 回邀请, 项目待批申请, 能申请入组, 入组申请有效天 } from "@/lib/project/db";
 
 const 叠 = "st_stack"; // project_ops + coach
@@ -155,6 +156,49 @@ describe("P-教练-28 教练申请入组", () => {
     const m2 = (await 行(项目.id, 例))!;
     expect(await 作为(他, () => 批入组申请(我(他), m2.id, false))).toMatchObject({ ok: true });
     expect(await 行(项目.id, 例)).toBeNull();
+  });
+
+  it("批同意先判项目状态：已结束 / 被并 / 申请人账号已停用都拒、提示原因、申请作废、不进组；拒绝不受影响；总管理批任意项目申请成功", async () => {
+    const 申请行 = async (项目id: string, 人: string) => (await raw.projectMember.create({ data: { projectId: 项目id, userId: 人, inviteStatus: "APPLYING" } })).id;
+    // 已结束（有结局）
+    const 结束 = await 项("已结束的", 他);
+    await raw.project.update({ where: { id: 结束.id }, data: { result: "丢单" } });
+    const m1 = await 申请行(结束.id, 纯教);
+    const r1 = await 作为(他, () => 批入组申请(我(他), m1, true));
+    expect(r1).toMatchObject({ ok: false, error: expect.stringContaining("项目已结束") });
+    expect(await 行(结束.id, 纯教)).toBeNull();
+    // 被并（用合并函数造：线索阶段、同客户同负责人）
+    const 客户并 = await 客("并客户", 他);
+    const 线索 = (name: string) => raw.project.create({ data: { name, customerId: 客户并.id, ownerId: 他, creatorId: 他, phase: "线索", node: "潜客培育" } });
+    const 留 = await 线索("留下的");
+    const 被并 = await 线索("被并的");
+    const 并结果 = await 执行项目合并(raw as never, 留.id, 被并.id, { id: 他, role: "SALES", name: 他 } as never, { 已核未开票: true, 现在: new Date(Date.now()) });
+    expect(并结果.ok).toBe(true);
+    const m2 = await 申请行(被并.id, 纯教);
+    const r2 = await 作为(他, () => 批入组申请(我(他), m2, true));
+    expect(r2).toMatchObject({ ok: false, error: expect.stringContaining("项目已并入") });
+    expect(await 行(被并.id, 纯教)).toBeNull();
+    // 申请人账号已停用（先判项目、再判申请人：项目正常时，提示写账号已停用，不写「不是销售教练」）
+    const 停 = "st_inactive";
+    await raw.user.create({ data: { id: 停, email: `${停}@x.com`, name: 停, password: "x", role: "SALES", active: false } });
+    await raw.entMember.create({ data: { userId: 停, bizRole: "coach" } });
+    忘掉企业版范围();
+    const 正常 = await 项("正常的", 他);
+    const m3 = await 申请行(正常.id, 停);
+    const r3 = await 作为(他, () => 批入组申请(我(他), m3, true));
+    expect(r3).toMatchObject({ ok: false, error: expect.stringContaining("已停用") });
+    expect((r3 as { error: string }).error).not.toContain("不是销售教练");
+    expect(await 行(正常.id, 停)).toBeNull();
+    // 已结束项目上拒绝不受影响
+    const m4 = await 申请行(结束.id, 纯教);
+    expect(await 作为(他, () => 批入组申请(我(他), m4, false))).toMatchObject({ ok: true });
+    // 正常项目批同意成功；总管理（director）批别人项目的申请成功（口径：总管理改全部）
+    const m5 = await 申请行(正常.id, 纯教);
+    expect(await 作为(他, () => 批入组申请(我(他), m5, true))).toMatchObject({ ok: true });
+    expect((await 行(正常.id, 纯教))?.inviteStatus).toBe("JOINED");
+    const 另 = await 项("另一个正常的", 他);
+    const m6 = await 申请行(另.id, 叠);
+    expect(await 作为(老板, () => 批入组申请(我(老板), m6, true))).toMatchObject({ ok: true });
   });
 
   it(`${入组申请有效天} 天没批自动作废：不再列在待批里、批不了；再申请 = 重新计时`, async () => {
