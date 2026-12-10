@@ -24,6 +24,7 @@ import { multiTenant } from "@/lib/tenant/context";
 import { 读连接配置 } from "@/lib/enterprise-import/adapter";
 import { 正在切换视图 } from "./view-as";
 import { 通知文字打码 } from "./notice-mask";
+import { 通知显示 } from "./notice-display";
 import { 推送队列, 本进程每秒, type 排队条, type 队列设置 } from "./feishu-queue";
 import { 推送先后 } from "./notice-kinds";
 import { 有放弃参数, 去放弃参数 } from "./lead-giveup-core";
@@ -179,14 +180,15 @@ export async function 等推送队列空(): Promise<void> {
 
 const 截 = (s: string) => (s.length > 500 ? `${s.slice(0, 500)}…` : s);
 
-type 行 = { id: string; title: string; body: string; link: string | null };
+type 行 = { id: string; kind: string; title: string; body: string; link: string | null };
 
 /** 轮到这一条：先抢成「推送中」（抢不到 = 别人在推 / 已被收拾），发一次，结果写回。从不抛 */
 async function 推一条(c: 推送凭据, 收: string, r: 行): Promise<void> {
   const 抢 = await prisma.entNotice.updateMany({ where: { id: r.id, feishuStatus: "待推" }, data: { feishuStatus: "推送中" } });
   if (抢.count !== 1) return;
   try {
-    await 发(c, 收, { 标题: 通知文字打码(r.title), 正文: 通知文字打码(r.body), 链接: 完整链接(r.link), uuid: r.id });
+    const 显 = 通知显示(r); // 只有挂靠类 kind 才换文字，别的种类原样
+    await 发(c, 收, { 标题: 通知文字打码(显.title), 正文: 通知文字打码(显.body), 链接: 完整链接(r.link), uuid: r.id });
     await prisma.entNotice.update({ where: { id: r.id }, data: { feishuStatus: "已推", feishuError: null, feishuAt: new Date() } });
   } catch (e) {
     const 原因 = e instanceof 推送出错 ? e.message : `发消息失败：${e instanceof Error ? e.message : String(e)}`;

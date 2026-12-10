@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Alert, Button, Modal, Select, Space } from "antd";
+import { Alert, Button, Input, Modal, Select, Space, Typography } from "antd";
 import { LinkPending } from "@/components/NavProgress";
 import InlineConfirm from "@/components/InlineConfirm";
 import { 确认交接, 撤回交接, 拒收交接, 改接手人, type 交接行, type 接手名单 } from "./handover-actions";
@@ -32,7 +32,10 @@ export default function HandoverPending({ 等我确认, 我发起的, 候选 = [
   const [改, set改] = useState<交接行 | null>(null);
   const [新, set新] = useState<string | undefined>();
   const [改错, set改错] = useState("");
-  const 留着的 = [...接了.values()].filter((x) => (x.说 || x.接手?.客户.length) && !等我确认.some((h) => h.id === x.h.id)).map((x) => x.h);
+  /** 条线总管理撤回本线同事发起的待生效交接：开框填理由（P-转-59），理由空时「撤回」灰 */
+  const [线撤, set线撤] = useState<交接行 | null>(null);
+  const [线撤理由, set线撤理由] = useState("");
+  const 留着的 = [...接了.values()].filter((x) => (x.说 || x.接手?.客户.length || x.接手?.项目?.length) && !等我确认.some((h) => h.id === x.h.id)).map((x) => x.h);
   if (!等我确认.length && !我发起的.length && !留着的.length) return null;
 
   /** 负责人本人转自己的 = 申请移交（X4）：说「接受 / 拒绝 / 撤回申请」 */
@@ -42,11 +45,11 @@ export default function HandoverPending({ 等我确认, 我发起的, 候选 = [
    * 拒收、撤回：原地确认（P-界面-40「撤回交接」= 原地确认），由 InlineConfirm 问过再进来。
    * 回 { ok:false } 给 InlineConfirm：问句留着可以再点
    */
-  async function 办(h: 交接行, 做: "确认" | "拒收" | "撤回") {
+  async function 办(h: 交接行, 做: "确认" | "拒收" | "撤回", 理由?: string) {
     set忙(h.id);
     set错((e) => ({ ...e, [h.id]: "" }));
     try {
-      const r = await (做 === "确认" ? 确认交接 : 做 === "拒收" ? 拒收交接 : 撤回交接)(h.id);
+      const r = await (做 === "确认" ? 确认交接(h.id) : 做 === "拒收" ? 拒收交接(h.id) : 撤回交接(h.id, 理由));
       if (!r.ok) {
         set错((e) => ({ ...e, [h.id]: r.error }));
         return { ok: false, error: r.error };
@@ -103,6 +106,11 @@ export default function HandoverPending({ 等我确认, 我发起的, 候选 = [
               已转到你名下：{接了.get(h.id)!.接手!.客户.map((c, i) => <span key={c.id}>{i ? "、" : ""}<Link href={`/customers/${c.id}`}>{c.name}<LinkPending /></Link></span>)}
               {接了.get(h.id)!.接手!.总数 > 接了.get(h.id)!.接手!.客户.length && <> 等 {接了.get(h.id)!.接手!.总数} 位，<Link href="/customers">去客户列表查看</Link></>}
             </div> : null}
+            {/* 只交项目 / 全部交给带了项目：项目也给链接（点名字去项目页） */}
+            {接了.get(h.id)?.接手?.项目?.length ? <div className="cu-ho-said" role="status" data-testid="ho-landing-projects">
+              已转到你名下的项目：{接了.get(h.id)!.接手!.项目!.map((p, i) => <span key={p.id}>{i ? "、" : ""}<Link href={`/projects/${p.id}`}>{p.name}<LinkPending /></Link></span>)}
+              {(接了.get(h.id)!.接手!.项目总数 ?? 0) > 接了.get(h.id)!.接手!.项目!.length && <> 等 {接了.get(h.id)!.接手!.项目总数} 个，<Link href="/projects">去项目看板查看</Link></>}
+            </div> : null}
           </>}
           action={接了.has(h.id) ? <span className="cu-ho-done" role="status">✓ {是申请(h) ? "已接受" : "已接手"}</span> : <Space>
             <Button size="small" type="primary" loading={忙 === h.id} onClick={() => void 办(h, "确认")}>{是申请(h) ? "接受" : "确认接手"}</Button>
@@ -125,7 +133,9 @@ export default function HandoverPending({ 等我确认, 我发起的, 候选 = [
           description={错[h.id] ? <div className="cu-ho-err" role="alert">{错[h.id]}</div> : undefined}
           action={<Space>
             {h.我能改接手人 ? <Button size="small" disabled={忙 === h.id} onClick={() => { set新(undefined); set改(h); }}>改接手人</Button> : null}
-            {h.我能撤回 ? (
+            {h.我能撤回 && h.要理由 ? (
+              <Button size="small" disabled={忙 === h.id} onClick={() => { set线撤理由(""); set线撤(h); }}>撤回</Button>
+            ) : h.我能撤回 ? (
               <InlineConfirm 问="撤回后不转" 是={是申请(h) ? "撤回申请" : "撤回"} 中性 做={() => 办(h, "撤回")}>
                 <Button size="small" disabled={忙 === h.id}>{是申请(h) ? "撤回申请" : "撤回"}</Button>
               </InlineConfirm>
@@ -133,6 +143,15 @@ export default function HandoverPending({ 等我确认, 我发起的, 候选 = [
           </Space>}
         />
       ))}
+      <Modal open={!!线撤} title="撤回本线同事发起的转让交接" okText="撤回" cancelText="取消" onCancel={() => set线撤(null)}
+        onOk={async () => { if (!线撤) return; const r = await 办(线撤, "撤回", 线撤理由); if (!r || r.ok !== false) set线撤(null); }}
+        okButtonProps={{ disabled: !线撤理由.trim(), loading: !!线撤 && 忙 === 线撤.id }} destroyOnHidden>
+        <p className="cu-ho-line-tip">撤回后客户仍归原负责人；理由会留痕，并通知发起人和接手方。</p>
+        {/* 随客户从线索公海带出的项目（公海项目）和「将回收」提醒不还原（P-转-59 六；服务端重建只还原原负责人名下随转的活） */}
+        <p><Typography.Text type="secondary">随客户带出的公海项目和提醒不还原</Typography.Text></p>
+        <Input.TextArea aria-label="撤回理由" value={线撤理由} maxLength={200} rows={3} placeholder="写明撤回理由（必填）" onChange={(e) => set线撤理由(e.target.value)} />
+        {线撤 && 错[线撤.id] ? <div className="cu-ho-err" role="alert">{错[线撤.id]}</div> : null}
+      </Modal>
       <Modal open={!!改} title="改接手人" okText="改" cancelText="取消" onCancel={() => { set改(null); set改错(""); }} onOk={改成}
         okButtonProps={{ disabled: !新, loading: !!改 && 忙 === 改.id }} destroyOnHidden>
         <p>{改?.kind === "离职" ? "这笔离职交接" : "移交申请"}改给另一位，等新接手人确认；原接手人「{改?.给}」不用再确认。</p>
