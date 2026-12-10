@@ -7,6 +7,7 @@
  *   收在「更多筛选」里的、多选的、不是下拉的（日期段）不变标签
  *   1024 宽：标签长名字不撑破筛选行、不横滚
  */
+import { 读全局样式 } from "./css-read";
 import { beforeAll, afterAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
 import path from "node:path";
@@ -63,7 +64,7 @@ async function 打开(宽 = 1280, 少动 = false, 服务端 = false): Promise<{ 
   const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
   await page.route("http://chip.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
   await page.goto(`http://chip.test/customers${服务端 ? "?srv=1" : ""}`);
-  await page.addStyleTag({ path: path.resolve("src/app/globals.css") });
+  await page.addStyleTag({ content: 读全局样式() });
   await page.addScriptTag({ content: bundle });
   await page.getByText("共 128 条").waitFor();
   return { page, errors };

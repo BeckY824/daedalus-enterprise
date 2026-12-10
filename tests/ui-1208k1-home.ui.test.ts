@@ -4,6 +4,7 @@
  *   5. 欢迎态输入「/」：命令表在输入框下方、不被外层裁掉、不盖问候语
  * 真 HomeChat，桩法同 ent-hc3-queue-new。
  */
+import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
 import path from "node:path";
@@ -61,7 +62,7 @@ async function 开(宽: number, 高: number): Promise<{ page: Page; errors: stri
   const 壳 = `<div class='shell'><nav style='width:220px;flex:none'></nav><main class='main app-content' style='padding:22px 26px'><div class='page-fade' id='root' style='max-width:1720px;margin:0 auto'></div></main></div>`;
   await page.route("http://k1h.test/**", (r) => r.fulfill({ contentType: "text/html", body: `<!doctype html><html><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><body style='margin:0'>${壳}</body></html>` }));
   await page.goto("http://k1h.test/dashboard");
-  await page.addStyleTag({ path: path.resolve("src/app/globals.css") });
+  await page.addStyleTag({ content: 读全局样式() });
   await page.addScriptTag({ content: bundle });
   await page.evaluate(() => (window as unknown as { __画: (el: Element) => void }).__画(document.getElementById("root")!));
   await page.locator("textarea").first().waitFor();

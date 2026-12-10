@@ -12,6 +12,7 @@
  *   草稿把 NaN 存成 null，刷新后带回再存就把原金额清成 0
  * - 币种记号和选的币种对不上（选美元敲「5000元」）算认不出、说清楚；改了币种对上了照常认
  */
+import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build } from "esbuild";
 import path from "node:path";
@@ -91,7 +92,7 @@ async function open(画: string, 参?: unknown, width = 1280) {
   const page = await browser.newPage({ viewport: { width, height: 700 } }); page.setDefaultTimeout(5000);
   const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
   await page.route("http://amount.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
-  await page.goto("http://amount.test"); await page.addStyleTag({ path: path.resolve("src/app/globals.css") });
+  await page.goto("http://amount.test"); await page.addStyleTag({ content: 读全局样式() });
   await page.addScriptTag({ content: bundle });
   await page.evaluate(([f, a]) => (window as unknown as Record<string, (x: unknown) => void>)[f as string](a), [画, 参] as const);
   return { page, errors };

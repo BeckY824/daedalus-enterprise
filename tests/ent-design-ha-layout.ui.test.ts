@@ -9,6 +9,7 @@
  * 外面的结构照 HomeChat 驾驶舱那一支摆（HomeChat / Composer 连着对话流、路由、背调，单拎出来画不了；同 ent-home-frame.ui.test.ts），
  * 钉住居中用 HomeChat 同一个 usePinCenter
  */
+import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
 import path from "node:path";
@@ -126,7 +127,7 @@ async function 开(o: { 宽: number; 高?: number; 待办?: boolean | 1 | 2 | 3 
   const errors: string[] = []; page.on("pageerror", (e) => errors.push(e.message));
   await page.route("http://ha.test/**", (r) => r.fulfill({ contentType: "text/html", body: `<!doctype html><html><meta charset='utf-8'><body style='margin:0'>${o.壳 ? "<div class='shell'><nav style='width:220px;flex:none'></nav><main class='main app-content' style='padding:22px 26px'><div id='above'></div><div id='wrap' style='max-width:1720px;margin:0 auto" + (o.进场 ? ";transform:translateY(4px)" : "") + "'><div id='root'></div></div></main></div>" : "<main style='padding:24px'><div id='root'></div></main>"}</body></html>` }));
   await page.goto("http://ha.test/dashboard");
-  await page.addStyleTag({ path: path.resolve("src/app/globals.css") });
+  await page.addStyleTag({ content: 读全局样式() });
   await page.addScriptTag({ content: bundle });
   await page.evaluate(([待办, 数, 短名, 晚到]) => (window as unknown as { __画: (a: unknown, b: unknown, c: unknown, d: unknown) => void }).__画(待办, 数, 短名, 晚到), [o.待办 ?? true, 卡数, !!o.短名, !!o.晚到] as const);
   await page.locator(".cli-frame .cli-input").waitFor();

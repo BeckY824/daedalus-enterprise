@@ -3,6 +3,7 @@
  *   竖排四张，每张点进项目页对应的筛选 /projects?f=…；今日待办不再是卡（数在 数提醒，见 tests/ent-home-cards.test.ts）；
  *   暂未跟进、3 天内回公海有数时标橙色，0 是灰数；口径写在卡下面一行小字。
  */
+import { 读全局样式 } from "./css-read";
 import { beforeAll, afterAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
 import path from "node:path";
@@ -30,7 +31,7 @@ async function 打开(数: Record<string, number>): Promise<{ page: Page; errors
   const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
   await page.route("http://ent.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
   await page.goto("http://ent.test/dashboard");
-  await page.addStyleTag({ path: path.resolve("src/app/globals.css") });
+  await page.addStyleTag({ content: 读全局样式() });
   await page.addScriptTag({ content: bundle });
   await page.evaluate((x) => (window as unknown as { __画: (o: unknown) => void }).__画(x), 数);
   await page.locator(".home-cards").waitFor();

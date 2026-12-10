@@ -1,3 +1,4 @@
+import { 读样式文件 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
 import path from "node:path";
@@ -151,7 +152,7 @@ async function 开(width: number, o: 参 = {}, height = 900) {
   await page.route("http://card-refine.test/**", r => r.fulfill({ contentType: "text/html", body: `<!doctype html><html${属}><meta charset='utf-8'><style>body{margin:0;background:var(--page-bg)}</style><div id='root'></div></html>` }));
   await page.goto("http://card-refine.test/customers/a");
   // 和 layout.tsx 同序：globals → antd-dark → dark（dark.css 只在 data-mode="dark" 下生效，浅色也挂上无妨）
-  for (const f of ["globals.css", "antd-dark.css", "dark.css"]) await page.addStyleTag({ path: path.resolve("src/app", f) });
+  for (const f of ["globals.css", "antd-dark.css", "dark.css"]) await page.addStyleTag({ content: 读样式文件(f) });
   // 模拟宽字体（Windows 微软雅黑、macOS 新版苹方比旧版宽几像素）：每个字多 N px，在挂载前注入，量尺也吃得到
   if (o.字宽加) await page.addStyleTag({ content: `*{letter-spacing:${o.字宽加}px !important}` });
   await page.addScriptTag({ content: bundle });

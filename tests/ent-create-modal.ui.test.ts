@@ -13,6 +13,7 @@
  *   没开项目（只建客户）同样摆挑选：首条沟通挂在潜客培育项目上，附件挂同一条沟通（只建客户也交 要传附件、凭票传）
  *   项目开关关着也摆「指定回复时间」，填了就自动打开「有项目」（字段挂在项目上）；「分配时间」照旧只在指定 / 自动分配时出现（11-18）
  */
+import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
 import path from "node:path";
@@ -55,7 +56,7 @@ async function 开(w: number, 设: Record<string, unknown> = {}, 预存: Record<
   const page = await browser.newPage({ viewport: { width: w, height: 800 } }); page.setDefaultTimeout(5000);
   await page.route("http://npm.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
   await page.goto("http://npm.test");
-  await page.addStyleTag({ path: path.resolve("src/app/globals.css") });
+  await page.addStyleTag({ content: 读全局样式() });
   await page.evaluate(([s, 存]) => { localStorage.clear(); for (const [k, v] of Object.entries(存)) localStorage.setItem(k, v); Object.assign(window, s); }, [设, 预存] as const);
   await page.addScriptTag({ content: bundle });
   await page.getByRole("dialog").getByText("首条沟通").first().waitFor();

@@ -1,3 +1,4 @@
+import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
 import path from "node:path";
@@ -39,7 +40,7 @@ async function open(width: number, props: object) {
   page.on("console", m => { if (m.type() === "error") 错.push(m.text()); });
   await page.route("http://obj.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
   await page.goto("http://obj.test");
-  await page.addStyleTag({ path: path.resolve("src/app/globals.css") });
+  await page.addStyleTag({ content: 读全局样式() });
   await page.addScriptTag({ content: bundle });
   await page.evaluate((p) => (window as unknown as { __render: (x: unknown) => void }).__render(p), { ...基, ...props });
   return { page, 错 };

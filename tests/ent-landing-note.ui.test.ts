@@ -6,6 +6,7 @@
  *   整页刷新落地也认（sessionStorage）；30 秒后过期；存储被禁时站内跳转照样靠内存
  *   客户列表接上了它（源码）；项目详情那处不再弹 message
  */
+import { 读全局样式 } from "./css-read";
 import { beforeAll, afterAll, expect, it } from "vitest";
 import { build } from "esbuild";
 import path from "node:path";
@@ -32,7 +33,7 @@ async function 打开(预存?: string, 禁存储 = false): Promise<{ page: Page;
   await page.goto("http://note.test/customers");
   if (预存) await page.evaluate((v) => sessionStorage.setItem("crm:landing-note", v), 预存);
   if (禁存储) await page.evaluate(() => { Storage.prototype.setItem = () => { throw new Error("禁"); }; Storage.prototype.getItem = () => { throw new Error("禁"); }; Storage.prototype.removeItem = () => { throw new Error("禁"); }; });
-  await page.addStyleTag({ path: path.resolve("src/app/globals.css") });
+  await page.addStyleTag({ content: 读全局样式() });
   await page.addScriptTag({ content: bundle });
   return { page, errors };
 }

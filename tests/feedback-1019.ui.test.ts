@@ -6,6 +6,7 @@
  *
  * 真组件（CustomerForm + lib/form-guard），服务端动作换成假的、记下交了什么。
  */
+import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
 import path from "node:path";
@@ -191,7 +192,7 @@ it("编辑：改了按 Esc 也问（11-17 起编辑也能留草稿）；「放�
 
 it("草稿接着填：不弹顶部提示，框里一行「已带回上次没提交的内容 · 清空」；点「清空」= 不要草稿（填的放回原样、草稿扔掉）", async () => {
   const { page, errors } = await 开();
-  await page.addStyleTag({ path: path.resolve("src/app/globals.css") });
+  await page.addStyleTag({ content: 读全局样式() });
   await page.getByRole("button", { name: "开新建" }).click();
   await 框(page).waitFor();
   await 框(page).getByLabel("客户姓名").fill("Li Lei");

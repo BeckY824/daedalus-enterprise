@@ -8,6 +8,7 @@
  *   P-转-07：有项目一起转先列出来；取消不建、框还在、就地说为什么没建、可再点；没有要转的不弹；取预览失败不拦着建
  * 另外（cr.old）：客户段收成一行、不能换、不摆号码和联系人那几格；项目名默认带客户简称；负责人默认客户负责人；首条沟通可选联系人（默认主要）
  */
+import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
 import path from "node:path";
@@ -55,7 +56,7 @@ async function 开(设: Record<string, unknown> = {}, w = 1024): Promise<Page> {
   const page = await browser.newPage({ viewport: { width: w, height: 800 } }); page.setDefaultTimeout(5000);
   await page.route("http://npm.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
   await page.goto("http://npm.test");
-  await page.addStyleTag({ path: path.resolve("src/app/globals.css") });
+  await page.addStyleTag({ content: 读全局样式() });
   await page.evaluate((s) => { localStorage.clear(); Object.assign(window, s); }, 设);
   await page.addScriptTag({ content: bundle });
   await page.getByRole("dialog").getByText("首条沟通").first().waitFor();

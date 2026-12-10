@@ -6,6 +6,7 @@
  *   ?new=1 进来（老链接 /leads/new、/projects/new 转过来的）：一进来就弹向导框
  *   Windows 1024 / 1280 / 1366 宽度 + 超长项目名、客户名：页面不横向溢出，新建按钮在可视区、点得中
  */
+import { 读全局样式 } from "./css-read";
 import { beforeAll, afterAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
 import path from "node:path";
@@ -74,7 +75,7 @@ async function 打开(新线索: boolean, width = 1280, 能分 = false, 企 = fa
   await page.route("http://ent.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
   await page.goto(`http://ent.test/${新线索 ? "leads" : o.客户页 ? "customers" : "projects"}${o.查询 ?? ""}`);
   // 排版类用例（单行、看板滑动）要真样式
-  if (o.样式) await page.addStyleTag({ path: path.resolve("src/app/globals.css") });
+  if (o.样式) await page.addStyleTag({ content: 读全局样式() });
   await page.addScriptTag({ content: bundle });
   await page.evaluate(([v, f, e, x]) => (window as unknown as { __画: (v: boolean, f: boolean, e: boolean, x: 选项) => void }).__画(v, f, e, x), [新线索, 能分, 企, o] as const);
   // 客户页模式只画看板那一块，没有页头标题：等看板

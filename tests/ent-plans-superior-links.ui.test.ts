@@ -2,6 +2,7 @@
  * 计划页上打不开的事项（11-09）：进不了的客户、市场进不了详情的项目只写名字，不给链接；
  * 无空格长名字在 Windows 常见宽度下断行，不把整页撑出横向滚动（计划页 10-19 排版闸门同一个问题）。
  */
+import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
 import fs from "node:fs";
@@ -12,7 +13,7 @@ import { 补全动作桩 } from "./helpers/action-stubs";
 const 长名 = "AlRashidTradingAndGeneralContractingFreeZoneAuthority".repeat(4);
 const 项目长名 = "LongProjectNameWithoutAnySpaceAtAll".repeat(6);
 // 只取计划页这一片的排版（整份 globals.css 要过 tailwind）；变量给够，别让 calc 失效
-const 排版 = fs.readFileSync("src/app/globals.css", "utf8").replaceAll("\r\n", "\n").split("\n").filter((l) => /^\.plan/.test(l)).join("\n");
+const 排版 = 读全局样式().replaceAll("\r\n", "\n").split("\n").filter((l) => /^\.plan/.test(l)).join("\n");
 
 let browser: Browser; let bundle: string;
 const plugin: Plugin = { name: "ent-plans-superior", setup(b) {

@@ -3,6 +3,7 @@
  * 不引浏览器：renderToStaticMarkup（同 ai-meter-bar.test.ts）。钉：没有 = 不画；一行、带条数和最早时间、链到新线索页的筛选；
  * 没有关闭按钮（分走了自动少）；只占一行（home-cth-todo-one 不换行，塞进首页左卡不把卡撑高）
  */
+import { 读全局样式 } from "./css-read";
 import { describe, it, expect, vi, afterEach } from "vitest";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -40,7 +41,7 @@ describe("待分配新线索那一行", () => {
   });
 
   it("和别的待办同一种行，放不下折行、时间不截（H-A）", () => {
-    const css = readFileSync("src/app/globals.css", "utf8");
+    const css = 读全局样式();
     expect(css).toContain(':root:root .home-cth-todo-one { flex-wrap: wrap;');
     expect(css).toContain(':root:root .home-cth-todo-time { white-space: nowrap; }');
     expect(css).toMatch(/\.home-cth-todo-one \{[^}]*flex-wrap: nowrap/);

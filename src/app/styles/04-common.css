@@ -1,0 +1,304 @@
+/* ---------- 卡片 / 通用 ---------- */
+.card-soft {
+  box-shadow: var(--shadow-card);
+  background: var(--panel);
+  border-radius: var(--r-card);
+  border: 1px solid var(--border);
+}
+
+.stat-card {
+  padding: 16px 18px;
+}
+
+/* 点得进明细的那几张卡。悬停时边框和数字一起变蓝——
+   只让边框变色的话，鼠标不在卡上的人看不出这张卡和旁边那张有什么不同 */
+.stat-card-go {
+  transition: border-color var(--t-fast) var(--ease), background var(--t-fast) var(--ease),
+    transform var(--t-fast) var(--ease), scale var(--t-press) var(--ease);
+}
+.stat-card-go:hover {
+  border-color: var(--brand-line);
+  background: var(--brand-bg);
+}
+.stat-card-go:hover .stat-value {
+  color: var(--brand-deep);
+}
+
+.stat-icon {
+  font-size: var(--fs-section);
+  opacity: 0.8;
+}
+
+.stat-label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: var(--text-muted);
+  font-size: var(--fs-note);
+  margin-bottom: 6px;
+  white-space: nowrap;
+}
+
+.stat-value {
+  font-family: var(--font-num);
+  font-size: var(--fs-num);
+  white-space: nowrap;
+  font-weight: 600;
+  line-height: 1.15;
+  color: var(--ink);
+  letter-spacing: -0.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 数据页回看：这一段签过几种币时的「按币种看」切换（2026-10-03） */
+.reports-cur { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; font-size: var(--fs-note); }
+
+.stat-delta {
+  font-size: var(--fs-note);
+  color: var(--text-muted);
+  margin-top: 8px;
+}
+/* 指标卡小字另有去处（审核 11-18 统计 P2-2）：卡身一个链接、小字一个链接 */
+.stat-card-main { display: block; color: inherit; }
+.stat-note-link { display: block; color: var(--text-muted); text-decoration: underline; text-underline-offset: 2px; }
+.stat-note-link:hover { color: var(--brand); }
+
+.section-title {
+  font-size: var(--fs-body);
+  font-weight: 600;
+  color: var(--ink);
+}
+
+/* ---------- 页头 ---------- */
+.page-head {
+  display: flex;
+  align-items: flex-end;
+  gap: 16px;
+  margin-bottom: 18px;
+}
+
+.page-head h1 {
+  margin: 0;
+  min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; /* 详情页标题是项目 / 客户全名：11-04 起一行，放不下打省略号、悬停看全（TruncTip），推翻 10-30 折行 */
+  font-family: var(--font-display);
+  font-size: var(--fs-title);
+  font-weight: var(--fw-display);
+  color: var(--ink);
+  letter-spacing: -0.3px;
+}
+
+.page-head p {
+  margin: 3px 0 0;
+  color: var(--text-muted);
+  font-size: var(--fs-note);
+}
+
+/* 标题和紧跟着它的那一小块（客户页的「客户 / 公海」页签）摆一行 */
+.page-head-t { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 14px; }
+/* 列表页头「导入批次：… ×」（11-19，数据页按批次点进来）：批次名长，一行省略、悬停看全，窄屏不撑出页宽 */
+.batch-filter-tag { display: inline-flex; align-items: center; max-width: 100%; min-width: 0; margin-inline-end: 0; }
+.batch-filter-t { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* 页头右上角那组动作。⌘N 也认这个选择器找主按钮，别改名 */
+.page-head-a { flex: none; display: flex; align-items: center; gap: var(--s2); }
+
+/* ---------- 跟进时间线 ---------- */
+.follow-item {
+  display: flex;
+  gap: 14px;
+  padding: 18px 0;
+  border-bottom: 1px dashed var(--line-soft);
+}
+
+/* ---------- 小工具 ---------- */
+.muted {
+  color: var(--text-muted);
+}
+
+.mj-field { width: 100%; }
+.mj-field-narrow { width: 160px; }
+.mj-note { font-size: var(--fs-min); }
+
+.nowrap {
+  white-space: nowrap;
+}
+/* 客户编号（11-17 客户抬头 PR-1）：NO.00012 数字等宽，列表一列对齐 */
+.cust-no { white-space: nowrap; font-variant-numeric: tabular-nums; }
+/* 客户页「范围」（客户 11-18 第 12 题）：标题旁边一排三格，不缩 */
+.cust-scope { flex: none; max-width: 100%; }
+/* 手机宽：页头右边那组按钮占了宽，标题块挤窄会把范围那排截掉——有范围时页头折行，标题块独占一行、按钮换到下一行 */
+@media (max-width: 767px) {
+  .page-head:has(.cust-scope) { flex-wrap: wrap; align-items: center; row-gap: var(--s2); }
+  .page-head:has(.cust-scope) > :first-child { flex-basis: 100% !important; }
+  /* 右上那组按钮自己也要能折行（11-20 c2 实操：系统管理员客户页「导入 · 导出 · 新建 · 离职交接 N」375 宽一排放不下，「离职交接」出屏、整页横滚）：
+     原来 flex: none 按一排的宽度摆，里面的 Space wrap 折不了；手机上不许比页头宽，放不下的按钮换到下一行。
+     按钮组折到标题下面那一行时照旧靠右（margin-left: auto），和一行放得下时同一边 */
+  .page-head { flex-wrap: wrap; row-gap: var(--s2); }
+  .page-head-a { flex: 0 1 auto; min-width: 0; max-width: 100%; margin-left: auto; }
+  .page-head-a > .ant-space { flex-wrap: wrap; row-gap: var(--s2); max-width: 100%; }
+}
+
+/* 一行显示，放不下打省略号，悬停看全文（2026-11-04 用户：「尽量所有信息都在一行显示完整。除了备注」
+   「一行显示不下的用... 但是悬浮要做好，鼠标移上去可以看完整」；替掉 10-30「要显示完整」的折行做法）。
+   悬停浮层是全站一个 TruncTip（src/components/TruncTip.tsx），量到真被截了才出，不用每处自己挂。
+   .fulltext / .clamp / .clamp-1 现在是同一个效果，留三个名字只为不动旧调用；备注这类长文要折行的别用它们 */
+.fulltext,
+.clamp,
+.clamp-1 {
+  display: block;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* K1（设计语言 E6b）：提示框（antd Tooltip）里的链接跟提示框的字同色，靠下划线认出是链接 */
+.ant-tooltip :is(a, .ant-typography-link, .ant-btn-link) { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
+.ant-tooltip :is(a, .ant-typography-link, .ant-btn-link):hover { color: inherit; opacity: .85; }
+/* 预览包 C · P1-1：全站 Tooltip 去黑改浅（评审指令 P1-1）——浮层底 --pop-bg（实底：全站不用 backdrop-filter，见 ent-design-bg）+ 细描边 + 两层淡影（opus 审：浮层 0.5px 描边 + 两层淡影），
+   字 --ink --fs-min（12）、行高 1.5、最宽 240；箭头跟浮层同底色（--panel）。只改外观，不动出现的时机和位置；暗黑模式 --panel / --ink 自动换 */
+:root:root .ant-tooltip { --antd-arrow-background-color: var(--panel); filter: none; max-width: 240px; }
+:root:root .ant-tooltip .ant-tooltip-container {
+  background: var(--pop-bg);
+  border: .5px solid var(--line);
+  box-shadow: 0 10px 28px rgba(72, 98, 134, 0.16), 0 1px 3px rgba(72, 98, 134, 0.08);
+  color: var(--ink); font-size: var(--fs-min); line-height: 1.5; min-width: 0; overflow-wrap: anywhere;
+}
+/* 收起的左栏（56 宽）里铃铛的未读数往右上外移一点，不压铃铛图标本身（P1-1） */
+:root:root .rail-mini .notice-bell-badge > .ant-badge-count { top: -4px; right: -4px; inset-inline-end: -4px; }
+/* 截了就悬停看全文的浮层（TruncTip 挂在 body 上，盖过弹窗、抽屉） */
+.trunc-tip {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 2100;
+  max-width: min(480px, calc(100vw - 16px));
+  padding: 6px 10px;
+  font-size: var(--fs-note);
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity var(--t-fast) var(--ease), visibility 0s var(--ease) var(--t-fast);
+}
+.trunc-tip.is-on {
+  opacity: 1;
+  visibility: visible;
+  transition: opacity var(--t-fast) var(--ease), visibility 0s var(--ease) 0s;
+}
+
+/* 自动列宽的表（不设 ellipsis 的 antd Table）：单元格里的长串可以从任意处断开。
+   不加的话一个没空格的长表头、长邮箱就是这一列的最小宽度，整张表被撑出抽屉 / 弹窗（10-22 排版普查）。
+   只影响「没地方断」的长串，中文和正常英文照旧按词折行 */
+.tbl-wrap .ant-table-cell {
+  overflow-wrap: anywhere;
+}
+
+/* 下拉框的选项（antd Select / AutoComplete，弹层挂在 body 上）：11-04 起一行省略号，悬停看全（TruncTip），推翻 10-30 折行。
+   选中后框里那一行还是一行省略——框宽是定死的，antd 自己给它写了 title */
+.ant-select-item-option-content {
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+
+.link-strong {
+  color: var(--ink);
+  font-weight: 500;
+}
+
+.link-strong:hover {
+  color: var(--brand);
+}
+
+/* 长得像链接、其实是个按钮（点开编辑框之类）：去掉按钮的底框，键盘能聚焦 */
+.link-plain {
+  background: none;
+  border: 0;
+  padding: 0;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.company-logo {
+  width: 32px;
+  height: 32px;
+  border-radius: var(--r-card);
+  display: grid;
+  place-items: center;
+  color: var(--on-ink);
+  font-size: var(--fs-body);
+  font-weight: 600;
+  flex: none;
+}
+
+/* 列表里「所属客户」那一格：头像 + 人名，有公司时人名下面一行灰字（CustomerLink） */
+.cust-link { display: inline-flex; align-items: center; gap: 10px; max-width: 100%; min-width: 0; vertical-align: middle; }
+.cust-link-t { display: flex; flex-direction: column; min-width: 0; line-height: 1.35; }
+.cust-link-co { color: var(--text-muted); font-size: var(--fs-note); }
+/* 11-04 起客户名、公司名各一行：放不下打省略号，悬停看全文（TruncTip）；链接自己截，不出界（推翻 10-30「折行显示完整」） */
+.cust-link-t > * { min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* 滚动条 */
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+::-webkit-scrollbar-thumb {
+  background: var(--field-line);
+  border-radius: var(--r-ctl);
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+/* ---------- 窄屏降级 ---------- */
+.header-user-meta {
+  white-space: nowrap;
+}
+
+@media (max-width: 767px) {
+
+  .page-head h1 {
+    font-size: var(--fs-title);
+  }
+  .stat-card {
+    padding: 18px;
+  }
+  .stat-value {
+    font-size: var(--fs-num);
+  }
+  .stat-icon {
+    width: 42px;
+    height: 42px;
+    font-size: var(--fs-title);
+  }
+}
+
+/* ---------- 手机（≤767px） ----------
+   销售会从微信里点链接进来，横向滚动条在那种场景下尤其难用。
+   侧栏在 AppShell 里已经收到 0 宽，这里再把头部与正文的固定占位压下去。 */
+@media (max-width: 767px) {
+  .header-search {
+    display: none;
+  }
+
+  /* 手机档正文左右内边距 */
+  :root { --content-pad-x: 12px; }
+  .app-content {
+    padding: 14px var(--content-pad-x) !important;
+  }
+
+  .page-head h1 {
+    font-size: var(--fs-title);
+  }
+
+  /* 表格自己横向滚，别把整个页面撑开 */
+  .ant-table-wrapper,
+  .ant-table {
+    max-width: 100%;
+  }
+}
+

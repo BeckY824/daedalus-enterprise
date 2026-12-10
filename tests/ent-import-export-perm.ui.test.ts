@@ -8,6 +8,7 @@
  *   Windows 1024 / 1280 / 1366：列表头部不横向撑出，「新建」点得中
  *   企业版客户列表每格一行（11-01 会议 §11）：1024 宽也不折，超长名字省略号、悬停看全；非企业版照旧
  */
+import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
 import path from "node:path";
@@ -60,7 +61,7 @@ async function open(p: 参数, width = 1366) {
   const page = await browser.newPage({ viewport: { width, height: 900 } }); page.setDefaultTimeout(5000);
   const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
   await page.route("http://perm.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
-  await page.goto("http://perm.test"); await page.addStyleTag({ path: path.resolve("src/app/globals.css") }); await page.addScriptTag({ content: bundle });
+  await page.goto("http://perm.test"); await page.addStyleTag({ content: 读全局样式() }); await page.addScriptTag({ content: bundle });
   await page.evaluate(x => (window as unknown as { __render: (x: 参数) => void }).__render(x), { 能: true, 锁: false, ...p });
   await page.getByRole("button", { name: /新\s*建|保\s*存/ }).first().waitFor();
   return { page, errors };

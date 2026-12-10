@@ -8,6 +8,7 @@
  *   渠道运营（没有领取权限）：副标题「公海客户与项目总览（只读）」、隐藏项目名「暂不可见（只读）」
  *   交互专项 6：分配给同事弹窗列表区底部有安全内边距，滚到底最后一位完整可见
  */
+import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
 import path from "node:path";
@@ -61,7 +62,7 @@ async function open(o: O = {}, width = 1440) {
   const page = await browser.newPage({ viewport: { width, height: 900 } }); page.setDefaultTimeout(5000);
   const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
   await page.route("http://route.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
-  await page.goto("http://route.test/pool"); await page.addStyleTag({ path: path.resolve("src/app/globals.css") }); await page.addScriptTag({ content: bundle });
+  await page.goto("http://route.test/pool"); await page.addStyleTag({ content: 读全局样式() }); await page.addScriptTag({ content: bundle });
   await page.evaluate((x) => (window as unknown as W).__render(x), o);
   await page.locator("tbody tr[data-row-key]").first().waitFor();
   return { page, errors };

@@ -2,6 +2,7 @@
  * E-698 批量退公海二次确认：一次勾超过 10 家，确认框写「将把 N 家客户退回公海」并多一条家数提醒；10 家（含）以内照旧；
  * 取消不执行。只前端确认，服务端不强制。认元素用 role / 文字。
  */
+import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
 import path from "node:path";
@@ -61,7 +62,7 @@ async function 开(包: string, width: number, 等: string) {
   const page = await browser.newPage({ viewport: { width, height: 900 } }); page.setDefaultTimeout(5000);
   const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
   await page.route("http://cust-confirm.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><style>body{margin:0}</style><div id='root'></div>" }));
-  await page.goto("http://cust-confirm.test"); await page.addStyleTag({ path: path.resolve("src/app/globals.css") }); await page.addScriptTag({ content: 包 });
+  await page.goto("http://cust-confirm.test"); await page.addStyleTag({ content: 读全局样式() }); await page.addScriptTag({ content: 包 });
   await page.evaluate(() => (window as unknown as { __render: () => void }).__render());
   await page.locator(等).first().waitFor();
   return { page, errors };

@@ -2,6 +2,7 @@
  * 全站分段切换统一成圆角滑块（12-07 用户）：旧的方角按钮组 class 不许再出现；
  * 外槽胶囊、选中白底 + --shadow-card、未选中无白底、选中加粗，样式写死在 globals.css 这一段
  */
+import { 读全局样式 } from "./css-read";
 import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
@@ -20,7 +21,7 @@ const 里: string[] = [];
   const s = fs.readFileSync(p, "utf8");
   for (const r of 旧) if (r.test(s)) 里.push(`${path.relative(源, p)} ${r}`);
 });
-const css = fs.readFileSync(path.join(源, "app/globals.css"), "utf8");
+const css = 读全局样式();
 const 段 = css.slice(css.indexOf("圆角滑块分段切换（12-07"));
 
 describe("圆角滑块分段切换", () => {

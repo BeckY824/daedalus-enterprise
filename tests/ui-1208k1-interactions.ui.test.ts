@@ -1,6 +1,7 @@
 /**
  * UI 1208-k1 交互专项：通知抽屉 Esc 收起、渠道抽屉里「录一笔投入」按 Esc 只收表单（抽屉留着）、浮层 tooltip 底不透明。
  */
+import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
 import { 补全动作桩 } from "./helpers/action-stubs";
@@ -45,7 +46,7 @@ async function 打开(k: string): Promise<{ page: Page; errors: string[] }> {
   const errors: string[] = []; page.on("pageerror", (e) => errors.push(e.message));
   await page.route("http://k1.test/**", (r) => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
   await page.goto("http://k1.test/x");
-  await page.addStyleTag({ path: path.resolve("src/app/globals.css") });
+  await page.addStyleTag({ content: 读全局样式() });
   await page.addScriptTag({ content: bundle });
   await page.evaluate((x) => (window as unknown as { __画: (o: string) => void }).__画(x), k);
   return { page, errors };

@@ -6,6 +6,7 @@
  *   公海页的属性筛选（10-31）：全部 / 线索池 / 商机池 / 订单池 / 客户池（11-11），1024 宽（左边留出导航）一排不折行、页面不横向撑出；1280 宽入池原因 / 排序 / 搜索在同一行
  * 开关关闭时组织规则是 null，这张卡不出现。
  */
+import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
 import fs from "node:fs";
@@ -88,7 +89,7 @@ async function open(开: boolean, width = 1366) {
   const page = await browser.newPage({ viewport: { width, height: 900 } }); page.setDefaultTimeout(5000);
   const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
   await page.route("http://route.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
-  await page.goto("http://route.test"); await page.addStyleTag({ path: path.resolve("src/app/globals.css") }); await page.addScriptTag({ content: bundle });
+  await page.goto("http://route.test"); await page.addStyleTag({ content: 读全局样式() }); await page.addScriptTag({ content: bundle });
   await page.evaluate(w => (window as unknown as { __render: (x: boolean) => void }).__render(w), 开);
   await page.locator(".ant-card").first().waitFor();
   return { page, errors };
@@ -146,7 +147,7 @@ it.each([1024, 1280, 1366])("公海页 %ipx：属性筛选 全部 / 线索池 / 
   const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
   try {
     await page.route("http://route.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
-    await page.goto("http://route.test/pool"); await page.addStyleTag({ path: path.resolve("src/app/globals.css") }); await page.addScriptTag({ content: 公海bundle });
+    await page.goto("http://route.test/pool"); await page.addStyleTag({ content: 读全局样式() }); await page.addScriptTag({ content: 公海bundle });
     await page.evaluate(() => (window as unknown as { __render: () => void }).__render());
     const 筛 = page.locator(".ant-segmented").first();
     await 筛.waitFor();
@@ -174,7 +175,7 @@ it.each([1024, 1280, 1366])("公海页 %ipx：有「公海回收站」入口，�
   const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
   try {
     await page.route("http://route.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
-    await page.goto("http://route.test/pool"); await page.addStyleTag({ path: path.resolve("src/app/globals.css") }); await page.addScriptTag({ content: 公海bundle });
+    await page.goto("http://route.test/pool"); await page.addStyleTag({ content: 读全局样式() }); await page.addScriptTag({ content: 公海bundle });
     await page.evaluate(() => (window as unknown as { __render: () => void }).__render());
     const 入口 = page.getByRole("button", { name: /公海回收站/ });
     await 入口.waitFor();
@@ -210,7 +211,7 @@ it.each([1024, 1280, 1366])("公海页 %ipx：客户池并成一行、展开逐�
   const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
   try {
     await page.route("http://route.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
-    await page.goto("http://route.test/pool"); await page.addStyleTag({ path: path.resolve("src/app/globals.css") }); await page.addScriptTag({ content: 公海bundle });
+    await page.goto("http://route.test/pool"); await page.addStyleTag({ content: 读全局样式() }); await page.addScriptTag({ content: 公海bundle });
     await page.evaluate(() => (window as unknown as { __render2: () => void }).__render2());
     const 开 = page.getByRole("button", { name: /展开 .* 名下 3 个项目/ });
     await 开.waitFor();
@@ -255,7 +256,7 @@ it.each([1024, 1280, 1366])("公海页 %ipx：三态开着「号码不全 N」�
     const page = await browser.newPage({ viewport: { width: w, height: 800 } }); page.setDefaultTimeout(5000);
     const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
     await page.route("http://route.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
-    await page.goto("http://route.test/pool"); await page.addStyleTag({ path: path.resolve("src/app/globals.css") }); await page.addScriptTag({ content: 公海bundle });
+    await page.goto("http://route.test/pool"); await page.addStyleTag({ content: 读全局样式() }); await page.addScriptTag({ content: 公海bundle });
     await page.evaluate((t) => (window as unknown as { __render: (q: string, t: unknown) => void }).__render("", t), 三态);
     // 设计语言 G-A（现状主题）：筛选行是 .pool-fl（池子在上面一行）
     await page.locator(".pool-fl").waitFor();
@@ -293,7 +294,7 @@ it.each([[1280, true], [1280, false], [390, true], [390, false]] as const)("公�
   const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
   await page.route("http://route.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
   try {
-    await page.goto("http://route.test/pool"); await page.addStyleTag({ path: path.resolve("src/app/globals.css") }); await page.addScriptTag({ content: 公海bundle });
+    await page.goto("http://route.test/pool"); await page.addStyleTag({ content: 读全局样式() }); await page.addScriptTag({ content: 公海bundle });
     await page.evaluate(([c, f]) => (window as unknown as { __render3: (a: boolean, b: string) => void }).__render3(c as boolean, f as string), [能, ""]);
     await page.locator(".pool-fl").waitFor();
     const 标 = page.locator(".pool-imp-tag");
@@ -335,7 +336,7 @@ it.each([[1280], [390]] as const)("公海页 %ipx：显示历史导入开关和�
   await page.route("http://route.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
   const 去 = () => page.evaluate(() => (window as unknown as { __去: string[] }).__去.map(u => new URL(u, location.href).search));
   try {
-    await page.goto("http://route.test/pool"); await page.addStyleTag({ path: path.resolve("src/app/globals.css") }); await page.addScriptTag({ content: 公海bundle });
+    await page.goto("http://route.test/pool"); await page.addStyleTag({ content: 读全局样式() }); await page.addScriptTag({ content: 公海bundle });
     await page.evaluate(() => (window as unknown as { __render4: (a: string, b: number, c: string) => void }).__render4("", 6, ""));
     await page.locator(".pool-fl").waitFor();
     const 框 = page.getByRole("checkbox", { name: "显示历史导入" });
@@ -366,7 +367,7 @@ it("公海页：隐藏数为 0 且未勾时不显示「显示历史导入」开�
     const page = await browser.newPage({ viewport: { width: 1280, height: 800 } }); page.setDefaultTimeout(5000);
     const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
     await page.route("http://route.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
-    await page.goto("http://route.test/pool"); await page.addStyleTag({ path: path.resolve("src/app/globals.css") }); await page.addScriptTag({ content: 公海bundle });
+    await page.goto("http://route.test/pool"); await page.addStyleTag({ content: 读全局样式() }); await page.addScriptTag({ content: 公海bundle });
     await page.evaluate(([h, c]) => (window as unknown as { __render4: (a: string, b: number, c: string) => void }).__render4(h, c, ""), [hist, n] as const);
     await page.locator(".pool-fl").waitFor();
     return { page, errors };
@@ -403,7 +404,7 @@ it("公海页：带关键词 0 行且有隐藏的历史导入时，空态给「�
   const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
   await page.route("http://route.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
   try {
-    await page.goto("http://route.test/pool"); await page.addStyleTag({ path: path.resolve("src/app/globals.css") }); await page.addScriptTag({ content: 公海bundle });
+    await page.goto("http://route.test/pool"); await page.addStyleTag({ content: 读全局样式() }); await page.addScriptTag({ content: 公海bundle });
     const 画 = (h: string, n: number, k: string) => page.evaluate(([a, b, c]) => (window as unknown as { __render5: (a: string, b: number, c: string) => void }).__render5(a as string, b as number, c as string), [h, n, k] as const);
     await 画("", 4, "NO.00012");
     const 空 = page.getByTestId("pool-hist-empty");
@@ -422,7 +423,7 @@ it("公海页：带关键词 0 行且有隐藏的历史导入时，空态给「�
 
 // globals.css 里 .pool-attr / .pool-imp-tag 两条规则的选择器要完整（审查 E-604：曾被新规则插进中间切断）
 it("globals.css：.pool-attr 和 .pool-imp-tag 选择器完整、各占一行", () => {
-  const css = fs.readFileSync(path.resolve("src/app/globals.css"), "utf8");
+  const css = 读全局样式();
   expect(css).toMatch(/^:root:root \.ant-tag\.ant-tag\.ant-tag\.pool-attr \{ margin: 0; background: var\(--tag-bg\);/m);
   expect(css).toMatch(/^:root:root \.ant-tag\.ant-tag\.ant-tag\.pool-imp-tag \{ margin-inline-end: 4px; \}$/m);
 });

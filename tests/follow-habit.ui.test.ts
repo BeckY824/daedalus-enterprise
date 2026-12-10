@@ -4,6 +4,7 @@
  *   习惯里的方式字典里停用了 → 照原来默认；带回了草稿（草稿里有方式）→ 以草稿为准；发起主体不跟着变
  * 服务端动作换成假的，桩同 tests/stale-deploy.ui.test.ts
  */
+import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
 import path from "node:path";
@@ -67,7 +68,7 @@ async function 开(设: { 方式们?: string[] | null; 习惯?: { type: string; 
   await page.route("http://habit.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
   await page.goto("http://habit.test/projects/p1");
   if (预存) await page.evaluate(x => { for (const [k, v] of Object.entries(x)) localStorage.setItem(k, v); }, 预存);
-  await page.addStyleTag({ path: path.resolve("src/app/globals.css") });
+  await page.addStyleTag({ content: 读全局样式() });
   await page.addScriptTag({ content: bundle });
   await page.evaluate(x => { const w = window as unknown as 窗; w.__方式们 = x.方式们 ?? null; w.__习惯 = x.习惯 ?? null; w.__主体们 = x.主体们 ?? null; w.__解析 = x.解析; w.__render(); }, 设);
   await page.getByTestId("follow-card-new").waitFor();
