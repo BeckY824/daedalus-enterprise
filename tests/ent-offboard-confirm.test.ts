@@ -40,6 +40,30 @@ vi.mock("@/lib/enterprise/notice-sources", async (原) => {
   const m = await 原<typeof import("@/lib/enterprise/notice-sources")>();
   return { ...m, 交接通知: async (...a: Parameters<typeof m.交接通知>) => { if (mocks.通知炸) throw new Error("发通知炸了"); return m.交接通知(...a); } };
 });
+/**
+ * 名单 / 原负责人名抛错：mock 它们依赖的 prisma 查询（取落点名单用的 customer / project findMany、只选 name 的 user.findUnique），
+ * 不 mock 名单函数本身，这样真走 try/catch 兜底的那条路（T-0305）
+ */
+vi.mock("@/lib/prisma", async (原) => {
+  const m = await 原<typeof import("@/lib/prisma")>();
+  const 名单 = (a: unknown) => { const sel = (a as { select?: object } | undefined)?.select; return !!sel && ("pool" in sel || "customer" in sel); };
+  const 包 = (模型: object, 方法: string, 炸: (a: unknown) => boolean, 话: string) => new Proxy(模型, {
+    get(t, q) {
+      const v = Reflect.get(t, q);
+      if (q !== 方法) return typeof v === "function" ? v.bind(t) : v;
+      return (a: unknown) => { if (炸(a)) throw new Error(话); return (v as (x: unknown) => unknown).call(t, a); };
+    },
+  });
+  const prisma = new Proxy(m.prisma, {
+    get(t, p) {
+      const v = Reflect.get(t, p);
+      if (p === "customer" || p === "project") return 包(v as object, "findMany", (a) => mocks.名单炸 && 名单(a), "取名单炸了");
+      if (p === "user") return 包(v as object, "findUnique", (a) => { const sel = (a as { select?: object } | undefined)?.select; return mocks.人名炸 && !!sel && Object.keys(sel).join() === "name"; }, "取人名炸了");
+      return typeof v === "function" ? v.bind(t) : v;
+    },
+  });
+  return { ...m, prisma };
+});
 vi.mock("@/lib/sync/dedupe-client", async (原) => ({ ...(await 原<object>()), 问同事: async () => null }));
 vi.mock("@/lib/business", async (原) => {
   const m = await 原<typeof import("@/lib/business")>();
@@ -60,21 +84,6 @@ import { beijingDay } from "@/lib/business-clock";
 import { 交接挂起兜底 } from "@/lib/enterprise/tri-state-notice";
 import { 读组织 } from "@/lib/enterprise/org";
 import { 待交接理由 } from "@/lib/enterprise/tri-state-quota";
-
-/**
- * 名单 / 原负责人名抛错：mock 它们依赖的查询（prisma 上取落点名单用的 customer / project findMany、只选 name 的 user.findUnique），
- * 不 mock 名单函数本身，这样真走 try/catch 兜底的那条路（T-0305）
- */
-function 装依赖查询炸() {
-  vi.restoreAllMocks();
-  const 原客户 = prisma.customer.findMany.bind(prisma.customer);
-  const 原项目 = prisma.project.findMany.bind(prisma.project);
-  const 原人 = prisma.user.findUnique.bind(prisma.user);
-  const 名单 = (a: unknown) => !!(a as { select?: { pool?: unknown; customer?: unknown } })?.select && mocks.名单炸 && ("pool" in (a as { select: object }).select || "customer" in (a as { select: object }).select);
-  vi.spyOn(prisma.customer, "findMany").mockImplementation(((a: never) => { if (名单(a)) throw new Error("取名单炸了"); return 原客户(a); }) as never);
-  vi.spyOn(prisma.project, "findMany").mockImplementation(((a: never) => { if (名单(a)) throw new Error("取名单炸了"); return 原项目(a); }) as never);
-  vi.spyOn(prisma.user, "findUnique").mockImplementation(((a: { select?: Record<string, unknown> }) => { if (mocks.人名炸 && a?.select && Object.keys(a.select).join() === "name") throw new Error("取人名炸了"); return 原人(a as never); }) as never);
-}
 
 let 系统: string, 上级: string, 离职: string, 接手: string, 别的销售: string;
 let 号 = 0;
@@ -106,7 +115,6 @@ beforeEach(async () => {
   mocks.通知炸 = false;
   mocks.刷新炸 = false;
   mocks.人名炸 = false;
-  装依赖查询炸();
   号 = 0;
   系统 = await 建人("sys", "director", null, "ADMIN");
   上级 = await 建人("mgr", "sales_mgr");
