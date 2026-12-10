@@ -82,7 +82,10 @@ fast_checks() {
 
 # 12-08：测试专用引用 refs/mini/<sha8>（推去给 mini 机拉着跑全套，不是分支、不触发 CI）：
 # 每一行的远端 ref 都是 refs/mini/ 开头（含删除）才算；本机零检查直接放行（tsc + 静态守门由 mini-run.sh 在 mini 上先跑，并行推几个也不压本机）。混有别的引用就走下面原逻辑
-if [ -s "$INFILE" ] && ! awk '$3 !~ /^refs\/mini\// { bad=1 } END { exit bad ? 0 : 1 }' "$INFILE"; then
+# 只认两个远端：ent（GitHub，mini-run.sh 推测试引用）和直推 mini 的 ssh 地址（以 /crmtest/crm 结尾，mini-exec.sh 兜底）；别的远端推 refs/mini/ 照原逻辑
+MINI_REMOTE=
+case "${1:-}:${2:-}" in ent:*|*:ssh://*/crmtest/crm) MINI_REMOTE=1 ;; esac
+if [ -n "$MINI_REMOTE" ] && [ -s "$INFILE" ] && ! awk '$3 !~ /^refs\/mini\// { bad=1 } END { exit bad ? 0 : 1 }' "$INFILE"; then
   echo "▶ 预推送：测试引用 refs/mini/*，本机不检查（tsc + 静态守门在 mini 上跑）"
   exit 0
 fi
@@ -98,6 +101,8 @@ receipt_ok() {
   n=$(sed -n 's/^片数=//p' "$f" | head -1)
   case "$n" in ''|*[!0-9]*|0) return 1 ;; esac
   [ "$(grep -cE '^片[0-9]+ rc=' "$f")" = "$n" ] || return 1
+  # 片号必须正好是 1..N 各一行（防「片1 两行、缺片2」凑够数）
+  i=1; while [ "$i" -le "$n" ]; do [ "$(grep -cE "^片$i rc=" "$f")" = 1 ] || return 1; i=$((i + 1)); done
   grep -qE '^tsc rc=0$' "$f" && grep -qE '^静态 rc=0$' "$f" || return 1
   ! grep -E '^(片[0-9]+|tsc|静态|eslint|界面) rc=' "$f" | grep -vqE 'rc=0$' || return 1
   return 0
