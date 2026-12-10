@@ -299,11 +299,11 @@ export async function 确认交接(id: string): Promise<结果> {
     if (!整批.值) return { ok: false, error: 已处理 };
     const r = 整批.值;
     const 从 = await 读原负责人名(h.fromUserId);
-    await recordAudit({
+    await 尽力("写审计", () => recordAudit({
       user: me, action: "handover", entity: "User", entityId: h.fromUserId,
       summary: `确认接手离职成员「${从}」的交接：${r.段 || "没有转成的"}` + (r.跳过 ? `（${r.跳过}在交接期间已放回公海、换了人或结束了，没转）` : ""),
       detail: { 交接: h.id, way: h.way, from: h.fromUserId, to: me.id, 发起人: h.byUserId, 客户: r.客户, 项目: r.项目, 跳过: r.跳过, ...(r.分 ? { 待办: r.分.待办.length, 计划: r.分.计划.length, 线索: r.分.线索.length, 渠道: r.分.渠道.length, 主渠道: r.分.主渠道.length } : {}) },
-    });
+    }));
     // 随客户带走了在职同事待分配的项目：事务提交了告诉这位同事（E-339）
     if (r.同事待分配.length) await 尽力("带走待分配通知", () => 离职带走待分配通知(h.fromUserId, me.id, r.同事待分配));
     await 尽力("交接通知", () => 交接通知(me, h.id, "已确认", undefined, r.客户, { 段: r.段, 跳过: r.跳过 }));
@@ -339,15 +339,15 @@ export async function 确认交接(id: string): Promise<结果> {
     await 尽力("进公海挂靠通知", () => 进公海挂靠通知(分.进公海客户)); // 进公海关掉的挂靠申请，事务提交了再通知申请人（P-挂靠-01 / 02）
     if (同事待分配.length) await 尽力("带走待分配通知", () => 离职带走待分配通知(h.fromUserId, me.id, 同事待分配)); // E-339
     const 从 = await 读原负责人名(h.fromUserId);
-    await recordAudit({
+    await 尽力("写审计", () => recordAudit({
       user: me, action: "deactivate", entity: "User", entityId: h.fromUserId,
       summary: `确认接手离职成员「${从}」的交接：${分.客户.length} 位${b.customer}、${分.商机.length} 个进行中商机、` +
         `${分.计划.length + 分.待办.length} 条没完成的计划和待办、${分.线索.length} 条线索、${分.渠道.length} 个渠道` + (项目.length ? `、${项目.length} 个项目` : ""),
       detail: { 交接: h.id, userId: h.fromUserId, transferToId: me.id, 方式, 客户: 分.客户, 商机: 分.商机, 待办: 分.待办, 计划: 分.计划, 线索: 分.线索, 渠道: 分.渠道, 项目, 进公海客户: 分.进公海客户, 进公海项目: 分.进公海项目 },
-    });
+    }));
     await 尽力("交接通知", () => 交接通知(me, h.id, "已确认", undefined, 分.客户));
     刷新();
-    return { ok: true, 客户: 分.客户.length, ...(await 尽力读名单(分.客户)) };
+    return { ok: true, 客户: 分.客户.length, ...(await 尽力读名单(分.客户, 项目)) };
   }
 
   const ids = 读ids(h.customerIds);
@@ -389,11 +389,11 @@ export async function 确认交接(id: string): Promise<结果> {
   // 确认后又被别人改走的不算接手（带走并记下 什么都没动）
   const 转成了 = 换.filter((id) => !没转成.includes(id));
   const 从 = await 读原负责人名(h.fromUserId);
-  await recordAudit({
+  await 尽力("写审计", () => recordAudit({
     user: me, action: "assign", entity: "Customer",
     summary: `确认接手「${从}」转来的 ${转成了.length} 名${b.customer}，销售负责人改为「${me.name}」` + (ids.length > 转成了.length ? `（${ids.length - 转成了.length} 名在交接期间已换了人或进了公海，没动）` : ""),
     detail: { 交接: h.id, ids: 转成了, salesOwnerId: me.id, 原负责人: 转成了.map((id) => ({ id, salesOwnerId: h.fromUserId })), 带走: 数, 带过来: 记下 },
-  });
+  }));
   await 尽力("交接通知", () => 交接通知(me, h.id, "已确认", 留下, 转成了));
   刷新();
   return { ok: true, 客户: 转成了.length, ...(await 尽力读名单(转成了)) };

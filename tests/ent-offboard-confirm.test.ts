@@ -23,7 +23,13 @@ const mocks = vi.hoisted(() => ({
   人名炸: false,
   /** 确认提交之后：发通知（交接通知）抛错 */
   通知炸: false,
+  /** 确认提交之后：写审计（recordAudit）抛错 */
+  审计炸: false,
 }));
+vi.mock("@/lib/audit", async (原) => {
+  const m = await 原<typeof import("@/lib/audit")>();
+  return { ...m, recordAudit: async (...a: Parameters<typeof m.recordAudit>) => { if (mocks.审计炸) throw new Error("写审计炸了"); return m.recordAudit(...a); } };
+});
 vi.mock("next/cache", () => ({ revalidatePath: () => { if (mocks.刷新炸) throw new Error("刷新缓存炸了"); }, revalidateTag: () => {} }));
 // 并发用例里两个人同时点：按调用链各认各的（以 跑的那一路），没设就用 mocks.user
 vi.mock("@/lib/auth", async (原) => {
@@ -728,5 +734,48 @@ describe("确认成功后任一后续步骤出错都仍报成功（T-0305）：�
     expect(r2).toMatchObject({ ok: true, 客户: 0, 接手: { 项目总数: 1 } });
     expect(await 归谁(d.c.id)).toBe(接手);
     expect(await 项目归谁(d.p单独.id)).toBe(接手);
+  });
+});
+
+describe("确认提交之后写审计抛错仍报成功、主数据已转（T-0305 补）", () => {
+  it("只交客户 / 只交项目 / 老行（way=公海）三条分支：审计炸了也 ok:true，数据已转、交接已确认", async () => {
+    const d = await 摆数据();
+    const 客 = 发起了(await 交接客户(离职, d.c.id, 接手));
+    const 项 = 发起了(await 交接项目(离职, d.p单独.id, 接手));
+    当(接手);
+    mocks.审计炸 = true;
+    const r1 = await 确认交接(客);
+    const r2 = await 确认交接(项);
+    mocks.审计炸 = false;
+    expect(r1).toMatchObject({ ok: true, 客户: 1 });
+    expect(r2).toMatchObject({ ok: true, 客户: 0 });
+    expect(await 归谁(d.c.id)).toBe(接手);
+    expect(await 项目归谁(d.p单独.id)).toBe(接手);
+    expect(await 状态(客)).toBe("已确认");
+    expect(await 状态(项)).toBe("已确认");
+
+    const 签 = await 建客户(离职);
+    await prisma.customer.update({ where: { id: 签.id }, data: { followStatus: "已签约" } });
+    await prisma.user.update({ where: { id: 离职 }, data: { active: false } });
+    const h = await prisma.entHandover.create({ data: { kind: "离职", way: "公海", fromUserId: 离职, toUserId: 接手, byUserId: 系统, customerIds: JSON.stringify([签.id]), counts: JSON.stringify({ 客户: 1 }) } });
+    mocks.审计炸 = true;
+    const r3 = await 确认交接(h.id);
+    mocks.审计炸 = false;
+    expect(r3).toMatchObject({ ok: true, 客户: 1 });
+    expect(await 归谁(签.id)).toBe(接手);
+    expect(await 状态(h.id)).toBe("已确认");
+  });
+
+  it("老行（way=公海）：名单带项目（随签约客户转走的项目），横幅出项目链接", async () => {
+    const d = await 摆数据();
+    await prisma.customer.update({ where: { id: d.c.id }, data: { followStatus: "已签约" } });
+    await prisma.user.update({ where: { id: 离职 }, data: { active: false } });
+    const h = await prisma.entHandover.create({ data: { kind: "离职", way: "公海", fromUserId: 离职, toUserId: 接手, byUserId: 系统, customerIds: JSON.stringify([d.c.id]), counts: JSON.stringify({ 客户: 1 }) } });
+    当(接手);
+    const r = await 确认交接(h.id);
+    if (!r.ok) throw new Error("应成功");
+    expect(await 项目归谁(d.p跟客户.id)).toBe(接手);
+    expect(r.接手?.项目?.map((x) => x.id)).toContain(d.p跟客户.id);
+    expect(r.接手?.项目总数).toBeGreaterThanOrEqual(1);
   });
 });
