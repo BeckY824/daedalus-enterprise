@@ -270,19 +270,14 @@ it("页头计数跟当前视图走：按子渠道写渠道个数，切「按主�
   try {
     expect(await page.locator(".page-count").innerText()).toBe("50");
     expect(await page.getByTestId("chan-dash-top").locator(".chan-dash-top-bar i").nth(1).getAttribute("class")).toBe("chan-w100");
-    // 按子渠道时不写「看板按子渠道算」；切到按主渠道，开关旁出灰字，看板本身照旧按子渠道算
+    // 按子渠道时不写「看板按子渠道算」；切到按主渠道，看板一起按主渠道算
     expect(await page.locator(".chan-dash-basis").count()).toBe(0);
     await page.locator(".chan-dash-bar [aria-label='统计口径']").getByText("按主渠道").click();
     await expect.poll(() => page.locator(".page-count").innerText()).toBe("1");
     expect(await page.locator(".page-count").getAttribute("aria-label")).toBe("共 1 个主渠道");
-    const 灰字 = page.locator(".chan-dash-bar .chan-dash-basis");
-    expect(await 灰字.innerText()).toBe("看板按子渠道算");
-    const [灰色, 淡色] = await 灰字.evaluate((e) => {
-      const t = document.createElement("i"); t.style.color = "var(--text-muted)"; e.parentElement!.appendChild(t);
-      const r = [getComputedStyle(e).color, getComputedStyle(t).color]; t.remove(); return r;
-    });
-    expect(灰色).toBe(淡色);
-    expect(await page.locator(".chan-dash-hint").innerText()).toMatch(/按筛选出的 50 个渠道算/);
+    // 2-一-1：看板跟着按主渠道算，不再有「看板按子渠道算」的灰字
+    expect(await page.locator(".chan-dash-basis").count()).toBe(0);
+    await expect.poll(() => page.locator(".chan-dash-hint").innerText()).toMatch(/按筛选出的 1 个主渠道算/);
     expect(errors).toEqual([]);
   } finally { await page.close(); }
 });

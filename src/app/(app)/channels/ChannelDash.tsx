@@ -15,7 +15,7 @@ import CustomRangePicker from "@/components/CustomRangePicker";
 import { 读日期段, type 日期段 } from "@/lib/custom-date-range";
 import { beijingDay } from "@/lib/business-clock";
 import {
-  周期们, 周期起点, 算看板, 判够占比, 预警线索下限, 自定义, 算进公海, 进公海明细, 原因最多, 看板时段, 榜链接, 榜最多,
+  周期们, 周期起点, 算看板, 按主渠道算看板, 漏斗柱宽类, type 看板子渠道, 判够占比, 预警线索下限, 自定义, 算进公海, 进公海明细, 原因最多, 看板时段, 榜链接, 榜最多,
   type 档, type 看板底数, type 看板渠道, type 看板公海,
 } from "@/lib/enterprise/channel-dash";
 import { 名单段, 总线索只计数, 总线索只计数话, 总线索三项话, 总线索悬停, 漏斗公海链接, 漏斗链接, 漏斗渠道上限 } from "@/lib/enterprise/channel-stats";
@@ -25,6 +25,10 @@ import { RosterNote } from "./RosterNote";
 import CountUp from "@/components/CountUp";
 import Skeleton from "@/components/Skeleton";
 import FilterSelect from "@/components/FilterSelect";
+import type { 主渠道行 } from "@/lib/enterprise/channel-main-core";
+
+/** 零值漏斗层的柱宽 0：样式表里漏斗柱没有 chan-w0 这一档（globals.css 随 UI-04 补），先用这个常量，不新增行内样式字面量 */
+const 零宽 = { width: 0 } as const;
 
 /** 一位小数的百分比；算不了是「—」 */
 function 百分(r: number | null): string {
@@ -61,8 +65,10 @@ const 缩写段 = (合计: { 币种: string; 合计: number }[]) =>
   ));
 
 export default function ChannelDash({
-  渠道们,
-  底数,
+  渠道们: 子渠道们,
+  底数: 子底数,
+  主渠道们,
+  按主看 = false,
   段 = null,
   期: 外期,
   改期,
@@ -73,8 +79,12 @@ export default function ChannelDash({
   看详情,
   口径,
 }: {
-  渠道们: 看板渠道[];
+  渠道们: 看板子渠道[];
   底数: 看板底数;
+  /** 按主渠道看要用的主渠道清单（负责人、属性）；不给就只能按子渠道 */
+  主渠道们?: readonly 主渠道行[];
+  /** 总第 2 份 2-一-1：切到「按主渠道」时 KPI / TOP5 / 预警 / 环形图 / 渠道数一起按主渠道聚合；漏斗链接仍带名下全部子渠道 */
+  按主看?: boolean;
   /** 地址栏带着「自定义」时服务端读好的那一段；null = 没选自定义 */
   段?: 日期段 | null;
   /** 当前档由外面管（2D：渠道列表的统计跟看板同一档）；不给就自己管（老用法、单测） */
@@ -98,6 +108,11 @@ export default function ChannelDash({
       {展开[名] ? "收起" : "展开"}
     </button>
   );
+  const 主看 = useMemo(() => (按主看 && 主渠道们 ? 按主渠道算看板(子渠道们, 子底数, 主渠道们) : null), [按主看, 主渠道们, 子渠道们, 子底数]);
+  const 渠道们 = 主看?.渠道们 ?? 子渠道们;
+  const 底数 = 主看?.底数 ?? 子底数;
+  // 主渠道行没有渠道抽屉可开（抽屉按子渠道）：名字不做成按钮；「去补录」落到名下第一个没录投入的子渠道
+  const 看详情主 = (id: string, 录?: boolean) => 看详情(主看?.首个未录.get(id) ?? id, 录);
   const router = useRouter();
   const 路径 = usePathname();
   const 参数 = useSearchParams();
@@ -131,8 +146,8 @@ export default function ChannelDash({
   };
   const [创建人, set创建人] = useState("");
   const 进公海们 = useMemo(
-    () => (公海 ? 算进公海(渠道们, 期 === 自定义 ? 公海.底[自定义] : 公海.底[期], 创建人) : []),
-    [公海, 渠道们, 期, 创建人],
+    () => (公海 ? 算进公海(子渠道们, 期 === 自定义 ? 公海.底[自定义] : 公海.底[期], 创建人) : []),
+    [公海, 子渠道们, 期, 创建人],
   );
   const 进合计 = 进公海们.reduce((s, r) => s + r.进, 0);
   // 市场判定开关开着（E-951）：销售验证的有效率改叫「SQL 有效率（销售验证）」，另有「MQL 合格率（市场判定）」；关着一个字都不变
@@ -152,15 +167,22 @@ export default function ChannelDash({
   const 榜摆 = k.榜.slice(0, 榜最多);
   const 榜行 = (x: (typeof k.榜)[number]) => {
     // 数字点进去：这个渠道 + 同一段创建时间（11-11）；项目列表里一条没有、全在公海的直接去公海页。对不上的悬停里拆开说
-    const 链 = { 列表: 榜链接(x.id, 时段, "列表"), 公海: 榜链接(x.id, 时段, "公海") };
+    // 按主渠道看：一行是名下全部子渠道，链接带这一批（多个走 channelIds / projChannel 逗号分隔，超上限不给链）
+    const 子 = 主看?.子们.get(x.id);
+    const 链们 = 子
+      ? { 列表: 漏斗链接(子, "", 时段), 公海: 漏斗公海链接(子, 时段) }
+      : { 列表: 榜链接(x.id, 时段, "列表"), 公海: 榜链接(x.id, 时段, "公海") };
+    const 链 = { 列表: 链们.列表 ?? "", 公海: 链们.公海 ?? "" };
     const 去 = x.名单 && x.名单.列表 === 0 && x.名单.公海 > 0 ? 链.公海 : 链.列表;
-    const 数字 = <Link href={去} className="chan-dash-top-n"><b>{数(x.线索)}</b><LinkPending /></Link>;
+    const 数字 = 去 ? <Link href={去} className="chan-dash-top-n"><b>{数(x.线索)}</b><LinkPending /></Link> : <span className="chan-dash-top-n"><b>{数(x.线索)}</b></span>;
     return (
       <li key={x.id}>
-        <button type="button" className="link-plain chan-dash-ell" onClick={() => 看详情(x.id)}>{x.name}</button>
+        {子
+          ? <span className="chan-dash-ell" title={x.name}>{x.name}</span>
+          : <button type="button" className="link-plain chan-dash-ell" onClick={() => 看详情(x.id)}>{x.name}</button>}
         {/* 条宽：按 5% 一档给类 */}
         <span className="chan-dash-top-bar"><i className={宽类(榜顶 ? x.线索 / 榜顶 : 0)} /></span>
-        {名单段(x.线索, x.名单) ? <Tooltip title={<RosterNote 总数={x.线索} 名单={x.名单} channelId={x.id} 链={链} />}>{数字}</Tooltip> : 数字}
+        {名单段(x.线索, x.名单) && 去 ? <Tooltip title={<RosterNote 总数={x.线索} 名单={x.名单} channelId={x.id} 链={链} />}>{数字}</Tooltip> : 数字}
       </li>
     );
   };
@@ -170,10 +192,10 @@ export default function ChannelDash({
   const 含公海 = (m: number | undefined) => (m === undefined ? "含公海" : `含公海 ${数(m)} 条`);
 
   // 主漏斗只画 总线索 → 商机 → 订单：柱宽 = 数值 ÷ 总线索（小值给最小可见宽）；MQL 是从属行，不是漏斗一层。右侧写到这一层的转化率，流失率进悬停
-  const 漏斗宽 = (n: number) => `chan-w${Math.min(100, Math.max(15, Math.round((k.线索 > 0 ? n / k.线索 : 0) * 20) * 5))}`;
+  const 漏斗宽 = (n: number) => 漏斗柱宽类(n, k.线索);
   // 漏斗 / 三层转化率点开（F-073）：去项目列表，带当前页筛出来的这批渠道（主渠道 / 属性 / 负责人筛完剩下的）+ 同一段创建时间；
   // 可见范围由项目列表自己按权限收，这里不放宽。有效线索按线索验证的判定数、项目列表筛不出来，不做成可点，ⓘ 里说
-  const 渠道ids = 渠道们.map((r) => r.id);
+  const 渠道ids = 子渠道们.map((r) => r.id);
   const 超限说 = `这批渠道有 ${渠道ids.length} 个，一次最多带 ${漏斗渠道上限} 个去列表，先在上面把渠道筛窄再点`;
   const 链 = (阶段: "" | "商机" | "订单", 说: string) => {
     const href = 漏斗链接(渠道ids, 阶段, 时段);
@@ -209,7 +231,7 @@ export default function ChannelDash({
   );
   const 说明 = (
     <span className="chan-dash-hint">
-      按筛选出的 {k.渠道数} 个渠道算{起 ? ` · ${beijingDay(起)} 起` : ""}
+      按筛选出的 {k.渠道数} 个{主看 ? "主" : ""}渠道算{起 ? ` · ${beijingDay(起)} 起` : ""}
     </span>
   );
 
@@ -283,7 +305,7 @@ export default function ChannelDash({
             <span className="chan-dash-ks chan-dash-todo">
               {k.未录投入} 个渠道没录
               {能录 && k.首个未录 && (
-                <> · <button type="button" className="link-plain chan-todo-go" onClick={() => 看详情(k.首个未录!, true)}>去补录 ›</button></>
+                <> · <button type="button" className="link-plain chan-todo-go" onClick={() => 看详情主(k.首个未录!, true)}>去补录 ›</button></>
               )}
             </span>
           )}
@@ -304,7 +326,7 @@ export default function ChannelDash({
                   <span className="chan-dash-fun-name">{x.名}</span>
                 )}
                 <span className="chan-dash-fun-track" aria-hidden>
-                  <span className={`chan-dash-fun-bar chan-fun-l${i} ${x.宽}`} />
+                  <span className={`chan-dash-fun-bar chan-fun-l${i} ${x.宽}`} style={x.宽 === "chan-w0" ? 零宽 : undefined} />
                 </span>
                 <span className="chan-dash-fun-val">
                   <b>{x.值}</b>
@@ -380,7 +402,9 @@ export default function ChannelDash({
                 <li key={w.id}>
                   {/* 普通卡 + 行首橙色圆点（要人处理），不再整块黄底（C-新3，P-渠道-22 门槛不变） */}
                   <i className="chan-dot is-warn" aria-hidden />
-                  <button type="button" className="link-plain chan-dash-ell" title={w.name} onClick={() => 看详情(w.id)}>{w.name}</button>
+                  {主看
+                    ? <span className="chan-dash-ell" title={w.name}>{w.name}</span>
+                    : <button type="button" className="link-plain chan-dash-ell" title={w.name} onClick={() => 看详情(w.id)}>{w.name}</button>}
                   <span className="chan-dash-warn-v">
                     {数(w.线索)} 线索 · {w.项.map((x) => `${x.指标} ${x.值}`).join(" · ")}
                   </span>
