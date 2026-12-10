@@ -92,9 +92,10 @@ export async function 校验(行们: 确认行[], db: Prisma.TransactionClient |
   let 未填 = 0;
   const 见过 = new Set<string>();
   const 接手缓存 = new Map<string, string | null>();
+  const 母 = new Map<string, string>();
   const 找接手人 = async (登录名: string): Promise<{ id: string } | string> => {
     const 缓 = 接手缓存.get(登录名);
-    if (缓 !== undefined) return 缓 ?? "找不到这位接手人";
+    if (缓 !== undefined) return 缓 ? { id: 缓 } : (母.get(登录名) ?? "找不到这位接手人");
     const u = await db.user.findFirst({ where: { OR: [{ email: 登录名 }, { email: `${登录名}@import.invalid` }] }, select: { id: true, active: true } });
     const 员 = u ? await db.entMember.findUnique({ where: { userId: u.id }, select: { bizRole: true } }) : null;
     let 话: string | null = null;
@@ -105,6 +106,7 @@ export async function 校验(行们: 确认行[], db: Prisma.TransactionClient |
       if (!角.some((r: string) => 销售角色们.includes(r))) 话 = "接手人不是销售 / 销售管理";
     }
     接手缓存.set(登录名, 话 ? null : u!.id);
+    if (话) 母.set(登录名, 话);
     return 话 ?? { id: u!.id };
   };
   const 客户去向 = new Map<string, { 去向: 去向; 接手人id: string | null; 行号: number; 项目: string }[]>();
@@ -120,6 +122,8 @@ export async function 校验(行们: 确认行[], db: Prisma.TransactionClient |
     if (!p) { 在("找不到这个项目"); continue; }
     if (r.客户编号 && r.客户编号 !== 客户号文字(p.customer?.customerNo ?? null) && r.客户编号 !== p.customerId) { 在("客户编号和项目对不上"); continue; }
     if (!是已分出的项目(p)) { 在("这个项目现在不在「已分出」范围（已处理 / 已结束 / 在公海 / 待分配 / 在潜客培育），不用再处理"); continue; }
+    const 主 = await db.entMember.findUnique({ where: { userId: p.ownerId }, select: { bizRole: true } });
+    if ((主?.bizRole ?? "").split(",").some((x: string) => 销售角色们.includes(x.trim()))) { 在("项目负责人已经是销售，不用处理（可能已处理过）"); continue; }
     if (去 === "继续潜客培育") {
       if (p.phase !== "线索") { 在("潜客培育只给线索阶段，商机 / 订单阶段不能选（回退起点风险）"); continue; }
     }

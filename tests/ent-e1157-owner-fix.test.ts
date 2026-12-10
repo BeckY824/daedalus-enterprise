@@ -116,7 +116,7 @@ describe("写入", () => {
     expect((await prisma.customer.findUniqueOrThrow({ where: { id: c.id } })).salesOwnerId).toBe(销甲);
     expect((await prisma.project.findUniqueOrThrow({ where: { id: a.id } })).ownerId).toBe(销甲);
     expect(await prisma.auditLog.count({ where: { entityId: a.id, summary: { contains: "批次 e1157-test" } } })).toBe(1);
-    expect((await 校验([行(a, "分配给指定销售", "sa")])).错[0].话).toMatch(/不在「已分出」范围|已分出/ );
+    expect((await 校验([行(a, "分配给指定销售", "sa")])).错[0].话).toMatch(/已经是销售/);
     await 回滚(r.快照, { 操作人: 管, ...批 });
     expect((await prisma.customer.findUniqueOrThrow({ where: { id: c.id } })).salesOwnerId).toBe(市场);
     expect((await prisma.project.findUniqueOrThrow({ where: { id: a.id } })).ownerId).toBe(市场);
@@ -128,7 +128,7 @@ describe("写入", () => {
     const 订 = await 项(c2.id, 市场, "订单", "生产备货");
     const v = await 校验([行(商, "退回公海"), 行(订, "退回公海")]);
     const r1 = await 执行(v.计划, { 操作人: 管, ...批, 现在: 钟, 含订单直写: false });
-    expect(r1.败.map((b) => b.项目)).toEqual([订.id]);
+    expect(r1.败.map((b) => `${b.项目 === 订.id ? "订" : "商"}:${b.话}`)).toEqual([expect.stringMatching(/^订:/)]);
     expect((await prisma.project.findUniqueOrThrow({ where: { id: 商.id } })).pooledAt).not.toBeNull();
     expect((await prisma.project.findUniqueOrThrow({ where: { id: 订.id } })).pooledAt).toBeNull();
     const r2 = await 执行(v.计划.filter((x) => x.项目 === 订.id), { 操作人: 管, ...批, 现在: 钟, 含订单直写: true });
