@@ -75,7 +75,7 @@ import { 选的原因, 可选项, 客户分配序号 } from "@/lib/enterprise/di
 import { 建档记自持, 补客户分配 } from "@/lib/enterprise/customer-assign-way";
 import { 验号码, 验客户电话 } from "@/lib/enterprise/contact-format";
 import { 客户电话撞号 } from "@/lib/enterprise/customer-phone-db";
-import { 撞的都点过否, 点过不是的客户, 二次新建挡号码 } from "@/lib/enterprise/repeat-inquiry-v1";
+import { 撞的都点过否, 点过不是的客户, 二次新建挡号码, 有已批准二次新建 } from "@/lib/enterprise/repeat-inquiry-v1";
 import { 企业号码查重, 全公司查号, 撞号结论 } from "@/lib/enterprise/contact-dedupe";
 import { 号码记到主联系人 } from "@/lib/enterprise/primary-contact-number";
 import { 撞号说法, 撞号说法详, 撞到的字段 } from "@/lib/enterprise/dupe-say";
@@ -488,6 +488,8 @@ export async function saveCustomer(input: CustomerInput, 接着?: unknown, 入�
     const 这些号 = [验号码("手机号", phone ?? ""), 验号码("邮箱", 交的邮箱), 验号码("微信", 交的微信), 验号码("旺旺ID", 交的阿里)];
     for (const 号 of 这些号) {
       if (!号.ok) continue;
+      // 已批准的二次新建（P-挂靠-06）：和新表单一样先判，批准过的号放行，不走同号再次录入（不管老客户有没有项目）
+      if (await 有已批准二次新建(prisma, me.id, 号.值)) continue;
       const 协同 = await 同号再次录入(me, 号, { 入口: "手工建档", 渠道id: input.channelId, 内容: input.remark });
       if (协同.走) return { ok: false, error: 协同.反馈, 同号协同: true };
     }

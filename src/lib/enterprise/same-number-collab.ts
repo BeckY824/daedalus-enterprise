@@ -212,11 +212,13 @@ export async function 同号再次录入(我: 人, 号: 验好的号, 录入: �
   if (await 我刚领取新建(我.id, 首条.id)) return { 走: false, 原因: "我刚查重领取新建" };
   // E-850 重复咨询 v1：没有确认卡的入口（首页 AI、新建线索、建档 server action）撞到有人在跟的客户 = 按确认了重复咨询处理（按客户当前状态走三支）。
   // 之前点过「不是同一客户」填了理由的（24 小时内）放行，不再拦。录入人就是负责人、没有项目、待分配的仍走下面旧路径
+  // 已批准的二次新建（P-挂靠-06，E-850 r3「批准即放行」）：与老客户有没有项目无关，批准过就放行新建，不写沟通、不通知
+  if (!待分配 && 首条.salesOwnerId !== 我.id && 项目?.ownerId !== 我.id && (await 有已批准二次新建(prisma, 我.id, 号.值))) {
+    return { 走: false, 原因: "二次新建已批准" };
+  }
   if (项目 && !待分配 && 首条.salesOwnerId !== 我.id && 项目.ownerId !== 我.id && (await 入口走v1())) {
     const 否 = await prisma.entDupeHit.findFirst({ where: { userId: 我.id, customerId: 首条.id, repeatChoice: "填理由新建", createdAt: { gte: new Date(Date.now() - 24 * 3600_000) } }, select: { id: true } });
     if (否) return { 走: false, 原因: "已填理由新建" };
-    // 已批准的二次新建（批准晚于 24 小时点「不是」的窗口也算）：放过，向导第一步不走重复咨询（E-850 审查必改）
-    if (await 有已批准二次新建(prisma, 我.id, 号.值)) return { 走: false, 原因: "二次新建已批准" };
     if (!(await 十分钟内记过(首条.id, 我.id, 号.值))) {
       const { 走重复咨询分支 } = await import("./repeat-inquiry-v1-run");
       const 来源 = await 这次来源(prisma, 录入);
