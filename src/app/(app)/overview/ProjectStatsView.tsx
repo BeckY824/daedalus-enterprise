@@ -2,7 +2,7 @@
 
 import { 待核旁注 } from "@/lib/project/amount-pending-words";
 import { useMemo, useState, type ReactNode } from "react";
-import { Button, Card, Row, Col, Table, Typography } from "antd";
+import { Button, Card, Row, Col, Table, Tooltip, Typography } from "antd";
 import Link from "next/link";
 import { LinkPending } from "@/components/NavProgress";
 import type { EChartsCoreOption } from "echarts/core";
@@ -37,20 +37,28 @@ const tooltip = {
 };
 const 轴字 = { color: palette.textMuted, fontSize: 12 };
 
-/** 外币提醒：金额只算本位币 */
-function 外币提示({ n, 本位币, 说 }: { n: number; 本位币: string; 说: string }) {
-  return n > 0 ? <p className="muted">另有 {n} 个{说}不是 {本位币}，金额没算进来（不换汇）。</p> : null;
+/**
+ * 口径胶囊（UI-1208f D4）：「已排除历史导入 N 个项目」和「含 M 单外币未换汇」合成一颗浅灰胶囊，整句放 Tooltip（悬停 / 聚焦都出）。
+ * 两样都没有就不出。外币金额只算本位币（不换汇）；已排除那一句同 system-created.ts（丢单 / 流失所在的视图共用）
+ */
+function 口径胶囊({ 外币, 本位币, 说, 已排除 }: { 外币: number; 本位币: string; 说: string; 已排除?: number }) {
+  const 排 = 已排除历史导入字(已排除);
+  const 币 = 外币 > 0 ? `含 ${外币} 单外币未换汇` : null;
+  if (!排 && !币) return null;
+  const 短 = [排?.replace(/ 个项目$/, " 个"), 币].filter(Boolean).join(" · ");
+  const 长 = [排, 外币 > 0 ? `另有 ${外币} 个${说}不是 ${本位币}，金额没算进来（不换汇）` : null].filter(Boolean).join("；");
+  return (
+    <Tooltip title={长} placement="bottomLeft" mouseEnterDelay={0.2}>
+      <p className="rb-note-pill" tabIndex={0} data-testid="excluded-history-note">
+        <span aria-hidden="true">ⓘ</span> {短}
+      </p>
+    </Tooltip>
+  );
 }
 
 /** 隐藏潜客培育开着（M-节点-12 ⑤）：潜客培育（含后售培育）不单列，已并进线索验证；页脚注明，历史数不重算 */
 function 已含培育提示({ 有 }: { 有?: boolean }) {
   return 有 ? <p className="muted" data-testid="nurture-merged-note">线索验证已含原潜客培育（含后售培育），不单列；历史数不重算。</p> : null;
-}
-
-/** 「已排除历史导入 N 个项目」（E-822）：丢单 / 流失所在的两个视图共用 system-created.ts 的那一句；N = 0 不显示 */
-function 已排除提示({ n }: { n?: number }) {
-  const 字 = 已排除历史导入字(n);
-  return 字 ? <p className="muted" data-testid="excluded-history-note">{字}</p> : null;
 }
 
 /** 名字列：点了去项目列表按这个人筛（线索阶段的去新线索）。
@@ -167,8 +175,9 @@ export function ProjectNowView({ 已排除历史导入, 数, 本位币, 单人, 
           name: "项目数",
           type: "bar",
           barMaxWidth: 18,
-          data: 倒.map((n) => ({ value: n.count, itemStyle: { color: 阶段色[n.phase], borderRadius: [0, 4, 4, 0] } })),
-          label: { show: true, position: "right", color: palette.textMuted, fontSize: 12, formatter: (p: { value: number }) => (p.value ? String(p.value) : "") },
+          data: 倒.map((n) => ({ value: n.count, itemStyle: { color: 阶段色[n.phase], borderRadius: [0, 4, 4, 0] }, ...(n.count ? {} : { label: { color: palette.textFaint } }) })),
+          // 0 个也写「0」（浅灰），别让没有的阶段看着像漏画了一行
+          label: { show: true, position: "right", color: palette.textMuted, fontSize: 12, formatter: (p: { value: number }) => String(p.value) },
         },
       ],
     };
@@ -182,13 +191,13 @@ export function ProjectNowView({ 已排除历史导入, 数, 本位币, 单人, 
     { title: "订单", dataIndex: "订单", width: 72, sorter: (a: 人行现在, b: 人行现在) => a.订单 - b.订单 },
     { title: "待认领", dataIndex: "待认领", width: 84, sorter: (a: 人行现在, b: 人行现在) => (a.待认领 ?? 0) - (b.待认领 ?? 0), render: (v: number | undefined) => v || 0 },
     { title: "商机金额", dataIndex: "商机金额", width: 140, align: "right" as const, sorter: (a: 人行现在, b: 人行现在) => a.商机金额 - b.商机金额, render: (v: number) => <span className="nowrap">{money(v)}</span> },
-    { title: "订单金额", dataIndex: "订单金额", width: 140, align: "right" as const, sorter: (a: 人行现在, b: 人行现在) => a.订单金额 - b.订单金额, render: (v: number) => <span className="nowrap">{money(v)}</span> },
+    // 服务端原来是「商机金额 + 订单金额」隐式倒序、没有一列对得上：定成「订单金额 ↓」并标箭头（前端排序，不改接口）
+    { title: "订单金额", dataIndex: "订单金额", width: 140, align: "right" as const, defaultSortOrder: "descend" as const, sorter: (a: 人行现在, b: 人行现在) => a.订单金额 - b.订单金额, render: (v: number) => <span className="nowrap">{money(v)}</span> },
   ];
 
   return (
     <>
-      <外币提示 n={数.外币} 本位币={本位币} 说="进行中的项目" />
-      <已排除提示 n={已排除历史导入} />
+      <口径胶囊 外币={数.外币} 本位币={本位币} 说="进行中的项目" 已排除={已排除历史导入} />
       <已含培育提示 有={数.已含原潜客培育} />
       {概况 && <复盘概况排 数={概况.概况} 本位币={本位币} 不算={`${字典.出口们.商机[1].叫法} / ${字典.出口们.线索[1].叫法}`} />}
       <KPI排
@@ -292,8 +301,7 @@ export function ProjectPeriodView({ 已排除历史导入, 数, 本位币, 口�
 
   return (
     <>
-      <外币提示 n={数.外币} 本位币={本位币} 说="这一段交付的项目" />
-      <已排除提示 n={已排除历史导入} />
+      <口径胶囊 外币={数.外币} 本位币={本位币} 说="这一段交付的项目" 已排除={已排除历史导入} />
       <已含培育提示 有={数.已含原潜客培育} />
       <KPI排
         名="这一段"

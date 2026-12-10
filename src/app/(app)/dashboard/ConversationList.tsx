@@ -4,10 +4,11 @@ import { dayjs } from "@/lib/utils";
 
 import { useEffect, useState, useTransition } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Drawer, Dropdown, Input, Modal } from "antd";
-import { PlusOutlined, MoreOutlined } from "@ant-design/icons";
+import { Drawer, Dropdown } from "antd";
+import { PlusOutlined, MoreOutlined, RightOutlined, DownOutlined } from "@ant-design/icons";
 import { 新起一屏, 当前对话, 首页屏, useThread, useConversationId, useJustClaimed, 清刚认领 } from "@/lib/home-thread";
 import { 占位标题 } from "./home-look";
+import { 对话分组 } from "./chat-groups";
 import { 重命名对话, type 对话概要 } from "./threads";
 import { useDeleteChat } from "./use-delete-chat";
 import WidthHandle, { 对话列表把手 } from "@/components/WidthHandle";
@@ -24,7 +25,7 @@ import { 视图AI对话话 } from "@/lib/enterprise/view-as-words";
  * 想把「这个月的回款」和「张三这条线怎么接」分开谈，只能两件事串在同一屏里。
  *
  * **只有自己看得见**（列表由服务端按 ownerId 查，见 threads.ts）。
- * 按最后一次提问倒序，分成今天 / 昨天 / 更早三组：找一条老对话时，
+ * 按最后一次提问倒序，分成今天 / 本周 / 更早三组（北京日历日，「更早」默认收起，选中的在里面就自动展开）：找一条老对话时，
  * 人记得的是「前几天问过」，不是它叫什么名字。
  *
  * 不做的：搜索、置顶的界面、拖进项目。列表短的时候它们都是噪音，
@@ -94,12 +95,12 @@ export default function ConversationList({ rows }: { rows: 对话概要[] }) {
     startTransition(() => router.refresh());
   }
 
-  const 组 = 分组(rows);
-  /*
-    设计语言 HC-1（用户 11-22 选 C1：同名的列表里带时间）：标题取第一句前 18 字，同一句问几次就几条同名；
-    同名的行尾带上次问的时间（今天 / 昨天写钟点，更早写月-日），不多调模型起名
-  */
-  const 同名 = 重名(rows);
+  const 组 = 对话分组(rows, new Date());
+  /* 「更早」默认收起；选中的那条在里面就自动展开。手动点开 / 收起只对当前选中的那条有效，换了选中又回到自动 */
+  const [手动, set手动] = useState<{ 于: string; 开: boolean } | null>(null);
+  const 更早含选中 = 组.some(([名, 条目]) => 名 === "更早" && 条目.some((c) => c.id === 选中));
+  const 更早开 = 手动 && 手动.于 === 选中 ? 手动.开 : 更早含选中;
+  /* 设计语言 HC-1（用户 11-22 选 C1）起同名的行尾带上次问的时间；12-07 首页定稿：每一行都带，悬停 / 选中让位给「⋯」 */
   /*
     设计语言 HC-4（C13-A）：手机首页对话栏左边那颗开的是这只左抽屉——82% 宽、行 44 高、⋯ 常显（触屏没有悬停）。
     电脑上中栏收起 / 太窄时那只抽屉照旧 280
@@ -132,39 +133,62 @@ export default function ConversationList({ rows }: { rows: 对话概要[] }) {
           <>
           {占位 && (
             <div className="chat-row on chat-row-new" aria-current="true">
-              <span className="chat-row-b" title={占位}>{占位}</span>
+              <span className="chat-row-b">{占位}</span>
             </div>
           )}
           {组.map(([名, 条目]) =>
             条目.length === 0 ? null : (
               <section key={名} className="chat-g">
-                <div className="chat-g-h">{名}</div>
-                {条目.map((c) => (
+                {名 === "更早" ? (
+                  <button type="button" className="chat-g-h chat-g-h-b" aria-expanded={更早开} onClick={() => set手动({ 于: 选中, 开: !更早开 })}>
+                    {名} {条目.length}
+                    {更早开 ? <DownOutlined /> : <RightOutlined />}
+                  </button>
+                ) : (
+                  <div className="chat-g-h">{名} {条目.length}</div>
+                )}
+                {(名 !== "更早" || 更早开) && 条目.map((c) => (
                   <div key={c.id} className={`chat-row${c.id === 选中 ? " on" : ""}`}>
-                    <button type="button" className="chat-row-b" onClick={() => 打开(c.id)} title={c.title}>
-                      {同名.has(c.title) ? (
-                        <>
+                    {改名?.id === c.id ? (
+                      <input
+                        className="chat-row-edit"
+                        autoFocus
+                        maxLength={60}
+                        aria-label="重命名对话"
+                        value={改名.title}
+                        onFocus={(e) => e.currentTarget.select()}
+                        onChange={(e) => set改名((v) => (v ? { ...v, title: e.target.value } : v))}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter" && !e.nativeEvent.isComposing) void 存名字();
+                          else if (e.key === "Escape") { set改名(null); set改名错(null); }
+                        }}
+                        onBlur={() => { set改名(null); set改名错(null); }}
+                      />
+                    ) : (
+                      <>
+                        <button type="button" className="chat-row-b" data-tip-side="right" onClick={() => 打开(c.id)}>
+                          {/* 每行：标题 + 右侧极淡日期；悬停 / 选中 / 菜单开着时日期淡出、让位给「⋯」（12-07 首页定稿） */}
                           <span className="chat-row-n">{c.title}</span>
                           <span className="chat-row-tm">{短时间(c.lastAskedAt)}</span>
-                        </>
-                      ) : (
-                        c.title
-                      )}
-                    </button>
-                    <Dropdown
-                      trigger={["click"]}
-                      menu={{
-                        items: [
-                          { key: "rename", label: "重命名" },
-                          { key: "delete", label: "删掉", danger: true },
-                        ],
-                        onClick: ({ key }) => (key === "rename" ? set改名({ id: c.id, title: c.title }) : 删({ id: c.id, title: c.title, 条数: c.条数 })),
-                      }}
-                    >
-                      <button type="button" className="chat-row-m" aria-label={`${c.title} 的操作`}>
-                        <MoreOutlined />
-                      </button>
-                    </Dropdown>
+                        </button>
+                        <Dropdown
+                          trigger={["click"]}
+                          classNames={{ root: "chat-row-menu" }}
+                          menu={{
+                            items: [
+                              { key: "rename", label: "重命名" },
+                              { key: "delete", label: "删掉", danger: true },
+                            ],
+                            onClick: ({ key }) => (key === "rename" ? set改名({ id: c.id, title: c.title }) : 删({ id: c.id, title: c.title, 条数: c.条数 })),
+                          }}
+                        >
+                          <button type="button" className="chat-row-m" aria-label={`${c.title} 的操作`}>
+                            <MoreOutlined />
+                          </button>
+                        </Dropdown>
+                      </>
+                    )}
+                    {改名?.id === c.id && 改名错 && <span className="home-rename-err" role="alert">{改名错}</span>}
                   </div>
                 ))}
               </section>
@@ -174,25 +198,6 @@ export default function ConversationList({ rows }: { rows: 对话概要[] }) {
         )}
       </div>
 
-      <Modal
-        open={改名 !== null}
-        title="重命名对话"
-        onCancel={() => { set改名(null); set改名错(null); }}
-        onOk={存名字}
-        okText="保存"
-        cancelText="取消"
-        width={420}
-      >
-        <Input
-          autoFocus
-          maxLength={60}
-          value={改名?.title ?? ""}
-          onChange={(e) => set改名((v) => (v ? { ...v, title: e.target.value } : v))}
-          onPressEnter={存名字}
-          placeholder="这条对话叫什么"
-        />
-        {改名错 && <p className="home-rename-err" role="alert">{改名错}</p>}
-      </Modal>
       {后果框}
     </>
   );
@@ -219,24 +224,6 @@ export default function ConversationList({ rows }: { rows: 对话概要[] }) {
       {内容}
     </aside>
   );
-}
-
-/**
- * 今天 / 昨天 / 更早。
- *
- * 用**本地日期**比，不算「过去 24 小时」：早上问的那条到了晚上仍然该在「今天」，
- * 而不是因为超过 24 小时跳进「更早」。
- */
-function 分组(rows: 对话概要[]): [string, 对话概要[]][] {
-  const 日 = (s: string) => dayjs(s).format("YYYY-MM-DD");
-  const 今 = dayjs().format("YYYY-MM-DD");
-  const 昨 = dayjs().subtract(1, "day").format("YYYY-MM-DD");
-  const out: Record<string, 对话概要[]> = { 今天: [], 昨天: [], 更早: [] };
-  for (const r of rows) {
-    const d = 日(r.lastAskedAt);
-    out[d >= 今 ? "今天" : d >= 昨 ? "昨天" : "更早"].push(r);
-  }
-  return [["今天", out.今天], ["昨天", out.昨天], ["更早", out.更早]];
 }
 
 /** 列表里出现不止一次的标题 */

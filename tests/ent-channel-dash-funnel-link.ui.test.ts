@@ -41,7 +41,7 @@ async function open(width: number, n = 3) {
 const 参 = (href: string) => new URL(href, "http://x").searchParams;
 
 for (const 宽 of [1366, 1024]) {
-  it(`${宽}：只有总线索是链接，带渠道名单；有效线索 / 商机 / 订单不是链接、有 ⓘ`, async () => {
+  it(`${宽}：只有总线索是链接，带渠道名单；商机 / 订单不是链接、有 ⓘ`, async () => {
     const { page, errors } = await open(宽);
     try {
       const 链 = page.locator(".chan-dash-fun a.chan-dash-fun-link");
@@ -50,15 +50,14 @@ for (const 宽 of [1366, 1024]) {
       for (const h of hrefs) { expect(h.startsWith("/projects?")).toBe(true); expect(参(h).get("channelIds")).toBe("c0,c1,c2"); }
       expect(参(hrefs[0]).get("phase")).toBeNull();
       // 商机 / 订单层是「到过」口径，项目列表筛不出来：不可点，旁边有 ⓘ 说明
-      for (const [i, 名] of [[2, "商机"], [3, "订单"]] as const) {
+      for (const [i, 名] of [[1, "商机"], [2, "订单"]] as const) {
         const li = page.locator(".chan-dash-fun li").nth(i);
         expect(await li.locator("a").count()).toBe(0);
         expect(await li.getByLabel(`${名}为什么不能点开`).count()).toBe(1);
       }
-      // 有效线索：不是链接、旁边有「为什么不能点开」
-      const 有效 = page.locator(".chan-dash-fun li").nth(1);
-      expect(await 有效.locator("a").count()).toBe(0);
-      expect(await 有效.getByLabel("有效线索为什么不能点开").count()).toBe(1);
+      // 主漏斗只有总线索 / 商机 / 订单三层（方案 C）；MQL 有效是从属行，不是链接
+      expect(await page.locator(".chan-dash-fun li").count()).toBe(3);
+      expect(await page.locator('[data-testid="chan-dash-mql"] a').count()).toBe(0);
       // 两张转化率卡：线索→商机、商机→订单可点；MQL 有效率不可点
       const 卡 = page.locator(".chan-dash-tiers > *");
       expect(await 卡.count()).toBe(3);

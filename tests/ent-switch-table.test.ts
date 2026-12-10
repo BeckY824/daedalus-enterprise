@@ -9,8 +9,9 @@
 import { describe, it, expect } from "vitest";
 import fs from "node:fs";
 import path from "node:path";
-import { 开关表, 开关of, 开关后果of, 改回全部项目后果, 改的人 } from "@/lib/enterprise/switch-table";
+import { 开关表, 开关of, 开关后果of, 改回全部项目后果, 改的人, type 开关键 } from "@/lib/enterprise/switch-table";
 import { 规则名们, 规则 } from "@/lib/enterprise/rules-table";
+import { 设置项们 } from "@/lib/enterprise/settings-registry";
 
 const 读 = (p: string) => fs.readFileSync(path.resolve(__dirname, "../src", p), "utf8");
 
@@ -37,13 +38,14 @@ describe("开关文案表", () => {
     for (const n of 规则名们) expect(规则[n].说明).not.toContain("本线下一位");
   });
 
-  it("原卡和总览用同一个先数钩子、同一份后果文案", () => {
-    for (const f of ["app/(app)/settings/ProjectSettingsTab.tsx", "app/(app)/settings/SwitchesTab.tsx"]) {
-      const src = 读(f);
-      expect(src).toContain('from "./use-count-confirm"');
-      expect(src).toContain("开关后果of");
-      expect(src).toContain("改回全部项目后果");
+  it("原卡用先数钩子、同一份后果文案", () => {
+    // 单 2 拆段后：先数钩子在 seg/Timeout、seg/HoldCap；项目推进的后果文案在 seg/Advance
+    for (const f of ["app/(app)/settings/seg/Timeout.tsx", "app/(app)/settings/seg/HoldCap.tsx"]) {
+      expect(读(f), f).toContain('from "../use-count-confirm"');
     }
+    const 推进 = 读("app/(app)/settings/seg/Advance.tsx");
+    expect(推进).toContain("开关后果of");
+    expect(推进).toContain("改回全部项目后果");
   });
 });
 
@@ -67,5 +69,30 @@ describe("后果文案", () => {
 
   it("改回全部项目：存量项目也按必填走", () => {
     expect(改回全部项目后果(43).后果[0].话).toContain("开启之前建的项目也按必填走");
+  });
+});
+
+/**
+ * 开关都有设置页入口（12-09）：12-07 删开关总览后四个开关丢了入口而没有用例变红。
+ * 穷举表的类型是 Record<开关键, id>：以后加新开关不填这张表，类型检查就红。
+ * 填的 id 都核过源码：该锚在设置页里是一个能拨的 Switch（push_perm 是 Radio.Group 选项）；8 条组织规则共用 org.rule.switch（循环渲染）。
+ */
+const 开关入口: Record<开关键, string> = {
+  org_scope: "org.rule.switch", field_perm: "org.rule.switch", lead_assign: "org.rule.switch", lead_giveup: "org.rule.switch",
+  market_review: "org.rule.switch", reply_overdue: "org.rule.switch", block_meaningless: "org.rule.switch", quiet_hours: "org.rule.switch",
+  no_quota: "org.rule.no_quota",
+  scan_detect: "org.switch.scan_detect", repeat_sleep_assign: "org.switch.repeat_sleep", pending_claim_remind: "org.switch.pending_claim", market_judge: "org.switch.market_judge",
+  node_advance: "project.advance.switch", first_two: "project.stage.talk", record_only: "project.stage.record_only", hide_nurture: "project.stage.hide_nurture",
+  push_perm: "project.stage.push", hold_cap: "project.limit.switch", node_timeout: "project.timeout.switch", record_only_recall: "project.timeout.record_only",
+  tri_state: "recycle.switch", feishu_push: "org.feishu_push", sync_feishu: "org.sync.switch", coach_rec: "asr.switch",
+  paste_direct_write: "org.switch.paste_direct_write", paste_confirm_first: "org.switch.paste_confirm_first", paste_autofill: "org.switch.paste_autofill",
+  paste_autoadvance: "org.switch.paste_autoadvance", feishu_inbound: "org.switch.feishu_inbound",
+};
+
+describe("开关都有设置页入口", () => {
+  it("开关表每一项都在入口表里，入口 id 都在设置注册表", () => {
+    expect(Object.keys(开关入口).sort()).toEqual(开关表.map((s) => s.k).sort());
+    const ids = new Set(设置项们.map((x) => x.id));
+    for (const [k, id] of Object.entries(开关入口)) expect(ids.has(id), `${k} → ${id}`).toBe(true);
   });
 });

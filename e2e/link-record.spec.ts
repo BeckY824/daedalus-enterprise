@@ -29,9 +29,9 @@ async function 登录(page: Page) {
 }
 
 async function 改客户名词(page: Page, 名词: string) {
-  await page.goto("/settings");
-  await page.getByRole("tab", { name: "业务配置" }).click();
-  const 面板 = page.getByRole("tabpanel", { name: "业务配置" });
+  // 设置页一组一页：?tab=business 直达「业务与 AI」组的业务配置段（section#business）
+  await page.goto("/settings?tab=business");
+  const 面板 = page.locator("section#business");
   await 面板.getByLabel("客户叫什么").fill(名词);
   await 面板.getByRole("button", { name: /^保\s*存$/ }).click();
   await expect(page.getByRole("button", { name: "已保存" })).toBeVisible({ timeout: 15_000 });

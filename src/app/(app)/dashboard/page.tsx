@@ -33,7 +33,7 @@ import { 数新线索, 数待分配 } from "@/lib/project/list";
 import { 数首页卡 } from "@/lib/project/home-cards-db";
 import { 待我复核的 } from "@/lib/project/lead-verify";
 import { 权限组织, 读组织 } from "@/lib/enterprise/org";
-import { 能改后台设置, 是管理层 } from "@/lib/enterprise/permissions";
+import { 能改后台设置, 是管理层, 有业务角色 } from "@/lib/enterprise/permissions";
 import { 我能放弃的 } from "@/lib/enterprise/lead-giveup";
 import GiveUpHomeTodo from "./GiveUpHomeTodo";
 import { 名下超上限的人 } from "@/lib/enterprise/cap-over-mark";
@@ -52,6 +52,12 @@ const 业务员示例: Suggestion[] = [
   { label: "今天该跟谁", question: "今天该跟谁", kind: "fill" },
   { label: "帮我记一条：…", question: "帮我记一条：", kind: "fill" },
   { label: "哪些项目 3 天内回公海", question: "我手上哪些项目 3 天内回公海", kind: "fill" },
+];
+/** 渠道运营：看渠道和自己分出去的线索，不出现「回公海」（那是销售的事）；文案里不放任何真实号码、名字 */
+const 渠运示例: Suggestion[] = [
+  { label: "这个月各渠道新增多少", question: "这个月各渠道新增多少", kind: "fill" },
+  { label: "哪些渠道转化率最高", question: "哪些渠道转化率最高", kind: "fill" },
+  { label: "我分出去的线索跟进进度", question: "我分出去的线索跟进进度", kind: "fill" },
 ];
 const 管理员示例: Suggestion[] = [
   { label: "这个月各渠道新增多少", question: "这个月各渠道新增多少", kind: "fill" },
@@ -162,7 +168,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
       <HomeChat
         会话={对话}
         userName={user.name}
-        suggestions={(企业版() ? 是管理层(user, await 权限组织()) : user.role === "ADMIN") ? 管理员示例 : 业务员示例}
+        suggestions={企 && 有业务角色(user, await 权限组织(), "channel_ops") ? 渠运示例 : (企 ? 是管理层(user, await 权限组织()) : user.role === "ADMIN") ? 管理员示例 : 业务员示例}
         context=""
         models={models}
         自己服务器={自己服务器()}

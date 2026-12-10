@@ -113,7 +113,6 @@ const 客户列表三态开着上限 = 客户列表查询上限 + 2;
  * 12-02 历史成交・无合同（E-672 第四节）：按展示金额分组再多 1 句数标记单的个数（只数 source 为该值、订单、合同金额空的），22 → 23、24 → 25
  */
 const 项目页查询数 = 24; // E-846：多一句「我建的别人负责的」候选（不带筛选，走 creatorId 索引）
-const 项目页按负责人查询数 = 26;
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };
 const 造人 = async (key: string, bizRole: string, managerId: string | null = null): Promise<人> => {
@@ -304,7 +303,7 @@ describe("客户页「看板」视图（11-12 第 3 批 C17 / C18：页头、筛
   it("/projects 首屏（看板每列 + 列表这一页）：条数钉住；一列超过 20 个只多这一列的 1 句，再多项目不涨", async () => {
     const 项目页 = (sp: Record<string, string> = {}) => 量(sp, 甲, ProjectsPage as never);
     expect((await 项目页()).句.length).toBe(项目页查询数);
-    expect((await 项目页({ sort: "owner-asc" })).句.length).toBe(项目页按负责人查询数);
+    expect((await 项目页({ sort: "owner-asc" })).句.length).toBe(项目页查询数); // 负责人列无箭头，旧链接 owner-* 丢掉回默认，句数同默认
     const 加 = async (起: number) => {
       for (let i = 起; i < 起 + 12; i++) {
         const c = await prisma.customer.create({ data: { name: `项目页加的${i}`, phone: `139120060${String(i).padStart(2, "0")}`, salesOwnerId: 甲.id } });
@@ -320,7 +319,7 @@ describe("客户页「看板」视图（11-12 第 3 批 C17 / C18：页头、筛
     expect(列.行).toHaveLength(20);
     await 加(12);
     expect((await 项目页()).句.length).toBe(大.句.length);
-    expect((await 项目页({ sort: "owner-asc" })).句.length).toBe(项目页按负责人查询数 + 1);
+    expect((await 项目页({ sort: "owner-asc" })).句.length).toBe(项目页查询数 + 1);
   });
 
   it("同一行筛选（C18）：先按客户筛、再出这些客户的项目卡；阶段 / 进程按项目筛；只按页签 = 不收窄", async () => {
@@ -346,7 +345,7 @@ describe("客户页「看板」视图（11-12 第 3 批 C17 / C18：页头、筛
     expect(看板of((await 量()).el)).toBeUndefined();
   });
 
-  it("市场成员（X-107，用户 11-12「按第 1 种做」）：左栏没有「项目」；客户页两个视图——列表 = 原来的客户列表，看板 = 原项目页那套市场视角（我分出去的）；没记过进我分出去的；被挡转来的（hl）一律进我分出去的并高亮；销售和上级不变", async () => {
+  it("市场成员（X-107，用户 11-12「按第 1 种做」）：左栏没有「项目」；客户页两个视图——列表 = 原来的客户列表，看板 = 原项目页那套市场视角（我分出去的）；默认客户列表、view=out 进我分出去的；被挡转来的（hl）一律进我分出去的并高亮；销售和上级不变", async () => {
     const 小市 = await 造人("xs", "channel_ops");
     await setSetting(市场成员key, [小市.id]);
     忘掉企业版范围();
@@ -357,7 +356,9 @@ describe("客户页「看板」视图（11-12 第 3 批 C17 / C18：页头、筛
     const 是我分出去的 = (el: unknown) => (el as { props: 项目页参 }).props.换回客户列表 === true;
     for (const 记 of ["", "board"]) {
       mocks.看法 = 记;
-      const el = (await 量({}, 小市)).el;
+      // B2：不带 view 一律是客户列表（cookie 记着什么都不管）；view=out 才是我分出去的
+      expect(是我分出去的((await 量({}, 小市)).el), 记).toBe(false);
+      const el = (await 量({ view: "out" }, 小市)).el;
       expect(是我分出去的(el), 记).toBe(true);
       const p = (el as { props: 项目页参 }).props;
       expect(p.市场?.视角, 记).toBe("市场成员");

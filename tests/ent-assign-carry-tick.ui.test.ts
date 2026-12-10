@@ -109,7 +109,9 @@ for (const width of [1024, 1280, 1366]) {
     expect(量.名右).toBeLessThanOrEqual(量.签左);
     expect(量.名截断).toBe(true);
     expect(量.页宽).toBeLessThanOrEqual(量.窗宽);
-    expect(await 行1.locator("[data-testid='out-name']").getAttribute("title")).toBe(长名);
+    const 名格 = 行1.locator("[data-testid='out-name']");
+    expect(await 名格.getAttribute("title")).toBeNull(); // 不再挂原生 title，截断全文由全站 TruncTip 悬停显示
+    expect(await 名格.textContent()).toBe(长名);
     expect(errors).toEqual([]); await page.close();
   });
 }

@@ -215,11 +215,11 @@ describe("左栏（g.nav）：Windows 常见宽度不溢出", () => {
         expect(量.点不到, `${宽}`).toEqual([]);
         expect(量.栏横滚, `${宽}`).toBe(false);
         expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-        // 选中底块就一块，压在「客户」那一项里；明亮下是白块 + 一层很薄的阴影，浮在浅灰左栏上（11-23 底色开关删了，回到原样）
+        // 选中底块就一块，压在「客户」那一项里；明亮下是 --shell-nav-on-bg 浅蓝块、无阴影，浮在浅蓝灰左栏上（12-07 飞书配色）
         expect(await 栏.evaluate((nav) => [...nav.querySelectorAll(".rail-on-bg")].map((x) => x.parentElement?.getAttribute("aria-label")?.split("，")[0]))).toEqual(["客户"]);
-        const 底块 = await 栏.evaluate((nav) => { const cs = getComputedStyle(nav.querySelector(".rail-on-bg")!); return { 底: cs.backgroundColor, 影: cs.boxShadow }; });
-        expect(底块.底).toBe("rgb(255, 255, 255)");
-        expect(底块.影).not.toBe("none");
+        const 底块 = await 栏.evaluate((nav) => { const cs = getComputedStyle(nav.querySelector(".rail-on-bg")!); const 探 = document.createElement("i"); 探.style.background = "var(--shell-nav-on-bg)"; nav.appendChild(探); const 令牌底 = getComputedStyle(探).backgroundColor; 探.remove(); return { 底: cs.backgroundColor, 令牌底, 影: cs.boxShadow }; });
+        expect(底块.底).toBe(底块.令牌底); // 12-07 飞书配色：选中块走 --shell-nav-on-bg（浅蓝），不再是白块
+        expect(底块.影).toBe("none"); // 飞书配色：选中块不带阴影（globals.css 外壳配色段）
         expect(errors).toEqual([]);
       } finally { await page.context().close(); }
     });

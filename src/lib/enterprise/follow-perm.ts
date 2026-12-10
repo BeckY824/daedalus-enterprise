@@ -193,8 +193,10 @@ export function 在卡片撤销里(followUpId: string): boolean {
 }
 
 /** 这条沟通的负责人们：客户负责人（客户不在公海）+ 挂的项目的负责人（项目不在公海） */
-export async function 沟通负责人们(customerId: string, followUpId?: string): Promise<string[]> {
-  const c = await defaultClient.customer.findUnique({ where: { id: customerId }, select: { salesOwnerId: true, pool: { select: { customerId: true } } } });
+export type 已取客户 = { salesOwnerId: string | null; 在公海: boolean };
+export async function 沟通负责人们(customerId: string, followUpId?: string, 已取?: 已取客户): Promise<string[]> {
+  // 已取 = 页面手里已有的客户行（负责人、公海标记），有就不再按 id 查客户；判法同下面查出来的
+  const c = 已取 ? { salesOwnerId: 已取.salesOwnerId, pool: 已取.在公海 ? { customerId } : null } : await defaultClient.customer.findUnique({ where: { id: customerId }, select: { salesOwnerId: true, pool: { select: { customerId: true } } } });
   const 们: string[] = [];
   if (c?.salesOwnerId && !c.pool) 们.push(c.salesOwnerId);
   if (followUpId) {
@@ -221,13 +223,14 @@ export async function 能删沟通(me: 谁, f: { customerId: string; id?: string
  * 同一次请求里同一位客户只读一次（React cache）；口径同 能改这条沟通 / 能删沟通 不给 f.id 的那种。服务端动作照旧用上面两个现读
  */
 const 页面客户沟通负责人们 = cache((customerId: string) => 沟通负责人们(customerId));
-export async function 页面能改沟通(me: 谁, customerId: string): Promise<boolean> {
+/** 已取 = 页面已读到的客户行：有就不再查客户（客户详情页省 2 次查询），口径同不传 */
+export async function 页面能改沟通(me: 谁, customerId: string, 已取?: 已取客户): Promise<boolean> {
   if (!企业版()) return true;
-  return 能改沟通of(me, await 页面客户沟通负责人们(customerId), await 权限组织());
+  return 能改沟通of(me, 已取 ? await 沟通负责人们(customerId, undefined, 已取) : await 页面客户沟通负责人们(customerId), await 权限组织());
 }
-export async function 页面能删沟通(me: 谁, customerId: string): Promise<boolean> {
+export async function 页面能删沟通(me: 谁, customerId: string, 已取?: 已取客户): Promise<boolean> {
   if (!企业版()) return true;
-  return 能删沟通of(me, await 页面客户沟通负责人们(customerId), await 权限组织());
+  return 能删沟通of(me, 已取 ? await 沟通负责人们(customerId, undefined, 已取) : await 页面客户沟通负责人们(customerId), await 权限组织());
 }
 
 export const 没业务角色话 = "你还没有业务角色，不能改数据，请找总管理设置";
@@ -238,8 +241,9 @@ export const 不能改客户事项话 = "只有负责人能改这位客户的待
  * 没业务角色、管理员、公海里的拒；上级、总管理只看。不是企业版 null（团队版限定层照旧）。
  * 于 = 事务里复核（E-283 审查：事务外挡过、进事务前客户被转走，事务里照旧建出计划）：客户负责人、项目负责人用 tx 读这一刻的
  * （库只开 1 个连接，事务里走外面的库会等自己，lib/sqlite-url），组织表用事务外读好的
+ * 已取 = 调用方已读到的客户行（客户详情页）：有就不再查客户；不传行为不变
  */
-export async function 客户事项挡(me: 谁, customerId: string | null | undefined, 于?: { tx: Prisma.TransactionClient; org: 组织 | null }): Promise<string | null> {
+export async function 客户事项挡(me: 谁, customerId: string | null | undefined, 于?: { tx: Prisma.TransactionClient; org: 组织 | null }, 已取?: 已取客户): Promise<string | null> {
   if (!企业版()) return null;
   const org = 于 ? 于.org : await 权限组织();
   if (!org || 没设业务角色(org, me.id)) return 没业务角色话;
@@ -247,7 +251,8 @@ export async function 客户事项挡(me: 谁, customerId: string | null | undef
   if (!customerId) return null;
   // 事务里的 tx 带限定层（组员、只负责项目的人看不到这位客户）：按 id 取全，谁能改下面判
   const db: Prisma.TransactionClient = 于?.tx ?? defaultClient;
-  const c = await 看全部(() => db.customer.findUnique({ where: { id: customerId }, select: { salesOwnerId: true, pool: { select: { customerId: true } } } }));
+  // 已取 = 页面手里已有的客户行（负责人、公海标记）：有就不再按 id 查客户，判法不变（客户详情页省 1 次查询）
+  const c = 已取 ? { salesOwnerId: 已取.salesOwnerId, pool: 已取.在公海 ? { customerId } : null } : await 看全部(() => db.customer.findUnique({ where: { id: customerId }, select: { salesOwnerId: true, pool: { select: { customerId: true } } } }));
   if (!c) return null; // 不在了：后面照原样报
   return 客户事项挡of(me, { salesOwnerId: c.salesOwnerId, 在公海: !!c.pool }, org, () => 看全部(() => db.project.findMany({ where: { customerId, pooledAt: null }, select: { ownerId: true } })).then((ps) => ps.map((x) => x.ownerId)));
 }

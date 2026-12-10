@@ -17,9 +17,8 @@ import Welcome from "./Welcome";
 import TurnLog, { type 一轮的动作 } from "./TurnLog";
 import Composer, { type ComposerHandle } from "./Composer";
 import { useHomeTurns } from "./useHomeTurns";
-import AwaitAssignTodo from "../leads/AwaitAssignTodo";
-import CoachTopicTodo, { type 待回复主题数 } from "./CoachTopicTodo";
-import ReplyDueTodo from "./ReplyDueTodo";
+import HomeTodoGroup from "./HomeTodoGroup";
+import { type 待回复主题数 } from "./CoachTopicTodo";
 // 只有名下有人超上限的管理角色才画：Modal 那一串（antd）不进每个首页的首屏 JS（速度闸门 A，PR #596）
 const CapOverMark = dynamic(() => import("./CapOverMark").catch(() => ({ default: () => null })));
 import type { 超上限的人 } from "@/lib/enterprise/cap-over-mark";
@@ -34,7 +33,7 @@ import HomeCards from "./HomeCards";
 import ChatHead from "./ChatHead";
 import ToLatest, { useToLatestKey } from "./ToLatest";
 import { 截标题 } from "./home-look";
-import type { 首页卡数 } from "@/lib/project/home-cards";
+import { 显示指标列, type 首页卡数 } from "@/lib/project/home-cards";
 
 /** kind "fill"：点了只把 question 填进输入框、光标放到末尾，等人自己改完按回车（企业版首页的示例问题） */
 export type Suggestion = { label: string; question: string; kind?: "ask" | "prep" | "recap" | "fill" };
@@ -158,7 +157,7 @@ export default function HomeChat({ 空屏快捷, 会话, userName, suggestions, 
   const 驾驶舱 = !!指标卡 && !窄;
   /*
     驾驶舱左边那一列套一个外框（10-31 首页改版）：框里左上问候、「欢迎使用 {产品名}」、三条示例各占一行，框底是输入框；
-    问过之后右边卡收起、框铺满这一格；这一格宽 ≥1340 时卡不收、和问之前同一个 2:1（HC-5，P-界面-60）——HomeCards 一直渲染着，收不收只看 globals.css。
+    问过之后右边卡收起、框铺满这一格；原 HC-5「格宽 ≥1340 卡不收」12-07 作废（用户：开始聊天后右侧四张卡不显示）——指标列有没有看 显示指标列（12-07 起问过之后不再按宽度保留），globals.css 的 .cli:not(.cli-empty) 规则是同一口径的兜底。
     空库的「开始」卡自己就是一张卡，那一屏不再套框
   */
   const 外框 = 驾驶舱 && !(empty && 空库);
@@ -186,11 +185,9 @@ export default function HomeChat({ 空屏快捷, 会话, userName, suggestions, 
   const 待办 = !窄 && (
     <>
       {放弃条}
-      <AwaitAssignTodo 数据={待分配} />
-      <CoachTopicTodo 数据={待回复主题} />
-      <ReplyDueTodo 数据={待回复客户} />
+      <HomeTodoGroup 待分配={待分配} 待回复主题={待回复主题} 待回复客户={待回复客户} 汇总={!一张纸} />
       {待复核}
-      <RecyclePauseLine 提示={回收暂停} />
+      {!一张纸 && <RecyclePauseLine 提示={回收暂停} />}
       <AssignEtaLine 轮到={轮到} />
       {超上限们?.length ? <CapOverMark 们={超上限们} /> : null}
     </>
@@ -198,7 +195,13 @@ export default function HomeChat({ 空屏快捷, 会话, userName, suggestions, 
 
   const 对话列 = (
     <div className={`cli-col${外框 ? " cli-frame" : ""}`}>
-      {一张纸 ? <ChatHead 标题={标题} 对话id={对话id} 能改={!视图中} 待办={待办} /> : 待办}
+      {一张纸 ? (
+        <>
+          <ChatHead 标题={标题} 对话id={对话id} 能改={!视图中} 待办={待办} />
+          {/* 暂停提示走自己的位置（标题下一行、占位不浮在消息上），不进「待办 N」浮层，点待办不再弹它 */}
+          <RecyclePauseLine 提示={回收暂停} />
+        </>
+      ) : 待办}
       {empty && 窄 ? (
         /*
           窄模式（右侧面板）的空屏：380 宽塞不下问候、信号、建议问题那一套，
@@ -221,7 +224,7 @@ export default function HomeChat({ 空屏快捷, 会话, userName, suggestions, 
       ) : empty ? (
         <Welcome userName={userName} 信号={信号} context={context} 欢迎={驾驶舱 ? `欢迎使用 ${产品名 ?? 默认产品名}` : undefined} 示例槽={外框 ? set示例槽 : undefined} />
       ) : (
-        <TurnLog turns={turns} 刚发的={刚发的} scope={scope} 动作={动作} />
+        <TurnLog turns={turns} 刚发的={刚发的} scope={scope} 动作={动作} userName={userName} />
       )}
       {/*
         换对话按这一屏装着的对话 id 重挂（不按地址上的 会话：地址先变、库里那段要等 useHomeTurns 的效果装进来，
@@ -259,7 +262,7 @@ export default function HomeChat({ 空屏快捷, 会话, userName, suggestions, 
           <div className="cli-ck">
             <div className="cli-ck-g" ref={网格}>
               {对话列}
-              <HomeCards 数={指标卡} />
+              {指标卡 && 显示指标列({ 驾驶舱, 消息数: turns.length }) && <HomeCards 数={指标卡} />}
             </div>
           </div>
         ) : (

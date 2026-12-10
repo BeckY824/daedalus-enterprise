@@ -9,10 +9,10 @@ export const dynamic = "force-dynamic";
  * 财务「开票」（E-593 一）：全部订单只出 客户、订单号、金额、开票状态，能勾、能取消。
  * 不是财务 / 系统管理员的人打开这个地址回首页（左栏也没有这一项）。读法和范围在 lib/project/invoice-list.ts
  */
-export default async function InvoicingPage({ searchParams }: { searchParams: Promise<{ status?: string; createdFrom?: string; createdTo?: string; page?: string; pageSize?: string }> }) {
+export default async function InvoicingPage({ searchParams }: { searchParams: Promise<{ status?: string; keyword?: string; createdFrom?: string; createdTo?: string; page?: string; pageSize?: string }> }) {
   const me = await requireUser();
   const sp = await searchParams;
-  const r = await 读开票页(me, { 状态: sp.status, from: sp.createdFrom, to: sp.createdTo, page: 读页码(sp.page, 1), pageSize: sp.pageSize });
+  const r = await 读开票页(me, { 状态: sp.status, 关键词: sp.keyword, from: sp.createdFrom, to: sp.createdTo, page: 读页码(sp.page, 1), pageSize: sp.pageSize });
   if (!r.ok) redirect("/dashboard");
   return (
     <InvoicingView
@@ -21,7 +21,7 @@ export default async function InvoicingPage({ searchParams }: { searchParams: Pr
       页={r.页}
       每页={r.每页}
       能勾={r.能勾}
-      条件={{ status: sp.status === "yes" || sp.status === "no" ? sp.status : "", createdFrom: sp.createdFrom ?? "", createdTo: sp.createdTo ?? "" }}
+      条件={{ keyword: (sp.keyword ?? "").slice(0, 100), status: sp.status === "yes" || sp.status === "no" ? sp.status : "", createdFrom: sp.createdFrom ?? "", createdTo: sp.createdTo ?? "" }}
     />
   );
 }

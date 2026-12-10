@@ -66,7 +66,7 @@ export default function AbilityWeightsCard() {
         {概况.维度.map((名, i) => (
           <li key={名} className="abw-row">
             <span className="abw-name" title={`${名}（暂用名，待业务给名）`}>{名}<span className="muted">（暂用名）</span></span>
-            <InputNumber
+            <InputNumber data-set-id="business.ability_weights"
               aria-label={`${名}权重`}
               className="abw-input"
               min={0}
@@ -87,7 +87,7 @@ export default function AbilityWeightsCard() {
       {概况.能改 && (
         <div className="abw-save">
           <SaveButton disabled={!改了 || !合格} data-testid="ability-weights-save" 做={存}>保存</SaveButton>
-          <Button disabled={!改了} onClick={() => set草稿(null)}>放弃修改</Button>
+          <Button data-set-id="business.act.abilityweightscard1" disabled={!改了} onClick={() => set草稿(null)}>放弃修改</Button>
         </div>
       )}
       <div className="muted abw-ver" data-testid="ability-weights-ver" title={版本话}>{版本话}</div>

@@ -12,11 +12,11 @@ describe("K-04 状态条主句优先", () => {
     expect(css).toMatch(/\.tri-tx \{[^}]*min-width: 6em[^}]*white-space: nowrap[^}]*text-overflow: ellipsis/);
   });
 
-  it("旁注在 .tri-row 外、单独一行、不换行省略号、title 全文", () => {
-    expect(tsx).toMatch(/<\/div>\s*\n\s*\{条\.旁注 && <div className="tri-aside"[^>]*title=\{条\.旁注\}/);
-    const row = tsx.slice(tsx.indexOf('<div className="tri-row">'), tsx.indexOf("</div>", tsx.indexOf('<div className="tri-row">')));
-    expect(row).not.toContain("条.旁注");
-    expect(css).toMatch(/\.tri-aside \{[^}]*white-space: nowrap[^}]*text-overflow: ellipsis/);
+  it("旁注不再占第二行（方案 C 12-07）：收进「处理规则 ⓘ」浮层，.tri-row 外没有旁注节点", () => {
+    expect(tsx).toContain('testid="tri-state-rules"');
+    expect(tsx).toContain("条.旁注");
+    expect(tsx).not.toMatch(/<div className="tri-aside"/);
+    expect(css).toMatch(/\.tri-why, \.tri-aside \{[^}]*white-space: nowrap[^}]*text-overflow: ellipsis/);
   });
 
   it("窄容器下次按钮真藏、「更多」真出：选择器带 :root:root 压过 antd 按钮自带 display", () => {

@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Alert, Spin, Table } from "antd";
+import { Spin, Table, Tooltip } from "antd";
+import { SchemeBar } from "@/components/SchemeC";
 import type { 附件占比结果 } from "@/lib/enterprise/attach-usage";
 import type { 查附件占比 } from "./attach-usage-actions";
 
@@ -11,7 +12,7 @@ import type { 查附件占比 } from "./attach-usage-actions";
  * 一行、放不下省略号，悬停看全；空值「—」。
  */
 const 体积 = (b: number) => (b < 1024 ? `${b} B` : b < 1024 ** 2 ? `${(b / 1024).toFixed(1)} KB` : b < 1024 ** 3 ? `${(b / 1024 ** 2).toFixed(1)} MB` : `${(b / 1024 ** 3).toFixed(2)} GB`);
-const 一行 = (v: string) => <span className="ml-cell" title={v}>{v || "—"}</span>;
+const 一行 = (v: string) => <Tooltip title={v}><span className="ml-cell">{v || "—"}</span></Tooltip>;
 
 export default function AttachUsageTab({ 查 }: { 查: typeof 查附件占比 }) {
   const [数据, set数据] = useState<附件占比结果 | null>(null);
@@ -27,7 +28,7 @@ export default function AttachUsageTab({ 查 }: { 查: typeof 查附件占比 })
       废 = true;
     };
   }, [查]);
-  if (错) return <Alert type="warning" showIcon message={错} />;
+  if (错) return <SchemeBar kind="warn" label="读取失败" role="alert">{错}</SchemeBar>;
   if (!数据) return <Spin />;
   const 总 = 数据.总字节;
   const 占 = (b: number) => (总 > 0 ? `${((b / 总) * 100).toFixed(1)}%` : "—");
@@ -42,11 +43,11 @@ export default function AttachUsageTab({ 查 }: { 查: typeof 查附件占比 })
     <div>
       <p>附件合计 {数据.总件数} 件，{体积(数据.总字节)}。统计含已删记录上的附件。</p>
       <h4>按部门</h4>
-      <Table size="small" rowKey="key" pagination={false} columns={列("部门")} dataSource={数据.按部门} />
+      <Table data-set-id="attach-usage.dept" size="small" rowKey="key" pagination={false} columns={列("部门")} dataSource={数据.按部门} />
       <h4>按文件类型</h4>
-      <Table size="small" rowKey="key" pagination={false} columns={列("文件类型")} dataSource={数据.按类型} />
+      <Table data-set-id="attach-usage.type" size="small" rowKey="key" pagination={false} columns={列("文件类型")} dataSource={数据.按类型} />
       <h4>按人</h4>
-      <Table size="small" rowKey="key" pagination={{ pageSize: 20, hideOnSinglePage: true }} columns={人列} dataSource={数据.按人} scroll={{ x: "max-content" }} />
+      <Table data-set-id="attach-usage.person" size="small" rowKey="key" pagination={{ pageSize: 20, hideOnSinglePage: true }} columns={人列} dataSource={数据.按人} scroll={{ x: "max-content" }} />
     </div>
   );
 }

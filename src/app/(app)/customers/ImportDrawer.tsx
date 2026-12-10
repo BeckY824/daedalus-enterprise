@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Alert, Drawer, Progress, Segmented, Steps, Typography, Upload } from "antd";
+import { Drawer, Progress, Segmented, Steps, Typography, Upload } from "antd";
 import { InboxOutlined } from "@ant-design/icons";
 import { 解析CSV带行号, 解码CSV, 成表, 文件太大, 读不出来的话, 只导了前面的话, 行数上限, 列数上限 } from "@/lib/import/parse";
 import { 字段表, 猜列, type 字段名 } from "@/lib/import/fields";
@@ -11,6 +11,7 @@ import { 预览导入, 分段导入, 暂存导入表, 撤销批次, type 预览,
 import { 粘成表格, 猜列建议, 导入认列状态 } from "./ai";
 import { 外贸精简, type BusinessConfig } from "@/lib/business-config";
 import { 页脚, 粘贴面板, 对列, 复核, 确认, 按处置, 回收站提示, 撞已有清单 } from "./import-steps";
+import { SchemeBar } from "@/components/SchemeC";
 import { clearJob, runJob } from "@/lib/ai-jobs";
 import { 出错原话, 是旧版本动作错, 动作出错话 } from "@/lib/stale-deploy";
 
@@ -635,12 +636,10 @@ export default function ImportDrawer({
       )}
 
       {步 === 3 && 中断 && (
-        <Alert
-          type="warning"
-          showIcon
-          style={{ marginBottom: 16 }}
-          title={中断.续.batchId && 中断.共 ? `导到第 ${中断.续.起.toLocaleString()} / ${中断.共.toLocaleString()} 条时停下了` : "导入没能开始"}
-          description={
+        <div className="sc-bar-multi sc-check-gap">
+        <SchemeBar kind="warn" label="中断" role="alert" testid="import-interrupt">
+          <b>{中断.续.batchId && 中断.共 ? `导到第 ${中断.续.起.toLocaleString()} / ${中断.共.toLocaleString()} 条时停下了` : "导入没能开始"}</b>
+          {
             <>
               <div>原因：{中断.原因}。</div>
               {中断.续.batchId ? (
@@ -653,7 +652,8 @@ export default function ImportDrawer({
               )}
             </>
           }
-        />
+        </SchemeBar>
+        </div>
       )}
       {步 === 3 && 进度 && (
         <div data-testid="import-progress" style={{ marginBottom: 16 }}>
@@ -669,22 +669,22 @@ export default function ImportDrawer({
         </div>
       )}
       {步 === 3 && 现看 && !进度 && !中断?.续.batchId && 只导了前面的话(截断了, 数据.length) && (
-        <Alert type="warning" showIcon style={{ marginBottom: 12 }} title={只导了前面的话(截断了, 数据.length)} />
+        <div className="sc-check-gap"><SchemeBar kind="warn" label="只读了前面" testid="import-truncated">{只导了前面的话(截断了, 数据.length)}</SchemeBar></div>
       )}
       {步 === 3 && 现看 && !进度 && !中断?.续.batchId && <确认 {...{ 重复行, set重复行, b }} 看={现看} 粘贴={文件名.startsWith("粘贴的文本")} />}
 
       {步 === 4 && 结果 && (
         <div>
-          <Alert
-            type="success"
-            showIcon
-            title="导完了"
-            description={`新建 ${结果.新建.toLocaleString()} 条，补空 ${结果.补空.toLocaleString()} 条，跳过 ${结果.跳过.toLocaleString()} 条${结果.回收站里 ? `（其中 ${结果.回收站里.toLocaleString()} 条号码在回收站）` : ""}，${结果.进不了.toLocaleString()} 条没进来。`}
-          />
+          <div className="sc-bar-multi sc-check-gap">
+          <SchemeBar kind="ok" label="完成" testid="import-done">
+            <b>导完了</b>
+            <div>{`新建 ${结果.新建.toLocaleString()} 条，补空 ${结果.补空.toLocaleString()} 条，跳过 ${结果.跳过.toLocaleString()} 条${结果.回收站里 ? `（其中 ${结果.回收站里.toLocaleString()} 条号码在回收站）` : ""}，${结果.进不了.toLocaleString()} 条没进来。`}</div>
+          </SchemeBar>
+          </div>
           <回收站提示 几行={结果.回收站里 ?? 0} b={b} 导完 />
           <撞已有清单 撞={结果.撞已有} 共={结果.跳过 - (结果.回收站里 ?? 0)} 粘贴={文件名.startsWith("粘贴的文本")} b={b} 导完 />
           {只导了前面的话(截断了, 数据.length) && (
-            <Alert type="warning" showIcon style={{ marginTop: 12 }} title={只导了前面的话(截断了, 数据.length)} />
+            <div className="sc-check-gap"><SchemeBar kind="warn" label="只读了前面" testid="import-truncated-done">{只导了前面的话(截断了, 数据.length)}</SchemeBar></div>
           )}
           {结果.新建 + 结果.补空 > 0 && <Typography.Paragraph type="secondary" style={{ fontSize: 13, marginTop: 14 }}>
             导错了可以整批撤销：新建的删掉、补上的还原。

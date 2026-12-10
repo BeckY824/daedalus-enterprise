@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { Tooltip } from "antd";
 import { useCopy } from "@/lib/clipboard";
-import { CopyOutlined, ReloadOutlined, LockOutlined } from "@ant-design/icons";
+import { CopyOutlined, ReloadOutlined, LockOutlined, CheckCircleOutlined, ExclamationCircleOutlined, LoadingOutlined } from "@ant-design/icons";
 import ProposalCard, { type 卡况 } from "@/components/ProposalCard";
 import ProposalBatch from "@/components/ProposalBatch";
 import { 对话截图 } from "@/lib/card-scan/originals";
@@ -28,6 +28,7 @@ import { 认死胡同 } from "@/lib/ask-dead-end";
 import type { StepEvent } from "@/lib/ai-steps";
 import { dayjs } from "@/lib/utils";
 import { 起草, 草稿键, useCopyDraft } from "@/lib/draft-jobs";
+import UserAvatar from "@/components/UserAvatar";
 import AiCost, { useAiOutOfCredits } from "@/components/AiCost";
 import ResearchRun, { ResearchPick } from "@/components/research/ResearchRun";
 import ResearchPerson from "@/components/research/ResearchPerson";
@@ -125,7 +126,7 @@ function 滚到(el: HTMLElement | null, 位置: "start" | "end") {
     return;
   }
   const 相对 = el.getBoundingClientRect().top - 容器.getBoundingClientRect().top + 容器.scrollTop;
-  容器.scrollTo({ top: Math.max(0, 相对), behavior: "smooth" });
+  容器.scrollTo({ top: Math.max(0, Math.round(相对)), behavior: "smooth" });
 }
 
 export default function TurnView({
@@ -136,6 +137,7 @@ export default function TurnView({
   on选定,
   on改,
   scrollOnMount,
+  userName,
 }: {
   turn: Turn;
   onRetry: () => void;
@@ -146,6 +148,8 @@ export default function TurnView({
   /** 只有人名 + 电话那一轮：点选了候选公司（接着背调）/「其实是公司名」 */
   on改?: (patch: Partial<Turn>) => void;
   scrollOnMount: boolean;
+  /** 当前账号名：「你的话」旁边的头像和左栏账号行同一个组件（UserAvatar） */
+  userName?: string;
 }) {
   const b = useBusiness();
   const 复制 = useCopy();
@@ -154,6 +158,10 @@ export default function TurnView({
   const job = useJob<StreamJob<AgentAnswer>>(`home:${turn.id}`);
   const ref = useRef<HTMLDivElement>(null);
   const done = job?.status === "done" || job?.status === "error";
+  /** 已读小勾（飞书式）：服务端收到这一问、开始回话（有过程步、有字、背调有状态）= 已读；还没动静 = 发送中；没收到就出错 = 失败 */
+  const 送达: 送达态 = job?.status === "done" || (job?.value && ((job.value.steps?.length ?? 0) > 0 || Boolean(job.value.text) || Boolean(job.value.research)))
+    ? "已读"
+    : job?.status === "error" ? "失败" : "发送中";
   /** 这一轮每张建议卡现在什么状态（卡片自己报上来）：还有没处理的，状态条就是「等你确认」 */
   const [卡况们, set卡况们] = useState<Record<string, 卡况>>({});
   const 报卡 = useCallback((id: string, 况: 卡况) => set卡况们((m) => (m[id]?.状态 === 况.状态 ? m : { ...m, [id]: 况 })), []);
@@ -327,9 +335,8 @@ export default function TurnView({
   if (turn.kind === "research" && (turn.公司 || turn.待选 || turn.人)) {
     return (
       <div ref={ref} className={`cli-turn${scrollOnMount ? " cli-turn-new" : ""}`}>
-        <div className="cli-user">
-          <div className="cli-bubble">{turn.question}</div>
-        </div>
+        <UserMsg question={turn.question} userName={userName} 送达={送达} />
+        <AiMsg>
         {turn.公司 ? (
           <ResearchRun
             jobKey={`home:${turn.id}`}
@@ -366,15 +373,15 @@ export default function TurnView({
             <span className="cli-bar-t">{whenLabel(turn.at)}</span>
           </div>
         )}
+        </AiMsg>
       </div>
     );
   }
 
   return (
     <div ref={ref} className={`cli-turn${scrollOnMount ? " cli-turn-new" : ""}`}>
-      <div className="cli-user">
-        <div className="cli-bubble">{turn.question}</div>
-      </div>
+      <UserMsg question={turn.question} userName={userName} 送达={送达} />
+      <AiMsg>
 
       {turn.queued && (
         <div className="cli-step">
@@ -503,6 +510,35 @@ export default function TurnView({
           <span className="cli-bar-t">{whenLabel(turn.at)}</span>
         </div>
       )}
+      </AiMsg>
+    </div>
+  );
+}
+
+type 送达态 = "发送中" | "已读" | "失败";
+
+/**
+ * 你的话：右侧浅蓝气泡 + 右边你的头像（和左栏账号行同一个 UserAvatar）；气泡左边是已读小勾（飞书式）。
+ * 发送中 = 空心圈转着，已读 = 圆圈勾，失败 = 红色叹号圈（出错样式照旧在回答区里写原因）
+ */
+function UserMsg({ question, userName, 送达 }: { question: string; userName?: string; 送达: 送达态 }) {
+  return (
+    <div className="cli-user">
+      <span className={`cli-read cli-read-${送达 === "已读" ? "ok" : 送达 === "失败" ? "fail" : "wait"}`} role="img" aria-label={送达 === "已读" ? "已读" : 送达 === "失败" ? "没发出去" : "发送中"}>
+        {送达 === "已读" ? <CheckCircleOutlined /> : 送达 === "失败" ? <ExclamationCircleOutlined /> : <LoadingOutlined />}
+      </span>
+      <div className="cli-bubble">{question}</div>
+      {userName ? <UserAvatar name={userName} size={36} fontSize={14} /> : null}
+    </div>
+  );
+}
+
+/** 助手的话：左边「X³」头像（纯前端生成），右边灰气泡，里面是过程、回答、卡片、底栏 */
+function AiMsg({ children }: { children: React.ReactNode }) {
+  return (
+    <div className="cli-ai">
+      <span className="cli-ai-av" aria-hidden>X³</span>
+      <div className="cli-ai-bub">{children}</div>
     </div>
   );
 }

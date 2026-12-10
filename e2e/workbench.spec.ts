@@ -110,8 +110,9 @@ test("对话历史：中栏列着问过的，点一条能把它读回来", async
   // 中栏在，标题是「对话」，里面有那一条
   const 中栏 = page.locator("aside.pane");
   await expect(中栏.locator(".pane-t")).toContainText("对话");
-  // exact：那一行旁边还有一颗「… 的操作」，不加会同时命中两个
-  await 中栏.getByRole("button", { name: "这个月谁签得最多", exact: true }).click();
+  // 12-07 起每一行行尾都带时间（「标题 09:30」是按钮的可读名）；以标题开头 + 时间结尾认，不会同时命中旁边那颗「… 的操作」
+  const 这一条 = 中栏.getByRole("button", { name: /^这个月谁签得最多 \d{2}[:-]\d{2}$/ });
+  await 这一条.click();
 
   // 地址跟着走，问和答都读回来了
   await expect(page).toHaveURL(new RegExp(`\\?c=${c.id}`));
@@ -122,7 +123,7 @@ test("对话历史：中栏列着问过的，点一条能把它读回来", async
   await 中栏.getByRole("button", { name: "新建对话" }).click();
   await expect(page).toHaveURL(/\/dashboard$/);
   await expect(page.locator(".cli-turn")).toHaveCount(0);
-  await expect(中栏.getByRole("button", { name: "这个月谁签得最多", exact: true })).toBeVisible();
+  await expect(这一条).toBeVisible();
 });
 
 test("空库首页：一张「开始」卡，整页只有一个主按钮，没有指标卡", async ({ page }) => {
@@ -604,8 +605,13 @@ test("数据页只剩面板那一个输入框，正文里不再有第二个", as
   await expect(page.getByPlaceholder(/^问一个数/)).toHaveCount(0);
 
   // 面板那个还在，而且**只有它**——.cli-input 全站只该在面板里出现这一次。
-  // e2e 的窗口是 1280，不到 1600 面板默认收着（见 AppShell 的 面板放不下），先从左栏打开
-  await page.getByRole("navigation", { name: "主导航" }).getByRole("button", { name: /打开 AI 面板/ }).click();
+  // 面板默认收着（企业版是浮窗）；12-07 起左栏那颗「打开 AI 面板」没了，用快捷键 ⌘J 打开
+  await page.waitForSelector("main");
+  await page.locator("body").click();
+  await expect(async () => {
+    if (!(await page.locator("aside.dock").isVisible())) await page.keyboard.press("ControlOrMeta+j");
+    await expect(page.locator("aside.dock")).toBeVisible({ timeout: 1500 });
+  }).toPass({ timeout: 15_000 });
   await expect(page.locator("aside.dock .cli-input textarea")).toBeVisible();
   await expect(page.locator(".cli-input textarea")).toHaveCount(1);
 
@@ -723,24 +729,20 @@ test("直接打开 /dashboard?q=…：不自动发问，问题填在输入框里
   await expect(page.locator(".cli-bubble")).toHaveCount(0);
 });
 
-test("设置：左目录分两组、带搜索，一页上只有一列目录", async ({ page }) => {
+test("设置：左目录分组（一组一页）、带搜索，一页上只有一列目录", async ({ page }) => {
+  test.skip(process.env.CRM_ENTERPRISE !== "1", "这个仓库只发企业版，设置页的组表按企业版写");
   await 登录(page, 管理员);
   await page.goto("/settings");
   await page.waitForSelector(".set-nav");
-  // 顺序按分组走，不按代码里谁先写。「我自己的」在前，「整个团队的」在后
-  // 限定在正文里：流式渲染时 Next 会先把新内容放进 body 下一块隐藏的容器再挪过来，
+  // 12-07 起设置页「一组一页」：左栏先列「组」按钮（我的 / 成员与部门 / 项目与公海 / 业务与 AI / 数据与记录；线索分配组要有配额才出现），
+  // 当前组（默认「我的」）底下才列它的段。限定在正文里：流式渲染时 Next 会先把新内容放进 body 下一块隐藏的容器再挪过来，
   // allInnerTexts 连隐藏的也读，赶上那一瞬间就是两份
-  const 项 = await page.locator("main .set-nav-i b").allInnerTexts();
-  // 企业版多五项：组织架构（部门、业务角色）、项目模式（企业版锁定只用项目，组织规则和字典在这一栏）、客户回收（客户三态的开关、天数、占位词，C16；三态关着也在，开关就在这里）、企业版导入（迁老系统的数据）、回收站（P9）
-  expect(项).toEqual(
-    process.env.CRM_ENTERPRISE === "1"
-      // 11-15 起按「我要做什么」分组（原型 st.role，P-界面-46）：我自己 / 团队与权限 / 线索和公海 / 业务与 AI / 数据；「我能做什么」（本人权限）摆在我自己那组
-      ? ["个人资料", "登录与密码", "快捷键", "外观", "我能做什么", "开关总览", "团队成员", "组织架构", "授权信息", "系统自检", "客户回收", "项目模式", "业务配置", "AI 接入", "导入记录", "企业版导入", "导出记录", "合并台账", "回收站", "操作日志"]
-      : ["个人资料", "登录与密码", "快捷键", "外观", "团队成员", "业务配置", "AI 接入", "导入记录", "导出记录", "操作日志"],
-  );
-  expect(await page.locator("main .set-nav-h").allInnerTexts()).toEqual(
-    process.env.CRM_ENTERPRISE === "1" ? ["我自己", "团队与权限", "线索和公海", "业务与 AI", "数据"] : ["个人", "工作区"],
-  );
+  // 前提：这个账号没有线索分配配额，「线索分配」组不出现；出现了就先看是不是种子数据变了，别直接改下面的全等
+  expect(await page.locator("main .set-nav-grp b").allInnerTexts()).not.toContain("线索分配");
+  expect(await page.locator("main .set-nav-grp b").allInnerTexts()).toEqual(["我的", "成员与部门", "项目与公海", "业务与 AI", "数据与记录"]);
+  expect(await page.locator("main .set-nav-i b").allInnerTexts()).toEqual([
+    "我的", "个人资料", "登录与密码", "快捷键", "外观", "我能做什么", "授权信息", "成员与部门", "项目与公海", "业务与 AI", "数据与记录",
+  ]);
   // 中栏撤了：一页上摆两列目录，人得先弄清它们有什么区别
   await expect(page.locator("aside.pane")).toHaveCount(0);
   // 每一项都得说清自己管什么
@@ -751,9 +753,12 @@ test("设置：左目录分两组、带搜索，一页上只有一列目录", as
   // 搜索：项数多了之后，「知道它叫什么、不知道在哪一栏」才是最常见的来访
   // 限定在正文：流式出页时 body 下有一份藏着的同样内容
   await page.getByRole("main").getByLabel("搜索设置").fill("密码");
-  expect(await page.locator("main .set-nav-i b").allInnerTexts()).toEqual(["登录与密码"]);
-  // 搜的时候不摆组标题：那时要的是一份短名单，不是结构
-  await expect(page.locator("main .set-nav-h")).toHaveCount(0);
+  // 12-07 起搜索是项级的：命中的具体设置项（原密码、新密码…）和整栏「登录与密码」一起列出来，目录收成一份短名单
+  const 命中 = await page.locator("main .set-nav-i b").allInnerTexts();
+  expect(命中).toContain("登录与密码");
+  expect(命中.length).toBeLessThan(10);
+  // 搜的时候不摆组按钮：那时要的是一份短名单，不是结构
+  await expect(page.locator("main .set-nav-grp")).toHaveCount(0);
   await page.getByRole("main").getByLabel("搜索设置").fill("这个设置不存在");
   await expect(page.locator(".set-nav-empty")).toBeVisible();
 });
@@ -763,14 +768,15 @@ test("个人资料：不是管理员也能改自己的名字，改完整站跟�
   await 登录(page);
   await page.goto("/settings?tab=profile");
   await page.getByRole("main").getByLabel("名字", { exact: true }).fill("张三改过的名字");
+  // 一组一页：「我的」组里同页还有密码等段各自的「保存」，限定在个人资料那一段
   // antd 会在两个汉字中间插空格，按钮的无障碍名字是「保 存」——别处也是这么绕的
-  await page.getByRole("main").getByRole("button", { name: /保\s*存/ }).click();
+  await page.getByRole("main").locator("section#profile").getByRole("button", { name: /保\s*存/ }).click();
   // 11-15 起保存结果显示在按钮里（SaveButton：对勾 +「已保存」，同时读屏播报），不弹顶部提示
   await expect(page.getByRole("status").filter({ hasText: "已保存" })).toBeAttached();
   // 左下角那一行是同一个名字的另一处出口，revalidate 没生效的话它还是旧的
   await expect(page.locator(".rail-user b")).toHaveText("张三改过的名字");
   await page.getByRole("main").getByLabel("名字", { exact: true }).fill("张三");
-  await page.getByRole("main").getByRole("button", { name: /保\s*存/ }).click();
+  await page.getByRole("main").locator("section#profile").getByRole("button", { name: /保\s*存/ }).click();
   await expect(page.locator(".rail-user b")).toHaveText("张三");
 });
 
@@ -780,7 +786,8 @@ test("AI 接入：没测过连接就保存会先拦一下", async ({ page }) => 
   /* 上一条用例已经存过自己的 Key，所以这一页进来就停在「用你自己的」那一屏 */
   // 限定在正文：流式出页时 body 下有一份藏着的同样内容
   await page.getByRole("main").locator("#model").fill("e2e-model-2");
-  await page.getByRole("main").getByRole("button", { name: /保\s*存/ }).click();
+  // 一组一页：同页还有公司天数、能力权重等段落各自的「保存」，认 AI 接入那一颗
+  await page.getByRole("main").locator('[data-set-id="ai.act.aisettingstab1"]').click();
   await expect(page.getByRole("dialog")).toContainText("还没测试过连接");
   // 11-15 起拦的是后果框（ConsequenceDialog）：写明会影响全团队、Key 不对要等用的时候才发现，键是「取消 / 仍然保存」，不再有「先测一下」。点取消 = 不存，回去测
   await expect(page.getByRole("dialog")).toContainText("全团队");

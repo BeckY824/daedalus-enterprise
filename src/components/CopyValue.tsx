@@ -37,6 +37,7 @@ export default function CopyValue({
 
   async function 点(e: MouseEvent) {
     // 客户详情一行点了进编辑，列表一行点了开详情：点复制不算点这一行
+    e.preventDefault();
     e.stopPropagation();
     if (!(await 复制(value, `已复制${叫法}`))) return;
     set刚复制(true);

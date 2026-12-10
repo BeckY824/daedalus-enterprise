@@ -408,7 +408,6 @@ export default function LeadsView({
         筛选={
           <Space wrap size={[10, 10]}>
             <ListSearch
-              width={280}
               placeholder="线索名称 / 联系人 / 电话"
               value={f.keyword}
               onChange={(v) => setF({ ...f, keyword: v })}

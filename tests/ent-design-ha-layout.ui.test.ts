@@ -33,6 +33,8 @@ beforeAll(async () => {
     import { ComposerFoot, ComposerTop, SendKey } from '@/app/(app)/dashboard/ComposerParts';
     import HomeCards from '@/app/(app)/dashboard/HomeCards';
     import AwaitAssignTodo from '@/app/(app)/leads/AwaitAssignTodo';
+    import HomeTodoGroup from '@/app/(app)/dashboard/HomeTodoGroup';
+    import CapOverMark from '@/app/(app)/dashboard/CapOverMark';
     import CoachTopicTodo from '@/app/(app)/dashboard/CoachTopicTodo';
     import ReplyDueTodo from '@/app/(app)/dashboard/ReplyDueTodo';
     import AssignEtaLine from '@/app/(app)/dashboard/AssignEtaLine';
@@ -75,14 +77,19 @@ beforeAll(async () => {
         <><div className="cli cli-empty"><div className="cli-ck"><div className="cli-ck-g" ref={网格}>
           <div className="cli-col cli-frame">
             {待办 && <>
-              <AwaitAssignTodo 数据={{ 条数: 128, 最早: 今天串 + ' 09:30', 最早At: 京('09:30') }} />
+              {待办 === 4 && <><HomeTodoGroup
+                待分配={{ 条数: 3, 最早: 今天串 + ' 09:30', 最早At: 京('09:30') }}
+                待回复主题={{ 条数: 2, 最早: { at: new Date(今.getTime() - 3600_000).toISOString(), projectId: 'p1', title: '主题' + 长 } }}
+                待回复客户={{ 条数: 1, 最早: { projectId: 'p2', name: 长, 时: 今天串 + ' 21:00 – 22:00', 始: 京('21:00'), 终: 京('22:00'), 超时: false } }} />
+                <CapOverMark 们={[{ id: 'c1', name: '甲' + 长, 有: 12, 上限: 10, 超: 2 }]} /></>}
+              {待办 !== 3 && 待办 !== 4 && <AwaitAssignTodo 数据={{ 条数: 128, 最早: 今天串 + ' 09:30', 最早At: 京('09:30') }} />}
               {待办 === true && <CoachTopicTodo 数据={{ 条数: 12, 最早: { at: new Date(今.getTime() - 3600_000).toISOString(), projectId: 'p1', title: '主题' + 长 } }} />}
-              {待办 !== 1 && <ReplyDueTodo 数据={{ 条数: 8, 超时: 3, 最早: { projectId: 'p2', name: 长, 时: 今天串 + ' 21:00 – 22:00', 始: 京('21:00'), 终: 京('22:00'), 超时: true, 截止话: '请在 12-01 09:30 前记录一条有效沟通', 截止于: new Date(Date.now() + (3 * 60 + 20) * 60_000 + 30_000).toISOString() } }} />}
+              {待办 !== 1 && 待办 !== 4 && <ReplyDueTodo 数据={{ 条数: 8, 超时: 3, 最早: { projectId: 'p2', name: 长, 时: 今天串 + ' 21:00 – 22:00', 始: 京('21:00'), 终: 京('22:00'), 超时: true, 截止话: '请在 12-01 09:30 前记录一条有效沟通', 截止于: new Date(Date.now() + (3 * 60 + 20) * 60_000 + 30_000).toISOString() } }} />}
               {待办 === true && <VerifyInbox 首页 们={[
                 { projectId: 'p3', 项目: '超长项目名' + 长, 负责人: '负责人' + 长, 步: '市场复核', 无效原因: '其他：' + 长, 初判说明: '说明' + 长, 复核说明: null, 异议说明: null, 更新于: new Date(今.getTime() - 2 * 86400_000).toISOString() },
                 { projectId: 'p4', 项目: '二号', 负责人: '乙', 步: '销售终验', 无效原因: null, 初判说明: null, 复核说明: null, 异议说明: null, 更新于: 今.toISOString() },
               ]} />}
-              {待办 === true && <AssignEtaLine 轮到={{ 数: 128, 待补: 2, 放弃待补: 1 }} />}
+              {(待办 === true || 待办 === 3) && <AssignEtaLine 轮到={{ 数: 128, 待补: 2, 放弃待补: 1 }} />}
             </>}
             <Welcome userName={短名 ? "测试员" : "测试员" + 长} context="" 欢迎={"欢迎使用 测试产品"} 示例槽={set槽} />
             <div className="cli-composer">
@@ -113,7 +120,7 @@ beforeAll(async () => {
 afterAll(async () => { await browser?.close(); });
 
 const 卡数 = { "month-new": 591, key: 123, "no-follow": 4802, "due-soon": 0 };
-async function 开(o: { 宽: number; 高?: number; 待办?: boolean | 1 | 2; 壳?: boolean; 短名?: boolean; 晚到?: boolean; 进场?: boolean }): Promise<{ page: Page; errors: string[] }> {
+async function 开(o: { 宽: number; 高?: number; 待办?: boolean | 1 | 2 | 3 | 4; 壳?: boolean; 短名?: boolean; 晚到?: boolean; 进场?: boolean }): Promise<{ page: Page; errors: string[] }> {
   const page = await browser.newPage({ viewport: { width: o.宽, height: o.高 ?? 900 }, reducedMotion: "reduce", timezoneId: "Europe/London" });
   page.setDefaultTimeout(5000);
   const errors: string[] = []; page.on("pageerror", (e) => errors.push(e.message));
@@ -143,32 +150,41 @@ for (const 宽 of [1024, 1280, 1366, 390]) {
     try {
       expect(await 不横滚(page)).toBe(true);
       // 顶部提示：五种都是同一种行（home-cth-todo），待复核不再是带表头的卡
-      expect(await page.locator(".cli-frame .home-cth-todo").count()).toBe(6);
+      // 方案 C（12-07）：自动分配改成贴内容宽的 .sc-status 胶囊，不再是 home-cth-todo 行，所以这一类剩 5 行
+      expect(await page.locator(".cli-frame .home-cth-todo").count()).toBe(5);
       expect(await page.locator(".cli-frame [data-testid=verify-inbox] .ant-card").count()).toBe(0);
       // 量词「N 条」、smartTime
       expect(await page.getByTestId("home-await-assign").textContent()).toContain("待分配新线索 128 条最早 今天 09:30");
       expect(await page.getByTestId("home-coach-topics").textContent()).toMatch(/待回复主题 12 条最早 (今天|昨天)/);
       expect(await page.getByTestId("home-reply-due").textContent()).toContain("待回复客户 8 条（超时 3 条）还剩 3 小时 20 分 · ");
       // 剩余时间（E-597 四.1，钟点在悬停）在名字前、长客户名也不被省略号吃掉（整段落在可见区内）
-      const 截 = await page.getByTestId("home-reply-due-by").evaluate((el) => {
-        const s = el.parentElement!; const r = el.getBoundingClientRect(); const sr = s.getBoundingClientRect();
-        return { 字: el.textContent, 可见: r.left >= sr.left - 1 && r.right <= sr.right + 1 && r.top >= sr.top - 1 && r.bottom <= sr.bottom + 1 };
-      });
-      expect(截, JSON.stringify(截)).toMatchObject({ 字: "还剩 3 小时 20 分", 可见: true });
+      // 手机（≤480）待回复客户收成胶囊、说明进 ⓘ，行里那截说明不显示（下面单独一条用例量）
+      if (宽 === 390) {
+        expect(await page.getByTestId("home-reply-due").getByRole("button", { name: /还剩 3 小时 20 分/ }).count()).toBe(1);
+        expect(await page.getByTestId("home-reply-due-by").isVisible()).toBe(false);
+      }
+      // 电脑宽度才量：剩余时间整段落在说明可见区内（手机 ≤480 说明不显示，已在上面按 ⓘ 断言）
+      if (宽 !== 390) {
+        const 截 = await page.getByTestId("home-reply-due-by").evaluate((el) => {
+          const s = el.parentElement!; const r = el.getBoundingClientRect(); const sr = s.getBoundingClientRect();
+          return { 字: el.textContent, 可见: r.left >= sr.left - 1 && r.right <= sr.right + 1 && r.top >= sr.top - 1 && r.bottom <= sr.bottom + 1 };
+        });
+        expect(截, JSON.stringify(截)).toMatchObject({ 字: "还剩 3 小时 20 分", 可见: true });
+      }
       expect(await page.getByTestId("verify-row-p3").textContent()).toContain(" · 2 天前 · 无效原因");
       // 时间不拆行、整段看得见（不被省略号吃掉，不掉到下一行一半）
-      const 时们 = await page.locator(".cli-frame .home-cth-todo-time").evaluateAll((els) => els.map((el) => {
+      const 时们 = await page.locator(".cli-frame .home-cth-todo .home-cth-todo-time:visible").evaluateAll((els) => els.map((el) => {
         const 行 = el.closest(".home-cth-todo")!.getBoundingClientRect(); const s = el.parentElement!; const rs = el.getClientRects();
         return { 字: el.textContent, 一行: rs.length === 1, 在行内: el.getBoundingClientRect().right <= 行.right + 1, 段没截: s.scrollWidth <= s.clientWidth + 1 || getComputedStyle(s).textOverflow !== "ellipsis" };
       }));
-      expect(时们.length).toBe(5);
+      // 方案 C：手机 ≤480 待分配 / 待回复主题 / 待回复客户三条的说明整句进 ⓘ（行里不摆时间），剩两行待复核照摆；电脑五行都摆
+      expect(时们.length).toBe(宽 === 390 ? 2 : 5);
       for (const t of 时们) expect(t, JSON.stringify(t)).toMatchObject({ 一行: true, 在行内: true });
       // 手机：说明整句折行，不省略（H-新14）
       if (宽 === 390) for (const t of 时们) expect(t.段没截, JSON.stringify(t)).toBe(true);
-      // H-新8：自动分配粗的只有「自动分配：前面约 N 条轮到你」，待补和估算说明是灰字
-      expect(await page.locator(".home-eta-t").textContent()).toBe("自动分配：前面约 128 条轮到你");
-      expect(await page.locator(".home-eta-note").textContent()).toBe("判无效待补 1 条、放弃记的待补 1 条，优先补给你 · 这是估算：指定分配、有人暂停或新同事加入都会让它变");
-      expect(await page.locator(".home-eta-note").evaluate((e) => getComputedStyle(e).fontWeight)).toBe("400");
+      // 方案 C：自动分配只留结论，待补是轻胶囊，估算 / 规则说明收进 ⓘ（aria-label 承载）
+      expect(await page.getByTestId("home-assign-eta").textContent()).toBe("自动分配 · 前面约 128 条轮到你待补 2 条");
+      expect(await page.getByTestId("home-assign-eta").getByRole("button", { name: /判无效待补 1 条、放弃记的待补 1 条，优先补给你 · 这是估算/ }).count()).toBe(1);
       // 关键按钮命中自己
       expect(await 点得中(page, ".home-verify-a .ant-btn")).toEqual([true, true]);
       expect(await 点得中(page, ".home-cth-todo-a")).not.toContain(false);
@@ -190,6 +206,11 @@ it.each([390, 375])("%ipx（照 AppShell 外壳）：问答框左右各留 12、
   const { page, errors } = await 开({ 宽, 壳: true });
   try {
     await page.evaluate(() => { (document.querySelector(".shell > nav") as HTMLElement).style.display = "none"; });
+    // 等布局稳定再量：.main 上有 transition: all，白卡外边距（:has(.cli-ck) 命中后 0 → 8）在过渡中会量到中间值；连续两次间隔 200ms 读到同一个框左才算稳（12 这个数不放宽）
+    await page.waitForFunction(() => new Promise<boolean>((ok) => {
+      const 左 = () => document.querySelector(".cli-ck .cli-frame")!.getBoundingClientRect().left;
+      const a = 左(); setTimeout(() => ok(a === 左()), 200);
+    }));
     const 原 = await page.evaluate(() => {
       const 框 = document.querySelector(".cli-ck .cli-frame")!.getBoundingClientRect();
       const 行 = document.querySelector(".cli-frame .home-cth-todo")!.getBoundingClientRect();
@@ -199,6 +220,48 @@ it.each([390, 375])("%ipx（照 AppShell 外壳）：问答框左右各留 12、
     expect(原.框右, JSON.stringify(原)).toBeCloseTo(原.页宽 - 12, 0);
     expect(Math.abs(原.行左距 - 原.行右距), JSON.stringify(原)).toBeLessThanOrEqual(1);
     expect(原.横滚).toBeLessThanOrEqual(0);
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});
+
+/* 手机 390：顶部提示（不含带操作的「新分到你」黄卡）只占两颗胶囊；待回复客户和自动分配同款、不叠罗汉、不横滚、和欢迎语隔开 */
+it("390：待回复客户 + 自动分配是单行白条 + 状态胶囊，合计不超两行、不横滚、离欢迎语 ≥12", async () => {
+  const { page, errors } = await 开({ 宽: 390, 壳: true, 待办: 3 });
+  try {
+    await page.evaluate(() => { (document.querySelector(".shell > nav") as HTMLElement).style.display = "none"; });
+    await page.waitForFunction(() => new Promise<boolean>((ok) => { const 左 = () => document.querySelector(".cli-ck .cli-frame")!.getBoundingClientRect().left; const a = 左(); setTimeout(() => ok(a === 左()), 200); }));
+    const 量 = await page.evaluate(() => {
+      const 框 = document.querySelector(".cli-ck .cli-frame")!.getBoundingClientRect();
+      const 甲 = document.querySelector<HTMLElement>("[data-testid=home-reply-due]")!;
+      const 乙 = document.querySelector<HTMLElement>("[data-testid=home-assign-eta]")!;
+      const 甲r = 甲.getBoundingClientRect(); const 乙r = 乙.getBoundingClientRect();
+      const 欢 = document.querySelector(".cli-frame .cli-welcome")!.getBoundingClientRect();
+      // 语义圆点：待回复客户的在琥珀胶囊 .sc-chip 上，自动分配状态胶囊的在自己身上，都是 ::before 画的
+      const 点 = (e: HTMLElement) => getComputedStyle(e.querySelector(".sc-chip") ?? e, "::before").content;
+      return {
+        甲高: 甲r.height, 乙高: 乙r.height, 总高: 乙r.bottom - 甲r.top, 甲有框: getComputedStyle(甲).borderTopWidth, 甲宽: 甲r.width, 乙宽: 乙r.width, 框宽: 框.width,
+        甲在框内: 甲r.left >= 框.left - 1 && 甲r.right <= 框.right + 1, 乙在框内: 乙r.left >= 框.left - 1 && 乙r.right <= 框.right + 1,
+        离欢迎语: 欢.top - 乙r.bottom, 点们: [点(甲), 点(乙)], 说明显示: !!甲.querySelector<HTMLElement>(".home-cth-todo-s")!.getClientRects().length,
+        横滚: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      };
+    });
+    const 说 = JSON.stringify(量);
+    expect(量.甲高, 说).toBeLessThanOrEqual(42);
+    expect(量.甲高, 说).toBeGreaterThanOrEqual(38);
+    expect(量.乙高, 说).toBeLessThanOrEqual(36);
+    expect(量.总高, 说).toBeLessThanOrEqual(量.甲高 + 量.乙高 + 8);
+    expect(量.甲有框, 说).toBe("0px");
+    expect(量.点们.every((c: string) => c && c !== "none"), 说).toBe(true);
+    expect(量.乙宽, 说).toBeLessThan(量.框宽 - 8);
+    expect(量.甲在框内 && 量.乙在框内, 说).toBe(true);
+    expect(量.说明显示, 说).toBe(false);
+    expect(量.离欢迎语, 说).toBeGreaterThanOrEqual(12);
+    expect(量.横滚, 说).toBeLessThanOrEqual(0);
+    expect(await page.getByTestId("home-reply-due").textContent()).toContain("去联系 ›");
+    expect(await 点得中(page, "[data-testid=home-reply-due] .home-cth-todo-a")).toEqual([true]);
+    // 指标卡描边、发送钮蓝、快捷问横排：390 宽不溢出
+    expect(await page.locator(".cli-frame-q .cli-q, .cli-frame .cli-q").evaluateAll((els) => els.every((e) => e.getBoundingClientRect().right <= innerWidth))).toBe(true);
+    expect(await 不横滚(page)).toBe(true);
     expect(errors).toEqual([]);
   } finally { await page.close(); }
 });
@@ -247,7 +310,14 @@ it("H-新4 / 新3 / 新5（1366 高 900）：整块上下居中；开命令表�
     await page.evaluate(() => (window as unknown as { __输: (v: string) => void }).__输(""));
     await page.waitForTimeout(300);
     expect(Math.abs(await 顶(page, ".cli-ck-g") - 组.t)).toBeLessThan(1.5);
-    expect(await page.locator(".cli-frame .cli-send").evaluate((e) => getComputedStyle(e).backgroundColor)).not.toBe("rgb(10, 102, 216)");
+    // 12-08 对稿：空输入时发送钮也是品牌蓝实心圆（稿），只是点不了（disabled）
+    expect(await page.locator(".cli-frame .cli-send").evaluate((e) => getComputedStyle(e).backgroundColor)).toBe("rgb(10, 102, 216)");
+    const 空钮 = await page.locator(".cli-frame .cli-send").evaluate((e) => ({ d: (e as HTMLButtonElement).disabled, o: parseFloat(getComputedStyle(e).opacity) }));
+    expect(空钮.d).toBe(true);
+    expect(空钮.o).toBeLessThan(1);
+    await page.evaluate(() => (window as unknown as { __输: (v: string) => void }).__输("你好"));
+    await page.waitForTimeout(200);
+    expect(await page.locator(".cli-frame .cli-send").evaluate((e) => parseFloat(getComputedStyle(e).opacity))).toBe(1);
   } finally { await page.close(); }
 });
 
@@ -394,3 +464,35 @@ it.each([
     } finally { await page.close(); }
   }
 });
+
+/* 方案 C 审后必改：待回复主题 / 待分配新线索 / 超上限 和「待回复客户」同款白条；同类 ≥2 种时顶上只一行汇总，点开才逐条列 */
+for (const 宽 of [1366, 390]) {
+  it(`${宽}：待分配 + 待回复主题 + 待回复客户同时有，顶上只一行汇总（≤42 高），点开逐条是同款白条（无框、有圆点胶囊、单行）；超上限条同款`, async () => {
+    const { page, errors } = await 开({ 宽, 待办: 4 });
+    try {
+      const 汇 = page.getByTestId("home-todo-sum");
+      expect(await 汇.count()).toBe(1);
+      expect((await 汇.boundingBox())!.height).toBeLessThanOrEqual(42);
+      expect(await 汇.innerText()).toContain("待分配新线索 3 条");
+      expect(await page.getByTestId("home-coach-topics").isVisible()).toBe(false);
+      expect(await page.getByTestId("home-reply-due").isVisible()).toBe(false);
+      await page.getByTestId("home-todo-toggle").click();
+      for (const id of ["home-await-assign", "home-coach-topics", "home-reply-due", "home-cap-over"]) {
+        const 条 = page.getByTestId(id);
+        expect(await 条.isVisible(), id).toBe(true);
+        const 量 = await 条.evaluate((el) => {
+          const r = el.getBoundingClientRect(); const cs = getComputedStyle(el); const 胶 = el.querySelector(".sc-chip");
+          return { 高: r.height, 框: cs.borderTopWidth, 阴影: cs.boxShadow !== "none", 点: 胶 ? getComputedStyle(胶, "::before").content : "无胶囊", 右: r.right, 看得见: r.right <= innerWidth + 1 };
+        });
+        const 说 = id + JSON.stringify(量);
+        expect(量.高, 说).toBeLessThanOrEqual(42);
+        expect(量.框, 说).toBe("0px");
+        expect(量.阴影, 说).toBe(true);
+        expect(量.点 !== "none" && 量.点 !== "无胶囊", 说).toBe(true);
+        expect(量.看得见, 说).toBe(true);
+      }
+      expect(await 不横滚(page)).toBe(true);
+      expect(errors).toEqual([]);
+    } finally { await page.close(); }
+  });
+}

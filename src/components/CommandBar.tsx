@@ -13,7 +13,9 @@ import { 换一位 } from "@/lib/roster";
 import { 公海入口 } from "@/lib/enterprise/nav";
 import { 没找到说法 } from "@/lib/cmdk";
 // 只引类型：搜索动作由 layout（服务端）当 prop 传进来，客户端包里不带服务端代码
-import type { 全局搜索结果 } from "@/app/(app)/global-search";
+import type { 全局搜索结果, 搜到的一条 } from "@/app/(app)/global-search";
+import { usePathname } from "next/navigation";
+import { 读最近客户, 记最近客户, 详情页客户id } from "@/lib/recent-customers";
 
 /**
  * ⌘K。
@@ -44,7 +46,7 @@ function 在输入框里(e: KeyboardEvent) {
   return t.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(t.tagName);
 }
 
-export default function CommandBar({ 有AI, 企业版项目 = false, 全局搜索 }: { 有AI: boolean; 企业版项目?: boolean; 全局搜索?: (q: string) => Promise<全局搜索结果> }) {
+export default function CommandBar({ 有AI, 企业版项目 = false, 全局搜索, 最近客户, 用户id }: { 有AI: boolean; 企业版项目?: boolean; 全局搜索?: (q: string) => Promise<全局搜索结果>; 最近客户?: (ids: string[]) => Promise<搜到的一条[]>; 用户id?: string }) {
   /** 去别的页 / 详情：等新页时顶上的条亮（lib/nav-pending.ts） */
   const 去页 = useNavGo();
   const b = useBusiness();
@@ -92,6 +94,22 @@ export default function CommandBar({ 有AI, 企业版项目 = false, 全局搜�
     [b, 企业版项目],
   );
 
+  /** K2-6：打开客户详情就记一笔（按当前用户分键，最多 20 条，最近在前）；只企业版项目模式记；切换视图（以别人身份查看）时 AppShell 不给用户id，就不记也不读 */
+  const 路径 = usePathname();
+  useEffect(() => {
+    const cid = 详情页客户id(路径);
+    if (企业版项目 && 用户id && cid) 记最近客户(window.localStorage, 用户id, cid);
+  }, [路径, 企业版项目, 用户id]);
+  /** 空态「最近访问的客户」：每次打开 ⌘K 取一回，名字由服务端按权限查（看不到的、已删的自然不在里面）；取不到就当没有 */
+  const [最近, set最近] = useState<搜到的一条[]>([]);
+  useEffect(() => {
+    if (!open || !企业版项目 || !全局搜索 || !最近客户 || !用户id) return;
+    const ids = 读最近客户(window.localStorage, 用户id);
+    let 作废 = false;
+    (ids.length ? 最近客户(ids) : Promise.resolve([] as 搜到的一条[])).then((r) => { if (!作废) set最近(r); }).catch(() => { if (!作废) set最近([]); });
+    return () => { 作废 = true; };
+  }, [open, 企业版项目, 全局搜索, 最近客户, 用户id]);
+
   const 命中 = useMemo(() => {
     const k = q.trim();
     if (!k) return 页面;
@@ -121,10 +139,12 @@ export default function CommandBar({ 有AI, 企业版项目 = false, 全局搜�
   /** 页面在前，搜到的客户 / 项目 / 联系人接在后面；上下键在这一整串里走 */
   const 行们 = useMemo(() => {
     const 页 = 命中.map((p) => ({ key: `页:${p.去}`, 名: p.名, 说明: p.说明, 去: p.去, 组: "" }));
+    if (!词 && 最近.length) return [...页, ...最近.map((x) => ({ key: `最近:${x.id}`, 名: x.name, 说明: x.附注 ?? "", 去: x.去, 组: `最近访问的${b.customer}` }))];
     if (!要搜 || !数据) return 页;
     const 组 = (名: string, xs: 全局搜索结果["客户"]) => xs.map((x) => ({ key: `${名}:${x.id}`, 名: x.name, 说明: x.附注 ?? "", 去: x.去, 组: 名 }));
-    return [...页, ...组(b.customer, 数据.客户), ...组("项目", 数据.项目), ...组("联系人", 数据.联系人)];
-  }, [命中, 数据, 要搜, b.customer]);
+    // 「设置」一组（E-1026）：服务端按身份只给进得去的栏；点了去设置页那一项（#<设置项 id>）
+    return [...页, ...组(b.customer, 数据.客户), ...组("项目", 数据.项目), ...组("联系人", 数据.联系人), ...组("设置", 数据.设置 ?? [])];
+  }, [命中, 数据, 要搜, b.customer, 词, 最近]);
 
   const 当问题 = 词.length >= 2 && 行们.length === 0 && !搜着;
   /** 打了字、页面没对上、也不在搜着：先说清楚没找到什么（11-03 C10-2），能问的照样给「问一句」 */
@@ -205,7 +225,7 @@ export default function CommandBar({ 有AI, 企业版项目 = false, 全局搜�
           <input
             autoFocus
             value={q}
-            placeholder={企业版项目 ? `跳到哪一页，搜${b.customer} / 项目 / 联系人，或者问一句` : "跳到哪一页，或者直接问一句"}
+            placeholder={企业版项目 ? `跳到哪一页，搜${b.customer} / 项目 / 联系人 / 设置，或者问一句` : "跳到哪一页，或者直接问一句"}
             onChange={(e) => {
               setQ(e.target.value);
               setIdx(0);
@@ -256,7 +276,7 @@ export default function CommandBar({ 有AI, 企业版项目 = false, 全局搜�
                   </button>
                 </motion.div>
               ))}
-              {要搜 && 搜着 && <div className="cmdk-sec">正在搜{b.customer}、项目、联系人…</div>}
+              {要搜 && 搜着 && <div className="cmdk-sec">正在搜{b.customer}、项目、联系人、设置…</div>}
             </LayoutGroup>
           )}
         </div>

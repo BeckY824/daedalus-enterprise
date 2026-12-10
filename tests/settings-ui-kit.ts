@@ -20,7 +20,7 @@ const plugin: Plugin = { name: "settings-stub", setup(b) {
     return { loader: "js", contents: [...名们].map((n) => `export const ${n}=async(...a)=>{(window.__calls??=[]).push([${JSON.stringify(n)},a]);return window.__act?window.__act(${JSON.stringify(n)},...a):{ok:true}};`).join("\n") };
   });
   b.onLoad({ filter: /.*/, namespace: "fixture" }, () => ({ loader: "js", resolveDir: process.cwd(), contents: `
-    export const useRouter=()=>({refresh(){(window.__refresh=(window.__refresh??0)+1)},push(){},back(){window.__back=(window.__back??0)+1},replace(){}});
+    export const useRouter=()=>({refresh(){(window.__refresh=(window.__refresh??0)+1)},push(h){(window.__pushed??=[]).push(h)},back(){window.__back=(window.__back??0)+1},replace(){}});
     import {useSyncExternalStore} from 'react';
     // 同 Next：原生 replaceState / pushState 改了地址，useSearchParams 跟着变
     for(const k of ['replaceState','pushState']){const o=history[k].bind(history);history[k]=(...a)=>{o(...a);dispatchEvent(new Event('__nav'))};}

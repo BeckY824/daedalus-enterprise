@@ -10,14 +10,18 @@
 import Link from "next/link";
 import { LinkPending } from "@/components/NavProgress";
 import { 待分配链接, 待分配筛名, type 待分配数 } from "@/lib/enterprise/await-assign-core";
+import { InfoTip, SchemeChip } from "@/components/SchemeC";
 import { smartTime } from "@/lib/utils";
 
 export default function AwaitAssignTodo({ 数据 }: { 数据: 待分配数 | null | undefined }) {
   if (!数据?.条数) return null;
+  const 最早话 = 数据.最早 ? (数据.最早At ? smartTime(数据.最早At) : 数据.最早) : null;
   return (
-    <div className="home-cth-todo home-cth-todo-one" role="status" data-testid="home-await-assign">
+    <div className="home-cth-todo" role="status" data-testid="home-await-assign" data-pill="await">
+      <SchemeChip kind="warn">待分配</SchemeChip>
       <span className="home-cth-todo-t">{待分配筛名} {数据.条数} 条</span>
-      {数据.最早 ? <span className="home-cth-todo-s">最早 <span className="home-cth-todo-time">{数据.最早At ? smartTime(数据.最早At) : 数据.最早}</span></span> : null}
+      {数据.最早 ? <span className="home-cth-todo-s">最早 <span className="home-cth-todo-time">{最早话}</span></span> : null}
+      <span className="home-reply-info"><InfoTip text={最早话 ? `${待分配筛名} ${数据.条数} 条 · 最早 ${最早话}` : `${待分配筛名} ${数据.条数} 条`} /></span>
       <Link className="link-strong home-cth-todo-a" href={待分配链接}>去分配 ›<LinkPending /></Link>
     </div>
   );

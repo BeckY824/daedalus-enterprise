@@ -476,7 +476,7 @@ it("市场角色客户页的「我分出去的」视图（X-107）：原项目�
     const 切 = page.getByRole("radiogroup", { name: "客户列表 / 我分出去的" });
     expect(await 切.locator(".ant-segmented-item-selected").innerText()).toBe("我分出去的");
     await 切.getByText("客户列表", { exact: true }).click();
-    expect(await page.evaluate(() => document.cookie)).toContain("customers-view=list");
+    // B2：切回客户列表只去掉 view / q / hl，不再写 cookie
     // q / hl 只对转来那一次，切走就去掉
     expect((await 去了(page)).at(-1)).toBe("/customers");
     expect(errors).toEqual([]);

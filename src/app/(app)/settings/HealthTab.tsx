@@ -18,7 +18,7 @@ export default function HealthTab() {
   const [数, 设数] = useState<自检结果 | null>(null);
   useEffect(() => {
     let 活 = true;
-    void 读系统自检().then((r) => 活 && 设数(r));
+    void 读系统自检().then((r) => 活 && 设数(r)).catch(() => {});
     return () => { 活 = false; };
   }, []);
   if (!数) return <Card title="系统自检" size="small" loading />;

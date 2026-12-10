@@ -47,8 +47,14 @@ it("企业版项目：左栏五个根目录、这个顺序；没有项目（11-1
   const { page, errors } = await 打开(true);
   const t = await 左栏(page);
   expect(t).not.toMatch(/商机|新线索|联系人|跟进|更多|数据/);
-  const 名 = await page.getByRole("navigation", { name: "主导航" }).locator("a.rail-item").evaluateAll((as) => as.map((a) => a.getAttribute("aria-label")));
-  expect(名).toEqual(["首页", "复盘", "渠道", "公海", "客户"]);
+  const 全部名 = await page.getByRole("navigation", { name: "主导航" }).locator("a.rail-item").evaluateAll((as) => as.map((a) => a.getAttribute("aria-label")));
+  // 「设置」是 12-07 外壳改版挪进左栏账号上方的固定底部入口（rail-settings），不算业务根目录：业务清单不变，设置单独断言，且排在最后
+  const 设置 = page.getByRole("navigation", { name: "主导航" }).locator("a.rail-settings");
+  expect(await 设置.count()).toBe(1);
+  expect(await 设置.getAttribute("aria-label")).toBe("设置");
+  expect(await 设置.getAttribute("href")).toBe("/settings");
+  expect(全部名.at(-1)).toBe("设置");
+  expect(全部名.filter((n) => n !== "设置")).toEqual(["首页", "复盘", "渠道", "公海", "客户"]);
   expect(await page.getByRole("navigation", { name: "主导航" }).getByRole("link", { name: "公海", exact: true }).getAttribute("href")).toBe("/pool");
   expect(errors).toEqual([]); await page.close();
 });

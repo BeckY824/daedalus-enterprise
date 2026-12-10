@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Button, Input, Space } from "antd";
+import { Button, Input, Space, Tooltip } from "antd";
 import { useConsequence } from "@/components/ConsequenceDialog";
 import { 设统计起算日期 } from "./org-actions";
 import { 起算在今天之后 } from "@/lib/enterprise/stats-start-pure";
@@ -61,15 +61,17 @@ export default function StatsStartRow({ 日期, 能改, 现在 }: { 日期: stri
     <div className="org-rule-sub" data-testid="org-stats-start">
       {后果框}
       <b className="org-hist-line">数据统计起算日</b>
-      <span className="org-hist-line org-hist-from-line" title={日期 ?? "不启用"} data-testid="org-stats-start-value">
-        {日期 ? `${日期} 起算` : "不启用"}
-      </span>
+      <Tooltip title={日期 ?? "不启用"}>
+        <span className="org-hist-line org-hist-from-line" data-testid="org-stats-start-value">
+          {日期 ? `${日期} 起算` : "不启用"}
+        </span>
+      </Tooltip>
       {能改 && (
         <Space wrap className="org-hist-ctl">
-          <Input type="date" value={日} disabled={忙} aria-label="数据统计起算日" data-testid="org-stats-start-input"
+          <Input data-set-id="org.stats_start" type="date" value={日} disabled={忙} aria-label="数据统计起算日" data-testid="org-stats-start-input"
             className="org-hist-date" onChange={(e) => set草稿({ 基于: 日期, 日: e.target.value })} />
-          <Button type="primary" disabled={忙 || !改了 || !日} data-testid="org-stats-start-save" onClick={() => void 存(日)}>保存</Button>
-          <Button disabled={忙 || !日期} data-testid="org-stats-start-clear" onClick={() => void 存(null)}>改成不启用</Button>
+          <Button data-set-id="org.act.statsstartrow1" type="primary" disabled={忙 || !改了 || !日} data-testid="org-stats-start-save" onClick={() => void 存(日)}>保存</Button>
+          <Button data-set-id="org.act.statsstartrow2" disabled={忙 || !日期} data-testid="org-stats-start-clear" onClick={() => void 存(null)}>改成不启用</Button>
         </Space>
       )}
       {错 && <p className="org-hist-err" role="alert">{错}</p>}

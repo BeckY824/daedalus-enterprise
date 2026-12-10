@@ -22,3 +22,17 @@ export function 换客户页看法(v: 客户页看法, 去: { push: (u: string) 
   if (location.pathname + location.search === 址) 去.refresh();
   else 去.push(址);
 }
+
+/** 市场角色客户页的视图写在地址上（UI-1208e B2）：不带 = 客户列表（默认），view=out = 我分出去的；刷新、前进后退、深链都落在同一边 */
+export const 市场视图参数 = { 键: "view", 我分出去的: "out" } as const;
+
+/** 市场角色在「客户列表 / 我分出去的」之间切：同一路由 /customers 只换 view，筛选留着（页码、排序两边各算各的，同 换客户页看法）；cookie 不再管这一对 */
+export function 换市场视图(去: "list" | "out", 路由: { push: (u: string) => void; refresh: () => void }, 另去掉: readonly string[] = []) {
+  const q = new URLSearchParams(location.search);
+  for (const k of ["page", "pageSize", "sort", "sortCurrency", "q", "hl", ...另去掉]) q.delete(k);
+  if (去 === "out") q.set(市场视图参数.键, 市场视图参数.我分出去的);
+  else q.delete(市场视图参数.键);
+  const 址 = q.size ? `/customers?${q}` : "/customers";
+  if (location.pathname + location.search === 址) 路由.refresh();
+  else 路由.push(址);
+}
