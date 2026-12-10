@@ -283,3 +283,20 @@ describe("四项取建档较早那家", () => {
     expect(await 读(a)).toMatchObject({ assignWay: "自持" });
   });
 });
+
+describe("预览建档日按北京日（T-0353）", () => {
+  it("北京凌晨 4:30（UTC 前一天 20:30）建档：预览显示北京日，和同一北京日 23:59 那家一致", async () => {
+    // 固定远期时刻（数字毫秒，不取真实今天）：从北京日起点往后数
+    const 日 = 86_400_000;
+    const 北京起点 = Math.floor((4_000_000_000_000 + 8 * 3_600_000) / 日) * 日 - 8 * 3_600_000;
+    const 跨日 = new Date(北京起点 + 4.5 * 3_600_000);
+    const 同日末 = new Date(北京起点 + 23.98 * 3_600_000);
+    const a = await 客户({ createdAt: 跨日 });
+    const b = await 客户({ createdAt: 同日末 });
+    const 行 = (await 合并预览(prisma, a, b, 乙)).并排.find((x) => x.格 === "建档时间")!;
+    expect(行.留下).toBe(行.并掉);
+    expect(行.不同).toBe(false);
+    // 北京日的「日」数字和 UTC 的不是同一天（这正是原来差一天的情形）
+    expect(Number(行.留下.slice(8))).not.toBe(跨日.getUTCDate());
+  });
+});
