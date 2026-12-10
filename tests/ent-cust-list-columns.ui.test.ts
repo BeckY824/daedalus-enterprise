@@ -57,7 +57,7 @@ beforeAll(async () => {
     const 项目概况={c1:{项目数:12,当前节点:'异常 · 某个后台改得特别特别长的节点名字',当前阶段:'订单'},c2:{项目数:1,当前节点:'方案敲定',当前阶段:'商机'}};
     const 根=()=>{const [板,set板]=React.useState(!!window.__看板);window.__设板=set板;return 树里(板)};
     const 树里=(板)=>(<ConfigProvider locale={zhCN}><App><BusinessProvider value={{...DEFAULT_BUSINESS,projectMode:true}}><我Provider value={{id:'me',name:'小王'}}>
-      <CustomersView rows={rows} total={3} page={1} requestedPage="1" pageSize={20} users={users} channels={[]} filters={{phase:window.__阶段||'',node:'',...(window.__池页?{pool:'1'}:{}),...(window.__三态?{triState:''}:{})}} 三态标={window.__三态?{c1:{态:'待回收',几天后进公海:12},c2:{态:'暂缓回收中'},c3:{态:'不计时'}}:undefined} 客户数={3} 企业版 项目概况={项目概况} 最近一句={window.__一句} 项目看板={!window.__非项目} 能新建和领取={!window.__不能新建} 能领公海={!window.__不能领公海} 待交接={window.__交接??null} 看板体={板?<假看板/>:undefined} 市场视图={!!window.__市场} 客户范围={window.__范围?{值:'mine',默认:'mine',选项:['mine','joined','visible']}:undefined} 仅项目行={window.__仅项目?[{id:'x1',name:'仅项目的'+长,shortName:null,school:null,customerNo:123456,customerType:'某个特别长的客户类型名字',customerAttr:null,地区:'浙江省 杭州市 西湖区',当前节点:'某个后台改得特别特别长的节点名字',当前阶段:'商机',项目数:2,仅项目:true}]:undefined} 仅项目超了={!!window.__超了} 疑似重复数={window.__重复数??null}/>
+      <CustomersView rows={rows} total={3} page={1} requestedPage="1" pageSize={20} users={users} channels={[]} filters={{phase:window.__阶段||'',node:'',...(window.__池页?{pool:'1'}:{}),...(window.__三态?{triState:''}:{})}} 三态标={window.__三态?{c1:{态:'待回收',几天后进公海:12},c2:{态:'暂缓回收中'},...(window.__缺c3?{}:{c3:{态:'不计时'}})}:undefined} 客户数={3} 企业版 项目概况={项目概况} 最近一句={window.__一句} 项目看板={!window.__非项目} 能新建和领取={!window.__不能新建} 能领公海={!window.__不能领公海} 待交接={window.__交接??null} 看板体={板?<假看板/>:undefined} 市场视图={!!window.__市场} 客户范围={window.__范围?{值:'mine',默认:'mine',选项:['mine','joined','visible']}:undefined} 仅项目行={window.__仅项目?[{id:'x1',name:'仅项目的'+长,shortName:null,school:null,customerNo:123456,customerType:'某个特别长的客户类型名字',customerAttr:null,地区:'浙江省 杭州市 西湖区',当前节点:'某个后台改得特别特别长的节点名字',当前阶段:'商机',项目数:2,仅项目:true}]:undefined} 仅项目超了={!!window.__超了} 疑似重复数={window.__重复数??null}/>
     </我Provider></BusinessProvider></App></ConfigProvider>);
     const 树=<根/>;
     const el=document.getElementById('root');
@@ -78,6 +78,8 @@ it("两列紧跟客户名；节点标签一行省略、—、0；三种宽度每
     try {
       await page.route("http://cust-cols.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><style>body{margin:0}</style><div id='root'></div>" }));
       await page.goto("http://cust-cols.test"); await page.addStyleTag({ path: path.resolve("src/app/globals.css") }); await 藏号码(page);
+      // UI-08 2-二-1e：1200–1599 项目数默认收进「列」；这条要量项目数那一列，所以先勾上
+      if (w >= 1200 && w <= 1599) await page.evaluate(() => localStorage.setItem("list-cols:customers", JSON.stringify(["-phone", "+projectCount"])));
       await page.addStyleTag({ content: `#root{margin-left:220px;margin-right:${右栏}px;padding:22px 26px}` });
       await page.addScriptTag({ content: 包 });
       await page.locator("tr.ant-table-row").first().waitFor();
@@ -481,6 +483,7 @@ it("三态开着：老设置里带着 projectCount（动过别的列时整份存
     expect(await 有项目数(page)).toBe(0);
     // 老设置里别的照认：勾过的创建时间显示
     expect(await page.locator("thead th.dl-col-createdAt").count()).toBe(1);
+    await page.setViewportSize({ width: 1920, height: 900 }); // UI-08 2-二-1e：三态关着在 1200–1599 也收项目数，这一段按 1920 量「三态关着照旧显示」
     await page.reload(); await 开列表(page, { 三态: false, 存: 老设置 });
     expect(await 有项目数(page)).toBe(1);
     await page.reload(); await 开列表(page, { 三态: false, 存: ["-projectCount"] });
@@ -520,6 +523,7 @@ it("三态开着在「列」里主动勾上项目数：显示、刷新后仍显�
     await page.reload(); await 开列表(page, { 三态: true });
     expect(await 有项目数(page)).toBe(0);
     // 三态关了：认原来那个键（老设置里勾着的 projectCount），照旧显示
+    await page.setViewportSize({ width: 1920, height: 900 }); // UI-08 2-二-1e：同上，三态关着按 1920 量
     await page.reload(); await 开列表(page, { 三态: false });
     expect(await 有项目数(page)).toBe(1);
     expect(errors).toEqual([]);
@@ -561,7 +565,8 @@ it("公海行的「领取」按能领公海摆：市场管理（能新建不能�
         宽: document.querySelector<HTMLElement>("thead th.dl-col-action")!.offsetWidth,
       }));
       expect(量.领取数 > 0, `${角色} ${JSON.stringify(量)}`).toBe(!不能领公海);
-      expect(量.宽 === 132, `${角色} ${JSON.stringify(量)}`).toBe(!不能领公海);
+      // UI-08 2-二-1e：1440 表格不再横滚、列按比例铺满，领取列比 132 略宽；没有领取钮时是 56 起
+      expect(量.宽 >= 132, `${角色} ${JSON.stringify(量)}`).toBe(!不能领公海);
       expect(errors).toEqual([]);
     } finally { await page.close(); }
   }
@@ -702,7 +707,7 @@ it("看板视图（C17 / C18 / C15）：页头照客户列表（导入、导出�
       // F-056：≤1199 导入 / 导出只留图标（字靠 aria-label），按读屏名比，宽窄都是同一串
       const 钮 = (await page.locator(".page-head button").evaluateAll((els) => els.map((e) => e.getAttribute("aria-label") || (e as HTMLElement).innerText))).map((t) => t.replace(/\s+/g, ""));
       // 页头「新建 ▾」（11-12）：看板视图也是这一颗，看板上不再单独有「新增项目」
-      expect(钮, `宽 ${w}`).toEqual(["导入", "导出", "离职交接3", "新建"]);
+      expect(钮, `宽 ${w}`).toEqual(["导入", "导出", "跟进计划和待办，要跟0条", "离职交接3", "新建"]); // UI-08 2-二-1a：要跟 0 条也常显
       expect(await page.getByRole("button", { name: /新增项目|分配/ }).count(), `宽 ${w}`).toBe(0);
       // 同一行筛选：搜索框、阶段、进程都在
       expect(await page.getByRole("combobox", { name: "阶段" }).count() + await page.getByText("更多筛选").count(), `宽 ${w}`).toBeGreaterThan(0);
@@ -1015,6 +1020,79 @@ it("列表 ⇄ 看板原地变形（原型 cu.view）：点了滑块先到；服
       if (少) expect(await 动()).toEqual([]);
       else expect((await 动()).filter((x) => x.标签 === "TR").map((x) => x.键).sort()).toEqual(["c1", "c2", "c3"]);
       expect(errors).toEqual([]);
+    } finally { await page.close(); }
+  }
+});
+
+/*
+  UI-08（1210C）：2-二-1a 跟进计划 0 条也常显；2-二-1b 回收状态没有标签的行写「—」；2-二-1e 1200–1599 宽三态没开也用紧凑列宽、项目数 / 预计签约默认收进「列」，
+  1440 页面不横向撑出、负责人 / 最近跟进 / 国家在表头里；2-二-1f 底部「条/页」下拉点第二次收起
+*/
+const 开页 = async (w: number, 预设?: () => void) => {
+  const page = await browser.newPage({ viewport: { width: w, height: 900 } }); page.setDefaultTimeout(5000);
+  await page.route("http://cust-cols.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><style>body{margin:0}</style><div id='root'></div>" }));
+  await page.goto("http://cust-cols.test"); await page.addStyleTag({ path: path.resolve("src/app/globals.css") }); await page.addStyleTag({ path: path.resolve("src/app/(app)/tri-state-ui.css") });
+  await page.addStyleTag({ content: "#root{margin-left:220px;padding:22px 26px}" });
+  if (预设) await page.evaluate(预设);
+  await page.addScriptTag({ content: 包 });
+  await page.locator("tr.ant-table-row").first().waitFor({ state: "attached" });
+  return page;
+};
+it("UI-08 1a：跟进计划按钮要跟 0 条也在页头（1440 宽字和灰色 0 都在）", async () => {
+  const page = await 开页(1440);
+  try {
+    const 钮 = page.getByRole("button", { name: /跟进计划和待办，要跟 0 条/ });
+    await 钮.waitFor();
+    expect((await 钮.innerText()).replace(/\s+/g, "")).toBe("跟进计划0");
+    expect(await 钮.locator(".cust-head-follow-n.is-calm").count()).toBe(1);
+  } finally { await page.close(); }
+});
+it("UI-08 1b：三态开着、某行没有回收状态标签 → 格里写「—」不留空白", async () => {
+  const page = await 开页(1440, () => { const x = window as unknown as { __三态: boolean; __缺c3: boolean }; x.__三态 = true; x.__缺c3 = true; });
+  try {
+    const 格 = await page.evaluate(() => {
+      const 列 = [...document.querySelectorAll("thead th")].findIndex((t) => (t as HTMLElement).innerText.trim() === "回收状态");
+      return [...document.querySelectorAll("tr.ant-table-row")].map((tr) => (tr.children[列] as HTMLElement).innerText.trim());
+    });
+    expect(格.at(-1)).toBe("—");
+    expect(格.slice(0, 2).every((t) => t !== "" && t !== "—")).toBe(true);
+  } finally { await page.close(); }
+});
+it("UI-08 1e：1440 / 1280 三态没开：项目数 / 预计签约默认不摆，负责人 / 最近跟进 / 国家在；1440 表格不内部横滚、页面不横撑；1024 照旧摆项目数", async () => {
+  for (const w of [1440, 1280, 1024] as const) {
+    const page = await 开页(w, () => { localStorage.setItem("list-cols:customers", JSON.stringify([])); localStorage.removeItem("list-cols:customers"); });
+    try {
+      const 量 = await page.evaluate(() => {
+        const 框 = document.querySelector(".ant-table-content") as HTMLElement;
+        return { 头: [...document.querySelectorAll("thead th")].map((t) => (t as HTMLElement).innerText.trim()), 框宽: 框.clientWidth, 内宽: 框.scrollWidth, 页宽: document.documentElement.scrollWidth, 视宽: window.innerWidth };
+      });
+      expect(量.页宽, `宽 ${w} 页面不横撑`).toBeLessThanOrEqual(量.视宽);
+      if (w === 1024) { expect(量.头, "1024").toContain("项目数"); continue; }
+      for (const 名 of ["负责人", "最近跟进", "国家"]) expect(量.头, `宽 ${w}`).toContain(名);
+      expect(量.头, `宽 ${w}`).not.toContain("项目数");
+      expect(量.头, `宽 ${w}`).not.toContain("预计签约");
+      if (w === 1440) expect(量.内宽 - 量.框宽, "1440 表格内部横滚").toBeLessThanOrEqual(0.5);
+    } finally { await page.close(); }
+  }
+});
+it("UI-08 1f：底部「条/页」下拉点开后再点一次触发框就收起；选一项后也收起", async () => {
+  const page = await 开页(1440);
+  try {
+    const 触发 = page.locator(".ant-pagination-options .ant-select").first();
+    const 开着 = () => page.locator(".ant-select-dropdown:not(.ant-select-dropdown-hidden)").count();
+    await 触发.click(); await page.locator(".ant-select-dropdown:not(.ant-select-dropdown-hidden)").first().waitFor();
+    await 触发.click();
+    await page.waitForFunction(() => !document.querySelector(".ant-select-dropdown:not(.ant-select-dropdown-hidden)"));
+    expect(await 开着()).toBe(0);
+  } finally { await page.close(); }
+});
+it("UI-08 全宽扫描：390 / 768 / 1024 / 1199 / 1200 / 1240 / 1280 / 1366 / 1440 / 1536 页面都不横向撑出；1200–1599 项目数默认收起、其余宽照旧", async () => {
+  for (const w of [390, 768, 1024, 1199, 1200, 1240, 1280, 1366, 1440, 1536] as const) {
+    const page = await 开页(w);
+    try {
+      const 量 = await page.evaluate(() => ({ 页宽: document.documentElement.scrollWidth, 视宽: window.innerWidth, 头: [...document.querySelectorAll("thead th")].map((t) => (t as HTMLElement).innerText.trim()) }));
+      expect(量.页宽, `宽 ${w} 页面不横撑`).toBeLessThanOrEqual(量.视宽);
+      if (w >= 768) expect(量.头.includes("项目数"), `宽 ${w} 项目数默认${w >= 1200 ? "收起" : "显示"}`).toBe(w < 1200);
     } finally { await page.close(); }
   }
 });

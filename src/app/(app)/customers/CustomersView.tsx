@@ -1007,7 +1007,10 @@ export default function CustomersView({
     三态关着列宽照旧（只有「项目数」放宽到表头三个字放得下）。这一页有公海里的客户时「负责人」不收（「公海（原 X）」要放得下）
   */
   const 三态挤 = 企业 && !!三态标;
-  const 宽 = (常: number, 三态开: number) => (三态挤 ? 三态开 : 常);
+  // UI-08 2-二-1e：1200–1599 宽（1440 / 1280）三态没开也用紧凑列宽、项目数 / 预计签约默认收进「列」（同三态开着的做法），负责人 / 最近跟进 / 国家不再被推出可视区；1024 及以下照旧内部横滚、不动
+  const 中宽 = useNarrow("(min-width: 1200px) and (max-width: 1599px)", true);
+  const 紧凑 = 三态挤 || (企业 && 中宽);
+  const 宽 = (常: number, 三态开: number) => (紧凑 ? 三态开 : 常);
   // D20：筛选行「只看…」胶囊同筛选控件一个高（32，.list-chip），不再各写各的内边距
   // L-新8：号码不再被省略号截掉——「联系电话」列宽按这一页最长的号码给（数字、+、空格按 0.62em，中文 1em；
   // 加格子左右留白 16 + 复制键 22），150 起、260 封顶，再长的才省略、悬停看全
@@ -1126,7 +1129,7 @@ export default function CustomersView({
       // 三态开着默认收进「列」（PR #384，用户定方案 A「收起项目数」）：给默认显示的「联系电话」腾位置，1280 宽内部横滚压在 80 以内、1366 不横滚。
       // 只认三态开着之后在「列」里主动勾出来的：列设置存的是全部可见列，三态开着动过任何一列的老设置都带着 projectCount，那不算主动。
       // 所以三态开着换一个存键「+projectCount」，老设置里的 projectCount 不算（留着不删，三态关了照旧生效）；勾上就一直显示，取消又收起。三态关着不变
-      title: "项目数", key: "projectCount", width: 72, ...(三态挤 ? { 默认: false, 存键: "+projectCount" } : {}),
+      title: "项目数", key: "projectCount", width: 72, ...(紧凑 ? { 默认: false, 存键: "+projectCount" } : {}),
       render: (_: unknown, r: CustomerRow) => <span className="nowrap">{项目概况[r.id]?.项目数 ?? 0}</span>,
     }] satisfies 列<CustomerRow>[] : []),
     /*
@@ -1138,7 +1141,7 @@ export default function CustomersView({
       title: "回收状态", key: "triState", width: 136,
       render: (_: unknown, r: CustomerRow) => {
         const x = 三态标[r.id];
-        return x ? <span className={`tri-tag tri-${x.态}`} title={三态标说明(x)}>{三态标字(x)}</span> : null;
+        return x ? <span className={`tri-tag tri-${x.态}`} title={三态标说明(x)}>{三态标字(x)}</span> : 空;
       },
     }] satisfies 列<CustomerRow>[] : []),
     // 企业版不摆院校·专业（10-28 去遗留 B2）
@@ -1165,7 +1168,7 @@ export default function CustomersView({
     // 外贸不摆预计签约（2026-10-05 外贸客户：「没有意义」——采购时间点看商机的询盘时间）
     // 三态开着默认收进「列」（11-17 客户抬头 PR-1）：给默认显示的「编号」腾位置，1280 宽照旧不出表格内部横滚；要看的人在「列」里勾回来
     ...(外贸 ? [] : [{
-      title: "预计签约", key: "expectedSignAt", dataIndex: "expectedSignAt", width: 宽(116, 100), ...(三态挤 ? { 默认: false } : {}),
+      title: "预计签约", key: "expectedSignAt", dataIndex: "expectedSignAt", width: 宽(116, 100), ...(紧凑 ? { 默认: false } : {}),
       render: (v: string | null) => <span className="muted nowrap">{有值(v) ? fmtDate(v) : 空值符}</span>,
     }]),
     /*
@@ -1390,12 +1393,12 @@ export default function CustomersView({
   const [计划挂过, set计划挂过] = useState(false);
   const 图标收了 = useNarrow("(min-width: 768px) and (max-width: 1199px)");
   const 跟进收了 = useNarrow("(max-width: 1439px)");
-  // F-056：左栏「客户」红数是今天到期 + 逾期的跟进计划、待办条数；客户列表里看不到这些条，在页头给个入口去跟进计划页（数到了且为 0 不占位；数晚到时先放同宽隐形占位，避免硬刷新页头跳）
+  // F-056：左栏「客户」红数是今天到期 + 逾期的跟进计划、待办条数；客户列表里看不到这些条，在页头给个入口去跟进计划页（UI-08 2-二-1a：数到了为 0 也常显，灰色 0，不再整个消失；数晚到时先放同宽隐形占位，避免硬刷新页头跳）
   const 跟进计划钮 = 要跟.未到 ? (
     <span key="followplans" aria-hidden className="cust-head-follow-ph">
       <Button tabIndex={-1} className="cust-head-follow" icon={<CalendarOutlined />}><span className="cust-head-follow-t">跟进计划</span><span className="cust-head-follow-n">00</span></Button>
     </span>
-  ) : 要跟数 > 0 && (
+  ) : (
     <Tooltip key="followplans" title={跟进收了 ? `跟进计划和待办：要跟 ${要跟数} 条${要跟.逾期 > 0 ? `（含逾期 ${要跟.逾期} 条）` : ""}` : undefined}>
         <Button className="cust-head-follow" icon={<CalendarOutlined />} onClick={() => { set计划挂过(true); set计划开着(true); }} aria-haspopup="dialog" aria-label={`跟进计划和待办，要跟 ${要跟数} 条${要跟.逾期 > 0 ? `（逾期 ${要跟.逾期}）` : ""}`}><span className="cust-head-follow-t">跟进计划</span><span className={要跟.逾期 > 0 ? "cust-head-follow-n" : "cust-head-follow-n is-calm"}>{要跟数 > 99 ? "99+" : 要跟数}</span></Button>
       </Tooltip>
