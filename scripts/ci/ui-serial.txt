@@ -1,35 +1,16 @@
 # 界面用例（*.ui.test.ts）在 mini 并发池里要留串行的文件（T-0217）。一行一个路径，# 开头为注释。
 # 入选条件：含 >=5 处 waitForTimeout（并发抢 CPU 易偶发红），或改全局状态（fake timers、page.clock、process.env 赋值、写临时文件）。
 # 清单由文本 grep 生成，放出一个文件前先在 mini 连跑 3 遍。
-tests/confirm-kit.ui.test.ts
-tests/ent-ai-float.ui.test.ts
 tests/ent-brief-rename.ui.test.ts
 tests/ent-chat-list-early.ui.test.ts
 tests/ent-coach-rec-recorder.ui.test.ts
 tests/ent-coach-rec-upload.ui.test.ts
-tests/ent-cust-detail-merge.ui.test.ts
 tests/ent-cust-list-columns.ui.test.ts
-tests/ent-cust-list-phone-state.ui.test.ts
-tests/ent-customer-prevnext.ui.test.ts
 tests/ent-d2-profile-host.ui.test.ts
-tests/ent-design-ca2-layout.ui.test.ts
-tests/ent-design-ga-layout.ui.test.ts
-tests/ent-design-ha-layout.ui.test.ts
-tests/ent-design-lb-layout.ui.test.ts
-tests/ent-design-rb-layout.ui.test.ts
-tests/ent-fill-a-filter-chip.ui.test.ts
-tests/ent-followup-project.ui.test.ts
-tests/ent-hc1-layout.ui.test.ts
-tests/ent-hc2a-retry-top.ui.test.ts
-tests/ent-project-detail.ui.test.ts
 tests/ent-project-inbox-undo.ui.test.ts
-tests/ent-review-tabs.ui.test.ts
-tests/ent-shell-look.ui.test.ts
-tests/feedback-1019.ui.test.ts
 tests/plans-pager.ui.test.ts
 tests/remediation-auth-prefill.ui.test.ts
 tests/remediation-business-clock.ui.test.ts
 tests/roster-refresh.ui.test.ts
-tests/stale-deploy.ui.test.ts
 tests/swap-guard.ui.test.ts
 tests/trade-basics.ui.test.ts
