@@ -432,3 +432,32 @@ it("[E-599 二] 不改理由、直接交：提交的是默认理由", async () =
     expect((await 窗<string[]>(page, "__调")).filter((x) => x.startsWith("驳回"))).toEqual(["驳回:c1|该客户已核实为无效，不予恢复"]);
   } finally { await page.close(); }
 });
+
+it("[12-06] 库里残留的「挂靠」kind 和旧文案：抽屉里整页不出现「挂靠」，标签是「重复客户处理」", async () => {
+  const 行们 = [
+    { id: "g1", kind: "挂靠", title: "挂靠申请的审批人已停用，转给你审批：客户「甲」", body: "李四 申请挂靠 张三 负责的这位客户，原审批人已停用。到「挂靠申请」里批准或拒绝", link: "/projects/attach", read: false, createdAt: 刚才(60 * 24 * 3) },
+    { id: "g2", kind: "挂靠", title: "查看申请已批准：客户「乙」", body: "张三 批准了。客户负责人不变，点这条通知，打开这家客户的只读卡", link: "/projects/attach", read: true, createdAt: 刚才(5) },
+  ];
+  const { page } = await 打开(行们, { width: 1280, 减弱: true });
+  try {
+    await 铃(page).click();
+    await page.locator(".notice-item").first().waitFor();
+    const 页 = await page.locator("body").innerText();
+    expect(页).not.toContain("挂靠");
+    expect(页).toContain("重复客户处理 ·");
+    expect(页).toContain("申请查看 张三 负责的这位客户");
+    expect(await page.locator("body").innerHTML()).not.toContain("挂靠");
+  } finally { await page.close(); }
+});
+
+it("[12-06] 非挂靠种类、正文含「挂靠」的通知原样显示", async () => {
+  const 行们 = [{ id: "n1", kind: "跟进提醒", title: "资质挂靠客户待跟进", body: "客户在问车辆挂靠的事", link: "/customers/c1", read: false, createdAt: 刚才(5) }];
+  const { page } = await 打开(行们, { width: 1280, 减弱: true });
+  try {
+    await 铃(page).click();
+    await page.locator(".notice-item").first().waitFor();
+    const 页 = await page.locator("body").innerText();
+    expect(页).toContain("资质挂靠客户待跟进");
+    expect(页).toContain("车辆挂靠的事");
+  } finally { await page.close(); }
+});

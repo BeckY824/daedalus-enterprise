@@ -38,7 +38,6 @@ import ListSearch from "@/components/ListSearch";
 import { RowLink, FollowStatusTag, PageHead, UserCell, DecisionStatusTag } from "@/components/ui";
 import DataList, { type 列 } from "@/components/DataList";
 import type { CustomerRow } from "./CustomerForm";
-import { 完整导出 } from "./export-client";
 import { 签约各币 } from "./export-table";
 import { assignSalesOwner, bulkFollowStatus, 撤销改负责人, 取全部客户ids, type BulkResult } from "./actions";
 import { useDeleteCustomers } from "./useDeleteCustomers";
@@ -1365,6 +1364,8 @@ export default function CustomersView({
     set导出中(true);
     set导出话(null);
     try {
+      // 导出代码（拼包、校验、worker 调度）点了才拉，不压客户列表首屏 JS（12-10）
+      const { 完整导出 } = await import("./export-client");
       const r = await 完整导出(filters, b, set导出进度, controller.signal);
       set导出话({ 话: `已完整导出 ${r.客户} 位${b.customer}、${r.跟进} 条跟进，ZIP内附分批Excel和核对清单` });
     } catch (error) {

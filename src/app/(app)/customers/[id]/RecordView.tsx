@@ -41,6 +41,7 @@ import {
 import { motion, AnimatePresence } from "motion/react";
 import CopyValue from "@/components/CopyValue";
 import InlineConfirm from "@/components/InlineConfirm";
+import LineWithdrawBox from "./LineWithdrawBox";
 import { useConsequence } from "@/components/ConsequenceDialog";
 import { 其他项, 默认驳回理由 } from "@/lib/enterprise/dict-kinds";
 import TransferBox, { type 转让结果 } from "./TransferBox";
@@ -227,6 +228,7 @@ export default function RecordView({
   能改沟通 = true,
   能删沟通 = true,
   换负责人记录 = [],
+  线撤 = null,
   客户状态选项 = [],
   客户状态色,
   客户状态自动 = false,
@@ -996,6 +998,10 @@ export default function RecordView({
   const 换负责人条们 = [...换负责人记录].reverse().map((r, i) => (
     <div key={i} className="rec-hist-row">
       <span className="rec-hist-t">{fmtDateTime(r.at)}</span> {换负责人一句(r)}
+      {/* 条线总管理：最近一次转让可撤的给「撤回」，不可撤的说原因（P-转-59 三）；其他角色 线撤 = null，什么都不摆 */}
+      {i === 0 && 线撤 && r.kind === "assign" && (线撤.可撤
+        ? <LineWithdrawBox customerId={customer.id} />
+        : <div className="rec-hist-why" title={线撤.原因 || "—"}>{线撤.原因 || "—"}</div>)}
     </div>
   ));
   /** 联系人右边的编辑 / 删除：两种摆法共用 */

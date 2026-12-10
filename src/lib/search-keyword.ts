@@ -598,14 +598,14 @@ export async function 项目关键词条件(词: string): Promise<Prisma.Project
 export async function 联系人号码微信条件(w: string, 比号: boolean): Promise<Prisma.ContactWhereInput[]> {
   const phone = 号码片段(w);
   // 公海那一半不能用 Prisma 的 in / equals：库里存 +86 / +1 带格式的老号要按号键比，微信大小写不同也要整串认；先 raw SQL 取联系人 id 再 id in 交回
-  const [ids0, 子表微, 子表号] = await Promise.all([
+  const [ids0, 子表微, 子表号, 主电话] = await Promise.all([
     公海联系人整号命中(w, 比号 ? ["phone", "wechat"] : ["wechat"]),
     子表微信联系人ids(w),
     // 子表手机 / WhatsApp / 座机（12-02 1.1）。电话藏着不比号。公海整号、其余包含，都在 子表号码联系人ids 里
     比号 ? 子表号码联系人ids(w) : Promise.resolve([] as string[]),
+    // 主电话格按号键比（12-06 B1-4 实操）：库里存「021-5550-0001」带横线，搜框的号码片段是纯数字，Prisma contains 比不上。电话藏着不比
+    比号 ? 联系人主电话号键ids(w) : Promise.resolve([] as string[]),
   ]);
-  // 主电话格按号键比（12-06 B1-4 实操）：库里存「021-5550-0001」带横线，搜框的号码片段是纯数字，Prisma contains 比不上。电话藏着不比
-  const 主电话 = 比号 ? await 联系人主电话号键ids(w) : [];
   const ids = [...new Set([...ids0, ...子表微, ...子表号, ...主电话])];
   const 段们: Prisma.ContactWhereInput[] = [];
   for (const 段 of 分片(ids)) 段们.push({ id: { in: 段 } });
@@ -630,13 +630,16 @@ export async function 联系人主电话号键ids(词: string): Promise<string[]
   return rows.map((r) => r.id);
 }
 
+const 散联系人上限 = 2000;
 /**
  * 联系人页「未归属联系人」那段的号码条件：电话按号键包含（库里带横线 / 空格也中）；不像号码返回按原文包含。电话藏着的人不要调
  */
 export async function 散联系人号码条件(词: string): Promise<Prisma.UnassignedContactWhereInput[]> {
   const phone = 号码片段(词);
   if (!phone) return [{ phone: { contains: 词 } }];
-  const rows = await prisma.$queryRawUnsafe<{ id: string }[]>(`SELECT id FROM "UnassignedContact" WHERE ${号键SQL('"phone"')} GLOB ? LIMIT 2000`, 包含模式(phone));
+  const rows = await prisma.$queryRawUnsafe<{ id: string }[]>(`SELECT id FROM "UnassignedContact" WHERE ${号键SQL('"phone"')} GLOB ? LIMIT ${散联系人上限}`, 包含模式(phone));
+  // 先截再经限定层按 ownerId 过滤：命中超过上限时别人名下的行可能挤掉本人的，打一条服务端日志（不带号码）留证
+  if (rows.length >= 散联系人上限) console.warn(`[search] 散联系人号码命中达到上限 ${散联系人上限}，结果可能被截断`);
   const 条件: Prisma.UnassignedContactWhereInput[] = [];
   for (const 段 of 分片(rows.map((r) => r.id))) 条件.push({ id: { in: 段 } });
   return 条件;
