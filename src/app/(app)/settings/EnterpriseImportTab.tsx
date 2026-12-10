@@ -551,6 +551,8 @@ function SyncPane({ 概况, on变了, on出报告 }: { 概况: 企业版概况; 
       {概况.同步.map(({ 来源: 源, 名, 能同步, 接好了, 设置, 在同步 }) => {
         // 这边刚点的还没进概况，也算在同步
         const 拉着 = 在同步 ?? (忙 === `同步-${源}` ? { 开始: null, 谁: "你" } : null);
+        // 能自动同步、但自动同步关着且没切换过：红描边「切换」是误点陷阱，降成禁用态（和危险态分级一致）
+        const 切换降级 = 能同步 && !设置.开 && !设置.切换;
         return (
           <Card
             key={源}
@@ -583,7 +585,7 @@ function SyncPane({ 概况, on变了, on出报告 }: { 概况: 企业版概况; 
                     自动同步
                     <Select data-set-id="enterprise.map_select"
                       size="small"
-                      style={{ width: 100 }}
+                      style={{ width: 120 }}
                       value={设置.频率}
                       options={[{ value: "每小时", label: "每小时" }, { value: "每晚", label: "每晚" }]}
                       onChange={(v) => void 做(`频-${源}`, () => 改同步(源, { 频率: v }))}
@@ -591,7 +593,7 @@ function SyncPane({ 概况, on变了, on出报告 }: { 概况: 企业版概况; 
                     {设置.频率 === "每晚" && (
                       <Select data-set-id="enterprise.map_select"
                         size="small"
-                        style={{ width: 150 }}
+                        style={{ width: 200 }}
                         value={设置.几点}
                         options={Array.from({ length: 24 }, (_, h) => ({ value: h, label: `${h}:00（服务器时间）` }))}
                         onChange={(v) => void 做(`点-${源}`, () => 改同步(源, { 几点: v }))}
@@ -636,7 +638,7 @@ function SyncPane({ 概况, on变了, on出报告 }: { 概况: 企业版概况; 
               )}
               {!能同步 && <Typography.Text type="secondary">Excel 没有自动同步：把新导出的文件再传一次，按原系统 ID 只更新变了的。</Typography.Text>}
               {!设置.切换 && (
-                <div>
+                <Space size={8} wrap>
                   <Popconfirm
                     title={`确认切换${名}？`}
                     description={
@@ -655,11 +657,12 @@ function SyncPane({ 概况, on变了, on出报告 }: { 概况: 企业版概况; 
                         });
                     }}
                   >
-                    <Button size="small" danger disabled={!!忙} loading={忙 === `切换-${源}`}>
+                    <Button size="small" danger={!切换降级} disabled={!!忙 || 切换降级} loading={忙 === `切换-${源}`}>
                       切换（不再从{名}同步）
                     </Button>
                   </Popconfirm>
-                </div>
+                  {切换降级 && <Typography.Text type="secondary">自动同步没开过，不用切换</Typography.Text>}
+                </Space>
               )}
             </Space>
           </Card>
