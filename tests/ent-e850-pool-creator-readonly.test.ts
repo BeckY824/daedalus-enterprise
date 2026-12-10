@@ -58,6 +58,17 @@ beforeEach(async () => {
 afterEach(() => { vi.unstubAllEnvs(); invalidateSettingsC(); });
 function invalidateSettingsC() { invalidateSettingsCache(); 忘掉企业版范围(); }
 
+/** 递归找整份结果里「值就是这几个金额」的字段（数字等于，或整串就是金额写法如 ¥888 / 888.00）；不拿整行 JSON 匹配子串，免得时间戳毫秒撞上 888（T-0348） */
+function 露出金额(v: unknown, 金额们: number[], 路径 = "$"): string[] {
+  if (typeof v === "number") return 金额们.includes(v) ? [路径] : [];
+  if (typeof v === "string") {
+    const 数 = /^[¥$￥\s]*(\d[\d,]*)(\.0+)?\s*(元)?$/.exec(v);
+    return 数 && 金额们.includes(Number(数[1].replaceAll(",", ""))) ? [路径] : [];
+  }
+  if (v === null || typeof v !== "object" || v instanceof Date) return [];
+  return Object.entries(v as Record<string, unknown>).flatMap(([k, x]) => 露出金额(x, 金额们, `${路径}.${k}`));
+}
+
 describe("E-857 市场成员创建人本人放回公海：判法", () => {
   it("回避下靠创建人豁免：本人创建 + 本人放回 + 市场成员才算；别人放回的、销售创建的、总管理都不算", async () => {
     const 自放 = await prisma.project.findUniqueOrThrow({ where: { id: await 公海项目("自放", 渠运, 渠运) } });
@@ -112,7 +123,7 @@ describe("E-857 本人放回公海的项目：详情走创建人只读视图", (
     if (r.种 !== "有") throw new Error(`读不到：${r.种}`);
     const p = r.props.p;
     expect(p.钱不给).toBe(true);
-    expect(JSON.stringify(p)).not.toMatch(/888|777|666/);
+    expect(露出金额(p, [888, 777, 666])).toEqual([]);
     expect(p.必填 ?? null).toBeNull();
     expect(p.有效沟通差).toEqual([]);
   });
@@ -135,7 +146,7 @@ describe("E-857 本人放回公海的项目：项目列表也列出（金额 0�
     const 行 = await 列(渠运);
     const 命中 = 行.find((r) => r.id === 自);
     expect(命中).toBeTruthy();
-    expect(JSON.stringify(命中)).not.toMatch(/888/);
+    expect(露出金额(命中, [888])).toEqual([]);
     expect(行.map((r) => r.id)).not.toContain(别);
   });
 
@@ -163,7 +174,7 @@ describe("E-850 同单：创建人只读看带豁免（客户页项目区 / 直�
     };
     const 自区 = await 区(自);
     expect(自区.页签们.map((t) => t.id)).not.toContain(自);
-    expect(JSON.stringify(自区)).not.toMatch(/888/);
+    expect(露出金额(自区, [888])).toEqual([]);
     expect((await 区(别)).页签们.map((t) => t.id)).toContain(别);
   });
 
