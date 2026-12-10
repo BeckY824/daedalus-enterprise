@@ -116,7 +116,7 @@ export function 回显可见(org: 组织, 我: string, id: string, 规则开着:
   if (!规则开着) return !没设业务角色(org, 我);
   const 范围 = 组织范围of(org, null, 我);
   if (!范围) return true;
-  if (教练看全部({ id: 我 }, org)) return true;
+  if (兼看全部({ id: 我 }, org)) return true;
   if ((范围.读 ?? 范围.写).includes(id)) return true;
   return 市场的人(org, 我, 管理员类别们of(org, 我).has("市场管理"), undefined, undefined).includes(id);
 }
