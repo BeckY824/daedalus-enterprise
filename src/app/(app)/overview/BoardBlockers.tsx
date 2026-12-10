@@ -175,7 +175,7 @@ export default function BoardBlockers({ 开, 全部, 栏, 已解决共, 统计, 
               </div>
               <div className="rbk-cell" aria-label="按阻碍原因">
                 <div className="rbk-cell-h">
-                  按阻碍原因
+                  按阻碍原因（未解决）
                   {能管 && 有待审核 && <Link href="/settings?tab=project" className="rbk-audit">去审核 ›</Link>}
                 </div>
                 {统计.按原因.length ? (
@@ -199,7 +199,7 @@ export default function BoardBlockers({ 开, 全部, 栏, 已解决共, 统计, 
                     )}
                   </>
                 ) : (
-                  <span className="rbk-cell-none">还没有按原因的数</span>
+                  <span className="rbk-cell-none">未解决的卡点里还没有按原因的数</span>
                 )}
               </div>
             </div>
