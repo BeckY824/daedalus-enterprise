@@ -10,6 +10,7 @@ import { 复制读法限频 } from "@/lib/enterprise/copy-hint";
 import { revalidatePath } from "next/cache";
 import { prisma, defaultClient } from "@/lib/prisma";
 import { 公海分不给 } from "@/lib/owners";
+import { 客户分出后只能销售, 项目分出后只能销售 } from "@/lib/enterprise/owner-sales-only";
 import { 公海自领问题 } from "@/lib/enterprise/recycle-cap";
 import { 看全部, 虚线只读挡 } from "@/lib/team-scope";
 import { 权限组织 } from "@/lib/enterprise/org";
@@ -433,6 +434,9 @@ export async function 领取(ids: string[], 带待办?: boolean, 项目ids: stri
   if (企业版() && 没设业务角色(await 权限组织(), me.id)) return { ok: false, error: 没业务角色不能领话 };
   // 角色不领公海的（市管、渠运、项目组员、只看某人的，V3.5.1）
   if (企业版() && !能领公海(me, await 权限组织())) return { ok: false, error: 不能领公海话 };
+  // T-0226：领出来就是已分出，领的人不是销售（条线总管理）不能当负责人
+  const 领非销售 = await 客户分出后只能销售(me.id, ids, prisma, undefined, true);
+  if (领非销售) return { ok: false, error: 领非销售 };
   // 正在移交 / 交接中的不能领（X-38 → P-转-05）：自动回收可能把等确认的客户放进公海，领走了接手人确认时就落空
   const 移交中 = await 移交中不能领(ids, "领");
   if (移交中) return { ok: false, error: 移交中 };
@@ -646,6 +650,9 @@ async function 分配公海内(ids: string[], userId: string, 带待办?: boolea
   // 只分给能当负责人的，不限业务线（P-转-08）；操作人只能动本线的另在下面拦（P-公海-07）
   const 不行 = await 公海分不给(me, 给.id);
   if (不行) return { ok: false, error: 不行 };
+  // T-0226：公海里的客户 / 项目一分出去就是已分出，负责人只能是销售
+  const 非销售 = (await 客户分出后只能销售(给.id, ids, prisma, undefined, true)) ?? (await 项目分出后只能销售(给.id, 项目们, prisma, undefined, true));
+  if (非销售) return { ok: false, error: 非销售 };
   if (!ids.length && !项目们.length) return { ok: true, updated: 0, unchanged: 0, 没权限: 0 };
   // 销管、条线总管理只能分本业务线的（P-公海-07）：混了别线的整批不分
   const 别线 = await 公海按线拦(prisma, me, org, { 客户: ids, 项目: 项目们 }, "分配");

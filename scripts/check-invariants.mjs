@@ -44,6 +44,9 @@ export const 字典默认 = {
   followMethod: ["手机通话", "微信沟通", "邮件沟通", "WhatsApp", "旺旺私信", "Telegram", "Skype", "LinkedIn", "Line", "线下拜访", "线上会议", "书面函件", "内部研讨", "手机短信", "客户来访", "展会面聊", "其他方式", "Facebook", "Instagram"],
 };
 const 字面们 = (们) => 们.map((x) => `'${x.replaceAll("'", "''")}'`).join(", ");
+/** T-0226：潜客培育节点名，同 stage-dict.ts；已分出的项目 = 没删、不在公海、不是待分配、没结局、且不是停在 线索 · 潜客培育（同 check-owner-sales-only.mjs） */
+export const 潜客培育们 = ["潜客培育"];
+const 已分出项目条件 = (p) => `${p}.deletedAt IS NULL AND ${p}.pooledAt IS NULL AND ${p}.awaitAssignAt IS NULL AND ${p}.result IS NULL AND NOT (${p}.phase = '线索' AND ${p}.node IN (${字面们(潜客培育们)}))`;
 const 字典外 = (列, kind) => `(trim(coalesce(${列}, '')) <> '' AND ${列} NOT IN (SELECT name FROM "EntDictItem" WHERE kind = '${kind}') AND ${列} NOT IN (${字面们(字典默认[kind])}))`;
 /** 大陆手机号 11 位（1[3-9] 开头），GLOB 写法 */
 const 手机11位 = "1[3-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]";
@@ -354,6 +357,29 @@ export const 不变量们 = [
     // 复盘 附录 C 待核 22,511 + 名字就是电话 5,776：导入时原表姓名格带着号。随客户抬头那批一起清还是另定，待客户管理员定
     依据: "复盘 附录 C「客户名带手机号」",
     sql: `SELECT c.id FROM "Customer" c WHERE c.deletedAt IS NULL AND c.name GLOB '*${手机11位}*'`,
+  },
+  {
+    键: "已分出项目负责人不是销售",
+    项: "已分出的项目（没删、不在公海、不是待分配、没结局、不在线索·潜客培育），负责人是销售（sales、sales_mgr）",
+    级别: "待核",
+    仅提示: true,
+    // T-0226（E-1111 第 7 题）：除潜客培育外，已分出的线索 / 项目负责人只能是销售；代码入口都过 owner-sales-only.ts 的守卫，导入新建行不拦（历史数据）。
+    // 存量不自动改（要改另单先报再写），故仅提示。同 scripts/check-owner-sales-only.mjs 的第一条（tests/check-invariants.test.ts 核两边一致）
+    依据: "E-1111 第 7 题；src/lib/enterprise/owner-sales-only.ts；check-owner-sales-only.mjs",
+    sql: `SELECT p.id FROM "Project" p LEFT JOIN "EntMember" m ON m.userId = p.ownerId
+          WHERE ${已分出项目条件("p")} AND NOT ${是销售("m.bizRole")}`,
+  },
+  {
+    键: "已分出客户负责人不是销售",
+    项: "名下有已分出项目的客户，负责人是销售（sales、sales_mgr）",
+    级别: "待核",
+    仅提示: true,
+    // 同上，客户侧：名下有至少一个已分出的项目、客户没删、不在公海
+    依据: "E-1111 第 7 题；src/lib/enterprise/owner-sales-only.ts；check-owner-sales-only.mjs",
+    sql: `SELECT c.id FROM "Customer" c LEFT JOIN "EntMember" m ON m.userId = c.salesOwnerId
+          WHERE c.deletedAt IS NULL AND c.id NOT IN (SELECT customerId FROM "CustomerPool")
+            AND NOT ${是销售("m.bizRole")}
+            AND EXISTS (SELECT 1 FROM "Project" p WHERE p.customerId = c.id AND ${已分出项目条件("p")})`,
   },
 ];
 

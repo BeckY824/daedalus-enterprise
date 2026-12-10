@@ -2745,6 +2745,12 @@ model EntCreditSettle {
   userId    String
   points    Int
   frozen    Int
+  /// 本次模型回包 usage 里真实读到的 token（T-0208，迁移 20261209150000+）；可空：老行、没带 usage、转写、按字符估过的都留空，不估算、不回填
+  tokensIn  Int?
+  tokensOut Int?
+  tokens    Int?
+  /// 用到的模型名（多个用逗号）；老行 / 没调模型为空
+  model     String?
   createdAt DateTime @default(now())
 
   @@index([userId, createdAt])

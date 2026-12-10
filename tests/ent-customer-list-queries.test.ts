@@ -353,7 +353,7 @@ describe("客户页「看板」视图（11-12 第 3 批 C17 / C18：页头、筛
     const c = await prisma.customer.create({ data: { name: "市场线索客户", phone: "13900000300", salesOwnerId: 乙.id } });
     const pid = (await prisma.project.create({ data: { name: "市场线索", customerId: c.id, ownerId: 乙.id, creatorId: 小市.id, phase: "线索", node: "线索验证" } })).id;
     const 自己的 = await prisma.customer.create({ data: { name: "市场自己的客户", phone: "13900000301", salesOwnerId: 小市.id } });
-    type 项目页参 = { 市场: { 视角: string } | null; 行: { id: string; name: string; 只看进度?: boolean }[]; 基址?: string; 标题?: string; 客户页?: boolean; 高亮?: string; 换回客户列表?: boolean; filters: Record<string, string> };
+    type 项目页参 = { 市场: { 视角: string } | null; 行: { id: string; name: string; 只看进度?: boolean; 创建人只读?: boolean }[]; 基址?: string; 标题?: string; 客户页?: boolean; 高亮?: string; 换回客户列表?: boolean; filters: Record<string, string> };
     const 是我分出去的 = (el: unknown) => (el as { props: 项目页参 }).props.换回客户列表 === true;
     for (const 记 of ["", "board"]) {
       mocks.看法 = 记;
@@ -362,8 +362,8 @@ describe("客户页「看板」视图（11-12 第 3 批 C17 / C18：页头、筛
       const p = (el as { props: 项目页参 }).props;
       expect(p.市场?.视角, 记).toBe("市场成员");
       expect(p).toMatchObject({ 基址: "/customers", 标题: "客户", 客户页: false });
-      // 已分出去的那行只看进度（点不进详情）
-      expect(p.行.map((r) => [r.name, r.只看进度])).toEqual([["市场线索", true]]);
+      // E-846：自己建的、已分出去的那行点得进（只读详情，创建人只读），不再「只看进度」
+      expect(p.行.map((r) => [r.name, r.只看进度, r.创建人只读])).toEqual([["市场线索", false, true]]);
     }
     // 记着列表：原来的客户列表（他看得到的客户照原来的范围），切换叫「客户列表 / 我分出去的」
     mocks.看法 = "list";

@@ -11,7 +11,8 @@ import os from "node:os";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { 不变量们, 不过, 字典默认, 跑不变量 } from "../scripts/check-invariants.mjs";
-import { 字典定义 } from "@/lib/enterprise/dict-kinds";
+import { 核查们 } from "../scripts/check-owner-sales-only.mjs";
+import { 字典定义, 出公海归您旧叫法 } from "@/lib/enterprise/dict-kinds";
 
 const ROOT = path.resolve(__dirname, "..");
 const 脚本 = path.join(ROOT, "scripts/check-invariants.mjs");
@@ -326,7 +327,8 @@ describe("附录 C 补的 13 条（待核·仅提示）：命中 1 行、对照 
 
   it("13 条都在、都是待核·仅提示", () => {
     for (const { 键 } of 用例) expect(不变量们.find((x) => x.键 === 键), 键).toMatchObject({ 级别: "待核", 仅提示: true });
-    expect(不变量们.filter((x) => x.仅提示).map((x) => x.键).sort()).toEqual(用例.map((x) => x.键).sort());
+    // T-0226 的两条另有用例（文件末尾 describe），不在这 13 条里
+    expect(不变量们.filter((x) => x.仅提示 && !x.依据.startsWith("E-1111")).map((x) => x.键).sort()).toEqual(用例.map((x) => x.键).sort());
   });
 
   for (const 例 of 用例) {
@@ -357,5 +359,51 @@ describe("附录 C 补的 13 条（待核·仅提示）：命中 1 行、对照 
     const 这条 = 跑不变量(ro).find((x) => x.键 === "最近跟进对不上")!;
     ro.close();
     expect(这条).toMatchObject({ 违反数: 1, 前几: ["cA"], 仅提示: true });
+  });
+});
+
+/** T-0226：已分出的项目 / 客户负责人只能是销售——并进不变量，和独立脚本 check-owner-sales-only.mjs 同一把尺 */
+describe("已分出的项目 / 客户负责人只能是销售（T-0226，待核·仅提示）", () => {
+  const t = 毫秒("2000-01-01T00:00:00Z");
+  const 造 = (名: string) => {
+    const 库 = 复制(名);
+    const db = new DatabaseSync(库);
+    造基础(db);
+    const 人 = (id: string, 角色: string) => {
+      db.prepare(`INSERT INTO "User" (id, email, password, name, updatedAt) VALUES (?, ?, 'x', ?, ?)`).run(id, `${id}@t`, id, t);
+      db.prepare(`INSERT INTO "EntMember" (userId, bizRole, updatedAt) VALUES (?, ?, ?)`).run(id, 角色, t);
+    };
+    人("销甲", "sales"); 人("销管", "sales_mgr"); 人("渠运", "channel_ops");
+    const 客 = (id: string, 负责人: string) => db.prepare(`INSERT INTO "Customer" (id, name, phone, salesOwnerId, createdAt, updatedAt) VALUES (?, ?, '', ?, ?, ?)`).run(id, id, 负责人, t, t);
+    // 已分出 = 线索 · 线索验证（不是潜客培育）、没公海 / 没删 / 没结局
+    const 项 = (id: string, 客id: string, 负责人: string, 列 = "", 值: unknown[] = []) =>
+      db.prepare(`INSERT INTO "Project" (id, name, customerId, ownerId, creatorId, phase, node, createdAt, updatedAt${列}) VALUES (?, ?, ?, ?, 'u1', '线索', '线索验证', ?, ?${值.map(() => ", ?").join("")})`).run(id, id, 客id, 负责人, t, t, ...(值 as never[]));
+    客("c-bad", "渠运"); 项("p-bad", "c-bad", "渠运");
+    客("c-ok1", "销甲"); 项("p-ok1", "c-ok1", "销甲");
+    客("c-ok2", "销管"); 项("p-ok2", "c-ok2", "销管");
+    // 潜客培育（默认节点）、公海、已删、有结局：不算已分出
+    客("c-seed", "渠运"); db.prepare(`INSERT INTO "Project" (id, name, customerId, ownerId, creatorId, createdAt, updatedAt) VALUES ('p-seed', 'p-seed', 'c-seed', '渠运', 'u1', ?, ?)`).run(t, t);
+    客("c-pool", "渠运"); 项("p-pool", "c-pool", "渠运", ", pooledAt", [t]);
+    客("c-del", "渠运"); 项("p-del", "c-del", "渠运", ", deletedAt", [t]);
+    客("c-res", "渠运"); 项("p-res", "c-res", "渠运", ", result", ["成交"]);
+    db.close();
+    return 库;
+  };
+
+  it("两条都在、待核·仅提示；命中 1 项目 + 1 客户，对照行不算", () => {
+    for (const 键 of ["已分出项目负责人不是销售", "已分出客户负责人不是销售"]) expect(不变量们.find((x) => x.键 === 键), 键).toMatchObject({ 级别: "待核", 仅提示: true });
+    const ro = new DatabaseSync(造("t0226-sales"));
+    const 结果 = 跑不变量(ro);
+    ro.close();
+    expect(结果.find((x) => x.键 === "已分出项目负责人不是销售")).toMatchObject({ 违反数: 1, 前几: ["p-bad"] });
+    expect(结果.find((x) => x.键 === "已分出客户负责人不是销售")).toMatchObject({ 违反数: 1, 前几: ["c-bad"] });
+  });
+
+  it("和独立脚本 check-owner-sales-only.mjs 同一份判断：两边查出同样的 id", () => {
+    const ro = new DatabaseSync(造("t0226-same"));
+    const 并入 = 跑不变量(ro);
+    const 独立 = new Map<string, string[]>((核查们 as { 键: string; sql: string }[]).map((r) => [r.键, (ro.prepare(r.sql).all() as { id: string }[]).map((x) => x.id).sort()]));
+    ro.close();
+    for (const 键 of ["已分出项目负责人不是销售", "已分出客户负责人不是销售"]) expect(并入.find((x) => x.键 === 键)!.前几.slice().sort(), 键).toEqual(独立.get(键));
   });
 });
