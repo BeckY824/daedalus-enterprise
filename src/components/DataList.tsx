@@ -582,7 +582,7 @@ export default function DataList<T extends { id: string }>({
   const 缩着查询 = useNarrow(缩列查询 ?? "not all");
   const [框宽, set框宽] = useState<number | null>(null);
   useEffect(() => {
-    if (!缩着查询 || 手机 || typeof ResizeObserver === "undefined") { set框宽(null); return; }
+    if (!缩着查询 || 手机 || typeof ResizeObserver === "undefined") return;
     const 外 = 表框.current;
     if (!外) return;
     const 量 = () => { const t = 外.querySelector<HTMLElement>(".ant-table"); if (t && t.clientWidth > 0) set框宽(Math.floor(t.clientWidth)); };
