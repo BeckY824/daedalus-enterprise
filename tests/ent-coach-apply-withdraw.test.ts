@@ -30,7 +30,7 @@ import { defaultClient as raw } from "@/lib/prisma";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 规则 } from "@/lib/enterprise/rules";
 import { invalidateSettingsCache } from "@/lib/settings";
-import { 申请入组, 待我批的申请, 批入组申请, 撤回入组申请, 入组申请有效天 } from "@/lib/project/db";
+import { 申请入组, 待我批的申请, 批入组申请, 撤回入组申请, 加组员, 入组申请有效天 } from "@/lib/project/db";
 
 const 叠 = "ap_stack"; // project_ops + coach
 const 纯教 = "ap_coach"; // coach
@@ -107,6 +107,16 @@ describe("入组申请：结局项目、撤回与同时处理（P-教练-28 12-1
     expect(await 行(p1.id, 纯教)).toBeNull(); // 没进组、行已作废
     expect(await 作为(他, () => 批入组申请(我(他), 乙行.id, false))).toMatchObject({ ok: true }); // 拒绝照常
     expect(await 行(p2.id, 纯教)).toBeNull();
+  });
+
+  it("结局项目上负责人直接加待批申请人：申请作废、未入组、不带批准标记（不发通过通知）", async () => {
+    const p = await 项("直接拉", 他);
+    await 申请(纯教, p.id);
+    await raw.project.update({ where: { id: p.id }, data: { result: "丢单" } });
+    const r = await 作为(他, () => 加组员(我(他), p.id, 纯教));
+    expect(r).toMatchObject({ ok: false, error: expect.stringContaining("已经结束") });
+    expect((r as { 批申请于?: number }).批申请于).toBeUndefined();
+    expect(await 行(p.id, 纯教)).toBeNull();
   });
 
   it("结局项目不可发起申请", async () => {

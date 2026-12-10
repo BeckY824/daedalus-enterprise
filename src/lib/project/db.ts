@@ -1979,7 +1979,7 @@ export async function 加组员(me: 谁, projectId: string, userId: string, role
   const org = await 权限组织();
   let 组员拉: { 项目: string; 名: string; 负责人: string; 谁: string } | null = null;
   const r = await 查完再写<结果 & { 批申请于?: number }>(async (tx) => {
-    const p = await tx.project.findUnique({ where: { id: String(projectId ?? "") }, select: { id: true, name: true, ownerId: true, pooledAt: true } });
+    const p = await tx.project.findUnique({ where: { id: String(projectId ?? "") }, select: { id: true, name: true, ownerId: true, pooledAt: true, result: true } });
     if (!p) return { ok: false as const, error: "这个项目已经不在了，刷新看看" };
     const 负责人拉 = 能改组员(me, p, org);
     if (!负责人拉) {
@@ -1999,6 +1999,11 @@ export async function 加组员(me: 谁, projectId: string, userId: string, role
     // 他申请过入组、该项目负责人本人直接拉他 = 批准（没过期的）；系统管理员、组员拉都不算（P-教练-28 只有负责人批），过期的当没申请，改发邀请
     if (有?.inviteStatus === 入组申请状态) {
       const 批 = p.ownerId === me.id && !p.pooledAt && !申请已过期(有.createdAt);
+      // 12-10 补（P-教练-28）：负责人直接拉 = 批准，项目已有结局时同 批入组申请 一律作废：清行、说原因，不改 JOINED、不发通过通知
+      if (批 && p.result) {
+        await 看全部(() => tx.projectMember.deleteMany({ where: { id: 有.id, inviteStatus: 入组申请状态 } }));
+        return { ok: false as const, error: "这个项目已经结束了，这条入组申请已作废；需要的话请对方在进行中的项目上再申请" };
+      }
       // 负责人拉 = 批准，批的时候再核申请人仍是销售教练（同 批入组申请）：不是了就清掉这行并明说
       if (批 && !有教练身份({ id: uid }, org)) {
         await 看全部(() => tx.projectMember.delete({ where: { id: 有.id } }));
