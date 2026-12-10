@@ -13,7 +13,7 @@
 import { describe, it, expect } from "vitest";
 import fs from "node:fs";
 import path from "node:path";
-import { 源, 去注释, 根变量 } from "./css-read";
+import { 源, 去注释, 根变量, 读全局样式 } from "./css-read";
 
 const 六档 = new Set([12, 13, 14, 15, 22, 26]);
 
@@ -65,7 +65,7 @@ function css字号声明(): 声明[] {
 describe("字号只用六档 token", () => {
   const 根 = 根变量();
   /** globals.css 里定义过的字号 token：:root 的 --fs-* / --ic，和详情页从 --fs-* 推出来的 --dt-*（.rec-page 那块） */
-  const 有定义 = new Set([...去注释(fs.readFileSync(path.join(源, "app/globals.css"), "utf8")).matchAll(/(--(?:fs|dt)-[\w-]+|--ic)\s*:/g)].map((m) => m[1]));
+  const 有定义 = new Set([...去注释(读全局样式()).matchAll(/(--(?:fs|dt)-[\w-]+|--ic)\s*:/g)].map((m) => m[1]));
 
   it("css 的 font-size 只写 var(--fs-*)，写死的只放行图标/字形", () => {
     const 错: string[] = [];

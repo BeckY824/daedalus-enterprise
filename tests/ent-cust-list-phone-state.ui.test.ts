@@ -7,6 +7,7 @@
  *       存的值不被改小；390 / 375 宽号码列能整列横滚进可视区、页面不横滚；还原的勾选在新数据到了之后按「可勾」再滤一遍
  * 真浏览器里挂真 CustomersView + DataList + CopyValue；「回来」用整页重新加载模拟（组件重新挂上、sessionStorage 留着，和点「回到客户列表」一样是重新挂载）
  */
+import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
 import path from "node:path";
@@ -65,7 +66,7 @@ const 记写入 = "window.__写=[];Object.defineProperty(navigator,'clipboard',{
 
 async function 挂上(page: Page, 人?: string, 只读?: string[]) {
   if (人 || 只读) await page.evaluate(([a, r]) => { Object.assign(window, { __人: a, __只读: r }); }, [人, 只读] as const);
-  await page.addStyleTag({ path: path.resolve("src/app/globals.css") });
+  await page.addStyleTag({ content: 读全局样式() });
   await page.addScriptTag({ content: 包 });
   await page.addStyleTag({ content: ".dl-cards{display:none}.dl-cards-on .ant-table{display:block}" }); // ≤767 默认画轻卡片（表格只藏不卸）；本用例测的是表格的勾选 / 横滚，关掉卡片露出表格
   await page.locator("tr.ant-table-row").first().waitFor(); // ≤767 是轻卡片、表格只藏不卸

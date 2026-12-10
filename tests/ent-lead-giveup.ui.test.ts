@@ -7,6 +7,7 @@
  *   - 设置 → 组织规则里有「销售主动放弃线索（豁免）」，默认关；手机 390 宽设置浮层里规则说明正常换行、不横滚（11-21 用户截图）
  *   - 从通知带 ?giveup=1 打开（11-21）：能放弃 = 自动弹放弃框；点不了 / 不给 / 不是这一条 = 弹一句为什么；弹过去掉参数
  */
+import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { 补全动作桩 } from "./helpers/action-stubs";
 import { build, type Plugin } from "esbuild";
@@ -98,7 +99,7 @@ async function open(入口: 入口 | undefined, o: { width?: number; 有验证?:
   const page = await browser.newPage({ viewport: { width, height: 800 } }); page.setDefaultTimeout(5000);
   const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
   await page.route("http://giveup.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
-  await page.goto(`http://giveup.test${o.地址 ?? "/"}`); await page.addStyleTag({ path: path.resolve("src/app/globals.css") }); await page.addScriptTag({ content: o.包 ?? bundle });
+  await page.goto(`http://giveup.test${o.地址 ?? "/"}`); await page.addStyleTag({ content: 读全局样式() }); await page.addScriptTag({ content: o.包 ?? bundle });
   await page.evaluate(x => (window as unknown as { __render: (x: unknown) => void }).__render(x), { 入口, 有验证: !!o.有验证, 浮层: !!o.浮层 });
   return { page, errors };
 }

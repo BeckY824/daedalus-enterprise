@@ -13,6 +13,7 @@
  *   不能改的人：输入全灰、没有保存
  *   名字很长：省略号，不把行撑出；1024 / 1280 不横向撑出，保存点得中
  */
+import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
 import path from "node:path";
@@ -45,7 +46,7 @@ async function open(能改: boolean, width = 1366, 宽: number | string = "none"
   const page = await browser.newPage({ viewport: { width, height: 900 } }); page.setDefaultTimeout(5000);
   const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
   await page.route("http://rates.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
-  await page.goto("http://rates.test"); await page.addStyleTag({ path: path.resolve("src/app/globals.css") }); await page.addScriptTag({ content: bundle });
+  await page.goto("http://rates.test"); await page.addStyleTag({ content: 读全局样式() }); await page.addScriptTag({ content: bundle });
   await page.evaluate(x => (window as unknown as { __render: (x: unknown) => void }).__render(x), { 能改, 宽, 按人 });
   const 卡 = page.locator(".ant-card").filter({ hasText: "提成比例" }).filter({ hasText: "不限" }).filter({ hasNotText: "按人设置" });
   await 卡.waitFor();

@@ -7,6 +7,7 @@
  *   dt.field：客户资料格存的时候先摆新值，刷新回来前不闪回旧值；没存上退回旧值、原因写在格子下面
  *   Windows 1024 + 超长名字：不撑出页面
  */
+import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
 import path from "node:path";
@@ -67,7 +68,7 @@ async function 开(what: "att" | "team" | "split" | "card" | "field", width = 12
     if (u.includes("/api/attachments")) return r.fulfill({ contentType: "application/json", body: JSON.stringify({ 附件: [{ id: "a1", name: "合同.pdf", mime: "application/pdf", size: 100, 有文件: true }] }) });
     return r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><style>body{margin:0}</style><div id='root'></div>" });
   });
-  await page.goto("http://pr7c.test/"); await page.addStyleTag({ path: path.resolve("src/app/globals.css") }); await page.addScriptTag({ content: 包 });
+  await page.goto("http://pr7c.test/"); await page.addStyleTag({ content: 读全局样式() }); await page.addScriptTag({ content: 包 });
   await page.evaluate(w => (window as unknown as { __画: (x: string) => void }).__画(w), what);
   return { page, errors };
 }

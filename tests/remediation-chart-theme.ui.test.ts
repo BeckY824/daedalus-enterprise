@@ -1,3 +1,4 @@
+import { 读样式文件 } from "./css-read";
 import {beforeAll,afterAll,it,expect} from "vitest";
 import {build,type Plugin} from "esbuild";
 import path from "node:path";
@@ -5,7 +6,7 @@ import {readFileSync} from "node:fs";
 import {chromium,type Browser} from "playwright";
 let browser:Browser,bundle:string;
 // 样式表照 app/layout.tsx 的顺序：globals → antd-dark → dark
-const css=["globals.css","antd-dark.css","dark.css"].map(p=>readFileSync(path.join("src/app",p),"utf8")).join("\n");
+const css=["globals.css","antd-dark.css","dark.css"].map(p=>读样式文件(p)).join("\n");
 const plugin:Plugin={name:"chart-next-link",setup(b){b.onResolve({filter:/^next\/navigation$/},()=>({path:"navigation",namespace:"nav"}));b.onLoad({filter:/.*/,namespace:"nav"},()=>({contents:"export const useRouter=()=>({push(){},refresh(){}});export const usePathname=()=>'/dashboard';"}));b.onResolve({filter:/^next\/link$/},()=>({path:"link",namespace:"fixture"}));b.onLoad({filter:/.*/,namespace:"fixture"},()=>({contents:"export default function Link(p){return <a {...p}/>}",loader:"jsx",resolveDir:process.cwd()}))}};
 beforeAll(async()=>{
  bundle=(await build({stdin:{contents:`import React from 'react';import {createRoot} from 'react-dom/client';import {App} from 'antd';import Chart from '@/components/Chart';import {StageTag,FollowStatusTag} from '@/components/ui';import {palette,alpha} from '@/lib/palette';import {getInstanceByDom} from 'echarts/core';

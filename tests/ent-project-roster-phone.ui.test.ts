@@ -6,6 +6,7 @@
  *   768 / 1024 / 1280：照旧点开抽屉（1366 及以下项目名单默认收进抽屉，lib/roster.ts 项目名单门槛）
  * 真浏览器 + 真 antd + 真 globals.css + 真 AppShell / ProjectRoster / PaneToggle；页面换成只摆页头那颗按钮的假项目页
  */
+import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
 import path from "node:path";
@@ -51,7 +52,7 @@ async function 开(宽: number): Promise<{ page: Page; errors: string[] }> {
   page.on("pageerror", (e) => errors.push(e.message));
   await page.route("http://ent.test/**", (r) => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><div id='root'></div>" }));
   await page.goto("http://ent.test/projects/pj1");
-  await page.addStyleTag({ path: path.resolve("src/app/globals.css") });
+  await page.addStyleTag({ content: 读全局样式() });
   await page.addScriptTag({ content: 包 });
   await page.getByRole("button", { name: "显示项目列表" }).waitFor();
   return { page, errors };

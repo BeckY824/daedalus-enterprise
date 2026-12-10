@@ -5,6 +5,7 @@
  *   判无效：照旧先弹框确认
  * 用 Playwright 的假时钟拨 8 秒，不真等
  */
+import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
 import path from "node:path";
@@ -48,7 +49,7 @@ async function open(width = 1280, 视图只读 = false) {
     (window as unknown as Record<string, unknown>).__reply = () => ({ ok: false, error: "正在切换视图（只读）：不能改任何数据。要改请先点顶上的「退出」回到自己的身份" });
   });
   await page.route("http://inbox.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
-  await page.goto("http://inbox.test"); await page.addStyleTag({ path: path.resolve("src/app/globals.css") }); await page.addScriptTag({ content: bundle });
+  await page.goto("http://inbox.test"); await page.addStyleTag({ content: 读全局样式() }); await page.addScriptTag({ content: bundle });
   await page.getByText("待我回的项目组邀请（2）").waitFor();
   return { page, errors };
 }

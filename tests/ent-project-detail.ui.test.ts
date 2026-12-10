@@ -1,3 +1,4 @@
+import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
 import path from "node:path";
@@ -89,7 +90,7 @@ async function open(企业: boolean, width = 1366, 外宽?: number, 三栏 = fal
   const page = await browser.newPage({ viewport: { width, height: 900 } }); page.setDefaultTimeout(5000);
   const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
   await page.route("http://proj.test/**", r => r.fulfill({ contentType: "text/html", body: `<meta charset='utf-8'><div id='root'${外宽 ? ` style='width:${外宽}px'` : ""}></div>` }));
-  await page.goto(三栏 ? "http://proj.test/projects/p1" : "http://proj.test"); await page.addStyleTag({ path: path.resolve("src/app/globals.css") }); await page.addScriptTag({ content: bundle });
+  await page.goto(三栏 ? "http://proj.test/projects/p1" : "http://proj.test"); await page.addStyleTag({ content: 读全局样式() }); await page.addScriptTag({ content: bundle });
   if (三栏) await page.evaluate(f => (window as unknown as { __shell: (fab: boolean) => void }).__shell(f), fab);
   else await page.evaluate(e => (window as unknown as { __render: (x: boolean) => void }).__render(e), 企业);
   await page.getByText("进程变更").first().waitFor();
@@ -734,7 +735,7 @@ for (const 宽 of [390, 1366]) {
       // 打了字没交：草稿留着，刷新后重开带回（物流单号是改过的那格，另两格照库里的）
       await 单号.fill("SF1, SF2");
       await page.reload();
-      await page.addStyleTag({ path: path.resolve("src/app/globals.css") }); await page.addScriptTag({ content: bundle });
+      await page.addStyleTag({ content: 读全局样式() }); await page.addScriptTag({ content: bundle });
       await 摆();
       await 编辑钮(page).click();
       await 单号.waitFor();
@@ -779,7 +780,7 @@ it("编辑项目框：金额 / 定金金额敲了认不出的字（NaN），草�
     expect(稿).not.toMatch(/"(amount|depositAmount)":null/);
     // 刷新
     await page.reload();
-    await page.addStyleTag({ path: path.resolve("src/app/globals.css") }); await page.addScriptTag({ content: bundle });
+    await page.addStyleTag({ content: 读全局样式() }); await page.addScriptTag({ content: bundle });
     await 摆();
     await 编辑钮(page).click();
     await 合同框.waitFor();
@@ -2458,7 +2459,7 @@ for (const [w, h] of [[1366, 768], [1280, 720], [1440, 900]] as const) {
     const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
     try {
       await page.route("http://proj.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
-      await page.goto("http://proj.test/projects/p1"); await page.addStyleTag({ path: path.resolve("src/app/globals.css") }); await page.addScriptTag({ content: bundle });
+      await page.goto("http://proj.test/projects/p1"); await page.addStyleTag({ content: 读全局样式() }); await page.addScriptTag({ content: bundle });
       const 多 = Array.from({ length: 30 }, (_, i) => ({ id: "f" + i, type: "PHONE", content: "沟通内容，谈了交期和价格。".repeat(3), occurredAt: "2026-10-03T00:00:00.000Z", who: "组长甲", node: "生产备货", code: "FUL" + i, 提醒: null }));
       await page.evaluate(x => (window as unknown as { __shell: (fab: boolean, x: unknown) => void }).__shell(false, x), { followUps: 多 });
       await page.getByText("进程变更").first().waitFor();

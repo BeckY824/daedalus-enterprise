@@ -3,6 +3,7 @@
  *   公海匹配 0、被隐藏 > 0：写「公海里有 N 位已隐藏的历史导入匹配 ›」，点过去带 hist=1（带词不带词都带）；
  *   公海有匹配：照旧写「N 位匹配（不含已隐藏的 M 位）」，带词跳 /pool?keyword=…（不带 hist）
  */
+import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
 import path from "node:path";
@@ -57,7 +58,7 @@ it.each([
   const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
   try {
     await page.route("http://cust-hidden.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
-    await page.goto("http://cust-hidden.test"); await page.addStyleTag({ path: path.resolve("src/app/globals.css") });
+    await page.goto("http://cust-hidden.test"); await page.addStyleTag({ content: 读全局样式() });
     await page.addScriptTag({ content: 包 });
     await page.evaluate(([k, a, b]) => (window as unknown as { __render: (k: string, a: number, b: number) => void }).__render(k as string, a as number, b as number), [词, 匹配, 隐藏] as const);
     const 钮 = page.locator(".list-none button");

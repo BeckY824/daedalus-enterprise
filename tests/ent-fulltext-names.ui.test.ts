@@ -1,3 +1,4 @@
+import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
 import path from "node:path";
@@ -40,7 +41,7 @@ for (const width of [1024, 1280, 1366]) {
     const page = await browser.newPage({ viewport: { width, height: 900 } }); page.setDefaultTimeout(5000);
     try {
       await page.route("http://fulltext.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
-      await page.goto("http://fulltext.test"); await page.addStyleTag({ path: path.resolve("src/app/globals.css") }); await page.addScriptTag({ content: bundle });
+      await page.goto("http://fulltext.test"); await page.addStyleTag({ content: 读全局样式() }); await page.addScriptTag({ content: bundle });
       await page.evaluate(() => (window as unknown as { __render: () => void }).__render());
       await page.locator(".chan-name").nth(2).waitFor();
       const 量 = await page.evaluate(() => {
@@ -123,7 +124,7 @@ for (const width of [1024, 1366]) {
       await 列(1).first().hover();
       await 列(2).first().waitFor();
       // globals.css 放到 antd 运行时样式前面（和应用里一样，同样重的选择器 antd 赢）：只靠先后顺序压不过的写法这里会红
-      await page.evaluate((css) => { const s = document.createElement("style"); s.textContent = css; document.head.prepend(s); }, readFileSync(path.resolve("src/app/globals.css"), "utf8"));
+      await page.evaluate((css) => { const s = document.createElement("style"); s.textContent = css; document.head.prepend(s); }, 读全局样式());
       await page.waitForTimeout(100);
       const 量 = await page.evaluate(() => {
         const 格们 = [...document.querySelectorAll<HTMLElement>(".chan-picker-pop .ant-cascader-menu-item-content")];

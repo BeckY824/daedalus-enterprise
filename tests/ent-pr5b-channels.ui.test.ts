@@ -5,6 +5,7 @@
  *   附件：删掉要就地确认一次，取消不发 DELETE；服务端拒了原因写在附件块里，附件还在，不弹顶部提示
  *   1024 宽 + 超长渠道名：问句展开时页面不横滚
  */
+import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
 import path from "node:path";
@@ -46,7 +47,7 @@ async function open(width: number, 画: "__channels" | null, 挡 = false) {
   const page = await browser.newPage({ viewport: { width, height: 900 } }); page.setDefaultTimeout(5000);
   const errors: string[] = []; page.on("pageerror", (e) => errors.push(e.message));
   await page.route("http://ch5b.test/**", (r) => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
-  await page.goto("http://ch5b.test"); await page.addStyleTag({ path: path.resolve("src/app/globals.css") }); await page.addScriptTag({ content: bundle });
+  await page.goto("http://ch5b.test"); await page.addStyleTag({ content: 读全局样式() }); await page.addScriptTag({ content: bundle });
   await page.evaluate((x) => { (window as unknown as { __挡: boolean }).__挡 = x; }, 挡);
   if (画) await page.evaluate((k) => (window as unknown as Record<string, () => void>)[k](), 画);
   return { page, errors };

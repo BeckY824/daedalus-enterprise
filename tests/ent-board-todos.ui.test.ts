@@ -8,6 +8,7 @@
  *   Windows 1024 / 1280 / 1366 + 超长客户名：页面不横向溢出；手机 375：四张卡 2×2
  *   减弱动态：页签下划线、内容淡入淡出都不走过渡
  */
+import { 读全局样式 } from "./css-read";
 import { beforeAll, afterAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
 import path from "node:path";
@@ -66,7 +67,7 @@ async function 打开(o: Record<string, unknown> = {}, width = 1280, 地址 = "/
   const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
   await page.route("http://ent.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
   await page.goto(`http://ent.test${地址}`);
-  await page.addStyleTag({ path: path.resolve("src/app/globals.css") });
+  await page.addStyleTag({ content: 读全局样式() });
   await page.addScriptTag({ content: bundle });
   await page.evaluate((x) => (window as unknown as { __画: (o: unknown) => void }).__画(x), o);
   await page.locator(".btodo-cards").waitFor();

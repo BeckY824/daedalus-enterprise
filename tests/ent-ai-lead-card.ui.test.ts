@@ -8,6 +8,7 @@
  *   撞上公海转「按规则分配」（F-054）：勾了存截图把对话截图带进领取框，没勾不带
  *   撞号（重复咨询方案「撞号面板只露在推项目个数」）：服务端带 在推个数（市场成员，含 0）时错误下面写「在推项目 N 个」，不带就没有
  */
+import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
 import path from "node:path";
@@ -58,7 +59,7 @@ async function open(width: number, height = 900, 补: Record<string, unknown> = 
   const page = await browser.newPage({ viewport: { width, height } }); page.setDefaultTimeout(5000);
   const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
   await page.route("http://lead.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
-  await page.goto("http://lead.test"); await page.addStyleTag({ path: path.resolve("src/app/globals.css") }); await page.addScriptTag({ content: bundle });
+  await page.goto("http://lead.test"); await page.addStyleTag({ content: 读全局样式() }); await page.addScriptTag({ content: bundle });
   await page.evaluate(([a, b, c]) => (window as unknown as { __render: (a: unknown, b: unknown, c: unknown) => void }).__render(a, b, c), [补, 企补, 图] as const);
   await page.locator(".prop-ok").waitFor();
   return { page, errors };

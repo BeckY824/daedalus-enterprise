@@ -3,6 +3,7 @@
  * 假的怎么来：读真文件里 export 出去的名字，每个名字回 window.__act(名字, 参数)，没定义 __act 就回 { ok: true }。
  * 这样设置页引了几十个动作也不用逐个写 stub，每条用例只在 window.__act 里管自己关心的那几个。
  */
+import { 读全局样式 } from "./css-read";
 import { build, type Plugin } from "esbuild";
 import { readFileSync } from "node:fs";
 import path from "node:path";
@@ -44,7 +45,7 @@ export async function 开页(browser: Browser, bundle: string, props: unknown, w
   page.on("pageerror", (e) => errors.push(e.message));
   await page.route("http://settings.test/**", (r) => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
   await page.goto(`http://settings.test/settings${query}`);
-  await page.addStyleTag({ path: path.resolve("src/app/globals.css") });
+  await page.addStyleTag({ content: 读全局样式() });
   await page.addStyleTag({ path: path.resolve("src/app/(app)/settings/settings.css") });
   await page.addScriptTag({ content: bundle });
   await page.evaluate((p) => (window as unknown as { __render: (x: unknown) => void }).__render(p), props);

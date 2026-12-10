@@ -6,6 +6,7 @@
  *   Windows 1024 / 1280 / 1366：按钮变长了也不横向撑出
  * 改的只是叫法，功能键（brief）、日志、提示词都不动。
  */
+import { 读全局样式 } from "./css-read";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { build, type Plugin } from "esbuild";
 import path from "node:path";
@@ -59,7 +60,7 @@ async function open(企业: boolean, width = 1366) {
   const page = await browser.newPage({ viewport: { width, height: 900 } }); page.setDefaultTimeout(5000);
   const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
   await page.route("http://brief.test/**", r => r.request().url().endsWith("/api/ai/meter") ? r.fulfill({ status: 404, body: "" }) : r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
-  await page.goto("http://brief.test"); await page.addStyleTag({ path: path.resolve("src/app/globals.css") }); await page.addScriptTag({ content: bundle });
+  await page.goto("http://brief.test"); await page.addStyleTag({ content: 读全局样式() }); await page.addScriptTag({ content: bundle });
   await page.evaluate(e => (window as unknown as { __render: (x: boolean) => void }).__render(e), 企业);
   await page.locator(".rec-ai").waitFor();
   return { page, errors };
