@@ -37,7 +37,7 @@ import { 待分配占着, 能分配的人们 } from "./await-assign";
 import { 同号标题, 同号节点 } from "./same-number-mark";
 import { 重复咨询遇沉睡自动分配 } from "./repeat-sleep";
 import { 我刚领取新建 } from "./dedupe-claim";
-import { 入口走v1, 有已批准二次新建 } from "./repeat-inquiry-v1";
+import { 入口走v1, 已批准二次新建可放行 } from "./repeat-inquiry-v1";
 export { 我刚领取新建 };
 
 export { 同号标题, 同号节点 };
@@ -119,8 +119,13 @@ async function 找目标(号: 验好的号) {
     const 项目 = await 挑项目(prisma, 首条.id);
     // 没有真人在跟的项目、客户负责人只是占着待分配线索的建的人（X-87）：按没有负责人办
     const 待分配 = 项目 ? null : await 待分配占着(prisma, 首条.id, 首条.salesOwnerId);
-    return { 走: true as const, 首条, 负责人名: 项目?.负责人名 ?? (负责人.name || 负责人.email), 项目, 待分配 };
+    return { 走: true as const, 首条, 负责人名: 项目?.负责人名 ?? (负责人.name || 负责人.email), 项目, 待分配, ids };
   });
+}
+
+/** 这位客户有没有真人在跟的活项目（待分配口径用，同 找目标 里 挑项目 那一查）；给 已批准二次新建可放行 共用 */
+export async function 有真人在跟的项目(db: 库, customerId: string): Promise<boolean> {
+  return !!(await 挑项目(db, customerId));
 }
 
 /** 向导要不要摆「把记录写进现有项目」：和真写时同一套判断，只读管理员不摆 */
@@ -213,7 +218,7 @@ export async function 同号再次录入(我: 人, 号: 验好的号, 录入: �
   // E-850 重复咨询 v1：没有确认卡的入口（首页 AI、新建线索、建档 server action）撞到有人在跟的客户 = 按确认了重复咨询处理（按客户当前状态走三支）。
   // 之前点过「不是同一客户」填了理由的（24 小时内）放行，不再拦。录入人就是负责人、没有项目、待分配的仍走下面旧路径
   // 已批准的二次新建（P-挂靠-06，E-850 r3「批准即放行」）：与老客户有没有项目无关，批准过就放行新建，不写沟通、不通知
-  if (!待分配 && 首条.salesOwnerId !== 我.id && 项目?.ownerId !== 我.id && (await 有已批准二次新建(prisma, 我.id, 号.值))) {
+  if (await 已批准二次新建可放行(prisma, 我.id, 目标.ids, 号.值)) {
     return { 走: false, 原因: "二次新建已批准" };
   }
   if (项目 && !待分配 && 首条.salesOwnerId !== 我.id && 项目.ownerId !== 我.id && (await 入口走v1())) {
