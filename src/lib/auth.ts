@@ -10,6 +10,7 @@ import { 会话已作废 } from "./tenant/session-cutoff";
 import { 请求内记住 } from "./request-memo";
 import { 企业版 } from "./enterprise/switch";
 import { 视图票, 验视图票, 读会话身份, 能切换视图, 能被看, 切换视图开着 } from "./enterprise/view-as";
+import { 全进程上下文 } from "./process-als";
 
 export const SECRET = new TextEncoder().encode(
   readSecret(),
@@ -80,12 +81,20 @@ export async function destroySession() {
   store.delete(视图票);
 }
 
+/** 服务端代某人跑（飞书入站直写，没有浏览器会话）：这一段里 getCurrentUser 回这个人。只有服务端代码能设，浏览器传不进来 */
+const 代跑的人 = 全进程上下文<SessionUser>("代某人跑");
+export function 代某人跑<T>(user: SessionUser, fn: () => Promise<T>): Promise<T> {
+  return 代跑的人.run(user, async () => await fn());
+}
+
 /**
  * 读取当前登录用户，未登录返回 null。
  * 企业版总管理员切换视图时（带着有效的 crm_view_as）回的是**被看的那个人**，视图由 = 真身——
  * 全站按这个人的权限渲染；写库在 加上限定 里一律拒（lib/enterprise/view-as.ts）
  */
 export async function getCurrentUser(): Promise<SessionUser | null> {
+  const 代 = 代跑的人.getStore();
+  if (代) return 代;
   const 真 = await getSessionUser();
   // 开关关着（CRM_ENT_VIEW_AS=0）连 cookie 都不读：和没有这个功能一样
   if (!真 || 真.accountId || !企业版() || !切换视图开着()) return 真;

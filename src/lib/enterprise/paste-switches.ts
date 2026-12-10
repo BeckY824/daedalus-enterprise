@@ -1,0 +1,24 @@
+/**
+ * 首页粘贴聊天四个开关（外加飞书入站总入口一项）（E-1084）的清单和读法，设置页（开关总览）和写入口共用。纯数据 + 纯函数，不碰库。
+ * 读法必须和业务代码一致（tests/paste-switches.test.ts 守着）：
+ *   - 直写 home-paste-direct-write：没设 = 关（lib/agent/direct-write.ts，新功能开着）
+ *   - 写前确认 home-paste-confirm-first：没设 = 关，显式 true 才算开（同文件）
+ *   - 自动填入 home-paste-autofill、自动推进 home-paste-autoadvance：没设 = 开，显式 false 才关（lib/agent/paste-autofill.ts）
+ */
+export type 粘贴开关键 = "paste_direct_write" | "paste_confirm_first" | "paste_autofill" | "paste_autoadvance" | "feishu_inbound";
+
+export const 粘贴开关们: readonly { k: 粘贴开关键; 键: string; 名: string; 默认: boolean }[] = [
+  { k: "paste_direct_write", 键: "home-paste-direct-write", 名: "粘贴聊天自动写跟进", 默认: false },
+  { k: "paste_confirm_first", 键: "home-paste-confirm-first", 名: "写入前确认", 默认: false },
+  { k: "paste_autofill", 键: "home-paste-autofill", 名: "自动填入字段", 默认: true },
+  { k: "paste_autoadvance", 键: "home-paste-autoadvance", 名: "自动推进", 默认: true },
+  // 飞书入站总入口（现状放行新增白名单，P-全局-18）：没设 = 关，显式 true 才开（lib/enterprise/feishu-events.ts 飞书直写开着）
+  { k: "feishu_inbound", 键: "feishu-inbound", 名: "飞书消息直写（总入口）", 默认: false },
+];
+
+/** 库里的值（能力开关表：键 → 布尔，没设就没有这一项）→ 总览上显示的开 / 关 */
+export function 粘贴开关值of(k: 粘贴开关键, 库值: ReadonlyMap<string, boolean>): boolean {
+  const 项 = 粘贴开关们.find((x) => x.k === k)!;
+  const v = 库值.get(项.键);
+  return 项.默认 ? v !== false : v === true;
+}

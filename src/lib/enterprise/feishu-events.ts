@@ -11,6 +11,7 @@
  */
 import { createCipheriv, createDecipheriv, createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { decryptSecret, getSetting } from "@/lib/settings";
+import { 新功能开着, 能力表 } from "@/lib/capability";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { multiTenant } from "@/lib/tenant/context";
 import { 连接键 } from "@/lib/enterprise-import/adapter";
@@ -28,11 +29,27 @@ const 是对象 = (v: unknown): v is Record<string, unknown> =>
   typeof v === "object" && v !== null && !Array.isArray(v);
 
 /**
- * 暂无飞书入站能力 key，加 key 时迁到 能力()（全分支仅此 1 处调用）；
+ * 飞书事件回调能力：企业版 + 非多租户（与 main 一致，开关全关时回调照旧落表）。
  * 多租户托管版不开放私有飞书事件回调。
  */
 export function 飞书入站能力开着(): boolean {
   return 企业版() && !multiTenant();
+}
+
+/**
+ * 飞书直写能力（key feishu-inbound）：回调能力开着 + 授权层放行 + 开关显式 true 才开，没设 = 关。
+ * 只管「落表后要不要跑直写」和 /feishu-inbox 页面、列表、动作入口。
+ */
+export function 飞书直写开着(): boolean {
+  return 飞书入站能力开着() && 新功能开着(能力表.飞书入站);
+}
+
+/** 进程内串行队列：同一时刻只处理 1 条入站消息（识图 / 取资源吃内存）；前一条失败不挡后一条 */
+let 队尾: Promise<unknown> = Promise.resolve();
+export function 入站串行队列<T>(任务: () => Promise<T>): Promise<T> {
+  const 跑 = 队尾.then(任务, 任务);
+  队尾 = 跑.catch(() => {});
+  return 跑;
 }
 
 export class 飞书凭据解不开 extends Error {}
@@ -334,6 +351,13 @@ export async function 处理飞书事件请求(req: { rawBody: string; headers: 
       attachmentRef: 提取附件引用(事件),
       status: "pending",
     });
+    // 新消息落表后在后台转文字、认客户、直写（飞书要求快速回 200；失败只标 failed，不影响回执）
+    if (结果.新建 && 飞书直写开着()) {
+      const { 挂后台推 } = await import("./notify");
+      const { 处理入站消息 } = await import("./feishu-direct");
+      const id = 结果.记录.id;
+      挂后台推(入站串行队列(() => 处理入站消息(id)).then(() => {}));
+    }
     return { status: 200, body: { code: 0, msg: "ok", duplicate: !结果.新建 } };
   } catch (e) {
     const 码 = typeof (e as { code?: unknown })?.code === "string" ? (e as { code: string }).code : "unknown";

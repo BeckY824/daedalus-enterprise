@@ -324,6 +324,9 @@ const 不扣: Record<string, string> = {
   "lib/enterprise/coach-rec-summary.ts": "企业版私有部署，花的是客户自己的 Key",
   // 补画像建议（D2，沟通保存后出建议卡）：企业版私有部署，用客户自己的 Key，不开 MULTI_TENANT，没有工作区账本可扣
   "lib/project/profile-suggest.ts": "企业版私有部署，花的是客户自己的 Key",
+  // 飞书直写（5.1）：入站消息在回调的后台任务里调 runAgent 出跟进卡，没有登录的请求；企业版私有部署，用客户自己的 Key，
+  // 不开 MULTI_TENANT，没有工作区账本可扣（入口还要 feishu-inbound 开关显式 true 才跑）
+  "lib/enterprise/feishu-direct.ts": "企业版私有部署，花的是客户自己的 Key",
   // 项目一键 AI 复盘卡（P2-L1l，排期 4.5）：企业版私有部署（复盘卡已开通 拦非企业版与无授权），已走企业点数计量 计量回执(ai-review-card)，不走托管版工作区次数账本
   "lib/project/review-card.ts": "企业版私有部署，已走企业点数账本 计量回执(ai-review-card)",
 };
