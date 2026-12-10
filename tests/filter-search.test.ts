@@ -60,9 +60,7 @@ describe("列表页筛选行都用 FilterSelect", () => {
     "app/(app)/overview/BoardTalks.tsx": [],
     "app/(app)/overview/BoardTopics.tsx": [],
     "app/(app)/overview/DataShell.tsx": [],
-    "app/(app)/pool/PoolView.tsx": [
-      { 含: "<Select className=\"pool-sort\" aria-label=\"排序\"", 因: "排序，不是筛选；固定几个选项" },
-    ],
+    "app/(app)/pool/PoolView.tsx": [],
     "app/(app)/projects/ProjectsView.tsx": [],
     "components/CustomFilters.tsx": [],
     "components/IdleDaysFilter.tsx": [],

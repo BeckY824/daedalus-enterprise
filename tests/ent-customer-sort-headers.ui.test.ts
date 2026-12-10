@@ -1,6 +1,7 @@
 /**
- * 客户列表「排序」按钮（E-332）：和表头点排序同一个 sort 参数；选字段 / 切升降序后地址参数变；
- * 带着 ?sort= 进来时打勾对、表头箭头同步；1280 / 390 宽按钮在筛选行里、菜单不出屏
+ * 客户列表排序统一用表头箭头（12-09）：右上角单独的「排序」按钮已去掉；
+ * 有天然先后的列（创建时间、转入时间、最近跟进、等级）才带箭头，名称 / 状态不带；
+ * 点表头切换 sort 参数；当前按哪列、升降序箭头亮着（默认 = 创建时间降序）
  */
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
@@ -40,11 +41,12 @@ beforeAll(async () => {
     import {BusinessProvider} from '@/lib/business-client';import {DEFAULT_BUSINESS} from '@/lib/business-config';import {我Provider} from '@/lib/me-client';
     import CustomersView from '@/app/(app)/customers/CustomersView';
     const users=[{id:'me',name:'小王',email:'s1',role:'SALES',active:true}];
-    const 行=(id)=>({id,name:'客户'+id,phone:'1380000000'+id.slice(1),school:null,grade:null,major:null,followStatus:'待跟进',decisionStatus:'了解中',custStatus:'跟进中',salesOwnerId:'me',salesOwnerName:'小王',createdAt:'2026-10-01T00:00:00.000Z',updatedAt:'2026-10-01T00:00:00.000Z',lastFollowAt:'2026-11-01T00:00:00.000Z',signedAmount:0,referrerCustomerId:null,referrerName:null,channelId:null,channelName:null,expectedSignAt:null,remark:null,addrCountry:null,extra:{level:'A'},customerNo:12});
+    const 行=(id)=>({id,name:'客户'+id,phone:'1380000000'+id.slice(1),school:null,grade:null,major:null,followStatus:'待跟进',decisionStatus:'了解中',custStatus:'跟进中',salesOwnerId:'me',salesOwnerName:'小王',createdAt:T(1),updatedAt:T(1),lastFollowAt:T(30),转入时间:id==='c1'?T(5):null,signedAmount:0,referrerCustomerId:null,referrerName:null,channelId:null,channelName:null,expectedSignAt:null,remark:null,addrCountry:null,extra:{level:'A'},customerNo:12});
+    const T=(d)=>new Date(1e12+d*864e5).toISOString();
     const rows=[行('c1'),行('c2')];
     const s=window.__sort||'';
     createRoot(document.getElementById('root')).render(<ConfigProvider locale={zhCN}><App><BusinessProvider value={{...DEFAULT_BUSINESS,projectMode:true}}><我Provider value={{id:'me',name:'小王'}}>
-      <CustomersView rows={rows} total={2} page={1} requestedPage="1" pageSize={20} users={users} channels={[]} filters={{phase:'',node:'',sort:s}} 客户数={2} 企业版 项目看板 能新建和领取 创建排序={s.startsWith('created')?s:''} 跟进排序={s.startsWith('follow')?s:''}/>
+      <CustomersView rows={rows} total={2} page={1} requestedPage="1" pageSize={20} users={users} channels={[]} filters={{phase:'',node:'',sort:s}} 客户数={2} 企业版 项目看板 能新建和领取 创建排序={s.startsWith('created')?s:''} 跟进排序={s.startsWith('follow')?s:''} 转入排序={s.startsWith('in-')?s:''}/>
     </我Provider></BusinessProvider></App></ConfigProvider>);
   `, loader: "tsx", resolveDir: process.cwd() }, bundle: true, write: false, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, define: { "process.env.NODE_ENV": '"production"' }, plugins: [列表桩], logLevel: "silent" })).outputFiles[0].text;
   browser = await chromium.launch();
@@ -58,42 +60,64 @@ async function 开(w: number, 设: Record<string, unknown> = {}): Promise<{ page
   await page.goto("http://cust-sort.test");
   await page.addStyleTag({ path: path.resolve("src/app/globals.css") });
   await page.addStyleTag({ content: w >= 768 ? "#root{margin-left:220px;padding:22px 26px}" : "#root{padding:12px 16px}" });
+  await page.evaluate(() => localStorage.setItem("list-cols:customers", JSON.stringify(["phone", "level", "custStatus", "salesOwnerName", "lastFollowAt", "createdAt", "transferInAt"])));
   await page.evaluate((x) => Object.assign(window, x), 设);
   await page.addScriptTag({ content: 包 });
   // 窄屏（≤767）是轻卡片、表格只藏不卸：等行挂上即可，不要求可见
   await page.locator("tr.ant-table-row").first().waitFor({ state: "attached" });
   return { page, errors };
 }
-const 参数 = (page: Page) => page.evaluate(() => new URL(String((window as unknown as { __push?: string }).__push || "/x"), "http://a").searchParams.get("sort"));
-const 选中项 = (page: Page) => page.locator(".cust-sort-menu .ant-dropdown-menu-item:has(.anticon-check)").allInnerTexts();
+const 参数 = (page: Page) => page.evaluate(() => new URL(String((window as unknown as { __push?: string }).__push || "/x"), "http://a").searchParams.get("sort") ?? "");
+
+const 有箭头的列 = (page: Page) => page.evaluate(() => [...document.querySelectorAll("thead th")].filter((th) => th.querySelector(".ant-table-column-sorters")).map((th) => (th.textContent ?? "").trim()));
+const 亮着的 = (page: Page) => page.evaluate(() => [...document.querySelectorAll("thead th.ant-table-column-sort")].map((th) => `${(th.textContent ?? "").trim()}:${th.querySelector(".ant-table-column-sorter-up.active") ? "升" : th.querySelector(".ant-table-column-sorter-down.active") ? "降" : "?"}`));
 
 for (const w of [1280, 390]) {
-  it(`${w} 宽：排序按钮在筛选行里，选字段 / 切升降序后 sort 参数跟着变，菜单在屏内`, async () => {
+  it(`${w} 宽：右上角没有「排序」按钮；只有有先后的列带表头箭头，名称 / 状态不带`, async () => {
     const { page, errors } = await 开(w);
-    const 钮 = page.getByRole("button", { name: "排序" });
-    await 钮.waitFor();
-    const 位 = await 钮.boundingBox();
-    expect(位!.x + 位!.width).toBeLessThanOrEqual(w + 1);
-    await 钮.click();
-    await page.locator(".cust-sort-menu").waitFor();
-    const 菜 = await page.locator(".cust-sort-menu").boundingBox();
-    expect(菜!.x).toBeGreaterThanOrEqual(-1); expect(菜!.x + 菜!.width).toBeLessThanOrEqual(w + 1);
-    expect(await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth)).toBe(false);
-    await page.locator(".cust-sort-menu").getByText("创建时间", { exact: true }).click();
-    expect(await 参数(page)).toBe("created-desc");
-    await page.locator(".cust-sort-menu").getByText("升序", { exact: true }).click();
-    expect(await 参数(page)).toBe("created-asc");
-    await page.locator(".cust-sort-menu").getByText("最近跟进", { exact: true }).click();
-    expect(await 参数(page)).toBe("follow-asc");
+    expect(await page.getByRole("button", { name: "排序" }).count()).toBe(0);
+    expect(await page.locator(".cust-sort-btn").count()).toBe(0);
+    const 列 = await 有箭头的列(page);
+    for (const 要 of ["创建时间", "转入时间", "最近跟进"]) expect(列.some((t) => t.includes(要)), `${w} 缺 ${要}`).toBe(true);
+    for (const 不要 of ["客户名称", "客户状态", "负责人"]) expect(列.some((t) => t.includes(不要)), `${w} 不该有 ${不要}`).toBe(false);
     expect(errors).toEqual([]); await page.close();
   });
 }
 
-it("带着 sort=follow-desc 进来：菜单里打勾的是最近跟进 + 降序，表头箭头同步", async () => {
+it("默认（没带 sort）：创建时间的降序箭头亮着；点创建时间 → created-asc；再点 → 回默认（空）", async () => {
+  const { page } = await 开(1280);
+  expect(await 亮着的(page)).toEqual([expect.stringContaining("创建时间:降")]);
+  await page.locator("thead th.dl-col-createdAt").click();
+  expect(await 参数(page)).toBe("created-asc");
+  await page.close();
+  const 二 = await 开(1280, { __sort: "created-asc" });
+  expect(await 亮着的(二.page)).toEqual([expect.stringContaining("创建时间:升")]);
+  await 二.page.locator("thead th.dl-col-createdAt").click();
+  expect(await 参数(二.page)).toBe("");
+  await 二.page.close();
+});
+
+it("转入时间：点表头 → in-desc → in-asc → 回默认；带 sort=in-desc 进来时转入时间的降序箭头亮；没有转入时间的行写「—」", async () => {
+  const { page } = await 开(1280);
+  const 头 = page.locator("thead th.dl-col-transferInAt");
+  await 头.click();
+  expect(await 参数(page)).toBe("in-desc");
+  await page.close();
+  const 二 = await 开(1280, { __sort: "in-desc" });
+  expect(await 亮着的(二.page)).toEqual([expect.stringContaining("转入时间:降")]);
+  expect(await 二.page.locator("tr.ant-table-row").nth(1).locator("td.dl-col-transferInAt").innerText()).toBe("—");
+  await 二.page.locator("thead th.dl-col-transferInAt").click();
+  expect(await 参数(二.page)).toBe("in-asc");
+  await 二.page.close();
+  const 三 = await 开(1280, { __sort: "in-asc" });
+  expect(await 亮着的(三.page)).toEqual([expect.stringContaining("转入时间:升")]);
+  await 三.page.locator("thead th.dl-col-transferInAt").click();
+  expect(await 参数(三.page)).toBe("");
+  await 三.page.close();
+});
+
+it("带着 sort=follow-desc 进来：只有最近跟进的降序箭头亮，创建时间不再亮", async () => {
   const { page } = await 开(1280, { __sort: "follow-desc" });
-  await page.getByRole("button", { name: "排序" }).click();
-  await page.locator(".cust-sort-menu").waitFor();
-  expect((await 选中项(page)).map((t) => t.trim())).toEqual(["最近跟进", "降序"]);
-  expect(await page.locator("th.ant-table-column-sort").allInnerTexts()).toEqual([expect.stringContaining("最近跟进")]);
+  expect(await 亮着的(page)).toEqual([expect.stringContaining("最近跟进:降")]);
   await page.close();
 });

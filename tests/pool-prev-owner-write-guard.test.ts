@@ -85,6 +85,7 @@ const 豁免: Record<string, string> = {
   "scripts/ent-x147-record-only-backfill.ts": "一次性导入脚本（已跑完）：直接插 pool-release 且 fromOwnerId 恒为 null，新列默认就是 null，值一致",
 };
 const 读 = new Set([
+  "src/app/(app)/customers/query.ts",
   "scripts/backfill-direct-assign-202611.cjs",
   "scripts/check-invariants.mjs",
   "src/app/(app)/customers/[id]/history-data.ts",
