@@ -22,6 +22,7 @@ import { 查重提示 } from "./contact-format";
 import { 全公司查号, 撞号结论, 首条撞的, 问同事撞没撞, 回收站撞没撞 } from "./contact-dedupe";
 import { notify } from "./notify";
 import { 同号再次录入, 我刚领取新建, type 录入信息 } from "./same-number-collab";
+import { 已批准二次新建可放行 } from "./repeat-inquiry-v1";
 import { 查重可领, 查重可领销售, 查重可恢复 } from "./dedupe-claim";
 import { 自己退回公海AI话 } from "./pool-rules";
 import { 出口C按钮给不给, 撞号在推个数, type 出口C按钮 } from "./repeat-inquiry";
@@ -77,6 +78,9 @@ export async function AI建档查重详(号们: 认出的号[], 我: { id: strin
       return { 话: 结论.提示, ...(去 ? { 公海去: 去 } : {}), ...带上 };
     }
     if (结论.状态 !== "重复") return { 话: 结论.提示, ...带上 };
+    // E-850 / E-1158 ②：本人对这个号已批准二次新建、且撞到的不是待分配 / 本人名下 / 公海 / 同组 = 放行，AI 卡照常新建（同其他入口，共用这一个判定，不另写一份）；
+    // 和 同号再次录入 一样不写沟通、不通知原负责人、不出「申请挂靠」
+    if (await 已批准二次新建可放行(prisma, 我.id, ids, 号.值)) continue;
     const 原 = await 首条撞的(prisma, ids);
     if (原?.salesOwnerId && !(await 我刚领取新建(我.id, 原.id))) await 提醒原负责人(原.id, 全称或显名(原), 原.salesOwnerId, 我, !协同?.走);
     const 出口C = await 出口C按钮给不给(我.id, 号);
