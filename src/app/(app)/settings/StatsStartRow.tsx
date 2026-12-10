@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { Button, Input, Space } from "antd";
 import { useConsequence } from "@/components/ConsequenceDialog";
 import { 设统计起算日期 } from "./org-actions";
-import { 起算在今天之后 } from "@/lib/enterprise/stats-start";
+import { 起算在今天之后 } from "@/lib/enterprise/stats-start-pure";
 import { 动作出错话 } from "@/lib/stale-deploy";
 
 /**

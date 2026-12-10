@@ -8,32 +8,14 @@
  */
 import type { Prisma } from "@/generated/prisma";
 import { getSetting } from "@/lib/settings";
-import { 北京日 } from "./cn-workday";
+import { 统计起算key, 起算时刻, 起算条件 } from "./stats-start-pure";
 
-export const 统计起算key = "enterprise.stats.startFrom";
-
-/** 北京日期（YYYY-MM-DD）→ 那天北京 00:00 的时刻；不是真有的日期 = null */
-export function 起算时刻(日: unknown): Date | null {
-  if (typeof 日 !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(日)) return null;
-  const t = new Date(`${日}T00:00:00+08:00`);
-  return Number.isNaN(t.getTime()) || 北京日(t) !== 日 ? null : t;
-}
-
-/** 起算日在「今天」（按传入时钟的北京日）之后：保存允许，但要提示到那天之前数据页统计都为 0。今天本身、过去 = false；坏日期 = false */
-export function 起算在今天之后(日: string, 现在: Date): boolean {
-  return !!起算时刻(日) && 日 > 北京日(现在);
-}
+export { 统计起算key, 起算时刻, 起算在今天之后, 起算条件 } from "./stats-start-pure";
 
 /** 现在设的起算日（北京日期）；没设 / 存的不对 = null（不启用） */
 export async function 读统计起算日(): Promise<string | null> {
   const v = await getSetting<unknown>(统计起算key);
   return typeof v === "string" && 起算时刻(v) ? v : null;
-}
-
-/** 统计用的项目条件：建档在起算日之前的不进；没设 = undefined（不加条件，和原来一样） */
-export function 起算条件(日: string | null): Prisma.ProjectWhereInput | undefined {
-  const t = 日 ? 起算时刻(日) : null;
-  return t ? { createdAt: { gte: t } } : undefined;
 }
 
 export async function 统计起算条件(): Promise<Prisma.ProjectWhereInput | undefined> {
