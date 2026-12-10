@@ -93,8 +93,8 @@ it("子渠道模式（默认）：榜单行名按钮悬停出 antd Tooltip 全�
   try {
     const 钮 = page.getByTestId("chan-dash-top").locator("li").first().locator("button.chan-dash-ell");
     expect(await 钮.getAttribute("title")).toBeNull();
-    await 钮.hover();
-    const 提示 = page.locator(".ant-tooltip:not(.ant-tooltip-hidden) .ant-tooltip-inner");
+    await 钮.scrollIntoViewIfNeeded(); await 钮.hover({ position: { x: 10, y: 5 } });
+    const 提示 = page.locator(".ant-tooltip-inner");
     await 提示.waitFor();
     expect(await 提示.innerText()).toMatch(/^超长渠道名很+\d+$/);
     expect(await 钮.evaluate(e => getComputedStyle(e).whiteSpace)).toBe("nowrap");
