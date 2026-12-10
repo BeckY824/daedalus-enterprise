@@ -737,7 +737,7 @@ export async function 改项目(me: 谁, projectId: string, patch: 编辑项目�
   if (typeof patch.ownerId === "string" && patch.ownerId) {
     const 现负责人 = (await prisma.project.findUnique({ where: { id: String(projectId ?? "") }, select: { ownerId: true } }))?.ownerId;
     if (现负责人 && 现负责人 !== patch.ownerId) {
-      const 满 = await 回收暂停问题(patch.ownerId);
+      const 满 = await 回收暂停问题(patch.ownerId, undefined, me.id === patch.ownerId ? "主动" : "被动");
       if (满) return { ok: false, error: 满 };
       const 冷 = await 项目冷却问题([String(projectId ?? "")], patch.ownerId, me.id); // E-926 二：先回收暂停、再冷却
       if (冷) return { ok: false, error: 冷 };
