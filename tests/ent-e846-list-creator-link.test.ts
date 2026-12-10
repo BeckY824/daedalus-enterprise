@@ -123,3 +123,20 @@ describe("E-846 看板：创建人只读卡不可拖", () => {
     expect(行).toContain("!r.创建人只读");
   });
 });
+
+describe("E-846 列表 / 看板点项目名的去向（项目行地址）", () => {
+  it("创建人只读行 → /projects/<id> 只读详情；负责人 / 可编辑行仍去客户页项目区；客户看不到的仍进项目详情", async () => {
+    const { 项目行地址 } = await import("@/lib/project/customer-detail-href");
+    const 底 = { id: "p1", customerId: "c1", customerName: "某客户" };
+    expect(项目行地址({ ...底, 创建人只读: true }, true)).toBe("/projects/p1");
+    expect(项目行地址(底, true)).toBe("/customers/c1?project=p1");
+    expect(项目行地址({ ...底, 进不了客户详情: true }, true)).toBe("/projects/p1");
+    expect(项目行地址(底, false)).toBe("/projects/p1");
+  });
+  it("ProjectsView 的 项目地址 走 项目行地址（列表行链接与看板卡片共用，源码守门）", async () => {
+    const { readFileSync } = await import("node:fs");
+    const 源 = readFileSync("src/app/(app)/projects/ProjectsView.tsx", "utf8");
+    expect(源).toContain("项目行地址(r, 企业版)");
+    expect(源).not.toContain("客户页项目地址(");
+  });
+});

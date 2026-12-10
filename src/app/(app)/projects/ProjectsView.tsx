@@ -36,7 +36,7 @@ import { 重复咨询来源, 仅记录用来源, 历史成交无合同来源, �
 import { 主渠道显示名, 渠道显示名 } from "@/lib/enterprise/channel-main-core";
 import { 回公海文案 } from "@/lib/enterprise/recycle-text";
 import { 卡片小字, 拆出的流失of, 未填标签, type 项目行, type 看板一列, type 看板卡片 } from "@/lib/project/board";
-import { 客户页项目地址 } from "@/lib/project/customer-detail-href";
+import { 项目行地址 } from "@/lib/project/customer-detail-href";
 import { 换客户页看法, 市场视图名 } from "@/lib/customers-view-pref";
 import type { 看板列 } from "@/lib/project/nodes";
 import { 待分配筛, 待分配筛名, 待分配筛说明, type 待分配数 } from "@/lib/enterprise/await-assign-core";
@@ -206,7 +206,7 @@ export default function ProjectsView({
   每列?: Record<string, 看板卡片[]>;
 }) {
   /** 客户详情合并（11-12 第 2 批）：企业版看得到客户的，项目在客户详情的项目区里，直接去那儿停在这个项目的页签；客户看不到的照旧进项目详情 */
-  const 项目地址 = (r: 看板卡片) => (企业版 && r.customerId && r.customerName != null && !r.进不了客户详情 ? 客户页项目地址(r.customerId, r.id) : `/projects/${r.id}`);
+  const 项目地址 = (r: 看板卡片) => 项目行地址(r, 企业版);
   const router = useRouter();
   /** 去别的页 / 详情：等新页时顶上的条亮（lib/nav-pending.ts） */
   const 去页 = useNavGo();
