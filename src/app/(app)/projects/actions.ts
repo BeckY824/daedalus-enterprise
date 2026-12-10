@@ -40,6 +40,8 @@ import { 市场判定闸, 落市场判定, 市场判定终止 } from "@/lib/ente
 import { 合成建档提示, 判不合格 } from "@/lib/enterprise/market-judge-core";
 import { 签首条附件票 } from "@/lib/enterprise/first-follow-ticket";
 import { 清历史隐藏标记 } from "@/lib/enterprise/history-hide";
+import { hasVisibleText } from "@/lib/form-validation";
+import { 新建客户名必填话 } from "@/lib/enterprise/fullname-hint";
 import { 规整向导, 规整沟通, 向导接着建, 规整只建客户, 只建客户接着建, 项目来源默认, 占位名提示, 下一步不能早于今天, type 建好的, type 建好的客户, type 向导联系人, type 向导项目, type 向导跟进 } from "@/lib/project/wizard";
 import { 补潜客培育 } from "@/lib/project/nurture";
 import { 新项目起点 } from "@/lib/project/first-node-db";
@@ -412,8 +414,12 @@ async function 建档前挡(me: Awaited<ReturnType<typeof requireUser>>, 输入:
   const 客户 = 输入 && typeof 输入 === "object" ? (输入 as { 客户?: unknown }).客户 : null;
   if (!客户 || typeof 客户 !== "object") return { ok: false as const, error: "建档信息不完整，请从头再走一遍" };
   // 页面上「新建」「新线索」不摆，这里再拦
-  const 新建挡 = 企业版() ? 不能新建项目话(me, await 权限组织()) : null;
-  return 新建挡 ? { ok: false as const, error: 新建挡 } : null;
+  const 企 = 企业版();
+  const 新建挡 = 企 ? 不能新建项目话(me, await 权限组织()) : null;
+  if (新建挡) return { ok: false as const, error: 新建挡 };
+  // E-1033：页面上新建客户名称必填，建档向导 / 只建客户一律在最前面挡（后面各步不留半截；saveCustomer 落库也拦）
+  if (企 && !hasVisibleText(String((客户 as { name?: unknown }).name ?? ""))) return { ok: false as const, error: 新建客户名必填话 };
+  return null;
 }
 
 /*

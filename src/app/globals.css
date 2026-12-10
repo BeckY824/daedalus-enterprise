@@ -2611,6 +2611,8 @@ button.ais-hd-b { cursor: pointer; }
 .prop-name-hint { width: 100%; font-size: var(--fs-note); color: var(--text-muted); }
 /* 全称灰字（客户表单、新建弹窗、AI 建档卡同一套，11-19 审查）：一行放不下「…」，悬停 title 看全文（同 11-04 全站一行规矩） */
 .fullname-hint { display: block; max-width: 100%; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+/* E-1035：名称框下常驻灰字单独占一行（窄屏放不下允许换行，不截断） */
+.cr-note .cr-hint { display: block; }
 .prop-f-arrow { color: var(--text-faint); text-decoration: none; display: inline-block; margin-left: 2px; }
 .prop-err { margin-top: 8px; color: var(--danger-text); font-size: var(--fs-note); }
 .prop-err-inline { margin: 0; }
@@ -4085,6 +4087,9 @@ button.ais-hd-b { cursor: pointer; }
   .ant-cascader-dropdown, .ant-mentions-dropdown, .ant-tour {
     transition: none !important;
   }
+  /* 能拖宽的三栏（左栏 / 对话列表 / AI 面板）：宽度由 :root 上的变量定，改一次变量就该立刻到位。
+     transition-property 默认 all，0.01ms 也要等下一帧才落定——双击缝回默认后立刻量，量到的还是拖宽时的值（E2E「左栏能拖宽」稳定红的原因） */
+  .rail, .pane-chat, .dock { transition: none; }
   /* 弹层、模态框（P-界面-38「减弱动态只留透明度」）：上面那些进场规则的分量比兜底的 * 高，时长压不下来，
      不管的话照样从 .97 放大出来。这里只把关键帧换成纯淡入淡出，时长照旧（浮层 --t-pop、模态 --t），缩放一点都不做 */
   :is(.ant-dropdown, .ant-dropdown-menu-submenu-popup, .ant-select-dropdown, .ant-picker-dropdown, .ant-cascader-dropdown, .ant-tooltip, .ant-popover):is(

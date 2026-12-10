@@ -719,6 +719,10 @@ const 派生: Record<string, Record<string, string>> = {
     progressDay: "项目推进底日，夜扫按算到的最近项目推进日系统写、只往后挪（迁移 131）",
     poolDueDay: "最早进公海日，待回收时写钟按完整事实系统算、列表读（迁移 133）",
   },
+  // E-1021：起算往后挪几天，只由写入脚本（e1021-start-shift）系统写，界面不填
+  EntCustomerStartShift: {
+    customerId: "哪位客户，写入脚本按名单写", days: "往后挪几天（0 至 9），写入脚本按负责人均衡算出来写", basis: "依据编号和计划摘要，写入脚本写",
+  },
   EntCustomerStateLog: {
     customerId: "哪位客户，系统写", fromState: "变更前的状态，系统写", toState: "变更后的状态，系统写", userId: "谁改的，当前登录账号；自动的留空",
     via: "自动 / 本人 / 上级代选 / 总管理裁决，按谁点的系统定", reason: "理由，随那次动作写入，留痕只加不改", at: "变更的那一刻，系统写", holdDays: "这次继续持有顺延了几天，点按钮时按组织规则的每次天数系统写（迁移 126）",
