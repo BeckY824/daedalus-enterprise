@@ -100,3 +100,18 @@ it("持有上限打开：先数已到上限几人（默认 3 个，甲手上 5 �
     await expect.poll(() => 改了(page)).toEqual([{ 公海: { 持有上限开: true } }]);
   } finally { await page.close(); }
 });
+
+it("隐藏潜客培育（10.1 审后）：阶段规则里有开关，拨开先弹后果框，确认才存", async () => {
+  const { page, errors } = await 开();
+  try {
+    const 键 = page.getByRole("switch", { name: "隐藏潜客培育" });
+    await 键.waitFor();
+    expect(await 键.isChecked()).toBe(false);
+    await 键.click();
+    const 框 = page.getByRole("dialog", { name: /隐藏潜客培育/ });
+    await 框.waitFor();
+    await 框.getByRole("button", { name: "确认打开" }).click();
+    await expect.poll(() => 改了(page)).toEqual([{ 阶段: { 隐藏潜客培育: true } }]);
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});

@@ -12,7 +12,7 @@ const 源文件 = 读树("");
 const 源码 = Object.fromEntries(源文件.map((f) => [f, fs.readFileSync(path.join(目录, f), "utf8")]));
 const 全部源码 = Object.values(源码).join("\n");
 
-const 全部段 = ["profile", "members", "keymap", "appearance", "password", "ai", "business", "org", "project", "perm", "rules", "quota", "assign", "recycle", "imports", "enterprise", "trash", "exports", "merges", "attach-usage", "audit", "blocks"];
+const 全部段 = ["profile", "members", "keymap", "appearance", "password", "ai", "business", "org", "project", "perm", "rules", "quota", "assign", "recycle", "imports", "enterprise", "trash", "exports", "merges", "attach-usage", "audit", "blocks", "license"];
 
 describe("设置项注册表 守门", () => {
   it("id 唯一，段都认得", () => {
