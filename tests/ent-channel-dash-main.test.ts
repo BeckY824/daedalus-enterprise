@@ -38,7 +38,7 @@ describe("看板按主渠道聚合", () => {
     expect(k.线索).toBe(110);
     expect(k.商机).toBe(13);
     expect(k.榜.map((x) => [x.id, x.线索])).toEqual([["mA", 60], ["mB", 50]]);
-    expect(k.榜[0].名单).toEqual({ 列表: 30, 公海: 10, 商机公海: 0, 订单公海: 0 });
+    expect(k.榜[0].名单).toEqual({ 列表: 30, 公海: 10 });
     // 同一批子渠道按子渠道算，总数不变
     const 子看 = 算看板(渠道们, 底.全部, false);
     expect(子看.线索).toBe(k.线索);
