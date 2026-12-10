@@ -24,6 +24,15 @@ import { 接收现在 } from "./receive-clock";
 
 export type 本人接收设置 = { 接收: boolean; 周末假日接收: boolean };
 export type 不接收原因 = "关了" | "周末假日";
+/**
+ * 接收的方式（12-10 总控定）：
+ *   被动       他人指定分配、自动分配、他人转让给他：「接收 = 关」与「休息日不接收」都拦
+ *   主动       本人公海自领、本人确认交接、转给自己：只拦「接收 = 关」；休息日不拦（本人主动要的）
+ *   管理员交接 管理员做的离职 / 停用交接：只拦「接收 = 关」；休息日不拦（运维动作，避免休息日交接卡死）
+ */
+export type 接收方式 = "被动" | "主动" | "管理员交接";
+/** 目标就是操作人自己 = 主动，否则被动 */
+export const 接收方式of = (操作人id: string, 接收人id: string): 接收方式 => (操作人id === 接收人id ? "主动" : "被动");
 
 export const 本人接收key = "enterprise.receive_self";
 export const 默认本人接收: 本人接收设置 = { 接收: true, 周末假日接收: false };
@@ -85,17 +94,17 @@ export const 自领不接收话 = (原因: 不接收原因) =>
   原因 === "关了" ? "你在「设置 → 个人资料 → 接收设置」里关了接收，需先打开才能自己去公海领取" : "你设置了周末、节假日不接收，今天是休息日，需先在「设置 → 个人资料 → 接收设置」里打开才能领取";
 
 /** 这个人此刻为什么不接收；null = 接收 */
-export async function 本人不接收原因(userId: string, 现在: Date = 接收现在()): Promise<不接收原因 | null> {
+export async function 本人不接收原因(userId: string, 现在: Date = 接收现在(), 方式: 接收方式 = "被动"): Promise<不接收原因 | null> {
   if (!企业版()) return null; // 团队版、桌面端没有接收设置，行为不变
   const 设 = 认一人((await 读本人接收表())[userId]);
-  // 开着接收、也开了周末假日接收的人不用查日历
-  if (设.接收 && 设.周末假日接收) return null;
+  // 开着接收、也开了周末假日接收的人不用查日历；主动 / 管理员交接不看休息日
+  if (设.接收 && (设.周末假日接收 || 方式 !== "被动")) return null;
   return 此刻不接收(设, 设.接收 ? await 今天是休息日(现在) : false);
 }
 
 /** 接收闸（分配 / 转让 / 交接接手）：null = 能；否则是给分配人看的话 */
-export async function 本人不接收问题(userId: string, 现在: Date = 接收现在()): Promise<string | null> {
-  const 因 = await 本人不接收原因(userId, 现在);
+export async function 本人不接收问题(userId: string, 现在: Date = 接收现在(), 方式: 接收方式 = "被动"): Promise<string | null> {
+  const 因 = await 本人不接收原因(userId, 现在, 方式);
   if (!因) return null;
   const u = await prisma.user.findUnique({ where: { id: userId }, select: { name: true } }).catch(() => null);
   return 不接收话(因, u?.name);
@@ -103,7 +112,7 @@ export async function 本人不接收问题(userId: string, 现在: Date = 接�
 
 /** 自领公海闸：null = 能；否则是给本人看的话 */
 export async function 本人自领问题(userId: string, 现在: Date = 接收现在()): Promise<string | null> {
-  const 因 = await 本人不接收原因(userId, 现在);
+  const 因 = await 本人不接收原因(userId, 现在, "主动"); // 自领是主动：只拦「接收 = 关」
   return 因 ? 自领不接收话(因) : null;
 }
 

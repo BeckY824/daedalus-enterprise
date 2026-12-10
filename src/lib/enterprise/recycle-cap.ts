@@ -16,7 +16,7 @@ import { 查完再写 } from "@/lib/check-then-write";
 import { invalidateSettingsCache } from "@/lib/settings";
 import { beijingWallClock } from "@/lib/business-clock";
 import { notify } from "./notify";
-import { 本人不接收问题, 本人自领问题 } from "./receive-self";
+import { 本人不接收问题, 本人自领问题, type 接收方式 } from "./receive-self";
 import { 直属上级of, 是系统管理员of, type 组织 } from "./org-core";
 
 export type 回收种 = "超时" | "沉睡";
@@ -141,14 +141,15 @@ export const 参与状态暂停话 = "暂停（回收次数已满）";
 /**
  * 能不能接收（分配 / 转让 / 交接）：null = 能；否则是提示话。
  * 先看管理员暂停（回收次数已满，E-926），再看本人开关（E-1141 / T-0222，receive-self.ts）：管理员暂停优先，本人开着也解不开暂停。
+ * 方式（接收方式）：被动（默认，他人分配 / 自动分配 / 他人转让）两个原因都拦；主动（本人自领、确认交接、转给自己）和管理员交接（离职 / 停用）只拦「接收 = 关」，休息日不拦。
  * 名字没改（回收暂停问题）：下面十来处调用方都是「接收」这一道闸，本人开关并进这里 = 一处改全覆盖
  */
-export async function 回收暂停问题(userId: string, 现在?: Date): Promise<string | null> {
+export async function 回收暂停问题(userId: string, 现在?: Date, 方式: 接收方式 = "被动"): Promise<string | null> {
   if (await 回收暂停了(userId, 现在 ?? new Date())) {
     const u = await prisma.user.findUnique({ where: { id: userId }, select: { name: true } }).catch(() => null);
     return 暂停接收话(u?.name);
   }
-  return 本人不接收问题(userId, 现在);
+  return 本人不接收问题(userId, 现在, 方式);
 }
 
 /**

@@ -1,4 +1,5 @@
 import { 回收暂停问题 } from "./enterprise/recycle-cap";
+import type { 接收方式 } from "./enterprise/receive-self";
 import { cache } from "react";
 import { prisma } from "./prisma";
 import { 可担任负责人 } from "./constants";
@@ -89,11 +90,11 @@ export async function 不能当负责人(userId: string): Promise<string | null>
   return org ? 不能当负责人话(org, userId) : null;
 }
 /** 接收（转让、改负责人、公海分配、交接接手）这道闸 = 能当负责人 + 回收次数没满（E-926）；新建自己名下的不走这个 */
-export async function 不能接收(userId: string): Promise<string | null> {
-  return (await 不能当负责人(userId)) ?? (await 回收暂停问题(userId));
+export async function 不能接收(userId: string, 方式: 接收方式 = "被动"): Promise<string | null> {
+  return (await 不能当负责人(userId)) ?? (await 回收暂停问题(userId, undefined, 方式));
 }
 /** 公海分配（客户、项目）服务端那道：同 公海分配候选，分不过去的那一句；能分 = null */
 export async function 公海分不给(me: 谁, userId: string): Promise<string | null> {
   const org = await 权限组织();
-  return (org ? 公海分不给话(me, org, userId) : null) ?? (await 回收暂停问题(userId));
+  return (org ? 公海分不给话(me, org, userId) : null) ?? (await 回收暂停问题(userId, undefined, me.id === userId ? "主动" : "被动"));
 }

@@ -94,12 +94,14 @@ describe("本人自领公海", () => {
     expect(await 公海自领问题(a, 工)).toBe(await 本人自领问题(a, 工));
     expect(await 公海自领问题(a, 工)).toContain("接收设置");
   });
-  it("休息日默认拦，开了周末假日接收能领", async () => {
+  it("休息日本人自领不拦（主动）；接收 = 关时休息日 / 工作日自领都拦", async () => {
     const a = await 建人("甲");
     const 休 = await 找日(true);
-    expect(await 公海自领问题(a, 休)).toContain("休息日");
-    await 存本人接收(a, { 周末假日接收: true });
+    const 工 = await 找日(false);
     expect(await 公海自领问题(a, 休)).toBeNull();
+    await 存本人接收(a, { 接收: false });
+    expect(await 公海自领问题(a, 休)).toContain("接收设置");
+    expect(await 公海自领问题(a, 工)).toContain("接收设置");
   });
   it("管理员暂停且没放开自领：回暂停那句（优先于本人）", async () => {
     const a = await 建人("甲");
@@ -143,5 +145,29 @@ describe("存取与并发", () => {
     const a = await 建人("甲");
     await prisma.setting.create({ data: { key: "enterprise.receive_self", value: "{{坏" } });
     expect(await 读本人接收(a)).toEqual(默认本人接收);
+  });
+});
+
+describe("接收方式：被动 / 主动 / 管理员交接（休息日只拦被动）", () => {
+  it("休息日：被动（他人分配、转让、自动分配）拦；主动（自领、确认交接、转给自己）和管理员离职交接不拦", async () => {
+    const a = await 建人("甲");
+    const 休 = await 找日(true);
+    expect(await 回收暂停问题(a, 休)).toBe(不接收话("周末假日", "甲"));
+    expect(await 回收暂停问题(a, 休, "被动")).toBe(不接收话("周末假日", "甲"));
+    expect(await 回收暂停问题(a, 休, "主动")).toBeNull();
+    expect(await 回收暂停问题(a, 休, "管理员交接")).toBeNull();
+    expect(await 本人不接收名单(休, async () => [a])).toContain(a); // 自动分配挑人：休息日留待分配
+  });
+  it("接收 = 关：三种方式都拦（休息日、工作日都一样）", async () => {
+    const a = await 建人("甲");
+    await 存本人接收(a, { 接收: false });
+    for (const d of [await 找日(true), await 找日(false)])
+      for (const 方式 of ["被动", "主动", "管理员交接"] as const)
+        expect(await 回收暂停问题(a, d, 方式)).toBe(不接收话("关了", "甲"));
+  });
+  it("工作日：被动 / 主动 / 管理员交接都能接", async () => {
+    const a = await 建人("甲");
+    const 工 = await 找日(false);
+    for (const 方式 of ["被动", "主动", "管理员交接"] as const) expect(await 回收暂停问题(a, 工, 方式)).toBeNull();
   });
 });
