@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-require-imports -- 实操造数脚本，CommonJS 单文件 */
 // b2 班车（#668 二阶段 int/1209-b2）3703 实操造数：对应实操单 ~/CRM/wt/int-1209b-3703-清单.md 批 1–33（批 26 对应自检「批20-x」，批 27–33 用批 17/18 造的 X、Y、Z、W、YL、ZL、WL 和客户 ya、yb、za、zsub）。全编造、可重跑。
 // 账号：复用 handson-pass.cjs 已设密码的 tm 号，只改 EntMember 的 bizRole / line / managerId（原值记进 undo，--undo 还原）；
 //       Setting enterprise.watch_only 并入一对（A2 → 编造同事），原值记进 undo。不改任何 User 行（含密码、active）。
