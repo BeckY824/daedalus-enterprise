@@ -51,6 +51,11 @@ describe("没做首次导入就开自动同步", () => {
     expect(b.ok).toBe(false);
     if (!b.ok) expect(b.原因).toContain("0 到 23");
   });
+  it("库错不当业务拒绝：照旧抛，不回 ok:false", async () => {
+    const spy = vi.spyOn(prisma.setting, "upsert").mockRejectedValueOnce(new Error("内部库错 secret-detail"));
+    await expect(改同步("feishu", { 频率: "每小时" })).rejects.toThrow("内部库错");
+    spy.mockRestore();
+  });
   it("关 / 改频率照常成功", async () => {
     const r = await 改同步("feishu", { 频率: "每小时" });
     expect(r.ok).toBe(true);
