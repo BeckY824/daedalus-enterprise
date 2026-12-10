@@ -66,7 +66,7 @@ export async function 做项目卡(input: 项目卡, me: 我, b: BusinessConfig,
   // 留痕单独兜：写已经成了，留痕失败不把回执变成「没写成」；没有留痕 = 撤回找不到凭据，照实标为不可撤（撤销凭据不给）
   let 留痕成 = true;
   try {
-    await recordAudit({ user: me, action: "ai_apply", entity: "Ai", entityId: p.kind, summary, detail: { 对象: p.targetName, 理由: p.reason, ...(选项?.来源 ? { 来源: 选项.来源 } : {}), ...(done.留痕 ?? {}), targetId: p.targetId, customerId: p.customerId } });
+    await recordAudit({ user: me, action: "ai_apply", entity: "Ai", entityId: p.kind, summary, detail: { 对象: p.targetName, 理由: p.reason, 卡: p.id, ...(选项?.来源 ? { 来源: 选项.来源 } : {}), ...(done.留痕 ?? {}), targetId: p.targetId, customerId: p.customerId } });
   } catch (e) {
     留痕成 = false;
     console.warn("[做项目卡] 留痕失败（写入已成，回执标为不可撤）：", e instanceof Error ? e.message : e);
