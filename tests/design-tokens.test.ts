@@ -1,5 +1,5 @@
 /**
- * 色值只许在两个地方写死：globals.css 的 :root 和 lib/palette.ts。
+ * 色值只许在两个地方写死：styles/01-tokens.css 的 :root（globals.css 的 @import 之一）和 lib/palette.ts。
  *
  * 2026-09-18 盘点：全站 79 个不同的 hex、170 多处，同一个浅蓝四个版本，
  * 主蓝有两个（#2f6bff 和 antd 的 #1668dc 并存了半年没人发现）。
@@ -37,7 +37,7 @@ function 所有源文件(dir: string): string[] {
   return out;
 }
 
-const 放行 = new Set(["app/globals.css", "lib/palette.ts"]);
+const 放行 = new Set(["app/styles/01-tokens.css", "lib/palette.ts"]); // 色值只在 tokens 文件的 :root 里定义（UI-00 拆 globals.css 后）
 
 /** 暗黑（app/dark.css）：色值只许写在 token 块里（:root[data-mode="dark"] {…}、明暗小样那块） */
 const 抹token块 = (文: string) => {
