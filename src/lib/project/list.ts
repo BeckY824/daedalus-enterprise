@@ -109,6 +109,11 @@ export type 项目筛选 = { keyword?: string; ownerId?: string; pool?: string; 
    */
   onlyNew?: string;
   /**
+   * stat=1：从渠道页漏斗 / 名单数字点进来带（channel-stats.ts 漏斗链接、名单链接）：和渠道页「总线索」同一口径，排掉不进统计的（历史分析、仅记录用、历史导入隐藏）和还在走的待认领
+   * （渠道项目条件 + 取渠道底 的 待认领们），列表条数 = 漏斗上「列表 N」。不进筛选栏，同 onlyNew
+   */
+  stat?: string;
+  /**
    * open=1：只看没结局的（审核 11-18 统计 P1-3）：渠道页「关联线索」（眼下还在线索阶段）点进来带它，和 phase 一起用，
    * 线索流失这些已结束的不列，条数和渠道页的数一致。不进筛选栏，同 onlyNew
    */
@@ -316,6 +321,8 @@ async function 列表条件(me: { id: string; role: string } & Parameters<typeof
   const 收回筛 = 企 && sp.pool === "1" ? 收回次数筛(sp.recycled) : "";
   const 并且: Prisma.ProjectWhereInput[] = [
     ...(建于 ? [{ createdAt: 建于, ...(sp.onlyNew === "1" ? 不算补建 : {}) }] : []),
+    // 渠道页数字点进来（stat=1）：渠道页统计排掉的两类这里也不列，条数对得上（待认领只排还在走的，同 pending-claim-db.ts 待认领的ids）
+    ...(企 && sp.stat === "1" ? [不进统计, { NOT: { AND: [{ result: null, pooledAt: null }, 待认领条件()] } }] : []),
     ...(批 ? [批次条件(批)!] : []),
     // 历史沟通待补（只认负责人本人记的有效沟通，Prisma where 写不出）：现算后 ≤900 个按 id in，超了改「静态候选 + id notIn 排除集」，一句参数不超上限（import-history-db.ts 历史待补列表条件）
     ...(历史待补条件 ? [历史待补条件] : []),

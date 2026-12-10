@@ -10,11 +10,11 @@ describe("F-073 漏斗链接", () => {
     // 日期按输入的时间戳推算，不写年份字面量
     const 起 = 北京日(new Date(86400000 * 400));
     const 止 = 北京日(new Date(86400000 * 430));
-    expect(漏斗链接(["a"], "", { createdFrom: 起 })).toBe(`/projects?channelId=a&createdFrom=${起}&onlyNew=1`);
-    expect(漏斗链接(["a", "b"], "商机", { createdFrom: 起 })).toBe("/projects?channelIds=a%2Cb&phase=%E5%95%86%E6%9C%BA");
+    expect(漏斗链接(["a"], "", { createdFrom: 起 })).toBe(`/projects?channelId=a&stat=1&createdFrom=${起}&onlyNew=1`);
+    expect(漏斗链接(["a", "b"], "商机", { createdFrom: 起 })).toBe("/projects?channelIds=a%2Cb&phase=%E5%95%86%E6%9C%BA&stat=1");
     expect(漏斗链接(["a", "b"], "订单")).toContain("phase=%E8%AE%A2%E5%8D%95");
-    expect(漏斗链接(["a", "b"], "", { createdFrom: 起, createdTo: 止 })).toBe(`/projects?channelIds=a%2Cb&createdFrom=${起}&createdTo=${止}&onlyNew=1`);
-    expect(漏斗链接(["a", "b"], "")).toBe("/projects?channelIds=a%2Cb");
+    expect(漏斗链接(["a", "b"], "", { createdFrom: 起, createdTo: 止 })).toBe(`/projects?channelIds=a%2Cb&stat=1&createdFrom=${起}&createdTo=${止}&onlyNew=1`);
+    expect(漏斗链接(["a", "b"], "")).toBe("/projects?channelIds=a%2Cb&stat=1");
   });
   it("没有渠道、超过上限都不给链接（界面不做成可点）", () => {
     expect(漏斗链接([], "")).toBeNull();

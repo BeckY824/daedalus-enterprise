@@ -27,6 +27,8 @@ import { 公海名单候选, 读项目列表 } from "@/lib/project/list";
 import { 读公海页 } from "@/lib/enterprise/unified-pool-db";
 import { 读看板底数 } from "@/lib/enterprise/channel-dash-db";
 import { 算看板, 看板时段, 榜链接, 自定义, type 档 } from "@/lib/enterprise/channel-dash";
+import { 历史分析来源, 仅记录用来源, 补建批次 } from "@/lib/project/system-created";
+import { 设待认领起点 } from "@/lib/project/pending-claim-start";
 import { 日期段界 } from "@/lib/custom-date-range";
 import { 北京时刻 } from "./helpers/beijing-date";
 
@@ -257,7 +259,7 @@ describe("渠道看板 TOP5：数字点进去 = 项目列表 N + 公海页 M", (
     expect(榜链接(全公海, 看板时段("全部", 今), "公海")).toBe(`/pool?projChannel=${全公海}`);
     // 本月：从北京 8-01 起、不写止（看板这档也没有上限）
     expect(看板时段("本月", 今)).toEqual({ createdFrom: "2026-08-01" });
-    expect(榜链接(甲渠道, 看板时段("本月", 今), "列表")).toBe(`/projects?channelId=${甲渠道}&createdFrom=2026-08-01`);
+    expect(榜链接(甲渠道, 看板时段("本月", 今), "列表")).toBe(`/projects?channelId=${甲渠道}&stat=1&createdFrom=2026-08-01`);
   });
 
   it("公海页只按创建时间筛（不带渠道）：按项目一条一行，范围外的不列", async () => {
@@ -302,6 +304,37 @@ describe("渠道看板 TOP5：数字点进去 = 项目列表 N + 公海页 M", (
     const 全 = (await 榜of(老板, "全部")).榜.find((x) => x.id === 全公海)!;
     expect(全.名单!.列表).toBe(0);
     expect(全.名单!.公海).toBe(全.线索);
+  });
+
+  // 3704 实操：漏斗「列表 N」点进项目列表条数 ≠ N——渠道页统计不数的两类（不进统计：历史分析 / 仅记录用；还在走的待认领）项目列表照列；链接带 stat=1 后两边一个口径。系统管理员（老板）、渠道运营（市场）各一
+  it("漏斗列表 N = 跳转项目列表条数：造历史分析 / 仅记录用 / 待认领三类差额行，N 不变、列表不多", async () => {
+    await 设时间();
+    设待认领起点({ 补建: 北京时刻("2026-01-01 08:00") });
+    try {
+      const 渠道ids = [甲渠道, 全公海];
+      const c = (await prisma.customer.findFirst({ where: { name: "甲客户" } }))!.id;
+      const 前 = new Map<string, number>();
+      for (const 谁 of [老板, 市场]) 前.set(谁.name, await 列表总数(谁, 漏斗链接(渠道ids, "", null)!));
+      const 造 = (name: string, extra: Record<string, unknown>) => prisma.project.create({ data: { name, customerId: c, ownerId: 销售.id, creatorId: 市场.id, phase: "线索", node: "潜客培育", currency: "CNY", createdAt: 北京时刻("2026-08-15 11:00"), ...extra } });
+      await 造("差额历史分析", { source: 历史分析来源 });
+      await 造("差额仅记录用", { source: 仅记录用来源 });
+      await 造("差额待认领", { importBatch: 补建批次 });
+      for (const 谁 of [老板, 市场]) {
+        const k = await 榜of(谁, "全部");
+        const n = k.榜.reduce((a, x) => a + (x.名单?.列表 ?? 0), 0);
+        const 链 = 漏斗链接(渠道ids, "", null)!;
+        const 名 = 谁.name;
+        expect(await 列表总数(谁, 链), 名).toBe(n);
+        expect(n, 名).toBe(前.get(谁.name));
+        // 没带 stat 的老链接会多出这三条（证明用例造到了差额）
+        const 老链 = 链.replace("&stat=1", "").replace("stat=1&", "");
+        expect(老链).not.toContain("stat=1");
+        if (谁 === 老板) expect(await 列表总数(谁, 老链), 名).toBe(n + 3);
+        else expect(await 列表总数(谁, 老链), 名).toBeGreaterThanOrEqual(n);
+      }
+    } finally {
+      设待认领起点({ 补建: null });
+    }
   });
 
   it("漏斗公海链接：多个渠道逗号分隔带同一段时间；没渠道 / 超上限不给", () => {

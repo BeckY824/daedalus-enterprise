@@ -127,9 +127,9 @@ describe("渠道数字 = 点进去的项目列表条数", () => {
   });
 
   it("名单链接：关联线索带 phase=线索 + open=1（只看没结局的），关联项目不带阶段", () => {
-    expect(名单链接("c1", "关联线索")).toBe("/projects?channelId=c1&phase=%E7%BA%BF%E7%B4%A2&open=1");
-    expect(名单链接("c1", "有效线索")).toBe("/projects?channelId=c1&phase=%E7%BA%BF%E7%B4%A2");
-    expect(名单链接("c1", "关联项目")).toBe("/projects?channelId=c1");
+    expect(名单链接("c1", "关联线索")).toBe("/projects?channelId=c1&phase=%E7%BA%BF%E7%B4%A2&open=1&stat=1");
+    expect(名单链接("c1", "有效线索")).toBe("/projects?channelId=c1&phase=%E7%BA%BF%E7%B4%A2&stat=1");
+    expect(名单链接("c1", "关联项目")).toBe("/projects?channelId=c1&stat=1");
   });
 
   it("不带「是谁在看」（单测、别处调用）不算名单，和原来一样", async () => {

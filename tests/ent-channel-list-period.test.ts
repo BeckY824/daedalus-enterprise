@@ -145,7 +145,7 @@ describe("渠道列表统计跟看板时间段", () => {
       }
     }
     // 带了时段 = 这段时间新建的：再带 onlyNew=1，列表排掉补建的项目（同分档的数，project/system-created.ts）
-    expect(名单链接(渠道, "关联项目", { createdFrom: "2026-11-01" })).toBe(`/projects?channelId=${渠道}&createdFrom=2026-11-01&onlyNew=1`);
+    expect(名单链接(渠道, "关联项目", { createdFrom: "2026-11-01" })).toBe(`/projects?channelId=${渠道}&stat=1&createdFrom=2026-11-01&onlyNew=1`);
     expect(名单链接(渠道, "关联项目", null)).toBe(名单链接(渠道, "关联项目"));
   });
 });

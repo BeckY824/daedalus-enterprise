@@ -176,6 +176,7 @@ export function 名单链接(channelId: string, 键: 名单键, 时段?: 名单�
   const q = new URLSearchParams({ channelId });
   if (名单键们[键]) q.set("phase", 名单键们[键]);
   if (只看没结局键.includes(键)) q.set("open", "1");
+  q.set("stat", "1");
   return `/projects?${带时段(q, 时段)}`;
 }
 
@@ -190,6 +191,7 @@ export function 漏斗链接(ids: string[], 阶段: "" | "商机" | "订单", �
   if (!ids.length || ids.length > 漏斗渠道上限) return null;
   const q = new URLSearchParams(ids.length === 1 ? { channelId: ids[0] } : { channelIds: ids.join(",") });
   if (阶段) q.set("phase", 阶段);
+  q.set("stat", "1");
   return `/projects?${阶段 ? q : 带时段(q, 时段)}`;
 }
 

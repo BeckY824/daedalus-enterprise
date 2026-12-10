@@ -171,7 +171,7 @@ describe("P1-3 渠道页关联线索 / 有效线索", () => {
   });
 
   it("点关联线索带 open=1：项目列表只列没结局的，条数和渠道页一致", async () => {
-    expect(名单链接("c1", "关联线索")).toBe("/projects?channelId=c1&phase=%E7%BA%BF%E7%B4%A2&open=1");
+    expect(名单链接("c1", "关联线索")).toBe("/projects?channelId=c1&phase=%E7%BA%BF%E7%B4%A2&open=1&stat=1");
     expect(公海名单链接("c1", "关联线索")).toBe("/pool?projChannel=c1&phase=%E7%BA%BF%E7%B4%A2&open=1");
     const ch = (await prisma.channel.create({ data: { name: "展会", channelOwnerId: 市场 } })).id;
     await prisma.project.create({ data: { name: "还在", customerId: 客户, ownerId: 销售, creatorId: 销售, channelId: ch } });
