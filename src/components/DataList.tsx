@@ -763,7 +763,7 @@ export default function DataList<T extends { id: string }>({
         onChange={(_, __, sorter, extra) => {
           // 排序点击由 排表头 自己接（三态循环见 lib/sort-cycle）；这里只管 antd 本地排序（sorter 是函数的列）
           if (extra.action !== "sort" || !排序) return;
-          if (排序 && 显示的列.some((c) => c.sorter === true)) return;
+          if (显示的列.some((c) => c.sorter === true)) return;
           const current = Array.isArray(sorter) ? sorter[0] : sorter;
           排序(String(current?.columnKey ?? ""), current?.order ?? null);
         }}
