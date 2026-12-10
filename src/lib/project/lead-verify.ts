@@ -270,6 +270,8 @@ export async function 销售初判(
     return { ok: true, ...(r.自动推到 ? { 自动推到: r.自动推到 } : {}) };
   }
   if (判 === "还需培育") {
+    // 隐藏潜客培育（M-节点-12 ④）：不能回潜客培育，用跟进计划 / 待办代替
+    if ((await 生效组织规则()).阶段.隐藏潜客培育 === true) return { ok: false, error: "已隐藏潜客培育，不能选「还需培育」：请建一条跟进计划或待办，之后再判" };
     const r = await 判MQL(me, p.id, false, 附.下一步时间, now, 附.计划内容);
     if (!r.ok) return r;
     return 写状态(p.id, 读, { ...清空, ...验证人, invalidReason: null, verdict: "暂未判定", pending: null }, { step: "销售初判", verdict: "还需培育", note: 说明 || 字(附.计划内容, 说明上限), userId: me.id });
@@ -393,7 +395,7 @@ export async function 到期落定(projectId: string, 步: "市场复核" | "销
   const 读 = 快照(v);
   const 系统人: 谁 = { id: 系统.id, role: "ADMIN" };
   if (步 === "销售终验") {
-    // 推进程这一下替负责人做（等的就是他的终验）：系统代推——操作人记「系统」、不写必填拦截、只跳过 能改节点 / 仅上级推 / 补全期 / 字段权限（阶段只读）四道，必填照拦；
+    // 推进程这一下替负责人做（等的就是他的终验）：系统代推——操作人记「系统」、不写必填拦截、只跳过 能改节点 / 仅上级推 / 字段权限（阶段只读）四道，必填照拦；
     // 抢验证这一步 + 写痕放进改节点的同一个事务（销售中间点了「提交异议」就抢不到、整笔不动，不会出现项目走了、验证还在等总管理）
     const 写 = { salesAck: "接受复核", ackedAt: 现在, verdict: "有效线索", finalResult: "有效线索", pending: null };
     const r = await 改节点(系统人, p.id, { phase: "线索", node: MQL合格去 }, undefined, {
@@ -454,6 +456,8 @@ export type 线索验证 = {
   叫法: 验证结果叫法;
   /** 我现在能做的：初判 / 终验 / 认领；复核两步在列表的「待复核的线索」里 */
   我能: "初判" | "销售终验" | "销售认领" | "市场复核" | "总管理终判" | null;
+  /** 组织开了「隐藏潜客培育」：初判不给「还需培育」，用跟进计划 / 待办代替（M-节点-12 ④） */
+  隐藏培育?: boolean;
   /** 我能撤回验证（验证中，我是提交验证的人或系统管理员，X-77） */
   能撤回?: boolean;
   痕: 验证痕[];
@@ -485,7 +489,7 @@ export async function 读线索验证(me: 谁, p: 项目基): Promise<线索验�
   return {
     // 最后判成有效线索：当初初判写的无效原因不再挂在结果旁边（痕里照留）
     判定, 待, 无效原因: 叫法 === "有效线索" ? null : v?.invalidReason ?? null, 叫法,
-    复核结果: v?.reviewResult ?? null, 最终结果: v?.finalResult ?? null, 终验, 初判即终判: 创建人是销售(org, p.creatorId, await 读市场成员们(org)), 无效交给: 交给, 我能, 能撤回: !!待 && 能撤回(me, v ?? null, org),
+    复核结果: v?.reviewResult ?? null, 最终结果: v?.finalResult ?? null, 终验, 初判即终判: 创建人是销售(org, p.creatorId, await 读市场成员们(org)), 无效交给: 交给, 我能, 隐藏培育: (await 生效组织规则()).阶段.隐藏潜客培育 === true, 能撤回: !!待 && 能撤回(me, v ?? null, org),
     痕: 痕.map((l) => ({ id: l.id, step: l.step, verdict: l.verdict, reason: l.reason, note: l.note, 谁: 名.get(l.userId) ?? (l.userId === 系统.id ? 系统.name : "已不在的成员"), at: l.at.toISOString() })),
   };
 }

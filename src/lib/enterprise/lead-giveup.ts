@@ -134,6 +134,7 @@ async function 判一批(me: string, org: Awaited<ReturnType<typeof 读组织于
     留.push(行);
   }
   if (!留.length) return 结果;
+  // 上界（P2029 核对）：行们 来自 放弃资格明细（1 条）或 我能放弃的（.slice(0, 首页放弃最多 * 3) = 15 条），所以下面三条 in 和 接手们 的 in 都 ≤ 最多 × 3（首页 15、铃铛 90，notice-actions.ts:33 铃铛放弃最多=30），不会过 999
   const ids = 留.map((p) => p.id);
   const [痕们, 分配们, 补发们] = await Promise.all([
     prisma.projectNodeLog.findMany({ where: { projectId: { in: ids }, kind: { in: ["transfer", "pool-claim"] } }, select: { projectId: true, kind: true, userId: true, reason: true, toOwnerId: true, at: true } }),
@@ -190,6 +191,7 @@ export async function 我能放弃的(me: Pick<SessionUser, "id" | "视图由">,
       const 分给我 = await prisma.entLeadAssign.findMany({
         where: { toUserId: me.id, createdAt: { gte: 起 }, projectId: { not: null } }, select: { projectId: true }, orderBy: [{ createdAt: "desc" }, { id: "desc" }],
       });
+      // 候选条数不封顶（8 天内分给我的），但下面是顶层 in（Prisma 自己拆批，tests/ent-sql-chunk-9a.test.ts 1200 个实测不报错），不用分段
       const 候选 = [...new Set(分给我.map((a) => a.projectId!))];
       if (!候选.length) return [];
       const 先后 = new Map(候选.map((id, i) => [id, i]));

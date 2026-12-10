@@ -242,6 +242,7 @@ export async function 查重捞回(号: 验好的号, 操作人 = ""): Promise<�
       await prisma.$transaction(async (tx) => {
         const ids = await 回收站里查号(tx, 号.类型, 号.值, 号.键);
         if (!ids.length) { 失败原因 = 没了.error; throw new 整批失败(); }
+        // 上界（P2029 核对）：ids = 回收站里查号 撞上这个号码的已删客户，同号 ≤ 个位数（同 merge-actions 按号那条），不会过 999
         const 删了的 = await 看已删(() => tx.customer.findMany({ where: { id: { in: ids }, deletedAt: { not: null } }, select: { ...显名列, pool: { select: { customerId: true } } }, orderBy: { id: "asc" } }));
         const 恢复这位 = async (t: "Customer" | "Contact", id: string, 名: string) => {
           const r = await 只恢复(t, id, 操作人, tx);

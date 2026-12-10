@@ -95,6 +95,7 @@ const 读 = new Set([
   "src/app/(app)/projects/actions.ts", // 只 import 记放回留痕（pool-release-trace），本身不写留痕；放回调 lib/project/db.ts 放回公海
   "src/app/(app)/projects/[id]/ProjectDetail.tsx",
   "src/app/(app)/projects/[id]/load.ts",
+  "src/lib/agent/prebrief.ts",
   "src/lib/agent/query.ts",
   "src/lib/enterprise/channel-dash-db.ts",
   "src/lib/enterprise/channel-dash.ts",
@@ -120,7 +121,9 @@ const 读 = new Set([
   "src/lib/project/import-history-db.ts", // 只读最近一条 pool-release 标「导入未沟通放回」，不写
   "src/lib/project/node-log-text.ts",
   "src/lib/project/pool-owner.ts",
+  "src/lib/project/review-card.ts", // 只读节点日志里的 pool-release 翻成「放回公海」文字，不写
   "src/lib/project/recycle-count.ts",
+  "src/lib/project/review-card.ts", // 复盘卡：只读最近一条 pool-release 判原负责人回避，不写
 ]);
 
 const 源 = (f: string) => fs.readFileSync(path.join(ROOT, f), "utf8");

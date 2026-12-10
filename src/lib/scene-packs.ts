@@ -18,23 +18,23 @@ type 开关值 = boolean | string;
 /** 待 Even 确认：下面所有取值。 */
 const 值 = (轻: 开关值 | undefined, 协: 开关值 | undefined, 强: 开关值 | undefined): Record<包名, 开关值 | undefined> => ({ 轻量: 轻, 协同: 协, 强管控: 强 });
 
-/** 开关取值（待 Even 确认）。undefined = 不入包。fill_period / feishu_push / sync_feishu / coach_rec / pending_claim_remind / market_judge 不入包（临时态 / 依赖凭据，客户亲手开） */
+/** 开关取值（待 Even 确认）。undefined = 不入包。hide_nurture / feishu_push / sync_feishu / coach_rec / pending_claim_remind / market_judge 不入包（临时态 / 依赖凭据，客户亲手开） */
 export const 包开关值: Readonly<Record<开关键, Readonly<Record<包名, 开关值 | undefined>>>> = Object.freeze({
   org_scope: 值(false, true, true),
   field_perm: 值(false, false, true), // ★ 表没配过则开了也不限，预览提示
   lead_assign: 值(false, true, true),
-  no_quota: 值(true, true, false),
+  no_quota: 值(undefined, true, false), // 轻量不写（Even 认过的预览稿轻量不动不设配额）
   scan_detect: 值(false, true, true),
   reply_overdue: 值(false, true, true),
   repeat_sleep_assign: 值(false, false, true), // ★
-  lead_giveup: 值(false, true, false),
+  lead_giveup: 值(false, true, true), // E-827：强管控也开，同协同档（Even 12-04 认）
   market_review: 值(false, true, true),
   block_meaningless: 值(false, true, true),
   quiet_hours: 值(true, true, true),
-  node_advance: 值(false, true, true), // 范围（新建 / 全部）不在开关里，阶段 3 应用时另定
+  node_advance: 值(false, true, true), // 范围见下面 包节点范围
   first_two: 值(false, false, true),
   record_only: 值(false, true, true),
-  fill_period: 值(undefined, undefined, undefined),
+  hide_nurture: 值(undefined, undefined, undefined), // 要开之前先发清单给 Even、确认后才挪，客户亲手开
   push_perm: 值("负责人可推", "负责人可推", "仅上级推"),
   hold_cap: 值(false, true, true),
   node_timeout: 值(false, false, true),
@@ -47,13 +47,17 @@ export const 包开关值: Readonly<Record<开关键, Readonly<Record<包名, �
   market_judge: 值(undefined, undefined, undefined), // 从打开时刻起算、市场成员多一步判定，客户亲手开
 });
 
+/** 节点推进管哪些项目（E-806 预览稿：协同 = 开启之后新建的，强管控 = 全部）；轻量不开节点推进，不写范围 */
+export const 包节点范围: Readonly<Record<包名, "新建" | "全部" | undefined>> = Object.freeze({ 轻量: undefined, 协同: "新建", 强管控: "全部" });
+export const 范围话 = (v: boolean | string) => (v === "新建" ? "开启之后新建的项目" : v === "全部" ? "全部项目" : String(v));
+
 /** 不入包的开关（三个包里都是 undefined） */
 export const 不入包开关: readonly 开关键[] = Object.freeze(开关表.map((s) => s.k).filter((k) => 包开关值[k].轻量 === undefined && 包开关值[k].协同 === undefined && 包开关值[k].强管控 === undefined));
 
 /**
  * 能力开关取值（待 Even 确认）。只含「增强」层 key；恒开 / 底线（soft-delete、recycle-bin、dedup-trace、audit-log）不入包；
  * `scene-pack` 本身不入包（它是入口，不是被切的东西）；二阶段新功能（新功能默认关，如查重留痕卡）也不入包：没签字前套哪个包都不替它动开关。
- * 轻量 = 轻量预设（新客户默认关五项：AI 助手 / AI 调研 / 教练录音 / 教练话题 / 异议判断，E-771）；协同 = 轻量 + ai-assistant、objection-judge；强管控 = 协同 + attachment-perm、follow-perm、release-cap 明写 true。
+ * 轻量 = 轻量预设（新客户默认关七项：AI 助手 / AI 调研 / 教练录音 / 教练话题 / 异议判断（E-771）+ 战前速览 / 复盘卡（E-1018））；协同 = 轻量 + ai-assistant、objection-judge；强管控 = 协同 + attachment-perm、follow-perm、release-cap 明写 true。
  */
 export const 包能力值: Readonly<Record<包名, Readonly<Partial<Record<能力key, boolean>>>>> = (() => {
   const 增强 = Object.values(能力表).filter((k) => 能力层级(k) === "增强" && k !== "scene-pack" && !新功能默认关.includes(k));
@@ -84,16 +88,26 @@ export type 现状值 = {
   全员?: number;
   /** 打开后会空转的开关 → 一句原因（如「超时回收的进程时长都没设」），调用方按 开关现状 算好 */
   空转?: Readonly<Partial<Record<开关键, string>>>;
+  /** 节点推进现在管哪些项目；缺 = 全部 */
+  节点范围?: "新建" | "全部";
+  /** 字段权限表有没有改过一格；缺 = 不判「表没改过」 */
+  字段权限表改过?: boolean;
+  /** 节点推进配了必填的进程数；缺 = 不判「没配必填」 */
+  必填进程数?: number;
   /** 打开当下会被动的数量（超时回收现有几个、客户回收几位），红项二次确认文案用 */
   当场数?: Readonly<Partial<Record<开关键, number>>>;
 };
 
 export type 预览条 = { 键: string; 名: string; 从: 开关值; 到: 开关值; 级: 高危; 话: string };
+/** 提示旁的跳转：到设置的哪一页签、滚到哪张卡（同开关总览的「在 X 里看」） */
+export type 去处 = { tab: string; 找: string; 名: string };
 export type 场景包预览 = {
   关掉: 预览条[];
   打开: 预览条[];
   不动: { 已一致: number; 不入包: 开关键[]; 授权未含: 能力key[] };
   要注意: string[];
+  /** 同 要注意 逐条对应，带「去看」跳转（没有就没链接） */
+  提示们: { 话: string; 去?: 去处 }[];
   /** 对「包名 + 会变的那些项的现值」取的指纹；应用时重算比对，不一致就拒绝（防两人同时改） */
   指纹: string;
   /** 要不要走第二步确认：含红项、或关掉 ≥3 项、或动 org_scope */
@@ -123,6 +137,12 @@ export function 预览(包: 包名, 现状: 现状值): 场景包预览 {
   const 关掉: 预览条[] = [];
   const 打开: 预览条[] = [];
   const 要注意: string[] = [];
+  const 提示们: 场景包预览["提示们"] = [];
+  const 注 = (话: string, 键?: 开关键) => {
+    const d = 键 ? 开关of[键] : undefined;
+    要注意.push(话);
+    提示们.push({ 话, ...(d?.tab && d.找 ? { 去: { tab: d.tab, 找: d.找, 名: 键 === "tri_state" || 键 === "node_timeout" ? "去看天数" : `去看「${d.位 ?? d.名}」` } } : {}) });
+  };
   const 不入包: 开关键[] = [];
   const 授权未含: 能力key[] = [];
   const 指纹料: [string, 开关值][] = [];
@@ -145,16 +165,30 @@ export function 预览(包: 包名, 现状: 现状值): 场景包预览 {
     const 级 = s.k === "org_scope" ? "红" : 变严 ? 高危等级(s.k) : s.k === "field_perm" ? "黄" : "无";
     if (变严) {
       打开.push({ 键: s.k, 名: s.名, 从, 到, 级, 话: typeof 到 === "string" ? `改成「${到}」` : s.开后果 ?? 句1(s.what.replace(/^开着：|^关着时：/, "")) });
-      if (s.危) 要注意.push(`「${s.名}」打开当下就会动数据：${s.危}${现状.当场数?.[s.k] !== undefined ? `（现在有 ${现状.当场数[s.k]} 项会被动到）` : ""}`);
-      const 空 = 现状.空转?.[s.k];
-      if (空) 要注意.push(`「${s.名}」打开了也不会起作用：${空}`);
+      if (s.危) 注(`「${s.名}」打开当下就会动数据：${s.危}${现状.当场数?.[s.k] !== undefined ? `（现在有 ${现状.当场数[s.k]} 项会被动到）` : ""}`, s.k);
+      // 「开了也不起作用」三条（E-806 Even 要保留）：字段权限表没改过、节点推进没配必填、仅上级推但没开按组织看客户
+      const 空: string | undefined =
+        现状.空转?.[s.k] ??
+        (s.k === "field_perm" && 现状.字段权限表改过 === false ? "字段权限表还没改过任何一格，开了也不限制任何人" : undefined) ??
+        (s.k === "node_advance" && 现状.必填进程数 === 0 ? "还没给任何进程配必填项，开了也拦不住任何推进" : undefined) ??
+        (s.k === "push_perm" && 到 === "仅上级推" && (包开关值.org_scope[包] ?? 现值(现状, "org_scope")) !== true ? "还没开「按组织架构看客户」，没有上下级关系，只有上级能推就推不动" : undefined);
+      if (空) 注(`「${s.名}」打开了也不会起作用：${空}`, s.k === "push_perm" ? "org_scope" : s.k);
     } else {
       // 多选值（push_perm）不是开关，不套「关掉」文案
       关掉.push({ 键: s.k, 名: s.名, 从, 到, 级, 话: typeof 到 === "string" ? `改成「${到}」` : s.off ? 句1(s.off) : "关掉后不再起作用" });
     }
     if (s.k === "org_scope") {
-      要注意.push(到 === true ? "「按组织架构看客户」打开：销售马上只看得到自己的客户和公海，上级看整条下属链。" : "「按组织架构看客户」关掉：所有人马上能看到全部客户。");
+      注(到 === true ? "「按组织架构看客户」打开：销售马上只看得到自己的客户和公海，上级看整条下属链。" : "「按组织架构看客户」关掉：所有人马上能看到全部客户。", "org_scope");
     }
+  }
+
+  // 节点推进范围（协同 = 开启之后新建的，强管控 = 全部项目）：随包写、随包留痕、算进差异
+  const 到范围 = 包节点范围[包];
+  if (到范围 !== undefined) {
+    const 从 = 现状.节点范围 ?? "全部";
+    指纹料.push(["node_range", 从]);
+    if (从 === 到范围) 已一致++;
+    else 打开.push({ 键: "node_range", 名: "节点推进管哪些项目", 从, 到: 到范围, 级: "无", 话: `改成「${范围话(到范围)}」` });
   }
 
   const 现能力 = 现状.能力 ?? {};
@@ -173,12 +207,12 @@ export function 预览(包: 包名, 现状: 现状值): 场景包预览 {
     const 名 = (Object.entries(能力表).find(([, v]) => v === k)?.[0] ?? k) as string;
     (到 ? 打开 : 关掉).push({ 键: `cap:${k}`, 名: `功能模块「${名}」`, 从, 到, 级: "无", 话: 到 ? "打开这个功能模块" : "关掉这个功能模块" });
   }
-  if (授权未含.length) 要注意.push(`授权未包含 ${授权未含.length} 个功能模块，包里写了也不会生效`);
+  if (授权未含.length) 注(`授权未包含 ${授权未含.length} 个功能模块，包里写了也不会生效`);
 
-  if (关掉.length >= 3) 要注意.push(`会关掉 ${关掉.length} 项现在开着的，请逐条看过`);
-  if (现状.全员 !== undefined && (打开.length || 关掉.length)) 要注意.push(`立即影响全员（${现状.全员} 人）`);
+  if (关掉.length >= 3) 注(`会关掉 ${关掉.length} 项现在开着的，请逐条看过`);
+  if (现状.全员 !== undefined && (打开.length || 关掉.length)) 注(`立即影响全员（${现状.全员} 人）`);
 
   const 需二次确认 = 打开.some((x) => x.级 === "红") || 关掉.some((x) => x.级 === "红") || 关掉.length >= 3;
   const 指纹 = 指纹of(JSON.stringify([包, ...指纹料.sort((x, y) => (x[0] < y[0] ? -1 : 1))]));
-  return { 关掉, 打开, 不动: { 已一致, 不入包, 授权未含 }, 要注意, 指纹, 需二次确认 };
+  return { 关掉, 打开, 不动: { 已一致, 不入包, 授权未含 }, 要注意, 提示们, 指纹, 需二次确认 };
 }

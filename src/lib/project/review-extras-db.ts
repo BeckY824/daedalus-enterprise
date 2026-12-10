@@ -1,4 +1,6 @@
 import { prisma } from "@/lib/prisma";
+import { 未分类原因名 } from "@/lib/project/blocker-rules";
+import { 分段查 } from "@/lib/sql-chunk";
 import { 看全部 } from "@/lib/team-scope";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { dayjs } from "@/lib/utils";
@@ -87,16 +89,27 @@ export async function 缺沟通of(范围: 范围, 我?: 谁): Promise<缺沟通>
 const 直达 = <T extends { id: string }>(我: 谁 | undefined, 行们: T[]): Promise<(T & { 项目去?: string })[]> | T[] =>
   我 ? 补项目去(我, 行们, (r) => r.id) : 行们;
 
-/** 卡点分布：未解决的，同卡点看板那一圈（卡点看板范围），按阻碍主体、按状态各一次 groupBy；卡点没开 = 空 */
+/**
+ * 卡点分布：未解决的，同卡点看板那一圈（卡点看板范围）。
+ * 「按主体」这一列实际装的是阻碍原因（T-0081 起，同卡点页按原因计数：读原因关联表、一个卡点挂几个原因各算一次；没挂原因的进「未分类（老数据）」）；
+ * 总数 = 卡点条数（按状态加起来），不是原因数之和。三次 groupBy / count，不读全量。卡点没开 = 空
+ */
 export async function 卡点分布of(me: 谁): Promise<卡点分布> {
   const 范围 = await 卡点看板范围(me);
   if (!范围) return { 总数: 0, 按主体: [], 按状态: [] };
   const where = { AND: [范围, { status: { not: "已解决" } }] };
   return 看全部(async () => {
-    const [主体们, 状态们] = await Promise.all([
-      prisma.entBlocker.groupBy({ by: ["obstacle"], where, _count: { _all: true } }),
+    const [原因数, 未分类数, 状态们] = await Promise.all([
+      prisma.entBlockerReasonLink.groupBy({ by: ["reasonId"], where: { blocker: where }, _count: { _all: true } }),
+      prisma.entBlocker.count({ where: { AND: [where, { reasons: { none: {} } }] } }),
       prisma.entBlocker.groupBy({ by: ["status"], where, _count: { _all: true } }),
     ]);
+    const 名们 = await 分段查(原因数.map((r) => r.reasonId), (段) => prisma.entBlockerReason.findMany({ where: { id: { in: 段 } }, select: { id: true, name: true } }));
+    const 名of = new Map(名们.map((r) => [r.id, r.name]));
+    const 主体们 = [
+      ...原因数.map((r) => ({ obstacle: 名of.get(r.reasonId) ?? "—", _count: r._count })),
+      ...(未分类数 ? [{ obstacle: 未分类原因名, _count: { _all: 未分类数 } }] : []),
+    ];
     return 排卡点分布(主体们, 状态们);
   });
 }
