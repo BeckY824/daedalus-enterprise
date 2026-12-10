@@ -25,6 +25,7 @@ import { 名单链接, 名单键们, 到达口径键, 不点开键, type 名单�
 import { 算分期统计, 看板时段 } from "@/lib/enterprise/channel-dash";
 import { 读项目列表 } from "@/lib/project/list";
 import { 补建创建人 } from "@/lib/project/system-created";
+import { 北京日 } from "./helpers/beijing-date";
 
 type 人 = { id: string; name: string; role: string };
 let 老板: 人;
@@ -145,7 +146,7 @@ describe("渠道列表统计跟看板时间段", () => {
       }
     }
     // 带了时段 = 这段时间新建的：再带 onlyNew=1，列表排掉补建的项目（同分档的数，project/system-created.ts）
-    const 起 = new Date(86400000 * 400).toISOString().slice(0, 10);
+    const 起 = 北京日(new Date(86400000 * 400));
     expect(名单链接(渠道, "关联项目", { createdFrom: 起 })).toBe(`/projects?channelId=${渠道}&stat=1&createdFrom=${起}&onlyNew=1`);
     expect(名单链接(渠道, "关联项目", null)).toBe(名单链接(渠道, "关联项目"));
   });
