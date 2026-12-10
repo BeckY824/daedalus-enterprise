@@ -17,7 +17,7 @@ export type 开关键 =
   | "node_advance" | "first_two" | "push_perm" | "record_only" | "hide_nurture"
   | "hold_cap" | "node_timeout" | "record_only_recall" | "tri_state"
   | "feishu_push" | "sync_feishu" | "coach_rec" | "scan_detect" | "repeat_sleep_assign" | "pending_claim_remind" | "market_judge"
-  | "paste_direct_write" | "paste_confirm_first" | "paste_autofill" | "paste_autoadvance";
+  | "paste_direct_write" | "paste_confirm_first" | "paste_autofill" | "paste_autoadvance" | "feishu_inbound";
 
 export type 开关组 = "see" | "lead" | "flow" | "pool" | "link" | "paste";
 export const 开关组们: readonly { id: 开关组; 名: string }[] = [
@@ -207,6 +207,12 @@ export const 开关表: readonly 开关定义[] = [
     开后果: "打开后，自动填入字段补齐了当前进程的必填项时，项目按现有节点推进规则往前推一格（推进了就不能再一键退回补的字段）。",
     影响: "自动填入字段补过的项目", when: "立即；生效需「粘贴聊天自动写跟进」开着、「写入前确认」关着，且「自动填入字段」开着", 默认: true,
     off: "关掉以后自动填入只补字段、不推进；记沟通本来就有的那一次推进不受影响" },
+  // 飞书入站总入口（12-08 P-全局-18 现状放行新增）：库里是能力开关键 enterprise.cap.feishu-inbound，没设 = 关，显式 true 才开
+  { k: "feishu_inbound", g: "paste", 名: "飞书消息直写（总入口）", alias: "飞书 消息 直写 入站 机器人 待挑 待确认 总入口 feishu-inbound feishu-inbox",
+    what: "开着：飞书发来的消息进待挑页（/feishu-inbox），在那里挑客户后再写；关着飞书消息不进待挑页，页面打不开。",
+    开后果: "打开后，飞书机器人收到的消息会落进「待挑」页，等人挑客户确认；认客户直写还要看「粘贴聊天自动写跟进」。",
+    影响: "飞书里给机器人发消息的人，和在待挑页处理的人（只看得到自己有权限的客户）", when: "立即，只管打开之后收到的", 默认: false, 关不问: true,
+    off: "关掉以后飞书消息不再进待挑页、页面打不开；已落表的消息留着" },
 ];
 
 export const 开关of = Object.fromEntries(开关表.map((s) => [s.k, s])) as Record<开关键, 开关定义>;

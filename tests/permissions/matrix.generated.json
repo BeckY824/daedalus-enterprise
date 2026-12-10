@@ -245,7 +245,7 @@
       "src/lib/enterprise/scheduled-assign.ts": "a3d05f18b6e51053",
       "src/lib/enterprise/scope-epoch.ts": "e710d10689e755e3",
       "src/lib/enterprise/settings-scope.ts": "5288fe1abd40e87b",
-      "src/lib/enterprise/switch-table.ts": "d3bee0d0aa1727fa",
+      "src/lib/enterprise/switch-table.ts": "55ede0d6fd79bc25",
       "src/lib/enterprise/tri-state-hold.ts": "72f5abdcc8b3d35f",
       "src/lib/enterprise/tri-state-onsite.ts": "3083b2605110a261",
       "src/lib/enterprise/view-as-menu.ts": "d8633a8ad1f32eda",

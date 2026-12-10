@@ -181,7 +181,7 @@ export default function SwitchesTab({ 去卡 }: { 去卡: (tab: 原页签, 找: 
       case "scan_detect": return () => 设扫库检测(v === true);
       case "repeat_sleep_assign": return () => 设重复咨询沉睡自动分配(v === true);
       case "pending_claim_remind": return () => 设待认领提醒(v === true);
-      case "paste_direct_write": case "paste_confirm_first": case "paste_autofill": case "paste_autoadvance": return () => 设粘贴开关(k, v === true);
+      case "paste_direct_write": case "paste_confirm_first": case "paste_autofill": case "paste_autoadvance": case "feishu_inbound": return () => 设粘贴开关(k, v === true);
       case "market_judge": return () => 设市场判定(v === true);
       case "node_advance": return () => 改组织规则({ 节点推进: { 开: v === true } });
       case "first_two": return () => 改组织规则({ 阶段: { 前两节点要沟通: v === true } });

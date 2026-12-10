@@ -11,6 +11,9 @@ import path from "node:path";
 
 const mocks = vi.hoisted(() => ({ user: { id: "", name: "", email: "a@x", role: "SALES", title: "", avatar: null } }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
+vi.mock("next/navigation", () => ({ notFound: () => { throw new Error("NEXT_NOT_FOUND"); } }));
+vi.mock("@/lib/enterprise/feishu-inbox", () => ({ 待确认列表: async () => [] }));
+vi.mock("@/app/(app)/feishu-inbox/FeishuInboxView", () => ({ default: () => null }));
 vi.mock("@/lib/auth", () => ({ requireUser: async () => mocks.user }));
 
 import { prisma } from "@/lib/prisma";
@@ -20,8 +23,9 @@ import { 开关现状, 读开关改动 } from "@/app/(app)/settings/switch-actio
 import { 设粘贴开关 } from "@/app/(app)/settings/paste-switch-actions";
 import { 开关表, 开关of } from "@/lib/enterprise/switch-table";
 import { 粘贴开关们 } from "@/lib/enterprise/paste-switches";
+import FeishuInboxPage from "@/app/(app)/feishu-inbox/page";
 import { 注入授权读取 } from "@/lib/capability";
-import { 清能力缓存, 读能力开关 } from "@/lib/capability-store";
+import { 清能力缓存, 读能力开关, 载入能力开关 } from "@/lib/capability-store";
 import { 直写功能键, 写前确认键 } from "@/lib/agent/direct-write";
 import { 自动填入键, 自动推进键, 自动填入开着, 自动推进开着 } from "@/lib/agent/paste-autofill";
 
@@ -50,16 +54,17 @@ beforeEach(async () => {
 afterEach(() => { vi.unstubAllEnvs(); 清能力缓存(); });
 
 describe("设置页显示四开关和默认值", () => {
-  it("文案表有四项、挂在同一组，默认值对：关 / 关 / 开 / 开；后两个的父是自动写跟进", () => {
+  it("文案表有五项、挂在同一组（四个粘贴开关 + 飞书总入口），默认值对：关 / 关 / 开 / 开 / 关；后两个的父是自动写跟进", () => {
     const 四 = 开关表.filter((s) => s.g === "paste");
-    expect(四.map((s) => [s.名, s.默认])).toEqual([["粘贴聊天自动写跟进", false], ["写入前确认", false], ["自动填入字段", true], ["自动推进", true]]);
+    expect(四.map((s) => [s.名, s.默认])).toEqual([["粘贴聊天自动写跟进", false], ["写入前确认", false], ["自动填入字段", true], ["自动推进", true], ["飞书消息直写（总入口）", false]]);
+    expect(开关of.feishu_inbound.parent).toBeUndefined();
     expect(开关of.paste_autofill.parent).toBe("paste_direct_write");
     expect(开关of.paste_autoadvance.parent).toBe("paste_direct_write");
     expect(开关of.paste_direct_write.parent).toBeUndefined();
     expect(开关of.paste_confirm_first.parent).toBeUndefined();
   });
   it("键和业务代码里读的常量一致", () => {
-    expect(粘贴开关们.map((x) => x.键)).toEqual([直写功能键, 写前确认键, 自动填入键, 自动推进键]);
+    expect(粘贴开关们.map((x) => x.键)).toEqual([直写功能键, 写前确认键, 自动填入键, 自动推进键, "feishu-inbound"]);
   });
   it("库里什么都没设：直写关、确认关、自动填入开、自动推进开（和业务读法一致）", async () => {
     expect(await 值()).toMatchObject({ paste_direct_write: false, paste_confirm_first: false, paste_autofill: true, paste_autoadvance: true });
@@ -143,6 +148,45 @@ describe("改了能落库", () => {
   it("不认识的开关键 / 非布尔：拒绝", async () => {
     expect(await 设粘贴开关("nope" as never, true)).toMatchObject({ ok: false });
     expect(await 设粘贴开关("paste_autofill", "x" as never)).toMatchObject({ ok: false });
+  });
+});
+
+describe("飞书消息直写（总入口，feishu-inbound）", () => {
+  const 开页 = async () => { await 载入能力开关(); try { await FeishuInboxPage(); return "打开"; } catch (e) { return (e as Error).message === "NEXT_NOT_FOUND" ? "没有找到" : "出错"; } };
+  it("总览出现该行、默认关；库里没设 /feishu-inbox 没有找到", async () => {
+    expect(开关of.feishu_inbound.g).toBe("paste");
+    expect((await 值()).feishu_inbound).toBe(false);
+    expect(await 开页()).toBe("没有找到");
+  });
+  it("系统管理员拨开：落显式 true、留痕、/feishu-inbox 能打开；拨关后回到没有找到", async () => {
+    expect(await 设粘贴开关("feishu_inbound", true)).toEqual({ ok: true });
+    expect(JSON.parse((await 库("feishu-inbound"))!.value)).toBe(true);
+    expect((await 值()).feishu_inbound).toBe(true);
+    expect(await 开页()).toBe("打开");
+    expect((await 读开关改动()) as { ok: true; 上次: Record<string, unknown> }).toMatchObject({ 上次: { feishu_inbound: { 动作: "打开" } } });
+    expect(await 设粘贴开关("feishu_inbound", false)).toEqual({ ok: true });
+    expect(JSON.parse((await 库("feishu-inbound"))!.value)).toBe(false);
+    expect(await 开页()).toBe("没有找到");
+    const 行 = await prisma.auditLog.findMany({ where: { entityId: "enterprise.cap.feishu-inbound" }, orderBy: { at: "asc" } });
+    expect(行.map((x) => x.summary)).toEqual(["打开飞书消息直写（总入口）", "关掉飞书消息直写（总入口）"]);
+  });
+  it("非系统管理员拨不了：拒绝、不落库", async () => {
+    当(销售);
+    expect(await 设粘贴开关("feishu_inbound", true)).toMatchObject({ ok: false });
+    expect(await 库("feishu-inbound")).toBeNull();
+    当(系统, "ADMIN");
+    expect(await 开页()).toBe("没有找到");
+  });
+  it("守卫：guide-agent、mobile-bottom-nav、attach-usage 现状模式下总览里不出现、没有写入入口（有意锁住）", () => {
+    const 锁 = ["guide-agent", "mobile-bottom-nav", "attach-usage"];
+    const 表文本 = JSON.stringify(开关表) + JSON.stringify(粘贴开关们);
+    for (const k of 锁) expect(表文本).not.toContain(k);
+    expect(粘贴开关们.map((x) => x.键)).not.toEqual(expect.arrayContaining(锁));
+    const 写入口 = [
+      "src/app/(app)/settings/paste-switch-actions.ts", "src/app/(app)/settings/scene-pack-actions.ts", "src/app/(app)/settings/switch-actions.ts",
+      "src/app/(app)/settings/SwitchesTab.tsx", "src/lib/enterprise/paste-switches.ts", "src/lib/enterprise/switch-table.ts",
+    ].map((f) => fs.readFileSync(path.join(process.cwd(), f), "utf8")).join("\n");
+    for (const k of 锁) expect(写入口).not.toContain(k);
   });
 });
 
