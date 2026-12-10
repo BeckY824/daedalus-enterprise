@@ -18,7 +18,7 @@
 import { prisma, defaultClient } from "@/lib/prisma";
 import { 看全部, 现在的公海回避 } from "@/lib/team-scope";
 import { 包含模式, 客户名索引式 } from "@/lib/search-keyword";
-import { 分组数SQL, 取一段SQL, 拆排序, 键毫秒, 按快捷分组数SQL, 按快捷分组数含隐SQL, 非线索分组数SQL, 排掉分组数SQL, 合分组, 减分组, 要隐藏历史, type 客户行筛 } from "./unified-pool-sql";
+import { 分组数SQL, 取一段SQL, 拆排序, 合并前于, 键毫秒, 按快捷分组数SQL, 按快捷分组数含隐SQL, 非线索分组数SQL, 排掉分组数SQL, 合分组, 减分组, 要隐藏历史, type 客户行筛 } from "./unified-pool-sql";
 import { 跟进范围算 } from "./pool-follow-filter";
 import { 缓存分组数 } from "./pool-count-cache";
 import { 库里有历史隐藏标记 } from "./history-hide";
@@ -648,11 +648,9 @@ async function 读公海页_库里分页(me: { id: string; name: string; role?: 
     })()
     : [];
   // 合起来：比 筛排 的排序（键倒序、同键比行 id），项目行的键照 筛排 的 取
-  const { 键: 排序基, 升 } = 拆排序(排序);
+  const { 键: 排序基 } = 拆排序(排序);
   const 项目键 = (r: 公海行) => { const v = 排序基 === "follow" ? r.最后跟进 : 排序基 === "created" ? r.创建时间 : r.入池时间; return v ? new Date(v).getTime() : Number.NEGATIVE_INFINITY; };
-  // 升序：旧的在前，但没有时间的（负无穷）仍排最后；同刻比行 id
-  const 先 = (a: number, b: number) => (升 ? (a === Number.NEGATIVE_INFINITY ? false : b === Number.NEGATIVE_INFINITY ? true : a < b) : a > b);
-  const 前于 = (k1: number, id1: string, k2: number, id2: string) => 先(k1, k2) || (!先(k2, k1) && id1 < id2);
+  const 前于 = 合并前于(排序);
   const 客户段 = 段.map((x) => ({ k: 键毫秒(x.k), id: `c:${x.id}`, customerId: x.id }));
   const 项目段 = 项目筛.行.map((r) => ({ k: 项目键(r), id: r.id, r }));
   const 落位: { 位: number; 客户?: string; 项目?: 公海行 }[] = [];

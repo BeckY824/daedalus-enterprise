@@ -250,6 +250,15 @@ export function 减分组(全部: readonly 一组[], 排掉: readonly 一组[]):
 export type 排序键 = "pooled" | "follow" | "created";
 /** 排序值（地址栏 sort，已过 规整排序 白名单）→ 键 + 升降：键-asc = 旧的在前（12-09 表头箭头） */
 export const 拆排序 = (v: string): { 键: 排序键; 升: boolean } => ({ 键: v.replace(/-asc$/, "") as 排序键, 升: v.endsWith("-asc") });
+/**
+ * 库里取的客户段和内存里的项目行合并时的先后（读公海页_库里分页 用，和 筛排 同序）：键 = 毫秒（没有时间 = 负无穷）。
+ * 降序大的在前；升序小的在前，但没有时间的仍排最后；同刻比行 id
+ */
+export function 合并前于(排序: string): (k1: number, id1: string, k2: number, id2: string) => boolean {
+  const { 升 } = 拆排序(排序);
+  const 先 = (a: number, b: number) => (升 ? (a === Number.NEGATIVE_INFINITY ? false : b === Number.NEGATIVE_INFINITY ? true : a < b) : a > b);
+  return (k1, id1, k2, id2) => 先(k1, k2) || (!先(k2, k1) && id1 < id2);
+}
 const 键列: Record<排序键, string> = { pooled: `p."at"`, follow: `c."lastFollowAt"`, created: `c."createdAt"` };
 
 /**

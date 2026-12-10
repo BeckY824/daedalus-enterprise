@@ -205,6 +205,11 @@ function 认页码(v: unknown): number {
 export const 项目排序们 = ["created-asc", "created-desc", "deal-asc", "deal-desc", "owner-asc", "owner-desc"] as const;
 export type 项目排序 = (typeof 项目排序们)[number] | "";
 export const 认项目排序 = (v: unknown): 项目排序 => ((项目排序们 as readonly unknown[]).includes(v) ? (v as 项目排序) : "");
+/** 列表（/projects 列表视图、/leads）认的排序：负责人列已无箭头（无天然先后），旧链接里的 owner-* 在这一步丢掉回默认；看板「再看」（读看板一列）仍用 认项目排序 认 owner-* */
+export const 认列表排序 = (v: unknown): 项目排序 => {
+  const 排 = 认项目排序(v);
+  return 排 === "owner-asc" || 排 === "owner-desc" ? "" : 排;
+};
 const 默认序: Prisma.ProjectOrderByWithRelationInput[] = [{ updatedAt: "desc" }, { id: "desc" }];
 
 /** 客户页看板的客户条件里一共带了多少个 in / notIn 的值（关键词、批次那几串编号名单）：超过 客户名单一次取全线 看板改一句取全（读项目列表） */
@@ -866,7 +871,7 @@ export async function 读项目列表(
   const 条件 = await 列表条件(me, sp, 只看阶段);
   const { where, 词, 企, 规则, 卡, 阶进, 市场, 创建人, 来源, 级别筛, 标签筛, 号码, 收回筛, 批 } = 条件;
   const 仅创 = await 仅创建人ids(me, where); // E-846：只因创建人看得到的项目，金额不给、合计不算
-  const 排 = 认项目排序(sp.sort);
+  const 排 = 认列表排序(sp.sort);
   const 每页 = 认每页(sp.pageSize);
   const 要页 = 认页码(sp.page);
   const 按负责人 = 排 === "owner-asc" || 排 === "owner-desc";
