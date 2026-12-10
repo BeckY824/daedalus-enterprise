@@ -4,6 +4,7 @@
  *   选中态：深蓝粗体字、描边（inset 阴影）、圆形 ✕ 带 aria-label；点 ✕ 只清除、不展开下拉
  *   选中项在浮层里有对勾；390 / 1024 宽不横向溢出
  */
+import { 读全局样式 } from "./css-read";
 import { beforeAll, afterAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
 import path from "node:path";
@@ -40,7 +41,7 @@ async function 打开(宽: number): Promise<Page> {
   const page = await (await browser.newContext({ viewport: { width: 宽, height: 800 } })).newPage(); page.setDefaultTimeout(5000);
   await page.route("http://pill.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
   await page.goto("http://pill.test/x");
-  await page.addStyleTag({ path: path.resolve("src/app/globals.css") });
+  await page.addStyleTag({ content: 读全局样式() });
   await page.addScriptTag({ content: bundle });
   await page.getByRole("combobox", { name: "主渠道" }).waitFor();
   return page;
@@ -88,7 +89,7 @@ it("减弱动态：悬停不位移", async () => {
   const page = await (await browser.newContext({ viewport: { width: 1280, height: 800 }, reducedMotion: "reduce" })).newPage();
   await page.route("http://pill.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
   await page.goto("http://pill.test/x");
-  await page.addStyleTag({ path: path.resolve("src/app/globals.css") });
+  await page.addStyleTag({ content: 读全局样式() });
   await page.addScriptTag({ content: bundle });
   const 选 = page.getByRole("combobox", { name: "主渠道" });
   await 选.hover();

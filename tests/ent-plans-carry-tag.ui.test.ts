@@ -2,6 +2,7 @@
  * 搬过来的待办、跟进计划标「从 某某 接手带来」（11-30 客户 E-597 四.3）：计划页（电脑、手机同一页）每行小标一个，
  * 新负责人自己建的没有；名字很长时一行省略、悬停看全，窄屏不撑出横向滚动、不折行。
  */
+import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
 import fs from "node:fs";
@@ -11,7 +12,7 @@ import { 补全动作桩 } from "./helpers/action-stubs";
 
 const 长人名 = "AbdulRahmanIbnMohammedAlSaudiArabianTradingCompanyRepresentative";
 // 只取计划页这一片的排版（整份 globals.css 要过 tailwind）；变量给够，别让 calc 失效
-const 排版 = fs.readFileSync("src/app/globals.css", "utf8").replaceAll("\r\n", "\n").split("\n").filter((l) => /^\.plan/.test(l)).join("\n");
+const 排版 = 读全局样式().replaceAll("\r\n", "\n").split("\n").filter((l) => /^\.plan/.test(l)).join("\n");
 
 let browser: Browser; let bundle: string;
 const plugin: Plugin = { name: "ent-plans-carry-tag", setup(b) {

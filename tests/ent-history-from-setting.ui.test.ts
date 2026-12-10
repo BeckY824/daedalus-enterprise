@@ -5,6 +5,7 @@
  *   - 生效时刻只读显示（没记过 = —）
  *   - 768 / 1024 / 1280 / 390 不横向撑出
  */
+import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import type { Browser, Page } from "playwright";
 import { chromium } from "playwright";
@@ -41,7 +42,7 @@ const 开 = async (p: 参, width = 1366, 数: number | null = 37) => {
   }, 数);
   await page.route("http://settings.test/**", (r) => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
   await page.goto("http://settings.test/settings");
-  await page.addStyleTag({ path: path.resolve("src/app/globals.css") });
+  await page.addStyleTag({ content: 读全局样式() });
   await page.addStyleTag({ path: path.resolve("src/app/(app)/settings/settings.css") });
   await page.addScriptTag({ content: 包 });
   await page.evaluate((x) => (window as unknown as { __render: (x: unknown) => void }).__render(x), p);

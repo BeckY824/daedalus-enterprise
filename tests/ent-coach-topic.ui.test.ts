@@ -7,6 +7,7 @@
  *   - 「录音点评」在下拉里灰着、点不动、第二行写「录音点评即将开放」，点了什么框都不开、什么动作都不调
  *   - Windows 1024 / 1280 / 1366：超长项目名、超长人名、超长主题和内容不横向撑出，「回复」「关闭」「发出」点得中
  */
+import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
 import path from "node:path";
@@ -52,7 +53,7 @@ async function open(what: "list" | "form", width = 1366) {
   page.on("pageerror", (e) => errors.push(e.message));
   await page.route("http://cth.test/**", (r) => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
   await page.goto("http://cth.test");
-  await page.addStyleTag({ path: path.resolve("src/app/globals.css") });
+  await page.addStyleTag({ content: 读全局样式() });
   await page.addScriptTag({ content: bundle });
   await page.evaluate((w) => (window as unknown as { __render: (x: string) => void }).__render(w), what);
   return { page, errors };

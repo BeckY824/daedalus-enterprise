@@ -3,6 +3,7 @@
  *   - N = 0 / 没数据不画；有人超画一行「名下 N 人超持有上限」+「看名单」，一行不换行、不横滚
  *   - 点「看名单」开弹层：每人 姓名、持有 / 上限、超几个，底下写找系统管理员放宽；不是弹窗式推送（默认不开）
  */
+import { 读全局样式 } from "./css-read";
 import { beforeAll, afterAll, expect, it } from "vitest";
 import { build } from "esbuild";
 import path from "node:path";
@@ -32,7 +33,7 @@ async function 打开(们: unknown[], width: number): Promise<{ page: Page; erro
   const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
   await page.route("http://ent.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><main style='padding:16px'><div id='root'></div></main>" }));
   await page.goto("http://ent.test/dashboard");
-  await page.addStyleTag({ path: path.resolve("src/app/globals.css") });
+  await page.addStyleTag({ content: 读全局样式() });
   await page.addScriptTag({ content: bundle });
   await page.evaluate((x) => (window as unknown as { __画: (o: unknown) => void }).__画(x), 们);
   return { page, errors };

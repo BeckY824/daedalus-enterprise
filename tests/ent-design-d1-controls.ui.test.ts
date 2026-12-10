@@ -1,3 +1,4 @@
+import { 读样式文件 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build } from "esbuild";
 import path from "node:path";
@@ -42,7 +43,7 @@ async function 量(): Promise<控件样> {
   try {
     await page.route("http://d1-controls.test/**", (r) => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><style>body{margin:0}</style><div id='root'></div>" }));
     await page.goto("http://d1-controls.test");
-    for (const f of 样式) await page.addStyleTag({ path: path.resolve("src/app", f) });
+    for (const f of 样式) await page.addStyleTag({ content: 读样式文件(f) });
     await page.addScriptTag({ content: bundle });
     await page.locator("#k-blue").waitFor();
     await page.mouse.move(1300, 880);

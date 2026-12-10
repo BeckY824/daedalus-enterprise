@@ -1,0 +1,778 @@
+/* ---------- 记录页（v0.4 三栏） ---------- */
+.rec {
+  display: grid;
+  grid-template-columns: 240px minmax(0, 1fr) var(--ai-w);
+  gap: var(--s4);
+  align-items: start;
+}
+.rec-rail { position: sticky; top: 16px; }
+.rec-col { min-width: 0; }
+.rec-card {
+  box-shadow: var(--shadow-card);
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: var(--r-card);
+}
+/* 窄的时候放不下的按钮换到下一行，不和名字抢地方。
+   窗口最窄 1024、右边 AI 面板开着时，正文只剩四百来宽——原来名字那一块 min-width: 0，
+   被右边四颗按钮挤到 3px，「钱同学」竖着一字一行（2026-09-28 走查时看到） */
+/* 详情页页头上面那一行「← 回到客户列表（第 N 页）」（员工反馈 1A，components/ListReturn.tsx）：单占一行，长了省略，不撑横滚 */
+.back-to-list-row { display: flex; min-width: 0; margin: -6px 0 6px; }
+.back-to-list { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; min-width: 0; min-height: 24px; padding: 0 6px; margin-left: -6px; border-radius: var(--r-ctl);
+  color: var(--text-muted); font-size: var(--fs-note); line-height: 24px; text-decoration: none; }
+.back-to-list:hover, .back-to-list:focus-visible { color: var(--ink); background: var(--row-hover); }
+.back-to-list > .anticon { flex: none; }
+.back-to-list-t { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* 客户页顶上「NO.xxxxx「B」已并入这位客户」：放在「← 回到客户列表」那一行右端，不占新行、不推版面 */
+.mrg-landed { display: inline-flex; align-items: center; gap: var(--s1); flex: 0 1 auto; min-width: 0; margin-left: auto; padding-left: var(--s3);
+  color: var(--text-muted); font-size: var(--fs-note); line-height: 24px; }
+.mrg-landed-i { flex: none; color: var(--brand); }
+.mrg-landed-t { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mrg-landed-x { flex: none; display: inline-grid; place-items: center; width: 24px; height: 24px; padding: 0; border: 0; border-radius: var(--r-ctl); background: none;
+  color: var(--text-muted); cursor: pointer; transition: background-color var(--t-press) var(--ease), color var(--t-press) var(--ease); }
+.mrg-landed-x:hover { background: var(--row-hover); color: var(--ink); }
+.mrg-landed-x:focus-visible { outline: 2px solid var(--brand); outline-offset: 1px; }
+/* 客户页顶上「还有 N 家客户和这位同名」（12-15 第三批 C 疑似重复）：醒目条之后单占一行淡字，一行省略、悬停看全，右端链到清单 */
+.dupe-hint { display: flex; align-items: center; gap: var(--s1); min-width: 0; margin-bottom: var(--s2); color: var(--text-muted); font-size: var(--fs-note); line-height: 24px; }
+.dupe-hint-i { flex: none; color: var(--brand); }
+.dupe-hint-t { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dupe-hint-a { flex: none; white-space: nowrap; }
+/* 客户列表页头「疑似重复 N ›」（12-08 UI-1208e A1，方案 C）：纯白柔影胶囊 32 高，琥珀圆点，挨着离职交接；0 条不渲染 */
+.cust-dupe-pill { flex: none; display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 var(--s3); border: 0; border-radius: var(--r-tag); background: var(--panel); box-shadow: var(--sc-edge), var(--sc-bar-shadow); color: var(--ink-soft); font: inherit; font-size: var(--fs-note); white-space: nowrap; cursor: pointer; }
+.cust-dupe-pill:hover { background: var(--hover); color: var(--ink); }
+.cust-dupe-pill:focus-visible { outline: 2px solid var(--brand); outline-offset: 1px; }
+.cust-dupe-dot { flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--sc-warn); }
+@media (max-width: 767px) {
+  /* 关掉的 ✕ 点击区放大到 36，用负外边距吃回去，那一行还是 24 高 */
+  .mrg-landed-x { width: 36px; height: 36px; margin: -6px -6px -6px 0; }
+}
+/* 客户详情「上一条 / 下一条」（E-332，customers/[id]/CustomerStep.tsx）：「← 回到客户列表」那一行右端两颗箭头，不缩、不占新行；到头那颗灰着 */
+.rec-step { display: inline-flex; flex: none; align-items: center; gap: 2px; margin-left: auto; padding-left: var(--s2); }
+/* 并入提示也在这一行：它已经顶到右边，箭头紧跟在它后面 */
+.mrg-landed + .rec-step { margin-left: 0; }
+.rec-step-b { display: inline-grid; place-items: center; width: 24px; height: 24px; padding: 0; border: 0; border-radius: var(--r-ctl); background: none;
+  color: var(--text-muted); font-size: var(--fs-min); text-decoration: none; cursor: pointer; transition: background-color var(--t-press) var(--ease), color var(--t-press) var(--ease); }
+a.rec-step-b:hover { background: var(--row-hover); color: var(--ink); }
+.rec-step-b:focus-visible { outline: 2px solid var(--brand); outline-offset: 1px; }
+.rec-step-b:disabled { color: var(--text-faint); cursor: default; }
+@media (max-width: 767px) {
+  /* 手机点击区放大到 36，上下负外边距吃回去，那一行还是 24 高 */
+  .rec-step-b { width: 36px; height: 36px; margin: -6px 0; }
+}
+/* 回收站「已并入 → A」：恢复、彻底删除灰着，悬停说明 */
+.mrg-trash-into { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--brand); font-size: var(--fs-min); }
+.mrg-trash-acts { display: inline-flex; flex-direction: column; align-items: flex-end; gap: 2px; }
+.mrg-trash-off { cursor: not-allowed; }
+.mrg-trash-off > .ant-btn { pointer-events: none; }
+.mrg-trash-off .mrg-trash-x { padding-inline: 0; }
+.mrg-trash-off:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; border-radius: var(--r-ctl); }
+.rec-head { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; flex-wrap: wrap; row-gap: 8px; }
+/* 记录页页头左边那一块：名字 + 一行「年级 · 专业 · 负责人」。至少留八个字宽，再长的名字折行显示完整（10-30，原来省略） */
+.rec-head-id { min-width: 8em; flex: 0 1 auto; }
+.rec-head-av { width: 44px; height: 44px; flex: none; border-radius: 10px; display: grid; place-items: center; font-size: var(--fs-section); font-weight: 600; }
+.rec-head-line { display: flex; align-items: center; gap: 4px; }
+.rec-star.ant-btn { color: var(--text-faint); }
+.rec-star.on.ant-btn, .rec-star.on.ant-btn:hover { color: var(--warning); }
+.rec-head-sub { margin-top: 2px; color: var(--text-muted); font-size: var(--fs-note); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } /* 简称 · 负责人：11-04 起一行省略，悬停看全（TruncTip） */
+.rec-head-name { font-family: var(--font-display); font-size: var(--fs-title); font-weight: var(--fw-display); color: var(--ink); letter-spacing: -0.4px;
+  min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* 记录页名字底下那一行标签：两个状态（点得改）+ 预计 / 已签约（只读） */
+.rec-tags { display: flex; align-items: center; gap: var(--s2); flex-wrap: wrap; margin: 0 0 var(--s3); }
+.rec-tags-n { min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-note); color: var(--text-muted); font-variant-numeric: tabular-nums; }
+/* 外贸新建客户：电话 / WhatsApp / 邮箱 / 微信四格旁边同一个记号，四格填一格就行（2026-10-19 客户反馈），和必填的红星分开 */
+.cf-any-mark { color: var(--brand); font-size: 9px; margin-left: 4px; vertical-align: 2px; cursor: help; }
+/* 报错那行已经把规矩说了一遍，下面这行提示就别再重复 */
+.ant-form-item-has-error .cf-any-hint { display: none; }
+/* 对方当地时间（2026-10-16 外贸基础）：夜里压暗、带一个「夜里」小标；客户等级是一枚小字母章 */
+.local-time-night { opacity: 0.7; }
+.local-time-tag { margin-left: 4px; padding: 0 4px; border-radius: 4px; font-size: var(--fs-min); line-height: 16px; background: var(--warning-bg); color: var(--warning-text); }
+.cust-level { display: inline-flex; align-items: center; justify-content: center; min-width: 20px; height: 20px; padding: 0 4px; border-radius: 4px; font-size: var(--fs-min); font-weight: 600; line-height: 1; border: 1px solid var(--line); color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.cust-level-A { border-color: var(--danger-line); color: var(--danger-text); background: var(--danger-bg); }
+/* 完成计划时弹的小框（2026-10-16）：三行，左边一个短标签 */
+.done-plan-row { display: flex; align-items: flex-start; gap: 12px; margin-bottom: 12px; }
+.done-plan-k { flex: 0 0 48px; line-height: 32px; color: var(--text-muted); font-size: var(--fs-note); }
+.done-plan-row > :not(.done-plan-k) { flex: 1; min-width: 0; }
+.done-plan-row .ant-select { flex: 0 0 auto; }
+.done-plan-tip { margin-left: 60px; color: var(--text-muted); font-size: var(--fs-note); }
+.done-plan-note { color: var(--brand-deep); font-size: var(--fs-note); line-height: 1.6; }
+.done-plan-proj { line-height: 32px; overflow-wrap: anywhere; }
+.done-plan-pick { width: 240px; max-width: 100%; }
+.country-cell { display: inline-flex; flex-direction: column; line-height: 1.3; }
+.country-cell-t { font-size: var(--fs-min); font-variant-numeric: tabular-nums; }
+.cust-level-B { border-color: var(--warning-line); color: var(--warning-text); background: var(--warning-bg); }
+/* 企业版级别只显示字母（F-客户-01，复用 .cust-level 方块）：S 最重，A 红、B 黄、C 灰同外贸等级 */
+.cust-level-S { border-color: var(--danger); color: var(--on-ink); background: var(--danger); }
+.cust-level-C { border-color: var(--line); color: var(--text-muted); background: transparent; }
+.rec-sec { padding: 6px 12px 10px; border-top: 1px solid var(--border); }
+.rec-sec:first-of-type { border-top: none; }
+.rec-sec-t {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 8px 8px 4px; font-size: var(--fs-note); font-weight: 600; color: var(--text-muted); letter-spacing: 0.02em;
+}
+.rec-sec-t a { font-weight: 400; color: var(--brand); }
+/* 标签列 66：最宽的标签「渠道负责人」量下来 65。原来 76，1440 窗口下档案栏只剩 114 给值，
+   外贸的 WhatsApp「+971 50 123 4567」（118）、邮箱都被折成两行（2026-10-06 F.1 走查） */
+.rec-field {
+  display: grid; grid-template-columns: 66px minmax(0, 1fr); gap: 8px; align-items: start;
+  padding: 6px 8px; border-radius: var(--r-card); cursor: text; transition: background var(--t-fast) var(--ease);
+}
+.rec-field:hover { background: var(--row-hover); }
+.rec-field-editing { background: var(--row-hover); cursor: default; }
+.rec-field-k { font-size: var(--fs-note); color: var(--text-muted); line-height: 22px; overflow-wrap: anywhere; } /* 不再 nowrap：自定义的长字段名在 66px 里折行，不压到右边的值上；内置最长的「渠道负责人」65px 照旧一行 */
+.rec-field-v { font-size: var(--fs-body); color: var(--ink); line-height: 22px; word-break: break-word; }
+/* 12-22：负责人格只读 + 旁边「转让」 */
+.rec-field.rec-owner-ro { cursor: default; }
+.rec-field-v.rec-owner-v { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.rec-owner-v > .rec-owner-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rec-owner-transfer.ant-btn.ant-btn-sm { padding: 0; height: auto; }
+/* 12-22：转让框「同事在推的项目 · 逐项选」 */
+.ti-head { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; }
+.ti-row { display: flex; align-items: center; gap: 8px; padding: 4px 0; }
+.ti-grow { flex: 1; }
+.ti-ell { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.ti-row > .ti-ell > .ti-ell { display: block; }
+.csq-chips.ti-chips { flex: none; }
+/* 原因框右下的「0 / 200」绝对定位在框下方，给它留一行，别压到下面「自动带上」那行 */
+.ti-why .ant-input-textarea-show-count { margin-bottom: 24px; }
+.rec-field-empty { color: var(--empty-fg); }
+.rec-field-saving { opacity: 0.5; }
+.rec-field-hint { margin-top: var(--s1); font-size: var(--fs-min); color: var(--text-muted); }
+.rec-field-hint.rec-remark-src { margin: calc(var(--s1) * -1) 0 var(--s2); }
+.rec-mini { position: relative; display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: var(--r-card); font-size: var(--fs-body); }
+.rec-mini:hover { background: var(--row-hover); }
+.rec-mini-n { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink); }
+.rec-mini-m { font-size: var(--fs-note); color: var(--text-muted); white-space: nowrap; }
+/* 签约那行金额是要看的东西，不许被日期和两颗图标挤成「¥…」；挤不下时让日期先省略 */
+.rec-mini-amt { flex: 1 0 auto; font-weight: 600; }
+.rec-mini-amt + .rec-mini-m { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+/* 左栏小行的编辑 / 删除（审查 M4）：平时不占位，悬停或焦点进来时盖在行尾那段说明上，左缘渐隐。
+   原来两颗图标常驻，名字只剩「周明远…」。触屏没有悬停，就一直摆在行尾 */
+.rec-mini-acts { position: absolute; right: var(--s1); top: 50%; translate: 0 -50%; display: flex;
+  padding-left: var(--s5); background: linear-gradient(to right, transparent, var(--row-hover) var(--s4));
+  opacity: 0; pointer-events: none; transition: opacity var(--t-fast) var(--ease); }
+.rec-mini:hover .rec-mini-acts, .rec-mini-acts:focus-within { opacity: 1; pointer-events: auto; }
+@media (hover: none) {
+  .rec-mini-acts { position: static; translate: none; opacity: 1; pointer-events: auto; background: none; padding-left: 0; }
+}
+/* 联系人那一行：名字不让位，让「关系 / 电话」那段先省略 */
+.rec-mini > .rec-mini-n:not(.rec-mini-amt):has(+ .rec-mini-m + .rec-mini-acts) { flex: 0 1 auto; }
+.rec-mini-n + .rec-mini-m:has(+ .rec-mini-acts) { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; text-align: right; }
+/* 商机那一行分两行：名字独占一行，阶段和金额在下面 */
+.rec-mini-2 { flex-direction: column; align-items: stretch; gap: 2px; }
+.rec-mini-2 .rec-mini-n { flex: none; }
+/* 第二行的几段（阶段、金额、询盘日 / 确认日、付款方式、供应商）挤不下就折到下一行，不再撑出卡片（2026-10-19 客户 Windows 截图：
+   雅黑比苹方宽，「客户确认｜已转订单｜US$ 49,250｜2026-10-15 询盘」越过了左栏右边框）。单独一段比整行还长（供应商全称）才省略，悬停看全文 */
+.rec-mini-sub { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px; min-width: 0; }
+.rec-mini-sub > * { min-width: 0; max-width: 100%; }
+.rec-mini-sub > .rec-mini-m { overflow: hidden; text-overflow: ellipsis; }
+/* 金额不许被截：它折到下一行也整段显示 */
+.rec-mini-sub > .rec-mini-money { flex: none; overflow: visible; }
+.rec-empty { padding: 4px 8px 8px; font-size: var(--fs-note); color: var(--text-faint); }
+/* 企业版联系人小卡（10-27 会议：联系方式完整展示）：姓名 / 关键 / 职位一行，下面电话 / 邮箱 / 微信各一行，长了换行不截断 */
+.rec-contact { position: relative; padding: 6px 8px; border-radius: var(--r-card); font-size: var(--fs-body); }
+.rec-contact:hover { background: var(--row-hover); }
+.rec-contact-h { display: flex; flex-wrap: nowrap; align-items: center; gap: 4px 8px; min-width: 0; }
+.rec-contact-h > .ant-tag { flex: none; }
+.rec-contact-n { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink); }
+/* 11-04 起联系方式每行一行：放不下打省略号，悬停看全文（TruncTip）；电话、邮箱的省略号打在文字上，复制键留在格内 */
+.rec-contact-line { display: flex; min-width: 0; padding-left: 34px; font-size: var(--fs-note); line-height: 20px; color: var(--ink-soft); white-space: nowrap; }
+.rec-contact-k { flex: none; margin-right: var(--s2); color: var(--text-muted); }
+.rec-contact-v { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rec-contact .rec-mini-acts { top: 4px; translate: none; }
+.rec-contact:hover .rec-mini-acts { opacity: 1; pointer-events: auto; }
+/* 联系人挂多位客户（P13）：挂到别的 / 换主客户那排是小号文字键；挑客户的格子跟号码行对齐 */
+.rec-contact-note { margin-left: var(--s1); color: var(--text-muted); }
+.rec-contact-links { display: flex; flex-wrap: wrap; gap: 0 var(--s2); }
+.rec-contact-links .ant-btn { padding: 0; height: 20px; font-size: var(--fs-note); }
+.rec-contact-form { margin: 4px 0 2px 34px; max-width: calc(100% - 34px); }
+
+/* 企业版项目详情两栏（10-27 会后排版，ProjectDetail）：左边节点 / 沟通 / 卡点，右边资料 320px。
+   按容器宽不按视口：中栏项目名单摊开、或桌面端开着 AI 侧栏时主区变窄，视口量不准。
+   P11 起左边还有中栏项目名单（ProjectRoster，和客户记录页同一个位置）：1280 宽正文约 790、1366 约 870，
+   窄于 1000 右栏收到 280；窄于 630 退一栏、干活的在上（和客户记录页的单栏线同一条） */
+.proj-wrap { container-type: inline-size; }
+.proj-2col { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 16px; align-items: start; }
+/* 列要钉成 minmax(0,1fr)：默认的隐式列按内容最小宽度算，一个没空格的超长客户名能把 320 的右栏撑到上千（10-27 单测量出 1119px） */
+.proj-main, .proj-side { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; min-width: 0; }
+/* 卡片就地改一格（11-02，ProjectInlineField）：小笔平时藏着（占着位置、不跳字），悬停 / 键盘聚焦才显；手机这类没有悬停的常显。
+   flex:1 + min-width:0：放在「键 + 值」一行里也不把卡撑宽 */
+.proj-inline { flex: 1; min-width: 0; display: flex; align-items: flex-start; gap: 4px; cursor: text; }
+/* 11-04 起项目详情的值一行显示：放不下打省略号，悬停看全文（TruncTip）；备注 / 沟通内容（多行）照旧折行；需求描述 / 痛点 11-04 晚些也改成一行（用户：待定处「都按照优化来进行」） */
+.proj-inline-val { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.proj-inline-val.is-multi { overflow: visible; white-space: normal; overflow-wrap: anywhere; }
+.proj-fill-contact-name { display: inline-block; max-width: 10em; vertical-align: bottom; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.proj-one { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.proj-inline-val > .proj-one { display: inline; }
+.proj-inline-pen { flex: 0 0 auto; border: 0; padding: 0 2px; background: none; cursor: pointer; color: var(--text-muted); opacity: 0; line-height: inherit; }
+.proj-inline:hover .proj-inline-pen, .proj-inline-pen:focus-visible { opacity: 1; }
+@media (hover: none) { .proj-inline-pen { opacity: 1; } }
+.proj-inline-edit { flex: 1; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; }
+.proj-inline-money { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; }
+.proj-inline-money > * { flex: 1 1 110px; min-width: 0; }
+/* 开票列表手改可开票金额弹窗（E-628） */
+.inv-adjust-line { margin: 0 0 8px; color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.inv-tip { cursor: pointer; }
+.inv-neg, .inv-neg-hint { color: var(--danger-text); }
+.inv-adjust-err { margin: 8px 0 0; color: var(--danger-text); }
+.inv-total { color: var(--text-muted); font-size: var(--fs-note); font-variant-numeric: tabular-nums; }
+.inv-formula-pill { display: inline-flex; align-items: center; gap: 4px; padding: 0 10px; height: 24px; border: 1px solid var(--brand-line); border-radius: 999px; background: var(--brand-bg); color: var(--brand); font: inherit; font-size: var(--fs-note); cursor: pointer; }
+.inv-formula { max-width: 320px; color: var(--ink); }
+.inv-formula > div { margin-top: 4px; color: var(--text-muted); }
+.inv-range .ant-picker { border-radius: var(--r-ctl); }
+.inv-range .ant-picker input::placeholder { color: var(--text-muted); }
+.inv-mark.ant-btn { border-radius: 999px; border-color: var(--brand-line); background: var(--brand-bg); color: var(--brand); }
+.inv-edit.ant-btn { color: var(--text-muted); }
+.inv-none { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 24px 0; }
+.inv-none-hint { color: var(--text-muted); font-size: var(--fs-note); }
+.inv-adjust-amt.ant-input-number { width: 100%; border-radius: var(--r-card); margin-bottom: 8px; }
+.inv-modal .ant-modal-footer .ant-btn { border-radius: var(--r-card); }
+.inv-adjust-ta.ant-input { border-radius: var(--r-card); }
+/* 交付卡里的备货状态、物流状态、物流单号（迁移 154）：和下面两个勾隔开一点 */
+.proj-stock-rows { min-width: 0; margin-bottom: 4px; padding-bottom: 4px; border-bottom: 1px solid var(--border); }
+.proj-inline-err { color: var(--danger-text); overflow-wrap: anywhere; }
+.proj-inline-acts { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.proj-inline-hint { color: var(--text-muted); font-size: var(--dt-aux, 12px); }
+@container (max-width: 1000px) { .proj-2col { grid-template-columns: minmax(0, 1fr) 280px; } }
+@container (max-width: 629px) { .proj-2col { grid-template-columns: minmax(0, 1fr); } }
+/* 企业版项目详情瀑布流（U-项目-01/04 → 11-01）：每张卡包一层 .proj-fold（ProjectFold.tsx），卡头最右一颗圆角小按钮收起 / 展开，
+   开着箭头朝上、收着朝下；收着只剩卡头。沟通、卡点与任务的卡身定高、自己滚（外层左栏照旧上下滚看全部块）；上面一格搜索 */
+.proj-fold { position: relative; min-width: 0; }
+.proj-fold:not(.has-split) > .ant-card > .ant-card-head { padding-inline-end: 52px; }
+/* 11-12 模块卡头连体按钮（ProjectFold.tsx FoldSplit）：外形照「完成节点」——左半主动作、右半小箭头（这里是收起 / 展开），
+   同高同圆角同字号（antd 默认档 32 高、--r-ctl）；色调由 FoldSplit 的 色 给（模块钮色 一张表），这里只管箭头朝向 */
+.split-btn { flex: none; }
+.split-btn .split-caret { width: 28px; padding-inline: 0; }
+.split-btn .split-caret > .ant-btn-icon > svg, .split-btn .split-caret svg { transition: transform var(--t-fast) var(--ease); }
+.split-btn .split-caret[aria-expanded="true"] svg { transform: rotate(180deg); }
+.ant-space-compact.split-brand > .proj-stage-tip + .ant-btn-primary:not(:disabled),
+.ant-space-compact.split-brand > .ant-btn-primary + .ant-btn-primary:not(:disabled) { border-left-color: color-mix(in srgb, var(--on-ink) 45%, var(--brand)); }
+@media (prefers-reduced-motion: reduce) { .split-btn .split-caret svg { transition: none; } }
+/* 沟通卡头的按钮多一颗「隐藏接手前」（11-02）：窄的时候折行、靠右，不把「沟通（N）」挤没 */
+.proj-follow-acts { justify-content: flex-end; }
+.proj-fold.is-closed > .ant-card > .ant-card-body { display: none; }
+.proj-fold.is-closed > .ant-card > .ant-card-head { border-bottom: none; }
+.proj-fold-btn {
+  position: absolute; top: 14px; right: 14px; width: 28px; height: 28px;
+  display: inline-flex; align-items: center; justify-content: center;
+  padding: 0; border: 1px solid var(--border); border-radius: 8px; background: var(--panel);
+  color: var(--text-muted); cursor: pointer; transition: background-color var(--t-fast) var(--ease), color var(--t-fast) var(--ease);
+}
+.proj-fold-btn:hover:not(:disabled) { background: var(--hover); color: var(--ink); }
+.proj-fold-btn:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+.proj-fold-btn:disabled { cursor: default; opacity: .45; }
+.proj-fold-btn > svg { transition: transform var(--t-fast) var(--ease); }
+.proj-fold-btn[aria-expanded="true"] > svg { transform: rotate(180deg); }
+/* 模块本身不滚（11-01 用户「沟通页内的滚动条要隐藏」「待办也是」「右侧只需要一个整体页面的上下滚动条」）：
+   原来每块限高 60vh 自己滚、滚到底也不往外传，鼠标停在沟通 / 待办上整栏就拉不下去。现在内容全铺开，滚的是整栏 */
+.proj-mod-body { min-width: 0; }
+.proj-search { min-width: 0; }
+/* 设置 → 阶段规则里的字数上限（M-节点-03）：两格一行放不下就折行，名字可以折，输入框不缩 */
+.org-len-h { font-weight: 500; margin-bottom: 4px; }
+.org-len-tip { color: var(--text-muted); margin-bottom: 8px; }
+.org-len-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 8px; min-width: 0; }
+.org-len-item { display: flex; gap: 8px; align-items: center; flex: 1 1 260px; min-width: 0; }
+.org-len-name { min-width: 0; overflow-wrap: anywhere; }
+/* 设置·组织架构「无主线索复核人」（11-18）：选人框不超过 480、保存一行和上面隔开 */
+.org-pick { width: 100%; max-width: 480px; }
+/* 业务角色下拉每项下面那行说明（BizRoleSelect：组织架构、新增成员共用）；灰掉的项这行写为什么不能选 */
+.biz-role-opt-desc { font-size: var(--fs-min); color: var(--text-muted); white-space: normal; }
+/* 新增成员选了总管理：提醒他建好就能管设置（没设业务线的总管理 = 系统管理员） */
+.member-director-note { margin-top: 4px; color: var(--warning-text); }
+.org-save-row { margin-top: 12px; }
+.org-len-input.ant-input-number, .org-len-input.ant-input-number-affix-wrapper { width: 120px; flex: none; }
+.org-len-save.ant-btn { margin-bottom: 16px; }
+/* 项目附件一块（F-项目-18）：项目方案 / 合同附件 / 验收报告 / 其它附件 / 沟通附件各一格，格与格之间一条细线 */
+.proj-att-sec { min-width: 0; }
+.proj-att-sec + .proj-att-sec { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line-soft); }
+.proj-att-h { font-weight: 600; margin-bottom: 8px; }
+/* F-042（P-界面-59）：项目方案、合同附件两格小标题下一行提示放什么（一行，放不下省略、悬停看全文）；
+   11-23 用户：不再各自框成卡里套卡，和后面的格同一种写法、细线隔开 */
+.proj-att-tip { margin: -4px 0 8px; min-width: 0; color: var(--text-muted); font-size: var(--fs-note); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.proj-att-from { min-width: 0; }
+.proj-att-from + .proj-att-from { margin-top: 10px; }
+.proj-att-src { display: flex; align-items: center; min-width: 0; color: var(--text-muted); font-size: var(--fs-note, 12px); }
+.proj-att-src > * { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.proj-att-link.ant-btn { padding-inline: 0; height: auto; font-size: inherit; max-width: 100%; }
+.proj-inv-all.ant-btn { padding-inline: 0; }
+.proj-att-link.ant-btn > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.att-compact { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; }
+.att-compact > .muted { font-size: var(--fs-note, 12px); }
+/* 页头最左边那颗「显示项目列表」（PaneToggle，名单收起或在抽屉里时才有），照客户记录页 .rec-head */
+.proj-head { display: flex; align-items: flex-start; gap: 4px; min-width: 0; }
+.proj-head > .page-head { flex: 1; min-width: 0; }
+/* 名字旁边的星：再长的名字也是名字折行，星不掉到下一行 */
+.proj-head .page-head-t { flex-wrap: nowrap; gap: 4px; }
+.proj-head .page-head-t h1 { min-width: 0; }
+.proj-head .page-head-t .rec-star { flex: none; }
+/* 名字下面那行写负责人、创建人：一长串没空格的人名也折行，不伸出页头（11-02） */
+.proj-head .page-head p { overflow-wrap: anywhere; }
+/* 页头按钮（「项目转让」「项目退回公海」，11-12 改名变长）不再把标题区挤到比星还窄：标题区至少留 220（窄过它就占满一行），
+   放不下就让按钮组整组换到标题下一行；按钮组本身不压缩、太窄时组内再折（Space wrap）。
+   标题区那层的 min-width:0 是 PageHead 行内写的，只能 !important 盖（ui.tsx 共用，别的页不动） */
+.proj-head .page-head { flex-wrap: wrap; row-gap: var(--s2); }
+.proj-head .page-head > :first-child { min-width: min(220px, 100%) !important; }
+.proj-head .page-head-a { flex: 0 1 auto; max-width: 100%; }
+.proj-head > .pane-toggle { margin: 4px 0 0 -6px; flex: none; }
+/* 10-31 改版 R3：整页不滚，页头钉在顶上，两栏各自滚（滚左栏右栏不动、反过来也一样），只有最右那栏露滚动条。
+   高度从正文 main 一路传下来（main → 换页那层 motion.div → .proj-wrap → .proj-2col），所以 Windows 顶上那条让位、
+   右下角浮标让出的那截（都是 main 的内边距）自动算进去，不另写死数。手机（<768）没有 .main，还是整页滚。
+   容器窄于 630 退成一栏时，那一栏整个滚（干活的在上） */
+@media (min-width: 768px) {
+  .main:has(.proj-wrap) { height: 100vh; height: 100dvh; display: flex; flex-direction: column; }
+  .main:has(.proj-wrap) > div:has(> .proj-wrap) { flex: 1; min-height: 0; width: 100%; display: flex; flex-direction: column; }
+  .main .proj-wrap { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+  .proj-wrap > .proj-2col { flex: 1; min-height: 0; align-content: start; overflow-y: auto; overscroll-behavior-y: contain; }
+  @container (min-width: 630px) {
+    .proj-2col { grid-template-rows: minmax(0, 1fr); align-items: stretch; overflow-y: visible; }
+    .proj-main, .proj-side { min-height: 0; align-content: start; overflow-y: auto; overscroll-behavior-y: contain; }
+    .proj-main { scrollbar-width: none; }
+    .proj-main::-webkit-scrollbar { display: none; }
+    .proj-side { scrollbar-width: thin; }
+  }
+  /* 11-11 用户（客户详情沟通记录限高，项目详情同样）：沟通卡身限高、卡内滚，下面的「卡点与任务」一屏里看得到标题。
+     .proj-2col 设成 size 容器（高度从 main 一路传下来，是定的），100cqh = 两栏的可见高度；沟通上面还有一张进程卡，留出来。
+     不设 overscroll-behavior：卡身滚到头交给左栏接着滚；滚动条照左栏不露 */
+  .main .proj-wrap > .proj-2col { container-type: size; }
+  .main .proj-wrap > .proj-2col #project-follow-body.proj-mod-body { max-height: max(160px, calc(58cqh - 150px)); overflow-y: auto; scrollbar-width: none; }
+  .main .proj-wrap > .proj-2col #project-follow-body.proj-mod-body::-webkit-scrollbar { display: none; }
+  .shell:has(.proj-wrap) .pane-roster .pane-rows { scrollbar-width: none; }
+  .shell:has(.proj-wrap) .pane-roster .pane-rows::-webkit-scrollbar { display: none; }
+}
+/* 节点卡（P11）：阶段、进程分两格摆，不拼成一串；进程名太长折行显示完整（10-30，原来省略） */
+.proj-where { display: flex; flex-wrap: wrap; gap: 8px 28px; min-width: 0; }
+.proj-where > div { min-width: 0; }
+.proj-where-label { color: var(--text-muted); margin-bottom: 4px; }
+/* 客户页头那组「整个客户的事」（新开项目、转让项目、退回公海）靠右 */
+.acts-whole { display: inline-flex; flex-wrap: wrap; gap: var(--s2); margin-left: auto; }
+.proj-modal-sec { display: flex; flex-direction: column; gap: 16px; }
+.proj-modal-menu.ant-menu { border-inline-end: none !important; }
+.proj-modal-list { max-height: 60vh; overflow-y: auto; }
+.proj-modal-row { display: flex; gap: 12px; align-items: flex-start; padding: 10px 0; border-bottom: 1px solid var(--line-soft); }
+.proj-modal-row:last-child { border-bottom: none; }
+.proj-modal-clip { margin-top: 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.proj-where-value { display: flex; align-items: center; min-width: 0; font-size: var(--fs-title); font-weight: 600; line-height: max(28px, 1.25em); }
+.proj-where-node { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* 10-31 改版 R5：企业版节点卡里的阶段页签。颜色走 --stage-c（三阶段和数据页同一套），
+   当前进程一圈慢呼吸；系统开了「减少动态效果」就不动。名字长了折行，不撑开节点卡 */
+.proj-stages { margin-top: 12px; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.proj-stage-bar { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 12px; border-bottom: 1px solid var(--line-soft); min-width: 0; }
+/* U-项目-01：当前进程块里页签、节点都一行排开，太长左右滑、不折行。
+   11-04：两排都不画滚动条（触控板 / shift+滚轮照样横滑，节点排另有两头小箭头）；
+   overflow-x:auto 会连带竖向也能滚，页签的负 1px 下边距一撑就出竖条、竖条吃宽再出横条，所以竖向写死 hidden */
+.proj-stage-tabs { display: flex; gap: 4px; align-self: stretch; min-width: 0; max-width: 100%; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
+.proj-stage-tabs::-webkit-scrollbar, .proj-stage-nodes::-webkit-scrollbar { display: none; }
+/* 「完成节点 ▼」「新增沟通」（M-节点-04 / U-项目-06）：和页签同一行靠右；窄了整组换到下一行，不挤页签 */
+.proj-stage-acts { margin-left: auto; display: flex; align-items: center; flex-wrap: wrap; gap: 8px; padding-bottom: 6px; min-width: 0; }
+.proj-stage-tip { display: inline-flex; }
+.proj-stage-tip > .ant-btn:disabled { pointer-events: none; }
+/* 「完成节点」+ ▼（11-01 会议 §13）：绿底白字；推不了时浅绿底深绿字（不是一片灰），原因照旧悬停在外层 span 上看 */
+.ant-btn.proj-done-btn:not(:disabled) { background: var(--success-text); border-color: var(--success-text); color: var(--on-ink); }
+.ant-btn.proj-done-btn:not(:disabled):hover { background: var(--success); border-color: var(--success); color: var(--on-ink); }
+.ant-btn.proj-done-btn:disabled { background: var(--success-bg); border-color: var(--success-line); color: var(--success-text); opacity: .85; }
+.ant-space-compact > .ant-btn.proj-done-btn + .ant-btn.proj-done-btn:not(:disabled),
+.ant-space-compact > .proj-stage-tip + .ant-btn.proj-done-btn:not(:disabled) { border-left-color: color-mix(in srgb, var(--on-ink) 45%, var(--success-text)); }
+.proj-stage-why { min-width: 0; overflow-wrap: anywhere; }
+/* F-017 推过线索验证的补填提示：一句话 + 「去填」，窄了按钮折到下一行，话自己折行不撑宽 */
+.proj-stage-tab {
+  display: inline-flex; align-items: center; gap: 6px; flex: none; white-space: nowrap;
+  padding: 6px 10px; margin-bottom: -1px; border: none; border-bottom: 2px solid transparent;
+  background: none; color: var(--text-muted); font: inherit; cursor: pointer; border-radius: var(--r-ctl) var(--r-ctl) 0 0;
+}
+.proj-stage-tab:hover { color: var(--ink); background: var(--hover); }
+.proj-stage-tab:focus-visible { outline: 2px solid var(--brand); outline-offset: -2px; }
+.proj-stage-tab.is-on { color: var(--ink); font-weight: 600; border-bottom-color: var(--stage-c); }
+.proj-stage-dot { width: 8px; height: 8px; border-radius: 50%; flex: none; background: var(--stage-c); opacity: .45; margin-inline-start: 2px; }
+.proj-stage-tab.is-here .proj-stage-dot, .proj-stage-tab.is-on .proj-stage-dot { opacity: 1; }
+/* F-项目-19：不在的阶段页签字灰着（还能点开看） */
+.proj-stage-tab.is-away { color: var(--text-faint); }
+.proj-stage-tab.is-away.is-on { color: var(--text-muted); }
+.proj-stage-panel { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.proj-stage-note { color: var(--text-muted); font-size: var(--fs-note, 12px); }
+/* 11-12 分段滑块（用户选的参考稿 A）：灰槽（圆角 10、内边距 3）里每个进程等宽一格，一块白浮片垫在「当前」下面，
+   当前换了就滑过去（left / width + --ease-spring，减弱动态时直接到位）。浮片由 ProjectStages 量「当前」那格的位置写进去。
+   走过的：次要字 + 绿勾一笔描出来；当前：正文色加粗 + 橙点慢呼吸（只变透明度）；没到：最浅字。
+   一排放不下就横向滚（触控板 / 滚轮 / 两头小箭头），每格有最小宽度、名字一行省略号、悬停看全名（title）。
+   出口（已转商机 / 商机赢单 / 交付结清）不是流程里的一步：槽外右边单独一颗描边胶囊，浮片不会落到它上面 */
+/* 11-26 小修：390 宽客户详情页被阶段条撑出横滚（实操量到 scrollWidth 442–452）。这一排自己横滚，但它的内容宽（每格 136 × 节点数）
+   还会算进外层的最小内容宽，哪层祖先按内容定宽就被撑开——contain: inline-size 让这排对外不报内容宽，只占父层给的宽，多的在排里滚 */
+.proj-stage-strip { display: flex; align-items: center; gap: 6px; min-width: 0; max-width: 100%; }
+/* 11-26 二修：再加 width:0 兜底——排的起步宽写死 0、靠 flex-grow 吃满剩下的宽，往外报的最小内容宽就不按 136 × 节点数算；
+   不认 contain: inline-size 的内核（较旧的飞书 / 安卓 WebView）也不被撑开。宽屏照旧吃满，外观不变 */
+.proj-stage-strip > .proj-stage-nodes { flex: 1 1 auto; width: 0; }
+.proj-stage-nodes {
+  --stage-node-w: 136px;
+  list-style: none; margin: 0; padding: 3px; display: flex; flex-wrap: nowrap; gap: 0; position: relative;
+  min-width: 0; contain: inline-size; overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; scrollbar-width: none;
+  background: var(--hover); border-radius: var(--r-card);
+}
+.proj-stage-thumb {
+  position: absolute; top: 3px; bottom: 3px; left: 0; width: 0; z-index: 0; pointer-events: none;
+  border-radius: var(--r-ctl); background: var(--panel);
+  box-shadow: 0 0 0 1px var(--line-soft), 0 1px 1px rgba(0, 0, 0, 0.08), 0 3px 8px rgba(0, 0, 0, 0.12);
+  transition: left var(--t-morph) var(--ease-spring), width var(--t-morph) var(--ease-morph), opacity var(--t-fast) var(--ease);
+}
+.proj-stage-thumb[data-on="0"] { opacity: 0; }
+.proj-stage-thumb[data-still] { transition: none; }
+.proj-stage-node {
+  position: relative; z-index: 1; box-sizing: border-box; overflow: hidden;
+  flex: 1 0 var(--stage-node-w); min-width: var(--stage-node-w); height: 32px;
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px; white-space: nowrap;
+  padding: 0 10px; color: var(--text-faint); transition: color var(--t) var(--ease);
+}
+/* 单个节点名太长：格里放不下就省略号，悬停看全名（title） */
+.proj-stage-name { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+/* 名字前那个记号：走过的是勾、当前的是橙点、没到的不画 */
+.proj-stage-mark {
+  width: 12px; height: 12px; flex: none; display: none; align-items: center; justify-content: center;
+  font-size: 9px; color: var(--success);
+  margin-inline-start: var(--stage-mark-gap, 6px);
+}
+.proj-stage-tick { width: 12px; height: 12px; flex: none; }
+.proj-stage-tick path {
+  fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round;
+  stroke-dasharray: 16; stroke-dashoffset: 0; animation: proj-stage-tick var(--t-morph) var(--ease) both;
+}
+@keyframes proj-stage-tick { from { stroke-dashoffset: 16; } to { stroke-dashoffset: 0; } }
+.proj-stage-node.is-done { color: var(--text-muted); }
+.proj-stage-node.is-done .proj-stage-mark, .proj-stage-exit.is-done .proj-stage-mark { display: inline-flex; }
+.proj-stage-node.is-cur { color: var(--ink); font-weight: 600; }
+.proj-stage-node.is-cur .proj-stage-mark {
+  display: inline-flex; width: 6px; height: 6px; border-radius: 50%; background: var(--warning);
+  animation: proj-stage-breath var(--breath) var(--ease-morph) infinite;
+}
+.proj-stage-node.is-cur .ant-tag { flex: none; }
+@keyframes proj-stage-breath { 0%, 100% { opacity: 1; } 50% { opacity: .35; } }
+@media (prefers-reduced-motion: reduce) {
+  .proj-stage-node.is-cur .proj-stage-mark, .proj-stage-tick path { animation: none; }
+  .proj-stage-thumb { transition: opacity var(--t-fast) var(--ease); }
+}
+.proj-stage-exit {
+  flex: 0 1 auto; min-width: 0; max-width: 160px; height: 32px; box-sizing: border-box;
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px; white-space: nowrap;
+  padding: 0 12px; border: 1px solid var(--field-line); border-radius: var(--r-tag);
+  color: var(--text-muted); background: var(--panel);
+}
+.proj-stage-exit .proj-stage-mark { margin-inline-start: 0; }
+.proj-stage-exit.is-done { color: var(--success-text); }
+/* 两头的小箭头：只在那一侧还有没露出来的块时出现。摆在这排两边、占自己的宽度，不叠在块上（叠上去会盖住节点名，排版闸门 10-31 拦过） */
+.proj-stage-scroll {
+  flex: none; width: 26px; height: 38px; display: inline-flex; align-items: center; justify-content: center;
+  border: 1px solid var(--line); border-radius: 8px; background: var(--panel); color: var(--text-muted); cursor: pointer;
+  box-shadow: 0 1px 4px color-mix(in srgb, var(--ink) 12%, transparent);
+}
+.proj-stage-scroll:hover { color: var(--ink); background: var(--hover); }
+.proj-stage-scroll:focus-visible { outline: 2px solid var(--brand); outline-offset: 1px; }
+/* 「完成节点」框里缺的必填 */
+.proj-miss-list { margin: 4px 0 0; padding-left: 20px; overflow-wrap: anywhere; }
+/* 「完成节点」框的按钮排：贴在弹框正文底边（11-03 A6-5），上面的内容滚过它时不透出来 */
+.proj-fill-foot { position: sticky; bottom: 0; z-index: 1; margin-bottom: -4px; padding: 8px 0 4px; background: var(--ant-color-bg-elevated, var(--panel)); }
+
+/* 项目画像卡（P11）：键 64px 一列，值占满；下拉、输入框都按卡宽，不撑开右栏 */
+.proj-profile { display: grid; gap: 10px; }
+.proj-profile-row { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 12px; align-items: center; min-width: 0; }
+.proj-profile-key { color: var(--text-muted); white-space: nowrap; }
+.proj-profile-text { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* 企业版关联客户 / 联系人（P17 ProjectRelate.tsx）：每家 / 每位一块，名字超长折行显示完整（10-30，原来一行省略）、删除钮不被挤走；下面「身份 / 角色 / 立场」同画像卡的键值排法 */
+.proj-rel { display: grid; gap: 10px; min-width: 0; }
+.proj-rel-row { display: grid; gap: 6px; min-width: 0; padding-bottom: 10px; border-bottom: 1px solid var(--border); }
+.proj-rel-row:last-of-type { border-bottom: 0; padding-bottom: 0; }
+.proj-rel-head { display: flex; align-items: flex-start; gap: 8px; min-width: 0; }
+.proj-rel-name { display: flex; align-items: flex-start; gap: 6px; min-width: 0; flex: 1; }
+.proj-rel-n { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
+.proj-rel-field { display: grid; grid-template-columns: 40px minmax(0, 1fr); gap: 8px; align-items: center; min-width: 0; }
+.proj-rel-key { color: var(--text-muted); white-space: nowrap; font-size: var(--fs-note); }
+.proj-rel-val { min-width: 0; }
+.proj-rel-text { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.proj-rel-add { display: grid; gap: 8px; min-width: 0; padding-top: 4px; }
+
+/* 基本资料「展开更多 N 项」、左栏底部「更多」：文字按钮靠左，和字段左缘对齐 */
+.rec-sec-more { padding: 0 8px; height: auto; }
+
+.rec-composer { padding: 14px 16px 12px; }
+.rec-composer textarea { font-size: var(--fs-section); }
+.rec-composer-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin-top: 8px; }
+/* 说明至少留 240px；中栏窄时整行放说明、按钮换到下一行靠右，不再把说明挤成五行 */
+.rec-composer-hint { font-size: var(--fs-note); color: var(--text-muted); flex: 1 1 240px; min-width: 0; }
+.rec-composer-bar > .ant-btn { flex: none; }
+.rec-composer-hint + .ant-btn { margin-left: auto; }
+.rec-filters { display: flex; gap: 6px; flex-wrap: wrap; padding: 12px 16px 4px; }
+/* .rec-chip 的底样式在下面「沟通框」那段（D20，设计语言 E6c：原来这里还有一份，每一项都被下面那份盖掉，删了外观不变） */
+.rec-chip-on { background: var(--brand-bg); border-color: var(--brand-line); color: var(--brand); }
+.rec-plan {
+  margin: 12px 16px 0; padding: 10px 14px; border-radius: var(--r-card);
+  background: linear-gradient(135deg, var(--brand-bg), var(--panel)); border: 1px solid var(--brand-line);
+  /* 允许换行：时间线窄到 382 时，不换行的话中间那段说明会被挤成一列竖排的字 */
+  display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; font-size: var(--fs-body);
+}
+.rec-plan-k { color: var(--brand); font-weight: 600; white-space: nowrap; }
+.rec-plan-v { flex: 1 1 100%; min-width: 0; color: var(--ink); order: 3; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } /* 11-04 起一行省略、悬停看全；不撑出整页横滚 */
+.rec-plan-m { color: var(--text-muted); font-size: var(--fs-note); white-space: nowrap; margin-left: auto; }
+.rec-plan-m.is-over { color: var(--danger-text); }
+.rec-tl { padding: 4px 16px 10px; }
+/* 市场成员看已分给销售的客户：已分出去的项目上的沟通只摆条数和最近一次时间（P-看-20） */
+.rec-hidden-follows { display: flex; gap: 12px; padding: 8px 0; color: var(--text-muted); font-size: var(--fs-note); line-height: 20px; }
+/* 放不下时先省略前半句，最近一次的时间始终留着（手机宽度） */
+.rec-hidden-follows-t { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rec-hidden-follows-m { flex: none; margin-left: auto; white-space: nowrap; }
+.rec-tl-item { display: flex; gap: 14px; padding: 16px 0; border-bottom: 1px solid var(--line-soft); }
+.rec-tl-item:last-child { border-bottom: none; }
+.rec-tl-dot { width: 36px; height: 36px; border-radius: var(--r-card); display: grid; place-items: center; color: var(--on-ink); font-size: var(--ic); flex: none; }
+.rec-tl-body { flex: 1; min-width: 0; }
+/* 标题只占一行、超出省略，时间一直钉在右边（审查 D5）：AI 起的长标题原来把头部挤成两行，
+   时间单独掉到第二行。全文在悬停里 */
+.rec-tl-head { display: flex; align-items: center; gap: 8px; }
+.rec-tl-type { flex: none; font-weight: 600; font-size: var(--fs-section); color: var(--ink); }
+.rec-tl-title { color: var(--ink-soft); font-size: var(--fs-body); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* 跟进的关联商机（原来还有挂着的订单号，2026-10-29 删了）：小一号的链接，不和标题抢。
+   2026-10-19 客户截图：商机名一长（「chicken breast BFQ. Exw. 10kg/Box. … 500 tons」），原来 flex:none 不让缩，
+   时间和编辑 / 删除被推出中栏、压到右边 AI 栏底下，点铅笔点到的是 AI 栏。现在它跟着缩、一行省略，悬停看全文 */
+.rec-tl-order { font-size: var(--fs-note); white-space: nowrap; flex: 0 1 auto; min-width: 3em; overflow: hidden; text-overflow: ellipsis; }
+/* 企业版「沟通记录」每条标的项目（P14 第 6 条）：长项目名截断，悬停看全名 */
+.rec-tl-proj { max-width: 16em; }
+/* 企业版客户页「沟通记录」（只读，汇总各项目的跟进；10-31 照图 04）：模块标题在卡里；筛选是一排灰字、选中的品牌色；
+   每条：灰底方式 + 时间、内容、蓝色「项目：名」、灰字记录人，条与条之间一道线。别的版本的时间线不走这套 */
+.rec-tl-cap { padding: 16px 16px 0; }
+.rec-sum .rec-filters { gap: 4px 14px; padding: 8px 16px 4px; }
+.rec-sum .rec-chip { padding: 2px 0; border: 0; border-radius: 0; background: none; font-size: var(--dt-body); color: var(--text-muted); }
+.rec-sum .rec-chip:hover { color: var(--ink); }
+.rec-sum .rec-chip-on, .rec-sum .rec-chip-on:hover { color: var(--brand); font-weight: 600; }
+.rec-sum-item { padding: 14px 0; }
+/* 头一行（方式、售后回访、时间、状态）不折（11-25，全站一行 + 省略号 + 悬停）：放不下方式「…」、悬停看全，标和时间不缩；手机（≤767）售后回访排到方式前面（方案-售后回访 第五节） */
+.rec-sum-item .rec-tl-head { gap: 12px; flex-wrap: nowrap; min-width: 0; }
+.rec-sum-type { flex: 0 1 auto; min-width: 4em; padding: 2px 10px; border-radius: var(--r-ctl); background: var(--hover); font-size: var(--dt-aux); color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 767px) { .rec-sum-item .rec-tl-head { gap: 8px; } .rec-sum-item .rec-tl-head > .as-tag { order: -1; } }
+.rec-sum-item .rec-tl-time { margin-left: 0; }
+.rec-sum-title { margin-top: 8px; font-weight: 600; color: var(--ink); font-size: var(--dt-body); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rec-sum-item .rec-tl-content { margin: 6px 0 2px; }
+.rec-sum-proj { display: inline-block; max-width: 100%; vertical-align: top; margin-top: 2px; font-size: var(--dt-body); color: var(--brand); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rec-sum-item .rec-tl-meta { margin-top: 2px; }
+/* 「跟进」菜单里的项目（P14 第 3 条）：11-04 起一行省略、悬停看全，后面跟一句「关联 / 已结束 / 在公海」 */
+.rec-go { display: flex; align-items: baseline; gap: 8px; min-width: 0; max-width: min(320px, 80vw); }
+.rec-go-name { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rec-go-note { flex: none; font-size: var(--fs-note); color: var(--text-muted); }
+/* 10-31 改版 R6：企业版客户页的具名按钮，单独一行摆在名字下面，按下面三栏分组对齐（列宽、间距、断点和 .rec 一样）。
+   中、右两组包在 .rec-acts-r 里：三栏时它 display: contents，两组各占第 2、3 栏；两栏时它整个进第 2 栏、两组的按钮接着排（整个客户的事还是排最后靠右）；一栏时都叠起来。
+   整个客户的事（转让、放回公海、删除）在中组最后靠右 */
+.rec-page > .rec-acts { flex: none; display: grid; grid-template-columns: 240px minmax(0, 1fr) var(--ai-w); gap: 8px var(--s4); align-items: start; margin-bottom: 14px; }
+.rec-acts .acts-g { display: flex; flex-wrap: wrap; gap: var(--s2); min-width: 0; }
+.rec-acts-r { display: contents; }
+@container rec (max-width: 1089px) {
+  .rec-page > .rec-acts { grid-template-columns: 240px minmax(0, 1fr); }
+  .rec-acts-r { display: flex; flex-wrap: wrap; gap: var(--s2); min-width: 0; }
+  .rec-acts-r > .acts-g { display: contents; }
+  .rec-acts-r .acts-whole { order: 1; }
+}
+@container rec (max-width: 629px) {
+  .rec-page > .rec-acts { grid-template-columns: minmax(0, 1fr); }
+  .rec-acts > .acts-g:empty { display: none; }
+}
+/* 页头按钮开的框：小标题、底部按钮（框开在 .rec-page 外面，字号带兜底） */
+.rec-acts-hint { font-size: var(--dt-aux, 12px); color: var(--text-muted); margin-bottom: -8px; }
+.rec-modal-foot { display: flex; justify-content: flex-end; gap: var(--s2); }
+.rec-transfer-hint { margin-bottom: var(--s2); color: var(--text-muted); font-size: var(--fs-note); overflow-wrap: anywhere; }
+.rec-tl-head > .ant-tag { flex: none; }
+.rec-tl-time { flex: none; margin-left: auto; font-size: var(--fs-note); color: var(--text-muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.rec-tl-when { flex: none; position: relative; margin-left: auto; display: inline-flex; align-items: center; }
+/* 编辑 / 删除平时不占位：原来它透明但占着宽度，中栏一窄就被挤到第二行，每条记录标题下空出一行。
+   现在悬停（或键盘焦点进来）时盖在时间上出现，左缘渐隐；触屏没有悬停，就一直显示在时间下面那行 */
+.rec-tl-acts { position: absolute; right: 0; top: 50%; translate: 0 -50%; display: flex; gap: 0;
+  padding-left: var(--s5); background: linear-gradient(to right, transparent, var(--panel) var(--s4));
+  opacity: 0; pointer-events: none; transition: opacity var(--t-fast) var(--ease); }
+.rec-tl-item:hover .rec-tl-acts, .rec-tl-acts:focus-within, .rec-tl-acts:has(.inlc-ask) { opacity: 1; pointer-events: auto; }
+@media (hover: none) {
+  .rec-tl-acts { position: static; translate: none; opacity: 1; pointer-events: auto; background: none; padding-left: 0; margin-left: auto; }
+}
+.rec-tl-content { margin: 6px 0 4px; color: var(--ink-soft); font-size: var(--fs-section); line-height: 1.75; white-space: pre-wrap; overflow-wrap: anywhere; } /* 长网址一口气不断，会撑出整页横滚 */
+.rec-tl-meta { display: flex; gap: 12px; flex-wrap: wrap; font-size: var(--fs-note); color: var(--text-muted); margin-top: 4px; }
+.rec-tl-contract { background: var(--success-bg); border: 1px solid var(--success-line); border-radius: var(--r-card); padding: 10px 14px; }
+/* 签约 / 订单卡片：金额长的时候日期折到下一行靠右，不再越出卡片（2026-10-19 排查） */
+.rec-tl-contract .rec-tl-head { flex-wrap: wrap; row-gap: 2px; }
+.rec-tl-contract .rec-tl-type { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rec-nowrap { white-space: nowrap; }
+
+.rec-ai { padding: 16px 18px 14px; }
+.rec-ai-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+.rec-ai-title { font-size: var(--fs-body); font-weight: 600; color: var(--ink); display: inline-flex; gap: 6px; align-items: center; }
+.rec-ai-title .anticon { color: var(--warning); }
+.rec-ai-q { font-size: var(--fs-note); color: var(--brand); background: var(--brand-bg); border-radius: var(--r-card); padding: 6px 10px; margin-bottom: 10px; }
+.rec-ai-sec { margin-bottom: 12px; }
+.rec-ai-sec-k { font-size: var(--fs-min); font-weight: 600; color: var(--text-muted); margin-bottom: 4px; letter-spacing: 0.02em; }
+.rec-ai-sec-v { font-size: var(--fs-body); color: var(--ink); line-height: 1.7; }
+.rec-ai-list { margin: 0; padding-left: 18px; }
+.rec-ai-list li { margin-bottom: 4px; }
+.rec-ai-risk { font-size: var(--fs-body); color: var(--warning-text); background: var(--warning-bg); border: 1px solid var(--warning-line); border-radius: var(--r-card); padding: 6px 10px; margin-bottom: 6px; }
+.rec-ai-ask { margin-top: 12px; }
+/* AI 栏的输入框（AiPanel）：一个框，上面问一句，下面一排芯片（起草 / 语言 / 语气）+ 发送 */
+.rec-composer { margin-top: 12px; display: flex; flex-direction: column; gap: var(--s2); padding: var(--s2) var(--s2) var(--s2); border: 1px solid var(--line); border-radius: var(--r-pop); background: var(--panel);
+  transition: border-color var(--t-fast) var(--ease), box-shadow var(--t-fast) var(--ease); }
+.rec-composer:focus-within { border-color: var(--brand); box-shadow: 0 0 0 1px var(--brand); }
+.rec-composer.off { opacity: 0.6; }
+.rec-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.rec-chip { display: inline-flex; align-items: center; gap: 4px; height: 28px; padding: 0 9px; border: 1px solid var(--line); border-radius: var(--r-ctl); background: var(--workbench); font: inherit; font-size: var(--fs-min); color: var(--ink-soft); cursor: pointer;
+  transition: border-color var(--t-fast) var(--ease), background var(--t-fast) var(--ease); }
+.rec-chip:hover { border-color: var(--field-line); color: var(--ink); }
+.rec-chip:focus-visible { outline: 2px solid var(--brand); outline-offset: 1px; }
+.rec-chip-main { color: var(--brand-deep); border-color: var(--brand-line); background: var(--brand-bg); }
+.rec-chip-caret { font-size: 9px; color: var(--text-faint); }
+.rec-send.ant-btn { border-radius: var(--r-ctl); }
+.rec-composer .ant-input-affix-wrapper { padding-inline: 4px 0; }
+.rec-ai-actions { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+.rec-ai-draft { margin-top: 12px; background: var(--workbench); border: 1px solid var(--line); border-radius: var(--r-card); padding: 10px 12px; font-size: var(--fs-body); line-height: 1.7; color: var(--ink); white-space: pre-wrap; }
+.rec-ai-draft-t { font-size: var(--fs-min); color: var(--text-muted); margin-bottom: 4px; }
+.rec-ai-foot { display: block; margin-top: 12px; font-size: var(--fs-min); }
+.rec-side-card { padding: 14px 18px 12px; }
+.rec-side-t { font-size: var(--fs-note); font-weight: 600; color: var(--text-muted); margin-bottom: 8px; display: flex; justify-content: space-between; align-items: center; }
+.rec-task { display: flex; align-items: center; gap: 8px; padding: 6px 0; font-size: var(--fs-body); }
+/* 待办标题一行省略、悬停看全（11-04），到期时间不被挤出右栏 */
+.rec-task-t { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* 待办卡里企业版多摆的「计划 / 项目」行打的小标（P14 第 2 条） */
+.rec-task-k { flex: none; font-size: var(--fs-note); color: var(--text-muted); border: 1px solid var(--border); border-radius: 4px; padding: 0 4px; line-height: 18px; }
+/* 从某某接手带来（E-597 四.3）：一行省略、悬停看全，不挤掉到期时间 */
+.rec-task .rec-task-carry { margin: 0; flex: 0 1 auto; min-width: 0; max-width: 10em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rec-task-due { flex: none; margin-left: auto; font-size: var(--fs-note); color: var(--text-muted); white-space: nowrap; }
+/* E-560：别人名下的计划（市场转销售后留在市场手里的）淡显、只读，标出是谁的；窄屏标签一行省略 */
+.rec-task.is-others > :not(.rec-task-who), .rec-plan.is-others > :not(.rec-task-who) { opacity: 0.6; } /* 只淡显标题等正文，归属标签 .rec-task-who 保持原色（--text-muted），深浅色对比度不被 opacity 再拉低 */
+.rec-task-who { flex: 0 1 auto; min-width: 0; max-width: 45%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-note); color: var(--text-muted); }
+/* 同事项目上还有 N 条待办（P-看-12：只给个数，不露标题、负责人） */
+.rec-task-colleague { display: block; font-size: var(--fs-note); color: var(--text-muted); }
+/* 刚勾完成、还留在原处的那几秒：划线变淡，一眼看得出「这条完了」，也看得出还能撤 */
+.rec-task.is-done .rec-task-t { text-decoration: line-through; color: var(--text-muted); }
+
+/* 记录页在什么宽度上收：看正文**实际**多宽（容器查询，容器是 RecordView 最外层的 .rec-page），不看视口。
+   视口断点不知道左栏、名单露没露着、右边全局 AI 面板开没开，服务端渲染的第一帧又不知道窗口多宽，
+   结果第一帧按三栏排、JS 一量再缩成两栏，整页跳一下（2026-10-29）。容器查询第一帧就是对的。
+     1090 = 资料 240 + AI 栏 340 + 两道间距 + 时间线至少 480，再窄 AI 收进抽屉（头部「AI」按钮）；
+     630 以下单栏。和 RecordView 里的 AI栏门槛 / 单栏门槛 是同一对数。
+   RecordView 量到宽度后还会挂 rec-2col / rec-1col 两个类，只当记号（E2E 认它），样式全在这里。 */
+.rec-page { container: rec / inline-size; }
+@container rec (max-width: 1089px) {
+  /* 待办和「下次跟进」不跟着进抽屉——它们是这一位的事实，不是 AI 的产出。
+     两栏时放到时间线**上面**、两张并排，资料栏占左边两行。原来是整行排在最底下：资料栏六百多高，
+     13 / 15 寸上要滚一屏才看得到今天该做什么（2026-10-03 窗口走查；15 寸 1512 也走这一套） */
+  .rec { grid-template-columns: 240px minmax(0, 1fr); grid-template-rows: auto 1fr; }
+  .rec .rec-rail { position: static; }
+  .rec > .rec-rail:first-child { grid-column: 1; grid-row: 1 / span 2; }
+  .rec > .rec-right { grid-column: 2; grid-row: 1; }
+  .rec > .rec-col { grid-column: 2; grid-row: 2; }
+  .rec > .rec-right > .ant-space { flex-direction: row; flex-wrap: wrap; column-gap: var(--s4); }
+  .rec > .rec-right > .ant-space > .ant-space-item { flex: 1 1 200px; min-width: 0; }
+  /* 还没量到宽度时 AI 栏和头部「AI」按钮都渲染了，这里只露该露的那个 */
+  .rec-ai-guess-col { display: none; }
+}
+@container rec (min-width: 1090px) {
+  .rec-ai-guess-btn { display: none; }
+}
+/* 企业版项目模式、还没量到宽度（服务端渲染那一帧到页面接管之前）：右栏里只有一张猜着摆的 AI 栏（两栏时藏着），
+   别让它占掉第一行、把沟通栏往下挤一个行距——和量到以后（rec-no-right）一样，资料、沟通同一条顶线（11-11 两栏顶部不齐） */
+@container rec (min-width: 630px) and (max-width: 1089px) {
+  .rec:has(> .rec-col-blocks):has(> .rec-right .rec-ai-guess-col) { grid-template-rows: none; }
+  .rec:has(> .rec-col-blocks):has(> .rec-right .rec-ai-guess-col) > :is(.rec-rail:first-child, .rec-col) { grid-row: 1; }
+  .rec:has(> .rec-col-blocks):has(> .rec-right .rec-ai-guess-col) > .rec-right { display: none; }
+}
+/* 右栏空着不渲染（RecordView 有右栏）：630 以上就两栏，资料、沟通各占一行到底，不给空栏留位置 */
+@container rec (min-width: 630px) {
+  .rec.rec-no-right { grid-template-columns: 240px minmax(0, 1fr); grid-template-rows: none; }
+  .rec.rec-no-right > :is(.rec-rail:first-child, .rec-col) { grid-row: 1; }
+}
+/* 单栏要盖过上面那几条「放第 2 列」：否则网格多出一条隐式列，时间线整栏被挤到正文右边、压在全局 AI 面板底下，
+   铅笔点不到（2026-10-19 客户 Windows 截图；1280 宽手动开着 AI 面板就是这样）。叠成一列：档案、待办、时间线 */
+@container rec (max-width: 629px) {
+  .rec { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; }
+  .rec > .rec-rail:first-child { grid-column: 1; grid-row: 1; }
+  .rec > .rec-right { grid-column: 1; grid-row: 2; }
+  .rec > .rec-col { grid-column: 1; grid-row: 3; }
+}
+/* 10-31 改版 R3（客户详情，照项目详情那套）：整页不滚，页头和标签行钉在顶上。
+   滚动的是 .rec 这一格和里面各栏，滚动条一律不露（10-31「不要露滚动条」）。.rec 设成 size 容器，100cqh = 这一格的可见高度。
+   各栏怎么滚见下面 10-31 那条；单栏（容器 <630）整格一起滚；手机（<768）照旧整页滚。
+   选择器带 .main 是为了盖过 Windows 顶栏那条 :is(.rec-rail…) 的 top */
+@media (min-width: 768px) {
+  .main:has(.rec-page) { height: 100vh; height: 100dvh; display: flex; flex-direction: column; }
+  .main:has(.rec-page) > div:has(> .rec-page) { flex: 1; min-height: 0; width: 100%; display: flex; flex-direction: column; }
+  .main .rec-page { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+  .main .rec-page > .rec { flex: 1; min-height: 0; container-type: size; align-content: start; overflow-y: auto; overscroll-behavior-y: contain; scrollbar-width: none; }
+  .main .rec-page > .rec::-webkit-scrollbar { display: none; }
+  .main .rec-page > .rec > .rec-rail { position: static; }
+  /* 10-31 用户：「左中右，基本资料，沟通记录和待办的上下滑动没有分开」「三列统一一个固定窗口大小，多余的内容就上下滑动，
+     可以以基本资料为例子作为窗口案例。记住三列要分开做上下滚动。」——三栏时三栏一样高（都是这一格的可见高度，
+     内容少也不缩），各自滚，滚一栏另外两栏不动；这一格本身没东西可滚。三栏都不露滚动条（同天「不要露滚动条」），
+     滚轮、触控板照样滚。
+     两栏时资料栏照样是这么一扇窗，第 2 列（待办在上、沟通在下）跟着这一格一起滚 */
+  @container rec (min-width: 630px) {
+    .main .rec-page > .rec > .rec-rail:first-child { position: sticky; top: 0; height: 100cqh; overflow-y: auto; overscroll-behavior-y: contain; scrollbar-width: none; }
+    .main .rec-page > .rec > .rec-rail:first-child::-webkit-scrollbar { display: none; }
+  }
+  @container rec (min-width: 1090px) {
+    .main .rec-page > .rec > :is(.rec-col, .rec-right) { position: sticky; top: 0; height: 100cqh; overflow-y: auto; overscroll-behavior-y: contain; scrollbar-width: none; }
+    .main .rec-page > .rec > :is(.rec-col, .rec-right)::-webkit-scrollbar { display: none; }
+  }
+  /* 11-01 用户「右侧只需要一个整体页面的上下滚动条」：最右那栏露一条细滚动条（照项目页 .proj-side），别的栏照旧不露。
+     有右栏（AI + 计划）时是右栏；企业版项目模式没右栏，最右是沟通 + 待办那栏；两栏（630–1089）时第 2 列跟着整格滚，露整格的 */
+  @container rec (min-width: 1090px) {
+    .main .rec-page > .rec:not(.rec-no-right) > .rec-right,
+    .main .rec-page > .rec.rec-no-right > .rec-col { scrollbar-width: thin; }
+  }
+  @container rec (min-width: 630px) and (max-width: 1089px) {
+    .main .rec-page > .rec { scrollbar-width: thin; }
+  }
+  .shell:has(.rec-page) .pane-roster .pane-rows { scrollbar-width: none; }
+  .shell:has(.rec-page) .pane-roster .pane-rows::-webkit-scrollbar { display: none; }
+  /* 11-11 用户：「沟通记录模块，目前是无限长度……给他设一个最长的长度（整页显示上给待办留位置）。多的就在模块内上下移动。」
+     企业版项目模式（沟通记录、待办上下两张卡在同一栏）：沟通记录这张卡最高约占这一格可见高度的 62%（100cqh = .rec 这一格），
+     卡头（标题、AI / 新建沟通）和类型筛选那行不动，只有记录列表在卡里滚；条数少时卡随内容变矮。待办留在一屏里看得到标题和头几条。
+     11-01 拿掉过 60vh 限高，是因为滚到底不往外传、整栏拉不下去：这里不设 overscroll-behavior（默认 auto），
+     列表滚到头再滚就交给整栏，不会卡住。滚动条照 11-01「沟通页内的滚动条要隐藏」不露 */
+  .main .rec-page > .rec > .rec-col-blocks .proj-mod-body > .rec-tl {
+    max-height: max(160px, calc(62cqh - 120px)); overflow-y: auto; scrollbar-width: none;
+  }
+  .main .rec-page > .rec > .rec-col-blocks .proj-mod-body > .rec-tl::-webkit-scrollbar { display: none; }
+}
+
+/* 10-31 改版 R7：客户详情（.rec-page）、项目详情（企业版 .proj-wrap）同一套字阶。
+   五档都从字号令牌往上加，不写死像素：令牌改了、暗黑下层级照样分得开。
+   眼下：页面标题 26、模块标题 18、正文 / 填了的值 16、字段名 16、辅助（时间、负责人、计数）14；
+   颜色只用现成的：正文 --ink、字段名和辅助 --text-muted、没填的占位 --text-faint（字号同正文）、链接 --brand。
+   填了 0 算填了，照正文色（项目卡 R4 已经这么判，这里只管字）。长名字一律折行，不截。
+   弹窗在 body 底下，不吃这套，照 antd 表单原样 */
+/* 16a（11-11）：详情页不再大一号，回到全站六档（原来 26 / 18 / 16 / 16 / 14，和列表页 22 / 15 / 14 不是一套）。
+   名字留着：两页里一百多处写的是 var(--dt-*)，改值不改名 */
+.rec-page, .proj-wrap {
+  --dt-title: var(--fs-title);
+  --dt-module: var(--fs-section);
+  --dt-body: var(--fs-body);
+  --dt-label: var(--fs-note);
+  --dt-aux: var(--fs-note);
+}
+/* 页面标题 */
+.rec-page .rec-head-name, .proj-wrap .page-head h1 { font-size: var(--dt-title); color: var(--ink); }
+/* 模块标题：原来客户页是 13 灰小字，和项目页的卡片标题不像一回事 */
+.rec-page :is(.rec-sec-t, .rec-side-t, .rec-ai-title, .rec-mod > .ant-card-head), .proj-wrap .ant-card .ant-card-head {
+  font-size: var(--dt-module); font-weight: 600; color: var(--ink);
+}
+.rec-page :is(.rec-sec-t, .rec-mod > .ant-card-head .ant-card-extra) a { font-size: var(--dt-body); font-weight: 400; color: var(--brand); }
+/* 正文、填了的值 */
+.rec-page :is(.rec-field-v, .rec-contact, .rec-mini, .rec-task, .rec-plan-v, .rec-ai-sec-v, .rec-tl-title, .rec-tl-content, .rec-contact-line),
+.rec-page .rec-mod > .ant-card-body, .proj-wrap .ant-card .ant-card-body { font-size: var(--dt-body); color: var(--ink); }
+.rec-page .rec-field-v { line-height: 24px; }
+.rec-page .rec-contact-line { line-height: 1.5; }
+.rec-page .rec-tl-content { line-height: 1.7; }
+/* 字段名：和值一样大、灰一档。客户档案栏的标签列跟字号走，最长的内置名「渠道负责人」五个字一行放下 */
+.rec-page :is(.rec-field-k, .rec-contact-k), .proj-wrap :is(.proj-profile-key, .proj-rel-key, .proj-where-label) {
+  font-size: var(--dt-label); color: var(--text-muted);
+}
+.rec-page .rec-field-k { line-height: 24px; }
+.rec-page .rec-field { grid-template-columns: calc(var(--dt-label) * 5) minmax(0, 1fr); }
+.proj-wrap .proj-profile-row { grid-template-columns: calc(var(--dt-label) * 4 + 4px) minmax(0, 1fr); }
+.proj-wrap .proj-rel-field { grid-template-columns: calc(var(--dt-label) * 2 + 4px) minmax(0, 1fr); }
+/* 辅助：时间、负责人、计数、到期、备注 */
+.rec-page :is(.rec-head-sub, .rec-tags-n, .rec-tl-time, .rec-tl-meta, .rec-task-due, .rec-task-k,
+  .rec-plan-m, .rec-mini-m, .rec-go-note, .rec-field-hint, .rec-ai-sec-k) { font-size: var(--dt-aux); }
+.rec-page .rec-plan-m:not(.is-over) { color: var(--text-muted); }
+/* 没填的占位：和内容一样大，最浅那档灰 */
+.rec-page .rec-empty { font-size: var(--dt-body); color: var(--text-faint); }
+.rec-page .rec-field-empty { color: var(--empty-fg); }
+
+/* ---------- 首页：对话面 ---------- */
+.home { min-height: calc(100vh - 140px); display: flex; flex-direction: column; }
+

@@ -4,6 +4,7 @@
  *   只动透明度（叠一层 ::after），减弱动态下也照样只是淡入淡出，不缩放不位移
  * 12-07 二轮：项目切换条（圆角胶囊，没有「更多」下拉）：项目多了横向滚动，点哪颗 replace 到 ?project=<点的那个>、不滚动；只有一个项目也是一颗胶囊
  */
+import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
 import path from "node:path";
@@ -37,7 +38,7 @@ async function 开(查: string, p: { 个数: number; 当前: string; 宽?: numbe
   const page = await browser.newPage({ viewport: { width: 1280, height: 600 }, reducedMotion }); page.setDefaultTimeout(5000);
   const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
   await page.route("http://flash.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
-  await page.goto(`http://flash.test/customers/c1${查}`); await page.addStyleTag({ path: path.resolve("src/app/globals.css") }); await page.addScriptTag({ content: 包 });
+  await page.goto(`http://flash.test/customers/c1${查}`); await page.addStyleTag({ content: 读全局样式() }); await page.addScriptTag({ content: 包 });
   await page.evaluate(x => (window as unknown as { __render: (x: object) => void }).__render(x), p);
   await page.locator(".cd-pj").waitFor();
   return { page, errors };

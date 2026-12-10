@@ -1,3 +1,4 @@
+import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
 import path from "node:path";
@@ -68,7 +69,7 @@ async function 开(w = 1280) {
   const page = await browser.newPage({ viewport: { width: w, height: 900 } }); page.setDefaultTimeout(5000);
   const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
   await page.route("http://proj.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
-  await page.goto("http://proj.test/projects/p1"); await page.addStyleTag({ path: path.resolve("src/app/globals.css") }); await page.addScriptTag({ content: bundle });
+  await page.goto("http://proj.test/projects/p1"); await page.addStyleTag({ content: 读全局样式() }); await page.addScriptTag({ content: bundle });
   return { page, errors };
 }
 const 详情 = async (page: Page, x: object = {}, 能改 = true) => {

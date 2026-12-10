@@ -8,6 +8,7 @@
  * 外面照 HC-1 的一张纸（.cli-paper 框里滚）；里面是真 TurnLog + 真 TurnView + 真 ToLatest，
  * 「刚发的」照 HomeChat 那样挂在外层状态上（动作.刚发）；任务表换成一个能订阅的小桩，好模拟重答后一段段流出来。
  */
+import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
 import path from "node:path";
@@ -90,7 +91,7 @@ async function 开(宽: number, 高: number): Promise<{ page: Page; errors: stri
     : `<div class='shell'><nav style='width:220px;flex:none'></nav><aside class='pane' style='width:232px'></aside><main class='main app-content' style='padding:22px 26px'><div class='page-fade' id='root' style='max-width:1720px;margin:0 auto'></div></main></div>`;
   await page.route("http://retry.test/**", (r) => r.fulfill({ contentType: "text/html", body: `<!doctype html><html><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><body style='margin:0'>${壳}</body></html>` }));
   await page.goto("http://retry.test/dashboard");
-  await page.addStyleTag({ path: path.resolve("src/app/globals.css") });
+  await page.addStyleTag({ content: 读全局样式() });
   await page.addScriptTag({ content: bundle });
   await page.evaluate(([轮, 任务]) => { (window as unknown as { __jobs: unknown }).__jobs = 任务; (window as unknown as { __画: (el: Element, t: unknown) => void }).__画(document.getElementById("root")!, 轮); },
     [轮们, Object.fromEntries(轮们.map((t, i) => [`home:${t.id}`, 答(i)]))] as const);

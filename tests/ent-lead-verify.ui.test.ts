@@ -1,3 +1,4 @@
+import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
 import path from "node:path";
@@ -47,7 +48,7 @@ async function open(我能: string, width = 1366, 没有效沟通 = false, 配: 
   const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
   const 主栏 = width - 220 - 320 - 48;
   await page.route("http://verify.test/**", r => r.fulfill({ contentType: "text/html", body: `<meta charset='utf-8'><div id='root' style='width:${主栏}px;padding:0 16px'></div>` }));
-  await page.goto("http://verify.test"); await page.addStyleTag({ path: path.resolve("src/app/globals.css") }); await page.addScriptTag({ content: bundle });
+  await page.goto("http://verify.test"); await page.addStyleTag({ content: 读全局样式() }); await page.addScriptTag({ content: bundle });
   await page.evaluate(([a, b, c, d]) => (window as unknown as { __render: (x: string, y: boolean, z: string[], w: 代判参 | null) => void }).__render(a as string, b as boolean, c as string[], d as 代判参 | null), [我能, 没有效沟通, 配, 代判] as const);
   await page.getByTestId("lead-verify").waitFor();
   return { page, errors, 主栏 };

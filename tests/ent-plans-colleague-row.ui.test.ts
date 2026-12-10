@@ -2,6 +2,7 @@
  * E-1005 实操查出（int/1208-b）：计划页「全部成员」里，客户负责人看到同事名下的行只能看——编辑、删除入口不给（勾选框本来就不给）；
  * 本人名下的照旧能改能删；删除被服务端拒时，原因写在标题下面单独一行，窄宽度下标题仍一行省略、不被挤成竖排。
  */
+import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
 import fs from "node:fs";
@@ -10,7 +11,7 @@ import { chromium, type Browser, type Page } from "playwright";
 import { 补全动作桩 } from "./helpers/action-stubs";
 
 // 只取计划页这一片的排版（整份 globals.css 要过 tailwind）；变量给够，别让 calc 失效
-const 排版 = fs.readFileSync("src/app/globals.css", "utf8").replaceAll("\r\n", "\n").split("\n").filter((l) => /^(\.plan|@media \(max-width: 767px\) \{ \.plan)/.test(l)).join("\n");
+const 排版 = 读全局样式().replaceAll("\r\n", "\n").split("\n").filter((l) => /^(\.plan|@media \(max-width: 767px\) \{ \.plan)/.test(l)).join("\n");
 
 let browser: Browser; let bundle: string;
 const plugin: Plugin = { name: "ent-plans-colleague-row", setup(b) {

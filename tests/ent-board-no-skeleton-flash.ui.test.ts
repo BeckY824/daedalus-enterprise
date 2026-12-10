@@ -6,6 +6,7 @@
  * 现在：等回包时卡片原地留着、整块变淡（aria-busy，晚 180ms 才淡，快的回包看不见），回来以后还在的卡片不动、不重放淡入，
  * 只有新冒出来的卡片依次落位。
  */
+import { 读全局样式 } from "./css-read";
 import { beforeAll, afterAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
 import path from "node:path";
@@ -58,7 +59,7 @@ async function 打开(width = 1280): Promise<{ page: Page; errors: string[] }> {
   const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
   await page.route("http://ent.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
   await page.goto("http://ent.test/projects");
-  await page.addStyleTag({ path: path.resolve("src/app/globals.css") });
+  await page.addStyleTag({ content: 读全局样式() });
   await page.addScriptTag({ content: "try{localStorage.setItem('projects-view',JSON.stringify('看板'))}catch{}" });
   await page.addScriptTag({ content: bundle });
   await page.evaluate(() => (window as unknown as { __画: (o: unknown) => void }).__画({}));

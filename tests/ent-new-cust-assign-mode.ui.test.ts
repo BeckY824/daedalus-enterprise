@@ -6,6 +6,7 @@
  *   打开「有项目」：这一格收起，项目自己的「分配方式」照建档向导默认（市场 = 自动分配）
  *   Windows 1024 / 1280 / 1366 + 超长客户名：弹窗里不横向溢出
  */
+import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
 import path from "node:path";
@@ -49,7 +50,7 @@ async function 开(w: number, 设: Record<string, unknown> = {}): Promise<Page> 
   const page = await browser.newPage({ viewport: { width: w, height: 800 } }); page.setDefaultTimeout(5000);
   await page.route("http://npm.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
   await page.goto("http://npm.test");
-  await page.addStyleTag({ path: path.resolve("src/app/globals.css") });
+  await page.addStyleTag({ content: 读全局样式() });
   await page.evaluate((s) => { localStorage.clear(); Object.assign(window, s); const 草 = (s as { __草稿?: unknown }).__草稿; if (草) localStorage.setItem("daedalus:草稿:u1:项目建档向导", JSON.stringify({ at: Date.now(), v: { 稿: 草 } })); }, 设);
   await page.addScriptTag({ content: bundle });
   await page.getByRole("dialog").getByText("首条沟通").first().waitFor();

@@ -7,6 +7,7 @@
  *   - 一位都没分出去：原因写在框里、框不关
  *   - Windows 1024 / 1280 / 1366 + 超长客户名、超长原因：框不撑出页面、名单不横溢、确认键点得到
  */
+import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
 import path from "node:path";
@@ -77,7 +78,7 @@ async function 开(width: number, 递 = true, 设: Record<string, unknown> = {})
   const page = await browser.newPage({ viewport: { width, height: 900 } }); page.setDefaultTimeout(5000);
   const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
   await page.route("http://cust-batch-auto.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><style>body{margin:0}</style><div id='root'></div>" }));
-  await page.goto("http://cust-batch-auto.test"); await page.addStyleTag({ path: path.resolve("src/app/globals.css") }); await page.addScriptTag({ content: 列表包 });
+  await page.goto("http://cust-batch-auto.test"); await page.addStyleTag({ content: 读全局样式() }); await page.addScriptTag({ content: 列表包 });
   await page.evaluate(([递, 设]) => { for (const [k, v] of Object.entries(设)) Reflect.set(window, k, v); (window as unknown as { __render: (x: boolean) => void }).__render(递); }, [递, 设] as const);
   await page.locator("tr.ant-table-row").first().waitFor();
   return { page, errors };

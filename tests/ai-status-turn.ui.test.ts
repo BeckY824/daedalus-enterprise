@@ -3,6 +3,7 @@
  *   不再一行行铺 .cli-step；跑着是一个状态条，出错 / 打断的重试走原来的 onRetry；
  *   ≥2 张建议卡走合并清单，1 张照旧单张；还有没处理的卡，状态条是「等你确认」
  */
+import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
 import path from "node:path";
@@ -41,7 +42,7 @@ async function open() {
   const page = await browser.newPage({ viewport: { width: 1280, height: 900 } }); page.setDefaultTimeout(5000);
   const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
   await page.route("http://turn.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
-  await page.goto("http://turn.test"); await page.addStyleTag({ path: path.resolve("src/app/globals.css") }); await page.addScriptTag({ content: bundle });
+  await page.goto("http://turn.test"); await page.addStyleTag({ content: 读全局样式() }); await page.addScriptTag({ content: bundle });
   return { page, errors };
 }
 const 画 = (page: Page, job: unknown, 卡态?: string) => page.evaluate(([j, k]) => (window as unknown as { __render: (j: unknown, k?: string) => void }).__render(j, k), [job, 卡态] as const);

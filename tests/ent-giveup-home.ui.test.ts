@@ -6,6 +6,7 @@
  *   - 「去跟进」去项目页
  * 外面的结构照 HomeChat 驾驶舱那一支摆（同 ent-home-frame.ui.test.ts）
  */
+import { 读全局样式 } from "./css-read";
 import { beforeAll, afterAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
 import { readFileSync } from "node:fs";
@@ -58,7 +59,7 @@ async function 打开(们: unknown[], width: number): Promise<{ page: Page; erro
   // 手机顶栏约 56 高：首页内容从它下面起（AppShell 手机顶栏）
   await page.route("http://ent.test/**", r => r.fulfill({ contentType: "text/html", body: `<meta charset='utf-8'><main style='padding:${width < 768 ? "72px 16px 16px" : "24px"}'><div id='root'></div></main>` }));
   await page.goto("http://ent.test/dashboard");
-  await page.addStyleTag({ path: path.resolve("src/app/globals.css") });
+  await page.addStyleTag({ content: 读全局样式() });
   await page.addScriptTag({ content: bundle });
   await page.evaluate((x) => (window as unknown as { __画: (o: unknown) => void }).__画(x), 们);
   await page.locator(".cli-frame .cli-input").waitFor();

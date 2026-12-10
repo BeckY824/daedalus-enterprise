@@ -8,6 +8,7 @@
  * 「回来」用整页重新加载模拟：组件重新挂上、sessionStorage 留着，和从详情页回来是同一条读的路。
  * #381：从左栏点进来（新开同一个地址）回默认；同一个标签页换人不带上一个人的筛选。
  */
+import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
 import path from "node:path";
@@ -78,7 +79,7 @@ async function 新页(宽: number, errors: string[]) {
 }
 async function 挂上(page: Page, 哪个: keyof typeof 包, 等: string, 人?: string) {
   if (人) await page.evaluate((a) => { Object.assign(window, { __人: a }); }, 人);
-  await page.addStyleTag({ path: path.resolve("src/app/globals.css") });
+  await page.addStyleTag({ content: 读全局样式() });
   await page.addScriptTag({ content: 包[哪个] });
   await page.locator(等).first().waitFor();
 }

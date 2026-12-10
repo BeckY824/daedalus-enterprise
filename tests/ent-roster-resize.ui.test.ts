@@ -3,6 +3,7 @@
  *   默认 280（原 220）；右边缘一条 role=separator 的拖条，带 aria-valuenow / min / max、可聚焦；
  *   左右键 16px、Home / End 到最窄 / 最宽；拖出界被夹住；松手记 localStorage、刷新回来还是那个宽；双击回默认
  */
+import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
 import path from "node:path";
@@ -41,7 +42,7 @@ async function 开(w = 1366, 存?: string, 面板 = false) {
   await page.goto("http://roster.test/customers/c1");
   // 没有左栏：--rail-w 记 0，和 JS 那边量不到 .rail 时同一口径
   await page.evaluate((v) => { document.documentElement.style.setProperty("--rail-w", "0px"); if (v) localStorage.setItem("daedalus.roster.w", v); else localStorage.removeItem("daedalus.roster.w"); }, 存 ?? "");
-  await page.addStyleTag({ path: path.resolve("src/app/globals.css") }); await page.addScriptTag({ content: bundle });
+  await page.addStyleTag({ content: 读全局样式() }); await page.addScriptTag({ content: bundle });
   await page.evaluate((m) => (window as unknown as { __render: (m: boolean) => void }).__render(m), 面板);
   await page.locator(".roster-row").first().waitFor();
   return { page, errors };

@@ -4,6 +4,7 @@
  *   - 逐项退：只发那一项；退回「改过」标不能退
  *   - 整次撤销：发空项们，全部标已退后整次撤销按钮消失
  */
+import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
 import path from "node:path";
@@ -87,7 +88,7 @@ it("390 宽：「写入后又改过，不能退」换到下一行，项名不被
   const page = await browser.newPage({ viewport: { width: 390, height: 800 } }); page.setDefaultTimeout(5000);
   await page.route("http://u.test/", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root' style='width:300px'></div>" }));
   await page.goto("http://u.test");
-  await page.addStyleTag({ path: path.resolve("src/app/globals.css") });
+  await page.addStyleTag({ content: 读全局样式() });
   await page.addScriptTag({ content: bundle });
   await page.evaluate(() => (window as unknown as { __渲: (a: boolean, b: object) => void }).__渲(true, { budgetLevel: "改过" }));
   try {
@@ -189,7 +190,7 @@ it("看者打不开项目（指引.可看 = false）：「项目画像」留纯�
 
 import fs from "node:fs";
 it("手机（≤767）下一步灰字里的行内链接扩大命中区到 ≥44（伪元素扩区，不改行高）", () => {
-  const css = fs.readFileSync(path.resolve(__dirname, "../src/app/globals.css"), "utf8");
+  const css = 读全局样式();
   const m = css.match(/@media \(max-width: 767px\) \{ \.prop-done-item-h \.cli-link, \.prop-done-item-hi \.cli-link \{[^}]*\} \.prop-done-item-h \.cli-link::after, \.prop-done-item-hi \.cli-link::after \{([^}]*)\} \}/);
   expect(m).not.toBeNull();
   expect(m![1]).toMatch(/height: 44px/);
@@ -200,7 +201,7 @@ it("桌面 240 宽：灰字里「项目画像」「项目看板」链接不折�
   const page = await browser.newPage({ viewport: { width: 1200, height: 800 } }); page.setDefaultTimeout(5000);
   await page.route("http://u.test/", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root' style='width:240px'></div>" }));
   await page.goto("http://u.test");
-  await page.addStyleTag({ path: path.resolve("src/app/globals.css") });
+  await page.addStyleTag({ content: 读全局样式() });
   await page.addScriptTag({ content: bundle });
   const 话 = "画像项请找某某某某某某在项目画像里逐项直接改；节点要退回，请找项目负责人在项目看板把这张卡往前一列拖";
   await page.evaluate((g) => (window as unknown as { __渲: (a: boolean, b: object, d: object) => void }).__渲(true, { budgetLevel: "改过" }, g), { 改过: {}, 推进: 话 } as object);
@@ -216,7 +217,7 @@ it("桌面 240 宽：灰字里「项目画像」「项目看板」链接不折�
 it("回执行内版本：容器带 prop-done-item-hi 扩区类（不带 -h，布局不变），样式表覆盖它", async () => {
   const src = fs.readFileSync(path.resolve(__dirname, "../src/components/ProfileUndoHint.tsx"), "utf8");
   expect(src).toMatch(/行内 \? "prop-done-item-hi" : "prop-done-item-h"/);
-  const css = fs.readFileSync(path.resolve(__dirname, "../src/app/globals.css"), "utf8");
+  const css = 读全局样式();
   expect(css).toMatch(/\.prop-done-item-hi \.cli-link \{ display: inline-block; white-space: nowrap; \}/);
   expect(css).toMatch(/\.prof-undo-all \{ position: relative; z-index: 1; \}/);
 });
@@ -225,7 +226,7 @@ it("390 宽：灰字里「项目画像」「项目看板」链接不折行（单
   const page = await browser.newPage({ viewport: { width: 390, height: 800 } }); page.setDefaultTimeout(5000);
   await page.route("http://u.test/", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root' style='width:300px'></div>" }));
   await page.goto("http://u.test");
-  await page.addStyleTag({ path: path.resolve("src/app/globals.css") });
+  await page.addStyleTag({ content: 读全局样式() });
   await page.addScriptTag({ content: bundle });
   const 话 = "画像项请找 某某某某某某某某 在项目画像里逐项直接改；节点要退回，请找项目负责人或系统管理员在项目看板（先切到看板）把这张卡往前一列拖（只能在同一大阶段内往前退，跨阶段不能退）";
   await page.evaluate((g) => (window as unknown as { __渲: (a: boolean, b: object, d: object) => void }).__渲(false, {}, g), { 改过: {}, 推进: 话 } as object);

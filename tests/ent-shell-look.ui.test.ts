@@ -10,6 +10,7 @@
  *   骨架   读屏念「正在加载」；减弱动态下不扫光
  * 认元素尽量用 role / 文字；只有我们自己的类（rail、cmdk、skel）才按类找，不认 antd 的内部类名。
  */
+import { 读全局样式 } from "./css-read";
 import { beforeAll, afterAll, describe, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
 import path from "node:path";
@@ -97,7 +98,7 @@ async function 开(包: string, { 宽 = 1280, 址 = "/customers", 少动 = false
   page.on("pageerror", (e) => errors.push(e.message));
   await page.route("http://ent.test/**", (r) => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
   await page.goto(`http://ent.test${址}`);
-  await page.addStyleTag({ path: path.resolve("src/app/globals.css") });
+  await page.addStyleTag({ content: 读全局样式() });
   // 记下每一次 CSS 动画开头那一刻：谁、什么关键帧、多长、原点、那一帧的 transform（弹层只活 100ms，事后量不到）
   await page.evaluate(() => {
     const w = window as unknown as { __动: unknown[] };

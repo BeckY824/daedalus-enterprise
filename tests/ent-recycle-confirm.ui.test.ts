@@ -1,3 +1,4 @@
+import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
 import path from "node:path";
@@ -35,7 +36,7 @@ async function open(开: boolean, 预览: unknown = { ok: true, 预览: { 变: 1
   page.on("pageerror", (e) => errors.push(e.message));
   await page.route("http://recycle.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
   await page.goto("http://recycle.test");
-  await page.addStyleTag({ path: path.resolve("src/app/globals.css") });
+  await page.addStyleTag({ content: 读全局样式() });
   await page.evaluate((x) => { (window as unknown as Record<string, unknown>).__预览 = x; }, 预览);
   await page.addScriptTag({ content: bundle });
   await page.evaluate(([a, c]) => (window as unknown as { __render: (x: boolean, y: boolean) => void }).__render(a, c), [开, 超时回收开] as const);

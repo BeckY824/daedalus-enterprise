@@ -1,0 +1,392 @@
+/* ---------- 全局 AI 面板（AiDock，⌘J） ----------
+   形照记录页那个 Drawer（380 宽），但**不是浮层**：它是 .shell 这条 flex 的最后一项，
+   正文跟着收窄。浮层会盖住正文，而人问的正是正文里的东西——盖住就得来回开关。 */
+.dock {
+  width: var(--dock-w); flex: none; position: sticky; top: 0; height: 100vh;
+  background: var(--panel); border-left: 1px solid var(--line);
+  display: flex; flex-direction: column; min-width: 0;
+}
+.shell-desktop .dock { padding-top: var(--drag-h); }
+.dock-h { display: flex; align-items: center; gap: var(--s2); padding: 14px 16px 10px; flex: none; }
+.dock-h b { font-size: var(--fs-section); font-weight: 600; color: var(--ink); flex: 1; }
+.dock-x, .dock-ctx-x, .dock-b {
+  border: 0; background: transparent; color: var(--text-muted); cursor: pointer;
+  width: 24px; height: 24px; border-radius: var(--r-ctl); display: grid; place-items: center;
+  font-size: var(--fs-min); transition: background var(--t-fast) var(--ease), color var(--t-fast) var(--ease);
+}
+.dock-x:hover, .dock-ctx-x:hover, .dock-b:hover { background: var(--hover); color: var(--ink); }
+/* 手机铺满屏面板头一行的「总结这位客户」（AiDock 手机那支，问过之后空屏快捷没了留这一颗）：小号描边，不抢标题 */
+.dock-sum-btn {
+  flex: none; height: 24px; padding: 0 8px; border: 1px solid var(--border); border-radius: var(--r-ctl);
+  background: transparent; color: var(--ink); font-size: var(--fs-min); cursor: pointer; white-space: nowrap;
+  transition: background var(--t-fast) var(--ease);
+}
+.dock-sum-btn:hover { background: var(--hover); }
+.dock-sum-btn:focus-visible { outline: 2px solid var(--brand); outline-offset: 1px; }
+/* 对话分包加载中 / 失败（LazyChat）：只占面板，不动页面其余 */
+.dock-load, .dock-load-fail { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 16px; color: var(--muted); font-size: var(--fs-min); }
+.dock-load-fail button { height: 24px; padding: 0 8px; border: 1px solid var(--border); border-radius: var(--r-ctl); background: transparent; color: var(--ink); font-size: var(--fs-min); cursor: pointer; }
+.dock-load-fail button:hover { background: var(--hover); }
+.dock-load-fail button:focus-visible { outline: 2px solid var(--brand); outline-offset: 1px; }
+
+/* 面板头的历史下拉。窄，所以标题和时间各占一头，标题该省略就省略 */
+.dock-hist-r { display: flex; align-items: baseline; gap: var(--s2); max-width: 260px; }
+.dock-hist-t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dock-hist-d { flex: none; font-size: var(--fs-min); color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.dock-hist-r.on .dock-hist-t { color: var(--brand-deep); font-weight: 600; }
+/* 转圈和「还没问过什么」：同一个位置，别让下拉的高度跳一下 */
+.dock-hist-x { min-width: 180px; padding: 2px 0; color: var(--text-muted); font-size: var(--fs-note); }
+
+/* 上下文条：它带了什么，写出来。一个隐形的上下文，答歪了没人解释得清为什么 */
+.dock-ctx {
+  display: flex; align-items: center; gap: 6px; margin: 0 16px 10px; flex: none;
+  padding: 5px 6px 5px 10px; border-radius: var(--r-ctl);
+  background: var(--brand-bg); border: 1px solid var(--brand-line);
+}
+.dock-ctx-n {
+  flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  font-size: var(--fs-note); color: var(--brand-deep);
+}
+.dock-body { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+
+
+/* 窄模式下的对话：380 宽里没有那套问候和建议，只有对话本身。
+   **min-height 必须归零**：.cli 默认是 calc(100vh - 100px)，那是给整页的首页算的，
+   放进面板里就把内容顶出容器——实地看到的是输入框贴着窗口最下沿、上面一大片空白。 */
+.cli-narrow { min-height: 0; flex: 1; min-width: 0; }
+.cli-narrow .cli-col { max-width: none; padding: 0 16px 16px; }
+.cli-narrow .cli-composer { padding-bottom: 0; }
+/* 还没问过：提示和输入框当成一组放在中间（和首页空屏一个道理），
+   不是把输入框钉在最下面、上面留一大片白。 */
+.cli-narrow.cli-empty .cli-col { justify-content: center; }
+/* **不能用 flex column**：那会把「输入」「<kbd>/</kbd>」「看命令。」
+   各自变成一个 flex item 竖着排成三行（第一版就是这样）。要的是一段会自己折行的话。 */
+.cli-narrow-hint {
+  padding-bottom: var(--s3);
+  font-size: var(--fs-note); color: var(--text-muted); line-height: 1.8;
+}
+/* 问过之后：记录往上长，输入框留在底下，整条自己滚——不跟着整页滚 */
+.cli-narrow:not(.cli-empty) .cli-col { justify-content: flex-end; }
+.dock-body { overflow-y: auto; }
+
+@media (prefers-reduced-motion: reduce) {
+  /* 等 AI 那一行：光不走（时长归零会让它停在半截，那一截字是彩色的），直接回到普通字色；
+     点外那圈晕整个不要。「在跑」由那句话和秒数说，不靠它动 */
+  .aiw-shine { animation: none !important; background: none !important; color: var(--ink-soft) !important; }
+  .aiw-dot-run::after { display: none; }
+}
+
+
+/* ---------- 面板开着时，正文只剩 ~840 ----------
+   antd 的响应式断点看**视口**，不看这一栏实际有多宽：1440 的窗口开了面板之后
+   正文 1440 - 220 - 380 ≈ 840，而 xl 断点（≥1200）还以为自己宽得很，
+   于是两栏照摆——实地看到的是「推荐人」三个字竖着排成三行。
+   840 落在 antd 的 md(768) 和 lg(992) 之间，所以把 xl 的跨度按那个宽度重新映射。
+   全站只用了五种 xl 跨度（6 / 9 / 12 / 15 / 24），一一对应，不写通配。 */
+/* 只在正文真窄的时候改：面板 1600 起才常驻，正文 = 窗口 - 220 - 380，窗口到 1800 正文就有 1200（xl 本来的意思），
+   两栏、四张一排都摆得开。2026-10-03 前这条不分窗口，2560 的外接屏上四张指标卡也两两一排、每张八百多宽只放一个数 */
+@media (max-width: 1799px) {
+  .shell-dock-open :is(.ant-col-xl-12, .ant-col-xl-9, .ant-col-xl-15) {
+    flex: 0 0 100%; max-width: 100%;
+  }
+  /* 四张一排的指标卡：840 里摆四张每张 200，太挤；改成两张一排 */
+  .shell-dock-open .ant-col-xl-6 { flex: 0 0 50%; max-width: 50%; }
+}
+
+/* ---------- 企业版项目模式右下角的 AI 浮标（AiFab，定稿 #13） ----------
+   圆的、贴右下角，一圈渐变光晕在呼吸、里面一层慢慢转（类 Siri）。颜色全走变量：暗色主题下光晕跟着主题色变。
+   z-index 25：在正文和顶栏（10）之上、在反馈提示（30）和所有浮层（Modal 1000）之下，弹出来的东西都盖得住它。
+   **面板开着就不出现**（AppShell 里那个判断），所以它永远不会压在面板的输入框上。 */
+.ai-fab {
+  position: fixed; z-index: 25; right: 16px; bottom: calc(16px + env(safe-area-inset-bottom));
+  width: 40px; height: 40px; padding: 0; border: 0; border-radius: 50%; background: transparent; cursor: pointer;
+  isolation: isolate; transition: scale var(--t-fast) var(--ease);
+}
+.ai-fab > span { position: absolute; border-radius: 50%; pointer-events: none; }
+.ai-fab-halo {
+  inset: -6px; z-index: -1; filter: blur(10px); opacity: .55;
+  background: conic-gradient(from 0deg, var(--brand), var(--cat-violet), var(--cat-pink), var(--cat-cyan), var(--brand));
+  animation: fab-breathe 3.2s ease-in-out infinite;
+}
+/* 11-04 用户：最外那圈环去掉，只留外面的光晕和里面的圆。原来转的这层铺满 52、亮点层缩进 4，
+   两层之间露出一圈 4px 的环；现在转的这层也缩进 4，和亮点层一样大，环就没了（点按区域仍是 52） */
+.ai-fab-swirl {
+  inset: 4px; box-shadow: var(--shadow-pop);
+  background: conic-gradient(from 90deg, var(--brand), var(--cat-cyan), var(--cat-violet), var(--cat-pink), var(--brand));
+  animation: fab-spin 8s linear infinite;
+}
+/* 中间一点高光，再压一层主色的深处：看着是一颗有体积的球，不是一块彩色圆片 */
+.ai-fab-core {
+  inset: 4px;
+  background:
+    radial-gradient(circle at 34% 28%, color-mix(in srgb, var(--on-ink) 75%, transparent), transparent 46%),
+    radial-gradient(circle at 60% 70%, color-mix(in srgb, var(--brand-deep) 45%, transparent), transparent 72%);
+}
+.ai-fab:hover { scale: 1.06; }
+/* 按下比悬停快：90ms 一档 */
+.ai-fab:active { scale: .94; transition-duration: var(--t-press); }
+.ai-fab:focus-visible { outline: 2px solid var(--brand); outline-offset: 4px; }
+@keyframes fab-breathe { 0%, 100% { opacity: .42; scale: .94; } 50% { opacity: .72; scale: 1.06; } }
+@keyframes fab-spin { to { rotate: 360deg; } }
+
+/* 正文底下给浮标让出一截：滚到底，分页和最后一行的按钮都在它上面，不被它压着。
+   正文的内边距写在 AppShell 行内，所以要 !important（反馈提示 12-08 起在顶部，不再占底部） */
+/* 11-15 起这一截也给 AI 浮窗的输入框态留着（--ai-room，见 .dock-float 段）：**开不开浮窗都是这一个数**，
+   浮窗是叠在页面上的一层，开它不动正文排版（原来开着时另按浮窗量出的高加一截，记录页的三栏被顶短、在浮窗上沿截断）。
+   has-ai-fab 由壳按「这一页摆不摆浮标」给，桌面上浮窗开着时也不摘（AppShell 留AI位） */
+.has-ai-fab { --ai-room: 160px; }
+.has-ai-fab .app-content:not(:has(.cli-composer-sticky)) { padding-bottom: var(--ai-room) !important; }
+/* 客户、项目详情（各栏自己滚）例外：正文底下不让那 88，栏一直铺到窗口底（10-31 用户「我要整个页面本来就有显示」，
+   原来栏底下空一截灰、一进来像要往下滑）。让位挪进各栏自己的滚动里：滚到底，最后一张卡停在浮标、反馈提示上面。
+   选择器多叠一层 html body / .app-content，是为了盖过上面两条带 !important 的 */
+.has-ai-fab { --detail-tail: calc(var(--ai-room) - 16px); }
+@media (min-width: 768px) {
+  html body .main.app-content.app-content:has(:is(.rec-page, .proj-wrap)) { padding-bottom: 22px !important; }
+  .main .rec-page > .rec > .rec-col { padding-bottom: var(--detail-tail, 0px); }
+  @container rec (min-width: 630px) {
+    .main .rec-page > .rec > .rec-rail:first-child { padding-bottom: var(--detail-tail, 0px); }
+  }
+  @container rec (min-width: 1090px) {
+    .main .rec-page > .rec > .rec-right { padding-bottom: var(--detail-tail, 0px); }
+  }
+  .proj-wrap > .proj-2col { padding-bottom: var(--detail-tail, 0px); }
+  @container (min-width: 630px) {
+    .proj-wrap > .proj-2col { padding-bottom: 0; }
+    .proj-wrap > .proj-2col > :is(.proj-main, .proj-side) { padding-bottom: var(--detail-tail, 0px); }
+  }
+}
+
+/* 从浮标点开的：面板从右下角那一点长出来，接上刚才点的位置 */
+.shell-fab-opened .dock { transform-origin: 100% 100%; animation: dock-from-fab var(--t-morph) var(--ease-morph); }
+@keyframes dock-from-fab { from { opacity: 0; scale: .96; } to { opacity: 1; scale: 1; } }
+
+@media (max-width: 767px) {
+  .ai-fab { width: 40px; height: 40px; right: 16px; bottom: calc(16px + env(safe-area-inset-bottom) + var(--kb-lift, 0px)); }
+  /* 手机上反馈提示是一整条横在底下：浮标抬到它上面 */
+  /* 手机上的 AI 面板：同一块 AiDock 铺满屏（390 宽摆不下正文 + 380 的一栏），× 收起。拖宽度那条缝没意义，藏掉 */
+  .dock {
+    position: fixed; inset: 0; z-index: 40; width: auto; height: 100dvh; border-left: 0;
+    padding-top: env(safe-area-inset-top); padding-bottom: env(safe-area-inset-bottom);
+  }
+  .dock .rail-resizer { display: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  /* 不转、不呼吸、按下不缩：光晕停在一个固定的亮度上，还是那颗球，只是不动 */
+  /* 只写 scale / rotate，不写 transform：三个写在一起时 CSS 压缩会把它们并成一条 transform:scale3d(1,1,1)…，
+     scale / rotate 两条被吞掉，悬停照样放大（10-29 实点量出来的）。浮标本来就不用 transform */
+  .ai-fab, .ai-fab > span { animation: none !important; scale: none !important; rotate: none !important; }
+  .ai-fab:active { opacity: .8; }
+  .shell-fab-opened .dock { animation: none !important; }
+}
+
+/* 列表行尾的按钮（row-act）：手指点的设备上点击区至少 44px，桌面上照原样小 */
+@media (pointer: coarse), (max-width: 767px) {
+  .ant-btn.row-act { min-width: 44px; min-height: 44px; }
+  /* 列表行尾只有一颗按钮的那列（DataList 的 .dl-act，客户列表 56 宽）：两边内边距收到 6，44 的按钮放得下，不伸出格子（11-17 手机排版闸门 2H） */
+  .ant-table-wrapper .ant-table .ant-table-tbody > tr > td.ant-table-cell.dl-act { padding-inline: 6px; }
+}
+
+/* 列表筛出 0 条时那一句（DataList）。不是空库引导，安安静静一行 */
+.list-none { padding: 40px 0; text-align: center; color: var(--text-muted); font-size: var(--fs-note); }
+
+/* 公海（2026-10-03 第 6 块）：虚线框的「公海（原 X）」——人还挂着原负责人，但这一格是空出来的 */
+.pool-tag { margin: 0; border-radius: 8px; border-style: dashed; color: var(--ink-soft); background: transparent; }
+/* 列表那一格：原负责人名字长时在列宽里省略，别压到右边「最近跟进」上（2026-10-04 实机）；全文在悬停提示里 */
+.ant-table-cell .pool-tag { display: inline-block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: middle; }
+.rec-pool { display: inline-flex; align-items: center; gap: 2px; }
+/* 原负责人名字长、或后面多了「无效」标 /「恢复」（公海回收站，11-20）：公海标签自己省略（悬停看全），后面的标和按钮不被挤出这一格、照样点得到 */
+.rec-pool > .pool-tag { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rec-pool > :not(.pool-tag) { flex: none; }
+
+/* 轻量订单页（2026-10-05）：顶上记一笔的框，下面挂在这张订单上的跟进 */
+.ord-note-box { display: flex; gap: 12px; align-items: flex-end; }
+.ord-note-box .ant-input { flex: 1; }
+.ord-notes { list-style: none; margin: 16px 0 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
+.ord-notes li { border-top: 1px solid var(--line); padding-top: 12px; }
+.ord-note-h { display: flex; justify-content: space-between; gap: 12px; font-size: var(--fs-note); }
+.ord-note-c { margin-top: 4px; white-space: pre-wrap; line-height: 1.7; }
+
+/* 商机 / 订单的附件区（components/AttachmentsPanel.tsx，D-24）：缩略图一排排，长文件名省略不撑宽 */
+.att-panel .ant-upload-drag { padding: 4px 0; }
+.att-pics { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 12px; }
+.att-pic { position: relative; width: 96px; }
+.att-pic .ant-image, .att-pic .ant-image-img { border-radius: 8px; display: block; }
+.att-pic-name { font-size: var(--fs-note); margin-top: 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.att-pic > .ant-btn { position: absolute; top: 2px; right: 2px; background: color-mix(in srgb, var(--panel) 85%, transparent); }
+.att-missing { width: 96px; height: 96px; border: 1px dashed var(--line); border-radius: 8px; display: flex; align-items: center; justify-content: center; text-align: center; font-size: var(--fs-note); color: var(--text-muted); padding: 6px; }
+.att-files { list-style: none; margin: 12px 0 0; padding: 0; }
+/* 企业版沟通记录上的截图、录音（F-跟进-07，projects/[id]/FollowAttachments.tsx）：长文件名折行不撑宽，录音条跟着栏宽缩 */
+.follow-att { margin-top: 6px; display: grid; gap: 6px; min-width: 0; }
+.follow-att-pics { display: flex; flex-wrap: wrap; gap: 8px; }
+.follow-att-pic { position: relative; width: 64px; }
+.follow-att-pic .ant-image, .follow-att-pic .ant-image-img { border-radius: 4px; display: block; }
+.follow-att-pic > .ant-btn { position: absolute; top: 0; right: 0; background: color-mix(in srgb, var(--panel) 85%, transparent); }
+.follow-att-type { width: 96px; }
+.follow-att-file { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; }
+.follow-att-name { flex: 1 1 120px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-note); }
+.follow-att-file audio { height: 32px; max-width: 100%; flex: 1 1 200px; min-width: 0; }
+.follow-att-add { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; }
+.follow-att-tip { font-size: var(--fs-note, 12px); }
+/* 记沟通弹窗（F-跟进-06/08）：卡点两格并排，窄了折成上下；「更多」里的格子和主区同样间距 */
+.follow-blocker-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 8px; }
+.follow-blocker-row .ant-select { width: 100%; min-width: 0; }
+/* 沟通方式 + 发起主体并排（11-01）：窄了自动换行 */
+.follow-pick-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 8px; }
+.follow-pick-row .ant-select { width: 100%; min-width: 0; }
+/* 「更多」整行可点（11-04）：箭头、文字、红字提示同一个按钮，占满一行，窄了换行不溢出 */
+.follow-more-toggle.ant-btn { width: 100%; height: auto; min-height: 32px; padding: 4px 0; justify-content: flex-start; align-items: center; text-align: left; white-space: normal; }
+.follow-more-toggle.ant-btn > span:last-child { min-width: 0; }
+/* 选项全名（11-04）：下拉按内容撑开，最宽到屏幕宽减边距，再长就折行，桌面和手机都看得到全名 */
+.opt-popup-full { max-width: calc(100vw - 32px); }
+.opt-popup-full .ant-select-item-option-content { white-space: normal; word-break: break-word; }
+/* 客户列表「客户来源」筛选下拉（F-049，11-25）：按内容撑开，最宽 360、手机上到屏幕宽减边距；再长一行省略（全站选项一行，悬停看全文走 TruncTip） */
+.src-filter-pop { max-width: min(360px, calc(100vw - 32px)); }
+.follow-more { display: grid; gap: 12px; padding: 12px; border: 1px solid var(--line); border-radius: 10px; min-width: 0; }
+/* 记一条沟通弹窗顶上「手动录入 | AI 录入」（11-12）：AI 灰着时原因写在旁边一行淡字，窄了折到下一行 */
+.follow-mode { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; min-width: 0; }
+.follow-mode-why { color: var(--text-muted); font-size: var(--fs-note); min-width: 0; }
+.follow-ai { padding: 10px 12px; border: 1px solid var(--brand-line); border-radius: var(--r-card); min-width: 0; }
+.att-files li { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-top: 1px solid var(--line); min-width: 0; }
+.att-files li > a { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.att-files li > .muted { flex: none; font-size: var(--fs-note); }
+
+/* 多行说明的单选圆点始终对齐第一行标题。 */
+.import-dup-policy .ant-radio-wrapper { align-items: flex-start; }
+.import-dup-policy .ant-radio-wrapper .ant-radio { align-self: flex-start; margin-top: 3px; }
+
+/* 设置 → 组织架构 → 部门（团队版 1b 起）：窄窗口下每行折行，不横向撑开 */
+/* 部门行、成员角色一行显示，放不下「…」，悬停（TruncTip）看全文（11-04 用户：待定第 2、5 点按优化来） */
+.team-dept-row { display: flex; align-items: center; gap: var(--s2); flex-wrap: nowrap; min-height: 28px; min-width: 0; }
+.team-dept-acts { display: inline-flex; flex-wrap: nowrap; flex: none; }
+.member-roles { display: flex; align-items: center; flex-wrap: nowrap; gap: 4px; min-width: 0; }
+.member-roles > * { flex: none; }
+.member-roles > .member-roles-tags { flex: 0 1 auto; min-width: 0; display: inline-flex; align-items: center; gap: 4px; overflow: hidden; white-space: nowrap; }
+/* 角色标签（第一个角色 + 「+N」）：放不下自己出「…」 */
+.member-roles .member-role-tag { margin: 0; min-width: 0; flex: 0 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: inline-flex; align-items: center; gap: 3px; }
+/* 只截第一个角色名，「+N」不截（11-23）：窄格里也看得出还有别的角色，悬停角色名（TruncTip）或「+N」（原生提示）看全部 */
+.member-roles .member-role-main { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.member-roles .member-role-more { flex: none; }
+/* 成员管理角色格里的两个小图标（不加宽角色列）：系统管理员小盾牌（P-判定-06，实心 = 是，空心 = 只管本线）、不管设置齿轮（勾上 = 划掉的橙色齿轮） */
+.member-flag-btn { position: relative; display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; padding: 0; border: 0; border-radius: 4px; background: transparent; color: var(--text-muted); font-size: var(--ic); cursor: pointer; }
+.member-flag-btn:hover:not([aria-disabled="true"]) { background: var(--brand-bg); }
+.member-flag-btn:focus-visible { outline: 2px solid var(--brand); outline-offset: 1px; }
+.member-flag-btn[aria-disabled="true"] { cursor: not-allowed; opacity: 0.6; }
+.member-flag-btn.is-readonly { cursor: default; opacity: 1; }
+.member-sysadmin.is-on { color: var(--brand); }
+.member-no-settings.is-on { color: var(--warning); }
+.member-no-settings.is-on::after { content: ""; position: absolute; left: 4px; right: 4px; top: 50%; border-top: 1.5px solid currentColor; transform: rotate(-45deg); }
+.team-dept-name { display: inline-flex; align-items: center; gap: 6px; flex: 0 1 240px; min-width: 0; }
+.team-dept-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.team-dept-branch { color: var(--text-faint); line-height: 1; }
+.team-dept-members { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: var(--s2); }
+.team-dept-members li { display: flex; align-items: center; gap: var(--s2); flex-wrap: wrap; }
+.team-dept-members li > b { min-width: 72px; }
+/* 成员与部门：左部门树 + 右一张成员表 + 勾选批量条（设置页单 3） */
+.member-split { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: var(--s4); align-items: start; }
+.member-main { min-width: 0; }
+.member-tree .team-dept-row { flex-wrap: wrap; }
+.member-tree .team-dept-edit { flex: 1 0 100%; }
+.member-tree-item { display: flex; align-items: center; gap: 6px; width: 100%; min-width: 0; padding: 2px var(--s2); border: 0; border-radius: var(--r-ctl); background: transparent; color: inherit; cursor: pointer; text-align: left; }
+.member-tree-item.is-on { background: var(--row-hover); font-weight: 600; }
+.member-tree-note { margin: 0 0 var(--s2); }
+.member-tree-n { margin-left: auto; color: var(--text-muted); flex: none; }
+.team-dept-lv-2 { padding-left: 20px; }
+.team-dept-lv-3 { padding-left: 40px; }
+.member-tree .team-dept-row > .member-tree-item { flex: 1 1 100px; }
+.member-tree-new { width: 100%; margin-top: var(--s2); }
+.member-tree-sel { display: flex; gap: var(--s2); align-items: center; }
+.member-tree-sel .ant-select { flex: 1; min-width: 0; }
+.member-name-btn { border: 0; background: transparent; padding: 0; cursor: pointer; max-width: 100%; text-align: left; }
+.member-cell-ell { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.member-tag-flush { margin: 0; }
+.member-table-one .ant-table-row { cursor: pointer; }
+.member-batch { position: sticky; bottom: var(--s2); display: flex; flex-wrap: wrap; gap: var(--s2); align-items: center; margin-top: var(--s3); padding: var(--s2) var(--s3); border: 1px solid var(--border); border-radius: var(--r-card); background: var(--panel); }
+.member-batch-sel { min-width: 120px; }
+.member-drawer-body { display: flex; flex-direction: column; gap: var(--s3); }
+.member-drawer-form { display: flex; flex-direction: column; gap: var(--s3); }
+.member-drawer-form label { display: flex; flex-direction: column; gap: 4px; }
+.member-drawer-flags { display: flex; gap: var(--s2); }
+.member-drawer-foot { display: flex; flex-wrap: wrap; gap: var(--s2); }
+@media (max-width: 767px) {
+  .member-split { grid-template-columns: minmax(0, 1fr); }
+}
+
+.org-field-perm { border-collapse: collapse; }
+.org-field-perm th, .org-field-perm td { padding: 4px 6px; text-align: left; white-space: nowrap; }
+.org-field-perm thead th { font-weight: 600; }
+.org-field-perm tbody th { font-weight: 500; }
+.org-field-perm tbody th .muted { font-size: var(--fs-min); font-weight: 400; }
+/* 表头和行头可以折行（10-27）：设置弹窗 1280 宽时字段权限表 820 比 712 宽，要左右拖；格子里的下拉框不折 */
+.org-field-perm thead th, .org-field-perm tbody th { white-space: normal; }
+.seg-wrap { max-width: 100%; }
+.seg-wrap .ant-segmented-group { flex-wrap: wrap; }
+.org-field-perm tbody th { min-width: 6em; max-width: 9em; }
+/* 线索分配那一屏：长名字截断，悬停看全名；窄窗口靠外层横向滚动 */
+.org-lead-assign-name { display: inline-block; max-width: 160px; overflow: hidden; text-overflow: ellipsis; vertical-align: bottom; }
+/* 「本月已分 N（另补 M） / 配额 +N 满额 待补 K」那一格：窄屏放不下折行（判无效待补，11-20） */
+.org-lead-assign-quota { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+/* 批量自动分配的结果：一条一行，线索名太长省略，别把弹窗撑开 */
+.lead-auto-assign-list { margin: 8px 0 0; padding: 0; list-style: none; max-height: 360px; overflow-y: auto; }
+.lead-auto-assign-list li { display: flex; gap: 8px; padding: 4px 0; min-width: 0; }
+.lead-auto-assign-name { flex: 0 0 auto; max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
+.lead-auto-assign-list li > span:last-child { min-width: 0; overflow-wrap: anywhere; }
+
+/* 企业版项目模式客户详情（U-客户-03，10-31 会议 → 11-01）
+   11-01 用户：「客户详情页各个模块都要分开，和项目详情页一致」——基本资料、联系人、项目、参与的项目、关联客户、客户背调、
+   沟通记录、待办各是一张卡（antd Card.rec-mod），外面包一层 .proj-fold（和项目页同一个 ProjectFold），卡头最右一颗收起 / 展开；
+   新增按钮在卡头右边、收起按钮左边。块与块不相贴，中间留缝 */
+.rec-rail.rec-rail-blocks { background: transparent; box-shadow: none; border: none; padding: 0; }
+.rec-rail-blocks > .proj-fold + .proj-fold,
+.rec-col-blocks > .proj-fold + .proj-fold { margin-top: 12px; }
+.rec-page .rec-mod { min-width: 0; }
+.rec-page .rec-mod > .ant-card-head { min-width: 0; }
+.rec-page .rec-mod .ant-card-head-wrapper { min-width: 0; gap: 8px; }
+.rec-page .rec-mod .ant-card-extra { flex: none; white-space: nowrap; }
+/* 左栏只有 240 宽：卡的内边距收一档，收起钮往右靠 4，卡头小按钮的左右留白也收窄——「关联客户（n）」+「关联」一行放得下 */
+.rec-rail-blocks .rec-mod > .ant-card-head { padding-inline: 12px 44px; }
+.rec-rail-blocks > .proj-fold > .proj-fold-btn { right: 10px; }
+.rec-rail-blocks .rec-mod .ant-card-head-wrapper { gap: 6px; }
+.rec-rail-blocks .rec-mod .ant-card-extra .ant-btn-sm { padding-inline: 4px; gap: 4px; }
+.rec-rail-blocks .rec-mod > .ant-card-body { padding: 10px 12px 12px; }
+/* 沟通记录卡里：筛选条、时间线贴着卡身的内边距，不再自己留左右边 */
+.rec-mod .rec-filters { padding: 0 0 6px; }
+.rec-mod .rec-tl { padding: 0; }
+.rec-mod .rec-task { min-width: 0; }
+/* 资料值一行放不下就省略，悬停 title 看全（U-通用-01）；多行的（地址、备注）照旧换行 */
+/* 11-04 起不止左栏：所有详情页的单行值都这样（用户：「尽量所有信息都在一行显示完整。除了备注」），悬停看全文走 TruncTip */
+.rec-field-v.is-line { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; word-break: normal; overflow-wrap: normal; }
+/* 电话、邮箱这类带复制键的：省略号打在文字自己身上（.copy-val-t），不打在这一格上 */
+.rec-field-v.is-line > .rec-field-link { display: block; min-width: 0; max-width: 100%; }
+/* 电话、邮箱：普通文字 + 紧贴右边的小复制键（components/CopyValue）。字放不下先截字，键不缩、不被挤出去 */
+.copy-val { display: inline-flex; align-items: center; gap: 2px; min-width: 0; max-width: 100%; vertical-align: top; }
+.copy-val-t { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.copy-val-row { display: flex; align-items: center; gap: 4px; min-width: 0; white-space: nowrap; }
+.copy-val-b { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; padding: 0; border: 0; border-radius: var(--r-ctl); background: none; color: var(--text-muted); font-size: var(--fs-note); line-height: 1; cursor: pointer; }
+.copy-val-b:hover { background: var(--hover); color: var(--ink); }
+.copy-val-b:focus-visible { outline: 2px solid var(--brand); outline-offset: 1px; }
+.copy-val-b.is-done { color: var(--success-text); }
+/* 客户背调只摆一个状态标签，点开弹详情 */
+.rec-research-tag { cursor: pointer; margin-inline-end: 0; }
+.rec-research-tag:focus-visible { outline: 2px solid var(--brand); outline-offset: 1px; }
+@container rec (max-width: 629px) {
+  .rec-acts-r > .acts-g:empty { display: none; }
+}
+/* 公海客户池一位客户多个项目（11-11）：展开后每个项目一小行。列都可缩、长名字省略，1024 宽不横向撑出 */
+.pool-sub { display: flex; flex-direction: column; gap: 4px; padding: 2px 0 2px 40px; min-width: 0; }
+.pool-sub-row {
+  display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1.4fr) minmax(0, 1.6fr) minmax(56px, auto) minmax(0, auto);
+  align-items: center; gap: 8px; min-width: 0;
+}
+.pool-sub-act { display: flex; align-items: center; gap: 4px; min-width: 0; justify-content: flex-end; }
+.pool-sub-why { font-size: var(--fs-min); }
+/* 客户池并成一行的项目名格：名字可缩、省略，「共 N 个项目」不缩 */
+.pool-many { display: flex; align-items: center; gap: 4px; min-width: 0; }
+.pool-many > .fulltext { flex: 0 1 auto; }
+.pool-many > .pool-many-n { margin-inline-end: 0; flex: none; }
+
+
+/* ================= 16a 全站观感（2026-11-11，客户两页样板用户认可后铺开） ==========   值都在 :root（主色 #0A66D8、文字三档；D-55 11-23 起 --card-line 为 --field-line、--shadow-card 为很淡的一层影、卡片圆角 --r-mod）。
+   这一块只放「形」：卡片不画框、浮层同一阴影和圆角、标签降色、表格成卡、看板去掉框里套框。
+   暗黑时这些规则照样吃，值换成 dark.css 那套，不会坏 */
+

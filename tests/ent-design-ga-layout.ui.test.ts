@@ -14,6 +14,7 @@
  *   G8 选人框输入框白底 + --field-line；底下那句 13 号、行距 22
  *   D12 390 触屏点格子不冒悬停浮层；D40 滚到底末行「⋯」不在 AI 球底下
  */
+import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
 import path from "node:path";
@@ -68,7 +69,7 @@ async function 开(w: number, o: 参 = {}): Promise<{ page: Page; errors: string
   const errors: string[] = []; page.on("pageerror", (e) => errors.push(e.message));
   await page.route("http://design-ga.test/**", (r) => r.fulfill({ contentType: "text/html", body: `<!doctype html><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><style>body{margin:0}</style>${壳}` }));
   await page.goto("http://design-ga.test/pool");
-  await page.addStyleTag({ path: path.resolve("src/app/globals.css") });
+  await page.addStyleTag({ content: 读全局样式() });
   if (手) await page.addStyleTag({ content: ".dl-cards{display:none}.dl-cards-on .ant-table{display:block}" }); // ≤767 默认画轻卡片（表格只藏不卸）；本文件测的是表格版式，关掉卡片
   await page.addStyleTag({ content: 手 ? ".app-content{display:block}" : ".app-content{display:block;margin-left:220px;padding:22px 26px}" });
   await page.addScriptTag({ content: 包 });

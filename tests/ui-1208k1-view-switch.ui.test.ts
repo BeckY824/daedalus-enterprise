@@ -2,6 +2,7 @@
  * UI 1208-k1 第 1 条【P0】：客户列表 → 看板 → 列表切回，列表行不许重叠（残留的位移动画 / transform 会把行叠在一起）。
  * 桩法同 ent-design-lb-board-filter：看板体有没有 = 看板 / 列表（服务端换一屏的那一下由用例手动再画）。
  */
+import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
 import path from "node:path";
@@ -60,7 +61,7 @@ async function 开(w = 1366): Promise<Page> {
   page.setDefaultTimeout(5000);
   await page.route("http://k1v.test/**", (r) => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><style>body{margin:0}</style><div id='root'></div>" }));
   await page.goto("http://k1v.test/customers");
-  await page.addStyleTag({ path: path.resolve("src/app/globals.css") });
+  await page.addStyleTag({ content: 读全局样式() });
   await page.addStyleTag({ content: "#root{margin-left:220px;padding:22px 26px}" });
   await page.addScriptTag({ content: 包 });
   await page.evaluate(() => (window as unknown as { __render: (x: object) => void }).__render({}));

@@ -9,7 +9,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { 去注释, 源 } from "./css-read";
+import { 去注释, 源, 读全局样式 } from "./css-read";
 
 const 文件 = [path.join(源, "app/globals.css")];
 
@@ -41,7 +41,7 @@ const 属性名 = (体: string) =>
 
 describe("减弱动态：transform 不和 scale/translate/rotate 同块", () => {
   it("globals.css 里找得到减弱动态块（防止正则失效后空跑）", () => {
-    const 块 = 减弱块(fs.readFileSync(文件[0], "utf8"));
+    const 块 = 减弱块(读全局样式());
     expect(块.length).toBeGreaterThanOrEqual(3);
     expect(块.some((b) => b.内.includes(":root .press:active"))).toBe(true);
   });
@@ -49,7 +49,7 @@ describe("减弱动态：transform 不和 scale/translate/rotate 同块", () => 
   for (const f of 文件) {
     it(path.relative(源, f), () => {
       const 违规: string[] = [];
-      for (const b of 减弱块(fs.readFileSync(f, "utf8"))) {
+      for (const b of 减弱块(读全局样式())) {
         const re = /([^{}]+)\{([^{}]*)\}/g;
         let m: RegExpExecArray | null;
         while ((m = re.exec(b.内))) {

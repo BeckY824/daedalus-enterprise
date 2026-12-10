@@ -8,6 +8,7 @@
  *   - ls.ct.orphan 未归属联系人彻底删除：就地确认，不确认不删
  * 1024 宽：超长名字页面不横滚。认元素用 role / 文字；只有就地确认那一行用组件自己的类（.inlc-ask）。
  */
+import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
 import path from "node:path";
@@ -90,7 +91,7 @@ async function 开(bundle: string, width = 1024): Promise<{ page: Page; errors: 
   const page = await browser.newPage({ viewport: { width, height: 900 } }); page.setDefaultTimeout(5000);
   const errors: string[] = []; page.on("pageerror", (e) => errors.push(e.message));
   await page.route("http://src.test/**", (r) => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
-  await page.goto("http://src.test"); await page.addStyleTag({ path: path.resolve("src/app/globals.css") }); await page.addScriptTag({ content: bundle });
+  await page.goto("http://src.test"); await page.addStyleTag({ content: 读全局样式() }); await page.addScriptTag({ content: bundle });
   await page.evaluate(() => (window as unknown as Record<string, () => void>).__go());
   return { page, errors };
 }
@@ -251,7 +252,7 @@ it("ls.ct.orphan：编辑是右侧浮起的面板——离窗口边 8px、占满
     const errors: string[] = []; page.on("pageerror", (e) => errors.push(e.message));
     try {
       await page.route("http://src.test/**", (r) => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
-      await page.goto("http://src.test"); await page.addStyleTag({ path: path.resolve("src/app/globals.css") }); await page.addScriptTag({ content: 包.联系人 });
+      await page.goto("http://src.test"); await page.addStyleTag({ content: 读全局样式() }); await page.addScriptTag({ content: 包.联系人 });
       // 进场那一段每帧看一眼：有没有位移、放的是哪一段关键帧（认我们自己的 ct-side-in，不是 antd 的放大）
       const 位移过 = page.evaluate(() => new Promise<{ 移: boolean; 名: string[] }>((ok) => {
         let 移 = false; const 名 = new Set<string>();
