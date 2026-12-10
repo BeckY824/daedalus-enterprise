@@ -6,7 +6,8 @@ import { usePathname, useRouter } from "next/navigation";
 import { useNavGo } from "@/lib/nav-pending";
 import { useHoverPrefetch } from "@/lib/prefetch-full";
 import { Table, Button, Dropdown, Checkbox, Grid } from "antd";
-import { SettingOutlined } from "@ant-design/icons";
+import { SettingOutlined, SwapOutlined } from "@ant-design/icons";
+import { 下一序, type 排序态 } from "@/lib/sort-cycle";
 import type { ColumnType, TableProps } from "antd/es/table";
 import type { SortOrder } from "antd/es/table/interface";
 import EmptyState from "@/components/EmptyState";
@@ -179,6 +180,21 @@ type Props<T> = {
 const 默认每页 = 20;
 
 const 列键 = <T,>(c: 列<T>) => String(c.key ?? c.dataIndex);
+
+/** 可点表头排序的列：点一下（或回车）按 lib/sort-cycle 的三态循环走，回默认时 order 给 null */
+function 排表头<T>(c: 列<T>, 排序: (key: string, order: SortOrder) => void) {
+  const 点 = () => 排序(列键(c), 下一序(c.sortOrder as 排序态 | undefined, c.sortDirections?.[0] === "descend" ? "descend" : "ascend"));
+  return {
+    onHeaderCell: (col: unknown) => {
+      const 原 = c.onHeaderCell?.(col as never) ?? {};
+      return {
+        ...原,
+        onClick: (e: React.MouseEvent<HTMLElement>) => { 原.onClick?.(e); 点(); },
+        onKeyDown: (e: React.KeyboardEvent<HTMLElement>) => { 原.onKeyDown?.(e); if (e.key === "Enter") 点(); },
+      };
+    },
+  };
+}
 
 /**
  * 一行叫什么名字。列表页的行各有各的形状，但「这条记录叫什么」总在这几个字段里的一个。
@@ -517,6 +533,7 @@ export default function DataList<T extends { id: string }>({
         .filter((c) => c.常驻 || 可见.includes(列键(c)))
         .map((c, i) => ({
           ...c,
+          ...(排序 && c.sorter === true ? 排表头(c, 排序) : {}),
           // 第一列就是「这一行是谁」（客户 / 线索 / 商机 / 渠道 / 联系人的名字），钉在左边。
           // 只钉常驻的：能被收进「列」里的列不该当名字
           ...(i === 0 && c.常驻 && !c.fixed ? { fixed: "left" as const, ...(手机 && typeof c.width === "number" && c.width > 手机名字宽 ? { width: 手机名字宽 } : {}) } : {}),
@@ -528,8 +545,9 @@ export default function DataList<T extends { id: string }>({
           // 操作列表头是空的，读屏念到这一格只有「列标题」；看不见的「操作」两个字给读屏用（10-27 整合第 8 条）
           ...(c.title === "" ? { title: <span className="sr-only">操作</span> } : {}),
         })),
-    [全部列, 可见, 手机, 补宽, 补宽列],
+    [全部列, 可见, 手机, 补宽, 补宽列, 排序],
   );
+  const 可排的列 = 显示的列.filter((c) => c.sorter === true);
   /*
     补宽列：量表头。表格坐标 = 相对 <table> 左沿（横滚了也一样）；钉住的操作列左沿 = 框宽 − 右钉住各格宽。
     框变宽变窄（拖窗口、左栏收起）重量一次；列变了（勾列、名字列跟数据变宽）也重量。
@@ -664,6 +682,33 @@ export default function DataList<T extends { id: string }>({
         </div>
       )}
 
+      {/* 手机宽（轻卡片、表头隐藏）的排序入口：和表头同一组列、同一份 sort 参数、同一个三态循环（lib/sort-cycle）；电脑宽不出现 */}
+      {手机 && 手机卡 && 排序 && 可排的列.length > 0 && 行.length > 0 && (() => {
+        const 亮 = 可排的列.find((c) => c.sortOrder === "ascend" || c.sortOrder === "descend");
+        const 箭 = (o: unknown) => (o === "ascend" ? "↑" : o === "descend" ? "↓" : "");
+        const 名 = 亮 ? `${列显示名(亮)} ${箭(亮.sortOrder)}` : "默认";
+        return (
+          <div className="dl-sort-bar">
+            <Dropdown
+              trigger={["click"]}
+              menu={{
+                items: 可排的列.map((c) => ({
+                  key: 列键(c),
+                  label: <span className="dl-sort-item">{列显示名(c)}<i aria-hidden>{箭(c.sortOrder)}</i></span>,
+                })),
+                selectedKeys: 亮 ? [列键(亮)] : [],
+                onClick: ({ key }) => {
+                  const c = 可排的列.find((x) => 列键(x) === key);
+                  if (c) 排序(key, 下一序(c.sortOrder as 排序态 | undefined, c.sortDirections?.[0] === "descend" ? "descend" : "ascend"));
+                },
+              }}
+            >
+              <Button size="small" icon={<SwapOutlined rotate={90} />} className="dl-sort-btn" aria-label={`排序：${名}`}>{名}</Button>
+            </Dropdown>
+          </div>
+        );
+      })()}
+
       {卡行 && 手机卡 && (
         <ul className="dl-cards" data-testid="dl-cards">
           {卡行.map((r) => {
@@ -716,7 +761,9 @@ export default function DataList<T extends { id: string }>({
         columns={显示的列}
         components={加载中 ? 骨架格 : undefined}
         onChange={(_, __, sorter, extra) => {
+          // 排序点击由 排表头 自己接（三态循环见 lib/sort-cycle）；这里只管 antd 本地排序（sorter 是函数的列）
           if (extra.action !== "sort" || !排序) return;
+          if (排序 && 显示的列.some((c) => c.sorter === true)) return;
           const current = Array.isArray(sorter) ? sorter[0] : sorter;
           排序(String(current?.columnKey ?? ""), current?.order ?? null);
         }}

@@ -75,7 +75,8 @@ const 亮着的 = (page: Page) => page.evaluate(() => [...document.querySelector
 for (const w of [1280, 390]) {
   it(`${w} 宽：右上角没有「排序」按钮；只有有先后的列带表头箭头，名称 / 状态不带`, async () => {
     const { page, errors } = await 开(w);
-    expect(await page.getByRole("button", { name: "排序" }).count()).toBe(0);
+    // 电脑宽没有任何「排序」按钮；窄宽（轻卡片、表头隐藏）在卡片上方有一个紧凑的排序菜单钮（12-10，见下方用例）
+    expect(await page.getByRole("button", { name: "排序" }).count()).toBe(w >= 768 ? 0 : 1);
     expect(await page.locator(".cust-sort-btn").count()).toBe(0);
     const 列 = await 有箭头的列(page);
     for (const 要 of ["创建时间", "转入时间", "最近跟进"]) expect(列.some((t) => t.includes(要)), `${w} 缺 ${要}`).toBe(true);
@@ -119,5 +120,64 @@ it("转入时间：点表头 → in-desc → in-asc → 回默认；带 sort=in-
 it("带着 sort=follow-desc 进来：只有最近跟进的降序箭头亮，创建时间不再亮", async () => {
   const { page } = await 开(1280, { __sort: "follow-desc" });
   expect(await 亮着的(page)).toEqual([expect.stringContaining("最近跟进:降")]);
+  await page.close();
+});
+
+it("三态循环：等级 升 → 降 → 回默认（第 3 次点击去掉 sort；3703 实操曾停在降序）", async () => {
+  const 点后 = async (sort: string) => {
+    const { page } = await 开(1280, sort ? { __sort: sort } : {});
+    await page.locator("thead th.dl-col-level").click();
+    const v = await 参数(page); await page.close(); return v;
+  };
+  expect(await 点后("")).toBe("level-asc");
+  expect(await 点后("level-asc")).toBe("level-desc");
+  expect(await 点后("level-desc")).toBe("");
+});
+
+it("默认列（创建时间，默认降序）：降 → 升 → 回默认；显式 created-desc 同样", async () => {
+  for (const [进来, 点后] of [["", "created-asc"], ["created-desc", "created-asc"], ["created-asc", ""]] as const) {
+    const { page } = await 开(1280, 进来 ? { __sort: 进来 } : {});
+    await page.locator("thead th.dl-col-createdAt").click();
+    expect(await 参数(page), `进来 ${进来 || "默认"}`).toBe(点后);
+    await page.close();
+  }
+});
+
+it("键盘：表头回车和点击走同一套循环", async () => {
+  const { page } = await 开(1280, { __sort: "follow-desc" });
+  await page.locator("thead th.dl-col-lastFollowAt").focus();
+  await page.keyboard.press("Enter");
+  expect(await 参数(page)).toBe("");
+  await page.close();
+});
+
+it("窄宽（390）卡片上方有排序菜单：当前排序名跟表头同一份 sort；选同一项走同一循环；菜单项 = 表头可排的列", async () => {
+  const 钮 = (page: Page) => page.getByRole("button", { name: /^排序/ });
+  const { page, errors } = await 开(390);
+  expect(await 钮(page).count()).toBe(1);
+  expect(await 钮(page).getAttribute("aria-label")).toBe("排序：创建时间 ↓"); // 默认 = 创建时间降序，和表头亮的一致
+  await 钮(page).click();
+  const 项 = await page.getByRole("menuitem").allInnerTexts();
+  for (const 要 of ["创建时间", "转入时间", "最近跟进", "级别"]) expect(项.some((t) => t.includes(要)), `菜单缺 ${要}`).toBe(true);
+  expect(项.some((t) => t.includes("客户名称") || t.includes("客户状态"))).toBe(false);
+  await page.getByRole("menuitem", { name: /最近跟进/ }).click();
+  expect(await 参数(page)).toBe("follow-asc");
+  expect(errors).toEqual([]); await page.close();
+  const 二 = await 开(390, { __sort: "follow-asc" });
+  expect(await 钮(二.page).getAttribute("aria-label")).toBe("排序：最近跟进 ↑");
+  await 钮(二.page).click();
+  await 二.page.getByRole("menuitem", { name: /最近跟进/ }).click();
+  expect(await 参数(二.page)).toBe("follow-desc");
+  await 二.page.close();
+  const 三 = await 开(390, { __sort: "follow-desc" });
+  await 钮(三.page).click();
+  await 三.page.getByRole("menuitem", { name: /最近跟进/ }).click();
+  expect(await 参数(三.page)).toBe("");
+  await 三.page.close();
+});
+
+it("电脑宽（1280）不出现排序菜单钮", async () => {
+  const { page } = await 开(1280);
+  expect(await page.locator(".dl-sort-bar").count()).toBe(0);
   await page.close();
 });

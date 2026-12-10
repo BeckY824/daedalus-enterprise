@@ -7953,6 +7953,10 @@ body:has(.profile-suggest-float) .guide-card { display: none; }
    表格只藏不卸（分页条、空态照旧）；电脑宽不画卡片，表格不动 */
 .dl-cards { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--s2); }
 .dl-cards-on .ant-table { display: none; }
+/* 手机宽排序入口（卡片列表上方一行，右对齐、紧凑）；电脑宽组件不渲染 */
+.dl-sort-bar { display: flex; justify-content: flex-end; margin: 0 0 var(--s2); }
+.dl-sort-btn { max-width: 100%; }
+.dl-sort-item { display: flex; justify-content: space-between; gap: 16px; min-width: 120px; }
 .dl-card { min-width: 0; padding: var(--s3); background: var(--panel); border: 1px solid var(--line-soft); border-radius: var(--r-card); }
 .dl-card-click { cursor: pointer; }
 .dl-card-top { display: flex; align-items: center; gap: var(--s2); min-width: 0; }
