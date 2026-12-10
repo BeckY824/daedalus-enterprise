@@ -1,7 +1,7 @@
 /**
  * 公海表头箭头排序对拍（E-1095）：同一批数据（含「没跟进过」的行、同刻的行、项目行）分别走
  * ① 库里 SQL 取段（取一段SQL）+ 和项目行合并（合并前于，读公海页_库里分页 同一份），② 内存筛排，
- * follow-asc / follow-desc / pooled-asc 三种顺序必须完全一致（不只比 SQL 字符串）。
+ * follow-asc / follow（降序，值不带后缀）/ pooled-asc 三种顺序必须完全一致（不只比 SQL 字符串）。
  */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { defaultClient as raw, prisma } from "@/lib/prisma";
@@ -30,7 +30,7 @@ const 项目们: { 名: string; 跟进: number | null; 入池: number }[] = [
 
 const iso = (d: number | null) => (d === null ? null : 固定(d).toISOString());
 const 行 = (id: string, 种: "客户" | "项目", 跟: number | null, 池: number): 公海行 => ({
-  id, 种, customerId: 种 === "客户" ? id.slice(2) : "x", projectId: 种 === "项目" ? id : null, 客户名: id, 项目名: null, 进程: null, 进程明细: null, 属性: "线索池",
+  id, 种, customerId: 种 === "客户" ? id.slice(2) : `cust-${id}`, projectId: 种 === "项目" ? id : null, 客户名: id, 项目名: null, 进程: null, 进程明细: null, 属性: "线索池",
   最后跟进: iso(跟), 入池时间: iso(池)!, 创建时间: iso(1)!, 类: "主动退回", 累计: 1, 入池原因: "", 快捷: "首次退回", 原负责人是我: false,
 });
 
@@ -77,7 +77,7 @@ function 内存路(排序: string): string[] {
 }
 
 describe("公海排序：库里取段 + 合并 与 内存筛排 顺序一致", () => {
-  for (const 排序 of ["follow-asc", "follow-desc", "pooled-asc", "pooled"]) {
+  for (const 排序 of ["follow-asc", "follow", "pooled-asc", "pooled"]) {
     it(排序, async () => {
       const 库 = await 库里路(排序);
       expect(库).toHaveLength(种子们.length + 项目们.length);
@@ -85,7 +85,7 @@ describe("公海排序：库里取段 + 合并 与 内存筛排 顺序一致", (
     });
   }
   it("升降序里没跟进过的都排最后（防止对拍两边同错）", async () => {
-    for (const 排序 of ["follow-asc", "follow-desc"]) {
+    for (const 排序 of ["follow-asc", "follow"]) {
       const 库 = await 库里路(排序);
       expect(库.slice(-3).sort()).toEqual(["c2", "c6", "p1"]);
     }
