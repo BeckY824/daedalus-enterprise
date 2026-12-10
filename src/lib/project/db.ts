@@ -36,7 +36,7 @@ import { 能编辑项目, 能转让项目, 能放回公海 as 能放回公海判
 import { 公海按线拦 } from "@/lib/enterprise/pool-line-guard";
 import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 软删一条 } from "@/lib/enterprise/soft-delete";
-import { 按主键取没删的 } from "@/lib/enterprise/soft-delete-core";
+import { 按主键取没删的, 看已删 } from "@/lib/enterprise/soft-delete-core";
 import { 规则开着 } from "@/lib/enterprise/rules";
 import { 挡改设置 } from "@/lib/enterprise/edit-perm";
 import { 标导入未沟通放回 } from "./import-history-db";
@@ -1979,10 +1979,8 @@ export async function 加组员(me: 谁, projectId: string, userId: string, role
   const org = await 权限组织();
   let 组员拉: { 项目: string; 名: string; 负责人: string; 谁: string } | null = null;
   const r = await 查完再写(async (tx) => {
-    const p = await tx.project.findUnique({ where: { id: String(projectId ?? "") }, select: { id: true, name: true, ownerId: true, pooledAt: true, result: true, deletedAt: true } });
+    const p = await tx.project.findUnique({ where: { id: String(projectId ?? "") }, select: { id: true, name: true, ownerId: true, pooledAt: true } });
     if (!p) return { ok: false as const, error: "这个项目已经不在了，刷新看看" };
-    const 项目拦 = await 入组项目状态拦(tx, p.id, p, "不能申请");
-    if (项目拦) return { ok: false as const, error: 项目拦 };
     const 负责人拉 = 能改组员(me, p, org);
     if (!负责人拉) {
       const 我 = await tx.projectMember.findUnique({ where: { projectId_userId: { projectId: p.id, userId: me.id } }, select: { inviteStatus: true } });
@@ -2085,8 +2083,10 @@ export async function 申请入组(me: 谁, projectId: string): Promise<(结果 
   const org = await 权限组织();
   if (!org || !(是教练(me, org) || 是兼教练(me, org))) return { ok: false, error: "只有销售教练能申请入组；别的角色请让项目负责人邀请你" };
   const r = await 查完再写(async (tx) => {
-    const p = await tx.project.findUnique({ where: { id: String(projectId ?? "") }, select: { id: true, name: true, ownerId: true, pooledAt: true } });
+    const p = await 看已删(() => tx.project.findUnique({ where: { id: String(projectId ?? "") }, select: { id: true, name: true, ownerId: true, pooledAt: true, result: true, deletedAt: true } }));
     if (!p) return { ok: false as const, error: "这个项目已经不在了，刷新看看" };
+    const 项目拦 = await 入组项目状态拦(tx, p.id, p, "不能申请");
+    if (项目拦) return { ok: false as const, error: 项目拦 };
     if (p.pooledAt) return { ok: false as const, error: "这个项目在公海里，没有负责人，领走以后才能申请入组" };
     if (p.ownerId === me.id) return { ok: false as const, error: "你就是这个项目的负责人" };
     const 有 = await 看全部(() => tx.projectMember.findUnique({ where: { projectId_userId: { projectId: p.id, userId: me.id } } }));
@@ -2161,7 +2161,8 @@ export async function 批入组申请(me: 谁, memberId: string, 同意: boolean
   if (!能力(能力表.项目)) return { ok: false, error: "入组申请是企业版的功能" };
   const org = await 权限组织();
   const r = await 查完再写(async (tx) => {
-    const m = await 看全部(() => tx.projectMember.findUnique({ where: { id: String(memberId ?? "") }, include: { project: { select: { name: true, ownerId: true, pooledAt: true, result: true, deletedAt: true } } } }));
+    // 项目进了回收站，挂在它下面的申请行默认也读不到：用 看已删 读，才给得出「项目已删除」的原因
+    const m = await 看已删(() => 看全部(() => tx.projectMember.findUnique({ where: { id: String(memberId ?? "") }, include: { project: { select: { name: true, ownerId: true, pooledAt: true, result: true, deletedAt: true } } } })));
     if (!m || m.inviteStatus !== 入组申请状态) return { ok: false as const, error: "这条申请已经处理过或已经不在了，刷新看看" };
     if (申请已过期(m.createdAt)) return { ok: false as const, error: `这条申请超过 ${入组申请有效天} 天没处理，已经作废了；需要的话请对方重新申请，或直接邀请他` };
     if (!能改组员(me, m.project, org)) return { ok: false as const, error: "只有项目负责人能批入组申请" };
