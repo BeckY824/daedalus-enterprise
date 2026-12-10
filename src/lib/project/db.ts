@@ -17,7 +17,7 @@ import { 回收暂停问题, 记回收 } from "@/lib/enterprise/recycle-cap";
 import { 项目冷却问题 } from "@/lib/enterprise/return-cooldown-db";
 import { 查完再写 } from "../check-then-write";
 import { 改节点问题, 原因上限, 要写原因, 终止结局, 下一步, 节点序号, 字典of, 本套位置, 本套名, 同名们, 是交付, 结局叫法, type 位置 } from "./nodes";
-import { 被并项目拦 } from "@/lib/enterprise/project-merge-guard";
+import { 被并项目拦, 项目合并单们 } from "@/lib/enterprise/project-merge-guard";
 import { 还差, 必填叫法, 节点推进生效, 项目按必填走, 节点推进管, 只管新建之后, 节点必填, 有效线索判定, 有效沟通还差, 所属联系人缺联系方式, 缺联系方式前半, 缺联系方式后半, type 必填数据 } from "./required";
 import { 规整项目, 规整沟通, type 向导项目, type 向导跟进 } from "./wizard";
 import { 持有上限of, 负责人可推, type 组织规则 } from "./org-rules";
@@ -2149,15 +2149,30 @@ export async function 批入组申请(me: 谁, memberId: string, 同意: boolean
   if (!能力(能力表.项目)) return { ok: false, error: "入组申请是企业版的功能" };
   const org = await 权限组织();
   const r = await 查完再写(async (tx) => {
-    const m = await 看全部(() => tx.projectMember.findUnique({ where: { id: String(memberId ?? "") }, include: { project: { select: { name: true, ownerId: true, pooledAt: true } } } }));
+    const m = await 看全部(() => tx.projectMember.findUnique({ where: { id: String(memberId ?? "") }, include: { project: { select: { name: true, ownerId: true, pooledAt: true, result: true, deletedAt: true } } } }));
     if (!m || m.inviteStatus !== 入组申请状态) return { ok: false as const, error: "这条申请已经处理过或已经不在了，刷新看看" };
     if (申请已过期(m.createdAt)) return { ok: false as const, error: `这条申请超过 ${入组申请有效天} 天没处理，已经作废了；需要的话请对方重新申请，或直接邀请他` };
     if (!能改组员(me, m.project, org)) return { ok: false as const, error: "只有项目负责人能批入组申请" };
     if (m.project.pooledAt) return { ok: false as const, error: "项目在公海里，先领取再处理申请" };
+    // 先判项目状态、再判申请人：项目已结束 / 已删除 / 已被并掉，批同意一律拒、申请作废（拒绝不受影响，照常删）
+    if (同意) {
+      const 并 = (await 项目合并单们(tx, [m.projectId])).get(m.projectId);
+      const 项目拦 = 并?.我是 === "被并" ? `项目已并入${并.留下名 ? `「${并.留下名}」` : "另一个项目"}，这条申请作废了；需要的话请对方到留下的项目重新申请`
+        : m.project.deletedAt ? "项目已删除，这条申请作废了"
+        : m.project.result && m.project.result !== "异常状态" ? "项目已结束，这条申请作废了；需要的话请直接邀请他进别的项目" : null;
+      if (项目拦) {
+        await 看全部(() => tx.projectMember.delete({ where: { id: m.id } }));
+        return { ok: false as const, error: 项目拦 };
+      }
+    }
     // P-教练-28：申请人批的时候还得是教练（申请后被改成别的角色，这条申请作废）。拒绝照常删，不走这一判
     // 申请人的身份与申请入组判身份同一入参写法：{ id, role: 账号角色 }
-    const 申请人账号 = 同意 ? await 看全部(() => tx.user.findUnique({ where: { id: m.userId }, select: { role: true } })) : null;
+    const 申请人账号 = 同意 ? await 看全部(() => tx.user.findUnique({ where: { id: m.userId }, select: { role: true, active: true } })) : null;
     const 申请人: 谁 = { id: m.userId, role: 申请人账号?.role ?? "" };
+    if (同意 && 申请人账号 && !申请人账号.active) {
+      await 看全部(() => tx.projectMember.delete({ where: { id: m.id } }));
+      return { ok: false as const, error: "对方的账号已停用，这条申请作废了" };
+    }
     if (同意 && !(是教练(申请人, org) || 是兼教练(申请人, org))) {
       await 看全部(() => tx.projectMember.delete({ where: { id: m.id } }));
       return { ok: false as const, error: "对方已经不是销售教练，这条申请作废了；需要的话请直接邀请他" };
