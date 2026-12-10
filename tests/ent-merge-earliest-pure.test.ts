@@ -1,6 +1,6 @@
 /** 合并取建档更早那家（E-1050）纯函数：判早晚 + 相等边界 + 四项取值 */
 import { describe, it, expect } from "vitest";
-import { 编号数值, 谁建档更早, 要查关联记录, 取早要改的, 取早说明 } from "@/lib/enterprise/merge-earliest";
+import { 编号数值, 谁建档更早, 要查关联记录, 取早要改的, 取早说明, 合并框不变取早话 } from "@/lib/enterprise/merge-earliest";
 
 // 固定相对时间：只用偏移，不写日历日期
 const 基 = 1_000_000_000_000;
@@ -93,5 +93,15 @@ describe("取早说明（合并框那行）", () => {
   });
   it("留下 / 并掉：照旧按建档较早的那家取", () => {
     for (const 按 of ["留下", "并掉"] as const) expect(取早说明(按, ["客户分配"], 取)).toContain("按建档较早的那家取");
+  });
+});
+
+describe("二次确认弹窗文案", () => {
+  it("取早口径和合并预览一致：渠道触点成对取较早那家、空不覆盖，不再写「来源和创建人按留下这家」", () => {
+    expect(合并框不变取早话).toContain("按建档较早那家取");
+    expect(合并框不变取早话).toContain("渠道和触点成对取");
+    expect(合并框不变取早话).toContain("较早那家两格都空才不动");
+    expect(合并框不变取早话).toContain("创建人、客户分配较早那家空的不覆盖");
+    expect(合并框不变取早话).not.toContain("来源和创建人按留下这家");
   });
 });
