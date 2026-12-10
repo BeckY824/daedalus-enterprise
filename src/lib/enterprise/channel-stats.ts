@@ -218,6 +218,16 @@ export function 名单段(总数: number, 名单: { 列表: number; 公海: numb
   return { 列表: 名单.列表, 公海, 其余: 差 - 公海 };
 }
 
+/** 漏斗总线索：列表 N + 公海 M 还凑不满总线索的差额（名单 = null 的渠道只能数到、两边都不列）；凑得满 / 超了给 0 */
+export function 总线索只计数(总: number, 列表: number, 公海: number): number {
+  return Math.max(0, 总 - 列表 - 公海);
+}
+
+/** 上面那个差额的一句话（措辞同 名单差话 的「只能数到」）；差额 0 给 null */
+export function 总线索只计数话(其余: number): string | null {
+  return 其余 > 0 ? `另 ${其余} 条只计数、两边都不列（不在你的项目列表里，公海页也不给你看）` : null;
+}
+
 /** 点这个数先去哪：项目列表里一条都没有、全在公海的，直接去公海页（不先落到空的项目列表）；两边都没有就还去项目列表 */
 export function 数字链接(channelId: string, 键: 名单键, 名单: { 列表: number; 公海: number } | undefined, 时段?: 名单时段): string {
   return 名单 && 名单.列表 === 0 && 名单.公海 > 0 ? 公海名单链接(channelId, 键, 时段) : 名单链接(channelId, 键, 时段);

@@ -22,8 +22,8 @@ import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibil
 import { 规则 } from "@/lib/enterprise/rules";
 import { 市场成员key } from "@/lib/enterprise/market";
 import { 读渠道统计 } from "@/lib/enterprise/channel-stats-db";
-import { 漏斗公海链接, 漏斗链接, 名单链接, 公海名单链接, 数字链接, 名单段, 名单键们, 不点开键, type 名单键 } from "@/lib/enterprise/channel-stats";
-import { 读项目列表 } from "@/lib/project/list";
+import { 总线索只计数, 总线索只计数话, 漏斗公海链接, 漏斗链接, 名单链接, 公海名单链接, 数字链接, 名单段, 名单键们, 不点开键, type 名单键 } from "@/lib/enterprise/channel-stats";
+import { 公海名单候选, 读项目列表 } from "@/lib/project/list";
 import { 读公海页 } from "@/lib/enterprise/unified-pool-db";
 import { 读看板底数 } from "@/lib/enterprise/channel-dash-db";
 import { 算看板, 看板时段, 榜链接, 自定义, type 档 } from "@/lib/enterprise/channel-dash";
@@ -178,6 +178,26 @@ describe("渠道「另 M 条在公海」点到公海页，落地条数 = M", () 
     expect(名单段(5, { 列表: 2, 公海: 1 })).toEqual({ 列表: 2, 公海: 1, 其余: 2 });
     expect(名单段(3, { 列表: 3, 公海: 0 })).toBeNull();
     expect(名单段(3, { 列表: 0, 公海: 9 })).toEqual({ 列表: 0, 公海: 3, 其余: 0 });
+  });
+
+  it("总线索 N+M 凑不满：差额 X 只计数、两边都不列；凑得满（系统管理员）不出这句；整条去公海页（列表 0）也带", () => {
+    // 渠道运营：总 10，列表 4 + 公海 3，名单=null 的渠道 3 条两边都不列
+    expect(总线索只计数(10, 4, 3)).toBe(3);
+    expect(总线索只计数话(3)).toBe("另 3 条只计数、两边都不列（不在你的项目列表里，公海页也不给你看）");
+    // 列表 0、全去公海页那条：差额照样算
+    expect(总线索只计数(10, 0, 6)).toBe(4);
+    expect(总线索只计数话(4)).toContain("另 4 条只计数");
+    // 系统管理员：N + M = 总，不出
+    expect(总线索只计数(10, 6, 4)).toBe(0);
+    expect(总线索只计数话(0)).toBeNull();
+    expect(总线索只计数话(总线索只计数(10, 7, 4))).toBeNull();
+  });
+
+  it("公海页渠道名单：projChannel 给了但全没通过格式 = 匹配 0 条，不丢掉条件", () => {
+    const 空 = 公海名单候选({ channelId: "a b!,;;" });
+    expect(JSON.stringify(空)).toContain('"id":{"in":[]}');
+    expect(公海名单候选({ channelId: "" })).toBeNull();
+    expect(JSON.stringify(公海名单候选({ channelId: "c1" }))).toContain("c1");
   });
 });
 

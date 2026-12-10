@@ -3029,6 +3029,8 @@ button.ais-hd-b { cursor: pointer; }
 .chan-dash-fun-link:focus-visible, .chan-dash-tier-link:focus-visible { outline: 1.5px solid var(--brand); outline-offset: 2px; }
 .chan-dash-fun-bar .chan-dash-q { margin-left: 6px; vertical-align: middle; }
 .chan-dash-fun-side { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-min); color: var(--text-muted); font-variant-numeric: tabular-nums; cursor: help; }
+.chan-dash-fun-pool { font-size: var(--fs-min); color: var(--brand); font-variant-numeric: tabular-nums; cursor: pointer; white-space: normal; text-decoration: none; }
+.chan-dash-fun-pool:hover { text-decoration: underline; }
 .chan-dash-donut { display: flex; align-items: center; gap: var(--s3); min-width: 0; }
 .chan-dash-donut svg { flex: none; }
 .chan-dash-legend { display: flex; flex-direction: column; gap: 4px; flex: 1; min-width: 0; margin: 0; padding: 0; list-style: none; font-size: var(--fs-min); color: var(--ink); }
