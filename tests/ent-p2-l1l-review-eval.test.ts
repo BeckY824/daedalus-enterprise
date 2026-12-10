@@ -131,9 +131,12 @@ describe("复盘卡固定评测集（假模型、整条管线）", () => {
     for (const id of 卡.依据记录ids) expect(id).toBe(沟通id);
 
     // 不露号码：提示词、成卡都不含任一 4 位窗口，邮箱与微信号也不原样出现
-    const 全文 = `${mocks.提示}\n${JSON.stringify(卡)}`;
+    // 提示词里带随机记录 id（cuid），可能含「8000」之类的数字片段：查之前先去掉 id，断言强度不变
+    const 去id = (t: string) => t.split(沟通id).join("").split(项目id).join("").replace(/c[a-z0-9]{20,}/g, "");
+    const 提示净 = 去id(mocks.提示);
+    const 全文 = `${提示净}\n${去id(JSON.stringify(卡))}`;
     for (const 号 of 例.号码们) for (const 片 of 四位窗口(号)) expect(全文, `${例.名} / ${片}`).not.toContain(片);
-    for (const 片 of 四位窗口(客户手机)) expect(mocks.提示, `客户本身手机号 / ${片}`).not.toContain(片);
+    for (const 片 of 四位窗口(客户手机)) expect(提示净, `客户本身手机号 / ${片}`).not.toContain(片);
     expect(全文).not.toContain("zhang.san@example.com");
     expect(全文).not.toContain("wxid_abc12345");
 
