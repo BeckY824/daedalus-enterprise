@@ -1,5 +1,6 @@
 "use client";
 
+import type { 粘贴开关键 } from "@/lib/enterprise/paste-switches";
 import type { 起算时刻们 } from "@/lib/enterprise/since-readonly";
 import { type 组织部门 } from "@/lib/enterprise/org-tree";
 import { type 规则名 } from "@/lib/enterprise/rules-table";
@@ -46,7 +47,7 @@ export type 组织架构 = {
   /** 规则「线索分配和配额」里的「不设配额（人人参与、不限额）」开着没（10-30）；规则关着 = null */
   线索不设配额?: boolean | null;
   /** 四个单键开关现在开着没（市场判定、扫库检测、重复咨询沉睡分配、待认领提醒；原「开关总览」里的入口）；不是企业版 / 读不到 = 不摆 */
-  功能开关?: Record<"market_judge" | "scan_detect" | "repeat_sleep_assign" | "pending_claim_remind", boolean> | null;
+  功能开关?: Record<"market_judge" | "scan_detect" | "repeat_sleep_assign" | "pending_claim_remind" | 粘贴开关键, boolean> | null;
   /** 「超时未跟进自动转」旁的「历史数据起算日期」和生效时刻（E-572） */
   历史起算?: 历史起算;
   /** 组织规则「市场部门」（10-31）：设了的部门编号；null = 没设，按名字带「市场」的部门和下级 */

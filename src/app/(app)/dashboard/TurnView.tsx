@@ -463,7 +463,7 @@ export default function TurnView({
           {answer.proposals.length >= 2 ? (
             <ProposalBatch proposals={answer.proposals} 记号前缀={`home:${turn.id}`} 报={报卡} 对话截图={对话截图(turn.id)} />
           ) : (
-            answer.proposals.map((p) => <ProposalCard key={p.id} proposal={p} 记号={`home:${turn.id}:${p.id}`} 报={报卡} 对话截图={对话截图(turn.id)} />)
+            answer.proposals.map((p) => <ProposalCard key={p.id} proposal={p} 记号={`home:${turn.id}:${p.id}`} 自动确认={answer.直写 === p.id} 报={报卡} 对话截图={对话截图(turn.id)} />)
           )}
         </div>
       )}

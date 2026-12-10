@@ -14,6 +14,8 @@ import { businessTimeZone } from "@/lib/business-clock";
 import { 本地模式, 归属对不上, 读 as 读云端凭据 } from "@/lib/desktop/cloud";
 import { multiTenant } from "@/lib/tenant/context";
 import { 企业版 } from "@/lib/enterprise/switch";
+import { 新功能开着 } from "@/lib/capability";
+import { 手机底栏开关 } from "@/lib/enterprise/mobile-tabs";
 import ProfileSuggestLazy from "@/components/ProfileSuggestLazy";
 import { 自定产品名 } from "@/lib/enterprise/brand";
 import { 读演示名单 } from "@/lib/enterprise/demo-switch";
@@ -188,6 +190,7 @@ export default async function AppLayout({
         企业版项目={企业版() && business.projectMode === true}
         企业版={企业版()}
         有开票入口={有开票入口}
+        手机底栏={新功能开着(手机底栏开关)}
         // 企业版站内通知（11-01）：铃铛上的未读数，之后铃铛自己每分钟问一次（lib/enterprise/notify.ts）；以别人视图看时不摆（undefined）。和要跟的数同一句 SQL、同样不等
         通知未读={带通知 ? 角标.then((r) => r.通知未读 ?? 0) : undefined}
         产品名={自定产品名() ?? undefined}

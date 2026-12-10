@@ -25,6 +25,11 @@ import { 导出必填拦截Action } from "./required-block-actions";
 import { 日志范围of } from "@/lib/enterprise/log-scope";
 import { 读操作日志, 读必填拦截记录 } from "@/lib/enterprise/log-read";
 import { 查合并台账, 导出合并台账Action } from "./merge-ledger-actions";
+import type { 粘贴开关键 } from "@/lib/enterprise/paste-switches";
+import { 读库能力开关 } from "@/lib/capability-store";
+import { 粘贴开关们, 粘贴开关值of } from "@/lib/enterprise/paste-switches";
+import { 查附件占比 } from "./attach-usage-actions";
+import { 能看附件占比 } from "@/lib/enterprise/attach-usage";
 import { 全部企业字典, 读分配谁能用 } from "@/lib/enterprise/dict";
 import { aiUsageThisMonth } from "@/lib/ai-usage";
 import { multiTenant } from "@/lib/tenant/context";
@@ -58,6 +63,12 @@ import { 整理授权信息 } from "@/lib/license-view";
 /**
  * 设置的正文（服务端组件，负责取数）。/settings 整页用它（12-07 起设置不再有浮层）。
  */
+/** 首页粘贴聊天 4 项 + 飞书入站总入口现在开着没：直接读库，读法按各自默认（paste-switches.ts） */
+async function 粘贴开关现值() {
+  const 库 = await 读库能力开关();
+  return Object.fromEntries(粘贴开关们.map((x) => [x.k, 粘贴开关值of(x.k, 库)])) as Record<粘贴开关键, boolean>;
+}
+
 export default async function SettingsBody() {
   const me = await requireUser();
 
@@ -228,7 +239,7 @@ export default async function SettingsBody() {
   const 历史起算 = org ? await 读历史起算显示() : null;
   // 四个单键开关（原「开关总览」里的入口，12-09 补回组织架构栏）：只给能改后台设置的系统管理员
   const 功能开关 = org && 可改
-    ? { market_judge: await 市场判定开着(), scan_detect: await 扫库检测开着(), repeat_sleep_assign: await 重复咨询沉睡开着(), pending_claim_remind: await 待认领提醒开着() }
+    ? { market_judge: await 市场判定开着(), scan_detect: await 扫库检测开着(), repeat_sleep_assign: await 重复咨询沉睡开着(), pending_claim_remind: await 待认领提醒开着(), ...(await 粘贴开关现值()) }
     : null;
   const 开票原文 = org && 开关 && 字段权限 && 改权限 && !只个人 ? 名单原文ids((await prisma.setting.findUnique({ where: { key: 可标已开票键 }, select: { value: true } }))?.value) : [];
   const 组织架构: 组织架构 | null = org && 开关 && 字段权限 && 改权限 && !只个人
@@ -367,6 +378,8 @@ export default async function SettingsBody() {
       导出记录={导出日志 && 导出日志.map(成日志行)}
       /* 合并台账（12-02）：只给系统管理员（是总管理 = 是系统管理员），动作里再判一遍；勾了「不管设置」的跟着「可进」走 */
       合并台账={企业版() && 可进 && 是总管理(me, 权限org) ? { 查: 查合并台账, 导出: 导出合并台账Action } : null}
+      /* 附件占比（二阶段 5.2）：开关显式开 + 系统管理员；动作里再判一遍 */
+      附件占比={可进 && (await 能看附件占比(me, 权限org)) ? { 查: 查附件占比 } : null}
       users={(只个人 ? [] : users).map((u) => ({
         id: u.id,
         name: u.name,

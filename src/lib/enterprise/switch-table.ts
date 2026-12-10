@@ -3,7 +3,7 @@
  * 总览（SwitchesTab）和原卡片上新补的后果框（ProjectSettingsTab 节点推进 / 阶段规则，N6）共用这一份。
  *
  * 纯数据（照 rules-table.ts 的写法）：别在这里 import 任何服务端模块，动态 import 也不行，会被打进浏览器包。
- * 只列正式服务器上用得到的 23 项（12-02 E-706 又加一项「重复咨询遇沉睡客户自动分配」；E-885 加「待认领提醒」，库里单键开关）（19 个开关 + 往前推权限二选一；11-25 F-052 加「无意义沟通不能保存」，走组织规则 设规则；X-147 加「仅记录用」两项）；不新增后端开关，每项都走现有的设置键和 action。
+ * 只列正式服务器上用得到的 27 项（23 项 + 首页粘贴聊天 4 项，E-1084：库里能力开关键 enterprise.cap.home-paste-*）（12-02 E-706 又加一项「重复咨询遇沉睡客户自动分配」；E-885 加「待认领提醒」，库里单键开关）（19 个开关 + 往前推权限二选一；11-25 F-052 加「无意义沟通不能保存」，走组织规则 设规则；X-147 加「仅记录用」两项）；不新增后端开关，每项都走现有的设置键和 action。
  * 称呼定一种（OrgTab「只有总管理能改」、IdentityTabs「总管理（系统管理员）」）：见 改的人 / 只有总管理能改
  */
 
@@ -16,15 +16,17 @@ export type 开关键 =
   | "org_scope" | "field_perm" | "lead_assign" | "no_quota" | "reply_overdue" | "lead_giveup" | "market_review" | "block_meaningless" | "quiet_hours"
   | "node_advance" | "first_two" | "push_perm" | "record_only" | "hide_nurture"
   | "hold_cap" | "node_timeout" | "record_only_recall" | "tri_state"
-  | "feishu_push" | "sync_feishu" | "coach_rec" | "scan_detect" | "repeat_sleep_assign" | "pending_claim_remind" | "market_judge";
+  | "feishu_push" | "sync_feishu" | "coach_rec" | "scan_detect" | "repeat_sleep_assign" | "pending_claim_remind" | "market_judge"
+  | "paste_direct_write" | "paste_confirm_first" | "paste_autofill" | "paste_autoadvance" | "feishu_inbound";
 
-export type 开关组 = "see" | "lead" | "flow" | "pool" | "link";
+export type 开关组 = "see" | "lead" | "flow" | "pool" | "link" | "paste";
 export const 开关组们: readonly { id: 开关组; 名: string }[] = [
   { id: "see", 名: "谁看得到什么" },
   { id: "lead", 名: "线索分配" },
   { id: "flow", 名: "项目推进" },
   { id: "pool", 名: "公海与回收" },
   { id: "link", 名: "飞书与录音" },
+  { id: "paste", 名: "首页粘贴聊天" },
 ];
 
 /** 原卡片所在的设置页签（SettingsView 的 key） */
@@ -184,6 +186,33 @@ export const 开关表: readonly 开关定义[] = [
     what: "开着：客户页「发起点评」多一项「传录音文件」，转成文字（带说话人）再出点评草稿。",
     影响: "发起点评的人", when: "立即出入口", 默认: false, 小: true,
     提醒: "录音会传到腾讯云转文字；只在这台服务器和腾讯云之间传，不进 AI 助手、导出和搜索" },
+  // 首页粘贴聊天（E-1084，12-08）：库里是能力开关键 enterprise.cap.home-paste-*，读法各不同——直写、写前确认没设 = 关；自动填入、自动推进没设 = 开（显式关才关）
+  { k: "paste_direct_write", g: "paste", 名: "粘贴聊天自动写跟进", alias: "粘贴 聊天 直写 自动写 跟进 首页 微信 聊天记录 不要确认 home-paste-direct-write",
+    what: "开着：在首页粘贴一段和客户的聊天，认得出是哪位客户、哪个项目时，直接写成一条跟进，不再先出确认卡；认不出的照旧出卡让人确认。",
+    开后果: "打开后，销售在首页粘贴聊天能认出客户和项目的，系统直接记一条跟进（操作记录里标「粘贴直写」，可撤销）；认不出的仍出确认卡。",
+    影响: "在首页粘贴聊天的人（只写他自己有权限的客户）", when: "立即，只管打开之后粘贴的", 默认: false, 关不问: true,
+    off: "关掉以后粘贴聊天都先出确认卡，点了确认才写；已经直写的跟进留着，可在操作记录里撤销" },
+  { k: "paste_confirm_first", g: "paste", 名: "写入前确认", alias: "确认 先确认 确认卡 粘贴 直写 home-paste-confirm-first",
+    what: "开着：即使开了自动写跟进，粘贴聊天也先出确认卡，点了确认才写。关着：认得出就直接写。",
+    开后果: "打开后，粘贴聊天自动写跟进暂时回到先出确认卡、点确认才写；自动写跟进的开关留着不动。",
+    影响: "在首页粘贴聊天的人", when: "立即", 默认: false, 关不问: true,
+    off: "关掉以后（且自动写跟进开着）认得出的粘贴聊天直接写，不再出确认卡" },
+  { k: "paste_autofill", g: "paste", parent: "paste_direct_write", 名: "自动填入字段", alias: "自动填入 项目画像 补画像 字段 只补空 粘贴 home-paste-autofill",
+    what: "开着：自动写跟进写成之后，把聊天里客观说到的项目画像字段（预算、决策人这类）补进项目，只补原来是空的，已有内容不覆盖；每次补的都记在操作记录里，可逐项退回。",
+    开后果: "打开后，自动写跟进写成时，聊天里明说的画像字段会补进项目的空格（不覆盖已有的），并在回执里列出补了什么。",
+    影响: "自动写跟进涉及的项目（只补项目负责人名下的）", when: "立即；生效需「粘贴聊天自动写跟进」开着、「写入前确认」关着", 默认: true,
+    off: "关掉以后自动写跟进只记跟进，不补画像字段；已经补进去的留着，可在操作记录里退回" },
+  { k: "paste_autoadvance", g: "paste", parent: "paste_direct_write", 名: "自动推进", alias: "自动推进 推进 进程 必填 补画像 粘贴 home-paste-autoadvance",
+    what: "开着：自动填入字段补完之后，必填项填齐的进程按现有规则自动往前推一格；关着只补字段、不顺带推进。",
+    开后果: "打开后，自动填入字段补齐了当前进程的必填项时，项目按现有节点推进规则往前推一格（推进了就不能再一键退回补的字段）。",
+    影响: "自动填入字段补过的项目", when: "立即；生效需「粘贴聊天自动写跟进」开着、「写入前确认」关着，且「自动填入字段」开着", 默认: true,
+    off: "关掉以后自动填入只补字段、不推进；记沟通本来就有的那一次推进不受影响" },
+  // 飞书入站总入口（12-08 P-全局-18 现状放行新增）：库里是能力开关键 enterprise.cap.feishu-inbound，没设 = 关，显式 true 才开
+  { k: "feishu_inbound", g: "paste", 名: "飞书消息直写（总入口）", alias: "飞书 消息 直写 入站 机器人 待挑 待确认 总入口 feishu-inbound feishu-inbox",
+    what: "开着：飞书发来的消息进待挑页（/feishu-inbox），在那里挑客户后再写；关着飞书消息不进待挑页，页面打不开。",
+    开后果: "打开后，飞书机器人收到的消息会落进「待挑」页，等人挑客户确认；认客户直写还要看「粘贴聊天自动写跟进」。",
+    影响: "飞书里给机器人发消息的人，和在待挑页处理的人（只看得到自己有权限的客户）", when: "立即，只管打开之后收到的", 默认: false, 关不问: true,
+    off: "关掉以后飞书消息不再进待挑页、页面打不开；已落表的消息留着" },
 ];
 
 export const 开关of = Object.fromEntries(开关表.map((s) => [s.k, s])) as Record<开关键, 开关定义>;

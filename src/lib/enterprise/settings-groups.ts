@@ -37,6 +37,7 @@ export const 段新位置: Record<string, { 组: string; 新段: string }> = {
   enterprise: { 组: "data", 新段: "导入" },
   exports: { 组: "data", 新段: "导出记录" },
   merges: { 组: "data", 新段: "合并台账" },
+  "attach-usage": { 组: "data", 新段: "附件占比" },
   trash: { 组: "data", 新段: "回收站" },
   audit: { 组: "data", 新段: "操作日志" },
   blocks: { 组: "data", 新段: "必填拦截记录" },
@@ -62,6 +63,9 @@ const 项新位置: ReadonlyArray<[string, { 组: string; 新段: string }]> = [
   ["org.switch.scan_detect", { 组: "lead", 新段: "线索分配" }],
   ["org.switch.repeat_sleep", { 组: "lead", 新段: "线索分配" }],
   ["org.switch.pending_claim", { 组: "project", 新段: "公海与回收" }],
+  // 首页粘贴聊天 4 项 + 飞书消息直写总入口（E-1084，12-08；功能开关里的第 5–9 个）
+  ["org.switch.paste", { 组: "biz", 新段: "AI 与录音点评" }],
+  ["org.switch.feishu_inbound", { 组: "biz", 新段: "AI 与录音点评" }],
   ["org.sync", { 组: "people", 新段: "飞书通讯录与推送" }],
   ["org.feishu_push", { 组: "people", 新段: "飞书通讯录与推送" }],
   ["org.act.orgsynccard", { 组: "people", 新段: "飞书通讯录与推送" }],
