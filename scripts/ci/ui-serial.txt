@@ -14,3 +14,4 @@ tests/remediation-business-clock.ui.test.ts
 tests/roster-refresh.ui.test.ts
 tests/swap-guard.ui.test.ts
 tests/trade-basics.ui.test.ts
+tests/ent-pool-confirm.ui.test.ts
