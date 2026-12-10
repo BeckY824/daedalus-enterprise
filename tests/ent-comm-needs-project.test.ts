@@ -26,6 +26,7 @@ import { dayjs } from "@/lib/utils";
 import { saveFollowUp, 沟通可选项目, type FollowUpInput } from "@/app/(app)/customers/[id]/actions";
 import { applyProposal } from "@/app/(app)/dashboard/apply";
 import { 记项目沟通 } from "@/lib/project/db";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 存背调到客户 } from "@/lib/research/actions";
 import { 初始状态 } from "@/lib/research/state";
 import { 设客户背调 } from "@/lib/research/ent-switch";
@@ -224,8 +225,11 @@ describe("完成跟进计划时顺带记的一笔", () => {
     await prisma.entMember.update({ where: { userId: 我 }, data: { bizRole: "sales_mgr" } });
     await prisma.entMember.update({ where: { userId: 同事 }, data: { dottedManagerId: 我 } });
     const 下属的 = (await prisma.customer.create({ data: { name: "客户乙", phone: "13800000002", salesOwnerId: 同事 } })).id;
-    expect(await 沟通可选项目(客户)).toMatchObject({ ok: true, 能建项目: true });
-    expect(await 沟通可选项目(下属的)).toMatchObject({ ok: true, 能建项目: false });
+    忘掉企业版范围();
+    await 以谁的身份(我, async () => {
+      expect(await 沟通可选项目(客户)).toMatchObject({ ok: true, 能建项目: true });
+      expect(await 沟通可选项目(下属的)).toMatchObject({ ok: true, 能建项目: false });
+    });
   });
 
   it("沟通可选项目：只列我能记的在推项目，组员进组的也算", async () => {
