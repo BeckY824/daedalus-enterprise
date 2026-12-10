@@ -4,6 +4,7 @@
  *   antd message  全局配置顶部（layout.tsx 的 App message、AntdConfig 的 message.config 都给 var(--fb-top)）；错误类调用处停 10 秒
  * 样式用真的 globals.css，组件用真的 UndoBar。
  */
+import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { build } from "esbuild";
 import fs from "node:fs";
@@ -44,7 +45,7 @@ async function open(width: number, height = 800) {
   const 布局 = fs.readFileSync("src/app/layout.tsx", "utf8");
   const 顶 = /<AntdApp message=\{\{[^}]*top: "([^"]+)"/.exec(布局)![1];
   await page.evaluate((v) => document.head.insertAdjacentHTML("beforeend", `<meta name="fb-msg-top" content="${v}">`), 顶);
-  await page.addStyleTag({ path: path.resolve("src/app/globals.css") });
+  await page.addStyleTag({ content: 读全局样式() });
   await page.addScriptTag({ content: bundle });
   return page;
 }
@@ -149,7 +150,7 @@ describe("FeedbackReplyToast 在顶部、排在撤销条下面", () => {
     }
   });
   it("源码：toast 不再有 fbt-room 底部让位；手机键盘上移用 visualViewport，桌面不动", () => {
-    const css = fs.readFileSync("src/app/globals.css", "utf8");
+    const css = 读全局样式();
     expect(css).not.toMatch(/fbt-room/);
     expect(css).toMatch(/\.ai-fab \{[^}]*var\(--kb-lift, 0px\)/);
     expect(css).toMatch(/\.profile-suggest-float \{[^}]*var\(--kb-lift, 0px\)/);
@@ -167,7 +168,7 @@ describe("antd message 全局在顶部", () => {
     expect(配置).toMatch(/message\.config\(\{[^}]*top: "calc\(var\(--fb-top\) \+ var\(--undo-h, 0px\)\)"/);
   });
   it("没有任何反馈条再钉在窗口下方（撤销条 / copy-tip 兜底）", () => {
-    const css = fs.readFileSync("src/app/globals.css", "utf8");
+    const css = 读全局样式();
     expect(css).toMatch(/\.undo-bar \{ position: fixed; left: 50%; top: var\(--fb-top\)/);
     expect(css).not.toMatch(/\.undo-bar \{[^}]*bottom:/);
     expect(css).toMatch(/\.copy-tip\.is-free \{[^}]*top: var\(--fb-top/);
@@ -220,7 +221,7 @@ describe("撤销条与提示的排布（12-08 审后）", () => {
     await page.waitForTimeout(500);
     expect((await page.locator(".undo-bar").boundingBox())!.y).toBeGreaterThanOrEqual(16 + 64);
     await page.close();
-    const css = fs.readFileSync("src/app/globals.css", "utf8");
+    const css = 读全局样式();
     expect(css).toMatch(/body:has\(\.update-bar\) \.ant-message \{ margin-top: 36px/);
     expect(css).toMatch(/\.fbt \{ position: fixed; z-index: (\d+)/);
     expect(Number(/\.fbt \{ position: fixed; z-index: (\d+)/.exec(css)![1])).toBeLessThan(1000);

@@ -6,6 +6,7 @@
  *   分类只显示：编辑弹窗里没有分类这一项；编辑 / 拨开关时原分类照带回去，不被冲掉（11-10 行上「改名」改叫「编辑」，弹窗多了负责人、渠道属性）
  *   1024 宽：分类长了一行省略、悬停（title）看全，弹窗不横向撑出页面
  */
+import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
 import path from "node:path";
@@ -44,7 +45,7 @@ async function open(width = 1366) {
   const page = await browser.newPage({ viewport: { width, height: 900 } }); page.setDefaultTimeout(5000);
   const errors: string[] = []; page.on("pageerror", (e) => errors.push(e.message));
   await page.route("http://src.test/**", (r) => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
-  await page.goto("http://src.test"); await page.addStyleTag({ path: path.resolve("src/app/globals.css") }); await page.addScriptTag({ content: bundle });
+  await page.goto("http://src.test"); await page.addStyleTag({ content: 读全局样式() }); await page.addScriptTag({ content: bundle });
   await page.evaluate((x) => (window as unknown as { __render: (x: unknown) => void }).__render(x), 主渠道们);
   await page.locator(".ant-table-tbody tr.ant-table-row").first().waitFor();
   return { page, errors };

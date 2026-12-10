@@ -8,6 +8,7 @@
  *   L-新6 负责人下拉同名的带部门；L-新7 客户状态下拉释义一行；D37 「全部 X」一个颜色；D35 导入 / 导出图标分开；K9 390「我分出去的」标题不挤
  *   排版门槛：Windows 1024 / 1280 / 1366（左栏 220）+ 手机 390，超长客户名 / 同事名；页面不横滚、关键按钮 elementFromPoint 点得中
  */
+import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
 import path from "node:path";
@@ -103,7 +104,7 @@ async function 开(w: number, 参: Record<string, unknown> = {}): Promise<{ page
   const errors: string[] = []; page.on("pageerror", (e) => errors.push(e.message));
   await page.route("http://design-la.test/**", (r) => r.fulfill({ contentType: "text/html", body: `<meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><html><style>body{margin:0}</style><div id='root'></div></html>` }));
   await page.goto("http://design-la.test");
-  await page.addStyleTag({ path: path.resolve("src/app/globals.css") });
+  await page.addStyleTag({ content: 读全局样式() });
   await page.addStyleTag({ content: w >= 768 ? "#root{margin-left:220px;padding:22px 26px}" : "#root{padding:12px 16px}" });
   await page.addScriptTag({ content: 列表包 });
   await page.evaluate((x) => (window as unknown as { __render: (x: object) => void }).__render(x), 参);
@@ -319,7 +320,7 @@ async function 开市场(w: number): Promise<{ page: Page; errors: string[] }> {
   await page.route("http://design-la.test/**", (r) => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><style>body{margin:0}</style><div id='root'></div>" }));
   await page.goto("http://design-la.test/customers");
   await page.evaluate(() => { localStorage.setItem("projects-view", JSON.stringify("列表")); });
-  await page.addStyleTag({ path: path.resolve("src/app/globals.css") });
+  await page.addStyleTag({ content: 读全局样式() });
   await page.addStyleTag({ content: w >= 768 ? "#root{margin-left:220px;padding:22px 26px}" : "#root{padding:12px 16px}" });
   await page.addScriptTag({ content: 市场包 });
   await page.evaluate(() => (window as unknown as { __render: () => void }).__render());

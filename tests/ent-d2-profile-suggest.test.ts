@@ -7,6 +7,7 @@
  *   - 取画像建议（真库，模型打桩）：非负责人不出；模型抛错静默回 null、不抛；同一条沟通忽略后不再出
  *   - 确认落库（做项目卡 → 改项目画像）：只写勾上的；非负责人确认被拒、库里不动
  */
+import { 读全局样式 } from "./css-read";
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { businessValueOf } from "@/lib/business-clock";
 import fs from "node:fs";
@@ -1028,7 +1029,7 @@ describe("入口接线（源码扫描）", () => {
     expect(读("src/lib/project/profile-suggest.ts")).toMatch(/不重发: true/);
   });
   it("卡层级和位置：用现成变量，在设置整页浮层之下、AI 浮标之上，dvh + 安全区，有关闭按钮和自动收起", () => {
-    const css = 读("src/app/globals.css");
+    const css = 读全局样式();
     const 块 = css.slice(css.indexOf(".profile-suggest-float {"), css.indexOf(".profile-suggest-head {"));
     expect(块).toMatch(/z-index: calc\(var\(--z-sheet\) - 10\)/);
     expect(块).toMatch(/var\(--shadow-pop\)/);
@@ -1043,7 +1044,7 @@ describe("入口接线（源码扫描）", () => {
   it("手机窄屏：补画像来源句换到选项下面整行、一行省略号（不挤成竖条）；类名在组件、规则在所有宽度（不在媒体块）、不新增 !important", () => {
     const tsx = 读("src/components/ProjectProposalFields.tsx");
     expect(tsx).toMatch(/prop-f-v prop-f-src fulltext/);
-    const css = 读("src/app/globals.css");
+    const css = 读全局样式();
     expect(tsx).toMatch(/prop-f\$\{block \? " prop-f-block" : ""\}\$\{wrapSrc \? " prop-f-wrapsrc" : ""\}/);
     expect(tsx).toMatch(/block wrapSrc>/);
     expect(tsx).toMatch(/!e\.metaKey && !e\.ctrlKey/);
@@ -1063,7 +1064,7 @@ describe("入口接线（源码扫描）", () => {
     expect(tsx).toMatch(/onClick=\{\(\) => set开\(!开\)\}/);
     expect(tsx).toMatch(/addEventListener\("pointerdown"/);
     expect(tsx).toMatch(/<Src来源句 text=\{`沟通里：\$\{c\.来源\}`\} title=\{c\.来源\} \/>/);
-    const css = 读("src/app/globals.css");
+    const css = 读全局样式();
     const 行 = css.split("\n").find((l) => l.startsWith(".prop-f-block > .prop-f-src.is-open")) ?? "";
     expect(行).toMatch(/white-space: normal/);
     expect(行).not.toContain("!important");

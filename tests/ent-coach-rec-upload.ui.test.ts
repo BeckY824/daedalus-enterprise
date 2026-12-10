@@ -10,6 +10,7 @@
  *   - 框里显示的本机文件名号码打码；字节数没有时写「—」
  * 网络用页面里的假 fetch（记下每次请求），重试间隔用假时钟快进。
  */
+import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
 import path from "node:path";
@@ -84,7 +85,7 @@ async function open(what: "list" | "form", 录音: unknown, width = 1366, 假钟
   await page.route("http://crec.test/**", (r) => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
   await page.goto("http://crec.test");
   if (假钟) await page.clock.install();
-  await page.addStyleTag({ path: path.resolve("src/app/globals.css") });
+  await page.addStyleTag({ content: 读全局样式() });
   await page.evaluate(假服务器);
   await page.addScriptTag({ content: bundle });
   await page.evaluate(([w, r]) => (window as unknown as { __render: (x: string, r: unknown) => void }).__render(w as string, r), [what, 录音] as const);

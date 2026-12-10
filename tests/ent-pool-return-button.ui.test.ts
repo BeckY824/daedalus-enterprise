@@ -6,6 +6,7 @@
  * 1024 / 1280 / 1366 宽、超长客户名：批量条和详情页头不撑出页面、按钮点得到。
  * 判定本身（七种角色 × 客户归谁）在 ent-pool-return-perm-matrix.test.ts。
  */
+import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
 import path from "node:path";
@@ -101,7 +102,7 @@ async function 开(包: string, 参: object, width: number, 等: string) {
   const page = await browser.newPage({ viewport: { width, height: 900 } }); page.setDefaultTimeout(5000);
   const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
   await page.route("http://pool-btn.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><style>body{margin:0}</style><div id='root'></div>" }));
-  await page.goto("http://pool-btn.test"); await page.addStyleTag({ path: path.resolve("src/app/globals.css") }); await page.addScriptTag({ content: 包 });
+  await page.goto("http://pool-btn.test"); await page.addStyleTag({ content: 读全局样式() }); await page.addScriptTag({ content: 包 });
   await page.evaluate(x => (window as unknown as { __render: (x: object) => void }).__render(x), 参);
   await page.locator(等).first().waitFor();
   return { page, errors };

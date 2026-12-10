@@ -2,6 +2,7 @@
  * 场景引导第一段（二阶段 7.1）：纯逻辑 + 源码守卫。没有时间比较、不写日历日期。
  * 按路径读源码的用例对应验收 1 / 2 / 3 / 6 / 9；节点触发、角色集合、跳过对应 5 / 8。
  */
+import { 读全局样式 } from "./css-read";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { 能力表 } from "@/lib/capability-data";
@@ -102,7 +103,7 @@ describe("5 个节点（验收 5）", () => {
     expect(读("src/lib/enterprise/guide.ts")).toMatch(/updateMany\(\{\s*where: \{ id: userId, guideDone: u\.guideDone \}/);
   });
   it("补画像卡在时藏起引导卡；AI 节点改叫「试试首页 AI」", () => {
-    expect(读("src/app/globals.css")).toMatch(/body:has\(\.profile-suggest-float\) \.guide-card \{ display: none; \}/);
+    expect(读全局样式()).toMatch(/body:has\(\.profile-suggest-float\) \.guide-card \{ display: none; \}/);
     expect(引导文案.ai.标题).toBe("试试首页 AI");
   });
   it("跳过后不再出", () => {

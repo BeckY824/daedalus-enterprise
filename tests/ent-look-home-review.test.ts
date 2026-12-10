@@ -9,11 +9,12 @@
  * 动效只许引用令牌（--t* / --ease* / --stagger），不许写裸毫秒和裸曲线；
  * 进场动画只用 backwards，不用 both / forwards——填住终帧会压掉悬停时抬起的 transform。
  */
+import { 读全局样式 } from "./css-read";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 
-const css = readFileSync(path.resolve("src/app/globals.css"), "utf8");
+const css = 读全局样式();
 
 /** 取某个选择器（原样）那一条的声明体 */
 function 规则(sel: string): string {

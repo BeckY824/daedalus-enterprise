@@ -8,6 +8,7 @@
  *
  * 这里用真浏览器（Chromium + globals.css 的 10px 滚动条）摆出同样的高度，钉住：不崩、停在收起；窗口真变宽了照旧放回来。
  */
+import { 读全局样式 } from "./css-read";
 import { beforeAll, afterAll, expect, it } from "vitest";
 import { build } from "esbuild";
 import path from "node:path";
@@ -41,7 +42,7 @@ async function 打开(宽: number, fillerH: number, 格宽 = 150, 减宽 = 0): P
   const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
   await page.route("http://f043.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><body style='margin:0'><div id='root'></div></body>" }));
   await page.goto(`http://f043.test/customers?h=${fillerH}&fw=${格宽}&off=${减宽}`);
-  await page.addStyleTag({ path: path.resolve("src/app/globals.css") });
+  await page.addStyleTag({ content: 读全局样式() });
   await page.addStyleTag({ content: "body{margin:0!important;padding:0!important}" });
   await page.addScriptTag({ content: bundle });
   // 等落定：崩了（报错）或筛选行出来了（摆着或收起）；再多等一小会儿，来回收放的话这期间就崩了。由用例先断言没报错

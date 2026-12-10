@@ -1,3 +1,4 @@
+import { 读全局样式, 读样式文件 } from "./css-read";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
 import path from "node:path";
@@ -87,7 +88,7 @@ async function 开(x: Record<string, unknown>, width = 1280) {
   const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
   await page.route("http://d4.test/**", r => r.fulfill({ contentType: "text/html", body: "<!doctype html><html data-mode='light'><meta charset='utf-8'><div id='root'></div></html>" }));
   await page.goto("http://d4.test");
-  for (const f of ["globals.css", "antd-dark.css", "dark.css"]) await page.addStyleTag({ path: path.resolve("src/app", f) });
+  for (const f of ["globals.css", "antd-dark.css", "dark.css"]) await page.addStyleTag({ content: 读样式文件(f) });
   await page.addScriptTag({ content: bundle });
   await page.evaluate(v => (window as unknown as { __over: (x: unknown) => void }).__over(v), x);
   await page.getByText("进程变更").first().waitFor().catch(() => { throw new Error(errors.join("\n") || "没渲染出来"); });
@@ -147,7 +148,7 @@ describe("待办框空存：焦点跳到第一处没填的格", () => {
     const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
     await page.route("http://d4.test/**", r => r.fulfill({ contentType: "text/html", body: "<!doctype html><html data-mode='light'><meta charset='utf-8'><div id='root'></div></html>" }));
     await page.goto("http://d4.test");
-    await page.addStyleTag({ path: path.resolve("src/app/globals.css") });
+    await page.addStyleTag({ content: 读全局样式() });
     await page.addScriptTag({ content: bundle });
     await page.evaluate(r => (window as unknown as { __待办框: (r: unknown) => void }).__待办框(r), record);
     const 框 = page.getByRole("dialog");

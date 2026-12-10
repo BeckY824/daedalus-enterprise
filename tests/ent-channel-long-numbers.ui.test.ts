@@ -5,6 +5,7 @@
  *   3) KPI「累计成交」格在 390 / 1024 不压到右边的「投入」格（main 原有的）
  * 渠道名、数字全是编造的。
  */
+import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
 import path from "node:path";
@@ -51,7 +52,7 @@ async function 打开(width: number, 触屏 = false): Promise<{ page: Page; erro
   const 壳 = 窄 ? "padding:0 16px" : "margin-left:232px;padding:0 24px";
   await page.route("http://ln.test/**", (r) => r.fulfill({ contentType: "text/html", body: `<meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><div id='root' style='${壳}'></div>` }));
   await page.goto("http://ln.test/channels");
-  await page.addStyleTag({ path: path.resolve("src/app/globals.css") });
+  await page.addStyleTag({ content: 读全局样式() });
   await page.evaluate(() => { (window as unknown as { __能录: boolean }).__能录 = true; });
   await page.addScriptTag({ content: bundle });
   await page.evaluate(() => (window as unknown as { __画: (o: unknown) => void }).__画({}));

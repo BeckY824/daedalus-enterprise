@@ -4,6 +4,7 @@
  *   框里 ⌘V / Ctrl+V 粘一张截图（剪贴板里只有图）→ 交给 on粘图、不往框里塞东西；粘字照旧进框、不当图收
  *   回形针选一张图 → 文件签那一排出「正在认图里的字…」（role=status）→ 认完出文件签；认不出 → 红签写原因
  */
+import { 读全局样式 } from "./css-read";
 import { beforeAll, afterAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
 import path from "node:path";
@@ -38,7 +39,7 @@ async function 打开(): Promise<{ page: Page; errors: string[] }> {
   const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
   await page.route("http://localhost:9/**", r => r.fulfill({ contentType: "text/html", body: "<!doctype html><meta charset='utf-8'><div id='root'></div>" }));
   await page.goto("http://localhost:9/dashboard");
-  await page.addStyleTag({ path: path.resolve("src/app/globals.css") });
+  await page.addStyleTag({ content: 读全局样式() });
   await page.addScriptTag({ content: bundle });
   await page.evaluate(() => (window as unknown as { __画: () => void }).__画());
   await page.getByPlaceholder("问一句").waitFor();

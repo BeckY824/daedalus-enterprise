@@ -4,6 +4,7 @@
  *   - 设置 → 线索分配（销售管理那一栏「线索配额」同一张卡）多一列「前面约几条」：约 N 条 / 下一条就轮到 / 暂无法估算 / 看不到的写「—」；卡上一句估算说明
  *   - Windows 1024 / 1280 / 1366：首页那一行、线索分配表都不横向撑出（表外那层不出横向滚动条），估算说明不被截掉
  */
+import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
 import path from "node:path";
@@ -38,7 +39,7 @@ async function 开首页(x: unknown, width = 1366) {
   page.on("pageerror", (e) => errors.push(e.message));
   await page.route("http://home.test/**", (r) => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
   await page.goto("http://home.test");
-  await page.addStyleTag({ path: path.resolve("src/app/globals.css") });
+  await page.addStyleTag({ content: 读全局样式() });
   await page.addScriptTag({ content: 首页包 });
   await page.evaluate((v) => (window as unknown as { __render: (a: unknown) => void }).__render(v), x);
   return { page, errors };

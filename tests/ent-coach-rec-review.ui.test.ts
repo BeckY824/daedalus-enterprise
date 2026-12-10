@@ -8,6 +8,7 @@
  *   - 手机 390 宽：确认框整屏、不横向撑出，底部按钮点得中
  * 网络用页面里的假 fetch（记下每次请求和请求体）。
  */
+import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
 import path from "node:path";
@@ -56,7 +57,7 @@ async function open(数据: unknown, width = 1366, 查询 = "") {
   page.on("pageerror", (e) => errors.push(e.message));
   await page.route("http://crec.test/**", (r) => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
   await page.goto(`http://crec.test/p${查询}`);
-  await page.addStyleTag({ path: path.resolve("src/app/globals.css") });
+  await page.addStyleTag({ content: 读全局样式() });
   await page.evaluate(假服务器);
   await page.addScriptTag({ content: bundle });
   await page.evaluate((d) => (window as unknown as { __render: (x: unknown) => void }).__render(d), 数据);

@@ -6,6 +6,7 @@
  *
  * 外面只摆一个 flex 外壳 + ConversationList 真组件（对话动作文件换桩，路由换桩）
  */
+import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
 import path from "node:path";
@@ -51,7 +52,7 @@ async function 开(o: 开参): Promise<{ page: Page; errors: string[] }> {
   const errors: string[] = []; page.on("pageerror", (e) => errors.push(e.message));
   await page.route("http://hc4.test/**", (r) => r.fulfill({ contentType: "text/html", body: `<!doctype html><html><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><body style='margin:0'><div class='shell' style='display:flex;min-height:100vh'><nav style='width:220px;flex:none'></nav><div id='root' style='display:contents'></div><main class='main'></main></div></body></html>` }));
   await page.goto("http://hc4.test/dashboard?c=c2");
-  await page.addStyleTag({ path: path.resolve("src/app/globals.css") });
+  await page.addStyleTag({ content: 读全局样式() });
   await page.addScriptTag({ content: bundle });
   await page.evaluate((在看) => (window as unknown as { __画: (el: Element, v: boolean) => void }).__画(document.getElementById("root")!, 在看), !!o.在看);
   await page.waitForTimeout(80);

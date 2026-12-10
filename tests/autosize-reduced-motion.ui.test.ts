@@ -9,13 +9,14 @@
  * 用真浏览器 + 真 antd + globals.css 里原样的那段 @media，记下 antd 第一次写到框上的高度。
  * 另跑一份去掉修法的，确认这个坑在这套 antd 上真的在（不然上面那条绿了也说明不了什么）。
  */
+import { 读全局样式 } from "./css-read";
 import { beforeAll, afterAll, it, expect } from "vitest";
 import { build } from "esbuild";
 import fs from "node:fs";
 import path from "node:path";
 import { chromium, type Browser } from "playwright";
 
-const css = fs.readFileSync(path.resolve(__dirname, "../src/app/globals.css"), "utf8").replaceAll("\r\n", "\n"); // Windows 检出可能是 CRLF，下面按 \n 找
+const css = 读全局样式().replaceAll("\r\n", "\n"); // Windows 检出可能是 CRLF，下面按 \n 找
 /** 文件最后那段全局的减弱动态规则（从注释那行起，到 @media 的右括号为止） */
 function 减弱动态块() {
   const i = css.indexOf("@media (prefers-reduced-motion: reduce) {\n  *, *::before, *::after {");

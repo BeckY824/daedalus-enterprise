@@ -3,6 +3,7 @@
  *   项目页右栏「项目附件」每格（.att-compact：上传按钮 + 灰字）、沟通行上的「加截图 / 录音」（.follow-att-add）
  * 按 Windows 1024 / 1280 / 1366 量，右栏 320px（窄时 280px），灰字折行、不出框、不横滚。只钉样式（globals.css），结构照组件现有 class 摆。
  */
+import { 读全局样式 } from "./css-read";
 import { beforeAll, afterAll, expect, it } from "vitest";
 import path from "node:path";
 import { chromium, type Browser } from "playwright";
@@ -30,7 +31,7 @@ for (const width of [1024, 1280, 1366]) {
     page.setDefaultTimeout(5000);
     await page.route("http://ent.test/**", (r) => r.fulfill({ contentType: "text/html", body: 页 }));
     await page.goto("http://ent.test/projects/x");
-    await page.addStyleTag({ path: path.resolve("src/app/globals.css") });
+    await page.addStyleTag({ content: 读全局样式() });
     const 量 = await page.evaluate(() => {
       const 出框 = (内: Element, 外: Element) => { const a = 内.getBoundingClientRect(), b = 外.getBoundingClientRect(); return a.left < b.left - 0.5 || a.right > b.right + 0.5; };
       const 提示们 = [...document.querySelectorAll(".att-compact > .muted, .follow-att-tip")];

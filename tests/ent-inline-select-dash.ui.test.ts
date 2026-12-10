@@ -1,3 +1,4 @@
+import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
 import path from "node:path";
@@ -31,7 +32,7 @@ it("可清空的下拉第一项「—」：选了存 null；本来空着选「�
   const page = await browser.newPage({ viewport: { width: 1024, height: 600 } });
   try {
     await page.route("http://inline-dash.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><style>body{margin:0}</style><div id='root'></div>" }));
-    await page.goto("http://inline-dash.test"); await page.addStyleTag({ path: path.resolve("src/app/globals.css") }); await page.addScriptTag({ content: bundle });
+    await page.goto("http://inline-dash.test"); await page.addStyleTag({ content: 读全局样式() }); await page.addScriptTag({ content: bundle });
     const 项 = page.locator(".ant-select-dropdown:visible .ant-select-item-option");
     const 存 = () => page.evaluate(() => (window as unknown as { __存?: unknown[] }).__存 ?? []);
     const 收起 = () => page.waitForFunction(() => ![...document.querySelectorAll(".ant-select-dropdown")].some(e => (e as HTMLElement).offsetParent && !e.className.includes("hidden")));

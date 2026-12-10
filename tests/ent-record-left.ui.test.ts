@@ -1,3 +1,4 @@
+import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
 import path from "node:path";
@@ -70,7 +71,7 @@ async function open(企业: boolean, width = 1366, 项目模式 = false, 加?: R
   await page.route("http://left.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
   // 沟通附件缩略图（F-047）：给一张 1×1 的 PNG，别让图片请求落到上面那页 HTML
   await page.route("http://left.test/api/attachments/**", r => r.fulfill({ contentType: "image/png", body: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", "base64") }));
-  await page.goto("http://left.test"); await page.addStyleTag({ path: path.resolve("src/app/globals.css") });
+  await page.goto("http://left.test"); await page.addStyleTag({ content: 读全局样式() });
   await page.addStyleTag({ path: path.resolve("src/app/(app)/customers/[id]/history-changes.css") }); await page.addScriptTag({ content: bundle });
   await page.evaluate(([e, p, a]) => (window as unknown as { __render: (x: boolean, y: boolean, z?: unknown) => void }).__render(e, p, a), [企业, 项目模式, 加] as const);
   await page.getByText("联系人", { exact: false }).first().waitFor();

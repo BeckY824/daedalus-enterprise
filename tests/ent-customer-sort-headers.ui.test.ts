@@ -3,6 +3,7 @@
  * 有天然先后的列（创建时间、转入时间、最近跟进、等级）才带箭头，名称 / 状态不带；
  * 点表头切换 sort 参数；当前按哪列、升降序箭头亮着（默认 = 创建时间降序）
  */
+import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
 import path from "node:path";
@@ -58,7 +59,7 @@ async function 开(w: number, 设: Record<string, unknown> = {}): Promise<{ page
   const errors: string[] = []; page.on("pageerror", (e) => errors.push(e.message));
   await page.route("http://cust-sort.test/**", (r) => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><style>body{margin:0}</style><div id='root'></div>" }));
   await page.goto("http://cust-sort.test");
-  await page.addStyleTag({ path: path.resolve("src/app/globals.css") });
+  await page.addStyleTag({ content: 读全局样式() });
   await page.addStyleTag({ content: w >= 768 ? "#root{margin-left:220px;padding:22px 26px}" : "#root{padding:12px 16px}" });
   await page.evaluate(() => localStorage.setItem("list-cols:customers", JSON.stringify(["phone", "level", "custStatus", "salesOwnerName", "lastFollowAt", "createdAt", "transferInAt"])));
   await page.evaluate((x) => Object.assign(window, x), 设);

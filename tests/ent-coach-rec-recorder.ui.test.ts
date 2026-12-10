@@ -16,6 +16,7 @@
  *     飞书原生录中途没给文件 → 这一页改走网页录；补段沿用第一段的录法、录法切换锁住
  * 麦克风、MediaRecorder、飞书 tt / h5sdk、网络都用页面里的假的（记下每次请求）。
  */
+import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
 import path from "node:path";
@@ -154,7 +155,7 @@ async function open(what: "list" | "form", 录音: unknown, opt: { width?: numbe
   await page.goto("http://crec.test");
   if (opt.假钟) await page.clock.install();
   if (opt.记式) await page.evaluate((x) => localStorage.setItem("crec-rec-mode", x), opt.记式);
-  await page.addStyleTag({ path: path.resolve("src/app/globals.css") });
+  await page.addStyleTag({ content: 读全局样式() });
   await page.evaluate(假环境, [!!opt.不能录] as [boolean]);
   if (opt.飞书) await page.evaluate(假飞书);
   await page.evaluate((x) => { (window as unknown as Record<string, unknown>).__草稿 = x; }, (录音 as { 草稿们?: unknown[] } | undefined)?.草稿们?.[0] ?? null);

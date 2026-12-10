@@ -2,6 +2,7 @@
  * F-062 s3b：下一步时刻控件。布尔为真能改本行；为假不是按钮；失败显示原话且时刻不动；390 宽点得开、页面不横滚。
  * 夹具给固定墙钟，不把「今天」写死成某一天。
  */
+import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build } from "esbuild";
 import path from "node:path";
@@ -65,7 +66,7 @@ async function 打开(宽 = 1280, 高 = 800): Promise<Page> {
     body: "<meta charset='utf-8'><div id='root'></div>",
   }));
   await page.goto("http://f062.test/");
-  await page.addStyleTag({ path: path.resolve("src/app/globals.css") });
+  await page.addStyleTag({ content: 读全局样式() });
   await page.addScriptTag({ content: bundle });
   return page;
 }

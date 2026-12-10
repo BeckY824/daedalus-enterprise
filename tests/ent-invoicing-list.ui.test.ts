@@ -3,6 +3,7 @@
  * 1280 和 390 宽页面都不横滚；30 天内能取消的键可点，超 30 天的键灰着并写「超过 30 天，请找系统管理员」。
  * 数据都是编的。
  */
+import { 读全局样式 } from "./css-read";
 import { beforeAll, afterAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
 import path from "node:path";
@@ -40,10 +41,10 @@ async function 打开(宽: number, 覆盖?: { 行?: unknown[]; 总数?: number; 
   await page.route("http://inv.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root' style='padding:0 16px'></div>" }));
   await page.goto("http://inv.test/"); if (覆盖) await page.evaluate((v) => { (window as unknown as { __覆盖: unknown }).__覆盖 = v; }, 覆盖); await page.addScriptTag({ content: bundle });
   // 一行 + 省略号的规则在 globals.css（整份要过 tailwind，这里只取 .dl-one-line 那几条）
-  const 规则 = fs.readFileSync("src/app/globals.css", "utf8").match(/^\.dl-one-line[^{]*\{[^}]*\}/gm);
+  const 规则 = 读全局样式().match(/^\.dl-one-line[^{]*\{[^}]*\}/gm);
   if (!规则?.length) throw new Error("globals.css 里没有 .dl-one-line");
-  const 开票规则 = fs.readFileSync("src/app/globals.css", "utf8").match(/^\.inv-[^{]*\{[^}]*\}/gm) ?? [];
-  const 令牌 = fs.readFileSync("src/app/globals.css", "utf8").match(/^\s*--r-(?:card|ctl): [^;]+;/gm) ?? [];
+  const 开票规则 = 读全局样式().match(/^\.inv-[^{]*\{[^}]*\}/gm) ?? [];
+  const 令牌 = 读全局样式().match(/^\s*--r-(?:card|ctl): [^;]+;/gm) ?? [];
   await page.addStyleTag({ content: `:root{${令牌.join("")}}\n${[...规则, ...开票规则].join("\n")}` });
   if (!覆盖?.行) await page.locator(".ant-table-row").first().waitFor(); else await page.locator(".ant-table-wrapper").first().waitFor();
   return { page, errors };

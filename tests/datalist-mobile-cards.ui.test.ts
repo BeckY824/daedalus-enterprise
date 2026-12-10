@@ -3,6 +3,7 @@
  * 客户名一行省略号 + 节点胶囊 + 负责人 + 最近跟进，空值「—」，点卡进详情；≥768 宽表格照旧、不画卡片。
  * 真 DataList + globals.css，390 宽钉：页面不横滚、卡片不撑出视口、名字一行省略、空值写「—」、表格藏起来但分页条还在。
  */
+import { 读全局样式 } from "./css-read";
 import { beforeAll, afterAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
 import path from "node:path";
@@ -46,7 +47,7 @@ async function 开(宽: number) {
   const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
   await page.route("http://cards.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><style>body{margin:0}</style><div id='root' style='padding:0 12px'></div>" }));
   await page.goto("http://cards.test/");
-  await page.addStyleTag({ path: path.resolve("src/app/globals.css") });
+  await page.addStyleTag({ content: 读全局样式() });
   await page.addScriptTag({ content: bundle });
   await page.locator(".ant-table, .dl-cards").first().waitFor();
   return { page, errors };
