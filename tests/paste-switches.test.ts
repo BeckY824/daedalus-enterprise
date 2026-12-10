@@ -184,16 +184,17 @@ describe("飞书消息直写（总入口，feishu-inbound）", () => {
     expect(粘贴开关们.map((x) => x.键)).not.toEqual(expect.arrayContaining(锁));
     const 写入口 = [
       "src/app/(app)/settings/paste-switch-actions.ts", "src/app/(app)/settings/scene-pack-actions.ts", "src/app/(app)/settings/switch-actions.ts",
-      "src/app/(app)/settings/SwitchesTab.tsx", "src/lib/enterprise/paste-switches.ts", "src/lib/enterprise/switch-table.ts",
+      "src/app/(app)/settings/seg/FeatureSwitches.tsx", "src/lib/enterprise/paste-switches.ts", "src/lib/enterprise/switch-table.ts",
     ].map((f) => fs.readFileSync(path.join(process.cwd(), f), "utf8")).join("\n");
     for (const k of 锁) expect(写入口).not.toContain(k);
   });
 });
 
 describe("界面规矩", () => {
-  it("设置页入口没有行内样式、没有写死颜色（沿用开关总览的卡片，只加了动作分支）", () => {
-    const tab = fs.readFileSync(path.join(process.cwd(), "src/app/(app)/settings/SwitchesTab.tsx"), "utf8");
-    expect(tab).toContain("设粘贴开关(k, v === true)");
+  it("设置页入口没有行内样式、没有写死颜色（总览删后补进功能开关卡，只加了动作分支）", () => {
+    const tab = fs.readFileSync(path.join(process.cwd(), "src/app/(app)/settings/seg/FeatureSwitches.tsx"), "utf8");
+    expect(tab).toContain('设粘贴开关("paste_direct_write", v)');
+    expect(tab).not.toMatch(/style=/);
     const act = fs.readFileSync(path.join(process.cwd(), "src/app/(app)/settings/paste-switch-actions.ts"), "utf8");
     expect(act).not.toMatch(/style=/);
   });
