@@ -20,7 +20,7 @@ import { prisma, defaultClient } from "@/lib/prisma";
 import { businessDayjs } from "@/lib/business-clock";
 import { 随客户痕 } from "@/lib/project/carry-tasks";
 import { 人工待补种类, 是补发来的 } from "./invalid-makeup";
-import type { 组织 } from "./org-core";
+import { 直属上级of, 虚线上级of, type 组织 } from "./org-core";
 import { 能分配线索, 能拨参与暂停, 是总管理 } from "./permissions";
 import { 能改设置, type 改权限配置 } from "./edit-perm-table";
 
@@ -67,6 +67,15 @@ export function 能分配(org: 组织, 我: { id: string; role?: string | null }
  */
 export function 能设配额(org: 组织, 我: { id: string; role: string }, 目标: string, 配置: 改权限配置 = {}): boolean {
   return 能改设置(org, 我, "线索配额", 配置, 目标);
+}
+
+/**
+ * E-1128：设配额也要同线。后台勾了市场管理 / 销售管理 / 条线总管理的人只能给本线的人设；
+ * 直属上级、虚线上级照旧不看线；系统管理员不变（管这条线的人 对系统管理员恒真）
+ */
+export function 能设配额同线(org: 组织, 我: { id: string; role: string }, 目标: string, 配置: 改权限配置 = {}): boolean {
+  if (!能设配额(org, 我, 目标, 配置)) return false;
+  return 管这条线的人(org, 我, 目标) || 直属上级of(org, 目标) === 我.id || 虚线上级of(org, 目标) === 我.id;
 }
 
 /**

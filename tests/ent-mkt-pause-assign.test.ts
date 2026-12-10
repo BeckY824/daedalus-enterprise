@@ -18,11 +18,12 @@ vi.mock("@/lib/enterprise/switch", () => ({ 企业版: () => true }));
 import { prisma } from "@/lib/prisma";
 import { setSetting, getSetting } from "@/lib/settings";
 import { resetDb } from "./reset";
-import { 设自动分配参与, 本月分配情况, 设不设配额, 设线部门 } from "@/app/(app)/leads/assign-actions";
+import { 设自动分配参与, 本月分配情况, 设不设配额, 设线部门, 设配额 } from "@/app/(app)/leads/assign-actions";
 import { 设规则, 建部门 } from "@/app/(app)/settings/org-actions";
 import { 自动分配不参与key, 起算时刻key, 参与改动挡, 参与可选, 不设配额key } from "@/lib/enterprise/lead-assign";
 import { 只看某人键 } from "@/lib/enterprise/org-core";
 import { 读组织 } from "@/lib/enterprise/org";
+import { 改权限key } from "@/lib/enterprise/edit-perm-table";
 import { 设置范围of } from "@/lib/enterprise/settings-scope";
 import { 规则 } from "@/lib/enterprise/rules";
 
@@ -166,6 +167,46 @@ describe("E-1128 市场管理只管自己这条业务线", () => {
     当(老板);
     expect(await 设自动分配参与(销售, "暂停")).toEqual({ ok: true });
     expect(await 设自动分配参与(销售乙, "暂停")).toEqual({ ok: true });
+  });
+});
+
+describe("E-1128 设配额也要同线", () => {
+  const 配额行 = (id: string) => prisma.entLeadQuota.findUnique({ where: { userId: id } });
+  it("改权限勾了市场管理：外贸市场管理看不到内贸行、行上无按钮；跨线设配额被拒、库不变、不留痕；本线照常", async () => {
+    await setSetting(改权限key, { 线索配额: ["市场管理"] });
+    当(外贸市场);
+    const 行 = (await 本月分配情况())!;
+    expect(行.map((r) => r.userId)).toEqual([销售乙]);
+    expect(行[0]).toMatchObject({ 能设配额: true });
+    expect(await 设配额(销售, 5)).toMatchObject({ ok: false, error: expect.stringContaining("只能管自己业务线") });
+    expect(await 设配额(销管, 5)).toMatchObject({ ok: false });
+    expect(await prisma.entLeadQuota.count()).toBe(0);
+    expect(await prisma.auditLog.count({ where: { entity: "EntLeadQuota" } })).toBe(0);
+    expect(await 设配额(销售乙, 5)).toEqual({ ok: true });
+    expect((await 配额行(销售乙))?.quota).toBe(5);
+  });
+
+  it("外贸条线总管理看不到内贸行、也不能给内贸人设配额；系统管理员全放行", async () => {
+    const 外总 = (await prisma.user.create({ data: { email: "dir2", name: "外总", title: "", role: "SALES", password: "x" } })).id;
+    名字[外总] = "外总";
+    await prisma.entMember.create({ data: { userId: 外总, bizRole: "director", line: "外贸" } });
+    当(外总);
+    expect((await 本月分配情况())!.map((r) => r.userId)).toEqual([销售乙]);
+    expect(await 设配额(销售, 5)).toMatchObject({ ok: false, error: expect.stringContaining("只能管自己业务线") });
+    expect(await prisma.entLeadQuota.count()).toBe(0);
+    expect(await 设配额(销售乙, 6)).toEqual({ ok: true });
+    当(老板);
+    expect(await 设配额(销售, 7)).toEqual({ ok: true });
+    expect(await 设配额(销售乙, 8)).toEqual({ ok: true });
+  });
+
+  it("直属上级跨线设配额照旧放行（不看线）", async () => {
+    // 外贸销售乙的直属上级设成内贸销管：跨线的直属关系
+    await prisma.entMember.update({ where: { userId: 销售乙 }, data: { managerId: 销管 } });
+    当(销管);
+    expect(await 设配额(销售乙, 9)).toEqual({ ok: true });
+    expect((await 配额行(销售乙))?.quota).toBe(9);
+    expect(await 设配额(销售, 9)).toMatchObject({ ok: false });
   });
 });
 
