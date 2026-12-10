@@ -444,7 +444,8 @@ it("[12-06] 库里残留的「挂靠」kind 和旧文案：抽屉里整页不出
     await page.locator(".notice-item").first().waitFor();
     const 页 = await page.locator("body").innerText();
     expect(页).not.toContain("挂靠");
-    expect(页).toContain("重复客户处理 ·");
+    // 12-07 起类型标签是 aria-hidden 的首字头像（kind 映射后为「重复客户处理」→「重」）
+    expect(await page.locator(".notice-item .notice-ic").allInnerTexts()).toEqual(["重", "重"]);
     expect(页).toContain("申请查看 张三 负责的这位客户");
     expect(await page.locator("body").innerHTML()).not.toContain("挂靠");
   } finally { await page.close(); }
