@@ -1057,7 +1057,9 @@ export async function 读项目列表(
       createdFrom: 是日期(sp.createdFrom) ? sp.createdFrom : "", createdTo: 是日期(sp.createdTo) ? sp.createdTo : "",
       phone: 号码 ? 搜索词(sp.phone) : "",
       // 导入批次：认得出的原样回给界面（页头标签），认不出的当没筛
-      batch: 批次参数(批), histTodo: 企 && sp.histTodo === "1" ? "1" : "", pc: 企 ? 认待认领筛(sp.pc, 待认领提醒开) : "" },
+      batch: 批次参数(批), histTodo: 企 && sp.histTodo === "1" ? "1" : "",
+      // 不进筛选栏但要原样回给界面：翻页、排序、视图切换、改筛选按 filters 重拼地址，缺了这三个翻到第 2 页条数就变（F-073 遗留）
+      stat: 企 && sp.stat === "1" ? "1" : "", open: sp.open === "1" ? "1" : "", onlyNew: sp.onlyNew === "1" ? "1" : "", pc: 企 ? 认待认领筛(sp.pc, 待认领提醒开) : "" },
     待认领提醒开,
     // 电话藏着的人（字段权限 Y27）不摆「手机号」筛选
     能按号码筛: !(await 号码藏着(me.id)),

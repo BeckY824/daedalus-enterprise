@@ -137,6 +137,8 @@ export default function ProjectsView({
   filters: { keyword: string; ownerId: string; pool: string; recycled: string; f: string; phase: string; node: string; creator?: string; channelId?: string; channelIds?: string; level?: string; projTag?: string; source?: string; createdFrom?: string; createdTo?: string; phone?: string;
     /** 导入批次（11-19，lib/project/import-batch.ts）：数据页卡片点进来带的，页头挂一枚能关掉的标签，不进筛选栏 */
     batch?: string; histTodo?: string;
+    /** 渠道页点进来带的口径（stat=1 统计口径 / open=1 只看没结局 / onlyNew=1 排掉补建）：不进筛选栏，随翻页、排序、改筛选回传，页头各挂一枚能去掉的标签 */
+    stat?: string; open?: string; onlyNew?: string;
     /** 「待认领」筛选（E-885）：""全部 / "1"待认领 / "14"待认领超 14 天 */
     pc?: string };
   /** 摆不摆「手机号」筛选（电话藏着的人不摆）；不给 = 不摆 */
@@ -510,6 +512,16 @@ export default function ProjectsView({
   const 待补筛标 = filters.histTodo ? (
     <Tag className="batch-filter-tag" closable onClose={(e) => { e.preventDefault(); apply({ histTodo: "" }); }}><span className="batch-filter-t" title={历史待补提示}>只看：{历史待补叫法}</span></Tag>
   ) : undefined;
+  const 口径标 = (键: "stat" | "open" | "onlyNew", 字: string, 说明: string) => filters[键] === "1" ? (
+    <Tag key={键} className="batch-filter-tag" closable onClose={(e) => { e.preventDefault(); apply({ [键]: "" }); }} closeIcon={<CloseOutlined aria-label={`去掉「${字}」`} />}>
+      <span className="batch-filter-t" title={说明}>{字}</span>
+    </Tag>
+  ) : undefined;
+  const 口径们标 = [
+    口径标("stat", "仅统计口径", "和渠道页统计同一口径：排掉不进统计的和还在走的待认领，条数 = 渠道页漏斗上的「列表 N」"),
+    口径标("open", "只看没结局的", "只列还没有结局的项目，条数和渠道页一致"),
+    口径标("onlyNew", "不含补建项目", "按创建时间筛时排掉补建的项目"),
+  ].filter(Boolean);
   // 看不到的客户不给客户名（page.tsx 露客户）：在公海的领了再看；不在公海的（比如组员）领不了，不写「领取」（11-03 B6-1）
   const 领了再看 = (r: { pooled: boolean }) => (r.pooled ? "领取后可见" : "无权查看");
 
@@ -854,7 +866,7 @@ export default function ProjectsView({
       ) : (
       <PageHead
         title={新线索 ? "新线索" : 标题 ?? "项目"}
-        titleAside={卡标 || 批标 || 待补筛标 || 渠道们标 ? <>{卡标}{批标}{待补筛标}{渠道们标}</> : undefined}
+        titleAside={卡标 || 批标 || 待补筛标 || 渠道们标 || 口径们标.length ? <>{卡标}{批标}{待补筛标}{渠道们标}{口径们标}</> : undefined}
         subtitle={
           新线索
               ? "项目的线索阶段：潜客培育 → 线索验证 → 线索推进，以转商机或线索流失结束；转了商机到「项目」里接着走"
