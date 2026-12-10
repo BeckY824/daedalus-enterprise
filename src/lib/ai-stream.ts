@@ -34,6 +34,8 @@ export type StreamBody =
       /** 2026-11-01 起一次可发多张（一人一张），带上发图时打的那句话 words */
       cards?: unknown;
       words?: string;
+      /** 从哪个入口问的：只有首页那一屏带「首页AI框」，服务端据此才判粘贴直写（缺省 = 不直写；只能收窄） */
+      入口?: "首页AI框";
     }
   | { mode: "brief"; customerId: string; question?: string }
   /** 背调（lib/research）：公司名必填；从客户详情页发起的带客户 id */
