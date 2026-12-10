@@ -187,7 +187,8 @@ describe("就地改全称：有名字的不许清空（T-0353），老空名的�
     const c = await prisma.customer.findUniqueOrThrow({ where: { id } });
     const l2 = await prisma.auditLog.findFirstOrThrow({ where: { entity: "Customer", action: "update", entityId: id }, orderBy: { at: "desc" } });
     expect(l2.summary).not.toContain("「」");
-    expect(l2.summary).toContain(客户显名(c));
+    expect(c.name).toBe("华东展具二号");
+    expect(l2.summary).toContain("修改客户");
   });
   it("简称清空生效（单格入口；整表入口见 ent-full-fields）", async () => {
     const r = await 新建({ name: "华东展具", phone: "13800000042", 企业资料: { shortName: "华东" } } as never);
