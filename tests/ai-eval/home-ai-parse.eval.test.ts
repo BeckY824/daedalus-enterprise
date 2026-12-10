@@ -4,9 +4,10 @@
  * 录放夹具：「模型吐出的工具参数」是固定输入（全部编造：编造号码、编造公司名），不调真实大模型、不走网络；
  * 这里只测拿到模型参数之后的确定性后处理：buildProposal（收联系方式、号码不当名字、枚举 / 时间校验）和 missingFields（还差什么才能确认）。
  * 模型本身「会不会把原话拆对」无法确定性测，不在此集。
- * 不写日历日期、不读真实今天：时间只用远期固定串（2099）。
+ * 不写日历日期、不读真实今天：日期一律按注入基准 + N 天推算。
  */
 import { describe, expect, it } from "vitest";
+import { 日串 } from "./时钟基准";
 import { buildProposal, missingFields, 线索号码上限, 线索号码行, type Proposal } from "@/lib/agent/proposals";
 
 const 业务 = {
@@ -142,7 +143,7 @@ describe("首页 AI 解析评估：新线索（add_lead）", () => {
   });
 
   it("23 下一步时间：只给日期补 08:30；解析不了 → 拒", () => {
-    const 日 = ["2099", "03", "05"].join("-");
+    const 日 = 日串(3);
     expect(线索({ name: "n1", nextAt: 日 }).nextAt).toBe(`${日} 08:30`);
     expect(拒("add_lead", { reason: "x", name: "n2", nextAt: "下周某天" })).toMatch(/nextAt/);
   });
