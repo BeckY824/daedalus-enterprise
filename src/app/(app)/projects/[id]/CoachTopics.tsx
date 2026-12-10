@@ -12,8 +12,7 @@ import { useRouter } from "next/navigation";
 import { Button, Drawer, Dropdown, Grid, Input, Modal, Tag, type MenuProps } from "antd";
 import { AudioOutlined, DownOutlined } from "@ant-design/icons";
 import { fmtDateTime } from "@/lib/utils";
-import { 发起标 } from "@/lib/enterprise/coach-topic-badge";
-import { 主题标题上限, 主题内容上限, 回复上限 } from "@/lib/enterprise/coach-topic";
+import { 教练发起标签, 主题标题上限, 主题内容上限, 回复上限 } from "@/lib/enterprise/coach-topic";
 import type { 项目主题们, 主题给界面 } from "@/lib/enterprise/coach-topic-db";
 import { 发主题动作, 回复主题动作, 关闭主题动作, 删主题动作 } from "../../customers/[id]/coach-topic-actions";
 import { 动作出错话 } from "@/lib/stale-deploy";
@@ -26,6 +25,10 @@ const 状态色: Record<string, string> = { 待回复: "orange", 已回复: "blu
 
 /** 「录音点评」还没开放（教练点评改版 PR1 只做页头，11-21 用户「相关按钮功能目前点不动即可」）：下拉里灰着，这句既是第二行小字也是悬停说明。
  * 录音点评 PR3（11-22）起录音可用（数据.录音.可录）时放开、打开录音面板；开关关着 / 不可用时照旧灰着 */
+/** 点评卡头徽章（12-10 UI-11 2-二-2d）：上级类发的标自己的身份，销售教练和推不出身份的老数据仍写「教练发起」 */
+export function 发起标(身份: string): string {
+  return 身份 === "实线上级" || 身份 === "虚线上级" || 身份 === "条线总管理" || 身份 === "系统管理员" ? 身份 : 教练发起标签;
+}
 export const 录音点评未开放 = "录音点评即将开放";
 /** 录音点评发出的主题：标签（话筒、虚线框）；转写下面的小字（改版方案 §4.5） */
 export const 录音点评标签 = "录音点评";
