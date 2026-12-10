@@ -109,8 +109,15 @@ describe("E-1026 顶部全局搜索的「设置」一组", () => {
   it("设置组结果按设置页栏顺序排：同一个词命中多栏时，先我的、再成员与部门、再业务与 AI、最后数据与记录", () => {
     const 组序 = (t: string) => ({ profile: 0, password: 0, keymap: 0, appearance: 0, perm: 0, rules: 0, members: 1, org: 1, project: 3, business: 4, ai: 4, audit: 5 } as Record<string, number>)[t];
     for (const 词 of ["密码", "选项", "开关", "客户", "设置"]) {
-      const 栏们 = 全局设置命中(词, 管理员, true).map((h) => new URL(h.去, "http://x").searchParams.get("tab")!);
-      for (let i = 1; i < 栏们.length; i++) expect(组序(栏们[i - 1]), `${词} ${栏们.join()}`).toBeLessThanOrEqual(组序(栏们[i]));
+      // T-0355：先按命中档次（名 > 别名 > 说明）、同档内才按栏顺序
+      const 档 = new Map(搜设置(词, new Set(设置可进栏(管理员, true)), { 企业版: true }).map((x) => [x.项.id, x.命中]));
+      const 档次 = (id: string) => ["名", "别名", "说明"].indexOf(档.get(id)!);
+      const r = 全局设置命中(词, 管理员, true);
+      const 栏们 = r.map((h) => new URL(h.去, "http://x").searchParams.get("tab")!);
+      for (let i = 1; i < r.length; i++) {
+        expect(档次(r[i - 1].id), `${词} 档次`).toBeLessThanOrEqual(档次(r[i].id));
+        if (档次(r[i - 1].id) === 档次(r[i].id)) expect(组序(栏们[i - 1]), `${词} ${栏们.join()}`).toBeLessThanOrEqual(组序(栏们[i]));
+      }
     }
   });
 
