@@ -18,6 +18,8 @@
  * 订单阶段默认拒绝（业务负责人可能改口径：订单阶段只给 ②，或 ④ 记异常状态而非丢单）：
  *   ④ 无效结束 订单阶段：不给 --订单终止记 就是校验错「订单阶段此去向待业务负责人确认」；给了按所选写结局（原因固定「无效结束」）；
  *   ③ 退回公海 订单阶段：不给 --订单退公海=允许 同样校验错；给了也只放客户名下不止这一个项目的（客户只有这一个订单项目时整位客户会进客户公海，校验报错）。
+ *   ④ 订单阶段选「异常状态」要同时给 --异常类别=<异常类别 id>（须存在且在用；同正常入口写类别、原因「无效结束」、节点变更留痕的类别），缺参 / 不在用报校验错。
+ *   回滚：写入时回滚文件里也存了「写后」行；回滚前逐行比对「现在 == 写后」，有被改过的整批拒绝并列出（表:id）；--强制回滚 才跳过（默认不开；旧文件没有写后快照也要它）。
  *   参数写 --k=v 或 --k v 都行。
  * 输出只写项目 / 客户 id、计数，不写客户名、项目名、号码。校验有任何错 --apply 不写；去向没填的行跳过、单列计数。
  */
@@ -30,8 +32,8 @@ import { 读csv, 读确认行, 校验, 执行, 回滚, 拍计划, 订单终止�
 import type { 表快照, 改动 } from "@/lib/enterprise/owner-fix-snap";
 import * as 前缀件 from "./ent-batch-audit-prefix";
 
-const 开关 = ["--dry-run", "--apply"];
-const 带值 = ["--basis", "--操作人", "--回滚文件目录", "--rollback", "--订单终止记", "--订单退公海"];
+const 开关 = ["--dry-run", "--apply", "--强制回滚"];
+const 带值 = ["--basis", "--操作人", "--回滚文件目录", "--rollback", "--订单终止记", "--订单退公海", "--异常类别"];
 // --k=v 拆成 --k v
 const argv = process.argv.slice(2).flatMap((a) => (a.startsWith("--") && a.includes("=") ? [a.slice(0, a.indexOf("=")), a.slice(a.indexOf("=") + 1)] : [a]));
 
@@ -52,17 +54,19 @@ async function main() {
   if (终止记 && !(订单终止记法们 as readonly string[]).includes(终止记)) { console.error(`--订单终止记 只认：${订单终止记法们.join(" / ")}`); process.exit(2); }
   const 订单退公海值 = 取("--订单退公海");
   if (订单退公海值 != null && 订单退公海值 !== "允许") { console.error("--订单退公海 只认「允许」（不给 = 订单阶段退回公海默认拒绝）"); process.exit(2); }
+  const 异常类别 = 取("--异常类别") ?? null;
+  if (终止记 === "异常状态" && !异常类别) { console.error("--订单终止记=异常状态 要同时给 --异常类别=<类别 id>"); process.exit(2); }
   if (!回滚文件 && !文件们.length) { console.error("用法：<确认表…> --basis E-1157 --操作人 <userId> [--apply]"); process.exit(2); }
   const u = await prisma.user.findUnique({ where: { id: 操作人id }, select: { id: true, name: true, role: true } });
   if (!u) { console.error(`找不到操作人「${操作人id}」（--操作人 要填账号的 userId）`); process.exit(2); }
   const 批次 = `e1157-${new Date().toISOString().replace(/\D/g, "").slice(0, 14)}-${randomBytes(3).toString("hex")}`;
 
   if (回滚文件) {
-    const 文件 = JSON.parse(readFileSync(回滚文件, "utf8")) as { 前: 表快照; 改动: 改动 | null };
+    const 文件 = JSON.parse(readFileSync(回滚文件, "utf8")) as { 前: 表快照; 改动: 改动 | null; 后?: 表快照 };
     const 数 = (m: Record<string, string[]> | undefined) => Object.values(m ?? {}).reduce((a, b) => a + b.length, 0);
     console.log(`回滚文件：${文件.改动 ? `增 ${数(文件.改动.增)} 行、删 ${数(文件.改动.删)} 行、改 ${数(文件.改动.改)} 行` : "没有改动记录（写入没走完），不能按它回滚"}`);
     if (!写) { console.log("空跑结束，一行没写（加 --apply 才还原）"); return; }
-    console.log(`已还原 ${await 回滚(文件, { 操作人: u, 批次, 依据 })} 行，批次 ${批次}-rollback`);
+    console.log(`已还原 ${await 回滚(文件, { 操作人: u, 批次, 依据, 强制回滚: argv.includes("--强制回滚") })} 行，批次 ${批次}-rollback`);
     return;
   }
 
@@ -74,7 +78,7 @@ async function main() {
     行们.push(...r.行);
     错.push(...r.错.map((e) => ({ ...e, 项: `${path.basename(f)}·${e.项}` })));
   }
-  const v = await 校验(行们, prisma, { 订单终止记: 终止记 as 订单终止记法 | null, 订单退公海允许: 订单退公海值 === "允许" });
+  const v = await 校验(行们, prisma, { 订单终止记: 终止记 as 订单终止记法 | null, 订单退公海允许: 订单退公海值 === "允许", 异常类别 });
   错.push(...v.错);
   const 数 = new Map<string, number>();
   for (const x of v.计划) { const k = `${x.阶段}\t${x.去向}`; 数.set(k, (数.get(k) ?? 0) + 1); }
@@ -94,8 +98,8 @@ async function main() {
   writeFileSync(回, JSON.stringify({ 批次, 依据, 前, 改动: null }), { mode: 0o600 });
   const r = await 执行(v.计划, {
     操作人: u, 批次, 依据, 前,
-    订单终止记: 终止记 as 订单终止记法 | null, 订单退公海允许: 订单退公海值 === "允许",
-    落盘改动: (动) => writeFileSync(回, JSON.stringify({ 批次, 依据, 前, 改动: 动 }), { mode: 0o600 }),
+    订单终止记: 终止记 as 订单终止记法 | null, 订单退公海允许: 订单退公海值 === "允许", 异常类别,
+    落盘改动: (动, 后) => writeFileSync(回, JSON.stringify({ 批次, 依据, 前, 改动: 动, 后 }), { mode: 0o600 }),
   });
   if (r.败.length) {
     console.log(`整批未写（已撤回）；回滚文件 ${回} 里没有改动记录，可删`);

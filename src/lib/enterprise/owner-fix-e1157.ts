@@ -8,6 +8,8 @@
  *     订单阶段现有函数不许，**默认拒绝**（校验报「订单阶段此去向待业务负责人确认」），要 `--订单退公海=允许` 才走，且客户只有这一个订单项目时仍报错（整位客户会进客户公海，M-公海-02）；
  *   - ④ 无效结束：项目记结局（线索→线索流失；商机→丢单），原因固定「无效结束」，走收口 改项目节点；订单阶段**默认拒绝**，
  *     要 `--订单终止记=丢单|异常状态` 指定落库方式（业务负责人可能改口径：订单阶段只给 ②，或 ④ 记异常状态而非丢单）。
+ *   - 订单 ④ 记「异常状态」时，同正常入口（终止进程 / 改节点）写 exceptionCategoryId、exceptionReason（=「无效结束」）和节点变更留痕的 categoryId；要 `--异常类别=<id>`（类别须存在且在用，缺参 / 不在用报错）。
+ *   - 不处理 EntNotice：已分出的项目没有培育计划（培育计划只在潜客培育里），此处不动通知 / 培育提醒表；① 回潜客培育走收口，计划由收口按原规则撤 / 不建。
  *   - 整批原子：先全部校验（任何错整批不写）→ 写前快照落盘 → 全部写入在一个事务里，任一条失败整批撤回；回滚按快照逐表还原（owner-fix-snap.ts）。
  *   - 同一客户：② 的接手人必须是同一位；名下还有已分出、却不在表里的项目 → 报错（不留下「客户非销售而名下仍有已分出项目」）。
  * 纯校验 + 写入都在这里（脚本 scripts/ent-e1157-owner-fix.ts 只管读文件、打印、备份提示）；输出只写编号和计数，不写客户名、项目名、号码。
@@ -30,7 +32,7 @@ import { 项目退回前查联系方式, 退回号码种类表 } from "@/lib/ent
 import { 交接中的客户 } from "@/lib/enterprise/handover-db";
 import { 标导入未沟通放回 } from "@/lib/project/import-history-db";
 import { 企业版 } from "@/lib/enterprise/switch";
-import { 拍表, 算改动, 按改动还原, type 表快照, type 改动 } from "@/lib/enterprise/owner-fix-snap";
+import { 拍表, 算改动, 按改动还原, 回滚冲突, type 表快照, type 改动 } from "@/lib/enterprise/owner-fix-snap";
 
 export const 去向们 = ["分配给指定销售", "退回公海", "无效结束", "继续潜客培育"] as const;
 export type 去向 = (typeof 去向们)[number];
@@ -42,7 +44,7 @@ export type 校验错 = { 行号: number | null; 项: string; 话: string };
 export type 订单终止记法 = "丢单" | "异常状态";
 export const 订单终止记法们: readonly 订单终止记法[] = ["丢单", "异常状态"];
 export type 计划行 = { 行号: number; 项目: string; 客户: string; 阶段: string; 去向: 去向; 接手人id: string | null; 原负责人: string; 改客户: boolean };
-export type 校验选项 = { 现在?: Date; 订单终止记?: 订单终止记法 | null; 订单退公海允许?: boolean };
+export type 校验选项 = { 现在?: Date; 订单终止记?: 订单终止记法 | null; 订单退公海允许?: boolean; 异常类别?: string | null };
 export const 订单待确认话 = (去向: string) => `订单阶段此去向待业务负责人确认（${去向}）`;
 
 /** 去向写法容错：去掉 ①②③④ / 序号 / 空格；「分配」「指定销售」等简写按前缀认 */
@@ -93,6 +95,15 @@ export function 读csv(text: string): string[][] {
 }
 
 const 客户号文字 = (n: number | null) => (n == null ? "" : `NO.${String(n).padStart(5, "0")}`);
+
+/** 订单 ④ 记异常状态要的类别：缺参 / 不存在 / 已停用都报（同 改节点 里的校验） */
+export async function 异常类别问题(db: Prisma.TransactionClient | typeof prisma, id: string | null | undefined): Promise<string | null> {
+  if (!id) return "订单 ④ 记「异常状态」要给 --异常类别=<类别 id>（异常类别字典里在用的一个）";
+  const c = await db.projectExceptionCategory.findUnique({ where: { id } });
+  if (!c) return "这个异常类别不存在";
+  if (!c.active) return "这个异常类别已经停用了，换一个在用的";
+  return null;
+}
 
 /** 校验：全部只读，所有「能不能写」的判断都在这里（含订单阶段的默认拒绝）。返回错 + 能写的计划（有任何错时脚本不许 --apply，整批不写） */
 export async function 校验(行们: 确认行[], db: Prisma.TransactionClient | typeof prisma = prisma, 选项: 校验选项 = {}): Promise<{ 错: 校验错[]; 计划: 计划行[]; 未填: number; 只改项目的客户: string[] }> {
@@ -156,6 +167,10 @@ export async function 校验(行们: 确认行[], db: Prisma.TransactionClient |
       }
     }
     if (去 === "无效结束" && p.phase === "订单" && !选项.订单终止记) { 在(订单待确认话("无效结束")); continue; }
+    if (去 === "无效结束" && p.phase === "订单" && 选项.订单终止记 === "异常状态") {
+      const 话 = await 异常类别问题(db, 选项.异常类别);
+      if (话) { 在(话); continue; }
+    }
     let 接手人id: string | null = null;
     let 改客户 = false;
     if (去 === "分配给指定销售") {
@@ -190,11 +205,13 @@ export async function 校验(行们: 确认行[], db: Prisma.TransactionClient |
 
 export type 写选项 = {
   操作人: { id: string; name: string; role: string }; 批次: string; 依据: string; 现在?: Date;
-  订单终止记?: 订单终止记法 | null; 订单退公海允许?: boolean;
+  订单终止记?: 订单终止记法 | null; 订单退公海允许?: boolean; 异常类别?: string | null;
   /** 写前快照（写之前已落盘）；事务里会再拍一次核对，不一致整批不写 */
   前: 表快照;
   /** 事务里算出改动后、提交之前调（同步落盘，回滚文件靠它补全） */
-  落盘改动?: (动: 改动) => void;
+  落盘改动?: (动: 改动, 后: 表快照) => void;
+  /** 仅测试用：事务里核对完、开写之前调（用来模拟别的连接在这个空档里写库） */
+  核对后?: () => Promise<void>;
 };
 export type 写入结果 = { 成: number; 败: { 项目: string; 话: string }[]; 改动: 改动 | null; 只改项目: number; 通知未发: number };
 
@@ -223,19 +240,25 @@ async function 退公海在事务里(tx: Prisma.TransactionClient, me: { id: str
 }
 
 /** ④ 无效结束：线索→线索流失，商机→丢单，订单→按 订单终止记（丢单 / 异常状态）；原因固定。收口 改项目节点（节点、结局、closedAt、节点变更一行、培育计划撤、客户状态重算） */
-async function 无效结束在事务里(tx: Prisma.TransactionClient, 开: boolean, me: { id: string }, projectId: string, 订单记: 订单终止记法 | null | undefined, 现在: Date): Promise<void> {
+async function 无效结束在事务里(tx: Prisma.TransactionClient, 开: boolean, me: { id: string }, projectId: string, 订单记: 订单终止记法 | null | undefined, 现在: Date, 异常类别?: string | null): Promise<void> {
   const p = await tx.project.findUnique({ where: { id: projectId } });
   if (!p) throw new 写败(projectId, "项目不在了");
   if (p.result) throw new 写败(projectId, "项目已经有结局");
   const 结局 = p.phase === "线索" ? "线索流失" : p.phase === "订单" ? 订单记 : "丢单";
   if (!结局) throw new 写败(projectId, 订单待确认话("无效结束"));
+  // 异常状态同正常入口（project/db.ts 改节点）：项目写 exceptionCategoryId / exceptionReason，留痕带 categoryId
+  const 异常 = 结局 === "异常状态";
+  if (异常) {
+    const 话 = await 异常类别问题(tx, 异常类别);
+    if (话) throw new 写败(projectId, 话);
+  }
   await 改项目节点(tx, {
     projectId: p.id,
     从: { phase: p.phase, node: p.node, result: p.result },
     到: { phase: p.phase, node: p.node, result: 结局 },
     操作人: me,
-    另写: { closedAt: 现在, nextStepAt: null, nextStepText: null },
-    留痕: { userId: me.id, at: 现在, reason: 无效原因 },
+    另写: { closedAt: 现在, nextStepAt: null, nextStepText: null, ...(异常 ? { exceptionCategoryId: 异常类别!, exceptionReason: 无效原因 } : {}) },
+    留痕: { userId: me.id, at: 现在, reason: 无效原因, ...(异常 ? { categoryId: 异常类别! } : {}) },
     状态重算: { 开, 客户ids: [p.customerId] },
   });
 }
@@ -268,6 +291,7 @@ export async function 执行(计划: 计划行[], o: 写选项): Promise<写入�
     if (x.阶段 !== "订单") continue;
     if (x.去向 === "退回公海" && !o.订单退公海允许) 结果.败.push({ 项目: x.项目, 话: 订单待确认话("退回公海") });
     if (x.去向 === "无效结束" && !o.订单终止记) 结果.败.push({ 项目: x.项目, 话: 订单待确认话("无效结束") });
+    if (x.去向 === "无效结束" && o.订单终止记 === "异常状态") { const 话 = await 异常类别问题(prisma, o.异常类别); if (话) 结果.败.push({ 项目: x.项目, 话 }); }
   }
   if (结果.败.length) return 结果;
   const 开 = await 客户状态自动();
@@ -276,8 +300,12 @@ export async function 执行(计划: 计划行[], o: 写选项): Promise<写入�
   const 客户们 = 计划客户们(计划);
   try {
     await prisma.$transaction(async (tx) => {
+      // 隔离：先做一次空写拿到写锁（SQLite 同一时刻只有一个写者，别的连接的写到这里就等 / 失败），再核对、再写；
+      // 这样「核对写前快照」到「写入」之间没有别人能插进来写。（Prisma 在 SQLite 上只认 Serializable，下面也显式给；deferred BEGIN 先读后写会在升级写锁时被打断，所以先写）
+      await tx.$executeRaw(Prisma.sql`UPDATE "Customer" SET "id" = "id" WHERE "id" = ${客户们[0]}`);
       const 现前 = await 拍表(tx, 客户们);
       if (JSON.stringify(现前) !== JSON.stringify(o.前)) throw new Error("事务里重拍的写前快照和落盘的不一致（库在变），整批不写，请重跑");
+      await o.核对后?.();
       let 成 = 0, 只改 = 0, 未通知 = 0;
       const 记 = async (x: 计划行, 摘要: string) => {
         成++;
@@ -291,7 +319,7 @@ export async function 执行(计划: 计划行[], o: 写选项): Promise<写入�
       };
       for (const x of 先) {
         if (x.去向 === "退回公海") { await 退公海在事务里(tx, o.操作人, x.项目, "E-1157 退回公海", 现在); await 记(x, x.阶段 === "订单" ? "E-1157 订单阶段项目退回公海" : "E-1157 项目退回公海"); }
-        else if (x.去向 === "无效结束") { await 无效结束在事务里(tx, 开, o.操作人, x.项目, o.订单终止记, 现在); await 记(x, `E-1157 无效结束（原因：${无效原因}）`); }
+        else if (x.去向 === "无效结束") { await 无效结束在事务里(tx, 开, o.操作人, x.项目, o.订单终止记, 现在, o.异常类别); await 记(x, `E-1157 无效结束（原因：${无效原因}）`); }
         else { await 回潜客培育在事务里(tx, 开, o.操作人, x.项目, 现在); await 记(x, "E-1157 继续潜客培育"); }
       }
       // ② 按客户一次转：要改客户的，客户负责人 + 跟着客户转的项目；客户在别的销售名下的，只改项目
@@ -319,10 +347,11 @@ export async function 执行(计划: 计划行[], o: 写选项): Promise<写入�
           await 记(x, x.改客户 ? "E-1157 分配给指定销售（客户和项目负责人一并改）" : "E-1157 分配给指定销售（客户在别的销售名下，只改项目负责人）");
         }
       }
-      const 动 = 算改动(o.前, await 拍表(tx, 客户们));
-      o.落盘改动?.(动);
+      const 后 = await 拍表(tx, 客户们);
+      const 动 = 算改动(o.前, 后);
+      o.落盘改动?.(动, 后);
       结果.成 = 成; 结果.只改项目 = 只改; 结果.通知未发 = 未通知; 结果.改动 = 动;
-    }, { maxWait: 30_000, timeout: 600_000 });
+    }, { maxWait: 30_000, timeout: 600_000, isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
   } catch (e) {
     结果.成 = 0; 结果.改动 = null; 结果.只改项目 = 0; 结果.通知未发 = 0;
     结果.败 = [e instanceof 写败 ? { 项目: e.项目, 话: `${e.message}（整批已撤回，一行没写）` } : { 项目: "整批", 话: `出错，整批已撤回、一行没写：${(e as Error).message}` }];
@@ -330,15 +359,26 @@ export async function 执行(计划: 计划行[], o: 写选项): Promise<写入�
   return 结果;
 }
 
-/** 回滚：按回滚文件（写前快照 + 改动）一个事务里逐表还原；只动这次写过的行，幂等，AuditLog 保留 */
-export async function 回滚(文件: { 前: 表快照; 改动: 改动 | null }, o: { 操作人: { id: string; name: string }; 批次: string; 依据: string }): Promise<number> {
+/**
+ * 回滚：按回滚文件（写前快照 + 改动 + 写后快照）一个事务里逐表还原；只动这次写过的行，幂等，AuditLog 保留。
+ * 冲突检测：写过之后别人又改了这些行（现在 ≠ 写后），整批拒绝并列出（表:id）——还原会盖掉别人的新改动；`强制回滚` 才跳过（默认不开）。
+ * 没有写后快照的旧回滚文件同样拒绝（无法比对），要 `强制回滚`。
+ */
+export async function 回滚(文件: { 前: 表快照; 改动: 改动 | null; 后?: 表快照 }, o: { 操作人: { id: string; name: string }; 批次: string; 依据: string; 强制回滚?: boolean }): Promise<number> {
   if (!文件.改动) throw new Error("回滚文件里没有改动记录（写入没走完？），不能按它回滚；用整库备份还原");
   const 动 = 文件.改动;
+  const 客户们 = [...new Set([...(文件.前.Customer ?? []), ...(文件.后?.Customer ?? [])].map((r) => String(r.id)))];
   return prisma.$transaction(async (tx) => {
+    if (客户们.length) await tx.$executeRaw(Prisma.sql`UPDATE "Customer" SET "id" = "id" WHERE "id" = ${客户们[0]}`); // 先拿写锁，比对到还原之间没人插写
+    if (!o.强制回滚) {
+      if (!文件.后) throw new Error("回滚文件里没有写后快照（旧版文件），无法核对写后有没有被别人改过；确认无人改过再加 --强制回滚");
+      const 冲突 = 回滚冲突(await 拍表(tx, 客户们), 文件.后, 动);
+      if (冲突.length) throw new Error(`回滚被拒（整批一行没还原）：写入之后这 ${冲突.length} 行又被改过，还原会盖掉新改动：${冲突.slice(0, 50).join("、")}${冲突.length > 50 ? "…" : ""}；确认要盖掉再加 --强制回滚`);
+    }
     const n = await 按改动还原(tx, 文件.前, 动);
     await tx.auditLog.create({
-      data: { userId: o.操作人.id, userName: o.操作人.name, action: "update", entity: "Project", entityId: o.批次, summary: `[批次 ${o.批次}-rollback · 依据 ${o.依据}] E-1157 按回滚文件还原 ${n} 行`, detail: JSON.stringify({ 批次: `${o.批次}-rollback`, 依据: o.依据, 还原: n }) },
+      data: { userId: o.操作人.id, userName: o.操作人.name, action: "update", entity: "Project", entityId: o.批次, summary: `[批次 ${o.批次}-rollback · 依据 ${o.依据}] E-1157 按回滚文件还原 ${n} 行${o.强制回滚 ? "（强制，跳过冲突检测）" : ""}`, detail: JSON.stringify({ 批次: `${o.批次}-rollback`, 依据: o.依据, 还原: n, 强制: !!o.强制回滚 }) },
     });
     return n;
-  }, { maxWait: 30_000, timeout: 600_000 });
+  }, { maxWait: 30_000, timeout: 600_000, isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
 }
