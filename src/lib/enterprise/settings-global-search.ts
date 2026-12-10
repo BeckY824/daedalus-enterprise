@@ -20,6 +20,8 @@ const 栏序 = (段: string) => {
   return (组 < 0 ? 99 : 组) * 100 + (目 < 0 ? 99 : 目);
 };
 
+const 档次: Record<string, number> = { 名: 0, 别名: 1, 说明: 2 };
+
 export type 设置命中 = { id: string; name: string; 附注: string | null; 去: string };
 
 export function 设置可进栏(范围: Pick<设置范围, "可看" | "只个人">, 项目模式: boolean): string[] {
@@ -38,7 +40,8 @@ export function 全局设置命中(词: string, 范围: Pick<设置范围, "可�
     // 弹窗里的「保存」「还原」这类按钮项（.act.）每个字典卡都有，搜出来分不清是哪张，不进全局搜索
     .filter((h) => !h.项.id.includes(".act."))
     // 按设置页栏顺序排（组顺序、再目录顺序）；同一栏里保持注册表原顺序（sort 稳定）
-    .sort((a, b) => 栏序(a.段) - 栏序(b.段))
+    // 先按命中档次（名 > 别名 > 说明）、再按栏顺序，免得靠前栏里只在说明 / 节标题命中的项把按名字命中的挤出前 6
+    .sort((a, b) => 档次[a.命中] - 档次[b.命中] || 栏序(a.段) - 栏序(b.段))
     .slice(0, 设置组上限)
     .map((h) => ({
       id: h.项.id,

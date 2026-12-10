@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import fs from "node:fs";
 import path from "node:path";
 import { 全局设置命中, 设置可进栏 } from "@/lib/enterprise/settings-global-search";
-import { 只个人可见段, 设置项们, 说明关键词 } from "@/lib/enterprise/settings-registry";
+import { 只个人可见段, 设置项们, 说明关键词, 搜设置 } from "@/lib/enterprise/settings-registry";
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { 读组织 } from "@/lib/enterprise/org";
@@ -31,6 +31,20 @@ beforeEach(async () => {
 afterEach(() => { vi.unstubAllEnvs(); });
 
 describe("E-1026 顶部全局搜索的「设置」一组", () => {
+  it("T-0355 搜「项目」「公海」：按名字命中的项排在前，不被组名 / 节标题命中的挤出前 6", () => {
+    for (const 词 of ["项目", "公海"]) {
+      const 栏 = new Set(设置可进栏(管理员, true));
+      const 名中 = 搜设置(词, 栏, { 企业版: true }).filter((h) => h.命中 === "名" && !h.项.id.includes(".act.")).length;
+      const r = 全局设置命中(词, 管理员, true);
+      for (const x of r.slice(0, Math.min(名中, 6))) expect(x.name.toLowerCase()).toContain(词);
+    }
+  });
+  it("T-0355 组名不参与匹配：搜「我的」命中的项，词必须出在名、别名、说明、id 或段名里", () => {
+    const 栏 = new Set(设置可进栏(管理员, true));
+    for (const h of 搜设置("我的", 栏, { 企业版: true }).filter((x) => x.命中 === "说明")) {
+      expect((h.项.newSection ?? "").split("›").slice(1).join("").includes("我的") || h.项.名.includes("我的") || h.项.别名.some((a) => a.includes("我的")) || h.项.说明.includes("我的") || h.项.id.includes("我的")).toBe(true);
+    }
+  });
   it("系统管理员搜客户类型：给 dict.custType，去处带栏和锚，点了落到业务配置栏那一类", () => {
     const r = 全局设置命中("客户类型", 管理员, true);
     const h = r.find((x) => x.id === "dict.custType");
