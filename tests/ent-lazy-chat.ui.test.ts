@@ -8,6 +8,7 @@ import path from "node:path";
 import { readFileSync } from "node:fs";
 import { chromium, type Browser, type Page } from "playwright";
 
+type W = { __载入次数: number; __就绪: number; __放行?: () => void };
 let browser: Browser;
 let 包: string;
 
@@ -48,7 +49,7 @@ describe("LazyChat：分包加载失败只影响面板", () => {
     await page.getByText("对话已出来：甲").waitFor();
     expect(await page.getByRole("alert").count()).toBe(0);
     expect(await page.getByText("对话已出来：甲").count()).toBe(1);
-    expect(await page.evaluate(() => window.__载入次数)).toBe(2);
+    expect(await page.evaluate(() => (window as unknown as W).__载入次数)).toBe(2);
     expect(await page.getByText("页面其余部分").isVisible()).toBe(true);
     expect(errors).toEqual([]);
   });
@@ -64,17 +65,17 @@ describe("LazyChat：分包加载失败只影响面板", () => {
   it("加载挂起：先见 role=status 占位；到了以后就绪回调只调一次", async () => {
     const { page } = await 开(0, true);
     await page.getByRole("status").getByText("正在打开…").waitFor();
-    expect(await page.evaluate(() => window.__就绪)).toBe(0);
-    await page.evaluate(() => window.__放行!());
+    expect(await page.evaluate(() => (window as unknown as W).__就绪)).toBe(0);
+    await page.evaluate(() => (window as unknown as W).__放行!());
     await page.getByText("对话已出来：甲").waitFor();
     expect(await page.getByRole("status").count()).toBe(0);
-    expect(await page.evaluate(() => window.__就绪)).toBe(1);
+    expect(await page.evaluate(() => (window as unknown as W).__就绪)).toBe(1);
   });
   it("焦点：对话晚到前焦点在页面输入框，到了后焦点不变（就绪回调不抢）", async () => {
     const { page } = await 开(0, true);
     await page.getByRole("status").waitFor();
     await page.locator("#搜").focus();
-    await page.evaluate(() => window.__放行!());
+    await page.evaluate(() => (window as unknown as W).__放行!());
     await page.getByText("对话已出来：甲").waitFor();
     expect(await page.evaluate(() => document.activeElement?.id)).toBe("搜");
   });
