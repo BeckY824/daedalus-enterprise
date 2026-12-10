@@ -11,8 +11,11 @@ import { recordAudit, type Actor } from "./audit";
 /** 卡种类只收小写字母 / 下划线，防止客户端往日志里写任意字符串 */
 export const 是卡种类 = (v: unknown): v is string => typeof v === "string" && /^[a-z][a-z_]{1,39}$/.test(v);
 
-/** 卡标识（Proposal.id，如「add_followup-1-客户号」）：只收常见安全字符、限长，防止往日志里塞任意内容 */
-export const 是卡标识 = (v: unknown): v is string => typeof v === "string" && /^[A-Za-z0-9_:.\-]{1,80}$/.test(v);
+/**
+ * 卡标识（Proposal.id，如「add_followup-1-客户号」）：只收字母（含中文）/ 数字 / _ : . -、限长，防止往日志里塞任意内容。
+ * 生成处 tools.ts 在客户没有 id（新客户卡）时用客户名拼，可含中文，所以不能只收 ASCII。
+ */
+export const 是卡标识 = (v: unknown): v is string => typeof v === "string" && /^[\p{L}\p{N}_:.\-]{1,160}$/u.test(v);
 
 /**
  * 「人 + 卡」只记一条：同一个人对同一张卡（kind + 卡标识）再点，改成最新选择（刷新页面、直接调接口都不会重复计）。
@@ -20,7 +23,7 @@ export const 是卡标识 = (v: unknown): v is string => typeof v === "string" &
  * 并发同时两次点可能各插一条（无唯一约束），汇总时同卡取一条的口径不依赖它，概率极低，接受。
  * entityId 仍是卡种类，和 ai_apply 的 entityId 同一种取值；ai_apply 的 detail 也带「卡」，两边按 kind + 卡对得上。
  */
-export async function 记有用(user: Actor, kind: unknown, 有用: unknown, 卡: unknown): Promise<boolean> {
+export async function 记有用(user: Actor, kind: unknown, 有用: unknown, 卡: unknown, 现在: Date = new Date()): Promise<boolean> {
   if (!是卡种类(kind) || typeof 有用 !== "boolean" || !是卡标识(卡)) return false;
   const detail = JSON.stringify({ 有用, 卡 });
   const summary = `AI 建议卡反馈：${有用 ? "有用" : "没用"}`;
@@ -30,7 +33,7 @@ export async function 记有用(user: Actor, kind: unknown, 有用: unknown, 卡
     select: { id: true },
   });
   if (已有) {
-    await prisma.auditLog.update({ where: { id: 已有.id }, data: { detail, summary } });
+    await prisma.auditLog.update({ where: { id: 已有.id }, data: { detail, summary, at: 现在 } });
     return true;
   }
   await recordAudit({ user, action: "ai_helpful", entity: "Ai", entityId: kind, summary, detail: { 有用, 卡 } });

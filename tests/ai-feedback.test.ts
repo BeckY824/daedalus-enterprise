@@ -2,7 +2,7 @@
 import { describe, it, expect, beforeEach, afterAll } from "vitest";
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
-import { 记有用, 是卡种类, 汇总信号 } from "@/lib/ai-feedback";
+import { 记有用, 是卡种类, 是卡标识, 汇总信号 } from "@/lib/ai-feedback";
 
 beforeEach(async () => { await resetDb(); });
 afterAll(async () => { await prisma.$disconnect(); });
@@ -38,6 +38,23 @@ describe("记有用", () => {
     await 记有用(v, "add_followup", true, "add_followup-1-x");
     await 记有用(u, "add_followup", true, "add_followup-2-x");
     expect(await prisma.auditLog.count({ where: { action: "ai_helpful" } })).toBe(3);
+  });
+  it("同卡再次反馈：at 更新为本次时刻（注入时钟）", async () => {
+    const u = { id: "u1", name: "销售甲" };
+    const 一 = new Date(1_000_000_000_000);
+    const 二 = new Date(1_000_000_000_000 + 3_600_000);
+    await 记有用(u, "add_followup", true, "add_followup-1-x", 一);
+    await prisma.auditLog.updateMany({ where: { action: "ai_helpful" }, data: { at: 一 } });
+    await 记有用(u, "add_followup", false, "add_followup-1-x", 二);
+    const 行 = await prisma.auditLog.findMany({ where: { action: "ai_helpful" } });
+    expect(行).toHaveLength(1);
+    expect(行[0].at.getTime()).toBe(二.getTime());
+  });
+  it("卡标识可含中文（新客户卡用客户名拼）：收；含空格 / 引号 / 超长：拒", () => {
+    expect(是卡标识("add_followup-0-某某公司")).toBe(true);
+    expect(是卡标识("a b")).toBe(false);
+    expect(是卡标识('a"b')).toBe(false);
+    expect(是卡标识("a".repeat(161))).toBe(false);
   });
   it("采纳与有用按同一张卡对上：同 kind、同「卡」", async () => {
     const u = { id: "u1", name: "销售甲" };
