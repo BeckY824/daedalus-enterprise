@@ -12,6 +12,7 @@ import { Prisma, type Project } from "@/generated/prisma";
 import { prisma, defaultClient } from "../prisma";
 import { 分片 } from "../sql-chunk";
 import { 不能当负责人 } from "../owners";
+import { 项目分出后只能销售 } from "./../enterprise/owner-sales-only";
 import { 回收暂停问题, 记回收 } from "@/lib/enterprise/recycle-cap";
 import { 项目冷却问题 } from "@/lib/enterprise/return-cooldown-db";
 import { 查完再写 } from "../check-then-write";
@@ -762,7 +763,7 @@ export async function 改项目(me: 谁, projectId: string, patch: 编辑项目�
     if ("error" in 好) return { ok: false as const, error: 好.error };
     if (好.ownerId !== p.ownerId && !(await 在职(tx, 好.ownerId))) return { ok: false as const, error: "项目负责人不存在或已停用，请选一位在职成员" };
     if (好.ownerId !== p.ownerId) {
-      const 不行 = await 不能当负责人(好.ownerId);
+      const 不行 = (await 不能当负责人(好.ownerId)) ?? (await 项目分出后只能销售(好.ownerId, [p.id], tx)); // T-0226：已分出的项目负责人只能是销售
       if (不行) return { ok: false as const, error: 不行 };
     }
     const contactId = patch.contactId === undefined ? p.contactId : patch.contactId || null;
@@ -1369,6 +1370,9 @@ export async function 领一个公海项目(
     const 超 = await 领项目连带超上限(tx, 规则, me.id, p, 转?.另进 ?? 0);
     if (超) return { ok: false as const, error: 超 };
   }
+  // T-0226：领公海项目也一样——领出来就是已分出，领的人不是销售（条线总管理）不能当负责人
+  const 领非销售 = await 项目分出后只能销售(me.id, [p.id], tx, undefined, true);
+  if (领非销售) return { ok: false as const, error: 领非销售 };
   await tx.project.update({ where: { id: p.id }, data: { ...换负责人(me.id), pooledAt: null } });
   await 分到人补底价提醒(tx, [p.id]); // E-797
   // 进公海时关掉的那批待办（C-06）：勾着重新打开给我；市场转客户的待办计划还归市场（P-转-10），勾不算数

@@ -66,11 +66,12 @@ async function 对拍(谁: 人, sp: Record<string, string>, 只看阶段?: "线�
   const o = await 旧(谁, sp, 只看阶段);
   const n = await 翻到底(谁, sp, 100, 只看阶段);
   const 名 = `${谁.name} ${JSON.stringify(sp)}`;
-  // E-846：只因「自己建的」才看得到的行，新列表不带钱（旧实现没有这条）；其余字段逐条一样
+  // E-846：只因「自己建的」才看得到的行，新列表不带钱、带「创建人只读」、点得进（只看进度 = false）（旧实现没有这条）；其余字段逐条一样
   const 新钱 = new Map(n.行.map((r) => [r.id, r] as const));
   for (const r of o.行) {
     const x = 新钱.get(r.id);
     if (x && x.amount === 0 && x.contractAmount === null && 谁.name.includes("市场")) Object.assign(r, { amount: 0, contractAmount: null });
+    if (x?.创建人只读) Object.assign(r, { 创建人只读: true, ...(r.只看进度 ? { 只看进度: false } : {}) }); // E-846 有意：创建人只读行
   }
   if (!o.取到上限) {
     expect(n.行, 名).toEqual(o.行);

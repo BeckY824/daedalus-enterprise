@@ -26,7 +26,7 @@
 import { 读授权, type 授权, type 授权状态 } from "@/lib/license";
 import { 冻结, 结算, 退回, 超时退回, 单笔上限, 今日已用点数, 本月已用点数, 余额, 请求号已有冻结 } from "./credit";
 import { 取月上限 } from "./credit-cap";
-import { 当前计量, 在计量里, 是超时错, type 计量上下文 } from "./credit-meter-ctx";
+import { 当前计量, 在计量里, 是超时错, 取实测用量, type 计量上下文 } from "./credit-meter-ctx";
 
 export { 当前计量 } from "./credit-meter-ctx";
 
@@ -362,7 +362,7 @@ export async function 计量调用<T, R = never>(参数: 计量参数<R>, fn: ()
       await 退回(冻结id, "AI超时").catch((x) => 记漏记(参数.入口, "退回没成", 用户, x));
     } else if (ctx.token > 0) {
       // 已经调过模型：照累计用量结算，不退回
-      await 结算(冻结id, Math.min(单笔上限, token折点数(ctx.token))).catch((x) => 记漏记(参数.入口, "结算没成", 用户, x));
+      await 结算(冻结id, Math.min(单笔上限, token折点数(ctx.token)), 取实测用量(ctx)).catch((x) => 记漏记(参数.入口, "结算没成", 用户, x));
     } else {
       await 退回(冻结id, "失败").catch((x) => 记漏记(参数.入口, "退回没成", 用户, x));
     }
@@ -376,7 +376,7 @@ export async function 计量调用<T, R = never>(参数: 计量参数<R>, fn: ()
     } catch {
       /* 同上 */
     }
-    await 结算(冻结id, Math.min(单笔上限, Math.max(0, Math.round(实耗))));
+    await 结算(冻结id, Math.min(单笔上限, Math.max(0, Math.round(实耗))), 取实测用量(ctx));
   } catch (e) {
     await 记漏记(参数.入口, "结算没成", 用户, e); // 这笔冻结留给超时退回
   }
