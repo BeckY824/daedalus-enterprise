@@ -1,5 +1,5 @@
 import { describe, it, expect, afterEach, beforeEach } from "vitest";
-import { 能力, 能力表, 新功能开着, 注入授权读取 } from "@/lib/capability";
+import { 能力, 能力表, 现状放行新增, 新功能开着, 注入授权读取 } from "@/lib/capability";
 import { 读能力开关, 载入能力开关, 写能力开关, 清能力缓存, 注入能力载入器, 解析能力值, 能力键前缀 } from "@/lib/capability-store";
 import { prisma } from "@/lib/prisma";
 
@@ -45,6 +45,19 @@ describe("能力开关读取接 Setting 表", () => {
     expect(新功能开着(能力表.场景包)).toBe(true);
   });
 
+  it("现状模式（无授权）：飞书入站在白名单里，开关写 true 时能力有效、没设时关", async () => {
+    还原.push(注入授权读取(() => ({ 状态: "缺失", 原因: "无" })));
+    expect(现状放行新增).toContain(能力表.飞书入站);
+    还原.push(注入能力载入器(async () => new Map()));
+    await 载入能力开关();
+    expect(新功能开着(能力表.飞书入站)).toBe(false);
+    还原.pop()!();
+    还原.push(注入能力载入器(async () => new Map([[`${能力键前缀}feishu-inbound`, "true"]])));
+    清能力缓存();
+    await 载入能力开关();
+    expect(新功能开着(能力表.飞书入站)).toBe(true);
+  });
+
   it("写：落库并让本进程马上看到；删除后回到不干预", async () => {
     await 写能力开关("channel", false);
     expect(读能力开关("channel")).toBe(false);
@@ -81,9 +94,11 @@ describe("能力开关读取接 Setting 表", () => {
     for (const k of Object.values(能力表)) expect(读能力开关(k)).toBeUndefined();
     // 现状模式：现有照开、新增关；试验田：全开
     const r = 注入授权读取(() => ({ 状态: "缺失", 原因: "无" }));
-    const 新增六个 = ["scene-pack", "prebrief", "review-card", "personal-export", "onboarding-guide", "dedup-trace-card"];
-    // 现有照开；新增六个没设开关 = 关（都在白名单：现状下按新功能开着，显式 true 才开）
-    for (const k of Object.values(能力表)) expect(新增六个.includes(k) ? 新功能开着(k) : 能力(k), k).toBe(!新增六个.includes(k));
+    // 接线之前结果为关的：scene-pack、dedup-trace-card、feishu-inbound 都是二阶段新增（接线之前 c2 上没有这个功能，按「现状」本来就关；
+    // feishu-inbound 另外走 新功能开着()，库里没键 = 关）。其余 key 接线前后都是开。新增 key 要在这里登记并写依据，不许直接改断言
+    const 新增 = ["scene-pack", "prebrief", "review-card", "personal-export", "onboarding-guide", "dedup-trace-card", "feishu-inbound"];
+    // 现有照开；新增的没设开关 = 关（新增 key 都须在白名单：现状下按新功能开着，显式 true 才开；上面用例断言飞书入站在白名单）
+    for (const k of Object.values(能力表)) expect(新增.includes(k) ? 新功能开着(k) : 能力(k), k).toBe(!新增.includes(k));
     r();
   });
 });

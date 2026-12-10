@@ -36,6 +36,8 @@ export const 能力表 = {
   复盘卡: "review-card", // project/review-card.ts（项目一键 AI 复盘卡 L1；新增，现状模式关）
   查重留痕卡: "dedup-trace-card", // 客户详情「查重留痕」只读卡（二阶段 4.4；新增，默认关，用 新功能开着() 判断）
   场景包: "scene-pack", // 设置 → 开关全览的场景包入口（P2-L3i；新增，现状模式关）
+  飞书入站: "feishu-inbound", // 5.1 飞书机器人首通：/api/feishu/events 回调 + /feishu-inbox 待确认列表（新增，用 新功能开着()：没设 = 关）
+
   战前速览: "prebrief", // agent/prebrief.ts、agent/prebrief-actions.ts（新增，授权含它才开；增强层，可关）
   个人资产导出: "personal-export", // enterprise/personal-export.ts（新增，同上；无页面入口）
   场景引导: "onboarding-guide", // 新成员场景引导浮层（二阶段 7.1，lib/enterprise/guide.ts；新增，现状模式关）
@@ -102,4 +104,5 @@ export const 现状放行新增: readonly 能力key[] = Object.freeze([
   能力表.个人资产导出,
   能力表.场景引导,
   能力表.查重留痕卡,
+  能力表.飞书入站,
 ] as 能力key[]);

@@ -17,6 +17,7 @@ import { randomUUID } from "node:crypto";
 import { chatMessagesJSON, chatTextStream, buildSystemPrompt, chatTools, type ToolMessage } from "../llm";
 import { TOOLS as 全部工具, TOOL_MAP as 全部工具表, proposalVocab, query_records说明, query_records参数, type ToolContext } from "./tools";
 import { 企业版 } from "@/lib/enterprise/switch";
+import { 新功能开着 } from "@/lib/capability";
 import { 项目写工具名 } from "./project-tools";
 import { 验证步们, 每步能判, 联系人可改 } from "./project-proposals";
 import { 卡点类型们, 影响等级们 } from "../project/blocker-rules";
@@ -45,6 +46,8 @@ export function 这一家的工具(b: Pick<BusinessConfig, "projectMode">, 只�
     // 反过来，say_read_only 只给只读的人（HC-2b）：要记 / 改 / 删时调它，回答带固定标记、界面统一说一句
     .filter((t) => 写不了 || t.name !== "say_read_only")
     .filter((t) => (t.name === "list_projects" ? b.projectMode === true : true))
+    // 引导助手没开（新功能开着，没设 = 关）时工具表和 main 一致：不给 explain_system_usage（7.3）
+    .filter((t) => t.name !== "explain_system_usage" || 新功能开着("guide-agent"))
     .filter((t) => !(只用项目 && 只用项目不给.includes(t.name)))
     // 项目类建议卡（推进节点、卡点、回款、验证、联系人、删客户）只在只用项目的企业版给：别处没有这些表
     .filter((t) => 只用项目 || !项目写工具名.has(t.name))
