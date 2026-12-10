@@ -37,6 +37,7 @@ const 字面量总数: Record<string, { 总: number; 无主留痕?: number }> = 
   "src/lib/owner-log-db.ts": { 总: 6 },
   "src/lib/enterprise/pool-owner-backfill.ts": { 总: 1 },
   "src/lib/enterprise/pool-link.ts": { 总: 2 },
+  "src/lib/enterprise/owner-fix-e1157.ts": { 总: 1 },
   "src/lib/enterprise-import/apply.ts": { 总: 2 },
 };
 const 写: Record<string, { 形态: 形态[]; 放回人: RegExp; 放回人次数: number }> = {
