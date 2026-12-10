@@ -126,8 +126,9 @@ describe("/api/feishu/events 门槛与配置读取", () => {
         注入授权读取(() => ({ 状态: "有效", 授权: { 版本: 1, 客户: "x", 席位: null, 到期: null, 点数月额: null, 点数只记账: true, 启用功能: ["*"], 签发时间: "x" } })),
         注入开关读取(() => 值),
       );
-      vi.stubEnv("ENT_FEISHU_VERIFICATION_TOKEN", 测试校验码);
-      vi.stubEnv("ENT_FEISHU_ENCRYPT_KEY", 测试加密钥);
+      // 凭据整套只读库里的飞书连接、不回落环境变量（3bc2974b9），所以这里写库而不是 stubEnv
+      await setSetting(连接键("feishu"), { encryptKey: encryptSecret(测试加密钥), verificationToken: encryptSecret(测试校验码) });
+      invalidateSettingsCache();
       直写探针.mockClear();
       const 验 = await POST(构造请求(JSON.stringify({ type: "url_verification", token: 测试校验码, challenge: "ch_off" }), { encryptKey: 测试加密钥 }));
       expect(验.status).toBe(200);
