@@ -4,6 +4,7 @@ import { 未分类原因名 } from "@/lib/project/blocker-rules";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 看全部 } from "@/lib/team-scope";
 import { 企业版 } from "@/lib/enterprise/switch";
+import { 我超时未跟进的, 超时自动转开着 } from "@/lib/enterprise/reply-overdue";
 import { dayjs } from "@/lib/utils";
 import { 生效组织规则 } from "./org-rules-store";
 import { 项目回收日, 算超时要的, 超时成员线, 补回收起点留痕 } from "./db";
@@ -43,11 +44,11 @@ async function 叫们(ids: readonly string[]): Promise<Map<string, string>> {
  * 3 天内回公海的项目：任务页签的「回收提醒」（按节点几条）和数据页签的「超时预警」（最早的几个）同一次查。
  * 库里先用首页卡同一个筛（即将逾期紧筛），再逐个算回收日（同 即将逾期的项目）
  */
-export async function 将回公海of(范围: 范围, 今: Date = new Date(), 我?: 谁): Promise<{ 提醒: 回收提醒; 预警: 预警行[]; /** 每个负责人几个（全部，不是前几；回收没开 = 空） */ 按人: Record<string, number> }> {
+export async function 将回公海of(范围: 范围, 今: Date = new Date(), 我?: 谁): Promise<{ 提醒: 回收提醒; 预警: 预警行[] }> {
   const 规则 = await 生效组织规则();
   const 字典 = 字典of(企业版());
   const 粗 = 即将逾期紧筛(规则, 字典, 今);
-  if (!粗) return { 提醒: 回收条们(规则, 字典, new Map()), 预警: [], 按人: {} };
+  if (!粗) return { 提醒: 回收条们(规则, 字典, new Map()), 预警: [] };
   const 人 = 负责人条件(范围);
   // 没填业务线的按负责人的线算天数（同首页卡、项目列表；审核 11-18 统计 P2-1）
   const [查到, 成员] = await Promise.all([prisma.project.findMany({ where: { AND: [粗, ...(人 ? [人] : [])] }, select: 算超时要的 }).then((x) => 补回收起点留痕(x, prisma, 今)), 超时成员线(规则)]);
@@ -59,7 +60,6 @@ export async function 将回公海of(范围: 范围, 今: Date = new Date(), 我
   const 叫 = await 叫们(前几.map((x) => x.p.ownerId));
   return {
     提醒: 回收条们(规则, 字典, 按节点数(们.map((x) => x.p), 字典)),
-    按人: 按负责人数(们.map((x) => x.p)),
     预警: await 直达(我, 前几.map(({ p, 日 }) => ({ id: p.id, 名: p.name, 节点: p.node, 负责人: 叫.get(p.ownerId) ?? "—", 回收日: 日, 阶段: p.phase }))),
   };
 }
@@ -175,10 +175,30 @@ export async function 复盘概况of(
 }
 
 /**
- * 数据页签「按负责人」表的两列异常数（UI-03 2-一-3c）：逾期任务（任务页签「逾期」卡同口径）和超时未跟（3 天内要回公海，同「超时预警」）。
- * 范围 = 表同一圈（看板的人 给的），不扩大；超时回收没开 = 超时 null（界面写「—」）。不跟导入批次走（同卡点分布、超时预警）
+ * 「超时未跟进」的项目（业务负责人定的专有说法，P-转-36 / 41 / 48）：线索阶段、分给该销售后过了指定回复时间（没填的按分配时刻起算）仍没有跟进记录，
+ * 提醒已发出、链还在走的，含转满 3 次留在手里的。判定全走 我超时未跟进的（首页待办同一个函数，不另写一套）。
+ * 范围 = 看板的人 给的那一圈，不扩大；「超时自动转」开关没开 = null（界面写「—」）
+ */
+export type 超时未跟行 = { id: string; 名: string; 负责人id: string; 负责人: string; 回复时间: Date | null; 按分配: boolean; 分配于: Date | null };
+export async function 超时未跟项目of(范围: 范围): Promise<超时未跟行[] | null> {
+  if (!(await 超时自动转开着())) return null;
+  const 人 = 负责人条件(范围);
+  // 先圈出可能有的负责人（链还在走、提醒已发的线索），再逐人走判定函数
+  const 候选 = await prisma.project.findMany({
+    where: { AND: [{ phase: "线索", result: null, pooledAt: null, replyOverdue: { is: { stoppedAt: null, overdueAt: { not: null } } } }, ...(人 ? [人] : [])] },
+    select: { ownerId: true },
+    distinct: ["ownerId"],
+  });
+  const ids = 候选.map((x) => x.ownerId);
+  const [叫, 各人] = await Promise.all([叫们(ids), Promise.all(ids.map(async (id) => ({ id, 行们: await 我超时未跟进的(id) })))]);
+  return 各人.flatMap(({ id, 行们 }) => 行们.map((r) => ({ id: r.id, 名: r.name, 负责人id: id, 负责人: 叫.get(id) ?? "—", 回复时间: r.replyEndAt ?? r.replyStartAt, 按分配: r.按分配, 分配于: r.分配于 })));
+}
+
+/**
+ * 数据页签「按负责人」表的两列异常数（UI-03 2-一-3c）：逾期任务（任务页签「逾期」卡同口径）和超时未跟（见 超时未跟项目of，开关没开 = null）。
+ * 范围 = 表同一圈（看板的人 给的），不扩大。不跟导入批次走
  */
 export async function 按人异常of(范围: 范围, 今: Date = new Date()): Promise<按人异常> {
-  const [逾期, 回公海, 规则] = await Promise.all([复盘逾期按人of(范围, dayjs(今)), 将回公海of(范围, 今), 生效组织规则()]);
-  return { 逾期, 超时: 规则.超时回收.开 ? (回公海.按人 ?? {}) : null };
+  const [逾期, 超时们] = await Promise.all([复盘逾期按人of(范围, dayjs(今)), 超时未跟项目of(范围)]);
+  return { 逾期, 超时: 超时们 ? 按负责人数(超时们.map((x) => ({ ownerId: x.负责人id }))) : null };
 }

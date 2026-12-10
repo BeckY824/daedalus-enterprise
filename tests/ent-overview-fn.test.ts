@@ -82,7 +82,7 @@ describe("3c 逾期任务按人数（范围同按负责人表，不扩大）", (
   });
 });
 
-describe("3c 超时未跟按人数", () => {
+describe("3c 超时未跟进按人数（判定在库里用例）", () => {
   it("按负责人 id 数项目", () => {
     expect(按负责人数([{ ownerId: "a" }, { ownerId: "b" }, { ownerId: "a" }])).toEqual({ a: 2, b: 1 });
     expect(按负责人数([])).toEqual({});
@@ -106,8 +106,8 @@ describe("3c 数字格", () => {
     expect(渲(undefined, "/x")).toContain("—");
     expect(渲(null, "/x")).not.toContain("<a");
   });
-  it("钻取地址：逾期去任务页签的逾期卡并带人；超时未跟去项目页即将回公海筛并带人；批次不进任务那条", () => {
+  it("钻取地址：逾期去任务页签的逾期卡并带人；超时未跟去任务页签的超时未跟进清单并带人", () => {
     expect(异常去处.逾期("u 1")).toBe("/overview?tab=todo&f=overdue&ownerId=u%201");
-    expect(异常去处.超时未跟("u 1")).toBe("/projects?f=due-soon&ownerId=u%201");
+    expect(异常去处.超时未跟("u 1")).toBe("/overview?tab=todo&f=overdue-follow&ownerId=u%201");
   });
 });

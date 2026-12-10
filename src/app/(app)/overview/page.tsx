@@ -14,13 +14,14 @@ import { 数已排除历史导入 } from "@/lib/enterprise/history-hide";
 import { 批次参数, 范围含六万批 } from "@/lib/project/import-batch";
 import { ProjectNowView, ProjectPeriodView } from "./ProjectStatsView";
 import BoardTodos from "./BoardTodos";
+import OverdueFollowList from "./OverdueFollowList";
 import { 看板的人 } from "@/lib/project/board-member";
 import { 复盘待办of, 复盘看板of } from "@/lib/project/board-todos-db";
 import { 读页签, 读卡, 读页码, 读布局 } from "@/lib/project/board-todos";
 import { 读卡点看板筛, 读沟通段, 读沟通方式, 读沟通档, 读主题范围, 读主题状态 } from "@/lib/project/review-tabs";
 import { 复盘主题of } from "@/lib/enterprise/coach-topic-db";
 import { 企业版 } from "@/lib/enterprise/switch";
-import { 将回公海of, 缺沟通of, 复盘概况of, 客户分布of, 按人异常of } from "@/lib/project/review-extras-db";
+import { 将回公海of, 缺沟通of, 复盘概况of, 客户分布of, 按人异常of, 超时未跟项目of } from "@/lib/project/review-extras-db";
 import { 复盘沟通of } from "@/lib/project/review-tabs-db";
 import { 卡点看板, 卡点给界面 } from "@/lib/project/blocker";
 import BoardBlockers from "./BoardBlockers";
@@ -89,6 +90,17 @@ async function 项目数据({ view, user, sp }: { view: 视图; user: { id: stri
   // 我 = 「我的 / 团队」快捷分段用（只是下拉的快捷键，范围还是 看板的人 定）
   const 选人 = 人.选项 ? { 选项: 人.选项, 当前: 只看 ?? "", 我: user.id } : undefined;
   const 页签 = 读页签(sp.tab, sp.view);
+
+  if (页签 === "todo" && sp.f === "overdue-follow") {
+    // 数据页签「超时未跟」列的钻取：范围同表（看板的人 兜底，不扩大）
+    const 行们 = await 超时未跟项目of(范围);
+    const 去 = await 项目链接们(user, 行们?.map((r) => r.id) ?? []);
+    return (
+      <DataShell view={view} 项目 选人={选人} 页签="todo">
+        <OverdueFollowList 行们={行们} 项目去={去} 返回={sp.ownerId ? `/overview?tab=todo&ownerId=${encodeURIComponent(sp.ownerId)}` : "/overview?tab=todo"} />
+      </DataShell>
+    );
+  }
 
   if (页签 === "todo") {
     const 卡 = 读卡(sp.f);
