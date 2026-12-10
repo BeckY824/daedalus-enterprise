@@ -167,6 +167,18 @@ describe("P-教练-28 教练申请入组", () => {
     const r1 = await 作为(他, () => 批入组申请(我(他), m1, true));
     expect(r1).toMatchObject({ ok: false, error: expect.stringContaining("项目已结束") });
     expect(await 行(结束.id, 纯教)).toBeNull();
+    // 异常状态也算已结束（P-沟通-08）
+    const 异常 = await 项("异常的", 他);
+    await raw.project.update({ where: { id: 异常.id }, data: { result: "异常状态" } });
+    const m1b = await 申请行(异常.id, 纯教);
+    expect(await 作为(他, () => 批入组申请(我(他), m1b, true))).toMatchObject({ ok: false, error: expect.stringContaining("项目已结束") });
+    expect(await 行(异常.id, 纯教)).toBeNull();
+    // 已删除：批同意被拒、申请删掉
+    const 删 = await 项("已删的", 他);
+    await raw.project.update({ where: { id: 删.id }, data: { deletedAt: new Date(Date.now()) } });
+    const m1c = await 申请行(删.id, 纯教);
+    expect(await 作为(他, () => 批入组申请(我(他), m1c, true))).toMatchObject({ ok: false, error: expect.stringContaining("项目已删除") });
+    expect(await 行(删.id, 纯教)).toBeNull();
     // 被并（用合并函数造：线索阶段、同客户同负责人）
     const 客户并 = await 客("并客户", 他);
     const 线索 = (name: string) => raw.project.create({ data: { name, customerId: 客户并.id, ownerId: 他, creatorId: 他, phase: "线索", node: "潜客培育" } });
@@ -199,6 +211,33 @@ describe("P-教练-28 教练申请入组", () => {
     const 另 = await 项("另一个正常的", 他);
     const m6 = await 申请行(另.id, 叠);
     expect(await 作为(老板, () => 批入组申请(我(老板), m6, true))).toMatchObject({ ok: true });
+  });
+
+  it("申请入组先判项目状态：已结束（丢单 / 线索流失 / 异常状态）、已删除、被并都直接拒、不生成申请；正常项目申请 + 批同意仍成功", async () => {
+    for (const 结局 of ["丢单", "线索流失", "异常状态"]) {
+      const p = await 项(`申请-${结局}`, 他);
+      await raw.project.update({ where: { id: p.id }, data: { result: 结局 } });
+      expect(await 申请(纯教, p.id)).toMatchObject({ ok: false, error: expect.stringContaining("项目已结束") });
+      expect(await 行(p.id, 纯教)).toBeNull();
+    }
+    const 删 = await 项("申请-已删", 他);
+    await raw.project.update({ where: { id: 删.id }, data: { deletedAt: new Date(Date.now()) } });
+    expect(await 申请(纯教, 删.id)).toMatchObject({ ok: false, error: expect.stringContaining("项目已删除") });
+    expect(await 行(删.id, 纯教)).toBeNull();
+    const 客户并 = await 客("申请并客户", 他);
+    const 线索 = (name: string) => raw.project.create({ data: { name, customerId: 客户并.id, ownerId: 他, creatorId: 他, phase: "线索", node: "潜客培育" } });
+    const 留 = await 线索("申请留下的");
+    const 被并 = await 线索("申请被并的");
+    const 并结果 = await 执行项目合并(raw as never, 留.id, 被并.id, { id: 他, role: "SALES", name: 他 } as never, { 已核未开票: true, 现在: new Date(Date.now()) });
+    expect(并结果.ok).toBe(true);
+    expect(await 申请(纯教, 被并.id)).toMatchObject({ ok: false, error: expect.stringContaining("项目已并入") });
+    expect(await 行(被并.id, 纯教)).toBeNull();
+    // 正常项目：申请成功、批同意进组
+    const 正常 = await 项("申请-正常", 他);
+    expect(await 申请(纯教, 正常.id)).toMatchObject({ ok: true });
+    const m = (await 行(正常.id, 纯教))!;
+    expect(await 作为(他, () => 批入组申请(我(他), m.id, true))).toMatchObject({ ok: true });
+    expect((await 行(正常.id, 纯教))?.inviteStatus).toBe("JOINED");
   });
 
   it(`${入组申请有效天} 天没批自动作废：不再列在待批里、批不了；再申请 = 重新计时`, async () => {
