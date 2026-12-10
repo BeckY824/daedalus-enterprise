@@ -92,6 +92,7 @@ it("[P-转-59 三] 条线总管理撤回本线同事发起的待生效交接：�
   await page.goto("http://ent.test/customers");
   await page.addScriptTag({ content: bundle });
   await page.evaluate((发起的) => (window as unknown as { __画: (x: unknown) => void }).__画(发起的), [{ ...行("h1", "待确认"), 自己的: false, 我能改接手人: false, 要理由: true }]);
+  await page.getByTestId("cu-handover-toggle").click();
   await page.getByRole("button", { name: /^撤\s?回$/ }).click();
   const 框 = page.locator(".ant-modal-wrap").filter({ hasText: "撤回本线同事发起的转让交接" });
   await 框.waitFor();
@@ -116,6 +117,7 @@ it("[P-转-59 六] 理由框提交失败：错误写在弹框里，弹框不关"
   await page.addScriptTag({ content: bundle });
   await page.evaluate(() => { (window as unknown as { __撤回错: string }).__撤回错 = "这笔交接已被处理"; });
   await page.evaluate((发起的) => (window as unknown as { __画: (x: unknown) => void }).__画(发起的), [{ ...行("h1", "待确认"), 自己的: false, 我能改接手人: false, 要理由: true }]);
+  await page.getByTestId("cu-handover-toggle").click();
   await page.getByRole("button", { name: /^撤\s?回$/ }).click();
   const 框 = page.locator(".ant-modal-wrap").filter({ hasText: "撤回本线同事发起的转让交接" });
   await 框.waitFor();

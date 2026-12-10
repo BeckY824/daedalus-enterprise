@@ -1001,7 +1001,7 @@ export default function RecordView({
       {/* 条线总管理：最近一次转让可撤的给「撤回」，不可撤的说原因（P-转-59 三）；其他角色 线撤 = null，什么都不摆 */}
       {i === 0 && 线撤 && r.kind === "assign" && (线撤.可撤
         ? <LineWithdrawBox customerId={customer.id} />
-        : <div className="rec-hist-why" title={线撤.原因 || "—"}>{线撤.原因 || "—"}</div>)}
+        : <Tooltip title={线撤.原因 || "—"}><div className="rec-hist-why">{线撤.原因 || "—"}</div></Tooltip>)}
     </div>
   ));
   /** 联系人右边的编辑 / 删除：两种摆法共用 */

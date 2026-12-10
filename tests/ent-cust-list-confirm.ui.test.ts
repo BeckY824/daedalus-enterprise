@@ -395,6 +395,7 @@ it("F-078 确认接手后落点：1 位写名字并链到客户页；多于 3 �
 it("T-0305 只交项目确认后：横幅给项目链接（点名字去项目页），多于 3 个给项目看板入口", async () => {
   const { page, errors } = await 开(交接包, 1024, "button");
   try {
+    await 点开交接面板(page);
     await page.evaluate(() => { (window as unknown as { __交接回: unknown }).__交接回 = { ok: true, 客户: 0, 说: "已接手 1 个项目", 接手: { 总数: 0, 客户: [], 项目总数: 5, 项目: [{ id: "px1", name: "落点项目甲" }, { id: "px2", name: "乙" }, { id: "px3", name: "丙" }] } }; });
     await page.getByRole("button", { name: /^确认接手$/ }).click();
     await expect.poll(() => page.getByTestId("ho-landing-projects").innerText()).toMatch(/已转到你名下的项目：落点项目甲、乙、丙 等 5 个，去项目看板查看/);
