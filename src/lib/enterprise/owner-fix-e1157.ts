@@ -22,6 +22,9 @@ import { 项目们撤培育计划 } from "@/lib/project/nurture-plan";
 import { 单项目客户跟进公海 } from "@/lib/enterprise/pool-link";
 import { 进出公海重算, 客户状态自动 } from "@/lib/enterprise/cust-status-auto-db";
 import { 企业版字典 } from "@/lib/project/stage-dict";
+import { 分段查 } from "@/lib/sql-chunk";
+import { 记换负责人 } from "@/lib/owner-log-db";
+import { 还负责人 } from "@/lib/project/owner-write";
 import { 查完再写 } from "@/lib/check-then-write";
 
 export const 去向们 = ["分配给指定销售", "退回公海", "无效结束", "继续潜客培育"] as const;
@@ -92,7 +95,7 @@ export async function 校验(行们: 确认行[], db: Prisma.TransactionClient |
   const 找接手人 = async (登录名: string): Promise<{ id: string } | string> => {
     const 缓 = 接手缓存.get(登录名);
     if (缓 !== undefined) return 缓 ?? "找不到这位接手人";
-    const u = await db.user.findFirst({ where: { email: { in: [登录名, `${登录名}@import.invalid`] } }, select: { id: true, active: true } });
+    const u = await db.user.findFirst({ where: { OR: [{ email: 登录名 }, { email: `${登录名}@import.invalid` }] }, select: { id: true, active: true } });
     const 员 = u ? await db.entMember.findUnique({ where: { userId: u.id }, select: { bizRole: true } }) : null;
     let 话: string | null = null;
     if (!u) 话 = "找不到这位接手人（登录名不对）";
@@ -220,8 +223,8 @@ export async function 执行(计划: 计划行[], o: 写选项): Promise<写入�
   const 先 = 计划.filter((x) => x.去向 !== "分配给指定销售");
   const 转 = 计划.filter((x) => x.去向 === "分配给指定销售");
   const 拍 = async (项目ids: string[], 客户ids: string[]) => {
-    for (const p of await prisma.project.findMany({ where: { id: { in: 项目ids } } })) 结果.快照.push({ 种: "项目", id: p.id, 旧: 项目旧值(p as unknown as Record<string, unknown>) });
-    for (const c of await prisma.customer.findMany({ where: { id: { in: 客户ids } }, select: { id: true, salesOwnerId: true } })) 结果.快照.push({ 种: "客户", id: c.id, 旧: { salesOwnerId: c.salesOwnerId } });
+    for (const p of await 分段查(项目ids, (段) => prisma.project.findMany({ where: { id: { in: 段 } } }))) 结果.快照.push({ 种: "项目", id: p.id, 旧: 项目旧值(p as unknown as Record<string, unknown>) });
+    for (const c of await 分段查(客户ids, (段) => prisma.customer.findMany({ where: { id: { in: 段 } }, select: { id: true, salesOwnerId: true } }))) 结果.快照.push({ 种: "客户", id: c.id, 旧: { salesOwnerId: c.salesOwnerId } });
   };
   await 拍([...new Set(计划.map((x) => x.项目))], [...new Set(计划.map((x) => x.客户))]);
   const 记 = async (x: 计划行, ok: { ok: true } | { ok: false; error: string }, 摘要: string) => {
@@ -284,13 +287,18 @@ export async function 回滚(快照: 快照项[], o: { 操作人: { id: string; 
   let n = 0;
   for (const s of 快照) {
     if (s.种 === "客户") {
-      await prisma.customer.update({ where: { id: s.id }, data: { salesOwnerId: String(s.旧.salesOwnerId) } });
+      const 旧人 = String(s.旧.salesOwnerId);
+      await prisma.$transaction(async (tx) => {
+        const 现 = await tx.customer.findUnique({ where: { id: s.id }, select: { salesOwnerId: true } });
+        await tx.customer.update({ where: { id: s.id }, data: { salesOwnerId: 旧人 } });
+        if (现 && 现.salesOwnerId !== 旧人) await 记换负责人(tx, [{ customerId: s.id, from: 现.salesOwnerId, to: 旧人 }], o.操作人.id, "assign");
+      });
     } else {
       const 旧 = s.旧;
       const 日 = (v: unknown) => (v == null ? null : new Date(String(v)));
       await prisma.project.update({
         where: { id: s.id },
-        data: { ownerId: String(旧.ownerId ?? ""), pooledAt: 日(旧.pooledAt), result: (旧.result as string | null) ?? null, closedAt: 日(旧.closedAt), phase: String(旧.phase), node: String(旧.node), awaitAssignAt: 日(旧.awaitAssignAt), poolPrevOwnerId: (旧.poolPrevOwnerId as string | null) ?? null },
+        data: { ...还负责人(String(旧.ownerId ?? "")), pooledAt: 日(旧.pooledAt), result: (旧.result as string | null) ?? null, closedAt: 日(旧.closedAt), phase: String(旧.phase), node: String(旧.node), awaitAssignAt: 日(旧.awaitAssignAt), poolPrevOwnerId: (旧.poolPrevOwnerId as string | null) ?? null },
       });
     }
     n++;

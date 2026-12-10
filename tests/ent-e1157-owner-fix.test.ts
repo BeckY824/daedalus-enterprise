@@ -17,7 +17,7 @@ import { 写xlsx } from "@/lib/xlsx-write";
 import { 读xlsx } from "@/lib/import/xlsx";
 import { 读csv, 读确认行, 规整去向, 校验, 执行, 回滚 } from "@/lib/enterprise/owner-fix-e1157";
 
-const 钟 = new Date(Date.UTC(2099, 0, 5, 3, 0, 0));
+const 钟 = new Date(4_100_000_000_000);
 let 管: { id: string; name: string; role: string }, 市场: string, 销甲: string, 销乙: string, 离职销: string, 非销: string;
 let 号 = 0;
 const 人 = async (email: string, bizRole: string | null, role = "SALES", active = true) => {
