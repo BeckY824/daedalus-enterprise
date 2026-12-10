@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useNavGo } from "@/lib/nav-pending";
-import { Button, Card, Space, Tag } from "antd";
+import { Button, Card, Space, Tag, message } from "antd";
 import { fmtDate } from "@/lib/utils";
 import { 回项目邀请, 批项目入组申请 } from "./actions";
 import { showUndo } from "@/components/UndoBar";
@@ -94,7 +94,8 @@ export default function InviteInbox({ 邀请们, 申请们 = [] }: { 邀请们: 
     记错(r.id, null);
     try {
       const x = await 批项目入组申请(r.id, 同意);
-      if (!x.ok) 记错(r.id, x.error ?? "没批成，请稍后再试");
+      if (!x.ok && "已清掉" in x && x.已清掉) { message.warning(x.error ?? "这条申请已作废"); set收起的((s) => new Set(s).add(r.id)); router.refresh(); } // 行已被服务端清掉：卡片不再留「同意 / 拒绝」
+      else if (!x.ok) 记错(r.id, x.error ?? "没批成，请稍后再试");
       else { set收起的((s) => new Set(s).add(r.id)); router.refresh(); }
     } catch (出错) {
       记错(r.id, 动作出错话(出错, "没批成，请稍后再试"));
