@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { connection } from "next/server";
 import StatePage from "@/components/StatePage";
+import { getSessionUser } from "@/lib/auth";
 import { 自定产品名 } from "@/lib/enterprise/brand";
 
 /**
@@ -22,14 +23,24 @@ export async function generateMetadata(): Promise<Metadata> {
   return { title: `没有找到这个页面 · ${自定产品名() ?? "Daedalus CRM"}` };
 }
 
-export default function NotFound() {
+/** 已登录的人（会话票认得出）没有「去登录」：点了只会被登录页弹回首页；认人出错当没登录，按钮照给 */
+export async function 已登录吗(): Promise<boolean> {
+  try {
+    return !!(await getSessionUser());
+  } catch {
+    return false;
+  }
+}
+
+export default async function NotFound() {
+  const 登录了 = await 已登录吗();
   return (
     <div style={{ minHeight: "100vh", display: "grid", placeItems: "center", padding: 24 }}>
       <StatePage
         标题="没有找到这个页面"
         说明="这个地址不对应任何一个页面——可能是链接打错了，也可能是这一页改过地址。回首页从侧栏走一遍最快。"
         动作={{ label: "回首页", href: "/dashboard" }}
-        次动作={{ label: "去登录", href: "/login" }}
+        次动作={登录了 ? undefined : { label: "去登录", href: "/login" }}
       />
     </div>
   );

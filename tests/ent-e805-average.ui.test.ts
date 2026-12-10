@@ -31,7 +31,7 @@ const 打包 = async (候选: string, 冷却 = "{}") => (await build({
     window.__go=()=>createRoot(document.getElementById('root')).render(<ConfigProvider locale={zhCN}><App><BusinessProvider value={DEFAULT_BUSINESS}>
       <HandoverView 人们={人们} 候选={${候选}} 平均候选={{a:${候选}.filter((u)=>u.id!=='a')}} 平均冷却={{a:${冷却}}} 项目模式 系统管理员 下属={[]}/></BusinessProvider></App></ConfigProvider>);
   ` }, bundle: true, write: false, format: "iife", jsx: "automatic",
-  alias: { "@": path.resolve("src") }, define: { "process.env.NODE_ENV": '"production"' }, plugins: [plugin], logLevel: "silent",
+  alias: { "@": path.resolve("src") }, loader: { ".css": "empty" }, define: { "process.env.NODE_ENV": '"production"' }, plugins: [plugin], logLevel: "silent",
 })).outputFiles[0].text;
 
 beforeAll(async () => {

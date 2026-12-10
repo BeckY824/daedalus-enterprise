@@ -35,3 +35,7 @@
 }
 .dp-link:hover { color: var(--brand-deep); }
 .dp-link:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; border-radius: 4px; }
+/* 返回链接：占自己一行、靠左，和页头间距由 .dp-page 的 gap 管 */
+.dp-back { align-self: flex-start; margin-bottom: 0; }
+/* 合并框里「并掉哪家」的选择框加宽，长客户名不挤成一截（UI-12 2-二-4b） */
+.dp-page .ant-radio-group { max-width: 100%; }

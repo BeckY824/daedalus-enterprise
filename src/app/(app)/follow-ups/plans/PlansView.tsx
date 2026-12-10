@@ -13,6 +13,7 @@ import EmptyState from "@/components/EmptyState";
 import { fmtDateTime } from "@/lib/utils";
 import { 每批, 组名, 写每组, 分组 } from "@/lib/plans-groups";
 import type { 轻行 as 轻列表行 } from "@/lib/plans-page";
+import { 类型对方式 } from "@/lib/follow-method";
 import { 解轻, type 紧轻 } from "@/lib/plans-light";
 import { toggleTask, completePlan, deletePlan, deleteTask } from "../../customers/[id]/actions";
 import TaskForm from "../../customers/[id]/TaskForm";
@@ -31,6 +32,11 @@ const 没有: string[] = [];
 
 /** 只用来认「水合完了没有」（见下面的 已水合） */
 const 无订阅 = () => () => {};
+/** 沟通方式直出时可能是类型码（PHONE、MEETING……，AI 起草 / 老数据）：翻成中文「手机通话」等；本来就是中文的原样 */
+export function 方式话(方式: string): string {
+  return 类型对方式(方式) ?? 方式;
+}
+
 type Plan = {
   id: string;
   subject: string;
@@ -489,7 +495,7 @@ export default function PlansView({
                         <span className="plan-row-t">{x.标题}</span>
                         <span className="plan-row-s">
                           {进不了.has(x.customerId) ? <span style={客户名样式}>{x.customerName}</span> : <RowLink href={`/customers/${x.customerId}`} style={客户名样式}>{x.customerName}</RowLink>}
-                          {x.方式 && <Tag style={{ margin: 0 }}>{x.方式}</Tag>}
+                          {x.方式 && <Tag style={{ margin: 0 }}>{方式话(x.方式)}</Tag>}
                           <Tag style={{ margin: 0 }}>{x.kind === "plan" ? "跟进计划" : "待办"}</Tag>
                           {/* 原定什么时候做，和实际什么时候做完，是两件事——两个都留着 */}
                           {x.计划时间 && <span className="plan-row-was-p">原定 {fmtDateTime(x.计划时间)}</span>}
@@ -660,7 +666,7 @@ function 组块({
                   {/* 回访计划（E-283）：去它的交付结清项目（客户页项目页签），那里有「记售后回访」 */}
                   {x.回访去 ? <RowLink href={x.回访去} style={客户名样式}>{x.customerName}</RowLink>
                     : 进不了.has(x.customerId) ? <span style={客户名样式}>{x.customerName}</span> : <RowLink href={`/customers/${x.customerId}`} style={客户名样式}>{x.customerName}</RowLink>}
-                  {x.方式 && <Tag style={{ margin: 0 }}>{x.方式}</Tag>}
+                  {x.方式 && <Tag style={{ margin: 0 }}>{方式话(x.方式)}</Tag>}
                   <Tag style={{ margin: 0 }}>{x.kind === "plan" ? "跟进计划" : "待办"}</Tag>
                   {/* 搬过来的（转让、分配、超时转、交接）：新负责人别当成自己答应的（E-597 四.3）；一行省略、悬停看全 */}
                   {x.接手自 && <Tag className="plan-row-carry" title={`从 ${x.接手自} 接手带来`}>从 {x.接手自} 接手带来</Tag>}
