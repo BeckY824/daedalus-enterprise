@@ -7,7 +7,8 @@
  * 受影响与不改的入口清单见 PR 正文。纯函数，不连库（客户端组件也引它）；读库的在 stats-start.ts。
  */
 import type { Prisma } from "@/generated/prisma";
-import { 北京日 } from "./cn-workday";
+/** 北京日（与 cn-workday 的 北京日 同式；那份文件连着 settings / prisma，客户端组件不能引） */
+const 北京日 = (t: Date): string => new Date(t.getTime() + 8 * 3_600_000).toISOString().slice(0, 10);
 
 export const 统计起算key = "enterprise.stats.startFrom";
 
