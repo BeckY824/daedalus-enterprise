@@ -20,7 +20,8 @@ import { usePageUnderOverlay } from "@/lib/page-under-overlay";
 import { CloseOutlined, HolderOutlined, MinusOutlined } from "@ant-design/icons";
 import WidthHandle, { 面板把手 } from "./WidthHandle";
 import DockThreads from "./DockThreads";
-import HomeChat, { type Suggestion } from "@/app/(app)/dashboard/HomeChat";
+import dynamic from "next/dynamic";
+import type { Suggestion } from "@/app/(app)/dashboard/HomeChat";
 import type { ModelOption } from "@/lib/llm";
 import { useBusiness } from "@/lib/business-client";
 import { 认页面 } from "@/lib/ai-context-page";
@@ -29,6 +30,10 @@ import { useThread } from "@/lib/home-thread";
 import { useRunningKey } from "@/lib/ai-jobs";
 import { 订阅智能总结, 有智能总结, 打开智能总结 } from "@/lib/ai-float";
 import type { 快捷项 } from "./AiQuickAsks";
+
+/** 对话本体（HomeChat 连提案卡、导入表格那一串）只在面板真打开时才挂：拆成单独一包，不压每一页的首屏 JS（12-10，速度闸门）。
+ *  不关 SSR：面板一开就在服务端 HTML 里的，水合时照样一并拿到；没开的页根本不下载 */
+const HomeChat = dynamic(() => import("@/app/(app)/dashboard/HomeChat"));
 
 /** 服务端快照。固定一个引用，useSyncExternalStore 才不会每次都当成变了 */
 const 空名单: string[] = [];
@@ -70,6 +75,17 @@ export default function AiDock({
   /** 在职成员 id → 姓名（layout 给）：页面上下文把地址栏的负责人 id 说成人名 */
   成员名?: Record<string, string>;
 }) {
+  // 页面空下来以后悄悄把对话那一包拿好（浏览器缓存），第一次打开面板时不用等下载；不算首屏 JS
+  useEffect(() => {
+    const 拿 = () => void import("@/app/(app)/dashboard/HomeChat").catch(() => {});
+    const w = window as Window & { requestIdleCallback?: (f: () => void, o?: { timeout: number }) => number; cancelIdleCallback?: (id: number) => void };
+    if (w.requestIdleCallback) {
+      const id = w.requestIdleCallback(拿, { timeout: 8000 });
+      return () => w.cancelIdleCallback?.(id);
+    }
+    const t = setTimeout(拿, 3000);
+    return () => clearTimeout(t);
+  }, []);
   /*
     不是地址栏：设置浮层开着时地址栏是 /settings，而底下还是刚才那页。
     照地址栏判断的话，从首页开设置，这块面板会在浮层后面冒出来（首页本来不出现它），
