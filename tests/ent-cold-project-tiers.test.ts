@@ -342,4 +342,57 @@ describe("冷项目分档提醒", () => {
       ]);
     });
   });
+
+  describe("上线在途 / 并发（T-0060）", () => {
+    /** 每个客户前一天有一条挂客户的沟通保持活跃，再 00:05 夜扫、08:10 钟上汇总 */
+    async function 跑全(n: number, 客户们: string[], 隔: number) {
+      await setSetting("entTriNoticeDay", beijingDay(过(n - 隔)));
+      for (const c of 客户们) await prisma.followUp.create({ data: { customerId: c, ownerId: 人.乙, type: "PHONE", title: "", content: "客户沟通", status: "已完成", occurredAt: 过(n - 1), createdAt: 过(n - 1) } });
+      await 三态夜扫(new Date(过(n).getTime() - 8 * 3600_000));
+      await 钟上三态提醒(过(n));
+      await 等通知推完();
+    }
+    const 总管行数 = async (n: number) => (await 冷行(人.总内, n)).filter((l) => l.includes("需裁决")).length;
+
+    it("在途：上线那天 7 个早已超阈值的项目（水位很旧）不集中补发，一天只出自己踩坎的 1 个，连着 7 天每个恰好一次", async () => {
+      const 客户们: string[] = [];
+      for (let k = 0; k < 7; k++) {
+        const c = await prisma.customer.create({ data: { name: `在途${k}`, phone: `1390000000${k}`, salesOwnerId: 人.乙, createdAt: 过(-1 - k) } });
+        await prisma.project.create({ data: { name: `在途项目${k}`, customerId: c.id, ownerId: 人.乙, creatorId: 人.乙, createdAt: 过(-k) } });
+        客户们.push(c.id);
+      }
+      await prisma.project.delete({ where: { id: 项目 } });
+      await 跑全(300, 客户们, 400);
+      expect(await 总管行数(300)).toBe(1);
+      for (let d = 301; d <= 306; d++) {
+        await 跑全(d, 客户们, 1);
+        expect(await 总管行数(d)).toBe(1);
+      }
+      // 水位停了 30 天后恢复：同样只出当天踩坎的，不补 30 天
+      await 跑全(337, 客户们, 31);
+      expect(await 总管行数(337)).toBeLessThanOrEqual(2);
+    });
+
+    it("并发：夜扫之后、汇总之前负责人记了挂项目的沟通 → 汇总按当时事实现算，不再提醒", async () => {
+      await setSetting("entTriNoticeDay", beijingDay(过(119)));
+      await prisma.followUp.create({ data: { customerId: 客户, ownerId: 人.乙, type: "PHONE", title: "", content: "客户沟通", status: "已完成", occurredAt: 过(119), createdAt: 过(119) } });
+      await 三态夜扫(new Date(过(120).getTime() - 8 * 3600_000));
+      const 早 = new Date(过(120).getTime() - 3600_000);
+      await prisma.followUp.create({ data: { customerId: 客户, ownerId: 人.乙, type: "PHONE", title: "", content: "跟进项目", status: "已完成", occurredAt: 早, createdAt: 早, projectNode: { create: { projectId: 项目, node: "初步接触" } } } });
+      await 钟上三态提醒(过(120));
+      await 等通知推完();
+      expect(await 冷行(人.甲, 120)).toEqual([]);
+      expect(await 冷行(人.乙, 120)).toEqual([]);
+    });
+
+    it("并发：同一天夜扫 / 汇总重跑 + 水位被清，同一人同一天仍只有 1 条汇总、冷行不重复", async () => {
+      await 跑(120);
+      await 跑(120);
+      await setSetting("entTriNoticeDay", "");
+      await 钟上三态提醒(过(120));
+      await 等通知推完();
+      expect(await 当天汇总(人.甲, 120)).toHaveLength(1);
+      expect(await 冷行(人.甲, 120)).toHaveLength(1);
+    });
+  });
 });
