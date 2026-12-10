@@ -52,6 +52,7 @@ beforeEach(async () => {
     });
   // 项目甲：市场建、转给乙（创建人只读）；项目乙：市场建、自己负责
   const 甲 = await 建("转出的项目", 乙.id, 5000, "已生效");
+  await prisma.project.update({ where: { id: 甲.id }, data: { invoiced: true, invoicedAt: new Date(0), invoicedById: 乙.id } });
   await 建("自己的项目", 市场.id, 300, "已生效");
   await prisma.entProjectPayment.create({ data: { projectId: 甲.id, paidAt: new Date(), currency: "CNY", amount: 1000, userId: 乙.id } });
 });
@@ -66,6 +67,8 @@ describe("query_records：创建人只读的项目不给钱和合同状态", () 
     const 自 = d.结果!.find((x) => x["项目名称"] === "自己的项目")!;
     expect(转).toBeTruthy();
     for (const k of ["商机金额", "合同金额", "合同状态"]) expect(转[k]).toBeNull();
+    expect(转["是否已开票"]).toBeNull(); // E-1122：已开票同钱一样不给创建人
+    expect(转["勾已开票的时间"]).toBeNull();
     expect(自["合同金额"]).toBe(300);
     expect(自["合同状态"]).toBe("已生效");
     expect(JSON.stringify(d.订单金额合计)).not.toContain("5300");
@@ -89,6 +92,7 @@ describe("query_records：创建人只读的项目不给钱和合同状态", () 
     const r = await 跑("query_records", { 表: "项目", 取: 20 }, 乙);
     const 转 = (r.data as 数据).结果!.find((x) => x["项目名称"] === "转出的项目")!;
     expect(转["合同金额"]).toBe(5000);
+    expect(转["是否已开票"]).toBe(true);
     const 回 = await 跑("query_records", { 表: "项目回款" }, 乙);
     expect((回.data as 数据).总数).toBe(1);
   });

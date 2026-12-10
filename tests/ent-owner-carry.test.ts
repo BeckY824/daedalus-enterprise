@@ -1107,7 +1107,9 @@ describe("「我分出去的」显示随客户走的项目（标「随客户」�
     const q = await 项目(c, 市场.id);
     expect(await 以(市场, () => 分配线索({ projectId: q, toUserId: 甲.id }))).toMatchObject({ ok: true });
     // 客户转回市场（带原负责人甲的项目），市场再新分一条给乙：q 这回是随客户走的
-    expect(await 以(总管, () => assignSalesOwner([c], 市场.id, null, undefined, { 说明: "测试原因" }))).toMatchObject({ ok: true });
+    // T-0226：已分出的项目不能再经转让入口换成市场负责人（会被拦），这里直接写库造「转回市场」的老状态（守卫只拦新写入，库里已有的不改）
+    await prisma.customer.update({ where: { id: c }, data: { salesOwnerId: 市场.id } });
+    await prisma.project.updateMany({ where: { customerId: c, ownerId: 甲.id }, data: { ownerId: 市场.id } });
     const q2 = await 项目(c, 市场.id);
     await new Promise((r) => setTimeout(r, 5));
     expect(await 以(市场, () => 分配线索({ projectId: q2, toUserId: 乙.id }))).toMatchObject({ ok: true });

@@ -1,0 +1,31 @@
+/**
+ * 数据统计起算日（E-1107 第 4 题、E-1111 第 6 题，T-0220）：系统设置里系统管理员可改的一格。
+ * 存北京日期（YYYY-MM-DD）；空 = 不启用，统计和没这一格时完全一样。**代码里不写死任何日期**，生效只靠这一格。
+ *
+ * 口径：项目建档日（createdAt，导入的是原表日期）在起算日（北京 00:00）之前的项目，只留存、不进数据页「数据」页签的统计
+ * （阶段 / 节点 / 结局 / 公海 / 漏斗 / 线索瀑布 / 按人 / 新建 / 转商机 / 转订单 / 成功交付 / 顶部概况的在跟与回款）；起算日当天 00:00 起建档的计入。
+ * 受影响与不改的入口清单见 PR 正文。纯函数，不连库（客户端组件也引它）；读库的在 stats-start.ts。
+ */
+import type { Prisma } from "@/generated/prisma";
+/** 北京日（与 cn-workday 的 北京日 同式；那份文件连着 settings / prisma，客户端组件不能引） */
+const 北京日 = (t: Date): string => new Date(t.getTime() + 8 * 3_600_000).toISOString().slice(0, 10);
+
+export const 统计起算key = "enterprise.stats.startFrom";
+
+/** 北京日期（YYYY-MM-DD）→ 那天北京 00:00 的时刻；不是真有的日期 = null */
+export function 起算时刻(日: unknown): Date | null {
+  if (typeof 日 !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(日)) return null;
+  const t = new Date(`${日}T00:00:00+08:00`);
+  return Number.isNaN(t.getTime()) || 北京日(t) !== 日 ? null : t;
+}
+
+/** 起算日在「今天」（按传入时钟的北京日）之后：保存允许，但要提示到那天之前数据页统计都为 0。今天本身、过去 = false；坏日期 = false */
+export function 起算在今天之后(日: string, 现在: Date): boolean {
+  return !!起算时刻(日) && 日 > 北京日(现在);
+}
+
+/** 统计用的项目条件：建档在起算日之前的不进；没设 = undefined（不加条件，和原来一样） */
+export function 起算条件(日: string | null): Prisma.ProjectWhereInput | undefined {
+  const t = 日 ? 起算时刻(日) : null;
+  return t ? { createdAt: { gte: t } } : undefined;
+}

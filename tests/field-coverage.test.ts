@@ -445,6 +445,10 @@ const 派生: Record<string, Record<string, string>> = {
     userId: "用户，随冻结抄来",
     points: "实耗点数，结算时定",
     frozen: "结算当时的冻结额，随冻结抄来",
+    tokensIn: "输入 token，结算时按回包 usage 写（T-0208）；拿不到留空、不估算",
+    tokensOut: "输出 token，同上",
+    tokens: "合计 token，同上；这次有任何一次调用没带 usage 就留空",
+    model: "模型名（多个逗号分隔），结算时按本次调用写",
   },
   EntCreditRefund: {
     holdId: "退回的是哪笔冻结，退回时定（唯一）",

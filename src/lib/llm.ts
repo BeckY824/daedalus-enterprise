@@ -353,7 +353,7 @@ async function chatMessagesOnce(cfg: LlmConfig, messages: ToolMessage[], opts: C
 
   // 成本账。fire-and-forget，不 await、不判断成败——记不上不该影响这次回答
   await 记托管版一次(data, model, opts.feature);
-  记模型用量(res, (data as { usage?: unknown }).usage, (data.choices?.[0]?.message?.content ?? "").length);
+  记模型用量(res, (data as { usage?: unknown }).usage, (data.choices?.[0]?.message?.content ?? "").length, model);
 
   const choice = data.choices?.[0];
   const content = (choice?.message?.content ?? "").trim();
@@ -440,7 +440,7 @@ export async function chatTools(
   }>(res);
   await 记托管版一次(data, opts.model ?? cfg.model, opts.feature);
   const m = data.choices?.[0]?.message;
-  记模型用量(res, (data as { usage?: unknown }).usage, (m?.content ?? "").length + (当前计量() && m?.tool_calls ? JSON.stringify(m.tool_calls).length : 0));
+  记模型用量(res, (data as { usage?: unknown }).usage, (m?.content ?? "").length + (当前计量() && m?.tool_calls ? JSON.stringify(m.tool_calls).length : 0), opts.model ?? cfg.model);
   const toolCalls = m?.tool_calls ?? [];
   const text = (m?.content ?? "").trim();
   /*
@@ -471,7 +471,7 @@ export async function chatTextStream(messages: ToolMessage[], opts: ChatOpts, on
     const data = (await res.json().catch(() => null)) as { choices?: { message?: { content?: string } }[]; usage?: unknown } | null;
     const text = (data?.choices?.[0]?.message?.content ?? "").trim();
     if (text) onToken(text);
-    记模型用量(res, data?.usage, text.length);
+    记模型用量(res, data?.usage, text.length, opts.model ?? cfg.model);
     return text;
   }
   const reader = res.body.getReader();
@@ -485,13 +485,13 @@ export async function chatTextStream(messages: ToolMessage[], opts: ChatOpts, on
     }
     if (!state.complete) throw new Error("Incomplete stream");
     // 计量模式流式请求带了 stream_options.include_usage；中转站不认或没回 usage 时按字符估（见 credit-meter-ctx）
-    记模型用量(res, (state.usage as { usage?: unknown } | undefined)?.usage, state.text.length);
+    记模型用量(res, (state.usage as { usage?: unknown } | undefined)?.usage, state.text.length, opts.model ?? cfg.model);
     return state.text.trim();
   } catch (e) {
     // 读流时撞上总超时（E-771 第 2 条）：这一次不扣点——不记用量，打超时记号，计量外壳整笔退回
     if (e instanceof Error && e.name === "TimeoutError") throw 标超时(new Error(state.text ? "回答写到一半断了（网络不稳），上面是已经写出来的部分，可以再问一次" : "回答还没开始就断了（网络不稳），再问一次试试"));
     // 已经收到的字也是花了钱的：断开前按已写出的字符记一笔用量（计量时外层按累计结算，不退回）
-    if (state.text) 记模型用量(res, undefined, state.text.length);
+    if (state.text) 记模型用量(res, undefined, state.text.length, opts.model ?? cfg.model);
     if (e instanceof Error && e.name === "AbortError") throw e;
     throw new Error(state.text ? "回答写到一半断了（网络不稳），上面是已经写出来的部分，可以再问一次" : "回答还没开始就断了（网络不稳），再问一次试试");
   } finally { await reader.cancel().catch(() => {}); reader.releaseLock(); }
