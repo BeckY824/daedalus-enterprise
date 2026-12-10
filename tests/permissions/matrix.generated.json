@@ -240,7 +240,7 @@
       "src/lib/enterprise/settings-scope.ts": "5288fe1abd40e87b",
       "src/lib/enterprise/switch-table.ts": "457e8290e23ada31",
       "src/lib/enterprise/tri-state-hold.ts": "72f5abdcc8b3d35f",
-      "src/lib/enterprise/tri-state-onsite.ts": "3083b2605110a261",
+      "src/lib/enterprise/tri-state-onsite.ts": "db17cbff722e6b74",
       "src/lib/enterprise/view-as-menu.ts": "d8633a8ad1f32eda",
       "src/lib/enterprise/view-as.ts": "059775a6d272d393",
       "src/lib/enterprise/visibility.ts": "7ba8aefc52c70a11",
