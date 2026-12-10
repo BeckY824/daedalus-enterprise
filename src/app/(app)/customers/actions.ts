@@ -38,6 +38,7 @@ import { recordAudit, describeCustomerChanges } from "@/lib/audit";
 import { 接手方已有效沟通, 接手方在跟进话, 原负责人停用话, 能撤回的转让, 理由上限 } from "@/lib/enterprise/line-withdraw";
 import { notify } from "@/lib/enterprise/notify";
 import { 唯一负责人, 不能当负责人, 不能接收 } from "@/lib/owners";
+import { 客户分出后只能销售 } from "@/lib/enterprise/owner-sales-only";
 import { getBusiness } from "@/lib/business";
 import { 写签约金额, 带币种, 商机币种, 签约币种, 签约金额, 签约合计 } from "@/lib/money-db";
 import { 金额 as 显示金额, 是币种, 规整币种 } from "@/lib/currency";
@@ -758,6 +759,8 @@ export async function saveCustomer(input: CustomerInput, 接着?: unknown, 入�
     // 编辑换负责人、新建给别人 = 接收，回收暂停的人也挡（Even：暂停接收新的分配和转让）；新建给自己不挡
     const 不行 = 改前 || salesOwnerId !== me.id ? await 不能接收(salesOwnerId) : await 不能当负责人(salesOwnerId);
     if (不行) return { ok: false, error: 不行 };
+    // T-0226：已分出的客户负责人只能是销售（编辑客户换负责人）
+    if (改前) { const 非销售 = await 客户分出后只能销售(salesOwnerId, [改前.id]); if (非销售) return { ok: false, error: 非销售 }; }
     // E-926 二：公海转回冷却（先回收暂停、再冷却）
     if (改前) { const 冷却满 = await 客户冷却问题([改前.id], salesOwnerId, me.id); if (冷却满) return { ok: false, error: 冷却满 }; }
   }
@@ -1508,6 +1511,9 @@ async function assignSalesOwner内(ids: string[], salesOwnerId: string, 原因?:
   // 没设角色的人、只读管理员不能接（交接也一样，原来能交接给管理员，11-03 完成度 C3-1）
   const 不行 = await 不能接收(salesOwnerId);
   if (不行) return { ok: false, error: 不行 };
+  // T-0226：已分出的客户负责人只能是销售（批量转让 / 单个转让 / 客户页转让都走这里）
+  const 非销售 = await 客户分出后只能销售(salesOwnerId, ids);
+  if (非销售) return { ok: false, error: 非销售 };
   // E-926 二：公海转回冷却（先回收暂停、再冷却）；本人转给原负责人的也算（他被收回过）
   const 冷却满 = await 客户冷却问题(ids, salesOwnerId, me.id);
   if (冷却满) return { ok: false, error: 冷却满 };
@@ -2408,6 +2414,8 @@ export async function patchCustomer(id: string, key: PatchableKey, value: string
     if (typeof v !== "string" || !v || !(await 在职(v))) return { ok: false, error: "负责人不存在或已停用" };
     const 不行 = await 不能接收(v);
     if (不行) return { ok: false, error: 不行 };
+    const 非销售 = await 客户分出后只能销售(v, [id]); // T-0226：就地改负责人
+    if (非销售) return { ok: false, error: 非销售 };
     const 冷却满 = await 客户冷却问题([id], v, me.id); // E-926 二：先回收暂停、再冷却
     if (冷却满) return { ok: false, error: 冷却满 };
     const 验 = await 验证中挡([id], v);

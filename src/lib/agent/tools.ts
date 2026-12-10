@@ -70,8 +70,8 @@ import { 项目写工具 } from "./project-tools";
 import { explain_system_usage } from "./usage-tool";
 import { 常用沟通方式of } from "../follow-habit-db";
 
-/** E-846 创建人只读视图里不给的列（项目表）：钱、合同状态 */
-const 创建人钱列 = new Set(["amount", "contractAmount", "depositAmount", "brokerFee", "otherFee", "contractStatus"]);
+/** E-846 创建人只读视图里不给的列（项目表）：钱、合同状态、已开票（E-1122） */
+const 创建人钱列 = new Set(["amount", "contractAmount", "depositAmount", "brokerFee", "otherFee", "contractStatus", "invoiced", "invoicedAt"]);
 /** 带项目钱的表：回款、提成、提成分配（只因创建人看得到的项目不出行） */
 const 创建人钱表 = new Set(["项目回款", "提成", "提成分配"]);
 

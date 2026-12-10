@@ -157,7 +157,7 @@ export type 收口结果 = { 状态: "已结算"; 实耗: number; 冻结: number
  * 待 Even 定：冻结已被「超时退回」收口之后，AI 才真的返回、迟到的结算拿到「已处理」——这次消耗目前**不记账**。
  * 另一种口径是超时退回后迟到结算仍补记一笔（超额部分照扣）；没定之前按「已处理」返回。
  */
-export async function 结算(冻结id: string, 实耗: number): Promise<Extract<收口结果, { 状态: "已结算" | "已处理" | "没有这笔冻结" }>> {
+export async function 结算(冻结id: string, 实耗: number, 用量?: { 输入token?: number | null; 输出token?: number | null; token?: number | null; 模型?: string | null }): Promise<Extract<收口结果, { 状态: "已结算" | "已处理" | "没有这笔冻结" }>> {
   要整数(实耗, "实耗点数", true);
   return 查完再写(async (tx) => {
     const h = await tx.entCreditHold.findUnique({ where: { id: 冻结id } });
@@ -166,7 +166,7 @@ export async function 结算(冻结id: string, 实耗: number): Promise<Extract<
     if (r.count === 0) return { 状态: "已处理" as const };
     const 差 = h.points - 实耗; // 正 = 退回余额，负 = 超额补扣
     const a = 差 === 0 ? await tx.entCreditAccount.findUniqueOrThrow({ where: { id: h.accountId } }) : await tx.entCreditAccount.update({ where: { id: h.accountId }, data: { balance: { increment: 差 } } });
-    await tx.entCreditSettle.create({ data: { holdId: h.id, entry: h.entry, userId: h.userId, points: 实耗, frozen: h.points } });
+    await tx.entCreditSettle.create({ data: { holdId: h.id, entry: h.entry, userId: h.userId, points: 实耗, frozen: h.points, tokensIn: 用量?.输入token ?? null, tokensOut: 用量?.输出token ?? null, tokens: 用量?.token ?? null, model: 用量?.模型 ?? null } });
     return { 状态: "已结算" as const, 实耗, 冻结: h.points, 超额: Math.max(0, -差), 余额: a.balance };
   });
 }

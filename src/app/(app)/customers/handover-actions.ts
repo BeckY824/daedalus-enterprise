@@ -21,6 +21,7 @@ import { 停用分拣, 停用方式们, type 停用方式 } from "@/lib/offboard
 import { 离职转给接手人, 离职放进公海 } from "@/lib/offboard-move";
 import { 交接卡点 } from "@/lib/project/blocker";
 import { 带走并记下在事务里 } from "@/lib/carry-over-db";
+import { 交接分出后只能销售 } from "@/lib/enterprise/owner-sales-only";
 import { 持有上限起点, 整批核上限, 整批或不做 } from "@/lib/project/db";
 import { 查完再写 } from "@/lib/check-then-write";
 import { 客户有验证中线索 } from "@/lib/project/lead-verify-guard";
@@ -291,6 +292,11 @@ export async function 确认交接(id: string): Promise<结果> {
       : (公海分不给话(me, await 权限组织(), me.id) ?? (await 回收暂停问题(me.id)));
     if (不行) return { ok: false, error: `你现在接不了这笔${h.kind === "离职" ? "离职" : ""}交接（${不行}）；交接还在等确认，请发起人改接手人或撤回` };
   }
+  // T-0226：已分出的客户 / 项目，接手人只能是销售（确认那一刻再核；发起时没拦住的、发起后被改了角色的都在这里挡）
+  {
+    const 非销售 = await 交接分出后只能销售(me.id, { 客户: 读ids(h.customerIds), 项目: 读ids(h.projectIds), ...(h.kind === "离职" && h.way === "全部" ? { 名下全部: h.fromUserId } : {}) });
+    if (非销售) return { ok: false, error: `你现在接不了这笔${h.kind === "离职" ? "离职" : ""}交接（${非销售}）；交接还在等确认，请发起人改接手人或撤回` };
+  }
   // E-926 二：公海转回冷却（先回收暂停、再冷却）：这笔里有被收回过的、冷却期内的，接手人不能是原负责人
   {
     const 经上级 = h.byUserId !== h.fromUserId;
@@ -465,6 +471,10 @@ export async function 改接手人(id: string, toUserId: string): Promise<结果
   if (!新?.active) return { ok: false, error: "该成员不存在或已停用，请选择一位在职成员" };
   const 不行 = (离职 ? await 公海分不给话(me, await 权限组织(), toUserId) : await 不能当负责人(toUserId)) ?? (await 回收暂停问题(toUserId));
   if (不行) return { ok: false, error: 不行 };
+  { // T-0226：改接手人也核已分出只能给销售
+    const 非销售 = await 交接分出后只能销售(toUserId, { 客户: 读ids(h.customerIds), 项目: 读ids(h.projectIds), ...(离职 && h.way === "全部" ? { 名下全部: h.fromUserId } : {}) });
+    if (非销售) return { ok: false, error: 非销售 };
+  }
   {
     const 经上级 = 离职 || h.byUserId !== h.fromUserId;
     const 冷 = (离职 && h.way === "全部" ? await 名下冷却问题(h.fromUserId, toUserId, me.id, undefined, 经上级) : null) ?? (await 客户冷却问题(读ids(h.customerIds), toUserId, me.id, undefined, 经上级)) ?? (await 项目冷却问题(读ids(h.projectIds), toUserId, me.id, undefined, 经上级)); // E-926 二

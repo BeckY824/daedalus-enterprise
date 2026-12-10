@@ -217,14 +217,17 @@ describe("停用清点", () => {
     await 项目("别处线索", 乙, 丙的客户.id);
     await 项目("别处订单", 乙, 丙的客户.id, "订单", "签约");
 
+    // T-0226：订单阶段的项目已分出，接手人只能是销售（总管理甲不行），另造一位销售接
+    const 接手 = (await prisma.user.create({ data: { email: "ding", name: "丁", title: "", role: "SALES", password: "x" } })).id;
+    await prisma.entMember.create({ data: { userId: 接手, bizRole: "sales" } });
     const 点 = await 停用清点(乙);
     // 本来在公海的那位不算、不转（11-03 完成度 C4-1）；他客户上同事负责的项目不算、不转（P-转-07，11-05）
     expect(点).toEqual({ ok: true, 原地: { 客户: 2, 项目: 2 }, 录音: 0 });
 
-    await 离职全部交给(乙, 甲);
-    expect(await prisma.customer.count({ where: { salesOwnerId: 甲 } })).toBe(2);
+    await 离职全部交给(乙, 接手);
+    expect(await prisma.customer.count({ where: { salesOwnerId: 接手 } })).toBe(2);
     expect(await prisma.customerPool.count()).toBe(1);
-    expect(await prisma.project.count({ where: { ownerId: 甲 } })).toBe(2);
+    expect(await prisma.project.count({ where: { ownerId: 接手 } })).toBe(2);
     expect((await 项目of(同事的.id)).ownerId).toBe(丙);
   });
 
