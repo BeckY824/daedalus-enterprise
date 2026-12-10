@@ -256,7 +256,7 @@
       "src/lib/enterprise/tri-state-onsite.ts": "db17cbff722e6b74",
       "src/lib/enterprise/view-as-menu.ts": "d8633a8ad1f32eda",
       "src/lib/enterprise/view-as.ts": "059775a6d272d393",
-      "src/lib/enterprise/visibility.ts": "830079f52d6c01ee",
+      "src/lib/enterprise/visibility.ts": "832e88a86d2660ff",
       "src/lib/favorites.ts": "299668641b42328e",
       "src/lib/owners.ts": "ee71d6f51a7209d5",
       "src/lib/project/after-create-assign.ts": "980f4a41f79d4ebf",
