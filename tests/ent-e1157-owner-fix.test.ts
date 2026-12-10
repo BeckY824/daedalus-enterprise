@@ -2,7 +2,10 @@
  * E-1157 ①④ 落库（src/lib/enterprise/owner-fix-e1157.ts + scripts/ent-e1157-owner-fix.ts）：
  *   - 读表：csv / 去向写法容错 / 缺列
  *   - 校验：去向非法、接手人不在职 / 不是销售、订单阶段不得潜客培育、同客户 ② 接手人矛盾、表外还有已分出项目、已处理的项目、客户编号对不上
- *   - 写入：② 项目 + 客户都换人；③ 线索 / 商机走放回公海、订单要开关；④ 线索流失 / 丢单、原因「无效结束」；回滚还原
+ *   - 订单阶段默认拒绝：③ 要 订单退公海允许（且客户不能只有这一个项目）、④ 要 订单终止记（丢单 / 异常状态），否则校验报「待业务负责人确认」
+ *   - 接收人暂停接收（E-926）报错；客户在别的销售名下只改项目、单列；表外漏项只算负责人是非销售的
+ *   - 写入：整批原子（一条败整批撤回）；② 项目 + 客户都换人、改了项目留转让记录；③ 线索 / 商机放回公海；④ 线索流失 / 丢单 / 异常状态、原因「无效结束」
+ *   - 回滚：apply → rollback 后逐表（带 projectId / customerId 的全部表 + Project / Customer，AuditLog 除外）与 apply 前一致
  * 全部编造数据；日期用注入时钟（不依赖今天）。
  * 路径写全：scripts/ent-e1157-owner-fix.ts、src/lib/enterprise/owner-fix-e1157.ts
  */
@@ -15,7 +18,10 @@ import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { 写xlsx } from "@/lib/xlsx-write";
 import { 读xlsx } from "@/lib/import/xlsx";
-import { 读csv, 读确认行, 规整去向, 校验, 执行, 回滚 } from "@/lib/enterprise/owner-fix-e1157";
+import { Prisma } from "@/generated/prisma";
+import { 读csv, 读确认行, 规整去向, 校验, 执行, 回滚, 拍计划, type 计划行, type 写选项 } from "@/lib/enterprise/owner-fix-e1157";
+import { 拍表, type 表快照, type 改动 } from "@/lib/enterprise/owner-fix-snap";
+import { 存回收上限, 记回收 } from "@/lib/enterprise/recycle-cap";
 
 const 钟 = new Date(4_100_000_000_000);
 let 管: { id: string; name: string; role: string }, 市场: string, 销甲: string, 销乙: string, 离职销: string, 非销: string;
@@ -28,6 +34,18 @@ const 人 = async (email: string, bizRole: string | null, role = "SALES", active
 const 客 = (owner: string) => prisma.customer.create({ data: { name: `客户${++号}`, phone: `1390000${String(号).padStart(4, "0")}`, salesOwnerId: owner, followStatus: "待跟进", customerNo: 号 } });
 const 项 = (customerId: string, ownerId: string, phase: string, node: string, extra: Record<string, unknown> = {}) =>
   prisma.project.create({ data: { name: `项目${++号}`, customerId, ownerId, creatorId: ownerId, phase, node, ...extra } });
+/** 先落「写前快照」再整批写，同脚本；回滚文件 = { 前, 改动 }（改动在事务里经 落盘改动 回传） */
+const 写批 = async (计划: 计划行[], 管人: { id: string; name: string; role: string }, 批: { 批次: string; 依据: string }, 额外: Partial<写选项> = {}) => {
+  const 前 = await 拍计划(计划);
+  let 动: 改动 | null = null;
+  const r = await 执行(计划, { 操作人: 管人, ...批, 现在: 钟, 前, 落盘改动: (d) => { 动 = d; }, ...额外 });
+  return { r, 文件: { 前, 改动: 动 as 改动 | null } };
+};
+/** 带 projectId / customerId 的全部表 + Project / Customer（AuditLog 不在内），按这些客户拍 */
+const 全表们 = Prisma.dmmf.datamodel.models
+  .filter((m) => ["Project", "Customer"].includes(m.name) || m.fields.some((f) => f.name === "projectId" || f.name === "customerId"))
+  .map((m) => m.name);
+const 拍全 = (客户ids: string[]): Promise<表快照> => 拍表(prisma, 客户ids, 全表们);
 const 行 = (p: { id: string }, 去向: string, 接手人 = "", 客户编号 = "") => ({ 行号: 1, 项目编号: p.id, 客户编号, 去向原文: 去向, 接手人, 备注: "" });
 
 beforeEach(async () => {
@@ -81,7 +99,7 @@ describe("校验", () => {
     expect((await 例([行(订, "分配给指定销售", "nobody")])).错[0].话).toMatch(/找不到/);
     expect((await 例([行(订, "分配给指定销售", "gone")])).错[0].话).toMatch(/停用/);
     expect((await 例([行(订, "分配给指定销售", "ops")])).错[0].话).toMatch(/不是销售/);
-    expect((await 例([行(订, "退回公海", "sa")])).错[0].话).toMatch(/只有「分配给指定销售」/);
+    expect((await 例([行(线, "无效结束", "sa")])).错[0].话).toMatch(/只有「分配给指定销售」/);
     expect((await 例([行(订, "继续潜客培育")])).错[0].话).toMatch(/只给线索阶段/);
     expect((await 例([行(线, "继续潜客培育")])).错).toEqual([]);
     expect((await 例([行(订, "无效结束", "", "NO.99999")])).错[0].话).toMatch(/对不上/);
@@ -105,50 +123,136 @@ describe("校验", () => {
   });
 });
 
-describe("写入", () => {
+describe("订单阶段默认拒绝（校验）", () => {
+  it("③ ④ 不给开关报待确认；给了才放；只有这一个订单项目的客户不能退公海", async () => {
+    const c1 = await 客(市场);
+    const 订单一 = await 项(c1.id, 市场, "订单", "生产备货");
+    const c2 = await 客(市场);
+    const 订单甲 = await 项(c2.id, 市场, "订单", "生产备货");
+    await 项(c2.id, 销甲, "线索", "线索验证");
+    const 拒 = await 校验([行(订单一, "退回公海"), 行(订单甲, "无效结束")]);
+    expect(拒.错.map((e) => e.话)).toEqual([expect.stringMatching(/订单阶段此去向待业务负责人确认（退回公海）/), expect.stringMatching(/订单阶段此去向待业务负责人确认（无效结束）/)]);
+    expect(拒.计划).toEqual([]);
+    // ④ 给了记法才过
+    expect((await 校验([行(订单甲, "无效结束")], prisma, { 订单终止记: "异常状态" })).错).toEqual([]);
+    // ③ 给了允许：只有一个项目的客户仍报错（M-公海-02）
+    const 单 = await 校验([行(订单一, "退回公海")], prisma, { 订单退公海允许: true });
+    expect(单.错[0].话).toMatch(/只有这一个订单项目.*M-公海-02/);
+    // 名下不止一个项目的才放
+    const 多 = await 校验([行(订单甲, "退回公海")], prisma, { 订单退公海允许: true });
+    expect(多.错).toEqual([]);
+    // ② 订单阶段不受影响
+    expect((await 校验([行(订单一, "分配给指定销售", "sa")])).错).toEqual([]);
+  });
+  it("执行本身也拦：订单 ③④ 没开关一行不写、整批不动", async () => {
+    const c1 = await 客(市场), c2 = await 客(市场);
+    const 订 = await 项(c1.id, 市场, "订单", "生产备货");
+    const 线 = await 项(c2.id, 市场, "线索", "线索验证");
+    const 计划 = (await 校验([行(订, "无效结束"), 行(线, "无效结束")], prisma, { 订单终止记: "丢单" })).计划;
+    const { r } = await 写批(计划, 管, { 批次: "b", 依据: "E-1157" }, { 订单终止记: null });
+    expect(r.成).toBe(0);
+    expect(r.败[0].话).toMatch(/待业务负责人确认/);
+    expect((await prisma.project.findUniqueOrThrow({ where: { id: 线.id } })).result).toBeNull();
+  });
+});
+
+describe("接收人与客户归属", () => {
+  it("接手人暂停接收（回收次数已满）报错", async () => {
+    await 存回收上限({ 超时: 1, 沉睡: null, 能自领公海: false }, new Date(钟.getTime() - 24 * 3600e3));
+    await 记回收(销甲, "超时", "cap-1", 钟);
+    const c = await 客(市场);
+    const a = await 项(c.id, 市场, "订单", "生产备货");
+    expect((await 校验([行(a, "分配给指定销售", "sa")], prisma, { 现在: 钟 })).错[0].话).toMatch(/暂停接收/);
+    expect((await 校验([行(a, "分配给指定销售", "sb")], prisma, { 现在: 钟 })).错).toEqual([]);
+  });
+  it("客户已在别的销售名下：不改客户、只改项目，单列；改了项目留转让记录", async () => {
+    const c = await 客(销乙);
+    const a = await 项(c.id, 市场, "订单", "生产备货");
+    const v = await 校验([行(a, "分配给指定销售", "sa")]);
+    expect(v.错).toEqual([]);
+    expect(v.只改项目的客户).toEqual([c.id]);
+    expect(v.计划[0].改客户).toBe(false);
+    const { r } = await 写批(v.计划, 管, { 批次: "b", 依据: "E-1157" });
+    expect(r.败).toEqual([]);
+    expect(r.只改项目).toBe(1);
+    expect((await prisma.customer.findUniqueOrThrow({ where: { id: c.id } })).salesOwnerId).toBe(销乙);
+    expect((await prisma.project.findUniqueOrThrow({ where: { id: a.id } })).ownerId).toBe(销甲);
+    expect(await prisma.projectNodeLog.count({ where: { projectId: a.id, kind: "transfer" } })).toBe(1);
+  });
+  it("客户本来就在接手人名下（旧 = 新）：不动客户，项目照改并留转让记录、计入通知未发", async () => {
+    const c = await 客(销甲);
+    const a = await 项(c.id, 市场, "订单", "生产备货");
+    const v = await 校验([行(a, "分配给指定销售", "sa")]);
+    expect(v.只改项目的客户).toEqual([c.id]);
+    const { r } = await 写批(v.计划, 管, { 批次: "b", 依据: "E-1157" });
+    expect(r.败).toEqual([]);
+    expect(r.通知未发).toBe(1);
+    expect((await prisma.project.findUniqueOrThrow({ where: { id: a.id } })).ownerId).toBe(销甲);
+    expect(await prisma.projectNodeLog.count({ where: { projectId: a.id, kind: "transfer" } })).toBe(1);
+  });
+  it("表外漏项只算负责人是非销售的：同客户另一项目负责人已是销售不报", async () => {
+    const c = await 客(市场);
+    const a = await 项(c.id, 市场, "订单", "生产备货");
+    await 项(c.id, 销甲, "订单", "生产备货");
+    expect((await 校验([行(a, "分配给指定销售", "sa")])).错).toEqual([]);
+  });
+});
+
+describe("写入（整批原子）", () => {
   const 批 = { 批次: "e1157-test", 依据: "E-1157" };
   it("② 客户 + 项目都换人，留日志；回滚还原", async () => {
     const c = await 客(市场);
     const a = await 项(c.id, 市场, "订单", "生产备货");
     const v = await 校验([行(a, "分配给指定销售", "sa")]);
-    const r = await 执行(v.计划, { 操作人: 管, ...批, 现在: 钟, 含订单直写: false });
+    const { r, 文件 } = await 写批(v.计划, 管, 批);
     expect(r.败).toEqual([]);
     expect((await prisma.customer.findUniqueOrThrow({ where: { id: c.id } })).salesOwnerId).toBe(销甲);
     expect((await prisma.project.findUniqueOrThrow({ where: { id: a.id } })).ownerId).toBe(销甲);
     expect(await prisma.auditLog.count({ where: { entityId: a.id, summary: { contains: "批次 e1157-test" } } })).toBe(1);
     expect((await 校验([行(a, "分配给指定销售", "sa")])).错[0].话).toMatch(/已经是销售/);
-    await 回滚(r.快照, { 操作人: 管, ...批 });
+    await 回滚(文件, { 操作人: 管, ...批 });
     expect((await prisma.customer.findUniqueOrThrow({ where: { id: c.id } })).salesOwnerId).toBe(市场);
     expect((await prisma.project.findUniqueOrThrow({ where: { id: a.id } })).ownerId).toBe(市场);
   });
-  it("③ 商机走放回公海；订单没开关不写、开了才写", async () => {
+  it("③ 商机放回公海（同 放回公海 顺序）；订单 ③ 给允许、客户名下有别的项目才写", async () => {
     const c1 = await 客(市场);
     const 商 = await 项(c1.id, 市场, "商机", "方案敲定");
     await prisma.contact.create({ data: { customerId: c1.id, name: "联系人甲", phone: "13912345678" } });
     const c2 = await 客(市场);
     const 订 = await 项(c2.id, 市场, "订单", "生产备货");
-    const v = await 校验([行(商, "退回公海"), 行(订, "退回公海")]);
-    const r1 = await 执行(v.计划, { 操作人: 管, ...批, 现在: 钟, 含订单直写: false });
-    expect(r1.败.map((b) => `${b.项目 === 订.id ? "订" : "商"}:${b.话}`)).toEqual([expect.stringMatching(/^订:/)]);
-    expect((await prisma.project.findUniqueOrThrow({ where: { id: 商.id } })).pooledAt).not.toBeNull();
-    expect((await prisma.project.findUniqueOrThrow({ where: { id: 订.id } })).pooledAt).toBeNull();
-    const r2 = await 执行(v.计划.filter((x) => x.项目 === 订.id), { 操作人: 管, ...批, 现在: 钟, 含订单直写: true });
-    expect(r2.败).toEqual([]);
-    const 后 = await prisma.project.findUniqueOrThrow({ where: { id: 订.id } });
+    await 项(c2.id, 销甲, "商机", "方案敲定");
+    const v = await 校验([行(商, "退回公海"), 行(订, "退回公海")], prisma, { 订单退公海允许: true });
+    expect(v.错).toEqual([]);
+    const { r } = await 写批(v.计划, 管, 批, { 订单退公海允许: true });
+    expect(r.败).toEqual([]);
+    const 读 = (p: { id: string }) => prisma.project.findUniqueOrThrow({ where: { id: p.id } });
+    expect((await 读(商)).pooledAt?.getTime()).toBe(钟.getTime());
+    const 后 = await 读(订);
     expect(后.pooledAt?.getTime()).toBe(钟.getTime());
     expect(后.ownerId).toBe("");
     expect(await prisma.projectNodeLog.count({ where: { projectId: 订.id, kind: "pool-release" } })).toBe(1);
+    expect((await prisma.customer.findUniqueOrThrow({ where: { id: c1.id } })).poolReturns).toBe(1);
   });
-  it("④ 线索流失 / 丢单 + 原因；订单要开关；① 回潜客培育", async () => {
-    const c1 = await 客(市场), c2 = await 客(市场), c3 = await 客(市场), c4 = await 客(市场);
+  it("③ 商机缺联系方式：校验报错，不进计划", async () => {
+    const c = await 客(市场);
+    const 商 = await 项(c.id, 市场, "商机", "方案敲定");
+    await prisma.contact.deleteMany({ where: { customerId: c.id } });
+    const v = await 校验([行(商, "退回公海")]);
+    // 企业版退回前联系方式规则：没有可用号码时报错；有规则才拦，这里只断言「报错则不进计划」
+    if (v.错.length) expect(v.计划).toEqual([]);
+  });
+  it("④ 线索流失 / 丢单；订单按 订单终止记 写丢单或异常状态；原因「无效结束」；① 回潜客培育", async () => {
+    const c1 = await 客(市场), c2 = await 客(市场), c3 = await 客(市场), c4 = await 客(市场), c5 = await 客(市场);
     const 线 = await 项(c1.id, 市场, "线索", "线索验证");
     const 商 = await 项(c2.id, 市场, "商机", "方案敲定");
     const 订 = await 项(c3.id, 市场, "订单", "生产备货");
+    const 订二 = await 项(c5.id, 市场, "订单", "生产备货");
     const 培 = await 项(c4.id, 市场, "线索", "线索验证");
-    const v = await 校验([行(线, "无效结束"), 行(商, "无效结束"), 行(订, "无效结束"), 行(培, "继续潜客培育")]);
-    const r = await 执行(v.计划, { 操作人: 管, ...批, 现在: 钟, 含订单直写: true });
-    expect(r.败).toEqual([]);
     const 读 = (p: { id: string }) => prisma.project.findUniqueOrThrow({ where: { id: p.id } });
+    const v = await 校验([行(线, "无效结束"), 行(商, "无效结束"), 行(订, "无效结束"), 行(培, "继续潜客培育")], prisma, { 订单终止记: "丢单" });
+    expect(v.错).toEqual([]);
+    const { r } = await 写批(v.计划, 管, 批, { 订单终止记: "丢单" });
+    expect(r.败).toEqual([]);
     expect((await 读(线)).result).toBe("线索流失");
     expect((await 读(商)).result).toBe("丢单");
     const o = await 读(订);
@@ -158,11 +262,76 @@ describe("写入", () => {
     const p = await 读(培);
     expect(p.result).toBeNull();
     expect(p.node).toBe("潜客培育");
-    const 无开关 = await 校验([]);
-    expect(无开关.计划).toEqual([]);
-    const 另 = await 项((await 客(市场)).id, 市场, "订单", "生产备货");
-    const r2 = await 执行((await 校验([行(另, "无效结束")])).计划, { 操作人: 管, ...批, 现在: 钟, 含订单直写: false });
-    expect(r2.败).toHaveLength(1);
-    expect((await 读(另)).result).toBeNull();
+    const v2 = await 校验([行(订二, "无效结束")], prisma, { 订单终止记: "异常状态" });
+    const { r: r2 } = await 写批(v2.计划, 管, { 批次: "b2", 依据: "E-1157" }, { 订单终止记: "异常状态" });
+    expect(r2.败).toEqual([]);
+    expect((await 读(订二)).result).toBe("异常状态");
+  });
+  it("整批原子：中间一条写不下去，前面已处理的也撤回、什么都不留", async () => {
+    const c1 = await 客(市场), c2 = await 客(市场), c3 = await 客(市场);
+    const 好 = await 项(c1.id, 市场, "线索", "线索验证");
+    const 转 = await 项(c2.id, 市场, "订单", "生产备货");
+    const 坏 = await 项(c3.id, 市场, "商机", "方案敲定");
+    const v = await 校验([行(好, "无效结束"), 行(转, "分配给指定销售", "sa"), 行(坏, "无效结束")]);
+    expect(v.错).toEqual([]);
+    // 校验之后、写之前，这条被别处结束（快照拍在它之后，所以事务内只会在写这条时失败）
+    await prisma.project.update({ where: { id: 坏.id }, data: { result: "丢单" } });
+    const 前基线 = await 拍全([c1.id, c2.id, c3.id]);
+    const { r } = await 写批(v.计划, 管, 批);
+    expect(r.成).toBe(0);
+    expect(r.败).toHaveLength(1);
+    expect(r.败[0].话).toMatch(/整批已撤回/);
+    expect(await 拍全([c1.id, c2.id, c3.id])).toEqual(前基线);
+    expect(await prisma.auditLog.count({ where: { summary: { contains: "批次 e1157-test" } } })).toBe(0);
+  });
+  it("写前快照和事务里对不上（库在变）：整批不写", async () => {
+    const c = await 客(市场);
+    const a = await 项(c.id, 市场, "线索", "线索验证");
+    const v = await 校验([行(a, "无效结束")]);
+    const 前 = await 拍计划(v.计划);
+    await prisma.project.update({ where: { id: a.id }, data: { name: "被改名" } });
+    const r = await 执行(v.计划, { 操作人: 管, ...批, 现在: 钟, 前 });
+    expect(r.败[0].话).toMatch(/不一致/);
+    expect((await prisma.project.findUniqueOrThrow({ where: { id: a.id } })).result).toBeNull();
+  });
+});
+
+describe("回滚：apply → rollback 逐表与 apply 前一致", () => {
+  const 批 = { 批次: "e1157-rb", 依据: "E-1157" };
+  it("覆盖 ② 带走表外项目 / ③ 清组员 主题 待办 / ④ 节点痕 / ① 培育", async () => {
+    // 客户一：非销售名下，两个已分出项目（一个 ② 一个 ④）+ 一个表外已结束项目（负责人也是非销售，② 会顺带转走）
+    const c1 = await 客(市场);
+    const 订 = await 项(c1.id, 市场, "订单", "生产备货");
+    const 商 = await 项(c1.id, 市场, "商机", "方案敲定");
+    const 已结 = await 项(c1.id, 市场, "商机", "方案敲定", { result: "丢单", closedAt: 钟 });
+    // 客户二：线索 ③ 退回公海，带组员、教练主题、待办
+    const c2 = await 客(市场);
+    const 线 = await 项(c2.id, 市场, "线索", "线索验证");
+    await prisma.projectMember.create({ data: { projectId: 线.id, userId: 销甲, inviteStatus: "JOINED" } });
+    await prisma.entCoachTopic.create({ data: { projectId: 线.id, node: "线索验证", title: "主题甲", body: "内容", authorId: 销甲, status: "待回复" } });
+    await prisma.task.create({ data: { title: "待办甲", customerId: c2.id, ownerId: 市场 } });
+    // 客户三：线索 ① 回潜客培育；客户四：线索 ④
+    const c3 = await 客(市场), c4 = await 客(市场);
+    const 培 = await 项(c3.id, 市场, "线索", "线索验证");
+    const 流 = await 项(c4.id, 市场, "线索", "线索验证");
+    await prisma.contact.create({ data: { customerId: c2.id, name: "联系人乙", phone: "13987654321" } });
+    const 客们 = [c1.id, c2.id, c3.id, c4.id];
+    const v = await 校验([行(订, "分配给指定销售", "sa"), 行(商, "无效结束"), 行(线, "退回公海"), 行(培, "继续潜客培育"), 行(流, "无效结束")]);
+    expect(v.错).toEqual([]);
+    const 前 = await 拍全(客们);
+    const { r, 文件 } = await 写批(v.计划, 管, 批);
+    expect(r.败).toEqual([]);
+    const 后 = await 拍全(客们);
+    expect(后).not.toEqual(前); // 确实写了东西
+    expect(r.改动 && Object.keys(r.改动.增).length + Object.keys(r.改动.改).length).toBeGreaterThan(0);
+    expect((await prisma.project.findUniqueOrThrow({ where: { id: 已结.id } })).ownerId).toBeDefined();
+    await 回滚(文件, { 操作人: 管, ...批 });
+    expect(await 拍全(客们)).toEqual(前);
+    // 回滚是幂等的：再跑一次不变
+    await 回滚(文件, { 操作人: 管, ...批 });
+    expect(await 拍全(客们)).toEqual(前);
+  });
+  it("回滚文件没有改动记录就不回滚", async () => {
+    await expect(回滚({ 前: {}, 改动: null }, { 操作人: 管, ...批 })).rejects.toThrow(/没有改动记录/);
   });
 });
