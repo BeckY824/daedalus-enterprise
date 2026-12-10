@@ -5,6 +5,7 @@
  * - 1024 / 1280 / 1366 宽（左栏 220）、超长客户名 / 同事名：筛选行仍一行、范围每格字不溢出（scrollWidth）、
  *   每格中心点得中（elementFromPoint）、页面不横向撑出；手机宽（375）三项也在屏内、点得中、不横滚
  */
+import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
 import path from "node:path";
@@ -61,7 +62,7 @@ async function 开(w: number, 设: Record<string, unknown> = {}): Promise<{ page
   const errors: string[] = []; page.on("pageerror", (e) => errors.push(e.message));
   await page.route("http://cust-scope.test/**", (r) => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><style>body{margin:0}</style><div id='root'></div>" }));
   await page.goto("http://cust-scope.test");
-  await page.addStyleTag({ path: path.resolve("src/app/globals.css") });
+  await page.addStyleTag({ content: 读全局样式() });
   // 桌面宽左边留出 220 的左栏（壳里正文就这么宽）；手机宽左栏收起
   await page.addStyleTag({ content: w >= 768 ? "#root{margin-left:220px;padding:22px 26px}" : "#root{padding:12px 16px}" });
   await page.evaluate((x) => Object.assign(window, x), 设);

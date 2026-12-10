@@ -5,6 +5,7 @@
  *   - 没递：框里没有方式这一行，和原来一样
  *   - Windows 1024 / 1280 / 1366 + 超长客户名：框不撑出页面、标题不横溢、确认键点得到
  */
+import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
 import path from "node:path";
@@ -69,7 +70,7 @@ async function 开(width = 1280, 额外: { 自动?: boolean; 自回?: unknown; �
   const page = await browser.newPage({ viewport: { width, height: 860 } }); page.setDefaultTimeout(5000);
   const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
   await page.route("http://cust-auto.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><style>body{margin:0}</style><div id='root'></div>" }));
-  await page.goto("http://cust-auto.test"); await page.addStyleTag({ path: path.resolve("src/app/globals.css") }); await page.addScriptTag({ content: 包 });
+  await page.goto("http://cust-auto.test"); await page.addStyleTag({ content: 读全局样式() }); await page.addScriptTag({ content: 包 });
   await page.evaluate(x => {
     if (x.自回) Reflect.set(window, "__自回", x.自回);
     if (x.预览) Reflect.set(window, "__预览", x.预览);

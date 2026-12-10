@@ -5,6 +5,7 @@
  *   3. 外壳配色走 --shell-* 变量，暗黑给同名变量
  * 结构用例读源码文本（不起浏览器），纯函数直接调。
  */
+import { 读全局样式 } from "./css-read";
 import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
@@ -57,7 +58,7 @@ describe("设置入口位置（AppShell 结构）", () => {
 describe("外壳配色变量", () => {
   const 变量们 = ["--shell-rail-bg", "--shell-gap-bg", "--shell-nav-hover", "--shell-nav-on-bg", "--shell-nav-on-fg", "--shell-pane-bg", "--shell-pane-on-bg", "--shell-card-bg", "--shell-card-gap"];
   it("globals.css 都有定义", () => {
-    const css = 读("src/app/globals.css");
+    const css = 读全局样式();
     for (const v of 变量们) expect(css, v).toMatch(new RegExp(`${v}:`));
   });
   it("暗黑给了颜色类变量（圆角、间隙沿用）", () => {
@@ -65,6 +66,6 @@ describe("外壳配色变量", () => {
     for (const v of 变量们.filter((x) => !/radius|gap$/.test(x) || x === "--shell-gap-bg")) expect(dark, v).toMatch(new RegExp(`${v}:`));
   });
   it("首页指标列不再按宽度保留（HC-5 容器查询已删）", () => {
-    expect(读("src/app/globals.css")).not.toMatch(/@container \(min-width: 1340px\)/);
+    expect(读全局样式()).not.toMatch(/@container \(min-width: 1340px\)/);
   });
 });

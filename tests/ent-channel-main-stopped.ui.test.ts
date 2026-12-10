@@ -6,6 +6,7 @@
  *   删同名的单一入口子渠道：确认那句写明只删子渠道、同名主渠道留着
  *   「主渠道」弹窗：下面一个渠道都没挂的主渠道才有「删除」，就地确认后调 deleteMainChannel；挂着渠道的没有
  */
+import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
 import path from "node:path";
@@ -49,7 +50,7 @@ async function open() {
   const page = await browser.newPage({ viewport: { width: 1366, height: 900 } }); page.setDefaultTimeout(5000);
   const errors: string[] = []; page.on("pageerror", (e) => errors.push(e.message));
   await page.route("http://stopped.test/**", (r) => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
-  await page.goto("http://stopped.test"); await page.addStyleTag({ path: path.resolve("src/app/globals.css") }); await page.addScriptTag({ content: bundle });
+  await page.goto("http://stopped.test"); await page.addStyleTag({ content: 读全局样式() }); await page.addScriptTag({ content: bundle });
   await page.evaluate(() => (window as unknown as { __channels: () => void }).__channels());
   await page.locator(".chan-list .ant-table-tbody tr.ant-table-row").first().waitFor();
   return { page, errors };

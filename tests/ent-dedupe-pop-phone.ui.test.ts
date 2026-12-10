@@ -3,6 +3,7 @@
  * 375 / 390 宽打开查重，小框（.ant-popover）左右都在屏里、留出页边，整页不横滚；查出一条长结果也不出屏。
  * 电脑宽照旧挂在「+」旁边往上开（不挪）。
  */
+import { 读样式文件 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
 import path from "node:path";
@@ -43,7 +44,7 @@ async function 开查重(width: number, 手机: boolean, 暗 = false) {
   const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
   await page.route("http://pop.test/**", r => r.fulfill({ contentType: "text/html", body: `<html data-mode='${暗 ? "dark" : "light"}'><meta charset='utf-8'><meta name='viewport' content='width=device-width'><div id='root' style='padding:16px'></div></html>` }));
   await page.goto("http://pop.test");
-  for (const f of 暗 ? ["globals.css", "antd-dark.css", "dark.css"] : ["globals.css"]) await page.addStyleTag({ path: path.resolve("src/app", f) });
+  for (const f of 暗 ? ["globals.css", "antd-dark.css", "dark.css"] : ["globals.css"]) await page.addStyleTag({ content: 读样式文件(f) });
   await page.addScriptTag({ content: bundle });
   await page.evaluate((x) => (window as unknown as { __render: (x: boolean) => void }).__render(x), 手机);
   await page.locator("button[aria-label='更多入口']").click();

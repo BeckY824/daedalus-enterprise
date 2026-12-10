@@ -5,6 +5,7 @@
  *   能确认为假（要选项目）不提交，之后补齐字段也不自动提交；
  *   ProposalBatch 多卡（直写只在单卡）不自动提交；手动点确认不带来源。
  */
+import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
 import path from "node:path";
@@ -55,7 +56,7 @@ async function open(可选: unknown, 额外: Record<string, unknown> = {}) {
   const page = await browser.newPage({ viewport: { width: 1280, height: 900 } }); page.setDefaultTimeout(5000);
   const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
   await page.route("http://paste.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
-  await page.goto("http://paste.test"); await page.addStyleTag({ path: path.resolve("src/app/globals.css") }); await page.addScriptTag({ content: bundle });
+  await page.goto("http://paste.test"); await page.addStyleTag({ content: 读全局样式() }); await page.addScriptTag({ content: bundle });
   await page.evaluate(([可选, 额外]) => { Reflect.set(window, "__可选", 可选); for (const [k, v] of Object.entries(额外 as object)) Reflect.set(window, k, v); }, [可选, 额外] as const);
   return { page, errors };
 }

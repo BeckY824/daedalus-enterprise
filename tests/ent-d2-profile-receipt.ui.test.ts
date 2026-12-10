@@ -5,6 +5,7 @@
  *   - 整卡「撤销」遇到又改过的项：卡留在回执里，各项标去向；所有项都有去向后整卡「撤销」收掉
  *   - 390 / 1280 两个宽度：页面不横滚、每项一行不顶出卡，放不下用已有的「…」省略
  */
+import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
 import path from "node:path";
@@ -57,7 +58,7 @@ async function 渲染并确认(width: number, 撤回: string, 额外: Record<str
   const page = await browser.newPage({ viewport: { width, height: 900 } }); page.setDefaultTimeout(5000);
   const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
   await page.route("http://d2.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
-  await page.goto("http://d2.test"); await page.addStyleTag({ path: path.resolve("src/app/globals.css") }); await page.addScriptTag({ content: bundle });
+  await page.goto("http://d2.test"); await page.addStyleTag({ content: 读全局样式() }); await page.addScriptTag({ content: bundle });
   await page.evaluate(([c, 项, 撤, 外]) => {
     Reflect.set(window, "__回", { ok: true, message: "已补", 撤销: { kind: "project_profile", customerId: "c1", projectId: "p1", 号: "x" }, 画像项: 项, 项目: "p1", ...(外 as object) });
     Reflect.set(window, "__撤回", new Function("项们", 撤 as string));

@@ -4,6 +4,7 @@
  *   - 选了全部后批量条只留「转让给同事」；翻页勾选保留；换筛选清空；服务端拒了原因写在条上
  *   - 转让框默认接手人为空；375 / 390 / 1280 宽不横溢
  */
+import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
 import path from "node:path";
@@ -66,7 +67,7 @@ async function 开(width: number, 参: 参 = {}, 设: Record<string, unknown> = 
   const page = await browser.newPage({ viewport: { width, height: 900 } }); page.setDefaultTimeout(5000);
   const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
   await page.route("http://bulk-transfer-xpage.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><style>body{margin:0}</style><div id='root'></div>" }));
-  await page.goto("http://bulk-transfer-xpage.test"); await page.addStyleTag({ path: path.resolve("src/app/globals.css") }); await page.addScriptTag({ content: 列表包 });
+  await page.goto("http://bulk-transfer-xpage.test"); await page.addStyleTag({ content: 读全局样式() }); await page.addScriptTag({ content: 列表包 });
   await page.evaluate(([参, 设]) => { for (const [k, v] of Object.entries(设)) Reflect.set(window, k, v); (window as unknown as { __render: (x: unknown) => void }).__render(参); }, [参, 设] as const);
   await page.addStyleTag({ content: ".dl-cards{display:none}.dl-cards-on .ant-table{display:block}" }); // ≤767 默认画轻卡片（表格只藏不卸）；本用例测的是表格的勾选 / 横滚，关掉卡片露出表格
   await page.locator("tr.ant-table-row").first().waitFor(); // ≤767 是轻卡片、表格只藏不卸

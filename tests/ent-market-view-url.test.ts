@@ -1,3 +1,4 @@
+import { 读全局样式 } from "./css-read";
 import { describe, expect, it, vi, afterEach } from "vitest";
 import { readFileSync } from "node:fs";
 import { 换市场视图 } from "@/lib/customers-view-pref";
@@ -86,7 +87,7 @@ describe("「我分出去的」不记住视图（用户 12-08：每次进列表�
 });
 
 describe("胶囊只用 token", () => {
-  const css = 读("src/app/globals.css");
+  const css = 读全局样式();
   const 段 = css.split("\n").filter((l) => l.includes(".mkt-seg-c"));
   it("有这两条且不写裸色、不写 !important", () => {
     expect(段.length).toBeGreaterThanOrEqual(2);

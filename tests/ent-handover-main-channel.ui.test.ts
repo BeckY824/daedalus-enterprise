@@ -3,6 +3,7 @@
  * 「全部交给」的确认框里也写；名下只有主渠道、没有客户的人也出一张卡。
  * 1024 / 1280 / 1366 三个宽度量：超长人名、几样都有时这一行自己折行，页面不横滚、按钮点得中
  */
+import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
 import path from "node:path";
@@ -45,7 +46,7 @@ for (const width of [1024, 1280, 1366]) {
     const errors: string[] = []; page.on("pageerror", (e) => errors.push(e.message));
     try {
       await page.route("http://src.test/**", (r) => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
-      await page.goto("http://src.test"); await page.addStyleTag({ path: path.resolve("src/app/globals.css") }); await page.addScriptTag({ content: bundle });
+      await page.goto("http://src.test"); await page.addStyleTag({ content: 读全局样式() }); await page.addScriptTag({ content: bundle });
       await page.evaluate(() => (window as unknown as Record<string, () => void>).__go());
       const 卡们 = page.locator(".ant-card");
       await expect.poll(() => 卡们.count()).toBe(2);

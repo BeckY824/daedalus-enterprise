@@ -6,6 +6,7 @@
  *   数据：六格 KPI（3 天内回公海没开 = —）、卡点摘要（R-B）、超时预警和两种空
  *   Windows 1024：不横向溢出、长名字单行省略
  */
+import { 读全局样式 } from "./css-read";
 import { beforeAll, afterAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
 import path from "node:path";
@@ -63,7 +64,7 @@ async function 打开(o: Record<string, unknown>, width = 1280, 地址 = "/overv
   const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
   await page.route("http://ent.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
   await page.goto(`http://ent.test${地址}`);
-  await page.addStyleTag({ path: path.resolve("src/app/globals.css") });
+  await page.addStyleTag({ content: 读全局样式() });
   await page.addScriptTag({ content: bundle });
   await page.evaluate((x) => (window as unknown as { __画: (o: unknown) => void }).__画(x), o);
   await page.locator("main > *").first().waitFor();

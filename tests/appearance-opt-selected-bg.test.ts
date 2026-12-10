@@ -1,7 +1,8 @@
+import { 读全局样式 } from "./css-read";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
-const css = readFileSync("src/app/globals.css", "utf8");
+const css = 读全局样式();
 const dark = readFileSync("src/app/dark.css", "utf8");
 
 /** 外观页明暗三选一：选中项必须有区别于未选中项的底色（深色下 --panel 与页面底同色，不能只靠描边） */

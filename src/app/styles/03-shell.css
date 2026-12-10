@@ -1,0 +1,513 @@
+/* ---------- 三栏壳（2026-09-15）：图标栏 76 / 中栏 352 / 右栏 ---------- */
+.shell { display: flex; min-height: 100vh; }
+/* 侧栏：图标和文字排在同一行，像正常的应用侧栏。
+   演进过程记在这儿，免得有人再绕回去：
+     76px 只有图标，名字靠悬停 → 第一次打开的人不会去悬停，只看到一列认不出的方块
+     92px 图标上、文字在下     → 认得出了，但两行一格，竖着占地方，也不像侧栏
+     164px 图标 + 文字同一行   → 认得出了，但一格 32 高、字 14，整栏像个工具条
+     220px、一格 38 高、字 15  → 现在这个（2026-09-17）。比例照 Claude 桌面端：栏占窗口两成出头，
+                                行高和字号都比正文大半档，一眼就是导航，不是一列标签 */
+.rail { width: var(--rail-w); flex: none; position: sticky; top: 0; height: 100vh; background: var(--rail-bg); border-right: 1px solid var(--line-soft); display: flex; flex-direction: column; padding: 14px 12px 14px; }
+/* 桌面端：顶上给红黄绿钮留位，这一块也是拖窗口的把手。
+   侧栏 164 宽之后钮不用再挤了——整组 52 宽按标准的 20px 内缩放着，右边还剩 92 到竖线，
+   和别的 macOS 应用一个观感。栏宽也就不必再比网页版多一截。 */
+.shell-desktop .rail { padding-top: 44px; }
+/* 桌面端：顶上那一条按住能拖窗口。
+   去掉系统标题栏之后，窗口就只能从页面里拖了。上一版把三处顶栏各自标成把手
+   （.rail-top / .pane-h / .page-head），结果只有中栏那块能拖：图标栏的把手在 44px 内边距
+   **下面**（红黄绿钮那一带不在它里面），正文的把手在 22px 内边距下面、而且不是每页都有。
+   把手不该依赖各栏自己的头部怎么排——改成一条固定在窗口顶部、横贯整个宽度的透明条，
+   高度和中栏头一致（52px），三栏顶上任何空白处都能拖，和别的 macOS 应用一样。
+
+   它不接鼠标事件（pointer-events: none），底下的按钮照常能点：Chromium 的拖拽区是按
+   几何并集算的，不看层叠顺序，所以要把交互元素标成 no-drag 才能从并集里抠掉——
+   这条规则改成整个壳范围生效，不再按头部逐个列，新加的页头也就不会漏。 */
+.shell-desktop .drag-strip { position: fixed; top: 0; left: 0; right: 0; height: var(--drag-h); -webkit-app-region: drag; pointer-events: none; }
+/* Windows 桌面端（2026-10-14）：不要系统那条蓝标题栏和一整行菜单，内容顶到窗口最上面；
+   右上角的最小化 / 最大化 / 关闭由系统画（titleBarOverlay，颜色由 preload 取右上角的底色报给主进程）。
+   os-win 由 preload 挂。左栏顶上不用给红黄绿钮留 44px；正文往下让一条 --caption-h，按钮才不会钻到那三个钮底下——
+   正文的内边距是 AppShell 里写在行内的，所以这里要 !important。拖动把手就是这一条 */
+html.os-win .shell-desktop .rail { padding-top: 14px; }
+html.os-win .shell-desktop .drag-strip { height: var(--caption-h); }
+html.os-win .shell-desktop .main { padding-top: calc(var(--caption-h) + 8px) !important; }
+/* 整页是跟着窗口滚的，右上角那三颗系统按钮却是盖在网页上面、不跟着滚。2026-10-19 客户截图：
+   跟进记录往下滚一点，页头右边的「记录跟进」整颗钻到按钮底下、「计划」只剩左半截，像被窗口切掉了。
+   正文顶上垫一条和系统按钮同高、同底色、不跟着滚的带子：滚上去的内容整条没进带子里，不再被三颗按钮切成半截 */
+html.os-win .shell-desktop .main::before {
+  content: ""; display: block; position: sticky; top: 0; z-index: 20; height: var(--caption-h);
+  margin: calc(-1 * (var(--caption-h) + 8px)) -26px 8px; background: var(--page-bg); pointer-events: none;
+}
+/* 正文里贴顶的几样（记录页左栏、设置目录、条款目录）跟着让出这条带子 */
+html.os-win .shell-desktop .main :is(.rec-rail, .set-nav, .legal-toc) { top: calc(var(--caption-h) + 8px); }
+/* Windows 的字比 Mac 细（ClearType + 雅黑），同一个灰在 Windows 上淡一截：「点击填写」「暂无待办」几乎看不见。
+   这里各压深一档 */
+/* 不另拍颜色（色值只许在 :root）：拿次级正文色往面板底色里兑，约等于 #5f6774 / #838993。
+   [data-mode] 服务端就挂着，只为权重 (0,2,1)：压过 dark.css 的 :root[data-mode="dark"]，暗黑下也按面板底色兑 */
+html.os-win[data-mode] { --text-muted: color-mix(in srgb, var(--ink-soft) 80%, var(--panel)); --text-faint: color-mix(in srgb, var(--ink-soft) 62%, var(--panel)); }
+.shell-desktop :is(a, button, input, select, textarea, [role="button"], [role="tab"], [role="menuitem"], .ant-select, .ant-input, .ant-input-affix-wrapper, .ant-btn, .ant-dropdown-trigger, .ant-segmented) { -webkit-app-region: no-drag; }
+.rail-top { display: flex; align-items: center; height: 40px; width: 100%; margin-bottom: 14px; }
+/* 左栏顶上的搜索框（AppShell，点开就是 ⌘K 那张跳转单）。样子是个输入框，其实是个按钮 */
+.rail-search { display: flex; align-items: center; gap: var(--s2); width: 100%; height: 32px; padding: 0 10px; border: 1px solid var(--line); border-radius: var(--r-card); background: var(--panel); color: var(--text-faint); font: inherit; font-size: var(--fs-note); cursor: pointer; -webkit-app-region: no-drag;
+  transition: border-color var(--t-fast) var(--ease), background var(--t-fast) var(--ease); }
+.rail-search:hover { border-color: var(--field-line); color: var(--text-muted); }
+/* 左栏「搜索 ⌘K」框和输入框同一套（D1 · 设计语言 11-21，D17） */
+:root:root .rail-search { border-color: var(--field-line); }
+:root:root .rail-search:hover { border-color: var(--field-line-hover); }
+.rail-search:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+.rail-search kbd { margin-left: auto; font-family: var(--font-ui); font-size: var(--fs-min); color: var(--text-faint); }
+/* 企业版站内通知的铃铛（11-01，NoticeBell）：搜索框右边一颗方钮，搜索框让出位置、不折行 */
+.rail-top .rail-search { flex: 1; min-width: 0; }
+.rail-top .rail-search > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rail-top .ant-badge { flex: none; margin-left: 6px; }
+.notice-bell.ant-btn { width: 32px; height: 32px; color: var(--text-muted); -webkit-app-region: no-drag; }
+/* 铃铛 = 搜索框右侧一颗独立的白色轻按钮（12-07 首页定稿）：方案 C 柔影，不再和搜索框连在一起 */
+:root:root .rail-top .notice-bell-badge .notice-bell.ant-btn { background: var(--panel); border-radius: var(--r-card); box-shadow: var(--sc-edge), var(--sc-bar-shadow); }
+:root:root .rail-top .notice-bell-badge .notice-bell.ant-btn:hover { background: var(--panel); color: var(--ink); }
+.notice-drawer .ant-drawer-header { padding: 12px 16px; }
+.notice-drawer .ant-drawer-title { white-space: nowrap; }
+.notice-empty { margin: 0; padding: 32px 16px; text-align: center; }
+.notice-list { list-style: none; margin: 0; padding: 0; }
+.notice-list > li { border-bottom: 1px solid var(--line-soft); }
+.notice-list > li:last-child { border-bottom: 0; }
+/* 12-07 照飞书消息通知：顶上全部 / 未读，今天 / 昨天 / 更早分组小标题，每条 = 圆形类型图标 + 标题（粗）+ 右上时间 + 未读蓝点，条目间只有细分隔线 */
+.notice-tabs { display: flex; gap: var(--s1); padding: var(--s2) 16px; border-bottom: 1px solid var(--line-soft); }
+.notice-g-h { padding: var(--s3) 16px var(--s1); font-size: var(--fs-note); color: var(--text-muted); }
+.notice-ic { flex: none; width: 32px; height: 32px; border-radius: 50%; background: var(--brand-bg); color: var(--brand); display: inline-flex; align-items: center; justify-content: center; font-size: var(--fs-note); font-weight: 600; }
+.notice-top { display: flex; align-items: center; gap: var(--s2); min-width: 0; }
+.notice-top .notice-title { flex: 1; min-width: 0; font-weight: 600; }
+.notice-top .notice-meta { flex: none; }
+.notice-top .notice-dot { margin-top: 0; }
+.notice-item { display: flex; gap: 12px; width: 100%; padding: 12px 16px; border: 0; background: transparent; color: var(--text-muted); font: inherit; text-align: left; cursor: pointer;
+  transition: background var(--t-fast) var(--ease); }
+.notice-item:hover { background: var(--row-hover); }
+.notice-item:focus-visible { outline: 2px solid var(--brand); outline-offset: -2px; }
+.notice-dot { flex: none; width: 8px; height: 8px; margin-top: 6px; border-radius: 50%; background: transparent; }
+.notice-item.unread .notice-dot { background: var(--brand); }
+.notice-main { display: grid; gap: 2px; min-width: 0; flex: 1; }
+.notice-title { color: var(--ink); font-size: var(--fs-body); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.notice-item.unread .notice-title { color: var(--ink); }
+.notice-item:not(.unread) .notice-title { color: var(--text-muted); }
+.notice-body { font-size: var(--fs-note); color: var(--text-muted); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+.notice-meta { font-size: var(--fs-min); color: var(--text-muted); white-space: nowrap; }
+/* 正文两行放不下时「展开全文」（11-03 B6-6）：展开后整段照原换行显示，太长在这一格里滚，不把抽屉撑成一条 */
+.notice-body.full { display: block; -webkit-line-clamp: unset; white-space: pre-wrap; max-height: 40vh; overflow-y: auto; }
+.notice-more { display: block; margin: -6px 0 0; padding: 0 16px 10px 58px; border: 0; background: transparent; color: var(--brand); font: inherit; font-size: var(--fs-note); cursor: pointer; }
+/* 带「展开全文」的那条：悬停底色连着按钮一起铺，不让正文和按钮看着像两条 */
+.notice-list > li:has(.notice-more):hover { background: var(--row-hover); }
+.notice-more:hover { text-decoration: underline; }
+/* 铃铛里「放弃（豁免）」（11-21）：和标题对齐（左边让过蓝点），成了换成一句「已放弃，转给 X」；
+   按钮和首页置顶条那两颗同一规格（large + 40 高，.home-giveup-btn），手机上好点 */
+.notice-giveup { margin: -4px 0 0; padding: 0 16px 10px 58px; }
+/* 铃铛抽屉里每条通知下面一颗、没有首页条那样的紧凑行，手指点它比首页那两颗（电脑 28 / 手机 32）更要宽松，所以保持 40 高（ent-notice-bell.ui 守着 ≥40）；首页那两颗最小也是 32 */
+.notice-giveup-btn { min-height: 40px; }
+.notice-giveup-done { margin: -4px 0 0; padding: 0 16px 10px 58px; color: var(--success-text); font-size: var(--fs-note); overflow-wrap: anywhere; }
+.notice-more:focus-visible { outline: 2px solid var(--brand); outline-offset: -2px; }
+@media (prefers-reduced-motion: reduce) {
+  .notice-item { transition: none; }
+  .notice-drawer .ant-drawer-content-wrapper, .notice-drawer .ant-drawer-mask { transition: none !important; animation-duration: 0s !important; }
+}
+/* 导航项右边的灰数：有多少，不催人（红的那个 .rail-count 才是要处理的） */
+.rail-num { margin-left: auto; font-size: var(--fs-note); font-weight: 500; color: var(--text-faint); font-variant-numeric: tabular-nums; }
+.rail-count + .rail-num { margin-left: var(--s2); }
+/* 收藏的客户、项目：导航下面各一小栏，名字前一个首字圆片。两栏最多 16 行，矮屏放不下时这一块自己滚，底部的设置、账号不被挤出屏 */
+.rail-favs { flex: 0 1 auto; min-height: 0; overflow-y: auto; }
+.rail-fav { display: flex; flex-direction: column; gap: 2px; margin-top: var(--s4); }
+/* 「更多」那一组：线索 / 联系人 / 渠道，比主导航轻一档（字小、行矮） */
+.rail-more { display: flex; flex-direction: column; gap: 2px; margin-top: var(--s4); }
+.rail-more .rail-item { padding: 8px 12px; }
+.rail-more .rail-item b { font-size: var(--fs-body); }
+.rail-fav-h { padding: 0 12px var(--s1); font-size: var(--fs-note); color: var(--text-muted); }
+.rail-fav-i { display: flex; align-items: center; gap: 10px; padding: 7px 12px; border-radius: var(--r-card); color: var(--ink-soft); font-size: var(--fs-body); transition: background var(--t-fast) var(--ease); }
+.rail-fav-i:hover { background: var(--hover); color: var(--ink); }
+.rail-fav-i.on { background: var(--nav-on-bg); color: var(--nav-on-fg); }
+.rail-fav-av { width: 20px; height: 20px; flex: none; border-radius: 4px; display: grid; place-items: center; font-size: var(--fs-min); font-weight: 600; }
+.rail-fav-n { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rail-nav, .rail-foot { display: flex; flex-direction: column; gap: 2px; }
+.rail-foot { margin-top: auto; }
+/* 左栏底部「更新记录」「检查更新 · v0.46.15」（WhatsNew.tsx / UpdateRow.tsx）：平时深灰字、有新版蓝底、失败黄底 */
+.rail-upd { position: relative; display: flex; align-items: center; gap: var(--s2); width: 100%; padding: 8px 10px; border: 0; border-radius: var(--r-card); background: none; font: inherit; font-size: var(--fs-note); color: var(--ink-soft); text-align: left; cursor: pointer; overflow: hidden; /* 字色原来是 --text-muted，毛玻璃上看不清（2026-10-04 用户：「显示太浅了」），和毛玻璃下的导航项同一档 */
+  transition: background var(--t-fast) var(--ease), color var(--t-fast) var(--ease); }
+div.rail-upd { cursor: default; }
+button.rail-upd:hover { background: var(--hover); color: var(--ink); }
+button.rail-upd:focus-visible { outline: 2px solid var(--brand); outline-offset: -2px; }
+.rail-upd-ico { display: grid; place-items: center; width: 16px; flex: none; }
+.rail-upd-t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rail-upd-v { flex: none; font-size: var(--fs-min); color: var(--text-faint); font-variant-numeric: tabular-nums; }
+.rail-upd.hot { background: var(--brand-bg); color: var(--brand-deep); font-weight: 500; }
+button.rail-upd.hot:hover { background: color-mix(in srgb, var(--brand) 16%, var(--brand-bg)); color: var(--brand-deep); }
+.rail-upd.warn { background: var(--warning-bg); color: var(--warning-text); }
+.rail-upd-bar { position: absolute; left: 10px; right: 10px; bottom: 3px; height: 2px; border-radius: 999px; background: color-mix(in srgb, var(--brand) 18%, transparent); overflow: hidden; }
+.rail-upd-bar i { display: block; height: 100%; background: var(--brand); transition: width var(--t) var(--ease); }
+.rail-upd-bar.idle i { width: 30%; animation: rail-upd-scan 1.2s var(--ease) infinite; }
+@keyframes rail-upd-scan { from { transform: translateX(-100%); } to { transform: translateX(330%); } }
+/* 左栏底部的 AI 用量（AiCost.tsx 的 AiMeterBar）：一行字一条细槽，快用完变黄、用完变红 */
+.rail-meter { display: flex; flex-direction: column; gap: 5px; margin: var(--s1) 0 var(--s2); padding: var(--s2) 10px; border-top: 1px solid var(--line-soft); }
+.rail-meter-row { display: flex; justify-content: space-between; align-items: baseline; font-size: var(--fs-min); color: var(--text-muted); }
+.rail-meter-row b { font-weight: 500; color: var(--ink-soft); font-variant-numeric: tabular-nums; }
+.rail-meter-bar { height: 4px; border-radius: 999px; background: color-mix(in srgb, var(--line) 80%, transparent); overflow: hidden; }
+.rail-meter-bar span { display: block; height: 100%; border-radius: 999px; background: var(--brand); transition: width var(--t) var(--ease); }
+.rail-meter.low .rail-meter-bar span { background: var(--warning); }
+.rail-meter.out .rail-meter-bar span { background: var(--danger); }
+.rail-meter.out .rail-meter-row b { color: var(--danger-text); }
+@keyframes aitask-in { from { opacity: 0; } to { opacity: 1; } }
+
+/* 桌面端的更新按钮：壳后台下完了才出现，一条，点了就重启装。下载中是灰的只读文字 */
+/* 侧栏那枚更新键。平时是一枚圆的图标键，指上去才摊开成一句话——
+   照 Codex 那个形状。摊开用 grid 0fr→1fr，不量像素，字长变了也不会错位。
+   .open 是「要你现在做点什么」的状态（在下 / 下完 / 失败），它们一直摊着。 */
+/* 账号那一行：左边账号自己撑开，右端留给更新键（没更新时那一格根本不存在） */
+.rail-account { display: flex; align-items: center; gap: 4px; }
+.rail-account .rail-user { min-width: 0; }
+.rail-up-slot { display: flex; flex: none; margin-top: 6px; }
+/* 反馈键。坐在更新键右边，形状和它同族（圆、22 高）。
+   2026-10-04 用户：「灰色太不显眼了」——原来是 --text-faint 的透明圆，在账号那行几乎看不见，
+   等于没开这个口子。改成品牌色的线 + 一层浅蓝底：看得见、认得出是能点的，
+   但比更新键的 .hot 轻一档（那个是「有事发生了」，这个是「随时可以说」） */
+.rail-fb { flex: none; width: 28px; height: 28px; display: inline-flex; align-items: center; justify-content: center;
+  border: 0; border-radius: 999px; background: var(--brand-bg); color: var(--brand); font-size: var(--fs-body); cursor: pointer;
+  transition: background var(--t-fast) var(--ease), color var(--t-fast) var(--ease); }
+.rail-fb:hover { background: color-mix(in srgb, var(--brand) 16%, var(--brand-bg)); color: var(--brand-deep); }
+.rail-fb:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+/* 侧栏里它和更新键并排，一起往下让 6px；手机顶栏里要和铃铛一样大、一样高 */
+.rail-account .rail-fb { margin-top: 6px; }
+/* 「更新内容」框里一版一段：版本号做小标题，日期淡在后面 */
+.wn-list { display: flex; flex-direction: column; gap: 20px; }
+.wn-ver h3 { display: flex; align-items: baseline; gap: 8px; margin: 0 0 6px; font-size: var(--fs-body, 14px); font-weight: 600; color: var(--ink); }
+.wn-ver h3 span { font-size: var(--fs-note); font-weight: 400; color: var(--text-muted); }
+.wn-ver + .wn-ver { padding-top: 16px; border-top: 1px solid var(--line-soft); }
+.wn-empty { margin: 8px 0; color: var(--text-muted); }
+.ant-layout-header .rail-fb { width: 32px; height: 32px; border-radius: var(--r-ctl); }
+/* 反馈弹窗里那两行 */
+.fb-note { margin: 10px 0 0; font-size: var(--fs-note); color: var(--text-muted); line-height: 1.6; }
+.fb-note b { color: var(--text-muted); font-weight: 600; }
+.fb-foot { display: flex; align-items: center; gap: 8px; margin-top: 16px; }
+.fb-foot a { font-size: var(--fs-note); color: var(--text-muted); }
+.fb-foot a:hover { color: var(--brand); }
+/* 我们回了没看（2026-10-19）：反馈键右上角一颗红点，和左栏「更新记录」那颗「新」上的是同一种 */
+.rail-fb { position: relative; }
+/* 人在「我的反馈」页上：反馈键是实心的（左栏导航那几项这时都不亮） */
+.rail-fb.on { background: var(--brand); color: var(--on-ink); }
+.rail-fb.on:hover { background: var(--brand-deep); color: var(--on-ink); }
+.rail-fb-dot { position: absolute; top: -1px; right: -1px; width: 8px; height: 8px; border-radius: 999px; background: var(--danger);
+  box-shadow: 0 0 0 2px var(--rail-bg); pointer-events: none; }
+/* 写反馈框的标题行：右边一个「我的反馈 ›」，进去看发过的和回复 */
+.fb-title { display: flex; align-items: baseline; gap: 12px; padding-right: 28px; }
+.fb-title-link { margin-left: auto; padding: 0; border: 0; background: none; font: inherit; font-size: var(--fs-note); font-weight: 400; color: var(--text-muted); cursor: pointer; white-space: nowrap; }
+.fb-title-link:hover { color: var(--brand); }
+.fb-title-link:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; border-radius: 4px; }
+/* 「我们回复了你的反馈」轻提示（12-08 起在顶部，与撤销条同一套 --fb-top；同时出现时撤销条在上、它排在下面）。方案 C：纯白柔影、无边框、语义圆点。不是模态，不抢焦点 */
+.fbt { position: fixed; z-index: 990; /* 弹窗（1000）之下，不压弹窗头部 */ left: 50%; top: calc(var(--fb-top) + var(--undo-h, 0px)); transform: translateX(-50%);
+  display: flex; align-items: center; gap: 10px; width: min(380px, calc(100vw - 32px)); min-height: 44px; padding: 6px 8px 6px 16px; border: 0; border-radius: var(--r-card);
+  background: var(--panel); box-shadow: var(--sc-edge), 0 2px 4px rgb(0 0 0 / 0.05), 0 10px 28px rgb(0 0 0 / 0.14); animation: undo-in var(--t) var(--ease-spring) both; }
+.fbt-ic { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--sc-info); }
+body:has(.update-bar) .fbt { margin-top: 36px; }
+.fbt-t { display: flex; flex-direction: column; flex: 1; min-width: 0; }
+.fbt-t b { font-size: var(--fs-note); font-weight: 600; color: var(--ink); }
+.fbt-t span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-min); color: var(--text-muted); }
+.fbt-go { flex: none; padding: 4px 10px; border: 0; border-radius: var(--r-ctl); background: var(--brand-bg); color: var(--brand); font: inherit; font-size: var(--fs-note); font-weight: 500; cursor: pointer; }
+.fbt-go:hover { background: color-mix(in srgb, var(--brand) 16%, var(--brand-bg)); }
+.fbt-x { flex: none; width: 32px; height: 32px; display: inline-flex; align-items: center; justify-content: center; padding: 0; border: 0; border-radius: var(--r-ctl);
+  background: none; color: var(--text-faint); font-size: var(--fs-min); cursor: pointer; }
+.fbt-x:hover { background: var(--hover); color: var(--ink); }
+.fbt-go:focus-visible, .fbt-x:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+
+/* 左栏右边那条能拖的缝：贴着分隔线骑在上面，平时看不见，指上去才显出来。
+   6px 宽是拿得住的最小值——再窄就得瞄准，而这不是个需要精准的动作 */
+.rail-resizer { position: absolute; top: 0; right: -3px; bottom: 0; width: 6px; z-index: 5; cursor: col-resize;
+  background: none; outline: none; }
+/* 平时不画东西，指上去中间长出一条短线——**不是整条边变色**：
+   整条变色等于宣布「这里有个功能」，而它只需要在你手到了的时候承认自己在 */
+.rail-resizer::before { content: ""; position: absolute; top: 50%; left: 2px; width: 2px; height: 0;
+  border-radius: 999px; background: var(--text-faint); opacity: 0; transform: translateY(-50%);
+  transition: height var(--t) var(--ease), opacity var(--t-fast) var(--ease), background var(--t-fast) var(--ease); }
+.rail-resizer:hover::before, .rail-resizer:focus-visible::before { height: 28px; opacity: 1; }
+.rail-resizer:focus-visible::before, .rail-resizer:active::before { background: var(--brand); height: 44px; opacity: 1; }
+/* 拖动时：别让侧栏的字被选中，也别让光标跨过正文时变回箭头 */
+/* 贴在右侧面板左边的那条：它贴着窗口右缘，往左拖才变宽 */
+.rail-resizer-left { right: auto; left: -3px; }
+body.rail-resizing { cursor: col-resize; user-select: none; }
+.rail-up {
+  display: inline-flex; align-items: center; gap: 0; max-width: 100%; position: relative; overflow: hidden;
+  height: 26px; padding: 0 2px; border: 0; border-radius: 999px;
+  background: var(--brand); color: var(--on-ink); font-size: var(--fs-note); font-weight: 600; line-height: 1;
+  cursor: pointer; text-align: left;
+  transition: gap var(--t) var(--ease), padding var(--t) var(--ease), filter var(--t-fast) var(--ease), scale var(--t-fast) var(--ease);
+}
+.rail-up-ico { flex: none; width: 22px; height: 22px; display: inline-flex; align-items: center; justify-content: center; font-size: var(--fs-note); }
+.rail-up-lab { display: grid; grid-template-columns: 0fr; transition: grid-template-columns var(--t) var(--ease); }
+.rail-up-lab > span { overflow: hidden; white-space: nowrap; }
+.rail-up:hover, .rail-up:focus-visible { filter: brightness(1.08); }
+.rail-up:hover, .rail-up:focus-visible, .rail-up.open { gap: 2px; padding-right: 10px; }
+.rail-up:hover .rail-up-lab, .rail-up:focus-visible .rail-up-lab, .rail-up.open .rail-up-lab { grid-template-columns: 1fr; }
+.rail-up:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+.rail-up.busy { background: var(--hover); color: var(--text-muted); font-weight: 500; cursor: default; }
+.rail-up.warn { background: var(--warning-text); }
+/* 下载进度：垫在字底下的一条，不另占一行 */
+/* 下载进度：一排刻度，不是一条线（形状参考 bencho.dev 的 Progress ticks，MIT）。
+   为什么换掉那条线：一条 2px 的线在 26px 高的药丸底边上，只能看出"在动"，看不出"到哪儿了"；
+   刻度天然有单位，眼睛不用量就知道走了几格。暗的一排是全程，亮的一排盖在上面，走到哪儿亮到哪儿。 */
+.rail-up-bar { position: absolute; left: 6px; right: 6px; bottom: 3px; height: 3px; overflow: hidden;
+  /* 全程那一排：同一个颜色兑掉七成。**不能用 opacity 淡**——父层一淡，盖在上面那排也跟着淡，
+     走过的和没走的就分不出来了（第一版就是这么画的，43% 反而比剩下的更浅） */
+  background: repeating-linear-gradient(90deg, color-mix(in srgb, currentColor 26%, transparent) 0 2px, transparent 2px 5px); }
+.rail-up-bar::after { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: var(--p, 0%);
+  background: repeating-linear-gradient(90deg, currentColor 0 2px, transparent 2px 5px);
+  transition: width var(--t) linear; }
+/* 老浏览器没有 color-mix（Chromium 111 / Safari 16.2 以前）：整排刻度会一条都画不出来，
+   进度就成了一片空白。退回一个固定的浅灰——刻度只在下载中出现，那时药丸是 .busy 的浅底，
+   这个灰在它上面读得出来。桌面端是新 Chromium，这一段只为网页版上的老浏览器留着 */
+@supports not (color: color-mix(in srgb, red 50%, transparent)) {
+  .rail-up-bar { background: repeating-linear-gradient(90deg, var(--field-line) 0 2px, transparent 2px 5px); }
+}
+/* 说不出百分比的时候（校验、解包）：一段刻度来回扫，说明"在动但没有进度" */
+.rail-up-bar.idle::after { width: 34%; animation: rail-up-sweep 1.4s ease-in-out infinite; }
+@keyframes rail-up-sweep { 0% { transform: translateX(-110%); } 100% { transform: translateX(310%); } }
+.rail-item { position: relative; padding: 11px 12px; border-radius: var(--r-card); display: flex; align-items: center; gap: 12px; color: var(--text-muted); font-size: var(--ic); line-height: 1; transition: background var(--t-fast) var(--ease), color var(--t-fast) var(--ease); }
+/* 导航的字比正文大一档（15）：它是一列要扫的名字，不是一段要读的话。和 Claude 桌面端侧栏同一个数 */
+.rail-item b { font-size: var(--fs-section); font-weight: 500; letter-spacing: -0.2px; white-space: nowrap; }
+.rail-item.on b { font-weight: 600; }
+/* 左栏「跟进」上的要跟数（逾期 + 今天）：和 Dock 角标同一种红、同一个数。靠右，不挤标签 */
+/* 上下各让 1px（11-26）：18px 的红数比这一行的字和图标高 2px，不让的话它一出现这一行就高 2px、下面几项往下挪——
+   壳的数现在晚一步到（components/LateCount.tsx），挪一下就是跳版。让出来这一行和别的项一样高 */
+.rail-count { margin-left: auto; margin-block: -1px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px; display: inline-flex; align-items: center; justify-content: center;
+  background: var(--danger); color: var(--on-ink); font-size: var(--fs-min); font-weight: 600; line-height: 1; font-variant-numeric: tabular-nums; }
+.cust-head-follow-n { margin-left: var(--s2); min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px; display: inline-flex; align-items: center; justify-content: center; vertical-align: middle;
+  background: var(--danger); color: var(--on-ink); font-size: var(--fs-min); font-weight: 600; line-height: 1; font-variant-numeric: tabular-nums; }
+.cust-head-follow-ph { visibility: hidden; }
+.cust-head-follow-n.is-calm { background: var(--text-muted); }
+/* F-056 窄电脑宽（768–1439，左栏拖宽时 1200–1439 也一样挤）：页头「标题 + 范围 + 导入 / 导出 / 新建 / 跟进计划」一排放不下（1024 + 左栏最宽实测撑出），
+   跟进计划收成日历图标 + 红数，字靠 aria-label；入口、红数都在，点击区仍 ≥ 32（触屏 44） */
+@media (min-width: 768px) and (max-width: 1439px) {
+  :root:root .cust-head-follow > .cust-head-follow-t { display: none; }
+  :root:root .cust-head-follow { min-width: 32px; padding-inline: var(--s2); }
+  :root:root .cust-head-follow-n { margin-left: 0; }
+}
+/* 离职交接：宽屏只有字 + 数（图标藏着），≤1199 收成图标 + 数 */
+.cust-head-ho > .ant-btn-icon { display: none; }
+.cust-head-ho > .cust-head-ho-n::before { content: " "; white-space: pre; }
+@media (min-width: 768px) and (max-width: 1199px) { .cust-head-ho > .cust-head-ho-n::before { content: none; } }
+/* 按钮最多的角色（导入 / 导出 / 跟进计划 / 离职交接 / 新建五颗）在 1024 左右整组被挤到标题下一行：≤1199 导入、导出也只留图标（同手机段写法，字靠 aria-label），32 宽 */
+@media (min-width: 768px) and (max-width: 1199px) {
+  :root:root .cust-head-io { width: 32px; min-width: 32px; padding-inline: 0; }
+  :root:root .cust-head-io > span:not(.ant-btn-icon) { display: none; }
+  :root:root .cust-head-ho { min-width: 32px; padding-inline: var(--s2); }
+  :root:root .cust-head-ho > .cust-head-ho-t { display: none; }
+  :root:root .cust-head-ho > .ant-btn-icon { display: inline-flex; }
+  :root:root .cust-head-ho > .cust-head-ho-n { margin-left: var(--s1); }
+}
+/* F-056 兜底：768–1199 客户页页头放不下时允许折行，不许出横滚 */
+@media (min-width: 768px) and (max-width: 1199px) {
+  :root:root .page-head:has(.cust-scope) { flex-wrap: wrap; row-gap: var(--s2); }
+  :root:root .page-head:has(.cust-scope) .page-head-a { flex: 0 1 auto; min-width: 0; max-width: 100%; margin-left: auto; }
+  :root:root .page-head:has(.cust-scope) .page-head-a > .ant-space { flex-wrap: wrap; row-gap: var(--s2); max-width: 100%; }
+}
+@media (min-width: 768px) and (max-width: 1439px) and (pointer: coarse) {
+  :root:root .cust-head-follow, :root:root .cust-head-io { min-height: var(--hit-touch); }
+  :root:root .cust-head-io { min-width: var(--hit-touch); }
+}
+.rail-item:hover { background: var(--hover); color: var(--ink); }
+.rail-item.on { color: var(--nav-on-fg); }
+/* 左栏底部「问一句 ⌘J」：AI 面板收着时的入口，长得和导航项一样，只是个按钮 */
+.rail-ask-k { margin-left: auto; font-size: var(--fs-min); color: var(--text-faint); }
+/* 选中的底色是一块会滑动的层（AppShell 里的 layoutId），压在图标和字下面 */
+.rail-on-bg { position: absolute; inset: 0; border-radius: var(--r-card); background: var(--nav-on-bg); z-index: 0; }
+/* 明亮下的选中块：白底 + 一圈 0.5px 发丝描边 + 1px 软影（原型 g.feel）。暗黑不挂，走自己的底色 */
+:root:root:not([data-mode="dark"]) :is(.rail-on-bg, .rail-fav-i.on, .rail-item:has(> .nav-pend), .rail-fav-i:has(> .nav-pend)) {
+  box-shadow: 0 0 0 0.5px color-mix(in srgb, var(--ink) 6%, transparent), 0 1px 2px color-mix(in srgb, var(--ink) 8%, transparent);
+}
+.rail-item > :not(.rail-on-bg) { position: relative; z-index: 1; }
+/* 客户详情上左栏收成图标窄栏（11-12，AppShell 的 rail-mini，路由在 lib/rail-mini.ts）：
+   在壳上把 --rail-w 覆盖成 56，左栏本身、反馈条 .fbt、中栏开关 .pane-toggle-float 这些按它算位置的都跟着走；
+   拖宽把手写在 :root 上的值盖不过这里，窄态下把手也不摆。字都藏起来只留图标 / 头像，名字靠悬停或键盘聚焦时的 Tooltip。
+   宽窄切换走 --t + --ease，只在切换那一下（壳上短暂挂 rail-anim）：首帧、拖宽写入都不动画；系统开了「减弱动态效果」直接切 */
+.shell.rail-anim .rail { transition: width var(--t) var(--ease), padding var(--t) var(--ease); }
+body.rail-resizing .shell .rail { transition: none; }
+.rail-mini { --rail-w: 56px; }
+.rail-mini .rail { padding-left: 8px; padding-right: 8px; }
+.rail-mini .rail > .rail-resizer, .rail-mini .rail-fav-h, .rail-mini .rail-fav-n, .rail-mini .rail-meter,
+.rail-mini .rail-item b, .rail-mini .rail-num, .rail-mini .rail-ask-k,
+.rail-mini .rail-search > span:not(.anticon), .rail-mini .rail-search kbd, .rail-mini .rail-user b, .rail-mini .rail-user-caret,
+.rail-mini .rail-upd-t, .rail-mini .rail-upd-v { display: none; }
+.rail-mini .rail-top { flex-direction: column; height: auto; gap: var(--s2); }
+.rail-mini .rail-top .ant-badge { margin-left: 0; }
+.rail-mini .rail-search { width: 32px; flex: none; justify-content: center; padding: 0; }
+.rail-mini .rail-item, .rail-mini .rail-fav-i, .rail-mini .rail-user, .rail-mini .rail-upd { justify-content: center; padding-left: 0; padding-right: 0; }
+.rail-mini .rail-more .rail-item { padding-left: 0; padding-right: 0; }
+.rail-mini .rail-favs { overflow-x: hidden; }
+/* 要跟的红数挂到图标右上角，不占一行 */
+.rail-mini .rail-count { position: absolute; top: 2px; right: 0; margin: 0; min-width: 16px; height: 16px; padding: 0 4px; }
+.rail-mini .rail-account { flex-direction: column; gap: 0; }
+@media (prefers-reduced-motion: reduce) { .shell.rail-anim .rail { transition: none; } }
+/* 数字摆在行尾，不要挤在图标和文字中间 */
+.rail-user { border: 0; background: none; padding: 10px 12px; margin-top: 6px; cursor: pointer; border-radius: var(--r-card); line-height: 0; display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; }
+.rail-user:hover { background: var(--hover); }
+/* 名字。76px 那版塞不下，所以应用里哪一页都看不到自己是谁——侧栏宽了就该摆出来 */
+.rail-user b { font-size: var(--fs-body); font-weight: 500; color: var(--ink); line-height: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: 1; min-width: 0; }
+/* 「这儿能点开」的唯一信号。平时很淡，指上去才明显——它是提示，不是装饰 */
+.rail-user-caret { flex: none; font-size: 10px; color: var(--text-faint); transition: color var(--t-fast) var(--ease); }
+.rail-user:hover .rail-user-caret { color: var(--text-muted); }
+/* 账号菜单顶上那块身份 */
+.rail-menu-me { display: flex; align-items: center; gap: 10px; padding: 4px 4px 8px; min-width: 0; }
+.rail-menu-me b { display: block; font-size: var(--fs-body); font-weight: 600; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rail-menu-me span { display: block; font-size: var(--fs-min); color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 200px; }
+.rail-menu-row { display: flex; align-items: center; gap: 18px; justify-content: space-between; min-width: 150px; }
+.rail-menu-row kbd { font-family: var(--font-mono); font-size: var(--fs-min); color: var(--text-muted); }
+.rail-user:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+
+.pane { width: var(--pane-w); flex: none; position: sticky; top: 0; height: 100vh; background: var(--panel); border-right: 1px solid var(--line-soft); display: flex; flex-direction: column; min-height: 0; }
+.pane-h { height: var(--drag-h); flex: none; display: flex; align-items: center; gap: 8px; padding: 0 12px 0 16px; border-bottom: 1px solid var(--line-soft); }
+.pane-t { font-size: var(--fs-section); font-weight: 600; letter-spacing: -0.2px; flex: 1; color: var(--ink); }
+.pane-n { color: var(--text-muted); font-weight: 400; font-size: var(--fs-note); margin-left: 6px; }
+.pane-ib { width: 28px; height: 28px; border-radius: var(--r-ctl); display: flex; align-items: center; justify-content: center; color: var(--text-muted); }
+.pane-ib:hover { background: var(--hover); color: var(--ink); }
+.pane-rows { scrollbar-width: thin;  flex: 1; overflow: auto; padding-bottom: 12px; }
+.pane-empty { padding: 4px 16px 6px; font-size: var(--fs-note); color: var(--text-muted); }
+.pane-more { display: flex; align-items: center; gap: 4px; margin: 10px 16px 0; font-size: var(--fs-note); color: var(--text-muted); }
+.pane-more:hover { color: var(--ink); }
+
+.pane-ib.on { background: var(--brand-bg); color: var(--brand-deep); }
+.pane-search { margin: 10px 12px 6px; height: 32px; border-radius: var(--r-ctl); background: var(--hover); display: flex; align-items: center; gap: 6px; padding: 0 10px; }
+/* 中栏名单的搜索框和 antd 输入框同一套（D1 · 设计语言 11-21，D17）——白底 + --field-line，悬停加深，聚焦主色框 + 光晕。
+   原来是 --hover 灰底无框（上面那条）。框 1px 吃在 32 高里（全站 border-box），不长高 */
+:root:root .pane-search { background: var(--panel); border: 1px solid var(--field-line); transition: border-color var(--t-leave) var(--ease), box-shadow var(--t-leave) var(--ease); }
+:root:root .pane-search:hover { border-color: var(--field-line-hover); transition: none; }
+:root:root .pane-search:focus-within { border-color: var(--brand); box-shadow: var(--focus-ring); }
+.pane-search input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; font: inherit; font-size: var(--fs-note); color: var(--ink); }
+.pane-search input::placeholder { color: var(--text-faint); }
+.pane-chips { display: flex; gap: 6px; padding: 4px 12px 8px; flex-wrap: wrap; }
+.pane-chip { font: inherit; font-size: var(--fs-note); color: var(--text-muted); padding: 3px 9px; border-radius: 999px; border: 1px solid var(--line); background: var(--panel); cursor: pointer; }
+.pane-chip:hover { color: var(--ink); border-color: var(--text-faint); }
+.pane-chip.on { background: var(--ink); color: var(--on-ink); border-color: var(--ink); }
+
+/* 记录页左边那条窄名单。比别的中栏窄一档：它只要装得下
+   「名字 + 状态 + 最近什么时候」，再宽就开始和正文抢地方 */
+.pane-roster { width: var(--roster-w); }
+/* 11-12 客户名单可拖宽（CustomerRoster 名单拖条，lib/roster-width.ts）：宽度在 <html> 的 --roster-cust-w，首帧前挂好；
+   默认 280（原 220），最宽 420，再按窗口收紧：右边正文不小于 938（名单刚露出那一档的正文宽） */
+.pane-roster.pane-roster-cust { width: var(--roster-cust-w, 280px); min-width: 220px; max-width: max(220px, min(420px, calc(100vw - var(--rail-w) - 938px))); }
+/* 右边 AI 面板开着：正文再少 --dock-w，上限一起扣（和 CustomerRoster 拖条里 DOCK_W 同一个数） */
+.shell-dock-open .pane-roster.pane-roster-cust { max-width: max(220px, min(420px, calc(100vw - var(--rail-w) - var(--dock-w) - 938px))); }
+.pane-resizer { position: absolute; top: 0; right: -4px; bottom: 0; width: 8px; z-index: 3; cursor: col-resize; touch-action: none; background: transparent; }
+.pane-resizer::after { content: ""; position: absolute; top: 0; bottom: 0; left: 3px; width: 2px; background: transparent; transition: background-color var(--t-fast) var(--ease); }
+.pane-resizer:hover::after, .pane-resizer:focus-visible::after, .roster-resizing .pane-resizer::after { background: var(--brand); }
+.pane-resizer:focus-visible { outline: none; }
+.roster-resizing, .roster-resizing * { cursor: col-resize !important; user-select: none !important; }
+@media (prefers-reduced-motion: reduce) { .pane-resizer::after { transition: none; } }
+/* 首帧兜底：服务端不知道窗口多宽，那一帧名单一律当「露着」画成整栏，水合后窄窗再收进抽屉，
+   正文先窄后宽跳一下（1024 宽实测单栏 → 两栏）。窄于名单门槛（lib/roster.ts，220+312+52+630）时
+   水合后它必定在抽屉里，所以这里直接不画整栏那个 aside，不会误藏。服务端那帧右边面板一律收着，门槛不用加 380 */
+@media (max-width: 1213px) { aside.pane-roster { display: none; } }
+/* 名单载入中的骨架（CustomerRosterSkeleton，11-22）：栏框立刻有，灰条 --skel-delay 后才淡入，快的不闪 */
+.roster-skel { display: grid; gap: 14px; padding: 16px; animation: app-loading-in var(--t) var(--ease) var(--skel-delay) both; }
+.roster-skel-h { width: 60%; }
+.roster-skel-row { display: flex; gap: var(--s2); align-items: flex-start; }
+.roster-skel-av { width: 24px; height: 24px; border-radius: 50%; flex: none; background: var(--hover); }
+.roster-skel-m { flex: 1; display: grid; gap: 6px; }
+
+/* 首页中栏：问过的对话。
+   **比记录页那条名单还窄**（232 vs 312）：一行就是一句话，不摆头像不摆标签，
+   而主角是右边那块对话——列表宽一分，对话就窄一分。
+
+   一行的形照 shadcn/ui 的 sidebar menu-button（也是 Claude / Linear 那一路）：
+   30px 高、6px 圆角、13px 字，整块可点。**选中不用品牌蓝**——
+   一列里塞一个蓝块是这类侧栏最容易显廉价的地方；中性底 + 字加重一档就够了，
+   蓝色留给真正要人点的东西（发送键、主按钮）。 */
+.pane-chat { width: var(--chat-w); }
+/* 这一栏不要那条硬分隔线：列表本来就靠留白分组，再加一条横线就沉了 */
+.pane-chat .pane-h { border-bottom: 0; }
+.pane-chat .pane-rows { padding: 0 8px 12px; }
+
+.chat-row, .chat-new {
+  display: flex; align-items: center; gap: var(--s2);
+  width: 100%; min-height: 30px; padding: 6px 8px;
+  border: 0; border-radius: var(--r-ctl); background: none;
+  font: inherit; font-size: var(--fs-note); color: var(--ink-soft);
+  text-align: left; cursor: pointer;
+  transition: background var(--t-fast) var(--ease), color var(--t-fast) var(--ease);
+}
+.chat-row:hover, .chat-new:hover { background: var(--hover); color: var(--ink); }
+/* 「新建对话」和一条对话长得一样，列表才有同一个节奏；只有图标那点颜色区分它 */
+.chat-new { margin-bottom: var(--s1); color: var(--ink); }
+.chat-new .anticon { color: var(--text-muted); font-size: var(--fs-note); }
+.chat-new:hover .anticon { color: var(--brand); }
+
+/* 组之间靠留白分开，不靠线。上面留一整档间距是这类列表「透气」的全部秘密 */
+.chat-g { margin-top: var(--s4); }
+.chat-g:first-of-type { margin-top: var(--s2); }
+.chat-g-h { padding: 0 8px 4px; font-size: var(--fs-min); font-weight: 500; color: var(--text-faint); letter-spacing: 0.02em; }
+
+.chat-row { padding-right: 2px; }
+.chat-row.on { background: var(--hover); color: var(--ink); }
+.chat-row.on .chat-row-b { font-weight: 600; }
+.chat-row-b { flex: 1; min-width: 0; border: 0; background: none; padding: 0; font: inherit; color: inherit;
+  text-align: left; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* 那颗「⋯」平时不占视觉：指上去或这条选中时才显形，列表才不像一排按钮 */
+.chat-row-m { flex: none; width: 22px; height: 22px; border: 0; background: none; border-radius: var(--r-ctl); color: var(--text-faint);
+  cursor: pointer; opacity: 0; transition: opacity var(--t-fast) var(--ease), color var(--t-fast) var(--ease);
+  display: inline-flex; align-items: center; justify-content: center; font-size: var(--fs-min); }
+.chat-row:hover .chat-row-m, .chat-row-m.ant-dropdown-open { opacity: 1; }
+.chat-row-m:hover { color: var(--ink); }
+/* 键盘走到它时必须看得见——opacity:0 的东西拿到焦点却不显形，等于焦点消失了 */
+.chat-row-m:focus-visible { opacity: 1; }
+/* 不悬停不占位：⋯ 平时不占宽，标题、时间用满整行；悬停 / 键盘聚焦 / 菜单开着才出现 */
+
+/* 名单的一行。220 宽里「头像 + 名字 + 状态标签 + 时间」挤在一行会把名字压成竖排，
+   所以拆两行：上面是名字和时间，下面是状态和最近那一句。 */
+.roster-row { display: flex; gap: var(--s2); margin: 1px var(--s2); padding: 8px 10px; border-radius: var(--r-card); color: var(--ink); }
+.roster-row:hover { background: var(--row-hover); }
+.roster-row.on { background: var(--nav-on-bg); } /* 16a：名单选中也是浅灰底，和左栏一样 */
+/* 组头：点一下收起 / 摊开，右边是这一组几位 */
+.roster-group + .roster-group { margin-top: var(--s1); }
+.roster-sec { display: flex; align-items: center; gap: 6px; width: calc(100% - 2 * var(--s2)); margin: 0 var(--s2); padding: var(--s2) 10px var(--s1); border: 0; background: none; font: inherit; font-size: var(--fs-note); font-weight: 500; color: var(--ink-soft); text-align: left; cursor: pointer; border-radius: var(--r-ctl); }
+.roster-sec:hover { color: var(--ink); }
+.roster-sec:focus-visible { outline: 2px solid var(--brand); outline-offset: -2px; }
+.roster-car { display: inline-block; color: var(--text-faint); transition: transform var(--t-fast) var(--ease); }
+.roster-sec[aria-expanded="false"] .roster-car { transform: rotate(-90deg); }
+.roster-cnt { margin-left: auto; font-size: var(--fs-min); color: var(--text-faint); font-variant-numeric: tabular-nums; }
+.roster-av { width: 24px; height: 24px; border-radius: 50%; flex: none; display: flex; align-items: center; justify-content: center; font-size: var(--fs-min); font-weight: 600; margin-top: 1px; }
+.roster-m { flex: 1; min-width: 0; }
+.roster-l0 { display: flex; align-items: baseline; gap: var(--s2); }
+.roster-src { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-min); color: var(--text-muted); }
+/* 名单里的名字一行省略、悬停看全（11-04，推翻 10-30 整段显示）；来源、最近一句是辅助，照旧截、悬停看全 */
+.roster-m > .roster-n { display: block; margin-top: 1px; }
+.roster-n { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.roster-t { flex: none; font-size: var(--fs-min); color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.roster-l2 { display: flex; align-items: center; gap: 6px; margin-top: 2px; }
+/* 11-01 用户图 3：第三行只显示一行，后面加…（客户、项目名单一样） */
+.roster-note { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-note); color: var(--text-muted); }
+/* 右下角的圆点：橙 = 计划到期、灰 = 一个月没动静、绿 = 正常（CustomerRoster 的 点()） */
+.roster-dot { width: 7px; height: 7px; flex: none; border-radius: 50%; background: var(--success); }
+.roster-dot.due { background: var(--warning); }
+.roster-dot.cold { background: var(--text-faint); }
+/* 项目名单（ProjectRoster）右下角的当前进程：挤不下就省略，不把最近一句压没 */
+.roster-stage { flex: none; max-width: 6.5em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-min); color: var(--text-faint); }
+/* 名单顶上的页签：全部 / 我的 / 本周要跟 */
+.roster-tabs { display: flex; gap: 4px; padding: 0 var(--s3) var(--s2); }
+.pane-kbd { flex: none; font-size: var(--fs-min); color: var(--text-faint); border: 1px solid var(--line); border-radius: var(--r-ctl); padding: 0 4px; line-height: 16px; }
+/* 收成抽屉时，里面那套样式原样复用 */
+.pane-drawer .pane-h { border-bottom: 0; }
+/* 名单页头底下不画线，和首页对话列表一样靠留白分开（2026-10-19：毛玻璃下那条半透明白线贴着「全部 / 本周要跟」页签，页签像顶在线上） */
+.pane-roster .pane-h { border-bottom: 0; }
+
+/* 中栏开关（components/PaneToggle.tsx）：中栏页头右端一颗，中栏不在时主区页头最左边一颗，同一个图标 */
+.pane-toggle { flex: none; padding: 0; border: 0; background: none; cursor: pointer; }
+.pane-toggle:focus-visible { outline: 2px solid var(--brand); outline-offset: 1px; }
+.pane-toggle-tip { display: inline-flex; align-items: center; gap: 8px; }
+.pane-toggle-tip kbd { font-family: var(--font-mono); font-size: var(--fs-min); opacity: .75; }
+/* 记录页：头像左边，和页头一起垂直居中 */
+.rec-head > .pane-toggle { margin-left: -6px; }
+/* 首页问答区没有页头：贴在左栏右边、中栏页头那一行的高度上，收起前后手几乎不用挪 */
+.pane-toggle-float { position: fixed; top: calc((var(--drag-h) - 28px) / 2); left: calc(var(--rail-w) + 12px); z-index: 21; }
+/* 11-01 用户图 4/5：网页版没有桌面端顶上那条空的拖动区，首页收起对话列表后 fixed 的这颗压在问候「早上好」上。
+   网页版改成摆在问答区上面、单占一行，不跟问候抢位置 */
+.shell:not(.shell-desktop) .cli > .pane-toggle-float { position: static; align-self: flex-start; margin: -4px 0 8px -4px; }
+/* 手机（≤767px，AppShell 小屏）没有中栏，这颗开不出东西；还按 --rail-w 定在顶栏上，压着通知铃（11-17 手机排版闸门 2H） */
+@media (max-width: 767px) { .pane-toggle-float { display: none; } }
+/* 往窄拖过最窄值再拖一段：松手就收起。拖到这一步先让那一栏淡下去，告诉人「再松手它就收了」 */
+body.rail-resizing-collapse .pane-chat { opacity: .45; }
+@media (prefers-reduced-motion: reduce) {
+  .pane-drawer .ant-drawer-content-wrapper, .pane-drawer .ant-drawer-mask { transition: none !important; animation-duration: 0s !important; }
+}
+
+.main { flex: 1; min-width: 0; }
+

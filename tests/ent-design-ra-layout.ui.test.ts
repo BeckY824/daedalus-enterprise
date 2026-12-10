@@ -9,6 +9,7 @@
  *   有筛选、三栏都空：整体收成一句「没有对得上筛选的卡点」+ 一颗「重置」（不三栏各写一遍）；390 范围分段 44 高
  * 内容区按真实页面算：≥768 左边留 232 侧栏（1024 时内容约 760），390 没有侧栏、底部留 AI 安全区。
  */
+import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
 import path from "node:path";
@@ -58,7 +59,7 @@ async function 打开(o: Record<string, unknown>, width: number): Promise<{ page
   const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
   await page.route("http://ent.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><div id='root'></div>" }));
   await page.goto("http://ent.test/overview?tab=block");
-  await page.addStyleTag({ path: path.resolve("src/app/globals.css") });
+  await page.addStyleTag({ content: 读全局样式() });
   await page.addScriptTag({ content: bundle });
   await page.evaluate((x) => (window as unknown as { __画: (o: unknown) => void }).__画(x), o);
   await page.locator("main > *").first().waitFor();

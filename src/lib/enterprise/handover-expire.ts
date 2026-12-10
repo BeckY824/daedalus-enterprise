@@ -17,6 +17,7 @@ import { 看全部 } from "@/lib/team-scope";
 import { 系统 } from "@/lib/project/timeout";
 import { 在一轮里, 列项, type 汇总种 } from "./digest-round";
 import { 企业版 } from "./switch";
+import { notify } from "./notify";
 import { 视图中跳过 } from "./view-as";
 import { 待确认, 已作废, 读ids } from "./handover-db";
 
@@ -123,6 +124,17 @@ export async function 挂起移交作废(现在: Date = new Date()): Promise<num
         detail: { 交接: h.id, kind: "转让", 状态: 已作废, fromUserId: h.fromUserId, toUserId: h.toUserId, 客户: ids },
       });
       await prisma.entNotice.updateMany({ where: { userId: h.toUserId, dedupeKey: `handover:${h.id}:发起`, readAt: null }, data: { readAt: 现在 } });
+      // F-077：超时作废也告诉接手人（原来只通知申请人）：等确认的那条已标已读，再给一条「已作废、不用确认」站内（飞书照开关）。
+      // 键同上级直转作废（handover-void.ts）的接手人那条，同一笔只记一次；只在作废发生的这一遍发，不补历史
+      if (接手人?.active && h.toUserId !== h.byUserId) {
+        await notify([h.toUserId], {
+          kind: "交接",
+          title: `${发起人?.name ?? ""} 申请移交给你的${几位}已因超过 ${移交作废天数} 天没处理自动作废`,
+          body: "不用再确认，客户仍在原负责人名下。",
+          link: "/customers",
+          key: `handover:${h.id}:作废:接手`,
+        });
+      }
       if (发起人?.active) {
         await 轮.记([h.byUserId], 作废汇总种, `你移交给 ${接手人?.name ?? ""} 的${几位}`, {
           kind: "交接",

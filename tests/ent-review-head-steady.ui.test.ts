@@ -5,6 +5,7 @@
  * 390：右端收成「看谁 ▾」，点开底部面板。
  * Windows 1024 / 1280 / 1366：页签顶不挪、不横向溢出。
  */
+import { 读全局样式 } from "./css-read";
 import { beforeAll, afterAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
 import path from "node:path";
@@ -37,7 +38,7 @@ async function 打开(页签: string, width = 1024, 当前 = ""): Promise<{ page
   const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
   await page.route("http://ent.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
   await page.goto("http://ent.test/overview");
-  await page.addStyleTag({ path: path.resolve("src/app/globals.css") });
+  await page.addStyleTag({ content: 读全局样式() });
   await page.addScriptTag({ content: bundle });
   await page.evaluate(([t, d]) => (window as unknown as { __画: (t: string, d: string) => void }).__画(t, d), [页签, 当前] as const);
   await page.getByRole("tab", { name: "卡点" }).waitFor();

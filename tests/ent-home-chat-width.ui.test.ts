@@ -6,6 +6,7 @@
  *   HC-5（11-23）原「格宽 ≥1340 卡不收」已于 12-07 作废：任何宽度问过之后卡都收起。
  * 只钉样式（globals.css），结构照 HomeChat 现有的 class 摆。
  */
+import { 读全局样式 } from "./css-read";
 import { beforeAll, afterAll, expect, it } from "vitest";
 import path from "node:path";
 import { chromium, type Browser, type Page } from "playwright";
@@ -25,7 +26,7 @@ async function 打开(空: boolean, width: number): Promise<Page> {
   const page = await browser.newPage({ viewport: { width, height: 800 }, reducedMotion: "reduce" }); page.setDefaultTimeout(5000);
   await page.route("http://ent.test/**", r => r.fulfill({ contentType: "text/html", body: 页(空) }));
   await page.goto("http://ent.test/dashboard");
-  await page.addStyleTag({ path: path.resolve("src/app/globals.css") });
+  await page.addStyleTag({ content: 读全局样式() });
   // 全套高负载下样式表生效、排版落定会慢一拍（HC-5 量到过差 8px，即 body 默认外边距还在）：
   // 等条件，不等固定时间——字体就绪，且连续两帧各格位置尺寸不再变
   await page.evaluate(() => document.fonts.ready.then(() => new Promise<void>((resolve) => {

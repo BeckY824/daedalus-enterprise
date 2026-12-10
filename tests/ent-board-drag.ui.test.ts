@@ -7,6 +7,7 @@
  *   不开项目模式（客户看板 CustomerBoard）、团队版五列：没有可拖的卡片
  * Windows 1024 / 1280 / 1366：补填小框整个在视口里，页面不横滚
  */
+import { 读全局样式 } from "./css-read";
 import { beforeAll, afterAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
 import path from "node:path";
@@ -75,7 +76,7 @@ async function 打开(width = 1280, o: 设 = {}): Promise<{ page: Page; errors: 
   const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
   await page.route("http://ent.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
   await page.goto("http://ent.test/projects");
-  await page.addStyleTag({ path: path.resolve("src/app/globals.css") });
+  await page.addStyleTag({ content: 读全局样式() });
   await page.addScriptTag({ content: bundle });
   await page.evaluate((x) => { const w = window as unknown as Record<string, unknown> & { __画: (o: unknown) => void }; if (x.预检) w.__预检 = x.预检; if (x.改) w.__改 = x.改; w.__画(x); }, o);
   await page.locator(".pipe-col").first().waitFor();

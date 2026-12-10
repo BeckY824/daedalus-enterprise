@@ -5,6 +5,7 @@
  *   3. 固定选项下拉（≤12）选择框无输入、长列表搜索在弹层 —— 细节见 ent-f050-filter-search.ui.test.ts，这里钉一条无光标
  *   4. 1440 宽表格：负责人头像 + 3 字全名完整不截断；三态开着各列最小宽不再压到 92 / 80 / 76 / 60
  */
+import { 读全局样式 } from "./css-read";
 import { beforeAll, afterAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
 import { readFileSync } from "node:fs";
@@ -54,7 +55,7 @@ async function 开(w: number, html = "") {
   const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
   await page.route("http://a1.test/**", r => r.fulfill({ contentType: "text/html", body: `<meta charset='utf-8'><body style='margin:0'><div style='padding:16px'><div id='root'></div></div>${html}` }));
   await page.goto("http://a1.test/customers");
-  await page.addStyleTag({ path: path.resolve("src/app/globals.css") });
+  await page.addStyleTag({ content: 读全局样式() });
   await page.addScriptTag({ content: bundle });
   return { page, errors };
 }
@@ -129,6 +130,6 @@ it("疑似重复：旧裸链已删；胶囊只在清单有组（> 0）时渲染�
   expect(v).not.toContain("cust-dupe-a");
   expect(v).toMatch(/疑似重复数 != null && 疑似重复数 > 0/);
   expect(v).toMatch(/\{疑似重复钮\}\s*\{离职交接钮\}/);
-  const css = readFileSync(path.resolve("src/app/globals.css"), "utf8");
+  const css = 读全局样式();
   expect(css).toMatch(/\.cust-dupe-pill \{[^}]*height: 32px/);
 });

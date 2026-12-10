@@ -3,6 +3,7 @@
  * 选这个原因才出控件；上传走 POST /api/invalid-proof?{查询}，传完显示文件名；删走 DELETE /api/attachments/{attachmentId}；
  * 确认时把凭证 id 作为 做 的第二个参数；选别的原因不带；390 宽不横向滚。
  */
+import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { build } from "esbuild";
 import path from "node:path";
@@ -48,7 +49,7 @@ describe("后果框 · 客户终止凭证", () => {
       return r.fulfill({ contentType: "text/html", body: "<!doctype html><meta charset='utf-8'><div id='root'></div>" });
     });
     await page.goto("http://kit.test");
-    await page.addStyleTag({ path: path.resolve("src/app/globals.css") });
+    await page.addStyleTag({ content: 读全局样式() });
     await page.addScriptTag({ content: bundle });
     await page.evaluate(() => (window as unknown as { __框: () => void }).__框());
     const 框 = page.getByRole("dialog", { name: "把「华东展具」标成无效客户" });
@@ -80,7 +81,7 @@ describe("后果框 · 客户终止凭证", () => {
     page.setDefaultTimeout(5000);
     await page.route("http://kit.test/**", (r) => r.fulfill({ contentType: "text/html", body: "<!doctype html><meta charset='utf-8'><div id='root'></div>" }));
     await page.goto("http://kit.test");
-    await page.addStyleTag({ path: path.resolve("src/app/globals.css") });
+    await page.addStyleTag({ content: 读全局样式() });
     await page.addScriptTag({ content: bundle });
     await page.evaluate(() => (window as unknown as { __框: () => void }).__框());
     const 框 = page.getByRole("dialog", { name: "把「华东展具」标成无效客户" });
