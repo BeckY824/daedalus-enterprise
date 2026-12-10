@@ -1100,10 +1100,12 @@ export function 公海名单候选(f: 公海名单筛): Prisma.ProjectWhereInput
   const 建于 = 创建时间段(f.createdFrom, f.createdTo);
   const 批 = 读批次(f.batch);
   const 渠道们 = [...new Set((f.channelId ?? "").split(",").map((x) => x.trim()).filter((x) => /^[\w-]{1,40}$/.test(x)))].slice(0, 150);
+  const 渠道支: Prisma.ProjectWhereInput[] = [];
+  for (const 段 of 分片(渠道们, 400)) 渠道支.push({ channelId: { in: 段 } }, { channelId: null, customer: { channelId: { in: 段 } } });
   const 并: Prisma.ProjectWhereInput[] = [
     // 渠道名单不列历史分析回填的、仅记录用的（渠道页数的 渠道项目条件 不算它们，点进来条数要对得上；X-147 不进统计）
     // channelId 可带逗号分隔的一批（渠道页漏斗「另 M 条在公海」，最多 150 个）；只有一个走原来的等号
-    ...(渠道们.length ? [{ OR: [{ channelId: 渠道们.length === 1 ? 渠道们[0] : { in: 渠道们 } }, { channelId: null, customer: { channelId: 渠道们.length === 1 ? 渠道们[0] : { in: 渠道们 } } }], ...不进统计 }] : []),
+    ...(渠道们.length ? [{ OR: 渠道支, ...不进统计 }] : []),
     ...(建于 ? [{ createdAt: 建于, ...(f.onlyNew === "1" ? 不算补建 : {}) }] : []),
     // 导入批次：数据页的线索池数不算历史分析回填的，点进来同样排掉，条数对得上
     ...(批 ? [批次条件(批)!, 不进统计] : []),
