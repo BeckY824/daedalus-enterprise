@@ -1032,7 +1032,7 @@ it("列表 ⇄ 看板原地变形（原型 cu.view）：点了滑块先到；服
 const 开页 = async (w: number, 预设?: () => void) => {
   const page = await browser.newPage({ viewport: { width: w, height: 900 } }); page.setDefaultTimeout(5000);
   await page.route("http://cust-cols.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><style>body{margin:0}</style><div id='root'></div>" }));
-  await page.goto("http://cust-cols.test"); await page.addStyleTag({ path: path.resolve("src/app/globals.css") }); await page.addStyleTag({ path: path.resolve("src/app/(app)/tri-state-ui.css") });
+  await page.goto("http://cust-cols.test"); await page.addStyleTag({ content: 读全局样式() }); await page.addStyleTag({ path: path.resolve("src/app/(app)/tri-state-ui.css") });
   await page.addStyleTag({ content: "#root{margin-left:220px;padding:22px 26px}" });
   if (预设) await page.evaluate(预设);
   await page.addScriptTag({ content: 包 });
