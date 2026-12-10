@@ -200,7 +200,7 @@ describe("谁能看", () => {
     const 格 = (行们: typeof 组长看, id: string) => 行们.find((r) => r.userId === id)?.轮到;
     expect(格(组长看, 内[1])).toEqual({ 数: 0 });
     expect(格(组长看, 内[4])).toBeNull();
-    expect(格(组长看, 外一)).toBeNull();
+    expect(组长看.some((r) => r.userId === 外一)).toBe(false); // E-1128：外贸行在本线之外，不出现
     当(市场, "市场");
     const 市场看 = (await 本月分配情况())!;
     expect(格(市场看, 内[4])).toEqual({ 数: 3 });

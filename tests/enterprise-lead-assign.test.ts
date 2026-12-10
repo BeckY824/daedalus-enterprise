@@ -587,8 +587,14 @@ describe("配额", () => {
       (await prisma.project.create({ data: { name, customerId: 客户, ownerId: 市场, creatorId: 市场, ...data } })).id;
     // 手动指派按项目业务线过滤（11-01）：外贸项目才能指给外贸
     expect(await 分配线索({ projectId: await 项目("A", { bizLine: "外贸" }), toUserId: 外贸 })).toEqual({ ok: true });
+    // E-1128：这一屏只到操作人自己的业务线：没设线的市场管理看不到人，设了外贸线只有外贸那一行；系统管理员看全部
+    expect(((await 本月分配情况())!).length).toBe(0);
+    当(老板, "ADMIN");
+    expect(((await 本月分配情况())!).map((r) => r.userId).sort()).toEqual([销售经理, 虚线经理, 内贸, 外贸, 两边].sort());
+    await prisma.entMember.update({ where: { userId: 市场 }, data: { line: "外贸" } });
+    当(市场);
     const 全 = (await 本月分配情况())!;
-    expect(全.map((r) => r.userId).sort()).toEqual([销售经理, 虚线经理, 内贸, 外贸, 两边].sort());
+    expect(全.map((r) => r.userId)).toEqual([外贸]);
     expect(全.find((r) => r.userId === 外贸)).toMatchObject({ 已分: 1, 配额: 5, line: "外贸", 持有: 1, 参与: true, 能设配额: false, 能改参与: true, 参与可选: ["允许", "暂停"] });
     // 持有只数线索阶段、没结局、不在公海的
     await 项目("流失", { ownerId: 外贸, result: "线索流失" });
@@ -600,13 +606,15 @@ describe("配额", () => {
     const 老板看 = (await 本月分配情况())!;
     expect(老板看.find((r) => r.userId === 外贸)).toMatchObject({ 持有: 2, 能设配额: true, 能改参与: true, 参与可选: ["允许", "暂停", "禁止"] });
     expect(老板看.find((r) => r.userId === 内贸)).toMatchObject({ 参与: false });
-    // 销售管理能分配（手动指派），所以看全部；参与状态只有总管理员能改（11-01 A9）；配额只能设自己下属的
+    // 销售管理能分配（手动指派），E-1128 起只看本线；参与状态只有总管理员能改（11-01 A9）；配额只能设自己下属的
+    await prisma.entMember.update({ where: { userId: 虚线经理 }, data: { line: "外贸" } });
     当(虚线经理);
     const 经理看 = (await 本月分配情况())!;
-    expect(经理看).toHaveLength(5);
+    expect(经理看.map((r) => r.userId)).toEqual([外贸]);
     expect(经理看.filter((r) => r.能设配额).map((r) => r.userId)).toEqual([外贸]);
     expect(经理看.some((r) => r.能改参与)).toBe(false);
-    // 按进池先后排（和自动分配挑人的先后一样）
+    // 按进池先后排（和自动分配挑人的先后一样；系统管理员看全部）
+    当(老板, "ADMIN");
     for (const [i, id] of [两边, 外贸, 内贸, 虚线经理, 销售经理].entries()) await prisma.user.update({ where: { id }, data: { createdAt: new Date(2026, 0, i + 1) } });
     expect((await 本月分配情况())!.map((r) => r.userId)).toEqual([两边, 外贸, 内贸, 虚线经理, 销售经理]);
     当(内贸);
