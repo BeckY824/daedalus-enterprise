@@ -22,7 +22,7 @@ import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibil
 import { 规则 } from "@/lib/enterprise/rules";
 import { 市场成员key } from "@/lib/enterprise/market";
 import { 读渠道统计 } from "@/lib/enterprise/channel-stats-db";
-import { 名单链接, 公海名单链接, 数字链接, 名单段, 名单键们, 不点开键, type 名单键 } from "@/lib/enterprise/channel-stats";
+import { 漏斗公海链接, 漏斗链接, 名单链接, 公海名单链接, 数字链接, 名单段, 名单键们, 不点开键, type 名单键 } from "@/lib/enterprise/channel-stats";
 import { 读项目列表 } from "@/lib/project/list";
 import { 读公海页 } from "@/lib/enterprise/unified-pool-db";
 import { 读看板底数 } from "@/lib/enterprise/channel-dash-db";
@@ -249,5 +249,45 @@ describe("渠道看板 TOP5：数字点进去 = 项目列表 N + 公海页 M", (
     expect(名).not.toContain("全公海一");
     expect(名).toContain("全公海二");
     expect(new Set(d.行.map((r) => r.id)).size).toBe(d.行.length);
+  });
+
+  // 3703 实操 5-1：漏斗总线索含公海，点进去的项目列表只有非公海的 → 拆成「列表 N + 另 M 在公海」，两个落点各自对得上，渠道运营 / 系统管理员各一
+  it("漏斗总线索：项目列表 N + 公海页 M（同一批渠道、同一段时间）= 总线索；渠道运营看不到的公海行不会因此多出来", async () => {
+    await 设时间();
+    const 渠道ids = [甲渠道, 全公海];
+    for (const 谁 of [老板, 市场]) {
+      for (const 期 of ["全部", 自定义] as 档[]) {
+        const k = await 榜of(谁, 期);
+        const 时段 = 看板时段(期, 今, 八月);
+        const 列 = 漏斗链接(渠道ids, "", 时段)!;
+        const 公 = 漏斗公海链接(渠道ids, 时段)!;
+        const 名 = `${谁.name} ${期}`;
+        const n = await 列表总数(谁, 列);
+        const q = spof(公);
+        设(谁);
+        const m = (await 以谁的身份(谁.id, () => 读公海页(谁, {}, 1, 100, { channelId: q.projChannel, createdFrom: q.createdFrom, createdTo: q.createdTo, onlyNew: q.onlyNew }))).总数;
+        expect(new URL(公, "http://x").pathname, 名).toBe("/pool");
+        // 看板上拆开写的两个数 = 两个落点的条数
+        expect(k.榜.reduce((a, x) => a + x.名单!.列表, 0), 名).toBe(n);
+        expect(k.公海!.线索, 名).toBe(m);
+        expect(n + m, 名).toBeLessThanOrEqual(k.线索);
+        if (谁 === 老板) { expect(n + m, 名).toBe(k.线索); expect(m, 名).toBeGreaterThan(0); }
+        // 公海页逐渠道加起来 = 一次带一批
+        let 逐个 = 0;
+        for (const ch of 渠道ids) { const r = spof(漏斗公海链接([ch], 时段)!); 逐个 += (await 以谁的身份(谁.id, () => 读公海页(谁, {}, 1, 100, { channelId: r.projChannel, createdFrom: r.createdFrom, createdTo: r.createdTo, onlyNew: r.onlyNew }))).总数; }
+        expect(m, 名).toBe(逐个);
+      }
+    }
+    // 单渠道全在公海：列表 0 条，公海页 = 总线索
+    const 全 = (await 榜of(老板, "全部")).榜.find((x) => x.id === 全公海)!;
+    expect(全.名单!.列表).toBe(0);
+    expect(全.名单!.公海).toBe(全.线索);
+  });
+
+  it("漏斗公海链接：多个渠道逗号分隔带同一段时间；没渠道 / 超上限不给", () => {
+    expect(漏斗公海链接(["a", "b"])).toBe("/pool?projChannel=a%2Cb");
+    expect(漏斗公海链接(["a"], { createdFrom: "d1", createdTo: "d2" })).toContain("createdFrom=d1");
+    expect(漏斗公海链接([])).toBeNull();
+    expect(漏斗公海链接(Array.from({ length: 151 }, (_, i) => `c${i}`))).toBeNull();
   });
 });

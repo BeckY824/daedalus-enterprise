@@ -18,7 +18,7 @@ import {
   周期们, 周期起点, 算看板, 判够占比, 预警线索下限, 自定义, 算进公海, 进公海明细, 原因最多, 看板时段, 榜链接, 榜最多,
   type 档, type 看板底数, type 看板渠道, type 看板公海,
 } from "@/lib/enterprise/channel-dash";
-import { 名单段, 总线索三项话, 总线索悬停, 漏斗链接, 漏斗渠道上限 } from "@/lib/enterprise/channel-stats";
+import { 名单段, 总线索三项话, 总线索悬停, 漏斗公海链接, 漏斗链接, 漏斗渠道上限 } from "@/lib/enterprise/channel-stats";
 import Link from "next/link";
 import { LinkPending } from "@/components/NavProgress";
 import { RosterNote } from "./RosterNote";
@@ -159,8 +159,14 @@ export default function ChannelDash({
   };
   // 商机 / 订单层的数是「到过该阶段」（含已进订单、按到达时间分档），项目列表只会按「眼下在哪个阶段」筛、也不按到达时间筛，点进去条数对不上漏斗：不做成可点（F-073 审查定）
   const 只看数 = { href: null as string | null, 链说: "只看数，明细在项目页按阶段筛" };
+  // 总线索含公海（P-界面-09 口径、卡上写「含公海 M 条」），项目列表只列看得到的非公海项目（P-看-03）：带了名单就拆开说「列表 N 条 + 另 M 条在公海」，
+  // 另 M 条单独能点去公海页（同一批渠道 + 同一段时间）；列表一条都没有、全在公海的，整条漏斗直接去公海页（不落在空列表里）
+  const 公海数 = k.公海?.线索 ?? 0;
+  const 列表数 = k.榜.reduce((s, r) => s + (r.名单?.列表 ?? 0), 0);
+  const 公海href = 公海数 > 0 ? 漏斗公海链接(渠道ids, 时段) : null;
+  const 总线索链 = 链("", 公海数 > 0 ? `点开去项目列表（${数(列表数)} 条，看得到的非公海项目）；另 ${数(公海数)} 条在公海，点右边「另 ${数(公海数)} 条在公海」去公海页看` : "点开去项目列表，看这批渠道、这段时间新建的项目（在公海的在公海页）");
   const 漏斗 = [
-    { 名: "总线索", 值: 数(k.线索), 旁: null as string | null, 说: null as string | null, 比: null as number | null, ...链("", "点开去项目列表，看这批渠道、这段时间新建的项目（在公海的在公海页）") },
+    { 名: "总线索", 值: 数(k.线索), 旁: null as string | null, 说: null as string | null, 比: null as number | null, ...总线索链, ...(公海href && 列表数 === 0 ? { href: 公海href, 链说: `这批渠道的 ${数(公海数)} 条都在公海，直接去公海页看` } : {}) },
     { 名: "有效线索", 值: k.已判定 ? 数(k.有效) : "—", 旁: `${有效率叫} ${百分(k.有效率)}`, 说: `有效线索 ÷ 已判定（已判定 ${数(k.已判定)} 条）`, 比: k.已判定 ? k.有效率 : null, href: null as string | null, 链说: "按线索验证里判的数，项目列表筛不出来，所以不能点开" },
     { 名: "商机", 值: 数(k.商机), 旁: 差(k.转商机.比例), 说: `按 ${转商机分母} 算，只看从线索起步的（导入时就是商机、订单的不算）`, 比: k.转商机.比例, ...只看数 },
     { 名: "订单", 值: 数(k.订单), 旁: 差(k.转订单), 说: "按 订单 ÷ 商机 算", 比: k.转订单, ...只看数 },
@@ -275,6 +281,11 @@ export default function ChannelDash({
                     {x.名} <b>{x.值}</b>
                     <Tooltip trigger={["hover", "focus"]} title={x.链说}><span className="chan-dash-q" tabIndex={0} aria-label={`${x.名}为什么不能点开`}>?</span></Tooltip>
                   </span>
+                )}
+                {x.名 === "总线索" && 公海href && 列表数 > 0 && (
+                  <Tooltip trigger={["hover", "focus"]} title="总线索里在公海的那部分，项目列表不列；去公海页看（同一批渠道、同一段时间）">
+                    <Link href={公海href} className="chan-dash-fun-side chan-dash-fun-pool">另 {数(公海数)} 条在公海 ›<LinkPending /></Link>
+                  </Tooltip>
                 )}
                 {x.旁 && (
                   <Tooltip trigger={["hover", "focus"]} title={x.比 == null ? x.说 : `${x.说}；流失 ${百分(Math.max(0, 1 - x.比))}`}>

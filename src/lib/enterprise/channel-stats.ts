@@ -193,6 +193,12 @@ export function 漏斗链接(ids: string[], 阶段: "" | "商机" | "订单", �
   return `/projects?${阶段 ? q : 带时段(q, 时段)}`;
 }
 
+/** 漏斗总线索里在公海的那部分去公海页（F-073 3703 实操 5-1）：这批渠道（逗号分隔，同 漏斗链接 的上限）+ 同一段创建时间；公海页自己按看的人收可见范围 */
+export function 漏斗公海链接(ids: string[], 时段?: 名单时段): string | null {
+  if (!ids.length || ids.length > 漏斗渠道上限) return null;
+  return `/pool?${带时段(new URLSearchParams({ projChannel: ids.join(",") }), 时段)}`;
+}
+
 /**
  * 点「另 M 条在公海」去的公海页（11-11）：公海页的渠道名单，筛好这个渠道 + 同口径的阶段（P-看-03 公海只在公海页出现，不放进项目列表）。
  * 公海页按项目一条一行列（客户在客户公海的，领的是整位客户），条数 = 名单.公海

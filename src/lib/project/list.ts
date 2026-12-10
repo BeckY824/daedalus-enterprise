@@ -1099,15 +1099,17 @@ export type 公海名单筛 = { channelId?: string; phase?: string; createdFrom?
 export function 公海名单候选(f: 公海名单筛): Prisma.ProjectWhereInput | null {
   const 建于 = 创建时间段(f.createdFrom, f.createdTo);
   const 批 = 读批次(f.batch);
+  const 渠道们 = [...new Set((f.channelId ?? "").split(",").map((x) => x.trim()).filter((x) => /^[\w-]{1,40}$/.test(x)))].slice(0, 150);
   const 并: Prisma.ProjectWhereInput[] = [
     // 渠道名单不列历史分析回填的、仅记录用的（渠道页数的 渠道项目条件 不算它们，点进来条数要对得上；X-147 不进统计）
-    ...(f.channelId ? [{ OR: [{ channelId: f.channelId }, { channelId: null, customer: { channelId: f.channelId } }], ...不进统计 }] : []),
+    // channelId 可带逗号分隔的一批（渠道页漏斗「另 M 条在公海」，最多 150 个）；只有一个走原来的等号
+    ...(渠道们.length ? [{ OR: [{ channelId: 渠道们.length === 1 ? 渠道们[0] : { in: 渠道们 } }, { channelId: null, customer: { channelId: 渠道们.length === 1 ? 渠道们[0] : { in: 渠道们 } } }], ...不进统计 }] : []),
     ...(建于 ? [{ createdAt: 建于, ...(f.onlyNew === "1" ? 不算补建 : {}) }] : []),
     // 导入批次：数据页的线索池数不算历史分析回填的，点进来同样排掉，条数对得上
     ...(批 ? [批次条件(批)!, 不进统计] : []),
     // 只带 open=1（数据页没选导入批次时「公海里还有 N 个 ›」点进来，3703 实操）：公海里没结局的项目一个一行，
     // 同 项目现在 的「公海」那个数——不算历史分析回填的，条数对得上；open 跟着渠道 / 时间段 / 批次来的照旧只是附加条件
-    ...(f.open === "1" && !f.channelId && !建于 && !批 ? [不进统计] : []),
+    ...(f.open === "1" && !渠道们.length && !建于 && !批 ? [不进统计] : []),
   ];
   if (!并.length) return null;
   return { AND: [...并, ...(f.phase || f.open ? 阶段条件({ phase: f.phase, open: f.open }, 字典of(企业版())).where : [])] };
