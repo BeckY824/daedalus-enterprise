@@ -53,7 +53,7 @@ import { 正在切换视图 } from "@/lib/enterprise/view-as";
 import { 能发起客户背调 } from "@/lib/research/ent-store";
 import { 客户背调开着 } from "@/lib/research/ent-switch";
 import { 字段权限of, 客户列字段 } from "@/lib/enterprise/field-perm";
-import { 能管公海, 能转出自己的, 能放回客户公海, 只读角色, 能新建和领取, 转自己客户要申请, 能恢复, 能领公海, 能删除, 是系统管理员, 只看的人 } from "@/lib/enterprise/permissions";
+import { 能管公海, 能转出自己的, 能放回客户公海, 只读角色, 能给客户建项目, 转自己客户要申请, 能恢复, 能领公海, 能删除, 是系统管理员, 只看的人 } from "@/lib/enterprise/permissions";
 import { 公海别线的 } from "@/lib/enterprise/pool-line-guard";
 import { 恢复有效客户 } from "../../pool/actions";
 import { 客户在市场手里 } from "@/lib/enterprise/market-transfer";
@@ -465,7 +465,7 @@ export default async function CustomerDetailPage({
         && !(await 公海别线的(prisma, me, 组织, { 客户: [customer.id] })).客户.length ? 恢复有效客户 : undefined}
       // 无效客户上有还在等的恢复申请、我是收到申请的系统管理员：摆「驳回申请」（E-599 二）
       驳回申请={企 && !!customer.pool && !!customer.poolInvalidAt && 系统管理员们(await 读组织()).includes(me.id) && await 有待驳回申请(customer.id) ? 驳回恢复申请 : undefined}
-      能新建项目={!企 || 能新建和领取(me, 组织)}
+      能新建项目={!企 || 能给客户建项目(me, 组织, !!只读)}
       能改沟通={可改沟通}
       能删沟通={可删沟通}
       客户状态选项={客户状态选项}

@@ -220,6 +220,14 @@ describe("完成跟进计划时顺带记的一笔", () => {
     expect(await 沟通可选项目(客户)).toMatchObject({ ok: true, 项目们: [], 能建项目: true });
   });
 
+  it("沟通可选项目的「能建项目」和服务端 给客户建项目 同一把尺：自己的客户 true，虚线下属的客户（只读）false，同样的客户页入口也这么摆", async () => {
+    await prisma.entMember.update({ where: { userId: 我 }, data: { bizRole: "sales_mgr" } });
+    await prisma.entMember.update({ where: { userId: 同事 }, data: { dottedManagerId: 我 } });
+    const 下属的 = (await prisma.customer.create({ data: { name: "客户乙", phone: "13800000002", salesOwnerId: 同事 } })).id;
+    expect(await 沟通可选项目(客户)).toMatchObject({ ok: true, 能建项目: true });
+    expect(await 沟通可选项目(下属的)).toMatchObject({ ok: true, 能建项目: false });
+  });
+
   it("沟通可选项目：只列我能记的在推项目，组员进组的也算", async () => {
     const 我的 = await 项目({ name: "我的" });
     const 同事的 = await 项目({ name: "同事的", ownerId: 同事, creatorId: 同事 });
