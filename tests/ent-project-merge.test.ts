@@ -414,7 +414,8 @@ describe("挪 / 不挪", () => {
     expect(await raw.projectCustomer.count({ where: { projectId: b } })).toBe(0);
     // 组员（E-331 必改 3）：B 的组员不并进 A，A 的项目组照旧；B 的组员行不动
     expect((await raw.projectMember.findMany({ where: { projectId: a } })).map((m) => m.userId)).toEqual([老板.id]);
-    expect(await raw.projectMember.count({ where: { projectId: b } })).toBe(2);
+    // 被并项目上邀请待回（INVITED）随合并作废（P-教练-28）：行删了，名单快照（合并单、日志）里仍有；已进组的留着
+    expect(await raw.projectMember.count({ where: { projectId: b } })).toBe(1);
     // 不挪
     expect(await raw.projectNodeLog.count({ where: { projectId: a } })).toBe(0);
     expect(await raw.entLeadVerifyLog.count({ where: { projectId: a } })).toBe(0);

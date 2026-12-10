@@ -405,6 +405,7 @@ async function 算原(db: PrismaClient, id: string | null, 旗: { 创建人读?:
   const 话 = 教练看全部({ id }, org) ? 教练同事只读话 : 只有创建 ? 创建人只读话 : 创建只读.size ? 创建人或同事只读话 : 原话;
   return {
     我: 范围.写, 本人: id, 互看: false, 别人的, 全拦: true, 话, ...线索,
+    ...(教练看全部({ id }, org) ? { 教练: true } : {}),
     ...(读 ? { 读 } : {}),
     ...(市场.length ? { 市场 } : {}),
     ...(并入.length ? { 市场并入: 并入 } : {}),

@@ -423,6 +423,8 @@ export type 项目合并明细 = {
   待办结束?: { id: string; nextRemindAt: string | null; remindCount: number }[];
   /** 被并掉的项目合并时的组员名单（只留痕：组员行合并、撤回都不动，不并进留下的项目，E-331 必改 3） */
   被并组员: { userId: string; name: string; roleId: string | null; inviteStatus: string }[];
+  /** 合并时作废（删行，同拒绝）的被并项目上待批入组申请（APPLYING）/ 待回邀请（INVITED）条数；不迁到留下的项目，撤回也不还原；旧单没有这一项 */
+  作废入组?: number;
   /** E-335 一.4：合并人勾过「两个项目都还没开票」的自查留痕（旧单没有这一项） */
   自查?: { 两个项目都未开票: true; 谁: string; 时间: string };
   /** 被并掉的项目合并前的结局和线索验证（null = 原来没有验证这一行），和合并写下的无效原因 */
@@ -448,7 +450,7 @@ async function 改指(tx: Tx, t: string, 主键: string, 列: string, from: stri
   return ids;
 }
 
-export type 项目合并完 = { mergeId: string; 条数: 项目合并条数 };
+export type 项目合并完 = { mergeId: string; 条数: 项目合并条数; /** 被并项目上作废的待批入组申请 / 待回邀请条数（P-教练-28） */ 作废入组: number };
 
 /**
  * 执行项目合并：B 并进 A。B 的组员不并进 A（E-331 必改 3，推翻 E-280 一.2 的勾选），名单记进合并单和日志
@@ -459,7 +461,7 @@ export async function 执行项目合并(db: 库, 留下id: string, 并掉id: st
   const org = await 权限组织();
   const 开 = await 客户状态自动();
   const 交给 = await 现在交给(org);
-  let 通知要: { A: 项目行; B: 项目行 } | null = null;
+  let 通知要: { A: 项目行; B: 项目行; 作废入组: number } | null = null;
   let 异议id: string | null = null;
   let r: 项目合并完;
   try {
@@ -481,7 +483,7 @@ export async function 执行项目合并(db: 库, 留下id: string, 并掉id: st
           }
           await 重算最近跟进(tx, A!.customerId);
           await 跟着项目重算(tx, 开, [A!.customerId]);
-          通知要 = { A: A!, B: B! };
+          通知要 = { A: A!, B: B!, 作废入组: 结.作废入组 };
           return 结;
         }, 合并事务选项),
       ),
@@ -493,7 +495,7 @@ export async function 执行项目合并(db: 库, 留下id: string, 并掉id: st
     throw e;
   }
   忘掉企业版范围();
-  const 要 = 通知要 as { A: 项目行; B: 项目行 } | null;
+  const 要 = 通知要 as { A: 项目行; B: 项目行; 作废入组: number } | null;
   if (要) {
     await 存沟通后重算三态(要.A.customerId, 现在).catch((e) => console.warn("[合并项目] 三态没重算上：", e instanceof Error ? e.message : e));
     await 合并后通知(要, me, opt.跨负责人 ?? null, 异议id);
@@ -557,6 +559,10 @@ async function 挪(tx: Tx, A: 项目行, B: 项目行, me: 合并人, 现在: Da
     被并: { result: B.result, closedAt: B.closedAt?.toISOString() ?? null, 验证: 原验证 ? (JSON.parse(JSON.stringify(原验证)) as Record<string, unknown>) : null, 无效原因 },
   };
 
+  // 被并项目上还挂着的入组申请（APPLYING）/ 邀请待回（INVITED）：作废（删行，同拒绝写法；快照 被并组员 已留痕），不迁到留下的项目（不替留下项目负责人默认接收）。
+  // 被并项目结束后，留着会被「待我批的申请」计数、通知、7 天作废读到
+  明.作废入组 = (await tx.projectMember.deleteMany({ where: { projectId: B.id, inviteStatus: { in: ["APPLYING", "INVITED"] } } })).count;
+
   for (const [t, 主键, 列, 加] of 挪表) 明.改指[键(t, 列)] = await 改指(tx, t, 主键, 列, B.id, A.id, 加);
   await 挪重复咨询待办(tx, A, B, 明, 现在);
   // B 判 MQL 不合格建的培育计划（E-396）：A 也在潜客培育就改指 A，不然撤掉（B 结束为重复线索，计划没处挂）；撤了的撤回合并不重建
@@ -613,12 +619,15 @@ async function 挪(tx: Tx, A: 项目行, B: 项目行, me: 合并人, 现在: Da
         summary: `合并项目：把「${名(B)}」并进这个项目（${条数.沟通} 条沟通、${条数.附件} 个附件、${条数.联系人} 位项目联系人），${项目合并撤回天数} 天内可撤回；${自查话(明)}`,
         detail: JSON.stringify({ mergeId: 单.id, 并掉: B.id, 条数, 自查: 明.自查 }) },
       { userId: me.id, userName: me.name, action: "merge", entity: "Project", entityId: B.id, at: 现在,
-        summary: `合并项目：已并入「${名(A)}」，结束为重复线索（不退还已占线索名额）${组员话(明.被并组员, A)}；${自查话(明)}`,
+        summary: `合并项目：已并入「${名(A)}」，结束为重复线索（不退还已占线索名额）${组员话(明.被并组员, A)}${明.作废入组 ? `；${入组作废话(明.作废入组)}` : ""}；${自查话(明)}`,
         detail: JSON.stringify({ mergeId: 单.id, 留下: A.id, 组员: 明.被并组员.map(({ userId, name, inviteStatus }) => ({ userId, name, inviteStatus })) }) },
     ],
   });
-  return { mergeId: 单.id, 条数 };
+  return { mergeId: 单.id, 条数, 作废入组: 明.作废入组 };
 }
+
+/** 合并成功提示 / 通知 / 操作日志里的一句：被并项目上待批的入组申请和待回的邀请随合并作废 */
+const 入组作废话 = (n: number) => `待批的入组申请 / 待回的邀请已作废（${n} 条）`;
 
 /** 合并人勾过的自查，写进两条操作日志 */
 function 自查话(明: 项目合并明细): string {
@@ -637,13 +646,13 @@ function 组员话(组: 项目合并明细["被并组员"], A: 项目行): strin
  * 合并后通知（照第一批 E-280 三.2）：被并掉的项目创建人、来源渠道负责人各一条；系统管理员代并时负责人也一条。操作人自己不发。
  * 🔍 我方对应：第一批是被并那家客户的创建人、来源渠道负责人，项目合并换成被并项目的
  */
-async function 合并后通知({ A, B }: { A: 项目行; B: 项目行 }, me: 合并人, 跨: 跨并信息 | null = null, 异议id: string | null = null): Promise<void> {
+async function 合并后通知({ A, B, 作废入组 }: { A: 项目行; B: 项目行; 作废入组: number }, me: 合并人, 跨: 跨并信息 | null = null, 异议id: string | null = null): Promise<void> {
   // 跨负责人并（审查 S5）：留下项目的负责人不是并的人（系统管理员 / 确认人直接并、申请确认的发起人除外：那条走 跨并通知）时也收一条，链接去留下的项目
   const 留下负责人收 = 跨 && A.ownerId && A.ownerId !== me.id && A.ownerId !== 跨.发起人id ? A.ownerId : null;
   // 阶段 4：被并走的原负责人（记了异议入口的）单发一条，带「提异议」入口；其余人照旧
   const 异议人 = 异议id ? B.ownerId : null;
   const 收 = [B.creatorId, B.channel?.channelOwnerId, B.ownerId].filter((u) => u && u !== me.id && u !== 留下负责人收 && u !== 异议人);
-  const 话 = `${me.name}把项目「${名(B)}」并进了「${名(A)}」，沟通、附件、项目联系人都已挪过去；「${名(B)}」结束为重复线索，不退还已占线索名额；${项目合并撤回天数} 天内可撤回。`;
+  const 话 = `${me.name}把项目「${名(B)}」并进了「${名(A)}」，沟通、附件、项目联系人都已挪过去；「${名(B)}」结束为重复线索，不退还已占线索名额；${项目合并撤回天数} 天内可撤回。${作废入组 ? `${入组作废话(作废入组)}。` : ""}`;
   const 标题 = `项目「${名(B)}」已并入「${名(A)}」`;
   // 链接（审查 S4）：跨负责人并时被并走那头多半看不到留下的项目，链到被并掉的项目（已并入那一行）；留下项目的负责人自己的那条链到留下的项目
   await notify(收, { kind: 项目合并通知种类, title: 标题, body: 话, link: `/projects/${跨 ? B.id : A.id}`, key: `merge-project:${B.id}:${A.id}:${Date.now()}` });
