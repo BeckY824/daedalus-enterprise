@@ -73,13 +73,14 @@ export function 算改动(前: 表快照, 后: 表快照): 改动 {
   return 出;
 }
 
-/** 回滚前冲突检测：这次写过的行（增 / 改 / 删），现在的样子必须等于写后；返回不一致的「表:id」 */
-export function 回滚冲突(现: 表快照, 后: 表快照, 动: 改动): string[] {
+/** 回滚前冲突检测：这次写过的行（增 / 改 / 删），现在的样子必须等于写后（或已经等于写前 = 已还原过，幂等重跑不算冲突）；返回不一致的「表:id」 */
+export function 回滚冲突(现: 表快照, 后: 表快照, 动: 改动, 前: 表快照): string[] {
   const 出: string[] = [];
   const 取 = (快: 表快照, 模: string, id: string) => { const 键 = 主键(模); const r = (快[模] ?? []).find((x) => String(x[键]) === id); return r ? JSON.stringify(r) : null; };
   for (const 类 of [动.增, 动.改, 动.删] as const) {
     for (const [模, ids] of Object.entries(类)) for (const id of ids) {
-      if (取(现, 模, id) !== 取(后, 模, id)) 出.push(`${模}:${id}`);
+      const 此 = 取(现, 模, id);
+      if (此 !== 取(后, 模, id) && 此 !== 取(前, 模, id)) 出.push(`${模}:${id}`);
     }
   }
   return [...new Set(出)];

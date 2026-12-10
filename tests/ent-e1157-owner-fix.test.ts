@@ -135,7 +135,8 @@ describe("订单阶段默认拒绝（校验）", () => {
     expect(拒.错.map((e) => e.话)).toEqual([expect.stringMatching(/订单阶段此去向待业务负责人确认（退回公海）/), expect.stringMatching(/订单阶段此去向待业务负责人确认（无效结束）/)]);
     expect(拒.计划).toEqual([]);
     // ④ 给了记法才过
-    expect((await 校验([行(订单甲, "无效结束")], prisma, { 订单终止记: "异常状态" })).错).toEqual([]);
+    const 类 = await prisma.projectExceptionCategory.create({ data: { name: "类甲", active: true } });
+    expect((await 校验([行(订单甲, "无效结束")], prisma, { 订单终止记: "异常状态", 异常类别: 类.id })).错).toEqual([]);
     // ③ 给了允许：只有一个项目的客户仍报错（M-公海-02）
     const 单 = await 校验([行(订单一, "退回公海")], prisma, { 订单退公海允许: true });
     expect(单.错[0].话).toMatch(/只有这一个订单项目.*M-公海-02/);
@@ -263,8 +264,9 @@ describe("写入（整批原子）", () => {
     const p = await 读(培);
     expect(p.result).toBeNull();
     expect(p.node).toBe("潜客培育");
-    const v2 = await 校验([行(订二, "无效结束")], prisma, { 订单终止记: "异常状态" });
-    const { r: r2 } = await 写批(v2.计划, 管, { 批次: "b2", 依据: "E-1157" }, { 订单终止记: "异常状态" });
+    const 类 = await prisma.projectExceptionCategory.create({ data: { name: "类乙", active: true } });
+    const v2 = await 校验([行(订二, "无效结束")], prisma, { 订单终止记: "异常状态", 异常类别: 类.id });
+    const { r: r2 } = await 写批(v2.计划, 管, { 批次: "b2", 依据: "E-1157" }, { 订单终止记: "异常状态", 异常类别: 类.id });
     expect(r2.败).toEqual([]);
     expect((await 读(订二)).result).toBe("异常状态");
   });

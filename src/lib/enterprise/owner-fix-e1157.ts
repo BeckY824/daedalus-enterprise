@@ -372,7 +372,7 @@ export async function 回滚(文件: { 前: 表快照; 改动: 改动 | null; �
     if (客户们.length) await tx.$executeRaw(Prisma.sql`UPDATE "Customer" SET "id" = "id" WHERE "id" = ${客户们[0]}`); // 先拿写锁，比对到还原之间没人插写
     if (!o.强制回滚) {
       if (!文件.后) throw new Error("回滚文件里没有写后快照（旧版文件），无法核对写后有没有被别人改过；确认无人改过再加 --强制回滚");
-      const 冲突 = 回滚冲突(await 拍表(tx, 客户们), 文件.后, 动);
+      const 冲突 = 回滚冲突(await 拍表(tx, 客户们), 文件.后, 动, 文件.前);
       if (冲突.length) throw new Error(`回滚被拒（整批一行没还原）：写入之后这 ${冲突.length} 行又被改过，还原会盖掉新改动：${冲突.slice(0, 50).join("、")}${冲突.length > 50 ? "…" : ""}；确认要盖掉再加 --强制回滚`);
     }
     const n = await 按改动还原(tx, 文件.前, 动);
