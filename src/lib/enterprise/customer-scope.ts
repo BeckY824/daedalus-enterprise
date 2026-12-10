@@ -34,12 +34,12 @@ export function 生效客户范围(raw: string | null | undefined, 有管理范�
 
 /**
  * 「负责人」筛选框回显哪个人（只管框里显示，列表查询和权限校验不动）：
- * 没有管理范围的人（销售）地址栏带别人的 salesOwnerId，列表本来就是 0 条，框里却把那人当已选显示出来 → 只认本人，别人的不回显。
- * 有管理范围的（销售管理看下属、系统管理员等）照旧；组织读不到（团队版 / 没开企业版）传 有管理范围=true，不改原行为
+ * 地址栏带的 salesOwnerId 只有本人、或本人管得到的人（能看全部的谁都算；其余用 看得到下属的）才回显，管不到的列表本来就是 0 条，框里别把那人当已选显示。
+ * 组织读不到（团队版 / 没开企业版）传 () => true，不改原行为
  */
-export function 回显负责人(raw: string | null | undefined, 我: string, 有管理范围: boolean): string {
+export function 回显负责人(raw: string | null | undefined, 我: string, 管得到: (id: string) => boolean): string {
   const v = raw ?? "";
-  return !v || 有管理范围 || v === 我 ? v : "";
+  return !v || v === 我 || 管得到(v) ? v : "";
 }
 
 /** 是不是「范围」这一格认的值（客户筛选条件里只认这几个，别的当没带） */
