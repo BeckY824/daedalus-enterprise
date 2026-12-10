@@ -21,7 +21,7 @@ beforeAll(async () => {
     window.__act=(n)=>n==='通讯录概况'||n==='飞书表概况'?{ok:false,error:'不测'}:{ok:true};
     window.__render=(x)=>createRoot(document.getElementById('root')).render(<App><OrgTab value={{
       部门:[],成员:[],能改:x.能改!==false,是老板:true,线索不设配额:null,
-      功能开关:x.没给?undefined:{market_judge:!!x.判,scan_detect:x.扫!==false,repeat_sleep_assign:!!x.沉睡,pending_claim_remind:!!x.待},
+      功能开关:x.没给?undefined:{market_judge:!!x.判,scan_detect:x.扫!==false,repeat_sleep_assign:!!x.沉睡,pending_claim_remind:!!x.待,paste_direct_write:!!x.直写,paste_confirm_first:!!x.确认,paste_autofill:x.填入!==false,paste_autoadvance:x.推进!==false,feishu_inbound:!!x.飞书},直写授权未含:!!x.授权未含,
       规则开着:{按组织看客户:false,线索分配:!!x.分配,字段权限:false,市场复核:true,超时自动转:true,主动放弃:false,无意义沟通拦:true,免打扰:true},字段权限:{},字段权限挡:null,改权限:{},线索分配:null}}/></App>);`);
   browser = await chromium.launch();
 }, 120_000);
@@ -131,4 +131,53 @@ it("12-09 3703：开关行外层带与搜索结果一致的 id；每条组织规
       expect(await page.locator(`.org-rule[data-set-id="org.rule.${后缀}"]`).count(), 后缀).toBe(1);
     }
   } finally { await page.close(); }
+});
+
+it("粘贴聊天 4 项 + 飞书入站：五个开关各点一次，写同一个键；系统管理员可改", async () => {
+  // 直写打开、写前确认打开、飞书打开会弹后果框（确认才调）；自动填入 / 自动推进关掉是「关不问」或先问，统一按「有框就确认」处理
+  const 键们: [string, string][] = [["paste-direct-write", "paste_direct_write"], ["paste-confirm-first", "paste_confirm_first"], ["paste-autofill", "paste_autofill"], ["paste-autoadvance", "paste_autoadvance"], ["feishu-inbound", "feishu_inbound"]];
+  for (const [id, 键] of 键们) {
+    // 直写开着，自动填入 / 自动推进的父才开着；其余起始全关，点一下 = 打开
+    const { page, errors } = await 开页(browser, 包, { 直写: 键 !== "paste_direct_write", 确认: false, 填入: false, 推进: false, 飞书: false });
+    try {
+      const sw = page.getByTestId(`feat-switch-${id}`);
+      expect(await sw.isDisabled(), 键).toBe(false);
+      const 起 = await sw.isChecked();
+      await sw.click();
+      const 框 = page.getByRole("dialog");
+      if (await 框.count()) await 框.getByRole("button", { name: /确认/ }).click();
+      await expect.poll(async () => (await 调用们(page)).filter(([n]) => n === "设粘贴开关").map(([, a]) => a), 键).toEqual([[键, !起]]);
+      expect(errors).toEqual([]);
+    } finally { await page.close(); }
+  }
+});
+
+it("粘贴直写：库里开着但授权未含 = 显示关并标「授权未含」，不是「开」", async () => {
+  const { page } = await 开页(browser, 包, { 直写: false, 授权未含: true });
+  try {
+    expect(await page.getByTestId("feat-switch-paste-direct-write").isChecked()).toBe(false);
+    expect(await page.getByTestId("feat-switch-paste-license-note").innerText()).toContain("授权未含");
+  } finally { await page.close(); }
+  const b = await 开页(browser, 包, { 直写: true });
+  try {
+    expect(await b.page.getByTestId("feat-switch-paste-direct-write").isChecked()).toBe(true);
+    expect(await b.page.getByTestId("feat-switch-paste-license-note").count()).toBe(0);
+  } finally { await b.page.close(); }
+});
+
+it("直写关着：自动填入 / 自动推进关着的打不开并提示；开着的能关、标不起作用", async () => {
+  const a = await 开页(browser, 包, { 直写: false, 填入: false, 推进: false });
+  try {
+    for (const id of ["paste-autofill", "paste-autoadvance"]) expect(await a.page.getByTestId(`feat-switch-${id}`).isDisabled(), id).toBe(true);
+    const 字 = await a.page.getByTestId("org-feature-switches").innerText();
+    expect(字).toContain("先打开「粘贴聊天自动写跟进」才起作用");
+    expect(字).toContain("现在打不开");
+  } finally { await a.page.close(); }
+  const b = await 开页(browser, 包, { 直写: false, 填入: true, 推进: true });
+  try {
+    expect(await b.page.getByTestId("feat-switch-paste-autofill").isDisabled()).toBe(false);
+    expect(await b.page.getByTestId("org-feature-switches").innerText()).toContain("现在开着不起作用，可以关掉");
+  } finally { await b.page.close(); }
+  const c = await 开页(browser, 包, { 直写: true, 填入: false, 推进: false });
+  try { expect(await c.page.getByTestId("feat-switch-paste-autofill").isDisabled()).toBe(false); } finally { await c.page.close(); }
 });

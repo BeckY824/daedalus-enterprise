@@ -71,17 +71,21 @@ export default function FeatureSwitchesCard({ ctx }: { ctx: OrgCtx }) {
         {项们.map((p) => {
           const s = 开关of[p.键];
           // 子开关：父关着只拦「打开」，开着的照样能关
-          const 父关了 = !!s.parent && s.parent === "lead_assign" && !value.规则开着.线索分配;
+          // 父开关：lead_assign 看组织规则「线索分配」；粘贴直写（自动填入 / 自动推进的父）看它实际生效的值（含刚拨的）
+          const 父关了 = !!s.parent && (s.parent === "lead_assign" ? !value.规则开着.线索分配 : !开着(s.parent));
+          const 父名 = s.parent === "lead_assign" || !s.parent ? 规则.线索分配.名 : 开关of[s.parent].名;
+          const 授权未含 = p.键 === "paste_direct_write" && !!value.直写授权未含;
           const 打不开 = 父关了 && !开着(p.键);
           const 不起作用 = 父关了 && 开着(p.键);
           return (
             <div className="org-rule" key={p.键} id={p.锚}>
-              {p.渲({ checked: 开着(p.键), disabled: !能改 || 忙(`功能-${p.键}`) || 打不开, "aria-label": s.名, title: 打不开 ? 父关着打不开(规则.线索分配.名) : undefined,
+              {p.渲({ checked: 开着(p.键), disabled: !能改 || 忙(`功能-${p.键}`) || 打不开, "aria-label": s.名, title: 打不开 ? 父关着打不开(父名) : undefined,
                 onChange: (v) => void 拨(p, v), "data-testid": p.testid })}
               <b className="org-rule-name">{s.名}</b>
               <p className="muted org-rule-say">{s.what}</p>
-              {打不开 && <p className="org-rule-say org-rule-lock" role="note">{父关着打不开(规则.线索分配.名)}，现在打不开</p>}
-              {不起作用 && <p className="org-rule-say org-rule-lock" role="note">{父关着打不开(规则.线索分配.名)}；现在开着不起作用，可以关掉</p>}
+              {打不开 && <p className="org-rule-say org-rule-lock" role="note">{父关着打不开(父名)}，现在打不开</p>}
+              {不起作用 && <p className="org-rule-say org-rule-lock" role="note">{父关着打不开(父名)}；现在开着不起作用，可以关掉</p>}
+              {授权未含 && <p className="org-rule-say org-rule-lock" role="note" data-testid="feat-switch-paste-license-note">授权未含，不起作用（库里已开，授权文件没包含这个功能）</p>}
             </div>
           );
         })}
