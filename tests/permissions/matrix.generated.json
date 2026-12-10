@@ -248,7 +248,7 @@
       "src/lib/enterprise/same-number-collab.ts": "bc50c10742c117cf",
       "src/lib/enterprise/scheduled-assign.ts": "a3d05f18b6e51053",
       "src/lib/enterprise/scope-epoch.ts": "e710d10689e755e3",
-      "src/lib/enterprise/settings-registry.ts": "a1b216e362b1838d",
+      "src/lib/enterprise/settings-registry.ts": "87824591bf08ddc0",
       "src/lib/enterprise/settings-scope-data.ts": "185e338200e5f669",
       "src/lib/enterprise/settings-scope.ts": "aef0a43ecf283e37",
       "src/lib/enterprise/switch-table.ts": "55ede0d6fd79bc25",
