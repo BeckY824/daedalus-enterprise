@@ -64,6 +64,27 @@ describe("pre-push 分流测试引用", () => {
     expect(r.调用).toBe("");
     expect(r.stdout).toContain("本机不检查");
   });
+  it("非 mini 远端（别的名字 / 别的地址）推 refs/mini/：不零检查，走原逻辑", () => {
+    const r = spawnSync("sh", ["hooks/pre-push", "origin", "git@example.invalid:y.git"], {
+      cwd: 仓, input: `refs/heads/x ${S} refs/mini/aaaaaaaa ${Z}\n`, encoding: "utf8",
+      env: { ...process.env, PATH: `${join(仓, "bin")}:${process.env.PATH}`, BUSY_CHECK_SKIP: "1", NPX_LOG: 记录, MINI_RECEIPT_DIR: 空回执目录 },
+    });
+    expect(r.stdout).not.toContain("本机不检查");
+  });
+  it("直推 mini 的 ssh 地址（/crmtest/crm）推 refs/mini/：零检查", () => {
+    const u = "ssh://crmtest@mini.invalid/Users/crmtest/crm";
+    const r = spawnSync("sh", ["hooks/pre-push", u, u], {
+      cwd: 仓, input: `refs/heads/x ${S} refs/mini/aaaaaaaa ${Z}\n`, encoding: "utf8",
+      env: { ...process.env, PATH: `${join(仓, "bin")}:${process.env.PATH}`, BUSY_CHECK_SKIP: "1", NPX_LOG: 记录, MINI_RECEIPT_DIR: 空回执目录 },
+    });
+    expect(r.stdout).toContain("本机不检查");
+  });
+  it("回执片号必须正好 1..N：片1 写两行、缺片2 不认", () => {
+    const 目录 = 新回执目录();
+    写回执(S, [`SHA=${S}`, "片数=2", "tsc rc=0", "静态 rc=0", "片1 rc=0", "片1 rc=0"], 目录);
+    const r = 跑(`refs/heads/x ${S} refs/heads/x ${Z}\n`, 目录);
+    expect(r.stdout).not.toContain("认 mini 回执");
+  });
   it("只删 refs/mini/：直接放行，什么都不跑", () => {
     const r = 跑(`(delete) ${Z} refs/mini/aaaaaaaa ${S}\n`);
     expect(r.status).toBe(0);
