@@ -24,14 +24,18 @@ import { 入口走v1key } from "@/lib/enterprise/repeat-inquiry-v1";
 import { saveCustomer } from "@/app/(app)/customers/actions";
 import { AI建档查重 } from "@/lib/enterprise/ai-lead-dedupe";
 import { 同号再次录入 } from "@/lib/enterprise/same-number-collab";
+import { 撞的都点过否 } from "@/lib/enterprise/repeat-inquiry-v1";
+import { 撞上客户 } from "@/lib/enterprise/dupe-ledger";
 
+/** 固定注入时钟：全文件的「今天」「批准时刻」都从这个钟推，不依赖真实今天 */
+const 固定钟 = new Date(2_000_000_000_000);
 const 号码 = "13800138000";
 const 好号 = () => {
   const r = 验号码("手机号", 号码);
   if (!r.ok) throw new Error("号码样例没过格式");
   return r;
 };
-const 今天 = beijingDay(new Date());
+const 今天 = beijingDay(固定钟);
 const 那天 = (n: number) => new Date(`${加天(今天, -n)}T00:00:00+08:00`);
 const 开三态 = (起算前: number) => setSetting("orgRules", { ...默认组织规则, 超时回收: { ...默认组织规则.超时回收, 起算日: 加天(今天, -起算前) }, 三态: { ...默认三态规则, 开: true } });
 
@@ -63,10 +67,12 @@ const 表单 = (x: Awaited<ReturnType<typeof 现场>>, 新: boolean) => ({
   ...(新 ? { 企业号码: { 类型: "手机号", 值: 号码 } } : {}),
 }) as never;
 const 批 = (x: Awaited<ReturnType<typeof 现场>>, status: string, 前天数 = 0) =>
-  prisma.entRepeatCreateGate.create({ data: { numberValue: 号码, userId: x.候选.id, payload: "{}", prevAt: new Date(), approverId: x.销管.id, status, decidedAt: new Date(Date.now() - 前天数 * 86400_000) } });
+  prisma.entRepeatCreateGate.create({ data: { numberValue: 号码, userId: x.候选.id, payload: "{}", prevAt: new Date(固定钟.getTime() - 86400_000), approverId: x.销管.id, status, decidedAt: new Date(固定钟.getTime() - 前天数 * 86400_000) } });
 const 通知数 = () => prisma.entNotice.count();
 
 beforeEach(async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(固定钟);
   vi.stubEnv("CRM_ENTERPRISE", "1");
   await resetDb();
   invalidateSettingsCache();
@@ -75,7 +81,7 @@ beforeEach(async () => {
   await setSetting(规则.按组织看客户.key, true);
   mocks.user = null;
 });
-afterEach(() => { vi.unstubAllEnvs(); 忘掉企业版范围(); invalidateSettingsCache(); });
+afterEach(() => { vi.useRealTimers(); vi.unstubAllEnvs(); 忘掉企业版范围(); invalidateSettingsCache(); });
 
 describe("已批准二次新建：撞老客户照常新建", () => {
   for (const 新 of [true, false]) {
@@ -119,11 +125,7 @@ describe("已批准二次新建：撞老客户照常新建", () => {
   }
 });
 
-/** 固定注入时钟：批准时刻与「现在」都从这个钟推，不依赖真实今天 */
-const 固定钟 = new Date(2_000_000_000_000);
 describe("已批准二次新建：不该放行的几种（固定时钟，新旧表单一致）", () => {
-  beforeEach(() => { vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(固定钟); });
-  afterEach(() => { vi.useRealTimers(); });
   const 钟前 = (天: number) => new Date(固定钟.getTime() - 天 * 86400_000);
   const 造 = (userId: string, approverId: string, status: string, 前天数: number) =>
     prisma.entRepeatCreateGate.create({ data: { numberValue: 号码, userId, payload: "{}", prevAt: 钟前(前天数 + 1), approverId, status, decidedAt: 钟前(前天数) } });
@@ -177,4 +179,53 @@ describe("已批准二次新建：不该放行的几种（固定时钟，新旧�
     const 本人 = await 作为(x.候选, () => 同号再次录入(x.候选 as never, 好号(), { 入口: "新建线索" }));
     expect(本人.走).toBe(false);
   });
+});
+
+/**
+ * 同一组情形 × 所有入口：结果必须一致（共用判断 已批准二次新建可放行）。
+ * 放行 = 新表单 / 老表单 / 手机同一 action 保存成功；新建线索、向导走 同号再次录入 回「二次新建已批准」；向导预检 撞的都点过否 为真；
+ * 首页 AI 建档不写进现有项目的沟通；撞号卡显示「二次新建已批准」。AI 建档不列公海（公海本来就不写沟通，看不出差别，由其余入口锁）
+ */
+describe("已批准二次新建：每个入口对同一情形结果一致（表驱动）", () => {
+  type X = Awaited<ReturnType<typeof 现场>>;
+  const 情形: { 名: string; 设: (x: X) => Promise<unknown>; 放行: boolean; 免AI?: boolean }[] = [
+    { 名: "有真人在跟的项目", 设: async () => {}, 放行: true },
+    { 名: "无项目", 设: (x) => prisma.project.delete({ where: { id: x.项目.id } }), 放行: true },
+    { 名: "公海", 设: (x) => prisma.customerPool.create({ data: { customerId: x.客户.id } }), 放行: false, 免AI: true },
+    { 名: "同组（我是项目组员）", 设: (x) => prisma.projectMember.create({ data: { projectId: x.项目.id, userId: x.候选.id, inviteStatus: "JOINED" } }), 放行: false },
+    { 名: "待分配（只有待分配线索占着）", 设: (x) => prisma.project.update({ where: { id: x.项目.id }, data: { awaitAssignAt: new Date(固定钟.getTime() - 2 * 86400_000) } }), 放行: false },
+    {
+      名: "待分配线索 + 另有真人在跟的项目",
+      设: (x) => prisma.project.create({ data: { name: "编的待分配线索", customerId: x.客户.id, ownerId: x.负责人.id, creatorId: x.负责人.id, channelId: x.渠道.id, phase: "线索", node: "潜客培育", bizLine: "内贸", awaitAssignAt: new Date(固定钟.getTime() - 2 * 86400_000) } }),
+      放行: true,
+    },
+  ];
+  const 入口: { 名: string; 跑: (x: X) => Promise<boolean>; 跳过?: (f: { 免AI?: boolean }) => boolean }[] = [
+    { 名: "新表单（带企业号码）", 跑: async (x) => (await 作为(x.候选, () => saveCustomer(表单(x, true)))).ok },
+    { 名: "老表单（不带企业号码，手机同一 action）", 跑: async (x) => (await 作为(x.候选, () => saveCustomer(表单(x, false)))).ok },
+    { 名: "新建线索 / 向导（同号再次录入）", 跑: async (x) => { const r = await 作为(x.候选, () => 同号再次录入(x.候选 as never, 好号(), { 入口: "新建线索" })); return !r.走 && r.原因 === "二次新建已批准"; } },
+    { 名: "向导预检（撞的都点过否）", 跑: (x) => 作为(x.候选, () => 撞的都点过否(prisma, x.候选.id, [x.客户.id], 号码)) },
+    {
+      名: "首页 AI 建档",
+      跳过: (f) => !!f.免AI,
+      跑: async (x) => {
+        const 号 = 好号();
+        await 作为(x.候选, () => AI建档查重([{ 类型: 号.类型, 值: 号.值, 键: 号.键 }] as never, { id: x.候选.id, name: x.候选.name }, { 入口: "AI建档", 内容: "编的备注" }));
+        await 等通知推完();
+        return (await prisma.followUp.count({ where: { customerId: x.客户.id } })) === 0;
+      },
+    },
+    { 名: "撞号卡（二次新建已批准标记）", 跑: async (x) => !!(await 作为(x.候选, () => 撞上客户(x.候选.id, null, "手机号", 号码, x.客户.id)))?.二次新建已批准 },
+  ];
+  for (const f of 情形) {
+    for (const e of 入口) {
+      if (e.跳过?.(f)) continue;
+      it(`${f.名} + 已批准 · ${e.名} → ${f.放行 ? "放行" : "不放行"}`, async () => {
+        const x = await 现场();
+        await f.设(x);
+        await 批(x, "已批准", 1);
+        expect(await e.跑(x)).toBe(f.放行);
+      });
+    }
+  }
 });
