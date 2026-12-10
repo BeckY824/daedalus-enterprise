@@ -8,6 +8,7 @@
  * 用真的 Welcome（带示例槽）、ComposerFoot（示例画进槽里）、HomeCards，外面的结构照 HomeChat 驾驶舱那一支摆
  * （HomeChat / Composer 连着对话流、路由、背调，单拎出来画不了，槽怎么接照 HomeChat 写）。
  */
+import { 读全局样式 } from "./css-read";
 import { beforeAll, afterAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
 import path from "node:path";
@@ -60,7 +61,7 @@ async function 打开(问过: boolean, width: number): Promise<{ page: Page; err
   const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
   await page.route("http://ent.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><main style='padding:24px'><div id='root'></div></main>" }));
   await page.goto("http://ent.test/dashboard");
-  await page.addStyleTag({ path: path.resolve("src/app/globals.css") });
+  await page.addStyleTag({ content: 读全局样式() });
   await page.addScriptTag({ content: bundle });
   if (errors.length) throw new Error(errors.join("\n"));
   await page.evaluate((x) => (window as unknown as { __画: (o: boolean) => void }).__画(x), 问过);

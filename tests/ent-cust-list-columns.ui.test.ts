@@ -5,6 +5,7 @@
  *   筛选行一行放不下时自动收进「更多筛选」（筛选行始终一行）；1920 宽摆得下就在外面。
  * 数据怎么算（只算我能看的、最近有动静的那个）在 tests/ent-customer-list-queries.test.ts。
  */
+import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
 import path from "node:path";
@@ -77,7 +78,7 @@ it("两列紧跟客户名；节点标签一行省略、—、0；三种宽度每
     const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
     try {
       await page.route("http://cust-cols.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><style>body{margin:0}</style><div id='root'></div>" }));
-      await page.goto("http://cust-cols.test"); await page.addStyleTag({ path: path.resolve("src/app/globals.css") }); await 藏号码(page);
+      await page.goto("http://cust-cols.test"); await page.addStyleTag({ content: 读全局样式() }); await 藏号码(page);
       // UI-08 2-二-1e：1200–1599 项目数默认收进「列」；这条要量项目数那一列，所以先勾上
       if (w >= 1200 && w <= 1599) await page.evaluate(() => localStorage.setItem("list-cols:customers", JSON.stringify(["-phone", "+projectCount"])));
       await page.addStyleTag({ content: `#root{margin-left:220px;margin-right:${右栏}px;padding:22px 26px}` });
@@ -136,7 +137,7 @@ it("三态开着：回收状态列紧跟当前节点（项目数默认收起）�
     const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
     try {
       await page.route("http://cust-cols.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><style>body{margin:0}</style><div id='root'></div>" }));
-      await page.goto("http://cust-cols.test"); await page.addStyleTag({ path: path.resolve("src/app/globals.css") }); await page.addStyleTag({ path: path.resolve("src/app/(app)/tri-state-ui.css") }); await 藏号码(page);
+      await page.goto("http://cust-cols.test"); await page.addStyleTag({ content: 读全局样式() }); await page.addStyleTag({ path: path.resolve("src/app/(app)/tri-state-ui.css") }); await 藏号码(page);
       await page.addStyleTag({ content: "#root{margin-left:220px;padding:22px 26px}" });
       await page.evaluate(() => { (window as unknown as { __三态: boolean }).__三态 = true; });
       await page.addScriptTag({ content: 包 });
@@ -179,7 +180,7 @@ it("三态开着：默认列在 1280 / 1366 不横向滚、最后一列看得全
     const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
     try {
       await page.route("http://cust-cols.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><style>body{margin:0}</style><div id='root'></div>" }));
-      await page.goto("http://cust-cols.test"); await page.addStyleTag({ path: path.resolve("src/app/globals.css") }); await page.addStyleTag({ path: path.resolve("src/app/(app)/tri-state-ui.css") });
+      await page.goto("http://cust-cols.test"); await page.addStyleTag({ content: 读全局样式() }); await page.addStyleTag({ path: path.resolve("src/app/(app)/tri-state-ui.css") });
       await page.addStyleTag({ content: "#root{margin-left:220px;padding:22px 26px}" });
       if (三) await page.evaluate(() => { (window as unknown as { __三态: boolean }).__三态 = true; });
       await page.addScriptTag({ content: 包 });
@@ -246,7 +247,7 @@ it("最近跟进带一句：时间在前、一句接后面一行省略；没有�
     const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
     try {
       await page.route("http://cust-cols.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><style>body{margin:0}</style><div id='root'></div>" }));
-      await page.goto("http://cust-cols.test"); await page.addStyleTag({ path: path.resolve("src/app/globals.css") }); await page.addStyleTag({ path: path.resolve("src/app/(app)/tri-state-ui.css") });
+      await page.goto("http://cust-cols.test"); await page.addStyleTag({ content: 读全局样式() }); await page.addStyleTag({ path: path.resolve("src/app/(app)/tri-state-ui.css") });
       await page.addStyleTag({ content: "#root{margin-left:220px;padding:22px 26px}" });
       await page.evaluate((三) => {
         const x = window as unknown as { __三态: boolean; __一句: Record<string, string> };
@@ -308,7 +309,7 @@ it("这一页没人填国家：「国家」一列照摆、每格「—」；三�
     const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
     try {
       await page.route("http://cust-cols.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><style>body{margin:0}</style><div id='root'></div>" }));
-      await page.goto("http://cust-cols.test"); await page.addStyleTag({ path: path.resolve("src/app/globals.css") }); await page.addStyleTag({ path: path.resolve("src/app/(app)/tri-state-ui.css") });
+      await page.goto("http://cust-cols.test"); await page.addStyleTag({ content: 读全局样式() }); await page.addStyleTag({ path: path.resolve("src/app/(app)/tri-state-ui.css") });
       await page.addStyleTag({ content: "#root{margin-left:220px;padding:22px 26px}" });
       await page.evaluate((三) => { const x = window as unknown as { __无国家: boolean; __三态: boolean }; x.__无国家 = true; x.__三态 = 三; }, 三);
       await page.addScriptTag({ content: 包 });
@@ -357,7 +358,7 @@ it("久未跟进筛选在更多筛选里，选上顺手按最近跟进正序；�
   const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
   try {
     await page.route("http://cust-cols.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><style>body{margin:0}</style><div id='root'></div>" }));
-    await page.goto("http://cust-cols.test"); await page.addStyleTag({ path: path.resolve("src/app/globals.css") });
+    await page.goto("http://cust-cols.test"); await page.addStyleTag({ content: 读全局样式() });
     await page.addStyleTag({ content: "#root{margin-left:220px;padding:22px 26px}" });
     await page.addScriptTag({ content: 包 });
     await page.locator("tr.ant-table-row").first().waitFor();
@@ -386,7 +387,7 @@ it("久未跟进自定义天数：选「自定义天数…」填 45 回车写 id
     const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
     try {
       await page.route("http://cust-cols.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><style>body{margin:0}</style><div id='root'></div>" }));
-      await page.goto("http://cust-cols.test"); await page.addStyleTag({ path: path.resolve("src/app/globals.css") }); await page.addStyleTag({ path: path.resolve("src/app/(app)/tri-state-ui.css") });
+      await page.goto("http://cust-cols.test"); await page.addStyleTag({ content: 读全局样式() }); await page.addStyleTag({ path: path.resolve("src/app/(app)/tri-state-ui.css") });
       await page.addStyleTag({ content: "#root{margin-left:220px;padding:22px 26px}" });
       await page.evaluate(() => { (window as unknown as { __三态: boolean }).__三态 = true; });
       await page.addScriptTag({ content: 包 });
@@ -433,7 +434,7 @@ it("三态开着、这一页是公海里的客户：负责人列照旧 140，「
     const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
     try {
       await page.route("http://cust-cols.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><style>body{margin:0}</style><div id='root'></div>" }));
-      await page.goto("http://cust-cols.test"); await page.addStyleTag({ path: path.resolve("src/app/globals.css") }); await page.addStyleTag({ path: path.resolve("src/app/(app)/tri-state-ui.css") });
+      await page.goto("http://cust-cols.test"); await page.addStyleTag({ content: 读全局样式() }); await page.addStyleTag({ path: path.resolve("src/app/(app)/tri-state-ui.css") });
       await page.addStyleTag({ content: "#root{margin-left:220px;padding:22px 26px}" });
       await page.evaluate(() => { const g = window as unknown as { __三态: boolean; __公海: boolean }; g.__三态 = true; g.__公海 = true; });
       await page.addScriptTag({ content: 包 });
@@ -458,7 +459,7 @@ it("三态开着、这一页是公海里的客户：负责人列照旧 140，「
 */
 async function 开列表(page: import("playwright").Page, 设: { 三态?: boolean; 公海?: boolean; 存?: string[] }) {
   if (设.存) await page.evaluate((v) => localStorage.setItem("list-cols:customers", JSON.stringify(v)), 设.存);
-  await page.addStyleTag({ path: path.resolve("src/app/globals.css") }); await page.addStyleTag({ path: path.resolve("src/app/(app)/tri-state-ui.css") });
+  await page.addStyleTag({ content: 读全局样式() }); await page.addStyleTag({ path: path.resolve("src/app/(app)/tri-state-ui.css") });
   await page.evaluate((x) => Object.assign(window, { __三态: !!x.三态, __公海: !!x.公海 }), 设);
   await page.addScriptTag({ content: 包 });
   // 手机宽表格是藏着的（卡片替代），等它挂上即可，不等可见
@@ -577,7 +578,7 @@ it("拉宽窗口阶段 / 进程回到外面，再拉窄又收进去，筛选行�
   const page = await browser.newPage({ viewport: { width: 1024, height: 900 } }); page.setDefaultTimeout(5000);
   try {
     await page.route("http://cust-cols.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><style>body{margin:0}</style><div id='root'></div>" }));
-    await page.goto("http://cust-cols.test"); await page.addStyleTag({ path: path.resolve("src/app/globals.css") });
+    await page.goto("http://cust-cols.test"); await page.addStyleTag({ content: 读全局样式() });
     await page.addStyleTag({ content: "#root{margin-left:220px;padding:22px 26px}" });
     await page.addScriptTag({ content: 包 });
     await page.locator("tr.ant-table-row").first().waitFor();
@@ -605,7 +606,7 @@ it("1024 宽、左栏 220：React 接管前后筛选行和「列」都是一行�
   const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
   try {
     await page.route("http://cust-cols.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><style>body{margin:0}</style><div id='root'></div>" }));
-    await page.goto("http://cust-cols.test"); await page.addStyleTag({ path: path.resolve("src/app/globals.css") });
+    await page.goto("http://cust-cols.test"); await page.addStyleTag({ content: 读全局样式() });
     await page.addStyleTag({ content: "#root{margin-left:220px;padding:22px 26px}" });
     await page.evaluate(() => { (window as unknown as { __静态: boolean }).__静态 = true; });
     await page.addScriptTag({ content: 包 });
@@ -648,7 +649,7 @@ it("「列表 / 看板」在筛选行最左（第一格，和搜索框同一行�
     const page = await browser.newPage({ viewport: { width: w, height: 900 } }); page.setDefaultTimeout(5000);
     try {
       await page.route("http://cust-cols.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><style>body{margin:0}</style><div id='root'></div>" }));
-      await page.goto("http://cust-cols.test"); await page.addStyleTag({ path: path.resolve("src/app/globals.css") });
+      await page.goto("http://cust-cols.test"); await page.addStyleTag({ content: 读全局样式() });
       await page.addStyleTag({ content: "#root{margin-left:220px;padding:22px 26px}" });
       await page.addScriptTag({ content: 包 });
       await page.locator("tr.ant-table-row").first().waitFor();
@@ -674,7 +675,7 @@ it("切列表 / 看板不跳：两个视图里切换器位置一样（1024 / 128
       const page = await browser.newPage({ viewport: { width: w, height: 900 } }); page.setDefaultTimeout(5000);
       try {
         await page.route("http://cust-cols.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><style>body{margin:0}</style><div id='root'></div>" }));
-        await page.goto("http://cust-cols.test"); await page.addStyleTag({ path: path.resolve("src/app/globals.css") });
+        await page.goto("http://cust-cols.test"); await page.addStyleTag({ content: 读全局样式() });
         await page.addStyleTag({ content: "#root{margin-left:220px;padding:22px 26px}" });
         await page.evaluate((v) => { Object.assign(window, { __看板: v }); }, 看板);
         await page.addScriptTag({ content: 包 });
@@ -698,7 +699,7 @@ it("看板视图（C17 / C18 / C15）：页头照客户列表（导入、导出�
     try {
       await page.route("http://cust-cols.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><style>body{margin:0}</style><div id='root'></div>" }));
       await page.goto("http://cust-cols.test/?keyword=abc&phase=%E5%95%86%E6%9C%BA&page=3&pageSize=50");
-      await page.addStyleTag({ path: path.resolve("src/app/globals.css") });
+      await page.addStyleTag({ content: 读全局样式() });
       await page.addStyleTag({ content: `#root{margin-left:220px;padding:22px 26px}` });
       await page.evaluate(() => { Object.assign(window, { __看板: true, __交接: 3 }); });
       await page.addScriptTag({ content: 包 });
@@ -726,7 +727,7 @@ it("市场成员、市场管理（X-107）：切换叫「客户列表 / 我分�
   const page = await browser.newPage({ viewport: { width: 1280, height: 900 } }); page.setDefaultTimeout(5000);
   try {
     await page.route("http://cust-cols.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><style>body{margin:0}</style><div id='root'></div>" }));
-    await page.goto("http://cust-cols.test"); await page.addStyleTag({ path: path.resolve("src/app/globals.css") });
+    await page.goto("http://cust-cols.test"); await page.addStyleTag({ content: 读全局样式() });
     await page.evaluate(() => { Object.assign(window, { __市场: true }); });
     await page.addScriptTag({ content: 包 });
     await page.locator("tr.ant-table-row").first().waitFor();
@@ -745,7 +746,7 @@ it("疑似重复入口（12-08 UI-1208e A1 起是页头胶囊 .cust-dupe-pill）
     const page = await browser.newPage({ viewport: { width: 1280, height: 900 } }); page.setDefaultTimeout(5000);
     try {
       await page.route("http://cust-cols.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><style>body{margin:0}</style><div id='root'></div>" }));
-      await page.goto("http://cust-cols.test"); await page.addStyleTag({ path: path.resolve("src/app/globals.css") });
+      await page.goto("http://cust-cols.test"); await page.addStyleTag({ content: 读全局样式() });
       await page.evaluate((x) => { Object.assign(window, x); }, 设);
       await page.addScriptTag({ content: 包 });
       await page.locator("tr.ant-table-row").first().waitFor();
@@ -768,7 +769,7 @@ it("页头「新建 ▾」（11-12）：两样都能建 = 一颗主按钮，键�
   const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
   try {
     await page.route("http://cust-cols.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><style>body{margin:0}</style><div id='root'></div>" }));
-    await page.goto("http://cust-cols.test"); await page.addStyleTag({ path: path.resolve("src/app/globals.css") });
+    await page.goto("http://cust-cols.test"); await page.addStyleTag({ content: 读全局样式() });
     await page.addScriptTag({ content: 包 });
     await page.locator("tr.ant-table-row").first().waitFor();
     const 钮 = page.locator(".page-head").getByRole("button", { name: /新建/ });
@@ -793,7 +794,7 @@ it("只能建一样时直接是那一样（写全称、不出下拉）：没开�
     const page = await browser.newPage({ viewport: { width: 1280, height: 900 } }); page.setDefaultTimeout(5000);
     try {
       await page.route("http://cust-cols.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><style>body{margin:0}</style><div id='root'></div>" }));
-      await page.goto("http://cust-cols.test"); await page.addStyleTag({ path: path.resolve("src/app/globals.css") });
+      await page.goto("http://cust-cols.test"); await page.addStyleTag({ content: 读全局样式() });
       await page.evaluate((x) => { Object.assign(window, x); }, 旗);
       await page.addScriptTag({ content: 包 });
       await page.locator("tr.ant-table-row").first().waitFor();
@@ -813,7 +814,7 @@ it("「新建 ▾」纯键盘：回车打开、焦点进菜单，方向键到「
   const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
   try {
     await page.route("http://cust-cols.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><style>body{margin:0}</style><div id='root'></div>" }));
-    await page.goto("http://cust-cols.test"); await page.addStyleTag({ path: path.resolve("src/app/globals.css") });
+    await page.goto("http://cust-cols.test"); await page.addStyleTag({ content: 读全局样式() });
     await page.addScriptTag({ content: 包 });
     await page.locator("tr.ant-table-row").first().waitFor();
     const 钮 = page.locator(".page-head").getByRole("button", { name: /新建/ });
@@ -846,7 +847,7 @@ it("看板视图最坏情况：1024 宽、左栏 220、筛到线索阶段、能�
   const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
   try {
     await page.route("http://cust-cols.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><style>body{margin:0}</style><div id='root'></div>" }));
-    await page.goto("http://cust-cols.test"); await page.addStyleTag({ path: path.resolve("src/app/globals.css") });
+    await page.goto("http://cust-cols.test"); await page.addStyleTag({ content: 读全局样式() });
     await page.addStyleTag({ content: "#root{margin-left:220px;padding:22px 26px}" });
     await page.evaluate(() => { Object.assign(window, { __看板: true, __看板工具: true, __阶段: "线索" }); });
     await page.addScriptTag({ content: 包 });
@@ -885,7 +886,7 @@ it("筛选组收放跟着右端那一格走：1024 宽、筛到线索，右端�
   const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
   try {
     await page.route("http://cust-cols.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><style>body{margin:0}</style><div id='root'></div>" }));
-    await page.goto("http://cust-cols.test"); await page.addStyleTag({ path: path.resolve("src/app/globals.css") });
+    await page.goto("http://cust-cols.test"); await page.addStyleTag({ content: 读全局样式() });
     // 左栏 120（比壳里窄一点）：右端没按钮时阶段 / 进程摆得下，有按钮时摆不下
     await page.addStyleTag({ content: "#root{margin-left:60px;padding:22px 26px}" });
     await page.evaluate(() => { Object.assign(window, { __看板: true, __看板工具: false }); });
@@ -923,7 +924,7 @@ it("「仅项目」一小块（只负责项目的人）：在客户表格上面�
     const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
     try {
       await page.route("http://cust-cols.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><style>body{margin:0}</style><div id='root'></div>" }));
-      await page.goto("http://cust-cols.test"); await page.addStyleTag({ path: path.resolve("src/app/globals.css") });
+      await page.goto("http://cust-cols.test"); await page.addStyleTag({ content: 读全局样式() });
       await page.addStyleTag({ content: "#root{margin-left:220px;padding:22px 26px}" });
       await page.evaluate(() => { (window as unknown as Record<string, unknown>).__仅项目 = true; });
       await page.addScriptTag({ content: 包 });
@@ -969,7 +970,7 @@ it("「仅项目」一小块（只负责项目的人）：在客户表格上面�
   const page = await browser.newPage({ viewport: { width: 1280, height: 900 } }); page.setDefaultTimeout(5000);
   try {
     await page.route("http://cust-cols.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><style>body{margin:0}</style><div id='root'></div>" }));
-    await page.goto("http://cust-cols.test"); await page.addStyleTag({ path: path.resolve("src/app/globals.css") });
+    await page.goto("http://cust-cols.test"); await page.addStyleTag({ content: 读全局样式() });
     await page.evaluate(() => { Object.assign(window, { __仅项目: true, __看板: true }); });
     await page.addScriptTag({ content: 包 });
     await page.locator(".fake-board").waitFor();
@@ -979,7 +980,7 @@ it("「仅项目」一小块（只负责项目的人）：在客户表格上面�
   const 超 = await browser.newPage({ viewport: { width: 1280, height: 900 } }); 超.setDefaultTimeout(5000);
   try {
     await 超.route("http://cust-cols.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><style>body{margin:0}</style><div id='root'></div>" }));
-    await 超.goto("http://cust-cols.test"); await 超.addStyleTag({ path: path.resolve("src/app/globals.css") });
+    await 超.goto("http://cust-cols.test"); await 超.addStyleTag({ content: 读全局样式() });
     await 超.evaluate(() => { Object.assign(window, { __仅项目: true, __超了: true }); });
     await 超.addScriptTag({ content: 包 });
     await expect.poll(() => 超.getByTestId("project-only-block").locator(".cust-ponly-h").innerText()).toMatch(/前 1 位，更多请在看板里看/);
@@ -993,7 +994,7 @@ it("列表 ⇄ 看板原地变形（原型 cu.view）：点了滑块先到；服
     try {
       if (少) await page.emulateMedia({ reducedMotion: "reduce" });
       await page.route("http://cust-cols.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><style>body{margin:0}</style><div id='root'></div>" }));
-      await page.goto("http://cust-cols.test"); await page.addStyleTag({ path: path.resolve("src/app/globals.css") });
+      await page.goto("http://cust-cols.test"); await page.addStyleTag({ content: 读全局样式() });
       await page.evaluate(() => {
         const w = window as unknown as { __服务端换: boolean; __卡: boolean; __动: { 标签: string; 键: string; 起: string }[] };
         w.__服务端换 = true; w.__卡 = true; w.__动 = [];

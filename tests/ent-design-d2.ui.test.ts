@@ -1,3 +1,4 @@
+import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
 import path from "node:path";
@@ -49,7 +50,7 @@ async function 开(width: number, o: { total?: number } = {}) {
   page.on("pageerror", e => errors.push(e.message));
   await page.route("http://design-d2.test/**", r => r.fulfill({ contentType: "text/html", body: "<html><meta charset='utf-8'><style>body{margin:0}</style><div id='root'></div></html>" }));
   await page.goto("http://design-d2.test/customers/c1");
-  await page.addStyleTag({ path: path.resolve("src/app/globals.css") });
+  await page.addStyleTag({ content: 读全局样式() });
   await page.addScriptTag({ content: bundle });
   await page.evaluate(a => (window as unknown as { __render: (o: object) => void }).__render(a), { total: o.total });
   await page.locator(".rec-head").waitFor();

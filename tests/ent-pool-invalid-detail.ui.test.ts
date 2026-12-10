@@ -4,6 +4,7 @@
  *   领不了（M-权限-03）：能领公海的人领取灰着、旁边写原因；能恢复的（系统管理员、回收站副手，P-删-02 / P-公海-07）摆「恢复」，一步恢复、刷新；
  *   没标无效的公海客户照旧能领。1024 / 1280 / 1366 / 375 宽、超长客户名不撑出页面
  */
+import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
 import path from "node:path";
@@ -65,7 +66,7 @@ async function 开(参: object, width: number) {
   const page = await browser.newPage({ viewport: { width, height: width < 768 ? 667 : 900 } }); page.setDefaultTimeout(5000);
   const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
   await page.route("http://pool-off.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><style>body{margin:0}</style><div id='root'></div>" }));
-  await page.goto("http://pool-off.test"); await page.addStyleTag({ path: path.resolve("src/app/globals.css") }); await page.addScriptTag({ content: 详情包 });
+  await page.goto("http://pool-off.test"); await page.addStyleTag({ content: 读全局样式() }); await page.addScriptTag({ content: 详情包 });
   await page.evaluate(x => (window as unknown as { __render: (x: object) => void }).__render(x), 参);
   await page.locator(".rec-pool").first().waitFor();
   return { page, errors };

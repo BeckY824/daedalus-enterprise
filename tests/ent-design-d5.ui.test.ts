@@ -1,3 +1,4 @@
+import { 读样式文件 } from "./css-read";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
 import path from "node:path";
@@ -94,7 +95,7 @@ async function 开(x: Record<string, unknown> = {}, o: { width?: number; 能改?
     ? r.fulfill({ status: 500, contentType: "application/json", body: JSON.stringify({ error: "测试里不真传" }) })
     : r.fulfill({ contentType: "application/json", body: JSON.stringify({ 附件: [] }) }));
   await page.goto("http://d5.test");
-  for (const f of ["globals.css", "antd-dark.css", "dark.css"]) await page.addStyleTag({ path: path.resolve("src/app", f) });
+  for (const f of ["globals.css", "antd-dark.css", "dark.css"]) await page.addStyleTag({ content: 读样式文件(f) });
   await page.addScriptTag({ content: bundle });
   const 画 = o.画 ?? "d5";
   if (画 === "d5") {

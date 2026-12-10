@@ -6,6 +6,7 @@
  *   1024 / 1280 / 1366 宽：带回那一行不撑出横向滚动
  * 服务端动作换成假的（esbuild 打包时替掉），同 tests/stale-deploy.ui.test.ts 那套桩
  */
+import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
 import path from "node:path";
@@ -55,7 +56,7 @@ async function 开(width = 1280) {
 /** 装上（第一次）或「刷新后」重装：整页重载，localStorage 还在 */
 async function 装(page: Page, 哪个: "转" | "主题" | "同号", 刷新 = false) {
   if (刷新) await page.reload();
-  await page.addStyleTag({ path: path.resolve("src/app/globals.css") });
+  await page.addStyleTag({ content: 读全局样式() });
   await page.addScriptTag({ content: bundle });
   await page.evaluate(x => (window as unknown as 窗).__render(x), 哪个);
 }

@@ -1,8 +1,9 @@
+import { 读全局样式 } from "./css-read";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 // 防回退：成员表「有效/无效」列（58 宽 + clamp-1 会把「12/3」截掉）和起算日期行（整句 nowrap 在 390 宽截掉句尾状态）
-const css = readFileSync("src/app/globals.css", "utf8");
+const css = 读全局样式();
 const tsx = readFileSync("src/app/(app)/settings/MembersTab.tsx", "utf8");
 const hist = readFileSync("src/app/(app)/settings/HistoryFromRow.tsx", "utf8");
 

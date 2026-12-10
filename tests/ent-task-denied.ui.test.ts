@@ -1,3 +1,4 @@
+import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
 import path from "node:path";
@@ -54,7 +55,7 @@ async function open(回: { toggle?: unknown; delete?: unknown; plan?: unknown; p
   page.on("pageerror", (e) => errors.push(e.message));
   await page.route("http://task.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
   await page.goto("http://task.test");
-  await page.addStyleTag({ path: path.resolve("src/app/globals.css") });
+  await page.addStyleTag({ content: 读全局样式() });
   await page.evaluate((x) => { const w = window as unknown as Record<string, unknown>; w.__toggle = x.toggle; w.__delete = x.delete; w.__plan = x.plan; w.__planDone = x.planDone; }, 回);
   await page.addScriptTag({ content: bundle });
   await page.getByRole("checkbox", { name: "完成 整理报价单" }).waitFor();

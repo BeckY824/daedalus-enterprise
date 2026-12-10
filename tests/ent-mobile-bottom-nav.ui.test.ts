@@ -7,6 +7,7 @@
  *   桌面   1280 宽开着开关也不出底栏
  * 认元素用 role / 文字。
  */
+import { 读全局样式 } from "./css-read";
 import { beforeAll, afterAll, describe, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
 import path from "node:path";
@@ -72,7 +73,7 @@ async function 开(宽: number, 开关 = true, 址 = "/overview"): Promise<{ pag
   await page.route("http://ent.test/**", (r) => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
   await page.goto(`http://ent.test${址}`);
   await page.evaluate((v) => { (window as unknown as { __底栏: boolean }).__底栏 = v; }, 开关);
-  await page.addStyleTag({ path: path.resolve("src/app/globals.css") });
+  await page.addStyleTag({ content: 读全局样式() });
   await page.addScriptTag({ content: 包 });
   await page.getByRole("button", { name: "打开导航菜单" }).or(page.locator(".shell")).first().waitFor();
   return { page, errors };
@@ -133,7 +134,7 @@ describe("手机底部导航", () => {
       await page.route("http://ent.test/**", (r) => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
       await page.goto("http://ent.test/overview");
       await page.evaluate((v) => { (window as unknown as { __底栏: boolean; __要跟: unknown }).__底栏 = true; (window as unknown as { __要跟: unknown }).__要跟 = v; }, 要跟);
-      await page.addStyleTag({ path: path.resolve("src/app/globals.css") });
+      await page.addStyleTag({ content: 读全局样式() });
       await page.addScriptTag({ content: 包 });
       await page.getByRole("navigation", { name: "底部导航" }).waitFor();
       return page;

@@ -1,3 +1,4 @@
+import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
 import path from "node:path";
@@ -34,7 +35,7 @@ async function open(width: number) {
   const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
   const 主栏 = width - 220 - 48;
   await page.route("http://dash.test/**", r => r.fulfill({ contentType: "text/html", body: `<meta charset='utf-8'><div id='root' style='width:${主栏}px;padding:0 24px;margin-left:220px'></div>` }));
-  await page.goto("http://dash.test"); await page.addStyleTag({ path: path.resolve("src/app/globals.css") }); await page.addScriptTag({ content: bundle });
+  await page.goto("http://dash.test"); await page.addStyleTag({ content: 读全局样式() }); await page.addScriptTag({ content: bundle });
   await page.getByTestId("chan-dash-top").waitFor();
   return { page, errors, 右界: 220 + 24 + 主栏 };
 }

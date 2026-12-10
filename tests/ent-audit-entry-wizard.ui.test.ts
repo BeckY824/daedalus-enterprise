@@ -4,6 +4,7 @@
  *   P1-1 挑了老客户也摆「项目渠道」，默认带这位客户的来源渠道（P-删-03 建时可选）；没另选不交 channelId（服务端带客户来源）
  * 弹窗外壳和桩照 ent-create-modal.ui.test.ts；Windows 1024 / 1280 / 1366 量地址三格不溢出
  */
+import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
 import path from "node:path";
@@ -45,7 +46,7 @@ async function 开(w: number, 设: Record<string, unknown> = {}): Promise<Page> 
   const page = await browser.newPage({ viewport: { width: w, height: 800 } }); page.setDefaultTimeout(5000);
   await page.route("http://npm.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
   await page.goto("http://npm.test");
-  await page.addStyleTag({ path: path.resolve("src/app/globals.css") });
+  await page.addStyleTag({ content: 读全局样式() });
   await page.evaluate((s) => { localStorage.clear(); Object.assign(window, s); }, 设);
   await page.addScriptTag({ content: bundle });
   await page.getByRole("dialog").getByText("首条沟通").first().waitFor();

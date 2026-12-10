@@ -6,6 +6,7 @@
  *   - router.refresh() 那种 transition 里换一个新的、还没到的 Promise：旧数留着、不闪回占位；新数到了再换
  *   - 左栏客户灰数（非企业版）同样晚到
  */
+import { 读全局样式 } from "./css-read";
 import { beforeAll, afterAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
 import path from "node:path";
@@ -39,7 +40,7 @@ async function open(width: number): Promise<{ page: Page; errors: string[] }> {
   const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
   await page.route("http://shell.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
   await page.goto("http://shell.test/dashboard");
-  await page.addStyleTag({ path: path.resolve("src/app/globals.css") });
+  await page.addStyleTag({ content: 读全局样式() });
   await page.addScriptTag({ content: bundle });
   await page.getByRole("button", { name: "QA，账号菜单" }).first().waitFor();
   return { page, errors };

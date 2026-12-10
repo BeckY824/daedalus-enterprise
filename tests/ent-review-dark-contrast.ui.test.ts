@@ -5,6 +5,7 @@
  * 比值 < 4.5 的列出 选择器 + 实测比值 + 文字，一条不许有。
  * echarts 图表文字画在 canvas 上，量不到像素：单独核它读的主题 token（轴字 --text-muted、提示 / 地图字 --ink-soft、地图弱字 --text-muted）对面板底。
  */
+import { 读样式文件 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
 import path from "node:path";
@@ -118,7 +119,7 @@ async function 开暗(width: number, 页: string) {
   });
   await page.goto("http://dark.test/overview");
   // 同 layout.tsx：globals → antd-dark → dark
-  for (const f of ["globals.css", "antd-dark.css", "dark.css"]) await page.addStyleTag({ path: path.resolve("src/app", f) });
+  for (const f of ["globals.css", "antd-dark.css", "dark.css"]) await page.addStyleTag({ content: 读样式文件(f) });
   await page.addStyleTag({ content: ".app-content{display:block;margin-left:220px;padding:22px 26px}" });
   await page.addScriptTag({ content: bundle });
   await page.evaluate(o => (window as unknown as { __画: (o: object) => void }).__画(o), { 页 });

@@ -7,6 +7,7 @@
  * 左栏、顶栏全站共用：首页、客户列表、客户详情（窄栏）、项目页 × 1024 / 1280 / 1366 / 390 各看一眼不挡：
  *   scrollWidth ≤ innerWidth、顶栏钮都在屏内、elementFromPoint 命中自己。
  */
+import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
 import path from "node:path";
@@ -56,7 +57,7 @@ async function 开壳(址: string, 宽: number, o: { 未读?: number } = {}): Pr
   const errors: string[] = []; page.on("pageerror", (e) => errors.push(e.message));
   await page.route("http://hb.test/**", (r) => r.fulfill({ contentType: "text/html", body: 网页 }));
   await page.goto(`http://hb.test${址}`);
-  await page.addStyleTag({ path: path.resolve("src/app/globals.css") });
+  await page.addStyleTag({ content: 读全局样式() });
   await page.addScriptTag({ content: 壳包 });
   await page.evaluate((n) => (window as unknown as { __render: (n: number) => void }).__render(n), o.未读 ?? 128);
   await (宽 < 768 ? page.getByRole("button", { name: "打开导航菜单" }) : page.getByRole("navigation", { name: "主导航" })).waitFor();

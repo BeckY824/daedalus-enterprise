@@ -2,6 +2,7 @@
  * 公海行「领取」被领取闸挡下的反馈（12-03 审查建议）：挡下时出一条轻提示（同一秒只一次），一次领取进行中时该行按钮转圈、再点不重复领。
  * 闸的判定规则（菜单开合后 500ms 内不接、进行中不接）在 ent-pool-click-guard.test.ts。
  */
+import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
 import path from "node:path";
@@ -53,7 +54,7 @@ async function 开() {
   const page = await browser.newPage({ viewport: { width: 1280, height: 900 } }); page.setDefaultTimeout(5000);
   const errors: string[] = []; page.on("pageerror", e => errors.push(e.stack ?? e.message));
   await page.route("http://claim-hint.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
-  await page.goto("http://claim-hint.test"); await page.addStyleTag({ path: path.resolve("src/app/globals.css") }); await page.addScriptTag({ content: 包 });
+  await page.goto("http://claim-hint.test"); await page.addStyleTag({ content: 读全局样式() }); await page.addScriptTag({ content: 包 });
   await page.locator("button.row-act").first().waitFor();
   return { page, errors };
 }

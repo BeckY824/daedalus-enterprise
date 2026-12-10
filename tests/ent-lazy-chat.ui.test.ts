@@ -2,6 +2,7 @@
  * 全局 AI 面板的对话分包加载兜底（LazyChat，12-10 速度闸门 opus 审查必改）。
  * 真浏览器 + 真 React：模拟分包 import 失败，只面板显示「对话加载失败」，页面其余照常；点重试成功后出对话；仍失败提示刷新。
  */
+import { 读全局样式 } from "./css-read";
 import { beforeAll, afterAll, describe, expect, it } from "vitest";
 import { build } from "esbuild";
 import path from "node:path";
@@ -33,7 +34,7 @@ async function 开(失败: number, 挂起 = false): Promise<{ page: Page; errors
   page.on("pageerror", (e) => errors.push(e.message));
   await page.route("http://ent.test/**", (r) => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
   await page.goto("http://ent.test/customers");
-  await page.addStyleTag({ path: path.resolve("src/app/globals.css") });
+  await page.addStyleTag({ content: 读全局样式() });
   await page.addScriptTag({ content: `window.__失败=${失败};window.__挂起=${挂起};` });
   await page.addScriptTag({ content: 包 });
   return { page, errors };

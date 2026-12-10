@@ -3,6 +3,7 @@
  *   - 候选 0 位：按钮点不了；多位：点开先弹预览（每位几位客户、已单独指定的不动），确认才调 交接平均（带全部接手人、排除的客户）
  *   - 级别列在「项目」左边，没填显示「—」；≤767 折掉（同成员表 responsive）；1024 / 1366 / 390 不横滚
  */
+import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
 import path from "node:path";
@@ -45,7 +46,7 @@ async function 开(width: number, bundle: string): Promise<{ page: Page; errors:
   const page = await browser.newPage({ viewport: { width, height: 900 } }); page.setDefaultTimeout(5000);
   const errors: string[] = []; page.on("pageerror", (e) => errors.push(e.message));
   await page.route("http://src.test/**", (r) => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
-  await page.goto("http://src.test"); await page.addStyleTag({ path: path.resolve("src/app/globals.css" ) }); await page.addScriptTag({ content: bundle });
+  await page.goto("http://src.test"); await page.addStyleTag({ content: 读全局样式() }); await page.addScriptTag({ content: bundle });
   await page.evaluate(() => (window as unknown as Record<string, () => void>).__go());
   return { page, errors };
 }

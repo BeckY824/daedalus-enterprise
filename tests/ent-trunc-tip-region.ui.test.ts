@@ -2,6 +2,7 @@
  * 预览包 C · P0-1：客户详情悬停整块区域时，TruncTip 不再把区域里的项目 / 沟通 / 待办文字全拼成半屏浮层。
  * 真 TruncTip + globals.css：整块区域（role=region / section）溢出藏住一截、鼠标停在里面不弹；一段真被截了的字照旧弹。
  */
+import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
 import path from "node:path";
@@ -31,7 +32,7 @@ it("悬停整块区域（role=region / section）不弹浮层；一段真被截�
   try {
     await page.route("http://trunc-region.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><style>body{margin:0}</style><div id='root'></div>" }));
     await page.goto("http://trunc-region.test/");
-    await page.addStyleTag({ path: path.resolve("src/app/globals.css") });
+    await page.addStyleTag({ content: 读全局样式() });
     await page.addScriptTag({ content: bundle });
     await page.locator("#短").waitFor();
     for (const id of ["区", "节"]) {
