@@ -19,7 +19,7 @@ const plugin: Plugin = { name: "project-feed-edit-boundaries", setup(b) {
   stub(/^next\/link$/, "export default function L({prefetch,...p}){return <a {...p}/>}");
   stub(/^\.\.\/actions$/, 补全动作桩("src/app/(app)/projects/actions.ts", `const f=${空跑};
     const 记=(名)=>async(...a)=>{(window[名]||=[]).push(a);const 结果=window.__下次结果;if(window.__慢)await new Promise(r=>setTimeout(r,window.__慢));if(结果==='抛')throw new Error('网络断了');return 结果||{ok:true}};
-    export const 编辑项目=记('__编辑'),改项目沟通=记('__改沟通'),改项目节点=f,记完成节点被拦=f,终止项目进程=f,勾项目交付=f,勾项目已开票=f,删除项目=f,放回项目公海=f,领取项目=f,记项目沟通Action=f,判MQLAction=f,线索初判Action=f,市场复核Action=f,销售终验Action=f,总管理终判Action=f,销售认领Action=f,撤回验证Action=f,改项目画像Action=f,删项目沟通=f,加项目组员=f,换项目组员角色=f,移出项目组员=f;`));
+    export const 编辑项目=记('__编辑'),改项目沟通=记('__改沟通'),改项目节点=f,记完成节点被拦=f,终止项目进程=f,勾项目交付=f,勾项目已开票=f,删除项目=f,放回项目公海=f,领取项目=f,记项目沟通Action=f,判MQLAction=f,线索初判Action=f,市场复核Action=f,销售终验Action=f,总管理终判Action=f,销售认领Action=f,撤回验证Action=f,线索代判Action=f,改项目画像Action=f,删项目沟通=f,加项目组员=f,换项目组员角色=f,移出项目组员=f;`));
   stub(/^\.\.\/commission-actions$/, `const f=${空跑};export const 存项目底价=f,存提成分配=f,更正实际提成=f;`);
   // 定时分配（11-17）改 / 取消 / 现在分：服务端那串（prisma、通知）进不了浏览器包
   stub(/(^|\/)schedule-actions$/, 补全动作桩("src/app/(app)/leads/schedule-actions.ts", `const f=${空跑};export const 改定时分配=f,取消定时分配=f,定时分配现在分=f;`));
@@ -133,13 +133,14 @@ it("改备注：不跳页；⌘↵ 存；只交这一格；存完马上显示新
     await 笔(page, "备注").click();
     const 框 = page.getByRole("textbox", { name: "备注" });
     await 框.fill("  新的备注  ");
+    await 盯对勾(page, "备注");
     await 框.press("Control+Enter");
     await page.getByText("新的备注").waitFor();
     expect(page.url()).toBe(url);
     expect(await 编辑记录(page)).toEqual([["p1", { remark: "新的备注" }]]);
     expect(await 格(page, "备注").locator(".proj-inline-val").innerText()).toBe("新的备注");
     // dt.field：存上了值旁边一个 ✓（读屏读「备注已保存」），停一下淡掉
-    expect(await 格(page, "备注").getByRole("status", { name: "备注已保存" }).count()).toBe(1);
+    expect(await 见过对勾(page)).toBe(true);
     expect(await 框.count()).toBe(0);
     expect(await page.evaluate(() => document.activeElement?.getAttribute("aria-label"))).toBe("改备注");
     expect(await page.evaluate(() => (window as unknown as 窗).__刷新)).toBe(1);
@@ -149,6 +150,16 @@ it("改备注：不跳页；⌘↵ 存；只交这一格；存完马上显示新
     expect(await page.getByText("新的备注").count()).toBe(0);
   } finally { await page.close(); }
 });
+
+/** 盯着某一格的「已保存 ✓」有没有出现过：✓ 只停 1.4 秒就淡掉（组件里的定时器），慢机器上测试隔着几次往返再去数，它可能已经没了——
+    所以在存之前先挂观察器，存完看「出现过没」，不跟真实时钟赛跑 */
+const 盯对勾 = (page: Page, 名: string) => page.evaluate((n) => {
+  const w = window as unknown as 窗;
+  w.__见对勾 = false;
+  const 看 = () => { if (document.querySelector(`[data-inline-field="${n}"] [role="status"][aria-label="${n}已保存"]`)) w.__见对勾 = true; };
+  new MutationObserver(看).observe(document.body, { childList: true, subtree: true });
+}, 名);
+const 见过对勾 = (page: Page) => page.evaluate(() => (window as unknown as 窗).__见对勾 === true);
 
 /** 焦点离开这一格（点到页面空白处）：activeElement 落回 body */
 const 点别处 = (page: Page) => page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
@@ -162,11 +173,14 @@ it("dt.field 失焦即存：点到别处就存、不摆「保存 / 取消」键�
     expect(await 格(page, "需求描述").getByRole("button", { name: /保\s*存|取\s*消/ }).count()).toBe(0);
     expect(await 格(page, "需求描述").innerText()).toContain("点别处保存");
     await 框.fill("失焦存的需求");
+    await 盯对勾(page, "需求描述");
     await 点别处(page);
+    // 输入框里的字也会被 getByText 认到：先等输入框收起，再认值格里的字，不然慢机器上还没存完就往下数
+    await 框.waitFor({ state: "detached" });
     await 格(page, "需求描述").getByText("失焦存的需求").waitFor();
     expect(await 框.count()).toBe(0);
     expect(await 编辑记录(page)).toHaveLength(1);
-    expect(await 格(page, "需求描述").getByRole("status", { name: "需求描述已保存" }).count()).toBe(1);
+    expect(await 见过对勾(page)).toBe(true);
     expect(await page.evaluate(() => document.activeElement?.getAttribute("aria-label"))).not.toBe("改需求描述");
   } finally { await page.close(); }
 });

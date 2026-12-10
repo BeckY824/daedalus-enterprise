@@ -423,6 +423,25 @@ it("10-31 必填 + 11-01 会议：这个进程配了必填、还没填的项目�
   } finally { await page.close(); }
 });
 
+it("所属联系人缺联系方式：黄框说明行名字一行省略号；联系人没留名字时说「请给这位联系人补一条」、不出「—」", async () => {
+  const { page, errors } = await open(true);
+  try {
+    const 设 = (name: string | null) => page.evaluate((n) => (window as unknown as { __over: (x: object) => void }).__over({
+      必填: { 配了: ["主联系人"], 还差: ["主联系人"], 缺联系方式: { id: "k1", name: n } } }), name);
+    await 设("很长的联系人名字".repeat(10));
+    const 帮 = page.getByTestId("node-required-miss").locator(".proj-miss-help");
+    await 帮.waitFor();
+    expect(await 帮.innerText()).toContain("所属联系人要至少有一条联系方式（比如手机、座机、微信），请给");
+    expect(await 帮.locator(".proj-fill-contact-name").evaluate((e) => e.scrollWidth > e.clientWidth && getComputedStyle(e).textOverflow === "ellipsis")).toBe(true);
+    await 设(null);
+    await expect.poll(() => 帮.locator(".proj-fill-contact-name").count()).toBe(0);
+    const 字 = await 帮.innerText();
+    expect(字).toContain("请给这位联系人补一条");
+    expect(字).not.toContain("—");
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});
+
 it("迁移 101：项目卡有合同状态、痛点标注（多行），左栏合同附件后面有「项目方案」附件格；编辑框能改这两格、交上去", async () => {
   const { page, errors } = await open(true);
   try {
@@ -661,11 +680,6 @@ it("「完成节点」灰在不给推：必填齐了的说法写明该谁点（�
     await page.evaluate((x) => (window as unknown as { __over: (x: object) => void }).__over({ phase: "商机", node: "痛点挖掘", 必填: { 配了: ["金额"], 还差: [] }, 不给推: x }), 上级推);
     await page.getByText("这个节点的必填都齐了，往前推要上级点「完成节点」").waitFor();
     expect(await page.getByText("这个节点的必填都齐了，可以点「完成节点」往前推").count()).toBe(0);
-    // 需求补全期：上级是销售账号也推不了，写销售管理或总管理（load.ts 不给推谁能推）
-    const 补全期 = "需求状态补全期：只有销售管理、总管理能往前推进程，沟通照常记";
-    await page.evaluate((x) => (window as unknown as { __over: (x: object) => void }).__over({ phase: "线索", node: "线索推进", 必填: { 配了: ["金额"], 还差: [] }, 不给推: x, 不给推谁能推: "销售管理或总管理" }), 补全期);
-    await page.getByText("必填齐了，进商机要销售管理或总管理点「完成节点」").waitFor();
-    expect(await page.getByText("必填齐了，进商机要上级点「完成节点」").count()).toBe(0);
     // 负责人可推下的组员：只有负责人能推（11-01 C2：上级只看、只转让），写负责人
     await page.evaluate((x) => (window as unknown as { __over: (x: object) => void }).__over({ phase: "商机", node: "首款到账", 必填: { 配了: ["金额"], 还差: [] }, 不给推: x, 不给推谁能推: "负责人" }), "只有负责人能往前推进程");
     await page.getByText("必填齐了，进订单要负责人点「完成节点」").waitFor();

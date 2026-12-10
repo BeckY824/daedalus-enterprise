@@ -26,6 +26,7 @@ import { beijingDay, beijingWallIso } from "@/lib/business-clock";
 import { 算三态, 解除后几天收, type 提醒级, type 今天提醒 } from "./tri-state";
 import { 历史不算话, type 历史不算 } from "./tri-state-quota";
 import { 通知里的客户名, 通知文字打码 } from "./notice-mask";
+import { 离职交接链接 } from "./offboard-notice-link";
 import { 有效历史标记, 收三态客户, 候选客户, 分批, 分段查, 三态开着, 三态夜扫, 三态扫过键, 钟状态of, 离职交接中的, 待交接理由, 重建当晚自动收了, type 自动收了 } from "./tri-state-db";
 import { 交接挂起超了, 交接兜底工作日, 交接兜底自然日 } from "./tri-state";
 import { 待确认, 离职盖住的客户, 离职盖住的项目 } from "./handover-db";
@@ -386,7 +387,7 @@ async function 攒交接挂起(轮: 一轮, org: 组织, 今天: string): Promis
     await 轮.记(管, 挂起种, `${名.get(from) ?? "（已停用）"} 的离职交接（${管的 || "名下剩下的"}）`, {
       kind: "三态", title: `离职交接挂起超过 ${交接兜底工作日} 个工作日（或 ${交接兜底自然日} 天）没人确认`,
       body: `${名.get(from) ?? "（已停用）"} 的${们.length > 1 ? ` ${们.length} 笔` : ""}离职交接（${管的 || "名下剩下的"}）最早 ${beijingDay(们[0].createdAt)} 发起，接手人 ${接手人们} 还没确认，请裁决`,
-      link: "/projects/handover", key: `tri-handover-stuck:${from}:${们.map((h) => h.id).sort().join(",")}`,
+      link: 离职交接链接(from), key: `tri-handover-stuck:${from}:${们.map((h) => h.id).sort().join(",")}`,
     });
     n++;
   }
@@ -394,7 +395,7 @@ async function 攒交接挂起(轮: 一轮, org: 组织, 今天: string): Promis
     await 轮.记(管, 挂起种, `${名.get(id) ?? "（已停用）"} 停用后名下 ${v.数.size} 位客户待交接`, {
       kind: "三态", title: `停用账号名下 ${v.数.size} 位客户待交接超过 ${交接兜底工作日} 个工作日（或 ${交接兜底自然日} 天）`,
       body: `${名.get(id) ?? "（已停用）"} 停用后名下客户 ${beijingDay(v.起)} 起标了待交接，还没交给接手人，请到离职交接处理`,
-      link: "/projects/handover", key: `tri-offboard-stuck:${id}`,
+      link: 离职交接链接(id), key: `tri-offboard-stuck:${id}`,
     });
     n++;
   }

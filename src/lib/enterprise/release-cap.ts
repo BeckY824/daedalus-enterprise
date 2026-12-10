@@ -1,5 +1,6 @@
 /**
- * 放回公海每日限额（E-612，迁移 199，表 EntReleaseCap）：硬约束，单人单日放回公海超过 20 条，第 21 条起不直接进公海，
+ * （E-984 起每日上限 = 0 不限量：放回只记账不挂审批，旧待审批单照样能批 / 驳回；下面是 E-612 原规则，设置里改成正数 N 即按 N 条算，原默认 20）
+ * 放回公海每日限额（E-612，迁移 199，表 EntReleaseCap）：硬约束，单人单日放回公海超过上限（原 20 条），超出的从下一条起不直接进公海，
  * 挂成「待直属上级审批」，批了才进公海；驳回则线索留在他名下。
  * - 算法：北京自然日、按放回的人；当日用量 = 已放回 + 待审批 + 已批准，批量放回每条都算；批量一次跨过 20 的，前面的照常放、超出的挂审批
  * - 一条 = 一个客户或一个项目（客户连带进公海的项目不另算）。超时自动收回、离职停用放进公海、建项目向导「公海捞取」（不是退回）都不走这里
@@ -15,11 +16,19 @@ import { 企业版 } from "./switch";
 import { beijingDay } from "@/lib/business-clock";
 import { 直属上级of, 是系统管理员of, type 组织 } from "./org-core";
 import { 是系统管理员, type 谁 } from "./permissions";
+import { 条线范围of } from "./line-viewer";
 import { notify } from "./notify";
+import { getSetting } from "@/lib/settings";
+import { 分段查 } from "@/lib/sql-chunk";
 
-export const 每日上限 = 20;
+/** 每人每日放回上限：0 = 不限（E-984 取代 E-612 的 20 条；放回不再挂审批，仍照常记 EntReleaseCap 台账供查「谁哪天退回几条」，E-990）。改成正数 = 恢复限额 */
+export const 每日上限设置键 = "ent.releaseCapPerDay";
+export async function 每日上限(): Promise<number> {
+  const v = Number(await getSetting<number>(每日上限设置键).catch(() => null));
+  return Number.isFinite(v) && v > 0 ? Math.floor(v) : 0;
+}
 export const 审批页 = "/pool/approvals";
-const 记数的状态 = ["已放回", "待审批", "已批准"];
+// 记数的状态 = 已放回 / 待审批 / 已批准（下面两处 status in 写字面量，改动时两处一起改）
 /** 作废行里这几种原因不算「放回没成、线索留在他名下」，不触发超时 / 三态重新计时 */
 export const 撤销放回说明 = "撤销放回";
 export const 离开名下说明 = "已不在申请人名下";
@@ -30,14 +39,14 @@ const 不重计的说明 = [撤销放回说明, 离开名下说明, 客户不在
 type 库 = Pick<Prisma.TransactionClient, "entReleaseCap">;
 
 export const 额度话 = {
-  没人可批: "今天放回公海已超过 20 条，需要直属上级审批，但现在没有在岗的上级或总管理可以审批，请联系系统管理员",
+  没人可批: "今天放回公海已超过限额，需要直属上级审批，但现在没有在岗的上级或总管理可以审批，请联系系统管理员",
   已在审批: "已经在待上级审批了，批了才会进公海",
-  项目已提交: `今天放回公海已超过 ${每日上限} 条：这个项目已提交直属上级审批，批准后才会进公海，批准前仍在你名下`,
+  项目已提交: "今天放回公海已超过限额：这个项目已提交直属上级审批，批准后才会进公海，批准前仍在你名下",
 } as const;
 
 /** 这位今天（北京自然日）已用的条数 */
 export async function 今日已用(db: 库, userId: string, 现在: Date = new Date()): Promise<number> {
-  return db.entReleaseCap.count({ where: { userId, day: beijingDay(现在), status: { in: 记数的状态 } } });
+  return db.entReleaseCap.count({ where: { userId, day: beijingDay(现在), status: { in: ["已放回", "待审批", "已批准"] } } });
 }
 
 /** 审批人：{ 直属: 直属上级（在职）或 null, 收: 通知谁 }；没有可审批的 = null */
@@ -61,13 +70,15 @@ export type 拆分结果 =
  */
 export async function 占额度们(
   tx: Prisma.TransactionClient, me: 谁, org: 组织 | null, kind: "customer" | "project", 目标们: string[],
-  带: { reason?: string | null; opts?: Record<string, unknown> | null } = {}, 现在: Date = new Date(),
+  带: { reason?: string | null; opts?: Record<string, unknown> | null; 上限?: number } = {}, 现在: Date = new Date(),
 ): Promise<拆分结果> {
   if (!企业版() || !org || 是系统管理员(me, org)) return { ok: true, 直接: [...目标们], 挂起: [], 已挂着: [], 审批人: null, 受限: false };
   const 挂着 = new Set((await tx.entReleaseCap.findMany({ where: { kind, targetId: { in: 目标们 }, status: "待审批" }, select: { targetId: true } })).map((r) => r.targetId));
   const 已挂着 = 目标们.filter((id) => 挂着.has(id));
   const 要放 = 目标们.filter((id) => !挂着.has(id));
-  const 剩 = Math.max(0, 每日上限 - (await 今日已用(tx, me.id, 现在)));
+  // 事务里不再另走连接读设置（缓存过期时会等事务放连接、卡到事务超时）：调用方在开事务前读好传进来
+  const 上限 = 带.上限 ?? (await 每日上限());
+  const 剩 = 上限 > 0 ? Math.max(0, 上限 - (await 今日已用(tx, me.id, 现在))) : 要放.length;
   const 直接 = 要放.slice(0, 剩);
   const 挂起 = 要放.slice(剩);
   const 审批人 = 挂起.length ? 找审批人(org, me.id) : null;
@@ -95,7 +106,7 @@ export async function 通知待审批(申请人名: string, 审批人: { 收: st
   await notify(审批人.收, {
     kind: "放回审批",
     title: `${申请人名} 有 ${n} 条放回公海等你审批`,
-    body: `${申请人名} 今天放回公海已超过 ${每日上限} 条，超出的 ${n} 条要直属上级审批后才会进公海；批准前线索仍在他名下。`,
+    body: `${申请人名} 今天放回公海已超过限额，超出的 ${n} 条要直属上级审批后才会进公海；批准前线索仍在他名下。`,
     link: 审批页,
     key: `release-cap:${首行id}`,
   });
@@ -341,4 +352,33 @@ export async function 清理离开名下的待审批(现在: Date = new Date()):
   });
   if (!走了.length) return 0;
   return (await prisma.entReleaseCap.updateMany({ where: { id: { in: 走了 }, status: "待审批" }, data: { status: "已作废", note: 离开名下说明, decidedAt: 现在 } })).count;
+}
+
+/**
+ * 谁能看退回记录、看谁的：系统管理员看全部（"全部"）；条线总管理只看本线的人（条线范围of 的 人们）；其他角色 null（不显示入口、页面不查）
+ */
+export function 退回记录范围(me: 谁, org: 组织 | null): "全部" | string[] | null {
+  if (!org) return null;
+  if (是系统管理员(me, org)) return "全部";
+  const 线 = 条线范围of(org, me.id);
+  return 线 ? [...线.人们] : null;
+}
+
+/** 退回记录（E-990，只读）：近 N 个北京自然日（含今天，正好 N 天）每人每天放回了几条（已放回 + 已批准 + 待审批，不含已作废 / 已驳回），按日倒序、条数倒序。只看人们 给了就只算这些人 */
+export async function 退回记录(天数 = 30, 现在: Date = new Date(), 只看人们?: string[]): Promise<{ day: string; userId: string; 姓名: string; 条数: number; 客户: number; 项目: number }[]> {
+  const 起 = beijingDay(new Date(现在.getTime() - (天数 - 1) * 86400000));
+  const 条件 = { day: { gte: 起 }, status: { in: ["已放回", "待审批", "已批准"] } };
+  const 取 = { userId: true, day: true, kind: true } as const;
+  const 行们 = 只看人们 ? await 分段查(只看人们, (段) => prisma.entReleaseCap.findMany({ where: { ...条件, userId: { in: 段 } }, select: 取 })) : await prisma.entReleaseCap.findMany({ where: 条件, select: 取 });
+  if (!行们.length) return [];
+  const 人 = new Map((await 分段查([...new Set(行们.map((r) => r.userId))], (段) => prisma.user.findMany({ where: { id: { in: 段 } }, select: { id: true, name: true } }))).map((u) => [u.id, u.name]));
+  const 合 = new Map<string, { day: string; userId: string; 姓名: string; 条数: number; 客户: number; 项目: number }>();
+  for (const r of 行们) {
+    const k = `${r.day}|${r.userId}`;
+    const x = 合.get(k) ?? { day: r.day, userId: r.userId, 姓名: 人.get(r.userId) ?? "", 条数: 0, 客户: 0, 项目: 0 };
+    x.条数++;
+    if (r.kind === "customer") x.客户++; else x.项目++;
+    合.set(k, x);
+  }
+  return [...合.values()].sort((a, b) => (a.day === b.day ? b.条数 - a.条数 : a.day < b.day ? 1 : -1));
 }

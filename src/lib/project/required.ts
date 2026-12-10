@@ -238,6 +238,26 @@ export const 是占位值 = (v: string | null | undefined) => 占位集.has(Stri
 /** 有合法值：不是空的、也不是占位值 */
 const 有 = (v: string | null | undefined) => !!v && v.trim().length > 0 && !是占位值(v);
 
+type 联系人行 = 必填数据["联系人们"][number];
+/** 这位联系人一条联系方式都没有（读了号码的才算；没读 = 不算缺）。「所属联系人」要有至少一条联系方式，补填框、详情页靠它说清原因 */
+export function 联系人缺联系方式(c: 联系人行): boolean {
+  if (c.contactMethods === undefined) return false;
+  return !(有(c.phone) || 有(c.email) || 有(c.wechat) || c.contactMethods.some((m) => 有(m.value)));
+}
+
+/** 「所属联系人」缺联系方式时的白话原因（补填框、项目详情页共用；名字另外带，这里只写不含名字的前后半句） */
+export const 缺联系方式前半 = "所属联系人要至少有一条联系方式（比如手机、座机、微信）";
+/** 没名字可带时的后半句（补填框、项目详情说明行、AI 话术共用） */
+export const 缺联系方式后半 = "请给这位联系人补一条";
+
+/** 项目上选了所属联系人、人在名单里、姓名不是占位、但没有联系方式 → 是哪一位（还差「所属联系人」的原因之一）；其余 null */
+export function 所属联系人缺联系方式(d: 必填数据): { id: string; name: string | null } | null {
+  if (!d.项目.contactId) return null;
+  const c = d.联系人们.find((x) => x.id === d.项目.contactId);
+  if (!c || (c.name != null && 是占位值(c.name)) || !联系人缺联系方式(c)) return null;
+  return { id: c.id ?? d.项目.contactId, name: c.name ?? null };
+}
+
 function 齐了(项: 必填项, d: 必填数据): boolean {
   const x = d.客户.extra;
   switch (项) {
@@ -255,7 +275,7 @@ function 齐了(项: 必填项, d: 必填数据): boolean {
       const c = d.联系人们.find((x) => x.id === d.项目.contactId);
       if (!c) return true;
       if (c.name != null && 是占位值(c.name)) return false;
-      return c.contactMethods === undefined || 有(c.phone) || 有(c.email) || 有(c.wechat) || c.contactMethods.some((m) => 有(m.value));
+      return !联系人缺联系方式(c);
     }
     // 10-31 客户定：需求 = 需求状态选了表面触达 / 方向明晰 / 明确需求 / 共识痛点（字典可改名，按「选了」认，占位值不算），备注不再算；
     // 11-09 起「暂未确认」不在字典里了（M-必填-03），没选显示「—」
@@ -326,6 +346,8 @@ export function 有效沟通要的(线索验证必填: readonly 必填项[] | un
 /** 这个节点配了哪几样（没开 = 空）。项目存的旧名、配置里的旧 key 都按同一个节点认（企业版 10-31 改名） */
 export function 节点必填(规则: 组织规则, node: string): 必填项[] {
   if (!规则.节点推进.开) return [];
+  // 隐藏潜客培育（M-节点-12 ②）：原必填并到线索验证、默认选填（线索验证要不要必填由总管理自己勾），潜客培育这一格不再按必填走
+  if (规则.阶段.隐藏潜客培育 === true && 同名们(node).includes("潜客培育")) return [];
   const 必填 = 规则.节点推进.必填;
   return (必填[node] ?? 同名们(node).map((n) => 必填[n]).find(Boolean) ?? []) as 必填项[];
 }

@@ -14,7 +14,7 @@ import { 补建批次 } from "@/lib/project/system-created";
 import { 读组织 } from "@/lib/enterprise/org";
 import { 读项目列表 } from "@/lib/project/list";
 import { 待认领提醒开着, 写待认领提醒开关, 钟上待认领提醒, 待认领筛条件 } from "@/lib/enterprise/pending-claim-remind";
-import { 待认领提醒开关key, 待认领提醒起点key, 满几天, 今天命中, 隔几天, 满N天的界, 起算时刻, 谁收, 认待认领筛, 待认领筛选项of } from "@/lib/enterprise/pending-claim-remind-core";
+import { 待认领提醒开关key, 待认领提醒起点key, 满几天, 今天命中, 隔几天, 补扫间隔, 待认领间隔封顶, 满N天的界, 起算时刻, 谁收, 认待认领筛, 待认领筛选项of } from "@/lib/enterprise/pending-claim-remind-core";
 
 const 基 = new Date(Date.now()); // 冻结在测试开始时刻，下面一律按它加偏移
 const 日 = 86_400_000;
@@ -70,6 +70,23 @@ describe("纯函数", () => {
     expect(今天命中(13, 5)).toBe(false);
     const d0 = beijingDay(基), d2 = beijingDay(new Date(基.getTime() + 2 * 日));
     expect([隔几天(null, d2), 隔几天(d0, d2), 隔几天(d2, d2)]).toEqual([1, 2, 1]);
+  });
+  it("水位落后很久：一次运行最多补一周内的坎，不是全量；被跳过的 7 天内再命中；间隔 1 和缺水位与改前一致", () => {
+    const 日0 = beijingDay(基), 偏日 = (n: number) => beijingDay(new Date(基.getTime() + n * 日)); // 偏移全从基派生
+    const 全 = Array.from({ length: 21 }, (_, i) => 14 + i); // 每天各有一条存量（天数 14 + i）
+    const 间隔 = 补扫间隔(日0, 日0, 偏日(30)); // 水位落后 30 天
+    expect(间隔).toBe(待认领间隔封顶);
+    const 落后 = 全.filter((d) => 今天命中(d, 间隔));
+    expect(落后).toEqual(全.filter((d) => (d - 14) % 7 < 待认领间隔封顶));
+    expect(落后.length).toBeLessThan(全.length);
+    for (const d of 全.filter((x) => !落后.includes(x))) {
+      const 再 = Array.from({ length: 7 }, (_, k) => d + 1 + k).find((x) => 今天命中(x, 1));
+      expect(再).toBeDefined();
+    }
+    // 水位正常：间隔 1..6 原样；缺水位：按打开日不封顶
+    for (let 隔 = 1; 隔 <= 6; 隔++) expect(补扫间隔(偏日(9), 日0, 偏日(9 + 隔))).toBe(隔);
+    expect(补扫间隔(null, 日0, 偏日(20))).toBe(20);
+    for (let d = 10; d <= 60; d++) expect(今天命中(d, 补扫间隔(偏日(8), 日0, 偏日(9)))).toBe(今天命中(d, 1));
   });
   it("起算时刻取晚的；满 N 天的界：恰好满 N 天那个北京日的项目在界内、少一天的在界外", () => {
     expect(起算时刻(new Date(基.getTime() + 日), 基).getTime()).toBe(基.getTime() + 日);
@@ -159,6 +176,25 @@ describe("钟上扫", () => {
     expect(await 通知(销售)).toHaveLength(2);
   });
 
+  it("水位落后 8 天以上：封顶 6，当天命中的发、相位恰在 6 天前的当天不发次日发；同一人同一天只有一条", async () => {
+    await 写待认领提醒开关(true, 基);
+    invalidateSettingsCache();
+    await 补建(销售);
+    await 补建(销售); // 同一人两条同相位：只合成一条汇总
+    await 补建(管, 京午(1)); // 打开后第 1 天建档：起算晚一天，坎在第 15 / 22 天
+    expect((await 钟上待认领提醒(京午(13))).通知).toBe(0); // 水位 = 13 天
+    // 停摆到第 21 天：间隔 8，封顶 6 → 只补 (15, 21]；销售的坎在 21 命中；管的坎在 15，落在窗外
+    expect((await 钟上待认领提醒(京午(21))).通知).toBe(1);
+    const 销 = await 通知(销售);
+    expect(销).toHaveLength(1);
+    expect(销[0].body).toContain("你有 2 个待认领超过 14 天");
+    expect(await 通知(管)).toHaveLength(0);
+    // 次日：间隔回到 1，管的第 21 天满 → 提；销售同一个坎不重复
+    expect((await 钟上待认领提醒(京午(22))).通知).toBe(1);
+    expect(await 通知(管)).toHaveLength(1);
+    expect(await 通知(销售)).toHaveLength(1);
+  });
+
   it("渠运兼市场管理：自己那行用本人写法，另一位市场管理照常收「渠道运营 兼」", async () => {
     const 兼 = await 人("兼", "channel_ops");
     await prisma.entMember.update({ where: { userId: 兼 }, data: { bizRole: "channel_ops,marketing_mgr" } });
@@ -218,7 +254,8 @@ describe("钟上扫", () => {
     const 十四 = await 通知(管);
     expect(十四).toHaveLength(1);
     expect(十四[0].body).toBe("销 名下有 1 个待认领超过 14 天（账号已停用，需你代为安排）");
-    expect(十四[0].link).toBe(`/projects?pc=14&ownerId=${销售}`);
+    // E-945 二：只代收一位已停用同事的，点进去去离职交接看板并定位到那位（不再是项目页待认领筛选）
+    expect(十四[0].link).toBe(`/projects/handover?focus=${销售}`);
     for (const d of [15, 21, 22, 27]) await 钟上待认领提醒(京午(d));
     await 钟上待认领提醒(京午(28));
     const 全 = await 通知(管);

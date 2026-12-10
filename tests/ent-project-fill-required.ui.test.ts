@@ -29,7 +29,7 @@ beforeAll(async () => {
       const [缺,set缺]=useState(还差);const [开,set开]=useState(true);
       /* router.refresh：测试脚本定刷新后还差剩什么；没定就按存过的算全齐 */
       window.__刷新=()=>{React.startTransition(()=>set缺(window.__刷新后还差??[]));};
-      const p={...基,...改项,必填:{配了:还差,还差:缺}};
+      const p={...基,...改项,必填:{配了:还差,还差:缺,...(改项?.缺联系方式?{缺联系方式:改项.缺联系方式}:{})}};
       window.__重开=()=>set开(true);
       if(!开)return <div id='关了'>框关了</div>;
       return <Modal open title='完成节点' footer={null} width={520} onCancel={()=>set开(false)}><ProjectFillRequired p={p} 联系人们={联系人们} 能就地改={能就地改} 改不了话='只有项目负责人能改，其他人只能看' 现在在='线索 · 潜客培育' 能推进={能推进} 完成到字='下一节点：线索验证'
@@ -311,6 +311,65 @@ describe("完成节点框：一窗填完", () => {
     const { page } = await 开({ 还差: ["金额", "预算能力"], p: { 只能看字段: ["商机金额"] } });
     await expect.poll(() => page.getByRole("spinbutton", { name: "金额" }).count()).toBe(0);
     await expect.poll(() => page.getByRole("combobox", { name: "预算能力" }).count()).toBe(1);
+    await page.close();
+  }, 60_000);
+});
+
+describe("完成节点框：所属联系人缺联系方式时说清原因", () => {
+  const 人 = [{ id: "k1", name: "联系人戊", position: null }, { id: "k2", name: "李四", position: null }];
+  const 缺 = { contact: { id: "k1", name: "联系人戊", position: null }, 缺联系方式: { id: "k1", name: "联系人戊" } };
+
+  it("有联系人但没联系方式：写出是哪位、要什么，给去客户页的入口", async () => {
+    const { page, errors } = await 开({ 还差: ["主联系人"], 联系人们: 人, p: 缺 });
+    const 提示 = page.locator('[data-required="主联系人"] [data-contact-hint]');
+    await expect.poll(() => 提示.count()).toBe(1);
+    const 字 = (await 提示.innerText()).replace(/\s+/g, " ");
+    expect(字).toContain("所属联系人要至少有一条联系方式（比如手机、座机、微信）");
+    expect(字).toContain("联系人戊");
+    expect(await 提示.locator("a[data-contact-fix]").getAttribute("href")).toBe("/customers/c1");
+    expect(errors).toEqual([]);
+    await page.close();
+  }, 60_000);
+
+  it("服务端没带缺联系方式：这条提示消失", async () => {
+    const { page } = await 开({ 还差: ["主联系人"], 联系人们: 人, p: 缺 });
+    await page.locator('[data-required="主联系人"] [data-contact-hint]').waitFor();
+    await 选(page, "主联系人", "李四");
+    await expect.poll(() => page.locator("[data-contact-hint]").count()).toBe(0);
+    await page.close();
+    const 补上 = await 开({ 还差: ["主联系人"], 联系人们: 人, p: { contact: 缺.contact } });
+    await expect.poll(() => 补上.page.locator('[data-required="主联系人"]').count()).toBe(1);
+    expect(await 补上.page.locator("[data-contact-hint]").count()).toBe(0);
+    await 补上.page.close();
+  }, 60_000);
+
+  it("联系人没留名字：说「请给这位联系人补一条」，不出「—」", async () => {
+    const { page } = await 开({ 还差: ["主联系人"], 联系人们: [{ id: "k1", name: "", position: null }], p: { contact: { id: "k1", name: "", position: null }, 缺联系方式: { id: "k1", name: null } } });
+    const 提示 = page.locator('[data-required="主联系人"] [data-contact-hint]');
+    await expect.poll(() => 提示.count()).toBe(1);
+    const 字 = (await 提示.innerText()).replace(/\s+/g, " ");
+    expect(字).toContain("请给这位联系人补一条");
+    expect(字).not.toContain("—");
+    expect(await 提示.locator(".proj-fill-contact-name").count()).toBe(0);
+    await page.close();
+  }, 60_000);
+
+  it("没有联系人：原提示不变", async () => {
+    const { page } = await 开({ 还差: ["主联系人"], 联系人们: [] });
+    await expect.poll(() => page.getByText("这位客户还没有联系人，先到客户页加一位").count()).toBe(1);
+    expect(await page.locator("[data-contact-hint]").count()).toBe(0);
+    await page.close();
+  }, 60_000);
+
+  it("390 宽、名字很长：不溢出，名字一行省略号", async () => {
+    const 长 = "很长的联系人名字".repeat(10);
+    const { page, errors } = await 开({ 还差: ["主联系人"], 联系人们: [{ id: "k1", name: 长, position: null }], p: { contact: { id: "k1", name: 长, position: null }, 缺联系方式: { id: "k1", name: 长 } } }, 390, 800);
+    await page.locator("[data-contact-hint]").waitFor();
+    const r = await 量溢出(page);
+    expect(r.出框).toEqual([]);
+    expect(r.页面横滚).toBe(false);
+    expect(await page.locator(".proj-fill-contact-name").evaluate((e) => e.scrollWidth > e.clientWidth && getComputedStyle(e).textOverflow === "ellipsis")).toBe(true);
+    expect(errors).toEqual([]);
     await page.close();
   }, 60_000);
 });

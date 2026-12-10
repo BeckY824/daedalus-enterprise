@@ -28,7 +28,7 @@ import { 视图中跳过 } from "@/lib/enterprise/view-as";
 import { 读组织, 直属上级of, 实线下属, 虚线下属, 拆角色, type 组织 } from "@/lib/enterprise/org";
 import type { 业务角色 } from "@/lib/sync/dept-policy";
 import { 公海名打码, 在公海的客户们 } from "@/lib/enterprise/phone-mask";
-import { 原负责人回避, 项目放回人, 不回避条件 } from "./pool-owner";
+import { 原负责人回避, 项目回避人, 不回避条件 } from "./pool-owner";
 import { 能编辑项目, 业务线放行, 只读按线, 是系统管理员, 只看的人, 只看某人话 } from "@/lib/enterprise/permissions";
 import { 按线范围of, 按线项目 } from "@/lib/enterprise/line-viewer";
 import {
@@ -275,7 +275,7 @@ const 组织of = async (): Promise<组织 | null> => (企业版() ? 读组织() 
 
 /** 单条判断用：项目在公海、且历史负责人要回避（C-01）时把历史负责人一起带上 */
 async function 相关人(tx: Prisma.TransactionClient, b: 带全的卡点) {
-  const 回避人 = b.project.pooledAt !== null && 原负责人回避() ? await 项目放回人(tx, b.projectId) : null;
+  const 回避人 = b.project.pooledAt !== null && 原负责人回避() ? await 项目回避人(tx, b.projectId) : null;
   return {
     creatorId: b.creatorId, ownerId: b.project.ownerId, 在公海: b.project.pooledAt !== null,
     组员们: b.project.members.map((m) => m.userId), 认领人们: b.claims.map((c) => c.userId), 回避人,
@@ -761,7 +761,7 @@ export async function 卡点看板(me: 谁, f: 看板筛选 = {}): Promise<卡�
         按影响: 影响等级们.map((名) => ({ 名, 数: 按影响.find((x) => x.impact === 名)?._count._all ?? 0 })),
         按原因: 原因数
           .map((r) => ({ id: r.reasonId, 名: 原因of.get(r.reasonId)?.name ?? "—", 状态: 原因of.get(r.reasonId)?.status ?? "启用", 数: r._count._all }))
-          .sort((a, b) => b.数 - a.数 || a.名.localeCompare(b.名))
+          .sort((a, b) => b.数 - a.数 || a.名.localeCompare(b.名, "zh")) // 同数按名字（"zh"，和数据页卡点前三一致）
           .concat(未分类数 ? [{ id: 未分类原因id, 名: 未分类原因名, 状态: "未分类", 数: 未分类数 }] : []),
       },
       项目们: 项目们.map((x) => ({ id: x.project.id, name: 公海名打码(x.project.name, x.project.pooledAt !== null || 项目公海.has(x.project.customerId)) })).sort((a, b) => a.name.localeCompare(b.name)),

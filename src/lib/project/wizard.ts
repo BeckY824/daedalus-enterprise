@@ -75,7 +75,12 @@ export type 向导项目 = { name: string; ownerId?: string | null; amount?: num
    * 项目名空着时按客户起名（11-19 客户名称选填）：首页 AI 新线索卡没填客户名称、项目名跟着空，建好客户后按 全称或显名
    * （全称 → 简称 → 客户编号，customer-title.ts）起名，和潜客培育、新客户建好再分同一个口径。向导界面不传，项目名照旧必填
    */
-  跟客户起名?: boolean };
+  跟客户起名?: boolean;
+  /**
+   * 市场判定（E-951，开关 enterprise.market_judge.on 开着、操作人是市场成员才认，别的人 / 开关关着交了也忽略）：
+   * { 结论: 合格 / 不合格, 去向?: 潜客培育 / 终止, 原因?: 终止原因 }；口径见 lib/enterprise/market-judge-core.ts。建档向导、首页 AI 新线索卡共用
+   */
+  市场判定?: unknown };
 /** 下一步时间：企业版开了超时回收时线索、商机阶段必填（lib/project/timeout.ts），没开可不填 */
 /**
  * 阶段：企业版记沟通必选（lib/project/stage-gates.ts 的 记沟通阶段问题），团队版不传、不看。
@@ -270,12 +275,16 @@ export type 建好的 = { contactId: string; projectId: string; followUpId: stri
 /** 二期重复标记（lib/enterprise/meaningless-dup.ts 记重复标记）由服务端调用方传进来：本文件会被前端引，直接引会把 prisma 拖进前端包（同 建潜客培育） */
 export type 记重复 = (tx: Prisma.TransactionClient, followUpId: string) => Promise<unknown>;
 
-export function 向导接着建(me: { id: string }, 好: 规整好的, 出参: Partial<建好的>, 清历史隐藏标记: typeof 清标记函数, 记重复?: 记重复): 接着建 {
+/** 隐藏潜客培育的落点（first-node-db.ts 新项目起点）由服务端调用方传进来：这个文件浏览器也引，不能直接引带 prisma 的那份 */
+export type 起点节点 = (分配方式名: string | null | undefined, 原节点: string) => Promise<string>;
+
+export function 向导接着建(me: { id: string }, 好: 规整好的, 出参: Partial<建好的>, 清历史隐藏标记: typeof 清标记函数, 记重复?: 记重复, 起点?: 起点节点): 接着建 {
   return 登记接着建(async (tx: Prisma.TransactionClient, customerId: string) => {
     const 联系人 = await tx.contact.create({ data: { ...好.联系人, isPrimary: true, customerId, createdById: me.id } });
     await tx.customerCreator.create({ data: { customerId, userId: me.id } });
     // 企业版建档选了跟进节点就落在那，团队版一律潜客培育
-    const 落 = { phase: 第一个节点.phase, node: 好.企业?.节点 ?? 第一个节点.node };
+    const 原节点 = 好.企业?.节点 ?? 第一个节点.node;
+    const 落 = { phase: 第一个节点.phase, node: 好.企业 && 起点 ? await 起点(好.企业.分配方式名, 原节点) : 原节点 };
     // 项目名跟客户起（规整向导 放过的空名）：客户这时已建好、有编号，按 全称或显名 起；改在 好 上，后面的操作记录跟着用这个名
     if (!好.项目.name) 好.项目.name = 全称或显名(await tx.customer.findUniqueOrThrow({ where: { id: customerId }, select: 显名列 })).slice(0, 项目名上限);
     const 项目 = await tx.project.create({
@@ -366,7 +375,8 @@ export function 只建客户接着建(me: { id: string }, 好: 规整好的只�
         await tx.project.update({ where: { id: projectId }, data: { nextStepAt: 好.跟进.nextStepAt, nextStepText: 好.跟进.nextStepText } });
       }
       // 同一次操作带出的首条沟通（这条路沟通先写、项目后建，建项目本来就挡不住它；标上和别的建项目路一致）
-      await tx.followUpProject.create({ data: { followUpId: 跟进.id, projectId, node: 第一个节点.node, withProjectCreate: true } });
+      const 落节点 = (await tx.project.findUnique({ where: { id: projectId }, select: { node: true } }))?.node ?? 第一个节点.node;
+      await tx.followUpProject.create({ data: { followUpId: 跟进.id, projectId, node: 落节点, withProjectCreate: true } });
       await 记沟通编号(tx, 跟进.id, projectId, 好.跟进.nextStepAt);
       await 记沟通标记(tx, 跟进.id, projectId, 第一个节点.phase, false);
       await tx.customer.update({ where: { id: customerId }, data: { lastFollowAt: 好.跟进.occurredAt } });

@@ -9,6 +9,7 @@ import { 放回公海 } from "@/lib/project/db";
 import { 读组织 } from "@/lib/enterprise/org";
 import { 没设业务角色 } from "@/lib/enterprise/permissions";
 import { 标待分配 } from "@/lib/enterprise/await-assign";
+import { 待分配停线索验证 } from "./first-node-db";
 import { 挑不到原因 } from "@/lib/enterprise/await-assign-core";
 import { 读市场成员们 } from "@/lib/enterprise/market-db";
 import { 默认分配方式, 是销售角色, 算市场, type 项目线 } from "@/lib/enterprise/assign-line";
@@ -21,6 +22,7 @@ import { 本人线of } from "@/lib/enterprise/assign-direction-db";
 import { 可指定的人 } from "@/lib/enterprise/assign-eta";
 import { 新建指定候选表, type 指定候选表 } from "@/lib/enterprise/assign-direction-pick";
 import type { 线 } from "@/lib/enterprise/lead-assign";
+import { 市场判定开着 } from "@/lib/enterprise/market-judge";
 
 /** 新线索能手动分配 / 点自动分配的（A7）：和 lead-assign.ts 能分配 同一组业务角色 */
 /** 提醒谁（11-21 起按线索算，同首页「待分配新线索」：本线销售管理、条线总管理、系统管理员，市场管理只管自己圈里建的，P-转-42） */
@@ -72,12 +74,14 @@ export async function 建好再分(me: 我, 分配: 定好的分配, projectId: 
   方向?: 分配方向): Promise<{ 提示: string; 转走: boolean } | null> {
   if (分配.i === 1 && 业务线 === "暂不分配") {
     await 标待分配(projectId, null);
+    await 待分配停线索验证(projectId, me.id);
     刷新(projectId);
     return { 提示: `业务线是「暂不分配」，不自动分：已留在新线索待分配，等${能分配的人}分`, 转走: false };
   }
   // 指定分配时间（11-17 PR3）：选了「指定时间」= 先留在我名下待分配（定时），不发催分提醒，到点由后台分（scheduled-assign.ts）
   if (定时 && (分配.i === 0 || 分配.i === 1)) {
     await 标定时分配(projectId, 定时.at, 定时.接手人);
+    await 待分配停线索验证(projectId, me.id);
     刷新(projectId);
     const 给谁 = 定时.接手人 ? `分给 ${(await prisma.user.findUnique({ where: { id: 定时.接手人 }, select: { name: true } }))?.name ?? "选的那位"}` : "按自动分配分出去";
     return { 提示: `已定时：${短时刻(定时.at)} ${给谁}；到点前留在新线索待分配`, 转走: false };
@@ -90,6 +94,7 @@ export async function 建好再分(me: 我, 分配: 定好的分配, projectId: 
     // 只交原因本身：r.error 带着「这条新线索留在原处，可以手动指派」，和「已留在新线索待分配」一句里两种说法（11-21）
     const 为什么 = 挑不到原因(r.error);
     await 标待分配(projectId, { org: await 读组织(), 名: 项目名, 谁建的: me.name, 为什么 });
+    await 待分配停线索验证(projectId, me.id);
     刷新(projectId);
     return { 提示: `「${分配.名}」没分出去：${为什么}。已留在新线索待分配，已提醒${能分配的人}`, 转走: false };
   }
@@ -128,6 +133,8 @@ export function 认新建定时(分配: 定好的分配, 值: unknown, 接手人
 export async function 新建分配方式数据(me: 我): Promise<{ 分配方式们: 定好的分配[]; 默认分配方式: number | null; 是销售: boolean; 没角色: boolean; 按区域: boolean;
   /** 算市场（市场管理、渠运、按部门 / 逐人认的市场成员，X-93）：新建客户没开项目时摆「项目分配方式」（11-18，new-cust-assign.ts） */
   是市场: boolean;
+  /** 市场判定（E-951）：开关开着 + 我是市场成员才 true；界面据此多摆「这条合不合格」，false 时界面和原来一样 */
+  市场判定: boolean;
   /** 本人事业部（11-18 分配方向第三步：区域、电话都判不出时的默认）；不是按区域分配的人不算，给 null */
   本人线: 线 | null;
   /** 指定分配的负责人下拉只列这些人（审核 11-18 追加，assign-eta.ts 可指定的人；和服务端 指定问题 同一口径） */
@@ -142,5 +149,5 @@ export async function 新建分配方式数据(me: 我): Promise<{ 分配方式�
   // 没角色：向导一进来就提示、不让往下填，免得填完五步才被服务端拦（D3-6）
   // 按区域：市场成员（按岗位：市场管理、渠道运营，X-141 ②）选自动分配时业务线不用选，按客户区域定（P-转-26）
   const 按区域 = 按区域分配(角色们);
-  return { 分配方式们: 能用, 默认分配方式: 默认 ?? null, 是销售: 是销售角色(角色们, 部门市场), 是市场: 算市场(角色们, 部门市场), 没角色: 没设业务角色(org, me.id), 按区域, 本人线: 按区域 ? await 本人线of(org, me.id) : null, 可指定: await 可指定的人(org), 指定候选表: await 新建指定候选表(me, org) };
+  return { 分配方式们: 能用, 默认分配方式: 默认 ?? null, 是销售: 是销售角色(角色们, 部门市场), 是市场: 算市场(角色们, 部门市场), 市场判定: 算市场(角色们, 部门市场) && (await 市场判定开着()), 没角色: 没设业务角色(org, me.id), 按区域, 本人线: 按区域 ? await 本人线of(org, me.id) : null, 可指定: await 可指定的人(org), 指定候选表: await 新建指定候选表(me, org) };
 }

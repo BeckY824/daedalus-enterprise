@@ -11,6 +11,7 @@
  * report-run 企业版按项目 / overview/data.ts / review-extras），要同步改这里，守卫（tests/review-metrics.test.ts）会报差。
  * 4.3 C 起页面直接 import 这一层（页面函数是这里函数的同名别名，守卫 tests/review-metrics-parity.test.ts 对照改前拷贝）。
  */
+import { 未分类原因名 } from "@/lib/project/blocker-rules";
 import { businessTimeZone } from "@/lib/business-clock";
 import type { 币种合计, 转化, 渠道统计, 统计用投入, 统计用渠道, 统计用项目 } from "@/lib/enterprise/channel-stats";
 import type { 看板, 看板区间, 看板投入, 看板底数, 看板渠道, 看板项目, 周期, 档, 渠道期数 } from "@/lib/enterprise/channel-dash";
@@ -304,7 +305,7 @@ const 环最多 = 5;
 const 比 = (a: number, b: number) => (b > 0 ? a / b : null);
 
 function 空期(): 渠道期数 {
-  return { 线索: 0, 已流失: 0, 关联线索: 0, 已转: 0, 已判定: 0, 有效: 0, 商机: 0, 订单: 0, 成交: [], 投入: [], 起线索: 0, 起有效: 0, 起转商机: 0 };
+  return { 线索: 0, 已流失: 0, 关联线索: 0, 已转: 0, 已判定: 0, 有效: 0, 商机: 0, 订单: 0, 成交: [], 投入: [], 起线索: 0, 起有效: 0, 起转商机: 0, 市场判过: 0, 市场判合格: 0 };
 }
 
 /**
@@ -317,8 +318,10 @@ export function 看板底数(
   投入们: readonly 看板投入[],
   今: Date = new Date(),
   区间?: 看板区间 | null,
+  市场判定开 = false,
 ): 看板底数 {
   const out = {} as 看板底数;
+  if (市场判定开) out.市场判定开 = true;
   const 带名单 = 项目们.some((p) => p.名单 !== undefined);
   for (const [期, 起, 止] of 看板各档(今, 区间)) {
     const 在 = (t: Date | null) => t !== null && t.getTime() >= 起 && t.getTime() <= 止;
@@ -337,6 +340,10 @@ export function 看板底数(
         if (格.名单 && p.名单) 格.名单[p.名单]++;
         if (判定已落定(p.判定)) 格.已判定++;
         if (p.判定 === "有效线索") 格.有效++;
+        if (p.市场判 === "合格" || p.市场判 === "不合格") {
+          格.市场判过 = (格.市场判过 ?? 0) + 1;
+          if (p.市场判 === "合格") 格.市场判合格 = (格.市场判合格 ?? 0) + 1;
+        }
         if (线索起步) {
           格.起线索++;
           if (p.判定 === "有效线索") 格.起有效++;
@@ -410,7 +417,7 @@ export function 低效预警(
 /** 看板这一屏。同 channel-dash.ts 算看板。线索→商机的分母：已判定够一半改用有效线索，否则用从线索起步的总线索 */
 export function 看板一屏(渠道们: readonly 看板渠道[], 底: Record<string, 渠道期数>, 筛了负责人: boolean): 看板 {
   const 期 = 渠道们.map((c) => 底[c.id] ?? 空期());
-  const 加 = (k: "线索" | "已流失" | "关联线索" | "已转" | "已判定" | "有效" | "商机" | "订单" | "起线索" | "起有效" | "起转商机") => 期.reduce((s, d) => s + (d[k] ?? 0), 0);
+  const 加 = (k: "线索" | "已流失" | "关联线索" | "已转" | "已判定" | "有效" | "商机" | "订单" | "起线索" | "起有效" | "起转商机" | "市场判过" | "市场判合格") => 期.reduce((s, d) => s + (d[k] ?? 0), 0);
   const 线索 = 加("线索"), 已流失 = 加("已流失"), 已判定数 = 加("已判定"), 有效 = 加("有效"), 商机 = 加("商机"), 订单 = 加("订单");
   const 成交 = 合币(期.map((d) => d.成交));
   const 投入 = 合币(期.map((d) => d.投入));
@@ -424,6 +431,7 @@ export function 看板一屏(渠道们: readonly 看板渠道[], 底: Record<str
     渠道数: 渠道们.length,
     线索, 已流失, 关联线索: 加("关联线索"), 已转: 加("已转"), 已判定: 已判定数, 有效, 商机, 订单, 成交, 投入,
     有效率,
+    市场合格: 加("市场判合格"), 市场判过: 加("市场判过"), 市场合格率: 比(加("市场判合格"), 加("市场判过")),
     转商机: { 比例: 转商机, 分母 },
     转订单: 比(订单, 商机),
     ...产出比(成交, 投入),
@@ -708,6 +716,11 @@ export function 沟通条数(条们: readonly { 无效?: boolean }[]): { 总数:
 
 const 卡点状态序 = ["待接受", "处理中", "已解决"] as const;
 
+/** 排在最后的两格：没填原因的、没挂原因的老卡点（同卡点页「未分类」放最后） */
+const 垫底 = (名: string) => 名 === "没填" || 名 === 未分类原因名;
+/** 垫底几格的先后固定：没填在前、未分类（老数据）在最后；非垫底为 0 */
+const 垫底序 = (名: string) => (名 === 未分类原因名 ? 2 : 名 === "没填" ? 1 : 0);
+
 /**
  * 卡点分布。同 review-extras.ts 排卡点分布。
  * 页面取数先去掉「已解决」（review-extras-db.ts 卡点分布of）再交给这个函数；函数本身不滤状态。
@@ -721,11 +734,11 @@ export function 卡点分布(
     const k = g.obstacle.trim() || "没填";
     主体.set(k, (主体.get(k) ?? 0) + g._count._all);
   }
-  const 按主体 = [...主体].map(([k, 数]) => ({ 主体: k, 数 })).sort((a, b) => (a.主体 === "没填" ? 1 : b.主体 === "没填" ? -1 : b.数 - a.数 || a.主体.localeCompare(b.主体, "zh")));
+  const 按主体 = [...主体].map(([k, 数]) => ({ 主体: k, 数 })).sort((a, b) => (垫底(a.主体) || 垫底(b.主体) ? 垫底序(a.主体) - 垫底序(b.主体) : b.数 - a.数 || a.主体.localeCompare(b.主体, "zh")));
   const 状态 = new Map(状态们.map((g) => [g.status, g._count._all]));
   const 序表 = [...卡点状态序, ...[...状态.keys()].filter((s) => !(卡点状态序 as readonly string[]).includes(s))];
   const 按状态 = 序表.flatMap((s) => (状态.get(s) ? [{ 状态: s, 数: 状态.get(s)! }] : []));
-  return { 总数: 按主体.reduce((s, x) => s + x.数, 0), 按主体, 按状态 };
+  return { 总数: 状态们.reduce((s, g) => s + g._count._all, 0), 按主体, 按状态 };
 }
 
 const 不催回款的结局 = ["线索流失", "丢单"] as const;

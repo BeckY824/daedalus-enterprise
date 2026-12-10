@@ -14,7 +14,7 @@ import { useRouter } from "next/navigation";
 import { Button, Card, Input, InputNumber, Select, Space, Switch, Tag } from "antd";
 import { 改组织规则, 预览客户回收 } from "@/app/(app)/projects/actions";
 import { 三态存占位词, 三态存敷衍词, 三态开驻场暂缓, 三态撤驻场暂缓, 三态续驻场暂缓 } from "@/app/(app)/customers/tri-state-actions";
-import type { 驻场暂缓概览 } from "@/lib/enterprise/tri-state-onsite";
+import type { 驻场暂缓行 } from "@/lib/enterprise/tri-state-onsite";
 import { 进公海最小, type 三态规则, type 三态天数 } from "@/lib/project/org-rules";
 import { 三态显示名 } from "@/lib/enterprise/tri-state-label";
 import { useConsequence } from "@/components/ConsequenceDialog";
@@ -34,7 +34,7 @@ export type 客户回收设置 = {
   /** 敷衍短句词表（P-沟通-16 ②），规则同占位词；不传 = 不摆这一栏 */
   敷衍词?: string[] | null;
   /** 驻场暂缓（E-671）：只有系统管理员给；null = 看不了 */
-  驻场暂缓?: { 今天: string; 概览: 驻场暂缓概览; 名们: Record<string, string>; 候选: { id: string; name: string }[] } | null;
+  驻场暂缓?: { 今天: string; 概览: 驻场暂缓行[]; 名们: Record<string, string>; 候选: { id: string; name: string }[] } | null;
 };
 
 /** 打开时说清后果（开关旁、确认框里同一句） */
@@ -290,9 +290,10 @@ function WordsCard({ 词们, 名 = "占位词表", 加标签 = "加一个占位�
 }
 
 /**
- * 驻场暂缓（E-671 / E-675）：给一位负责人暂停回收计时，同一时间只能一位，每次最多 14 天；到期自动恢复计时并提醒系统管理员，要续再点「续 14 天」。
+ * 驻场暂缓（E-671 / E-675 / E-1103）：给负责人暂停回收计时，可同时多位（每人一行，各自起止，能逐个撤销 / 续），同一个人同一时间只能一条，每次最多 14 天；
+ * 开始日可以补设过去的日子（从那天起算，到期 = 开始 + 14 天）；到期自动恢复计时并提醒系统管理员，要续再点「续 14 天」。
  * 暂缓期间他名下客户状态写「驻场暂缓」，不进沉睡待定 / 即将回收、不发提醒、不自动收回；回岗（撤销）后接着原来的天数走，暂缓那段天数不算。
- * 谁能点、只限一位都在服务端判（lib/enterprise/tri-state-onsite.ts），这里只摆
+ * 谁能点、同一人只能一条都在服务端判（lib/enterprise/tri-state-onsite.ts），这里只摆
  */
 function OnsiteCard({ 数据 }: { 数据: NonNullable<客户回收设置["驻场暂缓"]> }) {
   const router = useRouter();
@@ -300,7 +301,9 @@ function OnsiteCard({ 数据 }: { 数据: NonNullable<客户回收设置["驻场
   const [起日, set起日] = useState("");
   const [忙, set忙] = useState(false);
   const [错, set错] = useState("");
-  const 概 = 数据.概览;
+  const 行们 = 数据.概览;
+  const 在暂缓数 = 行们.filter((x) => x.态 === "暂缓中").length;
+  const 占用们 = new Set(行们.filter((x) => x.态 !== "已到期").map((x) => x.userId));
   const 名 = (id: string) => 数据.名们[id] || "（未知成员）";
   const 做 = async (动作: () => Promise<{ ok: boolean; error?: string }>) => {
     set忙(true);
@@ -316,35 +319,33 @@ function OnsiteCard({ 数据 }: { 数据: NonNullable<客户回收设置["驻场
     }
   };
   return (
-    <Card title="驻场暂缓" extra={<span className="tri-muted">{概.态 === "暂缓中" ? "暂缓中" : 概.态 === "待开始" ? "已排好，未开始" : "未启用"}</span>}>
+    <Card title="驻场暂缓" extra={<span className="tri-muted">{在暂缓数 ? `${在暂缓数} 位暂缓中` : 行们.some((x) => x.态 === "待开始") ? "已排好，未开始" : "未启用"}</span>}>
       <div className="tri-set-note">
-        给一位负责人冻结回收计时（同一时间只能一位，一次最多 14 天，开始日手填；不填不生效，上线后不会自动给任何人打）：他名下客户显示「驻场暂缓」，不进沉睡待定、即将回收，不发回收提醒，也不会自动进公海。
+        给负责人冻结回收计时（可以同时设多位；同一个人同一时间只能一条，一次最多 14 天，开始日手填，不填不生效，上线后不会自动给任何人打）：他名下客户显示「驻场暂缓」，不进沉睡待定、即将回收，不发回收提醒，也不会自动进公海。
+        开始日可以补设过去的日子：从那天起算暂缓，到期 = 开始 + 14 天，到期日已过的不用补设；补设不会补发提醒。
         回岗（撤销）后接着冻结时的位置走；冻结期间有有效沟通的，计时归零，但冻结期内仍不走，冻结结束后从 0 开始。开始那天已经到期的客户不受影响。
         到期前 2 天和到期当天会提醒系统管理员，并写清恢复后会放掉多少位客户；要继续请再点一次「续 14 天」。
       </div>
-      {(概.态 === "暂缓中" || 概.态 === "已到期" || 概.态 === "待开始") && (
-        <div className="tri-set-row">
+      {行们.map((概) => (
+        <div className="tri-set-row" key={概.userId}>
           {/* 整句不 nowrap（390 宽约 450px 会溢出）：句子可折行，只把两个日期各包一层 nowrap，日期不被拦腰折断 */}
           <span data-testid="onsite-status">
             {名(概.userId)}：{概.态 === "待开始"
               ? <><span className="nowrap">{概.起日}</span> 开始，<span className="nowrap">{概.到期日}</span> 到期</>
               : <><span className="nowrap">{概.起日}</span> 起{概.态 === "暂缓中" ? <>，<span className="nowrap">{概.到期日}</span> 到期自动恢复计时</> : <>，已于 <span className="nowrap">{概.到期日}</span> 到期，已恢复计时</>}</>}
           </span>
-          {(概.态 === "暂缓中" || 概.态 === "待开始") && <Button disabled={忙} onClick={() => void 做(() => 三态撤驻场暂缓())}>{概.态 === "待开始" ? "取消" : "撤销（回岗）"}</Button>}
-          {概.态 !== "待开始" && <Button disabled={忙} onClick={() => void 做(() => 三态续驻场暂缓())}>续 14 天</Button>}
+          {(概.态 === "暂缓中" || 概.态 === "待开始") && <Button disabled={忙} onClick={() => void 做(() => 三态撤驻场暂缓(概.userId))}>{概.态 === "待开始" ? "取消" : "撤销（回岗）"}</Button>}
+          {概.态 !== "待开始" && <Button disabled={忙} onClick={() => void 做(() => 三态续驻场暂缓(概.userId))}>续 14 天</Button>}
         </div>
-      )}
-      {概.态 !== "暂缓中" && 概.态 !== "待开始" && (
-        <div className="tri-set-row">
-          <Select
-            aria-label="选择驻场暂缓的负责人" placeholder="选一位负责人" showSearch optionFilterProp="label" className="tri-onsite-select"
-            value={选} onChange={set选} disabled={忙} options={数据.候选.map((u) => ({ value: u.id, label: u.name }))}
-          />
-          <Input type="date" aria-label="驻场暂缓开始日期" className="tri-onsite-date" min={数据.今天} value={起日} onChange={(e) => set起日(e.target.value)} disabled={忙} />
-          <Button type="primary" disabled={忙 || !选 || !起日 || 起日 < 数据.今天} onClick={() => 选 && void 做(() => 三态开驻场暂缓(选, 起日))}>排上 14 天暂缓</Button>
-        </div>
-      )}
-      {(概.态 === "暂缓中" || 概.态 === "待开始") && <div className="tri-muted">已有一位{概.态 === "待开始" ? "排着" : "在暂缓中"}，同一时间只能一位；要换人请先{概.态 === "待开始" ? "取消" : "撤销"}。</div>}
+      ))}
+      <div className="tri-set-row">
+        <Select
+          aria-label="选择驻场暂缓的负责人" placeholder="选一位负责人" showSearch optionFilterProp="label" className="tri-onsite-select"
+          value={选} onChange={set选} disabled={忙} options={数据.候选.filter((u) => !占用们.has(u.id)).map((u) => ({ value: u.id, label: u.name }))}
+        />
+        <Input type="date" aria-label="驻场暂缓开始日期" className="tri-onsite-date" value={起日} onChange={(e) => set起日(e.target.value)} disabled={忙} />
+        <Button type="primary" disabled={忙 || !选 || !起日} onClick={() => 选 && void 做(() => 三态开驻场暂缓(选, 起日))}>{起日 && 起日 < 数据.今天 ? "补设 14 天暂缓" : "排上 14 天暂缓"}</Button>
+      </div>
       {错 && <div className="tri-err" role="alert">{错}</div>}
     </Card>
   );

@@ -218,6 +218,7 @@ export async function 收三态客户(db: 库, ids: readonly string[], 规则: �
     }
     const 沟通日 = await 最近沟通日们(db, 批, 现在, 预读.占位词);
     const 导入 = await 导入完成日们(db, 批);
+    const 偏移 = await 起算偏移们(db, 批);
     const 预读换人 = 预读.换人 && 预读客户 && 预读客户.length === 批.length ? 预读.换人.filter((x) => 这批.has(x.customerId)) : null;
     // 合并客户挪来的（B 的）换人记录不拨 A 的钟：合并本身不拨钟、留下那家自己的历史优先（merge-moved-logs.ts）
     const 换人 = await 去掉合并挪来的(db, 预读换人 ?? await db.customerOwnerLog.findMany({ where: { customerId: { in: 批 } }, select: { id: true, customerId: true, at: true, kind: true, clockReset: true, fromOwnerId: true }, orderBy: [{ at: "asc" }, { id: "asc" }] }));
@@ -278,7 +279,7 @@ export async function 收三态客户(db: 库, ids: readonly string[], 规则: �
         if (换人们[第几条++]?.归零 !== false) 动静.push({ 日: beijingDay(x.at), 时: x.at });
       }
       const 沟通 = 沟通日.get(c.id);
-      const 额度沟通日 = 沟通 ? 额度沟通日of(沟通.候选们, 动静, 计时起算日({ 系统起算日: 起算日, 导入完成日: 导入.get(c.id) ?? null })) : null;
+      const 额度沟通日 = 沟通 ? 额度沟通日of(沟通.候选们, 动静, 计时起算日({ 系统起算日: 起算日, 导入完成日: 导入.get(c.id) ?? null, 起算偏移天: 偏移.get(c.id) ?? 0 })) : null;
       const 额度重置日 = 较晚日(额度沟通日, 领取日);
       const 事实: 三态事实 = {
         有负责人,
@@ -296,6 +297,7 @@ export async function 收三态客户(db: 库, ids: readonly string[], 规则: �
         最近推进日: 较晚日(最近推进, 钟?.progressDay ?? null),
         导入完成日: 导入.get(c.id) ?? null,
         系统起算日: 起算日,
+        起算偏移天: 偏移.get(c.id) ?? 0,
         项目们: 三态项目们,
         成交成立日: 钟?.dealDay ?? null,
         推后们: 留痕转推后(留痕),
@@ -403,8 +405,8 @@ export async function 存占位词(词们: readonly string[]): Promise<string[]>
 }
 
 /** 每位客户先看最近几条（按沟通生效日倒排）；都无效再只这位往前翻，一次 200 条 */
-const 最近沟通先看条数 = 20;
-const 转时刻 = (v: unknown): Date | null => {
+export const 最近沟通先看条数 = 20;
+export const 转时刻 = (v: unknown): Date | null => {
   if (v == null) return null;
   if (v instanceof Date) return v;
   const n = typeof v === "number" || typeof v === "bigint" ? Number(v) : /^\d+$/.test(String(v)) ? Number(v) : Date.parse(String(v));
@@ -419,7 +421,7 @@ const 转时刻 = (v: unknown): Date | null => {
  */
 /** 一位客户的有效沟通：最近那条的生效日（拨钟用），和看到的有效沟通（按生效日倒排，额度重置判定用，tri-state-quota.ts 额度沟通日of） */
 type 客户沟通 = { 日: string; 候选们: 额度候选沟通[]; 历史不算?: 历史不算型 };
-async function 最近沟通日们(db: 库, ids: readonly string[], 现在: Date, 预读词们?: 判定词表): Promise<Map<string, 客户沟通>> {
+export async function 最近沟通日们(db: 库, ids: readonly string[], 现在: Date, 预读词们?: 判定词表): Promise<Map<string, 客户沟通>> {
   const 出 = new Map<string, 客户沟通>();
   if (!ids.length) return 出;
   const 词们: 判定词表 = 预读词们 ?? await 读占位词(db);
@@ -494,8 +496,17 @@ async function 最近沟通日们(db: 库, ids: readonly string[], 现在: Date,
   return 出;
 }
 
+/** E-1021：这些客户在「起算往后挪」小表里的天数（没记录的不在 Map 里 = 0）；天数夹在 1 至 9 */
+export async function 起算偏移们(db: 库, ids: readonly string[]): Promise<Map<string, number>> {
+  const 出 = new Map<string, number>();
+  if (!ids.length) return 出;
+  const 行 = await 分段查([...ids], (段) => db.entCustomerStartShift.findMany({ where: { customerId: { in: 段 } }, select: { customerId: true, days: true } }));
+  for (const r of 行) if (r.days > 0) 出.set(r.customerId, Math.min(9, r.days));
+  return 出;
+}
+
 /** 这些客户里导入建的那几位：建它们的那一批（完成了、没撤销）的完成日（上海日）；一位被几批碰过取最晚一批 */
-async function 导入完成日们(db: 库, ids: readonly string[]): Promise<Map<string, string>> {
+export async function 导入完成日们(db: 库, ids: readonly string[]): Promise<Map<string, string>> {
   const 行 = await db.entImportRow.findMany({
     where: { entity: "customer", kind: "create", targetId: { in: [...ids] }, batch: { revertedAt: null, finishedAt: { not: null } } },
     select: { targetId: true, batch: { select: { finishedAt: true } } },

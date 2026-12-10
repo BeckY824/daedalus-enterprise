@@ -9,8 +9,8 @@ import { 能往项目记沟通, 能记售后回访 as 能记售后回访of } fro
 import { 只读客户 } from "@/lib/team-scope";
 import type { SessionUser } from "@/lib/auth";
 import { 项目收藏了吗 } from "@/lib/favorites";
-import { 回收认的最近跟进, 能管项目, 能改项目下一步时间, 能加组员, 能改组员, 能放回公海, 能改节点, 上级只推, 往前推不给, 补全期不给, 直属才推, 角色字典, 异常类别字典, 能进公海的阶段, 看得到的客户, 露客户, 读必填数据, 自动推得到, 超时成员线, 超时线 } from "@/lib/project/db";
-import { 项目按必填走, 节点推进管, 节点必填, 还差, 有效沟通还差, 必填叫法, 项目来源有值, type 必填数据 } from "@/lib/project/required";
+import { 回收认的最近跟进, 能管项目, 能改项目下一步时间, 能加组员, 能改组员, 能放回公海, 能改节点, 上级只推, 往前推不给, 直属才推, 角色字典, 异常类别字典, 能进公海的阶段, 看得到的客户, 露客户, 读必填数据, 自动推得到, 超时成员线, 超时线 } from "@/lib/project/db";
+import { 项目按必填走, 节点推进管, 节点必填, 还差, 有效沟通还差, 必填叫法, 项目来源有值, 所属联系人缺联系方式, type 必填数据 } from "@/lib/project/required";
 import { 负责人候选 } from "@/lib/owners";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 列无效凭证 } from "@/lib/enterprise/invalid-attach-gate";
@@ -44,10 +44,11 @@ import { 超时回收日, 超时起点, 超时理由, 节点超时天数, 计时
 import { 停用项目进公海理由 } from "@/lib/offboard-db";
 import { 拦原负责人, 原负责人不能领回提示, 拦单独领项目, 项目不能单独领提示, 拦客户公海里的项目, 客户在公海项目不单领提示 } from "@/lib/enterprise/pool-rules";
 import { 创建人算市场成员 } from "@/lib/enterprise/creator-market";
-import { 原负责人回避, 回避豁免, 回避下靠创建人豁免, 上一任放回人, 项目放回人 } from "@/lib/project/pool-owner";
+import { 露沟通判, 原负责人回避, 回避豁免, 回避下靠创建人豁免, 项目回避人含老数据 } from "@/lib/project/pool-owner";
 import { 字典of, 同名们, 是交付 } from "@/lib/project/stage-dict";
 import { 本套位置 } from "@/lib/project/nodes";
 import { 读线索验证 } from "@/lib/project/lead-verify";
+import { 我能代判, 可能是代判人 } from "@/lib/project/lead-verify-creator";
 import { 客户显名 } from "@/lib/enterprise/customer-title";
 import { 公海名打码 } from "@/lib/enterprise/phone-mask";
 import { 有效线索节点, 要沟通的节点 } from "@/lib/project/stage-gates";
@@ -174,12 +175,12 @@ export async function 项目页去向(me: SessionUser, id: string): Promise<{ �
   if (!能看项目(me, { ...p, 已加入 }, 组织)) return { 种: "无" };
   // 只靠创建人才进得来的（E-846）：留在项目页读只读视图，不跳客户页（客户页会摆客户名下别的项目、负责人）
   // 公海里本人放回的（E-857）：回避下靠创建人豁免才看得到的也算，同样留在项目页读只读视图
-  const 放回人 = p.pooledAt ? 上一任放回人({ poolPrevOwnerId: await 项目放回人(prisma, p.id), ownerId: p.ownerId }) : null;
+  const 放回人 = p.pooledAt ? await 项目回避人含老数据(prisma, p) : null;
   if (创建人只读看(me, { ...p, 已加入 }, 组织, await 回避下靠创建人豁免(me, { pooledAt: p.pooledAt, creatorId: p.creatorId }, 放回人))) return { 种: "留" };
   // 只负责项目的人（仅项目，lib/enterprise/project-only-customers.ts）：客户看不到也跳客户页，那边是受限客户详情
   if (!(await 看得到的客户([p.customerId])).has(p.customerId) && !(await 仅项目可见(me, p.customerId))?.includes(p.id)) return { 种: "留" };
   if (p.pooledAt && 原负责人回避()) {
-    const 上一任 = (await 项目放回人(prisma, p.id)) ?? (p.ownerId || null); // Project.poolPrevOwnerId（E-417 包 2）；列没记的老数据照旧按 ownerId 认
+    const 上一任 = await 项目回避人含老数据(prisma, p); // Project.poolPrevOwnerId（E-417 包 2）；列没记的老数据照旧按 ownerId 认
     // 市场成员创建人自己放回的：回避只拦领、不拦看（E-855 / E-857），仍留在项目页读只读视图
     if (me.id === 上一任 && !(p.creatorId === me.id && 创建人算市场成员(组织, me.id)) && !(await 回避豁免(me))) return { 种: "无" };
   }
@@ -265,7 +266,7 @@ export async function 读项目详情(me: SessionUser, id: string, 选项?: { �
   if (企业版() && !能看项目(me, { ...p, 已加入 }, org)) return { 种: "无" };
   // 项目创建人只读视图（E-846）：只靠「自己建的」才进得来；不能改、不能转，看不到底价 / 金额 / 提成 / 客户名下别的项目 / 客户负责人和级别
   // 公海里本人放回的（E-857）：按公海可见范围他本来被回避挡着、靠创建人豁免才看得到的，同样走只读视图（金额、合同金额、可开票金额、必填差都不露）
-  const 放回人0 = 企业版() && p.pooledAt ? 上一任放回人({ poolPrevOwnerId: await 项目放回人(prisma, p.id), ownerId: p.ownerId }) : null;
+  const 放回人0 = 企业版() && p.pooledAt ? await 项目回避人含老数据(prisma, p) : null;
   const 创建只读 = 企业版() && 创建人只读看(me, { ...p, 已加入 }, org, await 回避下靠创建人豁免(me, { pooledAt: p.pooledAt, creatorId: p.creatorId }, 放回人0));
   const 能改 = !创建只读 && 能管项目(me, p, org);
   const 能转 = !创建只读 && 能转让项目(me, p, org);
@@ -298,9 +299,9 @@ export async function 读项目详情(me: SessionUser, id: string, 选项?: { �
   const 能领 = !企业 || 能新建和领取(me, org);
   // 沟通记录跟着项目走（11-03 C6-2）：企业版不在公海的项目，看得到项目（负责人、组员、管理者，上面 能看项目 挡过）就看得到上面谁记的沟通，
   // 包括前负责人记的、客户不归自己线的；客户本身、联系人照旧按 露。公海里照旧领了再看。附件照旧按 露（附件接口按客户认）
-  const 露沟通 = 露 || 创建只读 || (企业 && !p.pooledAt);
+  const 露沟通 = 露沟通判({ 露, 创建只读, 企业, 在公海: !!p.pooledAt });
   // 公海里这个项目最后一次是谁放的：认 Project.poolPrevOwnerId（E-417 包 2；页头「X 放回的」仍认下面的放回留痕）
-  const 上一任 = 公海 ? (await 项目放回人(prisma, p.id)) ?? (p.ownerId || null) : null;
+  const 上一任 = 公海 ? await 项目回避人含老数据(prisma, p) : null;
   // 历史负责人对公海里的这个项目没有任何权限（C-01）：看不到，总管理 / 管理员不算（回避豁免）
   // 例外：市场成员创建人自己放回的，回避只拦领、不拦看（E-855 / E-857；创建人算市场成员 一处判）
   if (公海 && 原负责人回避() && me.id === 上一任 && !(p.creatorId === me.id && 创建人算市场成员(org, me.id)) && !(await 回避豁免(me))) return { 种: "无" };
@@ -360,17 +361,17 @@ export async function 读项目详情(me: SessionUser, id: string, 选项?: { �
   const 存一下就推 = !!必填差 && !必填差.length && !负责人可推(规则) && 能改 && !!(await 自动推得到(prisma, 规则, me, p, 必填数据));
   // 交付结清只在尾款结算（客户 11-19 定稿）：和 db.ts 改节点 传给 改节点问题 的同一个判断；不受开关管就改成 企业
   const 交付只在尾款 = 企业 && 节点推进管(规则, p);
-  const 必填 = 必填差 ? { 配了: 节点必填(规则, p.node), 还差: 必填差, ...(存一下就推 ? { 存一下就推 } : {}) } : null;
+  // 还差「所属联系人」而项目上其实选了、只是这位没有联系方式：把是哪一位带给页面，提示里说清原因
+  const 缺联系方式 = 露 && 必填差?.includes("主联系人") ? 所属联系人缺联系方式(await 必填数据()) : null;
+  const 必填 = 必填差 ? { 配了: 节点必填(规则, p.node), 还差: 必填差, ...(存一下就推 ? { 存一下就推 } : {}), ...(缺联系方式 ? { 缺联系方式 } : {}) } : null;
   // 记沟通时预演回收日（10-30 P0-2，lib/enterprise/recycle-text.ts 预演回收日）：给起点日和这个进程的天数，浏览器按同一个算法算。
   // 配了必填的进程记完可能自动推到下一个进程（天数跟着换），算不准就不给，界面不显示那一句
   const 回收天数 = 企业 && 要下一步 && 回收日 && !必填 && !验证不收 ? 节点超时天数(规则, p.node, 字典, 回收线) : null;
   const 回收预演 = 回收天数 ? { 起点日: 计时起点(规则, 回收起点).format("YYYY-MM-DD"), 天数: 回收天数 } : null;
-  // 需求状态补全期（M-权限-07）开着：只有经理、总管理员能往前推，和 lib/project/db.ts 改节点 同一个判断
-  const 补全期挡 = 企业 && !公海 ? 补全期不给(me, org, 规则) : null;
-  const 不给推 = 企业 && !公海 ? 补全期挡 ?? 往前推不给(me, p.ownerId, await 直属才推(org), 负责人可推(规则)) : null;
-  // 不给推时谁能点「完成节点」（必填齐了那句提示用）：补全期只有销售管理、总管理；负责人可推下我不是负责人 → 负责人
+  const 不给推 = 企业 && !公海 ? 往前推不给(me, p.ownerId, await 直属才推(org), 负责人可推(规则)) : null;
+  // 不给推时谁能点「完成节点」（必填齐了那句提示用）：负责人可推下我不是负责人 → 负责人
   // （11-01 C2：上级只看、只转让，节点能改 不给上级）；仅上级推（负责人本人、组员都一样）→ 上级
-  const 不给推谁能推 = !不给推 ? null : 补全期挡 ? "销售管理或总管理" : me.id !== p.ownerId && 负责人可推(规则) ? "负责人" : "上级";
+  const 不给推谁能推 = !不给推 ? null : me.id !== p.ownerId && 负责人可推(规则) ? "负责人" : "上级";
   // 企业版：线索验证往后推要先有有效沟通 = 线索验证节点配的其他必填项都齐（没配看需求状态，11-05；经理和缺必填一样不拦；和 lib/project/db.ts 有效沟通差of 同一个算法）
   const 有效沟通差 = 企业 && !创建只读 && p.phase === "线索" && !p.result ? 有效沟通还差(await 必填数据()).map(必填叫法) : [];
   // 企业版提成卡：只给组长、已进组的组员、管理员、主管和负责人的上级（lib/project/commission-db.ts 能看提成）；不是企业版不查
@@ -451,6 +452,9 @@ export async function 读项目详情(me: SessionUser, id: string, 选项?: { �
   };
   // 企业版线索验证（P12）：状态、时间线、我现在能做哪一步；不是企业版不查。11-01 起项目卡上一直摆「线索验证」结果，过了线索阶段也读
   const 线索验证 = 企业 ? await 读线索验证(me, p) : null;
+  // E-1006 创建人代判：我是当前指定的代判人、已到 90 分钟、这步还没判才给（资格和选项全由服务端 我能代判 算；被等的人本人 我能 有值，不查）。
+  // 只有验证中（暂未验证 / 有待办步）才查，免得每个项目详情多几条查询
+  const 线索验证代判 = 线索验证 && !线索验证.我能 && (线索验证.待 || 线索验证.叫法 === "暂未验证") && org && 可能是代判人(org, p.creatorId, me.id, p.createdAt) ? await 我能代判(me.id, p.id) : null;
   // 无效记录上的客户终止凭证（E-637）：客户露给我看才给
   const 无效凭证们 = 企业 && 露 ? await 列无效凭证({ projectId: p.id }) : [];
   // 线索验证面板的「判定依据」照组织规则里「线索验证」节点配的必填写（员工反馈 #7；和 有效沟通差 同一份配置）
@@ -532,7 +536,7 @@ export async function 读项目详情(me: SessionUser, id: string, 选项?: { �
     // 在公海里 ownerName 给原负责人（界面写「原负责人 X」），企业版库里负责人已经清空，从留痕取；没这个人就是空串，界面写「暂无」
     ownerId: p.ownerId, ownerName: (公海 ? 叫(上一任) : 叫(p.ownerId)) ?? "", historyOwners: 历史负责人.map((x) => 叫(x)!), creatorName: 人名显示(p.creatorId, 名, { 创建人: true, 不在: "已不在的成员" }), createdAt: p.createdAt.toISOString(),
     phase: 现.phase, node: 现.node, result: 现.result, exceptionReason: p.exceptionReason, exceptionCategory: p.exceptionCategory?.name ?? null,
-    pooled: 公海, 我是负责人: p.ownerId === me.id, 企业版: 企业, 出口叫法: 企业 ? 规则.阶段.出口叫法 : {}, 有效沟通差, ...(线索验证缺沟通 ? { 线索验证缺沟通 } : {}), 来源线索, ...(线索验证 ? { 线索验证, 线索验证必填 } : {}), ...(企业 && 露 && 无效凭证们.length ? { 无效凭证: 无效凭证们.map((c) => ({ attachmentId: c.attachmentId, name: c.name })) } : {}),
+    pooled: 公海, 我是负责人: p.ownerId === me.id, 企业版: 企业, 出口叫法: 企业 ? 规则.阶段.出口叫法 : {}, 有效沟通差, ...(线索验证缺沟通 ? { 线索验证缺沟通 } : {}), 来源线索, ...(线索验证 ? { 线索验证, 线索验证必填, ...(线索验证代判 ? { 线索验证代判 } : {}) } : {}), ...(企业 && 露 && 无效凭证们.length ? { 无效凭证: 无效凭证们.map((c) => ({ attachmentId: c.attachmentId, name: c.name })) } : {}),
     原因选项: { 回收: 回收原因们, 无效: 无效原因们 },
     // 培育计划、无效原因字数上限（M-节点-03）：组织规则里管理员设的，没设 = null = 不限
     ...(企业 ? { 字数上限: { 培育计划: 规则.阶段.培育计划上限, 无效原因: 规则.阶段.无效原因上限 } } : {}),

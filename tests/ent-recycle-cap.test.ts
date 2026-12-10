@@ -41,7 +41,7 @@ describe("设置", () => {
     expect(三.启用于).toBe(当时(1).toISOString());
     expect(三.能自领公海).toBe(false);
   });
-  it("没存过设置：自领公海默认 false（Even 选 B）", async () => {
+  it("M-公海-79 没存过设置：自领公海默认 false（Even 选 B）", async () => {
     expect((await 读回收上限()).能自领公海).toBe(false);
     const a = await 建人("甲");
     await 存回收上限({ 超时: 1, 沉睡: null, 能自领公海: false }, 当时(0));
@@ -55,7 +55,7 @@ describe("设置", () => {
   });
 });
 
-describe("计次与暂停", () => {
+describe("M-公海-78 计次与暂停", () => {
   it("超时、沉睡两格各数各的，任一格到了就暂停；留空的格不管", async () => {
     const a = await 建人("甲");
     await 设(2, 1, true, 当时(0));
@@ -144,7 +144,7 @@ describe("各入口用的闸", () => {
     expect(表[b]).toBe("禁止");
     expect(JSON.parse((await prisma.setting.findUnique({ where: { key: 自动分配不参与key } }))!.value)).toEqual({ [b]: "禁止" });
   });
-  it("公海自领开关：默认不能领；关了且已暂停才挡；没暂停不挡", async () => {
+  it("M-公海-79 公海自领开关：默认不能领；关了且已暂停才挡；没暂停不挡", async () => {
     const a = await 建人("甲");
     const b = await 建人("乙");
     await 设(1, null, true, 当时(0));

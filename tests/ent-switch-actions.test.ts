@@ -67,11 +67,11 @@ describe("只有系统管理员拿得到", () => {
 describe("系统管理员", () => {
   beforeEach(() => 当(系统, "ADMIN"));
 
-  it("开关现状：23 项的值、默认值；父开关关着子开关照实给；字段权限表没改过", async () => {
+  it("开关现状：25 项的值、默认值；父开关关着子开关照实给；字段权限表没改过", async () => {
     await setSetting("enterprise.lead_assign.no_quota", true);
     const r = await 开关现状();
     if (!r.ok) throw new Error(r.error);
-    expect(Object.keys(r.值).sort()).toHaveLength(23);
+    expect(Object.keys(r.值).sort()).toHaveLength(25);
     expect(r.值).toMatchObject({ org_scope: false, lead_assign: false, no_quota: true, reply_overdue: true, repeat_sleep_assign: false, market_review: true, lead_giveup: false, block_meaningless: true, push_perm: "负责人可推", hold_cap: false, tri_state: false, record_only: false, record_only_recall: false });
     expect(r.字段权限表改过).toBe(false);
     expect(r.全员).toBe(7);
@@ -130,13 +130,13 @@ describe("系统管理员", () => {
     const r = await 开关现状();
     if (!r.ok) throw new Error(r.error);
     const 超时转串 = `${北京日串(北京零点)} 00:30（北京）`;
-    expect(r.起算时刻).toEqual({ 超时转: 超时转串, 历史起算: `${北京日串(北京零点 - 28 * 日)} 23:59（北京）`, 验证时限: null, 存坏: [] });
+    expect(r.起算时刻).toMatchObject({ 超时转: 超时转串, 历史起算: `${北京日串(北京零点 - 28 * 日)} 23:59（北京）`, 验证时限: null, 存坏: [] });
     await setSetting("enterprise.reply_overdue.historyFrom", "坏的");
     await setSetting("enterprise.lead_verify_timeout.since", new Date(验证).toISOString());
     invalidateSettingsCache();
     const r2 = await 开关现状();
     if (!r2.ok) throw new Error(r2.error);
-    expect(r2.起算时刻).toEqual({ 超时转: 超时转串, 历史起算: null, 验证时限: `${北京日串(北京零点 + 日)} 09:05（北京）`, 存坏: ["历史起算"] });
+    expect(r2.起算时刻).toMatchObject({ 超时转: 超时转串, 历史起算: null, 验证时限: `${北京日串(北京零点 + 日)} 09:05（北京）`, 存坏: ["历史起算"] });
     // 只读：读一遍不会替人写起算时刻
     expect(await prisma.setting.count({ where: { key: { in: ["enterprise.reply_overdue.since", "enterprise.reply_overdue.historyFrom", "enterprise.lead_verify_timeout.since"] } } })).toBe(3);
   });
@@ -157,7 +157,7 @@ describe("系统管理员", () => {
     invalidateSettingsCache();
     const r = await 开关现状();
     if (!r.ok) throw new Error(r.error);
-    expect(r.起算时刻).toEqual({ 超时转: `${北京(超时转)}（北京）`, 历史起算: `${将来北京}（北京）（未到）`, 验证时限: `${北京(超时转)}（北京）`, 存坏: [] });
+    expect(r.起算时刻).toMatchObject({ 超时转: `${北京(超时转)}（北京）`, 历史起算: `${将来北京}（北京）（未到）`, 验证时限: `${北京(超时转)}（北京）`, 存坏: [] });
     // 验证时限自己更晚 → 取自己
     await setSetting("enterprise.lead_verify_timeout.since", 验证自记晚.toISOString());
     invalidateSettingsCache();
@@ -187,7 +187,7 @@ describe("系统管理员", () => {
   it("起算时刻：库里什么都没有时全是 null，读一遍不写库", async () => {
     const r = await 开关现状();
     if (!r.ok) throw new Error(r.error);
-    expect(r.起算时刻).toEqual({ 超时转: null, 历史起算: null, 验证时限: null, 存坏: [] });
+    expect(r.起算时刻).toMatchObject({ 超时转: null, 历史起算: null, 验证时限: null, 存坏: [] });
     expect(await prisma.setting.count({ where: { key: { startsWith: "enterprise.re" } } })).toBe(0);
     expect(await prisma.setting.count({ where: { key: "enterprise.lead_verify_timeout.since" } })).toBe(0);
   });

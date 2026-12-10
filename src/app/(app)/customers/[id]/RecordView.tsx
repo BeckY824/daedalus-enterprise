@@ -220,6 +220,7 @@ export default function RecordView({
   管理员只读 = false,
   企业背调,
   资料改挡 = null,
+  能改联系人 = true,
   能领 = true,
   能改沟通 = true,
   能删沟通 = true,
@@ -1003,6 +1004,8 @@ export default function RecordView({
     删是另一把尺（#403 审查）：删联系人、删联系人附件服务端走 删除挡，公海里系统管理员照常能删——「删除」和附件里的删单独按 公海删 摆
   */
   const 联系人只读 = 只读 || !!资料改挡?.公海;
+  // D-52：新增、挂到本客户跟服务端 客户事项挡 同一口径。编辑笔、删除不收进来（删走删除挡，公海另走 公海删）
+  const 能新增联系人 = !联系人只读 && 能改联系人;
   const 公海删 = !只读 && 资料改挡?.公海 ? 资料改挡.公海删 : undefined;
   const 能编联系人 = (c: ContactRow) => !联系人只读 && (!c.挂靠 || c.挂靠.能改);
   /** 摆不摆「移出 / 删除」：能编的照旧两颗都给；公海里只按删除挡给「删除」一颗（移出走 客户事项挡，公海里拒） */
@@ -1152,19 +1155,21 @@ export default function RecordView({
     <>
       {待办行.length === 0 && 计划行.length === 0 && 下一步行.length === 0 && 同事待办数 === 0 && <Typography.Text type="secondary" style={{ fontSize: 13 }}>还没有待办</Typography.Text>}
       {计划行.map((p) => (
-        <div key={`plan-${p.id}`} data-focus={`plan:${p.id}`} className={`rec-task${p.他人 ? " is-others" : ""}`} data-others={p.他人 ? "1" : undefined}>
+        <div key={`plan-${p.id}`} data-focus={`plan:${p.id}`} className={`rec-task${p.他人 || p.可操作 === false ? " is-others" : ""}`} data-others={p.他人 || p.可操作 === false ? "1" : undefined}>
           <span className="rec-task-k">计划</span>
           {/* E-560：别人名下的计划（市场转销售后留在市场手里的）淡显、标出是谁的；系统管理员照旧给「去办」的链接，别人只读 */}
-          {p.他人 && !p.可操作
+          {(p.他人 && !p.可操作) || p.可操作 === false
             ? <span className="rec-task-t" title={p.标签 ?? undefined}>{p.subject}</span>
             : <Link className="rec-task-t" href="/follow-ups/plans" title="到「跟进计划」里办">{p.subject}</Link>}
-          {p.他人 && p.标签 && <span className="rec-task-who" title={p.标签}>{p.标签}</span>}
+          {p.标签 && (p.他人 || p.可操作 === false) && <span className="rec-task-who" title={p.标签}>{p.标签}</span>}
           <span className="rec-task-due" title={p.plannedAt ? fmtDateTime(p.plannedAt) : undefined} style={{ color: 已过期(p.plannedAt) ? "var(--danger)" : undefined }}>
             {p.plannedAt ? 截止说法(p.plannedAt) : ""}
           </span>
           {p.接手自 && <Tag className="rec-task-carry" title={`从 ${p.接手自} 接手带来`}>从 {p.接手自} 接手带来</Tag>}
         </div>
       ))}
+      {/* 标题的数只算我的工作量（E-560 客户口径）：别人名下的计划仍列出，行数比标题的数多，就地说清多出来的是哪几条（E-1005 实操：标题（3）、列 5 行对不上） */}
+      {计划行.length > 计入待办数的计划(计划行).length && <Typography.Text type="secondary" className="rec-task-colleague" data-testid="others-plan-note">另有 {计划行.length - 计入待办数的计划(计划行).length} 条同事名下的计划只列出，不计入上面的数</Typography.Text>}
       {同事待办数 > 0 && <Typography.Text type="secondary" className="rec-task-colleague" data-testid="colleague-plan-count">同事项目上还有 {同事待办数} 条待办</Typography.Text>}
       {下一步行.map((p) => (
         <div key={`next-${p.id}`} className="rec-task">
@@ -1188,19 +1193,21 @@ export default function RecordView({
           <motion.div
             key={t.id}
             data-focus={`task:${t.id}`}
-            className={`rec-task${已完成(t) ? " is-done" : ""}`}
+            className={`rec-task${已完成(t) ? " is-done" : ""}${t.可操作 === false ? " is-others" : ""}`}
+            data-others={t.可操作 === false ? "1" : undefined}
             exit={{ opacity: 0 }}
             transition={{ duration: 时长.base, ease: 曲线.ease }}
           >
-            <Checkbox checked={已完成(t)} disabled={只读} onChange={(e) => void 勾待办(t, e.target.checked)} aria-label={`完成 ${t.title}`} />
+            <Checkbox checked={已完成(t)} disabled={只读 || t.可操作 === false} onChange={(e) => void 勾待办(t, e.target.checked)} aria-label={`完成 ${t.title}`} />
             <span className="rec-task-t">{t.title}</span>
+            {t.可操作 === false && t.标签 && <span className="rec-task-who" title={t.标签}>{t.标签}</span>}
             {t.接手自 && <Tag className="rec-task-carry" title={`从 ${t.接手自} 接手带来`}>从 {t.接手自} 接手带来</Tag>}
             {/* 「逾期 2 天」而不是「2 天前」（审查 D1）：欠着没做的事，不是发生过的事 */}
             <span className="rec-task-due" title={t.dueAt ? fmtDateTime(t.dueAt) : undefined} style={{ color: !已完成(t) && 已过期(t.dueAt) ? "var(--danger)" : undefined }}>
               {t.dueAt ? 截止说法(t.dueAt) : ""}
             </span>
             {/* 就地确认：一条待办删了还能再建，一句话说得完，不值得弹框（见 components/InlineConfirm.tsx） */}
-            {!只读 && (
+            {!只读 && t.可操作 !== false && (
               <InlineConfirm
                 问="删除这条？"
                 做={async () => {
@@ -1712,7 +1719,7 @@ export default function RecordView({
 
           {/* 11-12 用户：去掉「全部 ›」（原来跳 /contacts?keyword=客户名），卡头只留一颗「＋」新增联系人（同一个 ContactForm、同样的只读判断）；
              企业版项目模式原来不给加（U-客户-03），这次用户点名要加回来 */}
-          {节(去项目跟进 ? 客户详情左栏.联系人 : "联系人", contacts.length, !联系人只读 && (
+          {节(去项目跟进 ? 客户详情左栏.联系人 : "联系人", contacts.length, 能新增联系人 && (
                 企业
                   /* 设计语言 D3 · M4-b（D09）：卡头动作「＋ 新增」图标 + 字，和关联组织的「＋ 关联」同一款 */
                   ? <Button type="text" size="small" className="rec-sec-add rec-head-act" icon={<PlusOutlined />} aria-label="新增联系人" onClick={() => { setEditingContact(null); setContactOpen(true); }}>新增</Button>
@@ -1869,7 +1876,7 @@ export default function RecordView({
               <span className={`rec-plan-m${已过期(plan.plannedAt) ? " is-over" : ""}`} title={fmtDateTime(plan.plannedAt)}>
                 {截止说法(plan.plannedAt)}
               </span>
-              {plan.他人 && plan.标签 && <span className="rec-task-who" title={plan.标签}>{plan.标签}</span>}
+              {plan.标签 && (plan.他人 || plan.可操作 === false) && <span className="rec-task-who" title={plan.标签}>{plan.标签}</span>}
               {!只读 && plan.可操作 !== false && (
                 <>
                   <Button size="small" type="text" onClick={() => { set排新计划(false); setPlanOpen(true); }}>
@@ -2048,7 +2055,7 @@ export default function RecordView({
         </div>
         {换负责人条们}
       </Drawer>
-      <ContactForm open={contactOpen} onClose={() => setContactOpen(false)} onSaved={(新加的) => { setContactOpen(false); if (新加的) set刚加的联系人(新加的); router.refresh(); }} customerId={customer.id} record={editingContact} 号码种类={企业 ? 号码种类 : undefined} 职务选项={企业 ? 职务选项 : undefined} />
+      <ContactForm open={contactOpen} onClose={() => setContactOpen(false)} onSaved={(新加的) => { setContactOpen(false); if (新加的) set刚加的联系人(新加的); router.refresh(); }} customerId={customer.id} record={editingContact} 号码种类={企业 ? 号码种类 : undefined} 职务选项={企业 ? 职务选项 : undefined} 能挂到本客户={能新增联系人} />
       <ContractForm
         open={contractOpen}
         customerId={customer.id}

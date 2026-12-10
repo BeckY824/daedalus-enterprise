@@ -30,7 +30,7 @@ import { 读团队 } from "@/lib/sync/client";
 import { 客户页签归属 } from "@/lib/pool";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 能管公海, 能转出自己的, 能删除, 能新建和领取, 能放回客户公海, 有管理范围 } from "@/lib/enterprise/permissions";
-import { 生效客户范围, 默认客户范围, 客户范围选项, 是客户范围 } from "@/lib/enterprise/customer-scope";
+import { 生效客户范围, 默认客户范围, 客户范围选项, 是客户范围, 回显负责人 } from "@/lib/enterprise/customer-scope";
 import { 公海别线的 } from "@/lib/enterprise/pool-line-guard";
 import { 摊平部门 } from "@/lib/sync/dept-policy";
 import { 拦原负责人 } from "@/lib/enterprise/pool-rules";
@@ -196,7 +196,12 @@ export default async function CustomersPage({ searchParams }: { searchParams: SP
     const 记 = await 记的看法();
     if (sp.hl || (!是客户范围(sp.scope) && (记 === "board" || 记 === undefined))) {
       // 页头「新建 ▾」里的「新建客户」和客户列表那一边同一个判定（没设业务角色、只读管理员不摆）
-      return 项目页(me, sp as 项目页参数, undefined, { 基址: "/customers", 标题: b.customer, 换回客户列表: true, 能新建客户: 能新建和领取(me, await 权限组织()) });
+      const 落 = { 基址: "/customers", 标题: b.customer, 换回客户列表: true, 能新建客户: 能新建和领取(me, await 权限组织()) };
+      // F-078b：这一支（市场角色 / 被挡转来，两样的前提都是企业版）不走 CustomersView，「等你确认 / 移交申请中」条要自己挂在看板上面（和列表视图同一个组件、同一份数据），否则停在看板视图时接手人看不到。
+      // 条作为 顶条 传进项目页、由它画在页首，不在外面包一层 Fragment（返回的还是那一个 ProjectsView 元素，按 props 取页数据的用例不受影响）
+      const [交接们, 候选们] = await Promise.all([待确认的交接(), 负责人候选()]);
+      const 条 = <HandoverPending 等我确认={交接们.等我确认} 我发起的={交接们.我发起的} 候选={候选们} 我={me.id} />;
+      return 项目页(me, sp as 项目页参数, undefined, { ...落, 顶条: 条 });
     }
   }
 
@@ -489,7 +494,8 @@ export default async function CustomersPage({ searchParams }: { searchParams: SP
         grade: sp.grade ?? "",
         followStatus: sp.followStatus ?? "",
         decisionStatus: sp.decisionStatus ?? "",
-        salesOwnerId: sp.salesOwnerId ?? "",
+        // 无管理范围的人带别人的 id：列表照旧（0 条），框里不回显那人（回显负责人，customer-scope.ts）
+        salesOwnerId: 回显负责人(sp.salesOwnerId, me.id, !组织 || 有管理范围(me, 组织)),
         channelOwnerId: sp.channelOwnerId ?? "",
         createdWithin: sp.createdWithin ?? "",
         directOf: sp.directOf ?? "",

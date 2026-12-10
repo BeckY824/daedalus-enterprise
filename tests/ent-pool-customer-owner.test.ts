@@ -15,6 +15,7 @@ vi.mock("@/lib/sync/dedupe-client", async (原) => ({ ...(await 原<object>()), 
 vi.mock("@/lib/llm", () => ({ llmEnabled: async () => false }));
 
 import { prisma } from "@/lib/prisma";
+import { 冷却过完 } from "./helpers/cooldown-elapsed";
 import { 回填放回人列 } from "./helpers/pool-prev-owner-seed";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
@@ -114,6 +115,7 @@ describe("P-公海-04 原负责人只认最近一次进公海时那位", () => {
     await 以(丙, () => 放进公海([c], "线索质量不达标"));
     const 原 = await 公海客户原负责人是(prisma, [甲.id, 丙.id], [c]);
     expect([...原.entries()]).toEqual([[c, 丙.id]]);
+    await 冷却过完(prisma); // 测的是回避只认最近一次；冷却期过了，冷却自己的用例见 ent-return-cooldown-claim.test.ts
     expect((await 以(丙, () => 领取([c]))).ok).toBe(false);
     expect((await 以(甲, () => 领取([c]))).ok).toBe(true);
   });

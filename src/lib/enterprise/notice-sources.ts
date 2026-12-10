@@ -12,7 +12,7 @@ import { notify, type 通知 } from "./notify";
 import { 记或发, 列项, 简种, type 汇总种 } from "./digest-round";
 import { 离职段 } from "./handover-db";
 import { 这条记了补位 } from "./invalid-makeup";
-import { 读组织, 负责人和上级, 在职负责人或上级, 市场复核人们, 市场复核要读的, 是系统管理员of, 管理员类别们of, 拆角色 } from "./org";
+import { 读组织, 负责人和上级, 在职负责人或上级, 市场复核人们, 初判代判者, 市场复核要读的, 是系统管理员of, 管理员类别们of, 拆角色 } from "./org";
 import { 企业版 } from "./switch";
 import { 公海入口 } from "./nav";
 import { 能改后台设置, 只读角色, 是销售角色 } from "./permissions";
@@ -27,6 +27,7 @@ import { 公海名打码 } from "./phone-mask";
 import { 号码型名打码, 引号里的号码型名 } from "@/lib/pool-phone-mask";
 import { 草稿保留天 } from "./coach-rec";
 import { businessDayjs } from "@/lib/business-clock";
+import { 离职交接链接 } from "./offboard-notice-link";
 
 type 人 = { id: string; name: string };
 const 带池 = { ...显名列, pool: { select: { customerId: true } } };
@@ -208,7 +209,12 @@ export async function 市场改分通知(谁点的: 人, 条们: readonly 改分
     }
     for (const [收, 们] of 按人) {
       const 句们 = 们.map(一句);
-      const 页 = 们.every((c) => c.customerId && !c.projectId && !c.leadId) ? "/customers" : 们.every((c) => c.leadId) ? "/leads" : "/projects";
+      // E-945 二：这一条全是已停用同事名下的，收件人又是看得了离职交接看板的（他的手填直属上级 / 系统管理员），点进去直接去看板；同一位停用同事带定位
+      const 都停用 = 们.every((c) => 停用前销售.has(c.原));
+      const 看得了看板 = 都停用 && (能改后台设置({ id: 收 }, org) || 们.every((c) => org.离职上级?.get(c.原) === 收));
+      const 停用者们 = new Set(们.map((c) => c.原));
+      const 页 = 看得了看板 ? 离职交接链接(停用者们.size === 1 ? [...停用者们][0] : null)
+        : 们.every((c) => c.customerId && !c.projectId && !c.leadId) ? "/customers" : 们.every((c) => c.leadId) ? "/leads" : "/projects";
       let title: string;
       if (们.length === 1) {
         const x = 句们[0];
@@ -428,7 +434,7 @@ export async function 验证待办通知(me: 人, projectId: string): Promise<vo
   await 稳("验证通知", async () => {
     const [p, v, org] = await 看全部(() => Promise.all([
       prisma.project.findUnique({ where: { id: projectId }, select: { id: true, name: true, ...市场复核要读的 } }),
-      prisma.entLeadVerify.findUnique({ where: { projectId }, select: { pending: true, invalidReason: true, reviewNote: true, disputeNote: true, updatedAt: true } }),
+      prisma.entLeadVerify.findUnique({ where: { projectId }, select: { pending: true, invalidReason: true, reviewNote: true, disputeNote: true, updatedAt: true, verifiedById: true, verifyNote: true } }),
       读组织(),
     ]));
     if (!p || !v) return;
@@ -441,7 +447,7 @@ export async function 验证待办通知(me: 人, projectId: string): Promise<vo
     // 销售那一步：负责人停用了改发他停用前的直属上级（审核 11-18 通知 P2-7）
     const 收 = 销售步
       ? 在职负责人或上级(org, p.ownerId)
-      : 步 === "市场复核" ? 市场复核人们(org, p) : [...org.成员.keys()].filter((id) => 是系统管理员of(org, id));
+      : 步 === "市场复核" ? 市场复核人们(org, { ...p, 代判人: 初判代判者(v) }) : [...org.成员.keys()].filter((id) => 是系统管理员of(org, id));
     const 说明 = 步 === "市场复核" ? v.invalidReason : 步 === "销售终验" ? v.reviewNote : 步 === "总管理终判" ? v.disputeNote ?? v.invalidReason : null;
     /*
       同一步只推一遍（审核 11-18 通知 P2-10）：键带验证行 updatedAt，同一步里补理由、撤回再判都会换键再推一遍（正式库 19 秒内同一批人各收 2 条）。
@@ -600,6 +606,9 @@ export async function 交接通知(me: 人, handoverId: string, 事件: 交接�
     const 从 = 名.get(h.fromUserId) ?? "";
     const 收 = 事件 === "发起" || 事件 === "已撤回" ? h.toUserId : h.byUserId;
     const 客户名 = 事件 === "已确认" ? await 交接客户名(实转 ?? 读ids(h.customerIds)) : "";
+    // F-078：转让 / 申请移交只 1 位客户时，发起通知标题带上客户名（多位仍只写个数；离职交接另有单条名）。
+    // 链接仍到 /customers：接受前客户还在原负责人名下，接手人未必看得到详情（可能 404），不直达 /customers/<id>
+    const 发起名 = 事件 === "发起" && h.kind === "转让" && 读ids(h.customerIds).length === 1 ? await 交接客户名(读ids(h.customerIds)) : "";
     const 一位没转 = 事件 === "已确认" && !!实转 && !实转.length && !离职实?.段;
     // 负责人本人转自己的客户 = 申请移交（X-20，客户 11-09 回执 X4）：说「申请移交」，不说「交接」
     const 申请 = h.kind === "转让" && h.byUserId === h.fromUserId;
@@ -620,10 +629,10 @@ export async function 交接通知(me: 人, handoverId: string, 事件: 交接�
         ? `${me.name} 确认接手了 ${从} 名下的 ${离职实.段}${客户名}${离职实.跳过 ? `；另有 ${离职实.跳过}在交接期间已被处理，没转` : ""}`
         : `${me.name} 确认了交接，但这些在交接期间已放回公海、换了人或结束了，没有转到 ${me.name} 名下`)
       : 新离职 && 事件 === "已拒收" ? `${me.name} 拒收了你发起的离职交接（${离职发起段}），数据留在 ${从} 名下`
-      : 申请 && 事件 === "发起" ? `${me.name} 申请把${几位}移交给你，等你确认`
+      : 申请 && 事件 === "发起" ? `${me.name} 申请把${几位}${发起名 ? `${发起名} ` : ""}移交给你，等你确认`
       : 申请 && 事件 === "已拒收" ? `${me.name} 拒绝了你的移交申请，客户仍在你名下`
       : 申请 && 事件 === "已撤回" && me.id === h.byUserId ? `${me.name} 撤回了移交申请，不用确认了`
-      : 事件 === "发起" ? (h.kind === "离职" ? `${从} 离职，${me.name} 把他的${几位}交接给你，等你确认` : `${me.name} 把${从 && 从 !== me.name ? ` ${从} 的` : ""}${几位}交接给你，等你确认`)
+      : 事件 === "发起" ? (h.kind === "离职" ? `${从} 离职，${me.name} 把他的${几位}交接给你，等你确认` : `${me.name} 把${从 && 从 !== me.name ? ` ${从} 的` : ""}${几位}${发起名 ? `${发起名} ` : ""}交接给你，等你确认`)
       : 一位没转 ? `${me.name} 确认了交接，但客户在交接期间已换了人、进了公海或被删，没有转到 ${me.name} 名下`
       : 事件 === "已确认" ? `${me.name} 确认接手了${几位}${客户名}`
       : 事件 === "已拒收" ? `${me.name} 拒收了你发起的交接，数据留在 ${从} 名下`
@@ -853,8 +862,7 @@ export async function 项目放回公海通知(me: 人, projectId: string, 原�
 
 /* ───────────────────────── 恢复到停用的人名下（P-删-06） ───────────────────────── */
 
-/** 离职交接看板：停用的人的直属上级、系统管理员都打得开，恢复回来的客户就列在那位停用的人的卡里 */
-const 离职交接看板 = "/projects/handover";
+/** 离职交接看板（地址和定位参数见 offboard-notice-link.ts）：停用的人的直属上级、系统管理员都打得开，恢复回来的客户就列在那位停用的人的卡里 */
 
 /**
  * P-删-06：从回收站恢复（或查重捞回）客户时原负责人已停用（restore-inactive-owner.ts）。告诉停用负责人的直属上级
@@ -879,7 +887,7 @@ export async function 恢复到停用负责人通知(
     const 客户名 = new Map(客户行.map((c) => [c.id, 叫客(c)]));
     const 人名 = new Map(人行.map((u) => [u.id, u.name]));
     const 系统管理员们 = [...org.成员.keys()].filter((id) => 能改后台设置({ id }, org));
-    type 一位 = { id: string; name: string; 原名: string; 没进原因: readonly string[] };
+    type 一位 = { id: string; name: string; 原id: string; 原名: string; 没进原因: readonly string[] };
     const 按收件人 = new Map<string, { 公海: 一位[]; 留下: 一位[] }>();
     for (const c of [...条].sort((a, b) => (客户名.get(a.id) ?? "").localeCompare(客户名.get(b.id) ?? ""))) {
       if (!客户名.has(c.id)) continue;
@@ -888,7 +896,7 @@ export async function 恢复到停用负责人通知(
       for (const 谁 of 收) {
         if (谁 === me.id) continue;
         const 份 = 按收件人.get(谁) ?? { 公海: [], 留下: [] };
-        (c.进了公海 ? 份.公海 : 份.留下).push({ id: c.id, name: 客户名.get(c.id)!, 原名: 人名.get(c.原) ?? "", 没进原因: c.没进原因 ?? [] });
+        (c.进了公海 ? 份.公海 : 份.留下).push({ id: c.id, name: 客户名.get(c.id)!, 原id: c.原, 原名: 人名.get(c.原) ?? "", 没进原因: c.没进原因 ?? [] });
         按收件人.set(谁, 份);
       }
     }
@@ -922,7 +930,7 @@ export async function 恢复到停用负责人通知(
             单条 ? "" : 列(留下),
             `${单条 ? "这位客户" : "这些客户"}${原因们.length ? `不能进公海（${原因们.join("、")}）` : "没能放进公海"}，还挂在已停用的人名下、没人跟进，请到「项目 → 离职交接」指定接手人。`,
           ),
-          link: 离职交接看板,
+          link: 离职交接链接(new Set(留下.map((c) => c.原id)).size === 1 ? 留下[0].原id : null),
           key: `${键头}:${键(留下)}:${谁}:${分钟()}`,
         });
       }

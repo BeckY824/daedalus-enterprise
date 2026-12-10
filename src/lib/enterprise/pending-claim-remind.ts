@@ -19,9 +19,10 @@ import { 能力, 能力表 } from "@/lib/capability";
 import { 视图中跳过 } from "./view-as";
 import { 在一轮里, 列项, type 汇总种 } from "./digest-round";
 import { 分段查 } from "./tri-state-db";
+import { 只代收一位停用者, 离职交接链接 } from "./offboard-notice-link";
 import {
   上抛天数, 提醒天数, 提醒时刻, 待认领提醒开关key, 待认领提醒水位key, 待认领提醒起点key, 待认领筛参数,
-  满N天的界, 满几天, 今天命中, 隔几天, 起算时刻, 谁收, 是销售管理,
+  满N天的界, 满几天, 今天命中, 补扫间隔, 起算时刻, 谁收, 是销售管理,
 } from "./pending-claim-remind-core";
 
 export const 待认领提醒kind = "待认领";
@@ -76,11 +77,12 @@ export async function 钟上待认领提醒(现在: Date = new Date()): Promise<
   if (!能力(能力表.项目) || !过了提醒时刻(现在)) return 空;
   if (!(await 待认领提醒开着())) return 空;
   const 今 = beijingDay(现在);
-  if ((await getSetting<string>(待认领提醒水位key)) === 今) return 空;
+  const 水位 = await getSetting<string>(待认领提醒水位key);
+  if (水位 === 今) return 空;
   if (await 视图中跳过()) return 空;
   const 打开 = await 读打开时刻();
   if (!打开) return 空;
-  const 间隔 = 隔几天((await getSetting<string>(待认领提醒水位key)) ?? beijingDay(打开), 今); // 从没扫过：按打开日算，头几天一次没扫到也不漏第 14 天
+  const 间隔 = 补扫间隔(水位, beijingDay(打开), 今); // 只读一次水位。从没扫过：按打开日算（头几天一次没扫到也不漏第 14 天）；水位落后很久：封顶 6，只补最近 6 天内跨过的坎（恢复当天仍可能多数人命中，保证的是不永久漏提、同一个坎不重复，见 待认领间隔封顶）
 
   const 行们 = await 看全部(() => prisma.project.findMany({ where: { ...待认领在走条件(), ownerId: { not: "" } }, select: { ownerId: true, createdAt: true } }));
   const 按人 = new Map<string, { 满14: number; 满28: number; 命中: boolean }>();
@@ -129,7 +131,8 @@ export async function 钟上待认领提醒(现在: Date = new Date()): Promise<
       // 链接带负责人，点进去的范围和通知说的人一致：只有自己 = 自己；只有一位被抄 / 渠运 = 那位（抄送行说的是超 28 天，筛选是超 14 天，点进去条数 ≥ 通知数）；多人混合不带
       const 只一人 = s.自己 > 0 && !s.渠运.size && !s.抄.size && !s.代收.size ? u : !s.自己 && s.渠运.size + s.抄.size + s.代收.size === 1 ? [...s.渠运.keys(), ...s.抄.keys(), ...s.代收.keys()][0] : "";
       const 总 = s.自己 + [...s.渠运.values(), ...s.抄.values(), ...[...s.代收.values()].map((x) => x.满14)].reduce((a, b) => a + b, 0);
-      const link = `/projects?${待认领筛参数}=${提醒天数}${只一人 ? `&ownerId=${encodeURIComponent(只一人)}` : ""}`;
+      const 代收停用者 = 只代收一位停用者(s);
+      const link = 代收停用者 ? 离职交接链接(代收停用者) : `/projects?${待认领筛参数}=${提醒天数}${只一人 ? `&ownerId=${encodeURIComponent(只一人)}` : ""}`;
       通知 += await 轮.记([u], 待认领提醒种, `待认领 ${总} 个`, {
         kind: 待认领提醒kind, title: s.自己 ? `你有 ${s.自己} 个待认领超过 ${提醒天数} 天` : `待认领提醒：${总} 个超过 ${提醒天数} 天`,
         body: 行.join("\n"), link, key: `pcr:${今}:${u}`,

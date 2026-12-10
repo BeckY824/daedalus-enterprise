@@ -20,7 +20,7 @@ beforeAll(async () => {
 }, 120_000);
 afterAll(async () => { await browser?.close(); });
 async function open(opts = { trade: true, fresh: false, hosted: false }) {
-  const page = await browser.newPage({ timezoneId: "America/New_York" }); page.setDefaultTimeout(5000);
+  const page = await browser.newPage({ timezoneId: "America/New_York", keepMotion: true } as Parameters<Browser["newPage"]>[0]); page.setDefaultTimeout(5000);
   const errors: string[] = []; page.on('pageerror', e => errors.push(e.message));
   await page.route('http://contract-date.test/**', r => r.fulfill({ contentType: 'text/html', body: "<meta charset='utf-8'><div id='root'></div>" }));
   await page.goto('http://contract-date.test');

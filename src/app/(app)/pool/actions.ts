@@ -30,6 +30,7 @@ import { 分配方式叫法, 选的原因 } from "@/lib/enterprise/dict";
 import { 核无效原因附件, 无效要附件话, 凭证附件编号 } from "@/lib/enterprise/invalid-attach-gate";
 import { 撤销公海 } from "@/app/(app)/customers/pool-actions";
 import { 在事务里分公海项目们, type 整包撤销 } from "@/lib/enterprise/pool-assign-projects";
+import { 读冷却设置 } from "@/lib/enterprise/return-cooldown-db";
 import { 公海按线拦 } from "@/lib/enterprise/pool-line-guard";
 import { 在一轮里 } from "@/lib/enterprise/digest-round";
 import { 恢复了回给申请人 } from "@/lib/enterprise/restore-request";
@@ -181,11 +182,12 @@ async function 分配公海项目内(ids: string[], userId: string, 带待办?: 
   if (企业版()) await 钉住老签约();
   const way = 企业版() ? await 分配方式叫法(0) : "";
   const 查额 = 企业版() && !(await 不设配额开着()); // 恢复过的客户整包出公海计本月已分、查满额（E-666 七），设置事务外读好
+  const 冷却 = await 读冷却设置(); // E-926：冷却设置事务前读好
   // 一个事务分完（M-公海-18，11-10 用户定）：分不了的（被人领走、已结束、验证中……）各说各的原因、不拦别的；
   // 持有上限整批核：动手前记下他名下原有几个，全部写完再数，超了整个事务回滚、一个都不分，回那句话（并发的后到那次同样整批失败）
   const 整批 = await 整批或不做(() => 看全部(() => 查完再写(async (tx) => {
     const 起 = await 持有上限起点(tx, 规则, 给.id);
-    const 结果 = await 在事务里分公海项目们(tx, me.id, 给.id, 们, { org, way, 带: 带待办勾(带待办), 查额 });
+    const 结果 = await 在事务里分公海项目们(tx, me.id, 给.id, 们, { org, way, 带: 带待办勾(带待办), 查额, 冷却 });
     await 整批核上限(tx, 起, "接");
     return 结果;
   })));
@@ -229,6 +231,7 @@ function 规整整包(x: unknown): 整包撤销 | null {
  */
 async function 刚撤回过的项目(我: string, 动作: "领取" | "分配", ids: string[]): Promise<Set<string>> {
   if (!ids.length) return new Set();
+  // 上界（P2029 核对）：ids 来自 撤销公海项目 的 规整ids（去重后 .slice(0, 500)），下面两条 in 最多 500 个 + 几个固定条件，不会过 999
   // 包 看全部：回了公海，限定着查不到
   const 在公海 = (await 看全部(() => prisma.project.findMany({ where: { id: { in: ids }, pooledAt: { not: null } }, select: { id: true } }))).map((p) => p.id);
   if (!在公海.length) return new Set();

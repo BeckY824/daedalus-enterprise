@@ -19,7 +19,7 @@
  *   - 同一个钟顺带执行定时分配（lib/enterprise/scheduled-assign.ts，11-17）：每分钟一遍，先作废状态不对的定时，再执行到点的；
  *     停机按状态补（开机那遍把过了点、还没执行的全部执行，通知写晚了多久），不用水位
  *   - 同一个钟顺带做超时未跟进自动转（lib/enterprise/reply-overdue.ts，11-17）：指定回复时间过 1 小时没记有效沟通提醒，再 30 分钟自动转下一位；
- *     北京 22:00–08:00、周末和法定节假日整天不执行（调休上班日照常，cn-workday.ts）；停机按状态补，一遍只走一步（补发超时提醒后再等 30 分钟才转），链走到哪记在 EntReplyOverdue
+ *     北京 22:00–08:30、周末和法定节假日整天不执行（调休上班日照常，cn-workday.ts）；停机按状态补，一遍只走一步（补发超时提醒后再等 30 分钟才转），链走到哪记在 EntReplyOverdue
  *
  * 服务停过怎么补（10c，2026-11-10）：这些活都挂在本进程的钟上，服务停着就不跑。
  *   - 起钟时马上跑一遍（不等第一分钟），各自的时点照旧（00:05 / 09:00 没到的那几样等到点）
@@ -46,6 +46,7 @@ import { 钟上待认领提醒 } from "@/lib/enterprise/pending-claim-remind";
 import { 钟上指定回复提醒 } from "@/lib/enterprise/reply-notice";
 import { 钟上定时分配, type 定时分配明细 } from "@/lib/enterprise/scheduled-assign";
 import { 钟上超时自动转, type 超时转明细 } from "@/lib/enterprise/reply-overdue";
+import { 钟上未读抄送 } from "@/lib/enterprise/unread-cc";
 import { 夜里分析链表 } from "@/lib/enterprise/reply-overdue-stats";
 import { 钟上验证时限 } from "./lead-verify-timeout";
 import { 钟上特殊裁定月通知 } from "@/lib/enterprise/objection-judge";
@@ -168,10 +169,13 @@ export function 启动夜扫(间隔毫秒 = 60_000, 先等?: Promise<unknown>): 
       // 超时转链表 EntReplyOverdue 统计保鲜（E-577c）：每天一次，只这一张表；自己不抛，这里再兜一道
       .then(() => (过了夜扫时刻(现在) ? 夜里分析链表(现在) : null))
       .then(() => undefined, (e) => console.error("[超时自动转] 链表统计夜间分析出错，下一遍再试", e))
-      // 超时未跟进自动转（11-17）：排在指定回复提醒后面；夜里（北京 22:00–08:00）、周末、法定节假日自己不跑；自己不抛，这里再兜一道
+      // 超时未跟进自动转（11-17）：排在指定回复提醒后面；夜里（北京 22:00–08:30）、周末、法定节假日自己不跑；自己不抛，这里再兜一道
       .then(() => 盯夜扫任务("超时自动转", () => 钟上超时自动转(现在)))
       .then((x) => { r.超时转 = x; })
       .then(() => undefined, (e) => console.error("[超时自动转] 出错，下一遍再试", e))
+      // 超时提醒 15 分钟没读抄送直属上级、超时收回告知直属上级（T-0207）：同一个钟、紧跟超时自动转；自己不抛，这里再兜一道
+      .then(() => 钟上未读抄送(现在))
+      .then(() => undefined, (e) => console.error("[超时抄送] 出错，下一遍再试", e))
       // 重复咨询线索的验证时限（P-线索-05）：同一个钟，等验证的 1 小时提醒、再 30 分钟自动落定；自己不抛，这里再兜一道
       .then(() => 盯夜扫任务("验证时限", () => 钟上验证时限(现在)))
       .then(() => undefined, (e) => console.error("[验证时限] 出错，下一遍再试", e))
