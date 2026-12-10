@@ -87,6 +87,7 @@ export function HoldToTalkPanel({ projectId, 项目名, 续, 关, 改传文件, 
   const [音量, set音量] = useState(0);
   const [提示, set提示] = useState<{ 话: string; 坏?: boolean } | null>(null);
   const [队, set队] = useState<队列状态 | null>(null);
+  const [存不下, set存不下] = useState(false);
   const [问删, set问删] = useState(false);
   const [忙, set忙] = useState(false);
   /** 传完（finish）没成：留着这一条的参数，面板给「重试保存」（重试同一 finish，不重新上传） */
@@ -259,7 +260,9 @@ export function HoldToTalkPanel({ projectId, 项目名, 续, 关, 改传文件, 
     if (式 === "按住" && !按着.current) { for (const t of 流?.getTracks() ?? []) t.stop(); set阶("空"); return; }
     const 段 = (录?.段数 ?? 0) + 1;
     const 每秒字节 = fs ? 飞书录每秒字节 : 网页录每秒字节;
-    const 队列 = 建片队列({ 每秒字节, 变了: set队, 账号, 存储: 账号 ? 建浏览器片存储() : null });
+    const 暂存库 = 账号 ? 建浏览器片存储() : null;
+    if (账号 && !暂存库) set存不下(true); // 隐私模式 / 旧浏览器：根本没有 IndexedDB
+    const 队列 = 建片队列({ 每秒字节, 变了: set队, 账号, 项目: projectId, 存储: 暂存库, 存不下: () => set存不下(true) });
     const 编号 = (async () => {
       const r = 录
         ? await 调(`/api/coach-rec/${录.id}/resume`).catch(() => null)
@@ -519,6 +522,7 @@ export function HoldToTalkPanel({ projectId, 项目名, 续, 关, 改传文件, 
       )}
       {存失败 && 阶 === "空" && <div className="crec-acts"><Button size="small" type="primary" loading={忙} onClick={() => void 重试保存()} data-testid="ptt-retry-finish">重试保存</Button></div>}
       {提示 && <div role={提示.坏 ? "alert" : "status"} className={提示.坏 ? "crec-warn" : "crec-hint"} data-testid="ptt-tip">{提示.话}</div>}
+      {存不下 && <div role="status" className="crec-hint" data-testid="ptt-nostash">这台设备存不下暂存，录完前别关页</div>}
       {慢 && <div role="status" className="crec-warn" data-testid="ptt-slow">{慢}</div>}
       {式 === "点按" && 手机 && <div className="crec-hint" data-testid="ptt-keep-awake">录音时请保持屏幕亮着、不要切到别的 App；来电会打断录音</div>}
     </div>

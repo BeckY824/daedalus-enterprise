@@ -53,10 +53,15 @@ export function 建片队列(opt: { 每秒字节: number; 变了?: (s: 队列状
   /** 本机暂存（IndexedDB）：每片先存、传成功再删；不给 / 用不了 = 只在内存里攒（老样子） */
   存储?: 片存储 | null;
   /** 暂存的键里带账号；没有账号就不暂存（不能让换账号的人看到别人的片） */
-  账号?: string }): 片队列 {
+  账号?: string;
+  /** 这条录音挂在哪个项目、现在几点（毫秒，可注入）：每片暂存时一起记，草稿条按项目清、按时刻判过期 */
+  项目?: string; 钟?: () => number;
+  /** 暂存写不进去（配额满、隐私模式）时叫一次：面板提示「这台设备存不下暂存」 */
+  存不下?: () => void }): 片队列 {
   const 取 = opt.取 ?? ((...a: Parameters<typeof fetch>) => fetch(...a));
   const 存储 = opt.账号 ? (opt.存储 ?? null) : null;
-  const 暂存 = (x: { 段: number; 片: number; 数据: Blob }) => { if (存储 && id) void 存储.存({ 账号: opt.账号!, 录音: id, 段: x.段, 片: x.片 }, x.数据).catch(() => {}); };
+  const 钟 = opt.钟 ?? (() => Date.now());
+  const 暂存 = (x: { 段: number; 片: number; 数据: Blob }) => { if (存储 && id) void 存储.存({ 账号: opt.账号!, 录音: id, 段: x.段, 片: x.片, 项目: opt.项目, 存入于: 钟() }, x.数据).catch(() => { try { opt.存不下?.(); } catch { /* 提示失败不影响传 */ } }); };
   const 删存 = (x: { 段: number; 片: number }) => { if (存储 && id) void 存储.删({ 账号: opt.账号!, 录音: id, 段: x.段, 片: x.片 }).catch(() => {}); };
   const 清存 = () => { if (存储 && id) void 存储.清录音(opt.账号!, id).catch(() => {}); };
   const 慢线 = opt.每秒字节 * (opt.慢线秒 ?? 20);

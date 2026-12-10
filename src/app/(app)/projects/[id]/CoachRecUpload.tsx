@@ -23,12 +23,12 @@ import { Button, Modal, Progress } from "antd";
 import type { 录音给界面 } from "@/lib/enterprise/coach-rec-db";
 import type { 项目主题们 } from "@/lib/enterprise/coach-topic-db";
 import { CoachRecConfirm } from "./CoachRecConfirm";
-import { 片上限字节, 文件上限字节, 建议WiFi字节, 选文件accept } from "@/lib/enterprise/coach-rec";
+import { 片上限字节, 文件上限字节, 建议WiFi字节, 选文件accept, 草稿保留天 } from "@/lib/enterprise/coach-rec";
 import { 文件名打码 } from "@/lib/enterprise/notice-mask";
 import { HoldToTalkPanel } from "@/components/CoachRecorder/HoldToTalkPanel";
 import { 传文件慢话, 建片队列 } from "@/components/CoachRecorder/uploader";
 import { 忙原因数 } from "@/lib/swap-guard";
-import { 建浏览器片存储, 按录音分组, type 片存储 } from "@/components/CoachRecorder/chunk-store";
+import { 建浏览器片存储, 按录音分组, 清死暂存, type 服务端状态, type 片存储 } from "@/components/CoachRecorder/chunk-store";
 
 /** 字节数没有（空、0）写「—」，不写成 1KB */
 const 读大小 = (n: number | null | undefined) => (!n ? "—" : n >= 1024 * 1024 ? `${(n / 1024 / 1024).toFixed(1)}MB` : `${Math.max(1, Math.round(n / 1024))}KB`);
@@ -71,6 +71,16 @@ async function 调(url: string, init?: RequestInit): Promise<{ ok: boolean; stat
   return { ok: r.ok, status: r.status, 体, 等秒: Number(r.headers.get("retry-after") ?? 0) || 0 };
 }
 const 话 = (x: { 体: Record<string, unknown> }, 默认: string) => (typeof x.体.error === "string" ? x.体.error : 默认);
+/** 问服务端这条录音还在不在上传中：只有明确答「不在」（已完成 / 已作废 / 找不到这条）才算不在，其余（断网、5xx、开关关着的 404）都是未知 */
+async function 查服务端状态(id: string): Promise<服务端状态> {
+  const r = await 调(`/api/coach-rec/${id}/status`).catch(() => null);
+  if (!r) return "未知";
+  if (r.ok) {
+    const st = (r.体.录音 as { status?: string } | undefined)?.status;
+    return st === "上传中" ? "上传中" : st ? "不在上传中" : "未知";
+  }
+  return r.status === 404 && r.体.error === "找不到这条录音" ? "不在上传中" : "未知";
+}
 /** 草稿是不是这个文件：大小一样、名字一样（销售教练看到的名字里号码打了码，按打码后的比） */
 const 是这个文件 = (d: 录音给界面, f: File) => d.总字节 === f.size && (d.文件名 === f.name || d.文件名 === 文件名打码(f.name));
 
@@ -370,11 +380,15 @@ export function CoachRecDrafts({ projectId, 项目名, 草稿们, 可提交 = fa
       if (!库) return;
       const 组们 = 按录音分组(await 库.列(账号));
       const 在 = new Set(草稿号们.split(",").filter(Boolean));
-      if (!面板在录()) for (const g of 组们) if (!在.has(g.录音)) await 库.清录音(账号, g.录音);
-      if (!作废) set暂存们(组们.filter((g) => 在.has(g.录音)));
+      // 只清服务端明说「已不在上传中」的；本项目的片按草稿比对，别的项目的片只在过了草稿到期才清；查不到 / 失败都不清；旧片不清
+      let 清了: string[] = [];
+      if (!面板在录()) 清了 = await 清死暂存({ 库, 账号, 组们, 项目: projectId, 在草稿: 在, 现在: Date.now(), 保留毫秒: 草稿保留天 * 24 * 60 * 60 * 1000, 查: 查服务端状态 });
+      const 清集 = new Set(清了);
+      const 本项目片 = 组们.filter((g) => 在.has(g.录音) && !清集.has(g.录音));
+      if (!作废) set暂存们(本项目片);
     })().catch(() => {});
     return () => { 作废 = true; };
-  }, [账号, 草稿号们]);
+  }, [账号, 草稿号们, projectId]);
   const 丢暂存 = async (录音: string) => {
     if (账号) await 存储.current?.清录音(账号, 录音).catch(() => {});
     set暂存们((x) => x.filter((g) => g.录音 !== 录音));

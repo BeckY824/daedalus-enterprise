@@ -8,7 +8,7 @@
 import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { 建片队列 } from "@/components/CoachRecorder/uploader";
-import { 建内存片存储, 建浏览器片存储, 按录音分组, type 片存储 } from "@/components/CoachRecorder/chunk-store";
+import { 建内存片存储, 建浏览器片存储, 按录音分组, 清死暂存, type 服务端状态, type 片存储 } from "@/components/CoachRecorder/chunk-store";
 
 beforeEach(() => { vi.useFakeTimers(); });
 afterEach(() => { vi.useRealTimers(); });
@@ -169,7 +169,8 @@ it("finish 失败：面板留参数、给「重试保存」，重试只调同一
 });
 
 it("面板建队列时带账号和本机暂存；草稿条续传走同一队列 + finish", () => {
-  expect(面板).toMatch(/建片队列\(\{ 每秒字节, 变了: set队, 账号, 存储: 账号 \? 建浏览器片存储\(\) : null \}\)/);
+  expect(面板).toMatch(/建片队列\(\{ 每秒字节, 变了: set队, 账号, 项目: projectId, 存储: 暂存库, 存不下: \(\) => set存不下\(true\) \}\)/);
+  expect(面板).toContain("const 暂存库 = 账号 ? 建浏览器片存储() : null;");
   expect(草稿条).toContain("有 {g.段数} 段没传完");
   expect(草稿条).toContain('data-testid="crec-local-resume"');
   expect(草稿条).toContain('data-testid="crec-local-drop"');
@@ -224,6 +225,85 @@ it("草稿条源码约定：接着传有总时长上限 + 先停下按钮；清�
   expect(草稿条).toContain('data-testid="crec-local-stop"');
   expect(草稿条).toContain("q.停(true)");
   expect(草稿条).not.toMatch(/for \(;;\) \{\n\s+if \(await q\.等传完\(60_000\)\)/);
-  expect(草稿条).toContain("if (!面板在录()) for (const g of 组们)");
+  expect(草稿条).toContain("if (!面板在录()) 清了 = await 清死暂存(");
   expect(草稿条).toContain("补?.id !== d.id && !(d.status");
+});
+
+/* ── opus 复审必改 3 条 ── */
+const 天 = 24 * 60 * 60 * 1000;
+const 起点 = 1_000_000_000_000; // 注入的固定时钟，不是日历日期
+const 片 = (录音: string, 项目: string | undefined, 存入于: number | undefined, 片号 = 0) => ({ 账号: "u1", 录音, 段: 1, 片: 片号, 项目, 存入于 });
+
+it("A/B 两项目各有暂存：打开 B 草稿条（草稿里只有 B 的）后 A 的片仍在", async () => {
+  const 存 = 建内存片存储();
+  await 存.存(片("a1", "pA", 起点), 块(1));
+  await 存.存(片("b1", "pB", 起点), 块(1));
+  const 查: string[] = [];
+  const 清 = await 清死暂存({ 库: 存, 账号: "u1", 组们: 按录音分组(await 存.列("u1")), 项目: "pB", 在草稿: new Set(["b1"]), 现在: 起点 + 1000, 保留毫秒: 7 * 天, 查: async (id) => { 查.push(id); return "不在上传中"; } });
+  expect(清).toEqual([]);
+  expect(查).toEqual([]);
+  expect(键们(存).sort()).toEqual(["u1/a1/1/0", "u1/b1/1/0"]);
+});
+
+it("本项目里对不上草稿的片：服务端明说不在上传中才清；上传中（另一标签页在录）/ 未知（失败）都不清", async () => {
+  for (const [状, 清吗] of [["不在上传中", true], ["上传中", false], ["未知", false]] as const) {
+    const 存 = 建内存片存储();
+    await 存.存(片("b9", "pB", 起点), 块(1));
+    const 清 = await 清死暂存({ 库: 存, 账号: "u1", 组们: 按录音分组(await 存.列("u1")), 项目: "pB", 在草稿: new Set(), 现在: 起点 + 1000, 保留毫秒: 7 * 天, 查: async () => 状 as 服务端状态 });
+    expect(清.length === 1).toBe(清吗);
+    expect(键们(存).length).toBe(清吗 ? 0 : 1);
+  }
+  const 存 = 建内存片存储();
+  await 存.存(片("b9", "pB", 起点), 块(1));
+  await 清死暂存({ 库: 存, 账号: "u1", 组们: 按录音分组(await 存.列("u1")), 项目: "pB", 在草稿: new Set(), 现在: 起点, 保留毫秒: 7 * 天, 查: async () => { throw new Error("断网"); } });
+  expect(键们(存)).toEqual(["u1/b9/1/0"]);
+});
+
+it("旧片（没记项目 / 存入时刻）永不清", async () => {
+  const 存 = 建内存片存储();
+  await 存.存(片("old", undefined, undefined), 块(1));
+  await 存.存(片("old2", "pB", undefined), 块(1));
+  const 清 = await 清死暂存({ 库: 存, 账号: "u1", 组们: 按录音分组(await 存.列("u1")), 项目: "pX", 在草稿: new Set(), 现在: 起点 + 100 * 天, 保留毫秒: 7 * 天, 查: async () => "不在上传中" });
+  expect(清).toEqual([]);
+  expect(键们(存).length).toBe(2);
+});
+
+it("别的项目的片：存入未满草稿到期不清、满了且服务端不在才清（注入时钟）；到期了但服务端还在上传中不清", async () => {
+  const 存 = 建内存片存储();
+  await 存.存(片("a1", "pA", 起点), 块(1));
+  const 组 = async () => 按录音分组(await 存.列("u1"));
+  const 清 = async (现在: number, 状: 服务端状态) => 清死暂存({ 库: 存, 账号: "u1", 组们: await 组(), 项目: "pB", 在草稿: new Set(), 现在, 保留毫秒: 7 * 天, 查: async () => 状 });
+  expect(await 清(起点 + 7 * 天 - 1, "不在上传中")).toEqual([]);
+  expect(await 清(起点 + 7 * 天, "上传中")).toEqual([]);
+  expect(await 清(起点 + 7 * 天, "未知")).toEqual([]);
+  expect(键们(存)).toEqual(["u1/a1/1/0"]);
+  expect(await 清(起点 + 7 * 天, "不在上传中")).toEqual(["a1"]);
+  expect(键们(存)).toEqual([]);
+});
+
+it("队列暂存时带项目和注入时钟的存入时刻", async () => {
+  const 存 = 建内存片存储();
+  const q = 建片队列({ 每秒字节: 3000, 账号: "u1", 项目: "pA", 钟: () => 起点 + 5, 存储: 存, 取: (async () => 回(503)) as typeof fetch });
+  q.给编号("c1");
+  q.放(1, 0, 块(10));
+  await vi.advanceTimersByTimeAsync(10);
+  expect(存.全部()[0]).toMatchObject({ 项目: "pA", 存入于: 起点 + 5 });
+  q.停();
+});
+
+it("写入失败（配额满）叫一次「存不下」，仍照常传；面板显示提示行、保留天数取服务端常量", async () => {
+  const 满: 片存储 = { 存: async () => { throw new Error("QuotaExceededError"); }, 删: async () => {}, 列: async () => [], 清录音: async () => {} };
+  let 叫 = 0;
+  const q = 建片队列({ 每秒字节: 3000, 账号: "u1", 项目: "pA", 存储: 满, 存不下: () => { 叫 += 1; }, 取: (async () => 回(200)) as typeof fetch });
+  q.给编号("c1");
+  q.放(1, 0, 块(10));
+  const 好 = q.等传完(5_000);
+  await vi.advanceTimersByTimeAsync(10);
+  expect(await 好).toBe(true);
+  expect(叫).toBe(1);
+  expect(面板).toContain('data-testid="ptt-nostash"');
+  expect(面板).toContain("这台设备存不下暂存，录完前别关页");
+  expect(面板).not.toMatch(/ptt-nostash[^\n]*title=/);
+  expect(草稿条).toContain("草稿保留天 * 24 * 60 * 60 * 1000");
+  expect(草稿条).toContain('r.status === 404 && r.体.error === "找不到这条录音"');
 });
