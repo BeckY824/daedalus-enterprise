@@ -10,3 +10,4 @@ deploy/enterprise/COMMIT export-subst
 tests/permissions/matrix.generated.json merge=union
 tests/permissions/rules-mapped.generated.test.ts merge=union
 tests/permissions/matrix.generated.gaps.txt merge=union
+hooks/static-guards.txt merge=union
