@@ -6,6 +6,7 @@
  *   data：   喂回模型的结构化内容（截断过，控制上下文）
  *   records：这次读到的跟进记录（带编号），最终回答里的 [n] 引用它们
  */
+import { 新客户卡尾 } from "@/lib/ai-feedback";
 import { 滤同事项目计划 } from "@/lib/enterprise/plan-owner-view";
 import { 订单展示金额, 合计金额, 按展示金额分组 } from "@/lib/project/order-amount";
 import { 后售条件, 后售项目们 } from "@/lib/project/after-sale";
@@ -18,7 +19,7 @@ import type { Prisma } from "@/generated/prisma";
 import { scheduleValue, scheduleOrder, earliestScheduled } from "@/lib/schedule-date";
 import { calendarColumns, readCalendarSorted } from "./calendar-query";
 import { 客户筛选条件 } from "@/app/(app)/customers/query";
-import { 客户关键词条件, 号码藏着, 公海联系人整号命中, 公海名字例外, 项目关键词条件, 客户名或整号, 子表号码联系人ids } from "../search-keyword";
+import { 客户关键词条件, 线索关键词条件, 号码藏着, 公海联系人整号命中, 公海名字例外, 项目关键词条件, 客户名或整号, 子表号码联系人ids } from "../search-keyword";
 import type { 页面客户筛选 } from "../ai-page-filters";
 import { 签约归属人 } from "../contract-owner";
 import { 是逾期, 数逾期跟进 } from "../overdue";
@@ -848,8 +849,8 @@ export const TOOLS: Tool[] = [
       const status = str(args.status, 10);
       const source = str(args.source, 20);
       const where = {
-        // 电话藏着的人不按号码搜（Y27），不然号码打了码、拿号码一搜还是能对上是哪条
-        ...(q ? { OR: [{ name: { contains: q } }, { contact: { contains: q } }, ...(await 号码藏着(ctx.userId) ? [] : [{ phone: { contains: q } }])] } : {}),
+        // 电话藏着的人不按号码搜（Y27，线索关键词条件里按藏号跳过电话列）；带横线存的电话按号键比，纯数字也搜得到
+        ...(q ? await 线索关键词条件(q, ctx.userId) : {}),
         ...(status ? { status } : {}),
         ...(source ? { source } : {}),
       };
@@ -1612,7 +1613,7 @@ function proposeTool(name: string, description: string, args: string, kind: Prop
         const 习惯 = await 常用沟通方式of(ctx.userId).catch(() => null);
         if (习惯) a = { ...a, type: 习惯.type, ...(习惯.method ? { method: 习惯.method } : {}) };
       }
-      const r0 = buildProposal(`${kind}-${ctx.proposals.length}-${c.id || c.name}`, kind, c, a, ctx.b);
+      const r0 = buildProposal(`${kind}-${ctx.proposals.length}-${c.id || 新客户卡尾(c.name)}`, kind, c, a, ctx.b);
       if (!r0.ok) return { summary: `建议不合法：${r0.error}`, data: { error: r0.error } };
       // 新线索卡：有国家 / 城市、模型没说填到哪 = 默认勾客户所在区域（外国城市同中国城市，11-18）
       const r = { ...r0, proposal: 默认填到客户(r0.proposal) };

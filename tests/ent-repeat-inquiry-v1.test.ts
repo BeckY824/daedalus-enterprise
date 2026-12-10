@@ -8,6 +8,7 @@ vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {}
 vi.mock("@/lib/auth", () => ({ requireUser: async () => null, currentUser: async () => null, getCurrentUser: async () => null }));
 
 import { resetDb } from "./reset";
+import { 注入授权读取, 注入开关读取 } from "@/lib/capability";
 import { prisma } from "@/lib/prisma";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 忘掉企业版范围, 以谁的身份 } from "@/lib/enterprise/visibility";
@@ -288,6 +289,20 @@ describe("同号码 30 天内第二次新建", () => {
     expect(await 扫二次新建超时(new Date(T.getTime() + 25 * 60 * 分))).toBe(1);
     expect((await prisma.entRepeatCreateGate.findUnique({ where: { id: g.id } }))?.approverId).toBe(总.id);
     expect(await 扫二次新建超时(new Date(T.getTime() + 60 * 60 * 分))).toBe(0);
+  });
+  it("超时升级同 dedup-trace 开关：关着不升级、开着照旧", async () => {
+    const x = await 现场();
+    const T = new Date();
+    const g = await 提二次新建审批(x.乙, "13800138000", T, {});
+    const 超时 = new Date(T.getTime() + 25 * 60 * 分);
+    const 还1 = 注入授权读取(() => ({ 状态: "有效", 授权: { 版本: 1, 客户: "测试", 席位: null, 到期: null, 点数月额: null, 点数只记账: true, 启用功能: [], 签发时间: T.toISOString(), 试验田: true } }));
+    const 还2 = 注入开关读取((k) => (k === "dedup-trace" ? false : undefined));
+    try {
+      expect(await 扫二次新建超时(超时)).toBe(0);
+      expect((await prisma.entRepeatCreateGate.findUnique({ where: { id: g.id } }))?.approverId).toBe(x.销管.id);
+    } finally { 还2(); 还1(); }
+    expect(await 扫二次新建超时(超时)).toBe(1);
+    expect((await prisma.entRepeatCreateGate.findUnique({ where: { id: g.id } }))?.approverId).toBe(x.总.id);
   });
   it("30 天内有新建 → 拦；转新建人直属上级；24 小时没处理转总管理；批准后放行；超过 30 天不拦", async () => {
     const x = await 现场();

@@ -19,6 +19,7 @@ import { 号码型名打码 } from "@/lib/pool-phone-mask";
 import type { PrismaClient, Prisma } from "@/generated/prisma";
 import { 看全部, 照限定 } from "@/lib/team-scope";
 import { prisma } from "@/lib/prisma";
+import { beijingDay } from "@/lib/business-clock";
 import { 客户单, 联系人单, 项目单, 单已合并, 单已撤回 } from "./merge-kinds";
 import { 看已删, 回收站保留天数 } from "./soft-delete-core";
 import { 企业版 } from "./switch";
@@ -322,7 +323,7 @@ export async function 合并预览(db: 库, 留下id: string, 并掉id: string, 
   const 原因 = await 拦的原因(db, A, B, me, org, 按申请, 藏B);
   if (!A || !B) return { 能并: false, 原因, 并排: [], 条数: null, 要勾选: false, 补空: [], 号格留下有值: [], 联系人们: { 留下: [], 并掉: [] } };
   const 人 = await 人名们(db, [A.salesOwnerId, B.salesOwnerId, A.creator?.userId, B.creator?.userId]);
-  const 日 = (d: Date) => d.toISOString().slice(0, 10);
+  const 日 = (d: Date) => beijingDay(d);
   const 行 = (格: string, a: string, b: string, 标红 = false): 并排格 => ({ 格, 留下: a, 并掉: b, 不同: a !== b, ...(标红 && a !== b ? { 标红: true } : {}) });
   const 侧名 = (c: 客户行, 格: "name" | "shortName") => {
     const v = c[格] ?? "";

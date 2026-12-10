@@ -132,6 +132,18 @@ describe("不再提醒这个项目", () => {
     expect(静音项目of("点评进展", 进展键(项目, 基))).toBe(项目);
     expect(静音项目of("别的", 静音键(项目))).toBeNull();
   });
+  it("静音后重读通知（等于刷新）仍带已静音；他再点评、有新进展提醒后不再带（T-0353）", async () => {
+    await 点评(教练, 加(-1 * 天));
+    await 推(基);
+    expect((await 我的通知(教练))[0].已静音).toBeUndefined();
+    await 静音点评进展(raw, 教练, 项目, 加(3_600_000));
+    expect((await 我的通知(教练))[0].已静音).toBe(true);
+    await 点评(教练, 加(2 * 3_600_000));
+    await 推(加(3 * 3_600_000), 甲, "成交推进");
+    const 后 = await 我的通知(教练);
+    expect(后[0].静音项目).toBe(项目);
+    expect(后[0].已静音).toBeUndefined();
+  });
 });
 
 describe("不提醒的情形", () => {
