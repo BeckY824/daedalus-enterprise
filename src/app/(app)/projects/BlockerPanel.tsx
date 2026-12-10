@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import "../customers/[id]/detail-1210.css";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { LinkPending } from "@/components/NavProgress";

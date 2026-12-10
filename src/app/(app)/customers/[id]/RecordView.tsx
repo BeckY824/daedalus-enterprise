@@ -4,7 +4,6 @@ import { 请收起画像建议 } from "@/lib/profile-suggest-event";
 import { 待审批话 } from "@/lib/enterprise/release-cap-words";
 import { 计入待办数的计划 } from "@/lib/enterprise/plan-owner-view";
 import { 是空值, 有值, 去空, 空显, 空值符 } from "@/lib/empty-value";
-import "./detail-1210.css";
 import { useFollowHistory } from "./useFollowHistory";
 import { loadCustomerFeed, readCustomerFeedRow } from "./follow-history-actions";
 import { useViewAs } from "@/components/ViewAsContext";
