@@ -37,7 +37,6 @@ import { 放进公海, 领取, 分配公海, 撤销公海 } from "@/app/(app)/cu
 import { 无负责人占位邮箱, 无负责人占位名 } from "@/lib/pool";
 import { assignSalesOwner } from "@/app/(app)/customers/actions";
 import { 分配公海项目, 撤销公海项目 } from "@/app/(app)/pool/actions";
-import { 出公海归您叫法 } from "@/lib/enterprise/dict-kinds";
 
 type 人 = { id: string; name: string; role: string };
 let 老板: 人;
@@ -800,7 +799,7 @@ describe("默认：线索公海的项目能单独领，客户不动（11-09，M-
     // 分 = 出公海前的客户分配（空），出公海时记成公海领取，撤销按它还（11-17）
     expect(r.整包?.原).toEqual([{ id: c, 值: 前.负责人, 分: null }]);
     expect(r.整包?.公海项目).toEqual([p2]);
-    expect((await prisma.customer.findUniqueOrThrow({ where: { id: c } })).assignWay).toBe(出公海归您叫法);
+    expect((await prisma.customer.findUniqueOrThrow({ where: { id: c } })).assignWay).toBe("公海捞取");
 
     expect(await 撤销公海项目("分配", r.分到, 丙.id, r.整包)).toMatchObject({ ok: true, updated: 1 });
     expect((await prisma.customer.findUniqueOrThrow({ where: { id: c } })).assignWay).toBeNull();

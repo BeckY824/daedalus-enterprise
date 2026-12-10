@@ -10,6 +10,14 @@ import { useRouter } from "next/navigation";
  * 客户、线索、商机、跟进四张列表页原来各写一遍一模一样的 apply / 重置 / 翻页，只差一个路径。
  * 加一张新列表页：服务端 page.tsx 从 searchParams 读条件，视图里用这个钩子就行。
  */
+/** 列表页重建地址：翻页、排序、改筛选、清除都走这一个；条件里空值不进地址（stat / open / onlyNew 在 filters 里，所以随之回传，清除时跟着清掉） */
+export function 拼列表地址(path: string, 每页: number | undefined, 条件: Record<string, string | number>): string {
+  const q = new URLSearchParams();
+  if (每页) q.set("pageSize", String(每页));
+  for (const [k, v] of Object.entries(条件)) if (v) q.set(k, String(v));
+  return q.size ? `${path}?${q}` : path;
+}
+
 export function useUrlFilters<F extends Record<string, string>>(path: string, 初始: F, 初始每页?: number) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
@@ -23,10 +31,8 @@ export function useUrlFilters<F extends Record<string, string>>(path: string, �
   }
 
   const 去 = (条件: Record<string, string | number>) => {
-    const q = new URLSearchParams();
-    if (每页) q.set("pageSize", String(每页));
-    for (const [k, v] of Object.entries(条件)) if (v) q.set(k, String(v));
-    startTransition(() => router.push(q.size ? `${path}?${q}` : path, { scroll: false }));
+    const 址 = 拼列表地址(path, 每页, 条件);
+    startTransition(() => router.push(址, { scroll: false }));
   };
 
   return {

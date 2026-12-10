@@ -101,15 +101,36 @@ export async function 点过不是的客户(db: Pick<typeof prisma, "entDupeHit"
   }
   return 命中;
 }
+/**
+ * 已批准的二次新建能不能放行（P-挂靠-06「批准只对这个号码、这位客户」，P-挂靠-01、P-公海-12）：所有入口（新旧表单、向导、新建线索、首页 AI 建档、手机）、
+ * 保存前预检、事务内复查都调这一个，不各写一份。放行 = 本人对这个号码有 30 天内已批准申请，且撞到的客户都是「有真人在跟、不是本人名下、不在公海、
+ * 我不在项目组、不是待分配」的。待分配口径取 同号协同 找目标 的那种（老表单原行为）：客户没有真人在跟的活项目、且被一条待分配线索占着负责人一格，
+ * 才算待分配（X-87）；理由：老表单一直按这个判，新表单跟它一致，不改老表单已有行为。ids 空 = 没撞 = false。
+ */
+export async function 已批准二次新建可放行(db: Pick<typeof prisma, "entRepeatCreateGate" | "customer" | "user" | "project">, 我id: string, ids: readonly string[], 号值: string, 现在: Date = new Date()): Promise<boolean> {
+  if (!企业版() || !ids.length || !号值) return false;
+  if (!(await 有已批准二次新建(db, 我id, 号值, 现在))) return false;
+  const { 分类撞客户 } = await import("./dupe-ledger");
+  const { 需点, 绕不过 } = await 分类撞客户(db, 我id, ids);
+  if (绕不过.length || !需点.length) return false;
+  const { 待分配占着 } = await import("./await-assign");
+  const { 有真人在跟的项目 } = await import("./same-number-collab");
+  // 看全部：限定层按负责人滤，录入人看不到别人的客户 / 项目，不放开会查漏、把待分配当成没有
+  const 待 = await 看全部(async () => {
+    const 主们 = await 分段查([...需点], (段) => db.customer.findMany({ where: { id: { in: 段 } }, select: { id: true, salesOwnerId: true } }));
+    return Promise.all(主们.map(async (c) => (await 有真人在跟的项目(db as typeof prisma, c.id)) ? null : await 待分配占着(db as typeof prisma, c.id, c.salesOwnerId!)));
+  });
+  return !待.some(Boolean);
+}
 export async function 撞的都点过否(db: Pick<typeof prisma, "entDupeHit" | "entRepeatCreateGate" | "customer" | "user" | "project">, 我id: string, ids: readonly string[], 号值?: string | ((键值: string) => boolean)): Promise<boolean> {
   if (!企业版() || !ids.length) return false;
-  // 本人已批准的二次新建申请（同号）：批准即放行，不必再点一次「不是」
-  if (typeof 号值 === "string" && 号值 && (await 有已批准二次新建(db, 我id, 号值))) return true;
-  // 只要求「会出卡」的那几位点过（无负责人 / 占位负责人且不在公海的免点；与 撞上客户 同一个判断）。
-  // 撞到公海 / 本人名下 / 同组的客户，点过别人的「不是」绕不过去：直接 false（走原来的拦截 / 同组提示 / 公海领取），不能因为点过 B 就把本人 / 公海 A 建成重复客户
   const { 分类撞客户 } = await import("./dupe-ledger");
   const { 需点: 要点, 绕不过 } = await 分类撞客户(db, 我id, ids);
   if (绕不过.length || !要点.length) return false;
+  // 本人已批准的二次新建申请（同号）：批准即放行，口径全入口共用 已批准二次新建可放行（含本人名下 / 公海 / 同组 / 待分配排除）
+  if (typeof 号值 === "string" && 号值 && (await 已批准二次新建可放行(db, 我id, ids, 号值))) return true;
+  // 只要求「会出卡」的那几位点过（无负责人 / 占位负责人且不在公海的免点；与 撞上客户 同一个判断）。
+  // 撞到公海 / 本人名下 / 同组的客户，点过别人的「不是」绕不过去：直接 false（走原来的拦截 / 同组提示 / 公海领取），不能因为点过 B 就把本人 / 公海 A 建成重复客户
   const 有 = await 点过不是的客户(db, 我id, 要点, 号值);
   return 要点.every((id) => 有.has(id));
 }

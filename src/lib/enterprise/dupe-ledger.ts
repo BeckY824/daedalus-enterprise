@@ -350,7 +350,7 @@ async function 撞上客户记(
     客户名: 看得见 || 键类型 === "客户名" ? 全称或显名(c) : null,
     负责人,
     ...(组 ? { 同组: 组 } : {}),
-    ...(!组 && ["手机号", "邮箱", "微信", "旺旺ID"].includes(键类型) && (await (await import("./repeat-inquiry-v1")).有已批准二次新建(prisma, 我, 键值)) ? { 二次新建已批准: true as const } : {}),
+    ...(!组 && ["手机号", "邮箱", "微信", "旺旺ID"].includes(键类型) && (await (await import("./repeat-inquiry-v1")).已批准二次新建可放行(prisma, 我, [c.id], 键值)) ? { 二次新建已批准: true as const } : {}),
     ...(行?.action === "申请挂靠" ? { 已申请: true as const } : {}),
     ...(组 ? {} : { 客户状态: await (await import("./repeat-inquiry-v1")).客户当前状态(c.id).catch(() => "活跃" as const) }),
   };

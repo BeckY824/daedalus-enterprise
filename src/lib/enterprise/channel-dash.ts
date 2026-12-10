@@ -237,6 +237,7 @@ export function 看板时段(期: 档, 今: Date, 段?: { from: string; to: stri
 /** TOP5 的两个去处：项目列表（channelId）/ 公海页渠道名单（projChannel），都带同一段创建时间 */
 export function 榜链接(channelId: string, 时段: 时段参数 | null, 去: "列表" | "公海"): string {
   const q = new URLSearchParams(去 === "列表" ? { channelId } : { projChannel: channelId });
+  if (去 === "列表") q.set("stat", "1");
   if (时段?.createdFrom) q.set("createdFrom", 时段.createdFrom);
   if (时段?.createdTo) q.set("createdTo", 时段.createdTo);
   return `${去 === "列表" ? "/projects" : "/pool"}?${q}`;

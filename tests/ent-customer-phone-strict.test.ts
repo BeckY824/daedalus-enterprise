@@ -105,10 +105,10 @@ describe("查重跨入口", () => {
     expect(await prisma.customer.count()).toBe(1);
   });
 
-  it("联系人卡撞别家联系人的号（含座机 / WhatsApp 和手机同号）：拦", async () => {
+  it("联系人卡撞别家联系人的号（座机和手机同号）：拦", async () => {
     await 新建("13900001603");
     const 乙 = await 新建("13900001604");
-    const r1 = await 加联系人(乙, [{ kind: "whatsapp", value: "+86 139 0000 1603" }]);
+    const r1 = await 加联系人(乙, [{ kind: "landline", value: "+86 139 0000 1603" }]);
     expect(r1).toMatchObject({ ok: false });
     expect((r1 as { error: string }).error).toContain("已经记在");
   });

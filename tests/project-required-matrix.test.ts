@@ -176,7 +176,7 @@ describe("节点必填按矩阵（真库）", () => {
     expect(还差(r, await 读必填数据(prisma as never, await 现(p.id)))).toEqual([]);
     // 没有分配记录，客户上有分配方式也算
     const q = await 项目({ channelId: 渠道.id, addrCountry: "德国", productNeeds: JSON.stringify(["常规标品"]) });
-    await prisma.customer.update({ where: { id: 客户 }, data: { assignWay: "自持" } });
+    await prisma.customer.update({ where: { id: 客户 }, data: { assignWay: "个人自持" } });
     expect(还差(r, await 读必填数据(prisma as never, await 现(q.id)))).toEqual([]);
   });
 

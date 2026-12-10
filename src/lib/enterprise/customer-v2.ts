@@ -9,7 +9,7 @@
  *   附件分类们 —— 联系人附件的两格：名片 / 相册；项目附件分类们 —— 项目附件的四格：合同 / 方案（项目方案，迁移 101 那批）/ 验收报告（M-必填-11）/ 其它
  *   内置号码种类 —— 号码类型字典（contactKind）默认几项分别记成 ContactMethod 的哪种 kind、按什么规矩验
  *   客户页摆法 —— 企业版项目模式下客户页留哪几块（待定 14：蓝留、黄移到项目、红不放）
- * 分配方式、号码类型、客户类型的选项本身在企业版字典（dict-kinds.ts 的 custAssign / contactKind / custType），设置里能改能加。
+ * 分配方式、号码类型、客户类型的选项本身在企业版字典（dict-kinds.ts 的 assign / contactKind / custType），设置里能改能加。
  */
 import { 验号码, type 号码类型 } from "./contact-format";
 import { 号键 } from "../phone";
@@ -231,6 +231,11 @@ export const 内置号码种类: readonly { kind: string; 验?: 号码类型 }[]
   { kind: "fax" },
   { kind: "telegram" },
 ];
+/**
+ * 已从号码类型里去掉的两类（T-0221，E-1107 第 6、9 题）：不能再新选 / 新存，库里老行（迁移前的过渡态）照认、显示老叫法、标「已停用」，
+ * 下拉里只给原来就带着它的那位联系人。WhatsApp 号码并入手机，Telegram 转备注，见 scripts/ent-t0221-contact-kinds.ts
+ */
+export const 已去掉的号码种类: ReadonlySet<string> = new Set(["whatsapp", "telegram"]);
 /** 自己加的号码类型存成 custom:<叫法> */
 export const 自定种类前缀 = "custom:";
 export const 号码上限 = 80;

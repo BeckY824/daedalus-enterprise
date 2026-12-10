@@ -1,0 +1,94 @@
+import { afterAll, beforeAll, expect, it } from "vitest";
+import { build, type Plugin } from "esbuild";
+import path from "node:path";
+import { chromium, type Browser } from "playwright";
+/* F-073 渠道页转化漏斗点不进去：总线索 / 商机 / 订单三层和「线索→商机」「商机→订单」两张转化率卡可点，去项目列表，带当前页筛出来的渠道 + 同口径时间段；
+   有效线索（项目列表筛不出来）和 MQL 有效率不可点，旁边 / 悬停里说明；手型 + 悬停下划线 */
+let browser: Browser, bundle: string;
+const plugin: Plugin = { name: "chan-funnel-link", setup(b) {
+  const stub = (filter: RegExp, code: string) => b.onResolve({ filter }, a => ({ path: a.path, namespace: "fixture", pluginData: code }));
+  stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){},push(){},replace(){},prefetch(){}});export const usePathname=()=>location.pathname;export const useSearchParams=()=>new URLSearchParams();");
+  stub(/^next\/link$/, "export default function L({prefetch,...p}){return <a {...p}/>}");
+  b.onLoad({ filter: /.*/, namespace: "fixture" }, a => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
+} };
+beforeAll(async () => {
+  bundle = (await build({ stdin: { contents: `
+    import React from 'react';import {createRoot} from 'react-dom/client';import {App,ConfigProvider} from 'antd';import zhCN from 'antd/locale/zh_CN';
+    import ChannelDash from '@/app/(app)/channels/ChannelDash';
+    const 空={线索:0,已判定:0,有效:0,商机:0,订单:0,成交:[],投入:[],起线索:0,起有效:0,起转商机:0};
+    const 实={...空,线索:10,已判定:5,有效:3,商机:4,订单:2,起线索:10,起有效:3,起转商机:4};
+    const 渠道们=(window.__n===1?['c0']:['c0','c1','c2']).map((id)=>({id,name:'渠道'+id,attr:null,channelOwnerName:'—',投入数:1}));
+    const 份=Object.fromEntries(渠道们.map((c)=>[c.id,实]));
+    const 底数={本月:份,本季:份,全部:份};
+    createRoot(document.getElementById('root')).render(<ConfigProvider locale={zhCN}><App>
+      <ChannelDash 渠道们={渠道们} 底数={底数} 筛了负责人={false} 能录={false} 看详情={()=>{}}/>
+    </App></ConfigProvider>);
+  `, loader: "tsx", resolveDir: process.cwd() }, bundle: true, write: false, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, define: { "process.env.NODE_ENV": '"production"' }, plugins: [plugin], logLevel: "silent" })).outputFiles[0].text;
+  browser = await chromium.launch();
+}, 120_000);
+afterAll(async () => { await browser?.close(); });
+
+async function open(width: number, n = 3) {
+  const page = await browser.newPage({ viewport: { width, height: 900 } }); page.setDefaultTimeout(5000);
+  const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
+  await page.route("http://dash.test/**", r => r.fulfill({ contentType: "text/html", body: `<meta charset='utf-8'><div id='root' style='width:${width - 268}px;padding:0 24px;margin-left:220px'></div>` }));
+  await page.goto("http://dash.test"); await page.addStyleTag({ path: path.resolve("src/app/globals.css") });
+  await page.evaluate((x) => { (window as unknown as { __n: number }).__n = x; }, n);
+  await page.addScriptTag({ content: bundle });
+  await page.locator(".chan-dash-fun").waitFor();
+  return { page, errors };
+}
+const 参 = (href: string) => new URL(href, "http://x").searchParams;
+
+for (const 宽 of [1366, 1024]) {
+  it(`${宽}：只有总线索是链接，带渠道名单；有效线索 / 商机 / 订单不是链接、有 ⓘ`, async () => {
+    const { page, errors } = await open(宽);
+    try {
+      const 链 = page.locator(".chan-dash-fun a.chan-dash-fun-link");
+      expect(await 链.count()).toBe(1);
+      const hrefs = await 链.evaluateAll((els) => els.map((e) => e.getAttribute("href")!));
+      for (const h of hrefs) { expect(h.startsWith("/projects?")).toBe(true); expect(参(h).get("channelIds")).toBe("c0,c1,c2"); }
+      expect(参(hrefs[0]).get("phase")).toBeNull();
+      // 商机 / 订单层是「到过」口径，项目列表筛不出来：不可点，旁边有 ⓘ 说明
+      for (const [i, 名] of [[2, "商机"], [3, "订单"]] as const) {
+        const li = page.locator(".chan-dash-fun li").nth(i);
+        expect(await li.locator("a").count()).toBe(0);
+        expect(await li.getByLabel(`${名}为什么不能点开`).count()).toBe(1);
+      }
+      // 有效线索：不是链接、旁边有「为什么不能点开」
+      const 有效 = page.locator(".chan-dash-fun li").nth(1);
+      expect(await 有效.locator("a").count()).toBe(0);
+      expect(await 有效.getByLabel("有效线索为什么不能点开").count()).toBe(1);
+      // 两张转化率卡：线索→商机、商机→订单可点；MQL 有效率不可点
+      const 卡 = page.locator(".chan-dash-tiers > *");
+      expect(await 卡.count()).toBe(3);
+      expect(await 卡.nth(0).evaluate((e) => e.tagName)).toBe("DIV");
+      expect(await 卡.nth(1).evaluate((e) => e.tagName)).toBe("DIV");
+      expect(await 卡.nth(2).evaluate((e) => e.tagName)).toBe("DIV");
+      // 手型；悬停有下划线
+      expect(await 链.first().evaluate((e) => getComputedStyle(e).cursor)).toBe("pointer");
+      await 链.first().hover();
+      expect(await 链.first().evaluate((e) => getComputedStyle(e).textDecorationLine)).toContain("underline");
+      // 不溢出、漏斗行不撑破
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+      expect(errors).toEqual([]);
+    } finally { await page.close(); }
+  });
+}
+
+it("切到本月：总线索带创建时间段；只剩一个渠道走 channelId", async () => {
+  const { page, errors } = await open(1366, 1);
+  try {
+    const 链 = page.locator(".chan-dash-fun a.chan-dash-fun-link");
+    expect(参((await 链.nth(0).getAttribute("href"))!).get("channelId")).toBe("c0");
+    expect(参((await 链.nth(0).getAttribute("href"))!).get("channelIds")).toBeNull();
+    expect(参((await 链.nth(0).getAttribute("href"))!).get("createdFrom")).toBeNull();
+    await page.getByText("本月", { exact: true }).first().click();
+    await page.waitForTimeout(300);
+    const 总 = 参((await 链.nth(0).getAttribute("href"))!);
+    expect(总.get("createdFrom")).toMatch(/^\d{4}-\d{2}-01$/);
+    expect(总.get("onlyNew")).toBe("1");
+    expect(await 链.count()).toBe(1);
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});
