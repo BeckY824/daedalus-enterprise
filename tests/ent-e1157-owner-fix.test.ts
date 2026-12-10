@@ -124,6 +124,7 @@ describe("写入", () => {
   it("③ 商机走放回公海；订单没开关不写、开了才写", async () => {
     const c1 = await 客(市场);
     const 商 = await 项(c1.id, 市场, "商机", "方案敲定");
+    await prisma.contact.create({ data: { customerId: c1.id, name: "联系人甲", phone: "13912345678" } });
     const c2 = await 客(市场);
     const 订 = await 项(c2.id, 市场, "订单", "生产备货");
     const v = await 校验([行(商, "退回公海"), 行(订, "退回公海")]);
