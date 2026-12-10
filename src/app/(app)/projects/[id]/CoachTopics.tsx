@@ -12,7 +12,7 @@ import { useRouter } from "next/navigation";
 import { Button, Drawer, Dropdown, Grid, Input, Modal, Tag, type MenuProps } from "antd";
 import { AudioOutlined, DownOutlined } from "@ant-design/icons";
 import { fmtDateTime } from "@/lib/utils";
-import { 教练发起标签, 主题标题上限, 主题内容上限, 回复上限 } from "@/lib/enterprise/coach-topic";
+import { 发起标, 主题标题上限, 主题内容上限, 回复上限 } from "@/lib/enterprise/coach-topic";
 import type { 项目主题们, 主题给界面 } from "@/lib/enterprise/coach-topic-db";
 import { 发主题动作, 回复主题动作, 关闭主题动作, 删主题动作 } from "../../customers/[id]/coach-topic-actions";
 import { 动作出错话 } from "@/lib/stale-deploy";
@@ -197,7 +197,7 @@ function TopicItem({ t }: { t: 主题给界面 }) {
   return (
     <div className={`cth-item${t.status === "待回复" ? " cth-wait" : ""}`} id={`coach-topic-${t.id}`} data-testid="coach-topic">
       <div className="cth-head">
-        <Tag color="purple" bordered={false}>{教练发起标签}</Tag>
+        <Tag color="purple" bordered={false}>{发起标(t.作者.身份)}</Tag>
         {t.录音 && <Tag className="cth-rec-tag" icon={<AudioOutlined />} data-testid="coach-topic-rec">{录音点评标签}</Tag>}
         <Tag color={状态色[t.status]}>{t.status}</Tag>
         <span className="cth-meta">@{t.node || "—"} · {fmtDateTime(t.createdAt)}{t.录音?.时长毫秒 ? ` · 录音 ${读时长(t.录音.时长毫秒)}` : ""}</span>
