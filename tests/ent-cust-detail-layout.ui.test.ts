@@ -193,14 +193,14 @@ it("1024 / 1280 / 1366：不横滚、卡不出栏、模块互不重叠", async (
         const 叠 = Math.min(a.右, c.右) - Math.max(a.左, c.左) > 1 && Math.min(a.下, c.下) - Math.max(a.上, c.上) > 1;
         expect(叠, `${w} ${a.名} × ${c.名}`).toBe(false);
       }
-      // 同一栏的模块上下排开、不叠，也不许「贴死」：白卡之间留缝 ≥ 10（实际 14）。
+      // 同一栏的模块上下排开、不叠，也不许「贴死」：白卡之间留缝 ≥ 8（12-08 起同首页 --shell-card-gap）。
       // 11-23 D-2 方案 A「不画卡、靠线分开」删了，左栏中栏都是白卡
       for (const 栏 of ["左", "中"]) {
         const 列 = 有.filter(m => m.栏 === 栏).sort((a, c) => a.上 - c.上);
         for (let i = 1; i < 列.length; i++) {
           const 名 = `${w} ${列[i - 1].名} → ${列[i].名}`, 缝 = 列[i].上 - 列[i - 1].下;
           expect(缝, 名).toBeGreaterThanOrEqual(-0.5);
-          expect(缝, `${名} 卡与卡的缝`).toBeGreaterThanOrEqual(10);
+          expect(缝, `${名} 卡与卡的缝`).toBeGreaterThanOrEqual(8);
         }
       }
       expect(errors).toEqual([]);

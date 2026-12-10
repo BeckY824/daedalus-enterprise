@@ -1,17 +1,16 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { cloneElement, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useRouter, usePathname, useSearchParams } from "next/navigation";
 import { motion, useReducedMotion } from "motion/react";
 import { 要跟Context, 要跟未到 } from "./FollowDue";
 import { 我Provider } from "@/lib/me-client";
 import Link from "next/link";
-import { Layout, Avatar, Dropdown, Button, Badge, Tooltip } from "antd";
+import { Layout, Avatar, Dropdown, Button, Badge } from "antd";
 import {
   SearchOutlined,
   HomeOutlined,
   DashboardOutlined,
-  MessageOutlined,
   ShareAltOutlined,
   TeamOutlined,
   ContactsOutlined,
@@ -32,10 +31,10 @@ import type { SessionUser } from "@/lib/auth";
 import type { 演示组 } from "@/lib/enterprise/demo-switch";
 import type { LoginResult } from "@/app/login/actions";
 import { avatarColor, initial, AVATAR_TEXT } from "@/lib/utils";
+import UserAvatar from "./UserAvatar";
 import Logo from "./Logo";
 import UpdateRow from "./UpdateRow";
 import WhatsNew from "./WhatsNew";
-import AiTasks from "./AiTasks";
 import AiDock from "./AiDock";
 import AiFab from "./AiFab";
 import { 浮标显示 } from "@/lib/enterprise/ai-fab";
@@ -45,10 +44,11 @@ import { 按设置筛, type 预热设置 } from "@/lib/nav-prewarm";
 import type { ModelOption } from "@/lib/llm";
 import FeedbackButton from "./FeedbackButton";
 import FeedbackReplyToast from "./feedback/FeedbackReplyToast";
+import { useKeyboardLift } from "@/lib/useKeyboardLift";
 import { AiMeterBar } from "./AiCost";
 import RailResizer from "./RailResizer";
 import CommandBar from "./CommandBar";
-import type { 全局搜索结果 } from "@/app/(app)/global-search";
+import type { 全局搜索结果, 搜到的一条 } from "@/app/(app)/global-search";
 import Shortcut, { useModifierKey } from "./Shortcut";
 import { useBusiness } from "@/lib/business-client";
 import { DockOpenContext, useNarrow, usePageOwnsCmdK } from "@/lib/roster";
@@ -127,6 +127,8 @@ type Props = {
   演示换人?: (userId: string) => Promise<LoginResult>;
   /** 企业版项目模式的全局搜索（U-项目-04，app/(app)/global-search.ts）：layout 传进来，原样交给 ⌘K 跳转单 */
   全局搜索?: (q: string) => Promise<全局搜索结果>;
+  /** ⌘K 空态「最近访问的客户」（K2-6）：浏览器只记 id，名字由服务端按权限现查 */
+  最近客户?: (ids: string[]) => Promise<搜到的一条[]>;
   /** 企业版切换视图（M-权限-08）：只有总管理员拿得到，按业务角色分组列人（lib/enterprise/view-as-menu.ts） */
   视图名单?: 演示组[] | null;
   /** 和视图名单一起给：服务端 action（app/(app)/view-as-actions.ts） */
@@ -199,7 +201,8 @@ function 要跟话(v: 要跟数据): { 数: number; 说法: string } {
   return { 数, 说法: 数 > 0 ? `要跟 ${数} 条${v.逾期 > 0 ? `（逾期 ${v.逾期}）` : ""}` : "" };
 }
 
-export default function AppShell({ user, workspace, 收藏 = [], 项目收藏 = [], 计数 = {}, 要跟, desktop, 反馈去向, 企业版项目 = false, 有开票入口 = false, 企业版 = false, 通知未读, 产品名 = "Daedalus CRM", pane, ai, 成员名, 演示名单, 演示换人, 全局搜索, 视图名单, 视图换人, 视图退出, 正在视图, 预热 = "全部", children }: Props) {
+export default function AppShell({ user, workspace, 收藏 = [], 项目收藏 = [], 计数 = {}, 要跟, desktop, 反馈去向, 企业版项目 = false, 有开票入口 = false, 企业版 = false, 通知未读, 产品名 = "Daedalus CRM", pane, ai, 成员名, 演示名单, 演示换人, 全局搜索, 最近客户, 视图名单, 视图换人, 视图退出, 正在视图, 预热 = "全部", children }: Props) {
+  useKeyboardLift();
   // 列表记的勾选、筛选、地址按人分（lib/list-return.ts，#381）：子组件渲染前先报现在是谁；幂等，换人后下一次渲染就换键
   // 只在浏览器里报：服务端渲染时这是整个进程共用的模块变量，各请求会串
   if (typeof window !== "undefined") 设列表主人(user.id);
@@ -270,8 +273,7 @@ export default function AppShell({ user, workspace, 收藏 = [], 项目收藏 = 
   };
   /**
    * 壳里按 ⌘, 或点菜单里的「设置」：**由这边 push**，不是壳去 loadURL。
-   * 软导航才命中拦截路由（@modal/(.)settings），设置才是盖在当前页上的那一层——
-   * 否则同一个「设置」从菜单进是整页、从账号菜单进是浮层，同一个标签两种样子。
+   * 设置是普通整页（12-07 起不再有浮层），这里 push 软导航就够，不刷整个壳。
    * 网页版没有这座桥，这个 effect 什么都不做。
    */
   useEffect(() => window.desktopNav?.onGo((路径) => router.push(路径)), [router]);
@@ -389,6 +391,8 @@ export default function AppShell({ user, workspace, 收藏 = [], 项目收藏 = 
     set去向(null);
   }
   const 亮项 = 去向 ?? selectedKey;
+  /** 左栏「设置」项的高亮：地址在 /settings 上（整页或浮层都算） */
+  const 设置亮 = pathname === "/settings" || pathname.startsWith("/settings/");
 
   /*
     网页版左栏主组几项空闲时整页预热（10-27，lib/prefetch-full）：首页、客户、项目、跟进、数据每天来回切，
@@ -511,8 +515,8 @@ export default function AppShell({ user, workspace, 收藏 = [], 项目收藏 = 
 
   /**
    * 客户详情上左栏收成图标窄栏（11-12，lib/rail-mini.ts）：看的是底下那页，开设置浮层不跟着展开。
-   * 窄栏里字都藏了，每一项悬停、键盘聚焦时在右边冒出名字；宽栏时 title 为空，Tooltip 什么都不弹。
-   * 一直包着 Tooltip（不按窄不窄换外壳）：换外壳会让导航项整个重挂，选中底色那块就不滑了
+   * 窄栏里字都藏了；12-07 起各项不再冒悬浮提示，名字只在 aria-label 里。
+   * 带名 只补 key、不再包壳（Dropdown 要直接拿到按钮的 ref；也不按窄不窄换外壳）：换外壳会让导航项整个重挂，选中底色那块就不滑了
    */
   const 窄栏 = !小屏 && 左栏收窄(底下那页);
   /*
@@ -530,11 +534,8 @@ export default function AppShell({ user, workspace, 收藏 = [], 项目收藏 = 
     const t = window.setTimeout(() => set宽窄切换中(false), 400);
     return () => window.clearTimeout(t);
   }, [宽窄切换中, 窄栏]);
-  const 带名 = (key: string, 名: string, el: React.ReactElement) => (
-    <Tooltip key={key} title={窄栏 ? 名 : undefined} placement="right" trigger={["hover", "focus"]} mouseEnterDelay={0.2}>
-      {el}
-    </Tooltip>
-  );
+  // 12-07 用户：左导航各项不再冒黑色悬浮提示（占屏幕、用不到）；名字靠 aria-label 给读屏，折叠态也不弹
+  const 带名 = (key: string, _名: string, el: React.ReactElement) => cloneElement(el, { key });
   /** 左栏的一项（主导航和「更多」共用）。选中那块底色仍是同一块在各项之间滑（layoutId） */
   const 一项 = (n: (typeof nav)[number]) => 带名(n.key, n.label, (
     <Link
@@ -571,7 +572,7 @@ export default function AppShell({ user, workspace, 收藏 = [], 项目收藏 = 
           {(v) => {
             const { 数, 说法 } = 要跟话(v);
             return 数 > 0 && (
-              <span className="rail-count" title={!desktop && 企业版项目 ? `今天到期或逾期的跟进计划和待办 ${数} 条，点客户页顶上「跟进计划」看` : `${说法}${desktop ? "，和应用图标提示一致" : "，查看跟进计划中的逾期和今天"}`}>{数 > 99 ? "99+" : 数}</span>
+              <span className="rail-count" aria-description={!desktop && 企业版项目 ? `今天到期或逾期的跟进计划和待办 ${数} 条，点客户页顶上「跟进计划」看` : `${说法}${desktop ? "，和应用图标提示一致" : "，查看跟进计划中的逾期和今天"}`}>{数 > 99 ? "99+" : 数}</span>
             );
           }}
         </晚到>
@@ -694,8 +695,6 @@ export default function AppShell({ user, workspace, 收藏 = [], 项目收藏 = 
     onClick: ({ key }: { key: string }) => {
       if (key.startsWith("demo:")) void 换成(key.slice(5));
       if (key.startsWith("view:")) void 看成(key.slice(5));
-      // 软导航才会命中拦截路由（@modal/(.)settings），设置才是盖在当前页上的一层
-      if (key === "settings") router.push("/settings");
       if (key === "logout") void logout();
       if (key === "view-exit") void 退出看();
       if (key === "view-pick") set挑视图(true);
@@ -719,17 +718,7 @@ export default function AppShell({ user, workspace, 收藏 = [], 项目收藏 = 
       ...演示菜单,
       ...视图菜单,
       ...(正在视图 ? [{ key: "view-exit", icon: <LogoutOutlined />, label: "退出切换视图" }] : []),
-      { type: "divider" as const },
-      {
-        key: "settings",
-        icon: <SettingOutlined />,
-        label: (
-          <span className="rail-menu-row">
-            设置
-            {desktop && <kbd><Shortcut>⌘,</Shortcut></kbd>}
-          </span>
-        ),
-      },
+      // 「设置」不在账号菜单里了（12-07 用户）：入口挪到左栏账号行正上方（见 rail-foot），只留一个入口
       // 「更新记录」挪到左栏「检查更新」上面了（2026-10-04 用户：账号菜单只留设置和退出登录）
       { type: "divider" as const },
       { key: "logout", icon: <LogoutOutlined />, label: "退出登录", danger: true },
@@ -814,7 +803,7 @@ export default function AppShell({ user, workspace, 收藏 = [], 项目收藏 = 
         {/* 设计语言 HC-1（C13-A）：首页对话栏左边那颗「对话列表」在手机上开左抽屉——列表得挂上才开得出来（关着不占地方） */}
         {pathname === "/dashboard" && <槽位 名="pane" 有AI={Boolean(ai)}>{pane}</槽位>}
         {/* D28：跳转单挂上，顶栏搜索才开得出来 */}
-        <CommandBar 有AI={Boolean(ai)} 企业版项目={企业版项目} 全局搜索={全局搜索} />
+        <CommandBar 有AI={Boolean(ai)} 企业版项目={企业版项目} 全局搜索={全局搜索} 最近客户={最近客户} 用户id={正在视图 ? undefined : user.id} />
         <NavProgress />
       </Layout>
       </NavGoProvider></切换视图Provider>
@@ -881,26 +870,12 @@ export default function AppShell({ user, workspace, 收藏 = [], 项目收藏 = 
             ))}
           </div>
         )}
-        {/* 侧栏底部按设计稿只留三样：AI 任务、设置、账号。
+        {/* 侧栏底部只留设置、账号（「问一句」入口 12-07 用户要求删掉；⌘J 开 AI 面板、⌘K 命令栏的快捷键照旧）。
             原来还挂着一条「⌘K 跳转 / 提问」的说明和一个「待办」铃铛——
             快捷键的说明挪到了首页输入框下面（那儿才是用它的地方），
             逾期待办改由首页第一个信号「逾期跟进 N · 先处理」承担：
             那是一个带数字和去处的信号，比一个只有小红点的铃铛准。 */}
         <div className="rail-foot">
-          {/* AI 跑完了没有：跑着一条细进度，答完一行字、3 秒自己走。点一条回原处。
-              人切去别的应用了则由桌面端发系统通知（desktop/main.js 的 notify:show） */}
-          {/* AI 面板收着时的入口。原来是正文右边一条 44px 的窄边，笔记本上每张表都被它挤掉最右一列，
-              挪到这里就哪边都不占（见 AiDock 收起时那段）。首页就是对话本身，不用它 */}
-          {ai && !小屏 && !面板开着 && 底下那页 !== "/dashboard" && (
-            带名("ask", "问一句", (
-              <button type="button" className="rail-item rail-ask" onClick={() => 记住面板(true)} aria-label={`打开 AI 面板（${modifier}J）`}>
-                <MessageOutlined />
-                <b>问一句</b>
-                <span className="rail-ask-k"><Shortcut>⌘J</Shortcut></span>
-              </button>
-            ))
-          )}
-          <AiTasks 窄={窄栏} />
           <AiMeterBar />
           {/* 检查更新那一行（学 MonoCode 左下角）：常驻，写着当前版本；有新版变蓝、下载有进度、下好了点它重启 */}
           {/* 更新记录在「检查更新」上面（2026-10-04 用户）：一个看「改了什么」，一个管「有没有更新的」。
@@ -908,9 +883,23 @@ export default function AppShell({ user, workspace, 收藏 = [], 项目收藏 = 
               企业版先关（11-02 用户）：那是桌面端各版的说明，不是客户这套的 */}
           {desktop && !企业版 && <WhatsNew />}
           {desktop && <UpdateRow />}
-          {/* 「设置」不在左栏里了（2026-09-17）：它在账号菜单里，和 Claude / Codex 一样。
-              左栏那一列是**你工作的地方**——学员、商机、跟进；设置是偶尔去一趟的抽屉，
-              把它摆成和「学员」同级的一项，等于每天提醒你它存在。 */}
+          {/* 设置（12-07 用户：从账号菜单拿出来，放左栏账号行正上方）。样式同别的导航项；在 /settings 上（含浮层）高亮。
+              选中块这里是静态的一块（不带 layoutId）：滑动那一块只给上面的主导航，两处同 layoutId 会互相抢 */}
+          {带名("settings", "设置", (
+            <Link
+              href="/settings"
+              {...悬停取("/settings")}
+              aria-label="设置"
+              aria-current={设置亮 ? "page" : undefined}
+              className={`rail-item rail-settings${设置亮 ? " on" : ""}`}
+            >
+              {设置亮 && <span className="rail-on-bg" />}
+              <SettingOutlined />
+              <b>设置</b>
+              {desktop && <span className="rail-ask-k"><Shortcut>⌘,</Shortcut></span>}
+              <LinkPending />
+            </Link>
+          ))}
           {/* 账号这一行右端留给更新键：有新版才出现，没有就当它不存在，一行都不占。
               它不能嵌在账号按钮里面（按钮套按钮点不动），所以这一行是个 flex 容器，
               左边账号自己撑开、右边那枚圆键跟着。形状照 Codex：名字在左，圆键在右。 */}
@@ -920,9 +909,7 @@ export default function AppShell({ user, workspace, 收藏 = [], 项目收藏 = 
             <Dropdown placement="topLeft" trigger={["click"]} menu={userMenu}>
               {带名("me", user.name, (
                 <button type="button" className="rail-user" aria-label={`${user.name}，账号菜单`}>
-                  <Avatar size={24} style={{ background: avatarColor(user.name), color: AVATAR_TEXT, fontSize: 12, fontWeight: 600, flex: "none" }}>
-                    {initial(user.name)}
-                  </Avatar>
+                  <UserAvatar name={user.name} size={24} fontSize={12} />
                   {/* 名字长了就省略号收尾，不再把整行吃掉；右边那个小箭头是「这儿能点开」的唯一信号——
                       在它之前，这一行和一条静态的署名长得一模一样 */}
                   <b>{user.name}</b>
@@ -940,7 +927,7 @@ export default function AppShell({ user, workspace, 收藏 = [], 项目收藏 = 
       </nav>
 
       {/* ⌘K：跳页或问一句。挂在壳上，哪一页都在 */}
-      <CommandBar 有AI={Boolean(ai)} 企业版项目={企业版项目} 全局搜索={全局搜索} />
+      <CommandBar 有AI={Boolean(ai)} 企业版项目={企业版项目} 全局搜索={全局搜索} 最近客户={最近客户} 用户id={正在视图 ? undefined : user.id} />
       {/* 跳转等待条：新页慢于 150ms 才出，顶上 2px（lib/nav-pending.ts） */}
       <NavProgress />
       {/* 我们回了你的反馈、还没看：左下角一条轻提示（一次一条，可关） */}

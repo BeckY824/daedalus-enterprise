@@ -45,6 +45,10 @@ tests/src-no-date-literal-guard.test.ts
 tests/tests-no-date-literal-guard.test.ts
 tests/rule-map-fresh.test.ts
 tests/date-guard-scope.test.ts
+tests/settings-one-page.test.ts
+tests/settings-registry.test.ts
+tests/settings-groups.test.ts
 tests/col-label-guard.test.ts
+tests/ent-settings-global-search-guard.test.ts
 tests/capability-new-key-guard.test.ts
 tests/no-motion-setup-guard.test.ts

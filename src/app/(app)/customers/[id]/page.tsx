@@ -144,6 +144,8 @@ export default async function CustomerDetailPage({
     }
     return <RestrictedCustomerDetail key={id} 数据={受限} />;
   }
+  // 页面手里已有的客户行（负责人、公海标记）：下面 页面能改沟通 / 页面能删沟通 带上它们，不再各按 id 查一遍客户
+  const 已取客户行 = { salesOwnerId: customer.salesOwnerId, 在公海: !!customer.pool };
   // 叫你的那条已经做完 / 删了：照旧摆最早那条没做完的
   if (要看的计划 && customer.plans.length === 0) {
     customer.plans = await prisma.followPlan.findMany({ where: { customerId: id, done: false }, orderBy: [{ plannedAt: "asc" }, { id: "asc" }] });
@@ -240,8 +242,8 @@ export default async function CustomerDetailPage({
     企 ? 全部联系人idP.then(async (ids) => Object.fromEntries((await 附件个数(defaultClient, { contactIds: ids })).联系人)) : null,
     // 下面这几样原来在 JSX 里一个个 await，各等一轮库（11-01 速度闸门：按组织看那组客户详情超 300ms），并进来一起取
     // 沟通（11-09 M-权限-09 原口径）：改 = 身为负责人的管理，删 = 系统管理员或身为负责人的管理（lib/enterprise/follow-perm.ts，服务端 saveFollowUp / deleteFollowUp 同样拦）
-    企 ? 页面能改沟通(me, customer.id) : true,
-    企 ? 页面能删沟通(me, customer.id) : true,
+    企 ? 页面能改沟通(me, customer.id, 已取客户行) : true,
+    企 ? 页面能删沟通(me, customer.id, 已取客户行) : true,
     企 ? 页面字典("custStatus") : null,
     企 ? 页面可选项("contactTitle") : undefined,
     企 ? 页面可选项("custAttr") : undefined,

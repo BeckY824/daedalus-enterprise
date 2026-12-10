@@ -104,7 +104,7 @@ it("浮窗里还在查数据、正文一个字没出：换一步也跟着往下�
     // 人没滚（跟随中），容器停在顶上；正文没字、只多了一步
     await page.locator(".dock-body").evaluate((e) => { e.scrollTop = 0; });
     await page.waitForTimeout(300);
-    expect(await page.locator(".dock-body").evaluate((e) => e.scrollTop)).toBe(0);
+    expect(await page.locator(".dock-body").evaluate((e) => e.scrollTop)).toBeLessThan(3); // 12-07 头像 / 气泡后内容高度有半像素取整，不算拽
     await 渲(跑(n));
     await expect.poll(离底, { timeout: 2000 }).toBeLessThan(2);
   }
@@ -112,7 +112,7 @@ it("浮窗里还在查数据、正文一个字没出：换一步也跟着往下�
   await page.locator(".dock-body").evaluate((e) => { e.scrollTop = 0; });
   await 渲(跑(3));
   await page.waitForTimeout(300);
-  expect(await page.locator(".dock-body").evaluate((e) => e.scrollTop)).toBe(0);
+  expect(await page.locator(".dock-body").evaluate((e) => e.scrollTop)).toBeLessThan(3); // 12-07 头像 / 气泡后内容高度有半像素取整，不算拽
   expect(errors).toEqual([]);
   await page.close();
 });

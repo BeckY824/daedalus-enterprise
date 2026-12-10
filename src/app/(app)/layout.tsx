@@ -18,7 +18,7 @@ import ProfileSuggestLazy from "@/components/ProfileSuggestLazy";
 import { 自定产品名 } from "@/lib/enterprise/brand";
 import { 读演示名单 } from "@/lib/enterprise/demo-switch";
 import { 演示登录 } from "@/app/login/demo-actions";
-import { 全局搜索 } from "./global-search";
+import { 全局搜索, 最近客户 } from "./global-search";
 import { 读视图名单, 有切换视图, 视图身份说明 } from "@/lib/enterprise/view-as-menu";
 import { 当前视图 } from "@/lib/enterprise/view-as";
 import { 开始视图, 退出视图 } from "./view-as-actions";
@@ -55,7 +55,7 @@ export default async function AppLayout({
   /** 中栏。并行路由槽位 @pane/[[...slug]]，它是 page，每次导航都重算——
       别搬回这个 layout 里：layout 在客户端导航时不重新渲染，学员中栏就是这么消失的 */
   pane: React.ReactNode;
-  /** 浮层。并行路由槽位 @modal，目前只有设置（拦截 /settings）。没命中时是 default.tsx 的 null */
+  /** 浮层。并行路由槽位 @modal，12-07 起设置不再拦截，槽位恒为 default.tsx 的 null（留着登记口） */
   modal: React.ReactNode;
 }) {
   // JWT 有效但用户已被删除/停用时走这里：必须先清 Cookie 再回登录页，
@@ -171,6 +171,7 @@ export default async function AppLayout({
   // 到期只读那套机制还在 computeWritable 里，共享工作区靠 paidUntil 设在很远来绕过它——
   // 机制留着是因为运营台还要用它停用工作区，不是因为网页版还在计时。
 
+  const 企项目 = 企业版() && business.projectMode === true;
   return (
     <ShortcutProvider mac={/Macintosh|Mac OS|iPhone|iPad/.test(ua)}>
     <BusinessProvider value={business} timeZone={businessTimeZone()}>
@@ -198,7 +199,8 @@ export default async function AppLayout({
         演示名单={演示名单}
         演示换人={演示登录}
         // ⌘K 顺带搜客户、项目、联系人（U-项目-04）：只在企业版项目模式给，范围按角色走（global-search.ts）
-        全局搜索={企业版() && business.projectMode === true ? 全局搜索 : undefined}
+        全局搜索={企项目 ? 全局搜索 : undefined}
+        最近客户={企项目 ? 最近客户 : undefined}
         视图名单={视图名单}
         视图换人={开始视图}
         视图退出={退出视图}

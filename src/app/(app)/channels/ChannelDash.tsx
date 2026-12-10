@@ -7,9 +7,9 @@
  * 服务端按那一段多算一份。市场成员 / 市场管理多一段「进公海」（P-界面-09），只读、不跳公海。
  * 颜色都取主题变量；字一律正文色 / 次要色，不拿系列色写字。
  */
-import { useEffect, useMemo, useState, useTransition, type ReactNode } from "react";
+import { Fragment, useEffect, useMemo, useState, useTransition, type ReactNode } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { Segmented, Tooltip } from "antd";
+import { Modal, Segmented, Tooltip } from "antd";
 import { 合计文字, 合计缩写 } from "@/lib/currency";
 import CustomRangePicker from "@/components/CustomRangePicker";
 import { 读日期段, type 日期段 } from "@/lib/custom-date-range";
@@ -55,7 +55,10 @@ const 缩写格 = (合计: { 币种: string; 合计: number }[]) => (
 );
 /** 金额窄格：缩写，每个币种一段不拆行 */
 const 缩写段 = (合计: { 币种: string; 合计: number }[]) =>
-  合计缩写(合计).split(" · ").map((x, i) => <span key={i} className="chan-amt">{i ? " · " : ""}{x}</span>);
+  合计缩写(合计).split(" · ").map((x, i, 全) => (
+    // 「 ·」跟在前一段后面、段与段之间留一个能换行的空格：币种一多整段换到下一行，不再整串不折压到右边的格（12-08 3704 实操）
+    <Fragment key={i}>{i ? " " : ""}<span className="chan-amt">{x}</span>{i < 全.length - 1 ? " ·" : ""}</Fragment>
+  ));
 
 export default function ChannelDash({
   渠道们,
@@ -137,23 +140,41 @@ export default function ChannelDash({
   const 有效率叫 = 判开 ? "SQL 有效率（销售验证）" : "有效率";
   const 转商机分母 = k.转商机.分母 === "有效线索" ? "到商机 ÷ 有效线索" : "到商机 ÷ 线索";
   const 投入空 = k.投入.length === 0;
+  // 成交额两行：主币大号 + 副行「+ 外币 · 按进订单时间」；只有一种币时副行只留口径
+  const 成交段 = 合计缩写(k.成交).split(" · ");
+  const 成交主 = 成交段.length > 1 ? k.成交.slice(0, 1) : k.成交;
+  const 成交副行 = 成交段.length > 1 ? `+ ${成交段.slice(1).join(" · ")} · 按进订单时间` : "按进订单的时间";
   const 环合计 = k.环?.段.reduce((s, x) => s + x.数, 0) ?? 0;
   const 榜顶 = k.榜[0]?.线索 ?? 0;
   // 线索榜默认 TOP5，「展开全部」摆这一档、这批渠道（看得到的范围）里有新线索的全部渠道（员工反馈 #5）；切档不收起
   const [榜全开, set榜全开] = useState(false);
   const 榜能展开 = k.榜.length > 榜最多;
-  const 榜摆 = 榜全开 && 榜能展开 ? k.榜 : k.榜.slice(0, 榜最多);
+  const 榜摆 = k.榜.slice(0, 榜最多);
+  const 榜行 = (x: (typeof k.榜)[number]) => {
+    // 数字点进去：这个渠道 + 同一段创建时间（11-11）；项目列表里一条没有、全在公海的直接去公海页。对不上的悬停里拆开说
+    const 链 = { 列表: 榜链接(x.id, 时段, "列表"), 公海: 榜链接(x.id, 时段, "公海") };
+    const 去 = x.名单 && x.名单.列表 === 0 && x.名单.公海 > 0 ? 链.公海 : 链.列表;
+    const 数字 = <Link href={去} className="chan-dash-top-n"><b>{数(x.线索)}</b><LinkPending /></Link>;
+    return (
+      <li key={x.id}>
+        <button type="button" className="link-plain chan-dash-ell" onClick={() => 看详情(x.id)}>{x.name}</button>
+        {/* 条宽：按 5% 一档给类 */}
+        <span className="chan-dash-top-bar"><i className={宽类(榜顶 ? x.线索 / 榜顶 : 0)} /></span>
+        {名单段(x.线索, x.名单) ? <Tooltip title={<RosterNote 总数={x.线索} 名单={x.名单} channelId={x.id} 链={链} />}>{数字}</Tooltip> : 数字}
+      </li>
+    );
+  };
   // TOP5 点进去带的创建时间段（北京日）：和这一档数线索的那一段一样
   const 时段 = 看板时段(期, new Date(), 显段);
   /** 卡片上「含公海 M 条」：带了名单才写数，没带只写口径 */
   const 含公海 = (m: number | undefined) => (m === undefined ? "含公海" : `含公海 ${数(m)} 条`);
 
-  // 右侧写到这一层的转化率（P-渠道-19/20/21，和 KPI、三层转化率同一个数），流失率进悬停（C-新2）；比例算法不动
+  // 主漏斗只画 总线索 → 商机 → 订单：柱宽 = 数值 ÷ 总线索（小值给最小可见宽）；MQL 是从属行，不是漏斗一层。右侧写到这一层的转化率，流失率进悬停
+  const 漏斗宽 = (n: number) => `chan-w${Math.min(100, Math.max(15, Math.round((k.线索 > 0 ? n / k.线索 : 0) * 20) * 5))}`;
   const 漏斗 = [
-    { 名: "总线索", 值: 数(k.线索), 旁: null as string | null, 说: null as string | null, 比: null as number | null },
-    { 名: "有效线索", 值: k.已判定 ? 数(k.有效) : "—", 旁: `${有效率叫} ${百分(k.有效率)}`, 说: `有效线索 ÷ 已判定（已判定 ${数(k.已判定)} 条）`, 比: k.已判定 ? k.有效率 : null },
-    { 名: "商机", 值: 数(k.商机), 旁: 差(k.转商机.比例), 说: `按 ${转商机分母} 算，只看从线索起步的（导入时就是商机、订单的不算）`, 比: k.转商机.比例 },
-    { 名: "订单", 值: 数(k.订单), 旁: 差(k.转订单), 说: "按 订单 ÷ 商机 算", 比: k.转订单 },
+    { 名: "总线索", 值: 数(k.线索), 宽: 漏斗宽(k.线索), 旁: null as string | null, 说: null as string | null, 比: null as number | null },
+    { 名: "商机", 值: 数(k.商机), 宽: 漏斗宽(k.商机), 旁: 差(k.转商机.比例), 说: `按 ${转商机分母} 算，只看从线索起步的（导入时就是商机、订单的不算）`, 比: k.转商机.比例 },
+    { 名: "订单", 值: 数(k.订单), 宽: 漏斗宽(k.订单), 旁: 差(k.转订单), 说: "按 订单 ÷ 商机 算", 比: k.转订单 },
   ];
   const 预警头数 = k.预警.length ? <span className="chan-count">（{k.预警.length}）</span> : null;
   const 时段钮 = (
@@ -186,14 +207,14 @@ export default function ChannelDash({
       ) : (
       <>
       <div className="chan-dash-kpi">
-        <div className="chan-dash-k">
+        <div className="chan-dash-k ch-kpi-cell">
           <span className="chan-dash-kk">总线索</span>
           <span className="chan-dash-kv">{滚数(k.线索, "线索")}</span>
           {/* 跨渠道的合计：项目列表按渠道只能单选，只带时间段的链接会混进别的渠道、没渠道的项目，所以这里不链（TOP5 每行能点） */}
           <span className="chan-dash-ks">按项目创建时间，{含公海(k.公海?.线索)}</span>
           <Tooltip trigger={["hover", "focus"]} title={总线索悬停(k.关联线索, k.已流失, k.已转, k.线索)}><span tabIndex={0} className="chan-dash-ks chan-dash-eq">{总线索三项话(k.关联线索, k.已流失, k.已转)}</span></Tooltip>
         </div>
-        <div className="chan-dash-k">
+        <div className="chan-dash-k ch-kpi-cell">
           <span className="chan-dash-kk">{判开 ? "SQL 有效线索（销售验证）" : "MQL 有效线索"}</span>
           <span className="chan-dash-kv">{k.已判定 ? 滚数(k.有效, "有效") : "—"}</span>
           <span className="chan-dash-ks">{k.已判定 ? `${有效率叫} ${百分(k.有效率)} · ` : ""}已判定 {数(k.已判定)} 条</span>
@@ -204,7 +225,7 @@ export default function ChannelDash({
             </span>
           )}
         </div>
-        <div className="chan-dash-k">
+        <div className="chan-dash-k ch-kpi-cell">
           <span className="chan-dash-kk">
             商机
             <Tooltip trigger={["hover", "focus"]} title={`按头一回到商机（或直接到订单）的时间数，${含公海(k.公海?.商机)}。项目列表只能按创建时间筛，时间口径对不上，所以不链`}>
@@ -214,7 +235,7 @@ export default function ChannelDash({
           <span className="chan-dash-kv">{滚数(k.商机, "商机")}</span>
           <span className="chan-dash-ks">线索→商机 {百分(k.转商机.比例)}</span>
         </div>
-        <div className="chan-dash-k">
+        <div className="chan-dash-k ch-kpi-cell">
           <span className="chan-dash-kk">
             订单
             <Tooltip trigger={["hover", "focus"]} title={`按头一回进订单的时间数，${含公海(k.公海?.订单)}。项目列表只能按创建时间筛，时间口径对不上，所以不链`}>
@@ -224,12 +245,12 @@ export default function ChannelDash({
           <span className="chan-dash-kv">{滚数(k.订单, "订单")}</span>
           <span className="chan-dash-ks">商机→订单 {百分(k.转订单)}</span>
         </div>
-        <div className="chan-dash-k">
+        <div className="chan-dash-k ch-kpi-cell">
           <span className="chan-dash-kk">成交额</span>
-          {缩写格(k.成交)}
-          <span className="chan-dash-ks">按进订单的时间</span>
+          {缩写格(成交主)}
+          <span className="chan-dash-ks">{成交副行}</span>
         </div>
-        <div className={`chan-dash-k${投入空 ? " chan-dash-k-empty" : ""}`}>
+        <div className={`chan-dash-k ch-kpi-cell${投入空 ? " chan-dash-k-empty" : ""}`}>
           <span className="chan-dash-kk">投入 / ROI</span>
           {!投入空 ? 缩写格(k.投入) : <span className="chan-dash-kv">—</span>}
           <span className="chan-dash-ks">{投入空 ? "待录入" : k.产出比 !== null ? `ROI ${k.产出比}` : k.产出比说明}</span>
@@ -251,17 +272,22 @@ export default function ChannelDash({
           <ol className="chan-dash-fun">
             {漏斗.map((x, i) => (
               <li key={x.名}>
-                <span className={`chan-dash-fun-bar chan-fun-l${i}`}>
-                  {x.名} <b>{x.值}</b>
+                <span className="chan-dash-fun-name">{x.名}</span>
+                <span className="chan-dash-fun-track" aria-hidden>
+                  <span className={`chan-dash-fun-bar chan-fun-l${i} ${x.宽}`} />
                 </span>
-                {x.旁 && (
-                  <Tooltip trigger={["hover", "focus"]} title={x.比 == null ? x.说 : `${x.说}；流失 ${百分(Math.max(0, 1 - x.比))}`}>
-                    <span className="chan-dash-fun-side" tabIndex={0}>→ {百分(x.比)}</span>
-                  </Tooltip>
-                )}
+                <span className="chan-dash-fun-val">
+                  <b>{x.值}</b>
+                  {x.旁 && (
+                    <Tooltip trigger={["hover", "focus"]} title={x.比 == null ? x.说 : `${x.说}；流失 ${百分(Math.max(0, 1 - x.比))}`}>
+                      <span className="chan-dash-fun-side" tabIndex={0}>→ {百分(x.比)}</span>
+                    </Tooltip>
+                  )}
+                </span>
               </li>
             ))}
           </ol>
+          <p className="chan-dash-fun-sub" data-testid="chan-dash-mql">MQL 有效 {k.已判定 ? 数(k.有效) : "—"} / 已判定 {数(k.已判定)} · 有效率 {百分(k.有效率)}</p>
         </div>
 
         {k.环 && (
@@ -334,15 +360,12 @@ export default function ChannelDash({
             <div className="chan-dash-tier">
               <b>{百分(k.有效率)}</b>
               <span>{判开 ? "SQL 有效率（销售验证）" : "MQL 有效率"}</span>
-              <small>有效线索 ÷ 已判定 {数(k.已判定)} 条</small>
+              <small title={`有效线索 ÷ 已判定 ${数(k.已判定)} 条`}>有效线索 ÷ 已判定 {数(k.已判定)} 条</small>
             </div>
             <div className="chan-dash-tier">
               <b>{百分(k.转商机.比例)}</b>
               <span>线索→商机</span>
-              <small>
-                {转商机分母}
-                {k.转商机.分母 === "总线索" ? `（已判定不到 ${Math.round(判够占比 * 100)}%）` : ""}
-              </small>
+              <small title={`${转商机分母}${k.转商机.分母 === "总线索" ? `（已判定不到 ${Math.round(判够占比 * 100)}%）` : ""}`}>{转商机分母}</small>
             </div>
             <div className="chan-dash-tier">
               <b>{百分(k.转订单)}</b>
@@ -352,32 +375,22 @@ export default function ChannelDash({
           </div>
         </div>
         <div className={`chan-dash-cell${收类("榜")}`}>
-          <div className="chan-dash-h">{榜全开 && 榜能展开 ? `线索排行（全部 ${k.榜.length} 个渠道）` : "线索 TOP5"}{收钮("榜", "线索 TOP5")}</div>
+          <div className="chan-dash-h">线索 TOP5{收钮("榜", "线索 TOP5")}</div>
           {k.榜.length === 0 ? (
             <p className="chan-dash-none">这段时间没有新线索</p>
           ) : (
             <>
-            <ul className={榜全开 && 榜能展开 ? "chan-dash-top chan-dash-top-all" : "chan-dash-top"} data-testid="chan-dash-top">
-              {榜摆.map((x) => {
-                // 数字点进去：这个渠道 + 同一段创建时间（11-11）；项目列表里一条没有、全在公海的直接去公海页。对不上的悬停里拆开说
-                const 链 = { 列表: 榜链接(x.id, 时段, "列表"), 公海: 榜链接(x.id, 时段, "公海") };
-                const 去 = x.名单 && x.名单.列表 === 0 && x.名单.公海 > 0 ? 链.公海 : 链.列表;
-                const 数字 = <Link href={去} className="chan-dash-top-n"><b>{数(x.线索)}</b><LinkPending /></Link>;
-                return (
-                  <li key={x.id}>
-                    <button type="button" className="link-plain chan-dash-ell" title={x.name} onClick={() => 看详情(x.id)}>{x.name}</button>
-                    {/* 条宽：按 5% 一档给类 */}
-                    <span className="chan-dash-top-bar"><i className={宽类(榜顶 ? x.线索 / 榜顶 : 0)} /></span>
-                    {名单段(x.线索, x.名单) ? <Tooltip title={<RosterNote 总数={x.线索} 名单={x.名单} channelId={x.id} 链={链} />}>{数字}</Tooltip> : 数字}
-                  </li>
-                );
-              })}
+            <ul className="chan-dash-top" data-testid="chan-dash-top">
+              {榜摆.map(榜行)}
             </ul>
             {榜能展开 && (
-              <button type="button" className="link-plain chan-dash-top-more" aria-expanded={榜全开} onClick={() => set榜全开((x) => !x)} data-testid="chan-dash-top-more">
-                {榜全开 ? "收起" : `展开全部（共 ${k.榜.length} 个渠道）`}
+              <button type="button" className="link-plain chan-dash-top-more" aria-expanded={榜全开} onClick={() => set榜全开(true)} data-testid="chan-dash-top-more">
+                {`查看完整排行（共 ${k.榜.length} 个渠道）`}
               </button>
             )}
+            <Modal open={榜全开 && 榜能展开} onCancel={() => set榜全开(false)} footer={null} width={520} destroyOnHidden title={`线索排行（全部 ${k.榜.length} 个渠道）`}>
+              <ul className="chan-dash-top chan-dash-top-all" data-testid="chan-dash-top-full">{k.榜.map(榜行)}</ul>
+            </Modal>
             </>
           )}
         </div>
@@ -416,13 +429,14 @@ export default function ChannelDash({
             <p className="chan-dash-none">这段时间没有进公海的线索</p>
           ) : (
             <ul className="chan-dash-pool-list">
+              <li className="chan-dash-pool-head" aria-hidden><span>渠道</span><span>进公海数</span><span>占比</span><span>主要退回原因</span></li>
               {进公海们.map((r) => {
                 const 明细 = 进公海明细(r);
-                const 头 = `进 ${数(r.进)} · 占 ${百分(r.占)}`;
                 return (
                   <li key={r.id}>
-                    <span className="chan-dash-ell" title={r.name}>{r.name}</span>
-                    <b title={`${r.name}：同期新建 ${数(r.线索)} 条线索，进公海 ${数(r.进)} 条`}>{头}</b>
+                    <span className="chan-dash-ell">{r.name}</span>
+                    <b title={`${r.name}：同期新建 ${数(r.线索)} 条线索，进公海 ${数(r.进)} 条`}>{数(r.进)}</b>
+                    <span className="chan-pool-pct" title={`占同期新建线索 ${百分(r.占)}`}>{百分(r.占)}</span>
                     <span className="chan-dash-ell chan-dash-pool-d" title={明细 || undefined}>{明细 || "—"}</span>
                   </li>
                 );

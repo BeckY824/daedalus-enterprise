@@ -8,7 +8,7 @@ import { requiredText, 电话格验, 跳到第一处 } from "@/lib/form-validati
 import OptionInput from "@/components/OptionInput";
 import { useEffect, useRef, useState } from "react";
 import SaveButton from "@/components/SaveButton";
-import { Alert, AutoComplete, Button, Col, Divider, Form, Input, Modal, Radio, Row, Select, Space, Spin, Tag, Typography } from "antd";
+import { Alert, AutoComplete, Button, Col, Divider, Form, Input, Modal, Segmented, Row, Select, Space, Spin, Tag, Typography } from "antd";
 import { PlusOutlined } from "@ant-design/icons";
 import { FOLLOW_STATUSES, DECISION_STATUSES } from "@/lib/constants";
 import { dayjs, 成员选项, 独自一人, 可选成员 } from "@/lib/utils";
@@ -910,17 +910,13 @@ function CustomerFormInner({
         {/* 推荐人：决定渠道归属与渠道负责人，两者由系统按规则自动计算。外贸模版不摆（推荐分佣链是教培那一套） */}
         {!外贸 && !企业 && (<>
         <Form.Item label="推荐人" style={{ marginBottom: 12 }}>
-          <Radio.Group
+          <Segmented
+            aria-label="推荐人"
             value={referrerType}
-            onChange={(e) => setReferrerType(e.target.value)}
-            optionType="button"
-            buttonStyle="solid"
+            onChange={(v) => setReferrerType(v as typeof referrerType)}
             size="small"
-          >
-            <Radio value="none">无（自然流量）</Radio>
-            <Radio value="channel">外部渠道</Radio>
-            <Radio value="customer">已有{b.customer}</Radio>
-          </Radio.Group>
+            options={[{ value: "none", label: "无（自然流量）" }, { value: "channel", label: "外部渠道" }, { value: "customer", label: `已有${b.customer}` }]}
+          />
         </Form.Item>
 
         {referrerType === "channel" && (

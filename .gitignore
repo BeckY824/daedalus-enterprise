@@ -54,6 +54,7 @@ test.db
 
 # Prisma 生成的客户端，由 `prisma generate` 产出，不进版本库
 /src/generated/
+/src/generated
 
 # 编辑过程中留下的备份文件
 *.bak

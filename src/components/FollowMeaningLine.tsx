@@ -1,7 +1,7 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
-import { Alert } from "antd";
+import { SchemeBar } from "@/components/SchemeC";
 import { hasVisibleText } from "@/lib/form-validation";
 import { 不算沟通的类型, 醒目无效话, 沟通意义提示, 判沟通无意义, 默认占位词, 首条状态of, type 沟通附件 } from "@/lib/enterprise/tri-state-quota";
 
@@ -76,7 +76,7 @@ export function 意义话of(p: 行参数 & { 附件?: 沟通附件 }, 判定: �
  */
 export function MeaningNote({ 话 }: { 话: string }) {
   if (!话.includes("不能保存")) {
-    return <Alert type="warning" showIcon role="note" data-testid="follow-meaning" title={`${话.replace(/，不算有效沟通$/, "")}。${醒目无效话}`} />;
+    return <SchemeBar kind="warn" label="无效沟通" testid="follow-meaning">{`${话.replace(/，不算有效沟通$/, "")}。${醒目无效话}`}</SchemeBar>;
   }
   return <div className="follow-meaning" role="note" data-testid="follow-meaning">{话}</div>;
 }
@@ -90,7 +90,7 @@ export function 首条状态条要出(内容: string | null | undefined, 类型:
   if (类型 && 不算沟通的类型.includes(类型)) return false;
   return hasVisibleText(内容) || !!(附件?.录音通话 || 附件?.聊天记录文件 || 附件?.图片);
 }
-/** 服务端会拦、而且拦的原因和状态条说的是同一个原因：只出状态条一句（末尾带「，不能保存」），不出两条相近的话 */
+/** 服务端会拦、而且拦的原因和状态条说的是同一个原因：只出状态条一句（标签已写「不能保存」，正文不再重复），不出两条相近的话 */
 export function 拦与状态同因(内容: string | null | undefined, 类型: string | null | undefined, 判定: 判定须知, 附件?: 沟通附件, 标题?: string | null, 复制?: boolean): boolean {
   if (!判定.拦 || !首条状态条要出(内容, 类型, 附件)) return false;
   const 拦 = 判沟通无意义(内容, 类型, { 附件, 标题, 占位词: 判定.占位词, 敷衍词: 判定.敷衍词, 门槛: 判定.门槛 });
@@ -105,9 +105,9 @@ export function 拦与状态同因(内容: string | null | undefined, 类型: st
 export function 首条状态条({ 内容, 类型, 判定, 附件, 并存, 同因拦, 复制 }: { 内容: string | null | undefined; 类型: string | null | undefined; 判定: 判定须知; 附件?: 沟通附件; 并存?: boolean; 同因拦?: boolean; 复制?: boolean }) {
   if (!首条状态条要出(内容, 类型, 附件)) return null;
   const 状 = 首条状态of(内容, 类型, { 占位词: 判定.占位词, 敷衍词: 判定.敷衍词, 门槛: 判定.门槛, 附件, 重复上一条: 复制 });
-  if (同因拦 && !状.算) return <Alert type="warning" showIcon role="note" className="follow-meaning-alert" data-testid="follow-meaning" title={`${状.话}，不能保存`} />;
+  if (同因拦 && !状.算) return <SchemeBar kind="err" label="不能保存" role="alert" testid="follow-meaning">{状.话}</SchemeBar>;
   if (状.算) return <div className="follow-meaning" role="note" data-testid={并存 ? "follow-first-status" : "follow-meaning-valid"}>{状.话}</div>;
-  return <Alert type="warning" showIcon role="note" className="follow-meaning-alert" data-testid={并存 ? "follow-first-status" : "follow-meaning"} title={状.话} />;
+  return <SchemeBar kind="warn" label="无效沟通" testid={并存 ? "follow-first-status" : "follow-meaning"}>{状.话}</SchemeBar>;
 }
 
 export default function FollowMeaningLine({ 判定, 只提示, 说结果, 附件, 复制, ...p }: 行参数 & {

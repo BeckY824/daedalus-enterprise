@@ -135,7 +135,7 @@ describe("财务开票列表", () => {
   it("接口只返回开票要的几样（客户 / 订单号 / 可开票金额及明细 / 开票状态）：没有沟通、提成、联系方式、负责人、备注", async () => {
     const r = await 以(财务, () => 读开票页(财务, {}));
     if (!r.ok) throw new Error("应该放行");
-    for (const 行 of r.行) expect(Object.keys(行).sort()).toEqual(["id", "客户", "取消不给", "已开票", "币种", "订单号", "可开票金额", "已手改", "合同金额", "居间费", "其他费用"].sort());
+    for (const 行 of r.行) expect(Object.keys(行).sort()).toEqual(["id", "客户Id", "客户", "取消不给", "已开票", "币种", "订单号", "可开票金额", "已手改", "合同金额", "居间费", "其他费用"].sort());
     const 文 = JSON.stringify(r);
     for (const 不该有 of ["13900000002", "机密备注", "沟通机密", "测试销售甲", "ownerId", "commission", "remark", "phone"]) expect(文).not.toContain(不该有);
   });
@@ -315,5 +315,71 @@ describe("勾 / 取消", () => {
     expect(await 以(财务, () => prisma.project.findUnique({ where: { id: 看不到的 } }))).toBeNull();
     expect(await 以(财务, () => prisma.project.findUnique({ where: { id: 看得到的 } }))).not.toBeNull();
     expect(await 以(财务, () => prisma.customer.findUnique({ where: { name: "编造客户二" } as never }).catch(() => null))).toBeNull();
+  });
+});
+
+describe("开票列表关键词搜索（服务端、跨页）", () => {
+  it("按客户名、项目名、客户编号命中；空词不过滤；和状态叠加；不放宽范围（公海、线索、丢单搜不出）", async () => {
+    const 搜 = async (词?: string, 状态?: string) => {
+      const r = await 以(财务, () => 读开票页(财务, { 关键词: 词, 状态 }));
+      if (!r.ok) throw new Error("应能进");
+      return r;
+    };
+    expect((await 搜("")).总数).toBe(3);
+    expect((await 搜("   ")).总数).toBe(3);
+    expect((await 搜()).总数).toBe(3);
+    expect((await 搜("客户二")).行.map((x) => x.订单号).sort()).toEqual(["编造订单三", "编造订单二"]);
+    expect((await 搜("订单一")).行.map((x) => x.订单号)).toEqual(["编造订单一"]);
+    // 客户编号：精确比
+    const c = await prisma.customer.findFirstOrThrow({ where: { name: "编造客户一" } });
+    await prisma.customer.update({ where: { id: c.id }, data: { customerNo: 777 } });
+    expect((await 搜("NO.00777")).行.map((x) => x.订单号)).toEqual(["编造订单一"]);
+    expect((await 搜("777")).总数).toBe(1);
+    // 范围不放宽：公海的、线索、丢单的名字搜不出
+    expect((await 搜("订单四")).总数).toBe(0);
+    expect((await 搜("线索五")).总数).toBe(0);
+    expect((await 搜("丢单六")).总数).toBe(0);
+    // 叠加状态
+    expect((await 搜("客户二", "yes")).总数).toBe(0);
+    expect((await 搜("客户二", "no")).总数).toBe(2);
+  });
+
+  it("客户在公海、项目名是号码型：片段搜不到、整号搜得到、显示仍是打码名；客户在公海但项目名是普通名的照旧按片段搜（不放宽）", async () => {
+    const 搜 = async (词: string) => {
+      const r = await 以(财务, () => 读开票页(财务, { 关键词: 词 }));
+      if (!r.ok) throw new Error("应能进");
+      return r;
+    };
+    const 池客户 = await prisma.customer.create({ data: { name: "编造公海客户", phone: "", salesOwnerId: 财务.id } });
+    await prisma.customerPool.create({ data: { customerId: 池客户.id, reason: "手动", at: new Date() } });
+    const 造 = (name: string) => prisma.project.create({ data: { name, customerId: 池客户.id, ownerId: 财务.id, creatorId: 财务.id, amount: 5, phase: "订单", node: "合同签订" } });
+    await 造("13912345678");
+    await 造("编造普通订单七");
+    // 片段（前段、中段、末段）搜不到号码型名
+    for (const 片 of ["139", "1234", "5678", "9123456"]) expect((await 搜(片)).总数).toBe(0);
+    // 整号（含分隔写法）搜得到，显示仍是打码名
+    for (const 整 of ["13912345678", "139 1234 5678"]) {
+      const r = await 搜(整);
+      expect(r.总数).toBe(1);
+      expect(r.行[0].订单号).not.toContain("13912345678");
+      expect(r.行[0].订单号).toMatch(/\*/);
+    }
+    // 客户在公海、项目名是普通名：片段照旧能搜到，显示原名
+    const 普 = await 搜("普通订单七");
+    expect(普.总数).toBe(1);
+    expect(普.行[0].订单号).toBe("编造普通订单七");
+    // 客户不在公海的号码型名：照旧片段搜得到
+    await prisma.project.create({ data: { name: "13700001111", customerId: (await prisma.customer.findFirstOrThrow({ where: { name: "编造客户一" } })).id, ownerId: 财务.id, creatorId: 财务.id, amount: 5, phase: "订单", node: "合同签订" } });
+    expect((await 搜("0000")).总数).toBe(1);
+  });
+
+  it("跨页命中：每页 10 条以外的订单也搜得到，总数是命中数", async () => {
+    const c = await prisma.customer.findFirstOrThrow({ where: { name: "编造客户一" } });
+    for (let i = 0; i < 25; i++) await prisma.project.create({ data: { name: `编造批量订单${String(i).padStart(2, "0")}`, customerId: c.id, ownerId: 财务.id, creatorId: 财务.id, amount: 1, phase: "订单", node: "合同签订" } });
+    const 页一 = await 以(财务, () => 读开票页(财务, { pageSize: 10 }));
+    expect(页一.ok && 页一.行.length).toBe(10);
+    const r = await 以(财务, () => 读开票页(财务, { 关键词: "批量订单24", pageSize: 10 }));
+    expect(r.ok && r.总数).toBe(1);
+    expect(r.ok && r.行[0].订单号).toBe("编造批量订单24");
   });
 });

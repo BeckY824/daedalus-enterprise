@@ -37,7 +37,7 @@ import { 主渠道显示名, 渠道显示名 } from "@/lib/enterprise/channel-ma
 import { 回公海文案 } from "@/lib/enterprise/recycle-text";
 import { 卡片小字, 拆出的流失of, 未填标签, type 项目行, type 看板一列, type 看板卡片 } from "@/lib/project/board";
 import { 客户页项目地址 } from "@/lib/project/customer-detail-href";
-import { 换客户页看法, 市场视图名 } from "@/lib/customers-view-pref";
+import { 换市场视图, 市场视图名, 市场视图参数 } from "@/lib/customers-view-pref";
 import type { 看板列 } from "@/lib/project/nodes";
 import { 待分配筛, 待分配筛名, 待分配筛说明, type 待分配数 } from "@/lib/enterprise/await-assign-core";
 import { 字典of, 结局叫法, 阶段与进程, 阶段们, 后售培育名, type 阶段, type 阶段字典, type 出口叫法改动 } from "@/lib/project/stage-dict";
@@ -263,7 +263,7 @@ export default function ProjectsView({
     return () => cancelAnimationFrame(帧);
   }, [高亮]);
   // 排序跟筛选一起记在地址栏（sort），翻页、改筛选都带着；每页条数（pageSize）由 翻页 记
-  const { f, setF, apply, 翻页: 按筛选翻页, reset, pending: 筛选中 } = useUrlFilters(新线索 ? "/leads" : 基址, { ...filters, sort: 排序 }, 每页);
+  const { f, setF, apply, 翻页: 按筛选翻页, reset, pending: 筛选中 } = useUrlFilters(新线索 ? "/leads" : 基址, { ...filters, sort: 排序 }, 每页, 换回客户列表 ? { [市场视图参数.键]: 市场视图参数.我分出去的 } : undefined);
   // 「项目标签」筛选的候选：第一次点开下拉才取，取过不再取；没取到（出错）下次点开再试
   const [标签项, set标签项] = useState<string[] | null>(null);
   const [标签取中, set标签取中] = useState(false);
@@ -440,14 +440,13 @@ export default function ProjectsView({
       // 挑不到人 / 暂不分配：不是出错，留在新线索等手动指派——原因写在这一行
       if (!res.ok) return void 记果({ [r.id]: { ok: false, error: res.error } });
       记果({ [r.id]: { ok: true, 接手人: res.接手人, 为什么: res.为什么 } });
-      // 6 秒内可撤销（原型 pr.autoone，P-界面-40）：撤销 = 整批还原（P-撤销-01）——负责人、待分配标记、提醒和卡点认领、
+      // 8 秒内可撤销（原型 pr.autoone，P-界面-40）：撤销 = 整批还原（P-撤销-01）——负责人、待分配标记、提醒和卡点认领、
       // 市场转销售连带过去的客户和活、分配记录都还回去（服务端按 还原单 核对留痕，leads/assign-actions.ts 撤销自动分配）。
       // 撤成了这一行的结果收起、列表刷新；被挡（又改过、过了时限、原负责人停用）撤销条原地写原因
       const 还原 = res.还原;
       if (还原) {
         showUndo({
           话: `「${r.name}」${分给了(res)}`,
-          毫秒: 6000,
           撤销: async () => {
             const x = await 撤销自动分配(r.id, 还原);
             if (x.ok) {
@@ -679,7 +678,7 @@ export default function ProjectsView({
      点「客户列表」记下并回客户列表。页头那颗「看板 / 列表」是原项目页自己的（这一视图内部两种形态），照原样留着；两颗字不一样，免得看成一回事 */
   const 换回切换 = 换回客户列表 ? (
     <div className="list-view-seg">
-      <Segmented<string> aria-label="客户列表 / 我分出去的" options={[...市场视图名]} value={市场视图名[1]} onChange={(v) => v === 市场视图名[0] && 换客户页看法("list", router, ["ownerId"])} />
+      <Segmented<string> className="mkt-seg-c" aria-label="客户列表 / 我分出去的" options={[...市场视图名]} value={市场视图名[1]} onChange={(v) => v === 市场视图名[0] && 换市场视图("list", router, ["ownerId"])} />
     </div>
   ) : null;
   const 筛选 = (<>
@@ -687,7 +686,6 @@ export default function ProjectsView({
     {切换进筛选 && <div className="list-view-seg">{看法钮}</div>}
     <Space wrap size={[10, 10]}>
       <ListSearch
-        width={240}
         placeholder={`项目名称 / ${b.customer}`}
         value={f.keyword}
         onChange={(v) => setF({ ...f, keyword: v })}
@@ -922,7 +920,7 @@ export default function ProjectsView({
                             <span className="pipe-card-o" style={异常 ? { color: "var(--danger-text)" } : undefined}>
                               {小字}
                             </span>
-                            <span className="pipe-card-a">{r.amountPending && 待核角标}{金额(订单展示金额(r).数, 订单展示金额(r).币种)}</span>
+                            {(订单展示金额(r).数 > 0 || r.amountPending) && <span className="pipe-card-a">{r.amountPending && 待核角标}{金额(订单展示金额(r).数, 订单展示金额(r).币种)}</span>}
                           </div>
                           {r.pooled ? (
                             <div className="pipe-card-m"><span className="pipe-card-o"><Tag style={{ marginInlineEnd: 0 }}>在公海</Tag></span></div>

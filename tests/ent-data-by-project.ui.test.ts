@@ -77,7 +77,7 @@ it("现在：项目的卡片、节点图、按负责人表，外币另说一句"
   const { page, errors } = await 打开("现在");
   const t = await page.locator("body").innerText();
   expect(t).toContain("项目现状与复盘");
-  for (const s of ["新线索", "商机", "订单", "异常状态", "各进程的项目", "按负责人", "公海里还有 2 个", "全周期漏斗", "另有 1 个进行中的项目不是 CNY"]) expect(t).toContain(s);
+  for (const s of ["新线索", "商机", "订单", "异常状态", "各进程的项目", "按负责人", "公海里还有 2 个", "全周期漏斗", "含 1 单外币未换汇"]) expect(t).toContain(s);
   expect(t).toContain("交付结清 5");
   // 结局分布线索流失拆出项目合并、重复线索（P-界面-66）：线索流失写减掉两样剩下的
   expect(t).toContain("线索流失 1 · 项目合并 1 · 重复线索 0 · ");
@@ -102,7 +102,7 @@ it("本月：新建 / 转商机 / 成功交付 / 没成，走势图，按负责�
 it("E-822：丢单 / 流失所在的现在、本月视图带「已排除历史导入 N 个项目」，N = 0 / 没传不显示", async () => {
   for (const view of ["现在", "本月"]) {
     const 有 = await 打开(view, true, 1280, false, "", 61628);
-    expect(await 有.page.locator("body").innerText()).toContain("已排除历史导入 61,628 个项目");
+    expect(await 有.page.locator("body").innerText()).toContain("已排除历史导入 61,628 个");
     expect(有.errors).toEqual([]); await 有.page.close();
     for (const n of [0, undefined]) {
       const 无 = await 打开(view, true, 1280, false, "", n);
@@ -145,6 +145,7 @@ it("后售培育那行（P-界面-65）：各进程的项目、线索瀑布悬�
   /** 悬停到某张图第几条（从上往下数，0 起）上，读提示框的字 */
   const 悬停 = async (卡名: string, 第几条: number, 条数: number, 上: number, 下: number) => {
     const c = page.locator(".rb-mod-card", { hasText: 卡名 }).locator("canvas").first();
+    await c.scrollIntoViewIfNeeded();
     const b = (await c.boundingBox())!;
     await page.mouse.move(b.x + b.width / 2, b.y + 上 + ((b.height - 上 - 下) / 条数) * (第几条 + 0.5));
     await page.waitForTimeout(150);
@@ -154,8 +155,8 @@ it("后售培育那行（P-界面-65）：各进程的项目、线索瀑布悬�
   expect(await 悬停("各进程的项目", 1, 15, 8, 4)).toMatch(/线索 · 后售培育\s*客户已有交付结清的项目/);
   expect(await 悬停("各进程的项目", 0, 15, 8, 4)).not.toContain("客户已有交付结清的项目");
   // 线索瀑布：潜客培育、后售培育、线索验证、线索推进、已转商机阶段、线索合计 6 条（grid 上 30 下 4）
-  expect(await 悬停("线索瀑布", 1, 6, 30, 4)).toMatch(/后售培育 · 共 \d+ 个\s*客户已有交付结清的项目/);
-  expect(await 悬停("线索瀑布", 0, 6, 30, 4)).not.toContain("客户已有交付结清的项目");
+  expect(await 悬停("线索瀑布", 1, 6, 84, 4)).toMatch(/后售培育 · 共 \d+ 个\s*客户已有交付结清的项目/);
+  expect(await 悬停("线索瀑布", 0, 6, 84, 4)).not.toContain("客户已有交付结清的项目");
   expect(errors).toEqual([]); await page.close();
   for (const v of ["现在", "本月"]) {
     const { page: 窄 } = await 打开(v, true, 390);

@@ -24,6 +24,16 @@ function 被截了(el: HTMLElement): boolean {
   return el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 1;
 }
 
+/** 区域 / 卡片 / 表单这类容器：本身不是「一段被截的字」 */
+const 整块区域 = '[role="region"], section, article, aside, main, form, .ant-card, .ant-card-body, .ant-collapse-content, .ant-collapse-panel, .rec-zone, .rec-card, .rec-col';
+
+/** 里面有好几行、好几个块的元素，不是一段字：带 data-tip（一行显示的多行文字）的除外 */
+export function 太像整块(el: HTMLElement): boolean {
+  if (el.matches("[data-tip]") || el.querySelector("[data-tip]")) return false;
+  const 字 = (el.innerText ?? "").trim();
+  return 字.split("\n").filter((行) => 行.trim()).length > 6;
+}
+
 function 找截了的(起: Element | null): HTMLElement | null {
   let el = 起 as HTMLElement | null;
   for (let i = 0; el && i < 往上找几层 && el !== document.body; i++, el = el.parentElement) {
@@ -31,7 +41,11 @@ function 找截了的(起: Element | null): HTMLElement | null {
     // 自己能滚的容器（列表外框、抽屉正文）不算「截」
     const s = getComputedStyle(el);
     if (s.overflowX === "auto" || s.overflowX === "scroll" || s.overflowY === "auto" || s.overflowY === "scroll") return null;
-    if (被截了(el) && (el.innerText ?? "").trim()) return el;
+    // 12-07：装着多条链接 / 按钮 / 列表项的外框（首页对话列表那种）被截只是裁掉了后面几条，不是一段字被截，不出整列标题的大浮层
+    if (el.querySelectorAll("a, button, li").length >= 2) continue;
+    // 整块区域（项目区、沟通区、卡片）自己溢出藏住了一截，不是「一段字被截了」：不拿整块的文字去弹浮层；往上也不再找
+    if (el.matches(整块区域)) return null;
+    if (被截了(el) && (el.innerText ?? "").trim()) return 太像整块(el) ? null : el;
   }
   return null;
 }
@@ -88,7 +102,15 @@ export default function TruncTip() {
       const vh = document.documentElement.clientHeight;
       let top = r.top - t.height - 隔;
       if (top < 边) top = Math.min(r.bottom + 隔, vh - t.height - 边);
-      const left = Math.max(边, Math.min(r.left, vw - t.width - 边));
+      let left = Math.max(边, Math.min(r.left, vw - t.width - 边));
+      // K2-4：挂了 data-tip-side="right" 的（首页对话行，上方就是「+ 新建对话」）浮在右侧、与行垂直居中；右边放不下才回到上 / 下方
+      if (el.closest("[data-tip-side=right]")) {
+        const 右 = (el.closest("[data-tip-side=right]") as HTMLElement).getBoundingClientRect().right + 隔;
+        if (右 + t.width + 边 <= vw) {
+          left = 右;
+          top = Math.max(边, Math.min(r.top + (r.height - t.height) / 2, vh - t.height - 边));
+        }
+      }
       tip.style.left = `${Math.round(left)}px`;
       tip.style.top = `${Math.round(Math.max(边, top))}px`;
       el.setAttribute("aria-describedby", tip.id);

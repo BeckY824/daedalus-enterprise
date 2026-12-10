@@ -13,7 +13,7 @@ let browser: Browser; let bundle: string;
 const plugin: Plugin = { name: "invoicing-ui", setup(b) {
   const stub = (filter: RegExp, code: string) => b.onResolve({ filter }, a => ({ path: a.path, namespace: "stub", pluginData: code }));
   stub(/^next\/link$/, "import React from 'react';export default function L({href,prefetch,...p}){return <a href={href} {...p}/>}");
-  stub(/^next\/navigation$/, "export const useRouter=()=>({push(){},refresh(){},replace(){}});export const usePathname=()=>location.pathname;export const useSearchParams=()=>new URLSearchParams(location.search);");
+  stub(/^next\/navigation$/, "export const useRouter=()=>({push(u){window.__去=[...(window.__去||[]),u]},refresh(){},replace(){}});export const usePathname=()=>location.pathname;export const useSearchParams=()=>new URLSearchParams(location.search);");
   stub(/^@\/app\/\(app\)\/demo-data$/, "export const 查演示数据状态=async()=>({可灌:false,可清:false}),灌一套演示数据=async()=>({ok:true}),清除演示数据=灌一套演示数据;");
   stub(/^\.\/actions$/, "export const 勾开票列表=async(id,勾)=>{window.__点=[...(window.__点||[]),[id,勾]];return {ok:true,变了:true}};export const 改开票金额=async(id,值,因)=>{window.__改=[...(window.__改||[]),[id,值,因]];return {ok:true,变了:true}};");
   b.onLoad({ filter: /.*/, namespace: "stub" }, a => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
@@ -27,22 +27,25 @@ beforeAll(async () => {
       {id:'b',客户:'编造客户乙',订单号:'编造项目乙',可开票金额:1800,已手改:true,合同金额:2000,居间费:100,其他费用:null,币种:'USD',已开票:true,取消不给:null},
       {id:'c',客户:'编造客户丙',订单号:'编造项目丙',可开票金额:null,已手改:false,合同金额:null,居间费:50,其他费用:null,币种:'CNY',已开票:true,取消不给:'超过 30 天，请找系统管理员'},
     ];
-    createRoot(document.getElementById('root')).render(<App><InvoicingView 行={行} 总数={3} 页={1} 每页={20} 能勾={true} 条件={{status:'',createdFrom:'',createdTo:''}}/></App>);
+    const 覆盖=window.__覆盖||{};
+    createRoot(document.getElementById('root')).render(<App><InvoicingView 行={覆盖.行||行} 总数={覆盖.总数??3} 页={1} 每页={20} 能勾={true} 条件={覆盖.条件||{keyword:'',status:'',createdFrom:'',createdTo:''}}/></App>);
   `, loader: "tsx", resolveDir: process.cwd() }, bundle: true, write: false, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, define: { "process.env.NODE_ENV": '"production"' }, plugins: [plugin], logLevel: "silent" });
   bundle = r.outputFiles[0].text; browser = await chromium.launch();
 }, 120_000);
 afterAll(async () => { await browser?.close(); });
 
-async function 打开(宽: number): Promise<{ page: Page; errors: string[] }> {
+async function 打开(宽: number, 覆盖?: { 行?: unknown[]; 总数?: number; 条件?: Record<string, string> }): Promise<{ page: Page; errors: string[] }> {
   const page = await browser.newPage({ viewport: { width: 宽, height: 800 } }); page.setDefaultTimeout(5000);
   const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
   await page.route("http://inv.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root' style='padding:0 16px'></div>" }));
-  await page.goto("http://inv.test/"); await page.addScriptTag({ content: bundle });
+  await page.goto("http://inv.test/"); if (覆盖) await page.evaluate((v) => { (window as unknown as { __覆盖: unknown }).__覆盖 = v; }, 覆盖); await page.addScriptTag({ content: bundle });
   // 一行 + 省略号的规则在 globals.css（整份要过 tailwind，这里只取 .dl-one-line 那几条）
   const 规则 = fs.readFileSync("src/app/globals.css", "utf8").match(/^\.dl-one-line[^{]*\{[^}]*\}/gm);
   if (!规则?.length) throw new Error("globals.css 里没有 .dl-one-line");
-  await page.addStyleTag({ content: 规则.join("\n") });
-  await page.locator(".ant-table-row").first().waitFor();
+  const 开票规则 = fs.readFileSync("src/app/globals.css", "utf8").match(/^\.inv-[^{]*\{[^}]*\}/gm) ?? [];
+  const 令牌 = fs.readFileSync("src/app/globals.css", "utf8").match(/^\s*--r-(?:card|ctl): [^;]+;/gm) ?? [];
+  await page.addStyleTag({ content: `:root{${令牌.join("")}}\n${[...规则, ...开票规则].join("\n")}` });
+  if (!覆盖?.行) await page.locator(".ant-table-row").first().waitFor(); else await page.locator(".ant-table-wrapper").first().waitFor();
   return { page, errors };
 }
 
@@ -72,6 +75,9 @@ it("30 天内的取消键可点、超 30 天的灰着并写原因；点标为已
   expect(await 取消.nth(1).isDisabled()).toBe(true);
   expect(await 取消.nth(1).getAttribute("title")).toBe("超过 30 天，请找系统管理员");
   await page.getByRole("button", { name: "标为已开票" }).click();
+  // 先出轻确认，没点确认前不调动作（防误触）
+  expect(await page.evaluate(() => (window as unknown as { __点?: unknown }).__点)).toBeUndefined();
+  await page.locator(".ant-popover").getByRole("button", { name: "标为已开票" }).click();
   await expect.poll(() => page.evaluate(() => (window as unknown as { __点?: unknown }).__点)).toEqual([["a", true]]);
   expect(errors).toEqual([]);
   await page.close();
@@ -116,6 +122,68 @@ it("手改可开票金额：只有未开票的行有「改可开票金额」键�
   await 框.getByRole("button", { name: /保\s*存/ }).click();
   await expect.poll(() => page.evaluate(() => (window as unknown as { __改?: unknown }).__改)).toEqual([["a", 120000, "客户口头减免"]]);
   await page.getByRole("dialog").waitFor({ state: "detached" });
+  expect(errors).toEqual([]);
+  await page.close();
+});
+
+it("页头出订单总数和「计算公式说明」小胶囊，悬停出公式；金额悬停也出明细；手改的行多一句「已手动改为」", async () => {
+  const { page, errors } = await 打开(1280);
+  expect(await page.locator(".inv-total").innerText()).toBe("3 笔订单");
+  await page.locator(".inv-formula-pill").hover();
+  await page.locator(".inv-formula").waitFor();
+  expect(await page.locator(".inv-formula").innerText()).toContain("可开票金额 = 合同金额 − 居间费 − 其他费用");
+  await page.mouse.move(0, 0);
+  await page.locator(".ant-table-tbody tr.ant-table-row").nth(1).locator(".inv-tip").hover();
+  const 气泡 = page.locator("[role=note]:not(.inv-formula):has-text('合同金额')").last();
+  await 气泡.waitFor();
+  expect(await 气泡.innerText()).toContain("已手动改为");
+  expect(await 气泡.innerText()).toContain("原因见操作记录");
+  expect(errors).toEqual([]);
+  await page.close();
+});
+
+it("搜索框：打字停 300ms 后把关键词写进地址；有筛选时筛选条出「重置」，点了清掉条件", async () => {
+  const { page, errors } = await 打开(1280);
+  const 框 = page.getByPlaceholder(/搜客户名/);
+  await 框.fill("编造客户乙");
+  await expect.poll(() => page.evaluate(() => (window as unknown as { __去?: string[] }).__去)).toEqual(["/invoicing?pageSize=20&keyword=%E7%BC%96%E9%80%A0%E5%AE%A2%E6%88%B7%E4%B9%99"]);
+  expect(await page.locator(".list-reset.is-off").count()).toBe(0);
+  await page.locator(".list-reset").click();
+  await expect.poll(() => page.evaluate(() => (window as unknown as { __去?: string[] }).__去?.at(-1))).toBe("/invoicing?pageSize=20");
+  expect(await 框.inputValue()).toBe("");
+  expect(errors).toEqual([]);
+  await page.close();
+});
+
+it("没筛选时「重置」藏着；筛出 0 条：空态有可点的「重置筛选」，点了清掉搜索词回第 1 页", async () => {
+  const 条件 = { keyword: "没有的词", status: "yes", createdFrom: "", createdTo: "" };
+  const { page, errors } = await 打开(1280, { 行: [], 总数: 0, 条件 });
+  expect(await page.getByText("没有符合条件的开票记录").count()).toBe(1);
+  expect(await page.getByPlaceholder(/搜客户名/).inputValue()).toBe("没有的词");
+  await page.getByRole("button", { name: "重置筛选" }).click();
+  await expect.poll(() => page.evaluate(() => (window as unknown as { __去?: string[] }).__去)).toEqual(["/invoicing?pageSize=20"]);
+  expect(errors).toEqual([]);
+  await page.close();
+  const 无筛 = await 打开(1280);
+  expect(await 无筛.page.locator(".list-reset.is-off").count()).toBe(1);
+  await 无筛.page.close();
+});
+
+it("改金额弹窗：金额输入框宽度撑满弹窗内容区，输入框、文本域、按钮圆角 10px", async () => {
+  const { page, errors } = await 打开(1280);
+  await page.getByRole("button", { name: "改可开票金额" }).click();
+  const 框 = page.getByRole("dialog");
+  const 量 = await 框.evaluate((d) => {
+    const 体 = d.querySelector<HTMLElement>(".ant-modal-body")!;
+    const 数 = d.querySelector<HTMLElement>(".ant-input-number")!;
+    const 文 = d.querySelector<HTMLElement>("textarea")!;
+    const 钮 = d.querySelector<HTMLElement>(".ant-modal-footer .ant-btn")!;
+    const cs = getComputedStyle(体);
+    const 内宽 = 体.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+    return { 内宽, 数宽: 数.getBoundingClientRect().width, 数圆: getComputedStyle(数).borderRadius, 文圆: getComputedStyle(文).borderRadius, 钮圆: getComputedStyle(钮).borderRadius };
+  });
+  expect(Math.abs(量.数宽 - 量.内宽), JSON.stringify(量)).toBeLessThan(2);
+  expect([量.数圆, 量.文圆, 量.钮圆], JSON.stringify(量)).toEqual(["10px", "10px", "10px"]);
   expect(errors).toEqual([]);
   await page.close();
 });

@@ -16,7 +16,7 @@ import { getBusiness } from "@/lib/business";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 有管理范围 } from "@/lib/enterprise/permissions";
-import { 生效客户范围, 是客户范围 } from "@/lib/enterprise/customer-scope";
+import { 生效客户范围 } from "@/lib/enterprise/customer-scope";
 import { 读市场身份, 是部门市场无市场角色 } from "@/lib/enterprise/market-view-db";
 import { 规整币种 } from "@/lib/currency";
 import { 客户筛选条件, 客户排序, 金额排序ids, 在看子集, 关键词分页, type 客户条件 } from "../query";
@@ -82,7 +82,7 @@ export async function 客户列表取页(raw: Record<string, string>): Promise<(
     // 市场角色 / 被挡转来的（同 page.tsx）：/customers 摆的是「我分出去的」那套项目页，不是这张客户表
     const 市场角色 = !!(await 读市场身份(me.id));
     const 被挡转来 = !市场角色 && !!raw.hl && (await 是部门市场无市场角色(me.id));
-    if ((市场角色 || 被挡转来) && !raw.new && !raw.import && (raw.hl || (!是客户范围(raw.scope) && (记 === "board" || 记 === undefined)))) return null;
+    if ((市场角色 || 被挡转来) && !raw.new && !raw.import && (raw.hl || (市场角色 && raw.view === "out"))) return null;
     // 「看板」视图（cookie，同 page.tsx 看板视图）摆的是项目卡、不是这张客户表：不算从列表进来的
     if (!市场角色 && 记 === "board") return null;
   }

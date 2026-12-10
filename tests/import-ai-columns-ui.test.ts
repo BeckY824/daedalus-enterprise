@@ -145,6 +145,13 @@ it("分批失败后再次整理把已完成批次传给续作，原文保留", a
   await page.close();
 });
 
+/** 方案 C（12-07）：核对项聚合在一条摘要里，详情收在「展开核对」面板；点开所有还收着的（已展开的钮叫「收起核对」，不点） */
+async function 展开核对(page: Page) {
+  const 钮 = page.getByTestId("import-check-toggle");
+  await 钮.first().waitFor();
+  for (const b of await 钮.all()) if (/展开核对/.test(await b.innerText())) await b.click();
+}
+
 it("粘贴错配及微信遗漏可见，确认前不能预览或落库，重新整理要重新确认", async () => {
   const page = await 开();
   const 原文 = "赵一 13800000001 平川科技\n钱二 13800000002 长河教育\n孙三 微信 sunsan_88";
@@ -157,8 +164,9 @@ it("粘贴错配及微信遗漏可见，确认前不能预览或落库，重新�
   const panel = page.getByRole("region", { name: "粘贴原文复核" });
   await panel.waitFor();
   expect(await panel.getByText("关联待核对", { exact: true }).count()).toBe(2);
-  await panel.getByText("展开未覆盖的原文（也可能是标题或说明）", { exact: true }).click();
-  expect(await panel.innerText()).toContain("孙三 微信 sunsan_88");
+  await 展开核对(page);
+  // 未覆盖的原文现在在核对面板里（黄色核对项聚合成一条摘要），不在「粘贴原文复核」区里
+  expect(await page.getByTestId("import-check-summary").innerText()).toContain("孙三 微信 sunsan_88");
   expect(await page.getByRole("button", { name: "下一步", exact: true }).isDisabled()).toBe(true);
   expect(await 调用(page, "预览")).toHaveLength(0);
   expect(await 调用(page, "执行")).toHaveLength(0);
@@ -260,6 +268,7 @@ it("J053/J055：真实文件上传如实提示截断和公式修复，不自动�
   const row = ["张三", "13800000001", ...Array(49).fill("值")].join(",");
   const csv = headers.join(",") + "\n" + Array(10001).fill(row).join("\n");
   await page.locator('input[type="file"]').setInputFiles({ name: "超大.csv", mimeType: "text/csv", buffer: Buffer.from(csv) });
+  await 展开核对(page);
   await page.getByText(/原文件总行数未统计/).waitFor();
   const text = await page.locator("body").innerText();
   expect(text).toContain("原文件总列数未统计");

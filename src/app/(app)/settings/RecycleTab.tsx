@@ -162,7 +162,7 @@ export default function RecycleTab({ value }: { value: 客户回收设置 }) {
           <Space>
             {挡 && <span className="tri-muted">{挡}</span>}
             <span className="tri-muted">{三态.开 ? "开" : "关"}</span>
-            <Switch aria-label="客户回收（沉睡待定 → 即将回收 → 自动进公海）" checked={三态.开} disabled={!!挡 || 忙} onChange={切开关} />
+            <Switch data-set-id="recycle.switch" aria-label="客户回收（沉睡待定 → 即将回收 → 自动进公海）" checked={三态.开} disabled={!!挡 || 忙} onChange={切开关} />
           </Space>
         }
       >
@@ -175,7 +175,7 @@ export default function RecycleTab({ value }: { value: 客户回收设置 }) {
             {项们.map(({ k, 前, 后, 最小, 最大 }) => (
               <div key={k} className="tri-set-row">
                 <span className="nowrap">{三态显示名(k)}：{前}</span>
-                <InputNumber
+                <InputNumber data-set-id="recycle.days"
                   aria-label={`${t}客户${后.replace(/^天/, "")}的天数`}
                   min={最小} max={最大} precision={0} className="tri-num"
                   disabled={!!挡 || 忙}
@@ -197,8 +197,8 @@ export default function RecycleTab({ value }: { value: 客户回收设置 }) {
         {!挡 && (
           <div className={`tri-save${改了 ? " tri-dirty" : ""}`}>
             {改了 && <span className="tri-dirty-t">改了 {改了几项} 项，还没保存</span>}
-            {改了 && <Button disabled={忙} onClick={() => { set天({ 内贸: { ...三态.内贸 }, 外贸: { ...三态.外贸 } }); set错(""); }}>放弃</Button>}
-            <Button type="primary" disabled={(忙 || !改了) && !刚存} onClick={() => void 存天数()} className={刚存 ? "tri-saved" : undefined}>
+            {改了 && <Button data-set-id="recycle.act.recycletab1" disabled={忙} onClick={() => { set天({ 内贸: { ...三态.内贸 }, 外贸: { ...三态.外贸 } }); set错(""); }}>放弃</Button>}
+            <Button data-set-id="recycle.act.recycletab2" type="primary" disabled={(忙 || !改了) && !刚存} onClick={() => void 存天数()} className={刚存 ? "tri-saved" : undefined}>
               {刚存 ? "✓ 已保存" : "保存"}
             </Button>
             {错 && <span className="tri-err" role="alert">{错}</span>}
@@ -262,7 +262,7 @@ function WordsCard({ 词们, 名 = "占位词表", 加标签 = "加一个占位�
     set新("");
     void 存([...表, w]);
   };
-  // 删一个词：一步做完，底部撤销条可撤（P-界面-40 一步完成 + 撤销 = 反着做）
+  // 删一个词：一步做完，顶部撤销条可撤（P-界面-40 一步完成 + 撤销 = 反着做）
   const 删 = async (w: string) => {
     const 原 = 表;
     if ((await 存(表.filter((x) => x !== w))).ok) showUndo({ 话: `已删「${w}」`, 撤销: () => 存(原) });
@@ -278,8 +278,8 @@ function WordsCard({ 词们, 名 = "占位词表", 加标签 = "加一个占位�
         )) : <span className="tri-muted">一个都没有：只按下面那几条判</span>}
       </div>
       <Space.Compact className="tri-word-add">
-        <Input aria-label={加标签} placeholder="加一个词" maxLength={20} value={新} onChange={(e) => set新(e.target.value)} onPressEnter={加} disabled={忙} />
-        <Button onClick={加} disabled={忙 || !新.trim()}>添加</Button>
+        <Input data-set-id="recycle.label" aria-label={加标签} placeholder="加一个词" maxLength={20} value={新} onChange={(e) => set新(e.target.value)} onPressEnter={加} disabled={忙} />
+        <Button data-set-id="recycle.act.recycletab3" onClick={加} disabled={忙 || !新.trim()}>添加</Button>
       </Space.Compact>
       {提示 && <div className="tri-err" role="status">{提示}</div>}
       <div className="tri-set-note-top">
@@ -334,17 +334,17 @@ function OnsiteCard({ 数据 }: { 数据: NonNullable<客户回收设置["驻场
               ? <><span className="nowrap">{概.起日}</span> 开始，<span className="nowrap">{概.到期日}</span> 到期</>
               : <><span className="nowrap">{概.起日}</span> 起{概.态 === "暂缓中" ? <>，<span className="nowrap">{概.到期日}</span> 到期自动恢复计时</> : <>，已于 <span className="nowrap">{概.到期日}</span> 到期，已恢复计时</>}</>}
           </span>
-          {(概.态 === "暂缓中" || 概.态 === "待开始") && <Button disabled={忙} onClick={() => void 做(() => 三态撤驻场暂缓(概.userId))}>{概.态 === "待开始" ? "取消" : "撤销（回岗）"}</Button>}
-          {概.态 !== "待开始" && <Button disabled={忙} onClick={() => void 做(() => 三态续驻场暂缓(概.userId))}>续 14 天</Button>}
+          {(概.态 === "暂缓中" || 概.态 === "待开始") && <Button data-set-id="recycle.act.recycletab4" disabled={忙} onClick={() => void 做(() => 三态撤驻场暂缓(概.userId))}>{概.态 === "待开始" ? "取消" : "撤销（回岗）"}</Button>}
+          {概.态 !== "待开始" && <Button data-set-id="recycle.act.recycletab4" disabled={忙} onClick={() => void 做(() => 三态续驻场暂缓(概.userId))}>续 14 天</Button>}
         </div>
       ))}
       <div className="tri-set-row">
-        <Select
+        <Select data-set-id="recycle.onsite_owner"
           aria-label="选择驻场暂缓的负责人" placeholder="选一位负责人" showSearch optionFilterProp="label" className="tri-onsite-select"
           value={选} onChange={set选} disabled={忙} options={数据.候选.filter((u) => !占用们.has(u.id)).map((u) => ({ value: u.id, label: u.name }))}
         />
-        <Input type="date" aria-label="驻场暂缓开始日期" className="tri-onsite-date" value={起日} onChange={(e) => set起日(e.target.value)} disabled={忙} />
-        <Button type="primary" disabled={忙 || !选 || !起日} onClick={() => 选 && void 做(() => 三态开驻场暂缓(选, 起日))}>{起日 && 起日 < 数据.今天 ? "补设 14 天暂缓" : "排上 14 天暂缓"}</Button>
+        <Input data-set-id="recycle.onsite_date" type="date" aria-label="驻场暂缓开始日期" className="tri-onsite-date" value={起日} onChange={(e) => set起日(e.target.value)} disabled={忙} />
+        <Button data-set-id="recycle.act.recycletab5" type="primary" disabled={忙 || !选 || !起日} onClick={() => 选 && void 做(() => 三态开驻场暂缓(选, 起日))}>{起日 && 起日 < 数据.今天 ? "补设 14 天暂缓" : "排上 14 天暂缓"}</Button>
       </div>
       {错 && <div className="tri-err" role="alert">{错}</div>}
     </Card>

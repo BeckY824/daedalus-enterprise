@@ -84,17 +84,34 @@ const 铃 = (page: Page) => page.locator(".notice-bell");
 it("红数 = 未读；点开抽屉列通知，没读的标出来；时间说人话", async () => {
   const { page, errors } = await 打开();
   expect(await 铃(page).getAttribute("aria-label")).toBe("通知，2 条未读");
-  expect(await page.locator(".ant-badge-count").innerText()).toBe("2");
+  // 12-07：角上不再压数字（「99+」会被裁），只一个 6px 红点，且在搜索框外；未读数在抽屉标题
+  expect(await page.locator(".ant-badge-count").count()).toBe(0);
+  const 点 = await page.locator(".notice-bell-badge .ant-badge-dot").boundingBox();
+  expect(点 && Math.round(点.width)).toBe(6);
+  const 搜 = await page.locator(".rail-search").boundingBox();
+  expect(点!.x).toBeGreaterThanOrEqual(搜!.x + 搜!.width);
   await 铃(page).click();
   const 抽屉 = page.locator(".notice-drawer .ant-drawer-section");
   await 抽屉.waitFor();
-  expect(await 抽屉.locator(".ant-drawer-title").innerText()).toBe("通知");
+  expect(await page.locator(".notice-drawer .ant-drawer-title").innerText()).toBe("通知 · 未读 2");
+  expect(await 抽屉.locator(".ant-drawer-title").innerText()).toBe("通知 · 未读 2");
   const 项 = page.getByRole("list", { name: "通知列表" }).locator(".notice-item");
   await expect.poll(() => 项.count()).toBe(3);
   expect(await 项.nth(0).getAttribute("aria-label")).toBe("未读，自动分配给你一条新线索：" + 长);
   expect(await 项.nth(2).getAttribute("aria-label")).toBe("总管 确认接手了 3 位客户");
   expect(await page.locator(".notice-item.unread").count()).toBe(2);
-  expect(await 项.locator(".notice-meta").allInnerTexts()).toEqual(["自动分配 · 刚刚", "卡点 · 1 小时前", "交接 · 2 天前"]);
+  expect(await 项.locator(".notice-meta").allInnerTexts()).toEqual(["刚刚", "1 小时前", "2 天前"]);
+  // 12-07 飞书样式：类型小圆图标（首字）、分组小标题、未读点只在未读条上显、条目无内层描边
+  expect(await 项.locator(".notice-ic").allInnerTexts()).toEqual(["自", "卡", "交"]);
+  expect((await page.locator(".notice-g-h").allInnerTexts()).length).toBeGreaterThanOrEqual(1);
+  expect(await 项.nth(0).locator(".notice-dot").evaluate((e) => getComputedStyle(e).backgroundColor)).not.toBe("rgba(0, 0, 0, 0)");
+  expect(await 项.nth(2).locator(".notice-dot").evaluate((e) => getComputedStyle(e).backgroundColor)).toBe("rgba(0, 0, 0, 0)");
+  for (const 选 of [".notice-item", ".notice-main", ".notice-ic"]) expect(await 项.first().locator(选).first().evaluate((e) => getComputedStyle(e).borderTopWidth).catch(() => "0px")).toBe("0px");
+  // 顶上「全部 / 未读」：切到未读只剩没读的
+  await page.getByRole("tab", { name: /^未读/ }).click();
+  await expect.poll(() => 项.count()).toBe(2);
+  await page.getByRole("tab", { name: "全部" }).click();
+  await expect.poll(() => 项.count()).toBe(3);
   expect(await 窗<string[]>(page, "__调")).toEqual(["读"]);
   expect(errors).toEqual([]); await page.close();
 });
@@ -214,7 +231,7 @@ it("全部已读：红数没了、按钮变灰、蓝点没了", async () => {
   await expect.poll(() => page.locator(".notice-item.unread").count()).toBe(0);
   expect(await 铃(page).getAttribute("aria-label")).toBe("通知");
   // 红数退场有个缩小动画：等它走完
-  await expect.poll(() => page.locator(".ant-badge-count:visible").count()).toBe(0);
+  await expect.poll(() => page.locator(".notice-bell-badge .ant-badge-dot:visible").count()).toBe(0);
   expect(await 全.isDisabled()).toBe(true);
   expect(await 窗<string[]>(page, "__调")).toEqual(["读", "全部"]);
   await page.close();
@@ -349,11 +366,11 @@ it("初始未读晚到（11-26 layout 不等这个数）：铃铛先出、不带
   const { page, errors } = await 打开(三条, { 晚: true });
   try {
     expect(await 铃(page).getAttribute("aria-label")).toBe("通知");
-    expect(await page.locator(".notice-bell-badge .ant-badge-count").count()).toBe(0);
+    expect(await page.locator(".notice-bell-badge .ant-badge-dot").count()).toBe(0);
     const 前 = await 铃(page).boundingBox();
     await page.evaluate(() => (window as unknown as { __给: (n: number) => void }).__给(2));
     await expect.poll(() => 铃(page).getAttribute("aria-label")).toBe("通知，2 条未读");
-    expect(await page.locator(".notice-bell-badge .ant-badge-count").count()).toBe(1);
+    expect(await page.locator(".notice-bell-badge .ant-badge-dot").count()).toBe(1);
     expect(await 铃(page).boundingBox()).toEqual(前);
     // 之后照旧以自己问到的为准：点开抽屉、点一条，红数减一
     await 铃(page).click();

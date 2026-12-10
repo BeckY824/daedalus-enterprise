@@ -16,6 +16,7 @@ import { 可选渠道 } from "@/lib/options";
 import { 号码脱敏器 } from "@/lib/enterprise/phone-mask";
 import { 离职交接入口 } from "@/lib/enterprise/offboard-handover";
 import { 重复客户处理待办数 } from "@/lib/enterprise/repeat-inquiry-v1-board";
+import { 疑似重复页 } from "@/lib/enterprise/dupe-groups";
 import { llmEnabled } from "@/lib/llm";
 import { 客户筛选条件, 客户行字段, 成列表行, 客户金额分页, 在看子集, 只按页签, 关键词分页, 按序取客户行, 客户排序 } from "./query";
 import type { Prisma } from "@/generated/prisma";
@@ -130,6 +131,8 @@ type SP = Promise<{
   /** 市场角色被挡在项目详情外转来的（P-界面-11）：q 搜项目名、hl 高亮那一行，落在「我分出去的」视图 */
   q?: string;
   hl?: string;
+  /** 市场角色：view=out 才画「我分出去的」，不带 = 客户列表（UI-1208e B2，地址可直达、可分享） */
+  view?: string;
   /** 「范围」（客户 11-18 第 12 题，lib/enterprise/customer-scope.ts）：mine / joined / visible；不给 = 按角色默认 */
   scope?: string;
 }>;
@@ -192,11 +195,9 @@ export default async function CustomersPage({ searchParams }: { searchParams: SP
   // projects/[id]/load.ts 市场去向）给同一套项目页，搜上项目名、高亮那一行，不落在不认 q / hl 的客户列表上
   const 被挡转来 = 企业版() && b.projectMode && !市场角色 && !!sp.hl && (await 是部门市场无市场角色(me.id));
   if ((市场角色 || 被挡转来) && !sp.new && !sp.import && !在看子集(sp)) {
-    // 两个视图（用户 11-12「按第 1 种做」）：列表 = 原来的客户列表；看板 = 我分出去的。记了哪个进哪个，没记过进我分出去的；带 hl（被挡转来的）一律进我分出去的。
-    // 地址上写明了「范围」（客户详情左侧名单「我负责的 N 位在表格里 ›」= ?scope=mine，P-界面-51）：要的是客户列表的那一项，记着看板也进列表——
-    // 我分出去的那套不认 scope，原来落过去列的是全部成员的、一搜 scope 也丢了（3703 实操 11-21）。从列表切回「我分出去的」时 scope 去掉（CustomersView）
-    const 记 = await 记的看法();
-    if (sp.hl || (!是客户范围(sp.scope) && (记 === "board" || 记 === undefined))) {
+    // 两个视图（用户 11-12「按第 1 种做」，12-08 B2 改默认列表）：列表 = 原来的客户列表；我分出去的 = 地址带 view=out，或被挡转来的（带 hl）。
+    // 不再看 cookie 记的看法：地址就是视图，刷新、前进后退、发给同事都落在同一边；不带 view 一律是客户列表（含 ?scope=mine 那种入口）
+    if (sp.hl || (市场角色 && sp.view === "out")) {
       // 页头「新建 ▾」里的「新建客户」和客户列表那一边同一个判定（没设业务角色、只读管理员不摆）
       const 落 = { 基址: "/customers", 标题: b.customer, 换回客户列表: true, 能新建客户: 能新建和领取(me, await 权限组织()) };
       // F-078b：这一支（市场角色 / 被挡转来，两样的前提都是企业版）不走 CustomersView，「等你确认 / 移交申请中」条要自己挂在看板上面（和列表视图同一个组件、同一份数据），否则停在看板视图时接手人看不到。
@@ -341,7 +342,7 @@ export default async function CustomersPage({ searchParams }: { searchParams: SP
     rows, users, channels, 用着的职位, 用着的国家,
     号, aiEnabled, 交接, 可导入导出, 只给自己, 客户状态选项, 分配方式选项, 客户类型选项, 只读ids, 转让选项, 直接推荐, 业务员,
     建档, 客户状态字典, 状态自动, 客户属性选项, 客户属性字典, 字典释义, 待交接, 重复待处理, 渠道筛选项, 项目概况, 组织规则, 三态标, 最近一句, 抬头节点,
-    公海分给, 删挡, 公海别线ids, 原负责人领不回ids, 可自动分配, 仅项目行, 阶段太多, 看板, 待复核原,
+    公海分给, 删挡, 公海别线ids, 原负责人领不回ids, 可自动分配, 仅项目行, 阶段太多, 看板, 待复核原, 疑似重复数,
   ] = await Promise.all([
     行P,
     负责人候选(),
@@ -423,6 +424,8 @@ export default async function CustomersPage({ searchParams }: { searchParams: SP
     看板P ?? undefined,
     // 「待我复核」（审核 11-18 节点 P2-3）：列表视图顶上摆（看板视图里的项目列表自己带）；读不出来不挡列表
     企 && 按项目 && !看板视图 ? 待我复核的(me).catch((e) => { console.error("[待我复核] 客户页没读出来", e); return []; }) : [],
+    // 页头「疑似重复 N ›」胶囊的数（12-08 UI-1208e A1）：同「疑似重复」清单那一页的口径（谁看哪些组不变；整表成组有进程内增量缓存），读不出来不挡列表、不摆胶囊
+    企 ? 删权限orgP.then((o) => 疑似重复页(prisma, me, o, 1, "普通")).then((r) => r.共).catch(() => null) : null,
   ]);
   const 三态开 = !!组织规则?.三态.开;
   /*
@@ -493,6 +496,7 @@ export default async function CustomersPage({ searchParams }: { searchParams: SP
       建档要取={!!b.projectMode && !建档}
       待交接={待交接}
       重复待处理={重复待处理}
+      疑似重复数={疑似重复数}
       /* ?import=paste：直接把导入抽屉开在「粘一段文本」那一栏（首页那张「开始」卡指过来） */
       直接粘贴={sp.import === "paste"}
       filters={{

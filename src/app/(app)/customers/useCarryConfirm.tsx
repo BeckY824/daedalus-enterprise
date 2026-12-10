@@ -28,7 +28,7 @@ export function 同事项目列表({ 说法 }: { 说法: NonNullable<ReturnType<
     <>
       <ul className="cu-carry-list" data-testid="carry-colleague-list">
         {说法.同事行.map((l, i) => (
-          <li key={i} title={l}>
+          <li key={i}>
             {l}
           </li>
         ))}

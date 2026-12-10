@@ -377,7 +377,7 @@ export function AssignedOutButton() {
               title: "线索", dataIndex: "name", width: 180,
               render: (v: string, r) => (
                 <span style={{ display: "flex", alignItems: "center", gap: 6, minWidth: 0 }}>
-                  <span data-testid="out-name" title={v} style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", minWidth: 0 }}>{v}</span>
+                  <span data-testid="out-name" style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", minWidth: 0 }}>{v}</span>
                   {r.随客户 && <Tag style={{ margin: 0, flexShrink: 0 }}>随客户</Tag>}
                 </span>
               ),

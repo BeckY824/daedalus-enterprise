@@ -96,7 +96,7 @@ it("四张卡 + 列；没有类型分段和去计划页；逾期有数是红的�
   // 全部待办才有「看板 / 列表」；没给看板 = 列表
   expect(await page.locator(".btodo-lay .ant-segmented-item-selected").innerText()).toBe("列表");
   expect(await page.getByRole("link", { name: "去计划页" }).count()).toBe(0);
-  expect(await page.locator(".btodo thead th").allInnerTexts()).toEqual(["", "到期", "内容", "客户", "负责人", "状态"]);
+  expect(await page.locator(".btodo thead th").allInnerTexts()).toEqual(["", "到期", "内容", "客户", "负责人", "状态", "操作"]);
   const t = await page.locator(".btodo tbody").innerText();
   for (const s of ["华东二期产线改造项目", "没定日期", "逾期", "今天", "之后"]) expect(t).toContain(s);
   expect(t).not.toContain("跟进计划");
@@ -185,7 +185,7 @@ it("看板：三列 已逾期 / 今天到期 / 待跟进，列头总数、卡片
   expect(await page.locator(".btodo-col-n").allInnerTexts()).toEqual(["10", "0", "3"]);
   expect(await page.locator(".btodo-col-overdue .btodo-k").count()).toBe(8);
   expect(await page.locator(".btodo-col-later .btodo-k").count()).toBe(3);
-  expect(await page.locator(".btodo-col-today .btodo-col-empty").innerText()).toBe("今天没有到期的");
+  expect(await page.locator(".btodo-col-today .btodo-col-empty").innerText()).toBe("✓\n今天没有到期的");
   expect(await page.locator(".btodo-lay .ant-segmented-item-selected").innerText()).toBe("看板");
   // 卡片：项目名 + 级别、去跟进；没有表
   const 卡 = page.locator(".btodo-col-overdue .btodo-k").nth(1);
@@ -291,6 +291,97 @@ for (const 宽 of [1280, 375]) {
     }
   });
 }
+
+// ---- UI-1208f D1 守卫 ----
+for (const 宽 of [1280, 1024, 390]) {
+  it(`【严重】列表行无固定高度，同一行内容不叠不溢出；有负责人、状态、去跟进（宽 ${宽}）`, async () => {
+    const { page, errors } = await 打开({ 行数: 6 }, 宽);
+    await page.locator(".btodo tbody tr.btodo-row").first().waitFor();
+    const 行们 = await page.locator(".btodo tbody tr.btodo-row").evaluateAll((trs) => trs.map((tr) => {
+      const r = tr.getBoundingClientRect();
+      const 固定高 = [tr, ...tr.querySelectorAll("td")].some((e) => { const s = (e as HTMLElement).style; return s.height !== "" || s.lineHeight !== ""; });
+      const 小行高 = [...tr.querySelectorAll("td, td *")].some((e) => { const s = getComputedStyle(e); const lh = parseFloat(s.lineHeight); const fs = parseFloat(s.fontSize); return !Number.isNaN(lh) && lh / fs < 1.4 - 0.01 && e.children.length === 0 && (e.textContent ?? "").trim() !== ""; });
+      // 同一行里单元格内的内容框不越出本行上下沿
+      const 越出 = [...tr.querySelectorAll("td > *")].some((e) => { const b = e.getBoundingClientRect(); return b.height > 0 && (b.top < r.top - 1 || b.bottom > r.bottom + 1); });
+      const 下一行 = tr.nextElementSibling?.getBoundingClientRect();
+      return { 固定高, 小行高, 越出, 压下一行: 下一行 ? r.bottom > 下一行.top + 1 : false, 高: r.height, 末格: (tr.lastElementChild as HTMLElement).innerText.trim(), 状态: (tr.children[tr.children.length - 2] as HTMLElement).innerText.trim(), 负责人: (tr.children[tr.children.length - 3] as HTMLElement).innerText.trim() };
+    }));
+    expect(行们.length).toBe(6);
+    for (const x of 行们) {
+      expect(x.固定高).toBe(false); expect(x.小行高).toBe(false); expect(x.越出).toBe(false); expect(x.压下一行).toBe(false);
+      expect(x.高).toBeGreaterThanOrEqual(32);
+      expect(x.末格).toBe("去跟进 ›"); expect(x.状态).not.toBe(""); expect(x.负责人).not.toBe("");
+    }
+    // 去跟进是真链接、直达已有的项目 / 客户路由
+    expect(await page.locator(".btodo .btodo-go").first().getAttribute("href")).toMatch(/^\/projects\/p\d+$/);
+    expect(errors).toEqual([]); await page.close();
+  });
+}
+
+it("统计条：0 值浅灰（不只逾期）；选中那格整圈描边 + 浅光环，不再是底边色条", async () => {
+  const { page } = await 打开({ 计数: { overdue: 0, today: 0, week: 2, all: 2 } });
+  const 色们 = await page.locator(".btodo-card .home-card-v").evaluateAll((es) => es.map((e) => getComputedStyle(e).color));
+  expect(色们[0]).toBe(色们[1]);
+  expect(色们[2]).not.toBe(色们[1]);
+  expect(await page.locator(".btodo-card").nth(0).getAttribute("class")).toContain("is-zero");
+  expect(await page.locator(".btodo-card").nth(1).getAttribute("class")).toContain("is-zero");
+  expect(await page.locator(".btodo-card").nth(2).getAttribute("class")).not.toContain("is-zero");
+  await page.close();
+});
+
+it("看板卡：接手胶囊在副标题行、去跟进与时间同一行靠右；项目名和级别有间距；今天到期空列居中带对勾", async () => {
+  const { page, errors } = await 打开({ 看板: { overdue: 4, today: 0, later: 3 } });
+  const 卡们 = await page.locator(".btodo-k").evaluateAll((es) => es.filter((e) => e.querySelector(".btodo-carry")).map((e) => {
+    const 标 = e.querySelector(".btodo-carry")!.getBoundingClientRect(); const 内 = e.querySelector(".btodo-k-t")!.getBoundingClientRect();
+    const 去 = e.querySelector(".btodo-k-go")?.getBoundingClientRect(); const 时 = e.querySelector(".btodo-time")!.getBoundingClientRect(); const 框 = e.getBoundingClientRect();
+    return { 同行: Math.abs((标.top + 标.height / 2) - (内.top + 内.height / 2)) < 4, 去同行: 去 ? Math.abs((去.top + 去.height / 2) - (时.top + 时.height / 2)) < 4 : true, 去靠右: 去 ? 框.right - 去.right < 24 : true };
+  }));
+  expect(卡们.length).toBeGreaterThan(0);
+  for (const c of 卡们) expect(c).toEqual({ 同行: true, 去同行: true, 去靠右: true });
+  const 级间距 = await page.locator(".btodo-k-top").evaluateAll((es) => es.filter((e) => e.querySelector(".cust-level")).map((e) => e.querySelector(".cust-level")!.getBoundingClientRect().left - e.querySelector(".btodo-k-proj")!.getBoundingClientRect().right));
+  expect(级间距.length).toBeGreaterThan(0);
+  for (const g of 级间距) expect(g).toBeGreaterThanOrEqual(8 - 0.5);
+  const 空 = page.locator(".btodo-col-today .btodo-col-empty");
+  const 列框 = (await page.locator(".btodo-col-today").boundingBox())!; const 空框 = (await 空.boundingBox())!;
+  expect(Math.abs((空框.x + 空框.width / 2) - (列框.x + 列框.width / 2))).toBeLessThan(2);
+  expect(await 空.locator(".btodo-col-empty-ok").innerText()).toBe("✓");
+  expect(errors).toEqual([]); await page.close();
+});
+
+it("回收提醒没开 / 没设天数：一条轻条（标签 + 一句话 + 去看），高度不到一张卡", async () => {
+  for (const 回收 of [{ 开: false, 条: [], 总数: 0 }, { 开: true, 条: [], 总数: 0 }]) {
+    const { page } = await 打开({ 看板: {}, 回收 });
+    const 条 = page.locator("section.btodo-notice");
+    expect(await 条.count()).toBe(1);
+    expect(await 条.locator(".btodo-notice-tag").innerText()).toBe("回收提醒");
+    expect(await 条.getByRole("link", { name: "去看 ›" }).getAttribute("href")).toBe("/projects?f=due-soon");
+    expect((await 条.boundingBox())!.height).toBeLessThan(60);
+    await page.close();
+  }
+});
+
+it("J 统计条选中格：浅品牌底 + 品牌深色 600 标签 + 左右各缩 16 的 2px 底边色条；没有 inset 双框；四格竖线贯通；480 宽 2×2", async () => {
+  const { page, errors } = await 打开();
+  const 选 = page.locator(".btodo-card.is-on");
+  expect(await 选.count()).toBe(1);
+  const 样 = await 选.evaluate(e => { const c = getComputedStyle(e); const a = getComputedStyle(e, "::after"); return { 影: c.boxShadow, 键重: getComputedStyle(e.querySelector(".home-card-k")!).fontWeight, 条高: a.height, 条左: a.left, 条右: a.right, 条底: a.bottom, 条圆: a.borderTopLeftRadius, 左线: c.borderLeftWidth, 左线色: c.borderLeftColor }; });
+  expect(样.影, "不画 inset 双框").toBe("none");
+  expect(样.键重).toBe("600");
+  expect(样).toMatchObject({ 条高: "2px", 条左: "16px", 条右: "16px", 条底: "0px", 条圆: "0px" });
+  // 四格之间竖线：选中格和未选中格的左线同宽同色（贯通不变）
+  const 线 = await page.locator(".btodo-card").evaluateAll(es => es.map(e => { const c = getComputedStyle(e); return `${c.borderLeftWidth} ${c.borderLeftColor}`; }));
+  expect(new Set(线.slice(1)).size).toBe(1);
+  // 键盘可达：聚焦时有可见描边
+  await page.locator(".btodo-card").nth(0).focus();
+  await page.keyboard.press("Tab"); await page.keyboard.press("Shift+Tab");
+  expect(await page.locator(".btodo-card").nth(0).evaluate(e => getComputedStyle(e).outlineStyle)).not.toBe("none");
+  expect(errors).toEqual([]);
+  await page.close();
+  const 窄 = await 打开({}, 480);
+  const 列数 = await 窄.page.locator(".btodo-cards").evaluate(e => getComputedStyle(e).gridTemplateColumns.split(" ").length);
+  expect(列数).toBe(2);
+  await 窄.page.close();
+});
 
 it("P-公海-36 公海客户上自己名下的待办：行首没有勾（服务端一律先领取再改）；别的行照旧有勾", async () => {
   const { page, errors } = await 打开({ 公海: true, 行数: 6 });

@@ -27,12 +27,13 @@ beforeAll(async () => {
     import ConversationList from '@/app/(app)/dashboard/ConversationList';
     import {切换视图Provider} from '@/components/ViewAsContext';
     import {设抽屉} from '@/lib/roster';
+    import {标题去ID} from '@/lib/chat-title';
     const 时 = (天前, 时) => { const d = new Date(); d.setDate(d.getDate() - 天前); d.setHours(时, 12, 0, 0); return d.toISOString(); };
     const 长 = '某某超长贸易进出口有限公司上海分公司'.repeat(3);
     const 行们 = [
       { id: 'c1', title: '今天该跟谁', lastAskedAt: 时(0, 14), 条数: 4 },
       { id: 'c2', title: '今天该跟谁', lastAskedAt: 时(0, 9), 条数: 2 },
-      { id: 'c3', title: '这个月各渠道新增多少', lastAskedAt: 时(1, 20), 条数: 6 },
+      { id: 'c3', title: 标题去ID('查 cmw8nn0xk3a7b9d2e4f6g8h1j 的情况', (片) => (片.startsWith('cmw8nn0x') ? '示例客户甲' : undefined)), lastAskedAt: 时(1, 20), 条数: 6 },
       { id: 'c4', title: '帮我记一条：' + 长, lastAskedAt: 时(5, 10), 条数: 1 },
     ];
     window.__开抽屉 = () => 设抽屉('chat', true);
@@ -63,35 +64,60 @@ const 样 = (page: Page, sel: string, 属: string) => page.locator(sel).first().
 const 色 = (page: Page, token: string) => page.evaluate((t) => { const d = document.createElement("div"); d.style.background = `var(${t})`; document.body.appendChild(d); const c = getComputedStyle(d).backgroundColor; d.remove(); return c; }, token);
 const 不横滚 = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
 
-it("C4-B（1366 中栏）：当前对话只浅蓝底、不加竖条，行内缩圆角 8；悬停别的行灰底、⋯ 悬停才出；组名 muted", async () => {
+it("C4-B（1366 中栏）：当前对话白底 + 轻柔影（12-07 去浅蓝）、不加竖条，行内缩圆角 8；悬停别的行灰底、⋯ 悬停才出；组名 muted", async () => {
   const { page, errors } = await 开({ 宽: 1366 });
   try {
     await page.locator(".pane-chat .chat-row.on").waitFor();
     expect(await page.locator(".chat-row.on").count()).toBe(1);
     const 选 = ".pane-chat .chat-row.on";
-    expect(await 样(page, 选, "background-color")).toBe(await 色(page, "--brand-bg"));
-    // 不加竖条：没有内阴影、没有左边框
-    expect(await 样(page, 选, "box-shadow")).toBe("none");
+    expect(await 样(page, 选, "background-color")).toBe(await 色(page, "--panel"));
+    expect(await 样(page, 选, "background-color")).not.toBe(await 色(page, "--brand-bg"));
+    // 不加竖条：没有左边框；微抬起 = 有柔影（不是 inset 竖条）
+    expect(await 样(page, 选, "box-shadow")).not.toBe("none");
+    expect(await 样(page, 选, "box-shadow")).not.toContain("inset");
     expect(await 样(page, 选, "border-left-width")).toBe("0px");
     expect(await 样(page, 选, "border-top-left-radius")).toBe("8px");
     // 内缩：行左右都离中栏边 ≥ 8
     const 栏 = await 盒(page, ".pane-chat"), 行 = await 盒(page, 选);
     expect(行.l - 栏.l).toBeGreaterThanOrEqual(8);
     expect(栏.r - 行.r).toBeGreaterThanOrEqual(8);
-    // 指上去还是浅蓝底
+    // 指上去还是白底，不变蓝
     await page.locator(选).hover();
-    expect(await 样(page, 选, "background-color")).toBe(await 色(page, "--brand-bg"));
+    expect(await 样(page, 选, "background-color")).toBe(await 色(page, "--panel"));
+    // 选中那行：日期让位给「⋯」
+    await expect.poll(() => page.locator(选).locator(".chat-row-m").evaluate((e) => getComputedStyle(e).opacity)).toBe("1");
+    await expect.poll(() => page.locator(选).locator(".chat-row-tm").evaluate((e) => getComputedStyle(e).opacity)).toBe("0");
     // 别的行：平时没底色、⋯ 不显，悬停灰底 + ⋯ 出来
     const 别 = page.locator(".pane-chat .chat-row:not(.on)").nth(1);
     await page.mouse.move(1300, 800);
+    // 不悬停：⋯ 不显（透明），右侧是极淡日期；悬停日期淡出、⋯ 淡入（12-07）
     expect(await 别.locator(".chat-row-m").evaluate((e) => getComputedStyle(e).opacity)).toBe("0");
+    expect(await 别.locator(".chat-row-tm").evaluate((e) => getComputedStyle(e).opacity)).toBe("1");
+    expect(await 别.locator(".chat-row-b").evaluate((e) => !e.hasAttribute("title"))).toBe(true);
     await 别.hover();
-    await expect.poll(() => 别.evaluate((e) => getComputedStyle(e).backgroundColor)).toBe(await 色(page, "--hover"));
+    await expect.poll(() => 别.evaluate((e) => getComputedStyle(e).backgroundColor)).not.toBe("rgba(0, 0, 0, 0)");
+    await expect.poll(() => 别.locator(".chat-row-tm").evaluate((e) => getComputedStyle(e).opacity)).toBe("0");
     await expect.poll(() => 别.locator(".chat-row-m").evaluate((e) => getComputedStyle(e).opacity)).toBe("1");
+    // 行内改名（12-07）：⋯ → 重命名 = 就地换成输入框；Esc 取消、回车保存
+    await 别.hover();
+    await 别.locator(".chat-row-m").click();
+    await page.getByRole("menuitem", { name: "重命名" }).click();
+    const 改 = 别.locator(".chat-row-edit");
+    await 改.waitFor();
+    await page.waitForTimeout(300);
+    expect(await 改.count()).toBe(1);
+    await 改.press("Escape");
+    await expect.poll(() => 别.locator(".chat-row-edit").count()).toBe(0);
+    await 别.hover();
+    await 别.locator(".chat-row-m").click();
+    await page.getByRole("menuitem", { name: "重命名" }).click();
+    await 别.locator(".chat-row-edit").fill("新名字");
+    await 别.locator(".chat-row-edit").press("Enter");
+    await expect.poll(() => 别.locator(".chat-row-edit").count()).toBe(0);
     // 组名 muted
     expect(await 样(page, ".chat-g-h", "color")).toBe(await page.evaluate(() => { const d = document.createElement("div"); d.style.color = "var(--text-muted)"; document.body.appendChild(d); const c = getComputedStyle(d).color; d.remove(); return c; }));
-    // 同名带时间（HC-1）照旧
-    expect(await page.locator(".pane-chat .chat-row-tm").count()).toBe(2);
+    // 每行都带日期（HC-1 原只同名带；12-07 起每行）
+    expect(await page.locator(".pane-chat .chat-row-tm").count()).toBe(await page.locator(".pane-chat .chat-row-b").count());
     expect(errors).toEqual([]);
   } finally { await page.close(); }
 });
@@ -102,6 +128,9 @@ it("C13-A（390）：左抽屉 82% 宽，顶上「新建对话」，行 44 高�
     expect(await page.locator(".pane-drawer-chat").count()).toBe(0);
     await page.evaluate(() => (window as unknown as { __开抽屉: () => void }).__开抽屉());
     await page.locator(".pane-drawer-phone .chat-new").waitFor();
+    // 「更早」默认收起（12-08）：第 4 条按今天星期几可能落在里面，先点开，行数不随星期几变
+    const 更早钮 = page.locator(".pane-drawer-phone .chat-g-h-b");
+    if ((await 更早钮.count()) && (await 更早钮.getAttribute("aria-expanded")) === "false") await 更早钮.click();
     const 抽 = await 盒(page, ".pane-drawer-phone .ant-drawer-content-wrapper");
     expect(Math.abs(抽.w - 390 * 0.82)).toBeLessThanOrEqual(1);
     expect(Math.abs(抽.l)).toBeLessThanOrEqual(1);
@@ -125,11 +154,13 @@ it("C13-A（390）：左抽屉 82% 宽，顶上「新建对话」，行 44 高�
       expect(x.m!.op).toBe("1");
       expect(x.m!.r).toBeLessThanOrEqual(抽.r + 0.5);
     }
-    // 当前那条浅蓝底、不加竖条
-    expect(await 样(page, ".pane-drawer-phone .chat-row.on", "background-color")).toBe(await 色(page, "--brand-bg"));
-    expect(await 样(page, ".pane-drawer-phone .chat-row.on", "box-shadow")).toBe("none");
+    // 当前那条：白底 + 轻柔影微抬起（和桌面一致，12-07 首页定稿），不再浅蓝底；仍可和别的行区分（有影、别的行无影）
+    expect(await 样(page, ".pane-drawer-phone .chat-row.on", "background-color")).toBe(await 色(page, "--panel"));
+    expect(await 样(page, ".pane-drawer-phone .chat-row.on", "background-color")).not.toBe(await 色(page, "--brand-bg"));
+    expect(await 样(page, ".pane-drawer-phone .chat-row.on", "box-shadow")).not.toBe("none");
+    expect(await 样(page, ".pane-drawer-phone .chat-row:not(.on)", "box-shadow")).toBe("none");
     // 超长标题一行省略
-    const 长行 = page.locator(".pane-drawer-phone .chat-row-b").last();
+    const 长行 = page.locator(".pane-drawer-phone .chat-row-n").last();
     expect(await 长行.evaluate((e) => e.scrollWidth > e.clientWidth && getComputedStyle(e).textOverflow === "ellipsis")).toBe(true);
     expect(await 不横滚(page)).toBe(true);
     // ⋯：重命名 / 删掉
@@ -166,6 +197,27 @@ it("1024（中栏太窄成抽屉）：电脑上那只抽屉照旧 280、行照�
     expect(Math.round((await 盒(page, ".pane-drawer-chat .ant-drawer-content-wrapper")).w)).toBe(280);
     expect((await 盒(page, ".pane-drawer-chat .chat-row")).h).toBeLessThan(40);
     expect(await 样(page, ".pane-drawer-chat .chat-row.on", "background-color")).toBe(await 色(page, "--brand-bg"));
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});
+
+it("对话标题不露数据库 ID（12-07 首页定稿）：列表行与展开态（⋯ 的 aria-label、重命名输入框）里含 cuid 的标题显示客户名", async () => {
+  const { page, errors } = await 开({ 宽: 1366 });
+  try {
+    const 行 = page.locator(".pane-chat .chat-row", { hasText: "示例客户甲" });
+    expect(await 行.count()).toBe(1);
+    const 整列 = await page.locator(".pane-chat").innerText();
+    expect(整列).not.toMatch(/cm[a-z0-9]{8,}/);
+    // 展开态：⋯ 的读屏名 + 重命名输入框里也是客户名，没有 ID
+    const 名 = await 行.locator(".chat-row-m").getAttribute("aria-label");
+    expect(名).toContain("示例客户甲");
+    expect(名).not.toMatch(/cm[a-z0-9]{8,}/);
+    await 行.hover();
+    await 行.locator(".chat-row-m").click();
+    await page.getByRole("menuitem", { name: "重命名" }).click();
+    const 值 = await page.locator(".chat-row-edit input, .chat-row-edit textarea, input.chat-row-edit").first().inputValue();
+    expect(值).toContain("示例客户甲");
+    expect(值).not.toMatch(/cm[a-z0-9]{8,}/);
     expect(errors).toEqual([]);
   } finally { await page.close(); }
 });

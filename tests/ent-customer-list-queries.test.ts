@@ -345,7 +345,7 @@ describe("客户页「看板」视图（11-12 第 3 批 C17 / C18：页头、筛
     expect(看板of((await 量()).el)).toBeUndefined();
   });
 
-  it("市场成员（X-107，用户 11-12「按第 1 种做」）：左栏没有「项目」；客户页两个视图——列表 = 原来的客户列表，看板 = 原项目页那套市场视角（我分出去的）；没记过进我分出去的；被挡转来的（hl）一律进我分出去的并高亮；销售和上级不变", async () => {
+  it("市场成员（X-107，用户 11-12「按第 1 种做」）：左栏没有「项目」；客户页两个视图——列表 = 原来的客户列表，看板 = 原项目页那套市场视角（我分出去的）；默认客户列表、view=out 进我分出去的；被挡转来的（hl）一律进我分出去的并高亮；销售和上级不变", async () => {
     const 小市 = await 造人("xs", "channel_ops");
     await setSetting(市场成员key, [小市.id]);
     忘掉企业版范围();
@@ -356,7 +356,9 @@ describe("客户页「看板」视图（11-12 第 3 批 C17 / C18：页头、筛
     const 是我分出去的 = (el: unknown) => (el as { props: 项目页参 }).props.换回客户列表 === true;
     for (const 记 of ["", "board"]) {
       mocks.看法 = 记;
-      const el = (await 量({}, 小市)).el;
+      // B2：不带 view 一律是客户列表（cookie 记着什么都不管）；view=out 才是我分出去的
+      expect(是我分出去的((await 量({}, 小市)).el), 记).toBe(false);
+      const el = (await 量({ view: "out" }, 小市)).el;
       expect(是我分出去的(el), 记).toBe(true);
       const p = (el as { props: 项目页参 }).props;
       expect(p.市场?.视角, 记).toBe("市场成员");

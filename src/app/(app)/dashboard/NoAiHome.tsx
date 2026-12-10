@@ -5,9 +5,8 @@ import { useRouter } from "next/navigation";
 import { Button } from "antd";
 import { ApiOutlined } from "@ant-design/icons";
 import type { 待分配数 } from "@/lib/enterprise/await-assign-core";
-import AwaitAssignTodo from "../leads/AwaitAssignTodo";
-import CoachTopicTodo, { type 待回复主题数 } from "./CoachTopicTodo";
-import ReplyDueTodo from "./ReplyDueTodo";
+import HomeTodoGroup from "./HomeTodoGroup";
+import { type 待回复主题数 } from "./CoachTopicTodo";
 // 只有名下有人超上限的管理角色才画：Modal 那一串（antd）不进每个首页的首屏 JS（速度闸门 A，PR #596）
 const CapOverMark = dynamic(() => import("./CapOverMark").catch(() => ({ default: () => null })));
 import type { 超上限的人 } from "@/lib/enterprise/cap-over-mark";
@@ -35,9 +34,7 @@ export default function NoAiHome({ 管理员, 找谁 = "管理员", 待分配 = 
   return (
     <>
       {放弃条}
-      <AwaitAssignTodo 数据={待分配} />
-      <CoachTopicTodo 数据={待回复主题} />
-      <ReplyDueTodo 数据={待回复客户} />
+      <HomeTodoGroup 待分配={待分配} 待回复主题={待回复主题} 待回复客户={待回复客户} />
       {待复核}
       <RecyclePauseLine 提示={回收暂停} />
       <AssignEtaLine 轮到={轮到} />

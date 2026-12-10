@@ -125,16 +125,19 @@ it("D09：不能分配的人照旧没有这一列", async () => {
   } finally { await page.close(); }
 });
 
-it("D37：筛选行「全部成员」「全部进程」占位字墨色（不再是 faint 像禁用）；选择框白底 + 看得见的框", async () => {
+it("D37：筛选行「全部成员」「全部进程」占位字墨色（不再是 faint 像禁用）；选择框白底 + 柔影（无硬边）", async () => {
   const { page, errors } = await 开(1366);
   try {
     const 占位 = page.locator(".list-bar .ant-select-placeholder");
     expect(await 占位.allInnerTexts()).toEqual(["全部成员", "全部进程"]);
-    const 墨 = await 色(page, "--ink");
+    // ui-1207 胶囊：未选中占位 = 次级墨色 --ink-soft（仍是深墨、远离 faint）
+    const 墨 = await 色(page, "--ink-soft");
     expect(await 占位.evaluateAll((xs) => xs.map((x) => getComputedStyle(x).color))).toEqual([墨, 墨]);
     const 框样 = await 样(page, ".list-bar .ant-select");
     expect(框样.底).toBe("rgb(255, 255, 255)");
-    expect(框样.框).toBe(await 色(page, "--field-line"));
+    // 胶囊：无 1px 边框、靠柔影浮起
+    expect(await page.locator(".list-bar .ant-select").first().evaluate((el) => getComputedStyle(el).borderTopWidth)).toBe("0px");
+    expect(框样.影).not.toBe("none");
     expect(errors).toEqual([]);
   } finally { await page.close(); }
 });

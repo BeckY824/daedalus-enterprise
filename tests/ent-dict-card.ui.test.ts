@@ -1,4 +1,4 @@
-/** 设置 → 项目模式 → 企业选项字典（2026-10-26）：切换种类看各自的选项、加一个、停用一个；分配方式下面勾「谁能用」再存（10-27）；窄屏不横向撑出页面。服务端动作换成内存假实现。 */
+/** 设置 → 业务配置 → 字段选项（企业选项字典，2026-10-26；E-1026 起从项目模式栏搬来）：切换种类看各自的选项、加一个、停用一个；分配方式下面勾「谁能用」再存（10-27）；窄屏不横向撑出页面。服务端动作换成内存假实现。 */
 import { afterAll, beforeAll, it, expect } from "vitest";
 import { build, type Plugin } from "esbuild";
 import path from "node:path";
@@ -15,11 +15,11 @@ const plugin: Plugin = { name: "stub-actions", setup(b) {
     export const useRouter=()=>({refresh(){}});` }));
 } };
 beforeAll(async () => {
-  bundle = (await build({ stdin: { contents: `import React from 'react';import{createRoot}from'react-dom/client';import{App}from'antd';import C from'@/app/(app)/settings/ProjectSettingsTab';
+  bundle = (await build({ stdin: { contents: `import React from 'react';import{createRoot}from'react-dom/client';import{App}from'antd';import C from'@/app/(app)/settings/EntDictSection';
     import{字典种类们,字典定义}from'@/lib/enterprise/dict-kinds';
     window.__opts=Object.fromEntries(字典种类们.map(k=>[k,字典定义[k].默认.map((name,i)=>({id:'dict-'+k+'-'+i,name,active:true,用的人:0}))]));
     const root=createRoot(document.getElementById('root'));
-    window.__rerender=()=>root.render(<App><div style={{maxWidth:640,padding:16}}><C 成员={[]} value={{角色们:[],类别们:[],组织规则:null,持有:{},企业选项:JSON.parse(JSON.stringify(window.__opts)),挡:{字典:null,持有上限:null,节点时限:null,必填字段:null}}}/></div></App>);
+    window.__rerender=()=>root.render(<App><div style={{maxWidth:640,padding:16}}><C value={{各类:JSON.parse(JSON.stringify(window.__opts)),谁能用配置:{},挡:null}}/></div></App>);
     window.__rerender();`, loader: "tsx", resolveDir: process.cwd() }, bundle: true, write: false, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, define: { "process.env.NODE_ENV": '"production"' }, plugins: [plugin], logLevel: "silent" })).outputFiles[0].text;
   browser = await chromium.launch();
 }, 120000);
@@ -29,6 +29,12 @@ it("切换种类、加选项、停用；375 宽不横向撑出", async () => {
   await page.route("http://dict.test/**", (r) => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
   await page.goto("http://dict.test");
   await page.addScriptTag({ content: bundle });
+  // E-1026：客户类型、客户属性排在类别最前，打开先看到客户类型；整块在「字段选项」标题下
+  await page.getByText("企业选项 · 客户类型").waitFor();
+  await page.getByText("字段选项", { exact: true }).waitFor();
+  const 类别们 = await page.locator(".ant-segmented-item-label").allTextContents();
+  expect(类别们.slice(0, 3)).toEqual(["客户类型", "客户属性", "分配方式"]);
+  await page.getByText("分配方式", { exact: true }).first().click();
   await page.getByText("企业选项 · 分配方式").waitFor();
   expect(await page.getByText("个人自持", { exact: true }).count()).toBe(2);
   // 谁能用：「公海捞取」默认销售成员没勾、其他角色勾着（10-28），勾上销售成员存，交上去的是整张表
@@ -87,4 +93,32 @@ it("原型 st.dict：停用一行在等回包时只灰这一行，别的行照�
   await page.evaluate(() => { const w = window as unknown as { __慢: boolean; __放?: () => void }; w.__慢 = false; w.__放?.(); });
   await page.waitForFunction(() => (window as unknown as { __opts: Record<string, { name: string; active: boolean }[]> }).__opts.recycle.find((x) => x.name === "其他")?.active === false);
   await page.close();
+});
+
+it("E-1026：地址带 #dict.<种类>（搜索跳转）打开就选中那一类；已打开时跳转事件也切过去", async () => {
+  const page = await browser.newPage({ viewport: { width: 1024, height: 800 } });
+  await page.route("http://dict.test/**", (r) => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
+  await page.goto("http://dict.test/#dict.recycle");
+  await page.addScriptTag({ content: bundle });
+  await page.getByText("企业选项 · 回收原因").waitFor();
+  expect(await page.locator("[data-set-id='dict.recycle']").count()).toBe(1);
+  await page.evaluate(() => window.dispatchEvent(new CustomEvent("settings:jump-item", { detail: "dict.custAttr" })));
+  await page.getByText("企业选项 · 客户属性").waitFor();
+  expect(await page.locator("[data-set-id='dict.custAttr']").count()).toBe(1);
+  await page.close();
+});
+
+it("E-1026：390 / 768 / 1024 宽，选项类别和字典卡都不横向撑出页面（客户类型、客户属性、分配方式三类）", async () => {
+  for (const w of [390, 768, 1024]) {
+    const page = await browser.newPage({ viewport: { width: w, height: 800 } });
+    await page.route("http://dict.test/**", (r) => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
+    await page.goto("http://dict.test");
+    await page.addScriptTag({ content: bundle });
+    for (const 名 of ["客户类型", "客户属性", "分配方式"]) {
+      await page.getByText(名, { exact: true }).first().click();
+      await page.getByText(`企业选项 · ${名}`).waitFor();
+      expect(await page.evaluate(() => document.documentElement.scrollWidth), `${w} ${名}`).toBeLessThanOrEqual(w);
+    }
+    await page.close();
+  }
 });

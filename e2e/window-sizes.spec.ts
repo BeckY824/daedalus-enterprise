@@ -208,26 +208,22 @@ test("J-207：弹框在高窗口里上下居中，不钉在离顶 100px", async 
   }
 });
 
-test("J-207：设置浮层切到长的那一栏，整层高度不跟着蹿", async ({ page }) => {
+test("J-207：设置整页（12-07 起无浮层），点目录各栏都在页上、整页不横滚", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await 登录(page);
-  // 从账号菜单开：浮层（直接敲 /settings 是整页）
   await expect(async () => {
-    if (!(await page.getByRole("menuitem").filter({ hasText: "设置" }).isVisible())) await page.getByRole("button", { name: /账号菜单/ }).click();
-    await expect(page.getByRole("menuitem").filter({ hasText: "设置" })).toBeVisible({ timeout: 2_000 });
+    if (!/\/settings/.test(page.url())) await page.getByRole("navigation", { name: "主导航" }).getByRole("link", { name: "设置" }).click();
+    await expect(page.getByRole("tablist", { name: "设置分类" })).toBeVisible({ timeout: 2_000 });
   }).toPass({ timeout: 30_000 });
-  await page.getByRole("menuitem").filter({ hasText: "设置" }).click({ position: { x: 120, y: 12 } });
-  const 层 = page.locator(".setm-box");
-  await expect(层).toBeVisible();
-  await page.waitForTimeout(400);
-  const 高们: number[] = [];
-  const 页签 = 层.getByRole("tab");
+  await expect(page.locator(".setm-box")).toHaveCount(0);
+  const 页签 = page.getByRole("tablist", { name: "设置分类" }).getByRole("tab");
   for (let i = 0; i < Math.min(await 页签.count(), 5); i++) {
     await 页签.nth(i).click();
     await page.waitForTimeout(150);
-    高们.push(Math.round((await 层.boundingBox())!.height));
+    await expect(页签.nth(i)).toHaveAttribute("aria-selected", "true");
+    const 横滚 = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    expect(横滚, "整页不横滚").toBeLessThanOrEqual(1);
   }
-  expect(new Set(高们).size, `各栏的浮层高度：${高们.join(", ")}`).toBe(1);
 });
 
 test.describe("窗口最窄、面板开着", () => {
@@ -243,8 +239,8 @@ test.describe("窗口最窄、面板开着", () => {
       await page.setViewportSize({ width: 1024, height: 768 });
       await 登录(page);
       await page.goto(`/customers/${c.id}`);
-      const 开键 = page.getByRole("navigation", { name: "主导航" }).getByRole("button", { name: /打开 AI 面板/ });
-      if (await 开键.isVisible()) await 开键.click();
+      // 12-07 起侧栏没有「问一句」入口了（用户要求删），面板收着时靠 ⌘J / Ctrl+J 开
+      if (!(await page.locator("aside.dock").isVisible())) await page.keyboard.press("ControlOrMeta+j");
       await expect(page.locator("aside.dock")).toBeVisible();
       const 名 = page.getByRole("main").locator(".rec-head-name").first();
       await expect(名).toContainText("钱同学");

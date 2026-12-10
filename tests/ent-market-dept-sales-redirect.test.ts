@@ -202,7 +202,9 @@ describe("E-846 创建人只读视图：钱不给（不是显示 0）", () => {
     if (r.种 !== "有") throw new Error(`读不到：${r.种}`);
     const p = r.props.p;
     expect(p.钱不给).toBe(true);
-    expect(JSON.stringify(p)).not.toMatch(/888|777/);
+    // 去掉 id / 时间戳类字段再查金额数字片段：cuid 随机、可能恰含 888（同 T-0348 偶发类）
+    const 去随机 = JSON.stringify(p, (k, v) => (/(^id$|Id$|^cuid$|At$|时间|日期)/.test(k) ? undefined : v));
+    expect(去随机).not.toMatch(/888|777/);
     // 合同状态一行不摆（给了界面写「—」会被读成没合同）：键都没有
     expect(p.项目新字段 && "contractStatus" in p.项目新字段).toBeFalsy();
     expect(p.提成 ?? null).toBeNull();

@@ -9,9 +9,16 @@ test("T-038/T-039 成员编辑冲突与恢复失败在界面如实提示", async
   const db = 连库(); let id = "";
   try {
     id = (await db.user.create({ data: { name: "QA成员失败提示", email: "qa-ui-member", password: "unused", role: "SALES", active: false } })).id;
-    await login(page); await page.goto("/settings"); await page.getByRole("tab", { name: "团队成员" }).click();
+    await login(page); await page.goto("/settings?tab=members");
+    // 企业版：成员与部门段是「一张成员表 + 右侧抽屉」，点姓名开抽屉，「账号设置」才是编辑成员框、「恢复」在抽屉脚；非企业版仍是行内「编辑 / 恢复成员」按钮
     const row = page.getByRole("row").filter({ hasText: "QA成员失败提示" });
-    await row.getByRole("button", { name: "编辑 QA成员失败提示", exact: true }).click();
+    const 抽屉 = page.getByTestId("member-drawer");
+    if (企业版) {
+      await page.getByRole("button", { name: "打开 QA成员失败提示 的详情", exact: true }).click();
+      await 抽屉.getByRole("button", { name: "账号设置", exact: true }).click();
+    } else {
+      await row.getByRole("button", { name: "编辑 QA成员失败提示", exact: true }).click();
+    }
     const dialog = page.getByRole("dialog", { name: "编辑成员 · QA成员失败提示" });
     await dialog.getByLabel("登录用户名", { exact: true }).fill("admin");
     await dialog.getByRole("button", { name: /保\s*存/ }).click();
@@ -19,7 +26,7 @@ test("T-038/T-039 成员编辑冲突与恢复失败在界面如实提示", async
     expect((await db.user.findUniqueOrThrow({ where: { id } })).email).toBe("qa-ui-member");
     await dialog.getByRole("button", { name: /取\s*消/ }).click();
     await db.user.delete({ where: { id } }); id = "";
-    await row.getByRole("button", { name: "恢复成员 QA成员失败提示" }).click();
+    await (企业版 ? 抽屉.getByRole("button", { name: "恢复", exact: true }) : row.getByRole("button", { name: "恢复成员 QA成员失败提示" })).click();
     await expect(page.getByText("这个成员已不存在，请刷新重试")).toBeVisible();
     await expect(page.getByText("已恢复", { exact: true })).toHaveCount(0);
   } finally { if (id) await db.user.delete({ where: { id } }); await db.$disconnect(); }

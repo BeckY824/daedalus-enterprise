@@ -17,6 +17,7 @@ beforeAll(async () => {
   页包 = await 打包(`
     import React from 'react';import {createRoot} from 'react-dom/client';import {App} from 'antd';
     import V from '@/app/(app)/settings/SettingsView';import {默认三态规则} from '@/lib/project/org-rules';import {DEFAULT_BUSINESS} from '@/lib/business-config';
+    window.__act=window.__act??((n)=>n==='设系统管理员'||n==='找总管理开通'?{ok:true}:(()=>{throw new Error('不测')})()); // 一页连续后别的段（开关总览、回收站、导入记录…）滚近了也会挂、会去读数据：只放行本文件要测的动作，其余抛错（各段的读取都有 catch → 读不到），别拿 {ok:true} 当列表
     window.__render=(p)=>createRoot(document.getElementById('root')).render(<App><V business={DEFAULT_BUSINESS} {...p} 客户回收={p.客户回收===true?{三态:默认三态规则,挡:p.只读?'只有系统管理员能改':null,占位词:null}:null}/></App>);`);
   卡包 = await 打包(`
     import React from 'react';import {createRoot} from 'react-dom/client';import {App} from 'antd';
@@ -37,15 +38,31 @@ const props = (身份: "系统管理员" | "只读管理员" | "成员", extra: 
   ...extra,
 });
 const 页签们 = async (page: Page) => (await page.getByRole("tab").allInnerTexts()).map((t) => t.split("\n")[0].trim());
+// 12-07 单 2a：6 组一组一页，左栏只在当前组底下摆它的段。切组按钮 = 组名；各身份「看得到哪些段」要逐组点过去合起来看
+const 组们表: [string, string][] = [["me", "我的"], ["people", "成员与部门"], ["lead", "线索分配"], ["project", "项目与公海"], ["biz", "业务与 AI"], ["data", "数据与记录"]];
+const 切到组 = async (page: Page, key: string) => {
+  await page.locator(`[data-set-group="${key}"] .set-nav-grp`).click();
+  await page.locator(`[data-set-group="${key}"] .set-nav-grp[aria-current="true"]`).waitFor();
+};
+const 全页签 = async (page: Page) => {
+  const 全: string[] = [];
+  for (const [key] of 组们表) {
+    if ((await page.locator(`[data-set-group="${key}"]`).count()) === 0) continue; // 这个身份在该组没有可见段，组就不列
+    await 切到组(page, key);
+    全.push(...(await 页签们(page)));
+  }
+  return 全;
+};
 
 it("各身份看到的页签：系统管理员全有、按「我要做什么」分组；销售管理只有个人几项、我能做什么、全公司规则", async () => {
   const a = await 开页(browser, 页包, props("系统管理员", { 客户回收: true }));
   try {
-    await a.page.getByRole("tab", { name: /团队成员/ }).waitFor();
-    const 有 = await 页签们(a.page);
+    await a.page.getByRole("tab", { name: /个人资料/ }).waitFor();
+    const 有 = await 全页签(a.page);
     expect(有).toEqual(expect.arrayContaining(["个人资料", "我能做什么", "团队成员", "客户回收", "操作日志"]));
     expect(有).not.toContain("全公司规则");
-    for (const g of ["我自己", "团队与权限", "线索和公海", "数据"]) await a.page.getByText(g, { exact: true }).waitFor();
+    // 「线索分配」组的两段（线索配额、线索分配栏）要传各自的数据才挂，这份 props 没传，组就不列；其余 5 组都在
+    for (const [, g] of 组们表.filter(([k]) => k !== "lead")) await a.page.getByRole("button", { name: g, exact: true }).waitFor();
     expect(a.errors).toEqual([]);
   } finally { await a.page.close(); }
 
@@ -69,7 +86,11 @@ it("销售管理看日志（E-490 B）：只个人身份多「操作日志」「
   const { page, errors } = await 开页(browser, 页包, props("成员", { 销管看日志: true, logs: 日志, 拦截记录: 拦 }), 1366, "?tab=audit");
   try {
     await page.getByText("改了项目甲").waitFor();
-    expect(await 页签们(page)).toEqual(["个人资料", "登录与密码", "快捷键", "外观", "我能做什么", "操作日志", "必填拦截记录", "全公司规则"]);
+    // ?tab=audit 落在「数据与记录」组，这一组只有这两栏；其余个人栏、全公司规则在「我的」组
+    expect(await 页签们(page)).toEqual(["操作日志", "必填拦截记录"]);
+    await 切到组(page, "me");
+    expect(await 页签们(page)).toEqual(["个人资料", "登录与密码", "快捷键", "外观", "我能做什么", "全公司规则"]);
+    await 切到组(page, "data");
     await page.getByText("只显示你和你的下属的操作", { exact: false }).waitFor();
     await page.getByRole("tab", { name: /必填拦截记录/ }).click();
     await page.getByText("预算、决策人").waitFor();
@@ -79,7 +100,7 @@ it("销售管理看日志（E-490 B）：只个人身份多「操作日志」「
   const b = await 开页(browser, 页包, props("成员"));
   try {
     await b.page.getByRole("tab", { name: /个人资料/ }).waitFor();
-    const 有 = await 页签们(b.page);
+    const 有 = await 全页签(b.page);
     expect(有).not.toContain("操作日志");
     expect(有).not.toContain("必填拦截记录");
   } finally { await b.page.close(); }
@@ -165,11 +186,12 @@ it("搜一项：「分配」搜到线索配额（写明在哪个页签），回�
     await page.getByRole("tab", { name: /全公司规则/ }).filter({ hasText: "全公司规则 › 持有上限" }).waitFor();
     await 搜.press("Enter");
     await page.getByRole("tab", { name: /全公司规则/, selected: true }).waitFor();
+    // 一页连续（12-07）：整段 section#rules（aria-labelledby 段标题）是唯一的同名 region，里面的卡片不再重复 aria-label
     await page.getByRole("region", { name: "全公司规则" }).waitFor();
   } finally { await page.close(); }
 });
 
-it("搜「教练」（系统管理员）：命中团队成员、AI 接入、操作日志、开关总览 4 栏（组织架构栏要整份组织数据，这里不挂）", async () => {
+it("搜「教练」（系统管理员）：命中团队成员、AI 接入、操作日志 3 栏（组织架构栏要整份组织数据，这里不挂）", async () => {
   const { page } = await 开页(browser, 页包, props("系统管理员"));
   try {
     const 搜 = page.getByRole("searchbox", { name: "搜索设置" });
@@ -177,7 +199,7 @@ it("搜「教练」（系统管理员）：命中团队成员、AI 接入、操�
     await page.getByRole("tab", { name: /团队成员/ }).filter({ hasText: "团队成员 › 销售教练" }).waitFor();
     expect(await page.getByText("没有匹配的设置项").count()).toBe(0);
     const 命中们 = (await page.getByRole("tab").allInnerTexts()).map((t) => t.replace("\n", " "));
-    expect(命中们).toEqual(["团队成员 团队成员 › 销售教练", "AI 接入 AI 接入 › 教练点评", "操作日志 操作日志 › 教练主题", "开关总览 开关总览 › 销售教练"]);
+    expect(命中们).toEqual(["团队成员 团队成员 › 销售教练", "AI 接入 AI 接入 › 教练点评", "操作日志 操作日志 › 教练主题"]);
     await 搜.fill("销售教练");
     await page.getByRole("tab", { name: /团队成员/ }).waitFor();
     await 搜.press("Enter");
@@ -188,6 +210,10 @@ it("搜「教练」（系统管理员）：命中团队成员、AI 接入、操�
 it("设系统管理员：先弹后果框；取消不提交，确认了才提交", async () => {
   const { page } = await 开页(browser, 页包, props("系统管理员"));
   try {
+    // 一页连续、段懒挂载（12-07）：团队成员段离页顶远，点左栏「团队成员」滚过去并挂上它才有开关
+    await 切到组(page, "people");
+    await page.getByRole("tab", { name: /团队成员/ }).click();
+    await page.getByRole("switch", { name: "李想 系统管理员" }).waitFor();
     await page.getByRole("switch", { name: "李想 系统管理员" }).click();
     const 框 = page.getByRole("dialog", { name: "把「李想」设为系统管理员" });
     await 框.waitFor();
@@ -221,18 +247,141 @@ it("Windows 1024 / 1280 / 1366 + 超长名字：页面不横滚，页签名、�
     for (const tab of ["rules", "perm", "quota"]) {
       const { page } = await 开页(browser, 页包, props("成员", { me: { id: "u1", name: 长名, email: "u1", role: "SALES", title: "" }, 我的角色: ["sales_mgr", "marketing_mgr", "channel_ops"], 线索配额: { 行, 不限额: false } }), w, `?tab=${tab}`);
       try {
-        await page.getByRole("tabpanel").waitFor();
-        await page.waitForTimeout(100);
-        const r = await page.evaluate(() => {
-          const 体 = document.querySelector('[role="tabpanel"]')!.getBoundingClientRect();
-          const 超 = [...document.querySelectorAll('[role="tabpanel"] li, [role="tabpanel"] section')].filter((el) => el.getBoundingClientRect().right > 体.right + 1).length;
-          const 第一项 = document.querySelector('[role="tabpanel"] li');
+        // 一页连续（12-07）：没有 tabpanel，每栏是 section#<key>；?tab= 进页会强挂并滚到那段
+        await page.locator(`#${tab} .set-sec-ph`).waitFor({ state: "detached" });
+        expect(await page.locator(`#${tab} :is(li, table, .ant-card)`).count(), `${w} ${tab} 有内容`).toBeGreaterThan(0);
+        await page.waitForTimeout(500);
+        const r = await page.evaluate((k) => {
+          const 体 = document.querySelector(`#${k}`)!.getBoundingClientRect();
+          const 超 = [...document.querySelectorAll(`#${k} li, #${k} section`)].filter((el) => el.getBoundingClientRect().right > 体.right + 1).length;
+          const 第一项 = document.querySelector(`#${k} li`);
           let 盖住 = false;
           if (第一项) { const b = 第一项.getBoundingClientRect(); const hit = document.elementFromPoint(b.left + 8, b.top + b.height / 2); 盖住 = !!hit && !第一项.contains(hit); }
           return { 横滚: document.documentElement.scrollWidth > window.innerWidth + 1, 超, 盖住 };
-        });
+        }, tab);
         expect(r, `${w} ${tab}`).toEqual({ 横滚: false, 超: 0, 盖住: false });
       } finally { await page.close(); }
     }
   }
 }, 90_000);
+
+it("离开提示条：改了卡后点别组，提示条吸顶在视口内、焦点在第一个按钮；「去保存」滚到真正脏的那张卡", async () => {
+  const { page } = await 开页(browser, 页包, props("系统管理员", { 客户回收: true }), 1280);
+  try {
+    await 切到组(page, "project");
+    const 格 = page.getByRole("spinbutton", { name: "内贸客户进入沉睡待定的天数" });
+    await 格.scrollIntoViewIfNeeded();
+    await 格.fill("45");
+    await 格.blur();
+    await page.waitForFunction(() => document.querySelector("[data-dirty-key]") !== null);
+    await page.locator('[data-set-group="me"] .set-nav-grp').click();
+    const 条 = page.getByTestId("set-leave-guard");
+    await 条.waitFor();
+    const 框 = await 条.boundingBox();
+    const 视 = page.viewportSize()!;
+    expect(框 && 框.y >= 0 && 框.y + 框.height <= 视.height).toBe(true);
+    expect(await page.evaluate(() => document.activeElement?.getAttribute("data-testid"))).toBe("set-leave-back");
+    expect((await page.getByTestId("set-leave-back").innerText()).trim()).toBe("去保存");
+    await page.getByTestId("set-leave-back").click();
+    await 条.waitFor({ state: "detached" });
+    expect(await page.evaluate(() => document.querySelector("[data-dirty-key]")?.contains(document.querySelector('input[aria-label="内贸客户进入沉睡待定的天数"]')))).toBe(true);
+  } finally { await page.close(); }
+}, 60_000);
+
+/** 先在「项目与公海」改一个天数让页面有没存的改动 */
+async function 弄脏(page: Page) {
+  await 切到组(page, "project");
+  const 格 = page.getByRole("spinbutton", { name: "内贸客户进入沉睡待定的天数" });
+  await 格.scrollIntoViewIfNeeded();
+  await 格.fill("45");
+  await 格.blur();
+  await page.waitForFunction(() => document.querySelector("[data-dirty-key]") !== null);
+}
+
+it("离开提示（单 2b）：有没存的改动时，?tab= 软导航切到别组也拦；留下 = 不切", async () => {
+  const { page } = await 开页(browser, 页包, props("系统管理员", { 客户回收: true }), 1280);
+  try {
+    await 弄脏(page);
+    await page.evaluate(() => history.pushState(null, "", "?tab=audit"));
+    await page.getByTestId("set-leave-guard").waitFor();
+    await page.getByTestId("set-leave-stay").click();
+    await page.getByTestId("set-leave-guard").waitFor({ state: "detached" });
+    expect(await page.locator('[data-set-group="project"] .set-nav-grp[aria-current="true"]').count()).toBe(1);
+    await page.evaluate(() => history.pushState(null, "", "?tab=members"));
+    await page.getByTestId("set-leave-drop").click();
+    await page.locator('[data-set-group="people"] .set-nav-grp[aria-current="true"]').waitFor();
+  } finally { await page.close(); }
+}, 60_000);
+
+it("离开提示（单 2b）：有没存的改动时，改地址栏 #锚点 指到别组的项也拦", async () => {
+  const { page } = await 开页(browser, 页包, props("系统管理员", { 客户回收: true }), 1280);
+  try {
+    await 弄脏(page);
+    await page.evaluate(() => { window.location.hash = "business.currency"; });
+    await page.getByTestId("set-leave-guard").waitFor();
+    expect(await page.locator('[data-set-group="project"] .set-nav-grp[aria-current="true"]').count()).toBe(1);
+  } finally { await page.close(); }
+}, 60_000);
+
+it("离开提示（单 2b）：有没存的改动时点站内别的页面的链接（左栏同理）先拦；放弃并离开才去；没改动时不拦", async () => {
+  const { page } = await 开页(browser, 页包, props("系统管理员", { 客户回收: true }), 1280);
+  const 放链接 = () => page.evaluate(() => {
+    const a = document.createElement("a");
+    a.href = "/customers"; a.id = "fake-rail-link"; a.textContent = "客户";
+    a.addEventListener("click", (e) => e.preventDefault()); // 只看有没有被设置页先拦：真跳转交给 router.push 的记录
+    document.body.appendChild(a);
+  });
+  try {
+    await 放链接();
+    await page.locator("#fake-rail-link").click();
+    expect(await page.getByTestId("set-leave-guard").count()).toBe(0); // 没改动不拦
+    await 弄脏(page);
+    await page.locator("#fake-rail-link").click();
+    await page.getByTestId("set-leave-guard").waitFor();
+    expect(await page.evaluate(() => (window as unknown as { __pushed?: string[] }).__pushed ?? [])).toEqual([]);
+    await page.getByTestId("set-leave-drop").click();
+    expect(await page.evaluate(() => (window as unknown as { __pushed?: string[] }).__pushed)).toEqual(["/customers"]);
+  } finally { await page.close(); }
+}, 60_000);
+
+it("搜索框「只看开关」（单 2b）：没写词列出全部开关项，写了词只留开关；设置里不再有「开关总览」一栏", async () => {
+  const { page } = await 开页(browser, 页包, props("系统管理员", { 客户回收: true }), 1280);
+  try {
+    await page.getByTestId("set-only-switch").click();
+    expect(await page.getByTestId("set-only-switch").getAttribute("aria-pressed")).toBe("true");
+    const 全 = await page.locator("[data-set-hit]").evaluateAll((els) => els.map((e) => e.getAttribute("data-set-hit")));
+    expect(全).toContain("appearance.theme");
+    expect(全).toContain("recycle.switch"); // 组织规则开关在「组织架构」段，本例没给组织架构数据，不在可见段里；换同样是开关的「客户回收」
+    expect(全).not.toContain("ai.key");
+    expect(全).not.toContain("org.rule.switch"); // 不可见段（没给组织架构数据）的开关不列出
+    await page.getByRole("searchbox", { name: "搜索设置" }).fill("教练");
+    const 词后 = await page.locator("[data-set-hit]").evaluateAll((els) => els.map((e) => e.getAttribute("data-set-hit")));
+    expect(词后).toEqual(["ai.coach_review"]);
+    await page.getByTestId("set-only-switch").click();
+    expect(await page.getByRole("tab", { name: /开关总览/ }).count()).toBe(0);
+  } finally { await page.close(); }
+}, 60_000);
+
+it("旧链接 ?tab=switches（单 2b 审后）：系统管理员打开「只看开关」按下；销售落回默认不按下", async () => {
+  const 管 = await 开页(browser, 页包, props("系统管理员", { 客户回收: true }), 1280, "?tab=switches");
+  try {
+    expect(await 管.page.getByTestId("set-only-switch").getAttribute("aria-pressed")).toBe("true");
+  } finally { await 管.page.close(); }
+  const 销 = await 开页(browser, 页包, props("成员"), 1280, "?tab=switches");
+  try {
+    expect(await 销.page.getByTestId("set-only-switch").getAttribute("aria-pressed")).toBe("false");
+  } finally { await 销.page.close(); }
+}, 60_000);
+
+it("E-1026 审后必改：带 ?tab=project#project.dict_tabs 进页、项目模式开着：# 说了算，最后落在「业务与 AI」组（业务配置段），不被 ?tab= 的 project 跳回去", async () => {
+  const 项目设置 = { 角色们: [{ id: "r1", name: "技术负责人", active: true, 用的人: 2 }], 类别们: [], 组织规则: null, 企业选项: null, 持有: {}, 提成比例: null, 能改提成比例: false, 挡: { 字典: null, 持有上限: null, 节点时限: null, 必填字段: null, 阶段规则: null } };
+  const { page, errors } = await 开页(browser, 页包, props("系统管理员", { 项目设置 }), 1280, "?tab=project#project.dict_tabs");
+  try {
+    await page.locator('[data-set-group="biz"] .set-nav-grp[aria-current="true"]').waitFor();
+    // 等两个 effect 都跑完再看：最后选中的仍是业务与 AI 组，项目组没亮
+    await page.waitForTimeout(300);
+    expect(await page.locator('[data-set-group="biz"] .set-nav-grp[aria-current="true"]').count()).toBe(1);
+    expect(await page.locator('[data-set-group="project"] .set-nav-grp[aria-current="true"]').count()).toBe(0);
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+}, 60_000);

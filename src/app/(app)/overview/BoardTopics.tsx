@@ -4,7 +4,7 @@ import { useTransition } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useNavGo } from "@/lib/nav-pending";
 import { Pagination, Segmented, Tag } from "antd";
-import { fmtDateTime } from "@/lib/utils";
+import { 沟通时刻, 有字 } from "@/lib/project/talk-days";
 import EmptyState from "@/components/EmptyState";
 import {
   主题范围们, 主题范围叫法, 主题状态们, 复盘列表每页,
@@ -124,17 +124,17 @@ export default function BoardTopics({ 数, 范围, 状态 = "" }: { 数: 复盘�
                   onKeyDown={(e) => { if (e.key === "Enter") 去(x); }}
                 >
                   <div className="rtalk-k-top">
-                    <time className="btodo-time nowrap" dateTime={x.时间}>{fmtDateTime(x.时间)}</time>
-                    <span className="rtalk-proj" title={`${x.项目} · ${x.节点}`}>
+                    <time className="btodo-time nowrap" dateTime={x.时间}>{沟通时刻(x.时间)}</time>
+                    <span className="rtalk-proj" title={[x.项目, x.节点].filter(有字).join(" · ")}>
                       {x.项目}
-                      <span className="btodo-proj"> · {x.节点}</span>
+                      {有字(x.节点) && <span className="btodo-proj"> · {x.节点}</span>}
                     </span>
                   </div>
                   <div className="rtalk-t" title={x.标题}><b>{x.标题}</b></div>
                   <div className="rblk-k-meta">
                     <Tag color={状态色[x.状态]} bordered={false}>{x.状态}</Tag>
                     <span className="rtalk-meta nowrap">回复 {x.回复数}</span>
-                    <span className="rtalk-meta rtalk-who" title="发起人">{x.发起人}（{x.身份}）</span>
+                    <span className="rtalk-meta rtalk-who" title="发起人">{x.发起人}{有字(x.身份) && `（${x.身份}）`}</span>
                   </div>
                 </article>
               </li>

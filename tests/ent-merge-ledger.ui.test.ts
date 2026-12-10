@@ -33,6 +33,8 @@ const 装假 = `var 长=${JSON.stringify(长)};window.__act=(n,c)=>n==='查合�
 it("没给 合并台账（不是系统管理员）：目录里没有这一栏", async () => {
   const { page, errors } = await 开页(browser, bundle, props(false), 1366);
   try {
+    // 6 组一组一页（12-07）：操作日志、合并台账都在「数据」组，先点进这一组再看目录
+    await page.locator('[data-set-group="data"] .set-nav-grp').click();
     await page.getByRole("tab", { name: /操作日志/ }).waitFor();
     expect(await page.getByRole("tab", { name: /合并台账/ }).count()).toBe(0);
     expect(errors).toEqual([]);

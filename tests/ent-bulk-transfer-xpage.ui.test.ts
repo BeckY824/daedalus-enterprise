@@ -17,6 +17,7 @@ const 桩: Plugin = { name: "bulk-transfer-xpage", setup(b) {
   stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){},push(u){window.__push=u},replace(){},prefetch(){}});export const usePathname=()=>location.pathname;export const useSearchParams=()=>new URLSearchParams();");
   stub(/^next\/link$/, "export default function L({prefetch,...p}){return <a {...p}/>}");
   stub(/^\.\/ImportDrawer$/, "export default function D(){return null}");
+  stub(/follow-ups\/plans\/PlansDrawer$/, "export default function P(){return null}");
   stub(/^\.\/export-client$/, "export const 完整导出=async()=>({ok:true});");
   stub(/^\.\/pool-actions$/, `const f=${空跑};export const 放进公海=async(ids,因)=>{(window.__调??=[]).push(['放',ids,因]);return{ok:true,updated:ids.length,unchanged:0}},领取=f,分配公海=f,撤销公海=f,退回原因选项=async()=>['联系不上','预算不足','其他'];`);
   stub(/^@\/app\/\(app\)\/demo-data$/, "export const 查演示数据状态=async()=>({可灌:false,可清:false}),灌一套演示数据=async()=>({ok:true}),清除演示数据=灌一套演示数据;");
@@ -67,7 +68,8 @@ async function 开(width: number, 参: 参 = {}, 设: Record<string, unknown> = 
   await page.route("http://bulk-transfer-xpage.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><style>body{margin:0}</style><div id='root'></div>" }));
   await page.goto("http://bulk-transfer-xpage.test"); await page.addStyleTag({ path: path.resolve("src/app/globals.css") }); await page.addScriptTag({ content: 列表包 });
   await page.evaluate(([参, 设]) => { for (const [k, v] of Object.entries(设)) Reflect.set(window, k, v); (window as unknown as { __render: (x: unknown) => void }).__render(参); }, [参, 设] as const);
-  await page.locator("tr.ant-table-row").first().waitFor();
+  await page.addStyleTag({ content: ".dl-cards{display:none}.dl-cards-on .ant-table{display:block}" }); // ≤767 默认画轻卡片（表格只藏不卸）；本用例测的是表格的勾选 / 横滚，关掉卡片露出表格
+  await page.locator("tr.ant-table-row").first().waitFor(); // ≤767 是轻卡片、表格只藏不卸
   return { page, errors };
 }
 const 重画 = (page: Page, 参: 参) => page.evaluate((x) => (window as unknown as { __render: (x: unknown) => void }).__render(x), 参);
@@ -172,8 +174,8 @@ it("跨页全选：没有跨页（总数 = 本页）不出条；服务端拒（�
   } finally { await 拒.page.close(); }
 });
 
-it("转让后撤销条时长：99 位 6 秒、100 位 10 秒", async () => {
-  for (const [位数, 毫秒] of [[99, 6000], [100, 10000]] as const) {
+it("转让后撤销条时长：99 位 8 秒、100 位 10 秒", async () => {
+  for (const [位数, 毫秒] of [[99, 8000], [100, 10000]] as const) {
     const ids = Array.from({ length: 位数 }, (_, i) => "x" + i);
     const { page, errors } = await 开(1280, { 总: 60, 词: "甲" }, { __全回: { ok: true, ids, 只读: 0 } });
     try {

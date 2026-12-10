@@ -33,7 +33,7 @@ export function PermTab({ 身份名, 项们 }: { 身份名: string; 项们: 能�
 
 export function RulesTab({ 当前值 = {} }: { 当前值?: Partial<Record<string, string>> }) {
   return (
-    <section className="set-id" aria-label="全公司规则">
+    <section className="set-id">
       <div className="set-id-h">
         <b>全公司规则</b>
         <span className="set-id-who">影响全公司，只有总管理能改；灰掉的只能看</span>
@@ -67,7 +67,7 @@ function LockRow({ k, 名, 说明, 现在 }: { k: string; 名: string; 说明: s
       {态.发给 ? (
         <span className="set-lock-sent" role="status">已发给 {态.发给.join("、")}</span>
       ) : (
-        <Button size="small" loading={态.忙} onClick={() => void 问()}>找总管理开通</Button>
+        <Button data-set-id="rules.act.identitytabs1" size="small" loading={态.忙} onClick={() => void 问()}>找总管理开通</Button>
       )}
       {态.错 && <div className="set-lock-err" role="alert">{态.错}</div>}
     </li>

@@ -1,0 +1,134 @@
+/**
+ * 设置 · 功能开关卡（组织架构栏，12-09 补回）：市场判定、扫库检测、重复咨询沉睡分配、待认领提醒
+ * 这四个单键开关原来只在「开关总览」里有入口，单 2b 删总览后设置页里找不到；补在 OrgTab「组织规则」下面。
+ *   - 四个开关都在、值跟着服务端给的开关现状
+ *   - 市场判定：打开先弹后果框（取消不调、确认才调 设市场判定(true)）；关掉一步完成（关不问）
+ *   - 扫库检测：只多一个入口的，一步完成不弹框
+ *   - 重复咨询沉睡分配：线索分配规则关着、本开关关着时打不开；开着的能关
+ *   - 不能改的身份（能改 = false）：四个开关都是灰的；没给 功能开关（别的身份 / 团队版）整张卡不出
+ *   - 注册表：搜「市场判定」搜得到，且锚在页面上
+ */
+import { afterAll, beforeAll, expect, it } from "vitest";
+import { chromium, type Browser, type Page } from "playwright";
+import { 打包, 开页, 调用们 } from "./settings-ui-kit";
+import { 搜设置 } from "@/lib/enterprise/settings-registry";
+
+let browser: Browser, 包: string;
+beforeAll(async () => {
+  包 = await 打包(`
+    import React from 'react';import {createRoot} from 'react-dom/client';import {App} from 'antd';
+    import OrgTab from '@/app/(app)/settings/OrgTab';
+    window.__act=(n)=>n==='通讯录概况'||n==='飞书表概况'?{ok:false,error:'不测'}:{ok:true};
+    window.__render=(x)=>createRoot(document.getElementById('root')).render(<App><OrgTab value={{
+      部门:[],成员:[],能改:x.能改!==false,是老板:true,线索不设配额:null,
+      功能开关:x.没给?undefined:{market_judge:!!x.判,scan_detect:x.扫!==false,repeat_sleep_assign:!!x.沉睡,pending_claim_remind:!!x.待},
+      规则开着:{按组织看客户:false,线索分配:!!x.分配,字段权限:false,市场复核:true,超时自动转:true,主动放弃:false,无意义沟通拦:true,免打扰:true},字段权限:{},字段权限挡:null,改权限:{},线索分配:null}}/></App>);`);
+  browser = await chromium.launch();
+}, 120_000);
+afterAll(async () => { await browser?.close(); });
+
+const 调的 = async (page: Page, 名: string) => (await 调用们(page)).filter(([n]) => n === 名).map(([, a]) => a[0]);
+
+it("四个开关都在设置页里，值跟着服务端", async () => {
+  const { page, errors } = await 开页(browser, 包, { 判: true, 扫: false, 沉睡: false, 待: true });
+  try {
+    await page.getByTestId("org-feature-switches").waitFor();
+    expect(await page.getByTestId("feat-switch-market-judge").isChecked()).toBe(true);
+    expect(await page.getByTestId("feat-switch-scan-detect").isChecked()).toBe(false);
+    expect(await page.getByTestId("feat-switch-repeat-sleep").isChecked()).toBe(false);
+    expect(await page.getByTestId("feat-switch-pending-claim").isChecked()).toBe(true);
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});
+
+it("市场判定：打开先弹后果框，取消不调、确认才调；关掉一步完成", async () => {
+  const { page } = await 开页(browser, 包, { 判: false });
+  try {
+    const 开关 = page.getByRole("switch", { name: "市场建线索当场判合格 / 不合格" });
+    await 开关.click();
+    const 框 = page.getByRole("dialog", { name: "打开「市场建线索当场判合格 / 不合格」？" });
+    await 框.waitFor();
+    expect(await 框.innerText()).toContain("之前建的线索不回溯");
+    await 框.getByRole("button", { name: /^取\s*消$/ }).click();
+    await 框.waitFor({ state: "hidden" });
+    expect(await 调的(page, "设市场判定")).toEqual([]);
+    await 开关.click();
+    await page.getByRole("dialog", { name: "打开「市场建线索当场判合格 / 不合格」？" }).getByRole("button", { name: "确认打开" }).click();
+    await expect.poll(() => 调的(page, "设市场判定")).toEqual([true]);
+  } finally { await page.close(); }
+  const b = await 开页(browser, 包, { 判: true });
+  try {
+    await b.page.getByTestId("feat-switch-market-judge").click();
+    await expect.poll(() => 调的(b.page, "设市场判定")).toEqual([false]);
+    expect(await b.page.getByRole("dialog").count()).toBe(0);
+  } finally { await b.page.close(); }
+});
+
+it("扫库检测、待认领提醒：扫库一步完成；待认领打开先弹框", async () => {
+  const { page } = await 开页(browser, 包, { 扫: true, 待: false });
+  try {
+    await page.getByTestId("feat-switch-scan-detect").click();
+    await expect.poll(() => 调的(page, "设扫库检测")).toEqual([false]);
+    expect(await page.getByRole("dialog").count()).toBe(0);
+    await page.getByTestId("feat-switch-pending-claim").click();
+    const 框 = page.getByRole("dialog", { name: "打开「待认领提醒」？" });
+    await 框.waitFor();
+    await 框.getByRole("button", { name: "确认打开" }).click();
+    await expect.poll(() => 调的(page, "设待认领提醒")).toEqual([true]);
+  } finally { await page.close(); }
+});
+
+it("重复咨询沉睡分配：线索分配规则关着、本开关关着时打不开；开着的能关；规则开着能打开", async () => {
+  const a = await 开页(browser, 包, { 沉睡: false, 分配: false });
+  try {
+    expect(await a.page.getByTestId("feat-switch-repeat-sleep").isDisabled()).toBe(true);
+    expect(await a.page.getByTestId("org-feature-switches").innerText()).not.toContain("不起作用");
+  } finally { await a.page.close(); }
+  const b = await 开页(browser, 包, { 沉睡: true, 分配: false });
+  try {
+    // 父关着、自己开着：说清不起作用、可以关掉（旧开关总览同款话）
+    expect(await b.page.getByTestId("org-feature-switches").innerText()).toContain("现在开着不起作用，可以关掉");
+    await b.page.getByTestId("feat-switch-repeat-sleep").click();
+    await expect.poll(() => 调的(b.page, "设重复咨询沉睡自动分配")).toEqual([false]);
+  } finally { await b.page.close(); }
+  const c = await 开页(browser, 包, { 沉睡: false, 分配: true });
+  try {
+    await c.page.getByTestId("feat-switch-repeat-sleep").click();
+    await c.page.getByRole("dialog", { name: "打开「重复咨询遇沉睡客户自动分配」？" }).getByRole("button", { name: "确认打开" }).click();
+    await expect.poll(() => 调的(c.page, "设重复咨询沉睡自动分配")).toEqual([true]);
+  } finally { await c.page.close(); }
+});
+
+it("不能改的身份四个开关都灰；没给功能开关整张卡不出", async () => {
+  const a = await 开页(browser, 包, { 能改: false });
+  try {
+    for (const id of ["market-judge", "scan-detect", "repeat-sleep", "pending-claim"]) expect(await a.page.getByTestId(`feat-switch-${id}`).isDisabled()).toBe(true);
+  } finally { await a.page.close(); }
+  const b = await 开页(browser, 包, { 没给: true });
+  try { expect(await b.page.getByTestId("org-feature-switches").count()).toBe(0); } finally { await b.page.close(); }
+});
+
+it("搜「市场判定」搜得到功能开关，且跳到的锚在页面上", async () => {
+  const 项们 = 搜设置("市场判定", new Set(["org"]), { 企业版: true });
+  const 中 = 项们.find((x) => x.项.id === "org.switch.market_judge");
+  expect(中).toBeTruthy();
+  for (const 词 of ["扫库", "重复咨询", "待认领"]) expect(搜设置(词, new Set(["org"]), { 企业版: true }).some((x) => x.项.id.startsWith("org.switch.")), 词).toBe(true);
+  const { page } = await 开页(browser, 包, {});
+  try {
+    for (const 锚 of ["market_judge", "scan_detect", "repeat_sleep", "pending_claim"]) expect(await page.locator(`[data-set-id="org.switch.${锚}"]`).count(), 锚).toBe(1);
+  } finally { await page.close(); }
+});
+
+it("12-09 3703：开关行外层带与搜索结果一致的 id；每条组织规则（含「免打扰」）搜得到、锚在页面上", async () => {
+  expect(搜设置("免打扰", new Set(["org"]), { 企业版: true }).some((x) => x.项.id === "org.rule.quiet_hours")).toBe(true);
+  const { page } = await 开页(browser, 包, {});
+  try {
+    for (const 锚 of ["market_judge", "scan_detect", "repeat_sleep", "pending_claim"]) {
+      expect(await page.locator(`[id="org.switch.${锚}"] [data-set-id="org.switch.${锚}"]`).count(), 锚).toBe(1);
+    }
+    // 每条规则的外层 div 带 org.rule.<末段>，注册表里都有同 id 的项
+    for (const 后缀 of ["org_scope", "lead_assign", "field_perm", "market_review", "reply_overdue", "quiet_hours", "lead_giveup", "block_meaningless"]) {
+      expect(await page.locator(`.org-rule[data-set-id="org.rule.${后缀}"]`).count(), 后缀).toBe(1);
+    }
+  } finally { await page.close(); }
+});

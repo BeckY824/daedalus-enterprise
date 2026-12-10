@@ -11,6 +11,10 @@ import { 成员表项目数条件 } from "@/lib/project/pending-claim";
 import { 读组织规则 } from "@/lib/project/org-rules-store";
 import { 读卡点默认, 读卡点角色开关, 原因字典, 卡点权限 } from "@/lib/project/blocker";
 import { 企业版 } from "@/lib/enterprise/switch";
+import { 市场判定开着 } from "@/lib/enterprise/market-judge";
+import { 扫库检测开着 } from "@/lib/enterprise/scan-query";
+import { 重复咨询沉睡开着 } from "@/lib/enterprise/repeat-sleep-switch";
+import { 待认领提醒开着 } from "@/lib/enterprise/pending-claim-remind";
 import { 新功能开着, 能力, 能力表 } from "@/lib/capability";
 import { 飞书登录凭据 } from "@/lib/enterprise/feishu-login";
 import { 能管回收站 } from "@/lib/enterprise/soft-delete";
@@ -52,10 +56,7 @@ import { 带缓存读授权 } from "@/lib/capability-license";
 import { 整理授权信息 } from "@/lib/license-view";
 
 /**
- * 设置的正文（服务端组件，负责取数）。**两条路由共用它**：
- *   /settings                  —— 整页（刷新、深链、桌面端菜单 ⌘, 走这条）
- *   @modal/(.)settings         —— 应用内点开时把同一份正文装进浮层（Next 的拦截路由）
- * 取数只写一遍，两边永远一致。
+ * 设置的正文（服务端组件，负责取数）。/settings 整页用它（12-07 起设置不再有浮层）。
  */
 export default async function SettingsBody() {
   const me = await requireUser();
@@ -206,13 +207,17 @@ export default async function SettingsBody() {
   };
   // 企业版选项字典（分配方式、回收原因……）也放在项目模式这一栏。分配 / 回收 / 转让 / 判无效的记录里存的是当时的叫法（文字），
   // 改名、停用、删都不动旧记录，所以用的人记 0
-  const 企业选项 = 项目设置底 && (await 全部企业字典());
+  // E-1026：企业选项卡归「业务配置」栏，不再依赖项目模式开关，单独读（能进设置的人；不是企业版 全部企业字典 返回 null）
+  const 企业选项 = !只个人 ? await 全部企业字典() : null;
+  const 企业选项块 = 企业选项
+    ? {
+        各类: Object.fromEntries(Object.entries(企业选项).map(([k, xs]) => [k, xs.map((x) => ({ id: x.id, name: x.name, active: x.active, 用的人: 0 }))])),
+        谁能用配置: await 读分配谁能用(),
+        挡: 挡("字典"),
+      }
+    : null;
   const 项目设置 = 项目设置底 && {
     ...项目设置底,
-    企业选项: 企业选项
-      ? Object.fromEntries(Object.entries(企业选项).map(([k, xs]) => [k, xs.map((x) => ({ id: x.id, name: x.name, active: x.active, 用的人: 0 }))]))
-      : null,
-    分配谁能用: 企业选项 ? await 读分配谁能用() : undefined,
     挡: { 字典: 挡("字典"), 持有上限: 挡("持有上限"), 节点时限: 挡("节点时限"), 必填字段: 挡("必填字段"), 阶段规则: 挡("阶段规则") },
     // 节点时限能改的话再按节点拆（销售管理只改潜客培育……），和服务端 挡时限改动 同一套
     时限节点: org && 改权限 ? 能改时限的节点(org, me, 改权限) : undefined,
@@ -221,6 +226,10 @@ export default async function SettingsBody() {
   const 起算时刻 = 企业版() && org && !只个人 ? await 读起算时刻() : undefined;
   // 「历史数据起算日期」「生效时刻」（E-572）：只读两个 Setting，北京时间显示
   const 历史起算 = org ? await 读历史起算显示() : null;
+  // 四个单键开关（原「开关总览」里的入口，12-09 补回组织架构栏）：只给能改后台设置的系统管理员
+  const 功能开关 = org && 可改
+    ? { market_judge: await 市场判定开着(), scan_detect: await 扫库检测开着(), repeat_sleep_assign: await 重复咨询沉睡开着(), pending_claim_remind: await 待认领提醒开着() }
+    : null;
   const 开票原文 = org && 开关 && 字段权限 && 改权限 && !只个人 ? 名单原文ids((await prisma.setting.findUnique({ where: { key: 可标已开票键 }, select: { value: true } }))?.value) : [];
   const 组织架构: 组织架构 | null = org && 开关 && 字段权限 && 改权限 && !只个人
     ? (() => {
@@ -252,6 +261,7 @@ export default async function SettingsBody() {
           回收上限,
           回收暂停们: 规则关着的暂停们,
           线索不设配额: 不设配额,
+          功能开关,
           历史起算: 历史起算 ?? undefined,
           市场部门: 市场部门 ?? null,
           市场单设: 市场单设 ?? [],
@@ -320,6 +330,7 @@ export default async function SettingsBody() {
   return (
     <SettingsView
       项目设置={项目设置 && { ...项目设置, 能改提成比例: !!项目设置.提成比例 && 能改提成比例(me, org), 导出拦截: 企业版() && 能导入 ? 导出必填拦截Action : undefined, 试算必填: 企业版() ? 试算必填Action : undefined, 回退: 回退卡 }}
+      企业选项块={企业选项块}
       组织架构={组织架构}
       客户回收={客户回收}
       me={me}
