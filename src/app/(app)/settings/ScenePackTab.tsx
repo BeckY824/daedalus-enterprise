@@ -188,8 +188,8 @@ export default function ScenePackTab({ 去卡 }: { 去卡?: (tab: string, 找: s
           <h3>已关掉的功能模块 · {关着的模块.length}</h3>
           {关着的模块.map((x) => (
             <div key={x.键} className="scp-row">
-              <span className="scp-ell" title={x.名}>{x.名}</span>
-              <span className="scp-val scp-ell" title={x.来源话}>{x.来源话}</span>
+              <span className="scp-ell">{x.名}</span>
+              <span className="scp-val scp-ell">{x.来源话}</span>
               <button type="button" className="scp-link" disabled={忙} onClick={() => void 开回(x.键, x.名)}>开回</button>
             </div>
           ))}

@@ -884,7 +884,7 @@ export default function PoolView({ 行, 总数, 分项, 当前页, pageSize, 快
         { title: "入池时间", key: "入池", width: 宽档 ? 100 : 104, align: "right" as const, className: "pool-tcol", ...序列("pooled"), render: (_: unknown, r: 公海行) => 时间(r.入池时间) },
       ]),
     // 创建时间（原排序下拉里的一项）：默认收在「列」里，勾出来再点表头排
-    { title: "创建时间", key: "创建", width: 104, align: "right" as const, className: "pool-tcol", 默认: false, ...序列("created"), render: (_: unknown, r: 公海行) => (r.创建时间 ? <span className="nowrap pool-t" title={fmtDateTime(r.创建时间)}>{smartTime(r.创建时间)}</span> : <span className="muted">—</span>) },
+    { title: "创建时间", key: "创建", width: 104, align: "right" as const, className: "pool-tcol", 默认: false, ...序列("created"), render: (_: unknown, r: 公海行) => (r.创建时间 ? <span className="nowrap pool-t">{smartTime(r.创建时间)}</span> : <span className="muted">—</span>) },
     { title: "入池原因", key: "原因", width: 窄 ? 104 : 宽档 ? 164 : 124, render: (_, r) => 原因格(r) },
     // 有无电话（E-628 三）：公海里号码打码，列表只告诉有没有（任一电话类号码有值 = 有）；项目行（客户不在客户公海）没有这一说，写「—」
     {
