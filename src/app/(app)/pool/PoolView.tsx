@@ -42,7 +42,7 @@ import BatchFilterTag from "@/components/BatchFilterTag";
 import { 带走说法, 转走项目说法, type 转走项目预览 } from "@/lib/carry-over";
 import { 同事项目列表, 转走项目列表 } from "../customers/useCarryConfirm";
 import { 公海规则, 原负责人不能领回提示, 项目不能单独领提示, 无效客户不能领短话, 并入无效说明 } from "@/lib/enterprise/pool-rules";
-import { 导入未沟通小标, 公海属性们, 快捷们, 排序们, 默认排序, 多次退回起, 没原因, 入池类叫法, type 公海行, type 公海属性, type 快捷 } from "@/lib/enterprise/unified-pool";
+import { 导入未沟通小标, 公海属性们, 快捷们, 多次退回起, 没原因, 入池类叫法, type 公海行, type 公海属性, type 快捷 } from "@/lib/enterprise/unified-pool";
 import { 领取, 分配公海, 撤销公海, type 公海结果 } from "../customers/pool-actions";
 import { 确认条行们 } from "@/lib/enterprise/pool-ask-rows";
 import { 需附件的无效原因 } from "@/lib/enterprise/invalid-attach-texts";
@@ -780,6 +780,20 @@ export default function PoolView({ 行, 总数, 分项, 当前页, pageSize, 快
    *   最后跟进跨年写全「2025 年 10 月 26 日」不截（D15）；日期 13 号字、右对齐、等宽数字（并成两行那一列 12 号）
    *   1024 这一档：不摆「当前进程」，「最后跟进」「入池时间」并成一列两行，「入池原因」留着（G-新4：领不领看它）
    */
+  /** 表头箭头（12-09，取代原「按入池 / 跟进 / 创建时间」下拉）：地址栏 sort = 键 / 键-asc；没选 = 默认入池时间新的在前，箭头亮在入池时间降序 */
+  const 当前序 = f.sort || 默认排序;
+  const 序列 = (键: "pooled" | "follow" | "created") => ({
+    sorter: true,
+    sortDirections: ["descend", "ascend"] as ("descend" | "ascend")[],
+    sortOrder: (当前序 === 键 ? "descend" : 当前序 === `${键}-asc` ? "ascend" : null) as "descend" | "ascend" | null,
+  });
+  const 点排序 = (key: string, order: "ascend" | "descend" | null) => {
+    const 键 = ({ 入池: "pooled", 跟进: "follow", 创建: "created", 时间: "pooled" } as Record<string, string>)[key];
+    if (!键) return;
+    // 再点一次回默认（入池时间新的在前，不写进地址）
+    const v = order === "ascend" ? `${键}-asc` : order === "descend" ? 键 : "";
+    apply({ sort: v === 默认排序 ? "" : v });
+  };
   const 时间 = (d: string | Date | null | undefined, 空 = "没跟进过") =>
     d ? <span className="nowrap pool-t" title={fmtDateTime(d)}>{smartTime(d)}</span> : <span className="muted">{空}</span>;
   const 全部列: 列<公海行>[] = [
@@ -822,7 +836,7 @@ export default function PoolView({ 行, 总数, 分项, 当前页, pageSize, 快
     }]),
     ...(窄
       ? [{
-        title: "入池 / 跟进", key: "时间", width: 128, align: "right" as const, className: "pool-tcol",
+        title: "入池 / 跟进", key: "时间", width: 128, align: "right" as const, className: "pool-tcol", ...序列("pooled"),
         render: (_: unknown, r: 公海行) => (
           <div className="pool-t2">
             <div>{时间(r.入池时间)}</div>
@@ -831,9 +845,11 @@ export default function PoolView({ 行, 总数, 分项, 当前页, pageSize, 快
         ),
       }]
       : [
-        { title: "最后跟进", key: "跟进", width: 150, align: "right" as const, className: "pool-tcol", render: (_: unknown, r: 公海行) => 时间(r.最后跟进) },
-        { title: "入池时间", key: "入池", width: 104, align: "right" as const, className: "pool-tcol", render: (_: unknown, r: 公海行) => 时间(r.入池时间) },
+        { title: "最后跟进", key: "跟进", width: 150, align: "right" as const, className: "pool-tcol", ...序列("follow"), render: (_: unknown, r: 公海行) => 时间(r.最后跟进) },
+        { title: "入池时间", key: "入池", width: 104, align: "right" as const, className: "pool-tcol", ...序列("pooled"), render: (_: unknown, r: 公海行) => 时间(r.入池时间) },
       ]),
+    // 创建时间（原排序下拉里的一项）：默认收在「列」里，勾出来再点表头排
+    { title: "创建时间", key: "创建", width: 104, align: "right" as const, className: "pool-tcol", 默认: false, ...序列("created"), render: (_: unknown, r: 公海行) => (r.创建时间 ? <span className="nowrap pool-t" title={fmtDateTime(r.创建时间)}>{smartTime(r.创建时间)}</span> : <span className="muted">—</span>) },
     { title: "入池原因", key: "原因", width: 窄 ? 104 : 124, render: (_, r) => 原因格(r) },
     // 有无电话（E-628 三）：公海里号码打码，列表只告诉有没有（任一电话类号码有值 = 有）；项目行（客户不在客户公海）没有这一说，写「—」
     {
@@ -958,11 +974,6 @@ export default function PoolView({ 行, 总数, 分项, 当前页, pageSize, 快
           width={240}
         />
         {筛选外露}
-        <Select className="pool-sort" aria-label="排序"
-          value={f.sort || 默认排序}
-          onChange={(v) => apply({ sort: v === 默认排序 ? "" : v })}
-          options={排序们.map((o) => ({ value: o.value, label: `按${o.label}` }))}
-        />
         {更多筛选按钮}
         <ResetFilters 显示={在筛} onClick={reset} />
       </div>
@@ -1004,6 +1015,7 @@ export default function PoolView({ 行, 总数, 分项, 当前页, pageSize, 快
         // 进详情再回来、刷新：勾选和横滚位置还原（29R）
         回来还原
         列={列们}
+        排序={点排序}
         行={行}
         空库={!库里有 && !在筛}
         // G7 / D21 空态句

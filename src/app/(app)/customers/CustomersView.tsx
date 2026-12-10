@@ -1210,7 +1210,8 @@ export default function CustomersView({
     // 点表头在全部筛选结果里排（sort=in-asc / in-desc），新转入的在最上
     ...(企业 ? [{
       title: "转入时间", key: "transferInAt", dataIndex: "转入时间", width: 104, 默认: false,
-      sorter: true,
+      // 公海页签这一页的行都没有负责人 = 全是「—」，排了没意义：不给箭头
+      sorter: !(公海页 && rows.every((r) => !(r as { 转入时间?: string | null }).转入时间)),
       sortDirections: ["descend", "ascend"] as ("descend" | "ascend")[], // 先点是新转入的在最上
       sortOrder: 转入排序 === "in-asc" ? "ascend" as const : 转入排序 === "in-desc" ? "descend" as const : null,
       render: (v: string | null) => (v ? <span className="muted nowrap">{fmtDate(v)}</span> : <span className="muted">—</span>),

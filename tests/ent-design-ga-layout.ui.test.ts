@@ -156,8 +156,8 @@ it("G1 / D34 / D06：390 池子改下拉（不横滑），同一排回收站开�
     const [池, 回收站, 列] = await 中线(page, [".pool-pick-attr", ".pool-bin", "button[aria-label='选择要显示的列']"]);
     expect([Math.abs(池 - 回收站), Math.abs(池 - 列)].every((d) => d <= 2)).toBe(true);
     expect((await 点得中(page, ".pool-pick-attr, .pool-bin, button[aria-label='选择要显示的列']")).every((x) => x.中 && x.在屏)).toBe(true);
-    // 筛选三排：池子 · 回收站 · 列 / 搜索 · 排序 / 入池方式 · 更多筛选（· 重置）
-    const 排 = await page.evaluate(() => new Set([".pool-pick-attr", ".pool-fl .ant-input-affix-wrapper", ".pool-sort", ".pool-fl .ant-select:not(.pool-sort)", ".pool-fl .ant-btn:has(.anticon-filter)"].map((q) => Math.round(document.querySelector(q)!.getBoundingClientRect().top))).size);
+    // 筛选三排：池子 · 回收站 · 列 / 搜索 / 入池方式 · 更多筛选（· 重置）
+    const 排 = await page.evaluate(() => new Set([".pool-pick-attr", ".pool-fl .ant-input-affix-wrapper", ".pool-fl .ant-select", ".pool-fl .ant-btn:has(.anticon-filter)"].map((q) => Math.round(document.querySelector(q)!.getBoundingClientRect().top))).size);
     expect(排).toBe(3);
     expect(await page.locator(".ant-table-thead").evaluate((el) => el.getBoundingClientRect().top)).toBeLessThan(300);
     // 下拉里五个池都在、带数

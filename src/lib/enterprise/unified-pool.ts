@@ -57,8 +57,11 @@ export const 排序们 = [
   { value: "follow", label: "跟进时间" },
   { value: "created", label: "创建时间" },
 ] as const;
-export type 排序 = (typeof 排序们)[number]["value"];
+export type 排序基 = (typeof 排序们)[number]["value"];
+/** 表头箭头（12-09）：值 = 键（新的在前，默认）或 键-asc（旧的在前）；pooled 是默认，不带箭头方向时亮降序 */
+export type 排序 = 排序基 | `${排序基}-asc`;
 export const 默认排序: 排序 = "pooled";
+const 排序白名单 = new Set<string>(排序们.flatMap((o) => [o.value, `${o.value}-asc`]));
 
 /** 离职交接放进来的那两句（lib/offboard-db.ts）。这里抄一份不引过来：那边引了 prisma，浏览器用不了 */
 export const 离职理由们: readonly string[] = ["成员停用，放进公海", "成员停用，放回项目公海", "成员停用，从回收站恢复时放进公海"];
@@ -281,7 +284,7 @@ const 旧属性: Readonly<Record<string, 公海属性>> = { 公海线索: "线�
 /** 地址栏里的 attr → 公海属性；认不出的（含老的「其他」「公海客户」）是 ""（= 全部） */
 export const 规整公海属性 = (v: unknown): 公海属性 | "" => (是公海属性(v) ? v : typeof v === "string" && 旧属性[v] ? 旧属性[v] : "");
 export const 是快捷 = (v: unknown): v is 快捷 => typeof v === "string" && (快捷们 as readonly string[]).includes(v);
-export const 规整排序 = (v: unknown): 排序 => (排序们.some((o) => o.value === v) ? (v as 排序) : 默认排序);
+export const 规整排序 = (v: unknown): 排序 => (typeof v === "string" && 排序白名单.has(v) ? (v as 排序) : 默认排序);
 
 /** 快捷按钮上的数：在当前属性 + 关键词下数（不受快捷本身影响，点哪个都看得到别的几个有多少） */
 export function 数快捷(行: readonly Pick<公海行, "快捷">[]): Record<快捷, number> {
@@ -371,8 +374,15 @@ export function 筛排(全部: readonly 公海行[], sp: 公海筛选, 选: { �
   // 快捷按钮上的数也按并完的行：一位客户池客户下有两个项目都是超时回收，算一个
   const 快捷数 = 数快捷(选.按项目 ? 按属性 : 并项目行(按属性).flatMap((r) => (r.子 ? [...new Set(r.子.map((x) => x.快捷))].map((快捷) => ({ 快捷 })) : [r])));
   const 按快捷 = 并(是快捷(sp.快捷) ? 按属性.filter((r) => r.快捷 === sp.快捷) : 按属性);
-  const 键 = 规整排序(sp.排序);
-  const 取 = (r: 公海行) => 时(键 === "follow" ? r.最后跟进 : 键 === "created" ? r.创建时间 : r.入池时间);
-  按快捷.sort((a, b) => 取(b) - 取(a) || 比id(a, b));
+  const 序 = 规整排序(sp.排序);
+  const 升 = 序.endsWith("-asc");
+  const 键 = 序.replace(/-asc$/, "");
+  const 取 = (r: 公海行) => (键 === "follow" ? r.最后跟进 : 键 === "created" ? r.创建时间 : r.入池时间);
+  // 没有的（没跟进过）不论升降都排最后；同一刻的按 id 定序
+  按快捷.sort((a, b) => {
+    const x = 取(a), y = 取(b);
+    if (!x !== !y) return x ? -1 : 1;
+    return (升 ? 时(x) - 时(y) : 时(y) - 时(x)) || 比id(a, b);
+  });
   return { 行: 按快捷, 快捷数, 属性数 };
 }

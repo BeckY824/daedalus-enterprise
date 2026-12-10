@@ -6582,8 +6582,7 @@ button.proj-miss-chip { cursor: pointer; }
 :root:root .ant-btn.pool-bin[aria-pressed="true"] { background: var(--brand-bg); border-color: var(--brand); color: var(--brand-deep); }
 :root:root .ant-btn.pool-bin[aria-pressed="true"] .pool-n { color: var(--brand-deep); }
 :root:root .pool-fl { flex: 0 1 auto; display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); min-width: 0; }
-:root:root .pool-fl > .ant-select.pool-sort { width: 120px; }
-/* D37「全部入池方式」占位字墨色，和排序的选中值一个颜色 */
+/* D37「全部入池方式」占位字墨色 */
 :root:root .pool-fl .ant-select-placeholder { color: var(--ink); }
 /* 「更多筛选（N）」1200 起写字（同 L-A 客户页），1024 只留图标和数字 */
 @media (min-width: 1200px) and (max-width: 1439px) {
@@ -6653,9 +6652,8 @@ button.proj-miss-chip { cursor: pointer; }
   :root:root .pool-pools > .pool-pick-attr { padding-inline: var(--s2); }
   :root:root .pool-fl { flex: 1 1 100%; order: 2; }
   :root:root .pool-fl > .ant-input-affix-wrapper { order: 0; flex: 1 1 160px; width: auto !important; }
-  :root:root .pool-fl > .ant-select.pool-sort { order: 1; flex: 0 1 120px; min-width: 0; }
-  :root:root .pool-fl > :not(.ant-input-affix-wrapper, .pool-sort) { order: 2; }
-  :root:root .pool-fl > .ant-select:not(.pool-sort) { flex: 1 1 128px; min-width: 0; width: auto !important; }
+  :root:root .pool-fl > :not(.ant-input-affix-wrapper) { order: 2; }
+  :root:root .pool-fl > .ant-select { flex: 1 1 128px; min-width: 0; width: auto !important; }
   :root:root .pool-fl > .list-reset { order: 3; flex: none; }
   /* G5 客户池展开的子行：手机宽五格挤不下（第三行被原因挤成几个字），改两排——①项目名 ②进程 · 入池方式 · 时间 … 领取 */
   :root:root .pool-sub { padding-left: var(--s3); }

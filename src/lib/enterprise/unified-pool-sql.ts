@@ -248,6 +248,8 @@ export function 减分组(全部: readonly 一组[], 排掉: readonly 一组[]):
 }
 
 export type 排序键 = "pooled" | "follow" | "created";
+/** 排序值（地址栏 sort，已过 规整排序 白名单）→ 键 + 升降：键-asc = 旧的在前（12-09 表头箭头） */
+export const 拆排序 = (v: string): { 键: 排序键; 升: boolean } => ({ 键: v.replace(/-asc$/, "") as 排序键, 升: v.endsWith("-asc") });
 const 键列: Record<排序键, string> = { pooled: `p."at"`, follow: `c."lastFollowAt"`, created: `c."createdAt"` };
 
 /**
@@ -255,7 +257,7 @@ const 键列: Record<排序键, string> = { pooled: `p."at"`, follow: `c."lastFo
  * 排序同 筛排：键倒序（SQLite 里 NULL 最小，倒序排在最后，同 时(null) = 负无穷）、同键按客户 id 正序
  * （行 id 都是「c:」开头，比行 id 就是比客户 id）。按入池时间排时走 CustomerPool_at_customerId_idx（迁移 137）
  */
-export function 取一段SQL(筛: 客户行筛, 选: { 属性?: 公海属性 | ""; 快捷?: 快捷 | null; 排序: 排序键; 跳过: number; 取几: number }): { sql: string; 值: unknown[] } {
+export function 取一段SQL(筛: 客户行筛, 选: { 属性?: 公海属性 | ""; 快捷?: 快捷 | null; 排序: string; 跳过: number; 取几: number }): { sql: string; 值: unknown[] } {
   const d = 底(筛, undefined, true);
   const 加: string[] = [];
   const 值 = [...d.值];
@@ -267,8 +269,11 @@ export function 取一段SQL(筛: 客户行筛, 选: { 属性?: 公海属性 | "
     加.push(` AND ${快捷SQL} = ?`);
     值.push(选.快捷);
   }
-  const 键 = 键列[选.排序];
-  const 序 = 选.排序 === "pooled" ? `p."at" DESC, p."customerId" ASC` : `${键} DESC, c.id ASC`;
+  const { 键: 排序基, 升 } = 拆排序(选.排序);
+  const 键 = 键列[排序基];
+  const 向 = 升 ? "ASC" : "DESC";
+  // 没有的（NULL，没跟进过）不论升降都排最后：升序时 NULL 在 SQLite 里最小会排最前，先按「是不是空」垫一层
+  const 序 = 排序基 === "pooled" ? `p."at" ${向}, p."customerId" ASC` : `${升 ? `(${键} IS NULL), ` : ""}${键} ${向}, c.id ASC`;
   值.push(选.取几, 选.跳过);
   return { sql: `SELECT c.id AS id, ${键} AS k ${d.sql}${加.join("")} ORDER BY ${序} LIMIT ? OFFSET ?`, 值 };
 }
