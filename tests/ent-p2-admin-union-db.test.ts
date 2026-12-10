@@ -53,11 +53,13 @@ const 项目: Record<string, Awaited<ReturnType<typeof 项>>> = {};
 beforeAll(async () => {
   process.env.CRM_ENTERPRISE = "1";
   delete process.env.DESKTOP_LOCAL;
-  for (const t of ["EntBlocker", "ProjectNodeLog", "ProjectMember", "Project", "AiConversation", "AiProject", "Setting", "AuditLog", "Task", "FollowPlan", "FollowUp", "ContractOwner", "Contract", "CustomerPool", "Contact"]) {
+  for (const t of ["EntBlocker", "ProjectNodeLog", "ProjectMember", "Project", "AiConversation", "AiProject", "Setting", "AuditLog", "Task", "FollowPlan", "FollowUp", "ContractOwner", "Contract", "CustomerPool", "Contact", "Opportunity", "Lead"]) {
     try { await raw.$executeRawUnsafe(`DELETE FROM "${t}"`); } catch { /* 表名不在就算了 */ }
   }
   await raw.$executeRawUnsafe('UPDATE "Customer" SET referrerCustomerId = NULL, attributionCustomerId = NULL');
   await raw.$executeRawUnsafe('DELETE FROM "Customer"');
+  // 共用的 prisma/test.db 里别的用例可能留下 Channel（外键指向 User），不清掉下面删 User 会整文件挂（PR #699 CI 分片 5 此处外键失败）
+  try { await raw.$executeRawUnsafe('DELETE FROM "Channel"'); } catch { /* 表名不在就算了 */ }
   await raw.$executeRawUnsafe('DELETE FROM "User"');
   for (const id of [只读, 兼售, 兼管, 线售, 总兼, 他, 线管, 线下, 线外, 虚下]) await raw.user.create({ data: { id, email: `${id}@x.com`, name: id, password: "x", role: "SALES", active: true } });
   await raw.entMember.createMany({
