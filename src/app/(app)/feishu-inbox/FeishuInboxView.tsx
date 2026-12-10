@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import Link from "next/link";
-import { App, Button, Empty, Select, Tag } from "antd";
+import { App, Button, Empty, Select, Tag, Tooltip } from "antd";
 import { PageHead } from "@/components/ui";
 import { LinkPending } from "@/components/NavProgress";
 import { 入站状态名, type 入站状态 } from "@/lib/enterprise/inbound-constants";
@@ -60,9 +60,9 @@ export default function FeishuInboxView({ 行们 }: { 行们: 入站行[] }) {
             <tbody>
               {本地.map((r) => (
                 <tr key={r.id}>
-                  <td style={省略} title={r.发送人}>{r.发送人}</td>
+                  <td style={省略}><Tooltip title={r.发送人}><span>{r.发送人}</span></Tooltip></td>
                   <td style={省略}>{时间文(r.时间)}</td>
-                  <td style={省略} title={r.原因 ? `${r.摘要}（${r.原因}）` : r.摘要}>{r.原因 ? `${r.原因}：` : ""}{r.摘要}</td>
+                  <td style={省略}><Tooltip title={r.原因 ? `${r.摘要}（${r.原因}）` : r.摘要}><span>{r.原因 ? `${r.原因}：` : ""}{r.摘要}</span></Tooltip></td>
                   <td style={省略}>
                     {r.能挑 ? (
                       <Select

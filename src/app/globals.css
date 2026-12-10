@@ -7536,7 +7536,6 @@ button.proj-miss-chip { cursor: pointer; }
 /* AI 浮标在底栏上面（浮标挂在 Layout 里，兄弟选择器够得着 .has-bottom-nav 的子孙不行，所以用 :has） */
 @media (max-width: 767px) {
   body:has(.m-bottom-nav) .ai-fab { bottom: calc(var(--bnav-h) + 12px); }
-  html.fbt-room body:has(.m-bottom-nav) .ai-fab { bottom: calc(var(--bnav-h) + var(--fbt-room) + 6px); }
 }
 
 /* 手机底栏「速记」挑客户卡（MobileNoteSheet）：提示一行淡字，下面一个搜索下拉 */
