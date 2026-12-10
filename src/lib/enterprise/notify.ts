@@ -15,6 +15,7 @@ import { 企业版 } from "@/lib/enterprise/switch";
 import { 推通知们 } from "@/lib/enterprise/feishu-push";
 import { 通知文字打码 } from "./notice-mask";
 import { 市场进不了详情的 } from "./market-view-db";
+import { 分段查 } from "@/lib/sql-chunk";
 import { 点评进展静音种类, 静音键, 静音项目of } from "./review-progress-notice";
 import { 通知兜底链接 } from "./offboard-notice-link";
 
@@ -125,7 +126,7 @@ export async function 我的通知(userId: string, 条数 = 30): Promise<通知�
   // 静音状态要读回来：记号行不进铃铛列表，按键单独查一次（T-0353：原来只在点的那一刻本地记，刷新就丢）
   const 静项们 = [...new Set(行们.map((r) => 静音项目of(r.kind, r.dedupeKey)).filter((x): x is string => !!x))];
   const 静记号 = 静项们.length
-    ? new Map((await prisma.entNotice.findMany({ where: { userId, dedupeKey: { in: 静项们.map(静音键) } }, select: { dedupeKey: true, createdAt: true } })).map((m) => [m.dedupeKey, m.createdAt]))
+    ? new Map((await 分段查(静项们.map(静音键), (段) => prisma.entNotice.findMany({ where: { userId, dedupeKey: { in: 段 } }, select: { dedupeKey: true, createdAt: true } }))).map((m) => [m.dedupeKey, m.createdAt]))
     : new Map<string, Date>();
   return 行们.map((r) => {
     const 静 = 静音项目of(r.kind, r.dedupeKey);
