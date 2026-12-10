@@ -226,7 +226,7 @@
       "src/lib/enterprise/org-core.ts": "7b190b9fb829b215",
       "src/lib/enterprise/org-sync.ts": "5819725d626a8736",
       "src/lib/enterprise/org.ts": "8e8890265a48ff8c",
-      "src/lib/enterprise/owner-fix-e1157.ts": "44c4df00696f6de6",
+      "src/lib/enterprise/owner-fix-e1157.ts": "97b7cd2a0f75280c",
       "src/lib/enterprise/password-login.ts": "fab4005acadcaf95",
       "src/lib/enterprise/pending-claim-remind-core.ts": "81f24c0368f0a4b5",
       "src/lib/enterprise/pending-claim-remind.ts": "1a0a7c42fb07806c",
