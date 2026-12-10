@@ -39,7 +39,7 @@ import sys
         ("channelId", "来源渠道", None),
         ("salesOwnerId", "负责人", None),
         ("channelOwnerId", "渠道负责人（有来源渠道的）", '"channelId" IS NOT NULL'),
-        ("assignWay", "客户分配", None),
+        ("assignWay", "分配方式", None),
         ("customerType", "客户类型", None),
         ("customerAttr", "客户属性", None),
         ("bizLine", "业务线", None),

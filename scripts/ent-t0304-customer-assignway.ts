@@ -22,7 +22,7 @@ import * as 前缀件 from "./ent-batch-audit-prefix";
 import { 旧分配方式转五值, 出公海归您叫法 } from "../src/lib/enterprise/dict-kinds";
 
 const 脚本 = "ent-t0304-customer-assignway.ts";
-const 件名 = "T-0304 客户分配方式统一五值";
+const 件名 = "T-0304 分配方式统一五值";
 const 五值 = ["指定分配", "自动分配", "公海捞取", "暂不分配", "个人自持"] as const;
 const 段大小 = 500;
 const 非自持 = "非自持";

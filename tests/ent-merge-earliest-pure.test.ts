@@ -101,7 +101,7 @@ describe("二次确认弹窗文案", () => {
     expect(合并框不变取早话).toContain("按建档较早那家取");
     expect(合并框不变取早话).toContain("渠道和触点成对取");
     expect(合并框不变取早话).toContain("较早那家两格都空才不动");
-    expect(合并框不变取早话).toContain("创建人、客户分配较早那家空的不覆盖");
+    expect(合并框不变取早话).toContain("创建人、分配方式较早那家空的不覆盖");
     expect(合并框不变取早话).not.toContain("来源和创建人按留下这家");
   });
 });
