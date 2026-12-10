@@ -54,11 +54,14 @@ beforeAll(async () => {
     const 长='某某超长贸易进出口有限公司'.repeat(6);
     const users=[{id:'me',name:'小王',email:'s1',role:'SALES',active:true},{id:'u2',name:'一个名字特别特别长的同事',email:'s2',role:'SALES',active:true}];
     const 行=(id,owner)=>({id,name:长+id,phone:'1380000000'+id.slice(1),school:null,grade:null,major:null,followStatus:'待跟进',decisionStatus:'了解中',custStatus:'跟进中',salesOwnerId:owner,salesOwnerName:owner==='me'?'小王':'一个名字特别特别长的同事',createdAt:'2026-10-01T00:00:00.000Z',updatedAt:'2026-10-01T00:00:00.000Z',lastFollowAt:'2026-11-01T00:00:00.000Z',signedAmount:0,referrerCustomerId:null,referrerName:null,channelId:null,channelName:null,expectedSignAt:null,remark:null,addrCountry:window.__无国家?null:'阿拉伯联合酋长国',extra:{level:'A'},customerNo:id==='c1'?12:id==='c2'?123456:null});
-    const rows=[行('c1','me'),行('c2','u2'),行('c3','me')].map(r=>window.__公海?{...r,pool:{reason:'超时回收'}}:r);
-    const 项目概况={c1:{项目数:12,当前节点:'异常 · 某个后台改得特别特别长的节点名字',当前阶段:'订单'},c2:{项目数:1,当前节点:'方案敲定',当前阶段:'商机'}};
+    // __多行 = N：真实规模（行数 ≥50、长公司名、长号码 / 节点名、每行都有项目概况和回收状态），量四宽横滚用
+    const 多=window.__多行||0;
+    const 多行们=Array.from({length:多},(_,i)=>({...行('m'+i,i%3?'u2':'me'),name:长+i,phone:'+8613800'+String(100000+i),expectedSignAt:'2027-03-0'+(1+i%9)+'T00:00:00.000Z',customerNo:100000+i}));
+    const rows=(多?多行们:[行('c1','me'),行('c2','u2'),行('c3','me')]).map(r=>window.__公海?{...r,pool:{reason:'超时回收'}}:r);
+    const 项目概况=多?Object.fromEntries(多行们.map((r,i)=>[r.id,{项目数:1+i%12,当前节点:'异常 · 某个后台改得特别特别长的节点名字'+i,当前阶段:'订单'}])):{c1:{项目数:12,当前节点:'异常 · 某个后台改得特别特别长的节点名字',当前阶段:'订单'},c2:{项目数:1,当前节点:'方案敲定',当前阶段:'商机'}};
     const 根=()=>{const [板,set板]=React.useState(!!window.__看板);window.__设板=set板;return 树里(板)};
     const 树里=(板)=>(<ConfigProvider locale={zhCN}><App><BusinessProvider value={{...DEFAULT_BUSINESS,projectMode:true}}><我Provider value={{id:'me',name:'小王'}}>
-      <CustomersView rows={rows} total={3} page={1} requestedPage="1" pageSize={20} users={users} channels={[]} filters={{phase:window.__阶段||'',node:'',...(window.__池页?{pool:'1'}:{}),...(window.__三态?{triState:''}:{})}} 三态标={window.__三态?{c1:{态:'待回收',几天后进公海:12},c2:{态:'暂缓回收中'},...(window.__缺c3?{}:{c3:{态:'不计时'}})}:undefined} 客户数={3} 企业版 项目概况={项目概况} 最近一句={window.__一句} 项目看板={!window.__非项目} 能新建和领取={!window.__不能新建} 能领公海={!window.__不能领公海} 待交接={window.__交接??null} 看板体={板?<假看板/>:undefined} 市场视图={!!window.__市场} 客户范围={window.__范围?{值:'mine',默认:'mine',选项:['mine','joined','visible']}:undefined} 仅项目行={window.__仅项目?[{id:'x1',name:'仅项目的'+长,shortName:null,school:null,customerNo:123456,customerType:'某个特别长的客户类型名字',customerAttr:null,地区:'浙江省 杭州市 西湖区',当前节点:'某个后台改得特别特别长的节点名字',当前阶段:'商机',项目数:2,仅项目:true}]:undefined} 仅项目超了={!!window.__超了} 疑似重复数={window.__重复数??null}/>
+      <CustomersView rows={rows} total={多||3} page={1} requestedPage="1" pageSize={多||20} users={users} channels={[]} filters={{phase:window.__阶段||'',node:'',...(window.__池页?{pool:'1'}:{}),...(window.__三态?{triState:''}:{})}} 三态标={window.__三态?{...Object.fromEntries(多行们.map((r,i)=>[r.id,i%4===0?{态:'待回收',几天后进公海:12}:i%4===1?{态:'暂缓回收中'}:{态:'不计时'}])),c1:{态:'待回收',几天后进公海:12},c2:{态:'暂缓回收中'},...(window.__缺c3?{}:{c3:{态:'不计时'}})}:undefined} 客户数={3} 企业版 项目概况={项目概况} 最近一句={window.__一句} 项目看板={!window.__非项目} 能新建和领取={!window.__不能新建} 能领公海={!window.__不能领公海} 待交接={window.__交接??null} 看板体={板?<假看板/>:undefined} 市场视图={!!window.__市场} 客户范围={window.__范围?{值:'mine',默认:'mine',选项:['mine','joined','visible']}:undefined} 仅项目行={window.__仅项目?[{id:'x1',name:'仅项目的'+长,shortName:null,school:null,customerNo:123456,customerType:'某个特别长的客户类型名字',customerAttr:null,地区:'浙江省 杭州市 西湖区',当前节点:'某个后台改得特别特别长的节点名字',当前阶段:'商机',项目数:2,仅项目:true}]:undefined} 仅项目超了={!!window.__超了} 疑似重复数={window.__重复数??null}/>
     </我Provider></BusinessProvider></App></ConfigProvider>);
     const 树=<根/>;
     const el=document.getElementById('root');
@@ -515,12 +518,13 @@ it("三态开着在「列」里主动勾上项目数：显示、刷新后仍显�
     expect(await 有项目数(page)).toBe(0);
     await 勾(true);
     await expect.poll(() => 有项目数(page)).toBe(1);
-    expect(await 存的列(page)).toEqual(expect.arrayContaining(["+projectCount", "projectCount", "createdAt", "phone"]));
+    expect(await 存的列(page)).toEqual(expect.arrayContaining(["projectCountOn", "projectCount", "createdAt", "phone"]));
     await page.reload(); await 开列表(page, { 三态: true });
     expect(await 有项目数(page)).toBe(1);
     await 勾(false);
     await expect.poll(() => 有项目数(page)).toBe(0);
-    expect(await 存的列(page)).toEqual(expect.arrayContaining(["-+projectCount", "projectCount"]));
+    expect(await 存的列(page)).toEqual(expect.arrayContaining(["-projectCountOn", "projectCount"]));
+    expect((await 存的列(page)) ?? [], "偏好键干净：没有「+」或「-+」开头的怪键").not.toEqual(expect.arrayContaining([expect.stringMatching(/^-?\+/)]));
     await page.reload(); await 开列表(page, { 三态: true });
     expect(await 有项目数(page)).toBe(0);
     // 三态关了：认原来那个键（老设置里勾着的 projectCount），照旧显示
@@ -1174,3 +1178,48 @@ it("UI-08 1e：1440 默认态「列」菜单里项目数 / 预计签约显示未
     } finally { await page.close(); }
   }
 });
+
+/*
+  UI-08 1e 修（3703 实操 12-10：1440 / 1280 内部横滚 120 / 280）：真实规模（60 行、长公司名、长号码 / 节点名、每行都有项目概况和回收状态）。
+  两条根因：① 默认列加起来（含勾选 32）本就比 1200–1599 的框宽，CSS 收两列只是少了一部分——DataList 现在在宽 ≥1200 时按框实量宽，
+  把写了 最小宽 的列按比例收窄到刚好放下（只改宽窄、不增减列）；② 三态开着时项目数 / 预计签约本来就按「方案 A」默认收（不看宽），1680 不显示是这条，不是断点。
+  量法：左栏 220 + 正文左右各 26（框 = .ant-table-content 的 clientWidth：1280 → 1008，1440 → 1168，1680 → 1408）。
+  1100 照旧内部横滚（≤1199 的口径没动）。
+*/
+it("UI-08 1e 修：真实规模四宽——1280 / 1440 不内部横滚（差 ≤1），1680 非三态两列显示且不横滚，首帧与稳定两列显隐一致，1100 照旧横滚", async () => {
+  const 对照: string[] = [];
+  for (const 三 of [false, true]) for (const w of [1100, 1280, 1440, 1680] as const) {
+    const page = await browser.newPage({ viewport: { width: w, height: 900 } }); page.setDefaultTimeout(8000);
+    const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
+    try {
+      await page.route("http://cust-cols.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><style>body{margin:0}</style><div id='root'></div>" }));
+      await page.goto("http://cust-cols.test"); await page.addStyleTag({ content: 读全局样式() });
+      await page.addStyleTag({ path: path.resolve("src/app/(app)/tri-state-ui.css") });
+      await page.addStyleTag({ path: path.resolve("src/app/(app)/customers/cust-default-cols.css") });
+      await page.addStyleTag({ content: "#root{margin-left:220px;padding:22px 26px}" });
+      await page.evaluate((t) => { localStorage.removeItem("list-cols:customers"); Object.assign(window, { __静态: true, __多行: 60, __三态: t }); }, 三);
+      await page.addScriptTag({ content: 包 });
+      await page.locator("tr.ant-table-row").first().waitFor({ state: "attached" });
+      const 量 = () => page.evaluate(() => {
+        const 框 = document.querySelector(".ant-table-content") as HTMLElement;
+        const 头 = [...document.querySelectorAll("thead th")].filter((t) => getComputedStyle(t).display !== "none").map((t) => (t as HTMLElement).innerText.trim());
+        return { 差: 框.scrollWidth - 框.clientWidth, 行数: document.querySelectorAll("tbody tr.ant-table-row").length, 头, 项目数: 头.includes("项目数"), 预计签约: 头.includes("预计签约"), 国家: 头.includes("国家"), 最近跟进: 头.includes("最近跟进") };
+      });
+      const 首帧 = await 量();
+      await page.evaluate(() => (window as unknown as { __水合: () => void }).__水合());
+      await page.waitForTimeout(600);
+      const 稳定 = await 量();
+      对照.push(`三态=${三} ${w}: 横滚差 首帧 ${首帧.差} / 稳定 ${稳定.差}；项目数 ${稳定.项目数} 预计签约 ${稳定.预计签约}`);
+      expect(稳定.行数, "真实规模 ≥50 行").toBeGreaterThanOrEqual(50);
+      expect([首帧.项目数, 首帧.预计签约], `三态 ${三} 宽 ${w} 首帧与稳定两列显隐一致`).toEqual([稳定.项目数, 稳定.预计签约]);
+      expect([稳定.国家, 稳定.最近跟进], `宽 ${w} 国家 / 最近跟进在表里`).toEqual([true, true]);
+      if (w === 1280 || w === 1440) expect(稳定.差, `三态 ${三} 宽 ${w} 内部横滚差`).toBeLessThanOrEqual(1);
+      if (w === 1100) expect(稳定.差, "1100 照旧内部横滚").toBeGreaterThan(1);
+      if (w === 1680 && !三) { expect([稳定.项目数, 稳定.预计签约], "1680 非三态两列显示").toEqual([true, true]); expect(稳定.差, "1680 不横滚").toBeLessThanOrEqual(1); }
+      if (三) expect([稳定.项目数, 稳定.预计签约], `三态 ${w} 方案 A 默认收`).toEqual([false, false]);
+      if (!三 && w >= 1200 && w <= 1599) expect([稳定.项目数, 稳定.预计签约], `${w} 默认态两列收起`).toEqual([false, false]);
+      expect(errors).toEqual([]);
+    } finally { await page.close(); }
+  }
+  console.log(对照.join("\n"));
+}, 180_000);

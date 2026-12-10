@@ -1024,7 +1024,7 @@ export default function CustomersView({
   const 有领取 = !不问归属 && 能新建和领取 && 能领 && rows.some((r) => r.pool);
   const 企业列: 列<CustomerRow>[] = [
     {
-      title: "级别", key: "level", width: 76,
+      title: "级别", key: "level", width: 76, 最小宽: 56,
       sorter: true,
       sortOrder: 等级排序 === "level-asc" ? "ascend" : 等级排序 === "level-desc" ? "descend" : null,
       render: (_: unknown, r) => <LevelLetter level={r.extra?.level} 空={空} />,
@@ -1042,7 +1042,7 @@ export default function CustomersView({
       改成固定摆，没填的写「—」（X-08 空值都采用「—」）。客户名里带的「｜国家」（M-导入-54 补名字）不拆，另问业务方
     */
     {
-      title: "国家", key: "addrCountry", width: 宽(96, 84),
+      title: "国家", key: "addrCountry", width: 宽(96, 84), 最小宽: 56,
       render: (_: unknown, r: CustomerRow) => (有值(r.addrCountry) ? <span className="clamp-1" style={{ display: "block" }} title={r.addrCountry ?? ""}>{r.addrCountry}</span> : 空),
     },
     { title: "地址", key: "address", width: 180, 默认: false, render: (_: unknown, r) => { const t = 拼地址(r); return t ? <span title={t}>{t}</span> : 空; } },
@@ -1090,7 +1090,7 @@ export default function CustomersView({
         企业版显示抬头（11-17 客户抬头 PR-5，出口 1）：区域|简称 / 全称 / 类型 / 当前节点，全空写当前项目名、没项目名写编号|节点（F-040，lib/enterprise/customer-title.ts）。
         一行、放不下省略号，悬停看全文（P-抬头-11，同 11-04 全站一行省略，.fulltext 现在就是一行；TruncTip 量到截了才出，title 兜底）
       */
-      width: 企业 ? 宽(200, 148) : 160,
+      width: 企业 ? 宽(200, 148) : 160, ...(企业 ? { 最小宽: 92 } : {}),
       常驻: true,
       render: (v, r) => {
         if (!企业) return <RowLink href={`/customers/${r.id}`} className="link-strong">{v}</RowLink>;
@@ -1114,14 +1114,14 @@ export default function CustomersView({
       默认显示、紧跟客户名 / 编号（#381 实操，客户口径「号码可以全部显示」）：摆在最后 1280 宽要横滚才看得到，等于没默认显示。
       存过列设置的老用户：只有主动藏过（存了 -phone）的照旧收着，其余（存过别的列、没提过号码）一律显示（PR #384 审查）
     */
-    { title: "联系电话", key: "phone", dataIndex: "phone", width: 电话宽, render: (v: string | null) => (v ? <CopyValue 叫法="电话" value={v} /> : 空) },
+    { title: "联系电话", key: "phone", dataIndex: "phone", width: 电话宽, 最小宽: 150, render: (v: string | null) => (v ? <CopyValue 叫法="电话" value={v} /> : 空) },
     /*
       「当前节点」「项目数」（11-12 客户详情合并第 3 批，定稿 UI 表格）：只算我能看的项目。
       当前节点 = 点进这位客户默认停的那个项目页签的节点（lib/project/customer-list-projects.ts）；没有我能看的项目写「—」，项目数写 0。
       一行放不下省略号，悬停看全（全站 TruncTip）
     */
     ...(项目概况 ? [{
-      title: "当前节点", key: "projectNode", width: 宽(112, 108),
+      title: "当前节点", key: "projectNode", width: 宽(112, 108), 最小宽: 76,
       render: (_: unknown, r: CustomerRow) => {
         const x = 项目概况[r.id];
         return x?.当前节点
@@ -1132,8 +1132,8 @@ export default function CustomersView({
       // 72：表头三个字连左右内边距放得下（64 在大一号的字体下被截成「项…」）
       // 三态开着默认收进「列」（PR #384，用户定方案 A「收起项目数」）：给默认显示的「联系电话」腾位置，1280 宽内部横滚压在 80 以内、1366 不横滚。
       // 只认三态开着之后在「列」里主动勾出来的：列设置存的是全部可见列，三态开着动过任何一列的老设置都带着 projectCount，那不算主动。
-      // 所以三态开着换一个存键「+projectCount」，老设置里的 projectCount 不算（留着不删，三态关了照旧生效）；勾上就一直显示，取消又收起。三态关着不变
-      title: "项目数", key: "projectCount", width: 72, ...(三态挤 ? { 默认: false, 存键: "+projectCount" } : {}),
+      // 所以三态开着换一个存键「projectCountOn」，老设置里的 projectCount 不算（留着不删，三态关了照旧生效）；勾上就一直显示，取消又收起。三态关着不变
+      title: "项目数", key: "projectCount", width: 72, ...(三态挤 ? { 默认: false, 存键: "projectCountOn" } : {}),
       ...(企业 ? { 默认态按宽收: true } : {}),
       render: (_: unknown, r: CustomerRow) => <span className="nowrap">{项目概况[r.id]?.项目数 ?? 0}</span>,
     }] satisfies 列<CustomerRow>[] : []),
@@ -1143,7 +1143,7 @@ export default function CustomersView({
       表头不叫「状态」：企业版另有一列「客户状态」（字典 custStatus，按项目自动算的客户阶段），两回事
     */
     ...(三态标 ? [{
-      title: "回收状态", key: "triState", width: 136,
+      title: "回收状态", key: "triState", width: 136, 最小宽: 88,
       render: (_: unknown, r: CustomerRow) => {
         const x = 三态标[r.id];
         return x ? <span className={`tri-tag tri-${x.态}`} title={三态标说明(x)}>{三态标字(x)}</span> : 空;
@@ -1168,7 +1168,7 @@ export default function CustomersView({
     } satisfies 列<CustomerRow>]),
     // 企业版：跟进状态换成客户状态（字典 custStatus，10-28 去遗留 A1）
     企业
-      ? { title: "客户状态", key: "custStatus", dataIndex: "custStatus", width: 宽(110, 92), render: (v: string | null) => (有值(v) ? <Tag color={客户状态色of(客户状态色, v)} style={{ margin: 0 }}>{v}</Tag> : 空) }
+      ? { title: "客户状态", key: "custStatus", dataIndex: "custStatus", width: 宽(110, 92), 最小宽: 72, render: (v: string | null) => (有值(v) ? <Tag color={客户状态色of(客户状态色, v)} style={{ margin: 0 }}>{v}</Tag> : 空) }
       : { title: "跟进状态", key: "followStatus", dataIndex: "followStatus", width: 110, render: (v: string) => <FollowStatusTag status={v} /> },
     // 外贸不摆预计签约（2026-10-05 外贸客户：「没有意义」——采购时间点看商机的询盘时间）
     // 三态开着默认收进「列」（11-17 客户抬头 PR-1）：给默认显示的「编号」腾位置，1280 宽照旧不出表格内部横滚；要看的人在「列」里勾回来
@@ -1184,7 +1184,7 @@ export default function CustomersView({
     ...(企业 ? 企业列 : 外贸 ? 外贸列 : []),
     ...(不问归属 ? [] : [{
       // 这一页有公海里的（「公海（原 X）」标签）照旧 140，三态开着也不收
-      title: "负责人", 列名: "负责人", key: "salesOwnerName", dataIndex: "salesOwnerName", width: 140,
+      title: "负责人", 列名: "负责人", key: "salesOwnerName", dataIndex: "salesOwnerName", width: 140, ...(rows.some((r) => r.pool) ? {} : { 最小宽: 88 }),
       // 在公海里：写「公海（原 X）」——原负责人还挂着，但谁都能领
       render: (v: string, r: CustomerRow) => r.pool
         ? <Tag className="pool-tag" title={`${公海标签(v)} · ${r.pool.reason === "手动" ? "手动放回公海" : 进公海理由显示(r.pool.reason)}`}>{公海标签(v)}</Tag>
@@ -1192,7 +1192,7 @@ export default function CustomersView({
     }]),
     // 12-08 UI-1208e A1：三态开着也给各列合理最小宽（负责人放下头像 + 3 字全名、级别表头不和排序箭头叠、当前节点 / 最近跟进可读）；放不下就表格内横向滚动，不再靠压窄列、也不藏列
     {
-      title: "最近跟进", key: "lastFollowAt", dataIndex: "lastFollowAt", width: 宽(180, 148),
+      title: "最近跟进", key: "lastFollowAt", dataIndex: "lastFollowAt", width: 宽(180, 148), 最小宽: 100,
       // 企业版点表头在全部筛选结果里排（1I，11-16）：正序 = 最久没跟进的在前，从没跟进过的最前
       ...(企业 ? { sorter: true, sortOrder: 跟进排序 === "follow-asc" ? "ascend" as const : 跟进排序 === "follow-desc" ? "descend" as const : null } : {}),
       // 冷热在前：扫一眼这一列就知道谁凉了，日期留着给要细看的人
@@ -1545,6 +1545,7 @@ export default function CustomersView({
         // 企业版每格一行、放不下省略号悬停看全（11-01 会议 §11）
         单行={企业}
         不可勾={只读的.size ? (r) => 只读的.has(r.id) : undefined}
+        缩列查询={企业 ? "(min-width: 1200px)" : undefined}
         默认态按宽收={企业 ? { 类: "cust-mid-hide", 查询: "(min-width: 1200px) and (max-width: 1599px)" } : undefined}
         空库={空库}
         没对上={
