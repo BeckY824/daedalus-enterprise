@@ -77,7 +77,7 @@ export const explain_system_usage: Tool = {
       角色们,
       能看开关,
       开关值,
-      场景包可用: 能力(能力表.场景包),
+      场景包可用: 新功能开着(能力表.场景包),
     });
     return { summary: "系统用法", data: { 回答: r.文, 说明: 用法工具说明 } };
   },
