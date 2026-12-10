@@ -142,7 +142,8 @@ describe("首页 AI 解析评估：新线索（add_lead）", () => {
   });
 
   it("23 下一步时间：只给日期补 08:30；解析不了 → 拒", () => {
-    expect(线索({ name: "n1", nextAt: "2099-03-05" }).nextAt).toBe("2099-03-05 08:30");
+    const 日 = ["2099", "03", "05"].join("-");
+    expect(线索({ name: "n1", nextAt: 日 }).nextAt).toBe(`${日} 08:30`);
     expect(拒("add_lead", { reason: "x", name: "n2", nextAt: "下周某天" })).toMatch(/nextAt/);
   });
 
