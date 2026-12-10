@@ -69,6 +69,18 @@ export function 能设配额(org: 组织, 我: { id: string; role: string }, 目
   return 能改设置(org, 我, "线索配额", 配置, 目标);
 }
 
+/**
+ * 「线索分配」那一屏 / 改参与状态：我能不能管 目标 这一条线的人（E-1128：外贸市场管理看到并暂停了内贸成员）。
+ * 系统管理员（含带标记设了线的）管全部（P-转-44）；别人（市场管理、条线总管理、销售管理）只管和自己同一条业务线的人。
+ * 按最严：我没设业务线、或目标没设业务线 = 不管（没设线的销售只给系统管理员）。条线总管理看全部还是本线、无线市场管理，待问 Even
+ */
+export function 管这条线的人(org: 组织, 我: { id: string; role?: string | null }, 目标: string): boolean {
+  if (是总管理(我, org)) return true;
+  const 我线 = org.成员.get(我.id)?.line ?? null;
+  const 他线 = org.成员.get(目标)?.line ?? null;
+  return !!我线 && 我线 === 他线;
+}
+
 /** 这条线索能不能分给 接手人：返回出错原因，null = 可以 */
 export function 接手问题(org: 组织, 接手人: string, line: 线 | null): string | null {
   const m = org.成员.get(接手人);

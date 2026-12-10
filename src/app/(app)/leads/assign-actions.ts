@@ -63,7 +63,7 @@ import type { 客户地址 } from "@/lib/enterprise/customer-v2";
 import { 换负责人待办, 待办痕, 接上待办痕, 带待办勾, type 搬走的 } from "@/lib/project/carry-tasks";
 import { 规整还原单, 撤回自动分配, 自动分配撤销对不上, type 自动分配还原 } from "@/lib/enterprise/auto-assign-undo";
 import {
-  企划线索计数key, 我分出去的, 月份, 月初of, 本月已分, 本月加额们, 生效配额, 满了, 接手问题, 能分配, 能设配额, 能改参与, 线索种类, 计不计数, 配额of, 挑接手人, 挑的理由, 自动分配不参与key, 参与改动挡, 参与可选,
+  企划线索计数key, 我分出去的, 月份, 月初of, 本月已分, 本月加额们, 生效配额, 满了, 接手问题, 管这条线的人, 能分配, 能设配额, 能改参与, 线索种类, 计不计数, 配额of, 挑接手人, 挑的理由, 自动分配不参与key, 参与改动挡, 参与可选,
   认参与状态, 参与状态of, 是参与状态, type 参与状态, 不设配额key, 自动候选人们, 起算时刻key,
   type 分出去的线索, type 线, type 候选人,
 } from "@/lib/enterprise/lead-assign";
@@ -1213,6 +1213,8 @@ export async function 设自动分配参与(userId: string, 状态: 参与状态
     const 先挡 = 参与改动挡(org, me, "允许", 新状态);
     if (先挡) return { ok: false, error: 先挡 };
     if (接手问题(org, userId, null)) return { ok: false, error: "这个人不在组织里、已经停用，或者不是销售 / 销售管理" };
+    // E-1128：市场管理只能动自己这条业务线的人（越权调接口也拒）；系统管理员不受限
+    if (!管这条线的人(org, me, userId)) return { ok: false, error: "只能管自己业务线的销售参与状态，别的线请系统管理员改" };
     // 读-改-写放进一个事务：两个人同时改不同人的状态，后写的不会把先写的盖掉
     const 变了 = await 查完再写(async (tx) => {
       const 行 = await tx.setting.findUnique({ where: { key: 自动分配不参与key } });
@@ -1517,7 +1519,8 @@ export async function 本月分配情况(): Promise<分配情况 | null> {
   const 改权限 = await 读改权限();
   const 回收停 = await 回收暂停们();
   // 直属上级必须看得到自己被暂停的下属那一行（只给确认恢复，配额照旧只看 能设配额）
-  const 人们 = [...org.成员.values()].filter((m) => 接手问题(org, m.userId, null) === null && (全看 || 能设配额(org, me, m.userId, 改权限) || (回收停.has(m.userId) && 能解除回收暂停(org, me.id, m.userId))));
+  // E-1128：「全看」只到自己这条业务线（系统管理员全部）；上级看下属、直属上级确认恢复不受线限
+  const 人们 = [...org.成员.values()].filter((m) => 接手问题(org, m.userId, null) === null && ((全看 && 管这条线的人(org, me, m.userId)) || 能设配额(org, me, m.userId, 改权限) || (回收停.has(m.userId) && 能解除回收暂停(org, me.id, m.userId))));
   const ids = 人们.map((m) => m.userId);
   const 月 = 月份();
   const [计数, 配额, 加额, 持有, 待认领们, 名字, 状态表, 不限额, 估, 待补, 另补] = await Promise.all([

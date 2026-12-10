@@ -89,21 +89,21 @@ beforeEach(async () => {
   内贸二组 = await 部("内贸二组", 内贸部);
   const 外贸部 = await 部("外贸部");
   let 第几 = 0;
-  const 人 = async (name: string, bizRole: string, deptId: string | null) => {
+  const 人 = async (name: string, bizRole: string, deptId: string | null, line: string | null = null) => {
     第几++;
     const id = (await prisma.user.create({ data: { email: `u${第几}@x`, name, title: "", role: "SALES", password: "x", createdAt: new Date(2026, 0, 第几) } })).id;
-    await prisma.entMember.create({ data: { userId: id, bizRole, deptId } });
+    await prisma.entMember.create({ data: { userId: id, bizRole, deptId, line } });
     return id;
   };
   老板 = await 人("老板", "director", null);
-  市场 = await 人("市场", "marketing_mgr", null);
-  组长 = await 人("内贸一组组长", "sales_mgr", 内贸一组);
-  外组长 = await 人("外贸组长", "sales_mgr", 外贸部);
+  市场 = await 人("市场", "marketing_mgr", null, "内贸");
+  组长 = await 人("内贸一组组长", "sales_mgr", 内贸一组, "内贸");
+  外组长 = await 人("外贸组长", "sales_mgr", 外贸部, "外贸");
   // 内贸 6 人：一组 3 个、二组 3 个，按开号先后
   内 = [];
-  for (let i = 1; i <= 6; i++) 内.push(await 人(`内贸销售${i}`, "sales", i <= 3 ? 内贸一组 : 内贸二组));
-  外一 = await 人("外贸销售一", "sales", 外贸部);
-  外二 = await 人("外贸销售二", "sales", 外贸部);
+  for (let i = 1; i <= 6; i++) 内.push(await 人(`内贸销售${i}`, "sales", i <= 3 ? 内贸一组 : 内贸二组, "内贸"));
+  外一 = await 人("外贸销售一", "sales", 外贸部, "外贸");
+  外二 = await 人("外贸销售二", "sales", 外贸部, "外贸");
   for (const k of [规则.按组织看客户.key, 规则.线索分配.key]) await setSetting(k, true);
   await setSetting(不设配额key, true);
   // 内贸销售管理 11-18 起、外贸销售管理 11-23 起参加自动分配：这里的用例只看销售，先把两位组长设成禁止；参加时的样子见「销售管理参加」
@@ -193,7 +193,7 @@ describe("谁能看", () => {
     expect(能看轮到(org, { id: 内[3], role: "ADMIN" }, 内[4])).toBe(false);
   });
 
-  it("设置「线索分配」那一屏：组长那一屏只有本组几行带数，别的写空；市场那一屏全有", async () => {
+  it("设置「线索分配」那一屏：组长那一屏只有本组几行带数，别的写空；市场那一屏只有本线、系统管理员全有", async () => {
     await 自动分一条();
     当(组长, "组长");
     const 组长看 = (await 本月分配情况())!;
@@ -204,7 +204,10 @@ describe("谁能看", () => {
     当(市场, "市场");
     const 市场看 = (await 本月分配情况())!;
     expect(格(市场看, 内[4])).toEqual({ 数: 3 });
-    expect(格(市场看, 外一)).toEqual({ 数: 0 });
+    // E-1128：内贸市场管理这一屏只有内贸的行，外贸成员不出现；系统管理员全有
+    expect(市场看.some((r) => r.userId === 外一)).toBe(false);
+    当(老板, "老板");
+    expect(格((await 本月分配情况())!, 外一)).toEqual({ 数: 0 });
     // 销售管理自己不参加自动分配：他那一行没有数
     expect(格(市场看, 组长)).toBeNull();
   });
