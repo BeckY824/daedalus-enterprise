@@ -120,7 +120,7 @@ describe("已批准二次新建：撞老客户照常新建", () => {
 });
 
 /** 固定注入时钟：批准时刻与「现在」都从这个钟推，不依赖真实今天 */
-const 固定钟 = new Date("2031-03-15T04:00:00Z");
+const 固定钟 = new Date(2_000_000_000_000);
 describe("已批准二次新建：不该放行的几种（固定时钟，新旧表单一致）", () => {
   beforeEach(() => { vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(固定钟); });
   afterEach(() => { vi.useRealTimers(); });
