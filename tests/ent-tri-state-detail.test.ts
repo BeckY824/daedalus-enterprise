@@ -202,6 +202,9 @@ describe("C10 逐身份：按钮和服务端判定一致", () => {
 });
 
 describe("C11 冷项目", () => {
+  // 本组测「从起算日数」的老规则：客户记一条挪 0 天（= 在小表、不套 E-906 的 0–9 天散列）；散列摊开另见 ent-cold-project-start-spread.test.ts
+  beforeEach(async () => { await prisma.entCustomerStartShift.create({ data: { customerId: 客户, days: 0, basis: "t" } }); });
+
   it("线索 / 商机没动静满 90 天标冷（从起算日数）；换节点、挂项目的沟通清掉；订单、结束了、关着都不标", async () => {
     const 建 = (name: string, x: object = {}) => prisma.project.create({ data: { name, customerId: 客户, ownerId: 人.乙.id, creatorId: 人.乙.id, createdAt: new Date("2026-10-01T10:00:00+08:00"), ...x } }).then((p) => p.id);
     const 线索 = await 建("线索的"), 换过 = await 建("换过节点"), 沟通过 = await 建("记过沟通"), 订单 = await 建("订单的", { phase: "订单", node: "签约" }), 丢了 = await 建("丢单的", { result: "丢单" });
