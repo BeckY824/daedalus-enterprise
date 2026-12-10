@@ -23,7 +23,7 @@ import { 沟通条件, 读沟通方式 } from "@/lib/project/review-tabs";
 import { 复盘沟通of } from "@/lib/project/review-tabs-db";
 import { 卡点看板 } from "@/lib/project/blocker";
 import { 负责人条件, 回收条们, 按节点数, 排卡点分布, 算回款 } from "@/lib/project/review-extras";
-import { 将回公海of, 缺沟通of, 卡点分布of, 复盘概况of } from "@/lib/project/review-extras-db";
+import { 将回公海of, 缺沟通of, 卡点分布of, 复盘概况of, 按人异常of } from "@/lib/project/review-extras-db";
 import { 排原因行 } from "@/lib/project/blocker-rules";
 import { 默认组织规则 } from "@/lib/project/org-rules";
 import { 存组织规则 } from "@/lib/project/org-rules-store";
@@ -295,7 +295,9 @@ describe("库里取数和范围", () => {
 
   it("将回公海：没开超时回收 = 不摆条、预警空；开了按负责人圈数 3 天内要收的、回收日早的在前", async () => {
     const 关 = await 将回公海of(undefined);
-    expect(关).toEqual({ 提醒: { 开: false, 条: [], 总数: 0 }, 预警: [] });
+    expect(关).toEqual({ 提醒: { 开: false, 条: [], 总数: 0 }, 预警: [], 按人: {} });
+    // UI-03 3c：超时回收没开，按负责人表「超时未跟」列整列 = null（界面写「—」）
+    expect((await 按人异常of(undefined)).超时).toBeNull();
 
     await 存组织规则(开超时);
     // 老板的项目今天才动过 → 7 天后收，不在 3 天内
@@ -307,6 +309,12 @@ describe("库里取数和范围", () => {
     expect(r.预警.map((x) => x.名).sort()).toEqual(["小王的项目", "经理的项目"].sort());
     expect(r.预警[0].回收日).toBe(dayjs().subtract(5, "day").add(7, "day").format("YYYY-MM-DD"));
     expect((await 将回公海of(undefined)).提醒.总数).toBe(3);
+    // UI-03 3c 三种范围：销售管理一圈（自己 + 下属）只数圈内的人；销售自己只数自己；总管理不限人 = 全部；圈外的人不出现
+    expect(r.按人).toEqual({ [经理]: 1, [小王]: 1 });
+    expect((await 将回公海of(小王)).按人).toEqual({ [小王]: 1 });
+    expect(Object.values((await 将回公海of(undefined)).按人).reduce((a, b) => a + b, 0)).toBe(3);
+    expect((await 按人异常of(undefined)).超时).toMatchObject({ [经理]: 1, [小王]: 1 });
+    expect((await 按人异常of(小王)).超时).toEqual({ [小王]: 1 });
     expect((await 将回公海of(小王)).预警.map((x) => x.负责人)).toEqual(["小王"]);
   });
 

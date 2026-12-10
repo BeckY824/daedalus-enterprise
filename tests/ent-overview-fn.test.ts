@@ -7,7 +7,7 @@
 import { describe, expect, it } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 import { createElement } from "react";
-import dayjs from "dayjs";
+import { dayjs } from "@/lib/utils";
 import { 换页签查询, 逾期按人 } from "@/lib/project/board-todos";
 import { 按负责人数 } from "@/lib/project/review-extras";
 import { 异常数格, 异常去处 } from "@/app/(app)/overview/OwnerAnomalyCell";
