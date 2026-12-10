@@ -65,7 +65,7 @@ beforeAll(async () => {
     // __静态：先只放服务端出的那份 HTML（React 还没接管），window.__水合() 再接管——照真实页面的先后
     if(window.__静态){const c=createCache();const h=renderToString(<StyleProvider cache={c}>{树}</StyleProvider>);document.head.insertAdjacentHTML('beforeend',extractStyle(c));el.innerHTML=h;window.__水合=()=>hydrateRoot(el,树);}
     else createRoot(el).render(树);
-  `, loader: "tsx", resolveDir: process.cwd() }, bundle: true, write: false, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, define: { "process.env.NODE_ENV": '"production"' }, plugins: [列表桩], logLevel: "silent" })).outputFiles[0].text;
+  `, loader: "tsx", resolveDir: process.cwd() }, bundle: true, write: false, format: "iife", jsx: "automatic", loader: { ".css": "empty" }, alias: { "@": path.resolve("src") }, define: { "process.env.NODE_ENV": '"production"' }, plugins: [列表桩], logLevel: "silent" })).outputFiles[0].text;
   browser = await chromium.launch();
 }, 120_000);
 afterAll(async () => { await browser?.close(); });
@@ -1096,4 +1096,54 @@ it("UI-08 全宽扫描：390 / 768 / 1024 / 1199 / 1200 / 1240 / 1280 / 1366 / 1
       if (w >= 768) expect(量.头.includes("项目数"), `宽 ${w} 项目数默认${w >= 1200 ? "收起" : "显示"}`).toBe(w < 1200);
     } finally { await page.close(); }
   }
+});
+
+/*
+  UI-08 1e 跟进（首帧不闪）：服务端不知道窗口宽，按 1200–1599 出（项目数 / 预计签约收进「列」）。
+  照真实先后复现：先只放服务端那份 HTML（首帧，React 还没接管）量一次，再接管、稳定后量一次。
+  「摆出来」= 这一列的表头在 DOM 里且表格区看得见（visibility 不是 hidden）。
+  1200–1599（1280 / 1440）：首帧就是对的版面（项目数 / 预计签约都不摆），与稳定后一致；
+  1100 / 1680：服务端那份版面不对，首帧由页面级 CSS 把表格区整块藏住（不画错的版面），稳定后换成真版面（摆出来）。
+  所以任何宽度首帧都不会画出和稳定后不同的列
+*/
+it("UI-08 1e 首帧：1280 / 1440 / 1680 / 1100 四宽，首帧不画出与稳定后不同的项目数 / 预计签约列", async () => {
+  const 对照: string[] = [];
+  for (const w of [1280, 1440, 1680, 1100] as const) {
+    const page = await browser.newPage({ viewport: { width: w, height: 900 } }); page.setDefaultTimeout(5000);
+    const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
+    try {
+      await page.route("http://cust-cols.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><style>body{margin:0}</style><div id='root'></div>" }));
+      await page.goto("http://cust-cols.test"); await page.addStyleTag({ content: 读全局样式() });
+      await page.addStyleTag({ path: path.resolve("src/app/(app)/tri-state-ui.css") });
+      await page.addStyleTag({ path: path.resolve("src/app/(app)/customers/cust-first-frame.css") });
+      await page.addStyleTag({ content: "#root{margin-left:220px;padding:22px 26px}" });
+      await page.evaluate(() => { localStorage.removeItem("list-cols:customers"); (window as unknown as { __静态: boolean }).__静态 = true; });
+      await page.addScriptTag({ content: 包 });
+      await page.locator("tr.ant-table-row").first().waitFor({ state: "attached" });
+      const 量 = () => page.evaluate(() => {
+        const 包 = document.querySelector(".cu-morph-wrap") as HTMLElement;
+        const 见 = getComputedStyle(包).visibility !== "hidden";
+        const 头 = [...document.querySelectorAll("thead th")].map((t) => (t as HTMLElement).innerText.trim());
+        return { 见, 项目数: 见 && 头.includes("项目数"), 预计签约: 见 && 头.includes("预计签约"), 在DOM: 头.includes("项目数") };
+      });
+      const 首帧 = await 量();
+      await page.evaluate(() => { (window as unknown as { __水合: () => void }).__水合(); });
+      await page.waitForFunction(() => !document.querySelector(".cust-first-frame"));
+      const 稳定 = await 量();
+      对照.push(`${w}: 首帧 项目数=${首帧.项目数} 预计签约=${首帧.预计签约}（表格区${首帧.见 ? "可见" : "先藏"}） / 稳定 项目数=${稳定.项目数} 预计签约=${稳定.预计签约}`);
+      expect(稳定.见, `宽 ${w} 稳定后表格区可见`).toBe(true);
+      const 中 = w >= 1200 && w <= 1599;
+      expect(稳定.项目数, `宽 ${w} 稳定后项目数`).toBe(!中);
+      expect(稳定.预计签约, `宽 ${w} 稳定后预计签约`).toBe(!中);
+      if (中) {
+        // 首帧就对：可见，且列与稳定后一致
+        expect([首帧.见, 首帧.项目数, 首帧.预计签约], `宽 ${w} 首帧`).toEqual([true, false, false]);
+      } else {
+        // 服务端版面不对：首帧必须整块藏住（不能画出和稳定后不同的列）
+        expect(首帧.见, `宽 ${w} 首帧表格区先藏`).toBe(false);
+      }
+      expect(errors).toEqual([]);
+    } finally { await page.close(); }
+  }
+  console.log(对照.join("\n"));
 });
