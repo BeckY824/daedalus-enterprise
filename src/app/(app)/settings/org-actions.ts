@@ -18,6 +18,7 @@ import { 企业版 } from "@/lib/enterprise/switch";
 import { 规则, 规则开着, type 规则名 } from "@/lib/enterprise/rules";
 import { 超时转重新起算, 历史起算key, 历史进计时预估 } from "@/lib/enterprise/reply-overdue";
 import { 北京日 } from "@/lib/enterprise/cn-workday";
+import { 起算时刻, 读统计起算日, 统计起算key } from "@/lib/enterprise/stats-start";
 import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 读组织, 名单原文ids, 建组织, 拆角色, 合角色, 部门挪动问题, 上级设置问题, 权限组织, 填组织设置, 规整只看某人, 回收站副手键, 只看某人键, 系统管理员标记键, 无主线索复核人键, 可标已开票键, 是系统管理员of, 能管设置of, 有人能管设置, 读组织于, 留一位系统管理员错, 留一位系统管理员话, 直属上级of, type 组织, type 组织部门 } from "@/lib/enterprise/org";
 import type { Prisma } from "@/generated/prisma";
@@ -410,6 +411,31 @@ export async function 设历史起算日期(日期: string | null): Promise<结�
     await recordAudit({
       user: who.me, action: "update", entity: "Setting", entityId: 历史起算key,
       summary: `改历史数据起算日期：${改前} → ${改后}`, detail: { 改前, 改后 },
+    });
+    改完了();
+    return { ok: true };
+  } catch (e) {
+    return 不在了(e);
+  }
+}
+
+/**
+ * 设置 →「数据统计起算日」（E-1107 第 4 题、E-1111 第 6 题，T-0220）：填一个北京日期 = 建档在这天之前的项目只留存、不进数据页统计（口径见 lib/enterprise/stats-start.ts）；
+ * 空 = 不启用，和没这一格一样。日期不限今天以后（过去的日期也合法：起算日当天建档的计入）。只有能管设置的系统管理员能改（同 设历史起算日期），每次改留操作记录（改前、改后）
+ */
+export async function 设统计起算日期(日期: string | null): Promise<结果> {
+  const who = await 能改的人();
+  if (!who) return 不能改;
+  const 新 = 日期 != null && 日期 !== "" ? 日期 : null;
+  if (新 && !起算时刻(新)) return { ok: false, error: "日期不对，请重新选" };
+  try {
+    const 改前 = (await 读统计起算日()) ?? "不启用";
+    const 改后 = 新 ?? "不启用";
+    if (改前 === 改后) return { ok: true };
+    await setSetting(统计起算key, 新);
+    await recordAudit({
+      user: who.me, action: "update", entity: "Setting", entityId: 统计起算key,
+      summary: `改数据统计起算日：${改前} → ${改后}`, detail: { 改前, 改后 },
     });
     改完了();
     return { ok: true };

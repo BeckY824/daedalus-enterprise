@@ -22,7 +22,8 @@ import { 公海名打码 } from "@/lib/enterprise/phone-mask";
 
 export { 离职段 };
 import { 权限组织 } from "@/lib/enterprise/org";
-import { 能改后台设置, 只读角色, 公海分不给话, 是总管理, 没设业务角色, 只看的人, type 谁 } from "@/lib/enterprise/permissions";
+import { 交接分出后只能销售, 名下有已分出的 } from "@/lib/enterprise/owner-sales-only";
+import { 能改后台设置, 只读角色, 公海分不给话, 是总管理, 是销售角色, 没设业务角色, 只看的人, type 谁 } from "@/lib/enterprise/permissions";
 import { 待交接理由 } from "@/lib/enterprise/tri-state-quota";
 import { 差天, 工作日数, 交接挂起超了 } from "@/lib/enterprise/tri-state";
 import { beijingDay } from "@/lib/business-clock";
@@ -342,7 +343,7 @@ export async function 交接挡(me: 谁, fromId: string, toId: string, 对象?: 
   if (!(await 能交接(me, fromId))) return "FORBIDDEN";
   if (typeof toId !== "string" || !toId || toId === fromId) return "先选接手人";
   const org = await 权限组织();
-  return 公海分不给话(me, org, toId) ?? (await 回收暂停问题(toId)) ?? (await 发起冷却问题(me, fromId, toId, 对象, 现在));
+  return 公海分不给话(me, org, toId) ?? (await 回收暂停问题(toId)) ?? (await 交接分出后只能销售(toId, 对象?.客户 ? { 客户: [对象.客户] } : 对象?.项目 ? { 项目: [对象.项目] } : { 名下全部: fromId })) ?? (await 发起冷却问题(me, fromId, toId, 对象, 现在));
 }
 
 async function 发起冷却问题(me: 谁, fromId: string, toId: string, 对象: 交接对象 | undefined, 现在: Date): Promise<string | null> {
@@ -384,9 +385,10 @@ export async function 平均接手人们(me: 谁, 离职们: readonly string[], 
     if (!上 || (!管 && 上 !== me.id)) continue;
     // 名单层只排除「对这批客户全部都在冷却」的人（他一位也接不了）；只对其中几位在冷却的人留在名单里，发起时逐位客户跳过他（发起平均交给）
     const 客户ids = await 名下客户ids(from);
+    const 有分出 = await 名下有已分出的(from); // T-0226：名下有已分出的，接手人只能是销售
     const 冷表 = await 客户冷却表(客户ids, 现在, prisma, undefined, true); // 离职交接都是上级办，经上级
     const 全冷 = (人: string) => 客户ids.length > 0 && 客户ids.every((id) => 冷表.get(id)?.has(人));
-    范围.set(from, [...org.成员.values()].filter((m) => m.managerId === 上 && m.userId !== 上 && m.userId !== from && !回收停.has(m.userId) && !全冷(m.userId) && 公海分不给话(me, org, m.userId) === null).map((m) => m.userId));
+    范围.set(from, [...org.成员.values()].filter((m) => m.managerId === 上 && m.userId !== 上 && m.userId !== from && (!有分出 || 是销售角色(org, m.userId)) && !回收停.has(m.userId) && !全冷(m.userId) && 公海分不给话(me, org, m.userId) === null).map((m) => m.userId));
   }
   const 全 = [...new Set([...范围.values()].flat())];
   const 名 = new Map<string, string>();
