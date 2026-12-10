@@ -20,7 +20,7 @@ import { 读页签, 读卡, 读页码, 读布局 } from "@/lib/project/board-tod
 import { 读卡点看板筛, 读沟通段, 读沟通方式, 读沟通档, 读主题范围, 读主题状态 } from "@/lib/project/review-tabs";
 import { 复盘主题of } from "@/lib/enterprise/coach-topic-db";
 import { 企业版 } from "@/lib/enterprise/switch";
-import { 将回公海of, 缺沟通of, 复盘概况of, 客户分布of } from "@/lib/project/review-extras-db";
+import { 将回公海of, 缺沟通of, 复盘概况of, 客户分布of, 按人异常of } from "@/lib/project/review-extras-db";
 import { 复盘沟通of } from "@/lib/project/review-tabs-db";
 import { 卡点看板, 卡点给界面 } from "@/lib/project/blocker";
 import BoardBlockers from "./BoardBlockers";
@@ -168,18 +168,18 @@ async function 项目数据({ view, user, sp }: { view: 视图; user: { id: stri
   const 本位币 = 业务.currency;
   const 链批 = 批次参数(批) || undefined;
   if (view === "现在") {
-    const [数, 唯一, 概况, 规则, 客户, 已排除] = await Promise.all([项目现在(本位币, 范围, 批), 唯一负责人(), 复盘概况of(范围, user, 本位币), 生效组织规则(), 客户分布of(范围), 范围含六万批(批) ? 数已排除历史导入() : 0]);
+    const [数, 唯一, 概况, 规则, 客户, 已排除, 异常] = await Promise.all([项目现在(本位币, 范围, 批), 唯一负责人(), 复盘概况of(范围, user, 本位币), 生效组织规则(), 客户分布of(范围), 范围含六万批(批) ? 数已排除历史导入() : 0, 按人异常of(范围)]);
     return (
       <DataShell view={view} 项目 选人={选人} 页签="data" 批次={批次}>
-        <ProjectNowView 已排除历史导入={已排除} 数={数} 本位币={本位币} 概况={概况} 客户={客户} 出口叫法={规则.阶段.出口叫法} 批次={链批} 单人={!!只看 || (唯一 !== null && 数.按人.every((r) => r.id === 唯一))} />
+        <ProjectNowView 异常={异常} 已排除历史导入={已排除} 数={数} 本位币={本位币} 概况={概况} 客户={客户} 出口叫法={规则.阶段.出口叫法} 批次={链批} 单人={!!只看 || (唯一 !== null && 数.按人.every((r) => r.id === 唯一))} />
       </DataShell>
     );
   }
   const 一段 = 这一段(view, sp);
-  const [数, 唯一, 规则, 已排除] = await Promise.all([项目一段(一段.from, 一段.to, 一段.粒, 本位币, 范围, 批), 唯一负责人(), 生效组织规则(), 范围含六万批(批) ? 数已排除历史导入() : 0]);
+  const [数, 唯一, 规则, 已排除, 异常] = await Promise.all([项目一段(一段.from, 一段.to, 一段.粒, 本位币, 范围, 批), 唯一负责人(), 生效组织规则(), 范围含六万批(批) ? 数已排除历史导入() : 0, 按人异常of(范围)]);
   return (
     <DataShell view={view} 项目 选人={选人} 页签="data" 段={一段.段} 批次={批次}>
-      <ProjectPeriodView 已排除历史导入={已排除} 数={数} 本位币={本位币} 口径={一段.口径} 出口叫法={规则.阶段.出口叫法} 批次={链批} 单人={!!只看 || (唯一 !== null && 数.按人.every((r) => r.id === 唯一))} />
+      <ProjectPeriodView 异常={异常} 已排除历史导入={已排除} 数={数} 本位币={本位币} 口径={一段.口径} 出口叫法={规则.阶段.出口叫法} 批次={链批} 单人={!!只看 || (唯一 !== null && 数.按人.every((r) => r.id === 唯一))} />
     </DataShell>
   );
 }

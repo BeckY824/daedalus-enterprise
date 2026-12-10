@@ -13,6 +13,8 @@ import { palette, categorical } from "@/lib/palette";
 import { 金额, 金额缩写 } from "@/lib/currency";
 import { 滚法 } from "@/lib/reduced-motion";
 import type { 项目现在, 项目一段, 人行现在, 人行一段 } from "./project-stats";
+import type { 按人异常 } from "@/lib/project/review-extras";
+import { 异常数格, 异常去处 } from "./OwnerAnomalyCell";
 import ProjectFunnel from "./ProjectFunnel";
 import LeadWaterfall, { 后售悬停字 } from "./LeadWaterfall";
 import { 复盘概况排, 复盘提醒排, 客户分布排, KPI排, type 复盘概况数 } from "./ReviewSummary";
@@ -79,6 +81,20 @@ const 名字列 = (去: (id: string) => string) => ({
   },
 });
 
+/** 按负责人表的两列异常数（UI-03 2-一-3c）：逾期任务 / 超时未跟，数字点进该负责人的异常清单；没传（老调用）不加列 */
+function 异常列们<T extends { id: string }>(异常?: 按人异常) {
+  if (!异常) return [];
+  return [
+    { title: "逾期任务", key: "逾期任务", width: 88, align: "right" as const,
+      sorter: (a: T, b: T) => (异常.逾期[a.id] ?? 0) - (异常.逾期[b.id] ?? 0),
+      render: (_: unknown, r: T) => <异常数格 数={异常.逾期[r.id] ?? 0} 去={异常去处.逾期(r.id)} /> },
+    // 超时回收没开：整列「—」
+    { title: "超时未跟", key: "超时未跟", width: 88, align: "right" as const,
+      sorter: (a: T, b: T) => (异常.超时?.[a.id] ?? 0) - (异常.超时?.[b.id] ?? 0),
+      render: (_: unknown, r: T) => <异常数格 数={异常.超时 ? (异常.超时[r.id] ?? 0) : null} 去={异常去处.超时未跟(r.id)} /> },
+  ];
+}
+
 /** 按负责人表（R-新12）：默认摆 10 行，多了「展开全部 N 人」；排序照旧在全部人上排（多的行按序号藏，不是先截再排） */
 const 默认人数 = 10;
 function useOwnerFold(总: number) {
@@ -128,7 +144,7 @@ function 漏斗与瀑布({ 数, 漏斗说明, 瀑布说明, 空, 脚 }: { 数: {
  * 概况：复盘页（企业版按项目）才传——最上面一排 KPI + 下面卡点分布、超时预警（11-01 参考复盘稿融合）；不传就是原样。
  * 批次：数据页在按导入批次筛（地址栏 batch= 的值，lib/project/import-batch.ts），卡片、名字点进列表都带上，列表按同一批筛
  */
-export function ProjectNowView({ 已排除历史导入, 数, 本位币, 单人, 概况, 客户, 出口叫法, 批次 }: { 已排除历史导入?: number; 数: 项目现在; 本位币: string; 单人: boolean; 概况?: 复盘概况数; 客户?: 客户分布; 出口叫法?: 出口叫法改动; 批次?: string }) {
+export function ProjectNowView({ 异常, 已排除历史导入, 数, 本位币, 单人, 概况, 客户, 出口叫法, 批次 }: { 异常?: 按人异常; 已排除历史导入?: number; 数: 项目现在; 本位币: string; 单人: boolean; 概况?: 复盘概况数; 客户?: 客户分布; 出口叫法?: 出口叫法改动; 批次?: string }) {
   const 链 = (href: string) => 带批次(href, 批次);
   // 设计语言 R-B（R4）：阶段卡收成和概况同款的一排 KPI（4 格、同号 26、不带彩色图标，R-新11）、
   // 「已经结束的」并进漏斗卡底、按负责人默认 10 行
@@ -193,6 +209,7 @@ export function ProjectNowView({ 已排除历史导入, 数, 本位币, 单人, 
     { title: "商机金额", dataIndex: "商机金额", width: 140, align: "right" as const, sorter: (a: 人行现在, b: 人行现在) => a.商机金额 - b.商机金额, render: (v: number) => <span className="nowrap">{money(v)}</span> },
     // 服务端原来是「商机金额 + 订单金额」隐式倒序、没有一列对得上：定成「订单金额 ↓」并标箭头（前端排序，不改接口）
     { title: "订单金额", dataIndex: "订单金额", width: 140, align: "right" as const, defaultSortOrder: "descend" as const, sorter: (a: 人行现在, b: 人行现在) => a.订单金额 - b.订单金额, render: (v: number) => <span className="nowrap">{money(v)}</span> },
+    ...异常列们<人行现在>(异常),
   ];
 
   return (
@@ -244,7 +261,7 @@ export function ProjectNowView({ 已排除历史导入, 数, 本位币, 单人, 
                 pagination={false}
                 // 窄了在卡片里横滚：1024 宽 + AI 栏常驻时卡片只剩三百多，五列数字 496 就放不下，不给就伸出卡片（排版闸门 10-28）。
                 // 给数字不给 max-content：名字照旧能折行，宽的时候不会无端横滚。616 = 名字留 120 + 72×3 + 140×2
-                scroll={{ x: 616 }}
+                scroll={{ x: 616 + (异常 ? 176 : 0) }}
                 locale={表格空态({ title: "还没有人手上有项目", hint: "分了线索、建了项目之后这里按人拆。", demo: false })}
               />
               </FlipRows>
@@ -261,7 +278,7 @@ export function ProjectNowView({ 已排除历史导入, 数, 本位币, 单人, 
   );
 }
 
-export function ProjectPeriodView({ 已排除历史导入, 数, 本位币, 口径, 单人, 出口叫法, 批次 }: { 已排除历史导入?: number; 数: 项目一段; 本位币: string; 口径: string; 单人: boolean; 出口叫法?: 出口叫法改动; 批次?: string }) {
+export function ProjectPeriodView({ 异常, 已排除历史导入, 数, 本位币, 口径, 单人, 出口叫法, 批次 }: { 异常?: 按人异常; 已排除历史导入?: number; 数: 项目一段; 本位币: string; 口径: string; 单人: boolean; 出口叫法?: 出口叫法改动; 批次?: string }) {
   // 自定义时间段的口径以日期结尾（「… 2026-11-22」），后面直接接「新建的」会粘在一起：补一个空格（3703 实操）
   const 段前 = /\d$/.test(口径) ? `${口径} ` : 口径;
   const 字典 = 字典of(true, 出口叫法);
@@ -297,6 +314,7 @@ export function ProjectPeriodView({ 已排除历史导入, 数, 本位币, 口�
     { title: "交付金额", dataIndex: "交付金额", width: 140, align: "right" as const, defaultSortOrder: "descend" as const,
       sorter: (a: 人行一段, b: 人行一段) => a.交付金额 - b.交付金额, render: (v: number) => <span className="nowrap" style={{ fontWeight: 500 }}>{money(v)}</span> },
     数列("没成", `${流失名} / ${丢单名}`),
+    ...异常列们<人行一段>(异常),
   ];
 
   return (
@@ -341,7 +359,7 @@ export function ProjectPeriodView({ 已排除历史导入, 数, 本位币, 口�
             rowClassName={人表.行类}
             pagination={false}
             // 同上：窄了在卡片里横滚，不伸出。640 = 名字留 120 + 76×5 + 140
-            scroll={{ x: 640 }}
+            scroll={{ x: 640 + (异常 ? 176 : 0) }}
             locale={表格空态({ title: "这一段还没有人动过项目", hint: "换一个时间段看看。", demo: false })}
           />
           </FlipRows>

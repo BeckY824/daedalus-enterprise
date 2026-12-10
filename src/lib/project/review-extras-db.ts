@@ -11,7 +11,7 @@ import { 字典of } from "./stage-dict";
 import { 首页卡条件, 即将逾期, 即将逾期紧筛 } from "./home-cards";
 import { 暂未跟进负责人们 } from "./home-cards-db";
 import { 卡点看板范围 } from "./blocker";
-import { 复盘待办计数 } from "./board-todos-db";
+import { 复盘待办计数, 复盘逾期按人of } from "./board-todos-db";
 import { 补项目去 } from "./customer-detail-direct";
 import { 仅记录用的 } from "./system-created";
 import { 待认领条件 } from "./pending-claim";
@@ -20,8 +20,8 @@ import { 客户显名, 显名列 } from "@/lib/enterprise/customer-title";
 import { 公海名打码 } from "@/lib/enterprise/phone-mask";
 type 谁 = { id: string; role: string };
 import {
-  负责人条件, 回收条们, 按节点数, 排卡点分布, 排客户分布, 算回款, 预警最多, 缺沟通最多,
-  type 回收提醒, type 预警行, type 缺沟通, type 卡点分布, type 复盘概况, type 客户分布,
+  负责人条件, 回收条们, 按负责人数, 按节点数, 排卡点分布, 排客户分布, 算回款, 预警最多, 缺沟通最多,
+  type 按人异常, type 回收提醒, type 预警行, type 缺沟通, type 卡点分布, type 复盘概况, type 客户分布,
 } from "./review-extras";
 
 /**
@@ -43,11 +43,11 @@ async function 叫们(ids: readonly string[]): Promise<Map<string, string>> {
  * 3 天内回公海的项目：任务页签的「回收提醒」（按节点几条）和数据页签的「超时预警」（最早的几个）同一次查。
  * 库里先用首页卡同一个筛（即将逾期紧筛），再逐个算回收日（同 即将逾期的项目）
  */
-export async function 将回公海of(范围: 范围, 今: Date = new Date(), 我?: 谁): Promise<{ 提醒: 回收提醒; 预警: 预警行[] }> {
+export async function 将回公海of(范围: 范围, 今: Date = new Date(), 我?: 谁): Promise<{ 提醒: 回收提醒; 预警: 预警行[]; /** 每个负责人几个（全部，不是前几；回收没开 = 空） */ 按人: Record<string, number> }> {
   const 规则 = await 生效组织规则();
   const 字典 = 字典of(企业版());
   const 粗 = 即将逾期紧筛(规则, 字典, 今);
-  if (!粗) return { 提醒: 回收条们(规则, 字典, new Map()), 预警: [] };
+  if (!粗) return { 提醒: 回收条们(规则, 字典, new Map()), 预警: [], 按人: {} };
   const 人 = 负责人条件(范围);
   // 没填业务线的按负责人的线算天数（同首页卡、项目列表；审核 11-18 统计 P2-1）
   const [查到, 成员] = await Promise.all([prisma.project.findMany({ where: { AND: [粗, ...(人 ? [人] : [])] }, select: 算超时要的 }).then((x) => 补回收起点留痕(x, prisma, 今)), 超时成员线(规则)]);
@@ -59,6 +59,7 @@ export async function 将回公海of(范围: 范围, 今: Date = new Date(), 我
   const 叫 = await 叫们(前几.map((x) => x.p.ownerId));
   return {
     提醒: 回收条们(规则, 字典, 按节点数(们.map((x) => x.p), 字典)),
+    按人: 按负责人数(们.map((x) => x.p)),
     预警: await 直达(我, 前几.map(({ p, 日 }) => ({ id: p.id, 名: p.name, 节点: p.node, 负责人: 叫.get(p.ownerId) ?? "—", 回收日: 日, 阶段: p.phase }))),
   };
 }
@@ -171,4 +172,13 @@ export async function 复盘概况of(
     预警: 回公海.预警,
     分布,
   };
+}
+
+/**
+ * 数据页签「按负责人」表的两列异常数（UI-03 2-一-3c）：逾期任务（任务页签「逾期」卡同口径）和超时未跟（3 天内要回公海，同「超时预警」）。
+ * 范围 = 表同一圈（看板的人 给的），不扩大；超时回收没开 = 超时 null（界面写「—」）。不跟导入批次走（同卡点分布、超时预警）
+ */
+export async function 按人异常of(范围: 范围, 今: Date = new Date()): Promise<按人异常> {
+  const [逾期, 回公海, 规则] = await Promise.all([复盘逾期按人of(范围, dayjs(今)), 将回公海of(范围, 今), 生效组织规则()]);
+  return { 逾期, 超时: 规则.超时回收.开 ? (回公海.按人 ?? {}) : null };
 }

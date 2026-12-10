@@ -174,3 +174,12 @@ export function 排客户分布(
     按业务线: 排一列(数一列(线们.map((g) => ({ 键: g.bizLine, 数: g._count._all }))), "未填业务线"),
   };
 }
+
+/** 数据页签「按负责人」表的「超时未跟」列（UI-03 2-一-3c）：3 天内要回公海的项目（超时预警同一口径）按负责人数 */
+export function 按负责人数(项目们: readonly { ownerId: string }[]): Record<string, number> {
+  const 数: Record<string, number> = {};
+  for (const p of 项目们) 数[p.ownerId] = (数[p.ownerId] ?? 0) + 1;
+  return 数;
+}
+/** 两列异常数：逾期 = 每人逾期几条任务；超时 = 每人几个 3 天内回公海（超时回收没开 = null） */
+export type 按人异常 = { 逾期: Record<string, number>; 超时: Record<string, number> | null };
