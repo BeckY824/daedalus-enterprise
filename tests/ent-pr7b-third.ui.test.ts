@@ -26,6 +26,7 @@ const 桩: Plugin = { name: "pr7b-third", setup(b) {
     export const 编辑项目=async()=>({ok:true});
     export const 申请入项目组=async()=>({ok:true});
     export const 批项目入组申请=async()=>({ok:true});
+    export const 撤回项目入组申请=async()=>({ok:true});
     export const 标项目提成已线下结清=async()=>({ok:true});
     export const 判项目提成待判定=async()=>({ok:true});
     export const 加项目组员=async(p,u,r)=>{(window.__加??=[]).push([u,r]);return window.__加回??{ok:true}};
