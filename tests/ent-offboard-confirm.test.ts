@@ -17,10 +17,14 @@ const mocks = vi.hoisted(() => ({
   炸: false,
   /** 确认提交之后：取落点名单（公海名打码）抛错 */
   名单炸: false,
+  /** 确认提交之后：revalidatePath 抛错 */
+  刷新炸: false,
+  /** 确认提交之后：查原负责人名（user.findUnique 只选 name）抛错 */
+  人名炸: false,
   /** 确认提交之后：发通知（交接通知）抛错 */
   通知炸: false,
 }));
-vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
+vi.mock("next/cache", () => ({ revalidatePath: () => { if (mocks.刷新炸) throw new Error("刷新缓存炸了"); }, revalidateTag: () => {} }));
 // 并发用例里两个人同时点：按调用链各认各的（以 跑的那一路），没设就用 mocks.user
 vi.mock("@/lib/auth", async (原) => {
   const { AsyncLocalStorage } = await import("node:async_hooks");
@@ -31,10 +35,6 @@ vi.mock("@/lib/auth", async (原) => {
 vi.mock("@/lib/offboard-move", async (原) => {
   const m = await 原<typeof import("@/lib/offboard-move")>();
   return { ...m, 离职带走一批客户: async (...a: Parameters<typeof m.离职带走一批客户>) => { if (mocks.炸) throw new Error("带走一位炸了"); return m.离职带走一批客户(...a); } };
-});
-vi.mock("@/lib/enterprise/phone-mask", async (原) => {
-  const m = await 原<typeof import("@/lib/enterprise/phone-mask")>();
-  return { ...m, 公海名打码: (...a: Parameters<typeof m.公海名打码>) => { if (mocks.名单炸) throw new Error("取名单炸了"); return m.公海名打码(...a); } };
 });
 vi.mock("@/lib/enterprise/notice-sources", async (原) => {
   const m = await 原<typeof import("@/lib/enterprise/notice-sources")>();
@@ -60,6 +60,21 @@ import { beijingDay } from "@/lib/business-clock";
 import { 交接挂起兜底 } from "@/lib/enterprise/tri-state-notice";
 import { 读组织 } from "@/lib/enterprise/org";
 import { 待交接理由 } from "@/lib/enterprise/tri-state-quota";
+
+/**
+ * 名单 / 原负责人名抛错：mock 它们依赖的查询（prisma 上取落点名单用的 customer / project findMany、只选 name 的 user.findUnique），
+ * 不 mock 名单函数本身，这样真走 try/catch 兜底的那条路（T-0305）
+ */
+function 装依赖查询炸() {
+  vi.restoreAllMocks();
+  const 原客户 = prisma.customer.findMany.bind(prisma.customer);
+  const 原项目 = prisma.project.findMany.bind(prisma.project);
+  const 原人 = prisma.user.findUnique.bind(prisma.user);
+  const 名单 = (a: unknown) => !!(a as { select?: { pool?: unknown; customer?: unknown } })?.select && mocks.名单炸 && ("pool" in (a as { select: object }).select || "customer" in (a as { select: object }).select);
+  vi.spyOn(prisma.customer, "findMany").mockImplementation(((a: never) => { if (名单(a)) throw new Error("取名单炸了"); return 原客户(a); }) as never);
+  vi.spyOn(prisma.project, "findMany").mockImplementation(((a: never) => { if (名单(a)) throw new Error("取名单炸了"); return 原项目(a); }) as never);
+  vi.spyOn(prisma.user, "findUnique").mockImplementation(((a: { select?: Record<string, unknown> }) => { if (mocks.人名炸 && a?.select && Object.keys(a.select).join() === "name") throw new Error("取人名炸了"); return 原人(a as never); }) as never);
+}
 
 let 系统: string, 上级: string, 离职: string, 接手: string, 别的销售: string;
 let 号 = 0;
@@ -89,6 +104,9 @@ beforeEach(async () => {
   mocks.炸 = false;
   mocks.名单炸 = false;
   mocks.通知炸 = false;
+  mocks.刷新炸 = false;
+  mocks.人名炸 = false;
+  装依赖查询炸();
   号 = 0;
   系统 = await 建人("sys", "director", null, "ADMIN");
   上级 = await 建人("mgr", "sales_mgr");
@@ -650,5 +668,57 @@ describe("确认成功后的落点名单与通知（F-078b：事务已提交，�
     mocks.通知炸 = false;
     expect(r).toMatchObject({ ok: true, 客户: 1, 接手: { 总数: 1 } });
     expect(await 归谁(d.c.id)).toBe(接手);
+  });
+});
+
+describe("确认成功后任一后续步骤出错都仍报成功（T-0305）：只交客户 / 只交项目两条分支", () => {
+  it("只交项目：名单查询抛错 → ok:true、不带接手名单，项目已转成", async () => {
+    const d = await 摆数据();
+    const id = 发起了(await 交接项目(离职, d.p单独.id, 接手));
+    当(接手);
+    mocks.名单炸 = true;
+    const r = await 确认交接(id);
+    mocks.名单炸 = false;
+    expect(r).toMatchObject({ ok: true, 客户: 0 });
+    expect("接手" in r).toBe(false);
+    expect(await 项目归谁(d.p单独.id)).toBe(接手);
+    expect(await 状态(id)).toBe("已确认");
+  });
+
+  it("只交项目：不抛错时名单带项目（id 与名字），横幅用它做项目链接", async () => {
+    const d = await 摆数据();
+    const id = 发起了(await 交接项目(离职, d.p单独.id, 接手));
+    当(接手);
+    const r = await 确认交接(id);
+    expect(r).toMatchObject({ ok: true, 客户: 0, 接手: { 总数: 0, 项目总数: 1, 项目: [{ id: d.p单独.id, name: d.p单独.name }] } });
+  });
+
+  it("只交客户：名单查询抛错仍报成功（走依赖查询的 mock）", async () => {
+    const d = await 摆数据();
+    const id = 发起了(await 交接客户(离职, d.c.id, 接手));
+    当(接手);
+    mocks.名单炸 = true;
+    const r = await 确认交接(id);
+    mocks.名单炸 = false;
+    expect(r).toMatchObject({ ok: true, 客户: 1 });
+    expect("接手" in r).toBe(false);
+    expect(await 归谁(d.c.id)).toBe(接手);
+  });
+
+  it("revalidatePath 抛错、查原负责人名抛错：两条分支都仍报成功，名单照给", async () => {
+    const d = await 摆数据();
+    const 客 = 发起了(await 交接客户(离职, d.c.id, 接手));
+    const 项 = 发起了(await 交接项目(离职, d.p单独.id, 接手));
+    当(接手);
+    mocks.刷新炸 = true;
+    mocks.人名炸 = true;
+    const r1 = await 确认交接(客);
+    const r2 = await 确认交接(项);
+    mocks.刷新炸 = false;
+    mocks.人名炸 = false;
+    expect(r1).toMatchObject({ ok: true, 客户: 1, 接手: { 总数: 1 } });
+    expect(r2).toMatchObject({ ok: true, 客户: 0, 接手: { 项目总数: 1 } });
+    expect(await 归谁(d.c.id)).toBe(接手);
+    expect(await 项目归谁(d.p单独.id)).toBe(接手);
   });
 });
