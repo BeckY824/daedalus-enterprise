@@ -137,7 +137,13 @@ export default function AiDock({
     return () => cancelAnimationFrame(id);
   }, [浮窗, 开着]); // eslint-disable-line react-hooks/exhaustive-deps -- 聚焦只读 ref
   // 对话那一包晚于面板打开才到（首次打开没预取好）：到了再放一次光标；面板收着（inert）时不抢
-  const 对话到了 = () => { if (浮窗框.current && !浮窗框.current.inert) 聚焦(); };
+  // 只在焦点没被别处占着（body / 空）或本来就在浮窗里（点重试）时放光标；用户已点进搜索框、正文就不抢；收拢成一行也不聚焦
+  const 对话到了 = () => {
+    const 框 = 浮窗框.current;
+    if (!框 || 框.inert || 收拢) return;
+    const 焦 = document.activeElement;
+    if (!焦 || 焦 === document.body || 框.contains(焦)) 聚焦();
+  };
 
   // 点页面别处（正文、左栏）：对话缩成一行。弹层（下拉、确认框）挂在 body 上，不在正文里，点它们不算「别处」
   useEffect(() => {
