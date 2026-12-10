@@ -6,6 +6,7 @@
  *   老卡（只有电话 / 微信那几格）：并成几行，电话当手机，交上去不再带老格
  *   Windows 1024 / 1280 / 1366：加满几行、超长号码也不横向撑出，「确认」点得中
  */
+import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
 import path from "node:path";
@@ -54,7 +55,7 @@ async function open(width: number, 补: Record<string, unknown> = {}) {
   const page = await browser.newPage({ viewport: { width, height: 900 } }); page.setDefaultTimeout(5000);
   const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
   await page.route("http://numbers.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
-  await page.goto("http://numbers.test"); await page.addStyleTag({ path: path.resolve("src/app/globals.css") }); await page.addScriptTag({ content: bundle });
+  await page.goto("http://numbers.test"); await page.addStyleTag({ content: 读全局样式() }); await page.addScriptTag({ content: bundle });
   await page.evaluate((a) => (window as unknown as { __render: (a: unknown) => void }).__render(a), 补);
   await page.locator(".prop-ok").waitFor();
   return { page, errors };

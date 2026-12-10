@@ -7,6 +7,7 @@
  *   3. 项目卡就地改「备注」：存的时候撞上老版本动作，原地说刷新；刷新后再点开，打过的字带回来
  * 服务端动作换成假的（esbuild 打包时替掉），见 tests/ent-project-detail.ui.test.ts 同一套桩
  */
+import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
 import path from "node:path";
@@ -75,7 +76,7 @@ async function 开(width = 1280, 版本 = { id: "build-A" as string | null }) {
   return { page, errors, 问, 版本 };
 }
 async function 装(page: Page, 怎么: "全" | "横幅" = "全", id: string | null = "build-A") {
-  await page.addStyleTag({ path: path.resolve("src/app/globals.css") });
+  await page.addStyleTag({ content: 读全局样式() });
   await page.addScriptTag({ content: bundle });
   if (怎么 === "全") {
     await page.evaluate(() => (window as unknown as 窗).__render());

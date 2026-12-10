@@ -1,3 +1,4 @@
+import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
 import path from "node:path";
@@ -59,7 +60,7 @@ afterAll(async () => { await browser?.close(); });
 async function open(width: number, height = 800) {
   const page = await browser.newPage({ viewport: { width, height } }); page.setDefaultTimeout(5000);
   await page.route("http://cust-modules.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><style>body{margin:0}</style><div id='root'></div>" }));
-  await page.goto("http://cust-modules.test"); await page.addStyleTag({ path: path.resolve("src/app/globals.css") }); await page.addScriptTag({ content: bundle });
+  await page.goto("http://cust-modules.test"); await page.addStyleTag({ content: 读全局样式() }); await page.addScriptTag({ content: bundle });
   await page.evaluate(() => (window as unknown as { __render: (ai: boolean) => void }).__render(false));
   await page.locator(".rec-contact").first().waitFor();
   return page;

@@ -7,6 +7,7 @@
  *   - 左栏导航项 15px、选中加粗；左栏没有「问一下」（AI 任务条）
  * 外面的结构同 ent-hc2a-layout.ui.test.ts，里面是真 TurnView。
  */
+import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
 import path from "node:path";
@@ -78,7 +79,7 @@ async function 开(宽: number): Promise<{ page: Page; close: () => Promise<void
   const 壳 = `<div class='shell'><nav class='rail'><a class='rail-item on'><span class='anticon'>i</span><b>首页</b></a><a class='rail-item'><span class='anticon'>i</span><b>客户</b></a></nav><aside class='pane pane-chat' id='pc'></aside><main class='main app-content' style='padding:22px 26px'><div class='page-fade' id='root'></div></main></div>`;
   await page.route("http://feishu.test/**", (r) => r.fulfill({ contentType: "text/html", body: `<!doctype html><html><meta charset='utf-8'><body style='margin:0'>${壳}</body></html>` }));
   await page.goto("http://feishu.test/dashboard");
-  await page.addStyleTag({ path: path.resolve("src/app/globals.css") });
+  await page.addStyleTag({ content: 读全局样式() });
   await page.addScriptTag({ content: bundle });
   await page.evaluate(([轮, 任务]) => { (window as unknown as { __jobs: unknown }).__jobs = 任务; (window as unknown as { __画: (el: Element, t: unknown) => void }).__画(document.getElementById("root")!, 轮); }, [轮们, 任务们] as const);
   await page.locator(".cli-turn").first().waitFor();

@@ -1,3 +1,4 @@
+import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
 import path from "node:path";
@@ -58,7 +59,7 @@ async function open(width: number, 暗 = false) {
   page.on("console", m => { if (m.type() === "error" || m.type() === "warning") 错.push(m.text()); });
   await page.route("http://hist.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
   await page.goto("http://hist.test");
-  await page.addStyleTag({ path: path.resolve("src/app/globals.css") });
+  await page.addStyleTag({ content: 读全局样式() });
   await page.addStyleTag({ path: path.resolve("src/app/(app)/customers/[id]/history-changes.css") });
   await page.addStyleTag({ path: path.resolve("src/app/(app)/customers/merge.css") });
   if (暗) { await page.addStyleTag({ path: path.resolve("src/app/dark.css") }); await page.evaluate(() => document.documentElement.setAttribute("data-mode", "dark")); }

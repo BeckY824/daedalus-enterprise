@@ -5,6 +5,7 @@
  *   排的那个已核不过（售后计划失效）：退回普通选法（一个在推自动挂、不带标记），提示一句；
  *   普通计划、只有交付结清项目：不再「只完成」，列出交付结清组要人选，选了带标记
  */
+import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
 import path from "node:path";
@@ -41,7 +42,7 @@ async function 开(可选: unknown): Promise<{ page: Page; errors: string[] }> {
   page.on("pageerror", (e) => errors.push(e.message));
   await page.route("http://plan.test/**", (r) => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
   await page.goto("http://plan.test");
-  await page.addStyleTag({ path: path.resolve("src/app/globals.css") });
+  await page.addStyleTag({ content: 读全局样式() });
   await page.addScriptTag({ content: bundle });
   await page.evaluate((x) => { Reflect.set(window, "__可选", x); (window as unknown as { __render: () => void }).__render(); }, 可选);
   await page.getByTestId("complete-plan-modal").waitFor();

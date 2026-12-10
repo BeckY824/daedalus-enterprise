@@ -6,6 +6,7 @@
  *   D40 滚到底，末行「自动分配」不在右下 AI 球底下（壳的 .has-ai-fab 留白），1366 / 390 都点得中
  *   排版门槛：Windows 1024 / 1280 / 1366（左栏 220）+ 手机 390，超长项目名 / 客户名；页面不横滚、关键按钮 elementFromPoint 点得中
  */
+import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
 import path from "node:path";
@@ -61,7 +62,7 @@ async function 开(w: number, o: 参 = {}): Promise<{ page: Page; errors: string
   const errors: string[] = []; page.on("pageerror", (e) => errors.push(e.message));
   await page.route("http://design-e3.test/**", (r) => r.fulfill({ contentType: "text/html", body: `<!doctype html><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><html><style>body{margin:0}</style>${壳}</html>` }));
   await page.goto("http://design-e3.test/leads");
-  await page.addStyleTag({ path: path.resolve("src/app/globals.css") });
+  await page.addStyleTag({ content: 读全局样式() });
   // 正文的留白在壳的 .app-content 上（手机宽 globals.css 给 14px 12px）；电脑宽左边让出左栏 220
   await page.addStyleTag({ content: w >= 768 ? ".app-content{display:block;margin-left:220px;padding:22px 26px}" : ".app-content{display:block}" });
   await page.addScriptTag({ content: 包 });

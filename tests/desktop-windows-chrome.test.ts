@@ -3,12 +3,13 @@
  * 雅黑没有 500 层次全平、关了「显示动画」进度点就停住像卡死、浅灰字在 ClearType 下几乎看不见。
  * 这几处都是「改一边忘一边」就悄悄回来的，钉住。
  */
+import { 读全局样式 } from "./css-read";
 import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 
 const 读 = (p: string) => readFileSync(path.resolve(__dirname, "..", p), "utf8");
-const css = 读("src/app/globals.css");
+const css = 读全局样式();
 const theme = 读("src/lib/theme.ts");
 const 去注释 = (s: string) => s.replace(/\/\*[\s\S]*?\*\//g, "");
 

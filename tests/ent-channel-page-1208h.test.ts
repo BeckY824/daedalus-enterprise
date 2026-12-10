@@ -1,9 +1,10 @@
+import { 读全局样式 } from "./css-read";
 import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
 import { 算可见列 } from "@/lib/list-select";
 
 /* 渠道页 1208-h 守卫：静态扫源码 / 样式，不依赖浏览器 */
-const css = readFileSync("src/app/globals.css", "utf8");
+const css = 读全局样式();
 const dash = readFileSync("src/app/(app)/channels/ChannelDash.tsx", "utf8");
 const view = readFileSync("src/app/(app)/channels/ChannelsView.tsx", "utf8");
 

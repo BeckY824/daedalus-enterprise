@@ -2,6 +2,7 @@
  * 设计语言 E6b · K1：提示框（antd Tooltip；12-07 起是浅色磨砂框，原深色框）里的链接，原来用品牌蓝压在深底上，对比只有 3.94:1，看不清。
  * 现在提示框里的链接跟提示框的字同色、加下划线认出是链接：对比 ≥ 4.5:1。
  */
+import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build } from "esbuild";
 import path from "node:path";
@@ -37,7 +38,7 @@ it("K1：提示框里的链接对比 ≥ 4.5:1，带下划线", async () => {
   try {
     await page.route("http://tip.test/**", (r) => r.fulfill({ contentType: "text/html", body: `<meta charset='utf-8'><html><div id='root'></div></html>` }));
     await page.goto("http://tip.test/");
-    await page.addStyleTag({ path: path.resolve("src/app/globals.css") });
+    await page.addStyleTag({ content: 读全局样式() });
     await page.addScriptTag({ content: bundle });
     await page.evaluate(() => (window as unknown as { __render: () => void }).__render());
     await page.locator(".ant-tooltip [data-k=a]").waitFor();

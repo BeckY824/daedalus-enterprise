@@ -18,10 +18,10 @@
 import { describe, it, expect } from "vitest";
 import fs from "node:fs";
 import path from "node:path";
-import { 拆块 } from "./css-read";
+import { 拆块, 读全局样式 } from "./css-read";
 
 const 根目录 = path.resolve(__dirname, "../src");
-const css = fs.readFileSync(path.join(根目录, "app/globals.css"), "utf8");
+const css = 读全局样式();
 // 去注释时把块注释换成同样多的换行，报出来的行号才对得上编辑器
 const 去注释 = (s: string) => s.replace(/\/\*[\s\S]*?\*\//g, (m) => m.replace(/[^\n]/g, "")).replace(/^\s*\/\/.*$/gm, "");
 const HEX = /#[0-9a-fA-F]{3,8}\b/g;

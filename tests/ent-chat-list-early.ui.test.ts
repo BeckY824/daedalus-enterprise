@@ -2,6 +2,7 @@
  * 首页 AI 对话：新对话答完落库、认领上 id、地址换成 ?c= 之后，router.refresh 带回真行之前
  * （1–3 秒），左侧列表那一行占位不能先消失——旧内容留到新内容就绪（3703 r66）。
  */
+import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
 import path from "node:path";
@@ -44,7 +45,7 @@ it("发出第一句 → 占位先出；认领 id 且地址已是 ?c= 但列表�
   const errors: string[] = []; page.on("pageerror", (e) => errors.push(e.message));
   await page.route("http://early.test/**", (r) => r.fulfill({ contentType: "text/html", body: "<!doctype html><meta charset='utf-8'><div id='root'></div>" }));
   await page.goto("http://early.test/dashboard");
-  await page.addStyleTag({ path: path.resolve("src/app/globals.css") });
+  await page.addStyleTag({ content: 读全局样式() });
   await page.addScriptTag({ content: bundle });
   try {
     await page.evaluate(() => { const w = window as unknown as W; w.__画(document.getElementById("root")!, []); w.__发("演示用的一句通用问题"); });
@@ -69,7 +70,7 @@ async function 开(browser: Browser, 假钟 = false) {
   if (假钟) await page.clock.install();
   await page.route("http://early.test/**", (r) => r.fulfill({ contentType: "text/html", body: "<!doctype html><meta charset='utf-8'><div id='root'></div>" }));
   await page.goto("http://early.test/dashboard");
-  await page.addStyleTag({ path: path.resolve("src/app/globals.css") });
+  await page.addStyleTag({ content: 读全局样式() });
   await page.addScriptTag({ content: bundle });
   await page.evaluate(() => { const w = window as unknown as W; w.__画(document.getElementById("root")!, []); w.__发("演示用的一句通用问题"); });
   await page.locator(".chat-row-new").waitFor();
@@ -128,7 +129,7 @@ it("对话列表分组：今天 / 本周 / 更早，标题带数量；「更早�
     page.setDefaultTimeout(5000);
     await page.route("http://early.test/**", (r) => r.fulfill({ contentType: "text/html", body: "<!doctype html><meta charset='utf-8'><div id='root'></div>" }));
     await page.goto(url);
-    await page.addStyleTag({ path: path.resolve("src/app/globals.css") });
+    await page.addStyleTag({ content: 读全局样式() });
     await page.addScriptTag({ content: bundle });
     // 今天一条、很早以前（30 天前，任何星期几都落在更早）两条
     await page.evaluate(() => { const w = window as unknown as W; const 旧 = (id: string) => ({ ...(w.__真行(id, "旧" + id) as object), lastAskedAt: new Date(Date.now() - 30 * 86_400_000).toISOString() }); w.__画(document.getElementById("root")!, [w.__真行("a", "今天的"), 旧("o1"), 旧("o2")]); });

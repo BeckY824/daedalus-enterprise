@@ -15,6 +15,7 @@
  * 改法：__画 用 flushSync 当场提交（effect 跟着同步跑完）；看状态的断言改成 expect.poll 等到成立；
  * 按时长量的（150ms 内看不见、180ms 淡入）在页面里同一个任务 / 按帧量，不靠两次 CDP 之间的间隔
  */
+import { 读全局样式 } from "./css-read";
 import { beforeAll, afterAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
 import path from "node:path";
@@ -68,7 +69,7 @@ async function 打开(opt: BrowserContextOptions = {}): Promise<{ page: Page; er
   const errors: string[] = []; page.on("pageerror", (e) => errors.push(e.message));
   await page.route("http://nav.test/**", (r) => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
   await page.goto("http://nav.test/customers/a");
-  await page.addStyleTag({ path: path.resolve("src/app/globals.css") });
+  await page.addStyleTag({ content: 读全局样式() });
   await page.addScriptTag({ content: bundle });
   await page.evaluate(() => (window as unknown as { __画: () => void }).__画());
   await page.locator("#go").waitFor();

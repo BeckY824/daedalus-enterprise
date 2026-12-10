@@ -10,6 +10,7 @@
  *   - 翻页（游标）同一处：第二页的附件照样带
  * 用拷出来的一份库、显式单连接，不碰共用的测试库（同 ent-customer-follow-feed-scope.test.ts）。
  */
+import { 读全局样式 } from "./css-read";
 import { describe, it, expect, beforeAll, afterAll, beforeEach, vi } from "vitest";
 import fs from "node:fs";
 import path from "node:path";
@@ -366,7 +367,7 @@ describe("P-看-20 市场成员看已分给销售的客户：已分出去的项�
     expect(源).toContain('entries.length === 0 && !(被遮沟通 && filter === "全部")');
     expect(源).toContain("history.rows.length + (被遮沟通?.条数 ?? 0)");
     expect(源).toMatch(/className="rec-hidden-follows"[^>]*title=/);
-    const 样式 = fs.readFileSync(path.resolve(__dirname, "../src/app/globals.css"), "utf8");
+    const 样式 = 读全局样式();
     expect(样式).toMatch(/\.rec-hidden-follows-m \{[^}]*flex: none/);
   });
 });

@@ -1,8 +1,9 @@
+import { 读全局样式 } from "./css-read";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 // 防回退：「提成待判定」行带按钮组，.pd-cm-row 默认 nowrap，390 宽说明被挤成 4–5 行；要允许换行让按钮另起一行
-const css = readFileSync("src/app/globals.css", "utf8");
+const css = 读全局样式();
 const tsx = readFileSync("src/app/(app)/projects/[id]/ProjectCommission.tsx", "utf8");
 
 describe("提成待判定行", () => {

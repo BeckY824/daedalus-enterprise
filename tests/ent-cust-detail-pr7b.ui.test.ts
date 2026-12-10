@@ -11,6 +11,7 @@
  *     不给待办 / 提醒；一个能记的都没有就照旧说只能看
  *   Windows 1024 / 1280 / 1366 + 超长客户名：后果框不撑出页面、确认键点得到
  */
+import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
 import path from "node:path";
@@ -75,7 +76,7 @@ async function 开(去处: 去处[], width = 1280, 放回?: unknown, 额外: { �
   const page = await browser.newPage({ viewport: { width, height: 860 } }); page.setDefaultTimeout(5000);
   const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
   await page.route("http://pr7b.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><style>body{margin:0}</style><div id='root'></div>" }));
-  await page.goto(`http://pr7b.test/${额外.网址 ?? ""}`); await page.addStyleTag({ path: path.resolve("src/app/globals.css") }); await page.addScriptTag({ content: 包 });
+  await page.goto(`http://pr7b.test/${额外.网址 ?? ""}`); await page.addStyleTag({ content: 读全局样式() }); await page.addScriptTag({ content: 包 });
   await page.evaluate(x => {
     if (x.放回) Reflect.set(window, "__放回", x.放回);
     if (x.额外.转回) Reflect.set(window, "__转回", x.额外.转回);

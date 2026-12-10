@@ -10,6 +10,7 @@
  *   4. 弹窗：取消 / Esc 不写不发、焦点回位；写客户资料失败不发起；改了名只用这一次；用完次数确定键灰掉；只读的只看历史
  *   5. 左栏 260 宽、1024 窗口：不横向撑出
  */
+import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
 import fs from "node:fs";
@@ -23,7 +24,7 @@ import { 当前步 } from "@/app/(app)/customers/[id]/EntResearchCard";
 
 let browser: Browser;
 let bundle: string;
-const css = [fs.readFileSync(path.resolve("src/app/globals.css"), "utf8"), fs.readFileSync(path.resolve("src/components/research/research.css"), "utf8")].join("\n");
+const css = [读全局样式(), fs.readFileSync(path.resolve("src/components/research/research.css"), "utf8")].join("\n");
 
 const 长主营 = "户外 / 工业 LED 照明分销，兼做路灯、工矿灯、隧道灯和太阳能灯的进口与仓储，覆盖德奥瑞三国";
 const 事件: 研究事件[] = [

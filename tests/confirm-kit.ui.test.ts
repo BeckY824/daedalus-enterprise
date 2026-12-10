@@ -11,6 +11,7 @@
  *   宽度        Windows 1024 / 1280 / 1366：后果框、撤销条、长按键不出窗口、不横向滚
  * 认元素一律用 role 或文字（不认 ant-modal-confirm 这类 antd 内部类名）。
  */
+import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { build } from "esbuild";
 import path from "node:path";
@@ -67,7 +68,7 @@ async function open(width = 1280, height = 800) {
   page.on("pageerror", (e) => errors.push(e.message));
   await page.route("http://kit.test/**", (r) => r.fulfill({ contentType: "text/html", body: "<!doctype html><meta charset='utf-8'><div id='root'></div>" }));
   await page.goto("http://kit.test");
-  await page.addStyleTag({ path: path.resolve("src/app/globals.css") });
+  await page.addStyleTag({ content: 读全局样式() });
   await page.addScriptTag({ content: bundle });
   return { page, errors };
 }

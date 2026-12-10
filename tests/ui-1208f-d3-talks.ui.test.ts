@@ -2,6 +2,7 @@
  * UI-1208f D3 复盘「沟通 / 主题」守门：脏数据三条（缺渠道整段省略、项目名 = 客户名只写一次、时间统一格式）、
  * 右栏 sticky top 16px（窄屏取消）、主题发起人不截断、空身份整段省略。日期一律用 2000 年，不依赖今天。
  */
+import { 读全局样式 } from "./css-read";
 import { beforeAll, afterAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
 import path from "node:path";
@@ -43,7 +44,7 @@ async function 打开(o: Record<string, unknown>, width = 1280): Promise<{ page:
   const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
   await page.route("http://ent.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
   await page.goto("http://ent.test/overview");
-  await page.addStyleTag({ path: path.resolve("src/app/globals.css") });
+  await page.addStyleTag({ content: 读全局样式() });
   await page.addScriptTag({ content: bundle });
   await page.evaluate((x) => (window as unknown as { __画: (o: unknown) => void }).__画(x), o);
   await page.locator("main > *").first().waitFor();

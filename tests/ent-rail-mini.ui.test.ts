@@ -4,6 +4,7 @@
  *   列表 /customers、/customers/new、别的页默认 192；手机宽度不渲染左栏，不受影响；
  *   1024 / 1280 / 1366 下窄栏里的东西不横向撑出、账号菜单点得开
  */
+import { 读全局样式 } from "./css-read";
 import { beforeAll, afterAll, describe, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
 import path from "node:path";
@@ -44,7 +45,7 @@ async function 打开(址: string, width = 1280, 选项: { 带AI?: boolean; 动�
   const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
   await page.route("http://ent.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
   await page.goto(`http://ent.test${址}`);
-  await page.addStyleTag({ path: path.resolve("src/app/globals.css") });
+  await page.addStyleTag({ content: 读全局样式() });
   await page.emulateMedia({ reducedMotion: 选项.动画 ? "no-preference" : "reduce" });
   await page.addScriptTag({ content: bundle });
   await page.evaluate((a) => (window as unknown as { __render: (a: boolean) => void }).__render(a), !!选项.带AI);
@@ -119,7 +120,7 @@ it("手机宽度：客户详情也不渲染左栏（导航换成顶栏下拉）�
   const errs: string[] = []; p.on("pageerror", e => errs.push(e.message));
   await p.route("http://ent.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
   await p.goto("http://ent.test/customers/c1");
-  await p.addStyleTag({ path: path.resolve("src/app/globals.css") });
+  await p.addStyleTag({ content: 读全局样式() });
   await p.addScriptTag({ content: bundle });
   await p.evaluate(() => (window as unknown as { __render: (a: boolean) => void }).__render(false));
   try {
