@@ -14,6 +14,7 @@ import { 数已排除历史导入 } from "@/lib/enterprise/history-hide";
 import { 批次参数, 范围含六万批 } from "@/lib/project/import-batch";
 import { ProjectNowView, ProjectPeriodView } from "./ProjectStatsView";
 import BoardTodos from "./BoardTodos";
+import "./review-cards.css";
 import { 看板的人 } from "@/lib/project/board-member";
 import { 复盘待办of, 复盘看板of } from "@/lib/project/board-todos-db";
 import { 读页签, 读卡, 读页码, 读布局 } from "@/lib/project/board-todos";

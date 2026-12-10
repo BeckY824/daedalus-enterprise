@@ -1,0 +1,13 @@
+/*
+  渠道页顶上 6 格 KPI 拆成各自独立的白卡（UI pack7：T-0237 的渠道半）。
+  只放页面级覆盖，globals.css 不动（UI-00 拆分中）。16px 圆角 + 柔影、格距 12，不用 1px 边；暗色 :root[data-mode="dark"] 用一圈很淡的内描边。
+  断点沿用 globals.css 里 .chan-dash-kpi 的 6 → 3 → 2 列（容器宽 / 视口宽的规则不动），这里只去掉格间的线。
+*/
+.chan-dash {
+  --ck-shadow: 0 1px 2px rgb(0 0 0 / 0.04), 0 6px 20px rgb(0 0 0 / 0.06);
+}
+:root[data-mode="dark"] .chan-dash {
+  --ck-shadow: 0 1px 2px rgb(0 0 0 / 0.4), 0 6px 20px rgb(0 0 0 / 0.35), inset 0 0 0 1px rgb(255 255 255 / 0.05);
+}
+:root:root:root:root .chan-dash > .chan-dash-kpi { gap: 12px; border: 0; border-radius: 0; background: transparent; box-shadow: none; overflow: visible; }
+:root:root:root:root .chan-dash > .chan-dash-kpi > .chan-dash-k:nth-child(n) { border: 0; border-radius: 16px; background: var(--panel); box-shadow: var(--ck-shadow); overflow: hidden; }
