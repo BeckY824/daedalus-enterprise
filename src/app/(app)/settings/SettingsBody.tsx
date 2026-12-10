@@ -48,6 +48,7 @@ import { 读驻场暂缓, 暂缓概览 } from "@/lib/enterprise/tri-state-onsite
 import { beijingDay } from "@/lib/business-clock";
 import type { 客户回收设置 } from "./RecycleTab";
 import { 读历史起算显示 } from "@/lib/enterprise/reply-overdue";
+import { 读统计起算日 } from "@/lib/enterprise/stats-start";
 import { 带缓存读授权 } from "@/lib/capability-license";
 import { 整理授权信息 } from "@/lib/license-view";
 
@@ -221,6 +222,7 @@ export default async function SettingsBody() {
   const 起算时刻 = 企业版() && org && !只个人 ? await 读起算时刻() : undefined;
   // 「历史数据起算日期」「生效时刻」（E-572）：只读两个 Setting，北京时间显示
   const 历史起算 = org ? await 读历史起算显示() : null;
+  const 统计起算 = org ? await 读统计起算日() : undefined;
   const 开票原文 = org && 开关 && 字段权限 && 改权限 && !只个人 ? 名单原文ids((await prisma.setting.findUnique({ where: { key: 可标已开票键 }, select: { value: true } }))?.value) : [];
   const 组织架构: 组织架构 | null = org && 开关 && 字段权限 && 改权限 && !只个人
     ? (() => {
@@ -253,6 +255,7 @@ export default async function SettingsBody() {
           回收暂停们: 规则关着的暂停们,
           线索不设配额: 不设配额,
           历史起算: 历史起算 ?? undefined,
+          统计起算,
           市场部门: 市场部门 ?? null,
           市场单设: 市场单设 ?? [],
           只看某人: Object.fromEntries(org.只看某人 ?? []),

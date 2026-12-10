@@ -24,6 +24,7 @@ import LeadAssignCard from "./LeadAssignCard";
 import LineDeptCard from "./LineDeptCard";
 import OrgSyncCard from "./OrgSyncCard";
 import HistoryFromRow, { type 历史起算 } from "./HistoryFromRow";
+import StatsStartRow from "./StatsStartRow";
 import { 动作出错话 } from "@/lib/stale-deploy";
 
 export type 组织架构 = {
@@ -55,6 +56,8 @@ export type 组织架构 = {
   线索不设配额?: boolean | null;
   /** 「超时未跟进自动转」旁的「历史数据起算日期」和生效时刻（E-572） */
   历史起算?: 历史起算;
+  /** 「数据统计起算日」（T-0220，北京日期）；null = 不启用 */
+  统计起算?: string | null;
   /** 组织规则「市场部门」（10-31）：设了的部门编号；null = 没设，按名字带「市场」的部门和下级 */
   市场部门?: string[] | null;
   /** 逐人设的市场成员（11-01）：用户编号；部门不在市场部门也算 */
@@ -325,6 +328,12 @@ export default function OrgTab({ value }: { value: 组织架构 }) {
           })}
         </div>
       </Card>
+
+      {value.统计起算 !== undefined && (
+        <Card title="数据统计" data-testid="org-stats-card">
+          <StatsStartRow 日期={value.统计起算} 能改={能改} />
+        </Card>
+      )}
 
       {value.线索分配 && <LeadAssignCard rows={value.线索分配} 不限额={不设配额} 回收上限={value.回收上限 ?? null} />}
       {!value.线索分配 && value.回收暂停们 && <LeadAssignCard rows={[]} 回收上限={value.回收上限 ?? null} 仅回收暂停={value.回收暂停们} />}
