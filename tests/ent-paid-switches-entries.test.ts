@@ -30,7 +30,7 @@ beforeEach(async () => {
   vi.stubEnv("CRM_ENTERPRISE", "1");
   还原 = 注入授权读取(() => ({ 状态: "缺失", 原因: "无" }));
   const 造 = async (email: string, role: string, bizRole: string) => {
-    const u = await raw.user.create({ data: { email, name: email, title: "", role, password: "x" } });
+    const u = await raw.user.create({ data: { email, name: email, title: "", role, password: "x", guideSeen: false } });
     await raw.entMember.create({ data: { userId: u.id, bizRole } });
     return { id: u.id, role };
   };
