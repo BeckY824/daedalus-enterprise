@@ -303,6 +303,16 @@ describe("回收站副手、真删", () => {
     expect([能恢复(当("adm"), o), 能真删(当("adm"), o), 能恢复({ id: "已离职" }, o)]).toEqual([true, false, false]);
     expect(能恢复(当("adm"), org)).toBe(false);
   });
+
+  it("J-1 锁口径（P-删-02）：只读管理员非副手 → 拒；只读管理员当副手 → 准（只看和恢复）；系统管理员 → 准；真删仍只系统管理员", () => {
+    const 副手: 组织 = { ...org, 回收站副手: new Set(["adm"]) };
+    const 没配: 组织 = { ...org, 回收站副手: new Set<string>() };
+    expect(只读角色(当("adm"), org)).toBe(true);
+    expect(能恢复(当("adm"), 没配)).toBe(false);
+    expect(能恢复(当("adm"), 副手)).toBe(true);
+    expect(能恢复(当("dir"), 没配)).toBe(true);
+    expect([能真删(当("adm"), 副手), 能真删(当("dir"), 副手), 能真删(当("dir"), 没配)]).toEqual([false, true, true]);
+  });
   it("真删只有系统管理员", () => {
     expect(["dir", "adm", "mgr", "s", "mkt", "ops", "bare"].map((id) => 能真删(当(id), org))).toEqual([true, false, false, false, false, false, false]);
   });
