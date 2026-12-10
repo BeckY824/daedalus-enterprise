@@ -382,7 +382,7 @@ export default function DataList<T extends { id: string }>({
     默认态按宽收：用户没动过「列」设置、又在页面 CSS 收起这几列的宽度段里 = 这几列实际看不见。
     「列」菜单的勾按看得见的显示；第一次勾 / 取消任何一列时，把这几列当成「藏着」存下来（记成「-键」），不然读回来时它们按默认又冒出来
   */
-  const 收中 = useNarrow(默认态按宽收?.查询 ?? "(min-width: 99999px) and (max-width: 0px)");
+  const 收中 = useNarrow(默认态按宽收?.查询 ?? "not all");
   const 默认态 = 存的 === null;
   const 被收中 = !!默认态按宽收 && 默认态 && 收中;
   const 被收键 = useMemo(() => (默认态按宽收 ? 可选的.filter((c) => c.默认态按宽收).map((c) => c.存键 ?? 列键(c)) : []), [可选的, 默认态按宽收]);
