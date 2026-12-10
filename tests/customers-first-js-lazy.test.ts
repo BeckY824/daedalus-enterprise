@@ -31,4 +31,10 @@ describe("客户列表首屏不带点了才用的块", () => {
     expect(静态引了(src, /from "\.\/ProjectsView"/)).toBe(false);
     expect(静态引了(src, /from "\.\/ProjectsViewLazy"/)).toBe(true);
   });
+  it("手机底栏整块按需加载（AppShell 不静态引 MobileBottomNav / mobile-tabs）", () => {
+    const src = 读("components/AppShell.tsx");
+    expect(静态引了(src, /MobileBottomNav|mobile-tabs|MobileNoteSheet/)).toBe(false);
+    expect(src).toMatch(/import\("\.\/MobileBottomNav"\)/);
+    expect(静态引了(读("components/MobileBottomNav.tsx"), /from "\.\/MobileNoteSheet"/)).toBe(false);
+  });
 });

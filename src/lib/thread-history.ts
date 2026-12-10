@@ -31,7 +31,8 @@ export type 历史消息 = {
 };
 
 /** research：这一轮是背调（lib/research），回答画成背调卡而不是一段字 */
-export type AgentAnswer = Omit<AgentResult, "steps"> & { research?: 背调状态 };
+/** 直写：首页粘贴直写（lib/agent/direct-write.ts）认出唯一客户、开关开着时这张卡的 id，卡片据此自动走一遍自己的确认；不存历史 */
+export type AgentAnswer = Omit<AgentResult, "steps"> & { research?: 背调状态; 直写?: string };
 
 /** 一条对话，读出来的样子。首页由服务端传进来，面板点开时自己去要 */
 export type 会话 = { id: string; title: string; messages: 历史消息[] };

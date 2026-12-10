@@ -39,6 +39,7 @@ import AiTasks from "./AiTasks";
 import AiDock from "./AiDock";
 import AiFab from "./AiFab";
 import { 浮标显示 } from "@/lib/enterprise/ai-fab";
+import dynamic from "next/dynamic";
 import { usePageUnderOverlay } from "@/lib/page-under-overlay";
 import { 排预热, 常用在前, 意图间隔, 开预热器, 省流量, useHoverPrefetch } from "@/lib/prefetch-full";
 import { 按设置筛, type 预热设置 } from "@/lib/nav-prewarm";
@@ -102,6 +103,8 @@ type Props = {
   企业版项目?: boolean;
   /** 财务和系统管理员：左栏多一项「开票」（E-593，layout 按 能用开票列表 算） */
   有开票入口?: boolean;
+  /** 手机底部导航开关（mobile-bottom-nav，layout 按 新功能开着 读了传下来；默认关） */
+  手机底栏?: boolean;
   /** 企业版开关（服务端读了传下来）：右侧 AI 面板的回答里不摆「起草转介绍邀请」 */
   企业版?: boolean;
   /** 企业版站内通知（11-01）：我没读的通知数，layout 读好传下来；undefined = 不摆铃铛（非企业版）。
@@ -157,6 +160,9 @@ type Props = {
  */
 /** 面板常驻要的最小窗口宽度，见 AppShell 里 窄窗 那段 */
 const 面板放不下 = "(max-width: 1599px)";
+/** 手机底栏（含「速记」挑客户卡）：开关默认关、仅手机宽，整块按需加载，不进首屏 JS（客户列表首屏闸门，12-09） */
+const MobileBottomNav = dynamic(() => import("./MobileBottomNav"), { ssr: false });
+
 /** 手机宽度：没有图标栏和中栏，左栏也不空闲预热 */
 const 手机宽 = "(max-width: 767px)";
 
@@ -199,7 +205,7 @@ function 要跟话(v: 要跟数据): { 数: number; 说法: string } {
   return { 数, 说法: 数 > 0 ? `要跟 ${数} 条${v.逾期 > 0 ? `（逾期 ${v.逾期}）` : ""}` : "" };
 }
 
-export default function AppShell({ user, workspace, 收藏 = [], 项目收藏 = [], 计数 = {}, 要跟, desktop, 反馈去向, 企业版项目 = false, 有开票入口 = false, 企业版 = false, 通知未读, 产品名 = "Daedalus CRM", pane, ai, 成员名, 演示名单, 演示换人, 全局搜索, 视图名单, 视图换人, 视图退出, 正在视图, 预热 = "全部", children }: Props) {
+export default function AppShell({ user, workspace, 收藏 = [], 项目收藏 = [], 计数 = {}, 要跟, desktop, 反馈去向, 企业版项目 = false, 有开票入口 = false, 企业版 = false, 手机底栏 = false, 通知未读, 产品名 = "Daedalus CRM", pane, ai, 成员名, 演示名单, 演示换人, 全局搜索, 视图名单, 视图换人, 视图退出, 正在视图, 预热 = "全部", children }: Props) {
   // 列表记的勾选、筛选、地址按人分（lib/list-return.ts，#381）：子组件渲染前先报现在是谁；幂等，换人后下一次渲染就换键
   // 只在浏览器里报：服务端渲染时这是整个进程共用的模块变量，各请求会串
   if (typeof window !== "undefined") 设列表主人(user.id);
@@ -736,11 +742,13 @@ export default function AppShell({ user, workspace, 收藏 = [], 项目收藏 = 
     ],
   };
 
+  // 开着就至少有「待办」「工作台」两格（lib/enterprise/mobile-tabs.ts），留白类名不必等底栏代码到
+  const 有底栏 = 小屏 && 手机底栏;
   if (小屏) {
     // 底色走 --page-bg：外观选白底时地面跟着变白（antd 的 bodyBg 是 JS 里写死的色值，读不到外观）
     return (
       <切换视图Provider value={!!正在视图}><NavGoProvider>
-      <Layout className={显示浮标 ? "has-ai-fab" : undefined} style={{ minHeight: "100vh", background: "var(--page-bg)" }}>
+      <Layout className={[显示浮标 && "has-ai-fab", 有底栏 && "has-bottom-nav"].filter(Boolean).join(" ") || undefined} style={{ minHeight: "100vh", background: "var(--page-bg)" }}>
         {视图条}
         {挑人框}
         {/* 底线和底色在 globals.css .m-top（设计语言 D-1：顶栏白底 + 一根 --line） */}
@@ -805,6 +813,7 @@ export default function AppShell({ user, workspace, 收藏 = [], 项目收藏 = 
         {ai && 企业版项目 && (
           <AiDock userName={user.name} userId={user.id} models={ai.models} 开着={手机开着} set开着={(开) => set手机开在(开 ? 底下那页 : null)} 企业版={企业版} 成员名={成员名} 手机 />
         )}
+        {有底栏 && <MobileBottomNav 路径={底下那页} 左栏键={nav.map((n) => n.key)} 客户叫法={b.customer} 要跟数={要跟数} 逾期={!!要跟到了 && 要跟到了.逾期 > 0} 要跟说法={要跟说法} 去={(h) => 跳.push(h)} />}
         {显示浮标 && <AiFab onClick={() => set手机开在(底下那页)} />}
         {/* 设计语言 D2 · M2-c（K8）：客户详情页头那颗「显示客户名单」在手机上开底部抽屉——名单得挂上才开得出来。
             挂客户详情和项目详情两处（槽位在手机上是一只关着的抽屉，不占地方）；项目详情页头那颗「显示项目列表」同理，
