@@ -30,6 +30,7 @@ import { useViewAs } from "@/components/ViewAsContext";
 import { 视图外部话 } from "@/lib/enterprise/view-as-words";
 import { useSettingsNote } from "./InlineNote";
 import { 出错原话 } from "@/lib/stale-deploy";
+import { 切换按钮样式 } from "@/lib/ent-import-switch";
 
 /**
  * 设置 → 企业版导入（只有 CRM_ENTERPRISE=1、管理员、不在共享试用区时才摆出来）。
@@ -551,8 +552,8 @@ function SyncPane({ 概况, on变了, on出报告 }: { 概况: 企业版概况; 
       {概况.同步.map(({ 来源: 源, 名, 能同步, 接好了, 设置, 在同步 }) => {
         // 这边刚点的还没进概况，也算在同步
         const 拉着 = 在同步 ?? (忙 === `同步-${源}` ? { 开始: null, 谁: "你" } : null);
-        // 能自动同步、但自动同步关着且没切换过：红描边「切换」是误点陷阱，降成禁用态（和危险态分级一致）
-        const 切换降级 = 能同步 && !设置.开 && !设置.切换;
+        // 能自动同步、但自动同步关着：「切换」仍可点（手动拉完再切），只是不用红色危险钮
+        const 切换样式 = 切换按钮样式({ 能同步, 自动同步开: 设置.开, 忙: !!忙 });
         return (
           <Card
             key={源}
@@ -638,7 +639,7 @@ function SyncPane({ 概况, on变了, on出报告 }: { 概况: 企业版概况; 
               )}
               {!能同步 && <Typography.Text type="secondary">Excel 没有自动同步：把新导出的文件再传一次，按原系统 ID 只更新变了的。</Typography.Text>}
               {!设置.切换 && (
-                <Space size={8} wrap>
+                <div>
                   <Popconfirm
                     title={`确认切换${名}？`}
                     description={
@@ -657,12 +658,11 @@ function SyncPane({ 概况, on变了, on出报告 }: { 概况: 企业版概况; 
                         });
                     }}
                   >
-                    <Button size="small" danger={!切换降级} disabled={!!忙 || 切换降级} loading={忙 === `切换-${源}`}>
+                    <Button size="small" danger={切换样式.danger} disabled={切换样式.disabled} loading={忙 === `切换-${源}`}>
                       切换（不再从{名}同步）
                     </Button>
                   </Popconfirm>
-                  {切换降级 && <Typography.Text type="secondary">自动同步没开过，不用切换</Typography.Text>}
-                </Space>
+                </div>
               )}
             </Space>
           </Card>
