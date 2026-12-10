@@ -26,6 +26,8 @@ import { 查完再写 } from "@/lib/check-then-write";
 import { 客户有验证中线索 } from "@/lib/project/lead-verify-guard";
 import { 生效组织规则 } from "@/lib/project/org-rules-store";
 import { 权限组织 } from "@/lib/enterprise/org";
+import { 条线的线 } from "@/lib/enterprise/line-viewer";
+import { 线撤交接不能, 本线停用成员, 理由上限 } from "@/lib/enterprise/line-withdraw";
 import { 算市场转客户 } from "@/lib/enterprise/market-transfer";
 import { 待确认, 已作废, 了结, 读ids, 能撤回别人的交接, 离职范围of, type 交接种类 } from "@/lib/enterprise/handover-db";
 import { 确认离职交接, 确认超上限尾, 留交接备注, 离职段, 能交接 } from "@/lib/enterprise/offboard-handover";
@@ -45,6 +47,8 @@ import { 分片, 分段查 } from "@/lib/sql-chunk";
 export type 交接行 = {
   id: string;
   kind: 交接种类;
+  /** 条线总管理撤回本线同事发起的：撤回要填理由（P-转-59） */
+  要理由: boolean;
   从: string;
   给: string;
   发起人: string;
@@ -154,7 +158,13 @@ export async function 待确认的交接(): Promise<{ 等我确认: 交接行[];
       orderBy: { createdAt: "desc" },
       take: 50,
     });
-    const 行 = [...给我的, ...其余.filter((h) => !(h.status === 待确认 && h.toUserId === me.id))];
+    // 条线总管理（P-转-59）：本线同事发起的待生效转让交接也列出来，可撤回（理由必填）
+    const 线 = !管 && org ? 条线的线(org, me.id) : null;
+    const 本线待生效 = 线
+      ? (await 分段查([...[...org!.成员].filter(([id, m]) => m.line === 线 && id !== me.id).map(([id]) => id), ...(await 本线停用成员(org!, 线))], (段) => prisma.entHandover.findMany({ where: { status: 待确认, kind: "转让", toUserId: { not: me.id }, byUserId: { in: 段 } }, orderBy: { createdAt: "desc" }, take: 50 }))).sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime()).slice(0, 50)
+      : [];
+    const 已有 = new Set([...给我的, ...其余].map((h) => h.id));
+    const 行 = [...给我的, ...其余.filter((h) => !(h.status === 待确认 && h.toUserId === me.id)), ...本线待生效.filter((h) => !已有.has(h.id))];
     if (!行.length) return { 等我确认: [], 我发起的: [] };
     // 离职交接：发起人这条路还得此刻还管这位离职成员（换了上级的不能再撤回、改人），总管理不受限
     const 还管 = new Set<string>();
@@ -185,7 +195,7 @@ export async function 待确认的交接(): Promise<{ 等我确认: 交接行[];
         个数: 读个数(h.counts), 客户: ids.slice(0, 列几位).map((id) => 名.get(id)).filter((x): x is string => !!x), 客户总数: ids.length,
         离职说: h.kind === "离职" ? 离职说(h, 名, 项目名) : "",
         createdAt: h.createdAt.toISOString(),
-        我能确认: 等 && h.toUserId === me.id, 我能撤回: 等 && (h.kind === "离职" ? 离职能管(h) : h.byUserId === me.id || 管),
+        我能确认: 等 && h.toUserId === me.id, 我能撤回: 等 && (h.kind === "离职" ? 离职能管(h) : h.byUserId === me.id || 管 || 本线待生效.some((x) => x.id === h.id)), 要理由: 等 && h.kind === "转让" && h.byUserId !== me.id && !管,
         // 申请移交：发起人本人；离职交接：发起人或总管理（11-13）
         我能改接手人: 等 && (h.kind === "转让" ? h.byUserId === me.id && h.fromUserId === me.id : 离职能管(h)), 接手人id: h.toUserId,
         状态: 等 ? 待确认 : 移交作废说法,
@@ -387,13 +397,19 @@ export async function 确认交接(id: string): Promise<结果> {
 }
 
 /** 发起人或总管理撤回：什么都不转，数据留在原负责人名下。离职的成员仍是停用的（要换接手人就再办一次离职，或恢复成员） */
-export async function 撤回交接(id: string): Promise<结果> {
+export async function 撤回交接(id: string, 理由?: string): Promise<结果> {
   const me = await requireUser();
   const 别人的也能撤 = await 能撤回别人的交接(me);
+  // 条线总管理撤回本线同事发起的待生效转让交接（P-转-59）：理由必填、留痕、通知发起人和接手方
+  const 线撤 = { 理由: "" };
   return 了结一笔(me, id, "已撤回", async (h) => {
     if (h.kind === "离职") return 离职不能管(me, h);
-    return h.byUserId === me.id || 别人的也能撤 ? null : "只有发起人或总管理能撤回";
-  });
+    if (h.byUserId === me.id || 别人的也能撤) return null;
+    const 不能 = await 线撤交接不能(me, h);
+    if (不能) return 不能;
+    线撤.理由 = (理由 ?? "").trim().slice(0, 理由上限);
+    return 线撤.理由 ? null : "撤回要写理由";
+  }, 线撤);
 }
 
 /**
@@ -470,21 +486,30 @@ async function 了结一笔(
   状态: "已撤回" | "已拒收",
   /** 能做 = null，不能 = 那句话 */
   不能: (h: { kind: string; byUserId: string; toUserId: string; fromUserId: string }) => string | null | Promise<string | null>,
+  线撤?: { 理由: string },
 ): Promise<结果> {
   if (!企业版() || typeof id !== "string" || !id) return { ok: false, error: 已处理 };
   const h = await 看全部(() => prisma.entHandover.findUnique({ where: { id } }));
   if (!h || h.status !== 待确认) return { ok: false, error: 已处理 };
   const 话 = await 不能(h);
   if (话) return { ok: false, error: 话 };
-  if (!(await 看全部(() => 了结(prisma, h.id, 状态, me)))) return { ok: false, error: 已处理 };
+  if (!(await 看全部(() => 了结(prisma, h.id, 状态, me, !!线撤?.理由)))) return { ok: false, error: 已处理 };
   const 人 = new Map((await prisma.user.findMany({ where: { id: { in: [h.fromUserId, h.toUserId] } }, select: { id: true, name: true } })).map((u) => [u.id, u.name]));
   const n = 读ids(h.customerIds).length;
   await recordAudit({
     user: me, action: h.kind === "离职" ? "deactivate" : "assign", entity: h.kind === "离职" ? "User" : "Customer", entityId: h.kind === "离职" ? h.fromUserId : null,
     summary: `${状态 === "已撤回" ? "撤回" : "拒收"}了「${人.get(h.fromUserId) ?? h.fromUserId}」交给「${人.get(h.toUserId) ?? h.toUserId}」的${h.kind}交接（${h.kind === "离职" ? 离职段(读个数(h.counts)) || "名下剩下的" : `${n} 位客户`}），数据留在原负责人名下`,
-    detail: { 交接: h.id, kind: h.kind, 状态, fromUserId: h.fromUserId, toUserId: h.toUserId, 客户: 读ids(h.customerIds) },
+    detail: { 交接: h.id, kind: h.kind, 状态, fromUserId: h.fromUserId, toUserId: h.toUserId, 客户: 读ids(h.customerIds), ...(线撤?.理由 ? { 条线总管理撤回: true, 操作人身份: "条线总管理", 理由: 线撤.理由, 发起人: h.byUserId } : {}) },
   });
-  await 交接通知(me, h.id, 状态);
+  if (线撤?.理由) {
+    // 条线总管理撤回：发起人和接手方都收一条带理由的通知（不再另发通用的「已撤回」，免得接手方收两条）
+    const 发 = (await prisma.user.findUnique({ where: { id: h.byUserId }, select: { name: true } }))?.name ?? "发起人";
+    await notify([h.byUserId, h.toUserId].filter((u) => u !== me.id), {
+      kind: "交接", title: `转让交接被条线总管理撤回：${人.get(h.fromUserId) ?? "原负责人"} → ${人.get(h.toUserId) ?? "接手人"}`,
+      body: `${me.name} 撤回了 ${发} 发起的这笔转让交接（${n} 位客户），客户仍归 ${人.get(h.fromUserId) ?? "原负责人"}。理由：${线撤.理由}`,
+      link: "/customers", key: `line-withdraw-handover:${h.id}`,
+    }).catch((e) => console.warn("[通知] 撤回交接没发出：", e));
+  } else await 交接通知(me, h.id, 状态);
   刷新();
   revalidatePath("/projects/handover");
   return { ok: true, 客户: 0 };

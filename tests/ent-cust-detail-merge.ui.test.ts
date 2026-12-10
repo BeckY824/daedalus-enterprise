@@ -10,6 +10,8 @@ import { 补全动作桩 } from "./helpers/action-stubs";
    同事项目只给带锁个数；空状态；没项目时关键退回客户级；沟通「本项目 / 这位客户全部」；只读没有写入口；手机单栏顺序 */
 let browser: Browser, bundle: string;
 const 空跑 = "async()=>({ok:true})";
+/** 固定注入的时钟：待办到期日从这个基准往后算，不随真实日期变（页面里的待办直接按这个基准算，不读真实时钟） */
+const 基准时钟 = 1_800_000_000_000;
 const plugin: Plugin = { name: "cust-detail-merge", setup(b) {
   const stub = (filter: RegExp, code: string) => b.onResolve({ filter }, a => ({ path: a.path, namespace: "fixture", pluginData: code }));
   // 教练主题（11-17）的动作：服务端那串（prisma、通知）进不了浏览器包
@@ -34,6 +36,7 @@ const plugin: Plugin = { name: "cust-detail-merge", setup(b) {
   // customers/actions（RecordView 的 ../actions）和 projects/actions（ProjectDetail 的 ../actions）都是 ../actions：并成一份桩
   stub(/^\.\.\/actions$|projects\/actions$/, 补全动作桩("src/app/(app)/projects/actions.ts", `const f=${空跑};
     export const 转走项目预览of=async()=>({项目数:0,项目:[]}),deleteContract=async()=>({ok:false}),删签约前清点=async()=>({退回商机:[]}),assignSalesOwner=async()=>({ok:false}),撤销改负责人=async()=>({ok:false}),patchCustomerRegion=f;
+    export const 条线撤回转让=async(...a)=>{(window.__撤回调用||=[]).push(a);return window.__撤回结果??{ok:true}};
     export const 项目沟通须知=async()=>window.__须知??({ok:true,能记:false}),记项目沟通Action=async()=>({ok:true,followUpId:'f1'});
     export const 编辑项目=f,改项目沟通=f,改项目节点=f,记完成节点被拦=f,终止项目进程=f,勾项目交付=f,勾项目已开票=f,判项目提成待判定=f,标项目提成已线下结清=f,删除项目=f,放回项目公海=(...a)=>window.__挂起?new Promise(()=>{}):f(...a),领取项目=f,判MQLAction=f,线索初判Action=f,市场复核Action=f,销售终验Action=f,总管理终判Action=f,销售认领Action=f,撤回验证Action=f,线索代判Action=f,改项目画像Action=f,撤回补画像Action=f,删项目沟通=f,加项目组员=f,换项目组员角色=f,移出项目组员=f,切项目金额待核=f,项目放回额度预告=async()=>({会挂起:0,已用:0,审批人:null});`));
   stub(/^\.\/actions$/, `
@@ -110,7 +113,7 @@ beforeAll(async () => {
       if(当前&&o.点评!==undefined) 当前.教练主题={们:[],能发:o.点评,填写人:{id:'qa',name:'QA',身份:'销售教练'},负责人:{id:'u2',name:'同事乙'},项目名:当前.p.name,当前节点:'方案报价',待回复数:0,冻结:false};
       flushSync(()=>root.render(<ConfigProvider locale={zhCN}><App><BusinessProvider value={{...DEFAULT_BUSINESS,projectMode:true}}><div className='shell rail-mini'>{innerWidth>=768&&<nav className='rail' aria-label='主导航'/>}{innerWidth>=1214&&名单}<main className='main app-content' style={{padding:'22px 26px'}}><div>
         <CustomerDetail customer={{id:'a',extra:null,name:o.公司名||'客户A',phone:'13800138000',school:null,grade:null,major:null,followStatus:'跟进中',decisionStatus:'了解中',expectedSignAt:null,lastFollowAt:null,remark:null,referrerCustomerId:null,channelId:null,channelOwnerId:null,salesOwnerId:'qa',salesOwnerName:'QA',signedAmount:0,updatedAt:'2026-01-01T02:00:00.000Z',pool:null}}
-          contacts={o.八人?八人:o.挂一位?[人('c1','王总',true),{...人('c2','李工',false),挂靠:{linkId:'L1',note:null,主客户Id:'k9',主客户名:'主客户甲',主客户看得到:true,能改:false}}]:contacts} {...(o.名片?{联系人分类附件数:{c1:{名片:1,相册:0},c2:{名片:0,相册:0},c3:{名片:0,相册:2}}}:{})} {...(o.历史?{换负责人记录:换负责人}:{})} contracts={[]} tasks={[{id:'t1',title:'周五带合同上门',dueAt:'2026-11-13T02:00:00.000Z',done:false}]} plan={null}
+          contacts={o.八人?八人:o.挂一位?[人('c1','王总',true),{...人('c2','李工',false),挂靠:{linkId:'L1',note:null,主客户Id:'k9',主客户名:'主客户甲',主客户看得到:true,能改:false}}]:contacts} {...(o.名片?{联系人分类附件数:{c1:{名片:1,相册:0},c2:{名片:0,相册:0},c3:{名片:0,相册:2}}}:{})} {...(o.历史?{换负责人记录:o.线撤!==undefined?换负责人.map(r=>({...r,kind:'assign'})):换负责人}:{})} {...(o.线撤!==undefined?{线撤:o.线撤}:{})} contracts={[]} tasks={[{id:'t1',title:'周五带合同上门',dueAt:new Date(${基准时钟}+3*86400000).toISOString(),done:false}]} plan={null}
           users={[{id:'qa',name:'QA',email:'qa@x'},{id:'u2',name:'同事乙',email:'b@x'}]} channels={[]} aiEnabled={false} followUps={客户沟通} followUpsHasMore={false}
           项目们={签.map(t=>({id:t.id,name:t.name,phase:'商机',node:t.节点,result:null,pooledAt:null,amount:0,currency:'CNY'}))} 参与项目们={[]} 关联们={[]} 旺旺们={[]}
           跟进去处={[{id:'p1',名:'项目一',主:true,结束:false,说明:null,下一步:null,下一步文字:null},...(o.售后签?[{id:'p8',名:'交付项目乙',主:true,结束:true,说明:'已结束',下一步:null,下一步文字:null,能记:false,能记售后:true}]:[]),...(o.售后?[{id:'p9',名:'交付项目甲',主:true,结束:true,说明:'已结束',下一步:null,下一步文字:null,能记:false,能记售后:true}]:[])]} 待办计划={[]} 能放公海 新建项目={{节点们:['线索验证'],要下一步:false}}
@@ -138,7 +141,7 @@ beforeAll(async () => {
 }, 120_000);
 afterAll(async () => { await browser?.close(); });
 
-type 参 = { 疑似?: { 数: number; 只公海: boolean }; 合并?: { 客户: boolean; 联系人: boolean }; 挂一位?: boolean; 并入话?: string; 组员?: boolean | "只看"; 名片?: boolean; 名们?: string[]; hash?: string; 项目改?: Record<string, unknown>; 八人?: boolean; 历史?: boolean; 号码?: boolean; 单?: boolean; 末?: boolean; 选?: string; 空?: boolean; 只读?: boolean; 锁数?: number; 公司名?: string; 多?: boolean; 地址?: string; 删?: boolean; 领不了?: boolean; 提醒?: boolean; 点评?: boolean; 不能转?: boolean; 不能放?: boolean; 售后?: boolean; 售后签?: boolean; 只看?: number; 按部门?: boolean };
+type 参 = { 线撤?: { 可撤: boolean; 原因?: string } | null; 疑似?: { 数: number; 只公海: boolean }; 合并?: { 客户: boolean; 联系人: boolean }; 挂一位?: boolean; 并入话?: string; 组员?: boolean | "只看"; 名片?: boolean; 名们?: string[]; hash?: string; 项目改?: Record<string, unknown>; 八人?: boolean; 历史?: boolean; 号码?: boolean; 单?: boolean; 末?: boolean; 选?: string; 空?: boolean; 只读?: boolean; 锁数?: number; 公司名?: string; 多?: boolean; 地址?: string; 删?: boolean; 领不了?: boolean; 提醒?: boolean; 点评?: boolean; 不能转?: boolean; 不能放?: boolean; 售后?: boolean; 售后签?: boolean; 只看?: number; 按部门?: boolean };
 /** 右上角下拉（11-21 教练点评改版 PR1：「发起点评 ▾」「更多操作 ▾」；原 11-12「AI / 项目操作 / 客户操作」）：点开，返回菜单 */
 const 开菜单 = async (page: Page, 名: "更多操作" | "发起点评") => {
   await page.locator(".rec-head-acts").getByRole("button", { name: new RegExp(名) }).click();
@@ -1738,5 +1741,80 @@ it("疑似重复提示（12-15 D3a 审查建议 1）：普通命中链到清单�
       if (画了) expect(await page.locator(".dupe-hint-a").getAttribute("href")).toBe(链);
       expect(errors).toEqual([]);
     } finally { await page.close(); }
+  }
+});
+
+/* P-转-59 三：客户详情页「变更记录」里条线总管理的「撤回」。判定在服务端（详情页撤回入口，见 tests/ent-line-withdraw.test.ts），
+   这里只量界面：可撤才有按钮、不可撤说原因、其他角色（线撤 = null：销售、销售管理、发起人）什么都不摆；理由空按钮灰；提交带理由 */
+const 调用们 = (page: Page) => page.evaluate(() => (window as unknown as { __撤回调用?: unknown[][] }).__撤回调用 ?? []);
+it("[P-转-59 三] 条线总管理：可撤的转让上有「撤回」，点开填理由（空时按钮灰），提交调动作带理由", async () => {
+  const { page, errors } = await 开(390, { 历史: true, 线撤: { 可撤: true } }, 900);
+  try {
+    await page.locator(".rec-names").getByRole("button", { name: "变更记录" }).click();
+    const 面板 = page.locator(".hist-sheet .ant-drawer-content-wrapper");
+    await 面板.waitFor();
+    expect(await 面板.getByRole("button", { name: "撤回", exact: true }).count()).toBe(1);
+    await 面板.getByRole("button", { name: "撤回", exact: true }).click();
+    const 框 = page.locator(".ant-modal-wrap").filter({ hasText: "撤回本线同事发起的转让" });
+    await 框.waitFor();
+    const 确定 = 框.locator(".ant-modal-footer .ant-btn-primary");
+    expect(await 框.getByText("随客户带出的公海项目和提醒不还原").count()).toBe(1);
+    expect(await 确定.isDisabled()).toBe(true);
+    await 框.getByLabel("撤回理由").fill("   ");
+    expect(await 确定.isDisabled()).toBe(true);
+    await 框.getByLabel("撤回理由").fill("转错人了");
+    expect(await 确定.isDisabled()).toBe(false);
+    await 确定.click();
+    await expect.poll(() => 调用们(page)).toEqual([["a", "转错人了"]]);
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});
+it("[P-转-59 三] 不可撤：显示原因、没有「撤回」；其他角色（线撤 = null）面板里什么都不多摆", async () => {
+  const 原因 = "接手方已在跟进，不能撤回，可反向再转";
+  const 不可 = await 开(390, { 历史: true, 线撤: { 可撤: false, 原因 } }, 900);
+  try {
+    await 不可.page.locator(".rec-names").getByRole("button", { name: "变更记录" }).click();
+    const 面板 = 不可.page.locator(".hist-sheet .ant-drawer-content-wrapper");
+    await 面板.waitFor();
+    expect(await 面板.locator(".rec-hist-why").allInnerTexts()).toEqual([原因]);
+    expect(await 面板.getByRole("button", { name: "撤回", exact: true }).count()).toBe(0);
+    expect(await 面板.locator(".rec-hist-why").evaluate(e => getComputedStyle(e).whiteSpace)).toBe("nowrap");
+    expect(不可.errors).toEqual([]);
+  } finally { await 不可.page.close(); }
+  for (const 线撤 of [null, undefined]) {
+    const 他 = await 开(390, { 历史: true, 线撤 }, 900);
+    try {
+      await 他.page.locator(".rec-names").getByRole("button", { name: "变更记录" }).click();
+      const 面板 = 他.page.locator(".hist-sheet .ant-drawer-content-wrapper");
+      await 面板.waitFor();
+      expect(await 面板.locator(".rec-hist-row").count()).toBe(2);
+      expect(await 面板.getByRole("button", { name: "撤回", exact: true }).count()).toBe(0);
+      expect(await 面板.locator(".rec-hist-why").count()).toBe(0);
+    } finally { await 他.page.close(); }
+  }
+});
+it("[P-转-59 三] 1024 / 1280 / 1366 宽：悬停「历史负责人」看到「撤回」；超长原因一行省略号，整页不横滚，浮层在屏内", async () => {
+  const 长因 = "接手方已在跟进，不能撤回，可反向再转；".repeat(8);
+  for (const w of [1024, 1280, 1366]) {
+    for (const 线撤 of [{ 可撤: true }, { 可撤: false, 原因: 长因 }, { 可撤: false }]) {
+      const { page, errors } = await 开(w, { 历史: true, 线撤 }, 900);
+      try {
+        await page.locator(".rec-names").hover();
+        const 浮 = page.locator(".ant-tooltip:not(.ant-tooltip-hidden)");
+        await 浮.waitFor();
+        if (线撤.可撤) expect(await 浮.getByRole("button", { name: "撤回", exact: true }).count(), `${w}`).toBe(1);
+        else {
+          expect(await 浮.getByRole("button", { name: "撤回", exact: true }).count()).toBe(0);
+          expect(await 浮.locator(".rec-hist-why").allInnerTexts(), `${w}`).toEqual([线撤.原因 ?? "—"]);
+          const 行 = await 浮.locator(".rec-hist-why").evaluate(e => ({ 高: e.getBoundingClientRect().height, 单行: e.scrollHeight <= e.clientHeight + 1, 宽内: e.getBoundingClientRect().right <= innerWidth + 1 }));
+          expect(行.单行, `${w}`).toBe(true);
+          expect(行.宽内, `${w}`).toBe(true);
+          expect(行.高, `${w}`).toBeLessThan(30);
+        }
+        const 量 = await page.evaluate(() => ({ 页: document.documentElement.scrollWidth <= innerWidth, 浮: (() => { const b = document.querySelector<HTMLElement>(".ant-tooltip:not(.ant-tooltip-hidden)")!.getBoundingClientRect(); return b.left >= -1 && b.right <= innerWidth + 1; })() }));
+        expect(量, `${w}`).toEqual({ 页: true, 浮: true });
+        expect(errors).toEqual([]);
+      } finally { await page.close(); }
+    }
   }
 });
