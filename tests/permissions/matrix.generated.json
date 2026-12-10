@@ -205,7 +205,7 @@
       "src/lib/enterprise/handover-db.ts": "5c6dfde3504fd77f",
       "src/lib/enterprise/health-run.ts": "aee43646a6a0e4fd",
       "src/lib/enterprise/import-perm.ts": "cd611728d3ccde23",
-      "src/lib/enterprise/lead-assign.ts": "13414c692e45848e",
+      "src/lib/enterprise/lead-assign.ts": "fc66e4b6a10be562",
       "src/lib/enterprise/lead-full-notice.ts": "874d3e0788612cbb",
       "src/lib/enterprise/line-viewer.ts": "a8fe77abbb718f30",
       "src/lib/enterprise/log-scope.ts": "32f5052abe2fa5fa",

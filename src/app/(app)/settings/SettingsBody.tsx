@@ -166,7 +166,7 @@ export default async function SettingsBody() {
         Promise.all(规则名们.map(async (n) => [n, await 规则开着(n)] as const)).then((xs) => Object.fromEntries(xs) as Record<(typeof 规则名们)[number], boolean>),
         getSetting<unknown>(字段权限key).then(规整字段配置),
         // 「线索分配」规则关着时是 null，那一块不出现
-        本月分配情况(),
+        本月分配情况(true),
         读改权限(),
         // 规则里的「不设配额」选项：规则关着是 null
         读不设配额(),
