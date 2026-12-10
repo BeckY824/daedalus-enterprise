@@ -182,7 +182,7 @@ describe("冷项目分档提醒", () => {
     // 项目第 90 天挂一条沟通 → 第 217 天是 127 天；线索三第 106 天挂一条 → 111 天；线索二不动 → 217 天
     await prisma.followUp.create({ data: { customerId: 客户, ownerId: 人.乙, type: "PHONE", title: "", content: "跟进项目", status: "已完成", occurredAt: 过(90), createdAt: 过(90), projectNode: { create: { projectId: 项目, node: "初步接触" } } } });
     await prisma.followUp.create({ data: { customerId: 客户, ownerId: 人.乙, type: "PHONE", title: "", content: "跟进项目", status: "已完成", occurredAt: 过(106), createdAt: 过(106), projectNode: { create: { projectId: 三.id, node: "初步接触" } } } });
-    await 跑(217);
+    await 跑(217, 1);
     expect(await 冷行(人.甲, 217)).toEqual(["「客户甲」有 1 个冷项目超过 120 天没动静（抄送你），负责人 乙"]);
     expect(await 冷行(人.总内, 217)).toEqual(["「客户甲」有 1 个冷项目超过 210 天没动静（需裁决），负责人 乙"]);
     expect(await 冷行(人.乙, 217)).toEqual(["「客户甲」有 1 个冷项目超过 90 天没动静，记一条沟通或推进节点即可"]);
@@ -193,16 +193,16 @@ describe("冷项目分档提醒", () => {
     const 暂缓 = (userId: string) => setSetting(驻场暂缓键, { 当前: { userId, 起日: beijingDay(过(100)), 到期日: beijingDay(过(130)), 发起人Id: 人.系, 撤销日: null, 续了几次: 0, 到期已提醒: false, 免已定: true, 不受影响ids: [] }, 历史: [] });
     await 暂缓(人.乙);
     invalidateSettingsCache();
-    await 跑(120);
+    await 跑(120, 1);
     for (const u of [人.甲, 人.乙, 人.总内]) expect(await 冷行(u, 120)).toEqual([]);
     await prisma.entNotice.deleteMany({});
     await setSetting("entTriNoticeDay", "");
     await 暂缓(人.甲);
     invalidateSettingsCache();
-    await 跑(120);
+    await 跑(127, 1);
     // 项目负责人是甲（无直属上级 → 上级 = 条线总管理）：总内收抄送行（暂缓的是甲，但判的是客户负责人乙，所以照出），乙（只是客户负责人）不收
-    expect(await 冷行(人.总内, 120)).toEqual(["「客户甲」有 1 个冷项目超过 120 天没动静（抄送你），负责人 甲"]);
-    expect(await 冷行(人.乙, 120)).toEqual([]);
+    expect(await 冷行(人.总内, 127)).toEqual(["「客户甲」有 1 个冷项目超过 120 天没动静（抄送你），负责人 甲"]);
+    expect(await 冷行(人.乙, 127)).toEqual([]);
   });
 
   it("负责人没有直属上级（上级 = 总管）：同一客户 127 天 + 217 天 → 该人收上级行 1 个 + 总管行 1 个", async () => {
