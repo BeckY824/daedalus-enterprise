@@ -1979,8 +1979,10 @@ export async function 加组员(me: 谁, projectId: string, userId: string, role
   const org = await 权限组织();
   let 组员拉: { 项目: string; 名: string; 负责人: string; 谁: string } | null = null;
   const r = await 查完再写(async (tx) => {
-    const p = await tx.project.findUnique({ where: { id: String(projectId ?? "") }, select: { id: true, name: true, ownerId: true, pooledAt: true } });
+    const p = await tx.project.findUnique({ where: { id: String(projectId ?? "") }, select: { id: true, name: true, ownerId: true, pooledAt: true, result: true, deletedAt: true } });
     if (!p) return { ok: false as const, error: "这个项目已经不在了，刷新看看" };
+    const 项目拦 = await 入组项目状态拦(tx, p.id, p, "不能申请");
+    if (项目拦) return { ok: false as const, error: 项目拦 };
     const 负责人拉 = 能改组员(me, p, org);
     if (!负责人拉) {
       const 我 = await tx.projectMember.findUnique({ where: { projectId_userId: { projectId: p.id, userId: me.id } }, select: { inviteStatus: true } });
@@ -2065,6 +2067,16 @@ export const 申请已过期 = (createdAt: Date, 现在 = Date.now()) => 现在 
 /** 能不能点「申请入组」：有销售教练角色（含叠在别的角色上的）、不是负责人、还没进组、项目不在公海。能不能看到这个项目由调用方（页面）先判 */
 export function 能申请入组(me: 谁, p: { ownerId: string; pooledAt: Date | null }, org: 组织 | null, 已加入: boolean): boolean {
   return 能力(能力表.项目) && !!org && (是教练(me, org) || 是兼教练(me, org)) && !已加入 && !p.pooledAt && p.ownerId !== me.id;
+}
+
+/** 入组申请的项目状态判断（P-沟通-08：丢单、线索流失、异常状态同算「已结束」）：被并 / 已删除 / 已结束 → 回原因，正常 → null */
+async function 入组项目状态拦(tx: Prisma.TransactionClient, projectId: string, p: { result: string | null; deletedAt: Date | null }, 后果: "申请作废" | "不能申请"): Promise<string | null> {
+  const 并 = (await 项目合并单们(tx, [projectId])).get(projectId);
+  const 尾 = 后果 === "申请作废" ? "，这条申请作废了" : "，不能申请入组";
+  if (并?.我是 === "被并") return `项目已并入${并.留下名 ? `「${并.留下名}」` : "另一个项目"}${尾}；需要的话请${后果 === "申请作废" ? "对方" : "你"}到留下的项目重新申请`;
+  if (p.deletedAt) return `项目已删除${尾}`;
+  if (p.result) return `项目已结束${尾}；需要的话请${后果 === "申请作废" ? "直接邀请他进别的项目" : "让项目负责人邀请你进别的项目"}`;
+  return null;
 }
 
 /** 教练申请入组：写一行 APPLYING 给项目负责人批。回负责人、项目名给调用方发通知 */
@@ -2156,10 +2168,7 @@ export async function 批入组申请(me: 谁, memberId: string, 同意: boolean
     if (m.project.pooledAt) return { ok: false as const, error: "项目在公海里，先领取再处理申请" };
     // 先判项目状态、再判申请人：项目已结束 / 已删除 / 已被并掉，批同意一律拒、申请作废（拒绝不受影响，照常删）
     if (同意) {
-      const 并 = (await 项目合并单们(tx, [m.projectId])).get(m.projectId);
-      const 项目拦 = 并?.我是 === "被并" ? `项目已并入${并.留下名 ? `「${并.留下名}」` : "另一个项目"}，这条申请作废了；需要的话请对方到留下的项目重新申请`
-        : m.project.deletedAt ? "项目已删除，这条申请作废了"
-        : m.project.result && m.project.result !== "异常状态" ? "项目已结束，这条申请作废了；需要的话请直接邀请他进别的项目" : null;
+      const 项目拦 = await 入组项目状态拦(tx, m.projectId, m.project, "申请作废");
       if (项目拦) {
         await 看全部(() => tx.projectMember.delete({ where: { id: m.id } }));
         return { ok: false as const, error: 项目拦 };
