@@ -123,6 +123,8 @@ const 读 = new Set([
   "src/lib/project/pool-owner.ts",
   "src/lib/project/review-card.ts", // 只读节点日志里的 pool-release 翻成「放回公海」文字，不写
   "src/lib/project/recycle-count.ts",
+  "src/lib/enterprise/why-qa-core.ts", // 「为什么？」纯函数：只把留痕种类枚举转成句子，不写
+  "src/app/(app)/customers/[id]/history-why-actions.ts", // 「为什么？」只读留痕，不写
   "src/lib/project/review-card.ts", // 复盘卡：只读最近一条 pool-release 判原负责人回避，不写
 ]);
 

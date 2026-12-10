@@ -1,7 +1,7 @@
 /**
  * 首页新线索卡（企业版）的联系方式：类型 + 号码几行（11-17 员工反馈「只能填电话」；服务端见 ent-ai-lead-contact-type.test.ts）。
  *
- *   类型下拉八种（顺序同号码类型取值表），AI 判断的类型人能改；可加多条、能删到剩一条
+ *   类型下拉六种（顺序同号码类型取值表），AI 判断的类型人能改；可加多条、能删到剩一条
  *   联系人姓名选填：不填照样能确认；号码全空不能确认（还差联系方式）
  *   老卡（只有电话 / 微信那几格）：并成几行，电话当手机，交上去不再带老格
  *   Windows 1024 / 1280 / 1366：加满几行、超长号码也不横向撑出，「确认」点得中
@@ -75,7 +75,7 @@ async function 选类型(page: Page, i: number, 项: string) {
   await page.locator(".ant-select-dropdown:visible .ant-select-item-option").filter({ hasText: new RegExp(`^${项}$`) }).first().click();
 }
 
-it("类型下拉八种、可改；可加多条、可删；联系人不填也能确认，交上去按类型（1024 / 1280 / 1366）", async () => {
+it("类型下拉六种、可改；可加多条、可删；联系人不填也能确认，交上去按类型（1024 / 1280 / 1366）", async () => {
   for (const w of [1024, 1280, 1366]) {
     const { page, errors } = await open(w, { 联系方式: [{ kind: "phone", value: "wx_test01" }] });
     try {
@@ -85,7 +85,7 @@ it("类型下拉八种、可改；可加多条、可删；联系人不填也能�
       await 行(page).nth(0).locator(".ant-select").click();
       await page.locator(".ant-select-dropdown:visible .ant-select-item-option").first().waitFor();
       // 下拉刚打开、还在展开动画时 innerText 可能是空的：等到文字出来再比
-      await expect.poll(() => page.locator(".ant-select-dropdown:visible .ant-select-item-option").allInnerTexts()).toEqual(["手机", "座机", "微信", "邮箱", "WhatsApp", "阿里国际站ID", "传真", "Telegram"]);
+      await expect.poll(() => page.locator(".ant-select-dropdown:visible .ant-select-item-option").allInnerTexts()).toEqual(["手机", "座机", "微信", "邮箱", "阿里国际站ID", "传真"]);
       await page.locator(".ant-select-dropdown:visible .ant-select-item-option").filter({ hasText: /^微信$/ }).click();
       // 加两条：座机 + 超长邮箱
       await page.getByRole("button", { name: "加一个联系方式" }).click();
@@ -120,18 +120,18 @@ it("号码全空不能确认，写明还差联系方式；剩一条时没有删�
   } finally { await page.close(); }
 });
 
-it("老卡：电话、微信、WhatsApp 并成几行（电话当手机），黄标并成一个；交上去不带老格", async () => {
+it("老卡：电话、微信、WhatsApp 并成几行（电话、WhatsApp 都当手机），黄标并成一个；交上去不带老格", async () => {
   const { page } = await open(1024, { id: "card-x", phone: "13800000101", wechat: "wx_test02", whatsapp: "+44 7700 900101", 待确认: ["phone", "wechat"] });
   try {
     expect(await 行(page).count()).toBe(3);
-    expect(await 行(page).locator(".ant-select-content").allInnerTexts()).toEqual(["手机", "微信", "WhatsApp"]);
+    expect(await 行(page).locator(".ant-select-content").allInnerTexts()).toEqual(["手机", "微信", "手机"]);
     expect(await page.locator(".prop-f-l:text-is('微信')").count()).toBe(0);
     expect(await page.locator(".prop-f-wait").count()).toBe(1);
     await page.locator(".prop-f-wait").click();
     await page.locator(".prop-ok").click();
     await page.waitForFunction(() => !!(window as unknown as { __交?: unknown }).__交);
     const 交 = await 交上去的(page);
-    expect(交.联系方式).toEqual([{ kind: "phone", value: "13800000101" }, { kind: "wechat", value: "wx_test02" }, { kind: "whatsapp", value: "+44 7700 900101" }]);
+    expect(交.联系方式).toEqual([{ kind: "phone", value: "13800000101" }, { kind: "wechat", value: "wx_test02" }, { kind: "phone", value: "+44 7700 900101" }]);
     expect([交.phone, 交.wechat, 交.whatsapp]).toEqual(["", undefined, undefined]);
   } finally { await page.close(); }
 });

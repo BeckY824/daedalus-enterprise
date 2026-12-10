@@ -3071,7 +3071,14 @@ button.ais-hd-b { cursor: pointer; }
 .chan-dash-fun li { display: grid; grid-template-columns: minmax(0, 1fr) 76px; align-items: center; gap: var(--s2); }
 .chan-dash-fun-bar { justify-self: center; display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 5px 14px; font-size: var(--fs-min); color: var(--ink); text-align: center; clip-path: polygon(0 0, 100% 0, calc(100% - 10px) 100%, 10px 100%); }
 .chan-dash-fun-bar b { font-weight: 600; font-variant-numeric: tabular-nums; }
+/* 漏斗层 / 三层转化率卡可点（F-073）：手型 + 悬停下划线数字，键盘聚焦有环；不能点的层旁边是 ⓘ 说明 */
+.chan-dash-fun-link, .chan-dash-tier-link { cursor: pointer; text-decoration: none; }
+.chan-dash-fun-link:hover b, .chan-dash-tier-link:hover b, .chan-dash-fun-link:hover, .chan-dash-tier-link:hover > span { text-decoration: underline; }
+.chan-dash-fun-link:focus-visible, .chan-dash-tier-link:focus-visible { outline: 1.5px solid var(--brand); outline-offset: 2px; }
+.chan-dash-fun-bar .chan-dash-q { margin-left: 6px; vertical-align: middle; }
 .chan-dash-fun-side { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-min); color: var(--text-muted); font-variant-numeric: tabular-nums; cursor: help; }
+.chan-dash-fun-pool { font-size: var(--fs-min); color: var(--brand); font-variant-numeric: tabular-nums; cursor: pointer; white-space: normal; text-decoration: none; }
+.chan-dash-fun-pool:hover { text-decoration: underline; }
 .chan-dash-donut { display: flex; align-items: center; gap: var(--s3); min-width: 0; }
 .chan-dash-donut svg { flex: none; }
 .chan-dash-legend { display: flex; flex-direction: column; gap: 4px; flex: 1; min-width: 0; margin: 0; padding: 0; list-style: none; font-size: var(--fs-min); color: var(--ink); }
@@ -6900,6 +6907,8 @@ button.proj-miss-chip { cursor: pointer; }
   flex: none; width: var(--hit); height: var(--hit); padding: 0; display: inline-flex; align-items: center; justify-content: center;
   border: 0; border-radius: var(--r-ctl); background: none; color: var(--text-muted); font-size: var(--fs-section); cursor: pointer;
 }
+:root:root .cli-head-back { display: none; }
+@media (max-width: 767px) { :root:root .cli-head-back { display: inline-flex; } :root:root .cli-head-close { display: none; } }
 :root:root .cli-head-ib:hover { background: var(--hover); color: var(--ink); }
 :root:root .cli-head-ib:focus-visible { outline: 0; box-shadow: var(--focus-ring); }
 /* C3-A：顶部待办提示行问过之后收成「待办 N」，点开一层浮层，每行原样 */
@@ -8078,3 +8087,6 @@ body:has(.profile-suggest-float) .guide-card { display: none; }
 :root:root .rec-page .rec-sec-t .ant-btn { height: 28px; padding-inline: 10px; }
 /* 捞回 P3-3：沟通类型胶囊单行可横滑，右端柔渐隐提示后面还有 */
 :root:root:root .rec-page.ui-v2 .rec-filters { min-width: 0; max-width: 100%; -webkit-mask-image: linear-gradient(to right, black calc(100% - 28px), transparent); mask-image: linear-gradient(to right, black calc(100% - 28px), transparent); }
+:root:root .chan-dash-fun-name.chan-dash-fun-link { color: var(--brand); text-decoration: none; cursor: pointer; }
+:root:root .chan-dash-fun-name.chan-dash-fun-link:hover { text-decoration: underline; }
+:root:root .chan-dash-fun li .chan-dash-fun-pool { grid-column: 2 / -1; justify-self: end; }

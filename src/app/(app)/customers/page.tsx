@@ -7,7 +7,7 @@ import { 客户在市场手里 } from "@/lib/enterprise/market-transfer";
 import { requireUser } from "@/lib/auth";
 import CustomersView from "./CustomersView";
 import VerifyInbox from "../projects/VerifyInbox";
-import HandoverPending from "./HandoverPending";
+import HandoverPending from "./HandoverPendingLazy";
 import { 待确认的交接 } from "./handover-actions";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 公海页能搜到几位 } from "@/lib/enterprise/unified-pool-db";
@@ -339,7 +339,7 @@ export default async function CustomersPage({ searchParams }: { searchParams: SP
   仅项目行P.catch(() => {});
   // 这一屏要读的字典先说一声，合成两句（同客户详情，lib/enterprise/dict.ts 预读页面字典）：原来五类各读一遍，每类 2～4 句
   const 直接开表单 = sp.new === "1";
-  if (企) 预读页面字典(["custStatus", "custAssign", "custType", "transfer", "custAttr"]);
+  if (企) 预读页面字典(["custStatus", "assign", "custType", "transfer", "custAttr"]);
   const [
     rows, users, channels, 用着的职位, 用着的国家,
     号, aiEnabled, 交接, 可导入导出, 只给自己, 客户状态选项, 分配方式选项, 客户类型选项, 只读ids, 转让选项, 直接推荐, 业务员,
@@ -363,7 +363,7 @@ export default async function CustomersPage({ searchParams }: { searchParams: SP
     能导入导出(me),
     新建只给自己(me),
     页面可选项("custStatus"),
-    企 ? 页面可选项("custAssign") : [],
+    企 ? 页面可选项("assign") : [],
     企 ? 页面可选项("custType") : [],
     // 企业版虚线下属的客户：只能看（10-25 实测 F4）。团队版、没开组织架构可见范围时一律空
     行P.then((rs) => 虚线只读的(defaultClient, rs.map((r) => r.id))),

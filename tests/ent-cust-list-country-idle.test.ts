@@ -32,6 +32,7 @@ vi.mock("@/lib/business", async (原) => {
 });
 vi.mock("@/app/(app)/customers/CustomersView", () => ({ default: () => null }));
 vi.mock("@/app/(app)/customers/HandoverPending", () => ({ default: () => null }));
+vi.mock("@/app/(app)/customers/HandoverPendingLazy", () => ({ default: () => null }));
 vi.mock("@/app/(app)/projects/ProjectsView", () => ({ default: () => null }));
 
 import { prisma } from "@/lib/prisma";

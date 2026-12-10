@@ -132,7 +132,7 @@ type FormProps = {
   客户状态色?: Record<string, string>;
   /** 企业版项目模式：客户状态按名下项目自动算（10-30，cust-status-auto.ts），这里只读、不交 */
   客户状态自动?: boolean;
-  /** 企业版分配方式的可选项（字典 custAssign 启用中的，定稿 P5 第 30 条） */
+  /** 企业版分配方式的可选项（字典 assign（分配方式五值）启用中的，定稿 P5 第 30 条） */
   分配方式选项?: string[];
   /** 企业版客户类型的可选项（字典 custType 启用中的，P13 第 4 条） */
   客户类型选项?: string[];

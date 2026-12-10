@@ -3,7 +3,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, useTransition, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { Dropdown, Tooltip } from "antd";
-import { EllipsisOutlined, FormOutlined } from "@ant-design/icons";
+import { ArrowLeftOutlined, CloseOutlined, EllipsisOutlined, FormOutlined } from "@ant-design/icons";
 import PaneToggle from "@/components/PaneToggle";
 import { useMiddlePane } from "@/lib/middle-pane";
 import { 新起一屏, 首页屏 } from "@/lib/home-thread";
@@ -15,7 +15,8 @@ import { useDeleteChat } from "./use-delete-chat";
  *
  *   左：对话列表收起（或窗口太窄、手机）时一颗「显示对话列表」——和中栏页头那颗同一个（PaneToggle），手机上开左抽屉
  *   标题：这段对话叫什么，点了就地改名（回车存、Esc 不改、点外面存，走现有 重命名对话）；还没落库（没 id）时不能改
- *   右：「待办 N」（顶部待办提示行问过之后收到这里，点开看）· 列表不在时的「新建对话」· ⋯（重命名 / 删除这段对话）
+ *   右：「待办 N」（顶部待办提示行问过之后收到这里，点开看）· 列表不在时的「新建对话」· ⋯（重命名 / 删除这段对话）· 关闭 ×（回到首页初始态，F-074）
+ *   手机：最左多一颗「返回」（同关闭）；键盘 Esc 同关闭——输入框有字、正在回答（Esc 是打断）、有浮层 / 菜单开着时不触发
  *
  * 切换视图（P-全局-01）时不给改名、删除：屏上这段是自己的，但列表那边是空的，改了删了人找不到对应。
  */
@@ -67,8 +68,28 @@ export default function ChatHead({ 标题, 对话id, 能改, 待办 }: {
     router.push("/dashboard");
   }
 
+  // Esc 关闭（F-074）：只在没人用它做别的事时才算
+  useEffect(() => {
+    const 键 = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" || e.defaultPrevented || e.isComposing) return;
+      const t = e.target as HTMLElement | null;
+      if (t?.closest("input, textarea, [contenteditable='true']") && ((t as HTMLInputElement).value ?? t.textContent ?? "") !== "") return;
+      if (t?.closest(".cli-head-in")) return;
+      // 输入框里有字（哪怕焦点不在它上面）、正在回答（Esc 是打断）、改名框 / 待办浮层 / 弹窗 / 下拉菜单开着：都不关
+      if ([...document.querySelectorAll<HTMLTextAreaElement>(".cli-composer textarea")].some((x) => x.value !== "")) return;
+      if (document.querySelector(".cli-stop, .cli-head-in, .cli-head-pop:not([hidden]), .ant-modal-wrap:not([style*='display: none']), .ant-drawer-open, .ant-dropdown:not(.ant-dropdown-hidden), .ant-select-dropdown:not(.ant-select-dropdown-hidden), .ant-popover:not(.ant-popover-hidden)")) return;
+      e.preventDefault();
+      新建();
+    };
+    document.addEventListener("keydown", 键);
+    return () => document.removeEventListener("keydown", 键);
+  });
+
   return (
     <div className="cli-head">
+      <button type="button" className="cli-head-ib cli-head-back" aria-label="返回首页" onClick={新建}>
+        <ArrowLeftOutlined />
+      </button>
       <PaneToggle 栏="chat" 位置="主区" className="cli-head-ib" />
       {改着 ? (
         <RenameBox 初={名} on存={存} on不改={() => set改着(false)} />
@@ -112,6 +133,11 @@ export default function ChatHead({ 标题, 对话id, 能改, 待办 }: {
           </button>
         </Dropdown>
       )}
+      <Tooltip title="关闭对话（Esc）" placement="bottom">
+        <button type="button" className="cli-head-ib cli-head-close" aria-label="关闭对话" onClick={新建}>
+          <CloseOutlined />
+        </button>
+      </Tooltip>
       {后果框}
     </div>
   );

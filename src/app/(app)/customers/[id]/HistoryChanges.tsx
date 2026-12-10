@@ -20,6 +20,7 @@ import { dayjs, fmtDateTime, smartTime } from "@/lib/utils";
 import { 动作出错话 } from "@/lib/stale-deploy";
 import { 历史筛选们, type 历史筛选, type 历史行, type 历史事件, type 历史游标, type 建档格, type 项目概要, type 历史摘要 } from "./history-types";
 import { 读客户历史, 读项目历史, 读项目历史们 } from "./history-actions";
+import { 问为什么 } from "./history-why-actions";
 import { 同事项目区, type 同事项目行 } from "./ColleagueProjectRows";
 import { 并进来的合并单, 撤回合并单, 项目合并单们, 撤回项目合并单, type 合并单一条 } from "../merge-actions";
 import type { 项目合并单一条 } from "@/lib/enterprise/project-merge";
@@ -56,7 +57,7 @@ export default function HistoryChanges({ customerId, 摘要, 当前项目, 客�
       {客户名 && <span className="hist-title-who" title={客户名}>{客户名}</span>}
     </span>
   );
-  const 身 = 开 ? <HistoryBody customerId={customerId} 摘要={摘要} 当前项目={当前项目} /> : null;
+  const 身 = 开 ? <HistoryBody customerId={customerId} 摘要={摘要} 当前项目={当前项目} 能问为什么={!手机} /> : null;
   return (
     <>
       <button
@@ -90,12 +91,34 @@ export default function HistoryChanges({ customerId, 摘要, 当前项目, 客�
 
 /* ---------------------------------------------------------------- 弹窗里面 */
 
-function HistoryBody({ customerId, 摘要, 当前项目 }: Omit<Props, "客户名">) {
+/** 「为什么？」（T-0205，只电脑端弹窗有；手机端、首页 AI 不加，理由见 PR）：服务端按看的人裁剪脱敏后讲，失败退回模板句 */
+function WhyBox({ customerId }: { customerId: string }) {
+  const [忙, set忙] = useState(false);
+  const [话, set话] = useState<string | null>(null);
+  const 问 = async () => {
+    set忙(true);
+    try {
+      const r = await 问为什么(customerId);
+      set话(r.ok ? r.文 : r.error);
+    } catch (e) {
+      set话(动作出错话(e, "暂时讲不了，请稍后再试"));
+    } finally { set忙(false); }
+  };
+  return (
+    <div className="hist-why" data-testid="history-why">
+      <Button size="small" onClick={问} loading={忙} data-testid="history-why-btn">为什么？</Button>
+      {话 && <p className="hist-why-t" role="status" data-testid="history-why-text">{话}</p>}
+    </div>
+  );
+}
+
+function HistoryBody({ customerId, 摘要, 当前项目, 能问为什么 }: Omit<Props, "客户名"> & { 能问为什么: boolean }) {
   const [页签, set页签] = useState<"客户" | "项目">("客户");
   const [看过项目, set看过项目] = useState(false);
   const 切 = (t: "客户" | "项目") => { set页签(t); if (t === "项目") set看过项目(true); };
   return (
     <div className="hist-body">
+      {能问为什么 && <WhyBox customerId={customerId} />}
       <SegTabs className="hist-seg" ariaLabel="历史变更分块" value={页签} onChange={切} options={(["客户", "项目"] as const).map((t) => ({ value: t, id: `hist-tab-${t}`, controls: `hist-panel-${t}`, label: <>{t}<span className="hist-seg-c">{t === "客户" ? 摘要.客户 : `${摘要.项目数} 个`}</span></> }))} />
       <div id="hist-panel-客户" role="tabpanel" aria-labelledby="hist-tab-客户" hidden={页签 !== "客户"} className="hist-panel">
         <CustomerPanel customerId={customerId} 有状态={摘要.状态} />

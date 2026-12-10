@@ -102,3 +102,7 @@
   .hist-sec-c { margin-left: 0; }
   .hist-fold, .hist-more { min-height: var(--hit-touch); }
 }
+
+/* 「为什么？」（T-0205）：电脑端弹窗顶上一个小按钮，回答多行换行、不横滚 */
+.hist-why { margin-bottom: var(--s3); min-width: 0; }
+.hist-why-t { margin: var(--s2) 0 0; padding: 10px var(--s3); border-radius: var(--r-ctl); background: var(--workbench); color: var(--ink); font-size: var(--fs-note); line-height: 1.6; overflow-wrap: anywhere; white-space: pre-wrap; }
