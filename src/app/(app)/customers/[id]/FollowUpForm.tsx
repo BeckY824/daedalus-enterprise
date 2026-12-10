@@ -804,10 +804,10 @@ export default function FollowUpForm({
     const 短 = 短沟通话of(r);
     提醒未计入(r);
     if (短) 话们.push({ 话: 短 });
-    if (要收口 && !只读 && 完成了计划) 收尾.current = () => { onSaved(res.id); 完成了计划(要收口, true); };
+    if (要收口 && !只读 && 完成了计划) 收尾.current = () => { onSaved(); 完成了计划(要收口, true); };
     else {
       if (要收口 && !只读) 话们.push({ 话: `计划「${要收口.subject}」一并完成` });
-      收尾.current = () => onSaved(res.id);
+      收尾.current = () => onSaved();
     }
     存后说(话们);
     return { ok: true };
