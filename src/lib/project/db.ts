@@ -2099,9 +2099,14 @@ export async function 申请入组(me: 谁, projectId: string): Promise<(结果 
     if (有?.inviteStatus === 入组申请状态 && !申请已过期(有.createdAt)) return { ok: false as const, error: "已经申请过了，等项目负责人处理（7 天没处理会自动作废，到时可以再申请）" };
     // 身份上面已判过（有教练身份）；纯教练是只读角色，这一行是他自己的申请，不是改项目数据
     const 现在 = new Date();
-    await 系统写(() => 有
-      ? tx.projectMember.update({ where: { id: 有.id }, data: { inviteStatus: 入组申请状态, invitedById: null, roleId: null, createdAt: 现在 } })
-      : tx.projectMember.create({ data: { projectId: p.id, userId: me.id, inviteStatus: 入组申请状态, invitedById: null, createdAt: 现在 } }));
+    // 已有行（过期的 APPLYING / 被拒的 DECLINED）重置：申请人对该项目没有写范围（非负责人、非组员），限定层会把 update 挡成 0 行（3703 实操：销售 + 教练过期后重申报「改不了」）；
+    // where 写死「这一行的 id + 本人 + 不是已进组 / 已邀请」，不扩大到别人的行，所以包 看全部（同 撤回入组申请）；拿到 0 行 = 刚被别处改过，说已处理过
+    if (有) {
+      const 动 = await 看全部(() => 系统写(() => tx.projectMember.updateMany({ where: { id: 有.id, userId: me.id, inviteStatus: { notIn: ["JOINED", "INVITED"] } }, data: { inviteStatus: 入组申请状态, invitedById: null, roleId: null, createdAt: 现在 } })));
+      if (动.count === 0) return { ok: false as const, error: "你的申请状态刚刚变了，刷新看看" };
+      return { ok: true as const, 负责人: p.ownerId, 项目名: p.name, 申请于: 现在.getTime() };
+    }
+    await 系统写(() => tx.projectMember.create({ data: { projectId: p.id, userId: me.id, inviteStatus: 入组申请状态, invitedById: null, createdAt: 现在 } }));
     return { ok: true as const, 负责人: p.ownerId, 项目名: p.name, 申请于: 现在.getTime() };
   });
   return r;
