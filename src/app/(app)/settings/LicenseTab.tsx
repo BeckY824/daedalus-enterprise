@@ -14,7 +14,7 @@ export default function LicenseTab({ value }: { value: 授权信息视图 }) {
     ["授权有效期至", value.有效期至],
   ];
   return (
-    <Card title="授权信息" size="small" data-set-find="授权 席位 有效期 版本 功能">
+    <Card title="授权信息" size="small" data-set-id="license.info" data-set-find="授权 席位 有效期 版本 功能">
       {value.原因 && <p className="set-id-who" data-testid="license-reason">{value.原因}</p>}
       <dl className="set-license">
         {行.map(([k, v]) => (
