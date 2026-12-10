@@ -163,6 +163,8 @@ type Props = {
   负责人只能自己?: boolean;
   /** 企业版没设业务角色、只读管理员（11-03 D3-7 ④）：「新建」「领取」都不摆，服务端另拦；不是企业版一律 true */
   能新建和领取?: boolean;
+  /** 和服务端 领取 同一把尺（permissions.能领公海，P-公海-01）：市场管理、渠道运营能新建但不能领，不摆「领取」；不传按能领 */
+  能领公海?: boolean;
   /** 公海「分配给…」的下拉（11-03 B2-7）：只列能当负责人的，不是系统管理员再收到同业务线；没给 = 用 users */
   公海分给?: 可选成员[];
   /** 新建 / 编辑表单的渠道候选：只在进来就开表单（?new=1）时随首屏给，平时点开才取（form-data-action.ts，11-15） */
@@ -369,7 +371,7 @@ type Props = {
 const 无订阅 = () => () => {};
 
 export default function CustomersView({
-  rows, total, page, requestedPage, pageSize, users, 能分配公海 = false, 能转出自己的 = false, 能导入导出 = true, 能删 = true, 负责人只能自己 = false, 能新建和领取 = true, 公海分给, channels, 渠道筛选项 = [], filters, 直接新建, 直接粘贴, 本月新增, 直接推荐 = null, 本批, 公海数 = null, 客户数 = null, 客户页签 = "我的", 公海里匹配 = 0, 公海里隐藏 = 0, aiEnabled, 旧职位 = [], 国家们 = [], 部门选项 = [], 只读ids = [], 删不了ids = [], 放不了ids = [], 转让待分配ids = [], 转让待分配话 = "", 公海别线ids = [], 原负责人领不回ids = [], 转让原因, 自动分配预看, 批量自动分配客户, 金额排序 = "", 等级排序 = "", 创建排序 = "", 跟进排序 = "", 能按号码筛 = true, 排序币种, 企业版: 企业 = false, 客户状态选项 = [], 客户状态色, 客户状态自动 = false, 分配方式选项 = [], 客户类型选项 = [], 客户属性选项 = [], 客户属性字典 = [], 字典释义, 建档 = null, 建档要取 = false, 待交接 = null, 重复待处理 = null, 项目概况, 最近一句, 抬头节点, 仅项目行 = [], 仅项目超了 = false, 待复核, 交接条, 三态标, 出口叫法, 项目看板 = false, 看板体, 市场视图 = false, 阶段太多 = false, 客户范围,
+  rows, total, page, requestedPage, pageSize, users, 能分配公海 = false, 能转出自己的 = false, 能导入导出 = true, 能删 = true, 负责人只能自己 = false, 能新建和领取 = true, 能领公海: 能领 = true, 公海分给, channels, 渠道筛选项 = [], filters, 直接新建, 直接粘贴, 本月新增, 直接推荐 = null, 本批, 公海数 = null, 客户数 = null, 客户页签 = "我的", 公海里匹配 = 0, 公海里隐藏 = 0, aiEnabled, 旧职位 = [], 国家们 = [], 部门选项 = [], 只读ids = [], 删不了ids = [], 放不了ids = [], 转让待分配ids = [], 转让待分配话 = "", 公海别线ids = [], 原负责人领不回ids = [], 转让原因, 自动分配预看, 批量自动分配客户, 金额排序 = "", 等级排序 = "", 创建排序 = "", 跟进排序 = "", 能按号码筛 = true, 排序币种, 企业版: 企业 = false, 客户状态选项 = [], 客户状态色, 客户状态自动 = false, 分配方式选项 = [], 客户类型选项 = [], 客户属性选项 = [], 客户属性字典 = [], 字典释义, 建档 = null, 建档要取 = false, 待交接 = null, 重复待处理 = null, 项目概况, 最近一句, 抬头节点, 仅项目行 = [], 仅项目超了 = false, 待复核, 交接条, 三态标, 出口叫法, 项目看板 = false, 看板体, 市场视图 = false, 阶段太多 = false, 客户范围,
 }: Props) {
   const router = useRouter();
   const 要跟 = useContext(要跟Context);
@@ -1032,8 +1034,9 @@ export default function CustomersView({
   // L-新8：号码不再被省略号截掉——「联系电话」列宽按这一页最长的号码给（数字、+、空格按 0.62em，中文 1em；
   // 加格子左右留白 16 + 复制键 22），150 起、260 封顶，再长的才省略、悬停看全
   const 电话宽 = Math.min(260, Math.max(150, Math.ceil(Math.max(0, ...rows.map((r) => [...(r.phone ?? "")].reduce((w, c) => w + (/[\u3000-\u9fff\uff00-\uffef]/.test(c) ? 14 : 8.7), 0)))) + 16 + 22 + 6));
-  /** 这一页有公海里的：操作列多一颗「领取」、加宽到 132，手机宽照旧钉右 */
-  const 有领取 = !不问归属 && rows.some((r) => r.pool);
+  /** 这一页有公海里的、我又能领（能新建和领取、能领公海，同行内钮，批量「领取」钮 + 「领不回」提示也按这两条）：操作列多一颗「领取」、加宽到 132，手机宽照旧钉右。
+   *  领不了的角色（没设业务角色、只读）行里不摆领取，操作列只剩「⋯」，照 56 宽、手机宽不钉（32B） */
+  const 有领取 = !不问归属 && 能新建和领取 && 能领 && rows.some((r) => r.pool);
   const 企业列: 列<CustomerRow>[] = [
     {
       title: "级别", key: "level", width: 宽(76, 60),
@@ -1276,7 +1279,7 @@ export default function CustomersView({
         return (
           <div>
             <Space size={2}>
-              {公海里 && 能新建和领取 && (
+              {公海里 && 能新建和领取 && 能领 && (
                 <Button className="row-act" aria-label={`领取 ${叫(r)}`} disabled={领不回.has(r.id)} loading={领取中id === r.id} size="small"
                   onClick={async () => {
                     // 「⋯」菜单刚弹出 / 收起的半秒里位置在动，连点会穿过去点到这一行的领取；一次领取没回来前也不接第二次
@@ -1295,7 +1298,7 @@ export default function CustomersView({
                 <Button className="row-act" aria-label={`更多操作 ${叫(r)}`} type="text" size="small" icon={<MoreOutlined />} loading={编辑取中 === r.id} />
               </Dropdown>
             </Space>
-            {公海里 && 能新建和领取 && 领不回.has(r.id) && <div className="muted" style={{ fontSize: 12, lineHeight: "16px" }}>{原负责人不能领回提示}</div>}
+            {公海里 && 能新建和领取 && 能领 && 领不回.has(r.id) && <div className="muted" style={{ fontSize: 12, lineHeight: "16px" }}>{原负责人不能领回提示}</div>}
           </div>
         );
       },
@@ -1665,7 +1668,7 @@ export default function CustomersView({
                 </Button></span>;
               })()}
             {/* 「公海」页签只有领取，「客户」页签只有放进公海；子集里两种混着，看勾的是什么 */}
-            {!含页外 && !不问归属 && (公海页 || (子集 && 选中行.some((r) => r.pool)) ? (能新建和领取 &&
+            {!含页外 && !不问归属 && (公海页 || (子集 && 选中行.some((r) => r.pool)) ? (能新建和领取 && 能领 &&
               <>
                 <Button size="small" icon={<UserAddOutlined />}
                   // 勾的全是自己当原负责人的公海客户：领不了，灰着，原因写在旁边

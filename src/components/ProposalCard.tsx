@@ -20,7 +20,7 @@ import { Select, Input, Checkbox, Button, Space } from "antd";
 import { 全称提示, 名称框提示 } from "@/lib/enterprise/fullname-hint";
 import { CheckOutlined, CloseOutlined, RightOutlined, MinusCircleOutlined, PlusOutlined } from "@ant-design/icons";
 import { motion } from "motion/react";
-import { applyProposal, undoProposal, type 撤销凭据, type 附件去处 } from "@/app/(app)/dashboard/apply";
+import { applyProposal, undoProposal, 记AI有用, type 撤销凭据, type 附件去处 } from "@/app/(app)/dashboard/apply";
 import { 取走名片原图, 记下刚建的, 忘掉刚建的 } from "@/lib/card-scan/originals";
 import { 传附件 } from "@/lib/attachment-upload";
 import { describeProposal, missingFields, 只留选中的改动, 可改字段表, 区域去处叫法, 线索卡地址, type Proposal, type 线索待确认格, type 区域去处 } from "@/lib/agent/proposals";
@@ -249,6 +249,8 @@ export default function ProposalCard({
   /** 这一下刚发生：只有刚点的那次落印才「盖下去」、刚撤销的那次才「褪回去」；重挂时都是静止的结果 */
   const [刚, set刚] = useState<"落印" | "撤销" | null>(null);
   const [撤销中, set撤销中] = useState(false);
+  /** 点过「有用 / 没用」就收成一句谢谢，只记一次（T-0209） */
+  const [反馈, set反馈] = useState<"有用" | "没用" | null>(null);
   /** 撤销没成的原因 / 名片原图没存全：都写在回执那一行下面，不弹顶部提示 */
   const [撤错, set撤错] = useState("");
   const [图错, set图错] = useState("");
@@ -543,6 +545,14 @@ export default function ProposalCard({
             <button type="button" className="cli-link" onClick={() => void undo()} disabled={撤销中}>
               {撤销中 ? "撤销中…" : "撤销"}
             </button>
+          )}
+          {反馈 ? (
+            <span className="prop-done-item-s" data-testid="prop-feedback-done">谢谢反馈</span>
+          ) : (
+            <>
+              <button type="button" className="cli-link" data-testid="prop-feedback-up" onClick={() => { set反馈("有用"); void 记AI有用(draft.kind, true, proposal.id).catch(() => {}); }}>有用</button>
+              <button type="button" className="cli-link" data-testid="prop-feedback-down" onClick={() => { set反馈("没用"); void 记AI有用(draft.kind, false, proposal.id).catch(() => {}); }}>没用</button>
+            </>
           )}
           <Link href={查看去处(draft, 落印)} className="cli-link">
             查看 <RightOutlined style={{ fontSize: 10 }} />
