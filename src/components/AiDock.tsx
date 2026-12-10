@@ -13,15 +13,16 @@
  *   3. 首页不出现它：首页本身就是宽模式的同一块东西，两处同时画会共用同一条对话、互相打架。
  *   4. 动效只用四档时长；减弱动态时不位移（globals.css 里 .dock 那几条）。
  */
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, type ComponentProps, useState, useSyncExternalStore } from "react";
 import { useFloatDrag, 浮窗位置键 } from "./useFloatDrag";
 import { useSearchParams } from "next/navigation";
 import { usePageUnderOverlay } from "@/lib/page-under-overlay";
 import { CloseOutlined, HolderOutlined, MinusOutlined } from "@ant-design/icons";
 import WidthHandle, { 面板把手 } from "./WidthHandle";
 import DockThreads from "./DockThreads";
-import dynamic from "next/dynamic";
+import LazyChat from "./LazyChat";
 import type { Suggestion } from "@/app/(app)/dashboard/HomeChat";
+import type HomeChatType from "@/app/(app)/dashboard/HomeChat";
 import type { ModelOption } from "@/lib/llm";
 import { useBusiness } from "@/lib/business-client";
 import { 认页面 } from "@/lib/ai-context-page";
@@ -32,8 +33,9 @@ import { 订阅智能总结, 有智能总结, 打开智能总结 } from "@/lib/a
 import type { 快捷项 } from "./AiQuickAsks";
 
 /** 对话本体（HomeChat 连提案卡、导入表格那一串）只在面板真打开时才挂：拆成单独一包，不压每一页的首屏 JS（12-10，速度闸门）。
- *  不关 SSR：面板一开就在服务端 HTML 里的，水合时照样一并拿到；没开的页根本不下载 */
-const HomeChat = dynamic(() => import("@/app/(app)/dashboard/HomeChat"));
+ *  走 LazyChat：加载中摆「正在打开…」，分包加载失败只让面板显示「对话加载失败 + 重试」，不拖垮整页 */
+const 载入对话 = () => import("@/app/(app)/dashboard/HomeChat");
+const HomeChat = ({ 就绪, ...props }: ComponentProps<typeof HomeChatType> & { 就绪?: () => void }) => <LazyChat 加载={载入对话} 属性={props} 就绪={就绪} />;
 
 /** 服务端快照。固定一个引用，useSyncExternalStore 才不会每次都当成变了 */
 const 空名单: string[] = [];
@@ -77,7 +79,7 @@ export default function AiDock({
 }) {
   // 页面空下来以后悄悄把对话那一包拿好（浏览器缓存），第一次打开面板时不用等下载；不算首屏 JS
   useEffect(() => {
-    const 拿 = () => void import("@/app/(app)/dashboard/HomeChat").catch(() => {});
+    const 拿 = () => void 载入对话().catch(() => {});
     const w = window as Window & { requestIdleCallback?: (f: () => void, o?: { timeout: number }) => number; cancelIdleCallback?: (id: number) => void };
     if (w.requestIdleCallback) {
       const id = w.requestIdleCallback(拿, { timeout: 8000 });
@@ -128,11 +130,14 @@ export default function AiDock({
   const 拖 = useFloatDrag(浮窗框, 浮窗位置键(userId ?? "_"), 浮窗 && 开着);
 
   // 浮窗一开光标就在输入框里：开它就是要问；空屏快捷项、剩几次也跟着焦点摆出来（globals.css .dock-float:not(:focus-within, :hover)）
+  const 聚焦 = () => 浮窗框.current?.querySelector<HTMLTextAreaElement>("textarea")?.focus({ preventScroll: true });
   useEffect(() => {
     if (!浮窗 || !开着) return;
-    const id = requestAnimationFrame(() => 浮窗框.current?.querySelector<HTMLTextAreaElement>("textarea")?.focus({ preventScroll: true }));
+    const id = requestAnimationFrame(聚焦);
     return () => cancelAnimationFrame(id);
-  }, [浮窗, 开着]);
+  }, [浮窗, 开着]); // eslint-disable-line react-hooks/exhaustive-deps -- 聚焦只读 ref
+  // 对话那一包晚于面板打开才到（首次打开没预取好）：到了再放一次光标；面板收着（inert）时不抢
+  const 对话到了 = () => { if (浮窗框.current && !浮窗框.current.inert) 聚焦(); };
 
   // 点页面别处（正文、左栏）：对话缩成一行。弹层（下拉、确认框）挂在 body 上，不在正文里，点它们不算「别处」
   useEffect(() => {
@@ -263,6 +268,7 @@ export default function AiDock({
         )}
         <div className="dock-body">
           <HomeChat
+            就绪={对话到了}
             模式="窄"
             上下文提示={上下文 && !不带上下文 ? 上下文.提示 : undefined}
             上下文范围={上下文 && !不带上下文 ? 上下文.范围 : undefined}
