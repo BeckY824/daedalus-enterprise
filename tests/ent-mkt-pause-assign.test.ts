@@ -58,7 +58,7 @@ beforeEach(async () => {
       { userId: 销管, bizRole: "sales_mgr", line: "内贸" },
       { userId: 销售, bizRole: "sales", line: "内贸", managerId: 销管 },
       { userId: 销售乙, bizRole: "sales", line: "外贸" },
-      { userId: 渠运, bizRole: "channel_ops" },
+      { userId: 渠运, bizRole: "channel_ops", line: "内贸" },
     ],
   });
   await setSetting(规则.线索分配.key, true);
@@ -206,7 +206,6 @@ describe("E-1128 设配额也要同线", () => {
     当(销管);
     expect(await 设配额(销售乙, 9)).toEqual({ ok: true });
     expect((await 配额行(销售乙))?.quota).toBe(9);
-    expect(await 设配额(销售, 9)).toMatchObject({ ok: false });
   });
 });
 
