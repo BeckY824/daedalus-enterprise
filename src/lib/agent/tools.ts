@@ -6,6 +6,7 @@
  *   data：   喂回模型的结构化内容（截断过，控制上下文）
  *   records：这次读到的跟进记录（带编号），最终回答里的 [n] 引用它们
  */
+import { 新客户卡尾 } from "@/lib/ai-feedback";
 import { 滤同事项目计划 } from "@/lib/enterprise/plan-owner-view";
 import { 订单展示金额, 合计金额, 按展示金额分组 } from "@/lib/project/order-amount";
 import { 后售条件, 后售项目们 } from "@/lib/project/after-sale";
@@ -1610,7 +1611,7 @@ function proposeTool(name: string, description: string, args: string, kind: Prop
         const 习惯 = await 常用沟通方式of(ctx.userId).catch(() => null);
         if (习惯) a = { ...a, type: 习惯.type, ...(习惯.method ? { method: 习惯.method } : {}) };
       }
-      const r0 = buildProposal(`${kind}-${ctx.proposals.length}-${c.id || c.name}`, kind, c, a, ctx.b);
+      const r0 = buildProposal(`${kind}-${ctx.proposals.length}-${c.id || 新客户卡尾(c.name)}`, kind, c, a, ctx.b);
       if (!r0.ok) return { summary: `建议不合法：${r0.error}`, data: { error: r0.error } };
       // 新线索卡：有国家 / 城市、模型没说填到哪 = 默认勾客户所在区域（外国城市同中国城市，11-18）
       const r = { ...r0, proposal: 默认填到客户(r0.proposal) };

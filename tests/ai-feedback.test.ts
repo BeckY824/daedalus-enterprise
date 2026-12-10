@@ -2,7 +2,7 @@
 import { describe, it, expect, beforeEach, afterAll } from "vitest";
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
-import { 记有用, 是卡种类, 是卡标识, 汇总信号 } from "@/lib/ai-feedback";
+import { 记有用, 是卡种类, 是卡标识, 汇总信号, 新客户卡尾 } from "@/lib/ai-feedback";
 
 beforeEach(async () => { await resetDb(); });
 afterAll(async () => { await prisma.$disconnect(); });
@@ -50,11 +50,25 @@ describe("记有用", () => {
     expect(行).toHaveLength(1);
     expect(行[0].at.getTime()).toBe(二.getTime());
   });
-  it("卡标识可含中文（新客户卡用客户名拼）：收；含空格 / 引号 / 超长：拒", () => {
-    expect(是卡标识("add_followup-0-某某公司")).toBe(true);
+  it("卡标识只收 ASCII 安全字符：含中文 / 空格 / 引号 / 超长：拒", () => {
+    expect(是卡标识("add_followup-1-c1x:new.2")).toBe(true);
+    expect(是卡标识("add_followup-0-某某公司")).toBe(false);
     expect(是卡标识("a b")).toBe(false);
     expect(是卡标识('a"b')).toBe(false);
-    expect(是卡标识("a".repeat(161))).toBe(false);
+    expect(是卡标识("a".repeat(81))).toBe(false);
+  });
+  it("新客户卡尾：名字含括号 / 空格 / 全角 / 中文都得 ASCII 标识且点有用能记上；同名同标识、异名异标识", async () => {
+    for (const 名 of ["某某（上海）有限公司", "A B & C·D、E", "ＡＢＣ　全角", "张三"]) {
+      const 卡 = `create_customer-0-${新客户卡尾(名)}`;
+      expect(是卡标识(卡)).toBe(true);
+      expect(新客户卡尾(名)).toBe(新客户卡尾(名));
+      expect(await 记有用({ id: "u9", name: "销售甲" } as never, "create_customer", true, 卡)).toBe(true);
+    }
+    expect(新客户卡尾("张三")).not.toBe(新客户卡尾("李四"));
+    const 行们 = await prisma.auditLog.findMany({ where: { userId: "u9", action: "ai_helpful" } });
+    expect(行们).toHaveLength(4);
+    await 记有用({ id: "u9", name: "销售甲" } as never, "create_customer", false, `create_customer-0-${新客户卡尾("张三")}`);
+    expect(await prisma.auditLog.count({ where: { userId: "u9", action: "ai_helpful" } })).toBe(4);
   });
   it("采纳与有用按同一张卡对上：同 kind、同「卡」", async () => {
     const u = { id: "u1", name: "销售甲" };

@@ -5,17 +5,20 @@
  * 存在操作日志里（和 ai_use / ai_apply 同一张表），不加表、不要迁移；内容、客户名一律不记。
  * 「下文」（采纳后 N 天内客户有没有后续动作）只写了方案，没做，见 PR 正文。
  */
+import { createHash } from "node:crypto";
 import { prisma } from "./prisma";
 import { recordAudit, type Actor } from "./audit";
 
 /** 卡种类只收小写字母 / 下划线，防止客户端往日志里写任意字符串 */
 export const 是卡种类 = (v: unknown): v is string => typeof v === "string" && /^[a-z][a-z_]{1,39}$/.test(v);
 
-/**
- * 卡标识（Proposal.id，如「add_followup-1-客户号」）：只收字母（含中文）/ 数字 / _ : . -、限长，防止往日志里塞任意内容。
- * 生成处 tools.ts 在客户没有 id（新客户卡）时用客户名拼，可含中文，所以不能只收 ASCII。
- */
-export const 是卡标识 = (v: unknown): v is string => typeof v === "string" && /^[\p{L}\p{N}_:.\-]{1,160}$/u.test(v);
+/** 卡标识（Proposal.id，如「add_followup-1-客户号」「create_customer-0-new:1a2b3c4d」）：只收 ASCII 安全字符、限长，防止往日志里塞任意内容 */
+export const 是卡标识 = (v: unknown): v is string => typeof v === "string" && /^[A-Za-z0-9_:.\-]{1,80}$/.test(v);
+
+/** 客户还没有 id（新客户卡）时的卡标识尾巴：`new:` + 名字的短哈希，只含 ASCII，同名同哈希；名字含括号 / 空格 / 中文都能过 {@link 是卡标识} */
+export function 新客户卡尾(名字: string): string {
+  return `new:${createHash("sha1").update(名字).digest("hex").slice(0, 8)}`;
+}
 
 /**
  * 「人 + 卡」只记一条：同一个人对同一张卡（kind + 卡标识）再点，改成最新选择（刷新页面、直接调接口都不会重复计）。
