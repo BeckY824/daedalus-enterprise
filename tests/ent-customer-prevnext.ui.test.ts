@@ -12,6 +12,7 @@
  *   - 手机 390：放得下、不横滚、点击区 36；并入提示同在这一行时箭头紧跟在它后面；电脑各档宽也不横滚
  * 顺序、可见范围的服务端那半见 tests/ent-customer-prevnext.test.ts
  */
+import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
 import path from "node:path";
@@ -100,7 +101,7 @@ async function 开(设: 设): Promise<{ page: Page; errors: string[]; warns: str
       });
     };
   }, 设);
-  await page.addStyleTag({ path: path.resolve("src/app/globals.css") });
+  await page.addStyleTag({ content: 读全局样式() });
   await page.addStyleTag({ content: 宽 >= 768 ? "#root{margin-left:220px;padding:22px 26px}" : "#root{padding:12px 16px}" });
   await page.addScriptTag({ content: bundle });
   await page.locator("[data-testid=back-to-list]").waitFor();

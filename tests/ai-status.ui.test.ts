@@ -8,6 +8,7 @@
  *           1 张卡保持原样；销售自动分配不再弹框，后果写在按钮上
  *   1024 / 1280 / 1366 / 1440 / 375 宽：超长工具结果、超长客户名不横向撑出
  */
+import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
 import path from "node:path";
@@ -56,7 +57,7 @@ async function open(width = 1280, height = 900) {
   const page = await browser.newPage({ viewport: { width, height } }); page.setDefaultTimeout(5000);
   const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
   await page.route("http://status.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
-  await page.goto("http://status.test"); await page.addStyleTag({ path: path.resolve("src/app/globals.css") }); await page.addScriptTag({ content: bundle });
+  await page.goto("http://status.test"); await page.addStyleTag({ content: 读全局样式() }); await page.addScriptTag({ content: bundle });
   return { page, errors };
 }
 const 起 = 1_700_000_000_000;

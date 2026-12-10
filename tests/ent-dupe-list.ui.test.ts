@@ -1,3 +1,4 @@
+import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
 import path from "node:path";
@@ -66,7 +67,8 @@ async function open(width: number, 渲: "清单" | "合并框", 参: Record<stri
   page.on("console", m => { if (m.type() === "error") 错.push(m.text()); });
   await page.route("http://dupe.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
   await page.goto("http://dupe.test");
-  for (const f of ["src/app/globals.css", "src/app/(app)/customers/merge.css", "src/app/(app)/customers/dupes/dupes.css"]) await page.addStyleTag({ path: path.resolve(f) });
+  await page.addStyleTag({ content: 读全局样式() });
+  for (const f of ["src/app/(app)/customers/merge.css", "src/app/(app)/customers/dupes/dupes.css"]) await page.addStyleTag({ path: path.resolve(f) });
   await page.addScriptTag({ content: bundle });
   await page.evaluate((x) => Object.assign(window, x), { __预览: 预览 });
   await page.evaluate(([k, p]) => (window as unknown as Record<string, (p: unknown) => void>)[k as string](p), [渲 === "清单" ? "__渲清单" : "__渲合并框", { 清单, ...参 }] as const);

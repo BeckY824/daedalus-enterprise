@@ -8,7 +8,17 @@ import fs from "node:fs";
 import path from "node:path";
 
 export const 源 = path.resolve(__dirname, "../src");
-export const globals = fs.readFileSync(path.join(源, "app/globals.css"), "utf8");
+
+/** globals.css 现在只剩 @import 入口（UI-00 拆到 app/styles/*.css）：守门要看「层叠结果」，所以按 @import 顺序原地展开成一整份 */
+export function 读全局样式(): string {
+  const 入口 = path.join(源, "app/globals.css");
+  return fs.readFileSync(入口, "utf8").replace(/^@import\s+"(\.\/[^"]+)";.*$/gm, (_m, rel: string) => fs.readFileSync(path.join(path.dirname(入口), rel), "utf8").replace(/\n$/, ""));
+}
+/** 测试里按 layout.tsx 的顺序注入样式表用：globals.css 展开、其余照读 */
+export function 读样式文件(f: string): string {
+  return f === "globals.css" ? 读全局样式() : fs.readFileSync(path.join(源, "app", f), "utf8");
+}
+export const globals = 读全局样式();
 
 /** 去注释时把块注释换成同样多的换行，报出来的行号才对得上编辑器 */
 export const 去注释 = (s: string) => s.replace(/\/\*[\s\S]*?\*\//g, (m) => m.replace(/[^\n]/g, ""));

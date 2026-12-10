@@ -1,3 +1,4 @@
+import { 读样式文件 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
 import path from "node:path";
@@ -46,7 +47,7 @@ async function open(opt: { width?: number; 项目模式?: boolean; 加?: Record<
   const page = await browser.newPage({ viewport: { width: opt.width ?? 1366, height: 900 } }); page.setDefaultTimeout(5000);
   await page.route("http://d3.test/**", r => r.fulfill({ contentType: "text/html", body: `<!doctype html><html data-mode='${opt.暗 ? "dark" : "light"}'><meta charset='utf-8'><div id='root'></div></html>` }));
   await page.goto("http://d3.test");
-  for (const f of ["globals.css", "antd-dark.css", "dark.css"]) await page.addStyleTag({ path: path.resolve("src/app", f) });
+  for (const f of ["globals.css", "antd-dark.css", "dark.css"]) await page.addStyleTag({ content: 读样式文件(f) });
   await page.addScriptTag({ content: bundle });
   await page.evaluate(([加, 项目模式]) => (window as unknown as { __render: (a: unknown, b: boolean) => void }).__render(加, 项目模式), [opt.加, !!opt.项目模式] as const);
   await page.locator(".rec-contact").first().waitFor();

@@ -9,6 +9,7 @@
  *   390：分布 / 三层 / TOP5 / 进公海 默认收成卡头一行，「展开」点得中；漏斗、低效渠道照开
  *   抽屉：三块卡头（编辑在基本信息卡头），标签无冒号、不折行，空值「—」，投入空态句、无插图
  */
+import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
 import path from "node:path";
@@ -57,7 +58,7 @@ async function 打开(width: number, o: Record<string, unknown> = {}, 触屏 = f
   const 壳 = 窄 ? "padding:0 16px" : "margin-left:232px;padding:0 24px";
   await page.route("http://ca1.test/**", (r) => r.fulfill({ contentType: "text/html", body: `<meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><div id='root' style='${壳}'></div>` }));
   await page.goto("http://ca1.test/channels");
-  await page.addStyleTag({ path: path.resolve("src/app/globals.css") });
+  await page.addStyleTag({ content: 读全局样式() });
   await page.evaluate((x) => { (window as unknown as { __能录: boolean }).__能录 = x; }, o.能录 !== false);
   await page.addScriptTag({ content: bundle });
   await page.evaluate((x) => (window as unknown as { __画: (o: unknown) => void }).__画(x), o);

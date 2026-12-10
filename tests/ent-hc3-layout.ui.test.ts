@@ -7,6 +7,7 @@
  *
  * 外面照 HC-1 的一张纸；对话流是真 TurnView，框里是真 SendKey / QueueChip / ComposerFoot（Composer 整个连着路由、模型、背调，单拎画不了）。
  */
+import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
 import path from "node:path";
@@ -87,7 +88,7 @@ async function 开(宽: number, o: { 浮窗?: boolean; 额度?: boolean } = {}):
     : `<div class='shell'><nav style='width:220px;flex:none'></nav><main class='main app-content' style='padding:22px 26px'><div class='page-fade' id='root' style='max-width:1720px;margin:0 auto'></div></main></div>`;
   await page.route("http://hc3.test/**", (r) => r.fulfill({ contentType: "text/html", body: `<!doctype html><html><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><body style='margin:0'>${壳}</body></html>` }));
   await page.goto("http://hc3.test/dashboard");
-  await page.addStyleTag({ path: path.resolve("src/app/globals.css") });
+  await page.addStyleTag({ content: 读全局样式() });
   await page.addScriptTag({ content: bundle });
   await page.evaluate(([轮, 任务, 浮窗, 额度]) => { const w = window as unknown as { __jobs: unknown; __额度: boolean; __画: (el: Element, t: unknown, f: boolean) => void }; w.__jobs = 任务; w.__额度 = 额度; w.__画(document.getElementById("root")!, 轮, 浮窗); }, [轮们, 任务们, !!o.浮窗, !!o.额度] as const);
   await page.locator(".cli-input").waitFor();

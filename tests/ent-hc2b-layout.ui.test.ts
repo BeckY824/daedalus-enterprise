@@ -8,6 +8,7 @@
  *
  * TurnView 真组件 + 真 StreamMarkdown / Markdown / AiStatus；任务表、起草、建议卡换桩（同 ai-status-turn.ui.test.ts）
  */
+import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
 import path from "node:path";
@@ -57,7 +58,7 @@ async function 开(o: 开参 = {}): Promise<{ page: Page; errors: string[] }> {
   const errors: string[] = []; page.on("pageerror", (e) => errors.push(e.message));
   await page.route("http://hc2b.test/**", (r) => r.fulfill({ contentType: "text/html", body: `<!doctype html><html><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><body style='margin:0'><main style='padding:16px;max-width:760px'><div id='root'></div></main></body></html>` }));
   await page.goto("http://hc2b.test/dashboard");
-  await page.addStyleTag({ path: path.resolve("src/app/globals.css") });
+  await page.addStyleTag({ content: 读全局样式() });
   await page.addScriptTag({ content: bundle });
   return { page, errors };
 }

@@ -1,3 +1,4 @@
+import { 读全局样式 } from "./css-read";
 import { describe, it, expect } from "vitest";
 import { 已立项天数 } from "@/lib/project/project-fields";
 import { 停留字 } from "@/app/(app)/projects/[id]/ProjectStages";
@@ -37,7 +38,7 @@ describe("只显已填：哪些行算没填", () => {
 });
 
 describe("横线定稿：模块标题下不画线，同类多条统一最浅细线 --line-soft", () => {
-  const css = fs.readFileSync(path.resolve("src/app/globals.css"), "utf8");
+  const css = 读全局样式();
   const 尾 = css.slice(css.lastIndexOf("横线定稿（12-07）"));
   it("卡头不再有 inset 影线和下边框", () => {
     expect(css).toMatch(/\.proj-fold > \.ant-card > \.ant-card-head \{(?=[^}]*border-bottom: 0;)(?=[^}]*box-shadow: none;)[^}]*\}/);

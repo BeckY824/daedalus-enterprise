@@ -9,6 +9,7 @@
  *   摆在外面选中后变「名：值 ×」标签（CustomFilters 外露项）照旧，标签里换值也走弹层搜索
  *   390 宽：点开打字页面不横滚
  */
+import { 读全局样式 } from "./css-read";
 import { beforeAll, afterAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
 import path from "node:path";
@@ -78,7 +79,7 @@ async function 打开(宽 = 1280, 触屏 = false): Promise<{ page: Page; errors:
   const errors: string[] = []; page.on("pageerror", e => errors.push(e.message)); page.on("console", m => { if (m.type() === "error") errors.push(m.text()); });
   await page.route("http://f050.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
   await page.goto("http://f050.test/customers");
-  await page.addStyleTag({ path: path.resolve("src/app/globals.css") });
+  await page.addStyleTag({ content: 读全局样式() });
   await page.addScriptTag({ content: bundle });
   await page.getByText("全部负责人").waitFor();
   return { page, errors };

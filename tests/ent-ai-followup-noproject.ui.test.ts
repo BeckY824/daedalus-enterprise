@@ -7,6 +7,7 @@
  *   不足 4 个字（E-259 对齐 F-052）：开关「无意义沟通不能保存」开着说不能保存、确认不了；关着说不算有效沟通、照存；占位词两态都照存
  *   AI 项目沟通卡（project_followup，11-26 班车审查）：开关开着卡上就拦、写「还差有效的沟通内容」；只有零宽字符的当空（不出那一行、还差沟通内容）
  */
+import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
 import path from "node:path";
@@ -53,7 +54,7 @@ async function open(width: number, 可选: unknown, 补: Record<string, unknown>
   const page = await browser.newPage({ viewport: { width, height: 900 } }); page.setDefaultTimeout(5000);
   const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
   await page.route("http://noproject.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
-  await page.goto("http://noproject.test"); await page.addStyleTag({ path: path.resolve("src/app/globals.css") }); await page.addScriptTag({ content: bundle });
+  await page.goto("http://noproject.test"); await page.addStyleTag({ content: 读全局样式() }); await page.addScriptTag({ content: bundle });
   await page.evaluate(([可选, 补]) => { Reflect.set(window, "__可选", 可选); (window as unknown as { __render: (a: unknown) => void }).__render(补); }, [可选, 补] as const);
   await page.locator(".prop-ok").waitFor();
   return { page, errors };

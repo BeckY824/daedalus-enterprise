@@ -1,0 +1,352 @@
+/* ---------- 看板（项目 / 新线索 ProjectsView、客户 CustomerBoard 共用这一套 .pipe） ----------
+   列保持固定宽度、列多就在看板框里左右滑（11-01 用户定，所有看板一样）：不再为了塞下所有列把列压窄、也不折行。
+   列宽按「一屏约 4 列」：框宽减 3 个间距再四等分，最窄 240（窄屏少露几列、照样不压），最宽 360（超宽屏多露一两列，卡片不被拉得太散）。
+   只有 .pipe 自己横滚（overflow-x: auto），页面不横滚；排版闸门对 overflow-x: auto 的区域按有意横滚跳过。
+   数量为 0 的列照常摆（空态写在列里），不藏、不收窄。 */
+.pipe { display: flex; flex-wrap: nowrap; gap: var(--s3); align-items: start; overflow-x: auto; overscroll-behavior-x: contain; padding-bottom: var(--s2); min-width: 0; }
+.pipe > .pipe-col { flex: 0 0 clamp(240px, calc((100% - 3 * var(--s3)) / 4), 360px); }
+/* 横向滚动条常显（11-01 会议 C12）：Mac 默认滚动条不动就藏，看板要一眼看出还能往右滑；轨道也画出来 */
+.pipe::-webkit-scrollbar { height: 10px; }
+.pipe::-webkit-scrollbar-track { background: var(--line); border-radius: var(--r-ctl); }
+.pipe::-webkit-scrollbar-thumb { background: var(--field-line); border-radius: var(--r-ctl); }
+@supports not selector(::-webkit-scrollbar) { .pipe { scrollbar-width: auto; scrollbar-color: var(--field-line) var(--line); } }
+/* 右边还有没露全的列：右沿 48px 渐隐（用遮罩、不管底色是什么；底下 12px 的滚动条不隐），上面一行右头写「→ 还有 N 列」，点了滑一列（ProjectsView 右边还有几列） */
+.pipe-fade-right > .pipe {
+  -webkit-mask-image: linear-gradient(to right, black calc(100% - 48px), transparent), linear-gradient(black, black);
+  mask-image: linear-gradient(to right, black calc(100% - 48px), transparent), linear-gradient(black, black);
+  -webkit-mask-size: 100% calc(100% - 12px), 100% 12px; mask-size: 100% calc(100% - 12px), 100% 12px;
+  -webkit-mask-position: top, bottom; mask-position: top, bottom;
+  -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat;
+}
+.pipe-top { display: flex; align-items: center; flex-wrap: wrap; gap: var(--s2); margin-bottom: 12px; }
+.pipe-top > .pipe-more-right.ant-btn { margin-left: auto; padding-inline: 4px; white-space: nowrap; }
+/* 客户页看板上方只剩「→ 还有 N 列」一句（11-12）：右对齐一行小字，行高压到一行字，不像一行工具栏 */
+.pipe-top.pipe-top-hint { margin-bottom: var(--s1); }
+/* 滑到头：这一行照留（看板不上下跳），按钮藏起来、点不到（ProjectsView 还有列）。
+   antd 按钮是 transition: all，连 visibility 也过渡——变 hidden 要等过渡走完（约 0.2s），这期间按钮还看得见；
+   到头这一下不要过渡，立刻藏（11-12 用例偶发「visible ≠ hidden」就是这个） */
+.pipe-more-right.pipe-more-end { visibility: hidden; pointer-events: none; transition: none; }
+.pipe-top.pipe-top-hint > .pipe-more-right.ant-btn { height: auto; padding-block: 0; font-size: var(--fs-note); line-height: 20px; }
+.pipe-col { min-width: 0; background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-card); padding: var(--s3); min-height: 220px;
+  transition: background var(--t-fast) var(--ease), border-color var(--t-fast) var(--ease); }
+.pipe-h { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 6px; } /* 金额放不下就折到第二行，不截成「¥ 1,23…」（10-27，1280 宽五列时） */
+.pipe-h b { font-size: var(--fs-body); font-weight: 600; color: var(--ink); white-space: nowrap; flex: none; } /* 阶段名能自己改（6 字内），一行放下；挤的时候让右边的金额省略。列最窄 240，6 个字加张数放得下 */
+.pipe-dot { width: 8px; height: 8px; border-radius: 50%; align-self: center; flex: none; }
+.pipe-n { font-size: var(--fs-min); color: var(--text-muted); font-variant-numeric: tabular-nums; }
+/* 这一列压着多少钱。管道是拿来看钱怎么分布的，只数张数看不出这个 */
+.pipe-pending { margin-top: 2px; font-size: var(--fs-note); color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } /* 列头合计下一行：「含待核 N 单」（E-658 二），一行放不下「…」悬停看全 */
+.pipe-sum { margin-left: auto; font-size: var(--fs-note); font-weight: 600; color: var(--ink); font-variant-numeric: tabular-nums; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } /* 几种币种并排时可能放不下，悬停看全 */
+.pipe-bar { height: 3px; border-radius: 999px; opacity: 0.5; margin: var(--s2) 0 var(--s3); }
+.pipe-empty { padding: var(--s4) 0; text-align: center; color: var(--text-muted); font-size: var(--fs-note); }
+/* 客户页看板列底「再看 20 个」（11-12 每列各自取数）：左边写已显示几个 / 一共几个，右边次级小按钮；列最窄 240 一行放得下 */
+.pipe-more { display: flex; align-items: center; justify-content: space-between; gap: var(--s2); margin-top: var(--s2); }
+.pipe-more-n { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-min); color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.pipe-more > .ant-btn { flex: none; }
+.pipe-card { background: var(--panel); border: 1px solid var(--line); border-left: 3px solid var(--field-line); border-radius: var(--r-ctl);
+  padding: var(--s2) var(--s3); margin-bottom: var(--s2); cursor: grab; }
+.pipe-card:hover { border-color: var(--field-line); }
+/* 只看进度（市场角色、已分给圈外的人，P-看-06）：卡片照摆、点不进详情，不给手型 */
+.pipe-card.pipe-card-ro { cursor: default; }
+.pipe-card.pipe-card-ro:hover { border-color: var(--line); }
+.pipe-card:focus-visible { outline: 2px solid var(--brand); outline-offset: 1px; }
+.pipe-card-t { font-weight: 500; color: var(--ink); } /* 再加 .fulltext：一行、省略号、悬停看全文（11-04） */
+.pipe-card-m { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; column-gap: var(--s2); margin-top: var(--s1); }
+/* 列宽固定以后底行放不下金额 + 负责人：金额一行写完，负责人挤不下就折到下一行，再长就换行写完，不省略 */
+.pipe-card-a { font-weight: 600; color: var(--ink); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.pipe-card-o { font-size: var(--fs-note); color: var(--text-muted); min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* 每列先摆 50 张（2026-10-24），底下接着翻；列宽固定，卡片里的字折行写完，不撑宽列 */
+/* 客户看板（U-客户-06）：按客户属性分列，点卡片进客户页（不拖）。属性名管理员能自己加、可能很长：列头名字一行省略、悬停看全 */
+.cust-board .pipe-card { cursor: pointer; }
+/* 项目页改版（原型 pr.view / pr.filter / pr.more，11-15）：
+   看板 ⇄ 列表换上来的那一块淡入、轻轻上移落位；等筛选回包时每列两张骨架卡；回来的卡片依次落位；
+   列底「再看」接上的卡片滑入并淡亮一下（同 row-fresh 的亮法），看得出是刚加的。减弱动态时全站动画时长归零，不位移 */
+.proj-view-in { animation: proj-view-in var(--t-morph) var(--ease) both; }
+@keyframes proj-view-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+/* 等筛选回包（11-20）：卡片原地留着、整块变淡，晚 --t 才淡（快的回包看不见）；回来立刻复原。不再换成骨架卡。
+   transition 写全（拖动卡片那条 .pipe-card[data-card-id] 的 transform / box-shadow 也带上），不然被它盖掉没有延迟 */
+.pipe[aria-busy="true"] .pipe-card { opacity: .55; transition: opacity var(--t) var(--ease) var(--t), transform var(--t) var(--ease-spring), box-shadow var(--t) var(--ease); }
+.pipe-card-in { animation: pipe-card-in var(--t) var(--ease) calc(var(--stagger) * var(--i, 0)) both; }
+@keyframes pipe-card-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+.pipe-card-new { animation: pipe-card-in var(--t-morph) var(--ease) calc(var(--stagger) * var(--i, 0)) both, pipe-card-fresh 2s var(--ease) calc(var(--stagger) * var(--i, 0)) both; }
+@keyframes pipe-card-fresh { 0%, 55% { background-color: var(--brand-bg); } 100% { background-color: var(--panel); } }
+/* 看板拖动换进程（P-界面-45，原型 pr.drag / cu.board，projects/board-drag.tsx）：能拖的卡片手型是 grab，拖不了的照旧点进详情（手指）；
+   拖着的卡片浮起来跟手；目标列浅蓝底 + 虚线框，不能放的列（交付结清、流失、丢单）只给灰虚线；
+   被挡 / 缺必填弹回原处时左右晃一下；缺必填那张描一圈橙边，旁边长出补填小框（.board-gate） */
+.pipe .pipe-card:not([data-card-id]):not(.pipe-card-ro) { cursor: pointer; }
+.pipe-card[data-card-id] { user-select: none; -webkit-user-select: none; transition: transform var(--t) var(--ease-spring), box-shadow var(--t) var(--ease); }
+.pipe-card.is-dragging { position: relative; z-index: 5; cursor: grabbing; transition: none; box-shadow: var(--shadow-pop); }
+.pipe-card.is-bounced { animation: pipe-card-bounce var(--t-morph) var(--ease) 1; }
+@keyframes pipe-card-bounce { 0%, 100% { translate: 0; } 30% { translate: -4px 0; } 65% { translate: 3px 0; } }
+.pipe-card.is-gated { box-shadow: 0 0 0 1.5px var(--warning); }
+.pipe-col.is-drop { background: var(--brand-bg); outline: 1px dashed var(--brand); outline-offset: -1px; }
+.pipe-col.is-drop-no { outline: 1px dashed var(--field-line); outline-offset: -1px; }
+.board-gate { position: fixed; z-index: var(--z-pop); padding: var(--s3); background: var(--panel); border-radius: var(--r-card); box-shadow: var(--shadow-pop); border: 1px solid var(--line);
+  animation: board-gate-in var(--t-pop) var(--ease) both; transform-origin: left top; overflow-wrap: anywhere; }
+@keyframes board-gate-in { from { opacity: 0; scale: var(--pop-scale); } to { opacity: 1; scale: 1; } }
+.board-gate-t { color: var(--warning-text); font-weight: 600; }
+.board-gate-name { margin-top: var(--s1); font-size: var(--fs-note); color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.board-gate-list { margin: var(--s2) 0 0; padding-inline-start: 18px; }
+.board-gate-foot { display: flex; justify-content: flex-end; gap: var(--s2); margin-top: var(--s3); }
+@media (prefers-reduced-motion: reduce) { .pipe-card[data-card-id] { transition: none; } .pipe-card.is-bounced, .board-gate { animation: none !important; } }
+/* 减弱动态：时长归零还不够，排队的延迟（--stagger × 序）会让卡片空着等一会儿，整个不放 */
+@media (prefers-reduced-motion: reduce) { .proj-view-in, .pipe-card-in, .pipe-card-new { animation: none !important; } }
+.cust-board .pipe-h b { flex: 0 1 auto; min-width: 0; }
+.cust-board-meta { display: inline-flex; align-items: baseline; gap: var(--s1); min-width: 0; }
+.cust-board-page { display: flex; justify-content: flex-end; margin-top: var(--s3); }
+/* 客户表格「当前节点」（11-12 第 3 批）：标签宽到格子为止，放不下省略号（.clamp-1 是块级，这里改回行内块不撑满格） */
+.cust-node-tag { display: inline-block; vertical-align: middle; margin-inline-end: 0; }
+/* 企业版客户页「列表 / 看板」单独一行：只剩空库（筛选行不画）时市场角色那颗「客户列表 / 我分出去的」还这么摆 */
+.cust-view-seg { margin-bottom: var(--s3); }
+/* 筛选行最左那颗「列表 / 看板」（11-12 用户：「列表｜看板 放到和筛选栏一行，最左边」）：筛选组之外单独一格、不缩，
+   窄宽度筛选组自己折 / 收进「更多筛选」，它一直在第一行最左；高和筛选控件一样（32） */
+.list-view-seg { flex: none; display: flex; align-items: center; min-height: 32px; }
+/* UI-1208e B2 方案 C：市场角色「客户列表 / 我分出去的」= 纯白柔影胶囊，选中项换浅雾灰（外槽已是白，选中再白就看不出了）；两边同一个位置、同一个样子 */
+:root:root .mkt-seg-c { background: var(--panel); box-shadow: var(--sc-edge), var(--sc-bar-shadow); }
+:root:root .mkt-seg-c .ant-segmented-item-selected, :root:root .mkt-seg-c .ant-segmented-thumb { background: var(--hover); box-shadow: none; }
+/* 客户页看板视图筛选行右端那一格（customers/board-slot.ts）：只放分配、我分出去的、回到看板（「→ 还有 N 列」在看板上方，不进这一格）；排在「列」那一格之后，空着不占位 */
+.list-bar-end { order: 1; flex: none; display: flex; align-items: center; gap: var(--s2); min-height: 32px; }
+.list-bar-end:empty { display: none; }
+/* 客户页看板视图的工具行（C17）：外面没给筛选行那一格时（单独画看板），分配等按钮靠右摆在看板上面 */
+.cust-board-tool { display: flex; justify-content: flex-end; margin-bottom: var(--s3); }
+/* 阶段 / 进程筛选命中太多、没出结果时的那一句（customers/page.tsx 阶段太多） */
+.cust-too-many { margin-bottom: var(--s3); color: var(--text-muted); }
+/* 筛选组里量「折没折」的探针（components/CustomFilters.tsx useSqueezeRow）：那一格不显示、不占间距 */
+.ant-space-item:has(> .cf-probe) { display: none; }
+/* 客户页「新增项目」弹窗（U-客户-05）：带上的客户名一行，超长折行写完不撑宽弹窗 */
+.new-proj-carried { color: var(--text-muted); font-size: var(--fs-note); margin-bottom: var(--s3); overflow-wrap: anywhere; }
+/* 项目首页「新增项目」先选新客户 / 老客户（11-01）：两张整行可点的选项，说明长了折行 */
+.new-proj-pick { display: flex; flex-direction: column; gap: var(--s2); }
+.new-proj-opt { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); width: 100%; min-width: 0; padding: 12px 14px; text-align: start; font: inherit; color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: 10px; cursor: pointer; overflow-wrap: anywhere; }
+.new-proj-opt:hover:not(:disabled), .new-proj-opt:focus-visible { border-color: var(--brand); background: var(--brand-bg); }
+/* 分配的后果写在框里（原型 pr.assign / pr.autobatch）：一行一件事，前面一枚小标签；一起转走的项目一行一个、放不下省略、悬停看全 */
+.assign-sure { display: flex; flex-direction: column; gap: var(--s2); overflow-wrap: anywhere; }
+.assign-carry { display: flex; flex-direction: column; gap: var(--s1); margin-bottom: var(--s3); min-width: 0; overflow-wrap: anywhere; }
+.assign-sure .assign-carry { margin-bottom: 0; }
+.assign-carry-list { margin: 0; padding-inline-start: 18px; max-height: 160px; overflow-y: auto; }
+.assign-carry-list > li { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* 默认那一项（新客户，原型 pr.new）：一打开就亮着，回车即走 */
+.new-proj-opt.is-default { background: var(--brand-bg); }
+/* 选项里的名字 + 一行小字（projects/NewProjectFlow.tsx，原行内样式搬来） */
+.new-proj-opt-t { line-height: 1.4; padding: 2px 0; }
+.new-proj-opt-s { font-size: var(--fs-min); color: var(--text-muted); }
+/* 「给老客户开项目」挑客户框：下拉占满、下面一行说明 */
+.old-cust-pick { width: 100%; }
+.old-cust-pick-note { margin-top: var(--s2); font-size: var(--fs-min); color: var(--text-muted); }
+.new-proj-opt:disabled { cursor: progress; opacity: .6; }
+.new-proj-opt > .anticon { color: var(--text-muted); flex-shrink: 0; }
+.pipe-more.ant-btn { height: auto; min-height: 28px; white-space: normal; color: var(--brand); gap: 6px; }
+
+/* ---------- 「数据」页上的问数据 ----------
+   框是和首页同一个（components/AskBox），这里只管它周围那点间距和答案区。 */
+.askdata { margin-bottom: var(--s4); }
+.askdata-wait { margin-top: var(--s3); color: var(--text-muted); font-size: var(--fs-note); }
+.askdata-out { margin-top: var(--s3); }
+.askdata-q { font-size: var(--fs-note); color: var(--text-muted); margin-bottom: var(--s2); }
+
+/* ---------- ⌘K ----------
+   跳页和问一句共用一张单子。藏起来的快捷键等于不存在，所以左栏底下常驻一行提示。 */
+/* ⌘K 弹窗（PR2 外壳 g.feel，原型 sheet）：遮罩改淡（看得见底下那页，知道自己没离开）。
+   D-55（11-23 用户「删除……毛玻璃」）：面板实底 --pop-bg + 发丝圈 + 浮层阴影，遮罩不再模糊。
+   CommandBar 的 Modal 挂 rootClassName="cmdk-root"，只管这一张，别的弹窗不动。antd 的选择器两层类，前面垫 :root 压过它；面板 antd 6 叫 .ant-modal-container（5 叫 -content），两个都认 */
+:root .cmdk-root :is(.ant-modal-container, .ant-modal-content) {
+  background: var(--pop-bg); border-radius: var(--r-pop);
+  box-shadow: 0 0 0 0.5px color-mix(in srgb, var(--ink) 10%, transparent), var(--shadow-pop);
+}
+:root .cmdk-root .ant-modal-mask { background: color-mix(in srgb, var(--ink) 18%, transparent); }
+.cmdk-in { display: flex; align-items: center; gap: var(--s2); padding: var(--s3) var(--s4); border-bottom: 1px solid var(--line); color: var(--text-muted); }
+.cmdk-in input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; font: inherit; font-size: var(--fs-section); color: var(--ink); }
+.cmdk-in input::placeholder { color: var(--text-faint); }
+.cmdk-list { max-height: 320px; overflow: auto; padding: var(--s2); }
+.cmdk-row { display: flex; align-items: baseline; gap: var(--s3); width: 100%; text-align: left; border: 0; background: none;
+  padding: var(--s2) var(--s3); border-radius: var(--r-ctl); cursor: pointer; font: inherit; }
+.cmdk-row b { flex: none; font-weight: 500; color: var(--ink); }
+.cmdk-row span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-note); color: var(--text-muted); }
+.cmdk-row-on { background: var(--brand-bg); }
+/* 高亮是同一块底色在行间滑（CommandBar 的 layoutId="cmdk-on"，PR2 外壳 g.cmdk）：行自己不再上底色，字压在那块上面。
+   「问一句」那一行不在 .cmdk-item 里，没有滑块，照旧自己上底色 */
+.cmdk-item > .cmdk-row { position: relative; }
+.cmdk-item > .cmdk-row-on { background: transparent; }
+.cmdk-on-bg { position: absolute; inset: 0; border-radius: var(--r-ctl); background: var(--brand-bg); z-index: 0; pointer-events: none; }
+.cmdk-item > .cmdk-row > :not(.cmdk-on-bg) { position: relative; z-index: 1; }
+/* 企业版全局搜索（U-项目-04）：分组小标题；搜到的名字可能很长，名字和附注一起省略，不撑出横滚 */
+.cmdk-sec { padding: var(--s2) var(--s3) var(--s1); font-size: var(--fs-min); color: var(--text-faint); }
+/* ⌘K 搜不到（11-03 C10-2）：输入已在 lib/cmdk.ts 截断，这里只兜一手不撑出横滚 */
+.cmdk-sec.cmdk-none { font-size: var(--fs-note); color: var(--text-muted); overflow-wrap: anywhere; }
+/* 录回款少于应收（A5-4）：黄字一句，不拦保存 */
+.pay-short-hint { margin-top: 6px; color: var(--warning-text); font-size: var(--fs-note); overflow-wrap: anywhere; }
+.cmdk-row.cmdk-hit b { flex: 0 1 auto; min-width: 0; max-width: 60%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cmdk-foot { padding: var(--s2) var(--s4); border-top: 1px solid var(--line); font-size: var(--fs-min); color: var(--text-muted); }
+.cmdk-foot kbd { font-size: var(--fs-min); background: var(--hover); border: 1px solid var(--line); border-bottom-width: 2px; border-radius: var(--r-ctl); padding: 0 5px; }
+/* 左栏底部那行「⌘K 跳转 / 提问」 */
+
+/* ---------- 设置：左目录 ----------
+   五项里有两项只有管理员看得到，横着排页签时两种人看到的宽度都不一样；
+   竖着排还能给每项留一句说明——只有名字的话，「业务配置」是个谜。 */
+/* max-width：直接打开 /settings 是整页，外接屏上表单 380 宽、白卡片却拉满一千多 */
+.set { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: var(--s5); align-items: start; max-width: 1040px; }
+.set-nav { display: flex; flex-direction: column; gap: 2px; position: sticky; top: var(--s4); }
+
+/* 设置里的搜索框。项数到八个之后，「我知道那个开关叫什么、但不知道在哪一栏」才是最常见的一次来访 */
+.set-search { width: 100%; margin-bottom: 10px; padding: 7px 10px; font: inherit; font-size: var(--fs-note);
+  color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-ctl); outline: 0;
+  transition: border-color var(--t-fast) var(--ease); }
+.set-search:focus { border-color: var(--text-faint); }
+.set-search::placeholder { color: var(--text-faint); }
+.set-nav-g { display: flex; flex-direction: column; gap: 2px; }
+.set-nav-g + .set-nav-g { margin-top: 14px; }
+.set-nav-h { padding: 0 10px 6px; font-size: var(--fs-min); font-weight: 600; color: var(--text-faint); letter-spacing: 0.3px; }
+.set-nav-empty { padding: 8px 10px; font-size: var(--fs-note); color: var(--text-muted); }
+/* 快捷键那一栏 */
+.keymap { display: flex; flex-direction: column; gap: 8px; }
+.keymap-row { display: flex; align-items: baseline; gap: 12px; }
+.keymap-keys { flex: none; display: flex; gap: 4px; min-width: 116px; }
+.keymap-keys kbd { font-family: var(--font-mono); font-size: var(--fs-min); color: var(--text-muted);
+  background: var(--hover); border: 1px solid var(--line); border-bottom-width: 2px; border-radius: var(--r-ctl); padding: 1px 6px; }
+.keymap-row span { font-size: var(--fs-note); color: var(--ink); }
+.set-nav-i { display: block; width: 100%; text-align: left; border: 0; background: none; cursor: pointer; font: inherit;
+  padding: var(--s2) var(--s3); border-radius: var(--r-ctl); }
+.set-nav-i:hover { background: var(--hover); }
+.set-nav-i.on { background: var(--nav-on-bg); color: var(--nav-on-fg); }
+/* 卡片改进（11-23）页面底改白以后，白块（--nav-on-bg）压在白底上看不出选中的是哪栏：浅色下改铺 --hover 浅灰；暗黑的 --nav-on-bg 是品牌浅底，本来就认得出，不动 */
+:root:not([data-mode="dark"]) .set-nav-i.on { background: var(--hover); }
+/* 鼠标点过的项不留 :focus 底色，只有当前项（.on）高亮；键盘 Tab 到的仍有 :focus-visible 轮廓（12-07） */
+.set-nav-i:focus:not(:focus-visible):not(:hover):not(.on) { background: none; outline: none; }
+.set-nav-i b { display: block; font-weight: 500; color: var(--ink); }
+.set-nav-i.on b { color: var(--brand-deep); font-weight: 600; }
+.set-nav-i span { display: block; margin-top: 1px; font-size: var(--fs-note); color: var(--text-muted); }
+/* 每一栏的正文宽度是**同一个数**：原来 380 / 620 / 720 各写各的，
+   于是切一次页签，里面那一列的宽度就变一次。表格那两栏（团队成员、操作日志）不受它管——
+   表格是数据，宽度该由列决定 */
+.set-col { max-width: 680px; }
+.set-body { min-width: 0; background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-card); padding: var(--s4); }
+@media (max-width: 767px) {
+  /* 窄屏下目录压到正文上面，**仍然是单列**——横过来会变成一排挤不下的页签 */
+  .set { grid-template-columns: minmax(0, 1fr); }
+  .set-nav { position: static; }
+  .set-body { padding: var(--s3); }
+  .set-body .ant-card-head { padding: 0 var(--s3); }
+  .set-body .ant-card-body { padding: var(--s3); }
+}
+/* 组织规则一条（settings/OrgTab.tsx）：开关 | 名字，说明在名字下面；min-width:0 + 断行，长说明不横向撑出 */
+.org-rules { display: grid; gap: 12px; min-width: 0; }
+.org-rule { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 8px; row-gap: 2px; align-items: center; min-width: 0; }
+.org-rule-name { min-width: 0; overflow-wrap: anywhere; }
+.org-rule-say { grid-column: 2; margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.org-rule-sub { grid-column: 2; margin-top: 8px; }
+/* 起算时刻只读行（SinceLines.tsx）：一行放不下「…」，悬停看全文；开关总览删除时误带走了这条底层规则 */
+.since-line { display: block; margin: 6px 0 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-min); }
+.org-rule > .since-line { grid-column: 2; margin: 0; }
+/* 「历史数据起算日期」（settings/HistoryFromRow.tsx）：值、生效时刻各占一行、放不下「…」，悬停看全文；说明可折行 */
+.org-hist-line { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* 起算日期这行只放「日期 起算 · 已到/未到」，状态紧跟日期；说明在 .org-hist-note 里。390 宽放不下时允许折行，不再把句尾的状态截掉 */
+.org-hist-from-line { white-space: normal; overflow-wrap: anywhere; }
+.org-hist-ctl { margin-top: 6px; }
+.org-hist-date { width: 160px; }
+.org-hist-note { margin: 4px 0 0; overflow-wrap: anywhere; }
+.org-hist-err { margin: 4px 0 0; color: var(--danger-text); }
+.org-hist-since { margin-top: 4px; }
+/* 项目模式卡里单摆的一条开关（「仅记录用」两条，X-147）：和上下几行一样隔 16px */
+.org-rule-gap { margin-bottom: 16px; }
+.nurture-hide-panel { display: block; }
+.nurture-hide-list { margin: 4px 0 8px; padding-left: 18px; }
+.nurture-hide-item { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.nurture-hide-msg { margin-top: 6px; }
+@media (max-width: 767px) {
+  /* 手机上说明从开关底下起、占满整行 */
+  .org-rule-say, .org-rule-sub, .org-rule > .since-line { grid-column: 1 / -1; }
+}
+
+/* ---------- 空状态 ----------
+   antd 默认那个「暂无数据」只说「没有」。第一次打开的人要知道的是「接下来做什么」，
+   所以这里是：一句这是什么、一句为什么有用、一排能点的动作。见 components/EmptyState.tsx */
+.empty-state { padding: 52px 24px; text-align: center; }
+.empty-state-t { font-size: var(--fs-section); font-weight: 600; color: var(--ink); }
+.empty-state-h { margin: 6px auto 0; max-width: 440px; font-size: var(--fs-note); line-height: 1.7; color: var(--text-muted); }
+.empty-state-a { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; margin-top: 18px; }
+/* 中栏空态里那个动作。中栏只有 312px，放不下按钮，用一条链接 */
+
+/* 空首页上那排能直接点的问题。比说明文字更该占这个位置——
+   第一次进来的人需要的是一个能点的起点，不是用法讲解 */
+.cli-welcome-q { display: flex; flex-wrap: wrap; gap: 8px; margin: 16px 0 14px; }
+/* home.hero：示例跟在问候后面一条条浮上来（一档 --stagger）。只填起始帧（backwards）：
+   填终帧会把 transform 钉死，悬停抬 3px 那条就不灵了 */
+.cli-welcome-q > .cli-q {
+  animation: cli-q-in var(--t) var(--ease) backwards;
+  animation-delay: calc(var(--stagger) * var(--q-i, 1));
+}
+.cli-welcome-q > .cli-q:nth-child(2) { --q-i: 2; }
+.cli-welcome-q > .cli-q:nth-child(3) { --q-i: 3; }
+.cli-welcome-q > .cli-q:nth-child(n+4) { --q-i: 4; }
+@keyframes cli-q-in { from { opacity: 0; transform: translateY(8px); } }
+/* home.hero：示例飞进输入框时那个克隆（home-look.ts 飞进去 挂在 body 上）：不抬、不带阴影 */
+.cli-q-fly { transform: none; box-shadow: none; }
+/* home.threads：对话列表顶上先占一行（还没落库的这条），轻轻弹进来 */
+.chat-row-new { animation: chat-row-in var(--t) var(--ease-spring) backwards; cursor: default; }
+@keyframes chat-row-in { from { opacity: 0; transform: translateY(-6px) scale(0.96); } }
+.cli-q { font: inherit; font-size: var(--fs-note); color: var(--ink); background: var(--panel); border: 1px solid var(--border); border-radius: 999px; padding: 6px 13px; cursor: pointer; transition: border-color var(--t-fast) var(--ease), background var(--t-fast) var(--ease); }
+.cli-q:hover { border-color: var(--brand); color: var(--brand); }
+/* ↑↓ 选中的那条。只靠 hover 的话键盘走到哪儿是看不见的 */
+.cli-q-on { border-color: var(--brand); color: var(--brand); background: var(--brand-bg); }
+/* 回答后面那排追问。缩进和回答对齐，看得出是「接着这一段」而不是新的一轮 */
+.cli-next { display: flex; flex-wrap: wrap; gap: var(--s2); margin-top: var(--s3); padding-left: 20px; }
+
+/* ---------- 条款页（设计稿 21/LOW-FREQUENCY）----------
+   注册前没登录也要能读，所以它在应用壳外面；但颜色、字号、圆角全部走同一套 token，
+   不自己另画一份。左目录固定，正文跟着滚。 */
+.legal { min-height: 100vh; background: var(--panel); color: var(--ink); }
+.legal-top { display: flex; align-items: center; gap: var(--s3); max-width: 1080px; margin: 0 auto;
+  padding: var(--s4) var(--s5); border-bottom: 1px solid var(--line-soft); }
+.legal-mark { display: inline-flex; align-items: center; gap: var(--s2); }
+.legal-mark b { font-size: var(--fs-section); font-weight: 600; }
+.legal-top-n { margin-left: auto; display: flex; align-items: center; gap: var(--s4); font-size: var(--fs-note); color: var(--text-muted); }
+.legal-top-n a:hover { color: var(--brand); }
+.legal-back { color: var(--brand); }
+.legal-wrap { max-width: 1080px; margin: 0 auto; padding: var(--s6) var(--s5) 80px; }
+.legal-h { font-size: var(--fs-title); font-weight: 600; margin: 0 0 var(--s1); letter-spacing: -0.2px; }
+.legal-date { color: var(--text-muted); font-size: var(--fs-note); margin-bottom: var(--s6); }
+.legal-cols { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: var(--s6); align-items: start; }
+.legal-toc { position: sticky; top: var(--s5); display: flex; flex-direction: column; gap: var(--s1); }
+.legal-toc a { padding: 6px 10px; border-radius: var(--r-ctl); color: var(--text-muted); font-size: var(--fs-note); line-height: 1.5; }
+.legal-toc a:hover { background: var(--hover); color: var(--ink); }
+.legal-toc a.on { background: var(--brand-bg); color: var(--brand-deep); font-weight: 500; }
+.legal-body { font-size: var(--fs-body); line-height: 1.85; color: var(--ink-soft); max-width: 720px; }
+.legal-body h2 { font-size: var(--fs-section); font-weight: 600; color: var(--ink); margin: var(--s6) 0 var(--s2); scroll-margin-top: var(--s5); }
+.legal-body h2:first-child { margin-top: 0; }
+.legal-body p { margin: 0 0 var(--s3); }
+.legal-body ul { margin: 0 0 var(--s3); padding-left: 22px; }
+.legal-body li { margin: 2px 0; }
+.legal-body a { color: var(--brand); }
+/* 窄屏：目录压到正文上面，横着排成一行 */
+@media (max-width: 767px) {
+  .legal-cols { grid-template-columns: minmax(0, 1fr); gap: var(--s4); }
+  .legal-toc { position: static; flex-direction: row; flex-wrap: wrap; }
+}
+
+/* 刚建出来的那一行：亮一下再退回去。两秒够看见，又不至于留在那儿碍眼。
+   用 background-color 从品牌浅底退到表格底色，不动尺寸——列表在动的时候最怕行高跳。
+   退到 --panel 而不是透明：名字列和操作列固定着（sticky），底色一透明，
+   横滚过的正文就从它们底下透出来，亮起的那一行反而认不出是谁。 */
+.row-fresh > td { animation: row-fresh 2s var(--ease) 1 both; }
+@keyframes row-fresh {
+  0% { background-color: var(--brand-bg); }
+  55% { background-color: var(--brand-bg); }
+  100% { background-color: var(--panel); }
+}
+
+/* 骨架条（components/Skeleton.tsx，PR2 外壳；以后页签 / 页面切换先出它、数据到了再淡入，原型 g.tabswitch）。
+   浅灰圆角条 + 一道很淡的光从右往左扫过去；条宽三档轮着（100 / 86 / 72%），看着像一段段文字而不是一堵墙。
+   出现时只淡入，不位移（--t-fast）。减弱动态下不扫光，静止的灰条（文件末尾那段 @media） */
+.skel { display: flex; flex-direction: column; gap: var(--skel-gap, 10px); animation: crm-pop-fade-in var(--t-fast) var(--ease) both; }
+.skel-bar { height: var(--skel-h, 12px); border-radius: var(--r-ctl); background: linear-gradient(90deg, var(--hover) 0%, color-mix(in srgb, var(--hover) 35%, var(--panel)) 40%, var(--hover) 80%); background-size: 300% 100%; animation: skel-sweep 1.4s linear infinite; }
+.skel-bar:nth-child(3n + 2) { width: 86%; }
+.skel-bar:nth-child(3n) { width: 72%; }
+@keyframes skel-sweep { from { background-position: 100% 0; } to { background-position: -50% 0; } }
+
+/* 骨架屏晚 180ms 再出现：这段时间内页面要是已经好了，就一眼都不会看见它。
+   原来快的那几页也会闪一下灰块，闪一下比等一下更像出了问题。 */
+.app-loading { animation: app-loading-in var(--t) var(--ease) var(--t) both; }
+/* 通用正文骨架的标题条（原来写在 (app)/loading.tsx 的行内样式，PR-A 挪到 SlotSkeleton；11-24 二轮起 loading.tsx 撤了） */
+.slot-skel-title { max-width: 420px; margin-bottom: 20px; }
+@keyframes app-loading-in { from { opacity: 0; } to { opacity: 1; } }
+
+

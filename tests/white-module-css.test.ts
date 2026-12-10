@@ -1,9 +1,10 @@
 /** 白色模块（12-07 客户页起）：详情各卡无描边、圆角 = --r-pop、白底 = --shell-card-bg、外层底色 = 左导航底；列表表格的线还在 */
+import { 读全局样式 } from "./css-read";
 import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 
-const css = fs.readFileSync(path.join(process.cwd(), "src/app/globals.css"), "utf8");
+const css = 读全局样式();
 const 段 = css.slice(css.indexOf("白色模块（12-07"));
 
 describe("白色模块样式", () => {

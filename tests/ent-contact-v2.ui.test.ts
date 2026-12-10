@@ -1,3 +1,4 @@
+import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
 import path from "node:path";
@@ -90,7 +91,7 @@ afterAll(async () => { await browser?.close(); });
 async function open(画: "__表单" | "__不能挂" | "__挂靠" | "__挂靠头" | "__合成灰" | "__主号" | "__新建" | "__编无名" | "__职务" | "__职务老" | "__非企业" | "__回收站" | "__联系人页", width = 1024) {
   const page = await browser.newPage({ viewport: { width, height: 900 } }); page.setDefaultTimeout(5000);
   await page.route("http://cv2.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
-  await page.goto("http://cv2.test"); await page.addStyleTag({ path: path.resolve("src/app/globals.css") });
+  await page.goto("http://cv2.test"); await page.addStyleTag({ content: 读全局样式() });
   await page.addStyleTag({ path: path.resolve("src/app/(app)/customers/merge.css") }); await page.addScriptTag({ content: bundle });
   await page.evaluate(f => (window as unknown as Record<string, () => void>)[f](), 画);
   return page;

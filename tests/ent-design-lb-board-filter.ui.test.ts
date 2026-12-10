@@ -4,6 +4,7 @@
  *   市场管理客户页（我分出去的）看板：筛选在 .pipe-top，「全部成员 / 全部创建人 / 全部进程」占位字和「全部阶段」一个颜色（墨色，不是 faint）
  *   销售客户页看板：筛选行照旧是 .list-bar（看板体换掉表格），占位字墨色
  */
+import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
 import path from "node:path";
@@ -99,7 +100,7 @@ async function 开(包: string, w: number, 参: Record<string, unknown> = {}): P
   await page.route("http://design-lb.test/**", (r) => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><style>body{margin:0}</style><div id='root'></div>" }));
   await page.goto("http://design-lb.test/customers");
   await page.evaluate(() => { localStorage.setItem("projects-view", JSON.stringify("看板")); });
-  await page.addStyleTag({ path: path.resolve("src/app/globals.css") });
+  await page.addStyleTag({ content: 读全局样式() });
   await page.addStyleTag({ content: "#root{margin-left:220px;padding:22px 26px}" });
   await page.addScriptTag({ content: 包 });
   await page.evaluate((x) => (window as unknown as { __render: (x: object) => void }).__render(x), 参);

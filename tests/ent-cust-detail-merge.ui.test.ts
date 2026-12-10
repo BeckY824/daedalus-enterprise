@@ -1,3 +1,4 @@
+import { 读全局样式, 读样式文件 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
 import path from "node:path";
@@ -165,7 +166,7 @@ async function 开(width: number, o: 参 = {}, height = 800) {
   const errors: string[] = [];
   page.on("pageerror", e => errors.push(e.message));
   await page.route("http://cust-merge.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><style>body{margin:0}</style><div id='root'></div>" }));
-  await page.goto("http://cust-merge.test/customers/a" + (o.hash ?? "")); await page.addStyleTag({ path: path.resolve("src/app/globals.css") });
+  await page.goto("http://cust-merge.test/customers/a" + (o.hash ?? "")); await page.addStyleTag({ content: 读全局样式() });
   await page.addScriptTag({ content: bundle });
   await 画(page, o);
   return { page, errors };
@@ -207,7 +208,7 @@ it("受限客户详情：搬来的待办、计划带「从 乙 接手带来」�
   page.on("pageerror", e => errors.push(e.message));
   try {
     await page.route("http://cust-merge.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><style>body{margin:0}</style><div id='root'></div>" }));
-    await page.goto("http://cust-merge.test/customers/a"); await page.addStyleTag({ path: path.resolve("src/app/globals.css") }); await page.addScriptTag({ content: bundle });
+    await page.goto("http://cust-merge.test/customers/a"); await page.addStyleTag({ content: 读全局样式() }); await page.addScriptTag({ content: bundle });
     for (const w of [1280, 375]) {
       await page.setViewportSize({ width: w, height: 800 });
       await page.evaluate(() => (window as unknown as { __renderR: (o: object) => void }).__renderR({ 带标: true }));
@@ -875,7 +876,7 @@ it("受限客户详情（只负责项目的人）：页头「仅项目」+ 只�
   page.on("pageerror", e => errors.push(e.message));
   try {
     await page.route("http://cust-merge.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><style>body{margin:0}</style><div id='root'></div>" }));
-    await page.goto("http://cust-merge.test/customers/a"); await page.addStyleTag({ path: path.resolve("src/app/globals.css") }); await page.addScriptTag({ content: bundle });
+    await page.goto("http://cust-merge.test/customers/a"); await page.addStyleTag({ content: 读全局样式() }); await page.addScriptTag({ content: bundle });
     const 画R = async (o: { 删?: boolean; 公司名?: string; 空?: boolean } = {}) => {
       await page.evaluate(a => (window as unknown as { __renderR: (o: object) => void }).__renderR(a), o as object);
       await page.getByTestId("restricted-customer-detail").waitFor();
@@ -922,7 +923,7 @@ it("受限客户详情：被并走的项目（B 不是客户负责人）也摆�
   page.on("pageerror", e => errors.push(e.message));
   try {
     await page.route("http://cust-merge.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><style>body{margin:0}</style><div id='root'></div>" }));
-    await page.goto("http://cust-merge.test/customers/a"); await page.addStyleTag({ path: path.resolve("src/app/globals.css") }); await page.addStyleTag({ path: path.resolve("src/app/(app)/customers/merge.css") }); await page.addScriptTag({ content: bundle });
+    await page.goto("http://cust-merge.test/customers/a"); await page.addStyleTag({ content: 读全局样式() }); await page.addStyleTag({ path: path.resolve("src/app/(app)/customers/merge.css") }); await page.addScriptTag({ content: bundle });
     for (const w of [1280, 390]) {
       await page.setViewportSize({ width: w, height: 844 });
       await page.evaluate(() => (window as unknown as { __renderR: (o: object) => void }).__renderR({}));
@@ -947,7 +948,7 @@ it("受限客户详情：最后一个项目退回公海后回客户列表、带�
   page.on("pageerror", e => errors.push(e.message));
   try {
     await page.route("http://cust-merge.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><style>body{margin:0}</style><div id='root'></div>" }));
-    await page.goto("http://cust-merge.test/customers/a"); await page.addStyleTag({ path: path.resolve("src/app/globals.css") }); await page.addScriptTag({ content: bundle });
+    await page.goto("http://cust-merge.test/customers/a"); await page.addStyleTag({ content: 读全局样式() }); await page.addScriptTag({ content: bundle });
     for (const [两个, 去处] of [[false, "/customers"], [true, "/customers/a"]] as const) {
       await page.evaluate(a => { const w = window as unknown as { __renderR: (o: object) => void; __去?: string }; w.__去 = undefined; w.__renderR(a); }, { 两个 });
       await page.getByTestId("restricted-customer-detail").waitFor();
@@ -970,7 +971,7 @@ it("[3703 实操 11-21] 从通知带 ?giveup=1 跳到客户详情、这条没有
   const page = await browser.newPage({ viewport: { width: 390, height: 812 } }); page.setDefaultTimeout(5000);
   const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
   await page.route("http://cust-merge.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><style>body{margin:0}</style><div id='root'></div>" }));
-  await page.goto("http://cust-merge.test/customers/a?project=p1&giveup=1"); await page.addStyleTag({ path: path.resolve("src/app/globals.css") }); await page.addScriptTag({ content: bundle });
+  await page.goto("http://cust-merge.test/customers/a?project=p1&giveup=1"); await page.addStyleTag({ content: 读全局样式() }); await page.addScriptTag({ content: bundle });
   try {
     await 画(page, { 地址: "project=p1&giveup=1" });
     // p1：不在公海、没异常、客户在自己名下、没有放弃入口 → 告示块不画
@@ -1284,7 +1285,7 @@ for (const 色 of ["light", "dark"] as const) {
       const { page, errors } = await 开(w, { 多: true, 八人: true }, 900);
       try {
         if (色 === "dark") {
-          for (const f of ["antd-dark.css", "dark.css"]) await page.addStyleTag({ path: path.resolve("src/app", f) });
+          for (const f of ["antd-dark.css", "dark.css"]) await page.addStyleTag({ content: 读样式文件(f) });
           await page.evaluate(() => { document.documentElement.dataset.mode = "dark"; });
         }
         await page.locator(".cd-pj-pills").first().waitFor();
@@ -1321,7 +1322,7 @@ for (const 色 of ["light", "dark"] as const) {
         const { page, errors } = await 开(w, { 名们: 合同号们, 单 });
         try {
           if (色 === "dark") {
-            for (const f of ["antd-dark.css", "dark.css"]) await page.addStyleTag({ path: path.resolve("src/app", f) });
+            for (const f of ["antd-dark.css", "dark.css"]) await page.addStyleTag({ content: 读样式文件(f) });
             await page.evaluate(() => { document.documentElement.dataset.mode = "dark"; });
           }
           await page.waitForTimeout(100);
@@ -1432,7 +1433,7 @@ const 排版量 = (page: Page) => page.evaluate(() => {
 });
 const 上色 = async (page: Page, 色: "light" | "dark") => {
   if (色 !== "dark") return;
-  for (const f of ["antd-dark.css", "dark.css"]) await page.addStyleTag({ path: path.resolve("src/app", f) });
+  for (const f of ["antd-dark.css", "dark.css"]) await page.addStyleTag({ content: 读样式文件(f) });
   await page.evaluate(() => { document.documentElement.dataset.mode = "dark"; });
 };
 for (const 色 of ["light", "dark"] as const) {

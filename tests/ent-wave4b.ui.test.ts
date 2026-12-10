@@ -6,6 +6,7 @@
  *   - 列表页脚写单位（统计 P2-2，公海页）：给了 单位 就替换「共 N 条」
  *   - 首页（没配 AI）摆待复核（节点 P2-3）：VerifyInbox 在首页待办区
  */
+import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
 import path from "node:path";
@@ -51,7 +52,7 @@ async function 开(画: string, 参: unknown, width: number, 上次?: string): P
   const page = await browser.newPage({ viewport: { width, height: 860 } }); page.setDefaultTimeout(5000);
   const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
   await page.route("http://wave4b.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><style>body{margin:0}</style><div id='root'></div>" }));
-  await page.goto("http://wave4b.test"); await page.addStyleTag({ path: path.resolve("src/app/globals.css") });
+  await page.goto("http://wave4b.test"); await page.addStyleTag({ content: 读全局样式() });
   if (上次) await page.evaluate(v => localStorage.setItem("cust-transfer-last", v), 上次);
   await page.addScriptTag({ content: 包 });
   await page.evaluate(([f, x]) => (window as unknown as Record<string, (x: unknown) => void>)[f as string](x), [画, 参] as const);

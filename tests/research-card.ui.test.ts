@@ -8,6 +8,7 @@
  *   3. 跑完「存进客户」先列库里像的那几位，点了才存；存好以后变成「已存进」
  *   4. Windows 那三个坑：减弱动态时转圈不停（放慢）、扫光撤掉；数字不用等宽字体；没有 500 字重
  */
+import { 读全局样式 } from "./css-read";
 import { beforeAll, afterAll, it, expect } from "vitest";
 import { build } from "esbuild";
 import fs from "node:fs";
@@ -20,7 +21,7 @@ import { 合成真实性 } from "@/lib/research/verify/rules";
 
 let browser: Browser;
 let bundle: string;
-const css = [fs.readFileSync(path.resolve("src/app/globals.css"), "utf8"), fs.readFileSync(path.resolve("src/components/research/research.css"), "utf8")].join("\n");
+const css = [读全局样式(), fs.readFileSync(path.resolve("src/components/research/research.css"), "utf8")].join("\n");
 
 const 官网 = "https://lumora-trading.example/about";
 const 事件: 研究事件[] = [

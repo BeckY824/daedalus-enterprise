@@ -14,6 +14,7 @@
  *   拖动   把手 / 头一行空白处拖，四边留 8；刷新记得、双击复位、窗口缩小收回；方向键挪；存储不能用照样拖
  * 认元素用 role / 文字；只有我们自己的类（dock-float、ai-fab）才按类找。
  */
+import { 读全局样式 } from "./css-read";
 import { beforeAll, afterAll, describe, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
 import path from "node:path";
@@ -89,7 +90,7 @@ async function 开(宽 = 1280, 少动 = false, 址 = "/customers"): Promise<{ pa
   page.on("pageerror", (e) => errors.push(e.message));
   await page.route("http://ent.test/**", (r) => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
   await page.goto(`http://ent.test${址}`);
-  await page.addStyleTag({ path: path.resolve("src/app/globals.css") });
+  await page.addStyleTag({ content: 读全局样式() });
   await page.addScriptTag({ content: 包 });
   await page.getByRole("button", { name: "打开 AI 对话" }).waitFor();
   return { page, errors };
@@ -358,7 +359,7 @@ describe("AI 浮窗（P-界面-39）", () => {
     try {
       await page.route("http://ent.test/**", (r) => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
       await page.goto("http://ent.test/settings");
-      await page.addStyleTag({ path: path.resolve("src/app/globals.css") });
+      await page.addStyleTag({ content: 读全局样式() });
       await page.addScriptTag({ content: 包 });
       await page.getByRole("button", { name: "下一页" }).waitFor();
       expect(await page.getByRole("button", { name: "打开 AI 对话" }).count(), "设置页不摆浮标").toBe(0);
@@ -477,7 +478,7 @@ describe("AI 浮窗（P-界面-39）", () => {
       expect(await page.evaluate(() => localStorage.getItem("ai-float-pos:qa"))).toBeTruthy();
       // 刷新（同一个人、同一台）：还在左上角
       await page.reload();
-      await page.addStyleTag({ path: path.resolve("src/app/globals.css") });
+      await page.addStyleTag({ content: 读全局样式() });
       await page.addScriptTag({ content: 包 });
       await 打开(page);
       expect(await 框()).toMatchObject({ x: 8, y: 8 });

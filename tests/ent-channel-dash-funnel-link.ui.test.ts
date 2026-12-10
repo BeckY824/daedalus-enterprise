@@ -1,3 +1,4 @@
+import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
 import path from "node:path";
@@ -32,7 +33,7 @@ async function open(width: number, n = 3) {
   const page = await browser.newPage({ viewport: { width, height: 900 } }); page.setDefaultTimeout(5000);
   const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
   await page.route("http://dash.test/**", r => r.fulfill({ contentType: "text/html", body: `<meta charset='utf-8'><div id='root' style='width:${width - 268}px;padding:0 24px;margin-left:220px'></div>` }));
-  await page.goto("http://dash.test"); await page.addStyleTag({ path: path.resolve("src/app/globals.css") });
+  await page.goto("http://dash.test"); await page.addStyleTag({ content: 读全局样式() });
   await page.evaluate((x) => { (window as unknown as { __n: number }).__n = x; }, n);
   await page.addScriptTag({ content: bundle });
   await page.locator(".chan-dash-fun").waitFor();

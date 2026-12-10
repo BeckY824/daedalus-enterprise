@@ -9,6 +9,7 @@
  *   减弱动态：灰条不扫光
  *   1024 宽：不横滚
  */
+import { 读全局样式 } from "./css-read";
 import { beforeAll, afterAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
 import path from "node:path";
@@ -52,7 +53,7 @@ async function 打开(宽 = 1280, 少动 = false): Promise<{ page: Page; errors:
   const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
   await page.route("http://skel.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
   await page.goto("http://skel.test/customers");
-  await page.addStyleTag({ path: path.resolve("src/app/globals.css") });
+  await page.addStyleTag({ content: 读全局样式() });
   await page.addScriptTag({ content: bundle });
   await page.getByText("甲客户0").waitFor();
   return { page, errors };

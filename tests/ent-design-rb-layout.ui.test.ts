@@ -10,6 +10,7 @@
  *   任务：卡头「全部待办（N）」、日期 smartTime（悬停全时间）、逾期 0 灰、卡悬停只换底
  *   各宽度 1024 / 1280 / 1366 / 390 + 长数据：不横滚、数字没被盖（elementFromPoint）、卡头 48
  */
+import { 读全局样式 } from "./css-read";
 import { beforeAll, afterAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
 import path from "node:path";
@@ -110,7 +111,7 @@ async function 打开(页: 页, width = 1280, 布局?: "board", 面板 = false, 
   const 壳 = `<div class='${面板 ? "shell-dock-open " : ""}has-ai-fab'><main class='main app-content'><div id='root'></div></main></div>`;
   await page.route("http://ent.test/**", r => r.fulfill({ contentType: "text/html", body: `<!doctype html><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><style>body{margin:0}</style>${壳}` }));
   await page.goto("http://ent.test/overview");
-  await page.addStyleTag({ path: path.resolve("src/app/globals.css") });
+  await page.addStyleTag({ content: 读全局样式() });
   await page.addStyleTag({ content: 手 ? ".app-content{display:block}" : `.app-content{display:block;margin-left:220px;padding:22px 26px${面板 ? ";margin-right:380px" : ""}}` });
   await page.addScriptTag({ content: bundle });
   await page.evaluate((x) => (window as unknown as { __画: (o: unknown) => void }).__画(x), { 页, 布局, ...另 });

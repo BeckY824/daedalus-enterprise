@@ -6,6 +6,7 @@
  *   - 被挡（已被处理）：原因就地写在那一行
  *   - 市场同事：只看「我交的」，只有客户编号 / 时间 / 状态 / 结果，没有任何键；销售（两份都空）：整栏不出现
  */
+import { 读全局样式, 读样式文件 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
 import path from "node:path";
@@ -66,7 +67,7 @@ async function 开(bundle: string, width: number): Promise<{ page: Page; errors:
   const page = await browser.newPage({ viewport: { width, height: 900 } }); page.setDefaultTimeout(5000);
   const errors: string[] = []; page.on("pageerror", (e) => errors.push(e.message));
   await page.route("http://src.test/**", (r) => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
-  await page.goto("http://src.test"); await page.addStyleTag({ path: path.resolve("src/app/globals.css") }); await page.addScriptTag({ content: bundle });
+  await page.goto("http://src.test"); await page.addStyleTag({ content: 读全局样式() }); await page.addScriptTag({ content: bundle });
   await page.evaluate(() => (window as unknown as Record<string, () => void>).__go());
   return { page, errors };
 }
@@ -181,7 +182,7 @@ it("操作列左边的分隔、补建的确认浮层：浅色、深色都跟着�
     try {
       if (深) {
         await page.evaluate(() => document.documentElement.setAttribute("data-mode", "dark"));
-        for (const f of ["antd-dark.css", "dark.css"]) await page.addStyleTag({ path: path.resolve("src/app", f) });
+        for (const f of ["antd-dark.css", "dark.css"]) await page.addStyleTag({ content: 读样式文件(f) });
       }
       await page.evaluate(() => { document.getElementById("root")!.style.width = "1010px"; });
       const 格 = 栏(page).locator(".ant-table-tbody tr").filter({ hasText: "待补建" }).first().locator("td").last();

@@ -1,0 +1,578 @@
+/* ---------- 手感：可点的东西都有回应（2026-09-18） ----------
+   参考 bencho.dev（MIT，见 licenses/bencho-MIT.txt）。**三条规矩，全站只有这三条**：
+
+     悬停 —— 颜色变一点，图标微微涨到 1.04。轻到你不会注意，但手知道那儿能点
+     按下 —— 缩到 0.96，**时长 90ms**。按下要立刻、松开才慢慢回弹：
+             差别几乎全在这一档上，之前我们这一档是空的（全站 0 处 :active）
+     聚焦 —— 1.5px 的环，只给键盘（:focus-visible）。鼠标点出来的焦点不画环
+
+   用的是 `scale` 属性不是 `transform`：两者互不覆盖，悬停想抬一下的地方
+   还能各自用 transform，不必把两件事塞进同一个值里。
+
+   **表格行、列表行不缩放**：一行缩一下会把整张表带着晃，那是廉价感不是高级感。
+   它们按下去只变底色。 */
+.press, .rail-item, .rail-fb, .pane-ib, .pane-chip, .rec-chip, .cli-tool, .cli-send, .cli-ic,
+.cli-q, .cli-sugg, .cli-cmd, .mp-btn, .prop-ok, .prop-no, .bill-plan, .set-nav-i, .cmdk-row,
+.list-sel-x, .plan-switch, .rail-user {
+  transition:
+    scale var(--t-fast) var(--ease),
+    transform var(--t-fast) var(--ease),
+    background var(--t-leave) var(--ease),
+    color var(--t-leave) var(--ease),
+    border-color var(--t-leave) var(--ease),
+    opacity var(--t-fast) var(--ease);
+}
+/* 悬停「进入即时、离开 150ms」（P-界面-38，PR2 外壳）：指上去底色当场就在，移开才用 --t-leave 慢慢褪。
+   过渡用的是「变化之后」那份样式的时长，所以只要 :hover 时把底色、字色、描边三项的时长写成 0：
+   进入那一下读到 0（立刻），离开那一下读回上面的 --t-leave。缩放、位移、透明度不在此列，照旧 --t-fast。
+   **这一条必须在下面那几条 :active 前面**：同样的选择器分量，后写的赢——按下那一档（--t-press）要压过它 */
+.press:hover, .rail-item:hover, .rail-fb:hover, .pane-ib:hover, .pane-chip:hover, .rec-chip:hover, .cli-tool:hover, .cli-send:hover, .cli-ic:hover,
+.cli-q:hover, .cli-sugg:hover, .cli-cmd:hover, .mp-btn:hover, .prop-ok:hover, .prop-no:hover, .bill-plan:hover, .set-nav-i:hover, .cmdk-row:hover,
+.list-sel-x:hover, .plan-switch:hover, .rail-user:hover {
+  transition-duration: var(--t-fast), var(--t-fast), 0s, 0s, 0s, var(--t-fast);
+}
+.press:active, .rail-fb:active, .pane-ib:active, .pane-chip:active, .rec-chip:active,
+.cli-tool:active, .cli-send:active, .cli-ic:active, .cli-q:active, .cli-sugg:active,
+.cli-cmd:active, .mp-btn:active, .prop-ok:not(:disabled):active, .prop-no:active,
+.list-sel-x:active, .plan-switch:active, .rail-up:not(.busy):active {
+  scale: 0.92;
+  transition-duration: var(--t-press);
+}
+/* 大块头缩得更少：整条导航项缩 4% 会显得在跳，0.985 刚好只有手感觉得到 */
+.rail-item:active, .rail-user:active, .bill-plan:active,
+.set-nav-i:active, .cmdk-row:active {
+  /* 0.985 在一条 195px 宽的导航项上只缩 2.9px——量出来是有的，眼睛看不见。
+     0.965 缩 6.8px，是"按下去了"和"什么也没发生"的分界 */
+  scale: 0.965;
+  transition-duration: var(--t-press);
+}
+/* 图标自己再涨一点点：指上去它是活的，但整块底色不必跟着变重 */
+.rail-fb:hover > svg, .pane-ib:hover > .anticon, .cli-tool:hover > .anticon,
+.cli-ic:hover > .anticon, .rail-item:hover > .anticon {
+  scale: 1.08;
+}
+.rail-fb > svg, .pane-ib > .anticon, .cli-tool > .anticon, .cli-ic > .anticon,
+.rail-item > .anticon {
+  transition: scale var(--t) var(--ease);
+}
+/* 卡片式的可点项：悬停抬 3px + 一层浅阴影，按下去回落到 1px。
+   1px 那一版量得出来但看不见——抬起要让人看见"它浮起来了"，那才是"能点"的信号 */
+.bill-plan, .cli-q, .cli-sugg, .stat-card-go, .home-card {
+  transition: transform var(--t) var(--ease), box-shadow var(--t) var(--ease),
+    scale var(--t-press) var(--ease), background var(--t-fast) var(--ease), border-color var(--t-fast) var(--ease); }
+.bill-plan:hover, .cli-q:hover, .cli-sugg:hover, .stat-card-go:hover, .home-card:hover {
+  transform: translateY(-3px); box-shadow: 0 8px 22px rgba(17, 24, 39, 0.09); }
+.bill-plan:active, .cli-q:active, .cli-sugg:active, .stat-card-go:active, .home-card:active {
+  transform: translateY(-1px); transition-duration: var(--t-press); }
+
+/* 焦点环统一。**只给键盘**：:focus-visible 在鼠标点击时不触发，
+   所以这一条不会在每次点按钮之后留下一个框 */
+.press:focus-visible, .rail-item:focus-visible, .rail-fb:focus-visible, .pane-ib:focus-visible,
+.pane-chip:focus-visible, .rec-chip:focus-visible, .cli-tool:focus-visible, .cli-send:focus-visible,
+.cli-ic:focus-visible, .cli-q:focus-visible, .cli-sugg:focus-visible, .cli-cmd:focus-visible,
+.mp-btn:focus-visible, .prop-ok:focus-visible, .prop-no:focus-visible, .bill-plan:focus-visible,
+.set-nav-i:focus-visible, .cmdk-row:focus-visible, .list-sel-x:focus-visible,
+.plan-switch:focus-visible, .home-card:focus-visible {
+  outline: 1.5px solid var(--brand);
+  outline-offset: 2px;
+  border-radius: var(--r-ctl);
+}
+
+/* antd 的按钮和菜单项：它们自己带 transition: all，所以只补按下这一档。
+   不逐个改组件——全站的按钮都是 antd 的，一条规则比一百处调用点可靠 */
+/* 悬停「进入即时、离开 150ms」（P-界面-38）落到 antd 身上：按钮、下拉菜单项、选单项、表格行。
+   antd 自己的选择器分量比一个类高（按钮 .ant-btn 由它运行时插样式、先后说不准；菜单项三层类、选单项两层、表格格三层），
+   所以前面都垫一个 :root 压过它，不用 !important（暗黑还要能改）。
+   按钮原来是 antd 的 transition: all 180ms：悬停变色改成进入 0、离开 --t-leave；缩放单列出来照旧 --t-fast 松开，按下那档 --t-press 不变。
+   菜单项 / 选单项：鼠标停在哪一项，antd 是给它挂 -active 类（选单键盘上下也是这个类），所以 :hover 和 -active 都算「进入」。
+   表格行只变底色、不缩放（P-界面-38「表格行不缩放」）。 */
+:root .ant-btn { transition: all var(--t-leave) var(--ease-morph), scale var(--t-fast) var(--ease); }
+:root .ant-btn:not(:disabled):hover { transition-duration: 0s, var(--t-fast); }
+:root .ant-btn:not(:disabled):active { scale: 0.92; transition-duration: var(--t-press); }
+:root .ant-dropdown .ant-dropdown-menu :is(.ant-dropdown-menu-item, .ant-dropdown-menu-submenu-title),
+:root .ant-select-dropdown .ant-select-item,
+.ant-picker-cell {
+  transition: background-color var(--t-leave) var(--ease), color var(--t-leave) var(--ease), scale var(--t-press) var(--ease);
+}
+:root .ant-dropdown .ant-dropdown-menu :is(.ant-dropdown-menu-item, .ant-dropdown-menu-submenu-title):is(:hover, .ant-dropdown-menu-item-active, .ant-dropdown-menu-submenu-active),
+:root .ant-select-dropdown .ant-select-item:is(:hover, .ant-select-item-option-active),
+.ant-picker-cell:hover {
+  transition-duration: 0s, 0s, var(--t-press);
+}
+:root .ant-dropdown .ant-dropdown-menu .ant-dropdown-menu-item:active, :root .ant-select-dropdown .ant-select-item:active { scale: 0.965; }
+:root .ant-table-wrapper .ant-table-tbody > tr > td { transition: background-color var(--t-leave) var(--ease), border-color var(--t-leave) var(--ease); }
+:root .ant-table-wrapper .ant-table-tbody > tr:hover > td { transition-duration: 0s; }
+/* 表格行按下去只变底色：缩放会把整张表带着晃 */
+.ant-table-tbody > tr.ant-table-row:active > td { background: var(--hover); }
+
+
+/* antd 的弹出层（下拉、选单、气泡、日期）：只换「怎么出来」，不碰它画什么。
+   P-界面-38（PR2 外壳，原型 g.menu「从按钮处长出，0.1 秒，不拖沓」）：
+     进场 —— 从触发处 --pop-scale（.97）放大到位 + 淡入，--t-pop（100ms），--ease（不回弹弹簧的形状）。
+             antd 自带的是 scaleY(.8) 往下拉开（下拉、选单、日期）和 scale(.8) 鼓出来（气泡、提示），都比这一下重、也慢。
+     离场 —— 淡出、缩回 .97，--t-fast（120ms），和原型的关菜单一致。
+     「触发处」—— 下拉、选单、日期、级联按它实际摆在哪边（antd 挂的 -placement-* 类）定缩放原点：在按钮下面就从上沿长出、
+             靠左对齐就从左上角；翻到上面去了就从下沿。气泡、提示 antd 已经把原点放在箭头那一点上（--arrow-x / --arrow-y），不动它。
+   只在 -enter-active / -leave-active 那一拍换关键帧（和 antd 自己一样）：之前那一拍 rc-trigger 还在量位置，不能先缩着。
+   减弱动态下只淡入淡出、不缩放（文件末尾那段 @media）。 */
+:is(.ant-dropdown, .ant-dropdown-menu-submenu-popup, .ant-select-dropdown, .ant-picker-dropdown, .ant-cascader-dropdown, .ant-tooltip, .ant-popover) {
+  --antd-motion-ease: var(--ease-spring);
+}
+@keyframes crm-pop-in { from { opacity: 0; transform: scale(var(--pop-scale)); } to { opacity: 1; transform: none; } }
+@keyframes crm-pop-out { from { opacity: 1; transform: none; } to { opacity: 0; transform: scale(var(--pop-scale)); } }
+@keyframes crm-pop-fade-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes crm-pop-fade-out { from { opacity: 1; } to { opacity: 0; } }
+:is(.ant-dropdown, .ant-dropdown-menu-submenu-popup, .ant-select-dropdown, .ant-picker-dropdown, .ant-cascader-dropdown, .ant-tooltip, .ant-popover):is(
+  .ant-slide-up-enter, .ant-slide-up-appear, .ant-slide-down-enter, .ant-slide-down-appear,
+  .ant-zoom-big-enter, .ant-zoom-big-appear, .ant-zoom-big-fast-enter, .ant-zoom-big-fast-appear) {
+  animation-duration: var(--t-pop) !important;
+  animation-timing-function: var(--ease) !important;
+}
+:is(.ant-dropdown, .ant-dropdown-menu-submenu-popup, .ant-select-dropdown, .ant-picker-dropdown, .ant-cascader-dropdown, .ant-tooltip, .ant-popover):is(
+  .ant-slide-up-enter-active, .ant-slide-up-appear-active, .ant-slide-down-enter-active, .ant-slide-down-appear-active,
+  .ant-zoom-big-enter-active, .ant-zoom-big-appear-active, .ant-zoom-big-fast-enter-active, .ant-zoom-big-fast-appear-active) {
+  animation-name: crm-pop-in !important;
+}
+:is(.ant-dropdown, .ant-dropdown-menu-submenu-popup, .ant-select-dropdown, .ant-picker-dropdown, .ant-cascader-dropdown, .ant-tooltip, .ant-popover):is(
+  .ant-slide-up-leave, .ant-slide-down-leave, .ant-zoom-big-leave, .ant-zoom-big-fast-leave) {
+  animation-duration: var(--t-fast) !important;
+  animation-timing-function: var(--ease) !important;
+}
+:is(.ant-dropdown, .ant-dropdown-menu-submenu-popup, .ant-select-dropdown, .ant-picker-dropdown, .ant-cascader-dropdown, .ant-tooltip, .ant-popover):is(
+  .ant-slide-up-leave-active, .ant-slide-down-leave-active, .ant-zoom-big-leave-active, .ant-zoom-big-fast-leave-active) {
+  animation-name: crm-pop-out !important;
+}
+/* 缩放原点 = 挨着触发处的那条边。先写居中，再让带 Left / Right 的覆盖（同分量，后写的赢） */
+:is(.ant-dropdown, .ant-select-dropdown, .ant-picker-dropdown, .ant-cascader-dropdown)[class*="-placement-bottom"] { transform-origin: 50% 0; }
+:is(.ant-dropdown, .ant-select-dropdown, .ant-picker-dropdown, .ant-cascader-dropdown)[class*="-placement-top"] { transform-origin: 50% 100%; }
+:is(.ant-dropdown, .ant-select-dropdown, .ant-picker-dropdown, .ant-cascader-dropdown)[class*="-placement-bottomLeft"] { transform-origin: 0 0; }
+:is(.ant-dropdown, .ant-select-dropdown, .ant-picker-dropdown, .ant-cascader-dropdown)[class*="-placement-bottomRight"] { transform-origin: 100% 0; }
+:is(.ant-dropdown, .ant-select-dropdown, .ant-picker-dropdown, .ant-cascader-dropdown)[class*="-placement-topLeft"] { transform-origin: 0 100%; }
+:is(.ant-dropdown, .ant-select-dropdown, .ant-picker-dropdown, .ant-cascader-dropdown)[class*="-placement-topRight"] { transform-origin: 100% 100%; }
+/* 其余用 antd 动效类的（模态框的 zoom、别处的 slide）照旧：只换曲线和时长 */
+.ant-slide-up-enter, .ant-slide-up-appear, .ant-slide-down-enter, .ant-slide-down-appear,
+.ant-zoom-big-enter, .ant-zoom-big-appear, .ant-zoom-enter, .ant-zoom-appear {
+  animation-duration: var(--t) !important;
+  animation-timing-function: var(--ease-spring) !important;
+}
+.ant-slide-up-leave, .ant-slide-down-leave, .ant-zoom-big-leave, .ant-zoom-leave {
+  animation-duration: var(--t-fast) !important;
+  animation-timing-function: var(--ease) !important;
+}
+/* 模态框（反馈、⌘K、开工作区）：进场用 morph 那条，两头慢中间快 */
+.ant-modal-mask { transition-duration: var(--t) !important; }
+.ant-modal .ant-zoom-enter, .ant-modal .ant-zoom-appear { animation-timing-function: var(--ease-morph) !important; }
+
+
+/* 中栏那份窄名单、跟进计划里的行：整行可点的地方，按下去只让底色深一档。
+   行不缩放——一行缩一下会把整列带着晃 */
+.roster-row, .plan-row { transition: background var(--t-fast) var(--ease); }
+.roster-row:active, .plan-row:active { background: var(--hover); }
+
+/* Segmented（数据页那三段、商机的管道/列表）：滑块用我们这条曲线。
+   它自带的那条更软，同屏两种曲线会显得不是一套东西 */
+@media (prefers-reduced-motion: no-preference) { .ant-segmented-thumb, .ant-segmented-item-label { transition-timing-function: var(--ease) !important; transition-duration: var(--t) !important; } }
+
+
+/* ── 确认与反馈（PR5a）：就地确认 / 长按确认 / 后果框 / 撤销条 / 保存按钮 ──────────────
+   原型 前端改版-逐块确认 g.confirm1/2/3、g.undo、g.save「改后」。规矩见各组件文件头；哪件事用哪种确认看机制总表 P-界面-40。
+   时长曲线一律用令牌（--t-press / --t-fast / --t / --ease / --ease-spring），这里不写数；减弱动态的例外写在文件末尾那块。 */
+
+/* 就地确认（components/InlineConfirm.tsx）。形状参考 bencho.dev 的 Inline confirm（MIT）。
+   展开后：一行后果 + 实心确认键 + 取消。后果那行：删除这类用危险色，中性的事用灰；
+   确认键是这一行唯一的实心块。从右边长出来（它总在行尾），弹一点点 */
+.inlc { display: inline-flex; align-items: center; }
+.inlc-ask { display: inline-flex; align-items: center; gap: 6px; padding-left: 4px; white-space: nowrap; transform-origin: right center; }
+.inlc-q { font-size: var(--fs-min); color: var(--danger-text); }
+.inlc-ask[data-tone="neutral"] .inlc-q { color: var(--text-muted); }
+.inlc-yes, .inlc-no { font: inherit; font-size: var(--fs-min); line-height: 1; border: 1px solid transparent; background: none;
+  height: 24px; padding: 0 10px; border-radius: var(--r-ctl); cursor: pointer; white-space: nowrap;
+  transition: background var(--t-fast) var(--ease), color var(--t-fast) var(--ease), opacity var(--t-fast) var(--ease), scale var(--t-press) var(--ease); }
+.inlc-yes { background: var(--danger); border-color: var(--danger); color: var(--on-ink); font-weight: 600; }
+.inlc-yes:hover { filter: brightness(0.94); }
+.inlc-ask[data-tone="neutral"] .inlc-yes { background: var(--brand); border-color: var(--brand); }
+.inlc-no { color: var(--text-muted); }
+.inlc-no:hover { background: var(--hover); color: var(--ink); }
+.inlc-yes:active, .inlc-no:active { scale: 0.96; }
+.inlc-yes:focus-visible, .inlc-no:focus-visible { outline: 1.5px solid var(--brand); outline-offset: 2px; }
+.inlc-yes:disabled { opacity: 0.55; cursor: progress; }
+
+/* 长按确认（components/HoldConfirm.tsx，替掉原来的滑动确认）。
+   危险色描边的键，按住时浅红的底从左往右灌满（--hold-p 0~1，JS 按帧写，不走过渡）；
+   松手早了退回去、摇一下；做着转圈；成了换成绿。整颗键撑满一行，手指好找 */
+.hold-btn { position: relative; display: flex; align-items: center; justify-content: center; width: 100%; height: 40px; padding: 0 16px;
+  border: 1px solid var(--danger-line); border-radius: var(--r-ctl); background: var(--panel); color: var(--danger-text);
+  font: inherit; font-size: var(--fs-body); font-weight: 600; overflow: hidden; cursor: pointer; user-select: none; -webkit-user-select: none;
+  touch-action: none; -webkit-touch-callout: none;
+  transition: border-color var(--t-fast) var(--ease), color var(--t-fast) var(--ease), background var(--t-fast) var(--ease); }
+.hold-btn:hover { border-color: var(--danger); }
+.hold-btn:focus-visible { outline: 1.5px solid var(--brand); outline-offset: 2px; }
+.hold-fill { position: absolute; inset: 0; background: var(--danger-bg); transform-origin: left center; transform: scaleX(var(--hold-p, 0)); pointer-events: none; }
+.hold-btn[data-state="按着"] { border-color: var(--danger); }
+.hold-btn[data-state="按着"] .hold-fill, .hold-btn[data-state="做着"] .hold-fill { background: var(--danger-line); }
+.hold-btn[data-state="成了"] { border-color: var(--success-line); color: var(--success-text); background: var(--success-bg); }
+.hold-btn[data-state="成了"] .hold-fill { opacity: 0; }
+.hold-btn:disabled { cursor: default; }
+.hold-btn[data-state="闲"]:disabled { opacity: 0.55; }
+.hold-t { position: relative; display: inline-flex; align-items: center; gap: 6px; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hold-spin, .undo-spin, .save-spin { width: 12px; height: 12px; flex: none; border-radius: 50%; border: 1.5px solid currentColor; border-right-color: transparent; animation: confirm-spin 0.8s linear infinite; }
+.hold-btn[data-shake="a"] { animation: hold-shake-a var(--t) var(--ease); }
+.hold-btn[data-shake="b"] { animation: hold-shake-b var(--t) var(--ease); }
+@keyframes hold-shake-a { 0%, 100% { translate: 0; } 25% { translate: -3px; } 60% { translate: 3px; } }
+@keyframes hold-shake-b { 0%, 100% { translate: 0; } 25% { translate: -3px; } 60% { translate: 3px; } }
+@keyframes confirm-spin { to { rotate: 360deg; } }
+
+/* 后果框（components/ConsequenceDialog.tsx）。外壳是 antd Modal（居中、限高、进出场走上面那段 .ant-modal 规则），
+   里面：后果分条、每条一个小标签打头；原因是可点的小块；确认键在右、取消在左 */
+.csq-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.csq-row { display: flex; align-items: flex-start; gap: 8px; font-size: var(--fs-body); line-height: 22px; color: var(--ink); min-width: 0; }
+.csq-t { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.csq-tag { flex: none; display: inline-flex; align-items: center; height: 22px; padding: 0 8px; border-radius: var(--r-tag);
+  font-size: var(--fs-min); font-weight: 500; white-space: nowrap; background: var(--hover); color: var(--text-muted); }
+.csq-tag[data-level="危"] { background: var(--danger-bg); color: var(--danger-text); }
+.csq-tag[data-level="警"] { background: var(--warning-bg); color: var(--warning-text); }
+.csq-more { margin-top: 10px; font-size: var(--fs-note); line-height: 1.7; color: var(--ink-soft); overflow-wrap: anywhere; }
+.csq-why { margin-top: 14px; }
+.csq-why-h { margin-bottom: 6px; font-size: var(--fs-note); color: var(--text-muted); }
+.csq-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.csq-chip { height: 28px; max-width: 100%; padding: 0 12px; border: 1px solid var(--field-line); border-radius: var(--r-tag); background: var(--panel);
+  font: inherit; font-size: var(--fs-note); color: var(--ink); cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  transition: background var(--t-fast) var(--ease), border-color var(--t-fast) var(--ease), color var(--t-fast) var(--ease), scale var(--t-press) var(--ease); }
+.csq-chip:hover { border-color: var(--ink-soft); }
+.csq-chip:active { scale: 0.96; }
+.csq-chip[aria-checked="true"] { background: var(--brand-bg); border-color: var(--brand); color: var(--brand-deep); font-weight: 500; }
+.csq-chip:focus-visible { outline: 1.5px solid var(--brand); outline-offset: 2px; }
+.csq-chip:disabled { cursor: default; opacity: 0.55; }
+.csq-other { margin-top: 8px; }
+.inv-proof-btn { flex: none; padding: 0; border: 0; background: none; color: var(--brand); font-size: var(--fs-note); line-height: 22px; cursor: pointer; white-space: nowrap; }
+.inv-proof-btn:hover { color: var(--brand-deep); }
+.inv-proof-btn:focus-visible { outline: 1.5px solid var(--brand); outline-offset: 2px; }
+.inv-proof-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; max-width: min(320px, 70vw); }
+.inv-proof-list a { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.csq-proof { margin-top: 12px; min-width: 0; }
+.csq-proof-add { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; }
+.csq-proof-file { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.csq-proof-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-note); }
+.csq-proof .csq-more { margin-top: 6px; }
+.csq-proof .csq-err { margin-top: 8px; }
+.csq-ack { margin-top: 14px; }
+.csq-err { margin-top: 12px; padding: 8px 10px; border-radius: var(--r-ctl); background: var(--danger-bg); color: var(--danger-text); font-size: var(--fs-note); line-height: 1.6; overflow-wrap: anywhere; }
+.csq-foot { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
+
+/* 撤销条（components/UndoBar.tsx）。全站一条，顶部居中的白色柔影条（12-08 由底部挪上来，方案 C：纯白、柔影、左侧语义圆点，不上彩底彩边）：
+   圆点 + 一句话 + 撤销 + 倒计时环。醒目靠位置、阴影和字号；从上面落下来（--ease-spring），收的时候只淡出；鼠标停在上面倒计时（环）一起停。
+   --fb-top：反馈条离视口顶的距离，antd message 同用。桌面没有固定顶栏，留 16px；手机避开安全区和 48px 顶栏 */
+/* --fb-top 定义在 :root（第二份根块，--modal-gap 那份）和下面的手机媒体查询里：撤销条、antd message、.fbt、copy-tip 兜底都从这里取 */
+/* 弹窗 / 抽屉开着：条与提示下移到标题和 × 之下（--modal-gap 是弹窗离窗口顶的距离，再加一个标题栏的高；抽屉头贴窗口顶，同样让出 64px）；手机全屏弹窗 / 抽屉头部也避开 */
+body:has(.ant-modal-wrap:not([style*="display: none"]), .ant-drawer-open) { --fb-top: calc(var(--modal-gap) + 64px); }
+@media (max-width: 767px) { body:has(.ant-modal-wrap:not([style*="display: none"]), .ant-drawer-open) { --fb-top: calc(env(safe-area-inset-top, 0px) + 64px); } }
+/* antd message 在「有新版本」条下面同样让 36px（撤销条那条规则同款） */
+body:has(.update-bar) .ant-message { margin-top: 36px; }
+.undo-bar { position: fixed; left: 50%; top: var(--fb-top); z-index: 1060; transform: translateX(-50%);
+  display: flex; align-items: center; gap: 10px; max-width: min(520px, calc(100vw - 32px)); min-height: 44px; padding: 6px 8px 6px 16px;
+  border-radius: var(--r-card); border: 0; box-shadow: var(--sc-edge), 0 2px 4px rgb(0 0 0 / 0.05), 0 10px 28px rgb(0 0 0 / 0.14);
+  background: var(--panel);
+  font-size: var(--fs-body); color: var(--ink); animation: undo-in var(--t) var(--ease-spring) both; }
+.undo-bar[data-out] { animation: undo-out var(--t-fast) var(--ease) both; pointer-events: none; }
+.undo-ic { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--sc-ok); }
+.undo-bar[data-state="挡了"] .undo-ic, .undo-bar[data-state="没成"] .undo-ic, .undo-bar[data-state="半"] .undo-ic { background: var(--sc-err); }
+.undo-bar[data-state="挡了"] .undo-t, .undo-bar[data-state="没成"] .undo-t, .undo-bar[data-state="半"] .undo-t { color: var(--danger-text); }
+.undo-t { flex: 1 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* 撤成了一部分（「已撤销 2 位；1 位负责人刚被别人改过…」）：整句就是要读的原因，折行不截（复审 11-26 M2） */
+.undo-bar[data-state="半"] .undo-t { white-space: normal; overflow-wrap: anywhere; line-height: 1.5; padding-block: 4px; }
+/* 带限时那句（领取后「请在 X 前记录一条有效沟通」，E-577）：钟点在最前，整句折行读完，不上红色 */
+.undo-bar[data-wrap] .undo-t { white-space: normal; overflow-wrap: anywhere; line-height: 1.5; padding-block: 4px; }
+.undo-btn { flex: none; display: inline-flex; align-items: center; gap: 6px; height: 32px; min-width: 32px; justify-content: center; padding: 0 12px; border: 0; border-radius: var(--r-tag);
+  background: transparent; font: inherit; font-size: var(--fs-body); font-weight: 600; color: var(--brand); cursor: pointer;
+  transition: background var(--t-fast) var(--ease), scale var(--t-press) var(--ease); }
+.undo-btn:hover { background: var(--brand-bg); }
+.undo-btn:active { scale: 0.96; }
+.undo-btn:disabled { cursor: progress; opacity: 0.7; }
+.undo-btn:focus-visible, .undo-x:focus-visible { outline: 1.5px solid var(--brand); outline-offset: 2px; }
+.undo-ring { flex: none; margin-right: 4px; }
+.undo-ring circle { fill: none; stroke-width: 2; }
+.undo-ring-bg { stroke: var(--line); }
+.undo-ring-fg { stroke: var(--brand); stroke-dasharray: 37.7; stroke-dashoffset: 0; animation: undo-ring var(--undo-ms, 5s) linear forwards; }
+.undo-bar[data-paused] .undo-ring-fg, .undo-bar[data-state="撤着"] .undo-ring-fg { animation-play-state: paused; }
+.undo-x { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; border: 0; border-radius: 50%;
+  background: transparent; color: var(--text-muted); cursor: pointer; transition: background var(--t-fast) var(--ease); }
+.undo-x:hover { background: var(--hover); color: var(--ink); }
+/* antd message（保存失败、背调、不计入提醒……）同一套：顶部居中白条 + 左侧语义圆点，不要彩底彩边；
+   位置由 App 的 message.top = var(--fb-top) 给（layout.tsx） */
+:root:root .ant-message .ant-message-notice-content {
+  padding: 10px 16px; border-radius: var(--r-card); box-shadow: var(--sc-edge), 0 2px 4px rgb(0 0 0 / 0.05), 0 10px 28px rgb(0 0 0 / 0.14);
+  font-size: var(--fs-body); color: var(--ink);
+}
+:root:root .ant-message .ant-message-custom-content { display: inline-flex; align-items: center; gap: 10px; }
+:root:root .ant-message .ant-message-custom-content > .anticon {
+  flex: none; width: 8px; height: 8px; margin: 0; border-radius: 50%; font-size: 0; line-height: 0; overflow: hidden; background: var(--sc-info);
+}
+:root:root .ant-message .ant-message-custom-content > .anticon > * { display: none; }
+:root:root .ant-message .ant-message-success > .anticon { background: var(--sc-ok); }
+:root:root .ant-message .ant-message-warning > .anticon { background: var(--sc-warn); }
+:root:root .ant-message .ant-message-error > .anticon { background: var(--sc-err); }
+/* 顶上已经有「有新版本」那条（.update-bar，top 6px）时，撤销条让到它下面，不叠在一起 */
+body:has(.update-bar) .undo-bar { margin-top: 36px; }
+@keyframes undo-in { from { opacity: 0; transform: translate(-50%, -16px) scale(0.96); } to { opacity: 1; transform: translate(-50%, 0) scale(1); } }
+@keyframes undo-out { from { opacity: 1; } to { opacity: 0; } }
+@keyframes undo-ring { from { stroke-dashoffset: 0; } to { stroke-dashoffset: 37.7; } }
+
+/* 保存按钮（components/SaveButton.tsx）。宽度在具体 px 之间过渡（--save-w，JS 写）：原宽 → 圆 → 内容宽 → 原宽 */
+.save-btn[data-fixed] { width: var(--save-w); min-width: 0; overflow: hidden; justify-content: center;
+  transition: width var(--t) var(--ease-spring), background var(--t-fast) var(--ease), border-color var(--t-fast) var(--ease), color var(--t-fast) var(--ease); }
+.save-btn[data-state="存着"] { padding-inline: 0; cursor: progress; }
+.save-in { flex: none; display: inline-flex; align-items: center; justify-content: center; gap: 4px; white-space: nowrap; }
+.save-tick path { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 12; stroke-dashoffset: 12;
+  animation: save-tick var(--t) var(--ease) forwards; }
+@keyframes save-tick { to { stroke-dashoffset: 0; } }
+.ant-btn.save-btn[data-state="成了"], .ant-btn.save-btn[data-state="成了"]:hover { background: var(--success); border-color: var(--success); color: var(--on-ink); }
+.ant-btn.save-btn[data-state="没成"], .ant-btn.save-btn[data-state="没成"]:hover { background: var(--danger); border-color: var(--danger); color: var(--on-ink); }
+
+/* 减弱动态：灌满的进度和倒计时环是「还剩多久」，不是装饰——全局那条把动画压成一帧的话，环一出来就空了，
+   所以这两样照常走（只动描边长度和底色，不位移）；摇一下、弹上来、转圈换成不动 */
+@media (prefers-reduced-motion: reduce) {
+  .undo-bar .undo-ring-fg { animation-duration: var(--undo-ms, 5s) !important; }
+  .hold-btn[data-shake] { animation: none !important; }
+  .hold-spin, .undo-spin, .save-spin { animation: rd-pulse 1.4s ease-in-out infinite !important; rotate: none !important; }
+}
+
+
+/* ── antd 的弹框：居中，并且不再"蹿"出来 ──────────────────────────
+   两件事都是 2026-09-18 改的：
+
+   **居中**。antd 默认把框钉在 top: 100px，窗口越高它越偏上——1600 高的屏上，
+   框在上面五分之一处，而鼠标刚点的那一下多半在屏幕中间。眼睛和手都要跑一趟。
+   （antd 有个 centered 属性，但那要在每一个调用处加，全站四十多处，漏一个就是不一致。）
+
+   **不再蹿**。它自带的 zoom 从 0.2 放大到 1——五倍，落到眼睛里就是"砸"出来一个框。
+   改成从 0.97 长到 1：还是同一个动作，但幅度小到只剩"它是长出来的"这一个意思。 */
+/* 选择器要比 antd 的多一层：它的样式是运行时注进 <head> 的，排在这张表后面，
+   同样特异度的话是它赢——`top: 100px` 就是这么活下来的（第一版写 `.ant-modal` 没生效） */
+/* **随窗口大小**（2026-10-03）。桌面端窗口最小 1024×700，13 寸常用八百多高，外接屏可到 1440 高：
+   - 高：上下各留 --modal-gap（矮窗口 16、高窗口 48，中间按 5vh 走），最高 880——再高的屏也不把一张表单拉成一面墙；
+   - 宽：各处的 width 档位不跟着窗口放大（表单越宽越难读），只保证不超出窗口；
+   - 标题和底栏钉住，只滚中间：AI 解析填好的「新建跟进」比 13 寸窗口还高，原来「保存」在窗口外，要先往下滚才找得到。
+   antd 6 的外壳叫 .ant-modal-container（5 里叫 .ant-modal-content）——9-18 那版按 5 的名字写，这条限高一直没生效过。
+   全站弹框都用 antd 自带的底栏（onOk / footer），一条规则管全部 */
+:root {
+  --modal-gap: clamp(16px, 5vh, 48px);
+  --fb-top: 16px;
+  --sc-info: var(--brand); --sc-info-bg: var(--brand-bg); --sc-info-text: var(--brand-deep);
+  --sc-warn: var(--warning); --sc-warn-bg: var(--warning-bg); --sc-warn-text: var(--warning-text);
+  --sc-err: var(--danger); --sc-err-bg: var(--danger-bg); --sc-err-text: var(--danger-text);
+  --sc-ok: var(--success); --sc-ok-bg: var(--success-bg); --sc-ok-text: var(--success-text);
+  --sc-mist: var(--shell-nav-hover);
+  --sc-bar-shadow: 0 1px 2px rgb(0 0 0 / 0.04), 0 4px 14px rgb(0 0 0 / 0.05);
+  --sc-edge: 0 0 0 0.5px var(--line-soft);
+  --sc-glass: color-mix(in srgb, var(--panel) 86%, transparent);
+  --fp-shadow: var(--sc-edge), var(--sc-bar-shadow); --fp-shadow-hover: var(--sc-edge), 0 2px 10px rgb(0 0 0 / 0.09); --fp-h: 32px; /* 列表筛选胶囊 */
+}
+/* 手机：避开安全区和 48px 顶栏 */
+@media (max-width: 767px) { :root { --fb-top: calc(env(safe-area-inset-top, 0px) + 56px); } }
+.ant-modal-wrap { display: flex; align-items: center; justify-content: center; }
+.ant-modal-wrap .ant-modal { top: 0; margin: 0; padding-bottom: 0; max-width: calc(100vw - 2 * var(--modal-gap)); }
+.ant-modal-wrap .ant-modal .ant-modal-container {
+  max-height: min(calc(100vh - 2 * var(--modal-gap)), 880px);
+  display: flex; flex-direction: column; overflow: hidden; }
+.ant-modal-wrap .ant-modal .ant-modal-header,
+.ant-modal-wrap .ant-modal .ant-modal-footer { flex: none; }
+/* 只竖着滚：表单栅格（Row gutter）两边各有 -8px 的负边距，overflow: auto 会因此多出一条横滚动条（1024×700 实地看到）。
+   被裁掉的只是 Col 的内边距，输入框和焦点环都在里面 */
+.ant-modal-wrap .ant-modal .ant-modal-body { flex: 1 1 auto; min-height: 0; overflow: hidden auto; overscroll-behavior: contain;
+  /* 横向是裁掉的，所以里面的长串得自己能断开：没空格的长名字、长网址原来超出去的那一截直接看不见，也没有滚动条 */
+  overflow-wrap: anywhere; }
+/* 弹窗里的宽表：在自己那块里横着滚，不被上面那条静默裁掉 */
+.ant-modal-wrap .ant-modal .ant-modal-body .ant-table-content { overflow-x: auto; }
+/* 中间能滚以后，最后一个表单项的下边距不再和底栏的上边距叠在一起，按钮上方会多出 12px 空白；
+   表单自己那 24 已经够隔开，底栏就不再加 */
+.ant-modal-wrap .ant-modal .ant-modal-body:has(.ant-form-item) + .ant-modal-footer { margin-top: 0; }
+/* 矮窗口（13 寸不全屏、或者拖矮了）：表单项间距从 24 收到 14，少滚几下 */
+@media (max-height: 820px) {
+  .ant-modal-wrap .ant-modal .ant-form-item { margin-bottom: 14px; }
+}
+@keyframes crm-modal-in { from { opacity: 0; transform: scale(0.97); } to { opacity: 1; transform: scale(1); } }
+@keyframes crm-modal-out { from { opacity: 1; transform: scale(1); } to { opacity: 0; transform: scale(0.985); } }
+.ant-modal.ant-zoom-enter, .ant-modal.ant-zoom-appear {
+  animation-name: crm-modal-in !important; animation-duration: var(--t) !important;
+  animation-timing-function: var(--ease-morph) !important; }
+.ant-modal.ant-zoom-leave {
+  animation-name: crm-modal-out !important; animation-duration: var(--t-fast) !important;
+  animation-timing-function: var(--ease) !important; }
+@media (max-width: 767px) {
+  /* 手机上贴着上边更好按（拇指够得着），而且键盘弹起来时不会把框顶出屏幕 */
+  .ant-modal-wrap { align-items: flex-start; padding-top: 24px; }
+}
+
+
+/* 记录页 AI 栏的空态：一颗按钮 + 一句代价。
+   **不替人做决定**——进这一页原来会自动问一次 AI，随手点开三个人看电话就用掉三次额度 */
+.rec-ai-idle { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding: 10px 0 2px; }
+/* 只挑**直接**子元素那句说明。写成 `.rec-ai-idle span` 的话，
+   antd 按钮把自己的文字也放在一个 span 里——「生成简报」四个字会被染成灰色、
+   字号还被压小，压在蓝底上等于看不见（2026-09-18 报上来的） */
+.rec-ai-idle > span { font-size: var(--fs-min); color: var(--text-muted); line-height: 1.6; }
+
+
+/* 带字数统计的多行输入（业务简介）。antd 把「x/500」绝对定位在框子下面那一行，
+   而 Form.Item 的说明文字也落在那儿——两行字叠在一起，看上去像一团乱码。
+   给说明让出一行，字数就落在空白处。 */
+.field-count .ant-form-item-extra { margin-top: 22px; }
+
+
+/* 登记签约弹窗底下「顺手收个尾」那一块（ContractForm）：商机标赢单、计划和待办一并完成。
+   和上面的表单用一道细线隔开——它不是签约的字段，是签约带出来的几件事 */
+/* 商机框里的报价明细（2026-10-03）：产品、规格、数量、单位、单价、小计、删。760 宽的框里一行放得下 */
+.qt { display: flex; flex-direction: column; gap: 6px; }
+.qt-row { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1.6fr) 84px 76px 96px 96px 28px; gap: 6px; align-items: center; }
+.qt-head { font-size: var(--fs-min); color: var(--text-muted); }
+.qt-num { text-align: right; font-variant-numeric: tabular-nums; font-size: var(--fs-note); color: var(--ink-soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.qt-hint { margin: 2px 0 0; font-size: var(--fs-min); color: var(--text-muted); }
+.qt-use { margin-left: var(--s2); padding: 0; border: 0; background: none; font: inherit; color: var(--brand); cursor: pointer; }
+.qt-use:hover { text-decoration: underline; }
+.qt-use:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; border-radius: 4px; }
+.qt-foot { display: flex; justify-content: space-between; align-items: center; padding-top: 6px; border-top: 1px solid var(--line-soft); font-size: var(--fs-note); color: var(--text-muted); }
+.qt-foot b { color: var(--ink); font-variant-numeric: tabular-nums; }
+.qt-note { font-size: var(--fs-min); color: var(--text-muted); }
+.qt-his { font-size: var(--fs-min); color: var(--text-muted); }
+.qt-his .qt-use { margin-left: 0; }
+.qt-his ul { margin: 6px 0 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 4px; }
+.qt-his li { display: flex; gap: var(--s2); align-items: baseline; min-width: 0; }
+.qt-his b { color: var(--ink-soft); font-weight: 500; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.qt-his-d { flex: none; font-variant-numeric: tabular-nums; }
+.qt-his-l { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.contract-links { border-top: 1px solid var(--line-soft); padding-top: var(--s3); display: flex; flex-direction: column; gap: var(--s3); }
+.contract-links-t { font-size: var(--fs-note); color: var(--text-muted); margin-bottom: var(--s1); }
+.contract-links-g .ant-checkbox-group { display: flex; flex-direction: column; gap: var(--s1); }
+.contract-links-i { display: inline-flex; align-items: center; gap: var(--s2); }
+.contract-links-m { color: var(--text-muted); font-size: var(--fs-note); white-space: nowrap; }
+
+/* 业务配置顶上那排预设。它是填表的快捷方式，所以做得比一个功能区轻：
+   一行小字 + 两颗小键，不画卡片、不占标题 */
+.biz-preset { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 18px;
+  padding-bottom: 14px; border-bottom: 1px solid var(--line-soft); }
+.biz-preset > span { font-size: var(--fs-note); color: var(--ink); font-weight: 500; }
+.biz-preset > i { font-style: normal; font-size: var(--fs-min); color: var(--text-muted); }
+/* 套了预设还没保存：就在这一行说，并给保存 / 放弃（审查 D7）。淡入，不位移 */
+.biz-preset > .biz-preset-todo { display: inline-flex; align-items: center; gap: var(--s1); margin-left: var(--s1);
+  padding: 2px 4px 2px 10px; border-radius: var(--r-ctl); background: var(--warning-bg); border: 1px solid var(--warning-line);
+  color: var(--warning-text); font-weight: 400; animation: biz-todo-in var(--t) var(--ease) both; }
+@keyframes biz-todo-in { from { opacity: 0; } to { opacity: 1; } }
+
+
+/* AI 接入底下的 MCP 那一小块。和上面的表单隔开：它不是一个配置项，是一个开关加一条命令 */
+.mcp-block { margin-top: var(--s5); padding-top: var(--s4); border-top: 1px solid var(--line-soft); }
+.mcp-block h4 { margin: 0 0 4px; font-size: var(--fs-note); font-weight: 600; color: var(--ink); }
+.mcp-block h4 .ant-switch { margin-left: 12px; }
+/* 开关关着的底色 --toggle-off（antd 默认是 25% 黑），开着是品牌色 */
+:root:root .ant-switch:not(.ant-switch-checked) { background: var(--toggle-off); }
+:root:root .ant-switch:not(.ant-switch-checked):not(.ant-switch-disabled):hover { background: var(--field-line-hover); }
+.mcp-block p { margin: 0 0 10px; font-size: var(--fs-min); color: var(--text-muted); line-height: 1.7; max-width: 60ch; }
+/* 命令要能一眼看出是「拿去粘贴的一整条」：等宽、可横滚、不折行 */
+.mcp-cmd { display: flex; align-items: center; gap: var(--s2); padding: 8px 10px; margin-bottom: 8px;
+  background: var(--workbench); border: 1px solid var(--line); border-radius: var(--r-card); }
+.mcp-cmd code { flex: 1; min-width: 0; overflow-x: auto; white-space: nowrap; font-size: var(--fs-min);
+  font-family: var(--font-mono); color: var(--ink); }
+.mcp-hint { margin-bottom: 10px; }
+.mcp-cmd-k { margin: 4px 0 6px; font-size: var(--fs-min); font-weight: 600; color: var(--ink); }
+.mcp-hint code { font-size: var(--fs-min); font-family: var(--font-mono); }
+/* 语音转文字（录音点评 PR4，settings/AsrCard.tsx）：状态是「项：值」两列，窄屏照样两列（值折行） */
+.asr-switch { margin-left: 12px; }
+.asr-status { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 12px; margin: 8px 0; font-size: var(--fs-min); }
+.asr-status dd { margin: 0; overflow-wrap: anywhere; }
+.asr-status dd.asr-full { color: var(--danger-text); font-weight: 600; }
+.asr-big { display: grid; gap: 4px; margin: 8px 0; font-size: var(--fs-min); }
+.asr-test-hint { margin-left: 8px; }
+.asr-last { margin-top: 8px; font-size: var(--fs-min); overflow-wrap: anywhere; }
+
+/* 业务配置底下的演示数据那一小块。和表单隔开：它不是一个配置项，是一个动作 */
+.biz-demo { margin-top: var(--s5); padding-top: var(--s4); border-top: 1px solid var(--line-soft); }
+.biz-demo h4 { margin: 0 0 4px; font-size: var(--fs-note); font-weight: 600; color: var(--ink); }
+.biz-demo p { margin: 0 0 10px; font-size: var(--fs-min); color: var(--text-muted); line-height: 1.7; max-width: 52ch; }
+
+/* 系统里把「减弱动态效果」打开的人，这里一律按不动处理。
+   这一条放在文件最后，为的是压过上面所有的 transition / animation——
+   动效是锦上添花，开了这个开关的人多半是因为它让人不舒服。 */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+  /* 上面只改了时长、没改 transition-property（初始值 all），等于每个元素都带着 transition: all。
+     rc-trigger 定位弹层时先把 left/top 归零、紧接着同步量一次位置，带着过渡量到的还是归零前的 -1000vw，
+     弹层整个落到屏幕外，用户看到的是「点了没反应」（GitHub issue #1）。
+     这些都是弹层根节点，进场走 animation、不靠 transition，掐掉不影响别的。 */
+  .ant-dropdown, .ant-select-dropdown, .ant-picker-dropdown, .ant-tooltip, .ant-popover,
+  .ant-cascader-dropdown, .ant-mentions-dropdown, .ant-tour {
+    transition: none !important;
+  }
+  /* 能拖宽的三栏（左栏 / 对话列表 / AI 面板）：宽度由 :root 上的变量定，改一次变量就该立刻到位。
+     transition-property 默认 all，0.01ms 也要等下一帧才落定——双击缝回默认后立刻量，量到的还是拖宽时的值（E2E「左栏能拖宽」稳定红的原因） */
+  .rail, .pane-chat, .dock { transition: none; }
+  /* 弹层、模态框（P-界面-38「减弱动态只留透明度」）：上面那些进场规则的分量比兜底的 * 高，时长压不下来，
+     不管的话照样从 .97 放大出来。这里只把关键帧换成纯淡入淡出，时长照旧（浮层 --t-pop、模态 --t），缩放一点都不做 */
+  :is(.ant-dropdown, .ant-dropdown-menu-submenu-popup, .ant-select-dropdown, .ant-picker-dropdown, .ant-cascader-dropdown, .ant-tooltip, .ant-popover):is(
+    .ant-slide-up-enter-active, .ant-slide-up-appear-active, .ant-slide-down-enter-active, .ant-slide-down-appear-active,
+    .ant-zoom-big-enter-active, .ant-zoom-big-appear-active, .ant-zoom-big-fast-enter-active, .ant-zoom-big-fast-appear-active),
+  .ant-modal:is(.ant-zoom-enter, .ant-zoom-appear) {
+    animation-name: crm-pop-fade-in !important;
+  }
+  :is(.ant-dropdown, .ant-dropdown-menu-submenu-popup, .ant-select-dropdown, .ant-picker-dropdown, .ant-cascader-dropdown, .ant-tooltip, .ant-popover):is(
+    .ant-slide-up-leave-active, .ant-slide-down-leave-active, .ant-zoom-big-leave-active, .ant-zoom-big-fast-leave-active),
+  .ant-modal.ant-zoom-leave {
+    animation-name: crm-pop-fade-out !important;
+  }
+  /* antd 在进场前那几拍给根节点挂了静态的 transform: scale(0)（平时被关键帧盖住）；换成纯淡入以后它会露出来，
+     弹层缩成一个点、淡完才一下子出现——这里撤掉 */
+  :is(.ant-dropdown, .ant-dropdown-menu-submenu-popup, .ant-select-dropdown, .ant-picker-dropdown, .ant-cascader-dropdown, .ant-tooltip, .ant-popover):is(
+    .ant-slide-up-enter, .ant-slide-up-appear, .ant-slide-down-enter, .ant-slide-down-appear,
+    .ant-zoom-big-enter, .ant-zoom-big-appear, .ant-zoom-big-fast-enter, .ant-zoom-big-fast-appear),
+  .ant-modal:is(.ant-zoom-enter, .ant-zoom-appear) {
+    transform: none !important;
+  }
+  /* 复盘页页签（P15）：下划线换页签时是横着滑过去的，减弱动态下直接跳到位，也不淡入淡出 */
+  .data-shell-tabs .ant-tabs-ink-bar, .data-shell-body { transition: none !important; }
+  /* 11-01 复盘页融合：看板卡、卡点卡、沟通卡、横条、KPI 格的悬停 / 换页淡入，减弱动态下一律不过渡 */
+  .is-pending, .btodo-board, .btodo-k, .btodo-rc-bar > i, .rblk-k, .rtalk-k, .rkpi-i { transition: none !important; }
+  /* 同一个坑：自动长高的输入框（autoSize）靠 body 底下一个隐藏 textarea 量行高，抄好字号、内边距马上同步量，
+     带着过渡量到的是浏览器默认的 13.33px 字、2px 边距，两行的框就矮成 44px（该是 56px）；
+     之后要等它碰巧再量一次才对，有时一直不量（Windows 上常见），页面高度跟着差一截 */
+  body > textarea[name="hiddenTextarea"] {
+    transition: none !important;
+  }
+  /* 时长归零挡不住位移本身：按下去仍然会缩一下，只是缩得很快——
+     对开了这个开关的人来说，那正是他不想看到的那种跳。所以把位移也撤掉，
+     按下的回应交给颜色（:active 那条规则里的底色仍然生效）。 */
+  /* transform 和 scale / translate 分成两条、选择器还得不一样（下面那条每个前面加 :root）：
+     写在同一块里，CSS 压缩（lightningcss）会把三条并成一条 transform:scale(1)translate(0,0)，
+     独立的 scale / translate 属性就没被关掉，按下照样缩、照样沉（和下面浮标那条同一个坑）。
+     选择器一样的两块也会被它合回去，所以要不一样。tests/reduced-motion.test.ts 锁着 */
+  .press:active, .rail-item:active, .cli-q:active, .rail-fb:active, .rail-up:active,
+  .pane-ib:active, .set-nav-i:active, .bill-plan:active, .cli-tool:active, .cli-send:active,
+  .ant-btn:active, .ant-dropdown-menu-item:active, .rec-tl-act:active,
+  .home-card:hover, .home-card:active {
+    transform: none !important;
+  }
+  :root .press:active, :root .rail-item:active, :root .cli-q:active, :root .rail-fb:active, :root .rail-up:active,
+  :root .pane-ib:active, :root .set-nav-i:active, :root .bill-plan:active, :root .cli-tool:active, :root .cli-send:active,
+  :root .ant-btn:active, :root .ant-dropdown-menu-item:active, :root .rec-tl-act:active {
+    scale: none !important;
+    translate: none !important;  /* 按下走 translate「沉下去」的也算位移 */
+  }
+  /* 骨架条不扫光：一直在动的东西对开了这个开关的人最难受，静止的灰条已经说清「在加载」 */
+  .skel-bar { animation: none !important; }
+  /* 落印不放大落下，直接就是盖好的样子 */
+  .prop-seal.is-new { animation: none !important; }
+  .rail-upd-bar.idle i { animation: none !important; }
+  /* 登录页的名字：直接是打好的样子，光标不闪 */
+  .auth-brand-caret { display: none !important; }
+  /* 「还在跑」的点和转圈不能停（2026-10-14）：上面那条把它们也压成了一帧，看着就像卡死——
+     Windows 关了「显示动画」的机器默认就走这里，这样的机器不少。换成原地明暗呼吸：只动透明度，不转不挪 */
+  .ais-running .ais-dot, .aiw-dot-run, .cli-step-running .cli-dot, .ant-spin-dot, .anticon-spin {
+    animation: rd-pulse 1.4s ease-in-out infinite !important; transform: none !important; }
+}
+@keyframes rd-pulse { 0%, 100% { opacity: 0.35; } 50% { opacity: 1; } }
+
+
