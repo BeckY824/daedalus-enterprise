@@ -22,7 +22,7 @@ const plugin: Plugin = { name: "paste-auto-confirm", setup(b) {
   stub(/projects\/actions$/, 补全动作桩("src/app/(app)/projects/actions.ts", "export const 读项目客户上一条=async()=>({ok:true,复制:false});"));
   // F-052：AI 项目沟通卡（ProjectProposalFields）自己取无意义沟通开关；回 null 按默认（开着）
   stub(/follow-method-actions$/, 补全动作桩("src/app/(app)/follow-method-actions.ts", "export const 沟通判定须知=async()=>window.__可选?.判定??null;", "async()=>null"));
-  stub(/dashboard\/apply$/, "export const applyProposal=async(p,o)=>{window.__交次=(window.__交次||0)+1;window.__选项=o;if(window.__慢){await new Promise(r=>setTimeout(r,window.__慢))}if(window.__败){return{ok:false,error:'没写进去'}};return{ok:true,message:'ok',撤销:{kind:'add_followup',customerId:'c1',id:'f1'}}};export const undoProposal=async()=>({ok:true,全退:true});");
+  stub(/dashboard\/apply$/, "export const applyProposal=async(p,o)=>{window.__交次=(window.__交次||0)+1;window.__选项=o;if(window.__慢){await new Promise(r=>setTimeout(r,window.__慢))}if(window.__败){return{ok:false,error:'没写进去'}};return{ok:true,message:'ok',撤销:{kind:'add_followup',customerId:'c1',id:'f1'}}};export const undoProposal=async()=>({ok:true,全退:true});export const 记AI有用=async()=>({ok:true});");
   stub(/card-scan\/originals$/, "export const 取走名片原图=()=>null,记下刚建的=()=>{},忘掉刚建的=()=>{};");
   stub(/attachment-upload$/, "export const 传附件=async()=>({ok:true});");
   stub(/customers\/RescueKey$/, "export default function R(){return null}");
