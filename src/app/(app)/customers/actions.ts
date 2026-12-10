@@ -488,8 +488,6 @@ export async function saveCustomer(input: CustomerInput, 接着?: unknown, 入�
     const 这些号 = [验号码("手机号", phone ?? ""), 验号码("邮箱", 交的邮箱), 验号码("微信", 交的微信), 验号码("旺旺ID", 交的阿里)];
     for (const 号 of 这些号) {
       if (!号.ok) continue;
-      // 已批准的二次新建（P-挂靠-06）：和新表单一样先判，批准过的号放行，不走同号再次录入（不管老客户有没有项目）
-      if (await 有已批准二次新建(prisma, me.id, 号.值)) continue;
       const 协同 = await 同号再次录入(me, 号, { 入口: "手工建档", 渠道id: input.channelId, 内容: input.remark });
       if (协同.走) return { ok: false, error: 协同.反馈, 同号协同: true };
     }

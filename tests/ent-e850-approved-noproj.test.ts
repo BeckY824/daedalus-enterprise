@@ -23,6 +23,7 @@ import { beijingDay } from "@/lib/business-clock";
 import { 入口走v1key } from "@/lib/enterprise/repeat-inquiry-v1";
 import { saveCustomer } from "@/app/(app)/customers/actions";
 import { AI建档查重 } from "@/lib/enterprise/ai-lead-dedupe";
+import { 同号再次录入 } from "@/lib/enterprise/same-number-collab";
 
 const 号码 = "13800138000";
 const 好号 = () => {
@@ -116,4 +117,60 @@ describe("已批准二次新建：撞老客户照常新建", () => {
       }
     });
   }
+});
+
+/** 固定注入时钟：批准时刻与「现在」都从这个钟推，不依赖真实今天 */
+const 固定钟 = new Date("2031-03-15T04:00:00Z");
+describe("已批准二次新建：不该放行的几种（固定时钟，新旧表单一致）", () => {
+  beforeEach(() => { vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(固定钟); });
+  afterEach(() => { vi.useRealTimers(); });
+  const 钟前 = (天: number) => new Date(固定钟.getTime() - 天 * 86400_000);
+  const 造 = (userId: string, approverId: string, status: string, 前天数: number) =>
+    prisma.entRepeatCreateGate.create({ data: { numberValue: 号码, userId, payload: "{}", prevAt: 钟前(前天数 + 1), approverId, status, decidedAt: 钟前(前天数) } });
+
+  for (const 新 of [true, false]) {
+    const 名 = 新 ? "新表单" : "老表单";
+    it(`${名} · 别人的已批准申请 → 不放行`, async () => {
+      const x = await 现场();
+      await 造(x.负责人.id, x.销管.id, "已批准", 1);
+      const r = await 作为(x.候选, () => saveCustomer(表单(x, 新)));
+      await 等通知推完();
+      expect(r).toMatchObject({ ok: false });
+      expect(await prisma.customer.count()).toBe(1);
+    });
+    it(`${名} · 已驳回 → 不放行`, async () => {
+      const x = await 现场();
+      await 造(x.候选.id, x.销管.id, "已驳回", 1);
+      const r = await 作为(x.候选, () => saveCustomer(表单(x, 新)));
+      await 等通知推完();
+      expect(r).toMatchObject({ ok: false });
+      expect(await prisma.customer.count()).toBe(1);
+    });
+    it(`${名} · 老客户是待分配 + 已批准 → 不放行`, async () => {
+      const x = await 现场();
+      await prisma.project.update({ where: { id: x.项目.id }, data: { awaitAssignAt: 钟前(2) } });
+      await 造(x.候选.id, x.销管.id, "已批准", 1);
+      const r = await 作为(x.候选, () => saveCustomer(表单(x, 新)));
+      await 等通知推完();
+      expect(r).toMatchObject({ ok: false });
+      expect(await prisma.customer.count()).toBe(1);
+    });
+    it(`${名} · 录入人就是老客户负责人 + 已批准 → 不放行`, async () => {
+      const x = await 现场();
+      await 造(x.负责人.id, x.销管.id, "已批准", 1);
+      const r = await 作为(x.负责人, () => saveCustomer({ ...(表单(x, 新) as object), salesOwnerId: x.负责人.id } as never));
+      await 等通知推完();
+      expect(r).toMatchObject({ ok: false });
+      expect(await prisma.customer.count()).toBe(1);
+    });
+  }
+  it("新建线索入口（同号再次录入）· 已批准放行 / 别人的批准不放行，与手工建档一致", async () => {
+    const x = await 现场();
+    await 造(x.负责人.id, x.销管.id, "已批准", 1);
+    const 他人 = await 作为(x.候选, () => 同号再次录入(x.候选 as never, 好号(), { 入口: "新建线索" }));
+    expect(他人.走).toBe(true);
+    await 造(x.候选.id, x.销管.id, "已批准", 1);
+    const 本人 = await 作为(x.候选, () => 同号再次录入(x.候选 as never, 好号(), { 入口: "新建线索" }));
+    expect(本人.走).toBe(false);
+  });
 });
