@@ -91,6 +91,12 @@ describe("映射：客户全称 / 简称、新几格的表头", () => {
     expect(规则猜列("customer", ["客户名称", "简称"])).toEqual({ 客户名称: "name", 简称: "shortName" });
     expect(规则猜列("customer", ["没见过的列"])).toEqual({ 没见过的列: 进备注 });
   });
+
+  it("分配方式的三种表头（分配方式 / 客户分配方式 / 旧叫法客户分配）都认成 assignWay", () => {
+    for (const 头 of ["分配方式", "客户分配方式", "客户分配"]) {
+      expect(规则猜列("customer", ["客户名称", 头])).toEqual({ 客户名称: "name", [头]: "assignWay" });
+    }
+  });
 });
 
 describe("新字段导进来", () => {
