@@ -343,6 +343,8 @@ export default function DataList<T extends { id: string }>({
     换每页条数回第一页：停在第 5 页换成 100 条/页，人要看的是从头开始的那一屏
   */
   const [本地页, set本地页] = useState({ 当前: 1, 每页: 默认每页 });
+  // UI-08 2-二-1f（T-0256）：「条/页」下拉原来带搜索输入框（antd 分页默认 showSearch），打开后再点一次点的是输入框、不收起；关掉搜索就成了普通下拉，点触发框开合（实测复现并确认）
+  const 页尺选项 = { showSearch: false };
   const 换页 = (旧每页: number, 翻: (页: number, 每页: number) => void) => (页: number, 每页: number) => 翻(每页 !== 旧每页 ? 1 : 页, 每页);
 
   const [列单开着, set列单开着] = useState(false);
@@ -821,7 +823,7 @@ export default function DataList<T extends { id: string }>({
                   pageSize: 分页.每页,
                   total: 分页.总数,
                   showTotal: (t) => (分页.单位 ? 分页.单位(总数(t)) : <>共 {总数(t)} 条</>),
-                  showSizeChanger: true,
+                  showSizeChanger: 页尺选项,
                   onChange: 换页(分页.每页, 分页.翻页),
                 }
               : {
@@ -833,7 +835,7 @@ export default function DataList<T extends { id: string }>({
                   }),
                   // 截断时 `t` 是取回来的行数，不是库里的总数——别让它冒充总数
                   showTotal: (t) => (真截断 ? <>这里 {总数(t)} 条</> : <>共 {总数(t)} 条</>),
-                  showSizeChanger: true,
+                  showSizeChanger: 页尺选项,
                 }
         }
       />
