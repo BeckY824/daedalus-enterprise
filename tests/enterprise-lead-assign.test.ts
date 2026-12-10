@@ -610,7 +610,7 @@ describe("配额", () => {
     await prisma.entMember.update({ where: { userId: 虚线经理 }, data: { line: "外贸" } });
     当(虚线经理);
     const 经理看 = (await 本月分配情况())!;
-    expect(经理看.map((r) => r.userId)).toEqual([外贸]);
+    expect(经理看.map((r) => r.userId).sort()).toEqual([虚线经理, 外贸].sort()); // 本线：他自己（销售管理）+ 外贸销售
     expect(经理看.filter((r) => r.能设配额).map((r) => r.userId)).toEqual([外贸]);
     expect(经理看.some((r) => r.能改参与)).toBe(false);
     // 按进池先后排（和自动分配挑人的先后一样；系统管理员看全部）
