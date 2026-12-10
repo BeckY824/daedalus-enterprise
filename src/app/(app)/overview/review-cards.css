@@ -3,14 +3,14 @@
   只放页面级覆盖，globals.css 不动（UI-00 拆分中）。选择器前缀 :root:root:root:root 是为了压过 globals.css 里
   :root:root:root 那几段（统计条、KPI 条），不用 !important。
 
-  T-0235 复盘卡：去 1px 硬边，纯白底（--panel）+ 16px 圆角 + 柔影，卡与卡之间 16
+  T-0235 复盘卡：去 1px 硬边，纯白底（--panel）+ 14px 圆角（--r-pop，设计稿 16 等圆角档扩了再改） + 柔影，卡与卡之间 16
   T-0237 KPI：任务 4 格、数据 6 + 4 格拆成各自独立的白卡（格距 12）；选中 = 2px 弱蓝环（不用 border，不加底边条）；超时预警卡里「规则未开启」那条去掉第二层框
   T-0238 复盘里的下拉（看谁 / 导入批次 / 卡点四个 / 沟通方式 / 主题状态）：32px 高胶囊，和列表筛选条同款（--fp-h / --fp-shadow）
   暗色：:root[data-mode="dark"]（卡去掉亮边后用一圈很淡的内描边认出来）
 */
 
 .data-shell-body {
-  --rv-radius: 16px;
+  --rv-radius: var(--r-pop); /* 14：圆角只有五档（radius-tokens 守门），设计稿的 16 要等 UI-00 加新档 */
   --rv-gap: 16px;
   --rv-kpi-gap: 12px;
   --rv-shadow: 0 1px 2px rgb(0 0 0 / 0.04), 0 6px 20px rgb(0 0 0 / 0.06);
