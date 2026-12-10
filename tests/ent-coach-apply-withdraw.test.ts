@@ -156,6 +156,21 @@ describe("入组申请：结局项目、撤回与同时处理（P-教练-28 12-1
     expect(await 作为(销教, () => 撤回入组申请(我(销教), p.id))).toMatchObject({ ok: false });
   });
 
+  it("销售 + 教练（非负责人、非组员）的申请过期后再申请：走真实限定层，原行重置为新的待批、不报「改不了」；已被拒（DECLINED）的行同样能重申", async () => {
+    const p = await 项("销教重申", 他);
+    expect(await 申请(销教, p.id)).toMatchObject({ ok: true });
+    const 旧 = (await 行(p.id, 销教))!;
+    拨到(入组申请有效天 * 天 + 1000);
+    expect(await 申请(销教, p.id)).toMatchObject({ ok: true });
+    const 新 = (await 行(p.id, 销教))!;
+    expect(新.id).toBe(旧.id);
+    expect(新.inviteStatus).toBe("APPLYING");
+    expect(新.createdAt.getTime()).toBeGreaterThan(旧.createdAt.getTime());
+    await raw.projectMember.update({ where: { id: 新.id }, data: { inviteStatus: "DECLINED" } });
+    expect(await 申请(销教, p.id)).toMatchObject({ ok: true });
+    expect((await 行(p.id, 销教))?.inviteStatus).toBe("APPLYING");
+  });
+
   it("批与撤回同时发生：状态条件更新，先落库的算，另一方拿「已处理过」；批准后不被撤回删掉、撤回后不被批准复活", async () => {
     const p = await 项("同时处理", 他);
     await 申请(纯教, p.id);
