@@ -50,7 +50,7 @@ it("断网后恢复：每片只成功上传一次，不丢不重", async () => {
   const 成功: string[] = [];
   const q = 建片队列({
     每秒字节: 3000, 账号: "u1", 存储: 存,
-    取: (async (_u: unknown, init?: { headers?: Record<string, string> }) => {
+    取: (async (_u: unknown) => {
       if (断) return Promise.reject(new TypeError("断网"));
       成功.push(String(_u));
       return 回(200);
