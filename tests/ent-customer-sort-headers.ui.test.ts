@@ -46,7 +46,7 @@ beforeAll(async () => {
     const rows=[行('c1'),行('c2')];
     const s=window.__sort||'';
     createRoot(document.getElementById('root')).render(<ConfigProvider locale={zhCN}><App><BusinessProvider value={{...DEFAULT_BUSINESS,projectMode:true}}><我Provider value={{id:'me',name:'小王'}}>
-      <CustomersView rows={rows} total={2} page={1} requestedPage="1" pageSize={20} users={users} channels={[]} filters={{phase:'',node:'',sort:s}} 客户数={2} 企业版 项目看板 能新建和领取 创建排序={s.startsWith('created')?s:''} 跟进排序={s.startsWith('follow')?s:''} 转入排序={s.startsWith('in-')?s:''}/>
+      <CustomersView rows={rows} total={2} page={1} requestedPage="1" pageSize={20} users={users} channels={[]} filters={{phase:'',node:'',sort:s}} 客户数={2} 企业版 项目看板 能新建和领取 创建排序={s.startsWith('created')?s:''} 跟进排序={s.startsWith('follow')?s:''} 转入排序={s.startsWith('in-')?s:''} 等级排序={s.startsWith('level')?s:''}/>
     </我Provider></BusinessProvider></App></ConfigProvider>);
   `, loader: "tsx", resolveDir: process.cwd() }, bundle: true, write: false, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, define: { "process.env.NODE_ENV": '"production"' }, plugins: [列表桩], logLevel: "silent" })).outputFiles[0].text;
   browser = await chromium.launch();
