@@ -7,7 +7,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useNavGo } from "@/lib/nav-pending";
 import Link from "next/link";
 import { useHoverPrefetch } from "@/lib/prefetch-full";
-import { Button, Pagination, Space, Segmented, Tag, Typography, type SelectProps } from "antd";
+import { Button, Pagination, Space, Segmented, Tag, Tooltip, Typography, type SelectProps } from "antd";
 import { CloseOutlined, PlusOutlined, ThunderboltOutlined } from "@ant-design/icons";
 import { PageHead, CustomerLink, UserCell } from "@/components/ui";
 import DataList, { type 列 } from "@/components/DataList";
@@ -514,7 +514,7 @@ export default function ProjectsView({
   ) : undefined;
   const 口径标 = (键: "stat" | "open" | "onlyNew", 字: string, 说明: string) => filters[键] === "1" ? (
     <Tag key={键} className="batch-filter-tag" closable onClose={(e) => { e.preventDefault(); apply({ [键]: "" }); }} closeIcon={<CloseOutlined aria-label={`去掉「${字}」`} />}>
-      <span className="batch-filter-t" title={说明}>{字}</span>
+      <Tooltip title={说明}><span className="batch-filter-t" tabIndex={0}>{字}</span></Tooltip>
     </Tag>
   ) : undefined;
   const 口径们标 = [
