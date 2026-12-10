@@ -92,7 +92,7 @@ export async function 按改动还原(tx: 库, 前: 表快照, 动: 改动): Pro
   // 先删新增的行（它们可能引用旧行），再补被删的，最后改回改过的
   for (const [模, ids] of Object.entries(动.增)) {
     if (!ids.length) continue;
-    await 委托(tx, 模).deleteMany({ where: { [主键(模)]: { in: ids } } });
+    for (const 段 of 分片(ids)) await 委托(tx, 模).deleteMany({ where: { [主键(模)]: { in: 段 } } });
     n += ids.length;
   }
   for (const [模, ids] of Object.entries(动.删)) {
