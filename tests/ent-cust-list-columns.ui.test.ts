@@ -83,7 +83,7 @@ it("两列紧跟客户名；节点标签一行省略、—、0；三种宽度每
       await page.route("http://cust-cols.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><style>body{margin:0}</style><div id='root'></div>" }));
       await page.goto("http://cust-cols.test"); await page.addStyleTag({ content: 读全局样式() }); await 藏号码(page);
       // UI-08 2-二-1e：1200–1599 项目数默认收进「列」；这条要量项目数那一列，所以先勾上
-      if (w >= 1200 && w <= 1599) await page.evaluate(() => localStorage.setItem("list-cols:customers", JSON.stringify(["-phone", "+projectCount"])));
+      if (w >= 1200 && w <= 1599) await page.evaluate(() => localStorage.setItem("list-cols:customers", JSON.stringify(["-phone", "projectCountOn"])));
       await page.addStyleTag({ content: `#root{margin-left:220px;margin-right:${右栏}px;padding:22px 26px}` });
       await page.addScriptTag({ content: 包 });
       await page.locator("tr.ant-table-row").first().waitFor();
@@ -533,6 +533,52 @@ it("三态开着在「列」里主动勾上项目数：显示、刷新后仍显�
     expect(await 有项目数(page)).toBe(1);
     expect(errors).toEqual([]);
   } finally { await page.close(); }
+});
+
+it("老键迁移（UI-08 1e）：老设置里的「+projectCount」「-+projectCount」读列偏好时换成「projectCountOn」「-projectCountOn」并写回；勾过的人不用再勾", async () => {
+  const errors: string[] = [];
+  const page = await 新列表页(1366, errors);
+  try {
+    await 开列表(page, { 三态: true, 存: ["phone", "+projectCount", "createdAt"] });
+    expect(await 有项目数(page)).toBe(1);
+    await expect.poll(() => 存的列(page)).toEqual(["phone", "projectCountOn", "createdAt"]);
+    await page.reload(); await 开列表(page, { 三态: true, 存: ["phone", "-+projectCount"] });
+    expect(await 有项目数(page)).toBe(0);
+    await expect.poll(() => 存的列(page)).toEqual(["phone", "-projectCountOn"]);
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});
+
+it("UI-08 1e 修：级别 / 国家表头 1280 / 1440 放得下（scrollWidth ≤ clientWidth），排序箭头不与文字重叠，60 行长名表格不横滚", async () => {
+  const 最小宽们: Record<string, number> = {};
+  for (const w of [1280, 1440]) {
+    const errors: string[] = [];
+    const page = await 新列表页(w, errors);
+    try {
+      await page.addStyleTag({ content: "#root{margin-left:220px;padding:22px 26px}" });
+      await page.evaluate(() => Object.assign(window, { __多行: 60 }));
+      await 开列表(page, { 三态: false, 存: ["-phone"] });
+      const 量 = await page.evaluate(() => {
+        const 框 = document.querySelector(".ant-table-content") as HTMLElement;
+        const r = (th: HTMLElement) => {
+          const 字 = th.querySelector(".ant-table-column-title") as HTMLElement | null;
+          const 箭 = th.querySelector(".ant-table-column-sorter") as HTMLElement | null;
+          const 区 = (e: HTMLElement | null) => { if (!e) return null; const g = document.createRange(); g.selectNodeContents(e); return g.getBoundingClientRect(); };
+          const a = 区(字), b = 箭 ? 箭.getBoundingClientRect() : null;
+          const cs = getComputedStyle(th), 需 = parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight) + (a ? a.width : 0) + (b ? b.width : 0);
+          return { 宽: th.offsetWidth, 需: Math.ceil(需), 放得下: th.scrollWidth <= th.clientWidth, 不叠: !a || !b || a.right <= b.left + 0.5 || b.right <= a.left + 0.5, 箭在格内: !b || b.right <= th.getBoundingClientRect().right + 0.5 };
+        };
+        const 找 = (k: string) => document.querySelector(`thead th.dl-col-${k}`) as HTMLElement;
+        return { 级别: r(找("level")), 国家: r(找("addrCountry")), 横滚: 框.scrollWidth > 框.clientWidth + 1 };
+      });
+      expect(量.级别, `宽 ${w}`).toMatchObject({ 放得下: true, 不叠: true, 箭在格内: true });
+      expect(量.国家, `宽 ${w}`).toMatchObject({ 放得下: true, 不叠: true, 箭在格内: true });
+      expect(量.横滚, `宽 ${w}`).toBe(false);
+      最小宽们[`${w}级别`] = 量.级别.宽; 最小宽们[`${w}国家`] = 量.国家.宽; 最小宽们[`${w}级别需`] = 量.级别.需; 最小宽们[`${w}国家需`] = 量.国家.需;
+      expect(errors).toEqual([]);
+    } finally { await page.close(); }
+  }
+  console.log("级别/国家实测宽", JSON.stringify(最小宽们));
 });
 
 // 手机宽（≤767）现状：一行一张轻卡片（.dl-cards），表格只藏不卸（.dl-cards-on .ant-table { display: none }），不再有「操作列钉不钉右」；

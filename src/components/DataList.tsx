@@ -365,7 +365,16 @@ export default function DataList<T extends { id: string }>({
   const 存键们 = useMemo(() => new Map(可选的.map((c) => [列键(c), c.存键 ?? 列键(c)])), [可选的]);
   const 默认可见 = useMemo(() => 可选的.filter((c) => c.默认 !== false).map((c) => c.存键 ?? 列键(c)), [可选的]);
   /** 列设置存在这台机器上，一页一份。丢了就回到默认那套，不影响用 */
-  const [存的, 存列] = useLocalPref<string[] | null>(`list-cols:${页}`, null);
+  const [存的原, 存列] = useLocalPref<string[] | null>(`list-cols:${页}`, null);
+  /* 老键迁移（UI-08 1e）：带 存键 的列，老设置里记成「+列键」「-+列键」的，换成「存键」「-存键」（勾过的人不用再勾）；没有老键就原样 */
+  const 存的 = useMemo(() => {
+    if (!存的原) return 存的原;
+    const 换 = new Map<string, string>();
+    for (const c of 可选的) if (c.存键) { 换.set(`+${列键(c)}`, c.存键); 换.set(`-+${列键(c)}`, `-${c.存键}`); }
+    if (!存的原.some((k) => 换.has(k))) return 存的原;
+    return [...new Set(存的原.map((k) => 换.get(k) ?? k))];
+  }, [存的原, 可选的]);
+  useEffect(() => { if (存的 && 存的 !== 存的原) 存列(存的); }, [存的, 存的原, 存列]);
 
   /*
     存完之后新加的列：存的时候还不存在，按它自己的默认值补上，不然加了列的人永远看不到新列。
