@@ -16,6 +16,7 @@ import { 金额 } from "@/lib/currency";
 import type { 开票行 } from "@/lib/project/invoice-list";
 import { 可开票金额, 手改原因上限 } from "@/lib/project/invoice-amount";
 import { 已开票撤回天数 } from "@/lib/project/invoiced-words";
+import "./invoicing-page.css";
 import { 勾开票列表, 改开票金额 } from "./actions";
 
 type 条件 = { keyword: string; status: string; createdFrom: string; createdTo: string };
@@ -146,7 +147,7 @@ export default function InvoicingView({ 行, 总数, 页, 每页, 能勾, 条件
         )}
         筛选={(
           <>
-            <ListSearch placeholder="搜客户名 / 项目名 / 客户编号" value={f.keyword} onChange={(v) => setF({ ...f, keyword: v })} onSearch={(v) => apply({ keyword: v })} />
+            <ListSearch className="inv-search" placeholder="搜索客户名 / 项目 / 订单" value={f.keyword} onChange={(v) => setF({ ...f, keyword: v })} onSearch={(v) => apply({ keyword: v })} />
             <FilterSelect aria-label="开票状态" showSearch={false} placeholder="全部开票状态" allowClear value={f.status || undefined} onChange={(v?: string) => apply({ status: v ?? "" })}
               options={[{ value: "no", label: "未开票" }, { value: "yes", label: "已开票" }]} />
             <span className="inv-range"><CreatedRangeFilter from={f.createdFrom} to={f.createdTo} 改={(v) => apply(v)} /></span>

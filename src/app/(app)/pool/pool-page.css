@@ -1,0 +1,4 @@
+/* UI-13 2-三-1：公海页页面级样式（不动 styles/*）
+   回收站里「← 返回正常公海」+「公海回收站」胶囊那一行与下面筛选行之间多留一档间距（原 8 → 12），不贴在一起 */
+:root:root .list-bar:has(> .pool-bar .pool-back) { row-gap: var(--s3); }
+:root:root .pool-pools:has(> .pool-back) { padding-bottom: var(--s1); }
