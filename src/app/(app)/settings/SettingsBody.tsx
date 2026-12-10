@@ -21,6 +21,8 @@ import { 导出必填拦截Action } from "./required-block-actions";
 import { 日志范围of } from "@/lib/enterprise/log-scope";
 import { 读操作日志, 读必填拦截记录 } from "@/lib/enterprise/log-read";
 import { 查合并台账, 导出合并台账Action } from "./merge-ledger-actions";
+import { 查附件占比 } from "./attach-usage-actions";
+import { 能看附件占比 } from "@/lib/enterprise/attach-usage";
 import { 全部企业字典, 读分配谁能用 } from "@/lib/enterprise/dict";
 import { aiUsageThisMonth } from "@/lib/ai-usage";
 import { multiTenant } from "@/lib/tenant/context";
@@ -363,6 +365,8 @@ export default async function SettingsBody() {
       导出记录={导出日志 && 导出日志.map(成日志行)}
       /* 合并台账（12-02）：只给系统管理员（是总管理 = 是系统管理员），动作里再判一遍；勾了「不管设置」的跟着「可进」走 */
       合并台账={企业版() && 可进 && 是总管理(me, 权限org) ? { 查: 查合并台账, 导出: 导出合并台账Action } : null}
+      /* 附件占比（二阶段 5.2）：开关显式开 + 系统管理员；动作里再判一遍 */
+      附件占比={可进 && (await 能看附件占比(me, 权限org)) ? { 查: 查附件占比 } : null}
       users={(只个人 ? [] : users).map((u) => ({
         id: u.id,
         name: u.name,

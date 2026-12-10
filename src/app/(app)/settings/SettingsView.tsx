@@ -40,6 +40,9 @@ import type { BusinessConfig } from "@/lib/business-config";
 import type { AiUsage } from "@/lib/ai-usage";
 import { 滚法 } from "@/lib/reduced-motion";
 import MergeLedgerTab from "./MergeLedgerTab";
+import AttachUsageTab from "./AttachUsageTab";
+import type { 查附件占比 } from "./attach-usage-actions";
+
 import LicenseTab from "./LicenseTab";
 import HealthTab from "./HealthTab";
 import type { 授权信息视图 } from "@/lib/license-view";
@@ -178,6 +181,7 @@ export default function SettingsView({
   场景包 = false,
   导出记录 = null,
   合并台账 = null,
+  附件占比 = null,
   只个人 = false,
   销管看日志 = false,
   拦截记录 = null,
@@ -229,6 +233,8 @@ export default function SettingsView({
   导出记录?: AuditRow[] | null;
   /** 「合并台账」那一栏（12-02，客户 E-336 / E-337 / E-339）：项目合并一单一行，只给系统管理员；两个动作由 SettingsBody 传进来，null = 不摆 */
   合并台账?: { 查: typeof 查合并台账; 导出: typeof 导出合并台账Action } | null;
+  /** 「附件占比」那一栏（二阶段 5.2）：只读统计，只给系统管理员，开关 attach-usage 显式开才有；null = 不摆 */
+  附件占比?: { 查: typeof 查附件占比 } | null;
   /** 企业版不是系统管理员（11-03 D3-1）：只摆个人资料、登录与密码、快捷键、外观（回收站副手另有回收站），成员管理、后台设置都不出 */
   只个人?: boolean;
   /** 销售管理（E-490 / E-497）：只个人的人里多两栏「操作日志」「必填拦截记录」，只看自己 + 下属、不放导出；日志由服务端按范围取好 */
@@ -298,6 +304,7 @@ export default function SettingsView({
     ...(回收站 ? [{ key: "trash", label: "回收站", children: <TrashTab /> }] : []),
     ...(导出记录 ? [{ key: "exports", label: "导出记录", children: <AuditTab logs={导出记录} 导出 /> }] : []),
     ...(合并台账 ? [{ key: "merges", label: "合并台账", children: <MergeLedgerTab 查={合并台账.查} 导出={合并台账.导出} /> }] : []),
+    ...(附件占比 ? [{ key: "attach-usage", label: "附件占比", children: <AttachUsageTab 查={附件占比.查} /> }] : []),
     { key: "audit", label: "操作日志", children: <AuditTab logs={logs} 范围={销管看日志 ? "自己和下属" : undefined} /> },
     ...(销管看日志 && 拦截记录 ? [{ key: "blocks", label: "必填拦截记录", children: <RequiredBlockTab rows={拦截记录} /> }] : []),
     /*
@@ -346,7 +353,7 @@ export default function SettingsView({
         ["团队与权限", ["scene", "switches", "members", "org", "license", "health"]],
         ["线索和公海", ["recycle", "project"]],
         ["业务与 AI", ["business", "ai"]],
-        ["数据", ["imports", "enterprise", "exports", "merges", "trash", "audit"]],
+        ["数据", ["imports", "enterprise", "exports", "merges", "attach-usage", "trash", "audit"]],
       ];
 
   /**
