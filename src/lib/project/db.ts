@@ -2159,7 +2159,8 @@ export async function 撤回入组申请(me: 谁, projectId: string): Promise<(�
   return 查完再写(async (tx) => {
     const m = await 看全部(() => tx.projectMember.findUnique({ where: { projectId_userId: { projectId: String(projectId ?? ""), userId: me.id } }, include: { project: { select: { name: true, ownerId: true } } } }));
     if (!m || m.inviteStatus !== 入组申请状态) return { ok: false as const, error: "这条申请已经处理过或已经不在了，刷新看看" };
-    const 动 = await 看全部(() => tx.projectMember.deleteMany({ where: { id: m.id, userId: me.id, inviteStatus: 入组申请状态 } }));
+    // 纯教练是只读角色，这一行是他自己的申请（同 申请入组 的写法），走 系统写
+    const 动 = await 系统写(() => tx.projectMember.deleteMany({ where: { id: m.id, userId: me.id, inviteStatus: 入组申请状态 } }));
     if (动.count === 0) return { ok: false as const, error: "这条申请已经处理过或已经不在了，刷新看看" };
     return { ok: true as const, 项目名: m.project.name, 负责人: m.project.ownerId };
   });
