@@ -55,6 +55,8 @@ const 项新位置: ReadonlyArray<[string, { 组: string; 新段: string }]> = [
   ["org.rule", { 组: "lead", 新段: "线索分配" }],
   ["org.history_from", { 组: "lead", 新段: "线索分配" }],
   ["org.act.historyfromrow", { 组: "lead", 新段: "线索分配" }],
+  ["org.stats_start", { 组: "lead", 新段: "线索分配" }],
+  ["org.act.statsstartrow", { 组: "lead", 新段: "线索分配" }],
   ["org.line_dept", { 组: "lead", 新段: "线索分配" }],
   ["org.act.linedeptcard", { 组: "lead", 新段: "线索分配" }],
   ["org.orphan_reviewer", { 组: "lead", 新段: "线索分配" }],
