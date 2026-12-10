@@ -44,6 +44,31 @@ it("断网时片留在暂存里；网好了传上去才删", async () => {
   expect(键们(存)).toEqual([]);
 });
 
+it("断网后恢复：每片只成功上传一次，不丢不重", async () => {
+  const 存 = 建内存片存储();
+  let 断 = true;
+  const 成功: string[] = [];
+  const q = 建片队列({
+    每秒字节: 3000, 账号: "u1", 存储: 存,
+    取: (async (_u: unknown, init?: { headers?: Record<string, string> }) => {
+      if (断) return Promise.reject(new TypeError("断网"));
+      成功.push(String(_u));
+      return 回(200);
+    }) as typeof fetch,
+  });
+  q.给编号("c1");
+  q.放(1, 0, 块(10));
+  q.放(1, 1, 块(10));
+  q.放(1, 2, 块(10));
+  await vi.advanceTimersByTimeAsync(30_000);
+  expect(键们(存).length).toBe(3);
+  断 = false;
+  await vi.advanceTimersByTimeAsync(30_000);
+  expect(键们(存)).toEqual([]);
+  expect(成功.length).toBe(3);
+  expect(new Set(成功).size).toBe(3);
+});
+
 it("编号晚到：编号一到就把攒着的片写进暂存", async () => {
   const 存 = 建内存片存储();
   const q = 建片队列({ 每秒字节: 3000, 账号: "u1", 存储: 存, 取: (async () => 回(503)) as typeof fetch });
