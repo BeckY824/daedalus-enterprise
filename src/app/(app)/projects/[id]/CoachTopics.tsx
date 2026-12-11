@@ -85,7 +85,7 @@ export function StartReviewButton({ 数据, projectId, size }: { 数据: 项目�
       )}
       {开 === "写" && <NewTopicModal 数据={数据} projectId={projectId} 关={() => set开(null)} />}
       {开 === "传" && <CoachRecUploadModal projectId={projectId} 项目名={数据.项目名} 可提交={录音} 关={() => set开(null)} />}
-      {开 === "录" && <HoldToTalkPanel projectId={projectId} 项目名={数据.项目名} 关={() => set开(null)} 改传文件={() => set开("传")} />}
+      {开 === "录" && <HoldToTalkPanel projectId={projectId} 项目名={数据.项目名} 关={() => set开(null)} 改传文件={() => set开("传")} 账号={数据.填写人?.id} />}
     </>
   );
 }
@@ -152,7 +152,7 @@ function NewTopicModal({ 数据, projectId, 关 }: { 数据: 项目主题们; pr
 export default function CoachTopics({ 数据, projectId }: { 数据: 项目主题们 | null | undefined; projectId?: string }) {
   const [看关的, set看关的] = useState(false);
   // 录音草稿（录音点评 PR2，只有录的人自己的；开关关着没有 数据.录音）：钉在主题上面
-  const 草稿 = 数据?.录音?.草稿们.length && projectId ? <CoachRecDrafts projectId={projectId} 项目名={数据.项目名} 草稿们={数据.录音.草稿们} 可提交={数据.录音.可录} 数据={数据} /> : null;
+  const 草稿 = 数据?.录音?.草稿们.length && projectId ? <CoachRecDrafts projectId={projectId} 项目名={数据.项目名} 草稿们={数据.录音.草稿们} 可提交={数据.录音.可录} 已暂停={!!数据.录音.已暂停} 数据={数据} /> : null;
   if (!数据 || !数据.们.length) return 草稿;
   const 开着 = 数据.们.filter((t) => t.status !== "已关闭");
   const 关了 = 数据.们.filter((t) => t.status === "已关闭");
