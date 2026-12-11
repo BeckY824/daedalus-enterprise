@@ -223,7 +223,7 @@ describe("P-教练-28 教练申请入组", () => {
     }
     const 删 = await 项("申请-已删", 他);
     await raw.project.update({ where: { id: 删.id }, data: { deletedAt: new Date(Date.now()) } });
-    expect(await 申请(纯教, 删.id)).toMatchObject({ ok: false, error: expect.stringContaining("项目已删除") });
+    expect(await 申请(纯教, 删.id)).toMatchObject({ ok: false, error: expect.stringContaining("已经不在了") });
     expect(await 行(删.id, 纯教)).toBeNull();
     const 客户并 = await 客("申请并客户", 他);
     const 线索 = (name: string) => raw.project.create({ data: { name, customerId: 客户并.id, ownerId: 他, creatorId: 他, phase: "线索", node: "潜客培育" } });
@@ -231,7 +231,7 @@ describe("P-教练-28 教练申请入组", () => {
     const 被并 = await 线索("申请被并的");
     const 并结果 = await 执行项目合并(raw as never, 留.id, 被并.id, { id: 他, role: "SALES", name: 他 } as never, { 已核未开票: true, 现在: new Date(Date.now()) });
     expect(并结果.ok).toBe(true);
-    expect(await 申请(纯教, 被并.id)).toMatchObject({ ok: false, error: expect.stringContaining("项目已并入") });
+    expect(await 申请(纯教, 被并.id)).toMatchObject({ ok: false, error: expect.stringContaining("项目已结束") });
     expect(await 行(被并.id, 纯教)).toBeNull();
     // 正常项目：申请成功、批同意进组
     const 正常 = await 项("申请-正常", 他);

@@ -134,9 +134,7 @@ const 等于 = (w: 谁) => (typeof w === "string" ? w : { in: [...w] });
  * 按线 = 管理员设了业务线（11-02，enterprise/line-viewer.ts）：读另外按这条线放开，where 在范围里算好带下来（这里不认组织）；
  * 市场全看 = 市场管理（11-05 客户定）：本人 + 直属下级建的项目（线索）不管什么状态都看得到（公海、已转、判无效都算），只读
  */
-export type 按线读 = { 本人: string; 项目: Record<string, unknown>; 客户: Record<string, unknown>;
-  /** 兼管理员设了业务线（P-角色-02）：按线条件并进普通那套（OR），不替换（待分配本线放开、虚线、离职上级链照常） */
-  并入?: boolean };
+export type 按线读 = { 本人: string; 项目: Record<string, unknown>; 客户: Record<string, unknown> };
 /**
  * 条线总管理补「创建人在本线」（P-看-18，用户 11-24）：详情 能看项目 认负责人或创建人在本线，列表原来只按负责人（读）带。
  * 范围里算好带下来（visibility.ts，判定同 line-viewer.ts 本线的项目）：项目 = 本线建的项目 where；客户 = 名下有本线建的项目的客户编号，
@@ -698,7 +696,7 @@ export function 只回避条件(model: string, 避: 公海回避, 不在公海 =
 
 function 看得到的项目(我: string | { in: string[] }, 客户: Record<string, unknown>, 市场?: readonly string[], 按线?: 按线读, 避项?: Record<string, unknown> | null, 市场全看?: readonly string[], 待分配放开?: Record<string, unknown>, 组员人: string | { in: string[] } = 我, 条线建的?: 条线建的读, 并入项目?: readonly string[], 读创建人 = false) {
   // 自己建的（E-846，不分角色）只在读里有：写（改、删）不带，创建人只读
-  if (按线 && !按线.并入) return { OR: [{ pooledAt: { not: null } }, { members: { some: { userId: 按线.本人, inviteStatus: "JOINED" } } }, 按线.项目, ...(读创建人 ? [{ creatorId: 组员人 }] : [])] };
+  if (按线) return { OR: [{ pooledAt: { not: null } }, { members: { some: { userId: 按线.本人, inviteStatus: "JOINED" } } }, 按线.项目, ...(读创建人 ? [{ creatorId: 组员人 }] : [])] };
   if (企业版()) {
     // 11-01 只认业务角色（lib/enterprise/permissions.ts 能看项目）：企业版项目不再跟客户走——
     // 负责人是自己（或实线 / 虚线下属，范围已按业务线筛过）、在公海、自己点了同意进的组（只认本人，11-24 ②：下属进组的同 详情不露）；市场成员看自己负责的、
@@ -717,8 +715,6 @@ function 看得到的项目(我: string | { in: string[] }, 客户: Record<strin
     if (待分配放开) 或.push(待分配放开);
     // 条线总管理（P-看-18）：创建人在本线的，同详情 能看项目 的 本线的项目；只在读里有
     if (条线建的) 或.push(条线建的.项目);
-    // 兼管理员设了业务线：本线的项目（同 按线项目）并进来，只读（写仍只按 我）
-    if (按线?.并入) 或.push(按线.项目);
     // 原负责人回避（11-03）：挡在整段外面，他自己是组员、下属负责的也不例外——不在公海了才从名单里出来
     return 避项 ? { AND: [{ OR: 或 }, 避项] } : { OR: 或 };
   }
@@ -726,9 +722,9 @@ function 看得到的项目(我: string | { in: string[] }, 客户: Record<strin
 }
 
 function 看得到的卡点(我: string | { in: string[] }, 客户: Record<string, unknown>, 按线?: 按线读, 避项?: Record<string, unknown> | null, 组员人: string | { in: string[] } = 我) {
-  const 项目 = 按线 && !按线.并入
+  const 项目 = 按线
     ? { OR: [{ AND: [{ pooledAt: null }, 按线.项目] }, { members: { some: { userId: 按线.本人, inviteStatus: "JOINED" } } }] }
-    : { OR: [{ ownerId: 我 }, { customer: 客户 }, { members: { some: { userId: 组员人, inviteStatus: "JOINED" } } }, ...(按线?.并入 ? [{ AND: [{ pooledAt: null }, 按线.项目] }] : [])] };
+    : { OR: [{ ownerId: 我 }, { customer: 客户 }, { members: { some: { userId: 组员人, inviteStatus: "JOINED" } } }] };
   // 11-01 起没有处理人，认领人一人一行（claims）；角色「可看全部」、直属上级在 lib/project/blocker.ts 里另算（那边绕开这层）
   const 卡点 = { OR: [{ claims: { some: { userId: 我 } } }, { creatorId: 我 }, { project: 项目 }] };
   return 避项 ? { AND: [卡点, { project: 避项 }] } : 卡点;
@@ -811,10 +807,10 @@ function 挂的客户(d: unknown): string | null {
   const id = x?.customerId ?? x?.customer?.connect?.id;
   return typeof id === "string" ? id : null;
 }
-function 拦同事客户下新建(model: string, operation: string, args: 查询参数, 别人的: ReadonlySet<string>, 全拦 = false, 话?: string) {
+function 拦同事客户下新建(model: string, operation: string, args: 查询参数, 别人的: ReadonlySet<string>, 全拦 = false, 话?: string, 教练 = false) {
   // 只管会同步、挂在客户下面的表（收藏、AI 对话这些只在本机，随便建）；企业版虚线下属的客户下面跟进也不许建
-  // 项目不在同步的父表里，但它挂在客户下：别人的客户（兼教练看得到、写不到的那些）下面不许直接新建项目（P-教练-02 别人的客户只读；#699，T-0333 的教练标记写法并入这条）
-  if (!(范围父表[model] || model === "Project") || (!全拦 && 互看可加.has(model))) return;
+  // 兼教练（E-821）：读到全部、写只在别的角色那一圈，同事客户下连项目也不能直接建（数据层，AI / MCP / server action 都过这里）
+  if ((!范围父表[model] && !(教练 && model === "Project")) || (!全拦 && 互看可加.has(model))) return;
   const 数据 = operation === "upsert" ? [args.create, args.where] : Array.isArray(args.data) ? args.data : [args.data];
   for (const d of 数据) {
     const c = 挂的客户(d);
@@ -887,7 +883,7 @@ export function 加上限定(db: PrismaClient): PrismaClient {
           if (写操作.has(operation)) 记一次写库();
           // 企业版软删（P9）：回收站里的统一滤掉，比业务员范围先算（老板也看不到删了的，除非在 看已删() 里）
           const args = (企业版() && !在看已删() ? 去掉已删(model, operation, 原参数) : 原参数) as typeof 原参数;
-          const { 我, 互看, 别人的, 读, 全拦, 话, 线索全看, 线索圈, 市场, 按线, 公海回避, 组员客户, 市场全看, 待分配放开, 本人, 条线建的, 市场并入, 市场并入项目, 创建人客户, 创建人读 } = await 现在的限定(db);
+          const { 我, 互看, 别人的, 教练, 读, 全拦, 话, 线索全看, 线索圈, 市场, 按线, 公海回避, 组员客户, 市场全看, 待分配放开, 本人, 条线建的, 市场并入, 市场并入项目, 创建人客户, 创建人读 } = await 现在的限定(db);
           if (!我) {
             if (!公海回避) return 写操作.has(operation) ? query(args).finally(记一次写库) : query(args);
             // 规则关着（别人都不限定）：只加原负责人回避这一段，读写都挡
@@ -902,7 +898,7 @@ export function 加上限定(db: PrismaClient): PrismaClient {
           const 有只读 = 互看 || !!读 || !!市场 || !!市场全看 || !!待分配放开 || !!条线建的 || !!创建人客户 || 别人的.size > 0;
           const 读谁 = 读 ?? 我;
           const 读互看 = !读 && 互看;
-          if (有只读 && 新建操作.has(operation)) 拦同事客户下新建(model, operation, (args ?? {}) as 查询参数, 别人的, 全拦, 话);
+          if (有只读 && 新建操作.has(operation)) 拦同事客户下新建(model, operation, (args ?? {}) as 查询参数, 别人的, 全拦, 话, 教练);
           // 只读的客户这一张：一眼认得出，不用等数据库回「找不到」
           if (有只读 && model === "Customer" && 单条改删.has(operation)) {
             const id = ((args ?? {}) as { where?: { id?: unknown } }).where?.id;
