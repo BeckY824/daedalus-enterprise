@@ -33,10 +33,15 @@ export function 建测试库() {
       const { PrismaClient } = require(process.cwd() + "/src/generated/prisma");
       const p = new PrismaClient();
       (async () => {
+        const ids = [];
         for (const [email, bizRole] of [["admin", "director"], ["zhangsan", "sales"], ["lisi", "sales"]]) {
           const u = await p.user.findUnique({ where: { email }, select: { id: true } });
           if (u) await p.entMember.upsert({ where: { userId: u.id }, create: { userId: u.id, bizRole }, update: { bizRole } });
+          // 周末 / 假日跑也能分配：开「周末假日接收」（原因见 e2e/receive-open.ts）
+          if (u) ids.push(u.id);
         }
+        const 表 = Object.fromEntries(ids.map((id) => [id, { 接收: true, 周末假日接收: true }]));
+        await p.setting.upsert({ where: { key: "enterprise.receive_self" }, update: { value: JSON.stringify(表) }, create: { key: "enterprise.receive_self", value: JSON.stringify(表) } });
         await p.$disconnect();
       })();
     `], { cwd: ROOT, env, stdio: "pipe" });
