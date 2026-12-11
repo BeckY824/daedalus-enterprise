@@ -523,7 +523,7 @@ const 候选上限 = 4000;
 /**
  * 每个词各一份「项目名对上的客户 id」（读公海页_库里分页 用）。口径同改前：客户名下各人看得到的项目按创建先后用「、」连起来，每段按 公海分段名中 比。
  * 改前把公海客户名下全部项目读进内存再比（~500 ms，与词无关）；现在先用 Project 表 GLOB 取候选客户（超集：词的包含模式比整个项目名；
- * 号码型词另认整号相等、含「、」的名字也进来，因为「、」连起来的每一段各自认号码型），只对候选客户经限定层取项目、再按改前的写法比，结果一样。
+ * 号码型词另认整号相等、含「、」的名字也进来，因为「、」连起来的每一段各自认号码型；号码型名字只含数字和分隔符，先用「有数字、没字母汉字」挡掉绝大多数再算整号），只对候选客户经限定层取项目、再按改前的写法比，结果一样。
  */
 async function 各词项目名对上(词们: readonly { 词: string }[], 框客户: Prisma.ProjectWhereInput): Promise<string[][]> {
   const 候选 = new Set<string>();
@@ -531,7 +531,7 @@ async function 各词项目名对上(词们: readonly { 词: string }[], 框客�
     const 整 = 名字数字串(w.词) || null;
     const 整句 = 整 ? 名整号SQL(`q."name"`, 整) : null;
     const rows = await prisma.$queryRawUnsafe<{ id: string }[]>(
-      `SELECT DISTINCT q."customerId" AS id FROM "Project" q WHERE (q."name" GLOB ?${整句 ? ` OR q."name" GLOB '*、*' OR ${整句.sql}` : ""}) AND EXISTS (SELECT 1 FROM "CustomerPool" p WHERE p."customerId" = q."customerId")`,
+      `SELECT DISTINCT q."customerId" AS id FROM "Project" q WHERE (q."name" GLOB ?${整句 ? ` OR (q."name" GLOB '*[0-9０-９]*' AND (q."name" GLOB '*、*' OR (q."name" NOT GLOB '*[A-Za-z一-鿿]*' AND ${整句.sql})))` : ""}) AND EXISTS (SELECT 1 FROM "CustomerPool" p WHERE p."customerId" = q."customerId")`,
       包含模式(w.词, true), ...(整句 ? 整句.values : []),
     );
     for (const r of rows) 候选.add(r.id);
@@ -542,7 +542,7 @@ async function 各词项目名对上(词们: readonly { 词: string }[], 框客�
   else {
     const ids = [...候选];
     们 = [];
-    for (let i = 0; i < ids.length; i += 一批id数) 们.push(...(await 查客户的项目({ ...框客户, customerId: { in: ids.slice(i, i + 一批id数) } })));
+    for (const 段 of 分片(ids, 一批id数)) 们.push(...(await 查客户的项目({ ...框客户, customerId: { in: 段 } })));
   }
   const 名们 = [...按客户分(们)].map(([id, ps]) => [id, ps.map((p) => p.name).join("、")] as const);
   return 词们.map((w) => 名们.filter(([, 名]) => 公海分段名中(名, w.词)).map(([id]) => id));
