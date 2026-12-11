@@ -96,6 +96,6 @@ export async function 公海按线拦(
 export async function 公海领取按线拦(
   db: 库, me: 谁, org: 组织 | null, ids: { 客户?: readonly string[]; 项目?: readonly string[] },
 ): Promise<string | null> {
-  if (!企业版() || !(await 公海按线开着())) return null;
+  if (!(await 公海按线开着())) return null;
   return 公海按线拦(db, me, org, ids, "领取");
 }

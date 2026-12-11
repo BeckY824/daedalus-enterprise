@@ -6,7 +6,6 @@
  * 事务里不能走 getSetting / 权限组织（缓存失效会走全局连接，事务占着唯一连接会等到超时），这里只读传进来的 db。
  */
 import type { Prisma } from "@/generated/prisma";
-import { 企业版 } from "./switch";
 import { 公海按线开关key } from "./pool-by-line-switch";
 import { 是业务线 } from "./assign-line";
 import { 项目属线条件, 项目说不清线 } from "./line-viewer";
@@ -19,7 +18,7 @@ type 读库 = Pick<Prisma.TransactionClient, "setting" | "entMember">;
 export const 判不出照带 = true;
 
 export async function 读带线(db: 读库, 接手人: string | null | undefined): Promise<带线 | null> {
-  if (!企业版() || !接手人) return null;
+  if (!接手人) return null; // 非企业版没有这行设置 / 成员表，开关读出来就是关
   const 行 = await db.setting.findUnique({ where: { key: 公海按线开关key }, select: { value: true } });
   let 开 = false;
   try { 开 = !!行 && JSON.parse(行.value) === true; } catch { 开 = false; }

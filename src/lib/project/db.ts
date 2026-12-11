@@ -1298,7 +1298,7 @@ export async function 领公海项目准备(me: 谁, projectIds: string[], 带�
   // 角色不领公海的（市管、渠运、项目组员、只看某人的，V3.5.1）
   if (企业版() && !能领公海(me, await 权限组织())) return { ok: false, error: 不能领公海话 };
   // 公海按业务线开着：只能领本线的公海项目（P-公海-21；关着不拦）
-  if (企业版()) {
+  {
     const 别线领 = await (await import("@/lib/enterprise/pool-line-guard")).公海领取按线拦(prisma, me, await 权限组织(), { 项目: projectIds.map((x) => String(x ?? "")).filter(Boolean) });
     if (别线领) return { ok: false, error: 别线领 };
   }

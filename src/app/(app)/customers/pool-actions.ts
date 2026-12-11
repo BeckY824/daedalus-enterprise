@@ -435,7 +435,7 @@ export async function 领取(ids: string[], 带待办?: boolean, 项目ids: stri
   // 角色不领公海的（市管、渠运、项目组员、只看某人的，V3.5.1）
   if (企业版() && !能领公海(me, await 权限组织())) return { ok: false, error: 不能领公海话 };
   // 公海按业务线开着：只能领本线的（P-公海-21；关着不拦）。项目行另在 领公海项目准备 里拦
-  const 别线领 = 企业版() ? await 公海领取按线拦(prisma, me, await 权限组织(), { 客户: ids }) : null;
+  const 别线领 = await 公海领取按线拦(prisma, me, await 权限组织(), { 客户: ids });
   if (别线领) return { ok: false, error: 别线领 };
   // T-0226：领出来就是已分出，领的人不是销售（条线总管理）不能当负责人
   const 领非销售 = await 客户分出后只能销售(me.id, ids, prisma, undefined, true);
