@@ -63,12 +63,17 @@ describe("渠道页文案（开关开 / 关）", () => {
     expect(h).toContain("MQL 有效率");
     expect(h).not.toContain("MQL 合格率（市场判定）");
     expect(h).not.toContain("SQL 有效率");
+    // 漏斗底部那一行关着不变
+    expect(h).toMatch(/MQL 有效 (<!-- -->)?1 \/ 已判定/);
   });
   it("开关开着：有效率改叫 SQL 有效率（销售验证），多一列 MQL 合格率（市场判定）；没判过显示「—」", () => {
     const 空 = 渲(true, [项({ 判定: "有效线索" })]);
     expect(空).toContain("SQL 有效线索（销售验证）");
     expect(空).toContain("SQL 有效率（销售验证）");
     expect(空).not.toContain("MQL 有效率");
+    // 漏斗底部那一行同 KPI 卡：开着叫 SQL，不再把销售验证的数叫 MQL（E-951 / T-0241）
+    expect(空).toMatch(/SQL 有效 (<!-- -->)?1 \/ 已判定/);
+    expect(空).not.toMatch(/MQL 有效 /);
     expect(空).toMatch(/MQL 合格率（市场判定）(<!-- -->)?—/);
     const 有 = 渲(true, [项({ 市场判: "合格" }), 项({ 市场判: "不合格" })]);
     expect(有).toMatch(/MQL 合格率（市场判定）(<!-- -->)?50\.0%|MQL 合格率（市场判定）(<!-- -->)?50%/);
