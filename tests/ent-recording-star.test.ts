@@ -177,7 +177,8 @@ describe("能否确认 = 勾选的角色 AND 带这条录音的负责人（E-121
     await 提名(人们.other, org, 录音, "", 可见);
     const id = (await 星())!.id;
     expect((await 确认提名({ id: 他.id, role: "SALES", name: 他.name }, org, id, 入, 固定时刻, 可见)).ok).toBe(false);
-    expect((await 确认提名(人们.sales_mgr, org, id, 入, 固定时刻, 可见)).ok).toBe(true);
+    const r = await 确认提名(人们.sales_mgr, org, id, 入, 固定时刻, 可见);
+    expect(r.ok, JSON.stringify(r)).toBe(true);
   });
   it("销售管理兜底：负责人没有直属上级时，同部门往上找销售管理", async () => {
     const 部 = await raw.entDept.create({ data: { name: "甲部" } });
@@ -187,7 +188,8 @@ describe("能否确认 = 勾选的角色 AND 带这条录音的负责人（E-121
     expect(销售管理of(org, 人们.sales.id)).toBe(人们.sales_mgr.id);
     await 提名(人们.other, org, 录音, "", 可见);
     const id = (await 星())!.id;
-    expect((await 确认提名(人们.sales_mgr, org, id, 入, 固定时刻, 可见)).ok).toBe(true);
+    const r = await 确认提名(人们.sales_mgr, org, id, 入, 固定时刻, 可见);
+    expect(r.ok, JSON.stringify(r)).toBe(true);
   });
   it("销售管理兜底也没有：只勾销售管理时没人能确认（总管理、系统管理员没勾）", async () => {
     await raw.entMember.update({ where: { userId: 人们.sales.id }, data: { managerId: null } });
@@ -231,7 +233,6 @@ describe("确认人设置变更", () => {
     const org = await 组织();
     expect((await 存确认设置(人们.sales, org, { 角色: ["销售教练"] })).ok).toBe(false);
     expect((await 存确认设置(人们.director, org, { 角色: [] })).ok).toBe(false);
-    expect((await 存确认设置(人们.director, org, { 角色: ["销售教练"] })).ok).toBe(false);
     expect((await 存确认设置(人们.director, org, { 角色: ["销售教练"] })).ok).toBe(true);
     expect((await 存确认设置(人们.director, org, { 角色: ["销售教练"] })).ok).toBe(true); // 没变
     expect(await raw.auditLog.count({ where: { entity: "Setting", entityId: "coach.star.confirmers" } })).toBe(1);
