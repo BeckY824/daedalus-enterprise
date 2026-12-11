@@ -21,7 +21,7 @@ import { 无负责人占位邮箱 } from "@/lib/pool";
 import { 同号再次录入, 同号可协同, 同号只记备注, 同号提醒们, 同号节点 } from "@/lib/enterprise/same-number-collab";
 import { 查号码 } from "@/app/(app)/customers/number-actions";
 import { saveLead } from "@/app/(app)/leads/actions";
-import { 待我回的邀请, 读必填数据 } from "@/lib/project/db";
+import { 待我回的邀请, 读必填数据, 入组申请有效天 } from "@/lib/project/db";
 import { saveCustomer } from "@/app/(app)/customers/actions";
 import { saveFollowUp } from "@/app/(app)/customers/[id]/actions";
 import { 执行导入 } from "@/app/(app)/customers/import-actions";
@@ -150,6 +150,24 @@ describe("同号再次录入", () => {
     expect(await prisma.projectMember.findFirst({ where: { userId: x.销售.id } })).toMatchObject({ inviteStatus: "JOINED", invitedById: x.负责人.id });
     expect((await 通知们(x.销售.id)).filter((n) => n.kind === "项目邀请")).toHaveLength(0);
     expect(await prisma.followUp.count({ where: { customerId: x.客户.id } })).toBe(1);
+  });
+
+  it("教练有待批的入组申请：撞号写记录，不把申请改成邀请（保留 APPLYING）；申请作废了才当没申请、发邀请", async () => {
+    const x = await 现场();
+    const 行 = await prisma.projectMember.create({ data: { projectId: x.项目!.id, userId: x.销售.id, inviteStatus: "APPLYING" } });
+    const r = await 作为(x.销售, () => 同号再次录入(x.销售, 好号(), { 入口: "手工建档" }));
+    await 等通知推完();
+    expect(r.走 && r.邀请).toBe("申请中");
+    expect(r.走 && r.反馈).toContain("入组申请");
+    expect(await prisma.projectMember.findUniqueOrThrow({ where: { id: 行.id } })).toMatchObject({ inviteStatus: "APPLYING", createdAt: 行.createdAt });
+    expect((await 通知们(x.销售.id)).filter((n) => n.kind === "项目邀请")).toHaveLength(0);
+    // 申请作废（按输入时刻往回拨 7 天多一点）：当没申请，走原来的邀请
+    const 老 = new Date(Date.now() - (入组申请有效天 * 24 * 3600 * 1000 + 60_000));
+    await prisma.projectMember.update({ where: { id: 行.id }, data: { createdAt: 老 } });
+    await prisma.followUpProject.deleteMany({}); await prisma.followUp.deleteMany({}); // 躲开 10 分钟幂等窗
+    const r2 = await 作为(x.销售, () => 同号再次录入(x.销售, 好号(), { 入口: "手工建档" }));
+    expect(r2.走 && r2.邀请).toBe("发了");
+    expect((await prisma.projectMember.findUniqueOrThrow({ where: { id: 行.id } })).inviteStatus).toBe("INVITED");
   });
 
   it("添加人就是负责人：写记录，不邀请、不通知自己", async () => {

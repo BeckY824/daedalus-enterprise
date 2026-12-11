@@ -111,9 +111,9 @@ const 客户列表三态开着上限 = 客户列表查询上限 + 2;
  * 11-19 看板上的「我的卡点」拿掉（只留复盘页），不再取它：24 → 21、26 → 23
  * 12-01 订单阶段金额改取合同金额：看板列头合计的 groupBy 拆成两句（订单且有合同金额那批 / 其余，见 order-amount.ts 按展示金额分组），多 1 句：21 → 22、23 → 24
  * 12-02 历史成交・无合同（E-672 第四节）：按展示金额分组再多 1 句数标记单的个数（只数 source 为该值、订单、合同金额空的），22 → 23、24 → 25
- * 12-08 教练申请入组（3.1a）：列表顶上「等我批的申请」与「等我回的邀请」合成一句取（db.ts 待我回的邀请与待我批的申请），没邀请没申请时连取名那句也不发：24 → 23、26 → 25
  */
-const 项目页查询数 = 23; // E-846：多一句「我建的别人负责的」候选（不带筛选，走 creatorId 索引）；3.1a 没邀请没申请时少一句（24 → 23）
+// 12-06 叠加预演：教练申请入项目组（P-教练-28，9c525bf83）列表取数多一句 待我批的申请（项目负责人收件箱，读 ProjectMember 待批行；和 待我回的邀请 条件不同、不并），24 → 25、26 → 27
+const 项目页查询数 = 25; // E-846：多一句「我建的别人负责的」候选（不带筛选，走 creatorId 索引）
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };
 const 造人 = async (key: string, bizRole: string, managerId: string | null = null): Promise<人> => {
@@ -321,6 +321,19 @@ describe("客户页「看板」视图（11-12 第 3 批 C17 / C18：页头、筛
     await 加(12);
     expect((await 项目页()).句.length).toBe(大.句.length);
     expect((await 项目页({ sort: "owner-asc" })).句.length).toBe(项目页查询数 + 1);
+  });
+
+  it("/projects 首屏：甲名下有待批的入组申请时，只多读待批这一块（最多多 2 句），申请和项目再多条数不涨", async () => {
+    const 项目页 = () => 量({}, 甲, ProjectsPage as never);
+    const 基 = (await 项目页()).句.length;
+    const 申请人们 = [await 造人("apply_a", "sales"), await 造人("apply_b", "sales"), await 造人("apply_c", "sales")];
+    const 他们的 = await prisma.project.findMany({ where: { ownerId: 甲.id }, select: { id: true }, take: 3 });
+    expect(他们的.length).toBeGreaterThan(1);
+    await prisma.projectMember.create({ data: { projectId: 他们的[0].id, userId: 申请人们[0].id, inviteStatus: "APPLYING" } });
+    const 一条 = (await 项目页()).句.length;
+    expect(一条).toBeLessThanOrEqual(基 + 2);
+    for (const p of 他们的) for (const u of 申请人们) await prisma.projectMember.upsert({ where: { projectId_userId: { projectId: p.id, userId: u.id } }, update: {}, create: { projectId: p.id, userId: u.id, inviteStatus: "APPLYING" } });
+    expect((await 项目页()).句.length).toBe(一条);
   });
 
   it("同一行筛选（C18）：先按客户筛、再出这些客户的项目卡；阶段 / 进程按项目筛；只按页签 = 不收窄", async () => {

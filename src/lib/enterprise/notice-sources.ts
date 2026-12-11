@@ -490,27 +490,27 @@ async function 判无效结果通知(me: 人, org: Awaited<ReturnType<typeof 读
 /* ───────────────────────── 项目组邀请、转项目 ───────────────────────── */
 
 /** 教练申请入组（12-03）：告诉项目负责人，点进项目页（项目组卡里有「同意 / 拒绝」）或项目列表顶上批 */
-export async function 入组申请通知(me: 人, projectId: string, 负责人: string, 项目名: string): Promise<void> {
+export async function 入组申请通知(me: 人, projectId: string, 负责人: string, 项目名: string, 申请于: number): Promise<void> {
   await 稳("入组申请通知", async () => {
     await notify([负责人], {
       kind: "项目邀请",
       title: `${me.name} 申请加入项目「${项目名}」的项目组`,
       body: "在项目页的项目组里或项目列表顶上点同意 / 拒绝；7 天没处理会自动作废。",
       link: `/projects/${projectId}`,
-      key: `apply:${projectId}:${me.id}:${分钟()}`,
+      key: `apply:${projectId}:${me.id}:${申请于}`, // 按这次申请的时刻去重：同一次不重发，作废后再申请是新的一次
     });
   });
 }
 
 /** 入组申请的结果告诉申请的人 */
-export async function 入组申请结果通知(projectId: string, 申请人: string, 项目名: string, 同意: boolean): Promise<void> {
+export async function 入组申请结果通知(projectId: string, 申请人: string, 项目名: string, 同意: boolean, 申请于: number): Promise<void> {
   await 稳("入组申请结果通知", async () => {
     await notify([申请人], {
       kind: "项目邀请",
       title: `你加入项目「${项目名}」的申请${同意 ? "通过了" : "没有通过"}`,
       body: 同意 ? "现在能在项目组里看到它。" : "需要的话可以再申请，或请负责人直接邀请你。",
       link: 同意 ? `/projects/${projectId}` : "/projects",
-      key: `apply-r:${projectId}:${申请人}:${同意 ? 1 : 0}:${分钟()}`,
+      key: `apply-r:${projectId}:${申请人}:${申请于}:${同意 ? 1 : 0}`,
     });
   });
 }

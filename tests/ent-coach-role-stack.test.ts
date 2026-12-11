@@ -31,7 +31,8 @@ import { 规则 } from "@/lib/enterprise/rules";
 import { 读组织 } from "@/lib/enterprise/org";
 import { invalidateSettingsCache } from "@/lib/settings";
 import { 注入开关读取, 能力表 } from "@/lib/capability";
-import { 申请入组, 项目待批申请, 能申请入组, 待我批的申请, 批入组申请 } from "@/lib/project/db";
+import { 申请入组, 申请已过期, 能申请入组, 待我批的申请, 批入组申请 } from "@/lib/project/db";
+const 项目待批申请 = async (projectId: string) => (await raw.projectMember.findMany({ where: { projectId, inviteStatus: "APPLYING" }, select: { id: true, userId: true, createdAt: true } })).filter((r) => !申请已过期(r.createdAt)); // 12-11：T-0333 版没有 项目待批申请，直接查表
 
 const 叠 = "st_stack"; // project_ops + coach
 const 纯教 = "st_coach"; // coach
@@ -118,13 +119,12 @@ describe("P-教练-28 / 25：谁能申请入组", () => {
       expect(await raw.projectMember.count({ where: { projectId: 另.id } })).toBe(0);
     } finally { 还原(); }
   });
-  it("项目能力关着：待我批的申请 / 项目待批申请 / 批项目入组申请 也拒或返回空，不改行", async () => {
+  it("项目能力关着：待我批的申请 / 批项目入组申请 也拒或返回空，不改行", async () => {
     const 另 = await raw.project.create({ data: { name: "能力关着的二", customerId: (await raw.customer.create({ data: { name: "关着客二", phone: "13900009998", salesOwnerId: 他 } })).id, ownerId: 他, creatorId: 他, phase: "商机", node: "明确需求" } });
     const 行 = await raw.projectMember.create({ data: { projectId: 另.id, userId: 纯教, inviteStatus: "APPLYING" } });
     const 还原 = 注入开关读取((k) => (k === 能力表.项目 ? false : undefined));
     try {
       expect(await 作为(他, () => 待我批的申请(我(他)))).toEqual([]);
-      expect(await 项目待批申请(另.id)).toEqual([]);
       expect(await 作为(他, () => 批入组申请(我(他), 行.id, true))).toMatchObject({ ok: false });
       expect((await raw.projectMember.findUnique({ where: { id: 行.id } }))?.inviteStatus).toBe("APPLYING");
     } finally { 还原(); await raw.projectMember.delete({ where: { id: 行.id } }); }
