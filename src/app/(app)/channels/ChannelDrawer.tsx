@@ -74,6 +74,22 @@ export default function ChannelDrawer({ row, 同名分布, 不问归属, 先录 
   const 金额原文 = useRef<string | null>(null);
   const s: 渠道统计 | undefined = row.统计;
 
+  // 录投入展开时 Esc 只收它：焦点不一定在表单里（点按钮展开后焦点掉到抽屉 / body），所以挂在 window 上；下拉 / 日期面板开着时那一下归它们
+  useEffect(() => {
+    if (!录) return;
+    const 按 = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" || e.isComposing || e.defaultPrevented) return;
+      const t = e.target as HTMLElement | null;
+      if (t?.closest?.("[aria-expanded='true']") || document.querySelector(".ant-select-open, .ant-picker-dropdown:not(.ant-picker-dropdown-hidden)")) return;
+      // 捕获阶段先收、并拦住往下传：否则 set录 的重渲染在微任务里先把抽屉的 keyboard 翻成 true，后面的抽屉自己的 Esc 监听就把整个抽屉关了
+      e.stopPropagation();
+      form.resetFields();
+      set录(false);
+    };
+    window.addEventListener("keydown", 按, true);
+    return () => window.removeEventListener("keydown", 按, true);
+  }, [录, form]);
+
   const 读 = useCallback(async () => {
     const res = await listChannelInvests(row.id);
     if (!res.ok) {
@@ -182,6 +198,7 @@ export default function ChannelDrawer({ row, 同名分布, 不问归属, 先录 
     <Drawer
       open
       onClose={onClose}
+      keyboard={!录}
       title={<span className="chan-full" title={row.name}><span>{row.name}</span>{!渠道启用(row) && <Tag style={{ margin: 0, flex: "none" }}>已停用</Tag>}</span>}
       styles={{ wrapper: { width: "min(560px, 100vw)" } }}
       destroyOnHidden
@@ -280,14 +297,7 @@ export default function ChannelDrawer({ row, 同名分布, 不问归属, 先录 
           form={form}
           layout="vertical"
           className="chan-invest-form"
-          // 浮层栈（K1-4）：录投入是抽屉里最上面一层，Esc 只收它、抽屉留着；下拉开着时那一下 Esc 归下拉
-          onKeyDown={(e) => {
-            if (e.key !== "Escape" || e.nativeEvent.isComposing || e.defaultPrevented) return;
-            if ((e.target as HTMLElement).closest?.("[aria-expanded='true']")) return;
-            e.stopPropagation();
-            form.resetFields();
-            set录(false);
-          }}
+          // 浮层栈（K1-4）：录投入是抽屉里最上面一层，Esc 只收它、抽屉留着（焦点在不在表单里都一样，见上面 useEffect）
           style={{ margin: "8px 0 16px" }}
           initialValues={{ currency: b.currency, date: dayjs() }}
         >

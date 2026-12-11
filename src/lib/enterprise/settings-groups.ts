@@ -55,8 +55,9 @@ const 项新位置: ReadonlyArray<[string, { 组: string; 新段: string }]> = [
   ["org.rule", { 组: "lead", 新段: "线索分配" }],
   ["org.history_from", { 组: "lead", 新段: "线索分配" }],
   ["org.act.historyfromrow", { 组: "lead", 新段: "线索分配" }],
-  ["org.stats_start", { 组: "lead", 新段: "线索分配" }],
-  ["org.act.statsstartrow", { 组: "lead", 新段: "线索分配" }],
+  // 「数据统计」卡实际在 OrgTab（成员与部门），不在线索分配段：落点照实际所在（常-5 r3，搜「数据统计」跳不到）
+  ["org.stats_start", { 组: "people", 新段: "成员与部门" }],
+  ["org.act.statsstartrow", { 组: "people", 新段: "成员与部门" }],
   ["org.line_dept", { 组: "lead", 新段: "线索分配" }],
   ["org.act.linedeptcard", { 组: "lead", 新段: "线索分配" }],
   ["org.orphan_reviewer", { 组: "lead", 新段: "线索分配" }],
