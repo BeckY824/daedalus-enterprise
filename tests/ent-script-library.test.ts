@@ -1,0 +1,188 @@
+/**
+ * 话术库（6.3 组织内教练·话术库）：开关两态、权限各角色、搜索 / 筛选、场景字典默认值与增改停用。
+ * 不依赖日期：停用时刻、软删时刻都用注入的固定 Date。
+ */
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
+import fs from "node:fs";
+import path from "node:path";
+import { defaultClient as raw } from "@/lib/prisma";
+import { resetDb } from "./reset";
+import { invalidateSettingsCache } from "@/lib/settings";
+import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 写能力开关, 清能力缓存 } from "@/lib/capability-store";
+import { 新功能开着, 能力表, 注入授权读取 } from "@/lib/capability";
+import { 读组织于 } from "@/lib/enterprise/org";
+import { 能看话术库, 能写话术, 能改话术, 能管场景, 话术口径 } from "@/lib/enterprise/script-perm";
+import { 企业版根目录, 企业版亮项, 企业版页名 } from "@/lib/enterprise/nav";
+import { 粘贴开关们, 粘贴开关值of } from "@/lib/enterprise/paste-switches";
+import { 默认场景们, 读场景, 查话术, 新建话术, 改话术, 删话术, 读一条, 新增场景, 改场景名, 停用场景 } from "@/lib/enterprise/script-lib";
+
+type 人 = { id: string; role: string };
+const 角色们 = ["director", "sales_mgr", "sales", "coach", "admin", "marketing_mgr"] as const;
+const 人们: Record<string, 人> = {};
+let 还原: (() => void) | null = null;
+const 固定时刻 = new Date(Date.UTC(2099, 0, 2, 3, 4, 5));
+
+async function 组织() {
+  return 读组织于(raw as never);
+}
+
+beforeEach(async () => {
+  await resetDb();
+  invalidateSettingsCache();
+  忘掉企业版范围();
+  清能力缓存();
+  vi.stubEnv("CRM_ENTERPRISE", "1");
+  还原 = 注入授权读取(() => ({ 状态: "缺失", 原因: "无" }));
+  for (const r of 角色们) {
+    const u = await raw.user.create({ data: { email: `sl-${r}`, name: `名-${r}`, title: "", role: r === "director" || r === "admin" ? "ADMIN" : "SALES", password: "x" } });
+    await raw.entMember.create({ data: { userId: u.id, bizRole: r } });
+    人们[r] = { id: u.id, role: u.role };
+  }
+  // 第二个销售，用来验「销售只能改自己写的」
+  const u2 = await raw.user.create({ data: { email: "sl-sales2", name: "名-sales2", title: "", role: "SALES", password: "x" } });
+  await raw.entMember.create({ data: { userId: u2.id, bizRole: "sales" } });
+  人们.sales2 = { id: u2.id, role: u2.role };
+});
+afterEach(async () => {
+  还原?.();
+  await raw.setting.deleteMany({ where: { key: { startsWith: "enterprise.cap." } } });
+  清能力缓存();
+  vi.unstubAllEnvs();
+  忘掉企业版范围();
+});
+
+describe("功能开关两态", () => {
+  it("没设 = 关；写 true = 开；写 false 回到关（现状模式也认，白名单里）", async () => {
+    expect(新功能开着(能力表.话术库)).toBe(false);
+    await 写能力开关("script-library", true);
+    expect(新功能开着(能力表.话术库)).toBe(true);
+    await 写能力开关("script-library", false);
+    expect(新功能开着(能力表.话术库)).toBe(false);
+  });
+  it("设置页开关登记：键名对得上、默认关", () => {
+    const 项 = 粘贴开关们.find((x) => x.k === "script_library")!;
+    expect(项.键).toBe(能力表.话术库);
+    expect(项.默认).toBe(false);
+    expect(粘贴开关值of("script_library", new Map())).toBe(false);
+    expect(粘贴开关值of("script_library", new Map([["script-library", true]]))).toBe(true);
+  });
+  it("左栏入口：开着才有，关着不出现；开着时 /script-library 亮自己、页名「话术库」", () => {
+    expect(企业版根目录("客户", false, false).some((n) => n.key === "/script-library")).toBe(false);
+    expect(企业版根目录("客户", true, false).some((n) => n.key === "/script-library")).toBe(false);
+    expect(企业版根目录("客户", false, true).map((n) => n.label)).toContain("话术库");
+    expect(企业版亮项("/script-library", null)).toBe("/script-library");
+    expect(企业版页名("/script-library", null, "客户")).toBe("话术库");
+  });
+  it("页面和每个动作都先看开关（源码守：notFound / 没开话）", () => {
+    const 页 = fs.readFileSync(path.resolve(__dirname, "../src/app/(app)/script-library/page.tsx"), "utf8");
+    const 动作 = fs.readFileSync(path.resolve(__dirname, "../src/app/(app)/script-library/actions.ts"), "utf8");
+    expect(页).toMatch(/if \(!新功能开着\(能力表\.话术库\)\) notFound\(\)/);
+    expect(动作).toMatch(/if \(!新功能开着\(能力表\.话术库\)\) return \{ 错: 没开话 \}/);
+    expect((动作.match(/const g = await 门\(\)/g) ?? []).length).toBe(6);
+  });
+});
+
+describe("权限各角色", () => {
+  it("看：所有有业务角色的成员都能看，没组织的不行", async () => {
+    const org = await 组织();
+    for (const k of Object.keys(人们)) expect(能看话术库(人们[k], org), k).toBe(true);
+    expect(能看话术库(人们.sales, null)).toBe(false);
+  });
+  it("写话术：销售、销售管理、总管理能；教练、管理员（只读）、市场管理不能", async () => {
+    const org = await 组织();
+    const 能 = Object.fromEntries(Object.keys(人们).map((k) => [k, 能写话术(人们[k], org)]));
+    expect(能).toMatchObject({ director: true, sales_mgr: true, sales: true, sales2: true, coach: false, admin: false, marketing_mgr: false });
+  });
+  it("改 / 删：销售只能动自己写的；销售管理、总管理、系统管理员能动全部；只读角色都不行", async () => {
+    const org = await 组织();
+    const 条 = { createdById: 人们.sales.id };
+    expect(能改话术(人们.sales, org, 条)).toBe(true);
+    expect(能改话术(人们.sales2, org, 条)).toBe(false);
+    expect(能改话术(人们.sales_mgr, org, 条)).toBe(true);
+    expect(能改话术(人们.director, org, 条)).toBe(true);
+    for (const k of ["coach", "admin", "marketing_mgr"]) expect(能改话术(人们[k], org, 条), k).toBe(false);
+    // 只读角色就算是创建人也不行
+    expect(能改话术(人们.coach, org, { createdById: 人们.coach.id })).toBe(false);
+  });
+  it("场景增改：先只给系统管理员；销售管理、销售、只读都不行；口径集中处改成 false 后销售管理也能", async () => {
+    const org = await 组织();
+    const 能 = Object.fromEntries(Object.keys(人们).map((k) => [k, 能管场景(人们[k], org)]));
+    expect(能).toMatchObject({ director: true, sales_mgr: false, sales: false, sales2: false, coach: false, admin: false, marketing_mgr: false });
+    const 旧 = 话术口径.场景仅系统管理员;
+    话术口径.场景仅系统管理员 = false;
+    try {
+      expect(能管场景(人们.sales_mgr, org)).toBe(true);
+      expect(能管场景(人们.sales, org)).toBe(false);
+    } finally {
+      话术口径.场景仅系统管理员 = 旧;
+    }
+  });
+});
+
+describe("场景字典", () => {
+  it("默认四项：首次联系、价格异议、催回复、复购，按序、预置、在用；重复读不重复补", async () => {
+    expect(默认场景们).toEqual(["首次联系", "价格异议", "催回复", "复购"]);
+    const a = await 读场景();
+    expect(a.map((s) => s.name)).toEqual(["首次联系", "价格异议", "催回复", "复购"]);
+    expect(a.every((s) => s.preset && s.在用)).toBe(true);
+    await 读场景();
+    expect(await raw.entScriptScene.count()).toBe(4);
+  });
+  it("新增、重名拦、改名（话术跟着走）、预置不可停用、自建的可停用且话术归未分类", async () => {
+    const [首次] = await 读场景();
+    const 新 = await 新增场景(人们.director.id, "老客户回访");
+    expect(新.ok).toBe(true);
+    const 新id = (新 as { id: string }).id;
+    expect((await 新增场景(人们.director.id, "老客户回访")).ok).toBe(false);
+    expect((await 新增场景(人们.director.id, "  ")).ok).toBe(false);
+    const 话 = await 新建话术(人们.sales.id, { title: "开场", body: "你好，我是…", sceneId: 新id });
+    expect(话.ok).toBe(true);
+    expect((await 改场景名(新id, "回访")).ok).toBe(true);
+    expect((await 查话术({}))[0].场景名).toBe("回访");
+    expect((await 停用场景(首次.id, 固定时刻)).ok).toBe(false);
+    expect((await 停用场景(新id, 固定时刻)).ok).toBe(true);
+    const 之后 = (await 查话术({}))[0];
+    expect(之后.场景名).toBe("未分类");
+    expect((await 查话术({ sceneId: "未分类" })).map((r) => r.id)).toEqual([之后.id]);
+    // 停用的场景不能再挂新话术
+    expect((await 新建话术(人们.sales.id, { title: "x", body: "y", sceneId: 新id })).ok).toBe(false);
+    expect((await 读场景()).map((s) => s.name)).not.toContain("回访");
+  });
+});
+
+describe("话术增改删、搜索与筛选", () => {
+  it("新建校验：空标题 / 空正文 / 超长拦；来源默认手写；来源接口可写录音", async () => {
+    expect((await 新建话术(人们.sales.id, { title: "", body: "x", sceneId: null })).ok).toBe(false);
+    expect((await 新建话术(人们.sales.id, { title: "x", body: " ", sceneId: null })).ok).toBe(false);
+    expect((await 新建话术(人们.sales.id, { title: "x".repeat(41), body: "y", sceneId: null })).ok).toBe(false);
+    expect((await 新建话术(人们.sales.id, { title: "x", body: "y".repeat(2001), sceneId: null })).ok).toBe(false);
+    const a = await 新建话术(人们.sales.id, { title: "手写一条", body: "正文", sceneId: null });
+    const b = await 新建话术(人们.sales.id, { title: "录音一条", body: "正文2", sceneId: null, 来源: { kind: "录音", recordingId: "rec-1" } });
+    expect(a.ok && b.ok).toBe(true);
+    const 行 = await 查话术({});
+    expect(行.find((r) => r.title === "手写一条")?.来源).toBe("手写");
+    expect(行.find((r) => r.title === "录音一条")?.来源).toBe("录音");
+    expect(行[0].创建人).toBe("名-sales");
+  });
+  it("搜索（标题或正文）、按场景筛、编辑、软删", async () => {
+    const [首次, 价格] = await 读场景();
+    await 新建话术(人们.sales.id, { title: "报价太高怎么说", body: "先问预算再谈价值", sceneId: 价格.id });
+    await 新建话术(人们.sales.id, { title: "第一次打电话", body: "先自我介绍，再问方便吗", sceneId: 首次.id });
+    await 新建话术(人们.sales2.id, { title: "没分类的", body: "随便", sceneId: null });
+    expect((await 查话术({})).length).toBe(3);
+    expect((await 查话术({ q: "预算" })).map((r) => r.title)).toEqual(["报价太高怎么说"]);
+    expect((await 查话术({ q: "打电话" })).map((r) => r.title)).toEqual(["第一次打电话"]);
+    expect((await 查话术({ q: "不存在的词" })).length).toBe(0);
+    expect((await 查话术({ sceneId: 价格.id })).map((r) => r.title)).toEqual(["报价太高怎么说"]);
+    expect((await 查话术({ sceneId: "未分类" })).map((r) => r.title)).toEqual(["没分类的"]);
+    expect((await 查话术({ q: "先", sceneId: 首次.id })).map((r) => r.title)).toEqual(["第一次打电话"]);
+    const 条 = (await 查话术({ q: "预算" }))[0];
+    expect((await 改话术(条.id, { title: "报价太高", body: "改后的正文", sceneId: 首次.id })).ok).toBe(true);
+    expect((await 读一条(条.id))?.body).toBe("改后的正文");
+    await 删话术(条.id, 固定时刻);
+    expect(await 读一条(条.id)).toBeNull();
+    expect((await 查话术({})).length).toBe(2);
+    expect((await raw.entScript.findUnique({ where: { id: 条.id } }))?.deletedAt?.getTime()).toBe(固定时刻.getTime());
+  });
+});

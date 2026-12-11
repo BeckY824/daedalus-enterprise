@@ -1,0 +1,17 @@
+/* 话术库页（6.3）：一行一条，单元格一行省略号；窄屏改成两行卡片；类名都带 slib- 前缀 */
+.slib-head, .slib-row { display: grid; grid-template-columns: minmax(160px, 2fr) 110px 70px 100px 130px; gap: 12px; align-items: center; padding: 10px 12px; }
+.slib-head { color: var(--ant-color-text-secondary, #6b7280); font-size: 12px; }
+.slib-row { border-top: 1px solid var(--ant-color-border-secondary, #eef0f3); cursor: pointer; }
+.slib-row:hover { background: var(--ant-color-fill-quaternary, #f7f8fa); }
+.slib-cell { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.slib-body-full { white-space: pre-wrap; word-break: break-word; max-height: 50vh; overflow-y: auto; }
+.slib-scene-row { display: flex; gap: 8px; align-items: center; padding: 6px 0; }
+.slib-scene-row .slib-cell { flex: 1; }
+.slib-tools { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; align-items: center; }
+.slib-form-field { display: block; margin-bottom: 12px; }
+@media (max-width: 767px) {
+  .slib-head { display: none; }
+  .slib-row { grid-template-columns: minmax(0, 1fr) auto; row-gap: 4px; }
+  .slib-row .slib-hide-m { display: none; }
+}
+.slib-select-full { width: 100%; }

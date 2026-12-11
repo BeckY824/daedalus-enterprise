@@ -1,0 +1,138 @@
+/**
+ * 话术库（6.3 组织内教练·话术库，12-11）的数据读写。判权限在 script-perm.ts（这里只管校验数据 + 读写库），开关在 新功能开着(能力表.话术库)。
+ * 录音加精（下一段）只需要往 EntScript 里写 sourceKind = "录音" + sourceRecordingId，这里的 新建话术 留了 来源 参数当接口。
+ * 场景字典：默认四项首次读取时补进（库里一行都没有才补）；只停用不真删，停用后话术并入「未分类」。
+ */
+import { prisma } from "@/lib/prisma";
+
+export const 默认场景们: readonly string[] = ["首次联系", "价格异议", "催回复", "复购"];
+export const 标题上限 = 40;
+export const 正文上限 = 2000;
+export const 场景名上限 = 12;
+export const 列表上限 = 500;
+
+export type 话术来源 = "手写" | "录音";
+export type 场景行 = { id: string; name: string; preset: boolean; sortOrder: number; 在用: boolean };
+export type 话术行 = {
+  id: string; title: string; body: string; sceneId: string | null; 场景名: string; 来源: 话术来源;
+  createdById: string; 创建人: string; updatedAt: string;
+};
+type 结果<T = object> = ({ ok: true } & T) | { ok: false; error: string };
+
+/** 库里一个场景都没有时补默认四项（幂等：有任何一行就不动；停用不真删，所以不会被误补回） */
+export async function 确保默认场景(): Promise<void> {
+  if ((await prisma.entScriptScene.count()) > 0) return;
+  for (let i = 0; i < 默认场景们.length; i++) {
+    await prisma.entScriptScene.create({ data: { name: 默认场景们[i], sortOrder: i, preset: true } });
+  }
+}
+
+export async function 读场景(含停用 = false): Promise<场景行[]> {
+  await 确保默认场景();
+  const rows = await prisma.entScriptScene.findMany({ where: 含停用 ? {} : { disabledAt: null }, orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }] });
+  return rows.map((r) => ({ id: r.id, name: r.name, preset: r.preset, sortOrder: r.sortOrder, 在用: !r.disabledAt }));
+}
+
+export type 查询条件 = { q?: string; sceneId?: string | "未分类" | null };
+
+/** 列表：搜标题 / 正文（不分大小写的包含），按场景筛（"未分类" = 没挂场景或场景已停用），最近更新在前，最多 列表上限 条 */
+export async function 查话术(c: 查询条件): Promise<话术行[]> {
+  const 场景们 = await 读场景(true);
+  const 在用ids = 场景们.filter((s) => s.在用).map((s) => s.id);
+  const and: object[] = [{ deletedAt: null }];
+  const q = (c.q ?? "").trim();
+  if (q) and.push({ OR: [{ title: { contains: q } }, { body: { contains: q } }] });
+  if (c.sceneId === "未分类") and.push({ OR: [{ sceneId: null }, { sceneId: { notIn: 在用ids } }] });
+  else if (c.sceneId) and.push({ sceneId: c.sceneId });
+  const rows = await prisma.entScript.findMany({ where: { AND: and }, orderBy: { updatedAt: "desc" }, take: 列表上限 });
+  const users = await prisma.user.findMany({ where: { id: { in: [...new Set(rows.map((r) => r.createdById))] } }, select: { id: true, name: true } });
+  const 名 = new Map(users.map((u) => [u.id, u.name]));
+  const 场景名 = new Map(场景们.filter((s) => s.在用).map((s) => [s.id, s.name]));
+  return rows.map((r) => ({
+    id: r.id, title: r.title, body: r.body, sceneId: r.sceneId && 场景名.has(r.sceneId) ? r.sceneId : null,
+    场景名: (r.sceneId && 场景名.get(r.sceneId)) || "未分类", 来源: r.sourceKind === "录音" ? "录音" : "手写",
+    createdById: r.createdById, 创建人: 名.get(r.createdById) ?? "—", updatedAt: r.updatedAt.toISOString(),
+  }));
+}
+
+function 校验话术(标题: string, 正文: string): string | null {
+  if (!标题.trim()) return "请填标题";
+  if (标题.trim().length > 标题上限) return `标题最多 ${标题上限} 字`;
+  if (!正文.trim()) return "请填话术正文";
+  if (正文.length > 正文上限) return `正文最多 ${正文上限} 字`;
+  return null;
+}
+
+async function 场景可用(sceneId: string | null): Promise<boolean> {
+  if (!sceneId) return true;
+  const s = await prisma.entScriptScene.findUnique({ where: { id: sceneId } });
+  return !!s && !s.disabledAt;
+}
+
+export async function 新建话术(
+  人: string, 入: { title: string; body: string; sceneId: string | null; 来源?: { kind: 话术来源; recordingId?: string } },
+): Promise<结果<{ id: string }>> {
+  const 错 = 校验话术(入.title, 入.body);
+  if (错) return { ok: false, error: 错 };
+  if (!(await 场景可用(入.sceneId))) return { ok: false, error: "这个场景不存在或已停用" };
+  const r = await prisma.entScript.create({
+    data: {
+      title: 入.title.trim(), body: 入.body.trim(), sceneId: 入.sceneId, createdById: 人,
+      sourceKind: 入.来源?.kind ?? "手写", sourceRecordingId: 入.来源?.recordingId ?? null,
+    },
+  });
+  return { ok: true, id: r.id };
+}
+
+export async function 读一条(id: string) {
+  return prisma.entScript.findFirst({ where: { id, deletedAt: null } });
+}
+
+export async function 改话术(id: string, 入: { title: string; body: string; sceneId: string | null }): Promise<结果> {
+  const 错 = 校验话术(入.title, 入.body);
+  if (错) return { ok: false, error: 错 };
+  if (!(await 场景可用(入.sceneId))) return { ok: false, error: "这个场景不存在或已停用" };
+  await prisma.entScript.update({ where: { id }, data: { title: 入.title.trim(), body: 入.body.trim(), sceneId: 入.sceneId } });
+  return { ok: true };
+}
+
+/** 删 = 软删（deletedAt），来源录音链接不动 */
+export async function 删话术(id: string, 现在: Date): Promise<void> {
+  await prisma.entScript.update({ where: { id }, data: { deletedAt: 现在 } });
+}
+
+function 校验场景名(名: string): string | null {
+  if (!名.trim()) return "请填场景名";
+  if (名.trim().length > 场景名上限) return `场景名最多 ${场景名上限} 字`;
+  return null;
+}
+
+export async function 新增场景(人: string, 名: string): Promise<结果<{ id: string }>> {
+  const 错 = 校验场景名(名);
+  if (错) return { ok: false, error: 错 };
+  const 现有 = await 读场景(true);
+  if (现有.some((s) => s.在用 && s.name === 名.trim())) return { ok: false, error: "已有同名场景" };
+  const 末 = 现有.reduce((m, s) => Math.max(m, s.sortOrder), -1);
+  const r = await prisma.entScriptScene.create({ data: { name: 名.trim(), sortOrder: 末 + 1, createdById: 人 } });
+  return { ok: true, id: r.id };
+}
+
+export async function 改场景名(id: string, 名: string): Promise<结果> {
+  const 错 = 校验场景名(名);
+  if (错) return { ok: false, error: 错 };
+  const 现有 = await 读场景(true);
+  const 它 = 现有.find((s) => s.id === id);
+  if (!它) return { ok: false, error: "没有这个场景" };
+  if (现有.some((s) => s.在用 && s.id !== id && s.name === 名.trim())) return { ok: false, error: "已有同名场景" };
+  await prisma.entScriptScene.update({ where: { id }, data: { name: 名.trim() } });
+  return { ok: true };
+}
+
+/** 停用：预置的四项不能停用；停用后话术在列表里归「未分类」 */
+export async function 停用场景(id: string, 现在: Date): Promise<结果> {
+  const 它 = (await 读场景(true)).find((s) => s.id === id);
+  if (!它) return { ok: false, error: "没有这个场景" };
+  if (它.preset) return { ok: false, error: "预置场景只能改名，不能停用" };
+  await prisma.entScriptScene.update({ where: { id }, data: { disabledAt: 现在 } });
+  return { ok: true };
+}

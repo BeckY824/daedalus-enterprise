@@ -1,0 +1,122 @@
+"use client";
+
+import { useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
+import { App, Button, Empty, Input, Modal, Select, Tag } from "antd";
+import { PageHead } from "@/components/ui";
+import ListSearch from "@/components/ListSearch";
+import type { 场景行, 话术行 } from "@/lib/enterprise/script-lib";
+import { 存新话术, 存话术修改, 删一条话术, 加场景, 改场景, 停场景 } from "./actions";
+
+type 行 = 话术行 & { 能改: boolean };
+const 时间文 = (iso: string) =>
+  new Intl.DateTimeFormat("zh-CN", { timeZone: "Asia/Shanghai", dateStyle: "short", timeStyle: "short", hour12: false }).format(new Date(iso));
+const 空 = (s: string) => (s ? s : "—");
+
+export default function ScriptLibraryView({
+  行们, 场景们, 条件, 能写, 能管场景,
+}: { 行们: 行[]; 场景们: 场景行[]; 条件: { q: string; scene: string }; 能写: boolean; 能管场景: boolean }) {
+  const { message, modal } = App.useApp();
+  const router = useRouter();
+  const [忙, 开始] = useTransition();
+  const [搜, 设搜] = useState(条件.q);
+  const [看, 设看] = useState<行 | null>(null);
+  const [编, 设编] = useState<{ id: string | null; title: string; body: string; sceneId: string | null } | null>(null);
+  const [管场景开, 设管场景开] = useState(false);
+  const [新场景名, 设新场景名] = useState("");
+  const [改名, 设改名] = useState<Record<string, string>>({});
+
+  const 去 = (q: string, scene: string) => {
+    const p = new URLSearchParams();
+    if (q.trim()) p.set("q", q.trim());
+    if (scene) p.set("scene", scene);
+    const s = p.toString();
+    开始(() => router.replace(s ? `/script-library?${s}` : "/script-library"));
+  };
+  const 做 = (f: () => Promise<{ ok: boolean; error?: string }>, 成功话: string, 完?: () => void) =>
+    开始(async () => {
+      const r = await f();
+      if (!r.ok) return void message.error(r.error ?? "没成功，请稍后再试");
+      message.success(成功话);
+      完?.();
+      router.refresh();
+    });
+  const 存 = () => {
+    if (!编) return;
+    做(() => (编.id ? 存话术修改(编.id, 编.title, 编.body, 编.sceneId) : 存新话术(编.title, 编.body, 编.sceneId)), 编.id ? "已保存" : "已新建", () => 设编(null));
+  };
+  const 删 = (r: 行) =>
+    modal.confirm({
+      title: `删除话术「${r.title}」？`, content: "删除后列表里不再显示。", okText: "删除", cancelText: "取消", okButtonProps: { danger: true },
+      onOk: () => 做(() => 删一条话术(r.id), "已删除", () => 设看(null)),
+    });
+
+  return (
+    <div data-testid="script-library">
+      <PageHead
+        title="话术库"
+        subtitle="按场景查好用的话术，新人也能直接照着说"
+        extra={能写 ? <Button type="primary" onClick={() => 设编({ id: null, title: "", body: "", sceneId: null })} data-testid="slib-new">新建话术</Button> : undefined}
+      />
+      <div className="slib-tools">
+        <ListSearch value={搜} onChange={设搜} onSearch={(v) => 去(v, 条件.scene)} placeholder="搜标题或正文" />
+        <Select
+          value={条件.scene || ""} onChange={(v) => 去(搜, v)} disabled={忙} aria-label="按场景筛选" data-testid="slib-scene-filter"
+          options={[{ value: "", label: "全部场景" }, ...场景们.map((s) => ({ value: s.id, label: s.name })), { value: "未分类", label: "未分类" }]}
+          popupMatchSelectWidth={false}
+        />
+        {能管场景 && <Button onClick={() => 设管场景开(true)} data-testid="slib-manage-scenes">管理场景</Button>}
+      </div>
+      {行们.length === 0 ? (
+        <Empty description={条件.q || 条件.scene ? "没有符合条件的话术" : "还没有话术"} />
+      ) : (
+        <div role="table" aria-label="话术列表">
+          <div className="slib-head" role="row"><span>标题</span><span className="slib-hide-m">场景</span><span className="slib-hide-m">来源</span><span className="slib-hide-m">创建人</span><span className="slib-hide-m">更新时间</span></div>
+          {行们.map((r) => (
+            <div className="slib-row" role="row" key={r.id} onClick={() => 设看(r)} data-testid="slib-row">
+              <span className="slib-cell" title={r.title}>{r.title}</span>
+              <span className="slib-cell slib-hide-m"><Tag>{r.场景名}</Tag></span>
+              <span className="slib-cell slib-hide-m">{r.来源}</span>
+              <span className="slib-cell slib-hide-m" title={r.创建人}>{空(r.创建人)}</span>
+              <span className="slib-cell">{时间文(r.updatedAt)}</span>
+            </div>
+          ))}
+        </div>
+      )}
+
+      <Modal open={!!看} title={看?.title} onCancel={() => 设看(null)} destroyOnHidden
+        footer={看 ? [
+          <Button key="copy" onClick={() => void navigator.clipboard?.writeText(看.body).then(() => message.success("已复制"), () => message.error("复制失败，请手动选中复制"))}>复制正文</Button>,
+          ...(看.能改 ? [<Button key="edit" onClick={() => { 设编({ id: 看.id, title: 看.title, body: 看.body, sceneId: 看.sceneId }); 设看(null); }}>编辑</Button>, <Button key="del" danger onClick={() => 删(看)}>删除</Button>] : []),
+        ] : null}>
+        {看 && (<>
+          <p className="muted">{看.场景名} · {看.来源} · {空(看.创建人)} · {时间文(看.updatedAt)}</p>
+          <div className="slib-body-full" data-testid="slib-body">{看.body}</div>
+        </>)}
+      </Modal>
+
+      <Modal open={!!编} title={编?.id ? "编辑话术" : "新建话术"} onCancel={() => 设编(null)} onOk={存} okText="保存" cancelText="取消" confirmLoading={忙} destroyOnHidden>
+        {编 && (<>
+          <label className="slib-form-field">标题<Input value={编.title} maxLength={40} onChange={(e) => 设编({ ...编, title: e.target.value })} data-testid="slib-title" /></label>
+          <label className="slib-form-field">场景<Select className="slib-select-full" value={编.sceneId ?? ""} onChange={(v) => 设编({ ...编, sceneId: v || null })} options={[{ value: "", label: "未分类" }, ...场景们.map((s) => ({ value: s.id, label: s.name }))]} /></label>
+          <label className="slib-form-field">话术正文<Input.TextArea rows={7} maxLength={2000} showCount value={编.body} onChange={(e) => 设编({ ...编, body: e.target.value })} data-testid="slib-text" /></label>
+          <p className="muted">不要写客户名、联系人和电话。</p>
+        </>)}
+      </Modal>
+
+      <Modal open={管场景开} title="管理场景" onCancel={() => 设管场景开(false)} footer={null} destroyOnHidden>
+        {场景们.map((s) => (
+          <div className="slib-scene-row" key={s.id}>
+            <Input value={改名[s.id] ?? s.name} maxLength={12} onChange={(e) => 设改名({ ...改名, [s.id]: e.target.value })} aria-label={`场景名：${s.name}`} />
+            <Button disabled={忙 || (改名[s.id] ?? s.name) === s.name} onClick={() => 做(() => 改场景(s.id, 改名[s.id] ?? s.name), "已改名")}>改名</Button>
+            {s.preset ? <Tag>预置</Tag> : <Button danger disabled={忙} onClick={() => 做(() => 停场景(s.id), "已停用，原有话术归「未分类」")}>停用</Button>}
+          </div>
+        ))}
+        <div className="slib-scene-row">
+          <Input value={新场景名} maxLength={12} placeholder="新场景名" onChange={(e) => 设新场景名(e.target.value)} data-testid="slib-new-scene" />
+          <Button type="primary" disabled={忙 || !新场景名.trim()} onClick={() => 做(() => 加场景(新场景名), "已新增", () => 设新场景名(""))}>新增</Button>
+        </div>
+      </Modal>
+    </div>
+  );
+}
