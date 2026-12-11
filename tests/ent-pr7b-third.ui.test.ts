@@ -25,8 +25,6 @@ const 桩: Plugin = { name: "pr7b-third", setup(b) {
   stub(/(^|\/)\.\.\/actions$/, `
     export const patchCustomer=async(id,f,v)=>{(window.__改??=[]).push([f,v]);await new Promise(r=>setTimeout(r,300));return window.__改回??{ok:true}};
     export const 编辑项目=async()=>({ok:true});
-    export const 申请入项目组=async()=>({ok:true});
-    export const 批项目入组申请=async()=>({ok:true});
     export const 撤回项目入组申请=async()=>({ok:true});
     export const 标项目提成已线下结清=async()=>({ok:true});
     export const 判项目提成待判定=async()=>({ok:true});

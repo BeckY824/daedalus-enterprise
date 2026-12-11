@@ -189,7 +189,7 @@ describe("P-教练-28 教练申请入组", () => {
     expect(并结果.ok).toBe(true);
     const m2 = await 申请行(被并.id, 纯教);
     const r2 = await 作为(他, () => 批入组申请(我(他), m2, true));
-    expect(r2).toMatchObject({ ok: false, error: expect.stringContaining("已经结束了") });
+    expect(r2).toMatchObject({ ok: false, error: expect.stringContaining("已并入") });
     expect(await 行(被并.id, 纯教)).toBeNull();
     // 申请人账号已停用（先判项目、再判申请人：项目正常时，提示写账号已停用，不写「不是销售教练」）
     const 停 = "st_inactive";
@@ -232,7 +232,7 @@ describe("P-教练-28 教练申请入组", () => {
     const 被并 = await 线索("申请被并的");
     const 并结果 = await 执行项目合并(raw as never, 留.id, 被并.id, { id: 他, role: "SALES", name: 他 } as never, { 已核未开票: true, 现在: new Date(Date.now()) });
     expect(并结果.ok).toBe(true);
-    expect(await 申请(纯教, 被并.id)).toMatchObject({ ok: false, error: expect.stringContaining("项目已结束") });
+    expect(await 申请(纯教, 被并.id)).toMatchObject({ ok: false, error: expect.stringContaining("已并入") });
     expect(await 行(被并.id, 纯教)).toBeNull();
     // 正常项目：申请成功、批同意进组
     const 正常 = await 项("申请-正常", 他);
