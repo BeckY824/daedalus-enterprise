@@ -535,6 +535,15 @@ export function 能新建和领取(me: 谁, org: 组织 | null): boolean {
   return !!org && !没设业务角色(org, me.id) && !只读角色(me, org);
 }
 
+/**
+ * 客户页上「新建项目」入口（头部菜单、开项目钮、记沟通弹框 / 首页 AI 卡的「去建项目」）摆不摆，和服务端 给客户建项目 同一把尺：
+ * 有业务角色、不是只读管理员（能新建和领取），且这位客户不是同事 / 虚线下属 / 市场相关的只读客户。
+ * 公海客户照摆：点了提示先领取（P-公海-08，服务端同一句），不算「点了报无权」
+ */
+export function 能给客户建项目(me: 谁, org: 组织 | null, 客户只读: boolean): boolean {
+  return 能新建和领取(me, org) && !客户只读;
+}
+
 /** 新建项目（建档向导）挡在哪：能 = null；只读管理员说只能看，没设业务角色说去设（11-03 D3-7 ④） */
 export function 不能新建项目话(me: 谁, org: 组织 | null): string | null {
   if (能新建和领取(me, org)) return null;
