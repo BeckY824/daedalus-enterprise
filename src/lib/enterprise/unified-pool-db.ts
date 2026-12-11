@@ -518,7 +518,7 @@ async function 回避掉的公海客户(): Promise<string[]> {
 type 分组行 = { 属性: string; 快捷: string | null; 不全: number | bigint | null; n: number | bigint };
 
 /** 项目名对上的候选客户超过这个数，退回按公海全部项目比（候选太多时点名取不划算） */
-const 候选上限 = 4000;
+export const 候选上限 = 4000;
 
 /**
  * 每个词各一份「项目名对上的客户 id」（读公海页_库里分页 用）。口径同改前：客户名下各人看得到的项目按创建先后用「、」连起来，每段按 公海分段名中 比。

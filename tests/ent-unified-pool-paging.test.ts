@@ -24,7 +24,7 @@ import { 现在的公海回避 } from "@/lib/team-scope";
 import { 规则 } from "@/lib/enterprise/rules";
 import { 市场成员key } from "@/lib/enterprise/market";
 import { 无负责人占位邮箱, 自动理由 } from "@/lib/pool";
-import { 读公海页, 公海取上限 } from "@/lib/enterprise/unified-pool-db";
+import { 读公海页, 公海取上限, 候选上限 } from "@/lib/enterprise/unified-pool-db";
 import { 内存读公海页, 设内存上限 } from "./helpers/unified-pool-mem";
 import { 系统操作人, 快捷们, type 公海筛选 } from "@/lib/enterprise/unified-pool";
 import { 旧读公海页 } from "./helpers/unified-pool-old";
@@ -160,7 +160,7 @@ const 新 = (u: 人, sp: 公海筛选, page: number, pageSize: number) => { 当(
 const 旧 = (u: 人, sp: 公海筛选, page: number, pageSize: number) => { 当(u); return 以谁的身份(u.id, () => 旧读公海页(u, sp, page, pageSize)); };
 
 /** 这段取回了多少行（含带出来的关联行）、查了几次库 */
-async function 量<T>(fn: () => Promise<T>): Promise<{ 值: T; 次: number; 行: number }> {
+async function 量<T>(fn: () => Promise<T>): Promise<{ 值: T; 次: number; 行: number; 句们: string[] }> {
   // 一行算一行；带出来的关联（列表里的每一行、单个的那一行）也各算一行。带 $type 的是引擎回的日期这类值，不是行
   const 数行 = (x: unknown): number => {
     if (Array.isArray(x)) return x.reduce((s: number, y) => s + 1 + 带出来的(y), 0);
@@ -175,14 +175,16 @@ async function 量<T>(fn: () => Promise<T>): Promise<{ 值: T; 次: number; 行:
   const 引擎 = (raw as unknown as { _engine: { request: (...a: unknown[]) => Promise<{ data?: unknown }> } })._engine;
   const 原 = 引擎.request;
   let 次 = 0, 行 = 0;
+  const 句们: string[] = [];
   引擎.request = async function (this: unknown, ...a: unknown[]) {
     次++;
+    try { 句们.push(JSON.stringify(a[0])); } catch { 句们.push(""); }
     const r = await 原.apply(this, a);
     行 += 数行(r?.data);
     return r;
   };
   try {
-    return { 值: await fn(), 次, 行 };
+    return { 值: await fn(), 次, 行, 句们 };
   } finally {
     引擎.request = 原;
   }
@@ -324,7 +326,7 @@ describe("统一公海：和改前的写法对拍", () => {
  * 各形态编造词，现在的写法和内存写法（筛排，口径来源）逐个身份、两种隐藏开关、整个返回值一样。数据自己造、自己清，不影响前后的用例
  */
 describe("统一公海：关键词查客户 / 项目名提速后结果集不变（各形态词）", () => {
-  const 造的客户 = ["sx-a", "sx-b", "sx-c", "sx-d", "sx-e", "sx-f", "sx-g", "sx-h", "sx-i", "sx-j"];
+  const 造的客户 = ["sx-a", "sx-b", "sx-c", "sx-d", "sx-e", "sx-f", "sx-g", "sx-h", "sx-i", "sx-j", "sx-k", "sx-l", "sx-m", "sx-n", "sx-o", "sx-p"];
   const 内存 = (u: 人, sp: 公海筛选, page: number, pageSize: number) => { 当(u); return 以谁的身份(u.id, () => 内存读公海页(u, sp, page, pageSize)); };
   beforeAll(async () => {
     const 客户 = [
@@ -338,17 +340,24 @@ describe("统一公海：关键词查客户 / 项目名提速后结果集不变�
       { id: "sx-h", name: "云帆制造" }, // 名下项目拉丁名
       { id: "sx-i", name: "北辰物流" }, // 名下项目名带 86 开头的整号
       { id: "sx-j", name: "南风电子" }, // 名下有项目、全角字母
+      { id: "sx-k", name: "东篱农业" }, // 名下只有一个已删（进回收站）的项目
+      { id: "sx-l", name: "0571-8888 6666" }, // 座机做名字：区号 + 横杠 + 空格
+      { id: "sx-m", name: "（021）6666 7777" }, // 座机：全角括号
+      { id: "sx-n", name: "+86 139-5555-0012" }, // +86 开头、横杠
+      { id: "sx-o", name: "１３９５５５５００１３" }, // 全角数字
+      { id: "sx-p", name: "139.5555.0014" }, // 点号分隔
     ];
     for (const [i, c] of 客户.entries()) {
       await raw.customer.create({ data: { ...c, phone: `18${String(i).padStart(9, "0")}`, salesOwnerId: 占位.id, createdAt: 时刻(i) } });
       await raw.customerPool.create({ data: { customerId: c.id, userId: null, reason: 自动理由(30), at: 时刻(3000 + i) } });
     }
-    const 项目: [string, string, string][] = [
+    const 项目: [string, string, string, string?][] = [
       ["sx-d", "sx-d-p0", "星河计划、13955550004"], ["sx-d", "sx-d-p1", "穹顶工程"], ["sx-e", "sx-e-p0", "13955550005"],
       ["sx-h", "sx-h-p0", "Nimbus Core"], ["sx-i", "sx-i-p0", "8613955550006"], ["sx-j", "sx-j-p0", "ＡＢＣ 平台"], ["sx-a", "sx-a-p0", "甲、乙、丙"],
+      ["sx-k", "sx-k-p0", "星尘孤品", "已删"], ["sx-k", "sx-k-p1", "13955550015", "已删"],
     ];
-    for (const [cid, id, name] of 项目) {
-      await raw.project.create({ data: { id, name, customerId: cid, ownerId: 组.销售.id, creatorId: 组.销售.id, phase: "线索", node: "线索验证", createdAt: 时刻(300 + id.length) } });
+    for (const [cid, id, name, 已删] of 项目) {
+      await raw.project.create({ data: { id, name, customerId: cid, ownerId: 组.销售.id, creatorId: 组.销售.id, phase: "线索", node: "线索验证", createdAt: 时刻(300 + id.length), ...(已删 ? { deletedAt: 时刻(9000) } : {}) } });
     }
     忘掉企业版范围();
   }, 60_000);
@@ -372,7 +381,7 @@ describe("统一公海：关键词查客户 / 项目名提速后结果集不变�
     ["9 位以上数字·库里没有", "123456789012", false],
     ["9 位数字·有", "912345678", true],
     ["9 位数字·没有", "987654321", false],
-    ["7 位数字片段", "5555000", false],
+    ["7 位数字片段·夹在 sx-c 的名字里，包含得到", "5555000", true],
     ["中文 2 字·客户名", "天穹", true],
     ["中文 2 字·项目名里「、」后一段", "穹顶", true],
     ["中文 3 字·项目名", "星河计", true],
@@ -383,9 +392,24 @@ describe("统一公海：关键词查客户 / 项目名提速后结果集不变�
     ["含空格·两词各在不同格", "天穹 星河", true],
     ["含空格·拉丁名", "lima tango", true],
     ["含空格·一词没有", "天穹 龘龘龘", false],
-    ["含「、」的词", "甲、乙", false],
+    ["含「、」的词·拆成两词后各在 sx-a 的项目名里", "甲、乙", true],
     ["含「、」名里的一段", "丙", true],
     ["含「、」名里的一段·整号", "星河计划、13955550004", true],
+    ["已删项目·名字不算", "星尘孤品", false],
+    ["已删项目·整号不算", "13955550015", false],
+    ["座机·区号横杠空格", "0571-8888 6666", true],
+    ["座机·连写", "057188886666", true],
+    ["座机·全角括号写法", "(021) 6666-7777", true],
+    ["座机·连写（词里没括号）", "02166667777", true],
+    ["座机·少一位", "05718888666", false],
+    ["座机·错一位", "02166667778", false],
+    ["+86 写法·词带加号空格", "+86 139 5555 0012", true],
+    ["+86 写法·词是 86 连写", "8613955550012", true],
+    ["+86 写法·词不带 86", "13955550012", true],
+    ["全角数字名·半角词", "13955550013", true],
+    ["全角数字名·全角词", "１３９５５５５００１３", true],
+    ["点号分隔名·横杠词", "139-5555-0014", true],
+    ["号码·库里没有的写法", "139 5555 0099", false],
   ];
 
   it("各形态词 × 三种身份 × 隐藏开关两种：整个返回值和内存写法一样（有的词一定有行，没有的词一定 0 条）", async () => {
@@ -407,12 +431,18 @@ describe("统一公海：关键词查客户 / 项目名提速后结果集不变�
     expect(比了).toBe(词.length * 3 * 2);
   }, 120_000);
 
-  it("没人对上的号码型词：不跑整句分组数，也不读公海全部项目（查库句数比有人对上的少），结果仍是 0 条", async () => {
-    const 句数 = async (keyword: string) => { await 新(组.总管理, { keyword }, 1, 20); return (await 量(() => 新(组.总管理, { keyword }, 1, 20))).次; };
+  it("没人对上的号码型词：整句分组数一句都不跑（计数 spy），有人对上的才跑；结果仍是 0 条", async () => {
+    // 分组数那句带 COUNT(*) AS n 和 GROUP BY；判「库里有无」那句只 SELECT 1 … LIMIT 1
+    const 分组数句 = (句们: string[]) => 句们.filter((q) => /COUNT\(\*\) AS n/.test(q) && /GROUP BY/.test(q)).length;
     const 无 = await 新(组.总管理, { keyword: "13955559999" }, 1, 20);
     expect(无.总数).toBe(0);
     expect(无.行).toEqual([]);
-    expect(await 句数("13955559999")).toBeLessThanOrEqual(await 句数("13955550001"));
+    await 新(组.总管理, { keyword: "13955550001" }, 1, 20); // 热
+    const 无量 = await 量(() => 新(组.总管理, { keyword: "13955559999" }, 1, 20));
+    const 有量 = await 量(() => 新(组.总管理, { keyword: "13955550001" }, 1, 20));
+    expect(有量.值.总数).toBeGreaterThan(0);
+    expect(分组数句(有量.句们), "有人对上：分组数照跑，计数 spy 有效").toBeGreaterThan(0);
+    expect(分组数句(无量.句们), "没人对上：一句分组数都不跑").toBe(0);
   }, 60_000);
 });
 
@@ -607,5 +637,44 @@ describe("统一公海：回避名单过上限（null）", () => {
     const 大小1 = await 公海大小();
     await 放("dbl2-", 大小1, false);
     expect(await 数句(), "留痕跨过 400 后公海再翻倍").toBe(跨过);
+  }, 300_000);
+});
+
+/**
+ * 12-11 项目名对上先取候选客户：候选超过 候选上限 退回「按公海全部项目比」。造 候选上限 + 1 位客户、各挂一个名字含「兜底项」的项目，
+ * 词命中的候选超限，走退回那一支；结果和内存写法（筛排）整个返回值一样。数据自己造、自己清（放在最后，不影响前面的量和数）
+ */
+describe("统一公海：项目名候选超过上限退回全量，结果不变", () => {
+  const 数 = 候选上限 + 1;
+  const id = (i: number) => `fb${String(i).padStart(4, "0")}`;
+  const 内存 = (u: 人, sp: 公海筛选, page: number, pageSize: number) => { 当(u); return 以谁的身份(u.id, () => 内存读公海页(u, sp, page, pageSize)); };
+  beforeAll(async () => {
+    const 批 = Array.from({ length: 数 }, (_, i) => ({ id: id(i), name: `兜底客户${i}`, phone: `15${String(i).padStart(9, "0")}`, salesOwnerId: 占位.id, createdAt: 时刻(i % 30) }));
+    await raw.customer.createMany({ data: 批 });
+    await raw.customerPool.createMany({ data: 批.map((c) => ({ customerId: c.id, userId: null, reason: 自动理由(30), at: 时刻(40) })) });
+    await raw.project.createMany({ data: 批.map((c, i) => ({ id: `fbp${i}`, name: i === 7 ? "兜底项目、13955550077" : `兜底项目${i}`, customerId: c.id, ownerId: 组.销售.id, creatorId: 组.销售.id, phase: "线索", node: "线索验证", createdAt: 时刻(500 + (i % 50)) })) });
+    忘掉企业版范围();
+  }, 120_000);
+  afterAll(async () => {
+    await raw.project.deleteMany({ where: { customerId: { startsWith: "fb" } } });
+    await raw.customerPool.deleteMany({ where: { customerId: { startsWith: "fb" } } });
+    await raw.customer.deleteMany({ where: { id: { startsWith: "fb" } } });
+    忘掉企业版范围();
+  }, 120_000);
+
+  it("词命中的候选客户超过上限：整个返回值和内存写法一样（含翻页、整号、没命中）", async () => {
+    // 名字里没有这个词的客户都不是候选；「兜底项」包含模式命中 候选上限 + 1 位，确实超限
+    expect(await raw.project.count({ where: { name: { contains: "兜底项" } } })).toBe(数);
+    for (const u of [组.总管理, 组.销售]) {
+      for (const keyword of ["兜底项", "兜底项目12", "13955550077", "兜底项目7 兜底客户7", "兜底项目99999"]) {
+        for (const page of [1, 2, 9999]) {
+          const sp: 公海筛选 = { keyword };
+          const 去行 = <T extends { 行: unknown[] }>(r: T) => ({ ...r, 行: r.行.map((x) => (x as { id: string }).id) });
+          expect(去行(await 新(u, sp, page, 50)), `${u.name} ${keyword} 第 ${page} 页`).toEqual(去行(await 内存(u, sp, page, 50)));
+        }
+      }
+    }
+    expect((await 新(组.总管理, { keyword: "兜底项" }, 1, 50)).总数).toBeGreaterThanOrEqual(数);
+    expect((await 新(组.总管理, { keyword: "13955550077" }, 1, 50)).总数).toBe(1);
   }, 300_000);
 });
