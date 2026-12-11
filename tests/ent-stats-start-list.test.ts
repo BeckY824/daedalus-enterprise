@@ -69,12 +69,13 @@ describe("数据页的数 = 名单条数（同一个起算条件）", () => {
 
   it("启用后：项目名单带 ss=1 = 起始时间之后建档的（含结局的）条数；不带 ss 仍是全量", async () => {
     await 启用();
-    expect(await 列表数({ ss: "1" })).toBe(3);
-    expect(await 列表数({})).toBe(6);
-    expect(await 列表数({ ss: "1" }, "线索")).toBe(3);
+    // 项目页平常不列公海里的（在公海页看），所以六个里列出四个；起始时间之后的两个
+    expect(await 列表数({ ss: "1" })).toBe(2);
+    expect(await 列表数({})).toBe(4);
+    expect(await 列表数({ ss: "1" }, "线索")).toBe(2);
   });
 
-  it("数据页数字相加 = 名单条数：在跟 + 结局 + 公海 = 名单", async () => {
+  it("数据页数字相加 = 名单条数：在跟 + 结局 = 项目名单（公海的数在公海页名单）", async () => {
     await 启用();
     const 现 = await 项目现在("CNY");
     const 在跟 = (await 复盘概况of(undefined, { id: 老板, role: "ADMIN" } as never, "CNY")).概况.在跟;
@@ -82,12 +83,12 @@ describe("数据页的数 = 名单条数（同一个起算条件）", () => {
     expect(在跟).toBe(1);
     expect(结局).toBe(1);
     expect(现.公海).toBe(1);
-    expect(await 列表数({ ss: "1" })).toBe(在跟 + 结局 + 现.公海);
+    expect(await 列表数({ ss: "1" })).toBe(在跟 + 结局);
   });
 
   it("没启用：带了 ss=1 也不加条件，和不带一样", async () => {
-    expect(await 列表数({ ss: "1" })).toBe(6);
-    expect(await 列表数({})).toBe(6);
+    expect(await 列表数({ ss: "1" })).toBe(4);
+    expect(await 列表数({})).toBe(4);
   });
 
   it("公海页「进行中」名单：带 ss=1 的条数 = 数据页「公海」数；不带仍是全部公海项目", async () => {
