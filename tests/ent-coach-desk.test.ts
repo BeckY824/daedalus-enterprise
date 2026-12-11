@@ -205,9 +205,9 @@ describe("命中、理由、卡点和下一步", () => {
     expect(解决后.卡点).toBeNull();
     expect(解决后.项目们[0].命中.map((x) => x.键)).not.toContain("blockerOver");
   });
-  it("时刻跨点：同一份数据，时钟早 1 天没中、到点才中", async () => {
-    const 早 = new Date(现在.getTime() - 天);
-    await raw.project.update({ where: { id: 乙项目 }, data: { createdAt: new Date(现在.getTime() - 7 * 天 + 1) } });
+  it("时刻跨点：同一份数据，时钟早 1 毫秒没中、到点才中", async () => {
+    const 早 = new Date(现在.getTime() - 1);
+    await raw.project.update({ where: { id: 乙项目 }, data: { createdAt: new Date(现在.getTime() - 7 * 天) } });
     const 乙 = async (t: Date) => (await 读教练台(当("老板"), t))!.行们.find((x) => x.名 === "乙")!.项目们[0].命中.map((x) => x.键);
     expect(await 乙(早)).toEqual([]);
     expect(await 乙(现在)).toContain("noContact");
