@@ -1,5 +1,5 @@
 /**
- * 客户列表「客户状态」列：Tag 一行省略号 + 悬停全文，最小宽不低于 96 并跟随状态宽。
+ * 客户列表「客户状态」列：Tag 一行省略号 + 悬停全文（TruncTip，不挂原生 title），最小宽不低于 96 并跟随状态宽。
  * 全站规矩：一行 + 省略号 + 悬停（11-04）。
  */
 import { it, expect } from "vitest";
@@ -9,8 +9,8 @@ import { 字典定义 } from "@/lib/enterprise/dict-kinds";
 const 源 = readFileSync("src/app/(app)/customers/CustomersView.tsx", "utf8");
 const 行 = 源.split("\n").find((l) => l.includes('key: "custStatus"') && l.includes('title: "客户状态"')) ?? "";
 
-it("客户状态 Tag 带 title 全文、一行省略号、不撑出格子", () => {
-  expect(行).toContain("title={v}");
+it("客户状态 Tag 一行省略号（悬停全文走全站 TruncTip，方案 C 不许新增原生 title）、不撑出格子", () => {
+  expect(行).not.toMatch(/\stitle=\{/);
   expect(行).toContain('textOverflow: "ellipsis"');
   expect(行).toContain('whiteSpace: "nowrap"');
   expect(行).toContain('overflow: "hidden"');
