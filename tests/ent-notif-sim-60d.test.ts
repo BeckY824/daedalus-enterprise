@@ -42,6 +42,8 @@ let 人: 名册;
 let 名字: Map<string, string>;
 let 客户号: Map<string, string>;
 const 控台: string[] = [];
+/** 有效沟通至少 4 个字（tri-state-quota 有效沟通最少字数）：第一段写的「沟通」两个字是无效沟通，三态钟不认，所有客户的钟都是从建档日起算 */
+const 有效沟通文 = "电话沟通了报价和交货周期";
 
 /** 起算日放到很早（-400）：不挡三态 / 冷项目的天数（第一段起算日 = -1，把所有客户的钟压成「从昨天起」，60 天里一个都走不到 90 天，所以三态一条通知都没有） */
 async function 设规则(三态开: boolean) {
@@ -65,7 +67,7 @@ async function 种子() {
       { userId: 人.丙, bizRole: "sales", line: "内贸", managerId: 人.甲 },
       { userId: 人.甲, bizRole: "sales_mgr", line: "内贸" },
       { userId: 人.总, bizRole: "director", line: "内贸" },
-      { userId: 人.系, bizRole: "admin" },
+      { userId: 人.系, bizRole: "director" }, // 系统管理员 = 总管理且不挂条线（org-core 是系统管理员of）；第一段写的 admin 不算系统管理员，交接兜底发给空名单
     ],
   });
   await setSetting("business", { projectMode: true });
@@ -84,7 +86,7 @@ async function 种子() {
       },
     });
     名字.set(p.id, `项目${String(i).padStart(2, "0")}`);
-    if (i % 4 !== 3) await prisma.followUp.create({ data: { customerId: c.id, ownerId: 归, type: "PHONE", title: "", content: "沟通", status: "已完成", occurredAt: 时刻(老 + 5), createdAt: 时刻(老 + 5) } });
+    if (i % 4 !== 3) await prisma.followUp.create({ data: { customerId: c.id, ownerId: 归, type: "PHONE", title: "", content: 有效沟通文, status: "已完成", occurredAt: 时刻(老 + 5), createdAt: 时刻(老 + 5) } });
     if (i % 2 === 0) {
       const 日 = 2 + i * 2; // 分散在 60 天里
       await prisma.followPlan.create({ data: { subject: `回访${i}`, plannedAt: 时刻(日, 10), plannedOn: 日串(日), customerId: c.id, ownerId: 归, done: i % 6 === 0 } });
@@ -107,7 +109,7 @@ async function 种子() {
     名字.set(c.id, `客户${i}`);
     const p = await prisma.project.create({ data: { name: `项目${i}`, customerId: c.id, ownerId: 归, creatorId: 归, createdAt: 时刻(老), source: 仅记录用来源 } });
     名字.set(p.id, `项目${i}`);
-    await prisma.followUp.create({ data: { customerId: c.id, ownerId: 归, type: "PHONE", title: "", content: "沟通", status: "已完成", occurredAt: 时刻(-10), createdAt: 时刻(-10) } });
+    await prisma.followUp.create({ data: { customerId: c.id, ownerId: 归, type: "PHONE", title: "", content: 有效沟通文, status: "已完成", occurredAt: 时刻(-10), createdAt: 时刻(-10) } });
   }
   // 一个离职账号手上的超期待确认交接（推系统管理员裁决那条）
   const 离 = (await prisma.user.create({ data: { email: "离职@sim", name: "离职", title: "", role: "SALES", password: "x", active: false } })).id;
@@ -191,7 +193,6 @@ async function 仿真(): Promise<{ 文: string; 行们: { 日: number; 用户: s
     `  三态类里带「冷项目」：${行们.filter((r) => r.种类 === "三态" && (r.标题 + r.正文).includes("冷项目")).length} 条`,
     `  交接终态：${汇(交接)}；挂靠终态：${汇(挂靠)}；合并申请终态：${汇(合并)}`,
     `  三态夜扫（读补跑日志）：${三态日志}`,
-    `  控制台（去重，不含补跑日志）：${[...new Set(控台.filter((x) => !x.startsWith("log:[定时补跑]")).map((x) => 去噪(x)))].slice(0, 20).join(" ‖ ") || "无"}`,
   );
   return { 文: 出.join("\n") + "\n", 行们 };
 }
@@ -216,6 +217,7 @@ describe("通知确定性仿真：60 天", () => {
     for (const k of ["error", "warn", "log"] as const) vi.spyOn(console, k).mockImplementation((...a: unknown[]) => { 控台.push(`${k}:${a.map((x) => (x instanceof Error ? x.message : String(x))).join(" ").slice(0, 400)}`); });
     await 种子();
     const 一 = await 仿真();
+    const 一控台 = [...控台];
     await resetDb();
     invalidateSettingsCache();
     await 种子();
@@ -233,7 +235,7 @@ describe("通知确定性仿真：60 天", () => {
     if (!fs.existsSync(文件)) {
       const 暂存 = path.join(os.tmpdir(), "notif-sim-golden.txt");
       fs.writeFileSync(暂存, 一.文);
-      throw new Error(`golden 文件不存在：新文本已写到 ${暂存}，拷成 tests/golden/notif-sim-60d.txt。\n==全文开始==\n${一.文}\n==全文结束==\n摘要：通知 ${一.行们.length} 条；种类 ${种类们.join("、")}；疑似重复 ${重.length} 组：${重.slice(0, 12).join("；")}。`);
+      throw new Error(`golden 文件不存在：新文本已写到 ${暂存}，拷成 tests/golden/notif-sim-60d.txt。\n==全文开始==\n${一.文}\n==全文结束==\n控制台（去重，不含补跑日志；一次性警告两遍里只第一遍有，所以不进 golden）：${[...new Set(一控台.filter((x) => !x.startsWith("log:[定时补跑]")).map((x) => 去噪(x)))].slice(0, 20).join(" ‖ ") || "无"}\n摘要：通知 ${一.行们.length} 条；种类 ${种类们.join("、")}；疑似重复 ${重.length} 组：${重.slice(0, 12).join("；")}。`);
     }
     expect(一.文).toBe(fs.readFileSync(文件, "utf8"));
   }, 280_000);
