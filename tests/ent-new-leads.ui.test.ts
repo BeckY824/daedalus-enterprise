@@ -293,11 +293,11 @@ it("企业版项目看板（11-01 会议 C12）：1024 宽五列，右沿渐隐 
   for (let i = 0; i < 起; i++) {
     const 前 = await page.locator(".pipe").evaluate((el) => el.scrollLeft);
     await 提示.click();
-    await expect.poll(() => page.locator(".pipe").evaluate((el) => el.scrollLeft)).toBeGreaterThan(前);
-    if (i < 起 - 1) await expect.poll(数).toBe(起 - i - 1);
+    await expect.poll(() => page.locator(".pipe").evaluate((el) => el.scrollLeft), { timeout: 10000 }).toBeGreaterThan(前);
+    if (i < 起 - 1) await expect.poll(数, { timeout: 10000 }).toBe(起 - i - 1);
   }
   // 到头：这一行照留（看板不上下跳，11-12 复审），按钮藏起来
-  await expect.poll(() => 提示.evaluate((el) => getComputedStyle(el).visibility)).toBe("hidden");
+  await expect.poll(() => 提示.evaluate((el) => getComputedStyle(el).visibility), { timeout: 10000 }).toBe("hidden");
   expect(await page.locator(".pipe-wrap.pipe-fade-right").count()).toBe(0);
   // 最后一列整列露出来
   expect(await page.locator(".pipe").evaluate((el) => {

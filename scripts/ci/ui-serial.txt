@@ -1,0 +1,20 @@
+# 界面用例（*.ui.test.ts）在 mini 并发池里要留串行的文件（T-0217）。一行一个路径，# 开头为注释。
+# 入选条件：含 >=5 处 waitForTimeout（并发抢 CPU 易偶发红），或改全局状态（fake timers、page.clock、process.env 赋值、写临时文件）。
+# 清单由文本 grep 生成，放出一个文件前先在 mini 连跑 3 遍。
+tests/ent-brief-rename.ui.test.ts
+tests/ent-chat-list-early.ui.test.ts
+tests/ent-coach-rec-recorder.ui.test.ts
+tests/ent-coach-rec-upload.ui.test.ts
+tests/ent-cust-list-columns.ui.test.ts
+tests/ent-d2-profile-host.ui.test.ts
+tests/ent-project-inbox-undo.ui.test.ts
+tests/plans-pager.ui.test.ts
+tests/remediation-auth-prefill.ui.test.ts
+tests/remediation-business-clock.ui.test.ts
+tests/roster-refresh.ui.test.ts
+tests/swap-guard.ui.test.ts
+tests/trade-basics.ui.test.ts
+tests/ent-pool-confirm.ui.test.ts
+tests/ent-new-leads.ui.test.ts
+tests/feedback-top.ui.test.ts
+tests/ent-project-apply-viewas.ui.test.ts
