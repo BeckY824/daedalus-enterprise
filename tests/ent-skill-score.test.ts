@@ -106,7 +106,8 @@ describe("权重合计校验（纯函数）", () => {
     expect(校验权重({ ...平(), cognition: 20.5 }).ok).toBe(false);
     expect(校验权重({ ...平(), cognition: -1, expertise: 41 }).ok).toBe(false);
     expect(校验权重({ ...平(), cognition: 101 }).ok).toBe(false);
-    const { cognition: _c, ...缺 } = 平();
+    const 缺: Record<string, number> = { ...平() };
+    delete 缺.cognition;
     expect(校验权重(缺).ok).toBe(false);
     expect(校验权重({ ...平(), extra: 0 }).ok).toBe(false);
     expect(校验权重(null).ok).toBe(false);
@@ -122,9 +123,13 @@ describe("权重合计校验（纯函数）", () => {
     expect(生效比例({ 上级评: true, 自评: false, 上级比例: 70 })).toEqual({ 上级: 100, 自评: 0 });
     expect(生效比例({ 上级评: false, 自评: true, 上级比例: 70 })).toEqual({ 上级: 0, 自评: 100 });
   });
-  it("月份按北京时间切、时钟注入", () => {
-    expect(月份标签(new Date(Date.UTC(2099, 0, 31, 16, 0, 0)))).toBe("2099-02");
-    expect(月份标签(new Date(Date.UTC(2099, 0, 31, 15, 59, 59)))).toBe("2099-01");
+  it("月份按北京时间切、时钟注入：北京月初前 1 秒是上个月、月初当刻是下个月；同月内不变", () => {
+    const 月初 = 4_070_908_800_000 - 8 * 3600 * 1000; // 某个北京月初 00:00:00（毫秒数，不依赖今天）
+    const 前 = 月份标签(new Date(月初 - 1000));
+    const 后 = 月份标签(new Date(月初));
+    const [年, 月] = 前.split("-").map(Number);
+    expect(后).toBe(月 === 12 ? `${年 + 1}-01` : `${年}-${String(月 + 1).padStart(2, "0")}`);
+    expect(月份标签(new Date(月初 + 3 * 24 * 3600 * 1000))).toBe(后);
   });
 });
 

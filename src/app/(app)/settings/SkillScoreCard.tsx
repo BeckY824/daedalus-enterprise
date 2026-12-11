@@ -26,7 +26,7 @@ const 合计话 = (d: 草) => {
   return { 合格, 话: `合计 ${整 ? `${和}%` : "—"}${合格 ? "" : `，要正好 ${权重合计}%${整 ? `（${和 < 权重合计 ? "还差" : "多了"} ${Math.abs(权重合计 - 和)}）` : "，每项填 0 以上的整数"}`}` };
 };
 
-function WeightSet({ 草, 改, 禁, 前缀 }: { 草: 草; 改: (k: string, v: number | null) => void; 禁: boolean; 前缀: string }) {
+function WeightSet({ 草, 改, 禁, 前缀, 设id }: { 草: 草; 改: (k: string, v: number | null) => void; 禁: boolean; 前缀: string; 设id: string }) {
   const { 合格, 话 } = 合计话(草);
   return (
     <>
@@ -35,7 +35,7 @@ function WeightSet({ 草, 改, 禁, 前缀 }: { 草: 草; 改: (k: string, v: nu
           <li key={键} className="cdc-row">
             <span className="cdc-name"><span className="cdc-ell" title={`${名}：${说明}`}>{名}</span></span>
             <span className="cdc-days">
-              <InputNumber aria-label={`${前缀}${名}权重`} min={0} max={权重合计} step={1} precision={0} value={草[键]} disabled={禁} onChange={(v) => 改(键, typeof v === "number" ? v : null)} />
+              <InputNumber data-set-id={设id} aria-label={`${前缀}${名}权重`} min={0} max={权重合计} step={1} precision={0} value={草[键]} disabled={禁} onChange={(v) => 改(键, typeof v === "number" ? v : null)} />
               <span className="muted">%</span>
             </span>
           </li>
@@ -108,12 +108,12 @@ export default function SkillScoreCard() {
       {概况.开 && (
         <>
           <h4>公司默认权重（第 {概况.存档.版本} 版）</h4>
-          <WeightSet 草={公司值} 改={(k, v) => set公司草({ ...公司值, [k]: v })} 禁={禁} 前缀="公司" />
+          <WeightSet 草={公司值} 改={(k, v) => set公司草({ ...公司值, [k]: v })} 禁={禁} 前缀="公司" 设id="business.skill_score_weights" />
           {概况.能改 && (
             <div className="cdc-save">
               <SaveButton data-set-id="business.skill_score_weights" disabled={公司草 == null || !合计话(公司值).合格} data-testid="skill-score-save-company"
                 做={() => 做(() => 设打分公司权重(公司值 as 权重), () => set公司草(null))}>保存</SaveButton>
-              <Button disabled={公司草 == null} onClick={() => set公司草(null)}>放弃修改</Button>
+              <Button data-set-id="business.act.skillscorecard1" disabled={公司草 == null} onClick={() => set公司草(null)}>放弃修改</Button>
             </div>
           )}
 
@@ -125,12 +125,12 @@ export default function SkillScoreCard() {
           />
           {人 && 人值 && (
             <>
-              <WeightSet 草={人值} 改={(k, v) => set人草({ ...人值, [k]: v })} 禁={禁} 前缀="个人" />
+              <WeightSet 草={人值} 改={(k, v) => set人草({ ...人值, [k]: v })} 禁={禁} 前缀="个人" 设id="business.skill_score_person" />
               {概况.能改 && (
                 <div className="cdc-save">
                   <SaveButton disabled={人草 == null || !合计话(人值).合格} data-testid="skill-score-save-person"
                     做={() => 做(() => 设打分个人权重(人, 人值 as 权重), () => set人草(null))}>保存这个人的一套</SaveButton>
-                  <Button disabled={!概况.存档.按人[人]} onClick={() => void 做(() => 设打分个人权重(人, null), () => set人草(null)).then((r) => !r.ok && set错(r.error ?? "没改成"))}>改回公司默认</Button>
+                  <Button data-set-id="business.act.skillscorecard2" disabled={!概况.存档.按人[人]} onClick={() => void 做(() => 设打分个人权重(人, null), () => set人草(null)).then((r) => !r.ok && set错(r.error ?? "没改成"))}>改回公司默认</Button>
                 </div>
               )}
             </>
@@ -141,11 +141,11 @@ export default function SkillScoreCard() {
             <li className="cdc-row"><span className="cdc-name">上级评</span>
               <Switch data-set-id="business.skill_score_parties" aria-label="上级评" checked={参值.上级评} disabled={禁} onChange={(v) => set参草({ ...参值, 上级评: v })} /></li>
             <li className="cdc-row"><span className="cdc-name">本人自评</span>
-              <Switch aria-label="本人自评" checked={参值.自评} disabled={禁} onChange={(v) => set参草({ ...参值, 自评: v })} /></li>
+              <Switch data-set-id="business.skill_score_parties" aria-label="本人自评" checked={参值.自评} disabled={禁} onChange={(v) => set参草({ ...参值, 自评: v })} /></li>
             {两边 && (
               <li className="cdc-row"><span className="cdc-name">两边都开时，上级占</span>
                 <span className="cdc-days">
-                  <InputNumber aria-label="上级占比" min={0} max={100} step={1} precision={0} value={参值.上级比例} disabled={禁} onChange={(v) => set参草({ ...参值, 上级比例: typeof v === "number" ? v : NaN })} />
+                  <InputNumber data-set-id="business.skill_score_parties" aria-label="上级占比" min={0} max={100} step={1} precision={0} value={参值.上级比例} disabled={禁} onChange={(v) => set参草({ ...参值, 上级比例: typeof v === "number" ? v : NaN })} />
                   <span className="muted">%，自评占 {typeof 参值.上级比例 === "number" && !Number.isNaN(参值.上级比例) ? 100 - 参值.上级比例 : "—"}%</span>
                 </span></li>
             )}
