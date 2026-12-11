@@ -66,6 +66,15 @@ beforeAll(async () => {
   }
   await raw.$executeRawUnsafe('UPDATE "Customer" SET referrerCustomerId = NULL, attributionCustomerId = NULL');
   await raw.$executeRawUnsafe('DELETE FROM "Customer"');
+  // 清 User 前，引用它的子表可能还留着上一轮 / 拷来的库里的行（表名清单永远补不全）：按库里实有的表反复删，被外键拦住的下一轮再删，直到删空或没有进展
+  const 全表 = (await raw.$queryRawUnsafe<{ name: string }[]>("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '\\_%' ESCAPE '\\'")).map((r) => r.name).filter((n) => n !== "User");
+  let 剩 = 全表;
+  while (剩.length) {
+    const 没删掉: string[] = [];
+    for (const t of 剩) { try { await raw.$executeRawUnsafe(`DELETE FROM "${t}"`); } catch { 没删掉.push(t); } }
+    if (没删掉.length === 剩.length) break;
+    剩 = 没删掉;
+  }
   await raw.$executeRawUnsafe('DELETE FROM "User"');
   for (const id of [叠, 纯教, 老板, 他, 他下]) await raw.user.create({ data: { id, email: `${id}@x.com`, name: id, password: "x", role: "SALES", active: true } });
   await raw.entMember.createMany({

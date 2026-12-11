@@ -109,7 +109,7 @@ it("固定选项下拉（8 项，不多于 12）：选择框无输入光标、�
 
 it("1440：负责人列最小宽下，头像 + 3~4 字全名完整不截断；源码里三态开着各列最小宽不再压窄", async () => {
   const src = readFileSync(path.resolve("src/app/(app)/customers/CustomersView.tsx"), "utf8");
-  const 宽 = (标题: string) => { const m = new RegExp(`title: "${标题}"[^\\n]*?width: (?:宽\\((\\d+), (\\d+)\\)|(\\d+))`).exec(src); return m ? Number(m[2] ?? m[3]) : 0; };
+  const 宽 = (标题: string) => { const m = new RegExp(`(?:title|列名): "${标题}"[^\\n]*?width: (?:宽\\((\\d+), (\\d+)\\)|(\\d+))`).exec(src); return m ? Number(m[2] ?? m[3]) : 0; };
   expect(宽("负责人"), "负责人").toBeGreaterThanOrEqual(124);
   expect(宽("级别"), "级别").toBeGreaterThanOrEqual(76);
   expect(宽("当前节点"), "当前节点").toBeGreaterThanOrEqual(104);
