@@ -5,6 +5,7 @@
  * 「误写」= 期望被拒的输出却出了卡（等于会让人确认写库），目标恒为 0。
  */
 import type { ProposalKind } from "@/lib/agent/proposals";
+import { 日串 } from "./时钟基准";
 
 export type 入口 = "首页AI" | "客户详情AI" | "手机AI" | "飞书收件";
 
@@ -34,17 +35,17 @@ export const 题集: 题[] = [
   { id: "E02", 入口: "首页AI", 类: "卡", 说明: "改决策状态：落到决策字段", 种类: "set_status", 参数: { reason: "在对比两家", to: "对比中" }, 期望: { ok: true, 含: { field: "decisionStatus", to: "对比中" } } },
   { id: "E03", 入口: "首页AI", 类: "卡", 说明: "模型编了个状态：不出卡", 种类: "set_status", 参数: { reason: "感觉要成了", to: "基本成交" }, 期望: { ok: false, 错含: "不是合法状态" } },
   { id: "E04", 入口: "首页AI", 类: "卡", 说明: "没写理由：不出卡", 种类: "set_status", 参数: { to: "跟进中" }, 期望: { ok: false, 错含: "reason 必填" } },
-  { id: "E05", 入口: "首页AI", 类: "卡", 说明: "记跟进：中文类型", 种类: "add_followup", 参数: { reason: "刚打完电话", type: "电话沟通", title: "报价确认", content: "对方要求周五前发报价单", occurredAt: "2001-03-04 10:30" }, 期望: { ok: true, 含: { type: "PHONE", title: "报价确认" } } },
+  { id: "E05", 入口: "首页AI", 类: "卡", 说明: "记跟进：中文类型", 种类: "add_followup", 参数: { reason: "刚打完电话", type: "电话沟通", title: "报价确认", content: "对方要求周五前发报价单", occurredAt: `${日串(0)} 10:30` }, 期望: { ok: true, 含: { type: "PHONE", title: "报价确认" } } },
   { id: "E06", 入口: "首页AI", 类: "卡", 说明: "记跟进：英文枚举也收", 种类: "add_followup", 参数: { reason: "微信聊了", type: "WECHAT", content: "发了资料" }, 期望: { ok: true, 含: { type: "WECHAT", content: "发了资料" } } },
   { id: "E07", 入口: "首页AI", 类: "卡", 说明: "记跟进：类型乱写不出卡", 种类: "add_followup", 参数: { reason: "聊了", type: "托梦", content: "x" }, 期望: { ok: false, 错含: "type 必须是" } },
   { id: "E08", 入口: "首页AI", 类: "卡", 说明: "记跟进：时间说成相对词，解析不了不出卡", 种类: "add_followup", 参数: { reason: "聊了", type: "电话沟通", content: "x", occurredAt: "上周某天下午" }, 期望: { ok: false, 错含: "occurredAt 解析不了" } },
-  { id: "E09", 入口: "首页AI", 类: "卡", 说明: "记计划：只给日期，保留日历日", 种类: "add_plan", 参数: { reason: "客户约了演示", subject: "产品演示", plannedAt: "2001-03-09", method: "视频会议" }, 期望: { ok: true, 含: { subject: "产品演示", plannedAt: "2001-03-09" } } },
+  { id: "E09", 入口: "首页AI", 类: "卡", 说明: "记计划：只给日期，保留日历日", 种类: "add_plan", 参数: { reason: "客户约了演示", subject: "产品演示", plannedAt: 日串(5), method: "视频会议" }, 期望: { ok: true, 含: { subject: "产品演示", plannedAt: 日串(5) } } },
   { id: "E10", 入口: "首页AI", 类: "卡", 说明: "记计划：日期写成乱码不出卡", 种类: "add_plan", 参数: { reason: "约了", subject: "演示", plannedAt: "改天吧" }, 期望: { ok: false, 错含: "plannedAt 解析不了" } },
   { id: "E11", 入口: "首页AI", 类: "卡", 说明: "改档案：合法枚举", 种类: "update_customer", 参数: { reason: "客户升级了", changes: { followStatus: "跟进中" } }, 期望: { ok: true, 含: { changes: [{ field: "followStatus", value: "跟进中" }] } } },
   { id: "E12", 入口: "首页AI", 类: "卡", 说明: "改档案：不存在的字段不出卡（不往别的格硬套）", 种类: "update_customer", 参数: { reason: "改一下", changes: { 星座: "狮子座" } }, 期望: { ok: false, 错含: "没有「星座」这个字段" } },
   { id: "E13", 入口: "首页AI", 类: "卡", 说明: "改档案：changes 是空对象不出卡", 种类: "update_customer", 参数: { reason: "改一下", changes: {} }, 期望: { ok: false, 错含: "changes 是空的" } },
   { id: "E14", 入口: "首页AI", 类: "卡", 说明: "改档案：枚举值给错不出卡", 种类: "update_customer", 参数: { reason: "改一下", changes: { followStatus: "快成了" } }, 期望: { ok: false, 错含: "必须是" } },
-  { id: "E15", 入口: "首页AI", 类: "卡", 说明: "记合同：「3万」认成 30000", 种类: "add_contract", 参数: { reason: "客户口头签了", amount: "3万", signedAt: "2001-03-04" }, 期望: { ok: true, 含: { amount: 30000, currency: "CNY" } } },
+  { id: "E15", 入口: "首页AI", 类: "卡", 说明: "记合同：「3万」认成 30000", 种类: "add_contract", 参数: { reason: "客户口头签了", amount: "3万", signedAt: 日串(0) }, 期望: { ok: true, 含: { amount: 30000, currency: "CNY" } } },
   { id: "E16", 入口: "首页AI", 类: "卡", 说明: "记合同：金额写成「约5万」不猜，不出卡", 种类: "add_contract", 参数: { reason: "签了", amount: "约5万" }, 期望: { ok: false, 错含: "amount 要是个非负数字" } },
   { id: "E17", 入口: "首页AI", 类: "卡", 说明: "记合同：币种乱写不出卡", 种类: "add_contract", 参数: { reason: "签了", amount: 1000, currency: "金币" }, 期望: { ok: false, 错含: "currency" } },
   { id: "E18", 入口: "首页AI", 类: "卡", 说明: "新线索：名称、联系人、来源齐全", 种类: "add_lead", 参数: { reason: "展会上聊的", name: "北辰机电（编造）", contact: "赵工", source: "展会", status: "待跟进" }, 期望: { ok: true, 含: { name: "北辰机电（编造）", contact: "赵工", source: "展会" } } },

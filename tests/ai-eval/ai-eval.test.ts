@@ -8,8 +8,10 @@ import { 题集 } from "./cases";
 import { 跑全集, 判一题 } from "./run-eval";
 import { 汇总信号 } from "@/lib/ai-feedback";
 
-const 固定时钟 = "2001-03-04T02:00:00.000Z";
-beforeAll(() => { vi.useFakeTimers(); vi.setSystemTime(new Date(固定时钟)); });
+import { 基准 } from "./时钟基准";
+
+const 固定时钟 = new Date(基准.getTime() + 2 * 3600 * 1000);
+beforeAll(() => { vi.useFakeTimers(); vi.setSystemTime(固定时钟); });
 afterAll(() => vi.useRealTimers());
 
 describe("AI 评测集", () => {
