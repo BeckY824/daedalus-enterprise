@@ -521,9 +521,9 @@ export default function ChannelsView({
       title: "渠道", key: "name", dataIndex: "name", width: 名列宽, 常驻: true,
       render: (v: string, r) => (
         r.历史专用 ? (
-          <span className="chan-tags" style={{ display: "flex", alignItems: "center", flexWrap: "nowrap", minWidth: 0, maxWidth: "100%" }}>
+          <span className="chan-tags">
             <button type="button" className="link-plain link-strong chan-name chan-shrink" title={v} onClick={() => 看详情(r.id)}>{v}</button>
-            <Tag style={{ margin: 0, flex: "none" }} title="历史专用：只承载历史客户，不进按渠道的统计">历史专用</Tag>
+            <Tag title="历史专用：只承载历史客户，不进按渠道的统计">历史专用</Tag>
           </span>
         ) : <button type="button" className="link-plain link-strong chan-name" title={v} onClick={() => 看详情(r.id)}>{v}</button>
       ),
