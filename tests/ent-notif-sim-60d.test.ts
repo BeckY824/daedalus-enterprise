@@ -1,5 +1,5 @@
 /**
- * 通知确定性仿真（T-0086 / 确定性 T3，第一、二段）：编造种子库（5 个角色、24 个老客户 + 6 个超时回收客户 + 4 个冷项目客户，不读正式库）+ 拨钟按天推 40 天
+ * 通知确定性仿真（T-0086 / 确定性 T3，第一、二段）：编造种子库（5 个角色、24 个老客户 + 6 个超时回收客户 + 4 个冷项目客户 + 2 个进公海客户，不读正式库）+ 拨钟按天推 40 天
  * （第一段 60 天、两个点；第二段加 15:10 一个点，单文件要在 5 分钟内，天数缩到 40），
  * 每天用真钟的一遍（启动夜扫 → 夜扫在跑：夜扫 00:10 一遍、早上 09:10 一遍、下午 15:10 一遍）跑遍钟上所有按天提醒 / 通知生成入口，
  * 第二段补的触发：前 18 天三态关、超时回收开（将回收预告 / 回收）；第 18 天起三态开（沉睡 / 待回收 / 回收 / 冷项目 / 交接兜底）；
@@ -111,6 +111,15 @@ async function 种子() {
     const p = await prisma.project.create({ data: { name: `项目${i}`, customerId: c.id, ownerId: 归, creatorId: 归, createdAt: 时刻(老), source: 仅记录用来源 } });
     名字.set(p.id, `项目${i}`);
     await prisma.followUp.create({ data: { customerId: c.id, ownerId: 归, type: "PHONE", title: "", content: 有效沟通文, status: "已完成", occurredAt: 时刻(-10), createdAt: 时刻(-10) } });
+  }
+  // 进公海组（补 T-0086 第三段覆盖缺口）：2 个更老的客户，最后一次有效沟通在第 -200 天（待回收节点 = 第 -20 天、进公海节点 = 第 +10 天），
+  // 钟是「三态上线前就已经在跑」的旧钟：待回收、第 3 次提醒已发（最近一次第 -12 天），所以第 18 天三态开后第一遍夜扫就该自动进公海（走仿真入口，不直接调进公海）
+  for (const [k, 归] of [人.乙, 人.丙].entries()) {
+    const i = 34 + k;
+    const c = await prisma.customer.create({ data: { name: `客户${i}`, phone: `1380000${String(i).padStart(4, "0")}`, salesOwnerId: 归, createdAt: 时刻(-260) } });
+    名字.set(c.id, `客户${i}`);
+    await prisma.followUp.create({ data: { customerId: c.id, ownerId: 归, type: "PHONE", title: "", content: 有效沟通文, status: "已完成", occurredAt: 时刻(-200), createdAt: 时刻(-200) } });
+    await prisma.entCustomerClock.create({ data: { customerId: c.id, state: "待回收", enteredDay: 日串(-20), noticeCount: 3, lastNoticeDay: 日串(-12) } });
   }
   // 一个离职账号手上的超期待确认交接（推系统管理员裁决那条）
   const 离 = (await prisma.user.create({ data: { email: "离职@sim", name: "离职", title: "", role: "SALES", password: "x", active: false } })).id;
