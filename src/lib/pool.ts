@@ -4,6 +4,7 @@
  * 轻量版：有 CustomerPool 这一行 = 在公海；原负责人不清空，列表上写「公海（原 X）」，谁领了才换人。
  * 只在多人时出现——一个人用的库里，公海就是自己的抽屉，没有意义。
  */
+import type { Prisma } from "@/generated/prisma";
 import { dayjs } from "@/lib/utils";
 
 /** 签了的、流失的不掉公海：前者是自己的老客户，后者本来就没人要再跟 */
@@ -45,7 +46,7 @@ const 历史创建人邮箱 = /^former-.*@placeholder\.local$/;
 export const 是历史创建人账号 = (email: string | null | undefined): boolean => !!email && 历史创建人邮箱.test(email);
 export const 历史创建人话 = "这是只用来显示历史创建人的账号，不是成员，不能启用、编辑或登录";
 /** 同一条规则的 where 形态，并进 user.findMany 的 where（和 email: { not: 无负责人占位邮箱 } 并存，键不冲突） */
-export const 非历史创建人账号 = { NOT: { AND: [{ email: { startsWith: "former-" } }, { email: { endsWith: "@placeholder.local" } }] } } as const;
+export const 非历史创建人账号: Prisma.UserWhereInput = { NOT: { AND: [{ email: { startsWith: "former-" } }, { email: { endsWith: "@placeholder.local" } }] } };
 
 /** 列表负责人那一格、记录页头上的标签。挂占位账号的客户没有原负责人，只写「公海」 */
 export function 公海标签(原负责人?: string | null): string {
