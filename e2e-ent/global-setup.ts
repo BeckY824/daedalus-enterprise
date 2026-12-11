@@ -14,6 +14,7 @@ import { randomBytes } from "node:crypto";
 import path from "node:path";
 import bcrypt from "bcryptjs";
 import { PrismaClient } from "../src/generated/prisma";
+import { 开周末假日接收 } from "../e2e/receive-open";
 
 const ROOT = path.resolve(__dirname, "..");
 export const ENT_DIR = path.resolve(ROOT, "prisma/e2e-ent");
@@ -74,6 +75,9 @@ async function 灌数据(db: PrismaClient, 密码: string): Promise<种子> {
       ...["org_scope", "lead_assign", "field_perm"].map((k) => ({ key: `enterprise.rule.${k}`, value: "true" })),
     ],
   });
+
+  // 周末 / 假日跑也能分配：给这几个人开「周末假日接收」（原因见 e2e/receive-open.ts）
+  await 开周末假日接收(db, [经理.id, 销售1.id, 销售2.id, 市场.id]);
 
   // 企业版客户没有电话（E-260）：号记在主要联系人上，客户电话那格空串
   const 主联系人 = (phone: string) => ({ create: { name: "", phone, isPrimary: true } });
