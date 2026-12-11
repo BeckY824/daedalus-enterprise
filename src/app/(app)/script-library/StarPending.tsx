@@ -1,18 +1,18 @@
 "use client";
 
 import { useEffect, useState, useTransition } from "react";
-import { App, Button, Empty, Input, Modal, Select, Tag } from "antd";
+import { App, Button, Empty, Input, Modal, Select } from "antd";
 import type { 场景行 } from "@/lib/enterprise/script-lib";
 import type { 待确认行 } from "@/lib/enterprise/recording-star";
 import { 读待确认录音, 撤销录音提名, 驳回录音提名, 确认录音提名 } from "./star-actions";
 
 const 时间文 = (iso: string) => new Intl.DateTimeFormat("zh-CN", { timeZone: "Asia/Shanghai", dateStyle: "short", timeStyle: "short", hour12: false }).format(new Date(iso));
-type 编 = { id: string; title: string; body: string; sceneId: string | null; bizLine: string | null; 最后一票: boolean };
+type 编 = { id: string; title: string; body: string; sceneId: string | null; bizLine: string | null };
 
 /**
  * 话术库「待确认」页签（录音加精）：列我提名的和我能确认的录音提名。
  * 确认 = 听录音、写要点摘要成一条话术（挂场景、业务线默认取客户的，可改成内贸 / 外贸 / 通用）；
- * 「每位都要确认」时不是最后一票的人只点确认，不用写摘要。驳回 / 撤销各一步确认
+ * 一位确认就写摘要入库（无「每位都要点」）。驳回 / 撤销各一步确认
  */
 export default function StarPending({ 场景们, 视图中 }: { 场景们: 场景行[]; 视图中: boolean }) {
   const { message, modal } = App.useApp();
@@ -30,8 +30,7 @@ export default function StarPending({ 场景们, 视图中 }: { 场景们: 场�
       刷();
     });
   const 开确认 = (r: 待确认行) => {
-    if (!r.进度.我是最后一票) return 做(() => 确认录音提名(r.id, "", "", null, null), "已确认，等其他确认人");
-    设编({ id: r.id, title: "", body: "", sceneId: null, bizLine: r.默认业务线, 最后一票: true });
+    设编({ id: r.id, title: "", body: "", sceneId: null, bizLine: r.默认业务线 });
   };
   const 驳回 = (r: 待确认行) => {
     let 理由 = "";
@@ -52,11 +51,9 @@ export default function StarPending({ 场景们, 视图中 }: { 场景们: 场�
           <div className="slib-star-title" title={r.录音名}>{r.录音名}</div>
           <p className="muted">{r.客户} · 提名人 {r.提名人} · {时间文(r.提名于)}{r.理由 ? ` · ${r.理由}` : ""}</p>
           <audio className="slib-star-audio" controls preload="none" src={`/api/attachments/${r.attachmentId}`} aria-label={`播放 ${r.录音名}`} />
-          {r.进度.规则 === "每位" && <p className="muted">每位都要确认：已确认 {r.进度.已有.join("、") || "无"}{r.进度.还差.length ? `，还差 ${r.进度.还差.join("、")}` : ""}</p>}
           <div className="slib-star-actions">
-            {!视图中 && r.进度.我能确认 && <Button type="primary" size="small" disabled={忙} onClick={() => 开确认(r)} data-testid="star-confirm">确认{r.进度.我是最后一票 ? "并写话术" : ""}</Button>}
+            {!视图中 && r.进度.我能确认 && <Button type="primary" size="small" disabled={忙} onClick={() => 开确认(r)} data-testid="star-confirm">确认并写话术</Button>}
             {!视图中 && r.进度.我能确认 && <Button size="small" danger disabled={忙} onClick={() => 驳回(r)} data-testid="star-reject">驳回</Button>}
-            {!视图中 && r.进度.我已投 && <Tag>你已确认</Tag>}
             {!视图中 && <Button size="small" disabled={忙} onClick={() => 撤销(r)} data-testid="star-withdraw">撤销提名</Button>}
           </div>
         </div>

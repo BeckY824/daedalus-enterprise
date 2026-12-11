@@ -113,7 +113,7 @@ const 原表: readonly 设置项[] = [
   {"id":"business.holiday_kind","段":"business","名":"放假或补班","别名":["休息","上班"],"说明":"选放假还是补班","类型":"选项","锚":"business.holiday_kind","企业版专属":true,"也在段":["rules"]},
   {"id":"business.holiday_note","段":"business","名":"放假说明","别名":["备注"],"说明":"说明可不写","类型":"字段","锚":"business.holiday_note","企业版专属":true,"也在段":["rules"]},
   {"id":"business.ability_weights","段":"business","名":"能力评估权重","别名":["五项能力","权重"],"说明":"调五项能力权重","类型":"卡片","锚":"business.ability_weights","企业版专属":true},
-  {"id":"business.star_confirmers","段":"business","名":"录音加精确认人","别名":["录音","加精","确认人","话术库","提名","主管","总管理","销售教练"],"说明":"谁能确认录音加精、写成话术","类型":"卡片","锚":"business.star_confirmers","企业版专属":true},
+  {"id":"business.star_confirmers","段":"business","名":"录音加精确认人","别名":["录音","加精","确认人","话术库","提名","销售管理","总管理","销售教练"],"说明":"谁能确认录音加精、写成话术","类型":"卡片","锚":"business.star_confirmers","企业版专属":true},
   {"id":"business.star_rule","段":"business","名":"多位确认人规则","别名":["录音","加精","任一","每位","确认"],"说明":"任一位确认就算，或选中的每类都要确认","类型":"卡片","锚":"business.star_rule","企业版专属":true},
   {"id":"org.rule.switch","段":"org","名":"组织规则开关","别名":["规则"],"说明":"每条组织规则一个开关","类型":"开关","锚":"org.rule.switch"},
   {"id":"org.rule.no_quota","段":"org","名":"不设配额","别名":["配额","不限额"],"说明":"线索分配下不设配额","类型":"开关","锚":"org.rule.no_quota"},

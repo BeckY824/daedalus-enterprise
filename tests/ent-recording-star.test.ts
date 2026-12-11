@@ -1,5 +1,5 @@
 /**
- * 录音加精（6.3 第三块）：提名 / 确认 / 驳回 / 撤销、多确认人两种规则、确认人设置变更、可见（注入）、开关两态（源码守）。
+ * 录音加精（6.3 第三块）：提名 / 确认 / 驳回 / 撤销、确认人判定（勾选角色 + 带这条录音的负责人）、确认人设置变更、可见（注入）、开关两态（源码守）。
  * 不依赖日期：时刻用注入的固定 Date；可见判定注入桩（真实判定在 api/attachments/access.ts，另有用例）。
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
@@ -15,7 +15,7 @@ import { 注入能力载入器, 载入能力开关, 能力键前缀 } from "@/li
 import { 读组织于 } from "@/lib/enterprise/org";
 import { 查话术 } from "@/lib/enterprise/script-lib";
 import {
-  录音加精开着, 主管of, 读确认设置, 存确认设置, 提名, 撤销提名, 驳回提名, 确认提名, 读按钮状态, 查待确认, 默认确认角色, 默认业务线,
+  录音加精开着, 销售管理of, 我的确认角色, 读确认设置, 存确认设置, 提名, 撤销提名, 驳回提名, 确认提名, 读按钮状态, 查待确认, 默认确认角色, 默认业务线,
 } from "@/lib/enterprise/recording-star";
 
 type 人 = { id: string; role: string; name: string };
@@ -91,8 +91,8 @@ describe("提名", () => {
   });
 });
 
-describe("确认（默认 任一位）", () => {
-  it("默认确认人：主管（负责人的直属上级）、总管理、系统管理员；其他人、教练不能确认", async () => {
+describe("确认（一位确认就算）", () => {
+  it("默认确认人：销售管理（负责人的直属上级）、总管理、系统管理员；其他人、教练不能确认", async () => {
     const org = await 组织();
     expect((await 读确认设置()).角色).toEqual([...默认确认角色]);
     await 提名(人们.other, org, 录音, "", 可见);
@@ -100,12 +100,12 @@ describe("确认（默认 任一位）", () => {
     for (const k of ["other", "sales", "coach", "admin"]) expect((await 确认提名(人们[k], org, id, 入, 固定时刻, 可见)).ok, k).toBe(false);
     expect(await raw.entScript.count()).toBe(0);
   });
-  it("主管确认：生成话术，来源 = 录音、号码打码、业务线按所选；已确认后不能再提名 / 确认", async () => {
+  it("销售管理确认：生成话术，来源 = 录音、号码打码、业务线按所选；已确认后不能再提名 / 确认", async () => {
     const org = await 组织();
     await 提名(人们.other, org, 录音, "", 可见);
     const id = (await 星())!.id;
     const r = await 确认提名(人们.sales_mgr, org, id, 入, 固定时刻, 可见);
-    expect(r).toMatchObject({ ok: true, 已入库: true });
+    expect(r).toMatchObject({ ok: true });
     const 话 = (await 查话术({}))[0];
     expect(话).toMatchObject({ title: "开场先问用量", bizLine: "内贸", 来源: "录音", 来源录音: 录音 });
     expect(话.body).not.toContain("13812345678");
@@ -165,48 +165,75 @@ describe("驳回", () => {
   });
 });
 
-describe("多确认人两种规则", () => {
-  it("每位：选中的每一类都要有人确认；不是最后一票的人只记票、不入库，最后一票写话术", async () => {
-    const org = await 组织();
-    expect((await 存确认设置(人们.sales_mgr, org, { 角色: ["主管", "总管理"], 规则: "每位" })).ok).toBe(false); // 销售管理不能改设置
-    // admin = 管理员（只读，org-core 角色定义），不是系统管理员（无业务线的 director），改不了设置
-    expect((await 存确认设置(人们.admin, org, { 角色: ["主管", "总管理"], 规则: "每位" })).ok).toBe(false);
-    expect((await 存确认设置(人们.director, org, { 角色: ["主管", "总管理"], 规则: "每位" })).ok).toBe(true); // 没设业务线的总管理 = 系统管理员
+describe("能否确认 = 勾选的角色 AND 带这条录音的负责人（E-1210）", () => {
+  const 设角色 = async (角色: string[]) => {
+    await raw.setting.upsert({ where: { key: "coach.star.confirmers" }, create: { key: "coach.star.confirmers", value: JSON.stringify(角色) }, update: { value: JSON.stringify(角色) } });
     invalidateSettingsCache();
+  };
+  it("销售管理只能确认自己下属的录音；别人的销售管理不行", async () => {
+    const 他 = await raw.user.create({ data: { email: "rs-mgr2", name: "名-mgr2", title: "", role: "SALES", password: "x" } });
+    await raw.entMember.create({ data: { userId: 他.id, bizRole: "sales_mgr" } });
+    const org = await 组织();
     await 提名(人们.other, org, 录音, "", 可见);
     const id = (await 星())!.id;
-    const a = await 确认提名(人们.sales_mgr, org, id, { ...入, title: "", body: "" }, 固定时刻, 可见);
-    expect(a).toMatchObject({ ok: true, 已入库: false });
-    expect(await raw.entScript.count()).toBe(0);
-    expect((await 星())?.status).toBe("待确认");
-    expect((await 确认提名(人们.sales_mgr, org, id, 入, 固定时刻, 可见)).ok).toBe(false); // 不能重复投
-    const b = await 确认提名(人们.director, org, id, 入, 固定时刻, 可见);
-    expect(b).toMatchObject({ ok: true, 已入库: true });
-    expect(await raw.entScript.count()).toBe(1);
-    expect(await raw.entRecordingStarVote.count()).toBe(2);
+    expect((await 确认提名({ id: 他.id, role: "SALES", name: 他.name }, org, id, 入, 固定时刻, 可见)).ok).toBe(false);
+    expect((await 确认提名(人们.sales_mgr, org, id, 入, 固定时刻, 可见)).ok).toBe(true);
   });
-  it("每位：负责人没有直属上级时不要求「主管」这一类", async () => {
-    const org0 = await 组织();
-    await raw.entMember.update({ where: { userId: 人们.sales.id }, data: { managerId: null } });
+  it("销售管理兜底：负责人没有直属上级时，同部门往上找销售管理", async () => {
+    const 部 = await raw.entDept.create({ data: { name: "甲部" } });
+    await raw.entMember.update({ where: { userId: 人们.sales.id }, data: { managerId: null, deptId: 部.id } });
+    await raw.entMember.update({ where: { userId: 人们.sales_mgr.id }, data: { deptId: 部.id } });
     const org = await 组织();
-    void org0;
-    await raw.setting.create({ data: { key: "coach.star.confirmers", value: JSON.stringify(["主管", "总管理"]) } });
-    await raw.setting.create({ data: { key: "coach.star.rule", value: JSON.stringify("每位") } });
-    invalidateSettingsCache();
+    expect(销售管理of(org, 人们.sales.id)).toBe(人们.sales_mgr.id);
     await 提名(人们.other, org, 录音, "", 可见);
     const id = (await 星())!.id;
-    expect(await 确认提名(人们.director, org, id, 入, 固定时刻, 可见)).toMatchObject({ ok: true, 已入库: true });
+    expect((await 确认提名(人们.sales_mgr, org, id, 入, 固定时刻, 可见)).ok).toBe(true);
+  });
+  it("销售管理兜底也没有：只勾销售管理时没人能确认（总管理、系统管理员没勾）", async () => {
+    await raw.entMember.update({ where: { userId: 人们.sales.id }, data: { managerId: null } });
+    await 设角色(["销售管理"]);
+    const org = await 组织();
+    expect(销售管理of(org, 人们.sales.id)).toBeNull();
+    await 提名(人们.other, org, 录音, "", 可见);
+    const id = (await 星())!.id;
+    for (const k of ["director", "sales_mgr", "coach"]) expect((await 确认提名(人们[k], org, id, 入, 固定时刻, 可见)).ok, k).toBe(false);
+  });
+  it("条线总管理只管本线的人：外线负责人的录音不能确认；无条线的总管理 / 系统管理员全覆盖", async () => {
+    await 设角色(["总管理"]);
+    await raw.entMember.update({ where: { userId: 人们.director.id }, data: { line: "内贸" } });
+    await raw.entMember.update({ where: { userId: 人们.sales.id }, data: { line: "外贸" } });
+    const org = await 组织();
+    await 提名(人们.other, org, 录音, "", 可见);
+    const id = (await 星())!.id;
+    expect((await 确认提名(人们.director, org, id, 入, 固定时刻, 可见)).ok).toBe(false);
+    await raw.entMember.update({ where: { userId: 人们.director.id }, data: { line: null } });
+    expect((await 确认提名(人们.director, await 组织(), id, 入, 固定时刻, 可见)).ok).toBe(true);
+  });
+  it("教练：待教练范围设置做好之前不覆盖任何人，勾了也不能确认", async () => {
+    await 设角色(["销售教练"]);
+    const org = await 组织();
+    expect(我的确认角色(人们.coach, org, 人们.sales.id, ["销售教练"])).toEqual([]);
+    await 提名(人们.other, org, 录音, "", 可见);
+    expect((await 确认提名(人们.coach, org, (await 星())!.id, 入, 固定时刻, 可见)).ok).toBe(false);
+  });
+  it("设置里没勾的角色不能确认；老值「主管」读成「销售管理」", async () => {
+    await 设角色(["主管"]);
+    expect((await 读确认设置()).角色).toEqual(["销售管理"]);
+    const org = await 组织();
+    await 提名(人们.other, org, 录音, "", 可见);
+    const id = (await 星())!.id;
+    expect((await 确认提名(人们.director, org, id, 入, 固定时刻, 可见)).ok).toBe(false);
   });
 });
 
 describe("确认人设置变更", () => {
-  it("只有系统管理员能改；至少选一类、规则只认 任一 / 每位；改了留审计、没变不留；改后教练能确认、主管不能", async () => {
+  it("只有系统管理员能改；至少选一类、改了留审计、没变不留；改后销售管理能确认、教练勾了也不能（范围没设）", async () => {
     const org = await 组织();
-    expect((await 存确认设置(人们.sales, org, { 角色: ["销售教练"], 规则: "任一" })).ok).toBe(false);
-    expect((await 存确认设置(人们.director, org, { 角色: [], 规则: "任一" })).ok).toBe(false);
-    expect((await 存确认设置(人们.director, org, { 角色: ["销售教练"], 规则: "乱写" })).ok).toBe(false);
-    expect((await 存确认设置(人们.director, org, { 角色: ["销售教练"], 规则: "任一" })).ok).toBe(true);
-    expect((await 存确认设置(人们.director, org, { 角色: ["销售教练"], 规则: "任一" })).ok).toBe(true); // 没变
+    expect((await 存确认设置(人们.sales, org, { 角色: ["销售教练"] })).ok).toBe(false);
+    expect((await 存确认设置(人们.director, org, { 角色: [] })).ok).toBe(false);
+    expect((await 存确认设置(人们.director, org, { 角色: ["销售教练"] })).ok).toBe(false);
+    expect((await 存确认设置(人们.director, org, { 角色: ["销售教练"] })).ok).toBe(true);
+    expect((await 存确认设置(人们.director, org, { 角色: ["销售教练"] })).ok).toBe(true); // 没变
     expect(await raw.auditLog.count({ where: { entity: "Setting", entityId: "coach.star.confirmers" } })).toBe(1);
     invalidateSettingsCache();
     expect((await 读确认设置()).角色).toEqual(["销售教练"]);
@@ -214,7 +241,10 @@ describe("确认人设置变更", () => {
     const id = (await 星())!.id;
     expect((await 确认提名(人们.sales_mgr, org, id, 入, 固定时刻, 可见)).ok).toBe(false);
     expect((await 确认提名(人们.director, org, id, 入, 固定时刻, 可见)).ok).toBe(false);
-    expect((await 确认提名(人们.coach, org, id, 入, 固定时刻, 可见)).ok).toBe(true);
+    expect((await 确认提名(人们.coach, org, id, 入, 固定时刻, 可见)).ok).toBe(false); // 教练范围设置没做，勾了也不覆盖任何人
+    await 存确认设置(人们.director, org, { 角色: ["销售管理", "系统管理员"] });
+    invalidateSettingsCache();
+    expect((await 确认提名(人们.sales_mgr, org, id, 入, 固定时刻, 可见)).ok).toBe(true);
   });
 });
 
@@ -238,11 +268,6 @@ describe("开关两态与入口（源码守）", () => {
 });
 
 describe("事务与并发（12-11 审查）", () => {
-  const 设规则 = async (角色: string[], 规则: string) => {
-    await raw.setting.create({ data: { key: "coach.star.confirmers", value: JSON.stringify(角色) } });
-    await raw.setting.create({ data: { key: "coach.star.rule", value: JSON.stringify(规则) } });
-    invalidateSettingsCache();
-  };
   it("确认事务回滚：话术建好后抢状态失败 = 话术、票、状态一并回滚（用「场景停用」让建话术失败，票也不留）", async () => {
     const org = await 组织();
     await 提名(人们.other, org, 录音, "", 可见);
@@ -274,46 +299,18 @@ describe("事务与并发（12-11 审查）", () => {
     expect((await 星())).toMatchObject({ status: "待确认", nominatorId: 人们.sales.id });
     expect(await raw.entRecordingStarVote.count()).toBe(0);
   });
-  it("「每位」两人同时投、各自都不是（投前看的）最后一票：凑齐后只写一条话术", async () => {
+  it("并发：两位确认人同时点，条件更新保证只成一笔、只写一条话术", async () => {
     const org = await 组织();
-    await 设规则(["主管", "总管理"], "每位");
     await 提名(人们.other, org, 录音, "", 可见);
     const id = (await 星())!.id;
-    // 两人都带完整摘要同时点：先看都不是最后一票的并发，用同一个星行并发提交
-    const 结果们 = await Promise.all([
+    const 们 = await Promise.all([
       确认提名(人们.sales_mgr, org, id, 入, 固定时刻, 可见),
       确认提名(人们.director, org, id, 入, 固定时刻, 可见),
     ]);
-    expect(结果们.every((r) => r.ok || /刷新|已经/.test((r as { error: string }).error))).toBe(true);
-    const 入库数 = 结果们.filter((r) => r.ok && r.已入库).length;
-    expect(入库数).toBe(1);
+    expect(们.filter((r) => r.ok).length).toBe(1);
     expect(await raw.entScript.count()).toBe(1);
     expect((await 星())?.status).toBe("已确认");
-  });
-  it("并发凑齐：不是最后一票的人（摘要空）后到，事务里重算发现自己凑齐 = 要求补摘要、票回滚；补了摘要才入库", async () => {
-    const org = await 组织();
-    await 设规则(["主管", "总管理"], "每位");
-    await 提名(人们.other, org, 录音, "", 可见);
-    const id = (await 星())!.id;
-    // 模拟「投前看没凑齐、事务内已被另一人凑齐前一票」：先在库里放主管那一票，再让总管理带空摘要提交（算进度会判他是最后一票 → 直接要摘要）
-    await raw.entRecordingStarVote.create({ data: { starId: id, userId: 人们.sales_mgr.id, roles: "主管" } });
-    const 空 = await 确认提名(人们.director, org, id, { ...入, title: "", body: "" }, 固定时刻, 可见);
-    expect(空.ok).toBe(false);
     expect(await raw.entRecordingStarVote.count()).toBe(1);
-    expect(await 确认提名(人们.director, org, id, 入, 固定时刻, 可见)).toMatchObject({ ok: true, 已入库: true });
-    expect(await raw.entScript.count()).toBe(1);
-  });
-  it("主管为空兜底：只选「主管」、负责人没有直属上级 = 总管理能确认（挂靠审批同一兜底）；有直属上级仍是上级", async () => {
-    const org1 = await 组织();
-    expect(主管of(org1, 人们.sales.id)).toBe(人们.sales_mgr.id);
-    await raw.entMember.update({ where: { userId: 人们.sales.id }, data: { managerId: null } });
-    const org = await 组织();
-    expect(主管of(org, 人们.sales.id)).toBe(人们.director.id);
-    await 设规则(["主管"], "任一");
-    await 提名(人们.other, org, 录音, "", 可见);
-    const id = (await 星())!.id;
-    expect((await 确认提名(人们.sales_mgr, org, id, 入, 固定时刻, 可见)).ok).toBe(false);
-    expect(await 确认提名(人们.director, org, id, 入, 固定时刻, 可见)).toMatchObject({ ok: true, 已入库: true });
   });
 });
 
