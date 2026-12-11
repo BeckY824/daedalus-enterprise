@@ -106,7 +106,6 @@ const 项新位置: ReadonlyArray<[string, { 组: string; 新段: string }]> = [
   ["business.holiday", { 组: "lead", 新段: "线索分配" }],
   ["business.ability_weights", { 组: "biz", 新段: "AI 与录音点评" }],
   ["business.star_confirmers", { 组: "biz", 新段: "AI 与录音点评" }],
-  ["business.star_rule", { 组: "biz", 新段: "AI 与录音点评" }],
   ["quota", { 组: "lead", 新段: "线索分配" }],
   ["assign", { 组: "lead", 新段: "线索分配" }],
 ];
