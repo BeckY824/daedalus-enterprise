@@ -1113,7 +1113,7 @@ export default function CustomersView({
       默认显示、紧跟客户名 / 编号（#381 实操，客户口径「号码可以全部显示」）：摆在最后 1280 宽要横滚才看得到，等于没默认显示。
       存过列设置的老用户：只有主动藏过（存了 -phone）的照旧收着，其余（存过别的列、没提过号码）一律显示（PR #384 审查）
     */
-    { title: "联系电话", key: "phone", dataIndex: "phone", width: 电话宽, 最小宽: 150, render: (v: string | null) => (v ? <CopyValue 叫法="电话" value={v} /> : 空) },
+    { title: "联系电话", key: "phone", dataIndex: "phone", width: 电话宽, 最小宽: Math.max(150, 电话宽 - 16), render: (v: string | null) => (v ? <CopyValue 叫法="电话" value={v} /> : 空) },
     /*
       「当前节点」「项目数」（11-12 客户详情合并第 3 批，定稿 UI 表格）：只算我能看的项目。
       当前节点 = 点进这位客户默认停的那个项目页签的节点（lib/project/customer-list-projects.ts）；没有我能看的项目写「—」，项目数写 0。
