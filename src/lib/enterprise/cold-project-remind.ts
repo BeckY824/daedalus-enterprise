@@ -21,7 +21,8 @@ import { beijingDay } from "@/lib/business-clock";
 import { 找条线总管理, 找直属上级, 本人在职 } from "./tri-state-people";
 
 /** 一行：某位客户名下、同一位负责人的几个冷项目（同一档） */
-export type 冷项目行 = { 客户名: string; 负责人: string; 数: number; 天: number };
+/** 天 = 本行项目里最久没动静的实际天数（读冷项目 的北京日界算法，不另算）；序 = 本行最小项目 id，同天数排序的稳定次序 */
+export type 冷项目行 = { 客户名: string; 负责人: string; 数: number; 天: number; 序: string };
 /** 代收 = 负责人已停用，原发给负责人的那一行改发他停用前的直属上级（找不到往条线总管理、系统管理员兜） */
 export type 冷项目收件 = { 负责: 冷项目行[]; 代收: 冷项目行[]; 上级: 冷项目行[]; 总管: 冷项目行[] };
 
@@ -47,6 +48,7 @@ export const 冷命中 = (天: number, 起: number, 间隔 = 1): boolean => {
 export const 冷补扫封顶 = 2;
 
 type 并行 = { 行: 冷项目行; 线: string | null; ids: string[] };
+const 小 = (a: string, b: string) => (a < b ? a : b);
 
 /**
  * 算今天每个收件人该收的冷项目行（项目能力关着 / 没有冷项目 = 空 Map）。规则里没有冷项目那块（老记号）按默认。
@@ -79,8 +81,8 @@ export async function 冷项目分档(org: 组织, 规则: 组织规则, 现在:
   const 负责们 = new Map<string, { 客户名: string; 负责人: string; 线: string | null; 项: Map<string, number> }>();
   const 并 = (m: Map<string, 并行>, k: string, 天: number, p: (typeof 项目们)[number]) => {
     const 有 = m.get(k);
-    if (有) { 有.行.数++; 有.行.天 = Math.max(有.行.天, 天); 有.ids.push(p.id); return; }
-    m.set(k, { 行: { 客户名: 通知里的客户名(p.customer), 负责人: p.ownerId, 数: 1, 天 }, 线: p.customer.bizLine, ids: [p.id] });
+    if (有) { 有.行.数++; 有.行.天 = Math.max(有.行.天, 天); 有.行.序 = 小(有.行.序, p.id); 有.ids.push(p.id); return; }
+    m.set(k, { 行: { 客户名: 通知里的客户名(p.customer), 负责人: p.ownerId, 数: 1, 天, 序: p.id }, 线: p.customer.bizLine, ids: [p.id] });
   };
   for (const p of 项目们) {
     const 天 = 天们[p.id];
@@ -106,17 +108,22 @@ export async function 冷项目分档(org: 组织, 规则: 组织规则, 现在:
     for (const u of 在职 ? [负.负责人] : 找直属上级(org, 负.线, 负.负责人)) {
       const 剩 = [...负.项].filter(([id]) => !已收.get(u)?.has(id));
       if (!剩.length) continue;
-      取(u)[在职 ? "负责" : "代收"].push({ 客户名: 负.客户名, 负责人: 负.负责人, 数: 剩.length, 天: Math.max(...剩.map(([, 天]) => 天)) });
+      取(u)[在职 ? "负责" : "代收"].push({ 客户名: 负.客户名, 负责人: 负.负责人, 数: 剩.length, 天: Math.max(...剩.map(([, 天]) => 天)), 序: 剩.map(([id]) => id).reduce(小) });
     }
   }
   return 出;
 }
 
-/** 汇总正文里的行（文案对齐三态每日汇总：「客户名」…，负责人 X）；上级那档抄送、总管理那档需裁决 */
-export function 冷项目行文字(行: 冷项目行, 档: "负责" | "代收" | "上级" | "总管", 名: (id: string) => string, 天数: { 标冷: number; 抄上级: number; 推总管理: number }): string {
-  if (档 === "负责") return `「${行.客户名}」有 ${行.数} 个冷项目超过 ${天数.标冷} 天没动静，记一条沟通或推进节点即可`;
-  if (档 === "代收") return `「${行.客户名}」有 ${行.数} 个冷项目超过 ${天数.标冷} 天没动静，负责人 ${名(行.负责人)} 已停用，请安排跟进`;
+/** 汇总正文里的行（文案对齐三态每日汇总：「客户名」…，负责人 X）；上级那档抄送、总管理那档需裁决。天数写本行实际最久没动静天数，不写档位门槛（只影响之后生成的正文，已发出的不补发） */
+export function 冷项目行文字(行: 冷项目行, 档: "负责" | "代收" | "上级" | "总管", 名: (id: string) => string): string {
+  const 久 = 行.数 > 1 ? `最久 ${行.天} 天` : `${行.天} 天`;
+  if (档 === "负责") return `「${行.客户名}」有 ${行.数} 个冷项目（${久}没动静），记一条沟通或推进节点即可`;
+  if (档 === "代收") return `「${行.客户名}」有 ${行.数} 个冷项目（${久}没动静），负责人 ${名(行.负责人)} 已停用，请安排跟进`;
   const 说 = 档 === "总管" ? `需裁决` : `抄送你`;
-  const 满 = 档 === "总管" ? 天数.推总管理 : 天数.抄上级;
-  return `「${行.客户名}」有 ${行.数} 个冷项目超过 ${满} 天没动静（${说}），负责人 ${名(行.负责人)}`;
+  return `「${行.客户名}」有 ${行.数} 个冷项目（${久}没动静，${说}），负责人 ${名(行.负责人)}`;
+}
+
+/** 冷项目行排序：实际天数降序，同天数按项目 id（序）再客户名，稳定 */
+export function 冷项目行排序<T extends 冷项目行>(行们: readonly { 行: T }[]): typeof 行们 {
+  return [...行们].sort((a, b) => b.行.天 - a.行.天 || (a.行.序 < b.行.序 ? -1 : a.行.序 > b.行.序 ? 1 : 0) || a.行.客户名.localeCompare(b.行.客户名));
 }
