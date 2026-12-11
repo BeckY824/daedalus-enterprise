@@ -177,7 +177,7 @@ describe("能否确认 = 勾选的角色 AND 带这条录音的负责人（E-121
     await 提名(人们.other, org, 录音, "", 可见);
     const id = (await 星())!.id;
     expect((await 确认提名({ id: 他.id, role: "SALES", name: 他.name }, org, id, 入, 固定时刻, 可见)).ok).toBe(false);
-    const r = await 确认提名(人们.sales_mgr, org, id, 入, 固定时刻, 可见);
+    const r = await 确认提名(人们.sales_mgr, org, id, { ...入, bizLine: "通用" }, 固定时刻, 可见);
     expect(r.ok, JSON.stringify(r)).toBe(true);
   });
   it("销售管理兜底：负责人没有直属上级时，同部门往上找销售管理", async () => {
@@ -188,7 +188,7 @@ describe("能否确认 = 勾选的角色 AND 带这条录音的负责人（E-121
     expect(销售管理of(org, 人们.sales.id)).toBe(人们.sales_mgr.id);
     await 提名(人们.other, org, 录音, "", 可见);
     const id = (await 星())!.id;
-    const r = await 确认提名(人们.sales_mgr, org, id, 入, 固定时刻, 可见);
+    const r = await 确认提名(人们.sales_mgr, org, id, { ...入, bizLine: "通用" }, 固定时刻, 可见);
     expect(r.ok, JSON.stringify(r)).toBe(true);
   });
   it("销售管理兜底也没有：只勾销售管理时没人能确认（总管理、系统管理员没勾）", async () => {
@@ -245,7 +245,7 @@ describe("确认人设置变更", () => {
     expect((await 确认提名(人们.coach, org, id, 入, 固定时刻, 可见)).ok).toBe(false); // 教练范围设置没做，勾了也不覆盖任何人
     await 存确认设置(人们.director, org, { 角色: ["销售管理", "系统管理员"] });
     invalidateSettingsCache();
-    expect((await 确认提名(人们.sales_mgr, org, id, 入, 固定时刻, 可见)).ok).toBe(true);
+    expect((await 确认提名(人们.sales_mgr, org, id, { ...入, bizLine: "通用" }, 固定时刻, 可见)).ok).toBe(true);
   });
 });
 
