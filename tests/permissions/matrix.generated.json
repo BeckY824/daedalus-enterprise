@@ -190,7 +190,7 @@
       "src/lib/enterprise/await-assign-scope.ts": "ea7d27d5a60fea2c",
       "src/lib/enterprise/channel-stats.ts": "719321697e9639ba",
       "src/lib/enterprise/coach-desk-rules.ts": "e45537482c75d4cb",
-      "src/lib/enterprise/coach-desk.ts": "53651a5d174af9e6",
+      "src/lib/enterprise/coach-desk.ts": "1f7dd6121841e185",
       "src/lib/enterprise/coach-topic-db.ts": "f15317b5ffbc7cd3",
       "src/lib/enterprise/coach-topic.ts": "a061977f43ceab83",
       "src/lib/enterprise/contact-guard.ts": "52e6a08e99b38ccd",
