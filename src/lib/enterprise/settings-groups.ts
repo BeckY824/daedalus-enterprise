@@ -70,6 +70,7 @@ const 项新位置: ReadonlyArray<[string, { 组: string; 新段: string }]> = [
   // 首页粘贴聊天 4 项 + 飞书消息直写总入口（E-1084，12-08；功能开关里的第 5–9 个）：卡实际在 OrgTab（成员与部门），落点照实际所在
   ["org.switch.paste", { 组: "people", 新段: "成员与部门" }],
   ["org.switch.feishu_inbound", { 组: "people", 新段: "成员与部门" }],
+  ["org.switch.script_library", { 组: "people", 新段: "成员与部门" }],
   ["org.sync", { 组: "people", 新段: "飞书通讯录与推送" }],
   ["org.feishu_push", { 组: "people", 新段: "飞书通讯录与推送" }],
   ["org.act.orgsynccard", { 组: "people", 新段: "飞书通讯录与推送" }],

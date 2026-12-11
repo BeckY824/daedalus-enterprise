@@ -36,6 +36,9 @@ async function 清空() {
   // 站内通知（11-01）：userId 不挂外键，单独清
   await prisma.entNotice.deleteMany();
   await prisma.entDupeHit.deleteMany();
+  // 话术库（6.3）：不建外键，单独清
+  await prisma.entScript.deleteMany();
+  await prisma.entScriptScene.deleteMany();
   await prisma.entAiHit.deleteMany();
   await prisma.entRepeatTodo.deleteMany();
   await prisma.entRepeatEntry.deleteMany();
