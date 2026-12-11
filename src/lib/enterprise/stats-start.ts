@@ -25,15 +25,38 @@ export async function 统计起算条件(): Promise<Prisma.ProjectWhereInput | u
 }
 
 /**
- * 名单套 ss=1 时和数据页同一口径的项目条件（数据页 项目现在 的范围 + 在跟，project-stats.ts）：
- * 一、不进统计的（历史分析回填、仅记录用、历史导入隐藏）不列——数据页的阶段 / 结局 / 公海都不算它们；
- *    例外：历史分析回填的、被人领走还在推的（没结局、不在公海、不是仅记录用），数据页算进「在跟」的各阶段和按人，名单也列；
- * 二、按人看（地址栏带 ownerId）：待认领的在推项目不算在那个人头上（数据页按人那几列先扣掉，另列「待认领」），名单也不列。
- * 起算日本身的条件另由 统计起算条件 给，这里不重复。
+ * 数据页「在跟」口径，全系统只有这一份（数据页取数 project-stats.ts、名单 ss=1 / stat=1、复盘「在跟项目」卡都调它，不再各抄一遍）：
+ * - 范围：不进统计的（历史分析回填、仅记录用、历史导入隐藏）都不算；排待认领 = true 时待认领的整个排掉；
+ * - 在跟：没结局、不在公海、不是仅记录用的；排待认领 = true 时再扣掉待认领的；
+ * - 领走的历史：历史分析回填的、被人领走还在推的（没结局、不在公海、不是仅记录用），数据页算进「在跟」的各阶段和按人，范围里不含它们；
+ * - 名单（按人）：名单列的项目 = 范围 ∪ 领走的历史；按人看（地址栏带 ownerId）时在推的待认领不算在那个人头上（数据页按人列另列「待认领」）。
+ * 排待认领：数据页取数传 数据页按人排待认领（常量，现 false = 阶段分布含待认领）；复盘「在跟项目」卡传 true（卡上的数不含待认领，另有一格单列）。
+ * 起算日（统计起算条件）、负责人范围、导入批次是各处另加的，这里不重复。
  */
-export function 统计名单条件(按人: boolean): Prisma.ProjectWhereInput {
-  return 并条件(
-    { OR: [不进统计, { ...历史分析的, result: null, pooledAt: null, NOT: 仅记录用的 }] },
-    按人 ? { NOT: { AND: [{ result: null, pooledAt: null }, 待认领条件()] } } : undefined,
-  );
+export function 在跟口径(排待认领: boolean): {
+  范围: Prisma.ProjectWhereInput;
+  在跟: Prisma.ProjectWhereInput;
+  领走的历史: Prisma.ProjectWhereInput;
+  名单: (按人: boolean) => Prisma.ProjectWhereInput;
+} {
+  const 范围 = 并条件(不进统计, 排待认领 ? { NOT: 待认领条件() } : undefined);
+  const 在跟: Prisma.ProjectWhereInput = { result: null, pooledAt: null, NOT: 排待认领 ? [仅记录用的, 待认领条件()] : 仅记录用的 };
+  const 领走的历史 = 并条件(在跟, 历史分析的);
+  return {
+    范围,
+    在跟,
+    领走的历史,
+    名单: (按人) => 并条件(
+      { OR: [范围, 领走的历史] },
+      按人 ? { NOT: { AND: [{ result: null, pooledAt: null }, 待认领条件()] } } : undefined,
+    ),
+  };
+}
+
+/** 复盘「在跟项目」卡的口径：卡上数字不含待认领（另有一格单列），名单要带 rv=1 才对得上（项目名单读 在跟口径(true)） */
+export const 复盘在跟口径 = () => 在跟口径(true);
+
+/** 名单套 ss=1 时和数据页同一口径：见 在跟口径（起算日本身另由 统计起算条件 给） */
+export function 统计名单条件(按人: boolean, 排待认领 = false): Prisma.ProjectWhereInput {
+  return 在跟口径(排待认领).名单(按人);
 }

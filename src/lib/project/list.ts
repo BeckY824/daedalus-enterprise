@@ -45,7 +45,7 @@ import { 不算补建, 不进统计, 是重复咨询, 重复咨询来源, 仅记
 import { 看成客户编号严 } from "@/lib/customer-no";
 import { 看已删 } from "@/lib/enterprise/soft-delete-core";
 import { 读批次, 批次参数, 批次条件 } from "./import-batch";
-import { 统计名单条件, 统计起算条件 } from "@/lib/enterprise/stats-start";
+import { 在跟口径, 统计名单条件, 统计起算条件 } from "@/lib/enterprise/stats-start";
 import { 指定回复文字, 短时刻 } from "./time-fields";
 import { 客户显名 } from "@/lib/enterprise/customer-title";
 import { 公海名打码 } from "@/lib/enterprise/phone-mask";
@@ -336,7 +336,8 @@ async function 列表条件(me: { id: string; role: string } & Parameters<typeof
   const 并且: Prisma.ProjectWhereInput[] = [
     ...(建于 ? [{ createdAt: 建于, ...(sp.onlyNew === "1" ? 不算补建 : {}) }] : []),
     // 渠道页数字点进来（stat=1）：渠道页统计排掉的两类这里也不列，条数对得上（待认领只排还在走的，同 pending-claim-db.ts 待认领的ids）
-    ...(企 && sp.stat === "1" ? [不进统计, { NOT: { AND: [{ result: null, pooledAt: null }, 待认领条件()] } }] : []),
+    // 口径同 在跟口径（stats-start.ts）：历史分析回填领走在推的照列（数据页算进在跟），待认领只排还在走的；复盘「在跟项目」卡（不含待认领）也带 stat=1 进来
+    ...(企 && sp.stat === "1" ? [在跟口径(false).名单(true)] : []),
     ...(批 ? [批次条件(批)!] : []),
     // 数据页点进来（ss=1）：和数据页的数同一个起算条件（只在企业版认）
     ...(起算 ? [起算] : []),
