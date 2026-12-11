@@ -7,6 +7,7 @@ import { 能看话术库, 能写话术, 能改话术, 能管场景, 能看这条
 import { 查话术, 读场景 } from "@/lib/enterprise/script-lib";
 import { prisma } from "@/lib/prisma";
 import { 认附件父记录 } from "@/app/api/attachments/access";
+import { 录音加精开着 } from "@/lib/enterprise/recording-star";
 import ScriptLibraryView from "./ScriptLibraryView";
 import StarPending from "./StarPending";
 import StarTabs from "./StarTabs";
@@ -24,7 +25,8 @@ export default async function ScriptLibraryPage({ searchParams }: { searchParams
   const org = await 读组织();
   if (!能看话术库(me, org)) notFound();
   const sp = await searchParams;
-  if (sp.tab === "pending") {
+  const 加精开 = 录音加精开着();
+  if (加精开 && sp.tab === "pending") {
     const 场景们 = await 读场景(false);
     return (<><StarTabs 当前="pending" /><StarPending 场景们={场景们} 视图中={!!me.视图由} /></>);
   }
@@ -41,7 +43,7 @@ export default async function ScriptLibraryPage({ searchParams }: { searchParams
   const 行们 = await Promise.all(话术们.filter((r) => 能看这条话术(me, org, r, 设)).map(async (r) => ({ ...r, 能改: !视图中 && 能改话术(me, org, r, 设), 来源可听: await 可听(r.来源录音) })));
   return (
     <>
-    <StarTabs 当前="library" />
+    {加精开 && <StarTabs 当前="library" />}
     <ScriptLibraryView
       行们={行们}
       场景们={场景们}

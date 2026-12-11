@@ -2957,7 +2957,7 @@ model EntRecordingStar {
   @@index([nominatorId])
 }
 
-/// 录音加精的确认票（「每位都要确认」时一人一票；任一位时也记下是谁点的）。roles = 这张票顶的确认人类别（逗号分隔：主管 / 总管理 / 销售教练 / 系统管理员）
+/// 录音加精的确认记录（一位确认即入库，记下确认人）。roles = 确认人类别（逗号分隔：销售管理 / 总管理 / 销售教练 / 系统管理员）
 model EntRecordingStarVote {
   id        String   @id @default(cuid())
   starId    String

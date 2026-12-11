@@ -181,25 +181,21 @@ describe("能否确认 = 勾选的角色 AND 带这条录音的负责人（E-121
     const r = await 确认提名(人们.sales_mgr, org, id, { ...入, bizLine: "通用" }, 固定时刻, 可见);
     expect(r.ok, JSON.stringify(r)).toBe(true);
   });
-  it("销售管理兜底：负责人没有直属上级时，同部门往上找销售管理", async () => {
+  it("负责人没有直属上级：销售管理无人（不按部门往上找），销售管理不能确认，总管理 / 系统管理员能", async () => {
     const 部 = await raw.entDept.create({ data: { name: "甲部" } });
     await raw.entMember.update({ where: { userId: 人们.sales.id }, data: { managerId: null, deptId: 部.id } });
     await raw.entMember.update({ where: { userId: 人们.sales_mgr.id }, data: { deptId: 部.id } });
     const org = await 组织();
-    expect(销售管理of(org, 人们.sales.id)).toBe(人们.sales_mgr.id);
-    await 提名(人们.other, org, 录音, "", 可见);
-    const id = (await 星())!.id;
-    const r = await 确认提名(人们.sales_mgr, org, id, { ...入, bizLine: "通用" }, 固定时刻, 可见);
-    expect(r.ok, JSON.stringify(r)).toBe(true);
-  });
-  it("销售管理兜底也没有：只勾销售管理时没人能确认（总管理、系统管理员没勾）", async () => {
-    await raw.entMember.update({ where: { userId: 人们.sales.id }, data: { managerId: null } });
-    await 设角色(["销售管理"]);
-    const org = await 组织();
     expect(销售管理of(org, 人们.sales.id)).toBeNull();
+    const 选 = ["销售管理", "总管理", "系统管理员"] as const;
+    expect(我的确认角色(人们.sales_mgr, org, 人们.sales.id, 选)).toEqual([]);
+    expect(我的确认角色(人们.director, org, 人们.sales.id, 选)).toEqual(["总管理"]);
+    expect(我的确认角色(人们.admin, org, 人们.sales.id, 选)).toEqual(["系统管理员"]);
     await 提名(人们.other, org, 录音, "", 可见);
     const id = (await 星())!.id;
-    for (const k of ["director", "sales_mgr", "coach"]) expect((await 确认提名(人们[k], org, id, 入, 固定时刻, 可见)).ok, k).toBe(false);
+    expect((await 确认提名(人们.sales_mgr, org, id, { ...入, bizLine: "通用" }, 固定时刻, 可见)).ok).toBe(false);
+    const r = await 确认提名(人们.director, org, id, { ...入, bizLine: "通用" }, 固定时刻, 可见);
+    expect(r.ok, JSON.stringify(r)).toBe(true);
   });
   it("条线总管理只管本线的人：外线负责人的录音不能确认；无条线的总管理 / 系统管理员全覆盖", async () => {
     await 设角色(["总管理"]);

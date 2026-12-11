@@ -5,7 +5,7 @@
  *
  * 口径集中在这个文件：
  *  - 确认人 = 设置里多选的类别（销售管理、总管理、销售教练、系统管理员）AND 这个人「带」这条录音的负责人（判定只在 我的确认角色 一个函数里，Even E-1210）：
- *      销售管理 = 负责人的直属上级（managerId）；没有直属上级时同部门往上找销售管理（兜底保留）；
+ *      销售管理 = 负责人的直属上级（只认手填 managerId，不按部门往上找）；没有直属上级 = 这一类无人，由总管理 / 系统管理员确认；
  *      总管理 / 系统管理员 = 按其现有可见范围覆盖负责人（条线总管理只管本线，无条线 / 系统管理员全组织）；
  *      销售教练 = 待教练范围设置（E-1210/E-1211，后台设负责哪些人 / 分组）做好并设了人之前不覆盖任何人，不能确认；做的时候只动 我的确认角色 里教练那一处；
  *    还必须看得到那条录音（同附件可见判定）。没有「每位都要点」：先点先算，一位确认就写话术入库（条件更新保证并发只成一笔）
@@ -72,19 +72,10 @@ export async function 存确认设置(me: 人, org: 组织 | null, 入: { 角色
   return { ok: true };
 }
 
-/** 这条录音负责人的销售管理：直属上级；没有就同部门往上找（部门里有销售管理角色的，同档按 id 排取第一位）；都没有 = null */
+/** 这条录音负责人的销售管理 = 直属上级（只认手填 managerId，同 org-core 直属上级规则，不按部门往上找）；没有 = null，这一类无人，由总管理 / 系统管理员确认 */
 export function 销售管理of(org: 组织, ownerId: string | null): string | null {
   if (!ownerId) return null;
-  const 上 = 实线上级(org, ownerId);
-  if (上) return 上;
-  const 在职 = org.成员.get(ownerId);
-  const 见过 = new Set<string>();
-  for (let d = 在职?.deptId ?? null; d && !见过.has(d); d = org.部门.get(d)?.parentId ?? null) {
-    见过.add(d);
-    const 们 = [...org.成员.values()].filter((m) => m.deptId === d && m.userId !== ownerId && m.角色们.includes("sales_mgr")).map((m) => m.userId).sort();
-    if (们[0]) return 们[0];
-  }
-  return null;
+  return 实线上级(org, ownerId);
 }
 
 /**
