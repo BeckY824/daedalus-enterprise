@@ -14,11 +14,10 @@ import { 解析范围 } from "@/app/ocr-files/[...path]/route";
 export type 登录的人 = { id: string; name: string; role: string };
 
 /** 认人、开关、切换视图：过了回人，没过回 Response（401 / 404 / 403） */
-export async function 先过(关着也行 = false): Promise<登录的人 | Response> {
+export async function 先过(): Promise<登录的人 | Response> {
   const me = await getCurrentUser();
   if (!me) return Response.json({ error: "请先登录" }, { status: 401 });
-  // 关着也行（finish / drop / abandon，12-08 F-071）：开关被关后库里还在的草稿能保存、删掉；其余接口照旧 404
-  if (!关着也行 && !(await 录音点评开着())) return Response.json({ error: 没开放话 }, { status: 404 });
+  if (!(await 录音点评开着())) return Response.json({ error: 没开放话 }, { status: 404 });
   const 拒 = await 视图拒绝响应();
   if (拒) return 拒;
   return me as 登录的人;

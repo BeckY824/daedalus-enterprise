@@ -48,13 +48,9 @@ import { ffmpeg自检 } from "./asr/ffmpeg";
 
 /** 开关的 Setting 键（PR4 设置页「语音转文字」拨的就是它；没有这一行 = 关） */
 export const 录音点评开关键 = "enterprise.coachRec.on";
-/** 开 / 关 / 不是企业版（F-071：开关关着时库里的草稿还能保存、删掉，所以要分开「关」和「不是企业版」） */
-export async function 录音点评状态(): Promise<"开" | "关" | "无"> {
-  if (!企业版()) return "无";
-  return (await getSetting<boolean>(录音点评开关键)) === true ? "开" : "关";
-}
 export async function 录音点评开着(): Promise<boolean> {
-  return (await 录音点评状态()) === "开";
+  if (!企业版()) return false;
+  return (await getSetting<boolean>(录音点评开关键)) === true;
 }
 export const 没开放话 = "录音点评还没开放";
 
@@ -171,8 +167,8 @@ export async function 开始录音(me: 人, 输入: { projectId?: unknown; sourc
 }
 
 /** 判一条能不能接着传（传片、传完共用）：回录音行和项目 */
-async function 认能传(me: 人, id: unknown, 关着也行 = false): Promise<结果<{ r: 录音库行; p: 主题项目 & { id: string; name: string } }>> {
-  if (!关着也行 && !(await 录音点评开着())) return 不行(没开放话, 404);
+async function 认能传(me: 人, id: unknown): Promise<结果<{ r: 录音库行; p: 主题项目 & { id: string; name: string } }>> {
+  if (!(await 录音点评开着())) return 不行(没开放话, 404);
   const r = await 读录音(id);
   if (!r || r.authorId !== me.id) return 不行("找不到这条录音", 404); // 别人的录音：和不存在一个说法，不露编号是否存在
   const p = await 读项目(r.projectId);
@@ -276,8 +272,7 @@ const 拼合中 = new Map<string, Promise<unknown>>();
  * 同时只许一个：先过进程内锁，再在库里占位（上传中、endedAt 空或占位已过期 → 记上占位时刻）；占不到 / 已经传完的回现状，不再拼
  */
 export async function 传完(me: 人, id: unknown, 打断输入?: unknown): Promise<结果<{ 录音: 录音给界面 }>> {
-  // 开关关着也认（12-08 F-071）：库里还在的草稿能「保存」（收尾拼合），只是不能再收新片、不能新录；企业版以外照旧拒
-  if ((await 录音点评状态()) === "无") return 不行(没开放话, 404);
+  if (!(await 录音点评开着())) return 不行(没开放话, 404);
   const 在拼 = 是录音编号(id) ? 拼合中.get(id) : undefined;
   if (在拼) {
     await 在拼.catch(() => {});
@@ -285,7 +280,7 @@ export async function 传完(me: 人, id: unknown, 打断输入?: unknown): Prom
   }
   const 先看 = await 读录音(id);
   if (先看 && 先看.authorId === me.id && !先看.deletedAt && 先看.status === "待提交") return 传完现状(me, 先看.id);
-  const 认 = await 认能传(me, id, true);
+  const 认 = await 认能传(me, id);
   if (!认.ok) return 认;
   const { r, p } = 认;
   if (拼合中.has(r.id)) return 传完(me, id, 打断输入);
@@ -403,7 +398,7 @@ export async function 接着录(me: 人, id: unknown): Promise<结果<{ 录音: 
  * 前面已经拼好的段（补段的情况）留着、回到待提交；一段都没有的 = 整条放弃（同 放弃录音，已收的片当场删）
  */
 export async function 丢掉这段(me: 人, id: unknown): Promise<结果<{ 录音: 录音给界面 | null }>> {
-  if ((await 录音点评状态()) === "无") return 不行(没开放话, 404); // 开关关着也认：草稿条「保存」可能走这条（12-08 F-071）
+  if (!(await 录音点评开着())) return 不行(没开放话, 404);
   const r = await 读录音(id);
   if (!r || r.authorId !== me.id) return 不行("找不到这条录音", 404);
   if (r.deletedAt || r.status === "已放弃") return { ok: true, 录音: null };
@@ -422,8 +417,7 @@ export async function 丢掉这段(me: 人, id: unknown): Promise<结果<{ 录�
 
 /** 放弃 / 删掉（POST abandon）：只有录的人；文件当场删、行打记号。已经放弃的当成功 */
 export async function 放弃录音(me: 人, id: unknown): Promise<结果> {
-  // 开关关着也能删自己的草稿（12-08 F-071：草稿条在开关关时只留「保存 / 删掉」）
-  if ((await 录音点评状态()) === "无") return 不行(没开放话, 404);
+  if (!(await 录音点评开着())) return 不行(没开放话, 404);
   const r = await 读录音(id);
   if (!r || r.authorId !== me.id) return 不行("找不到这条录音", 404);
   if (r.deletedAt || r.status === "已放弃") return { ok: true };
@@ -556,13 +550,10 @@ async function 交去转写(me: 人, r: 录音库行, 从: "待提交" | "整理
  * 切换视图（系统管理员看别人视角）时也是空：草稿只给录的人自己，旁人借视角也看不到对方的草稿和待提交卡（PR2 审查）
  */
 export async function 我的录音草稿(me: 谁, projectId: string): Promise<录音给界面[]> {
-  const 状 = await 录音点评状态();
-  if (状 === "无") return [];
-  // 开关关着：库里还在的草稿（上传中 / 待提交）照样给，界面只留「保存 / 删掉」；转写中、整理中的原样放着不给
-  const 开着 = 状 === "开";
+  if (!(await 录音点评开着())) return [];
   if (await 正在切换视图()) return [];
   const 行们 = await defaultClient.entCoachRecording.findMany({
-    where: { projectId, authorId: me.id, status: { in: 开着 ? [...草稿状态, "转写中", "整理中"] : ["上传中", "待提交"] }, deletedAt: null },
+    where: { projectId, authorId: me.id, status: { in: [...草稿状态, "转写中", "整理中"] }, deletedAt: null },
     select: 录音选, orderBy: { startedAt: "desc" }, take: 20,
   });
   if (!行们.length) return [];

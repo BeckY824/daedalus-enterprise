@@ -31,12 +31,6 @@ export function 登记忙(原因: string): () => void {
     忙们.delete(号);
   };
 }
-/** 某个原因的忙有几件（录音面板正在录 =「录音」+「录音上传」） */
-export function 忙原因数(原因: string): number {
-  let n = 0;
-  for (const v of 忙们.values()) if (v === 原因) n += 1;
-  return n;
-}
 export function 忙数(): number {
   return 忙们.size;
 }

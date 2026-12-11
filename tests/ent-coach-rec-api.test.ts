@@ -251,42 +251,6 @@ describe("开关开着：谁能开始", () => {
   });
 });
 
-describe("开关开着后又被关掉（F-071）：库里还在的草稿只留保存 / 删掉", () => {
-  it("上传中的草稿仍给界面（已暂停）、不能新开 / 再传片；能删掉，删掉后草稿条空", async () => {
-    await 开关(true);
-    当("教练");
-    const id = ((await 开一条(项目, { bytes: 100 })).体.录音 as { id: string }).id;
-    await 开关(false);
-    const 数据 = await 读项目主题({ id: 人.教练, role: "ADMIN" }, 项目);
-    expect(数据?.录音).toMatchObject({ 可录: false, 已暂停: true });
-    expect(数据?.录音?.草稿们.map((d) => [d.id, d.status])).toEqual([[id, "上传中"]]);
-    expect((await 开一条()).status).toBe(404);
-    expect((await 片(id, 0, 字节(100))).status).toBe(404);
-    expect((await 弃(id)).status).toBe(200);
-    expect((await raw.entCoachRecording.findUniqueOrThrow({ where: { id } })).status).toBe("已放弃");
-    expect((await 读项目主题({ id: 人.教练, role: "ADMIN" }, 项目))?.录音).toBeUndefined();
-  });
-
-  it("待提交的草稿仍给界面；传完回现状（保存）；转写中 / 整理中的不给；别人的草稿删不了（404）", async () => {
-    await 开关(true);
-    const id = await 传好一条();
-    const 转写 = await 传好一条();
-    await raw.entCoachRecording.update({ where: { id: 转写 }, data: { status: "转写中" } });
-    await 开关(false);
-    当("教练");
-    const 数据 = await 读项目主题({ id: 人.教练, role: "ADMIN" }, 项目);
-    expect(数据?.录音?.已暂停).toBe(true);
-    expect(数据?.录音?.草稿们.map((d) => d.id)).toEqual([id]);
-    const f = await 完(id);
-    expect(f.status).toBe(200);
-    expect((f.体.录音 as { status: string }).status).toBe("待提交");
-    当("管理员");
-    expect((await 弃(id)).status).toBe(404);
-    当("教练");
-    expect((await 弃(id)).status).toBe(200);
-  });
-});
-
 describe("开关开着：传、传完、续传、放弃", () => {
   beforeEach(() => 开关(true));
 
@@ -794,7 +758,7 @@ describe("录音 PR3：补段、丢段、打断", () => {
     当("教练");
     await 开关(false);
     expect((await 续录(id)).status).toBe(404);
-    expect((await 丢(id)).status).toBe(200); // F-071：开关关了草稿条还能保存 / 删掉，丢段（保存的一种）照认；接着录、传片仍 404
+    expect((await 丢(id)).status).toBe(404);
   });
 
   it("补段时丢了权限（项目进公海）：接着录 403", async () => {
