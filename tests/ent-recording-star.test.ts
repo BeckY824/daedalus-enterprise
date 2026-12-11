@@ -181,20 +181,40 @@ describe("能否确认 = 勾选的角色 AND 带这条录音的负责人（E-121
     const r = await 确认提名(人们.sales_mgr, org, id, { ...入, bizLine: "通用" }, 固定时刻, 可见);
     expect(r.ok, JSON.stringify(r)).toBe(true);
   });
-  it("负责人没有直属上级：销售管理无人（不按部门往上找），销售管理不能确认，总管理 / 系统管理员能", async () => {
+  it("销售管理的范围 = 他「看」的范围（E-1217）：实线二级、虚线下属、虚线下属的实线下属能确认；别线 / 范围外不能，列表看不到", async () => {
+    const 造 = async (k: string, 设: object) => {
+      const u = await raw.user.create({ data: { email: `rs-x-${k}`, name: `名-x-${k}`, title: "", role: "SALES", password: "x" } });
+      await raw.entMember.create({ data: { userId: u.id, bizRole: "sales", ...设 } });
+      return u.id;
+    };
+    const m = 人们.sales_mgr.id;
+    await raw.entMember.update({ where: { userId: m }, data: { line: "内贸" } });
+    const 二级 = await 造("l2", { managerId: 人们.sales.id, line: "内贸" });
+    const 别线 = await 造("other-line", { managerId: m, line: "外贸" });
+    const 虚 = await 造("dotted", { dottedManagerId: m, line: "外贸" });
+    const 虚的下属 = await 造("dotted-sub", { managerId: 虚, line: "外贸" });
+    const 范围外 = await 造("outside", { line: "内贸" });
+    const org = await 组织();
+    const 选 = ["销售管理"] as const;
+    for (const [名, id, 期望] of [["实线二级", 二级, true], ["虚线下属", 虚, true], ["虚线下属的实线下属", 虚的下属, true], ["别线", 别线, false], ["范围外", 范围外, false]] as const) {
+      expect(我的确认角色(人们.sales_mgr, org, id, 选).length > 0, 名).toBe(期望);
+    }
+    // 没填直属上级的负责人：不按部门往上找，销售管理不能确认；总管理 / 系统管理员各按范围
     const 部 = await raw.entDept.create({ data: { name: "甲部" } });
     await raw.entMember.update({ where: { userId: 人们.sales.id }, data: { managerId: null, deptId: 部.id } });
-    await raw.entMember.update({ where: { userId: 人们.sales_mgr.id }, data: { deptId: 部.id } });
-    const org = await 组织();
-    const 选 = ["销售管理", "总管理", "系统管理员"] as const;
-    expect(我的确认角色(人们.sales_mgr, org, 人们.sales.id, 选)).toEqual([]);
-    expect(我的确认角色(人们.director, org, 人们.sales.id, 选)).toEqual(["总管理"]);
-    expect(我的确认角色(人们.admin, org, 人们.sales.id, 选)).toEqual(["系统管理员"]);
-    await 提名(人们.other, org, 录音, "", 可见);
-    const id = (await 星())!.id;
-    expect((await 确认提名(人们.sales_mgr, org, id, { ...入, bizLine: "通用" }, 固定时刻, 可见)).ok).toBe(false);
-    const r = await 确认提名(人们.director, org, id, { ...入, bizLine: "通用" }, 固定时刻, 可见);
-    expect(r.ok, JSON.stringify(r)).toBe(true);
+    await raw.entMember.update({ where: { userId: m }, data: { deptId: 部.id } });
+    const org2 = await 组织();
+    const 全 = ["销售管理", "总管理", "系统管理员"] as const;
+    expect(我的确认角色(人们.sales_mgr, org2, 人们.sales.id, 全)).toEqual([]);
+    expect(我的确认角色(人们.director, org2, 人们.sales.id, 全)).toEqual(["总管理"]);
+    expect(我的确认角色(人们.admin, org2, 人们.sales.id, 全)).toEqual(["系统管理员"]);
+    // 范围外的录音：待确认列表看不到、确认被拒
+    const 外录 = await raw.followUp.create({ data: { type: "PHONE", title: "", content: "x", customerId: (await raw.customer.findFirst())!.id, ownerId: 范围外, occurredAt: 固定时刻 } });
+    const 外音 = (await raw.attachment.create({ data: { followUpId: 外录.id, name: "外.mp3", mime: "audio/mpeg", size: 10, sha256: "1".repeat(64), userId: 范围外 } })).id;
+    await 提名(人们.other, org2, 外音, "", 可见);
+    const sid = (await raw.entRecordingStar.findUnique({ where: { attachmentId: 外音 } }))!.id;
+    expect((await 查待确认(人们.sales_mgr, org2, 可见)).length).toBe(0);
+    expect((await 确认提名(人们.sales_mgr, org2, sid, { ...入, bizLine: "通用" }, 固定时刻, 可见)).ok).toBe(false);
   });
   it("条线总管理只管本线的人：外线负责人的录音不能确认；无条线的总管理 / 系统管理员全覆盖", async () => {
     await 设角色(["总管理"]);
