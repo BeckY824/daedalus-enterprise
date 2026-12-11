@@ -836,7 +836,7 @@ export default function PoolView({ 行, 总数, 分项, 当前页, pageSize, 快
     {
       // 列宽留余量（G-A 审查）：1366 各列 + 勾选列 1062 对内容区 1094、1024 是 720 对 752，各留 32——Windows 纵向滚动条占 17 也不横滚、
       // 钉住的操作列不冒阴影线；客户名、项目名各让出 8（原来 168 / 160、窄档 132 / 116，只留 16）
-      title: "客户名称", key: "客户", width: 窄 ? 100 : 宽档 ? 140 : 128, 常驻: true,
+      title: "客户名称", key: "客户", width: 窄 ? 94 : 宽档 ? 136 : 120, 常驻: true,
       render: (_, r) => r.子 ? (
         <span className="pool-name">
           <RightOutlined className="pool-fold" rotate={展开的.includes(r.id) ? 90 : 0} aria-hidden />
@@ -845,11 +845,11 @@ export default function PoolView({ 行, 总数, 分项, 当前页, pageSize, 快
       ) : 客户格(r),
     },
     ...(filters.attr ? [] : [{
-      title: "公海属性", key: "属性", width: 94, /* 列头字 ≈50 + 左 32（紧挨勾选列的渐隐留白 24+8）+ 右 8；再窄表头被省略号截（3703 实操） */ 常驻: true,
+      title: "公海属性", key: "属性", width: 窄 ? 104 : 108, /* 列头字 ≈53（苹方 / 雅黑实测）+ 左 32（紧挨勾选列的渐隐留白 24+8）+ 右 8 + 真页多出的 6 + 余量；97 在 3703 仍被截，这两列不排序故无排序图标区 */ 常驻: true,
       render: (_: unknown, r: 公海行) => <Tag className="pool-attr">{r.属性}</Tag>,
     }]),
     {
-      title: "项目名称", key: "项目", width: 窄 ? 76 : 宽档 ? 100 : 96,
+      title: "项目名称", key: "项目", width: 窄 ? 72 : 宽档 ? 100 : 92,
       render: (_, r) => {
         if (r.子) return (
           <span className="pool-many">
@@ -867,12 +867,12 @@ export default function PoolView({ 行, 总数, 分项, 当前页, pageSize, 快
       },
     },
     ...(窄 ? [] : [{
-      title: "当前进程", key: "进程", width: 宽档 ? 120 : 100,
+      title: "当前进程", key: "进程", width: 宽档 ? 116 : 94,
       render: (_: unknown, r: 公海行) => r.进程 ? <span className="clamp" title={r.进程明细 ?? r.进程}>{r.进程}</span> : <span className="muted">—</span>,
     }]),
     ...(窄
       ? [{
-        title: "入池 / 跟进", key: "时间", width: 128, align: "right" as const, className: "pool-tcol", ...序列("pooled"),
+        title: "入池 / 跟进", key: "时间", width: 120, align: "right" as const, className: "pool-tcol", ...序列("pooled"),
         render: (_: unknown, r: 公海行) => (
           <div className="pool-t2">
             <div>{时间(r.入池时间)}</div>
@@ -886,10 +886,10 @@ export default function PoolView({ 行, 总数, 分项, 当前页, pageSize, 快
       ]),
     // 创建时间（原排序下拉里的一项）：默认收在「列」里，勾出来再点表头排
     { title: "创建时间", key: "创建", width: 104, align: "right" as const, className: "pool-tcol", 默认: false, ...序列("created"), render: (_: unknown, r: 公海行) => (r.创建时间 ? <span className="nowrap pool-t">{smartTime(r.创建时间)}</span> : <span className="muted">—</span>) },
-    { title: "入池原因", key: "原因", width: 窄 ? 80 : 宽档 ? 156 : 98, render: (_, r) => 原因格(r) },
+    { title: "入池原因", key: "原因", width: 窄 ? 76 : 宽档 ? 156 : 92, render: (_, r) => 原因格(r) },
     // 有无电话（E-628 三）：公海里号码打码，列表只告诉有没有（任一电话类号码有值 = 有）；项目行（客户不在客户公海）没有这一说，写「—」
     {
-      title: "有无电话", key: "电话", width: 94, /* 列头字 ≈50 + 左 8 + 右 32（紧挨钉住操作列的渐隐留白）；再窄表头被省略号截 */
+      title: "有无电话", key: "电话", width: 窄 ? 104 : 108, /* 列头字 ≈53 + 左 8 + 右 32（紧挨钉住操作列的渐隐留白）+ 真页多出的 6 + 余量；再窄表头被省略号截 */
       render: (_, r) => (r.有电话 === undefined ? <span className="muted">—</span> : r.有电话 ? <span className="nowrap">有</span> : <span className="muted nowrap">无</span>),
     },
     // 手机宽「领取」触屏 44 高、左右各 12 内边距（D34，约 54 宽）+「⋯」44：格子 136 才放得下，原来 120 撑出 12（PR #414 排版闸门 375 / 390）
