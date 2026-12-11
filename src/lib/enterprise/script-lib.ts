@@ -4,6 +4,7 @@
  * 场景字典：默认四项首次读取时补进（库里一行都没有才补）；只停用不真删，停用后话术并入「未分类」。
  */
 import { prisma } from "@/lib/prisma";
+import { 分段查 } from "@/lib/sql-chunk";
 
 export const 默认场景们: readonly string[] = ["首次联系", "价格异议", "催回复", "复购"];
 export const 标题上限 = 40;
@@ -44,10 +45,13 @@ export async function 查话术(c: 查询条件): Promise<话术行[]> {
   const and: object[] = [{ deletedAt: null }];
   const q = (c.q ?? "").trim();
   if (q) and.push({ OR: [{ title: { contains: q } }, { body: { contains: q } }] });
-  if (c.sceneId === "未分类") and.push({ OR: [{ sceneId: null }, { sceneId: { notIn: 在用ids } }] });
-  else if (c.sceneId) and.push({ sceneId: c.sceneId });
-  const rows = await prisma.entScript.findMany({ where: { AND: and }, orderBy: { updatedAt: "desc" }, take: 列表上限 });
-  const users = await prisma.user.findMany({ where: { id: { in: [...new Set(rows.map((r) => r.createdById))] } }, select: { id: true, name: true } });
+  const 未分类 = c.sceneId === "未分类";
+  if (c.sceneId && !未分类) and.push({ sceneId: c.sceneId });
+  // 未分类 = 没挂场景或场景已停用：在内存里判（场景表很小，不用 notIn 大数组）
+  const 在用 = new Set(在用ids);
+  const 全 = await prisma.entScript.findMany({ where: { AND: and }, orderBy: { updatedAt: "desc" }, ...(未分类 ? {} : { take: 列表上限 }) });
+  const rows = (未分类 ? 全.filter((r) => !r.sceneId || !在用.has(r.sceneId)) : 全).slice(0, 列表上限);
+  const users = await 分段查([...new Set(rows.map((r) => r.createdById))], (段) => prisma.user.findMany({ where: { id: { in: 段 } }, select: { id: true, name: true } }));
   const 名 = new Map(users.map((u) => [u.id, u.name]));
   const 场景名 = new Map(场景们.filter((s) => s.在用).map((s) => [s.id, s.name]));
   return rows.map((r) => ({
