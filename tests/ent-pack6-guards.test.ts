@@ -25,6 +25,6 @@ describe("UI 包 6", () => {
   it("渠道抽屉：录投入展开时 Esc 挂 window、Drawer 自带 keyboard 让位", () => {
     const s = 读("src/app/(app)/channels/ChannelDrawer.tsx");
     expect(s).toContain("keyboard={!录}");
-    expect(s).toContain('window.addEventListener("keydown", 按)');
+    expect(s).toContain('window.addEventListener("keydown", 按, true)');
   });
 });
