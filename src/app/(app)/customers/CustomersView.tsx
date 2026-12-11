@@ -81,6 +81,7 @@ import { 归档档位们 } from "@/lib/enterprise/archive-tier";
 import { 三态筛选值们, 三态标字, 三态标说明, 三态显示名, 进公海理由显示, type 三态标 } from "@/lib/enterprise/tri-state-label";
 import { 字典of, 阶段们, 后售培育名, type 阶段, type 出口叫法改动 } from "@/lib/project/stage-dict";
 import type { 客户项目概况 } from "@/lib/project/customer-list-projects";
+import { 电话列宽 } from "./phone-col-width";
 import type { 仅项目列表行 } from "@/lib/enterprise/project-only-list-rows";
 import ProjectOnlyBlock from "./ProjectOnlyBlock";
 import { 换客户页看法, 换市场视图, 市场视图名 } from "@/lib/customers-view-pref";
@@ -1016,8 +1017,8 @@ export default function CustomersView({
   const 宽 = (常: number, 三态开: number) => (紧凑 ? 三态开 : 常);
   // D20：筛选行「只看…」胶囊同筛选控件一个高（32，.list-chip），不再各写各的内边距
   // L-新8：号码不再被省略号截掉——「联系电话」列宽按这一页最长的号码给（数字、+、空格按 0.62em，中文 1em；
-  // 加格子左右留白 16 + 复制键 22），150 起、260 封顶，再长的才省略、悬停看全
-  const 电话宽 = Math.min(260, Math.max(150, Math.ceil(Math.max(0, ...rows.map((r) => [...(r.phone ?? "")].reduce((w, c) => w + (/[\u3000-\u9fff\uff00-\uffef]/.test(c) ? 14 : 8.7), 0)))) + 16 + 22 + 6 + 2));
+  // 加格子左右留白 28 + 复制键和间隙 22 + 余量 8，见 phone-col-width.ts），150 起、260 封顶，再长的才省略、悬停看全
+  const 电话宽 = 电话列宽(rows.map((r) => r.phone));
   // 客户状态列宽按状态取值全集算（字典启用项 + 这一页用到的，含停用后的老值）：最长名字连标签内边距 16 + 格内边距 16 + 余量放得下，表头「客户状态」至少 96；
   // 中文按 13（标签 12px 字体偏宽时的余量）、其余按 8；220 封顶，再长的省略号、悬停看全名（Tag 带 title）
   const 状态宽 = Math.min(220, Math.max(0, ...[...new Set([...客户状态选项, ...rows.map((r) => r.custStatus ?? "")])].map((n) => Math.ceil([...n].reduce((w, c) => w + (/[\u3000-\u9fff\uff00-\uffef]/.test(c) ? 13 : 8), 0)) + 16 + 16 + 6)));
