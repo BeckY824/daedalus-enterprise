@@ -70,6 +70,7 @@ import {
 import { 换负责人 } from "@/lib/project/owner-write";
 import { 定时分配令牌, 超时转令牌, 重复咨询转令牌 } from "@/lib/enterprise/scheduled-assign-token";
 import { 重复咨询沉睡开着, 重复咨询沉睡开关key } from "@/lib/enterprise/repeat-sleep-switch";
+import { 公海按线开着, 公海按线开关key } from "@/lib/enterprise/pool-by-line-switch";
 import { 刷新页面 } from "@/lib/revalidate-safe";
 
 import { 客户显名, 全称或显名, 显名列 } from "@/lib/enterprise/customer-title";
@@ -1382,6 +1383,26 @@ export async function 设市场判定(on: boolean): Promise<结果> {
     await recordAudit({
       user: me, action: "update", entity: "Setting", entityId: 市场判定开关key,
       summary: on ? "打开市场建线索当场判合格 / 不合格" : "关掉市场建线索当场判合格 / 不合格",
+    });
+    revalidatePath("/settings");
+    return { ok: true };
+  } catch (e) {
+    return 不在了(e);
+  }
+}
+
+/** 设置 →「开关总览」里的「公海按业务线」开关（P-公海-21）。同 设重复咨询沉睡自动分配：只有系统管理员；默认关；写 Setting + 操作日志 */
+export async function 设公海按业务线(on: boolean): Promise<结果> {
+  const me = await requireUser();
+  try {
+    const org = await 读组织();
+    if (!能改后台设置(me, org)) return { ok: false, error: "只有系统管理员能改这个开关" };
+    if (typeof on !== "boolean") return { ok: false, error: "开关只能开或关" };
+    if ((await 公海按线开着()) === on) return { ok: true };
+    await setSetting(公海按线开关key, on);
+    await recordAudit({
+      user: me, action: "update", entity: "Setting", entityId: 公海按线开关key,
+      summary: on ? "打开公海按业务线" : "关掉公海按业务线",
     });
     revalidatePath("/settings");
     return { ok: true };
