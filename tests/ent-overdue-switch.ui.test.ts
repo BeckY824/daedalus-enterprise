@@ -6,6 +6,7 @@
  *   不能改的人：开关灰着
  *   Windows 1024 / 1280 / 1366：说明不横向撑出
  */
+import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { 补全动作桩 } from "./helpers/action-stubs";
 import { build, type Plugin } from "esbuild";
@@ -17,13 +18,14 @@ const plugin: Plugin = { name: "overdue-switch", setup(b) {
   const stub = (filter: RegExp, code: string) => b.onResolve({ filter }, a => ({ path: a.path, namespace: "fixture", pluginData: code }));
   const 空跑 = "async()=>({ok:true})";
   stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){window.__refresh=(window.__refresh||0)+1},push(){}});export const usePathname=()=>location.pathname;export const useSearchParams=()=>new URLSearchParams();");
-  stub(/^\.\/LeadAssignCard$/, "export default function C(){return null}");
-  stub(/^\.\/FeishuConnectCard$/, "export default function F(){return null}");
-  stub(/^\.\/FeishuPushSwitch$/, "export default function P(){return null}");
-  stub(/^\.\/OrgSyncCard$/, "export default function S(){return null}");
-  stub(/^\.\/org-actions$/, 补全动作桩("src/app/(app)/settings/org-actions.ts", `const f=${空跑};export const 建部门=f,改部门=f,删部门=f,设字段权限=f,设改权限=f,设市场部门=f,设只看某人=f,设回收站副手=f,设成员=f;
+  stub(/^\.\.?\/LeadAssignCard$/, "export default function C(){return null}");
+  stub(/^\.\.?\/FeishuConnectCard$/, "export default function F(){return null}");
+  stub(/^\.\.?\/FeishuPushSwitch$/, "export default function P(){return null}");
+  stub(/^\.\.?\/OrgSyncCard$/, "export default function S(){return null}");
+  stub(/^\.\.?\/org-actions$/, 补全动作桩("src/app/(app)/settings/org-actions.ts", `const f=${空跑};export const 建部门=f,改部门=f,删部门=f,设字段权限=f,设改权限=f,设市场部门=f,设只看某人=f,设回收站副手=f,设成员=f;
     export const 设规则=async(...a)=>{(window.__调用||(window.__调用=[])).push(a);return{ok:true}};`));
-  stub(/^\.\.\/leads\/assign-actions$/, `export const 设不设配额=${空跑};export const 设扫库检测=${空跑};export const 设重复咨询自动落定=${空跑};export const 读线部门设置=async()=>({设的:{内贸:[],外贸:[]},还没勾:[],能改:true});export const 设线部门=${空跑};`);
+  stub(/^\.\.\/paste-switch-actions$/, `export const 设粘贴开关=${空跑};`);
+  stub(/^(\.\.\/)+leads\/assign-actions$/, `export const 设不设配额=${空跑};export const 设扫库检测=${空跑};export const 设重复咨询自动落定=${空跑};export const 读线部门设置=async()=>({设的:{内贸:[],外贸:[]},还没勾:[],能改:true});export const 设线部门=${空跑};export const 设重复咨询沉睡自动分配=${空跑};export const 设待认领提醒=${空跑};export const 设市场判定=${空跑};`);
   b.onLoad({ filter: /.*/, namespace: "fixture" }, a => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
 } };
 beforeAll(async () => {
@@ -43,7 +45,7 @@ async function open(能改: boolean, width = 1366) {
   const page = await browser.newPage({ viewport: { width, height: 900 } }); page.setDefaultTimeout(5000);
   const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
   await page.route("http://org.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
-  await page.goto("http://org.test"); await page.addStyleTag({ path: path.resolve("src/app/globals.css") }); await page.addScriptTag({ content: bundle });
+  await page.goto("http://org.test"); await page.addStyleTag({ content: 读全局样式() }); await page.addScriptTag({ content: bundle });
   await page.evaluate(x => (window as unknown as { __render: (x: { 能改: boolean }) => void }).__render(x), { 能改 });
   await page.getByTestId("org-rules").waitFor();
   return { page, errors };

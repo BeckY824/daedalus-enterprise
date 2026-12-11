@@ -9,11 +9,12 @@
  * 2026-11 动效底座（P-界面-38）：全站按 Apple 默认「不回弹」弹簧。JS 用弹簧参数（lib/motion 的 弹簧），
  * CSS 用 linear() 采样同一条弹簧；新增「不回弹」「减弱动态只留透明度」两组规矩。
  */
+import { 读全局样式 } from "./css-read";
 import { describe, it, expect } from "vitest";
 import fs from "node:fs";
 import path from "node:path";
 
-const css = fs.readFileSync(path.resolve(__dirname, "../src/app/globals.css"), "utf8");
+const css = 读全局样式();
 const 根 = css.slice(css.indexOf(":root"), css.indexOf("\n}"));
 
 /** 一条 CSS 曲线会不会冲过终点（或先往回退）：cubic-bezier 看两个控制点的 y，linear() 看每一站的输出 */

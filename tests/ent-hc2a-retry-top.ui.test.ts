@@ -8,6 +8,7 @@
  * 外面照 HC-1 的一张纸（.cli-paper 框里滚）；里面是真 TurnLog + 真 TurnView + 真 ToLatest，
  * 「刚发的」照 HomeChat 那样挂在外层状态上（动作.刚发）；任务表换成一个能订阅的小桩，好模拟重答后一段段流出来。
  */
+import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
 import path from "node:path";
@@ -90,7 +91,7 @@ async function 开(宽: number, 高: number): Promise<{ page: Page; errors: stri
     : `<div class='shell'><nav style='width:220px;flex:none'></nav><aside class='pane' style='width:232px'></aside><main class='main app-content' style='padding:22px 26px'><div class='page-fade' id='root' style='max-width:1720px;margin:0 auto'></div></main></div>`;
   await page.route("http://retry.test/**", (r) => r.fulfill({ contentType: "text/html", body: `<!doctype html><html><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><body style='margin:0'>${壳}</body></html>` }));
   await page.goto("http://retry.test/dashboard");
-  await page.addStyleTag({ path: path.resolve("src/app/globals.css") });
+  await page.addStyleTag({ content: 读全局样式() });
   await page.addScriptTag({ content: bundle });
   await page.evaluate(([轮, 任务]) => { (window as unknown as { __jobs: unknown }).__jobs = 任务; (window as unknown as { __画: (el: Element, t: unknown) => void }).__画(document.getElementById("root")!, 轮); },
     [轮们, Object.fromEntries(轮们.map((t, i) => [`home:${t.id}`, 答(i)]))] as const);
@@ -101,6 +102,8 @@ async function 开(宽: number, 高: number): Promise<{ page: Page; errors: stri
 }
 
 /** 第 i 轮的问句气泡、这一轮本身离框（.cli-log 可见区）顶多远 */
+/** 12-07 头像 / 气泡后行高有小数，滚动取整会差 1px：差 1px 以内算顶到了 */
+const 近顶 = (o: { 轮: number; 问: number }) => ({ 轮: Math.abs(o.轮) <= 1 ? 0 : o.轮, 问: Math.abs(o.问 - 14) <= 1 ? 14 : o.问 });
 const 离顶 = (page: Page, i: number) => page.locator(".cli-log").evaluate((e, i) => {
   const L = e.getBoundingClientRect().top;
   const t = e.querySelectorAll<HTMLElement>(":scope > .cli-turn")[i];
@@ -136,13 +139,13 @@ for (const [宽, 高] of [[1366, 900], [390, 844]] as const) {
       expect(await page.evaluate(() => (window as unknown as { __开跑: string[] }).__开跑)).toEqual([`t${末}`]);
       await expect.poll(() => page.locator(".cli-log > .cli-turn").nth(末).evaluate((e) => e.classList.contains("cli-turn-new"))).toBe(true);
       await 等顶到(page, 末);
-      expect(await 离顶(page, 末)).toEqual({ 轮: 0, 问: 14 });
+      expect(近顶(await 离顶(page, 末))).toEqual({ 轮: 0, 问: 14 });
       // 下面留一框高的空（去掉底边留白）
       const [轮高, 框高] = await page.locator(".cli-log").evaluate((e, i) => [e.querySelectorAll<HTMLElement>(":scope > .cli-turn")[i].offsetHeight, e.clientHeight], 末);
       expect(轮高 + 16).toBeGreaterThanOrEqual(框高 - 1);
       // 流式一段段出来、答完：问句一直在离顶 14，不被拽、不往下挪
       await 流(page, `t${末}`, 5);
-      expect(await 离顶(page, 末)).toEqual({ 轮: 0, 问: 14 });
+      expect(近顶(await 离顶(page, 末))).toEqual({ 轮: 0, 问: 14 });
       // 往上翻开，同一轮再点一次重新回答：「刚发的」没变，也要再顶一次（这一轮留着一框高，翻到底它还在框顶，所以往上翻）
       await page.locator(".cli-log").evaluate((e) => { e.scrollTop = 0; e.dispatchEvent(new Event("scroll")); });
       await page.waitForTimeout(50);
@@ -150,7 +153,7 @@ for (const [宽, 高] of [[1366, 900], [390, 844]] as const) {
       await page.locator(".cli-log > .cli-turn").nth(末).getByRole("button", { name: "重新回答" }).click();
       await 等顶到(page, 末);
       await 流(page, `t${末}`, 3);
-      expect(await 离顶(page, 末)).toEqual({ 轮: 0, 问: 14 });
+      expect(近顶(await 离顶(page, 末))).toEqual({ 轮: 0, 问: 14 });
       expect(errors).toEqual([]);
     } finally { await close(); }
   });
@@ -165,7 +168,7 @@ it("重新回答（中间一轮）：顶到框顶离顶 14，但不在两轮之�
     await page.locator(".cli-log > .cli-turn").nth(中).getByRole("button", { name: "重新回答" }).click();
     await 等顶到(page, 中);
     await 流(page, `t${中}`, 2);
-    expect(await 离顶(page, 中)).toEqual({ 轮: 0, 问: 14 });
+    expect(近顶(await 离顶(page, 中))).toEqual({ 轮: 0, 问: 14 });
     // 这一轮紧贴下一轮：轮底 = 下一轮顶
     const 缝 = await page.locator(".cli-log").evaluate((e, i) => {
       const 们 = e.querySelectorAll<HTMLElement>(":scope > .cli-turn");
@@ -183,7 +186,7 @@ it("重新回答后换对话再切回来（#420 审查挡合 1）：落到最底
     await page.locator(".cli-log > .cli-turn").nth(末).getByRole("button", { name: "重新回答" }).click();
     await 等顶到(page, 末);
     await 流(page, `t${末}`, 3);
-    expect(await 离顶(page, 末)).toEqual({ 轮: 0, 问: 14 });
+    expect(近顶(await 离顶(page, 末))).toEqual({ 轮: 0, 问: 14 });
     // 切到 B（另一段，6 轮），再切回 A：对话 id 先变、库里那几轮后到；A 装回来还是同样的 id（t0…t7，重答那轮 t7 也在）
     const B轮们 = Array.from({ length: 6 }, (_, i) => ({ id: `b${i}`, question: `B 的问题 ${i}`, kind: "ask", at: 起 + i * 1000 }));
     await page.evaluate((B) => {

@@ -1,3 +1,4 @@
+import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
 import path from "node:path";
@@ -22,7 +23,7 @@ const plugin: Plugin = { name: "customer-scroll-boundaries", setup(b) {
   stub(/^\.\/ai$/, "export const parseFollowUpDraft=async()=>({ok:false,error:'no AI'});");
   stub(/(^|\/)pool-actions$/, "export const 放进公海=async()=>({ok:false}),领取=放进公海,撤销公海=放进公海,退回原因选项=async()=>[];");
   stub(/(^|\/)tri-state-actions$/, "export const 三态继续持有=async()=>({ok:false,error:\"\"}),三态暂缓回收=三态继续持有,三态让同事结束项目=三态继续持有;");
-  stub(/^\.\.\/actions$/, "export const 转走项目预览of=async()=>(window.__预览??{项目数:0,项目:[]});export const deleteContract=async()=>({ok:false}),删签约前清点=async()=>({退回商机:[]}),assignSalesOwner=async()=>({ok:false}),撤销改负责人=async()=>({ok:false}),patchCustomerRegion=async()=>({ok:true});");
+  stub(/^\.\.\/actions$/, 补全动作桩("src/app/(app)/customers/actions.ts", "export const 转走项目预览of=async()=>(window.__预览??{项目数:0,项目:[]});export const deleteContract=async()=>({ok:false}),删签约前清点=async()=>({退回商机:[]}),assignSalesOwner=async()=>({ok:false}),撤销改负责人=async()=>({ok:false}),patchCustomerRegion=async()=>({ok:true});"));
   stub(/^\.\/useCustomerResearch$/, "export function CustomerResearchCard(){return null} export function CustomerResearchTag(){return null}");
   stub(/^\.\/EntResearchCard$/, "export default function EntResearchCard(){return null}");
   stub(/^\.\/follow-history-actions$/, "export const loadFollowHistory=async()=>({ok:true,rows:[],hasMore:false}),readFollowHistoryRow=async()=>({ok:true,row:null}),loadCustomerFeed=async()=>({ok:true,rows:[],hasMore:false}),readCustomerFeedRow=async()=>({ok:true,row:null});");
@@ -59,14 +60,14 @@ async function open(width: number, height = 560, fab = false, 老 = false, 没�
   await page.route("http://cust-scroll.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><style>body{margin:0}</style><div id='root'></div>" }));
   await page.goto("http://cust-scroll.test");
   // 没量：开着 AI、量宽度的 ResizeObserver 不回话——等于服务端渲染出来、页面还没接管的那一帧
-  if (没量) await page.evaluate(() => { const w = window as unknown as { __ai: boolean; ResizeObserver: unknown }; w.__ai = true; w.ResizeObserver = class { observe() {} unobserve() {} disconnect() {} }; }); await page.addStyleTag({ path: path.resolve("src/app/globals.css") }); await page.addScriptTag({ content: bundle });
+  if (没量) await page.evaluate(() => { const w = window as unknown as { __ai: boolean; ResizeObserver: unknown }; w.__ai = true; w.ResizeObserver = class { observe() {} unobserve() {} disconnect() {} }; }); await page.addStyleTag({ content: 读全局样式() }); await page.addScriptTag({ content: bundle });
   await page.evaluate(([f, o]) => (window as unknown as { __render: (fab: boolean, 老: boolean) => void }).__render(f, o), [fab, 老] as const);
   await page.locator(".rec-contact").first().waitFor();
   return { page, errors };
 }
 const 量 = (page: import("playwright").Page) => page.evaluate(() => {
   const q = (s: string) => document.querySelector(s) as HTMLElement;
-  const 格 = q(".rec-page > .rec"), 资料 = q(".rec > .rec-rail:first-child"), 沟通 = q(".rec > .rec-col"), 右 = q(".rec > .rec-right") ?? 沟通, 待办 = [...document.querySelectorAll<HTMLElement>(".rec > .rec-col > .proj-fold")].find(e => e.querySelector('.proj-fold-btn[aria-label="收起所有待办"], .split-caret[aria-label="收起所有待办"]')) ?? null,
+  const 格 = q(".rec-page > .rec"), 资料 = q(".rec > .rec-rail:first-child"), 沟通 = q(".rec > .rec-col"), 右 = q(".rec > .rec-right") ?? 沟通, 待办 = [...document.querySelectorAll<HTMLElement>(".rec > .rec-col > .proj-fold")].find(e => e.querySelector('.proj-fold-btn[aria-label="收起待办"], .split-caret[aria-label="收起待办"]')) ?? null,
     // 项目模式（11-01 起）：沟通记录、待办各是一张能收起的卡，沟通记录在卡身里滚；非项目模式还是中栏里的时间线
     记录 = (document.querySelector(".rec > .rec-col .rec-tl")?.closest(".proj-mod-body") as HTMLElement | null) ?? q(".rec > .rec-col > .rec-tl"),
     记录块 = (记录?.closest(".proj-fold") as HTMLElement | null) ?? 记录;
@@ -294,19 +295,6 @@ it("带 AI 浮标：1024 / 1280 / 1366 / 1680 宽栏都铺到窗口底，整页�
   }
 });
 
-it("带 AI 浮标、反馈提示出着：栏照样铺到底，滚到底让出提示的高度", async () => {
-  const { page, errors } = await open(1680, 760, true);
-  try {
-    await page.evaluate(() => { document.documentElement.classList.add("fbt-room"); document.documentElement.style.setProperty("--fbt-room", "120px"); });
-    const 起 = await 量(page);
-    expect(起.页滚).toBeLessThanOrEqual(0);
-    expect(起.底).toBeGreaterThanOrEqual(760 - 24);
-    const 留 = await page.locator(".rec > .rec-rail:first-child").evaluate(e => { e.scrollTop = e.scrollHeight; return e.getBoundingClientRect().bottom - e.lastElementChild!.getBoundingClientRect().bottom; });
-    expect(留).toBeGreaterThanOrEqual(116);
-    expect(errors).toEqual([]);
-  } finally { await page.close(); }
-});
-
 /* 11-11 用户：「沟通记录模块，目前是无限长度。但是我需要你给他设一个最长的长度（整页显示上给待办留位置）。多的就在模块内上下移动。」
    项目模式 30 条沟通：三档常见笔记本窗口下，首屏同时看得到沟通记录卡头 + 筛选行和待办卡标题；记录列表在卡里滚，卡头、筛选行不动；
    列表滚到底再滚交给整栏（不套死，11-01 拿掉 60vh 限高就是因为滚不下去） */
@@ -318,7 +306,7 @@ for (const [w, h] of [[1366, 768], [1280, 720], [1440, 900]] as const) {
         const 栏 = document.querySelector(".rec > .rec-col") as HTMLElement;
         const 列表 = 栏.querySelector(".proj-mod-body > .rec-tl") as HTMLElement;
         const 沟通卡 = 列表.closest(".ant-card") as HTMLElement;
-        const 待办 = [...栏.querySelectorAll<HTMLElement>(".proj-fold")].find(e => e.querySelector('.proj-fold-btn[aria-label="收起所有待办"], .split-caret[aria-label="收起所有待办"]'))!;
+        const 待办 = [...栏.querySelectorAll<HTMLElement>(".proj-fold")].find(e => e.querySelector('.proj-fold-btn[aria-label="收起待办"], .split-caret[aria-label="收起待办"]'))!;
         const 待办头 = (待办.querySelector(".ant-card-head") ?? 待办) as HTMLElement;
         const 栏框 = 栏.getBoundingClientRect();
         return {

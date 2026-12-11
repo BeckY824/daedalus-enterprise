@@ -7,6 +7,8 @@ import { Form, Input, Avatar } from "antd";
 import SaveButton from "@/components/SaveButton";
 import { avatarColor, initial, AVATAR_TEXT } from "@/lib/utils";
 import { 改我的资料 } from "./actions";
+import ReceiveBlock from "./ReceiveBlock";
+import { useDirtyMark } from "@/lib/settings-dirty";
 
 /**
  * 个人资料：**你自己的名字和职位**。
@@ -18,8 +20,9 @@ import { 改我的资料 } from "./actions";
  * **登录名不在这里改**，那是另一回事（它同时是控制面账号的标识，改一边不改另一边就登不进来）。
  * 头像也没有上传：颜色由名字算出来（lib/utils 的 avatarColor），改名就换色，不用管理一堆图片文件。
  */
-export default function ProfileTab({ me }: {
+export default function ProfileTab({ me, 接收设置 = null }: {
   me: { name: string; title: string; email: string };
+  接收设置?: { 接收: boolean; 周末假日接收: boolean; 管理员暂停: boolean } | null;
 }) {
   const [form] = Form.useForm();
   // 头像跟着输入实时变——改名之后它长什么样，当场就看得见
@@ -27,6 +30,8 @@ export default function ProfileTab({ me }: {
   // 没改时不传 disabled（保存键仍可点，空名由校验拦住）；改过传 false，静默换版才登记未提交
   const 名 = Form.useWatch("name", form);
   const 改了 = 名 !== undefined && 名.trim() !== me.name;
+  // 改了名字还没存：离开这一组（点左目录别的组、搜索跳走）先弹离开提示
+  useDirtyMark("profile-name", 改了 ? 1 : 0);
 
   /** 保存（原型 st.profile）：按钮原地转圈 → ✓「已保存」，不弹顶部提示；没成的原因浮在按钮上 */
   async function 保存() {
@@ -60,16 +65,17 @@ export default function ProfileTab({ me }: {
             { max: 20, message: "最多 20 个字" },
           ]}
         >
-          <Input onChange={(e) => set预览(e.target.value)} />
+          <Input data-set-id="profile.name" onChange={(e) => set预览(e.target.value)} />
         </Form.Item>
         <Form.Item label="职位" extra="如需修改请联系系统管理员">
           <div className="profile-title-ro" data-testid="profile-title" style={me.title ? undefined : { color: "var(--text-muted)" }}>{me.title || "未填"}</div>
         </Form.Item>
         <Form.Item label="登录名" extra="登录用的就是它，建好之后不能改——它同时是账号的标识">
-          <Input value={me.email} disabled />
+          <Input data-set-id="profile.login" value={me.email} disabled />
         </Form.Item>
         <SaveButton disabled={改了 ? false : undefined} 做={保存}>保存</SaveButton>
       </Form>
+      {接收设置 && <ReceiveBlock 初值={接收设置} />}
     </div>
   );
 }

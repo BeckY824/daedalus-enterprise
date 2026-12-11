@@ -8,6 +8,7 @@
  *   撞上公海转「按规则分配」（F-054）：勾了存截图把对话截图带进领取框，没勾不带
  *   撞号（重复咨询方案「撞号面板只露在推项目个数」）：服务端带 在推个数（市场成员，含 0）时错误下面写「在推项目 N 个」，不带就没有
  */
+import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
 import path from "node:path";
@@ -25,7 +26,7 @@ const plugin: Plugin = { name: "ai-lead-card-boundaries", setup(b) {
   stub(/projects\/actions$/, 补全动作桩("src/app/(app)/projects/actions.ts", "export const 读项目客户上一条=async()=>({ok:true,复制:false});"));
   // F-052：AI 项目沟通卡（ProjectProposalFields）自己取无意义沟通开关；回 null 按默认（开着）
   stub(/follow-method-actions$/, 补全动作桩("src/app/(app)/follow-method-actions.ts", "export const 沟通判定须知=async()=>null;", "async()=>null"));
-  stub(/dashboard\/apply$/, "export const applyProposal=async(p,o)=>{window.__交=p;window.__选项=o;if(window.__回)return window.__回;if(window.__撞同事)return{ok:false,error:'这个号码已有同事在跟',同事号:{类型:'手机号',值:'13812000000',负责人名:'乙'}};if(window.__撞挂靠)return{ok:false,error:'小甲 · 销售成员 · 在职已有该客户信息，请及时核对',挂靠:{撞号id:'h1',负责人:{姓名:'小甲'}}};if(window.__撞公海)return{ok:false,error:'这个号码的客户在公海',公海号:{类型:'手机号',值:'13812000000'}};return{ok:true,...(o&&o.首条附件?{首条附件票:{followUpId:'f1',票:'t1'}}:{})}};export const undoProposal=async()=>({ok:true});");
+  stub(/dashboard\/apply$/, "export const applyProposal=async(p,o)=>{window.__交=p;window.__选项=o;if(window.__回)return window.__回;if(window.__撞同事)return{ok:false,error:'这个号码已有同事在跟',同事号:{类型:'手机号',值:'13812000000',负责人名:'乙'}};if(window.__撞挂靠)return{ok:false,error:'小甲 · 销售成员 · 在职已有该客户信息，请及时核对',挂靠:{撞号id:'h1',负责人:{姓名:'小甲'}}};if(window.__撞公海)return{ok:false,error:'这个号码的客户在公海',公海号:{类型:'手机号',值:'13812000000'}};return{ok:true,...(o&&o.首条附件?{首条附件票:{followUpId:'f1',票:'t1'}}:{})}};export const undoProposal=async()=>({ok:true});export const 记AI有用=async()=>({ok:true});");
   stub(/card-scan\/originals$/, "export const 取走名片原图=()=>[],记下刚建的=()=>{},忘掉刚建的=()=>{};");
   stub(/attachment-upload$/, "export const 传附件=async(挂,f,类,票)=>{(window.__传??=[]).push({挂,名:f.name,票});return{ok:true}};");
   stub(/customers\/RescueKey$/, "export default function R(){return null}");
@@ -58,7 +59,7 @@ async function open(width: number, height = 900, 补: Record<string, unknown> = 
   const page = await browser.newPage({ viewport: { width, height } }); page.setDefaultTimeout(5000);
   const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
   await page.route("http://lead.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
-  await page.goto("http://lead.test"); await page.addStyleTag({ path: path.resolve("src/app/globals.css") }); await page.addScriptTag({ content: bundle });
+  await page.goto("http://lead.test"); await page.addStyleTag({ content: 读全局样式() }); await page.addScriptTag({ content: bundle });
   await page.evaluate(([a, b, c]) => (window as unknown as { __render: (a: unknown, b: unknown, c: unknown) => void }).__render(a, b, c), [补, 企补, 图] as const);
   await page.locator(".prop-ok").waitFor();
   return { page, errors };

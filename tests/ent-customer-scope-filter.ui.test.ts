@@ -5,6 +5,7 @@
  * - 1024 / 1280 / 1366 宽（左栏 220）、超长客户名 / 同事名：筛选行仍一行、范围每格字不溢出（scrollWidth）、
  *   每格中心点得中（elementFromPoint）、页面不横向撑出；手机宽（375）三项也在屏内、点得中、不横滚
  */
+import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
 import path from "node:path";
@@ -18,6 +19,7 @@ const 列表桩: Plugin = { name: "import-perm-boundaries", setup(b) {
   stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){},push(u){window.__push=u;if(window.__服务端换)setTimeout(()=>window.__设板(b=>!b),60)},replace(){},prefetch(){}});export const usePathname=()=>location.pathname;export const useSearchParams=()=>new URLSearchParams();");
   stub(/^next\/link$/, "export default function L({prefetch,...p}){return <a {...p}/>}");
   stub(/^\.\/ImportDrawer$/, "export default function D({open}){return <div data-testid='import-drawer' data-open={String(open)}/>}");
+  stub(/follow-ups\/plans\/PlansDrawer$/, "export default function P(){return null}");
   stub(/^\.\/export-client$/, "export const 完整导出=async()=>({ok:true});");
   stub(/^\.\/pool-actions$/, `const f=${空跑};export const 放进公海=async(ids)=>{window.__放=ids;return{ok:true,updated:1,unchanged:0,没权限:ids.length-1}},领取=f,分配公海=f,撤销公海=f,退回原因选项=async()=>[];`);
   stub(/^@\/app\/\(app\)\/demo-data$/, "export const 查演示数据状态=async()=>({可灌:false,可清:false}),灌一套演示数据=async()=>({ok:true}),清除演示数据=灌一套演示数据;");
@@ -60,12 +62,12 @@ async function 开(w: number, 设: Record<string, unknown> = {}): Promise<{ page
   const errors: string[] = []; page.on("pageerror", (e) => errors.push(e.message));
   await page.route("http://cust-scope.test/**", (r) => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><style>body{margin:0}</style><div id='root'></div>" }));
   await page.goto("http://cust-scope.test");
-  await page.addStyleTag({ path: path.resolve("src/app/globals.css") });
+  await page.addStyleTag({ content: 读全局样式() });
   // 桌面宽左边留出 220 的左栏（壳里正文就这么宽）；手机宽左栏收起
   await page.addStyleTag({ content: w >= 768 ? "#root{margin-left:220px;padding:22px 26px}" : "#root{padding:12px 16px}" });
   await page.evaluate((x) => Object.assign(window, x), 设);
   await page.addScriptTag({ content: 包 });
-  await page.locator(设.__空 ? ".cust-scope" : "tr.ant-table-row").first().waitFor();
+  await page.locator(设.__空 ? ".cust-scope" : "tr.ant-table-row").first().waitFor({ state: "attached" }); // ≤767 是轻卡片、表格只藏不卸
   return { page, errors };
 }
 const 范围格 = (page: Page) => page.locator(".cust-scope");

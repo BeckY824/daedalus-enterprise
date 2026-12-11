@@ -20,7 +20,7 @@ import { prisma, defaultClient } from "@/lib/prisma";
 import { businessDayjs } from "@/lib/business-clock";
 import { 随客户痕 } from "@/lib/project/carry-tasks";
 import { 人工待补种类, 是补发来的 } from "./invalid-makeup";
-import type { 组织 } from "./org-core";
+import { 直属上级of, 虚线上级of, type 组织 } from "./org-core";
 import { 能分配线索, 能拨参与暂停, 是总管理 } from "./permissions";
 import { 能改设置, type 改权限配置 } from "./edit-perm-table";
 
@@ -67,6 +67,27 @@ export function 能分配(org: 组织, 我: { id: string; role?: string | null }
  */
 export function 能设配额(org: 组织, 我: { id: string; role: string }, 目标: string, 配置: 改权限配置 = {}): boolean {
   return 能改设置(org, 我, "线索配额", 配置, 目标);
+}
+
+/**
+ * E-1128：设配额也要同线。后台勾了市场管理 / 销售管理 / 条线总管理的人只能给本线的人设；
+ * 直属上级、虚线上级照旧不看线；系统管理员不变（管这条线的人 对系统管理员恒真）
+ */
+export function 能设配额同线(org: 组织, 我: { id: string; role: string }, 目标: string, 配置: 改权限配置 = {}): boolean {
+  if (!能设配额(org, 我, 目标, 配置)) return false;
+  return 管这条线的人(org, 我, 目标) || 直属上级of(org, 目标) === 我.id || 虚线上级of(org, 目标) === 我.id;
+}
+
+/**
+ * 「线索分配」那一屏 / 改参与状态：我能不能管 目标 这一条线的人（E-1128：外贸市场管理看到并暂停了内贸成员）。
+ * 系统管理员（含带标记设了线的）管全部（P-转-44）；别人（市场管理、条线总管理、销售管理）只管和自己同一条业务线的人。
+ * 按最严：我没设业务线、或目标没设业务线 = 不管（没设线的销售只给系统管理员）。条线总管理看全部还是本线、无线市场管理，待问 Even
+ */
+export function 管这条线的人(org: 组织, 我: { id: string; role?: string | null }, 目标: string): boolean {
+  if (是总管理(我, org)) return true;
+  const 我线 = org.成员.get(我.id)?.line ?? null;
+  const 他线 = org.成员.get(目标)?.line ?? null;
+  return !!我线 && 我线 === 他线;
 }
 
 /** 这条线索能不能分给 接手人：返回出错原因，null = 可以 */

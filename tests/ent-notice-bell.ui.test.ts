@@ -11,6 +11,7 @@
  *   「申请恢复」那条服务端给了 驳回客户（E-599 二）：多一颗「驳回」，点了弹后果框、理由预选「该客户已核实为无效，不予恢复」可改成「其他」自己写（必填）、交了换成「已驳回，申请人已收到通知」；没给的没有这颗
  *   链接带 ?giveup=1 但服务端没给 放弃项目（现在放弃不了）的没有这颗；点条目本身去不带参数的
  */
+import { 读全局样式 } from "./css-read";
 import { beforeAll, afterAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
 import { 补全动作桩 } from "./helpers/action-stubs";
@@ -71,7 +72,7 @@ async function 打开(行们: unknown[] = 三条, o: { width?: number; 暗?: boo
   const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
   await page.route("http://ent.test/**", r => r.fulfill({ contentType: "text/html", body: `<!doctype html><html${o.暗 ? ' data-mode="dark"' : ""}><meta charset='utf-8'><body><div id='root'></div></body></html>` }));
   await page.goto(`http://ent.test${o.地址 ?? "/customers"}`);
-  await page.addStyleTag({ path: path.resolve("src/app/globals.css") });
+  await page.addStyleTag({ content: 读全局样式() });
   await page.addStyleTag({ path: path.resolve("src/app/dark.css") });
   await page.addScriptTag({ content: bundle });
   await page.evaluate(([x, 晚]) => (window as unknown as { __画: (o: unknown) => void }).__画({ 行们: x, 晚 }), [行们, !!o.晚] as const);
@@ -84,17 +85,34 @@ const 铃 = (page: Page) => page.locator(".notice-bell");
 it("红数 = 未读；点开抽屉列通知，没读的标出来；时间说人话", async () => {
   const { page, errors } = await 打开();
   expect(await 铃(page).getAttribute("aria-label")).toBe("通知，2 条未读");
-  expect(await page.locator(".ant-badge-count").innerText()).toBe("2");
+  // 12-07：角上不再压数字（「99+」会被裁），只一个 6px 红点，且在搜索框外；未读数在抽屉标题
+  expect(await page.locator(".ant-badge-count").count()).toBe(0);
+  const 点 = await page.locator(".notice-bell-badge .ant-badge-dot").boundingBox();
+  expect(点 && Math.round(点.width)).toBe(6);
+  const 搜 = await page.locator(".rail-search").boundingBox();
+  expect(点!.x).toBeGreaterThanOrEqual(搜!.x + 搜!.width);
   await 铃(page).click();
   const 抽屉 = page.locator(".notice-drawer .ant-drawer-section");
   await 抽屉.waitFor();
-  expect(await 抽屉.locator(".ant-drawer-title").innerText()).toBe("通知");
+  expect(await page.locator(".notice-drawer .ant-drawer-title").innerText()).toBe("通知 · 未读 2");
+  expect(await 抽屉.locator(".ant-drawer-title").innerText()).toBe("通知 · 未读 2");
   const 项 = page.getByRole("list", { name: "通知列表" }).locator(".notice-item");
   await expect.poll(() => 项.count()).toBe(3);
   expect(await 项.nth(0).getAttribute("aria-label")).toBe("未读，自动分配给你一条新线索：" + 长);
   expect(await 项.nth(2).getAttribute("aria-label")).toBe("总管 确认接手了 3 位客户");
   expect(await page.locator(".notice-item.unread").count()).toBe(2);
-  expect(await 项.locator(".notice-meta").allInnerTexts()).toEqual(["自动分配 · 刚刚", "卡点 · 1 小时前", "交接 · 2 天前"]);
+  expect(await 项.locator(".notice-meta").allInnerTexts()).toEqual(["刚刚", "1 小时前", "2 天前"]);
+  // 12-07 飞书样式：类型小圆图标（首字）、分组小标题、未读点只在未读条上显、条目无内层描边
+  expect(await 项.locator(".notice-ic").allInnerTexts()).toEqual(["自", "卡", "交"]);
+  expect((await page.locator(".notice-g-h").allInnerTexts()).length).toBeGreaterThanOrEqual(1);
+  expect(await 项.nth(0).locator(".notice-dot").evaluate((e) => getComputedStyle(e).backgroundColor)).not.toBe("rgba(0, 0, 0, 0)");
+  expect(await 项.nth(2).locator(".notice-dot").evaluate((e) => getComputedStyle(e).backgroundColor)).toBe("rgba(0, 0, 0, 0)");
+  for (const 选 of [".notice-item", ".notice-main", ".notice-ic"]) expect(await 项.first().locator(选).first().evaluate((e) => getComputedStyle(e).borderTopWidth).catch(() => "0px")).toBe("0px");
+  // 顶上「全部 / 未读」：切到未读只剩没读的
+  await page.getByRole("tab", { name: /^未读/ }).click();
+  await expect.poll(() => 项.count()).toBe(2);
+  await page.getByRole("tab", { name: "全部" }).click();
+  await expect.poll(() => 项.count()).toBe(3);
   expect(await 窗<string[]>(page, "__调")).toEqual(["读"]);
   expect(errors).toEqual([]); await page.close();
 });
@@ -214,7 +232,7 @@ it("全部已读：红数没了、按钮变灰、蓝点没了", async () => {
   await expect.poll(() => page.locator(".notice-item.unread").count()).toBe(0);
   expect(await 铃(page).getAttribute("aria-label")).toBe("通知");
   // 红数退场有个缩小动画：等它走完
-  await expect.poll(() => page.locator(".ant-badge-count:visible").count()).toBe(0);
+  await expect.poll(() => page.locator(".notice-bell-badge .ant-badge-dot:visible").count()).toBe(0);
   expect(await 全.isDisabled()).toBe(true);
   expect(await 窗<string[]>(page, "__调")).toEqual(["读", "全部"]);
   await page.close();
@@ -349,11 +367,11 @@ it("初始未读晚到（11-26 layout 不等这个数）：铃铛先出、不带
   const { page, errors } = await 打开(三条, { 晚: true });
   try {
     expect(await 铃(page).getAttribute("aria-label")).toBe("通知");
-    expect(await page.locator(".notice-bell-badge .ant-badge-count").count()).toBe(0);
+    expect(await page.locator(".notice-bell-badge .ant-badge-dot").count()).toBe(0);
     const 前 = await 铃(page).boundingBox();
     await page.evaluate(() => (window as unknown as { __给: (n: number) => void }).__给(2));
     await expect.poll(() => 铃(page).getAttribute("aria-label")).toBe("通知，2 条未读");
-    expect(await page.locator(".notice-bell-badge .ant-badge-count").count()).toBe(1);
+    expect(await page.locator(".notice-bell-badge .ant-badge-dot").count()).toBe(1);
     expect(await 铃(page).boundingBox()).toEqual(前);
     // 之后照旧以自己问到的为准：点开抽屉、点一条，红数减一
     await 铃(page).click();
@@ -413,5 +431,35 @@ it("[E-599 二] 不改理由、直接交：提交的是默认理由", async () =
     await page.getByRole("dialog", { name: "驳回这条恢复申请" }).getByRole("button", { name: "驳回并通知申请人" }).click();
     await page.getByTestId("notice-reject-done").waitFor();
     expect((await 窗<string[]>(page, "__调")).filter((x) => x.startsWith("驳回"))).toEqual(["驳回:c1|该客户已核实为无效，不予恢复"]);
+  } finally { await page.close(); }
+});
+
+it("[12-06] 库里残留的「挂靠」kind 和旧文案：抽屉里整页不出现「挂靠」，标签是「重复客户处理」", async () => {
+  const 行们 = [
+    { id: "g1", kind: "挂靠", title: "挂靠申请的审批人已停用，转给你审批：客户「甲」", body: "李四 申请挂靠 张三 负责的这位客户，原审批人已停用。到「挂靠申请」里批准或拒绝", link: "/projects/attach", read: false, createdAt: 刚才(60 * 24 * 3) },
+    { id: "g2", kind: "挂靠", title: "查看申请已批准：客户「乙」", body: "张三 批准了。客户负责人不变，点这条通知，打开这家客户的只读卡", link: "/projects/attach", read: true, createdAt: 刚才(5) },
+  ];
+  const { page } = await 打开(行们, { width: 1280, 减弱: true });
+  try {
+    await 铃(page).click();
+    await page.locator(".notice-item").first().waitFor();
+    const 页 = await page.locator("body").innerText();
+    expect(页).not.toContain("挂靠");
+    // 12-07 起类型标签是 aria-hidden 的首字头像（kind 映射后为「重复客户处理」→「重」）
+    expect(await page.locator(".notice-item .notice-ic").allInnerTexts()).toEqual(["重", "重"]);
+    expect(页).toContain("申请查看 张三 负责的这位客户");
+    expect(await page.locator("body").innerHTML()).not.toContain("挂靠");
+  } finally { await page.close(); }
+});
+
+it("[12-06] 非挂靠种类、正文含「挂靠」的通知原样显示", async () => {
+  const 行们 = [{ id: "n1", kind: "跟进提醒", title: "资质挂靠客户待跟进", body: "客户在问车辆挂靠的事", link: "/customers/c1", read: false, createdAt: 刚才(5) }];
+  const { page } = await 打开(行们, { width: 1280, 减弱: true });
+  try {
+    await 铃(page).click();
+    await page.locator(".notice-item").first().waitFor();
+    const 页 = await page.locator("body").innerText();
+    expect(页).toContain("资质挂靠客户待跟进");
+    expect(页).toContain("车辆挂靠的事");
   } finally { await page.close(); }
 });

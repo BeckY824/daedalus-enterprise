@@ -1,10 +1,11 @@
 "use client";
 
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { LeftOutlined, RightOutlined } from "@ant-design/icons";
 import { Tag } from "antd";
 import { categorical, palette } from "@/lib/palette";
 import { 阶段们 } from "@/lib/project/nodes";
+import { useNarrow } from "@/lib/roster";
 import { 显示节点名, type 阶段字典 } from "@/lib/project/stage-dict";
 
 /** 三大阶段的颜色，和数据页项目统计（overview/ProjectStatsView.tsx）同一套 */
@@ -29,7 +30,10 @@ const 勾 = <svg className="proj-stage-tick" viewBox="0 0 12 12" aria-hidden foc
 /** 系统开了「减弱动态」：滚动不平滑 */
 import { 少动 } from "@/lib/reduced-motion";
 
-export default function ProjectStages({ 字典, 所在阶段, 所在进程, 后售 = false, 结局, 结局色, 成功交付, 动作, 提示, 卡头, 不摆阶段页签 = false }: {
+/** 「已停留 N 天」：0 天写「今天刚进」 */
+export const 停留字 = (天: number) => (天 > 0 ? `已停留 ${天} 天` : "今天刚进");
+
+export default function ProjectStages({ 字典, 所在阶段, 所在进程, 后售 = false, 结局, 结局色, 成功交付, 动作, 提示, 卡头, 不摆阶段页签 = false, 停留天数 }: {
   字典: 阶段字典;
   所在阶段: string;
   /** 存的节点名（本套名）：按它在节点表里找当前格。别传显示名（后售培育不在节点表里，找不到就不亮） */
@@ -49,19 +53,29 @@ export default function ProjectStages({ 字典, 所在阶段, 所在进程, 后�
    * 页签的状态和逻辑都还在，传 false 就回来；独立项目详情页照旧摆
    */
   不摆阶段页签?: boolean;
+  /** 当前节点已停留几天（服务端按自然日算好，0 = 今天刚进）；当前那一步写「已停留 N 天」，没给 = 不写 */
+  停留天数?: number;
 }) {
   const [看, set看] = useState(所在阶段);
   const 签们 = useRef<(HTMLButtonElement | null)[]>([]);
   const 所在序 = 阶段们.indexOf(所在阶段 as never);
   const 看序 = 阶段们.indexOf(看 as never);
   const 节点们 = 字典.节点们[看 as (typeof 阶段们)[number]] ?? [];
-  const 当前序 = 看 === 所在阶段 ? 节点们.indexOf(所在进程) : -1;
+  // 传进来的可能是存的名，也可能是显示名（改名过的叫法、后售培育）：两种都认，认不出才是 -1
+  const 当前序 = 看 === 所在阶段 ? (() => { const i = 节点们.indexOf(所在进程); return i >= 0 ? i : 节点们.findIndex((n) => 显示节点名(n, 后售, 字典) === 所在进程); })() : -1;
   const 态 = (i: number): "done" | "cur" | "todo" =>
     看序 < 所在序 || (看 === 所在阶段 && (成功交付 || i < 当前序)) ? "done" : 看 === 所在阶段 && i === 当前序 ? "cur" : "todo";
   // A-12：线索、商机走成的那个出口（已转商机 / 商机赢单）挂在节点列表末尾；项目已经到了后面的阶段 = 走过了
   // 11-01 答复 #7：订单也挂走成的出口（企业版 交付结清），交付了才打勾
   const 出口 = 看 === "线索" || 看 === "商机" || 看 === "订单" ? 字典.出口们[看][0].叫法 : null;
   const 出口走过 = 看 === "订单" ? 成功交付 : 看序 < 所在序;
+  /* 窄宽（≤ 767，手机）：步骤只摆当前一步和前后各一步，其余各折成一个「…」（点不开，悬停 / 读屏说被折起的节点名）；
+     看别的阶段（没有当前）不折，照旧横滑 */
+  const 窄 = useNarrow("(max-width: 767px)");
+  const 折 = 窄 && 节点们.length > 3;
+  // 没有当前（当前序 < 0：看的是别的阶段、字典里找不到当前节点）：只摆第一步和最后一步，中间折成「…」
+  const 摆 = (i: number) => !折 || (当前序 >= 0 ? Math.abs(i - 当前序) <= 1 : i === 0 || i === 节点们.length - 1);
+  const 折起 = (头: number, 尾: number) => 节点们.slice(头, 尾).map((n) => 显示节点名(n, 后售, 字典)).join("、");
 
   /* 11-12 分段滑块（参考稿 A）：灰槽里每个进程等宽一格，一块白浮片垫在「当前」下面，当前换了就滑过去。
      一排放不下就横向滚（触控板、滚轮、两头的小箭头）；打开 / 换页签时把「当前」滚到中间。
@@ -98,11 +112,13 @@ export default function ProjectStages({ 字典, 所在阶段, 所在进程, 后�
     放浮片(同页签);
     const 当前 = ol.querySelector<HTMLElement>("[aria-current=step]");
     // 只动这一排的 scrollLeft，不用 scrollIntoView（那会连带整页滚）；同一页签里换了当前才平滑滚，减弱动态时直接到
-    const 到 = 当前 ? 当前.offsetLeft - (ol.clientWidth - 当前.offsetWidth) / 2 : 0;
+    // 右端有 sticky 的出口（叠在节点上）：居中时可见宽扣掉出口，当前格（带「已停留 N 天」）才不被出口盖住（2-二-2a）
+    const 出口宽 = ol.querySelector<HTMLElement>(":scope > .proj-stage-exit")?.offsetWidth ?? 0;
+    const 到 = 当前 ? 当前.offsetLeft - (ol.clientWidth - 出口宽 - 当前.offsetWidth) / 2 : 0;
     if (同页签 && 当前 && !少动()) ol.scrollTo({ left: 到, behavior: "smooth" });
     else ol.scrollLeft = 到;
     量滚();
-  }, [看, 当前序, 量滚, 放浮片]);
+  }, [看, 当前序, 折, 量滚, 放浮片]);
   useEffect(() => {
     const ol = 排.current;
     if (!ol) return;
@@ -113,7 +129,7 @@ export default function ProjectStages({ 字典, 所在阶段, 所在进程, 后�
     let 还在 = true;
     document.fonts?.ready.then(() => { if (还在) 放浮片(false); });
     return () => { 还在 = false; 看尺寸.disconnect(); };
-  }, [看, 节点们.length, 量滚, 放浮片]);
+  }, [看, 节点们.length, 折, 量滚, 放浮片]);
   useEffect(() => {
     const ol = 排.current;
     if (!ol) return;
@@ -175,24 +191,34 @@ export default function ProjectStages({ 字典, 所在阶段, 所在进程, 后�
           <li className="proj-stage-thumb" ref={浮片} role="presentation" aria-hidden data-on="0" />
           {节点们.map((n, i) => {
             const t = 态(i);
+            if (!摆(i)) return null;
+            const 左折 = 折 && i > 0 && !摆(i - 1);
+            const 右折 = 折 && i < 节点们.length - 1 && !节点们.slice(i + 1).some((_, k) => 摆(i + 1 + k));
+            let 左头 = i;
+            if (左折) while (左头 > 0 && !摆(左头 - 1)) 左头--;
             return (
-              <li key={n} className={`proj-stage-node is-${t}`} aria-current={t === "cur" ? "step" : undefined}>
+              <Fragment key={n}>
+              {左折 && <li className="proj-stage-more" title={折起(左头, i)}>…<span className="sr-only">（前面还有 {i - 左头} 步：{折起(左头, i)}）</span></li>}
+              <li className={`proj-stage-node is-${t}`} aria-current={t === "cur" ? "step" : undefined}>
                 <span className="proj-stage-mark" aria-hidden>{t === "done" && 勾}</span>
                 <span className="proj-stage-name" title={显示节点名(n, 后售, 字典)}>{显示节点名(n, 后售, 字典)}</span>
                 {t === "cur" && <span className="sr-only">（当前）</span>}
+                {t === "cur" && !结局 && 停留天数 !== undefined && <span className="proj-stage-stay">{停留字(停留天数)}</span>}
                 {t === "cur" && 结局 && <Tag color={结局色} style={{ marginInlineEnd: 0 }}>{结局}</Tag>}
               </li>
+              {右折 && <li className="proj-stage-more" title={折起(i + 1, 节点们.length)}>…<span className="sr-only">（后面还有 {节点们.length - i - 1} 步：{折起(i + 1, 节点们.length)}）</span></li>}
+              </Fragment>
             );
           })}
+          {/* 出口（已转商机 / 商机赢单 / 交付结清）是这排的最右一格：不是流程里的一步，浮片不会落上去，只在走过时打勾 */}
+          {出口 && (
+            <li className={`proj-stage-exit is-${出口走过 ? "done" : "todo"}`} title={出口}>
+              <span className="proj-stage-mark" aria-hidden>{出口走过 && 勾}</span>
+              <span className="proj-stage-name">{出口}</span>
+            </li>
+          )}
         </ol>
         {能滚.右 && <button type="button" className="proj-stage-scroll is-r" aria-label="往右看节点" onClick={() => 滚一下(1)}><RightOutlined /></button>}
-        {/* 出口（已转商机 / 商机赢单 / 交付结清）不是流程里的一步：放在槽外右边单独一颗描边胶囊，浮片不会落到它上面 */}
-        {出口 && (
-          <div className={`proj-stage-exit is-${出口走过 ? "done" : "todo"}`} title={出口}>
-            <span className="proj-stage-mark" aria-hidden>{出口走过 && 勾}</span>
-            <span className="proj-stage-name">{出口}</span>
-          </div>
-        )}
         </div>
         {成功交付 && 看 === 所在阶段 && 结局 && <div className="proj-stage-note"><Tag color={结局色}>{结局}</Tag></div>}
       </div>

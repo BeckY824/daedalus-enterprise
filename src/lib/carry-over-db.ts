@@ -306,7 +306,7 @@ export type 带走的 = {
   转方式?: string[];
   /** 公海领取 / 分配时给零项目客户补的潜客培育项目（M-公海-14，nurture.ts 零项目客户补潜客培育）：撤销时没动过的整条删掉 */
   培育?: string[];
-  /** 市场转给销售时客户分配空着、补了「非自持」的客户：撤销还成空 */
+  /** 市场转给销售时客户分配空着、补了「指定分配」的客户：撤销还成空 */
   补分配?: string[];
   /** 市场转给销售时从潜客培育推进线索验证的项目（market-assign-node.ts）：撤销推回潜客培育 */
   推节点?: string[];
@@ -438,6 +438,35 @@ export async function 还带过来的活(tx: Prisma.TransactionClient, 带: 带�
   const 待办们 = new Set((await 分段查(带.待办, (段) => tx.task.findMany({ where: { id: { in: 段 }, ownerId: 现, done: false }, select: { id: true, customerId: true, title: true, carriedFrom: true } }))).filter((t) => t.customerId && 这几位.has(t.customerId)).filter((t) => 是将回收提醒(t.title) || (!!还给名 && t.carriedFrom === 还给名) || !还给名).map((t) => t.id));
   for (const [标, ids] of 分(带.计划.filter((id) => 计划们.has(id)))) for (const 段 of 分片(ids)) await tx.followPlan.updateMany({ where: { id: { in: 段 }, ownerId: 现, done: false }, data: { ownerId: 还给, carriedFrom: 标 } });
   for (const [标, ids] of 分(带.待办.filter((id) => 待办们.has(id)))) for (const 段 of 分片(ids)) await tx.task.updateMany({ where: { id: { in: 段 }, ownerId: 现, done: false }, data: { ownerId: 还给, carriedFrom: 标 } });
+}
+
+/** 重建「这次转让带走的」时，转让痕和换负责人记录之间允许差的毫秒数（同一笔事务里先转项目、后记换负责人，时刻差几毫秒） */
+const 重建窗毫秒 = 120_000;
+
+/**
+ * 第三方撤回（条线总管理，P-转-59）拿不到浏览器带回的「带过来」清单，服务端重建（M-公海-48「撤销 = 没发生过」）：
+ *   - 计划 / 待办：现在还归接手方、没做完、carriedFrom = 原负责人姓名、且是转让那一刻之后才写的（更新时刻不早于转让前窗口）；
+ *     转让之前就在接手方名下的（carriedFrom 空或别人）不动；接手方之后改走了负责人的，归属对不上，也不动。将回收提醒转让时不标 carriedFrom，不还
+ *   - 项目：现在还归接手方、没进公海，且最近一行「转给接手方」的转让痕落在转让时刻前后窗口内、从原负责人或别的同事手里转来（还项目 按痕各还各的）
+ * 项目转让痕只认发起人做的（操作人 = 发起人）：窗口内别人另做的转让不还
+ * 注意：重建还原后 carriedFrom 会被清空（发起人自撤会恢复转让前的 carriedFrom 标记，这里拿不到转让前的值）
+ * 返回的结构可直接交给 还带过来的活 / 还项目；发起人自撤（撤销改负责人）仍用浏览器带回的清单，行为不变
+ */
+export async function 重建带走的(tx: Prisma.TransactionClient, customerId: string, 原负责人: string, 接手方: string, 转让时刻: Date, 发起人: string): Promise<带走的> {
+  const 名 = (await tx.user.findUnique({ where: { id: 原负责人 }, select: { name: true } }))?.name;
+  const 起 = new Date(转让时刻.getTime() - 重建窗毫秒);
+  const 计划 = 名 ? (await tx.followPlan.findMany({ where: { customerId, ownerId: 接手方, done: false, carriedFrom: 名, updatedAt: { gte: 起 } }, select: { id: true } })).map((x) => x.id) : [];
+  const 待办 = 名 ? (await tx.task.findMany({ where: { customerId, ownerId: 接手方, done: false, carriedFrom: 名, updatedAt: { gte: 起 } }, select: { id: true } })).map((x) => x.id) : [];
+  const 止 = new Date(转让时刻.getTime() + 重建窗毫秒);
+  const 候选 = await tx.project.findMany({ where: { customerId, ownerId: 接手方, pooledAt: null }, select: { id: true } });
+  const 项目: string[] = [];
+  for (const 段 of 分片(候选.map((p) => p.id), 400)) {
+    const 痕们 = await tx.projectNodeLog.findMany({ where: { projectId: { in: 段 }, kind: "transfer", toOwnerId: 接手方, userId: 发起人 }, select: { projectId: true, at: true, id: true }, orderBy: [{ at: "desc" }, { id: "desc" }] });
+    const 最近 = new Map<string, Date>();
+    for (const l of 痕们) if (!最近.has(l.projectId)) 最近.set(l.projectId, l.at);
+    for (const [id, at] of 最近) if (at >= 起 && at <= 止) 项目.push(id);
+  }
+  return { 计划, 待办, 商机: [], 项目 };
 }
 
 export function 不跟着转的提醒(kind: 换负责人种类): Prisma.TaskWhereInput[] {

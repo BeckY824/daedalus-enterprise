@@ -4,6 +4,7 @@
  *   - 窄了只留主按钮，其余收进「更多」；宽的时候三颗都在、没有「更多」
  *   - 点按钮开确认框，写理由继续持有不填理由不交；填了交上去调动作
  */
+import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
 import path from "node:path";
@@ -46,7 +47,7 @@ async function 开(w: number, AI: boolean, 条: unknown) {
   // 导航 56px；正文两边各 24 的留白；AI 栏开着再让出 360
   await page.route("http://tri.test/**", r => r.fulfill({ contentType: "text/html", body: `<meta charset='utf-8'><body style='margin:0;display:flex'><nav style='width:56px;flex:none'></nav><main style='flex:1;min-width:0;padding:0 24px'><div id='root'></div></main>${AI ? "<aside style='width:360px;flex:none'></aside>" : ""}</body>` }));
   await page.goto("http://tri.test/c");
-  await page.addStyleTag({ path: path.resolve("src/app/globals.css") });
+  await page.addStyleTag({ content: 读全局样式() });
   await page.addScriptTag({ content: bundle });
   await page.evaluate((x) => (window as unknown as { __画: (x: unknown) => void }).__画(x), 条);
   await page.locator("[data-testid=tri-state-bar]").waitFor();
@@ -61,13 +62,16 @@ it("1024 / 1280 / 1366、AI 栏开关：一行、不撑出、文字省略、按�
       const 条 = document.querySelector<HTMLElement>("[data-testid=tri-state-bar]")!;
       const 字 = 条.querySelector<HTMLElement>(".tri-tx")!;
       const b = 条.getBoundingClientRect();
-      const 钮 = [...条.querySelectorAll<HTMLElement>("button")].filter((el) => el.offsetParent !== null).map((el) => {
+      const 钮 = [...条.querySelectorAll<HTMLElement>("button")].filter((el) => el.offsetParent !== null && !el.classList.contains("sc-info")).map((el) => {
         const r = el.getBoundingClientRect();
         return { 字: el.textContent, 在屏内: r.left >= 0 && r.right <= 屏 + 1, 点得中: el.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)), 一行: r.height < 34 };
       });
-      return { 页: document.documentElement.scrollWidth <= 屏, 条在屏内: b.right <= 屏 + 1, 一行: b.height < 48, 不撑出: 条.scrollWidth <= 条.clientWidth + 1, 省略: 字.scrollWidth > 字.clientWidth, 有title: !!字.title, 宽: b.width, 钮 };
+      return { 页: document.documentElement.scrollWidth <= 屏, 条在屏内: b.right <= 屏 + 1, 一行: b.height < 48, 不撑出: 条.scrollWidth <= 条.clientWidth + 1, 省略: 字.scrollWidth > 字.clientWidth, // 方案 C（12-07）：文字上不再挂原生 title，说明收进「处理规则 ⓘ」，ⓘ 在屏内、点得中（下面再悬停看浮层里有全文）
+        有title: (() => { const i = 条.querySelector<HTMLElement>("[data-testid=tri-state-rules]"); if (!i) return false; const r = i.getBoundingClientRect(); return !字.title && r.left >= 0 && r.right <= 屏 + 1 && i.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)); })(), 宽: b.width, 钮 };
     });
     const 名 = `${w} 宽 AI${AI ? "开" : "关"}`;
+    await page.getByTestId("tri-state-rules").hover();
+    await page.locator(".ant-tooltip:not(.ant-tooltip-hidden)").filter({ hasText: "到期该进公海" }).waitFor();
     expect(量.页, 名).toBe(true);
     expect(量.条在屏内 && 量.一行 && 量.不撑出 && 量.省略 && 量.有title, 名).toBe(true);
     expect(量.钮.every((x) => x.在屏内 && x.点得中 && x.一行), `${名} ${JSON.stringify(量.钮)}`).toBe(true);

@@ -35,7 +35,7 @@ import { 入口建档向导 } from "@/lib/enterprise/dupe-ledger";
 import { 验联系人号码们, 号码种类表, 种类叫法, type 验好的行 } from "@/lib/enterprise/customer-v2-db";
 import { 每人最多号码 } from "@/lib/enterprise/customer-v2";
 import type { Prisma } from "@/generated/prisma";
-import { 登记接着建, 记联系人带号 } from "@/lib/project/hook";
+import { 登记接着建, 记联系人带号, 记接着号们 } from "@/lib/project/hook";
 import { 市场判定闸, 落市场判定, 市场判定终止 } from "@/lib/enterprise/market-judge-entry";
 import { 合成建档提示, 判不合格 } from "@/lib/enterprise/market-judge-core";
 import { 签首条附件票 } from "@/lib/enterprise/first-follow-ticket";
@@ -53,11 +53,12 @@ import { 勾已开票 } from "@/lib/project/invoiced";
 import { 标提成已线下结清, 判待判定提成, type 判定选择 } from "@/lib/project/commission-offline";
 import { 切金额待核 } from "@/lib/project/amount-pending";
 import { 核无效原因附件, 需附件的无效原因, 凭证附件编号 } from "@/lib/enterprise/invalid-attach-gate";
-import { 读必填数据, 有效沟通差of, 往前推不给, 能改节点, 上级只推, 直属才推, 只有负责人改进程, 改节点, 终止进程, 勾交付, 加角色, 改角色, 加异常类别, 改异常类别, 删项目, 交付项们, 改项目, type 编辑项目改动, 加组员, 回邀请, 换组员角色, 移出组员, 放回公海, 领取公海项目, 持有上限起点, 写前核上限, 整批超上限, 记项目沟通, 超时预览, 公海超时收回, 超时成员线, 超时线, 补回收起点留痕, 回收认的最近跟进, 能管项目, 能改项目下一步时间, type 交付项 } from "@/lib/project/db";
+import { 读必填数据, 有效沟通差of, 往前推不给, 能改节点, 上级只推, 直属才推, 只有负责人改进程, 改节点, 终止进程, 勾交付, 加角色, 改角色, 加异常类别, 改异常类别, 删项目, 交付项们, 改项目, type 编辑项目改动, 加组员, 回邀请, 申请入组, 批入组申请, 撤回入组申请, 换组员角色, 移出组员, 放回公海, 领取公海项目, 持有上限起点, 写前核上限, 整批超上限, 记项目沟通, 超时预览, 公海超时收回, 超时成员线, 超时线, 补回收起点留痕, 回收认的最近跟进, 能管项目, 能改项目下一步时间, type 交付项 } from "@/lib/project/db";
 import { 合上改动, 三态改动摘要, 负责人可推, type 规则改动 } from "@/lib/project/org-rules";
 import { 组织规则改动摘要 } from "@/lib/project/org-rules-diff";
 import { 读组织规则, 生效组织规则, 存组织规则 } from "@/lib/project/org-rules-store";
 import { 企业版 } from "@/lib/enterprise/switch";
+import { 能力, 能力表 } from "@/lib/capability";
 import { 不能新建项目话 } from "@/lib/enterprise/permissions";
 import { 看全部 } from "@/lib/team-scope";
 import { 是历史成交无合同 } from "@/lib/project/system-created";
@@ -71,7 +72,7 @@ import { 指定问题 } from "@/lib/enterprise/assign-eta";
 import { 新建指定方向挡 } from "@/lib/enterprise/assign-direction-pick";
 import { 记这个项目的自动推进, 客户存了推项目 } from "@/lib/project/auto-advance";
 import { 记新建指定分配 } from "@/lib/enterprise/direct-assign";
-import { 分给你通知, 项目分给你通知, 验证待办通知, 邀请通知, 转项目通知, 卡点发布通知, 项目被删通知, 项目放回公海通知, 市场改分通知 } from "@/lib/enterprise/notice-sources";
+import { 分给你通知, 项目分给你通知, 验证待办通知, 邀请通知, 入组申请通知, 入组申请结果通知, 转项目通知, 卡点发布通知, 项目被删通知, 项目放回公海通知, 市场改分通知 } from "@/lib/enterprise/notice-sources";
 import { 算市场转客户, 转客户给销售 } from "@/lib/enterprise/market-transfer";
 import { 市场分配进线索验证 } from "@/lib/enterprise/market-assign-node";
 import { 超时回收日, 超时起点, 节点超时天数, 计时起点, 记沟通要下一步时间 } from "@/lib/project/timeout";
@@ -140,6 +141,10 @@ function 向导号们(input: Pick<建档向导输入, "客户" | "联系人">): 
   const WA = [input.客户.extra?.whatsapp, ...行们.filter((r) => r?.kind === "whatsapp").map((r) => r.value)]
     .filter((x): x is string => typeof x === "string" && !!x.trim()).map((whatsapp) => ({ whatsapp }));
   return [...[input.客户.phone, 企号, input.联系人?.phone, ...手机行].filter((x): x is string => typeof x === "string" && !!x.trim()), ...WA];
+}
+/** 向导号们 里的字符串号码（名字放行核本次提交的全部号码用，WhatsApp 不算；服务端自己算，不信前端直交） */
+function 向导号字们(input: Pick<建档向导输入, "客户" | "联系人">): string[] {
+  return 向导号们(input).filter((x): x is string => typeof x === "string");
 }
 /**
  * 新建弹窗没开「项目」开关（P-界面-36，11-15）：只建客户、主要联系人和首条沟通（团队版算客户沟通；企业版挂在新客户自带的潜客培育项目上，11-17）。
@@ -335,6 +340,7 @@ export async function 建档向导(输入: 建档向导输入) {
     }));
     // 联系人带着号：第一行可以空着（M-必填-01 任一联系方式；只有座机这类占不了企业号码的号也能建）。第一行的号建好也记到主要联系人（saveCustomer，E-260）
     if (号码行?.有) 记联系人带号(接着);
+    记接着号们(接着, 向导号字们(input));
     let r: Awaited<ReturnType<typeof saveCustomer>>;
     try {
       // 新客户的业务线跟项目走（客户那一步没另选时；交了个空的也算没选，M-必填-13）。
@@ -528,6 +534,7 @@ async function 只建客户写(me: Awaited<ReturnType<typeof requireUser>>, 输�
     await 记别的号行(tx, customerId, 建了.contactId ?? null, 别的号行);
   }));
   if (号码行?.有) 记联系人带号(接着);
+  记接着号们(接着, 向导号字们({ 客户, 联系人: 输入.联系人 }));
   let r: Awaited<ReturnType<typeof saveCustomer>>;
   try {
     // 项目分配里的 下一步已填 只认服务端按首条沟通的下一步算的（E-951 市场判定要看），浏览器交的盖掉
@@ -1181,8 +1188,15 @@ export async function 加项目组员(projectId: string, userId: string, roleId?
     if (!(await 开着())) return 没开;
     const r = await 加组员(me, projectId, userId, roleId);
     if (r.ok) {
-      const 邀请 = 企业版() && userId !== me.id;
-      await recordAudit({ user: me, action: "create", entity: "ProjectMember", entityId: projectId, summary: `${邀请 ? "邀请进" : "加进"}${await 组员说法(projectId, userId)}` });
+      const 邀请 = 企业版() && userId !== me.id && !r.批申请于;
+      if (r.批申请于) {
+        // 负责人拉申请人 = 批准入组申请：留痕、通知同批申请一样发「通过了」，不发「邀请」
+        await recordAudit({ user: me, action: "update", entity: "ProjectMember", entityId: projectId, summary: `批准${await 组员说法(projectId, userId)}加入` });
+        const p = await 看全部(() => prisma.project.findUnique({ where: { id: projectId }, select: { name: true } }));
+        await 入组申请结果通知(projectId, userId, p?.name ?? "", true, r.批申请于);
+      } else {
+        await recordAudit({ user: me, action: "create", entity: "ProjectMember", entityId: projectId, summary: `${邀请 ? "邀请进" : "加进"}${await 组员说法(projectId, userId)}` });
+      }
       if (邀请) await 邀请通知(me, projectId, userId);
       刷新项目(projectId);
     }
@@ -1204,6 +1218,51 @@ export async function 回项目邀请(memberId: string, 同意: boolean) {
     // 同意了：给项目页会跳去的地址（加入以后现算，跳转优化 PR-A：打开项目不经过 /projects/<id> 的重定向那段空白）
     const 去 = r.ok && r.projectId && 同意 === true ? (await 项目链接们(me, [r.projectId])).get(r.projectId) : undefined;
     if (去 && !去.startsWith("/projects/")) return { ok: true as const, 去 };
+    return r.ok ? { ok: true as const } : r;
+  } catch (e) { return 不在了(e); }
+}
+
+/** 企业版：销售教练（含叠在别的角色上的）在看得到、不在组的项目上申请入组，项目负责人收到通知后批 */
+export async function 申请入项目组(projectId: string) {
+  try {
+    const me = await requireUser();
+    if (!(await 开着())) return 没开;
+    const r = await 申请入组(me, projectId);
+    if (r.ok && r.负责人 && r.申请于) {
+      await recordAudit({ user: me, action: "create", entity: "ProjectMember", entityId: projectId, summary: `申请加入${await 组员说法(projectId, me.id)}` });
+      await 入组申请通知(me, projectId, r.负责人, r.项目名 ?? "", r.申请于);
+      刷新项目(projectId);
+    }
+    return r.ok ? { ok: true as const } : r;
+  } catch (e) { return 不在了(e); }
+}
+
+/** 企业版：项目负责人批准 / 拒绝入组申请（批准 = 进组，同被邀请同意） */
+export async function 批项目入组申请(memberId: string, 同意: boolean) {
+  try {
+    const me = await requireUser();
+    if (!(await 开着())) return 没开;
+    if (!能力(能力表.项目)) return { ok: false as const, error: "入组申请是企业版的功能" };
+    const r = await 批入组申请(me, memberId, 同意 === true);
+    if (r.ok && r.projectId && r.申请人 && r.申请于) {
+      await recordAudit({ user: me, action: "update", entity: "ProjectMember", entityId: r.projectId, summary: `${同意 === true ? "批准" : "拒绝"}${await 组员说法(r.projectId, r.申请人)}加入` });
+      await 入组申请结果通知(r.projectId, r.申请人, r.项目名 ?? "", 同意 === true, r.申请于);
+      刷新项目(r.projectId);
+    }
+    return r.ok ? { ok: true as const } : r;
+  } catch (e) { return 不在了(e); }
+}
+
+/** 企业版：申请人撤回自己还没处理的入组申请（P-教练-28 申请人撤回；与负责人批同时来，谁先落库谁算，见 撤回入组申请） */
+export async function 撤回项目入组申请(projectId: string) {
+  try {
+    const me = await requireUser();
+    if (!(await 开着())) return 没开;
+    const r = await 撤回入组申请(me, projectId);
+    if (r.ok) {
+      await recordAudit({ user: me, action: "delete", entity: "ProjectMember", entityId: projectId, summary: `撤回加入${await 组员说法(projectId, me.id)}的申请` });
+      刷新项目(projectId);
+    }
     return r.ok ? { ok: true as const } : r;
   } catch (e) { return 不在了(e); }
 }

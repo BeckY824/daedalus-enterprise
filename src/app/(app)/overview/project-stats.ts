@@ -16,6 +16,7 @@ import { 后售培育名, 同名们 } from "@/lib/project/stage-dict";
 import { 线索流失细分详, 细分候选行 } from "@/lib/enterprise/lost-split";
 import { 重复线索名们 } from "@/lib/enterprise/cust-status-auto-db";
 import { 隐藏潜客培育开着 } from "@/lib/project/first-node-db";
+import { 统计起算条件 } from "@/lib/enterprise/stats-start";
 
 /**
  * 企业版只用项目时「数据」页的数（10-26 用户：「「数据」页改成按项目统计」，线索 / 商机 / 订单是项目的三大阶段）。
@@ -233,12 +234,14 @@ export async function 项目现在(本位币: string, 只看?: 只看谁, 批次
   const 谁的 = 只看 === undefined ? undefined : await 这些人的(只看);
   // 导入批次（11-19，import-batch.ts）：只看 / 排掉某一批，所有项目的数都套上；不给 = 全部，和原来一样
   const 批 = 批次条件(批次);
+  // 统计起算日（T-0220）：建档在起算日前的只留存、不进数；没设 = 不加条件
+  const 起算 = await 统计起算条件();
   // 待认领按人怎么算还没定（E-564）：数据页按人排待认领 = false 只在「按人」那几列剔除（阶段分布照算），true 时整个范围都排掉
   const 排 = 数据页按人排待认领 ? { NOT: 待认领条件() } : undefined;
-  const 范围 = 并条件(谁的, 不进统计, 批, 排);
+  const 范围 = 并条件(谁的, 不进统计, 批, 排, 起算);
   // 历史分析的项目被人领走、还在推的（领客户时一起带走的进行中项目）：是这个人手上真在跟的，只进阶段 / 节点 / 按人 / 外币（同 持有数、复盘「在跟」），
   // 结局、公海、漏斗、线索瀑布、线索转商机照样不算
-  const 在跟条件 = 并条件(谁的, 批, { result: null, pooledAt: null, NOT: 数据页按人排待认领 ? [仅记录用的, 待认领条件()] : 仅记录用的 });
+  const 在跟条件 = 并条件(谁的, 批, 起算, { result: null, pooledAt: null, NOT: 数据页按人排待认领 ? [仅记录用的, 待认领条件()] : 仅记录用的 });
   const 键 = ["phase", "node", "result", "currency", "ownerId"] as const;
   // 金额按「合计金额」（订单展示金额，历史成交・无合同记 0）（订单阶段取合同金额 + 合同币种，空才取金额，lib/project/order-amount.ts）合计，币种也是展示币种
   const 数组 = async (where: Prisma.ProjectWhereInput) => (await 按展示金额分组(prisma, where, 键)) as unknown as (分组 & { currency: string; ownerId: string; _sum: { amount: number | null } })[];
@@ -453,11 +456,12 @@ export async function 项目一段(from: Date, to: Date, 粒: 粒度, 本位币:
   const 字典 = 字典of(企业版());
   const 隐藏培育 = await 隐藏潜客培育开着();
   const 批 = 批次条件(批次);
+  const 起算 = await 统计起算条件();
   const 段 = { gte: from, lte: to };
   // 同 项目现在：按人看时公海里的不算在谁头上（线索瀑布除外，它要数退回公海的）
   const 负责 = 只看 === undefined ? {} : await 这些人的(只看);
   const 谁 = 只看 === undefined ? {} : { ownerId: 负责人是(只看), pooledAt: null };
-  const 新条件 = 并条件({ createdAt: 段, ...负责, ...不算补建 }, 批);
+  const 新条件 = 并条件({ createdAt: 段, ...负责, ...不算补建 }, 批, 起算);
   const [新全, 变, 结, 后售的, 流失] = await Promise.all([
     prisma.project.findMany({
       where: 新条件,
@@ -468,13 +472,13 @@ export async function 项目一段(from: Date, to: Date, 粒: 粒度, 本位币:
       where: {
         kind: "node", at: 段, OR: [{ fromPhase: "线索", toPhase: "商机" }, { fromPhase: "商机", toPhase: "订单" }],
         userId: 留痕不算历史分析.userId,
-        project: 并条件(留痕不算历史分析.project, 只看 === undefined ? undefined : 谁, 批),
+        project: 并条件(留痕不算历史分析.project, 只看 === undefined ? undefined : 谁, 批, 起算),
       },
       select: { projectId: true, fromPhase: true, at: true, project: { select: { ownerId: true, result: true } } },
       orderBy: { at: "asc" },
     }),
     // 结局按 closedAt 落段：历史分析回填的 closedAt 是当年的时间，不算（不然 2022–25 年各月凭空多出流失、丢单）
-    prisma.project.findMany({ where: 并条件({ result: { not: null }, closedAt: 段, ...谁, ...不进统计 }, 批), select: { id: true, ownerId: true, result: true, closedAt: true, amountPending: true, ...合计金额列 } }),
+    prisma.project.findMany({ where: 并条件({ result: { not: null }, closedAt: 段, ...谁, ...不进统计 }, 批, 起算), select: { id: true, ownerId: true, result: true, closedAt: true, amountPending: true, ...合计金额列 } }),
     // 线索瀑布的后售培育那行（后售行名）：这一段新建的里落在 后售那片 的（线索 · 潜客培育这一格、有没有结局都算，同 项目现在），条件版一句取 id、不按行查
     后售那片().then((后) => prisma.project.findMany({ where: 并条件(新条件, 后), select: { id: true } })).then((rs) => new Set(rs.map((r) => r.id))),
     // 线索瀑布的流失拆项目合并 / 重复线索 / 判无效（P-界面-66，同 项目现在）

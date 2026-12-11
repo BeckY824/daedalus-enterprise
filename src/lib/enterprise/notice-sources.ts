@@ -489,6 +489,32 @@ async function 判无效结果通知(me: 人, org: Awaited<ReturnType<typeof 读
 
 /* ───────────────────────── 项目组邀请、转项目 ───────────────────────── */
 
+/** 教练申请入组（12-03）：告诉项目负责人，点进项目页（项目组卡里有「同意 / 拒绝」）或项目列表顶上批 */
+export async function 入组申请通知(me: 人, projectId: string, 负责人: string, 项目名: string, 申请于: number): Promise<void> {
+  await 稳("入组申请通知", async () => {
+    await notify([负责人], {
+      kind: "项目邀请",
+      title: `${me.name} 申请加入项目「${项目名}」的项目组`,
+      body: "在项目页的项目组里或项目列表顶上点同意 / 拒绝；7 天没处理会自动作废。",
+      link: `/projects/${projectId}`,
+      key: `apply:${projectId}:${me.id}:${申请于}`, // 按这次申请的时刻去重：同一次不重发，作废后再申请是新的一次
+    });
+  });
+}
+
+/** 入组申请的结果告诉申请的人 */
+export async function 入组申请结果通知(projectId: string, 申请人: string, 项目名: string, 同意: boolean, 申请于: number): Promise<void> {
+  await 稳("入组申请结果通知", async () => {
+    await notify([申请人], {
+      kind: "项目邀请",
+      title: `你加入项目「${项目名}」的申请${同意 ? "通过了" : "没有通过"}`,
+      body: 同意 ? "现在能在项目组里看到它。" : "需要的话可以再申请，或请负责人直接邀请你。",
+      link: 同意 ? `/projects/${projectId}` : "/projects",
+      key: `apply-r:${projectId}:${申请人}:${申请于}:${同意 ? 1 : 0}`,
+    });
+  });
+}
+
 export async function 邀请通知(me: 人, projectId: string, userId: string): Promise<void> {
   await 稳("邀请通知", async () => {
     if (userId === me.id) return;
@@ -654,6 +680,22 @@ export async function 交接通知(me: 人, handoverId: string, 事件: 交接�
     });
     if (事件 === "发起") return;
     await prisma.entNotice.updateMany({ where: { userId: h.toUserId, dedupeKey: `handover:${h.id}:发起`, readAt: null }, data: { readAt: new Date() } });
+    // F-077：确认时发现落空（客户在等确认期间已被自动流转走 / 退回公海 / 换了人），也给确认人自己留一条站内（飞书照开关）：
+    // 只在确认那一刻按事实发，上线前已在途的不补发；按这笔交接 id 去重（同一笔只有一个确认人、重复调用同一 key 只记一次）
+    if (事件 === "已确认" && 实转) {
+      const 总 = h.kind === "转让" ? 读ids(h.customerIds).length : 0;
+      const 落空 = h.kind === "转让" ? Math.max(0, 总 - 实转.length) : 离职实 && (离职实.跳过 || !离职实.段) ? 1 : 0;
+      if (落空) {
+        const 全空 = h.kind === "转让" ? !实转.length : !离职实?.段;
+        await notify([h.toUserId], {
+          kind: "交接",
+          title: 全空 ? `你确认的这笔交接落空了：客户在等确认期间已被转走或退回，没有转到你名下` : `你确认的这笔交接有 ${落空} 位客户落空：等确认期间已被转走或退回，没转到你名下`,
+          body: "可到客户列表看现在的负责人；需要的话请对方重新发起交接。",
+          link: "/customers",
+          key: `handover:${h.id}:落空`,
+        });
+      }
+    }
     if (事件 === "已确认" && !一位没转 && h.kind !== "离职" && ![me.id, h.byUserId].includes(h.fromUserId)) {
       await notify([h.fromUserId], { kind: "交接", title: `你名下的${几位}${客户名} 已交给 ${me.name}`, link: "/customers", key });
     }

@@ -45,8 +45,12 @@ const 不算列表页 = [
   "src/app/(app)/overview/BoardBlockers.tsx",
   // 设置里的成员、登录机器、操作日志：都是一页就放得下的小表，没有筛选分页批量
   "src/app/(app)/settings/MembersTab.tsx",
+  // 单 3（12-07）成员表搬进「成员与部门」的 MemberTree：只有部门树筛选、没有分页和列设置
+  "src/app/(app)/settings/seg/MemberTree.tsx",
   "src/app/(app)/settings/PasswordTab.tsx",
   "src/app/(app)/settings/AuditTab.tsx",
+  // AI 用量「人 × 功能 × 天」汇总（T-0208）：列的是汇总数，不是业务记录
+  "src/app/(app)/settings/AiUsageReport.tsx",
   "src/app/(app)/settings/RequiredBlockTab.tsx",
   // 企业版设置「合并台账」（12-02，E-336）：系统管理员只读看项目合并 / 撤回记录，同操作记录；没有批量、列设置，筛选只有日期和搜索
   "src/app/(app)/settings/MergeLedgerTab.tsx",
@@ -83,6 +87,9 @@ const 不算列表页 = [
   // 导入抽屉：一张列文件的列，一张列读不懂的格子。都还没进库
   "src/app/(app)/customers/ImportDrawer.tsx",
   "src/app/(app)/customers/import-steps.tsx",
+  // 设置 → 附件占比（二阶段 5.2）：只读统计报表，三张小表（按部门 / 按文件类型 / 按人）是汇总数字，不是业务记录列表；
+  // 没有筛选、批量、列设置、行操作，业务记录本身的列表页还是各自的 DataList
+  "src/app/(app)/settings/AttachUsageTab.tsx",
   // 企业版主渠道弹窗（11-08 渠道两层）：管的是主渠道字典（名字、可设子渠道、支持自拓、停用），一页放得下；
   // 只有搜索和改名停用，没有分页、批量、列设置，渠道本身的列表页还是 ChannelsView
   "src/app/(app)/channels/MainChannels.tsx",

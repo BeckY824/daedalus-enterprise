@@ -5,6 +5,7 @@
  * - 本月没数的格显示「—」；
  * - Windows 1024 / 1280 / 1366 宽（主栏 = 视口扣掉左栏 220 和页边距），超长渠道名：页面不横滚、说明那行不撑宽、档位点得中。
  */
+import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
 import path from "node:path";
@@ -54,7 +55,7 @@ async function open(width: number, hash = "") {
   const errors: string[] = []; page.on("pageerror", (e) => errors.push(e.message));
   const 主栏 = width - 220 - 48;
   await page.route("http://period.test/**", (r) => r.fulfill({ contentType: "text/html", body: `<meta charset='utf-8'><div id='root' style='width:${主栏}px;padding:0 24px;margin-left:220px'></div>` }));
-  await page.goto("http://period.test/" + hash); await page.addStyleTag({ path: path.resolve("src/app/globals.css") }); await page.addScriptTag({ content: bundle });
+  await page.goto("http://period.test/" + hash); await page.addStyleTag({ content: 读全局样式() }); await page.addScriptTag({ content: bundle });
   await page.locator(".ant-table-tbody tr").first().waitFor();
   return { page, errors, 右界: 220 + 24 + 主栏 };
 }
@@ -76,8 +77,8 @@ for (const width of [1024, 1280, 1366]) {
       // 默认全部，和看板一致
       expect(await 说明(page).locator(".chan-period-label").innerText()).toBe("· 统计：全部");
       expect(await 线索列(page)).toEqual(["41", "23", "5"]);
-      // 有效线索另成一列：这批一条都没判过（没有已判定）→「—」（客户 11-18 第 10 题 A，同看板）
-      expect(await 列字(page, "有效线索")).toEqual(["—", "—", "—"]);
+      // 有效线索列 12-08 起默认收进「列」菜单（口径由 ent-channel-valid-leads-judged 守）；看板 MQL 从属行这批没判过 → 有效「—」
+      expect(await page.getByTestId("chan-dash-mql").innerText()).toContain("MQL 有效 —");
       const 首链 = page.locator(".chan-list .ant-table-tbody a.chan-num").first();
       expect(await 首链.getAttribute("href")).not.toContain("createdFrom");
 

@@ -4,6 +4,7 @@
  *   - 复盘「沟通」页签头上「沟通 | 主题」：切到主题带 tv=topic、丢掉沟通那几个筛选；主题一档有「我发起的 / 待我回复 / 全部」和状态筛选，待我回复时状态锁「待回复」
  *   - Windows 1024 / 1280 / 1366：超长主题、项目名、人名不横向撑出，切换钮点得中
  */
+import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
 import path from "node:path";
@@ -43,7 +44,7 @@ async function open(what: "todo" | "switch" | "list", x: unknown = null, width =
   page.on("pageerror", (e) => errors.push(e.message));
   await page.route("http://home.test/**", (r) => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
   await page.goto("http://home.test");
-  await page.addStyleTag({ path: path.resolve("src/app/globals.css") });
+  await page.addStyleTag({ content: 读全局样式() });
   await page.addScriptTag({ content: bundle });
   await page.evaluate(([w, d, s]) => { (window as unknown as { __sp: string }).__sp = s as string; (window as unknown as { __render: (a: unknown, b: unknown) => void }).__render(w, d); }, [what, x, sp] as const);
   return { page, errors };
@@ -68,7 +69,7 @@ it("首页待办：没有不画；有就写条数、最早一条，链到那个�
   await 空.page.close();
   const { page, errors } = await open("todo", { 条数: 2, 最早: { at: "2026-11-16T06:02:00.000Z", projectId: "p 1", title: "先问清预算" } });
   const 条 = page.getByTestId("home-coach-topics");
-  expect(await 条.textContent()).toMatch(/^待回复主题 2 条最早 .* · 先问清预算去回复 ›$/);
+  expect(await 条.textContent()).toMatch(/^教练待回复主题 2 条最早 .* · 先问清预算去回复 ›$/);
   expect(await 条.getByRole("link").getAttribute("href")).toBe("/projects/p%201");
   expect(errors).toEqual([]);
   await page.close();

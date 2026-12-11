@@ -18,6 +18,7 @@
  *   - 撞号面板「在推项目 N 个」（客户 11-22 方案，只给市场成员、含 0）：服务端带 在推个数 才写那一句（向导面板、首页查重框都是），不带就没有；
  * 服务端规则见 ent-dedupe-claim.test.ts
  */
+import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
 import path from "node:path";
@@ -72,7 +73,7 @@ async function 开(w: number, 设: Record<string, unknown> = {}): Promise<Page> 
   const page = await browser.newPage({ viewport: { width: w, height: typeof 设.__高 === "number" ? 设.__高 : 800 } }); page.setDefaultTimeout(5000);
   await page.route("http://dc.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
   await page.goto("http://dc.test");
-  await page.addStyleTag({ path: path.resolve("src/app/globals.css") });
+  await page.addStyleTag({ content: 读全局样式() });
   await page.evaluate((s) => { localStorage.clear(); Object.assign(window, s); }, 设);
   await page.addScriptTag({ content: bundle });
   if (设.__单独) { await page.getByTestId("dedupe-claim").waitFor(); return page; }
@@ -637,7 +638,7 @@ it("已标无效、点恢复时别人已先恢复（Z6 r6）：向导和首页�
 });
 
 // 733：各处写沟通内容的框，「不足 4 字不算有效沟通」那行灰字和项目页 / 客户页记沟通一致（FollowMeaningLine；只提示，服务端不加拦）
-const 灰字 = "还差 1 个字，暂不算"; // E-843：建档向导等不拦的入口说结果，只出实时状态条（首条状态of 的话）
+const 灰字 = "无效沟通\n还差 1 个字，暂不算"; // E-843：建档向导等不拦的入口说结果，只出实时状态条（首条状态of 的话）
 
 it("733 建档向导首条沟通：3 个字出灰字，写够不出", async () => {
   const page = await 开(1280);

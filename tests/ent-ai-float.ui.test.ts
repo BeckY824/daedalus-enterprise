@@ -14,6 +14,7 @@
  *   拖动   把手 / 头一行空白处拖，四边留 8；刷新记得、双击复位、窗口缩小收回；方向键挪；存储不能用照样拖
  * 认元素用 role / 文字；只有我们自己的类（dock-float、ai-fab）才按类找。
  */
+import { 读全局样式 } from "./css-read";
 import { beforeAll, afterAll, describe, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
 import path from "node:path";
@@ -26,7 +27,7 @@ let 包: string;
 
 const 插件: Plugin = { name: "ent-ai-float", setup(b) {
   b.onResolve({ filter: /^next\/(navigation|link)$/ }, (a) => ({ path: a.path, namespace: "fixture" }));
-  b.onResolve({ filter: /(^|\/)(WhatsNew|UpdateRow|FeedbackButton|AiCost|RailResizer|AwaitAssignTodo|RecordView|ProjectDetail|NoticeBell|DockThreads)$/ }, (a) => ({ path: a.path, namespace: "empty-child" }));
+  b.onResolve({ filter: /(^|\/)(WhatsNew|UpdateRow|FeedbackButton|AiCost|RailResizer|AwaitAssignTodo|RecordView|ProjectDetail|NoticeBell|DockThreads|MobileNoteSheet)$/ }, (a) => ({ path: a.path, namespace: "empty-child" }));
   b.onLoad({ filter: /.*/, namespace: "empty-child" }, () => ({ contents: "export default function Empty(){return null} export function AiMeterBar(){return null}" }));
   b.onResolve({ filter: /dashboard\/HomeChat$/ }, (a) => ({ path: a.path, namespace: "homechat" }));
   b.onLoad({ filter: /.*/, namespace: "homechat" }, () => ({ resolveDir: process.cwd(), loader: "jsx", contents: `
@@ -89,7 +90,7 @@ async function 开(宽 = 1280, 少动 = false, 址 = "/customers"): Promise<{ pa
   page.on("pageerror", (e) => errors.push(e.message));
   await page.route("http://ent.test/**", (r) => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
   await page.goto(`http://ent.test${址}`);
-  await page.addStyleTag({ path: path.resolve("src/app/globals.css") });
+  await page.addStyleTag({ content: 读全局样式() });
   await page.addScriptTag({ content: 包 });
   await page.getByRole("button", { name: "打开 AI 对话" }).waitFor();
   return { page, errors };
@@ -288,6 +289,7 @@ describe("AI 浮窗（P-界面-39）", () => {
       await page.getByRole("button", { name: "打开 AI 对话" }).click();
       await page.getByRole("complementary", { name: "AI 面板" }).waitFor();
       const 组 = page.getByRole("group", { name: "快捷提问" });
+      await 组.waitFor(); // 对话包是按需加载的，面板先出、对话稍后
       expect(await 组.getByRole("button").allTextContents()).toEqual(["总结这位客户", "起草跟进话术", "现在卡在哪"]);
       await 组.getByRole("button", { name: "总结这位客户" }).click();
       expect(await page.getByRole("dialog", { name: "智能总结抽屉" }).textContent()).toContain("第1次打开");
@@ -296,6 +298,7 @@ describe("AI 浮窗（P-界面-39）", () => {
       await page.getByRole("button", { name: "打开 AI 对话" }).click();
       const 面板 = page.getByRole("complementary", { name: "AI 面板" });
       await 面板.waitFor();
+      await 面板.getByRole("group", { name: "快捷提问" }).waitFor(); // 对话包按需加载
       expect(await 面板.getByRole("button", { name: "总结这位客户" }).count(), "没问过时只在空屏快捷里，头一行不重复").toBe(1);
       await page.evaluate(() => (window as unknown as { __问: (q: string) => void }).__问("现在卡在哪？"));
       await 面板.getByText("现在卡在哪？ 的回答").waitFor();
@@ -356,7 +359,7 @@ describe("AI 浮窗（P-界面-39）", () => {
     try {
       await page.route("http://ent.test/**", (r) => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
       await page.goto("http://ent.test/settings");
-      await page.addStyleTag({ path: path.resolve("src/app/globals.css") });
+      await page.addStyleTag({ content: 读全局样式() });
       await page.addScriptTag({ content: 包 });
       await page.getByRole("button", { name: "下一页" }).waitFor();
       expect(await page.getByRole("button", { name: "打开 AI 对话" }).count(), "设置页不摆浮标").toBe(0);
@@ -475,7 +478,7 @@ describe("AI 浮窗（P-界面-39）", () => {
       expect(await page.evaluate(() => localStorage.getItem("ai-float-pos:qa"))).toBeTruthy();
       // 刷新（同一个人、同一台）：还在左上角
       await page.reload();
-      await page.addStyleTag({ path: path.resolve("src/app/globals.css") });
+      await page.addStyleTag({ content: 读全局样式() });
       await page.addScriptTag({ content: 包 });
       await 打开(page);
       expect(await 框()).toMatchObject({ x: 8, y: 8 });

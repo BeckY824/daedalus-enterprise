@@ -5,7 +5,7 @@ import { isFormValidationError, 跳到第一处 } from "@/lib/form-validation";
 import { useMe, 默认负责人 } from "@/lib/me-client";
 import { useMemo, useRef, useState, type CSSProperties } from "react";
 import { useRouter } from "next/navigation";
-import { Button, Space, Tag, Modal, Form, Input, Select, Tooltip, Row as 行, Col, Radio, Dropdown, Segmented, type MenuProps } from "antd";
+import { Button, Space, Tag, Modal, Form, Input, Select, Tooltip, Row as 行, Col, Dropdown, Segmented, type MenuProps } from "antd";
 import { PlusOutlined, SearchOutlined, MoreOutlined } from "@ant-design/icons";
 import type { Dayjs } from "dayjs";
 import ResetFilters from "@/components/ResetFilters";
@@ -90,8 +90,13 @@ const 无 = <span className="muted chan-empty">—</span>;
 /** 眼下算不算启用：渠道启用（channel-main-core.ts）一个口径，列表、筛选、详情、来源下拉、服务端都调它 */
 const 启用着 = (r: Row) => 渠道启用(r);
 /** 渠道名那一列最宽多少（再长省略、悬停看全称）：这一列钉在左边，1024 宽也得给后面的数留地方 */
-const 名字最宽 = 480;
+const 名字最宽 = 184;
 /** 估一个渠道名一行要多宽，按 16px 的字宽估（宁宽勿窄，省得刚好差一点被省略）：中文、全角字 16，其余 9，两边留白 24 */
+/** 渠道状态：启用 / 停用（Form.Item 注入 value / onChange；圆角滑块分段，同全站） */
+function 启停分段({ value, onChange }: { value?: boolean; onChange?: (v: boolean) => void }) {
+  return <Segmented aria-label="渠道状态" options={["启用", "停用"]} value={value === false ? "停用" : "启用"} onChange={(v) => onChange?.(v === "启用")} />;
+}
+
 function 名字宽(名: string): number {
   let w = 24;
   for (const ch of 名) w += /[\u2e80-\uffef]/.test(ch) ? 16 : 9;
@@ -289,7 +294,7 @@ export default function ChannelsView({
   // 两层（11-08）多了「主渠道」：「状态」默认也收进更多筛选，否则 1024 宽筛选行摆不下一行（e2e window-sizes 守着）；有值时照样外露
   const { 外露: 筛选外露, 更多按钮: 更多筛选按钮 } = useCustomFilters("channels", [
     ...(两层 ? [{ 键: "main", 名: "主渠道", 宽: 160, 默认外露: true, 有值: !!主, 渲染: (style: CSSProperties) => <FilterSelect style={style} aria-label="主渠道" placeholder="全部主渠道" allowClear popupMatchSelectWidth={false} value={主 || undefined} onChange={(v?: string) => set主(v ?? "")} options={主渠道们.filter((m) => m.active || 子渠道数.get(m.id)).map((m) => ({ value: m.id, label: m.active ? m.name : `${m.name}（已停用）` }))} /> }] : []),
-    { 键: "attr", 名: "属性", 宽: 140, 默认外露: true, 有值: !!attr, 渲染: (style: CSSProperties) => <FilterSelect style={style} aria-label="属性" placeholder="全部属性" allowClear value={attr || undefined} onChange={(v?: string) => setAttr(v ?? "")} options={筛选属性.map((x) => ({ value: x, label: x }))} /> },
+    { 键: "attr", 名: "属性", 宽: 140, 默认外露: true, 有值: !!attr, 渲染: (style: CSSProperties) => <FilterSelect style={style} aria-label="属性" placeholder="全部属性" showSearch={false} allowClear value={attr || undefined} onChange={(v?: string) => setAttr(v ?? "")} options={筛选属性.map((x) => ({ value: x, label: x }))} /> },
     ...(!不问归属 ? [{ 键: "ownerId", 名: "渠道负责人", 宽: 160, 默认外露: true, 有值: !!ownerId, 渲染: (style: CSSProperties) => <FilterSelect style={style} aria-label="渠道负责人" placeholder="渠道负责人" allowClear popupMatchSelectWidth={false} value={ownerId || undefined} onChange={(v?: string) => setOwnerId(v ?? "")} options={成员选项(users)} /> }] : []),
     { 键: "active", 名: "状态", 宽: 130, 默认外露: !两层, 有值: !!active, 渲染: (style: CSSProperties) => <FilterSelect style={style} aria-label="状态" placeholder="全部状态" allowClear value={active || undefined} onChange={(v?: string) => setActive(v ?? "")} options={[{ value: "on", label: "已启用" }, { value: "off", label: "已停用" }]} /> },
     ...(!不问归属 ? [{ 键: "creator", 名: "创建人", 宽: 130, 默认外露: false, 有值: !!creator, 渲染: (style: CSSProperties) => <FilterSelect style={style} aria-label="创建人" placeholder="全部创建人" allowClear popupMatchSelectWidth={false} value={creator || undefined} onChange={(v?: string) => setCreator(v ?? "")} options={创建人们.map((x) => ({ value: x, label: x }))} /> }] : []),
@@ -363,7 +368,7 @@ export default function ChannelsView({
             onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") e.stopPropagation(); }}>?</span>
         </Tooltip>
       </span>
-    ) : <Tooltip title={说明}><span className="nowrap">{标题}</span></Tooltip>, 列名: 标题, key: 键, width: 键 === "有效线索" ? 132 : 键 === "关联线索" ? 176 : 104, align: "right",
+    ) : <Tooltip title={说明}><span className="nowrap">{标题}</span></Tooltip>, 列名: 标题, key: 键, width: 键 === "有效线索" ? 132 : 键 === "关联线索" ? 92 : 80, align: "right",
     // 「有效线索」列 132：表头字 +「?」（16）+ 它点击区多出的 6 + 排序箭头 + 左右 14 内边距，Linux 字体下要 127（PR #413 排版闸门「字溢出」，原 120）
     // 带「?」的那列不要 antd 的「点击升序」提示：悬停时和「?」的说明叠成两个
     ...(键 === "有效线索" ? { showSorterTooltip: false } : {}),
@@ -374,7 +379,7 @@ export default function ChannelsView({
       // 关联线索不数已流失的：格子旁写「不含已流失 N 条」（E-578、E-585），样式同差额说明；0 条不写
       const 流 = 键 === "关联线索" ? 已流失话(统计(r).已流失) : null;
       const 格 = 数格(r, 键, n);
-      return 流 ? <span className="chan-num-lost">{格}<span className="muted chan-lost-note" title={已流失公式}>{流}</span></span> : 格;
+      return 流 ? <span className="chan-num-lost">{格}<span className="muted chan-lost-note" title={`${流}。${已流失公式}`}>{流}</span></span> : 格;
     },
   });
   const 数格 = <T extends 有统计,>(r: T, 键: 数键, n: number) => {
@@ -412,7 +417,7 @@ export default function ChannelsView({
   });
   const 本位 = (x: { 币种: string; 合计: number }[]) => x.find((y) => y.币种 === b.currency)?.合计 ?? 0;
   const 钱列 = <T extends 有统计,>(键: "累计成交" | "当前投入", 说明: string): 列<T> => ({
-    title: <Tooltip title={说明}><span className="nowrap">{键}</span></Tooltip>, 列名: 键, key: 键, width: 144, align: "right",
+    title: <Tooltip title={说明}><span className="nowrap">{键}</span></Tooltip>, 列名: 键, key: 键, width: 112, align: "right",
     // 排序只看本位币那一份（不换汇）
     sorter: (a, b2) => 本位(统计(a)[键]) - 本位(统计(b2)[键]),
     render: (_: unknown, r: T) => {
@@ -448,7 +453,7 @@ export default function ChannelsView({
             <span className="nowrap">产出比{k}值</span>
           </Tooltip>
         ),
-        key: `产出比${k}`, width: 128, align: "right" as const,
+        key: `产出比${k}`, width: 128, align: "right" as const, 默认: false,
         sorter: (a: Row, b2: Row) => (分布.get(a.platform ?? a.name)?.[k] ?? -1) - (分布.get(b2.platform ?? b2.name)?.[k] ?? -1),
         render: (_: unknown, r: Row) => {
           const 名 = r.platform ?? r.name;
@@ -471,10 +476,10 @@ export default function ChannelsView({
   /** 有效线索：同看板「有效线索」（审核 11-18 统计 P1-3） */
   const 有效说明 = "线索验证里销售判了「有效」的，和上面看板的「有效线索」同一个数；判无效、还没判的不算，这批一条都没判过显示「—」";
 
-  /** 渠道名一列的宽：按最长的名字估（名字宽），最窄 120、最宽 名字最宽 */
-  const 名列宽 = Math.min(名字最宽, Math.max(120, ...全部行.map((r) => 名字宽(r.name))));
+  /** 渠道名一列的宽：按最长的名字估（名字宽），最窄 180、最宽 名字最宽 */
+  const 名列宽 = Math.min(名字最宽, Math.max(180, ...全部行.map((r) => 名字宽(r.name))));
   /** 属性列：有停用的要并排放「属性 + 已停用」两个标签 */
-  const 属性列宽 = 全部行.some((r) => !启用着(r)) ? 156 : 108;
+  const 属性列宽 = 全部行.some((r) => !启用着(r)) ? 148 : 96;
 
   /** 行上「⋯ → 删除」变灰的原因（交互规则 A）：有关联数据的删不了，口径同 deleteChannel */
   function 删不了(r: Row): string | null {
@@ -527,17 +532,17 @@ export default function ChannelsView({
       ) : 无),
     },
     数列<Row>("关联线索", 线索说明),
-    数列<Row>("有效线索", 有效说明),
+    { ...数列<Row>("有效线索", 有效说明), 默认: false },
     数列<Row>("关联商机", 商机说明),
     数列<Row>("关联订单", "眼下在订单阶段的项目"),
-    转化列<Row>("线索转商机", "线索→商机", "从线索起步的项目里，后来到过商机（含已进订单）的占几成；退回去的也算到过。导入时直接落在商机、订单的不算在里面"),
-    转化列<Row>("商机转订单", "商机→订单", "到过商机的项目里，后来到过订单的占几成；导入时直接落在订单的不算在里面"),
+    { ...转化列<Row>("线索转商机", "线索→商机", "从线索起步的项目里，后来到过商机（含已进订单）的占几成；退回去的也算到过。导入时直接落在商机、订单的不算在里面"), 默认: false },
+    { ...转化列<Row>("商机转订单", "商机→订单", "到过商机的项目里，后来到过订单的占几成；导入时直接落在订单的不算在里面"), 默认: false },
     // 1366 宽放得下（规则 G）：关联项目、创建日期、累计运营天数默认收进「列」里，要看再勾
     { ...数列<Row>("关联项目", "这个渠道带来的全部项目，各阶段都算"), 默认: false },
     钱列<Row>("累计成交", "订单阶段、不是异常状态的项目金额；按币种分开写，不换汇"),
     钱列<Row>("当前投入", "在渠道详情里录的投入合计"),
     {
-      title: <Tooltip title="累计成交 ÷ 当前投入"><span className="nowrap">投入产出比</span></Tooltip>, 列名: "投入产出比", key: "产出比", width: 116, align: "right",
+      title: <Tooltip title="累计成交 ÷ 当前投入"><span className="nowrap">投入产出比</span></Tooltip>, 列名: "投入产出比", key: "产出比", width: 100, align: "right",
       sorter: (a, b2) => (统计(a).产出比 ?? -1) - (统计(b2).产出比 ?? -1),
       render: (_: unknown, r: Row) => {
         const s = 统计(r);
@@ -557,7 +562,7 @@ export default function ChannelsView({
       sorter: (a, b2) => 统计(a).累计运营天数 - 统计(b2).累计运营天数,
       render: (_: unknown, r: Row) => <span className="chan-num nowrap">{统计(r).累计运营天数} 天</span>,
     },
-    ...(不问归属 ? [] : [{ title: "负责人", key: "channelOwnerName", dataIndex: "channelOwnerName", width: 112, render: (v: string) => <UserCell name={v} size={24} /> }]),
+    ...(不问归属 ? [] : [{ title: "负责人", key: "channelOwnerName", dataIndex: "channelOwnerName", width: 120, render: (v: string) => <UserCell name={v} size={24} /> }]),
     { title: "结束日期", key: "endDate", dataIndex: "endDate", width: 112, 默认: false, render: (v: string | null) => (v ? <span className="nowrap">{fmtDate(v)}</span> : 无) },
     // 创建人、备注是辅助列：一行省略照旧（ellipsis 下 antd 自己给字符串格子写 title，悬停看全）
     { title: "创建人", key: "createdByName", dataIndex: "createdByName", width: 110, 默认: false, ellipsis: true, render: (v: string | null) => v ?? 无 },
@@ -641,7 +646,7 @@ export default function ChannelsView({
   ];
 
   /** 按主渠道看的列：只摆能相加的统计；点主渠道名 = 回到按子渠道、筛这个主渠道 */
-  const 主名列宽 = Math.min(名字最宽, Math.max(120, ...主行们.map((r) => 名字宽(r.name) + (r.历史 || !r.active ? 84 : 0))));
+  const 主名列宽 = Math.min(名字最宽, Math.max(180, ...主行们.map((r) => 名字宽(r.name) + (r.历史 || !r.active ? 84 : 0))));
   const 主列表: 列<主渠道汇总>[] = [
     {
       title: "主渠道", key: "name", dataIndex: "name", width: 主名列宽, 常驻: true,
@@ -664,21 +669,21 @@ export default function ChannelsView({
     },
     // 主渠道自己的渠道属性（= 获客方式）、负责人（迁移 118）：和按子渠道那张表同名同位——属性紧跟名字、负责人靠后
     {
-      title: <Tooltip title="主渠道自己的渠道属性，即获客方式；下面的子渠道没单独填时沿用"><span className="nowrap">渠道属性</span></Tooltip>, 列名: "渠道属性", key: "属性", dataIndex: "属性", width: 108, ellipsis: true,
+      title: <Tooltip title="主渠道自己的渠道属性，即获客方式；下面的子渠道没单独填时沿用"><span className="nowrap">渠道属性</span></Tooltip>, 列名: "渠道属性", key: "属性", dataIndex: "属性", width: 96, ellipsis: true,
       render: (v: string | null) => (v ? <Tag className="chan-attr" title={v}>{v}</Tag> : 无),
     },
     { title: "子渠道数", key: "子渠道数", dataIndex: "子渠道数", width: 96, align: "right", sorter: (a, b2) => a.子渠道数 - b2.子渠道数, render: (v: number) => <span className="chan-num">{v}</span> },
     数列<主渠道汇总>("关联线索", `${线索说明}；这个主渠道下各子渠道加起来`),
-    数列<主渠道汇总>("有效线索", `${有效说明}；这个主渠道下各子渠道加起来`),
+    { ...数列<主渠道汇总>("有效线索", `${有效说明}；这个主渠道下各子渠道加起来`), 默认: false },
     数列<主渠道汇总>("关联商机", 商机说明),
     数列<主渠道汇总>("关联订单", "眼下在订单阶段的项目"),
-    转化列<主渠道汇总>("线索转商机", "线索→商机", "各子渠道的分子、分母分别加起来再算，不是把比例平均"),
-    转化列<主渠道汇总>("商机转订单", "商机→订单", "各子渠道的分子、分母分别加起来再算，不是把比例平均"),
+    { ...转化列<主渠道汇总>("线索转商机", "线索→商机", "各子渠道的分子、分母分别加起来再算，不是把比例平均"), 默认: false },
+    { ...转化列<主渠道汇总>("商机转订单", "商机→订单", "各子渠道的分子、分母分别加起来再算，不是把比例平均"), 默认: false },
     { ...数列<主渠道汇总>("关联项目", "这个主渠道下各子渠道带来的全部项目"), 默认: false },
     钱列<主渠道汇总>("累计成交", "各子渠道加起来；按币种分开写，不换汇"),
     钱列<主渠道汇总>("当前投入", "各子渠道录的投入加起来"),
     {
-      title: <Tooltip title="合起来的累计成交 ÷ 合起来的当前投入"><span className="nowrap">投入产出比</span></Tooltip>, 列名: "投入产出比", key: "产出比", width: 116, align: "right",
+      title: <Tooltip title="合起来的累计成交 ÷ 合起来的当前投入"><span className="nowrap">投入产出比</span></Tooltip>, 列名: "投入产出比", key: "产出比", width: 100, align: "right",
       sorter: (a, b2) => (统计(a).产出比 ?? -1) - (统计(b2).产出比 ?? -1),
       render: (_: unknown, r) => {
         const s = 统计(r);
@@ -686,7 +691,7 @@ export default function ChannelsView({
       },
     },
     ...(不问归属 ? [] : [{
-      title: <Tooltip title="主渠道自己的负责人；换人不影响下面的子渠道和已有客户"><span className="nowrap">负责人</span></Tooltip>, 列名: "负责人", key: "负责人", dataIndex: "负责人", width: 112,
+      title: <Tooltip title="主渠道自己的负责人；换人不影响下面的子渠道和已有客户"><span className="nowrap">负责人</span></Tooltip>, 列名: "负责人", key: "负责人", dataIndex: "负责人", width: 120,
       render: (_: unknown, r: 主渠道汇总) => (r.负责人id ? <UserCell name={r.负责人 ?? "已不在的成员"} size={24} /> : 无),
     } as 列<主渠道汇总>]),
     // 行尾「编辑」：改这个主渠道的名字、负责人、渠道属性（能管渠道的人才有；还没补挂主渠道的老渠道那几行没有）
@@ -730,19 +735,14 @@ export default function ChannelsView({
   const 列表时段说明 = 有期 ? "项目、线索按这段时间新建的算；商机、订单、成交按到达该阶段的时间算（同看板），点开商机、订单看全部时间的；投入按投入日期；累计运营天数不分时段。在上方看板切换" : "全部时间；在上方看板切换时段";
   /* 设计语言 C-A1 C-新1：口径切换和时段一样改的是下面所有数，挪进看板头；没看板（筛空了）时留在标题旁，免得切不回来 */
   const 口径进看板 = 有看板;
-  /* 看板本身一直按子渠道算（TOP5、预警、「按筛选出的 N 个渠道算」都是子渠道）：切到「按主渠道」只换下面的表，开关旁灰字说清，不改口径 */
-  const 看板口径 = (
-    <>
-      {口径钮}
-      {按主看 && <span className="chan-dash-basis">看板按子渠道算</span>}
-    </>
-  );
+  /* 总第 2 份 2-一-1：口径切换同时换看板和下面的表，看板头不再写「看板按子渠道算」 */
+  const 看板口径 = 口径钮;
   // 待认领（E-564）不进任何一格统计，在这一行说一句有多少没算；按筛过的行加
   const 待认领合计 = rows.reduce((n, r) => n + (统计(r).待认领 ?? 0), 0);
   /* 看板 + 下面一行写明列表按哪一段算（2D）：看板可能很高，滚到列表时看不到看板上的档，这一行贴着表格说 */
   const 看板块 = 看板底数 && rows.length > 0 ? (
     <>
-      <ChannelDash 渠道们={rows} 底数={看板底数} 段={看板段} 期={期} 改期={set期} 改忙={set看板忙} 公海={公海} 筛了负责人={Boolean(ownerId)} 能录={能录} 看详情={看详情} 口径={口径进看板 ? 看板口径 : undefined} />
+      <ChannelDash 渠道们={rows} 底数={看板底数} 主渠道们={主渠道们} 按主看={两层 && 按主看} 段={看板段} 期={期} 改期={set期} 改忙={set看板忙} 公海={公海} 筛了负责人={Boolean(ownerId)} 能录={能录} 看详情={看详情} 口径={口径进看板 ? 看板口径 : undefined} />
       {/* 设计语言 C-A2 · C3：统计说明并进表格卡头「渠道（N）· 统计：本月 · …」，时段换了跟着写；
           按哪种时间算那句长话进「?」悬停（触屏点开） */}
       <div className="chan-period-note chan-list-head" data-testid="chan-period-note">
@@ -862,7 +862,8 @@ export default function ChannelsView({
           )}
           cancelText="取消"
           destroyOnHidden
-          width={600}
+          rootClassName="ch-form-modal"
+          width={680}
         >
           {守.提示}
           <Form
@@ -888,21 +889,21 @@ export default function ChannelsView({
             // 新建时渠道负责人默认是我（团队同步之后候选里有同事）
             initialValues={editing ? 编辑初值(editing) : { active: true, channelOwnerId: 默认负责人(我, users) }}
           >
-            {/* U-渠道-01：表单单列排，一行一项，不分两栏 */}
+            {/* 12-08 渠道页：双列紧凑排，字段、必填、校验不变 */}
             <行 gutter={16}>
-              <Col span={24}>
+              <Col span={12}>
                 <Form.Item label="渠道属性" name="attr" rules={[{ required: true, message: "请选择渠道属性" }]}>
                   <Select placeholder="请选择" options={表单属性.map((x) => ({ value: x, label: x }))} notFoundContent="字典里还没有渠道属性，到 设置 → 字典 里加" />
                 </Form.Item>
               </Col>
-              <Col span={24}>
+              <Col span={12}>
                 <Form.Item label="渠道状态" name="active" extra={editing?.主停用 ? `主渠道「${主名(editing)}」已停用：这里开着也选不到，要用先到「主渠道」里启用` : undefined}>
-                  <Radio.Group optionType="button" options={[{ value: true, label: "启用" }, { value: false, label: "停用" }]} />
+                  <启停分段 />
                 </Form.Item>
               </Col>
               {两层 ? (
                 <>
-                  <Col span={24}>
+                  <Col span={12}>
                     <Form.Item
                       label="主渠道"
                       name="platform"
@@ -915,7 +916,7 @@ export default function ChannelsView({
                       <OptionInput options={主候选} maxLength={主渠道名上限} placeholder="选一个主渠道，没有的直接填" popupMatchSelectWidth={false} />
                     </Form.Item>
                   </Col>
-                  <Col span={24}>
+                  <Col span={12}>
                     <Form.Item
                       label="子渠道"
                       name="source"
@@ -936,12 +937,12 @@ export default function ChannelsView({
                 </>
               ) : (
                 <>
-                <Col span={24}>
+                <Col span={12}>
                   <Form.Item label="渠道名称" name="platform" rules={[{ required: true, whitespace: true, message: "请填写渠道名称" }]}>
                     <Input placeholder="如：短视频平台" maxLength={全称上限} />
                   </Form.Item>
                 </Col>
-                <Col span={24}>
+                <Col span={12}>
                   <Form.Item
                     label="来源"
                     name="source"
@@ -971,7 +972,7 @@ export default function ChannelsView({
                   </Form.Item>
                 </Col>
               )}
-              <Col span={24}>
+              <Col span={12}>
                 <Form.Item label="结束日期" name="endDate" extra="不填 = 还在运营，天数算到今天">
                   <DatePicker style={{ width: "100%" }} format="YYYY-MM-DD" />
                 </Form.Item>
@@ -982,7 +983,7 @@ export default function ChannelsView({
                 编辑一条挂在别人名下的旧记录时照样问。
               */}
               {!独自一人(users, editing?.channelOwnerId) && (
-                <Col span={24}>
+                <Col span={12}>
                   <Form.Item
                     label="负责人"
                     name="channelOwnerId"
@@ -995,7 +996,7 @@ export default function ChannelsView({
               )}
               <Col span={24}>
                 <Form.Item label="备注" name="remark">
-                  <Input.TextArea rows={3} placeholder="渠道背景、合作方式…" />
+                  <Input.TextArea rows={2} placeholder="渠道背景、合作方式…" />
                 </Form.Item>
               </Col>
             </行>

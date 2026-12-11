@@ -27,6 +27,41 @@ export const 复盘页签叫法: Record<复盘页签, string> = { todo: "任务"
 export const 读页签 = (tab?: string, view?: string): 复盘页签 =>
   (复盘页签们 as readonly string[]).includes(tab ?? "") ? (tab as 复盘页签) : view ? "data" : "todo";
 
+/**
+ * 地址栏里每个页签自己的参数（UI-03 2-一-3a）：切页签时把「别的页签的」清掉，不带残留（卡点 → 数据不再背着 tv=topic）。
+ * 人员 ownerId 四个页签共用，不在这儿；p（页码）几个页签共用，换页签一律从第一页看起
+ */
+const 页签的参数: Record<复盘页签, readonly string[]> = {
+  todo: ["f", "lay", "kind"],
+  block: ["bm", "bo", "br", "bt", "bi", "bp", "bv"],
+  talk: ["t", "tf", "tt", "m", "tv", "tw", "ts"],
+  // 数据页签的时间视图 / 日期段 / 导入批次不会误导别的页签（tab 一律明写），换走再回来还是那一段，不清
+  data: [],
+};
+/** 在当前地址参数上换到目标页签：写 tab=，去掉别的页签的参数和页码；目标页签自己的参数、人员留着（点自己 = 只回第一页） */
+export function 换页签查询(现有: string | URLSearchParams, 目标: 复盘页签): URLSearchParams {
+  const q = new URLSearchParams(typeof 现有 === "string" ? 现有 : 现有.toString());
+  q.set("tab", 目标);
+  for (const k of 复盘页签们) if (k !== 目标) for (const key of 页签的参数[k]) q.delete(key);
+  q.delete("p");
+  return q;
+}
+
+/**
+ * 数据页签「按负责人」表的「逾期任务」列（UI-03 2-一-3c）：每个人逾期的待办 / 计划条数，口径同任务页签的「逾期」卡（分组 逾期）。
+ * 只看 同 挑一页：不给 = 不限人（总管理），一个 id 或一组 id（销售管理一圈 / 销售自己）；圈外的人不出现，不扩大范围
+ */
+export function 逾期按人(
+  全部: readonly 轻项[],
+  { 只看, now = dayjs() }: { 只看?: string | readonly string[]; now?: ReturnType<typeof dayjs> } = {},
+): Map<string, number> {
+  const 人 = 只看 === undefined ? null : new Set(typeof 只看 === "string" ? [只看] : 只看);
+  const 这些 = 全部.filter((x) => !人 || 人.has(x.ownerId));
+  const 数 = new Map<string, number>();
+  for (const x of 分组(这些, now).逾期) 数.set(x.ownerId, (数.get(x.ownerId) ?? 0) + 1);
+  return 数;
+}
+
 /** 四张指标卡，也是四个筛选；值是地址栏 f= 的取值 */
 export const 待办卡们 = ["overdue", "today", "week", "all"] as const;
 export type 待办卡 = (typeof 待办卡们)[number];
@@ -165,4 +200,10 @@ export function 复盘地址(q: {
   if (签 !== "data" && q.p && q.p > 1) s.set("p", String(q.p));
   const t = s.toString();
   return `/overview${t ? `?${t}` : ""}`;
+}
+
+/** 项目名和客户名一样时只写一次：返回要另写的项目名，没有或同名返回 null（列表「客户」列、卡片提示共用） */
+export function 项目名另写(x: { customerName: string; projectName?: string | null }): string | null {
+  const p = x.projectName?.trim();
+  return p && p !== x.customerName.trim() ? p : null;
 }

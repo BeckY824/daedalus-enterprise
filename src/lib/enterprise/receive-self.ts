@@ -1,0 +1,131 @@
+/**
+ * E-1141 / T-0222 接收设置首批：本人开关（Even 12-10 定：放在设置页，不放首页）。
+ *
+ * 每人两个开关，存一份 Setting `enterprise.receive_self`（稀疏表 { [userId]: { 接收?, 周末假日接收? } }，没存 = 默认）：
+ *   接收          默认 开。关 = 不再接收自动 / 指定 / 流转给自己的客户和项目，本人去公海领也拦（M-公海-81）
+ *   周末假日接收  默认 关（E-1143 定稿 d1：默认周末、假日关）。关 = 北京「休息日」当天不接收；休息日按公司日历现算（cn-workday 是工作日：
+ *                 国务院放假、调休上班、公司自定放假 / 补班），不在这里写任何日期
+ * 「现在是不是接收」每次现算（设置 + 注入的「现在」），不存状态，所以没有「到点自动翻」的逻辑，也不会有积压集中补发：
+ *   开关一翻回来只是「以后能分给他」，已留在待分配里的不会自己分出去（E-1143 d6：上线前在计时的不补发，按新规则往后算）。
+ *
+ * 和管理员暂停（recycle-cap.ts，E-926 回收次数满）的关系：管理员暂停优先。两者各存各的、读的时候才合（回收暂停问题 先看管理员暂停、
+ * 再看本人），本人的开关不会覆盖或解除管理员暂停；管理员解除也不会翻本人的开关。本人写只动自己那一格（查完再写，同一事务里读改写），
+ * 两个人同时存不会互相覆盖；本人在两个窗口同时存，后存的为准（只有这一个人的两个开关，没有别的人受影响）。
+ *
+ * 不管的：按天的钟（回收、冷项目、沉睡）、联系人共享审核（2B）、超时钟停表——这些是后面批次，本批只管「能不能接新的」。
+ */
+import { getSetting } from "@/lib/settings";
+import { invalidateSettingsCache } from "@/lib/settings";
+import { prisma } from "@/lib/prisma";
+import { 查完再写 } from "@/lib/check-then-write";
+import { 北京日, 是工作日, 刷新公司自定日 } from "./cn-workday";
+import { 企业版 } from "./switch";
+import { 接收现在 } from "./receive-clock";
+
+export type 本人接收设置 = { 接收: boolean; 周末假日接收: boolean };
+export type 不接收原因 = "关了" | "周末假日";
+/**
+ * 接收的方式（12-10 总控定）：
+ *   被动       他人指定分配、自动分配、他人转让给他：「接收 = 关」与「休息日不接收」都拦
+ *   主动       本人公海自领、本人确认交接、转给自己：只拦「接收 = 关」；休息日不拦（本人主动要的）
+ *   管理员交接 管理员做的离职 / 停用交接：只拦「接收 = 关」；休息日不拦（运维动作，避免休息日交接卡死）
+ */
+export type 接收方式 = "被动" | "主动" | "管理员交接";
+/** 目标就是操作人自己 = 主动，否则被动 */
+export const 接收方式of = (操作人id: string, 接收人id: string): 接收方式 => (操作人id === 接收人id ? "主动" : "被动");
+
+export const 本人接收key = "enterprise.receive_self";
+export const 默认本人接收: 本人接收设置 = { 接收: true, 周末假日接收: false };
+
+const 认一人 = (v: unknown): 本人接收设置 => {
+  const o = v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : {};
+  return {
+    接收: typeof o.接收 === "boolean" ? o.接收 : 默认本人接收.接收,
+    周末假日接收: typeof o.周末假日接收 === "boolean" ? o.周末假日接收 : 默认本人接收.周末假日接收,
+  };
+};
+const 认表 = (v: unknown): Record<string, unknown> => (v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : {});
+
+export async function 读本人接收表(): Promise<Record<string, unknown>> {
+  return 认表(await getSetting<unknown>(本人接收key));
+}
+export async function 读本人接收(userId: string): Promise<本人接收设置> {
+  return 认一人((await 读本人接收表())[userId]);
+}
+
+/** 本人存自己的两个开关（调用方保证 userId 就是登录人）。只动这一格，其余人的原样写回 */
+export async function 存本人接收(userId: string, 新: Partial<本人接收设置>): Promise<本人接收设置> {
+  const 出 = await 查完再写(async (tx) => {
+    const 行 = await tx.setting.findUnique({ where: { key: 本人接收key } });
+    let 表: Record<string, unknown> = {};
+    try { 表 = 认表(行 ? JSON.parse(行.value) : {}); } catch { /* 坏了当空 */ }
+    const 旧 = 认一人(表[userId]);
+    const 合: 本人接收设置 = {
+      接收: typeof 新.接收 === "boolean" ? 新.接收 : 旧.接收,
+      周末假日接收: typeof 新.周末假日接收 === "boolean" ? 新.周末假日接收 : 旧.周末假日接收,
+    };
+    // 和默认一样就删掉这一格，表不会随人数长胖
+    if (合.接收 === 默认本人接收.接收 && 合.周末假日接收 === 默认本人接收.周末假日接收) delete 表[userId];
+    else 表[userId] = 合;
+    const value = JSON.stringify(表);
+    await tx.setting.upsert({ where: { key: 本人接收key }, update: { value }, create: { key: 本人接收key, value } });
+    return 合;
+  });
+  invalidateSettingsCache();
+  return 出;
+}
+
+/** 纯函数：这份设置在「现在」接不接收；null = 接收。休息日由调用方按公司日历算好传进来 */
+export function 此刻不接收(设: 本人接收设置, 是休息日: boolean): 不接收原因 | null {
+  if (!设.接收) return "关了";
+  if (是休息日 && !设.周末假日接收) return "周末假日";
+  return null;
+}
+
+/** 北京「今天」是不是休息日（周末、法定放假、公司自定放假；调休上班算工作日）。用注入的现在，不读真实时钟 */
+export async function 今天是休息日(现在: Date): Promise<boolean> {
+  await 刷新公司自定日();
+  return !是工作日(北京日(现在));
+}
+
+export const 不接收话 = (原因: 不接收原因, 名?: string | null) =>
+  `${名 ? `「${名}」` : "他"}${原因 === "关了" ? "自己关了接收新的线索 / 客户" : "设置了周末、节假日不接收，今天是休息日"}，暂不能分给他`;
+export const 自领不接收话 = (原因: 不接收原因) =>
+  原因 === "关了" ? "你在「设置 → 个人资料 → 接收设置」里关了接收，需先打开才能自己去公海领取" : "你设置了周末、节假日不接收，今天是休息日，需先在「设置 → 个人资料 → 接收设置」里打开才能领取";
+
+/** 这个人此刻为什么不接收；null = 接收 */
+export async function 本人不接收原因(userId: string, 现在: Date = 接收现在(), 方式: 接收方式 = "被动"): Promise<不接收原因 | null> {
+  if (!企业版()) return null; // 团队版、桌面端没有接收设置，行为不变
+  const 设 = 认一人((await 读本人接收表())[userId]);
+  // 开着接收、也开了周末假日接收的人不用查日历；主动 / 管理员交接不看休息日
+  if (设.接收 && (设.周末假日接收 || 方式 !== "被动")) return null;
+  return 此刻不接收(设, 设.接收 ? await 今天是休息日(现在) : false);
+}
+
+/** 接收闸（分配 / 转让 / 交接接手）：null = 能；否则是给分配人看的话 */
+export async function 本人不接收问题(userId: string, 现在: Date = 接收现在(), 方式: 接收方式 = "被动"): Promise<string | null> {
+  const 因 = await 本人不接收原因(userId, 现在, 方式);
+  if (!因) return null;
+  const u = await prisma.user.findUnique({ where: { id: userId }, select: { name: true } }).catch(() => null);
+  return 不接收话(因, u?.name);
+}
+
+/** 自领公海闸：null = 能；否则是给本人看的话 */
+export async function 本人自领问题(userId: string, 现在: Date = 接收现在()): Promise<string | null> {
+  const 因 = await 本人不接收原因(userId, 现在, "主动"); // 自领是主动：只拦「接收 = 关」
+  return 因 ? 自领不接收话(因) : null;
+}
+
+/**
+ * 自动分配挑人用：此刻不接收的人。显式关了的一定在；休息日再加上「没开周末假日接收」的所有在册成员（默认就是不接收）。
+ * 候选里的人由 组织成员ids 给（休息日才要读）
+ */
+export async function 本人不接收名单(现在: Date = 接收现在(), 组织成员ids?: () => Promise<readonly string[]>): Promise<string[]> {
+  if (!企业版()) return [];
+  const 表 = await 读本人接收表();
+  const 休 = await 今天是休息日(现在);
+  const 出 = new Set<string>();
+  for (const [id, v] of Object.entries(表)) if (此刻不接收(认一人(v), 休)) 出.add(id);
+  if (休 && 组织成员ids) for (const id of await 组织成员ids()) if (!(id in 表)) 出.add(id); // 没存过 = 默认「周末假日不接收」
+  return [...出];
+}

@@ -207,8 +207,8 @@ test("A1 只负责项目的人：从项目进客户详情是受限详情（仅�
   await expect(头.getByRole("button", { name: /客户操作|发起点评/ })).toHaveCount(0);
   await expect(头.getByRole("button", { name: /^AI$/ })).toHaveCount(0);
   // 项目区只有丙自己的项目（只有一个：卡头直接写项目名，没有胶囊），没有带锁的同事项目
-  await expect(正文.locator(".cd-pj-one .cd-pj-nm, .cd-pj-pill .cd-pj-nm")).toHaveCount(1);
-  await expect(正文.locator(".cd-pj-one .cd-pj-nm, .cd-pj-pill .cd-pj-nm").first()).toContainText(`丙的项目${后缀}`);
+  await expect(正文.locator(".cd-pj-pill .cd-pj-nm")).toHaveCount(1);
+  await expect(正文.locator(".cd-pj-pill .cd-pj-nm").first()).toContainText(`丙的项目${后缀}`);
   // 左栏客户资料只读：字段和联系方式符合规格
   const 卡 = 只读客户卡(page);
   await expect(卡).toBeVisible();
@@ -388,6 +388,11 @@ test("A3 A4 市场成员的客户分给销售：弹窗没有带待办的勾，�
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto(`/customers/${客户}`);
   await expect(正文.getByText(`市场二${后缀}待办`).first()).toBeVisible();
+  // UI-11 2b：别人名下的计划归在「同事计划」组、默认收着；先点开组头再断言内容
+  const 同事组头 = 正文.getByRole("button", { name: /^同事计划/ });
+  await expect(同事组头).toHaveAttribute("aria-expanded", "false");
+  await 同事组头.click();
+  await expect(同事组头).toHaveAttribute("aria-expanded", "true");
   await expect(正文.getByText(`市场二${后缀}计划`).first()).toBeVisible();
   // 客户负责人只能动自己名下的（E-1005）：别人留下的待办勾是禁用的，不搬不关（M），库里原样
   await expect(page.getByRole("main").getByRole("checkbox", { name: `完成 市场二${后缀}待办` })).toBeDisabled();

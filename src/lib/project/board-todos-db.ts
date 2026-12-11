@@ -10,7 +10,7 @@ import { 项目链接们 } from "./customer-detail-direct";
 import { dayjs } from "@/lib/utils";
 import type { 组 } from "@/lib/plans-groups";
 import {
-  挑一页, 挑看板, 复盘待办每页, 看板列们, 看板每列,
+  挑一页, 挑看板, 逾期按人, 复盘待办每页, 看板列们, 看板每列,
   type 复盘待办, type 复盘待办行, type 复盘看板, type 看板列, type 待办卡,
 } from "./board-todos";
 
@@ -28,6 +28,12 @@ import {
 export async function 复盘待办计数(只看?: string | readonly string[], now: ReturnType<typeof dayjs> = dayjs()): Promise<复盘待办["计数"]> {
   const 共用 = (await 限定的我(defaultClient)) ? undefined : 缓存着;
   return 挑一页(await 未完成轻列表(prisma, 共用), { 只看, now }).计数;
+}
+
+/** 每个人逾期几条（数据页签按负责人表）：同一份轻列表、同一层限定，口径同 复盘待办计数 的 overdue；转成普通对象好给客户端组件 */
+export async function 复盘逾期按人of(只看?: string | readonly string[], now: ReturnType<typeof dayjs> = dayjs()): Promise<Record<string, number>> {
+  const 共用 = (await 限定的我(defaultClient)) ? undefined : 缓存着;
+  return Object.fromEntries(逾期按人(await 未完成轻列表(prisma, 共用), { 只看, now }));
 }
 
 export async function 复盘待办of(

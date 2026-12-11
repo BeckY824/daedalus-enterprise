@@ -24,7 +24,7 @@ it("设置块：系统管理员可编辑并保存，市场管理只读", async (
   await a.page.getByTestId("org-recycle-cap-overdue").fill("5");
   await a.page.getByTestId("org-recycle-cap-self-claim").click();
   await a.page.getByTestId("org-recycle-cap-save").click();
-  await a.page.waitForTimeout(300);
+  await a.page.waitForFunction(() => ((window as unknown as { __calls?: [string, unknown[]][] }).__calls ?? []).some((c) => c[0] === "存回收上限设置"));
   const 存 = (await 调用们(a.page)).find((c) => c[0] === "存回收上限设置");
   expect(存?.[1][0]).toEqual({ 超时: 5, 沉睡: null, 能自领公海: true });
   expect(a.errors).toEqual([]);
@@ -50,7 +50,7 @@ it("成员行：暂停标记；能确认恢复的才有按钮，点了先问、�
   await p.page.getByTestId("org-lead-recycle-resume-u2").click();
   await p.page.getByText("恢复后本月从现在起重新计数").waitFor({ state: "visible" }); // 气泡有进场动画，别立刻判
   await p.page.getByRole("button", { name: "确认恢复" }).last().click();
-  await p.page.waitForTimeout(300);
+  await p.page.waitForFunction(() => ((window as unknown as { __calls?: [string, unknown[]][] }).__calls ?? []).some((c) => c[0] === "解除回收暂停动作"));
   expect((await 调用们(p.page)).some((c) => c[0] === "解除回收暂停动作" && c[1][0] === "u2")).toBe(true);
   expect(p.errors).toEqual([]);
   await p.page.close();
@@ -68,7 +68,7 @@ it("规则关着：只摆回收次数上限块和被暂停成员的确认恢复�
   expect(await p.page.getByTestId("org-lead-recycle-wait-u3").textContent()).toContain("直属上级");
   await p.page.getByTestId("org-lead-recycle-resume-u2").click();
   await p.page.getByRole("button", { name: "确认恢复" }).last().click();
-  await p.page.waitForTimeout(300);
+  await p.page.waitForFunction(() => ((window as unknown as { __calls?: [string, unknown[]][] }).__calls ?? []).some((c) => c[0] === "解除回收暂停动作"));
   expect((await 调用们(p.page)).some((c) => c[0] === "解除回收暂停动作" && c[1][0] === "u2")).toBe(true);
   expect(p.errors).toEqual([]);
   await p.page.close();
@@ -79,12 +79,36 @@ it("规则关着：只摆回收次数上限块和被暂停成员的确认恢复�
 
 it("首页提示：有上级写直属上级，没上级写系统管理员，没暂停不画", async () => {
   const a = await 开页(browser, 包, { 首页: { 次数: 3, 由: "直属上级" } });
-  expect(await a.page.getByTestId("home-recycle-pause").textContent()).toBe("本月被系统收回 3 次，已暂停接收新客户和分配，需直属上级确认后恢复");
+  // 12-08 对稿：首页只画一颗状态胶囊（短句），全文收进 ⓘ 浮层（aria-label 带全文）
+  const 胶囊 = a.page.getByTestId("home-recycle-pause");
+  expect((await 胶囊.textContent())?.trim()).toBe("本月被系统收回 3 次 · 已暂停接收");
+  expect(await 胶囊.locator(".sc-info").getAttribute("aria-label")).toContain("本月被系统收回 3 次，已暂停接收新客户和分配，需直属上级确认后恢复");
+  expect(await 胶囊.evaluate((e) => e.getBoundingClientRect().width < e.parentElement!.getBoundingClientRect().width * 0.9)).toBe(true);
   await a.page.close();
   const b = await 开页(browser, 包, { 首页: { 次数: 2, 由: "系统管理员" } });
-  expect(await b.page.getByTestId("home-recycle-pause").textContent()).toContain("需系统管理员确认后恢复");
+  expect(await b.page.getByTestId("home-recycle-pause").locator(".sc-info").getAttribute("aria-label")).toContain("需系统管理员确认后恢复");
   await b.page.close();
   const c = await 开页(browser, 包, { 首页: null });
   expect(await c.page.getByTestId("home-recycle-pause").count()).toBe(0);
   await c.page.close();
+});
+
+it("回收上限：改了又改回现值不算脏；保存失败保留草稿和脏标记", async () => {
+  const p = await 开页(browser, 包, { rows: [行("u1", "甲", null)], 回收上限: { 超时: 3, 沉睡: null, 能自领公海: false, 能改: true } });
+  await p.page.evaluate(() => { (window as unknown as { __act: unknown }).__act = () => ({ ok: false, error: "不测" }); });
+  const 框 = p.page.getByTestId("org-recycle-cap-overdue");
+  const 脏 = () => p.page.locator("[data-dirty-key]").count();
+  await 框.fill("5");
+  await p.page.waitForFunction(() => document.querySelectorAll("[data-dirty-key]").length === 1);
+  expect(await 脏()).toBe(1);
+  await 框.fill("3");
+  await p.page.waitForFunction(() => document.querySelectorAll("[data-dirty-key]").length === 0);
+  expect(await 脏()).toBe(0);
+  await 框.fill("5");
+  await p.page.getByTestId("org-recycle-cap-save").click();
+  await p.page.waitForFunction(() => ((window as unknown as { __calls?: [string, unknown[]][] }).__calls ?? []).some((c) => c[0] === "存回收上限设置"));
+  expect(await 框.inputValue()).toBe("5");
+  expect(await 脏()).toBe(1);
+  expect(p.errors).toEqual([]);
+  await p.page.close();
 });

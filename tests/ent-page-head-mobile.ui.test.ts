@@ -4,6 +4,7 @@
  * 现在手机上（≤ 767）按钮组不比页头宽、放不下的换行；1024 / 1280 / 1366 照旧一排在右上。
  * 用例：带「范围」页签（我负责的 / 我参与的 / 我可见的）+ 四颗按钮，离职交接带数；量整页 scrollWidth、每颗按钮在屏里且点得到
  */
+import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
 import path from "node:path";
@@ -17,6 +18,7 @@ const 列表桩: Plugin = { name: "import-perm-boundaries", setup(b) {
   stub(/^next\/link$/, "export default function L({prefetch,...p}){return <a {...p}/>}");
   stub(/projects\/new\/AttachEntry$/, "export default function A(p){return <button data-testid=\x27attach-stub\x27>{p.露出.负责人.姓名}</button>}");
   stub(/^\.\/ImportDrawer$/, "export default function D({open}){return <div data-testid='import-drawer' data-open={String(open)}/>}");
+  stub(/follow-ups\/plans\/PlansDrawer$/, "export default function P(){return null}");
   stub(/^\.\/export-client$/, "export const 完整导出=async()=>({ok:true});");
   stub(/^\.\/pool-actions$/, `const f=${空跑};export const 放进公海=async(ids)=>{window.__放=ids;return{ok:true,updated:1,unchanged:0,没权限:ids.length-1}},领取=f,分配公海=f,撤销公海=f,退回原因选项=async()=>[];`);
   stub(/^@\/app\/\(app\)\/demo-data$/, "export const 查演示数据状态=async()=>({可灌:false,可清:false}),灌一套演示数据=async()=>({ok:true}),清除演示数据=灌一套演示数据;");
@@ -57,7 +59,7 @@ async function 开(参: object, width: number) {
   const page = await browser.newPage({ viewport: { width, height: 800 }, ...(width < 768 ? { isMobile: true, hasTouch: true } : {}) }); page.setDefaultTimeout(5000);
   const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
   await page.route("http://head.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><style>body{margin:0}</style><div id='root'></div>" }));
-  await page.goto("http://head.test"); await page.addStyleTag({ path: path.resolve("src/app/globals.css") }); await page.addScriptTag({ content: 列表包 });
+  await page.goto("http://head.test"); await page.addStyleTag({ content: 读全局样式() }); await page.addScriptTag({ content: 列表包 });
   await page.evaluate(x => (window as unknown as { __render: (x: object) => void }).__render(x), 参);
   await page.locator(".page-head-a").first().waitFor();
   return { page, errors };

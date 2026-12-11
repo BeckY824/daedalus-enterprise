@@ -22,7 +22,9 @@ import { 哈希密码, 核对密码串 } from "@/lib/password";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { 不能当负责人 } from "@/lib/owners";
+import { 交接分出后只能销售 } from "@/lib/enterprise/owner-sales-only";
 import { 回收暂停问题 } from "@/lib/enterprise/recycle-cap";
+import { 存本人接收, 读本人接收 } from "@/lib/enterprise/receive-self";
 import { requireUser } from "@/lib/auth";
 import { ROLES } from "@/lib/constants";
 import { recordAudit } from "@/lib/audit";
@@ -368,8 +370,11 @@ export async function deactivateUser(id: string, transferToId: string, 方式: �
     return { ok: false as const, error: "接收人不存在或已停用，请选择一位在职成员" };
   }
   // 接收人要能当负责人（11-03 完成度 C3-1）：原来能交给只读管理员，客户转过去谁都动不了
-  const 接收不行 = (await 不能当负责人(transferToId)) ?? (await 回收暂停问题(transferToId));
+  const 接收不行 = (await 不能当负责人(transferToId)) ?? (await 回收暂停问题(transferToId, undefined, "管理员交接")); // 停用交接是运维动作：休息日不拦
   if (接收不行) return { ok: false as const, error: 接收不行.includes("回收次数已满") ? 接收不行 : `接收人${接收不行.startsWith("管理员") ? "是只读管理员" : 接收不行.startsWith("销售教练") ? "是销售教练（只读）" : "还没设业务角色"}，不能接手` };
+  // T-0226：名下有已分出的客户 / 项目，接收人只能是销售
+  const 接收非销售 = await 交接分出后只能销售(transferToId, { 名下全部: id });
+  if (接收非销售) return { ok: false as const, error: 接收非销售 };
   if (await wouldLoseLastAdmin(id)) {
     return {
       ok: false as const,
@@ -649,6 +654,35 @@ export async function 改我的资料(input: { name: string; title?: string }) {
   // 名字出现在左栏、署名、业绩榜上，改完整站都要跟着变
   revalidatePath("/", "layout");
   return { ok: true as const };
+}
+
+/**
+ * 接收设置·本人开关（E-1141 / T-0222）：只改自己，两个开关（接收、周末假日接收）。
+ * 谁能用：企业版里能当负责人的（销售、销售管理）；别人没有这一栏。管理员暂停（回收次数满）本人开着也解不开，读的时候才合并（receive-self.ts）。
+ * 切换视图（只读）拦；留一条操作记录（谁、何时、原 → 新）
+ */
+export async function 改我的接收设置(input: { 接收?: boolean; 周末假日接收?: boolean }) {
+  const me = await requireUser();
+  if (await 正在切换视图()) return { ok: false as const, error: new 视图只读错误().message };
+  if (!企业版()) return { ok: false as const, error: "这个版本没有接收设置" };
+  const 新: { 接收?: boolean; 周末假日接收?: boolean } = {};
+  if (typeof input?.接收 === "boolean") 新.接收 = input.接收;
+  if (typeof input?.周末假日接收 === "boolean") 新.周末假日接收 = input.周末假日接收;
+  if (新.接收 === undefined && 新.周末假日接收 === undefined) return { ok: false as const, error: "没有要改的" };
+  const 不行 = await 不能当负责人(me.id);
+  if (不行) return { ok: false as const, error: "你的身份不接收新的线索，没有这一项设置" };
+  const 旧 = await 读本人接收(me.id);
+  const 出 = await 存本人接收(me.id, 新);
+  if (旧.接收 !== 出.接收 || 旧.周末假日接收 !== 出.周末假日接收) {
+    const 话 = (x: { 接收: boolean; 周末假日接收: boolean }) => `接收${x.接收 ? "开" : "关"}、周末假日接收${x.周末假日接收 ? "开" : "关"}`;
+    await recordAudit({
+      user: me, action: "update", entity: "User", entityId: me.id,
+      summary: `改了自己的接收设置：${话(旧)} → ${话(出)}`,
+      detail: { from: 旧, to: 出 },
+    });
+  }
+  revalidatePath("/", "layout");
+  return { ok: true as const, 设置: 出 };
 }
 
 /**

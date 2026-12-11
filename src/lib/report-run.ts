@@ -195,7 +195,9 @@ async function 企业版按项目(spec: QuerySpec, customerWhere?: Prisma.Custom
   });
   // 一个项目只数一次，按这一段里第一次进订单落（同数据页 转订单）
   // 金额不算的项目（E-846：只因创建人看得到的，钱不给）：签约金额把这批排除；签约单数照算
-  const 单们 = 每项目取第一次(变, (l) => l.project.id).filter((l) => !(spec.metric === "contract_amount" && 金额不算的项目?.has(l.project.id)));
+  // 现在结局是「异常状态」的项目（纠纷取消 / 项目停滞 / 作废）签约金额也不算（M-状态-04，同 project-stats.ts / channel-stats.ts 的 result !== "异常状态"）；
+  // 签约单数照旧（记录进过订单就数一次），改回进程后金额照算
+  const 单们 = 每项目取第一次(变, (l) => l.project.id).filter((l) => !(spec.metric === "contract_amount" && (金额不算的项目?.has(l.project.id) || l.project.result === "异常状态")));
   const 名 = await 名们(单们.map((l) => l.project.ownerId));
   const 金额 = spec.metric === "contract_amount";
   const 多币 = 金额 && new Set(单们.map((l) => l.project.currency)).size > 1;

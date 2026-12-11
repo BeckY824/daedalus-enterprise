@@ -8,6 +8,7 @@
  *   Windows 1024 / 1280 / 1366：超长描述、超长认领人名不横向撑出，「认领」「我已完成」点得中
  * 卡点只有企业版有（开关关时项目详情的卡点是 null，见 ent-project-detail.ui.test.ts）。
  */
+import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
 import path from "node:path";
@@ -40,7 +41,7 @@ beforeAll(async () => {
     window.__render=(what)=>root.render(<App>{
       what==='list新'?<BlockerList 们={[{...卡('4','待接受',2,null),title:'重要卡点 · 价格',有标题:false,description:''}]}/>:
       what==='list'?<BlockerList 们={[卡('1','待接受',5,null),卡('2','处理中',4,null),卡('3','已解决',9,6)]} 带项目/>:
-      what==='publish2'?<PublishBlockerModal followUpId='f1' 沟通们={[{id:'f1',occurredAt:'2026-11-10T02:00:00.000Z',content:'最近这条：客户说预算要再批'},{id:'f2',occurredAt:'2026-11-03T02:00:00.000Z',content:'上周那条'+'很长'.repeat(40)}]} 默认={默认卡点默认} 原因们={['价格','交期']} onClose={()=>{window.__关=1}}/>:
+      what==='publish2'?<PublishBlockerModal followUpId='f1' 沟通们={[{id:'f1',occurredAt:new Date(Date.now()-86400000).toISOString(),content:'最近这条：客户说预算要再批'},{id:'f2',occurredAt:new Date(Date.now()-8*86400000).toISOString(),content:'上周那条'+'很长'.repeat(40)}]} 默认={默认卡点默认} 原因们={['价格','交期']} onClose={()=>{window.__关=1}}/>:
       what==='publish'?<PublishBlockerModal followUpId='f1' 默认={默认卡点默认} 原因们={['价格','交期']} onClose={()=>{}}/>:
       <div style={{maxWidth:640,padding:16}}><Settings 成员={[]} value={{角色们:[],类别们:[],组织规则:null,持有:{},企业选项:null,卡点默认:默认卡点默认,卡点原因:[{id:'r1',name:'价格',status:'启用',sort:0,用了:2,并入:null},{id:'r2',name:'前台新加的',status:'待审核',sort:1,用了:1,并入:null}],卡点开关:默认卡点角色开关,能改卡点:true,提成比例:null,能改提成比例:false,挡:{字典:null,持有上限:null,节点时限:null,必填字段:null,阶段规则:null}}}/></div>
     }</App>);
@@ -52,16 +53,22 @@ async function open(what: "list" | "list新" | "publish" | "publish2" | "setting
   const page = await browser.newPage({ viewport: { width, height: 900 } }); page.setDefaultTimeout(5000);
   const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
   await page.route("http://blk.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
-  await page.goto("http://blk.test"); await page.addStyleTag({ path: path.resolve("src/app/globals.css") }); await page.addScriptTag({ content: bundle });
+  await page.goto("http://blk.test"); await page.addStyleTag({ content: 读全局样式() }); await page.addScriptTag({ content: bundle });
   await page.evaluate(w => (window as unknown as { __render: (x: string) => void }).__render(w), what);
   return { page, errors };
 }
 
-it("耗时：没解决按现在算「已开 N 天」，解决了按解决时间算；不满一天算 1 天", () => {
-  const now = new Date("2026-10-27T12:00:00+08:00");
-  expect(耗时文字({ status: "处理中", createdAt: "2026-10-24T12:00:00+08:00", resolvedAt: null }, now)).toBe("已开 3 天");
-  expect(耗时文字({ status: "待接受", createdAt: "2026-10-27T11:00:00+08:00", resolvedAt: null }, now)).toBe("已开 1 天");
-  expect(耗时文字({ status: "已解决", createdAt: "2026-10-20T12:00:00+08:00", resolvedAt: "2026-10-22T13:00:00+08:00" }, now)).toMatch(/^用了 3 天解决（/);
+it("耗时：没解决按北京日历日数「已开 N 天」、今天建的写「今天新建」，解决了按解决时间算、不满一天算 1 天", () => {
+  // 北京日历日数：「现在」取今天北京正午，其余时刻都从它往前推（不写死日历日期）
+  const 日 = 86400000, 时 = 3600000;
+  const 正午 = Math.floor((Date.now() + 8 * 时) / 日) * 日 - 8 * 时 + 12 * 时;
+  const 前 = (ms: number) => new Date(正午 - ms).toISOString();
+  const now = new Date(正午);
+  expect(耗时文字({ status: "处理中", createdAt: 前(3 * 日), resolvedAt: null }, now)).toBe("已开 3 天");
+  expect(耗时文字({ status: "待接受", createdAt: 前(时), resolvedAt: null }, now)).toBe("今天新建");
+  // 按北京日历日数：昨天 23:30 建的、现在北京凌晨 00:30，只隔 1 小时也是「已开 1 天」
+  expect(耗时文字({ status: "待接受", createdAt: 前(12.5 * 时), resolvedAt: null }, new Date(正午 - 11.5 * 时))).toBe("已开 1 天");
+  expect(耗时文字({ status: "已解决", createdAt: 前(7 * 日), resolvedAt: 前(5 * 日 - 时) }, now)).toMatch(/^用了 3 天解决（/);
 });
 
 it("卡点列表：显示开了几天 / 用了几天解决，没有时限、没有「已超时」、不标红", async () => {

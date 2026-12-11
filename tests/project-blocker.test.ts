@@ -29,7 +29,7 @@ import * as 卡点模块 from "@/lib/project/blocker";
 import {
   发布卡点, 认领卡点, 完成卡点, 交接卡点, 卡点随项目换人, 项目的卡点, 能发卡点, 卡点看板, 卡点权限,
   存卡点默认, 读卡点默认, 存卡点角色开关, 离职交接理由, 离职转上级理由, 离职去掉理由, 卡点脱离沟通, 删卡点,
-  原因字典, 可选原因们, 新增原因, 改原因名, 改原因状态, 删原因, 合并原因,
+  发卡点预检, 原因字典, 可选原因们, 新增原因, 改原因名, 改原因状态, 删原因, 合并原因,
   公海领走接手理由, 转让接手理由, 移出组员接手理由,
 } from "@/lib/project/blocker";
 import { 卡点改版, 卡点改版记号键 } from "@/lib/project/blocker-migrate";
@@ -356,6 +356,44 @@ describe("企业版卡点", () => {
       expect((await 项目的卡点(大主管, 项目)).map((x) => x.id)).toContain(b.id);
     });
 
+    it("兼管理员（admin + sales）设了业务线：卡点权限不是「全部」，看不到别线的卡点（3.1b 审后必改 3）；没设线的兼管理员仍看全部", async () => {
+      const 线兼 = await 建("admin-sales-line");
+      const 无线兼 = await 建("admin-sales-noline");
+      await prisma.entMember.createMany({ data: [
+        { userId: 线兼.id, bizRole: "admin,sales", line: "外贸" },
+        { userId: 无线兼.id, bizRole: "admin,sales" },
+      ] });
+      expect(卡点只读(["admin", "sales"])).toBe(false);
+      const b = await 发(); // 负责人 销售（没设业务线，不在外贸线）
+      expect(await 卡点权限(线兼)).toMatchObject({ 开: true, 全部: false, 能写: true });
+      expect(await 卡点权限(无线兼)).toMatchObject({ 开: true, 全部: true, 能写: true });
+      expect((await 项目的卡点(线兼, 项目)).map((x) => x.id)).not.toContain(b.id);
+      expect((await 项目的卡点(无线兼, 项目)).map((x) => x.id)).toContain(b.id);
+    });
+
+    it("卡点「全部」只有设了线的兼管理员被收回：单身份 / 兼教练的只读管理员设线本来就不是全部，条线总管理（总管理设线）照旧全部，兼销管设线同兼销售（3.1b 审后必核 3）", async () => {
+      const 管线 = await 建("admin-line-only");
+      const 教线 = await 建("admin-coach-line");
+      const 条线总 = await 建("director-line");
+      const 销管线 = await 建("admin-mgr-line");
+      await prisma.entMember.createMany({ data: [
+        { userId: 管线.id, bizRole: "admin", line: "外贸" },
+        { userId: 教线.id, bizRole: "admin,coach", line: "外贸" },
+        { userId: 条线总.id, bizRole: "director", line: "外贸" },
+        { userId: 销管线.id, bizRole: "admin,sales_mgr", line: "外贸" },
+      ] });
+      expect(卡点只读(["admin"])).toBe(true);
+      expect(卡点只读(["admin", "coach"])).toBe(true);
+      expect((await 卡点权限(管线)).全部).toBe(false);
+      expect((await 卡点权限(教线)).全部).toBe(false);
+      // 条线总管理不是「按线只读」，全部照旧（改动前后一样，不被一并收回）
+      expect(await 卡点权限(条线总)).toMatchObject({ 开: true, 全部: true });
+      expect(await 卡点权限(销管线)).toMatchObject({ 开: true, 全部: false, 能写: true });
+      const b = await 发();
+      expect((await 项目的卡点(销管线, 项目)).map((x) => x.id)).not.toContain(b.id);
+      expect((await 项目的卡点(条线总, 项目)).map((x) => x.id)).toContain(b.id);
+    });
+
     it("管理员（业务角色 admin）只读：看全部，发、认领、完成、改设置、管原因、删都拒；兼总管理就能写", async () => {
       const 管 = await 建("admin-only");
       const 兼 = await 建("admin-director");
@@ -605,6 +643,34 @@ describe("企业版卡点", () => {
   });
 
   describe("阻碍原因字典", () => {
+    it("T-0311 保留字：「没填」「未分类（老数据）」（含空白 / 全角半角写法）不能新建 / 改名 / 发布时新加；存的名字不被改", async () => {
+      const 新 = await 新增原因(总管, "场地没定");
+      for (const 名 of ["没填", "未分类（老数据）", "没 填", "没\u3000填", "未分类(老数据)", " 未分类 （老数据） "]) {
+        expect(await 新增原因(总管, 名), 名).toMatchObject({ ok: false, error: expect.stringContaining("固定名字") });
+        expect(await 改原因名(总管, 新.id!, 名), 名).toMatchObject({ ok: false, error: expect.stringContaining("固定名字") });
+        expect(await 发卡点预检(销售, 项目, [名]), 名).toEqual(expect.stringContaining("固定名字"));
+        expect(await 发布卡点(销售, await 沟通(), { ...卡, reasons: [名] }), 名).toMatchObject({ ok: false, error: expect.stringContaining("固定名字") });
+      }
+      // 纯规整不拦（字典里有没有由读写库那边判）；存的名字原样
+      expect(规整原因们(["没 填"])).toEqual(["没 填"]);
+      expect(await prisma.entBlockerReason.count({ where: { name: { in: ["没填", "没 填", "未分类（老数据）"] } } })).toBe(0);
+      expect(await 改原因名(总管, 新.id!, "场地还没定")).toMatchObject({ ok: true });
+    });
+    it("T-0311 老库里已有叫「没填」「未分类（老数据）」的原因行：发布卡点、记沟通预检、改成别的名字都照常；只拒字典里没有的新名字", async () => {
+      const 老 = [await prisma.entBlockerReason.create({ data: { name: "没填", sort: 90 } }), await prisma.entBlockerReason.create({ data: { name: "未分类（老数据）", sort: 91 } })];
+      for (const 名 of ["没填", "未分类（老数据）"]) {
+        expect(await 发卡点预检(销售, 项目, [名]), 名).toBeNull();
+        const r = await 发布卡点(销售, await 沟通(), { ...卡, reasons: [名] });
+        expect(r, 名).toMatchObject({ ok: true });
+        expect(await 新增原因(总管, 名), 名).toMatchObject({ ok: false, error: `已经有「${名}」了` });
+      }
+      // 新名字照拦
+      expect(await 发卡点预检(销售, 项目, ["没 填"])).toEqual(expect.stringContaining("固定名字"));
+      // 老行改名只校验新名字：改成别的正常名字 OK，改成另一个保留字写法被拦
+      expect(await 改原因名(总管, 老[0].id, "没 填")).toMatchObject({ ok: false, error: expect.stringContaining("固定名字") });
+      expect(await 改原因名(总管, 老[0].id, "没填")).toMatchObject({ ok: true });
+      expect(await 改原因名(总管, 老[0].id, "资料没填")).toMatchObject({ ok: true });
+    });
     it("11 个种子；只有总管理员能增删改停合并；用过的只能停用；合并把卡点挪过去", async () => {
       const 字典 = await 原因字典();
       expect(字典.map((r) => r.name)).toEqual([...原因种子们]);
@@ -714,12 +780,12 @@ describe("企业版卡点", () => {
     const 视图们 = await 项目的卡点(总管, 项目);
     expect(视图们.find((x) => x.id === 处理中)?.原阻碍主体).toBe("客户");
     expect(视图们.find((x) => x.id === 解决)?.原阻碍主体).toBe("总管拍板");
-    // 统计：全进「未分类（老数据）」；按它筛 = 没挂原因的
+    // 统计：全进「未分类（老数据）」；T-0311 起只数未解决，那条已解决的老卡点（解决）不计 → 5 条老卡点 + 新发 1 条（挂了原因）里未分类 = 4；按它筛 = 没挂原因的（筛选不滤状态，栏里仍 5 条）
     const 新 = await 发();
     expect(视图们.length + 1).toBe((await 项目的卡点(总管, 项目)).length);
     expect((await 项目的卡点(总管, 项目)).find((x) => x.id === 新.id)?.原阻碍主体).toBeNull();
     const 板 = await 卡点看板(总管);
-    expect(板.统计.按原因).toContainEqual({ id: 未分类原因id, 名: 未分类原因名, 状态: "未分类", 数: 5 });
+    expect(板.统计.按原因).toContainEqual({ id: 未分类原因id, 名: 未分类原因名, 状态: "未分类", 数: 4 });
     expect(板.原因们.at(-1)).toEqual({ id: 未分类原因id, name: 未分类原因名, status: "未分类" });
     const 筛 = await 卡点看板(总管, { 原因: 未分类原因id });
     expect([...筛.栏.待接受, ...筛.栏.处理中, ...筛.栏.已解决].map((x) => x.id).sort()).toEqual([看板, 待接受, 处理中, 没人处理中, 解决].sort());

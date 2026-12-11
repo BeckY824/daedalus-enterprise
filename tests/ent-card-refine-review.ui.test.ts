@@ -1,3 +1,4 @@
+import { 读样式文件 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
 import path from "node:path";
@@ -66,7 +67,7 @@ async function 开(width: number, o: 参 = {}) {
   await page.route("http://card-refine.test/**", r => r.fulfill({ contentType: "text/html", body: `<!doctype html><html${属}><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><style>body{margin:0;background:var(--page-bg)}</style>${壳}</html>` }));
   await page.goto(`http://card-refine.test/${o.首页 ? "dashboard" : "overview"}`);
   // 和 layout.tsx 同序：globals → antd-dark → dark（dark.css 只在 data-mode="dark" 下生效，浅色也挂上无妨）
-  for (const f of ["globals.css", "antd-dark.css", "dark.css"]) await page.addStyleTag({ path: path.resolve("src/app", f) });
+  for (const f of ["globals.css", "antd-dark.css", "dark.css"]) await page.addStyleTag({ content: 读样式文件(f) });
   await page.addStyleTag({ content: 手 ? ".app-content{display:block}" : ".app-content{display:block;margin-left:220px;padding:22px 26px}" });
   await page.addScriptTag({ content: bundle });
   if (o.首页) { await page.evaluate(() => (window as unknown as { __首页: () => void }).__首页()); await page.locator(".home-cards").waitFor(); }
@@ -79,6 +80,8 @@ const 量变量 = (page: Page, v: string, 属 = "color") => page.evaluate(([v, �
 const 框 = async (l: import("playwright").Locator) => { const b = (await l.boundingBox())!; return { x: Math.round(b.x), y: Math.round(b.y), w: Math.round(b.width), h: Math.round(b.height) }; };
 const 字 = (l: import("playwright").Locator) => l.first().evaluate(e => { const s = getComputedStyle(e); return { 号: s.fontSize, 重: s.fontWeight, 色: s.color, 行高: s.lineHeight }; });
 /** 选中那一格的底边色条（::after）：相对格子的左右缩进、离底边、高、色 */
+/** 选中那一格的整圈描边 + 浅光环（inset box-shadow，12-08 UI-1208f D1 取代原来的底边色条）：返回两圈的色 */
+const 环 = (l: import("playwright").Locator) => l.evaluate(e => { const v = getComputedStyle(e).boxShadow; const 段 = v.match(/rgba?\([^)]*\)/g) ?? []; return { 有环: v !== "none", 圈数: 段.length, 里: 段[0] ?? "", 外: 段[1] ?? "", 底条: getComputedStyle(e, "::after").content !== "none" }; });
 const 色条 = (l: import("playwright").Locator) => l.evaluate(e => { const s = getComputedStyle(e, "::after"); return { 有: s.content !== "none", 左: s.left, 右: s.right, 底: s.bottom, 高: s.height, 色: s.backgroundColor, 定位: s.position }; });
 const 不横滚 = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
 
@@ -119,6 +122,8 @@ it("统计条选中：--brand-bg 底 + 底边 2px 品牌色条左右各缩 16、
     const 中 = page.locator(".btodo-cards > .btodo-card.is-on");
     expect(await 中.locator(".home-card-k").innerText()).toBe("全部待办");
     expect(await 中.evaluate(e => getComputedStyle(e).backgroundColor)).toBe(await 量变量(page, "--brand-bg", "background-color"));
+    // 12-08 J：去掉 inset 双框，回到 11-23 定的底边 2px 品牌色条（左右各缩 16、不碰圆角）
+    expect(await 环(中)).toMatchObject({ 有环: false, 圈数: 0, 底条: true });
     expect(await 色条(中)).toEqual({ 有: true, 左: "16px", 右: "16px", 底: "0px", 高: "2px", 色: 品, 定位: "absolute" });
     expect(await 字(中.locator(".home-card-k"))).toMatchObject({ 号: "13px", 重: "600", 色: 品深 });
     // 没选中的：标签 13 灰常规，大数 26 · 600 行高 32
@@ -129,7 +134,7 @@ it("统计条选中：--brand-bg 底 + 底边 2px 品牌色条左右各缩 16、
     const 今 = 平.nth(1);
     await 今.hover(); await page.waitForTimeout(300);
     expect(await 今.evaluate(e => { const s = getComputedStyle(e); return { 底: s.backgroundColor, 影: s.boxShadow, 移: s.transform }; })).toEqual({ 底: 浅, 影: "none", 移: "none" });
-    expect((await 色条(今)).有).toBe(false);
+    expect((await 环(今)).有环).toBe(false);
     expect(errors).toEqual([]);
   } finally { await close(); }
 });
@@ -147,7 +152,7 @@ it("390：统计条 2×2 横竖线都贯通，选中「今天到期」（右上�
     expect(await 格.nth(3).evaluate(e => getComputedStyle(e).borderTopColor)).toBe(线);
     const 中 = 格.nth(1);
     expect(await 中.getAttribute("aria-pressed")).toBe("true");
-    expect(await 色条(中)).toMatchObject({ 有: true, 左: "16px", 右: "16px", 底: "0px", 高: "2px" });
+    expect(await 环(中)).toMatchObject({ 有环: false, 底条: true });
     expect(await 不横滚(page)).toBe(true);
     expect(errors).toEqual([]);
   } finally { await close(); }
@@ -181,24 +186,26 @@ it("看板：三列铺到卡边，列与列之间竖线从卡头线下贯通到�
   }
 });
 
-it("首页指标卡（1280 / 390）：和统计条同一套字（标签 13 灰、大数 26 · 600 行高 32），卡四边 --field-line + 淡影；不横滚", async () => {
+it("首页指标卡（1280 / 390）：和统计条同一套字（标签 13 灰、大数 26 · 600 行高 32），白模块（12-08 对稿：细描边 1px + 柔影 --sc-bar-shadow、圆角 --r-pop 14）；不横滚", async () => {
   for (const w of [1280, 390]) {
     const { page, errors, close } = await 开(w, { 首页: true });
     try {
-      const 线 = await 量变量(page, "--field-line", "border-top-color");
       const 卡 = page.locator(".home-cards > .home-card");
       expect(await 卡.count()).toBe(4);
-      expect(new Set(await 卡.evaluateAll(es => es.map(e => { const s = getComputedStyle(e); return `${s.borderTopWidth} ${s.borderTopColor} ${s.borderTopLeftRadius} ${s.boxShadow}`; }))), `宽 ${w}`)
-        .toEqual(new Set([`1px ${线} 10px rgba(0, 0, 0, 0.04) 0px 1px 2px 0px`]));
+      expect(new Set(await 卡.evaluateAll(es => es.map(e => { const s = getComputedStyle(e); return `${s.borderTopWidth} ${s.borderTopLeftRadius} ${s.boxShadow}`; }))), `宽 ${w}`)
+        .toEqual(new Set(["1px 14px rgba(0, 0, 0, 0.04) 0px 1px 2px 0px, rgba(0, 0, 0, 0.05) 0px 4px 14px 0px"]));
+      // 白模块：底色是外壳卡底 --shell-card-bg
+      expect(await 卡.first().evaluate(e => getComputedStyle(e).backgroundColor)).toBe(await 量变量(page, "--shell-card-bg", "background-color"));
       expect(await 字(卡.locator(".home-card-k"))).toEqual({ 号: "13px", 重: "400", 色: await 量变量(page, "--text-muted"), 行高: "20px" });
       expect(await 字(卡.locator(".home-card-v"))).toMatchObject({ 号: "26px", 重: "600", 行高: "32px" });
       if (w === 390) {
         const b = await Promise.all([0, 1, 2].map(i => 框(卡.nth(i))));
         expect([b[1].y, b[2].x], "手机 2×2").toEqual([b[0].y, b[0].x]);
       }
-      // 悬停只换底，框线、影不变
+      // 悬停只换底（--row-hover），描边与影不变
       await 卡.first().locator(".home-kpi-head").hover(); await page.waitForTimeout(300);
-      expect(await 卡.first().evaluate(e => `${getComputedStyle(e).borderTopColor} ${getComputedStyle(e).boxShadow}`)).toBe(`${线} rgba(0, 0, 0, 0.04) 0px 1px 2px 0px`);
+      expect(await 卡.first().evaluate(e => `${getComputedStyle(e).borderTopWidth} ${getComputedStyle(e).boxShadow}`)).toBe("1px rgba(0, 0, 0, 0.04) 0px 1px 2px 0px, rgba(0, 0, 0, 0.05) 0px 4px 14px 0px");
+      expect(await 卡.first().evaluate(e => getComputedStyle(e).backgroundColor)).toBe(await 量变量(page, "--row-hover", "background-color"));
       expect(await 不横滚(page)).toBe(true);
       expect(errors).toEqual([]);
     } finally { await close(); }

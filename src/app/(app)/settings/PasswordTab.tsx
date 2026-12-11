@@ -71,7 +71,7 @@ export default function PasswordTab({ 机器 }: { 机器: 机器[] | null }) {
         style={{ maxWidth: 380 }}
       >
         <Form.Item name="oldPwd" label="原密码" rules={[{ required: true, message: "请输入原密码" }]}>
-          <Input.Password />
+          <Input.Password data-set-id="password.old" />
         </Form.Item>
         <Form.Item
           name="newPwd"
@@ -81,7 +81,7 @@ export default function PasswordTab({ 机器 }: { 机器: 机器[] | null }) {
             { min: 8, message: "至少 8 位" },
           ]}
         >
-          <Input.Password />
+          <Input.Password data-set-id="password.new" />
         </Form.Item>
         <Form.Item
           name="confirm"
@@ -97,7 +97,7 @@ export default function PasswordTab({ 机器 }: { 机器: 机器[] | null }) {
             }),
           ]}
         >
-          <Input.Password />
+          <Input.Password data-set-id="password.confirm" />
         </Form.Item>
         {/* 原型 st.pwd：写明保存后其他设备会退出（企业版改密码也会让别处下线，actions.ts changeMyPassword）；按钮内转圈防连点、成没成写在按钮上 */}
         {!机器 && <p className="set-pwd-note">保存后，你在其他浏览器和设备上的登录会退出，要用新密码重新登录。</p>}
@@ -127,7 +127,7 @@ export default function PasswordTab({ 机器 }: { 机器: 机器[] | null }) {
             用这个云端账号登录过桌面端的机器。丢了一台就在这里把它退出来——
             不用为此改密码，另外几台照常用着。
           </Typography.Paragraph>
-          <Table<机器>
+          <Table<机器> data-set-id="password.machines"
             rowKey="id"
             size="small"
             dataSource={机器}
@@ -156,7 +156,7 @@ export default function PasswordTab({ 机器 }: { 机器: 机器[] | null }) {
                 title: "",
                 width: 88,
                 render: (_: unknown, r: 机器) => (
-                  <Button size="small" danger type="text" onClick={() => onRevoke(r)}>
+                  <Button data-set-id="password.act.passwordtab1" size="small" danger type="text" onClick={() => onRevoke(r)}>
                     退出
                   </Button>
                 ),

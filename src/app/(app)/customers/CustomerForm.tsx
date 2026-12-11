@@ -8,7 +8,7 @@ import { requiredText, 电话格验, 跳到第一处 } from "@/lib/form-validati
 import OptionInput from "@/components/OptionInput";
 import { useEffect, useRef, useState } from "react";
 import SaveButton from "@/components/SaveButton";
-import { Alert, AutoComplete, Button, Col, Divider, Form, Input, Modal, Radio, Row, Select, Space, Spin, Tag, Typography } from "antd";
+import { Alert, AutoComplete, Button, Col, Divider, Form, Input, Modal, Segmented, Row, Select, Space, Spin, Tag, Typography } from "antd";
 import { PlusOutlined } from "@ant-design/icons";
 import { FOLLOW_STATUSES, DECISION_STATUSES } from "@/lib/constants";
 import { dayjs, 成员选项, 独自一人, 可选成员 } from "@/lib/utils";
@@ -78,6 +78,8 @@ export type CustomerRow = {
   touchpoint?: string | null;
   expectedSignAt: string | null;
   lastFollowAt: string | null;
+  /** 转入时间（企业版客户列表「转入时间」列）：负责人最近一次变成现在这位的时间；公海里的客户 null */
+  转入时间?: string | null;
   remark: string | null;
   /** 直接推荐人 */
   referrerCustomerId: string | null;
@@ -130,7 +132,7 @@ type FormProps = {
   客户状态色?: Record<string, string>;
   /** 企业版项目模式：客户状态按名下项目自动算（10-30，cust-status-auto.ts），这里只读、不交 */
   客户状态自动?: boolean;
-  /** 企业版分配方式的可选项（字典 custAssign 启用中的，定稿 P5 第 30 条） */
+  /** 企业版分配方式的可选项（字典 assign（分配方式五值）启用中的，定稿 P5 第 30 条） */
   分配方式选项?: string[];
   /** 企业版客户类型的可选项（字典 custType 启用中的，P13 第 4 条） */
   客户类型选项?: string[];
@@ -541,7 +543,7 @@ function CustomerFormInner({
             <Form.Item
               label={企业 ? "客户全称" : `${b.customer}姓名`}
               name="name"
-              rules={企业 ? (editing ? undefined : [requiredText(新建客户名必填话)]) : [requiredText("请输入姓名")]}
+              rules={企业 ? (editing && !editing.name?.trim() ? undefined : [requiredText(新建客户名必填话)]) : [requiredText("请输入姓名")]}
               extra={企业 ? <>
                 <div className="cr-hint" data-testid="name-unit-hint">{客户名写单位话}</div>
                 {全称灰字 ? <span className="fullname-hint" data-testid="fullname-hint" title={全称灰字}>{全称灰字}</span> : null}
@@ -724,7 +726,7 @@ function CustomerFormInner({
               </Col>
               <Col span={8}>
                 {/* 分配方式（定稿 P5 第 30 条）：选项在设置 → 字典「分配方式」，能改能加；原值停用了也照样显示 */}
-                <Form.Item label="客户分配" name="assignWay">
+                <Form.Item label="分配方式" name="assignWay">
                   <Select allowClear placeholder="选填"
                     options={[...new Set([...分配方式选项, ...(editing?.assignWay ? [editing.assignWay] : [])])].map((s) => ({ value: s, label: s }))} />
                 </Form.Item>
@@ -910,17 +912,13 @@ function CustomerFormInner({
         {/* 推荐人：决定渠道归属与渠道负责人，两者由系统按规则自动计算。外贸模版不摆（推荐分佣链是教培那一套） */}
         {!外贸 && !企业 && (<>
         <Form.Item label="推荐人" style={{ marginBottom: 12 }}>
-          <Radio.Group
+          <Segmented
+            aria-label="推荐人"
             value={referrerType}
-            onChange={(e) => setReferrerType(e.target.value)}
-            optionType="button"
-            buttonStyle="solid"
+            onChange={(v) => setReferrerType(v as typeof referrerType)}
             size="small"
-          >
-            <Radio value="none">无（自然流量）</Radio>
-            <Radio value="channel">外部渠道</Radio>
-            <Radio value="customer">已有{b.customer}</Radio>
-          </Radio.Group>
+            options={[{ value: "none", label: "无（自然流量）" }, { value: "channel", label: "外部渠道" }, { value: "customer", label: `已有${b.customer}` }]}
+          />
         </Form.Item>
 
         {referrerType === "channel" && (

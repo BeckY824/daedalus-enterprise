@@ -9,11 +9,12 @@
  * 动效只许引用令牌（--t* / --ease* / --stagger），不许写裸毫秒和裸曲线；
  * 进场动画只用 backwards，不用 both / forwards——填住终帧会压掉悬停时抬起的 transform。
  */
+import { 读全局样式 } from "./css-read";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 
-const css = readFileSync(path.resolve("src/app/globals.css"), "utf8");
+const css = 读全局样式();
 
 /** 取某个选择器（原样）那一条的声明体 */
 function 规则(sel: string): string {
@@ -60,7 +61,7 @@ describe("复盘 · 数据", () => {
     expect(体).toMatch(/animation:\s*pfun-grow var\(--t-morph\) var\(--ease-morph\) backwards/);
     expect(体).toMatch(/transition:\s*width var\(--t-morph\) var\(--ease-morph\)/);
     只用令牌(体, ".pfun-bar");
-    expect(css).toMatch(/@keyframes pfun-grow \{ from \{ clip-path: inset\(0 100% 0 0/);
+    expect(css).toMatch(/@keyframes pfun-grow \{ from \{ clip-path: inset\(0 calc\(100% - 6px\) 0 0/);
   });
 
   it("人员选择在页签行右端；卡点页签不跟人员选择，右端空着、页签行不撤（页头不跳）", () => {

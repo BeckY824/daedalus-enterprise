@@ -25,6 +25,7 @@ import { 查完再写 } from "@/lib/check-then-write";
 import { recordAudit } from "@/lib/audit";
 import { 无负责人占位邮箱 } from "@/lib/pool";
 import { 记沟通编号 } from "@/lib/project/followup-meta";
+import { 入组申请状态, 申请已过期 } from "@/lib/project/db"; // 撞号不碰待批的入组申请：保留 APPLYING，批不批由项目负责人定，改成邀请会悄悄吃掉申请
 import { 企业版 } from "./switch";
 import { 全公司查号, 首条撞的, type 验好的号 } from "./contact-dedupe";
 import { notify } from "./notify";
@@ -37,7 +38,8 @@ import { 待分配占着, 能分配的人们 } from "./await-assign";
 import { 同号标题, 同号节点 } from "./same-number-mark";
 import { 重复咨询遇沉睡自动分配 } from "./repeat-sleep";
 import { 我刚领取新建 } from "./dedupe-claim";
-import { 入口走v1, 有已批准二次新建 } from "./repeat-inquiry-v1";
+import { 入口走v1, 已批准二次新建可放行, 点过不是的客户 } from "./repeat-inquiry-v1";
+import { 能力 } from "@/lib/capability";
 export { 我刚领取新建 };
 
 export { 同号标题, 同号节点 };
@@ -56,7 +58,7 @@ export type 录入信息 = {
   内容?: string | null;
 };
 
-export type 邀请结果 = "发了" | "已在组里" | "等回复" | "不用";
+export type 邀请结果 = "发了" | "已在组里" | "等回复" | "申请中" | "不用";
 
 export type 协同结果 =
   | { 走: false; 原因: string }
@@ -119,8 +121,13 @@ async function 找目标(号: 验好的号) {
     const 项目 = await 挑项目(prisma, 首条.id);
     // 没有真人在跟的项目、客户负责人只是占着待分配线索的建的人（X-87）：按没有负责人办
     const 待分配 = 项目 ? null : await 待分配占着(prisma, 首条.id, 首条.salesOwnerId);
-    return { 走: true as const, 首条, 负责人名: 项目?.负责人名 ?? (负责人.name || 负责人.email), 项目, 待分配 };
+    return { 走: true as const, 首条, 负责人名: 项目?.负责人名 ?? (负责人.name || 负责人.email), 项目, 待分配, ids };
   });
+}
+
+/** 这位客户有没有真人在跟的活项目（待分配口径用，同 找目标 里 挑项目 那一查）；给 已批准二次新建可放行 共用 */
+export async function 有真人在跟的项目(db: 库, customerId: string): Promise<boolean> {
+  return !!(await 挑项目(db, customerId));
 }
 
 /** 向导要不要摆「把记录写进现有项目」：和真写时同一套判断，只读管理员不摆 */
@@ -191,7 +198,7 @@ function 拼反馈(负责人名: string, 自己负责: boolean, 有项目: boole
   if (待分配) return `这个号码已在待分配的客户${位置}里（还没有负责人），已把你的记录写进客户沟通记录并通知了能分配的人`;
   if (自己负责) return `这个号码已在你自己的${有项目 ? "项目" : "客户"}${位置}里，已把记录写进去`;
   if (!有项目) return `这个号码已在 ${负责人名} 名下的客户${位置}里，已把你的记录写进客户沟通记录并通知了 ${负责人名}`;
-  const 尾 = 邀请 === "发了" ? "并发了组员邀请" : 邀请 === "等回复" ? "，组员邀请已发过，同意后可进组" : "（你已在项目组）";
+  const 尾 = 邀请 === "发了" ? "并发了组员邀请" : 邀请 === "等回复" ? "，组员邀请已发过，同意后可进组" : 邀请 === "申请中" ? "，你的入组申请还在等项目负责人处理" : "（你已在项目组）";
   return `这个号码已在 ${负责人名} 的项目${位置}里，已把你的记录写进去${尾}`;
 }
 
@@ -212,11 +219,14 @@ export async function 同号再次录入(我: 人, 号: 验好的号, 录入: �
   if (await 我刚领取新建(我.id, 首条.id)) return { 走: false, 原因: "我刚查重领取新建" };
   // E-850 重复咨询 v1：没有确认卡的入口（首页 AI、新建线索、建档 server action）撞到有人在跟的客户 = 按确认了重复咨询处理（按客户当前状态走三支）。
   // 之前点过「不是同一客户」填了理由的（24 小时内）放行，不再拦。录入人就是负责人、没有项目、待分配的仍走下面旧路径
+  // 已批准的二次新建（P-挂靠-06，E-850 r3「批准即放行」）：与老客户有没有项目无关，批准过就放行新建，不写沟通、不通知
+  if (await 已批准二次新建可放行(prisma, 我.id, 目标.ids, 号.值)) {
+    return { 走: false, 原因: "二次新建已批准" };
+  }
   if (项目 && !待分配 && 首条.salesOwnerId !== 我.id && 项目.ownerId !== 我.id && (await 入口走v1())) {
     const 否 = await prisma.entDupeHit.findFirst({ where: { userId: 我.id, customerId: 首条.id, repeatChoice: "填理由新建", createdAt: { gte: new Date(Date.now() - 24 * 3600_000) } }, select: { id: true } });
-    if (否) return { 走: false, 原因: "已填理由新建" };
-    // 已批准的二次新建（批准晚于 24 小时点「不是」的窗口也算）：放过，向导第一步不走重复咨询（E-850 审查必改）
-    if (await 有已批准二次新建(prisma, 我.id, 号.值)) return { 走: false, 原因: "二次新建已批准" };
+    // 关着 dedup-trace（试验田）没有台账行：「不是」记在本人签名 cookie 里，同一条规则（24 小时、同客户、同号）；开着时不走这句，行为不变
+    if (否 || (!能力("dedup-trace") && (await 点过不是的客户(prisma, 我.id, [首条.id], 号.值)).has(首条.id))) return { 走: false, 原因: "已填理由新建" };
     if (!(await 十分钟内记过(首条.id, 我.id, 号.值))) {
       const { 走重复咨询分支 } = await import("./repeat-inquiry-v1-run");
       const 来源 = await 这次来源(prisma, 录入);
@@ -263,8 +273,8 @@ export async function 同号再次录入(我: 人, 号: 验好的号, 录入: �
           where: { customerId: 首条.id, ownerId: 我.id, title: { startsWith: 同号标题 }, content: { contains: 号.值 }, createdAt: { gte: new Date(now.getTime() - 幂等窗) }, deletedAt: null },
           select: { id: true },
         });
-        const 成员 = 项目 ? await tx.projectMember.findUnique({ where: { projectId_userId: { projectId: 项目.id, userId: 我.id } }, select: { id: true, inviteStatus: true } }) : null;
-        const 现状: 邀请结果 = !项目 || 项目.ownerId === 我.id ? "不用" : 成员?.inviteStatus === "JOINED" ? "已在组里" : 成员?.inviteStatus === "INVITED" ? "等回复" : "发了";
+        const 成员 = 项目 ? await tx.projectMember.findUnique({ where: { projectId_userId: { projectId: 项目.id, userId: 我.id } }, select: { id: true, inviteStatus: true, createdAt: true } }) : null;
+        const 现状: 邀请结果 = !项目 || 项目.ownerId === 我.id ? "不用" : 成员?.inviteStatus === "JOINED" ? "已在组里" : 成员?.inviteStatus === "INVITED" ? "等回复" : 成员?.inviteStatus === 入组申请状态 && !申请已过期(成员.createdAt) ? "申请中" : "发了";
         if (已有) return { followUpId: 已有.id, 已记过: true, 邀请: 现状, 成员状态: 成员?.inviteStatus ?? null };
 
         const f = await tx.followUp.create({

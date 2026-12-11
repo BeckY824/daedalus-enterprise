@@ -7,6 +7,7 @@
  *   头像 / 公司首字：装饰，aria-hidden，读屏不重复念首字
  *   DataList 不看企业版开关，个人版和团队版的列表是同一个组件：这里不设开关，测的就是开关关着的样子
  */
+import { 读全局样式 } from "./css-read";
 import { beforeAll, afterAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
 import path from "node:path";
@@ -47,7 +48,7 @@ async function 打开(宽 = 1280): Promise<{ page: Page; errors: string[] }> {
   await page.route("http://list.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
   await page.goto("http://list.test/"); await page.addScriptTag({ content: bundle });
   // 只拿 globals.css 里那一条 .sr-only（整份 css 要过 tailwind，这里不跑）
-  const 规则 = fs.readFileSync("src/app/globals.css", "utf8").match(/^\.sr-only \{[^}]*\}/m)?.[0];
+  const 规则 = 读全局样式().match(/^\.sr-only \{[^}]*\}/m)?.[0];
   if (!规则) throw new Error("globals.css 里没有 .sr-only");
   await page.addStyleTag({ content: 规则 });
   await page.locator(".ant-table-row").first().waitFor();

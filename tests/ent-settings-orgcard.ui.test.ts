@@ -1,0 +1,68 @@
+/**
+ * 设置 · 组织规则原卡的开关与起算时刻行（原为「开关总览」的用例；12-07 单 2b 起「开关总览」一栏删除，
+ * 开关只在各自的原卡上拨，搜设置时用「开关」筛选找）：
+ *   - 原卡「主动放弃」在线索分配关着时关着的打不开、开着的能关（OrgTab）
+ *   - 起算时刻只读行：组织规则「超时自动转」下方只有起算超时一行；存坏 / 历史起算将来 / 关着的提示
+ */
+import { afterAll, beforeAll, expect, it } from "vitest";
+import { chromium, type Browser } from "playwright";
+import { 打包, 开页 } from "./settings-ui-kit";
+import { 北京日期 } from "./helpers/beijing-date";
+
+let browser: Browser, 组织包: string;
+beforeAll(async () => {
+  组织包 = await 打包(`
+    import React from 'react';import {createRoot} from 'react-dom/client';import {App} from 'antd';
+    import OrgTab from '@/app/(app)/settings/OrgTab';
+    window.__act=(n)=>n==='通讯录概况'||n==='飞书表概况'?{ok:false,error:'不测'}:{ok:true};
+    window.__render=(x)=>createRoot(document.getElementById('root')).render(<App><OrgTab value={{
+      部门:[],成员:[],能改:true,是老板:true,线索不设配额:null,
+      起算时刻:x.起算,规则开着:{按组织看客户:false,线索分配:false,字段权限:false,市场复核:true,超时自动转:x.超时开!==false,主动放弃:x.放弃},字段权限:{},字段权限挡:null,改权限:{},线索分配:null}}/></App>);`);
+  browser = await chromium.launch();
+}, 120_000);
+afterAll(async () => { await browser?.close(); });
+
+/** 起算时刻样例（北京时间字符串，只是显示用的固定输入） */
+// 按现在往前推算出的显示串（不写死日历日期）：组件只原样显示这串
+const 北京串 = (天前: number, 时分: string) => `${北京日期(-天前)} ${时分}（北京）`;
+const 起算 = { 超时转: 北京串(9, "00:30"), 历史起算: null, 验证时限: 北京串(8, "09:05"), 存坏: [] as string[] };
+
+it("原卡「主动放弃」：线索分配关着时关着的打不开、开着的能关", async () => {
+  for (const 放弃 of [false, true]) {
+    const { page } = await 开页(browser, 组织包, { 放弃 });
+    try {
+      const 开关 = page.getByTestId("org-rule-lead-giveup");
+      await 开关.waitFor();
+      expect(await 开关.isDisabled()).toBe(!放弃);
+      expect(await page.getByTestId("org-rules").innerText()).toContain("先打开「线索分配和配额」才起作用");
+    } finally { await page.close(); }
+  }
+});
+
+it("起算时刻只读行（#5）：组织规则原卡「超时自动转」下方只有起算超时一行（历史起算由可改的 HistoryFromRow 负责）；没给起算时刻（别的身份）不出", async () => {
+  for (const 宽 of [390, 1280]) {
+    const { page } = await 开页(browser, 组织包, { 放弃: false, 起算 }, 宽);
+    try {
+      const 行 = page.locator("[data-testid^=since-]");
+      expect(await 行.allInnerTexts()).toEqual([`从这个时刻起算超时：${起算.超时转}`]);
+      expect(await page.evaluate(() => [...document.querySelectorAll(".since-line")].every((e) => e.getBoundingClientRect().right <= window.innerWidth + 0.5 && getComputedStyle(e).whiteSpace === "nowrap"))).toBe(true);
+    } finally { await page.close(); }
+  }
+  const { page } = await 开页(browser, 组织包, { 放弃: false, 起算: undefined });
+  try { expect(await page.locator("[data-testid^=since-]").count()).toBe(0); } finally { await page.close(); }
+});
+
+it("起算时刻只读行（#5 r2）：存坏了写「读不出」、历史起算将来带（未到）、超时自动转关着加一句；开着没有", async () => {
+  const 坏 = { 超时转: null, 历史起算: `${北京日期(365)} 08:00（北京）（未到）`, 验证时限: null, 存坏: ["超时转", "验证时限"] };
+  for (const 宽 of [390, 1280]) {
+    const { page } = await 开页(browser, 组织包, { 放弃: false, 起算: 坏, 超时开: false }, 宽);
+    try {
+      expect(await page.locator("[data-testid^=since-]").allInnerTexts()).toEqual([
+        "从这个时刻起算超时：存的值读不出，请联系我们", "关着不计时，再打开会重记超时起算时刻"]);
+      // 类名理顺：不再叠 org-rule-say，间距由 .org-rule > .since-line 统一，单行省略号生效
+      expect(await page.evaluate(() => [...document.querySelectorAll(".since-line")].every((e) => !e.classList.contains("org-rule-say") && getComputedStyle(e).whiteSpace === "nowrap" && getComputedStyle(e).marginTop === "0px"))).toBe(true);
+    } finally { await page.close(); }
+  }
+  const { page } = await 开页(browser, 组织包, { 放弃: false, 起算: 坏, 超时开: true });
+  try { expect(await page.getByTestId("since-off").count()).toBe(0); } finally { await page.close(); }
+});

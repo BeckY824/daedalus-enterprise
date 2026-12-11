@@ -9,6 +9,7 @@ import { 平均冷却们, 平均接手人们, 读离职交接 } from "@/lib/ente
 import { 公海分配候选 } from "@/lib/owners";
 import { 生效组织规则 } from "@/lib/project/org-rules-store";
 import { 项目链接们 } from "@/lib/project/customer-detail-direct";
+import "./handover.css";
 import HandoverView from "./HandoverView";
 
 export const dynamic = "force-dynamic";

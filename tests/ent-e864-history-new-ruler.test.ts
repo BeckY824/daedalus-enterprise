@@ -3,6 +3,7 @@
  * 计时起点、节点日一律不动（不倒推）。提醒、客户详情状态段、状态留痕带同一句原因。附件认有效（E-848 前后端同一套）。
  * 日子全是固定远期基准 + 相对天数，启用时刻靠注入 Setting（不读真实日期）。
  */
+import { 读全局样式 } from "./css-read";
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { readFileSync } from "node:fs";
 import os from "node:os";
@@ -344,10 +345,11 @@ describe("状态条窄屏排版（E-864）：原因句独立一行，不和主�
   const 读 = (p: string) => readFileSync(p, "utf8");
   it("原因句节点在 .tri-row 外、单独一行省略号；.tri-row 保持不换行", () => {
     const tsx = 读("src/app/(app)/customers/[id]/TriStateBar.tsx");
-    expect(tsx).toMatch(/<\/div>\s*\n(\s*\{条\.旁注 &&[^\n]*\n)?\s*\{条\.原因句 && <div className="tri-why"[^>]*title=\{条\.原因句\}/);
-    const css = 读("src/app/globals.css");
+    // 方案 C（12-07）：原因句收进「处理规则 ⓘ」浮层（data-testid tri-state-why），不再单独占一行
+    expect(tsx).toContain("条.原因句");
+    expect(tsx).toContain('"tri-state-why"');
+    const css = 读全局样式();
     expect(css).toMatch(/\.tri-row \{[^}]*flex-wrap: nowrap/);
-    expect(css).toMatch(/\.tri-why[^{]*\{[^}]*white-space: nowrap[^}]*text-overflow: ellipsis/);
     expect(css).toMatch(/\.tri-bar \{[^}]*flex-direction: column/);
   });
 });

@@ -8,6 +8,7 @@
  *
  * 这里用真浏览器（Chromium + globals.css 的 10px 滚动条）摆出同样的高度，钉住：不崩、停在收起；窗口真变宽了照旧放回来。
  */
+import { 读全局样式 } from "./css-read";
 import { beforeAll, afterAll, expect, it } from "vitest";
 import { build } from "esbuild";
 import path from "node:path";
@@ -18,7 +19,7 @@ beforeAll(async () => {
   const r = await build({ stdin: { contents: `
     import React from 'react';import {createRoot} from 'react-dom/client';import {App, Select, Space} from 'antd';
     import {useCustomFilters} from '@/components/CustomFilters';
-    const 下=(名,宽,挤)=>({键:名,名,宽,默认外露:true,挤,有值:false,渲染:(style)=><Select style={style} placeholder={'全部'+名} aria-label={名} options={[{value:'a',label:'a'}]}/>});
+    const 下=(名,宽,挤)=>({键:名,名,宽,默认外露:true,挤,有值:false,渲染:(style)=><Select style={style} placeholder={'全部'+名+'筛选项目'} aria-label={名} options={[{value:'a',label:'a'}]}/>});
     function 页(){
       const q=new URLSearchParams(location.search);const fw=Number(q.get('fw')||150);const off=Number(q.get('off')||0);
       const {外露,更多按钮}=useCustomFilters('f043-test',[下('甲',fw),下('乙',fw),下('丙',fw),下('丁',fw),下('戊',fw),下('己',fw),下('阶段',110,true),下('进程',130,true),下('回收',130,true)]);
@@ -41,7 +42,7 @@ async function 打开(宽: number, fillerH: number, 格宽 = 150, 减宽 = 0): P
   const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
   await page.route("http://f043.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><body style='margin:0'><div id='root'></div></body>" }));
   await page.goto(`http://f043.test/customers?h=${fillerH}&fw=${格宽}&off=${减宽}`);
-  await page.addStyleTag({ path: path.resolve("src/app/globals.css") });
+  await page.addStyleTag({ content: 读全局样式() });
   await page.addStyleTag({ content: "body{margin:0!important;padding:0!important}" });
   await page.addScriptTag({ content: bundle });
   // 等落定：崩了（报错）或筛选行出来了（摆着或收起）；再多等一小会儿，来回收放的话这期间就崩了。由用例先断言没报错

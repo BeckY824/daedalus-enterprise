@@ -2,6 +2,7 @@
  * 公海行「领取」被领取闸挡下的反馈（12-03 审查建议）：挡下时出一条轻提示（同一秒只一次），一次领取进行中时该行按钮转圈、再点不重复领。
  * 闸的判定规则（菜单开合后 500ms 内不接、进行中不接）在 ent-pool-click-guard.test.ts。
  */
+import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
 import path from "node:path";
@@ -15,6 +16,7 @@ const 列表桩: Plugin = { name: "claim-hint", setup(b) {
   stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){},push(u){window.__push=u},replace(){},prefetch(){}});export const usePathname=()=>location.pathname;export const useSearchParams=()=>new URLSearchParams();");
   stub(/^next\/link$/, "export default function L({prefetch,...p}){return <a {...p}/>}");
   stub(/^\.\/ImportDrawer$/, "export default function D({open}){return <div data-testid='import-drawer' data-open={String(open)}/>}");
+  stub(/follow-ups\/plans\/PlansDrawer$/, "export default function P(){return null}");
   stub(/^\.\/export-client$/, "export const 完整导出=async()=>({ok:true});");
   stub(/^\.\/pool-actions$/, `const f=${空跑};export const 放进公海=async(ids)=>{window.__放=ids;return{ok:true,updated:1,unchanged:0,没权限:ids.length-1,放了:ids.slice(0,1)}},领取=async(ids)=>{window.__领取次数=(window.__领取次数||0)+1;await new Promise(r=>{window.__放行=r});return{ok:true,updated:1,unchanged:0}},分配公海=f,撤销公海=async(动作,原)=>{window.__撤=[动作,原];return{ok:true}},退回原因选项=async()=>[];`);
   stub(/^@\/app\/\(app\)\/demo-data$/, "export const 查演示数据状态=async()=>({可灌:false,可清:false}),灌一套演示数据=async()=>({ok:true}),清除演示数据=灌一套演示数据;");
@@ -52,7 +54,7 @@ async function 开() {
   const page = await browser.newPage({ viewport: { width: 1280, height: 900 } }); page.setDefaultTimeout(5000);
   const errors: string[] = []; page.on("pageerror", e => errors.push(e.stack ?? e.message));
   await page.route("http://claim-hint.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
-  await page.goto("http://claim-hint.test"); await page.addStyleTag({ path: path.resolve("src/app/globals.css") }); await page.addScriptTag({ content: 包 });
+  await page.goto("http://claim-hint.test"); await page.addStyleTag({ content: 读全局样式() }); await page.addScriptTag({ content: 包 });
   await page.locator("button.row-act").first().waitFor();
   return { page, errors };
 }

@@ -3,7 +3,7 @@
 /**
  * 疑似重复清单（12-15 第三批 C，P-合并-06）· 界面：每组一行（客户名、组里每家的编号 · 负责人 · 建档 · 项目数），按钮「合并」「不是同一个人」。
  *   - 合并：开客户详情那只合并框（MergeHost 的 MergePairDialog），两家预选好；同事负责的那家框里自动走第二批合并申请。谁能并服务端判
- *   - 不是同一个人：直接标，底部撤销条可撤；标过的不再列。另一栏「已标不是同一个人」列着能撤的
+ *   - 不是同一个人：直接标，顶部撤销条可撤；标过的不再列。另一栏「已标不是同一个人」列着能撤的
  * 公海同名（12-15 D，P-合并-07）：系统管理员多一个「公海组」页签（两家都在公海的同名组，「合并」只对管理员亮；点之前服务端再核一遍，普通角色调用被拒）；
  *   一家在公海、一家有负责人的组：行上写「公海里那家先领出来再并」，默认那一对是这种就不给「合并」，有负责人那家的负责人可点「去领取」（走公海的领取，回避、持有上限、市场不能领照旧）
  * 只读身份（只读管理员、销售教练、只看某人、切换视图在看别人）：清单照看，按钮置灰、悬停写原因。
@@ -14,6 +14,7 @@ import { useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { App, Button, Empty, Pagination, Segmented } from "antd";
+import { ArrowLeftOutlined } from "@ant-design/icons";
 import { PageHead } from "@/components/ui";
 import { LinkPending } from "@/components/NavProgress";
 import { useViewAs } from "@/components/ViewAsContext";
@@ -77,7 +78,7 @@ export default function DupesView({ 清单, 已标, 只读原因 = null, 栏 = "
     const 对们 = r.对们;
     showUndo({
       话: `已标「${g.们[0].名}」这 ${g.们.length} 家不是同一个人，不再列出`,
-      毫秒: 6000,
+      毫秒: 8000,
       撤销: async () => {
         const u = await 撤销不是同一个人标记(对们);
         router.refresh();
@@ -185,10 +186,11 @@ export default function DupesView({ 清单, 已标, 只读原因 = null, 栏 = "
 
   return (
     <div className="dp-page">
+      {/* UI-12 2-二-4b：返回在左上（同跟进计划页的 .plans-back），不再放页头右边 */}
+      <Link href="/customers" className="plans-back dp-back" data-testid="dupe-back"><ArrowLeftOutlined />返回客户列表<LinkPending /></Link>
       <PageHead
         title="疑似重复"
         subtitle={清单.管 ? "名字相同的客户，逐组看是不是同一位：是就合并，不是就标一下，标过的不再列" : "你负责的客户里，和别的客户名字相同的，逐组看是不是同一位：是就合并，不是就标一下，标过的不再列"}
-        extra={<Link href="/customers">回到客户列表</Link>}
       />
       <Segmented
         className="dp-tabs"

@@ -51,11 +51,15 @@ it("确认那一步：单独数出号码在回收站几行、列行号、说怎�
     const 数 = await 确认.locator(".ant-space-item").allInnerTexts();
     expect(数.map(s => s.replace(/\s+/g, " ").trim())).toEqual(["1 新建", "1 跳过（已有）", "2 号码在回收站", "0 进不来"]);
     const 提示 = 确认.getByTestId("import-in-trash");
-    expect(await 提示.getAttribute("class")).toContain("ant-alert-warning");
+    // 方案 C：黄色单行条（data-kind=warn），详情收在「展开核对」里；展开后原来的文字一样都在
+    expect(await 提示.locator(".sc-bar").getAttribute("data-kind")).toBe("warn");
+    expect(await 提示.locator(".ant-alert").count()).toBe(0);
+    await 提示.getByTestId("import-check-toggle").click();
     const 字 = await 提示.innerText();
     expect(字).toContain("有 2 行的号码在回收站里，这几行不新建");
     expect(字).toContain("第 2 行、第 5 行");
     expect(字).toContain("从回收站捞回");
+    await page.locator("#done").getByTestId("import-check-toggle").click();
     const 导完 = await page.locator("#done").getByTestId("import-in-trash").innerText();
     expect(导完).toContain("2 条的号码在回收站里，没有新建");
     expect(导完).toContain("从回收站捞回");

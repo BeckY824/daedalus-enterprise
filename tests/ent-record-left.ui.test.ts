@@ -1,3 +1,4 @@
+import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
 import path from "node:path";
@@ -21,9 +22,10 @@ const plugin: Plugin = { name: "record-left-boundaries", setup(b) {
   stub(/^\.\/useContactRemoval$/, "export const useContactRemoval=()=>({});export const ContactRemoveInline=()=>null;");
   stub(/^\.\/ai$/, "export const parseFollowUpDraft=async()=>({ok:false,error:'no AI'});");
   stub(/(^|\/)pool-actions$/, "export const 放进公海=async()=>({ok:false}),领取=放进公海,撤销公海=放进公海,退回原因选项=async()=>[];");
-  stub(/^\.\.\/actions$/, "export const 转走项目预览of=async()=>(window.__预览??{项目数:0,项目:[]});export const patchCustomer=async(...a)=>{(window.__改??=[]).push(a);return{ok:true}};export const deleteContract=async()=>({ok:false}),删签约前清点=async()=>({退回商机:[]}),assignSalesOwner=async()=>({ok:false}),撤销改负责人=async()=>({ok:false}),patchCustomerRegion=async()=>({ok:true});");
+  stub(/^\.\.\/actions$/, 补全动作桩("src/app/(app)/customers/actions.ts", "export const 转走项目预览of=async()=>(window.__预览??{项目数:0,项目:[]});export const patchCustomer=async(...a)=>{(window.__改??=[]).push(a);return{ok:true}};export const deleteContract=async()=>({ok:false}),删签约前清点=async()=>({退回商机:[]}),assignSalesOwner=async()=>({ok:false}),撤销改负责人=async()=>({ok:false}),patchCustomerRegion=async()=>({ok:true});"));
   // 历史变更入口（11-24）：真 HistoryChanges 挂在标签行末尾，动作只在点开时才调，这里空跑
   stub(/^\.\/history-actions$/, 补全动作桩("src/app/(app)/customers/[id]/history-actions.ts", "", "async()=>({ok:false,error:''})"));
+  stub(/^\.\/history-why-actions$/, 补全动作桩("src/app/(app)/customers/[id]/history-why-actions.ts", "", "async()=>({ok:false,error:''})"));
   // 历史变更里的合并单（合并客户第一批 11-25）：点开才取，这里给空
   stub(/(^|\/)merge-actions$/, 补全动作桩("src/app/(app)/customers/merge-actions.ts", "export const 并进来的合并单=async()=>[],搜合并候选=async()=>[];"));
   stub(/^\.\/useCustomerResearch$/, "export function CustomerResearchCard(){return null} export function CustomerResearchTag(){return null}");
@@ -69,7 +71,7 @@ async function open(企业: boolean, width = 1366, 项目模式 = false, 加?: R
   await page.route("http://left.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
   // 沟通附件缩略图（F-047）：给一张 1×1 的 PNG，别让图片请求落到上面那页 HTML
   await page.route("http://left.test/api/attachments/**", r => r.fulfill({ contentType: "image/png", body: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", "base64") }));
-  await page.goto("http://left.test"); await page.addStyleTag({ path: path.resolve("src/app/globals.css") });
+  await page.goto("http://left.test"); await page.addStyleTag({ content: 读全局样式() });
   await page.addStyleTag({ path: path.resolve("src/app/(app)/customers/[id]/history-changes.css") }); await page.addScriptTag({ content: bundle });
   await page.evaluate(([e, p, a]) => (window as unknown as { __render: (x: boolean, y: boolean, z?: unknown) => void }).__render(e, p, a), [企业, 项目模式, 加] as const);
   await page.getByText("联系人", { exact: false }).first().waitFor();
@@ -94,6 +96,9 @@ it("企业版：联系人一人一卡，电话 / 邮箱 / 微信都在；电话�
     expect(await cards.nth(1).getByRole("link").count()).toBe(0);
     expect(await cards.nth(1).getByRole("button", { name: /^复制/ }).count()).toBe(0);
     // 11-01 会议：未填一律写 —，悬停说没留联系方式
+    // 12-07 起联系人只显已填项：没填的收在卡内「展开没填的 N 项」里，点开才看到「联系方式 —」
+    expect(await cards.nth(2).innerText()).not.toMatch(/联系方式/);
+    await cards.nth(2).getByTestId("contact-info-more").click();
     expect(await cards.nth(2).innerText()).toMatch(/联系方式\s*—/);
     expect(await cards.nth(2).getByTitle("没留联系方式").count()).toBe(1);
     // E-260 客户没有电话：资料卡不摆电话格（客户电话那格有老值也不摆）；联系方式子表里的旺旺号摆出来，10-29 起叫「阿里国际站ID」
@@ -119,7 +124,8 @@ it("企业版：空字段收起、「展开没填的 N 项」能展开；没有�
     await page.waitForFunction(() => (window as unknown as { __改?: unknown[] }).__改?.length === 1);
     expect(await page.evaluate(() => (window as unknown as { __改: unknown[] }).__改)).toEqual([["a", "name", "客户A新名"]]);
     expect(await page.locator("[data-field='name']").innerText()).toMatch(/全称\s*客户A新名/);
-    const more = page.getByRole("button", { name: /展开没填的 \d+ 项/ });
+    // 12-07 起联系人卡里也有自己的「展开没填的」（data-testid=contact-info-more）；这里点的是客户资料卡那一个
+    const more = page.locator(".rec-sec-more:not([data-testid])", { hasText: /展开没填的 \d+ 项/ });
     await more.click();
     expect(await page.locator("[data-field='remark']").count()).toBe(1);
     await page.getByRole("button", { name: "收起没填的" }).click();
@@ -364,7 +370,7 @@ it("企业版项目模式页头（U-客户-03 → 11-12 用户「右上角只保
     const 卡上钮 = await page.locator("button").evaluateAll((bs: HTMLElement[]) => bs.filter(b => !b.closest(".rec-head")).map(b => (b.getAttribute("aria-label") ?? "") + b.innerText.replace(/\s+/g, "")));
     // 11-12 起联系人卡头有一颗「＋」（aria-label 新增联系人），不算这里去掉的入口
     expect(卡上钮.filter(t => /编辑全部|添加联系人|管理联系人|删除客户|新开项目/.test(t))).toEqual([]);
-    expect(await page.locator('.rec > .rec-col > .proj-fold:has(.split-caret[aria-label="收起所有待办"]) > .rec-mod > .ant-card-head .ant-card-extra').getByRole("button", { name: /新建待办/ }).count()).toBe(1);
+    expect(await page.locator('.rec > .rec-col > .proj-fold:has(.split-caret[aria-label="收起待办"]) > .rec-mod > .ant-card-head .ant-card-extra').getByRole("button", { name: /新建待办/ }).count()).toBe(1);
     // 按钮和客户名同一行、靠右（定稿 UI：客户名一行 + 右端两颗）
     const [头, 名, 排] = await Promise.all([page.locator(".rec-head").boundingBox(), page.locator(".rec-head-id").boundingBox(), page.locator(".rec-head-acts").boundingBox()]);
     expect(排!.y).toBeLessThan(名!.y + 名!.height);

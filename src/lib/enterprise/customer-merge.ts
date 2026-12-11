@@ -19,6 +19,7 @@ import { 号码型名打码 } from "@/lib/pool-phone-mask";
 import type { PrismaClient, Prisma } from "@/generated/prisma";
 import { 看全部, 照限定 } from "@/lib/team-scope";
 import { prisma } from "@/lib/prisma";
+import { beijingDay } from "@/lib/business-clock";
 import { 客户单, 联系人单, 项目单, 单已合并, 单已撤回 } from "./merge-kinds";
 import { 看已删, 回收站保留天数 } from "./soft-delete-core";
 import { 企业版 } from "./switch";
@@ -322,7 +323,7 @@ export async function 合并预览(db: 库, 留下id: string, 并掉id: string, 
   const 原因 = await 拦的原因(db, A, B, me, org, 按申请, 藏B);
   if (!A || !B) return { 能并: false, 原因, 并排: [], 条数: null, 要勾选: false, 补空: [], 号格留下有值: [], 联系人们: { 留下: [], 并掉: [] } };
   const 人 = await 人名们(db, [A.salesOwnerId, B.salesOwnerId, A.creator?.userId, B.creator?.userId]);
-  const 日 = (d: Date) => d.toISOString().slice(0, 10);
+  const 日 = (d: Date) => beijingDay(d);
   const 行 = (格: string, a: string, b: string, 标红 = false): 并排格 => ({ 格, 留下: a, 并掉: b, 不同: a !== b, ...(标红 && a !== b ? { 标红: true } : {}) });
   const 侧名 = (c: 客户行, 格: "name" | "shortName") => {
     const v = c[格] ?? "";
@@ -337,7 +338,7 @@ export async function 合并预览(db: 库, 留下id: string, 并掉id: string, 
     行("来源渠道", A.channel?.name ?? "", B.channel?.name ?? "", true),
     行("渠道触点", A.touchpoint ?? "", B.touchpoint ?? "", true),
     行("创建人", 人.get(A.creator?.userId ?? "") ?? "", 人.get(B.creator?.userId ?? "") ?? "", true),
-    行("客户分配", A.assignWay ?? "", B.assignWay ?? "", true),
+    行("分配方式", A.assignWay ?? "", B.assignWay ?? "", true),
     ...(藏B ? [] : [行("业务线", A.bizLine ?? "", B.bizLine ?? "")]),
     行("客户类型", A.customerType ?? "", B.customerType ?? ""),
     行("客户属性", A.customerAttr ?? "", B.customerAttr ?? ""),
@@ -1221,7 +1222,7 @@ async function 挪回(tx: Tx, 原文: string, A: string, B: string, A退回: num
     }
     if (改.客户分配) {
       if (现?.assignWay === 改.客户分配.新) 回.assignWay = 改.客户分配.原;
-      else 留.push({ 类: "客户资料", id: "客户分配", 原因: "合并之后被改过，保留现在的值" });
+      else 留.push({ 类: "客户资料", id: "分配方式", 原因: "合并之后被改过，保留现在的值" });
     }
     if (Object.keys(回).length) await tx.customer.update({ where: { id: A }, data: 回 });
     if (改.创建人) {

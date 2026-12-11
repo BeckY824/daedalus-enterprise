@@ -9,6 +9,7 @@
  *   390：分布 / 三层 / TOP5 / 进公海 默认收成卡头一行，「展开」点得中；漏斗、低效渠道照开
  *   抽屉：三块卡头（编辑在基本信息卡头），标签无冒号、不折行，空值「—」，投入空态句、无插图
  */
+import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
 import path from "node:path";
@@ -57,7 +58,7 @@ async function 打开(width: number, o: Record<string, unknown> = {}, 触屏 = f
   const 壳 = 窄 ? "padding:0 16px" : "margin-left:232px;padding:0 24px";
   await page.route("http://ca1.test/**", (r) => r.fulfill({ contentType: "text/html", body: `<meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><div id='root' style='${壳}'></div>` }));
   await page.goto("http://ca1.test/channels");
-  await page.addStyleTag({ path: path.resolve("src/app/globals.css") });
+  await page.addStyleTag({ content: 读全局样式() });
   await page.evaluate((x) => { (window as unknown as { __能录: boolean }).__能录 = x; }, o.能录 !== false);
   await page.addScriptTag({ content: bundle });
   await page.evaluate((x) => (window as unknown as { __画: (o: unknown) => void }).__画(x), o);
@@ -158,7 +159,7 @@ it("漏斗写转化率「→ x%」不写流失率；三层转化率卡留着、�
   const { page, errors } = await 打开(1366);
   try {
     const 漏斗 = await page.locator(".chan-dash-fun-side").allInnerTexts();
-    expect(漏斗).toHaveLength(3);
+    expect(漏斗).toHaveLength(2);
     for (const t of 漏斗) expect(t).toMatch(/^→ /);
     expect(漏斗.join("")).not.toMatch(/−/);
     const 三层 = page.locator(".chan-dash-cell").filter({ hasText: "三层转化率" });
@@ -270,19 +271,14 @@ it("页头计数跟当前视图走：按子渠道写渠道个数，切「按主�
   try {
     expect(await page.locator(".page-count").innerText()).toBe("50");
     expect(await page.getByTestId("chan-dash-top").locator(".chan-dash-top-bar i").nth(1).getAttribute("class")).toBe("chan-w100");
-    // 按子渠道时不写「看板按子渠道算」；切到按主渠道，开关旁出灰字，看板本身照旧按子渠道算
+    // 按子渠道时不写「看板按子渠道算」；切到按主渠道，看板一起按主渠道算
     expect(await page.locator(".chan-dash-basis").count()).toBe(0);
     await page.locator(".chan-dash-bar [aria-label='统计口径']").getByText("按主渠道").click();
     await expect.poll(() => page.locator(".page-count").innerText()).toBe("1");
     expect(await page.locator(".page-count").getAttribute("aria-label")).toBe("共 1 个主渠道");
-    const 灰字 = page.locator(".chan-dash-bar .chan-dash-basis");
-    expect(await 灰字.innerText()).toBe("看板按子渠道算");
-    const [灰色, 淡色] = await 灰字.evaluate((e) => {
-      const t = document.createElement("i"); t.style.color = "var(--text-muted)"; e.parentElement!.appendChild(t);
-      const r = [getComputedStyle(e).color, getComputedStyle(t).color]; t.remove(); return r;
-    });
-    expect(灰色).toBe(淡色);
-    expect(await page.locator(".chan-dash-hint").innerText()).toMatch(/按筛选出的 50 个渠道算/);
+    // 2-一-1：看板跟着按主渠道算，不再有「看板按子渠道算」的灰字
+    expect(await page.locator(".chan-dash-basis").count()).toBe(0);
+    await expect.poll(() => page.locator(".chan-dash-hint").innerText()).toMatch(/按筛选出的 1 个主渠道算/);
     expect(errors).toEqual([]);
   } finally { await page.close(); }
 });

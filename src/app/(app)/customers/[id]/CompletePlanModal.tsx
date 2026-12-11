@@ -93,10 +93,9 @@ export function 提示记完了(
   r: 记完了,
   撤销完了: () => void,
 ) {
-  // 底部撤销条（原型 g.undo），不弹顶部提示；撤销没成由撤销条自己写「撤销不了：原因」
+  // 顶部撤销条（原型 g.undo），不弹顶部提示；撤销没成由撤销条自己写「撤销不了：原因」
   showUndo({
     话: r.next ? `已记一笔，「${plan.subject}」完成；下次 ${dayjs(r.next).format("M 月 D 日")}` : `已记一笔，「${plan.subject}」完成`,
-    毫秒: 6000,
     撤销: async () => {
       const u = await 撤销记一笔({ customerId: plan.customerId, 跟进id: r.跟进id, 计划id: plan.id, 下次计划id: r.下次计划id })
         .catch((出错) => ({ ok: false as const, error: 动作出错话(出错, "没撤销成，请稍后重试") }));

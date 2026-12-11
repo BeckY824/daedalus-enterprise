@@ -91,6 +91,12 @@ describe("映射：客户全称 / 简称、新几格的表头", () => {
     expect(规则猜列("customer", ["客户名称", "简称"])).toEqual({ 客户名称: "name", 简称: "shortName" });
     expect(规则猜列("customer", ["没见过的列"])).toEqual({ 没见过的列: 进备注 });
   });
+
+  it("分配方式的三种表头（分配方式 / 客户分配方式 / 旧叫法客户分配）都认成 assignWay", () => {
+    for (const 头 of ["分配方式", "客户分配方式", "客户分配"]) {
+      expect(规则猜列("customer", ["客户名称", 头])).toEqual({ 客户名称: "name", [头]: "assignWay" });
+    }
+  });
 });
 
 describe("新字段导进来", () => {
@@ -104,7 +110,7 @@ describe("新字段导进来", () => {
       addrProvince: "浙江省",
       addrCity: "杭州市",
       addrDistrict: "西湖区",
-      assignWay: "自持",
+      assignWay: "个人自持",
       custStatus: "意向",
       // 客户状态不串进跟进状态：跟进状态照默认
       followStatus: "待跟进",
@@ -129,6 +135,14 @@ describe("新字段导进来", () => {
     // 试跑报告里提醒过
     const 批 = await prisma.entImportBatch.findUniqueOrThrow({ where: { id } });
     expect(批.report).toContain("对不上我们的渠道");
+  });
+
+  it("T-0304 兼容老表：分配方式写旧三值（含 E-797 两种叫法）按映射表转五值，写五值原样，别的进备注", async () => {
+    const 行 = (i: number, 方式: string) => [`CX${i}`, `测试映射${i}公司`, "", `1390000010${i}`, "张伟", "C", "", "", "", "", "", "", 方式, ""];
+    const { r } = await 导([客户表([行(1, "自持"), 行(2, "非自持"), 行(3, "公海领取"), 行(4, "出公海归您（含他人分配）"), 行(5, "暂不分配"), 行(6, "乱写")])]);
+    expect(r.失败).toBe(0);
+    const 方式of = async (i: number) => (await 客户(`测试映射${i}公司`))!.assignWay;
+    expect([await 方式of(1), await 方式of(2), await 方式of(3), await 方式of(4), await 方式of(5), await 方式of(6)]).toEqual(["个人自持", "指定分配", "公海捞取", "公海捞取", "暂不分配", null]);
   });
 
   it("来源写渠道全称也认；一段对上两个渠道的不猜", async () => {
@@ -266,7 +280,7 @@ describe("新列三方比对", () => {
     expect(r.冲突).toBe(1);
     const 现 = (await 客户("测试甲科技有限公司"))!;
     // 简称两边都改了：不覆盖、记冲突；城市我们没动，照原系统；分配方式那格空着：不清、不算冲突
-    expect(现).toMatchObject({ shortName: "我们叫的简称", addrCity: "宁波市", assignWay: "自持" });
+    expect(现).toMatchObject({ shortName: "我们叫的简称", addrCity: "宁波市", assignWay: "个人自持" });
     const 冲 = await prisma.entConflict.findFirstOrThrow();
     expect(冲).toMatchObject({ entity: "customer", externalId: "C1" });
     expect(JSON.parse(冲.fields)).toEqual({ shortName: { 原系统: "原系统简称", 我们: "我们叫的简称", 上次: "测试甲" } });
@@ -284,7 +298,7 @@ describe("新列三方比对", () => {
       表("联系人.xlsx", "contact", ["联系人ID", "客户ID", "姓名", "手机"], [["P1", "C1", "虚构王经理", "13700000001"]]),
     ]);
     expect(r.冲突).toBe(0);
-    expect(await 客户("测试甲科技有限公司")).toMatchObject({ shortName: "测试甲", addrCity: "杭州市", assignWay: "自持", channelId: 渠道甲 });
+    expect(await 客户("测试甲科技有限公司")).toMatchObject({ shortName: "测试甲", addrCity: "杭州市", assignWay: "个人自持", channelId: 渠道甲 });
     expect(await prisma.contact.findFirstOrThrow({ where: { name: "虚构王经理" } })).toMatchObject({ gender: "男", hobby: "钓鱼" });
   });
 
@@ -341,7 +355,7 @@ describe("整批撤回 / 恢复带上新列和子表的号", () => {
 
     expect(await 恢复一批(id, 我)).toMatchObject({ 状态: "done", 完了: true, 恢复: 4 });
     const 甲 = (await 客户("测试甲科技有限公司"))!;
-    expect(甲).toMatchObject({ shortName: "测试甲", addrProvince: "浙江省", assignWay: "自持", custStatus: "意向", channelId: 渠道甲, attributionChannelId: 渠道甲 });
+    expect(甲).toMatchObject({ shortName: "测试甲", addrProvince: "浙江省", assignWay: "个人自持", custStatus: "意向", channelId: 渠道甲, attributionChannelId: 渠道甲 });
     expect(甲.extra?.level).toBe("S");
     const 王 = await prisma.contact.findFirstOrThrow({ where: { name: "虚构王经理" } });
     expect(王).toMatchObject({ gender: "男", birthday: "1990-05-06", hobby: "钓鱼" });

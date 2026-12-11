@@ -11,6 +11,7 @@
  *   宽度        Windows 1024 / 1280 / 1366：后果框、撤销条、长按键不出窗口、不横向滚
  * 认元素一律用 role 或文字（不认 ant-modal-confirm 这类 antd 内部类名）。
  */
+import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { build } from "esbuild";
 import path from "node:path";
@@ -67,7 +68,7 @@ async function open(width = 1280, height = 800) {
   page.on("pageerror", (e) => errors.push(e.message));
   await page.route("http://kit.test/**", (r) => r.fulfill({ contentType: "text/html", body: "<!doctype html><meta charset='utf-8'><div id='root'></div>" }));
   await page.goto("http://kit.test");
-  await page.addStyleTag({ path: path.resolve("src/app/globals.css") });
+  await page.addStyleTag({ content: 读全局样式() });
   await page.addScriptTag({ content: bundle });
   return { page, errors };
 }
@@ -425,7 +426,7 @@ describe("撤销条", () => {
     await page.close();
   });
 
-  it("撤成了一部分（有没撤成）：按出错样式整句折行写全、留 5 秒，鼠标停着不收；全撤成那种 1.6 秒照旧（复审 11-26 M2）", async () => {
+  it("撤成了一部分（有没撤成）：按出错样式整句折行写全、留 10 秒（12-08 起），鼠标停着不收；全撤成那种只留 2.5 秒（复审 11-26 M2）", async () => {
     const { page, errors } = await open();
     await 调(page, "__undoReset");
     const 话 = "已撤销 1 位；2 位负责人刚被别人改过，这次没有撤销；1 位已经不归你、原负责人已停用或过了撤销时限，这次没有撤销";
@@ -445,15 +446,15 @@ describe("撤销条", () => {
     // 鼠标停着：过了 1.6 秒、甚至 5 秒还在
     await page.waitForTimeout(5400);
     expect(await 警.count()).toBe(1);
-    // 移开再走 5 秒：3 秒时还在，之后收掉
+    // 移开再走 10 秒（停表时已过 5.4 秒，剩下的再走完）：3 秒时还在，之后收掉
     await page.mouse.move(5, 5);
     await page.waitForTimeout(3000);
     expect(await 警.count()).toBe(1);
-    await 警.waitFor({ state: "detached", timeout: 4000 });
+    await 警.waitFor({ state: "detached", timeout: 9000 });
     expect(await 不溢出(page)).toBe(true);
     expect(errors).toEqual([]);
     await page.close();
-  }, 30_000);
+  }, 40_000);
 
   it("撤成了但有一句要说的（提示）：接在「已撤销」后面写，不当报错；服务端拼好的「已撤销 N 位；…」原样写（11-26 审查）", async () => {
     const { page, errors } = await open();

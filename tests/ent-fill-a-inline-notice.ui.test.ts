@@ -7,6 +7,7 @@
  *   复制（lib/clipboard useCopy）：成了 / 不成的那句浮在刚点的那颗键正上方（status / alert），1024 宽不横向溢出
  *   保存键（SaveButton）没存上：原因浮在键上方，那 4 秒里弹框照样按 Esc 关得掉（原来强制打开的 Tooltip 占住了 Esc）
  */
+import { 读全局样式 } from "./css-read";
 import { beforeAll, afterAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
 import path from "node:path";
@@ -54,7 +55,7 @@ async function 打开(o: { width?: number; init?: string } = {}): Promise<{ page
   // localhost 才是安全上下文；clipboard 用桩
   await page.route("http://localhost:9/**", r => r.fulfill({ contentType: "text/html", body: "<!doctype html><meta charset='utf-8'><div id='root'></div><div id='root2'></div>" }));
   await page.goto("http://localhost:9/customers");
-  await page.addStyleTag({ path: path.resolve("src/app/globals.css") });
+  await page.addStyleTag({ content: 读全局样式() });
   await page.addScriptTag({ content: bundle });
   await page.evaluate(() => (window as unknown as { __画: () => void }).__画());
   await page.getByRole("button", { name: "收藏到左栏" }).waitFor();

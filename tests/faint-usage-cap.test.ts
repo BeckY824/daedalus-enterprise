@@ -4,7 +4,7 @@
  *
  * 各批改到哪页就把那页的 faint 字换 muted，一次换不完，所以：
  *   1. 新写 `color: var(--text-faint)` 的规则，选择器得一眼看出是 placeholder / disabled / ::before / ::after / 分隔 / 装饰
- *   2. 下面是 11-22 盘点剩下的老规则（52 条；11-23 跟 main 划掉 1 条、补 2 条，共 53 条；有的是真装饰，如 caret / grip / arrow），只减不增：换成 muted 或删了，从名单里划掉
+ *   2. 下面是 11-22 盘点剩下的老规则（52 条；11-23 跟 main 划掉 1 条、补 2 条，共 53 条；12-07 步骤条出口并进节点条、改 muted 划掉 .proj-stage-exit；有的是真装饰，如 caret / grip / arrow），只减不增：换成 muted 或删了，从名单里划掉
  *   3. ts / tsx 里写死的 faint 字色不超过 1 处
  */
 import { describe, it, expect } from "vitest";
@@ -16,10 +16,8 @@ const 许 = /placeholder|disabled|::?(before|after)|decor|-sep|divider|ghost/i;
 const 老规则 = [
   ".rail-search",
   ".rail-search kbd",
-  ".notice-meta",
   ".rail-num",
   ".rail-upd-v",
-  ".aitask-m",
   ".fbt-x",
   ".rail-ask-k",
   ".rail-user-caret",
@@ -33,7 +31,6 @@ const 老规则 = [
   ".rec-empty",
   ".proj-stage-tab.is-away",
   ".proj-stage-node",
-  ".proj-stage-exit",
   ".rec-chip-caret",
   ".rec-page .rec-empty",
   ".ais-mark",
@@ -67,7 +64,6 @@ const 老规则 = [
   ".rs-must-head",
   // 11-23 跟 main 补（E6h 之后 main 上新写的，都是图标：步骤条展开箭头、已停下的任务图标）
   ":root:root .ais-chev",
-  ":root:root .aitask-stopped .aitask-i",
 ];
 
 function 走(dir: string, f: (p: string) => void) {

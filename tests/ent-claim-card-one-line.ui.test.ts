@@ -1,6 +1,7 @@
 /**
  * 新增项目撞号卡（公海）：全站一行规矩——标题、客户行各一行，放不下「…」，title 给全文；390 宽与电脑宽都成立。
  */
+import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
 import path from "node:path";
@@ -41,7 +42,7 @@ async function 开(w: number): Promise<Page> {
   const page = await browser.newPage({ viewport: { width: w, height: 800 } }); page.setDefaultTimeout(5000);
   await page.route("http://claim.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
   await page.goto("http://claim.test");
-  await page.addStyleTag({ path: path.resolve("src/app/globals.css") });
+  await page.addStyleTag({ content: 读全局样式() });
   await page.addScriptTag({ content: bundle });
   await page.locator(".prop-claim-line").waitFor();
   return page;

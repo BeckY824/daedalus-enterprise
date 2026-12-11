@@ -318,6 +318,7 @@ describe("同号再次录入不续三态钟（11-20）", () => {
   it("冷项目：同号留痕挂在项目上不清冷标；负责人记一条挂项目的有效沟通才清", async () => {
     await 开三态(95);
     const 项目 = (await prisma.project.findFirstOrThrow({ where: { customerId: 客户 } })).id;
+    await prisma.entCustomerStartShift.create({ data: { customerId: 客户, days: 0, basis: "t" } }); // 本用例测同号留痕不清冷标；记挪 0 天 = 不套 E-906 散列，天数不随项目 id 变
     expect((await 读冷项目([项目]))[项目]).toBe(95);
     await 丙录同号();
     expect(await prisma.followUpProject.count({ where: { projectId: 项目, node: 同号节点 } })).toBe(1);

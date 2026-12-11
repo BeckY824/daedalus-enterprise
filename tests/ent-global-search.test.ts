@@ -32,12 +32,15 @@ vi.mock("@/lib/prisma", async () => {
 import { defaultClient as raw } from "@/lib/prisma";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 规则 } from "@/lib/enterprise/rules";
-import { 全局搜索, type 全局搜索结果 } from "@/app/(app)/global-search";
+import { 全局搜索, 最近客户, type 全局搜索结果 } from "@/app/(app)/global-search";
 
 const 销售A = "gs_a";
 const 销售B = "gs_b";
 const 上级 = "gs_mgr";
 const 老板 = "gs_boss";
+const 渠道 = "gs_ch";
+const 只读 = "gs_ro";
+const 市场 = "gs_mk";
 
 const 搜 = (id: string, q: string, role = "SALES") => {
   登录.user = { ...登录.user, id, name: id, email: `${id}@x.com`, role };
@@ -50,6 +53,7 @@ const 名字们 = (r: 全局搜索结果) => ({
 });
 
 let 甲: string;
+let 号码名公海: string;
 
 beforeAll(async () => {
   process.env.CRM_ENTERPRISE = "1";
@@ -59,8 +63,9 @@ beforeAll(async () => {
   for (const t of ["Customer", "Channel", "User"]) await raw.$executeRawUnsafe(`DELETE FROM "${t}"`);
   for (const id of [销售A, 销售B, 上级]) await raw.user.create({ data: { id, email: `${id}@x.com`, name: id, password: "x", role: "SALES" } });
   await raw.user.create({ data: { id: 老板, email: `${老板}@x.com`, name: 老板, password: "x", role: "ADMIN" } });
+  for (const id of [渠道, 只读, 市场]) await raw.user.create({ data: { id, email: `${id}@x.com`, name: id, password: "x", role: "SALES" } });
   await raw.entMember.createMany({
-    data: [{ userId: 上级, bizRole: "sales_mgr" }, { userId: 销售A, managerId: 上级 }, { userId: 销售B }, { userId: 老板, bizRole: "director" }],
+    data: [{ userId: 渠道, bizRole: "channel_ops" }, { userId: 只读, bizRole: "admin" }, { userId: 市场, bizRole: "marketing_mgr" }, { userId: 上级, bizRole: "sales_mgr" }, { userId: 销售A, managerId: 上级 }, { userId: 销售B }, { userId: 老板, bizRole: "director" }],
   });
   甲 = (await raw.customer.create({ data: { name: "QA搜索-甲公司", phone: "13800003001", salesOwnerId: 销售A } })).id;
   const 乙 = (await raw.customer.create({ data: { name: "QA搜索-乙公司", phone: "13800003002", salesOwnerId: 销售B } })).id;
@@ -76,6 +81,9 @@ beforeAll(async () => {
   ] });
   const 删的人 = (await raw.contact.create({ data: { customerId: 甲, name: "QA搜索-离职的", deletedAt: new Date() } })).id;
   await raw.contactMethod.create({ data: { customerId: 甲, contactId: 删的人, kind: "wechat", value: "WxSubGs_Gone9", numberKey: "wxsubgs_gone9" } });
+  // 公海里一位名字就是号码的客户（销售 A 名下）：最近访问里要打码
+  号码名公海 = (await raw.customer.create({ data: { name: "13800009001", phone: "13800009001", salesOwnerId: 销售A } })).id;
+  await raw.customerPool.create({ data: { customerId: 号码名公海 } });
   // 回收站里的一位（企业版软删）：谁搜都不出
   await raw.customer.create({ data: { name: "QA搜索-已删公司", phone: "13800003009", salesOwnerId: 销售A, deletedAt: new Date() } });
   await raw.setting.upsert({ where: { key: 规则.按组织看客户.key }, update: { value: "true" }, create: { key: 规则.按组织看客户.key, value: "true" } });
@@ -143,5 +151,41 @@ describe("全局搜索按角色限定范围（U-项目-04）", () => {
     expect(名字们(await 搜(老板, "Q", "ADMIN"))).toEqual({ 客户: [], 项目: [], 联系人: [] });
     process.env.CRM_ENTERPRISE = "";
     expect(名字们(await 搜(老板, "QA搜索", "ADMIN"))).toEqual({ 客户: [], 项目: [], 联系人: [] });
+  });
+});
+
+describe("⌘K 空态最近访问的客户（K2-6）：浏览器只给 id，名字按当前用户权限现查", () => {
+  const 近 = (id: string, ids: string[], role = "SALES") => {
+    登录.user = { ...登录.user, id, name: id, email: `${id}@x.com`, role };
+    return 以谁的身份(id, () => 最近客户(ids));
+  };
+  it("自己的出名字；别人的、已删的、不存在的自动不显示；顺序按给的；最多 5 位", async () => {
+    const 乙 = (await raw.customer.findFirstOrThrow({ where: { name: "QA搜索-乙公司" }, select: { id: true } })).id;
+    const 删 = (await raw.customer.findFirstOrThrow({ where: { name: "QA搜索-已删公司" }, select: { id: true } })).id;
+    const r = await 近(销售A, [乙, 删, "不存在的id", 甲]);
+    expect(r.map((x) => [x.name, x.去])).toEqual([["QA搜索-甲公司", `/customers/${甲}`]]);
+    const 老板看 = await 近(老板, [乙, 甲], "ADMIN");
+    expect(老板看.map((x) => x.name)).toEqual(["QA搜索-乙公司", "QA搜索-甲公司"]);
+    expect(await 近(销售A, [])).toEqual([]);
+    expect((await 近(老板, Array.from({ length: 30 }, () => 甲).concat([乙]), "ADMIN")).length).toBeLessThanOrEqual(5);
+  });
+  it("公海里名字是号码的客户：最近访问里打码，不露整串号码", async () => {
+    const r = await 近(销售A, [号码名公海]);
+    expect(r.length).toBe(1);
+    expect(r[0].name).not.toContain("13800009001");
+    expect(r[0].name).toContain("*");
+  });
+  it("渠道运营、只读管理员、市场角色调用：范围和他们看客户的范围一致，不抛错、不多出别人的", async () => {
+    const 乙 = (await raw.customer.findFirstOrThrow({ where: { name: "QA搜索-乙公司" }, select: { id: true } })).id;
+    const 看得到 = async (id: string) => (await 以谁的身份(id, () => 搜(id, "QA搜索"))).客户.map((x) => x.name).sort();
+    for (const id of [渠道, 只读, 市场]) {
+      const 搜到 = await 看得到(id);
+      const r = await 近(id, [甲, 乙]);
+      expect(r.map((x) => x.name).sort(), id).toEqual(搜到);
+    }
+  });
+  it("不是企业版给空", async () => {
+    delete process.env.CRM_ENTERPRISE;
+    expect(await 近(老板, [甲], "ADMIN")).toEqual([]);
   });
 });

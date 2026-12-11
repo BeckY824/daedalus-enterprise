@@ -1,4 +1,4 @@
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect, type Locator, type Page } from "@playwright/test";
 import { PrismaClient } from "../src/generated/prisma";
 import { ENT_DB, 账号, 读种子, type 种子 } from "./global-setup";
 
@@ -67,12 +67,21 @@ test("导入导出：老板列表上有，销售没有；销售直接调上传�
   expect((await r.json()).error).toContain("只有总管理能做企业版导入");
 });
 
-test("设置：老板有企业版导入和组织架构；销售只剩个人几栏（D3-1），看不到组织架构、企业版导入、业务配置、AI 接入", async ({ page }) => {
+test("设置：老板有企业版导入和组织架构；销售只剩个人几栏（D3-1），看不到成员与部门、项目与公海、业务与 AI、数据与记录这几组", async ({ page }) => {
   await 登录(page, "老板");
   await page.goto("/settings");
   const 目录 = () => page.locator("main .set-nav-i b").allInnerTexts();
   await page.waitForSelector("main .set-nav-i");
-  expect(await 目录()).toEqual(expect.arrayContaining(["组织架构", "企业版导入", "业务配置", "AI 接入", "项目模式"]));
+  // 12-07 起设置页一组一页：左栏先列「组」（成员与部门 / 项目与公海 / 业务与 AI / 数据与记录…），组内的段只在选中那一组时才列
+  const 组们 = ["成员与部门", "项目与公海", "业务与 AI", "数据与记录"];
+  expect(await 目录()).toEqual(expect.arrayContaining(组们));
+  // 组织架构、企业版导入在组里，直开 ?tab= 能落到正文
+  for (const 段 of ["org", "enterprise"]) {
+    await page.goto(`/settings?tab=${段}`);
+    await expect(page.getByRole("main").locator(`section#${段}`)).toBeVisible();
+  }
+  await page.goto("/settings");
+  await page.waitForSelector("main .set-nav-i");
 
   await page.context().clearCookies();
   await 登录(page, "销售1");
@@ -80,7 +89,11 @@ test("设置：老板有企业版导入和组织架构；销售只剩个人几�
   await page.waitForSelector("main .set-nav-i");
   const 销售看到 = await 目录();
   expect(销售看到).toContain("个人资料");
-  for (const 不该有 of ["组织架构", "企业版导入", "业务配置", "AI 接入"]) expect(销售看到).not.toContain(不该有);
+  for (const 不该有 of [...组们, "组织架构", "企业版导入", "业务配置", "AI 接入"]) expect(销售看到).not.toContain(不该有);
+  // 直开别人的段也不该给：正文里没有这一段
+  await page.goto("/settings?tab=org");
+  await page.waitForSelector("main .set-nav-i");
+  await expect(page.getByRole("main").locator("section#org")).toHaveCount(0);
 });
 
 test("设置 → 组织架构：飞书没填凭据时，「立即同步」灰着，「飞书连接」摆着等填", async ({ page }) => {
@@ -96,8 +109,8 @@ test("设置 → 组织架构：飞书没填凭据时，「立即同步」灰着
 /** 11-12 客户详情合并第 2 批：项目详情住在客户详情的项目区里，/projects/<id> 跳到 /customers/<客户>?project=<id>、停在这个项目的页签上 */
 async function 停在项目页签(page: Page, 客户: string, 项目: string, 名: string) {
   await page.waitForURL((u) => u.pathname === `/customers/${客户}` && u.searchParams.get("project") === 项目);
-  // 11-12 第 3 批起项目切换在进程卡卡头：多项目是选中的胶囊（.cd-pj-pill[aria-selected]），只有一个项目直接写项目名（.cd-pj-one .cd-pj-nm）
-  await expect(page.getByRole("main").locator(`.rec-zone[data-project="${项目}"]`).locator('.cd-pj-pill[aria-selected="true"] .cd-pj-nm, .cd-pj-one .cd-pj-nm').first()).toContainText(名);
+  // 11-12 第 3 批起项目切换在进程卡卡头：多项目是选中的胶囊（.cd-pj-pill[aria-selected]），只有一个项目也是一颗胶囊
+  await expect(page.getByRole("main").locator(`.rec-zone[data-project="${项目}"]`).locator('.cd-pj-pill[aria-selected="true"] .cd-pj-nm').first()).toContainText(名);
 }
 
 test("客户详情、项目详情都能打开（项目详情跳到客户详情的项目区）", async ({ page }) => {
@@ -213,16 +226,29 @@ test("多角色：老板给销售甲加上市场管理，他就能分配线索�
   };
 
   await 登录(page, "老板");
-  await page.goto("/settings?tab=org");
-  await 选(page, `${种.名字.销售1} 的角色`, "市场管理");
+  // 单 3 起角色在「团队成员」段的右侧抽屉里改：点成员行 → 抽屉 [data-testid=member-drawer] → 角色框 aria-label「{名} 的角色」→ 保存 [data-set-id=member.drawer.save]
+  // 抽屉是 antd Drawer，挂在 body 下、不在 main 里，所以不用上面的 选（它只找 main 里的框），直接在抽屉里点
+  const 开抽屉 = async () => {
+    await page.goto("/settings?tab=members");
+    await 正文.locator(".member-table tr.ant-table-row", { hasText: 种.名字.销售1 }).locator("td").nth(2).click();
+    return page.getByTestId("member-drawer");
+  };
+  const 抽屉保存 = async (抽屉: Locator) => {
+    await 抽屉.locator('[data-set-id="member.drawer.save"]').click();
+    await expect(抽屉).toBeHidden();
+  };
+  let 抽屉 = await 开抽屉();
+  await 抽屉.getByRole("combobox", { name: `${种.名字.销售1} 的角色` }).click();
+  await page.locator(".ant-select-dropdown:visible .ant-select-item-option[title=\"市场管理\"]").click();
+  await 抽屉保存(抽屉);
   await expect.poll(角色).toBe("sales,marketing_mgr");
   await 看分配(true);
 
   await page.context().clearCookies();
   await 登录(page, "老板");
-  await page.goto("/settings?tab=org");
-  await 正文.getByTestId(`org-member-${销售1.id}`).locator(".ant-select-selection-item", { hasText: "市场管理" })
-    .locator(".ant-select-selection-item-remove").click();
+  抽屉 = await 开抽屉();
+  await 抽屉.locator(".ant-select-selection-item", { hasText: "市场管理" }).locator(".ant-select-selection-item-remove").click();
+  await 抽屉保存(抽屉);
   await expect.poll(角色).toBe("sales");
   await 看分配(false);
 });
@@ -308,19 +334,31 @@ test("申请移交：销售甲把自己的客户转给销售乙，接受前还�
   await expect(转框).toContainText(`要「${种.名字.销售2}」点接受`);
   await 转框.getByRole("button", { name: `转给${种.名字.销售2}` }).click();
   await expect(转框).toBeHidden();
-  await expect(正文.getByText(new RegExp(`移交申请中：.*等「${种.名字.销售2}」确认`))).toBeVisible();
+  // 12-07 起横幅只写一句摘要，明细收在「查看并处理」里：先展开，再认「移交申请中」标签和「待「xx」确认」（包 5 起「等」改「待」）
+  await expect(正文.getByTestId("cu-handover-bar")).toBeVisible();
+  await 正文.getByTestId("cu-handover-toggle").click();
+  const 待对方行 = 正文.getByTestId("cu-handover-panel").getByTestId(/^cu-ho-row-/);
+  await expect(待对方行.getByText("移交申请中", { exact: true })).toBeVisible();
+  await expect(待对方行.getByText(new RegExp(`待「${种.名字.销售2}」确认`))).toBeVisible();
   expect(await 归谁()).toBe(销售1.id);
 
   await page.context().clearCookies();
   await 登录(page, "销售2");
   await page.goto("/customers");
-  const 待确认 = 正文.locator(".ant-alert", { hasText: "等你确认" });
+  // 12-07 起横幅只写一句摘要，要处理的行收在「查看并处理」里；客户名折叠在「N 位客户」后面，点开才平铺
+  await 正文.getByTestId("cu-handover-toggle").click();
+  const 待确认 = 正文.getByTestId("cu-handover-panel").getByTestId(/^cu-ho-row-/);
+  await expect(待确认.getByText("等你确认", { exact: true })).toBeVisible();
+  // 包 5 起逐笔一行：「发起人」→ 你 + 「N 位客户」胶囊 + 「申请移交，你接受后才生效」（申请人、数量、移交三要素仍在）
+  await expect(待确认).toContainText(new RegExp(`「${种.名字.销售1}」→ 你\\s*1 位客户[\\s\\S]*申请移交`));
   // 接手人确认前看得到接的是谁（客户名；前面的用例可能改过名，只认开头）
-  await expect(待确认).toContainText(new RegExp(`「${种.名字.销售1}」申请把自己名下的 1 位客户：销售甲的客户\\S*移交给你`));
+  await 待确认.getByTestId(/^cu-ho-names-/).click();
+  await expect(待确认.getByTestId(/^cu-ho-namelist-/)).toContainText(/销售甲的客户/);
   await expect(正文.getByRole("row", { name: /销售甲的客户/ })).toHaveCount(0);
-  // 11-15 起接受不再弹确认框（原型 cu.handover：确认后转过来什么写在横幅里先看清）；接受完横幅收掉、这位进了自己的列表
+  // 11-15 起接受不再弹确认框（原型 cu.handover：确认后转过来什么写在横幅里先看清）；12-07 起接受完这一行留着写「已接受」、不再要点，这位进了自己的列表
   await 待确认.getByRole("button", { name: "接受" }).click();
-  await expect(待确认).toHaveCount(0);
+  await expect(待确认.getByRole("status").filter({ hasText: "已接受" })).toBeVisible();
+  await expect(待确认.getByRole("button", { name: "接受" })).toHaveCount(0);
   await expect(正文.getByRole("row", { name: /销售甲的客户/ })).toBeVisible();
   expect(await 归谁()).toBe(销售2.id);
   expect((await db.project.findFirstOrThrow({ where: { name: "线索乙" } })).ownerId).toBe(销售2.id);

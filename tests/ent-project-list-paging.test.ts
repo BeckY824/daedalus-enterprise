@@ -20,7 +20,7 @@ import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 市场成员key } from "@/lib/enterprise/market";
-import { 读项目列表, 认每页, 认项目排序 } from "@/lib/project/list";
+import { 读项目列表, 认每页, 认项目排序, 认列表排序 } from "@/lib/project/list";
 import { 看板分列, type 项目行 } from "@/lib/project/board";
 import { 字典of } from "@/lib/project/stage-dict";
 import { 按预计成交排 } from "@/lib/project/project-fields";
@@ -66,11 +66,12 @@ async function 对拍(谁: 人, sp: Record<string, string>, 只看阶段?: "线�
   const o = await 旧(谁, sp, 只看阶段);
   const n = await 翻到底(谁, sp, 100, 只看阶段);
   const 名 = `${谁.name} ${JSON.stringify(sp)}`;
-  // E-846：只因「自己建的」才看得到的行，新列表不带钱（旧实现没有这条）；其余字段逐条一样
+  // E-846：只因「自己建的」才看得到的行，新列表不带钱、带「创建人只读」、点得进（只看进度 = false）（旧实现没有这条）；其余字段逐条一样
   const 新钱 = new Map(n.行.map((r) => [r.id, r] as const));
   for (const r of o.行) {
     const x = 新钱.get(r.id);
     if (x && x.amount === 0 && x.contractAmount === null && 谁.name.includes("市场")) Object.assign(r, { amount: 0, contractAmount: null });
+    if (x?.创建人只读) Object.assign(r, { 创建人只读: true, ...(r.只看进度 ? { 只看进度: false } : {}) }); // E-846 有意：创建人只读行
   }
   if (!o.取到上限) {
     expect(n.行, 名).toEqual(o.行);
@@ -93,7 +94,8 @@ const 旧排 = (行: 项目行[], sort: string) => {
   const [键, 向] = sort.split("-");
   return [...行].sort((a, b) => 旧比较[键](a, b, 向 === "desc"));
 };
-const 排序们 = ["created-asc", "created-desc", "deal-asc", "deal-desc", "owner-asc", "owner-desc"];
+const 排序们 = ["created-asc", "created-desc", "deal-asc", "deal-desc"];
+const 旧链接负责人排序 = ["owner-asc", "owner-desc"]; // 负责人列无箭头（E-1095）：服务端丢掉回默认
 
 beforeAll(async () => {
   vi.stubEnv("CRM_ENTERPRISE", "1");
@@ -170,7 +172,8 @@ const 角色们 = ["系统管理员", "总管理", "销管", "销售甲", "销�
 describe("参数", () => {
   it("每页 10–100、默认 20；排序只认六种，别的当默认", () => {
     expect([认每页(undefined), 认每页("5"), 认每页("50"), 认每页("500"), 认每页("abc"), 认每页("-1")]).toEqual([20, 10, 50, 100, 20, 20]);
-    expect(认项目排序("owner-desc")).toBe("owner-desc");
+    expect(认项目排序("owner-desc")).toBe("owner-desc"); // 看板「再看」仍认
+    expect([认列表排序("owner-asc"), 认列表排序("owner-desc"), 认列表排序("deal-asc"), 认列表排序("created-desc")]).toEqual(["", "", "deal-asc", "created-desc"]); // 列表：负责人列已无箭头，旧链接丢掉
     expect(认项目排序("updatedAt")).toBe("");
   });
 });
@@ -194,10 +197,16 @@ describe("超过 500 条：总数、翻页、排序", () => {
       expect(排后.行.map((r) => r.id), sort).toEqual(旧排(默认, sort).map((r) => r.id));
       expect((await 新(人们.总管理, { sort })).排序).toBe(sort);
     }
-    // 排序带着筛选一起：负责人倒序 + 渠道 + 阶段
+    // 旧链接 ?sort=owner-*：丢掉回默认（顺序同默认、返回的排序是空）
+    for (const sort of 旧链接负责人排序) {
+      expect((await 翻到底(人们.总管理, { sort }, 30)).行.map((r) => r.id), sort).toEqual(默认.map((r) => r.id));
+      expect((await 新(人们.总管理, { sort })).排序, sort).toBe("");
+      expect((await 新(人们.总管理, { sort }, "线索")).排序, `线索 ${sort}`).toBe(""); // /leads 同一条路
+    }
+    // 排序带着筛选一起：创建时间倒序 + 渠道 + 阶段
     const 筛 = { channelId: A, phase: "商机" };
     const 筛后默认 = (await 翻到底(人们.总管理, 筛, 100)).行;
-    expect((await 翻到底(人们.总管理, { ...筛, sort: "owner-desc" }, 10)).行.map((r) => r.id)).toEqual(旧排(筛后默认, "owner-desc").map((r) => r.id));
+    expect((await 翻到底(人们.总管理, { ...筛, sort: "created-desc" }, 10)).行.map((r) => r.id)).toEqual(旧排(筛后默认, "created-desc").map((r) => r.id));
   });
 
   it("看板：列头的数和金额按全部算（不是这一页），卡片只是这一页", async () => {

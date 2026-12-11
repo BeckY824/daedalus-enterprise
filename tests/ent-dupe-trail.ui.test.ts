@@ -5,6 +5,7 @@
  * 「谁能看」口径待 Even 定：下面按当前实现（系统管理员 / 负责人 / 负责人直属上级）断言，口径改了这里一起改。
  * 时间：固定注入的时钟（基准毫秒数 + 分钟差），不写死日历日期。
  */
+import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build } from "esbuild";
 import { readFileSync } from "node:fs";
@@ -45,7 +46,7 @@ async function 开(w: number, props: { 条数: number; 总数: number; 特殊?: 
   page.on("pageerror", (e) => errors.push(e.message));
   await page.route("http://dupetrail.test/**", (r) => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
   await page.goto("http://dupetrail.test/customers/a");
-  await page.addStyleTag({ path: path.resolve("src/app/globals.css") });
+  await page.addStyleTag({ content: 读全局样式() });
   await page.addStyleTag({ path: path.resolve("src/app/(app)/customers/[id]/dupe-trail.css") });
   // 客户名下那一行的壳：只为摆位（左右内边距 16、flex 折行），样式走样式表不写行内
   await page.addStyleTag({ content: ".h-page{padding:0 16px}.h-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px}" });
@@ -109,16 +110,16 @@ it("没有记录：展开写「暂无记录」，总数 0", async () => {
 });
 
 for (const w of [390, 768, 1280, 1536]) {
-  it(`${w} 宽：长「谁查的 / 入口 / 结果」一行省略号（悬停有全文）、空值「—」、页面不横向撑出`, async () => {
+  it(`${w} 宽：长「谁查的 / 入口 / 结果」一行省略号（全文由 TruncTip 悬停显示）、空值「—」、页面不横向撑出`, async () => {
     const { page, errors } = await 开(w, { 条数: 20, 总数: 20, 特殊: true });
     try {
       await page.getByTestId("dupe-trail-card").locator("summary").click();
       const 长行 = page.locator(".dt-row").nth(0);
       for (const [类, 全] of [[".dt-who", 长名], [".dt-e", 长入口]] as const) {
-        const m = await 长行.locator(类).evaluate((el) => ({ 溢: el.scrollWidth > el.clientWidth, 高: el.getBoundingClientRect().height, ws: getComputedStyle(el).whiteSpace, to: getComputedStyle(el).textOverflow, title: (el as HTMLElement).title }));
-        expect(m.ws).toBe("nowrap"); expect(m.to).toBe("ellipsis"); expect(m.溢, 类).toBe(true); expect(m.高).toBeLessThan(30); expect(m.title).toBe(全);
+        const m = await 长行.locator(类).evaluate((el) => ({ 溢: el.scrollWidth > el.clientWidth, 高: el.getBoundingClientRect().height, ws: getComputedStyle(el).whiteSpace, to: getComputedStyle(el).textOverflow, 全文: el.textContent }));
+        expect(m.ws).toBe("nowrap"); expect(m.to).toBe("ellipsis"); expect(m.溢, 类).toBe(true); expect(m.高).toBeLessThan(30); expect(m.全文).toBe(全); // 截断的悬停全文由全局 TruncTip 兜，不挂原生 title（scheme-c-guard）
       }
-      expect(await 长行.locator(".dt-r").evaluate((el) => (el as HTMLElement).title)).toContain("写进现有项目");
+      expect(await 长行.locator(".dt-r").evaluate((el) => el.textContent)).toContain("写进现有项目");
       expect(await 长行.locator(".dt-x").allInnerTexts()).toEqual(["确认重复咨询", "已触发预警"]);
       // 空值：谁 / 键类型 / 结果 / 入口 都是「—」
       const 空行 = page.locator(".dt-row").nth(1);

@@ -8,6 +8,7 @@ import EmptyState from "@/components/EmptyState";
 import { palette, categorical } from "@/lib/palette";
 import type { 线索节点格 } from "./project-stats";
 import { 后售培育名 } from "@/lib/project/stage-dict";
+import { 瀑布图例行高, 瀑布网格顶, 瀑布最小柱 } from "./data-fmt";
 
 /**
  * 复盘页 · 线索瀑布（P15；10-29 定稿：横向瀑布要看得出每个节点流出去多少）：和左边的漏斗并排。
@@ -56,9 +57,11 @@ export default function LeadWaterfall({ 节点, 转商机, 说明 }: { 节点: �
       type: "bar",
       stack: "瀑布",
       barMaxWidth: 18,
+      // 小值也要看得见：最小柱长 6px；0 当空值（echarts 的最小柱长会把 0 也撑出一截）
+      barMinHeight: 瀑布最小柱,
       itemStyle: { color: 色 },
       emphasis: { focus: "series" },
-      data: vs,
+      data: vs.map((v) => (v > 0 ? v : null)),
     });
     const 补 = (vs: number[]) => [...vs, 0, 0];
     return {
@@ -75,8 +78,9 @@ export default function LeadWaterfall({ 节点, 转商机, 说明 }: { 节点: �
           return `${名[i]} · 共 ${末[i]} 个<br/>${注}${行.join("<br/>")}`;
         },
       },
-      legend: { top: 0, left: 0, itemWidth: 10, itemHeight: 10, textStyle: 轴字, data: [...段们.map((d) => d.名), "已转商机阶段"] },
-      grid: { left: 8, right: 36, top: 30, bottom: 4, containLabel: true },
+      legend: { top: 0, left: 0, itemWidth: 10, itemHeight: 10, itemGap: 10, textStyle: { ...轴字, lineHeight: 瀑布图例行高 }, data: [...段们.map((d) => d.名), "已转商机阶段"] },
+      // 图例窄了会折行：top 按最多折行算 + 24px 间距，图例不压 Y 轴字 / 第一条柱
+      grid: { left: 8, right: 36, top: 瀑布网格顶, bottom: 4, containLabel: true },
       xAxis: { type: "value", minInterval: 1, splitLine: { lineStyle: { color: palette.lineSoft } }, axisLabel: 轴字 },
       yAxis: {
         type: "category",
@@ -110,7 +114,7 @@ export default function LeadWaterfall({ 节点, 转商机, 说明 }: { 节点: �
     <Card className="pfun-card rb-mod-card" title={<span className="section-title">线索瀑布</span>}>
       <p className="pfun-note">{说明}</p>
       {合计 > 0 ? (
-        <Chart option={option} height={(节点.length + 2) * 30 + 42} />
+        <Chart option={option} height={(节点.length + 2) * 30 + 瀑布网格顶 + 12} />
       ) : (
         <EmptyState title="没有线索阶段的项目" hint="新建一条线索，这里按潜客培育、后售培育、线索验证、线索推进垒出来，流失、判无效、项目合并、重复线索、放回公海也拆开看。" demo={false} />
       )}

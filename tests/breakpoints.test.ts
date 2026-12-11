@@ -19,9 +19,11 @@ const 档 = { max: new Set([767, 1199, 1439]), min: new Set([768, 1200, 1440]) }
 
 /** 放行：文件 + 查询 → 怎么算出来的 */
 const 版面门槛: Record<string, string> = {
-  "app/globals.css (max-width: 1213px)": "记录页名单放不下就收：左栏 220 + 名单 312 + 留白 52 + 两栏下限 630 = lib/roster.ts 名单门槛 1214（下面有一条测试对数）",
-  "app/globals.css (max-width: 575px)": "客户页页头两颗按钮各占一半只管手机竖屏（同 antd xs 576）：576–767 窄窗口按钮留在客户名一行右端（11-12 规矩），这是按钮放得下的门槛，不是设备档",
-  "app/globals.css (max-width: 1799px)": "AI 面板常驻时 xl 栅格重映射：正文 = 窗口 - 左栏 220 - 面板 380，窗口 1800 正文才有 1200",
+  "app/styles/03-shell.css (max-width: 1213px)": "记录页名单放不下就收：左栏 220 + 名单 312 + 留白 52 + 两栏下限 630 = lib/roster.ts 名单门槛 1214（下面有一条测试对数）",
+  "app/styles/12-antd-skin.css (max-width: 575px)": "客户页页头两颗按钮各占一半只管手机竖屏（同 antd xs 576）：576–767 窄窗口按钮留在客户名一行右端（11-12 规矩），这是按钮放得下的门槛，不是设备档",
+  "app/styles/14-cust-detail-d.css (max-width: 575px)": "客户页页头两颗按钮各占一半只管手机竖屏（同 antd xs 576）：576–767 窄窗口按钮留在客户名一行右端（11-12 规矩），这是按钮放得下的门槛，不是设备档",
+  "app/styles/11-ai-dock.css (max-width: 1799px)": "AI 面板常驻时 xl 栅格重映射：正文 = 窗口 - 左栏 220 - 面板 380，窗口 1800 正文才有 1200",
+  "app/styles/16-pool.css (max-width: 1799px)": "AI 面板常驻时 xl 栅格重映射：正文 = 窗口 - 左栏 220 - 面板 380，窗口 1800 正文才有 1200",
   "components/AppShell.tsx (max-width: 1599px)": "AI 面板能不能常驻（面板放不下），面板 380 + 左栏 220 + 正文下限",
 };
 
@@ -79,7 +81,7 @@ describe("视口断点只用三条线", () => {
   });
 
   it("记录页名单那条 css 断点和 lib/roster.ts 的名单门槛对得上", () => {
-    expect(全部.some((d) => d.rel === "app/globals.css" && d.向 === "max" && d.宽 === 名单门槛 - 1)).toBe(true);
+    expect(全部.some((d) => d.rel === "app/styles/03-shell.css" && d.向 === "max" && d.宽 === 名单门槛 - 1)).toBe(true);
   });
 });
 
@@ -111,9 +113,6 @@ const 容器门槛: Record<string, string> = {
   "(max-width: 1040px)": "渠道看板 KPI 3×2 的上沿（1280 宽 + 侧栏时看板窄于 1040）",
   "(max-width: 1089px)": "记录页三栏 → 两栏，和 min 1090 成对",
   "(min-width: 1090px)": "同上，三栏起",
-  // 11-23 跟 main 补（HC-5 · P-界面-60，#441）：首页问答格（.cli-ck）宽 ≥1340 时问过之后右边指标卡不收、照问之前 2:1。
-  // 1920 宽减左栏 220、中栏 232、四边 48 = 1420（中栏收起 1652），都 ≥1340；Mac 1440、Win 125% 的 1536（格宽 1268 以下）都在它下面、照旧收起
-  "(min-width: 1340px)": "首页问答格问过之后右栏指标卡不收（HC-5）",
 };
 const 高度门槛: Record<string, string> = {
   "(max-height: 820px)": "矮窗口（13 寸不全屏）弹框表单项间距 24 → 14",

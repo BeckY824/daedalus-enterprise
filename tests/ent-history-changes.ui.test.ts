@@ -1,3 +1,4 @@
+import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
 import path from "node:path";
@@ -30,6 +31,7 @@ const 合并动作 = `
   export const 项目合并单们=async(pid)=>{(window.__合并调??=[]).push(['项目合并单',pid]);return (window.__项目合并单??{})[pid]??[]};
   export const 撤回项目合并单=async(mid)=>{(window.__合并调??=[]).push(['撤回项目',mid]);return window.__撤回项目结果??{ok:true,没还原:[]}};`;
 const plugin: Plugin = { name: "history-changes", setup(b) {
+  b.onResolve({ filter: /^\.\/history-why-actions$/ }, a => ({ path: a.path, namespace: "fixture", pluginData: 补全动作桩("src/app/(app)/customers/[id]/history-why-actions.ts", "export const 问为什么=async()=>{(window.__调??=[]).push(['为什么']);return window.__为什么坏?{ok:false,error:'不可看'}:{ok:true,来源:'模板',文:window.__为什么文??'它的经过是：你把它转给了下一位同事。'}};") }));
   b.onResolve({ filter: /^\.\/history-actions$/ }, a => ({ path: a.path, namespace: "fixture", pluginData: 补全动作桩("src/app/(app)/customers/[id]/history-actions.ts", 动作) }));
   // 合并单（合并客户第一批 11-25）：window.__合并单 给几张；撤回回 window.__撤回结果
   b.onResolve({ filter: /(^|\/)merge-actions$/ }, a => ({ path: a.path, namespace: "fixture", pluginData: 补全动作桩("src/app/(app)/customers/merge-actions.ts", 合并动作) }));
@@ -57,7 +59,7 @@ async function open(width: number, 暗 = false) {
   page.on("console", m => { if (m.type() === "error" || m.type() === "warning") 错.push(m.text()); });
   await page.route("http://hist.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
   await page.goto("http://hist.test");
-  await page.addStyleTag({ path: path.resolve("src/app/globals.css") });
+  await page.addStyleTag({ content: 读全局样式() });
   await page.addStyleTag({ path: path.resolve("src/app/(app)/customers/[id]/history-changes.css") });
   await page.addStyleTag({ path: path.resolve("src/app/(app)/customers/merge.css") });
   if (暗) { await page.addStyleTag({ path: path.resolve("src/app/dark.css") }); await page.evaluate(() => document.documentElement.setAttribute("data-mode", "dark")); }
@@ -401,3 +403,33 @@ it("项目合并单（第二批 2a）：两个项目那一节都列这一张（�
     } finally { await page.close(); }
   }
 }, 90_000);
+
+it("「为什么？」只在电脑端弹窗有：点了才问、回答换行不横滚；报错也显示话；手机 390 没有这个按钮且不横滚", async () => {
+  {
+    const { page, 错 } = await open(1280);
+    try {
+      await page.getByTestId("history-entry").click();
+      await page.getByTestId("history-event").first().waitFor();
+      expect(await 调(page)).toEqual([["客户", "全部", false]]);
+      await page.evaluate(() => { (window as unknown as { __为什么文: string }).__为什么文 = "它的经过是：" + "你把它转给了下一位同事，".repeat(40); });
+      await page.getByTestId("history-why-btn").click();
+      await page.getByTestId("history-why-text").waitFor();
+      expect(await page.getByTestId("history-why-text").innerText()).toContain("你把它转给了下一位同事");
+      expect((await 调(page)).at(-1)).toEqual(["为什么"]);
+      expect(await 横滚(page)).toEqual([false, false]);
+      await page.evaluate(() => { (window as unknown as { __为什么坏: boolean }).__为什么坏 = true; });
+      await page.getByTestId("history-why-btn").click();
+      await page.waitForFunction(() => document.querySelector('[data-testid="history-why-text"]')?.textContent === "不可看");
+      expect(错).toEqual([]);
+    } finally { await page.close(); }
+  }
+  {
+    const { page } = await open(390);
+    try {
+      await page.getByTestId("history-entry").click();
+      await page.getByTestId("history-event").first().waitFor();
+      expect(await page.getByTestId("history-why-btn").count()).toBe(0);
+      expect(await 横滚(page)).toEqual([false, false]);
+    } finally { await page.close(); }
+  }
+}, 60_000);

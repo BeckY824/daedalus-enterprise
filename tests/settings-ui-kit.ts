@@ -3,6 +3,7 @@
  * 假的怎么来：读真文件里 export 出去的名字，每个名字回 window.__act(名字, 参数)，没定义 __act 就回 { ok: true }。
  * 这样设置页引了几十个动作也不用逐个写 stub，每条用例只在 window.__act 里管自己关心的那几个。
  */
+import { 读全局样式 } from "./css-read";
 import { build, type Plugin } from "esbuild";
 import { readFileSync } from "node:fs";
 import path from "node:path";
@@ -20,7 +21,7 @@ const plugin: Plugin = { name: "settings-stub", setup(b) {
     return { loader: "js", contents: [...名们].map((n) => `export const ${n}=async(...a)=>{(window.__calls??=[]).push([${JSON.stringify(n)},a]);return window.__act?window.__act(${JSON.stringify(n)},...a):{ok:true}};`).join("\n") };
   });
   b.onLoad({ filter: /.*/, namespace: "fixture" }, () => ({ loader: "js", resolveDir: process.cwd(), contents: `
-    export const useRouter=()=>({refresh(){(window.__refresh=(window.__refresh??0)+1)},push(){},back(){window.__back=(window.__back??0)+1},replace(){}});
+    export const useRouter=()=>({refresh(){(window.__refresh=(window.__refresh??0)+1)},push(h){(window.__pushed??=[]).push(h)},back(){window.__back=(window.__back??0)+1},replace(){}});
     import {useSyncExternalStore} from 'react';
     // 同 Next：原生 replaceState / pushState 改了地址，useSearchParams 跟着变
     for(const k of ['replaceState','pushState']){const o=history[k].bind(history);history[k]=(...a)=>{o(...a);dispatchEvent(new Event('__nav'))};}
@@ -44,7 +45,7 @@ export async function 开页(browser: Browser, bundle: string, props: unknown, w
   page.on("pageerror", (e) => errors.push(e.message));
   await page.route("http://settings.test/**", (r) => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
   await page.goto(`http://settings.test/settings${query}`);
-  await page.addStyleTag({ path: path.resolve("src/app/globals.css") });
+  await page.addStyleTag({ content: 读全局样式() });
   await page.addStyleTag({ path: path.resolve("src/app/(app)/settings/settings.css") });
   await page.addScriptTag({ content: bundle });
   await page.evaluate((p) => (window as unknown as { __render: (x: unknown) => void }).__render(p), props);

@@ -29,6 +29,7 @@
  */
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 读能力开关 } from "@/lib/capability-store";
+import { 注册新功能判断 } from "@/lib/new-feature-gate";
 import { 二阶段前已有, 能力表, 全部key, 恒开能力, 底线能力, 能力层级, 轻量预设, 新客户默认关, 现状放行新增, type 能力名, type 能力key, type 能力层 } from "@/lib/capability-data";
 
 export { 能力表, 恒开能力, 底线能力, 能力层级, 轻量预设, 新客户默认关, 现状放行新增 };
@@ -207,6 +208,7 @@ export function 能力(key: 能力key): boolean {
  * = `能力(key)`（企业版 + 授权层）且 开关值**显式 true**。
  * 和 `能力()` 的区别：`能力()` 把「没设」当不干预（现有功能照开）；这里没设 = 关。
  * 没设 / 读库出错 / 值非法 / 读取抛异常，一律关。上 c2 时库里没有这个键 → 关，部署即暗上。
+ * 允许不登记能力表：新功能的键（如 guide-agent）可以只在开关里写，不必进 能力表（能力() 对未登记的键按「不干预」放行，是否开只看这里的显式 true）。
  * 开 = 写 true；回滚 = 写 false 或删键（`写能力开关`），读到的立刻回到关。只靠设置值，不看日期。
  */
 export function 新功能开着(key: string): boolean {
@@ -217,3 +219,6 @@ export function 新功能开着(key: string): boolean {
     return false;
   }
 }
+
+// 把真判断交给无依赖的 new-feature-gate（permissions.ts 经它读开关，客户端包不引本文件）；没加载本文件 = 没注册 = 一律关
+注册新功能判断(新功能开着);

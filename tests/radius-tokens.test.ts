@@ -15,7 +15,7 @@
 import { describe, it, expect } from "vitest";
 import fs from "node:fs";
 import path from "node:path";
-import { 源, 去注释, 根变量 } from "./css-read";
+import { 源, 去注释, 根变量, 读全局样式 } from "./css-read";
 
 const 五档 = new Set([0, 4, 8, 10, 14, 999]);
 
@@ -77,7 +77,7 @@ function 档外(值: string, 有定义: Set<string>): string[] {
 
 describe("圆角只用五档 token", () => {
   const 根 = 根变量();
-  const 有定义 = new Set([...去注释(fs.readFileSync(path.join(源, "app/globals.css"), "utf8")).matchAll(/(--r-[\w-]+)\s*:/g)].map((m) => m[1]));
+  const 有定义 = new Set([...去注释(读全局样式()).matchAll(/(--r-[\w-]+)\s*:/g)].map((m) => m[1]));
 
   it("css 的 border-radius 只写 var(--r-*) / 4 / 8 / 10 / 14 / 999px / 0 / 50%", () => {
     const 错: string[] = [];

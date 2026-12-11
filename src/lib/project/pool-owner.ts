@@ -14,7 +14,7 @@ import { 为空或不是我 } from "@/lib/enterprise/pool-prev-owner-where";
 import { 冷却起点, 还在冷却 } from "@/lib/enterprise/pool-cooldown";
 import { 自动删头, 自动删话 } from "@/lib/enterprise/coach-rec";
 import { 权限组织 } from "@/lib/enterprise/org";
-import { 创建人只读看, 能看全部, 只读按线, type 权限项目, type 谁 } from "@/lib/enterprise/permissions";
+import { 创建人只读看, 是兼管理员, 能看全部, 只读按线, type 权限项目, type 谁 } from "@/lib/enterprise/permissions";
 import { 在推项目条件 } from "./active";
 import { 进公海自动关 } from "@/lib/enterprise/coach-topic";
 
@@ -47,15 +47,18 @@ export async function 进公海清组员(tx: Pick<Prisma.TransactionClient, "pro
     const 们 = await 看全部(() => tx.projectMember.findMany({ where: { projectId: { in: 这批 } }, select: { projectId: true, userId: true, roleId: true, inviteStatus: true, invitedById: true } }));
     if (!们.length) continue;
     const 按项目 = new Map<string, 组员快照[]>();
-    for (const m of 们) {
+    // 待批的入组申请（APPLYING）只清、不进快照：撤销放进公海时不能把作废的申请复活
+    for (const m of 们.filter((x) => x.inviteStatus !== "APPLYING")) {
       const { projectId, ...快照 } = m;
       按项目.set(projectId, [...(按项目.get(projectId) ?? []), 快照]);
     }
-    const 名 = (await tx.user.findUnique({ where: { id: 操作人 }, select: { name: true } }))?.name ?? "系统";
-    await tx.auditLog.createMany({ data: [...按项目].map(([projectId, 组员]) => ({
-      userId: 操作人, userName: 名, action: 清组员快照, entity: "Project", entityId: projectId,
-      summary: `项目进公海，清掉 ${组员.length} 位组员`, detail: JSON.stringify(组员),
-    })) });
+    if (按项目.size) {
+      const 名 = (await tx.user.findUnique({ where: { id: 操作人 }, select: { name: true } }))?.name ?? "系统";
+      await tx.auditLog.createMany({ data: [...按项目].map(([projectId, 组员]) => ({
+        userId: 操作人, userName: 名, action: 清组员快照, entity: "Project", entityId: projectId,
+        summary: `项目进公海，清掉 ${组员.length} 位组员`, detail: JSON.stringify(组员),
+      })) });
+    }
     await 看全部(() => tx.projectMember.deleteMany({ where: { projectId: { in: 这批 } } }));
   }
 }
@@ -115,7 +118,7 @@ export async function 还原清掉的组员(tx: Pick<Prisma.TransactionClient, "
   }
   const 在职 = new Set((await tx.user.findMany({ where: { id: { in: 组员.map((m) => m.userId) }, active: true }, select: { id: true } })).map((u) => u.id));
   const 已在 = new Set((await tx.projectMember.findMany({ where: { projectId }, select: { userId: true } })).map((m) => m.userId));
-  const 还 = 组员.filter((m) => 在职.has(m.userId) && m.userId !== 负责人 && !已在.has(m.userId));
+  const 还 = 组员.filter((m) => m.inviteStatus !== "APPLYING" && 在职.has(m.userId) && m.userId !== 负责人 && !已在.has(m.userId));
   if (!还.length) return 0;
   await tx.projectMember.createMany({ data: 还.map((m) => ({ projectId, userId: m.userId, roleId: m.roleId ?? null, inviteStatus: m.inviteStatus || "JOINED", invitedById: m.invitedById ?? null })) });
   return 还.length;
@@ -267,11 +270,13 @@ export async function 进公海关待办(
 
 /**
  * 回避豁免：只认「能看全部」的业务角色（总管理、管理员），账号 ADMIN / MANAGER 不豁免（11-01 权限只认业务角色，同 PR-E 口径）。
+ * 兼管理员（管理员兼销售 / 销售管理，P-角色-02）不豁免，设没设业务线都一样：回避是销售那一面的限制，并集不让它失效；
+ * 数据层（visibility.ts 公海回避of）本来就不给他豁免，这里同口径，列表、详情、统一公海三处才不会和数据层各说各的
  * 详情页、列表、统一公海、客户沟通流判「历史负责人要不要回避」都调这个
  */
 export async function 回避豁免(me: 谁): Promise<boolean> {
   const org = await 权限组织();
-  return 能看全部(me, org) || !!只读按线(me, org);
+  return 能看全部(me, org) || (!!只读按线(me, org) && !是兼管理员(me, org));
 }
 
 /**

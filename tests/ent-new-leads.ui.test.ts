@@ -6,6 +6,7 @@
  *   ?new=1 进来（老链接 /leads/new、/projects/new 转过来的）：一进来就弹向导框
  *   Windows 1024 / 1280 / 1366 宽度 + 超长项目名、客户名：页面不横向溢出，新建按钮在可视区、点得中
  */
+import { 读全局样式 } from "./css-read";
 import { beforeAll, afterAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
 import path from "node:path";
@@ -19,7 +20,7 @@ const plugin: Plugin = { name: "ent-new-leads", setup(b) {
   stub(/^next\/navigation$/, "export const useRouter=()=>({push(u){window.__去.push(u)},refresh(){},replace(){}});export const usePathname=()=>location.pathname;export const useSearchParams=()=>new URLSearchParams(location.search);");
   stub(/follow-method-actions$/, 补全动作桩("src/app/(app)/follow-method-actions.ts", "export const 沟通方式选项=async()=>null;export const 发起主体选项=async()=>null;export const 我常用的沟通方式=async()=>window.__习惯??null;", "async()=>null"));
   stub(/^@\/app\/\(app\)\/demo-data$/, "export const 查演示数据状态=async()=>({可灌:false,可清:false}),灌一套演示数据=async()=>({ok:true}),清除演示数据=灌一套演示数据;");
-  stub(/^\.\/actions$/, "export const 回项目邀请=async()=>({ok:true}),市场复核Action=async()=>({ok:true}),总管理终判Action=async()=>({ok:true}),看板推进预检=async()=>({ok:true,还差:[]}),改项目节点=async()=>({ok:true}),编辑项目=async(...a)=>{(window.__调||=[]).push(['编辑项目',...a]);return {ok:true}},看板补必填料=async()=>({ok:false,error:'x'});");
+  stub(/^\.\/actions$/, "export const 回项目邀请=async()=>({ok:true}),批项目入组申请=async()=>({ok:true}),市场复核Action=async()=>({ok:true}),总管理终判Action=async()=>({ok:true}),看板推进预检=async()=>({ok:true,还差:[]}),改项目节点=async()=>({ok:true}),编辑项目=async(...a)=>{(window.__调||=[]).push(['编辑项目',...a]);return {ok:true}},看板补必填料=async()=>({ok:false,error:'x'});");
   stub(/^\.\.\/actions$/, "const 好=async()=>({ok:true});export const 编辑项目=好,改项目画像Action=好,勾项目交付=好;");
   // 分配那几个 server action：记下调了什么，回成功
   stub(/assign-actions$/, "const 记=(n)=>async(...a)=>{(window.__调||=[]).push([n,...a]);return n==='本月分配情况'?{月:'2026-10',人:[]}:n==='我分出去的线索'?[]:n==='批量自动分配'?(window.__批量||{ok:true,结果:[]}):{ok:true,toUserId:'u1',接手人:'王1',已分:1,配额:null,为什么:'按顺序',还原:{原:'u1',待分配:null,公海:null}}};export const 分配线索=记('分配线索'),自动分配线索=记('自动分配线索'),撤销自动分配=async(...a)=>{(window.__调||=[]).push(['撤销自动分配',...a]);return window.__撤销||{ok:true}},批量自动分配=记('批量自动分配'),本月分配情况=记('本月分配情况'),我分出去的线索=记('我分出去的线索'),项目分配线=async()=>({线:'内贸'}),分配带走的项目=async(...a)=>{(window.__调||=[]).push(['分配带走的项目',...a]);return window.__带走||{项目数:0,项目:[]}};");
@@ -74,7 +75,7 @@ async function 打开(新线索: boolean, width = 1280, 能分 = false, 企 = fa
   await page.route("http://ent.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
   await page.goto(`http://ent.test/${新线索 ? "leads" : o.客户页 ? "customers" : "projects"}${o.查询 ?? ""}`);
   // 排版类用例（单行、看板滑动）要真样式
-  if (o.样式) await page.addStyleTag({ path: path.resolve("src/app/globals.css") });
+  if (o.样式) await page.addStyleTag({ content: 读全局样式() });
   await page.addScriptTag({ content: bundle });
   await page.evaluate(([v, f, e, x]) => (window as unknown as { __画: (v: boolean, f: boolean, e: boolean, x: 选项) => void }).__画(v, f, e, x), [新线索, 能分, 企, o] as const);
   // 客户页模式只画看板那一块，没有页头标题：等看板
@@ -476,7 +477,7 @@ it("市场角色客户页的「我分出去的」视图（X-107）：原项目�
     const 切 = page.getByRole("radiogroup", { name: "客户列表 / 我分出去的" });
     expect(await 切.locator(".ant-segmented-item-selected").innerText()).toBe("我分出去的");
     await 切.getByText("客户列表", { exact: true }).click();
-    expect(await page.evaluate(() => document.cookie)).toContain("customers-view=list");
+    // B2：切回客户列表只去掉 view / q / hl，不再写 cookie
     // q / hl 只对转来那一次，切走就去掉
     expect((await 去了(page)).at(-1)).toBe("/customers");
     expect(errors).toEqual([]);

@@ -7,6 +7,7 @@
  *   沟通方式按个人习惯默认（11-18）：有习惯就选好它；习惯晚到、人先改过的不盖
  * 认元素用 role / 文字；.ant-message 只用来断言「没有」。
  */
+import { 读全局样式 } from "./css-read";
 import { beforeAll, afterAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
 import path from "node:path";
@@ -52,7 +53,7 @@ async function 打开(o: string, width = 1024, 挡: string | null = null): Promi
   const page = await browser.newPage({ viewport: { width, height: 900 } }); page.setDefaultTimeout(5000);
   await page.route("http://ent.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
   await page.goto("http://ent.test/overview");
-  await page.addStyleTag({ path: path.resolve("src/app/globals.css") });
+  await page.addStyleTag({ content: 读全局样式() });
   await page.evaluate((x) => { (window as unknown as { __挡: string | null }).__挡 = x; }, 挡);
   await page.addScriptTag({ content: bundle });
   await page.evaluate((x) => (window as unknown as { __画: (o: string) => void }).__画(x), o);

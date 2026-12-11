@@ -1,3 +1,4 @@
+import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
 import path from "node:path";
@@ -26,7 +27,7 @@ const plugin: Plugin = { name: "customer-modules", setup(b) {
   stub(/^\.\/ai$/, "export const parseFollowUpDraft=async()=>({ok:false,error:'no AI'});");
   stub(/(^|\/)pool-actions$/, "export const 放进公海=async()=>({ok:false}),领取=放进公海,撤销公海=放进公海,退回原因选项=async()=>[];");
   stub(/(^|\/)tri-state-actions$/, "export const 三态继续持有=async()=>({ok:false,error:\"\"}),三态暂缓回收=三态继续持有,三态让同事结束项目=三态继续持有;");
-  stub(/^\.\.\/actions$/, "export const 转走项目预览of=async()=>(window.__预览??{项目数:0,项目:[]});export const patchCustomer=async()=>({ok:true});export const deleteContract=async()=>({ok:false}),删签约前清点=async()=>({退回商机:[]}),assignSalesOwner=async()=>({ok:false}),撤销改负责人=async()=>({ok:false}),patchCustomerRegion=async()=>({ok:true});");
+  stub(/^\.\.\/actions$/, 补全动作桩("src/app/(app)/customers/actions.ts", "export const 转走项目预览of=async()=>(window.__预览??{项目数:0,项目:[]});export const patchCustomer=async()=>({ok:true});export const deleteContract=async()=>({ok:false}),删签约前清点=async()=>({退回商机:[]}),assignSalesOwner=async()=>({ok:false}),撤销改负责人=async()=>({ok:false}),patchCustomerRegion=async()=>({ok:true});"));
   stub(/^\.\/follow-history-actions$/, "export const loadFollowHistory=async()=>({ok:true,rows:[],hasMore:false}),readFollowHistoryRow=async()=>({ok:true,row:null}),loadCustomerFeed=async()=>({ok:true,rows:[],hasMore:false}),readCustomerFeedRow=async()=>({ok:true,row:null});");
   stub(/projects\/actions$/, 补全动作桩("src/app/(app)/projects/actions.ts", "export const 项目沟通须知=async()=>({ok:true,能记:false}),记项目沟通Action=async()=>({ok:true,followUpId:'f1'});"));
   stub(/^\.\/actions$/, `
@@ -61,7 +62,7 @@ async function open(width: number, height = 800, ai = false) {
   const errors: string[] = [];
   page.on("pageerror", e => errors.push(e.message));
   await page.route("http://cust-modules.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><style>body{margin:0}</style><div id='root'></div>" }));
-  await page.goto("http://cust-modules.test"); await page.addStyleTag({ path: path.resolve("src/app/globals.css") }); await page.addScriptTag({ content: bundle });
+  await page.goto("http://cust-modules.test"); await page.addStyleTag({ content: 读全局样式() }); await page.addScriptTag({ content: bundle });
   await page.evaluate(a => (window as unknown as { __render: (ai: boolean) => void }).__render(a), ai);
   await page.locator(".rec-contact").first().waitFor();
   return { page, errors };
@@ -79,7 +80,7 @@ const 模块们 = (page: Page) => page.evaluate(() => [...document.querySelector
 }));
 
 const 宽们 = [1024, 1280, 1366];
-const 该有 = ["客户资料", "客户联系人", "项目", "参与的项目", "关联组织", "沟通记录", "所有待办"];
+const 该有 = ["客户资料", "客户联系人", "项目", "参与的项目", "关联组织", "沟通记录", "待办"];
 
 it("1024 / 1280 / 1366：每个模块各一张卡、都有收起钮；待办单独一张卡，不在沟通记录卡里", async () => {
   for (const w of 宽们) {
@@ -89,7 +90,7 @@ it("1024 / 1280 / 1366：每个模块各一张卡、都有收起钮；待办单�
       expect(有.map(m => m.名), `${w}`).toEqual(expect.arrayContaining(该有));
       // 每层壳里正好一张卡、一颗收起钮
       expect(await page.evaluate(() => [...document.querySelectorAll(".rec-page .proj-fold")].every(f => f.querySelectorAll(":scope > .ant-card").length === 1 && f.querySelectorAll(":scope > .proj-fold-btn, :scope > .ant-card > .ant-card-head .split-caret").length === 1)), `${w}`).toBe(true);
-      const 待办 = page.locator(".proj-fold", { has: page.getByRole("button", { name: "收起所有待办" }) });
+      const 待办 = page.locator(".proj-fold", { has: page.getByRole("button", { name: "收起待办" }) });
       const 沟通 = page.locator(".proj-fold", { has: page.getByRole("button", { name: "收起沟通记录" }) });
       // 待办和沟通记录是两张卡，互不包含
       expect(await 沟通.locator(".proj-fold").count(), `${w}`).toBe(0);
@@ -98,7 +99,7 @@ it("1024 / 1280 / 1366：每个模块各一张卡、都有收起钮；待办单�
       expect(await 待办.locator(".rec-task").count(), `${w}`).toBeGreaterThan(10);
       // 待办摆在沟通记录下方、同一栏
       const 中 = 有.filter(m => m.栏 === "中").map(m => m.名);
-      expect(中, `${w}`).toEqual(["沟通记录", "所有待办"]);
+      expect(中, `${w}`).toEqual(["沟通记录", "待办"]);
       expect(errors).toEqual([]);
     } finally { await page.close(); }
   }
@@ -137,12 +138,12 @@ it("1024 / 1280 / 1366：卡头标题 + 计数在左，新增按钮在右，收�
       expect(题["客户联系人"]).toBe("客户联系人（6）");
       expect(题["项目"]).toBe("项目（2）");
       expect(题["关联组织"]).toBe("关联组织（1）");
-      expect(题["所有待办"]).toMatch(/^所有待办（15）$/);
+      expect(题["待办"]).toMatch(/^待办（15）$/);
       expect(题["沟通记录"]).toBe("沟通记录（30）");
       // 新增按钮跟项目详情一样摆在卡头：沟通记录「新建沟通」、待办「新建待办」、关联客户「关联」
       const 卡头钮 = (名: string, 钮: RegExp) => page.locator(".proj-fold", { has: page.getByRole("button", { name: `收起${名}` }) }).locator(".ant-card-head .ant-card-extra").getByRole("button", { name: 钮 }).count();
       expect(await 卡头钮("沟通记录", /新建沟通/), `${w}`).toBe(1);
-      expect(await 卡头钮("所有待办", /新建待办/), `${w}`).toBe(1);
+      expect(await 卡头钮("待办", /新建待办/), `${w}`).toBe(1);
       expect(await 卡头钮("关联组织", /关联/), `${w}`).toBe(1);
       expect(errors).toEqual([]);
     } finally { await page.close(); }
@@ -193,14 +194,14 @@ it("1024 / 1280 / 1366：不横滚、卡不出栏、模块互不重叠", async (
         const 叠 = Math.min(a.右, c.右) - Math.max(a.左, c.左) > 1 && Math.min(a.下, c.下) - Math.max(a.上, c.上) > 1;
         expect(叠, `${w} ${a.名} × ${c.名}`).toBe(false);
       }
-      // 同一栏的模块上下排开、不叠，也不许「贴死」：白卡之间留缝 ≥ 10（实际 14）。
+      // 同一栏的模块上下排开、不叠，也不许「贴死」：白卡之间留缝 ≥ 8（12-08 起同首页 --shell-card-gap）。
       // 11-23 D-2 方案 A「不画卡、靠线分开」删了，左栏中栏都是白卡
       for (const 栏 of ["左", "中"]) {
         const 列 = 有.filter(m => m.栏 === 栏).sort((a, c) => a.上 - c.上);
         for (let i = 1; i < 列.length; i++) {
           const 名 = `${w} ${列[i - 1].名} → ${列[i].名}`, 缝 = 列[i].上 - 列[i - 1].下;
           expect(缝, 名).toBeGreaterThanOrEqual(-0.5);
-          expect(缝, `${名} 卡与卡的缝`).toBeGreaterThanOrEqual(10);
+          expect(缝, `${名} 卡与卡的缝`).toBeGreaterThanOrEqual(8);
         }
       }
       expect(errors).toEqual([]);

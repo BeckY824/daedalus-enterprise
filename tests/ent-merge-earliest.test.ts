@@ -56,7 +56,7 @@ describe("四项取建档较早那家", () => {
     const a = await 客户({ createdAt: 早前(1), channelId: 渠道甲.id, attributionChannelId: 渠道甲.id, channelOwnerId: 乙.id, touchpoint: null, assignWay: "自持", creator: { create: { userId: 乙.id } } });
     const b = await 客户({ createdAt: 早前(9), channelId: 渠道乙.id, attributionChannelId: 渠道乙.id, channelOwnerId: 市场.id, touchpoint: null, assignWay: "非自持", creator: { create: { userId: 市场.id } } });
     const p = await 合并预览(prisma, a, b, 乙);
-    expect(p.并排.find((x) => x.格 === "客户分配")).toMatchObject({ 留下: "自持", 并掉: "非自持", 不同: true, 标红: true });
+    expect(p.并排.find((x) => x.格 === "分配方式")).toMatchObject({ 留下: "自持", 并掉: "非自持", 不同: true, 标红: true });
     expect(p.取早).toMatchObject({ 按: "并掉", 不同: ["创建人", "来源渠道", "客户分配"] });
     expect(p.取早!.取.map((x) => x.值)).toEqual(["市场甲", "渠道乙", "非自持"]);
     const r = await 执行合并(prisma, a, b, 乙, { 已核对: true });
@@ -102,7 +102,7 @@ describe("四项取建档较早那家", () => {
     expect(u.ok).toBe(true);
     expect(await 读(a)).toMatchObject({ assignWay: "出公海归您" });
     const 单 = await raw.entCustomerMerge.findUniqueOrThrow({ where: { id: r.mergeId } });
-    expect(JSON.parse(单.undoLeft ?? "{}").没还原).toContainEqual({ 类: "客户资料", id: "客户分配", 原因: "合并之后被改过，保留现在的值" });
+    expect(JSON.parse(单.undoLeft ?? "{}").没还原).toContainEqual({ 类: "客户资料", id: "分配方式", 原因: "合并之后被改过，保留现在的值" });
   });
 
   it("更早那家是空的：不拿空盖有值的", async () => {
@@ -160,12 +160,12 @@ describe("四项取建档较早那家", () => {
     expect(JSON.parse(单.undoLeft ?? "{}").没还原).toContainEqual({ 类: "客户资料", id: "来源渠道", 原因: "合并之后被改过，保留现在的值" });
   });
 
-  it("同一渠道：更早家（X，触点空）并进留下家（X，公司资源）→ 合后仍是（X，公司资源）", async () => {
+  it("同一渠道：更早家（X，触点空）并进留下家（X，公司资源）→ 成对取更早家，触点清空", async () => {
     const x = await raw.channel.create({ data: { name: "渠道X", channelOwnerId: 市场.id } });
     const a = await 客户({ createdAt: 早前(1), channelId: x.id, attributionChannelId: x.id, channelOwnerId: 市场.id, touchpoint: "公司资源" });
     const b = await 客户({ createdAt: 早前(9), channelId: x.id, attributionChannelId: x.id, channelOwnerId: 市场.id, touchpoint: null });
     expect((await 执行合并(prisma, a, b, 乙, { 已核对: true })).ok).toBe(true);
-    expect(await 读(a)).toMatchObject({ channelId: x.id, touchpoint: "公司资源" });
+    expect(await 读(a)).toMatchObject({ channelId: x.id, touchpoint: null });
   });
 
   it("合并后只改了触点：撤回时渠道三列一起保留、来源渠道和渠道触点都进没还原", async () => {
@@ -281,5 +281,22 @@ describe("四项取建档较早那家", () => {
     const r = await 执行合并(prisma, a, b, 乙, { 已核对: true });
     expect(r.ok).toBe(true);
     expect(await 读(a)).toMatchObject({ assignWay: "自持" });
+  });
+});
+
+describe("预览建档日按北京日（T-0353）", () => {
+  it("北京凌晨 4:30（UTC 前一天 20:30）建档：预览显示北京日，和同一北京日 23:59 那家一致", async () => {
+    // 固定远期时刻（数字毫秒，不取真实今天）：从北京日起点往后数
+    const 日 = 86_400_000;
+    const 北京起点 = Math.floor((4_000_000_000_000 + 8 * 3_600_000) / 日) * 日 - 8 * 3_600_000;
+    const 跨日 = new Date(北京起点 + 4.5 * 3_600_000);
+    const 同日末 = new Date(北京起点 + 23.98 * 3_600_000);
+    const a = await 客户({ createdAt: 跨日 });
+    const b = await 客户({ createdAt: 同日末 });
+    const 行 = (await 合并预览(prisma, a, b, 乙)).并排.find((x) => x.格 === "建档时间")!;
+    expect(行.留下).toBe(行.并掉);
+    expect(行.不同).toBe(false);
+    // 北京日的「日」数字和 UTC 的不是同一天（这正是原来差一天的情形）
+    expect(Number(行.留下.slice(8))).not.toBe(跨日.getUTCDate());
   });
 });

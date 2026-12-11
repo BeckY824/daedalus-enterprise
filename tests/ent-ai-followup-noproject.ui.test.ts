@@ -7,6 +7,7 @@
  *   不足 4 个字（E-259 对齐 F-052）：开关「无意义沟通不能保存」开着说不能保存、确认不了；关着说不算有效沟通、照存；占位词两态都照存
  *   AI 项目沟通卡（project_followup，11-26 班车审查）：开关开着卡上就拦、写「还差有效的沟通内容」；只有零宽字符的当空（不出那一行、还差沟通内容）
  */
+import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
 import path from "node:path";
@@ -24,7 +25,7 @@ const plugin: Plugin = { name: "ai-followup-noproject", setup(b) {
   stub(/projects\/actions$/, 补全动作桩("src/app/(app)/projects/actions.ts", "export const 读项目客户上一条=async()=>({ok:true,复制:false});"));
   // F-052：AI 项目沟通卡（ProjectProposalFields）自己取无意义沟通开关；回 null 按默认（开着）
   stub(/follow-method-actions$/, 补全动作桩("src/app/(app)/follow-method-actions.ts", "export const 沟通判定须知=async()=>window.__可选?.判定??null;", "async()=>null"));
-  stub(/dashboard\/apply$/, "export const applyProposal=async p=>{window.__交=p;return{ok:true}};export const undoProposal=async()=>({ok:true});");
+  stub(/dashboard\/apply$/, "export const 记AI有用=async()=>({ok:true});export const applyProposal=async p=>{window.__交=p;return{ok:true}};export const undoProposal=async()=>({ok:true});");
   stub(/card-scan\/originals$/, "export const 取走名片原图=()=>null,记下刚建的=()=>{},忘掉刚建的=()=>{};");
   stub(/attachment-upload$/, "export const 传附件=async()=>({ok:true});");
   stub(/customers\/RescueKey$/, "export default function R(){return null}");
@@ -53,7 +54,7 @@ async function open(width: number, 可选: unknown, 补: Record<string, unknown>
   const page = await browser.newPage({ viewport: { width, height: 900 } }); page.setDefaultTimeout(5000);
   const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
   await page.route("http://noproject.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
-  await page.goto("http://noproject.test"); await page.addStyleTag({ path: path.resolve("src/app/globals.css") }); await page.addScriptTag({ content: bundle });
+  await page.goto("http://noproject.test"); await page.addStyleTag({ content: 读全局样式() }); await page.addScriptTag({ content: bundle });
   await page.evaluate(([可选, 补]) => { Reflect.set(window, "__可选", 可选); (window as unknown as { __render: (a: unknown) => void }).__render(补); }, [可选, 补] as const);
   await page.locator(".prop-ok").waitFor();
   return { page, errors };
@@ -105,7 +106,7 @@ it("内容不足 4 个字（E-259「加微信」）开关开着：内容框下�
     const { page, errors } = await open(w, { ok: true, 项目们: [{ id: "pj1", name: "某项目" }], 能建项目: true, 判定: { 拦: true } }, { content: "加微信" });
     try {
       const 行 = page.getByTestId("follow-meaning");
-      await expect.poll(() => 行.innerText()).toBe("还差 1 个字，暂不算，不能保存");
+      await expect.poll(() => 行.innerText()).toMatch(/^不能保存\s*还差 1 个字，暂不算$/u);
       const 量 = await page.evaluate(() => {
         const 卡 = document.querySelector(".prop")!.getBoundingClientRect();
         const r = document.querySelector("[data-testid=follow-meaning]")!.getBoundingClientRect();
@@ -120,11 +121,11 @@ it("内容不足 4 个字（E-259「加微信」）开关开着：内容框下�
         await expect.poll(() => page.locator(".prop-ok").isDisabled()).toBe(false);
         // 只有表情 / 标点：同样判为无意义，确认不了
         await 框.fill("👍");
-        await expect.poll(() => 行.innerText()).toBe("还差 4 个字，暂不算，不能保存");
+        await expect.poll(() => 行.innerText()).toMatch(/^不能保存\s*还差 4 个字，暂不算$/u);
         expect(await page.locator(".prop-ok").isDisabled()).toBe(true);
         // 占位词连写（够 4 个字也不算有效）：照存，只说不算有效沟通
         await 框.fill("已联系跟进");
-        await expect.poll(() => 行.innerText()).toBe("这是占位词，不算");
+        await expect.poll(() => 行.innerText()).toBe("无效沟通\n这是占位词，不算");
         await expect.poll(() => page.locator(".prop-ok").isDisabled()).toBe(false);
         await page.locator(".prop-ok").click();
         await page.waitForFunction(() => Reflect.get(window, "__交"));
@@ -139,7 +140,7 @@ it("内容不足 4 个字开关关着：只说不算有效沟通，照样能确�
   const { page, errors } = await open(1280, { ok: true, 项目们: [{ id: "pj1", name: "某项目" }], 能建项目: true, 判定: { 拦: false } }, { content: "加微信" });
   try {
     const 行 = page.getByTestId("follow-meaning");
-    await expect.poll(() => 行.innerText()).toBe("还差 1 个字，暂不算");
+    await expect.poll(() => 行.innerText()).toBe("无效沟通\n还差 1 个字，暂不算");
     await expect.poll(() => page.locator(".prop-ok").isDisabled()).toBe(false);
     const 框 = page.locator(".prop textarea").first();
     // 只有零宽字符：空的照样拦（还差沟通内容）
@@ -162,7 +163,7 @@ it("AI 项目沟通卡开关开着：太短卡上就拦，确认键旁写「还�
     const { page, errors } = await open(w, { 判定: { 拦: true, 占位词: [] } }, 项目沟通卡());
     try {
       const 行 = page.getByTestId("follow-meaning");
-      await expect.poll(() => 行.innerText()).toBe("还差 1 个字，暂不算，不能保存");
+      await expect.poll(() => 行.innerText()).toMatch(/^不能保存\s*还差 1 个字，暂不算$/u);
       expect(await page.locator(".prop-ok").isDisabled()).toBe(true);
       expect(await page.locator(".prop-foot .prop-note").innerText()).toBe("还差有效的沟通内容");
       // 只有表情：同样无意义
@@ -188,7 +189,7 @@ it("AI 项目沟通卡开关关着：太短只说不算有效沟通、照样能�
   const { page, errors } = await open(1280, { 判定: { 拦: false, 占位词: [] } }, 项目沟通卡());
   try {
     const 行 = page.getByTestId("follow-meaning");
-    await expect.poll(() => 行.innerText()).toBe("还差 1 个字，暂不算");
+    await expect.poll(() => 行.innerText()).toBe("无效沟通\n还差 1 个字，暂不算");
     await expect.poll(() => page.locator(".prop-ok").isDisabled()).toBe(false);
     const 框 = page.locator(".prop textarea").first();
     await 框.fill("\u200b\ufeff\u200b");

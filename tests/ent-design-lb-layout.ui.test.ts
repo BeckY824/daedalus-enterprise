@@ -8,6 +8,7 @@
  *   D40 滚到底末行「⋮」、看板最后一张卡不在 AI 球底下（壳的 .has-ai-fab 留白）
  *   排版门槛：Windows 1024 / 1280 / 1366（左栏 220）+ 手机 390，超长客户名 / 号码；页面不横滚、关键按钮 elementFromPoint 点得中
  */
+import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
 import path from "node:path";
@@ -22,6 +23,7 @@ const 列表桩: Plugin = { name: "design-lb-boundaries", setup(b) {
   stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){},push(u){window.__push=u},replace(){},prefetch(){}});export const usePathname=()=>location.pathname;export const useSearchParams=()=>new URLSearchParams();");
   stub(/^next\/link$/, "export default function L({prefetch,...p}){return <a {...p}/>}");
   stub(/^\.\/ImportDrawer$/, "export default function D(){return null}");
+  stub(/follow-ups\/plans\/PlansDrawer$/, "export default function P(){return null}");
   stub(/^\.\/export-client$/, "export const 完整导出=async()=>({客户:0,跟进:0});");
   stub(/^\.\/pool-actions$/, `const f=${空跑};export const 放进公海=f,领取=f,分配公海=f,撤销公海=f,退回原因选项=async()=>[];`);
   stub(/^@\/app\/\(app\)\/demo-data$/, "export const 查演示数据状态=async()=>({可灌:false,可清:false}),灌一套演示数据=async()=>({ok:true}),清除演示数据=灌一套演示数据;");
@@ -103,14 +105,14 @@ async function 开(w: number, o: 开参): Promise<{ page: Page; errors: string[]
   const errors: string[] = []; page.on("pageerror", (e) => errors.push(e.message));
   await page.route("http://design-lb.test/**", (r) => r.fulfill({ contentType: "text/html", body: `<!doctype html><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><html><style>body{margin:0}</style>${壳}</html>` }));
   await page.goto("http://design-lb.test/customers");
-  await page.addStyleTag({ path: path.resolve("src/app/globals.css") });
+  await page.addStyleTag({ content: 读全局样式() });
   await page.addStyleTag({ path: path.resolve("src/app/(app)/tri-state-ui.css") });
   // 正文的留白在壳的 .app-content 上（手机宽 globals.css 给 14px 12px）；电脑宽左边让出左栏 220
   await page.addStyleTag({ content: w >= 768 ? ".app-content{display:block;margin-left:220px;padding:22px 26px}" : ".app-content{display:block}" });
   if (o.前置) await page.addScriptTag({ content: o.前置 });
   await page.addScriptTag({ content: o.包 });
   await page.evaluate((x) => (window as unknown as { __render: (x: object) => void }).__render(x), o.参 ?? {});
-  await page.locator(o.等).first().waitFor();
+  await page.locator(o.等).first().waitFor({ state: "attached" }); // ≤767 是轻卡片、表格只藏不卸
   if (process.env.LB_SHOT) await page.screenshot({ path: `${process.env.LB_SHOT}/lb-${w}-${o.等.replace(/\W+/g, "")}-${Object.keys(o.参 ?? {}).join("_") || "base"}.png` });
   return { page, errors };
 }
@@ -174,6 +176,7 @@ it("L-新9：钉住列边上的渐隐 = 底色淡出、宽 24（--edge-fade）�
 it("L-新14：390 勾 3 位后的批量条整条露出来——每颗按钮点得中（不被钉住的客户列盖住）、不压在右下 AI 球上", async () => {
   const { page, errors } = await 开列表(390);
   try {
+    await page.addStyleTag({ content: ".dl-cards{display:none}.dl-cards-on .ant-table{display:block}" }); // ≤767 默认画轻卡片（表格只藏不卸）；本用例测的是表格的勾选 / 横滚，关掉卡片露出表格
     const 勾 = page.locator("tr.ant-table-row .ant-checkbox-input");
     for (let i = 0; i < 3; i++) await 勾.nth(i).check();
     const 条 = page.locator(".list-sel-float");

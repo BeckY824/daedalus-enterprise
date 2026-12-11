@@ -16,10 +16,10 @@ import { getBusiness } from "@/lib/business";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 有管理范围 } from "@/lib/enterprise/permissions";
-import { 生效客户范围, 是客户范围 } from "@/lib/enterprise/customer-scope";
+import { 生效客户范围 } from "@/lib/enterprise/customer-scope";
 import { 读市场身份, 是部门市场无市场角色 } from "@/lib/enterprise/market-view-db";
 import { 规整币种 } from "@/lib/currency";
-import { 客户筛选条件, 客户排序, 金额排序ids, 在看子集, 关键词分页, type 客户条件 } from "../query";
+import { 客户筛选条件, 客户排序, 金额排序ids, 转入排序ids, 在看子集, 关键词分页, type 客户条件 } from "../query";
 
 export type 相邻一位 = { id: string; page: number };
 export type 相邻 = { 上: 相邻一位 | null; 下: 相邻一位 | null };
@@ -74,29 +74,39 @@ async function 记的看法(): Promise<string | undefined> {
 /** 客户列表（/customers）第 p 页的 id：条件、范围默认、排序都照 customers/page.tsx */
 export async function 客户列表取页(raw: Record<string, string>): Promise<((p: number) => Promise<一页>) | null> {
   const b = await getBusiness();
+  const 企 = 企业版();
   // 企业版项目模式 ?pool=1 列表页会转去 /pool，不是这张表
-  if (企业版() && b.projectMode && raw.pool === "1") return null;
+  if (企 && b.projectMode && raw.pool === "1") return null;
   const me = await requireUser();
-  if (企业版() && b.projectMode && !在看子集(raw)) {
+  if (企 && b.projectMode && !在看子集(raw)) {
     const 记 = await 记的看法();
     // 市场角色 / 被挡转来的（同 page.tsx）：/customers 摆的是「我分出去的」那套项目页，不是这张客户表
     const 市场角色 = !!(await 读市场身份(me.id));
     const 被挡转来 = !市场角色 && !!raw.hl && (await 是部门市场无市场角色(me.id));
-    if ((市场角色 || 被挡转来) && !raw.new && !raw.import && (raw.hl || (!是客户范围(raw.scope) && (记 === "board" || 记 === undefined)))) return null;
+    if ((市场角色 || 被挡转来) && !raw.new && !raw.import && (raw.hl || (市场角色 && raw.view === "out"))) return null;
     // 「看板」视图（cookie，同 page.tsx 看板视图）摆的是项目卡、不是这张客户表：不算从列表进来的
     if (!市场角色 && 记 === "board") return null;
   }
-  const 范围组织 = 企业版() && b.projectMode ? await 权限组织() : null;
+  const 范围组织 = 企 && b.projectMode ? await 权限组织() : null;
   const 管理范围 = !!范围组织 && 有管理范围(me, 范围组织);
   const sp: 客户条件 & { sort?: string; sortCurrency?: string } = { ...raw };
   sp.scope = 范围组织 && !在看子集(sp) ? 生效客户范围(sp.scope, 管理范围) : undefined;
   const pageSize = 每页条数(raw.pageSize);
   /** 地址上的页码钳到末页（同 page.tsx 的 Math.min(page, ceil(total / pageSize))，0 条回第 1 页） */
   const 钳 = (p: number, total: number) => Math.min(p, Math.max(1, Math.ceil(total / pageSize)));
-  const 序 = 客户排序(sp.sort);
+  const 序 = 客户排序(!企 && sp.sort && 转入排序们.has(sp.sort) ? undefined : sp.sort);
   // 条件只在用到时拼：关键词快路接住了就不跑 客户筛选条件（它里头的 客户关键词条件 先对全表跑一遍不限范围的 GLOB，10 万客户搜一次 1.6–1.9 s）
   let whereP: ReturnType<typeof 客户筛选条件> | null = null;
   const 条件 = () => (whereP ??= 客户筛选条件(sp));
+  if ("转入" in 序) {
+    let 全部: Promise<string[]> | null = null;
+    return async (p) => {
+      全部 ??= 条件().then((where) => 转入排序ids(where, 序.转入));
+      const ids = await 全部;
+      const page = 钳(p, ids.length);
+      return { ids: ids.slice((page - 1) * pageSize, page * pageSize), 还有下页: ids.length > page * pageSize, page };
+    };
+  }
   if ("金额" in 序) {
     let 全部: Promise<string[]> | null = null;
     return async (p) => {
@@ -119,7 +129,7 @@ export async function 客户列表取页(raw: Record<string, string>): Promise<(
     return { ids: rows.slice(0, pageSize).map((r) => r.id), 还有下页: rows.length > pageSize, page };
   };
   // 同 page.tsx 慢路：按金额 / 等级 / 建档 / 跟进排了的不走关键词快路；其余（含没排、乱写的 sort）先试 关键词分页，和列表同一条 SQL
-  let 能快 = !(sp.sort && 列表认的排序.has(sp.sort));
+  let 能快 = !(sp.sort && (列表认的排序.has(sp.sort) || (企 && 转入排序们.has(sp.sort))));
   return async (p) => {
     if (能快) {
       const 快 = await 关键词分页(sp, p, pageSize);
@@ -133,3 +143,5 @@ export async function 客户列表取页(raw: Record<string, string>): Promise<(
 
 /** 列表页（page.tsx）认的几种排序：带了这些 = 慢路，不走关键词快路 */
 const 列表认的排序 = new Set(["amount-asc", "amount-desc", "level-asc", "level-desc", "created-asc", "created-desc", "follow-asc", "follow-desc"]);
+/** 转入时间排序只有企业版认（同列表页 page.tsx 的 企 && …） */
+const 转入排序们 = new Set(["in-asc", "in-desc"]);

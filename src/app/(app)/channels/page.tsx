@@ -15,6 +15,7 @@ import { 看全部 } from "@/lib/team-scope";
 import { 读组织 } from "@/lib/enterprise/org";
 import { 读主渠道们 } from "@/lib/enterprise/channel-main";
 import { 读策略, 沿用主渠道属性 } from "@/lib/enterprise/channel-main-core";
+import "./chan-kpi-cards.css";
 
 export const dynamic = "force-dynamic";
 

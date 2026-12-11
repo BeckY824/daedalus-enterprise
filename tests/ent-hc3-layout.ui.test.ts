@@ -7,6 +7,7 @@
  *
  * 外面照 HC-1 的一张纸；对话流是真 TurnView，框里是真 SendKey / QueueChip / ComposerFoot（Composer 整个连着路由、模型、背调，单拎画不了）。
  */
+import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
 import path from "node:path";
@@ -27,7 +28,7 @@ const plugin: Plugin = { name: "ent-hc3", setup(b) {
   b.onLoad({ filter: /.*/, namespace: "fixture" }, (a) => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
 } };
 
-const 长 = "帮我把某某超长贸易进出口有限公司这个月所有没跟进的项目按金额排一下".repeat(2);
+const 长 = "帮我把某某超长贸易进出口有限公司这个月所有没跟进的项目按金额排一下".repeat(6);
 
 beforeAll(async () => {
   const r = await build({ stdin: { contents: `
@@ -87,7 +88,7 @@ async function 开(宽: number, o: { 浮窗?: boolean; 额度?: boolean } = {}):
     : `<div class='shell'><nav style='width:220px;flex:none'></nav><main class='main app-content' style='padding:22px 26px'><div class='page-fade' id='root' style='max-width:1720px;margin:0 auto'></div></main></div>`;
   await page.route("http://hc3.test/**", (r) => r.fulfill({ contentType: "text/html", body: `<!doctype html><html><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><body style='margin:0'>${壳}</body></html>` }));
   await page.goto("http://hc3.test/dashboard");
-  await page.addStyleTag({ path: path.resolve("src/app/globals.css") });
+  await page.addStyleTag({ content: 读全局样式() });
   await page.addScriptTag({ content: bundle });
   await page.evaluate(([轮, 任务, 浮窗, 额度]) => { const w = window as unknown as { __jobs: unknown; __额度: boolean; __画: (el: Element, t: unknown, f: boolean) => void }; w.__jobs = 任务; w.__额度 = 额度; w.__画(document.getElementById("root")!, 轮, 浮窗); }, [轮们, 任务们, !!o.浮窗, !!o.额度] as const);
   await page.locator(".cli-input").waitFor();
@@ -98,15 +99,19 @@ async function 开(宽: number, o: { 浮窗?: boolean; 额度?: boolean } = {}):
 const 色 = (page: Page, v: string) => page.evaluate((v) => { const d = document.createElement("i"); d.style.color = `var(${v})`; document.body.append(d); const c = getComputedStyle(d).color; d.remove(); return c; }, v);
 
 for (const 宽 of [1366, 390]) {
-  it(`C9（${宽}）：输入框圆角 14、聚焦只换边色不出光晕；停止钮白底描边方块；排队小签在框上方一行、「取消」不换行`, async () => {
+  it(`C9（${宽}）：输入框圆角 14、无硬边、聚焦不出光晕环；停止钮白底描边方块；排队小签在框上方一行、「取消」不换行`, async () => {
     const { page, close } = await 开(宽);
     try {
       const 框 = page.locator(".cli-frame .cli-input");
       expect(await 框.evaluate((e) => getComputedStyle(e).borderTopLeftRadius)).toBe("14px");
-      expect(await 框.evaluate((e) => getComputedStyle(e).borderTopColor)).toBe(await 色(page, "--field-line"));
+      // 12-07 首页定稿：输入框无硬边（白底柔影），聚焦只把柔影加深一点，不出品牌色光晕环
+      expect(await 框.evaluate((e) => getComputedStyle(e).borderTopWidth)).toBe("0px");
+      expect(await 框.evaluate((e) => getComputedStyle(e).boxShadow)).not.toBe("none");
       await page.locator("textarea").focus();
       const 主色 = await 色(page, "--brand");
-      await expect.poll(() => 框.evaluate((e) => [getComputedStyle(e).borderTopColor, getComputedStyle(e).boxShadow])).toEqual([主色, "none"]);
+      await page.waitForTimeout(250);
+      expect(await 框.evaluate((e) => getComputedStyle(e).borderTopWidth)).toBe("0px");
+      expect(await 框.evaluate((e) => getComputedStyle(e).boxShadow)).not.toContain(主色);
       // 停止钮
       const 停 = page.getByRole("button", { name: "打断" });
       expect(await 停.evaluate((e) => getComputedStyle(e).backgroundColor)).toBe(await 色(page, "--panel"));

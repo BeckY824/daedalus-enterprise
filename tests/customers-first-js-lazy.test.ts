@@ -31,4 +31,26 @@ describe("客户列表首屏不带点了才用的块", () => {
     expect(静态引了(src, /from "\.\/ProjectsView"/)).toBe(false);
     expect(静态引了(src, /from "\.\/ProjectsViewLazy"/)).toBe(true);
   });
+  it("待交接条的撤回理由框、铃铛的通知显示映射点了 / 拉到了才取", () => {
+    const ho = 读("app/(app)/customers/HandoverPending.tsx");
+    expect(静态引了(ho, /HandoverLineWithdrawDialog/)).toBe(false);
+    expect(ho).toMatch(/import\("\.\/HandoverLineWithdrawDialog"\)/);
+    const bell = 读("components/NoticeBell.tsx");
+    expect(静态引了(bell, /notice-display/)).toBe(false);
+    expect(bell).toMatch(/import\("@\/lib\/enterprise\/notice-display"\)/);
+  });
+  it("客户页的待交接条走 HandoverPendingLazy（next/dynamic），不静态引本体", () => {
+    const page = 读("app/(app)/customers/page.tsx");
+    expect(静态引了(page, /from "\.\/HandoverPending"/)).toBe(false);
+    expect(静态引了(page, /from "\.\/HandoverPendingLazy"/)).toBe(true);
+    const lazy = 读("app/(app)/customers/HandoverPendingLazy.tsx");
+    expect(静态引了(lazy, /from "\.\/HandoverPending"/)).toBe(false);
+    expect(lazy).toMatch(/import\("\.\/HandoverPending"\)/);
+  });
+  it("手机底栏整块按需加载（AppShell 不静态引 MobileBottomNav / mobile-tabs）", () => {
+    const src = 读("components/AppShell.tsx");
+    expect(静态引了(src, /MobileBottomNav|mobile-tabs|MobileNoteSheet/)).toBe(false);
+    expect(src).toMatch(/import\("\.\/MobileBottomNav"\)/);
+    expect(静态引了(读("components/MobileBottomNav.tsx"), /from "\.\/MobileNoteSheet"/)).toBe(false);
+  });
 });

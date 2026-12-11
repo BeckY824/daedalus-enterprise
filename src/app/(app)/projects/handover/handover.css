@@ -1,0 +1,7 @@
+/* 离职交接页顶部：返回、搜索 / 成员筛选（UI-12 2-二-4a）。一行放不下就折行，控件各自一行省略 */
+.ho-back { align-self: flex-start; }
+.ho-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); margin-bottom: var(--s3); min-width: 0; }
+.ho-bar .ho-q { flex: 1 1 220px; max-width: 360px; min-width: 0; }
+.ho-bar .ho-who { flex: 0 1 220px; min-width: 0; }
+.ho-count { margin-left: auto; color: var(--text-muted); font-size: var(--fs-note); white-space: nowrap; }
+.ho-pager { display: flex; justify-content: flex-end; margin-top: var(--s3); }

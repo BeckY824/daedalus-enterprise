@@ -16,6 +16,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { LinkPending } from "@/components/NavProgress";
 import CountUp from "@/components/CountUp";
+import { InfoTip } from "@/components/SchemeC";
 import { 首页摆的卡, 首页卡口径, 首页卡色, 首页卡链接, type 首页卡数 } from "@/lib/project/home-cards";
 
 export default function HomeCards({ 数 }: { 数: 首页卡数 }) {
@@ -23,13 +24,14 @@ export default function HomeCards({ 数 }: { 数: 首页卡数 }) {
   return (
     <aside className="home-cards" aria-label="项目指标" onKeyDown={(e) => { if (e.key === "Escape") set开着(null); }}>
       {首页摆的卡.map((键) => {
-        const { 名, 说明 } = 首页卡口径[键];
+        const { 名, 说明, 短 } = 首页卡口径[键];
         const n = 数[键] ?? 0;
         // 有数才着色：快要处理的标橙、正向类标绿；0 就是个灰数。红色只留给已经过期的，这几张都没有
         const 色 = n > 0 ? 首页卡色[键] : undefined;
         const 开 = 开着 === 键;
         return (
-          <div key={键} className={`home-card home-kpi-card${色 ? ` home-card-${色}` : ""}${开 ? " is-open" : ""}`}>
+          <div key={键} className={`home-card home-kpi-card wmod${n === 0 ? " is-zero" : ""}${色 ? ` home-card-${色}` : ""}${开 ? " is-open" : ""}`}>
+            <div className="home-kpi-top">
             <button
               type="button"
               className="home-kpi-head"
@@ -41,9 +43,11 @@ export default function HomeCards({ 数 }: { 数: 首页卡数 }) {
               <b className={`home-card-v${色 === "soon" ? " home-kpi-soon" : ""}`}>
                 <CountUp 值={n} 记号={`home-card:${键}`} />
               </b>
-              <span className="muted home-kpi-note">{说明}</span>
+              <span className="muted home-kpi-note">{短}</span>
               <span className="home-kpi-chev" aria-hidden>›</span>
             </button>
+            <span className="home-kpi-info"><InfoTip text={说明} label={`${名}口径`} /></span>
+            </div>
             {开 && (
               <div className="home-kpi-body">
                 <Link href={首页卡链接(键)} className="link-strong home-kpi-go">

@@ -1,3 +1,4 @@
+import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
 import path from "node:path";
@@ -68,7 +69,7 @@ async function 开(w = 1280) {
   const page = await browser.newPage({ viewport: { width: w, height: 900 } }); page.setDefaultTimeout(5000);
   const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
   await page.route("http://proj.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
-  await page.goto("http://proj.test/projects/p1"); await page.addStyleTag({ path: path.resolve("src/app/globals.css") }); await page.addScriptTag({ content: bundle });
+  await page.goto("http://proj.test/projects/p1"); await page.addStyleTag({ content: 读全局样式() }); await page.addScriptTag({ content: bundle });
   return { page, errors };
 }
 const 详情 = async (page: Page, x: object = {}, 能改 = true) => {
@@ -157,7 +158,7 @@ const 盯对勾 = (page: Page, 名: string) => page.evaluate((n) => {
   const w = window as unknown as 窗;
   w.__见对勾 = false;
   const 看 = () => { if (document.querySelector(`[data-inline-field="${n}"] [role="status"][aria-label="${n}已保存"]`)) w.__见对勾 = true; };
-  new MutationObserver(看).observe(document.body, { childList: true, subtree: true });
+  new MutationObserver(看).observe(document.body, { childList: true, subtree: true, attributes: true });
 }, 名);
 const 见过对勾 = (page: Page) => page.evaluate(() => (window as unknown as 窗).__见对勾 === true);
 

@@ -3,16 +3,18 @@
  *   存着的时候、刷新回来之前就摆刚改的（父组件每次给的是新对象，按值比，不按引用比）
  *   没存上：退回原来的，原因 role=alert 写在这一格下面
  */
+import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
 import path from "node:path";
 import { chromium, type Browser } from "playwright";
+import { 补全动作桩 } from "./helpers/action-stubs";
 
 let browser: Browser, 包: string;
 const 桩: Plugin = { name: "region", setup(b) {
   const stub = (filter: RegExp, code: string) => b.onResolve({ filter }, a => ({ path: a.path, namespace: "fixture", pluginData: code }));
   stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){window.__刷新=(window.__刷新??0)+1}});");
-  stub(/^\.\.\/actions$/, "export const patchCustomerRegion=(id,v)=>new Promise((ok)=>{window.__交=v;window.__放=ok;});");
+  stub(/^\.\.\/actions$/, 补全动作桩("src/app/(app)/customers/actions.ts", "export const patchCustomerRegion=(id,v)=>new Promise((ok)=>{window.__交=v;window.__放=ok;});"));
   b.onLoad({ filter: /.*/, namespace: "fixture" }, a => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
 } };
 beforeAll(async () => {
@@ -36,7 +38,7 @@ async function 开() {
   const page = await browser.newPage({ viewport: { width: 1024, height: 600 } }); page.setDefaultTimeout(5000);
   const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
   await page.route("http://region.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
-  await page.goto("http://region.test"); await page.addStyleTag({ path: path.resolve("src/app/globals.css") }); await page.addScriptTag({ content: 包 });
+  await page.goto("http://region.test"); await page.addStyleTag({ content: 读全局样式() }); await page.addScriptTag({ content: 包 });
   await page.getByRole("button", { name: "编辑所在地区" }).waitFor();
   return { page, errors };
 }

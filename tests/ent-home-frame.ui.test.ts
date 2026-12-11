@@ -1,6 +1,6 @@
 /**
  * 企业版首页驾驶舱左边的外框（10-31 首页改版，用户原话：「左侧整体加一个外框，右侧四个指标框保持不动」）：
- *   还没问：框在左、四张卡在右；框里左上「下午好，XXX。」→「欢迎使用 {产品名}」→ 三条示例各占一行 → 框底是输入框，宽≈框宽减左右留白；
+ *   还没问：框在左、四张卡在右；框里左上「下午好，XXX。」→「欢迎使用 {产品名}」→ 三颗示例横排（窄了折行）→ 框底是输入框，宽≈框宽减左右留白；
  *   问过之后：卡收起，框铺满这一格（主内容区），框里上面是对话、底下是输入框；
  *   手机宽：框在上、卡在下，框里顺序不变。
  * 按 Windows 常见宽度 1024 / 1280 / 1366 量，页面不横向溢出。
@@ -8,6 +8,7 @@
  * 用真的 Welcome（带示例槽）、ComposerFoot（示例画进槽里）、HomeCards，外面的结构照 HomeChat 驾驶舱那一支摆
  * （HomeChat / Composer 连着对话流、路由、背调，单拎出来画不了，槽怎么接照 HomeChat 写）。
  */
+import { 读全局样式 } from "./css-read";
 import { beforeAll, afterAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
 import path from "node:path";
@@ -60,7 +61,7 @@ async function 打开(问过: boolean, width: number): Promise<{ page: Page; err
   const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
   await page.route("http://ent.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><main style='padding:24px'><div id='root'></div></main>" }));
   await page.goto("http://ent.test/dashboard");
-  await page.addStyleTag({ path: path.resolve("src/app/globals.css") });
+  await page.addStyleTag({ content: 读全局样式() });
   await page.addScriptTag({ content: bundle });
   if (errors.length) throw new Error(errors.join("\n"));
   await page.evaluate((x) => (window as unknown as { __画: (o: boolean) => void }).__画(x), 问过);
@@ -75,10 +76,10 @@ const 字 = (page: Page, sel: string): Promise<盒> => page.locator(sel).first()
 const 不溢出 = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth);
 
 for (const width of [1024, 1280, 1366]) {
-  it(`还没问（${width}）：框在左、卡在右；问候左上，欢迎语、三条示例各一行，输入框在框底、宽≈框宽`, async () => {
+  it(`还没问（${width}）：框在左、卡在右；问候左上，欢迎语、三颗示例横排，输入框在框底、宽≈框宽`, async () => {
     const { page, errors } = await 打开(false, width);
     const 外 = await 框(page, ".cli-frame"), 卡 = await 框(page, ".home-cards");
-    expect(await page.locator(".cli-frame").evaluate((e) => parseFloat(getComputedStyle(e).borderTopWidth))).toBeGreaterThanOrEqual(1);
+    expect(await page.locator(".cli-frame").evaluate((e) => parseFloat(getComputedStyle(e).borderTopWidth))).toBe(0); // 12-07 飞书：对话区就是那张白卡，不再套带描边的内层框
     expect(await page.locator(".home-cards").isVisible()).toBe(true);
     expect(卡.l).toBeGreaterThan(外.r);
     expect(外.w).toBeLessThan((卡.r - 外.l) * 0.75);
@@ -123,20 +124,23 @@ for (const width of [1024, 1280, 1366]) {
     expect(await page.locator(".cli-frame .cli-welcome-brand").innerText()).toBe("欢迎使用 测试产品");
     expect(欢迎.t).toBeGreaterThanOrEqual(问候.b - 1);
     expect(Math.abs(欢迎.l - 问候.l)).toBeLessThan(4);
-    // 三、四、五行：示例各占一行，在欢迎语下面；输入框底下不再摆一排
+    // 三、四、五行：示例横排，在欢迎语下面；输入框底下不再摆一排
     const 示例 = page.locator(".cli-frame .cli-welcome .cli-frame-q .cli-q");
     await expect.poll(() => 示例.count()).toBe(3);
     expect(await page.locator(".cli-composer .cli-q").count()).toBe(0);
     const 行 = await 示例.evaluateAll((els) => els.map((e) => { const r = e.getBoundingClientRect(); return { l: r.left, t: r.top, b: r.bottom }; }));
     expect(行[0].t).toBeGreaterThanOrEqual(欢迎.b);
+    // 12-08 对稿：三颗横排（稿），放不下才折到下一行——同一行的左边挨着排、折行的回到最左
     for (let i = 1; i < 3; i++) {
-      expect(行[i].t).toBeGreaterThanOrEqual(行[i - 1].b);
-      expect(Math.abs(行[i].l - 行[0].l)).toBeLessThan(1);
+      const 同行 = Math.abs(行[i].t - 行[i - 1].t) < 2;
+      if (同行) expect(行[i].l).toBeGreaterThan(行[i - 1].l);
+      else { expect(行[i].t).toBeGreaterThanOrEqual(行[i - 1].b); expect(Math.abs(行[i].l - 行[0].l)).toBeLessThan(1); }
     }
+    if (width >= 1280) expect(Math.abs(行[1].t - 行[0].t)).toBeLessThan(2); // 宽屏前两颗快捷问同一行
     expect(Math.abs(行[0].l - 问候.l)).toBeLessThan(4);
     // 输入框在框里、贴框底，宽 = 框宽减左右留白
     const 入 = await 框(page, ".cli-frame .cli-input");
-    expect(入.t).toBeGreaterThan(行[2].b);
+    expect(入.t).toBeGreaterThan(Math.max(...行.map((x) => x.b)));
     expect(入.l).toBeGreaterThan(外.l);
     expect(入.r).toBeLessThan(外.r);
     expect(外.w - 入.w).toBeLessThanOrEqual(64);
@@ -155,7 +159,7 @@ for (const width of [1024, 1280, 1366]) {
     const 主 = await page.locator("main").evaluate((e) => { const r = e.getBoundingClientRect(); const s = getComputedStyle(e); return r.width - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight); });
     await expect.poll(async () => Math.abs((await 框(page, ".cli-frame")).w - 主), { timeout: 3000 }).toBeLessThan(1);
     const 外 = await 框(page, ".cli-frame"), 话 = await 框(page, ".cli-frame .cli-log"), 入 = await 框(page, ".cli-frame .cli-input");
-    expect(await page.locator(".cli-frame").evaluate((e) => parseFloat(getComputedStyle(e).borderTopWidth))).toBeGreaterThanOrEqual(1);
+    expect(await page.locator(".cli-frame").evaluate((e) => parseFloat(getComputedStyle(e).borderTopWidth))).toBe(0); // 12-07 飞书：对话区就是那张白卡，不再套带描边的内层框
     expect(话.b).toBeLessThanOrEqual(入.t);
     expect(入.l).toBeGreaterThan(外.l);
     expect(入.r).toBeLessThan(外.r);
@@ -198,4 +202,41 @@ it("手机宽：框在上、卡在下，框里问候 → 欢迎语 → 示例 �
   expect(await 不溢出(问过.page)).toBe(true);
   expect(问过.errors).toEqual([]);
   await 问过.page.close();
+});
+
+it("首页定稿（12-07）欢迎态：问候语距页面顶 ≤ 可视高 40%；快捷问是带图标的浅灰底胶囊；指标卡是带细描边和柔影的独立白卡；输入框无硬边；键帽雾灰小胶囊；390 不溢出", async () => {
+  for (const w of [1280, 390]) {
+    const { page, errors } = await 打开(false, w);
+    const 视高 = await page.evaluate(() => window.innerHeight);
+    const 问候 = await 框(page, ".cli-frame .cli-welcome-t");
+    expect(问候.t).toBeLessThanOrEqual(视高 * 0.4);
+    // 快捷问（12-08 对稿）：胶囊（圆角）、无描边无影、浅灰雾底（不是白底）、前面有图标
+    const 问 = page.locator(".cli-frame-q .cli-q");
+    expect(await 问.count()).toBe(3);
+    for (let i = 0; i < 3; i++) {
+      expect(await 问.nth(i).locator(".cli-q-ic svg").count()).toBe(1);
+      const 样 = await 问.nth(i).evaluate((e) => { const s = getComputedStyle(e); return { b: s.borderTopWidth, sh: s.boxShadow, bg: s.backgroundColor, r: parseFloat(s.borderTopLeftRadius) }; });
+      expect(样.b).toBe("0px"); expect(样.sh).toBe("none"); expect(样.r).toBeGreaterThanOrEqual(16);
+      expect(样.bg).not.toBe("rgb(255, 255, 255)"); expect(样.bg).not.toBe("rgba(0, 0, 0, 0)");
+    }
+    // 指标卡（12-08 对稿）：四张各自独立——1px 细描边 + 柔影 + 圆角，卡间有间距
+    const 卡样 = await page.locator(".home-card").evaluateAll((els) => els.map((e) => { const s = getComputedStyle(e), r = e.getBoundingClientRect(); return { b: parseFloat(s.borderTopWidth), sh: s.boxShadow, r: parseFloat(s.borderTopLeftRadius), t: r.top, bt: r.bottom }; }));
+    expect(卡样.length).toBe(4);
+    for (let i = 0; i < 4; i++) {
+      expect(卡样[i].b).toBe(1); expect(卡样[i].sh).not.toBe("none"); expect(卡样[i].r).toBeGreaterThanOrEqual(12);
+      if (i && w > 700) expect(卡样[i].t - 卡样[i - 1].bt).toBeGreaterThanOrEqual(8); // 手机 2×2 并排，只量宽屏竖排的卡间距
+    }
+    // 输入框：无硬边、有柔影、大圆角；「+」圆钮；空输入发送钮也是品牌蓝但半透明
+    const 框样 = await page.locator(".cli-frame .cli-input").evaluate((e) => { const s = getComputedStyle(e); return { b: s.borderTopWidth, sh: s.boxShadow, r: parseFloat(s.borderTopLeftRadius) }; });
+    expect(框样.b).toBe("0px"); expect(框样.sh).not.toBe("none"); expect(框样.r).toBeGreaterThanOrEqual(12);
+    // 「+」圆钮 / 发送钮（空输入蓝 + 半透明、有内容蓝 + 不透明）的真组件断言在 ent-design-ha-layout.ui（本套只挂 ComposerFoot）
+    // 键帽（手机不写键盘提示，宽屏才量）
+    if (w > 700) {
+      const 帽 = await page.locator(".cli-frame .cli-hints kbd").first().evaluate((e) => { const s = getComputedStyle(e); return { b: s.borderTopWidth, r: parseFloat(s.borderTopLeftRadius) }; });
+      expect(帽.b).toBe("0px"); expect(帽.r).toBeGreaterThanOrEqual(8);
+    }
+    expect(await 不溢出(page)).toBe(true);
+    expect(errors).toEqual([]);
+    await page.close();
+  }
 });

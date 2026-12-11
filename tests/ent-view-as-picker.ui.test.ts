@@ -3,6 +3,7 @@
  *   宽屏（左栏 shell）、小屏（顶栏）两个分支各挂一份——点菜单那一项，正好弹出一个挑人框，不多不少；
  *   切换中首页对话栏写一句「视角查看时不显示对方的 AI 对话」（对话本身服务端不回，见 ent-view-as-scan.test.ts）
  */
+import { 读全局样式 } from "./css-read";
 import { beforeAll, afterAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
 import path from "node:path";
@@ -11,7 +12,7 @@ import { chromium, type Browser, type Page } from "playwright";
 let browser: Browser; let bundle: string;
 const plugin: Plugin = { name: "ent-view-as-picker", setup(b) {
   b.onResolve({ filter: /^next\/(navigation|link)$/ }, a => ({ path: a.path, namespace: "fixture" }));
-  b.onResolve({ filter: /(^|\/)(WhatsNew|UpdateRow|FeedbackButton|AiCost|RailResizer|AwaitAssignTodo|RecordView|ProjectDetail|NoticeBell|AiDock)$/ }, a => ({ path: a.path, namespace: "empty-child" }));
+  b.onResolve({ filter: /(^|\/)(WhatsNew|UpdateRow|FeedbackButton|AiCost|RailResizer|AwaitAssignTodo|RecordView|ProjectDetail|NoticeBell|AiDock|MobileNoteSheet)$/ }, a => ({ path: a.path, namespace: "empty-child" }));
   // 对话栏引的 "use server" 文件换成空壳（不把库打进浏览器包）
   b.onResolve({ filter: /^\.\/threads$/ }, a => ({ path: a.path, namespace: "threads" }));
   b.onLoad({ filter: /.*/, namespace: "threads" }, () => ({ contents: "export async function 重命名对话(){return {ok:true}} export async function 删除对话(){return {ok:true}}" }));
@@ -39,7 +40,7 @@ async function 打开(width: number, 调: string, 参: boolean): Promise<{ page:
   page.on("dialog", d => void d.dismiss());
   await page.route("http://ent.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
   await page.goto("http://ent.test/customers");
-  await page.addStyleTag({ path: path.resolve("src/app/globals.css") });
+  await page.addStyleTag({ content: 读全局样式() });
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.addScriptTag({ content: bundle });
   await page.evaluate(([f, a]) => (window as unknown as Record<string, (a: boolean) => void>)[f as string](a as boolean), [调, 参] as const);

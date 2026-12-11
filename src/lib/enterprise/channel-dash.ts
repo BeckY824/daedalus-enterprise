@@ -26,7 +26,7 @@
  * 低效渠道预警：同期线索 ≥ 30，并且下面三条占一条——转商机率不到全员的一半、有效率不到全员的一半、转商机是 0%。
  * 「全员」= 看板这批渠道合起来的比例（不是各渠道比例的平均）；渠道的转商机率和全员用同一个分母口径。最多 3 个，线索多的在前。
  */
-import type { 币种合计 } from "../currency";
+import { 合并合计, type 币种合计 } from "../currency";
 import { beijingDay } from "../business-clock";
 import { 判定落定, type 渠道统计, type 统计用渠道, type 统计用项目, type 统计用投入 } from "./channel-stats";
 import {
@@ -34,7 +34,7 @@ import {
   看板一屏, 看板各档 as 层看板各档, 看板底数 as 层看板底数,
 } from "../review/metrics";
 import type { 阶段字典 } from "../project/stage-dict";
-import { 渠道启用 } from "./channel-main-core";
+import { 渠道启用, 主渠道显示名, type 主渠道行 } from "./channel-main-core";
 
 export const 周期们 = ["本月", "本季", "全部"] as const;
 export type 周期 = (typeof 周期们)[number];
@@ -223,6 +223,76 @@ export const 低效预警: (渠道们: 看板渠道[], 底: Record<string, 渠�
 export const 算看板: (渠道们: 看板渠道[], 底: Record<string, 渠道期数>, 筛了负责人: boolean) => 看板 = 看板一屏;
 
 /**
+ * 漏斗柱宽类（总第 2 份 2-一-2b / T-0240）：值是 0 的层柱宽严格为 0（不画最小可见的实心胶囊）；
+ * 有值的按 数 ÷ 总线索 五档取整、最小 15%（小值仍看得见）。总线索自己是 0 时三层都是 0
+ */
+export function 漏斗柱宽类(n: number, 总线索: number): string {
+  if (!(n > 0) || !(总线索 > 0)) return "chan-w0";
+  return `chan-w${Math.min(100, Math.max(15, Math.round((n / 总线索) * 20) * 5))}`;
+}
+
+/** 看板渠道再带上归到哪个主渠道要的两项（渠道页的行都有） */
+export type 看板子渠道 = 看板渠道 & { mainId?: string | null; platform?: string | null };
+export type 主看板 = {
+  /** 一个主渠道一行：id = 主渠道 id（没补挂主渠道的老渠道 =「名:主渠道名」，同 按主渠道汇总 的行键） */
+  渠道们: 看板渠道[];
+  底数: 看板底数;
+  /** 主渠道行键 → 它名下进了看板的子渠道 id（点开漏斗 / 榜链接带这批） */
+  子们: Map<string, string[]>;
+  /** 主渠道行键 → 名下投入数为 0 的第一个子渠道（「去补录」只能落到具体子渠道上） */
+  首个未录: Map<string, string>;
+};
+
+function 加可选(a: number | undefined, b: number | undefined): number | undefined {
+  return a === undefined && b === undefined ? undefined : (a ?? 0) + (b ?? 0);
+}
+/** 几个子渠道同一档的底数加成一个主渠道的（数都是互不重叠的项目计数，直接加；钱按币种加） */
+export function 合并期数(们: 渠道期数[]): 渠道期数 {
+  const 和 = (f: (x: 渠道期数) => number) => 们.reduce((s, x) => s + f(x), 0);
+  const 可选 = (f: (x: 渠道期数) => number | undefined) => 们.reduce<number | undefined>((s, x) => 加可选(s, f(x)), undefined);
+  const 有名单 = 们.some((x) => x.名单);
+  return {
+    线索: 和((x) => x.线索), 已流失: 可选((x) => x.已流失), 关联线索: 可选((x) => x.关联线索), 已转: 可选((x) => x.已转),
+    已判定: 和((x) => x.已判定), 有效: 和((x) => x.有效), 商机: 和((x) => x.商机), 订单: 和((x) => x.订单),
+    成交: 合并合计(...们.map((x) => x.成交)), 投入: 合并合计(...们.map((x) => x.投入)),
+    起线索: 和((x) => x.起线索), 起有效: 和((x) => x.起有效), 起转商机: 和((x) => x.起转商机),
+    市场判过: 可选((x) => x.市场判过), 市场判合格: 可选((x) => x.市场判合格),
+    ...(有名单 ? { 名单: { 列表: 和((x) => x.名单?.列表 ?? 0), 公海: 和((x) => x.名单?.公海 ?? 0), 商机公海: 和((x) => x.名单?.商机公海 ?? 0), 订单公海: 和((x) => x.名单?.订单公海 ?? 0) } } : {}),
+  };
+}
+
+/**
+ * 看板按主渠道算（总第 2 份 2-一-1）：把（已按可见范围、筛选筛过的）子渠道并成主渠道，再交给 算看板，
+ * TOP5、低效预警、「按筛选出的 N 个渠道」、环形图、KPI 都跟着按主渠道聚合。只并传进来的行，没传的子渠道不会被补进来（可见范围不扩大）。
+ * 分组同 channel-main-core 的 按主渠道汇总：挂了主渠道的按主渠道 id，没补挂的按名字归一组。
+ */
+export function 按主渠道算看板(渠道们: readonly 看板子渠道[], 底数: 看板底数, 主渠道们: readonly 主渠道行[]): 主看板 {
+  const 主表 = new Map(主渠道们.map((m) => [m.id, m]));
+  const 组 = new Map<string, { 名: string; 属性: string | null; 负责人: string; 投入数: number; 子: string[]; 首个未录?: string }>();
+  for (const r of 渠道们) {
+    const m = r.mainId ? 主表.get(r.mainId) : undefined;
+    const 名 = m?.name ?? 主渠道显示名(r.name, r.platform);
+    const 键 = m ? m.id : `名:${名}`;
+    const g = 组.get(键) ?? 组.set(键, { 名, 属性: m ? (m.attr?.trim() || null) : r.attr, 负责人: m ? (m.ownerId ? m.ownerName ?? "—" : "—") : r.channelOwnerName, 投入数: 0, 子: [] }).get(键)!;
+    g.子.push(r.id);
+    g.投入数 += r.投入数 ?? 0;
+    if (!(r.投入数 ?? 0) && !g.首个未录) g.首个未录 = r.id;
+  }
+  const 主渠道们出 = [...组.entries()].map(([键, g]): 看板渠道 => ({ id: 键, name: g.名, attr: g.属性, channelOwnerName: g.负责人, 投入数: g.投入数 }));
+  const 并 = (底: Record<string, 渠道期数> | undefined): Record<string, 渠道期数> => {
+    const 出: Record<string, 渠道期数> = {};
+    for (const [键, g] of 组) 出[键] = 合并期数(g.子.map((id) => 底?.[id]).filter((x): x is 渠道期数 => Boolean(x)));
+    return 出;
+  };
+  const 新: 看板底数 = { 本月: 并(底数.本月), 本季: 并(底数.本季), 全部: 并(底数.全部), ...(底数.自定义 ? { 自定义: 并(底数.自定义) } : {}), ...(底数.市场判定开 !== undefined ? { 市场判定开: 底数.市场判定开 } : {}) };
+  return {
+    渠道们: 主渠道们出, 底数: 新,
+    子们: new Map([...组].map(([k, g]) => [k, g.子])),
+    首个未录: new Map([...组].flatMap(([k, g]) => (g.首个未录 ? [[k, g.首个未录] as [string, string]] : []))),
+  };
+}
+
+/**
  * TOP5 一行点进去（11-11）：这个渠道 + 同一段创建时间。线索 = 这段时间新建的项目、不分阶段，所以不带阶段。
  * 时间段写成北京日 createdFrom / createdTo（项目列表、公海页同名同读法，custom-date-range.ts 创建时间段）：
  * 本月 / 本季 = 从第一天起、不写止（看板这两档也没有上限，写成「今天」的话页面开过零点就差几条），自定义 = 那一段，全部 = 不带
@@ -237,6 +307,7 @@ export function 看板时段(期: 档, 今: Date, 段?: { from: string; to: stri
 /** TOP5 的两个去处：项目列表（channelId）/ 公海页渠道名单（projChannel），都带同一段创建时间 */
 export function 榜链接(channelId: string, 时段: 时段参数 | null, 去: "列表" | "公海"): string {
   const q = new URLSearchParams(去 === "列表" ? { channelId } : { projChannel: channelId });
+  if (去 === "列表") q.set("stat", "1");
   if (时段?.createdFrom) q.set("createdFrom", 时段.createdFrom);
   if (时段?.createdTo) q.set("createdTo", 时段.createdTo);
   return `${去 === "列表" ? "/projects" : "/pool"}?${q}`;

@@ -6,6 +6,7 @@
  *   - 客户页顶上横幅：离职交接说清交的是什么（1 个项目：X），确认框标题同
  * 1024 / 1280 / 1366 三个宽度：超长人名、客户名一行放不下省略号 + 悬停看全，页面不横滚，按钮整个在格子里、点得中
  */
+import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
 import path from "node:path";
@@ -65,7 +66,7 @@ async function 开(width: number, bundle: string): Promise<{ page: Page; errors:
   const page = await browser.newPage({ viewport: { width, height: 900 } }); page.setDefaultTimeout(5000);
   const errors: string[] = []; page.on("pageerror", (e) => errors.push(e.message));
   await page.route("http://src.test/**", (r) => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
-  await page.goto("http://src.test"); await page.addStyleTag({ path: path.resolve("src/app/globals.css") }); await page.addScriptTag({ content: bundle });
+  await page.goto("http://src.test"); await page.addStyleTag({ content: 读全局样式() }); await page.addScriptTag({ content: bundle });
   await page.evaluate(() => (window as unknown as Record<string, () => void>).__go());
   return { page, errors };
 }
@@ -142,11 +143,15 @@ for (const width of [1024, 1280, 1366]) {
   it(`${width} 宽客户页横幅：离职交接写清交的是哪个项目，不横滚，确认框标题同`, async () => {
     const { page, errors } = await 开(width, 横幅);
     try {
-      const 条 = page.locator(".ant-alert");
+      // 方案 C（12-07）：顶部只有一条汇总横幅（交接待确认），点「查看并处理」才展开逐笔明细；明细和按钮都在 [cu-handover] 里
+      const 条 = page.getByTestId("cu-handover");
       await 条.waitFor();
+      expect(await page.getByTestId("cu-handover-bar").innerText()).toContain("等你确认");
+      await page.getByTestId("cu-handover-toggle").click();
+      await page.getByTestId("cu-handover-panel").waitFor();
       expect(await 条.innerText()).toContain("名下的 1 个项目：");
       expect(await 不横滚(page)).toBe(true);
-      const 钮在屏内 = await page.evaluate(() => [...document.querySelectorAll(".ant-alert button")].every((b) => { const r = b.getBoundingClientRect(); return r.left >= 0 && r.right <= document.documentElement.clientWidth; }));
+      const 钮在屏内 = await page.evaluate(() => [...document.querySelectorAll("[data-testid=cu-handover] button")].every((b) => { const r = b.getBoundingClientRect(); return r.left >= 0 && r.right <= document.documentElement.clientWidth; }));
       expect(钮在屏内).toBe(true);
       // 11-15（原型 cu.handover）：确认接手不再弹框——原来框里那句「确认后什么转过来」挪到横幅里；点了直接接、按钮原地变 ✓
       expect(await 条.innerText()).toContain("客户负责人不变");

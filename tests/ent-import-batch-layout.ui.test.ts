@@ -7,6 +7,7 @@
  *   选了批次时，卡点分布、超时预警、客户分布标题旁写「不跟导入批次」（数不改）；没选不写
  *   公海页从数据页点进来（open=1&batch=…）：翻页、换池重拼的地址里 open、batch 都还在（审查 #368：原来翻一页 open 就丢了）
  */
+import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
 import path from "node:path";
@@ -54,7 +55,7 @@ async function open(width: number, height = 900) {
   page.on("pageerror", (e) => errors.push(e.message));
   await page.route("http://batch.test/**", (r) => r.fulfill({ contentType: "text/html", body: "<!doctype html><meta charset='utf-8'><div id='root'></div>" }));
   await page.goto("http://batch.test");
-  await page.addStyleTag({ path: path.resolve("src/app/globals.css") });
+  await page.addStyleTag({ content: 读全局样式() });
   await page.addScriptTag({ content: bundle });
   return { page, errors };
 }

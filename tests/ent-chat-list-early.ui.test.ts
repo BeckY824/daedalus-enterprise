@@ -2,6 +2,7 @@
  * 首页 AI 对话：新对话答完落库、认领上 id、地址换成 ?c= 之后，router.refresh 带回真行之前
  * （1–3 秒），左侧列表那一行占位不能先消失——旧内容留到新内容就绪（3703 r66）。
  */
+import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
 import path from "node:path";
@@ -44,7 +45,7 @@ it("发出第一句 → 占位先出；认领 id 且地址已是 ?c= 但列表�
   const errors: string[] = []; page.on("pageerror", (e) => errors.push(e.message));
   await page.route("http://early.test/**", (r) => r.fulfill({ contentType: "text/html", body: "<!doctype html><meta charset='utf-8'><div id='root'></div>" }));
   await page.goto("http://early.test/dashboard");
-  await page.addStyleTag({ path: path.resolve("src/app/globals.css") });
+  await page.addStyleTag({ content: 读全局样式() });
   await page.addScriptTag({ content: bundle });
   try {
     await page.evaluate(() => { const w = window as unknown as W; w.__画(document.getElementById("root")!, []); w.__发("演示用的一句通用问题"); });
@@ -69,7 +70,7 @@ async function 开(browser: Browser, 假钟 = false) {
   if (假钟) await page.clock.install();
   await page.route("http://early.test/**", (r) => r.fulfill({ contentType: "text/html", body: "<!doctype html><meta charset='utf-8'><div id='root'></div>" }));
   await page.goto("http://early.test/dashboard");
-  await page.addStyleTag({ path: path.resolve("src/app/globals.css") });
+  await page.addStyleTag({ content: 读全局样式() });
   await page.addScriptTag({ content: bundle });
   await page.evaluate(() => { const w = window as unknown as W; w.__画(document.getElementById("root")!, []); w.__发("演示用的一句通用问题"); });
   await page.locator(".chat-row-new").waitFor();
@@ -119,5 +120,35 @@ it("兜底：认领后 rows 一直不含该 id → 10 秒后占位消失；之�
     await p2.waitForTimeout(80);
     expect(await p2.locator(".chat-row-new").count()).toBe(0);
     expect(await p2.locator(".chat-row-b").count()).toBe(1);
+  } finally { await p2.close(); }
+}, 60_000);
+
+it("对话列表分组：今天 / 本周 / 更早，标题带数量；「更早」默认收起、点标题展开；选中的在更早里时自动展开；空组不显示", async () => {
+  const 开列表 = async (url: string) => {
+    const page = await browser.newPage({ viewport: { width: 1366, height: 800 }, reducedMotion: "reduce" });
+    page.setDefaultTimeout(5000);
+    await page.route("http://early.test/**", (r) => r.fulfill({ contentType: "text/html", body: "<!doctype html><meta charset='utf-8'><div id='root'></div>" }));
+    await page.goto(url);
+    await page.addStyleTag({ content: 读全局样式() });
+    await page.addScriptTag({ content: bundle });
+    // 今天一条、很早以前（30 天前，任何星期几都落在更早）两条
+    await page.evaluate(() => { const w = window as unknown as W; const 旧 = (id: string) => ({ ...(w.__真行(id, "旧" + id) as object), lastAskedAt: new Date(Date.now() - 30 * 86_400_000).toISOString() }); w.__画(document.getElementById("root")!, [w.__真行("a", "今天的"), 旧("o1"), 旧("o2")]); });
+    await page.locator(".chat-g").first().waitFor();
+    return page;
+  };
+  const p1 = await 开列表("http://early.test/dashboard");
+  try {
+    expect(await p1.locator(".chat-g-h").allInnerTexts()).toEqual(["今天 1", "更早 2"]);
+    expect(await p1.locator(".chat-row-n").allInnerTexts()).toEqual(["今天的"]);
+    expect(await p1.locator(".chat-g-h-b").getAttribute("aria-expanded")).toBe("false");
+    await p1.locator(".chat-g-h-b").click();
+    expect(await p1.locator(".chat-row-n").allInnerTexts()).toEqual(["今天的", "旧o1", "旧o2"]);
+    await p1.locator(".chat-g-h-b").click();
+    expect(await p1.locator(".chat-row-n").count()).toBe(1);
+  } finally { await p1.close(); }
+  const p2 = await 开列表("http://early.test/dashboard?c=o2");
+  try {
+    expect(await p2.locator(".chat-g-h-b").getAttribute("aria-expanded")).toBe("true");
+    expect(await p2.locator(".chat-row.on .chat-row-n").innerText()).toBe("旧o2");
   } finally { await p2.close(); }
 }, 60_000);

@@ -60,6 +60,7 @@ import { ProjectFillRequired, 定位到模块, 定位到附件格, 附件必填�
 import { CustomerReadonlyCard } from "./CustomerReadonlyCard";
 import { 填法表, 客户格, type 窗外去处, type 草稿们, type 已签收格 } from "@/lib/project/required-fill";
 import ProjectStages from "./ProjectStages";
+import 只显已填 from "./OnlyFilled";
 import ProjectStarButton from "./ProjectStarButton";
 import { 两行, 等复核说法, 能项目转让, 并进说明, 跨并说明, type 项目动作键 } from "./project-menu";
 import { 合并桥, type 合并请求 } from "../../customers/[id]/merge-bridge";
@@ -84,6 +85,7 @@ import { 备注上限 } from "@/lib/project/wizard";
 import { 文字格改动, 沟通正文改动, type 钱格值 } from "@/lib/project/inline-edit";
 import ProjectInlineField, { type 编辑器参数 } from "./ProjectInlineField";
 import { 钱编辑器, 钱格存法, 费编辑器 } from "./money-cell";
+import { 折叠合同与财务 } from "@/lib/project/money-fold";
 import { 可开票金额, 可开票币种 } from "@/lib/project/invoice-amount";
 import { 项目沟通预填, 沟通时间格式, 下一步文字上限 } from "@/lib/project/project-fields";
 import { 补默认钟点, 选择器取值 } from "@/lib/project/next-step-time";
@@ -188,6 +190,13 @@ export type 项目详情 = {
   能加组员?: boolean;
   /** 能换组员角色、移出组员：能改内容的人；公海里的项目系统管理员也能（X-72） */
   能改组员?: boolean;
+  /** 教练申请入组（12-03）：我是销售教练、看得到这个项目、还不在组（项目组卡摆「申请入组」）；申请中 = 已交、等负责人批 */
+  能申请入组?: boolean;
+  我申请中?: boolean;
+  /** 负责人已邀请我、还没回：不显示「申请入组」，提示去同意邀请 */
+  我被邀请?: boolean;
+  /** 等负责人批的入组申请（没过期的；只有能改组员的人拿得到） */
+  待批申请?: { id: string; name: string; createdAt: string }[];
   /** 企业版组织规则里改过的出口叫法（设置 → 项目 → 阶段规则）；别的版本是空的 */
   出口叫法: 出口叫法改动;
   /** 企业版线索阶段：推过线索验证还差哪几样（显示名，11-05），空 = 齐了 */
@@ -233,7 +242,7 @@ export type 项目详情 = {
    * 渠道们 = 能改时编辑框里选项目来源用的；aiEnabled = 「记一条沟通」里给不给 AI 解析（没配模型不给）。不是企业版都不传
    */
   /** name 空 = 跟客户来源、但这位客户我看不到：只写「随客户来源」，不露渠道名（11-20 总控判定：只露有无，不露来源值） */
-  项目来源?: { name: string; 跟客户: boolean } | null; channelId?: string | null; 已立项天数?: number; 渠道们?: 可选渠道[]; aiEnabled?: boolean;
+  项目来源?: { name: string; 跟客户: boolean } | null; channelId?: string | null; 已立项天数?: number; 节点停留天数?: number; 渠道们?: 可选渠道[]; aiEnabled?: boolean;
   /** 数据来源（迁移 151）：历史沟通分析回填的项目是「历史分析」，显示成标签；正常建的不传、不摆这一行 */
   数据来源?: string;
   /** 老客户重复咨询（重复咨询第一步 · 出口 C 建的线索）：这位客户别的在推项目，我看得到的给名字、看不到的只给个数；重复线索名 = 字典现名（load.ts 现算） */
@@ -358,6 +367,8 @@ const 现资料样 = new Map<React.CSSProperties, React.CSSProperties>([行样, 
   const 余 = { ...样 };
   delete 余.marginBottom;
   delete 余.alignItems;
+  // display 也交给 .proj-info-row：行内 display 压得过任何 class，「只显已填」藏空行（display: none）就失效了
+  delete 余.display;
   // 字段名和值之间的 12 也交给 .proj-info-row（卡片改进要收成 8、和左栏客户资料同一列宽）
   delete 余.gap;
   return [样, 余];
@@ -681,6 +692,8 @@ export default function ProjectDetail({
   const [忙, set忙] = useState(false);
   /** 后果框（PR5a）：判无效（dt.invalid）、删回款（dt.pay） */
   const [问后果, 后果框] = useConsequence();
+  /** 合同与财务那组（定金、合同金额、居间费、其他费用、可开票）：整组都还空着、本节点也没配这几项必填时默认收起（P2-3） */
+  const [钱展开, set钱展开] = useState(false);
   /** 项目资料卡一行的 class / style：挂 .proj-info-row */
   const 资料行 = (样: React.CSSProperties = 行样) => ({ className: 样 === 多行行样 ? "proj-info-row is-top" : "proj-info-row", style: 现资料样.get(样) });
   /** 资料行的字段名挂 .proj-info-k（宽度、省略交给 globals.css，卡片改进统一成 68 列，和左栏客户资料同一列宽） */
@@ -777,6 +790,7 @@ export default function ProjectDetail({
   // 往前推另外的关：直属上级才推（p.不给推）、线索验证缺有效沟通
   const 往前不了 = p.不给推 ?? (卡有效沟通 ? 缺有效沟通话! : undefined);
   // 配了必填：缺着必填谁都不能往前推（客户 11-19 定稿，全员统一）；填齐了（占位值不算）照样能推（M-节点-05/09）
+  const 折钱 = !!p.成交钱 && 折叠合同与财务({ 定金: p.成交钱.depositAmount, 合同: p.成交钱.contractAmount, 居间费: p.成交钱.brokerFee, 其他费用: p.成交钱.otherFee, 可开票手改: p.可开票手改, 本节点必填: [...(p.必填?.配了 ?? []), ...(p.必填?.还差 ?? [])] });
   const 缺必填 = p.必填?.还差.length ? `还差必填：${p.必填.还差.map(必填叫法).join("、")}；补齐再推` : undefined;
   const 推不了 = 动不了 ?? 往前不了 ?? 缺必填
     ?? (下 ? undefined : p.result ? "先改回某个进程再往前推" : "这是最后一个进程了，接下来点结局");
@@ -898,7 +912,7 @@ export default function ProjectDetail({
       就地.warning(交付还差话(差, 交付叫法, p.企业版));
       return;
     }
-    // 完成节点往前推一步（dt.stage，P-界面-40「推进节点可撤销」）：不弹顶部提示，底部撤销条，撤销 = 改回原来那个节点
+    // 完成节点往前推一步（dt.stage，P-界面-40「推进节点可撤销」）：不弹顶部提示，顶部撤销条，撤销 = 改回原来那个节点
     /*
       撤销回到服务端回的「改之前」（原），不按页面上可能过时的那份；带「期望现在在哪」= 刚推到的这一格，推完又被人改过就不撤（说一句）；
       完成节点清掉的下一步一起带回（11-20 审查）。老服务端没回 原 时照旧按页面那份
@@ -1381,6 +1395,7 @@ export default function ProjectDetail({
           动作={节点可改 || (p.能记沟通 && !嵌入) ? 进程钮 : undefined}
           提示={p.result && 节点可改 ? undefined : 完成不了}
           卡头={嵌入?.页签行}
+          停留天数={p.节点停留天数}
           不摆阶段页签={!!嵌入}
         />
       ) : null}
@@ -1459,6 +1474,8 @@ export default function ProjectDetail({
       )}
     </Tooltip>
   ) : null;
+  /** 嵌在客户页：项目资料只显已填（OnlyFilled.tsx）；独立项目页照旧全摆 */
+  const 卡内包 = 嵌入 ? 只显已填 : Fragment;
   const 项目卡 = (
     <Card
       // 设计语言 D5 · M10：行距 34、悬停整行浅底 + 行尾铅笔、改的时候标签顶对齐、卡头图标点击区 28 / 44（globals.css .proj-info）
@@ -1477,6 +1494,7 @@ export default function ProjectDetail({
         ? <Tooltip title="编辑项目"><Button type="text" size="small" icon={<EditOutlined />} aria-label="编辑项目" disabled={忙} onClick={() => set编辑开着(true)} /></Tooltip>
         : <Button type="link" size="small" disabled={忙} onClick={() => set编辑开着(true)}>编辑</Button>)}
     >
+      <卡内包>
       {p.线索验证 && (
         <div {...资料行()}>
           <span {...键}>线索验证</span>
@@ -1580,7 +1598,14 @@ export default function ProjectDetail({
       )}
       {p.企业版 && p.成交钱 && (
         <>
-          {!p.钱不给 && (<>
+          {/* 折不折：钱都空 + 本节点必填里没有这几项（配了的不折，只折空的非必填项） */}
+          {!p.钱不给 && 折钱 && (
+            <div {...资料行()}>
+              <span {...键}>合同与财务</span>
+              <Button type="link" size="small" data-testid="proj-money-fold" aria-expanded={钱展开} onClick={() => set钱展开(!钱展开)}>{钱展开 ? "收起" : "展开"}</Button>
+            </div>
+          )}
+          {!p.钱不给 && (!折钱 || 钱展开) && (<>
           <div {...资料行()}>
             <span {...键}>定金金额</span>
             <ProjectInlineField<钱格值>
@@ -1678,7 +1703,7 @@ export default function ProjectDetail({
       )}
       {/* 已开票（12-15 第三批，lib/project/invoiced.ts）：各阶段都摆（项目合并只在线索阶段，放在只在订单阶段出现的交付卡里就拦不到）。
           勾 = 系统管理员 + 可标已开票名单；取消 = 30 天内财务和系统管理员，过 30 天只有系统管理员。灰着悬停写为什么，服务端再判一遍。一行放不下「…」、悬停看全文 */}
-      {p.已开票 && (
+      {p.已开票 && !p.钱不给 && (
         <div {...资料行()} data-testid="proj-invoiced">
           <span {...键}>已开票</span>
           {/* 悬停原因挂在外面这层：灰着的 input 不出 title */}
@@ -1906,6 +1931,7 @@ export default function ProjectDetail({
           />
         </div>
       ) : p.remark && <div style={{ marginTop: 8, whiteSpace: "pre-wrap", overflowWrap: "anywhere", color: "var(--text-muted)" }}>{p.remark}</div>}
+      </卡内包>
     </Card>
   );
   // 客户详情嵌入版的叫法（11-12，card-names.tsx）：右栏卡名补「项目」、卡点写「当前卡点」；项目详情页原样
@@ -1927,7 +1953,7 @@ export default function ProjectDetail({
               名="备货状态"
               值={备货物流.备货状态}
               能改={能就地改}
-              显示={(v) => (有值(v) ? <span className="proj-one" title={v}>{v}</span> : (p.必填?.还差.includes("备货状态") || p.必填?.还差.includes("已备货")) ? 占位确认("备货状态") : 待填("备货状态"))}
+              显示={(v) => (有值(v) ? <span className="proj-one">{v}</span> : (p.必填?.还差.includes("备货状态") || p.必填?.还差.includes("已备货")) ? 占位确认("备货状态") : 待填("备货状态"))}
               存={(v) => 存项目项({ stockStatus: v })}
               编辑器={({ 草稿, 提交, 忙 }) => (
                 <Select aria-label="备货状态" autoFocus defaultOpen allowClear disabled={忙} placeholder={未选占位} style={满宽} value={草稿 ?? undefined} options={[不填项, ...备货状态们.map((x) => ({ value: x, label: x }))]} onChange={(v?: string) => 提交(去不填(v))} />
@@ -2016,7 +2042,7 @@ export default function ProjectDetail({
       )}
     </Card>
   );
-  const 项目组卡 = <ProjectTeamCard projectId={p.id} 组员们={p.members} 角色们={角色们} 在职={在职} 能改={可改 || !!p.能改组员} 能加={!!p.能加组员 || 可改} 忙={忙} 跑={跑} 企业版={p.企业版} 组长={p.ownerName} />;
+  const 项目组卡 = <ProjectTeamCard projectId={p.id} 组员们={p.members} 角色们={角色们} 在职={在职} 能改={可改 || !!p.能改组员} 能加={!!p.能加组员 || 可改} 忙={忙} 跑={跑} 企业版={p.企业版} 组长={p.ownerName} 能申请={!!p.能申请入组} 申请中={!!p.我申请中} 被邀请={!!p.我被邀请} 待批={p.待批申请} />;
   const 提成区 = p.提成 && <ProjectCommissionCard key={`${p.提成.项目底价}-${p.提成.实际?.固定于 ?? ""}`} projectId={p.id} t={p.提成} 忙={忙} 跑={跑}  />;
   const 变更卡 = (
     // 设计语言 D5 · M11-a：折叠的卡都写条数（卡片改进：条数灰字，ProjectFold 计数题）
@@ -3107,7 +3133,7 @@ function RecordFollowModal({ p, 售后 = false, 外贸, 卡点默认, 卡点原�
       }
       /*
         这条沟通顺带按必填把节点推了一格（画像等早就齐了、这次记沟通才推，#370）：不悄悄推，说推到哪（11-20）。
-        P-界面-40「推进节点可撤销」：同阶段内（自动推本来就不跨阶段）、我能改节点 → 底部撤销条，撤销 = 改回记之前那个节点（同「完成节点」的撤销）；
+        P-界面-40「推进节点可撤销」：同阶段内（自动推本来就不跨阶段）、我能改节点 → 顶部撤销条，撤销 = 改回记之前那个节点（同「完成节点」的撤销）；
         撤不了的写进回执。沟通本身不撤（P-沟通-01）
       */
       /*

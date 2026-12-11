@@ -1,3 +1,4 @@
+import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
 import path from "node:path";
@@ -89,7 +90,7 @@ async function open(企业: boolean, width = 1366, 外宽?: number, 三栏 = fal
   const page = await browser.newPage({ viewport: { width, height: 900 } }); page.setDefaultTimeout(5000);
   const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
   await page.route("http://proj.test/**", r => r.fulfill({ contentType: "text/html", body: `<meta charset='utf-8'><div id='root'${外宽 ? ` style='width:${外宽}px'` : ""}></div>` }));
-  await page.goto(三栏 ? "http://proj.test/projects/p1" : "http://proj.test"); await page.addStyleTag({ path: path.resolve("src/app/globals.css") }); await page.addScriptTag({ content: bundle });
+  await page.goto(三栏 ? "http://proj.test/projects/p1" : "http://proj.test"); await page.addStyleTag({ content: 读全局样式() }); await page.addScriptTag({ content: bundle });
   if (三栏) await page.evaluate(f => (window as unknown as { __shell: (fab: boolean) => void }).__shell(f), fab);
   else await page.evaluate(e => (window as unknown as { __render: (x: boolean) => void }).__render(e), 企业);
   await page.getByText("进程变更").first().waitFor();
@@ -363,6 +364,13 @@ it("E-628：项目卡合同金额后面是居间费、其他费用、可开票�
   } finally { await page.close(); }
 });
 
+/** 12-08 评估 P2-3：钱格（定金 / 合同金额 / 居间费 / 其他费用 / 可开票）全空、本节点没配这几项必填时默认收起，要先点「展开」才看得到这几格 */
+async function 展开合同与财务(page: import("playwright").Page) {
+  const 钮 = page.locator('.proj-side [data-testid="proj-money-fold"]');
+  await 钮.waitFor();
+  if ((await 钮.getAttribute("aria-expanded")) !== "true") await 钮.click();
+}
+
 it("10-31 改版 R4 + 11-01 会议：项目卡定金在合同前；空着一律写「—」（浅灰、悬停写未填哪格）；0 算填了", async () => {
   const { page, errors } = await open(true);
   try {
@@ -387,6 +395,7 @@ it("10-31 改版 R4 + 11-01 会议：项目卡定金在合同前；空着一律�
     expect(色).toBe(空色);
     // 项目金额落库默认 0、分不出没填和填了 0：0 也写 —，不写 ¥ 0
     await page.evaluate(() => (window as unknown as { __over: (x: object) => void }).__over({ amount: 0, 成交钱: { contractAmount: null, contractCurrency: null, depositAmount: null, depositCurrency: null, dealDemand: null } }));
+    await 展开合同与财务(page);
     await 卡.locator('[data-empty="金额"]').waitFor();
     expect(await 卡.innerText()).toMatch(/(^|\n)金额\s*—/);
     expect(await 卡.innerText()).not.toMatch(/¥\s*0\b/);
@@ -400,6 +409,7 @@ it("10-31 必填 + 11-01 会议：这个进程配了必填、还没填的项目�
     await page.evaluate(() => (window as unknown as { __over: (x: object) => void }).__over({
       成交钱: { contractAmount: null, contractCurrency: null, depositAmount: null, depositCurrency: null, dealDemand: null }, expectedDealAt: null, 项目来源: null,
       必填: { 配了: ["金额", "预计成交日期"], 还差: ["金额", "预计成交日期"] } }));
+    await 展开合同与财务(page);
     const 卡 = page.locator(".proj-side .ant-card").filter({ hasText: "定金金额" }).first();
     await 卡.locator("[data-required]").first().waitFor();
     expect(await 卡.locator("[data-required]").evaluateAll(es => es.map(e => e.getAttribute("data-empty")))).toEqual(["金额", "预计成交日期"]);
@@ -725,7 +735,7 @@ for (const 宽 of [390, 1366]) {
       // 打了字没交：草稿留着，刷新后重开带回（物流单号是改过的那格，另两格照库里的）
       await 单号.fill("SF1, SF2");
       await page.reload();
-      await page.addStyleTag({ path: path.resolve("src/app/globals.css") }); await page.addScriptTag({ content: bundle });
+      await page.addStyleTag({ content: 读全局样式() }); await page.addScriptTag({ content: bundle });
       await 摆();
       await 编辑钮(page).click();
       await 单号.waitFor();
@@ -770,7 +780,7 @@ it("编辑项目框：金额 / 定金金额敲了认不出的字（NaN），草�
     expect(稿).not.toMatch(/"(amount|depositAmount)":null/);
     // 刷新
     await page.reload();
-    await page.addStyleTag({ path: path.resolve("src/app/globals.css") }); await page.addScriptTag({ content: bundle });
+    await page.addStyleTag({ content: 读全局样式() }); await page.addScriptTag({ content: bundle });
     await 摆();
     await 编辑钮(page).click();
     await 合同框.waitFor();
@@ -817,6 +827,7 @@ it("迁移 101：没给项目新字段（不是企业版 / 藏了）就不摆这
   try {
     await page.evaluate(() => (window as unknown as { __over: (x: object) => void }).__over({
       成交钱: { contractAmount: null, contractCurrency: null, depositAmount: null, depositCurrency: null, dealDemand: null }, 项目新字段: { contractStatus: "已生效" } }));
+    await 展开合同与财务(page);
     const 卡 = page.locator(".proj-side .ant-card").filter({ hasText: "定金金额" }).first();
     await 卡.getByText("已生效").waitFor();
     expect(await 卡.innerText()).not.toContain("痛点标注");
@@ -2315,8 +2326,9 @@ it("分段滑块：当前格正文色加粗橙点、白浮片垫在下面，走�
     // 格与格并排不重叠；出口不在槽里，是槽外单独一颗
     const 盒们 = await page.locator(".proj-stage-node").evaluateAll(ns => ns.map(n => n.getBoundingClientRect()).map(r => ({ l: r.left, r: r.right })));
     for (let i = 1; i < 盒们.length; i++) expect(盒们[i].l).toBeGreaterThanOrEqual(盒们[i - 1].r - 0.5);
-    expect(await page.locator(".proj-stage-nodes .proj-stage-exit").count()).toBe(0);
-    expect(await page.locator(".proj-stage-strip > .proj-stage-exit").innerText()).toBe("商机赢单");
+    // 12-07：出口并进节点条，是 ol 里最右的一格（不再是槽外单独的框）
+    expect(await page.locator(".proj-stage-strip > .proj-stage-exit").count()).toBe(0);
+    expect(await page.locator(".proj-stage-nodes > .proj-stage-exit:last-child").innerText()).toBe("商机赢单");
     // 当前在中间，两头都还有块：两个小箭头都在；点右边往右滚
     const 排 = page.locator(".proj-stage-nodes");
     await page.getByRole("button", { name: "往右看节点" }).waitFor();
@@ -2447,7 +2459,7 @@ for (const [w, h] of [[1366, 768], [1280, 720], [1440, 900]] as const) {
     const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
     try {
       await page.route("http://proj.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
-      await page.goto("http://proj.test/projects/p1"); await page.addStyleTag({ path: path.resolve("src/app/globals.css") }); await page.addScriptTag({ content: bundle });
+      await page.goto("http://proj.test/projects/p1"); await page.addStyleTag({ content: 读全局样式() }); await page.addScriptTag({ content: bundle });
       const 多 = Array.from({ length: 30 }, (_, i) => ({ id: "f" + i, type: "PHONE", content: "沟通内容，谈了交期和价格。".repeat(3), occurredAt: "2026-10-03T00:00:00.000Z", who: "组长甲", node: "生产备货", code: "FUL" + i, 提醒: null }));
       await page.evaluate(x => (window as unknown as { __shell: (fab: boolean, x: unknown) => void }).__shell(false, x), { followUps: 多 });
       await page.getByText("进程变更").first().waitFor();

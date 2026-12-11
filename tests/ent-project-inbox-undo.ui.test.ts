@@ -1,10 +1,11 @@
 /**
  * 项目页顶上两块收件箱（原型 pr.invite / pr.verify，11-15，P-界面-40「一步完成、可撤销」）：
- *   拒绝邀请：这一条马上收起、计数跟着变，6 秒内点「撤销」= 服务端什么都没收到；6 秒后才真的交上去
+ *   拒绝邀请：这一条马上收起、计数跟着变，8 秒内点「撤销」= 服务端什么都没收到；8 秒后才真的交上去
  *   判有效：同样一步完成、可撤销；「补一句」不再等计时，开说明框，写完点确定才交（带说明）
  *   判无效：照旧先弹框确认
- * 用 Playwright 的假时钟拨 6 秒，不真等
+ * 用 Playwright 的假时钟拨 8 秒，不真等
  */
+import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
 import path from "node:path";
@@ -13,18 +14,18 @@ import { chromium, type Browser, type Page } from "playwright";
 let browser: Browser, bundle: string;
 const plugin: Plugin = { name: "inbox-undo", setup(b) {
   const stub = (filter: RegExp, code: string) => b.onResolve({ filter }, a => ({ path: a.path, namespace: "fixture", pluginData: code }));
-  const 记 = "(n)=>async(...a)=>{(window.__calls||(window.__calls=[])).push([n,...a]);return {ok:true}}";
+  const 记 = "(n)=>async(...a)=>{(window.__calls||(window.__calls=[])).push([n,...a]);return window.__reply?window.__reply(n,...a):{ok:true}}";
   stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){},push(){},prefetch(){}});");
   stub(/^next\/link$/, "export default function L({prefetch,...p}){return <a {...p}/>}");
-  stub(/^\.\/actions$/, `const r=${记};export const 回项目邀请=r('回邀请'),市场复核Action=r('市场复核'),总管理终判Action=r('总管理终判');`);
+  stub(/^\.\/actions$/, `const r=${记};export const 回项目邀请=r('回邀请'),批项目入组申请=r('批入组申请'),市场复核Action=r('市场复核'),总管理终判Action=r('总管理终判');`);
   b.onLoad({ filter: /.*/, namespace: "fixture" }, a => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
 } };
 beforeAll(async () => {
   bundle = (await build({ stdin: { contents: `
     import React from 'react';import {createRoot} from 'react-dom/client';import {App} from 'antd';
-    import InviteInbox from '@/app/(app)/projects/InviteInbox';import VerifyInbox from '@/app/(app)/projects/VerifyInbox';
+    import {切换视图Provider as VP} from '@/components/ViewAsContext';import InviteInbox from '@/app/(app)/projects/InviteInbox';import VerifyInbox from '@/app/(app)/projects/VerifyInbox';
     const 长='某某超长名字的智能制造装备与工业自动化系统集成有限公司华东区域采购项目第二期';
-    createRoot(document.getElementById('root')).render(<App>
+    createRoot(document.getElementById('root')).render(<App><VP value={!!window.__viewAs}>
       <InviteInbox 邀请们={[
         {id:'m1',projectId:'p1',项目:'甲项目'+长,负责人:'组长甲',邀请人:'乙',角色:null,createdAt:'2026-11-14T01:00:00.000Z'},
         {id:'m2',projectId:'p2',项目:'乙项目',负责人:'组长乙',邀请人:'丙',角色:'售后支撑',createdAt:'2026-11-13T01:00:00.000Z'},
@@ -33,24 +34,28 @@ beforeAll(async () => {
         {projectId:'v1',项目:'待复核一',负责人:'甲',步:'市场复核',无效原因:'联系方式无效',初判说明:null,复核说明:null,异议说明:null,更新于:'2026-11-14T01:00:00.000Z'},
         {projectId:'v2',项目:'待复核二',负责人:'乙',步:'总管理终判',无效原因:null,初判说明:null,复核说明:null,异议说明:'不同意',更新于:'2026-11-14T01:00:00.000Z'},
       ]}/>
-    </App>);
+    </VP></App>);
   `, loader: "tsx", resolveDir: process.cwd() }, bundle: true, write: false, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, define: { "process.env.NODE_ENV": '"production"' }, plugins: [plugin], logLevel: "silent" })).outputFiles[0].text;
   browser = await chromium.launch();
 }, 120_000);
 afterAll(async () => { await browser?.close(); });
 
-async function open(width = 1280) {
+async function open(width = 1280, 视图只读 = false) {
   const page = await browser.newPage({ viewport: { width, height: 900 } }); page.setDefaultTimeout(5000);
   const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
   await page.clock.install();
+  if (视图只读) await page.addInitScript(() => {
+    (window as unknown as Record<string, unknown>).__viewAs = true;
+    (window as unknown as Record<string, unknown>).__reply = () => ({ ok: false, error: "正在切换视图（只读）：不能改任何数据。要改请先点顶上的「退出」回到自己的身份" });
+  });
   await page.route("http://inbox.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
-  await page.goto("http://inbox.test"); await page.addStyleTag({ path: path.resolve("src/app/globals.css") }); await page.addScriptTag({ content: bundle });
+  await page.goto("http://inbox.test"); await page.addStyleTag({ content: 读全局样式() }); await page.addScriptTag({ content: bundle });
   await page.getByText("待我回的项目组邀请（2）").waitFor();
   return { page, errors };
 }
 const 调用 = (page: Page) => page.evaluate(() => (window as unknown as { __calls?: unknown[][] }).__calls ?? []);
 
-it("拒绝邀请：一步收起、计数变；6 秒内撤销 = 没交；再拒一次，6 秒后才交（拒绝）", async () => {
+it("拒绝邀请：一步收起、计数变；8 秒内撤销 = 没交；再拒一次，8 秒后才交（拒绝）", async () => {
   const { page, errors } = await open();
   try {
     await page.getByRole("button", { name: /^拒\s*绝$/ }).first().click();
@@ -63,9 +68,9 @@ it("拒绝邀请：一步收起、计数变；6 秒内撤销 = 没交；再拒�
     expect(await 调用(page)).toEqual([]);
     // 再拒一次：到点才交
     await page.getByRole("button", { name: /^拒\s*绝$/ }).first().click();
-    await page.clock.runFor(5000);
+    await page.clock.runFor(6000);
     expect(await 调用(page)).toEqual([]);
-    await page.clock.runFor(1500);
+    await page.clock.runFor(2500);
     await page.waitForFunction(() => ((window as unknown as { __calls?: unknown[] }).__calls ?? []).length > 0);
     expect(await 调用(page)).toEqual([["回邀请", "m1", false]]);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
@@ -73,21 +78,21 @@ it("拒绝邀请：一步收起、计数变；6 秒内撤销 = 没交；再拒�
   } finally { await page.close(); }
 });
 
-it("判有效：一步收起，6 秒后才交（不带说明）；「补一句」开说明框，写完确定才交、带说明；判无效照旧先弹框", async () => {
+it("判有效：一步收起，8 秒后才交（不带说明）；「补一句」开说明框，写完确定才交、带说明；判无效照旧先弹框", async () => {
   const { page, errors } = await open(1024);
   try {
     await page.getByTestId("verify-row-v1").getByRole("button", { name: "判有效" }).click();
     await page.getByText("待复核的线索（1）").waitFor();
     expect(await page.getByTestId("verify-row-v1").count()).toBe(0);
     expect(await 调用(page)).toEqual([]);
-    // 6 秒内撤销 = 没交，这一条摆回来
+    // 8 秒内撤销 = 没交，这一条摆回来
     await page.locator(".undo-bar").getByRole("button", { name: /撤销/ }).dispatchEvent("click");
     await page.getByText("待复核的线索（2）").waitFor();
     await page.clock.runFor(7000);
     expect(await 调用(page)).toEqual([]);
     await page.getByTestId("verify-row-v1").getByRole("button", { name: "判有效" }).click();
     await page.getByText("待复核的线索（1）").waitFor();
-    await page.clock.runFor(6500);
+    await page.clock.runFor(8500);
     await page.waitForFunction(() => ((window as unknown as { __calls?: unknown[] }).__calls ?? []).length > 0);
     expect(await 调用(page)).toEqual([["市场复核", "v1", true, ""]]);
     // 总管理终判那一条：补一句
@@ -113,13 +118,13 @@ it("到点交出去、撤销条还在收起时又拒一条 / 判一条：前一�
   const { page, errors } = await open();
   try {
     await page.getByRole("button", { name: /^拒\s*绝$/ }).first().click();
-    await page.clock.runFor(6100); // 到点（6 秒），收起动画还没放完（兜底 600ms）
+    await page.clock.runFor(8100); // 到点（8 秒），收起动画还没放完（兜底 600ms）
     await page.waitForFunction(() => ((window as unknown as { __calls?: unknown[] }).__calls ?? []).length > 0);
     await page.getByRole("button", { name: /^拒\s*绝$/ }).first().click();
     await page.getByTestId("verify-row-v1").getByRole("button", { name: "判有效" }).click();
     await page.clock.runFor(100);
     expect(await 调用(page)).toEqual([["回邀请", "m1", false], ["回邀请", "m2", false]]);
-    await page.clock.runFor(7000);
+    await page.clock.runFor(8500);
     await page.waitForFunction(() => ((window as unknown as { __calls?: unknown[] }).__calls ?? []).length > 2);
     expect(await 调用(page)).toEqual([["回邀请", "m1", false], ["回邀请", "m2", false], ["市场复核", "v1", true, ""]]);
     expect(errors).toEqual([]);
@@ -133,6 +138,26 @@ it("判无效：先弹确认框，不点确定不交", async () => {
     await page.getByRole("dialog", { name: "判无效" }).waitFor();
     await page.clock.runFor(7000);
     expect(await 调用(page)).toEqual([]);
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});
+
+it("切换视图（只读）中拒绝邀请：直接交、不弹「已拒绝」撤销条、行不消失，红字同「同意」被拒那一句", async () => {
+  const { page, errors } = await open(1280, true);
+  try {
+    await page.getByRole("button", { name: /^拒\s*绝$/ }).first().click();
+    await page.getByRole("alert").filter({ hasText: "正在切换视图（只读）：不能改任何数据" }).waitFor();
+    expect(await 调用(page)).toEqual([["回邀请", "m1", false]]);
+    expect(await page.locator(".undo-bar").count()).toBe(0);
+    expect(await page.getByText("已拒绝「", { exact: false }).count()).toBe(0);
+    await page.getByText("待我回的项目组邀请（2）").waitFor();
+    await page.clock.runFor(12000);
+    await page.getByText("待我回的项目组邀请（2）").waitFor();
+    expect(await 调用(page)).toEqual([["回邀请", "m1", false]]);
+    // 同意被拒：同一句红字
+    await page.getByRole("button", { name: /^同\s*意$/ }).first().click();
+    await page.waitForFunction(() => ((window as unknown as { __calls?: unknown[] }).__calls ?? []).length > 1);
+    expect(await page.getByRole("alert").filter({ hasText: "正在切换视图（只读）" }).count()).toBeGreaterThan(0);
     expect(errors).toEqual([]);
   } finally { await page.close(); }
 });

@@ -7,6 +7,7 @@
  *   dt.field：客户资料格存的时候先摆新值，刷新回来前不闪回旧值；没存上退回旧值、原因写在格子下面
  *   Windows 1024 + 超长名字：不撑出页面
  */
+import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
 import path from "node:path";
@@ -24,9 +25,10 @@ const 桩: Plugin = { name: "pr7b-third", setup(b) {
   stub(/(^|\/)\.\.\/actions$/, `
     export const patchCustomer=async(id,f,v)=>{(window.__改??=[]).push([f,v]);await new Promise(r=>setTimeout(r,300));return window.__改回??{ok:true}};
     export const 编辑项目=async()=>({ok:true});
+    export const 撤回项目入组申请=async()=>({ok:true});
     export const 标项目提成已线下结清=async()=>({ok:true});
     export const 判项目提成待判定=async()=>({ok:true});
-    export const 加项目组员=async(p,u,r)=>{(window.__加??=[]).push([u,r]);return window.__加回??{ok:true}};
+    export const 申请入项目组=async()=>({ok:true});export const 批项目入组申请=async()=>({ok:true});export const 加项目组员=async(p,u,r)=>{(window.__加??=[]).push([u,r]);return window.__加回??{ok:true}};
     export const 换项目组员角色=async()=>({ok:true});
     export const 移出项目组员=async(id)=>{(window.__移??=[]).push(id);return window.__移回??{ok:true}};`);
   b.onLoad({ filter: /.*/, namespace: "fixture" }, a => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
@@ -64,7 +66,7 @@ async function 开(what: "att" | "team" | "split" | "card" | "field", width = 12
     if (u.includes("/api/attachments")) return r.fulfill({ contentType: "application/json", body: JSON.stringify({ 附件: [{ id: "a1", name: "合同.pdf", mime: "application/pdf", size: 100, 有文件: true }] }) });
     return r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><style>body{margin:0}</style><div id='root'></div>" });
   });
-  await page.goto("http://pr7c.test/"); await page.addStyleTag({ path: path.resolve("src/app/globals.css") }); await page.addScriptTag({ content: 包 });
+  await page.goto("http://pr7c.test/"); await page.addStyleTag({ content: 读全局样式() }); await page.addScriptTag({ content: 包 });
   await page.evaluate(w => (window as unknown as { __画: (x: string) => void }).__画(w), what);
   return { page, errors };
 }

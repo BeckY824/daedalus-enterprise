@@ -174,6 +174,8 @@ export type RecordProps = {
   驳回申请?: (客户id: string, 理由: string) => Promise<{ ok: true; 提示: string; 已处理?: true } | { ok: false; error: string }>;
   /** 换负责人记录（企业版 D-36），时间正序；左栏「历史负责人」用，没有就不摆 */
   换负责人记录?: import("@/lib/owner-log").换负责人记录[];
+  /** 条线总管理看到的「撤回」判定（P-转-59 三）：只对最近一次转让；null / 没有 = 不是条线总管理或最近一次不是转让，不摆 */
+  线撤?: { 可撤: boolean; 原因?: string } | null;
   /**
    * 企业版项目模式（10-26）：这位名下的项目，新的在前。给了（哪怕空数组）就用「项目」一节替掉「商机」一节，
    * 报价记录、跟进上的关联商机也不摆——企业版只有项目一条线。不给 = 个人版、团队版，照旧
@@ -196,7 +198,7 @@ export type RecordProps = {
   号码种类?: { 名: string; kind: string; active: boolean }[];
   /** 企业版联系人「职务」下拉的候选（字典 contactTitle 启用中的，10-31）；也能手填 */
   职务选项?: string[];
-  /** 企业版客户分配方式的可选项（字典 custAssign 启用中的） */
+  /** 企业版客户分配方式的可选项（字典 assign（分配方式五值）启用中的） */
   分配方式选项?: string[];
   /** 企业版客户类型的可选项（字典 custType 启用中的，2026-10-29 P13 第 4 条） */
   客户类型选项?: string[];

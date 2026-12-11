@@ -28,6 +28,8 @@ const 首语句是 = (src: string, 指令: string) =>
 
 const 内建 = new Set(builtinModules.flatMap((m) => [m, `node:${m}`]));
 const 禁用包 = new Set(["@prisma/client", "server-only"]);
+/** 生成的 prisma 客户端（@/generated/prisma、@/generated/control 及其子路径）同样不许进浏览器包 */
+const 禁用前缀 = ["@/generated/", "@prisma/client/"];
 
 /** 白名单：「客户端文件 → ... → 违规 import」的完整链路。只许减不许增，写理由。 */
 const 白名单: Record<string, string> = {};
@@ -69,7 +71,7 @@ function 解析(from: string, spec: string): string | null {
 }
 
 const 是禁用 = (spec: string, 解析后: string | null) =>
-  内建.has(spec) || 禁用包.has(spec) || spec === "@/lib/prisma" || 解析后 === path.join(源根, "lib", "prisma.ts");
+  内建.has(spec) || 禁用包.has(spec) || 禁用前缀.some((p) => spec.startsWith(p)) || spec === "@/lib/prisma" || 解析后 === path.join(源根, "lib", "prisma.ts");
 
 function 找违规(文件们 = 全部文件(源根)): string[] {
   const 缓存 = new Map<string, string>();
@@ -114,5 +116,12 @@ describe("客户端组件不许把服务端模块带进浏览器包", () => {
     expect(运行时导入(src)).toEqual(["node:fs"]);
     expect(运行时导入(`type T = { a: import("fs").X };\nconst m = await import("path");`)).toEqual(["path"]);
     expect(首语句是(`// c\n"use client"`, "use client")).toBe(true);
+  });
+  it("守卫认得 @/generated/prisma（含子路径）和 @prisma/client 子路径，类型导入不算", () => {
+    for (const spec of ["@/generated/prisma", "@/generated/prisma/client", "@/generated/control", "@prisma/client/runtime/library"]) {
+      expect(是禁用(spec, null), spec).toBe(true);
+    }
+    expect(是禁用("@/lib/format", null)).toBe(false);
+    expect(运行时导入(`import { Prisma } from "@/generated/prisma";\nimport type { X } from "@/generated/prisma";`)).toEqual(["@/generated/prisma"]);
   });
 });

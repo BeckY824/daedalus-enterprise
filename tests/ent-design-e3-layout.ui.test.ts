@@ -6,6 +6,7 @@
  *   D40 滚到底，末行「自动分配」不在右下 AI 球底下（壳的 .has-ai-fab 留白），1366 / 390 都点得中
  *   排版门槛：Windows 1024 / 1280 / 1366（左栏 220）+ 手机 390，超长项目名 / 客户名；页面不横滚、关键按钮 elementFromPoint 点得中
  */
+import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
 import path from "node:path";
@@ -61,7 +62,7 @@ async function 开(w: number, o: 参 = {}): Promise<{ page: Page; errors: string
   const errors: string[] = []; page.on("pageerror", (e) => errors.push(e.message));
   await page.route("http://design-e3.test/**", (r) => r.fulfill({ contentType: "text/html", body: `<!doctype html><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><html><style>body{margin:0}</style>${壳}</html>` }));
   await page.goto("http://design-e3.test/leads");
-  await page.addStyleTag({ path: path.resolve("src/app/globals.css") });
+  await page.addStyleTag({ content: 读全局样式() });
   // 正文的留白在壳的 .app-content 上（手机宽 globals.css 给 14px 12px）；电脑宽左边让出左栏 220
   await page.addStyleTag({ content: w >= 768 ? ".app-content{display:block;margin-left:220px;padding:22px 26px}" : ".app-content{display:block}" });
   await page.addScriptTag({ content: 包 });
@@ -125,16 +126,19 @@ it("D09：不能分配的人照旧没有这一列", async () => {
   } finally { await page.close(); }
 });
 
-it("D37：筛选行「全部成员」「全部进程」占位字墨色（不再是 faint 像禁用）；选择框白底 + 看得见的框", async () => {
+it("D37：筛选行「全部成员」「全部进程」占位字墨色（不再是 faint 像禁用）；选择框白底 + 柔影（无硬边）", async () => {
   const { page, errors } = await 开(1366);
   try {
     const 占位 = page.locator(".list-bar .ant-select-placeholder");
     expect(await 占位.allInnerTexts()).toEqual(["全部成员", "全部进程"]);
-    const 墨 = await 色(page, "--ink");
+    // ui-1207 胶囊：未选中占位 = 次级墨色 --ink-soft（仍是深墨、远离 faint）
+    const 墨 = await 色(page, "--ink-soft");
     expect(await 占位.evaluateAll((xs) => xs.map((x) => getComputedStyle(x).color))).toEqual([墨, 墨]);
     const 框样 = await 样(page, ".list-bar .ant-select");
     expect(框样.底).toBe("rgb(255, 255, 255)");
-    expect(框样.框).toBe(await 色(page, "--field-line"));
+    // 胶囊：无 1px 边框、靠柔影浮起
+    expect(await page.locator(".list-bar .ant-select").first().evaluate((el) => getComputedStyle(el).borderTopWidth)).toBe("0px");
+    expect(框样.影).not.toBe("none");
     expect(errors).toEqual([]);
   } finally { await page.close(); }
 });

@@ -15,7 +15,7 @@ const plugin: Plugin = { name: "ent-handover-expired", setup(b) {
   stub(/^next\/link$/, "export default function L({prefetch,...p}){return <a {...p}/>}");
   // 组件引的 server action 一律 stub
   stub(/handover-actions$/, `
-    const 记=(n)=>async(...a)=>{(window.__调||=[]).push([n,...a]);return {ok:true,客户:0}};
+    const 记=(n)=>async(...a)=>{(window.__调||=[]).push([n,...a]);if(n==='撤回交接'&&window.__撤回错)return {ok:false,error:window.__撤回错};return {ok:true,客户:0}};
     export const 确认交接=记('确认交接'),撤回交接=记('撤回交接'),拒收交接=记('拒收交接'),改接手人=记('改接手人');
   `);
   b.onLoad({ filter: /.*/, namespace: "stub" }, a => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
@@ -48,35 +48,83 @@ it("作废的显示「已作废（超 7 天未处理）」、没有可点的；�
     await page.goto("http://ent.test/customers");
     await page.addScriptTag({ content: bundle });
     await page.evaluate((发起的) => (window as unknown as { __画: (x: unknown) => void }).__画(发起的), [行("h1", "已作废（超 7 天未处理）"), 行("h2", "待确认")]);
-    const 条们 = page.locator(".ant-alert");
-    await expect.poll(() => 条们.count()).toBe(2);
-    const [作废, 等着] = [条们.nth(0), 条们.nth(1)];
+    // 方案 C：顶上只一条汇总横幅，点开「查看并处理」才逐条列出
+    await expect.poll(() => page.locator('[data-testid="cu-handover-bar"]').count()).toBe(1);
+    await page.getByTestId("cu-handover-toggle").click();
+    const 作废 = page.getByTestId("cu-ho-row-h1");
+    const 等着 = page.getByTestId("cu-ho-row-h2");
     const 作废字 = (await 作废.textContent()) ?? "";
-    expect(作废字).toContain("移交申请已作废（超 7 天未处理）");
+    expect(作废字).toContain("申请已作废（超 7 天未处理）");
     expect(作废字).toContain("重新申请");
     expect(作废字).not.toContain("等「");
     expect(await 作废.locator("button").count()).toBe(0);
     const 等着字 = (await 等着.textContent()) ?? "";
     expect(等着字).toContain("移交申请中");
     expect(等着字).not.toContain("已作废");
-    expect(await 等着.locator("button").allTextContents()).toEqual(["改接手人", "撤回申请"]);
+    expect((await 等着.locator("button").allTextContents()).filter((t) => !/位客户/.test(t))).toEqual(["改接手人", "撤回申请"]);
 
     const 量 = await page.evaluate(() => {
       const 屏 = window.innerWidth;
-      const 条 = [...document.querySelectorAll<HTMLElement>(".ant-alert")].map((el) => {
+      const 条 = [...document.querySelectorAll<HTMLElement>(".sc-bar, .sc-panel-row")].map((el) => {
         const b = el.getBoundingClientRect();
         return { 在屏内: b.left >= 0 && b.right <= 屏 + 1, 不撑出: el.scrollWidth <= el.clientWidth + 1 };
       });
-      const 钮 = [...document.querySelectorAll<HTMLElement>(".ant-alert button")].map((el) => {
+      const 钮 = [...document.querySelectorAll<HTMLElement>("[data-testid=cu-handover] button")].map((el) => {
         const b = el.getBoundingClientRect();
         return { 在屏内: b.left >= 0 && b.right <= 屏 + 1, 点得中: el.contains(document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2)), 一行: b.height < 40 };
       });
       return { 页: document.documentElement.scrollWidth <= 屏, 条, 钮 };
     });
     expect(量.页, `${w} 宽整页横滚`).toBe(true);
-    expect(量.条, `${w} 宽`).toEqual([{ 在屏内: true, 不撑出: true }, { 在屏内: true, 不撑出: true }]);
-    expect(量.钮, `${w} 宽`).toEqual([{ 在屏内: true, 点得中: true, 一行: true }, { 在屏内: true, 点得中: true, 一行: true }]);
+    expect(量.条.length, `${w} 宽`).toBe(3);
+    expect(量.条.every((x) => x.在屏内 && x.不撑出), `${w} 宽`).toBe(true);
+    expect(量.钮.length, `${w} 宽`).toBe(4);
+    expect(量.钮.every((x) => x.在屏内 && x.点得中 && x.一行), `${w} 宽`).toBe(true);
     expect(errors).toEqual([]);
     await page.close();
   }
 }, 120_000);
+
+it("[P-转-59 三] 条线总管理撤回本线同事发起的待生效交接：点「撤回」开理由框，理由空时按钮灰，提交调撤回交接带理由；发起人自己撤仍是原地确认", async () => {
+  const page = await browser.newPage({ viewport: { width: 1280, height: 800 } }); page.setDefaultTimeout(5000);
+  const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
+  await page.route("http://ent.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><body style='margin:0'><div id='root'></div>" }));
+  await page.goto("http://ent.test/customers");
+  await page.addScriptTag({ content: bundle });
+  await page.evaluate((发起的) => (window as unknown as { __画: (x: unknown) => void }).__画(发起的), [{ ...行("h1", "待确认"), 自己的: false, 我能改接手人: false, 要理由: true }]);
+  await page.getByTestId("cu-handover-toggle").click();
+  await page.getByRole("button", { name: /^撤\s?回$/ }).click();
+  const 框 = page.locator(".ant-modal-wrap").filter({ hasText: "撤回本线同事发起的转让交接" });
+  await 框.waitFor();
+  const 确定 = 框.locator(".ant-modal-footer .ant-btn-primary");
+  expect(await 确定.isDisabled()).toBe(true);
+  expect(await 框.getByText("随客户带出的公海项目和提醒不还原").count()).toBe(1);
+  await 框.getByLabel("撤回理由").fill("  ");
+  expect(await 确定.isDisabled()).toBe(true);
+  await 框.getByLabel("撤回理由").fill("转错人了");
+  expect(await 确定.isDisabled()).toBe(false);
+  await 确定.click();
+  await expect.poll(() => page.evaluate(() => (window as unknown as { __调?: unknown[][] }).__调)).toEqual([["撤回交接", "h1", "转错人了"]]);
+  expect(errors).toEqual([]);
+  await page.close();
+});
+
+it("[P-转-59 六] 理由框提交失败：错误写在弹框里，弹框不关", async () => {
+  const page = await browser.newPage({ viewport: { width: 1280, height: 800 } }); page.setDefaultTimeout(5000);
+  const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
+  await page.route("http://ent.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><body style='margin:0'><div id='root'></div>" }));
+  await page.goto("http://ent.test/customers");
+  await page.addScriptTag({ content: bundle });
+  await page.evaluate(() => { (window as unknown as { __撤回错: string }).__撤回错 = "这笔交接已被处理"; });
+  await page.evaluate((发起的) => (window as unknown as { __画: (x: unknown) => void }).__画(发起的), [{ ...行("h1", "待确认"), 自己的: false, 我能改接手人: false, 要理由: true }]);
+  await page.getByTestId("cu-handover-toggle").click();
+  await page.getByRole("button", { name: /^撤\s?回$/ }).click();
+  const 框 = page.locator(".ant-modal-wrap").filter({ hasText: "撤回本线同事发起的转让交接" });
+  await 框.waitFor();
+  await 框.getByLabel("撤回理由").fill("转错人了");
+  await 框.locator(".ant-modal-footer .ant-btn-primary").click();
+  await 框.getByRole("alert").filter({ hasText: "这笔交接已被处理" }).waitFor();
+  expect(await 框.isVisible()).toBe(true);
+  expect(errors).toEqual([]);
+  await page.close();
+});

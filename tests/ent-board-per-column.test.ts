@@ -209,7 +209,12 @@ describe("列里恒按最近改过在前（审查 Q3）；「再看」接着取�
 
   for (const sort of ["created-asc", "created-desc", "deal-asc", "deal-desc", "owner-asc", "owner-desc"]) {
     it(`读看板一列 仍认 sort=${sort}（给临时列表 / 以后用）：0 / 20 / 40 三段 = 列表里这一列的序`, async () => {
-      const 照 = (await 对照(人们.经理, { sort })).get("潜客培育")!;
+      // 列表已不认 owner-*（负责人列无箭头，丢回默认）：负责人排的参照 = 默认序的这一列按负责人拼音位次稳定重排（丙 < 甲，降序倒过来；同一位仍默认序）
+      const 默认列 = (await 对照(人们.经理)).get("潜客培育")!;
+      const 人序 = sort === "owner-desc" ? ["甲", "丙"] : ["丙", "甲"];
+      const 照 = sort.startsWith("owner-")
+        ? 默认列.map((id, i) => ({ id, i, 位: 人序.indexOf((名of.get(id) ?? "").split("-")[0]) })).sort((a, b) => a.位 - b.位 || a.i - b.i).map((x) => x.id)
+        : (await 对照(人们.经理, { sort })).get("潜客培育")!;
       const 段 = (偏移: number) => 作为(人们.经理, () => 读看板一列(人们.经理, { sort }, "潜客培育", 偏移));
       const 拼 = [...(await 段(0))!.行, ...(await 段(20))!.行, ...(await 段(40))!.行].map((r) => r.id);
       expect(名们(拼)).toEqual(名们(照));
@@ -296,10 +301,12 @@ describe("查询数", () => {
     // 中间几位合成的那一句带 take 兜底（= 这几位应取的条数之和），计数之后又进来的不多取
     expect(一段.句.some((q) => /`ownerId` IN \(/.test(q) && /LIMIT/.test(q) && !/GROUP BY/.test(q))).toBe(true);
     const 首屏句 = async () => (await 数句(() => 作为(管, () => 读项目列表(管, { sort: "owner-desc" }, undefined, { 每列: true, 要列表页: true })))).句.length;
+    await 首屏句(); // 暖一遍：进程里第一次开列表要多做一回「预计成交回填」的一次性查询（回填一次），不算在条数里
     const 少 = await 首屏句();
     await 加人(22, 30);
     expect((await 数句(段)).句.length).toBe(一段.句.length);
-    expect(await 首屏句()).toBe(少);
+    // 不随人数涨：多 30 位负责人，若一人一句会多出 30 句；设置缓存按库指纹失效（别的进程一写就重读一次），所以容 1 句的上下浮动，不钉死相等
+    expect(await 首屏句()).toBeLessThanOrEqual(少 + 1);
     await prisma.project.deleteMany({ where: { name: { startsWith: "负责" } } });
   });
 

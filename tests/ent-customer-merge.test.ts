@@ -153,8 +153,9 @@ describe("来源 / 创建人不同要勾已核对", () => {
 /** 造一组两家都挂满东西的数据；返回 A、B、C 和几个要核的 id */
 async function 造满(): Promise<Record<string, string>> {
   const ch = await raw.channel.create({ data: { name: "测试渠道|来源", channelOwnerId: 丙.id } });
-  const a = await 客户(乙.id, { shortName: null, creator: { create: { userId: 乙.id } }, poolReturns: 1 });
-  const b = await 客户(乙.id, { shortName: "B简称", customerType: "贸易商", addrCountry: "中国", addrCity: "测试市", channelId: ch.id, channelOwnerId: 丙.id, creator: { create: { userId: 乙.id } }, poolReturns: 2, extra: { create: { country: "中国", website: "example.test" } } });
+  // E-1050 合并取建档更早：A 建档比 B 早两天（显式写建档时间，不靠两次 create 差几毫秒；同毫秒会落到关联记录那档而不稳）→ 来源渠道取 A 的（空）
+  const a = await 客户(乙.id, { shortName: null, creator: { create: { userId: 乙.id } }, poolReturns: 1, createdAt: new Date(Date.now() - 4 * 86400_000) });
+  const b = await 客户(乙.id, { createdAt: new Date(Date.now() - 2 * 86400_000), shortName: "B简称", customerType: "贸易商", addrCountry: "中国", addrCity: "测试市", channelId: ch.id, channelOwnerId: 丙.id, creator: { create: { userId: 乙.id } }, poolReturns: 2, extra: { create: { country: "中国", website: "example.test" } } });
   const c = await 客户(丙.id, { referrerCustomerId: b });
   await raw.customer.update({ where: { id: a }, data: { referrerCustomerId: b } });
   const 联a = (await raw.contact.findFirstOrThrow({ where: { customerId: a } })).id;

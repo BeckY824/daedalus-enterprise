@@ -8,6 +8,8 @@
  *
  * 活跃支只做：推一条沟通到现负责人名下 + 一条待办 + 提醒 / 超时加上级。不新建客户、不动归属、不收回、不分配；没有第二步。
  */
+import { createHmac } from "node:crypto";
+import { readSecretStrict } from "@/lib/secret";
 import { prisma } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
 import { 查完再写 } from "@/lib/check-then-write";
@@ -15,11 +17,14 @@ import { 分段查 } from "@/lib/sql-chunk";
 import { getSetting } from "@/lib/settings";
 import { recordAudit } from "@/lib/audit";
 import { 企业版 } from "./switch";
+import { 能力 } from "@/lib/capability";
+import { 读否记忆 } from "./dedup-off-pass";
 import { 同号标题, 同号节点 } from "./same-number-mark";
 import { 读组织 } from "./org";
 import { notify } from "./notify";
 import { 直属上级of } from "./org-core";
 import { 验号码 } from "./contact-format";
+import { 全公司查号 } from "./contact-dedupe";
 import { 规整手机号, 同号写法 } from "@/lib/phone";
 import { 读一位三态 } from "./tri-state-hold";
 import { 总管理of } from "./attach-approval";
@@ -56,10 +61,28 @@ export function 去格式(值: string): string {
  * 批准时刻在 30 天内（同 判二次新建 的有效期）；驳回 / 待审批不算，别人的批准不算
  */
 export async function 有已批准二次新建(db: Pick<typeof prisma, "entRepeatCreateGate">, 我id: string, 号值: string, 现在: Date = new Date()): Promise<boolean> {
-  if (!企业版() || !号值) return false;
+  if (!能力("dedup-trace") || !号值) return false;
   const 起 = new Date(现在.getTime() - 二次新建天数 * 24 * 60 * 60_000);
   const g = await db.entRepeatCreateGate.findFirst({ where: { userId: 我id, numberValue: 规整号码值(号值), status: "已批准", decidedAt: { gte: 起 } }, select: { id: true } });
   return !!g;
+}
+/**
+ * 本人已批准的二次新建（30 天内）所对应的客户 id（P-挂靠-06）：批准是对「这个号码、这位客户」的许可，名字查重撞上这几位时放行。
+ * 只认本次提交的号码（提交号们，规整后比）：批准的号码不在本次提交里 = 不放行（换号码同名照拦）；提交号们为空 = 空集。
+ * 批准记录只存号码，客户按号码全公司查（同号码查重）；驳回 / 待审批 / 超过 30 天的不算，别人的批准不算。现在 可注入
+ */
+export async function 已批准二次新建的客户(db: Pick<typeof prisma, "entRepeatCreateGate"> & Parameters<typeof 全公司查号>[0], 我id: string, 提交号们: readonly (string | null | undefined)[], 现在: Date = new Date()): Promise<Set<string>> {
+  const ids = new Set<string>();
+  if (!能力("dedup-trace")) return ids;
+  const 号 = [...new Set((提交号们 ?? []).filter((x): x is string => typeof x === "string" && /\d{5,}/.test(x.replace(/[\s-]/g, ""))).map(规整号码值))];
+  if (!号.length) return ids;
+  const 起 = new Date(现在.getTime() - 二次新建天数 * 24 * 60 * 60_000);
+  const 批们 = await 分段查(号, (段) => db.entRepeatCreateGate.findMany({ where: { userId: 我id, status: "已批准", decidedAt: { gte: 起 }, numberValue: { in: 段 } }, select: { numberValue: true } }));
+  for (const v of new Set(批们.map((g) => g.numberValue))) {
+    const 验 = 验号码("手机号", v);
+    for (const id of await 全公司查号(db, "手机号", 验.ok ? 验.值 : v, 验.ok ? 验.键 : "")) ids.add(id);
+  }
+  return ids;
 }
 /** 本人 24 小时内点过「不是」（填理由新建）且点时的键对得上（号码规整后比 / 调用方给函数自己比）的客户；出卡循环跳过它们、撞的都点过否 判它们已点（E-850 审查必改） */
 export async function 点过不是的客户(db: Pick<typeof prisma, "entDupeHit">, 我id: string, ids: readonly string[], 号值?: string | ((键值: string) => boolean)): Promise<Set<string>> {
@@ -69,17 +92,45 @@ export async function 点过不是的客户(db: Pick<typeof prisma, "entDupeHit"
   // 号值给函数 = 调用方自己比（客户名按名键比，见 dupe-ledger 名撞放行）
   const 好 = typeof 号值 === "string" && 号值 ? 去格式(号值) : null;
   const 比 = typeof 号值 === "function" ? 号值 : null;
-  return new Set(行们.filter((r) => (比 ? 比(r.keyValue) : !好 || 去格式(r.keyValue) === 好)).map((r) => r.customerId));
+  const 符合 = (键值: string) => (比 ? 比(键值) : !好 || 去格式(键值) === 好);
+  const 命中 = new Set(行们.filter((r) => 符合(r.keyValue)).map((r) => r.customerId));
+  // 关着 dedup-trace（试验田）没有台账行：「不是」记在本人签名 cookie 里，同一条规则（本人、24 小时、同客户、键对得上）
+  if (!能力("dedup-trace")) {
+    const 要 = new Set(ids);
+    for (const r of await 读否记忆(我id)) if (要.has(r.c) && 符合(r.kv)) 命中.add(r.c);
+  }
+  return 命中;
+}
+/**
+ * 已批准的二次新建能不能放行（P-挂靠-06「批准只对这个号码、这位客户」，P-挂靠-01、P-公海-12）：所有入口（新旧表单、向导、新建线索、首页 AI 建档、手机）、
+ * 保存前预检、事务内复查都调这一个，不各写一份。放行 = 本人对这个号码有 30 天内已批准申请，且撞到的客户都是「有真人在跟、不是本人名下、不在公海、
+ * 我不在项目组、不是待分配」的。待分配口径取 同号协同 找目标 的那种（老表单原行为）：客户没有真人在跟的活项目、且被一条待分配线索占着负责人一格，
+ * 才算待分配（X-87）；理由：老表单一直按这个判，新表单跟它一致，不改老表单已有行为。ids 空 = 没撞 = false。
+ */
+export async function 已批准二次新建可放行(db: Pick<typeof prisma, "entRepeatCreateGate" | "customer" | "user" | "project">, 我id: string, ids: readonly string[], 号值: string, 现在: Date = new Date()): Promise<boolean> {
+  if (!企业版() || !ids.length || !号值) return false;
+  if (!(await 有已批准二次新建(db, 我id, 号值, 现在))) return false;
+  const { 分类撞客户 } = await import("./dupe-ledger");
+  const { 需点, 绕不过 } = await 分类撞客户(db, 我id, ids);
+  if (绕不过.length || !需点.length) return false;
+  const { 待分配占着 } = await import("./await-assign");
+  const { 有真人在跟的项目 } = await import("./same-number-collab");
+  // 看全部：限定层按负责人滤，录入人看不到别人的客户 / 项目，不放开会查漏、把待分配当成没有
+  const 待 = await 看全部(async () => {
+    const 主们 = await 分段查([...需点], (段) => db.customer.findMany({ where: { id: { in: 段 } }, select: { id: true, salesOwnerId: true } }));
+    return Promise.all(主们.map(async (c) => (await 有真人在跟的项目(db as typeof prisma, c.id)) ? null : await 待分配占着(db as typeof prisma, c.id, c.salesOwnerId!)));
+  });
+  return !待.some(Boolean);
 }
 export async function 撞的都点过否(db: Pick<typeof prisma, "entDupeHit" | "entRepeatCreateGate" | "customer" | "user" | "project">, 我id: string, ids: readonly string[], 号值?: string | ((键值: string) => boolean)): Promise<boolean> {
   if (!企业版() || !ids.length) return false;
-  // 本人已批准的二次新建申请（同号）：批准即放行，不必再点一次「不是」
-  if (typeof 号值 === "string" && 号值 && (await 有已批准二次新建(db, 我id, 号值))) return true;
-  // 只要求「会出卡」的那几位点过（无负责人 / 占位负责人且不在公海的免点；与 撞上客户 同一个判断）。
-  // 撞到公海 / 本人名下 / 同组的客户，点过别人的「不是」绕不过去：直接 false（走原来的拦截 / 同组提示 / 公海领取），不能因为点过 B 就把本人 / 公海 A 建成重复客户
   const { 分类撞客户 } = await import("./dupe-ledger");
   const { 需点: 要点, 绕不过 } = await 分类撞客户(db, 我id, ids);
   if (绕不过.length || !要点.length) return false;
+  // 本人已批准的二次新建申请（同号）：批准即放行，口径全入口共用 已批准二次新建可放行（含本人名下 / 公海 / 同组 / 待分配排除）
+  if (typeof 号值 === "string" && 号值 && (await 已批准二次新建可放行(db, 我id, ids, 号值))) return true;
+  // 只要求「会出卡」的那几位点过（无负责人 / 占位负责人且不在公海的免点；与 撞上客户 同一个判断）。
+  // 撞到公海 / 本人名下 / 同组的客户，点过别人的「不是」绕不过去：直接 false（走原来的拦截 / 同组提示 / 公海领取），不能因为点过 B 就把本人 / 公海 A 建成重复客户
   const 有 = await 点过不是的客户(db, 我id, 要点, 号值);
   return 要点.every((id) => 有.has(id));
 }
@@ -128,7 +179,27 @@ export async function 记撞号确认(hitId: string, userId: string, 是重复�
 const 重复提交窗口分钟 = 10;
 /** 判重用录入人 id（同名两人不误判）：存在 EntRepeatEntry（结构化），沟通正文只写姓名行，不带 id（时间线、导出、AI 读沟通都会露出正文） */
 
-export type 活跃支入参 = { 我: { id: string; name: string }; customerId: string; projectId: string | null; ownerId: string; 渠道?: string | null; 联系人?: string | null; 原文?: string | null; 现在?: Date };
+export type 活跃支入参 = { 我: { id: string; name: string }; customerId: string; projectId: string | null; ownerId: string; 渠道?: string | null; 联系人?: string | null; 原文?: string | null; 现在?: Date; 号码?: string | null };
+
+/** 查重键的子密钥：服务端密钥派生，域前缀和其它子密钥隔离（号码空间小，不加密钥的哈希能被穷举反查） */
+const 查重键密钥 = () => `dedup-off-key:${readSecretStrict()}`;
+
+/** 关着 dedup-trace 时沟通正文里那一行「查重键：<HMAC-SHA256(子密钥, 规整后的键值) 前 12 位>」，不出原值；后面一定还有「时间：」行，防重按整行 + 换行精确匹配 */
+export function 查重键行(号码: string): string {
+  return `查重键：${createHmac("sha256", 查重键密钥()).update(规整号码值(号码)).digest("hex").slice(0, 12)}`;
+}
+
+/**
+ * 关着 dedup-trace 的确认防重：同一人同一客户 10 分钟内、同一个键已推过（沟通正文里带「查重键：<哈希>」整行，只有关着时的入口会带）。
+ * 不同键不算重复。按记录写入时间 createdAt 算；db 传事务里的 tx 就在事务内查
+ */
+export async function 窗内同号已推(我id: string, customerId: string, 号码: string, 现在: Date = new Date(), db: Pick<typeof prisma, "entRepeatEntry" | "followUp"> = prisma): Promise<boolean> {
+  const 们 = await 看全部(() => db.entRepeatEntry.findMany({ where: { userId: 我id, customerId, createdAt: { gte: new Date(现在.getTime() - 重复提交窗口分钟 * 分钟) } }, select: { followUpId: true }, take: 50 }));
+  if (!们.length) return false;
+  const 整行 = `${查重键行(号码)}\n`;
+  const 行 = await 分段查(们.map((x) => x.followUpId), (段) => 看全部(() => db.followUp.findMany({ where: { id: { in: 段 }, deletedAt: null, content: { contains: 整行 } }, select: { id: true }, take: 1 })));
+  return 行.length > 0;
+}
 
 /**
  * 活跃支：沟通记到现负责人名下（来源「重复咨询」，带渠道、联系人、原文、时间）+ 一条二选一待办 + 通知负责人。录入人就是负责人不触发。
@@ -137,14 +208,18 @@ export type 活跃支入参 = { 我: { id: string; name: string }; customerId: s
 export async function 活跃支重复咨询(参: 活跃支入参): Promise<{ 触发: false } | { 触发: true; todoId: string | null; followUpId: string }> {
   if (!企业版() || 参.我.id === 参.ownerId) return { 触发: false };
   const 现在 = 参.现在 ?? new Date();
-  const 内容 = [`来源：重复咨询`, 参.渠道 ? `渠道：${参.渠道}` : null, 参.联系人 ? `联系人：${参.联系人}` : null, 参.原文?.trim() ? `原文：${参.原文.trim().slice(0, 2000)}` : null, `录入人：${参.我.name}`, `时间：${现在.toISOString()}`].filter(Boolean).join("\n");
+  const 内容 = [`来源：重复咨询`, 参.渠道 ? `渠道：${参.渠道}` : null, 参.联系人 ? `联系人：${参.联系人}` : null, 参.原文?.trim() ? `原文：${参.原文.trim().slice(0, 2000)}` : null, `录入人：${参.我.name}`, 参.号码 ? 查重键行(参.号码) : null, `时间：${现在.toISOString()}`].filter(Boolean).join("\n");
   const 记 = await 看全部(() => 查完再写(async (tx) => {
     // 幂等：同一触发人 + 同一客户 + 同一负责人 10 分钟内已写过 = 重复提交（确认卡点「是」后再点建档、首页 AI 同提案执行两次），不再写沟通 / 通知 / 待办
-    const 前 = await tx.entRepeatEntry.findFirst({
-      where: { userId: 参.我.id, customerId: 参.customerId, ownerId: 参.ownerId, createdAt: { gte: new Date(现在.getTime() - 重复提交窗口分钟 * 分钟) } },
-      orderBy: { createdAt: "desc" },
-      select: { followUpId: true },
-    });
+    // 带 号码（关着 dedup-trace 的入口）时只认同号码的那条；开着时不带，行为不变
+    const 同号在窗 = 参.号码 ? await 窗内同号已推(参.我.id, 参.customerId, 参.号码, 现在, tx) : true;
+    const 前 = !同号在窗
+      ? null
+      : await tx.entRepeatEntry.findFirst({
+        where: { userId: 参.我.id, customerId: 参.customerId, ownerId: 参.ownerId, createdAt: { gte: new Date(现在.getTime() - 重复提交窗口分钟 * 分钟) } },
+        orderBy: { createdAt: "desc" },
+        select: { followUpId: true },
+      });
     const 重 = 前 ? await tx.followUp.findUnique({ where: { id: 前.followUpId }, select: { id: true } }) : null;
     if (重) {
       const 待 = 参.projectId ? await tx.entRepeatTodo.findFirst({ where: { projectId: 参.projectId, followUpId: 重.id }, select: { id: true } }) : null;
@@ -251,9 +326,10 @@ export function 规整号码值(原: string): string {
  * 号码先规整再比（加空格、+86 一样算同一个号）。回 null = 不拦；回文字 = 已转审批、把这句话交给人
  */
 export async function 二次新建挡号码(我: { id: string; name: string }, 号们: readonly unknown[], 内容: unknown): Promise<string | null> {
-  if (!企业版()) return null;
+  if (!能力("dedup-trace")) return null;
   const 号 = 号们.filter((x): x is string => typeof x === "string" && /\d{5,}/.test(x.replace(/[\s-]/g, ""))).map(规整号码值);
   for (const v of [...new Set(号)]) {
+    // dedup-trace 关着时没有二次新建挡（台账不记，这里查不到「填理由新建」那行，30 天内二次新建直接放行）
     // 只在这个人对这个号码点过确认卡「不是」（填理由新建）时才算「又新建一次」；没点过的撞号照旧走同号协同
     const 点过否 = await prisma.entDupeHit.findFirst({ where: { userId: 我.id, OR: 同号写法(v).map((keyValue) => ({ keyValue })), repeatChoice: "填理由新建", createdAt: { gte: new Date(Date.now() - 二次新建天数 * 24 * 3600_000) } }, select: { id: true } });
     if (!点过否) continue;
@@ -267,7 +343,7 @@ export async function 二次新建挡号码(我: { id: string; name: string }, �
 }
 
 export async function 判二次新建(号码值原: string, 新建人: string, 现在: Date = new Date()): Promise<二次新建判定> {
-  if (!企业版()) return { 拦: false };
+  if (!能力("dedup-trace")) return { 拦: false };
   const 号码值 = 规整号码值(号码值原);
   const 起 = new Date(现在.getTime() - 二次新建天数 * 24 * 60 * 60_000);
   // 上一次新建 = 同号码的联系人所在客户下最近建的项目（不含已删）；每个号码一条记录靠联系人的 phone
@@ -303,7 +379,7 @@ export async function 审二次新建(me: { id: string }, gateId: string, 批: b
 
 /** 钟上：待审批满 24 小时（从提交时刻算）直接转总管理一次（不逐级；没有总管理给系统管理员） */
 export async function 扫二次新建超时(现在: Date = new Date()): Promise<number> {
-  if (!企业版()) return 0;
+  if (!能力("dedup-trace")) return 0;
   const 们 = await prisma.entRepeatCreateGate.findMany({ where: { status: "待审批" } });
   if (!们.length) return 0;
   const org = await 读组织();

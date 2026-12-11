@@ -12,6 +12,7 @@ const 停顿 = 300;
  *
  * 原来五张列表页各抄一份（图标、清空、回车），而且都得按回车才筛。2026-09-28 拿教程录制脚本重跑时发现：
  * 配音说「输入公司名，马上就筛出来」，录出来的画面却一直是全量——录的人和看的人都以为输进去就会筛。
+ * 外观走 globals.css .fp-search（ui-1207 胶囊，宽度由样式管，不再按页传宽）。
  * 渠道页是一次拿全、在本地筛的，本来就即时，不用它。
  *
  * onSearch 拿的是最新那一版（放在 ref 里）：页面的筛选条件是它闭包里的 state，
@@ -22,13 +23,14 @@ export default function ListSearch({
   onChange,
   onSearch,
   placeholder,
-  width = 260,
+  className,
 }: {
   value: string;
   onChange: (v: string) => void;
   onSearch: (v: string) => void;
   placeholder: string;
-  width?: number;
+  /** 页面级加宽 / 微调用（如开票页 inv-search），样式写在页面自己的 css 里 */
+  className?: string;
 }) {
   const 计时 = useRef<ReturnType<typeof setTimeout>>(undefined);
   const 最新 = useRef(onSearch);
@@ -44,9 +46,9 @@ export default function ListSearch({
 
   return (
     <Input
-      style={{ width }}
+      className={className ? `fp-search ${className}` : "fp-search"}
       placeholder={placeholder}
-      prefix={<SearchOutlined style={{ color: "var(--text-muted)" }} />}
+      prefix={<SearchOutlined aria-hidden />}
       value={value}
       allowClear
       onChange={(e) => {

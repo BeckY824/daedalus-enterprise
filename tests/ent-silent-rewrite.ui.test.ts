@@ -7,6 +7,7 @@
  *     编辑下拉 FollowMethodSelect 留空（占位「—」），不自动选上「其他方式」
  *   1024 / 1280 / 1366：金额框带着那句错话不横向撑出
  */
+import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
 import path from "node:path";
@@ -19,7 +20,7 @@ const plugin: Plugin = { name: "silent-rewrite", setup(b) {
   stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){},push(){}});export const usePathname=()=>'/projects/p1';");
   stub(/^next\/link$/, "export default function L({children,...p}){return <a {...p}>{children}</a>}");
   stub(/^next\/dynamic$/, "export default ()=>()=>null;");
-  stub(/dashboard\/apply$/, "export const applyProposal=async p=>{window.__交=p;return{ok:true}};export const undoProposal=async()=>({ok:true});");
+  stub(/dashboard\/apply$/, "export const applyProposal=async p=>{window.__交=p;return{ok:true}};export const undoProposal=async()=>({ok:true});export const 记AI有用=async()=>({ok:true});");
   stub(/card-scan\/originals$/, "export const 取走名片原图=()=>null,记下刚建的=()=>{},忘掉刚建的=()=>{};");
   stub(/attachment-upload$/, "export const 传附件=async()=>({ok:true});");
   stub(/customers\/RescueKey$/, "export default function R(){return null}");
@@ -67,7 +68,7 @@ async function open(画: string, width = 1280) {
   const page = await browser.newPage({ viewport: { width, height: 900 } }); page.setDefaultTimeout(5000);
   const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
   await page.route("http://rewrite.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
-  await page.goto("http://rewrite.test"); await page.addStyleTag({ path: path.resolve("src/app/globals.css") });
+  await page.goto("http://rewrite.test"); await page.addStyleTag({ content: 读全局样式() });
   await page.addScriptTag({ content: "window.__方式们=['手机通话','微信沟通','Telegram','其他方式'];" });
   await page.addScriptTag({ content: bundle });
   await page.evaluate((f) => (window as unknown as Record<string, () => void>)[f](), 画);

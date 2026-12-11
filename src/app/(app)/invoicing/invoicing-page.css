@@ -1,0 +1,9 @@
+/* UI-13 2-三-2：开票页搜索框 224 → 240（占位改短「搜索客户名 / 项目 / 订单」）；
+   聚焦加宽到 260 仍走全局 fp-search 的规则，窄屏（<768）仍是 100% 封顶 260。
+   选择器比全局 .fp-search 多一个类，不用 !important */
+@media (min-width: 768px) {
+  :root:root .list-bar .ant-input-affix-wrapper.fp-search.inv-search { width: 240px; }
+}
+@media (min-width: 1200px) {
+  :root:root .list-bar .ant-input-affix-wrapper.fp-search.inv-search:focus-within { width: 260px; }
+}

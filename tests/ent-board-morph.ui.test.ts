@@ -6,6 +6,7 @@
  *   减弱动态：直接换，没有位移动画
  *   「看全部 N 条」那种同时换卡的不算变形，照旧
  */
+import { 读全局样式 } from "./css-read";
 import { beforeAll, afterAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
 import path from "node:path";
@@ -53,7 +54,7 @@ async function 打开(lay: "board" | "list", 减弱 = false, width = 1280): Prom
   const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
   await page.route("http://ent.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
   await page.goto("http://ent.test/overview");
-  await page.addStyleTag({ path: path.resolve("src/app/globals.css") });
+  await page.addStyleTag({ content: 读全局样式() });
   await page.addScriptTag({ content: bundle });
   await page.evaluate((x) => (window as unknown as { __画: (l: string) => void }).__画(x), lay);
   await page.locator(".btodo-cards").waitFor();

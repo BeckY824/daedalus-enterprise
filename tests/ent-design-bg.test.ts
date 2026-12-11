@@ -61,8 +61,12 @@ describe("D-1 底子：去卡影、圆角 10、看板列、390 顶栏", () => {
     有规则(`${现状} .btodo-col`, "background: transparent");
   });
 
-  it("客户状态条三边用 --card-line 认边", () => {
-    有规则(`${现状} .tri-bar`, "border-top: 1px solid var(--card-line)");
+  it("客户状态条（方案 C，12-07）去硬边：border: 0，靠 --sc-edge 柔影认边，不再三边 --card-line", () => {
+    const 条 = 净.match(/(?:^|\n)\.tri-bar \{([^}]*)\}/);
+    expect(条, "找不到规则 .tri-bar").not.toBeNull();
+    expect(条![1]).toContain("box-shadow: var(--sc-edge)");
+    expect(条![1]).toMatch(/border: 0;/);
+    expect(条![1]).not.toContain("--card-line");
   });
 
   it("手机顶栏：是手机上的导航栏，和左栏同铺 --rail-bg + --mod-line 底线（盖过基础规则的 --line-soft）；线不再写在行内样式里", () => {
@@ -88,25 +92,20 @@ describe("D-1 底子：去卡影、圆角 10、看板列、390 顶栏", () => {
   it("左栏实底（D-55）：只有 .rail 那条 background: var(--rail-bg)，不再有半透明 color-mix + backdrop-filter 的覆盖", () => {
     有规则(".rail", "background: var(--rail-bg)");
     expect(净).not.toMatch(/html \.rail\s*\{/);
-    expect(净).not.toMatch(/backdrop-filter/);
+    // 12-07 方案 C：磨砂只许在小浮层（见 appearance.test 的名单），左栏相关规则里不许有
+    const 带磨砂 = [...净.matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter((m) => /backdrop-filter/.test(m[2]));
+    for (const m of 带磨砂) expect(m[1], "磨砂不许落在左栏上").not.toMatch(/\.rail\b/);
     // 选择器落在左栏本身（最后一段是 .rail）的规则，底色只许是 --rail-bg
     const 左栏本身 = [...净.matchAll(/([^{}]*)\{([^{}]*)\}/g)].filter((m) => m[1].split(",").some((x) => /\.rail\s*$/.test(x.trim())) && /background(-color)?\s*:/.test(m[2]));
     expect(左栏本身.length).toBeGreaterThan(0);
-    for (const m of 左栏本身) expect(m[2], m[1].trim()).toMatch(/background(-color)?\s*:\s*var\(--rail-bg\)/);
+    for (const m of 左栏本身) expect(m[2], m[1].trim()).toMatch(/background(-color)?\s*:\s*var\(--(shell-)?rail-bg\)/); // 12-07 飞书配色：外壳段里 :root:root .rail 走 --shell-rail-bg（实色，见下）
   });
 
-  it("设置开关卡（.sw-card / .sw-ov）外框也走 --card-line", () => {
-    const 设 = 去注释(fs.readFileSync(path.join(源, "app/(app)/settings/settings.css"), "utf8"));
-    for (const k of [".sw-ov {", ".sw-card {"]) {
-      const i = 设.indexOf(k);
-      expect(设.slice(i, 设.indexOf("}", i)), k).toContain("border: 1px solid var(--card-line)");
-    }
-  });
 });
 
 describe("设置页套卡、外观小样（11-23 审查）", () => {
   it("设置大卡 .set-body 里套的卡退回 --line、不带影（不出两道深线），定位高亮 .set-hit 不让", () => {
-    有规则(".set-body :is(.ant-card.ant-card-bordered, .sw-ov, .sw-card):not(.set-hit)", "border-color: var(--line); box-shadow: none;");
+    有规则(".set-body :is(.ant-card.ant-card-bordered):not(.set-hit)", "border-color: var(--line); box-shadow: none;");
   });
 
   it("外观明暗小样和实际一致：白页面 + 浅灰左栏条 + 白卡（--field-line 边）；浅色小样那份也给 --field-line", () => {

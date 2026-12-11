@@ -6,6 +6,7 @@
  *   五页在用的 .row-act（渠道、客户列表、公海、成员表；跟进计划是 .plan-row-act 图标钮不在内）：行上不标红、不另设 type="primary"
  *   「更多筛选」：写「更多筛选（N）」，窄窗口只剩数字
  */
+import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
 import { readFileSync } from "node:fs";
@@ -37,7 +38,7 @@ beforeAll(async () => {
       </Space>
       <筛/>
     </main></App>);
-  `, loader: "tsx", resolveDir: process.cwd() }, bundle: true, write: false, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, define: { "process.env.NODE_ENV": '"production"' }, plugins: [plugin], logLevel: "silent" })).outputFiles[0].text;
+  `, loader: "tsx", resolveDir: process.cwd() }, bundle: true, write: false, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, loader: { ".css": "empty" }, define: { "process.env.NODE_ENV": '"production"' }, plugins: [plugin], logLevel: "silent" })).outputFiles[0].text;
   browser = await chromium.launch();
 }, 120_000);
 afterAll(async () => { await browser?.close(); });
@@ -46,7 +47,7 @@ async function 打开(width = 1366): Promise<Page> {
   const page = await browser.newPage({ viewport: { width, height: 700 }, hasTouch: width < 768 }); page.setDefaultTimeout(5000);
   await page.route("http://lb.test/**", (r) => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
   await page.goto("http://lb.test/");
-  await page.addStyleTag({ path: path.resolve("src/app/globals.css") });
+  await page.addStyleTag({ content: 读全局样式() });
   await page.addScriptTag({ content: bundle });
   await page.evaluate(() => (window as unknown as { __画: () => void }).__画());
   await page.locator("[data-k=领取]").waitFor();

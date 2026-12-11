@@ -21,7 +21,10 @@ import { 记查询, 号码撞别组, 名字撞别组 } from "@/lib/enterprise/sc
 import { 恢复到停用负责人通知 } from "@/lib/enterprise/notice-sources";
 import { 名键 } from "@/lib/enterprise-import/clean";
 import { 验号码, 查重提示 } from "@/lib/enterprise/contact-format";
-import { 记撞号确认 } from "@/lib/enterprise/repeat-inquiry-v1";
+import { 记撞号确认, 窗内同号已推 } from "@/lib/enterprise/repeat-inquiry-v1";
+import { 是无台账凭据, 验无台账凭据, 记否 } from "@/lib/enterprise/dedup-off-pass";
+import { 分类撞客户 } from "@/lib/enterprise/dupe-ledger";
+import { 能力 } from "@/lib/capability";
 import { 录入材料缺的, 材料没填话 } from "@/lib/enterprise/repeat-material";
 import { 走重复咨询分支, 规整材料 } from "@/lib/enterprise/repeat-inquiry-v1-run";
 import { 恢复有效客户 } from "@/app/(app)/pool/actions";
@@ -83,7 +86,9 @@ async function 查号码内核(类型: string, 值: string, 记: boolean, 入口
   const 出口C = 结论.状态 === "重复" ? await 出口C按钮给不给(me.id, 号) : null;
   if (记) void 记查询(me.id, "号码", `${号.类型}|${号.键}`, 号码撞别组(挂靠));
   const 在推个数 = 结论.状态 === "重复" || 结论.状态 === "公海待捞" || 结论.状态 === "我的通讯录已有" ? await 撞号在推个数(me.id, 号) : null;
-  return { ok: true, 状态: 结论.状态, 提示: 结论.提示, 值: 号.值, 撞: 结论.撞, 归属地: 号码归属地(号.类型, 号.值)?.文字 ?? null, ...(结论.状态 === "公海待捞" && 结论.已标无效 ? { 已标无效: true as const, ...(可恢复 ? { 可恢复: true as const } : {}) } : {}), ...(结论.状态 === "公海待捞" && 结论.原负责人是我 && !市场可领 && !销售可领 ? { 原负责人是我: true as const } : {}), ...(协同 ? { 可协同: true as const, 协同 } : {}), ...(挂靠 ? { 挂靠 } : {}), ...(市场可领 ? { 市场可领: true as const } : {}), ...(销售可领 ? { 销售可领 } : {}), ...(出口C ? { 出口C } : {}), ...(在推个数 != null ? { 在推个数 } : {}) };
+  // E-850：已批准二次新建放行了的，卡头不再挂「本次录入已拦截」（放行判断同保存，来自 挂靠.二次新建已批准）
+  const 提示 = 结论.状态 === "重复" && 挂靠?.二次新建已批准 && !挂靠.同组 ? 查重提示.重复已批准(挂靠.负责人.姓名, 挂靠.客户名) : 结论.提示;
+  return { ok: true, 状态: 结论.状态, 提示, 值: 号.值, 撞: 结论.撞, 归属地: 号码归属地(号.类型, 号.值)?.文字 ?? null, ...(结论.状态 === "公海待捞" && 结论.已标无效 ? { 已标无效: true as const, ...(可恢复 ? { 可恢复: true as const } : {}) } : {}), ...(结论.状态 === "公海待捞" && 结论.原负责人是我 && !市场可领 && !销售可领 ? { 原负责人是我: true as const } : {}), ...(协同 ? { 可协同: true as const, 协同 } : {}), ...(挂靠 ? { 挂靠 } : {}), ...(市场可领 ? { 市场可领: true as const } : {}), ...(销售可领 ? { 销售可领 } : {}), ...(出口C ? { 出口C } : {}), ...(在推个数 != null ? { 在推个数 } : {}) };
 }
 
 export type 查客户名结果 = { ok: true; 撞: null } | { ok: true; 撞: 名撞结论; 提示: string } | { ok: false; error: string };
@@ -92,20 +97,20 @@ export type 查客户名结果 = { ok: true; 撞: null } | { ok: true; 撞: 名�
  * 建档向导填完客户名那一步的查重（P-挂靠-01，和号码同一套）：名字（和公司）撞上有人在跟的客户，露出负责人 + 申请挂靠，记台账；
  * 撞的是我名下的只说「你名下已有」。公海、没负责人的不提示。保存时 saveCustomer 再按同一套挡一次
  */
-export async function 查客户名(名: string, 公司?: string | null): Promise<查客户名结果> {
-  return 查客户名内核(名, 公司);
+export async function 查客户名(名: string, 公司?: string | null, 号们?: readonly string[]): Promise<查客户名结果> {
+  return 查客户名内核(名, 公司, undefined, 号们);
 }
 
 /** 建档向导的客户名查重：同 查客户名，台账那一行记 entry = 建档向导（和 向导查号码 同一条：确认重复咨询 按台账来源核材料）。形参和 查号码 / 查客户名 一样不留兜底开关 */
-export async function 向导查客户名(名: string, 公司?: string | null): Promise<查客户名结果> {
-  return 查客户名内核(名, 公司, 入口建档向导);
+export async function 向导查客户名(名: string, 公司?: string | null, 号们?: readonly string[]): Promise<查客户名结果> {
+  return 查客户名内核(名, 公司, 入口建档向导, 号们);
 }
 
-async function 查客户名内核(名: string, 公司: string | null | undefined, 入口?: string): Promise<查客户名结果> {
+async function 查客户名内核(名: string, 公司: string | null | undefined, 入口?: string, 号们?: readonly string[]): Promise<查客户名结果> {
   try {
     const me = await requireUser();
     if (!企业版()) return { ok: true, 撞: null };
-    const r = await 客户名查重(me.id, await 读的我(defaultClient), 名, 公司, 入口);
+    const r = await 客户名查重(me.id, await 读的我(defaultClient), 名, 公司, 入口, Array.isArray(号们) ? 号们.filter((x) => typeof x === "string").slice(0, 20) : undefined);
     // 扫库检测：向导查客户名记一笔（连公司名一起查只算一次，键只用名字的 名键，公司不进指纹；名键不够 2 个字不记）；不 await
     const 键 = 名键(名);
     if (键.length >= 2) void 记查询(me.id, "名字", 键, 名字撞别组(r));
@@ -141,6 +146,8 @@ export async function 确认重复咨询(撞号id: string, 是: boolean, 理由?
     if (只读角色(me, org)) return { ok: false, error: 只读话of(me, org) };
     // 建档向导来源：渠道 / 联系人 / 聊了什么缺一样就拒（前端同一道挡，这里兜底直接调接口的）；首页 AI 卡、客户表单原本选填，不带来源就不拦
     // 来源由服务端认：台账那一行的 entry（向导查号码 写），第 5 个参数留着只为兼容旧调用、不作数
+    // 关着 dedup-trace（试验田）：卡上是无台账凭据，不查不写台账；服务端验凭据、重判，其余分支和开着时一样
+    if (是无台账凭据(撞号id)) return await 确认无台账(me, 撞号id, 是, 理由, 材料);
     const 台账 = 是 ? await prisma.entDupeHit.findFirst({ where: { id: String(撞号id ?? ""), userId: me.id }, select: { entry: true } }) : null;
     if (是 && 台账?.entry === 入口建档向导) {
       const 缺 = 录入材料缺的(规整材料(材料));
@@ -155,6 +162,33 @@ export async function 确认重复咨询(撞号id: string, 是: boolean, 理由?
     for (const p of ["/customers", "/projects", "/leads"]) revalidatePath(p);
     return { ok: true, 提示: r.提示 };
   } catch (e) { return 不在了(e); }
+}
+
+/**
+ * 确认重复咨询 · 关着 dedup-trace（试验田）的那一路：凭据由服务端签、绑本人、24 小时内；凭据不够用，服务端再判一遍这位客户现在还用不用点
+ * （进了公海 / 成了本人名下 / 我已在他的项目组 = 不用点）。是 → 走重复咨询分支（和开着时同一个）；否 → 理由必填，记在本人签名 cookie 里放行。两路都不写台账
+ */
+async function 确认无台账(me: { id: string; name: string }, 凭据: string, 是: boolean, 理由: string | undefined, 材料: { 渠道?: string | null; 联系人?: string | null; 原文?: string | null } | undefined, 现在: Date = new Date()): Promise<{ ok: true; 提示: string; 可新建?: true } | { ok: false; error: string }> {
+  if (能力("dedup-trace")) return { ok: false, error: "这条撞号记录不在了，请重新查重" };
+  const p = 验无台账凭据(凭据, me.id, 现在);
+  if (!p) return { ok: false, error: "这条撞号记录不在了，请重新查重" };
+  const 写理由 = (理由 ?? "").trim();
+  if (!是 && !写理由) return { ok: false, error: "选「不是重复咨询」要写清「不是同一客户」的理由" };
+  if (!(await 分类撞客户(prisma, me.id, [p.c])).需点.length) return { ok: false, error: "这位客户现在不用确认（已在公海、在你名下或你已在他的项目组里），请重新查重" };
+  if (是 && p.e === 入口建档向导) {
+    const 缺 = 录入材料缺的(规整材料(材料));
+    if (缺.length) return { ok: false, error: 材料没填话(缺) };
+  }
+  if (!是) {
+    if (!(await 记否(me.id, p.c, p.kv, 现在))) return { ok: false, error: "这次没记上，请刷新后重试" };
+    return { ok: true, 提示: "已记下「不是同一客户」，可以继续新建", 可新建: true };
+  }
+  // 防重：同一人同一客户同一号码 10 分钟内已确认过（同一张凭据重复点、连点两下）不再推第二次、不重复通知负责人（开着时靠台账行的 repeatChoice 挡，这里没有台账行）；换个号码不算重复
+  // 事务内另有一次同号判断，这里只是提前返回
+  if (await 窗内同号已推(me.id, p.c, p.kv, 现在)) return { ok: true, 提示: "这次咨询已经推给负责人了，不用重复点" };
+  const r = await 走重复咨询分支({ id: me.id, name: me.name }, p.c, `查重（${p.kt}）`, 现在, { ...规整材料(材料), 号码: p.kv });
+  for (const x of ["/customers", "/projects", "/leads"]) revalidatePath(x);
+  return { ok: true, 提示: r.提示 };
 }
 
 /** 已不在 = 没捞成：号码已不在回收站（被别人先捞回 / 已彻底删除），按 查 摆新结论，键上用提醒样式、不用成功样式 */

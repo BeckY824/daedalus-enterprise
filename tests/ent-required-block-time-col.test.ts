@@ -1,3 +1,4 @@
+import { 读全局样式 } from "./css-read";
 import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
 
@@ -17,7 +18,7 @@ describe("RequiredBlockTab 时间列", () => {
 
 describe("项目头部长名字", () => {
   it(".page-head h1 单行省略号（项目头部沿用，标记和星 flex:none 不被挤）", () => {
-    const css = readFileSync("src/app/globals.css", "utf8");
+    const css = 读全局样式();
     const 块 = /\.page-head h1 \{[^}]*\}/.exec(css)?.[0] ?? "";
     expect(块).toMatch(/text-overflow:\s*ellipsis/);
     expect(块).toMatch(/white-space:\s*nowrap/);

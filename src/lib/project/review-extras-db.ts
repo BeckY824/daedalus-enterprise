@@ -1,8 +1,10 @@
+import { 统计起算条件 } from "@/lib/enterprise/stats-start";
 import { prisma } from "@/lib/prisma";
 import { 未分类原因名 } from "@/lib/project/blocker-rules";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 看全部 } from "@/lib/team-scope";
 import { 企业版 } from "@/lib/enterprise/switch";
+import { 我超时未跟进们, 超时自动转开着 } from "@/lib/enterprise/reply-overdue";
 import { dayjs } from "@/lib/utils";
 import { 生效组织规则 } from "./org-rules-store";
 import { 项目回收日, 算超时要的, 超时成员线, 补回收起点留痕 } from "./db";
@@ -10,7 +12,7 @@ import { 字典of } from "./stage-dict";
 import { 首页卡条件, 即将逾期, 即将逾期紧筛 } from "./home-cards";
 import { 暂未跟进负责人们 } from "./home-cards-db";
 import { 卡点看板范围 } from "./blocker";
-import { 复盘待办计数 } from "./board-todos-db";
+import { 复盘待办计数, 复盘逾期按人of } from "./board-todos-db";
 import { 补项目去 } from "./customer-detail-direct";
 import { 仅记录用的 } from "./system-created";
 import { 待认领条件 } from "./pending-claim";
@@ -19,8 +21,8 @@ import { 客户显名, 显名列 } from "@/lib/enterprise/customer-title";
 import { 公海名打码 } from "@/lib/enterprise/phone-mask";
 type 谁 = { id: string; role: string };
 import {
-  负责人条件, 回收条们, 按节点数, 排卡点分布, 排客户分布, 算回款, 预警最多, 缺沟通最多,
-  type 回收提醒, type 预警行, type 缺沟通, type 卡点分布, type 复盘概况, type 客户分布,
+  负责人条件, 回收条们, 按负责人数, 按节点数, 排卡点分布, 排客户分布, 算回款, 预警最多, 缺沟通最多,
+  type 按人异常, type 回收提醒, type 预警行, type 缺沟通, type 卡点分布, type 复盘概况, type 客户分布,
 } from "./review-extras";
 
 /**
@@ -138,7 +140,9 @@ export async function 复盘概况of(
   now: ReturnType<typeof dayjs> = dayjs(),
 ): Promise<{ 概况: 复盘概况; 预警: 预警行[]; 分布: 卡点分布 }> {
   const 人 = 负责人条件(范围);
-  const 圈 = (w: object) => ({ AND: [w, ...(人 ? [人] : [])] });
+  // 统计起算日（T-0220）：建档在起算日前的不进在跟 / 待认领 / 回款；没设 = 不加条件
+  const 起算 = await 统计起算条件();
+  const 圈 = (w: object) => ({ AND: [w, ...(人 ? [人] : []), ...(起算 ? [起算] : [])] });
   const [在跟, 待认领, 计数, 分布, 钱们, 回公海, 规则] = await Promise.all([
     // 在跟：仅记录用的（X-147，还停在潜客培育）不算在推、不数；历史分析回填的照旧算（这一格从来就数它们，口径不跟着改）
     // 待认领（pending-claim.ts，E-564）不算在跟，下一行单列
@@ -168,4 +172,34 @@ export async function 复盘概况of(
     预警: 回公海.预警,
     分布,
   };
+}
+
+/**
+ * 「超时未跟进」的项目（业务负责人定的专有说法，P-转-36 / 41 / 48）：线索阶段、分给该销售后过了指定回复时间（没填的按分配时刻起算）仍没有跟进记录，
+ * 提醒已发出、链还在走的，含转满 3 次留在手里的。判定全走 我超时未跟进的（首页待办同一个函数，不另写一套）。
+ * 范围 = 看板的人 给的那一圈，不扩大；「超时自动转」开关没开 = null（界面写「—」）
+ */
+export type 超时未跟行 = { id: string; 名: string; 负责人id: string; 负责人: string; 回复时间: Date | null; 按分配: boolean; 分配于: Date | null };
+export async function 超时未跟项目of(范围: 范围): Promise<超时未跟行[] | null> {
+  if (!(await 超时自动转开着())) return null;
+  const 人 = 负责人条件(范围);
+  // 先圈出可能有的负责人（链还在走、提醒已发的线索），再逐人走判定函数
+  const 候选 = await prisma.project.findMany({
+    where: { AND: [{ phase: "线索", result: null, pooledAt: null, replyOverdue: { is: { stoppedAt: null, overdueAt: { not: null } } } }, ...(人 ? [人] : [])] },
+    select: { ownerId: true },
+    distinct: ["ownerId"],
+  });
+  const ids = 候选.map((x) => x.ownerId);
+  // 批量判（公共查询只跑一次，不再逐人并发各发一轮）
+  const [叫, 各人] = await Promise.all([叫们(ids), 我超时未跟进们(ids)]);
+  return ids.flatMap((id) => [...(各人.get(id) ?? [])].map((r) => ({ id: r.id, 名: r.name, 负责人id: id, 负责人: 叫.get(id) ?? "—", 回复时间: r.replyEndAt ?? r.replyStartAt, 按分配: r.按分配, 分配于: r.分配于 })));
+}
+
+/**
+ * 数据页签「按负责人」表的两列异常数（UI-03 2-一-3c）：逾期任务（任务页签「逾期」卡同口径）和超时未跟（见 超时未跟项目of，开关没开 = null）。
+ * 范围 = 表同一圈（看板的人 给的），不扩大。不跟导入批次走
+ */
+export async function 按人异常of(范围: 范围, 今: Date = new Date()): Promise<按人异常> {
+  const [逾期, 超时们] = await Promise.all([复盘逾期按人of(范围, dayjs(今)), 超时未跟项目of(范围)]);
+  return { 逾期, 超时: 超时们 ? 按负责人数(超时们.map((x) => ({ ownerId: x.负责人id }))) : null };
 }

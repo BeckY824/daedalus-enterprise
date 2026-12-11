@@ -285,9 +285,9 @@ describe("电话对教练藏（Q9）", () => {
 });
 
 describe("教练可兼别的角色（E-821 废 P-教练-09，权限取并集）", () => {
-  it("纯判定：兼销售、销管、渠运、市管、组员都能存；管理员一票否决照旧", () => {
+  it("纯判定：兼销售、销管、渠运、市管、组员都能存；管理员只兼销售、销管", () => {
     for (const r of ["sales", "sales_mgr", "channel_ops", "marketing_mgr", "project_ops"]) expect(角色组合问题(["coach", r])).toBeNull();
-    expect(角色组合问题(["admin", "sales"])).toBe("只读管理员不兼其他业务角色");
+    expect(角色组合问题(["admin", "marketing_mgr"])).toBe("管理员只能兼销售、销售管理，不兼其他业务角色");
     expect(角色组合问题(["coach", "director"])).toBeNull();
     expect(角色组合问题(["coach", "admin"])).toBeNull();
     expect(角色组合问题(["sales", "marketing_mgr"])).toBeNull();

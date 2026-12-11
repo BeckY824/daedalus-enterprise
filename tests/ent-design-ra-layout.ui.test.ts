@@ -1,7 +1,7 @@
 /**
  * 设计语言 R-A（11-22）复盘 · 卡点 排版门槛：超长数据下 1024 / 1280 / 1366 / 390 不横向溢出、按钮点得中。
  *
- *   看板：13 条待接受 + 处理中、已解决都空 → 空栏收窄（不是平均三等分）；9 个阻碍原因（含待审核、未分类）只露前 5 + 「其余 N 个」
+ *   看板：13 条待接受 + 处理中、已解决都空 → 三栏等宽（预览包 C · P3-2 起；原来空栏收窄）；9 个阻碍原因（含待审核、未分类）只露前 5 + 「其余 N 个」
  *   筛选：1366 一行；1024（内容区约 760）范围一行、四个下拉一行；390 同客户列表（L-A）：范围 + 重置一排，四个下拉两两一排摆在外面
  *   卡片：认领 / 我已完成 / ⋯ 点得中（elementFromPoint）；不在分栏（项目详情）时首行写状态
  *   「我已完成」框：提交键一直能点、最后一位写「我已完成，标为已解决」，没填的格子下一行红字、焦点到第一处；填好才交
@@ -9,6 +9,7 @@
  *   有筛选、三栏都空：整体收成一句「没有对得上筛选的卡点」+ 一颗「重置」（不三栏各写一遍）；390 范围分段 44 高
  * 内容区按真实页面算：≥768 左边留 232 侧栏（1024 时内容约 760），390 没有侧栏、底部留 AI 安全区。
  */
+import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
 import path from "node:path";
@@ -58,7 +59,7 @@ async function 打开(o: Record<string, unknown>, width: number): Promise<{ page
   const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
   await page.route("http://ent.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><div id='root'></div>" }));
   await page.goto("http://ent.test/overview?tab=block");
-  await page.addStyleTag({ path: path.resolve("src/app/globals.css") });
+  await page.addStyleTag({ content: 读全局样式() });
   await page.addScriptTag({ content: bundle });
   await page.evaluate((x) => (window as unknown as { __画: (o: unknown) => void }).__画(x), o);
   await page.locator("main > *").first().waitFor();
@@ -96,16 +97,16 @@ it.each([1024, 1280, 1366, 390])("看板 %ipx：超长数据不横向溢出；�
   } finally { await page.close(); }
 });
 
-it("1366：13 / 0 / 0 时空栏收窄，待接受那栏占大头（不是平均三等分）", async () => {
+it("1366：13 / 0 / 0 时三栏等宽（预览包 C · P3-2：不再空栏收窄、待接受占大头）", async () => {
   const { page } = await 打开({ 页: "block" }, 1366);
   try {
     const 宽 = async (s: string) => (await page.locator(`section[aria-label="${s}的卡点"]`).boundingBox())!.width;
     const [甲, 乙, 丙] = [await 宽("待接受"), await 宽("处理中"), await 宽("已解决")];
-    expect(甲).toBeGreaterThan(乙 * 2);
+    expect(Math.abs(甲 - 乙), `${甲} / ${乙} / ${丙}`).toBeLessThan(2);
     expect(Math.abs(乙 - 丙)).toBeLessThan(2);
-    // 待接受栏里卡片多列铺开
+    // 一栏只有 1/3 宽：卡片一列往下排，不并排
     const 顶 = await page.locator('section[aria-label="待接受的卡点"] .bk-card').evaluateAll(es => es.slice(0, 2).map(e => e.getBoundingClientRect().top));
-    expect(Math.abs(顶[0] - 顶[1])).toBeLessThan(2);
+    expect(顶[1]).toBeGreaterThan(顶[0]);
   } finally { await page.close(); }
 });
 

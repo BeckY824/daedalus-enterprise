@@ -11,6 +11,13 @@ import { 成员表项目数条件 } from "@/lib/project/pending-claim";
 import { 读组织规则 } from "@/lib/project/org-rules-store";
 import { 读卡点默认, 读卡点角色开关, 原因字典, 卡点权限 } from "@/lib/project/blocker";
 import { 企业版 } from "@/lib/enterprise/switch";
+import { 读本人接收 } from "@/lib/enterprise/receive-self";
+import { 我的回收暂停 } from "@/lib/enterprise/recycle-cap";
+import { 不能当负责人 } from "@/lib/owners";
+import { 市场判定开着 } from "@/lib/enterprise/market-judge";
+import { 扫库检测开着 } from "@/lib/enterprise/scan-query";
+import { 重复咨询沉睡开着 } from "@/lib/enterprise/repeat-sleep-switch";
+import { 待认领提醒开着 } from "@/lib/enterprise/pending-claim-remind";
 import { 新功能开着, 能力, 能力表 } from "@/lib/capability";
 import { 飞书登录凭据 } from "@/lib/enterprise/feishu-login";
 import { 能管回收站 } from "@/lib/enterprise/soft-delete";
@@ -21,6 +28,12 @@ import { 导出必填拦截Action } from "./required-block-actions";
 import { 日志范围of } from "@/lib/enterprise/log-scope";
 import { 读操作日志, 读必填拦截记录 } from "@/lib/enterprise/log-read";
 import { 查合并台账, 导出合并台账Action } from "./merge-ledger-actions";
+import type { 粘贴开关键 } from "@/lib/enterprise/paste-switches";
+import { 读库能力开关, 载入能力开关 } from "@/lib/capability-store";
+import { 直写功能键 } from "@/lib/agent/direct-write";
+import { 粘贴开关们, 粘贴开关值of } from "@/lib/enterprise/paste-switches";
+import { 查附件占比 } from "./attach-usage-actions";
+import { 能看附件占比 } from "@/lib/enterprise/attach-usage";
 import { 全部企业字典, 读分配谁能用 } from "@/lib/enterprise/dict";
 import { aiUsageThisMonth } from "@/lib/ai-usage";
 import { multiTenant } from "@/lib/tenant/context";
@@ -37,6 +50,7 @@ import { 读改权限, 能改设置, 谁能改的话, 能改时限的节点, typ
 import type { 组织架构 } from "./OrgTab";
 import { 计量开着 } from "@/lib/enterprise/credit-meter";
 import { 读月上限们 } from "@/lib/enterprise/credit-cap";
+import { 用量报表 } from "@/lib/enterprise/credit-usage-report";
 import { 读起算时刻 } from "@/lib/enterprise/since-readonly";
 import { 本月分配情况, 读不设配额, 读回收暂停区 } from "../leads/assign-actions";
 import { 读提成比例, 读按人提成比例, 能改提成比例 } from "@/lib/project/commission-db";
@@ -48,15 +62,26 @@ import { 读驻场暂缓, 暂缓概览 } from "@/lib/enterprise/tri-state-onsite
 import { beijingDay } from "@/lib/business-clock";
 import type { 客户回收设置 } from "./RecycleTab";
 import { 读历史起算显示 } from "@/lib/enterprise/reply-overdue";
+import { 读统计起算日 } from "@/lib/enterprise/stats-start";
 import { 带缓存读授权 } from "@/lib/capability-license";
 import { 整理授权信息 } from "@/lib/license-view";
 
 /**
- * 设置的正文（服务端组件，负责取数）。**两条路由共用它**：
- *   /settings                  —— 整页（刷新、深链、桌面端菜单 ⌘, 走这条）
- *   @modal/(.)settings         —— 应用内点开时把同一份正文装进浮层（Next 的拦截路由）
- * 取数只写一遍，两边永远一致。
+ * 设置的正文（服务端组件，负责取数）。/settings 整页用它（12-07 起设置不再有浮层）。
  */
+/**
+ * 首页粘贴聊天 4 项 + 飞书入站总入口现在开着没：读库，读法按各自默认（paste-switches.ts）。
+ * 直写要过授权层才算真生效（同 main 原开关总览：新功能开着(直写功能键)）；库里开了、授权没含 → 显示关并标「授权未含」。
+ */
+async function 粘贴开关现值() {
+  const 库 = await 读库能力开关();
+  await 载入能力开关().catch(() => {}); // 进程缓存刷到最新，「直写实际生效」才和业务读法同一份
+  const 值 = Object.fromEntries(粘贴开关们.map((x) => [x.k, 粘贴开关值of(x.k, 库)])) as Record<粘贴开关键, boolean>;
+  const 直写授权未含 = 值.paste_direct_write && !新功能开着(直写功能键);
+  值.paste_direct_write = 新功能开着(直写功能键);
+  return { 值, 直写授权未含 };
+}
+
 export default async function SettingsBody() {
   const me = await requireUser();
 
@@ -166,7 +191,7 @@ export default async function SettingsBody() {
         Promise.all(规则名们.map(async (n) => [n, await 规则开着(n)] as const)).then((xs) => Object.fromEntries(xs) as Record<(typeof 规则名们)[number], boolean>),
         getSetting<unknown>(字段权限key).then(规整字段配置),
         // 「线索分配」规则关着时是 null，那一块不出现
-        本月分配情况(),
+        本月分配情况(true),
         读改权限(),
         // 规则里的「不设配额」选项：规则关着是 null
         读不设配额(),
@@ -206,13 +231,17 @@ export default async function SettingsBody() {
   };
   // 企业版选项字典（分配方式、回收原因……）也放在项目模式这一栏。分配 / 回收 / 转让 / 判无效的记录里存的是当时的叫法（文字），
   // 改名、停用、删都不动旧记录，所以用的人记 0
-  const 企业选项 = 项目设置底 && (await 全部企业字典());
+  // E-1026：企业选项卡归「业务配置」栏，不再依赖项目模式开关，单独读（能进设置的人；不是企业版 全部企业字典 返回 null）
+  const 企业选项 = !只个人 ? await 全部企业字典() : null;
+  const 企业选项块 = 企业选项
+    ? {
+        各类: Object.fromEntries(Object.entries(企业选项).map(([k, xs]) => [k, xs.map((x) => ({ id: x.id, name: x.name, active: x.active, 用的人: 0 }))])),
+        谁能用配置: await 读分配谁能用(),
+        挡: 挡("字典"),
+      }
+    : null;
   const 项目设置 = 项目设置底 && {
     ...项目设置底,
-    企业选项: 企业选项
-      ? Object.fromEntries(Object.entries(企业选项).map(([k, xs]) => [k, xs.map((x) => ({ id: x.id, name: x.name, active: x.active, 用的人: 0 }))]))
-      : null,
-    分配谁能用: 企业选项 ? await 读分配谁能用() : undefined,
     挡: { 字典: 挡("字典"), 持有上限: 挡("持有上限"), 节点时限: 挡("节点时限"), 必填字段: 挡("必填字段"), 阶段规则: 挡("阶段规则") },
     // 节点时限能改的话再按节点拆（销售管理只改潜客培育……），和服务端 挡时限改动 同一套
     时限节点: org && 改权限 ? 能改时限的节点(org, me, 改权限) : undefined,
@@ -221,6 +250,12 @@ export default async function SettingsBody() {
   const 起算时刻 = 企业版() && org && !只个人 ? await 读起算时刻() : undefined;
   // 「历史数据起算日期」「生效时刻」（E-572）：只读两个 Setting，北京时间显示
   const 历史起算 = org ? await 读历史起算显示() : null;
+  // 四个单键开关（原「开关总览」里的入口，12-09 补回组织架构栏）：只给能改后台设置的系统管理员
+  const 粘贴现 = org && 可改 ? await 粘贴开关现值() : null;
+  const 功能开关 = org && 可改 && 粘贴现
+    ? { market_judge: await 市场判定开着(), scan_detect: await 扫库检测开着(), repeat_sleep_assign: await 重复咨询沉睡开着(), pending_claim_remind: await 待认领提醒开着(), ...粘贴现.值 }
+    : null;
+  const 统计起算 = org ? await 读统计起算日() : undefined;
   const 开票原文 = org && 开关 && 字段权限 && 改权限 && !只个人 ? 名单原文ids((await prisma.setting.findUnique({ where: { key: 可标已开票键 }, select: { value: true } }))?.value) : [];
   const 组织架构: 组织架构 | null = org && 开关 && 字段权限 && 改权限 && !只个人
     ? (() => {
@@ -252,7 +287,10 @@ export default async function SettingsBody() {
           回收上限,
           回收暂停们: 规则关着的暂停们,
           线索不设配额: 不设配额,
+          功能开关,
+          直写授权未含: 粘贴现?.直写授权未含 ?? false,
           历史起算: 历史起算 ?? undefined,
+          统计起算,
           市场部门: 市场部门 ?? null,
           市场单设: 市场单设 ?? [],
           只看某人: Object.fromEntries(org.只看某人 ?? []),
@@ -317,9 +355,17 @@ export default async function SettingsBody() {
   // 成员月上限（二阶段 8.2）：只有点数计量开着（授权写了点数，只有企业版会有授权）才下发，c2 现状（没授权）不出这一列
   const 月上限们 = 可看 && 计量开着() ? await 读月上限们().catch(() => ({} as Record<string, number>)) : null;
 
+  // AI 用量「人 × 功能 × 天」（T-0208）：只有点数计量开着、且能进 AI 接入页签的人才查；天按北京日，时钟这里注入
+  const 用量明细 = 企业版() && 计量开着() && 可看 ? await 用量报表(new Date()) : undefined;
+  // 接收设置·本人开关（E-1141）：企业版里能当负责人的人才有这一栏；管理员暂停（回收次数满）另标出来，本人开关解不开
+  const 接收设置 = 企业版() && !(await 不能当负责人(me.id))
+    ? { ...(await 读本人接收(me.id)), 管理员暂停: !!(await 我的回收暂停(me.id)) }
+    : null;
   return (
     <SettingsView
+      接收设置={接收设置}
       项目设置={项目设置 && { ...项目设置, 能改提成比例: !!项目设置.提成比例 && 能改提成比例(me, org), 导出拦截: 企业版() && 能导入 ? 导出必填拦截Action : undefined, 试算必填: 企业版() ? 试算必填Action : undefined, 回退: 回退卡 }}
+      企业选项块={企业选项块}
       组织架构={组织架构}
       客户回收={客户回收}
       me={me}
@@ -349,6 +395,7 @@ export default async function SettingsBody() {
       llm={llm}
       business={business}
       aiUsage={aiUsage}
+      用量明细={用量明细}
       机器={机器}
       logs={logs.map(成日志行)}
       销管看日志={销管看日志}
@@ -356,6 +403,8 @@ export default async function SettingsBody() {
       导出记录={导出日志 && 导出日志.map(成日志行)}
       /* 合并台账（12-02）：只给系统管理员（是总管理 = 是系统管理员），动作里再判一遍；勾了「不管设置」的跟着「可进」走 */
       合并台账={企业版() && 可进 && 是总管理(me, 权限org) ? { 查: 查合并台账, 导出: 导出合并台账Action } : null}
+      /* 附件占比（二阶段 5.2）：开关显式开 + 系统管理员；动作里再判一遍 */
+      附件占比={可进 && (await 能看附件占比(me, 权限org)) ? { 查: 查附件占比 } : null}
       users={(只个人 ? [] : users).map((u) => ({
         id: u.id,
         name: u.name,

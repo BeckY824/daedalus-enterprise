@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Button, Dropdown, Input, Modal } from "antd";
+import { InfoTip } from "@/components/SchemeC";
 import SaveButton from "@/components/SaveButton";
 import { MoreOutlined } from "@ant-design/icons";
 import type { 三态条, 三态条按钮 } from "@/lib/enterprise/tri-state-detail";
@@ -58,20 +59,24 @@ export default function TriStateBar({ 条, customerId, 开客户转让 }: { 条:
     }
   };
   const 钮 = (b: 三态条按钮, cls?: string) => (
-    <Button key={b.动作} size="small" type={b.主 ? "primary" : "default"} className={cls} title={b.说明} onClick={() => 点(b)}>{b.字}</Button>
+    <Button key={b.动作} size="small" type={b.主 ? "primary" : "default"} className={cls} aria-label={`${b.字}：${b.说明}`} onClick={() => 点(b)}>{b.字}</Button>
   );
 
   return (
     <div className={`tri-bar ${标签色[条.状态]}`} data-testid="tri-state-bar" role="status">
       <div className="tri-row">
         <span className={`tri-st ${标签色[条.状态]}`}>{三态显示名(条.状态)}</span>
-        <span className="tri-tx" title={条.悬停}>{条.文字}</span>
+        <span className="tri-tx">{条.文字}</span>
+        {/* 方案 C（12-07）：旁注、原因句、规则说明不再占第二行，收进「处理规则 ⓘ」浅色磨砂浮层 */}
+        {(条.旁注 || 条.原因句 || 条.悬停) && (
+          <InfoTip label="处理规则" testid="tri-state-rules" text={<>{[条.悬停, 条.旁注, 条.原因句].filter(Boolean).map((t, i) => <div key={i} data-testid={t === 条.旁注 ? "tri-state-aside" : t === 条.原因句 ? "tri-state-why" : undefined}>{t}</div>)}</>} />
+        )}
         <span className="tri-sp" />
         {钮们.length > 0 && (
           <span className="tri-acts">
             {次.map((b) => 钮(b, "tri-sec"))}
             {次.length > 0 && (
-              <Dropdown trigger={["click"]} menu={{ items: 次.map((b) => ({ key: b.动作, label: <span title={b.说明}>{b.字}</span>, onClick: () => 点(b) })) }}>
+              <Dropdown trigger={["click"]} menu={{ items: 次.map((b) => ({ key: b.动作, label: <span>{b.字}</span>, onClick: () => 点(b) })) }}>
                 <Button size="small" className="tri-more" icon={<MoreOutlined />} aria-label="更多">更多</Button>
               </Dropdown>
             )}
@@ -79,8 +84,6 @@ export default function TriStateBar({ 条, customerId, 开客户转让 }: { 条:
           </span>
         )}
       </div>
-      {条.旁注 && <div className="tri-aside" data-testid="tri-state-aside" title={条.旁注}>{条.旁注}</div>}
-      {条.原因句 && <div className="tri-why" data-testid="tri-state-why" title={条.原因句}>{条.原因句}</div>}
       {框 && (
         <Modal
           open

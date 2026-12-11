@@ -3,6 +3,7 @@
  * 拿到线索（自建、自领、分配、转来）后 30 分钟提醒、60 分钟再提醒、90 分钟收回，X = 收回时刻；夜间 / 周末 / 节假日顺延到下一个工作日 08:00 起接着数。
  * 建档首条够格 = 有效，不出提示；无效才出。
  */
+import { 读全局样式 } from "./css-read";
 import { describe, it, expect, beforeEach, afterEach, afterAll, vi } from "vitest";
 
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
@@ -179,14 +180,14 @@ describe("建档 / 领取成功后的限时提示（E-577）", () => {
   });
 
   it("提示落在建档向导底栏上面那条（role=status 的 pj-wiz-after）：长句折行不横滚（窄屏 390 / 1024 同一条样式）", () => {
-    const css = readFileSync("src/app/globals.css", "utf8");
+    const css = 读全局样式();
     const 行 = css.split("\n").find((l) => l.startsWith(".pj-wiz-after {")) ?? "";
     expect(行).toContain("overflow-wrap: anywhere");
     expect(行).not.toMatch(/white-space:\s*nowrap/);
   });
 
   it("撤销条带限时那句：折行不截断（钟点不被吃掉）、不上红色", () => {
-    const css = readFileSync("src/app/globals.css", "utf8");
+    const css = 读全局样式();
     const 行 = css.split("\n").find((l) => l.startsWith('.undo-bar[data-wrap] .undo-t')) ?? "";
     expect(行).toContain("white-space: normal");
     expect(行).not.toContain("danger");

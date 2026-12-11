@@ -9,6 +9,7 @@
  *
  * 外面的结构照 HC-1 的一张纸（.cli-paper 框里滚），里面是真 TurnView + 真 StreamMarkdown；任务表、建议卡、背调、扣次数打桩。
  */
+import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
 import path from "node:path";
@@ -99,7 +100,7 @@ async function 开(宽: number): Promise<{ page: Page; errors: string[]; close: 
     : `<div class='shell'><nav style='width:220px;flex:none'></nav><aside class='pane' style='width:232px'></aside><main class='main app-content' style='padding:22px 26px'><div class='page-fade' id='root' style='max-width:1720px;margin:0 auto'></div></main></div>`;
   await page.route("http://hc2a.test/**", (r) => r.fulfill({ contentType: "text/html", body: `<!doctype html><html><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><body style='margin:0'>${壳}</body></html>` }));
   await page.goto("http://hc2a.test/dashboard");
-  await page.addStyleTag({ path: path.resolve("src/app/globals.css") });
+  await page.addStyleTag({ content: 读全局样式() });
   await page.addScriptTag({ content: bundle });
   await page.evaluate(([轮, 任务]) => { (window as unknown as { __jobs: unknown }).__jobs = 任务; (window as unknown as { __画: (el: Element, t: unknown) => void }).__画(document.getElementById("root")!, 轮); }, [轮们, 任务们] as const);
   await page.locator(".cli-turn .cli-bar").first().waitFor({ state: "attached" });
@@ -273,3 +274,30 @@ it("C8 触屏 390：每轮操作行常显、钮 44；页面不横滚", async () 
     expect(errors).toEqual([]);
   } finally { await close(); }
 });
+
+for (const 宽 of [1366, 390]) {
+  it(`首页定稿 对话态（${宽}）：键值块浅雾灰底无表格线、用户气泡浅灰、助手回答无灰气泡、涉及客户胶囊、操作行时间靠右、不溢出`, async () => {
+    const { page, errors, close } = await 开(宽);
+    try {
+      const 格线 = await page.locator(".cli-turn:nth-child(3) .md-table").first().evaluate((t) => {
+        const 线 = (e: Element) => ["Top", "Right", "Bottom", "Left"].some((s) => parseFloat(getComputedStyle(e)[`border${s}Width` as "borderTopWidth"]) > 0);
+        return [...t.querySelectorAll("th, td")].filter(线).length;
+      });
+      expect(格线, "键值块里没有表格线").toBe(0);
+      const 块 = await page.locator(".cli-turn:nth-child(3) .md-tw").first().evaluate((e) => [getComputedStyle(e).backgroundColor, parseFloat(getComputedStyle(e).borderTopLeftRadius)]);
+      expect(块[0]).not.toBe("rgba(0, 0, 0, 0)");
+      expect(块[1]).toBeGreaterThan(0);
+      const 灰 = await page.evaluate(() => { const d = document.createElement("i"); d.style.color = "var(--sc-mist)"; document.body.append(d); const c = getComputedStyle(d).color; d.remove(); return c; });
+      const 蓝 = await page.evaluate(() => { const d = document.createElement("i"); d.style.color = "var(--brand-bg)"; document.body.append(d); const c = getComputedStyle(d).color; d.remove(); return c; });
+      const 泡 = await page.locator(".cli-bubble").first().evaluate((e) => getComputedStyle(e).backgroundColor);
+      expect(泡).toBe(灰);
+      expect(泡).not.toBe(蓝);
+      expect(await page.locator(".cli-ai-bub").first().evaluate((e) => getComputedStyle(e).backgroundColor)).toBe("rgba(0, 0, 0, 0)");
+      expect(await page.locator(".cli-turn:nth-child(1) .cli-inv-i").first().evaluate((e) => parseFloat(getComputedStyle(e).borderTopLeftRadius))).toBeGreaterThan(10);
+      const 时 = await page.locator(".cli-turn:nth-child(1) .cli-bar-t").evaluate((e) => ({ 右: Math.round(e.getBoundingClientRect().right), 条右: Math.round(e.closest(".cli-bar")!.getBoundingClientRect().right) }));
+      expect(时.右).toBe(时.条右);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+      expect(errors).toEqual([]);
+    } finally { await close(); }
+  });
+}

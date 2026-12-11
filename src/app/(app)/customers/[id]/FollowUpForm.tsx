@@ -163,7 +163,8 @@ export default function FollowUpForm({
 }: {
   open: boolean;
   onClose: () => void;
-  onSaved: () => void;
+  /** 新记一条保存成功时带上新沟通的 id（记录页用它就地读回这一条，沟通记录计数立即 +1；改旧的不带） */
+  onSaved: (新id?: string) => void;
   /** 记录页上给定；跟进页上不给，改由表单第一格挑 */
   customerId?: string;
   /** 不给 customerId 时预填的那一位（从某位客户带过来的） */
@@ -669,7 +670,7 @@ export default function FollowUpForm({
     if (推) 话们.push({ 话: 推 });
     // 顺手完成那条到期计划：记录页上提示由它出（带撤销、排下一次）
     if (要收口 && 完成了计划) {
-      收尾.current = () => { onSaved(); 完成了计划(要收口, true); };
+      收尾.current = () => { onSaved(record?.id ? undefined : res.id); 完成了计划(要收口, true); };
     } else if (!挑人 || !名) {
       if (要收口) void window.desktopReminders?.刷新();
       if ("待办id" in res && res.待办id) {
@@ -678,16 +679,15 @@ export default function FollowUpForm({
         话们.push({ 话: "也加进了待办——到点会提醒你" });
       }
       if (!record?.id && "领取了" in res && res.领取了) 话们.push({ 话: "已领取，这位现在归你了" });
-      收尾.current = () => onSaved();
+      收尾.current = () => onSaved(record?.id ? undefined : res.id);
     } else {
-      // 跟进页上挑人记的：人留在原地（新的那行会亮一下）；顺手完成了计划的，底部撤销条给撤销完成 + 去他记录页（沟通本身不撤，P-沟通-01）
+      // 跟进页上挑人记的：人留在原地（新的那行会亮一下）；顺手完成了计划的，顶部撤销条给撤销完成 + 去他记录页（沟通本身不撤，P-沟通-01）
       if (要收口) void window.desktopReminders?.刷新();
       收尾.current = () => {
-        onSaved();
+        onSaved(record?.id ? undefined : res.id);
         if (!要收口) return;
         showUndo({
           话: `沟通已记下，计划「${要收口.subject}」一并完成`,
-          毫秒: 6000,
           撤销: async () => {
             const u = await completePlan(要收口.id, false).catch((出错) => ({ ok: false as const, error: 动作出错话(出错, "没撤销成，请稍后重试") }));
             void window.desktopReminders?.刷新();
@@ -736,11 +736,11 @@ export default function FollowUpForm({
     提醒未计入(res);
     if (短) 话们.push({ 话: 短 });
     if ("下次计划id" in res && res.下次计划id && 下次) 话们.push({ 话: `下次回访排在 ${下次.format("M 月 D 日")}` });
-    if (要收口 && !只读 && 完成了计划) 收尾.current = () => { onSaved(); 完成了计划(要收口, true); };
+    if (要收口 && !只读 && 完成了计划) 收尾.current = () => { onSaved(res.id); 完成了计划(要收口, true); };
     else {
       if (要收口 && !只读) 话们.push({ 话: `计划「${要收口.subject}」一并完成` });
       if (("下次计划id" in res && res.下次计划id) || 要收口) void window.desktopReminders?.刷新();
-      收尾.current = () => onSaved();
+      收尾.current = () => onSaved(res.id);
     }
     存后说(话们);
     return { ok: true };

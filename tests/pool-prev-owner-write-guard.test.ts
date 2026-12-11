@@ -37,6 +37,7 @@ const 字面量总数: Record<string, { 总: number; 无主留痕?: number }> = 
   "src/lib/owner-log-db.ts": { 总: 6 },
   "src/lib/enterprise/pool-owner-backfill.ts": { 总: 1 },
   "src/lib/enterprise/pool-link.ts": { 总: 2 },
+  "src/lib/enterprise/owner-fix-e1157.ts": { 总: 1 },
   "src/lib/enterprise-import/apply.ts": { 总: 2 },
 };
 const 写: Record<string, { 形态: 形态[]; 放回人: RegExp; 放回人次数: number }> = {
@@ -78,6 +79,7 @@ const 写: Record<string, { 形态: 形态[]; 放回人: RegExp; 放回人次数
 };
 /** 只通过 记转让 / 记换负责人 写，次数钉死，必须真的调到它们 */
 const 走公共写法: Record<string, { re: RegExp; n: number }> = {
+  "src/lib/enterprise/owner-fix-e1157.ts": { re: /(记转让|记换负责人)\([^\n]*"pool-release"/g, n: 1 }, // E-1157 退公海在事务里：记转让 pool-release 内部写 poolPrevOwnerId；回滚按快照还原该列
   "src/lib/enterprise/pool-link.ts": { re: /(记转让|记换负责人)\([^\n]*"pool-release"/g, n: 2 },
   "src/lib/enterprise-import/apply.ts": { re: /记换负责人\([^\n]*"pool-release"/g, n: 1 },
 };
@@ -85,6 +87,7 @@ const 豁免: Record<string, string> = {
   "scripts/ent-x147-record-only-backfill.ts": "一次性导入脚本（已跑完）：直接插 pool-release 且 fromOwnerId 恒为 null，新列默认就是 null，值一致",
 };
 const 读 = new Set([
+  "src/app/(app)/customers/query.ts",
   "scripts/backfill-direct-assign-202611.cjs",
   "scripts/check-invariants.mjs",
   "src/app/(app)/customers/[id]/history-data.ts",
@@ -122,6 +125,8 @@ const 读 = new Set([
   "src/lib/project/pool-owner.ts",
   "src/lib/project/review-card.ts", // 只读节点日志里的 pool-release 翻成「放回公海」文字，不写
   "src/lib/project/recycle-count.ts",
+  "src/lib/enterprise/why-qa-core.ts", // 「为什么？」纯函数：只把留痕种类枚举转成句子，不写
+  "src/app/(app)/customers/[id]/history-why-actions.ts", // 「为什么？」只读留痕，不写
   "src/lib/project/review-card.ts", // 复盘卡：只读最近一条 pool-release 判原负责人回避，不写
 ]);
 
@@ -259,6 +264,7 @@ describe("每处写 pool-release 都要同时写 poolPrevOwnerId（迁移 202612
       "src/lib/offboard-move.ts": 1,
       "src/lib/enterprise-import/project-target.ts": 2,
       "src/lib/enterprise/pool-undo.ts": 1,
+      "src/lib/enterprise/owner-fix-e1157.ts": 1, // E-1157 退公海在事务里（回滚走 owner-fix-snap.ts 按快照还原，不在这里写 pooledAt）
     };
     const 实际: Record<string, number> = {};
     for (const f of 扫(path.join(ROOT, "src"))) {

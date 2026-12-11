@@ -7,6 +7,7 @@
  *   - 设置 → 组织规则里有「销售主动放弃线索（豁免）」，默认关；手机 390 宽设置浮层里规则说明正常换行、不横滚（11-21 用户截图）
  *   - 从通知带 ?giveup=1 打开（11-21）：能放弃 = 自动弹放弃框；点不了 / 不给 / 不是这一条 = 弹一句为什么；弹过去掉参数
  */
+import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { 补全动作桩 } from "./helpers/action-stubs";
 import { build, type Plugin } from "esbuild";
@@ -44,12 +45,13 @@ const plugin = (导航 = 简导航): Plugin => ({ name: "giveup", setup(b) {
   stub(/^\.\/giveup-actions$/, 补全动作桩("src/app/(app)/projects/[id]/giveup-actions.ts",
     "export const 放弃线索Action=async(...a)=>{(window.__调用||(window.__调用=[])).push(a);return window.__回||{ok:true,接手人:'乙'}};" +
     "export const 放弃说明Action=async(id)=>{(window.__问||(window.__问=[])).push(id);return window.__说明||{可:false,话:'你已经在这条线索（这位客户）上记过有效沟通，不能放弃了'}};"));
-  stub(/^\.\/LeadAssignCard$/, "export default function C(){return null}");
-  stub(/^\.\/FeishuConnectCard$/, "export default function F(){return null}");
-  stub(/^\.\/FeishuPushSwitch$/, "export default function P(){return null}");
-  stub(/^\.\/OrgSyncCard$/, "export default function S(){return null}");
-  stub(/^\.\/org-actions$/, 补全动作桩("src/app/(app)/settings/org-actions.ts", `const f=${空跑};export const 建部门=f,改部门=f,删部门=f,设字段权限=f,设改权限=f,设市场部门=f,设只看某人=f,设回收站副手=f,设成员=f,设规则=f;`));
-  stub(/^\.\.\/leads\/assign-actions$/, `export const 设不设配额=${空跑};export const 设扫库检测=${空跑};export const 设重复咨询自动落定=${空跑};export const 读线部门设置=async()=>({设的:{内贸:[],外贸:[]},还没勾:[],能改:true});export const 设线部门=${空跑};`);
+  stub(/^\.\.?\/LeadAssignCard$/, "export default function C(){return null}");
+  stub(/^\.\.?\/FeishuConnectCard$/, "export default function F(){return null}");
+  stub(/^\.\.?\/FeishuPushSwitch$/, "export default function P(){return null}");
+  stub(/^\.\.?\/OrgSyncCard$/, "export default function S(){return null}");
+  stub(/^\.\.?\/org-actions$/, 补全动作桩("src/app/(app)/settings/org-actions.ts", `const f=${空跑};export const 建部门=f,改部门=f,删部门=f,设字段权限=f,设改权限=f,设市场部门=f,设只看某人=f,设回收站副手=f,设成员=f,设规则=f;`));
+  stub(/^\.\.\/paste-switch-actions$/, `export const 设粘贴开关=${空跑};`);
+  stub(/^(\.\.\/)+leads\/assign-actions$/, `export const 设不设配额=${空跑};export const 设扫库检测=${空跑};export const 设重复咨询自动落定=${空跑};export const 读线部门设置=async()=>({设的:{内贸:[],外贸:[]},还没勾:[],能改:true});export const 设线部门=${空跑};export const 设重复咨询沉睡自动分配=${空跑};export const 设待认领提醒=${空跑};export const 设市场判定=${空跑};`);
   b.onLoad({ filter: /.*/, namespace: "fixture" }, a => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
 } });
 const 打包 = async (contents: string, 导航?: string) => (await build({
@@ -97,7 +99,7 @@ async function open(入口: 入口 | undefined, o: { width?: number; 有验证?:
   const page = await browser.newPage({ viewport: { width, height: 800 } }); page.setDefaultTimeout(5000);
   const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
   await page.route("http://giveup.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
-  await page.goto(`http://giveup.test${o.地址 ?? "/"}`); await page.addStyleTag({ path: path.resolve("src/app/globals.css") }); await page.addScriptTag({ content: o.包 ?? bundle });
+  await page.goto(`http://giveup.test${o.地址 ?? "/"}`); await page.addStyleTag({ content: 读全局样式() }); await page.addScriptTag({ content: o.包 ?? bundle });
   await page.evaluate(x => (window as unknown as { __render: (x: unknown) => void }).__render(x), { 入口, 有验证: !!o.有验证, 浮层: !!o.浮层 });
   return { page, errors };
 }

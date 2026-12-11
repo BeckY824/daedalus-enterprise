@@ -9,7 +9,7 @@ import { 能往项目记沟通, 能记售后回访 as 能记售后回访of } fro
 import { 只读客户 } from "@/lib/team-scope";
 import type { SessionUser } from "@/lib/auth";
 import { 项目收藏了吗 } from "@/lib/favorites";
-import { 回收认的最近跟进, 能管项目, 能改项目下一步时间, 能加组员, 能改组员, 能放回公海, 能改节点, 上级只推, 往前推不给, 直属才推, 角色字典, 异常类别字典, 能进公海的阶段, 看得到的客户, 露客户, 读必填数据, 自动推得到, 超时成员线, 超时线 } from "@/lib/project/db";
+import { 回收认的最近跟进, 能管项目, 能改项目下一步时间, 能加组员, 能改组员, 能申请入组, 入组申请状态, 申请已过期, 能放回公海, 能改节点, 上级只推, 往前推不给, 直属才推, 角色字典, 异常类别字典, 能进公海的阶段, 看得到的客户, 露客户, 读必填数据, 自动推得到, 超时成员线, 超时线 } from "@/lib/project/db";
 import { 项目按必填走, 节点推进管, 节点必填, 还差, 有效沟通还差, 必填叫法, 项目来源有值, 所属联系人缺联系方式, type 必填数据 } from "@/lib/project/required";
 import { 负责人候选 } from "@/lib/owners";
 import { 企业版 } from "@/lib/enterprise/switch";
@@ -427,6 +427,8 @@ export async function 读项目详情(me: SessionUser, id: string, 选项?: { �
     // 线索流失拆出的两类（P-界面-66，同看板列）：结局是线索流失才现算（lost-split.ts 一批三句 + 字典一句），其他线索流失不带
     ...(企业 && !占位 && p.result === "线索流失" ? await 流失细分of(p) : {}),
     已立项天数: 已立项天数(p.createdAt),
+    // 当前节点停了几天：从最近一次节点变更（超时自动转那行不算，同回收起点）按自然日数，没有变更就从建项目那天
+    节点停留天数: 已立项天数(超时起点(p.createdAt, 概况 ? 概况.回收起点留痕 : p.logs.find((l) => !是超时自动转痕(l))?.at)),
     ...(能改 ? { 渠道们: await 可选渠道们(p.channelId) } : {}),
     aiEnabled: (能记沟通 || 能记售后回访) && 露 ? await llmEnabled() : false,
     // 项目级别、所在地（P11 定稿 -2 版，迁移 093）：级别是项目自己的，都给看；所在地跟客户资料一样，公海里同事客户的项目没领之前不给
@@ -583,10 +585,10 @@ export async function 读项目详情(me: SessionUser, id: string, 选项?: { �
     放回的是我: 公海 && (最近放回 ? 最近放回.userId === me.id : 上一任 === me.id),
     balanceSettled: p.balanceSettled, balanceSettledBy: 叫(p.balanceSettledById), balanceSettledAt: p.balanceSettledAt?.toISOString() ?? null,
     acceptancePassed: p.acceptancePassed, acceptancePassedBy: 叫(p.acceptancePassedById), acceptancePassedAt: p.acceptancePassedAt?.toISOString() ?? null,
-    // 已开票（12-15 第三批）：企业版才有；能不能勾 / 取消按 lib/project/invoiced.ts（服务端 勾已开票 再判一遍）
-    ...(企业 ? { 已开票: await 已开票格of(me, org, p, 叫(p.invoicedById)) } : {}),
+    // 已开票（12-15 第三批）：企业版才有；创建人只读不下发（E-1122，和金额同类，记录里还带负责人名）；能不能勾 / 取消按 lib/project/invoiced.ts（服务端 勾已开票 再判一遍）
+    ...(企业 && !创建只读 ? { 已开票: await 已开票格of(me, org, p, 叫(p.invoicedById)) } : {}),
     // 金额待核（E-658 二）：企业版才有；角标谁都看得到，切换只给系统管理员（服务端 切金额待核 再判一遍）
-    ...(企业 ? { 金额待核: { 待核: p.amountPending, 能切: 能切金额待核(me, org) } } : {}),
+    ...(企业 && !创建只读 ? { 金额待核: { 待核: p.amountPending, 能切: 能切金额待核(me, org) } } : {}),
     logs: p.logs.map((l) => ({
       id: l.id, at: l.at.toISOString(), who: 叫(l.userId)!,
       from: l.fromNode ? { phase: l.fromPhase ?? "", node: l.fromNode, result: l.fromResult } : null,
@@ -614,7 +616,14 @@ export async function 读项目详情(me: SessionUser, id: string, 选项?: { �
         };
       })
       .sort((a, b) => b.occurredAt.localeCompare(a.occurredAt)),
-    members: p.members.map((m) => ({ id: m.id, userId: m.userId, name: 叫(m.userId)!, roleId: m.roleId, inviteStatus: m.inviteStatus })),
+    // 入组申请（APPLYING）不算组员，不进名单；负责人在名单上方另看到「待批申请」
+    members: p.members.filter((m) => m.inviteStatus !== 入组申请状态).map((m) => ({ id: m.id, userId: m.userId, name: 叫(m.userId)!, roleId: m.roleId, inviteStatus: m.inviteStatus })),
+    ...(企业 && !公海 && p.ownerId === me.id && p.members.some((m) => m.inviteStatus === 入组申请状态 && !申请已过期(m.createdAt))
+      ? { 待批申请: p.members.filter((m) => m.inviteStatus === 入组申请状态 && !申请已过期(m.createdAt)).map((m) => ({ id: m.id, name: 叫(m.userId)!, createdAt: m.createdAt.toISOString() })) } : {}),
+    // 负责人已邀请我（INVITED）：不再显示「申请入组」，改提示去同意邀请
+    ...(企业 && p.members.some((m) => m.userId === me.id && m.inviteStatus === "INVITED") ? { 我被邀请: true } : {}),
+    ...(企业 && !p.members.some((m) => m.userId === me.id && m.inviteStatus === "INVITED") && 能申请入组(me, p, org, 已加入.includes(me.id))
+      ? { 能申请入组: true, ...(p.members.some((m) => m.userId === me.id && m.inviteStatus === 入组申请状态 && !申请已过期(m.createdAt)) ? { 我申请中: true } : {}) } : {}),
     提成,
     底价提示,
     ...(联系人附件 ? { 联系人附件 } : {}),

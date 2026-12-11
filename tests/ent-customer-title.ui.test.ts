@@ -5,6 +5,7 @@
  *   详情页头：抬头一行省略、title 全文，页面不横滚。
  * 渲染的是真的 CustomersView / RecordView + globals.css，服务端动作换成桩（桩照抄 ent-cust-list-columns / ent-customer-detail-scroll 两份）
  */
+import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
 import path from "node:path";
@@ -19,6 +20,7 @@ const 列表桩: Plugin = { name: "customer-title-list-boundaries", setup(b) {
   stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){},push(u){window.__push=u;if(window.__服务端换)setTimeout(()=>window.__设板(b=>!b),60)},replace(){},prefetch(){}});export const usePathname=()=>location.pathname;export const useSearchParams=()=>new URLSearchParams();");
   stub(/^next\/link$/, "export default function L({prefetch,...p}){return <a {...p}/>}");
   stub(/^\.\/ImportDrawer$/, "export default function D({open}){return <div data-testid='import-drawer' data-open={String(open)}/>}");
+  stub(/follow-ups\/plans\/PlansDrawer$/, "export default function P(){return null}");
   stub(/^\.\/export-client$/, "export const 完整导出=async()=>({ok:true});");
   stub(/^\.\/pool-actions$/, `const f=${空跑};export const 放进公海=async(ids)=>{window.__放=ids;return{ok:true,updated:1,unchanged:0,没权限:ids.length-1}},领取=f,分配公海=f,撤销公海=f,退回原因选项=async()=>[];`);
   stub(/^@\/app\/\(app\)\/demo-data$/, "export const 查演示数据状态=async()=>({可灌:false,可清:false}),灌一套演示数据=async()=>({ok:true}),清除演示数据=灌一套演示数据;");
@@ -50,7 +52,7 @@ const 详情桩: Plugin = { name: "customer-title-detail-boundaries", setup(b) {
   stub(/^\.\/ai$/, "export const parseFollowUpDraft=async()=>({ok:false,error:'no AI'});");
   stub(/(^|\/)pool-actions$/, "export const 放进公海=async()=>({ok:false}),领取=放进公海,撤销公海=放进公海,退回原因选项=async()=>[];");
   stub(/(^|\/)tri-state-actions$/, "export const 三态继续持有=async()=>({ok:false,error:\"\"}),三态暂缓回收=三态继续持有,三态让同事结束项目=三态继续持有;");
-  stub(/^\.\.\/actions$/, "export const 转走项目预览of=async()=>(window.__预览??{项目数:0,项目:[]});export const deleteContract=async()=>({ok:false}),删签约前清点=async()=>({退回商机:[]}),assignSalesOwner=async()=>({ok:false}),撤销改负责人=async()=>({ok:false}),patchCustomerRegion=async()=>({ok:true});");
+  stub(/^\.\.\/actions$/, 补全动作桩("src/app/(app)/customers/actions.ts", "export const 转走项目预览of=async()=>(window.__预览??{项目数:0,项目:[]});export const deleteContract=async()=>({ok:false}),删签约前清点=async()=>({退回商机:[]}),assignSalesOwner=async()=>({ok:false}),撤销改负责人=async()=>({ok:false}),patchCustomerRegion=async()=>({ok:true});"));
   stub(/^\.\/useCustomerResearch$/, "export function CustomerResearchCard(){return null} export function CustomerResearchTag(){return null}");
   stub(/^\.\/EntResearchCard$/, "export default function EntResearchCard(){return null}");
   stub(/^\.\/follow-history-actions$/, "export const loadFollowHistory=async()=>({ok:true,rows:[],hasMore:false}),readFollowHistoryRow=async()=>({ok:true,row:null}),loadCustomerFeed=async()=>({ok:true,rows:[],hasMore:false}),readCustomerFeedRow=async()=>({ok:true,row:null});");
@@ -107,7 +109,7 @@ for (const 三态 of [false, true]) {
       try {
         await page.route("http://cust-title.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><style>body{margin:0}</style><div id='root'></div>" }));
         // 「联系电话」#381 起默认显示（多 150 宽，1280 三态开着会内部横滚）：这里量抬头列，先把号码藏起来（同人在「列」里取消勾）
-        await page.goto("http://cust-title.test"); await page.addStyleTag({ path: path.resolve("src/app/globals.css") }); await page.evaluate(() => localStorage.setItem("list-cols:customers", JSON.stringify(["-phone"])));
+        await page.goto("http://cust-title.test"); await page.addStyleTag({ content: 读全局样式() }); await page.evaluate(() => localStorage.setItem("list-cols:customers", JSON.stringify(["-phone"])));
         if (三态) await page.addStyleTag({ path: path.resolve("src/app/(app)/tri-state-ui.css") });
         // 左边留出 220 的左栏（壳里正文就这么宽）
         await page.addStyleTag({ content: "#root{margin-left:220px;padding:22px 26px}" });
@@ -160,7 +162,7 @@ it("客户详情页头显示抬头：1024 / 1280 / 1366、超长全称 / 简称�
     const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
     try {
       await page.route("http://cust-title-d.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><style>body{margin:0}</style><div id='root'></div>" }));
-      await page.goto("http://cust-title-d.test"); await page.addStyleTag({ path: path.resolve("src/app/globals.css") }); await page.addScriptTag({ content: 详情包 });
+      await page.goto("http://cust-title-d.test"); await page.addStyleTag({ content: 读全局样式() }); await page.addScriptTag({ content: 详情包 });
       for (const [x, 节点, 抬头, 要截] of 例们) {
         await page.evaluate(([x, 节点]) => (window as unknown as { __render: (x: unknown, n: unknown) => void }).__render(x, 节点), [x, 节点] as const);
         await expect.poll(() => page.locator("h1.rec-head-name").innerText(), { message: `宽 ${w}` }).toBe(抬头);

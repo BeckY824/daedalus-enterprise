@@ -1,8 +1,7 @@
 /**
  * 5.3 / 5.1 飞书事件订阅入站骨架（/api/feishu/events）。
  *
- * - 凭据复用 Setting `entConn.feishu`（读连接配置 自动解开 enc:v1: 密文），库里没有才读环境变量
- *   ENT_FEISHU_ENCRYPT_KEY / ENT_FEISHU_VERIFICATION_TOKEN；两项都读不到时回 503
+ * - 凭据复用 Setting `entConn.feishu`（读连接配置 自动解开 enc:v1: 密文），不读环境变量；两项都读不到时回 503
  * - 验签：配了 encryptKey 时校验 X-Lark-Signature = sha256(timestamp + nonce + encryptKey + rawBody)，
  *   支持 AES-256-CBC（key = sha256(encryptKey)，前 16 字节为 IV）解密 {"encrypt":"..."} 载荷；
  *   配了 verificationToken 时常量时间比对 header.token / token
@@ -12,6 +11,7 @@
  */
 import { createCipheriv, createDecipheriv, createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { decryptSecret, getSetting } from "@/lib/settings";
+import { 新功能开着, 能力表 } from "@/lib/capability";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { multiTenant } from "@/lib/tenant/context";
 import { 连接键 } from "@/lib/enterprise-import/adapter";
@@ -29,41 +29,51 @@ const 是对象 = (v: unknown): v is Record<string, unknown> =>
   typeof v === "object" && v !== null && !Array.isArray(v);
 
 /**
- * 暂无飞书入站能力 key，加 key 时迁到 能力()（全分支仅此 1 处调用）；
+ * 飞书事件回调能力：企业版 + 非多租户（与 main 一致，开关全关时回调照旧落表）。
  * 多租户托管版不开放私有飞书事件回调。
  */
 export function 飞书入站能力开着(): boolean {
   return 企业版() && !multiTenant();
 }
 
+/**
+ * 飞书直写能力（key feishu-inbound）：回调能力开着 + 授权层放行 + 开关显式 true 才开，没设 = 关。
+ * 只管「落表后要不要跑直写」和 /feishu-inbox 页面、列表、动作入口。
+ */
+export function 飞书直写开着(): boolean {
+  return 飞书入站能力开着() && 新功能开着(能力表.飞书入站);
+}
+
+/** 进程内串行队列：同一时刻只处理 1 条入站消息（识图 / 取资源吃内存）；前一条失败不挡后一条 */
+let 队尾: Promise<unknown> = Promise.resolve();
+export function 入站串行队列<T>(任务: () => Promise<T>): Promise<T> {
+  const 跑 = 队尾.then(任务, 任务);
+  队尾 = 跑.catch(() => {});
+  return 跑;
+}
+
 export class 飞书凭据解不开 extends Error {}
 
-/** 库里有值：解不开就抛（不回落环境变量）；库里没值：才读环境变量 */
-function 读凭据项(库值: unknown, 环境值: string | undefined): string | null {
-  if (有值(库值)) {
-    const s = 库值.trim();
-    if (!s.startsWith("enc:v1:")) return s;
-    const 明 = decryptSecret(s);
-    if (!有值(明)) throw new 飞书凭据解不开("库里飞书事件凭据解不开");
-    return 明.trim();
-  }
-  if (!有值(环境值)) return null;
-  return 环境值.trim();
+/** 库里有值：解不开就抛；库里没值就当没配（不读环境变量兜底） */
+function 读凭据项(库值: unknown): string | null {
+  if (!有值(库值)) return null;
+  const s = 库值.trim();
+  if (!s.startsWith("enc:v1:")) return s;
+  const 明 = decryptSecret(s);
+  if (!有值(明)) throw new 飞书凭据解不开("库里飞书事件凭据解不开");
+  return 明.trim();
 }
 
 /**
- * 从现有飞书配置 Setting `entConn.feishu` 或环境变量读取事件订阅凭据。
- * 每一项库里有值就只用库里的（解不开抛 飞书凭据解不开，调用方回 503）；库里没有才读环境变量。
+ * 从现有飞书配置 Setting `entConn.feishu` 读取事件订阅凭据（不回落环境变量：库里没有飞书连接就当没配）。
+ * 库里值解不开抛 飞书凭据解不开，调用方回 503。
  * encryptKey 与 verificationToken 两项都未配置时返回 null（调用方回 503）。
  */
 export async function 读飞书事件凭据(): Promise<飞书事件凭据 | null> {
   // 读原始配置（不走 读连接配置：它把解不开的密文字段直接删掉，分不出「没配」和「解不开」）
   const c = (await getSetting<Record<string, unknown>>(连接键("feishu"))) ?? {};
-  const encryptKey = 读凭据项(c.encryptKey ?? c.encrypt_key, process.env.ENT_FEISHU_ENCRYPT_KEY);
-  const verificationToken = 读凭据项(
-    c.verificationToken ?? c.verification_token,
-    process.env.ENT_FEISHU_VERIFICATION_TOKEN,
-  );
+  const encryptKey = 读凭据项(c.encryptKey ?? c.encrypt_key);
+  const verificationToken = 读凭据项(c.verificationToken ?? c.verification_token);
   if (!encryptKey && !verificationToken) return null;
   return { encryptKey, verificationToken };
 }
@@ -226,7 +236,7 @@ const 未配凭据响应: 飞书事件响应 = {
   status: 503,
   body: {
     error:
-      "未配置飞书事件验签凭据（库里的飞书连接 encryptKey / verificationToken 或 ENT_FEISHU_ENCRYPT_KEY / ENT_FEISHU_VERIFICATION_TOKEN）",
+      "未配置飞书事件验签凭据（库里的飞书连接 encryptKey / verificationToken）",
   },
 };
 
@@ -341,6 +351,13 @@ export async function 处理飞书事件请求(req: { rawBody: string; headers: 
       attachmentRef: 提取附件引用(事件),
       status: "pending",
     });
+    // 新消息落表后在后台转文字、认客户、直写（飞书要求快速回 200；失败只标 failed，不影响回执）
+    if (结果.新建 && 飞书直写开着()) {
+      const { 挂后台推 } = await import("./notify");
+      const { 处理入站消息 } = await import("./feishu-direct");
+      const id = 结果.记录.id;
+      挂后台推(入站串行队列(() => 处理入站消息(id)).then(() => {}));
+    }
     return { status: 200, body: { code: 0, msg: "ok", duplicate: !结果.新建 } };
   } catch (e) {
     const 码 = typeof (e as { code?: unknown })?.code === "string" ? (e as { code: string }).code : "unknown";

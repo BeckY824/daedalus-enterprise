@@ -5,6 +5,7 @@
  *   - 整卡「撤销」遇到又改过的项：卡留在回执里，各项标去向；所有项都有去向后整卡「撤销」收掉
  *   - 390 / 1280 两个宽度：页面不横滚、每项一行不顶出卡，放不下用已有的「…」省略
  */
+import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
 import path from "node:path";
@@ -20,7 +21,7 @@ const plugin: Plugin = { name: "d2-receipt", setup(b) {
   stub(/customers\/\[id\]\/actions$/, 补全动作桩("src/app/(app)/customers/[id]/actions.ts", "export const 沟通可选项目=async()=>({ok:true,项目们:[],能建项目:true});"));
   stub(/projects\/actions$/, 补全动作桩("src/app/(app)/projects/actions.ts", "export const 读项目客户上一条=async()=>({ok:true,复制:false});"));
   stub(/follow-method-actions$/, 补全动作桩("src/app/(app)/follow-method-actions.ts", "export const 沟通判定须知=async()=>null;", "async()=>null"));
-  stub(/dashboard\/apply$/, "export const applyProposal=async p=>window.__回;export const undoProposal=async(u,项们)=>{(window.__撤们=window.__撤们||[]).push(项们??null);return window.__撤回(项们)};");
+  stub(/dashboard\/apply$/, "export const 记AI有用=async()=>({ok:true});export const applyProposal=async p=>window.__回;export const undoProposal=async(u,项们)=>{(window.__撤们=window.__撤们||[]).push(项们??null);return window.__撤回(项们)};");
   stub(/card-scan\/originals$/, "export const 取走名片原图=()=>null,记下刚建的=()=>{},忘掉刚建的=()=>{};");
   stub(/attachment-upload$/, "export const 传附件=async()=>({ok:true});");
   stub(/customers\/RescueKey$/, "export default function R(){return null}");
@@ -57,7 +58,7 @@ async function 渲染并确认(width: number, 撤回: string, 额外: Record<str
   const page = await browser.newPage({ viewport: { width, height: 900 } }); page.setDefaultTimeout(5000);
   const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
   await page.route("http://d2.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
-  await page.goto("http://d2.test"); await page.addStyleTag({ path: path.resolve("src/app/globals.css") }); await page.addScriptTag({ content: bundle });
+  await page.goto("http://d2.test"); await page.addStyleTag({ content: 读全局样式() }); await page.addScriptTag({ content: bundle });
   await page.evaluate(([c, 项, 撤, 外]) => {
     Reflect.set(window, "__回", { ok: true, message: "已补", 撤销: { kind: "project_profile", customerId: "c1", projectId: "p1", 号: "x" }, 画像项: 项, 项目: "p1", ...(外 as object) });
     Reflect.set(window, "__撤回", new Function("项们", 撤 as string));
@@ -85,8 +86,8 @@ it.each([1280, 390])("回执逐项列出、每项一个「退回」，%ipx 不�
     expect(r.页).toBe(true);
     expect(r.出).toEqual([]);
     if (w <= 767) for (const b of await page.locator(".prop-done-item-b").all()) { const x = (await b.boundingBox())!; expect(x.width).toBeGreaterThanOrEqual(44); expect(x.height).toBeGreaterThanOrEqual(44); }
-    if (w <= 767) expect(await page.locator(".prop-done-acts > .cli-link").count()).toBe(2);
-    if (w <= 767) for (const b of await page.locator(".prop-done-acts > .cli-link").all()) { const x = (await b.boundingBox())!; expect(x.width).toBeGreaterThanOrEqual(44); expect(x.height).toBeGreaterThanOrEqual(44); } // 撤销 / 查看
+    if (w <= 767) expect(await page.locator(".prop-done-acts > .cli-link").count()).toBe(4);
+    if (w <= 767) for (const b of await page.locator(".prop-done-acts > .cli-link").all()) { const x = (await b.boundingBox())!; expect(x.width).toBeGreaterThanOrEqual(44); expect(x.height).toBeGreaterThanOrEqual(44); } // 撤销 / 有用 / 没用 / 查看
     const 省略 = await page.locator("[data-testid=prop-done-item-priceSense] .prop-done-item-t").evaluate((e) => ({ 省: getComputedStyle(e).textOverflow, 截: e.scrollWidth > e.clientWidth }));
     expect(省略).toEqual({ 省: "clip", 截: false }); // 备注类明细：折行，不省略
     expect(errors).toEqual([]);

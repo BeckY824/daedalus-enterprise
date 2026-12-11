@@ -4,6 +4,7 @@
  *   市场管理客户页（我分出去的）看板：筛选在 .pipe-top，「全部成员 / 全部创建人 / 全部进程」占位字和「全部阶段」一个颜色（墨色，不是 faint）
  *   销售客户页看板：筛选行照旧是 .list-bar（看板体换掉表格），占位字墨色
  */
+import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
 import path from "node:path";
@@ -18,6 +19,7 @@ const 列表桩: Plugin = { name: "design-lb-board-list", setup(b) {
   stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){},push(u){window.__push=u},replace(){},prefetch(){}});export const usePathname=()=>location.pathname;export const useSearchParams=()=>new URLSearchParams();");
   stub(/^next\/link$/, "export default function L({prefetch,...p}){return <a {...p}/>}");
   stub(/^\.\/ImportDrawer$/, "export default function D({open}){return <div data-testid='import-drawer' data-open={String(open)}/>}");
+  stub(/follow-ups\/plans\/PlansDrawer$/, "export default function P(){return null}");
   // 导出：window.__导出放 拿到放行的钩子（看导出中那一行），放了回一个结果（看导完那一句）
   stub(/^\.\/export-client$/, "export const 完整导出=async(f,b,进度)=>{进度('正在导出客户：18000 / 19497');await new Promise(r=>window.__导出放=r);return {客户:19497,跟进:63794}};");
   stub(/^\.\/pool-actions$/, `const f=${空跑};export const 放进公海=f,领取=f,分配公海=f,撤销公海=f,退回原因选项=async()=>[];`);
@@ -42,7 +44,7 @@ const 市场桩: Plugin = { name: "design-lb-board-market", setup(b) {
   stub(/^next\/navigation$/, "export const useRouter=()=>({push(){},refresh(){},replace(){},prefetch(){}});export const usePathname=()=>location.pathname;export const useSearchParams=()=>new URLSearchParams(location.search);");
   stub(/follow-method-actions$/, 补全动作桩("src/app/(app)/follow-method-actions.ts", "export const 沟通方式选项=async()=>null;export const 发起主体选项=async()=>null;export const 我常用的沟通方式=async()=>null;", "async()=>null"));
   stub(/^@\/app\/\(app\)\/demo-data$/, "export const 查演示数据状态=async()=>({可灌:false,可清:false}),灌一套演示数据=async()=>({ok:true}),清除演示数据=灌一套演示数据;");
-  stub(/^\.\/actions$/, `const f=${好};export const 回项目邀请=f,市场复核Action=f,总管理终判Action=f,看板推进预检=async()=>({ok:true,还差:[]}),改项目节点=f,记完成节点被拦=f,编辑项目=f,看板补必填料=async()=>({ok:false,error:'x'});`);
+  stub(/^\.\/actions$/, `const f=${好};export const 回项目邀请=f,批项目入组申请=f,市场复核Action=f,总管理终判Action=f,看板推进预检=async()=>({ok:true,还差:[]}),改项目节点=f,记完成节点被拦=f,编辑项目=f,看板补必填料=async()=>({ok:false,error:'x'});`);
   stub(/^\.\.\/actions$/, `const f=${好};export const 编辑项目=f,改项目画像Action=f,勾项目交付=f;`);
   stub(/assign-actions$/, `const f=${好};export const 分配线索=f,自动分配线索=f,撤销自动分配=f,批量自动分配=f,本月分配情况=async()=>({月:'2026-11',人:[]}),我分出去的线索=async()=>[],项目分配线=async()=>({线:'内贸'}),分配带走的项目=async()=>({项目数:0,项目:[]});`);
   stub(/blocker-actions$/, `const f=${好};export const 发布卡点Action=f,认领卡点Action=f,完成卡点Action=f,删卡点Action=f,存卡点默认Action=f,存卡点角色开关Action=f,新增原因Action=f,改原因名Action=f,改原因状态Action=f,删原因Action=f,合并原因Action=f;`);
@@ -98,7 +100,7 @@ async function 开(包: string, w: number, 参: Record<string, unknown> = {}): P
   await page.route("http://design-lb.test/**", (r) => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><style>body{margin:0}</style><div id='root'></div>" }));
   await page.goto("http://design-lb.test/customers");
   await page.evaluate(() => { localStorage.setItem("projects-view", JSON.stringify("看板")); });
-  await page.addStyleTag({ path: path.resolve("src/app/globals.css") });
+  await page.addStyleTag({ content: 读全局样式() });
   await page.addStyleTag({ content: "#root{margin-left:220px;padding:22px 26px}" });
   await page.addScriptTag({ content: 包 });
   await page.evaluate((x) => (window as unknown as { __render: (x: object) => void }).__render(x), 参);
@@ -118,8 +120,9 @@ it("市场管理客户页看板：「全部成员 / 全部创建人 / 全部阶�
     await page.locator(".cust-market .pipe-top .ant-select").first().waitFor();
     const 们 = await 下拉色(page, ".cust-market .pipe-top");
     expect(Object.keys(们).length).toBeGreaterThanOrEqual(3);
-    const 墨 = await 色(page, "--ink");
-    for (const [k, c] of Object.entries(们)) expect(c, k).toBe(墨);
+    // 胶囊：占位 = 次级墨色；已有值的框里的值字 = 正文墨色；都不是 faint
+    const 墨们 = [await 色(page, "--ink-soft"), await 色(page, "--ink")];
+    for (const [k, c] of Object.entries(们)) expect(墨们, k).toContain(c);
     expect(await page.locator(".cust-market .pipe-top .ant-select-placeholder").count()).toBeGreaterThanOrEqual(2);
   } finally { await page.close(); }
 });
@@ -130,7 +133,8 @@ it("销售客户页看板：筛选行（.list-bar）占位字墨色", async () =
     await page.locator(".board-stub").waitFor();
     const 们 = await 下拉色(page, ".cu-morph-wrap .list-bar");
     expect(Object.keys(们).length).toBeGreaterThanOrEqual(2);
-    const 墨 = await 色(page, "--ink");
-    for (const [k, c] of Object.entries(们)) expect(c, k).toBe(墨);
+    // 胶囊：占位 = 次级墨色；已有值的框里的值字 = 正文墨色；都不是 faint
+    const 墨们 = [await 色(page, "--ink-soft"), await 色(page, "--ink")];
+    for (const [k, c] of Object.entries(们)) expect(墨们, k).toContain(c);
   } finally { await page.close(); }
 });

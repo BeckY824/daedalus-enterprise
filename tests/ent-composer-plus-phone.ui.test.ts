@@ -6,6 +6,7 @@
  *   - 375 / 390 宽：菜单和附件小签不出屏
  * 电脑上照旧叫「附件」、一次一个（ent-board-member.test.ts 钉菜单项）
  */
+import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
 import path from "node:path";
@@ -41,7 +42,7 @@ async function open(width: number, 拍照: boolean) {
   const page = await browser.newPage({ viewport: { width, height: 760 }, isMobile: 拍照, hasTouch: 拍照 }); page.setDefaultTimeout(5000);
   const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
   await page.route("http://plus.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><meta name='viewport' content='width=device-width'><div id='root'></div>" }));
-  await page.goto("http://plus.test"); await page.addStyleTag({ path: path.resolve("src/app/globals.css") }); await page.addScriptTag({ content: bundle });
+  await page.goto("http://plus.test"); await page.addStyleTag({ content: 读全局样式() }); await page.addScriptTag({ content: bundle });
   await page.evaluate((x) => (window as unknown as { __render: (x: boolean) => void }).__render(x), 拍照);
   await page.locator("button[aria-label='更多入口']").waitFor();
   return { page, errors };

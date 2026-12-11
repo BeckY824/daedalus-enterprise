@@ -5,7 +5,8 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { LinkPending } from "@/components/NavProgress";
 import { useRouter } from "next/navigation";
-import { Button, Card, Checkbox, Collapse, Empty, Modal, Select, Space, Table, Tag, Typography } from "antd";
+import { ArrowLeftOutlined } from "@ant-design/icons";
+import { Button, Card, Checkbox, Collapse, Empty, Input, Modal, Pagination, Select, Space, Table, Tag, Typography } from "antd";
 import type { ColumnsType } from "antd/es/table";
 import { PageHead, UserCell } from "@/components/ui";
 import InlineConfirm from "@/components/InlineConfirm";
@@ -20,6 +21,7 @@ import { 筛中, 筛选了, type 交接筛选, type 筛选键 } from "@/lib/ente
 import { 超了, 交接沉默筛选天数 } from "@/lib/enterprise/handover-silence-pure";
 import { 企业客户级别 } from "@/lib/enterprise/customer-v2";
 import FilterSelect from "@/components/FilterSelect";
+import { 筛人们, 分页 } from "./people-filter";
 
 type 人 = { id: string; name: string };
 
@@ -45,24 +47,59 @@ export default function HandoverView({ 人们, 候选, 平均候选 = {}, 平均
   三态开?: boolean;
 }) {
   const b = useBusiness();
+  const [词, set词] = useState("");
+  const [成员, set成员] = useState<string | undefined>();
+  const [页, set页] = useState(() => Math.floor(Math.max(0, 人们.findIndex((p) => p.id === 定位id)) / 20) + 1);
+  const 显示条 = 人们.length > 筛选条起;
+  // 人数降到阈值以下（如交接成功后刷新）条会消失：旧搜索词 / 选中成员一起清掉，免得无处清除
+  if (!显示条 && (词 || 成员)) { set词(""); set成员(undefined); }
+  // 条不显示时按全部离职成员显示，筛选条件只在条显示时参与计算
+  const 筛后 = 显示条 ? 筛人们(人们, 词, 成员) : 人们;
+  const { 本页, 页: 当前页 } = 分页(筛后, 页);
   return (
     <div>
+      <Link href="/projects" className="plans-back ho-back" data-testid="handover-back"><ArrowLeftOutlined />返回项目<LinkPending /></Link>
       <PageHead
         title="离职交接"
         subtitle={`已离职成员名下还没交走的${b.customer}${项目模式 ? "和项目" : ""}：${系统管理员 ? "系统管理员看全部" : "你是他们的直属上级"}，给每条选接手人，或一键全部交给一个人；接手人确认后才转过去`}
       />
       {下属.length > 0 && <OffboardReport 下属={下属} />}
       {三态开 && <TriPending 人们={人们} />}
-      {人们.length ? (
+      {显示条 && (
+        <div className="ho-bar" data-testid="handover-bar">
+          <Input.Search className="ho-q" allowClear placeholder="搜离职成员、客户或项目名" value={词} onChange={(e) => { set词(e.target.value); set页(1); }} aria-label="搜索待交接" />
+          <Select
+            className="ho-who"
+            allowClear
+            showSearch
+            optionFilterProp="label"
+            placeholder="全部离职成员"
+            value={成员}
+            onChange={(v) => { set成员(v); set页(1); }}
+            options={人们.map((p) => ({ value: p.id, label: p.name }))}
+            aria-label="按离职成员筛"
+          />
+          <span className="ho-count">{词.trim() || 成员 ? `${筛后.length} / ${人们.length} 位` : `${人们.length} 位`}</span>
+        </div>
+      )}
+      {人们.length && !筛后.length ? (
+        <Card><Empty description="没有符合条件的离职成员" /></Card>
+      ) : 人们.length ? (
         <Space orientation="vertical" size={16} style={{ width: "100%" }}>
-          {人们.map((p) => <PersonCard key={p.id} p={p} 定位={p.id === 定位id} 候选={候选} 平均候选={平均候选[p.id] ?? []} 冷却={平均冷却[p.id]} 项目模式={项目模式} />)}
+          {本页.map((p) => <PersonCard key={p.id} p={p} 定位={p.id === 定位id} 候选={候选} 平均候选={平均候选[p.id] ?? []} 冷却={平均冷却[p.id]} 项目模式={项目模式} />)}
         </Space>
       ) : (
         <Card><Empty description="没有待交接的离职成员" /></Card>
       )}
+      {筛后.length > 20 && (
+        <div className="ho-pager"><Pagination size="small" current={当前页} pageSize={20} total={筛后.length} showSizeChanger={false} onChange={set页} /></div>
+      )}
     </div>
   );
 }
+
+/** 离职成员多到要找的程度（超过这个数）才摆搜索 / 成员筛选条；两三位一眼看完，不占版面 */
+export const 筛选条起 = 5;
 
 const 省略 = { display: "block", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } as const;
 
@@ -204,7 +241,7 @@ function PersonCard({ p, 候选, 平均候选, 冷却, 项目模式, 定位 = fa
   ];
   const 项目列: ColumnsType<交接项目> = [
     { title: "项目", dataIndex: "name", ellipsis: true, render: (v: string, r) => <Link href={r.项目去 ?? `/projects/${r.id}`} title={v} style={省略}>{v}<LinkPending /></Link> },
-    { title: b.customer, dataIndex: "客户", ellipsis: true, width: "28%", render: (v: string) => <span title={v} style={省略}>{v}</span> },
+    { title: b.customer, dataIndex: "客户", ellipsis: true, width: "28%", render: (v: string) => <span style={省略}>{v}</span> },
     沉默列<交接项目>(),
     接手列<交接项目>("p"),
   ];

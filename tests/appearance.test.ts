@@ -2,6 +2,7 @@
  * 外观（设置 → 外观）。本地存的值不可信；首次绘制前那段脚本和设置页读的是同一套规矩。
  * 两边对不上的后果：刷新时先按脚本认的挂一个样子，React 起来后又换成另一个——闪一下。
  */
+import { 读全局样式 } from "./css-read";
 import { describe, it, expect } from "vitest";
 import vm from "node:vm";
 import fs from "node:fs";
@@ -114,8 +115,18 @@ describe("外观", () => {
     expect(外观预设脚本).not.toMatch(/lite-fx|hardwareConcurrency|deviceMemory/);
     const 源 = path.resolve(__dirname, "../src");
     const 文件 = (fs.readdirSync(源, { recursive: true }) as string[]).filter((f) => /\.(css|tsx?)$/.test(f));
-    const 残 = 文件.filter((f) => /backdrop-?filter|backdropFilter/i.test(fs.readFileSync(path.join(源, f), "utf8").replace(/\/\*[\s\S]*?\*\//g, "")));
+    const 去注释 = (f: string) => fs.readFileSync(path.join(源, f), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+    const 残 = 文件.filter((f) => f !== "app/globals.css" && !f.startsWith("app/styles/") && /backdrop-?filter|backdropFilter/i.test(去注释(f)));
     expect(残).toEqual([]);
+    // 12-07 方案 C：整页 / 左栏 / 卡片的毛玻璃仍然全删；只有浮出来的小浮层（黑底悬停提示换的浅色磨砂浮层、对话菜单、筛选浮层）
+    // 用 --sc-glass 底 + backdrop-filter。逐条规则核：带 backdrop-filter 的规则，选择器只许落在这几种浮层上，且底色是 --sc-glass
+    const 允许 = /^(:root:root )?(\.ant-tooltip :is\(\.ant-tooltip-inner, \.ant-tooltip-container\)|\.trunc-tip|\.chat-row-menu \.ant-dropdown-menu|\.fp-pop)$/;
+    const 规则 = [...读全局样式().replace(/\/\*[\s\S]*?\*\//g, "").matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter((m) => /backdrop-?filter/i.test(m[2]));
+    expect(规则.length).toBeGreaterThan(0);
+    for (const m of 规则) {
+      for (const sel of m[1].split(/,(?![^()]*\))/).map((x) => x.trim())) expect(sel, `带 backdrop-filter 的选择器 ${sel} 不在小浮层名单里`).toMatch(允许);
+      expect(m[2], m[1].trim()).toMatch(/background\s*:\s*var\(--sc-glass\)/);
+    }
   });
 
   it("os-win 在网页上只改字色：其余 os-win 规则都得限在 .shell-desktop 里", () => {

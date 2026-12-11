@@ -23,7 +23,7 @@ import { 能拍板, 有市场管理 } from "@/lib/project/lead-verify";
 import {
   能看项目, 能编辑项目, 能转让项目, 能放回公海, 能分配线索, 能管公海, 能删除, 能恢复, 能进设置, 能改后台设置,
   只读角色, 能看全部, 是总管理, 没设业务角色, 能真删, 能领公海, 能删一些, 能转让客户, 能转出自己的, 转自己客户要申请, 能改客户, 只看的人, 是管理层, type 权限项目,
-  能看公海小标, 能新建和领取, 不能新建项目话, 公海分不给话, 只读角色话, 不能当负责人话,
+  能看公海小标, 能新建和领取, 能给客户建项目, 不能新建项目话, 公海分不给话, 只读角色话, 不能当负责人话,
 } from "@/lib/enterprise/permissions";
 import { 能切换视图 } from "@/lib/enterprise/view-as";
 import { 能加组员 } from "@/lib/project/db";
@@ -152,13 +152,14 @@ describe("没设业务角色 = 只看公海（QA #2、V3.5.1）", () => {
 });
 
 describe("管理员（admin）：看全部、任何写都拒", () => {
-  it("只读角色：admin 是；兼了别的角色也是；兼了总管理就不是", () => {
+  it("只读角色：admin 是；兼了销售 / 销管就不是（P-角色-02，按所兼角色）；兼了总管理就不是", () => {
     const o = 组织of([{ id: "a", bizRole: "admin" }, { id: "a+s", bizRole: "admin,sales" }, { id: "a+d", bizRole: "admin,director" }]);
     expect(只读角色({ id: "a" }, o)).toBe(true);
-    expect(只读角色({ id: "a+s" }, o)).toBe(true);
+    expect(只读角色({ id: "a+s" }, o)).toBe(false);
     expect(只读角色({ id: "a+d" }, o)).toBe(false);
-    // 兼了销售、自己是负责人：照样改不了
-    expect(能编辑项目({ id: "a+s" }, { ownerId: "a+s" }, o)).toBe(false);
+    // 兼了销售、自己是负责人：能改（P-角色-02、P-判定-02）；别人负责的改不了
+    expect(能编辑项目({ id: "a+s" }, { ownerId: "a+s" }, o)).toBe(true);
+    expect(能编辑项目({ id: "a+s" }, { ownerId: "a" }, o)).toBe(false);
   });
   it("不是企业版没有只读角色", () => {
     vi.stubEnv("CRM_ENTERPRISE", "");
@@ -303,6 +304,16 @@ describe("回收站副手、真删", () => {
     expect([能恢复(当("adm"), o), 能真删(当("adm"), o), 能恢复({ id: "已离职" }, o)]).toEqual([true, false, false]);
     expect(能恢复(当("adm"), org)).toBe(false);
   });
+
+  it("J-1 锁口径（P-删-02）：只读管理员非副手 → 拒；只读管理员当副手 → 准（只看和恢复）；系统管理员 → 准；真删仍只系统管理员", () => {
+    const 副手: 组织 = { ...org, 回收站副手: new Set(["adm"]) };
+    const 没配: 组织 = { ...org, 回收站副手: new Set<string>() };
+    expect(只读角色(当("adm"), org)).toBe(true);
+    expect(能恢复(当("adm"), 没配)).toBe(false);
+    expect(能恢复(当("adm"), 副手)).toBe(true);
+    expect(能恢复(当("dir"), 没配)).toBe(true);
+    expect([能真删(当("adm"), 副手), 能真删(当("dir"), 副手), 能真删(当("dir"), 没配)]).toEqual([false, true, true]);
+  });
   it("真删只有系统管理员", () => {
     expect(["dir", "adm", "mgr", "s", "mkt", "ops", "bare"].map((id) => 能真删(当(id), org))).toEqual([true, false, false, false, false, false, false]);
   });
@@ -323,6 +334,13 @@ describe("新建、领取摆不摆（11-03 D3-7 ④）", () => {
     expect(不能新建项目话(当("adm"), org)).toBe(只读角色话);
     expect(不能新建项目话(当("bare"), org)).toMatch(/业务角色/);
     expect(不能新建项目话(当("s"), null)).toMatch(/业务角色/);
+  });
+  it("客户页新建项目入口：销售 / 销售管理 / 总管理摆，同事的客户（只读）、只读管理员、没设角色不摆；公海客户不在这把尺里（照摆，点了先领取）", () => {
+    const 摆 = (id: string, 只读: boolean) => 能给客户建项目(当(id), org, 只读);
+    expect(["s", "mgr", "dir"].map((id) => 摆(id, false))).toEqual([true, true, true]);
+    expect(["s", "mgr", "dir"].map((id) => 摆(id, true))).toEqual([false, false, false]);
+    expect(["adm", "bare"].map((id) => 摆(id, false))).toEqual([false, false]);
+    expect(["s", "mgr", "dir", "adm", "bare"].map((id) => 摆(id, false) === 能新建和领取(当(id), org))).toEqual([true, true, true, true, true]);
   });
   it("不是企业版一律摆", () => {
     vi.stubEnv("CRM_ENTERPRISE", "");

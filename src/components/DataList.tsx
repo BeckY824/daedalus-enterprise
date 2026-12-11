@@ -1,12 +1,13 @@
 "use client";
 
 import { 登记页面行 } from "@/lib/page-rows";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, isValidElement, type ReactNode } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { useNavGo } from "@/lib/nav-pending";
 import { useHoverPrefetch } from "@/lib/prefetch-full";
 import { Table, Button, Dropdown, Checkbox, Grid } from "antd";
-import { SettingOutlined } from "@ant-design/icons";
+import { SettingOutlined, SwapOutlined } from "@ant-design/icons";
+import { 下一序, type 排序态 } from "@/lib/sort-cycle";
 import type { ColumnType, TableProps } from "antd/es/table";
 import type { SortOrder } from "antd/es/table/interface";
 import EmptyState from "@/components/EmptyState";
@@ -38,6 +39,10 @@ import { 躲开钉住列补宽 } from "@/lib/list-edge-clear";
  *   - 右边还能往右滚时，表格右沿有一道渐隐（globals.css 的 .list 那几条），
  *     不然被挤出去的列连个提示都没有（M3）
  */
+/** 手机宽卡片里一格从哪来：写列键（用那一列的 render）或直接给函数；列键找不到的格不画，函数返回空的画「—」 */
+type 卡格<T> = string | ((r: T) => ReactNode);
+/** 手机宽（< 768）名单改成一行一张轻卡片（P3-4）：名字（一行省略）+ 节点胶囊 + 负责人 + 最近跟进，点卡进详情；电脑宽照旧表格 */
+export type 手机卡<T> = { 名: 卡格<T>; 节点?: 卡格<T>; 负责人?: 卡格<T>; 跟进?: 卡格<T>; 操作?: 卡格<T> };
 export type 列<T> = ColumnType<T> & {
   /** 列设置里显示的名字。不写时从 title 里取文字（JSX 取 children），取不到退回 key（见 lib/col-label） */
   列名?: string;
@@ -98,6 +103,8 @@ type Props<T> = {
   /** 点行不去别的页、在这儿做点事（比如打开编辑框）。行链接给了空串的行也走它 */
   行点击?: (r: T) => void;
   横向?: number;
+  /** 给了：手机宽（< 768）不画横滚表格，改画一行一张的轻卡片（表格只藏不卸，分页条、空态照旧）。勾选、批量在手机卡片上不摆 */
+  手机卡?: 手机卡<T>;
   /**
    * 横滚停在最左时，表头字别被右边钉住的操作列和它左边的渐隐压成半截（设计语言 C-A2 · C-新6）：给了列键，
    * 就按眼下的框宽给这一列多补一点宽，把后面的列往右推到「看得见的最后一个表头字在渐隐左边、下一个整个藏到钉住列底下」。
@@ -153,6 +160,8 @@ type Props<T> = {
    * 每格只占一行，放不下打省略号，悬停看全文（11-04 用户：「所有页面都是这样」，默认开）。
    * 悬停浮层是全站的 TruncTip，被截了才出。备注列给列上的 折行；整张表不要就传 false
    */
+  /** 白色模块：整块（筛选条 + 表格 + 分页）放进一个白色圆角模块，外面是页面底色（12-07 客户页起；样式 .wmod，见 globals.css）。表格自己的线照旧 */
+  白底?: boolean;
   单行?: boolean;
   /** 可展开的行（antd expandable 原样传）：公海客户池一位客户多个项目，展开逐个领（11-11）。行上别用 children 字段，antd 会当成树 */
   展开?: TableProps<T>["expandable"];
@@ -171,6 +180,21 @@ type Props<T> = {
 const 默认每页 = 20;
 
 const 列键 = <T,>(c: 列<T>) => String(c.key ?? c.dataIndex);
+
+/** 可点表头排序的列：点一下（或回车）按 lib/sort-cycle 的三态循环走，回默认时 order 给 null */
+function 排表头<T>(c: 列<T>, 排序: (key: string, order: SortOrder) => void) {
+  const 点 = () => 排序(列键(c), 下一序(c.sortOrder as 排序态 | undefined, c.sortDirections?.[0] === "descend" ? "descend" : "ascend"));
+  return {
+    onHeaderCell: (col: unknown) => {
+      const 原 = c.onHeaderCell?.(col as never) ?? {};
+      return {
+        ...原,
+        onClick: (e: React.MouseEvent<HTMLElement>) => { 原.onClick?.(e); 点(); },
+        onKeyDown: (e: React.KeyboardEvent<HTMLElement>) => { 原.onKeyDown?.(e); if (e.key === "Enter") 点(); },
+      };
+    },
+  };
+}
 
 /**
  * 一行叫什么名字。列表页的行各有各的形状，但「这条记录叫什么」总在这几个字段里的一个。
@@ -199,7 +223,7 @@ const 骨架格 = {
 const 手机名字宽 = 120;
 
 export default function DataList<T extends { id: string }>({
-  页, 列: 全部列, 行, 空库, 空态, 没对上, 筛选, 排序钮, 汇总, 替表格, 批量, 浮起操作条 = false, 加载中, 行链接, 行点击, 横向, 分页, 截断, 亮, 行类, 不可勾, 跨页选, 排序, 单行 = true, 展开, 回来还原 = false, 补宽列,
+  页, 列: 全部列, 行, 空库, 空态, 没对上, 筛选, 排序钮, 汇总, 替表格, 批量, 浮起操作条 = false, 加载中, 行链接, 行点击, 横向, 分页, 截断, 亮, 行类, 不可勾, 跨页选, 排序, 单行 = true, 白底 = false, 展开, 回来还原 = false, 补宽列, 手机卡,
 }: Props<T>) {
   const router = useRouter();
   /** 点一行进详情：等新页时顶上的条亮、这一行先高亮（lib/nav-pending.ts） */
@@ -497,6 +521,9 @@ export default function DataList<T extends { id: string }>({
     没写的照钉：PR #384 第一版一律不钉，线索列表的操作列（分配按钮、批量自动分配的结果格）在 375 宽被推到 930–1068px，看不见
   */
   const 手机 = 屏.md === false;
+  const 卡行 = 手机 && 手机卡 && !加载中 && 行.length > 0
+    ? (分页 === false || 分页 ? 行 : 行.slice((本地页.当前 - 1) * 本地页.每页, 本地页.当前 * 本地页.每页))
+    : null;
   /** 补宽列多给的宽（见 补宽列）；量的时候要减掉它才是「不补时」的位置。没给补宽列、手机宽时不算 */
   const [量得补宽, set补宽] = useState(0);
   const 补宽 = 补宽列 && !手机 ? 量得补宽 : 0;
@@ -506,6 +533,7 @@ export default function DataList<T extends { id: string }>({
         .filter((c) => c.常驻 || 可见.includes(列键(c)))
         .map((c, i) => ({
           ...c,
+          ...(排序 && c.sorter === true ? 排表头(c, 排序) : {}),
           // 第一列就是「这一行是谁」（客户 / 线索 / 商机 / 渠道 / 联系人的名字），钉在左边。
           // 只钉常驻的：能被收进「列」里的列不该当名字
           ...(i === 0 && c.常驻 && !c.fixed ? { fixed: "left" as const, ...(手机 && typeof c.width === "number" && c.width > 手机名字宽 ? { width: 手机名字宽 } : {}) } : {}),
@@ -517,8 +545,9 @@ export default function DataList<T extends { id: string }>({
           // 操作列表头是空的，读屏念到这一格只有「列标题」；看不见的「操作」两个字给读屏用（10-27 整合第 8 条）
           ...(c.title === "" ? { title: <span className="sr-only">操作</span> } : {}),
         })),
-    [全部列, 可见, 手机, 补宽, 补宽列],
+    [全部列, 可见, 手机, 补宽, 补宽列, 排序],
   );
+  const 可排的列 = 显示的列.filter((c) => c.sorter === true);
   /*
     补宽列：量表头。表格坐标 = 相对 <table> 左沿（横滚了也一样）；钉住的操作列左沿 = 框宽 − 右钉住各格宽。
     框变宽变窄（拖窗口、左栏收起）重量一次；列变了（勾列、名字列跟数据变宽）也重量。
@@ -575,7 +604,7 @@ export default function DataList<T extends { id: string }>({
     .reduce((s2, c) => s2 + (typeof c.width === "number" ? c.width : 120), 0);
 
   return (
-    <div className={[单行 ? "list dl-one-line" : "list", 加载中 ? "list-skel-on" : ""].filter(Boolean).join(" ")} ref={表框} aria-busy={加载中 || undefined}>
+    <div className={[单行 ? "list dl-one-line" : "list", 白底 ? "wmod list-wmod" : "", 加载中 ? "list-skel-on" : ""].filter(Boolean).join(" ")} ref={表框} aria-busy={加载中 || undefined}>
       {加载中 && <span className="sr-only" role="status">正在加载</span>}
       {/* 工具栏只有一条：搜索 + 筛选在左，列设置顶到最右（设计稿 10-17 的六张列表页都是这个形）。
           主动作（新建 / 记录）不在这儿，它在页头右上角——那是全站找它的地方，
@@ -653,14 +682,88 @@ export default function DataList<T extends { id: string }>({
         </div>
       )}
 
+      {/* 手机宽（轻卡片、表头隐藏）的排序入口：和表头同一组列、同一份 sort 参数、同一个三态循环（lib/sort-cycle）；电脑宽不出现 */}
+      {手机 && 手机卡 && 排序 && 可排的列.length > 0 && 行.length > 0 && (() => {
+        const 亮 = 可排的列.find((c) => c.sortOrder === "ascend" || c.sortOrder === "descend");
+        const 箭 = (o: unknown) => (o === "ascend" ? "↑" : o === "descend" ? "↓" : "");
+        const 名 = 亮 ? `${列显示名(亮)} ${箭(亮.sortOrder)}` : "默认";
+        return (
+          <div className="dl-sort-bar">
+            <Dropdown
+              trigger={["click"]}
+              menu={{
+                items: 可排的列.map((c) => ({
+                  key: 列键(c),
+                  label: <span className="dl-sort-item">{列显示名(c)}<i aria-hidden>{箭(c.sortOrder)}</i></span>,
+                })),
+                selectedKeys: 亮 ? [列键(亮)] : [],
+                onClick: ({ key }) => {
+                  const c = 可排的列.find((x) => 列键(x) === key);
+                  if (c) 排序(key, 下一序(c.sortOrder as 排序态 | undefined, c.sortDirections?.[0] === "descend" ? "descend" : "ascend"));
+                },
+              }}
+            >
+              <Button size="small" icon={<SwapOutlined rotate={90} />} className="dl-sort-btn" aria-label={`排序：${名}`}>{名}</Button>
+            </Dropdown>
+          </div>
+        );
+      })()}
+
+      {卡行 && 手机卡 && (
+        <ul className="dl-cards" data-testid="dl-cards">
+          {卡行.map((r) => {
+            const 格 = (g: 卡格<T> | undefined, i: number): ReactNode | undefined => {
+              if (g === undefined) return undefined;
+              if (typeof g === "function") return g(r);
+              const c = 全部列.find((x) => 列键(x) === g);
+              if (!c?.render) return undefined;
+              const dk = Array.isArray(c.dataIndex) ? c.dataIndex.join(".") : c.dataIndex;
+              const v = c.render(dk === undefined ? undefined : (r as Record<string, unknown>)[String(dk)], r, i);
+              // antd 的 render 可返回 { children, props }（合并格）：卡片只要里面的内容
+              return v !== null && typeof v === "object" && !isValidElement(v) && "children" in v ? (v as { children: ReactNode }).children : (v as ReactNode);
+            };
+            const 值 = (g: 卡格<T> | undefined) => { const v = 格(g, 0); return v === null || v === undefined || v === "" ? <span className="muted">—</span> : v; };
+            const 链 = 行链接?.(r);
+            const 能点 = !(链 === "" && !行点击) && !!(行链接 || 行点击);
+            const 展开格 = 展开?.expandedRowKeys?.includes(r.id) ? 展开.expandedRowRender?.(r, 0, 0, true) : null;
+            return (
+              <li key={r.id} data-row-key={r.id} className={["dl-card", 能点 ? "dl-card-click" : "", 新来的.includes(r.id) || 亮?.includes(r.id) ? "row-fresh" : ""].filter(Boolean).join(" ")}
+                role={能点 ? "link" : undefined} tabIndex={能点 ? 0 : undefined}
+                onKeyDown={能点 ? (e) => {
+                  if (e.key !== "Enter" || e.target !== e.currentTarget) return;
+                  if (链) { set去的行(r.id); 去页.push(链); } else 行点击?.(r);
+                } : undefined}
+                onClick={能点 ? (e) => {
+                  if ((e.target as HTMLElement).closest("a, button, .ant-checkbox-wrapper, .ant-select, .ant-dropdown-trigger")) return;
+                  if (!e.currentTarget.contains(e.target as Node)) return;
+                  if (链) { set去的行(r.id); 去页.push(链); } else 行点击?.(r);
+                } : undefined}>
+                <div className="dl-card-top">
+                  <span className="dl-card-name">{值(手机卡.名)}</span>
+                  {手机卡.节点 !== undefined && <span className="dl-card-node">{格(手机卡.节点, 0) ?? null}</span>}
+                  {手机卡.操作 !== undefined && 格(手机卡.操作, 0) != null && <span className="dl-card-act">{格(手机卡.操作, 0)}</span>}
+                </div>
+                <div className="dl-card-meta">
+                  {手机卡.负责人 !== undefined && <span className="dl-card-owner"><i>负责人</i>{值(手机卡.负责人)}</span>}
+                  {手机卡.跟进 !== undefined && <span className="dl-card-follow"><i>最近跟进</i>{值(手机卡.跟进)}</span>}
+                </div>
+                {展开格 && <div className="dl-card-sub">{展开格}</div>}
+              </li>
+            );
+          })}
+        </ul>
+      )}
       <Table<T>
+        className={[空库 && !加载中 && 行.length === 0 ? "dl-lib-empty" : "", 卡行 ? "dl-cards-on" : ""].filter(Boolean).join(" ") || undefined}
         rowKey="id"
         size="middle"
         dataSource={加载中 && 行.length === 0 ? 占位行 : 行}
         columns={显示的列}
         components={加载中 ? 骨架格 : undefined}
         onChange={(_, __, sorter, extra) => {
+          // 排序点击由 排表头 自己接（三态循环见 lib/sort-cycle）；这里只管 antd 本地排序（sorter 是函数的列）
           if (extra.action !== "sort" || !排序) return;
+          if (显示的列.some((c) => c.sorter === true)) return;
           const current = Array.isArray(sorter) ? sorter[0] : sorter;
           排序(String(current?.columnKey ?? ""), current?.order ?? null);
         }}

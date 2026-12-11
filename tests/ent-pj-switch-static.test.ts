@@ -1,0 +1,37 @@
+/**
+ * 12-08 J 静态守卫：项目切换器选中态不许再画 2px 蓝描边 / 双圈；空态主按钮不许是虚线框；统计条选中格不许 inset 双框。
+ * （.cd-pj-pill.on 上的 2px 只允许出现在 focus-visible 之外也不允许——落地闪一下的光圈在 ::after 上、不在 .on 上。）
+ */
+import { describe, it, expect } from "vitest";
+import { globals, 去注释 } from "./css-read";
+
+const 规则们 = (css: string) => [...去注释(css).matchAll(/([^{}]+)\{([^{}]*)\}/g)].map((m) => ({ 选择器: m[1].trim(), 体: m[2] }));
+
+describe("J 项目切换器 / 空态 / 统计条", () => {
+  const 全 = 规则们(globals);
+  it(".cd-pj-pill.on 的任何规则都不含 2px solid / 2px 描边影 / outline", () => {
+    const 命中 = 全.filter((r) => /\.cd-pj-pill\.on(?![\w-])/.test(r.选择器) && !/::after/.test(r.选择器));
+    expect(命中.length).toBeGreaterThan(0);
+    for (const r of 命中) {
+      expect(r.体, r.选择器).not.toMatch(/2px solid|0 0 0 2px|outline\s*:\s*[^;]*2px/);
+      expect(r.体, r.选择器).not.toMatch(/border(-color)?\s*:\s*[^;]*var\(--brand\)/);
+    }
+  });
+  it("外槽 3px 内边距 + --r-seg 圆角，选中项 --r-seg-in 圆角", () => {
+    const 槽 = 全.find((r) => /\.cd-pj > \.cd-pj-pills$/.test(r.选择器) && /--r-seg/.test(r.体));
+    expect(槽?.体).toMatch(/padding:\s*3px/);
+    expect(全.some((r) => /\.cd-pj-pills > \.cd-pj-pill$/.test(r.选择器) && /--r-seg-in/.test(r.体))).toBe(true);
+    expect(globals).toMatch(/--r-seg:\s*12px/);
+    expect(globals).toMatch(/--r-seg-in:\s*9px/);
+  });
+  it("空态主按钮不是虚线框", () => {
+    const 命中 = 全.filter((r) => /\.cd-empty-card .cd-add-big(?!:)/.test(r.选择器));
+    expect(命中.length).toBeGreaterThan(0);
+    for (const r of 命中) expect(r.体).not.toMatch(/dashed/);
+  });
+  it("统计条选中格没有 inset 双框", () => {
+    const 命中 = 全.filter((r) => /\.btodo-cards > \.btodo-card\.is-on/.test(r.选择器) && !/::after/.test(r.选择器));
+    expect(命中.length).toBeGreaterThan(0);
+    for (const r of 命中) expect(r.体, r.选择器).not.toMatch(/inset/);
+  });
+});

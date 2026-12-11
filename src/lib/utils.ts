@@ -137,11 +137,14 @@ export function 文字里号码打码(s: string): string {
   return 文本里打码(s);
 }
 
-/** 人名头像：中文取末字（姓名去掉姓），英文取首字母 */
+/**
+ * 头像取字（12-07 首页定稿）：显示名去掉前导符号 / 空格（「| 」「·」括号等）后的第一个字——汉字原样、字母大写、数字原样、emoji 整个；
+ * 「印度Ajesh」→「印」（原来取末尾字母显示成 h）。全站头像（左栏收藏、账号、名册、联系人、记录页、设置页）都走这一个。空名给 ?
+ */
 export function initial(name: string): string {
-  if (!name) return "?";
-  const 字们 = Array.from(name);
-  return /[一-龥]/.test(name) ? 字们[字们.length - 1] : 字们[0].toUpperCase();
+  const 去头 = (name ?? "").replace(/^[^\p{L}\p{N}\p{Extended_Pictographic}]+/u, "");
+  const 首 = Array.from(去头)[0];
+  return 首 ? 首.toUpperCase() : "?";
 }
 
 /** 按码点取首字（不切开 BMP 外字符的代理对，服务端和客户端渲染一致） */

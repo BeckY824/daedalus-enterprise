@@ -1,9 +1,8 @@
 import SettingsBody from "./SettingsBody";
 
 /**
- * 设置整页。应用内点「设置」走的是拦截路由（@modal/(.)settings）弹浮层，
- * 只有刷新、深链、桌面端菜单里的 ⌘, 这种硬导航才会落到这一页。
- * 两边共用 SettingsBody，取数逻辑只有一份。
+ * 设置整页（12-07 起唯一一份，没有浮层）：应用内点「设置」、刷新、深链、桌面端 ⌘, 都落这里。
+ * 旧 /settings?tab=<key> 链接照旧可用：进来后滚到该栏。
  */
 export const dynamic = "force-dynamic";
 

@@ -152,7 +152,7 @@ describe("设成员：多选", () => {
     当(总管);
     expect(await 设成员(销售, { bizRole: ["sales", "marketing_mgr"] })).toEqual({ ok: true });
     // 审核 11-18 权限 P2-1：设置页不再让只读管理员兼别的角色；库里早有的（老数据）照样改不了组织架构
-    expect(await 设成员(双, { bizRole: ["sales", "admin"] })).toEqual({ ok: false, error: "只读管理员不兼其他业务角色" });
+    expect(await 设成员(双, { bizRole: ["marketing_mgr", "admin"] })).toEqual({ ok: false, error: "管理员只能兼销售、销售管理，不兼其他业务角色" });
     await prisma.entMember.update({ where: { userId: 双 }, data: { bizRole: "admin,sales" } });
     当(双);
     expect(await 设成员(销售, { bizRole: ["sales"] })).toEqual({ ok: false, error: "只有总管理能改组织架构" });

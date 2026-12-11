@@ -4,6 +4,7 @@
  *   - 别的情形照旧自动收起：忽略后的回执 6 秒收
  *   - 逐项退遇「改过」：提示带项名，出现在整卡下方的 alert 里
  */
+import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
 import path from "node:path";
@@ -19,7 +20,7 @@ const plugin: Plugin = { name: "d2-host", setup(b) {
   stub(/customers\/\[id\]\/actions$/, 补全动作桩("src/app/(app)/customers/[id]/actions.ts", "export const 沟通可选项目=async()=>({ok:true,项目们:[],能建项目:true});"));
   stub(/follow-method-actions$/, 补全动作桩("src/app/(app)/follow-method-actions.ts", "export const 沟通判定须知=async()=>null;", "async()=>null"));
   stub(/projects\/actions$/, "export const 忽略画像建议Action=async()=>({ok:true});export const 取恢复回执Action=async(id)=>{(window.__取们=window.__取们||[]).push(id);return window.__恢复||[]};export const 读项目客户上一条=async()=>({ok:true,复制:false});");
-  stub(/dashboard\/apply$/, "export const applyProposal=async p=>window.__回;export const undoProposal=async(u,项们)=>{(window.__撤们=window.__撤们||[]).push(项们??null);return window.__撤回(项们)};");
+  stub(/dashboard\/apply$/, "export const applyProposal=async p=>window.__回;export const undoProposal=async(u,项们)=>{(window.__撤们=window.__撤们||[]).push(项们??null);return window.__撤回(项们)};export const 记AI有用=async()=>({ok:true});");
   stub(/card-scan\/originals$/, "export const 取走名片原图=()=>null,记下刚建的=()=>{},忘掉刚建的=()=>{};");
   stub(/attachment-upload$/, "export const 传附件=async()=>({ok:true});");
   stub(/customers\/RescueKey$/, "export default function R(){return null}");
@@ -49,7 +50,7 @@ async function 开(撤回 = "return {ok:true,退了:项们,没退:[],全退:fals
   const page = await browser.newPage({ viewport: { width: 宽, height: 900 } }); page.setDefaultTimeout(5000);
   await page.route("http://d2.test/", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
   await page.route("**/api/profile-suggest", r => { const fid = JSON.parse(r.request().postData() ?? "{}").followUpId ?? "f1"; return r.fulfill({ contentType: "application/json", body: JSON.stringify({ 卡: { ...卡, id: fid === "f1" ? "d2" : "d3", followUpId: fid } }) }); });
-  await page.goto("http://d2.test"); await page.addStyleTag({ path: path.resolve("src/app/globals.css") });
+  await page.goto("http://d2.test"); await page.addStyleTag({ content: 读全局样式() });
   await page.evaluate(([项, 撤]) => {
     Reflect.set(window, "__回", { ok: true, message: "已补", 撤销: { kind: "project_profile", customerId: "c1", projectId: "p1", 号: "x" }, 画像项: 项, 项目: "p1" });
     Reflect.set(window, "__撤回", new Function("项们", 撤 as string));
@@ -188,7 +189,7 @@ const 恢复一条 = { 审计号: "a1", at: new Date().toISOString(), 号: "1111
 async function 开恢复(恢复: unknown[], 关掉: string[] = []) {
   const page = await browser.newPage({ viewport: { width: 1280, height: 900 } }); page.setDefaultTimeout(5000);
   await page.route("http://d2.test/", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
-  await page.goto("http://d2.test"); await page.addStyleTag({ path: path.resolve("src/app/globals.css") });
+  await page.goto("http://d2.test"); await page.addStyleTag({ content: 读全局样式() });
   await page.evaluate(([r, k]) => { Reflect.set(window, "__路径", "/projects/p1"); Reflect.set(window, "__恢复", r); localStorage.setItem("ent-profile-receipt-dismissed", JSON.stringify(k)); Reflect.set(window, "__撤回", (项们: string[]) => ({ ok: true, 退了: 项们, 没退: [], 全退: false })); }, [恢复, 关掉] as const);
   await page.addScriptTag({ content: bundle });
   return page;
@@ -251,7 +252,7 @@ it("× 关过的回执（localStorage 里有审计号）刷新后不再恢复；
 it("企业版项目详情在 /customers/<客户id>?project=<项目id>：按项目 id 恢复回执；没有 project 参数的客户页不取", async () => {
   const page = await browser.newPage({ viewport: { width: 1280, height: 900 } }); page.setDefaultTimeout(5000);
   await page.route("http://d2.test/", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
-  await page.goto("http://d2.test"); await page.addStyleTag({ path: path.resolve("src/app/globals.css") });
+  await page.goto("http://d2.test"); await page.addStyleTag({ content: 读全局样式() });
   await page.evaluate(([r]) => { Reflect.set(window, "__路径", "/customers/c9"); Reflect.set(window, "__查询", "project=p7"); Reflect.set(window, "__恢复", r); localStorage.setItem("ent-profile-receipt-dismissed", "[]"); Reflect.set(window, "__撤回", (项们: string[]) => ({ ok: true, 退了: 项们, 没退: [], 全退: false })); }, [[恢复一条]] as const);
   await page.addScriptTag({ content: bundle });
   try {
