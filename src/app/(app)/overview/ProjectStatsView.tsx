@@ -21,6 +21,7 @@ import { 复盘概况排, 复盘提醒排, 客户分布排, KPI排, type 复盘�
 import type { 客户分布 } from "@/lib/project/review-extras";
 import { 字典of, 结局叫法, 后售培育名, type 出口叫法改动 } from "@/lib/project/stage-dict";
 import { 带批次 } from "@/lib/project/import-batch";
+import { 带统计起算 } from "@/lib/enterprise/stats-start-pure";
 import { 已排除历史导入字 } from "@/lib/project/system-created";
 
 /**
@@ -144,8 +145,8 @@ function 漏斗与瀑布({ 数, 漏斗说明, 瀑布说明, 空, 脚 }: { 数: {
  * 概况：复盘页（企业版按项目）才传——最上面一排 KPI + 下面卡点分布、超时预警（11-01 参考复盘稿融合）；不传就是原样。
  * 批次：数据页在按导入批次筛（地址栏 batch= 的值，lib/project/import-batch.ts），卡片、名字点进列表都带上，列表按同一批筛
  */
-export function ProjectNowView({ 异常数, 已排除历史导入, 数, 本位币, 单人, 概况, 客户, 出口叫法, 批次 }: { 异常数?: 按人异常; 已排除历史导入?: number; 数: 项目现在; 本位币: string; 单人: boolean; 概况?: 复盘概况数; 客户?: 客户分布; 出口叫法?: 出口叫法改动; 批次?: string }) {
-  const 链 = (href: string) => 带批次(href, 批次);
+export function ProjectNowView({ 异常数, 已排除历史导入, 数, 本位币, 单人, 概况, 客户, 出口叫法, 批次, 起算 }: { 异常数?: 按人异常; 已排除历史导入?: number; 数: 项目现在; 本位币: string; 单人: boolean; 概况?: 复盘概况数; 客户?: 客户分布; 出口叫法?: 出口叫法改动; 批次?: string; 起算?: boolean }) {
+  const 链 = (href: string) => 带批次(带统计起算(href, 起算), 批次);
   // 设计语言 R-B（R4）：阶段卡收成和概况同款的一排 KPI（4 格、同号 26、不带彩色图标，R-新11）、
   // 「已经结束的」并进漏斗卡底、按负责人默认 10 行
   const 人表 = useOwnerFold(数.按人.length);
@@ -216,7 +217,7 @@ export function ProjectNowView({ 异常数, 已排除历史导入, 数, 本位�
     <>
       <口径胶囊 外币={数.外币} 本位币={本位币} 说="进行中的项目" 已排除={已排除历史导入} />
       <已含培育提示 有={数.已含原潜客培育} />
-      {概况 && <复盘概况排 数={概况.概况} 本位币={本位币} 不算={`${字典.出口们.商机[1].叫法} / ${字典.出口们.线索[1].叫法}`} />}
+      {概况 && <复盘概况排 数={概况.概况} 起算={起算} 本位币={本位币} 不算={`${字典.出口们.商机[1].叫法} / ${字典.出口们.线索[1].叫法}`} />}
       <KPI排
         名="各阶段"
         列={4}
@@ -225,7 +226,7 @@ export function ProjectNowView({ 异常数, 已排除历史导入, 数, 本位�
           { k: "商机阶段", 值: String(段.商机?.count ?? 0), 数: 段.商机?.count ?? 0, 注: `进行中的商机 · ${money(段.商机?.amount ?? 0)}${待核旁注(数.待核.商机) && `，${待核旁注(数.待核.商机)}`}`, 小: <>进行中的 · <span className="nowrap">{金额缩写(段.商机?.amount ?? 0, 本位币)}</span>{数.待核.商机 > 0 && ` · ${待核旁注(数.待核.商机)}`}</>, 去: 链("/projects") },
           { k: "订单阶段", 值: String(段.订单?.count ?? 0), 数: 段.订单?.count ?? 0, 注: `进行中的订单 · ${money(段.订单?.amount ?? 0)}${待核旁注(数.待核.订单) && `，${待核旁注(数.待核.订单)}`}`, 小: <>进行中的 · <span className="nowrap">{金额缩写(段.订单?.amount ?? 0, 本位币)}</span>{数.待核.订单 > 0 && ` · ${待核旁注(数.待核.订单)}`}</>, 去: 链("/projects") },
           数.公海
-            ? { k: "异常状态", 值: String(异常), 数: 异常, 注: `订单阶段停住的；公海里还有 ${数.公海} 个进行中的项目`, 小: <Link href={带批次("/pool?open=1", 批次)} className="link-strong">公海里还有 {数.公海} 个 ›</Link> }
+            ? { k: "异常状态", 值: String(异常), 数: 异常, 注: `订单阶段停住的；公海里还有 ${数.公海} 个进行中的项目`, 小: <Link href={带批次(带统计起算("/pool?open=1", 起算), 批次)} className="link-strong">公海里还有 {数.公海} 个 ›</Link> }
             : { k: "异常状态", 值: String(异常), 数: 异常, 注: "订单阶段停住的", 小: "订单阶段停住的", 去: 链("/projects") },
         ]}
       />
@@ -278,7 +279,7 @@ export function ProjectNowView({ 异常数, 已排除历史导入, 数, 本位�
   );
 }
 
-export function ProjectPeriodView({ 异常数, 已排除历史导入, 数, 本位币, 口径, 单人, 出口叫法, 批次 }: { 异常数?: 按人异常; 已排除历史导入?: number; 数: 项目一段; 本位币: string; 口径: string; 单人: boolean; 出口叫法?: 出口叫法改动; 批次?: string }) {
+export function ProjectPeriodView({ 异常数, 已排除历史导入, 数, 本位币, 口径, 单人, 出口叫法, 批次, 起算 }: { 异常数?: 按人异常; 已排除历史导入?: number; 数: 项目一段; 本位币: string; 口径: string; 单人: boolean; 出口叫法?: 出口叫法改动; 批次?: string; 起算?: boolean }) {
   // 自定义时间段的口径以日期结尾（「… 2026-11-22」），后面直接接「新建的」会粘在一起：补一个空格（3703 实操）
   const 段前 = /\d$/.test(口径) ? `${口径} ` : 口径;
   const 字典 = 字典of(true, 出口叫法);
@@ -309,7 +310,7 @@ export function ProjectPeriodView({ 异常数, 已排除历史导入, 数, 本�
     title, dataIndex: k, width: 76, sorter: (a: 人行一段, b: 人行一段) => a[k] - b[k],
   });
   const cols = [
-    名字列((id) => 带批次(`/projects?ownerId=${encodeURIComponent(id)}`, 批次)),
+    名字列((id) => 带批次(带统计起算(`/projects?ownerId=${encodeURIComponent(id)}`, 起算), 批次)),
     数列("新建"), 数列("转商机", "转商机阶段"), 数列("转订单"), 数列("成功交付", "交付"),
     { title: "交付金额", dataIndex: "交付金额", width: 140, align: "right" as const, defaultSortOrder: "descend" as const,
       sorter: (a: 人行一段, b: 人行一段) => a.交付金额 - b.交付金额, render: (v: number) => <span className="nowrap" style={{ fontWeight: 500 }}>{money(v)}</span> },

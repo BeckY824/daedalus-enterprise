@@ -1,5 +1,6 @@
 "use client";
 
+import { 带统计起算 } from "@/lib/enterprise/stats-start-pure";
 import { useState, type ReactNode } from "react";
 import Link from "next/link";
 import { LinkPending } from "@/components/NavProgress";
@@ -30,13 +31,13 @@ function 滚动写法(终: number, 写法: (n: number) => string = String) {
 /** 最上面那排六格：在跟项目 / 逾期任务 / 未解决卡点 / 已回款 / 待回款 / 3 天内回公海 */
 /** 不算 = 待回款不算哪些结局（按企业版叫法传进来） */
 export const 复盘概况排 = ReviewSummaryRow;
-function ReviewSummaryRow({ 数, 本位币, 不算 = "商机丢单 / 线索流失" }: { 数: 复盘概况; 本位币: string; 不算?: string }) {
+function ReviewSummaryRow({ 数, 本位币, 不算 = "商机丢单 / 线索流失", 起算 }: { 数: 复盘概况; 本位币: string; 不算?: string; 起算?: boolean }) {
   // 金额窄格缩写「¥ 1.68 亿」，全值进悬停 / 点按（D39，原来「¥167,599,5…」被截）
   const 钱 = (n: number) => 金额缩写(n, 本位币);
   const 全 = (n: number) => 金额(n, 本位币);
   const 外 = 数.外币项目 ? `；另有 ${数.外币项目} 个项目是外币，没算进来` : "";
   const 格们: 格[] = [
-    { k: "在跟项目", 值: String(数.在跟), 数: 数.在跟, 注: `进行中、不在公海的${数.待认领 ? `；另有 ${数.待认领} 个待认领没算在内` : ""}`, 去: "/projects" },
+    { k: "在跟项目", 值: String(数.在跟), 数: 数.在跟, 注: `进行中、不在公海的${数.待认领 ? `；另有 ${数.待认领} 个待认领没算在内` : ""}`, 去: 带统计起算("/projects", 起算) },
     { k: "逾期任务", 值: String(数.逾期任务), 数: 数.逾期任务, 注: "任务 + 跟进计划，过了时间没办", 去: "/overview?tab=todo&f=overdue", 急: 数.逾期任务 > 0 },
     { k: "未解决卡点", 值: String(数.未解决卡点), 数: 数.未解决卡点, 注: "待接受、处理中的", 去: "/overview?tab=block", 急: 数.未解决卡点 > 0 },
     { k: "已回款", 值: 钱(数.已回款), 数: 数.已回款, 写法: 钱, 注: `项目上记的回款，只合 ${本位币}${外}`, 全: 全(数.已回款) },

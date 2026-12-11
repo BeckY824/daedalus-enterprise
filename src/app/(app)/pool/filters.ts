@@ -14,6 +14,8 @@ export type 公海页地址 = { keyword?: string; attr?: string; quick?: string;
   onlyNew?: string;
   /** =1：渠道页「关联线索」、数据页「公海里还有 N 个」点进来的，只看没结局的（同项目列表 open） */
   open?: string;
+  /** =1：数据页点进来、启用了数据核算起始时间时带，名单套同一个起算条件 */
+  ss?: string;
   /** 号码不全（三态 T10）：=1 只看三态自动收回时打了「号码不全」的客户 */
   phoneIncomplete?: string;
   /** 导入后未沟通即放回小标（E-604 三）：=1 只看带小标的；只对销售管理、总管理、系统管理员生效，别人带了服务端忽略 */
@@ -54,6 +56,8 @@ export function 读公海页筛(sp: 公海页地址) {
     batch: 批次参数(读批次(sp.batch)),
     onlyNew: sp.onlyNew === "1" ? "1" : "",
     open: sp.open === "1" ? "1" : "",
+    // 数据页点进来、启用了数据核算起始时间时带：名单套同一个起算条件，随翻页回传
+    ss: sp.ss === "1" ? "1" : "",
   };
 }
 export type 公海页筛 = ReturnType<typeof 读公海页筛>;

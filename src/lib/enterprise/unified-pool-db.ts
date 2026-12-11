@@ -37,6 +37,7 @@ import { 权限组织 } from "./org";
 import { 原负责人回避, 回避豁免, 一批id数 } from "@/lib/project/pool-owner";
 import type { Prisma } from "@/generated/prisma";
 import { 公海名单条件, 公海名单候选, type 公海名单筛 } from "@/lib/project/list";
+import { 统计起算条件 } from "@/lib/enterprise/stats-start";
 import {
   客户定状态, 客户公海属性, 进程显示项目, 进程格, 客户入池类, 项目入池类, 入池原因文字, 归到快捷, 筛排, 并客户池, 没项目进程, 项目行属性,
   规整公海属性, 是快捷, 规整排序, 公海词们,
@@ -460,7 +461,10 @@ export async function 读公海页(me: { id: string; name: string; role?: string
   const sp: 公海筛选 = 选.看小标 || !sp0.导入未沟通 ? sp0 : { ...sp0, 导入未沟通: "" };
   // 渠道名单（渠道页「另 M 条在公海」点进来，11-11）：按项目一条一行，和渠道页数的是同一句（list.ts 公海名单条件）
   // 按创建时间筛（11-11，渠道看板 TOP5 点进来带时间段）也走名单：时间是项目的创建时间，客户行按项目拆开才数得对
-  const 候选 = 名单 ? 公海名单候选(名单) : null;
+  const 基候选 = 名单 ? 公海名单候选(名单) : null;
+  // 数据页点进来（ss=1，启用了数据核算起始时间才带）：和数据页「公海」那个数同一个起算条件
+  const 起算 = 基候选 && 名单?.ss === "1" ? await 统计起算条件() : undefined;
+  const 候选 = 基候选 && 起算 ? { AND: [基候选, 起算] } : 基候选;
   const 名单条件 = 候选 ? await 公海名单条件(me, 候选) : null;
   // 没名单（公海页平常的样子）：客户行在库里筛、数、分页（11-14），见 读公海页_库里分页
   if (!名单条件) return 读公海页_库里分页(me, sp, page, pageSize, 选);

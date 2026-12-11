@@ -81,7 +81,9 @@ type Props = {
      * open=1 只看没结局的、onlyNew=1 按创建时间筛时排掉补建（filters.ts 读公海页筛）：不进筛选栏、不算在筛，
      * 但要留在 filters 里——翻页、换池、改筛选都按它重拼地址，不留就丢了，名单条数和点进来的卡对不上
      */
-    open?: string; onlyNew?: string };
+    open?: string; onlyNew?: string;
+    /** ss=1：数据页点进来、启用了数据核算起始时间时带（filters.ts），随翻页回传 */
+    ss?: string };
   /** 自定义筛选「客户来源」的候选 */
   渠道筛选项: { value: string; label: string }[];
   /** 老板、主管 */
@@ -211,7 +213,7 @@ export default function PoolView({ 行, 总数, 分项, 当前页, pageSize, 快
   /** 关掉名单类的标签 / 清掉创建时间：名单的条件都没了，open / onlyNew 一起去掉（它们只对名单起作用，留着会跟到下次筛的名单上） */
   const 改名单 = (改: Partial<typeof f>) => {
     const 后 = { ...f, ...改 };
-    apply(后.projChannel || 后.createdFrom || 后.createdTo || 后.batch ? 改 : { ...改, open: "", onlyNew: "" });
+    apply(后.projChannel || 后.createdFrom || 后.createdTo || 后.batch ? 改 : { ...改, open: "", onlyNew: "", ss: "" });
   };
   // 渠道名单：说清现在只看哪个渠道、哪个阶段的公海项目（一条一行，条数 = 渠道页的「另 M 条在公海」），能关掉
   const 名单渠道 = filters.projChannel?.includes(",") ? `${filters.projChannel.split(",").length} 个渠道` : filters.projChannel ? (渠道筛选项.find((o) => o.value === filters.projChannel)?.label ?? "这个渠道") : "";
@@ -224,8 +226,8 @@ export default function PoolView({ 行, 总数, 分项, 当前页, pageSize, 快
   const 批标 = filters.batch ? <BatchFilterTag batch={filters.batch} 清掉={() => 改名单({ batch: "" })} /> : undefined;
   // 只带 open=1（数据页没选批次时「公海里还有 N 个 ›」点进来）：公海里还没结局的项目一个一行，条数 = 那个 N；能关掉回到平常的公海
   const 进行中标 = filters.open && !(filters.projChannel || filters.createdFrom || filters.createdTo || filters.batch) ? (
-    <Tag closable title="从数据页点进来的：公海里还没结局的项目，一个一行" onClose={(e) => { e.preventDefault(); 改名单({}); }} closeIcon={<CloseOutlined aria-label="清掉进行中项目筛选" />}>
-      公海里进行中的项目
+    <Tag closable title={filters.ss ? "从数据页点进来的：公海里还没结局、建档在「数据核算起始时间」之后的项目，一个一行" : "从数据页点进来的：公海里还没结局的项目，一个一行"} onClose={(e) => { e.preventDefault(); 改名单({ ss: "" }); }} closeIcon={<CloseOutlined aria-label="清掉进行中项目筛选" />}>
+      公海里进行中的项目{filters.ss ? "（核算起始时间之后）" : ""}
     </Tag>
   ) : undefined;
   const 到上限 = !!持有 && 持有.有 >= 持有.上限;

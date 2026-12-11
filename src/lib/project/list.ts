@@ -45,6 +45,7 @@ import { 不算补建, 不进统计, 是重复咨询, 重复咨询来源, 仅记
 import { 看成客户编号严 } from "@/lib/customer-no";
 import { 看已删 } from "@/lib/enterprise/soft-delete-core";
 import { 读批次, 批次参数, 批次条件 } from "./import-batch";
+import { 统计起算条件 } from "@/lib/enterprise/stats-start";
 import { 指定回复文字, 短时刻 } from "./time-fields";
 import { 客户显名 } from "@/lib/enterprise/customer-title";
 import { 公海名打码 } from "@/lib/enterprise/phone-mask";
@@ -113,6 +114,11 @@ export type 项目筛选 = { keyword?: string; ownerId?: string; pool?: string; 
    * （渠道项目条件 + 取渠道底 的 待认领们），列表条数 = 漏斗上「列表 N」。不进筛选栏，同 onlyNew
    */
   stat?: string;
+  /**
+   * ss=1：数据页点数字进来带（仅在设置里启用了「数据核算起始时间」时才带）：套和数据页同一个起算条件（统计起算条件），建档在起始时间之前的不列，
+   * 条数 = 数据页那个数。没启用时带了也不加条件。不进筛选栏，同 stat
+   */
+  ss?: string;
   /**
    * open=1：只看没结局的（审核 11-18 统计 P1-3）：渠道页「关联线索」（眼下还在线索阶段）点进来带它，和 phase 一起用，
    * 线索流失这些已结束的不列，条数和渠道页的数一致。不进筛选栏，同 onlyNew
@@ -301,6 +307,7 @@ async function 列表条件(me: { id: string; role: string } & Parameters<typeof
   const 编号客户 = 企 ? await 编号对客户(拆搜索词(词)) : new Map<string, string>();
   const 建于 = 创建时间段(sp.createdFrom, sp.createdTo);
   const 批 = 读批次(sp.batch);
+  const 起算 = 企 && sp.ss === "1" ? await 统计起算条件() : undefined;
   // 手机号（11-11）：先按号码找客户（电话藏着的人 = null，不筛），再取挂在这些客户上的项目，客户要露
   const 号码 = await 客户号码条件(sp.phone, me.id);
   // 客户条件只认服务端给的对象（客户页看板视图）；地址栏原样传进来的字符串（新线索页等直接把 searchParams 给进来）当没给
@@ -329,6 +336,8 @@ async function 列表条件(me: { id: string; role: string } & Parameters<typeof
     // 渠道页数字点进来（stat=1）：渠道页统计排掉的两类这里也不列，条数对得上（待认领只排还在走的，同 pending-claim-db.ts 待认领的ids）
     ...(企 && sp.stat === "1" ? [不进统计, { NOT: { AND: [{ result: null, pooledAt: null }, 待认领条件()] } }] : []),
     ...(批 ? [批次条件(批)!] : []),
+    // 数据页点进来（ss=1）：和数据页的数同一个起算条件（只在企业版认）
+    ...(起算 ? [起算] : []),
     // 历史沟通待补（只认负责人本人记的有效沟通，Prisma where 写不出）：现算后 ≤900 个按 id in，超了改「静态候选 + id notIn 排除集」，一句参数不超上限（import-history-db.ts 历史待补列表条件）
     ...(历史待补条件 ? [历史待补条件] : []),
     ...(待认领筛条件 ? [待认领筛条件] : []),
@@ -1069,7 +1078,7 @@ export async function 读项目列表(
       // 导入批次：认得出的原样回给界面（页头标签），认不出的当没筛
       batch: 批次参数(批), histTodo: 企 && sp.histTodo === "1" ? "1" : "",
       // 不进筛选栏但要原样回给界面：翻页、排序、视图切换、改筛选按 filters 重拼地址，缺了这三个翻到第 2 页条数就变（F-073 遗留）
-      stat: 企 && sp.stat === "1" ? "1" : "", open: sp.open === "1" ? "1" : "", onlyNew: sp.onlyNew === "1" ? "1" : "", pc: 企 ? 认待认领筛(sp.pc, 待认领提醒开) : "" },
+      stat: 企 && sp.stat === "1" ? "1" : "", ss: 企 && sp.ss === "1" ? "1" : "", open: sp.open === "1" ? "1" : "", onlyNew: sp.onlyNew === "1" ? "1" : "", pc: 企 ? 认待认领筛(sp.pc, 待认领提醒开) : "" },
     待认领提醒开,
     // 电话藏着的人（字段权限 Y27）不摆「手机号」筛选
     能按号码筛: !(await 号码藏着(me.id)),
@@ -1109,7 +1118,9 @@ export async function 公海名单条件(me: { id: string }, 候选: Prisma.Proj
 /** 公海页按项目一条一行时的筛选（地址栏 projChannel / phase / createdFrom / createdTo / batch / open）；空的那项不筛 */
 export type 公海名单筛 = { channelId?: string; phase?: string; createdFrom?: string; createdTo?: string; /** 同 项目筛选.onlyNew */ onlyNew?: string; /** 同 项目筛选.open */ open?: string;
   /** 同 项目筛选.batch（数据页「线索池」点进来带的，11-19）：只看 / 排掉某一批；带了也按项目一条一行 */
-  batch?: string };
+  batch?: string;
+  /** 同 项目筛选.ss（数据页「公海里还有 N 个」点进来，启用了数据核算起始时间时带）：读公海页 另套统计起算条件 */
+  ss?: string };
 
 /**
  * 公海页渠道名单的候选：这个渠道（项目来源优先，没填跟客户来源）+ 同口径的阶段（阶段进程条件）+ 项目创建时间段

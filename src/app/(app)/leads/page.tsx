@@ -24,7 +24,7 @@ export const dynamic = "force-dynamic";
 export default async function LeadsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ f?: string; keyword?: string; status?: string; ownerId?: string; source?: string; pool?: string; recycled?: string; node?: string; page?: string; pageSize?: string; sort?: string }>;
+  searchParams: Promise<{ f?: string; keyword?: string; status?: string; ownerId?: string; source?: string; pool?: string; recycled?: string; node?: string; page?: string; pageSize?: string; sort?: string; ss?: string }>;
 }) {
   const me = await requireUser();
   const sp = await searchParams;

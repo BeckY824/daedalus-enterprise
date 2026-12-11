@@ -420,7 +420,7 @@ export async function 设历史起算日期(日期: string | null): Promise<结�
 }
 
 /**
- * 设置 →「数据统计起算日」（E-1107 第 4 题、E-1111 第 6 题，T-0220）：填一个北京日期 = 建档在这天之前的项目只留存、不进数据页统计（口径见 lib/enterprise/stats-start.ts）；
+ * 设置 →「数据核算起始时间」（E-1107 第 4 题、E-1111 第 6 题，T-0220）：填一个北京日期 = 建档在这天之前的项目只留存、不进数据页统计（口径见 lib/enterprise/stats-start.ts）；
  * 空 = 不启用，和没这一格一样。日期不限今天以后（过去的日期也合法：起算日当天建档的计入）。只有能管设置的系统管理员能改（同 设历史起算日期），每次改留操作记录（改前、改后）
  */
 export async function 设统计起算日期(日期: string | null): Promise<结果> {
@@ -435,7 +435,7 @@ export async function 设统计起算日期(日期: string | null): Promise<结�
     await setSetting(统计起算key, 新);
     await recordAudit({
       user: who.me, action: "update", entity: "Setting", entityId: 统计起算key,
-      summary: `改数据统计起算日：${改前} → ${改后}`, detail: { 改前, 改后 },
+      summary: `改数据核算起始时间：${改前} → ${改后}`, detail: { 改前, 改后 },
     });
     改完了();
     return { ok: true };
