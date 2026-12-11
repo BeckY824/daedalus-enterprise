@@ -178,7 +178,7 @@ describe("P-教练-28 教练申请入组", () => {
     const 删 = await 项("已删的", 他);
     await raw.project.update({ where: { id: 删.id }, data: { deletedAt: new Date(Date.now()) } });
     const m1c = await 申请行(删.id, 纯教);
-    expect(await 作为(他, () => 批入组申请(我(他), m1c, true))).toMatchObject({ ok: false, error: expect.stringContaining("项目已删除") });
+    expect(await 作为(他, () => 批入组申请(我(他), m1c, true))).toMatchObject({ ok: false, error: expect.stringContaining("已经不在了") });
     expect(await 行(删.id, 纯教)).toBeNull();
     // 被并（用合并函数造：线索阶段、同客户同负责人）
     const 客户并 = await 客("并客户", 他);
@@ -189,7 +189,7 @@ describe("P-教练-28 教练申请入组", () => {
     expect(并结果.ok).toBe(true);
     const m2 = await 申请行(被并.id, 纯教);
     const r2 = await 作为(他, () => 批入组申请(我(他), m2, true));
-    expect(r2).toMatchObject({ ok: false, error: expect.stringContaining("项目已并入") });
+    expect(r2).toMatchObject({ ok: false, error: expect.stringContaining("项目已结束") });
     expect(await 行(被并.id, 纯教)).toBeNull();
     // 申请人账号已停用（先判项目、再判申请人：项目正常时，提示写账号已停用，不写「不是销售教练」）
     const 停 = "st_inactive";
