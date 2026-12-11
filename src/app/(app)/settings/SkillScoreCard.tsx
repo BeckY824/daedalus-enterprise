@@ -26,7 +26,7 @@ const 合计话 = (d: 草) => {
   return { 合格, 话: `合计 ${整 ? `${和}%` : "—"}${合格 ? "" : `，要正好 ${权重合计}%${整 ? `（${和 < 权重合计 ? "还差" : "多了"} ${Math.abs(权重合计 - 和)}）` : "，每项填 0 以上的整数"}`}` };
 };
 
-function WeightSet({ 草, 改, 禁, 前缀, 设id }: { 草: 草; 改: (k: string, v: number | null) => void; 禁: boolean; 前缀: string; 设id: string }) {
+function WeightSet({ 草, 改, 禁, 前缀 }: { 草: 草; 改: (k: string, v: number | null) => void; 禁: boolean; 前缀: "公司" | "个人" }) {
   const { 合格, 话 } = 合计话(草);
   return (
     <>
@@ -35,7 +35,9 @@ function WeightSet({ 草, 改, 禁, 前缀, 设id }: { 草: 草; 改: (k: string
           <li key={键} className="cdc-row">
             <span className="cdc-name"><span className="cdc-ell" title={`${名}：${说明}`}>{名}</span></span>
             <span className="cdc-days">
-              <InputNumber data-set-id={设id} aria-label={`${前缀}${名}权重`} min={0} max={权重合计} step={1} precision={0} value={草[键]} disabled={禁} onChange={(v) => 改(键, typeof v === "number" ? v : null)} />
+              {前缀 === "公司"
+                ? <InputNumber data-set-id="business.skill_score_weights" aria-label={`${前缀}${名}权重`} min={0} max={权重合计} step={1} precision={0} value={草[键]} disabled={禁} onChange={(v) => 改(键, typeof v === "number" ? v : null)} />
+                : <InputNumber data-set-id="business.skill_score_person" aria-label={`${前缀}${名}权重`} min={0} max={权重合计} step={1} precision={0} value={草[键]} disabled={禁} onChange={(v) => 改(键, typeof v === "number" ? v : null)} />}
               <span className="muted">%</span>
             </span>
           </li>
@@ -108,7 +110,7 @@ export default function SkillScoreCard() {
       {概况.开 && (
         <>
           <h4>公司默认权重（第 {概况.存档.版本} 版）</h4>
-          <WeightSet 草={公司值} 改={(k, v) => set公司草({ ...公司值, [k]: v })} 禁={禁} 前缀="公司" 设id="business.skill_score_weights" />
+          <WeightSet 草={公司值} 改={(k, v) => set公司草({ ...公司值, [k]: v })} 禁={禁} 前缀="公司" />
           {概况.能改 && (
             <div className="cdc-save">
               <SaveButton data-set-id="business.skill_score_weights" disabled={公司草 == null || !合计话(公司值).合格} data-testid="skill-score-save-company"
@@ -125,7 +127,7 @@ export default function SkillScoreCard() {
           />
           {人 && 人值 && (
             <>
-              <WeightSet 草={人值} 改={(k, v) => set人草({ ...人值, [k]: v })} 禁={禁} 前缀="个人" 设id="business.skill_score_person" />
+              <WeightSet 草={人值} 改={(k, v) => set人草({ ...人值, [k]: v })} 禁={禁} 前缀="个人" />
               {概况.能改 && (
                 <div className="cdc-save">
                   <SaveButton disabled={人草 == null || !合计话(人值).合格} data-testid="skill-score-save-person"
