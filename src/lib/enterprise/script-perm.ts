@@ -11,7 +11,8 @@
 import { 有业务角色, 是系统管理员, 只读角色, type 谁 } from "./permissions";
 import type { 组织 } from "./org-core";
 import type { 业务角色 } from "@/lib/sync/dept-policy";
-import { 两条线, 本人事业部, 线部门们, type 线, type 线部门 } from "./assign-line";
+import { 两条线, 本人事业部, 线部门们, type 线部门 } from "./assign-line";
+import type { 线 } from "./lead-assign";
 
 /** 口径集中处：Even 定了谁能增改场景 / 谁能写话术，只改这里 */
 export const 话术口径: {
