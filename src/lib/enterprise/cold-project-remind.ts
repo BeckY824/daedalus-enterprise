@@ -124,6 +124,6 @@ export function 冷项目行文字(行: 冷项目行, 档: "负责" | "代收" |
 }
 
 /** 冷项目行排序：实际天数降序，同天数按项目 id（序）再客户名，稳定 */
-export function 冷项目行排序<T extends 冷项目行>(行们: readonly { 行: T }[]): typeof 行们 {
+export function 冷项目行排序<X extends { 行: 冷项目行 }>(行们: readonly X[]): X[] {
   return [...行们].sort((a, b) => b.行.天 - a.行.天 || (a.行.序 < b.行.序 ? -1 : a.行.序 > b.行.序 ? 1 : 0) || a.行.客户名.localeCompare(b.行.客户名));
 }
