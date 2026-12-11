@@ -77,7 +77,7 @@ import ReplyWindowInput, { type 回复两格 } from "@/components/ReplyWindowInp
 import { 定时时刻格 } from "@/components/ScheduleAssignInput";
 import { 改定时分配, 取消定时分配, 定时分配现在分 } from "../../leads/schedule-actions";
 import { 指定回复文字, 北京墙钟转时刻, 回复晚于回收, 短时刻, 客户在谁名下话 } from "@/lib/project/time-fields";
-import { 成交需求上限, 详细地址上限, 详细地址提示, 项目区域, type 项目成交钱 } from "@/lib/project/profile-rules";
+import { 成交需求上限, 详细地址上限, 详细地址提示, 项目区域, 项目地址尾, type 项目成交钱 } from "@/lib/project/profile-rules";
 import { 待核角标字, 待核角标说明 } from "@/lib/project/amount-pending-words";
 import { 已开票撤回天数, 不能标已开票话, type 已开票格, type 已开票记录 } from "@/lib/project/invoiced-words";
 import { 合同状态们, 痛点标注上限, 备货状态们, 物流单号上限, 默认运输中, type 合同状态, type 备货状态 } from "@/lib/project/proj-fields";
@@ -1883,7 +1883,7 @@ export default function ProjectDetail({
               显示={(v) => (
                 <span className="proj-one">
                   {项目区域(v) || 待填("区域")}
-                  {(拼地址(v) || v.location) && <span style={{ color: "var(--text-muted)" }}>{项目区域(v) ? " · " : ""}{[拼地址(v), v.location].filter(Boolean).join(" ")}</span>}
+                  {项目地址尾(拼地址(v), 项目区域(v), v.location) && <span style={{ color: "var(--text-muted)" }}>{项目区域(v) ? " · " : ""}{项目地址尾(拼地址(v), 项目区域(v), v.location)}</span>}
                 </span>
               )}
               存={(v) => 存项目项({ addrCountry: v.addrCountry, addrProvince: v.addrProvince, addrCity: v.addrCity, addrDistrict: v.addrDistrict, location: v.location })}
