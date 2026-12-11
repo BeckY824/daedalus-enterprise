@@ -1,5 +1,5 @@
 /**
- * 客户列表「客户状态」列：Tag 一行省略号 + 悬停全文，最小宽放得下默认九项里最长的（2 字）。
+ * 客户列表「客户状态」列：Tag 一行省略号 + 悬停全文，最小宽不低于 96 并跟随状态宽。
  * 全站规矩：一行 + 省略号 + 悬停（11-04）。
  */
 import { it, expect } from "vitest";
@@ -17,13 +17,14 @@ it("客户状态 Tag 带 title 全文、一行省略号、不撑出格子", () =
   expect(行).toContain('maxWidth: "100%"');
 });
 
-it("最小宽为 72（不吃 1280 横滚余量），且放得下默认九项里最长的取值（字数 × 12px 字号 + Tag 内边距 16，扣格子内边距后仍够）", () => {
-  const m = /最小宽: (\d+)/.exec(行);
+it("最小宽不低于 96 并跟随状态宽（第 1 列：表头 + 最长状态名放得下；1280 不整页横滚），默认九项里最长的取值放得下", () => {
+  const m = /最小宽: Math\.max\((\d+), 状态宽\)/.exec(行);
   expect(m).not.toBeNull();
-  const 最小宽 = Number(m![1]);
-  expect(最小宽).toBe(72);
+  const 底 = Number(m![1]);
+  expect(底).toBeGreaterThanOrEqual(96);
+  expect(行).toMatch(/width: Math\.max\(宽\(110, 96\), 状态宽\)/);
   const 最长 = Math.max(...字典定义.custStatus.默认.map((n: string) => [...n].length));
   expect(最长).toBe(2);
-  // 两字：24 + 16 = 40，72 扣格子内边距约 16 剩 56，放得下
-  expect(最小宽 - 16).toBeGreaterThanOrEqual(最长 * 12 + 16);
+  // 两字：24 + 16 = 40，96 扣格子内边距约 16 剩 80，放得下
+  expect(底 - 16).toBeGreaterThanOrEqual(最长 * 12 + 16);
 });
