@@ -82,10 +82,10 @@ export default function ScriptLibraryView({
           <div className="slib-head" role="row"><span>标题</span><span className="slib-hide-m">场景</span><span className="slib-hide-m">来源</span><span className="slib-hide-m">创建人</span><span className="slib-hide-m">更新时间</span></div>
           {行们.map((r) => (
             <div className="slib-row" role="row" tabIndex={0} key={r.id} onClick={() => 设看(r)} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); 设看(r); } }} data-testid="slib-row">
-              <span className="slib-cell" title={r.title}>{r.title}</span>
+              <span className="slib-cell">{r.title}</span>
               <span className="slib-cell slib-hide-m"><Tag>{r.场景名}</Tag></span>
               <span className="slib-cell slib-hide-m">{r.来源}</span>
-              <span className="slib-cell slib-hide-m" title={r.创建人}>{空(r.创建人)}</span>
+              <span className="slib-cell slib-hide-m">{空(r.创建人)}</span>
               <span className="slib-cell">{时间文(r.updatedAt)}</span>
             </div>
           ))}
