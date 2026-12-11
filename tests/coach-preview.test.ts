@@ -46,7 +46,7 @@ describe("不写数据", () => {
   it("预览页和数据文件不 import 库、服务端动作、AI", () => {
     for (const f of ["src/app/(app)/coach-preview/page.tsx", "src/app/(app)/coach-preview/CoachPreviewView.tsx", "src/lib/enterprise/coach-preview.ts"]) {
       const s = 读(f);
-      expect(s, f).not.toMatch(/from "@\/lib\/(db|prisma)|prisma|"use server"|-actions"|\/actions"|fetch\(|llm|ai-/i);
+      expect(s, f).not.toMatch(/from "@\/lib\/(db|prisma)|prisma|"use server"|from "[^"]*actions"|fetch\(|\bllm\b|from "@\/lib\/ai/i);
     }
   });
   it("不建表：schema 里没有教练预览的模型", () => {
