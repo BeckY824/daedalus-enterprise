@@ -138,6 +138,8 @@ afterEach(async () => {
 describe("通知确定性仿真：60 天", () => {
   it("两遍文本一致，且和 golden 一致", async () => {
     const t0 = Date.now();
+    const 控台: string[] = [];
+    for (const k of ["error", "warn", "log"] as const) vi.spyOn(console, k).mockImplementation((...a: unknown[]) => { 控台.push(`${k}:${a.map((x) => (x instanceof Error ? x.message : String(x))).join(" ").slice(0, 160)}`); });
     await 种子();
     const 一 = await 仿真();
     await resetDb();
@@ -157,7 +159,7 @@ describe("通知确定性仿真：60 天", () => {
     if (!fs.existsSync(文件)) {
       const 暂存 = path.join(os.tmpdir(), "notif-sim-golden.txt");
       fs.writeFileSync(暂存, 一.文);
-      throw new Error(`golden 文件不存在：新文本已写到 ${暂存}，拷成 tests/golden/notif-sim-60d.txt。摘要：通知 ${一.行们.length} 条；种类 ${种类们.join("、")}；疑似重复 ${重.length} 组：${重.slice(0, 12).join("；")}`);
+      throw new Error(`golden 文件不存在：新文本已写到 ${暂存}，拷成 tests/golden/notif-sim-60d.txt。摘要：通知 ${一.行们.length} 条；种类 ${种类们.join("、")}；疑似重复 ${重.length} 组：${重.slice(0, 12).join("；")}。控制台 ${控台.length} 条，去重后前 12：${[...new Set(控台)].slice(0, 12).join("；")}`);
     }
     expect(一.文).toBe(fs.readFileSync(文件, "utf8"));
   }, 280_000);
