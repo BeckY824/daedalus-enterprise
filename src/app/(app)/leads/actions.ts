@@ -401,8 +401,10 @@ export async function mergeLeadInto(leadId: string, customerId: string, 跟进?:
   const lead = await prisma.lead.findUnique({ where: { id: leadId } });
   if (!lead) return { ok: false, error: "线索不存在" };
   if (lead.customerId || lead.status === "已转化") return { ok: false, error: "该线索已转化" };
-  const customer = await prisma.customer.findUnique({ where: { id: customerId }, select: { id: true, name: true } });
+  const customer = await prisma.customer.findUnique({ where: { id: customerId }, select: { id: true, name: true, salesOwnerId: true, channelOwnerId: true, pool: { select: { customerId: true } } } });
   if (!customer) return { ok: false, error: `你看不到这位${b.customer}，并不过去：请找负责人或${企业版() ? "总管理" : "老板"}` };
+  // 同事的客户：看得到也不能并（并 = 改那位客户），同 convertLead 的 能并 口径，事务前先给能看懂的话
+  if (!看得到(customer, await 限定的我(defaultClient))) return { ok: false, error: `这位${b.customer}是同事在跟的，并不过去：可以把线索负责人改成那位同事由他来并，或者请管理者并` };
   // P-公海-08（11-09 X-40）：客户在客户公海里不能并，先领取——并了会在公海客户名下建出有负责人的项目。
   // 判断和批量转项目、导入共用（pool-customer-guard）；提示用线索页那句，服务端和页面同一句
   if (await 公海客户要先领取(prisma, customerId)) return { ok: false, error: 公海线索先领取话 };

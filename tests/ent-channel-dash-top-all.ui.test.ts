@@ -88,3 +88,27 @@ it("跟档走：本月只有 7 个渠道有线索，展开就是 7 个", async (
     expect(errors).toEqual([]);
   } finally { await page.close(); }
 });
+
+it("子渠道模式（默认）：榜单行名按钮悬停出 antd Tooltip 全名，不带原生 title；长名仍一行省略号", async () => {
+  const { page, errors } = await open(1280);
+  try {
+    const 钮 = page.getByTestId("chan-dash-top").locator("li").first().locator("button.chan-dash-ell");
+    expect(await 钮.getAttribute("title")).toBeNull();
+    await 钮.scrollIntoViewIfNeeded(); await 钮.hover({ position: { x: 10, y: 5 } });
+    const 提示 = page.getByRole("tooltip");
+    await 提示.waitFor().catch(async (e) => { const 体 = await page.evaluate(() => Array.from(document.querySelectorAll("[class*=ant-tooltip]")).map(n => n.outerHTML.slice(0, 300)).join("|")); throw new Error(`${e.message} TIP:${体}`); });
+    expect(await 提示.innerText()).toMatch(/^超长渠道名很+\d+$/);
+    expect(await 钮.evaluate(e => getComputedStyle(e).whiteSpace)).toBe("nowrap");
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});
+
+it("两种模式的行名（榜单 / 预警）都走 antd Tooltip，本文件不剩原生 title 行名", async () => {
+  const { readFileSync } = await import("node:fs");
+  const 源 = readFileSync(path.resolve("src/app/(app)/channels/ChannelDash.tsx"), "utf8");
+  expect(源).not.toMatch(/<button[^>]*title=\{[wx]\.name\}/);
+  expect(源).toContain("<Tooltip title={x.name}><button");
+  expect(源).toContain("<Tooltip title={w.name}><button");
+  expect(源).toContain("<Tooltip title={x.name}><span");
+  expect(源).toContain("<Tooltip title={w.name}><span");
+});

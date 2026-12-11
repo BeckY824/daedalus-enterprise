@@ -34,7 +34,7 @@ import RecycleTab, { type 客户回收设置 } from "./RecycleTab";
 import ScenePackTab from "./ScenePackTab";
 import LeadAssignCard from "./LeadAssignCard";
 import type { 分配情况, 回收上限块, 回收暂停成员 } from "../leads/assign-actions";
-import { 我能做什么, type 设置身份 } from "@/lib/enterprise/settings-scope";
+import { 我能做什么, type 设置身份 } from "@/lib/enterprise/settings-scope-data";
 import { 落点, 组们, 段新位置 } from "@/lib/enterprise/settings-groups";
 import { 跳到项事件 } from "@/lib/settings-jump";
 import { 没存数, 清没存, 订阅没存, 脏键们 } from "@/lib/settings-dirty";
@@ -147,6 +147,7 @@ export default function SettingsView({
   用量明细,
   机器,
   用邮箱登录 = false,
+  接收设置 = null,
   项目设置 = null,
   企业选项块 = null,
   企业版 = false,
@@ -188,6 +189,8 @@ export default function SettingsView({
   机器: 机器[] | null;
   /** 托管版：成员的登录标识是邮箱，不是用户名。见 MembersTab 表单里那段注释 */
   用邮箱登录?: boolean;
+  /** 接收设置·本人开关（E-1141）：null = 这个人没有这一栏（团队版、不接收线索的身份） */
+  接收设置?: { 接收: boolean; 周末假日接收: boolean; 管理员暂停: boolean } | null;
   /** 企业选项字典（分配方式、回收原因、客户类型、客户属性……），在「业务配置」栏的「字段选项」一块；null = 不是企业版 / 看不到设置，不摆 */
   企业选项块?: 企业选项块 | null;
   /** 项目模式开着时多一栏「项目模式」；null = 开关关着，这一栏不出现 */
@@ -263,7 +266,7 @@ export default function SettingsView({
      * 而不是「管别人」。改名以前只在「团队成员」那个只有管理员打得开的弹窗里，
      * 于是销售想改自己的名字得去求管理员。
      */
-    { key: "profile", label: "个人资料", children: <ProfileTab me={{ name: me.name, title: me.title, email: me.email }} /> },
+    { key: "profile", label: "个人资料", children: <ProfileTab me={{ name: me.name, title: me.title, email: me.email }} 接收设置={接收设置} /> },
     { key: "members", label: "团队成员", children: <MembersTab users={users} me={me} isAdmin={isAdmin && !只读} 用邮箱登录={用邮箱登录} 企业版={企业版} 部门={组织架构?.部门} 组织={组织架构 ?? undefined} 成员部门={组织架构 ? Object.fromEntries(组织架构.成员.map((m) => [m.id, m.deptId ?? null])) : undefined} /> },
     { key: "keymap", label: "快捷键", children: <KeymapTab /> },
     { key: "appearance", label: "外观", children: <AppearanceTab /> },

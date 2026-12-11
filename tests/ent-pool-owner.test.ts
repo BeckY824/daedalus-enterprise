@@ -203,6 +203,26 @@ describe("进公海清组员；系统管理员能改公海项目的组员（X-72
     ].sort((a, b) => a.userId.localeCompare(b.userId)));
   });
 
+  it("进公海清组员：待批的入组申请（APPLYING）只清不进快照，撤销放进公海不复活申请", async () => {
+    await setSetting("business", { projectMode: true, poolDays: 30 });
+    invalidateSettingsCache();
+    const { 放进公海, 撤销公海 } = await import("@/app/(app)/customers/pool-actions");
+    const c = await 客户(乙.id);
+    const p = await 项目(乙.id, c);
+    await prisma.projectMember.createMany({ data: [
+      { projectId: p, userId: 丙.id, inviteStatus: "JOINED", invitedById: 乙.id },
+      { projectId: p, userId: 经理.id, inviteStatus: "APPLYING" },
+    ] });
+    当(乙);
+    const r = await 以谁的身份(乙.id, () => 放进公海([c], "线索质量不达标"));
+    if (!r.ok) throw new Error(r.error);
+    expect(await prisma.projectMember.count({ where: { projectId: p } })).toBe(0);
+    const 快照 = await prisma.auditLog.findFirstOrThrow({ where: { entity: "Project", entityId: p, action: 清组员快照 } });
+    expect(JSON.parse(快照.detail ?? "[]").map((m: { userId: string }) => m.userId)).toEqual([丙.id]);
+    await 以谁的身份(乙.id, () => 撤销公海("放进", [{ id: c, 值: 公海无负责人 }], undefined, undefined, r.公海项目));
+    expect((await prisma.projectMember.findMany({ where: { projectId: p } })).map((m) => m.inviteStatus)).toEqual(["JOINED"]);
+  });
+
   it("超时回收进公海也清组员（快照记在系统名下）", async () => {
     const { 公海超时收回 } = await import("@/lib/project/db");
     const { 默认组织规则 } = await import("@/lib/project/org-rules");

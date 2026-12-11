@@ -20,6 +20,7 @@ import PoolView from "./PoolView";
 import { 项目链接们 } from "@/lib/project/customer-detail-direct";
 import { 转走项目预览of } from "../customers/actions";
 import { 读公海页筛, 按名单 as 按名单of, type 公海页地址 } from "./filters";
+import "./pool-page.css";
 
 export const dynamic = "force-dynamic";
 

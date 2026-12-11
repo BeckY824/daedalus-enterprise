@@ -6,7 +6,7 @@ import { 看板落列, 看板列键们, 未填标签, 流失细分列键, 拆出
 import { 线索流失细分, 细分候选行 } from "../enterprise/lost-split";
 import { 重复线索名们 } from "../enterprise/cust-status-auto-db";
 import type { 阶段 } from "./nodes";
-import { 看得到的客户, 露客户, 公海超时收回, 待我回的邀请, 项目回收日, 算超时要的, 超时成员线, 补回收起点留痕, 能改项目下一步时间, type 回收起点留痕 } from "./db";
+import { 看得到的客户, 露客户, 公海超时收回, 待我回的邀请, 待我批的申请, 项目回收日, 算超时要的, 超时成员线, 补回收起点留痕, 能改项目下一步时间, type 回收起点留痕 } from "./db";
 import { 下一步墙钟 } from "./next-step-time";
 import { 视图中跳过 } from "@/lib/enterprise/view-as";
 import { 即将回收 } from "./timeout";
@@ -1022,9 +1022,10 @@ export async function 读项目列表(
   const 要的ids = [...new Set([...列表ids, ...(列ids ? [...列ids.values()].flat() : [])])];
   const rows: 行带include[] = 直接取 ?? (await 按序取行(要的ids, include, 条件.今));
 
-  const [users, 邀请, 待复核] = await Promise.all([
+  const [users, 邀请, 申请们, 待复核] = await Promise.all([
     负责人候选(),
     待我回的邀请(me),
+    待我批的申请(me),
     企 ? 待我复核的(me) : Promise.resolve([]),
   ]);
   const 全部行 = await 拼项目行(me, rows, { ...条件, 超时线们, 待复核, 跳过: 列表跳过 });
@@ -1057,6 +1058,8 @@ export async function 读项目列表(
     要下一步: !!规则?.超时回收.开,
     users,
     邀请们: 邀请.map((r) => ({ ...r, createdAt: r.createdAt.toISOString() })),
+    // 教练申请入组、等我（项目负责人）批的（12-03）
+    申请们: 申请们.map((r) => ({ ...r, createdAt: r.createdAt.toISOString() })),
     // 企业版线索验证（P12）：等我复核 / 终验 / 认领的线索
     待复核们: 待复核.map((r) => ({ ...r, 更新于: r.更新于.toISOString() })),
     filters: { keyword: 词, ownerId: typeof sp.ownerId === "string" ? sp.ownerId : "", pool: sp.pool === "1" ? "1" : "", recycled: 收回筛, f: 卡 || (条件.待分配筛中 ? 待分配筛 : ""), phase: 阶进.阶段, node: 阶进.进程, creator: 创建人, channelId: 来源, channelIds: 来源 ? "" : 条件.来源们.join(","), level: 级别筛, projTag: 标签筛, source: 条件.来源筛,

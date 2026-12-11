@@ -20,7 +20,7 @@ import { getSetting, invalidateSettingsCache } from "../settings";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 读组织, 直属上级of, 虚线上级of, 是系统管理员of, type 组织 } from "@/lib/enterprise/org";
 import { 是交付 } from "./nodes";
-import { 只读按线, 只读角色, 是总管理, 是系统管理员, 是教练, 只看的人, 能看全部, 能编辑项目 } from "@/lib/enterprise/permissions";
+import { 只读按线, 管理员看全部, 只读角色, 是总管理, 是系统管理员, 是教练, 只看的人, 能看全部, 能编辑项目 } from "@/lib/enterprise/permissions";
 import { 订单展示金额, 订单金额列 } from "./order-amount";
 import {
   提成比例键, 提成范围们, 规整三套提成比例, 三套提成比例问题, 两位, 算提成, 底价问题, 分配问题, 分到每人, 更正问题,
@@ -81,7 +81,7 @@ export const 销售教练能看提成 = false;
  *  11-01 起只认业务角色，账号是主管不再能看全部。销售教练按 销售教练能看提成（默认看不到） */
 export function 能看提成(me: 谁, p: { ownerId: string; pooledAt?: Date | null }, 在组: ReadonlySet<string>, org: 组织 | null): boolean {
   if (!销售教练能看提成 && 是教练(me, org)) return false;
-  if (能改提成(me, p, org) || me.id === p.ownerId || 在组.has(me.id) || 能看全部(me, org) || 只读按线(me, org)) return true;
+  if (能改提成(me, p, org) || me.id === p.ownerId || 在组.has(me.id) || 能看全部(me, org) || 只读按线(me, org) || 管理员看全部(me, org)) return true;
   return !!org && (直属上级of(org, p.ownerId) === me.id || 虚线上级of(org, p.ownerId) === me.id);
 }
 

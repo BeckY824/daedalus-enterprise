@@ -245,3 +245,11 @@
 .set-license-feat-h { color: var(--text-muted); margin-bottom: 4px; }
 .set-license-tags { display: flex; flex-wrap: wrap; gap: 4px; min-width: 0; }
 .set-license-tags .ant-tag { margin: 0; }
+
+/* 接收设置·本人开关（ReceiveBlock，E-1141） */
+.receive-block { margin-top: 28px; max-width: 380px; }
+.receive-title { font-size: var(--fs-section); font-weight: 600; margin-bottom: 4px; }
+.receive-note { font-size: var(--fs-note); margin-bottom: 12px; }
+.receive-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 12px; }
+.receive-row:last-of-type { margin-bottom: 0; }
+.receive-error { color: var(--danger-text); font-size: var(--fs-note); margin-top: 8px; }

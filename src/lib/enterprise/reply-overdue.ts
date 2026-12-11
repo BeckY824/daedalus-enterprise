@@ -1703,23 +1703,28 @@ export async function 分配后沟通过的(们: readonly { id: string; ownerId:
 /** 首页待办的一条超时：按分配 = 没填指定回复时间的（分配于 = 链上这一位的计时起点：第一位是分配时刻，轮转来的是他接手那刻），文案不写「指定回复时间」 */
 export type 我超时的 = { id: string; name: string; replyStartAt: Date | null; replyEndAt: Date | null; 按分配: boolean; 分配于: Date | null; 转走于: Date | null };
 
-/** 首页待办：我手上发过超时提醒、还没记有效沟通的（链还在走） */
+/** 首页待办：我手上发过超时提醒、还没记有效沟通的（链还在走）。判定全在 我超时未跟进们（批量版），这里只传一个人 */
 export async function 我超时未跟进的(userId: string): Promise<我超时的[]> {
-  if (!企业版() || !(await 超时自动转开着())) return [];
+  return (await 我超时未跟进们([userId])).get(userId) ?? [];
+}
+
+/**
+ * 批量版：一组负责人一次判完。公共查询（公司自定日、生效时刻、待审批、项目、有效沟通、组织、换人记录）各跑一次，再按负责人在内存分开；
+ * 判定逻辑只此一份（单人版也走这里），查询数不随人数涨（数据页签「超时未跟」列用，30 人不再各发一轮约 8 个查询）
+ */
+export async function 我超时未跟进们(userIds: readonly string[]): Promise<Map<string, 我超时的[]>> {
+  const 出 = new Map<string, 我超时的[]>();
+  const 人们 = [...new Set(userIds)];
+  if (!人们.length || !企业版() || !(await 超时自动转开着())) return 出;
   await 刷新公司自定日();
   // 生效时刻以前起的链不标（下一遍扫会停掉；扫之前那一分钟也别标出来）
   const 现在 = new Date();
   const 生效 = await 超时转生效时刻(现在);
-  const 挂 = await 待审批的项目ids(prisma, userId); // E-615：待审批放回的线索退出超时，首页不挂「已超时」
+  const 挂 = await 待审批的项目ids(prisma); // E-615（项目只归一个负责人，不分人查一次即可）：待审批放回的线索退出超时，首页不挂「已超时」
   const 挂集 = new Set(挂); // 待审批的在内存里滤，不进 SQL 的 notIn（待审批数不定）
-  const 们: 链行[] = (await prisma.project.findMany({
-    where: {
-      ownerId: userId, phase: "线索", result: null, pooledAt: null, awaitAssignAt: null, customer: { pool: null },
-      replyOverdue: { is: { holderId: userId, overdueAt: { not: null }, stoppedAt: null, anchorAt: { gte: 生效 } } },
-    },
-    select: 链上列,
-  })).filter((p) => !挂集.has(p.id));
-  if (!们.length) return [];
+  const 链条件 = { phase: "线索", result: null, pooledAt: null, awaitAssignAt: null, customer: { pool: null }, replyOverdue: { is: { overdueAt: { not: null }, stoppedAt: null, anchorAt: { gte: 生效 } } } } as const;
+  const 们: 链行[] = (await 分段查(人们, (段) => prisma.project.findMany({ where: { ownerId: { in: 段 }, ...链条件 }, select: 链上列 }))).filter((p) => !挂集.has(p.id) && p.replyOverdue?.holderId === p.ownerId);
+  if (!们.length) return 出;
   // 填了指定回复时间的按它；没填的按链上记的基准（分配时刻）
   // 指定回复时间和链上的基准对不上 = 历史数据起算进的链（指定回复时间早就过了），同按分配
   const 带基 = 们.map((p) => {
@@ -1745,14 +1750,16 @@ export async function 我超时未跟进的(userId: string): Promise<我超时�
     });
     for (const g of 段) if (g._count >= 自动转上限) 满们.add(g.projectId);
   }
-  return 余.map((p) => {
+  for (const p of 余) {
     const 行 = p.replyOverdue!;
-    return {
+    const 条: 我超时的 = {
       id: p.id, name: p.name, replyStartAt: p.replyStartAt, replyEndAt: p.replyEndAt, 按分配: p.按分配, 分配于: p.按分配 ? 行.since : null,
       // 转满 3 次的不会再转走：不带「转走」截止（P-转-48）
       转走于: 行.overdueAt && 可转们.has(p.id) && !满们.has(p.id) ? (p.按分配 ? 首条转出到期({ overdueAt: 行.overdueAt, overdue2At: 行.overdue2At }) : 超时转出到期(行.overdueAt, 被指定者照常(p, 行.since, 行.anchorAt))) : null,
     };
-  });
+    出.set(p.ownerId, [...(出.get(p.ownerId) ?? []), 条]);
+  }
+  return 出;
 }
 
 /**

@@ -29,6 +29,7 @@ const plugin: Plugin = { name: "form-actions", setup(b) {
     export const toggleChannel=save,deleteChannel=save,saveMainChannel=save,toggleMainChannel=save,deleteMainChannel=save;
     export const listChannelInvests=async()=>({ok:true,rows:[],能录:false}),addChannelInvest=save,deleteChannelInvest=save;
     export const 转走项目预览of=async()=>({项目数:0,项目:[]});
+    export const 改我的接收设置=save;
   `);
   b.onLoad({ filter: /.*/, namespace: "stub" }, a => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
 } };

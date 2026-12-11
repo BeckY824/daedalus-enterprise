@@ -146,7 +146,7 @@ export default function InvoicingView({ 行, 总数, 页, 每页, 能勾, 条件
         )}
         筛选={(
           <>
-            <ListSearch placeholder="搜客户名 / 项目名 / 客户编号" value={f.keyword} onChange={(v) => setF({ ...f, keyword: v })} onSearch={(v) => apply({ keyword: v })} />
+            <ListSearch className="inv-search" placeholder="搜索客户名 / 项目 / 订单" value={f.keyword} onChange={(v) => setF({ ...f, keyword: v })} onSearch={(v) => apply({ keyword: v })} />
             <FilterSelect aria-label="开票状态" showSearch={false} placeholder="全部开票状态" allowClear value={f.status || undefined} onChange={(v?: string) => apply({ status: v ?? "" })}
               options={[{ value: "no", label: "未开票" }, { value: "yes", label: "已开票" }]} />
             <span className="inv-range"><CreatedRangeFilter from={f.createdFrom} to={f.createdTo} 改={(v) => apply(v)} /></span>

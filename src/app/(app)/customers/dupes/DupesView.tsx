@@ -14,6 +14,7 @@ import { useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { App, Button, Empty, Pagination, Segmented } from "antd";
+import { ArrowLeftOutlined } from "@ant-design/icons";
 import { PageHead } from "@/components/ui";
 import { LinkPending } from "@/components/NavProgress";
 import { useViewAs } from "@/components/ViewAsContext";
@@ -185,10 +186,11 @@ export default function DupesView({ 清单, 已标, 只读原因 = null, 栏 = "
 
   return (
     <div className="dp-page">
+      {/* UI-12 2-二-4b：返回在左上（同跟进计划页的 .plans-back），不再放页头右边 */}
+      <Link href="/customers" className="plans-back dp-back" data-testid="dupe-back"><ArrowLeftOutlined />返回客户列表<LinkPending /></Link>
       <PageHead
         title="疑似重复"
         subtitle={清单.管 ? "名字相同的客户，逐组看是不是同一位：是就合并，不是就标一下，标过的不再列" : "你负责的客户里，和别的客户名字相同的，逐组看是不是同一位：是就合并，不是就标一下，标过的不再列"}
-        extra={<Link href="/customers">回到客户列表</Link>}
       />
       <Segmented
         className="dp-tabs"

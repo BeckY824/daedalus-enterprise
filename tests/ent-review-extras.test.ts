@@ -23,12 +23,16 @@ import { 沟通条件, 读沟通方式 } from "@/lib/project/review-tabs";
 import { 复盘沟通of } from "@/lib/project/review-tabs-db";
 import { 卡点看板 } from "@/lib/project/blocker";
 import { 负责人条件, 回收条们, 按节点数, 排卡点分布, 算回款 } from "@/lib/project/review-extras";
-import { 将回公海of, 缺沟通of, 卡点分布of, 复盘概况of } from "@/lib/project/review-extras-db";
+import { 将回公海of, 缺沟通of, 卡点分布of, 复盘概况of, 按人异常of, 超时未跟项目of } from "@/lib/project/review-extras-db";
 import { 排原因行 } from "@/lib/project/blocker-rules";
 import { 默认组织规则 } from "@/lib/project/org-rules";
 import { 存组织规则 } from "@/lib/project/org-rules-store";
 import { 企业版字典 } from "@/lib/project/stage-dict";
 import { 仅记录用来源, 历史分析来源 } from "@/lib/project/system-created";
+import { 超时转生效key } from "@/lib/enterprise/reply-overdue";
+import { 系统, 超时自动转理由 } from "@/lib/project/timeout";
+import { setSetting } from "@/lib/settings";
+import { 规则 } from "@/lib/enterprise/rules";
 
 const 开超时 = { ...默认组织规则, 超时回收: { 开: true, 起算日: null, 节点天数: { 线索验证: 15 } } };
 
@@ -291,6 +295,42 @@ describe("库里取数和范围", () => {
     expect(排原因行(入).map((x) => x.名)).toEqual(["丙", "甲", "乙", "没填", "未分类（老数据）"]);
     expect(JSON.stringify(入)).toBe(副本);
     expect(排原因行([])).toEqual([]);
+  });
+
+  it("UI-03 3c 超时未跟（P-转-36 专有口径）：线索阶段、过了回复时间没有跟进记录；过时已跟、未过时不计；转满 3 次留在手里的计；三种范围；开关没开 = null", async () => {
+    const 现 = dayjs();
+    await setSetting(超时转生效key, 现.subtract(30, "day").toISOString());
+    invalidateSettingsCache();
+    const 建 = async (名: string, 回复: Date, 链: boolean) => {
+      const c = await prisma.customer.create({ data: { name: `${名}客户`, phone: `1392${String(++序).padStart(7, "0")}`, salesOwnerId: 小王 } });
+      const p = await prisma.project.create({ data: { name: 名, customerId: c.id, ownerId: 小王, creatorId: 老板, replyEndAt: 回复 } });
+      if (链) await prisma.entReplyOverdue.create({ data: { projectId: p.id, anchorAt: 回复, holderId: 小王, since: 回复, overdueAt: dayjs(回复).add(1, "hour").toDate() } });
+      return { p, c };
+    };
+    const 过 = 现.subtract(2, "day").toDate();
+    const 过时未跟 = await 建("过时未跟", 过, true);
+    const 过时已跟 = await 建("过时已跟", 过, true);
+    const f = await prisma.followUp.create({ data: { type: "PHONE", content: "电话联系上了，客户要报价单，约了明天看样品", occurredAt: dayjs(过).add(2, "hour").toDate(), title: "", status: "已完成", customerId: 过时已跟.c.id, ownerId: 小王 } });
+    await prisma.followUpProject.create({ data: { followUpId: f.id, projectId: 过时已跟.p.id, node: "潜客培育" } });
+    await 建("未过时", 现.add(2, "day").toDate(), false);
+    const 转满 = await 建("转满三次", 过, true);
+    for (let i = 0; i < 3; i++) {
+      await prisma.projectNodeLog.create({ data: { projectId: 转满.p.id, userId: 系统.id, kind: "transfer", fromOwnerId: 外人, toOwnerId: 小王, reason: 超时自动转理由, at: dayjs(过).subtract(i + 1, "day").toDate(), fromPhase: "线索", fromNode: "潜客培育", toPhase: "线索", toNode: "潜客培育" } });
+    }
+    const 名们 = async (范围: Parameters<typeof 超时未跟项目of>[0]) => ((await 超时未跟项目of(范围)) ?? []).map((x) => x.名).sort();
+    // 总管理（不限人）：过时未跟 + 转满 = 2
+    expect(await 名们(undefined)).toEqual(["转满三次", "过时未跟"]);
+    expect((await 按人异常of(undefined)).超时).toEqual({ [小王]: 2 });
+    // 销售管理一圈（自己 + 下属）：小王 2；销售自己：只数自己；圈外的人看不到
+    expect((await 按人异常of([经理, 小王])).超时).toEqual({ [小王]: 2 });
+    expect((await 按人异常of(小王)).超时).toEqual({ [小王]: 2 });
+    expect((await 按人异常of(外人)).超时).toEqual({});
+    expect((await 按人异常of(经理)).超时).toEqual({});
+    // 开关没开：整列 null（界面「—」）
+    await setSetting(规则.超时自动转.key, false);
+    invalidateSettingsCache();
+    expect(await 超时未跟项目of(undefined)).toBeNull();
+    expect((await 按人异常of(undefined)).超时).toBeNull();
   });
 
   it("将回公海：没开超时回收 = 不摆条、预警空；开了按负责人圈数 3 天内要收的、回收日早的在前", async () => {

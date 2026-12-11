@@ -1388,6 +1388,7 @@ export const TOOLS: Tool[] = [
       const 显示 = (列: string, v: unknown) =>
         (列 === "followStatus" || 列 === "decisionStatus") && typeof v === "string" ? statusLabel(ctx.b, v)
           : 规格.表 === "节点记录" && 列 === "kind" && typeof v === "string" ? 节点记录类型叫法[v] ?? v
+          : 规格.表 === "项目成员" && 列 === "inviteStatus" && v === "APPLYING" ? "申请中" // 教练申请入组还没批：不露内部值
           : v;
 
       if (规格.分组) {

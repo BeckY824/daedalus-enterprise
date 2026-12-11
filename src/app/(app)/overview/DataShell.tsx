@@ -8,7 +8,7 @@ import { Button, Drawer, Segmented, Tabs } from "antd";
 import { DownOutlined } from "@ant-design/icons";
 import { PageHead } from "@/components/ui";
 import { 视图们, type 视图 } from "./views";
-import { 读页签, 复盘页签们, 复盘页签叫法, type 复盘页签 } from "@/lib/project/board-todos";
+import { 读页签, 换页签查询, 复盘页签们, 复盘页签叫法, type 复盘页签 } from "@/lib/project/board-todos";
 import CustomRangePicker from "@/components/CustomRangePicker";
 import { 读日期段, type 日期段 } from "@/lib/custom-date-range";
 import FilterSelect from "@/components/FilterSelect";
@@ -81,10 +81,12 @@ export default function DataShell({
     const t = q.toString();
     return `/overview${t ? `?${t}` : ""}`;
   };
+  /** 换页签：别的页签的参数清掉（UI-03 2-一-3a），人员留着 */
+  const 页签地址 = (tab: string) => `/overview?${换页签查询(sp.toString(), 读页签(tab)).toString()}`;
   /** g.tabswitch「改后」：鼠标停在页签上就预取那一页，点下去少等一截。同一个页签只预取一次 */
   const 预取过 = useRef(new Set<string>());
   const 预取 = (tab: string) => {
-    const url = 地址({ tab, p: undefined });
+    const url = 页签地址(tab);
     if (预取过.current.has(url)) return;
     预取过.current.add(url);
     router.prefetch(url);
@@ -98,6 +100,14 @@ export default function DataShell({
       if ("batch" in k) set显批(k.batch ?? "");
       if (换) router.replace(url, { scroll: false });
       else router.push(url, { scroll: false });
+    });
+  };
+  const 换页签 = (k: string) => {
+    const 新 = 读页签(k);
+    const url = 页签地址(k);
+    start(() => {
+      set显签(新);
+      router.push(url, { scroll: false });
     });
   };
   /** 卡点页签不跟人员选择（page.tsx 卡点分支）：人员那一行照摆、只是点不了。按乐观的页签算，点下去就变淡，不等服务端 */
@@ -179,7 +189,7 @@ export default function DataShell({
             activeKey={显签}
             // 「任务」也明写 tab=todo：地址栏里留着 view= 时，不写会被当成要看数（读页签）。
             // 换页签从第一页看起（p 几个页签共用）；各页签自己的筛选（f / kind / bs / t）留着，切回来还在
-            onChange={(k) => 改({ tab: 读页签(k), p: undefined })}
+            onChange={(k) => 换页签(k)}
             // 内容在下面由服务端给，Tabs 只当导航；面板不滑（crm-motion-rules：减弱动态不许位移），下划线的移动在 globals.css 里按减弱动态关掉
             animated={{ inkBar: true, tabPane: false }}
             items={复盘页签们.map((k) => ({ key: k, label: <span onMouseEnter={() => 预取(读页签(k))}>{复盘页签叫法[k]}</span> }))}

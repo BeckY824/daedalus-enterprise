@@ -343,7 +343,7 @@ export async function 交接挡(me: 谁, fromId: string, toId: string, 对象?: 
   if (!(await 能交接(me, fromId))) return "FORBIDDEN";
   if (typeof toId !== "string" || !toId || toId === fromId) return "先选接手人";
   const org = await 权限组织();
-  return 公海分不给话(me, org, toId) ?? (await 回收暂停问题(toId)) ?? (await 交接分出后只能销售(toId, 对象?.客户 ? { 客户: [对象.客户] } : 对象?.项目 ? { 项目: [对象.项目] } : { 名下全部: fromId })) ?? (await 发起冷却问题(me, fromId, toId, 对象, 现在));
+  return 公海分不给话(me, org, toId) ?? (await 回收暂停问题(toId, undefined, "管理员交接")) ?? (await 交接分出后只能销售(toId, 对象?.客户 ? { 客户: [对象.客户] } : 对象?.项目 ? { 项目: [对象.项目] } : { 名下全部: fromId })) ?? (await 发起冷却问题(me, fromId, toId, 对象, 现在));
 }
 
 async function 发起冷却问题(me: 谁, fromId: string, toId: string, 对象: 交接对象 | undefined, 现在: Date): Promise<string | null> {

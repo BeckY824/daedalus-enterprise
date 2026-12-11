@@ -260,7 +260,7 @@ export default function MembersTab({
 
   const [清点中, set清点中] = useState<string | null>(null);
   // 接手人同负责人候选（11-03 完成度 C3-1，lib/enterprise/permissions.ts 能当负责人）：企业版要有业务角色、不是只读管理员
-  // 接手人要能当负责人：只读角色（管理员、销售教练，不兼总管理）不进下拉
+  // 接手人要能当负责人：单身份的只读角色（管理员、销售教练）不进下拉；管理员兼了销售 / 销售管理的（P-角色-02）按所兼角色算，进下拉
   const 能接手 = (u: Row) => u.active && (!企业版 || (!!u.业务角色?.length && !是只读角色们(u.业务角色)));
   const 能停 = (r: Row) => r.active && (isAdmin ? r.id !== me.id : 下属可停用.includes(r.id));
   // 企业版批量离职：勾几个人，同一个接手人、同一种方式一次办完

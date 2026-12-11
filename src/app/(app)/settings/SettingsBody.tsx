@@ -11,6 +11,9 @@ import { 成员表项目数条件 } from "@/lib/project/pending-claim";
 import { 读组织规则 } from "@/lib/project/org-rules-store";
 import { 读卡点默认, 读卡点角色开关, 原因字典, 卡点权限 } from "@/lib/project/blocker";
 import { 企业版 } from "@/lib/enterprise/switch";
+import { 读本人接收 } from "@/lib/enterprise/receive-self";
+import { 我的回收暂停 } from "@/lib/enterprise/recycle-cap";
+import { 不能当负责人 } from "@/lib/owners";
 import { 市场判定开着 } from "@/lib/enterprise/market-judge";
 import { 扫库检测开着 } from "@/lib/enterprise/scan-query";
 import { 重复咨询沉睡开着 } from "@/lib/enterprise/repeat-sleep-switch";
@@ -354,8 +357,13 @@ export default async function SettingsBody() {
 
   // AI 用量「人 × 功能 × 天」（T-0208）：只有点数计量开着、且能进 AI 接入页签的人才查；天按北京日，时钟这里注入
   const 用量明细 = 企业版() && 计量开着() && 可看 ? await 用量报表(new Date()) : undefined;
+  // 接收设置·本人开关（E-1141）：企业版里能当负责人的人才有这一栏；管理员暂停（回收次数满）另标出来，本人开关解不开
+  const 接收设置 = 企业版() && !(await 不能当负责人(me.id))
+    ? { ...(await 读本人接收(me.id)), 管理员暂停: !!(await 我的回收暂停(me.id)) }
+    : null;
   return (
     <SettingsView
+      接收设置={接收设置}
       项目设置={项目设置 && { ...项目设置, 能改提成比例: !!项目设置.提成比例 && 能改提成比例(me, org), 导出拦截: 企业版() && 能导入 ? 导出必填拦截Action : undefined, 试算必填: 企业版() ? 试算必填Action : undefined, 回退: 回退卡 }}
       企业选项块={企业选项块}
       组织架构={组织架构}
