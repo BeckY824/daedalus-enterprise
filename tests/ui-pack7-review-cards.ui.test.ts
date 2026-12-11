@@ -15,6 +15,7 @@ import { build, type Plugin } from "esbuild";
 import path from "node:path";
 import { chromium, type Browser, type Page } from "playwright";
 import { 补全动作桩 } from "./helpers/action-stubs";
+import { 读全局样式 } from "./css-read";
 
 let browser: Browser, bundle: string;
 const plugin: Plugin = { name: "ui-pack7-review-cards", setup(b) {
@@ -65,7 +66,7 @@ async function 开(width: number, 画: "__任务" | "__数据" | "__下拉", 暗
   await page.route("http://pack7.test/**", (r) => r.fulfill({ contentType: "text/html", body: "<!doctype html><meta charset='utf-8'><div id='root'></div>" }));
   await page.goto("http://pack7.test");
   if (暗) await page.evaluate(() => document.documentElement.setAttribute("data-mode", "dark"));
-  await page.addStyleTag({ path: path.resolve("src/app/globals.css") });
+  await page.addStyleTag({ content: 读全局样式() });
   await page.addStyleTag({ path: path.resolve("src/app/(app)/overview/review-cards.css") });
   await page.addScriptTag({ content: bundle });
   await page.evaluate((k) => (window as unknown as Record<string, () => void>)[k](), 画);
@@ -175,7 +176,7 @@ it("暗色：卡 / KPI 同样没边，阴影带一圈内描边", async () => {
 it("渠道 6 格 KPI：各自独立白卡（14 圆角、没边、有影），格距 12，外框没了", async () => {
   const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
   await page.setContent("<!doctype html><meta charset='utf-8'><div id='x'></div>");
-  await page.addStyleTag({ path: path.resolve("src/app/globals.css") });
+  await page.addStyleTag({ content: 读全局样式() });
   await page.addStyleTag({ path: path.resolve("src/app/(app)/channels/chan-kpi-cards.css") });
   await page.evaluate(() => { document.getElementById("x")!.innerHTML = `<section class="chan-dash"><div class="chan-dash-kpi">${"<div class='chan-dash-k ch-kpi-cell'><span class='chan-dash-kk'>标签</span><b class='chan-dash-kv'>1</b></div>".repeat(6)}</div></section>`; });
   const 外 = await 样式(page, ".chan-dash-kpi");
