@@ -66,6 +66,20 @@ beforeAll(async () => {
   }
   await raw.$executeRawUnsafe('UPDATE "Customer" SET referrerCustomerId = NULL, attributionCustomerId = NULL');
   await raw.$executeRawUnsafe('DELETE FROM "Customer"');
+  // 清 User 前，引用它的子表（直接 + 间接，按库里外键现查）可能还留着拷来的库里的行（表名清单永远补不全）：只删这些表，被外键拦住的下一轮再删；
+  // 不碰全文检索虚表和它们的触发器链（整库乱删会把 FTS 删坏）
+  const 表们 = (await raw.$queryRawUnsafe<{ name: string }[]>("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' AND sql NOT LIKE 'CREATE VIRTUAL%'")).map((r) => r.name);
+  const 父表 = new Map<string, string[]>();
+  for (const t of 表们) 父表.set(t, (await raw.$queryRawUnsafe<{ table: string }[]>(`PRAGMA foreign_key_list("${t}")`)).map((r) => r.table));
+  const 子孙 = new Set<string>(["User"]);
+  for (let 变 = true; 变; ) { 变 = false; for (const [t, ps] of 父表) if (!子孙.has(t) && ps.some((p) => 子孙.has(p))) { 子孙.add(t); 变 = true; } }
+  let 剩 = [...子孙].filter((t) => t !== "User" && t !== "Customer");
+  while (剩.length) {
+    const 没删掉: string[] = [];
+    for (const t of 剩) { try { await raw.$executeRawUnsafe(`DELETE FROM "${t}"`); } catch { 没删掉.push(t); } }
+    if (没删掉.length === 剩.length) break;
+    剩 = 没删掉;
+  }
   await raw.$executeRawUnsafe('DELETE FROM "User"');
   for (const id of [叠, 纯教, 老板, 他, 他下]) await raw.user.create({ data: { id, email: `${id}@x.com`, name: id, password: "x", role: "SALES", active: true } });
   await raw.entMember.createMany({
