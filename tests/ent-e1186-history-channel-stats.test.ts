@@ -113,7 +113,7 @@ describe("报表按渠道维度：历史渠道不出现，不按渠道分组的�
   it("客户数：按渠道只剩在售渠道，不分组 = 2", async () => {
     const b = await getBusiness();
     const 按渠道 = await runQuery({ metric: "customers_count", groupBy: "channel", ...入参 }, b);
-    expect(按渠道.map((x) => x.key)).toEqual([正常渠道]);
+    expect(按渠道.map((x) => x.label)).toEqual(["在售主渠道|甲"]);
     expect(await runQuery({ metric: "customers_count", groupBy: null, ...入参 }, b)).toEqual([expect.objectContaining({ value: 2 })]);
   });
   it("新增线索（按项目）：按渠道 / 按来源不含历史渠道，不分组 = 2", async () => {
@@ -123,7 +123,7 @@ describe("报表按渠道维度：历史渠道不出现，不按渠道分组的�
     }
     const b = await getBusiness();
     for (const g of ["channel", "source"] as const) {
-      expect((await runQuery({ metric: "leads_count", groupBy: g, ...入参 }, b)).map((x) => x.key)).toEqual([正常渠道]);
+      expect((await runQuery({ metric: "leads_count", groupBy: g, ...入参 }, b)).map((x) => x.label)).toEqual(["在售主渠道|甲"]);
     }
     expect(await runQuery({ metric: "leads_count", groupBy: null, ...入参 }, b)).toEqual([expect.objectContaining({ value: 2 })]);
   });
@@ -133,7 +133,7 @@ describe("报表按渠道维度：历史渠道不出现，不按渠道分组的�
       await prisma.projectNodeLog.create({ data: { projectId: p.id, userId: 老板, kind: "node", fromPhase: "商机", toPhase: "订单", toNode: "x", at: 近() } });
     }
     const b = await getBusiness();
-    expect((await runQuery({ metric: "contract_count", groupBy: "channel", ...入参 }, b)).map((x) => x.key)).toEqual([正常渠道]);
+    expect((await runQuery({ metric: "contract_count", groupBy: "channel", ...入参 }, b)).map((x) => x.label)).toEqual(["在售主渠道|甲"]);
     expect(await runQuery({ metric: "contract_count", groupBy: null, ...入参 }, b)).toEqual([expect.objectContaining({ value: 2 })]);
   });
 });
