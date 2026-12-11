@@ -86,7 +86,7 @@ const 开关入口: Record<开关键, string> = {
   push_perm: "project.stage.push", hold_cap: "project.limit.switch", node_timeout: "project.timeout.switch", record_only_recall: "project.timeout.record_only",
   tri_state: "recycle.switch", feishu_push: "org.feishu_push", sync_feishu: "org.sync.switch", coach_rec: "asr.switch",
   paste_direct_write: "org.switch.paste_direct_write", paste_confirm_first: "org.switch.paste_confirm_first", paste_autofill: "org.switch.paste_autofill",
-  paste_autoadvance: "org.switch.paste_autoadvance", feishu_inbound: "org.switch.feishu_inbound",
+  paste_autoadvance: "org.switch.paste_autoadvance", feishu_inbound: "org.switch.feishu_inbound", script_library: "org.switch.script_library",
 };
 
 describe("开关都有设置页入口", () => {

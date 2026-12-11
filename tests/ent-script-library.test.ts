@@ -78,7 +78,7 @@ describe("功能开关两态", () => {
     const 页 = fs.readFileSync(path.resolve(__dirname, "../src/app/(app)/script-library/page.tsx"), "utf8");
     const 动作 = fs.readFileSync(path.resolve(__dirname, "../src/app/(app)/script-library/actions.ts"), "utf8");
     expect(页).toMatch(/if \(!新功能开着\(能力表\.话术库\)\) notFound\(\)/);
-    expect(动作).toMatch(/if \(!新功能开着\(能力表\.话术库\)\) return \{ 错: 没开话 \}/);
+    expect(动作).toMatch(/if \(!新功能开着\(能力表\.话术库\)\) return \{ ok: false, 错: 没开话 \}/);
     expect((动作.match(/const g = await 门\(\)/g) ?? []).length).toBe(6);
   });
 });
