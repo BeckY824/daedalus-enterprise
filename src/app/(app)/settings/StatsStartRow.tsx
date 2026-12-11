@@ -76,7 +76,7 @@ export default function StatsStartRow({ 日期, 能改, 现在 }: { 日期: stri
       )}
       {错 && <p className="org-hist-err" role="alert">{错}</p>}
       <p className="muted org-hist-note">
-        启用后所有统计一律从这个时间算起；不设则按全量统计。（建档日在这天之前的项目只留存，不进数据页统计；这天当天建档的计入。）
+        启用后，数据页的统计从这个时间算起（建档在这天之前的项目只留存、不计入，当天建档的计入）；不设则按全量统计。客户总数、渠道页和报表暂按全量。
       </p>
     </div>
   );

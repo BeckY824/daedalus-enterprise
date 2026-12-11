@@ -288,7 +288,7 @@ const 原表: readonly 设置项[] = [
   {"id":"org.act.feishuconnectcard2","段":"org","名":"保存对照","别名":[],"说明":"「保存对照」按钮","类型":"按钮","锚":"org.act.feishuconnectcard2","企业版专属":true},
   {"id":"org.act.historyfromrow1","段":"org","名":"保存","别名":[],"说明":"「保存」按钮","类型":"按钮","锚":"org.act.historyfromrow1"},
   {"id":"org.act.historyfromrow2","段":"org","名":"改成不启用","别名":[],"说明":"「改成不启用」按钮","类型":"按钮","锚":"org.act.historyfromrow2"},
-  {"id":"org.stats_start","段":"org","名":"数据核算起始时间","别名":["统计","起算","起算日","统计起算日","数据页","留存"],"说明":"启用后所有统计一律从这个时间算起；不设则按全量统计","类型":"字段","锚":"org.stats_start"},
+  {"id":"org.stats_start","段":"org","名":"数据核算起始时间","别名":["统计","起算","起算日","统计起算日","数据页","留存"],"说明":"启用后，数据页的统计从这个时间算起（建档在这天之前的项目只留存、不计入，当天建档的计入）；不设则按全量统计。客户总数、渠道页和报表暂按全量。","类型":"字段","锚":"org.stats_start"},
   {"id":"org.act.statsstartrow1","段":"org","名":"保存","别名":[],"说明":"「保存」按钮","类型":"按钮","锚":"org.act.statsstartrow1"},
   {"id":"org.act.statsstartrow2","段":"org","名":"改成不启用","别名":[],"说明":"「改成不启用」按钮","类型":"按钮","锚":"org.act.statsstartrow2"},
   {"id":"business.act.holidaycard1","段":"business","名":"加入","别名":[],"说明":"「加入」按钮","类型":"按钮","锚":"business.act.holidaycard1","也在段":["rules"],"企业版专属":true},
