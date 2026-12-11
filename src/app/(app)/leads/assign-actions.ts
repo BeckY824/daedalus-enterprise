@@ -1596,13 +1596,13 @@ export async function 分配候选人(): Promise<分配候选人行[] | null> {
   const ids = 人们.map((m) => m.userId);
   const 月 = 月份();
   const [计数, 配额, 加额, 不限额, 待补, 另补, 名字] = await Promise.all([
-    prisma.entLeadAssign.groupBy({ by: ["toUserId"], where: { month: 月, counted: true, toUserId: { in: ids } }, _count: { _all: true } }),
-    prisma.entLeadQuota.findMany({ where: { userId: { in: ids } } }),
+    分段查(ids, (段) => prisma.entLeadAssign.groupBy({ by: ["toUserId"], where: { month: 月, counted: true, toUserId: { in: 段 } }, _count: { _all: true } })),
+    分段查(ids, (段) => prisma.entLeadQuota.findMany({ where: { userId: { in: 段 } } })),
     本月加额们(ids, 月),
     不设配额开着(),
     待补数们(ids),
     本月另补们(ids, 月初of(月)),
-    prisma.user.findMany({ where: { id: { in: ids } }, select: { id: true, name: true, createdAt: true } }),
+    分段查(ids, (段) => prisma.user.findMany({ where: { id: { in: 段 } }, select: { id: true, name: true, createdAt: true } })),
   ]);
   const 数 = new Map(计数.map((c) => [c.toUserId, c._count._all]));
   const 额 = new Map(配额.map((q) => [q.userId, q.quota]));
