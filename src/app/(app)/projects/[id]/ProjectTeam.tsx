@@ -17,7 +17,7 @@ import { 合同状态们, 痛点标注上限, 备货状态们, 物流单号上�
 import { 三种业务线, 建议业务线, 所在地提示, type 项目线 } from "@/lib/enterprise/assign-line";
 import { 再邀默认角色 } from "@/lib/project/team-ui";
 import { 不填项, 去不填, 未选占位 } from "@/lib/enterprise/dict-kinds";
-import { 编辑项目, 加项目组员, 换项目组员角色, 移出项目组员 } from "../actions";
+import { 编辑项目, 加项目组员, 换项目组员角色, 移出项目组员, 申请入项目组, 批项目入组申请 } from "../actions";
 import SaveButton from "@/components/SaveButton";
 import { 跑给按钮, type 跑法 } from "./detail-note";
 import { useFormDraft } from "@/components/FormDraft";
@@ -34,6 +34,7 @@ function 角色选项(角色们: 角色[], 现在?: string | null) {
 }
 
 const 邀请说法: Record<string, string> = { INVITED: "已邀请", DECLINED: "没接受" };
+const 灰字: React.CSSProperties = { color: "var(--text-muted)" };
 const 满宽: React.CSSProperties = { width: "100%" };
 
 /**
@@ -298,7 +299,7 @@ export function ProjectEditModal({
  * 企业版（10-26）= 发邀请，对方在项目列表上点同意才进组；没接受的可以再邀一次；组长 = 项目负责人
  */
 export function ProjectTeamCard({
-  projectId, 组员们, 角色们, 在职, 能改, 能加 = 能改, 忙, 企业版 = false, 组长,
+  projectId, 组员们, 角色们, 在职, 能改, 能加 = 能改, 忙, 企业版 = false, 组长, 能申请 = false, 申请中 = false, 待批,
 }: {
   projectId: string;
   组员们: 组员[];
@@ -312,6 +313,11 @@ export function ProjectTeamCard({
   跑?: 跑法;
   企业版?: boolean;
   组长?: string;
+  /** 销售教练可点「申请入组」；申请中 = 已交、等负责人批（12-03） */
+  能申请?: boolean;
+  申请中?: boolean;
+  /** 等批的入组申请（只有能改组员的人拿得到）：名单上方一行一条，同意 / 拒绝 */
+  待批?: { id: string; name: string; createdAt: string }[];
 }) {
   const router = useRouter();
   const [加谁, set加谁] = useState<string | undefined>();
@@ -358,7 +364,22 @@ export function ProjectTeamCard({
           <span className="pd-team-who"><span className="pd-team-name" title={组长}>{组长}</span><Tag>项目负责人</Tag></span>
         </div>
       )}
-      {组员们.length === 0 && !还没回来.length && <div style={{ color: "var(--text-muted)", marginBottom: 8 }}>还没有拉人进项目组</div>}
+      {/* 入组申请（12-03）：教练申请进组，负责人在这里批；7 天没批自动作废 */}
+      {!!待批?.length && 待批.map((x) => (
+        <div key={`apply-${x.id}`} className="pd-team-row-wrap">
+          <div className="proj-info-row pd-team-row">
+            <span className="pd-team-who"><span className="pd-team-name">{x.name}</span><Tag>申请入组</Tag></span>
+            <span className="pd-team-ops">
+              <Button size="small" type="primary" disabled={在忙} onClick={() => void 做(`apply-${x.id}`, () => 批项目入组申请(x.id, true))}>同意</Button>
+              <InlineConfirm 问={`拒绝${x.name}的入组申请`} 是="拒绝" 做={() => 做(`apply-${x.id}`, () => 批项目入组申请(x.id, false))}>
+                <Button size="small" disabled={在忙}>拒绝</Button>
+              </InlineConfirm>
+            </span>
+          </div>
+          {话?.行 === `apply-${x.id}` && <div role="alert" className="cd-task-err">{话.话}</div>}
+        </div>
+      ))}
+      {组员们.length === 0 && !还没回来.length && !待批?.length && <div style={{ color: "var(--text-muted)", marginBottom: 8 }}>还没有拉人进项目组</div>}
       {组员们.map((m) => {
         const 角色名 = m.roleId ? 角色们.find((r) => r.id === m.roleId)?.name : undefined;
         return (
@@ -441,6 +462,17 @@ export function ProjectTeamCard({
         </div>
       )}
       {话?.行 === "加" && <div role="alert" className="cd-task-err">{话.话}</div>}
+      {/* 销售教练（含叠在别的角色上的）：看得到、不在组的项目上申请入组，负责人收到通知后批（12-03） */}
+      {能申请 && (
+        <div className="pd-team-add">
+          {申请中 ? (
+            <span style={灰字}>已申请，等项目负责人批准（7 天没处理会自动作废）</span>
+          ) : (
+            <Button disabled={在忙} onClick={() => void 做("申请", () => 申请入项目组(projectId))}>申请入组</Button>
+          )}
+          {话?.行 === "申请" && <div role="alert" className="cd-task-err">{话.话}</div>}
+        </div>
+      )}
     </Card>
   );
 }

@@ -17,7 +17,7 @@ const plugin: Plugin = { name: "inbox-undo", setup(b) {
   const 记 = "(n)=>async(...a)=>{(window.__calls||(window.__calls=[])).push([n,...a]);return window.__reply?window.__reply(n,...a):{ok:true}}";
   stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){},push(){},prefetch(){}});");
   stub(/^next\/link$/, "export default function L({prefetch,...p}){return <a {...p}/>}");
-  stub(/^\.\/actions$/, `const r=${记};export const 回项目邀请=r('回邀请'),市场复核Action=r('市场复核'),总管理终判Action=r('总管理终判');`);
+  stub(/^\.\/actions$/, `const r=${记};export const 回项目邀请=r('回邀请'),批项目入组申请=r('批入组申请'),市场复核Action=r('市场复核'),总管理终判Action=r('总管理终判');`);
   b.onLoad({ filter: /.*/, namespace: "fixture" }, a => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
 } };
 beforeAll(async () => {

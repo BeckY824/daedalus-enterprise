@@ -79,8 +79,12 @@ describe("权限 P1-9 老线索表（X-88）", () => {
 
 describe("权限 P2-1 只读管理员不兼其他业务角色", () => {
   it("admin + 别的角色：拦；单独 admin、别的组合照旧", () => {
-    expect(角色组合问题(["admin", "sales"])).toBe("只读管理员不兼其他业务角色");
-    expect(角色组合问题(["sales_mgr", "admin"])).toBe("只读管理员不兼其他业务角色");
+    expect(角色组合问题(["admin", "marketing_mgr"])).toBe("管理员只能兼销售、销售管理，不兼其他业务角色");
+    expect(角色组合问题(["project_ops", "admin"])).toBe("管理员只能兼销售、销售管理，不兼其他业务角色");
+    // 12-03 E-789 三（P-角色-02）：可兼销售、销管；不兼总管理
+    expect(角色组合问题(["admin", "sales"])).toBeNull();
+    expect(角色组合问题(["sales_mgr", "admin"])).toBeNull();
+    expect(角色组合问题(["admin", "director"])).toBe("管理员不兼总管理");
     expect(角色组合问题(["admin"])).toBeNull();
     expect(角色组合问题(["sales", "sales_mgr"])).toBeNull();
   });

@@ -34,7 +34,7 @@ import RecycleTab, { type 客户回收设置 } from "./RecycleTab";
 import ScenePackTab from "./ScenePackTab";
 import LeadAssignCard from "./LeadAssignCard";
 import type { 分配情况, 回收上限块, 回收暂停成员 } from "../leads/assign-actions";
-import { 我能做什么, type 设置身份 } from "@/lib/enterprise/settings-scope";
+import { 我能做什么, type 设置身份 } from "@/lib/enterprise/settings-scope-data";
 import { 落点, 组们, 段新位置 } from "@/lib/enterprise/settings-groups";
 import { 跳到项事件 } from "@/lib/settings-jump";
 import { 没存数, 清没存, 订阅没存, 脏键们 } from "@/lib/settings-dirty";

@@ -25,4 +25,3 @@ it.todo("P-教练-24");
 it.todo("P-教练-25");
 it.todo("P-教练-26");
 it.todo("P-教练-27");
-it.todo("P-教练-28");

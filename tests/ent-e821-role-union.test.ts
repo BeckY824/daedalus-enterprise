@@ -32,7 +32,7 @@ describe("存角色（P-教练-09 废）", () => {
   it("教练可兼任何角色；管理员一票否决照旧", () => {
     expect(角色组合问题(["coach", "project_ops"])).toBeNull();
     expect(角色组合问题(["coach", "sales_mgr", "sales"])).toBeNull();
-    expect(角色组合问题(["admin", "sales"])).not.toBeNull();
+    expect(角色组合问题(["admin", "channel_ops"])).not.toBeNull();
   });
 });
 
