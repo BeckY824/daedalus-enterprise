@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { PageHead } from "@/components/ui";
+import { 复制文字, 复制失败文案 } from "@/lib/clipboard";
 import {
   教练块们, 示例下属们, 示例录音们, 示例话术们, 示例场景们, 能力维度们, 能力权重,
   type 教练块键,
@@ -148,7 +149,7 @@ export default function CoachPreviewView() {
           </div>
         ))}
         <div className="cp-actions">
-          <button type="button" className="cp-btn primary" onClick={() => { void navigator.clipboard?.writeText(文字); set复制(文字); }}>复制我的选择</button>
+          <button type="button" className="cp-btn primary" onClick={() => { void 复制文字(文字).then((ok) => set复制(ok ? 文字 : 复制失败文案)); }}>复制我的选择</button>
           {复制 ? <span className="cp-meta" role="status">{复制}</span> : null}
         </div>
       </section>
