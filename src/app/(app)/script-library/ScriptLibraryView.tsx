@@ -22,7 +22,7 @@ export default function ScriptLibraryView({
   const [忙, 开始] = useTransition();
   const [搜, 设搜] = useState(条件.q);
   const [看, 设看] = useState<行 | null>(null);
-  const [编, 设编] = useState<{ id: string | null; title: string; body: string; sceneId: string | null } | null>(null);
+  const [编, 设编] = useState<{ id: string | null; title: string; body: string; sceneId: string | null; bizLine: string | null } | null>(null);
   const [管场景开, 设管场景开] = useState(false);
   const [新场景名, 设新场景名] = useState("");
   const [改名, 设改名] = useState<Record<string, string>>({});
@@ -49,7 +49,7 @@ export default function ScriptLibraryView({
     });
   const 存 = () => {
     if (!编) return;
-    做(() => (编.id ? 存话术修改(编.id, 编.title, 编.body, 编.sceneId) : 存新话术(编.title, 编.body, 编.sceneId)), 编.id ? "已保存" : "已新建", () => { 稿.存好了(); 设编(null); });
+    做(() => (编.id ? 存话术修改(编.id, 编.title, 编.body, 编.sceneId, 编.bizLine) : 存新话术(编.title, 编.body, 编.sceneId, 编.bizLine)), 编.id ? "已保存" : "已新建", () => { 稿.存好了(); 设编(null); });
   };
   const 删 = (r: 行) =>
     modal.confirm({
@@ -62,7 +62,7 @@ export default function ScriptLibraryView({
       <PageHead
         title="话术库"
         subtitle="按场景查好用的话术，新人也能直接照着说"
-        extra={能写 ? <Button type="primary" onClick={() => 设编({ id: null, title: "", body: "", sceneId: null })} data-testid="slib-new">新建话术</Button> : undefined}
+        extra={能写 ? <Button type="primary" onClick={() => 设编({ id: null, title: "", body: "", sceneId: null, bizLine: null })} data-testid="slib-new">新建话术</Button> : undefined}
       />
       <div className="slib-tools">
         <ListSearch value={搜} onChange={设搜} onSearch={(v) => 去(v, 条件.scene)} placeholder="搜标题或正文" />
@@ -93,7 +93,7 @@ export default function ScriptLibraryView({
       <Modal open={!!看} title={看?.title} onCancel={() => 设看(null)} destroyOnHidden
         footer={看 ? [
           <Button key="copy" onClick={() => void navigator.clipboard?.writeText(看.body).then(() => message.success("已复制"), () => message.error("复制失败，请手动选中复制"))}>复制正文</Button>,
-          ...(看.能改 ? [<Button key="edit" onClick={() => { 设编({ id: 看.id, title: 看.title, body: 看.body, sceneId: 看.sceneId }); 设看(null); }}>编辑</Button>, <Button key="del" danger onClick={() => 删(看)}>删除</Button>] : []),
+          ...(看.能改 ? [<Button key="edit" onClick={() => { 设编({ id: 看.id, title: 看.title, body: 看.body, sceneId: 看.sceneId, bizLine: 看.bizLine }); 设看(null); }}>编辑</Button>, <Button key="del" danger onClick={() => 删(看)}>删除</Button>] : []),
         ] : null}>
         {看 && (<>
           <p className="muted">{看.场景名} · {看.来源} · {空(看.创建人)} · {时间文(看.updatedAt)}</p>
@@ -106,6 +106,7 @@ export default function ScriptLibraryView({
           {稿.提示}
           <label className="slib-form-field">标题<Input value={编.title} maxLength={40} onChange={(e) => 设编({ ...编, title: e.target.value })} data-testid="slib-title" /></label>
           <label className="slib-form-field">场景<Select className="slib-select-full" value={编.sceneId ?? ""} onChange={(v) => 设编({ ...编, sceneId: v || null })} options={[{ value: "", label: "未分类" }, ...场景们.map((s) => ({ value: s.id, label: s.name }))]} /></label>
+          <label className="slib-form-field">业务线<Select className="slib-select-full" value={编.bizLine ?? ""} onChange={(x) => 设编({ ...编, bizLine: x || null })} options={[{ value: "", label: "待定" }, { value: "内贸", label: "内贸" }, { value: "外贸", label: "外贸" }, { value: "通用", label: "通用" }]} /></label>
           <label className="slib-form-field">话术正文<Input.TextArea rows={7} maxLength={2000} showCount value={编.body} onChange={(e) => 设编({ ...编, body: e.target.value })} data-testid="slib-text" /></label>
           <p className="muted">不要写客户名、联系人和电话。</p>
         </>)}

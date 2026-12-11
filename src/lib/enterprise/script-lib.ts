@@ -12,9 +12,11 @@ export const 场景名上限 = 12;
 export const 列表上限 = 500;
 
 export type 话术来源 = "手写" | "录音";
+export const 业务线们 = ["内贸", "外贸", "通用"] as const;
+const 业务线值 = (v: string | null | undefined): string | null => (v && (业务线们 as readonly string[]).includes(v) ? v : null);
 export type 场景行 = { id: string; name: string; preset: boolean; sortOrder: number; 在用: boolean };
 export type 话术行 = {
-  id: string; title: string; body: string; sceneId: string | null; 场景名: string; 来源: 话术来源;
+  id: string; title: string; body: string; sceneId: string | null; bizLine: string | null; 场景名: string; 来源: 话术来源;
   createdById: string; 创建人: string; updatedAt: string;
 };
 type 结果<T = object> = ({ ok: true } & T) | { ok: false; error: string };
@@ -49,7 +51,7 @@ export async function 查话术(c: 查询条件): Promise<话术行[]> {
   const 名 = new Map(users.map((u) => [u.id, u.name]));
   const 场景名 = new Map(场景们.filter((s) => s.在用).map((s) => [s.id, s.name]));
   return rows.map((r) => ({
-    id: r.id, title: r.title, body: r.body, sceneId: r.sceneId && 场景名.has(r.sceneId) ? r.sceneId : null,
+    id: r.id, title: r.title, body: r.body, sceneId: r.sceneId && 场景名.has(r.sceneId) ? r.sceneId : null, bizLine: r.bizLine,
     场景名: (r.sceneId && 场景名.get(r.sceneId)) || "未分类", 来源: r.sourceKind === "录音" ? "录音" : "手写",
     createdById: r.createdById, 创建人: 名.get(r.createdById) ?? "—", updatedAt: r.updatedAt.toISOString(),
   }));
@@ -70,14 +72,14 @@ async function 场景可用(sceneId: string | null): Promise<boolean> {
 }
 
 export async function 新建话术(
-  人: string, 入: { title: string; body: string; sceneId: string | null; 来源?: { kind: 话术来源; recordingId?: string } },
+  人: string, 入: { title: string; body: string; sceneId: string | null; bizLine?: string | null; 来源?: { kind: 话术来源; recordingId?: string } },
 ): Promise<结果<{ id: string }>> {
   const 错 = 校验话术(入.title, 入.body);
   if (错) return { ok: false, error: 错 };
   if (!(await 场景可用(入.sceneId))) return { ok: false, error: "这个场景不存在或已停用" };
   const r = await prisma.entScript.create({
     data: {
-      title: 入.title.trim(), body: 入.body.trim(), sceneId: 入.sceneId, createdById: 人,
+      title: 入.title.trim(), body: 入.body.trim(), sceneId: 入.sceneId, createdById: 人, bizLine: 业务线值(入.bizLine),
       sourceKind: 入.来源?.kind ?? "手写", sourceRecordingId: 入.来源?.recordingId ?? null,
     },
   });
@@ -88,11 +90,11 @@ export async function 读一条(id: string) {
   return prisma.entScript.findFirst({ where: { id, deletedAt: null } });
 }
 
-export async function 改话术(id: string, 入: { title: string; body: string; sceneId: string | null }): Promise<结果> {
+export async function 改话术(id: string, 入: { title: string; body: string; sceneId: string | null; bizLine?: string | null }): Promise<结果> {
   const 错 = 校验话术(入.title, 入.body);
   if (错) return { ok: false, error: 错 };
   if (!(await 场景可用(入.sceneId))) return { ok: false, error: "这个场景不存在或已停用" };
-  await prisma.entScript.update({ where: { id }, data: { title: 入.title.trim(), body: 入.body.trim(), sceneId: 入.sceneId } });
+  await prisma.entScript.update({ where: { id }, data: { title: 入.title.trim(), body: 入.body.trim(), sceneId: 入.sceneId, bizLine: 业务线值(入.bizLine) } });
   return { ok: true };
 }
 

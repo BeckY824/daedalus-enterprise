@@ -2918,6 +2918,8 @@ model EntScript {
   title             String
   body              String
   sceneId           String?
+  /// 业务线：内贸 / 外贸 / 通用，空 = 待定（E-1203：内贸外贸分开看，归属规则待 Even 定，目前不影响可见）
+  bizLine           String?
   /// 手写 / 录音
   sourceKind        String    @default("手写")
   /// 来源录音 id（录音加精时写；手写为空）

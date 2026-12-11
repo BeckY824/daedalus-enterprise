@@ -16,6 +16,7 @@ CREATE TABLE IF NOT EXISTS "EntScript" (
     "title" TEXT NOT NULL,
     "body" TEXT NOT NULL,
     "sceneId" TEXT,
+    "bizLine" TEXT,
     "sourceKind" TEXT NOT NULL DEFAULT '手写',
     "sourceRecordingId" TEXT,
     "createdById" TEXT NOT NULL,

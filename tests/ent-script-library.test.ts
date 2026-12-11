@@ -12,7 +12,7 @@ import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 写能力开关, 清能力缓存 } from "@/lib/capability-store";
 import { 新功能开着, 能力表, 注入授权读取 } from "@/lib/capability";
 import { 读组织于 } from "@/lib/enterprise/org";
-import { 能看话术库, 能写话术, 能改话术, 能管场景, 话术口径 } from "@/lib/enterprise/script-perm";
+import { 能看这条话术, 能看话术库, 能写话术, 能改话术, 能管场景, 话术口径 } from "@/lib/enterprise/script-perm";
 import { 企业版根目录, 企业版亮项, 企业版页名 } from "@/lib/enterprise/nav";
 import { 粘贴开关们, 粘贴开关值of } from "@/lib/enterprise/paste-switches";
 import { 默认场景们, 读场景, 查话术, 新建话术, 改话术, 删话术, 读一条, 新增场景, 改场景名, 停用场景 } from "@/lib/enterprise/script-lib";
@@ -105,17 +105,28 @@ describe("权限各角色", () => {
     // 只读角色就算是创建人也不行
     expect(能改话术(人们.coach, org, { createdById: 人们.coach.id })).toBe(false);
   });
-  it("场景增改：先只给系统管理员；销售管理、销售、只读都不行；口径集中处改成 false 后销售管理也能", async () => {
+  it("场景增改（E-1203 方案 A）：销售管理及以上能；销售、只读都不行", async () => {
     const org = await 组织();
     const 能 = Object.fromEntries(Object.keys(人们).map((k) => [k, 能管场景(人们[k], org)]));
-    expect(能).toMatchObject({ director: true, sales_mgr: false, sales: false, sales2: false, coach: false, admin: false, marketing_mgr: false });
+    expect(能).toMatchObject({ director: true, sales_mgr: true, sales: false, sales2: false, coach: false, admin: false, marketing_mgr: false });
     const 旧 = 话术口径.场景仅系统管理员;
-    话术口径.场景仅系统管理员 = false;
+    话术口径.场景仅系统管理员 = true;
     try {
-      expect(能管场景(人们.sales_mgr, org)).toBe(true);
-      expect(能管场景(人们.sales, org)).toBe(false);
+      expect(能管场景(人们.sales_mgr, org)).toBe(false);
+      expect(能管场景(人们.director, org)).toBe(true);
     } finally {
       话术口径.场景仅系统管理员 = 旧;
+    }
+  });
+});
+
+describe("业务线（E-1203，归属规则待定）", () => {
+  it("可存内贸 / 外贸 / 通用 / 空；乱值当空；可见过滤暂全员可看", async () => {
+    const org = await 组织();
+    for (const [入, 出] of [["内贸", "内贸"], ["外贸", "外贸"], ["通用", "通用"], [null, null], ["乱写", null]] as const) {
+      const r = (await 新建话术(人们.sales.id, { title: `线${入}`, body: "x", sceneId: null, bizLine: 入 })) as { id: string };
+      expect((await 读一条(r.id))?.bizLine).toBe(出);
+      expect(能看这条话术(人们.sales2, org, { bizLine: 出 })).toBe(true);
     }
   });
 });

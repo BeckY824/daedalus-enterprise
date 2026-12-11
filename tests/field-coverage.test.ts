@@ -58,7 +58,7 @@ const 可写: Record<string, string[]> = {
   EntCoachTopic: ["title", "body"],
   EntCoachReply: ["body"],
   // 话术库（2026-12-11）：新建 / 编辑话术、场景改名（script-library/actions.ts → lib/enterprise/script-lib.ts）
-  EntScript: ["title", "body", "sceneId"],
+  EntScript: ["title", "body", "sceneId", "bizLine"],
   EntScriptScene: ["name"],
   // 企业版沟通标记（2026-10-26）：记项目沟通 / 建档向导一起写，沟通弹窗里选阶段、选客户是否明确回复
   EntFollowUpMark: ["phase", "replied"],
