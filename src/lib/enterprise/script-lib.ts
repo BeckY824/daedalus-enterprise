@@ -20,6 +20,8 @@ export type 场景行 = { id: string; name: string; preset: boolean; sortOrder: 
 export type 话术行 = {
   id: string; title: string; body: string; sceneId: string | null; bizLine: string | null; 场景名: string; 来源: 话术来源;
   createdById: string; 创建人: string; updatedAt: string;
+  /** 来源录音的附件 id（来源 = 录音时有；能不能听由页面按附件可见判定） */
+  来源录音: string | null;
 };
 type 结果<T = object> = ({ ok: true } & T) | { ok: false; error: string };
 
@@ -59,6 +61,7 @@ export async function 查话术(c: 查询条件): Promise<话术行[]> {
     id: r.id, title: r.title, body: r.body, sceneId: r.sceneId && 场景名.has(r.sceneId) ? r.sceneId : null, bizLine: r.bizLine,
     场景名: (r.sceneId && 场景名.get(r.sceneId)) || "未分类", 来源: r.sourceKind === "录音" ? "录音" : "手写",
     createdById: r.createdById, 创建人: 名.get(r.createdById) ?? "—", updatedAt: r.updatedAt.toISOString(),
+    来源录音: r.sourceKind === "录音" ? r.sourceRecordingId : null,
   }));
 }
 

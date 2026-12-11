@@ -2933,3 +2933,37 @@ model EntScript {
   @@index([createdById])
   @@index([updatedAt])
 }
+
+/// 录音加精的提名（6.3 第三块，迁移 20261211130000）：对象是沟通记录上的通话录音附件（Attachment.followUpId），一条录音一行（attachmentId 唯一，去重）。
+/// 状态 待确认 / 已确认 / 驳回 / 撤销；撤销后可再次提名（同一行回到待确认，旧票清掉）；确认后生成一条 EntScript（scriptId）。不建外键
+model EntRecordingStar {
+  id           String    @id @default(cuid())
+  attachmentId String    @unique
+  followUpId   String
+  status       String    @default("待确认")
+  nominatorId  String
+  /// 提名理由（可空，已打码，≤100 字）
+  note         String?
+  decidedById  String?
+  decidedAt    DateTime?
+  /// 驳回理由（可空，已打码）
+  rejectNote   String?
+  /// 确认后生成的话术 id
+  scriptId     String?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  @@index([status, createdAt])
+  @@index([nominatorId])
+}
+
+/// 录音加精的确认票（「每位都要确认」时一人一票；任一位时也记下是谁点的）。roles = 这张票顶的确认人类别（逗号分隔：主管 / 总管理 / 销售教练 / 系统管理员）
+model EntRecordingStarVote {
+  id        String   @id @default(cuid())
+  starId    String
+  userId    String
+  roles     String
+  createdAt DateTime @default(now())
+
+  @@unique([starId, userId])
+}
