@@ -135,13 +135,27 @@ describe("新线索卡：分配方式 × 角色", () => {
 });
 
 describe("新线索卡：国家 / 城市填到哪", () => {
-  it("勾客户：进客户地址，不进联系人，也不进备注；项目所在地跟客户走（12-11 T-0251）", async () => {
+  it("勾客户：进客户地址，不进联系人，也不进备注；项目没勾就不继承客户国家（11-04 / T-0251）", async () => {
     当(乙);
     expect(await applyProposal(卡({ 分配方式: 4, country: "摩洛哥", city: "卡萨布兰卡", 区域去处: ["客户"] }) as never)).toMatchObject({ ok: true });
     const p = await 唯一项目();
-    expect([p.customer.addrCountry, p.customer.addrCity, p.addrCountry]).toEqual(["摩洛哥", "卡萨布兰卡", "摩洛哥"]);
+    expect([p.customer.addrCountry, p.customer.addrCity, p.addrCountry]).toEqual(["摩洛哥", "卡萨布兰卡", null]);
     expect(p.customer.remark ?? "").not.toContain("摩洛哥");
     expect((await prisma.contact.findFirstOrThrow({ where: { customerId: p.customerId } })).address).toBeNull();
+  });
+
+  it("勾客户 + 项目：项目按卡上的城市，客户地址也有", async () => {
+    当(乙);
+    expect(await applyProposal(卡({ 分配方式: 4, country: "摩洛哥", city: "卡萨布兰卡", 区域去处: ["客户", "项目"] }) as never)).toMatchObject({ ok: true });
+    const p = await 唯一项目();
+    expect([p.customer.addrCountry, p.addrCountry, p.addrCity]).toEqual(["摩洛哥", "摩洛哥", "卡萨布兰卡"]);
+  });
+
+  it("老卡（没有区域去处）：只进客户地址，项目所在地照继承客户国家", async () => {
+    当(乙);
+    expect(await applyProposal(卡({ 分配方式: 4, country: "摩洛哥", city: "卡萨布兰卡" }) as never)).toMatchObject({ ok: true });
+    const p = await 唯一项目();
+    expect([p.customer.addrCountry, p.addrCountry]).toEqual(["摩洛哥", "摩洛哥"]);
   });
 
   it("勾联系人 + 项目：联系人地址 = 国家 城市，项目所在地有国家城市，客户地址空着", async () => {
