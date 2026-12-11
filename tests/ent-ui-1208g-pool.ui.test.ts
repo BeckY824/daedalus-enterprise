@@ -53,7 +53,7 @@ beforeAll(async () => {
       </main></div></BusinessProvider></App>); };
     // 地址栏变了就按新地址重画：quick 有 = 回收站的行，没有 = 正常公海的行
     window.__去=(u)=>{ window.__url=u; const q=new URL(u,location.href).searchParams; window.__render({...当前,回收站:q.get('quick')==='无效客户'}); };
-  `, loader: "tsx", resolveDir: process.cwd() }, bundle: true, write: false, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, loader: { ".css": "empty" }, define: { "process.env.NODE_ENV": '"production"' }, plugins: [plugin], logLevel: "silent" })).outputFiles[0].text;
+  `, loader: "tsx", resolveDir: process.cwd() }, bundle: true, write: false, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, define: { "process.env.NODE_ENV": '"production"' }, plugins: [plugin], logLevel: "silent" })).outputFiles[0].text;
   browser = await chromium.launch();
 }, 120_000);
 afterAll(async () => { await browser?.close(); });

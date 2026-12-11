@@ -30,7 +30,7 @@ beforeAll(async () => {
     ];
     const 覆盖=window.__覆盖||{};
     createRoot(document.getElementById('root')).render(<App><InvoicingView 行={覆盖.行||行} 总数={覆盖.总数??3} 页={1} 每页={20} 能勾={true} 条件={覆盖.条件||{keyword:'',status:'',createdFrom:'',createdTo:''}}/></App>);
-  `, loader: "tsx", resolveDir: process.cwd() }, bundle: true, write: false, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, loader: { ".css": "empty" }, define: { "process.env.NODE_ENV": '"production"' }, plugins: [plugin], logLevel: "silent" });
+  `, loader: "tsx", resolveDir: process.cwd() }, bundle: true, write: false, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, define: { "process.env.NODE_ENV": '"production"' }, plugins: [plugin], logLevel: "silent" });
   bundle = r.outputFiles[0].text; browser = await chromium.launch();
 }, 120_000);
 afterAll(async () => { await browser?.close(); });
@@ -145,7 +145,7 @@ it("页头出订单总数和「计算公式说明」小胶囊，悬停出公式�
 
 it("搜索框：打字停 300ms 后把关键词写进地址；有筛选时筛选条出「重置」，点了清掉条件", async () => {
   const { page, errors } = await 打开(1280);
-  const 框 = page.getByPlaceholder(/搜索客户名/);
+  const 框 = page.getByPlaceholder(/搜客户名/);
   await 框.fill("编造客户乙");
   await expect.poll(() => page.evaluate(() => (window as unknown as { __去?: string[] }).__去)).toEqual(["/invoicing?pageSize=20&keyword=%E7%BC%96%E9%80%A0%E5%AE%A2%E6%88%B7%E4%B9%99"]);
   expect(await page.locator(".list-reset.is-off").count()).toBe(0);
@@ -160,7 +160,7 @@ it("没筛选时「重置」藏着；筛出 0 条：空态有可点的「重置�
   const 条件 = { keyword: "没有的词", status: "yes", createdFrom: "", createdTo: "" };
   const { page, errors } = await 打开(1280, { 行: [], 总数: 0, 条件 });
   expect(await page.getByText("没有符合条件的开票记录").count()).toBe(1);
-  expect(await page.getByPlaceholder(/搜索客户名/).inputValue()).toBe("没有的词");
+  expect(await page.getByPlaceholder(/搜客户名/).inputValue()).toBe("没有的词");
   await page.getByRole("button", { name: "重置筛选" }).click();
   await expect.poll(() => page.evaluate(() => (window as unknown as { __去?: string[] }).__去)).toEqual(["/invoicing?pageSize=20"]);
   expect(errors).toEqual([]);

@@ -46,7 +46,6 @@ import { 导入未沟通小标, 公海属性们, 快捷们, 默认排序, 多次
 import { 领取, 分配公海, 撤销公海, type 公海结果 } from "../customers/pool-actions";
 import { 确认条行们 } from "@/lib/enterprise/pool-ask-rows";
 import { 需附件的无效原因 } from "@/lib/enterprise/invalid-attach-texts";
-import "./pool-page.css";
 import { 标无效客户, 恢复有效客户, 分配公海项目, 撤销公海项目, type 整包撤销 } from "./actions";
 import FilterSelect from "@/components/FilterSelect";
 
@@ -836,7 +835,7 @@ export default function PoolView({ 行, 总数, 分项, 当前页, pageSize, 快
     {
       // 列宽留余量（G-A 审查）：1366 各列 + 勾选列 1062 对内容区 1094、1024 是 720 对 752，各留 32——Windows 纵向滚动条占 17 也不横滚、
       // 钉住的操作列不冒阴影线；客户名、项目名各让出 8（原来 168 / 160、窄档 132 / 116，只留 16）
-      title: "客户名称", key: "客户", width: 窄 ? 100 : 宽档 ? 140 : 128, 常驻: true,
+      title: "客户名称", key: "客户", width: 窄 ? 108 : 宽档 ? 140 : 148, 常驻: true,
       render: (_, r) => r.子 ? (
         <span className="pool-name">
           <RightOutlined className="pool-fold" rotate={展开的.includes(r.id) ? 90 : 0} aria-hidden />
@@ -845,11 +844,11 @@ export default function PoolView({ 行, 总数, 分项, 当前页, pageSize, 快
       ) : 客户格(r),
     },
     ...(filters.attr ? [] : [{
-      title: "公海属性", key: "属性", width: 94, /* 列头字 ≈50 + 左 32（紧挨勾选列的渐隐留白 24+8）+ 右 8；再窄表头被省略号截（3703 实操） */ 常驻: true,
+      title: "公海属性", key: "属性", width: 92, 常驻: true,
       render: (_: unknown, r: 公海行) => <Tag className="pool-attr">{r.属性}</Tag>,
     }]),
     {
-      title: "项目名称", key: "项目", width: 窄 ? 76 : 宽档 ? 100 : 96,
+      title: "项目名称", key: "项目", width: 窄 ? 76 : 宽档 ? 100 : 112,
       render: (_, r) => {
         if (r.子) return (
           <span className="pool-many">
@@ -867,7 +866,7 @@ export default function PoolView({ 行, 总数, 分项, 当前页, pageSize, 快
       },
     },
     ...(窄 ? [] : [{
-      title: "当前进程", key: "进程", width: 宽档 ? 120 : 100,
+      title: "当前进程", key: "进程", width: 宽档 ? 120 : 112,
       render: (_: unknown, r: 公海行) => r.进程 ? <span className="clamp" title={r.进程明细 ?? r.进程}>{r.进程}</span> : <span className="muted">—</span>,
     }]),
     ...(窄
@@ -881,19 +880,19 @@ export default function PoolView({ 行, 总数, 分项, 当前页, pageSize, 快
         ),
       }]
       : [
-        { title: "最后跟进", key: "跟进", width: 宽档 ? 128 : 140, align: "right" as const, className: "pool-tcol", ...序列("follow"), render: (_: unknown, r: 公海行) => 时间(r.最后跟进) },
+        { title: "最后跟进", key: "跟进", width: 150, align: "right" as const, className: "pool-tcol", ...序列("follow"), render: (_: unknown, r: 公海行) => 时间(r.最后跟进) },
         { title: "入池时间", key: "入池", width: 宽档 ? 100 : 104, align: "right" as const, className: "pool-tcol", ...序列("pooled"), render: (_: unknown, r: 公海行) => 时间(r.入池时间) },
       ]),
     // 创建时间（原排序下拉里的一项）：默认收在「列」里，勾出来再点表头排
     { title: "创建时间", key: "创建", width: 104, align: "right" as const, className: "pool-tcol", 默认: false, ...序列("created"), render: (_: unknown, r: 公海行) => (r.创建时间 ? <span className="nowrap pool-t">{smartTime(r.创建时间)}</span> : <span className="muted">—</span>) },
-    { title: "入池原因", key: "原因", width: 窄 ? 80 : 宽档 ? 156 : 98, render: (_, r) => 原因格(r) },
+    { title: "入池原因", key: "原因", width: 窄 ? 104 : 宽档 ? 164 : 124, render: (_, r) => 原因格(r) },
     // 有无电话（E-628 三）：公海里号码打码，列表只告诉有没有（任一电话类号码有值 = 有）；项目行（客户不在客户公海）没有这一说，写「—」
     {
-      title: "有无电话", key: "电话", width: 94, /* 列头字 ≈50 + 左 8 + 右 32（紧挨钉住操作列的渐隐留白）；再窄表头被省略号截 */
+      title: "有无电话", key: "电话", width: 窄 ? 72 : 88,
       render: (_, r) => (r.有电话 === undefined ? <span className="muted">—</span> : r.有电话 ? <span className="nowrap">有</span> : <span className="muted nowrap">无</span>),
     },
     // 手机宽「领取」触屏 44 高、左右各 12 内边距（D34，约 54 宽）+「⋯」44：格子 136 才放得下，原来 120 撑出 12（PR #414 排版闸门 375 / 390）
-    { title: "操作", key: "操作", width: 手机 ? 136 : 宽档 ? 168 : 104, /* 1440 起放宽到整句；1200–1439 与窄档同 104（一行省略号 + 悬停全文）：1366 内容区减 17px 滚动条后整表不横滚 */ 常驻: true, fixed: "right", render: (_, r) => 操作格(r) },
+    { title: "操作", key: "操作", width: 手机 ? 136 : 宽档 ? 180 : 104, /* 1440 起放宽到整句；1200–1439 与窄档同 104（一行省略号 + 悬停全文）：1366 内容区减 17px 滚动条后整表不横滚 */ 常驻: true, fixed: "right", render: (_, r) => 操作格(r) },
   ];
   const 列们 = 全部列.filter((c) => !(c.key === "操作" && (回收站态 ? !能恢复 : 只读 && !能分配 && !能标无效 && !能恢复)));
 
@@ -975,8 +974,7 @@ export default function PoolView({ 行, 总数, 分项, 当前页, pageSize, 快
 
   /** 公海回收站开关（P-公海-09）= 入池方式筛「无效客户」，再点一次取消；和入池方式下拉同一个值、联动照旧 */
   const 回收站开 = f.quick === "无效客户";
-  // 进回收站清掉 attr（池子在回收站里不亮；留着会让地址、「列」里的公海属性和计数还挂着上一个池，2-三-1）
-  const 切回收站 = () => (回收站开 ? 离开回收站() : 换池({ quick: "无效客户", attr: "" }));
+  const 切回收站 = () => (回收站开 ? 离开回收站() : 换池({ quick: "无效客户" }));
   /**
    * 设计语言 G-A · G1：两行固定结构——
    *   池子行：全部 / 线索池 / 商机池 / 订单池 / 客户池（数用 --count-fg 灰、等宽，0 的照摆）；最右「公海回收站」独立开关（按下态，不并进分段、不叫池），

@@ -23,14 +23,11 @@ export default function ListSearch({
   onChange,
   onSearch,
   placeholder,
-  className,
 }: {
   value: string;
   onChange: (v: string) => void;
   onSearch: (v: string) => void;
   placeholder: string;
-  /** 页面级加宽 / 微调用（如开票页 inv-search），样式写在页面自己的 css 里 */
-  className?: string;
 }) {
   const 计时 = useRef<ReturnType<typeof setTimeout>>(undefined);
   const 最新 = useRef(onSearch);
@@ -46,7 +43,7 @@ export default function ListSearch({
 
   return (
     <Input
-      className={className ? `fp-search ${className}` : "fp-search"}
+      className="fp-search"
       placeholder={placeholder}
       prefix={<SearchOutlined aria-hidden />}
       value={value}

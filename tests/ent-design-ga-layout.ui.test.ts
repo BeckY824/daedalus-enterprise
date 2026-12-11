@@ -55,7 +55,7 @@ beforeAll(async () => {
         filters={{keyword:o.keyword??'',attr:o.attr??'',quick:o.quick??'',sort:''}} 渠道筛选项={[]} 能标无效={!o.只读} 能恢复={!o.只读} 能分配={!o.只读} 只读={!!o.只读}
         users={[{id:'u1',name:'李想',email:'a'},{id:'u2',name:'周宁',email:'b'}]} 持有={o.持有===undefined?{有:9,上限:10}:o.持有}/>
     </BusinessProvider></App></ConfigProvider>);};
-  `, loader: "tsx", resolveDir: process.cwd() }, bundle: true, write: false, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, loader: { ".css": "empty" }, define: { "process.env.NODE_ENV": '"production"' }, plugins: [plugin], logLevel: "silent" })).outputFiles[0].text;
+  `, loader: "tsx", resolveDir: process.cwd() }, bundle: true, write: false, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, define: { "process.env.NODE_ENV": '"production"' }, plugins: [plugin], logLevel: "silent" })).outputFiles[0].text;
   browser = await chromium.launch();
 }, 120_000);
 afterAll(async () => { await browser?.close(); });
