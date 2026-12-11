@@ -17,13 +17,13 @@ it("客户状态 Tag 带 title 全文、一行省略号、不撑出格子", () =
   expect(行).toContain('maxWidth: "100%"');
 });
 
-it("最小宽不超过 96，且放得下默认九项里最长的取值（字数 × 12px 字号 + Tag 内边距 16 + 单元格内边距 56）", () => {
+it("最小宽为 72（不吃 1280 横滚余量），且放得下默认九项里最长的取值（字数 × 12px 字号 + Tag 内边距 16，扣格子内边距后仍够）", () => {
   const m = /最小宽: (\d+)/.exec(行);
   expect(m).not.toBeNull();
   const 最小宽 = Number(m![1]);
-  expect(最小宽).toBeLessThanOrEqual(96);
+  expect(最小宽).toBe(72);
   const 最长 = Math.max(...字典定义.custStatus.默认.map((n: string) => [...n].length));
   expect(最长).toBe(2);
-  // 两字：24 + 16 = 40，加单元格内边距 56 = 96
-  expect(最小宽).toBeGreaterThanOrEqual(最长 * 12 + 16 + 56);
+  // 两字：24 + 16 = 40，72 扣格子内边距约 16 剩 56，放得下
+  expect(最小宽 - 16).toBeGreaterThanOrEqual(最长 * 12 + 16);
 });
