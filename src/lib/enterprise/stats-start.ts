@@ -8,6 +8,8 @@
  */
 import type { Prisma } from "@/generated/prisma";
 import { getSetting } from "@/lib/settings";
+import { 不进统计, 仅记录用的, 历史分析的, 并条件 } from "@/lib/project/system-created";
+import { 待认领条件 } from "@/lib/project/pending-claim";
 import { 统计起算key, 起算时刻, 起算条件 } from "./stats-start-pure";
 
 export { 统计起算key, 统计起算参数, 带统计起算, 起算时刻, 起算在今天之后, 起算条件 } from "./stats-start-pure";
@@ -20,4 +22,18 @@ export async function 读统计起算日(): Promise<string | null> {
 
 export async function 统计起算条件(): Promise<Prisma.ProjectWhereInput | undefined> {
   return 起算条件(await 读统计起算日());
+}
+
+/**
+ * 名单套 ss=1 时和数据页同一口径的项目条件（数据页 项目现在 的范围 + 在跟，project-stats.ts）：
+ * 一、不进统计的（历史分析回填、仅记录用、历史导入隐藏）不列——数据页的阶段 / 结局 / 公海都不算它们；
+ *    例外：历史分析回填的、被人领走还在推的（没结局、不在公海、不是仅记录用），数据页算进「在跟」的各阶段和按人，名单也列；
+ * 二、按人看（地址栏带 ownerId）：待认领的在推项目不算在那个人头上（数据页按人那几列先扣掉，另列「待认领」），名单也不列。
+ * 起算日本身的条件另由 统计起算条件 给，这里不重复。
+ */
+export function 统计名单条件(按人: boolean): Prisma.ProjectWhereInput {
+  return 并条件(
+    { OR: [不进统计, { ...历史分析的, result: null, pooledAt: null, NOT: 仅记录用的 }] },
+    按人 ? { NOT: { AND: [{ result: null, pooledAt: null }, 待认领条件()] } } : undefined,
+  );
 }

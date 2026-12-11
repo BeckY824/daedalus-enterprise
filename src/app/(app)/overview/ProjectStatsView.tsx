@@ -147,6 +147,8 @@ function 漏斗与瀑布({ 数, 漏斗说明, 瀑布说明, 空, 脚 }: { 数: {
  */
 export function ProjectNowView({ 异常数, 已排除历史导入, 数, 本位币, 单人, 概况, 客户, 出口叫法, 批次, 起算 }: { 异常数?: 按人异常; 已排除历史导入?: number; 数: 项目现在; 本位币: string; 单人: boolean; 概况?: 复盘概况数; 客户?: 客户分布; 出口叫法?: 出口叫法改动; 批次?: string; 起算?: boolean }) {
   const 链 = (href: string) => 带批次(带统计起算(href, 起算), 批次);
+  // 「在跟」类的数（各阶段、按人线索）只数没结局的：名单也带 open=1 只列没结局的，条数才对得上（商机 / 订单卡再带 phase 落到对应阶段）；异常状态是有结局的，不带
+  const 在跟链 = (href: string) => 链(`${href}${href.includes("?") ? "&" : "?"}open=1`);
   // 设计语言 R-B（R4）：阶段卡收成和概况同款的一排 KPI（4 格、同号 26、不带彩色图标，R-新11）、
   // 「已经结束的」并进漏斗卡底、按负责人默认 10 行
   const 人表 = useOwnerFold(数.按人.length);
@@ -201,9 +203,9 @@ export function ProjectNowView({ 异常数, 已排除历史导入, 数, 本位�
   }, [数.节点, 本位币]);
 
   const cols = [
-    名字列((id) => 链(`/projects?ownerId=${encodeURIComponent(id)}`)),
+    名字列((id) => 在跟链(`/projects?ownerId=${encodeURIComponent(id)}`)),
     { title: "线索", dataIndex: "线索", width: 72, sorter: (a: 人行现在, b: 人行现在) => a.线索 - b.线索,
-      render: (v: number, r: 人行现在) => (v ? <Link href={链(`/leads?ownerId=${encodeURIComponent(r.id)}`)}>{v}</Link> : 0) },
+      render: (v: number, r: 人行现在) => (v ? <Link href={在跟链(`/leads?ownerId=${encodeURIComponent(r.id)}`)}>{v}</Link> : 0) },
     { title: "商机", dataIndex: "商机", width: 72, sorter: (a: 人行现在, b: 人行现在) => a.商机 - b.商机 },
     { title: "订单", dataIndex: "订单", width: 72, sorter: (a: 人行现在, b: 人行现在) => a.订单 - b.订单 },
     { title: "待认领", dataIndex: "待认领", width: 84, sorter: (a: 人行现在, b: 人行现在) => (a.待认领 ?? 0) - (b.待认领 ?? 0), render: (v: number | undefined) => v || 0 },
@@ -222,9 +224,9 @@ export function ProjectNowView({ 异常数, 已排除历史导入, 数, 本位�
         名="各阶段"
         列={4}
         格们={[
-          { k: "新线索", 值: String(段.线索?.count ?? 0), 数: 段.线索?.count ?? 0, 注: "线索阶段、进行中的", 小: "线索阶段、进行中的", 去: 链("/leads") },
-          { k: "商机阶段", 值: String(段.商机?.count ?? 0), 数: 段.商机?.count ?? 0, 注: `进行中的商机 · ${money(段.商机?.amount ?? 0)}${待核旁注(数.待核.商机) && `，${待核旁注(数.待核.商机)}`}`, 小: <>进行中的 · <span className="nowrap">{金额缩写(段.商机?.amount ?? 0, 本位币)}</span>{数.待核.商机 > 0 && ` · ${待核旁注(数.待核.商机)}`}</>, 去: 链("/projects") },
-          { k: "订单阶段", 值: String(段.订单?.count ?? 0), 数: 段.订单?.count ?? 0, 注: `进行中的订单 · ${money(段.订单?.amount ?? 0)}${待核旁注(数.待核.订单) && `，${待核旁注(数.待核.订单)}`}`, 小: <>进行中的 · <span className="nowrap">{金额缩写(段.订单?.amount ?? 0, 本位币)}</span>{数.待核.订单 > 0 && ` · ${待核旁注(数.待核.订单)}`}</>, 去: 链("/projects") },
+          { k: "新线索", 值: String(段.线索?.count ?? 0), 数: 段.线索?.count ?? 0, 注: "线索阶段、进行中的", 小: "线索阶段、进行中的", 去: 在跟链("/leads") },
+          { k: "商机阶段", 值: String(段.商机?.count ?? 0), 数: 段.商机?.count ?? 0, 注: `进行中的商机 · ${money(段.商机?.amount ?? 0)}${待核旁注(数.待核.商机) && `，${待核旁注(数.待核.商机)}`}`, 小: <>进行中的 · <span className="nowrap">{金额缩写(段.商机?.amount ?? 0, 本位币)}</span>{数.待核.商机 > 0 && ` · ${待核旁注(数.待核.商机)}`}</>, 去: 在跟链("/projects?phase=商机") },
+          { k: "订单阶段", 值: String(段.订单?.count ?? 0), 数: 段.订单?.count ?? 0, 注: `进行中的订单 · ${money(段.订单?.amount ?? 0)}${待核旁注(数.待核.订单) && `，${待核旁注(数.待核.订单)}`}`, 小: <>进行中的 · <span className="nowrap">{金额缩写(段.订单?.amount ?? 0, 本位币)}</span>{数.待核.订单 > 0 && ` · ${待核旁注(数.待核.订单)}`}</>, 去: 在跟链("/projects?phase=订单") },
           数.公海
             ? { k: "异常状态", 值: String(异常), 数: 异常, 注: `订单阶段停住的；公海里还有 ${数.公海} 个进行中的项目`, 小: <Link href={带批次(带统计起算("/pool?open=1", 起算), 批次)} className="link-strong">公海里还有 {数.公海} 个 ›</Link> }
             : { k: "异常状态", 值: String(异常), 数: 异常, 注: "订单阶段停住的", 小: "订单阶段停住的", 去: 链("/projects") },

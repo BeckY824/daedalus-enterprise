@@ -45,7 +45,7 @@ import { 不算补建, 不进统计, 是重复咨询, 重复咨询来源, 仅记
 import { 看成客户编号严 } from "@/lib/customer-no";
 import { 看已删 } from "@/lib/enterprise/soft-delete-core";
 import { 读批次, 批次参数, 批次条件 } from "./import-batch";
-import { 统计起算条件 } from "@/lib/enterprise/stats-start";
+import { 统计名单条件, 统计起算条件 } from "@/lib/enterprise/stats-start";
 import { 指定回复文字, 短时刻 } from "./time-fields";
 import { 客户显名 } from "@/lib/enterprise/customer-title";
 import { 公海名打码 } from "@/lib/enterprise/phone-mask";
@@ -308,6 +308,8 @@ async function 列表条件(me: { id: string; role: string } & Parameters<typeof
   const 建于 = 创建时间段(sp.createdFrom, sp.createdTo);
   const 批 = 读批次(sp.batch);
   const 起算 = 企 && sp.ss === "1" ? await 统计起算条件() : undefined;
+  // 启用了起算日、数据页点进来：另套数据页同一口径（不进统计的不列、按人时待认领不算），条数 = 数据页那个数；没启用（起算没设）不加
+  const 起算名单 = 起算 ? 统计名单条件(typeof sp.ownerId === "string" && !!sp.ownerId) : undefined;
   // 手机号（11-11）：先按号码找客户（电话藏着的人 = null，不筛），再取挂在这些客户上的项目，客户要露
   const 号码 = await 客户号码条件(sp.phone, me.id);
   // 客户条件只认服务端给的对象（客户页看板视图）；地址栏原样传进来的字符串（新线索页等直接把 searchParams 给进来）当没给
@@ -338,6 +340,7 @@ async function 列表条件(me: { id: string; role: string } & Parameters<typeof
     ...(批 ? [批次条件(批)!] : []),
     // 数据页点进来（ss=1）：和数据页的数同一个起算条件（只在企业版认）
     ...(起算 ? [起算] : []),
+    ...(起算名单 ? [起算名单] : []),
     // 历史沟通待补（只认负责人本人记的有效沟通，Prisma where 写不出）：现算后 ≤900 个按 id in，超了改「静态候选 + id notIn 排除集」，一句参数不超上限（import-history-db.ts 历史待补列表条件）
     ...(历史待补条件 ? [历史待补条件] : []),
     ...(待认领筛条件 ? [待认领筛条件] : []),

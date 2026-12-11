@@ -98,3 +98,60 @@ describe("数据页的数 = 名单条数（同一个起算条件）", () => {
     expect(await 公海名单数("")).toBe(2);
   });
 });
+
+describe("数据页卡片的数 = 点进去的名单条数（4 种差异，编造库）", () => {
+  const 起后 = new Date(当天.getTime() + 3_600_000);
+  /** 数据页同一口径的名单：地址栏 = 卡片链接上的参数（ss=1、open=1，商机 / 订单带 phase，按人带 ownerId） */
+  const 名单 = (sp: Record<string, string>, 阶段?: "线索") => 列表数({ ss: "1", open: "1", ...sp }, 阶段);
+
+  it("在跟项目：数据页数的是没结局的，名单带 open=1 不再多出已结束的（差异一）", async () => {
+    await 启用();
+    await 建({ name: "起后订单已成交", createdAt: 起后, phase: "订单", node: "交付", result: "成功交付", closedAt: 起后 });
+    await 建({ name: "起后商机进行中", createdAt: 起后, phase: "商机", node: "方案报价" });
+    const 在跟 = (await 复盘概况of(undefined, { id: 老板, role: "ADMIN" } as never, "CNY")).概况.在跟;
+    expect(在跟).toBe(2);
+    expect(await 名单({})).toBe(在跟);
+    // 不带 open（旧链接）会把已结束的也列出来，这就是 3704 上多出的那十几条
+    expect(await 列表数({ ss: "1" })).toBeGreaterThan(在跟);
+  });
+
+  it("新线索：只数线索阶段没结局的；不进统计的（仅记录用、历史导入隐藏）名单也不列（差异二）", async () => {
+    await 启用();
+    await 建({ name: "起后仅记录用", createdAt: 起后, node: "潜客培育", source: "record-only" });
+    await 建({ name: "起后历史导入隐藏", createdAt: 起后, historyHideAt: 起后 });
+    await 建({ name: "起后历史分析领走在推", createdAt: 起后, source: "history-analysis" });
+    const 现 = await 项目现在("CNY");
+    const 线索数 = 现.阶段.find((x) => x.phase === "线索")?.count ?? 0;
+    expect(线索数).toBe(2); // 当天建进行中 + 历史分析领走在推
+    expect(await 名单({}, "线索")).toBe(线索数);
+  });
+
+  it("商机阶段、订单阶段：数 = 带 phase 的名单（原来两张卡都落到全部在跟）（差异三）", async () => {
+    await 启用();
+    await 建({ name: "起后商机甲", createdAt: 起后, phase: "商机", node: "方案报价" });
+    await 建({ name: "起后商机乙", createdAt: 起后, phase: "商机", node: "方案报价" });
+    await 建({ name: "起后订单甲", createdAt: 起后, phase: "订单", node: "合同签订" });
+    const 现 = await 项目现在("CNY");
+    const 段 = (p: string) => 现.阶段.find((x) => x.phase === p)?.count ?? 0;
+    expect([段("商机"), 段("订单")]).toEqual([2, 1]);
+    expect(await 名单({ phase: "商机" })).toBe(2);
+    expect(await 名单({ phase: "订单" })).toBe(1);
+    expect(await 名单({})).toBe(段("线索") + 2 + 1);
+  });
+
+  it("按人线索：待认领的不算在那个人头上，名单也不列（差异四）", async () => {
+    await 启用();
+    await 建({ name: "起后正常线索", createdAt: 起后 });
+    await 建({ name: "起后待认领线索", createdAt: 起后, importTodo: "待认领" });
+    const 现 = await 项目现在("CNY");
+    const 行 = 现.按人.find((r) => r.id === 老板)!;
+    // 当天建进行中 + 起后正常线索；待认领那条单列「待认领」
+    expect(行.线索).toBe(2);
+    expect(行.待认领).toBe(1);
+    expect(await 名单({ ownerId: 老板 }, "线索")).toBe(行.线索);
+    // 不按人看时待认领照列（阶段卡的数含它）
+    const 线索卡 = 现.阶段.find((x) => x.phase === "线索")?.count ?? 0;
+    expect(await 名单({}, "线索")).toBe(线索卡);
+  });
+});
+
