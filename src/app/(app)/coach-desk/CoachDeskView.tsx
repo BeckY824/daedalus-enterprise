@@ -13,6 +13,7 @@ import { fmtDate } from "@/lib/utils";
 import { 主题标题上限, 主题内容上限 } from "@/lib/enterprise/coach-topic";
 import type { 教练台数据, 教练台行, 教练台项目 } from "@/lib/enterprise/coach-desk-db";
 import { 动作出错话 } from "@/lib/stale-deploy";
+import { useFormDraft } from "@/components/FormDraft";
 import { 工作台发主题 } from "./coach-desk-actions";
 
 function StartTopicModal({ 项目, 关 }: { 项目: 教练台项目; 关: () => void }) {
@@ -21,21 +22,26 @@ function StartTopicModal({ 项目, 关 }: { 项目: 教练台项目; 关: () => 
   const [body, setBody] = useState("");
   const [忙, set忙] = useState(false);
   const [错, set错] = useState<string | null>(null);
+  // 打了没发的字留草稿（刷新、发版后重开带回）；发出去了、点取消就删
+  const 稿 = useFormDraft({ 键: `教练台主题:${项目.id}`, 值: { title, body }, 带回: (v) => { if (v.title !== undefined) setTitle(v.title); if (v.body !== undefined) setBody(v.body); } });
+  const 不要了 = () => { 稿.丢掉(); 关(); };
   const 发 = async () => {
     set忙(true);
     set错(null);
     const r = await 工作台发主题(项目.id, { title, body }).catch((e) => ({ ok: false as const, error: 动作出错话(e, "没发出去，请重试") }));
     set忙(false);
     if (!r.ok) return set错(r.error);
+    稿.存好了();
     关();
     router.refresh();
   };
   return (
-    <Modal open title="发起教练主题" onCancel={关} destroyOnHidden width={520}
+    <Modal open title="发起教练主题" onCancel={不要了} destroyOnHidden width={520}
       footer={[
-        <Button key="c" onClick={关} disabled={忙}>取消</Button>,
+        <Button key="c" onClick={不要了} disabled={忙}>取消</Button>,
         <Button key="ok" type="primary" loading={忙} onClick={() => void 发()} data-testid="coach-desk-send">发送</Button>,
       ]}>
+      {稿.提示}
       <p className="cd-note cd-ell" title={项目.名}>项目：{项目.名}（当前节点：{项目.节点 || "—"}）</p>
       <Input aria-label="主题" maxLength={主题标题上限} showCount placeholder="一句话" value={title} onChange={(e) => setTitle(e.target.value)} />
       <Input.TextArea aria-label="内容" className="cd-gap" maxLength={主题内容上限} autoSize={{ minRows: 3, maxRows: 10 }} placeholder="点评或建议" value={body} onChange={(e) => setBody(e.target.value)} />

@@ -16,8 +16,11 @@ import { 开关键, 配置键, 解读配置, 规整整份, 触发键们, 触发�
 
 type 人 = Actor & { role: string };
 
+/** 只有企业版有这个功能：本文件统一从这一处问 */
+const 版本可用 = () => 企业版();
+
 export async function 教练台开着(): Promise<boolean> {
-  if (!企业版()) return false;
+  if (!版本可用()) return false;
   return (await getSetting<unknown>(开关键)) === true;
 }
 
@@ -38,12 +41,12 @@ async function 概况of(me: 人): Promise<教练台设置概况> {
 
 /** 设置页上的卡：企业版任何管理后台能进的人都可能看到；别人只读。不是企业版回 null */
 export async function 读教练台设置(me: 人): Promise<教练台设置概况 | null> {
-  if (!企业版()) return null;
+  if (!版本可用()) return null;
   return 概况of(me);
 }
 
 async function 能改(me: 人): Promise<string | null> {
-  if (!企业版()) return "只有企业版能用";
+  if (!版本可用()) return "只有企业版能用";
   if (!能改后台设置(me, await 权限组织())) return "只有系统管理员能改";
   if (await 正在切换视图()) return "切换视图中不能改";
   return null;

@@ -6,7 +6,7 @@
  */
 import { prisma, defaultClient } from "@/lib/prisma";
 import { 读组织 } from "./org";
-import { 企业版 } from "./switch";
+import { 分段查 } from "@/lib/sql-chunk";
 import { 能发主题, type 主题项目 } from "./coach-topic";
 import { 带已加入, 权限项目选, type 谁 } from "./permissions";
 import { 沟通生效时刻SQL } from "./tri-state-quota";
@@ -32,49 +32,42 @@ export type 教练台数据 = { 行们: 教练台行[]; 配置: 触发配置; �
 
 const 在推条件 = { result: null, pooledAt: null, deletedAt: null } as const;
 const 最多项目 = 3000;
+const 项目列 = { id: true, name: true, node: true, createdAt: true, nextStepAt: true, nextStepText: true, ...权限项目选 } as const;
+const 卡点列 = { projectId: true, title: true, description: true, type: true, impact: true, dueAt: true, createdAt: true } as const;
 
 /** 开关关着 / 没资格 = null（调用方回 404）；不是企业版也是 null */
 export async function 读教练台(me: 谁 & { name?: string }, 现在: Date = new Date()): Promise<教练台数据 | null> {
-  if (!企业版() || !(await 教练台开着())) return null;
+  if (!(await 教练台开着())) return null;
   const org = await 读组织();
   if (!能看教练台(me, org)) return null;
   const 配置 = await 读触发配置();
   const 人们 = 我带的人(me, org);
   if (!人们.length) return { 行们: [], 配置, 取数时刻: 现在.toISOString() };
 
-  const 项目库 = await prisma.project.findMany({
-    where: { ownerId: { in: 人们.map((x) => x.id) }, ...在推条件 },
-    select: { id: true, name: true, node: true, createdAt: true, nextStepAt: true, nextStepText: true, ...权限项目选 },
-    orderBy: { createdAt: "asc" },
-    take: 最多项目,
-  });
+  const 项目库 = (await 分段查(人们.map((x) => x.id), (段) => prisma.project.findMany({ where: { ownerId: { in: 段 }, ...在推条件 }, select: 项目列 }))).slice(0, 最多项目);
   const ids = 项目库.map((p) => p.id);
-  const 名 = new Map((await defaultClient.user.findMany({ where: { id: { in: 人们.map((x) => x.id) } }, select: { id: true, name: true } })).map((u) => [u.id, u.name]));
+  const 名 = new Map((await 分段查(人们.map((x) => x.id), (段) => defaultClient.user.findMany({ where: { id: { in: 段 } }, select: { id: true, name: true } }))).map((u) => [u.id, u.name]));
 
   const 最近沟通 = new Map<string, Date>();
   const 节点起 = new Map<string, Date>();
   const 卡点们: (卡点事实 & { 影响: string; 建于: Date })[] = [];
   const 主题们: 主题事实[] = [];
   if (ids.length) {
-    const 问 = ids.map(() => "?").join(", ");
-    const 行 = await defaultClient.$queryRawUnsafe<{ pid: string; t: unknown }[]>(
+    const 行 = await 分段查(ids, (段) => defaultClient.$queryRawUnsafe<{ pid: string; t: unknown }[]>(
       `SELECT fp."projectId" AS pid, MAX(${沟通生效时刻SQL("f")}) AS t FROM "FollowUpProject" fp JOIN "FollowUp" f ON f.id = fp."followUpId"
-       WHERE fp."projectId" IN (${问}) AND f."deletedAt" IS NULL AND f."type" NOT IN ('TASK', 'REMIND') GROUP BY fp."projectId"`,
-      ...ids,
-    );
+       WHERE fp."projectId" IN (${段.map(() => "?").join(", ")}) AND f."deletedAt" IS NULL AND f."type" NOT IN ('TASK', 'REMIND') GROUP BY fp."projectId"`,
+      ...段,
+    ));
     for (const r of 行) {
       const t = 转时刻(r.t);
       if (t && t.getTime() <= 现在.getTime()) 最近沟通.set(r.pid, t);
     }
     // 进入当前节点的时刻 = 最近一次「改到当前节点」的日志；没有（建档就在这个节点）用建档时刻
-    const 节点行 = await defaultClient.projectNodeLog.findMany({ where: { projectId: { in: ids }, kind: "node" }, select: { projectId: true, toNode: true, at: true }, orderBy: { at: "desc" } });
+    const 节点行 = (await 分段查(ids, (段) => defaultClient.projectNodeLog.findMany({ where: { projectId: { in: 段 }, kind: "node" }, select: { projectId: true, toNode: true, at: true } }))).sort((a, b) => b.at.getTime() - a.at.getTime());
     const 现节点 = new Map(项目库.map((p) => [p.id, p.node]));
     for (const l of 节点行) if (!节点起.has(l.projectId) && l.toNode === 现节点.get(l.projectId)) 节点起.set(l.projectId, l.at);
-    for (const b of await defaultClient.entBlocker.findMany({
-      where: { projectId: { in: ids }, status: { not: "已解决" } },
-      select: { projectId: true, title: true, description: true, type: true, impact: true, dueAt: true, createdAt: true },
-    })) 卡点们.push({ projectId: b.projectId, title: b.title || b.description.slice(0, 20), type: b.type, 影响: b.impact, dueAt: b.dueAt, 建于: b.createdAt });
-    for (const t of await defaultClient.entCoachTopic.findMany({ where: { projectId: { in: ids }, status: "待回复", deletedAt: null }, select: { projectId: true, title: true, createdAt: true } })) 主题们.push(t);
+    for (const b of await 分段查(ids, (段) => defaultClient.entBlocker.findMany({ where: { projectId: { in: 段 }, status: { not: "已解决" } }, select: 卡点列 }))) 卡点们.push({ projectId: b.projectId, title: b.title || b.description.slice(0, 20), type: b.type, 影响: b.impact, dueAt: b.dueAt, 建于: b.createdAt });
+    for (const t of await 分段查(ids, (段) => defaultClient.entCoachTopic.findMany({ where: { projectId: { in: 段 }, status: "待回复", deletedAt: null }, select: { projectId: true, title: true, createdAt: true } }))) 主题们.push(t);
   }
 
   const org2 = org;
