@@ -67,7 +67,9 @@ beforeAll(async () => {
   await raw.$executeRawUnsafe('UPDATE "Customer" SET referrerCustomerId = NULL, attributionCustomerId = NULL');
   await raw.$executeRawUnsafe('DELETE FROM "Customer"');
   // 清 User 前，引用它的子表可能还留着上一轮 / 拷来的库里的行（表名清单永远补不全）：按库里实有的表反复删，被外键拦住的下一轮再删，直到删空或没有进展
-  const 全表 = (await raw.$queryRawUnsafe<{ name: string }[]>("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '\\_%' ESCAPE '\\'")).map((r) => r.name).filter((n) => n !== "User");
+  // 全文检索虚表（FTS）及其影子表（xxx_data / _idx / _content / _docsize / _config）不能当普通表删，删了库就坏；触发器会随主表同步它们
+  const 虚表前缀 = (await raw.$queryRawUnsafe<{ name: string }[]>("SELECT name FROM sqlite_master WHERE sql LIKE 'CREATE VIRTUAL%'")).map((r) => r.name);
+  const 全表 = (await raw.$queryRawUnsafe<{ name: string }[]>("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '\\_%' ESCAPE '\\' AND sql NOT LIKE 'CREATE VIRTUAL%'")).map((r) => r.name).filter((n) => n !== "User" && !虚表前缀.some((v) => n.startsWith(`${v}_`)));
   let 剩 = 全表;
   while (剩.length) {
     const 没删掉: string[] = [];
