@@ -1,0 +1,165 @@
+"use client";
+
+/**
+ * 设置 → 业务配置 →「能力打分」（企业版，二阶段 6.3 第四块第一段，E-1201 / E-1203）：
+ * 整块功能开关（默认关）+ 公司默认的五项权重 + 可按人另设一套 + 上级评 / 自评开关与比例。每套五项合计必须 100。
+ * 系统管理员改，别人只读；改完留痕。这一段只有配置和空矩阵，打分录入随后。打开时自己取一遍，页签不用多传。
+ */
+import { useEffect, useState } from "react";
+import { Button, Card, InputNumber, Select, Switch } from "antd";
+import SaveButton from "@/components/SaveButton";
+import { 动作出错话 } from "@/lib/stale-deploy";
+import type { 打分设置概况 } from "@/lib/enterprise/skill-score-db";
+import { 能力们, 权重合计, type 权重 } from "@/lib/enterprise/skill-score-rules";
+import { 读打分设置, 设打分开关, 设打分公司权重, 设打分个人权重, 设打分参与方 } from "./skill-score-actions";
+
+const 好 = (x: unknown): 打分设置概况 | null => {
+  const o = x as 打分设置概况 | null;
+  return o && typeof o === "object" && o.存档 && o.参与方 && typeof o.开 === "boolean" ? o : null;
+};
+type 草 = Record<string, number | null>;
+const 转草 = (w: 权重): 草 => ({ ...w });
+const 合计话 = (d: 草) => {
+  const 整 = 能力们.every(({ 键 }) => typeof d[键] === "number" && Number.isInteger(d[键]));
+  const 和 = 能力们.reduce((a, { 键 }) => a + (d[键] ?? 0), 0);
+  const 合格 = 整 && 和 === 权重合计;
+  return { 合格, 话: `合计 ${整 ? `${和}%` : "—"}${合格 ? "" : `，要正好 ${权重合计}%${整 ? `（${和 < 权重合计 ? "还差" : "多了"} ${Math.abs(权重合计 - 和)}）` : "，每项填 0 以上的整数"}`}` };
+};
+
+function WeightSet({ 草, 改, 禁, 前缀 }: { 草: 草; 改: (k: string, v: number | null) => void; 禁: boolean; 前缀: string }) {
+  const { 合格, 话 } = 合计话(草);
+  return (
+    <>
+      <ul className="cdc-list">
+        {能力们.map(({ 键, 名, 说明 }) => (
+          <li key={键} className="cdc-row">
+            <span className="cdc-name"><span className="cdc-ell" title={`${名}：${说明}`}>{名}</span></span>
+            <span className="cdc-days">
+              <InputNumber aria-label={`${前缀}${名}权重`} min={0} max={权重合计} step={1} precision={0} value={草[键]} disabled={禁} onChange={(v) => 改(键, typeof v === "number" ? v : null)} />
+              <span className="muted">%</span>
+            </span>
+          </li>
+        ))}
+      </ul>
+      <div className={合格 ? "muted cdc-note" : "cdc-err"} role="status" data-testid={`${前缀}合计`}>{话}</div>
+    </>
+  );
+}
+
+export default function SkillScoreCard() {
+  const [概况, set概况] = useState<打分设置概况 | null>(null);
+  const [公司草, set公司草] = useState<草 | null>(null);
+  const [人, set人] = useState<string | null>(null);
+  const [人草, set人草] = useState<草 | null>(null);
+  const [参草, set参草] = useState<{ 上级评: boolean; 自评: boolean; 上级比例: number | null } | null>(null);
+  const [错, set错] = useState<string | null>(null);
+
+  useEffect(() => {
+    let 还在 = true;
+    void 读打分设置().then((x) => 还在 && set概况(好(x)), () => {});
+    return () => {
+      还在 = false;
+    };
+  }, []);
+
+  if (!概况) return null;
+  const 禁 = !概况.能改;
+  const 收 = (x: unknown) => set概况(好(x));
+  const 公司值 = 公司草 ?? 转草(概况.存档.公司);
+  const 参值 = 参草 ?? 概况.参与方;
+  const 两边 = 参值.上级评 && 参值.自评;
+  const 参合格 = (参值.上级评 || 参值.自评) && typeof 参值.上级比例 === "number" && Number.isInteger(参值.上级比例) && 参值.上级比例 >= 0 && 参值.上级比例 <= 100;
+  const 人的现值: 草 | null = 人 ? 转草(概况.存档.按人[人] ?? 概况.存档.公司) : null;
+  const 人值 = 人草 ?? 人的现值;
+
+  async function 做(f: () => Promise<{ ok: boolean; error?: string; 概况?: unknown }>, 完: () => void): Promise<{ ok: boolean; error?: string }> {
+    set错(null);
+    try {
+      const r = await f();
+      if (!r.ok) return r;
+      收(r.概况);
+      完();
+      return { ok: true };
+    } catch (出错) {
+      return { ok: false, error: 动作出错话(出错, "没改成，请稍后再试") };
+    }
+  }
+  async function 切开关(开: boolean) {
+    const r = await 做(() => 设打分开关(开), () => {});
+    if (!r.ok) set错(r.error ?? "没改成");
+  }
+  const 带名 = 概况.候选.map((c) => ({ value: c.id, label: c.单独一套 ? `${c.名}（已单独设）` : c.名 }));
+
+  return (
+    <Card
+      title="能力打分"
+      data-testid="skill-score-card"
+      data-set-find="能力打分 五项能力 权重 能力矩阵 上级评 自评"
+      extra={禁 && <span className="muted">{概况.只读原因 === "视图" ? "切换视图中不能改" : "只有系统管理员能改"}</span>}
+    >
+      <p className="muted cdc-note">
+        打开后，销售管理、总管理、销售教练等能在左栏看到「能力矩阵」：我带的人 × 认知力、专业力、关系力、谈判力、执行力。关着时没有入口、地址直开也是 404。
+        目前只有权重和参与方的配置，打分录入随后上线；改权重只影响以后的月份，不回改旧月份。
+      </p>
+      <div className="cdc-master">
+        <Switch data-set-id="business.skill_score" aria-label="能力打分开关" checked={概况.开} disabled={禁} onChange={(v) => void 切开关(v)} />
+        <span>{概况.开 ? "已打开" : "已关闭（默认）"}</span>
+      </div>
+      {概况.开 && (
+        <>
+          <h4>公司默认权重（第 {概况.存档.版本} 版）</h4>
+          <WeightSet 草={公司值} 改={(k, v) => set公司草({ ...公司值, [k]: v })} 禁={禁} 前缀="公司" />
+          {概况.能改 && (
+            <div className="cdc-save">
+              <SaveButton data-set-id="business.skill_score_weights" disabled={公司草 == null || !合计话(公司值).合格} data-testid="skill-score-save-company"
+                做={() => 做(() => 设打分公司权重(公司值 as 权重), () => set公司草(null))}>保存</SaveButton>
+              <Button disabled={公司草 == null} onClick={() => set公司草(null)}>放弃修改</Button>
+            </div>
+          )}
+
+          <h4>按人单独设一套</h4>
+          <p className="muted cdc-note">没单独设的人用公司默认。矩阵上每个人都会标出本月用的是哪一套。</p>
+          <Select
+            data-set-id="business.skill_score_person" aria-label="选一个人" className="ssc-select" showSearch optionFilterProp="label" placeholder="选一个人"
+            value={人} options={带名} onChange={(v) => { set人(v); set人草(null); }}
+          />
+          {人 && 人值 && (
+            <>
+              <WeightSet 草={人值} 改={(k, v) => set人草({ ...人值, [k]: v })} 禁={禁} 前缀="个人" />
+              {概况.能改 && (
+                <div className="cdc-save">
+                  <SaveButton disabled={人草 == null || !合计话(人值).合格} data-testid="skill-score-save-person"
+                    做={() => 做(() => 设打分个人权重(人, 人值 as 权重), () => set人草(null))}>保存这个人的一套</SaveButton>
+                  <Button disabled={!概况.存档.按人[人]} onClick={() => void 做(() => 设打分个人权重(人, null), () => set人草(null)).then((r) => !r.ok && set错(r.error ?? "没改成"))}>改回公司默认</Button>
+                </div>
+              )}
+            </>
+          )}
+
+          <h4>谁来打分</h4>
+          <ul className="cdc-list">
+            <li className="cdc-row"><span className="cdc-name">上级评</span>
+              <Switch data-set-id="business.skill_score_parties" aria-label="上级评" checked={参值.上级评} disabled={禁} onChange={(v) => set参草({ ...参值, 上级评: v })} /></li>
+            <li className="cdc-row"><span className="cdc-name">本人自评</span>
+              <Switch aria-label="本人自评" checked={参值.自评} disabled={禁} onChange={(v) => set参草({ ...参值, 自评: v })} /></li>
+            {两边 && (
+              <li className="cdc-row"><span className="cdc-name">两边都开时，上级占</span>
+                <span className="cdc-days">
+                  <InputNumber aria-label="上级占比" min={0} max={100} step={1} precision={0} value={参值.上级比例} disabled={禁} onChange={(v) => set参草({ ...参值, 上级比例: typeof v === "number" ? v : NaN })} />
+                  <span className="muted">%，自评占 {typeof 参值.上级比例 === "number" && !Number.isNaN(参值.上级比例) ? 100 - 参值.上级比例 : "—"}%</span>
+                </span></li>
+            )}
+          </ul>
+          {!参值.上级评 && !参值.自评 && <div className="cdc-err" role="alert">上级评和自评至少开一个</div>}
+          {概况.能改 && (
+            <div className="cdc-save">
+              <SaveButton disabled={参草 == null || !参合格} data-testid="skill-score-save-parties"
+                做={() => 做(() => 设打分参与方({ 上级评: 参值.上级评, 自评: 参值.自评, 上级比例: 参值.上级比例 as number }), () => set参草(null))}>保存</SaveButton>
+            </div>
+          )}
+        </>
+      )}
+      {错 && <div className="cdc-err" role="alert">{错}</div>}
+    </Card>
+  );
+}

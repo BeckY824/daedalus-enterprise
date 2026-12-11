@@ -264,3 +264,5 @@
 .cdc-err { color: var(--danger-text); margin-top: 8px; }
 .cdc-save { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 @media (max-width: 767px) { .cdc-row { min-height: 44px; } .cdc-days input, .cdc-save .ant-btn { min-height: 44px; } }
+/* 能力打分设置卡（6.3 第四块）：沿用上面 cdc- 的行样式 */
+.ssc-select { width: 100%; max-width: 320px; }
