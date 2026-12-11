@@ -255,7 +255,7 @@
       "src/lib/enterprise/same-number-collab.ts": "7e0c6f67f615be7c",
       "src/lib/enterprise/scheduled-assign.ts": "a3d05f18b6e51053",
       "src/lib/enterprise/scope-epoch.ts": "e710d10689e755e3",
-      "src/lib/enterprise/settings-registry.ts": "59fbba1fdb043f76",
+      "src/lib/enterprise/settings-registry.ts": "d65be093115d17db",
       "src/lib/enterprise/settings-scope-data.ts": "185e338200e5f669",
       "src/lib/enterprise/settings-scope.ts": "aef0a43ecf283e37",
       "src/lib/enterprise/skill-score-rules.ts": "45e51d4acd1f6a2c",
