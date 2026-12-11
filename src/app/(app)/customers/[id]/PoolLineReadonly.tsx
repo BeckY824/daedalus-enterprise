@@ -13,7 +13,7 @@ export default function PoolLineReadonly({ 名 }: { 名: string }) {
       <div className="rec-head">
         <div className="rec-head-id">
           <div className="rec-head-line">
-            <h1 className="rec-head-name rcd-name" title={名}>{名}</h1>
+            <h1 className="rec-head-name rcd-name">{名}</h1>
           </div>
           <div className="rcd-name" data-testid="pool-line-note">公海（别线）· {说明}</div>
         </div>
