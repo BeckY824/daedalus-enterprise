@@ -523,14 +523,15 @@ export default function ChannelsView({
         名字一行不折，列宽按最长的名字估（名字宽）；再长也只到 名字最宽，超出的省略、悬停看全称。停用的在属性那列后面跟「已停用」
       */
       title: "渠道", key: "name", dataIndex: "name", width: 名列宽, 常驻: true,
-      render: (v: string, r) => (
-        r.历史专用 ? (
+      render: (v: string, r) => {
+        const 按钮 = <button type="button" className={`link-plain link-strong chan-name${r.历史专用 ? " chan-shrink" : ""}`} title={v} onClick={() => 看详情(r.id)}>{v}</button>;
+        return r.历史专用 ? (
           <span className="chan-tags">
-            <button type="button" className="link-plain link-strong chan-name chan-shrink" title={v} onClick={() => 看详情(r.id)}>{v}</button>
-            <Tag title="历史专用：只承载历史客户，不进按渠道的统计">历史专用</Tag>
+            {按钮}
+            <Tooltip title="历史专用：只承载历史客户，不进按渠道的统计"><Tag>历史专用</Tag></Tooltip>
           </span>
-        ) : <button type="button" className="link-plain link-strong chan-name" title={v} onClick={() => 看详情(r.id)}>{v}</button>
-      ),
+        ) : 按钮;
+      },
     },
     {
       title: "渠道属性", key: "attr", dataIndex: "attr", width: 属性列宽,
