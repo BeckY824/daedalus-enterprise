@@ -245,10 +245,6 @@ export const 指向人的列: [string, string][] = [
   ["EntRecordingStar", "nominatorId"],
   ["EntRecordingStar", "decidedById"],
   ["EntRecordingStarVote", "userId"],
-  // 录音加精（2026-12-11）：提名人、确认人、投票人，不建外键
-  ["EntRecordingStar", "nominatorId"],
-  ["EntRecordingStar", "decidedById"],
-  ["EntRecordingStarVote", "userId"],
   // 企业版客户三态状态留痕（2026-11-11）：谁改的；撤销转让 / 待交接那几行的从谁、到谁（迁移 128 / 129）。都不建外键
   ["EntCustomerStateLog", "userId"],
   ["EntCustomerStateLog", "fromOwnerId"],
