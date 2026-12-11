@@ -15,8 +15,8 @@ const 时间文 = (iso: string) =>
 const 空 = (s: string) => (s ? s : "—");
 
 export default function ScriptLibraryView({
-  行们, 场景们, 条件, 能写, 能管场景,
-}: { 行们: 行[]; 场景们: 场景行[]; 条件: { q: string; scene: string }; 能写: boolean; 能管场景: boolean }) {
+  行们, 场景们, 条件, 能写, 默认业务线, 能管场景,
+}: { 行们: 行[]; 场景们: 场景行[]; 条件: { q: string; scene: string }; 能写: boolean; 默认业务线: string | null; 能管场景: boolean }) {
   const { message, modal } = App.useApp();
   const router = useRouter();
   const [忙, 开始] = useTransition();
@@ -49,6 +49,7 @@ export default function ScriptLibraryView({
     });
   const 存 = () => {
     if (!编) return;
+    if (!编.bizLine) return void message.error("请选业务线（内贸 / 外贸 / 通用）");
     做(() => (编.id ? 存话术修改(编.id, 编.title, 编.body, 编.sceneId, 编.bizLine) : 存新话术(编.title, 编.body, 编.sceneId, 编.bizLine)), 编.id ? "已保存" : "已新建", () => { 稿.存好了(); 设编(null); });
   };
   const 删 = (r: 行) =>
@@ -62,7 +63,7 @@ export default function ScriptLibraryView({
       <PageHead
         title="话术库"
         subtitle="按场景查好用的话术，新人也能直接照着说"
-        extra={能写 ? <Button type="primary" onClick={() => 设编({ id: null, title: "", body: "", sceneId: null, bizLine: null })} data-testid="slib-new">新建话术</Button> : undefined}
+        extra={能写 ? <Button type="primary" onClick={() => 设编({ id: null, title: "", body: "", sceneId: null, bizLine: 默认业务线 })} data-testid="slib-new">新建话术</Button> : undefined}
       />
       <div className="slib-tools">
         <ListSearch value={搜} onChange={设搜} onSearch={(v) => 去(v, 条件.scene)} placeholder="搜标题或正文" />
@@ -106,7 +107,7 @@ export default function ScriptLibraryView({
           {稿.提示}
           <label className="slib-form-field">标题<Input value={编.title} maxLength={40} onChange={(e) => 设编({ ...编, title: e.target.value })} data-testid="slib-title" /></label>
           <label className="slib-form-field">场景<Select className="slib-select-full" value={编.sceneId ?? ""} onChange={(v) => 设编({ ...编, sceneId: v || null })} options={[{ value: "", label: "未分类" }, ...场景们.map((s) => ({ value: s.id, label: s.name }))]} /></label>
-          <label className="slib-form-field">业务线<Select className="slib-select-full" value={编.bizLine ?? ""} onChange={(x) => 设编({ ...编, bizLine: x || null })} options={[{ value: "", label: "待定" }, { value: "内贸", label: "内贸" }, { value: "外贸", label: "外贸" }, { value: "通用", label: "通用" }]} /></label>
+          <label className="slib-form-field">业务线<Select className="slib-select-full" value={编.bizLine ?? undefined} placeholder="请选业务线" onChange={(x) => 设编({ ...编, bizLine: x })} options={[{ value: "内贸", label: "内贸" }, { value: "外贸", label: "外贸" }, { value: "通用", label: "通用" }]} /></label>
           <label className="slib-form-field">话术正文<Input.TextArea rows={7} maxLength={2000} showCount value={编.body} onChange={(e) => 设编({ ...编, body: e.target.value })} data-testid="slib-text" /></label>
           <p className="muted">不要写客户名、联系人和电话。</p>
         </>)}

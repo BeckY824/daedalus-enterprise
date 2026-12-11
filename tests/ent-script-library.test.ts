@@ -120,14 +120,37 @@ describe("权限各角色", () => {
   });
 });
 
-describe("业务线（E-1203，归属规则待定）", () => {
-  it("可存内贸 / 外贸 / 通用 / 空；乱值当空；可见过滤暂全员可看", async () => {
-    const org = await 组织();
-    for (const [入, 出] of [["内贸", "内贸"], ["外贸", "外贸"], ["通用", "通用"], [null, null], ["乱写", null]] as const) {
-      const r = (await 新建话术(人们.sales.id, { title: `线${入}`, body: "x", sceneId: null, bizLine: 入 })) as { id: string };
-      expect((await 读一条(r.id))?.bizLine).toBe(出);
-      expect(能看这条话术(人们.sales2, org, { bizLine: 出 })).toBe(true);
+describe("业务线与可见（Even E-1207）", () => {
+  it("业务线必填且只认 内贸 / 外贸 / 通用", async () => {
+    for (const 坏 of [null, "", "乱写", undefined]) expect((await 新建话术(人们.sales.id, { title: "t", body: "x", sceneId: null, bizLine: 坏 as never })).ok).toBe(false);
+    for (const 好 of ["内贸", "外贸", "通用"]) {
+      const r = (await 新建话术(人们.sales.id, { title: `线${好}`, body: "x", sceneId: null, bizLine: 好 })) as { id: string };
+      expect((await 读一条(r.id))?.bizLine).toBe(好);
     }
+    const r = (await 新建话术(人们.sales.id, { title: "改线", body: "x", sceneId: null, bizLine: "内贸" })) as { id: string };
+    expect((await 改话术(r.id, { title: "改线", body: "x", sceneId: null, bizLine: "" })).ok).toBe(false);
+    expect((await 改话术(r.id, { title: "改线", body: "x", sceneId: null, bizLine: "外贸" })).ok).toBe(true);
+    expect((await 读一条(r.id))?.bizLine).toBe("外贸");
+  });
+  it("各角色看什么：内贸人看内贸+通用、外贸人看外贸+通用、没设线只看通用、系统管理员和教练看全部、条线总管理本线+通用", async () => {
+    await raw.entMember.update({ where: { userId: 人们.sales.id }, data: { line: "内贸" } });
+    await raw.entMember.update({ where: { userId: 人们.sales2.id }, data: { line: "外贸" } });
+    await raw.entMember.update({ where: { userId: 人们.sales_mgr.id }, data: { line: "内贸" } });
+    // 条线总管理：总管理设了业务线（不带系统管理员标记）
+    const 线总 = await raw.user.create({ data: { email: "sl-linedir", name: "线总", title: "", role: "SALES", password: "x" } });
+    await raw.entMember.create({ data: { userId: 线总.id, bizRole: "director", line: "外贸" } });
+    invalidateSettingsCache();
+    忘掉企业版范围();
+    const org = await 组织();
+    const 看 = (k: string | { id: string; role: string }, 线: string) => 能看这条话术(typeof k === "string" ? 人们[k] : k, org, { bizLine: 线 });
+    expect(["内贸", "外贸", "通用"].map((x) => 看("sales", x))).toEqual([true, false, true]);
+    expect(["内贸", "外贸", "通用"].map((x) => 看("sales2", x))).toEqual([false, true, true]);
+    expect(["内贸", "外贸", "通用"].map((x) => 看("sales_mgr", x))).toEqual([true, false, true]);
+    expect(["内贸", "外贸", "通用"].map((x) => 看({ id: 线总.id, role: "SALES" }, x))).toEqual([false, true, true]);
+    expect(["内贸", "外贸", "通用"].map((x) => 看("marketing_mgr", x))).toEqual([false, false, true]);
+    expect(["内贸", "外贸", "通用"].map((x) => 看("director", x))).toEqual([true, true, true]);
+    expect(["内贸", "外贸", "通用"].map((x) => 看("coach", x))).toEqual([true, true, true]);
+    expect(能看这条话术(人们.sales, null, { bizLine: "通用" })).toBe(false);
   });
 });
 
@@ -147,7 +170,7 @@ describe("场景字典", () => {
     const 新id = (新 as { id: string }).id;
     expect((await 新增场景(人们.director.id, "老客户回访")).ok).toBe(false);
     expect((await 新增场景(人们.director.id, "  ")).ok).toBe(false);
-    const 话 = await 新建话术(人们.sales.id, { title: "开场", body: "你好，我是…", sceneId: 新id });
+    const 话 = await 新建话术(人们.sales.id, { title: "开场", body: "你好，我是…", sceneId: 新id, bizLine: "通用" });
     expect(话.ok).toBe(true);
     expect((await 改场景名(新id, "回访")).ok).toBe(true);
     expect((await 查话术({}))[0].场景名).toBe("回访");
@@ -157,19 +180,19 @@ describe("场景字典", () => {
     expect(之后.场景名).toBe("未分类");
     expect((await 查话术({ sceneId: "未分类" })).map((r) => r.id)).toEqual([之后.id]);
     // 停用的场景不能再挂新话术
-    expect((await 新建话术(人们.sales.id, { title: "x", body: "y", sceneId: 新id })).ok).toBe(false);
+    expect((await 新建话术(人们.sales.id, { title: "x", body: "y", sceneId: 新id, bizLine: "通用" })).ok).toBe(false);
     expect((await 读场景()).map((s) => s.name)).not.toContain("回访");
   });
 });
 
 describe("话术增改删、搜索与筛选", () => {
   it("新建校验：空标题 / 空正文 / 超长拦；来源默认手写；来源接口可写录音", async () => {
-    expect((await 新建话术(人们.sales.id, { title: "", body: "x", sceneId: null })).ok).toBe(false);
-    expect((await 新建话术(人们.sales.id, { title: "x", body: " ", sceneId: null })).ok).toBe(false);
-    expect((await 新建话术(人们.sales.id, { title: "x".repeat(41), body: "y", sceneId: null })).ok).toBe(false);
-    expect((await 新建话术(人们.sales.id, { title: "x", body: "y".repeat(2001), sceneId: null })).ok).toBe(false);
-    const a = await 新建话术(人们.sales.id, { title: "手写一条", body: "正文", sceneId: null });
-    const b = await 新建话术(人们.sales.id, { title: "录音一条", body: "正文2", sceneId: null, 来源: { kind: "录音", recordingId: "rec-1" } });
+    expect((await 新建话术(人们.sales.id, { title: "", body: "x", sceneId: null, bizLine: "通用" })).ok).toBe(false);
+    expect((await 新建话术(人们.sales.id, { title: "x", body: " ", sceneId: null, bizLine: "通用" })).ok).toBe(false);
+    expect((await 新建话术(人们.sales.id, { title: "x".repeat(41), body: "y", sceneId: null, bizLine: "通用" })).ok).toBe(false);
+    expect((await 新建话术(人们.sales.id, { title: "x", body: "y".repeat(2001), sceneId: null, bizLine: "通用" })).ok).toBe(false);
+    const a = await 新建话术(人们.sales.id, { title: "手写一条", body: "正文", sceneId: null, bizLine: "通用" });
+    const b = await 新建话术(人们.sales.id, { title: "录音一条", body: "正文2", sceneId: null, bizLine: "通用", 来源: { kind: "录音", recordingId: "rec-1" } });
     expect(a.ok && b.ok).toBe(true);
     const 行 = await 查话术({});
     expect(行.find((r) => r.title === "手写一条")?.来源).toBe("手写");
@@ -178,9 +201,9 @@ describe("话术增改删、搜索与筛选", () => {
   });
   it("搜索（标题或正文）、按场景筛、编辑、软删", async () => {
     const [首次, 价格] = await 读场景();
-    await 新建话术(人们.sales.id, { title: "报价太高怎么说", body: "先问预算再谈价值", sceneId: 价格.id });
-    await 新建话术(人们.sales.id, { title: "第一次打电话", body: "先自我介绍，再问方便吗", sceneId: 首次.id });
-    await 新建话术(人们.sales2.id, { title: "没分类的", body: "随便", sceneId: null });
+    await 新建话术(人们.sales.id, { title: "报价太高怎么说", body: "先问预算再谈价值", sceneId: 价格.id, bizLine: "通用" });
+    await 新建话术(人们.sales.id, { title: "第一次打电话", body: "先自我介绍，再问方便吗", sceneId: 首次.id, bizLine: "通用" });
+    await 新建话术(人们.sales2.id, { title: "没分类的", body: "随便", sceneId: null, bizLine: "通用" });
     expect((await 查话术({})).length).toBe(3);
     expect((await 查话术({ q: "预算" })).map((r) => r.title)).toEqual(["报价太高怎么说"]);
     expect((await 查话术({ q: "打电话" })).map((r) => r.title)).toEqual(["第一次打电话"]);
@@ -189,7 +212,7 @@ describe("话术增改删、搜索与筛选", () => {
     expect((await 查话术({ sceneId: "未分类" })).map((r) => r.title)).toEqual(["没分类的"]);
     expect((await 查话术({ q: "先", sceneId: 首次.id })).map((r) => r.title)).toEqual(["第一次打电话"]);
     const 条 = (await 查话术({ q: "预算" }))[0];
-    expect((await 改话术(条.id, { title: "报价太高", body: "改后的正文", sceneId: 首次.id })).ok).toBe(true);
+    expect((await 改话术(条.id, { title: "报价太高", body: "改后的正文", sceneId: 首次.id, bizLine: "通用" })).ok).toBe(true);
     expect((await 读一条(条.id))?.body).toBe("改后的正文");
     await 删话术(条.id, 固定时刻);
     expect(await 读一条(条.id)).toBeNull();
