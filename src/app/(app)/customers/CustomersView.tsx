@@ -1107,7 +1107,7 @@ export default function CustomersView({
       128 宽（含钉住列后一格的渐隐左内边距）：过了 99999 的「NO.123456」16px 字也一行放全（三态开着也不收）；存量回填前没有编号的写短号（#+ id 末 6 位，lib/customer-no.ts 客户编号显示）
     */
     ...(企业 ? [{
-      title: "编号", 列名: "客户编号", key: "customerNo", width: 128,
+      title: "编号", 列名: "客户编号", key: "customerNo", width: 128, 最小宽: 108, // 108：NO.+6 位号 ≈ 78 + 格内边距 28，给「最近跟进」「联系电话」补宽腾出来的 20
       render: (_: unknown, r: CustomerRow) => <span className="cust-no">{客户编号显示(r)}</span>,
     }] satisfies 列<CustomerRow>[] : []),
     /*
@@ -1195,7 +1195,7 @@ export default function CustomersView({
     }]),
     // 12-08 UI-1208e A1：三态开着也给各列合理最小宽（负责人放下头像 + 3 字全名、级别表头不和排序箭头叠、当前节点 / 最近跟进可读）；放不下就表格内横向滚动，不再靠压窄列、也不藏列
     {
-      title: "最近跟进", key: "lastFollowAt", dataIndex: "lastFollowAt", width: 宽(180, 148), 最小宽: 124, // 124：表头字 53 + 排序图标 16 + 左内边距 14 + 右内边距 46（紧挨钉住的操作列，21-1208.css：渐隐 24 + 8 + 14）+ 余量；原 100 时字盒只剩 38 / 45（排版闸门红）
+      title: "最近跟进", key: "lastFollowAt", dataIndex: "lastFollowAt", width: 宽(180, 148), 最小宽: 118, // 118：表头字 53 + 排序图标等 + 左 14 + 右 46（紧挨钉住的操作列，21-1208.css：渐隐 24 + 8 + 14）；排版闸门量到字盒 38 / 45 时格宽 100 / 107，即需 115，留 3
       // 企业版点表头在全部筛选结果里排（1I，11-16）：正序 = 最久没跟进的在前，从没跟进过的最前
       ...(企业 ? { sorter: true, sortOrder: 跟进排序 === "follow-asc" ? "ascend" as const : 跟进排序 === "follow-desc" ? "descend" as const : null } : {}),
       // 冷热在前：扫一眼这一列就知道谁凉了，日期留着给要细看的人
