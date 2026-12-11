@@ -143,8 +143,8 @@ for (const w of [1024, 1280, 1366, 390]) {
   it(`L-新3 / D35：页头「导入 · 导出 · 离职交接 · 新建 ▾」，新建在最右；每颗点得中、页面不横滚（${w} 宽）`, async () => {
     const { page, errors } = await 开(w);
     try {
-      expect(await 页头钮序(page)).toEqual(["导入", "导出", "离职交接", "新建"]);
-      for (const x of await 点得中(page, ".page-head-a button")) expect(x, `${w} 宽 ${x.字}`).toEqual({ 字: x.字, 中: true, 在屏: true });
+      expect(await 页头钮序(page)).toEqual(["导入", "导出", "跟进计划", "离职交接", "新建"]); // UI-08 2-二-1a：跟进计划 0 条也常显（手机宽由 CSS 收起）
+      for (const x of await 点得中(page, w < 768 ? ".page-head-a button:not(.cust-head-follow)" : ".page-head-a button")) expect(x, `${w} 宽 ${x.字}`).toEqual({ 字: x.字, 中: true, 在屏: true });
       expect(await 页横滚(page)).toBe(false);
       // D35：导入、导出两颗图标不一样
       const 图标 = await page.locator(".page-head-a button .anticon").evaluateAll((xs) => xs.slice(0, 2).map((x) => x.getAttribute("aria-label")));
@@ -173,10 +173,10 @@ it("M1-c：390 宽导入、导出只剩图标也是触屏点击区（≥ 44×44�
 it("L-新3：销售（没有导入导出、没有离职交接）只剩「新建 ▾」；只读管理员一颗都没有", async () => {
   const { page, errors } = await 开(1366, { 导入导出: false, 交接: null, 管: false });
   try {
-    expect(await 页头钮序(page)).toEqual(["新建"]);
+    expect(await 页头钮序(page)).toEqual(["跟进计划", "新建"]); // UI-08 2-二-1a
     await page.close();
     const 读 = await 开(1366, { 导入导出: false, 交接: null, 新建: false });
-    expect(await 页头钮序(读.page)).toEqual([]);
+    expect(await 页头钮序(读.page)).toEqual(["跟进计划"]); // UI-08 2-二-1a：只读也看得到跟进计划入口
     await 读.page.close();
     expect(errors).toEqual([]);
   } finally { if (!page.isClosed()) await page.close(); }

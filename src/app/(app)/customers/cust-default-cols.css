@@ -1,0 +1,9 @@
+/* 客户列表「项目数」「预计签约」两列（UI-08 1e 首帧不闪）：始终由服务端渲染进列定义；
+   1200–1599 宽、且用户没动过「列」设置（外框带 dl-dflt）时，页面级 CSS 把这两列收起——表头、单元格、colgroup 的 col 一起，
+   表格总宽（DataList 写成 calc(总宽 - var(--dl-hide-w))）也扣掉它们的宽。其余宽度不收；动过「列」设置的，外框没有 dl-dflt，按用户偏好由 JS 显隐 */
+@media (min-width: 1200px) and (max-width: 1599px) {
+  .dl-dflt { --dl-hide-w: var(--dl-hide-sum, 0px); }
+  .dl-dflt th.cust-mid-hide,
+  .dl-dflt td.cust-mid-hide,
+  .dl-dflt col.cust-mid-hide { display: none; }
+}
