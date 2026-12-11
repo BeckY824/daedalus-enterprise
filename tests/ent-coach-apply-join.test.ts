@@ -77,11 +77,12 @@ beforeAll(async () => {
   delete process.env.DESKTOP_LOCAL;
   vi.useFakeTimers({ toFake: ["Date"] });
   拨到(0);
-  for (const t of ["EntNotice", "EntBlocker", "ProjectNodeLog", "ProjectMember", "Project", "AiConversation", "AiProject", "Setting", "AuditLog", "Task", "FollowPlan", "FollowUp", "ContractOwner", "Contract"]) {
+  for (const t of ["EntNotice", "EntBlocker", "ProjectNodeLog", "ProjectMember", "Project", "AiConversation", "AiProject", "Setting", "AuditLog", "Task", "FollowPlan", "FollowUp", "ContractOwner", "Contract", "OpportunityClose", "OpportunityMoney", "QuoteLine", "Quote", "Opportunity", "CustomerPool", "CustomerClaim", "CustomerCreator", "CustomerExtra", "CustomerOwnerLog", "EntCustomerClock", "EntCustomerLink", "EntCustomerResearch", "EntCustomerStateLog", "Contact", "UnassignedContact", "Lead"]) {
     try { await raw.$executeRawUnsafe(`DELETE FROM "${t}"`); } catch { /* 表名不在就算了 */ }
   }
   await raw.$executeRawUnsafe('UPDATE "Customer" SET referrerCustomerId = NULL, attributionCustomerId = NULL');
   await raw.$executeRawUnsafe('DELETE FROM "Customer"');
+  await raw.$executeRawUnsafe('DELETE FROM "Channel"'); // 共用 test.db 里别的用例留下的 Channel 外键指向 User
   await raw.$executeRawUnsafe('DELETE FROM "User"');
   for (const id of [叠, 纯教, 老板, 他, 别销售]) await raw.user.create({ data: { id, email: `${id}@x.com`, name: id, password: "x", role: "SALES", active: true } });
   await raw.entMember.createMany({
