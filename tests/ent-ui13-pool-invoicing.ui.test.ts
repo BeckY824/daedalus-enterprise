@@ -80,6 +80,17 @@ for (const w of 宽们) {
       // 3703 实操：「公海属性」「有无电话」列头被省略号截（th 的 scrollWidth > clientWidth）
       const 两头 = await page.evaluate(() => ["公海属性", "有无电话"].map((t) => { const th = [...document.querySelectorAll("thead th")].find((e) => (e as HTMLElement).innerText.trim() === t) as HTMLElement | undefined; return th ? th.scrollWidth - th.clientWidth : 99; }));
       expect(两头.every((d) => d <= 0)).toBe(true);
+      // 列头不截断：字右沿须落在 th 内容区（扣掉右内边距）之内，且 th 与其内部元素 scrollWidth <= clientWidth（真实页 3703 上 97px 仍被截）
+      const 内容截 = await page.evaluate(() => ["公海属性", "有无电话"].map((t) => {
+        const th = [...document.querySelectorAll("thead th")].find((e) => (e as HTMLElement).innerText.trim() === t) as HTMLElement | undefined;
+        if (!th) return 99;
+        const g = document.createRange(); g.selectNodeContents(th);
+        const 内容右 = th.getBoundingClientRect().right - parseFloat(getComputedStyle(th).paddingRight);
+        const 溢 = [th, ...th.querySelectorAll("*")].filter((e) => (e as HTMLElement).scrollWidth > (e as HTMLElement).clientWidth + 0.5).length;
+        // 再留 6px 余量：真实字体（苹方 / 微软雅黑）比测试里的回退字体宽约 3px
+        return Math.max(0, g.getBoundingClientRect().right + 6 - 内容右 - 0.5) + 溢;
+      }));
+      expect(内容截.every((d) => d <= 0)).toBe(true);
       // 1024 也不横滚（3703 实操后两列加宽、入池原因 / 客户名让宽）
       expect(量.横滚).toBeLessThanOrEqual(1);
     } finally { await page.close(); }
