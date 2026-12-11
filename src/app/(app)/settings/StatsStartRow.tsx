@@ -8,6 +8,10 @@ import { 设统计起算日期 } from "./org-actions";
 import { 起算在今天之后 } from "@/lib/enterprise/stats-start-pure";
 import { 动作出错话 } from "@/lib/stale-deploy";
 
+/** 第 3 批上线时删除：客户总数、渠道页、报表改完按起算时间算之后，把这个开关改 false（并删掉下面的提示行）。不按日期自动消失。 */
+const 统计起算临时提示 = true;
+const 统计起算临时提示文字 = "客户总数、渠道页、报表正在改为按这个时间算，改完后去掉本行。";
+
 /**
  * 设置 → 组织架构 →「数据核算起始时间」（T-0220）：系统管理员填一个北京日期，建档在这天之前的项目只留存、不进数据页统计；空 = 不启用。其他能看设置的人只读。
  * 电脑、手机网页是同一个设置页组件。
@@ -76,8 +80,11 @@ export default function StatsStartRow({ 日期, 能改, 现在 }: { 日期: stri
       )}
       {错 && <p className="org-hist-err" role="alert">{错}</p>}
       <p className="muted org-hist-note">
-        启用后，数据页的统计从这个时间算起（建档在这天之前的项目只留存、不计入，当天建档的计入）；不设则按全量统计。客户总数、渠道页和报表暂按全量。
+        启用后所有统计一律从这个时间算起
       </p>
+      {统计起算临时提示 && (
+        <p className="muted org-hist-note" data-testid="org-stats-start-pending">{统计起算临时提示文字}</p>
+      )}
     </div>
   );
 }
