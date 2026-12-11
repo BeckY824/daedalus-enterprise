@@ -92,7 +92,6 @@ import { 客户抬头, 客户显名, type 抬头节点格 } from "@/lib/enterpri
 import { 出错原话 } from "@/lib/stale-deploy";
 import { 切我分出去的去掉, 触点显示名, type 来源筛选组 } from "@/lib/enterprise/customer-source-filter";
 import FilterSelect from "@/components/FilterSelect";
-import "./cust-default-cols.css";
 
 /** 「新增客户」弹窗（10-31 P5，整套建档向导）：点了才要，单拆一包，不压客户列表首屏 JS（速度闸门 850 KB） */
 // 客户看板（U-客户-06）只在切到「看板」时用，连同分页条单独一块，别压在客户列表首屏（速度闸门）
