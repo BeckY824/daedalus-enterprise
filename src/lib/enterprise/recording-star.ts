@@ -7,7 +7,9 @@
  *  - 确认人 = 设置里多选的类别（主管 = 录音所属沟通负责人的直属上级、总管理、销售教练、系统管理员）；还必须看得到那条录音（同附件可见判定）
  *  - 多确认人规则：任一（默认）= 一位确认就算；每位 = 选中的每个类别都要有人确认（一个人同时属于几个类别，一票顶几个）。
  *    「每位」指每个选中的类别各一位，推断、待 Even 核（她原话「每位都要点」没细分是每类还是每个人）
- *  - 主管类别在这条录音上没有人（负责人没有直属上级）时，不要求这一类
+ *  - 主管 = 负责人的直属上级；没有直属上级时照挂靠审批的现行兜底给总管理（没有部门往上找的老办法，11-03 起没了），免得只选「主管」时没人能确认；
+ *    连总管理都没有时这一类不要求
+ *  - 凑没凑齐的判定只有 凑齐了吗 一个函数（「每位」的语义要改只改这里）；确认 = 同一事务里先锁住提名行、记票、重算，凑齐的那一笔写话术
  *  - 撤销：提名人（待确认时）或系统管理员；驳回：任一位能确认的人，一票即驳回；驳回后不再接受同一录音重新提名，撤销后可以
  *  - 摘取文字（话术标题、正文、提名理由）一律打码号码（通知文字打码，同点评录音）
  *  - 业务线默认 = 录音所属客户的业务线（内贸 / 外贸；暂不分配或空 = 不带默认，确认人必须手选），确认人可改成内贸 / 外贸 / 通用任一；
@@ -17,14 +19,20 @@
 import { prisma } from "@/lib/prisma";
 import { recordAudit, type Actor } from "@/lib/audit";
 import { getSetting, setSetting, invalidateSettingsCache } from "@/lib/settings";
+import { 新功能开着, 能力表 } from "@/lib/capability";
 import { 是音频 } from "@/lib/attachment-rules";
 import type { 组织 } from "./org-core";
 import { 有业务角色, 是系统管理员, 能改后台设置, type 谁 } from "./permissions";
-import { 实线上级 } from "./attach-approval";
+import { 实线上级, 总管理of } from "./attach-approval";
 import { 通知文字打码, 文件名打码 } from "./notice-mask";
 import { 新建话术, 业务线们 } from "./script-lib";
 import { 能看这条话术 } from "./script-perm";
 import type { 线部门 } from "./assign-line";
+
+/** 录音加精开着：话术库（script-library）和录音加精（recording-star）两个能力开关都显式开才算开，任一关着都不可用 */
+export function 录音加精开着(): boolean {
+  return 新功能开着(能力表.话术库) && 新功能开着(能力表.录音加精);
+}
 
 export const 确认角色们 = ["主管", "总管理", "销售教练", "系统管理员"] as const;
 export type 确认角色 = (typeof 确认角色们)[number];
@@ -35,6 +43,17 @@ export type 确认规则 = "任一" | "每位";
 export const 默认确认角色: readonly 确认角色[] = ["主管", "总管理", "系统管理员"];
 export const 默认确认规则: 确认规则 = "任一";
 export const 提名理由上限 = 100;
+
+/** 这条录音上的「主管」：直属上级，没有就按挂靠审批的兜底给总管理（排除负责人自己）；都没有 = null */
+export function 主管of(org: 组织, ownerId: string | null): string | null {
+  if (!ownerId) return null;
+  return 实线上级(org, ownerId) ?? 总管理of(org, org.成员.get(ownerId)?.line ?? null, ownerId);
+}
+
+/** 凑齐了没（规则的唯一判定处）：任一 = 有一票就够；每位 = 要凑的每个类别都有票（一个人几类一票顶几个）。没有要凑的类别（每位）= 不算凑齐 */
+export function 凑齐了吗(规则: 确认规则, 要: readonly 确认角色[], 已有: readonly 确认角色[]): boolean {
+  return 规则 === "任一" ? 已有.length > 0 : 要.length > 0 && 要.every((x) => 已有.includes(x));
+}
 
 export type 加精状态 = "待确认" | "已确认" | "驳回" | "撤销";
 type 结果<T = object> = ({ ok: true } & T) | { ok: false; error: string };
@@ -73,7 +92,7 @@ export async function 存确认设置(me: 人, org: 组织 | null, 入: { 角色
 export function 我的确认角色(me: 谁, org: 组织 | null, ownerId: string | null, 选中: readonly 确认角色[]): 确认角色[] {
   if (!org) return [];
   const 有: 确认角色[] = [];
-  if (选中.includes("主管") && ownerId && 实线上级(org, ownerId) === me.id) 有.push("主管");
+  if (选中.includes("主管") && ownerId && 主管of(org, ownerId) === me.id) 有.push("主管");
   if (选中.includes("总管理") && 有业务角色(me, org, "director")) 有.push("总管理");
   if (选中.includes("销售教练") && 有业务角色(me, org, "coach")) 有.push("销售教练");
   if (选中.includes("系统管理员") && 是系统管理员(me, org)) 有.push("系统管理员");
@@ -82,7 +101,7 @@ export function 我的确认角色(me: 谁, org: 组织 | null, ownerId: string 
 
 /** 这条录音要凑齐的类别：选中的类别里，主管在这条上没人（没有直属上级）就不要求 */
 export function 要凑的类别(org: 组织 | null, ownerId: string | null, 选中: readonly 确认角色[]): 确认角色[] {
-  return 选中.filter((x) => x !== "主管" || (!!org && !!ownerId && !!实线上级(org, ownerId)));
+  return 选中.filter((x) => x !== "主管" || (!!org && !!ownerId && !!主管of(org, ownerId)));
 }
 
 export type 进度 = { 规则: 确认规则; 已有: 确认角色[]; 还差: 确认角色[]; 我是最后一票: boolean; 我能确认: boolean; 我已投: boolean };
@@ -96,9 +115,8 @@ export async function 算进度(me: 谁, org: 组织 | null, 星: { id: string; 
   const 已有 = 确认角色们.filter((x) => 票们.some((v) => v.roles.split(",").includes(x)));
   const 要 = 要凑的类别(org, f?.ownerId ?? null, 设.角色);
   const 我已投 = 票们.some((v) => v.userId === me.id);
-  const 我投后 = new Set<确认角色>([...已有, ...属]);
   const 还差 = 设.规则 === "任一" ? [] : 要.filter((x) => !已有.includes(x));
-  const 凑齐 = 设.规则 === "任一" ? 属.length > 0 : 要.length > 0 && 要.every((x) => 我投后.has(x));
+  const 凑齐 = 属.length > 0 && 凑齐了吗(设.规则, 要, [...已有, ...属]);
   return { 规则: 设.规则, 已有, 还差, 我是最后一票: 属.length > 0 && !我已投 && 凑齐, 我能确认: 属.length > 0 && !我已投, 我已投 };
 }
 
@@ -139,10 +157,14 @@ export async function 提名(me: 人, org: 组织 | null, attachmentId: string, 
   let id: string;
   try {
     if (有) {
-      // 撤销过的：同一行回到待确认，旧票清掉
-      const n = await prisma.entRecordingStar.updateMany({ where: { id: 有.id, status: "撤销" }, data: { status: "待确认", nominatorId: me.id, note: 说 || null, decidedById: null, decidedAt: null, rejectNote: null } });
-      if (n.count !== 1) return { ok: false, error: "这条录音刚被别人提名了，刷新看看" };
-      await prisma.entRecordingStarVote.deleteMany({ where: { starId: 有.id } });
+      // 撤销过的：同一行回到待确认、旧票清掉，同一事务（改状态成功才清票，清票失败状态跟着回滚）
+      const 抢 = await prisma.$transaction(async (tx) => {
+        const n = await tx.entRecordingStar.updateMany({ where: { id: 有.id, status: "撤销" }, data: { status: "待确认", nominatorId: me.id, note: 说 || null, decidedById: null, decidedAt: null, rejectNote: null } });
+        if (n.count !== 1) return false;
+        await tx.entRecordingStarVote.deleteMany({ where: { starId: 有.id } });
+        return true;
+      });
+      if (!抢) return { ok: false, error: "这条录音刚被别人提名了，刷新看看" };
       id = 有.id;
     } else {
       id = (await prisma.entRecordingStar.create({ data: { attachmentId, followUpId: a.followUpId, nominatorId: me.id, note: 说 || null } })).id;
@@ -201,42 +223,60 @@ export async function 确认提名(me: 人, org: 组织 | null, starId: string, 
   if (p.我已投) return { ok: false, error: "你已经确认过了，等其他确认人" };
   if (!p.我能确认) return { ok: false, error: "你不是这条录音的确认人" };
   const f = await prisma.followUp.findFirst({ where: { id: s.followUpId }, select: { ownerId: true } });
-  const 属 = 我的确认角色(me, org, f?.ownerId ?? null, (await 读确认设置()).角色);
-  const 先记票 = async () => {
-    try {
-      await prisma.entRecordingStarVote.create({ data: { starId: s.id, userId: me.id, roles: 属.join(",") } });
-    } catch (e) {
-      if ((e as { code?: string })?.code === "P2002") return false;
-      throw e;
-    }
-    return true;
-  };
-  if (!p.我是最后一票) {
-    if (!(await 先记票())) return { ok: false, error: "你已经确认过了，等其他确认人" };
-    await recordAudit({ user: me, action: "update", entity: "EntRecordingStar", entityId: s.id, summary: `确认录音加精（${属.join("、")}），还差 ${p.还差.filter((x) => !属.includes(x)).join("、")}` });
-    return { ok: true, 已入库: false };
-  }
-  // 最后一票：先校验摘要（校验不过不记票），再抢状态，再写话术
+  const 设置 = await 读确认设置();
+  const 属 = 我的确认角色(me, org, f?.ownerId ?? null, 设置.角色);
+  const 要 = 要凑的类别(org, f?.ownerId ?? null, 设置.角色);
   const 标题 = 通知文字打码((入.title ?? "").trim());
   const 正文 = 通知文字打码((入.body ?? "").trim());
-  if (!(业务线们 as readonly string[]).includes(入.bizLine ?? "")) return { ok: false, error: "请选业务线（内贸 / 外贸 / 通用）" };
-  // 话术库同一个可见判定：确认人不能把话术放到自己看不到的业务线（通用、自己的线、教练 / 系统管理员不受限）
-  if (!能看这条话术(me, org, { bizLine: 入.bizLine }, 设)) return { ok: false, error: "你不能把话术放到自己看不到的业务线" };
-  const 默认 = await 默认业务线(s.followUpId);
-  const 试 = await 新建话术(me.id, { title: 标题, body: 正文, sceneId: 入.sceneId, bizLine: 入.bizLine, 来源: { kind: "录音", recordingId: s.attachmentId } });
-  if (!试.ok) return 试;
-  const n = await prisma.entRecordingStar.updateMany({ where: { id: s.id, status: "待确认" }, data: { status: "已确认", decidedById: me.id, decidedAt: 现在, scriptId: 试.id } });
-  if (n.count !== 1) {
-    await prisma.entScript.delete({ where: { id: 试.id } });
-    return { ok: false, error: "这条提名刚被别人处理了，刷新看看" };
+  // 摘要校验：只有凑齐的那一笔需要；校验不过不记票
+  const 摘要错 = (): string | null => {
+    if (!(业务线们 as readonly string[]).includes(入.bizLine ?? "")) return "请选业务线（内贸 / 外贸 / 通用）";
+    // 话术库同一个可见判定：确认人不能把话术放到自己看不到的业务线（通用、自己的线、教练 / 系统管理员不受限）
+    if (!能看这条话术(me, org, { bizLine: 入.bizLine }, 设)) return "你不能把话术放到自己看不到的业务线";
+    return null;
+  };
+  if (p.我是最后一票) {
+    const 错 = 摘要错();
+    if (错) return { ok: false, error: 错 };
   }
-  await 先记票();
-  await recordAudit({ user: me, action: "create", entity: "EntScript", entityId: 试.id, summary: `录音加精确认：新建话术「${标题}」，业务线 ${入.bizLine}` });
+  const 默认 = await 默认业务线(s.followUpId);
+  // 一个事务：锁提名行（条件更新待确认→待确认，并发的第二笔等第一笔提交后重判）→ 记票 → 重算凑齐 → 凑齐的这一笔建话术并抢状态。任何一步不成就整体回滚
+  class 回滚 extends Error { constructor(public 说明: string) { super(说明); } }
+  let 结局: { 已入库: false; 还差: 确认角色[] } | { 已入库: true; scriptId: string };
+  try {
+    结局 = await prisma.$transaction(async (tx) => {
+      const 锁 = await tx.entRecordingStar.updateMany({ where: { id: s.id, status: "待确认" }, data: { status: "待确认" } });
+      if (锁.count !== 1) throw new 回滚("这条提名已经处理过了，刷新看看");
+      if (await tx.entRecordingStarVote.findFirst({ where: { starId: s.id, userId: me.id } })) throw new 回滚("你已经确认过了，等其他确认人");
+      await tx.entRecordingStarVote.create({ data: { starId: s.id, userId: me.id, roles: 属.join(",") } });
+      const 票们 = await tx.entRecordingStarVote.findMany({ where: { starId: s.id } });
+      const 已有 = 确认角色们.filter((x) => 票们.some((v) => v.roles.split(",").includes(x)));
+      if (!凑齐了吗(设置.规则, 要, 已有)) return { 已入库: false as const, 还差: 要.filter((x) => !已有.includes(x)) };
+      // 凑齐的是这一笔：（并发下前一笔没凑齐、这一笔凑齐的情形）摘要这时才校验
+      const 错 = 摘要错();
+      if (错) throw new 回滚(错);
+      const 试 = await 新建话术(me.id, { title: 标题, body: 正文, sceneId: 入.sceneId, bizLine: 入.bizLine, 来源: { kind: "录音", recordingId: s.attachmentId } }, tx);
+      if (!试.ok) throw new 回滚(试.error);
+      const n = await tx.entRecordingStar.updateMany({ where: { id: s.id, status: "待确认" }, data: { status: "已确认", decidedById: me.id, decidedAt: 现在, scriptId: 试.id } });
+      if (n.count !== 1) throw new 回滚("这条提名刚被别人处理了，刷新看看");
+      return { 已入库: true as const, scriptId: 试.id };
+    });
+  } catch (e) {
+    if (e instanceof 回滚) return { ok: false, error: e.说明 };
+    if ((e as { code?: string })?.code === "P2002") return { ok: false, error: "你已经确认过了，等其他确认人" };
+    throw e;
+  }
+  // 留痕是旁路（recordAudit 自己吞错、不进事务）：事务提交后再写
+  if (!结局.已入库) {
+    await recordAudit({ user: me, action: "update", entity: "EntRecordingStar", entityId: s.id, summary: `确认录音加精（${属.join("、")}），还差 ${结局.还差.filter((x) => !属.includes(x)).join("、")}` });
+    return { ok: true, 已入库: false };
+  }
+  await recordAudit({ user: me, action: "create", entity: "EntScript", entityId: 结局.scriptId, summary: `录音加精确认：新建话术「${标题}」，业务线 ${入.bizLine}` });
   if ((默认 ?? "") !== (入.bizLine ?? "")) {
-    await recordAudit({ user: me, action: "update", entity: "EntScript", entityId: 试.id, summary: `话术「${标题}」业务线 ${默认 ?? "（客户未分线）"} → ${入.bizLine}` });
+    await recordAudit({ user: me, action: "update", entity: "EntScript", entityId: 结局.scriptId, summary: `话术「${标题}」业务线 ${默认 ?? "（客户未分线）"} → ${入.bizLine}` });
   }
   await recordAudit({ user: me, action: "update", entity: "EntRecordingStar", entityId: s.id, summary: "确认录音加精，已进话术库" });
-  return { ok: true, 已入库: true, scriptId: 试.id };
+  return { ok: true, 已入库: true, scriptId: 结局.scriptId };
 }
 
 export type 待确认行 = {

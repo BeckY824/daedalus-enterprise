@@ -2,24 +2,23 @@
 
 /**
  * 录音加精的动作（6.3 第三块，12-11）：提名 / 撤销 / 驳回 / 确认 / 读状态 / 读待确认 / 读写确认人设置。
- * 每个动作先看话术库功能开关（script-library 关着：读的回 null / 空，写的一律拒绝），再看视图模式（只读），再交给 lib/enterprise/recording-star.ts 判权限。
+ * 每个动作先看功能开关（话术库 script-library 和录音加精 recording-star 两个都开才开，任一关着：读的回 null / 空，写的一律拒绝），再看视图模式（只读），再交给 lib/enterprise/recording-star.ts 判权限。
  * 「看不看得到这条录音」用附件接口同一个判定（认附件父记录），在这里注入给库函数。
  */
 import { revalidatePath } from "next/cache";
 import { requireUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { 不在了 } from "@/lib/not-there";
-import { 新功能开着, 能力表 } from "@/lib/capability";
 import { 读组织 } from "@/lib/enterprise/org";
 import { 读线部门 } from "@/lib/enterprise/assign-eta";
 import { 认附件父记录 } from "@/app/api/attachments/access";
 import {
-  读按钮状态, 提名, 撤销提名, 驳回提名, 确认提名, 查待确认, 读确认设置, 存确认设置,
+  录音加精开着, 读按钮状态, 提名, 撤销提名, 驳回提名, 确认提名, 查待确认, 读确认设置, 存确认设置,
   type 按钮状态, type 待确认行, type 确认角色, type 确认规则, type 可见判,
 } from "@/lib/enterprise/recording-star";
 
 type 结果 = { ok: true } | { ok: false; error: string };
-const 没开话 = "话术库没有开通";
+const 没开话 = "话术库或录音加精没有开通";
 const 文 = (v: unknown) => (typeof v === "string" ? v : "");
 
 const 可见: 可见判 = async (attachmentId) => {
@@ -30,7 +29,7 @@ const 可见: 可见判 = async (attachmentId) => {
 
 async function 门(写: boolean) {
   const me = await requireUser();
-  if (!新功能开着(能力表.话术库)) return { ok: false, 错: 没开话 } as const;
+  if (!录音加精开着()) return { ok: false, 错: 没开话 } as const;
   if (写 && me.视图由) return { ok: false, 错: "视图模式下不能操作" } as const;
   return { ok: true, me, org: await 读组织() } as const;
 }

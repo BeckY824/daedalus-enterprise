@@ -10,11 +10,12 @@ import { resetDb } from "./reset";
 import { invalidateSettingsCache } from "@/lib/settings";
 import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 清能力缓存 } from "@/lib/capability-store";
-import { 注入授权读取 } from "@/lib/capability";
+import { 注入授权读取, 现状放行新增, 能力表 } from "@/lib/capability";
+import { 注入能力载入器, 载入能力开关, 能力键前缀 } from "@/lib/capability-store";
 import { 读组织于 } from "@/lib/enterprise/org";
 import { 查话术 } from "@/lib/enterprise/script-lib";
 import {
-  读确认设置, 存确认设置, 提名, 撤销提名, 驳回提名, 确认提名, 读按钮状态, 查待确认, 默认确认角色, 默认业务线,
+  录音加精开着, 主管of, 读确认设置, 存确认设置, 提名, 撤销提名, 驳回提名, 确认提名, 读按钮状态, 查待确认, 默认确认角色, 默认业务线,
 } from "@/lib/enterprise/recording-star";
 
 type 人 = { id: string; role: string; name: string };
@@ -168,6 +169,7 @@ describe("多确认人两种规则", () => {
   it("每位：选中的每一类都要有人确认；不是最后一票的人只记票、不入库，最后一票写话术", async () => {
     const org = await 组织();
     expect((await 存确认设置(人们.sales_mgr, org, { 角色: ["主管", "总管理"], 规则: "每位" })).ok).toBe(false); // 销售管理不能改设置
+    // admin = 管理员（只读，org-core 角色定义），不是系统管理员（无业务线的 director），改不了设置
     expect((await 存确认设置(人们.admin, org, { 角色: ["主管", "总管理"], 规则: "每位" })).ok).toBe(false);
     expect((await 存确认设置(人们.director, org, { 角色: ["主管", "总管理"], 规则: "每位" })).ok).toBe(true); // 没设业务线的总管理 = 系统管理员
     invalidateSettingsCache();
@@ -220,7 +222,7 @@ describe("开关两态与入口（源码守）", () => {
   const 读 = (p: string) => fs.readFileSync(path.resolve(__dirname, "../src", p), "utf8");
   it("每个动作先过 门（开关 + 视图），写动作 门(true)；读动作关着回 null / 空", () => {
     const 动作 = 读("app/(app)/script-library/star-actions.ts");
-    expect(动作).toMatch(/if \(!新功能开着\(能力表\.话术库\)\) return \{ ok: false, 错: 没开话 \}/);
+    expect(动作).toMatch(/if \(!录音加精开着\(\)\) return \{ ok: false, 错: 没开话 \}/);
     expect((动作.match(/await 门\(true\)/g) ?? []).length).toBe(5);
     expect((动作.match(/await 门\(false\)/g) ?? []).length).toBe(3);
   });
@@ -232,5 +234,108 @@ describe("开关两态与入口（源码守）", () => {
   it("来源录音可见：页面按附件同一判定（认附件父记录），看不到只给文字", () => {
     expect(读("app/(app)/script-library/page.tsx")).toContain("认附件父记录(a, false)");
     expect(读("app/(app)/script-library/ScriptLibraryView.tsx")).toContain("slib-source-hidden");
+  });
+});
+
+describe("事务与并发（12-11 审查）", () => {
+  const 设规则 = async (角色: string[], 规则: string) => {
+    await raw.setting.create({ data: { key: "coach.star.confirmers", value: JSON.stringify(角色) } });
+    await raw.setting.create({ data: { key: "coach.star.rule", value: JSON.stringify(规则) } });
+    invalidateSettingsCache();
+  };
+  it("确认事务回滚：话术建好后抢状态失败 = 话术、票、状态一并回滚（用「场景停用」让建话术失败，票也不留）", async () => {
+    const org = await 组织();
+    await 提名(人们.other, org, 录音, "", 可见);
+    const id = (await 星())!.id;
+    const 场景 = await raw.entScriptScene.create({ data: { name: "停用的", sortOrder: 9, disabledAt: 固定时刻 } });
+    const r = await 确认提名(人们.director, org, id, { ...入, sceneId: 场景.id }, 固定时刻, 可见);
+    expect(r.ok).toBe(false);
+    expect(await raw.entRecordingStarVote.count()).toBe(0);
+    expect(await raw.entScript.count()).toBe(0);
+    expect((await 星())?.status).toBe("待确认");
+  });
+  it("确认事务：状态在事务外被抢先改掉（驳回）= 不留话术、不留票", async () => {
+    const org = await 组织();
+    await 提名(人们.other, org, 录音, "", 可见);
+    const id = (await 星())!.id;
+    const 可见钩: typeof 可见 = async () => { await raw.entRecordingStar.update({ where: { id }, data: { status: "驳回" } }); return true; };
+    const r = await 确认提名(人们.director, org, id, 入, 固定时刻, 可见钩);
+    expect(r.ok).toBe(false);
+    expect(await raw.entScript.count()).toBe(0);
+    expect(await raw.entRecordingStarVote.count()).toBe(0);
+  });
+  it("撤销后重新提名在一个事务里：状态改回待确认和清旧票一起成功；状态不是撤销时旧票不动", async () => {
+    const org = await 组织();
+    await 提名(人们.other, org, 录音, "", 可见);
+    const id = (await 星())!.id;
+    await raw.entRecordingStarVote.create({ data: { starId: id, userId: 人们.director.id, roles: "总管理" } });
+    await 撤销提名(人们.other, org, id);
+    expect((await 提名(人们.sales, org, 录音, "", 可见)).ok).toBe(true);
+    expect((await 星())).toMatchObject({ status: "待确认", nominatorId: 人们.sales.id });
+    expect(await raw.entRecordingStarVote.count()).toBe(0);
+  });
+  it("「每位」两人同时投、各自都不是（投前看的）最后一票：凑齐后只写一条话术", async () => {
+    const org = await 组织();
+    await 设规则(["主管", "总管理"], "每位");
+    await 提名(人们.other, org, 录音, "", 可见);
+    const id = (await 星())!.id;
+    // 两人都带完整摘要同时点：先看都不是最后一票的并发，用同一个星行并发提交
+    const 结果们 = await Promise.all([
+      确认提名(人们.sales_mgr, org, id, 入, 固定时刻, 可见),
+      确认提名(人们.director, org, id, 入, 固定时刻, 可见),
+    ]);
+    expect(结果们.every((r) => r.ok || /刷新|已经/.test((r as { error: string }).error))).toBe(true);
+    const 入库数 = 结果们.filter((r) => r.ok && r.已入库).length;
+    expect(入库数).toBe(1);
+    expect(await raw.entScript.count()).toBe(1);
+    expect((await 星())?.status).toBe("已确认");
+  });
+  it("并发凑齐：不是最后一票的人（摘要空）后到，事务里重算发现自己凑齐 = 要求补摘要、票回滚；补了摘要才入库", async () => {
+    const org = await 组织();
+    await 设规则(["主管", "总管理"], "每位");
+    await 提名(人们.other, org, 录音, "", 可见);
+    const id = (await 星())!.id;
+    // 模拟「投前看没凑齐、事务内已被另一人凑齐前一票」：先在库里放主管那一票，再让总管理带空摘要提交（算进度会判他是最后一票 → 直接要摘要）
+    await raw.entRecordingStarVote.create({ data: { starId: id, userId: 人们.sales_mgr.id, roles: "主管" } });
+    const 空 = await 确认提名(人们.director, org, id, { ...入, title: "", body: "" }, 固定时刻, 可见);
+    expect(空.ok).toBe(false);
+    expect(await raw.entRecordingStarVote.count()).toBe(1);
+    expect(await 确认提名(人们.director, org, id, 入, 固定时刻, 可见)).toMatchObject({ ok: true, 已入库: true });
+    expect(await raw.entScript.count()).toBe(1);
+  });
+  it("主管为空兜底：只选「主管」、负责人没有直属上级 = 总管理能确认（挂靠审批同一兜底）；有直属上级仍是上级", async () => {
+    const org1 = await 组织();
+    expect(主管of(org1, 人们.sales.id)).toBe(人们.sales_mgr.id);
+    await raw.entMember.update({ where: { userId: 人们.sales.id }, data: { managerId: null } });
+    const org = await 组织();
+    expect(主管of(org, 人们.sales.id)).toBe(人们.director.id);
+    await 设规则(["主管"], "任一");
+    await 提名(人们.other, org, 录音, "", 可见);
+    const id = (await 星())!.id;
+    expect((await 确认提名(人们.sales_mgr, org, id, 入, 固定时刻, 可见)).ok).toBe(false);
+    expect(await 确认提名(人们.director, org, id, 入, 固定时刻, 可见)).toMatchObject({ ok: true, 已入库: true });
+  });
+});
+
+describe("录音加精开关两态（独立能力 recording-star，话术库也要开）", () => {
+  const 还原们: (() => void)[] = [];
+  afterEach(() => { while (还原们.length) 还原们.pop()!(); 清能力缓存(); });
+  const 设开关 = async (m: Record<string, string>) => {
+    还原们.push(注入能力载入器(async () => new Map(Object.entries(m).map(([k, v]) => [`${能力键前缀}${k}`, v]))));
+    清能力缓存();
+    await 载入能力开关();
+  };
+  it("现状放行新增里有它；都没设 = 关；只开话术库 = 关；只开录音加精 = 关；两个都开 = 开", async () => {
+    expect(现状放行新增).toContain(能力表.录音加精);
+    await 设开关({});
+    expect(录音加精开着()).toBe(false);
+    await 设开关({ "script-library": "true" });
+    expect(录音加精开着()).toBe(false);
+    await 设开关({ "recording-star": "true" });
+    expect(录音加精开着()).toBe(false);
+    await 设开关({ "script-library": "true", "recording-star": "true" });
+    expect(录音加精开着()).toBe(true);
+    await 设开关({ "script-library": "false", "recording-star": "true" });
+    expect(录音加精开着()).toBe(false);
   });
 });

@@ -3,6 +3,7 @@
  * 录音加精（下一段）只需要往 EntScript 里写 sourceKind = "录音" + sourceRecordingId，这里的 新建话术 留了 来源 参数当接口。
  * 场景字典：默认四项首次读取时补进（库里一行都没有才补）；只停用不真删，停用后话术并入「未分类」。
  */
+import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { 分段查 } from "@/lib/sql-chunk";
 
@@ -73,20 +74,22 @@ function 校验话术(标题: string, 正文: string): string | null {
   return null;
 }
 
-async function 场景可用(sceneId: string | null): Promise<boolean> {
+type 库 = Pick<Prisma.TransactionClient, "entScript" | "entScriptScene">;
+
+async function 场景可用(sceneId: string | null, db: 库 = prisma): Promise<boolean> {
   if (!sceneId) return true;
-  const s = await prisma.entScriptScene.findUnique({ where: { id: sceneId } });
+  const s = await db.entScriptScene.findUnique({ where: { id: sceneId } });
   return !!s && !s.disabledAt;
 }
 
 export async function 新建话术(
-  人: string, 入: { title: string; body: string; sceneId: string | null; bizLine?: string | null; 来源?: { kind: 话术来源; recordingId?: string } },
+  人: string, 入: { title: string; body: string; sceneId: string | null; bizLine?: string | null; 来源?: { kind: 话术来源; recordingId?: string } }, db: 库 = prisma,
 ): Promise<结果<{ id: string }>> {
   const 错 = 校验话术(入.title, 入.body);
   if (错) return { ok: false, error: 错 };
   if (!业务线对(入.bizLine)) return { ok: false, error: 业务线错 };
-  if (!(await 场景可用(入.sceneId))) return { ok: false, error: "这个场景不存在或已停用" };
-  const r = await prisma.entScript.create({
+  if (!(await 场景可用(入.sceneId, db))) return { ok: false, error: "这个场景不存在或已停用" };
+  const r = await db.entScript.create({
     data: {
       title: 入.title.trim(), body: 入.body.trim(), sceneId: 入.sceneId, createdById: 人, bizLine: 入.bizLine,
       sourceKind: 入.来源?.kind ?? "手写", sourceRecordingId: 入.来源?.recordingId ?? null,
