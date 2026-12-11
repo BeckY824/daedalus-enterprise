@@ -101,6 +101,7 @@ describe("确认（一位确认就算）", () => {
     expect(await raw.entScript.count()).toBe(0);
   });
   it("销售管理确认：生成话术，来源 = 录音、号码打码、业务线按所选；已确认后不能再提名 / 确认", async () => {
+    await raw.entMember.update({ where: { userId: 人们.sales_mgr.id }, data: { line: "内贸" } }); // 销售管理只能把话术放到自己线上（话术库同一判定）
     const org = await 组织();
     await 提名(人们.other, org, 录音, "", 可见);
     const id = (await 星())!.id;
