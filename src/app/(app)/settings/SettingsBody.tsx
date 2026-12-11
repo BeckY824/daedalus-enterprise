@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/prisma";
-import { 无负责人占位邮箱 } from "@/lib/pool";
+import { 无负责人占位邮箱, 非历史创建人账号 } from "@/lib/pool";
 import { requireUser } from "@/lib/auth";
 import SettingsView from "./SettingsView";
 import { 我的机器 } from "./actions";
@@ -95,7 +95,7 @@ export default async function SettingsBody() {
 
   const users = await prisma.user.findMany({
     // 占位账号（lib/pool.ts）不是成员：不进团队成员表，也就不会被人点「启用」
-    where: { email: { not: 无负责人占位邮箱 } },
+    where: { email: { not: 无负责人占位邮箱 }, ...非历史创建人账号 },
     orderBy: { createdAt: "asc" },
     include: {
       // 客户数不算公海里的、回收站里的（11-04：公海里的负责人是原负责人，不是他手上的）
