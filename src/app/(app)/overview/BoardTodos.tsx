@@ -283,17 +283,16 @@ export default function BoardTodos({ 数, 看板, 卡, 布局 = "list", 回收, 
           <b className="section-title">{待办卡叫法[卡]}<span className="card-count">（{计数[卡]}）</span></b>
           {错 && <span className="ov-todo-err" role="alert" title={错}>{错}</span>}
           <div className="btodo-head-r">
-            {卡 === "all" && (
-              <Segmented
-                size="small"
-                aria-label="看板还是列表"
-                className="btodo-lay"
-                // 点下去滑块先到，不等数据（数据到了样子再变过去）
-                value={变形中 && 换布局到 ? 换布局到 : 看板 ? "board" : 布局}
-                onChange={(v) => 改({ lay: v as 待办布局 })}
-                options={[{ value: "board", label: "看板" }, { value: "list", label: "列表" }]}
-              />
-            )}
+            {/* T-0246：点逾期 / 今天 / 本周卡筛选后胶囊不消失（原来只在「全部待办」摆，筛了就切不回看板）：筛选中停在「列表」，点「看板」= 回到全部待办的看板 */}
+            <Segmented
+              size="small"
+              aria-label="看板还是列表"
+              className="btodo-lay"
+              // 点下去滑块先到，不等数据（数据到了样子再变过去）
+              value={卡 !== "all" ? "list" : 变形中 && 换布局到 ? 换布局到 : 看板 ? "board" : 布局}
+              onChange={(v) => (卡 !== "all" ? 改({ f: "all", lay: v as 待办布局 }) : 改({ lay: v as 待办布局 }))}
+              options={[{ value: "board", label: "看板" }, { value: "list", label: "列表" }]}
+            />
           </div>
         </div>
         {看板 && 计数.all === 0 ? (

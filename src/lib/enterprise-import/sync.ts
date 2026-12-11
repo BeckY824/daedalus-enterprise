@@ -73,13 +73,16 @@ export async function 已认映射(源: 来源): Promise<映射 | null> {
 }
 
 /** 开 / 关同步、改频率。开之前要先有一次正式导入（映射是人认过的） */
+/** 开不了的业务原因（要给人看的原话）；库错等别的异常不是这个类，不能原样给用户看 */
+export class 同步业务拒绝 extends Error {}
+
 export async function 改同步设置(源: 来源, 改: { 开?: boolean; 频率?: 同步频率; 几点?: number }, 用户: Actor): Promise<同步设置> {
-  if (!能同步的来源.includes(源)) throw new Error("Excel 没有自动同步：把新导出的文件再传一次，按原系统 ID 只更新变了的");
+  if (!能同步的来源.includes(源)) throw new 同步业务拒绝("Excel 没有自动同步：把新导出的文件再传一次，按原系统 ID 只更新变了的");
   const 现 = await 读同步设置(源);
-  if (现.切换 && 改.开) throw new Error(`已经在 ${businessDayjs(现.切换.时间).format("YYYY-MM-DD")} 切换过了，同步关掉后不能再开`);
-  if (改.频率 !== undefined && 改.频率 !== "每小时" && 改.频率 !== "每晚") throw new Error("频率只能是每小时或每晚");
-  if (改.几点 !== undefined && !(Number.isInteger(改.几点) && 改.几点 >= 0 && 改.几点 <= 23)) throw new Error("每晚几点要填 0 到 23");
-  if (改.开 && !(await 已认映射(源))) throw new Error(`先从${来源名[源]}做一次首次导入（试跑、确认、正式导入），再开同步`);
+  if (现.切换 && 改.开) throw new 同步业务拒绝(`已经在 ${businessDayjs(现.切换.时间).format("YYYY-MM-DD")} 切换过了，同步关掉后不能再开`);
+  if (改.频率 !== undefined && 改.频率 !== "每小时" && 改.频率 !== "每晚") throw new 同步业务拒绝("频率只能是每小时或每晚");
+  if (改.几点 !== undefined && !(Number.isInteger(改.几点) && 改.几点 >= 0 && 改.几点 <= 23)) throw new 同步业务拒绝("每晚几点要填 0 到 23");
+  if (改.开 && !(await 已认映射(源))) throw new 同步业务拒绝(`先从${来源名[源]}做一次首次导入（试跑、确认、正式导入），再开同步`);
   return 存(源, {
     ...(改.开 !== undefined ? { 开: 改.开, ...(改.开 ? { 开的人Id: 用户.id } : {}) } : {}),
     ...(改.频率 !== undefined ? { 频率: 改.频率 } : {}),

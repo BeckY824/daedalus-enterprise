@@ -30,6 +30,7 @@ import { useViewAs } from "@/components/ViewAsContext";
 import { 视图外部话 } from "@/lib/enterprise/view-as-words";
 import { useSettingsNote } from "./InlineNote";
 import { 出错原话 } from "@/lib/stale-deploy";
+import { 切换按钮样式 } from "@/lib/ent-import-switch";
 
 /**
  * 设置 → 企业版导入（只有 CRM_ENTERPRISE=1、管理员、不在共享试用区时才摆出来）。
@@ -522,6 +523,14 @@ function SyncPane({ 概况, on变了, on出报告 }: { 概况: 企业版概况; 
   const 视图中 = useViewAs();
   const [忙, set忙] = useState<string | null>(null);
 
+  /** 开关 / 频率改不成的原因（服务端返回，原样显示在开关旁） */
+  const [开关话, set开关话] = useState<Record<string, string>>({});
+  async function 改同步并显示(源: string, 改: Parameters<typeof 改同步>[1], 键: string) {
+    const r = await 做(键, () => 改同步(源, 改));
+    if (!r) return;
+    set开关话((m) => ({ ...m, [源]: r.ok ? "" : r.原因 }));
+  }
+
   async function 做<T>(键: string, f: () => Promise<T>): Promise<T | null> {
     set忙(键);
     try {
@@ -548,9 +557,11 @@ function SyncPane({ 概况, on变了, on出报告 }: { 概况: 企业版概况; 
 
   return (
     <Space orientation="vertical" size={14} style={{ display: "flex" }}>
-      {概况.同步.map(({ 来源: 源, 名, 能同步, 接好了, 设置, 在同步 }) => {
+      {概况.同步.map(({ 来源: 源, 名, 能同步, 接好了, 做过首次导入, 设置, 在同步 }) => {
         // 这边刚点的还没进概况，也算在同步
         const 拉着 = 在同步 ?? (忙 === `同步-${源}` ? { 开始: null, 谁: "你" } : null);
+        // 能自动同步、但自动同步关着：「切换」仍可点（手动拉完再切），只是不用红色危险钮
+        const 切换样式 = 切换按钮样式({ 能同步, 自动同步开: 设置.开, 忙: !!忙 });
         return (
           <Card
             key={源}
@@ -578,26 +589,31 @@ function SyncPane({ 概况, on变了, on出报告 }: { 概况: 企业版概况; 
                     <Switch data-set-id="enterprise.map_switch"
                       checked={设置.开}
                       loading={忙 === `开-${源}`}
-                      onChange={(v) => void 做(`开-${源}`, () => 改同步(源, { 开: v }))}
+                      onChange={(v) => void 改同步并显示(源, { 开: v }, `开-${源}`)}
                     />
                     自动同步
                     <Select data-set-id="enterprise.map_select"
                       size="small"
-                      style={{ width: 100 }}
+                      style={{ width: 120 }}
                       value={设置.频率}
                       options={[{ value: "每小时", label: "每小时" }, { value: "每晚", label: "每晚" }]}
-                      onChange={(v) => void 做(`频-${源}`, () => 改同步(源, { 频率: v }))}
+                      onChange={(v) => void 改同步并显示(源, { 频率: v }, `频-${源}`)}
                     />
                     {设置.频率 === "每晚" && (
                       <Select data-set-id="enterprise.map_select"
                         size="small"
-                        style={{ width: 150 }}
+                        style={{ width: 200 }}
                         value={设置.几点}
                         options={Array.from({ length: 24 }, (_, h) => ({ value: h, label: `${h}:00（服务器时间）` }))}
-                        onChange={(v) => void 做(`点-${源}`, () => 改同步(源, { 几点: v }))}
+                        onChange={(v) => void 改同步并显示(源, { 几点: v }, `点-${源}`)}
                       />
                     )}
                   </Space>
+                  {开关话[源] ? (
+                    <Typography.Text type="danger" role="alert" data-testid={`sync-switch-note-${源}`}>{开关话[源]}</Typography.Text>
+                  ) : !做过首次导入 && !设置.开 ? (
+                    <Typography.Text type="secondary" data-testid={`sync-switch-note-${源}`}>先做一次首次导入，才能开自动同步</Typography.Text>
+                  ) : null}
                   <Space wrap size={8}>
                     <Button data-set-id="enterprise.act.enterpriseimporttab11"
                       size="small"
@@ -655,7 +671,7 @@ function SyncPane({ 概况, on变了, on出报告 }: { 概况: 企业版概况; 
                         });
                     }}
                   >
-                    <Button size="small" danger disabled={!!忙} loading={忙 === `切换-${源}`}>
+                    <Button size="small" danger={切换样式.danger} disabled={切换样式.disabled} loading={忙 === `切换-${源}`}>
                       切换（不再从{名}同步）
                     </Button>
                   </Popconfirm>

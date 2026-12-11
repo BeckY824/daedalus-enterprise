@@ -1,3 +1,4 @@
+import "../../customers/[id]/detail-1210.css";
 import { notFound, redirect } from "next/navigation";
 import { requireUser } from "@/lib/auth";
 import { getBusiness } from "@/lib/business";

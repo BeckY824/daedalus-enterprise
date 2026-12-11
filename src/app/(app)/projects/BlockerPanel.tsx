@@ -151,7 +151,7 @@ export function PublishBlockerModal({ followUpId, 默认, 原因们, 沟通们, 
         <div className="pd-blk-on">
           <span className="pd-blk-on-k">挂在</span>
           {沟通们 && 沟通们.length > 1 ? (
-            <Select aria-label="挂在哪条沟通" className="pd-blk-on-v" value={挂在} onChange={(v: string) => set挂在(v)} popupMatchSelectWidth={false}
+            <Select aria-label="挂在哪条沟通" className="pd-blk-on-v" value={挂在} onChange={(v: string) => set挂在(v)} popupMatchSelectWidth={false} classNames={{ popup: { root: "pd-blk-pop" } }}
               options={沟通们.map((f) => ({ value: f.id, label: 沟通短名(f) }))} />
           ) : (
             <span className="pd-blk-on-v pd-blk-on-t" title={挂的那条 ? 挂的那条.content : undefined}>{挂的那条 ? 沟通短名(挂的那条) : "这条沟通"}</span>
