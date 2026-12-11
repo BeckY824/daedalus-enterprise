@@ -16,3 +16,5 @@ tests/swap-guard.ui.test.ts
 tests/trade-basics.ui.test.ts
 tests/ent-pool-confirm.ui.test.ts
 tests/ent-new-leads.ui.test.ts
+tests/feedback-top.ui.test.ts
+tests/ent-project-apply-viewas.ui.test.ts
