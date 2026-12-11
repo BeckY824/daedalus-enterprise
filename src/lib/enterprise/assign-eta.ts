@@ -30,6 +30,7 @@ import { 待补来源话 } from "./lead-giveup-core";
 import { 按部门候选, 自动可接, 在不进自动分配部门, 两条线, 规整线部门, 线部门key, 线部门们, type 线部门 } from "./assign-line";
 import { 查完再写 } from "@/lib/check-then-write";
 import { 回收暂停们, 回收暂停问题 } from "./recycle-cap";
+import { 本人不接收名单 } from "./receive-self";
 
 /** 前面几条以内算「快轮到」（员工原话「还有 3 条就轮到我时提醒我」） */
 export const 快轮到条数 = 3;
@@ -58,9 +59,15 @@ export async function 参与状态表() {
   for (const id of (await 回收暂停们()).keys()) if (!表[id]) 表[id] = "暂停";
   return 表;
 }
-/** 不进轮转的人：暂停、禁止都算 */
-export async function 不参与名单(): Promise<string[]> {
-  return Object.keys(await 参与状态表());
+/**
+ * 不进轮转的人：暂停、禁止都算；再加此刻本人不接收的（E-1141 本人开关：关了接收、休息日没开接收）。
+ * 本人不接收只在挑人这里并进来，不写进参与状态表（成员行、拨动控件仍只显示管理员那一份）。
+ * 进了「不参与」集合：被挑人时跳过，也不当起算补的「基数」；但本人开关不写起算时刻，开关翻回来不会给他补条数（起算补只认回到正常 / 进池的起算时刻）
+ */
+export async function 不参与名单(现在?: Date): Promise<string[]> {
+  const 管理员 = Object.keys(await 参与状态表());
+  const 本人 = await 本人不接收名单(现在, async () => [...(await (await import("./org")).读组织()).成员.keys()]);
+  return [...new Set([...管理员, ...本人])];
 }
 /** 规则里的「不设配额」开着没：没存过 = 开着（11-01 A10 / A11），存了 false 才按配额 */
 export async function 不设配额开着(): Promise<boolean> {

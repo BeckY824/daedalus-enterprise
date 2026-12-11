@@ -289,7 +289,7 @@ export async function 确认交接(id: string): Promise<结果> {
   {
     const 不行 = (await prisma.user.findUnique({ where: { id: me.id }, select: { active: true } }))?.active === false
       ? "该成员已停用"
-      : (公海分不给话(me, await 权限组织(), me.id) ?? (await 回收暂停问题(me.id)));
+      : (公海分不给话(me, await 权限组织(), me.id) ?? (await 回收暂停问题(me.id, undefined, "主动"))); // 本人确认交接 = 主动：休息日不拦，只拦「接收 = 关」
     if (不行) return { ok: false, error: `你现在接不了这笔${h.kind === "离职" ? "离职" : ""}交接（${不行}）；交接还在等确认，请发起人改接手人或撤回` };
   }
   // T-0226：已分出的客户 / 项目，接手人只能是销售（确认那一刻再核；发起时没拦住的、发起后被改了角色的都在这里挡）
@@ -469,7 +469,7 @@ export async function 改接手人(id: string, toUserId: string): Promise<结果
   if (!离职 && toUserId === me.id) return { ok: false, error: "不能改成自己；不想移交了就撤回申请" };
   const 新 = await prisma.user.findUnique({ where: { id: toUserId }, select: { name: true, active: true } });
   if (!新?.active) return { ok: false, error: "该成员不存在或已停用，请选择一位在职成员" };
-  const 不行 = (离职 ? await 公海分不给话(me, await 权限组织(), toUserId) : await 不能当负责人(toUserId)) ?? (await 回收暂停问题(toUserId));
+  const 不行 = (离职 ? await 公海分不给话(me, await 权限组织(), toUserId) : await 不能当负责人(toUserId)) ?? (await 回收暂停问题(toUserId, undefined, 离职 ? "管理员交接" : "被动"));
   if (不行) return { ok: false, error: 不行 };
   { // T-0226：改接手人也核已分出只能给销售
     const 非销售 = await 交接分出后只能销售(toUserId, { 客户: 读ids(h.customerIds), 项目: 读ids(h.projectIds), ...(离职 && h.way === "全部" ? { 名下全部: h.fromUserId } : {}) });
