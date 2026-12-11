@@ -151,11 +151,10 @@ describe("新线索卡：国家 / 城市填到哪", () => {
     expect([p.customer.addrCountry, p.addrCountry, p.addrCity]).toEqual(["摩洛哥", "摩洛哥", "卡萨布兰卡"]);
   });
 
-  it("老卡（没有区域去处）：只进客户地址，项目所在地照继承客户国家", async () => {
+  it("没有区域去处的卡带着国家：企业版确认时直接拦，不会建出项目（继承只留给建档向导自己的四格，见 ent-t0251）", async () => {
     当(乙);
-    expect(await applyProposal(卡({ 分配方式: 4, country: "摩洛哥", city: "卡萨布兰卡" }) as never)).toMatchObject({ ok: true });
-    const p = await 唯一项目();
-    expect([p.customer.addrCountry, p.addrCountry]).toEqual(["摩洛哥", "摩洛哥"]);
+    expect(await applyProposal(卡({ 分配方式: 4, country: "摩洛哥", city: "卡萨布兰卡" }) as never)).toMatchObject({ ok: false, error: expect.stringContaining("国家 / 城市填到哪") });
+    expect(await prisma.project.count()).toBe(0);
   });
 
   it("勾联系人 + 项目：联系人地址 = 国家 城市，项目所在地有国家城市，客户地址空着", async () => {
