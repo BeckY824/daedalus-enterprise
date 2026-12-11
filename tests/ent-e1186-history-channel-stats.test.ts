@@ -21,6 +21,8 @@ import { runQuery } from "@/lib/report-run";
 import { getBusiness } from "@/lib/business";
 import { 加载复盘 } from "@/app/(app)/overview/data";
 import Page from "@/app/(app)/channels/page";
+import { readFileSync } from "node:fs";
+import { TOOL_MAP, type ToolContext } from "@/lib/agent/tools";
 import { 渠道不进分组统计 } from "@/lib/enterprise/channel-main-core";
 import { 可选渠道条件 } from "@/lib/enterprise/channel-main";
 
@@ -135,5 +137,39 @@ describe("报表按渠道维度：历史渠道不出现，不按渠道分组的�
     const b = await getBusiness();
     expect((await runQuery({ metric: "contract_count", groupBy: "channel", ...入参 }, b)).map((x) => x.label)).toEqual(["在售主渠道|甲"]);
     expect(await runQuery({ metric: "contract_count", groupBy: null, ...入参 }, b)).toEqual([expect.objectContaining({ value: 2 })]);
+  });
+});
+
+describe("没统计的历史渠道显示「—」不是 0（源码守卫，界面渲染由实操看）", () => {
+  const 读 = (f: string) => readFileSync(`src/app/(app)/channels/${f}`, "utf8");
+  it("列表：数字 / 转化 / 钱 / 产出比列和主渠道汇总行，没有统计（或历史汇总行）一律返回「—」", () => {
+    const v = 读("ChannelsView.tsx");
+    expect(v).toContain("const 无统计 = ");
+    expect(v).toMatch(/if \(无统计\(r\)\) return 无;[^\n]*\n\s*const n = 统计\(r\)\[键\]/);
+    expect(v).toMatch(/if \(无统计\(r\)\) return 无;\n\s*const z = 统计\(r\)\[键\]/);
+    expect(v).toContain("if (无统计(r) || !统计(r)[键].length) return 无;");
+    expect((v.match(/if \(无统计\(r\)\) return 无;\n\s*const s = 统计\(r\)/g) ?? []).length).toBe(2);
+  });
+  it("抽屉：没有统计的历史渠道，关联数字格返回「—」", () => {
+    const d = 读("ChannelDrawer.tsx");
+    expect(d).toMatch(/if \(!st \|\| row\.历史专用\) return 无;/);
+  });
+});
+
+describe("首页 AI list_channels：历史渠道标历史专用、不带数", () => {
+  it("历史渠道不带客户数 / 签约额，在售渠道照给", async () => {
+    await prisma.contract.create({ data: { customerId: 历史客户, amount: 900, signedAt: 近() } });
+    await prisma.contract.create({ data: { customerId: 正常客户, amount: 100, signedAt: 近() } });
+    const ctx = { userId: 老板, userName: "老板", b: { customer: "学员", brief: "", statusLabels: {}, 术语: {} } as never, recordOffset: 0, proposals: [] } as ToolContext;
+    const r = await TOOL_MAP.get("list_channels")!.run({}, ctx);
+    const 行 = r.data as Record<string, unknown>[];
+    const 历 = 行.find((x) => x.名称 === "历史主渠道|乙")!;
+    const 正 = 行.find((x) => x.名称 === "在售主渠道|甲")!;
+    expect(历.历史专用).toBe(true);
+    expect(Object.keys(历)).not.toContain("直接带来");
+    expect(Object.keys(历)).not.toContain("这条链的签约额");
+    expect(JSON.stringify(历)).not.toContain("900");
+    expect(正.直接带来).toBe(1);
+    expect(正.历史专用).toBeUndefined();
   });
 });

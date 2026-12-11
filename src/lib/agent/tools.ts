@@ -39,7 +39,7 @@ import { 客户跟进可见条件, 跨客户跟进可见条件 } from "../enterp
 import { 认渠道触点 } from "../enterprise/touchpoint";
 import { 主联系人号码选, 主联系人电话, 客户电话 } from "../enterprise/primary-contact-phone";
 import { 启用渠道条件 } from "../enterprise/channel-main";
-import { 渠道启用 } from "../enterprise/channel-main-core";
+import { 渠道启用, 渠道不进分组统计 } from "../enterprise/channel-main-core";
 import { 无负责人占位邮箱 } from "../pool";
 import { 现值选取, 现值表 } from "./current-values";
 import { 客户显名, 显名列 } from "../enterprise/customer-title";
@@ -795,7 +795,7 @@ export const TOOLS: Tool[] = [
   */
   {
     name: "list_channels",
-    description: "列渠道（客户从哪儿来：合作方、中介、转介绍人），每个渠道的负责人、直接带来多少客户、连转介绍一共多少、签约额、停用与否。问「有哪些渠道」「哪个渠道带来的客户最多」用它。",
+    description: "列渠道（客户从哪儿来：合作方、中介、转介绍人），每个渠道的负责人、直接带来多少客户、连转介绍一共多少、签约额、停用与否。问「有哪些渠道」「哪个渠道带来的客户最多」用它。历史专用渠道（只承载历史客户）不给数、不参与排名。",
     args: '{"keyword": "名字里的关键词，可空", "includeInactive": true|false 可空，默认不列停用的}',
     async run(args, ctx) {
       const 号 = 脱敏(ctx);
@@ -809,7 +809,7 @@ export const TOOLS: Tool[] = [
         orderBy: { createdAt: "desc" },
         take: 50,
         select: {
-          id: true, name: true, phone: true, active: true, remark: true, main: { select: { active: true } },
+          id: true, name: true, phone: true, active: true, remark: true, main: { select: { active: true, category: true } },
           channelOwner: { select: { name: true } },
           // 这个关系名叫 directCustomers，其实是 channelId 命中的整条链（转介绍来的也继承链顶渠道）
           directCustomers: { select: { referrerCustomerId: true, contracts: { select: { amount: true, ...带币种.签约 } } } },
@@ -825,7 +825,10 @@ export const TOOLS: Tool[] = [
       );
       return {
         summary: `${rows.length} 个渠道`,
-        data: rows.map((c) => ({
+        data: rows.map((c) => 渠道不进分组统计(c)
+          // 历史渠道（E-1186）：只承载历史客户，不给客户数 / 签约额、不参与排名
+          ? { 名称: c.name, 渠道负责人: c.channelOwner?.name ?? "未指定", 备注: "历史专用：不统计客户数和签约额，不参与渠道排名", 电话: 号(c.phone ?? null), 状态: 渠道启用(c) ? "在用" : "已停用", 历史专用: true }
+          : {
           名称: c.name,
           渠道负责人: c.channelOwner?.name ?? "未指定",
           直接带来: 汇总[c.id].directCustomers,
@@ -835,7 +838,8 @@ export const TOOLS: Tool[] = [
           电话: 号(c.phone ?? null),
           状态: 渠道启用(c) ? "在用" : "已停用",
           备注: c.remark ?? null,
-        })),
+        }),
+        ),
       };
     },
   },

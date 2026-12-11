@@ -157,7 +157,8 @@ export default function ChannelDrawer({ row, 同名分布, 不问归属, 先录 
    * 在那儿按创建时间、负责人再筛再排。列表比这个数少的（在公海、只能数到的）在数字下面说一句。没有名单（团队版）照旧只是个数
    */
   const 数 = (st: 渠道统计 | undefined, 键: 名单键) => {
-    const n = st?.[键] ?? 0;
+    if (!st || row.历史专用) return 无; // 历史渠道没有统计：「—」不是 0（E-1186）
+    const n = st[键] ?? 0;
     // 有效线索按线索验证的判定数（同看板「有效线索」），项目列表筛不出来：只给数
     if (!st?.名单 || n === 0 || 不点开键.includes(键)) return n;
     const 名单 = st.名单[键];
