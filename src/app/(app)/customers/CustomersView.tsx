@@ -1195,7 +1195,7 @@ export default function CustomersView({
     }]),
     // 12-08 UI-1208e A1：三态开着也给各列合理最小宽（负责人放下头像 + 3 字全名、级别表头不和排序箭头叠、当前节点 / 最近跟进可读）；放不下就表格内横向滚动，不再靠压窄列、也不藏列
     {
-      title: "最近跟进", key: "lastFollowAt", dataIndex: "lastFollowAt", width: 宽(180, 148), 最小宽: 100,
+      title: <span title="最近跟进" style={{ display: "block", minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>最近跟进</span>, 列名: "最近跟进", key: "lastFollowAt", dataIndex: "lastFollowAt", width: 宽(180, 148), 最小宽: 100,
       // 企业版点表头在全部筛选结果里排（1I，11-16）：正序 = 最久没跟进的在前，从没跟进过的最前
       ...(企业 ? { sorter: true, sortOrder: 跟进排序 === "follow-asc" ? "ascend" as const : 跟进排序 === "follow-desc" ? "descend" as const : null } : {}),
       // 冷热在前：扫一眼这一列就知道谁凉了，日期留着给要细看的人
