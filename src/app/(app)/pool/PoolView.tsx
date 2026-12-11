@@ -833,7 +833,7 @@ export default function PoolView({ 行, 总数, 分项, 当前页, pageSize, 快
     d ? <span className="nowrap pool-t" title={fmtDateTime(d)}>{smartTime(d)}</span> : <span className="muted">{空}</span>;
   const 全部列: 列<公海行>[] = [
     {
-      // 列宽留余量（G-A 审查）：1366 各列 + 勾选列 1062 对内容区 1094、1024 是 732 对 752（入池原因 +16、项目名 -4 后），留 20——Windows 纵向滚动条占 17 也不横滚、
+      // 列宽留余量（G-A 审查）：1366 各列 + 勾选列 1062 对内容区 1094、1024 是 732 对 752（入池原因 +20、项目名与入池 / 跟进各 -4 后），留 20——Windows 纵向滚动条占 17 也不横滚、
       // 钉住的操作列不冒阴影线；客户名、项目名各让出 8（原来 168 / 160、窄档 132 / 116，只留 16）
       title: "客户名称", key: "客户", width: 窄 ? 94 : 宽档 ? 136 : 112, 常驻: true,
       render: (_, r) => r.子 ? (
@@ -871,7 +871,7 @@ export default function PoolView({ 行, 总数, 分项, 当前页, pageSize, 快
     }]),
     ...(窄
       ? [{
-        title: "入池 / 跟进", key: "时间", width: 120, align: "right" as const, className: "pool-tcol", ...序列("pooled"),
+        title: "入池 / 跟进", key: "时间", width: 116, align: "right" as const, className: "pool-tcol", ...序列("pooled"),
         render: (_: unknown, r: 公海行) => (
           <div className="pool-t2">
             <div>{时间(r.入池时间)}</div>
@@ -886,7 +886,7 @@ export default function PoolView({ 行, 总数, 分项, 当前页, pageSize, 快
     // 创建时间（原排序下拉里的一项）：默认收在「列」里，勾出来再点表头排
     { title: "创建时间", key: "创建", width: 104, align: "right" as const, className: "pool-tcol", 默认: false, ...序列("created"), render: (_: unknown, r: 公海行) => (r.创建时间 ? <span className="nowrap pool-t">{smartTime(r.创建时间)}</span> : <span className="muted">—</span>) },
     // T-0165：1024 / 1280 原因文字区原只露 4 个字（53 / 65px），1280 让到至少 6 个字、1024 让到 5 个字（1024 再多就破「内容区减 24px 不横滚」）；仍一行省略号 + 悬停看全文
-    { title: "入池原因", key: "原因", width: 窄 ? 92 : 宽档 ? 156 : 112, render: (_, r) => 原因格(r) },
+    { title: "入池原因", key: "原因", width: 窄 ? 96 : 宽档 ? 156 : 112, render: (_, r) => 原因格(r) },
     // 有无电话（E-628 三）：公海里号码打码，列表只告诉有没有（任一电话类号码有值 = 有）；项目行（客户不在客户公海）没有这一说，写「—」
     {
       title: "有无电话", key: "电话", width: 窄 ? 104 : 108, /* 列头字 ≈53 + 左 8 + 右 32（紧挨钉住操作列的渐隐留白）+ 真页多出的 6 + 余量；再窄表头被省略号截 */
