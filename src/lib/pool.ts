@@ -42,7 +42,7 @@ export const 无负责人占位邮箱 = "no-owner@placeholder.local";
  * 不是成员：不能登录、不能被恢复启用、不出现在任何成员列表里。按邮箱认（former-<姓名哈希>@placeholder.local，
  * scripts/ent-e1186-former-creator.ts 的写法，11-03 沟通归回脚本也是这个写法），名字只是显示。
  */
-const 历史创建人邮箱 = /^former-.*@placeholder\.local$/;
+const 历史创建人邮箱 = /^former-.*@placeholder\.local$/i;
 export const 是历史创建人账号 = (email: string | null | undefined): boolean => !!email && 历史创建人邮箱.test(email);
 export const 历史创建人话 = "这是只用来显示历史创建人的账号，不是成员，不能启用、编辑或登录";
 /** 同一条规则的 where 形态，并进 user.findMany 的 where（和 email: { not: 无负责人占位邮箱 } 并存，键不冲突） */

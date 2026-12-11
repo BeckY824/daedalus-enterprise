@@ -59,6 +59,7 @@ describe("判定函数", () => {
     expect(是历史创建人账号(前邮箱)).toBe(true);
     expect(是历史创建人账号("former-x@placeholder.local")).toBe(true);
     expect(是历史创建人账号(无负责人占位邮箱)).toBe(false);
+    expect(是历史创建人账号("Former-X@Placeholder.Local")).toBe(true);
     expect(是历史创建人账号("former-x@corp.com")).toBe(false);
     expect(是历史创建人账号("xformer-x@placeholder.local")).toBe(false);
     expect(是历史创建人账号("left@x")).toBe(false);
