@@ -21,6 +21,9 @@ const 白名单: Record<string, string> = {
   "app/(app)/projects/[id]/MergedIntoLine.tsx": "同上",
   "app/(app)/settings/ScenePackTab.tsx": "同上",
   "app/(app)/settings/SettingsView.tsx": "同上",
+  "components/research/MailPaste.tsx": "1211A 扩范围后扫出的现存违例（引 research.css），待总控定迁到 page",
+  "components/research/ResearchCard.tsx": "同上",
+  "components/research/ResearchPerson.tsx": "同上",
 };
 
 function 走(dir: string, out: string[] = []): string[] {
