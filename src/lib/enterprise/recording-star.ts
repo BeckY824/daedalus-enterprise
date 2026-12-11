@@ -5,7 +5,7 @@
  *
  * 口径集中在这个文件：
  *  - 确认人 = 设置里多选的类别（销售管理、总管理、销售教练、系统管理员）AND 这个人「带」这条录音的负责人（判定只在 我的确认角色 一个函数里，Even E-1210）：
- *      销售管理 = 负责人在他「看」的范围内（E-1217：实线下属逐级往下，业务线过滤照旧 + 虚线下属及其实线下属，不按线滤；复用 permissions.看得到下属的），不按部门往上找；没填直属上级 = 这一类无人，由总管理 / 系统管理员确认；
+ *      销售管理 = 负责人是他的下级（E-1222：不分虚线实线，下级的下级逐级往下都算，见 下级闭包），不按部门往上找；没填直属上级 = 这一类无人，由总管理 / 系统管理员确认；
  *      总管理 / 系统管理员 = 按其现有可见范围覆盖负责人（条线总管理只管本线，无条线 / 系统管理员全组织）；
  *      销售教练 = 待教练范围设置（E-1210/E-1211，后台设负责哪些人 / 分组）做好并设了人之前不覆盖任何人，不能确认；做的时候只动 我的确认角色 里教练那一处；
  *    还必须看得到那条录音（同附件可见判定）。没有「每位都要点」：先点先算，一位确认就写话术入库（条件更新保证并发只成一笔）
@@ -20,8 +20,8 @@ import { recordAudit, type Actor } from "@/lib/audit";
 import { getSetting, setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 新功能开着, 能力表 } from "@/lib/capability";
 import { 是音频 } from "@/lib/attachment-rules";
-import type { 组织 } from "./org-core";
-import { 有业务角色, 是系统管理员, 能改后台设置, 看得到下属的, type 谁 } from "./permissions";
+import { 直属上级of, 虚线上级of, type 组织 } from "./org-core";
+import { 有业务角色, 是系统管理员, 能改后台设置, type 谁 } from "./permissions";
 import { 条线范围of } from "./line-viewer";
 import { 通知文字打码, 文件名打码 } from "./notice-mask";
 import { 新建话术, 业务线们 } from "./script-lib";
@@ -72,12 +72,30 @@ export async function 存确认设置(me: 人, org: 组织 | null, 入: { 角色
 }
 
 /**
+ * 下级闭包（E-1222 录音加精按全部下级，不按线）：沿直属（managerId）+ 虚线两种上级关系反复往下展开，不分虚线实线，去环，不含自己。
+ * 只用于录音加精，不改全系统其他可见判定；停用的人不算（同 直属上级of / 虚线上级of）
+ */
+export function 下级闭包(org: 组织, 我: string): Set<string> {
+  const 下面 = new Map<string, string[]>();
+  for (const id of org.成员.keys()) {
+    for (const up of [直属上级of(org, id), 虚线上级of(org, id)]) if (up) 下面.set(up, [...(下面.get(up) ?? []), id]);
+  }
+  const 结果 = new Set<string>();
+  const 见过 = new Set([我]);
+  const 待 = [我];
+  while (待.length) {
+    for (const b of 下面.get(待.pop()!) ?? []) if (!见过.has(b)) { 见过.add(b); 结果.add(b); 待.push(b); }
+  }
+  return 结果;
+}
+
+/**
  * 我在这条录音上属于哪几类确认人 = 设置里勾了这一类 AND 我「带」这条录音的负责人（能否确认的唯一判定处）；ownerId = 那条沟通的负责人
  */
 export function 我的确认角色(me: 谁, org: 组织 | null, ownerId: string | null, 选中: readonly 确认角色[]): 确认角色[] {
   if (!org || !ownerId) return [];
   const 有: 确认角色[] = [];
-  if (选中.includes("销售管理") && 有业务角色(me, org, "sales_mgr") && 看得到下属的(org, me.id, ownerId)) 有.push("销售管理");
+  if (选中.includes("销售管理") && 有业务角色(me, org, "sales_mgr") && 下级闭包(org, me.id).has(ownerId)) 有.push("销售管理");
   if (选中.includes("总管理") && 有业务角色(me, org, "director")) {
     const 线 = 条线范围of(org, me.id); // 条线总管理只管本线（本人 + 下属 + 这条线的成员）；没设条线 = 全组织
     if (!线 || 线.人们.includes(ownerId)) 有.push("总管理");

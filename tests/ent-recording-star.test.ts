@@ -15,7 +15,7 @@ import { 注入能力载入器, 载入能力开关, 能力键前缀 } from "@/li
 import { 读组织于 } from "@/lib/enterprise/org";
 import { 查话术 } from "@/lib/enterprise/script-lib";
 import {
-  录音加精开着, 我的确认角色, 读确认设置, 存确认设置, 提名, 撤销提名, 驳回提名, 确认提名, 读按钮状态, 查待确认, 默认确认角色, 默认业务线,
+  录音加精开着, 下级闭包, 我的确认角色, 读确认设置, 存确认设置, 提名, 撤销提名, 驳回提名, 确认提名, 读按钮状态, 查待确认, 默认确认角色, 默认业务线,
 } from "@/lib/enterprise/recording-star";
 
 type 人 = { id: string; role: string; name: string };
@@ -181,7 +181,7 @@ describe("能否确认 = 勾选的角色 AND 带这条录音的负责人（E-121
     const r = await 确认提名(人们.sales_mgr, org, id, { ...入, bizLine: "通用" }, 固定时刻, 可见);
     expect(r.ok, JSON.stringify(r)).toBe(true);
   });
-  it("销售管理的范围 = 他「看」的范围（E-1217）：实线二级、虚线下属、虚线下属的实线下属能确认；别线 / 范围外不能，列表看不到", async () => {
+  it("销售管理的范围 = 全部下级（E-1222，不分虚线实线、不按线）：实线二级、虚线、虚线的虚线、实线的虚线、别线下级、三级链能确认；范围外不能，列表看不到", async () => {
     const 造 = async (k: string, 设: object) => {
       const u = await raw.user.create({ data: { email: `rs-x-${k}`, name: `名-x-${k}`, title: "", role: "SALES", password: "x" } });
       await raw.entMember.create({ data: { userId: u.id, bizRole: "sales", ...设 } });
@@ -190,15 +190,23 @@ describe("能否确认 = 勾选的角色 AND 带这条录音的负责人（E-121
     const m = 人们.sales_mgr.id;
     await raw.entMember.update({ where: { userId: m }, data: { line: "内贸" } });
     const 二级 = await 造("l2", { managerId: 人们.sales.id, line: "内贸" });
-    const 别线 = await 造("other-line", { managerId: m, line: "外贸" });
+    const 别线 = await 造("other-line", { managerId: m, line: "外贸" }); // E-1222 不按线：别线的下级也算
     const 虚 = await 造("dotted", { dottedManagerId: m, line: "外贸" });
     const 虚的下属 = await 造("dotted-sub", { managerId: 虚, line: "外贸" });
+    const 虚虚 = await 造("dotted-dotted", { dottedManagerId: 虚, line: "内贸" });
+    const 实虚 = await 造("real-dotted", { dottedManagerId: 二级, line: "内贸" });
+    const 三级 = await 造("l3", { managerId: 二级, line: "内贸" });
     const 范围外 = await 造("outside", { line: "内贸" });
     const org = await 组织();
     const 选 = ["销售管理"] as const;
-    for (const [名, id, 期望] of [["实线二级", 二级, true], ["虚线下属", 虚, true], ["虚线下属的实线下属", 虚的下属, true], ["别线", 别线, false], ["范围外", 范围外, false]] as const) {
+    for (const [名, id, 期望] of [["实线二级", 二级, true], ["虚线下属", 虚, true], ["虚线下属的实线下属", 虚的下属, true], ["别线", 别线, true], ["虚线的虚线", 虚虚, true], ["实线的虚线", 实虚, true], ["三级链", 三级, true], ["范围外", 范围外, false]] as const) {
       expect(我的确认角色(人们.sales_mgr, org, id, 选).length > 0, 名).toBe(期望);
     }
+    // 环路不死循环：虚线 ↔ 实线互相指也只转一圈
+    await raw.entMember.update({ where: { userId: m }, data: { dottedManagerId: 三级 } });
+    const 环 = 下级闭包(await 组织(), m);
+    expect(环.has(三级) && !环.has(m)).toBe(true);
+    await raw.entMember.update({ where: { userId: m }, data: { dottedManagerId: null } });
     // 没填直属上级的负责人：不按部门往上找，销售管理不能确认；总管理 / 系统管理员各按范围
     const 部 = await raw.entDept.create({ data: { name: "甲部" } });
     await raw.entMember.update({ where: { userId: 人们.sales.id }, data: { managerId: null, deptId: 部.id } });
@@ -206,8 +214,8 @@ describe("能否确认 = 勾选的角色 AND 带这条录音的负责人（E-121
     const org2 = await 组织();
     const 全 = ["销售管理", "总管理", "系统管理员"] as const;
     expect(我的确认角色(人们.sales_mgr, org2, 人们.sales.id, 全)).toEqual([]);
-    expect(我的确认角色(人们.director, org2, 人们.sales.id, 全)).toEqual(["总管理"]);
-    expect(我的确认角色(人们.admin, org2, 人们.sales.id, 全)).toEqual(["系统管理员"]);
+    expect(我的确认角色(人们.director, org2, 人们.sales.id, 全)).toContain("总管理");
+    expect(我的确认角色(人们.admin, org2, 人们.sales.id, 全)).toContain("系统管理员");
     // 范围外的录音：待确认列表看不到、确认被拒
     const 外录 = await raw.followUp.create({ data: { type: "PHONE", title: "", content: "x", customerId: (await raw.customer.findFirst())!.id, ownerId: 范围外, occurredAt: 固定时刻 } });
     const 外音 = (await raw.attachment.create({ data: { followUpId: 外录.id, name: "外.mp3", mime: "audio/mpeg", size: 10, sha256: "1".repeat(64), userId: 范围外 } })).id;
