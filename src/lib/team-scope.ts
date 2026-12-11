@@ -155,7 +155,7 @@ export type 条线建的读 = { 项目: Record<string, unknown>; 客户: string[
  */
 export type 公海回避 = { 本人: string; /** E-978 原负责人 90 天冷却的起点：进公海时刻 >= 它的才回避，更早的（满 90 天）放行；名单过上限退回按列写的条件时用 */ 冷却起点?: Date; 客户: string[] | null; 项目: string[] | null; /** 市场成员创建人：自己建的项目不被回避挡（E-855 / E-857） */ 创建人豁免?: boolean };
 export type 限定 = {
-  我: 谁 | null; 互看: boolean; 别人的: ReadonlySet<string>; 教练?: boolean; 读?: 谁; 全拦?: boolean; 话?: string; 线索全看?: boolean; 线索圈?: readonly string[]; 市场?: readonly string[]; 按线?: 按线读; 市场全看?: readonly string[];
+  我: 谁 | null; 互看: boolean; 别人的: ReadonlySet<string>; /** P-看-01：别人的 里只因「虚线下属（含其实线下属）负责」只读的那几位；只用来拦 Project 新建，其余只读来源不并入 */ 虚线客户?: ReadonlySet<string>; 教练?: boolean; 读?: 谁; 全拦?: boolean; 话?: string; 线索全看?: boolean; 线索圈?: readonly string[]; 市场?: readonly string[]; 按线?: 按线读; 市场全看?: readonly string[];
   /** 市场成员创建的客户被合并走后留下的那家客户编号（E-575，visibility.ts 并入留下客户）：并进 市场相关客户，只读、不在公海 */
   市场并入?: readonly string[];
   /** 市场成员创建的项目被合并走后留下的那个项目编号（visibility.ts 并入留下项目）：并进 看得到的项目 的市场那段，只读、不在公海 */
@@ -807,15 +807,17 @@ function 挂的客户(d: unknown): string | null {
   const id = x?.customerId ?? x?.customer?.connect?.id;
   return typeof id === "string" ? id : null;
 }
-function 拦同事客户下新建(model: string, operation: string, args: 查询参数, 别人的: ReadonlySet<string>, 全拦 = false, 话?: string, 教练 = false, 虚线读 = false) {
+function 拦同事客户下新建(model: string, operation: string, args: 查询参数, 别人的: ReadonlySet<string>, 全拦 = false, 话?: string, 教练 = false, 虚线客户?: ReadonlySet<string>) {
   // 只管会同步、挂在客户下面的表（收藏、AI 对话这些只在本机，随便建）；企业版虚线下属的客户下面跟进也不许建
   // 兼教练（E-821）：读到全部、写只在别的角色那一圈，同事客户下连项目也不能直接建（数据层，AI / MCP / server action 都过这里）
-  // 虚线上级（P-看-01 虚线下属只读，12-11 总控定）：纯销售管理在虚线下属负责的客户下也不能直接建项目（#699）；读 有值才是这条，市场成员 / 组员（非教练）不受影响
-  if ((!范围父表[model] && !((教练 || 虚线读) && model === "Project")) || (!全拦 && 互看可加.has(model))) return;
+  // 虚线上级（P-看-01 虚线下属只读，12-11 总控定）：纯销售管理在虚线下属负责的客户下也不能直接建项目（#699）；只拦 虚线客户（虚线下属及其实线下属负责的那批），市场成员 / 组员（非教练）不受影响
+  if ((!范围父表[model] && !((教练 || !!虚线客户?.size) && model === "Project")) || (!全拦 && 互看可加.has(model))) return;
   const 数据 = operation === "upsert" ? [args.create, args.where] : Array.isArray(args.data) ? args.data : [args.data];
   for (const d of 数据) {
     const c = 挂的客户(d);
-    if (c && 别人的.has(c)) throw new 只读错误(话);
+    // Project 不在 范围父表：兼教练拦全部只读客户，其余只拦虚线下属那批（其他只读来源——组员、线建、创建人、市场、兼管理员的读=全员——保持原行为不拦）
+    const 拦 = model === "Project" && !范围父表[model] && !教练 ? 虚线客户 : 别人的;
+    if (c && 拦?.has(c)) throw new 只读错误(话);
   }
 }
 const 推 = globalThis as unknown as { __推送计时?: ReturnType<typeof setTimeout> };
@@ -884,7 +886,7 @@ export function 加上限定(db: PrismaClient): PrismaClient {
           if (写操作.has(operation)) 记一次写库();
           // 企业版软删（P9）：回收站里的统一滤掉，比业务员范围先算（老板也看不到删了的，除非在 看已删() 里）
           const args = (企业版() && !在看已删() ? 去掉已删(model, operation, 原参数) : 原参数) as typeof 原参数;
-          const { 我, 互看, 别人的, 教练, 读, 全拦, 话, 线索全看, 线索圈, 市场, 按线, 公海回避, 组员客户, 市场全看, 待分配放开, 本人, 条线建的, 市场并入, 市场并入项目, 创建人客户, 创建人读 } = await 现在的限定(db);
+          const { 我, 互看, 别人的, 虚线客户, 教练, 读, 全拦, 话, 线索全看, 线索圈, 市场, 按线, 公海回避, 组员客户, 市场全看, 待分配放开, 本人, 条线建的, 市场并入, 市场并入项目, 创建人客户, 创建人读 } = await 现在的限定(db);
           if (!我) {
             if (!公海回避) return 写操作.has(operation) ? query(args).finally(记一次写库) : query(args);
             // 规则关着（别人都不限定）：只加原负责人回避这一段，读写都挡
@@ -899,7 +901,7 @@ export function 加上限定(db: PrismaClient): PrismaClient {
           const 有只读 = 互看 || !!读 || !!市场 || !!市场全看 || !!待分配放开 || !!条线建的 || !!创建人客户 || 别人的.size > 0;
           const 读谁 = 读 ?? 我;
           const 读互看 = !读 && 互看;
-          if (有只读 && 新建操作.has(operation)) 拦同事客户下新建(model, operation, (args ?? {}) as 查询参数, 别人的, 全拦, 话, 教练, !!读);
+          if (有只读 && 新建操作.has(operation)) 拦同事客户下新建(model, operation, (args ?? {}) as 查询参数, 别人的, 全拦, 话, 教练, 虚线客户);
           // 只读的客户这一张：一眼认得出，不用等数据库回「找不到」
           if (有只读 && model === "Customer" && 单条改删.has(operation)) {
             const id = ((args ?? {}) as { where?: { id?: unknown } }).where?.id;

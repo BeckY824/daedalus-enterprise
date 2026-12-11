@@ -17,7 +17,7 @@ import { 回收暂停问题, 记回收 } from "@/lib/enterprise/recycle-cap";
 import { 项目冷却问题 } from "@/lib/enterprise/return-cooldown-db";
 import { 查完再写 } from "../check-then-write";
 import { 改节点问题, 原因上限, 要写原因, 终止结局, 下一步, 节点序号, 字典of, 本套位置, 本套名, 同名们, 是交付, 结局叫法, type 位置 } from "./nodes";
-import { 被并项目拦 } from "@/lib/enterprise/project-merge-guard";
+import { 被并项目拦, 项目合并单们 } from "@/lib/enterprise/project-merge-guard";
 import { 还差, 必填叫法, 节点推进生效, 项目按必填走, 节点推进管, 只管新建之后, 节点必填, 有效线索判定, 有效沟通还差, 所属联系人缺联系方式, 缺联系方式前半, 缺联系方式后半, type 必填数据 } from "./required";
 import { 规整项目, 规整沟通, type 向导项目, type 向导跟进 } from "./wizard";
 import { 持有上限of, 负责人可推, type 组织规则 } from "./org-rules";
@@ -2002,7 +2002,7 @@ export async function 加组员(me: 谁, projectId: string, userId: string, role
       // 12-10 补（P-教练-28）：负责人直接拉 = 批准，项目已有结局时同 批入组申请 一律作废：清行、说原因，不改 JOINED、不发通过通知
       if (批 && p.result) {
         await 看全部(() => tx.projectMember.deleteMany({ where: { id: 有.id, inviteStatus: 入组申请状态 } }));
-        return { ok: false as const, 已清掉: true as const, error: "这个项目已经结束了，这条入组申请已作废；需要的话请对方在进行中的项目上再申请" };
+        return { ok: false as const, 已清掉: true as const, error: await 入组结束话(tx, p.id, "这个项目已经结束了，这条入组申请已作废；需要的话请对方在进行中的项目上再申请", "这条入组申请已作废；需要的话请对方在并入后的项目上再申请") };
       }
       // 负责人拉 = 批准，批的时候再核申请人仍是销售教练（同 批入组申请）：不是了就清掉这行并明说
       if (批 && !有教练身份({ id: uid }, org)) {
@@ -2080,6 +2080,12 @@ export function 能申请入组(me: 谁, p: { ownerId: string; pooledAt: Date | 
   return 能力(能力表.项目) && !!org && 有教练身份(me, org) && !已加入 && !p.pooledAt && !p.result && p.ownerId !== me.id;
 }
 
+/** 入组申请遇到已有结局的项目时的提示原因（P-教练-28 / P-沟通-08 提示原因）：被并掉的单独说「已并入」，其余仍是「已结束」 */
+async function 入组结束话(tx: Parameters<typeof 项目合并单们>[0], projectId: string, 默认话: string, 并入后缀: string): Promise<string> {
+  const 单 = (await 项目合并单们(tx, [projectId])).get(projectId);
+  return 单?.我是 === "被并" ? `这个项目已并入${单.留下名 ? `「${单.留下名}」` : "另一个项目"}，${并入后缀}` : 默认话;
+}
+
 /** 教练申请入组：写一行 APPLYING 给项目负责人批。回负责人、项目名给调用方发通知 */
 export async function 申请入组(me: 谁, projectId: string): Promise<(结果 & { 负责人?: string; 项目名?: string; 申请于?: number })> {
   if (!能力(能力表.项目)) return { ok: false, error: "入组申请是企业版的功能" };
@@ -2091,7 +2097,7 @@ export async function 申请入组(me: 谁, projectId: string): Promise<(结果 
     const p = await tx.project.findUnique({ where: { id: String(projectId ?? "") }, select: { id: true, name: true, ...权限项目选 } });
     // P-教练-28：申请人得看得到这个项目（同项目详情那套 能看项目，含「只看某人」收窄）；看不到的与不存在同一句，不露存在
     if (!p || p.deletedAt || !能看项目(me, 带已加入(p), org)) return { ok: false as const, error: "这个项目已经不在了，刷新看看" };
-    if (p.result) return { ok: false as const, error: "这个项目已结束，不能申请入组" };
+    if (p.result) return { ok: false as const, error: await 入组结束话(tx, p.id, "这个项目已结束，不能申请入组", "不能申请入组；需要的话请在并入后的项目上申请") };
     if (p.pooledAt) return { ok: false as const, error: "这个项目在公海里，没有负责人，领走以后才能申请入组" };
     if (p.ownerId === me.id) return { ok: false as const, error: "你就是这个项目的负责人" };
     const 有 = await 看全部(() => tx.projectMember.findUnique({ where: { projectId_userId: { projectId: p.id, userId: me.id } } }));
@@ -2146,7 +2152,7 @@ export async function 批入组申请(me: 谁, memberId: string, 同意: boolean
     // 12-10 补：项目已结束（含丢单 / 线索流失 / 异常、合并后的重复线索）时批同意一律作废：清掉这行并说原因；拒绝照常
     if (同意 && m.project.result) {
       await 看全部(() => tx.projectMember.deleteMany({ where: { id: m.id, inviteStatus: 入组申请状态 } }));
-      return { ok: false as const, 已清掉: true as const, error: "这个项目已经结束了，这条入组申请已作废；需要的话请对方在进行中的项目上再申请" };
+      return { ok: false as const, 已清掉: true as const, error: await 入组结束话(tx, m.projectId, "这个项目已经结束了，这条入组申请已作废；需要的话请对方在进行中的项目上再申请", "这条入组申请已作废；需要的话请对方在并入后的项目上再申请") };
     }
     if (同意 && !(await 在职(tx, m.userId))) return { ok: false as const, error: "申请的人已经停用了，不能批准" };
     if (同意 && !有教练身份({ id: m.userId }, org)) {

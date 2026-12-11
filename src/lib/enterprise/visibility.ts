@@ -381,6 +381,7 @@ async function 算原(db: PrismaClient, id: string | null, 旗: { 创建人读?:
   // 只能看的那些客户的编号：新建前、改客户前按这份判（钩子里不能现查）
   const 别人的 = new Set<string>([...组员只读, ...线建只读, ...创建只读]);
   const 读 = 范围.读;
+  const 虚线客户 = new Set<string>();
   if (读) {
     const 那些 = await db.customer.findMany({
       // 企业版不认渠道负责人（11-04，同 team-scope 可见客户）
@@ -391,7 +392,15 @@ async function 算原(db: PrismaClient, id: string | null, 旗: { 创建人读?:
     // 读范围可达全公司（约 8.6 万客户），不给客户整批带项目关联：只查「写范围内的人负责的项目」拿客户编号集合再比（审后建议 1）
     const 自己项目客户 = new Set<string>();
     for (const r of await 分段查(范围.写, (段) => db.project.findMany({ where: { ownerId: { in: 段 }, deletedAt: null }, select: { customerId: true } }))) if (r.customerId) 自己项目客户.add(r.customerId);
-    for (const c of 那些) if (!看得到(c, 范围.写) && !自己项目客户.has(c.id)) 别人的.add(c.id);
+    // 虚线下属（含其实线下属）负责的那批单独记一份：团队只在这批客户下拦建项目（P-看-01），组员 / 线建 / 创建人 / 市场 / 兼管理员读全员不并入
+    const 虚线人 = new Set<string>();
+    for (const d of 虚线下属(org, id)) for (const x of [d, ...实线下属(org, d)]) 虚线人.add(x);
+    for (const c of 那些) {
+      if (!看得到(c, 范围.写) && !自己项目客户.has(c.id)) {
+        别人的.add(c.id);
+        if (虚线人.has(c.salesOwnerId)) 虚线客户.add(c.id);
+      }
+    }
   }
   const [并入, 并入项目] = 市场.length ? await Promise.all([并入留下客户(db, 市场), 并入留下项目(db, 市场)]) : [[], []];
   if (市场.length) {
@@ -419,6 +428,7 @@ async function 算原(db: PrismaClient, id: string | null, 旗: { 创建人读?:
   return {
     我: 范围.写, 本人: id, 互看: false, 别人的, 全拦: true, 话, ...线索,
     ...(教练看全部({ id }, org) ? { 教练: true } : {}),
+    ...(虚线客户.size ? { 虚线客户 } : {}),
     ...(读 ? { 读 } : {}),
     ...(市场.length ? { 市场 } : {}),
     ...(并入.length ? { 市场并入: 并入 } : {}),
