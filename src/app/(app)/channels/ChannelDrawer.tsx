@@ -81,11 +81,13 @@ export default function ChannelDrawer({ row, 同名分布, 不问归属, 先录 
       if (e.key !== "Escape" || e.isComposing || e.defaultPrevented) return;
       const t = e.target as HTMLElement | null;
       if (t?.closest?.("[aria-expanded='true']") || document.querySelector(".ant-select-open, .ant-picker-dropdown:not(.ant-picker-dropdown-hidden)")) return;
+      // 捕获阶段先收、并拦住往下传：否则 set录 的重渲染在微任务里先把抽屉的 keyboard 翻成 true，后面的抽屉自己的 Esc 监听就把整个抽屉关了
+      e.stopPropagation();
       form.resetFields();
       set录(false);
     };
-    window.addEventListener("keydown", 按);
-    return () => window.removeEventListener("keydown", 按);
+    window.addEventListener("keydown", 按, true);
+    return () => window.removeEventListener("keydown", 按, true);
   }, [录, form]);
 
   const 读 = useCallback(async () => {
