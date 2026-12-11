@@ -49,6 +49,17 @@ const 公海客户带项目 = async (客户标签: string, 项目标签们: stri
   }
   return { c, 项目们 };
 };
+/** 客户不在客户公海（归外贸销售以外的人，这里归内贸销管），名下挂几个线索公海项目：单独领项目用 */
+const 线索公海项目们 = async (标签们: string[]) => {
+  序号 += 1;
+  const c = await prisma.customer.create({ data: { name: `客户${序号}`, phone: `138${String(序号).padStart(8, "0")}`, salesOwnerId: 内贸销管.id, bizLine: "内贸" } });
+  const 出: { id: string; 标签: string }[] = [];
+  for (const 标签 of 标签们) {
+    const p = await prisma.project.create({ data: { name: `线索公海项目${序号}-${标签}`, customerId: c.id, ownerId: "", creatorId: 内贸销管.id, pooledAt: new Date(), bizLine: 标签 } });
+    出.push({ id: p.id, 标签 });
+  }
+  return 出;
+};
 const 项目在公海 = async (id: string) => !!(await prisma.project.findUniqueOrThrow({ where: { id } })).pooledAt;
 const 在客户公海 = async (id: string) => !!(await prisma.customerPool.findUnique({ where: { customerId: id } }));
 
@@ -81,8 +92,7 @@ describe("① 领取：开关开时只能领本线公海", () => {
   });
   it("开：领别线公海项目被拦；本线项目领得到；没设业务线的人不限", async () => {
     await 设开关(true);
-    const { 项目们 } = await 公海客户带项目("内贸", ["外贸", "内贸"]);
-    const [外项, 内项] = 项目们;
+    const [外项, 内项] = await 线索公海项目们(["外贸", "内贸"]);
     const r = await 以(内贸销售, () => 领取公海项目(内贸销售, 外项.id));
     expect(r).toMatchObject({ ok: false, error: expect.stringContaining("不是内贸线的") });
     expect(await 项目在公海(外项.id)).toBe(true);
@@ -92,8 +102,8 @@ describe("① 领取：开关开时只能领本线公海", () => {
   it("关（默认）：别线客户、别线项目照旧能领（与没有这条之前一致）", async () => {
     const 别 = await 公海客户带项目("外贸", ["外贸"]);
     expect(await 以(内贸销售, () => 领取([别.c.id]))).toMatchObject({ ok: true, updated: 1 });
-    const { 项目们 } = await 公海客户带项目("内贸", ["外贸"]);
-    expect((await 以(内贸销售, () => 领取公海项目(内贸销售, 项目们[0].id))).ok).toBe(true);
+    const [外项] = await 线索公海项目们(["外贸"]);
+    expect((await 以(内贸销售, () => 领取公海项目(内贸销售, 外项.id))).ok).toBe(true);
   });
 });
 
