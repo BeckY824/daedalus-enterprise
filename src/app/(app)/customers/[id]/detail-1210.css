@@ -1,0 +1,29 @@
+/* UI-11（12-10，2-二-2a/b/c/e）：客户详情页级样式。热点文件 globals.css / styles/* 不动，这里只放本页补丁，选择器带 :root:root 压过 styles/* 里同名规则 */
+
+/* 2a 步骤条：右端出口是 sticky 叠在节点排上的一格，节点排右缘那段渐隐会把出口的字也淡掉（「出口被裁」）。
+   出口左边接一小段和槽同色的渐隐垫片，替代整排右缘的渐隐；当前步骤（带「已停留 N 天」）居中时右端让出出口的宽，见 ProjectStages.tsx */
+:root:root .proj-stage-nodes.fade-r:has(> .proj-stage-exit) { -webkit-mask-image: none; mask-image: none; }
+:root:root .proj-stage-nodes.fade-l.fade-r:has(> .proj-stage-exit) { -webkit-mask-image: linear-gradient(90deg, transparent 0, black var(--edge-fade), black 100%); mask-image: linear-gradient(90deg, transparent 0, black var(--edge-fade), black 100%); }
+:root:root .proj-stage-nodes > .proj-stage-exit::before { content: ""; position: absolute; top: 0; bottom: 0; right: 100%; width: var(--edge-fade); background: linear-gradient(90deg, transparent, var(--hover)); pointer-events: none; }
+:root:root .proj-stage-nodes > .proj-stage-exit { position: sticky; }
+
+/* 2b 待办两组：我的待办 / 同事计划，一行表头，点了折叠 */
+.cd-tgrp-h { display: flex; align-items: center; gap: 6px; width: 100%; min-width: 0; height: 28px; padding: 0; border: 0; background: none; cursor: pointer; color: var(--ink-soft); font-size: var(--fs-note); font-weight: 600; text-align: left; }
+.cd-tgrp-h:hover { color: var(--ink); }
+.cd-tgrp-h:focus-visible { outline: 2px solid var(--brand); outline-offset: 1px; border-radius: var(--r-ctl); }
+.cd-tgrp-c { flex: none; width: 12px; color: var(--text-muted); }
+.cd-tgrp-n { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cd-tgrp-k { flex: none; color: var(--text-muted); font-weight: 400; font-variant-numeric: tabular-nums; }
+.cd-tgrp-b[hidden] { display: none; }
+.cd-tgrp-h ~ .cd-tgrp-h { margin-top: 4px; }
+
+/* 2c 长备注：2 行 + 省略（Apple 审美取舍，原稿「一行」与「除了备注」冲突）；超出的右下「展开」，不是一行的例外只给详情页备注 */
+:root:root .rec-page.ui-v2 .rec-field-clamp:not(.is-open) { -webkit-line-clamp: 2; line-clamp: 2; }
+/* 2c 沟通元信息：关联商机 / 项目名不再被压到 3em；标题先让位（标题自己有省略号），元信息至少留 7em */
+:root:root .rec-tl-head > .rec-tl-title { flex: 0 100 auto; }
+:root:root .rec-tl-head > .rec-tl-order { min-width: 7em; }
+
+/* 2e 新建卡点弹窗「挂在」：已选摘要、下拉候选都是一行省略号，下拉不超出视口 */
+:root:root .pd-blk-on-v .ant-select-selection-item { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+:root:root .pd-blk-pop { max-width: min(480px, calc(100vw - 32px)); }
+:root:root .pd-blk-pop .ant-select-item-option-content { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
