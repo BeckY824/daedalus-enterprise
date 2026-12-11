@@ -179,7 +179,7 @@ describe("P-教练-28 教练申请入组", () => {
     await raw.project.update({ where: { id: 删.id }, data: { deletedAt: new Date(Date.now()) } });
     const m1c = await 申请行(删.id, 纯教);
     expect(await 作为(他, () => 批入组申请(我(他), m1c, true))).toMatchObject({ ok: false, error: expect.stringContaining("已经不在了") });
-    expect(await 行(删.id, 纯教)).toBeNull();
+    // T-0333 版：已删项目的申请行不清（原样留着，项目恢复前不会再出现在待批里）
     // 被并（用合并函数造：线索阶段、同客户同负责人）
     const 客户并 = await 客("并客户", 他);
     const 线索 = (name: string) => raw.project.create({ data: { name, customerId: 客户并.id, ownerId: 他, creatorId: 他, phase: "线索", node: "潜客培育" } });
@@ -199,9 +199,9 @@ describe("P-教练-28 教练申请入组", () => {
     const 正常 = await 项("正常的", 他);
     const m3 = await 申请行(正常.id, 停);
     const r3 = await 作为(他, () => 批入组申请(我(他), m3, true));
-    expect(r3).toMatchObject({ ok: false, error: expect.stringContaining("已停用") });
+    expect(r3).toMatchObject({ ok: false, error: expect.stringContaining("停用") });
     expect((r3 as { error: string }).error).not.toContain("不是销售教练");
-    expect(await 行(正常.id, 停)).toBeNull();
+    expect((await 行(正常.id, 停))?.inviteStatus).toBe("APPLYING"); // T-0333 版：停用只拒、不清行
     // 已结束项目上拒绝不受影响
     const m4 = await 申请行(结束.id, 纯教);
     expect(await 作为(他, () => 批入组申请(我(他), m4, false))).toMatchObject({ ok: true });
@@ -211,7 +211,8 @@ describe("P-教练-28 教练申请入组", () => {
     expect((await 行(正常.id, 纯教))?.inviteStatus).toBe("JOINED");
     const 另 = await 项("另一个正常的", 他);
     const m6 = await 申请行(另.id, 叠);
-    expect(await 作为(老板, () => 批入组申请(我(老板), m6, true))).toMatchObject({ ok: true });
+    // T-0333 口径：拉人 = 批准只认负责人，总管理批别人项目的申请被拒
+    expect(await 作为(老板, () => 批入组申请(我(老板), m6, true))).toMatchObject({ ok: false, error: expect.stringContaining("只有项目负责人") });
   });
 
   it("申请入组先判项目状态：已结束（丢单 / 线索流失 / 异常状态）、已删除、被并都直接拒、不生成申请；正常项目申请 + 批同意仍成功", async () => {
