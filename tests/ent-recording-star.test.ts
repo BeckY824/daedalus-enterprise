@@ -113,6 +113,15 @@ describe("确认（默认 任一位）", () => {
     expect((await 提名(人们.sales, org, 录音, "", 可见)).ok).toBe(false);
     expect(await raw.entScript.count()).toBe(1);
   });
+  it("确认人只看内贸线时，不能把话术放到外贸线；通用 / 自己的线可以", async () => {
+    await raw.entMember.update({ where: { userId: 人们.sales_mgr.id }, data: { line: "内贸" } });
+    const org2 = await 组织();
+    await 提名(人们.other, org2, 录音, "", 可见);
+    const id = (await 星())!.id;
+    expect((await 确认提名(人们.sales_mgr, org2, id, { ...入, bizLine: "外贸" }, 固定时刻, 可见)).ok).toBe(false);
+    expect(await raw.entScript.count()).toBe(0);
+    expect((await 确认提名(人们.sales_mgr, org2, id, { ...入, bizLine: "内贸" }, 固定时刻, 可见)).ok).toBe(true);
+  });
   it("业务线默认取客户的（外贸），确认人可改任一类；和默认不同才留痕", async () => {
     const org = await 组织();
     expect(await 默认业务线(跟进)).toBe("外贸");
