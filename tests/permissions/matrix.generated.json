@@ -209,7 +209,7 @@
       "src/lib/enterprise/follow-perm.ts": "1a9f737eb97babb8",
       "src/lib/enterprise/guide-core.ts": "e9843f3601f6e20b",
       "src/lib/enterprise/guide-who.ts": "d1216733c9c8f51f",
-      "src/lib/enterprise/guide.ts": "255fc3f3f115590d",
+      "src/lib/enterprise/guide.ts": "fba48af9dcd9f2a1",
       "src/lib/enterprise/handover-db.ts": "5c6dfde3504fd77f",
       "src/lib/enterprise/health-run.ts": "aee43646a6a0e4fd",
       "src/lib/enterprise/import-perm.ts": "cd611728d3ccde23",
