@@ -225,7 +225,7 @@
       "src/lib/enterprise/market-transfer.ts": "2920d0c017ac66db",
       "src/lib/enterprise/market-view.ts": "2861c95efb34e745",
       "src/lib/enterprise/market.ts": "35f6eb929941b42c",
-      "src/lib/enterprise/nav.ts": "5709fc0966536059",
+      "src/lib/enterprise/nav.ts": "d966ab2daf700ca5",
       "src/lib/enterprise/notice-sources.ts": "62df539b1e7af253",
       "src/lib/enterprise/objection-guard.ts": "16c0debd265cfed8",
       "src/lib/enterprise/offboard-handover.ts": "0b157446f18e382a",
