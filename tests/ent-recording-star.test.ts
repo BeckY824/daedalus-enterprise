@@ -215,7 +215,7 @@ describe("能否确认 = 勾选的角色 AND 带这条录音的负责人（E-121
     const 全 = ["销售管理", "总管理", "系统管理员"] as const;
     expect(我的确认角色(人们.sales_mgr, org2, 人们.sales.id, 全)).toEqual([]);
     expect(我的确认角色(人们.director, org2, 人们.sales.id, 全)).toContain("总管理");
-    expect(我的确认角色(人们.admin, org2, 人们.sales.id, 全)).toContain("系统管理员");
+    expect(我的确认角色(人们.director, org2, 人们.sales.id, 全)).toContain("系统管理员"); // 账号 ADMIN = 系统管理员
     // 范围外的录音：待确认列表看不到、确认被拒
     const 外录 = await raw.followUp.create({ data: { type: "PHONE", title: "", content: "x", customerId: (await raw.customer.findFirst())!.id, ownerId: 范围外, occurredAt: 固定时刻 } });
     const 外音 = (await raw.attachment.create({ data: { followUpId: 外录.id, name: "外.mp3", mime: "audio/mpeg", size: 10, sha256: "1".repeat(64), userId: 范围外 } })).id;
