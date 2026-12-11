@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { App, Button, Empty, Input, Modal, Select, Tag } from "antd";
 import { PageHead } from "@/components/ui";
 import ListSearch from "@/components/ListSearch";
+import { useFormDraft } from "@/components/FormDraft";
 import type { 场景行, 话术行 } from "@/lib/enterprise/script-lib";
 import { 存新话术, 存话术修改, 删一条话术, 加场景, 改场景, 停场景 } from "./actions";
 
@@ -26,6 +27,11 @@ export default function ScriptLibraryView({
   const [新场景名, 设新场景名] = useState("");
   const [改名, 设改名] = useState<Record<string, string>>({});
 
+  // 长表单默认留草稿（本机、按人、3 天）：新建 / 编辑话术框里的标题和正文
+  const 稿 = useFormDraft({
+    键: 编 ? `话术:${编.id ?? "新建"}` : null, 开: !!编, 值: { 标题: 编?.title ?? "", 正文: 编?.body ?? "" },
+    带回: (v) => 设编((o) => (o ? { ...o, ...(v.标题 !== undefined ? { title: v.标题 } : {}), ...(v.正文 !== undefined ? { body: v.正文 } : {}) } : o)),
+  });
   const 去 = (q: string, scene: string) => {
     const p = new URLSearchParams();
     if (q.trim()) p.set("q", q.trim());
@@ -43,7 +49,7 @@ export default function ScriptLibraryView({
     });
   const 存 = () => {
     if (!编) return;
-    做(() => (编.id ? 存话术修改(编.id, 编.title, 编.body, 编.sceneId) : 存新话术(编.title, 编.body, 编.sceneId)), 编.id ? "已保存" : "已新建", () => 设编(null));
+    做(() => (编.id ? 存话术修改(编.id, 编.title, 编.body, 编.sceneId) : 存新话术(编.title, 编.body, 编.sceneId)), 编.id ? "已保存" : "已新建", () => { 稿.存好了(); 设编(null); });
   };
   const 删 = (r: 行) =>
     modal.confirm({
@@ -73,7 +79,7 @@ export default function ScriptLibraryView({
         <div role="table" aria-label="话术列表">
           <div className="slib-head" role="row"><span>标题</span><span className="slib-hide-m">场景</span><span className="slib-hide-m">来源</span><span className="slib-hide-m">创建人</span><span className="slib-hide-m">更新时间</span></div>
           {行们.map((r) => (
-            <div className="slib-row" role="row" key={r.id} onClick={() => 设看(r)} data-testid="slib-row">
+            <div className="slib-row" role="row" tabIndex={0} key={r.id} onClick={() => 设看(r)} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); 设看(r); } }} data-testid="slib-row">
               <span className="slib-cell" title={r.title}>{r.title}</span>
               <span className="slib-cell slib-hide-m"><Tag>{r.场景名}</Tag></span>
               <span className="slib-cell slib-hide-m">{r.来源}</span>
@@ -95,8 +101,9 @@ export default function ScriptLibraryView({
         </>)}
       </Modal>
 
-      <Modal open={!!编} title={编?.id ? "编辑话术" : "新建话术"} onCancel={() => 设编(null)} onOk={存} okText="保存" cancelText="取消" confirmLoading={忙} destroyOnHidden>
+      <Modal open={!!编} title={编?.id ? "编辑话术" : "新建话术"} onCancel={() => { 稿.丢掉(); 设编(null); }} onOk={存} okText="保存" cancelText="取消" confirmLoading={忙} destroyOnHidden>
         {编 && (<>
+          {稿.提示}
           <label className="slib-form-field">标题<Input value={编.title} maxLength={40} onChange={(e) => 设编({ ...编, title: e.target.value })} data-testid="slib-title" /></label>
           <label className="slib-form-field">场景<Select className="slib-select-full" value={编.sceneId ?? ""} onChange={(v) => 设编({ ...编, sceneId: v || null })} options={[{ value: "", label: "未分类" }, ...场景们.map((s) => ({ value: s.id, label: s.name }))]} /></label>
           <label className="slib-form-field">话术正文<Input.TextArea rows={7} maxLength={2000} showCount value={编.body} onChange={(e) => 设编({ ...编, body: e.target.value })} data-testid="slib-text" /></label>

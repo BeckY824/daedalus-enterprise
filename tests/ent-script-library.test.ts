@@ -21,7 +21,7 @@ type 人 = { id: string; role: string };
 const 角色们 = ["director", "sales_mgr", "sales", "coach", "admin", "marketing_mgr"] as const;
 const 人们: Record<string, 人> = {};
 let 还原: (() => void) | null = null;
-const 固定时刻 = new Date(Date.UTC(2099, 0, 2, 3, 4, 5));
+const 固定时刻 = new Date(1_000_000_000_000);
 
 async function 组织() {
   return 读组织于(raw as never);
