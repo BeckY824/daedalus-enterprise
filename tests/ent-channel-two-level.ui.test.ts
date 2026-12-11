@@ -114,7 +114,7 @@ for (const width of [1024, 1280, 1366]) {
       expect(首行.some((t) => t.includes("2") && t.trim() === "2")).toBe(true);
       // 历史渠道、已停用两个标签都在格里、一行、点得中
       const 标签 = page.locator(".chan-list .ant-table-tbody .chan-tags .ant-tag");
-      expect(await 标签.allInnerTexts()).toEqual(["历史渠道", "已停用"]);
+      expect(await 标签.allInnerTexts()).toEqual(["历史专用", "已停用"]);
       const 标签量 = await 标签.evaluateAll((els) => els.map((el) => {
         const r = el.getBoundingClientRect(); const td = el.closest("td")!.getBoundingClientRect();
         return r.left >= td.left - 0.5 && r.right <= td.right + 0.5 && r.height < 30;

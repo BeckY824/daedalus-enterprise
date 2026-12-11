@@ -27,7 +27,7 @@ import { RosterNote } from "./RosterNote";
 import { 拼全称, 拆来源, 全称上限, 显示产出比分布, 产出比分布, 数字链接, 名单段, 到达口径键, 不点开键, 有效线索显示, 已流失话, 已流失公式, type 渠道统计, type 转化 } from "@/lib/enterprise/channel-stats";
 import { 转化率字 } from "../overview/funnel";
 import OptionInput from "@/components/OptionInput";
-import { 子渠道名, 子渠道提示, 主渠道名上限, 按主渠道汇总, 只有主渠道的, 渠道启用, type 主渠道行, type 主渠道汇总 } from "@/lib/enterprise/channel-main-core";
+import { 子渠道名, 子渠道提示, 主渠道名上限, 按主渠道汇总, 只有主渠道的, 渠道启用, 是历史渠道, type 主渠道行, type 主渠道汇总 } from "@/lib/enterprise/channel-main-core";
 import MainChannels, { MainChannelEdit, 主渠道编辑初值, type 主渠道编辑中 } from "./MainChannels";
 import ChannelDrawer from "./ChannelDrawer";
 import ChannelDash from "./ChannelDash";
@@ -78,6 +78,8 @@ export type 渠道行 = {
    * 列表、筛选、详情也一起算「已停用」——原来只看子渠道自己的开关，同一个渠道列表写启用、「主渠道」里写已停用（11-17 客户报）
    */
   主停用?: boolean;
+  /** 挂在「历史渠道」主渠道下（E-1186）：不进按渠道分组的统计，列表里标「历史专用」、统计列「—」、看板不摆 */
+  历史专用?: boolean;
 };
 type Row = 渠道行;
 
@@ -518,7 +520,12 @@ export default function ChannelsView({
       */
       title: "渠道", key: "name", dataIndex: "name", width: 名列宽, 常驻: true,
       render: (v: string, r) => (
-        <button type="button" className="link-plain link-strong chan-name" title={v} onClick={() => 看详情(r.id)}>{v}</button>
+        r.历史专用 ? (
+          <span className="chan-tags" style={{ display: "flex", alignItems: "center", flexWrap: "nowrap", minWidth: 0, maxWidth: "100%" }}>
+            <button type="button" className="link-plain link-strong chan-name chan-shrink" title={v} onClick={() => 看详情(r.id)}>{v}</button>
+            <Tag style={{ margin: 0, flex: "none" }} title="历史专用：只承载历史客户，不进按渠道的统计">历史专用</Tag>
+          </span>
+        ) : <button type="button" className="link-plain link-strong chan-name" title={v} onClick={() => 看详情(r.id)}>{v}</button>
       ),
     },
     {
@@ -560,7 +567,7 @@ export default function ChannelsView({
     {
       title: <Tooltip title="从创建日期到结束日期；没填结束日期就算到今天">累计运营天数</Tooltip>, 列名: "累计运营天数", key: "累计运营天数", width: 116, align: "right", 默认: false,
       sorter: (a, b2) => 统计(a).累计运营天数 - 统计(b2).累计运营天数,
-      render: (_: unknown, r: Row) => <span className="chan-num nowrap">{统计(r).累计运营天数} 天</span>,
+      render: (_: unknown, r: Row) => (r.历史专用 ? 无 : <span className="chan-num nowrap">{统计(r).累计运营天数} 天</span>),
     },
     ...(不问归属 ? [] : [{ title: "负责人", key: "channelOwnerName", dataIndex: "channelOwnerName", width: 120, render: (v: string) => <UserCell name={v} size={24} /> }]),
     { title: "结束日期", key: "endDate", dataIndex: "endDate", width: 112, 默认: false, render: (v: string | null) => (v ? <span className="nowrap">{fmtDate(v)}</span> : 无) },
@@ -662,7 +669,7 @@ export default function ChannelsView({
           ) : (
             <span className="chan-name" style={{ minWidth: 0 }} title={`${v}（还没挂到主渠道上）`}>{v}</span>
           )}
-          {r.历史 && <Tag style={{ margin: 0, flex: "none" }} title="历史渠道：只承载历史客户，新数据不能选">历史渠道</Tag>}
+          {r.历史 && <Tag style={{ margin: 0, flex: "none" }} title="历史专用：只承载历史客户，新数据不能选，也不进按渠道的统计">历史专用</Tag>}
           {!r.active && <Tag style={{ margin: 0, flex: "none" }}>已停用</Tag>}
         </span>
       ),
@@ -742,7 +749,7 @@ export default function ChannelsView({
   /* 看板 + 下面一行写明列表按哪一段算（2D）：看板可能很高，滚到列表时看不到看板上的档，这一行贴着表格说 */
   const 看板块 = 看板底数 && rows.length > 0 ? (
     <>
-      <ChannelDash 渠道们={rows} 底数={看板底数} 主渠道们={主渠道们} 按主看={两层 && 按主看} 段={看板段} 期={期} 改期={set期} 改忙={set看板忙} 公海={公海} 筛了负责人={Boolean(ownerId)} 能录={能录} 看详情={看详情} 口径={口径进看板 ? 看板口径 : undefined} />
+      <ChannelDash 渠道们={rows.filter((r) => !r.历史专用)} 底数={看板底数} 主渠道们={主渠道们.filter((m) => !是历史渠道(m.category))} 按主看={两层 && 按主看} 段={看板段} 期={期} 改期={set期} 改忙={set看板忙} 公海={公海} 筛了负责人={Boolean(ownerId)} 能录={能录} 看详情={看详情} 口径={口径进看板 ? 看板口径 : undefined} />
       {/* 设计语言 C-A2 · C3：统计说明并进表格卡头「渠道（N）· 统计：本月 · …」，时段换了跟着写；
           按哪种时间算那句长话进「?」悬停（触屏点开） */}
       <div className="chan-period-note chan-list-head" data-testid="chan-period-note">
