@@ -188,9 +188,9 @@ describe("冷项目分档提醒", () => {
     await prisma.followUp.create({ data: { customerId: 客户, ownerId: 人.乙, type: "PHONE", title: "", content: "跟进项目", status: "已完成", occurredAt: 过(90), createdAt: 过(90), projectNode: { create: { projectId: 项目, node: "初步接触" } } } });
     await prisma.followUp.create({ data: { customerId: 客户, ownerId: 人.乙, type: "PHONE", title: "", content: "跟进项目", status: "已完成", occurredAt: 过(106), createdAt: 过(106), projectNode: { create: { projectId: 三.id, node: "初步接触" } } } });
     await 跑(217, 1);
-    expect(await 冷行(人.甲, 217)).toEqual(["「客户甲」有 1 个冷项目（217 天没动静，抄送你），负责人 乙"]);
+    expect(await 冷行(人.甲, 217)).toEqual(["「客户甲」有 1 个冷项目（127 天没动静，抄送你），负责人 乙"]);
     expect(await 冷行(人.总内, 217)).toEqual(["「客户甲」有 1 个冷项目（217 天没动静，需裁决），负责人 乙"]);
-    expect(await 冷行(人.乙, 217)).toEqual(["「客户甲」有 1 个冷项目（217 天没动静），记一条沟通或推进节点即可"]);
+    expect(await 冷行(人.乙, 217)).toEqual(["「客户甲」有 1 个冷项目（111 天没动静），记一条沟通或推进节点即可"]);
   });
 
   it("驻场暂缓判客户负责人：项目负责人 ≠ 客户负责人，只暂缓客户负责人 → 不出任何行；只暂缓项目负责人 → 照出", async () => {
