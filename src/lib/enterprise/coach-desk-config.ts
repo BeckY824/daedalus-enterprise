@@ -8,7 +8,7 @@
  */
 import { recordAudit, type Actor } from "@/lib/audit";
 import { getSetting, setSetting } from "@/lib/settings";
-import { 新功能开着, 能力, 能力表 } from "@/lib/capability";
+import { 新功能开着, 授权允许, 能力表 } from "@/lib/capability";
 import { 写能力开关, 载入能力开关, 能力键前缀 } from "@/lib/capability-store";
 import { 权限组织, 读组织 } from "./org";
 import { 能看教练台 } from "./coach-desk";
@@ -19,7 +19,7 @@ import { 开关键, 配置键, 解读配置, 规整整份, 触发键们, 触发�
 type 人 = Actor & { role: string };
 
 /** 这个功能在本部署可用（企业版 + 授权层放行）：本文件统一从这一处问；开不开另看 教练台开着 */
-const 版本可用 = () => 能力(能力表.主管工作台);
+const 版本可用 = () => 授权允许(能力表.主管工作台); // 新增类 key 不许经 能力() 读（capability-new-key-guard）；授权允许 = 企业版 + 授权层，不看开关
 
 export async function 教练台开着(): Promise<boolean> {
   if (!版本可用()) return false;
