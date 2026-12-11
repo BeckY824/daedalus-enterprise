@@ -11,6 +11,7 @@ import { prisma } from "@/lib/prisma";
 import { 不在了 } from "@/lib/not-there";
 import { 新功能开着, 能力表 } from "@/lib/capability";
 import { 读组织 } from "@/lib/enterprise/org";
+import { 读线部门 } from "@/lib/enterprise/assign-eta";
 import { 认附件父记录 } from "@/app/api/attachments/access";
 import {
   读按钮状态, 提名, 撤销提名, 驳回提名, 确认提名, 查待确认, 读确认设置, 存确认设置,
@@ -86,7 +87,7 @@ export async function 确认录音提名(starId: string, title: string, body: st
   try {
     const g = await 门(true);
     if (!g.ok) return { ok: false, error: g.错 };
-    const r = await 确认提名(g.me, g.org, 文(starId), { title: 文(title), body: 文(body), sceneId: typeof sceneId === "string" && sceneId ? sceneId : null, bizLine: typeof bizLine === "string" && bizLine ? bizLine : null }, new Date(), 可见);
+    const r = await 确认提名(g.me, g.org, 文(starId), { title: 文(title), body: 文(body), sceneId: typeof sceneId === "string" && sceneId ? sceneId : null, bizLine: typeof bizLine === "string" && bizLine ? bizLine : null }, new Date(), 可见, await 读线部门());
     if (!r.ok) return r;
     revalidatePath("/script-library");
     return { ok: true, 已入库: r.已入库 };
