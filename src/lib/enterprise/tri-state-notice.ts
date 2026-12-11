@@ -36,7 +36,7 @@ import { 找条线总管理, 找直属上级, 本人在职, 原负责人上级, 
 import { 在一轮里, 记或发, 列项, type 一轮, type 汇总种 } from "./digest-round";
 import { 企业版 } from "./switch";
 import { 隔几天 } from "./pending-claim-remind-core";
-import { 冷项目分档, 冷项目行文字, type 冷项目收件, type 冷项目行 } from "./cold-project-remind";
+import { 冷项目分档, 冷项目行文字, 冷项目行排序, type 冷项目收件, type 冷项目行 } from "./cold-project-remind";
 import { getBusiness } from "@/lib/business";
 
 export const 三态提醒时刻 = { 时: 8, 分: 0 } as const;
@@ -84,7 +84,7 @@ export function 汇总文字(条们: readonly 条[], org名: (id: string) => str
   const 行 = 排.slice(0, 30).map((x) => `「${x.名}」${类叫法[x.事由]}${x.第几次 ? `（第 ${x.第几次} 次提醒）` : ""}，负责人 ${org名(x.负责人)}${x.历史不算 ? `。${历史不算话(x.历史不算, 收件人 === undefined || x.负责人 === 收件人)}` : ""}`);
   if (排.length > 30) 行.push(`……另有 ${排.length - 30} 家，到客户列表按状态筛`);
   if (冷) {
-    const 冷行 = [...冷总.map((x) => 冷项目行文字(x, "总管", org名, 冷.天数)), ...冷上.map((x) => 冷项目行文字(x, "上级", org名, 冷.天数)), ...冷代.map((x) => 冷项目行文字(x, "代收", org名, 冷.天数)), ...冷负.map((x) => 冷项目行文字(x, "负责", org名, 冷.天数))];
+    const 冷行 = 冷项目行排序([...冷总.map((x) => ({ 行: x, 档: "总管" as const })), ...冷上.map((x) => ({ 行: x, 档: "上级" as const })), ...冷代.map((x) => ({ 行: x, 档: "代收" as const })), ...冷负.map((x) => ({ 行: x, 档: "负责" as const }))]).map((x) => 冷项目行文字(x.行, x.档, org名));
     行.push(...冷行.slice(0, 30));
     if (冷行.length > 30) 行.push(`……另有 ${冷行.length - 30} 行冷项目，到客户详情的项目页签看`);
   }
