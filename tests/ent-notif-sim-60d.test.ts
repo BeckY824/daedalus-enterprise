@@ -13,6 +13,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import zlib from "node:zlib";
 
 vi.mock("@/lib/sync/client", () => ({ 读团队: () => null }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
@@ -235,7 +236,7 @@ describe("通知确定性仿真：60 天", () => {
     if (!fs.existsSync(文件)) {
       const 暂存 = path.join(os.tmpdir(), "notif-sim-golden.txt");
       fs.writeFileSync(暂存, 一.文);
-      throw new Error(`golden 文件不存在：新文本已写到 ${暂存}，拷成 tests/golden/notif-sim-60d.txt。\n==全文开始==\n${一.文}\n==全文结束==\n控制台（去重，不含补跑日志；一次性警告两遍里只第一遍有，所以不进 golden）：${[...new Set(一控台.filter((x) => !x.startsWith("log:[定时补跑]")).map((x) => 去噪(x)))].slice(0, 20).join(" ‖ ") || "无"}\n摘要：通知 ${一.行们.length} 条；种类 ${种类们.join("、")}；疑似重复 ${重.length} 组：${重.slice(0, 12).join("；")}。`);
+      throw new Error(`golden 文件不存在：新文本已写到 ${暂存}，拷成 tests/golden/notif-sim-60d.txt。\n==全文 gzip+base64（mini 日志每例只留 30 行，所以压成几行；解码：base64 -d | gunzip）==\n${(zlib.gzipSync(一.文).toString("base64").match(/.{1,1500}/g) ?? []).join("\n")}\n==结束==\n控制台（去重，不含补跑日志；一次性警告两遍里只第一遍有，所以不进 golden）：${[...new Set(一控台.filter((x) => !x.startsWith("log:[定时补跑]")).map((x) => 去噪(x)))].slice(0, 20).join(" ‖ ") || "无"}\n摘要：通知 ${一.行们.length} 条；种类 ${种类们.join("、")}；疑似重复 ${重.length} 组：${重.slice(0, 12).join("；")}。`);
     }
     expect(一.文).toBe(fs.readFileSync(文件, "utf8"));
   }, 280_000);
