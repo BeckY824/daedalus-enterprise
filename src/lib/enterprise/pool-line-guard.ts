@@ -17,6 +17,7 @@ import type { 业务线 } from "@/lib/sync/dept-policy";
 import { 客户属线条件, 客户说不清线, 项目属线条件, 项目说不清线 } from "./line-viewer";
 import { 看全部 } from "@/lib/team-scope";
 import { 按主键取没删的 } from "./soft-delete-core";
+import { 公海按线开着 } from "./pool-by-line-switch";
 
 import { 客户显名, 显名列 } from "./customer-title";
 import { 公海名打码 } from "./phone-mask";
@@ -85,4 +86,16 @@ export async function 公海按线拦(
   const 线 = 公海操作限线(me, org);
   if (!线) return null;
   return 别线话(await 公海别线的(db, me, org, ids), 线, 动作);
+}
+
+/**
+ * 领取按线（P-公海-21「本线能看能领」）：「公海按业务线」开着时，销售领公海客户 / 项目只能领本线的，别线的整批不领（别线详情页只读，领取按钮也不给）。
+ * 关着、不限线的人（系统管理员、没设业务线）回 null，与没有这条之前一样。判线同 公海按线拦（判不出线的放行，X-189 未决）。
+ * 分配 / 撤销分配 / 标无效 / 恢复有效的拦截不看开关，照旧走 公海按线拦（P-公海-07）。
+ */
+export async function 公海领取按线拦(
+  db: 库, me: 谁, org: 组织 | null, ids: { 客户?: readonly string[]; 项目?: readonly string[] },
+): Promise<string | null> {
+  if (!企业版() || !(await 公海按线开着())) return null;
+  return 公海按线拦(db, me, org, ids, "领取");
 }
