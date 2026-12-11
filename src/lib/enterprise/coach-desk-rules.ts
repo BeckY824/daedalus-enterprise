@@ -41,7 +41,8 @@ export const 默认触发配置: Readonly<触发配置> = {
 export const 天数最小: Record<触发键, number> = { noContact: 1, nextOverdue: 1, nodeStuck: 1, topicNoReply: 1, blockerOver: 0 };
 export const 天数最大 = 365;
 export const 配置键 = "coach.desk.rules.v1";
-export const 开关键 = "coach.desk.enabled";
+/** 功能开关 = 能力 key（库里存成 Setting「enterprise.cap.coach-desk」，见 capability-store） */
+export const 开关键 = "coach-desk";
 
 const 天毫秒 = 24 * 3600 * 1000;
 

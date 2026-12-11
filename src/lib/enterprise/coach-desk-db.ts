@@ -53,14 +53,19 @@ export async function 读教练台(me: 谁 & { name?: string }, 现在: Date = n
   const 卡点们: (卡点事实 & { 影响: string; 建于: Date })[] = [];
   const 主题们: 主题事实[] = [];
   if (ids.length) {
+    // 每个项目取生效时刻最晚的前 20 条再在内存里挑「不晚于现在」的第一条：晚于现在的（填了未来日期的补录等）只排除，不连累真正最近的那条
     const 行 = await 分段查(ids, (段) => defaultClient.$queryRawUnsafe<{ pid: string; t: unknown }[]>(
-      `SELECT fp."projectId" AS pid, MAX(${沟通生效时刻SQL("f")}) AS t FROM "FollowUpProject" fp JOIN "FollowUp" f ON f.id = fp."followUpId"
-       WHERE fp."projectId" IN (${段.map(() => "?").join(", ")}) AND f."deletedAt" IS NULL AND f."type" NOT IN ('TASK', 'REMIND') GROUP BY fp."projectId"`,
+      `SELECT pid, t FROM (SELECT fp."projectId" AS pid, ${沟通生效时刻SQL("f")} AS t,
+         ROW_NUMBER() OVER (PARTITION BY fp."projectId" ORDER BY ${沟通生效时刻SQL("f")} DESC, f.id DESC) AS rn
+       FROM "FollowUpProject" fp JOIN "FollowUp" f ON f.id = fp."followUpId"
+       WHERE fp."projectId" IN (${段.map(() => "?").join(", ")}) AND f."deletedAt" IS NULL AND f."type" NOT IN ('TASK', 'REMIND')) WHERE rn <= 20`,
       ...段,
     ));
     for (const r of 行) {
       const t = 转时刻(r.t);
-      if (t && t.getTime() <= 现在.getTime()) 最近沟通.set(r.pid, t);
+      if (!t || t.getTime() > 现在.getTime()) continue;
+      const 旧 = 最近沟通.get(r.pid);
+      if (!旧 || t.getTime() > 旧.getTime()) 最近沟通.set(r.pid, t);
     }
     // 进入当前节点的时刻 = 最近一次「改到当前节点」的日志；没有（建档就在这个节点）用建档时刻
     const 节点行 = (await 分段查(ids, (段) => defaultClient.projectNodeLog.findMany({ where: { projectId: { in: 段 }, kind: "node" }, select: { projectId: true, toNode: true, at: true } }))).sort((a, b) => b.at.getTime() - a.at.getTime());

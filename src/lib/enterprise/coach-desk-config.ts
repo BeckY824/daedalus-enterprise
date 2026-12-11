@@ -1,13 +1,15 @@
 /**
  * 主管工作台的开关和触发规则设置（二阶段 6.3，E-1201 第二条）。存 Setting 表，不加迁移：
- *   coach.desk.enabled   整个功能开关（企业开关，默认关；与话术库的开关分开）。关 = 页面 404、左栏不出现、动作不收
+ *   enterprise.cap.coach-desk  整个功能开关 = 能力 key「coach-desk」（lib/capability-data.ts，新增类、现状放行、默认关；与话术库的开关分开）。
+ *                              读用 新功能开着()（企业版 + 授权层 + 显式 true），写用 写能力开关()。关 = 页面 404、左栏不出现、动作不收
  *   coach.desk.rules.v1  五条触发规则 { 键: { 开, 天数 } }；没存 / 缺哪条补哪条默认（coach-desk-rules.ts）
  * 谁能改：能改后台设置的人（系统管理员；勾了「不管设置」的不行；切换视图中只读）。每次改写一条审计（前后值）。
  * 没变化不写、不留痕。
  */
 import { recordAudit, type Actor } from "@/lib/audit";
 import { getSetting, setSetting } from "@/lib/settings";
-import { 企业版 } from "./switch";
+import { 新功能开着, 能力, 能力表 } from "@/lib/capability";
+import { 写能力开关, 载入能力开关, 能力键前缀 } from "@/lib/capability-store";
 import { 权限组织, 读组织 } from "./org";
 import { 能看教练台 } from "./coach-desk";
 import { 能改后台设置 } from "./permissions";
@@ -16,12 +18,13 @@ import { 开关键, 配置键, 解读配置, 规整整份, 触发键们, 触发�
 
 type 人 = Actor & { role: string };
 
-/** 只有企业版有这个功能：本文件统一从这一处问 */
-const 版本可用 = () => 企业版();
+/** 这个功能在本部署可用（企业版 + 授权层放行）：本文件统一从这一处问；开不开另看 教练台开着 */
+const 版本可用 = () => 能力(能力表.主管工作台);
 
 export async function 教练台开着(): Promise<boolean> {
   if (!版本可用()) return false;
-  return (await getSetting<unknown>(开关键)) === true;
+  await 载入能力开关().catch(() => {}); // 进程缓存最多滞后 3 秒：这里先刷到最新，页面 / 动作 / 左栏才不读到旧开关
+  return 新功能开着(能力表.主管工作台);
 }
 
 export async function 读触发配置(): Promise<触发配置> {
@@ -46,7 +49,7 @@ export async function 读教练台设置(me: 人): Promise<教练台设置概况
 }
 
 async function 能改(me: 人): Promise<string | null> {
-  if (!版本可用()) return "只有企业版能用";
+  if (!版本可用()) return "这个功能没有开通";
   if (!能改后台设置(me, await 权限组织())) return "只有系统管理员能改";
   if (await 正在切换视图()) return "切换视图中不能改";
   return null;
@@ -59,8 +62,8 @@ export async function 设教练台开关(me: 人, 开: unknown): Promise<结果>
   if (typeof 开 !== "boolean") return { ok: false, error: "开关只能是开或关" };
   const 旧 = await 教练台开着();
   if (旧 !== 开) {
-    await setSetting(开关键, 开);
-    await recordAudit({ user: me, action: "update", entity: "Setting", entityId: 开关键, summary: `主管工作台${开 ? "打开" : "关闭"}`, detail: { 前: 旧, 后: 开 } });
+    await 写能力开关(能力表.主管工作台, 开);
+    await recordAudit({ user: me, action: "update", entity: "Setting", entityId: 能力键前缀 + 开关键, summary: `主管工作台${开 ? "打开" : "关闭"}`, detail: { 前: 旧, 后: 开 } });
   }
   return { ok: true, 概况: await 概况of(me) };
 }

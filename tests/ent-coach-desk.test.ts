@@ -36,6 +36,7 @@ import { defaultClient as raw } from "@/lib/prisma";
 import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 规则 } from "@/lib/enterprise/rules";
 import { invalidateSettingsCache } from "@/lib/settings";
+import { 能力键前缀, 清能力缓存 } from "@/lib/capability-store";
 import { 读教练台 } from "@/lib/enterprise/coach-desk-db";
 import { 教练台开着, 教练台入口of, 设教练台开关, 设触发配置, 读触发配置 } from "@/lib/enterprise/coach-desk-config";
 import { 配置键, 开关键, 复制默认 } from "@/lib/enterprise/coach-desk-rules";
@@ -57,7 +58,8 @@ let 乙项目: string;
 let 丙项目: string;
 
 const 存 = async (key: string, v: unknown) => { await raw.setting.upsert({ where: { key }, update: { value: JSON.stringify(v) }, create: { key, value: JSON.stringify(v) } }); invalidateSettingsCache(); };
-const 开 = () => 存(开关键, true);
+const 开关库键 = 能力键前缀 + 开关键;
+const 开 = async () => { await 存(开关库键, true); 清能力缓存(); };
 const 人们 = async (r: 谁) => { const d = await 读教练台(当(r), 现在); return d ? d.行们.map((x) => x.名).sort() : null; };
 
 async function 建() {
@@ -99,7 +101,7 @@ async function 建() {
 }
 
 beforeAll(() => { process.env.CRM_ENTERPRISE = "1"; delete process.env.DESKTOP_LOCAL; }, 60_000);
-beforeEach(async () => { await 建(); });
+beforeEach(async () => { 清能力缓存(); await 建(); });
 afterAll(async () => {
   delete process.env.CRM_ENTERPRISE;
   忘掉企业版范围();
@@ -192,6 +194,18 @@ describe("命中、理由、卡点和下一步", () => {
     const 键 = (await 读教练台(当("老板"), 现在))!.行们.find((x) => x.名 === "甲")!.项目们[0].命中.map((x) => x.键);
     expect(键).toEqual(["nextOverdue"]);
   });
+  it("晚于现在的沟通只被排除、不连累真正最近的一条：理由按 10 天前那条算，不说「还没沟通过」", async () => {
+    const 客户 = (await raw.project.findUniqueOrThrow({ where: { id: 甲项目 } })).customerId;
+    const 建 = async (时刻: Date) => {
+      const f = await raw.followUp.create({ data: { type: "PHONE", title: "电话", content: "聊了报价", customerId: 客户, ownerId: 人.甲, occurredAt: 时刻, createdAt: 时刻 } });
+      await raw.followUpProject.create({ data: { followUpId: f.id, projectId: 甲项目, node: "线索验证" } });
+    };
+    await 建(前(10 * 天));
+    await 建(new Date(现在.getTime() + 3 * 天));
+    const 命中 = (await 读教练台(当("老板"), 现在))!.行们.find((x) => x.名 === "甲")!.项目们[0].命中.find((x) => x.键 === "noContact")!;
+    expect(命中.理由).toContain("10 天没沟通");
+    expect(命中.理由).not.toContain("还没沟通过");
+  });
   it("关掉的规则不判；后两条打开后能判（待回复主题、超时限卡点）", async () => {
     await 存(配置键, { ...复制默认(), noContact: { 开: false, 天数: 7 }, nodeStuck: { 开: false, 天数: 14 }, topicNoReply: { 开: true, 天数: 3 }, blockerOver: { 开: true, 天数: 0 } });
     const 客户 = (await raw.project.findUniqueOrThrow({ where: { id: 甲项目 } })).customerId;
@@ -219,9 +233,9 @@ describe("设置：谁能改、校验、审计", () => {
   it("系统管理员能改开关和规则；改后读到新值、写审计；没变化不留痕", async () => {
     const r = await 设教练台开关(当("老板"), true);
     expect(r.ok && r.概况.开).toBe(true);
-    expect(await 审计(开关键)).toHaveLength(1);
+    expect(await 审计(开关库键)).toHaveLength(1);
     await 设教练台开关(当("老板"), true);
-    expect(await 审计(开关键)).toHaveLength(1);
+    expect(await 审计(开关库键)).toHaveLength(1);
     const 新 = { ...复制默认(), noContact: { 开: true, 天数: 5 }, topicNoReply: { 开: true, 天数: 3 } };
     const s = await 设触发配置(当("老板"), 新);
     expect(s.ok).toBe(true);
@@ -248,7 +262,7 @@ describe("设置：谁能改、校验、审计", () => {
     expect((await 设触发配置(当("老板"), { ...复制默认(), noContact: { 开: true, 天数: 0 } })).ok).toBe(false);
     expect((await 设触发配置(当("老板"), { noContact: { 开: true, 天数: 7 } })).ok).toBe(false);
     expect((await 设教练台开关(当("老板"), "开" as unknown as boolean)).ok).toBe(false);
-    expect(await raw.setting.count({ where: { key: { in: [配置键, 开关键] } } })).toBe(0);
+    expect(await raw.setting.count({ where: { key: { in: [配置键, 开关库键] } } })).toBe(0);
   });
   it("存的值坏了：只坏的那条回默认，不抛", async () => {
     await 存(配置键, { ...复制默认(), noContact: { 开: true, 天数: -3 }, nodeStuck: { 开: true, 天数: 20 } });
