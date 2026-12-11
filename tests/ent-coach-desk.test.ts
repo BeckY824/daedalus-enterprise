@@ -206,6 +206,18 @@ describe("命中、理由、卡点和下一步", () => {
     expect(命中.理由).toContain("10 天没沟通");
     expect(命中.理由).not.toContain("还没沟通过");
   });
+  it("某项目 25 条未来时刻沟通 + 1 条 10 天前：取到过去那条（不因窗口被未来的占满而误判没沟通）", async () => {
+    const 客户 = (await raw.project.findUniqueOrThrow({ where: { id: 甲项目 } })).customerId;
+    const 建 = async (时刻: Date) => {
+      const f = await raw.followUp.create({ data: { type: "PHONE", title: "电话", content: "聊了报价", customerId: 客户, ownerId: 人.甲, occurredAt: 时刻, createdAt: 时刻 } });
+      await raw.followUpProject.create({ data: { followUpId: f.id, projectId: 甲项目, node: "线索验证" } });
+    };
+    await 建(前(10 * 天));
+    for (let i = 1; i <= 25; i++) await 建(new Date(现在.getTime() + i * 天));
+    const 命中 = (await 读教练台(当("老板"), 现在))!.行们.find((x) => x.名 === "甲")!.项目们[0].命中.find((x) => x.键 === "noContact")!;
+    expect(命中.理由).toContain("10 天没沟通");
+    expect(命中.理由).not.toContain("还没沟通过");
+  });
   it("关掉的规则不判；后两条打开后能判（待回复主题、超时限卡点）", async () => {
     await 存(配置键, { ...复制默认(), noContact: { 开: false, 天数: 7 }, nodeStuck: { 开: false, 天数: 14 }, topicNoReply: { 开: true, 天数: 3 }, blockerOver: { 开: true, 天数: 0 } });
     const 客户 = (await raw.project.findUniqueOrThrow({ where: { id: 甲项目 } })).customerId;
