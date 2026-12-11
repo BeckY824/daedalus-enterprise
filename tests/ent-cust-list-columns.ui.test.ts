@@ -57,11 +57,13 @@ beforeAll(async () => {
     // __多行 = N：真实规模（行数 ≥50、长公司名、长号码 / 节点名、每行都有项目概况和回收状态），量四宽横滚用
     const 多=window.__多行||0;
     const 多行们=Array.from({length:多},(_,i)=>({...行('m'+i,i%3?'u2':'me'),name:长+i,phone:'+8613800'+String(100000+i),expectedSignAt:'2027-03-0'+(1+i%9)+'T00:00:00.000Z',customerNo:100000+i}));
-    const rows=(多?多行们:[行('c1','me'),行('c2','u2'),行('c3','me')]).map(r=>window.__公海?{...r,pool:{reason:'超时回收'}}:r);
+    const rows0=(多?多行们:[行('c1','me'),行('c2','u2'),行('c3','me')]).map(r=>window.__公海?{...r,pool:{reason:'超时回收'}}:r);
+    // __自定行 = [{phone, custStatus}…]：按这几行的号码 / 客户状态造行（其余字段同 行()），量联系电话、客户状态格用
+    const rows=window.__自定行?window.__自定行.map((p,i)=>({...行('x'+i,i%3?'u2':'me'),name:'客户'+i,customerNo:200000+i,...p})):rows0;
     const 项目概况=多?Object.fromEntries(多行们.map((r,i)=>[r.id,{项目数:1+i%12,当前节点:'异常 · 某个后台改得特别特别长的节点名字'+i,当前阶段:'订单'}])):{c1:{项目数:12,当前节点:'异常 · 某个后台改得特别特别长的节点名字',当前阶段:'订单'},c2:{项目数:1,当前节点:'方案敲定',当前阶段:'商机'}};
     const 根=()=>{const [板,set板]=React.useState(!!window.__看板);window.__设板=set板;return 树里(板)};
     const 树里=(板)=>(<ConfigProvider locale={zhCN}><App><BusinessProvider value={{...DEFAULT_BUSINESS,projectMode:true}}><我Provider value={{id:'me',name:'小王'}}>
-      <CustomersView rows={rows} total={多||3} page={1} requestedPage="1" pageSize={多||20} users={users} channels={[]} filters={{phase:window.__阶段||'',node:'',...(window.__池页?{pool:'1'}:{}),...(window.__三态?{triState:''}:{})}} 三态标={window.__三态?{...Object.fromEntries(多行们.map((r,i)=>[r.id,i%4===0?{态:'待回收',几天后进公海:12}:i%4===1?{态:'暂缓回收中'}:{态:'不计时'}])),c1:{态:'待回收',几天后进公海:12},c2:{态:'暂缓回收中'},...(window.__缺c3?{}:{c3:{态:'不计时'}})}:undefined} 客户数={3} 企业版 项目概况={项目概况} 最近一句={window.__一句} 项目看板={!window.__非项目} 能新建和领取={!window.__不能新建} 能领公海={!window.__不能领公海} 待交接={window.__交接??null} 看板体={板?<假看板/>:undefined} 市场视图={!!window.__市场} 客户范围={window.__范围?{值:'mine',默认:'mine',选项:['mine','joined','visible']}:undefined} 仅项目行={window.__仅项目?[{id:'x1',name:'仅项目的'+长,shortName:null,school:null,customerNo:123456,customerType:'某个特别长的客户类型名字',customerAttr:null,地区:'浙江省 杭州市 西湖区',当前节点:'某个后台改得特别特别长的节点名字',当前阶段:'商机',项目数:2,仅项目:true}]:undefined} 仅项目超了={!!window.__超了} 疑似重复数={window.__重复数??null}/>
+      <CustomersView rows={rows} 客户状态选项={window.__状态选项||[]} total={window.__自定行?rows.length:(多||3)} page={1} requestedPage="1" pageSize={window.__自定行?rows.length:(多||20)} users={users} channels={[]} filters={{phase:window.__阶段||'',node:'',...(window.__池页?{pool:'1'}:{}),...(window.__三态?{triState:''}:{})}} 三态标={window.__三态?{...Object.fromEntries(多行们.map((r,i)=>[r.id,i%4===0?{态:'待回收',几天后进公海:12}:i%4===1?{态:'暂缓回收中'}:{态:'不计时'}])),c1:{态:'待回收',几天后进公海:12},c2:{态:'暂缓回收中'},...(window.__缺c3?{}:{c3:{态:'不计时'}})}:undefined} 客户数={3} 企业版 项目概况={项目概况} 最近一句={window.__一句} 项目看板={!window.__非项目} 能新建和领取={!window.__不能新建} 能领公海={!window.__不能领公海} 待交接={window.__交接??null} 看板体={板?<假看板/>:undefined} 市场视图={!!window.__市场} 客户范围={window.__范围?{值:'mine',默认:'mine',选项:['mine','joined','visible']}:undefined} 仅项目行={window.__仅项目?[{id:'x1',name:'仅项目的'+长,shortName:null,school:null,customerNo:123456,customerType:'某个特别长的客户类型名字',customerAttr:null,地区:'浙江省 杭州市 西湖区',当前节点:'某个后台改得特别特别长的节点名字',当前阶段:'商机',项目数:2,仅项目:true}]:undefined} 仅项目超了={!!window.__超了} 疑似重复数={window.__重复数??null}/>
     </我Provider></BusinessProvider></App></ConfigProvider>);
     const 树=<根/>;
     const el=document.getElementById('root');
@@ -1305,3 +1307,50 @@ it("UI-08 1e 修：真实规模四宽——1280 / 1440 不内部横滚（差 ≤
   }
   console.log(对照.join("\n"));
 }, 180_000);
+
+// UI-08 1211c 实操真红：联系电话格（个别行）、客户状态格被截。造数 = 号码各种最长合法形态（国际号带区号 / 括号 / 点分 / 全角括号 / 16 位）+ 状态字典最长名字，
+// 三态开着（3703 的真实默认）、25 行；量法同脚本实操 expectNoEllipsis（scope cells：格子和格内任一元素 overflow 非 visible 且内容比框宽 > 1，含 antd 量宽行）
+it("UI-08 1211c：联系电话 / 客户状态数据格在 1280 / 1366 / 1440 不被截、客户状态表头不截；1024 页面不横滚", async () => {
+  const 号们 = ["+86 138 0013 8000", "+971 50 123 4567", "+1 (415) 555-0123", "+33 1 23 45 67 89", "+49 30 12345678", "+44 20.7946.0958", "+7（495)1234567", "8613800138000123", "13800138000", "", "02166668888", "+86 138 0013 8000 转 8888"];
+  const 状态们 = ["潜在", "意向", "成交", "交付", "复购", "忠诚", "丢单", "流失", "异常", "重点跟进客户", "三个月内未联系的老客户", ""];
+  const 行们 = Array.from({ length: 25 }, (_, i) => ({ phone: 号们[i % 号们.length], custStatus: 状态们[(i * 5 + 1) % 状态们.length] || null }));
+  for (const w of [1024, 1280, 1366, 1440]) {
+    const errors: string[] = [];
+    const page = await 新列表页(w, errors);
+    try {
+      await page.addStyleTag({ content: "#root{margin-left:220px;padding:22px 26px}" });
+      await page.evaluate((x) => Object.assign(window, { __自定行: x.行们, __状态选项: x.状态们.filter(Boolean) }), { 行们, 状态们 });
+      await 开列表(page, { 三态: true });
+      const 量 = await page.evaluate((列们) => {
+        const t = document.querySelector("table") as HTMLElement;
+        const ths = [...t.querySelectorAll("th")] as HTMLElement[];
+        const 截 = (c: Element) => [c, ...c.querySelectorAll("*")].some((x) => {
+          if ((x as HTMLElement).clientWidth <= 0) return false;
+          const ov = getComputedStyle(x), hidden = ov.overflowX !== "visible" || ov.textOverflow === "ellipsis";
+          if (hidden && (x as HTMLElement).scrollWidth - (x as HTMLElement).clientWidth > 1) return true;
+          if (hidden && x.childNodes.length) { const r = document.createRange(); r.selectNodeContents(x); if (r.getBoundingClientRect().width - (x as HTMLElement).clientWidth > 1) return true; }
+          return false;
+        });
+        const 出: Record<string, number[]> = {};
+        for (const 列 of 列们) {
+          const ci = ths.findIndex((th) => (th.textContent || "").trim() === 列);
+          出[列] = [];
+          [...t.querySelectorAll("tr")].forEach((tr, ri) => {
+            const td = tr.children[ci] as HTMLElement | undefined;
+            if (td && td.tagName === "TD" && td.offsetParent && 截(td)) 出[列].push(ri);
+          });
+        }
+        const 头 = ths.find((th) => (th.textContent || "").trim() === "客户状态") as HTMLElement | undefined;
+        const 头字 = 头 ? (() => { const r = document.createRange(); r.selectNodeContents(头); return r.getBoundingClientRect().width - (头.clientWidth - parseFloat(getComputedStyle(头).paddingLeft) - parseFloat(getComputedStyle(头).paddingRight)); })() : 999;
+        return { 出, 头溢出: 头字, 页横滚: document.documentElement.scrollWidth - window.innerWidth, 状态宽: 头?.offsetWidth ?? 0 };
+      }, ["联系电话", "客户状态"]);
+      expect(量.页横滚, `宽 ${w} 页面不横滚 ${JSON.stringify(量)}`).toBeLessThanOrEqual(1);
+      if (w >= 1280) {
+        expect(量.出["联系电话"], `宽 ${w} 联系电话被截的行号 ${JSON.stringify(量)}`).toEqual([]);
+        expect(量.出["客户状态"], `宽 ${w} 客户状态被截的行号 ${JSON.stringify(量)}`).toEqual([]);
+        expect(量.头溢出, `宽 ${w} 客户状态表头不截 ${JSON.stringify(量)}`).toBeLessThanOrEqual(0.5);
+      }
+      expect(errors).toEqual([]);
+    } finally { await page.close(); }
+  }
+});
