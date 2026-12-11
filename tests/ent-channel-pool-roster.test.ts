@@ -247,8 +247,8 @@ describe("渠道看板 TOP5：数字点进去 = 项目列表 N + 公海页 M", (
   it("有补建项目时：榜上的数 = 跳转名单条数（列表、公海页都带 onlyNew=1，补建的不算）", async () => {
     await 设时间();
     const 客甲 = (await prisma.customer.findFirstOrThrow({ where: { name: "甲客户" } })).id;
-    const 补 = (await prisma.project.create({ data: { name: "补建线索", customerId: 客甲, ownerId: 销售.id, creatorId: "system", importBatch: 补建批次, phase: "线索", node: "潜客培育", currency: "CNY", createdAt: 北京时刻("2026-08-15 11:00") } })).id;
-    expect(补).toBeTruthy();
+    const 补 = (await prisma.project.create({ data: { name: "补建线索", customerId: 客甲, ownerId: 销售.id, creatorId: "system", importBatch: 补建批次, phase: "线索", node: "潜客培育", currency: "CNY" } })).id;
+    await prisma.project.update({ where: { id: 补 }, data: { createdAt: (await prisma.project.findFirstOrThrow({ where: { name: "一线索" } })).createdAt } });
     const 时段 = 看板时段(自定义, 今, 八月)!;
     expect(榜链接(甲渠道, 时段, "列表")).toContain("onlyNew=1");
     expect(榜链接(甲渠道, 时段, "公海")).toContain("onlyNew=1");
