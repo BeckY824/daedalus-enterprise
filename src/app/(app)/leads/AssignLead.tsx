@@ -15,7 +15,7 @@ import { SendOutlined } from "@ant-design/icons";
 import { LEAD_STATUS_COLOR } from "@/lib/constants";
 import { smartTime } from "@/lib/utils";
 import { useCarryConfirm } from "@/app/(app)/customers/useCarryConfirm";
-import { 分配线索, 批量自动分配, 本月分配情况, 我分出去的线索, 项目分配线, 分配带走的项目, type 分配情况, type 自动分配结果, type 批量自动分配结果 } from "./assign-actions";
+import { 分配线索, 批量自动分配, 分配候选人, 我分出去的线索, 项目分配线, 分配带走的项目, type 分配候选人行, type 自动分配结果, type 批量自动分配结果 } from "./assign-actions";
 import type { 项目线 } from "@/lib/enterprise/assign-line";
 import type { 分出去的线索 } from "@/lib/enterprise/lead-assign";
 import { 公海规则 } from "@/lib/enterprise/pool-rules";
@@ -45,7 +45,7 @@ function 一起转说明({ 说法 }: { 说法: NonNullable<ReturnType<typeof 转
   );
 }
 
-const 配额说法 = (p: 分配情况[number]) => `本月 ${p.已分}${p.另补 > 0 ? `（另补 ${p.另补}）` : ""} / ${p.配额 ?? "不限"}${p.加额 > 0 ? `（含无效补 ${p.加额}）` : ""}${p.待补 > 0 ? `，待补 ${p.待补}` : ""}`;
+const 配额说法 = (p: 分配候选人行) => `本月 ${p.已分}${p.另补 > 0 ? `（另补 ${p.另补}）` : ""} / ${p.配额 ?? "不限"}${p.加额 > 0 ? `（含无效补 ${p.加额}）` : ""}${p.待补 > 0 ? `，待补 ${p.待补}` : ""}`;
 
 /**
  * 勾选后批量自动分配，弹一张名单说清每条分给了谁：线索页和项目页共用，分给了 = 各页自己的说法。
@@ -201,7 +201,7 @@ export function AssignLeadModal({ lead, 关, 不看配额 = false, 分好了 }: 
   /** 没分成的原因：就地写在框里（g.save：不弹顶部提示），框不关 */
   const [错, set错] = useState<string | null>(null);
   const [form] = Form.useForm<{ toUserId: string; line: "" | "内贸" | "外贸"; kind: "营销" | "营销企划"; 带待办: boolean }>();
-  const [人们, set人们] = useState<分配情况 | null>(null);
+  const [人们, set人们] = useState<分配候选人行[] | null>(null);
   const [忙, set忙] = useState(false);
   // 新线索（项目）的业务线（只读）和能指派的人（正常参与、线对得上的销售）；undefined = 还在取，null = 取不到
   const [项目线, set项目线] = useState<{ 线: 项目线; 可选: string[]; 市场转客户?: boolean; 原是市场成员?: boolean; 在公海?: boolean } | null | undefined>(undefined);
@@ -246,7 +246,7 @@ export function AssignLeadModal({ lead, 关, 不看配额 = false, 分好了 }: 
     form.resetFields();
     set错(null);
     set人们(null);
-    void 本月分配情况().then((r) => set人们(r ?? []));
+    void 分配候选人().then((r) => set人们(r ?? []));
     set项目线(undefined);
     set转走(null);
     if (lead?.项目) void 项目分配线(lead.id).then(set项目线, () => set项目线(null));

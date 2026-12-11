@@ -25,7 +25,7 @@ const plugin: Plugin = { name: "pagesize-boundaries", setup(b) {
   stub(/^\.\/actions$/, `const f=${空跑};export const saveChannel=f,toggleChannel=f,deleteChannel=f,saveMainChannel=f,toggleMainChannel=f,deleteMainChannel=f;`);
   // 「我分出去的线索」：60 条
   stub(/^\.\/assign-actions$/, `const f=${空跑};
-    export const 分配线索=f,批量自动分配=f,本月分配情况=f,项目分配线=f,分配带走的项目=f;
+    export const 分配线索=f,批量自动分配=f,分配候选人=f,项目分配线=f,分配带走的项目=f;
     export const 我分出去的线索=async()=>Array.from({length:60},(_,i)=>({leadId:null,projectId:'p'+i,name:'分出去的第'+(i+1)+'条',status:'NEW',convertedAt:null,customerId:null,接手人:'小李',当前负责人:'小李',line:null,kind:'营销',分配时间:'2026-11-01T00:00:00.000Z'}));`);
   b.onLoad({ filter: /.*/, namespace: "fixture" }, (a) => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
 } };

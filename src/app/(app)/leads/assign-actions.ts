@@ -1534,7 +1534,9 @@ export type 分配情况 = {
  * 本月每个能接线索的人分了几条、配额多少、手上还有几条、参与没参与自动分配、前面约几条轮到他（设置 → 组织架构 →「线索分配」那一屏用）。
  * 分配的人、能改参与的人看全部；上级只看自己能设配额的那几位；都不是 = 空。规则没开返回 null
  */
-export async function 本月分配情况(按线收敛 = false): Promise<分配情况 | null> {
+export async function 本月分配情况(): Promise<分配情况 | null> {
+  // 服务端写死按线收敛（不收前端参数）：设置页专用；分配弹窗走 分配候选人
+  const 按线收敛 = true;
   const me = await 进门();
   if (!me) return null;
   const org = await 读组织();
@@ -1543,7 +1545,7 @@ export async function 本月分配情况(按线收敛 = false): Promise<分配�
   const 回收停 = await 回收暂停们();
   // 直属上级必须看得到自己被暂停的下属那一行（只给确认恢复，配额照旧只看 能设配额）
   // E-1128：按线收敛时「全看」只到自己这条业务线（系统管理员全部）；上级看下属、直属上级确认恢复不受线限
-  // 只有设置里「线索分配」那一屏传 按线收敛 = true；分配弹窗的候选人不传，照旧不按线收敛（E-1128 范围只到设置那一屏）
+  // 不收前端参数：任何登录者自调都只到本线（分配弹窗的候选人另走 分配候选人，只给选人要用的几列）
   const 同线 = (id: string) => !按线收敛 || 管这条线的人(org, me, id);
   const 设得了 = (id: string) => (按线收敛 ? 能设配额同线(org, me, id, 改权限) : 能设配额(org, me, id, 改权限));
   const 人们 = [...org.成员.values()].filter((m) => 接手问题(org, m.userId, null) === null && ((全看 && 同线(m.userId)) || 设得了(m.userId) || (回收停.has(m.userId) && 能解除回收暂停(org, me.id, m.userId))));
@@ -1594,6 +1596,48 @@ export async function 本月分配情况(按线收敛 = false): Promise<分配�
       回收暂停: 回收停.has(m.userId)
         ? { 本月次数: 回收停.get(m.userId)!, 能确认恢复: 能解除回收暂停(org, me.id, m.userId), 由: 确认恢复人of(org, m.userId) ? "直属上级" : "系统管理员" }
         : null,
+    }));
+}
+
+/** 分配弹窗里一行候选人：只给选人要用的（名字、线、本月已分 / 配额说法的几列），不带设配额 / 参与可选 / 持有 / 轮到 */
+export type 分配候选人行 = Pick<分配情况[number], "userId" | "name" | "line" | "已分" | "配额" | "加额" | "待补" | "另补">;
+
+/**
+ * 分配弹窗的候选人（只读、只返回候选人字段，服务端按调用者权限定范围，不收前端参数）：
+ * 能分配 / 能管参与的人（总管理、市场管理、销售管理）= 能接线索的全部（分配本来可跨线：市场按内外贸方向分、P-转-08，具体能选谁由项目分配线 / 服务端分配校验再收）；
+ * 其余人只看自己能设配额且同线的那几位。规则没开 null
+ */
+export async function 分配候选人(): Promise<分配候选人行[] | null> {
+  const me = await 进门();
+  if (!me) return null;
+  const org = await 读组织();
+  const 全看 = 能分配(org, me) || 能改参与(org, me);
+  const 改权限 = await 读改权限();
+  const 人们 = [...org.成员.values()].filter((m) => 接手问题(org, m.userId, null) === null && (全看 || 能设配额同线(org, me, m.userId, 改权限)));
+  const ids = 人们.map((m) => m.userId);
+  const 月 = 月份();
+  const [计数, 配额, 加额, 不限额, 待补, 另补, 名字] = await Promise.all([
+    分段查(ids, (段) => prisma.entLeadAssign.groupBy({ by: ["toUserId"], where: { month: 月, counted: true, toUserId: { in: 段 } }, _count: { _all: true } })),
+    分段查(ids, (段) => prisma.entLeadQuota.findMany({ where: { userId: { in: 段 } } })),
+    本月加额们(ids, 月),
+    不设配额开着(),
+    待补数们(ids),
+    本月另补们(ids, 月初of(月)),
+    分段查(ids, (段) => prisma.user.findMany({ where: { id: { in: 段 } }, select: { id: true, name: true, createdAt: true } })),
+  ]);
+  const 数 = new Map(计数.map((c) => [c.toUserId, c._count._all]));
+  const 额 = new Map(配额.map((q) => [q.userId, q.quota]));
+  const 人 = new Map(名字.map((u) => [u.id, u]));
+  return 人们
+    .filter((m) => 人.has(m.userId))
+    .sort((a, b) => 人.get(a.userId)!.createdAt.getTime() - 人.get(b.userId)!.createdAt.getTime())
+    .map((m) => ({
+      userId: m.userId, name: 人.get(m.userId)!.name, line: m.line,
+      已分: 数.get(m.userId) ?? 0,
+      配额: 不限额 ? null : 生效配额(额.get(m.userId) ?? null, 加额.get(m.userId) ?? 0),
+      加额: 额.has(m.userId) ? (加额.get(m.userId) ?? 0) : 0,
+      待补: 待补.get(m.userId) ?? 0,
+      另补: 另补.get(m.userId) ?? 0,
     }));
 }
 
