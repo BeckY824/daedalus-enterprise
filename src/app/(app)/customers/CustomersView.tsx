@@ -1020,7 +1020,7 @@ export default function CustomersView({
   // 加格子左右留白 28 + 复制键和间隙 22 + 余量 4，见 phone-col-width.ts），150 起、260 封顶，再长的才省略、悬停看全
   const 电话宽 = 电话列宽(rows.map((r) => r.phone));
   // 客户状态列宽按状态取值全集算（字典启用项 + 这一页用到的，含停用后的老值）：最长名字连标签内边距 16 + 格内边距 16 + 余量放得下，表头「客户状态」至少 96；
-  // 中文按 13（标签 12px 字体偏宽时的余量）、其余按 8；220 封顶，再长的省略号、悬停看全名（Tag 带 title）
+  // 中文按 13（标签 12px 字体偏宽时的余量）、其余按 8；220 封顶，再长的省略号、悬停看全名（全站 TruncTip 量到截了才出浮层，不用原生 title）
   const 状态宽 = Math.min(220, Math.max(0, ...[...new Set([...客户状态选项, ...rows.map((r) => r.custStatus ?? "")])].map((n) => Math.ceil([...n].reduce((w, c) => w + (/[\u3000-\u9fff\uff00-\uffef]/.test(c) ? 13 : 8), 0)) + 16 + 16 + 6)));
   /** 这一页有公海里的、我又能领（能新建和领取、能领公海，同行内钮，批量「领取」钮 + 「领不回」提示也按这两条）：操作列多一颗「领取」、加宽到 132，手机宽照旧钉右。
    *  领不了的角色（没设业务角色、只读）行里不摆领取，操作列只剩「⋯」，照 56 宽、手机宽不钉（32B） */
@@ -1171,7 +1171,7 @@ export default function CustomersView({
     } satisfies 列<CustomerRow>]),
     // 企业版：跟进状态换成客户状态（字典 custStatus，10-28 去遗留 A1）
     企业
-      ? { title: "客户状态", key: "custStatus", dataIndex: "custStatus", width: Math.max(宽(110, 96), 状态宽), 最小宽: Math.max(96, 状态宽), render: (v: string | null) => (有值(v) ? <Tag color={客户状态色of(客户状态色, v)} style={{ margin: 0 }} title={v}>{v}</Tag> : 空) }
+      ? { title: "客户状态", key: "custStatus", dataIndex: "custStatus", width: Math.max(宽(110, 96), 状态宽), 最小宽: Math.max(96, 状态宽), render: (v: string | null) => (有值(v) ? <Tag color={客户状态色of(客户状态色, v)} style={{ margin: 0 }}>{v}</Tag> : 空) }
       : { title: "跟进状态", key: "followStatus", dataIndex: "followStatus", width: 110, render: (v: string) => <FollowStatusTag status={v} /> },
     // 外贸不摆预计签约（2026-10-05 外贸客户：「没有意义」——采购时间点看商机的询盘时间）
     // 三态开着默认收进「列」（11-17 客户抬头 PR-1）：给默认显示的「编号」腾位置，1280 宽照旧不出表格内部横滚；要看的人在「列」里勾回来
@@ -1195,7 +1195,7 @@ export default function CustomersView({
     }]),
     // 12-08 UI-1208e A1：三态开着也给各列合理最小宽（负责人放下头像 + 3 字全名、级别表头不和排序箭头叠、当前节点 / 最近跟进可读）；放不下就表格内横向滚动，不再靠压窄列、也不藏列
     {
-      title: <span className="clamp-1" title="最近跟进">最近跟进</span>, 列名: "最近跟进", key: "lastFollowAt", dataIndex: "lastFollowAt", width: 宽(180, 148), 最小宽: 100,
+      title: <span className="clamp-1">最近跟进</span>, 列名: "最近跟进", key: "lastFollowAt", dataIndex: "lastFollowAt", width: 宽(180, 148), 最小宽: 100,
       // 企业版点表头在全部筛选结果里排（1I，11-16）：正序 = 最久没跟进的在前，从没跟进过的最前
       ...(企业 ? { sorter: true, sortOrder: 跟进排序 === "follow-asc" ? "ascend" as const : 跟进排序 === "follow-desc" ? "descend" as const : null } : {}),
       // 冷热在前：扫一眼这一列就知道谁凉了，日期留着给要细看的人
