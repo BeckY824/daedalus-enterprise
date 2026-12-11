@@ -36,6 +36,8 @@ import { 规则 } from "@/lib/enterprise/rules";
 import { 注入授权读取, 注入开关读取, type 授权 } from "@/lib/capability";
 import { 待确认列表, 处理入站, 入站摘要, 列表上限, 挑客户写入 } from "@/lib/enterprise/feishu-inbox";
 import { 处理飞书入站 } from "@/app/(app)/feishu-inbox/actions";
+import { 飞书直写开着 } from "@/lib/enterprise/feishu-events";
+import FeishuInboxPage from "@/app/(app)/feishu-inbox/page";
 
 const 销售A = "fi_a";
 const 销售B = "fi_b";
@@ -114,6 +116,26 @@ describe("开关关着：页面、列表、动作、回调入口都不出现", (
       expect((await raw.inboundCommunicationIngest.findUnique({ where: { id: 条A } }))?.status).toBe("pending");
     });
   }
+
+  it("按授权模式、授权没列 feishu-inbound：开关拨 true 也不开（列表空、动作拒绝、/feishu-inbox 页面 404、状态不变）", async () => {
+    还原.push(注入授权读取(() => ({ 状态: "有效", 授权: { ...授权试验田, 试验田: false, 启用功能: [] } })));
+    还原.push(注入开关读取(() => true));
+    expect(飞书直写开着()).toBe(false);
+    await 作为(总管, async () => {
+      expect(await 待确认列表({ id: 总管 })).toEqual([]);
+      expect(await 处理入站({ id: 总管 }, 条A, "已看")).toEqual({ ok: false, error: "此功能未开放" });
+      expect((await 处理飞书入站(条A, "忽略")).ok).toBe(false);
+      await expect(FeishuInboxPage()).rejects.toThrow();
+    });
+    expect((await raw.inboundCommunicationIngest.findUnique({ where: { id: 条A } }))?.status).toBe("pending");
+  });
+
+  it("按授权模式、授权列了 feishu-inbound：开关拨 true 才开（对照上一条）", async () => {
+    还原.push(注入授权读取(() => ({ 状态: "有效", 授权: { ...授权试验田, 试验田: false, 启用功能: ["feishu-inbound"] } })));
+    还原.push(注入开关读取(() => true));
+    expect(飞书直写开着()).toBe(true);
+    await 作为(总管, async () => expect((await 待确认列表({ id: 总管 })).length).toBe(3));
+  });
 
   it("授权现状（没有授权文件）：飞书入站在现状放行名单里，开关写 true 就开", async () => {
     还原.push(注入开关读取(() => true));
