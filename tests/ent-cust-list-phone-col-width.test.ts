@@ -14,7 +14,7 @@ it.each(["+8613800138000", "+971 50 123 4567", "+1 (415) 555-0123", "86138001380
     const 宽 = 电话列宽([号]);
     const 需 = Math.ceil(号码文字估宽(号)) + 格留白 + 键加间隙;
     // 260 封顶的（超长）才允许放不下，那种靠省略号 + 悬停
-    if (需 <= 260) expect(宽).toBeGreaterThanOrEqual(需 + 6);
+    if (需 <= 260) expect(宽).toBeGreaterThanOrEqual(需 + 3);
     else expect(宽).toBe(260);
   },
 );

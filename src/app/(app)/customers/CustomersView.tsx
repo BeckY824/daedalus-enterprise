@@ -1093,7 +1093,7 @@ export default function CustomersView({
         企业版显示抬头（11-17 客户抬头 PR-5，出口 1）：区域|简称 / 全称 / 类型 / 当前节点，全空写当前项目名、没项目名写编号|节点（F-040，lib/enterprise/customer-title.ts）。
         一行、放不下省略号，悬停看全文（P-抬头-11，同 11-04 全站一行省略，.fulltext 现在就是一行；TruncTip 量到截了才出，title 兜底）
       */
-      width: 企业 ? 宽(200, 148) : 160, ...(企业 ? { 最小宽: 100 } : {}),
+      width: 企业 ? 宽(200, 148) : 160, ...(企业 ? { 最小宽: 80 } : {}), // 80：给「最近跟进」表头字 + 排序图标、联系电话补宽腾位置（客户名本来就一行省略号、悬停看全名）
       常驻: true,
       render: (v, r) => {
         if (!企业) return <RowLink href={`/customers/${r.id}`} className="link-strong">{v}</RowLink>;
@@ -1107,7 +1107,7 @@ export default function CustomersView({
       128 宽（含钉住列后一格的渐隐左内边距）：过了 99999 的「NO.123456」16px 字也一行放全（三态开着也不收）；存量回填前没有编号的写短号（#+ id 末 6 位，lib/customer-no.ts 客户编号显示）
     */
     ...(企业 ? [{
-      title: "编号", 列名: "客户编号", key: "customerNo", width: 128, 最小宽: 108, // 108：NO.+6 位号 ≈ 78 + 格内边距 28，给「最近跟进」「联系电话」补宽腾出来的 20
+      title: "编号", 列名: "客户编号", key: "customerNo", width: 128,
       render: (_: unknown, r: CustomerRow) => <span className="cust-no">{客户编号显示(r)}</span>,
     }] satisfies 列<CustomerRow>[] : []),
     /*
