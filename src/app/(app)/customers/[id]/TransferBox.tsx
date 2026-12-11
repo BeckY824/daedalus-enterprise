@@ -237,6 +237,7 @@ export default function TransferBox({
                   <div className="cd-transfer-t">{说.标题}</div>
                   <ul className="cd-transfer-list">{说.行.map((l, i) => <li key={i} title={l}>{l}</li>)}</ul>
                   {说.还有 && <div className="cd-transfer-mut">{说.还有}</div>}
+                  {说.留公海 && <div className="cd-transfer-mut">{说.留公海}</div>}
                   {说.同事 && <div className="cd-transfer-mut">{说.同事}</div>}
                   {说.同事行.length > 0 && <ul className="cd-transfer-list" data-testid="carry-colleague-list">{说.同事行.map((l, i) => <li key={i}>{l}</li>)}</ul>}
                   {说.同事还有 && <div className="cd-transfer-mut">{说.同事还有}</div>}
