@@ -7,6 +7,7 @@ import { headers } from "next/headers";
 import { getCurrentUser } from "@/lib/auth";
 import { 能用开票列表 } from "@/lib/project/invoice-list";
 import { 教练台入口of } from "@/lib/enterprise/coach-desk-config";
+import { 能力矩阵入口of } from "@/lib/enterprise/skill-score-db";
 import AppShell from "@/components/AppShell";
 import { 数角标 } from "@/lib/reminders-db";
 import { getBusiness } from "@/lib/business";
@@ -110,6 +111,7 @@ export default async function AppLayout({
   // 财务和系统管理员左栏多一项「开票」（E-593）；别人没有这一项，地址直开也回首页
   const 有开票入口 = 企业版() && !user.视图由 && (await 能用开票列表(user));
   const 有教练台入口 = await 教练台入口of(user);
+  const 有能力矩阵入口 = await 能力矩阵入口of(user);
   const 业务 = getBusiness();
   const 有AIP = llmEnabled();
   /*
@@ -193,6 +195,7 @@ export default async function AppLayout({
         企业版={企业版()}
         有开票入口={有开票入口}
         有教练台入口={有教练台入口}
+        有能力矩阵入口={有能力矩阵入口}
         手机底栏={新功能开着(手机底栏开关)}
         // 企业版站内通知（11-01）：铃铛上的未读数，之后铃铛自己每分钟问一次（lib/enterprise/notify.ts）；以别人视图看时不摆（undefined）。和要跟的数同一句 SQL、同样不等
         通知未读={带通知 ? 角标.then((r) => r.通知未读 ?? 0) : undefined}

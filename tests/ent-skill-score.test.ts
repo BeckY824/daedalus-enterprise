@@ -146,6 +146,13 @@ describe("功能开关两态", () => {
     expect(await 能力矩阵入口of(当("老板"))).toBe(true);
     expect((await 设公司权重(当("老板"), 平())).ok).toBe(true);
   });
+  it("左栏入口 开关两态 × 角色：关 = 谁都没有；开 = 系统管理员 / 销售管理 / 总管理 / 销售教练有，销售没有", async () => {
+    const 该有: 谁[] = ["老板", "线总", "大组长", "组长", "教练"];
+    for (const r of [...该有, "甲" as 谁]) expect(await 能力矩阵入口of(当(r)), `关 ${r}`).toBe(false);
+    await 开();
+    for (const r of 该有) expect(await 能力矩阵入口of(当(r)), `开 ${r}`).toBe(true);
+    expect(await 能力矩阵入口of(当("甲"))).toBe(false);
+  });
   it("不是企业版：开着也是 null；设置概况 null", async () => {
     await 开();
     delete process.env.CRM_ENTERPRISE;
