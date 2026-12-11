@@ -1017,7 +1017,7 @@ export default function CustomersView({
   const 宽 = (常: number, 三态开: number) => (紧凑 ? 三态开 : 常);
   // D20：筛选行「只看…」胶囊同筛选控件一个高（32，.list-chip），不再各写各的内边距
   // L-新8：号码不再被省略号截掉——「联系电话」列宽按这一页最长的号码给（数字、+、空格按 0.62em，中文 1em；
-  // 加格子左右留白 28 + 复制键和间隙 22 + 余量 8，见 phone-col-width.ts），150 起、260 封顶，再长的才省略、悬停看全
+  // 加格子左右留白 28 + 复制键和间隙 22 + 余量 4，见 phone-col-width.ts），150 起、260 封顶，再长的才省略、悬停看全
   const 电话宽 = 电话列宽(rows.map((r) => r.phone));
   // 客户状态列宽按状态取值全集算（字典启用项 + 这一页用到的，含停用后的老值）：最长名字连标签内边距 16 + 格内边距 16 + 余量放得下，表头「客户状态」至少 96；
   // 中文按 13（标签 12px 字体偏宽时的余量）、其余按 8；220 封顶，再长的省略号、悬停看全名（Tag 带 title）
@@ -1045,7 +1045,7 @@ export default function CustomersView({
       改成固定摆，没填的写「—」（X-08 空值都采用「—」）。客户名里带的「｜国家」（M-导入-54 补名字）不拆，另问业务方
     */
     {
-      title: "国家", key: "addrCountry", width: 宽(96, 84), 最小宽: 56,
+      title: "国家", key: "addrCountry", width: 宽(96, 84), 最小宽: 64,
       render: (_: unknown, r: CustomerRow) => (有值(r.addrCountry) ? <span className="clamp-1" style={{ display: "block" }} title={r.addrCountry ?? ""}>{r.addrCountry}</span> : 空),
     },
     { title: "地址", key: "address", width: 180, 默认: false, render: (_: unknown, r) => { const t = 拼地址(r); return t ? <span title={t}>{t}</span> : 空; } },
@@ -1107,7 +1107,7 @@ export default function CustomersView({
       128 宽（含钉住列后一格的渐隐左内边距）：过了 99999 的「NO.123456」16px 字也一行放全（三态开着也不收）；存量回填前没有编号的写短号（#+ id 末 6 位，lib/customer-no.ts 客户编号显示）
     */
     ...(企业 ? [{
-      title: "编号", 列名: "客户编号", key: "customerNo", width: 128, 最小宽: 118, // 118：NO.+6 位号放全，比 128 少留的 10 腾给「最近跟进」表头字 + 排序图标、联系电话补宽
+      title: "编号", 列名: "客户编号", key: "customerNo", width: 128,
       render: (_: unknown, r: CustomerRow) => <span className="cust-no">{客户编号显示(r)}</span>,
     }] satisfies 列<CustomerRow>[] : []),
     /*
@@ -1146,7 +1146,7 @@ export default function CustomersView({
       表头不叫「状态」：企业版另有一列「客户状态」（字典 custStatus，按项目自动算的客户阶段），两回事
     */
     ...(三态标 ? [{
-      title: "回收状态", key: "triState", width: 136, 最小宽: 84,
+      title: "回收状态", key: "triState", width: 136, 最小宽: 88,
       render: (_: unknown, r: CustomerRow) => {
         const x = 三态标[r.id];
         return x ? <span className={`tri-tag tri-${x.态}`} title={三态标说明(x)}>{三态标字(x)}</span> : 空;
@@ -1195,7 +1195,7 @@ export default function CustomersView({
     }]),
     // 12-08 UI-1208e A1：三态开着也给各列合理最小宽（负责人放下头像 + 3 字全名、级别表头不和排序箭头叠、当前节点 / 最近跟进可读）；放不下就表格内横向滚动，不再靠压窄列、也不藏列
     {
-      title: "最近跟进", key: "lastFollowAt", dataIndex: "lastFollowAt", width: 宽(180, 148), 最小宽: 118, // 118：表头字 53 + 排序图标等 + 左 14 + 右 46（紧挨钉住的操作列，21-1208.css：渐隐 24 + 8 + 14）；排版闸门量到字盒 38 / 45 时格宽 100 / 107，即需 115，留 3
+      title: "最近跟进", key: "lastFollowAt", dataIndex: "lastFollowAt", width: 宽(180, 148), 最小宽: 100,
       // 企业版点表头在全部筛选结果里排（1I，11-16）：正序 = 最久没跟进的在前，从没跟进过的最前
       ...(企业 ? { sorter: true, sortOrder: 跟进排序 === "follow-asc" ? "ascend" as const : 跟进排序 === "follow-desc" ? "descend" as const : null } : {}),
       // 冷热在前：扫一眼这一列就知道谁凉了，日期留着给要细看的人
