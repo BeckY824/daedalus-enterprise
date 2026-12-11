@@ -212,7 +212,7 @@ afterEach(async () => {
   vi.unstubAllEnvs();
 });
 
-describe("通知确定性仿真：60 天", () => {
+describe("通知确定性仿真：40 天、三个拨钟点", () => {
   it("两遍文本一致，且和 golden 一致", async () => {
     const t0 = Date.now();
     for (const k of ["error", "warn", "log"] as const) vi.spyOn(console, k).mockImplementation((...a: unknown[]) => { 控台.push(`${k}:${a.map((x) => (x instanceof Error ? x.message : String(x))).join(" ").slice(0, 400)}`); });
