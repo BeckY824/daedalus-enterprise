@@ -8,6 +8,7 @@
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 
 vi.mock("@/lib/sync/client", () => ({ 读团队: () => null }));
@@ -154,8 +155,9 @@ describe("通知确定性仿真：60 天", () => {
 
     const 文件 = path.resolve(__dirname, "golden/notif-sim-60d.txt");
     if (!fs.existsSync(文件)) {
-      console.log(`[通知仿真] golden 缺失，全文如下\n<<<GOLDEN\n${一.文}GOLDEN>>>`);
-      throw new Error("golden 文件不存在：把日志里 <<<GOLDEN 到 GOLDEN>>> 之间写入 tests/golden/notif-sim-60d.txt");
+      const 暂存 = path.join(os.tmpdir(), "notif-sim-golden.txt");
+      fs.writeFileSync(暂存, 一.文);
+      throw new Error(`golden 文件不存在：新文本已写到 ${暂存}，拷成 tests/golden/notif-sim-60d.txt。摘要：通知 ${一.行们.length} 条；种类 ${种类们.join("、")}；疑似重复 ${重.length} 组：${重.slice(0, 12).join("；")}`);
     }
     expect(一.文).toBe(fs.readFileSync(文件, "utf8"));
   }, 280_000);
