@@ -32,6 +32,7 @@ import { 读客户历史, 读项目历史们 } from "@/app/(app)/customers/[id]/
 import { 沟通可选项目, 读同客户上一条 } from "@/app/(app)/customers/[id]/actions";
 import { 读项目详情 } from "@/app/(app)/projects/[id]/load";
 import { generateBrief } from "@/app/(app)/customers/[id]/ai";
+import { resetAiQuota, AI_LIMIT } from "@/lib/ai-quota";
 import { 认父记录 } from "@/app/api/attachments/access";
 import PoolLineReadonly from "@/app/(app)/customers/[id]/PoolLineReadonly";
 import CustomerDetailPage from "@/app/(app)/customers/[id]/page";
@@ -150,6 +151,27 @@ describe("取数出口：别线公海客户不返回内容", () => {
     await 设开关(v);
     expect(被挡(await 跑(内销, () => loadFollowHistory(别线.id)))).toBe(false);
     expect(被挡(await 跑(内销, () => 读客户历史(别线.id, "全部")))).toBe(false);
+  });
+});
+
+describe("简报：别线公海被拒不扣 AI 使用次数", () => {
+  const 太频繁 = (r: unknown) => /太频繁/.test(String((r as { error?: string }).error ?? ""));
+  it("开：别线问满 AI_LIMIT 次后再问仍是被挡，不是太频繁；本线照常可问", async () => {
+    await 设开关(true);
+    resetAiQuota();
+    for (let i = 0; i < AI_LIMIT + 2; i++) {
+      const r = await 跑(内销, () => generateBrief({ customerId: 别线.id }));
+      expect(被挡(r)).toBe(true);
+      expect(太频繁(r)).toBe(false);
+    }
+    expect(太频繁(await 跑(内销, () => generateBrief({ customerId: 本线.id })))).toBe(false);
+  });
+  it("关：别线照旧先扣次数，超限给太频繁（与改前一致）", async () => {
+    await 设开关(false);
+    resetAiQuota();
+    let 末: unknown;
+    for (let i = 0; i < AI_LIMIT + 1; i++) 末 = await 跑(内销, () => generateBrief({ customerId: 别线.id }));
+    expect(太频繁(末)).toBe(true);
   });
 });
 
