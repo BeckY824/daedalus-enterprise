@@ -1,7 +1,7 @@
 "use client";
 
 import { 登记页面行 } from "@/lib/page-rows";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, isValidElement, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, isValidElement, type CSSProperties, type ReactNode } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { useNavGo } from "@/lib/nav-pending";
 import { useHoverPrefetch } from "@/lib/prefetch-full";
@@ -13,6 +13,7 @@ import type { SortOrder } from "antd/es/table/interface";
 import EmptyState from "@/components/EmptyState";
 import Skeleton from "@/components/Skeleton";
 import { useLocalPref } from "@/lib/local-pref";
+import { useNarrow } from "@/lib/roster";
 import { 只留当前行, 露出这一列, 算可见列, 切换后存 } from "@/lib/list-select";
 import { 当前列表地址, 读勾选, 记勾选, 记横滚, 记本地页, 清勾选, 进来可还原 } from "@/lib/list-return";
 import { 列显示名 } from "@/lib/col-label";
@@ -51,12 +52,19 @@ export type 列<T> = ColumnType<T> & {
   /**
    * 列设置里记这一列用的键（不写 = key）。换一个键 = 老设置里关于这一列的记录（勾着的「键」、藏着的「-键」）一律不算，按 默认 重来；
    * 老设置里原来那个键照样留着不删，换回原键（比如三态关了）时照旧生效。
-   * 客户列表三态开着的「项目数」写「+projectCount」（PR #384，方案 A）：列设置存的是全部可见列，三态开着动过任何一列的人都带着 projectCount，
+   * 客户列表三态开着的「项目数」写「projectCountOn」（PR #384，方案 A）：列设置存的是全部可见列，三态开着动过任何一列的人都带着 projectCount，
    * 不换键的话收起对多数老用户不生效；只有三态开着之后在「列」里勾出来的才显示
    */
   存键?: string;
   /** true = 不进列设置，永远跟着（操作列） */
   常驻?: boolean;
+  /**
+   * true = 这一列由页面级 CSS 在某个宽度段、且用户没动过「列」设置（默认态）时收起（DataList 的 默认态按宽收 给了类名和查询才生效）。
+   * 列始终在服务端那一份里（首帧与稳定后一致，不靠 JS 判宽）；CSS 隐藏时表头、单元格、colgroup 里的 col 一起 display:none，宽度也从表格总宽里扣掉
+   */
+  默认态按宽收?: boolean;
+  /** 框放不下时这一列最多收到多少宽（DataList 的 缩列查询 命中时，各列按「宽 − 最小宽」的比例一起收，收到刚好放下；不写 = 不收）。电话、操作这类要看全的不写 */
+  最小宽?: number;
   /**
    * true = 手机宽（< 768）不钉右（只对 fixed: "right" / "end" 的列有用），跟着横滚到最后。不写照钉。
    * 只有客户列表的操作列写（#381 实操：只一颗「⋯」，让出中间给号码列）；线索、公海这些的操作列放着分配 / 领取按钮和分完的结果，
@@ -111,6 +119,10 @@ type Props<T> = {
    * 算法在 lib/list-edge-clear.ts。补的这一列最好是靠左摆的短内容（渠道页是「渠道属性」），多出来的是右边留白。手机宽不补
    */
   补宽列?: string;
+  /** 配合 列.默认态按宽收：类 = 页面级 CSS 里用的类名（DataList 把它加在被收的列和默认态的外框上），查询 = 同一条媒体查询（只用来让「列」菜单的勾和实际一致） */
+  默认态按宽收?: { 类: string; 查询: string };
+  /** 媒体查询命中时（如 "(min-width: 1200px)"）框宽放不下各列，就把写了 最小宽 的列按比例收窄到刚好放下（不出表格内部横滚）；放不下到最小宽也不够的才横滚。不给 = 不收 */
+  缩列查询?: string;
   /**
    * 不给 = 在浏览器里分页（行已经一次全拿下来了，多数列表页是这样）。
    * 给了 = 服务端分页，由调用方去翻。false = 不分页。
@@ -223,7 +235,7 @@ const 骨架格 = {
 const 手机名字宽 = 120;
 
 export default function DataList<T extends { id: string }>({
-  页, 列: 全部列, 行, 空库, 空态, 没对上, 筛选, 排序钮, 汇总, 替表格, 批量, 浮起操作条 = false, 加载中, 行链接, 行点击, 横向, 分页, 截断, 亮, 行类, 不可勾, 跨页选, 排序, 单行 = true, 白底 = false, 展开, 回来还原 = false, 补宽列, 手机卡,
+  页, 列: 全部列, 行, 空库, 空态, 没对上, 筛选, 排序钮, 汇总, 替表格, 批量, 浮起操作条 = false, 加载中, 行链接, 行点击, 横向, 分页, 截断, 亮, 行类, 不可勾, 跨页选, 排序, 单行 = true, 白底 = false, 展开, 回来还原 = false, 补宽列, 手机卡, 默认态按宽收, 缩列查询,
 }: Props<T>) {
   const router = useRouter();
   /** 点一行进详情：等新页时顶上的条亮、这一行先高亮（lib/nav-pending.ts） */
@@ -343,6 +355,8 @@ export default function DataList<T extends { id: string }>({
     换每页条数回第一页：停在第 5 页换成 100 条/页，人要看的是从头开始的那一屏
   */
   const [本地页, set本地页] = useState({ 当前: 1, 每页: 默认每页 });
+  // UI-08 2-二-1f（T-0256）：「条/页」下拉原来带搜索输入框（antd 分页默认 showSearch），打开后再点一次点的是输入框、不收起；关掉搜索就成了普通下拉，点触发框开合（实测复现并确认）
+  const 页尺选项 = { showSearch: false };
   const 换页 = (旧每页: number, 翻: (页: number, 每页: number) => void) => (页: number, 每页: number) => 翻(每页 !== 旧每页 ? 1 : 页, 每页);
 
   const [列单开着, set列单开着] = useState(false);
@@ -351,7 +365,16 @@ export default function DataList<T extends { id: string }>({
   const 存键们 = useMemo(() => new Map(可选的.map((c) => [列键(c), c.存键 ?? 列键(c)])), [可选的]);
   const 默认可见 = useMemo(() => 可选的.filter((c) => c.默认 !== false).map((c) => c.存键 ?? 列键(c)), [可选的]);
   /** 列设置存在这台机器上，一页一份。丢了就回到默认那套，不影响用 */
-  const [存的, 存列] = useLocalPref<string[] | null>(`list-cols:${页}`, null);
+  const [存的原, 存列] = useLocalPref<string[] | null>(`list-cols:${页}`, null);
+  /* 老键迁移（UI-08 1e）：带 存键 的列，老设置里记成「+列键」「-+列键」的，换成「存键」「-存键」（勾过的人不用再勾）；没有老键就原样 */
+  const 存的 = useMemo(() => {
+    if (!存的原) return 存的原;
+    const 换 = new Map<string, string>();
+    for (const c of 可选的) if (c.存键) { 换.set(`+${列键(c)}`, c.存键); 换.set(`-+${列键(c)}`, `-${c.存键}`); }
+    if (!存的原.some((k) => 换.has(k))) return 存的原;
+    return [...new Set(存的原.map((k) => 换.get(k) ?? k))];
+  }, [存的原, 可选的]);
+  useEffect(() => { if (存的 && 存的 !== 存的原) 存列(存的); }, [存的, 存的原, 存列]);
 
   /*
     存完之后新加的列：存的时候还不存在，按它自己的默认值补上，不然加了列的人永远看不到新列。
@@ -368,10 +391,22 @@ export default function DataList<T extends { id: string }>({
     return 可选的.filter((c) => 显示.has(c.存键 ?? 列键(c))).map(列键);
   }, [可见存, 可选的]);
 
+  /*
+    默认态按宽收：用户没动过「列」设置、又在页面 CSS 收起这几列的宽度段里 = 这几列实际看不见。
+    「列」菜单的勾按看得见的显示；第一次勾 / 取消任何一列时，把这几列当成「藏着」存下来（记成「-键」），不然读回来时它们按默认又冒出来
+  */
+  const 收中 = useNarrow(默认态按宽收?.查询 ?? "not all");
+  const 默认态 = 存的 === null;
+  const 被收中 = !!默认态按宽收 && 默认态 && 收中;
+  const 被收键 = useMemo(() => (默认态按宽收 ? 可选的.filter((c) => c.默认态按宽收).map((c) => c.存键 ?? 列键(c)) : []), [可选的, 默认态按宽收]);
+  const 看得见存 = 被收中 ? 可见存.filter((k) => !被收键.includes(k)) : 可见存;
+  const 看得见 = useMemo(() => (被收中 ? 可见.filter((k) => !(存键们.get(k) !== undefined && 被收键.includes(存键们.get(k) as string))) : 可见), [被收中, 可见, 被收键, 存键们]);
+
   function 切列(k: string, 显示: boolean) {
     const 键 = 存键们.get(k) ?? k;
     if (锁定的.includes(键)) return;
-    存列(切换后存(可见存, 存的, 键, 显示));
+    const 结果 = 切换后存(看得见存, 存的, 键, 显示);
+    存列(被收中 ? [...结果, ...被收键.filter((x) => !结果.includes(x) && !结果.includes(`-${x}`)).map((x) => `-${x}`)] : 结果);
     if (显示) 待露.current = k;
   }
 
@@ -527,7 +562,7 @@ export default function DataList<T extends { id: string }>({
   /** 补宽列多给的宽（见 补宽列）；量的时候要减掉它才是「不补时」的位置。没给补宽列、手机宽时不算 */
   const [量得补宽, set补宽] = useState(0);
   const 补宽 = 补宽列 && !手机 ? 量得补宽 : 0;
-  const 显示的列 = useMemo(
+  const 显示的列0 = useMemo(
     () =>
       全部列
         .filter((c) => c.常驻 || 可见.includes(列键(c)))
@@ -541,12 +576,44 @@ export default function DataList<T extends { id: string }>({
           ...(补宽 && 列键(c) === 补宽列 && typeof c.width === "number" ? { width: c.width + 补宽 } : {}),
           // 带上列键做类名，挪到看得见 靠它找表头
           // 折行：备注这类长文照旧折行；操作列（表头空）按钮不截
-          className: [c.className, `dl-col-${列键(c)}`, c.折行 ? "dl-wrap" : "", c.title === "" ? "dl-act" : ""].filter(Boolean).join(" "),
+          className: [c.className, c.默认态按宽收 && 默认态按宽收 ? 默认态按宽收.类 : "", `dl-col-${列键(c)}`, c.折行 ? "dl-wrap" : "", c.title === "" ? "dl-act" : ""].filter(Boolean).join(" "),
           // 操作列表头是空的，读屏念到这一格只有「列标题」；看不见的「操作」两个字给读屏用（10-27 整合第 8 条）
           ...(c.title === "" ? { title: <span className="sr-only">操作</span> } : {}),
+          // colgroup 里对应的 col 也带上类：th / td 被 CSS 收起时 col 一起收，不然后面各列的宽度对错位
+          ...(c.默认态按宽收 && 默认态按宽收 ? { RC_TABLE_INTERNAL_COL_DEFINE: { className: 默认态按宽收.类 } } : {}),
         })),
-    [全部列, 可见, 手机, 补宽, 补宽列, 排序],
+    [全部列, 可见, 手机, 补宽, 补宽列, 排序, 默认态按宽收],
   );
+  /*
+    缩列：框（.ant-table）实量宽放不下各列时，写了 最小宽 的列按「宽 − 最小宽」比例一起收到刚好放下（CSS 收起的那几列不算、也不动）。
+    只改宽窄，不增减列；服务端和首帧用原宽，挂上后量到框宽再收一次（列的显隐首帧与稳定一致）。勾选列固定 32
+  */
+  const 缩着查询 = useNarrow(缩列查询 ?? "not all");
+  const [框宽, set框宽] = useState<number | null>(null);
+  useEffect(() => {
+    if (!缩着查询 || 手机 || typeof ResizeObserver === "undefined") return;
+    const 外 = 表框.current;
+    if (!外) return;
+    const 量 = () => { const t = 外.querySelector<HTMLElement>(".ant-table"); if (t && t.clientWidth > 0) set框宽(Math.floor(t.clientWidth)); };
+    量();
+    const 看 = new ResizeObserver(量);
+    看.observe(外);
+    return () => 看.disconnect();
+  }, [缩着查询, 手机, 空库, 加载中]);
+  const 显示的列 = useMemo(() => {
+    if (!缩着查询 || 框宽 === null || 手机) return 显示的列0;
+    const 收的 = (c: (typeof 显示的列0)[number]) => 被收中 && !!c.默认态按宽收;
+    const 宽的 = (c: (typeof 显示的列0)[number]) => (typeof c.width === "number" ? c.width : 120);
+    const 在的 = 显示的列0.filter((c) => !收的(c) && (!c.responsive || c.responsive.some((bp) => 屏[bp])));
+    const 需 = 在的.reduce((a, c) => a + 宽的(c), 0) + (批量 ? 32 : 0);
+    const 缺 = 需 - 框宽;
+    if (缺 <= 0) return 显示的列0;
+    const 余 = (c: (typeof 显示的列0)[number]) => (typeof c.最小宽 === "number" && typeof c.width === "number" ? Math.max(0, c.width - c.最小宽) : 0);
+    const 总余 = 在的.reduce((a, c) => a + 余(c), 0);
+    if (总余 <= 0) return 显示的列0;
+    const 比 = Math.min(1, 缺 / 总余);
+    return 显示的列0.map((c) => (!收的(c) && 余(c) > 0 ? { ...c, width: Math.floor((c.width as number) - 余(c) * 比) } : c));
+  }, [显示的列0, 缩着查询, 框宽, 手机, 被收中, 批量, 屏]);
   const 可排的列 = 显示的列.filter((c) => c.sorter === true);
   /*
     补宽列：量表头。表格坐标 = 相对 <table> 左沿（横滚了也一样）；钉住的操作列左沿 = 框宽 − 右钉住各格宽。
@@ -599,12 +666,16 @@ export default function DataList<T extends { id: string }>({
    * 有了它，超出的部分在表格自己的框里横滚，页面不动。
    * 带 responsive 的列在窄窗口下 antd 不画，这里也不算它的宽（10-27），不然收了列照样要左右拖
    */
-  const x = 横向 ?? 显示的列
-    .filter((c) => !c.responsive || c.responsive.some((bp) => 屏[bp]))
+  const 算宽 = (只收的: boolean) => 显示的列
+    .filter((c) => (!c.responsive || c.responsive.some((bp) => 屏[bp])) && (!只收的 || c.默认态按宽收))
     .reduce((s2, c) => s2 + (typeof c.width === "number" ? c.width : 120), 0);
+  /** 页面 CSS 在收起宽度段里把 --dl-hide-w 设成 --dl-hide-sum（见 cust-default-cols.css），表格总宽扣掉被收的列；其他宽度 --dl-hide-w 取 0 */
+  const 收的宽 = 默认态按宽收 && 默认态 ? 算宽(true) : 0;
+  const x: number | string = 横向 ?? (收的宽 ? `calc(${算宽(false)}px - var(--dl-hide-w, 0px))` : 算宽(false));
 
   return (
-    <div className={[单行 ? "list dl-one-line" : "list", 白底 ? "wmod list-wmod" : "", 加载中 ? "list-skel-on" : ""].filter(Boolean).join(" ")} ref={表框} aria-busy={加载中 || undefined}>
+    <div className={[单行 ? "list dl-one-line" : "list", 收的宽 ? "dl-dflt" : "", 白底 ? "wmod list-wmod" : "", 加载中 ? "list-skel-on" : ""].filter(Boolean).join(" ")} ref={表框} aria-busy={加载中 || undefined}
+      style={收的宽 ? ({ "--dl-hide-sum": `${收的宽}px` } as CSSProperties) : undefined}>
       {加载中 && <span className="sr-only" role="status">正在加载</span>}
       {/* 工具栏只有一条：搜索 + 筛选在左，列设置顶到最右（设计稿 10-17 的六张列表页都是这个形）。
           主动作（新建 / 记录）不在这儿，它在页头右上角——那是全站找它的地方，
@@ -635,7 +706,7 @@ export default function DataList<T extends { id: string }>({
                   return {
                     key: k,
                     label: (
-                      <Checkbox checked={c.常驻 || 可见.includes(k)} disabled={c.锁定} onChange={(e) => 切列(k, e.target.checked)}>
+                      <Checkbox checked={c.常驻 || 看得见.includes(k)} disabled={c.锁定} onChange={(e) => 切列(k, e.target.checked)}>
                         {列显示名(c)}
                       </Checkbox>
                     ),
@@ -821,7 +892,7 @@ export default function DataList<T extends { id: string }>({
                   pageSize: 分页.每页,
                   total: 分页.总数,
                   showTotal: (t) => (分页.单位 ? 分页.单位(总数(t)) : <>共 {总数(t)} 条</>),
-                  showSizeChanger: true,
+                  showSizeChanger: 页尺选项,
                   onChange: 换页(分页.每页, 分页.翻页),
                 }
               : {
@@ -833,7 +904,7 @@ export default function DataList<T extends { id: string }>({
                   }),
                   // 截断时 `t` 是取回来的行数，不是库里的总数——别让它冒充总数
                   showTotal: (t) => (真截断 ? <>这里 {总数(t)} 条</> : <>共 {总数(t)} 条</>),
-                  showSizeChanger: true,
+                  showSizeChanger: 页尺选项,
                 }
         }
       />

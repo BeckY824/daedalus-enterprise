@@ -174,6 +174,15 @@ export default function FilterSelect<V = any, O extends BaseOptionType | Default
   }, [弹, 开]);
   // 每次打开列表回到顶：上次滚到哪都不留，第一项不被裁
   useLayoutEffect(() => { if (弹 && 开) { const l = document.getElementById(列表号); if (l) l.scrollTop = 0; } }, [弹, 开, 列表号]);
+  const 高亮ref = useRef(0);
+  useLayoutEffect(() => { 高亮ref.current = 高亮; });
+  // 同上再补两帧：antd 重开时弹层可能还带着 display:none（hidden 类下一拍才去掉），layout 阶段写 scrollTop 落在没有版面的元素上不生效，显示后又回到上次的位置（f050 mini 高负载偶发 scrollTop 338≠0）
+  useEffect(() => {
+    if (!弹 || !开) return;
+    let 二: number | undefined;
+    const 一 = requestAnimationFrame(() => { 二 = requestAnimationFrame(() => { const l = document.getElementById(列表号); if (l && l.scrollTop !== 0) l.scrollTop = 0; }); });
+    return () => { cancelAnimationFrame(一); if (二 !== undefined) cancelAnimationFrame(二); };
+  }, [弹, 开, 列表号]);
   // 高亮项滚进可见
   useEffect(() => {
     if (!弹 || !开) return;
