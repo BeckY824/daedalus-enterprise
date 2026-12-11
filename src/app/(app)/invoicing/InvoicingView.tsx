@@ -16,7 +16,6 @@ import { 金额 } from "@/lib/currency";
 import type { 开票行 } from "@/lib/project/invoice-list";
 import { 可开票金额, 手改原因上限 } from "@/lib/project/invoice-amount";
 import { 已开票撤回天数 } from "@/lib/project/invoiced-words";
-import "./invoicing-page.css";
 import { 勾开票列表, 改开票金额 } from "./actions";
 
 type 条件 = { keyword: string; status: string; createdFrom: string; createdTo: string };

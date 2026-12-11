@@ -46,7 +46,6 @@ import { 导入未沟通小标, 公海属性们, 快捷们, 默认排序, 多次
 import { 领取, 分配公海, 撤销公海, type 公海结果 } from "../customers/pool-actions";
 import { 确认条行们 } from "@/lib/enterprise/pool-ask-rows";
 import { 需附件的无效原因 } from "@/lib/enterprise/invalid-attach-texts";
-import "./pool-page.css";
 import { 标无效客户, 恢复有效客户, 分配公海项目, 撤销公海项目, type 整包撤销 } from "./actions";
 import FilterSelect from "@/components/FilterSelect";
 

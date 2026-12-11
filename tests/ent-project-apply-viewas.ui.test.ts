@@ -5,6 +5,7 @@
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
 import path from "node:path";
+import { 读全局样式 } from "./css-read";
 import { chromium, type Browser, type Page } from "playwright";
 
 let browser: Browser, bundle: string;
@@ -38,7 +39,7 @@ it("切换视图（只读）中批入组申请：拒绝和同意一样，服务�
     await page.clock.install();
     await page.addInitScript((话) => { (window as unknown as Record<string, unknown>).__reply = () => ({ ok: false, error: 话 }); }, 拒写话);
     await page.route("http://apply.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
-    await page.goto("http://apply.test"); await page.addStyleTag({ path: path.resolve("src/app/globals.css") }); await page.addScriptTag({ content: bundle });
+    await page.goto("http://apply.test"); await page.addStyleTag({ content: 读全局样式() }); await page.addScriptTag({ content: bundle });
     await page.getByText("待我批的入组申请（1）").waitFor();
     await page.getByRole("button", { name: /^拒\s*绝$/ }).click();
     await page.getByRole("alert").filter({ hasText: "正在切换视图（只读）：不能改任何数据" }).waitFor();

@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/auth";
 import { 读开票页, 读页码 } from "@/lib/project/invoice-list";
 import InvoicingView from "./InvoicingView";
+import "./invoicing-page.css";
 
 export const dynamic = "force-dynamic";
 
