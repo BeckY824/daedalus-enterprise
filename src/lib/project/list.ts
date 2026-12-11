@@ -45,7 +45,7 @@ import { 不算补建, 不进统计, 是重复咨询, 重复咨询来源, 仅记
 import { 看成客户编号严 } from "@/lib/customer-no";
 import { 看已删 } from "@/lib/enterprise/soft-delete-core";
 import { 读批次, 批次参数, 批次条件 } from "./import-batch";
-import { 统计名单条件, 统计起算条件 } from "@/lib/enterprise/stats-start";
+import { 在跟口径, 统计名单条件, 统计起算条件 } from "@/lib/enterprise/stats-start";
 import { 指定回复文字, 短时刻 } from "./time-fields";
 import { 客户显名 } from "@/lib/enterprise/customer-title";
 import { 公海名打码 } from "@/lib/enterprise/phone-mask";
@@ -336,7 +336,9 @@ async function 列表条件(me: { id: string; role: string } & Parameters<typeof
   const 并且: Prisma.ProjectWhereInput[] = [
     ...(建于 ? [{ createdAt: 建于, ...(sp.onlyNew === "1" ? 不算补建 : {}) }] : []),
     // 渠道页数字点进来（stat=1）：渠道页统计排掉的两类这里也不列，条数对得上（待认领只排还在走的，同 pending-claim-db.ts 待认领的ids）
-    ...(企 && sp.stat === "1" ? [不进统计, { NOT: { AND: [{ result: null, pooledAt: null }, 待认领条件()] } }] : []),
+    // 口径见 在跟口径（stats-start.ts）：stat=1 渠道页（不含历史分析领走的，待认领只排还在走的）；stat=2 复盘「在跟项目」卡（含领走的历史分析、不含待认领）
+    ...(企 && sp.stat === "1" ? [在跟口径(false).渠道名单] : []),
+    ...(企 && sp.stat === "2" ? [在跟口径(true).名单(false)] : []),
     ...(批 ? [批次条件(批)!] : []),
     // 数据页点进来（ss=1）：和数据页的数同一个起算条件（只在企业版认）
     ...(起算 ? [起算] : []),
@@ -1081,7 +1083,7 @@ export async function 读项目列表(
       // 导入批次：认得出的原样回给界面（页头标签），认不出的当没筛
       batch: 批次参数(批), histTodo: 企 && sp.histTodo === "1" ? "1" : "",
       // 不进筛选栏但要原样回给界面：翻页、排序、视图切换、改筛选按 filters 重拼地址，缺了这三个翻到第 2 页条数就变（F-073 遗留）
-      stat: 企 && sp.stat === "1" ? "1" : "", ss: 企 && sp.ss === "1" ? "1" : "", open: sp.open === "1" ? "1" : "", onlyNew: sp.onlyNew === "1" ? "1" : "", pc: 企 ? 认待认领筛(sp.pc, 待认领提醒开) : "" },
+      stat: 企 && (sp.stat === "1" || sp.stat === "2") ? sp.stat : "", ss: 企 && sp.ss === "1" ? "1" : "", open: sp.open === "1" ? "1" : "", onlyNew: sp.onlyNew === "1" ? "1" : "", pc: 企 ? 认待认领筛(sp.pc, 待认领提醒开) : "" },
     待认领提醒开,
     // 电话藏着的人（字段权限 Y27）不摆「手机号」筛选
     能按号码筛: !(await 号码藏着(me.id)),
