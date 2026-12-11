@@ -319,6 +319,101 @@ describe("统一公海：和改前的写法对拍", () => {
   }, 120_000);
 });
 
+/**
+ * 12-11 搜索提速（A：项目名对上先用 Project 表 GLOB 取候选客户再经限定层取项目；B：号码型词先判库里有没有人对得上，没有就跳过两遍整句分组数）：
+ * 各形态编造词，现在的写法和内存写法（筛排，口径来源）逐个身份、两种隐藏开关、整个返回值一样。数据自己造、自己清，不影响前后的用例
+ */
+describe("统一公海：关键词查客户 / 项目名提速后结果集不变（各形态词）", () => {
+  const 造的客户 = ["sx-a", "sx-b", "sx-c", "sx-d", "sx-e", "sx-f", "sx-g", "sx-h", "sx-i", "sx-j"];
+  const 内存 = (u: 人, sp: 公海筛选, page: number, pageSize: number) => { 当(u); return 以谁的身份(u.id, () => 内存读公海页(u, sp, page, pageSize)); };
+  beforeAll(async () => {
+    const 客户 = [
+      { id: "sx-a", name: "13955550001" }, // 11 位号做客户名
+      { id: "sx-b", name: "139 5555 0002" }, // 带空格的整号
+      { id: "sx-c", name: "Zeta 13955550003 公司" }, // 号码夹在字里：号码型词包含得到
+      { id: "sx-d", name: "天穹科技" }, // 项目名里有「、」
+      { id: "sx-e", name: "星海贸易" }, // 项目名是整号
+      { id: "sx-f", name: "Lima Tango" }, // 含空格的拉丁名
+      { id: "sx-g", name: "912345678" }, // 9 位数字
+      { id: "sx-h", name: "云帆制造" }, // 名下项目拉丁名
+      { id: "sx-i", name: "北辰物流" }, // 名下项目名带 86 开头的整号
+      { id: "sx-j", name: "南风电子" }, // 名下有项目、全角字母
+    ];
+    for (const [i, c] of 客户.entries()) {
+      await raw.customer.create({ data: { ...c, phone: `18${String(i).padStart(9, "0")}`, salesOwnerId: 占位.id, createdAt: 时刻(i) } });
+      await raw.customerPool.create({ data: { customerId: c.id, userId: null, reason: 自动理由(30), at: 时刻(3000 + i) } });
+    }
+    const 项目: [string, string, string][] = [
+      ["sx-d", "sx-d-p0", "星河计划、13955550004"], ["sx-d", "sx-d-p1", "穹顶工程"], ["sx-e", "sx-e-p0", "13955550005"],
+      ["sx-h", "sx-h-p0", "Nimbus Core"], ["sx-i", "sx-i-p0", "8613955550006"], ["sx-j", "sx-j-p0", "ＡＢＣ 平台"], ["sx-a", "sx-a-p0", "甲、乙、丙"],
+    ];
+    for (const [cid, id, name] of 项目) {
+      await raw.project.create({ data: { id, name, customerId: cid, ownerId: 组.销售.id, creatorId: 组.销售.id, phase: "线索", node: "线索验证", createdAt: 时刻(300 + id.length) } });
+    }
+    忘掉企业版范围();
+  }, 60_000);
+  afterAll(async () => {
+    await raw.project.deleteMany({ where: { customerId: { in: 造的客户 } } });
+    await raw.customerPool.deleteMany({ where: { customerId: { in: 造的客户 } } });
+    await raw.customer.deleteMany({ where: { id: { in: 造的客户 } } });
+    忘掉企业版范围();
+  });
+
+  // [形态, 词, 一定有行]
+  const 词: [string, string, boolean][] = [
+    ["11 位号·客户名整号", "13955550001", true],
+    ["11 位号·带空格的名字也认整号", "13955550002", true],
+    ["11 位号·夹在字里", "13955550003", true],
+    ["11 位号·在「、」连起来的项目名里", "13955550004", true],
+    ["11 位号·项目名整号", "13955550005", true],
+    ["11 位号·项目名带 86 开头", "13955550006", true],
+    ["11 位号·库里没有", "13955559999", false],
+    ["11 位号·带分隔写法", "139-5555-0001", true],
+    ["9 位以上数字·库里没有", "123456789012", false],
+    ["9 位数字·有", "912345678", true],
+    ["9 位数字·没有", "987654321", false],
+    ["7 位数字片段", "5555000", false],
+    ["中文 2 字·客户名", "天穹", true],
+    ["中文 2 字·项目名里「、」后一段", "穹顶", true],
+    ["中文 3 字·项目名", "星河计", true],
+    ["中文 3 字·没有", "龘龘龘", false],
+    ["拉丁·项目名", "nimbus", true],
+    ["拉丁·全角项目名", "abc", true],
+    ["拉丁·没有", "qqzzxx", false],
+    ["含空格·两词各在不同格", "天穹 星河", true],
+    ["含空格·拉丁名", "lima tango", true],
+    ["含空格·一词没有", "天穹 龘龘龘", false],
+    ["含「、」的词", "甲、乙", false],
+    ["含「、」名里的一段", "丙", true],
+    ["含「、」名里的一段·整号", "星河计划、13955550004", true],
+  ];
+
+  it("各形态词 × 三种身份 × 隐藏开关两种：整个返回值和内存写法一样（有的词一定有行，没有的词一定 0 条）", async () => {
+    let 比了 = 0;
+    for (const u of [组.总管理, 组.销售, 组.没设角色]) {
+      for (const [形态, keyword, 有] of 词) {
+        for (const 显示历史导入 of [undefined, "1"]) {
+          const sp: 公海筛选 = { keyword, ...(显示历史导入 ? { 显示历史导入 } : {}) };
+          const 应 = await 内存(u, sp, 1, 50);
+          const 现 = await 新(u, sp, 1, 50);
+          expect(现, `${u.name} ${形态} ${JSON.stringify(sp)}`).toEqual(应);
+          if (u === 组.总管理 && 有) expect(应.总数, `${形态} 应有行`).toBeGreaterThan(0);
+          比了++;
+        }
+      }
+    }
+    expect(比了).toBe(词.length * 3 * 2);
+  }, 120_000);
+
+  it("没人对上的号码型词：不跑整句分组数，也不读公海全部项目（查库句数比有人对上的少），结果仍是 0 条", async () => {
+    const 句数 = async (keyword: string) => { await 新(组.总管理, { keyword }, 1, 20); return (await 量(() => 新(组.总管理, { keyword }, 1, 20))).次; };
+    const 无 = await 新(组.总管理, { keyword: "13955559999" }, 1, 20);
+    expect(无.总数).toBe(0);
+    expect(无.行).toEqual([]);
+    expect(await 句数("13955559999")).toBeLessThanOrEqual(await 句数("13955550001"));
+  }, 60_000);
+});
+
 describe("统一公海：每翻一页少取多少", () => {
   it("没搜关键词：取回的行数比改前少，翻到哪页都一样；查库次数最多比改前多八句", async () => {
     for (const u of [组.全看管理员, 组.销售]) {

@@ -18,7 +18,7 @@
 import { prisma, defaultClient } from "@/lib/prisma";
 import { 看全部, 现在的公海回避 } from "@/lib/team-scope";
 import { 包含模式, 客户名索引式 } from "@/lib/search-keyword";
-import { 分组数SQL, 取一段SQL, 拆排序, 合并前于, 键毫秒, 按快捷分组数SQL, 按快捷分组数含隐SQL, 非线索分组数SQL, 排掉分组数SQL, 合分组, 减分组, 要隐藏历史, type 客户行筛 } from "./unified-pool-sql";
+import { 分组数SQL, 取一段SQL, 拆排序, 合并前于, 键毫秒, 按快捷分组数SQL, 按快捷分组数含隐SQL, 非线索分组数SQL, 排掉分组数SQL, 有词对上SQL, 合分组, 减分组, 要隐藏历史, type 客户行筛 } from "./unified-pool-sql";
 import { 跟进范围算 } from "./pool-follow-filter";
 import { 缓存分组数 } from "./pool-count-cache";
 import { 库里有历史隐藏标记 } from "./history-hide";
@@ -44,7 +44,7 @@ import {
 } from "./unified-pool";
 
 import { 客户显名 } from "./customer-title";
-import { 号码型名打码, 名字数字串, 公海分段名中 } from "@/lib/pool-phone-mask";
+import { 号码型名打码, 名字数字串, 公海分段名中, 名整号SQL } from "@/lib/pool-phone-mask";
 import { 后售项目们 } from "@/lib/project/after-sale";
 import { 还在冷却 } from "@/lib/enterprise/pool-cooldown";
 /**
@@ -517,6 +517,46 @@ async function 回避掉的公海客户(): Promise<string[]> {
 
 type 分组行 = { 属性: string; 快捷: string | null; 不全: number | bigint | null; n: number | bigint };
 
+/** 项目名对上的候选客户超过这个数，退回按公海全部项目比（候选太多时点名取不划算） */
+const 候选上限 = 4000;
+
+/**
+ * 每个词各一份「项目名对上的客户 id」（读公海页_库里分页 用）。口径同改前：客户名下各人看得到的项目按创建先后用「、」连起来，每段按 公海分段名中 比。
+ * 改前把公海客户名下全部项目读进内存再比（~500 ms，与词无关）；现在先用 Project 表 GLOB 取候选客户（超集：词的包含模式比整个项目名；
+ * 号码型词另认整号相等、含「、」的名字也进来，因为「、」连起来的每一段各自认号码型），只对候选客户经限定层取项目、再按改前的写法比，结果一样。
+ */
+async function 各词项目名对上(词们: readonly { 词: string }[], 框客户: Prisma.ProjectWhereInput): Promise<string[][]> {
+  const 候选 = new Set<string>();
+  for (const w of 词们) {
+    const 整 = 名字数字串(w.词) || null;
+    const 整句 = 整 ? 名整号SQL(`q."name"`, 整) : null;
+    const rows = await prisma.$queryRawUnsafe<{ id: string }[]>(
+      `SELECT DISTINCT q."customerId" AS id FROM "Project" q WHERE (q."name" GLOB ?${整句 ? ` OR q."name" GLOB '*、*' OR ${整句.sql}` : ""}) AND EXISTS (SELECT 1 FROM "CustomerPool" p WHERE p."customerId" = q."customerId")`,
+      包含模式(w.词, true), ...(整句 ? 整句.values : []),
+    );
+    for (const r of rows) 候选.add(r.id);
+    if (候选.size > 候选上限) break;
+  }
+  let 们: 客户的项目[];
+  if (候选.size > 候选上限) 们 = await 查客户的项目(框客户);
+  else {
+    const ids = [...候选];
+    们 = [];
+    for (let i = 0; i < ids.length; i += 一批id数) 们.push(...(await 查客户的项目({ ...框客户, customerId: { in: ids.slice(i, i + 一批id数) } })));
+  }
+  const 名们 = [...按客户分(们)].map(([id, ps]) => [id, ps.map((p) => p.name).join("、")] as const);
+  return 词们.map((w) => 名们.filter(([, 名]) => 公海分段名中(名, w.词)).map(([id]) => id));
+}
+
+/** 带整号的词里，有哪个词在公海客户里一位都对不上（各词 AND，一个词没人就一位都没有）。只按词比，不带名单 / 回避 / 隐藏 / 来源（那些只会更少） */
+async function 整号词没人对上(筛: 客户行筛): Promise<boolean> {
+  for (const w of (筛.词 ?? []).filter((x) => x.整号)) {
+    const q = 有词对上SQL(w);
+    if (!(await prisma.$queryRawUnsafe<{ x: number }[]>(q.sql, ...q.值)).length) return true;
+  }
+  return false;
+}
+
 /** 带关键词的：整句现数（人人的词不同，缓存不上） */
 function 现数分组(筛: 客户行筛): Promise<分组行[]> {
   const q = 分组数SQL(筛);
@@ -610,17 +650,16 @@ async function 读公海页_库里分页(me: { id: string; name: string; role?: 
     回避掉的公海客户(),
     sp.显示历史导入 === "1" ? Promise.resolve(false) : 库里有历史隐藏标记(),
     // 关键词还比项目名：各人看得到的项目、按创建先后用「、」连起来（同 客户项目格 的 项目名）；每个词各一份对上的客户
-    词 ? 查客户的项目(框客户).then((们) => {
-      const 名们 = [...按客户分(们)].map(([id, ps]) => [id, ps.map((p) => p.name).join("、")] as const);
-      return 词们.map((w) => 名们.filter(([, 名]) => 公海分段名中(名, w.词)).map(([id]) => id));
-    }) : [],
+    词 ? 各词项目名对上(词们, 框客户) : [],
   ]);
   const { 商机, 订单 } = 名单;
   const 跟进 = 跟进范围算(sp);
   const 筛: 客户行筛 = { 商机, 订单, 排掉, ...(词 ? { 词: await Promise.all(词们.map(async (w, i) => ({ 名: 包含模式(w.词, true), 项目对上: 项目名对上[i], 索引式: await 客户名索引式(w.词), 编号: w.号, 整号: 名字数字串(w.词) || null }))) } : {}), ...(sp.来源 ? { 来源: sp.来源 } : {}), ...(sp.号码不全 === "1" ? { 号码不全: true } : {}), ...(sp.导入未沟通 === "1" ? { 导入未沟通: true } : {}), ...(sp.显示历史导入 === "1" || !有历史隐藏 ? { 显示历史导入: true } : {}), ...(跟进 ? { 跟进 } : {}) };
   // 默认隐藏生效（没开开关，带不带关键词都一样，E-829）：各组数和「不含已隐藏的 N 位」一趟出；有关键词的整句现数两份（默认、开关打开）
-  const 带隐 = 要隐藏历史(筛) ? await (词 ? 现数分组带隐(筛) : 拆开数分组带隐(筛)) : null;
-  const 组 = (带隐 ? 带隐.默认 : await (词 ? 现数分组(筛) : 拆开数分组(筛))).map((r) => ({ 属性: r.属性 as 公海属性, 快捷: (r.快捷 as 快捷 | null) ?? null, 不全: Number(r.不全 ?? 0) === 1, n: Number(r.n) }));
+  // 号码型的词（整号）先判库里有没有人对得上：一位都没有就不用跑两遍带 36 万字符名单的整句分组数（组 空、隐藏数 0，和跑出来一样）
+  const 没人对上 = 词 && await 整号词没人对上(筛);
+  const 带隐 = 没人对上 ? { 默认: [] as 分组行[], 隐藏数: 0 } : 要隐藏历史(筛) ? await (词 ? 现数分组带隐(筛) : 拆开数分组带隐(筛)) : null;
+  const 组 = (带隐 ? 带隐.默认 : 没人对上 ? [] : await (词 ? 现数分组(筛) : 拆开数分组(筛))).map((r) => ({ 属性: r.属性 as 公海属性, 快捷: (r.快捷 as 快捷 | null) ?? null, 不全: Number(r.不全 ?? 0) === 1, n: Number(r.n) }));
   const 属性 = 规整公海属性(sp.属性);
   const 快捷 = 是快捷(sp.快捷) ? sp.快捷 : null;
   // 数：属性数在关键词 / 来源 / 号码不全之后；快捷数再在属性之后；总数再在快捷之后（同 筛排）
