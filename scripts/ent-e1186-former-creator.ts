@@ -8,6 +8,8 @@
  * 创建人姓名：客户的外部对照（EntExternalRef entity=customer，一位客户可有几条）原始记录的「创建人」列，
  *   去掉末尾「(离职)」/「（离职）」、去空白、NFKC 后当姓名；全空 → 留空；几条给出不止一个姓名 → 冲突，不写（列在汇总里）。
  *   同名当同一人（原表没有工号，分不出同名不同人；原表只有姓名）。写法不同（括号别名、全半角）按去标注后的全文各算一人，不合并。
+ * 冲突裁决（E-1194，Even 点名）：--裁决 <客户编号>=<姓名>[,<客户编号>=<姓名>…] 显式列出的客户，若上面算出冲突且裁决姓名正是冲突姓名之一，按裁决姓名回挂；
+ *   不在列表里的冲突照旧不写；裁决姓名不在冲突姓名里 → 停（不猜）。姓名不写进脚本，由命令行传入。
  * 账号：同名账号只有 former-…@placeholder.local 的 → 复用；没有 → 新建；有同名「真人」账号（在职 / 停用）或几个同名 → 不写、列出（预期 0）。
  *   新建 = User 一行：id = former + 22 位 hex、邮箱 former-<姓名 sha1 前 12 位>@placeholder.local（同 11-03 沟通归回脚本的写法）、
  *   active = 0（停用 = 不能登录）、password = '!former'（核对密码串对不上任何输入）、title = 离职人员；不建 EntMember（无业务角色、不在组织里）。
@@ -34,7 +36,7 @@ import * as 前缀件 from "./ent-batch-audit-prefix";
 const 脚本 = "ent-e1186-former-creator.ts";
 const 件名 = "E-1186 离职创建人停用账号回挂";
 const 开关 = ["--dry-run", "--write", "--只看"];
-const 带值 = ["--basis", "--操作人", "--expect-accounts", "--expect-attach", "--backup-dir", "--回滚目录", "--批大小", "--undo", "--名单", "--明细"];
+const 带值 = ["--basis", "--操作人", "--expect-accounts", "--expect-attach", "--backup-dir", "--回滚目录", "--批大小", "--undo", "--名单", "--明细", "--裁决"];
 前缀件.核参数(process.argv.slice(2), 开关, 带值);
 const argv = process.argv.slice(2);
 const 取 = (k: string) => { const i = argv.indexOf(k); return i >= 0 ? argv[i + 1] : undefined; };
@@ -61,6 +63,12 @@ for (const k of ["--expect-accounts", "--expect-attach"]) {
   if (写 && v == null) { console.error(`写库要带 ${k} <条数>（先空跑，照抄汇总）`); process.exit(2); }
 }
 if (撤销批 && !/^e1186-[0-9a-z-]+$/.test(撤销批)) { console.error("--undo 要写批次号（写入时打印的 e1186-…）"); process.exit(2); }
+const 裁决 = new Map<number, string>();
+for (const 项 of (取("--裁决") ?? "").split(",").filter(Boolean)) {
+  const m = /^(\d+)=(.+)$/.exec(项);
+  if (!m) { console.error("--裁决 要写成 <客户编号>=<姓名>，多个用逗号隔开"); process.exit(2); }
+  裁决.set(Number(m[1]), m[2].replace(/\s+/g, "").normalize("NFKC"));
+}
 const 依据号 = 前缀件.取依据(argv);
 const 操作人id = 前缀件.取操作人(argv);
 
@@ -159,7 +167,9 @@ type 计划 = {
   回挂: { 客户: string; no: number | null; 建档: number; 类: "甲" | "乙"; 姓名: string }[];
   空: 候[]; 冲突: { c: 候; 名们: string[] }[]; 同名真人: { c: 候; 姓名: string; 原因: string }[]; 无对照: 候[];
 };
+const 已裁决 = new Set<number>();
 function 算计划(): 计划 {
+  已裁决.clear();
   const 候们: 候[] = [];
   const 基 = `FROM "Customer" c WHERE c."deletedAt" IS NULL AND NOT EXISTS (SELECT 1 FROM "CustomerCreator" x WHERE x."customerId" = c.id)`;
   const 甲 = 全(`SELECT c.id, c."customerNo" no, c."createdAt" 建档 ${基}
@@ -186,8 +196,13 @@ function 算计划(): 计划 {
     const 名们 = new Set<string>();
     for (const r of refs) { try { const n = 清姓名((JSON.parse(r.raw) as Record<string, unknown>)["创建人"]); if (n) 名们.add(n); } catch { /* 坏行当没有 */ } }
     if (名们.size === 0) { P.空.push(c); continue; }
-    if (名们.size > 1) { P.冲突.push({ c, 名们: [...名们] }); continue; }
-    const 姓名 = [...名们][0];
+    let 姓名 = [...名们][0];
+    if (名们.size > 1) {
+      const 裁 = c.no == null ? undefined : 裁决.get(c.no);
+      if (裁 === undefined) { P.冲突.push({ c, 名们: [...名们] }); continue; }
+      if (!名们.has(裁)) 停(`裁决的姓名不在客户 ${c.no} 的冲突姓名里，不猜`);
+      姓名 = 裁; 已裁决.add(c.no as number);
+    }
     let 况 = 判过.get(姓名);
     if (!况) {
       const 同 = 人们.get(姓名) ?? [];
@@ -284,6 +299,10 @@ if (写) {
 说(`留空：几条原表行给出不同的创建人（冲突，不猜） ${P.冲突.length}`);
 说(`留空：创建人姓名对上库里已有真人账号 ${P.同名真人.length}`);
 说(`没有原表对照（EntExternalRef）的候选 ${P.无对照.length}`);
+if (裁决.size > 0) {
+  const 没用上 = [...裁决.keys()].filter((n) => !已裁决.has(n));
+  说(`按 Even 裁决回挂 ${已裁决.size} 位客户（列了 ${裁决.size}）${没用上.length ? `；没用上的裁决客户编号：${没用上.join("、")}` : ""}`);
+}
 说(`口径合计：甲 + 乙候选 ${P.回挂.length + P.空.length + P.冲突.length + P.同名真人.length + P.无对照.length}`);
 if (取("--名单")) {
   const cnt = new Map<string, number>();
