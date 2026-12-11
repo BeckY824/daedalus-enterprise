@@ -264,6 +264,24 @@ it("G3 / G-新4：1024 不摆「当前进程」，两列时间并成一列两行
   } finally { await page.close(); }
 });
 
+// T-0165：1024 / 1280「入池原因」一行省略号 + 悬停看全文；列里至少露出 6 个字，胶囊不被截成半个
+for (const w of [1024, 1280]) {
+  it(`T-0165：入池原因列一行、省略号收尾、悬停带全文、1280 至少露出 6 个字、1024 至少 5 个字（${w} 宽）`, async () => {
+    const { page, errors } = await 开(w);
+    try {
+      const 量 = await page.locator("tr[data-row-key='c1'] td.dl-col-原因").evaluate((td) => {
+        const t = td.querySelector(".pool-why-t") as HTMLElement, cs = getComputedStyle(t);
+        return { 格: td.clientWidth, 字宽: t.clientWidth, 省略: cs.textOverflow, 一行: t.getBoundingClientRect().height <= 24, 全文: (td.querySelector(".pool-why-cell") as HTMLElement).title, 字号: parseFloat(cs.fontSize) };
+      });
+      expect(量.省略).toBe("ellipsis");
+      expect(量.一行).toBe(true);
+      expect(量.全文).toContain("客户那边预算冻结，明年再说");
+      expect(量.字宽, `宽 ${w} 原因文字区只有 ${量.字宽}px`).toBeGreaterThanOrEqual(量.字号 * (w === 1024 ? 5 : 6));
+      expect(errors).toEqual([]);
+    } finally { await page.close(); }
+  });
+}
+
 // 29K（11-26）：375 / 768 / 1280 一起钉（r7 实操 375 / 390 后果字被钉住的操作列盖）；后果每一行都在条里、露得出来
 for (const w of [1024, 1366, 390, 375, 768, 1280]) {
   it(`G4 / K4：「领取」是文字钮；点了确认条在这一行下面整行宽，后果写全、两颗键点得中（不被钉住的操作列盖）；取消不领、确认才领（${w} 宽）`, async () => {

@@ -835,7 +835,7 @@ export default function PoolView({ 行, 总数, 分项, 当前页, pageSize, 快
     {
       // 列宽留余量（G-A 审查）：1366 各列 + 勾选列 1062 对内容区 1094、1024 是 720 对 752，各留 32——Windows 纵向滚动条占 17 也不横滚、
       // 钉住的操作列不冒阴影线；客户名、项目名各让出 8（原来 168 / 160、窄档 132 / 116，只留 16）
-      title: "客户名称", key: "客户", width: 窄 ? 94 : 宽档 ? 136 : 120, 常驻: true,
+      title: "客户名称", key: "客户", width: 窄 ? 94 : 宽档 ? 136 : 112, 常驻: true,
       render: (_, r) => r.子 ? (
         <span className="pool-name">
           <RightOutlined className="pool-fold" rotate={展开的.includes(r.id) ? 90 : 0} aria-hidden />
@@ -848,7 +848,7 @@ export default function PoolView({ 行, 总数, 分项, 当前页, pageSize, 快
       render: (_: unknown, r: 公海行) => <Tag className="pool-attr">{r.属性}</Tag>,
     }]),
     {
-      title: "项目名称", key: "项目", width: 窄 ? 72 : 宽档 ? 100 : 92,
+      title: "项目名称", key: "项目", width: 窄 ? 68 : 宽档 ? 100 : 88,
       render: (_, r) => {
         if (r.子) return (
           <span className="pool-many">
@@ -866,7 +866,7 @@ export default function PoolView({ 行, 总数, 分项, 当前页, pageSize, 快
       },
     },
     ...(窄 ? [] : [{
-      title: "当前进程", key: "进程", width: 宽档 ? 116 : 94,
+      title: "当前进程", key: "进程", width: 宽档 ? 116 : 86,
       render: (_: unknown, r: 公海行) => r.进程 ? <span className="clamp" title={r.进程明细 ?? r.进程}>{r.进程}</span> : <span className="muted">—</span>,
     }]),
     ...(窄
@@ -885,7 +885,8 @@ export default function PoolView({ 行, 总数, 分项, 当前页, pageSize, 快
       ]),
     // 创建时间（原排序下拉里的一项）：默认收在「列」里，勾出来再点表头排
     { title: "创建时间", key: "创建", width: 104, align: "right" as const, className: "pool-tcol", 默认: false, ...序列("created"), render: (_: unknown, r: 公海行) => (r.创建时间 ? <span className="nowrap pool-t">{smartTime(r.创建时间)}</span> : <span className="muted">—</span>) },
-    { title: "入池原因", key: "原因", width: 窄 ? 76 : 宽档 ? 156 : 92, render: (_, r) => 原因格(r) },
+    // T-0165：1024 / 1280 原因文字区原只露 4 个字（53 / 65px），1280 让到至少 6 个字、1024 让到 5 个字（1024 再多就破「内容区减 24px 不横滚」）；仍一行省略号 + 悬停看全文
+    { title: "入池原因", key: "原因", width: 窄 ? 96 : 宽档 ? 156 : 112, render: (_, r) => 原因格(r) },
     // 有无电话（E-628 三）：公海里号码打码，列表只告诉有没有（任一电话类号码有值 = 有）；项目行（客户不在客户公海）没有这一说，写「—」
     {
       title: "有无电话", key: "电话", width: 窄 ? 104 : 108, /* 列头字 ≈53 + 左 8 + 右 32（紧挨钉住操作列的渐隐留白）+ 真页多出的 6 + 余量；再窄表头被省略号截 */
