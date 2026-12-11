@@ -37,9 +37,9 @@ async function 门(写: boolean) {
 
 /** 录音旁按钮的状态；开关关着 / 不是沟通录音 / 看不到 = null（不出按钮） */
 export async function 读加精状态(attachmentId: string): Promise<按钮状态 | null> {
+  const g = await 门(false); // 未登录在这里直接拒（不吞），读失败才降级成不出按钮
+  if (!g.ok) return null;
   try {
-    const g = await 门(false);
-    if (!g.ok) return null;
     return await 读按钮状态(g.me, g.org, 文(attachmentId), 可见);
   } catch {
     return null;
@@ -97,9 +97,9 @@ export async function 确认录音提名(starId: string, title: string, body: st
 }
 
 export async function 读待确认录音(): Promise<待确认行[]> {
+  const g = await 门(false);
+  if (!g.ok) return [];
   try {
-    const g = await 门(false);
-    if (!g.ok) return [];
     return await 查待确认(g.me, g.org, 可见);
   } catch {
     return [];
