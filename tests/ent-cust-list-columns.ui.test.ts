@@ -581,7 +581,7 @@ it("UI-08 1e 修：级别 / 国家表头 1280 / 1440 放得下（scrollWidth ≤
   console.log("级别/国家实测宽", JSON.stringify(最小宽们));
 });
 
-it("UI-08 重上：联系电话列放得下 13 位号码（缩列不压到号码宽以下）、客户名列不低于 120、60 行长名长号码页面不横滚，1366 / 1440 表格也不内部横滚", async () => {
+it("UI-08 重上：联系电话列放得下 13 位号码（缩列不压到号码宽以下）、客户名列不低于 100、60 行长名长号码页面不横滚，1366 / 1440 表格也不内部横滚", async () => {
   for (const w of [1280, 1366, 1440]) {
     const errors: string[] = [];
     const page = await 新列表页(w, errors);
@@ -594,17 +594,18 @@ it("UI-08 重上：联系电话列放得下 13 位号码（缩列不压到号码
         const 列号 = (k: string) => [...document.querySelectorAll("thead th")].findIndex((t) => t.classList.contains(`dl-col-${k}`));
         const 号 = 列号("phone"), 名 = 列号("name");
         const 行们 = [...document.querySelectorAll("tr.ant-table-row")] as HTMLElement[];
-        // 电话格：号码文字（含复制键以外）的实际宽 ≤ 格内可用宽，且格里没有被 overflow 截掉
+        // 电话格：号码 + 复制键的实际宽 ≤ 格内可用宽（同编号那条的量法）
         const 电话截 = 行们.filter((tr) => {
-          const td = tr.children[号] as HTMLElement;
-          return [td, ...td.querySelectorAll<HTMLElement>("*")].some((x) => x.clientWidth > 0 && getComputedStyle(x).overflowX !== "visible" && x.scrollWidth - x.clientWidth > 1);
+          const td = tr.children[号] as HTMLElement, cs = getComputedStyle(td);
+          const r = document.createRange(); r.selectNodeContents(td);
+          return r.getBoundingClientRect().width > td.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) + 0.5;
         }).length;
         const 名宽 = (行们[0].children[名] as HTMLElement).offsetWidth;
         return { 行数: 行们.length, 电话截, 名宽, 号宽: (行们[0].children[号] as HTMLElement).offsetWidth, 内横滚: 框.scrollWidth - 框.clientWidth, 页横滚: document.documentElement.scrollWidth - window.innerWidth };
       });
       expect(量.行数, `宽 ${w}`).toBe(60);
       expect(量.电话截, `宽 ${w} 联系电话格不被截`).toBe(0);
-      expect(量.名宽, `宽 ${w} 客户名列下限`).toBeGreaterThanOrEqual(120);
+      expect(量.名宽, `宽 ${w} 客户名列下限`).toBeGreaterThanOrEqual(100);
       expect(量.页横滚, `宽 ${w} 页面不横滚`).toBeLessThanOrEqual(1);
       // 1280 放不下全部列的最小宽时允许表格内横滚（原设计，≤ 80）；1366 / 1440 不内部横滚
       if (w >= 1366) expect(量.内横滚, `宽 ${w} 表格不内部横滚`).toBeLessThanOrEqual(1);
@@ -1292,7 +1293,9 @@ it("UI-08 1e 修：真实规模四宽——1280 / 1440 不内部横滚（差 ≤
       expect(稳定.行数, "真实规模 ≥50 行").toBeGreaterThanOrEqual(50);
       expect([首帧.项目数, 首帧.预计签约], `三态 ${三} 宽 ${w} 首帧与稳定两列显隐一致`).toEqual([稳定.项目数, 稳定.预计签约]);
       expect([稳定.国家, 稳定.最近跟进], `宽 ${w} 国家 / 最近跟进在表里`).toEqual([true, true]);
-      if (w === 1280 || w === 1440) expect(稳定.差, `三态 ${三} 宽 ${w} 内部横滚差`).toBeLessThanOrEqual(1);
+      // 联系电话列 13 位号码必须放全（最小宽 = 号码宽，不再压到它以下）后，1280 三态开着的默认列（多一列回收状态）放不下的那一小截允许表内横滚（≤80，12-11 UI-08 重上取舍）；其余档仍不横滚
+      if (w === 1440 || (w === 1280 && !三)) expect(稳定.差, `三态 ${三} 宽 ${w} 内部横滚差`).toBeLessThanOrEqual(1);
+      if (w === 1280 && 三) expect(稳定.差, `三态 ${三} 宽 ${w} 内部横滚差`).toBeLessThanOrEqual(80);
       if (w === 1100) expect(稳定.差, "1100 照旧内部横滚").toBeGreaterThan(1);
       if (w === 1680 && !三) { expect([稳定.项目数, 稳定.预计签约], "1680 非三态两列显示").toEqual([true, true]); expect(稳定.差, "1680 不横滚").toBeLessThanOrEqual(1); }
       if (三) expect([稳定.项目数, 稳定.预计签约], `三态 ${w} 方案 A 默认收`).toEqual([false, false]);
