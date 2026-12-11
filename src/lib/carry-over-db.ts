@@ -174,7 +174,7 @@ export async function 数进手的持有项目(
   ids: string[],
   新: string,
   算: { 公海?: boolean; 自己的?: boolean; 同事待分配?: boolean; 停用同事?: boolean; 同事在推?: boolean; 除了?: string[] },
-  db: Pick<Prisma.TransactionClient, "customer" | "project" | "customerOwnerLog" | "user" | "entCustomerMerge" | "setting" | "entMember"> = prisma,
+  db: Pick<Prisma.TransactionClient, "customer" | "project" | "customerOwnerLog" | "user" | "entCustomerMerge"> = prisma,
 ): Promise<number> {
   if (!企业版() || !ids.length) return 0;
   return 看全部(async () => {
@@ -182,7 +182,7 @@ export async function 数进手的持有项目(
     const 条件: Prisma.ProjectWhereInput[] = [];
     const 停用 = 算.停用同事 ? await 停用的同事(db, [新]) : [];
     // 公海按业务线开着：公海项目只数接手人这条线的（真带走的才算持有）；关着 = null 不筛
-    const 带线 = 算.公海 ? await 读带线(db, 新) : null;
+    const 带线 = 算.公海 ? await 读带线(db as unknown as Parameters<typeof 读带线>[0], 新) : null; // 调用方传的 db 类型窄，运行时是完整客户端 / 事务
     for (const c of 们) {
       if (算.公海) 条件.push(带线 ? { AND: [{ customerId: c.id, pooledAt: { not: null } }, 公海项目带线条件(带线)] } : { customerId: c.id, pooledAt: { not: null } });
       if (c.salesOwnerId === 新 || !(算.自己的 || 算.同事待分配 || 算.同事在推 || 停用.length)) continue;
