@@ -287,7 +287,7 @@
       "src/lib/search-keyword.ts": "538b4c6a7f3e30ad",
       "src/lib/sync/client.ts": "5d4e057a0e7a47e6",
       "src/lib/sync/dept-policy.ts": "ab11996e4cea6b22",
-      "src/lib/team-scope.ts": "3d9309642847666f",
+      "src/lib/team-scope.ts": "6f484cc85201851b",
       "src/lib/telemetry/fields.ts": "94bda34f1b84cc95",
       "src/lib/telemetry/who.ts": "ca5879d765c6b846",
       "src/lib/tenant/ai-allowance.ts": "8ce4037843dbea7a",
