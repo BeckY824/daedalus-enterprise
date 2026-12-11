@@ -1045,7 +1045,7 @@ export default function CustomersView({
       改成固定摆，没填的写「—」（X-08 空值都采用「—」）。客户名里带的「｜国家」（M-导入-54 补名字）不拆，另问业务方
     */
     {
-      title: "国家", key: "addrCountry", width: 宽(96, 84), 最小宽: 64,
+      title: "国家", key: "addrCountry", width: 宽(96, 84), 最小宽: 56,
       render: (_: unknown, r: CustomerRow) => (有值(r.addrCountry) ? <span className="clamp-1" style={{ display: "block" }} title={r.addrCountry ?? ""}>{r.addrCountry}</span> : 空),
     },
     { title: "地址", key: "address", width: 180, 默认: false, render: (_: unknown, r) => { const t = 拼地址(r); return t ? <span title={t}>{t}</span> : 空; } },
@@ -1093,7 +1093,7 @@ export default function CustomersView({
         企业版显示抬头（11-17 客户抬头 PR-5，出口 1）：区域|简称 / 全称 / 类型 / 当前节点，全空写当前项目名、没项目名写编号|节点（F-040，lib/enterprise/customer-title.ts）。
         一行、放不下省略号，悬停看全文（P-抬头-11，同 11-04 全站一行省略，.fulltext 现在就是一行；TruncTip 量到截了才出，title 兜底）
       */
-      width: 企业 ? 宽(200, 148) : 160, ...(企业 ? { 最小宽: 80 } : {}), // 80：给「最近跟进」表头字 + 排序图标、联系电话补宽腾位置（客户名本来就一行省略号、悬停看全名）
+      width: 企业 ? 宽(200, 148) : 160, ...(企业 ? { 最小宽: 100 } : {}),
       常驻: true,
       render: (v, r) => {
         if (!企业) return <RowLink href={`/customers/${r.id}`} className="link-strong">{v}</RowLink>;
@@ -1107,7 +1107,7 @@ export default function CustomersView({
       128 宽（含钉住列后一格的渐隐左内边距）：过了 99999 的「NO.123456」16px 字也一行放全（三态开着也不收）；存量回填前没有编号的写短号（#+ id 末 6 位，lib/customer-no.ts 客户编号显示）
     */
     ...(企业 ? [{
-      title: "编号", 列名: "客户编号", key: "customerNo", width: 128,
+      title: "编号", 列名: "客户编号", key: "customerNo", width: 128, 最小宽: 118, // 118：NO.+6 位号放全，比 128 少留的 10 腾给「最近跟进」表头字 + 排序图标、联系电话补宽
       render: (_: unknown, r: CustomerRow) => <span className="cust-no">{客户编号显示(r)}</span>,
     }] satisfies 列<CustomerRow>[] : []),
     /*
@@ -1146,7 +1146,7 @@ export default function CustomersView({
       表头不叫「状态」：企业版另有一列「客户状态」（字典 custStatus，按项目自动算的客户阶段），两回事
     */
     ...(三态标 ? [{
-      title: "回收状态", key: "triState", width: 136, 最小宽: 88,
+      title: "回收状态", key: "triState", width: 136, 最小宽: 84,
       render: (_: unknown, r: CustomerRow) => {
         const x = 三态标[r.id];
         return x ? <span className={`tri-tag tri-${x.态}`} title={三态标说明(x)}>{三态标字(x)}</span> : 空;
