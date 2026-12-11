@@ -40,7 +40,7 @@ import { 认渠道触点 } from "../enterprise/touchpoint";
 import { 主联系人号码选, 主联系人电话, 客户电话 } from "../enterprise/primary-contact-phone";
 import { 启用渠道条件 } from "../enterprise/channel-main";
 import { 渠道启用, 渠道不进分组统计 } from "../enterprise/channel-main-core";
-import { 无负责人占位邮箱 } from "../pool";
+import { 无负责人占位邮箱, 非历史创建人账号 } from "../pool";
 import { 现值选取, 现值表 } from "./current-values";
 import { 客户显名, 显名列 } from "../enterprise/customer-title";
 import { prisma, defaultClient } from "../prisma";
@@ -1091,7 +1091,7 @@ export const TOOLS: Tool[] = [
     async run(args) {
       const kw = str(args.keyword, 20);
       const rows = await prisma.user.findMany({
-        where: { email: { not: 无负责人占位邮箱 }, ...(kw ? { name: { contains: kw } } : {}), ...(args.includeInactive === true ? {} : { active: true }) },
+        where: { email: { not: 无负责人占位邮箱 }, ...非历史创建人账号, ...(kw ? { name: { contains: kw } } : {}), ...(args.includeInactive === true ? {} : { active: true }) },
         orderBy: { createdAt: "asc" },
         take: 50,
         select: {
