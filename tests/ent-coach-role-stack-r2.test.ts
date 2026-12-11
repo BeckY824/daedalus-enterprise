@@ -166,13 +166,13 @@ describe("P-教练-28 教练申请入组", () => {
     await raw.project.update({ where: { id: 结束.id }, data: { result: "丢单" } });
     const m1 = await 申请行(结束.id, 纯教);
     const r1 = await 作为(他, () => 批入组申请(我(他), m1, true));
-    expect(r1).toMatchObject({ ok: false, error: expect.stringContaining("项目已结束") });
+    expect(r1).toMatchObject({ ok: false, error: expect.stringContaining("已经结束了") });
     expect(await 行(结束.id, 纯教)).toBeNull();
     // 异常状态也算已结束（P-沟通-08）
     const 异常 = await 项("异常的", 他);
     await raw.project.update({ where: { id: 异常.id }, data: { result: "异常状态" } });
     const m1b = await 申请行(异常.id, 纯教);
-    expect(await 作为(他, () => 批入组申请(我(他), m1b, true))).toMatchObject({ ok: false, error: expect.stringContaining("项目已结束") });
+    expect(await 作为(他, () => 批入组申请(我(他), m1b, true))).toMatchObject({ ok: false, error: expect.stringContaining("已经结束了") });
     expect(await 行(异常.id, 纯教)).toBeNull();
     // 已删除：批同意被拒、申请删掉
     const 删 = await 项("已删的", 他);
@@ -189,7 +189,7 @@ describe("P-教练-28 教练申请入组", () => {
     expect(并结果.ok).toBe(true);
     const m2 = await 申请行(被并.id, 纯教);
     const r2 = await 作为(他, () => 批入组申请(我(他), m2, true));
-    expect(r2).toMatchObject({ ok: false, error: expect.stringContaining("项目已结束") });
+    expect(r2).toMatchObject({ ok: false, error: expect.stringContaining("已经结束了") });
     expect(await 行(被并.id, 纯教)).toBeNull();
     // 申请人账号已停用（先判项目、再判申请人：项目正常时，提示写账号已停用，不写「不是销售教练」）
     const 停 = "st_inactive";
