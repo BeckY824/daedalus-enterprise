@@ -14,7 +14,7 @@ import {
 type 选择 = "做" | "先不做" | "改";
 const 分档 = (n: number) => (n >= 80 ? "hi" : n >= 65 ? "mid" : "lo");
 
-function 工作台() {
+function BenchTab() {
   const [开, set开] = useState<string | null>(示例下属们[0].名);
   return (
     <div className="cp-bench">
@@ -44,7 +44,7 @@ function 工作台() {
   );
 }
 
-function 录音加精() {
+function RecTab() {
   const [精, set精] = useState<Set<string>>(() => new Set(示例录音们.filter((r) => r.初始加精).map((r) => r.id)));
   const 点 = (id: string) => set精((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   return (
@@ -67,7 +67,7 @@ function 录音加精() {
   );
 }
 
-function 话术库() {
+function LibTab() {
   const [词, set词] = useState("");
   const [场景, set场景] = useState<string>("全部");
   const 行们 = 示例话术们.filter((s) => (场景 === "全部" || s.场景 === 场景) && (!词.trim() || (s.标题 + s.内容).includes(词.trim())));
@@ -94,7 +94,7 @@ function 话术库() {
   );
 }
 
-function 矩阵() {
+function MatrixTab() {
   return (
     <div>
       <p className="cp-meta">五项能力的名称和权重还在等业务定，下面先占位（各 {能力权重}%）</p>
@@ -133,7 +133,7 @@ export default function CoachPreviewView() {
       </div>
       <div className="cp-panel" role="tabpanel">
         <p className="cp-meta">{教练块们.find((b) => b.键 === 块)?.说明}</p>
-        {块 === "bench" ? <工作台 /> : 块 === "rec" ? <录音加精 /> : 块 === "lib" ? <话术库 /> : <矩阵 />}
+        {块 === "bench" ? <BenchTab /> : 块 === "rec" ? <RecTab /> : 块 === "lib" ? <LibTab /> : <MatrixTab />}
       </div>
       <section className="cp-card cp-pick" aria-label="我的选择">
         <h3 className="cp-h">这块要不要做</h3>
