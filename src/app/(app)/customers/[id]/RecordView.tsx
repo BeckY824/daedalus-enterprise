@@ -447,6 +447,8 @@ export default function RecordView({
   const [刚加的联系人, set刚加的联系人] = useState<string | null>(null);
   /** 企业版左栏联系人（设计语言 D3 · M4-a 方案 A）：先摊开前 3 位，其余收在「展开其余 N 位」后面 */
   const [其余联系人开, set其余联系人开] = useState(false);
+  const [我的组开, set我的组开] = useState(true);
+  const [同事组开, set同事组开] = useState(false);
   /** 手机上「历史负责人」点「变更记录」开的底部面板（设计语言 D3 · M3-c） */
   const [变更记录开, set变更记录开] = useState(false);
   const [editingContact, setEditingContact] = useState<ContactRow | null>(null);
@@ -1169,10 +1171,8 @@ export default function RecordView({
 
   /* 待办两处都留（P14 第 2 条）：这位客户的任务；企业版再摆没完成的跟进计划、各项目的下一步（只读，点了去办）。
      企业版项目模式摆在中栏沟通记录下面（11-01 用户：「待办模块放到沟通记录下方，而不是整体下方」）；其余照旧在右栏 */
-  const 待办身 = (
-    <>
-      {待办行.length === 0 && 计划行.length === 0 && 下一步行.length === 0 && 同事待办数 === 0 && <Typography.Text type="secondary" style={{ fontSize: 13 }}>还没有待办</Typography.Text>}
-      {计划行.map((p) => (
+  /* 2-二-2b：标题的数只算我的（别人名下的计划不进数）。有同事计划 / 同事项目待办时拆两组：「我的待办」默认摊开、「同事计划」默认收着，各自带数，标题的数和列出的行不再矛盾；没有同事的就不分组、照旧 */
+  const 计划一行 = (p: (typeof 计划行)[number]) => (
         <div key={`plan-${p.id}`} data-focus={`plan:${p.id}`} className={`rec-task${p.他人 || p.可操作 === false ? " is-others" : ""}`} data-others={p.他人 || p.可操作 === false ? "1" : undefined}>
           <span className="rec-task-k">计划</span>
           {/* E-560：别人名下的计划（市场转销售后留在市场手里的）淡显、标出是谁的；系统管理员照旧给「去办」的链接，别人只读 */}
@@ -1185,10 +1185,23 @@ export default function RecordView({
           </span>
           {p.接手自 && <Tag className="rec-task-carry" title={`从 ${p.接手自} 接手带来`}>从 {p.接手自} 接手带来</Tag>}
         </div>
-      ))}
-      {/* 标题的数只算我的工作量（E-560 客户口径）：别人名下的计划仍列出，行数比标题的数多，就地说清多出来的是哪几条（E-1005 实操：标题（3）、列 5 行对不上） */}
-      {计划行.length > 计入待办数的计划(计划行).length && <Typography.Text type="secondary" className="rec-task-colleague" data-testid="others-plan-note">另有 {计划行.length - 计入待办数的计划(计划行).length} 条同事名下的计划只列出，不计入上面的数</Typography.Text>}
-      {同事待办数 > 0 && <Typography.Text type="secondary" className="rec-task-colleague" data-testid="colleague-plan-count">同事项目上还有 {同事待办数} 条待办</Typography.Text>}
+  );
+  const 我的计划 = 计入待办数的计划(计划行);
+  const 同事计划 = 计划行.filter((p) => !我的计划.includes(p));
+  const 同事组数 = 同事计划.length + 同事待办数;
+  const 组头 = (名: string, 数: number, 开: boolean, 切: () => void, id: string) => (
+    <button type="button" className="cd-tgrp-h" aria-expanded={开} aria-controls={id} onClick={切}>
+      <span className="cd-tgrp-c" aria-hidden>{开 ? "▾" : "▸"}</span>
+      <span className="cd-tgrp-n">{名}</span>
+      <span className="cd-tgrp-k">{数}</span>
+    </button>
+  );
+  const 待办身 = (
+    <>
+      {同事组数 > 0 && 组头("我的待办", 待办数, 我的组开, () => set我的组开(!我的组开), "cd-tgrp-mine")}
+      <div id="cd-tgrp-mine" className="cd-tgrp-b" hidden={同事组数 > 0 && !我的组开}>
+      {待办行.length === 0 && 我的计划.length === 0 && 下一步行.length === 0 && <Typography.Text type="secondary" style={{ fontSize: 13 }}>{同事组数 > 0 ? "我名下还没有待办" : "还没有待办"}</Typography.Text>}
+      {我的计划.map(计划一行)}
       {下一步行.map((p) => (
         <div key={`next-${p.id}`} className="rec-task">
           <span className="rec-task-k">项目</span>
@@ -1246,6 +1259,16 @@ export default function RecordView({
           </motion.div>
         ))}
       </AnimatePresence>
+      </div>
+      {同事组数 > 0 && (
+        <>
+          {组头("同事计划", 同事组数, 同事组开, () => set同事组开(!同事组开), "cd-tgrp-col")}
+          <div id="cd-tgrp-col" className="cd-tgrp-b" hidden={!同事组开}>
+            {同事计划.map(计划一行)}
+            {同事待办数 > 0 && <Typography.Text type="secondary" className="rec-task-colleague" data-testid="colleague-plan-count">同事项目上还有 {同事待办数} 条待办</Typography.Text>}
+          </div>
+        </>
+      )}
     </>
   );
   const 待办卡 = 摆法.待办 && !去项目跟进 ? (
@@ -1994,11 +2017,13 @@ export default function RecordView({
       <FollowUpForm
         open={followOpen}
         onClose={() => setFollowOpen(false)}
-        onSaved={() => {
+        onSaved={(新id) => {
           setFollowOpen(false);
           速记稿.存好了();
           setMemo("");
           if (followInit.record?.id) void history.refreshRow(followInit.record.id).catch(() => 说就地("跟进已保存，请刷新页面核对最新内容"));
+          // 2-二-2d：新记一条也就地读回这一条，「沟通记录」的数立刻 +1，不等整页重渲染回来（同 id 合并，重渲染回来不会重复）
+          else if (新id) void history.refreshRow(新id).catch(() => undefined);
           // 已 revalidatePath 的保存不再 router.refresh（跳转优化 PR-B 11-25）：动作里 revalidatePath 了，Next 在同一个回包里就把这页重新渲染好带回来；再 refresh 是让服务器把整页再算一遍，还会把预取缓存再清一次（saveFollowUp 存成了都 刷新待办 → revalidatePath 这位客户）
         }}
         customerId={customer.id}

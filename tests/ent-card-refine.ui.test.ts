@@ -255,7 +255,7 @@ it("字号与对齐：卡头标题 15 · 600、计数 13 · 400 灰；字段名 
   const { page, errors, close } = await 开(1280);
   try {
     const 灰 = await 量变量(page, "--count-fg"), 墨 = await 量变量(page, "--ink"), 淡 = await 量变量(page, "--text-muted");
-    for (const 卡 of ["客户联系人", "沟通记录", "所有待办", "项目组"]) {
+    for (const 卡 of ["客户联系人", "沟通记录", "待办", "项目组"]) {
       const 题 = page.locator(".ant-card-head-title").filter({ hasText: 卡 }).first();
       expect(await 题.textContent(), `${卡}：标题文字照旧连成一串`).toMatch(new RegExp(`^${卡}（\\d+）$`));
       expect(await 题.locator(".mod-t-n").evaluate(e => { const s = getComputedStyle(e); return `${s.fontSize}/${s.fontWeight}`; }), 卡).toBe("15px/600");

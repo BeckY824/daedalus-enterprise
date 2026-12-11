@@ -120,9 +120,21 @@ it("点卡换 f=、回到第一页，旧链接带的 kind= 顺手去掉；选中
   await page.locator(".btodo-card").nth(2).click();
   expect(await 去了(page)).toEqual([]);
   await page.locator(".btodo-card").nth(0).click();
-  // 本周卡不摆「看板 / 列表」
-  expect(await page.locator(".btodo-lay").count()).toBe(0);
+  // T-0246：筛了某张卡，「看板 / 列表」胶囊照摆，停在「列表」
+  expect(await page.locator(".btodo-lay").count()).toBe(1);
+  expect(await page.locator(".btodo-lay .ant-segmented-item-selected").innerText()).toBe("列表");
   expect(await 去了(page)).toEqual(["/overview?ownerId=u1&f=overdue"]);
+  await page.close();
+});
+
+it("T-0246：筛着逾期 / 本周时「看板 / 列表」胶囊还在；点看板 = 回全部待办的看板（去掉 f、kind、p，ownerId 照带）；点列表不动", async () => {
+  const { page } = await 打开({ 卡: "overdue" }, 1280, "/overview?ownerId=u1&f=overdue&kind=plan&p=2");
+  expect(await page.locator(".btodo-lay .ant-segmented-item").allInnerTexts()).toEqual(["看板", "列表"]);
+  expect(await page.locator(".btodo-lay .ant-segmented-item-selected").innerText()).toBe("列表");
+  await page.locator(".btodo-lay .ant-segmented-item", { hasText: "列表" }).click();
+  expect(await 去了(page)).toEqual([]);
+  await page.locator(".btodo-lay .ant-segmented-item", { hasText: "看板" }).click();
+  expect(await 去了(page)).toEqual(["/overview?ownerId=u1"]);
   await page.close();
 });
 

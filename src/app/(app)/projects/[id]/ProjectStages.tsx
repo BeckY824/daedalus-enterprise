@@ -112,7 +112,9 @@ export default function ProjectStages({ 字典, 所在阶段, 所在进程, 后�
     放浮片(同页签);
     const 当前 = ol.querySelector<HTMLElement>("[aria-current=step]");
     // 只动这一排的 scrollLeft，不用 scrollIntoView（那会连带整页滚）；同一页签里换了当前才平滑滚，减弱动态时直接到
-    const 到 = 当前 ? 当前.offsetLeft - (ol.clientWidth - 当前.offsetWidth) / 2 : 0;
+    // 右端有 sticky 的出口（叠在节点上）：居中时可见宽扣掉出口，当前格（带「已停留 N 天」）才不被出口盖住（2-二-2a）
+    const 出口宽 = ol.querySelector<HTMLElement>(":scope > .proj-stage-exit")?.offsetWidth ?? 0;
+    const 到 = 当前 ? 当前.offsetLeft - (ol.clientWidth - 出口宽 - 当前.offsetWidth) / 2 : 0;
     if (同页签 && 当前 && !少动()) ol.scrollTo({ left: 到, behavior: "smooth" });
     else ol.scrollLeft = 到;
     量滚();

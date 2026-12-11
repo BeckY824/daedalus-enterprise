@@ -9,10 +9,18 @@ import path from "node:path";
 
 export const 源 = path.resolve(__dirname, "../src");
 
+/** 把一份 css 里的 `@import "相对路径";` 递归原地展开（相对该文件所在目录）。浏览器注入 `addStyleTag({ content })` 时没有文件位置，
+ *  子文件取不到，所以界面用例必须注入展开后的整段，不能用 `addStyleTag({ path })` 注入只剩 @import 的入口（UI-00 之后会丢全部样式） */
+export function 展开导入(入口: string, 已读: Set<string> = new Set()): string {
+  const 绝对 = path.resolve(入口);
+  if (已读.has(绝对)) throw new Error(`css @import 循环：${绝对}`);
+  const 下 = new Set(已读).add(绝对);
+  return fs.readFileSync(绝对, "utf8").replace(/^@import\s+(?:url\()?["'](\.{1,2}\/[^"']+)["']\)?[^;\n]*;.*$/gm, (_m, rel: string) => 展开导入(path.join(path.dirname(绝对), rel), 下).replace(/\n$/, ""));
+}
+
 /** globals.css 现在只剩 @import 入口（UI-00 拆到 app/styles/*.css）：守门要看「层叠结果」，所以按 @import 顺序原地展开成一整份 */
 export function 读全局样式(): string {
-  const 入口 = path.join(源, "app/globals.css");
-  return fs.readFileSync(入口, "utf8").replace(/^@import\s+"(\.\/[^"]+)";.*$/gm, (_m, rel: string) => fs.readFileSync(path.join(path.dirname(入口), rel), "utf8").replace(/\n$/, ""));
+  return 展开导入(path.join(源, "app/globals.css"));
 }
 /** 测试里按 layout.tsx 的顺序注入样式表用：globals.css 展开、其余照读 */
 export function 读样式文件(f: string): string {
