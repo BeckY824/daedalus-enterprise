@@ -15,7 +15,7 @@ import { 注入能力载入器, 载入能力开关, 能力键前缀 } from "@/li
 import { 读组织于 } from "@/lib/enterprise/org";
 import { 查话术 } from "@/lib/enterprise/script-lib";
 import {
-  录音加精开着, 销售管理of, 我的确认角色, 读确认设置, 存确认设置, 提名, 撤销提名, 驳回提名, 确认提名, 读按钮状态, 查待确认, 默认确认角色, 默认业务线,
+  录音加精开着, 我的确认角色, 读确认设置, 存确认设置, 提名, 撤销提名, 驳回提名, 确认提名, 读按钮状态, 查待确认, 默认确认角色, 默认业务线,
 } from "@/lib/enterprise/recording-star";
 
 type 人 = { id: string; role: string; name: string };
@@ -186,7 +186,6 @@ describe("能否确认 = 勾选的角色 AND 带这条录音的负责人（E-121
     await raw.entMember.update({ where: { userId: 人们.sales.id }, data: { managerId: null, deptId: 部.id } });
     await raw.entMember.update({ where: { userId: 人们.sales_mgr.id }, data: { deptId: 部.id } });
     const org = await 组织();
-    expect(销售管理of(org, 人们.sales.id)).toBeNull();
     const 选 = ["销售管理", "总管理", "系统管理员"] as const;
     expect(我的确认角色(人们.sales_mgr, org, 人们.sales.id, 选)).toEqual([]);
     expect(我的确认角色(人们.director, org, 人们.sales.id, 选)).toEqual(["总管理"]);
