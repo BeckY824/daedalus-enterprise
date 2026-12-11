@@ -459,6 +459,25 @@ function 认一次(db: PrismaClient): Promise<限定> {
   return 票.p;
 }
 
+/**
+ * E-1218（Even 12-11，P-看-08 / P-看-22）：项目组员（不是客户负责人、不是项目负责人）在「跟进计划」页只放他自己名下的待办、计划，
+ * 别人在这位客户上建的，他只在客户页里只读看。读范围 限定条件 里组员那一支把整位客户的待办、计划都放给了他（客户页要看），
+ * 所以计划页另加这一句收窄：事项负责人是我（本人，用 ownerId 判「自己的」），或客户是 非组员那几支（负责人 / 下属 / 公海 / 市场 / 本线…）看得到的，
+ * 或我是这位客户上没进公海的项目的负责人。不是组员的人（组员客户 没有）、个人版 / 团队版、看全部的返回 null，什么都不多加。
+ * 只收窄读：写入口照旧（客户事项挡）；客户页、首页 AI、提醒不走这里
+ */
+export function 组员只看自己条件of(限: 限定): Record<string, unknown> | null {
+  const { 我, 读, 互看, 市场, 按线, 公海回避, 组员客户, 市场全看, 本人, 条线建的, 市场并入, 市场并入项目, 创建人客户, 创建人读 } = 限;
+  if (!企业版() || !我 || 组员客户 === undefined || !本人) return null;
+  const 非组员 = 限定条件("Task", 读 ?? 我, !读 && 互看, 市场, 按线, 公海回避, undefined, 市场全看, false, undefined, 本人, 条线建的, 市场并入, 市场并入项目, 创建人客户, !!创建人读);
+  return { OR: [{ ownerId: 本人 }, ...(非组员 ? [非组员] : []), { customer: { projects: { some: { ownerId: 本人, pooledAt: null, deletedAt: null } } } }] };
+}
+
+/** 这个请求在计划页上要多加的「组员只看自己」那一句（见 组员只看自己条件of）；null = 不加 */
+export async function 组员只看自己条件(db: PrismaClient): Promise<Record<string, unknown> | null> {
+  return 组员只看自己条件of(await 现在的限定(db));
+}
+
 /** 点了同意的组员所在项目（没进回收站）挂的客户 */
 export const 组员的客户 = (我: string | { in: string[] }) => ({ projects: { some: { deletedAt: null, members: { some: { userId: 我, inviteStatus: "JOINED" } } } } });
 /**
