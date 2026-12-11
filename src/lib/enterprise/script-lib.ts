@@ -137,11 +137,10 @@ export async function 改场景名(id: string, 名: string): Promise<结果> {
   return { ok: true };
 }
 
-/** 停用：预置的四项不能停用；停用后话术在列表里归「未分类」 */
+/** 停用：起始四项也可停用（只留不能删）；停用后话术在列表里归「未分类」 */
 export async function 停用场景(id: string, 现在: Date): Promise<结果> {
   const 它 = (await 读场景(true)).find((s) => s.id === id);
   if (!它) return { ok: false, error: "没有这个场景" };
-  if (它.preset) return { ok: false, error: "预置场景只能改名，不能停用" };
   await prisma.entScriptScene.update({ where: { id }, data: { disabledAt: 现在 } });
   return { ok: true };
 }

@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import { requireUser } from "@/lib/auth";
 import { 新功能开着, 能力表 } from "@/lib/capability";
 import { 读组织 } from "@/lib/enterprise/org";
+import { 读线部门 } from "@/lib/enterprise/assign-eta";
 import { 能看话术库, 能写话术, 能改话术, 能管场景, 能看这条话术, 我的业务线 } from "@/lib/enterprise/script-perm";
 import { 查话术, 读场景 } from "@/lib/enterprise/script-lib";
 import ScriptLibraryView from "./ScriptLibraryView";
@@ -21,9 +22,9 @@ export default async function ScriptLibraryPage({ searchParams }: { searchParams
   const sp = await searchParams;
   const q = (sp.q ?? "").slice(0, 100);
   const scene = sp.scene ?? "";
-  const [场景们, 话术们] = await Promise.all([读场景(false), 查话术({ q, sceneId: scene || null })]);
+  const [场景们, 话术们, 设] = await Promise.all([读场景(false), 查话术({ q, sceneId: scene || null }), 读线部门()]);
   const 视图中 = !!me.视图由;
-  const 行们 = 话术们.filter((r) => 能看这条话术(me, org, r)).map((r) => ({ ...r, 能改: !视图中 && 能改话术(me, org, r) }));
+  const 行们 = 话术们.filter((r) => 能看这条话术(me, org, r, 设)).map((r) => ({ ...r, 能改: !视图中 && 能改话术(me, org, r, 设) }));
   return (
     <ScriptLibraryView
       行们={行们}

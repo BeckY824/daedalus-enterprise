@@ -10,8 +10,9 @@ import { recordAudit } from "@/lib/audit";
 import { 不在了 } from "@/lib/not-there";
 import { 新功能开着, 能力表 } from "@/lib/capability";
 import { 读组织 } from "@/lib/enterprise/org";
-import { 能写话术, 能改话术, 能管场景 } from "@/lib/enterprise/script-perm";
-import { 新建话术, 改话术, 删话术, 读一条, 新增场景, 改场景名, 停用场景 } from "@/lib/enterprise/script-lib";
+import { 读线部门 } from "@/lib/enterprise/assign-eta";
+import { 能写话术, 能改话术, 能管场景, 能看这条话术 } from "@/lib/enterprise/script-perm";
+import { 新建话术, 改话术, 删话术, 读一条, 新增场景, 改场景名, 停用场景, 读场景 } from "@/lib/enterprise/script-lib";
 
 type 结果 = { ok: true } | { ok: false; error: string };
 const 没开话 = "话术库没有开通";
@@ -20,7 +21,7 @@ async function 门() {
   const me = await requireUser();
   if (!新功能开着(能力表.话术库)) return { ok: false, 错: 没开话 } as const;
   if (me.视图由) return { ok: false, 错: "视图模式下不能改话术库" } as const;
-  return { ok: true, me, org: await 读组织() } as const;
+  return { ok: true, me, org: await 读组织(), 设: await 读线部门() } as const;
 }
 
 const 文 = (v: unknown) => (typeof v === "string" ? v : "");
@@ -31,6 +32,7 @@ export async function 存新话术(title: string, body: string, sceneId: string 
     const g = await 门();
     if (!g.ok) return { ok: false, error: g.错 };
     if (!能写话术(g.me, g.org)) return { ok: false, error: "你的角色不能写话术" };
+    if (!能看这条话术(g.me, g.org, { bizLine: 场景值(bizLine) }, g.设)) return { ok: false, error: "你不能把话术放到自己看不到的业务线" };
     const r = await 新建话术(g.me.id, { title: 文(title), body: 文(body), sceneId: 场景值(sceneId), bizLine: 场景值(bizLine) });
     if (!r.ok) return r;
     await recordAudit({ user: g.me, action: "create", entity: "EntScript", entityId: r.id, summary: `新建话术「${文(title).trim()}」，业务线 ${文(bizLine)}` });
@@ -47,7 +49,8 @@ export async function 存话术修改(id: string, title: string, body: string, s
     if (!g.ok) return { ok: false, error: g.错 };
     const 条 = await 读一条(文(id));
     if (!条) return { ok: false, error: "这条话术已经不在了，刷新看看" };
-    if (!能改话术(g.me, g.org, 条)) return { ok: false, error: "你不能改这条话术（销售只能改自己写的）" };
+    if (!能改话术(g.me, g.org, 条, g.设)) return { ok: false, error: "你不能改这条话术（销售只能改自己写的，也不能动自己看不到的业务线）" };
+    if (!能看这条话术(g.me, g.org, { bizLine: 场景值(bizLine) }, g.设)) return { ok: false, error: "你不能把话术改到自己看不到的业务线" };
     const r = await 改话术(条.id, { title: 文(title), body: 文(body), sceneId: 场景值(sceneId), bizLine: 场景值(bizLine) });
     if (!r.ok) return r;
     // 业务线每次改都留痕（谁、从什么改成什么、何时 = 审计里的人、摘要、时间）
@@ -68,7 +71,7 @@ export async function 删一条话术(id: string): Promise<结果> {
     if (!g.ok) return { ok: false, error: g.错 };
     const 条 = await 读一条(文(id));
     if (!条) return { ok: false, error: "这条话术已经不在了，刷新看看" };
-    if (!能改话术(g.me, g.org, 条)) return { ok: false, error: "你不能删这条话术（销售只能删自己写的）" };
+    if (!能改话术(g.me, g.org, 条, g.设)) return { ok: false, error: "你不能删这条话术（销售只能删自己写的，也不能动自己看不到的业务线）" };
     await 删话术(条.id, new Date());
     await recordAudit({ user: g.me, action: "delete", entity: "EntScript", entityId: 条.id, summary: `删除话术「${条.title}」` });
     revalidatePath("/script-library");
@@ -98,9 +101,10 @@ export async function 改场景(id: string, name: string): Promise<结果> {
     const g = await 门();
     if (!g.ok) return { ok: false, error: g.错 };
     if (!能管场景(g.me, g.org)) return { ok: false, error: "只有销售管理及以上能增改场景" };
+    const 旧名 = (await 读场景(true)).find((x) => x.id === 文(id))?.name ?? "（未知）";
     const r = await 改场景名(文(id), 文(name));
     if (!r.ok) return r;
-    await recordAudit({ user: g.me, action: "update", entity: "EntScriptScene", entityId: 文(id), summary: `话术场景改名为「${文(name).trim()}」` });
+    await recordAudit({ user: g.me, action: "update", entity: "EntScriptScene", entityId: 文(id), summary: `话术场景「${旧名}」改名为「${文(name).trim()}」` });
     revalidatePath("/script-library");
     return { ok: true };
   } catch (e) {

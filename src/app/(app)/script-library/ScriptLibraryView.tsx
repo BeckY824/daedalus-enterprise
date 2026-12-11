@@ -118,7 +118,8 @@ export default function ScriptLibraryView({
           <div className="slib-scene-row" key={s.id}>
             <Input value={改名[s.id] ?? s.name} maxLength={12} onChange={(e) => 设改名({ ...改名, [s.id]: e.target.value })} aria-label={`场景名：${s.name}`} />
             <Button disabled={忙 || (改名[s.id] ?? s.name) === s.name} onClick={() => 做(() => 改场景(s.id, 改名[s.id] ?? s.name), "已改名")}>改名</Button>
-            {s.preset ? <Tag>预置</Tag> : <Button danger disabled={忙} onClick={() => 做(() => 停场景(s.id), "已停用，原有话术归「未分类」")}>停用</Button>}
+            {s.preset && <Tag>起始</Tag>}
+            <Button danger disabled={忙} onClick={() => 做(() => 停场景(s.id), "已停用，原有话术归「未分类」")}>停用</Button>
           </div>
         ))}
         <div className="slib-scene-row">

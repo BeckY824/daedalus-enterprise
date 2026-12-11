@@ -12,7 +12,7 @@ import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 写能力开关, 清能力缓存 } from "@/lib/capability-store";
 import { 新功能开着, 能力表, 注入授权读取 } from "@/lib/capability";
 import { 读组织于 } from "@/lib/enterprise/org";
-import { 能看这条话术, 能看话术库, 能写话术, 能改话术, 能管场景, 话术口径 } from "@/lib/enterprise/script-perm";
+import { 可看的线, 能看这条话术, 能看话术库, 能写话术, 能改话术, 能管场景, 话术口径 } from "@/lib/enterprise/script-perm";
 import { 企业版根目录, 企业版亮项, 企业版页名 } from "@/lib/enterprise/nav";
 import { 粘贴开关们, 粘贴开关值of } from "@/lib/enterprise/paste-switches";
 import { 默认场景们, 读场景, 查话术, 新建话术, 改话术, 删话术, 读一条, 新增场景, 改场景名, 停用场景 } from "@/lib/enterprise/script-lib";
@@ -154,6 +154,69 @@ describe("业务线与可见（Even E-1207）", () => {
   });
 });
 
+describe("业务线可见：两线都做 / 部门判线 / 越线改删", () => {
+  async function 建部门们() {
+    const 内部 = await raw.entDept.create({ data: { name: "甲部", parentId: null } });
+    const 外部 = await raw.entDept.create({ data: { name: "乙部", parentId: null } });
+    const 孤部 = await raw.entDept.create({ data: { name: "丙部", parentId: null } });
+    return { 内部, 外部, 孤部 };
+  }
+  const 设 = (内: string[], 外: string[]) => ({ 内贸: 内, 外贸: 外 });
+  it("可看的线：有线 = 本线；没线、部门在两条线 = 两线；只在一条 = 那条；判不出 = 空（只看通用）", async () => {
+    const { 内部, 外部, 孤部 } = await 建部门们();
+    const 两 = await raw.user.create({ data: { email: "sl-both", name: "两线", title: "", role: "SALES", password: "x" } });
+    await raw.entMember.create({ data: { userId: 两.id, bizRole: "sales", deptId: 内部.id } });
+    const 单 = await raw.user.create({ data: { email: "sl-one", name: "单线", title: "", role: "SALES", password: "x" } });
+    await raw.entMember.create({ data: { userId: 单.id, bizRole: "sales", deptId: 外部.id } });
+    const 无 = await raw.user.create({ data: { email: "sl-none", name: "无线", title: "", role: "SALES", password: "x" } });
+    await raw.entMember.create({ data: { userId: 无.id, bizRole: "sales", deptId: 孤部.id } });
+    const 有 = await raw.user.create({ data: { email: "sl-has", name: "有线", title: "", role: "SALES", password: "x" } });
+    await raw.entMember.create({ data: { userId: 有.id, bizRole: "sales", deptId: 内部.id, line: "外贸" } });
+    invalidateSettingsCache();
+    忘掉企业版范围();
+    const org = await 组织();
+    const u = (x: { id: string }) => ({ id: x.id, role: "SALES" });
+    // 两条线都勾了甲部（两线都做的部门）
+    expect(可看的线(u(两), org, 设([内部.id], [内部.id]))).toEqual(["内贸", "外贸"]);
+    expect(能看这条话术(u(两), org, { bizLine: "外贸" }, 设([内部.id], [内部.id]))).toBe(true);
+    expect(能看这条话术(u(两), org, { bizLine: "内贸" }, 设([内部.id], [内部.id]))).toBe(true);
+    // 只落一条
+    expect(可看的线(u(单), org, 设([内部.id], [外部.id]))).toEqual(["外贸"]);
+    // 判不出：只看通用
+    expect(可看的线(u(无), org, 设([内部.id], [外部.id]))).toEqual([]);
+    expect(能看这条话术(u(无), org, { bizLine: "内贸" }, 设([内部.id], [外部.id]))).toBe(false);
+    expect(能看这条话术(u(无), org, { bizLine: "通用" }, 设([内部.id], [外部.id]))).toBe(true);
+    // 成员有线：以本线为准，不看部门
+    expect(可看的线(u(有), org, 设([内部.id], [内部.id]))).toEqual(["外贸"]);
+  });
+  it("越线：内贸销售管理改不了外贸话术、外贸条线总管理删不了内贸话术；改业务线落到看不见的线也拒", async () => {
+    await raw.entMember.update({ where: { userId: 人们.sales_mgr.id }, data: { line: "内贸" } });
+    const 线总 = await raw.user.create({ data: { email: "sl-linedir2", name: "线总2", title: "", role: "SALES", password: "x" } });
+    await raw.entMember.create({ data: { userId: 线总.id, bizRole: "director", line: "外贸" } });
+    invalidateSettingsCache();
+    忘掉企业版范围();
+    const org = await 组织();
+    const 外话 = { createdById: 人们.sales2.id, bizLine: "外贸" };
+    const 内话 = { createdById: 人们.sales.id, bizLine: "内贸" };
+    expect(能改话术(人们.sales_mgr, org, 外话)).toBe(false);
+    expect(能改话术(人们.sales_mgr, org, 内话)).toBe(true);
+    expect(能改话术(人们.sales_mgr, org, { createdById: 人们.sales.id, bizLine: "通用" })).toBe(true);
+    const 总 = { id: 线总.id, role: "SALES" };
+    expect(能改话术(总, org, 内话)).toBe(false);
+    expect(能改话术(总, org, 外话)).toBe(true);
+    // 系统管理员 / 没设线的总管理看全部，不受影响
+    expect(能改话术(人们.director, org, 内话)).toBe(true);
+    // 改业务线的新值：销售管理（内贸）改到外贸 = 看不见，动作层用 能看这条话术 拒
+    expect(能看这条话术(人们.sales_mgr, org, { bizLine: "外贸" })).toBe(false);
+    expect(能看这条话术(人们.sales_mgr, org, { bizLine: "通用" })).toBe(true);
+  });
+  it("动作层：改 / 删 / 新建都过 能看这条话术（源码守）", () => {
+    const 动作 = fs.readFileSync(path.resolve(__dirname, "../src/app/(app)/script-library/actions.ts"), "utf8");
+    expect((动作.match(/能改话术\(g\.me, g\.org, 条, g\.设\)/g) ?? []).length).toBe(2);
+    expect((动作.match(/能看这条话术\(g\.me, g\.org, \{ bizLine: 场景值\(bizLine\) \}, g\.设\)/g) ?? []).length).toBe(2);
+  });
+});
+
 describe("场景字典", () => {
   it("默认四项：首次联系、价格异议、催回复、复购，按序、预置、在用；重复读不重复补", async () => {
     expect(默认场景们).toEqual(["首次联系", "价格异议", "催回复", "复购"]);
@@ -163,7 +226,7 @@ describe("场景字典", () => {
     await 读场景();
     expect(await raw.entScriptScene.count()).toBe(4);
   });
-  it("新增、重名拦、改名（话术跟着走）、预置不可停用、自建的可停用且话术归未分类", async () => {
+  it("新增、重名拦、改名（话术跟着走）、起始四项也可停用（只是不能删）、自建的可停用且话术归未分类", async () => {
     const [首次] = await 读场景();
     const 新 = await 新增场景(人们.director.id, "老客户回访");
     expect(新.ok).toBe(true);
@@ -174,7 +237,6 @@ describe("场景字典", () => {
     expect(话.ok).toBe(true);
     expect((await 改场景名(新id, "回访")).ok).toBe(true);
     expect((await 查话术({}))[0].场景名).toBe("回访");
-    expect((await 停用场景(首次.id, 固定时刻)).ok).toBe(false);
     expect((await 停用场景(新id, 固定时刻)).ok).toBe(true);
     const 之后 = (await 查话术({}))[0];
     expect(之后.场景名).toBe("未分类");
@@ -182,6 +244,9 @@ describe("场景字典", () => {
     // 停用的场景不能再挂新话术
     expect((await 新建话术(人们.sales.id, { title: "x", body: "y", sceneId: 新id, bizLine: "通用" })).ok).toBe(false);
     expect((await 读场景()).map((s) => s.name)).not.toContain("回访");
+    expect((await 停用场景(首次.id, 固定时刻)).ok).toBe(true);
+    expect((await 读场景()).map((s) => s.name)).not.toContain("首次联系");
+    expect(await raw.entScriptScene.count()).toBe(5);
   });
 });
 
