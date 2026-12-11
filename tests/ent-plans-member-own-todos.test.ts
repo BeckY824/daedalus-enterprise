@@ -68,6 +68,8 @@ beforeAll(async () => {
   const C项目 = (await raw.project.create({ data: { name: "QA-C项目", customerId: 客户, ownerId: 项目负责人, creatorId: 项目负责人 } })).id;
   await raw.projectMember.create({ data: { projectId: B项目, userId: 组员, inviteStatus: "JOINED" } });
   await raw.projectMember.create({ data: { projectId: C项目, userId: 组员, inviteStatus: "JOINED" } });
+  // 项目负责人 C 在 B 项目里也进了组（读范围上看得到这位客户），但他在这位客户上自己负责 C 项目：不算「只是组员」
+  await raw.projectMember.create({ data: { projectId: B项目, userId: 项目负责人, inviteStatus: "JOINED" } });
   const 时 = new Date(基准 + 31 * 864e5);
   for (const [o, 名] of [[组员, "A"], [负责人, "B"]] as const) {
     await raw.task.create({ data: { customerId: 客户, ownerId: o, title: `待办-${名}`, dueAt: 时 } });
@@ -112,7 +114,7 @@ describe("E-1218 计划页：负责人 / 项目负责人看全部", () => {
     const r = await 以(负责人, () => 取计划页属性(mocks.user as never, {}));
     expect(标题们(r)).toEqual({ 待办: ["待办-A", "待办-B"], 计划: ["计划-A", "计划-B"], 已完成: ["已做待办-A", "已做待办-B", "已做计划-A", "已做计划-B"].sort() });
   });
-  it("只是项目负责人 C（不是客户负责人）也看全部，哪怕他自己没建", async () => {
+  it("项目负责人 C（不是客户负责人，在 B 项目里也是组员）看全部，哪怕他自己没建", async () => {
     const r = await 以(项目负责人, () => 取计划页属性(mocks.user as never, {}));
     expect(标题们(r).待办).toEqual(["待办-A", "待办-B"]);
     expect(标题们(r).计划).toEqual(["计划-A", "计划-B"]);
