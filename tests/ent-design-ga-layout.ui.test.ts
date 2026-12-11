@@ -257,6 +257,8 @@ it("G3 / G-新4：1024 不摆「当前进程」，两列时间并成一列两行
     expect((await 两行.innerText()).split("\n").map((x) => x.trim())).toEqual([expect.stringMatching(/今天/), "2025 年 10 月 26 日"]);
     expect(await 两行.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
     // 不用横滚：表格不比框宽；入池原因那一格中点下面就是它自己
+    // Windows 纵向滚动条占 17px（mac 无头是浮层量不出）：容器宽扣 17 后表格仍不比它宽
+    expect(await page.locator(".ant-table-content, .ant-table-body").first().evaluate((el) => el.scrollWidth <= el.clientWidth - 17)).toBe(true);
     expect(await page.locator(".ant-table-content, .ant-table-body").first().evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
     expect((await 点得中(page, "tr[data-row-key='c1'] td.dl-col-原因")).every((x) => x.中 && x.在屏)).toBe(true);
     expect(await 页横滚(page)).toBe(false);
