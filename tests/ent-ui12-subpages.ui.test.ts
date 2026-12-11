@@ -75,7 +75,7 @@ describe("404 去登录", () => {
     const css = fs.readFileSync(path.resolve("src/app/login/login.css"), "utf8");
     expect(css).toContain("var(--r-card)");
     expect(css).not.toContain("!important");
-    expect(fs.readFileSync(path.resolve("src/app/login/LoginForm.tsx"), "utf8")).toContain('import "./login.css";');
+    expect(fs.readFileSync(path.resolve("src/app/login/page.tsx"), "utf8")).toContain('import "./login.css";');
   });
 });
 

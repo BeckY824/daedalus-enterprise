@@ -14,7 +14,7 @@ const plugin:Plugin={name:"auth-prefill-boundaries",setup(b){
 beforeAll(async()=>{bundle=(await build({stdin:{contents:`
  import React from'react';import{createRoot}from'react-dom/client';import Login from'@/app/login/LoginForm';import Forgot from'@/app/forgot/ForgotForm';import Brand from'@/app/login/TypeBrand';
  const root=createRoot(document.getElementById('root'));window.__calls=[];window.__render=(which)=>root.render(which==='brand'?<Brand/>:which==='nothing'?null:which==='login'?<Login 用邮箱={true} 可找回密码={true}/>:<Forgot/>);
- `,loader:"tsx",resolveDir:process.cwd()},bundle:true,write:false,format:"iife",jsx:"automatic",alias:{"@":path.resolve("src")},loader:{".css":"empty"},define:{"process.env.NODE_ENV":'"production"'},plugins:[plugin],logLevel:"silent"})).outputFiles[0].text;browser=await chromium.launch()});
+ `,loader:"tsx",resolveDir:process.cwd()},bundle:true,write:false,format:"iife",jsx:"automatic",alias:{"@":path.resolve("src")},define:{"process.env.NODE_ENV":'"production"'},plugins:[plugin],logLevel:"silent"})).outputFiles[0].text;browser=await chromium.launch()});
 afterAll(async()=>{await browser?.close()});
 async function open(){const page=await browser.newPage();page.setDefaultTimeout(5000);await page.emulateMedia({reducedMotion:"reduce"});await page.route("http://prefill.test/**",r=>r.fulfill({contentType:"text/html",body:"<meta charset='utf-8'><div id='root'></div>"}));await page.goto("http://prefill.test/login");await page.addScriptTag({content:bundle});await page.evaluate(()=>Reflect.get(window,"__render")("login"));return page}
 it("忘记密码/返回只保留邮箱，不带密码、不自动发码",async()=>{const page=await open();const errors:string[]=[];page.on("pageerror",e=>errors.push(e.message));try{

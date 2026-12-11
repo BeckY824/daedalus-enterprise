@@ -3,7 +3,6 @@
 import { useRef, useState } from "react";
 import Link from "next/link";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import "./login.css";
 import { Input, Button, Alert } from "antd";
 import { login } from "./actions";
 import { 登录之后 } from "./after-login";

@@ -27,7 +27,7 @@ const plugin: Plugin = { name: "offboard-confirm", setup(b) {
 } };
 const 打包 = async (contents: string) => (await build({
   stdin: { contents, loader: "tsx", resolveDir: process.cwd() }, bundle: true, write: false, format: "iife", jsx: "automatic",
-  alias: { "@": path.resolve("src") }, loader: { ".css": "empty" }, define: { "process.env.NODE_ENV": '"production"' }, plugins: [plugin], logLevel: "silent",
+  alias: { "@": path.resolve("src") }, define: { "process.env.NODE_ENV": '"production"' }, plugins: [plugin], logLevel: "silent",
 })).outputFiles[0].text;
 
 beforeAll(async () => {

@@ -5,7 +5,6 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { LinkPending } from "@/components/NavProgress";
 import { useRouter } from "next/navigation";
-import "./handover.css";
 import { ArrowLeftOutlined } from "@ant-design/icons";
 import { Button, Card, Checkbox, Collapse, Empty, Input, Modal, Pagination, Select, Space, Table, Tag, Typography } from "antd";
 import type { ColumnsType } from "antd/es/table";
