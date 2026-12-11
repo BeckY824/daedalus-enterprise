@@ -2042,6 +2042,21 @@ describe("11-20 审查修正（B1 按时也只计新分配、B2 导入不算自�
     expect((await 项目(分.id)).ownerId).not.toBe(甲.id);
   });
 
+  it("[1211A] 夜里分来的提醒正文：起算写实际计时起点（当天 08:30），不写分配那一刻；已过分钟数从起点数", async () => {
+    const 分 = await 建线索(甲, { createdAt: 京(`${距基准(0)} 00:10`) }, undefined, { 分于: 京(`${距基准(0)} 00:10`) });
+    expect(await 超时转扫一遍(京(`${距基准(0)} 08:59`))).toEqual(空扫);
+    expect(await 超时转扫一遍(京(`${距基准(0)} 09:00`))).toMatchObject({ 提醒: 1 });
+    const 体 = (await 超时通知(甲.id)).at(-1)!.body;
+    expect(体).toContain("拿到这条线索已 30 分钟");
+    expect(体).toContain("08:30 起算");
+    expect(体).not.toContain("00:10");
+    expect(await 超时转扫一遍(京(`${距基准(0)} 09:30`))).toMatchObject({ 提醒: 1 });
+    const 再 = (await 超时通知(甲.id)).at(-1)!.body;
+    expect(再).toContain("拿到这条线索已 60 分钟");
+    expect(再).toContain("08:30 起算");
+    expect((await 项目(分.id)).ownerId).toBe(甲.id);
+  });
+
   it("[E-843] 自建的第一位首页「离超时还剩多久」：自建与分配同一把尺子，起算 + 30 分钟；指定回复时间的自建按指定时间", async () => {
     const 自 = await 建线索(甲, { createdAt: 京(`${距基准(0)} 10:00`), creatorId: 甲.id });
     const 约 = await 建线索(甲, { createdAt: 京(`${距基准(0)} 10:00`), creatorId: 甲.id, replyEndAt: 京(`${距基准(0)} 10:30`) });
