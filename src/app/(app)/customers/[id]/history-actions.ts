@@ -8,6 +8,7 @@
 import { requireUser } from "@/lib/auth";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 企业版只用项目 } from "@/lib/enterprise/project-only";
+import { 别线公海只读 } from "@/lib/enterprise/pool-line-view";
 import { 号码脱敏器, 公海脱敏, 在公海的客户们 } from "@/lib/enterprise/phone-mask";
 
 /** 历史变更里的号码（资料修改的原值 / 新值、理由里像号码的串）：公海客户的按公海码打（E-628 三），不在公海同客户页 */
@@ -36,6 +37,7 @@ export async function 读客户历史(customerId: string, 筛: string, before?: 
   if (!是历史筛选(筛) || !游标对(before)) return 游标坏了;
   const c = await 看得到的客户(customerId);
   if (!c) return 不在;
+  if (await 别线公海只读(me, customerId)) return 不在;
   // 同号再次录入挂在我看不到的项目上的不出：可看项目和项目块同一份
   const [可看, 号] = await Promise.all([
     企业版只用项目().then(async (开) => (开 ? (await 客户页可看项目(me, customerId)).map((p) => p.id) : [])),
@@ -50,6 +52,7 @@ export async function 读项目历史们(customerId: string, 展开?: string | n
   if (!企业版() || !是id(customerId)) return 不在;
   const 客 = await 看得到的客户(customerId);
   if (!客) return 不在;
+  if (await 别线公海只读(me, customerId)) return 不在;
   if (!(await 企业版只用项目())) return { ok: true as const, 项目们: [], 看不到: 0, 展开: null };
   const 号 = await 历史号出口(me.id, customerId);
   // E-1016：只有客户负责人本人（客户不在公海）多得同事项目一行行；号 的 在公海 同客户页判法
@@ -65,6 +68,7 @@ export async function 读项目历史(customerId: string, projectId: string, bef
   if (!是id(projectId)) return 项目不在;
   if (!游标对(before)) return 游标坏了;
   if (!(await 看得到的客户(customerId))) return 不在;
+  if (await 别线公海只读(me, customerId)) return 不在;
   if (!(await 企业版只用项目())) return 项目不在;
   if (!(await 客户页可看项目(me, customerId)).some((p) => p.id === projectId)) return 项目不在;
   return { ok: true as const, ...(await 项目历史页(projectId, await 历史号出口(me.id, customerId), before)) };

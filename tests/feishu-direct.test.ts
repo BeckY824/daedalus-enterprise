@@ -2,9 +2,12 @@
  * 飞书入站直写（E-1083）：转文字 → 认客户 → 唯一直写 / 其余进待挑页；挑客户写入只有发送人本人能点。
  * 模型与真实写入（applyProposal，权限在 apply-proposal.test.ts 钉）用注入替身，这里钉流程分支。不写死日期。
  */
-import { describe, it, expect, vi, beforeEach, afterAll } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach, afterAll } from "vitest";
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
+import { setSetting, invalidateSettingsCache } from "@/lib/settings";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 规则 } from "@/lib/enterprise/rules";
 
 const 开关 = new Map<string, boolean>();
 vi.mock("@/lib/capability", () => ({
@@ -33,7 +36,8 @@ vi.mock("@/lib/agent/paste-autofill", async (原) => ({
   粘贴直写后续: (u: unknown, i: unknown) => 后续(u, i),
 }));
 
-import { 处理入站消息, 飞书写前确认键 } from "@/lib/enterprise/feishu-direct";
+import { 回执待挑话 } from "@/lib/enterprise/feishu-receipt-text";
+import { 处理入站消息, 读草稿, 飞书写前确认键 } from "@/lib/enterprise/feishu-direct";
 import { 挑客户写入, 待确认列表 } from "@/lib/enterprise/feishu-inbox";
 import {
   事件取文字,
@@ -618,5 +622,116 @@ describe("转文字", () => {
     expect(识).toHaveBeenCalledTimes(10);
     expect(行们.filter((l) => l.endsWith("：[图片]"))).toHaveLength(5);
     expect(谁).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("端到端（只桩模型与回执发送）", () => {
+  const 等一拍 = () => new Promise((r) => setTimeout(r, 30));
+
+  describe("发送人看不到的客户", () => {
+    const 别人的号码 = "13955558888";
+    const 别人客户名 = "远山机电设备有限公司";
+    let 别人客户id = "";
+
+    beforeEach(async () => {
+      invalidateSettingsCache();
+      忘掉企业版范围();
+      vi.stubEnv("CRM_ENTERPRISE", "1");
+      await setSetting(规则.按组织看客户.key, true);
+      const 甲部 = await prisma.entDept.create({ data: { name: "甲部" } });
+      const 乙部 = await prisma.entDept.create({ data: { name: "乙部" } });
+      const 造 = (email: string, name: string, role: string) =>
+        prisma.user.create({ data: { email, name, title: "", role, password: "x" } });
+      const 我的经理 = await 造("mgr-a", "经理甲", "MANAGER");
+      const 别的经理 = await 造("mgr-b", "经理乙", "MANAGER");
+      const 同事 = await 造("other", "同事乙", "SALES");
+      await prisma.entMember.createMany({
+        data: [
+          { userId: 我的经理.id, bizRole: "sales_mgr", deptId: 甲部.id },
+          { userId: 别的经理.id, bizRole: "sales_mgr", deptId: 乙部.id },
+          { userId: 我, bizRole: "sales", deptId: 甲部.id, managerId: 我的经理.id },
+          { userId: 同事.id, bizRole: "sales", deptId: 乙部.id, managerId: 别的经理.id },
+        ],
+      });
+      invalidateSettingsCache();
+      忘掉企业版范围();
+      别人客户id = (
+        await prisma.customer.create({
+          data: { name: 别人客户名, phone: 别人的号码, salesOwnerId: 同事.id },
+        })
+      ).id;
+      // 夹具自检：负责人自己看得到，发送人看不到
+      const 同事看 = await 以谁的身份(同事.id, () => prisma.customer.findFirst({ where: { id: 别人客户id } }));
+      const 我看 = await 以谁的身份(我, () => prisma.customer.findFirst({ where: { id: 别人客户id } }));
+      expect(同事看).not.toBeNull();
+      expect(我看).toBeNull();
+    });
+    afterEach(() => {
+      vi.unstubAllEnvs();
+      忘掉企业版范围();
+    });
+
+    it("消息里点名了别人的客户 → 不写跟进，落待挑并回执，回执与待挑页都不露该客户", async () => {
+      const 行 = await 落(事件("text", { text: `${别人客户名} ${别人的号码} 说下周定报价` }));
+      const 写们: Proposal[] = [];
+      const 发们: { 正文: string; 标题: string; 链接: string | null }[] = [];
+      const r = await 处理入站消息(行.id, {
+        // 模型替身直接给出指向该客户的卡（最坏情形：卡里就是它），认客户那一关必须拦住
+        出卡: async () => ({
+          卡们: [{ ...卡(别人客户id), customerName: 别人客户名 } as Proposal],
+        }),
+        写卡: 写成功(写们),
+        回执发: async (_o, m) => {
+          发们.push(m);
+        },
+      });
+      expect(r.结果).toBe("待挑");
+      expect(写们).toEqual([]);
+      expect(await prisma.followUp.count()).toBe(0);
+      const 后 = await prisma.inboundCommunicationIngest.findUniqueOrThrow({ where: { id: 行.id } });
+      expect(后.status).toBe("draft");
+      expect(后.followUpId).toBeNull();
+      expect(后.customerId).toBeNull();
+      expect(读草稿(后.draftJson)?.候选).toEqual([]);
+      expect(后续).not.toHaveBeenCalled();
+      await vi.waitFor(() => expect(发们).toHaveLength(1));
+      expect(发们[0].正文).toBe(回执待挑话);
+      for (const 段 of [发们[0].正文, 发们[0].标题, 发们[0].链接 ?? ""]) {
+        expect(段).not.toContain(别人客户名);
+        expect(段).not.toContain(别人的号码);
+        expect(段).not.toContain(别人客户id);
+      }
+      // 待挑页（发送人本人看）里也没有这位客户
+      const 列表 = await 待确认列表({ id: 我 });
+      expect(列表).toHaveLength(1);
+      expect(列表[0].候选).toEqual([]);
+      expect(JSON.stringify(列表[0].候选)).not.toContain(别人客户名);
+    });
+  });
+
+  it("飞书直写开关关着 → 整条链路无动作：消息只落表，不处理、不回执、不出卡、不写跟进", async () => {
+    const c = await 建客户("星河贸易有限公司");
+    开关.set("feishu-inbound", false);
+    const 行 = await 落(事件("text", { text: "星河贸易有限公司的王总说下周定报价" }));
+    const 出 = vi.fn(async () => ({ 卡们: [卡(c.id)] }));
+    const 写 = vi.fn(async () => ({ ok: true as const, message: "已记" }) as ApplyResult);
+    const 发 = vi.fn(async () => {});
+    const r = await 处理入站消息(行.id, { 出卡: 出, 写卡: 写, 回执发: 发 });
+    await 等一拍();
+    expect(r.结果).toBe("跳过");
+    expect(出).not.toHaveBeenCalled();
+    expect(写).not.toHaveBeenCalled();
+    expect(发).not.toHaveBeenCalled();
+    expect(后续).not.toHaveBeenCalled();
+    expect(await prisma.followUp.count()).toBe(0);
+    const 后 = await prisma.inboundCommunicationIngest.findUniqueOrThrow({ where: { id: 行.id } });
+    expect(后).toMatchObject({ status: "pending", customerId: null, followUpId: null, draftJson: null });
+    expect(后.rawContent).toContain("星河贸易有限公司");
+    // 待挑页也不出东西（开关关着列表直接空）
+    expect(await 待确认列表({ id: 我 })).toEqual([]);
+    // 重新打开后，同一条仍能正常处理（没被悄悄吞掉）
+    开关.set("feishu-inbound", true);
+    const 再 = await 处理入站消息(行.id, { 出卡: 出, 写卡: 写成功([]), 回执发: 发 });
+    expect(再.结果).toBe("已写入");
   });
 });

@@ -24,8 +24,11 @@ import { 无负责人占位Id } from "@/lib/no-owner-db";
 import { 分配公海 } from "@/app/(app)/customers/pool-actions";
 import { 标无效客户, 恢复有效客户, 分配公海项目 } from "@/app/(app)/pool/actions";
 import { 分配线索, 批量自动分配, 设线部门 } from "@/app/(app)/leads/assign-actions";
-import { 客户在公海项目不单领提示 } from "@/lib/enterprise/pool-rules";
+import { 客户在公海项目不单领提示, 公海规则 } from "@/lib/enterprise/pool-rules";
 import { 恢复过要计数 } from "@/lib/enterprise/restore-count";
+import { 销售初判, 市场复核 } from "@/lib/project/lead-verify";
+import { 待补数们 } from "@/lib/enterprise/invalid-makeup";
+import { 放弃资格明细, 不给放弃话 } from "@/lib/enterprise/lead-giveup";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };
 let 系统管理员: 人, 市场: 人, 外一: 人, 外二: 人;
@@ -145,6 +148,37 @@ describe("恢复后的分配计入本月已分（E-666 七）", () => {
     expect(补的).toHaveLength(1);
     const 零行 = await prisma.entLeadAssign.findMany({ where: { toUserId: 外二.id, counted: true, projectId: 补的[0].id } });
     expect(零行).toHaveLength(1);
+  });
+
+  it("恢复后分出的线索项目被判无效：占过名额，接手销售记 1 条判无效待补（E-666 七：恢复也是分配，不排除）", async () => {
+    const { c, p } = await 公海客户(true);
+    expect(await 以(系统管理员, () => 分配公海([c.id], 外一.id))).toMatchObject({ ok: true, updated: 1 });
+    expect((await 记录(p.id))[0]).toMatchObject({ projectId: p.id, counted: true, toUserId: 外一.id });
+    await prisma.project.update({ where: { id: p.id }, data: { node: "线索验证" } });
+    expect((await 待补数们([外一.id])).get(外一.id) ?? 0).toBe(0);
+    expect((await 以(外一, () => 销售初判({ id: 外一.id, role: 外一.role }, p.id, "无效", { invalidReason: "联系方式无效", verifyNote: "打了三次" }))).ok).toBe(true);
+    expect((await 以(市场, () => 市场复核({ id: 市场.id, role: 市场.role }, p.id, false))).ok).toBe(true);
+    expect((await 待补数们([外一.id])).get(外一.id) ?? 0).toBe(1);
+  });
+
+  it("恢复后分出的项目放弃：「领客户带走公海项目」开着，带走留 pool-claim 痕，判「不是新分配」；关着、项目后来才到他手上时，落到分配行那条（可放弃）", async () => {
+    await setSetting(规则.主动放弃.key, true);
+    invalidateSettingsCache();
+    const 开 = await 公海客户(true);
+    expect(await 以(系统管理员, () => 分配公海([开.c.id], 外一.id))).toMatchObject({ ok: true, updated: 1 });
+    expect(await 放弃资格明细({ id: 外一.id }, 开.p.id)).toEqual({ 不给: 不给放弃话.不是新分配 });
+    const 原 = 公海规则.领客户带走公海里的项目;
+    公海规则.领客户带走公海里的项目 = false;
+    try {
+      const 关 = await 公海客户(true);
+      expect(await 以(系统管理员, () => 分配公海([关.c.id], 外二.id))).toMatchObject({ ok: true, updated: 1 });
+      expect(await prisma.projectNodeLog.count({ where: { projectId: 关.p.id, kind: "pool-claim" } })).toBe(0);
+      expect((await 记录(关.p.id))[0]).toMatchObject({ counted: true, toUserId: 外二.id });
+      await prisma.project.update({ where: { id: 关.p.id }, data: { ownerId: 外二.id, pooledAt: null } });
+      expect(await 放弃资格明细({ id: 外二.id }, 关.p.id)).toMatchObject({ 资格: { 可: true } });
+    } finally {
+      公海规则.领客户带走公海里的项目 = 原;
+    }
   });
 
   it("公海页分配项目（分配公海项目）：恢复过的客户整包出公海，记 counted=true 一行；没恢复过不计", async () => {

@@ -28,7 +28,10 @@ describe("F-073 口径参数随重建链接回传", () => {
   });
   it("服务端把三个参数回给界面、页头有可去掉的标签、翻页 / 重置都走 拼列表地址（源码守卫）", () => {
     const list = fs.readFileSync("src/lib/project/list.ts", "utf8");
-    expect(list).toMatch(/stat: 企 && sp\.stat === "1" \? "1" : "", open: sp\.open === "1" \? "1" : "", onlyNew: sp\.onlyNew === "1" \? "1" : ""/);
+    // 按语义断言：stat（企业版才回，允许 1 / 2）、open、onlyNew 三个都在回给界面的筛选对象里
+    expect(list).toMatch(/stat: 企 && \(sp\.stat === "1" \|\| sp\.stat === "2"\) \? sp\.stat : ""/);
+    expect(list).toMatch(/open: sp\.open === "1" \? "1" : ""/);
+    expect(list).toMatch(/onlyNew: sp\.onlyNew === "1" \? "1" : ""/);
     const v = fs.readFileSync("src/app/(app)/projects/ProjectsView.tsx", "utf8");
     expect(v).toContain('口径标("stat", "仅统计口径"');
     expect(v).toMatch(/apply\(\{ \[键\]: "" \}\)/);

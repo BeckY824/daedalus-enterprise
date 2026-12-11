@@ -173,11 +173,13 @@ export function 名数字SQL(列: string): string {
  * 整号相等，和 `名字数字串` 同一句。数字串只展开一份。
  * 词侧已经去掉「13 位且 86 开头」的前两位，名字侧用 IN (数字, 数字长 11 时的 86 接在前面)。
  * 对上即整串是数字，不必再套 `是号码名SQL`。`length(列) >= 7` 先挡短名字。
+ * 12-11：对上的名字只含数字和分隔符，先用 GLOB「有数字、没有字母汉字」挡掉几乎所有正常名字，再算 48 层 replace（整表跑 replace 链 8.7 万行 ~700 ms，挡过以后 ~30 ms）；
+ * 挡的是超集（对上的名字一定过得了这两道），结果不变。
  */
 export function 名整号SQL(列: string, 数字: string): { sql: string; values: [string, string] } {
   const d = 名数字SQL(列);
   const 带86 = 数字.length === 11 ? `86${数字}` : 数字;
-  return { sql: `(length(${列}) >= 7 AND ${d} IN (?, ?))`, values: [数字, 带86] };
+  return { sql: `(length(${列}) >= 7 AND ${列} GLOB '*[0-9０-９]*' AND ${列} NOT GLOB '*[A-Za-z一-鿿]*' AND ${d} IN (?, ?))`, values: [数字, 带86] };
 }
 
 /** 这一列去分隔后整串是至少 7 位数字。数字串只算一遍，判断包在子查询里。 */

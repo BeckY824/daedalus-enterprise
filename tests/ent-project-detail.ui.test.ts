@@ -921,7 +921,9 @@ it.each([1024, 1280, 1366])("P11 定稿 -2 版 %ipx：项目卡有级别（F-客
     expect(字).not.toMatch(/[★☆]/);
     expect(字).toContain("A 重点");
     expect(字).toMatch(/区域\s*深圳市/);
-    expect(字).toContain("广东省 深圳市");
+    // 12-11 T-0251：地址摘要里和区域同名的段去掉，不写成「深圳市 · 广东省 深圳市」
+    expect(字).toContain("广东省");
+    expect(字).not.toContain("广东省 深圳市");
     expect(await 卡.evaluate(c => c.scrollWidth <= c.clientWidth + 1)).toBe(true);
     // 级别在金额前面
     expect(字.indexOf("级别")).toBeLessThan(字.indexOf("金额"));

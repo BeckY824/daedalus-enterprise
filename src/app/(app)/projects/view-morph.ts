@@ -32,6 +32,9 @@ export function 放变形(根: HTMLElement | null, 起: Map<string, DOMRect>, �
   if (件们.length > 变形上限) return true;
   const ease = getComputedStyle(document.documentElement).getPropertyValue("--ease-morph").trim() || "linear";
   const 时 = { duration: 秒 * 1000, easing: ease };
+  // UI-08 2-二-1c（T-0167，推断根因）：来回快切时上一轮的动画还在跑，它的 transform 会算进下面量到的「新」位置，这一轮就滑向一个偏了几像素的终点；
+  // 先把没跑完的动画撤掉再量（撤掉后回到真实排版位置）
+  for (const el of 件们) el.getAnimations?.().forEach((a) => a.cancel());
   for (const el of 件们) {
     const 旧 = 起.get(键of(el));
     const 新 = el.getBoundingClientRect();

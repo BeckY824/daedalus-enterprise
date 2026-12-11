@@ -51,7 +51,7 @@ describe("占位账号（lib/pool.ts，没有负责人的公海客户挂它）�
 
   it("设置页团队成员表不列它（不然以停用成员露出来、还能被点启用）", () => {
     const 源 = fs.readFileSync(path.resolve(__dirname, "../src/app/(app)/settings/SettingsBody.tsx"), "utf8");
-    expect(源).toMatch(/users = await prisma\.user\.findMany\(\{[^}]*where: \{ email: \{ not: 无负责人占位邮箱 \} \}/);
+    expect(源).toMatch(/users = await prisma\.user\.findMany\(\{[^}]*where: \{ email: \{ not: 无负责人占位邮箱 \}(, \.\.\.非历史创建人账号)? \}/);
   });
 });
 

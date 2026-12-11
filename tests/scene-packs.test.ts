@@ -7,10 +7,10 @@ const 默认现状: 现状值 = { 开关: {}, 能力: {} };
 const 全关: 现状值 = { 开关: Object.fromEntries(开关表.map((s) => [s.k, typeof s.默认 === "string" ? s.默认 : false])), 能力: {} };
 
 describe("包取值表守卫", () => {
-  it("每个开关都在表里；不入包的就是那 10 项（轻量另不写 no_quota）", () => {
+  it("每个开关都在表里；不入包的就是那 13 项（轻量另不写 no_quota）", () => {
     for (const s of 开关表) expect(包开关值[s.k]).toBeTruthy();
     // 首页粘贴聊天 4 项（二阶段 5.1）是新功能，按场景包「新功能默认不进包」不入包
-    expect([...不入包开关].sort()).toEqual(["coach_rec", "feishu_inbound", "feishu_push", "hide_nurture", "market_judge", "paste_autoadvance", "paste_autofill", "paste_confirm_first", "paste_direct_write", "pending_claim_remind", "sync_feishu"]);
+    expect([...不入包开关].sort()).toEqual(["coach_rec", "feishu_inbound", "feishu_push", "hide_nurture", "market_judge", "paste_autoadvance", "paste_autofill", "paste_confirm_first", "paste_direct_write", "pending_claim_remind", "pool_by_line", "script_library", "sync_feishu"]);
   });
   it("子开关打开的包里父开关也打开（父关着子打不开）", () => {
     for (const 包 of 包名们) for (const s of 开关表) {
@@ -35,7 +35,7 @@ describe("包取值表守卫", () => {
     expect(包能力值.协同["objection-judge"]).toBe(true);
     expect(包能力值.协同["coach-recording"]).toBe(false);
     for (const k of ["attachment-perm", "follow-perm", "release-cap"] as const) expect(包能力值.强管控[k]).toBe(true);
-    expect(Object.keys(包能力值.轻量).length).toBe(Object.values(能力表).filter((k) => 能力层级(k) === "增强" && k !== "scene-pack" && k !== "dedup-trace-card" && k !== "onboarding-guide" && k !== "personal-export").length);
+    expect(Object.keys(包能力值.轻量).length).toBe(Object.values(能力表).filter((k) => 能力层级(k) === "增强" && k !== "scene-pack" && k !== "dedup-trace-card" && k !== "onboarding-guide" && k !== "personal-export" && k !== "script-library").length);
   });
 });
 
@@ -60,11 +60,11 @@ describe("预览（P2-L3j 补）", () => {
 });
 
 describe("预览", () => {
-  it("四块 + 指纹齐全；不入包的 10 项永远在不动里", () => {
+  it("四块 + 指纹齐全；不入包的 13 项永远在不动里", () => {
     for (const 包 of 包名们) {
       const p = 预览(包, 默认现状);
       // 轻量另不写 no_quota（Even 认过的预览稿轻量不动不设配额）
-      const 基 = ["coach_rec", "feishu_inbound", "feishu_push", "hide_nurture", "market_judge", "paste_autoadvance", "paste_autofill", "paste_confirm_first", "paste_direct_write", "pending_claim_remind", "sync_feishu"];
+      const 基 = ["coach_rec", "feishu_inbound", "feishu_push", "hide_nurture", "market_judge", "paste_autoadvance", "paste_autofill", "paste_confirm_first", "paste_direct_write", "pending_claim_remind", "pool_by_line", "script_library", "sync_feishu"];
       expect(p.不动.不入包.sort()).toEqual(包 === "轻量" ? [...基, "no_quota"].sort() : 基);
       expect(p.指纹).toMatch(/^[0-9a-f]{16}$/);
       expect(p.关掉.every((x) => x.到 !== x.从)).toBe(true);

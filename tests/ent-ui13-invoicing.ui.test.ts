@@ -54,8 +54,7 @@ for (const 宽 of [1024, 1280, 1366, 1440, 1536]) {
       if (宽 >= 1200) {
         expect(量.层数).toBe(1);
         await 框.locator("input").focus();
-        await page.waitForTimeout(400);
-        expect(Math.round((await 框.boundingBox())!.width)).toBe(260);
+        await expect.poll(async () => Math.round((await 框.boundingBox())!.width)).toBe(260);
       }
     } finally { await page.close(); }
   });

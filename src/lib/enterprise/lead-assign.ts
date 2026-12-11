@@ -411,6 +411,7 @@ export async function 本月加额们(ids: string[], 月 = 月份(), db: Pick<�
  * 这条线索占过 userId 的额度没有：有他算数的分配记录才算（不限哪个月，有几行都只是占过）。
  * 批量分配时随客户走的、老数据、手工建的、转给他的都没有这一行；不算数的（counted=false）本来就没占。
  * 例外：判无效补发来的（counted=false，用掉了他的待补，invalid-makeup.ts）也算——补来的又判无效，再补 1 条
+ * 恢复也是分配（E-666 七）：公海页分配恢复过的客户，分配行写了项目号（F593 / #593）就算占过——恢复后分出去的项目判无效、跨负责人并走，都会记待补，这是定下的口径，不要为它排除这类分配
  */
 export async function 占过名额(db: Pick<Prisma.TransactionClient, "entLeadAssign" | "entLeadMakeup">, projectId: string, userId: string): Promise<boolean> {
   if (await db.entLeadAssign.findFirst({ where: { projectId, toUserId: userId, counted: true }, select: { id: true } })) return true;

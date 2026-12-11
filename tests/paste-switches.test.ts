@@ -64,7 +64,7 @@ describe("设置页显示四开关和默认值", () => {
     expect(开关of.paste_confirm_first.parent).toBeUndefined();
   });
   it("键和业务代码里读的常量一致", () => {
-    expect(粘贴开关们.map((x) => x.键)).toEqual([直写功能键, 写前确认键, 自动填入键, 自动推进键, "feishu-inbound"]);
+    expect(粘贴开关们.map((x) => x.键)).toEqual([直写功能键, 写前确认键, 自动填入键, 自动推进键, "feishu-inbound", "script-library"]);
   });
   it("库里什么都没设：直写关、确认关、自动填入开、自动推进开（和业务读法一致）", async () => {
     expect(await 值()).toMatchObject({ paste_direct_write: false, paste_confirm_first: false, paste_autofill: true, paste_autoadvance: true });

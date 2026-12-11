@@ -14,7 +14,7 @@ const plugin: Plugin = { name: "ent-assign-tick", setup(b) {
   stub(/assign-actions$/, `
     const 记=(n,回)=>async(...a)=>{(window.__调||=[]).push([n,...a]);return 回};
     export const 分配线索=记('分配线索',{ok:true}),批量自动分配=记('批量自动分配',{ok:true,结果:[]}),我分出去的线索=async()=>window.__分出去的||[];
-    export const 本月分配情况=async()=>[{userId:'u1',name:'王一',line:'内贸',配额:null,已分:0,加额:0,暂停:false}];
+    export const 分配候选人=async()=>[{userId:'u1',name:'王一',line:'内贸',配额:null,已分:0,加额:0,暂停:false}];
     export const 项目分配线=async()=>window.__分配线空?null:({线:'内贸',可选:window.__可选空?[]:['u1'],市场转客户:window.__市场转客户,原是市场成员:window.__原市场,在公海:!!window.__在公海});
     export const 分配带走的项目=async(...a)=>{(window.__调||=[]).push(['分配带走的项目',...a]);if(window.__带走失败)throw new Error('断网');return window.__带走||{项目数:0,项目:[]}};
   `);

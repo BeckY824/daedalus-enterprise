@@ -84,7 +84,7 @@ it("切到本月：总线索带创建时间段；只剩一个渠道走 channelId
     expect(参((await 链.nth(0).getAttribute("href"))!).get("channelIds")).toBeNull();
     expect(参((await 链.nth(0).getAttribute("href"))!).get("createdFrom")).toBeNull();
     await page.getByText("本月", { exact: true }).first().click();
-    await page.waitForTimeout(300);
+    await expect.poll(async () => (await 链.nth(0).getAttribute("href"))!.includes("createdFrom=")).toBe(true);
     const 总 = 参((await 链.nth(0).getAttribute("href"))!);
     expect(总.get("createdFrom")).toMatch(/^\d{4}-\d{2}-01$/);
     expect(总.get("onlyNew")).toBe("1");

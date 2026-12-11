@@ -82,8 +82,9 @@ it("现在：项目的卡片、节点图、按负责人表，外币另说一句"
   // 结局分布线索流失拆出项目合并、重复线索（P-界面-66）：线索流失写减掉两样剩下的
   expect(t).toContain("线索流失 1 · 项目合并 1 · 重复线索 0 · ");
   expect(await page.locator("canvas").count()).toBeGreaterThan(0);
-  expect(await page.locator('a[href="/leads?ownerId=u1"]').count()).toBe(1);
-  expect(await page.locator('a[href="/projects?ownerId=u1"]').count()).toBe(1);
+  // 12-11 数据页数字与名单同一口径：在跟类链接带 open=1（46d08d101）
+  expect(await page.locator('a[href="/leads?ownerId=u1&open=1"]').count()).toBe(1);
+  expect(await page.locator('a[href="/projects?ownerId=u1&open=1"]').count()).toBe(1);
   expect(errors).toEqual([]); await page.close();
 });
 
