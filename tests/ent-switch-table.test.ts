@@ -16,9 +16,9 @@ import { 设置项们 } from "@/lib/enterprise/settings-registry";
 const 读 = (p: string) => fs.readFileSync(path.resolve(__dirname, "../src", p), "utf8");
 
 describe("开关文案表", () => {
-  it("30 项、键不重复；子开关的父开关在表里；二选一的默认是其中一项", () => {
-    expect(开关表).toHaveLength(30);
-    expect(new Set(开关表.map((s) => s.k)).size).toBe(30);
+  it("31 项、键不重复；子开关的父开关在表里；二选一的默认是其中一项", () => {
+    expect(开关表).toHaveLength(31);
+    expect(new Set(开关表.map((s) => s.k)).size).toBe(31);
     for (const s of 开关表) {
       if (s.parent) expect(开关of[s.parent]).toBeTruthy();
       if (s.opts) expect(s.opts.map(([v]) => v)).toContain(s.默认);
