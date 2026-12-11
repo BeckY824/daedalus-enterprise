@@ -839,7 +839,6 @@ export const TOOLS: Tool[] = [
           状态: 渠道启用(c) ? "在用" : "已停用",
           备注: c.remark ?? null,
         }),
-        ),
       };
     },
   },
