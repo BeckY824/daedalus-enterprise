@@ -46,7 +46,7 @@ export async function 读引导事实(me: Parameters<typeof 数待分配>[0], �
     身.只读 ? 1 : 客户总数().catch(吞(1)),
     身.只读 ? 0 : prisma.project.count({ where: { ownerId: me.id, deletedAt: null, phase: { not: "线索" } } }).catch(吞(0)),
     身.能分配 && !身.只读 ? 数待分配(me).then((r) => r?.条数 ?? 0).catch(吞(0)) : 0,
-    身.系统管理员 ? 读配齐(me.id).catch(吞({ 有第二成员: false, 已设角色: false })) : { 有第二成员: true, 已设角色: true },
+    身.系统管理员 ? 读配齐(me.id).catch(吞({ 有第二成员: true, 已设角色: true })) : { 有第二成员: true, 已设角色: true },
   ]);
   return { 客户数, 项目数, 待分配数, 有AI, ...配齐 };
 }

@@ -186,6 +186,12 @@ describe("第二段：系统管理员「把系统配齐」（7.1 第二段）", 
     expect(读("src/components/guide/GuideCard.tsx")).not.toMatch(/示例数据|DemoData/);
     expect(读("src/lib/enterprise/guide.ts")).toMatch(/引导开关key = 能力表\.场景引导/);
   });
+  it("读「配齐」出错时视作已完成（不出卡），不按没配齐算", () => {
+    const 源 = 读("src/lib/enterprise/guide.ts");
+    expect(源).toMatch(/读配齐\(me\.id\)\.catch\(吞\(\{ 有第二成员: true, 已设角色: true \}\)\)/);
+    expect(源).not.toMatch(/吞\(\{ 有第二成员: false/);
+    expect(已完成("admin-setup", { ...没配齐, 有第二成员: true, 已设角色: true })).toBe(true);
+  });
   it("查询只给系统管理员做；用能管设置of 判身份", () => {
     expect(读("src/lib/enterprise/guide.ts")).toMatch(/身\.系统管理员 \? 读配齐\(me\.id\)/);
     expect(读("src/lib/enterprise/guide-who.ts")).toMatch(/能管设置of\(org, userId\)/);
