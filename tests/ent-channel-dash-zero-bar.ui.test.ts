@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
 import path from "node:path";
+import { readFileSync } from "node:fs";
 import { chromium, type Browser } from "playwright";
 /* 总第 2 份 2-一-2b（T-0240）：零值漏斗层的柱宽严格为 0（不画最小可见的实心胶囊）；有值的层仍有宽；
    2-一-1：按主渠道看时看板的渠道数 / TOP5 按主渠道，漏斗链接仍带名下全部子渠道 */
@@ -29,11 +30,18 @@ beforeAll(async () => {
 }, 120_000);
 afterAll(async () => { await browser?.close(); });
 
+/* globals.css 只剩 @import（UI-00 拆分）：addStyleTag 的 path 方式取不到子文件，样式全丢、柱成了 inline 的 0 宽；
+   这里按 @import 顺序把子文件拼成一段内联 */
+function 全部样式() {
+  const 入口 = path.resolve("src/app/globals.css");
+  return [...readFileSync(入口, "utf8").matchAll(/@import\s+"(\.\/[^"]+)"/g)].map((m) => readFileSync(path.resolve(path.dirname(入口), m[1]), "utf8")).join("\n");
+}
+
 async function open(主: 0 | 1) {
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 } }); page.setDefaultTimeout(5000);
   const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
   await page.route("http://dash.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root' style='width:1172px;padding:0 24px;margin-left:220px'></div>" }));
-  await page.goto("http://dash.test"); await page.addStyleTag({ path: path.resolve("src/app/globals.css") });
+  await page.goto("http://dash.test"); await page.addStyleTag({ content: 全部样式() });
   await page.evaluate((x) => { (window as unknown as { __主: number }).__主 = x; }, 主);
   await page.addScriptTag({ content: bundle });
   await page.locator(".chan-dash-fun").waitFor();
