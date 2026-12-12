@@ -56,7 +56,7 @@ import { 带走并记下在事务里, 还带过来的活, 还项目, type 带走
 import { 记换负责人, 记客户放回人, 删被撤的换负责人记录, 公海前负责人 } from "../owner-log-db";
 import { 还待分配状态 } from "../enterprise/market-transfer";
 import { 收集后重算, 项目变了 } from "../enterprise/assign-write";
-import { 读锁定名表, 锁定类, 原名锁定名表, type 锁定名表 } from "../enterprise/assign-derive";
+import { 读锁定名表, 锁定类, type 锁定名表 } from "../enterprise/assign-derive";
 import { 撤回项目公海 } from "../enterprise/pool-undo";
 import { 系统 } from "../project/timeout";
 import { 导入分配方式 } from "../project/proj-fields";
@@ -605,9 +605,9 @@ export async function 记被异议拦的行(tx: Tx, 批次Id: string, w: { 实�
   await tx.entImportBatch.update({ where: { id: 批次Id }, data: { note: J(们) } });
 }
 
-/** 同一个事务里只读一次字典的锁定名（导入一趟几千行逐行判，不逐行查字典）；只在现值有内容、又不是原名时才读 */
+/** 同一个事务里只读一次字典的锁定名（导入一趟几千行逐行判，不逐行查字典）；只在现值有内容时才读 */
 const 名表缓 = new WeakMap<object, Promise<锁定名表>>();
-async function 锁定名们(tx: Tx): Promise<锁定名表> {
+export async function 锁定名们(tx: Tx): Promise<锁定名表> {
   let p = 名表缓.get(tx);
   if (!p) { p = 读锁定名表(tx); 名表缓.set(tx, p); }
   return p;
@@ -616,7 +616,6 @@ async function 锁定名们(tx: Tx): Promise<锁定名表> {
 /** 客户分配方式是锁定的：现值是公海捞取 / 个人自持（字典现名或原名，设置里改名后仍认），或 assignLock 有值（人工锁定、存量标记） */
 async function 分配方式被锁(tx: Tx, id: string, 现值: unknown): Promise<boolean> {
   const 现 = 现值 == null ? "" : String(现值).trim();
-  if (锁定类(现, 原名锁定名表)) return true;
   if (现 !== "" && 锁定类(现, await 锁定名们(tx))) return true;
   const 锁 = (await tx.customer.findUnique({ where: { id }, select: { assignLock: true } }))?.assignLock;
   return !!锁 && String(锁).trim() !== "";

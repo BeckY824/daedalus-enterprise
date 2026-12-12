@@ -14,22 +14,26 @@
  *   却没有任何锁定标记、现值又不是锁定名」的客户还有 → 拒跑（空跑 / --snap / --write 都拒，--undo / --check 不拒），提示「先写锁定标记」。
  *   不然这些人工改过的会被项目盖掉。
  *
- * 一次写只记**一条**批次操作日志（action=update，对象栏空），涉及的客户逐个记进 AuditLogTarget（和产品里批量操作、B3 锁定标记脚本同一套，客户「历史变更」按客户可查）；
- * 不顶 updatedAt、不发通知、不动项目。输出只有计数、（旧值→新值）分布和客户 id，不打印客户名、号码、员工名。
+ * 留痕：**每位客户一条**操作日志（action=update、entityId=客户，写法同 200 位脚本 ent-assign-mode-backfill.cjs，Even E-1230 六「逐行日志」）：
+ *   说明「分配方式：旧 → 新（按名下最早有值的项目）」，不带全公司总数；批次号只在明细里（客户「历史变更」折叠行认得出是系统批量修正，看到的只有这一句，不露批次号 / 依据号）；
+ *   同一批次号能整批找到（明细 批次）、整批撤回。不顶 updatedAt、不发通知、不动项目。输出只有计数、（旧值→新值）分布和客户 id，不打印客户名、号码、员工名。
  *
  * 用法（不用的参数一律拒；--write / --undo 要 CONFIRM=yes）：
  *   空跑（只读，默认）： node ent-assign-derive-backfill.cjs <crm.db>
  *                         出分类计数：空→值 / 值A→值B（按旧→新分布）/ 已是 / 锁定不动（人工、公海捞取、个人自持）/ 项目全空不动
  *   快照：              node … <db> --snap <快照文件>
- *                         把要改的每位（客户 id + 旧值 + 新值）存成 JSON（600），打印 sha256 和条数；写之前先让 Even 核数
- *   写：                CONFIRM=yes node … <db> --write <快照文件> --expect N --operator <在职用户 id> [--snapshot-sha256 <值>] [--basis E-1236]
+ *                         把要改的每位（客户 id + 旧值 + 新值）存成 JSON（600），打印 sha256 和条数；写之前先让 Even 核数。
+ *                         快照文件或 <快照文件>.batch 已经存在就拒绝（不覆盖：覆盖了批次号对不上、撤不回）
+ *   写：                CONFIRM=yes node … <db> --write <快照文件> --snapshot-sha256 <--snap 打印的值，必带> --expect N --operator <在职用户 id> [--basis E-1236]
  *                         只写快照里「现值还等于旧值、没锁定、按项目现算仍是快照里的新值」的；其余跳过并按原因计数（列 id）。
- *                         每 500 位一段、一段一个事务，一段失败自动重试 3 次再放弃；放弃的再跑同一条命令接着写（已写的不重复）；
- *                         批次号写进 <快照文件>.batch，全部段写完后回读核条数、改批次日志的说明
+ *                         每 500 位一段、一段一个事务（段内每位一条日志），一段失败整段回滚、自动重试 3 次再放弃；放弃的再跑同一条命令接着写（已有本批留痕的不重复）；
+ *                         批次号写进 <快照文件>.batch；全部段写完后回读核：本批留痕客户数 = 已写数，对不上退出码 1。撤回过的批次不再续写（要重来先重新 --snap）
  *   写后核：            node … <db> --check <快照文件>
- *                         只读：本批对象清单里每位现值 = 新值；没写的仍是旧值；本批没碰锁定的；现在再算还剩多少要改
+ *                         只读：本批留痕里每位现值 = 新值；写后有人正常改过的（人工锁定 / 之后又改过分配方式 / 客户被改过、删了）单列、不算错（退出码 0）；
+ *                         真对不上（现值不是新值、又没有被改过的痕迹）、留痕里有快照外的人、没有批次文件，退出码 1；再算一遍还剩多少要改
  *   撤：                CONFIRM=yes node … <db> --undo <快照文件> --operator <在职用户 id>
- *                         只撤本批对象清单里的：现值仍是本批写的新值、且没被人工锁定的才还成旧值；其余跳过并列 id。记一条撤回日志，删已撤回的对象清单
+ *                         按批次号找本批每位的留痕，只还「现值仍是本批写的新值、且没被人工锁定」的；其余跳过并列 id。每位记一条撤回日志（批次号 <批次>-undo）；
+ *                         **不删原批次留痕**；本批留痕里有人快照里找不到 → 报错、整体不撤、退出码 1（不混进「没动」）
  */
 const fs = require("node:fs");
 const { randomBytes, createHash } = require("node:crypto");
@@ -105,10 +109,20 @@ function 推导们(客户们, 项目们, 名 = 原名锁定名表) {
 
 /* ───────── 取数 / 前置 ───────── */
 
+/** 名字表怎么认（assign-derive.ts 锁定名表认法的 cjs 版）：固定 id 那一项现名 + 原名；原名被设置里别的项占了就不再认原名；那一项不在 = 只认原名 */
+function 锁定名表认法(行们) {
+  const 认 = (id, 原名们) => {
+    const 那项 = 行们.find((r) => r.id === id);
+    if (!那项) return [...原名们];
+    const 现名 = 规(那项.name);
+    const 被占 = (原) => 行们.some((r) => r.id !== id && 规(r.name) === 原);
+    return [...new Set([...(现名 ? [现名] : []), ...原名们.filter((原) => !被占(原))])];
+  };
+  return { 公海捞取: 认(锁定项id.公海捞取, 原名锁定名表.公海捞取), 个人自持: 认(锁定项id.个人自持, 原名锁定名表.个人自持) };
+}
+
 function 读名表(d) {
-  const 行们 = d.prepare("select id, name from EntDictItem where id in (?, ?)").all(锁定项id.公海捞取, 锁定项id.个人自持);
-  const 加 = (原, id) => [...new Set([...原, ...行们.filter((r) => r.id === id).map((r) => 规(r.name)).filter(Boolean)])];
-  return { 公海捞取: 加(原名锁定名表.公海捞取, 锁定项id.公海捞取), 个人自持: 加(原名锁定名表.个人自持, 锁定项id.个人自持) };
+  return 锁定名表认法(d.prepare("select id, name from EntDictItem where kind='assign'").all());
 }
 
 function 读全部(d) {
@@ -175,6 +189,8 @@ function main(argv, env, 现在 = () => Date.now(), 出 = console.log, 错 = con
   if (!写 && (见过.has("--expect") || 见过.has("--snapshot-sha256"))) { 错("--expect / --snapshot-sha256 只能和 --write 一起用"); return 2; }
   if (!写 && !撤 && 见过.has("--operator")) { 错("--operator 只能和 --write / --undo 一起用"); return 2; }
   if ((写 != null || 撤 != null) && env.CONFIRM !== "yes") { 错("要 CONFIRM=yes"); return 2; }
+  if (写 != null && !/^[0-9a-f]{64}$/.test(值("--snapshot-sha256") ?? "")) { 错("--write 必须带 --snapshot-sha256 <--snap 打印的 64 位值>，不写"); return 2; }
+  if (快照出 != null && (fs.existsSync(快照出) || fs.existsSync(快照出 + ".batch"))) { 错(`快照文件或批次文件已存在（${快照出}），不覆盖、不再 --snap（覆盖了批次号对不上、撤不回）；要重取请换一个文件名`); return 2; }
   const 依据 = 值("--basis") ?? "E-1236";
   if (!/^E-\d{3,}$/.test(依据)) { 错("--basis 要写成 E-编号"); return 2; }
 
@@ -182,8 +198,8 @@ function main(argv, env, 现在 = () => Date.now(), 出 = console.log, 错 = con
   const d = new DatabaseSync(库, { readOnly: !要写库 });
   d.exec("PRAGMA busy_timeout=15000");
   const 有列 = d.prepare("select count(*) c from pragma_table_info('Customer') where name='assignLock'").get().c;
-  const 有表 = d.prepare("select count(*) c from sqlite_master where type='table' and name in ('AuditLogTarget','EntDictItem')").get().c;
-  if (!Number(有列) || Number(有表) !== 2) { 错("库里没有 Customer.assignLock 列或 AuditLogTarget / EntDictItem 表（先跑迁移），不跑"); return 2; }
+  const 有表 = d.prepare("select count(*) c from sqlite_master where type='table' and name='EntDictItem'").get().c;
+  if (!Number(有列) || Number(有表) !== 1) { 错("库里没有 Customer.assignLock 列或 EntDictItem 表（先跑迁移），不跑"); return 2; }
 
   const 落文件 = (路径, 文本) => { fs.writeFileSync(路径, 文本, { mode: 0o600 }); fs.chmodSync(路径, 0o600); return createHash("sha256").update(文本).digest("hex"); };
   const 操作人 = () => {
@@ -192,13 +208,16 @@ function main(argv, env, 现在 = () => Date.now(), 出 = console.log, 错 = con
     if (!u) throw new Error("--operator 要是一个在职用户 id");
     return u;
   };
-  const 新日志 = (T, op, 批次, 句, 明细) => {
+  /** 每位客户一条留痕（写法同 200 位脚本）：说明只有「分配方式：旧 → 新…」，批次号 / 依据只在明细里 */
+  const 客户日志 = (T, op, 批次, 客户id, 编号, 句, 明细) => {
     const id = "c" + (T.toString(36) + randomBytes(10).toString("hex")).slice(0, 24);
+    const 详 = { 脚本: 脚本名, 客户编号: 编号 == null ? null : Number(编号), 表: "Customer", 键列: "id", 操作: "update", 批次, 执行, 依据, ...明细, 对应行: { Customer: 客户id } };
     d.prepare("insert into AuditLog(id,at,userId,userName,action,entity,entityId,summary,detail) values(?,?,?,?,?,?,?,?,?)")
-      .run(id, T, op.id, op.name, "update", "Customer", null, `[批次 ${批次} · 执行：${执行}· 依据 ${依据}] ${句}`, JSON.stringify({ 脚本: 脚本名, 批次, 执行, 依据, ...明细 }));
-    return id;
+      .run(id, T, op.id, op.name, "update", "Customer", 客户id, `[批次 ${批次} · 执行：${执行}· 依据 ${依据}] ${句}`, JSON.stringify(详));
   };
-  const 记对象 = (日志id, ids) => { const ins = d.prepare("insert or ignore into AuditLogTarget(auditLogId,entity,entityId) values(?,?,?)"); for (const x of ids) ins.run(日志id, "Customer", x); };
+  const 显 = (v) => (空(v) ? "（空）" : 规(v));
+  /** 一个批次号下留过痕的客户：id → { at（最早一条）, n（条数） } */
+  const 批次客户 = (批次) => new Map(d.prepare("select entityId id, min(at) at, count(*) n from AuditLog where entity='Customer' and entityId is not null and json_valid(detail) and json_extract(detail,'$.批次')=? group by entityId").all(批次).map((r) => [r.id, { at: Number(r.at), n: Number(r.n) }]));
   const 事务 = (f) => { d.exec("BEGIN IMMEDIATE"); try { const r = f(); d.exec("COMMIT"); return r; } catch (e) { try { d.exec("ROLLBACK"); } catch { /* 已回滚 */ } throw e; } };
   const 读快照 = (路径) => {
     const 文本 = fs.readFileSync(路径, "utf8");
@@ -212,60 +231,66 @@ function main(argv, env, 现在 = () => Date.now(), 出 = console.log, 错 = con
     if (撤 != null) {
       const { rows } = 读快照(撤);
       const 批次 = fs.readFileSync(撤 + ".batch", "utf8").trim();
-      return (() => {
-        const 结 = 事务(() => {
-          const op = 操作人();
-          const T = 现在();
-          const 原日志 = d.prepare("select id from AuditLog where json_valid(detail) and json_extract(detail,'$.批次')=? and entity='Customer' and entityId is null").get(批次);
-          if (!原日志) throw new Error(`找不到批次 ${批次} 的写入日志，不撤`);
-          const 本批 = d.prepare("select entityId from AuditLogTarget where auditLogId=?").all(原日志.id).map((r) => r.entityId);
-          const 快照行 = new Map(rows.map((x) => [x.id, x]));
-          const 还了 = [], 跳 = [];
-          const 还 = d.prepare("update Customer set assignWay=? where id=? and assignWay is ? and (assignLock is null or assignLock='')");
-          const 现 = d.prepare("select assignWay, assignLock from Customer where id=?");
-          for (const id of 本批) {
-            const x = 快照行.get(id);
-            const c = 现.get(id);
-            if (!x || !c || !空(c.assignLock) || (c.assignWay ?? null) !== x.新) { 跳.push(id); continue; }
-            if (Number(还.run(x.原 ?? null, id, x.新).changes) === 1) 还了.push(id); else 跳.push(id);
-          }
-          const del = d.prepare("delete from AuditLogTarget where auditLogId=? and entityId=?");
-          for (const id of 还了) del.run(原日志.id, id);
-          const 撤日志 = 新日志(T, op, `${批次}-undo`, `撤回：分配方式按项目重算（撤回批次 ${批次}）还回 ${还了.length} 位，没动 ${跳.length} 位`, { 撤回批次: 批次, 还: 还了.length, 没动: 跳.length, 没动的客户: 跳 });
-          记对象(撤日志, 还了);
-          return { 还: 还了.length, 跳 };
-        });
-        出(`已撤回 ${结.还} 位；写后分配方式变过、或被人工锁定、没动 ${结.跳.length} 位${结.跳.length ? "：" + 结.跳.slice(0, 50).join("、") : ""}`);
-        return 0;
-      })();
+      const 结 = 事务(() => {
+        const op = 操作人();
+        const T = 现在();
+        const 原们 = 批次客户(批次);
+        if (原们.size === 0) throw new Error(`找不到批次 ${批次} 的写入留痕，不撤`);
+        const 快照行 = new Map(rows.map((x) => [x.id, x]));
+        const 缺 = [...原们.keys()].filter((id) => !快照行.has(id));
+        if (缺.length) throw new Error(`本批留痕里有 ${缺.length} 位在快照里找不到（快照文件不是这一批的？）：${缺.slice(0, 20).join("、")}；整体不撤`);
+        const 已撤 = 批次客户(`${批次}-undo`);
+        const 还了 = [], 跳 = [], 撤过 = [];
+        const 还 = d.prepare("update Customer set assignWay=? where id=? and assignWay is ? and (assignLock is null or assignLock='')");
+        const 现 = d.prepare("select assignWay, assignLock, customerNo from Customer where id=?");
+        for (const id of [...原们.keys()].sort()) {
+          if (已撤.has(id)) { 撤过.push(id); continue; }
+          const x = 快照行.get(id);
+          const c = 现.get(id);
+          if (!c || !空(c.assignLock) || (c.assignWay ?? null) !== x.新) { 跳.push(id); continue; }
+          if (Number(还.run(x.原 ?? null, id, x.新).changes) !== 1) { 跳.push(id); continue; }
+          客户日志(T, op, `${批次}-undo`, id, c.customerNo, `撤回：分配方式：${显(x.新)} → ${显(x.原)}`, { 字段: "分配方式", 原值: 显(x.新), 新值: 显(x.原), 撤回批次: 批次, 说明: "撤回「分配方式按项目重算」" });
+          还了.push(id);
+        }
+        const 回读 = 批次客户(`${批次}-undo`);
+        if (回读.size !== 已撤.size + 还了.length) throw new Error(`回读：撤回留痕 ${回读.size} ≠ ${已撤.size + 还了.length}`);
+        return { 还: 还了.length, 跳, 撤过: 撤过.length };
+      });
+      出(`已撤回 ${结.还} 位；之前已撤回过 ${结.撤过} 位；写后分配方式变过、或被人工锁定、没动 ${结.跳.length} 位${结.跳.length ? "：" + 结.跳.slice(0, 50).join("、") : ""}`);
+      return 0;
     }
 
     /* ── 写后核（只读）── */
     if (核 != null) {
       const { rows } = 读快照(核);
-      const 批次 = fs.existsSync(核 + ".batch") ? fs.readFileSync(核 + ".batch", "utf8").trim() : null;
-      const 原日志 = 批次 && d.prepare("select id from AuditLog where json_valid(detail) and json_extract(detail,'$.批次')=? and entity='Customer' and entityId is null").get(批次);
-      const 本批 = new Set(原日志 ? d.prepare("select entityId from AuditLogTarget where auditLogId=?").all(原日志.id).map((r) => r.entityId) : []);
-      const 现 = new Map(d.prepare("select id, assignWay, assignLock, deletedAt from Customer").all().map((r) => [r.id, r]));
-      let 对, 不对 = 0, 没写仍旧 = 0, 没写变了 = 0, 碰了锁定 = 0, 清单外 = 0;
-      对 = 0;
-      const 不对ids = [];
-      for (const x of rows) {
-        const c = 现.get(x.id);
-        if (本批.has(x.id)) {
-          if (c && (c.assignWay ?? null) === x.新) 对++; else { 不对++; 不对ids.push(x.id); }
-          if (c && !空(c.assignLock)) 碰了锁定++;
-        } else if (c && (c.assignWay ?? null) === (x.原 ?? null)) 没写仍旧++;
-        else 没写变了++;
+      if (!fs.existsSync(核 + ".batch")) { 错("没有批次文件（<快照文件>.batch）：这份快照还没写过，无从核"); return 1; }
+      const 批次 = fs.readFileSync(核 + ".batch", "utf8").trim();
+      const 本批 = 批次客户(批次);
+      const 快照行 = new Map(rows.map((x) => [x.id, x]));
+      const 现 = new Map(d.prepare("select id, assignWay, assignLock, deletedAt, updatedAt from Customer").all().map((r) => [r.id, r]));
+      const 后改 = d.prepare("select 1 from AuditLog where entity='Customer' and entityId=? and at>? and summary like '%分配方式%' and (case when json_valid(detail) then coalesce(json_extract(detail,'$.批次'),'') not in (?, ?) else 1 end) limit 1");
+      const 名 = 读名表(d);
+      let 对 = 0, 清单外 = 0;
+      const 正常改 = [], 对不上 = [];
+      for (const [id, 留] of 本批) {
+        const x = 快照行.get(id);
+        if (!x) { 清单外++; continue; }
+        const c = 现.get(id);
+        if (c && c.deletedAt == null && (c.assignWay ?? null) === x.新) { 对++; continue; }
+        // 现值不是本批写的新值：有被正常改过的痕迹（人工锁定 / 现值已是锁定名 / 客户之后被改过或删了 / 之后又有分配方式的改动留痕）算「改过」，单列；没有痕迹才是真对不上
+        const 改过 = !c || c.deletedAt != null || !空(c.assignLock) || !!锁定类(c.assignWay, 名) || 毫秒(c.updatedAt) > 留.at || !!后改.get(id, 留.at, 批次, `${批次}-undo`);
+        (改过 ? 正常改 : 对不上).push(id);
       }
-      const 快照ids = new Set(rows.map((x) => x.id));
-      for (const id of 本批) if (!快照ids.has(id)) 清单外++;
+      const 没写 = rows.filter((x) => !本批.has(x.id));
+      let 没写仍旧 = 0, 没写变了 = 0;
+      for (const x of 没写) { const c = 现.get(x.id); if (c && (c.assignWay ?? null) === (x.原 ?? null)) 没写仍旧++; else 没写变了++; }
       const { 客户们, 项目们 } = 读全部(d);
-      const 还剩 = 推导们(客户们, 项目们, 读名表(d));
-      出(`写后核：本批对象清单 ${本批.size} 位（快照 ${rows.length} 位）；清单内现值 = 新值 ${对}、不符 ${不对}${不对 ? "：" + 不对ids.slice(0, 50).join("、") : ""}；清单内带锁定标记 ${碰了锁定}；清单外多出 ${清单外}`);
-      出(`没写的（跳过的）${rows.length - 本批.size} 位：仍是旧值 ${没写仍旧}、之后被改过 ${没写变了}`);
+      const 还剩 = 推导们(客户们, 项目们, 名);
+      出(`写后核：本批留痕 ${本批.size} 位（快照 ${rows.length} 位）；现值 = 新值 ${对}、写后有人正常改过 ${正常改.length}（单列、不算错）、对不上 ${对不上.length}${对不上.length ? "：" + 对不上.slice(0, 50).join("、") : ""}；留痕里有快照外的 ${清单外}`);
+      if (正常改.length) 出(`  写后正常改过的客户 id：${正常改.slice(0, 50).join("、")}${正常改.length > 50 ? " …" : ""}`);
+      出(`没写的（跳过的）${没写.length} 位：仍是旧值 ${没写仍旧}、之后被改过 ${没写变了}`);
       出(`现在再算一遍：\n${摘要(还剩)}`);
-      return 不对 || 碰了锁定 || 清单外 || (原日志 ? 0 : 1) ? 1 : 0;
+      return 对不上.length || 清单外 ? 1 : 0;
     }
 
     /* ── 空跑 / 快照 / 写：先过前置 ── */
@@ -290,21 +315,20 @@ function main(argv, env, 现在 = () => Date.now(), 出 = console.log, 错 = con
 
     /* ── 写 ── */
     const { 文本, rows } = 读快照(写);
-    const sha = 值("--snapshot-sha256");
-    if (sha && sha !== createHash("sha256").update(文本).digest("hex")) { 错("快照文件 sha256 对不上，不写"); return 2; }
+    if (值("--snapshot-sha256") !== createHash("sha256").update(文本).digest("hex")) { 错("快照文件 sha256 对不上，不写"); return 2; }
     if (String(rows.length) !== 值("--expect")) { 错(`--expect ${值("--expect")} ≠ 快照行数 ${rows.length}，不写`); return 2; }
     const op = 操作人();
     const 批次文件 = 写 + ".batch";
     const T0 = 现在();
     const 批次 = fs.existsSync(批次文件) ? fs.readFileSync(批次文件, "utf8").trim() : `${北京(T0)}-assign-derive`;
+    if (批次客户(`${批次}-undo`).size > 0) { 错(`批次 ${批次} 已经撤回过，不再续写；要重来请重新 --snap（换一个快照文件）`); return 2; }
     if (!fs.existsSync(批次文件)) fs.writeFileSync(批次文件, 批次, { mode: 0o600 });
-    // 接着写：本批日志已经有就沿用（已写的客户记在它的对象清单里，不重复写）
-    let 日志id = d.prepare("select id from AuditLog where json_valid(detail) and json_extract(detail,'$.批次')=? and entity='Customer' and entityId is null").get(批次)?.id ?? null;
-    const 已写 = new Set(日志id ? d.prepare("select entityId from AuditLogTarget where auditLogId=?").all(日志id).map((r2) => r2.entityId) : []);
+    // 接着写：本批已有留痕的客户不重复（撤回不删原留痕，撤回过的批次上面已拒）
+    const 已写 = new Set(批次客户(批次).keys());
     const 待写 = rows.filter((x) => !已写.has(x.id));
     const 跳 = { 现值变了: [], 被锁定: [], 项目变了: [], 客户没了: [], 段放弃: [] };
     let 写数 = 0;
-    const 取客户 = (ids) => d.prepare(`select id, assignWay, assignLock, deletedAt from Customer where id in (${ids.map(() => "?").join(",")})`).all(...ids);
+    const 取客户 = (ids) => d.prepare(`select id, assignWay, assignLock, deletedAt, customerNo from Customer where id in (${ids.map(() => "?").join(",")})`).all(...ids);
     const 取项目 = (ids) => d.prepare(`select id, customerId, assignMode, createdAt from Project where deletedAt is null and customerId in (${ids.map(() => "?").join(",")})`).all(...ids);
     const 更新 = d.prepare("update Customer set assignWay=? where id=? and deletedAt is null and (assignLock is null or assignLock='') and assignWay is ?");
     const 段们 = 分段(待写, 每段);
@@ -314,9 +338,9 @@ function main(argv, env, 现在 = () => Date.now(), 出 = console.log, 错 = con
       for (let 次 = 1; 次 <= 重试次数 && !成; 次++) {
         try {
           if (钩子.段前) 钩子.段前(段号, 次);
+          // 事务里只用局部变量；回滚后外面什么都没留下（不会有「日志 id 留着、日志没了」的情况），重试从库里重新读
           const 结 = 事务(() => {
             const T = 现在();
-            if (!日志id) 日志id = 新日志(T, op, 批次, "分配方式按项目重算：写入中", { 状态: "写入中" });
             const ids = 段.map((x) => x.id);
             const 现 = new Map(取客户(ids).map((c) => [c.id, c]));
             const 按客户 = new Map();
@@ -329,11 +353,13 @@ function main(argv, env, 现在 = () => Date.now(), 出 = console.log, 错 = con
               if ((c.assignWay ?? null) !== (x.原 ?? null)) { 本段跳.现值变了.push(x.id); continue; }
               const 现算 = 推导客户分配(c, 按客户.get(x.id) ?? [], 名);
               if (现算.动作 !== "改" || 现算.新 !== x.新) { 本段跳.项目变了.push(x.id); continue; }
-              if (Number(更新.run(x.新, x.id, x.原 ?? null).changes) === 1) 写了.push(x.id); else 本段跳.现值变了.push(x.id);
+              if (Number(更新.run(x.新, x.id, x.原 ?? null).changes) !== 1) { 本段跳.现值变了.push(x.id); continue; }
+              客户日志(T, op, 批次, x.id, c.customerNo, `分配方式：${显(x.原)} → ${x.新}（按名下最早有值的项目）`, { 字段: "分配方式", 原值: 显(x.原), 新值: x.新, 说明: "客户分配方式跟项目走（取名下最早有值的项目）" });
+              写了.push(x.id);
             }
-            记对象(日志id, 写了);
-            const 对象 = Number(d.prepare(`select count(*) c from AuditLogTarget where auditLogId=? and entityId in (${ids.map(() => "?").join(",")})`).get(日志id, ...ids).c);
-            if (对象 !== 写了.length) throw new Error(`回读：对象清单 ${对象} ≠ 本段写入 ${写了.length}`);
+            if (钩子.段内) 钩子.段内(段号, 次, 写了.length);
+            const 留 = Number(d.prepare(`select count(distinct entityId) c from AuditLog where entity='Customer' and entityId in (${ids.map(() => "?").join(",")}) and json_valid(detail) and json_extract(detail,'$.批次')=?`).get(...ids, 批次).c);
+            if (留 !== 写了.length) throw new Error(`回读：本段留痕 ${留} 位 ≠ 本段写入 ${写了.length}`);
             return { 写了, 本段跳 };
           });
           写数 += 结.写了.length;
@@ -343,17 +369,15 @@ function main(argv, env, 现在 = () => Date.now(), 出 = console.log, 错 = con
       }
       if (!成) { 跳.段放弃.push(...段.map((x) => x.id)); 错(`第 ${段号 + 1} 段重试 ${重试次数} 次仍失败，放弃（${段.length} 位没写）；原因：${末错 && 末错.message}。再跑同一条命令会接着写`); }
     }
-    // 收尾：回读核条数、改批次日志的说明
-    const 共写 = 日志id ? Number(d.prepare("select count(*) c from AuditLogTarget where auditLogId=?").get(日志id).c) : 0;
-    if (日志id) {
-      const 本批ids = new Set(d.prepare("select entityId from AuditLogTarget where auditLogId=?").all(日志id).map((r2) => r2.entityId));
-      const 句 = `分配方式按项目重算：${共写} 位（${分布(rows.filter((x) => 本批ids.has(x.id))).map(([k, n]) => `${k} ${n} 位`).join("；")}）；可按批次号撤回`;
-      d.prepare("update AuditLog set summary=?, detail=? where id=?").run(`[批次 ${批次} · 执行：${执行}· 依据 ${依据}] ${句}`, JSON.stringify({ 脚本: 脚本名, 批次, 执行, 依据, 条数: 共写, 快照条数: rows.length, 跳过: Object.fromEntries(Object.entries(跳).map(([k, l]) => [k, l.length])) }), 日志id);
-    }
+    // 收尾：回读本批留痕，客户数、条数都要对得上（每位恰好一条）
+    const 实 = d.prepare("select count(*) n, count(distinct entityId) m from AuditLog where entity='Customer' and entityId is not null and json_valid(detail) and json_extract(detail,'$.批次')=?").get(批次);
+    const 共写 = Number(实.m);
+    const 本批快照 = (() => { const 留 = 批次客户(批次); return rows.filter((x) => 留.has(x.id)); })();
     const 放弃 = 跳.段放弃.length;
     出(`已写 ${写数} 位（本批共 ${共写} 位，批次 ${批次}）；跳过：现值变了 ${跳.现值变了.length}、被锁定 ${跳.被锁定.length}、项目变了 ${跳.项目变了.length}、客户没了 ${跳.客户没了.length}；段放弃 ${放弃} 位`);
+    for (const [k, n] of 分布(本批快照)) 出(`  ${k}：${n} 位`);
     for (const k of ["现值变了", "被锁定", "项目变了", "客户没了", "段放弃"]) if (跳[k].length) 出(`  ${k}：${跳[k].slice(0, 20).join("、")}${跳[k].length > 20 ? " …" : ""}`);
-    if (共写 !== 已写.size + 写数) { 错(`回读：对象清单 ${共写} ≠ 已写 ${已写.size + 写数}，用 --check 查、必要时 --undo`); return 1; }
+    if (Number(实.n) !== 共写 || 共写 !== 已写.size + 写数) { 错(`回读：本批留痕 ${实.n} 条 / ${共写} 位 ≠ 应有 ${已写.size + 写数} 位，用 --check 查、必要时 --undo`); return 1; }
     return 放弃 ? 1 : 0;
   } catch (e) {
     错("没跑成：" + e.message);
@@ -363,5 +387,5 @@ function main(argv, env, 现在 = () => Date.now(), 出 = console.log, 错 = con
   }
 }
 
-module.exports = { 推导客户分配, 推导们, 最早有值的项目, 锁定类, 查锁定标记, main };
+module.exports = { 推导客户分配, 推导们, 最早有值的项目, 锁定类, 锁定名表认法, 查锁定标记, main };
 if (require.main === module) process.exit(main(process.argv.slice(2), process.env));

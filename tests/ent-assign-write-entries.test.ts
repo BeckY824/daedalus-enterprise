@@ -5,6 +5,8 @@
  * 时间一律固定毫秒数，不依赖真实今天。
  */
 import { describe, it, expect, beforeEach, afterEach, afterAll, vi } from "vitest";
+import fs from "node:fs";
+import path from "node:path";
 
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 const 登录 = vi.hoisted(() => ({ user: null as null | { id: string; name: string; email: string; role: string; title: string; avatar: null } }));
@@ -226,6 +228,23 @@ describe("导入", () => {
     await 撤回一批(批, 我);
     expect(await 按名("改名客户甲")).toBe("展会项目");
     expect(await 按名("改名客户乙")).toBe("公海捞取");
+  });
+
+  it("M2 改名后原名被别的项占了：存着原名的客户不再算锁（再导入照写），现名客户仍锁；撤回「一致吗」复用导入那份按事务缓存的字典名（不再自己读字典）", async () => {
+    await raw.entDictItem.upsert({ where: { id: "dict-assign-2" }, create: { id: "dict-assign-2", kind: "assign", name: "展会项目", sort: 2, active: true }, update: { name: "展会项目" } });
+    await raw.entDictItem.create({ data: { id: "occupy-item", kind: "assign", name: "公海捞取", sort: 9, active: true } }); // 设置里又新加了一项叫「公海捞取」
+    const 头 = ["记录ID", "客户名称", "手机号码", "客户负责人", "分配方式"];
+    const 行 = (方式: string) => 表("客户.xlsx", "customer", 头, [["C1", "占名客户甲", "13800000071", "张伟", 方式], ["C2", "占名客户乙", "13800000072", "张伟", 方式]]);
+    await 导([行("指定分配")]);
+    const id = async (n: string) => (await raw.customer.findFirstOrThrow({ where: { name: n } })).id;
+    await raw.customer.update({ where: { id: await id("占名客户甲") }, data: { assignWay: "公海捞取" } }); // 存着原名、没标记：现在是另一项的值
+    await raw.customer.update({ where: { id: await id("占名客户乙") }, data: { assignWay: "展会项目" } }); // 现名：仍锁
+    await 导([行("暂不分配")]);
+    expect(await 按名("占名客户甲")).toBe("暂不分配");
+    expect(await 按名("占名客户乙")).toBe("展会项目");
+    const 源 = fs.readFileSync(path.join(__dirname, "../src/lib/enterprise-import/revert.ts"), "utf8");
+    expect(源).toContain("锁定名们(tx)");
+    expect(源).not.toContain("读锁定名表");
   });
 
   it("审后修 1：遇锁没写的不记进导入记录，同一行别的格照样撤得回；撤回再恢复不盖锁定的值", async () => {

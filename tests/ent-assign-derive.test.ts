@@ -7,7 +7,7 @@
 import { describe, it, expect, beforeEach, afterAll } from "vitest";
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
-import { 推导客户分配, 推导们, 最早有值的项目, 读并推导, 读锁定名表, 锁定类, 锁定项id, 人工锁定, type 锁定名表 } from "@/lib/enterprise/assign-derive";
+import { 推导客户分配, 推导们, 最早有值的项目, 读并推导, 读锁定名表, 锁定名表认法, 锁定类, 锁定项id, 人工锁定, type 锁定名表 } from "@/lib/enterprise/assign-derive";
 import { 分配方式id } from "@/lib/enterprise/assign-use";
 
 const 起 = 1_000_000_000_000; // 固定基准毫秒，只比先后
@@ -189,6 +189,26 @@ describe("读并推导：字典改名后新领 / 展会项目的客户仍锁，�
     await 改字典名(锁定项id.公海捞取, "展会项目");
     await 改字典名(锁定项id.个人自持, "自拓", false);
     expect(await 读锁定名表(prisma)).toEqual({ 公海捞取: ["公海捞取", "展会项目"], 个人自持: ["个人自持", "自拓"] });
+  });
+
+  it("锁定名表认法（纯函数）：改名后又新加一项叫原名 = 另一项，原名不再认；没改名 / 那项不在 / 停用照旧", () => {
+    const 行 = (id: string, name: string) => ({ id, name });
+    expect(锁定名表认法([])).toEqual({ 公海捞取: ["公海捞取"], 个人自持: ["个人自持"] });
+    expect(锁定名表认法([行("dict-assign-2", "公海捞取"), 行("dict-assign-4", "个人自持"), 行("dict-assign-1", "指定分配")])).toEqual({ 公海捞取: ["公海捞取"], 个人自持: ["个人自持"] });
+    expect(锁定名表认法([行("dict-assign-2", "展会项目")])).toEqual({ 公海捞取: ["展会项目", "公海捞取"], 个人自持: ["个人自持"] });
+    // 2 号项改名为展会项目，设置里又新加了一项叫「公海捞取」（别的 id）：原名不再认，只认现名
+    expect(锁定名表认法([行("dict-assign-2", "展会项目"), 行("custom-x", "公海捞取")])).toEqual({ 公海捞取: ["展会项目"], 个人自持: ["个人自持"] });
+    expect(锁定名表认法([行("dict-assign-4", "自拓"), 行("custom-y", " 个人自持 ")])).toEqual({ 公海捞取: ["公海捞取"], 个人自持: ["自拓"] });
+  });
+
+  it("读并推导：原名被别的项占了 = 那位现值「公海捞取」的客户不再算锁定（跟项目走）；占了又改回前仍锁现名客户", async () => {
+    await 改字典名(锁定项id.公海捞取, "展会项目");
+    await prisma.entDictItem.create({ data: { id: "custom-occupy", kind: "assign", name: "公海捞取", sort: 9, active: true } });
+    expect(await 读锁定名表(prisma)).toEqual({ 公海捞取: ["展会项目"], 个人自持: ["个人自持"] });
+    const 甲 = await 造("公海捞取"); const 乙 = await 造("展会项目");
+    const r = await 读并推导(prisma, [甲, 乙]);
+    expect(r.变.map((x) => x.id)).toEqual([甲]);
+    expect(r.统计).toMatchObject({ 公海捞取: 1, 要改: 1 });
   });
 
   it("改名前没改名：新名客户不认（没有这一项）；改名后：现名客户不动、原名客户照锁；改回原名：现名那位不再认、原名照锁", async () => {
