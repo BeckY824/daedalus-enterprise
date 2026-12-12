@@ -28,6 +28,8 @@ import { 客户状态自动, 跟着项目重算 } from "./cust-status-auto-db";
 import { 显名列, 客户显名 } from "./customer-title";
 import { 记重复标记 } from "./meaningless-dup";
 import { 清历史隐藏标记 } from "./history-hide";
+import { 新建后定线 } from "./flow-line";
+import { 存沟通后重算三态 } from "./tri-state-db";
 import { type 待确认行, 共享确认通知种类, 走待确认, 自建的分配方式, 该作废, 该提醒, 剩余话, 拒绝要写理由话, 理由最长, 负责人叫法, type 状态 } from "./share-confirm-core";
 
 type 谁 = { id: string; name: string };
@@ -139,6 +141,9 @@ export async function 同意(me: 谁, projectId: string, 现在: Date = new Date
     return true;
   }, { maxWait: 15_000, timeout: 20_000 }))));
   if (!成) return { ok: false, error: "这条已经处理过了，刷新看看" };
+  // 申请那一刻没做的建项目收尾，成立这一刻补：流转线、客户三态的钟（都出错不连累已成立的项目）
+  await 新建后定线(projectId, 行.creatorId).catch(() => {});
+  await 存沟通后重算三态(行.customerId).catch(() => {});
   await recordAudit({
     user: me, action: "share-confirm-approve", entity: "Project", entityId: projectId,
     summary: `同意在别人客户下新建的项目「${行.project.name}」，项目正式成立`, detail: { 项目: 行.project.name },
