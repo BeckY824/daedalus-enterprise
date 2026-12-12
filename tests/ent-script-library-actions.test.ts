@@ -11,10 +11,15 @@ const 登录 = vi.hoisted(() => ({ user: { id: "", name: "", email: "", role: "S
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), getCurrentUser: async () => 登录.user, requireUser: async () => 登录.user }));
 
+vi.mock("@/lib/business", async (原) => {
+  const m = await 原<typeof import("@/lib/business")>();
+  return { ...m, getBusiness: async () => ({ ...(await m.getBusiness()), projectMode: true }) };
+});
+
 import { defaultClient as raw } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache } from "@/lib/settings";
-import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 注入授权读取 } from "@/lib/capability";
 import { 清能力缓存, 注入能力载入器, 载入能力开关, 能力键前缀 } from "@/lib/capability-store";
 import { 读组织于 } from "@/lib/enterprise/org";
@@ -35,7 +40,7 @@ const 设开关 = async (m: Record<string, string>) => {
 };
 const 作为 = async <T,>(k: string, f: () => Promise<T>) => {
   登录.user = { id: 人们[k].id, name: 人们[k].name, email: `${k}@x.com`, role: k === "admin" || k === "director" || k === "lineDir" ? "ADMIN" : "SALES", title: "", avatar: null };
-  return f();
+  return 以谁的身份(人们[k].id, f);
 };
 const 星 = () => raw.entRecordingStar.findUnique({ where: { attachmentId: 录音 } });
 const 名单审计 = () => raw.auditLog.findMany({ where: { entity: "EntScript", entityId: "roles" } });
@@ -56,6 +61,9 @@ beforeEach(async () => {
   await raw.entMember.update({ where: { userId: 人们.sales.id }, data: { managerId: 人们.sales_mgr.id } });
   const c = await raw.customer.create({ data: { name: "测试客户甲", phone: "13700000000", salesOwnerId: 人们.sales.id, bizLine: "内贸" } });
   const f = await raw.followUp.create({ data: { type: "PHONE", title: "", content: "x", customerId: c.id, ownerId: 人们.sales.id, occurredAt: new Date(1_000_000_000_000) } });
+  // 沟通要挂在项目上，录音才算看得到（api/attachments/access.ts 认沟通）；项目模式由上面的 mock 打开
+  const p = await raw.project.create({ data: { name: "测试项目", customerId: c.id, ownerId: 人们.sales.id, creatorId: 人们.sales.id } });
+  await raw.followUpProject.create({ data: { followUpId: f.id, projectId: p.id, node: "lead" } });
   录音 = (await raw.attachment.create({ data: { followUpId: f.id, name: "通话.mp3", mime: "audio/mpeg", size: 10, sha256: "0".repeat(64), userId: 人们.sales.id } })).id;
 });
 afterEach(() => {
