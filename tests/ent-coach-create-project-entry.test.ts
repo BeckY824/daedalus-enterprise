@@ -4,7 +4,15 @@
  */
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
-const mocks = vi.hoisted(() => ({ user: { id: "", name: "", email: "a@x", role: "SALES", title: "", avatar: null } }));
+const mocks = vi.hoisted(() => ({
+  user: { id: "", name: "", email: "a@x", role: "SALES", title: "", avatar: null },
+  /** 事务里（建项目起点那一步）插一手：模拟中途退组、试别的写 */
+  钩: null as null | ((tx: import("@/generated/prisma").Prisma.TransactionClient) => Promise<void>),
+}));
+vi.mock("@/lib/project/first-node-db", async (原) => {
+  const m = await 原<typeof import("@/lib/project/first-node-db")>();
+  return { ...m, 新项目起点: async (...a: Parameters<typeof m.新项目起点>) => { if (mocks.钩 && a[1]?.db) await mocks.钩(a[1].db); return m.新项目起点(...a); } };
+});
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 vi.mock("@/lib/auth", () => ({ requireUser: async () => mocks.user }));
 vi.mock("@/lib/sync/dedupe-client", async (原) => ({ ...(await 原<object>()), 问同事: async () => null }));
@@ -19,7 +27,7 @@ import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 规则 } from "@/lib/enterprise/rules";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 给客户建项目, 建项目带走的项目 } from "@/app/(app)/customers/[id]/project-actions";
-import { 教练可建项目 } from "@/lib/team-scope";
+import { 教练可建项目, 看全部 } from "@/lib/team-scope";
 import { 北京日期 } from "./helpers/beijing-date";
 
 let 兼: string, 纯: string, 同事: string;
@@ -93,5 +101,81 @@ describe("兼教练在已入组客户下建项目：真入口 给客户建项目
   it("带走预览入口（建项目带走的项目）对已入组客户不再被「同事的客户」提前打回：不抛错、回 0 个", async () => {
     当(兼);
     expect(await 以谁的身份(兼, () => 建项目带走的项目(进组客, { ownerId: 兼, 分配方式: 0 }))).toEqual({ 项目数: 0, 项目: [] });
+  });
+});
+
+describe("兼教练在同事的客户下建项目：负责人只许本人、事务只放首条沟通 / 最近跟进", () => {
+  let 市: string, 销: string, 市客: string, 市客别项目: string;
+  const 只自己话 = "在同事的客户下建项目，只能自己负责";
+  const 带方式建 = (我: string, customerId: string, 项目: Record<string, unknown>) => 以谁的身份(我, () => 给客户建项目({
+    customerId,
+    项目: { name: `新项目${++序}`, amount: 0, currency: "CNY", ownerId: 我, 业务线: "内贸", ...项目 } as never,
+    跟进: { type: "PHONE", content: "聊了需求", occurredAt: `${北京日期()} 10:00`, 节点: "潜客培育", 明确回复: false },
+  }));
+  beforeEach(async () => {
+    mocks.钩 = null;
+    市 = "cp_market"; 销 = "cp_sales";
+    await prisma.user.create({ data: { id: 市, email: `${市}@x.com`, name: 市, title: "", role: "SALES", password: "x" } });
+    await prisma.entMember.create({ data: { userId: 市, bizRole: "marketing_mgr" } });
+    await prisma.user.create({ data: { id: 销, email: `${销}@x.com`, name: 销, title: "", role: "SALES", password: "x" } });
+    await prisma.entMember.create({ data: { userId: 销, bizRole: "sales" } });
+    市客 = await 客(市);
+    市客别项目 = await 项(市客, 市);
+    await prisma.projectMember.create({ data: { projectId: 市客别项目, userId: 兼, inviteStatus: "JOINED" } });
+    重算();
+    当(兼);
+  });
+  const 没动 = async () => {
+    expect((await prisma.customer.findUniqueOrThrow({ where: { id: 市客 } })).salesOwnerId).toBe(市);
+    expect((await prisma.project.findUniqueOrThrow({ where: { id: 市客别项目 } })).ownerId).toBe(市);
+    expect(await prisma.project.count({ where: { customerId: 市客 } })).toBe(1);
+    expect(await prisma.followUp.count({ where: { customerId: 市客 } })).toBe(0);
+  };
+  it.each([
+    ["指定别人", { 分配方式: 0, ownerId: "cp_sales" }],
+    ["自动分配", { 分配方式: 1 }],
+    ["放进公海", { 分配方式: 2 }],
+    ["指定分配 + 定时", { 分配方式: 0, ownerId: "cp_sales", 定时分配: "2099-01-01 10:00" }],
+    ["个人自持却夹带别人的 ownerId", { 分配方式: 4, ownerId: "cp_sales" }],
+    ["暂不分配却夹带别人的 ownerId", { 分配方式: 3, ownerId: "cp_sales" }],
+    ["不带分配方式、负责人是别人", { ownerId: "cp_sales" }],
+  ])("市场手里的客户 + %s：服务端拒，客户和别的项目负责人都不变", async (_n, 项目) => {
+    const r = await 带方式建(兼, 市客, 项目);
+    expect(r).toMatchObject({ ok: false });
+    if (!r.ok) expect(r.error).toContain(只自己话);
+    await 没动();
+  });
+  it("个人自持 / 暂不分配、负责人本人：能建，客户和别的项目负责人不变", async () => {
+    for (const 分配方式 of [4, 3]) {
+      const r = await 带方式建(兼, 市客, { 分配方式 });
+      expect(r, JSON.stringify(r)).toMatchObject({ ok: true });
+      if (r.ok) expect((await prisma.project.findUniqueOrThrow({ where: { id: r.projectId } })).ownerId).toBe(兼);
+    }
+    expect((await prisma.customer.findUniqueOrThrow({ where: { id: 市客 } })).salesOwnerId).toBe(市);
+    expect((await prisma.project.findUniqueOrThrow({ where: { id: 市客别项目 } })).ownerId).toBe(市);
+  });
+  it("事务中途已退组：不落项目、不落首条沟通", async () => {
+    mocks.钩 = async (tx) => { await 看全部(() => tx.projectMember.deleteMany({ where: { userId: 兼 } })); };
+    const r = await 带方式建(兼, 市客, { 分配方式: 4 });
+    expect(r).toMatchObject({ ok: false });
+    mocks.钩 = null;
+    expect(await prisma.project.count({ where: { customerId: 市客 } })).toBe(1);
+    expect(await prisma.followUp.count({ where: { customerId: 市客 } })).toBe(0);
+    expect(await prisma.projectMember.count({ where: { userId: 兼, inviteStatus: "JOINED" } })).toBe(1); // 退组那一手随整笔回滚
+  });
+  it("这条路径事务里，别的写（联系人、待办、别的项目）仍被拦", async () => {
+    const 结果: string[] = [];
+    const 试 = async (f: () => Promise<unknown>) => { try { await f(); 结果.push("放行"); } catch (e) { 结果.push((e as { code?: string }).code === "CRM_READONLY" ? "拦" : "别的错"); } };
+    mocks.钩 = async (tx) => {
+      // 事务内每试一次，失败会让 SQLite 事务照常往下走（只是抛 JS 错），所以逐个 try
+      await 试(() => tx.contact.create({ data: { name: "x", customerId: 市客 } }));
+      await 试(() => tx.task.create({ data: { title: "x", customerId: 市客, ownerId: 兼 } }));
+      await 试(() => tx.project.update({ where: { id: 市客别项目 }, data: { name: "被改了" } }));
+    };
+    const r = await 带方式建(兼, 市客, { 分配方式: 4 });
+    mocks.钩 = null;
+    expect(r, JSON.stringify(r)).toMatchObject({ ok: true });
+    expect(结果).toEqual(["拦", "拦", "拦"]);
+    expect((await prisma.project.findUniqueOrThrow({ where: { id: 市客别项目 } })).name).not.toBe("被改了");
   });
 });

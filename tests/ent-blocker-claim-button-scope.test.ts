@@ -63,4 +63,29 @@ describe("卡点按钮跟真入口同口径", () => {
     expect(们[0].能.认领).toBe(true);
     expect(await 认领卡点({ id: ids.A, role: "SALES" } as never, blockerId)).toMatchObject({ ok: true });
   });
+  it("公海里的卡点：按钮判定查询数不随条数涨（回避人整批查，不逐条查）；可看全部的人不查回避人", async () => {
+    const 造公海项目卡点们 = async (条数: number) => {
+      const c = await prisma.customer.create({ data: { name: `客户公海${条数}`, phone: `1390000${String(条数).padStart(4, "0")}`, salesOwnerId: ids.B } });
+      const p = await prisma.project.create({ data: { name: `项目公海${条数}`, customerId: c.id, ownerId: ids.B, creatorId: ids.A, pooledAt: new Date(), poolPrevOwnerId: ids.B } });
+      for (let k = 0; k < 条数; k++) {
+        await prisma.entBlocker.create({
+          data: { code: `BLK-P${条数}-${k}`, title: "t", projectId: p.id, customerId: c.id, phase: "线索", type: "中度卡点", impact: "短期不影响", obstacle: "x", description: "x", dueDays: 3, dueAt: new Date(), creatorId: ids.A },
+        });
+      }
+      return p.id;
+    };
+    const 数查询 = async (projectId: string) => {
+      const a = vi.spyOn(prisma.project, "findUnique");
+      const b = vi.spyOn(prisma.project, "findMany");
+      try {
+        const 们 = await 项目的卡点({ id: ids.A, role: "SALES" } as never, projectId);
+        return { 条数: 们.length, 次数: a.mock.calls.length + b.mock.calls.length };
+      } finally { a.mockRestore(); b.mockRestore(); }
+    };
+    const 小 = await 数查询(await 造公海项目卡点们(2));
+    const 大 = await 数查询(await 造公海项目卡点们(20));
+    expect(小.条数).toBe(2);
+    expect(大.条数).toBe(20);
+    expect(大.次数).toBe(小.次数);
+  });
 });
