@@ -27,6 +27,7 @@ import { 带过来对不上 } from "../carry-over-db";
 import { 规, type 值表 } from "./values";
 import { 来源名, 实体名, 实体顺序, type 来源, type 实体 } from "./types";
 import { 建回项目, 是项目, 项目快照, 项目挂件 } from "./project-target";
+import { 导入撤回结算已确认话 } from "../project/settle-words";
 import { 客户状态自动, 跟着项目重算 } from "../enterprise/cust-status-auto-db";
 import { 卡点脱离沟通 } from "../project/blocker";
 import { 带客户编号 } from "@/lib/customer-no";
@@ -379,6 +380,9 @@ async function 撤一行(tx: Tx, 源: 来源, 批次Id: string, row: 记的行, 
     // 改回客户负责人：只带回导入那一步带走的（导入记录里记着），接手人原本就有的不动；带走的那些被人动过就整条不撤（写之前核）
     const 回 = 拣(原, 键);
     const 这批: 改的批 = 批 ?? { 批次Id, 补培育: false };
+    // 结算已确认的项目：撤回不许改阶段 / 状态（把项目退出订单会把财务确认过的结算退回待确认、固定的提成清掉）；只改别的格（名称、备注等）照撤
+    if (e === "opportunity" && ("stage" in 回 || "status" in 回) && (await 是项目(tx, row.targetId))
+      && (await tx.project.findUnique({ where: { id: row.targetId }, select: { settleStatus: true } }))?.settleStatus === "已确认") throw new 不动(导入撤回结算已确认话);
     if (e === "customer" && "salesOwnerId" in 回 && 回.salesOwnerId !== 现值.salesOwnerId) {
       const 记录 = 读换人带走(原);
       if (记录 && (await 带过来对不上(tx, 记录.带走, [row.targetId], String(现值.salesOwnerId)))) throw new 不动(带走对不上话);

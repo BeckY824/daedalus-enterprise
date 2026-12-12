@@ -22,6 +22,7 @@ import { 改项目节点 } from "../project/node-write";
 import { 换负责人 } from "@/lib/project/owner-write";
 import { 新项目默认值 } from "@/lib/project/proj-fields";
 import { 提醒补底价, 分到人补底价提醒 } from "../project/commission-db";
+import { 导入撤回结算已确认话 } from "../project/settle-words";
 
 type Tx = Prisma.TransactionClient;
 
@@ -280,6 +281,7 @@ export async function 项目挂件(tx: Tx, id: string, 批次Id: string): Promis
       balanceSettled: true,
       acceptancePassed: true,
       invoiced: true,
+      settleStatus: true,
       exceptionCategoryId: true,
       _count: { select: { followUps: true, members: true } },
     },
@@ -296,6 +298,8 @@ export async function 项目挂件(tx: Tx, id: string, 批次Id: string): Promis
   if ((p.contactId && !自己的联系人) || p.nextStepAt || p.nextStepText || p.exceptionCategoryId) return "导入之后又补过项目（联系人、下一步、异常类别）";
   if (p.balanceSettled || p.acceptancePassed) return "项目勾过尾款结清或验收通过";
   if (p.invoiced) return "项目勾过已开票";
+  // 结算已确认的钱不能被撤回导入带走（金额第一刀）：删项目会把财务确认过的结算和固定的提成一起抹掉。不看开关：确认过就是确认过
+  if (p.settleStatus === "已确认") return 导入撤回结算已确认话;
   return null;
 }
 

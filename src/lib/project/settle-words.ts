@@ -59,3 +59,22 @@ export const 没固定原因 = {
   币种对不上: "底价币种和结算币种对不上，请按结算币种重填底价",
   已固定: "提成之前已经固定过，保持不变",
 } as const;
+
+/** 历史变更项目块 / 变更记录里一条结算操作的文字（invoiced.ts 已开票历史文 转进来）。不写提成金额：财务也看得到客户历史变更 */
+export function 结算历史文(a: { action: string; detail: string | null }, 叫: (id: string | null) => string | null): { 文: string; 因: string[] } {
+  type 面 = { 结算金额?: number | null; 币种?: string | null; 状态?: string | null; 已开票金额?: number | null; 底价?: number | null };
+  let d: { 改前?: 面; 改后?: 面; 原因?: string; 固定了提成?: boolean; 退回提成?: number; 负责人?: string | null } = {};
+  try { d = a.detail ? JSON.parse(a.detail) : {}; } catch { /* 明细坏了只写动作 */ }
+  const 钱 = (n: number | null | undefined, 币?: string | null) => (typeof n === "number" ? `${n.toLocaleString("en-US", { maximumFractionDigits: 2 })}${币 ? ` ${币}` : ""}` : "—");
+  const 负责 = typeof d.负责人 === "string" ? [`负责人 ${叫(d.负责人) ?? "已不在的成员"}`] : [];
+  const 前 = d.改前 ?? {}, 后 = d.改后 ?? {};
+  if (a.action === 填结算动作) {
+    return {
+      文: "填结算（待确认）",
+      因: [`结算金额 ${钱(前.结算金额, 前.币种)} → ${钱(后.结算金额, 后.币种)}`, ...(前.已开票金额 !== 后.已开票金额 ? [`已开票金额 ${钱(前.已开票金额)} → ${钱(后.已开票金额)}`] : []), ...(前.底价 !== 后.底价 ? [`底价 ${钱(前.底价)} → ${钱(后.底价)}`] : []), ...负责],
+    };
+  }
+  if (a.action === 确认结算动作) return { 文: "确认结算", 因: [`结算金额 ${钱(后.结算金额, 后.币种)}`, ...(d.固定了提成 ? ["提成已按它固定"] : []), ...负责] };
+  if (a.action === 撤销结算动作) return { 文: "撤销结算确认", 因: [...(d.原因 ? [`原因：${d.原因}`] : []), ...(d.退回提成 ? ["因这次确认固定的提成已退回"] : []), ...负责] };
+  return { 文: "退出订单阶段，结算确认退回待确认", 因: ["再进订单要重新确认"] };
+}

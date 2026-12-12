@@ -24,7 +24,7 @@ import { 是交付 } from "./nodes";
 import { 只读按线, 管理员看全部, 只读角色, 是总管理, 是系统管理员, 是教练, 只看的人, 能看全部, 能编辑项目, 是看不到提成的财务, 能填结算 } from "@/lib/enterprise/permissions";
 import { 订单展示金额, 订单金额列, 订单金额列of, 结算金额列, 结算状态值 } from "./order-amount";
 import { 结算开着 } from "./settle-switch";
-import { 结算写 } from "@/lib/team-scope";
+import { 看全部, 结算写 } from "@/lib/team-scope";
 import { 订单底价由财务话, 退出订单结算动作 } from "./settle-words";
 import {
   提成比例键, 提成范围们, 规整三套提成比例, 三套提成比例问题, 两位, 算提成, 底价问题, 分配问题, 分到每人, 更正问题,
@@ -203,13 +203,13 @@ export function 底价币种对得上(c: { basePrice: number | null; basePriceCu
  * 填 / 改 / 清项目底价。已经赢单固定了的不让改（企业版进了订单不能退回商机，固定后就不变）；
  * 在订单阶段还没固定（赢单时底价没填）的，填上那一刻按当时的比例固定
  */
-export async function 存项目底价(me: 谁, projectId: string, 底价: number | null): Promise<错 | { ok: true; 变了: boolean; 前?: number | null; 后?: number | null; 固定了?: boolean; name?: string; customerId?: string }> {
+export async function 存项目底价(me: 谁, projectId: string, 底价: number | null, 现在: Date = new Date()): Promise<错 | { ok: true; 变了: boolean; 前?: number | null; 后?: number | null; 固定了?: boolean; name?: string; customerId?: string }> {
   if (!企业版()) return 没开企业版;
   // 组织在事务外读好（事务里再用全局连接读，单连接时会等到事务超时）
   const org = await 读组织();
   // 「财务管理」开着：订单阶段的项目底价改由财务（和系统管理员）写（金额第一刀 E-1250、拆单 2.3）；写在 结算写 里包一层，业务角色是只读管理员的财务也写得进 Project / EntCommission
   const 财务写 = 结算开着() && 能填结算(me, org);
-  const 包 = <T,>(f: () => Promise<T>) => (财务写 ? 结算写(f) : f());
+  const 包 = <T,>(f: () => Promise<T>) => (财务写 ? 结算写(() => 看全部(f)) : f());
   return 包(() => 查完再写(async (tx) => {
     const p = await tx.project.findUnique({ where: { id: String(projectId ?? "") }, select: 项目字段of() });
     if (!p) return 项目不在;
@@ -232,7 +232,7 @@ export async function 存项目底价(me: 谁, projectId: string, 底价: number
       create: { projectId: p.id, basePrice: 值, basePriceCurrency: 币, updatedById: me.id },
       update: { basePrice: 值, basePriceCurrency: 币, updatedById: me.id },
     });
-    const 固定了 = p.phase === "订单" && 值 != null ? await 固定实际提成(tx, p.id, new Date()) : false;
+    const 固定了 = p.phase === "订单" && 值 != null ? await 固定实际提成(tx, p.id, 现在) : false;
     // 填上底价：同项目的「补底价」提醒标已读（企业版 entNotice 同一张表，事务内直接写）
     if (值 != null) await tx.entNotice.updateMany({ where: { dedupeKey: 补底价键(p.id), readAt: null }, data: { readAt: new Date() } });
     return { ok: true as const, 变了: true, 前, 后: 值, 固定了, name: p.name, customerId: p.customerId };

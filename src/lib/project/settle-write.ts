@@ -162,7 +162,7 @@ export async function 填结算(me: 结算操作人, projectId: string, 填: 结
   const 验 = 校验填入(填);
   if (!验.ok) return 验;
   const 值 = 验.值;
-  return 结算写(() => 查完再写(async (tx) => {
+  return 结算写(() => 查完再写((tx) => 看全部(async () => {
     const 找 = await 找订单(tx, projectId);
     if (!找.ok) return 找;
     const p = 找.p;
@@ -172,7 +172,7 @@ export async function 填结算(me: 结算操作人, projectId: string, 填: 结
     const 要改底价 = 值.底价 !== undefined;
     if (要改底价 && c?.fixedAt && (c.basePrice ?? null) !== 值.底价) return 拒(提成已固定不能改底价话);
     const 新开票 = 值.已开票金额 === undefined ? p.invoicedAmount : 值.已开票金额;
-    const 新底价 = 要改底价 ? 值.底价! ?? null : c?.basePrice ?? null;
+    const 新底价 = 要改底价 ? (值.底价 ?? null) : (c?.basePrice ?? null);
     const 底价币种变 = 要改底价 && 值.底价 != null && (c?.basePriceCurrency ?? null) !== 值.币种;
     const 没变 = p.settleAmount === 值.结算金额 && p.settleCurrency === 值.币种 && p.settleStatus === 结算状态值.待确认
       && (p.invoicedAmount ?? null) === (新开票 ?? null) && (!要改底价 || ((c?.basePrice ?? null) === (值.底价 ?? null) && !底价币种变));
@@ -204,7 +204,7 @@ export async function 填结算(me: 结算操作人, projectId: string, 填: 结
       },
     });
     return { ok: true as const, ...信息, 变了: true, 状态: "待确认" as const, 固定了提成: false };
-  }));
+  })));
 }
 
 /** 确认没固定时给界面说的原因（按项目现状推断，只用来说话，不影响库） */
@@ -226,7 +226,7 @@ async function 没固定的原因(tx: Prisma.TransactionClient, p: 项目行): P
 export async function 确认结算(me: 结算操作人, projectId: string, 现在: Date = new Date()): Promise<结算结果<确认结算成功>> {
   const 头 = await 开头(me, "填");
   if (!头.ok) return 头;
-  return 结算写(() => 查完再写(async (tx) => {
+  return 结算写(() => 查完再写((tx) => 看全部(async () => {
     const 找 = await 找订单(tx, projectId);
     if (!找.ok) return 找;
     const p = 找.p;
@@ -250,7 +250,7 @@ export async function 确认结算(me: 结算操作人, projectId: string, 现�
       },
     });
     return { ok: true as const, ...信息, 变了: true, 状态: "已确认" as const, 固定了提成: 固定了, ...(原因 ? { 没固定原因: 原因 } : {}) };
-  }));
+  })));
 }
 
 /**
@@ -263,7 +263,7 @@ export async function 撤销确认结算(me: 结算操作人, projectId: string,
   const 说 = typeof 原因 === "string" ? 原因.trim() : "";
   if (!说) return 拒(撤销要原因话);
   if ([...说].length > 原因上限) return 拒(原因太长话);
-  return 结算写(() => 查完再写(async (tx) => {
+  return 结算写(() => 查完再写((tx) => 看全部(async () => {
     const 找 = await 找订单(tx, projectId);
     if (!找.ok) return 找;
     const p = 找.p;
@@ -290,5 +290,5 @@ export async function 撤销确认结算(me: 结算操作人, projectId: string,
       },
     });
     return { ok: true as const, name: p.name, customerId: p.customerId, 变了: true, 状态: "待确认" as const, 退回提成: 本次固定 ? 1 : 0 };
-  }));
+  })));
 }
