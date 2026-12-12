@@ -246,6 +246,18 @@ describe("导入订单豁免节点必填（各入口一致）", () => {
     expect(项目按必填走(r, { node: "潜客培育", createdAt: 固定今(), phase: "线索", 导入的: true })).toBe(true);
   });
 
+  it("脚本补录的历史订单（没有导入对照，建项目留痕直接落在订单）也豁免；建在线索 / 后来推进到订单的、转让留痕不算", async () => {
+    const 痕 = (projectId: string, 补: Record<string, unknown>) => prisma.projectNodeLog.create({ data: { projectId, userId: 乙.id, toPhase: "订单", toNode: "生产备货", at: 固定今(), ...补 } });
+    const [补录, 推来, 转让, 无痕] = [await 建项目(), await 建项目(), await 建项目(), await 建项目()];
+    await 痕(补录.id, {});
+    await 痕(推来.id, { toPhase: "线索", toNode: "潜客培育" });
+    await 痕(推来.id, { fromPhase: "商机", fromNode: "方案报价" });
+    await 痕(转让.id, { kind: "transfer" });
+    const 全 = [补录, 推来, 转让, 无痕];
+    expect([...(await 导入项目ids(prisma, 全))]).toEqual([补录.id]);
+    for (const p of 全) expect(await 是导入项目(prisma, p)).toBe(p.id === 补录.id);
+  });
+
   it("保存后自动推进照常（齐了自动推，不齐不推不算被拦）；销售愿意补能补、留痕不变", async () => {
     const p = await 建项目({ phase: "订单", node: "生产备货" });
     await 标导入行(p.id);
