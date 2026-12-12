@@ -58,7 +58,7 @@ beforeAll(async () => {
 }, 120_000);
 afterAll(async () => { await browser?.close(); });
 
-async function 开(what: "att" | "team" | "split" | "card" | "field", width = 1280, 删回 = 200) {
+async function 开(what: "att" | "team" | "split" | "card" | "card-fixed" | "field", width = 1280, 删回 = 200) {
   const page = await browser.newPage({ viewport: { width, height: 860 } }); page.setDefaultTimeout(5000);
   const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
   await page.route("http://pr7c.test/**", async r => {
