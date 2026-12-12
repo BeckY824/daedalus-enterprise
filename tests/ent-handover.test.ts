@@ -375,13 +375,15 @@ describe("单条换负责人（P-转-16，客户 11-09 回执 X4 / 11-10 答复�
     expect(await prisma.entHandover.count()).toBe(0);
   });
 
-  it("转给自己：当场换，不写交接（同批量）", async () => {
+  // 1212A-70h：旧断言「系统管理员转给自己，当场换成功」；新规则（E-1246：接手人没设业务线也拒，系统管理员也不例外）下，
+  // 这里的老板是没设业务线的系统管理员、客户是内贸线 → 拒，客户不动、不写交接。转给自己当场换的口径由有线的组长 / 销售管理那几条钉（上面「转给自己：当场换」）
+  it("转给自己：系统管理员没设业务线 → 拒（接手人没设线也拒），客户不动、不写交接", async () => {
     const a = await 客户(销售.id);
     const b = await 客户(销售.id);
     当(老板);
-    expect(await 编辑(a.id, { salesOwnerId: 老板.id })).toMatchObject({ ok: true });
-    expect(await assignSalesOwner([b.id], 老板.id, null, undefined, { 说明: "测试原因" })).toMatchObject({ ok: true });
-    expect([await 归谁(a.id), await 归谁(b.id)]).toEqual([老板.id, 老板.id]);
+    expect(await 编辑(a.id, { salesOwnerId: 老板.id })).toMatchObject({ ok: false, error: expect.stringContaining("还没设业务线") });
+    expect(await assignSalesOwner([b.id], 老板.id, null, undefined, { 说明: "测试原因" })).toMatchObject({ ok: false, error: expect.stringContaining("还没设业务线") });
+    expect([await 归谁(a.id), await 归谁(b.id)]).toEqual([销售.id, 销售.id]);
     expect(await prisma.entHandover.count()).toBe(0);
   });
 

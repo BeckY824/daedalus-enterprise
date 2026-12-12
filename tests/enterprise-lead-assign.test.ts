@@ -34,7 +34,6 @@ import { 改项目 } from "@/lib/project/db";
 import { 进公海关待办尾 } from "@/lib/enterprise/pool-rules";
 import { 存组织规则 } from "@/lib/project/org-rules-store";
 import { 合上改动, 默认组织规则 } from "@/lib/project/org-rules";
-import { 补内贸线 } from "./helpers/seed-line";
 
 /** 这个人收到的「待分配」站内提醒（铃铛 + 飞书，11-21 起不再写 Setting 快照） */
 const 读满额提醒 = (userId: string) => prisma.entNotice.findMany({ where: { userId, kind: "待分配" }, orderBy: { createdAt: "desc" }, select: { title: true, body: true } });
@@ -80,7 +79,7 @@ beforeEach(async () => {
   当(老板, "ADMIN");
   // 11-01 起「不设配额」没存 = 开（A10 / A11）。这个文件大半钉的是按配额分的老规矩，先显式关上；默认开着的样子见「不设配额」那两组
   await setSetting(不设配额key, false);
-  await 补内贸线();
+  // 1212A-70h：不统一补内贸线（会把专测「没设线」的「两边」和管理补错）；要线的人在上面显式给
 });
 
 describe("纯函数", () => {
@@ -584,7 +583,7 @@ describe("配额", () => {
     await 设配额(外贸, 5);
     当(市场);
     // 企业版项目模式锁开（10-28），持有数的是线索阶段的项目
-    const 客户 = (await prisma.customer.create({ data: { name: "客户甲", phone: "13812000000", salesOwnerId: 市场 } })).id;
+    const 客户 = (await prisma.customer.create({ data: { name: "客户甲", phone: "13812000000", salesOwnerId: 市场, bizLine: "暂不分配" } })).id;
     const 项目 = async (name: string, data: Partial<{ ownerId: string; phase: string; node: string; result: string | null; pooledAt: Date | null; bizLine: string }> = {}) =>
       (await prisma.project.create({ data: { name, customerId: 客户, ownerId: 市场, creatorId: 市场, ...data } })).id;
     // 手动指派按项目业务线过滤（11-01）：外贸项目才能指给外贸
@@ -716,7 +715,7 @@ describe("企业版「新线索」= 项目的线索阶段：分配、自动分�
 
   beforeEach(async () => {
     await 开();
-    客户 = (await prisma.customer.create({ data: { name: "客户甲", phone: "13812000000", salesOwnerId: 市场 } })).id;
+    客户 = (await prisma.customer.create({ data: { name: "客户甲", phone: "13812000000", salesOwnerId: 市场, bizLine: "暂不分配" } })).id;
     for (const [i, id] of [销售经理, 虚线经理, 内贸, 外贸, 两边].entries()) await prisma.user.update({ where: { id }, data: { createdAt: new Date(2026, 0, i + 1) } });
     await setSetting(自动分配不参与key, [销售经理, 虚线经理]);
     for (const id of [销售经理, 虚线经理, 内贸, 外贸, 两边]) await 配(id, 10);
@@ -1021,7 +1020,7 @@ describe("不设配额（人人参与、不限额，10-30）", () => {
   });
 
   it("项目（新线索）也一样：开着时手动分不查满额、持有上限照样管", async () => {
-    const 客户 = (await prisma.customer.create({ data: { name: "客户乙", phone: "13912000000", salesOwnerId: 市场 } })).id;
+    const 客户 = (await prisma.customer.create({ data: { name: "客户乙", phone: "13912000000", salesOwnerId: 市场, bizLine: "暂不分配" } })).id;
     const 建项目 = async (name: string, bizLine: string | null = "外贸") => (await prisma.project.create({ data: { name, customerId: 客户, ownerId: 市场, creatorId: 市场, bizLine } })).id;
     await 配(外贸, 0);
     当(市场);
@@ -1049,7 +1048,7 @@ describe("新线索按项目业务线分、并发不覆盖（11-01 QA #4 / #5、
 
   beforeEach(async () => {
     await 开();
-    客户 = (await prisma.customer.create({ data: { name: "客户乙", phone: "13912000000", salesOwnerId: 市场 } })).id;
+    客户 = (await prisma.customer.create({ data: { name: "客户乙", phone: "13912000000", salesOwnerId: 市场, bizLine: "暂不分配" } })).id;
     for (const [i, id] of [销售经理, 虚线经理, 内贸, 外贸, 两边].entries()) await prisma.user.update({ where: { id }, data: { createdAt: new Date(2026, 0, i + 1) } });
     await setSetting(自动分配不参与key, [销售经理, 虚线经理]);
     // 这一组按默认的不设配额（不限额）走
@@ -1145,6 +1144,8 @@ describe("新线索按项目业务线分、并发不覆盖（11-01 QA #4 / #5、
   });
 
   it("QA #4 界面上看到的负责人过时了（别人刚分走）：手动、自动都回「已被分配」，负责人不动", async () => {
+    // 1212A-70h：「两边」没设业务线，按新规则接不了有线的项目；这条测的是「已被分配」不是线，给他设成内贸
+    await prisma.entMember.update({ where: { userId: 两边 }, data: { line: "内贸" } });
     const P = await 建项目("过时", { bizLine: "内贸" });
     expect(await 分配线索({ projectId: P, toUserId: 内贸, 原负责人: 市场 })).toEqual({ ok: true });
     expect(await 分配线索({ projectId: P, toUserId: 两边, 原负责人: 市场 })).toMatchObject({ ok: false, 已被分配: true });
@@ -1173,11 +1174,13 @@ describe("新线索按项目业务线分、并发不覆盖（11-01 QA #4 / #5、
       内们.add(r1.toUserId);
       外们.add(r2.toUserId);
     }
-    expect([...内们].sort()).toEqual([内贸, 两边].sort());
-    expect([...外们].sort()).toEqual([外贸, 两边].sort());
+    // 1212A-70h：旧断言内贸项目的候选是 [内贸, 两边]、外贸是 [外贸, 两边]（没设线的「两边」两条线都进）；
+    // 新规则（E-1246：接手人没设线也拒）下「两边」没设线，哪条线都不进 → 内贸只剩内贸、外贸只剩外贸
+    expect([...内们].sort()).toEqual([内贸]);
+    expect([...外们].sort()).toEqual([外贸]);
     // 界面传来的线不算数：内贸项目传外贸也只在内贸线挑
     const r = await 自动分配线索(await 建项目("传错线", { bizLine: "内贸" }), { 项目: true, line: "外贸" });
-    expect(r.ok && [内贸, 两边].includes(r.toUserId)).toBe(true);
+    expect(r.ok && r.toUserId === 内贸).toBe(true);
   });
 
   it("QA #5「暂不分配」的项目不进自动分配，负责人不动；批量也一样", async () => {
@@ -1238,8 +1241,12 @@ describe("新线索按项目业务线分、并发不覆盖（11-01 QA #4 / #5、
     当(总管, "SALES");
     const 外的 = await 建项目("外贸人建的", { ownerId: 外贸, bizLine: null });
     const r = await 自动分配线索(外的, { 项目: true });
-    // 外贸自己是现负责人跳过 → 只剩两边
-    expect(r).toMatchObject({ ok: true, toUserId: 两边 });
+    // 外贸自己是现负责人跳过；旧断言「只剩两边」，新规则下两边没设线接不了 → 回待分配；另一位外贸线的销售进来才有人接
+    expect(r).toMatchObject({ ok: false, 待分配: true });
+    const 外二 = (await prisma.user.create({ data: { email: "out2", name: "外贸小钱", title: "", role: "SALES", password: "x" } })).id;
+    await prisma.entMember.create({ data: { userId: 外二, bizRole: "sales", line: "外贸", managerId: 销售经理 } });
+    const 外的二 = await 建项目("外贸人建的二", { ownerId: 外贸, bizLine: null });
+    expect(await 自动分配线索(外的二, { 项目: true })).toMatchObject({ ok: true, toUserId: 外二 });
     expect(await 项目分配线(await 建项目("市场建的", { bizLine: null }))).toMatchObject({ 线: "内贸" });
   });
 
@@ -1278,7 +1285,8 @@ describe("新线索按项目业务线分、并发不覆盖（11-01 QA #4 / #5、
     const 二组 = (await prisma.entDept.create({ data: { name: "二组" } })).id;
     await prisma.entMember.update({ where: { userId: 外贸 }, data: { deptId: 一组下 } }); // 标的外贸，部门在内贸勾的组里
     await prisma.entMember.update({ where: { userId: 内贸 }, data: { deptId: 二组 } });
-    await prisma.entMember.update({ where: { userId: 两边 }, data: { deptId: 一组 } });
+    // 1212A-70h：「两边」没设线按新规则接不了任何有线的项目；这条测部门勾选，给他设成内贸（和他所在的内贸勾选组一致）
+    await prisma.entMember.update({ where: { userId: 两边 }, data: { deptId: 一组, line: "内贸" } });
 
     for (const 谁 of [市场, 销售经理, 内贸]) {
       当(谁);
@@ -1295,18 +1303,19 @@ describe("新线索按项目业务线分、并发不覆盖（11-01 QA #4 / #5、
     当(市场);
     // 内贸线手动指派：一组连下级 = 外贸、两边；内贸本人在二组没勾，但他本人事业部（业务线标记）是内贸，也能被指定
     // （11-18 第 8 题 B：部门没勾只是不进自动分配，正常参与的照样能指定）；自动分配仍只在勾的部门里挑（下面）
-    expect([...((await 项目分配线(await 建项目("内看", { bizLine: "内贸" })))?.可选 ?? [])].sort()).toEqual([外贸, 两边, 内贸].sort());
+    expect([...((await 项目分配线(await 建项目("内看", { bizLine: "内贸" })))?.可选 ?? [])].sort()).toEqual([两边, 内贸].sort()); // 1212A-70h：旧断言含外贸（部门在内贸勾的组里）；新规则下标外贸的人不能接内贸项目，不进名单
     const 拿到 = new Set<string>();
     for (let i = 0; i < 3; i++) {
       const r = await 自动分配线索(await 建项目(`内${i}`, { bizLine: "内贸" }), { 项目: true });
       if (!r.ok) throw new Error(r.error);
       拿到.add(r.toUserId);
     }
-    expect([...拿到].sort()).toEqual([外贸, 两边].sort());
-    // 部门勾着、个人暂停了：不挑
+    // 旧断言 [外贸, 两边]（标外贸的人因为部门在内贸勾的组里也进内贸候选）；新规则（E-1246）下标外贸的人不能接内贸项目 → 只剩两边（已设内贸线）
+    expect([...拿到].sort()).toEqual([两边]);
+    // 部门勾着、个人暂停了：不挑；内贸线再没有别人能接 → 回待分配（旧断言：挑到外贸）
     await setSetting(自动分配不参与key, { [销售经理]: "禁止", [虚线经理]: "禁止", [两边]: "暂停" });
-    for (let i = 0; i < 2; i++) expect(await 自动分配线索(await 建项目(`停${i}`, { bizLine: "内贸" }), { 项目: true })).toMatchObject({ ok: true, toUserId: 外贸 });
-    // 外贸线没勾：退回成员标记（外贸、没标的两边；两边暂停）
+    for (let i = 0; i < 2; i++) expect(await 自动分配线索(await 建项目(`停${i}`, { bizLine: "内贸" }), { 项目: true })).toMatchObject({ ok: false, 待分配: true });
+    // 外贸线没勾：退回成员标记（外贸线的人；两边暂停）
     expect(await 自动分配线索(await 建项目("外看", { bizLine: "外贸" }), { 项目: true })).toMatchObject({ ok: true, toUserId: 外贸 });
   });
 });
