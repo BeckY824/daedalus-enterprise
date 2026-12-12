@@ -29,12 +29,12 @@ import { readSecret } from "@/lib/secret";
 import { 看得到, type 限定, type 公海回避, type 条线建的读, type 创建人客户读 } from "@/lib/team-scope";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 创建人算市场成员 } from "./creator-market";
-import { 回收站副手键, 只看某人键, 系统管理员标记键, 填组织设置, 建组织, 实线下属, 虚线下属, 管理员类别们of, type 组织 } from "./org-core";
+import { 回收站副手键, 只看某人键, 系统管理员标记键, 填组织设置, 建组织, 实线下属, 全部下级, 管理员类别们of, type 组织 } from "./org-core";
 import { 按线范围of, 按线项目, 按线客户, 条线范围of, 本线建的项目条件, 本线建的客户条件, type 按线范围 } from "./line-viewer";
 import { 规则, 开关值开着 } from "./rules";
 import { 市场部门key, 市场成员key, 市场成员们, 市场相关客户, 市场只读话, 规整市场部门 } from "./market";
 import { 视图票, 验视图票, 会话时刻, 切换视图开着 } from "./view-as";
-import { 兼看全部, 教练看全部, 是兼管理员, 能看全部, 只读角色, 只读话of, 只看的人, 只看某人话, 没设业务角色, 业务线放行 } from "./permissions";
+import { 兼看全部, 教练看全部, 是兼教练, 是兼管理员, 能看全部, 只读角色, 只读话of, 只看的人, 只看某人话, 没设业务角色, 业务线放行 } from "./permissions";
 import { 客户单, 项目单, 单已合并 } from "./merge-kinds";
 import { 读纪元, 加纪元 } from "./scope-epoch";
 import { 本线放开的线, 本线放开条件 } from "./await-assign-open";
@@ -80,10 +80,11 @@ export function 组织范围of(org: 组织, _账号角色: string | null, 我: s
   if (没设业务角色(org, 我)) return { 写: ["__无"] };
   // 管理类成员按自己的业务线过滤下属（外贸只看外贸、内贸只看内贸；自己没设业务线不限，同 业务线放行）
   const 线上 = (x: string) => 业务线放行(org, 我, { ownerId: x });
-  const 写 = new Set([我, ...[...实线下属(org, 我)].filter(线上)]);
+  const 下级 = 全部下级(org, 我);
+  const 写 = new Set([我, ...[...下级.实线].filter(线上)]);
   const 读 = new Set(写);
-  // 虚线下属（D-39 只读）是专门跨线配的，不按业务线滤
-  for (const d of 虚线下属(org, 我)) for (const x of [d, ...实线下属(org, d)]) 读.add(x);
+  // 经虚线到的人（D-39 只读；E-1228 起含实线下属的虚线下属等混合链）是专门跨线配的，不按业务线滤；写范围上面那一行，只认实线
+  for (const x of 下级.经虚线) 读.add(x);
   // 条线总管理（P-角色-01，审核 11-18 权限 P1-1）：看本线成员和实线 / 虚线下属名下的全部（含别线的下属），同详情 能看项目 的 条线范围of；
   // 改照旧只有上面那一圈（本人负责的能编、线内能转让另由各 action 判）
   const 条线 = 条线范围of(org, 我);
@@ -395,8 +396,7 @@ async function 算原(db: PrismaClient, id: string | null, 旗: { 创建人读?:
     const 自己项目客户 = new Set<string>();
     for (const r of await 分段查(范围.写, (段) => db.project.findMany({ where: { ownerId: { in: 段 }, deletedAt: null }, select: { customerId: true } }))) if (r.customerId) 自己项目客户.add(r.customerId);
     // 虚线下属（含其实线下属）负责的那批单独记一份：团队只在这批客户下拦建项目（P-看-01），组员 / 线建 / 创建人 / 市场 / 兼管理员读全员不并入
-    const 虚线人 = new Set<string>();
-    for (const d of 虚线下属(org, id)) for (const x of [d, ...实线下属(org, d)]) 虚线人.add(x);
+    const 虚线人 = 全部下级(org, id).经虚线;
     for (const c of 那些) {
       if (!看得到(c, 范围.写) && !自己项目客户.has(c.id)) {
         别人的.add(c.id);
@@ -422,14 +422,14 @@ async function 算原(db: PrismaClient, id: string | null, 旗: { 创建人读?:
     }
   }
   // 条线总管理的 读 是本线成员（虚线下属另算），加上本线建的那批：不说「虚线下属」（审查 11-24）
-  const 线话 = 条线 ? (市场.length ? 条线或市场只读话 : 虚线下属(org, id).size ? 虚线或条线只读话 : 条线只读话) : null;
+  const 线话 = 条线 ? (市场.length ? 条线或市场只读话 : 全部下级(org, id).经虚线.size ? 虚线或条线只读话 : 条线只读话) : null;
   const 原话 = 线话 ?? (读 && 市场.length ? 虚线或市场只读话 : 读 ? 虚线只读话 : 市场.length ? 市场只读话 : 组员只读话);
   // 只因创建人看得到的：只说创建人那句；和别的只读并存才换通用的（别的客户也在 别人的 里，话 对整批说）
   const 只有创建 = 创建只读.size > 0 && !读 && !市场.length && !组员只读.size && !线建只读.size;
   const 话 = 兼线 ? 管理员同事只读话 : 兼看全部({ id }, org) ? (是兼管理员({ id }, org) ? 管理员同事只读话 : 教练同事只读话) : 只有创建 ? 创建人只读话 : 创建只读.size ? 创建人或同事只读话 : 原话;
   return {
     我: 范围.写, 本人: id, 互看: false, 别人的, 全拦: true, 话, ...线索,
-    ...(教练看全部({ id }, org) ? { 教练: true } : {}),
+    ...(教练看全部({ id }, org) ? { 教练: true, ...(组员编号.length && 是兼教练({ id }, org) ? { 教练已入组客户: new Set(组员编号) } : {}) } : {}),
     ...(虚线客户.size ? { 虚线客户 } : {}),
     ...(读 ? { 读 } : {}),
     ...(市场.length ? { 市场 } : {}),

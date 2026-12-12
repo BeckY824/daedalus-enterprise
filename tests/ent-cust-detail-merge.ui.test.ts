@@ -17,11 +17,13 @@ const plugin: Plugin = { name: "cust-detail-merge", setup(b) {
   const stub = (filter: RegExp, code: string) => b.onResolve({ filter }, a => ({ path: a.path, namespace: "fixture", pluginData: code }));
   // 教练主题（11-17）的动作：服务端那串（prisma、通知）进不了浏览器包
   stub(/coach-topic-actions$/, "const f=async()=>({ok:true});export const 发主题动作=f,回复主题动作=f,关闭主题动作=f,删主题动作=f;");
+  // 兼教练「新建项目」入口（1212A）：表单换成探针，只看开没开、锁的是哪位客户
+  stub(/(^|\/)NewProjectEntry$/, "export default function N({open,customer}){return open?<div data-testid='new-project-probe' data-customer={customer.id}/>:null}");
   stub(/follow-method-actions$/, 补全动作桩("src/app/(app)/follow-method-actions.ts", "export const 沟通方式选项=async()=>null;export const 发起主体选项=async()=>null;export const 我常用的沟通方式=async()=>window.__习惯??null;", "async()=>null"));
   stub(/(^|\/)InlineField$/, "export default function Inline(p){return <div className='rec-field' data-field={p.field}>{p.label}: {p.value}</div>}");
   stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){},push(u){window.__去=u},replace(u){window.__换=u},prefetch(){}});export const usePathname=()=>\"/customers/a\";export const useSearchParams=()=>new URLSearchParams(window.__sp||'');");
   stub(/^next\/link$/, "export default function L({prefetch,scroll,replace,href,...p}){return <a href={href} {...p} onClick={String(p.className||'').includes('cd-pj-pill')?(e=>{e.preventDefault();window.__换=href}):undefined}/>}");
-  stub(/(^|\/)(TaskForm|PlanForm|ContactForm|ContractForm|CustomerForm|OpportunityForm|AiPanel|StarButton|CustomerPick|NewProjectEntry|ResearchRun|ResearchPerson|EntResearchCard)$/, "export default function Empty(){return null}");
+  stub(/(^|\/)(TaskForm|PlanForm|ContactForm|ContractForm|CustomerForm|OpportunityForm|AiPanel|StarButton|CustomerPick|ResearchRun|ResearchPerson|EntResearchCard)$/, "export default function Empty(){return null}");
   // 联系人组头和行经 ContactLinks 摆（D3 · 方案 A 的「⋯」在它里面）：桩照样把头和行摆出来，只是不给菜单
   // 12-02：「和另一位合成」递了什么（合成 = 能点、合成灰 = 置灰的原因）写在一只探针上；菜单本身的样子在 ent-contact-v2.ui 里钉
   stub(/(^|\/)ContactLinks$/, "export default function L(p){return <>{p.头?.(null)}{p.children}{(p.合成||p.合成灰)&&<button type='button' hidden data-testid={'synth-'+p.c.id} data-gray={p.合成灰||''} onClick={()=>p.合成&&p.合成()}/>}</>}");
@@ -118,7 +120,7 @@ beforeAll(async () => {
           users={[{id:'qa',name:'QA',email:'qa@x'},{id:'u2',name:'同事乙',email:'b@x'}]} channels={[]} aiEnabled={false} followUps={客户沟通} followUpsHasMore={false}
           项目们={签.map(t=>({id:t.id,name:t.name,phase:'商机',node:t.节点,result:null,pooledAt:null,amount:0,currency:'CNY'}))} 参与项目们={[]} 关联们={[]} 旺旺们={[]}
           跟进去处={[{id:'p1',名:'项目一',主:true,结束:false,说明:null,下一步:null,下一步文字:null},...(o.售后签?[{id:'p8',名:'交付项目乙',主:true,结束:true,说明:'已结束',下一步:null,下一步文字:null,能记:false,能记售后:true}]:[]),...(o.售后?[{id:'p9',名:'交付项目甲',主:true,结束:true,说明:'已结束',下一步:null,下一步文字:null,能记:false,能记售后:true}]:[])]} 待办计划={[]} 能放公海 新建项目={{节点们:['线索验证'],要下一步:false}}
-          只读={o.只读?'全':false} {...(o.合并?{合并口:<合并探针/>,能合并:o.合并,并入话:o.并入话??null}:{})} {...(o.不能转?{能转让客户:false}:{})} {...(o.不能放?{能放公海:false}:{})}
+          只读={o.只读?'全':false} 管理员只读={!!o.管理员只读} 仅看可建项目={!!o.仅看可建} {...(o.合并?{合并口:<合并探针/>,能合并:o.合并,并入话:o.并入话??null}:{})} {...(o.不能转?{能转让客户:false}:{})} {...(o.不能放?{能放公海:false}:{})}
           三态条={o.提醒?{状态:'沉睡',文字:'满 90 天没有有效沟通，也可以用右上角「客户操作」转让或退回公海',悬停:'满 90 天没有有效沟通',旁注:null,按钮们:[{动作:'继续持有',字:'我还在跟',说明:'顺延 30 天',要理由:false,主:true}]}:null}
           项目数据={{customerId:'a',页签们:签,锁数:o.锁数??0,当前,...(o.只看?{只看进度数:o.只看,只看进度去:'/customers?q=%E7%94%B2&hl=p9',...(o.按部门?{只看进度按部门:true}:{})}:{})}}
           {...(o.疑似?{疑似重复数:o.疑似.数,疑似重复只公海:o.疑似.只公海}:{})}
@@ -142,7 +144,7 @@ beforeAll(async () => {
 }, 120_000);
 afterAll(async () => { await browser?.close(); });
 
-type 参 = { 空人?: boolean; 线撤?: { 可撤: boolean; 原因?: string } | null; 疑似?: { 数: number; 只公海: boolean }; 合并?: { 客户: boolean; 联系人: boolean }; 挂一位?: boolean; 并入话?: string; 组员?: boolean | "只看"; 名片?: boolean; 名们?: string[]; hash?: string; 项目改?: Record<string, unknown>; 八人?: boolean; 历史?: boolean; 号码?: boolean; 单?: boolean; 末?: boolean; 选?: string; 空?: boolean; 只读?: boolean; 锁数?: number; 公司名?: string; 多?: boolean; 地址?: string; 删?: boolean; 领不了?: boolean; 提醒?: boolean; 点评?: boolean; 不能转?: boolean; 不能放?: boolean; 售后?: boolean; 售后签?: boolean; 只看?: number; 按部门?: boolean };
+type 参 = { 空人?: boolean; 线撤?: { 可撤: boolean; 原因?: string } | null; 疑似?: { 数: number; 只公海: boolean }; 合并?: { 客户: boolean; 联系人: boolean }; 挂一位?: boolean; 并入话?: string; 组员?: boolean | "只看"; 名片?: boolean; 名们?: string[]; hash?: string; 项目改?: Record<string, unknown>; 八人?: boolean; 历史?: boolean; 号码?: boolean; 单?: boolean; 末?: boolean; 选?: string; 空?: boolean; 只读?: boolean; 锁数?: number; 公司名?: string; 多?: boolean; 地址?: string; 删?: boolean; 领不了?: boolean; 提醒?: boolean; 点评?: boolean; 不能转?: boolean; 不能放?: boolean; 售后?: boolean; 售后签?: boolean; 只看?: number; 按部门?: boolean; 仅看可建?: boolean; 管理员只读?: boolean };
 /** 右上角下拉（11-21 教练点评改版 PR1：「发起点评 ▾」「更多操作 ▾」；原 11-12「AI / 项目操作 / 客户操作」）：点开，返回菜单 */
 const 开菜单 = async (page: Page, 名: "更多操作" | "发起点评") => {
   await page.locator(".rec-head-acts").getByRole("button", { name: new RegExp(名) }).click();
@@ -1931,5 +1933,53 @@ it("[P-转-59 三] 1024 / 1280 / 1366 宽：悬停「历史负责人」看到「
         expect(errors).toEqual([]);
       } finally { await page.close(); }
     }
+  }
+});
+
+/* 1212A 实操带出：销售兼教练在「自己已入组项目的同事客户」上是仅查看，但「新建项目」入口要有（page.tsx 用 仅看可建项目 只在教练可建那一支传真）。
+   只放这一件：改客户资料 / 待办 / 转让照旧没有；未入组、纯教练、普通只读、只读管理员页面不传真 → 没有入口 */
+it("兼教练 + 仅查看 + 已入组：项目区空态大键、页头「更多操作」里都有「新建项目」，点开表单锁在这位客户；客户资料、待办、转让照旧没有", async () => {
+  const { page, errors } = await 开(1280, { 空: true, 只读: true, 仅看可建: true });
+  try {
+    const 空 = page.getByTestId("project-zone-empty");
+    expect(await 空.getByRole("button", { name: /新建项目/ }).count()).toBe(1);
+    // 只剩项目那一组：没有客户转让 / 退回公海
+    expect(await 菜单项们(await 开菜单(page, "更多操作"))).toEqual(["#项目", "新建项目"]);
+    await page.keyboard.press("Escape");
+    await 空.getByRole("button", { name: /新建项目/ }).click();
+    await page.getByTestId("new-project-probe").waitFor({ state: "attached" });
+    expect(await page.getByTestId("new-project-probe").getAttribute("data-customer")).toBe("a");
+    expect(await page.getByRole("button", { name: /新建待办|客户转让|客户退回公海|编辑联系人/ }).count()).toBe(0);
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+  // 手机宽度：页头「更多操作」里仍有
+  const 手机 = await 开(390, { 空: true, 只读: true, 仅看可建: true });
+  try {
+    expect(await 菜单项们(await 开菜单(手机.page, "更多操作"))).toEqual(["#项目", "新建项目"]);
+    expect(手机.errors).toEqual([]);
+  } finally { await 手机.page.close(); }
+});
+
+it("兼教练 + 仅查看 + 已入组：名下有同事的项目时，页头「更多操作」里也有「新建项目」；首页 AI 带 ?建项目=1 进来直接开表、参数用完去掉", async () => {
+  const { page, errors } = await 开(1280, { 只读: true, 仅看可建: true, hash: "?建项目=1" });
+  try {
+    expect(await 菜单项们(await 开菜单(page, "更多操作"))).toContain("新建项目");
+    await page.keyboard.press("Escape");
+    await page.getByTestId("new-project-probe").waitFor({ state: "attached" });
+    expect(new URL(page.url()).search).toBe("");
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});
+
+it("没有入口：普通只读 / 纯教练 / 兼教练未入组 / 建档人只读 / 虚线上级（页面不传「仅看可建项目」）、只读管理员（就算传了也挡）；?建项目=1 也不开", async () => {
+  for (const o of [{ 空: true, 只读: true }, { 只读: true }, { 空: true, 只读: true, 管理员只读: true, 仅看可建: true }] as 参[]) {
+    const { page, errors } = await 开(1280, { ...o, hash: "?建项目=1" });
+    try {
+      await page.waitForTimeout(300);
+      expect(await page.getByRole("button", { name: /新建项目/ }).count()).toBe(0);
+      if (await page.getByTestId("rec-more-ops").count()) expect(await 菜单项们(await 开菜单(page, "更多操作"))).not.toContain("新建项目");
+      expect(await page.getByTestId("new-project-probe").count()).toBe(0);
+      expect(errors).toEqual([]);
+    } finally { await page.close(); }
   }
 });

@@ -112,7 +112,6 @@
   "src/app/(app)/projects/handover/HandoverView.tsx": 11,
   "src/app/(app)/projects/new/ProjectWizard.tsx": 5,
   "src/app/(app)/reports/ReportsView.tsx": 2,
-  "src/app/(app)/settings/AbilityWeightsCard.tsx": 4,
   "src/app/(app)/settings/AiSettingsTab.tsx": 1,
   "src/app/(app)/settings/AsrCard.tsx": 1,
   "src/app/(app)/settings/AuditTab.tsx": 4,

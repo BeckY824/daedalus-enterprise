@@ -15,7 +15,7 @@ import { 公海页能搜到几位 } from "@/lib/enterprise/unified-pool-db";
 import { 负责人候选, 公海分配候选 } from "@/lib/owners";
 import { 可选渠道 } from "@/lib/options";
 import { 号码脱敏器 } from "@/lib/enterprise/phone-mask";
-import { 离职交接入口 } from "@/lib/enterprise/offboard-handover";
+import { 离职交接概况 } from "@/lib/enterprise/offboard-handover";
 import { 重复客户处理待办数 } from "@/lib/enterprise/repeat-inquiry-v1-board";
 import { 疑似重复页 } from "@/lib/enterprise/dupe-groups";
 import { llmEnabled } from "@/lib/llm";
@@ -344,7 +344,7 @@ export default async function CustomersPage({ searchParams }: { searchParams: SP
   const [
     rows, users, channels, 用着的职位, 用着的国家,
     号, aiEnabled, 交接, 可导入导出, 只给自己, 客户状态选项, 分配方式选项, 客户类型选项, 只读ids, 转让选项, 直接推荐, 业务员,
-    建档, 客户状态字典, 状态自动, 客户属性选项, 客户属性字典, 字典释义, 待交接, 重复待处理, 渠道筛选项, 项目概况, 组织规则, 三态标, 最近一句, 抬头节点,
+    建档, 客户状态字典, 状态自动, 客户属性选项, 客户属性字典, 字典释义, 待交接入口, 重复待处理, 渠道筛选项, 项目概况, 组织规则, 三态标, 最近一句, 抬头节点,
     公海分给, 删挡, 公海别线ids, 原负责人领不回ids, 可自动分配, 仅项目行, 阶段太多, 看板, 待复核原, 疑似重复数, 转入时间们,
   ] = await Promise.all([
     行P,
@@ -380,7 +380,7 @@ export default async function CustomersPage({ searchParams }: { searchParams: SP
     企 ? 页面字典("custAttr") : [],
     企 ? 页面客户释义() : undefined,
     // 离职交接入口（11-03 B7-2）：企业版都摆在客户页页头（11-12 C15：导航去掉「项目」后入口挪到这里），谁看得见、数怎么数照原来
-    企 ? 离职交接入口(me) : null,
+    企 ? 离职交接概况(me) : null,
     // 「重复客户处理」入口（左栏没有「项目」，/projects/attach 只能从通知进）：页头按钮的角标 = 那一页上等我动手的条数，只数不拉行；0 / null 不摆
     企 ? 删权限orgP.then((o) => 重复客户处理待办数(me, o)).catch(() => null) : null,
     // 「客户来源」筛选的候选（11-06 自定义筛选）：含停用的，老客户还挂着；F-049（11-25）前面加「未填」和渠道触点一组
@@ -457,7 +457,7 @@ export default async function CustomersPage({ searchParams }: { searchParams: SP
   const 待复核们 = 待复核原.map((r) => ({ ...r, 更新于: r.更新于.toISOString() }));
   const 视图 = (
     <CustomersView
-      交接条={企 ? <HandoverPending 等我确认={交接?.等我确认 ?? []} 我发起的={交接?.我发起的 ?? []} 候选={users} 我={me.id} /> : undefined}
+      交接条={企 ? <HandoverPending 等我确认={交接?.等我确认 ?? []} 我发起的={交接?.我发起的 ?? []} 候选={users} 我={me.id} 待交接概况={待交接入口?.概况 ?? undefined} /> : undefined}
       待复核={待复核们.length ? <VerifyInbox 们={待复核们} /> : undefined}
       // 公海里的直接分给同事：只给管理员（团队版的老板）。业务员那边不摆（2026-10-20）
       能分配公海={能管公海(me, 删权限org)}
@@ -500,7 +500,7 @@ export default async function CustomersPage({ searchParams }: { searchParams: SP
       // 企业版项目模式：「新建客户」在本页弹向导框「新增客户」（U-新建-01），向导要的数据一起给
       建档={建档}
       建档要取={!!b.projectMode && !建档}
-      待交接={待交接}
+      待交接={待交接入口?.入口 ?? null}
       重复待处理={重复待处理}
       疑似重复数={疑似重复数}
       /* ?import=paste：直接把导入抽屉开在「粘一段文本」那一栏（首页那张「开始」卡指过来） */

@@ -48,6 +48,39 @@ import { 为空或不是我 } from "./enterprise/pool-prev-owner-where";
 
 const 不限 = 全进程上下文<true>("看全部");
 
+/** 兼教练在同事的客户下建项目那一笔事务的标记（project-actions.ts 给客户建项目）：客户 = 这位客户，项目 = 这一笔新建的项目（建出来才有） */
+export type 教练建事务状态 = { 客户: string; 项目?: string };
+const 教练建这笔 = 全进程上下文<教练建事务状态>("教练建项目这笔事务");
+/** 开了就在这一段里挂上标记，数据层写入口按它再卡一道（核教练建事务的写）；没开原样跑 */
+export function 在教练建事务里<T>(开: boolean, 状态: 教练建事务状态, fn: () => Promise<T>): Promise<T> {
+  return 开 ? 教练建这笔.run(状态, async () => await fn()) : fn();
+}
+const 教练建只许改客户的 = new Set(["lastFollowAt", "custStatus"]);
+/**
+ * 教练建项目那笔事务里的写再收一道（放开范围只为了新项目、它的首条沟通、这位客户的最近跟进 / 状态重算）：
+ * 别的项目（新建的这个除外）、联系人、待办一律拒；客户只许改这一位的最近跟进 / 客户状态；不许新建 / 删客户
+ */
+function 核教练建事务的写(model: string, operation: string, args: unknown, 状态: 教练建事务状态): void {
+  const where = ((args ?? {}) as { where?: { id?: unknown } }).where;
+  const 话 = "这一步只能新建项目和它的首条沟通，不能改别的项目、联系人、待办或客户资料";
+  const 拒 = () => { throw new 只读错误(话); };
+  const 只这一位 = (id: unknown) => {
+    if (id === 状态.客户) return true;
+    const 键值 = id && typeof id === "object" ? Object.entries(id) : [];
+    const 们 = 键值.length === 1 && 键值[0][0] === "in" ? 键值[0][1] : undefined;
+    return Array.isArray(们) && 们.length > 0 && 们.every((x) => x === 状态.客户);
+  };
+  if (model === "Contact" || model === "Task") return 拒();
+  if (model === "Project" && operation !== "create") {
+    if (!(["update", "updateMany", "delete", "deleteMany"].includes(operation) && 状态.项目 && where?.id === 状态.项目)) return 拒();
+  }
+  if (model === "Customer") {
+    if (!["update", "updateMany"].includes(operation) || !只这一位(where?.id)) return 拒();
+    const data = ((args ?? {}) as { data?: Record<string, unknown> }).data ?? {};
+    if (Object.keys(data).some((k) => !教练建只许改客户的.has(k))) return 拒();
+  }
+}
+
 /**
  * 这一段照常按限定，外面包了 看全部 也一样（11-21）：按某个人的身份（以谁的身份）数「他看得到的」时用，
  * 不然调用方在 看全部 里，数出来的是全部（待分配提醒收件人，lib/project/list.ts 待分配看得到的）
@@ -174,6 +207,8 @@ export type 限定 = {
    * 不是组员的人没有这一项，查询不多任何条件（11-03 速度闸门：只看公海的人每条读都带组员子查询，客户列表 p95 过线）；
    * 名单过上限是 null：退回按关联写的子查询
    */
+  /** 兼教练（P-教练-26）：自己已加入（JOINED）的项目组挂的客户；在这些客户下建项目和非教练组员一样放行（待批申请不算）。只有兼教练才带 */
+  教练已入组客户?: ReadonlySet<string>;
   组员客户?: string[] | null;
   /**
    * 组员条件认的人（可见范围修复单 11-24 ②）：项目「点了同意的组员」、组员的客户（名单过上限退回的子查询）、卡点、裸 SQL 快路都只认这一位，
@@ -251,6 +286,15 @@ export async function 只读客户(db: PrismaClient, c: { id?: string; salesOwne
 export async function 同事的客户(db: PrismaClient, id: string): Promise<boolean> {
   const x = await 现在的限定(db);
   return x.别人的.has(id);
+}
+
+/**
+ * 兼教练（P-教练-26）：这位客户名下有项目、自己已加入（JOINED）项目组 = 可以在这位客户下建项目（只放这一件，改客户 / 联系人 / 待办 / 沟通 / 转让照拦）。
+ * 待批申请、纯教练、别的客户都是 false。和数据层 拦同事客户下新建 用同一份名单，页面按钮、服务端先拦、数据层三处同口径
+ */
+export async function 教练可建项目(db: PrismaClient, id: string): Promise<boolean> {
+  const x = await 现在的限定(db);
+  return !!x.教练 && !!x.教练已入组客户?.has(id);
 }
 
 /** 只读客户被挡时那一句：企业版虚线下属用 虚线只读话、市场成员相关用 市场只读话，团队版互看用 只读错误 的默认话 */
@@ -826,7 +870,7 @@ function 挂的客户(d: unknown): string | null {
   const id = x?.customerId ?? x?.customer?.connect?.id;
   return typeof id === "string" ? id : null;
 }
-function 拦同事客户下新建(model: string, operation: string, args: 查询参数, 别人的: ReadonlySet<string>, 全拦 = false, 话?: string, 教练 = false, 虚线客户?: ReadonlySet<string>) {
+function 拦同事客户下新建(model: string, operation: string, args: 查询参数, 别人的: ReadonlySet<string>, 全拦 = false, 话?: string, 教练 = false, 虚线客户?: ReadonlySet<string>, 教练已入组客户?: ReadonlySet<string>) {
   // 只管会同步、挂在客户下面的表（收藏、AI 对话这些只在本机，随便建）；企业版虚线下属的客户下面跟进也不许建
   // 兼教练（E-821）：读到全部、写只在别的角色那一圈，同事客户下连项目也不能直接建（数据层，AI / MCP / server action 都过这里）
   // 虚线上级（P-看-01 虚线下属只读，12-11 总控定）：纯销售管理在虚线下属负责的客户下也不能直接建项目（#699）；只拦 虚线客户（虚线下属及其实线下属负责的那批），市场成员 / 组员（非教练）不受影响
@@ -836,7 +880,8 @@ function 拦同事客户下新建(model: string, operation: string, args: 查询
     const c = 挂的客户(d);
     // Project 不在 范围父表：兼教练拦全部只读客户，其余只拦虚线下属那批（其他只读来源——组员、线建、创建人、市场、兼管理员的读=全员——保持原行为不拦）
     const 拦 = model === "Project" && !范围父表[model] && !教练 ? 虚线客户 : 别人的;
-    if (c && 拦?.has(c)) throw new 只读错误(话);
+    // 兼教练已加入该客户名下项目的项目组：建项目按项目组员算（P-教练-26），其余表、其余客户照拦
+    if (c && 拦?.has(c) && !(教练 && model === "Project" && 教练已入组客户?.has(c))) throw new 只读错误(话);
   }
 }
 const 推 = globalThis as unknown as { __推送计时?: ReturnType<typeof setTimeout> };
@@ -900,12 +945,13 @@ export function 加上限定(db: PrismaClient): PrismaClient {
           if (写操作.has(operation) && 企业版()) await 视图拦(`${model}.${operation}`);
           // 企业版管理员（admin，11-01）：看全部、任何写都拒——客户、项目、线索、沟通、待办、卡点、设置、分配、删除、导入都走这里
           if (写操作.has(operation) && 企业版()) await 只读拦(db, model);
+          if (写操作.has(operation)) { const 教练状态 = 教练建这笔.getStore(); if (教练状态) 核教练建事务的写(model, operation, 原参数, 教练状态); }
           if (写操作.has(operation)) 改完推一下();
           // 写库版本前后各加一次（公海分组计数的短时缓存认它作废，enterprise/pool-count-cache.ts）：写着的时候开始读、读到旧数的那份也作废
           if (写操作.has(operation)) 记一次写库();
           // 企业版软删（P9）：回收站里的统一滤掉，比业务员范围先算（老板也看不到删了的，除非在 看已删() 里）
           const args = (企业版() && !在看已删() ? 去掉已删(model, operation, 原参数) : 原参数) as typeof 原参数;
-          const { 我, 互看, 别人的, 虚线客户, 教练, 读, 全拦, 话, 线索全看, 线索圈, 市场, 按线, 公海回避, 组员客户, 市场全看, 待分配放开, 本人, 条线建的, 市场并入, 市场并入项目, 创建人客户, 创建人读 } = await 现在的限定(db);
+          const { 我, 互看, 别人的, 虚线客户, 教练, 教练已入组客户, 读, 全拦, 话, 线索全看, 线索圈, 市场, 按线, 公海回避, 组员客户, 市场全看, 待分配放开, 本人, 条线建的, 市场并入, 市场并入项目, 创建人客户, 创建人读 } = await 现在的限定(db);
           if (!我) {
             if (!公海回避) return 写操作.has(operation) ? query(args).finally(记一次写库) : query(args);
             // 规则关着（别人都不限定）：只加原负责人回避这一段，读写都挡
@@ -920,7 +966,7 @@ export function 加上限定(db: PrismaClient): PrismaClient {
           const 有只读 = 互看 || !!读 || !!市场 || !!市场全看 || !!待分配放开 || !!条线建的 || !!创建人客户 || 别人的.size > 0;
           const 读谁 = 读 ?? 我;
           const 读互看 = !读 && 互看;
-          if (有只读 && 新建操作.has(operation)) 拦同事客户下新建(model, operation, (args ?? {}) as 查询参数, 别人的, 全拦, 话, 教练, 虚线客户);
+          if (有只读 && 新建操作.has(operation)) 拦同事客户下新建(model, operation, (args ?? {}) as 查询参数, 别人的, 全拦, 话, 教练, 虚线客户, 教练已入组客户);
           // 只读的客户这一张：一眼认得出，不用等数据库回「找不到」
           if (有只读 && model === "Customer" && 单条改删.has(operation)) {
             const id = ((args ?? {}) as { where?: { id?: unknown } }).where?.id;

@@ -218,16 +218,15 @@ describe("审后修（五）：公海表 / 客户表带公海页签 / 项目表 
     expect(r.data.总数).toBe(3);
     expect(r.data.结果!.some((x) => JSON.stringify(x).includes(别线))).toBe(false);
   });
-  it("开：客户表带公海页签筛选，计数 / 分组不含别线，取行别线仍只给名", async () => {
+  it("开：客户表带公海页签筛选，计数 / 分组 / 取行都不含别线（1212A-64b 起页签里别线整行不出，AI 同一份条件）", async () => {
     await 设开关(true);
     const 筛 = { pool: "1" };
     expect((await 查(内销, { 表: "客户", 只计数: true }, 筛)).data.总数).toBe(3);
     expect(条数和(await 查(内销, { 表: "客户", 分组: "跟进状态" }, 筛))).toBe(3);
     const 行 = await 查(内销, { 表: "客户" }, 筛);
     expect(行.data.总数).toBe(3);
-    const 别 = 行.data.结果!.find((x) => JSON.stringify(x).includes("线测-别线公海") && !JSON.stringify(x).includes("线测-别线公海-"));
-    expect(别).toBeTruthy();
-    expect(JSON.stringify(别)).not.toMatch(漏);
+    expect(行.data.结果!).toHaveLength(3);
+    expect(行.data.结果!.some((x) => JSON.stringify(x).includes(别线) || JSON.stringify(x).includes("线测-别线公海"))).toBe(false);
   });
   it("开：项目表总数 / 分组 / 合计不含别线公海客户名下的项目，取行仍给项目名", async () => {
     await 设开关(false);

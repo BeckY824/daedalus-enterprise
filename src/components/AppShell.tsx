@@ -16,6 +16,8 @@ import {
   ContactsOutlined,
   ProjectOutlined,
   FileDoneOutlined,
+  RadarChartOutlined,
+  SolutionOutlined,
   MessageOutlined,
   InteractionOutlined,
   SettingOutlined,
@@ -104,6 +106,9 @@ type Props = {
   企业版项目?: boolean;
   /** 财务和系统管理员：左栏多一项「开票」（E-593，layout 按 能用开票列表 算） */
   有开票入口?: boolean;
+  /** 主管工作台入口（6.3）：功能开关开着且有资格的人才有；服务端 layout 算好传来 */
+  有教练台入口?: boolean;
+  有能力矩阵入口?: boolean;
   /** 话术库功能开关开着：左栏多一项「话术库」（6.3，layout 按 新功能开着 算） */
   有话术库入口?: boolean;
   /** 手机底部导航开关（mobile-bottom-nav，layout 按 新功能开着 读了传下来；默认关） */
@@ -180,6 +185,8 @@ const 根目录图标: Record<根目录图, React.ReactNode> = {
   客户: <TeamOutlined />,
   项目: <ProjectOutlined />,
   开票: <FileDoneOutlined />,
+  教练台: <SolutionOutlined />,
+  能力矩阵: <RadarChartOutlined />,
   话术: <MessageOutlined />,
 };
 
@@ -211,7 +218,7 @@ function 要跟话(v: 要跟数据): { 数: number; 说法: string } {
   return { 数, 说法: 数 > 0 ? `要跟 ${数} 条${v.逾期 > 0 ? `（逾期 ${v.逾期}）` : ""}` : "" };
 }
 
-export default function AppShell({ user, workspace, 收藏 = [], 项目收藏 = [], 计数 = {}, 要跟, desktop, 反馈去向, 企业版项目 = false, 有开票入口 = false, 有话术库入口 = false, 企业版 = false, 手机底栏 = false, 通知未读, 产品名 = "Daedalus CRM", pane, ai, 成员名, 演示名单, 演示换人, 全局搜索, 最近客户, 视图名单, 视图换人, 视图退出, 正在视图, 预热 = "全部", children }: Props) {
+export default function AppShell({ user, workspace, 收藏 = [], 项目收藏 = [], 计数 = {}, 要跟, desktop, 反馈去向, 企业版项目 = false, 有开票入口 = false, 有教练台入口 = false, 有能力矩阵入口 = false, 有话术库入口 = false, 企业版 = false, 手机底栏 = false, 通知未读, 产品名 = "Daedalus CRM", pane, ai, 成员名, 演示名单, 演示换人, 全局搜索, 最近客户, 视图名单, 视图换人, 视图退出, 正在视图, 预热 = "全部", children }: Props) {
   useKeyboardLift();
   // 列表记的勾选、筛选、地址按人分（lib/list-return.ts，#381）：子组件渲染前先报现在是谁；幂等，换人后下一次渲染就换键
   // 只在浏览器里报：服务端渲染时这是整个进程共用的模块变量，各请求会串
@@ -314,7 +321,7 @@ export default function AppShell({ user, workspace, 收藏 = [], 项目收藏 = 
             企业版项目模式（10-29 客户定稿）：六个根目录，没有「更多」。跟进、新线索、联系人不进左栏，
             路由都留着、⌘K 搜得到；新线索和跟进的入口在项目页页头，红数跟着挂到「项目」上（lib/enterprise/nav.ts）
           */
-          企业版根目录(b.customer, 有开票入口, 有话术库入口).map((n) => ({ key: n.key, icon: 根目录图标[n.图], label: n.label, 组: "主" as const, ...(n.挂要跟 ? { 挂要跟: true as const } : {}) }))
+          企业版根目录(b.customer, 有开票入口, 有话术库入口, 有教练台入口, 有能力矩阵入口).map((n) => ({ key: n.key, icon: 根目录图标[n.图], label: n.label, 组: "主" as const, ...(n.挂要跟 ? { 挂要跟: true as const } : {}) }))
         : [
             /*
               2026-10-02 照毛玻璃原型分成两组：上面是每天都点的（首页、客户、商机、跟进、数据，原型的顺序），
@@ -333,7 +340,7 @@ export default function AppShell({ user, workspace, 收藏 = [], 项目收藏 = 
             { key: "/contacts", icon: <ContactsOutlined />, label: "联系人", 组: "更多" },
             { key: "/channels", icon: <DeploymentUnitOutlined />, label: "渠道", 组: "更多" },
           ],
-    [b.customer, b.projectMode, 企业版项目, 有开票入口, 有话术库入口],
+    [b.customer, b.projectMode, 企业版项目, 有开票入口, 有教练台入口, 有能力矩阵入口, 有话术库入口],
   );
 
   // 选中项取最长匹配前缀，/customers/xxx 也算在客户管理下

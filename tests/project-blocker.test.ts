@@ -329,12 +329,13 @@ describe("企业版卡点", () => {
       await prisma.entMember.update({ where: { userId: 组长.id }, data: { managerId: 大主管.id, dottedManagerId: 虚2.id } });
       await prisma.entMember.update({ where: { userId: 虚.id }, data: { managerId: 虚上.id } });
       const b = await 发(); // 销售 发、销售 负责
-      for (const p of [大主管, 组长, 虚, 虚2]) {
+      // E-1228 起 虚上（虚 的实线上级）也算：实线下属 虚 的虚线下属 销售 是混合链，看得到（只改看，认领 / 完成仍按原范围，见下面「不在了」）
+      for (const p of [大主管, 组长, 虚, 虚2, 虚上]) {
         expect((await 项目的卡点(p, 项目)).map((x) => x.id), p.id).toEqual([b.id]);
         expect((await 卡点看板(p)).栏.待接受.map((x) => x.id), p.id).toEqual([b.id]);
       }
-      // 虚线只往下走一跳再顺实线：虚 的实线上级不因此看到 虚 的虚线下属；别组主管看不到
-      for (const p of [虚上, 散主管]) expect(await 项目的卡点(p, 项目), p.id).toEqual([]);
+      // 别组主管看不到
+      expect(await 项目的卡点(散主管, 项目), 散主管.id).toEqual([]);
       // 和项目列表同一套：组织范围of 的「读」里有负责人 ⇔ 卡点看得到
       const org = await 读组织();
       for (const p of [大主管, 组长, 虚, 虚2, 虚上, 散主管]) {
@@ -342,7 +343,9 @@ describe("企业版卡点", () => {
         expect((范围.读 ?? 范围.写).includes(销售.id), p.id).toBe((await 项目的卡点(p, 项目)).length > 0);
       }
       expect(await 认领卡点(大主管, b.id)).toMatchObject({ ok: true });
+      // 写没变：混合链上的 虚上 看得到，但认领仍被拦（认领 / 完成按原下属范围，不含混合链）
       expect(await 认领卡点(虚上, b.id)).toMatchObject({ ok: false, error: expect.stringContaining("不在了") });
+      expect(await 完成卡点(虚上, b.id, { note: "x" })).toMatchObject({ ok: false, error: expect.stringContaining("不在了") });
 
       // 第二条：创建人换成别组的人，只剩负责人这条线；创建人的上级不跟着看；进公海后上级们（实线、虚线）都看不到，创建人本人照旧
       const b2 = await 发();

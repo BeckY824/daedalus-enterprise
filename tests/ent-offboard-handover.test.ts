@@ -277,7 +277,8 @@ describe("离职交接看板", () => {
       expect(们).toHaveLength(1);
       expect(们[0]).toMatchObject({ id: 离职, 客户: [], 项目: [], 其余: { 线索: 0, 渠道: 0, 主渠道: 2, 待办: 0 } });
     }
-    expect(await 离职交接入口({ id: 上级, role: "SALES" })).toBe(1);
+    // 入口照摆（名下有主渠道），角标放待交接客户数（T-0259）：他名下没有客户 = 0，不再是人数
+    expect(await 离职交接入口({ id: 上级, role: "SALES" })).toBe(0);
     // 别的销售、只读管理员照旧办不了，主渠道负责人一格不动
     for (const [id, role] of [[别的销售, "SALES"], [只读, "ADMIN"]] as const) {
       当(id, role);
