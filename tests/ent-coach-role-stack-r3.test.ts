@@ -64,11 +64,12 @@ let 挂的客: { id: string }, 我的客: { id: string }, 同事的客: { id: st
 beforeAll(async () => {
   process.env.CRM_ENTERPRISE = "1";
   delete process.env.DESKTOP_LOCAL;
-  for (const t of ["EntBlocker", "ProjectNodeLog", "ProjectMember", "Project", "AiConversation", "AiProject", "Setting", "AuditLog", "Task", "FollowPlan", "FollowUp", "ContractOwner", "Contract", "CustomerPool", "Contact", "Lead"]) {
+  for (const t of ["EntBlocker", "ProjectNodeLog", "ProjectMember", "Project", "AiConversation", "AiProject", "Setting", "AuditLog", "Task", "FollowPlan", "FollowUp", "ContractOwner", "Contract", "CustomerPool", "Contact", "Lead", "Opportunity"]) {
     try { await raw.$executeRawUnsafe(`DELETE FROM "${t}"`); } catch { /* 表名不在就算了 */ }
   }
   await raw.$executeRawUnsafe('UPDATE "Customer" SET referrerCustomerId = NULL, attributionCustomerId = NULL');
   await raw.$executeRawUnsafe('DELETE FROM "Customer"');
+  await raw.$executeRawUnsafe('DELETE FROM "Channel"'); // 同一片里前面的用例可能留下渠道，负责人指着 User，不清就删不动
   await raw.$executeRawUnsafe('DELETE FROM "User"');
   for (const id of [销, 管, 同事, 下属, 非下, 老板]) await raw.user.create({ data: { id, email: `${id}@x.com`, name: id, password: "x", role: "SALES", active: true } });
   await raw.entMember.createMany({
