@@ -21,6 +21,9 @@ import { 推导客户分配, 读并推导, type 推导变动 } from "./assign-de
 type 库 = Pick<Prisma.TransactionClient, "customer" | "project">;
 type 写库 = Pick<Prisma.TransactionClient, "customer" | "project" | "entDictItem">;
 
+/** 本文件各入口共用的一处企业版判断（只有企业版有「分配方式」这一格；团队版 / 桌面端什么都不做） */
+const 分配格可用 = () => 企业版();
+
 const 空串 = (v: string | null) => v == null || v.trim() === "";
 
 /** 现值条件：旧值是空 = 空或 null；有值 = 等于它 */
@@ -29,11 +32,11 @@ const 现值是 = (旧: string | null): Prisma.CustomerWhereInput =>
 const 没人工锁: Prisma.CustomerWhereInput = { OR: [{ assignLock: null }, { assignLock: "" }] };
 
 /**
- * 这几位客户按名下项目重算分配方式并写库（同一个事务里调）。回「要改的清单」（旧、新），不是企业版回 []。
+ * 这几位客户按名下项目重算分配方式并写库（同一个事务里调）。回「要改的清单」（旧、新），不分配格可用回 []。
  * 项目那一格要先写好再调。客户 id 可以重复、可以几千个。
  */
 export async function 重算客户分配(db: 库, 客户ids: readonly string[]): Promise<推导变动[]> {
-  if (!企业版() || !客户ids.length) return [];
+  if (!分配格可用() || !客户ids.length) return [];
   // 放开范围：销售建项目时看不到同一客户名下同事的项目，按看得见的算会错
   return 看全部(() => 算并写(db, 客户ids));
 }
@@ -62,7 +65,7 @@ const 收着 = new WeakMap<object, Set<string>>();
  * 事务外面套了 收集后重算 就只登记、收尾统一算一次；没套就当场算。回当场算出来的清单（只登记时回 []）
  */
 export async function 项目变了(db: 库, 客户ids: readonly string[]): Promise<推导变动[]> {
-  if (!企业版()) return [];
+  if (!分配格可用()) return [];
   const 集 = 收着.get(db);
   if (集) { for (const id of 客户ids) 集.add(id); return []; }
   return 重算客户分配(db, 客户ids);
@@ -93,7 +96,7 @@ export const 编码还原 = (c: 推导变动): string => `${c.id}\u0001${c.旧 ?
  * （浏览器带回来的，不信）。老记录里不带 \u0001 的单个 id = 从前「补了指定分配、还成空」，照老办法
  */
 export async function 还原客户分配(db: 写库, 记: unknown, 只在: readonly string[]): Promise<void> {
-  if (!企业版() || !Array.isArray(记)) return;
+  if (!分配格可用() || !Array.isArray(记)) return;
   const 允许 = new Set(只在);
   const 老: string[] = [];
   const 组 = new Map<string, { 旧: string | null; 新: string; ids: string[] }>();
@@ -120,7 +123,7 @@ export async function 还原客户分配(db: 写库, 记: unknown, 只在: reado
  * 没说到、本件没自己定：B 是锁定类、A 不是时，B 的锁定不带过来（按 A 的项目推）——列给总控报 Even
  */
 export async function 合并后客户分配(db: 库, A: { id: string; assignWay: string | null; assignLock?: string | null }): Promise<string | null | undefined> {
-  if (!企业版()) return undefined;
+  if (!分配格可用()) return undefined;
   const 项目们 = await 看全部(() => db.project.findMany({ where: { customerId: A.id, deletedAt: null }, select: { id: true, customerId: true, assignMode: true, createdAt: true } }));
   const r = 推导客户分配({ id: A.id, assignWay: A.assignWay, assignLock: A.assignLock }, 项目们);
   if (r.动作 === "改") return r.新;
