@@ -12,7 +12,7 @@ export function useLineLock(要 = true): 锁 {
     if (!要) return;
     let 作废 = false;
     缓存 ??= 取我的线锁().catch(() => { 缓存 = null; return null; });
-    void 缓存.then((x) => { if (!作废) set锁(x); });
+    void 缓存.then((x) => { if (!作废) set锁(x === "内贸" || x === "外贸" ? x : null); });
     return () => { 作废 = true; };
   }, [要]);
   return 锁;
