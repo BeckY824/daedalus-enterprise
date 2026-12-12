@@ -409,7 +409,8 @@ describe("月份、权重快照、本人看不到上级的分", () => {
     await 打("组长", "甲", "上级", 全5(5));
     // 参与方设置和权重一起在当月第一次有分时锁定：甲这个月是按「只有自评」锁的，之后开上级评不回改，上级的分存了但不计入比例
     expect(await 看("组长", "甲")).toMatchObject({ 仅: null, 合计: 60 });
-    expect(JSON.parse((await raw.entSkillScore.findFirstOrThrow({ where: { subjectId: 人.甲, party: "上级" } })).parties)).toEqual({ 上级评: false, 自评: true, 上级比例: 50 });
+    expect(JSON.parse((await raw.entSkillScore.findFirstOrThrow({ where: { subjectId: 人.甲, party: "自评" } })).parties)).toEqual({ 上级评: false, 自评: true, 上级比例: 50 }); // 第一行锁的
+    expect(JSON.parse((await raw.entSkillScore.findFirstOrThrow({ where: { subjectId: 人.甲, party: "上级" } })).parties)).toEqual({ 上级评: true, 自评: true, 上级比例: 50 }); // 上级行存提交时的现行，管理侧仍按第一行
     await 打("老板", "丙", "上级", 全5(5));
     expect(await 看("老板", "丙")).toMatchObject({ 仅: "上级", 合计: 100 });
   });
