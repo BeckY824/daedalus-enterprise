@@ -28,7 +28,7 @@ import { 离职带走一批客户 } from "@/lib/offboard-move";
 import { 交接挡, 发起平均交给 } from "@/lib/enterprise/offboard-handover";
 import { 批两线问题, 批客户线数 } from "@/lib/enterprise/owner-same-line";
 import { 客户随线索 } from "@/lib/enterprise/reply-overdue";
-import { 批分两次交话, 标签相反话 } from "@/lib/enterprise/owner-same-line-core";
+import { 同线话, 对象的线, 批分两次交话, 标签相反话 } from "@/lib/enterprise/owner-same-line-core";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };
 let 系统: 人, 市场: 人, 内甲: 人, 内乙: 人, 外丙: 人, 离职: 人;
@@ -193,5 +193,21 @@ describe("三 别线项目留给原负责人后，他还能看到客户、还能
     expect(项看.map((x) => x.id)).not.toContain(内);
     const 接看 = await 以(内乙, () => prisma.project.findMany({ select: { id: true } }));
     expect(接看.map((x) => x.id)).toContain(内);
+  });
+});
+
+describe("四 没设线的口径（各入口共用同一判定）", () => {
+  it("接手人没设线：对象有线 = 拒并说明先设线；对象没写线（暂不分配 / 公海里说不清）= 照旧放行", async () => {
+    const 无线 = await 造人("noline", "SALES", "sales", null);
+    expect(await 批客户线数([])).toEqual({ 内贸: 0, 外贸: 0 });
+    expect(同线话("内贸", null, "客户")).toContain("先给他设好业务线");
+    expect(同线话(null, null, "客户")).toBeNull();
+    const { 权限组织 } = await import("@/lib/enterprise/org");
+    const org = (await 权限组织())!;
+    expect(对象的线({ bizLine: "暂不分配", ownerId: 无线.id }, org)).toBeNull();
+    expect(对象的线({ bizLine: null, ownerId: null, 在公海: true, 公海前负责人们: [] }, org)).toBeNull();
+    const c = await 客户(内甲.id, "内贸");
+    const { 客户跨线问题 } = await import("@/lib/enterprise/owner-same-line");
+    expect(await 客户跨线问题(无线.id, [c])).toContain("先给他设好业务线");
   });
 });
