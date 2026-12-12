@@ -65,7 +65,7 @@ export async function 能看的项目(me: SessionUser, ids: readonly string[]): 
   const org = await 权限组织();
   // 能看项目 要的列同一份（含待分配本线放开那几格，P-转-42）：少带了这里会把项目页刚放行跳过来的那条筛掉
   // 分段查（F-057）：一位客户挂上千个项目时整串 in 过 SQLite 参数上限（限定层还带回避否定条件，Prisma 拆不了批 → P2029）
-  const 行们 = await 分段查(ids, (段) => prisma.project.findMany({ where: { id: { in: 段 } }, select: { id: true, ...权限项目选 } }), { 每段: 400 }); // 限定层另带下属 / 市场 / 回避名单参数，留 F-057 实测时的 400 余量
+  const 行们 = await 分段查(ids, (段) => prisma.project.findMany({ where: { id: { in: 段 } }, select: { id: true, poolPrevOwnerId: true, ...权限项目选 } }), { 每段: 400 }); // 限定层另带下属 / 市场 / 回避名单参数，留 F-057 实测时的 400 余量
   const 能看们 = new Set<string>();
   // 只靠「自己是创建人」才看得到的（E-846 只读视图）不进客户页项目区页签：客户页会摆客户名下的项目，只读视图只给项目详情
   for (const r of 行们) if (能看项目(me, 带已加入(r), org) && !(await 创建人只读看带豁免(prisma, me, 带已加入(r), org))) 能看们.add(r.id);

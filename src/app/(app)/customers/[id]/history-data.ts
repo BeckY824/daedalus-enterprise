@@ -184,8 +184,10 @@ const 客户审计动作 = ["update", "pool-invalid", "pool-restore"] as const;
  * 入口小方框上的数：我看得到的客户 + 项目变更条数（批量修正按条数算，弹窗里折起来）、最近一条的时刻。
  * 一句 SQL（几张留痕表 UNION ALL，各走 customerId / projectId 索引）。可看项目 = 客户详情页签那几个（页面已经算好）
  */
-export async function 历史变更摘要(customerId: string, 可看项目: readonly string[]): Promise<历史摘要> {
+export async function 历史变更摘要(customerId: string, 可看项目: readonly string[], 钱可见项目: readonly string[] = 可看项目): Promise<历史摘要> {
   const ids = JSON.stringify(可看项目);
+  // 开票类记录只数「钱可见」的项目（同弹窗里 项目历史页 的 不给钱：只读建档人不给开票信息，E-1122），入口数 = 弹窗各节相加
+  const 钱ids = JSON.stringify(钱可见项目);
   // 审计动作名走参数、不写进 SQL 原文：原文里出现 update 这类词，切换视图 / 只读账号的守卫（view-as.ts 会写库的SQL）会当成写库拦掉
   // 三态关着不碰三态的表（同原来项目进程变更卡：关着不摆「客户状态」那段；tests/ent-cust-detail-queries.test.ts 锁着）
   const 状态 = await 三态开着();
@@ -201,9 +203,9 @@ export async function 历史变更摘要(customerId: string, 可看项目: reado
        UNION ALL SELECT 'p', l."at" FROM "ProjectNodeLog" l WHERE l."projectId" IN (SELECT value FROM json_each(?))
        UNION ALL SELECT 'p', v."at" FROM "EntLeadVerifyLog" v WHERE v."projectId" IN (SELECT value FROM json_each(?)) AND v."step" <> ?
        UNION ALL SELECT 'p', bl."at" FROM "EntBlockerLog" bl JOIN "EntBlocker" b ON b."id" = bl."blockerId" WHERE b."projectId" IN (SELECT value FROM json_each(?))
-       UNION ALL SELECT 'p', pa."at" FROM "AuditLog" pa WHERE pa."entity" = 'Project' AND pa."entityId" IN (SELECT value FROM json_each(?)) AND (pa."action" IN (${已开票动作们.map(() => "?").join(", ")}) OR (pa."action" = ? AND pa."detail" LIKE ?))
+       UNION ALL SELECT 'p', pa."at" FROM "AuditLog" pa WHERE pa."entity" = 'Project' AND pa."entityId" IN (SELECT value FROM json_each(?)) AND ((pa."action" IN (${已开票动作们.map(() => "?").join(", ")}) AND pa."entityId" IN (SELECT value FROM json_each(?))) OR (pa."action" = ? AND pa."detail" LIKE ?))
      ) GROUP BY part`,
-    ...(状态 ? [customerId, customerId] : [customerId]), customerId, ...客户审计动作, customerId, ids, customerId, ids, ids, 市场判定步, ids, ids, ...已开票动作们, "update", `%${放回留痕标识}%`,
+    ...(状态 ? [customerId, customerId] : [customerId]), customerId, ...客户审计动作, customerId, ids, customerId, ids, ids, 市场判定步, ids, ids, ...已开票动作们, 钱ids, "update", `%${放回留痕标识}%`,
   ));
   const 取 = (k: string) => rows.find((r) => r.part === k);
   const 最近 = Math.max(...rows.map((r) => Number(r.t ?? 0)));

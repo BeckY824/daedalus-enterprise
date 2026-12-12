@@ -61,10 +61,15 @@ const 钱串 = /111,?111|222,?222|765,?432|654,?321/;
 let 渠运: 人, 市管: 人, 甲: 人, 乙: 人, 销售管理: 人, 总管: 人, 组员: 人, 丙: 人;
 let K1: string, K2: string, K3: string;
 let P1: string, P2: string, P3: string, P4: string, P5: string;
+let 虚线上级: 人, 条线总管理: 人, 只读管理员: 人, 丁: 人;
+let K4: string, K5: string, P6: string, P7: string, P8: string;
+/** 固定时钟：开票那一刻比转让晚，用来证明「最近」不是开票那刻（相对注入基准，不写日历日期） */
+const 基准 = new Date(Date.UTC(2026, 5, 1, 8, 0, 0));
 
-async function 开票痕(projectId: string, 负责人: string, 额: number) {
-  await prisma.auditLog.create({ data: { action: "invoice", entity: "Project", entityId: projectId, userId: 总管.id, userName: "zong", summary: "标为已开票", detail: JSON.stringify({ 负责人, 可开票金额: 额, 已手改: false, 币种: "CNY" }) } });
-  await prisma.auditLog.create({ data: { action: "invoice-amount", entity: "Project", entityId: projectId, userId: 总管.id, userName: "zong", summary: "手改可开票金额", detail: JSON.stringify({ 改前: 钱.改前, 改后: 额, 改后已手改: true, 币种: "CNY", 负责人 }) } });
+async function 开票痕(projectId: string, 负责人: string, 额: number, 起?: Date) {
+  const 时 = (分: number) => (起 ? { at: new Date(起.getTime() + 分 * 60_000) } : {});
+  await prisma.auditLog.create({ data: { ...时(60), action: "invoice", entity: "Project", entityId: projectId, userId: 总管.id, userName: "zong", summary: "标为已开票", detail: JSON.stringify({ 负责人, 可开票金额: 额, 已手改: false, 币种: "CNY" }) } });
+  await prisma.auditLog.create({ data: { ...时(120), action: "invoice-amount", entity: "Project", entityId: projectId, userId: 总管.id, userName: "zong", summary: "手改可开票金额", detail: JSON.stringify({ 改前: 钱.改前, 改后: 额, 改后已手改: true, 币种: "CNY", 负责人 }) } });
 }
 
 beforeAll(async () => {
@@ -101,6 +106,23 @@ beforeAll(async () => {
     await prisma.projectNodeLog.create({ data: { projectId: p, userId: 渠运.id, kind: "transfer", fromOwnerId: 渠运.id, toOwnerId: 甲.id, toPhase: "订单", toNode: "生产备货", reason: "市场分配给销售" } });
     await prisma.auditLog.create({ data: { action: "update", entity: "Project", entityId: p, userId: 甲.id, userName: "jia", summary: "放回公海留痕", detail: JSON.stringify([{ 字段: 放回留痕字段, 原值: "", 新值: "管理员代放回" }]) } });
   }
+  // 开票之后又手改过金额的项目（渠运建、甲负责）：转让在基准时刻，开票 +60 分，手改 +120 分
+  K4 = await 客("渠运建的第二家", 甲.id, 渠运.id);
+  P6 = await 项("渠运建甲负责第二个", K4, 甲.id, 渠运.id, 钱.预计, 钱.合同);
+  await prisma.projectNodeLog.create({ data: { projectId: P6, userId: 渠运.id, kind: "transfer", fromOwnerId: 渠运.id, toOwnerId: 甲.id, toPhase: "订单", toNode: "生产备货", reason: "市场分配给销售", at: 基准 } });
+  await 开票痕(P6, 甲.id, 钱.开票, 基准);
+  // 虚线上级、条线总管理、只读管理员、公海项目：渠运建、丁负责（内贸）
+  虚线上级 = await 造人("xuxian", "sales_mgr");
+  条线总管理 = await 造人("tiaoxian", "director");
+  await prisma.entMember.update({ where: { userId: 条线总管理.id }, data: { line: "内贸" } });
+  只读管理员 = await 造人("guanli", "admin", undefined, "ADMIN");
+  丁 = await 造人("ding", "sales", 销售管理.id);
+  await prisma.entMember.update({ where: { userId: 丁.id }, data: { dottedManagerId: 虚线上级.id } });
+  K5 = await 客("渠运建的第三家", 丁.id, 渠运.id);
+  await prisma.customer.update({ where: { id: K5 }, data: { bizLine: "内贸" } });
+  P7 = await 项("渠运建丁负责", K5, 丁.id, 渠运.id, 钱.预计, 钱.合同);
+  P8 = await 项("公海里的项目", K5, 丁.id, 渠运.id, 钱.预计, 钱.合同);
+  await prisma.project.update({ where: { id: P8 }, data: { pooledAt: 基准, poolPrevOwnerId: 丁.id } });
   忘掉企业版范围();
 });
 afterAll(async () => { vi.unstubAllEnvs(); invalidateSettingsCache(); await prisma.$disconnect(); });
@@ -190,6 +212,74 @@ describe("历史变更：只读建档人整条去掉开票类记录", () => {
   it("普通销售建档人（自己负责）：开票记录照常", async () => {
     const r = await 历史项目(丙, K3, P5);
     expect(抽事件(r.页.行们 as unknown[]).filter((e) => e.标 === "开票").length).toBe(2);
+  });
+});
+
+
+type 摘要行 = { 项目: number; 最近: string | null };
+const 入口摘要 = async (u: 人, 客户: string): Promise<摘要行> => {
+  const el = (await 以(u, () => CustomerPage({ params: Promise.resolve({ id: 客户 }), searchParams: Promise.resolve({}) } as never))) as ReactElement<{ 历史变更: ReactElement<{ 摘要: 摘要行 }> | null }>;
+  return el.props.历史变更!.props.摘要;
+};
+
+describe("入口小方框（历史变更摘要）：开票那一支只数钱可见的项目", () => {
+  it.each([["渠道运营", () => 渠运]] as const)("%s：别人负责、已标开票又手改过金额 → 小方框条数 = 弹窗各节相加，最近时间是转让、不是开票那刻", async (_n, 谁) => {
+    const 摘要 = await 入口摘要(谁(), K4);
+    const 们 = await 以(谁(), () => 读项目历史们(K4, P6));
+    if (!们.ok) throw new Error("读项目历史们");
+    expect(摘要.项目).toBe(们.项目们.reduce((a, p) => a + p.条数, 0));
+    expect(摘要.项目).toBe(1);
+    expect(摘要.最近).toBe(基准.toISOString());
+  });
+
+  it.each([["负责销售", () => 甲], ["销售管理", () => 销售管理], ["总管理", () => 总管]] as const)("%s（有权）：条数照旧含开票 3 条，最近 = 手改那刻", async (_n, 谁) => {
+    const 摘要 = await 入口摘要(谁(), K4);
+    expect(摘要.项目).toBe(3);
+    expect(摘要.最近).toBe(new Date(基准.getTime() + 120 * 60_000).toISOString());
+  });
+});
+
+describe("别的角色、公海项目：金额照常", () => {
+  const 行 = async (u: 人, 客户: string, 项目: string) => (await 页项目们(u, 客户)).find((p) => p.id === 项目);
+  it.each([["虚线上级", () => 虚线上级], ["条线总管理", () => 条线总管理], ["只读管理员", () => 只读管理员], ["总管理", () => 总管], ["销售管理（直属）", () => 销售管理]] as const)("%s：渠运建、丁负责的 P7 金额在", async (_n, 谁) => {
+    const r = await 行(谁(), K5, P7);
+    expect(r, "页面里没有这个项目").toBeDefined();
+    expect([r!.amount, r!.currency, r!.contractAmount, r!.contractCurrency]).toEqual([钱.预计, "USD", 钱.合同, "EUR"]);
+  });
+  it.each([["总管理", () => 总管], ["只读管理员", () => 只读管理员], ["条线总管理", () => 条线总管理]] as const)("%s：公海里的项目 P8 金额照常", async (_n, 谁) => {
+    const r = await 行(谁(), K5, P8);
+    expect(r, "页面里没有这个项目").toBeDefined();
+    expect([r!.amount, r!.currency, r!.contractAmount, r!.contractCurrency]).toEqual([钱.预计, "USD", 钱.合同, "EUR"]);
+  });
+});
+
+describe("翻页：超过 30 条记录翻到第二页也没有开票记录", () => {
+  it("渠道运营：P6 补 40 条转让记录 → 第一页满 30 条、有「更早的」；第二页也不含开票类记录和金额串", async () => {
+    for (let i = 1; i <= 40; i++) await prisma.projectNodeLog.create({ data: { projectId: P6, userId: 渠运.id, kind: "transfer", fromOwnerId: 渠运.id, toOwnerId: 甲.id, toPhase: "订单", toNode: "生产备货", reason: `补第${i}条`, at: new Date(基准.getTime() - i * 60_000) } });
+    // 开票痕夹在中间：把几条开票类留痕摆到更早的时刻，翻到第二页才会碰到
+    await prisma.auditLog.create({ data: { action: "invoice", entity: "Project", entityId: P6, userId: 总管.id, userName: "zong", summary: "标为已开票", at: new Date(基准.getTime() - 35 * 60_000), detail: JSON.stringify({ 负责人: 甲.id, 可开票金额: 钱.开票, 已手改: false, 币种: "CNY" }) } });
+    const 一 = await 以(渠运, () => 读项目历史(K4, P6));
+    if (!一.ok) throw new Error("读项目历史 第一页");
+    expect(一.更早, "第一页应该有「更早的」").not.toBeNull();
+    const 二 = await 以(渠运, () => 读项目历史(K4, P6, 一.更早));
+    if (!二.ok) throw new Error("读项目历史 第二页");
+    for (const 页 of [一, 二]) {
+      expect(抽事件(页.行们 as unknown[]).some((e) => e.标 === "开票")).toBe(false);
+      expect(JSON.stringify(页)).not.toMatch(钱串);
+    }
+    expect(抽事件(二.行们 as unknown[]).length).toBeGreaterThan(0);
+    // 有权的人翻到同一页：开票那条在
+    const 甲一 = await 以(甲, () => 读项目历史(K4, P6));
+    if (!甲一.ok) throw new Error("甲 第一页");
+    let 全 = 抽事件(甲一.行们 as unknown[]);
+    let 游 = 甲一.更早;
+    while (游) {
+      const 页 = await 以(甲, () => 读项目历史(K4, P6, 游));
+      if (!页.ok) throw new Error("甲 翻页");
+      全 = 全.concat(抽事件(页.行们 as unknown[]));
+      游 = 页.更早;
+    }
+    expect(全.filter((e) => e.标 === "开票").length).toBe(3);
   });
 });
 

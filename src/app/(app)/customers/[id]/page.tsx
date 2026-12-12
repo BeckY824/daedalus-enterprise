@@ -273,7 +273,12 @@ export default async function CustomerDetailPage({
     企 ? 页面可选项("followInitiator").then((们) => (们.length ? 们 : null)) : undefined,
     aiP.then((开) => (开 ? 读最近背调(customer.id) : undefined)),
     // 客户名下那一行的「历史变更」小方框（11-24）：只数条数、取最近时刻（一句 SQL），明细点开才取（history-actions.ts）；项目按页签那几个算（E-745 市场创建人按名下项目算）
-    企 ? 项目区P.then(async (z) => 历史变更摘要(customer.id, (await 是市场创建全看客户(me.id, customer.id)) ? (await 客户页可看项目(me, customer.id)).map((p) => p.id) : (z?.页签们.map((t) => t.id) ?? []))) : null,
+    企 ? 项目区P.then(async (z) => {
+      // 开票类记录只数钱可见的项目（只读建档人那几个不数）：入口数 = 弹窗各节相加
+      if (!(await 是市场创建全看客户(me.id, customer.id))) { const ids = z?.页签们.map((t) => t.id) ?? []; return 历史变更摘要(customer.id, ids, ids); }
+      const 看 = await 客户页可看项目(me, customer.id);
+      return 历史变更摘要(customer.id, 看.map((p) => p.id), 看.filter((p) => p.钱可见).map((p) => p.id));
+    }) : null,
     // 顶上「还有 N 家同名」提示（12-15 C 审查建议 2）：原来 await 在 JSX 属性里排在大 Promise.all 后面串行；这里和上面各句并行，
     // 名键底数据走进程内短缓存（dupe-groups.ts 名键底数据，指纹一句 SQL），查询条数不多于原来
     企 ? 权限组织().then((org) => 本客户疑似重复(prisma, me, org, customer.id)) : { 数: 0, 只公海: false },
