@@ -55,8 +55,8 @@ export function 结算拦合并(p: { name: string; settleStatus?: string | null 
 /** 导入跳过订单阶段预计成交金额那一格：进「没写进去的」明细的原因 */
 export const 导入订单金额已锁话 = "订单阶段预计成交金额已锁，这一格没改（结算金额由财务在系统里填）";
 /** 撤回 / 恢复导入时项目已在订单阶段（预计成交金额只读）：这一行不动，写明 */
-export const 导入撤回订单金额已锁话 = "项目现在在订单阶段，预计成交金额只读，这一行没撤；要改金额请财务在「结算」里填";
-export const 导入撤回填过结算话 = "项目填过结算金额或已开票金额（含待确认的），不能撤回；要改请财务或系统管理员在「结算」里处理";
+export const 导入撤回订单金额已锁话 = "项目现在在订单阶段，预计成交金额只读，这一行没动（撤回、恢复都不改它）；要改金额请财务在「结算」里填";
+export const 导入撤回填过结算话 = "项目填过结算金额或已开票金额（含待确认的），不能撤回、也不能恢复；要改请财务或系统管理员在「结算」里处理";
 /** 项目上有没有填过结算 / 已开票金额（含待确认）：撤回导入要看（删项目、改阶段会把财务填的钱带走 / 退回） */
 export const 填过结算 = (p: { settleStatus?: string | null; settleAmount?: number | null; invoicedAmount?: number | null }) => p.settleStatus != null || p.settleAmount != null || p.invoicedAmount != null;
 

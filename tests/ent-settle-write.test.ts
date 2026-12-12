@@ -33,6 +33,7 @@ import { 阶段和钱拦 } from "@/lib/enterprise/project-merge";
 import { 开票列表财务, 能填结算, 能撤销结算确认, 是看不到提成的财务 } from "@/lib/enterprise/permissions";
 import { 订单展示金额含来源 } from "@/lib/project/order-amount";
 import { 项目历史页, 项目结算可见 } from "@/app/(app)/customers/[id]/history-data";
+import { 读项目历史 } from "@/app/(app)/customers/[id]/history-actions";
 import { TOOLS } from "@/lib/agent/tools";
 import { DEFAULT_BUSINESS } from "@/lib/business-config";
 
@@ -841,5 +842,26 @@ describe("八、67C 第三轮审后修", () => {
     expect((await 看(销管)).底价).toBe(false); // 公海里的项目没有「负责人」，销售管理不是能看提成的人
     expect((await 看(教练)).底价).toBe(false);
     expect((await 看(无角色)).底价).toBe(false);
+  });
+  it("9 老数据：进了公海、poolPrevOwnerId 空而 ownerId 还留着原负责人 → 原负责人同样一个钱数都不出（走 读项目历史 整条入口）；销售管理 / 教练 / 没设角色按详情同一把尺", async () => {
+    await 填(财务, 110000, "CNY", { 已开票金额: 30000, 底价: 80000 });
+    await prisma.project.update({ where: { id: 项目id }, data: { pooledAt: new Date(), ownerId: 销售.id, poolPrevOwnerId: null } });
+    const 钱串 = /110,?000|30,?000|80,?000/;
+    const 页 = async (u: 人) => 以(u, () => 读项目历史(客户id, 项目id));
+    const 可见 = async (u: 人) => 以(u, () => 项目结算可见(u as never, 项目id));
+    // 原负责人：挡着（入口拒或页里没有钱数，两种都算没漏）；钱数判定全 false
+    expect(await 可见(销售)).toEqual({ 金额: false, 底价: false });
+    const r销售 = await 页(销售);
+    if (r销售.ok) expect(JSON.stringify(r销售)).not.toMatch(钱串);
+    // 对照：系统管理员金额、底价都在；其余角色入口给什么就和 项目结算可见 一致（入口出钱 ⇔ 金额 true）
+    expect(await 可见(管)).toEqual({ 金额: true, 底价: true });
+    const r管 = await 页(管);
+    expect(r管.ok).toBe(true);
+    for (const u of [销管, 教练, 无角色]) {
+      const k = await 可见(u);
+      const r = await 页(u);
+      if (r.ok) expect(钱串.test(JSON.stringify(r)), u.name).toBe(k.金额);
+      expect(k.底价, u.name).toBe(false);
+    }
   });
 });

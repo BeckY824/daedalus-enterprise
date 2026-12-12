@@ -36,6 +36,8 @@ export function ProjectCommissionCard({ projectId, t, 忙, 跑, 不摆改 = fals
   const [分开着, set分开着] = useState(false);
   const [更正开着, set更正开着] = useState(false);
   const 钱 = (n: number | null | undefined) => (n == null ? "—" : 金额(n, t.币种));
+  // 「现在项目金额」用服务端给的成交币种（已固定的提成币种可能不是现在的成交币种）
+  const n成交 = (n: number) => 金额(n, t.成交币种 ?? t.币种);
   const 用的 = t.实际 ?? t.预估;
   const 固定了 = !!t.实际;
   // 开着且订单阶段：底价只在结算卡写（带「看到的」核对），提成卡不摆可编辑框，系统管理员也一样
@@ -45,7 +47,7 @@ export function ProjectCommissionCard({ projectId, t, 忙, 跑, 不摆改 = fals
 
   return (
     <Card title={t.待判定 ? 卡名("提成") : 计数题(卡名("提成"), t.每人.length)} extra={t.异常不计 ? <Tag color="red">异常状态不计</Tag> : t.线下结清 ? <Tag color="gold">已线下结清</Tag> : t.待判定 ? <Tag color="orange">提成待判定</Tag> : 固定了 ? <Tag color="green">实际提成已固定</Tag> : <Tag>预估</Tag>}>
-      <div className="pd-cm-row"><span className="pd-cm-k">成交金额</span>{钱(t.实际?.成交金额 ?? t.成交金额)}{固定了 && t.实际!.成交金额 !== t.成交金额 && <span style={淡}>（现在项目金额 {钱(t.成交金额)}）</span>}</div>
+      <div className="pd-cm-row"><span className="pd-cm-k">成交金额</span>{钱(t.实际?.成交金额 ?? t.成交金额)}{固定了 && t.实际!.成交金额 !== t.成交金额 && <span style={淡}>（现在项目金额 {n成交(t.成交金额)}）</span>}</div>
       <div className="pd-cm-row">
         <span className="pd-cm-k">{底价叫}</span>
         {底价能改 ? (

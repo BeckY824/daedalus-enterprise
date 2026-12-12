@@ -230,4 +230,13 @@ describe("导入撤回：不许改掉已确认的结算", () => {
     expect(恢.留下.map((x) => x.原因)).toContain(导入撤回填过结算话);
     expect((await 项目()).phase).not.toBe("订单");
   });
+  it("恢复导入：项目没填过结算的，阶段照常恢复（不被结算那句拦）", async () => {
+    await 导([客户表(), 商机表("需求确认", "12万")]);
+    const 二 = await 导([商机表("备货安装", "12万")]); // 进订单
+    await 撤回一批(二, 我);
+    expect((await 项目()).phase).not.toBe("订单");
+    const 恢 = await 恢复一批(二, 我);
+    expect(恢.留下.map((x) => x.原因)).not.toContain(导入撤回填过结算话);
+    expect((await 项目()).phase).toBe("订单");
+  });
 });
