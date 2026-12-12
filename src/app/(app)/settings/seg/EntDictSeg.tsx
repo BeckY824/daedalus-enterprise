@@ -6,6 +6,7 @@ import { Button, Card, Checkbox, Segmented, Space } from "antd";
 import SaveButton from "@/components/SaveButton";
 import { 加企业选项, 改企业选项, 存分配谁能用 } from "../ent-dict-actions";
 import { 字典种类们, 字典定义, type 字典种类 } from "@/lib/enterprise/dict-kinds";
+import { 是状态类, 新值怎么算 } from "@/lib/enterprise/status-dict";
 import { 分配可选角色, 谁能用, type 分配谁能用配置 } from "@/lib/enterprise/assign-use";
 import { 角色名 } from "@/lib/sync/dept-policy";
 import { 跳到项事件, 字典锚种类 } from "@/lib/settings-jump";
@@ -46,7 +47,7 @@ export default function EntDictCard({ 各类, 谁能用配置, 挡, 卡 }: {
       <DictCard
         key={种类}
         title={`企业选项 · ${定义.名}`} 叫法="选项" 用的说法="处在用" 新的提示={`新${定义.名}`}
-        说明={`${定义.说明}只给选项，不强制填。停用的选项不能再选，已经选过的照样显示。`}
+        说明={`${定义.说明}只给选项，不强制填。停用的选项不能再选，已经选过的照样显示。${是状态类(种类) ? `标「系统用」的项有逻辑跟着走，只能改显示名、不能停用。${新值怎么算[种类]}。` : ""}`}
         停用说明="停用后不能再选；已经选过的照样显示"
         项们={各类[种类] ?? []} 挡={挡} 跑={卡(`企业选项-${种类}`).跑}
         加={(name) => 加企业选项(种类, name)} 改={改企业选项}

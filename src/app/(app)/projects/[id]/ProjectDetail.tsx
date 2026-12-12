@@ -27,6 +27,7 @@ import { 其他没写好, 不填项, 去不填, 未选占位 } from "@/lib/enter
 import { 有值, 空值符, 空显 } from "@/lib/empty-value";
 import { 原负责人不能领回提示, 客户在公海不能改回话 } from "@/lib/enterprise/pool-rules";
 import { 必填叫法, 必填项们, 缺联系方式前半, 缺联系方式后半, type 必填项 } from "@/lib/project/required";
+import { 导入项目灰字 } from "@/lib/project/imported";
 import { PageHead, CustomerLink, FOLLOW_TYPE_ICON } from "@/components/ui";
 import { 跟进方式名 } from "@/lib/follow-method";
 import { useBusiness } from "@/lib/business-client";
@@ -83,7 +84,7 @@ import { 指定回复文字, 北京墙钟转时刻, 回复晚于回收, 短时�
 import { 成交需求上限, 详细地址上限, 详细地址提示, 项目区域, 项目地址尾, type 项目成交钱 } from "@/lib/project/profile-rules";
 import { 待核角标字, 待核角标说明 } from "@/lib/project/amount-pending-words";
 import { 已开票撤回天数, 不能标已开票话, type 已开票格, type 已开票记录 } from "@/lib/project/invoiced-words";
-import { 合同状态们, 痛点标注上限, 备货状态们, 物流单号上限, 默认运输中, type 合同状态, type 备货状态 } from "@/lib/project/proj-fields";
+import { 合同状态们, 痛点标注上限, 备货状态们, 物流单号上限, 默认运输中, 种子下拉, 状态名, type 状态下拉行 } from "@/lib/project/proj-fields";
 import { 备注上限 } from "@/lib/project/wizard";
 import { 文字格改动, 沟通正文改动, type 钱格值 } from "@/lib/project/inline-edit";
 import ProjectInlineField, { type 编辑器参数 } from "./ProjectInlineField";
@@ -272,13 +273,13 @@ export type 项目详情 = {
    * 企业版痛点标注、合同状态（迁移 101）：不是企业版不传；某一项字段权限是「藏」就没有那个键（不摆那一行、编辑框不交）。
    * 合同状态空着是 null（写「—」，下拉能选回「—」）
    */
-  项目新字段?: { painPoints?: string | null; contractStatus?: 合同状态 | null };
+  项目新字段?: { painPoints?: string | null; contractStatus?: string | null; /** 合同状态下拉（字典，4.1）；没传 = 原来七项 */ 合同选项?: 状态下拉行[] };
   /**
    * 企业版备货状态、物流状态、物流单号（迁移 154，客户 11-19）：不是企业版不传。备货状态三项固定，没填 null；
    * 物流状态 = 存的选项名 + 字典 projLogistics 启用着的（同项目标签）；物流单号一行文字；
    * 已签收 = 物流状态里算「已签收」的（客户 11-19 定稿，load.ts 备货物流格）；运输中 = 算「运输中」的名字（选它时物流单号必填，没给 = 只认默认名）
    */
-  备货物流?: { 备货状态: 备货状态 | null; 物流状态: { 值: string | null; 选项: string[] }; 物流单号: string | null; 已签收?: 已签收格; 运输中?: readonly string[] };
+  备货物流?: { 备货状态: string | null; /** 备货状态下拉（字典，4.1）；没传 = 原来三项 */ 备货选项?: 状态下拉行[]; 物流状态: { 值: string | null; 选项: string[] }; 物流单号: string | null; 已签收?: 已签收格; 运输中?: readonly string[] };
   /**
    * 企业版节点必填：这个节点配了必填才有（没开 / 没配 / 有结局 / 在公海 = null）。填齐了自动往前推一格；
    * 缺着必填谁都不能手动往前推（客户 11-19 定稿，全员统一；往后退、点结局照旧）
@@ -286,6 +287,8 @@ export type 项目详情 = {
   /** 交付结清只能在尾款结算点（客户 11-19 定稿；现在受节点推进开关管，load.ts 和 db.ts 改节点 同一个判断）；不传 = 不查 */
   交付只在尾款?: boolean;
   必填: { 配了: string[]; 还差: string[]; /** 「仅上级推」下这个节点已经齐了、看的人存一下就会自动推一格（load.ts） */ 存一下就推?: boolean; /** 还差所属联系人、因为选的这位没有联系方式：是哪一位（name 可空 = 没留名字） */ 缺联系方式?: { id: string; name: string | null } } | null;
+  /** 订单阶段且是导入来的项目：豁免节点必填（Even E-735 / E-737），界面给一行灰字说明 */
+  导入订单豁免?: true;
   /** 企业版 D-37：负责人有直属上级、我又不是这位上级（也不是老板）时，往前推不给的那句话；null = 能推 */
   不给推: string | null;
   /** 不给推时谁能点「完成节点」：上级 / 负责人 / 销售管理或总管理（load.ts）；不传按「上级」说 */
@@ -1471,6 +1474,11 @@ export default function ProjectDetail({
           <div className="proj-miss-t">{齐话}</div>
         </div>
       )}
+      {p.导入订单豁免 && (
+        <div className="proj-import-exempt" data-testid="proj-import-order-exempt">
+          {导入项目灰字}
+        </div>
+      )}
     </Card>
   );
   /**
@@ -1689,10 +1697,10 @@ export default function ProjectDetail({
                 名="合同状态"
                 值={p.项目新字段.contractStatus}
                 能改={字段能改("合同状态")}
-                显示={(v) => (v ? <span>{v}</span> : 待填("合同状态"))}
+                显示={(v) => (v ? <span>{状态名(p.项目新字段?.合同选项, v)}</span> : 待填("合同状态"))}
                 存={(v) => 存项目项({ contractStatus: v })}
                 编辑器={({ 草稿, 提交, 忙 }) => (
-                  <Select aria-label="合同状态" autoFocus defaultOpen allowClear disabled={忙} placeholder={未选占位} style={{ width: "100%" }} value={草稿 ?? undefined} options={[不填项, ...合同状态们.map((x) => ({ value: x, label: x }))]} onChange={(v?: string) => 提交(去不填(v))} />
+                  <Select aria-label="合同状态" autoFocus defaultOpen allowClear disabled={忙} placeholder={未选占位} style={{ width: "100%" }} value={草稿 ?? undefined} options={[不填项, ...(p.项目新字段?.合同选项 ?? 种子下拉(合同状态们))]} onChange={(v?: string) => 提交(去不填(v))} />
                 )}
               />
             </div>
@@ -1982,10 +1990,10 @@ export default function ProjectDetail({
               名="备货状态"
               值={备货物流.备货状态}
               能改={能就地改}
-              显示={(v) => (有值(v) ? <span className="proj-one">{v}</span> : (p.必填?.还差.includes("备货状态") || p.必填?.还差.includes("已备货")) ? 占位确认("备货状态") : 待填("备货状态"))}
+              显示={(v) => (有值(v) ? <span className="proj-one">{状态名(备货物流.备货选项, v)}</span> : (p.必填?.还差.includes("备货状态") || p.必填?.还差.includes("已备货")) ? 占位确认("备货状态") : 待填("备货状态"))}
               存={(v) => 存项目项({ stockStatus: v })}
               编辑器={({ 草稿, 提交, 忙 }) => (
-                <Select aria-label="备货状态" autoFocus defaultOpen allowClear disabled={忙} placeholder={未选占位} style={满宽} value={草稿 ?? undefined} options={[不填项, ...备货状态们.map((x) => ({ value: x, label: x }))]} onChange={(v?: string) => 提交(去不填(v))} />
+                <Select aria-label="备货状态" autoFocus defaultOpen allowClear disabled={忙} placeholder={未选占位} style={满宽} value={草稿 ?? undefined} options={[不填项, ...(备货物流.备货选项 ?? 种子下拉(备货状态们))]} onChange={(v?: string) => 提交(去不填(v))} />
               )}
             />
           </div>

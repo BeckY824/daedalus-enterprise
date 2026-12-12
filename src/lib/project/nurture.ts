@@ -17,6 +17,7 @@ import { 新项目第一个节点 } from "./nodes";
 const 验证起点节点 = 新项目第一个节点(true, true).node;
 import { 项目名上限 } from "./wizard";
 import { 新项目默认值 } from "./proj-fields";
+import { 项目变了 } from "@/lib/enterprise/assign-write";
 import { 系统建项目分配方式, type 建给自己记 } from "./self-assign-mode";
 import { 看全部 } from "../team-scope";
 import { 看已删 } from "../enterprise/soft-delete-core";
@@ -72,6 +73,7 @@ export async function 补潜客培育(
     },
   });
   await tx.projectNodeLog.create({ data: { projectId: 项目.id, userId: a.creatorId, toPhase: 落.phase, toNode: 落.node } });
+  await 项目变了(tx, [a.customerId]); // 1213A-B4：客户分配方式跟项目走
   return 项目.id;
 }
 

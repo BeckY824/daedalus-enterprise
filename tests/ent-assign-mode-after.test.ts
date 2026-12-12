@@ -103,6 +103,32 @@ describe("线索列表分出去：暂不分配 → 这次的方式", () => {
   });
 });
 
+describe("客户这格跟项目（1213A-B4，执行级）", () => {
+  const 客户值 = async (c: string) => (await prisma.customer.findUniqueOrThrow({ where: { id: c }, select: { assignWay: true } })).assignWay;
+
+  it("分配线索把暂不分配改成指定分配：客户这格跟着变；撤销自动分配还成暂不分配，客户跟着回去；客户是个人自持不动", async () => {
+    const c = await 客户(市场.id);
+    await prisma.customer.update({ where: { id: c }, data: { assignWay: "暂不分配" } });
+    const p = await 项目(c, 市场.id);
+    expect(await 以(市场, () => 分配线索({ projectId: p, toUserId: 甲.id, line: "内贸" }))).toEqual({ ok: true });
+    expect(await 方式of(p)).toBe("指定分配");
+    expect(await 客户值(c)).toBe("指定分配");
+    const c2 = await 客户(市场.id);
+    await prisma.customer.update({ where: { id: c2 }, data: { assignWay: "暂不分配" } });
+    const p2 = await 项目(c2, 市场.id);
+    const r = 成了(await 以(市场, () => 自动分配线索(p2, { 项目: true, 原负责人: 市场.id })));
+    expect(await 客户值(c2)).toBe("自动分配");
+    expect(await 以(市场, () => 撤销自动分配(p2, JSON.parse(JSON.stringify(r.还原))))).toEqual({ ok: true });
+    expect(await 方式of(p2)).toBe("暂不分配");
+    expect(await 客户值(c2)).toBe("暂不分配");
+    const c3 = await 客户(市场.id);
+    await prisma.customer.update({ where: { id: c3 }, data: { assignWay: "个人自持" } });
+    const p3 = await 项目(c3, 市场.id);
+    expect(await 以(市场, () => 分配线索({ projectId: p3, toUserId: 甲.id, line: "内贸" }))).toEqual({ ok: true });
+    expect(await 客户值(c3)).toBe("个人自持");
+  });
+});
+
 describe("客户转让框：暂不分配的客户", () => {
   it("指定（客户层转让）：名下暂不分配项目改成「指定分配」；撤销改负责人还成「暂不分配」", async () => {
     const c = await 客户(市场.id);

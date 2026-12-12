@@ -29,6 +29,7 @@ import { 来源名, 实体名, 实体顺序, type 来源, type 实体 } from "./
 import { 建回项目, 是项目, 项目快照, 项目挂件, 订单金额锁住 } from "./project-target";
 import { 导入撤回填过结算话, 导入撤回订单金额已锁话, 填过结算 } from "../project/settle-words";
 import { 客户状态自动, 跟着项目重算 } from "../enterprise/cust-status-auto-db";
+import { 项目变了 } from "../enterprise/assign-write";
 import { 卡点脱离沟通 } from "../project/blocker";
 import { 带客户编号 } from "@/lib/customer-no";
 import { 客户显名, 显名列 } from "../enterprise/customer-title";
@@ -93,6 +94,18 @@ const 空账 = (动作: 账["动作"]): 账 => ({ 动作, 删掉: 0, 还原: 0, 
 /** 现值在 期望 的每一格上都一样 */
 function 一致(现值: 值表, 期望: 值表): boolean {
   return Object.keys(期望).every((k) => 规(现值[k]) === 规(期望[k]));
+}
+/**
+ * 撤回 / 恢复前核「导入之后有没有被人改过」：客户的分配方式现在会被系统按项目重算（1213A-B4），重算不算「有人改过」，比对时不看这一格；
+ * 只有页面上人工改过（assignLock 有值）、或导入之后从公海领走（现值公海捞取，老数据可能没标记）才仍算改过。其余格照旧逐格比
+ * 个人自持不算在内：重算本身会写它
+ */
+async function 一致吗(tx: Tx, e: 实体, id: string, 现值: 值表, 期望: 值表): Promise<boolean> {
+  if (e !== "customer" || !("assignWay" in 期望)) return 一致(现值, 期望);
+  const 锁 = (await tx.customer.findUnique({ where: { id }, select: { assignLock: true } }))?.assignLock;
+  if ((锁 && String(锁).trim() !== "") || 现值.assignWay === "公海捞取") return 一致(现值, 期望);
+  const { assignWay: _略, ...其余 } = 期望;
+  return 一致(现值, 其余);
 }
 function 拣(v: 值表, 键: string[]): 值表 {
   return Object.fromEntries(键.filter((k) => k in v).map((k) => [k, v[k]]));
@@ -357,7 +370,7 @@ async function 撤一行(tx: Tx, 源: 来源, 批次Id: string, row: 记的行, 
       if (连着) await 退对照(tx, 连着, 原对照);
       return "无";
     }
-    if (!一致(现值, 写过)) throw new 不动("导入之后又改过");
+    if (!(await 一致吗(tx, e, row.targetId, 现值, 写过))) throw new 不动("导入之后又改过");
     const 拦 = await 还挂着(tx, e, row.targetId, 连着?.id ?? null, 写过, 批次Id);
     if (拦) throw new 不动(拦);
     await tx.entTrash.create({
@@ -376,7 +389,7 @@ async function 撤一行(tx: Tx, 源: 来源, 批次Id: string, row: 记的行, 
   const 现值 = 键.length ? await 读现值(tx, e, row.targetId) : null;
   const 还原了 = !!现值;
   if (现值) {
-    if (!一致(现值, 写过)) throw new 不动("导入之后又改过");
+    if (!(await 一致吗(tx, e, row.targetId, 现值, 写过))) throw new 不动("导入之后又改过");
     // 改回客户负责人：只带回导入那一步带走的（导入记录里记着），接手人原本就有的不动；带走的那些被人动过就整条不撤（写之前核）
     const 回 = 拣(原, 键);
     const 这批: 改的批 = 批 ?? { 批次Id, 补培育: false };
@@ -454,7 +467,7 @@ async function 恢复一条(tx: Tx, t: 回收行, row: 记的行 | null, 碰过:
   if (键.length) {
     const 现值 = await 读现值(tx, e, t.targetId);
     if (现值) {
-      if (!一致(现值, 改回)) throw new 不动("撤回之后又改过");
+      if (!(await 一致吗(tx, e, t.targetId, 现值, 改回))) throw new 不动("撤回之后又改过");
       const 写回 = 拣(解<值表>(row.written, {}), 键);
       // 同撤回那边：填过结算 / 已开票金额（含待确认）的项目，恢复导入也不许把阶段 / 状态带回（会让项目退出订单、退回确认和已固定的提成）；整条留下并写明
       if (e === "opportunity" && ("stage" in 写回 || "status" in 写回) && (await 是项目(tx, t.targetId))) {
@@ -463,6 +476,7 @@ async function 恢复一条(tx: Tx, t: 回收行, row: 记的行 | null, 碰过:
       }
       if (e === "opportunity" && "amount" in 写回 && (await 是项目(tx, t.targetId)) && (await 订单金额锁住(tx, t.targetId))) throw new 不动(导入撤回订单金额已锁话);
       const 这批: 改的批 = 批 ?? { 批次Id: row.batchId, 补培育: false };
+      这批.还原写 = true; // 1213A-B4：恢复照原样写回，不看分配方式的锁
       await 改(tx, e, t.targetId, 拣(解<值表>(row.written, {}), 键), 现值, new Date().toISOString(), 这批);
       // 又换了一次客户负责人：这次带走了哪些重记进导入记录，下回撤回按它带回
       if (这批.换人带走) await tx.entImportRow.update({ where: { id: row.id }, data: { before: J({ ...解<值表>(row.before, {}), [换人带走键]: J(这批.换人带走) }) } });
@@ -588,6 +602,7 @@ export async function 撤回一批(批次Id: string, 用户: Actor, opts: { 段�
         }
         await 重算最近跟进(tx, 碰过);
         await 跟着项目重算(tx, 状态开, 项目碰过);
+        await 项目变了(tx, [...项目碰过]); // 1213A-B4：撤回 / 恢复一批，客户分配方式按库里当时状态重算
         await 入账(tx, 批次Id, "reverting", "撤回", 加, 留);
       }),
     );
@@ -683,6 +698,7 @@ export async function 恢复一批(批次Id: string, 用户: Actor, opts: { 段�
         }
         await 重算最近跟进(tx, 碰过);
         await 跟着项目重算(tx, 状态开, 项目碰过);
+        await 项目变了(tx, [...项目碰过]); // 1213A-B4：撤回 / 恢复一批，客户分配方式按库里当时状态重算
         await 入账(tx, 批次Id, "restoring", "恢复", { 恢复 }, 留);
       }),
     );

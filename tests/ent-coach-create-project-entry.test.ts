@@ -154,6 +154,18 @@ describe("兼教练在同事的客户下建项目：负责人只许本人、事�
     expect((await prisma.customer.findUniqueOrThrow({ where: { id: 市客 } })).salesOwnerId).toBe(市);
     expect((await prisma.project.findUniqueOrThrow({ where: { id: 市客别项目 } })).ownerId).toBe(市);
   });
+  it("建完按名下项目重算客户分配方式：原来空 / 和推出来的不同都跟着变，人工锁定的不动；都建得成", async () => {
+    for (const [名, 原, 锁, 期望] of [["空", null, null, "个人自持"], ["不同", "自动分配", null, "个人自持"], ["锁定", "指定分配", "人工锁定", "指定分配"]] as const) {
+      const c = await 客(市);
+      const p = await 项(c, 市);
+      await prisma.projectMember.create({ data: { projectId: p, userId: 兼, inviteStatus: "JOINED" } });
+      await prisma.customer.update({ where: { id: c }, data: { assignWay: 原, assignLock: 锁 } });
+      重算();
+      const r = await 带方式建(兼, c, { 分配方式: 4 });
+      expect(r, `${名}：${JSON.stringify(r)}`).toMatchObject({ ok: true });
+      expect((await prisma.customer.findUniqueOrThrow({ where: { id: c } })).assignWay, 名).toBe(期望);
+    }
+  });
   it("事务中途已退组：不落项目、不落首条沟通", async () => {
     mocks.钩 = async (tx) => { await 看全部(() => tx.projectMember.deleteMany({ where: { userId: 兼 } })); };
     const r = await 带方式建(兼, 市客, { 分配方式: 4 });
@@ -190,13 +202,15 @@ describe("兼教练在同事的客户下建项目：负责人只许本人、事�
       await 试("待办", () => tx.task.create({ data: { title: "x", customerId: 市客, ownerId: 兼 } }));
       await 试("客户其他字段", () => tx.customer.update({ where: { id: 市客 }, data: { name: "被改了" } }));
       await 试("客户负责人", () => tx.customer.updateMany({ where: { id: 市客 }, data: { salesOwnerId: 兼 } }));
+      await 试("分配方式夹带负责人", () => tx.customer.updateMany({ where: { id: 市客 }, data: { assignWay: "指定分配", salesOwnerId: 兼 } }));
+      await 试("别的客户分配方式", () => tx.customer.updateMany({ where: { id: 他客 }, data: { assignWay: "指定分配" } }));
       await 试("别的客户最近跟进", () => tx.customer.updateMany({ where: { id: 他客 }, data: { lastFollowAt: new Date(0) } }));
       await 试("建客户", () => tx.customer.create({ data: { name: "x", phone: "13900000000", salesOwnerId: 兼 } }));
     };
     const r = await 带方式建(兼, 市客, { 分配方式: 4 });
     mocks.钩 = null;
     expect(r, JSON.stringify(r)).toMatchObject({ ok: true });
-    expect(结果).toEqual({ 别的项目: "拦", 批量改项目: "拦", 删项目: "拦", 联系人: "拦", 待办: "拦", 客户其他字段: "拦", 客户负责人: "拦", 别的客户最近跟进: "拦", 建客户: "拦" });
+    expect(结果).toEqual({ 别的项目: "拦", 批量改项目: "拦", 删项目: "拦", 联系人: "拦", 待办: "拦", 客户其他字段: "拦", 客户负责人: "拦", 分配方式夹带负责人: "拦", 别的客户分配方式: "拦", 别的客户最近跟进: "拦", 建客户: "拦" });
     expect((await prisma.project.findUniqueOrThrow({ where: { id: 市客别项目 } })).name).not.toBe("被改了");
     expect((await prisma.customer.findUniqueOrThrow({ where: { id: 市客 } })).name).not.toBe("被改了");
     // 放行的那三样确实落了：新项目、首条沟通、这位客户的最近跟进

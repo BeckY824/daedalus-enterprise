@@ -22,6 +22,8 @@ import { 规则开着 } from "./rules";
 import { 规则 } from "./rules-table";
 import { 方式对类型, 补的方式 } from "@/lib/follow-method";
 import { 默认已签收, 默认运输中 } from "@/lib/project/proj-fields";
+import { 是状态类 } from "./status-dict";
+import { 状态类改项, 加项挡 } from "./status-dict-write";
 
 export * from "./dict-kinds";
 export * from "./assign-use";
@@ -513,6 +515,7 @@ export async function 加字典项(me: { id: string; role: string }, kind: unkno
   const n = 规整名(name);
   if (typeof n !== "string") return { ok: false, ...n };
   if (k === "recycle" && 是保留回收原因(n)) return { ok: false, error: 保留回收原因话 };
+  if (是状态类(k)) { const 撞 = 加项挡(k, n); if (撞 && !(await prisma.entDictItem.findUnique({ where: { kind_name: { kind: k, name: n } } }))) return { ok: false, error: 撞 }; }
   await 企业字典(k);
   // 查同名、查最大排序、写：一笔事务里做完；同时加同名的，后到的撞唯一键，回「已经有了」不抛
   try {
@@ -553,6 +556,7 @@ export async function 改字典项(me: { id: string; role: string }, id: string,
   }
   if (patch.active !== undefined) data.active = patch.active === true;
   if (data.active && r.kind === "recycle" && 是保留回收原因(r.name)) return { ok: false, error: 保留回收原因话 };
+  if (是状态类(r.kind)) return 状态类改项(r.kind, r, data); // 合同状态、备货状态：系统用不能停用、改名连带（status-dict-write.ts）
   await prisma.entDictItem.update({ where: { id: r.id }, data });
   return { ok: true, kind: r.kind as 字典种类, 原名: r.name };
 }

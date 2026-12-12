@@ -56,15 +56,15 @@ describe("四项取建档较早那家", () => {
     const a = await 客户({ createdAt: 早前(1), channelId: 渠道甲.id, attributionChannelId: 渠道甲.id, channelOwnerId: 乙.id, touchpoint: null, assignWay: "自持", creator: { create: { userId: 乙.id } } });
     const b = await 客户({ createdAt: 早前(9), channelId: 渠道乙.id, attributionChannelId: 渠道乙.id, channelOwnerId: 市场.id, touchpoint: null, assignWay: "非自持", creator: { create: { userId: 市场.id } } });
     const p = await 合并预览(prisma, a, b, 乙);
-    expect(p.并排.find((x) => x.格 === "分配方式")).toMatchObject({ 留下: "自持", 并掉: "非自持", 不同: true, 标红: true });
-    expect(p.取早).toMatchObject({ 按: "并掉", 不同: ["创建人", "来源渠道", "客户分配"] });
-    expect(p.取早!.取.map((x) => x.值)).toEqual(["市场甲", "渠道乙", "非自持"]);
+    expect(p.并排.find((x) => x.格 === "分配方式")).toMatchObject({ 留下: "自持", 并掉: "非自持", 不同: true });
+    expect(p.取早).toMatchObject({ 按: "并掉", 不同: ["创建人", "来源渠道"] }); // 1213A-B4：客户分配不再取较早
+    expect(p.取早!.取.map((x) => x.值)).toEqual(["市场甲", "渠道乙"]);
     const r = await 执行合并(prisma, a, b, 乙, { 已核对: true });
     expect(r.ok).toBe(true);
     if (!r.ok) return;
-    expect(await 读(a)).toMatchObject({ channelId: 渠道乙.id, attributionChannelId: 渠道乙.id, channelOwnerId: 市场.id, touchpoint: null, assignWay: "非自持", creator: { userId: 市场.id } });
+    expect(await 读(a)).toMatchObject({ channelId: 渠道乙.id, attributionChannelId: 渠道乙.id, channelOwnerId: 市场.id, touchpoint: null, assignWay: "自持", creator: { userId: 市场.id } });
     const 单 = await raw.entCustomerMerge.findUniqueOrThrow({ where: { id: r.mergeId } });
-    expect(JSON.parse(单.detail).取早).toMatchObject({ 按: "并掉", 来源: { 创建人: "并掉", 来源渠道: "并掉", 渠道触点: "留下", 客户分配: "并掉" } });
+    expect(JSON.parse(单.detail).取早).toMatchObject({ 按: "并掉", 来源: { 创建人: "并掉", 来源渠道: "并掉", 渠道触点: "留下", 客户分配: "留下" } });
     expect((await 撤回合并(prisma, r.mergeId, 乙)).ok).toBe(true);
     expect(await 读(a)).toMatchObject({ channelId: 渠道甲.id, attributionChannelId: 渠道甲.id, channelOwnerId: 乙.id, touchpoint: null, assignWay: "自持", creator: { userId: 乙.id } });
   });
@@ -74,10 +74,10 @@ describe("四项取建档较早那家", () => {
     const a = await 客户({ createdAt: 同刻, customerNo: 7001, assignWay: "自持", contacts: { create: { name: "晚联系人", phone: "13900070001", isPrimary: true, createdAt: 早前(1) } } });
     const b = await 客户({ createdAt: 同刻, customerNo: 7002, assignWay: "非自持", contacts: { create: { name: "早联系人", phone: "13900070002", isPrimary: true, createdAt: 早前(3) } } });
     const p = await 合并预览(prisma, a, b, 乙);
-    expect(p.取早).toMatchObject({ 按: "并掉", 不同: ["客户分配"] });
+    expect(p.取早).toBeUndefined(); // 1213A-B4：客户分配不再取较早，不出取早说明
     const r = await 执行合并(prisma, a, b, 乙, { 已核对: true });
     expect(r.ok).toBe(true);
-    expect(await 读(a)).toMatchObject({ assignWay: "非自持" });
+    expect(await 读(a)).toMatchObject({ assignWay: "自持" }); // 合并后没有项目 = 保持原值
   });
 
   it("留下那家建档更早：四项都不动；只有客户分配不同也出说明、不要求勾选", async () => {
@@ -85,24 +85,51 @@ describe("四项取建档较早那家", () => {
     const b = await 客户({ createdAt: 早前(1), assignWay: "非自持" });
     const p = await 合并预览(prisma, a, b, 乙);
     expect(p.要勾选).toBe(false);
-    expect(p.取早).toMatchObject({ 按: "留下", 不同: ["客户分配"] });
-    expect(p.取早!.取).toEqual([{ 格: "客户分配", 值: "自持" }]);
+    expect(p.取早).toBeUndefined();
     expect((await 执行合并(prisma, a, b, 乙)).ok).toBe(true);
     expect(await 读(a)).toMatchObject({ assignWay: "自持" });
   });
 
   it("合并后留下那家的值又被改过：撤回不覆盖，写进没还原", async () => {
-    const a = await 客户({ createdAt: 早前(1), assignWay: "自持" });
-    const b = await 客户({ createdAt: 早前(9), assignWay: "非自持" });
+    const a = await 客户({ createdAt: 早前(1), assignWay: "指定分配" });
+    const b = await 客户({ createdAt: 早前(9), assignWay: "暂不分配" });
+    // 1213A-B4：合并后按名下项目重算；b 的项目带有「自动分配」，合并后 a 跟着变成自动分配
+    await raw.project.create({ data: { name: "并来的项目", customerId: b, ownerId: 乙.id, creatorId: 乙.id, assignMode: "自动分配", createdAt: 早前(8) } });
     const r = await 执行合并(prisma, a, b, 乙);
     expect(r.ok).toBe(true);
     if (!r.ok) return;
+    expect(await 读(a)).toMatchObject({ assignWay: "自动分配" });
     await raw.customer.update({ where: { id: a }, data: { assignWay: "出公海归您" } });
     const u = await 撤回合并(prisma, r.mergeId, 乙);
     expect(u.ok).toBe(true);
     expect(await 读(a)).toMatchObject({ assignWay: "出公海归您" });
     const 单 = await raw.entCustomerMerge.findUniqueOrThrow({ where: { id: r.mergeId } });
     expect(JSON.parse(单.undoLeft ?? "{}").没还原).toContainEqual({ 类: "客户资料", id: "分配方式", 原因: "合并之后被改过，保留现在的值" });
+  });
+
+  it("合并后按项目重算并可撤回；项目有但分配方式全空 = 留空，不取较早那位的值（E-1236 五）", async () => {
+    const a = await 客户({ createdAt: 早前(1), assignWay: "指定分配" });
+    const b = await 客户({ createdAt: 早前(9), assignWay: "暂不分配" });
+    await raw.project.create({ data: { name: "并来的空项目", customerId: b, ownerId: 乙.id, creatorId: 乙.id, assignMode: null, createdAt: 早前(8) } });
+    const r = await 执行合并(prisma, a, b, 乙);
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(await 读(a)).toMatchObject({ assignWay: null });
+    expect((await 撤回合并(prisma, r.mergeId, 乙)).ok).toBe(true);
+    expect(await 读(a)).toMatchObject({ assignWay: "指定分配" });
+  });
+
+  it("B 是锁定类（个人自持）、A 不是：按「合并后一律重算」保持现状，B 的锁定不带过来（Even 没说，按 A 名下合并后的项目推；用例钉住现状）", async () => {
+    const a = await 客户({ createdAt: 早前(1), assignWay: "指定分配" });
+    const b = await 客户({ createdAt: 早前(9), assignWay: "个人自持" });
+    await raw.project.create({ data: { name: "A 的项目", customerId: a, ownerId: 乙.id, creatorId: 乙.id, assignMode: "指定分配", createdAt: 早前(2) } });
+    await raw.project.create({ data: { name: "B 的项目", customerId: b, ownerId: 乙.id, creatorId: 乙.id, assignMode: "自动分配", createdAt: 早前(8) } });
+    const r = await 执行合并(prisma, a, b, 乙);
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(await 读(a)).toMatchObject({ assignWay: "自动分配", assignLock: null }); // B 的项目更早，A 跟着；不带 B 的个人自持，也不带锁
+    expect((await 撤回合并(prisma, r.mergeId, 乙)).ok).toBe(true);
+    expect(await 读(a)).toMatchObject({ assignWay: "指定分配" });
   });
 
   it("更早那家是空的：不拿空盖有值的", async () => {
@@ -238,7 +265,7 @@ describe("四项取建档较早那家", () => {
     delete 明.取早;
     await raw.entCustomerMerge.update({ where: { id: r.mergeId }, data: { detail: JSON.stringify(明) } });
     expect((await 撤回合并(prisma, r.mergeId, 乙)).ok).toBe(true);
-    expect(await 读(a)).toMatchObject({ assignWay: "非自持" });
+    expect(await 读(a)).toMatchObject({ assignWay: "自持" }); // 1213A-B4：合并不再取较早的分配方式，没动过就是原值
   });
 
   it("只换了来源渠道、触点两家一样；合并后只改触点：撤回整组保留，来源渠道进没还原", async () => {
@@ -273,8 +300,8 @@ describe("四项取建档较早那家", () => {
 
   it("判较早不受回收站记录影响：被并那家只有回收站里的联系人更早，仍判留下那家更早", async () => {
     const 同刻 = 早前(20);
-    const a = await 客户({ createdAt: 同刻, assignWay: "自持", contacts: { create: { name: "甲联系人", phone: "13900080001", isPrimary: true, createdAt: 早前(8) } } });
-    const b = await 客户({ createdAt: 同刻, assignWay: "非自持", contacts: { create: { name: "乙联系人", phone: "13900080002", isPrimary: true, createdAt: 早前(2) } } });
+    const a = await 客户({ createdAt: 同刻, assignWay: "自持", touchpoint: "公司资源", contacts: { create: { name: "甲联系人", phone: "13900080001", isPrimary: true, createdAt: 早前(8) } } });
+    const b = await 客户({ createdAt: 同刻, assignWay: "非自持", touchpoint: "客户介绍", contacts: { create: { name: "乙联系人", phone: "13900080002", isPrimary: true, createdAt: 早前(2) } } });
     await raw.contact.create({ data: { customerId: b, name: "回收站联系人", phone: "13900080003", createdAt: 早前(15), deletedAt: 早前(1) } });
     const p = await 合并预览(prisma, a, b, 乙);
     expect(p.取早).toMatchObject({ 按: "留下" });

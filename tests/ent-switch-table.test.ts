@@ -16,9 +16,9 @@ import { 设置项们 } from "@/lib/enterprise/settings-registry";
 const 读 = (p: string) => fs.readFileSync(path.resolve(__dirname, "../src", p), "utf8");
 
 describe("开关文案表", () => {
-  it("36 项、键不重复；子开关的父开关在表里；二选一的默认是其中一项", () => {
-    expect(开关表).toHaveLength(36);
-    expect(new Set(开关表.map((s) => s.k)).size).toBe(36);
+  it("37 项、键不重复；子开关的父开关在表里；二选一的默认是其中一项", () => {
+    expect(开关表).toHaveLength(37);
+    expect(new Set(开关表.map((s) => s.k)).size).toBe(37);
     for (const s of 开关表) {
       if (s.parent) expect(开关of[s.parent]).toBeTruthy();
       if (s.opts) expect(s.opts.map(([v]) => v)).toContain(s.默认);
@@ -86,7 +86,7 @@ const 开关入口: Record<开关键, string> = {
   push_perm: "project.stage.push", hold_cap: "project.limit.switch", node_timeout: "project.timeout.switch", record_only_recall: "project.timeout.record_only",
   tri_state: "recycle.switch", feishu_push: "org.feishu_push", sync_feishu: "org.sync.switch", coach_rec: "asr.switch",
   paste_direct_write: "org.switch.paste_direct_write", paste_confirm_first: "org.switch.paste_confirm_first", paste_autofill: "org.switch.paste_autofill",
-  paste_autoadvance: "org.switch.paste_autoadvance", feishu_inbound: "org.switch.feishu_inbound", script_library: "org.switch.script_library", recording_star: "org.switch.recording_star", finance_mgmt: "org.switch.finance_mgmt",
+  paste_autoadvance: "org.switch.paste_autoadvance", feishu_inbound: "org.switch.feishu_inbound", script_library: "org.switch.script_library", recording_star: "org.switch.recording_star", finance_mgmt: "org.switch.finance_mgmt", coach_scope: "org.switch.coach_scope",
 };
 
 describe("开关都有设置页入口", () => {

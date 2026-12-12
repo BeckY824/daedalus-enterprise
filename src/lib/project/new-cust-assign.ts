@@ -29,6 +29,7 @@ import type { 线 } from "@/lib/enterprise/lead-assign";
 import { 指定问题 } from "@/lib/enterprise/assign-eta";
 import { 算市场转客户, 转客户给销售 } from "@/lib/enterprise/market-transfer";
 import { 持有上限起点, 写前核上限 } from "./db";
+import { 项目变了 } from "@/lib/enterprise/assign-write";
 import type { 组织规则 } from "./org-rules";
 import { 定分配方式, 建好再分, type 定好的分配 } from "./after-create-assign";
 
@@ -104,6 +105,7 @@ export async function 落新客户分配(
   const 记线 = a.分配.i !== 1 ? null : a.按区域 ? 方向 : 是项目线(x.客户线) ? x.客户线 : null;
   const 手选 = a.分配.i === 1 && a.按区域 ? 方向 : null;
   await tx.project.update({ where: { id: x.projectId }, data: { assignMode: a.分配.名, ...(记线 ? { bizLine: 记线 } : {}), ...(手选 ? { assignDir: 手选 } : {}) } });
+  await 项目变了(tx, [x.customerId]); // 1213A-B4：项目分配方式写好了，客户这格跟着推
   if (!a.转客户) return;
   await 写前核上限(tx, x.规则 ? await 持有上限起点(tx, x.规则, a.负责人) : null, 1, "分配", 新客户超上限尾);
   // 转走后这位客户我就看不到了：放开范围（同建档向导、客户页新建项目）
@@ -122,9 +124,11 @@ export async function 新客户建好再分(
   let 方向: 分配方向 | undefined;
   if (a.按区域) {
     const 定 = 新客户方向线(a, x.客户线);
-    方向 = 定 ? { 线: 定, 来源: a.手选方向 ? "手动" : "业务线" } : await 客户默认分配方向(await 读组织(), x.customerId, me.id, x.projectId);
+    // 没定线（客户没标内贸 / 外贸、人也没手选）：只按客户自己的 区域 → 号 → 本人事业部 现算，不带项目（刚建的潜客培育项目线是按负责人推的，会盖过地区，1213A fix70b R1）
+    方向 = 定 ? { 线: 定, 来源: a.手选方向 ? "手动" : "业务线" } : await 客户默认分配方向(await 读组织(), x.customerId, me.id, null);
     业务线 = 方向.线;
-    if (方向.线 && !定) await prisma.project.updateMany({ where: { id: x.projectId, bizLine: null }, data: { bizLine: 方向.线 } });
+    // 定出线来就记到项目上（原先只补空的；潜客培育项目线已被推成负责人的线，要改成这次按地区定的，后面按项目线筛候选才不再卡在创建人的线上）
+    if (方向.线 && !定) await prisma.project.update({ where: { id: x.projectId }, data: { bizLine: 方向.线 } });
   }
   return 建好再分(me, a.分配, x.projectId, x.项目名, 业务线, null, 方向);
 }

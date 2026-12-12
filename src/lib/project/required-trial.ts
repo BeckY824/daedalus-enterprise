@@ -8,6 +8,7 @@ import { 读必填数据 } from "./db";
 import { 已签收物流状态 } from "@/lib/enterprise/dict";
 import { 同名们 } from "./stage-dict";
 import { 必填叫法, 还差, 项目按必填走, 能配必填的节点 } from "./required";
+import { 导入项目ids } from "./imported-db";
 import type { 组织规则 } from "./org-rules";
 
 export type 试算节点 = { 节点: string; 数: number };
@@ -46,9 +47,10 @@ export async function 试算必填(旧: 组织规则, 新: 组织规则): Promis
     if (!页.length) break;
     游标 = 页[页.length - 1].id;
     看了 += 页.length;
+    const 导入们 = await 导入项目ids(prisma, 页.filter((p) => p.phase === "订单"));
     for (let i = 0; i < 页.length; i += 并发) {
       const 一批 = await Promise.all(页.slice(i, i + 并发).map(async (p) => {
-        if (!项目按必填走(按开, p)) return null;
+        if (!项目按必填走(按开, { ...p, 导入的: 导入们.has(p.id) })) return null;
         const 差 = 还差(按开, await 读必填数据(prisma, p, 按开, 签收));
         return 差.length ? { id: p.id, 名: p.name, 节点: 同名们(p.node)[0], 还差: 差.map(必填叫法) } : null;
       }));

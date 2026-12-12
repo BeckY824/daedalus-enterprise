@@ -23,6 +23,7 @@ import { 权限组织 } from "./org";
 import { 能删除, 能删一些, 能真删, 能恢复 } from "./permissions";
 import { 看已删, 回收站保留天数, 客户连带, type 软删表名 } from "./soft-delete-core";
 import { 客户状态自动, 跟着项目重算 } from "./cust-status-auto-db";
+import { 项目变了 } from "./assign-write";
 import { 卡点脱离沟通 } from "../project/blocker";
 import { 忘掉企业版范围 } from "./visibility";
 import { 回收站里查号, 回收站里带号的联系人, type 验好的号 } from "./contact-dedupe";
@@ -234,6 +235,7 @@ async function 只恢复(t: 软删表名, id: string, 操作人 = "", 外事务?
     if (t === "Customer" && 企业版()) await 捞回客户号落主联系人(tx, customerId);
     if (t === "Customer" || t === "FollowUp") await 重算最近跟进(tx, customerId);
     await 跟着项目重算(tx, 状态开, [customerId]);
+    if (t === "Customer" || t === "Project") await 项目变了(tx, [customerId]); // 1213A-B4：恢复时按库里当时状态重算客户分配方式
     return { ok: true as const, 连带, customerId, ...(跨线留原 ? { 留原负责人: 跨线留原.话 } : {}), ...(进了待分配 ? { 进了待分配: true as const } : {}) };
   });
   // 外事务（查重捞回整批一个事务）：不在这里忘范围，整批提交后由调用方办

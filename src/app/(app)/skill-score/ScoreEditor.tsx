@@ -26,7 +26,8 @@ export default function ScoreEditor({ 被评人, 名, 月, 能, 已有 }: {
   const [草, 设草] = useState<草>({});
   const [忙, 开始] = useTransition();
   const 打开 = (方: 打分方) => { 设草(已有[方]?.分 ?? {}); 设开(方); };
-  const 齐 = 能力们.every(({ 键 }) => typeof 草[键] === "number");
+  const 还差 = 能力们.filter(({ 键 }) => typeof 草[键] !== "number").map(({ 名: 项 }) => 项);
+  const 齐 = 还差.length === 0;
   const 交 = () => {
     if (!开 || !齐) return;
     const 方 = 开;
@@ -58,6 +59,7 @@ export default function ScoreEditor({ 被评人, 名, 月, 能, 已有 }: {
             </li>
           ))}
         </ul>
+        {!齐 && <p className="muted" role="status" data-testid="skill-score-missing">还差：{还差.join("、")}</p>}
         <p className="muted">每项 {分数范围.最小}–{分数范围.最大} 分，五项都要打；这个月内可以再改，每次改动都有记录。</p>
       </Modal>
     </>

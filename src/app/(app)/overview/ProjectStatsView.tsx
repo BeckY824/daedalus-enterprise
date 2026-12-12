@@ -21,7 +21,7 @@ import { 复盘概况排, 复盘提醒排, 客户分布排, KPI排, type 复盘�
 import type { 客户分布 } from "@/lib/project/review-extras";
 import { 字典of, 结局叫法, 后售培育名, type 出口叫法改动 } from "@/lib/project/stage-dict";
 import { 带批次 } from "@/lib/project/import-batch";
-import { 带统计起算 } from "@/lib/enterprise/stats-start-pure";
+import { 带统计起算, 带汇总标 } from "@/lib/enterprise/stats-start-pure";
 import { 已排除历史导入字 } from "@/lib/project/system-created";
 
 /**
@@ -146,7 +146,7 @@ function 漏斗与瀑布({ 数, 漏斗说明, 瀑布说明, 空, 脚 }: { 数: {
  * 批次：数据页在按导入批次筛（地址栏 batch= 的值，lib/project/import-batch.ts），卡片、名字点进列表都带上，列表按同一批筛
  */
 export function ProjectNowView({ 异常数, 已排除历史导入, 数, 本位币, 单人, 概况, 客户, 出口叫法, 批次, 起算 }: { 异常数?: 按人异常; 已排除历史导入?: number; 数: 项目现在; 本位币: string; 单人: boolean; 概况?: 复盘概况数; 客户?: 客户分布; 出口叫法?: 出口叫法改动; 批次?: string; 起算?: boolean }) {
-  const 链 = (href: string) => 带批次(带统计起算(href, 起算), 批次);
+  const 链 = (href: string) => 带批次(带汇总标(带统计起算(href, 起算)), 批次);
   // 「在跟」类的数（各阶段、按人线索）只数没结局的：名单也带 open=1 只列没结局的，条数才对得上（商机 / 订单卡再带 phase 落到对应阶段）；异常状态是有结局的，不带
   const 在跟链 = (href: string) => 链(`${href}${href.includes("?") ? "&" : "?"}open=1`);
   // 设计语言 R-B（R4）：阶段卡收成和概况同款的一排 KPI（4 格、同号 26、不带彩色图标，R-新11）、
@@ -312,7 +312,7 @@ export function ProjectPeriodView({ 异常数, 已排除历史导入, 数, 本�
     title, dataIndex: k, width: 76, sorter: (a: 人行一段, b: 人行一段) => a[k] - b[k],
   });
   const cols = [
-    名字列((id) => 带批次(带统计起算(`/projects?ownerId=${encodeURIComponent(id)}`, 起算), 批次)),
+    名字列((id) => 带批次(带汇总标(带统计起算(`/projects?ownerId=${encodeURIComponent(id)}`, 起算)), 批次)),
     数列("新建"), 数列("转商机", "转商机阶段"), 数列("转订单"), 数列("成功交付", "交付"),
     { title: "交付金额", dataIndex: "交付金额", width: 140, align: "right" as const, defaultSortOrder: "descend" as const,
       sorter: (a: 人行一段, b: 人行一段) => a.交付金额 - b.交付金额, render: (v: number) => <span className="nowrap" style={{ fontWeight: 500 }}>{money(v)}</span> },

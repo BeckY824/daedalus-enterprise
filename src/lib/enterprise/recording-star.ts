@@ -7,7 +7,7 @@
  *  - 确认人 = 设置里多选的类别（销售管理、总管理、销售教练、系统管理员）AND 这个人「带」这条录音的负责人（判定只在 我的确认角色 一个函数里，Even E-1210）：
  *      销售管理 = 负责人是他的下级（E-1222：不分虚线实线，下级的下级逐级往下都算，见 下级闭包），不按部门往上找；没填直属上级 = 这一类无人，由总管理 / 系统管理员确认；
  *      总管理 / 系统管理员 = 按其现有可见范围覆盖负责人（条线总管理只管本线，无条线 / 系统管理员全组织）；
- *      销售教练 = 待教练范围设置（E-1210/E-1211，后台设负责哪些人 / 分组）做好并设了人之前不覆盖任何人，不能确认；做的时候只动 我的确认角色 里教练那一处；
+ *      销售教练 = 默认不勾（上线时再勾）；勾了的，只覆盖他「带的人」名单内的负责人（教练范围，没设人 = 不覆盖）；确认时的写库放行（加精写），只动 我的确认角色 里教练那一处；
  *    还必须看得到那条录音（同附件可见判定）。没有「每位都要点」：先点先算，一位确认就写话术入库（条件更新保证并发只成一笔）
  *  - 撤销：提名人（待确认时）或系统管理员；驳回：任一位能确认的人，一票即驳回；驳回后不再接受同一录音重新提名，撤销后可以
  *  - 摘取文字（话术标题、正文、提名理由）一律打码号码（通知文字打码，同点评录音）
@@ -21,6 +21,8 @@ import { getSetting, setSetting, invalidateSettingsCache } from "@/lib/settings"
 import { 新功能开着, 能力表 } from "@/lib/capability";
 import { 是音频 } from "@/lib/attachment-rules";
 import { 直属上级of, 虚线上级of, type 组织 } from "./org-core";
+import { 加精写 } from "@/lib/team-scope";
+import { 教练范围人们 } from "./coach-scope";
 import { 有业务角色, 是系统管理员, 能改后台设置, type 谁 } from "./permissions";
 import { 条线范围of } from "./line-viewer";
 import { 通知文字打码, 文件名打码 } from "./notice-mask";
@@ -99,7 +101,8 @@ export function 我的确认角色(me: 谁, org: 组织 | null, ownerId: string 
     const 线 = 条线范围of(org, me.id); // 条线总管理只管本线（本人 + 下属 + 这条线的成员）；没设条线 = 全组织
     if (!线 || 线.写人们.includes(ownerId)) 有.push("总管理"); // 确认会写话术库，按写范围；人们 是看范围（E-1228 放宽到混合链）
   }
-  // 教练：待教练范围设置（E-1210/E-1211，后台设「负责哪些人 / 分组」）做好并设了人之前，不覆盖任何人、不能确认录音；做的时候只改这一处
+  // 销售教练（E-1220 审后修）：勾了「销售教练」、且这条录音的负责人在他「带的人」名单内才算（没设人 = 空集合，不覆盖任何人；兼了总管理 / 管理员的不走这里）
+  if (选中.includes("销售教练") && 有业务角色(me, org, "coach") && 教练范围人们(org, me.id)?.has(ownerId)) 有.push("销售教练");
   if (选中.includes("系统管理员") && 是系统管理员(me, org)) 有.push("系统管理员");
   return 有;
 }
@@ -113,6 +116,8 @@ export function 是确认人(me: 谁, org: 组织 | null, 选中: readonly 确�
   if (!org) return false;
   if (选中.includes("销售管理") && 有业务角色(me, org, "sales_mgr") && 下级闭包(org, me.id).size > 0) return true;
   if (选中.includes("总管理") && 有业务角色(me, org, "director")) return true;
+  // 销售教练：勾了、且设了至少一个人（没设人 = 带不到任何录音，不算，同销售管理没下级）
+  if (选中.includes("销售教练") && 有业务角色(me, org, "coach") && (教练范围人们(org, me.id)?.size ?? 0) > 0) return true;
   return 选中.includes("系统管理员") && 是系统管理员(me, org);
 }
 
@@ -206,7 +211,7 @@ export async function 驳回提名(me: 人, org: 组织 | null, starId: string, 
   if (!p.我能确认) return { ok: false, error: "你不是这条录音的确认人" };
   const 说 = 通知文字打码((理由 ?? "").trim());
   if (说.length > 提名理由上限) return { ok: false, error: `驳回理由最多 ${提名理由上限} 字` };
-  const n = await prisma.entRecordingStar.updateMany({ where: { id: s.id, status: "待确认" }, data: { status: "驳回", decidedById: me.id, decidedAt: 现在, rejectNote: 说 || null } });
+  const n = await 加精写(() => prisma.entRecordingStar.updateMany({ where: { id: s.id, status: "待确认" }, data: { status: "驳回", decidedById: me.id, decidedAt: 现在, rejectNote: 说 || null } }));
   if (n.count !== 1) return { ok: false, error: "这条提名已经处理过了，刷新看看" };
   await recordAudit({ user: me, action: "update", entity: "EntRecordingStar", entityId: s.id, summary: "驳回录音加精提名" });
   return { ok: true };
@@ -241,7 +246,7 @@ export async function 确认提名(me: 人, org: 组织 | null, starId: string, 
   class 回滚 extends Error { constructor(public 说明: string) { super(说明); } }
   let scriptId: string;
   try {
-    scriptId = await prisma.$transaction(async (tx) => {
+    scriptId = await 加精写(() => prisma.$transaction(async (tx) => {
       const 抢 = await tx.entRecordingStar.updateMany({ where: { id: s.id, status: "待确认" }, data: { status: "已确认", decidedById: me.id, decidedAt: 现在 } });
       if (抢.count !== 1) throw new 回滚("这条提名刚被别人处理了，刷新看看");
       const 试 = await 新建话术(me.id, { title: 标题, body: 正文, sceneId: 入.sceneId, bizLine: 入.bizLine, 来源: { kind: "录音", recordingId: s.attachmentId } }, tx);
@@ -249,7 +254,7 @@ export async function 确认提名(me: 人, org: 组织 | null, starId: string, 
       await tx.entRecordingStar.update({ where: { id: s.id }, data: { scriptId: 试.id } });
       await tx.entRecordingStarVote.create({ data: { starId: s.id, userId: me.id, roles: 属.join(",") } });
       return 试.id;
-    });
+    }));
   } catch (e) {
     if (e instanceof 回滚) return { ok: false, error: e.说明 };
     throw e;

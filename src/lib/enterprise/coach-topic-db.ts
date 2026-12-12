@@ -15,6 +15,7 @@ import { recordAudit } from "@/lib/audit";
 import { 企业版 } from "./switch";
 import { 公海名打码 } from "./phone-mask";
 import { 读组织, type 组织 } from "./org";
+import { 分段查 } from "@/lib/sql-chunk";
 import { 角色名, type 业务角色 } from "@/lib/sync/dept-policy";
 import {
   发起身份of, 能发主题, 不能发主题话, 能看主题, 能回主题, 能关主题, 能删主题, 冻结了, 回复后状态, 主题输入问题, 回复输入问题,
@@ -194,6 +195,18 @@ async function 读主题(topicId: string) {
   return p ? { t, p } : null;
 }
 
+/**
+ * 提醒只发给「现在还能看这个项目」的人（E-1220 第三部分：项目移出教练范围后不再提醒，免得点进去打不开）：
+ * 收件人逐个按他自己的身份过 能看项目（同详情页口径）；账号不在 / 停用的不发
+ */
+export async function 过能看项目的收件人(收件人: readonly string[], p: Parameters<typeof 判项目>[0], org: 组织 | null): Promise<string[]> {
+  const ids = [...new Set(收件人.filter(Boolean))];
+  if (!ids.length) return [];
+  const 们 = await 分段查(ids, (段) => defaultClient.user.findMany({ where: { id: { in: 段 }, active: true }, select: { id: true, role: true } }));
+  const 判 = 判项目(p);
+  return 们.filter((u) => 能看项目(u, 判, org)).map((u) => u.id);
+}
+
 const 主题没了 = { ok: false as const, error: "这个主题已经不在了，刷新看看" };
 type 人 = { id: string; name: string; role: string };
 
@@ -245,7 +258,7 @@ async function 发起(me: 人, projectId: string, 输入: { title?: unknown; bod
   // 留痕里的主题名过打码（跟进 11-22：录音点评的主题常带客户号码，库里存原文；留痕只给管理员看也不放原号码）
   await recordAudit({ user: me, action: "create", entity: "EntCoachTopic", entityId: t.id, summary: `${身份}发起主题「${通知文字打码(title)}」（项目「${p.name}」${录音id ? "，录音点评" : ""}）` });
   const { 主题通知 } = await import("./notice-sources");
-  await 主题通知(me, "发起", { id: t.id, title, projectId: p.id, 项目名: p.name }, 发起通知谁(me.id, p));
+  await 主题通知(me, "发起", { id: t.id, title, projectId: p.id, 项目名: p.name }, await 过能看项目的收件人(发起通知谁(me.id, p), p, org));
   return { ok: true, id: t.id };
 }
 
@@ -306,7 +319,7 @@ export async function 回复主题(me: 人, topicId: string, body: unknown): Pro
   const { 主题通知 } = await import("./notice-sources");
   const 事件 = me.id === x.p.ownerId ? "回复" : me.id === x.t.authorId ? "追问" : "回复";
   // 通知键带回复编号：同一主题第二次追问、第二次回复不被「人 + 键」去重吞掉
-  await 主题通知(me, 事件, { id: x.t.id, title: x.t.title, projectId: x.p.id, 项目名: x.p.name }, 回复通知谁(me.id, x.t, x.p), 回.id);
+  await 主题通知(me, 事件, { id: x.t.id, title: x.t.title, projectId: x.p.id, 项目名: x.p.name }, await 过能看项目的收件人(回复通知谁(me.id, x.t, x.p), x.p, org), 回.id);
   return { ok: true, status };
 }
 
@@ -320,7 +333,7 @@ export async function 关闭主题(me: 人, topicId: string): Promise<结果> {
   await 主题写(() => prisma.entCoachTopic.updateMany({ where: { id: x.t.id, status: { not: "已关闭" } }, data: { status: "已关闭", closedById: me.id, closedAt: new Date() } }));
   await recordAudit({ user: me, action: "close", entity: "EntCoachTopic", entityId: x.t.id, summary: `关闭主题「${通知文字打码(x.t.title)}」（项目「${x.p.name}」）` });
   const { 主题通知 } = await import("./notice-sources");
-  await 主题通知(me, "关闭", { id: x.t.id, title: x.t.title, projectId: x.p.id, 项目名: x.p.name }, 关闭通知谁(me.id, x.p));
+  await 主题通知(me, "关闭", { id: x.t.id, title: x.t.title, projectId: x.p.id, 项目名: x.p.name }, await 过能看项目的收件人(关闭通知谁(me.id, x.p), x.p, org));
   return { ok: true };
 }
 
