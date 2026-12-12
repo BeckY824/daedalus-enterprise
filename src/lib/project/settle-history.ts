@@ -18,6 +18,7 @@
  */
 import type { Prisma } from "@/generated/prisma";
 import { 看全部 } from "@/lib/team-scope";
+import { 分段查 } from "@/lib/sql-chunk";
 import { 历史成交无合同来源 } from "./system-created";
 import { 结算状态值 } from "./order-amount";
 import { 结算来源 } from "./settle-words";
@@ -116,10 +117,7 @@ export function 造名单(行: (项目行 & { 档: 档 })[], 现在: Date, 批�
 }
 
 const 同列 = (a: 结算列, b: 结算列) => 列名们.every((k) => a[k] === b[k]);
-const 转库值 = (c: 结算列) => ({
-  settleAmount: c.settleAmount, settleCurrency: c.settleCurrency, settleStatus: c.settleStatus, settleSource: c.settleSource, settleById: c.settleById,
-  settleAt: c.settleAt ? new Date(c.settleAt) : null, settleConfirmedById: c.settleConfirmedById, settleConfirmedAt: c.settleConfirmedAt ? new Date(c.settleConfirmedAt) : null,
-});
+const 日 = (s: string | null) => (s ? new Date(s) : null);
 
 export type 操作人 = { id: string; name: string };
 /** 留痕正文前缀由调用方（脚本）按企业版批量写入的统一写法给：加前缀(summary)、加详情(detail) */
@@ -136,7 +134,7 @@ export async function 写入(
   for (const r of 名单.行) {
     const 改 = await tx.project.updateMany({
       where: { id: r.id, phase: "订单", deletedAt: null, settleStatus: null, amount: r.预计金额 },
-      data: 转库值(r.写入),
+      data: { settleAmount: r.写入.settleAmount, settleCurrency: r.写入.settleCurrency, settleStatus: r.写入.settleStatus, settleSource: r.写入.settleSource, settleById: r.写入.settleById, settleAt: 日(r.写入.settleAt), settleConfirmedById: r.写入.settleConfirmedById, settleConfirmedAt: 日(r.写入.settleConfirmedAt) },
     });
     if (改.count !== 1) throw new Error(`写入时发现有一行已变（结算状态不再为空、金额变了或阶段变了），整批回滚：${r.id}`);
     await tx.auditLog.create({
@@ -153,7 +151,7 @@ export async function 写入(
 
 /** 写完回读：库里每行的结算列是否等于名单「写入」；返回不一致的 id */
 export async function 回读(db: Pick<Prisma.TransactionClient, "project">, 名单: 名单文件): Promise<string[]> {
-  const 现 = await 看全部(() => db.project.findMany({ where: { id: { in: 名单.行.map((r) => r.id) } }, select: 项目选 }));
+  const 现 = await 分段查(名单.行.map((r) => r.id), (段) => 看全部(() => db.project.findMany({ where: { id: { in: 段 } }, select: 项目选 })));
   const 表 = new Map(现.map((p) => [p.id, p]));
   return 名单.行.filter((r) => { const p = 表.get(r.id); return !p || !同列(取列(p), r.写入); }).map((r) => r.id);
 }
@@ -163,9 +161,10 @@ export type 撤回计划 = { 撤: 名单行[]; 跳过: { id: string; 原因: 撤
 
 /** 逐行判：能撤 / 跳过（带原因）。不写库 */
 export async function 算撤回(db: Pick<Prisma.TransactionClient, "project" | "entCommission">, 名单: 名单文件): Promise<撤回计划> {
-  const 现 = await 看全部(() => db.project.findMany({ where: { id: { in: 名单.行.map((r) => r.id) }, deletedAt: null }, select: 项目选 }));
+  const 全部id = 名单.行.map((r) => r.id);
+  const 现 = await 分段查(全部id, (段) => 看全部(() => db.project.findMany({ where: { id: { in: 段 }, deletedAt: null }, select: 项目选 })));
   const 表 = new Map(现.map((p) => [p.id, p]));
-  const 提成 = await 看全部(() => db.entCommission.findMany({ where: { projectId: { in: 名单.行.map((r) => r.id) }, fixedAt: { not: null } }, select: { projectId: true, fixedAt: true } }));
+  const 提成 = await 分段查(全部id, (段) => 看全部(() => db.entCommission.findMany({ where: { projectId: { in: 段 }, fixedAt: { not: null } }, select: { projectId: true, fixedAt: true } })));
   const 固定于 = new Map(提成.map((c) => [c.projectId, c.fixedAt!]));
   const 写入刻 = new Date(名单.写入时刻).getTime();
   const 撤: 名单行[] = [];
@@ -195,9 +194,9 @@ export async function 撤回(tx: 库, 计划: 撤回计划, 操作: 操作人, �
     const 改 = await tx.project.updateMany({
       where: {
         id: r.id, settleSource: 结算来源.历史迁移, settleStatus: w.settleStatus, settleAmount: w.settleAmount, settleCurrency: w.settleCurrency,
-        settleAt: w.settleAt ? new Date(w.settleAt) : null, settleConfirmedAt: w.settleConfirmedAt ? new Date(w.settleConfirmedAt) : null, settleConfirmedById: w.settleConfirmedById, settleById: w.settleById,
+        settleAt: 日(w.settleAt), settleConfirmedAt: 日(w.settleConfirmedAt), settleConfirmedById: w.settleConfirmedById, settleById: w.settleById,
       },
-      data: 转库值(r.改前),
+      data: { settleAmount: r.改前.settleAmount, settleCurrency: r.改前.settleCurrency, settleStatus: r.改前.settleStatus, settleSource: r.改前.settleSource, settleById: r.改前.settleById, settleAt: 日(r.改前.settleAt), settleConfirmedById: r.改前.settleConfirmedById, settleConfirmedAt: 日(r.改前.settleConfirmedAt) },
     });
     if (改.count !== 1) throw new Error(`撤回时发现有一行已变，整批回滚：${r.id}`);
     await tx.auditLog.create({
