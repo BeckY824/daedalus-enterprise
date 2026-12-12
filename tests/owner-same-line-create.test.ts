@@ -83,8 +83,9 @@ describe("受线管的线（豁免名单一处）", () => {
       d: { 角色们: ["marketing_mgr"], line: "内贸" }, e: { 角色们: ["channel_ops"], line: "外贸" }, j: { 角色们: ["channel_ops"], line: null }, f: { 角色们: ["marketing_mgr", "sales"], line: "外贸" },
       k: { 角色们: ["project_ops"], line: "内贸" }, l: { 角色们: ["project_ops", "coach"], line: "外贸" }, m: { 角色们: ["project_ops"], line: null },
       g: { 角色们: ["director"], line: null }, h: { 角色们: ["sales"], line: null }, i: { 角色们: ["director"], line: "内贸" },
-    }, ["i"]);
-    expect(["a", "b", "c", "d", "e", "f", "g", "h", "i", "j", "k", "l", "m"].map((k) => 受线管的线(o, k))).toEqual(["内贸", "外贸", "内贸", "内贸", "外贸", "外贸", null, null, null, null, "内贸", "外贸", null]);
+      n: { 角色们: ["director", "sales"], line: "内贸" },
+    }, ["i", "n"]);
+    expect(["a", "b", "c", "d", "e", "f", "g", "h", "i", "j", "k", "l", "m", "n"].map((k) => 受线管的线(o, k))).toEqual(["内贸", "外贸", "内贸", "内贸", "外贸", "外贸", null, null, null, null, "内贸", "外贸", null, null]);
   });
   it("话：新建别线点明两条线并给「邀请加入项目组」；暂不分配 / 同线 / 不受管不拦；改成别线话写找系统管理员", () => {
     expect(新建别线话("内贸", "外贸", "客户")).toBe(话);

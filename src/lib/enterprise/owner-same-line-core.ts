@@ -80,10 +80,9 @@ export const 按线管新建的角色: readonly 业务角色[] = ["sales", "sale
 /** 这个人要不要受「不能新建 / 改成别线」管：要 = 他自己的线，不要 = null */
 export function 受线管的线(org: 组织, userId: string): 线名 | null {
   const m = org.成员.get(userId);
-  if (!m || !是业务线(m.line)) return null;
-  const 兼销售 = m.角色们.some((r) => 按线管新建的角色.includes(r));
-  const 条线总管理 = m.角色们.includes("director") && !是系统管理员of(org, userId);
-  return 兼销售 || 条线总管理 ? m.line : null;
+  if (!m || !是业务线(m.line) || 是系统管理员of(org, userId)) return null; // 系统管理员兼了别的角色也不管
+  const 受管 = m.角色们.some((r) => r === "director" || 按线管新建的角色.includes(r));
+  return 受管 ? m.line : null;
 }
 
 /** 新建别线的客户 / 项目被拦的话（对象线是「暂不分配」/ 空 = 不拦） */

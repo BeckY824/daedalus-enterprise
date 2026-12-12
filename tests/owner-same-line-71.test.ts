@@ -3,6 +3,7 @@
  * 顺序（各入口一致）：71 先（角色不在 销售 / 渠道运营 / 项目运营 → 「你的角色不能新建客户…」），70 后（角色够了、线不对 → 「你是X，不能新建Y客户…」）。
  * 开关关着时只剩 70。编辑名下客户不过 71（只管新建），只过 70 的「改成别线」。数据全是编的，不依赖真实今天。
  */
+import { 北京日期 } from "./helpers/beijing-date";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({ user: { id: "", name: "", email: "", role: "SALES", title: "", avatar: null as string | null } }));
@@ -46,7 +47,7 @@ const 客户入参 = (u: 人, 名: string, 线: string | null, 补: Record<strin
   name: 名, phone: 新号(), school: null, grade: null, major: null, followStatus: "待跟进", decisionStatus: "了解中", expectedSignAt: null, remark: null,
   salesOwnerId: u.id, channelId: null, referrerCustomerId: null, touchpoint: "公司资源", 企业资料: { bizLine: 线 }, ...补,
 });
-const 跟进 = { type: "PHONE", content: "电话聊了需求", occurredAt: new Date().toISOString(), 节点: "潜客培育", 明确回复: false };
+const 跟进 = { type: "PHONE", content: "电话聊了需求", occurredAt: `${北京日期()} 00:00`, 节点: "潜客培育", 明确回复: false };
 const 向导入参 = (u: 人, 名: string, 客户线: string | null, 项目线: string) => ({
   客户: 客户入参(u, 名, 客户线), 联系人: { name: "王经理", position: "采购", phone: 新号() },
   项目: { name: "一期", amount: 0, currency: "CNY", ownerId: u.id, 业务线: 项目线 }, 跟进,
@@ -153,6 +154,8 @@ describe("内贸市场成员建「暂不分配」客户、地址在国外、选�
     await 开自动分配();
     const 前 = await 行数();
     expect(错(await 以(内市场, () => 建档向导(向导自动(内市场, "标外贸", "外贸"))))).toBe(内贸拒外贸客户);
+    // 页面带项目时不交客户业务线（null）：没明确选「暂不分配」，按地址自动定到外贸的照样拦（E-1247 选 B）
+    expect(错(await 以(内市场, () => 建档向导(向导自动(内市场, "没选线", null))))).toBe(内贸拒外贸客户);
     expect(错(await 以(内市场, () => 建档向导(向导自动(内市场, "手选外贸", "暂不分配", { 分配方向: "外贸" }))))).toBe(内贸拒外贸项目);
     expect(await 行数()).toEqual(前);
   });
