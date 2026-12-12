@@ -487,27 +487,29 @@ describe("四、预计成交金额只读、合并、补底价提醒、财务不�
     const 列 = async (表: string, u: 人) => {
       await 跑("list_projects", {}, u); // 先暖一下可见范围缓存
       const r = (await 跑("query_records", { 表 }, u)).data as { 结果?: Record<string, unknown>[] };
-      return (r.结果 ?? []).map((x) => x["projectId"] ?? x["所属项目"]);
+      // 提成表的「所属项目」列出的是项目名（不是 id）
+      return (r.结果 ?? []).map((x) => x["所属项目"]);
     };
     for (const 开着 of [true, false]) {
       await 开(开着);
       for (const 表 of ["提成", "提成分配"]) {
         expect(await 列(表, 财务), `财务 ${表} 开关 ${开着}`).toEqual([]);
-        expect(await 列(表, 管), `管 ${表} 开关 ${开着}`).toContain(项目id);
+        expect(await 列(表, 管), `管 ${表} 开关 ${开着}`).toContain("编造订单一");
       }
     }
   });
 });
 
 describe("五、留痕文字、动作名登记", () => {
-  it("历史变更里的文字：填 / 确认 / 撤销 / 退出，都不带提成金额", () => {
+  it("历史变更里的文字：有权看钱的人（可见 = 金额 + 底价）才出结算金额；填 / 确认 / 撤销 / 退出，都不带提成金额", () => {
+    const 全见 = { 金额: true, 底价: true };
     const 叫 = (id: string | null) => (id ? "某人" : null);
-    const 填文 = 结算历史文({ action: "settle-fill", detail: JSON.stringify({ 改前: { 结算金额: null, 币种: null, 已开票金额: null, 底价: null }, 改后: { 结算金额: 110000, 币种: "CNY", 已开票金额: 30000, 底价: 80000 }, 负责人: "x" }) }, 叫);
+    const 填文 = 结算历史文({ action: "settle-fill", detail: JSON.stringify({ 改前: { 结算金额: null, 币种: null, 已开票金额: null, 底价: null }, 改后: { 结算金额: 110000, 币种: "CNY", 已开票金额: 30000, 底价: 80000 }, 负责人: "x" }) }, 叫, 全见);
     expect(填文.文).toBe("填结算（待确认）");
     expect(填文.因.join("；")).toContain("110,000 CNY");
     expect(填文.因).toContain("负责人 某人");
-    expect(结算历史文({ action: "settle-confirm", detail: JSON.stringify({ 改后: { 结算金额: 110000, 币种: "CNY" }, 固定了提成: true }) }, 叫)).toMatchObject({ 文: "确认结算", 因: ["结算金额 110,000 CNY", "提成已按它固定"] });
-    expect(结算历史文({ action: "settle-revoke", detail: JSON.stringify({ 原因: "填错", 退回提成: 1 }) }, 叫)).toMatchObject({ 文: "撤销结算确认", 因: ["原因：填错", "因这次确认固定的提成已退回"] });
+    expect(结算历史文({ action: "settle-confirm", detail: JSON.stringify({ 改后: { 结算金额: 110000, 币种: "CNY" }, 固定了提成: true }) }, 叫, 全见)).toMatchObject({ 文: "确认结算", 因: ["结算金额 110,000 CNY", "提成已按它固定"] });
+    expect(结算历史文({ action: "settle-revoke", detail: JSON.stringify({ 原因: "填错", 退回提成: 1 }) }, 叫, 全见)).toMatchObject({ 文: "撤销结算确认", 因: ["原因：填错", "因这次确认固定的提成已退回"] });
     expect(结算历史文({ action: "settle-exit", detail: "{}" }, 叫).文).toContain("退回待确认");
     expect(结算历史文({ action: "settle-fill", detail: "坏的" }, 叫).文).toBe("填结算（待确认）");
   });
