@@ -17,8 +17,8 @@ import { 企业版只用项目 } from "./enterprise/project-only";
 import { 项目算哪个渠道 } from "./enterprise/channel-stats";
 import { 渠道不进分组统计 } from "./enterprise/channel-main-core";
 import { 不算补建, 留痕不算历史分析, 并条件 } from "./project/system-created";
-import { 合计金额, 合计金额列of, type 带金额的项目 } from "./project/order-amount";
-import { 结算开着 } from "./project/settle-switch";
+import { 合计金额, 合计金额列of, type 带金额的项目 } from "@/lib/project/order-amount";
+import { 结算开着 } from "@/lib/project/settle-switch";
 
 function dateWhere(field: string, spec: QuerySpec) {
   const cond: Record<string, Date> = {};

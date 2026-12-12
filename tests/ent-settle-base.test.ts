@@ -297,8 +297,8 @@ describe("静态守卫：直接读 contractAmount 的文件，新增的必须经
     "src/lib/enterprise/channel-stats-db.ts": { 处: 2, 因: "取渠道底 select（随开关带结算三列，合计走 合计金额）；渠道投入表 amount 不是项目金额" },
     "src/lib/agent/tools.ts": { 处: 9, 因: "签约记录 / 回款表 amount 不是项目金额（6 处）；创建人遮钱列名单；list_projects select 随开关带结算三列；创建人只读遮钱（含结算三列）" },
     "src/lib/project/commission-db.ts": { 处: 2, 因: "固定实际提成的 select 与参数类型：固定时的成交金额口径归 C 单（加「已确认」门），读卡已走 订单展示金额含来源" },
-    "src/lib/project/review-card.ts": { 处: 1, 因: "复盘卡 select：amount 与 订单金额列of(开) 并列，开着时金额走展示金额并标来源，关着仍是预计成交金额" },
     "src/lib/project/list.ts": { 处: 5, 因: "后筛候选 / 取全 select（随开关带结算三列）、流失拆列（线索阶段，不是订单展示）、创建人遮钱、行映射（开着才带结算三列、创建人只读置空）" },
+    "src/lib/report-run.ts": { 处: 2, 因: "签约表 contract.amount（团队版，不是项目金额）一处；企业版按项目的 select 里 amount 与 合计金额列of(开) 并列，开着时金额走统一取法（期间口径不变）" },
     "src/lib/project/board.ts": { 处: 1, 因: "卡片类型声明" },
     "src/lib/review/metrics.ts": { 处: 4, 因: "回款：应收 = 合同金额 − 已回款，是回款口径不是展示金额；第二刀回款凭证上线后再议是否改按结算（B 单定：第一刀不接，需总控 / Even 确认）" },
   };

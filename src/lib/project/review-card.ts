@@ -238,7 +238,7 @@ async function 生成(projectId: string, userId: string): Promise<复盘结果> 
   return 以谁的身份(我.id, async () => {
     const 项目 = await prisma.project.findFirst({
       where: { id: projectId, deletedAt: null },
-      select: { id: true, name: true, node: true, amount: true, ...订单金额列of(结算开着()), nextStepText: true, createdAt: true, customerId: true, contactId: true, ...权限项目选 },
+      select: { id: true, name: true, node: true, ...订单金额列of(结算开着()), nextStepText: true, createdAt: true, customerId: true, contactId: true, ...权限项目选 },
     });
     if (!项目) return 无权;
     const 会话人: SessionUser = { id: 我.id, name: 我.name, email: 我.email, role: 我.role, title: 我.title, avatar: 我.avatar };
