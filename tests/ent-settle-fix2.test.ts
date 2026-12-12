@@ -35,10 +35,7 @@ const 造人 = async (key: string, name: string, role: string, bizRole: string |
 };
 const 以 = <T,>(u: 人, fn: () => Promise<T>): Promise<T> => { mocks.user = { ...u }; return 以谁的身份(u.id, fn); };
 const 读项目 = () => prisma.project.findUniqueOrThrow({ where: { id: 项目id } });
-const 读提成 = () => prisma.entCommission.findUnique({ where: { projectId: 项目id } });
-const 日志 = (动作?: string[]) => prisma.auditLog.findMany({ where: { entity: "Project", entityId: 项目id, action: { in: 动作 ?? [...结算动作们] } }, orderBy: { at: "asc" } });
 const 开 = async (on: boolean) => { await 写能力开关("finance-mgmt", on); };
-const 补底价 = (u: 人, v: number | null, 分 = 8) => 以(u, () => 存项目底价(u, 项目id, v, 时(分)));
 
 let 项目id = "";
 const 原开票财务 = [...开票列表财务];

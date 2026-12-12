@@ -3527,7 +3527,7 @@ describe("完成节点：补齐必填后点一次就推进", () => {
 
 /* 金额第一刀·界面（1212A-67D）：详情页「合同与财务」订单阶段的结算块。数据都是编的；固定时钟不涉及（只看渲染和点击） */
 describe("结算块（财务管理）", () => {
-  type 摆参 = { 结算?: object; 提成?: object; 底价提示?: object | null };
+  type 摆参 = { currency?: string; contractCurrency?: string; 结算?: object | undefined; 提成?: object; 底价提示?: object | null };
   const 结算基 = { 订单: true, 金额: 1341200, 币种: "CNY", 状态: "待确认", 确认人: null, 确认于: null, 已开票金额: 610000, 已开票币种: "CNY", 开票比: 45.5, 底价: { 值: 1000000, 币种: "CNY", 已固定: false }, 能填: true, 能撤销: false };
   // 成交钱要有（真数据一定有）：没有它整个「合同与财务」组不摆；合同金额填一个，免得整组折起来
   const 成交钱 = { contractAmount: 1000, contractCurrency: "CNY", depositAmount: null, depositCurrency: null, dealDemand: null, brokerFee: null, otherFee: null };

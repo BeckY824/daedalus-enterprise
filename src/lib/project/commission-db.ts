@@ -9,7 +9,7 @@
  *   - 看提成卡：上面这些人 + 已进组的组员 + 管理员（只读）+ 负责人的直属上级、虚线上级
  * 不是企业版：每个动作直接拦、一行不写；读一律 null；赢单挂钩什么都不做
  */
-import { 结算底价名, 原底价名 } from "./settle-names";
+import { 底价名, 结算底价名 } from "./settle-names";
 import { randomUUID } from "node:crypto";
 import { 金额 as 金额格式 } from "@/lib/currency";
 import type { Prisma } from "@/generated/prisma";
@@ -25,7 +25,6 @@ import { 是交付 } from "./nodes";
 import { 只读按线, 管理员看全部, 只读角色, 是总管理, 是系统管理员, 是教练, 只看的人, 能看全部, 能编辑项目, 是看不到提成的财务, 能填结算 } from "@/lib/enterprise/permissions";
 import { 订单展示金额, 订单金额列, 订单金额列of, 结算金额列, 结算状态值 } from "./order-amount";
 import { 结算开着 } from "./settle-switch";
-import { 底价名, 结算底价名 } from "./settle-names";
 import { 看全部, 结算写 } from "@/lib/team-scope";
 import { 订单底价由财务话, 填数对不上话, 退出订单结算动作 } from "./settle-words";
 import {
