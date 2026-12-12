@@ -144,7 +144,7 @@ async function 恢复一条(t: 软删表名, id: string, 操作人 = ""): Promis
 }
 
 /** 恢复那笔提交之后才办的后续（负责人去向、潜客培育、三态重算）；这些都不会让恢复失败。查重捞回整批提交后逐条调 */
-async function 恢复后续(t: 软删表名, id: string, r: { ok: true; 连带: number; customerId: string | null; 留原负责人?: string }, 操作人 = ""): Promise<结果<恢复了>> {
+async function 恢复后续(t: 软删表名, id: string, r: { ok: true; 连带: number; customerId: string | null; 留原负责人?: string; 进了待分配?: true }, 操作人 = ""): Promise<结果<恢复了>> {
   let 停用负责人: 恢复了["停用负责人"];
   if (t === "Customer" && 企业版()) {
     // P-删-06：原负责人已停用 → 清空负责人进客户公海（例外留在他名下）。恢复那笔提交了再办，pool-link 引着 project/db、project/db 引着本文件，按需取
@@ -165,9 +165,9 @@ async function 恢复后续(t: 软删表名, id: string, r: { ok: true; 连带: 
 }
 
 /** 停用负责人：恢复的是客户、原负责人已停用时才有（P-删-06），进了公海没有、原负责人是谁，调用方发通知用 */
-export type 恢复了 = { 连带: number; customerId: string | null; /** 恢复项目时没跟客户现负责人走的原因（跨线，1212A-70f），没有 = 缺省 */ 留原负责人?: string; 停用负责人?: { 原: string; 进了公海: boolean; 没进原因?: string[] } | null };
+export type 恢复了 = { 连带: number; customerId: string | null; /** 恢复项目时没跟客户现负责人走的原因（跨线，1212A-70f），没有 = 缺省 */ 留原负责人?: string; /** 恢复项目时进了待分配（原负责人已停用 + 别线 + 线索阶段，1212A-70i）：调用方提醒能分配的人 */ 进了待分配?: true; 停用负责人?: { 原: string; 进了公海: boolean; 没进原因?: string[] } | null };
 
-async function 只恢复(t: 软删表名, id: string, 操作人 = "", 外事务?: Tx): Promise<结果<{ 连带: number; customerId: string | null; 留原负责人?: string }>> {
+async function 只恢复(t: 软删表名, id: string, 操作人 = "", 外事务?: Tx): Promise<结果<{ 连带: number; customerId: string | null; 留原负责人?: string; 进了待分配?: true }>> {
   // 客户状态跟着项目算：项目回来了（单条或随客户连带）要重算，开关事务外读
   const 状态开 = (t === "Customer" || t === "Project") && (await 客户状态自动());
   // P-删-09：企业版单条恢复项目跟客户现负责人走（project/db 引着本文件，转让痕按需取，免得互相引用）
@@ -223,7 +223,8 @@ async function 只恢复(t: 软删表名, id: string, 操作人 = "", 外事务?
       await 分到人补底价提醒(tx, [id]); // E-797
       await 记转让(tx, 改归.p, 操作人 || 改归.到, 改归.从 || null, 改归.到, "transfer", "从回收站恢复，跟客户现负责人");
     }
-    if (跨线留原?.待分配) await tx.project.updateMany({ where: { id, phase: "线索", result: null, pooledAt: null }, data: { awaitAssignAt: new Date() } });
+    let 进了待分配 = false;
+    if (跨线留原?.待分配) 进了待分配 = (await tx.project.updateMany({ where: { id, phase: "线索", result: null, pooledAt: null }, data: { awaitAssignAt: new Date() } })).count > 0;
     let 连带 = 0;
     if (t === "Customer") {
       for (const x of 客户连带) 连带 += (await 看全部(() => 表(tx, x).updateMany({ where: { customerId: id, deletedAt: 时刻 }, data: { deletedAt: null } }))).count;
@@ -233,7 +234,7 @@ async function 只恢复(t: 软删表名, id: string, 操作人 = "", 外事务?
     if (t === "Customer" && 企业版()) await 捞回客户号落主联系人(tx, customerId);
     if (t === "Customer" || t === "FollowUp") await 重算最近跟进(tx, customerId);
     await 跟着项目重算(tx, 状态开, [customerId]);
-    return { ok: true as const, 连带, customerId, ...(跨线留原 ? { 留原负责人: 跨线留原.话 } : {}) };
+    return { ok: true as const, 连带, customerId, ...(跨线留原 ? { 留原负责人: 跨线留原.话 } : {}), ...(进了待分配 ? { 进了待分配: true as const } : {}) };
   });
   // 外事务（查重捞回整批一个事务）：不在这里忘范围，整批提交后由调用方办
   if (外事务) return 办(外事务);

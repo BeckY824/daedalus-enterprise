@@ -72,6 +72,8 @@ import { 认渠道触点, 渠道触点们, 新建来源还差 } from "@/lib/ente
 import { 指定问题 } from "@/lib/enterprise/assign-eta";
 import { 新建指定方向挡 } from "@/lib/enterprise/assign-direction-pick";
 import { 新建跨线问题, 新建别线问题 } from "@/lib/enterprise/owner-same-line-new";
+import { 客户跨线问题 } from "@/lib/enterprise/owner-same-line";
+import { 标签相反话 } from "@/lib/enterprise/owner-same-line-core";
 import { 记这个项目的自动推进, 客户存了推项目 } from "@/lib/project/auto-advance";
 import { 记新建指定分配 } from "@/lib/enterprise/direct-assign";
 import { 分给你通知, 项目分给你通知, 验证待办通知, 邀请通知, 入组申请通知, 入组申请结果通知, 转项目通知, 卡点发布通知, 项目被删通知, 项目放回公海通知, 市场改分通知 } from "@/lib/enterprise/notice-sources";
@@ -243,6 +245,7 @@ export async function 建档向导(输入: 建档向导输入) {
           // 分配方向（11-18）：人在界面上改过就按改的（只认内贸 / 外贸）；没改按 客户区域 → 项目所在地 → 电话 → 本人事业部；都判不出 = 不记线、两条线都算
           const 向 = 认分配方向(input.项目?.分配方向);
           if (!向.ok) return { ok: false as const, error: 向.error };
+          { const 客标 = 认业务线(input.客户.企业资料?.bizLine); if (向.线 && (客标 === "内贸" || 客标 === "外贸") && 客标 !== 向.线) return { ok: false as const, error: 标签相反话(客标) }; } // 1212A-70i：手选方向和客户标的线相反 = 拒，什么都不写
           建档方向 = 向.线 ? { 线: 向.线, 来源: "手动" } : 默认分配方向({
             客户: input.客户.企业资料 ?? null, 项目: 好.企业.所在地 ?? null, 号们: 向导号们(input), 本人线: await 本人线of(组织, me.id), 标签线: input.客户.企业资料?.bizLine,
           });
@@ -331,6 +334,7 @@ export async function 建档向导(输入: 建档向导输入) {
     const 向导 = 向导接着建(me, 好, 建了, 清历史隐藏标记, 记重复标记, async (名, 原) => (await 新项目起点(名, { 原节点: 原 })).node);
     // 企业版客户状态跟着项目算（cust-status-auto-db.ts）：开关事务外读，建好项目后在同一笔事务里算
     const 状态开 = 企 && (await 客户状态自动());
+    const 线组织 = 转客户 ? await 读组织() : null; // 1212A-70i：组织在事务外读好传入
     // 这笔事务只写刚建的这个客户和它名下的东西，放开范围（11-05 bug）：
     // 指定给别人时，客户一建好在我这儿就可能是只读的（市场成员建的、负责人不是我），
     // 后面写「最后跟进时间」、联系号码、客户状态会被范围拦下，整笔回滚
@@ -344,7 +348,14 @@ export async function 建档向导(输入: 建档向导输入) {
       await 向导(tx, customerId);
       await 落市场判定(tx, 市场判.判, { projectId: 建了.projectId!, userId: me.id, at: new Date() });
       // 客户先落在我名下（下面 saveCustomer 那一格）；市场指定给销售才转过去
-      if (转客户) await 转客户给销售(tx, customerId, me.id, 好.项目.ownerId, me.id, 分配?.名 ?? "指定分配");
+      if (转客户) {
+        // 1212A-70i：客户一起转过去，客户的线也要和接手人同线（客户自己选的线可能和项目线不一样；判线和写入同一事务，不过整笔回滚）。
+        // 客户没标线又在市场手里的，按这次项目的线判
+        const 向线 = 好.企业?.业务线 === "内贸" || 好.企业?.业务线 === "外贸" ? 好.企业.业务线 : null;
+        const 客跨线 = await 客户跨线问题(好.项目.ownerId, [customerId], tx, 线组织, undefined, 向线);
+        if (客跨线) throw new 整批超上限(客跨线);
+        await 转客户给销售(tx, customerId, me.id, 好.项目.ownerId, me.id, 分配?.名 ?? "指定分配");
+      }
       // 市场指定给销售：刚建的项目停在潜客培育的进线索验证（审核 11-18，market-assign-node.ts）
       if (转客户) await 市场分配进线索验证(tx, [建了.projectId], 好.项目.ownerId, me.id);
       for (const 号 of 联号) await 记号码(tx, { 刚建的: customerId }, 建了.contactId ?? null, 号);

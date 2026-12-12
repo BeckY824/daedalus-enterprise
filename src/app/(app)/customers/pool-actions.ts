@@ -663,15 +663,16 @@ async function 分配公海内(ids: string[], userId: string, 带待办?: boolea
   // T-0226：公海里的客户 / 项目一分出去就是已分出，负责人只能是销售
   const 非销售 = (await 客户分出后只能销售(给.id, ids, prisma, undefined, true)) ?? (await 项目分出后只能销售(给.id, 项目们, prisma, undefined, true));
   if (非销售) return { ok: false, error: 非销售 };
-  // 1212A-70：公海分配（指定给某人）不跨业务线当负责人；公海领取（自己领、重复客户领取）本件不拦，仍由 enterprise.pool_by_line 开关管
-  const 跨线 = (await 客户跨线问题(给.id, ids, prisma, org)) ?? (await 项目跨线问题(给.id, 项目们, prisma, org));
-  if (跨线) return { ok: false, error: 跨线 };
   if (!ids.length && !项目们.length) return { ok: true, updated: 0, unchanged: 0, 没权限: 0 };
   // 销管、条线总管理只能分本业务线的（P-公海-07）：混了别线的整批不分
   const 别线 = await 公海按线拦(prisma, me, org, { 客户: ids, 项目: 项目们 }, "分配");
   if (别线) return { ok: false, error: 别线 };
   const 移交中 = await 移交中不能领(ids, "分");
   if (移交中) return { ok: false, error: 移交中 };
+  // 1212A-70：公海分配（指定给某人）不跨业务线当负责人；公海领取（自己领、重复客户领取）本件不拦，仍由 enterprise.pool_by_line 开关管。
+  // 放在「只能分本线的」「移交中」两道之后（1212A-70i）：看不到的客户不能从这句提示里知道客户名
+  const 跨线 = (await 客户跨线问题(给.id, ids, prisma, org)) ?? (await 项目跨线问题(给.id, 项目们, prisma, org));
+  if (跨线) return { ok: false, error: 跨线 };
   // E-926 二：公海转回冷却（先回收暂停——上面 公海分不给 里——再冷却）。分配是上级操作，经上级 = true；项目行在 在事务里分公海项目们 里逐个挡、各说各的原因
   const 冷却满 = await 客户冷却问题(ids, 给.id, me.id, undefined, true);
   if (冷却满) return { ok: false, error: 冷却满 };

@@ -384,6 +384,7 @@ async function 撤一行(tx: Tx, 源: 来源, 批次Id: string, row: 记的行, 
       if (记录 && (await 带过来对不上(tx, 记录.带走, [row.targetId], String(现值.salesOwnerId)))) throw new 不动(带走对不上话);
       这批.撤回 = { 带走: 记录 };
     }
+    这批.撤回导入 = true; // 1212A-70i：撤回是还原，改负责人不判跨业务线
     await 改(tx, e, row.targetId, 回, 现值, new Date().toISOString(), 这批);
     if (e === "customer") await 删空档案(tx, row.targetId);
     if (e === "followup") {

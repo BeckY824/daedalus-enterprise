@@ -13,6 +13,7 @@ import { 公海名打码 } from "./phone-mask";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 权限组织 } from "./org";
 import type { 组织 } from "./org-core";
+import { 是市场角色, 是销售角色 } from "./permissions";
 import { 同线话, 批不符话, 对象的线, 接手人的线, 只留同线, 改成别线话, 受线管的线, 批分两次交话, type 线名 } from "./owner-same-line-core";
 
 type Db = Prisma.TransactionClient | typeof prisma;
@@ -22,7 +23,11 @@ type Db = Prisma.TransactionClient | typeof prisma;
  * 新线 = 同一次提交里又改了业务线（1212A-70 三）：按提交后的新线判接手人，不按库里旧线（旧线是别线的会被误拦、旧线同线的会漏）。
  * undefined = 这次没改线，按库里的；null / 空 = 改成空，按库里取法也不拦（没有这种提交，保险）
  */
-export async function 客户跨线问题(userId: string, customerIds: readonly string[], db: Db = prisma, org?: 组织 | null, 新线?: string | null): Promise<string | null> {
+/**
+ * 方向线（1212A-70i，总控定）：客户没标线、又在市场成员手里（负责人只有市场角色、没有销售角色）的，客户的线按这次分配 / 建项目的方向判
+ * （项目标的线，没有就按地区），不按市场负责人的线推；方向线是 null（说不清）= 不拦。不传 = 照旧按对象的线取法。
+ */
+export async function 客户跨线问题(userId: string, customerIds: readonly string[], db: Db = prisma, org?: 组织 | null, 新线?: string | null, 方向线?: 线名 | null): Promise<string | null> {
   const o = org === undefined ? await 权限组织() : org;
   if (!o || !customerIds.length) return null;
   const 接 = 接手人的线(o, userId);
@@ -31,7 +36,9 @@ export async function 客户跨线问题(userId: string, customerIds: readonly s
   // 点名第一位不同线的客户（公海里的打码）、写明还有几位同样不符、说清这一批都没有分（1212A-70f，一处生成，各入口共用）
   let 第一话: string | null = null, 第一名 = "", 不符 = 0;
   for (const c of 行们) {
-    const 话 = 同线话(对象的线({ bizLine: 新线 === undefined ? c.bizLine : 新线, ownerId: c.salesOwnerId, 在公海: !!c.pool, 公海前负责人们: c.ownerLogs.map((l) => l.fromOwnerId) }, o), 接, "客户");
+    const 本标 = 新线 === undefined ? c.bizLine : 新线;
+    const 按方向 = 方向线 !== undefined && !c.pool && 本标 !== "内贸" && 本标 !== "外贸" && 本标 !== "暂不分配" && 是市场角色(o, c.salesOwnerId) && !是销售角色(o, c.salesOwnerId);
+    const 话 = 同线话(按方向 ? 方向线 : 对象的线({ bizLine: 本标, ownerId: c.salesOwnerId, 在公海: !!c.pool, 公海前负责人们: c.ownerLogs.map((l) => l.fromOwnerId) }, o), 接, "客户");
     if (!话) continue;
     if (第一话 === null) { 第一话 = 话; 第一名 = 公海名打码(客户显名(c), !!c.pool); }
     不符++;
@@ -52,17 +59,27 @@ export async function 项目跨线问题(userId: string, projectIds: readonly st
   return null;
 }
 
-/** 名下全部：这个人名下的客户 + 项目（没删的）交给 toId */
-export async function 交接跨线问题(toId: string, 范围: { 客户?: readonly string[]; 项目?: readonly string[]; 名下全部?: string }, db: Db = prisma, org?: 组织 | null): Promise<string | null> {
+/**
+ * 名下全部：这个人名下的客户 + 项目交给 toId。项目只取实际会交的那批：没删、没结局、不在公海（和 offboard-db.ts 停用分拣 的 他的项目 同一范围，
+ * 已结束的别线项目不能永久拦住「全部交给」，1212A-70i）。
+ * 名下客户（和 名下全部 二选一）：只取名下客户，项目不判——离职「全部交给」遇到在推的别线项目留在原负责人名下、不整批拒（1212A-70i）。
+ * 还归：只判此刻还归这位交出人的（客户：负责人是他、不在公海；项目：负责人是他、不在公海），交接期间已换人 / 进公海的不判，和确认时「已换人的照旧跳过」同一把尺（1212A-70i）
+ */
+export async function 交接跨线问题(toId: string, 范围: { 客户?: readonly string[]; 项目?: readonly string[]; 名下全部?: string; 名下客户?: string; 还归?: string }, db: Db = prisma, org?: 组织 | null): Promise<string | null> {
   const o = org === undefined ? await 权限组织() : org;
   if (!o) return null;
   let 客户 = [...(范围.客户 ?? [])], 项目 = [...(范围.项目 ?? [])];
-  if (范围.名下全部) {
+  if (范围.名下全部 || 范围.名下客户) {
     const [c, p] = await 看全部(() => Promise.all([
-      db.customer.findMany({ where: { salesOwnerId: 范围.名下全部, deletedAt: null }, select: { id: true } }),
-      db.project.findMany({ where: { ownerId: 范围.名下全部, deletedAt: null }, select: { id: true } }),
+      db.customer.findMany({ where: { salesOwnerId: (范围.名下全部 ?? 范围.名下客户)!, deletedAt: null }, select: { id: true } }),
+      范围.名下全部 ? db.project.findMany({ where: { ownerId: 范围.名下全部, deletedAt: null, pooledAt: null, result: null }, select: { id: true } }) : Promise.resolve([] as { id: string }[]),
     ]));
     客户 = [...客户, ...c.map((x) => x.id)]; 项目 = [...项目, ...p.map((x) => x.id)];
+  }
+  if (范围.还归) {
+    const 谁 = 范围.还归;
+    客户 = (await 分段查([...new Set(客户)], (段) => 看全部(() => db.customer.findMany({ where: { id: { in: 段 }, salesOwnerId: 谁, pool: { is: null } }, select: { id: true } })))).map((x) => x.id);
+    项目 = (await 分段查([...new Set(项目)], (段) => 看全部(() => db.project.findMany({ where: { id: { in: 段 }, ownerId: 谁, pooledAt: null }, select: { id: true } })))).map((x) => x.id);
   }
   return (await 客户跨线问题(toId, 客户, db, o)) ?? (await 项目跨线问题(toId, 项目, db, o));
 }
@@ -101,8 +118,8 @@ export async function 项目目标线(projectId: string, 方向线: 线名 | nul
   // 两个标签都标了又相反：说不清听谁的，不硬分（1212A-70f）
   if (项目线 && 客户线 && 项目线 !== 客户线) return { 线: null, 按库: false, 标签冲突: { 项目: 项目线, 客户: 客户线 } };
   if (项目线) return { 线: 项目线, 按库: false };
-  // 项目没标（空）：用客户的标签（1212A-70f）；项目标了「暂不分配」照旧不拦 / 不自动分
-  if (客户线 && p?.bizLine !== "暂不分配") return { 线: 客户线, 按库: false };
+  // 项目没标（空）：用客户的标签（1212A-70f）；项目标了「暂不分配」：自动分配也先用客户的标签（1212A-70i，不然会连客户一起转到别线），手动指定照旧不拦
+  if (客户线 && (p?.bizLine !== "暂不分配" || 自动)) return { 线: 客户线, 按库: false };
   if (自动) return { 线: 方向线, 按库: false };
   return { 线: null, 按库: p?.bizLine !== "暂不分配" };
 }

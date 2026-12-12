@@ -1,6 +1,7 @@
 "use server";
 
 import { 客户跨线问题 } from "@/lib/enterprise/owner-same-line";
+import { 换成本人话 } from "@/lib/enterprise/owner-same-line-core";
 import { scheduleValue } from "@/lib/schedule-date";
 
 import { 读现值 } from "@/lib/agent/current-values";
@@ -141,7 +142,7 @@ async function 改档案(customerId: string, changes: 一处改动[]): Promise<{
     if (hit.length === 0) return { ok: false, error: `没有叫「${n}」的在职销售` };
     if (hit.length > 1) return { ok: false, error: `有 ${hit.length} 位同事都叫「${n}」，请到档案页手动指定` };
     salesOwnerId = hit[0].id;
-    if (salesOwnerId !== cur.salesOwnerId) { const 跨线 = await 客户跨线问题(salesOwnerId, [customerId]); if (跨线) return { ok: false, error: 跨线 }; } // 1212A-70：首页 AI 改负责人不跨业务线
+    if (salesOwnerId !== cur.salesOwnerId) { const 跨线 = await 客户跨线问题(salesOwnerId, [customerId]); if (跨线) return { ok: false, error: 换成本人话(跨线, salesOwnerId === (await requireUser()).id) }; } // 1212A-70：首页 AI 改负责人不跨业务线
   }
 
   let channelId = cur.channelId;

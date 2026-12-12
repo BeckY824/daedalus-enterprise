@@ -123,8 +123,8 @@ export async function 数转走的项目(ids: string[], 新: string, 除了: str
       const where: Prisma.ProjectWhereInput = { AND: [{ OR: 条件 }, ...(新 ? [{ ownerId: { not: 新 } }] : []), ...没选中] };
       const 同事where: Prisma.ProjectWhereInput = { AND: [{ OR: 同事条件 }, ...没选中] };
       if (别线 && 别线ids.length) {
-        // 同 带走一位 的 留下数：原负责人（公海前负责人 / 现挂的）自己的，或没结局的
-        留别线 += await prisma.project.count({ where: { AND: [本段客户们, 别线, { OR: 段.map((c) => ({ customerId: c.id, OR: [{ ownerId: { in: [主.get(c.id)!, c.salesOwnerId] } }, { result: null }] })) }] } });
+        // 同 带走一位 的 留下数：原负责人（公海前负责人 / 现挂的）自己的、没结局的（四处同一个条件，见 留别线项目条件）
+        留别线 += await prisma.project.count({ where: { AND: [本段客户们, 别线, { OR: 段.map((c) => ({ customerId: c.id, ...留别线项目条件([主.get(c.id)!, c.salesOwnerId]) })) }] } });
       }
       if (带线) {
         const 公海们: Prisma.ProjectWhereInput = { AND: [{ OR: 段.map((c) => ({ customerId: c.id, pooledAt: { not: null } })) }, ...没选中] };
@@ -636,11 +636,19 @@ async function 别线项目们(tx: Prisma.TransactionClient, customerId: string,
   const 判 = await 别线判(tx, 新);
   if (!判) return { 都: new Set(), 留下数: 0 };
   const 们 = await tx.project.findMany({ where: { AND: [{ customerId }, 判] }, select: { id: true, ownerId: true, result: true } });
-  return { 都: new Set(们.map((p) => p.id)), 留下数: 们.filter((p) => 旧们.includes(p.ownerId) || p.result == null).length };
+  return { 都: new Set(们.map((p) => p.id)), 留下数: 们.filter((p) => 算留别线(p, 旧们)).length };
 }
+
+/**
+ * 「另有 N 个别线项目留在原负责人名下」的数法（1212A-70i，四处共用：发起前提示 / 发起回执、离职带走一批、转让预览、转让带走一位）：
+ * 别线项目（别线判：不在公海、没删、项目线和接手人不同）里，只数原负责人自己的、没结局的；同事的、已结束的不算
+ */
+export const 留别线项目条件 = (原负责人们: readonly string[]): Prisma.ProjectWhereInput => ({ ownerId: { in: [...原负责人们] }, result: null });
+export const 算留别线 = (p: { ownerId: string; result: string | null }, 原负责人们: readonly string[]): boolean => 原负责人们.includes(p.ownerId) && p.result == null;
 
 /** 「别线项目」的 where（不在公海、没删、项目线和接手人不同）：真转和预览共用一处。接手人没设线 = null */
 export async function 别线判(db: Pick<Prisma.TransactionClient, "entMember">, 新: string): Promise<Prisma.ProjectWhereInput | null> {
+  if (!企业版()) return null; // 非企业版没有业务线规矩：项目照旧跟着客户走（1212A-70i）
   const 我 = await db.entMember.findUnique({ where: { userId: 新 }, select: { line: true } });
   if (!我 || (我.line !== "内贸" && 我.line !== "外贸")) return null;
   const 另 = 我.line === "内贸" ? "外贸" : "内贸";

@@ -14,6 +14,7 @@ import { 分片, 分段查 } from "../sql-chunk";
 import { 不能当负责人 } from "../owners";
 import { 项目分出后只能销售 } from "./../enterprise/owner-sales-only";
 import { 项目跨线问题, 改成别线问题 } from "./../enterprise/owner-same-line";
+import { 换成本人话 } from "./../enterprise/owner-same-line-core";
 import { 回收暂停问题, 记回收 } from "@/lib/enterprise/recycle-cap";
 import { 项目冷却问题 } from "@/lib/enterprise/return-cooldown-db";
 import { 查完再写 } from "../check-then-write";
@@ -800,7 +801,7 @@ export async function 改项目(me: 谁, projectId: string, patch: 编辑项目�
     // 1212A-70：换负责人不跨业务线（同一次又改了业务线的，按提交后的新线判，不按库里旧线）
     if (好.ownerId !== p.ownerId) {
       const 跨线 = await 项目跨线问题(好.ownerId, [p.id], tx, org, 改线 ? 线 : undefined);
-      if (跨线) return { ok: false as const, error: 跨线 };
+      if (跨线) return { ok: false as const, error: 换成本人话(跨线, 好.ownerId === me.id) };
     }
     // 1212A-70：销售、销售管理、条线总管理不能把项目业务线改成别线（含从暂不分配改过去），找系统管理员
     if (改线 && org) {

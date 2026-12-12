@@ -175,7 +175,7 @@ export async function 建项目(tx: Tx, v: 值表, 现在: string, 业务线?: s
  * 撤回「改进订单」的导入后才不会剩一条没赢单却有实际提成的记录。
  * 撤回导入时作废的待补不复原（线索流失改回 → 撤回 → 结局回到线索流失，待补仍是作废）：与撤培育计划撤回不重建同一种刻意不对称。
  */
-export async function 改项目(tx: Tx, id: string, 改动: 值表, 现值: 值表, 现在: string, 操作人?: string): Promise<void> {
+export async function 改项目(tx: Tx, id: string, 改动: 值表, 现值: 值表, 现在: string, 操作人?: string, 撤回导入 = false): Promise<void> {
   const 有 = (k: string) => k in 改动;
   // 导入 / 同步直接把结局写成交付结清时，不发「提成待判定」提醒（E-566）：提醒只在 lib/project/db.ts 改节点（人在界面上推到交付结清）那一处发，
   // 批量写进来的结清项目不逐个打扰销售管理；已打待判定的项目导入后需要判定，由销售管理在提成卡上选，或按 AI 项目表「提成待判定」列自己查
@@ -190,7 +190,7 @@ export async function 改项目(tx: Tx, id: string, 改动: 值表, 现值: 值�
   if (有("ownerId") && 串(改动.ownerId ?? null) && 串(改动.ownerId ?? null) !== 原.ownerId) {
     const 非销售 = await 项目分出后只能销售(串(改动.ownerId ?? null)!, [id], tx);
     if (非销售) throw new 写不进(非销售);
-    const 跨线 = await 项目跨线问题(串(改动.ownerId ?? null)!, [id], tx); // 1212A-70：导入改项目负责人不跨业务线
+    const 跨线 = 撤回导入 ? null : await 项目跨线问题(串(改动.ownerId ?? null)!, [id], tx); // 1212A-70：导入改项目负责人不跨业务线；撤回导入是还原，不判（1212A-70i）
     if (跨线) throw new 写不进(跨线);
   }
   const 新负责人 = 串(改动.ownerId ?? null) || 公海无负责人; // 撤回、采用原系统改回「没负责人」是空的，别写成字符串 null

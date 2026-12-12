@@ -1,7 +1,7 @@
 import type { Prisma } from "@/generated/prisma";
 import { 建留下判 } from "@/lib/project/carry-stay";
 import { 项目们撤培育计划 } from "@/lib/project/nurture-plan";
-import { 转项目, 不跟着转的提醒, 别线判 } from "@/lib/carry-over-db";
+import { 转项目, 不跟着转的提醒, 别线判, 留别线项目条件 } from "@/lib/carry-over-db";
 import { 离职交接痕, 标接手带来 } from "@/lib/project/carry-tasks";
 import { 记换负责人 } from "@/lib/owner-log-db";
 import { 是将回收提醒 } from "@/lib/project/timeout";
@@ -118,7 +118,7 @@ export async function 离职带走一批客户(
     for (const 片 of 分片(待办们.filter((t) => !是将回收提醒(t.title)).map((t) => t.id))) await 标接手带来(tx, { 待办: 片 }, 从);
     if (带项目) {
       const 只本线 = async (w: Prisma.ProjectWhereInput): Promise<string[]> => (await tx.project.findMany({ where: w, select: { id: true } })).map((p) => p.id).filter((x) => !别线ids.has(x));
-      if (判 && 别线ids.size) 留别线 += (await tx.project.count({ where: { AND: [{ customerId: { in: 段 } }, 判, { OR: [{ ownerId: 从 }, { result: null }] }] } }));
+      if (判 && 别线ids.size) 留别线 += (await tx.project.count({ where: { AND: [{ customerId: { in: 段 } }, 判, 留别线项目条件([从])] } }));
       // 同事负责、正在待分配的：先查（他自己的转完也归接手人，不能混进来）
       const 待分配 = (await tx.project.findMany({ where: { customerId: { in: 段 }, pooledAt: null, awaitAssignAt: { not: null }, ownerId: { notIn: [从, ""] } }, select: { id: true, ownerId: true, customerId: true } })).filter((p) => !别线ids.has(p.id));
       for (const 片 of 分片(await 只本线({ customerId: { in: 段 }, pooledAt: null, ownerId: 从 }))) await 转项目(tx, { id: { in: 片 }, pooledAt: null, ownerId: 从 }, 到, 操作人, true, 离职交接痕);

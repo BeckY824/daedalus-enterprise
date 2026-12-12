@@ -38,5 +38,5 @@ export const 待分配在等: Prisma.ProjectWhereInput = {
  * 当「为什么」往提醒、提示里拼时只要原因本身，不然和后面「线索留在新线索、没有负责人」一句里两种说法（11-21）
  */
 export function 挑不到原因(话: string): string {
-  return 话.replace(/。?(已留在新线索待分配|这条新线索留在原处)，可以手动指派$/, "");
+  return 话.replace(/。?(已留在新线索待分配|这条新线索留在原处)(，可以手动指派)?$/, "");
 }

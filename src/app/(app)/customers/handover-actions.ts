@@ -23,7 +23,7 @@ import { 交接卡点 } from "@/lib/project/blocker";
 import { 带走并记下在事务里 } from "@/lib/carry-over-db";
 import { 交接分出后只能销售 } from "@/lib/enterprise/owner-sales-only";
 import { 交接跨线问题 } from "@/lib/enterprise/owner-same-line";
-import { 留别线话 } from "@/lib/enterprise/owner-same-line-core";
+import { 留别线话, 换成本人话 } from "@/lib/enterprise/owner-same-line-core";
 import { 持有上限起点, 整批核上限, 整批或不做 } from "@/lib/project/db";
 import { 查完再写 } from "@/lib/check-then-write";
 import { 客户有验证中线索 } from "@/lib/project/lead-verify-guard";
@@ -301,7 +301,9 @@ export async function 确认交接(id: string): Promise<结果> {
   }
   // 1212A-70：不跨业务线当负责人——发起后客户 / 项目的线被改了、或接手人的线被改了，在确认这一刻再判；拒了通知发起人，交接留在待确认、线索不丢
   {
-    const 跨线 = await 交接跨线问题(me.id, { 客户: 读ids(h.customerIds), 项目: 读ids(h.projectIds), ...(h.kind === "离职" && h.way === "全部" ? { 名下全部: h.fromUserId } : {}) });
+    // 只判此刻还归交出人的（交接期间已换人 / 进公海的照旧跳过，不拦确认，1212A-70i）；离职「全部」的项目不判，别线在推的留在原负责人名下
+    const 原跨线 = await 交接跨线问题(me.id, { 客户: 读ids(h.customerIds), 项目: 读ids(h.projectIds), ...(h.kind === "离职" && h.way === "全部" ? { 名下客户: h.fromUserId } : {}), 还归: h.fromUserId });
+    const 跨线 = 原跨线 === null ? null : 换成本人话(原跨线, true);
     if (跨线) {
       await notify([...new Set([h.byUserId, h.fromUserId])].filter((u) => u !== me.id), { kind: "交接", title: `${me.name} 现在接不了你发起的${h.kind === "离职" ? "离职交接" : "移交"}（跨业务线）：${跨线}。请改接手人或撤回`, link: "/customers", key: `handover:${h.id}:跨线:${me.id}` }).catch((e) => console.warn("[通知] 跨线拒收没发出：", e));
       return { ok: false, error: `你现在接不了这笔${h.kind === "离职" ? "离职" : ""}交接（${跨线}）；交接还在等确认，已通知发起人改接手人或撤回` };
@@ -403,7 +405,9 @@ export async function 确认交接(id: string): Promise<结果> {
       }
     }
     // 1212A-70f：判线和写入在同一个事务里（了结之前判，挡了一行不写；组织事务外读好）；事务外那道（上面，会通知发起人）是提前拦
-    const 跨线 = org ? await 交接跨线问题(me.id, { 客户: ids, 项目: 读ids(h.projectIds) }, tx, org) : null;
+    // 只判此刻还归交出人的（已换人 / 进公海的下面照旧跳过，不拦确认，1212A-70i）
+    const 原跨线 = org ? await 交接跨线问题(me.id, { 客户: ids, 项目: 读ids(h.projectIds), 还归: h.fromUserId }, tx, org) : null;
+    const 跨线 = 原跨线 === null ? null : 换成本人话(原跨线, true);
     if (跨线) return { 话: `你现在接不了这笔交接（${跨线}）；交接还在等确认，请发起人改接手人或撤回` };
     if (!(await 了结(tx, h.id, "已确认", me))) return null;
     const 起 = await 持有上限起点(tx, 规则, me.id);
@@ -495,7 +499,7 @@ export async function 改接手人(id: string, toUserId: string): Promise<结果
     if (非销售) return { ok: false, error: 非销售 };
   }
   { // 1212A-70：改接手人同样不跨业务线
-    const 跨线 = await 交接跨线问题(toUserId, { 客户: 读ids(h.customerIds), 项目: 读ids(h.projectIds), ...(离职 && h.way === "全部" ? { 名下全部: h.fromUserId } : {}) });
+    const 跨线 = await 交接跨线问题(toUserId, { 客户: 读ids(h.customerIds), 项目: 读ids(h.projectIds), ...(离职 && h.way === "全部" ? { 名下客户: h.fromUserId } : {}), 还归: h.fromUserId });
     if (跨线) return { ok: false, error: 跨线 };
   }
   {

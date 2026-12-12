@@ -10,6 +10,8 @@ import { prisma } from "@/lib/prisma";
 import { 不在了 } from "@/lib/not-there";
 import { 能力 } from "@/lib/capability";
 import { 恢复到停用负责人通知 } from "@/lib/enterprise/notice-sources";
+import { 发待分配提醒 } from "@/lib/enterprise/lead-full-notice";
+import { 权限组织 } from "@/lib/enterprise/org";
 import { 全称或显名, 显名列 } from "@/lib/enterprise/customer-title";
 import {
   回收站列表, 恢复, 彻底删除, 能管回收站, 能彻底删除, 回收站叫法, 软删表,
@@ -46,6 +48,12 @@ export async function 恢复回收站(t: 软删表名, id: string) {
     // P-删-06：原负责人已停用，进了客户公海 / 例外留在他名下，告诉他的直属上级（没有就系统管理员）
     if (r.停用负责人) await 恢复到停用负责人通知(me, [{ id, ...r.停用负责人 }]);
     刷新();
+    // 恢复进了待分配（原负责人已停用 + 别线 + 线索阶段，1212A-70i）：提醒能分配的人，走现有「待分配」提醒，不另造
+    if (r.进了待分配 && t === "Project") {
+      const org = await 权限组织();
+      const 名 = await 名字(t, id);
+      if (org) await 发待分配提醒(org, [{ id, 名 }], me.name, r.留原负责人 ?? "").catch((e) => console.error("[待分配提醒] 没发出去", e));
+    }
     return { ok: true as const, 连带: r.连带, ...(r.留原负责人 ? { 说明: r.留原负责人 } : {}) };
   } catch (e) { return 不在了(e); }
 }

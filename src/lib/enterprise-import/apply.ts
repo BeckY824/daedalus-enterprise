@@ -500,6 +500,8 @@ export type 改的批 = {
    * 那时的导入本来就没带活）。不给 = 正常导入 / 同步 / 恢复，照转让带活
    */
   撤回?: { 带走: 换人带走 | null };
+  /** 1212A-70i：这一笔是整批撤回导入在把改过的格子改回去：把负责人还给原来那位是还原，不判跨业务线（撤销不拦，同撤销自动分配）；导入 / 同步 / 冲突处理照判 */
+  撤回导入?: true;
 };
 
 /**
@@ -603,7 +605,8 @@ export async function 改(tx: Tx, e: 实体, id: string, 改动: 值表, 现值:
       if (!(await 是占位账号(tx, data.salesOwnerId))) {
         const 非销售 = await 客户分出后只能销售(data.salesOwnerId, [id], tx);
         if (非销售) throw new 写不进(非销售);
-        const 跨线 = await 客户跨线问题(data.salesOwnerId, [id], tx); // 1212A-70：导入改负责人也不跨业务线（没改负责人的行不进这里）
+        // 1212A-70：导入改负责人也不跨业务线（没改负责人的行不进这里）；撤回导入是还原，不判（1212A-70i）
+        const 跨线 = 批?.撤回导入 ? null : await 客户跨线问题(data.salesOwnerId, [id], tx);
         if (跨线) throw new 写不进(跨线);
       }
       // 无主客户后来有了负责人（指定默认负责人后再导）就出公海；撤回、采用原系统改回占位账号就回公海。别的原因进公海的不碰
@@ -665,7 +668,7 @@ export async function 改(tx: Tx, e: 实体, id: string, 改动: 值表, 现值:
     }
     return;
   }
-  if (e === "opportunity" && (await 是项目(tx, id))) return 改项目(tx, id, 改动, 现值, 现在, 批?.操作人);
+  if (e === "opportunity" && (await 是项目(tx, id))) return 改项目(tx, id, 改动, 现值, 现在, 批?.操作人, !!批?.撤回导入);
   if (e === "opportunity") {
     const data: Prisma.OpportunityUncheckedUpdateInput = {};
     for (const k of ["name", "stage", "status", "ownerId", "customerId"] as const) if (有(k)) data[k] = String(改动[k]);

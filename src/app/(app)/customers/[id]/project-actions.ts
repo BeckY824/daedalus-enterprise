@@ -40,7 +40,9 @@ import { 有效线索节点, 建档不能过线索验证, 记沟通标记 } from
 import { 记沟通编号 } from "@/lib/project/followup-meta";
 import { 新项目默认值 } from "@/lib/project/proj-fields";
 import { 新项目所在地 } from "@/lib/project/profile-rules";
-import { 持有上限起点, 写前核上限, 整批或不做 } from "@/lib/project/db";
+import { 持有上限起点, 写前核上限, 整批或不做, 整批超上限 } from "@/lib/project/db";
+import { 客户跨线问题 } from "@/lib/enterprise/owner-same-line";
+import { 标签相反话 } from "@/lib/enterprise/owner-same-line-core";
 import { 生效组织规则 } from "@/lib/project/org-rules-store";
 import { 客户存了推项目 } from "@/lib/project/auto-advance";
 import { 客户状态自动, 跟着项目重算 } from "@/lib/enterprise/cust-status-auto-db";
@@ -223,6 +225,7 @@ export async function 给客户建项目(输入: 给客户建项目输入): Prom
       if (!向.ok) return { ok: false, error: 向.error };
       手选方向 = 向.线;
       const 址 = await prisma.customer.findUnique({ where: { id: customerId }, select: { addrCountry: true, addrProvince: true, addrCity: true, addrDistrict: true, bizLine: true } });
+      if (向.线 && (址?.bizLine === "内贸" || 址?.bizLine === "外贸") && 址.bizLine !== 向.线) return { ok: false, error: 标签相反话(址.bizLine) }; // 1212A-70i：手选方向和客户标的线相反 = 拒
       建档方向 = 向.线 ? { 线: 向.线, 来源: "手动" } : 默认分配方向({ 客户: 址, 项目: 地.值, 号们: await 客户号们(customerId), 本人线: await 本人线of(org, me.id), 标签线: 址?.bizLine });
       业务线 = 建档方向.线;
     } else {
@@ -286,6 +289,12 @@ export async function 给客户建项目(输入: 给客户建项目输入): Prom
       // 事务里再判一次；转走后我可能就看不到这位客户了，这一段放开范围（同 分项目给）
       const 现客户 = 指定给别人 ? await 读客户(tx) : null;
       const 转这位 = !!现客户 && 算市场转客户(org, 现客户, 项目.ownerId);
+      // 1212A-70i：判出要把客户一起转过去，客户的线也要和接手人同线（判线和写入在同一事务；不过 = 整笔不建）。
+      // 客户没标线又在市场手里的，按这次项目的线判，不按市场负责人的线推
+      if (转这位) {
+        const 跨线 = await 客户跨线问题(项目.ownerId, [customerId], tx, org, undefined, 业务线 === "内贸" || 业务线 === "外贸" ? 业务线 : null);
+        if (跨线) throw new 整批超上限(跨线);
+      }
       if (项目.ownerId !== me.id) {
         // 新建的是线索阶段，算 1 个（仅记录用的不占持有数，算 0 个，X-147 待定 5）；市场转客户时客户上同事待分配的项目随客户一起进手，照接待分配一起数。
         // 市场自己的项目跟着客户走不算（同接待分配），所以写之前数、只数这两样（写前核上限）
