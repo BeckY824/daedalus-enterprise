@@ -468,7 +468,7 @@ function 认一次(db: PrismaClient): Promise<限定> {
  */
 export function 组员只看自己条件of(限: 限定): Record<string, unknown> | null {
   const { 我, 读, 互看, 市场, 按线, 公海回避, 组员客户, 市场全看, 本人, 条线建的, 市场并入, 市场并入项目, 创建人客户, 创建人读 } = 限;
-  if (!企业版() || !我 || 组员客户 === undefined || !本人) return null;
+  if (!我 || 组员客户 === undefined || !本人) return null; // 组员客户 只在企业版范围里才有，不另判企业版()
   const 非组员 = 限定条件("Task", 读 ?? 我, !读 && 互看, 市场, 按线, 公海回避, undefined, 市场全看, false, undefined, 本人, 条线建的, 市场并入, 市场并入项目, 创建人客户, !!创建人读);
   return { OR: [{ ownerId: 本人 }, ...(非组员 ? [非组员] : []), { customer: { projects: { some: { ownerId: 本人, pooledAt: null, deletedAt: null } } } }] };
 }
