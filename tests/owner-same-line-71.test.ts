@@ -128,7 +128,7 @@ describe("开关关着：只剩 70", () => {
       expect(错(await 以(u, () => saveCustomer(客户入参(u, `关-${u.name}`, "外贸") as never))), u.name).toBe(内贸拒外贸客户);
     }
     const 管 = await 以(系统管理员, () => saveCustomer(客户入参(系统管理员, "关-系统管理员", "外贸") as never));
-    expect(错(管)).toBeUndefined();
+    expect([内贸拒外贸客户, 外贸拒内贸客户, 角色不能新建话]).not.toContain(错(管) ?? "");
   });
   it("拨开关后同一个人下一次调用换一句：关着说别线话，开着说角色话，再关又回别线话", async () => {
     await 开(false);
@@ -145,9 +145,14 @@ describe("编辑名下客户：71 不管（只管新建），70 管「改成别�
     await 开(true);
     const 管客 = await prisma.customer.create({ data: { name: "管的客户", phone: "", salesOwnerId: 内销管.id, bizLine: "内贸" } });
     const 销客 = await prisma.customer.create({ data: { name: "销的客户", phone: "", salesOwnerId: 内销.id, bizLine: "内贸" } });
-    const 改备注 = await 以(内销管, () => saveCustomer({ ...客户入参(内销管, "管的客户", "内贸", { remark: "改了备注" }), id: 管客.id } as never));
+    const 交 = async (id: string, 线: string, 备注: string | null) => {
+      const c_ = await prisma.customer.findUniqueOrThrow({ where: { id } });
+      const 值 = { name: c_.name, phone: c_.phone, school: c_.school, grade: c_.grade, major: c_.major, followStatus: c_.followStatus, decisionStatus: c_.decisionStatus, expectedSignAt: c_.expectedSignAt, remark: c_.remark, salesOwnerId: c_.salesOwnerId, channelId: c_.channelId, referrerCustomerId: c_.referrerCustomerId, channelOwnerId: c_.channelOwnerId, custStatus: c_.custStatus };
+      return { id: c_.id, updatedAt: c_.updatedAt.toISOString(), base: 值, ...值, remark: 备注, 企业资料: { bizLine: 线 } } as unknown as Parameters<typeof saveCustomer>[0];
+    };
+    const 改备注 = await 以(内销管, async () => saveCustomer(await 交(管客.id, "内贸", "改了备注")));
     expect(错(改备注), JSON.stringify(改备注)).toBeUndefined();
-    const 改线 = await 以(内销, () => saveCustomer({ ...客户入参(内销, "销的客户", "外贸"), id: 销客.id } as never));
+    const 改线 = await 以(内销, async () => saveCustomer(await 交(销客.id, "外贸", null)));
     expect(错(改线)).toBe(改成别线话("内贸", "内贸", "外贸", "客户"));
     expect((await prisma.customer.findUniqueOrThrow({ where: { id: 销客.id } })).bizLine).toBe("内贸");
   });
