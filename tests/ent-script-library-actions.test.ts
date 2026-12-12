@@ -34,7 +34,7 @@ const 设开关 = async (m: Record<string, string>) => {
   await 载入能力开关();
 };
 const 作为 = async <T,>(k: string, f: () => Promise<T>) => {
-  登录.user = { id: 人们[k].id, name: 人们[k].name, email: `${k}@x.com`, role: k === "admin" || k === "director" ? "ADMIN" : "SALES", title: "", avatar: null };
+  登录.user = { id: 人们[k].id, name: 人们[k].name, email: `${k}@x.com`, role: k === "admin" || k === "director" || k === "lineDir" ? "ADMIN" : "SALES", title: "", avatar: null };
   return f();
 };
 const 星 = () => raw.entRecordingStar.findUnique({ where: { attachmentId: 录音 } });
@@ -47,9 +47,10 @@ beforeEach(async () => {
   清能力缓存();
   vi.stubEnv("CRM_ENTERPRISE", "1");
   还原 = 注入授权读取(() => ({ 状态: "缺失", 原因: "无" }));
-  for (const r of ["director", "sales_mgr", "sales", "admin", "other"] as const) {
-    const u = await raw.user.create({ data: { email: `sa-${r}`, name: `名-${r}`, title: "", role: r === "director" || r === "admin" ? "ADMIN" : "SALES", password: "x" } });
-    await raw.entMember.create({ data: { userId: u.id, bizRole: r === "other" ? "sales" : r } });
+  // director = 没设业务线的总管理 = 系统管理员；admin = 只读管理员；lineDir = 设了业务线的总管理（条线总管理）
+  for (const r of ["director", "sales_mgr", "sales", "admin", "other", "lineDir"] as const) {
+    const u = await raw.user.create({ data: { email: `sa-${r}`, name: `名-${r}`, title: "", role: r === "director" || r === "admin" || r === "lineDir" ? "ADMIN" : "SALES", password: "x" } });
+    await raw.entMember.create({ data: { userId: u.id, bizRole: r === "other" ? "sales" : r === "lineDir" ? "director" : r, line: r === "lineDir" ? "内贸" : null } });
     人们[r] = { id: u.id, name: u.name };
   }
   await raw.entMember.update({ where: { userId: 人们.sales.id }, data: { managerId: 人们.sales_mgr.id } });
@@ -68,14 +69,14 @@ afterEach(() => {
 describe("存话术库名单", () => {
   it("开关关着：系统管理员也被拒，不落库、不写审计", async () => {
     await 设开关({});
-    const r = await 作为("admin", () => 存话术库名单(["director", "sales"]));
+    const r = await 作为("director", () => 存话术库名单(["director", "sales"]));
     expect(r).toMatchObject({ ok: false });
     expect(await raw.setting.count({ where: { key: "enterprise.script_library.roles" } })).toBe(0);
     expect((await 名单审计()).length).toBe(0);
   });
-  it("无权（总管理、销售管理、销售）被拒，不落库、不写审计", async () => {
+  it("无权（只读管理员、条线总管理、销售管理、销售）被拒，不落库、不写审计", async () => {
     await 设开关({ "script-library": "true" });
-    for (const k of ["director", "sales_mgr", "sales"]) {
+    for (const k of ["admin", "lineDir", "sales_mgr", "sales"]) {
       expect(await 作为(k, () => 存话术库名单(["director", "sales"])), k).toMatchObject({ ok: false, error: "只有系统管理员能改谁能用话术库" });
     }
     expect(await raw.setting.count({ where: { key: "enterprise.script_library.roles" } })).toBe(0);
@@ -84,7 +85,7 @@ describe("存话术库名单", () => {
   it("一个都不勾（空 / 全是不认识的角色 / 不是数组）被拒，名单原样", async () => {
     await 设开关({ "script-library": "true" });
     for (const 入 of [[], ["不存在的角色"], null as unknown as string[]]) {
-      expect(await 作为("admin", () => 存话术库名单(入))).toMatchObject({ ok: false, error: "至少选一个角色" });
+      expect(await 作为("director", () => 存话术库名单(入))).toMatchObject({ ok: false, error: "至少选一个角色" });
     }
     expect(await raw.setting.count({ where: { key: "enterprise.script_library.roles" } })).toBe(0);
     expect(await 读话术库角色()).toEqual(话术库默认角色);
@@ -92,12 +93,12 @@ describe("存话术库名单", () => {
   });
   it("系统管理员勾选成功：落库，并写一条前后对照的审计", async () => {
     await 设开关({ "script-library": "true" });
-    expect(await 作为("admin", () => 存话术库名单(["director", "sales", "乱写"]))).toEqual({ ok: true });
+    expect(await 作为("director", () => 存话术库名单(["director", "sales", "乱写"]))).toEqual({ ok: true });
     invalidateSettingsCache();
     expect(await 读话术库角色()).toEqual(["director", "sales"]);
     const 审 = await 名单审计();
     expect(审.length).toBe(1);
-    expect(审[0]).toMatchObject({ action: "update", userId: 人们.admin.id });
+    expect(审[0]).toMatchObject({ action: "update", userId: 人们.director.id });
     expect(审[0].summary).toContain("→");
   });
 });
@@ -107,7 +108,7 @@ describe("不在话术库名单的确认人", () => {
     await 设开关({ "script-library": "true", "recording-star": "true" });
     await 存话术库角色(["director"]); // 名单里没有销售管理
     invalidateSettingsCache();
-    expect(await 作为("other", () => 提名录音(录音, ""))).toEqual({ ok: true });
+    expect(await 作为("sales", () => 提名录音(录音, ""))).toEqual({ ok: true });
     const id = (await 星())!.id;
     expect(await 作为("sales_mgr", () => 存新话术("直接写", "正文", null, "内贸"))).toMatchObject({ ok: false });
     expect(await raw.entScript.count()).toBe(0);
@@ -119,20 +120,22 @@ describe("不在话术库名单的确认人", () => {
 });
 
 describe("撤销提名", () => {
-  it("旁人撤销被拒、状态不变；提名人撤销成功；待确认行的「能撤销」只对提名人 / 系统管理员为真", async () => {
+  it("旁人撤销被拒、状态不变；提名人撤销成功；待确认行的「能撤销」只对提名人 / 系统管理员（没设线的总管理）为真", async () => {
     await 设开关({ "script-library": "true", "recording-star": "true" });
-    expect(await 作为("other", () => 提名录音(录音, ""))).toEqual({ ok: true });
+    expect(await 作为("sales", () => 提名录音(录音, ""))).toEqual({ ok: true });
     const id = (await 星())!.id;
     const org = await 读组织于(raw as never);
     const 可见 = async () => true;
-    const 行 = async (k: string) => (await 查待确认({ id: 人们[k].id, role: k === "admin" || k === "director" ? "ADMIN" : "SALES" }, org, 可见)).find((x) => x.id === id);
-    expect((await 行("other"))?.能撤销).toBe(true);
+    const 行 = async (k: string) => (await 查待确认({ id: 人们[k].id, role: k === "admin" || k === "director" || k === "lineDir" ? "ADMIN" : "SALES" }, org, 可见)).find((x) => x.id === id);
+    expect((await 行("sales"))?.能撤销).toBe(true);
     expect((await 行("sales_mgr"))?.能撤销).toBe(false); // 能确认但不是提名人
-    expect((await 行("admin"))?.能撤销).toBe(true);
+    expect((await 行("director"))?.能撤销).toBe(true);
+    expect((await 行("other"))?.能撤销 ?? false).toBe(false);
     expect(await 作为("sales_mgr", () => 撤销录音提名(id))).toMatchObject({ ok: false });
-    expect(await 作为("sales", () => 撤销录音提名(id))).toMatchObject({ ok: false });
+    expect(await 作为("other", () => 撤销录音提名(id))).toMatchObject({ ok: false });
+    expect(await 作为("admin", () => 撤销录音提名(id))).toMatchObject({ ok: false }); // 只读管理员不是系统管理员
     expect((await 星())?.status).toBe("待确认");
-    expect(await 作为("other", () => 撤销录音提名(id))).toEqual({ ok: true });
+    expect(await 作为("sales", () => 撤销录音提名(id))).toEqual({ ok: true });
     expect((await 星())?.status).toBe("撤销");
   });
 });
