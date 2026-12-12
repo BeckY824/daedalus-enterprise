@@ -25,7 +25,7 @@ export default function RecordingStarButton({ attachmentId }: { attachmentId: st
     let 理由 = "";
     modal.confirm({
       title: "提名这条录音加精？", okText: "提名", cancelText: "取消",
-      content: <><p>确认人听过后会把要点写成话术、放进话术库。</p><Input placeholder="提名理由（选填，不要写电话）" maxLength={100} onChange={(e) => { 理由 = e.target.value; }} /></>,
+      content: <><p>确认人听过后会把要点整理成话术。</p><Input placeholder="提名理由（选填，不要写电话）" maxLength={100} onChange={(e) => { 理由 = e.target.value; }} /></>,
       onOk: async () => {
         const r = await 提名录音(attachmentId, 理由);
         if (!r.ok) { message.error(r.error); throw new Error(r.error); }

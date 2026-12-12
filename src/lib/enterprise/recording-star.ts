@@ -163,7 +163,7 @@ export async function 提名(me: 人, org: 组织 | null, attachmentId: string, 
   if (说.length > 提名理由上限) return { ok: false, error: `提名理由最多 ${提名理由上限} 字` };
   const 有 = await prisma.entRecordingStar.findUnique({ where: { attachmentId } });
   if (有 && 有.status === "待确认") return { ok: false, error: "这条录音已经提名过了，等确认人确认" };
-  if (有 && 有.status === "已确认") return { ok: false, error: "这条录音已经加精、进了话术库" };
+  if (有 && 有.status === "已确认") return { ok: false, error: "这条录音已经加精了" };
   if (有 && 有.status === "驳回") return { ok: false, error: "这条录音提名后被驳回过，不再重复提名" };
   let id: string;
   try {
