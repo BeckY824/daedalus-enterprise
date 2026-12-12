@@ -455,6 +455,11 @@ async function 恢复一条(tx: Tx, t: 回收行, row: 记的行 | null, 碰过:
     if (现值) {
       if (!一致(现值, 改回)) throw new 不动("撤回之后又改过");
       const 写回 = 拣(解<值表>(row.written, {}), 键);
+      // 同撤回那边：填过结算 / 已开票金额（含待确认）的项目，恢复导入也不许把阶段 / 状态带回（会让项目退出订单、退回确认和已固定的提成）；整条留下并写明
+      if (e === "opportunity" && ("stage" in 写回 || "status" in 写回) && (await 是项目(tx, t.targetId))) {
+        const 结 = await tx.project.findUnique({ where: { id: t.targetId }, select: { settleStatus: true, settleAmount: true, invoicedAmount: true } });
+        if (结 && 填过结算(结)) throw new 不动(导入撤回填过结算话);
+      }
       if (e === "opportunity" && "amount" in 写回 && (await 是项目(tx, t.targetId)) && (await 订单金额锁住(tx, t.targetId))) throw new 不动(导入撤回订单金额已锁话);
       const 这批: 改的批 = 批 ?? { 批次Id: row.batchId, 补培育: false };
       await 改(tx, e, t.targetId, 拣(解<值表>(row.written, {}), 键), 现值, new Date().toISOString(), 这批);

@@ -776,4 +776,67 @@ describe("七、67D 界面审查追加（确认带底价、撤销带确认时刻
     await 开(false);
     expect(await 补底价(销售, -1)).toMatchObject({ ok: false, error: "项目底价不能是负数" });
   });
+
+});
+
+describe("八、67C 第三轮审后修", () => {
+  const 固定行 = (币: string | null, 总 = 1000) => ({ projectId: 项目id, basePrice: 80000, basePriceCurrency: 币, fixedAt: 时(-5), fixedDeal: 20000, fixedBase: 15000, fixedRateBase: 2, fixedRatePremium: 30, fixedTotal: 总 });
+
+  it("2 开关关着：已固定提成的币种一律旧算法（跟现在的成交币种）：固定后合同币种改了、老数据没记底价币种两种都不变", async () => {
+    await 开(false);
+    await prisma.entCommission.create({ data: 固定行("USD") });
+    await prisma.project.update({ where: { id: 项目id }, data: { settleAmount: 110000, settleCurrency: "EUR", settleStatus: "已确认", settleConfirmedAt: 时(-9) } });
+    expect((await 读卡(管))!.币种).toBe("CNY"); // 合同币种；开着时才是固定时的 USD
+    await prisma.project.update({ where: { id: 项目id }, data: { contractCurrency: "GBP" } }); // 固定后合同币种改了
+    expect((await 读卡(管))!.币种).toBe("GBP");
+    await prisma.entCommission.update({ where: { projectId: 项目id }, data: { basePriceCurrency: null } }); // 老数据没记底价币种
+    expect((await 读卡(管))!.币种).toBe("GBP");
+    await 开(true);
+    expect((await 读卡(管))!.币种).toBe("CNY"); // 开着：没记 = 项目币种
+  });
+
+  it("3 撤销留痕的原金额币种取固定时的底价币种（没记 = 项目币种），不取项目币种；清已固定提成开着时同样、关着不变", async () => {
+    await prisma.entCommission.create({ data: 固定行("USD", 5000.5) });
+    await prisma.project.update({ where: { id: 项目id }, data: { settleAmount: 110000, settleCurrency: "USD", settleStatus: "已确认", settleConfirmedAt: 时(-9) } });
+    expect(await 撤销(管, "更正过的也退", 5)).toMatchObject({ ok: true, 退回提成: 1 });
+    const 痕 = await 日志([退回已更正提成动作]);
+    expect(JSON.parse(痕[0].detail!).币种).toBe("USD");
+    expect(痕[0].summary).not.toContain("¥");
+    // 清已固定提成（退出订单）
+    const 清 = async () => {
+      await prisma.entCommission.deleteMany({ where: { projectId: 项目id } });
+      await prisma.entCommission.create({ data: 固定行("USD") });
+      await prisma.$transaction((tx) => 节点变了的提成(tx, 项目id, { phase: "订单", node: "生产备货" }, { phase: "商机", node: "需求确认" }, { id: 管.id }, 时(9)));
+      const 行 = await prisma.auditLog.findMany({ where: { entity: "Project", entityId: 项目id, action: "clear-commission" }, orderBy: { at: "desc" }, take: 1 });
+      return JSON.parse(行[0].detail!).币种 as string;
+    };
+    expect(await 清()).toBe("USD");
+    await 开(false);
+    expect(await 清()).toBe("CNY");
+  });
+
+  it("5 开着且订单阶段：补底价 0 也拒（说明同填结算）；关着照旧能填 0", async () => {
+    expect(await 补底价(财务, 0)).toEqual({ ok: false, error: 金额零话("结算底价") });
+    expect(await 读提成()).toBeNull();
+    await 开(false);
+    expect((await 补底价(销售, 0)).ok).toBe(true);
+  });
+
+  it("6 提成卡多给「成交币种」= 现在的成交币种（已固定时 币种 是固定时的，成交币种仍跟现在走）", async () => {
+    await prisma.entCommission.create({ data: 固定行("USD") });
+    await prisma.project.update({ where: { id: 项目id }, data: { settleAmount: 110000, settleCurrency: "EUR", settleStatus: "已确认", settleConfirmedAt: 时(-9) } });
+    expect(await 读卡(管)).toMatchObject({ 币种: "USD", 成交币种: "EUR" });
+  });
+
+  it("8 进了公海仍带结算记录的项目：各角色在历史变更里的结算钱数——原负责人（回避期内）一个钱数都不出；其他人和订单详情同一把尺；只读创建人仍不出", async () => {
+    await 填(财务, 110000, "CNY", { 已开票金额: 30000, 底价: 80000 });
+    await prisma.project.update({ where: { id: 项目id }, data: { pooledAt: new Date(), ownerId: "", poolPrevOwnerId: 销售.id } });
+    const 看 = (u: 人) => 以(u, () => 项目结算可见(u as never, 项目id));
+    expect(await 看(销售)).toEqual({ 金额: false, 底价: false }); // 原负责人：详情都看不到
+    expect(await 看(管)).toEqual({ 金额: true, 底价: true });
+    expect(await 看(财务)).toEqual({ 金额: true, 底价: true });
+    expect((await 看(销管)).底价).toBe(false); // 公海里的项目没有「负责人」，销售管理不是能看提成的人
+    expect((await 看(教练)).底价).toBe(false);
+    expect((await 看(无角色)).底价).toBe(false);
+  });
 });
