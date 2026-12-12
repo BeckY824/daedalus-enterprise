@@ -21,7 +21,7 @@ import { 规则 } from "@/lib/enterprise/rules";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 可标已开票键, 权限组织 } from "@/lib/enterprise/org";
 import { 写能力开关, 清能力缓存 } from "@/lib/capability-store";
-import { 填结算, 确认结算, 撤销确认结算, 确认后能直接改 } from "@/lib/project/settle-write";
+import { 填结算, 确认结算, 撤销确认结算, 确认后能直接改, 读结算底价 } from "@/lib/project/settle-write";
 import {
   结算关着话, 不能填结算话, 不能撤销结算话, 不是订单话, 异常项目话, 已确认不能填话, 没填不能确认话, 没确认不能撤销话, 撤销要原因话, 币种必填话,
   金额零话, 金额负数话, 小数位话, 提成已固定不能改底价话, 上线前已固定不能撤话, 订单预计金额只读话, 订单底价由财务话, 结算已确认不能合并, 没固定原因,
@@ -179,6 +179,7 @@ describe("二、填：校验、阶段、状态机、留痕", () => {
       settleConfirmedById: null, settleConfirmedAt: null, invoicedAmount: 30000,
     });
     expect(await 读提成()).toMatchObject({ basePrice: 80000, basePriceCurrency: "CNY", fixedAt: null });
+    expect(await 以(财务, () => 读结算底价(prisma, 项目id))).toEqual({ 底价: 80000, 币种: "CNY", 已固定: false });
     const 痕 = await 日志();
     expect(痕).toHaveLength(1);
     expect(痕[0]).toMatchObject({ action: "settle-fill", userId: 财务.id, userName: "测试财务甲" });
