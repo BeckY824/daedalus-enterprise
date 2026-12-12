@@ -103,16 +103,16 @@ export async function 本月分配行(ids: readonly string[], 月 = 月份(), db
  * 补位（判无效待补，invalid-makeup.ts）：传了 = 这次分配用待补（算本月已分的新线索自动分配），排位时把方向对得上 线 的待补挂上去，
  * 挑接手人 让有待补的先；不传（公海分配、不算数的）= 不挂、照原来挑。kind 是营销企划且设成不算数的，同样不挂
  */
-export async function 读挑人底子(人们: readonly string[], 月 = 月份(), 补位: { 线: 线 | null; kind?: 线索种类 } | null = null, 现在?: Date) {
+export async function 读挑人底子(人们: readonly string[], 月 = 月份(), 补位: { 线: 线 | null; kind?: 线索种类 } | null = null) {
   const ids = [...人们];
-  const 时段 = await 当前时段(现在); // 这一刻的时段：分配写 slot 用它，排序按它选轮次（assign-slot.ts）；不传 = 注入的接收时钟
+  const 时段 = await 当前时段(); // 这一刻（注入的接收时钟，和 不参与名单 同一个钟，不看调用方传的现在）的时段：分配写 slot 用它，排序按它选轮次（assign-slot.ts）；不传 = 注入的接收时钟
   const 非日常 = 是非日常(时段);
   const [行们, 配额, 加额, 建号, 不参与, 企划算数, 不限额, 起算, 补位行们] = await Promise.all([
     本月分配行(ids, 月),
     prisma.entLeadQuota.findMany({ where: { userId: { in: ids } } }),
     本月加额们(ids, 月),
     prisma.user.findMany({ where: { id: { in: ids } }, select: { id: true, name: true, createdAt: true } }),
-    不参与名单(现在),
+    不参与名单(),
     getSetting<boolean>(企划线索计数key),
     不设配额开着(),
     起算时刻表(),

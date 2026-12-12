@@ -781,7 +781,7 @@ async function 自动分给(
   // 判无效待补（M-线索-02 补「优先」，invalid-makeup.ts）：新线索（项目）不在公海里的自动分配用；公海分配不计本月已分，不用
   // 超时自动转不用（P-转-29 ②）：接手那条照算本月已分，不优先、不消耗待补
   const 补位 = 哪条.projectId !== undefined && !看.公海 && !不用补位 ? { 线: line, kind } : null;
-  let 底 = await 读挑人底子(人们, 月, 补位, 现在);
+  let 底 = await 读挑人底子(人们, 月, 补位);
   const { 额, 建号, 不参与, 企划算数, 不限额 } = 底;
   let 候选: 候选人[] = 底.排位();
   const 跳过 = new Set(不参与);
@@ -820,7 +820,7 @@ async function 自动分给(
     if (r.已被分配) return 已被分配;
     if (r.换人) {
       if (++重挑 > 5) return { ok: false, error: "同时分配的太多，这条没分出去，请稍后再点一次自动分配" };
-      底 = await 读挑人底子(人们, 月, 补位, 现在);
+      底 = await 读挑人底子(人们, 月, 补位);
       候选 = 底.排位();
       continue;
     }

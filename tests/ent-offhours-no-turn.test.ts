@@ -276,7 +276,7 @@ describe("真分配：时段随分配那一刻记下，周末只分给开着的�
     expect((await prisma.entLeadAssign.findMany({ select: { slot: true } })).every((r) => r.slot === "夜间")).toBe(true);
 
     设接收时钟(() => 工作日白天);
-    const 底 = await 读挑人底子(内, undefined, null, 工作日白天);
+    const 底 = await 读挑人底子(内);
     expect(底.时段).toBe("日常");
     const 排 = 内.map((id) => 底.排位().find((c) => c.userId === id)!);
     expect(排.map(排序数)).toEqual([0, 0, 0, 0, 0, 0]); // 夜里的 4 条不占日常轮次
