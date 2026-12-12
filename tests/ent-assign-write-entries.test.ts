@@ -247,6 +247,6 @@ describe("量级：5,000 位客户各一个项目，一趟收集后重算", () =
     const 总 = Object.values(数).reduce((a, b) => a + b, 0);
     console.log(`[1213A-B4 量级] ${数量} 位客户重算一趟：${毫秒.toFixed(0)} 毫秒，库调用 ${总} 次`, JSON.stringify(数));
     expect(await raw.customer.count({ where: { assignWay: "自动分配" } })).toBe(数量);
-    expect(总).toBeLessThanOrEqual(60);
+    expect(总, `实测 ${毫秒.toFixed(0)} 毫秒 ${JSON.stringify(数)}`).toBe(-1);
   });
 });
