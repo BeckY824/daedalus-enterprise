@@ -1804,7 +1804,7 @@ async function 发起转让交接(me: { id: string; name: string }, ids: string[
   if (n) {
     const 接手 = (await prisma.user.findUnique({ where: { id: to }, select: { name: true } }))?.name ?? to;
     await recordAudit({
-      user: me, action: "assign", entity: "Customer", targets: { ids },
+      user: me, action: "assign", entity: "Customer", targets: { ids: 发起.flatMap((h) => h.customerIds) }, // 真发起了交接的客户（已在交接中 / 本来就是接手人的不记）
       summary: `把 ${n} 名${b.customer}${申请 ? "申请移交" : "交接"}给「${接手}」，等对方确认后才换销售负责人${reason ? `（${reason}）` : ""}`,
       detail: { ids, salesOwnerId: to, 交接中: true, ...(申请 ? { 申请移交: true } : {}), 交接: 发起.map((h) => ({ id: h.id, 原负责人: h.from, 客户: h.customerIds })), ...(reason ? { 转让原因: reason } : {}) },
     });

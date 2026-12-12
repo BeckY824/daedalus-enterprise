@@ -202,7 +202,7 @@ async function 分配公海项目内(ids: string[], userId: string, 带待办?: 
   const { 分到, 没分到, 跟来, 连客户, 整包, 随客户 } = 整批.值;
   if (分到.length) {
     await recordAudit({
-      user: me, action: "pool-assign", entity: "Project", entityId: 分到.length === 1 ? 分到[0] : null, targets: { ids: 分到 },
+      user: me, action: "pool-assign", entity: "Project", entityId: 分到.length === 1 ? 分到[0] : null, targets: { ids: 分到, 含所属客户: true },
       summary: `把线索公海里 ${分到.length} 个项目分给 ${给.name}`,
       detail: { ids: 分到, 给: 给.id },
     });
@@ -339,7 +339,7 @@ export async function 撤销公海项目(动作: "领取" | "分配", ids: strin
   if (撤了) {
     忘掉企业版范围(); // 回到公海，原负责人回避名单变了
     await recordAudit({
-      user: me, action: "update", entity: "Project", entityId: 们.length === 1 ? 们[0] : null, targets: { ids: 们 },
+      user: me, action: "update", entity: "Project", entityId: 们.length === 1 ? 们[0] : null, targets: { ids: 撤成的, 含所属客户: true }, // 记真撤成的，不记勾了但没撤成的
       summary: `撤销${动作}：${撤了} 个项目放回线索公海`,
       // 撤成: 真撤回的那几个，刚撤回过的项目 按它认（ids 是这次要撤的全部，含没撤成的）
       detail: { ids: 们, 撤成: 撤成的 },

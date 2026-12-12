@@ -29,6 +29,8 @@ beforeEach(() => {
     create table Customer(id text primary key, assignWay text, assignLock text, deletedAt integer, updatedAt integer);
     create table AuditLog(id text primary key, at integer, userId text, userName text, action text, entity text, entityId text, summary text, detail text);
     create table AuditLogTarget(auditLogId text not null, entity text not null, entityId text not null, primary key(auditLogId, entityId));
+    create table EntReleaseCap(id text primary key, kind text, targetId text);
+    create table Project(id text primary key, customerId text);
     insert into User values('op','操作员',1);`);
   d.close();
 });
@@ -104,6 +106,27 @@ describe("锁定标记补写：空跑 / 快照 / 写 / 撤", () => {
     expect(查("select count(*) n from AuditLogTarget where auditLogId=?", 日志[0].id)[0]).toEqual({ n: 0 });
   });
 
+  it("撤回只撤本批对象清单里的：写时被人先标了的、写后分配方式又变过的、写后标记被改过的，都跳过单列", () => {
+    造();
+    改("insert into Customer values('f','个人自持',null,null,1)");
+    改("insert into Customer values('g','公海捞取',null,null,1)");
+    const 快照 = path.join(目录, "s.json");
+    expect(跑(锁脚本, ["--snapshot-out", 快照])).toBe(0); // a b c f g 共 5 位
+    改("update Customer set assignLock='人工锁定' where id='c'"); // 快照后、写之前被人先锁了（值和本批要写的一样）：写步跳过，不在清单里
+    expect(跑(锁脚本, ["--apply", "--snapshot", 快照, "--expect", "5", "--operator", "op"], { CONFIRM: "yes" })).toBe(0);
+    expect(出.join("\n")).toContain("已写 4 位");
+    expect(fs.existsSync(快照 + ".batch")).toBe(true);
+    expect(fs.existsSync(快照 + ".batch.tmp")).toBe(false);
+    改("update Customer set assignWay='指定分配' where id='b'"); // 写后分配方式又变过
+    改("update Customer set assignLock='人工锁定' where id='f'"); // 写后标记被人改了
+    expect(跑(锁脚本, ["--undo", 快照, "--operator", "op"], { CONFIRM: "yes" })).toBe(0);
+    expect(出.join("\n")).toContain("已撤回 2 位");
+    expect(出.join("\n")).toContain("没动 2 位：b、f");
+    expect(查("select id, assignLock from Customer where assignLock is not null order by id")).toEqual([
+      { id: "b", assignLock: "个人自持" }, { id: "c", assignLock: "人工锁定" }, { id: "f", assignLock: "人工锁定" },
+    ]);
+  });
+
   it("再跑一遍空跑：已标的不再出现（可重复）", () => {
     造();
     const 快照 = path.join(目录, "s.json");
@@ -133,29 +156,37 @@ describe("历史批量记录回填成按客户可查", () => {
     日志("g5", "update", cuid(1), JSON.stringify({ ids: [cuid(1)] })); // 对象栏有：不在范围
     日志("g6", "pool", null, JSON.stringify({ ids: ["p1"] }), "Project"); // 项目：不在范围
     改("insert into AuditLogTarget values('g7','Customer',?)", cuid(1));
-    日志("g7", "pool", null, JSON.stringify({ ids: [cuid(1), cuid(2)] })); // 已经有清单：跳过
+    日志("g7", "pool", null, JSON.stringify({ ids: [cuid(1), cuid(2)] })); // 只有半份清单（缺 2）：补缺的
+    改("insert into EntReleaseCap values('rc1','customer',?)", cuid(1));
+    改("insert into EntReleaseCap values('rc2','project','pj1')");
+    改("insert into Project values('pj1',?)", cuid(3));
+    日志("r1", "release-cap-approve", null, JSON.stringify({ ids: ["rc1", "rc2"], 没成: [] })); // 明细是申请号：从申请表查客户
+    日志("r2", "release-cap-reject", null, JSON.stringify({ ids: ["rc-不存在"], 理由: "x" })); // 申请表里也没有：补不回
   };
 
   it("空跑只读：出条数（能补 / 补不回 / 涉及客户数 / 按动作分）", () => {
     造();
     const 名单 = path.join(目录, "p.tsv");
     expect(跑(对象脚本, ["--list-out", 名单])).toBe(0);
-    expect(出.join("\n")).toContain("批量日志 4 条：能补 2 条（共 4 行、涉及 4 位客户），补不回 2 条；能补的按动作分：pool 1、delete 1");
-    expect(fs.readFileSync(名单, "utf8").trim().split("\n")).toHaveLength(4);
+    expect(出.join("\n")).toContain("批量日志 7 条（含只有半份清单的）：能补 4 条（共 7 行、涉及 4 位客户），补不回 3 条；能补的按动作分：pool 2、delete 1、release-cap-approve 1");
+    expect(fs.readFileSync(名单, "utf8").trim().split("\n")).toHaveLength(7);
     expect(查("select count(*) n from AuditLogTarget")[0]).toEqual({ n: 1 });
   });
 
   it("写：--expect 对不上不写；写后每位客户按清单查得到；回滚文件提交后才落名；可撤、可重复", () => {
     造();
     const 回 = path.join(目录, "rb.json");
-    expect(跑(对象脚本, ["--apply", "--expect", "5", "--rollback", 回, "--operator", "op"], { CONFIRM: "yes" })).toBe(2);
+    expect(跑(对象脚本, ["--apply", "--expect", "8", "--rollback", 回, "--operator", "op"], { CONFIRM: "yes" })).toBe(2);
     expect(fs.existsSync(回)).toBe(false);
-    expect(跑(对象脚本, ["--apply", "--expect", "4", "--rollback", 回, "--operator", "op"], { CONFIRM: "yes" })).toBe(0);
+    expect(跑(对象脚本, ["--apply", "--expect", "7", "--rollback", 回, "--operator", "op"], { CONFIRM: "yes" })).toBe(0);
+    expect(fs.existsSync(回 + ".tmp")).toBe(false);
     expect(查("select entityId from AuditLogTarget where auditLogId in ('g1','g2') order by entityId").map((r) => (r as { entityId: string }).entityId)).toEqual([1, 2, 3, 4].map(cuid));
-    expect(JSON.parse(fs.readFileSync(回, "utf8")).pairs).toHaveLength(4);
+    expect(查("select entityId from AuditLogTarget where auditLogId='g7' order by entityId").map((r) => (r as { entityId: string }).entityId)).toEqual([1, 2].map(cuid)); // 半份补齐
+    expect(查("select entityId from AuditLogTarget where auditLogId='r1' order by entityId").map((r) => (r as { entityId: string }).entityId)).toEqual([1, 3].map(cuid)); // 申请号换成客户
+    expect(JSON.parse(fs.readFileSync(回, "utf8")).pairs).toHaveLength(7);
     expect(跑(对象脚本, ["--apply", "--expect", "0", "--rollback", path.join(目录, "rb2.json"), "--operator", "op"], { CONFIRM: "yes" })).toBe(0); // 再跑：没有可补的
     expect(跑(对象脚本, ["--undo", 回, "--operator", "op"], { CONFIRM: "yes" })).toBe(0);
     expect(查("select count(*) n from AuditLogTarget where auditLogId in ('g1','g2')")[0]).toEqual({ n: 0 });
-    expect(查("select count(*) n from AuditLogTarget where auditLogId='g7'")[0]).toEqual({ n: 1 }); // 不是本批写的，不动
+    expect(查("select count(*) n from AuditLogTarget where auditLogId='g7'")[0]).toEqual({ n: 1 }); // 原来那一行不是本批写的，不动；本批补的 2 被撤
   });
 });

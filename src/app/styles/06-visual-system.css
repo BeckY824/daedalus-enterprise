@@ -306,6 +306,14 @@ a.rkpi-i:hover { background: var(--hover); color: inherit; }
 .audit-at { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .audit-act { display: block; white-space: nowrap; }
 .audit-detail-sum { margin-bottom: 6px; color: var(--ink); }
+/* 操作日志「客户编号」筛选（1213A-B3 审后修）：输入框可收缩换行，手机上不溢出 */
+.audit-cust-filter { margin-bottom: 14px; }
+.audit-cust-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.audit-cust-input { flex: 1 1 200px; max-width: 320px; min-width: 0; }
+.audit-cust-msg { margin-top: 8px; }
+.audit-cust-res { margin-top: 10px; }
+.audit-cust-res-head { margin-bottom: 6px; }
+.audit-cust-tag { margin: 0; }
 .ant-table-thead > tr > th { font-size: var(--fs-note); font-weight: 500; letter-spacing: 0.01em; }
 /* 表格密度。幻灯片里一行 70px、一屏 4 行；这张表是拿来扫的，一屏得有 15 行以上。
    高度写在 td 上、内边距压到 4，一行就稳定在 40——头像 30 也撑不开它。 */

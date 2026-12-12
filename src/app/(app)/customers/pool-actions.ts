@@ -14,6 +14,7 @@ import { 客户分出后只能销售, 项目分出后只能销售 } from "@/lib/
 import { 客户跨线问题, 项目跨线问题 } from "@/lib/enterprise/owner-same-line";
 import { 公海自领问题 } from "@/lib/enterprise/recycle-cap";
 import { 看全部, 虚线只读挡 } from "@/lib/team-scope";
+import { 申请们的客户ids } from "@/lib/enterprise/release-cap-targets";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 忘掉企业版范围, 以谁的身份 } from "@/lib/enterprise/visibility";
 import { 放回公海 } from "@/lib/project/db";
@@ -504,7 +505,7 @@ async function 记项目领取(me: { id: string; name: string }, 领到: string[
   if (!领到.length) return;
   const 名 = 领到.length === 1 ? (await prisma.project.findUnique({ where: { id: 领到[0] }, select: { name: true } }))?.name ?? "" : "";
   await recordAudit({
-    user: me, action: "update", entity: "Project", entityId: 领到.length === 1 ? 领到[0] : null, targets: { ids: 领到 },
+    user: me, action: "update", entity: "Project", entityId: 领到.length === 1 ? 领到[0] : null, targets: { ids: 领到, 含所属客户: true },
     summary: 领到.length === 1 ? `从线索公海领取项目「${名}」` : `从线索公海领取 ${领到.length} 个项目`, ...(领到.length > 1 ? { detail: { ids: 领到 } } : {}),
   });
   revalidatePath("/projects");
@@ -710,7 +711,7 @@ async function 记项目分配(me: Awaited<ReturnType<typeof requireUser>>, 给:
   if (!结果?.分到.length) return;
   const { 分到, 跟来, 连客户, 随客户 } = 结果;
   await recordAudit({
-    user: me, action: "pool-assign", entity: "Project", entityId: 分到.length === 1 ? 分到[0] : null, targets: { ids: 分到 },
+    user: me, action: "pool-assign", entity: "Project", entityId: 分到.length === 1 ? 分到[0] : null, targets: { ids: 分到, 含所属客户: true },
     summary: `把线索公海里 ${分到.length} 个项目分给 ${给.name}`,
     detail: { ids: 分到, 给: 给.id },
   });
@@ -1376,7 +1377,7 @@ export async function 批准放回(ids: string[]): Promise<审批结果> {
     await notify([r.userId], { kind: "放回审批", title: "你的一条放回公海没有放成", body: `${门.me.name} 批准了，但没能放回：${没成.find((x) => x.id === r.id)!.原因}。线索仍在你名下。`, link: null, key: `release-cap-done:${r.id}` });
   }
   if (成.length) {
-    await recordAudit({ user: 门.me, action: "release-cap-approve", entity: "Customer", entityId: null, summary: `批准 ${成.length} 条放回公海`, detail: { ids: 成, 没成 } });
+    await recordAudit({ user: 门.me, action: "release-cap-approve", entity: "Customer", entityId: null, summary: `批准 ${成.length} 条放回公海`, detail: { ids: 成, 没成 }, targets: { ids: await 看全部(() => 申请们的客户ids(prisma, 要放.filter((r) => 成集.has(r.id)))) } }); // 明细是申请号；清单记客户 id
     忘掉企业版范围();
   }
   revalidatePath(审批页);
@@ -1398,7 +1399,7 @@ export async function 驳回放回(ids: string[], 理由原文: string): Promise
   const 按人 = new Map<string, string[]>();
   for (const r of 驳) 按人.set(r.userId, [...(按人.get(r.userId) ?? []), r.id]);
   for (const [人, rows] of 按人) await 通知申请人结果(人, false, rows.length, 门.me.name, rows[0], 理由);
-  await recordAudit({ user: 门.me, action: "release-cap-reject", entity: "Customer", entityId: null, summary: `驳回 ${驳.length} 条放回公海：${理由}`, detail: { ids: 驳.map((r) => r.id), 理由 } });
+  await recordAudit({ user: 门.me, action: "release-cap-reject", entity: "Customer", entityId: null, summary: `驳回 ${驳.length} 条放回公海：${理由}`, detail: { ids: 驳.map((r) => r.id), 理由 }, targets: { ids: await 看全部(() => 申请们的客户ids(prisma, 驳)) } });
   revalidatePath(审批页);
   return { ok: true, 批了: 0, 没成: [] };
 }

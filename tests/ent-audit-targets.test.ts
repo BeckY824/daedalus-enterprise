@@ -18,6 +18,9 @@ import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibil
 import { recordAudit } from "@/lib/audit";
 import { 整理对象ids, 写批量对象, 按客户读操作记录, 对象每段 } from "@/lib/enterprise/audit-targets";
 import { 客户历史页, 历史变更摘要 } from "@/app/(app)/customers/[id]/history-data";
+import { 申请们的客户ids } from "@/lib/enterprise/release-cap-targets";
+import { 按客户编号读操作日志 } from "@/app/(app)/settings/audit-customer-actions";
+import { 没这位客户话, 批次号of } from "@/lib/enterprise/audit-customer-view";
 
 const 老板 = { id: "", name: "老板", email: "boss@x", role: "ADMIN", title: "", avatar: null as string | null };
 const 系统 = { id: "sys", name: "系统" };
@@ -54,6 +57,16 @@ describe("对象清单：写入", () => {
     expect(行们.every((r) => r.entity === "Customer")).toBe(true);
     const 无 = await recordAudit({ user: 系统, action: "update", entity: "Customer", entityId: a, summary: "单条" });
     expect(await raw.auditLogTarget.count({ where: { auditLogId: 无! } })).toBe(0);
+  });
+
+  it("日志和清单同一事务：清单写不进，整条日志回滚、recordAudit 不抛错、回 null（不连累业务）", async () => {
+    const a = await 客户();
+    const 之前 = await raw.auditLog.count({ where: { summary: "清单写坏" } });
+    const err = vi.spyOn(console, "error").mockImplementation(() => {});
+    const id = await recordAudit({ user: 系统, action: "pool", entity: "Customer", summary: "清单写坏", targets: { entity: 123 as unknown as string, ids: [a] } });
+    err.mockRestore();
+    expect(id).toBeNull();
+    expect(await raw.auditLog.count({ where: { summary: "清单写坏" } })).toBe(之前);
   });
 
   it("单条日志 entityId 就是这位：不重复记清单", async () => {
@@ -115,14 +128,72 @@ describe("按客户查", () => {
   });
 });
 
+describe("1213A-B3 审后修：线索公海同时记所属客户、放回审批换成客户 id、操作日志按客户编号查", () => {
+  it("对象是项目、含所属客户：清单里项目 id 和所属客户 id 都有，按客户查得到；同一事务一条日志", async () => {
+    const [a, b] = [await 客户(), await 客户()];
+    const p1 = (await raw.project.create({ data: { name: "公海项目1", customerId: a, ownerId: 老板.id, creatorId: 老板.id } })).id;
+    const p2 = (await raw.project.create({ data: { name: "公海项目2", customerId: b, ownerId: 老板.id, creatorId: 老板.id } })).id;
+    const id = await recordAudit({ user: 系统, action: "pool", entity: "Project", summary: "线索公海批量", targets: { ids: [p1, p2], 含所属客户: true } });
+    const 行们 = await raw.auditLogTarget.findMany({ where: { auditLogId: id! } });
+    expect(行们.map((r) => `${r.entity}:${r.entityId}`).sort()).toEqual([`Customer:${a}`, `Customer:${b}`, `Project:${p1}`, `Project:${p2}`].sort());
+    expect((await 按客户读操作记录(raw, a)).map((r) => r.id)).toEqual([id]);
+  });
+
+  it("放回审批：申请号换成客户 id（申请的是客户取 targetId，是项目取所属客户）", async () => {
+    const [a, b] = [await 客户(), await 客户()];
+    const p = (await raw.project.create({ data: { name: "放回项目", customerId: b, ownerId: 老板.id, creatorId: 老板.id } })).id;
+    expect((await 申请们的客户ids(raw, [{ kind: "customer", targetId: a }, { kind: "project", targetId: p }, { kind: "project", targetId: p }])).sort()).toEqual([a, b].sort());
+    expect(await 申请们的客户ids(raw, [])).toEqual([]);
+  });
+
+  it("按客户读操作记录可限定操作人（销售管理只看自己 + 下属）", async () => {
+    const a = await 客户();
+    await recordAudit({ user: { id: "u1", name: "甲" }, action: "pool", entity: "Customer", summary: "甲批量", targets: { ids: [a] } });
+    await recordAudit({ user: { id: "u2", name: "乙" }, action: "pool", entity: "Customer", summary: "乙批量", targets: { ids: [a] } });
+    expect((await 按客户读操作记录(raw, a)).map((r) => r.userName).sort()).toEqual(["乙", "甲"]);
+    expect((await 按客户读操作记录(raw, a, 200, ["u1"])).map((r) => r.userName)).toEqual(["甲"]);
+  });
+
+  it("设置 → 操作日志「客户编号」筛选：输编号查到批量操作（批次号、操作人、时刻、动作）；没这位客户给空态话；非法输入有提示", async () => {
+    const a = (await raw.customer.create({ data: { name: "编号客户", phone: "", salesOwnerId: 老板.id, customerNo: 123, contacts: { create: { name: "联", phone: "13900000001", isPrimary: true } } } })).id;
+    const id = await recordAudit({ user: 系统, action: "pool", entity: "Customer", summary: "批量进公海", targets: { ids: [a] } });
+    const r = await 按客户编号读操作日志("NO.00123");
+    expect(r.ok).toBe(true);
+    if (r.ok) {
+      expect(r.编号).toBe("NO.00123");
+      expect(r.行们).toHaveLength(1);
+      expect(r.行们[0]).toMatchObject({ id, userName: "系统", action: "pool", 批次号: id!.slice(-8) });
+      expect(r.行们[0].at).toMatch(/^\d{4}-\d{2}-\d{2}T/);
+    }
+    expect(await 按客户编号读操作日志("123")).toMatchObject({ ok: true });
+    expect(await 按客户编号读操作日志("999")).toEqual({ ok: false, error: 没这位客户话 });
+    expect(await 按客户编号读操作日志("不是编号")).toMatchObject({ ok: false });
+  });
+
+  it("没有权限的人（普通销售）查不了", async () => {
+    const 销售 = await raw.user.create({ data: { email: "s@x", name: "销售", title: "", role: "SALES", password: "x" } });
+    await raw.entMember.create({ data: { userId: 销售.id, bizRole: "sales" } });
+    mocks.user = { id: 销售.id, name: "销售", email: "s@x", role: "SALES", title: "", avatar: null };
+    忘掉企业版范围();
+    expect(await 按客户编号读操作日志("1")).toEqual({ ok: false, error: "没有权限查看操作日志" });
+  });
+
+  it("批次号：脚本留痕取「[批次 …」后面那段，页面批量操作取日志编号末 8 位", () => {
+    expect(批次号of({ id: "cxxxxxxxxxxxxxxxx12345678", summary: "[批次 20261213-assign-lock · 执行：x] y" })).toBe("20261213-assign-lock");
+    expect(批次号of({ id: "cxxxxxxxxxxxxxxxx12345678", summary: "批量进公海" })).toBe("12345678");
+  });
+});
+
 describe("批量写入口都带了对象清单（源码守门）", () => {
   const 读 = (f: string) => fs.readFileSync(path.resolve(__dirname, "..", f), "utf8");
   const 数 = (f: string) => (读(f).match(/targets: \{/g) ?? []).length;
   const 表: [string, number][] = [
     ["src/app/(app)/customers/actions.ts", 6], // 删除 ×2、改负责人、发起交接、撤销批量分配、批量改跟进状态
-    ["src/app/(app)/customers/handover-actions.ts", 2], // 确认接手、撤回 / 拒收
+    ["src/app/(app)/customers/handover-actions.ts", 3], // 确认接手、撤回 / 拒收、改接手人（审后修补）
+    ["src/lib/enterprise/handover-void.ts", 1], // 上级直转时作废申请（审后修补）
+    ["src/lib/enterprise/handover-expire.ts", 1], // 超时作废移交申请（审后修补）
     ["src/lib/pool-db.ts", 1], // 按天自动进公海
-    ["src/app/(app)/customers/pool-actions.ts", 7], // 放进公海、领取、分配、撤销放进、撤销领取 / 分配（客户）+ 领取项目、分配项目
+    ["src/app/(app)/customers/pool-actions.ts", 9], // 放进公海、领取、分配、撤销放进、撤销领取 / 分配（客户）+ 领取项目、分配项目 + 批准 / 驳回放回（审后修补，换成客户 id）
     ["src/app/(app)/pool/actions.ts", 4], // 标无效、恢复有效、分配公海项目、撤销公海项目
     ["src/lib/enterprise/tri-state-db.ts", 1], // 回收期满自动进公海
     ["src/lib/enterprise/release-cap.ts", 1], // 管理员放回公海
@@ -130,5 +201,10 @@ describe("批量写入口都带了对象清单（源码守门）", () => {
     ["src/app/(app)/customers/export-action.ts", 1], // 导出（一次导出）
   ];
   for (const [f, n] of 表) it(`${f} 至少 ${n} 处带 targets`, () => expect(数(f)).toBeGreaterThanOrEqual(n));
-  it("合计 24 处（客户 16 + 项目 8 的批量日志；完整导出分批那处另议，见交回）", () => expect(表.reduce((s, [, n]) => s + n, 0)).toBe(24));
+  it("合计 29 处（24 + 审后补的 5 处；完整导出分批那处另议，见交回）", () => expect(表.reduce((s, [, n]) => s + n, 0)).toBe(29));
+  it("线索公海那几处（对象是项目）都带 含所属客户", () => {
+    expect((读("src/app/(app)/pool/actions.ts").match(/含所属客户: true/g) ?? []).length).toBe(2);
+    expect((读("src/app/(app)/customers/pool-actions.ts").match(/含所属客户: true/g) ?? []).length).toBe(2);
+    expect((读("src/lib/project/db.ts").match(/含所属客户: true/g) ?? []).length).toBe(1);
+  });
 });

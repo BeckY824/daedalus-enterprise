@@ -518,6 +518,7 @@ export async function 改接手人(id: string, toUserId: string): Promise<结果
       ? `把离职交接的接手人从「${原?.name ?? h.toUserId}」改成「${新.name}」，等对方确认`
       : `把移交申请（${n} 位客户）的接手人从「${原?.name ?? h.toUserId}」改成「${新.name}」，等对方确认`,
     detail: { 交接: h.id, 改接手人: true, 原接手人: h.toUserId, toUserId, 客户: 读ids(h.customerIds), ...(离职 ? { 项目: 读ids(h.projectIds) } : {}) },
+    targets: { entity: "Customer", ids: 读ids(h.customerIds) }, // 1213A-B3：离职交接的日志对象是用户，涉及的客户另记进清单
   });
   // 原接手人：「等你确认」标已读，再说一句不用管了（key 带时间：来回改也每次都说）
   await prisma.entNotice.updateMany({ where: { userId: h.toUserId, dedupeKey: `handover:${h.id}:发起`, readAt: null }, data: { readAt: new Date() } });

@@ -12,7 +12,9 @@
  *   写：          CONFIRM=yes node … <db> --apply --snapshot <快照文件> --expect N --operator <在职用户 id> [--snapshot-sha256 <值>] [--basis E-1236]
  *                 事务内重算；快照里的人现值或标记变了的跳过并计数；写完回读条数、对象清单条数不符整笔回滚；批次号写进 <快照文件>.batch
  *   撤：          CONFIRM=yes node … <db> --undo <快照文件> --operator <在职用户 id>
- *                 只撤本批写的（读 <快照文件>.batch）：标记还是本批写的值的才还成快照里的值；删本批的对象清单；记一条撤回日志
+ *                 只撤本批对象清单里的（批次号读 <快照文件>.batch；写时跳过的、快照里有但没写的不碰）：标记还是本批写的值、分配方式也还是写时那个值的才还成快照里的值；
+ *                 写后分配方式又变过 / 标记被人改过的跳过，单列打印客户 id、写进撤回日志；删已撤回那几位的对象清单；记一条撤回日志
+ *                 批次号文件、先写 .batch.tmp 再在提交成功后改名，崩溃不丢
  * 前提：库里已有 Customer.assignLock 列和 AuditLogTarget 表（迁移 20261213200000 / 20261213200100）；没有就不跑。
  */
 const fs = require("node:fs");
@@ -79,9 +81,10 @@ function main(argv, env, 现在 = () => Date.now(), 出 = console.log, 错 = con
     if (!u) throw new Error("--operator 要是一个在职用户 id");
     return u;
   };
-  const 事务 = (f) => {
+  const 事务 = (f, 提交前 = () => {}, 提交后 = () => {}, 回滚后 = () => {}) => {
     d.exec("BEGIN IMMEDIATE");
-    try { f(); d.exec("COMMIT"); } catch (e) { try { d.exec("ROLLBACK"); } catch { /* 已回滚 */ } 错("没写（整体回滚）：" + e.message); return 1; }
+    try { f(); 提交前(); d.exec("COMMIT"); } catch (e) { try { d.exec("ROLLBACK"); } catch { /* 已回滚 */ } 回滚后(); 错("没写（整体回滚）：" + e.message); return 1; }
+    提交后();
     return 0;
   };
   const 日志 = (T, op, 批次, 句, 明细, 对象ids) => {
@@ -99,16 +102,26 @@ function main(argv, env, 现在 = () => Date.now(), 出 = console.log, 错 = con
     return 事务(() => {
       const op = 操作人();
       const T = 现在();
-      let 还 = 0, 跳 = 0;
-      const 还了 = [];
-      for (const x of 快照.rows) {
-        const r = d.prepare("update Customer set assignLock=? where id=? and assignLock=?").run(x.旧标记 ?? null, x.id, x.值);
-        if (Number(r.changes) === 1) { 还++; 还了.push(x.id); } else 跳++;
-      }
+      // 只撤本批**真写进去的**：以本批日志的对象清单为准（写步跳过的、快照里有但没写的不在清单里，一概不碰）
       const 原日志 = d.prepare("select id from AuditLog where json_valid(detail) and json_extract(detail,'$.批次')=? and entity='Customer' and entityId is null").get(批次);
-      if (原日志) d.prepare("delete from AuditLogTarget where auditLogId=?").run(原日志.id);
-      日志(T, op, `${批次}-undo`, `撤回：分配方式锁定标记（撤回批次 ${批次}）还回 ${还} 位`, { 撤回批次: 批次, 还: 还, 标记已被改过没动: 跳 }, 还了);
-      出(`已撤回 ${还} 位；标记已不是本批写的值、没动 ${跳} 位`);
+      if (!原日志) throw new Error(`找不到批次 ${批次} 的写入日志，不撤`);
+      const 本批 = new Set(d.prepare("select entityId from AuditLogTarget where auditLogId=?").all(原日志.id).map((r) => r.entityId));
+      const 快照行 = new Map(快照.rows.map((x) => [x.id, x]));
+      let 还 = 0;
+      const 还了 = [], 跳 = [];
+      for (const id of 本批) {
+        const x = 快照行.get(id);
+        const c = d.prepare("select assignWay, assignLock from Customer where id=?").get(id);
+        // 写后分配方式又变过、或锁标记已不是本批写的值（被人改过 / 清掉）：不碰，单列
+        if (!x || !c || c.assignLock !== x.值 || (c.assignWay ?? null) !== (x.现分配方式 ?? null)) { 跳.push(id); continue; }
+        if (Number(d.prepare("update Customer set assignLock=? where id=? and assignLock=? and assignWay is ?").run(x.旧标记 ?? null, id, x.值, x.现分配方式 ?? null).changes) === 1) 还了.push(id);
+        else 跳.push(id);
+      }
+      还 = 还了.length;
+      const del = d.prepare("delete from AuditLogTarget where auditLogId=? and entityId=?");
+      for (const id of 还了) del.run(原日志.id, id);
+      日志(T, op, `${批次}-undo`, `撤回：分配方式锁定标记（撤回批次 ${批次}）还回 ${还} 位，没动 ${跳.length} 位`, { 撤回批次: 批次, 还, 没动: 跳.length, 没动的客户: 跳 }, 还了);
+      出(`已撤回 ${还} 位；写后分配方式变过或标记被改过、没动 ${跳.length} 位${跳.length ? "：" + 跳.slice(0, 50).join("、") : ""}`);
     });
   }
 
@@ -133,6 +146,7 @@ function main(argv, env, 现在 = () => Date.now(), 出 = console.log, 错 = con
   const 快照 = JSON.parse(文本);
   if (String(快照.rows.length) !== 值("--expect")) { 错(`--expect ${值("--expect")} ≠ 快照行数 ${快照.rows.length}，不写`); return 2; }
   const 批次 = `${北京(现在())}-assign-lock`;
+  const 批次文件临时 = 路径 + ".batch.tmp";
   const 码 = 事务(() => {
     const op = 操作人();
     const T = 现在();
@@ -150,8 +164,8 @@ function main(argv, env, 现在 = () => Date.now(), 出 = console.log, 错 = con
     const 标 = Number(d.prepare("select count(*) c from Customer where id in (select entityId from AuditLogTarget where auditLogId=?) and assignLock is not null").get(日志id).c);
     if (标 !== 写数) throw new Error(`回读：有标记 ${标} ≠ 写入 ${写数}`);
     出(`已写 ${写数} 位（批次 ${批次}）；现值或标记变了、跳过 ${跳.length} 位${跳.length ? "：" + 跳.slice(0, 20).join("、") : ""}`);
-  });
-  if (码 === 0) fs.writeFileSync(路径 + ".batch", 批次, { mode: 0o600 }); // 提交成功才落批次号（撤回按它找）
+  }, () => fs.writeFileSync(批次文件临时, 批次, { mode: 0o600 }), () => fs.renameSync(批次文件临时, 路径 + ".batch"), () => { try { fs.unlinkSync(批次文件临时); } catch { /* 没写出来 */ } });
+  // 批次号文件：提交前先写临时文件，提交成功才改名（提交后才写会在崩溃时丢；提交失败则删掉临时文件）
   return 码;
 }
 

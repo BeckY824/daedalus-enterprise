@@ -11,8 +11,8 @@
  * - 写失败只记日志、不连累业务（同 recordAudit 的规矩：宁可少一条记录，不能让销售存不上数据）。
  * 只增不改不删；日志本身不与别的表建外键，这里同样不建。
  */
-import { 分片 } from "@/lib/sql-chunk";
-import type { Prisma } from "@/generated/prisma";
+import { 分片, 分段查 } from "@/lib/sql-chunk";
+import type { AuditLog, Prisma } from "@/generated/prisma";
 
 /** 3 列 × 300 = 900 个参数 */
 export const 对象每段 = 300;
@@ -48,14 +48,18 @@ export async function 读对象的日志ids(db: Pick<Prisma.TransactionClient, "
  * 给客户详情「历史变更」之外的按客户查（核对、客服追「某位客户怎么被分的」）用；只读。
  */
 export async function 按客户读操作记录(
-  db: Pick<Prisma.TransactionClient, "auditLog" | "auditLogTarget">, customerId: string, 取几条 = 200,
+  db: Pick<Prisma.TransactionClient, "auditLog" | "auditLogTarget">, customerId: string, 取几条 = 200, 操作人们?: readonly string[],
 ) {
-  const [直接, 批ids] = await Promise.all([
-    db.auditLog.findMany({ where: { entity: "Customer", entityId: customerId }, orderBy: [{ at: "desc" }, { id: "desc" }], take: 取几条 }),
-    读对象的日志ids(db, "Customer", customerId),
-  ]);
-  const 批: typeof 直接 = [];
-  for (const 段 of 分片(批ids)) 批.push(...(await db.auditLog.findMany({ where: { id: { in: 段 } }, orderBy: [{ at: "desc" }, { id: "desc" }], take: 取几条 })));
+  // 操作人们：只看这些人做的（销售管理 = 自己 + 下属，同设置 → 操作日志的范围）；不给 = 不限
+  const 排 = [{ at: "desc" as const }, { id: "desc" as const }];
+  const 直接 = 操作人们
+    ? await 分段查(操作人们, (段) => db.auditLog.findMany({ where: { entity: "Customer", entityId: customerId, userId: { in: 段 } }, orderBy: 排, take: 取几条 }))
+    : await db.auditLog.findMany({ where: { entity: "Customer", entityId: customerId }, orderBy: 排, take: 取几条 });
+  const 人 = 操作人们 ? new Set(操作人们) : null;
+  const 批: AuditLog[] = [];
+  for (const 段 of 分片(await 读对象的日志ids(db, "Customer", customerId))) {
+    for (const r of await db.auditLog.findMany({ where: { id: { in: 段 } }, orderBy: 排 })) if (!人 || 人.has(r.userId)) 批.push(r);
+  }
   const 见 = new Set<string>();
   return [...直接, ...批]
     .filter((r) => (见.has(r.id) ? false : (见.add(r.id), true)))
