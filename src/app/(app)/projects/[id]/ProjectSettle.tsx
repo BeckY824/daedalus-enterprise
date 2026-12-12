@@ -110,7 +110,7 @@ export default function ProjectSettle({ projectId, 结算, 打开请求 }: { pro
     if (!原因.trim()) { set撤错("撤销确认要写原因"); return; }
     // 带上页面看到的确认时刻：别人撤了又重新确认过 = 不是同一次，服务端拒并让刷新
     if (需重看) return;
-    const r = await 撤销项目结算确认(projectId, 原因, 撤看过 ? Date.parse(撤看过) : Number.NaN);
+    const r = await 撤销项目结算确认(projectId, 原因, 撤看过 ? Date.parse(撤看过) : 0 /* 历史迁移行库里确认时刻为空：页面传 0 才对得上（67C-接口.md 收尾补） */);
     if (!r.ok) { 出错(r.error, set撤错); return; }
     set撤开(false);
     if (r.变了) message.success(r.退回提成 ? "已撤销确认，这次固定的提成已退回" : "已撤销确认");
