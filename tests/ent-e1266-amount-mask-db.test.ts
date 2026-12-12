@@ -106,6 +106,15 @@ describe("1. 下级建的别人负责的项目超过 900 条也一条不漏", ()
   }, 120_000);
 });
 
+describe("0. 诊断", () => {
+  it("库里条数 = 渠道底条数", async () => {
+    const 库 = await prisma.project.findMany({ where: { channelId: 渠道 }, select: { id: true, name: true, deletedAt: true } });
+    const 底 = await 以(销管, () => 取渠道底([渠道], 销管));
+    const 缺 = 库.filter((p) => !底.行.some((r) => r.id === p.id));
+    expect({ 库: 库.length, 底: 底.行.length, 缺: 缺.map((p) => `${p.name}:${p.deletedAt}`) }).toEqual({ 库: 905, 底: 905, 缺: [] });
+  }, 120_000);
+});
+
 describe("2. 渠道页底数", () => {
   const 钱 = async (u: 人) => {
     const 底 = await 以(u, () => 取渠道底([渠道], u));
