@@ -9,6 +9,8 @@ import type { 阶段 } from "./nodes";
 import { 看得到的客户, 露客户, 公海超时收回, 待我回的邀请, 待我批的申请, 项目回收日, 算超时要的, 超时成员线, 补回收起点留痕, 能改项目下一步时间, type 回收起点留痕 } from "./db";
 import { 下一步墙钟 } from "./next-step-time";
 import { 视图中跳过 } from "@/lib/enterprise/view-as";
+import { 页面字典 } from "@/lib/enterprise/dict";
+import { 状态选项们 } from "@/lib/enterprise/status-dict";
 import { 即将回收 } from "./timeout";
 import { 合计金额, 待核算数, 是无合同单, 按展示金额分组含待核, 结算金额列 } from "./order-amount";
 import { 结算开着 } from "./settle-switch";
@@ -825,6 +827,8 @@ async function 拼项目行(
     企 ? 权限组织() : Promise.resolve(null),
   ]);
   const 名字 = new Map(人.map((u) => [u.id, u.name]));
+  // 4.1：备货状态存的是值，列表里显示字典里现在的名字（改过名才有差别）。只在企业版、有行带备货状态时才读字典，平时不加查询
+  const 备货名 = 企 && rows.some((r) => r.stockStatus) ? new Map(状态选项们("stockStatus", await 页面字典("stockStatus")).map((o) => [o.值, o.名])) : null;
   const 仅创行 = new Set<string>();
   if (企 && 下一步组织) {
     for (const r of rows) {
@@ -873,7 +877,7 @@ async function 拼项目行(
     ...(企 && p.awaitAssignAt && !p.pooledAt && p.scheduledAssignAt ? { 定时分配: { 时: 短时刻(p.scheduledAssignAt, 今) ?? "", 给谁: p.scheduledAssignTo ? 名字.get(p.scheduledAssignTo) ?? "已不在的成员" : null } } : {}),
     ...(企 ? { 即将回收: 将收(p), 回收日: 规则 && !p.pooledAt ? 项目回收日(规则, p, 超时线们) : null, 下一步时间: p.nextStepAt ? dayjs(p.nextStepAt).format("YYYY-MM-DD") : null, 下一步墙钟: 下一步墙钟(p.nextStepAt), 能改下一步: !跳过 && !仅创行.has(p.id) && 能改项目下一步时间(me, p, 下一步组织), 指定回复: p.replyStartAt || p.replyEndAt ? 指定回复文字(p.replyStartAt, p.replyEndAt, 今) : null } : {}),
     // 项目来源和渠道统计同一条规则：项目自己选的优先，没选跟客户来源（lib/enterprise/channel-stats.ts 项目算哪个渠道）；客户不露时不拿客户的来源
-    ...(企 ? { expectedDealAt: p.expectedDealAt ? dayjs(p.expectedDealAt).format("YYYY-MM-DD") : null, 已立项天数: 已立项天数(p.createdAt, 今), 项目来源: p.channel?.name ?? (可见.has(p.customerId) ? p.customer.channel?.name : null) ?? null, level: p.level, 项目标签: p.projTag, 备货状态: p.stockStatus, 物流状态: p.logisticsStatus, 物流单号: p.trackingNo } : {}),
+    ...(企 ? { expectedDealAt: p.expectedDealAt ? dayjs(p.expectedDealAt).format("YYYY-MM-DD") : null, 已立项天数: 已立项天数(p.createdAt, 今), 项目来源: p.channel?.name ?? (可见.has(p.customerId) ? p.customer.channel?.name : null) ?? null, level: p.level, 项目标签: p.projTag, 备货状态: (p.stockStatus && 备货名?.get(p.stockStatus)) || p.stockStatus, 物流状态: p.logisticsStatus, 物流单号: p.trackingNo } : {}),
     ...(收回 ? { 收回次数: 收回.get(p.id) ?? 0 } : {}),
     ...市场格(p),
     ...(仅创行.has(p.id) ? { 创建人只读: true as const } : {}),

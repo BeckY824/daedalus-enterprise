@@ -73,7 +73,7 @@ import { 项目画像项, 其他项, 字典定义 } from "@/lib/enterprise/dict-
 import { 读产品需求 } from "@/lib/project/profile-rules";
 import { 项目关联们 } from "@/lib/project/relate";
 import { 字段权限of } from "@/lib/enterprise/field-perm";
-import { 合同状态显示, 备货状态显示 } from "@/lib/project/proj-fields";
+import { 状态选项们, 状态下拉 } from "@/lib/enterprise/status-dict";
 import type { 项目画像 } from "./ProjectExtras";
 import { 取项目补画像记录们 } from "@/lib/project/profile-receipts";
 import type { 项目详情, 项目卡点, 放回方式, 项目详情Props } from "./ProjectDetail";
@@ -202,6 +202,15 @@ async function 字典格(种类: "projTag" | "projLogistics", v: string | null):
  * 交付卡、完成节点框的备货 / 物流三格。已签收（客户 11-19 定稿：物流要选到「已签收」才算）：算数的名字（字典那一项现在的名字 + 改名前的默认名）、
  * 现在叫什么（提示里写）；那一项停用了、项目上又没存着 = 下拉里选不到，完成节点框提示管理员去启用
  */
+/** 4.1：备货状态 = 字典里认得的值（原来三项或后加的）；下拉 = 启用着的 + 现值。没动过字典时和原来三项逐字一样 */
+async function 备货状态格(存: string | null) {
+  const 选项 = 状态选项们("stockStatus", await 页面字典("stockStatus"));
+  return { 备货状态: 存 && 选项.some((o) => o.值 === 存) ? 存 : null, 备货选项: 状态下拉(选项, 存) };
+}
+async function 合同状态格(存: string | null) {
+  const 选项 = 状态选项们("contractStatus", await 页面字典("contractStatus"));
+  return { contractStatus: 存 && 选项.some((o) => o.值 === 存) ? 存 : null, 合同选项: 状态下拉(选项, 存) };
+}
 async function 备货物流格(p: { stockStatus: string | null; logisticsStatus: string | null; trackingNo: string | null }) {
   // 物流状态的选项和「已签收」认法用同一份行（页面字典，和客户页项目区预读的是一份）：不另查一句（客户详情查询条数上限）
   const 行们 = 企业版() ? await 页面字典("projLogistics") : [];
@@ -210,7 +219,7 @@ async function 备货物流格(p: { stockStatus: string | null; logisticsStatus:
   const v = p.logisticsStatus;
   const 物流状态 = { 值: v, 选项: 有值(v) && !启用.includes(v) ? [...启用, v] : 启用 };
   return {
-    备货状态: 备货状态显示(p.stockStatus), 物流状态, 物流单号: p.trackingNo,
+    ...(await 备货状态格(p.stockStatus)), 物流状态, 物流单号: p.trackingNo,
     已签收: { 名们: 签收.名们, 现名: 签收.现名, 能选: 物流状态.选项.some((x) => 签收.名们.includes(x)) },
     // 算「运输中」的名字（db.ts 改项目：运输中时物流单号必填）：交付卡就地改、完成节点框提前知道要单号，不先发一次被拒
     运输中: 运输中认法(行们).名们,
@@ -218,7 +227,7 @@ async function 备货物流格(p: { stockStatus: string | null; logisticsStatus:
 }
 
 /** 项目详情这一屏读的字典（回收 / 无效原因、项目画像各项、关联的身份 / 角色 / 立场）：客户页项目区和项目页开头一起预读，合成两句 */
-export const 项目详情字典们: readonly 字典种类[] = ["recycle", "invalid", ...项目画像项.map((x) => x.种类), "projTag", "projLogistics", "projCustRole", "projContactRole", "projStance"];
+export const 项目详情字典们: readonly 字典种类[] = ["recycle", "invalid", ...项目画像项.map((x) => x.种类), "projTag", "projLogistics", "contractStatus", "stockStatus", "projCustRole", "projContactRole", "projStance"];
 
 /** 节点变更（logs）最多取几条：页面上的历史只摆最近这些 */
 const 留痕取几条 = 200;
@@ -469,7 +478,7 @@ export async function 读项目详情(me: SessionUser, id: string, 选项?: { �
     项目新字段: {
       ...(权限?.("痛点标注") !== "藏" ? { painPoints: p.painPoints } : {}),
       // 创建人只读视图（E-846）：合同状态不给（和金额、合同、定金一样不出；给了界面会写「—」，被读成没合同）
-      ...(权限?.("合同状态") !== "藏" && !创建只读 ? { contractStatus: 合同状态显示(p.contractStatus) } : {}),
+      ...(权限?.("合同状态") !== "藏" && !创建只读 ? await 合同状态格(p.contractStatus) : {}),
     },
     // 卡片就地改（11-02）：不是「改」的这几项不摆入口；服务端 改项目 同一张字段权限表照旧拦
     只能看字段: (["商机金额", "预计签约", "痛点标注", "合同状态"] as const).filter((名) => 权限?.(名) !== "改" && !(创建只读 && 名 === "合同状态")),

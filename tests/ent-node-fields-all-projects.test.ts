@@ -28,6 +28,8 @@ import { 企业字典, 改字典项, 加字典项 } from "@/lib/enterprise/dict"
 /** 开着、范围不写（= 全部，客户 11-19）；生效时刻记在一小时前，全部时不看它 */
 const 开着 = (必填: Record<string, string[]>, 开 = true): 组织规则 => ({ ...默认组织规则, 节点推进: { 开, 必填, 生效于: new Date(Date.now() - 3600_000).toISOString() } });
 
+const 备货下拉 = ["未生产", "生产中", "已备货"].map((x) => ({ value: x, label: x }));
+
 describe("备货状态、物流状态、物流单号 + 节点推进管全部项目（客户 11-19）", () => {
   let 乙: { id: string; name: string; role: string };
   let 老板: { id: string; role: string };
@@ -138,7 +140,7 @@ describe("备货状态、物流状态、物流单号 + 节点推进管全部项�
   it("物流状态字典可改：默认三项；改名、加项后项目页下拉跟着变；停用的不能再选，已存着的照显示", async () => {
     expect((await 企业字典("projLogistics")).map((x) => x.name)).toEqual(["待发货", "运输中", "已签收"]);
     const p = await 老项目({ logisticsStatus: "运输中" });
-    expect((await 详(p.id)).备货物流).toEqual({ 备货状态: null, 物流状态: { 值: "运输中", 选项: ["待发货", "运输中", "已签收"] }, 物流单号: null, 已签收: { 名们: ["已签收"], 现名: "已签收", 能选: true }, 运输中: ["运输中"] });
+    expect((await 详(p.id)).备货物流).toEqual({ 备货状态: null, 备货选项: 备货下拉, 物流状态: { 值: "运输中", 选项: ["待发货", "运输中", "已签收"] }, 物流单号: null, 已签收: { 名们: ["已签收"], 现名: "已签收", 能选: true }, 运输中: ["运输中"] });
     const 项们 = await 企业字典("projLogistics");
     const 签收 = 项们.find((x) => x.name === "已签收")!;
     const 运输 = 项们.find((x) => x.name === "运输中")!;
