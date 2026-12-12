@@ -26,6 +26,7 @@ import { 自动分配不参与key } from "@/lib/enterprise/lead-assign";
 import { 建档只建客户 } from "@/app/(app)/projects/actions";
 import { 客户默认分配方向 } from "@/lib/enterprise/assign-direction-db";
 import { 读组织 } from "@/lib/enterprise/org";
+import { 北京日期 } from "./helpers/beijing-date";
 
 afterAll(() => prisma.$disconnect());
 
@@ -67,7 +68,7 @@ function 只建(负责人: string, 企业资料: Record<string, unknown>, 分配
       项目分配: { 分配方式 },
     },
     联系人: { name: "王经理", position: "采购", phone: "" },
-    跟进: { type: "PHONE", content: "电话聊了需求", occurredAt: "2026-10-20 10:00" },
+    跟进: { type: "PHONE", content: "电话聊了需求", occurredAt: `${北京日期(0)} 10:00` },
   } as never;
 }
 const 培育of = (customerId: string) => prisma.project.findFirstOrThrow({ where: { customerId }, include: { customer: true } });
