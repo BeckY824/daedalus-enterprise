@@ -20,10 +20,8 @@ export async function 客户跨线问题(userId: string, customerIds: readonly s
   const o = org === undefined ? await 权限组织() : org;
   if (!o || !customerIds.length) return null;
   const 接 = 接手人的线(o, userId);
-  const 行们 = await 分段查([...new Set(customerIds)], (段) => 看全部(() => db.customer.findMany({
-    where: { id: { in: 段 }, salesOwnerId: { not: userId }, deletedAt: null },
-    select: { bizLine: true, salesOwnerId: true, pool: { select: { customerId: true } }, ownerLogs: { where: { kind: "pool-release" }, select: { fromOwnerId: true } } },
-  })));
+  const 客户选 = { bizLine: true, salesOwnerId: true, pool: { select: { customerId: true } }, ownerLogs: { where: { kind: "pool-release" }, select: { fromOwnerId: true } } } as const;
+  const 行们 = await 分段查([...new Set(customerIds)], (段) => 看全部(() => db.customer.findMany({ where: { id: { in: 段 }, salesOwnerId: { not: userId }, deletedAt: null }, select: 客户选 })));
   for (const c of 行们) {
     const 话 = 同线话(对象的线({ bizLine: c.bizLine, ownerId: c.salesOwnerId, 在公海: !!c.pool, 公海前负责人们: c.ownerLogs.map((l) => l.fromOwnerId) }, o), 接, "客户");
     if (话) return 话;
@@ -35,10 +33,8 @@ export async function 项目跨线问题(userId: string, projectIds: readonly st
   const o = org === undefined ? await 权限组织() : org;
   if (!o || !projectIds.length) return null;
   const 接 = 接手人的线(o, userId);
-  const 行们 = await 分段查([...new Set(projectIds)], (段) => 看全部(() => db.project.findMany({
-    where: { id: { in: 段 }, ownerId: { not: userId }, deletedAt: null },
-    select: { bizLine: true, ownerId: true, pooledAt: true, logs: { where: { kind: "pool-release" }, select: { fromOwnerId: true } } },
-  })));
+  const 项目选 = { bizLine: true, ownerId: true, pooledAt: true, logs: { where: { kind: "pool-release" }, select: { fromOwnerId: true } } } as const;
+  const 行们 = await 分段查([...new Set(projectIds)], (段) => 看全部(() => db.project.findMany({ where: { id: { in: 段 }, ownerId: { not: userId }, deletedAt: null }, select: 项目选 })));
   for (const p of 行们) {
     const 话 = 同线话(对象的线({ bizLine: p.bizLine, ownerId: p.ownerId, 在公海: !!p.pooledAt, 公海前负责人们: p.logs.map((l) => l.fromOwnerId) }, o), 接, "项目");
     if (话) return 话;
