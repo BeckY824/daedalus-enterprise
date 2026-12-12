@@ -16,6 +16,7 @@ import type { Prisma } from "@/generated/prisma";
 import { prisma } from "../prisma";
 import { dayjs } from "../utils";
 import { 看全部 } from "../team-scope";
+import { 分段写 } from "../sql-chunk";
 import { 项目们撤培育计划 } from "../project/nurture-plan";
 import { 系统 } from "../project/timeout";
 import { 企业版 } from "./switch";
@@ -406,11 +407,9 @@ export async function 清过期(现在: Date = new Date()): Promise<Record<软�
     // 共享确认：已拒绝 / 已作废的项目和它的首条沟通是借软删藏着的（回收站里看不到、上面的清理也扫不到），处理满 30 天一并真删（EntShareConfirm 随项目级联）
     const 没成立 = await 看待确认(() => tx.entShareConfirm.findMany({ where: { state: { in: ["已拒绝", "已作废"] }, decidedAt: { lt: 线 } }, select: { projectId: true, followUpId: true } }));
     const 没成立沟通 = 没成立.flatMap((r) => (r.followUpId ? [r.followUpId] : []));
-    for (const 段 of 切(没成立沟通)) {
-      const 留段 = new Set(await 卡点脱离沟通(tx, 段));
-      数.FollowUp += (await 看待确认(() => tx.followUp.deleteMany({ where: { id: { in: 段.filter((id) => !留段.has(id)) } } }))).count;
-    }
-    for (const 段 of 切(没成立.map((r) => r.projectId))) 数.Project += (await 看待确认(() => tx.project.deleteMany({ where: { id: { in: 段 } } }))).count;
+    // 藏着的首条沟通上不会有卡点（项目没成立），不用先脱开
+    数.FollowUp += (await 看待确认(() => 分段写(没成立沟通, (段) => tx.followUp.deleteMany({ where: { id: { in: 段 } } })))).count;
+    数.Project += (await 看待确认(() => 分段写(没成立.map((r) => r.projectId), (段) => tx.project.deleteMany({ where: { id: { in: 段 } } })))).count;
     const 客户 = (await tx.customer.findMany({ where: { deletedAt: { lt: 线 } }, select: { id: true } })).map((c) => c.id);
     for (const 段 of 切(客户)) {
       await 线索退回(tx, 段);

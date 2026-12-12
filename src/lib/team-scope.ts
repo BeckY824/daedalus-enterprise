@@ -1005,7 +1005,7 @@ export function 加上限定(db: PrismaClient): PrismaClient {
           // 写库版本前后各加一次（公海分组计数的短时缓存认它作废，enterprise/pool-count-cache.ts）：写着的时候开始读、读到旧数的那份也作废
           if (写操作.has(operation)) 记一次写库();
           // 企业版软删（P9）：回收站里的统一滤掉，比业务员范围先算（老板也看不到删了的，除非在 看已删() 里）
-          const args = (企业版() && !在看已删() ? 去掉已删(model, operation, 原参数) : 企业版() && !在看待确认() ? 去掉待确认(model, operation, 原参数) : 原参数) as typeof 原参数;
+          const args = (企业版() ? (!在看已删() ? 去掉已删(model, operation, 原参数) : !在看待确认() ? 去掉待确认(model, operation, 原参数) : 原参数) : 原参数) as typeof 原参数;
           const { 我, 互看, 别人的, 虚线客户, 教练, 教练已入组客户, 读, 全拦, 话, 线索全看, 线索圈, 市场, 按线, 公海回避, 组员客户, 市场全看, 待分配放开, 本人, 条线建的, 市场并入, 市场并入项目, 创建人客户, 创建人读, 教练名单, 教练结项 } = await 现在的限定(db);
           if (!我) {
             if (!公海回避) return 写操作.has(operation) ? query(args).finally(记一次写库) : query(args);

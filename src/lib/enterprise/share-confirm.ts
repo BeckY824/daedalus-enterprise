@@ -324,10 +324,7 @@ export async function 我要处理的待确认(me: 谁, 现在: Date = new Date(
   const 负责人们 = new Map((await 看全部(() => 分段查([...new Set(全部待.map((r) => r.customerId))], (段) => prisma.customer.findMany({ where: { id: { in: 段 } }, select: { id: true, salesOwnerId: true } })))).map((c) => [c.id, c.salesOwnerId]));
   const 我的 = 全部待.filter((r) => 确认人们(org, 负责人们.get(r.customerId)).includes(me.id)).map((r) => r.projectId);
   if (!我的.length) return [];
-  const 行们 = await 看待确认(() => 分段查(我的, (段) => prisma.entShareConfirm.findMany({
-    where: { state: "待确认", projectId: { in: 段 } }, orderBy: { createdAt: "asc" },
-    select: { projectId: true, customerId: true, creatorId: true, contactId: true, state: true, createdAt: true, reason: true, project: { select: { name: true } } },
-  })));
+  const 行们 = await 看待确认(() => 分段查(我的, (段) => prisma.entShareConfirm.findMany({ where: { state: "待确认", projectId: { in: 段 } }, orderBy: { createdAt: "asc" }, select: { projectId: true, customerId: true, creatorId: true, contactId: true, state: true, createdAt: true, reason: true, project: { select: { name: true } } } })));
   return 行转界面(行们.sort((x, y) => x.createdAt.getTime() - y.createdAt.getTime()).slice(0, 200), org, 现在);
 }
 
