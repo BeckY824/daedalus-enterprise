@@ -37,6 +37,11 @@ export function 开票百分比(已开票: number | null | undefined, 结算: nu
   return Math.round((已开票 / 结算) * 1000) / 10;
 }
 
+/** 已开票金额超过结算金额（同币种才比；任一为空 / 币种不同 = 不提醒）：只提醒一句、不拦（超开、预开票是有的） */
+export const 开票超结算 = (开票: number | null | undefined, 结算: number | null | undefined, 开票币种?: string | null, 结算币种?: string | null): boolean =>
+  开票 != null && 结算 != null && Number.isFinite(开票) && Number.isFinite(结算) && 开票 > 结算 && (!开票币种 || !结算币种 || 开票币种 === 结算币种);
+export const 开票超结算话 = "已开票金额超过结算金额，请核对；仍可保存。";
+
 /** 开票%用的分母：只认已确认的结算金额；待确认 / 没填 = null（开票%显示「—」，不拿还会改的数算百分比） */
 export const 开票比分母 = (p: { settleStatus?: string | null; settleAmount?: number | null }): number | null => (p.settleStatus === "已确认" ? (p.settleAmount ?? null) : null);
 

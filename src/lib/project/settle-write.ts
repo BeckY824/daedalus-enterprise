@@ -182,7 +182,7 @@ async function 找订单(tx: Prisma.TransactionClient, projectId: string): Promi
 const 状态of = (s: string | null): 结算状态 => (s === 结算状态值.已确认 ? "已确认" : s === 结算状态值.待确认 ? "待确认" : null);
 
 /**
- * 填结算（存待确认）。已确认的不许填（确认后能直接改 = 没人；要系统管理员先撤销确认）；填的和库里一样 = 没变、不写留痕。
+ * 填结算（存待确认）。已确认的不许填结算金额 / 底价（确认后不能直接改；要系统管理员先撤销确认）；确认后只有「改已开票金额」（改已开票金额，另一个入口）能动已开票金额；填的和库里一样 = 没变、不写留痕。
  * 底价传了就写（沿用 EntCommission.basePrice，币种记结算币种）；提成已固定的底价不许改。同一事务写项目、底价、留痕
  */
 export async function 填结算(me: 结算操作人, projectId: string, 填: 结算填入, 现在: Date = new Date()): Promise<结算结果<填结算成功>> {

@@ -40,7 +40,7 @@ import { 逐个号码, 号码数字 } from "@/lib/enterprise/notice-mask";
 import { 公海打码文字, 号码类种类 } from "@/lib/pool-phone-mask";
 import { 号码种类表, 种类叫法 } from "@/lib/enterprise/customer-v2-db";
 import { 认放回 } from "../../projects/[id]/load";
-import { 金额遮的项目ids } from "@/lib/project/amount-mask";
+import { 金额遮的项目ids, 项目金额遮 } from "@/lib/project/amount-mask";
 import { 开票和结算动作们, 已开票历史文, 已开票明细人 } from "@/lib/project/invoiced";
 import { 放回留痕标识 } from "@/lib/enterprise/pool-release-trace";
 import { 是市场创建全看客户 } from "@/lib/enterprise/market-view-db";
@@ -460,6 +460,8 @@ export async function 项目结算可见(me: SessionUser, projectId: string): Pr
   if (!row) return 结算啥也不见;
   const p = 带已加入(row);
   if (!能看项目(me, p, org) || (await 创建人只读看带豁免(prisma, me, p, org))) return 结算啥也不见;
+  // E-1266 遮金额（市场管理 / 渠道运营看公海里的、下级建别人负责的项目）：结算钱数、底价一个不给（并车补：两支各自改，git 不会报）
+  if (项目金额遮(me, org, { ownerId: row.ownerId, creatorId: row.creatorId, pooledAt: row.pooledAt, 已加入: p.已加入 })) return 结算啥也不见;
   // 进了公海、我是原负责人且还在回避期：项目详情对她整个挡掉（看不到），历史里的结算钱数也不给（只靠 能看项目 的公海放行不够）
   // 判法同项目详情页 load.ts：回避人用「含老数据」（poolPrevOwnerId 空、ownerId 还留着原负责人的公海项目也挡）
   if (row.pooledAt && 原负责人回避() && !(await 回避豁免(me)) && (await 项目回避人含老数据(prisma, { id: projectId, ownerId: row.ownerId })) === me.id) return 结算啥也不见;
