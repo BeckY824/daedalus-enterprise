@@ -21,7 +21,7 @@ import { 并入id们, 排除id们 } from "@/lib/pool-name-exception";
 import { 已开票撤回天数 } from "./invoiced-words";
 import { 可开票币种, 可开票金额 } from "./invoice-amount";
 import { 结算开着 } from "./settle-switch";
-import { 开票百分比 } from "./settle-view";
+import { 开票百分比, 开票比分母 } from "./settle-view";
 
 export const 开票状态们 = ["", "yes", "no"] as const;
 export type 开票状态 = (typeof 开票状态们)[number];
