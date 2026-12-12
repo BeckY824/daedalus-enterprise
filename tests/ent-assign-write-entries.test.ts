@@ -24,7 +24,7 @@ import { 执行项目合并, 撤回项目合并 } from "@/lib/enterprise/project
 import { 试跑 } from "@/lib/enterprise-import/report";
 import { 写一批 as 只写一批, 定这批业务线 } from "@/lib/enterprise-import/apply";
 import { 撤回一批, 恢复一批 } from "@/lib/enterprise-import/revert";
-import { 收集后重算, 项目变了 } from "@/lib/enterprise/assign-write";
+import { 收集后重算, 项目变了, 还原客户分配, 编码还原 } from "@/lib/enterprise/assign-write";
 import type { 读出的表 } from "@/lib/enterprise-import/excel";
 import type { 实体 } from "@/lib/enterprise-import/types";
 
@@ -139,6 +139,14 @@ describe("项目合并（含撤回）：合并后一律重算，不带锁", () =
   });
 });
 
+describe("撤销还原带「没人工锁」条件（审查建议）", () => {
+  it("撤销前被人工锁定过的客户不还", async () => {
+    const c = await 客户("自动分配", "人工锁定");
+    await prisma.$transaction((tx) => 还原客户分配(tx, [编码还原({ id: c, 旧: "暂不分配", 新: "自动分配" })], [c]));
+    expect(await 现值(c)).toBe("自动分配");
+  });
+});
+
 /* ───────── 导入：一趟（3 位客户、5 个项目）、撤回 / 恢复 ───────── */
 const 写一批: typeof 只写一批 = async (id, ...r) => { await 定这批业务线(id, "外贸"); return 只写一批(id, ...r); };
 const 表 = (名: string, 实体: 实体, 表头: string[], 行: string[][]): 读出的表 => ({ 名, 实体, 表头, 行, 行号: 行.map((_, i) => i + 2), 提醒: [] });
@@ -173,6 +181,35 @@ describe("导入", () => {
     expect(await 按名("导入客户乙")).toBe("个人自持");
     expect(await 按名("导入客户丙")).toBe("自动分配"); // 表里空、事后有项目：回填
     expect(id).toBeTruthy();
+  });
+
+  it("M1：表里客户分配方式和项目不同，整批撤回：客户不会因为被重算成项目的值而留下；人工锁定过的仍算改过", async () => {
+    const 客户头 = ["记录ID", "客户名称", "手机号码", "客户负责人", "分配方式"];
+    const 批 = await 导([
+      表("客户.xlsx", "customer", 客户头, [["C1", "撤回客户乙", "13800000021", "张伟", "指定分配"], ["C2", "撤回客户丙", "13800000022", "张伟", "指定分配"]]),
+      表("商机.xlsx", "opportunity", ["商机ID", "客户ID", "商机名称", "商机阶段", "商机金额", "负责人"], [["O1", "C1", "乙的项目", "需求确认", "1万", "张伟"], ["O2", "C2", "丙的项目", "需求确认", "1万", "张伟"]]),
+    ]);
+    expect(await 按名("撤回客户乙")).toBe("自动分配"); // 项目盖过表里的值
+    await raw.customer.update({ where: { id: (await raw.customer.findFirstOrThrow({ where: { name: "撤回客户丙" } })).id }, data: { assignLock: "人工锁定", assignWay: "暂不分配" } });
+    const r = await 撤回一批(批, 我);
+    expect(await raw.customer.count({ where: { name: "撤回客户乙" } })).toBe(0); // 乙撤掉了
+    expect(await raw.customer.count({ where: { name: "撤回客户丙" } })).toBe(1); // 丙被人工改过，仍留下
+    expect(r.留下数).toBeGreaterThanOrEqual(1);
+  });
+
+  it("M2：再导入不盖锁定的分配方式（人工锁定 / 个人自持 / 公海捞取）；没锁的照写", async () => {
+    const 客户头 = ["记录ID", "客户名称", "手机号码", "客户负责人", "分配方式"];
+    const 行 = (方式: string) => 表("客户.xlsx", "customer", 客户头, [["C1", "再导客户甲", "13800000031", "张伟", 方式], ["C2", "再导客户乙", "13800000032", "张伟", 方式], ["C3", "再导客户丙", "13800000033", "张伟", 方式], ["C4", "再导客户丁", "13800000034", "张伟", 方式]]);
+    await 导([行("指定分配")]);
+    const id = async (n: string) => (await raw.customer.findFirstOrThrow({ where: { name: n } })).id;
+    await raw.customer.update({ where: { id: await id("再导客户甲") }, data: { assignLock: "人工锁定" } });
+    await raw.customer.update({ where: { id: await id("再导客户乙") }, data: { assignWay: "个人自持" } });
+    await raw.customer.update({ where: { id: await id("再导客户丙") }, data: { assignWay: "公海捞取", assignLock: "公海捞取" } });
+    await 导([行("暂不分配")]);
+    expect(await 按名("再导客户甲")).toBe("指定分配");
+    expect(await 按名("再导客户乙")).toBe("个人自持");
+    expect(await 按名("再导客户丙")).toBe("公海捞取");
+    expect(await 按名("再导客户丁")).toBe("暂不分配");
   });
 
   it("撤回只导项目的那一批：客户按剩下的项目重算；恢复回来再重算", async () => {

@@ -56,6 +56,7 @@ import { 带走并记下在事务里, 还带过来的活, 还项目, type 带走
 import { 记换负责人, 记客户放回人, 删被撤的换负责人记录, 公海前负责人 } from "../owner-log-db";
 import { 还待分配状态 } from "../enterprise/market-transfer";
 import { 收集后重算, 项目变了 } from "../enterprise/assign-write";
+import { 锁定的现值 } from "../enterprise/assign-derive";
 import { 撤回项目公海 } from "../enterprise/pool-undo";
 import { 系统 } from "../project/timeout";
 import { 导入分配方式 } from "../project/proj-fields";
@@ -503,6 +504,8 @@ export type 改的批 = {
   撤回?: { 带走: 换人带走 | null };
   /** 1212A-70i：这一笔是整批撤回导入在把改过的格子改回去：把负责人还给原来那位是还原，不判跨业务线（撤销不拦，同撤销自动分配）；导入 / 同步 / 冲突处理照判 */
   撤回导入?: true;
+  /** 1213A-B4：这一笔是撤回 / 恢复在把导入写过的格子照原样写回：客户分配方式不再看锁（锁只拦「再导入」去盖锁定的值） */
+  还原写?: true;
 };
 
 /**
@@ -591,6 +594,14 @@ export async function 记被异议拦的行(tx: Tx, 批次Id: string, w: { 实�
   await tx.entImportBatch.update({ where: { id: 批次Id }, data: { note: J(们) } });
 }
 
+/** 客户分配方式是锁定的：现值是公海捞取 / 个人自持，或 assignLock 有值（人工锁定、存量标记） */
+async function 分配方式被锁(tx: Tx, id: string, 现值: unknown): Promise<boolean> {
+  const 现 = 现值 == null ? "" : String(现值).trim();
+  if (锁定的现值.includes(现)) return true;
+  const 锁 = (await tx.customer.findUnique({ where: { id }, select: { assignLock: true } }))?.assignLock;
+  return !!锁 && String(锁).trim() !== "";
+}
+
 /** 改已有记录的这几格。现值 = 改之前读到的（商机结单要看原来的状态）。批 见 改的批 */
 export async function 改(tx: Tx, e: 实体, id: string, 改动: 值表, 现值: 值表, 现在: string, 批?: 改的批): Promise<void> {
   const 有 = (k: string) => k in 改动;
@@ -624,7 +635,12 @@ export async function 改(tx: Tx, e: 实体, id: string, 改动: 值表, 现值:
     if (有("custStatus")) data.custStatus = 串(改动.custStatus);
     if (有("customerType")) data.customerType = 串(改动.customerType);
     if (有("remark")) data.remark = 串(改动.remark);
-    for (const k of 客户新列) if (有(k)) data[k] = 串(改动[k]);
+    for (const k of 客户新列) {
+      if (!有(k)) continue;
+      // 1213A-B4（审查 M2）：再导入不盖锁定的分配方式（公海捞取 / 个人自持 / 人工锁定，标记有值也算）；撤回、恢复照原样写回，不看锁
+      if (k === "assignWay" && !批?.撤回导入 && !批?.还原写 && (await 分配方式被锁(tx, id, 现值.assignWay))) continue;
+      data[k] = 串(改动[k]);
+    }
     if (有("channelId")) Object.assign(data, await 渠道格(tx, 串(改动.channelId)));
     const 主改 = Object.keys(data).length > 0;
     if (主改) await tx.customer.update({ where: { id }, data });

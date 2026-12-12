@@ -94,6 +94,17 @@ const 空账 = (动作: 账["动作"]): 账 => ({ 动作, 删掉: 0, 还原: 0, 
 function 一致(现值: 值表, 期望: 值表): boolean {
   return Object.keys(期望).every((k) => 规(现值[k]) === 规(期望[k]));
 }
+/**
+ * 撤回 / 恢复前核「导入之后有没有被人改过」：客户的分配方式现在会被系统按项目重算（1213A-B4），重算不算「有人改过」，比对时不看这一格；
+ * 只有页面上人工改过（assignLock 有值）才仍算改过。其余格照旧逐格比
+ */
+async function 一致吗(tx: Tx, e: 实体, id: string, 现值: 值表, 期望: 值表): Promise<boolean> {
+  if (e !== "customer" || !("assignWay" in 期望)) return 一致(现值, 期望);
+  const 锁 = (await tx.customer.findUnique({ where: { id }, select: { assignLock: true } }))?.assignLock;
+  if (锁 && String(锁).trim() !== "") return 一致(现值, 期望);
+  const { assignWay: _略, ...其余 } = 期望;
+  return 一致(现值, 其余);
+}
 function 拣(v: 值表, 键: string[]): 值表 {
   return Object.fromEntries(键.filter((k) => k in v).map((k) => [k, v[k]]));
 }
@@ -357,7 +368,7 @@ async function 撤一行(tx: Tx, 源: 来源, 批次Id: string, row: 记的行, 
       if (连着) await 退对照(tx, 连着, 原对照);
       return "无";
     }
-    if (!一致(现值, 写过)) throw new 不动("导入之后又改过");
+    if (!(await 一致吗(tx, e, row.targetId, 现值, 写过))) throw new 不动("导入之后又改过");
     const 拦 = await 还挂着(tx, e, row.targetId, 连着?.id ?? null, 写过, 批次Id);
     if (拦) throw new 不动(拦);
     await tx.entTrash.create({
@@ -376,7 +387,7 @@ async function 撤一行(tx: Tx, 源: 来源, 批次Id: string, row: 记的行, 
   const 现值 = 键.length ? await 读现值(tx, e, row.targetId) : null;
   const 还原了 = !!现值;
   if (现值) {
-    if (!一致(现值, 写过)) throw new 不动("导入之后又改过");
+    if (!(await 一致吗(tx, e, row.targetId, 现值, 写过))) throw new 不动("导入之后又改过");
     // 改回客户负责人：只带回导入那一步带走的（导入记录里记着），接手人原本就有的不动；带走的那些被人动过就整条不撤（写之前核）
     const 回 = 拣(原, 键);
     const 这批: 改的批 = 批 ?? { 批次Id, 补培育: false };
@@ -447,8 +458,9 @@ async function 恢复一条(tx: Tx, t: 回收行, row: 记的行 | null, 碰过:
   if (键.length) {
     const 现值 = await 读现值(tx, e, t.targetId);
     if (现值) {
-      if (!一致(现值, 改回)) throw new 不动("撤回之后又改过");
+      if (!(await 一致吗(tx, e, t.targetId, 现值, 改回))) throw new 不动("撤回之后又改过");
       const 这批: 改的批 = 批 ?? { 批次Id: row.batchId, 补培育: false };
+      这批.还原写 = true; // 1213A-B4：恢复照原样写回，不看分配方式的锁
       await 改(tx, e, t.targetId, 拣(解<值表>(row.written, {}), 键), 现值, new Date().toISOString(), 这批);
       // 又换了一次客户负责人：这次带走了哪些重记进导入记录，下回撤回按它带回
       if (这批.换人带走) await tx.entImportRow.update({ where: { id: row.id }, data: { before: J({ ...解<值表>(row.before, {}), [换人带走键]: J(这批.换人带走) }) } });

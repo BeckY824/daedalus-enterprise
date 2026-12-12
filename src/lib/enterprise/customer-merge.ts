@@ -29,7 +29,7 @@ import type { 组织 } from "./org";
 import { 在推项目条件 } from "@/lib/project/active";
 import { 交接中的客户, 离职交接中的客户, 离职交接中的项目 } from "./handover-db";
 import { 跟着项目重算, 客户状态自动 } from "./cust-status-auto-db";
-import { 合并后客户分配 } from "./assign-write";
+import { 合并后客户分配, 项目变了 } from "./assign-write";
 import { 存沟通后重算三态 } from "./tri-state-db";
 import { 不是同号留痕 } from "./same-number-mark";
 import { notify } from "./notify";
@@ -1003,6 +1003,7 @@ export async function 撤回合并(db: 库, mergeId: string, me: 合并人, 现�
           await 重算最近跟进(tx, A.id);
           await 重算最近跟进(tx, B.id);
           await 跟着项目重算(tx, 开, [A.id, B.id]);
+          await 项目变了(tx, [A.id, B.id]); // 1213A-B4：撤回合并，项目回了 B，两位客户的分配方式按库里当时状态各重算一次
           await tx.entCustomerMerge.update({ where: { id: m.id }, data: { status: 单已撤回, undoneAt: 现在, undoneById: me.id, undoLeft: 存没还原(结, 拆开合成) } });
           const 留话 = `${拆开项目 ? `；${拆开项目话(拆开项目)}` : ""}${拆开合成 ? `；${拆开合成话(拆开合成)}` : ""}${结.length ? `；${结.length} 条之后被改过，留在原处` : ""}`;
           await tx.auditLog.createMany({

@@ -92,7 +92,7 @@ export async function 收集后重算<T>(db: 库, 做: () => Promise<T>): Promis
 export const 编码还原 = (c: 推导变动): string => `${c.id}\u0001${c.旧 ?? ""}\u0001${c.新}`;
 
 /**
- * 撤销：把 编码还原 记下的客户还回写之前的值——只在「现值还是我们写的那个新值」时还（之后被人改过的不动）；旧值要是空或字典里有的一项才还
+ * 撤销：把 编码还原 记下的客户还回写之前的值——只在「现值还是我们写的那个新值、且没被人工锁定」时还（之后被人改过 / 锁定的不动）；旧值要是空或字典里有的一项才还
  * （浏览器带回来的，不信）。老记录里不带 \u0001 的单个 id = 从前「补了指定分配、还成空」，照老办法
  */
 export async function 还原客户分配(db: 写库, 记: unknown, 只在: readonly string[]): Promise<void> {
@@ -113,7 +113,7 @@ export async function 还原客户分配(db: 写库, 记: unknown, 只在: reado
   if (老.length) await 还补的客户分配(db, 老, 老);
   for (const g of 组.values()) {
     if (g.旧 !== null && !(await 是客户分配项(g.旧, db))) continue;
-    await 分段写(g.ids, (段) => db.customer.updateMany({ where: { id: { in: 段 }, assignWay: g.新 }, data: { assignWay: g.旧 } }));
+    await 分段写(g.ids, (段) => db.customer.updateMany({ where: { id: { in: 段 }, assignWay: g.新, AND: [没人工锁] }, data: { assignWay: g.旧 } }));
   }
 }
 
