@@ -133,14 +133,14 @@ describe("一 新建别线（各入口共用的一处判定）", () => {
     expect(await 我被限在的线(内市场.id)).toBeNull();
   });
   it("新建客户入口（saveCustomer）：销售建外贸客户拒、原句；系统管理员建照常", async () => {
-    const 入参 = (线: string, owner: string, 名: string) => ({
-      name: 名, phone: "", school: null, grade: null, major: null, followStatus: "待跟进", decisionStatus: "了解中", expectedSignAt: null, remark: null,
+    const 入参 = (线: string, owner: string, 名: string, 号 = "13800000011") => ({
+      name: 名, phone: 号, school: null, grade: null, major: null, followStatus: "待跟进", decisionStatus: "了解中", expectedSignAt: null, remark: null,
       salesOwnerId: owner, channelId: null, referrerCustomerId: null, 企业资料: { bizLine: 线 },
     }) as unknown as Parameters<typeof saveCustomer>[0];
     const 拒 = await 以(内甲, () => saveCustomer(入参("外贸", 内甲.id, "新建客户甲")));
     expect(拒).toMatchObject({ ok: false, error: 话 });
     expect(await prisma.customer.count({ where: { name: "新建客户甲" } })).toBe(0);
-    const 管过 = await 以(系统管理员, () => saveCustomer(入参("外贸", 内甲.id, "新建客户乙")));
+    const 管过 = await 以(系统管理员, () => saveCustomer(入参("外贸", 内甲.id, "新建客户乙", "13800000012")));
     expect((管过 as { error?: string }).error ?? "").not.toBe(话);
   });
 });
