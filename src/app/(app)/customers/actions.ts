@@ -731,6 +731,8 @@ export async function saveCustomer(input: CustomerInput, 接着?: unknown, 入�
     }
   }
 
+  // 1212A-71（E-1251；1213A-70 提前到项目分配 / 方向判定之前，保证 71 先于 70 的一切判断）：「新建客户限角色」开着，角色不在 销售 / 渠道运营 / 项目运营 里的不能新建（建档向导、只建客户、首页 AI、背调存客户都经这里；关着一行不动）
+  if (!改前 && 被新建限角色拦(me, await 权限组织())) return { ok: false, error: 角色不能新建话 };
   /*
     市场成员新建客户选的项目分配方式（11-18，new-cust-assign.ts）：只在新建、项目模式（客户自带潜客培育）时认，别人交了拒。
     指定分配 = 客户负责人是选的那位（市场首次分给销售先建在自己名下、事务里走市场转一位）；自动 / 暂不分配 = 建在自己名下
@@ -762,8 +764,6 @@ export async function saveCustomer(input: CustomerInput, 接着?: unknown, 入�
   const salesOwnerId = 新分配 ? (新分配.转客户 ? me.id : 新分配.负责人)
     : !input.id && (await 新建只给自己(me)) ? me.id : input.salesOwnerId || (await 唯一负责人());
   if (!salesOwnerId) return { ok: false, error: "请选择销售负责人" };
-  // 1212A-71（E-1251）：「新建客户限角色」开着，角色不在 销售 / 渠道运营 / 项目运营 里的不能新建（建档向导、只建客户、首页 AI、背调存客户都经这里；关着一行不动）
-  if (!改前 && 被新建限角色拦(me, await 权限组织())) return { ok: false, error: 角色不能新建话 };
   // 1212A-70（E-1246-回）：销售、销售管理、条线总管理不能新建别线的客户（自己负责自己建的也一样；「暂不分配」不拦）
   // 编辑里把名下客户的业务线改成别线（含从暂不分配改过去）：同样不行，找系统管理员（没交这一格的入口不进来）
   if (改前 && 企资料.bizLine !== undefined) {
