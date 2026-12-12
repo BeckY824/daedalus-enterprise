@@ -13,6 +13,7 @@ import { 写能力开关, 清能力缓存 } from "@/lib/capability-store";
 import { 新功能开着, 能力表, 注入授权读取 } from "@/lib/capability";
 import { 读组织于 } from "@/lib/enterprise/org";
 import { 可看的线, 能看这条话术, 能看话术库, 能写话术, 能改话术, 能管场景, 话术口径 } from "@/lib/enterprise/script-perm";
+import { 读话术库角色, 存话术库角色, 能进话术库, 话术库默认角色 } from "@/lib/enterprise/script-roles";
 import { 企业版根目录, 企业版亮项, 企业版页名 } from "@/lib/enterprise/nav";
 import { 粘贴开关们, 粘贴开关值of } from "@/lib/enterprise/paste-switches";
 import { 默认场景们, 读场景, 查话术, 新建话术, 改话术, 删话术, 读一条, 新增场景, 改场景名, 停用场景 } from "@/lib/enterprise/script-lib";
@@ -84,10 +85,32 @@ describe("功能开关两态", () => {
 });
 
 describe("权限各角色", () => {
-  it("看：所有有业务角色的成员都能看，没组织的不行", async () => {
+  it("看：默认只有总管理（含系统管理员）、销售管理；销售等其他角色不行，没组织的不行", async () => {
     const org = await 组织();
-    for (const k of Object.keys(人们)) expect(能看话术库(人们[k], org), k).toBe(true);
-    expect(能看话术库(人们.sales, null)).toBe(false);
+    const 能 = Object.fromEntries(Object.keys(人们).map((k) => [k, 能看话术库(人们[k], org)]));
+    expect(能).toMatchObject({ director: true, sales_mgr: true, sales: false, sales2: false, coach: false, admin: false, marketing_mgr: false });
+    expect(能看话术库(人们.director, null)).toBe(false);
+  });
+  it("设置里加角色：名单存进设置，加了销售销售就能进；不认得的角色丢掉；系统管理员永远能进", async () => {
+    const org = await 组织();
+    expect((await 读话术库角色()).slice().sort()).toEqual([...话术库默认角色].sort());
+    expect(await 能进话术库(人们.sales, org)).toBe(false);
+    await 存话术库角色(["sales", "不存在的角色"]);
+    expect(await 读话术库角色()).toEqual(["sales"]);
+    expect(await 能进话术库(人们.sales, org)).toBe(true);
+    expect(await 能进话术库(人们.sales_mgr, org)).toBe(false);
+    expect(await 能进话术库(人们.director, org)).toBe(true);
+    await 存话术库角色([]);
+    expect(await 能进话术库(人们.director, org)).toBe(true);
+  });
+  it("接口：六个动作的门、页面、左栏入口都过 能进话术库；录音加精提名不经这一道", () => {
+    const 动作 = fs.readFileSync(path.join(process.cwd(), "src/app/(app)/script-library/actions.ts"), "utf8");
+    const 页 = fs.readFileSync(path.join(process.cwd(), "src/app/(app)/script-library/page.tsx"), "utf8");
+    const 壳 = fs.readFileSync(path.join(process.cwd(), "src/app/(app)/layout.tsx"), "utf8");
+    expect(动作).toMatch(/if \(!\(await 能进话术库\(me, org\)\)\) return \{ ok: false, 错: 没开话 \}/);
+    expect(页).toMatch(/if \(!\(await 能进话术库\(me, org\)\)\) notFound\(\)/);
+    expect(壳).toMatch(/新功能开着\(能力表\.话术库\) && \(await 能进话术库\(user/);
+    expect(动作).toMatch(/只有系统管理员能改谁能用话术库/);
   });
   it("写话术：销售、销售管理、总管理能；教练、管理员（只读）、市场管理不能", async () => {
     const org = await 组织();

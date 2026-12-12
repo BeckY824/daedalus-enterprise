@@ -1,4 +1,6 @@
 /* 话术库页（6.3）：一行一条，单元格一行省略号；窄屏改成两行卡片；类名都带 slib- 前缀 */
+.slib-roles { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; padding: 8px 12px; margin-bottom: 8px; }
+.slib-roles-title { color: var(--muted); font-size: var(--fs-note); }
 .slib-head, .slib-row { display: grid; grid-template-columns: minmax(160px, 2fr) 110px 70px 100px 130px; gap: 12px; align-items: center; padding: 10px 12px; }
 .slib-head { color: var(--muted); font-size: var(--fs-note); }
 .slib-row { border-top: 1px solid var(--line-soft); cursor: pointer; }
