@@ -65,7 +65,9 @@ import { 单项目客户跟进公海, 单项目客户跟着领, 领项目连带�
 import { 交接中的客户 } from "@/lib/enterprise/handover-db";
 import { 字段权限of, 改不了的话, 项目列字段 } from "@/lib/enterprise/field-perm";
 import { 项目级别和地址改成, 项目成交钱改成, 读产品需求, type 项目级别和地址, type 项目成交钱 } from "./profile-rules";
-import { 项目新字段改成, 备货单号改成, 运输中要单号, type 项目新字段, type 备货单号 } from "./proj-fields";
+import { 读状态选项 } from "@/lib/enterprise/status-dict-read";
+import { 状态可存 } from "@/lib/enterprise/status-dict";
+import { 备货状态们, 项目新字段改成, 备货单号改成, 运输中要单号, type 项目新字段, type 备货单号 } from "./proj-fields";
 import { 客户状态自动, 跟着项目重算, 项目变了重算, 进出公海重算 } from "@/lib/enterprise/cust-status-auto-db";
 import { 读客户状态, 项目的客户们, 原状态记到出公海痕 } from "@/lib/enterprise/cust-status-undo";
 import { 视图中跳过 } from "@/lib/enterprise/view-as";
@@ -790,10 +792,10 @@ export async function 改项目(me: 谁, projectId: string, patch: 编辑项目�
     if (位置 && !位置.ok) return { ok: false as const, error: 位置.error };
     const 钱 = 企业版() ? 项目成交钱改成(patch, p) : null;
     if (钱 && !钱.ok) return { ok: false as const, error: 钱.error };
-    const 新字段 = 企业版() ? 项目新字段改成(patch, p) : null;
+    const 新字段 = 企业版() ? 项目新字段改成(patch, p, patch.contractStatus === undefined ? undefined : 状态可存(await 读状态选项("contractStatus", tx), p.contractStatus)) : null;
     if (新字段 && !新字段.ok) return { ok: false as const, error: 新字段.error };
     // 备货状态、物流单号（迁移 154，客户 11-19）：传了才比，规矩见 proj-fields.ts 备货单号改成
-    const 备货 = 企业版() ? 备货单号改成(patch, p) : null;
+    const 备货 = 企业版() ? 备货单号改成(patch, p, patch.stockStatus === undefined ? undefined : 状态可存(await 读状态选项("stockStatus", tx), p.stockStatus)) : null;
     if (备货 && !备货.ok) return { ok: false as const, error: 备货.error };
     // 业务线（11-02，企业版）：传了才比；三选一，不给清空。改了只换线，不重新自动分配（所在地给的建议由界面提示、人点了才改）
     const 改线 = 企业版() && patch.业务线 !== undefined;
@@ -2312,6 +2314,8 @@ export async function 读必填数据(tx: Prisma.TransactionClient, p: 必填项
     线索验证: 验证 ?? null,
     线索验证必填: 规则 ? 节点必填(规则, 有效线索节点) : [],
     已签收物流们: 签收.名们,
+    // 4.1：备货状态可加项。库里存的值不在原来三项里才读字典（平时零查询），「选了任一项就算」认字典里有的值
+    ...(p.stockStatus && !(备货状态们 as readonly string[]).includes(p.stockStatus) ? { 备货状态值们: (await 读状态选项("stockStatus", tx)).map((o) => o.值) } : {}),
   };
 }
 

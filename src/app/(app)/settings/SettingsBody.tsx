@@ -38,6 +38,7 @@ import { 粘贴开关们, 粘贴开关值of } from "@/lib/enterprise/paste-switc
 import { 查附件占比 } from "./attach-usage-actions";
 import { 能看附件占比 } from "@/lib/enterprise/attach-usage";
 import { 全部企业字典, 读分配谁能用 } from "@/lib/enterprise/dict";
+import { 是状态类, 系统用项, 项值 } from "@/lib/enterprise/status-dict";
 import { aiUsageThisMonth } from "@/lib/ai-usage";
 import { multiTenant } from "@/lib/tenant/context";
 import { 规则开着, 规则名们 } from "@/lib/enterprise/rules";
@@ -240,7 +241,7 @@ export default async function SettingsBody() {
   const 企业选项 = !只个人 ? await 全部企业字典() : null;
   const 企业选项块 = 企业选项
     ? {
-        各类: Object.fromEntries(Object.entries(企业选项).map(([k, xs]) => [k, xs.map((x) => ({ id: x.id, name: x.name, active: x.active, 用的人: 0 }))])),
+        各类: Object.fromEntries(Object.entries(企业选项).map(([k, xs]) => [k, xs.map((x) => ({ id: x.id, name: x.name, active: x.active, 用的人: 0, ...(是状态类(k) && 系统用项[k][项值(k, x)] ? { 系统用: 系统用项[k][项值(k, x)] } : {}) }))])),
         谁能用配置: await 读分配谁能用(),
         挡: 挡("字典"),
       }

@@ -8,7 +8,7 @@
  *     退回来的节点不自动推，那时才手动推（画像项 11-19 起和项目字段一样会自动推）
  */
 import { 必填项们, 是占位值, type 必填项 } from "./required";
-import { 生效的合同状态, 已备货的备货状态, 默认已签收, 默认运输中 } from "./proj-fields";
+import { 生效的合同状态, 已备货的备货状态, 默认已签收, 默认运输中, type 状态下拉行 } from "./proj-fields";
 import { 钱格改动, 文字格改动, type 钱格值 } from "./inline-edit";
 import { 规整地址, type 客户地址 } from "@/lib/enterprise/customer-v2";
 import { 默认币种 } from "@/lib/currency";
@@ -115,9 +115,9 @@ export type 补齐项目 = {
   项目标签?: { 值: string | null; 选项: string[] };
   所在地?: (客户地址 & { location: string | null }) | null;
   成交钱?: 项目成交钱;
-  项目新字段?: { painPoints?: string | null; contractStatus?: string | null };
+  项目新字段?: { painPoints?: string | null; contractStatus?: string | null; 合同选项?: 状态下拉行[] };
   /** 备货状态、物流状态（现值 + 字典选项）、物流单号（企业版才有）；运输中 = 物流状态里算「运输中」的名字（没给 = 只认默认名） */
-  备货物流?: { 备货状态: string | null; 物流状态: { 值: string | null; 选项: string[] }; 物流单号: string | null; 已签收?: 已签收格; 运输中?: readonly string[] };
+  备货物流?: { 备货状态: string | null; 备货选项?: 状态下拉行[]; 物流状态: { 值: string | null; 选项: string[] }; 物流单号: string | null; 已签收?: 已签收格; 运输中?: readonly string[] };
   画像?: { 值: Partial<Record<string, string | string[] | null>> } | null;
   acceptancePassed: boolean;
   balanceSettled: boolean;
@@ -153,6 +153,9 @@ export type 窗里环境 = {
   有物流?: boolean;
   /** 物流状态里算「已签收」的（没给 = 只认默认名「已签收」） */
   已签收?: 已签收格;
+  /** 合同状态里「已生效」、备货状态里「已备货」现在的显示名（字典改名后，没给 = 原名） */
+  生效名?: string;
+  已备货名?: string;
   联系人数: number;
 };
 export type 行归类 =
@@ -247,7 +250,7 @@ export function 草稿是空的(项: 必填项, 值: 草稿值 | undefined): boo
 }
 
 /** 这样填算不算填了（null = 算）。判定和 required.ts 齐了 同一个口径。环 只用来认「已签收」改过名的（不给 = 只认默认名） */
-export function 草稿问题(项: 必填项, 值: 草稿值 | undefined, 环?: Pick<窗里环境, "已签收">): string | null {
+export function 草稿问题(项: 必填项, 值: 草稿值 | undefined, 环?: Pick<窗里环境, "已签收" | "生效名" | "已备货名">): string | null {
   const 法 = 填法表[项];
   const 占位话 = (v: string) => `「${v.trim()}」是占位值，不算填了`;
   switch (法.控件) {
@@ -272,10 +275,10 @@ export function 草稿问题(项: 必填项, 值: 草稿值 | undefined, 环?: P
       return 是占位值(字(值)) ? 占位话(字(值)) : null;
     }
     case "备货":
-      if (法.须) return 值 === 已备货的备货状态 ? null : `要选「${已备货的备货状态}」才算填上`;
+      if (法.须) return 值 === 已备货的备货状态 ? null : `要选「${环?.已备货名 ?? 已备货的备货状态}」才算填上`;
       return 有字(值) ? null : "还没选";
     case "日期": case "联系人": case "渠道": return 有字(值) ? null : "还没选";
-    case "合同状态": return 值 === 生效的合同状态 ? null : `要选「${生效的合同状态}」才算填上`;
+    case "合同状态": return 值 === 生效的合同状态 ? null : `要选「${环?.生效名 ?? 生效的合同状态}」才算填上`;
     case "地址": {
       // 和服务端存的时候一个算法：国家空着、填了省市的算国内
       const r = 规整地址((值 ?? {}) as 地址草稿);
