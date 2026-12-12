@@ -24,6 +24,10 @@ import { 合同状态们, 备货状态们, 项目新字段改成, 备货单号�
 import { 状态选项们, 状态下拉, 状态可存, 认状态输入, 项值, 撞预设值, 挡系统用停用, 系统用项 } from "@/lib/enterprise/status-dict";
 import { 认状态写法 } from "@/lib/enterprise/status-dict-read";
 import { 齐了 } from "@/lib/project/required";
+import { TOOLS } from "@/lib/agent/tools";
+import { DEFAULT_BUSINESS } from "@/lib/business-config";
+
+const 固定刻 = new Date(1_900_000_000_000);
 
 describe("纯规矩", () => {
   const 行们 = (xs: readonly string[], kind: string) => xs.map((name, i) => ({ id: `dict-${kind}-${i}`, name, active: true }));
@@ -164,9 +168,14 @@ describe("真库：字典里改", () => {
     expect(await 改项目(乙, p.id, { contractStatus: "法务审核中", stockStatus: "试产" })).toMatchObject({ ok: true });
     expect(await 现(p.id)).toMatchObject({ contractStatus: "法务审核中", stockStatus: "试产" });
     expect(await 改项目(乙, p.id, { contractStatus: "没这一项" })).toMatchObject({ ok: false });
+    const 站里 = await 项目({ contractStatus: "法务审核中" });
+    await prisma.$executeRaw`UPDATE "Project" SET "deletedAt" = ${固定刻} WHERE "id" = ${站里.id}`;
+    const 改前 = (await 现(p.id)).updatedAt.getTime();
     const 新 = (await 企业字典("contractStatus")).find((x) => x.name === "法务审核中")!;
     expect(await 改字典项(老板, 新.id, { name: "法务复核" })).toMatchObject({ ok: true });
     expect((await 现(p.id)).contractStatus).toBe("法务复核");
+    expect((await 现(p.id)).updatedAt.getTime(), "改选项名不算改项目").toBe(改前);
+    expect(await prisma.$queryRaw`SELECT "contractStatus" AS s FROM "Project" WHERE "id" = ${站里.id}`, "回收站里的也跟着改").toEqual([{ s: "法务复核" }]);
     expect(await 认状态写法("contractStatus", "法务审核中")).toBe("法务复核");
     // 默认项改名后，它原来的名字不能被新项占用
     const 起 = (await 企业字典("contractStatus")).find((x) => x.name === "起草中")!;
@@ -186,6 +195,16 @@ describe("真库：字典里改", () => {
     expect(d.备货物流?.备货状态).toBe("生产中");
     expect(d.备货物流?.备货选项?.some((o) => o.value === "生产中")).toBe(true);
     expect(await 改项目(乙, q.id, { stockStatus: "生产中" })).toMatchObject({ ok: true, 变了: [] });
+  });
+
+  it("首页 AI：改名后按新名、旧名都查得到，答出来写新名；没改名逐字不变", async () => {
+    await 项目({ contractStatus: "已生效", stockStatus: "生产中" });
+    const ctx = { userId: 乙.id, userName: 乙.name, b: { ...DEFAULT_BUSINESS, projectMode: true }, recordOffset: 0, proposals: [] as never[] };
+    const 查 = async (值: string) => JSON.stringify((await TOOLS.find((t) => t.name === "query_records")!.run({ 表: "项目", 条件: [{ 字段: "合同状态", 运算: "等于", 值 }] }, ctx as never)).data);
+    expect(await 查("已生效")).toContain('"合同状态":"已生效"');
+    const 生 = (await 企业字典("contractStatus")).find((x) => x.name === "已生效")!;
+    expect(await 改字典项(老板, 生.id, { name: "已签约" })).toMatchObject({ ok: true });
+    for (const 说 of ["已签约", "已生效"]) expect(await 查(说)).toContain('"合同状态":"已签约"');
   });
 
   it("普通销售改不了字典", async () => {

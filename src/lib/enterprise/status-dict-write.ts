@@ -49,8 +49,9 @@ export async function 状态类改项(kind: 状态类, r: 行, data: { name?: st
     const 存 = JSON.stringify(表);
     await tx.setting.upsert({ where: { key: 旧名表key(kind) }, update: { value: 存 }, create: { key: 旧名表key(kind), value: 存 } });
     if (新值 !== 旧值) {
-      if (kind === "contractStatus") await tx.project.updateMany({ where: { contractStatus: 旧值 }, data: { contractStatus: 新值 } });
-      else await tx.project.updateMany({ where: { stockStatus: 旧值 }, data: { stockStatus: 新值 } });
+      // 直接写这一列：updateMany 漏回收站里的项目（恢复后显示「—」），还会刷新 updatedAt、打乱按最近修改的排序
+      if (kind === "contractStatus") await tx.$executeRaw`UPDATE "Project" SET "contractStatus" = ${新值} WHERE "contractStatus" = ${旧值}`;
+      else await tx.$executeRaw`UPDATE "Project" SET "stockStatus" = ${新值} WHERE "stockStatus" = ${旧值}`;
     }
   });
   invalidateSettingsCache();
