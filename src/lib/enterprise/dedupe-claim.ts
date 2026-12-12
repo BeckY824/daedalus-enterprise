@@ -344,8 +344,8 @@ export async function 查重领取建线索项目(
   let 序: number | null = null;
   let 名: string;
   if (typeof a.项目名 === "function") { 序 = await 重复咨询下一序号(tx, a.customerId); 名 = a.项目名(序); } else 名 = a.项目名;
-  // 1212A-70（E-1246-回）：创建人（兼了销售的市场成员）受线管，别线的线索项目不能建；三个调用方（查重领取、出口 C、重复咨询补建）都经这里
-  { const 别线 = await 新建别线问题(a.创建人, 接手人线 === "外贸" ? "外贸" : "内贸", "项目"); if (别线) throw new 查重领取作废(别线); }
+  // 1212A-70（E-1246-回）：创建人受线管，别线的线索项目不能建（出口 C、重复咨询补建，项目名按序号起的那两条）；查重领取并自动分配（P-公海-12，项目名 = 客户全称）客户本来就在、只分给同线销售，不算新建别线，不拦（E-1247 B 例外）
+  if (typeof a.项目名 === "function") { const 别线 = await 新建别线问题(a.创建人, 接手人线 === "外贸" ? "外贸" : "内贸", "项目"); if (别线) throw new 查重领取作废(别线); }
   const 落 = await 新项目起点(a.分配方式, { db: tx });
   const p = await tx.project.create({
     data: {
