@@ -21,6 +21,7 @@ vi.mock("@/lib/sync/client", () => ({ 读团队: () => null }));
 import dayjs from "dayjs";
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
+import { 补内贸线 } from "./helpers/seed-line";
 import { 记项目沟通, 放回公海, 领取公海项目, 改项目, 移出组员 } from "@/lib/project/db";
 import { 转项目 } from "@/lib/carry-over-db";
 import { 领客户带走公海项目 } from "@/lib/enterprise/pool-link";
@@ -365,7 +366,7 @@ describe("企业版卡点", () => {
         { userId: 线兼.id, bizRole: "admin,sales", line: "外贸" },
         { userId: 无线兼.id, bizRole: "admin,sales" },
       ] });
-      await 补内贸线();
+      // 这条专测「没设线的兼管理员仍看全部」：不补线（旧的造数统一补内贸线会把无线兼补成内贸、变成设了线）
       expect(卡点只读(["admin", "sales"])).toBe(false);
       const b = await 发(); // 负责人 销售（没设业务线，不在外贸线）
       expect(await 卡点权限(线兼)).toMatchObject({ 开: true, 全部: false, 能写: true });
@@ -402,7 +403,7 @@ describe("企业版卡点", () => {
       const 管 = await 建("admin-only");
       const 兼 = await 建("admin-director");
       await prisma.entMember.createMany({ data: [{ userId: 管.id, bizRole: "admin" }, { userId: 兼.id, bizRole: "admin,director" }] });
-      await 补内贸线();
+      // 专测「没设线的只读管理员看全部」：不补线（补了内贸线就变成设了线的管理员，「全部」被收回）
       expect(卡点只读(["admin"])).toBe(true);
       expect(卡点只读(["admin", "director"])).toBe(false);
       expect(卡点只读(["sales"])).toBe(false);
