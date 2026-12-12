@@ -82,6 +82,13 @@ describe("功能开关两态", () => {
     expect(动作).toMatch(/if \(!新功能开着\(能力表\.话术库\)\) return \{ ok: false, 错: 没开话 \}/);
     expect((动作.match(/const g = await 门\(\)/g) ?? []).length).toBe(6);
   });
+  it("待确认页签：录音加精关着时不显示页签、tab=pending 回落话术页签（源码守）", () => {
+    const 页 = fs.readFileSync(path.resolve(__dirname, "../src/app/(app)/script-library/page.tsx"), "utf8");
+    expect(页).toMatch(/const 加精开 = 录音加精开着\(\)/);
+    expect(页).toMatch(/if \(加精开 && sp\.tab === "pending"\)/);
+    expect(页).toMatch(/\{加精开 && <StarTabs 当前="library" \/>\}/);
+    expect(页).not.toMatch(/\n\s*<StarTabs 当前="library" \/>/);
+  });
 });
 
 describe("权限各角色", () => {

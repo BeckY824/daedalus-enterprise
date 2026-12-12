@@ -85,6 +85,7 @@
     src/lib/enterprise/phone-mask.ts
     src/lib/enterprise/plan-owner-view.ts
     src/lib/enterprise/policy-table.ts
+    src/lib/enterprise/recording-star.ts
     src/lib/enterprise/repeat-inquiry-v1-board.ts
     src/lib/enterprise/repeat-inquiry.ts
     src/lib/enterprise/reply-overdue.ts

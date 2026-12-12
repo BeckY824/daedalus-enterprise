@@ -17,3 +17,11 @@
   .slib-row .slib-hide-m { display: none; }
 }
 .slib-select-full { width: 100%; }
+/* 录音加精（6.3 第三块）：页签、待确认卡 */
+.slib-tabs { display: flex; gap: 16px; margin-bottom: 12px; border-bottom: 1px solid var(--line-soft); }
+.slib-tabs a { padding: 6px 2px; color: var(--muted); }
+.slib-tabs a[aria-current="page"] { color: inherit; border-bottom: 2px solid currentColor; }
+.slib-star-card { border-top: 1px solid var(--line-soft); padding: 12px; display: grid; gap: 6px; }
+.slib-star-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.slib-star-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.slib-star-audio { max-width: 100%; }

@@ -103,7 +103,7 @@ export const 不同步表 = [
   // 企业版录音点评的录音（2026-11-22，迁移 162）：同上
   "EntCoachRecording",
   // 话术库（2026-12-11，迁移 20261211120000）：企业版一台服务器上的网页，不走团队同步
-  "EntScript", "EntScriptScene",
+  "EntScript", "EntScriptScene", "EntRecordingStar", "EntRecordingStarVote",
   // 企业版客户三态：客户钟、状态留痕、冷项目（2026-11-11，migrations/121–123）：同上
   "EntCustomerClock", "EntCustomerStateLog", "EntProjectCold",
   // E-1021 起算往后挪小表（迁移 E-1021）：同上，企业版一台服务器上的写入脚本落的，不走团队同步
@@ -241,6 +241,10 @@ export const 指向人的列: [string, string][] = [
   // 话术库（2026-12-11）：创建人，不建外键
   ["EntScript", "createdById"],
   ["EntScriptScene", "createdById"],
+  // 录音加精（2026-12-11）：提名人、确认人、投票人，不建外键
+  ["EntRecordingStar", "nominatorId"],
+  ["EntRecordingStar", "decidedById"],
+  ["EntRecordingStarVote", "userId"],
   // 企业版客户三态状态留痕（2026-11-11）：谁改的；撤销转让 / 待交接那几行的从谁、到谁（迁移 128 / 129）。都不建外键
   ["EntCustomerStateLog", "userId"],
   ["EntCustomerStateLog", "fromOwnerId"],
