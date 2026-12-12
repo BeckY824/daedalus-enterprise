@@ -37,7 +37,6 @@ import { setSetting } from "@/lib/settings";
 import { 无负责人占位邮箱 } from "@/lib/pool";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 放进公海, 领取, 分配公海, 撤销公海 } from "@/app/(app)/customers/pool-actions";
-import { 补内贸线 } from "./helpers/seed-line";
 
 type 人 = { id: string; role: string };
 let 老板: 人, 老板二: 人, 组长: 人, 小王: 人, 小李: 人;
@@ -75,15 +74,15 @@ beforeEach(async () => {
     data: [
       { userId: 老板.id, bizRole: "director" },
       { userId: 老板二.id, bizRole: "director" },
-      { userId: 组长.id, bizRole: "sales_mgr" },
-      { userId: 小王.id, managerId: 组长.id },
-      { userId: 小李.id, managerId: 组长.id },
+      { userId: 组长.id, bizRole: "sales_mgr", line: "内贸" },
+      { userId: 小王.id, managerId: 组长.id, line: "内贸" },
+      { userId: 小李.id, managerId: 组长.id, line: "内贸" },
     ],
   });
   当(老板);
   vi.stubEnv("CRM_ENTERPRISE", "1");
   await setSetting("enterprise.rule.org_scope", true);
-  await 补内贸线();
+  // 1212A-70h：不统一补线；销售线在上面显式给，总管理故意不设线
 });
 afterEach(() => { vi.unstubAllEnvs(); });
 afterAll(async () => { await prisma.$disconnect(); });
@@ -162,19 +161,22 @@ describe("公海撤销只撤自己刚才那一下", () => {
     expect(await 归谁(c.id)).toBe(小王.id);
   });
   it("销管分给自己管理范围外的人（总管理）：撤不了，只说「接手的人不在你的管理范围内」那一条", async () => {
+    // 1212A-70h：旧写法分给总管理（老板，没设业务线）；新规则下接手人没设线也拒，改分给一位内贸线、不在组长名下的销售（同样在组长管理范围外）
+    const 别组 = await 建("other", "SALES");
+    await prisma.entMember.create({ data: { userId: 别组.id, bizRole: "sales", line: "内贸" } });
     const c = await 客户(小李.id);
     当(小李);
     await 放进公海([c.id], "线索质量不达标");
     当(组长);
-    const r = await 分配公海([c.id], 老板.id);
+    const r = await 分配公海([c.id], 别组.id);
     if (!r.ok) throw new Error(r.error);
-    expect(await 归谁(c.id)).toBe(老板.id);
+    expect(await 归谁(c.id)).toBe(别组.id);
     // 网页请求里 prisma 按 组长 的范围限定（测试里没有 cookie，用 以谁的身份 代）：总管理名下的客户他看不到
     忘掉企业版范围();
-    expect(await 以谁的身份(组长.id, () => 撤销公海("分配", r.原负责人!, r.带过来, 老板.id))).toEqual({
+    expect(await 以谁的身份(组长.id, () => 撤销公海("分配", r.原负责人!, r.带过来, 别组.id))).toEqual({
       ok: false, error: "这位接手的人不在你的管理范围内，这次没有撤销，请找对方的上级或系统管理员撤销",
     });
-    expect(await 归谁(c.id)).toBe(老板.id);
+    expect(await 归谁(c.id)).toBe(别组.id);
     expect(await 在公海(c.id)).toBe(false);
   });
 
