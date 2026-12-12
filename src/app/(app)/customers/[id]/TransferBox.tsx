@@ -30,6 +30,7 @@ export default function TransferBox({
   open,
   客户名,
   候选,
+  无候选话 = null,
   定向,
   要申请,
   作废天数,
@@ -42,6 +43,8 @@ export default function TransferBox({
   open: boolean;
   客户名: string;
   候选: { value: string; label: string }[];
+  /** 1212A-70c：同线筛完没有可选的人时写的原因（「没有外贸线的可选同事」） */
+  无候选话?: string | null;
   /** 市场成员转暂不分配的客户（P-转-26）：指定分配也按方向挑人。候选表 = 每个方向能接的人（已叠参与正常），默认方向同自动那份 */
   定向?: { 候选表: 指定候选表; 默认方向: 分配方向 };
   要申请: boolean;
@@ -179,6 +182,8 @@ export default function TransferBox({
             <span className="cd-transfer-k">转给</span>
             {自动中 ? (
               <div className="cd-transfer-v" data-testid="transfer-auto-note"><span className="cd-transfer-mut">{自动分配说明}</span></div>
+            ) : !列的候选.length && 无候选话 ? (
+              <div className="cd-transfer-v" data-testid="transfer-no-candidate"><span className="cd-transfer-mut">{无候选话}</span></div>
             ) : (
             <Select
               autoFocus
@@ -238,6 +243,7 @@ export default function TransferBox({
                   <ul className="cd-transfer-list">{说.行.map((l, i) => <li key={i} title={l}>{l}</li>)}</ul>
                   {说.还有 && <div className="cd-transfer-mut">{说.还有}</div>}
                   {说.留公海 && <div className="cd-transfer-mut">{说.留公海}</div>}
+                  {说.留别线 && <div className="cd-transfer-mut">{说.留别线}</div>}
                   {说.同事 && <div className="cd-transfer-mut">{说.同事}</div>}
                   {说.同事行.length > 0 && <ul className="cd-transfer-list" data-testid="carry-colleague-list">{说.同事行.map((l, i) => <li key={i}>{l}</li>)}</ul>}
                   {说.同事还有 && <div className="cd-transfer-mut">{说.同事还有}</div>}

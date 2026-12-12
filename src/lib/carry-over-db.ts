@@ -95,6 +95,9 @@ export async function 数转走的项目(ids: string[], 新: string, 除了: str
     // 公海按业务线开着：名下公海项目只数接手人这条线的（和真转 带走公海项目 同一把尺），别线的数进 留公海；关着 / 接手人没挑 / 没设线 = null，不筛
     const 带线 = 新 ? await 读带线(prisma, 新) : null;
     let 留公海 = 0;
+    // 1212A-70c：别线（和接手人不同线）的非公海项目真转时不带走（带走一位 的 别线项目们），预览用同一把尺排掉并数进 留别线；接手人没挑 / 没设线 = null，不筛
+    const 别线 = 新 ? await 别线判(prisma, 新) : null;
+    let 留别线 = 0;
     // E-1016：同事在推的项目写名字和负责人，每段取最早建的前 预览列几个 条，最后合起来排一次再切
     const 同事们: { name: string; ownerId: string; createdAt: Date; customerId: string }[] = [];
     const 同事选 = { name: true, ownerId: true, createdAt: true, customerId: true } as const;
@@ -112,8 +115,13 @@ export async function 数转走的项目(ids: string[], 新: string, 除了: str
         if (含同事在推) { const 同 = 同事在推的项目(c.id, 主人, 新); 同事条件.push(主人 === c.salesOwnerId ? 同 : { AND: [同, { ownerId: { not: c.salesOwnerId } }] }); } // 占位名下的已算进上面，不重数
       }
       // 新 是空串 = 接手人还没挑（批量自动分配）；线索公海里的 ownerId 也是空串，不能拿它排除
-      const where: Prisma.ProjectWhereInput = { AND: [{ OR: 条件 }, ...(新 ? [{ ownerId: { not: 新 } }] : []), ...没选中] };
-      const 同事where: Prisma.ProjectWhereInput = { AND: [{ OR: 同事条件 }, ...没选中] };
+      const 不含别线: Prisma.ProjectWhereInput[] = 别线 ? [{ NOT: 别线 }] : [];
+      const where: Prisma.ProjectWhereInput = { AND: [{ OR: 条件 }, ...(新 ? [{ ownerId: { not: 新 } }] : []), ...没选中, ...不含别线] };
+      const 同事where: Prisma.ProjectWhereInput = { AND: [{ OR: 同事条件 }, ...没选中, ...不含别线] };
+      if (别线) {
+        // 同 带走一位 的 留下数：原负责人（公海前负责人 / 现挂的）自己的，或没结局的
+        留别线 += await prisma.project.count({ where: { AND: [别线, { OR: 段.map((c) => ({ customerId: c.id, OR: [{ ownerId: { in: [主.get(c.id)!, c.salesOwnerId] } }, { result: null }] })) }] } });
+      }
       if (带线) {
         const 公海们: Prisma.ProjectWhereInput = { AND: [{ OR: 段.map((c) => ({ customerId: c.id, pooledAt: { not: null } })) }, ...没选中] };
         const [全, 本线] = await Promise.all([prisma.project.count({ where: 公海们 }), prisma.project.count({ where: { AND: [公海们, 公海项目带线条件(带线)] } })]);
@@ -144,6 +152,7 @@ export async function 数转走的项目(ids: string[], 新: string, 除了: str
     const 预: 转走项目预览 = {
       项目数: 列名的数 + 同事数,
       ...(留公海 > 0 ? { 留公海 } : {}),
+      ...(留别线 > 0 ? { 留别线 } : {}),
       项目: 们.slice(0, 预览列几个).map((p) => {
         // 客户负责人自己的不用写；公海里的写「线索公海」，同事占着、待分配的写「待分配」（P-转-07：转之前列清楚）
         const 负责人 = p.pooledAt ? (带线 ? "" : "线索公海") : p.ownerId && p.ownerId !== 主.get(p.customerId) && p.ownerId !== 占.get(p.customerId) ? "待分配" : "";
@@ -618,10 +627,17 @@ export async function 带走公海项目(tx: Prisma.TransactionClient, customerI
  * 接手人没设线 = 都不算别线（跨线转让在入口已拒，这里只是保险）。留下数 = 其中本来会被带走的（原负责人自己的、没结局的），说给结果用
  */
 async function 别线项目们(tx: Prisma.TransactionClient, customerId: string, 新: string, 旧们: readonly string[]): Promise<{ 都: Set<string>; 留下数: number }> {
-  const 我 = await tx.entMember.findUnique({ where: { userId: 新 }, select: { line: true } });
-  if (!我 || (我.line !== "内贸" && 我.line !== "外贸")) return { 都: new Set(), 留下数: 0 };
-  const 另 = 我.line === "内贸" ? "外贸" : "内贸";
-  const 外 = await tx.entMember.findMany({ where: { line: "外贸" }, select: { userId: true } });
-  const 们 = await tx.project.findMany({ where: { AND: [{ customerId, pooledAt: null, deletedAt: null }, 项目属线条件(另, 外.map((x) => x.userId)) as Prisma.ProjectWhereInput] }, select: { id: true, ownerId: true, result: true } });
+  const 判 = await 别线判(tx, 新);
+  if (!判) return { 都: new Set(), 留下数: 0 };
+  const 们 = await tx.project.findMany({ where: { AND: [{ customerId }, 判] }, select: { id: true, ownerId: true, result: true } });
   return { 都: new Set(们.map((p) => p.id)), 留下数: 们.filter((p) => 旧们.includes(p.ownerId) || p.result == null).length };
+}
+
+/** 「别线项目」的 where（不在公海、没删、项目线和接手人不同）：真转和预览共用一处。接手人没设线 = null */
+async function 别线判(db: Pick<Prisma.TransactionClient, "entMember">, 新: string): Promise<Prisma.ProjectWhereInput | null> {
+  const 我 = await db.entMember.findUnique({ where: { userId: 新 }, select: { line: true } });
+  if (!我 || (我.line !== "内贸" && 我.line !== "外贸")) return null;
+  const 另 = 我.line === "内贸" ? "外贸" : "内贸";
+  const 外 = await db.entMember.findMany({ where: { line: "外贸" }, select: { userId: true } });
+  return { AND: [{ pooledAt: null, deletedAt: null }, 项目属线条件(另, 外.map((x) => x.userId)) as Prisma.ProjectWhereInput] };
 }

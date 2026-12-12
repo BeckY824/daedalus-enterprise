@@ -54,6 +54,7 @@ export default function TransferDialog({
   做,
   自动,
   批量,
+  取同线可选,
 }: {
   open: boolean;
   onClose: (成了: boolean) => void;
@@ -82,6 +83,8 @@ export default function TransferDialog({
    */
   /** 一次转多位客户：框里说一句同事项目都保留（12-22） */
   批量?: boolean;
+  /** 1212A-70c：打开时取一次「选中的客户同线能接的人」（服务端算）；两条线混选 = 一个人都不列、写话让分开转；没给 = 不筛 */
+  取同线可选?: () => Promise<{ 可选: string[] | null; 话: string | null } | null>;
   自动?: { 预看: () => Promise<自动预看 | null>; 做: (原因: string | null) => Promise<自动结果> };
 }) {
   const 默认 = () => 固定人?.value;
@@ -102,6 +105,8 @@ export default function TransferDialog({
   /** 自动分配分完（至少分出去一位）：框里原地列结果，只剩「知道了」 */
   const [分完, set分完] = useState<Extract<自动结果, { ok: true }> | null>(null);
   const 写框 = useRef<HTMLInputElement>(null);
+  /** 同线可选：undefined = 还没回；null = 不筛 / 取不到（不拦，服务端转时照样拒跨线） */
+  const [同线, set同线] = useState<{ 可选: string[] | null; 话: string | null } | null | undefined>(undefined);
 
   // 每次打开从头来（同后果框）：渲染时比上一次的 open
   const [上次开, set上次开] = useState(open);
@@ -120,6 +125,7 @@ export default function TransferDialog({
       set向(null);
       set预看(null);
       set分完(null);
+      set同线(undefined);
     }
   }
 
@@ -142,6 +148,14 @@ export default function TransferDialog({
       还在 = false;
     };
   }, [open, 自动, 有固定人]);
+  useEffect(() => {
+    if (!open || !取同线可选) return;
+    let 还在 = true;
+    取同线可选().then((x) => 还在 && set同线(x), () => 还在 && set同线(null));
+    return () => {
+      还在 = false;
+    };
+  }, [open, 取同线可选]);
   /** 摆不摆「指定分配 / 自动分配」：勾的里至少一位能自动分 */
   const 有自动 = !!自动 && !!预看 && 预看.可 > 0;
   const 自动中 = 有自动 && 法 === "自动";
@@ -151,7 +165,10 @@ export default function TransferDialog({
   const 定向 = !自动中 && !固定人 ? 预看?.定向 : undefined;
   const 指定线 = 定向 ? 向 ?? 定向.默认线 : null;
   const 可挑 = 定向 ? new Set(按方向挑(定向.候选表, 指定线)) : null;
-  const 列的人们 = 可挑 ? 列的人.filter((p) => 可挑.has(p.value)) : 列的人;
+  const 线内 = 同线?.可选 ? new Set(同线.可选) : null;
+  const 列的人们 = (可挑 ? 列的人.filter((p) => 可挑.has(p.value)) : 列的人).filter((p) => !线内 || 线内.has(p.value));
+  /** 筛完没人的原因（两条线混选 / 这条线没人）；取回来之前不说 */
+  const 没人话 = !列的人们.length && 同线 ? 同线.话 : null;
 
   useEffect(() => {
     if (!open || !谁 || !取转走) return;
@@ -337,7 +354,10 @@ export default function TransferDialog({
               </span>
             </div>
           )}
-          {!固定人 && !自动中 && (
+          {!固定人 && !自动中 && !!没人话 && (
+            <div className="cu-tr-who" data-testid="transfer-no-candidate"><span className="muted">{没人话}</span></div>
+          )}
+          {!固定人 && !自动中 && !没人话 && (
             <div className="cu-tr-who">
               <Select
                 showSearch

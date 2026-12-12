@@ -12,7 +12,7 @@
  * 10-30 交互改版：领取、分配都带 6 秒撤销（规则 B）；老板、主管行内「⋯」和批量里有「分配给同事」（11-15 P-界面-43 写全、走选人框），业务员没有；
  * 领取灰着时原因写在按钮下面（规则 A）；持有上限开着时页头写「我手上 N / 上限 M」；批量有没领到的，提示条能展开看每一条为什么
  */
-import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -43,6 +43,7 @@ import { 带走说法, 转走项目说法, type 转走项目预览 } from "@/lib
 import { 同事项目列表, 转走项目列表 } from "../customers/useCarryConfirm";
 import { 公海规则, 原负责人不能领回提示, 项目不能单独领提示, 无效客户不能领短话, 并入无效说明 } from "@/lib/enterprise/pool-rules";
 import { 导入未沟通小标, 公海属性们, 快捷们, 默认排序, 多次退回起, 没原因, 入池类叫法, type 公海行, type 公海属性, type 快捷 } from "@/lib/enterprise/unified-pool";
+import { 取同线可选人 } from "../customers/pick-actions";
 import { 领取, 分配公海, 撤销公海, type 公海结果 } from "../customers/pool-actions";
 import { 确认条行们 } from "@/lib/enterprise/pool-ask-rows";
 import { 需附件的无效原因 } from "@/lib/enterprise/invalid-attach-texts";
@@ -278,6 +279,7 @@ export default function PoolView({ 行, 总数, 分项, 当前页, pageSize, 快
   const [结果, set结果] = useState<{ 文案: string; 没领到: 没到[] } | null>(null);
   /** 选人框：分给谁（单个 / 批量） */
   const [选人, set选人] = useState<{ 们: 公海行[]; 批: boolean; 完?: () => void } | null>(null);
+  const 取同线可选 = useCallback(() => 取同线可选人({ 客户: (选人?.们 ?? []).filter((r) => r.种 === "客户").map((r) => r.customerId), 项目: (选人?.们 ?? []).filter((r) => r.种 === "项目" && r.projectId).map((r) => r.projectId!) }), [选人]);
   /** 批量领取：选择条原地变确认（原型 pool.batch）。存的是那一批勾选的键，勾选变了就回到平时 */
   const [批问, set批问] = useState<string | null>(null);
   const [批忙, set批忙] = useState(false);
@@ -1175,6 +1177,7 @@ export default function PoolView({ 行, 总数, 分项, 当前页, pageSize, 快
         open={!!选人}
         题={选人 ? (选人.们.length === 1 && !选人.批 ? `把「${行名(选人.们[0])}」分配给` : `把 ${选人.们.length} 个分配给`) : ""}
         人们={分给谁.map((o) => ({ ...o, ...候选信息[o.value] }))}
+        取同线可选={取同线可选}
         批={选人?.批}
         后果={(名) => [`${名} 会收到通知`, 待办说法(名), 选人 && 不全数(选人.们) ? "号码不全，分出去后记得补全" : "", 选人?.批 ? "" : "8 秒内可撤销"].filter(Boolean).join(" · ")}
         做={async (id, 名) => {

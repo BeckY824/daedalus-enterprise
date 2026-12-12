@@ -1,5 +1,6 @@
 "use client";
 
+import { 没同线可选话 } from "@/lib/enterprise/owner-same-line-core";
 import type { 无效沟通原因 } from "@/lib/enterprise/tri-state-quota";
 import { 留落地话 } from "@/lib/landing-note";
 import { 位置文字, 换人文字, type 放回方式 } from "@/lib/project/node-log-text";
@@ -2538,6 +2539,7 @@ export default function ProjectDetail({
           aria-label="转给谁"
           value={转给谁}
           onChange={(v: string) => set转给谁(v)}
+          notFoundContent={p.bizLine === "内贸" || p.bizLine === "外贸" ? 没同线可选话(p.bizLine) : "没有同一条业务线的可选同事"}
           options={成员选项(候选).filter((o) => o.value !== p.ownerId)}
         />
         <div style={{ color: "var(--text-muted)" }}>

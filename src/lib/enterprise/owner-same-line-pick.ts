@@ -1,0 +1,62 @@
+/**
+ * 1212A-70c：转让 / 分配 / 交接框里的候选人只列和对象同一条业务线的人（服务端算好下发，不只前端藏）。
+ * 纯函数在 owner-same-line-core.ts（对象的线 / 接手人的线），这里查库取对象的线、再列出这条线的人。
+ *   范围里的对象全是同一条线 = 只列这条线的人；对象线说不清 / 暂不分配 = 不筛；
+ *   一批里两条线都有 = 一个人都不列，话里说清各几个、请分开转（不悄悄漏掉）；
+ *   筛完没人 = 话：「没有外贸线的可选同事」。非企业版 = 不筛。
+ */
+import { prisma } from "@/lib/prisma";
+import { 看全部 } from "@/lib/team-scope";
+import { 分段查 } from "@/lib/sql-chunk";
+import { 权限组织 } from "./org";
+import { 对象的线, 接手人的线, 没同线可选话, 分开转话, type 线名 } from "./owner-same-line-core";
+
+export type 同线可选 = {
+  /** 能接的人 id；null = 不筛 */
+  可选: string[] | null;
+  /** 为什么没人 / 为什么不能一起转（有人可选时 null） */
+  话: string | null;
+  /** 范围里内贸、外贸各几个（说不清的不计） */
+  各线数: { 内贸: number; 外贸: number };
+};
+
+const 不筛: 同线可选 = { 可选: null, 话: null, 各线数: { 内贸: 0, 外贸: 0 } };
+
+/** 一批客户 / 项目各自是哪条线（键「c:客户id」「p:项目id」；说不清 / 暂不分配 = null）。org 是 null（非企业版）= 空 Map */
+export async function 各对象的线(客户ids: readonly string[], 项目ids: readonly string[]): Promise<Map<string, 线名 | null>> {
+  const org = await 权限组织();
+  const 出 = new Map<string, 线名 | null>();
+  if (!org) return 出;
+  if (客户ids.length) {
+    const 行们 = await 分段查([...new Set(客户ids)], (段) => 看全部(() => prisma.customer.findMany({ where: { id: { in: 段 }, deletedAt: null }, select: { id: true, bizLine: true, salesOwnerId: true, pool: { select: { customerId: true } }, ownerLogs: { where: { kind: "pool-release" }, select: { fromOwnerId: true } } } })));
+    for (const c of 行们) 出.set(`c:${c.id}`, 对象的线({ bizLine: c.bizLine, ownerId: c.salesOwnerId, 在公海: !!c.pool, 公海前负责人们: c.ownerLogs.map((l) => l.fromOwnerId) }, org));
+  }
+  if (项目ids.length) {
+    const 行们 = await 分段查([...new Set(项目ids)], (段) => 看全部(() => prisma.project.findMany({ where: { id: { in: 段 }, deletedAt: null }, select: { id: true, bizLine: true, ownerId: true, pooledAt: true, logs: { where: { kind: "pool-release" }, select: { fromOwnerId: true } } } })));
+    for (const p of 行们) 出.set(`p:${p.id}`, 对象的线({ bizLine: p.bizLine, ownerId: p.ownerId, 在公海: !!p.pooledAt, 公海前负责人们: p.logs.map((l) => l.fromOwnerId) }, org));
+  }
+  return 出;
+}
+
+export async function 同线可选人(范围: { 客户?: readonly string[]; 项目?: readonly string[] }): Promise<同线可选> {
+  const org = await 权限组织();
+  if (!org) return 不筛;
+  const 线们 = await 各对象的线(范围.客户 ?? [], 范围.项目 ?? []);
+  const 数 = { 内贸: 0, 外贸: 0 };
+  for (const l of 线们.values()) if (l) 数[l]++;
+  return 按线列人(org, 数);
+}
+
+/** 纯：按各线个数算可选的人（拆出来给用例直接测） */
+export function 按线列人(org: Parameters<typeof 接手人的线>[0], 数: { 内贸: number; 外贸: number }): 同线可选 {
+  if (数.内贸 && 数.外贸) return { 可选: [], 话: 分开转话(数.内贸, 数.外贸), 各线数: 数 };
+  const 线: 线名 | null = 数.内贸 ? "内贸" : 数.外贸 ? "外贸" : null;
+  if (!线) return { ...不筛, 各线数: 数 };
+  const 人们 = 接手线成员(org, 线);
+  return { 可选: 人们, 话: 人们.length ? null : 没同线可选话(线), 各线数: 数 };
+}
+
+/** 这条线上的组织成员 id（接手人只能是同线的人） */
+export function 接手线成员(org: Parameters<typeof 接手人的线>[0], 线: 线名): string[] {
+  return [...org.成员.keys()].filter((id) => 接手人的线(org, id) === 线);
+}

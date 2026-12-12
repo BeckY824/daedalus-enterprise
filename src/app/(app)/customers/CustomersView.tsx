@@ -42,6 +42,7 @@ import { 签约各币 } from "./export-table";
 import { assignSalesOwner, bulkFollowStatus, 撤销改负责人, 取全部客户ids, type BulkResult } from "./actions";
 import { useDeleteCustomers } from "./useDeleteCustomers";
 import { useTransferConfirm } from "./useTransferConfirm";
+import { 取同线可选人 } from "./pick-actions";
 import { usePoolReturnConfirm, 批量退回题 } from "./usePoolReturnConfirm";
 import { 转走项目预览of } from "./actions";
 import { showUndo } from "@/components/UndoBar";
@@ -432,6 +433,7 @@ export default function CustomersView({
   const [转让框, set转让框] = useState<{ ids: string[]; 清空: () => void } | null>(null);
   /** 转让框是懒块：第一次开才挂，挂上以后不卸（关的动画照放） */
   const [转让框挂过, set转让框挂过] = useState(false);
+  const 取同线可选 = useCallback(() => 取同线可选人({ 客户: 转让框?.ids ?? [] }), [转让框]);
   const 取转走 = useCallback((人id: string) => 转走项目预览of(转让框?.ids ?? [], 人id, true), [转让框]);
   /**
    * 批量转让框的自动分配（客户 11-17）：页面递了两个动作才有。预看 = 勾的里几位能自动分、别的为什么不行；
@@ -1430,6 +1432,7 @@ export default function CustomersView({
         onClose={() => set转让框(null)}
         题={`把 ${转让框?.ids.length ?? 0} 位${b.customer}转给`}
         人们={成员选项(users)}
+        取同线可选={取同线可选}
         取转走={取转走}
         // 要不要接手人确认（P-转-16）：不在这里猜，看 取转走 回来的「要确认」（服务端 转让走交接 同一个判定）
         原因选项={转让原因?.选项}

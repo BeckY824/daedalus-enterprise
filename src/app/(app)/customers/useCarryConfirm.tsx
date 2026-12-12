@@ -18,6 +18,7 @@ export function 转走项目列表({ 说法 }: { 说法: NonNullable<ReturnType<
       )}
       {说法.还有 && <div className="cu-carry-more">{说法.还有}</div>}
       {说法.留公海 && <div className="cu-carry-more">{说法.留公海}</div>}
+      {说法.留别线 && <div className="cu-carry-more">{说法.留别线}</div>}
     </>
   );
 }
@@ -59,7 +60,7 @@ export function useCarryConfirm() {
         ...(说法.行.length ? [{ 标: "一起转走", 级: "警" as const, 话: "这些项目的负责人会一起改成新负责人" }] : []),
         ...(说法.同事 ? [{ 标: "同事的", 级: "警" as const, 话: 说法.同事.replace(/：$/, "") }] : []),
       ],
-      补充: 说法.行.length || 说法.同事行.length || 说法.留公海 ? <><转走项目列表 说法={说法} /><同事项目列表 说法={说法} /></> : undefined,
+      补充: 说法.行.length || 说法.同事行.length || 说法.留公海 || 说法.留别线 ? <><转走项目列表 说法={说法} /><同事项目列表 说法={说法} /></> : undefined,
       是: "一起转",
       危: false,
       做: () => undefined,

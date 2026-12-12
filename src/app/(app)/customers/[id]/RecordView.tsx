@@ -244,6 +244,7 @@ export default function RecordView({
   能新建项目 = true,
   跟进去处 = null,
   转让原因,
+  转让同线,
   待办计划 = [],
   同事待办数 = 0,
   醒目条 = null,
@@ -895,8 +896,11 @@ export default function RecordView({
     取预览: () => 转走项目预览of([customer.id], ""),
   } : undefined, [自动分配, 自动分配方向, 自动指定候选, customer.id, router]);
   /** 转给谁：在职成员里去掉现任 */
-  const 转让候选 = 成员选项(users).filter((o) => o.value !== customer.salesOwnerId);
-  const 能转让 = 去项目跟进 && !只读 && 能转让客户 && !customer.pool && 转让候选.length > 0;
+  const 转让候选全 = 成员选项(users).filter((o) => o.value !== customer.salesOwnerId);
+  // 1212A-70c：只列同线的人（服务端算好的可选名单取交集）；筛完没人 = 框照样能开，里面写原因
+  const 转让可选 = 转让同线?.可选 ? new Set(转让同线.可选) : null;
+  const 转让候选 = 转让可选 ? 转让候选全.filter((o) => 转让可选.has(o.value)) : 转让候选全;
+  const 能转让 = 去项目跟进 && !只读 && 能转让客户 && !customer.pool && 转让候选全.length > 0;
   const 能退回公海 = 去项目跟进 && !只读 && !独自一人(users) && 能放公海 && !customer.pool;
   const 开客户转让 = () => set转让开(true);
   /** 待分配期间占着负责人一格的建的人不能转让（P-转-21）：入口灰着，悬停写和记沟通灰掉同一句 */
@@ -2127,7 +2131,7 @@ export default function RecordView({
           if (saved) router.refresh();
         }}
       />
-      <TransferBox open={转让开} 客户名={叫这位} 候选={转让候选} 定向={指定定向} 要申请={转让要申请} 作废天数={移交作废天数} 原因选项={转让原因?.选项 ?? []} 取预览={取转走预览} 做={发转让} 自动={转让框自动} onClose={() => set转让开(false)} />
+      <TransferBox open={转让开} 客户名={叫这位} 候选={转让候选} 无候选话={转让同线?.话 ?? null} 定向={指定定向} 要申请={转让要申请} 作废天数={移交作废天数} 原因选项={转让原因?.选项 ?? []} 取预览={取转走预览} 做={发转让} 自动={转让框自动} onClose={() => set转让开(false)} />
       {头部框 && (
         <Modal open title={`${头部框 === "关联客户" && 去项目跟进 ? 客户详情左栏.关联 : 客户头部框叫法[头部框]} · ${叫这位}`} footer={null} width={头部框 === "转让" ? 480 : 640} onCancel={() => set头部框(null)}>
           {头部框 === "管理联系人" && (

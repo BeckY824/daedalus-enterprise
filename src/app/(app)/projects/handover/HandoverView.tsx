@@ -1,5 +1,6 @@
 "use client";
 
+import { 没同线可选话, type 线名 } from "@/lib/enterprise/owner-same-line-core";
 import { 空值符 } from "@/lib/empty-value";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
@@ -24,6 +25,7 @@ import FilterSelect from "@/components/FilterSelect";
 import { 筛人们, 分页 } from "./people-filter";
 
 type 人 = { id: string; name: string };
+export type 同线料 = { 行线: Record<string, 线名 | null>; 线成员: Record<线名, string[]> };
 
 /**
  * 离职交接看板（11-03 B7-2）：一位离职成员一张卡，卡里列他名下还没交走的客户（项目模式再列不跟着客户走的项目），
@@ -31,7 +33,9 @@ type 人 = { id: string; name: string };
  * 11-13 起交了只是发起：接手人确认前这一行显示「等 X 确认」（满 7 天带「已等 N 天」），不能再交，发起人 / 总管理可改接手人、撤回。
  * 名字、客户名都可能很长：表格固定列宽、单元格省略号，1024 宽也不横向溢出
  */
-export default function HandoverView({ 人们, 候选, 平均候选 = {}, 平均冷却 = {}, 项目模式, 系统管理员, 下属, 三态开 = false, 定位id }: {
+export default function HandoverView({ 人们, 候选, 平均候选 = {}, 平均冷却 = {}, 同线, 项目模式, 系统管理员, 下属, 三态开 = false, 定位id }: {
+  /** 1212A-70c：服务端算好的对象线（键「c:客户id」「p:项目id」）和各线能接的人，下拉只列同线的人 */
+  同线?: 同线料;
   /** 通知链接带来的 ?focus=<停用同事 id>：滚到那张卡并高亮（E-945 二） */
   定位id?: string;
   人们: 离职待交接[];
@@ -86,7 +90,7 @@ export default function HandoverView({ 人们, 候选, 平均候选 = {}, 平均
         <Card><Empty description="没有符合条件的离职成员" /></Card>
       ) : 人们.length ? (
         <Space orientation="vertical" size={16} style={{ width: "100%" }}>
-          {本页.map((p) => <PersonCard key={p.id} p={p} 定位={p.id === 定位id} 候选={候选} 平均候选={平均候选[p.id] ?? []} 冷却={平均冷却[p.id]} 项目模式={项目模式} />)}
+          {本页.map((p) => <PersonCard key={p.id} p={p} 同线={同线} 定位={p.id === 定位id} 候选={候选} 平均候选={平均候选[p.id] ?? []} 冷却={平均冷却[p.id]} 项目模式={项目模式} />)}
         </Space>
       ) : (
         <Card><Empty description="没有待交接的离职成员" /></Card>
@@ -113,7 +117,9 @@ function 等确认说(w: 等确认): { 字: string; 全: string; 久: boolean } 
   return { 字, 全: `${w.起日} 交给 ${w.接手人 ?? "接手人"}，${w.挂起天数 ? `已等 ${w.挂起天数} 天` : "今天发起"}；接手人确认后才转过去`, 久 };
 }
 
-function PickTaker({ 候选, 不要, value, onChange, placeholder = "选接手人", style, className }: {
+function PickTaker({ 候选, 不要, value, onChange, placeholder = "选接手人", style, className, 无人话 }: {
+  /** 1212A-70c：同线筛完没人时下拉里写的原因 */
+  无人话?: string;
   候选: 人[]; 不要: string; value?: string; onChange: (v: string) => void; placeholder?: string; style?: React.CSSProperties; className?: string;
 }) {
   return (
@@ -126,14 +132,32 @@ function PickTaker({ 候选, 不要, value, onChange, placeholder = "选接手�
       onChange={onChange}
       style={{ minWidth: 0, ...style }}
       popupMatchSelectWidth={false}
+      notFoundContent={无人话}
       options={候选.filter((u) => u.id !== 不要).map((u) => ({ value: u.id, label: u.name }))}
     />
   );
 }
 
-function PersonCard({ p, 候选, 平均候选, 冷却, 项目模式, 定位 = false }: { p: 离职待交接; 候选: 人[]; 平均候选: 人[]; 冷却?: Record<string, string[]>; 项目模式: boolean; 定位?: boolean }) {
+function PersonCard({ p, 候选: 候选全, 同线, 平均候选, 冷却, 项目模式, 定位 = false }: { 同线?: 同线料; p: 离职待交接; 候选: 人[]; 平均候选: 人[]; 冷却?: Record<string, string[]>; 项目模式: boolean; 定位?: boolean }) {
   const b = useBusiness();
   const router = useRouter();
+  // 1212A-70c：候选只列和这一行 / 这一包同线的人
+  const 候选 = 候选全; // 整包（全部交给）用；每行见 行候选
+  const 行候选 = (kind: "c" | "p", id: string): { 人们: 人[]; 话?: string } => {
+    const 线 = 同线?.行线[`${kind}:${id}`];
+    if (!同线 || !线) return { 人们: 候选全 };
+    const 人们 = 候选全.filter((u) => 同线.线成员[线].includes(u.id));
+    return { 人们, ...(人们.length ? {} : { 话: 没同线可选话(线) }) };
+  };
+  const 整包候选 = ((): { 人们: 人[]; 话?: string } => {
+    if (!同线) return { 人们: 候选全 };
+    const 线们 = new Set([...p.客户.map((c) => 同线.行线[`c:${c.id}`]), ...p.项目.map((x) => 同线.行线[`p:${x.id}`])].filter((x): x is 线名 => !!x));
+    if (线们.size > 1) return { 人们: [], 话: "名下的客户 / 项目有内贸也有外贸，负责人只能是同一条业务线的人：请按单个分别交给各线的同事" };
+    const 线 = [...线们][0];
+    if (!线) return { 人们: 候选全 };
+    const 人们 = 候选全.filter((u) => 同线.线成员[线].includes(u.id));
+    return { 人们, ...(人们.length ? {} : { 话: 没同线可选话(线) }) };
+  })();
   const [问后果, 后果框] = useConsequence();
   /** 没交成 / 没撤回成的原因：写在卡顶就地（g.save：不弹顶部提示）；成了不提示，行里直接变「等 X 确认」 */
   const [错, set错] = useState<string | null>(null);
@@ -217,7 +241,7 @@ function PersonCard({ p, 候选, 平均候选, 冷却, 项目模式, 定位 = fa
     width: 280,
     render: (_: unknown, r: T) => r.交接中 ? 等着(r.交接中) : (
       <div style={{ display: "flex", gap: 8, minWidth: 0 }}>
-        <PickTaker 候选={候选} 不要={p.id} value={选了[`${kind}:${r.id}`]} onChange={(v) => set选了((m) => ({ ...m, [`${kind}:${r.id}`]: v }))} style={{ flex: 1 }} />
+        <PickTaker 候选={行候选(kind, r.id).人们} 无人话={行候选(kind, r.id).话} 不要={p.id} value={选了[`${kind}:${r.id}`]} onChange={(v) => set选了((m) => ({ ...m, [`${kind}:${r.id}`]: v }))} style={{ flex: 1 }} />
         <Button className="ls-ho-give" disabled={p.交接中 || !选了[`${kind}:${r.id}`]} loading={忙 === `${kind}:${r.id}`} onClick={() => 交这行(kind, r.id)}
           title={选了[`${kind}:${r.id}`] ? `交给 ${名(选了[`${kind}:${r.id}`])}` : undefined}>
           {选了[`${kind}:${r.id}`] ? `交给 ${名(选了[`${kind}:${r.id}`])}` : "交"}
@@ -335,7 +359,7 @@ function PersonCard({ p, 候选, 平均候选, 冷却, 项目模式, 定位 = fa
       ) : (
         <div style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center", marginBottom: 12 }}>
           <Typography.Text style={{ fontSize: 13 }}>全部交给</Typography.Text>
-          <PickTaker 候选={候选} 不要={p.id} value={全部给} onChange={set全部给} style={{ width: 220 }} />
+          <PickTaker 候选={整包候选.人们} 无人话={整包候选.话} 不要={p.id} value={全部给} onChange={set全部给} style={{ width: 220 }} />
           <Button type="primary" disabled={p.单条等确认 > 0 || !全部给 || (筛着 && 筛出可交 === 0)} loading={忙 === "all"} onClick={一键}>{`全部交给${筛出话}`}</Button>
           <Button className="ls-ho-avg" disabled={!!无法平均} title={无法平均 || undefined} onClick={() => set平均开(true)}>{`平均移交${筛出话}`}</Button>
           {p.单条等确认 > 0

@@ -6,6 +6,7 @@
  * 企业版只用项目（10-26「线索也要去项目里面作为三阶段」）：分的是线索阶段的项目，传 projectId；老的 Lead 传 leadId，两条路配额、留痕一样。
  * 规则判断（谁能分、能分给谁、算不算数）都在 lib/enterprise/lead-assign.ts 的纯函数里，这里读库、写库、留痕。
  */
+import { 同线可选人 } from "@/lib/enterprise/owner-same-line-pick";
 import { 项目分配跨线问题, 自动候选只留同线, 客户跨线问题 } from "@/lib/enterprise/owner-same-line";
 import { 待认领提醒开着, 写待认领提醒开关 } from "@/lib/enterprise/pending-claim-remind";
 import { 市场判定开着, 写市场判定开关 } from "@/lib/enterprise/market-judge";
@@ -500,7 +501,7 @@ async function 分前看(
  * 是不是市场首次分配（X-18：可选的都是销售，客户在市场手里就是；弹窗据此不摆「待办一起转」的勾，服务端在 分项目给 里再判一次）。
  * 不能分 / 看不到 = null
  */
-export async function 项目分配线(projectId: string): Promise<{ 线: 项目线; 可选: string[]; 市场转客户: boolean; 原是市场成员: boolean; 在公海: boolean } | null> {
+export async function 项目分配线(projectId: string): Promise<{ 线: 项目线; 可选: string[]; 无人话?: string; 市场转客户: boolean; 原是市场成员: boolean; 在公海: boolean } | null> {
   const me = await 进门();
   if (!me) return null;
   try {
@@ -510,7 +511,11 @@ export async function 项目分配线(projectId: string): Promise<{ 线: 项目�
     if (!看.ok) return null;
     const 线 = 看.线 ?? "内贸";
     const 项目 = await 看全部(() => prisma.project.findUnique({ where: { id: String(projectId ?? "") }, select: { source: true, customer: { select: { salesOwnerId: true, pool: { select: { customerId: true } } } } } }));
-    return { 线, 可选: await 指派可选(org, 线), 市场转客户: !重复咨询不转客户(项目) && 客户在市场手里(org, 项目?.customer ?? null), 原是市场成员: 原负责人在市场手里(org, 看.ownerId), 在公海: !!看.公海 };
+    // 1212A-70c：候选只留和项目同一条业务线的人（服务端算好下发）；筛完没人 = 写原因
+    const [指派, 同线] = await Promise.all([指派可选(org, 线), 同线可选人({ 项目: [String(projectId ?? "")] })]);
+    const 同线集 = 同线.可选 ? new Set(同线.可选) : null;
+    const 可选 = 同线集 ? 指派.filter((id) => 同线集.has(id)) : 指派;
+    return { 线, 可选, ...(!可选.length && 同线.话 ? { 无人话: 同线.话 } : {}), 市场转客户: !重复咨询不转客户(项目) && 客户在市场手里(org, 项目?.customer ?? null), 原是市场成员: 原负责人在市场手里(org, 看.ownerId), 在公海: !!看.公海 };
   } catch {
     return null;
   }

@@ -39,7 +39,8 @@ const 没分部门 = "没分部门";
 export default function PoolAssignPicker({
   open,
   题,
-  人们,
+  人们: 人们全,
+  取同线可选,
   批,
   后果,
   做,
@@ -49,6 +50,8 @@ export default function PoolAssignPicker({
   /** 「把「星河乐园」分配给」/「把 3 个分配给」 */
   题: string;
   人们: 选人项[];
+  /** 1212A-70c：打开时取「这批对象同线能接的人」（服务端算）；两条线混选 = 一个人都不列并写话；没给 / 取不到 = 不筛 */
+  取同线可选?: () => Promise<{ 可选: string[] | null; 话: string | null } | null>;
   /** 批量：点人只是选中，「下一步」交给 做（调用方再开后果框） */
   批?: boolean;
   /** 选中某人时底下那句后果 */
@@ -63,6 +66,17 @@ export default function PoolAssignPicker({
   const [错, set错] = useState("");
   const [最近, set最近] = useState<string[]>([]);
   const 列表 = useRef<HTMLDivElement>(null);
+  const [同线, set同线] = useState<{ 可选: string[] | null; 话: string | null } | null>(null);
+  const 人们 = useMemo(() => (同线?.可选 ? 人们全.filter((p) => 同线.可选!.includes(p.value)) : 人们全), [人们全, 同线]);
+  useEffect(() => {
+    if (!open || !取同线可选) return;
+    let 还在 = true;
+    set同线(null);
+    取同线可选().then((x) => 还在 && set同线(x), () => 还在 && set同线(null));
+    return () => {
+      还在 = false;
+    };
+  }, [open, 取同线可选]);
   // 每次打开从头来（搜的字、选的人、错误不带过来）。渲染时比上一次的 open，不用 effect
   const [上次开, set上次开] = useState(false);
   if (open !== 上次开) {
@@ -144,7 +158,7 @@ export default function PoolAssignPicker({
       destroyOnHidden
       footer={
         <div className="pool-pick-foot">
-          <span className="pool-pick-eff" aria-live="polite">{错 ? <span className="pool-err">{错}</span> : 选中 ? 后果(名(选中)) : "没有可分的人"}</span>
+          <span className="pool-pick-eff" aria-live="polite">{错 ? <span className="pool-err">{错}</span> : 选中 ? 后果(名(选中)) : 同线?.话 ?? "没有可分的人"}</span>
           <Button onClick={onClose} disabled={忙}>取消</Button>
           <Button type="primary" disabled={!选中} loading={忙} onClick={() => void 交(选中)}>
             {选中 ? (批 ? `下一步：分给 ${名(选中)}` : `分给 ${名(选中)}`) : "分配"}
@@ -214,7 +228,7 @@ export default function PoolAssignPicker({
           </div>
         ))}
         {/* 设计语言 E1（D21）：搜了没对上统一写「没有对得上「词」的 X」 */}
-        {!剩.length && <div className="muted pool-pick-none">{`没有对得上「${q.trim()}」的同事`}</div>}
+        {!剩.length && <div className="muted pool-pick-none" data-testid={同线?.话 && !人们.length ? "pool-no-candidate" : undefined}>{同线?.话 && !人们.length ? 同线.话 : `没有对得上「${q.trim()}」的同事`}</div>}
       </div>
     </Modal>
   );

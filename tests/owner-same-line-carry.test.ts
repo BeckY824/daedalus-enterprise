@@ -15,7 +15,7 @@ import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { assignSalesOwner } from "@/app/(app)/customers/actions";
+import { assignSalesOwner, 转走项目预览of } from "@/app/(app)/customers/actions";
 import { 带走说法 } from "@/lib/carry-over";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };
@@ -60,5 +60,21 @@ describe("转让带走：别线项目留下", () => {
     expect((await prisma.project.findUnique({ where: { id: 外.id } }))?.ownerId).toBe(内甲.id);
     expect((await prisma.project.findUnique({ where: { id: 海外.id } }))?.pooledAt).not.toBeNull();
     expect((r as { 带走?: { 留别线?: number; 留公海?: number } }).带走).toMatchObject({ 留别线: 1, 留公海: 1 });
+  });
+
+  it("1212A-70c 转让框预览：数转走的项目和真转逐个对上（别线的不计入、单独说留下几个）", async () => {
+    const c = await prisma.customer.create({ data: { name: "客户预览", phone: "", salesOwnerId: 内甲.id, bizLine: "内贸" } });
+    await prisma.project.create({ data: { name: "预览内一", customerId: c.id, ownerId: 内甲.id, creatorId: 内甲.id, bizLine: "内贸", phase: "商机", node: "痛点挖掘" } });
+    await prisma.project.create({ data: { name: "预览内二", customerId: c.id, ownerId: 内甲.id, creatorId: 内甲.id, bizLine: "内贸", phase: "商机", node: "痛点挖掘" } });
+    await prisma.project.create({ data: { name: "预览外", customerId: c.id, ownerId: 内甲.id, creatorId: 内甲.id, bizLine: "外贸", phase: "商机", node: "痛点挖掘" } });
+    const 预 = await 以(管, () => 转走项目预览of([c.id], 内乙.id, true));
+    expect(预.项目数).toBe(2);
+    expect(预.留别线).toBe(1);
+    expect(预.项目.map((x) => x.name).sort()).toEqual(["预览内一", "预览内二"]);
+    const r = await 以(管, () => assignSalesOwner([c.id], 内乙.id, null, undefined, { 说明: "摘要" }));
+    expect(r.ok).toBe(true);
+    const 实 = (r as { 带走?: { 项目?: number; 留别线?: number } }).带走;
+    expect(实?.项目).toBe(预.项目数);
+    expect(实?.留别线).toBe(预.留别线);
   });
 });
