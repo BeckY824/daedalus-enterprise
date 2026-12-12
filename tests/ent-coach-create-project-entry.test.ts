@@ -30,7 +30,7 @@ const 客 = async (owner: string) => (await prisma.customer.create({ data: { nam
 const 项 = async (customerId: string, owner: string) => (await prisma.project.create({ data: { name: `项目${++序}`, customerId, ownerId: owner, creatorId: owner, phase: "商机", node: "明确需求" } })).id;
 const 建 = (我: string, customerId: string) => 以谁的身份(我, () => 给客户建项目({
   customerId,
-  项目: { name: `新项目${++序}`, amount: 0, currency: "CNY", ownerId: 我, 分配方式: 0, 业务线: "内贸" },
+  项目: { name: `新项目${++序}`, amount: 0, currency: "CNY", ownerId: 我, 业务线: "内贸" },
   跟进: { type: "PHONE", content: "聊了需求", occurredAt: `${北京日期()} 10:00`, 节点: "潜客培育", 明确回复: false },
 }));
 const 重算 = () => { invalidateSettingsCache(); 忘掉企业版范围(); };
@@ -58,7 +58,7 @@ describe("兼教练在已入组客户下建项目：真入口 给客户建项目
   it("已入组：能建，负责人默认本人，按钮判定也放行；待办 / 联系人仍拦", async () => {
     当(兼);
     const r = await 建(兼, 进组客);
-    expect(r).toMatchObject({ ok: true });
+    expect(r.ok, JSON.stringify(r)).toBe(true);
     if (!r.ok) return;
     expect((await prisma.project.findUniqueOrThrow({ where: { id: r.projectId } })).ownerId).toBe(兼);
     expect(await 以谁的身份(兼, () => 教练可建项目(defaultClient, 进组客))).toBe(true);
