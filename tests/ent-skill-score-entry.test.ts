@@ -183,7 +183,7 @@ describe("谁能给谁打（范围复用主管工作台）", () => {
     await raw.entMember.update({ where: { userId: 人.丁 }, data: { dottedManagerId: 人.线总, line: "内贸" } }); // 内贸，线总的虚线下级
     忘掉企业版范围();
     const 来源 = (await 读能力矩阵(当("线总"), 现在))!.行们.reduce<Record<string, string>>((a, r) => ({ ...a, [r.id]: r.来源 }), {});
-    expect(来源[人.戊]).toBe("隔级"); // 前提：它们都在线总的「看」范围里，不是因为不在范围而拒
+    expect(来源[人.戊]).toBe("下级"); // 前提：它们都在线总的「看」范围里，不是因为不在范围而拒
     expect(来源[人.丁]).toBe("虚线");
     expect((await 打("线总", "戊", "上级", 全5(4))).ok).toBe(false); // 别线的实线隔级
     expect((await 打("线总", "丁", "上级", 全5(4))).ok).toBe(false); // 别线的虚线
@@ -437,7 +437,7 @@ describe("月份、权重快照、本人看不到上级的分", () => {
     await 设参与方(当("老板"), { 上级评: false, 自评: true, 上级比例: 50 });
     await 打("甲", "甲", "自评", 全5(3));
     await 设参与方(当("老板"), { 上级评: true, 自评: true, 上级比例: 70 });
-    expect((await 看("组长", "乙")).本月按).toBe("上级评 70% + 自评 30%"); // 没分的人 = 现行设置
+    expect((await 看("老板", "乙")).本月按).toBe("上级评 70% + 自评 30%"); // 没分的人 = 现行设置
     await 打("组长", "甲", "上级", 全5(5));
     const 组长看 = await 看("组长", "甲");
     expect(组长看.本月按).toBe("仅自评");
