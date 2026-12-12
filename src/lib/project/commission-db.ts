@@ -9,6 +9,7 @@
  *   - 看提成卡：上面这些人 + 已进组的组员 + 管理员（只读）+ 负责人的直属上级、虚线上级
  * 不是企业版：每个动作直接拦、一行不写；读一律 null；赢单挂钩什么都不做
  */
+import { 结算底价名, 原底价名 } from "./settle-names";
 import { randomUUID } from "node:crypto";
 import { 金额 as 金额格式 } from "@/lib/currency";
 import type { Prisma } from "@/generated/prisma";
@@ -217,7 +218,7 @@ export async function 存项目底价(me: 谁, projectId: string, 底价: number
     if (订单底价归财务) {
       if (!能填结算(me, org)) return { ok: false as const, error: 订单底价由财务话 };
     } else if (!能填底价(me, p, org)) return { ok: false as const, error: p.pooledAt ? "这个项目在公海里，先领取再改" : "项目底价由项目负责人填" };
-    const 问题 = 底价问题(底价, 订单底价归财务 ? "结算底价" : "项目底价");
+    const 问题 = 底价问题(底价, 订单底价归财务 ? 结算底价名 : 原底价名);
     if (问题) return { ok: false as const, error: 问题 };
     const 值 = 底价 == null ? null : 两位(底价);
     const 有 = await tx.entCommission.findUnique({ where: { projectId: p.id } });
@@ -381,7 +382,7 @@ export async function 提醒补底价(tx: Pick<Prisma.TransactionClient, "projec
     const 收 = await 财务收件人们(tx);
     if (!收.length) return 0;
     for (const uid of 收) if (await tx.entNotice.findFirst({ where: { dedupeKey: key, userId: uid }, select: { id: true } })) return 0;
-    const 文 = 通知文字打码(选.补发 ? `项目「${p.name}」订单阶段还没填底价，请补上结算底价` : `项目「${p.name}」已进订单，还没填结算底价，请补上`).slice(0, 200);
+    const 文 = 通知文字打码(选.补发 ? `项目「${p.name}」订单阶段还没填底价，请补上${结算底价名}` : `项目「${p.name}」已进订单，还没填${结算底价名}，请补上`).slice(0, 200);
     for (const uid of 收) {
       await tx.entNotice.upsert({
         where: { userId_dedupeKey: { userId: uid, dedupeKey: key } },

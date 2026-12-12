@@ -222,7 +222,8 @@ describe("二、填：校验、阶段、状态机、留痕", () => {
     await prisma.project.update({ where: { id: 项目id }, data: { result: null, deletedAt: new Date(基) } });
     expect((await 填(财务)).ok).toBe(false);
     expect((await 以(财务, () => 填结算(财务, "没有这个id", { 结算金额: 1, 币种: "CNY" }, 时(1)))).ok).toBe(false);
-    expect((await 读项目()).settleAmount).toBeNull();
+    // 回收站里的项目：企业版范围下读不到，用原生查询核对金额一格没动
+    expect(await prisma.$queryRaw<{ settleAmount: number | null }[]>`select settleAmount from Project where id = ${项目id}`).toEqual([{ settleAmount: null }]);
   });
 
   it("确认：没填不能确认；填了才能；确认后财务和系统管理员都不能直接改（要先撤销）；重复确认 = 没变", async () => {
@@ -367,6 +368,8 @@ describe("三、提成：固定、不固定、撤销退回", () => {
     await prisma.project.update({ where: { id: 项目id }, data: { settleAmount: 100000, settleCurrency: "CNY", settleStatus: "已确认", settleSource: "历史迁移" } });
     await prisma.entCommission.create({ data: { projectId: 项目id, basePrice: 80000, fixedAt: 时(-100), fixedDeal: 100000, fixedBase: 80000, fixedRateBase: 2, fixedRatePremium: 30, fixedTotal: 9000 } });
     expect(await 撤销(管)).toEqual({ ok: false, error: 上线前已固定不能撤话 });
+    // 确认时刻空的迁移行：页面没传 0 而传了别的时刻 = 页面不是库里这一次，先按对不上拒
+    expect(await 撤销(管, "金额填错了", 3, 时(5).getTime())).toEqual({ ok: false, error: 撤销确认对不上话 });
   });
 
   it("底价币种和结算币种对不上：确认不固定并说明", async () => {
@@ -557,13 +560,28 @@ describe("六、审后修（1212A-67C 审后 10 条）", () => {
     expect(await 读提成()).toMatchObject({ fixedTotal: 9000 });
   });
 
-  it("并发：确认与补底价同时来（补底价取的时刻比确认还早）只固定一次，之后撤销能退回", async () => {
+  it("并发：确认与补底价同时来：谁先到都只固定一次；补底价先到则确认按「底价对不上」被拒、刷新重确认后固定；补底价取的时刻比确认还早也不早于确认时刻；之后撤销能退回", async () => {
     await 填(财务);
     const [甲, 乙] = await Promise.all([确认(财务, 20), 补底价(财务, 80000, 19)]);
-    expect(甲.ok && 乙.ok).toBe(true);
+    expect(乙.ok).toBe(true); // 补底价怎么都成（没固定前可补）
+    if (!甲.ok) {
+      // 补底价先落库：甲页面上看到的底价是空、库里已是 80000 → 确认数对不上，库里没确认；刷新后按新数确认
+      expect(甲).toEqual({ ok: false, error: 确认数对不上话 });
+      expect(await 读项目()).toMatchObject({ settleStatus: "待确认" });
+      expect(await 确认(财务, 20)).toMatchObject({ ok: true, 固定了提成: true });
+    }
     expect(await prisma.entCommission.count({ where: { projectId: 项目id, fixedAt: { not: null } } })).toBe(1);
     expect((await 读提成())!.fixedAt!.getTime()).toBeGreaterThanOrEqual(时(19).getTime());
     expect(await 撤销(管, "并发后撤", 30)).toMatchObject({ ok: true, 退回提成: 1 });
+  });
+
+  it("先确认（没底价、不固定）再补底价、补底价取的时刻比确认早：固定时刻不早于确认时刻，之后撤销能退回", async () => {
+    await 填(财务);
+    expect(await 确认(财务, 20)).toMatchObject({ ok: true, 固定了提成: false });
+    expect(await 补底价(财务, 80000, 19)).toMatchObject({ ok: true, 固定了: true });
+    expect(await prisma.entCommission.count({ where: { projectId: 项目id, fixedAt: { not: null } } })).toBe(1);
+    expect((await 读提成())!.fixedAt!.getTime()).toBeGreaterThanOrEqual(时(20).getTime());
+    expect(await 撤销(管, "补底价后撤", 30)).toMatchObject({ ok: true, 退回提成: 1 });
   });
 
   it("并发：撤销与补底价同时来，最后一定是「待确认、没固定」，不会剩下一条没确认却固定了的提成", async () => {

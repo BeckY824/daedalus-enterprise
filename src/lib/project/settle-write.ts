@@ -282,7 +282,9 @@ export async function 撤销确认结算(me: 结算操作人, projectId: string,
     const p = 找.p;
     if (p.settleStatus !== 结算状态值.已确认) return 拒(没确认不能撤销话);
     // 页面上看到的是不是库里现在这一次确认（别人撤了又重新确认过 = 时刻不同；缺 / 不是数按对不上）
-    if (typeof 看到的确认时刻 !== "number" || !p.settleConfirmedAt || p.settleConfirmedAt.getTime() !== 看到的确认时刻) return 拒(撤销确认对不上话);
+    // 历史迁移来的已确认行没有确认时刻：页面按 0 传，库里也空才算对得上（之后走「上线前已固定不能撤」等判断）
+    const 库里确认时刻 = p.settleConfirmedAt ? p.settleConfirmedAt.getTime() : 0;
+    if (typeof 看到的确认时刻 !== "number" || 看到的确认时刻 !== 库里确认时刻) return 拒(撤销确认对不上话);
     const c = await tx.entCommission.findUnique({ where: { projectId: p.id }, select: { fixedAt: true, fixedDeal: true, fixedBase: true, fixedRateBase: true, fixedRatePremium: true, fixedTotal: true } });
     const 本次固定 = !!c?.fixedAt && !!p.settleConfirmedAt && c.fixedAt.getTime() >= p.settleConfirmedAt.getTime();
     if (c?.fixedAt && !本次固定) return 拒(上线前已固定不能撤话);

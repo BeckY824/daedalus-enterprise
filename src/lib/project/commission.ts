@@ -15,6 +15,7 @@
  * 叫法照对方表里的原文：项目底价、成交金额、项目溢价、提成比例；预估提成、实际提成是我们这边的说法。
  * 读写在 commission-db.ts
  */
+import { 结算底价名, 原底价名 } from "./settle-names";
 
 export type 提成比例 = { 底价比例: number; 溢价比例: number };
 
@@ -159,7 +160,7 @@ export function 更正问题(金额: unknown, 原因: unknown): string | null {
 }
 
 /** 名：「财务管理」开着且订单阶段叫「结算底价」，其余叫「项目底价」 */
-export function 底价问题(v: unknown, 名: "项目底价" | "结算底价" = "项目底价"): string | null {
+export function 底价问题(v: unknown, 名: typeof 结算底价名 | typeof 原底价名 = 原底价名): string | null {
   if (v === null) return null;
   if (typeof v !== "number" || !Number.isFinite(v)) return `${名}要填一个数`;
   if (v < 0) return `${名}不能是负数`;
