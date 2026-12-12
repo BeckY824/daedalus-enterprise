@@ -850,6 +850,8 @@ describe("企业版「新线索」= 项目的线索阶段：分配、自动分�
   });
 
   it("批量自动分配：不同客户仍轮流分", async () => {
+    // 1212A-70：不跨线当负责人，没设线的人进不了自动候选；「两边」这里补成内贸，和内贸那位轮流
+    await prisma.entMember.update({ where: { userId: 两边 }, data: { line: "内贸" } });
     const 另一位 = (await prisma.customer.create({ data: { name: "客户乙", phone: "13900009999", salesOwnerId: 市场 } })).id;
     const A = await 建项目("A");
     const B = await 建项目("B", { customerId: 另一位 });
@@ -858,6 +860,7 @@ describe("企业版「新线索」= 项目的线索阶段：分配、自动分�
     if (!r.ok) return;
     expect(r.结果.map((x) => [x.name, x.ok])).toEqual([["A", true], ["B", true]]);
     expect(new Set([(await 项目(A)).ownerId, (await 项目(B)).ownerId]).size).toBe(2);
+    await prisma.entMember.update({ where: { userId: 两边 }, data: { line: null } });
   });
 
   it("我分出去的：项目行带当前阶段节点和负责人，进了公海写「公海」", async () => {

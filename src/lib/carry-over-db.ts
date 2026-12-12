@@ -115,12 +115,14 @@ export async function 数转走的项目(ids: string[], 新: string, 除了: str
         if (含同事在推) { const 同 = 同事在推的项目(c.id, 主人, 新); 同事条件.push(主人 === c.salesOwnerId ? 同 : { AND: [同, { ownerId: { not: c.salesOwnerId } }] }); } // 占位名下的已算进上面，不重数
       }
       // 新 是空串 = 接手人还没挑（批量自动分配）；线索公海里的 ownerId 也是空串，不能拿它排除
-      const 不含别线: Prisma.ProjectWhereInput[] = 别线 ? [{ NOT: 别线 }] : [];
+      // 先取出别线项目的 id 再 notIn：不能写 NOT(业务线 = 外贸 …)，业务线是空的行在 SQL 里 NOT(NULL) 还是 NULL，会被一起筛掉
+      const 别线ids = 别线 ? (await prisma.project.findMany({ where: { AND: [{ customerId: { in: 段.map((c) => c.id) } }, 别线] }, select: { id: true } })).map((p) => p.id) : [];
+      const 不含别线: Prisma.ProjectWhereInput[] = 别线ids.length ? [{ id: { notIn: 别线ids } }] : [];
       const where: Prisma.ProjectWhereInput = { AND: [{ OR: 条件 }, ...(新 ? [{ ownerId: { not: 新 } }] : []), ...没选中, ...不含别线] };
       const 同事where: Prisma.ProjectWhereInput = { AND: [{ OR: 同事条件 }, ...没选中, ...不含别线] };
-      if (别线) {
+      if (别线ids.length) {
         // 同 带走一位 的 留下数：原负责人（公海前负责人 / 现挂的）自己的，或没结局的
-        留别线 += await prisma.project.count({ where: { AND: [别线, { OR: 段.map((c) => ({ customerId: c.id, OR: [{ ownerId: { in: [主.get(c.id)!, c.salesOwnerId] } }, { result: null }] })) }] } });
+        留别线 += await prisma.project.count({ where: { AND: [{ id: { in: 别线ids } }, { OR: 段.map((c) => ({ customerId: c.id, OR: [{ ownerId: { in: [主.get(c.id)!, c.salesOwnerId] } }, { result: null }] })) }] } });
       }
       if (带线) {
         const 公海们: Prisma.ProjectWhereInput = { AND: [{ OR: 段.map((c) => ({ customerId: c.id, pooledAt: { not: null } })) }, ...没选中] };

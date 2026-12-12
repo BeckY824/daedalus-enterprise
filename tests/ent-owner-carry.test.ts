@@ -88,7 +88,7 @@ let 丙: 人;
 const 造人 = async (key: string, name: string, role: string, bizRole: string | null): Promise<人> => {
   const email = `${key}@x`;
   const u = await prisma.user.create({ data: { email, name, title: "", role, password: "x" } });
-  if (bizRole) await prisma.entMember.create({ data: { userId: u.id, bizRole, ...(bizRole === "sales" ? { line: "内贸" } : {}) } });
+  if (bizRole) await prisma.entMember.create({ data: { userId: u.id, bizRole, ...(bizRole?.includes("sales") ? { line: "内贸" } : {}) } });
   return { id: u.id, name, email, role, title: "", avatar: null };
 };
 
