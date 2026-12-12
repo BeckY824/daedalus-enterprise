@@ -298,8 +298,7 @@ describe("汇总点开的逐条明细按未收窄列（E-1220 第二条：名单
   it("项目名单：带汇总标（dz / open / stat / f=首页卡键）的教练照汇总范围列，行数 = 总管理；普通项目页仍只剩名单里的", async () => {
     const 全 = await 项目名们("老板", {});
     expect(全.length).toBeGreaterThan(1);
-    for (const sp of [{ dz: "1" }, { open: "1" }, { stat: "2" }, { ss: "1" }, { f: "no-follow" }]) {
-      if (sp.f) continue; // 首页卡自带条件，行数另有口径，这里只验标记被认
+    for (const sp of [{ dz: "1" }, { open: "1" }, { stat: "2" }, { ss: "1" }] as Record<string, string>[]) {
       expect(await 项目名们("纯教练", sp), JSON.stringify(sp)).toEqual(await 项目名们("老板", sp));
     }
     expect(await 项目名们("纯教练", {})).toEqual(["甲项目"]);
