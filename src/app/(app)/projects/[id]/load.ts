@@ -12,6 +12,7 @@ import { 项目收藏了吗 } from "@/lib/favorites";
 import { 回收认的最近跟进, 能管项目, 能改项目下一步时间, 能加组员, 能改组员, 能申请入组, 入组申请状态, 申请已过期, 能放回公海, 能改节点, 上级只推, 往前推不给, 直属才推, 角色字典, 异常类别字典, 能进公海的阶段, 看得到的客户, 露客户, 读必填数据, 自动推得到, 超时成员线, 超时线 } from "@/lib/project/db";
 import { 项目按必填走, 节点推进管, 节点必填, 还差, 有效沟通还差, 必填叫法, 项目来源有值, 所属联系人缺联系方式, type 必填数据 } from "@/lib/project/required";
 import { 负责人候选 } from "@/lib/owners";
+import { 对象的线, 只留同线 } from "@/lib/enterprise/owner-same-line-core";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 列无效凭证 } from "@/lib/enterprise/invalid-attach-gate";
 import { 原负责人在市场手里 } from "@/lib/enterprise/market-transfer";
@@ -294,6 +295,8 @@ export async function 读项目详情(me: SessionUser, id: string, 选项?: { �
     生效组织规则(),
     不取留痕 ? 留痕概况(p.id) : null,
   ]);
+  // 1212A-70b 4：改负责人的候选只留和这个项目同线的人（服务端下发就滤；现负责人留着，不然下拉里显示成一串 id）；线说不清 / 暂不分配 = 不滤
+  const 候选同线 = org ? 候选.filter((u) => u.id === p.ownerId || 只留同线([u], org, 对象的线({ bizLine: p.bizLine, ownerId: p.ownerId, 在公海: !!p.pooledAt }, org)).length > 0) : 候选;
   const 类别名 = new Map(类别们.map((c) => [c.id, c.name]));
   // 10-26 验收 #13：线索转出来的项目记着是哪条线索来的。线索后来删了就只说「已删除」
   const 来源线索 = !p.sourceLeadId || !露 ? null
@@ -640,7 +643,7 @@ export async function 读项目详情(me: SessionUser, id: string, 选项?: { �
   };
   return {
     种: "有", customerId: p.customerId, 露, 客户入口,
-    props: { 卡点, 教练主题, p: 详情, 能改, 候选, 在职, 联系人们, 角色们: 角色们.map((r) => ({ id: r.id, name: r.name, active: r.active })), 类别们: 类别们.filter((c) => c.active).map((c) => ({ id: c.id, name: c.name })) },
+    props: { 卡点, 教练主题, p: 详情, 能改, 候选: 候选同线, 在职, 联系人们, 角色们: 角色们.map((r) => ({ id: r.id, name: r.name, active: r.active })), 类别们: 类别们.filter((c) => c.active).map((c) => ({ id: c.id, name: c.name })) },
   };
 }
 
