@@ -261,8 +261,8 @@ describe("月快照：连权重本身一起存", () => {
     const 存档 = { ...默认权重存档(), 版本: 4, 公司: 平(20), 按人: { u1: { cognition: 50, expertise: 10, relationship: 10, negotiation: 10, execution: 20 } } };
     const 参 = { 上级评: true, 自评: true, 上级比例: 70 };
     const 套 = 选用权重(存档, "u1");
-    const 快 = 做月快照("2099-01", 套, 参);
-    expect(快).toEqual({ 月: "2099-01", 来源: "单独一套", 版本: 4, 权重: { cognition: 50, expertise: 10, relationship: 10, negotiation: 10, execution: 20 }, 参与方: 参, 比例: { 上级: 70, 自评: 30 } });
+    const 快 = 做月快照(月份标签(现在), 套, 参);
+    expect(快).toEqual({ 月: 月份标签(现在), 来源: "单独一套", 版本: 4, 权重: { cognition: 50, expertise: 10, relationship: 10, negotiation: 10, execution: 20 }, 参与方: 参, 比例: { 上级: 70, 自评: 30 } });
     套.权重.cognition = 0; 参.上级比例 = 0; 存档.按人.u1.cognition = 1;
     expect(快.权重.cognition).toBe(50);
     expect(快.参与方.上级比例).toBe(70);
