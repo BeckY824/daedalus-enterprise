@@ -3,7 +3,7 @@
  *   1. 订单阶段（phase = "订单"）且是导入来的项目（EntExternalRef(opportunity) ∪ EntImportRow ∪ source，且没在系统里被推进订单；不认 importBatch / importedAt）：
  *      - 手动推节点不拦（项目页改节点、看板拖动和预检、首页 AI 推节点）
  *      - 保存后自动推进照常（齐了自动推、不齐不推、不算被拦）
- *      - 项目页不列「还差」、有 result 也不列，展示灰字「导入的历史订单，节点必填不强制」
+ *      - 项目页不列「还差」、有 result 也不列，展示灰字「导入的历史订单，不用补节点必填」
  *      - 必填试算不算进「会被拦」
  *   2. 销售愿意补的照样能补，留痕不变
  *   3. 交付结清硬门不放（尾款结算 + 勾尾款结清 + 勾验收通过或传验收报告）
@@ -377,5 +377,50 @@ describe("导入订单豁免节点必填（各入口一致）", () => {
     expect(详.props.p.必填).toBeNull();
     expect(详.props.p.导入订单豁免).toBeUndefined();
     expect(是导入项目).not.toHaveBeenCalled();
+  });
+});
+
+// 1213A：E-735 / E-737 / E-738 原话逐条回扫补的用例（后来手改、财务收口、撤回留下、已结清）
+describe("导入订单豁免：后续各种变化下仍按导入订单算", () => {
+  it("销售后来手改过字段（金额、备注）的导入订单：仍豁免、仍能推、改动照常留痕", async () => {
+    const p = await 建项目({ name: "导入后手改", phase: "订单", node: "生产备货" });
+    await 标对照(p.id);
+    await 标导入行(p.id);
+    const 改 = await 编辑项目(p.id, { remark: "销售补的备注" });
+    expect(改).toMatchObject({ ok: true });
+    await prisma.project.update({ where: { id: p.id }, data: { amount: 123 } });
+    const 详 = await 读项目详情(乙 as never, p.id);
+    if (详.种 !== "有") throw new Error("没读到");
+    expect(详.props.p.必填).toBeNull();
+    expect(详.props.p.导入订单豁免).toBe(true);
+    expect(await 改节点(乙, p.id, { phase: "订单", node: "物流运输", result: null })).toMatchObject({ ok: true });
+  });
+
+  it("财务收口后写了合同金额、或改标成「历史成交·无合同」：仍是导入订单，不变成新单、不重新拦必填", async () => {
+    const p = await 建项目({ name: "财务收口", phase: "订单", node: "生产备货" });
+    await 标对照(p.id);
+    await prisma.project.update({ where: { id: p.id }, data: { contractAmount: 5000 } });
+    expect(await 看板推进预检(p.id, { phase: "订单", node: "物流运输" })).toEqual({ ok: true, 还差: [] });
+    const q = await 建项目({ name: "无合同", phase: "订单", node: "生产备货", source: 历史成交无合同来源 });
+    expect(await 看板推进预检(q.id, { phase: "订单", node: "物流运输" })).toEqual({ ok: true, 还差: [] });
+    await prisma.project.update({ where: { id: q.id }, data: { contractAmount: 8000 } });
+    expect(await 看板推进预检(q.id, { phase: "订单", node: "物流运输" })).toEqual({ ok: true, 还差: [] });
+  });
+
+  it("导入批次撤回时被「留下」的订单（EntImportRow.undo = 留下）：仍是导入订单，仍豁免", async () => {
+    const p = await 建项目({ name: "撤回留下", phase: "订单", node: "生产备货" });
+    await prisma.entExternalRef.create({ data: { source: "excel", entity: "opportunity", externalId: p.id, targetId: p.id, fingerprint: "fp", written: "{}", raw: "{}" } });
+    await prisma.entImportRow.create({ data: { batchId: 批次Id, entity: "opportunity", externalId: p.id, targetId: p.id, kind: "create", written: "{}", undo: "留下" } });
+    expect(await 是导入项目(prisma, p)).toBe(true);
+    expect(await 看板推进预检(p.id, { phase: "订单", node: "物流运输" })).toEqual({ ok: true, 还差: [] });
+  });
+
+  it("已交付结清的导入订单：项目页不列「还差」、没有灰字；已结清的自建订单照旧列", async () => {
+    const p = await 建项目({ name: "导入已结清", phase: "订单", node: "生产备货", result: "交付结清" });
+    await 标对照(p.id);
+    const 详 = await 读项目详情(乙 as never, p.id);
+    if (详.种 !== "有") throw new Error("没读到");
+    expect(详.props.p.必填).toBeNull();
+    expect(详.props.p.导入订单豁免).toBeUndefined();
   });
 });

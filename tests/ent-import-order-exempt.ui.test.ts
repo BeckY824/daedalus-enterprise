@@ -1,6 +1,6 @@
 /**
  * 导入历史订单豁免节点必填 · 项目页灰字说明（Even E-735 / E-737）：
- *   - 显示灰字「导入的历史订单，节点必填不强制」
+ *   - 显示灰字「导入的历史订单，不用补节点必填」
  *   - 一行放不下就省略 + title 悬停看全文
  *   - 独立项目页与客户详情嵌入项目区在 1280 / 390 下都不横滚
  *   - 停在「尾款结算」时点「完成节点」只列出交付结清硬门（尾款结清 / 验收），不列节点必填
@@ -115,8 +115,8 @@ async function open(width: number, fn: "__renderP" | "__renderC", o: Record<stri
 async function checkNote(page: Page) {
   const el = page.getByTestId("proj-import-order-exempt");
   await el.waitFor();
-  expect(await el.textContent()).toBe("导入的历史订单，节点必填不强制");
-  expect(await el.getAttribute("title")).toBe("导入的历史订单，节点必填不强制");
+  expect(await el.textContent()).toBe("导入的历史订单，不用补节点必填");
+  expect(await el.getAttribute("title")).toBe("导入的历史订单，不用补节点必填");
   const m = await el.evaluate((node) => {
     const cs = getComputedStyle(node);
     const rootCs = getComputedStyle(document.documentElement);
