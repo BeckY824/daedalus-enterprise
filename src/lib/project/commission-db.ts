@@ -21,7 +21,8 @@ import { 企业版 } from "@/lib/enterprise/switch";
 import { 读组织, 直属上级of, 虚线上级of, 是系统管理员of, type 组织 } from "@/lib/enterprise/org";
 import { 是交付 } from "./nodes";
 import { 只读按线, 管理员看全部, 只读角色, 是总管理, 是系统管理员, 是教练, 只看的人, 能看全部, 能编辑项目 } from "@/lib/enterprise/permissions";
-import { 订单展示金额, 订单金额列 } from "./order-amount";
+import { 订单展示金额, 订单展示金额含来源, 订单金额列 } from "./order-amount";
+import { 结算开着 } from "./settle-switch";
 import {
   提成比例键, 提成范围们, 规整三套提成比例, 三套提成比例问题, 两位, 算提成, 底价问题, 分配问题, 分到每人, 更正问题,
   按人提成比例键, 规整按人提成比例, 按人提成比例问题, 取提成比例,
@@ -441,7 +442,7 @@ export async function 读底价提示(
 /** 项目详情的提成卡：不是企业版、看不了 → null。叫 = id → 名字（页面上已经查过人） */
 export async function 读项目提成(
   me: 谁,
-  p: { id: string; ownerId: string; pooledAt: Date | null; phase: string; amount: number; currency: string; contractAmount?: number | null; contractCurrency?: string | null; result?: string | null; commissionOfflineSettledAt?: Date | null; commissionOfflinePendingAt?: Date | null },
+  p: { id: string; ownerId: string; pooledAt: Date | null; phase: string; amount: number; currency: string; contractAmount?: number | null; contractCurrency?: string | null; settleAmount?: number | null; settleCurrency?: string | null; settleStatus?: string | null; result?: string | null; commissionOfflineSettledAt?: Date | null; commissionOfflinePendingAt?: Date | null },
   在组ids: readonly string[],
   org: 组织 | null,
   叫: (uid: string) => string,
@@ -465,7 +466,9 @@ export async function 读项目提成(
   // 异常状态（E-789）：同线下结清，不算预估、不显示实际、不分到每人
   const 异常不计 = p.result === 异常结局;
   const 不计 = 线下结清 || 待判定 || 异常不计;
-  const 成交 = 订单展示金额(p);
+  const 开 = 结算开着(); // 金额第一刀：提成卡的成交金额也走看板同一取法（结算 → 合同 → 预计）；关着一字不变
+  const 成交钱 = 订单展示金额含来源(p, 开);
+  const 成交 = { 数: 成交钱.数, 币种: 成交钱.币种 };
   // 底价币种和现在的成交币种不同：预估不算，提示重填
   const 币种不符 = !底价币种对得上(c, 成交.币种, p.currency);
   const 预估 = 不计 || 币种不符 ? null : 算提成(成交.数, c?.basePrice, 比例);
@@ -479,7 +482,7 @@ export async function 读项目提成(
     : null;
   const 每人 = (不计 ? [] : 分到每人(实际 ? 实际.合计 : 预估?.合计 ?? null, p.ownerId, 分, 在组)).map((x) => ({ ...x, name: 叫(x.userId) }));
   return {
-    币种: 成交.币种, 成交金额: 成交.数, 项目底价: c?.basePrice ?? null, 比例, 范围, 单设, 预估, 实际, 每人,
+    币种: 成交.币种, 成交金额: 成交.数, ...(开 ? { 成交来源: 成交钱.来源 } : {}), 项目底价: c?.basePrice ?? null, 比例, 范围, 单设, 预估, 实际, 每人,
     线下结清: 线下结清 ? { 时刻: p.commissionOfflineSettledAt!.toISOString() } : null,
     ...(异常不计 ? { 异常不计: true as const } : {}),
     能标线下结清: 是系统管理员(me, org) && (线下结清 || !c?.fixedAt),

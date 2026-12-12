@@ -278,7 +278,7 @@ export async function 读项目详情(me: SessionUser, id: string, 选项?: { �
   const 别线客户 = 露 && (await 别线公海只读(me, p.customerId));
   const 露资料 = 露 && !别线客户;
   // 创建人只读视图不给任何钱：金额、合同 / 定金 / 居间费 / 其他费用、可开票手改都清掉（只在这一份读出来的行上改，不写库）
-  if (创建只读) Object.assign(p, { amount: 0, contractAmount: null, depositAmount: null, brokerFee: null, otherFee: null, invoiceAmountOverride: null });
+  if (创建只读) Object.assign(p, { amount: 0, contractAmount: null, depositAmount: null, brokerFee: null, otherFee: null, invoiceAmountOverride: null, settleAmount: null, settleStatus: null, settleCurrency: null, invoicedAmount: null });
   // 客户那一格点了去哪（E①）：看得到客户 = 客户详情；只负责项目的人和实线上级 = 只读卡；只露名字的（比如虚线上级）= 文字，不链到一个报「没有找到」的页。
   // 创建人只读视图（E-846）也走只读卡的范围（客户资料、联系人姓名和职务，不给负责人 / 级别 / 状态）；公海项目 / 公海客户不开。露 的含义不变，只读卡不改限定层
   const 客户入口 = !企业版() || (!创建只读 && 看得到客户.has(p.customerId)) ? "详情" as const

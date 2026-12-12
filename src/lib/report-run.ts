@@ -17,6 +17,8 @@ import { 企业版只用项目 } from "./enterprise/project-only";
 import { 项目算哪个渠道 } from "./enterprise/channel-stats";
 import { 渠道不进分组统计 } from "./enterprise/channel-main-core";
 import { 不算补建, 留痕不算历史分析, 并条件 } from "./project/system-created";
+import { 合计金额, 合计金额列of, type 带金额的项目 } from "./project/order-amount";
+import { 结算开着 } from "./project/settle-switch";
 
 function dateWhere(field: string, spec: QuerySpec) {
   const cond: Record<string, Date> = {};
@@ -158,9 +160,12 @@ export function 每项目取第一次<T>(行们: readonly T[], idOf: (x: T) => s
  */
 async function 企业版按项目(spec: QuerySpec, customerWhere?: Prisma.CustomerWhereInput, 金额不算的项目?: ReadonlySet<string>): Promise<ResultRow[]> {
   const byMonth = spec.groupBy === "month";
+  // 金额第一刀（1212A-67B，E-1250 Q4）：业绩报表 / 首页 AI 的签约金额开着「财务管理」才换成看板同一取法（结算 → 合同 → 预计）；期间（进订单那天）口径不改，关着一字不变
+  const 开 = 结算开着();
   const 客户筛 = customerWhere ? { customer: { is: customerWhere } } : undefined;
   const 项目选 = {
     id: true, ownerId: true, pooledAt: true, phase: true, result: true, amount: true, currency: true,
+    ...(开 ? { ...合计金额列of(true) } : {}),
     channel: { select: { id: true, name: true, main: { select: { category: true } } } },
     customer: { select: { channel: { select: { id: true, name: true, main: { select: { category: true } } } } } },
   } as const;
@@ -208,13 +213,15 @@ async function 企业版按项目(spec: QuerySpec, customerWhere?: Prisma.Custom
   const 单们 = 按渠道分组时去历史(spec.groupBy, 每项目取第一次(变, (l) => l.project.id), (l) => 项目渠道(l.project)).filter((l) => !(spec.metric === "contract_amount" && (金额不算的项目?.has(l.project.id) || l.project.result === "异常状态")));
   const 名 = await 名们(单们.map((l) => l.project.ownerId));
   const 金额 = spec.metric === "contract_amount";
-  const 多币 = 金额 && new Set(单们.map((l) => l.project.currency)).size > 1;
+  const 钱of = (p: (typeof 单们)[number]["project"]) => (开 ? 合计金额(p as unknown as 带金额的项目, true) : { 数: p.amount, 币种: p.currency });
+  const 多币 = 金额 && new Set(单们.map((l) => 钱of(l.project).币种)).size > 1;
   return sumRows(
     单们.map((l) => {
       const k = keyOf(spec.groupBy, l.at, 维度(l.project, 名));
       if (!金额) return { ...k, value: 1 };
-      const 币 = l.project.currency;
-      return { key: `${k.key}|${币}`, label: 多币 ? `${k.label}（${币}）` : k.label, value: l.project.amount, currency: 币 };
+      const 钱 = 钱of(l.project);
+      const 币 = 钱.币种;
+      return { key: `${k.key}|${币}`, label: 多币 ? `${k.label}（${币}）` : k.label, value: 钱.数, currency: 币 };
     }),
     { byMonth },
   );

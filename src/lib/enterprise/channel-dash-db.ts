@@ -14,6 +14,7 @@ import { 离职理由们, 系统操作人, 拆退回原因 } from "./unified-poo
 import { 无主入池理由 } from "@/lib/enterprise-import/project-target";
 import { 是补建 } from "@/lib/project/system-created";
 import { 合计金额 } from "@/lib/project/order-amount";
+import { 结算开着 } from "@/lib/project/settle-switch";
 
 /**
  * 区间 = 地址栏「自定义」那一段（日期段界() 算好的两个瞬间）；不带就只算三个预设档。
@@ -25,6 +26,7 @@ export async function 读看板底数(渠道ids: string[], 今: Date = new Date(
   const { 行: 全行, 落点, 投入们, 待认领们 } = await (底 ?? 取渠道底(渠道ids, 看的人));
   // 待认领（E-564）不进看板的数，同列表统计
   const 行 = 全行.filter((p) => !待认领们.has(p.id));
+  const 开 = 结算开着();
   // 市场判定（E-951）：开关关着 = 空表、界面不变；开着 = 起算后最近一次的判定（起算之前没有判定行、不进分母）
   const 判开 = await 市场判定开着();
   const 判们 = 判开 ? await 读市场判定们(行.map((p) => p.id)) : new Map<string, "合格" | "不合格">();
@@ -32,7 +34,7 @@ export async function 读看板底数(渠道ids: string[], 今: Date = new Date(
     渠道ids,
     行.map((p) => ({
       channelId: 项目算哪个渠道(p.channelId, p.customer.channelId),
-      phase: p.phase, result: p.result, amount: 合计金额(p).数, currency: 合计金额(p).币种, createdAt: p.createdAt,
+      phase: p.phase, result: p.result, amount: 合计金额(p, 开).数, currency: 合计金额(p, 开).币种, createdAt: p.createdAt,
       ...(是补建(p) ? { 补建: true } : {}),
       判定: p.entLeadVerify?.verdict ?? null,
       ...(判开 ? { 市场判: 判们.get(p.id) ?? null } : {}),

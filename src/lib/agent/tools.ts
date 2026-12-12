@@ -8,7 +8,8 @@
  */
 import { 新客户卡尾 } from "@/lib/ai-feedback";
 import { 滤同事项目计划 } from "@/lib/enterprise/plan-owner-view";
-import { 订单展示金额, 合计金额, 按展示金额分组 } from "@/lib/project/order-amount";
+import { 订单展示金额含来源, 合计金额, 是无合同单, 按展示金额分组, 结算金额列 } from "@/lib/project/order-amount";
+import { 结算开着 } from "@/lib/project/settle-switch";
 import { 后售条件, 后售项目们 } from "@/lib/project/after-sale";
 import type { Dayjs } from "dayjs";
 import { 负责人显示名 } from "@/lib/pool";
@@ -32,7 +33,7 @@ import { 后售培育名, 显示节点名 } from "../project/stage-dict";
 import { 看得到的客户, 露客户 } from "../project/db";
 import { 仅创建人ids, 仅创建人条件 } from "../project/list";
 
-import { 已排除历史导入字, 不进统计, 历史分析的, 仅记录用的, 是历史分析, 是仅记录用, 是历史成交无合同, 来源字, 并条件, 人名显示 } from "../project/system-created";
+import { 已排除历史导入字, 不进统计, 历史分析的, 仅记录用的, 是历史分析, 是仅记录用, 来源字, 并条件, 人名显示 } from "../project/system-created";
 import { 企业版 } from "../enterprise/switch";
 import { 只算有效, 只算无效 } from "../enterprise/meaningless-dup";
 import { 客户跟进可见条件, 跨客户跟进可见条件 } from "../enterprise/customer-follow-feed";
@@ -72,7 +73,7 @@ import { explain_system_usage } from "./usage-tool";
 import { 常用沟通方式of } from "../follow-habit-db";
 
 /** E-846 创建人只读视图里不给的列（项目表）：钱、合同状态、已开票（E-1122） */
-const 创建人钱列 = new Set(["amount", "contractAmount", "depositAmount", "brokerFee", "otherFee", "contractStatus", "invoiced", "invoicedAt"]);
+const 创建人钱列 = new Set(["amount", "contractAmount", "depositAmount", "brokerFee", "otherFee", "contractStatus", "invoiced", "invoicedAt", "settleAmount", "settleCurrency", "settleStatus", "invoicedAmount"]);
 /** 带项目钱的表：回款、提成、提成分配（只因创建人看得到的项目不出行） */
 const 创建人钱表 = new Set(["项目回款", "提成", "提成分配"]);
 
@@ -294,8 +295,8 @@ function 条件只限异常(规格: 查询规格, b: BusinessConfig): boolean {
  * 订单金额合计（E-789）：服务端在全量 where（和总数同一个）上算，只算订单阶段、不含「异常状态」（不计业绩）、不含历史成交无合同的老单（金额不进合计），按币种分开。
  * 不靠提示语让模型自己在前 N 行里扣；没有订单行 = 空对象。只限异常且合计为空时换一句说明，不报 0 元。
  */
-async function 订单金额合计(where: Record<string, unknown>, 只限异常 = false): Promise<{ 订单金额合计: Record<string, number>; 订单金额合计说明: string }> {
-  const 组 = await 按展示金额分组(prisma, { AND: [where, { phase: "订单" }, { OR: [{ result: null }, { result: { not: "异常状态" } }] }] } as never, ["currency"] as const);
+async function 订单金额合计(where: Record<string, unknown>, 只限异常: boolean, 开: boolean): Promise<{ 订单金额合计: Record<string, number>; 订单金额合计说明: string }> {
+  const 组 = await 按展示金额分组(prisma, { AND: [where, { phase: "订单" }, { OR: [{ result: null }, { result: { not: "异常状态" } }] }] } as never, ["currency"] as const, 开);
   const 合计: Record<string, number> = {};
   for (const g of 组) if (g._sum.amount) 合计[g.currency] = Math.round((合计[g.currency] ?? 0) * 100 + Math.round(g._sum.amount * 100)) / 100;
   return { 订单金额合计: 合计, 订单金额合计说明: 空则异常说明(合计, 只限异常, 合计说明全量) };
@@ -941,7 +942,7 @@ export const TOOLS: Tool[] = [
         prisma.project.findMany({
           where, orderBy: { updatedAt: "desc" }, take: 30,
           select: {
-            id: true, name: true, customerId: true, ownerId: true, phase: true, node: true, result: true, amount: true, currency: true, contractAmount: true, contractCurrency: true, source: true,
+            id: true, name: true, customerId: true, ownerId: true, phase: true, node: true, result: true, amount: true, currency: true, contractAmount: true, contractCurrency: true, source: true, ...(结算开着() ? 结算金额列 : {}),
             nextStepAt: true, nextStepText: true, updatedAt: true, pooledAt: true, customer: { select: { ...显名列, pool: { select: { customerId: true } } } }, exceptionCategory: { select: { name: true } },
           },
         }),
@@ -961,17 +962,19 @@ export const TOOLS: Tool[] = [
       const 项目名对上 = (名: string) => !!词 && (名.includes(词) || (!!词号 && 名字数字串(名) === 词号));
       // E-846：只因「自己建的」才看得到的项目，金额、合同金额不给，订单金额合计也不算
       const 仅创 = await 仅创建人ids(me, where);
-      const 列 = rows.filter((p) => !词 || 项目名对上(p.name) || 露客户(me, p, 可见)).map((p) => 本套位置(仅创.has(p.id) ? { ...p, amount: 0, contractAmount: null } : p, 字典));
+      const 开 = 结算开着(); // 金额第一刀：关着一切照旧（字段名、数字都不变）
+      const 钱of = (p: Parameters<typeof 订单展示金额含来源>[0]) => 订单展示金额含来源(p, 开);
+      const 列 = rows.filter((p) => !词 || 项目名对上(p.name) || 露客户(me, p, 可见)).map((p) => 本套位置(仅创.has(p.id) ? { ...p, amount: 0, contractAmount: null, ...(开 ? { settleAmount: null, settleCurrency: null, settleStatus: null } : {}) } : p, 字典));
       // 带关键词时总数也按剔过的算（最多 30 个），不然「1 个项目、列出 0 个」一样露了底；历史回填的照样不算
       const 计入 = 列.filter((p) => !是历史分析(p) && !是仅记录用(p));
       // 带关键词时按剔过的（最多 30 个）在内存里合；不带关键词 = 全量条件下服务端合
       const 合计们 = 词
         ? (() => {
             const 合: Record<string, number> = {};
-            for (const p of 计入) if (p.phase === "订单" && p.result !== "异常状态") { const m = 合计金额(p); if (m.数) 合[m.币种] = Math.round(((合[m.币种] ?? 0) + m.数) * 100) / 100; }
+            for (const p of 计入) if (p.phase === "订单" && p.result !== "异常状态") { const m = 合计金额(p, 开); if (m.数) 合[m.币种] = Math.round(((合[m.币种] ?? 0) + m.数) * 100) / 100; }
             return { 订单金额合计: 合, 订单金额合计说明: 空则异常说明(合, r === "异常状态", 合计说明按列出) };
           })()
-        : await 订单金额合计(仅创.size ? 并条件(计数where, { NOT: 仅创建人条件(me, 仅创) }) : 计数where, r === "异常状态");
+        : await 订单金额合计(仅创.size ? 并条件(计数where, { NOT: 仅创建人条件(me, 仅创) }) : 计数where, r === "异常状态", 开);
       const 数 = 词 ? 计入.length : total;
       const 个数 = (ph: string) => (词 ? 计入.filter((p) => p.phase === ph).length : (各阶段.find((g) => g.phase === ph)?._count._all ?? 0));
       const 回填 = 词 ? 列.length - 计入.length : 回填数;
@@ -995,8 +998,8 @@ export const TOOLS: Tool[] = [
             // 异常状态（作废、纠纷取消、项目停滞，E-789）：不算业绩、不算提成；金额照列，汇总订单金额用服务端的「订单金额合计」
             ...(p.result === "异常状态" ? { 金额说明: "异常状态：不计业绩、不计提成；汇总订单金额请用「订单金额合计」（已扣掉），不要自己加；改回进程后才算" } : {}),
             // 订单阶段以合同金额（合同币种）为准，合同金额空才用金额（lib/project/order-amount.ts）；商机、线索照旧
-            "订单金额（合同优先）": 订单展示金额(p).数,
-            币种: 订单展示金额(p).币种,
+            // 开着「财务管理」：字段改叫「订单金额」并标来源（结算 / 合同 / 预计）；关着一字不变
+            ...(开 ? { 订单金额: 钱of(p).数, 币种: 钱of(p).币种, ...(仅创.has(p.id) ? {} : { 金额来源: 钱of(p).来源 }) } : { "订单金额（合同优先）": 钱of(p).数, 币种: 钱of(p).币种 }),
             负责人: p.pooledAt ? "在公海" : (名字.get(p.ownerId) ?? "已不在的成员"),
             归属: p.pooledAt ? 归属叫法.公海 : p.ownerId === ctx.userId ? 归属叫法.我 : 归属叫法.别人,
             下一步: p.nextStepText ?? null, 下一步时间: p.nextStepAt ? dayjs(p.nextStepAt).format("YYYY-MM-DD") : null,
@@ -1004,7 +1007,7 @@ export const TOOLS: Tool[] = [
             ...(是历史分析(p) ? { 数据来源: `${来源字(p.source)}（旧沟通还原的，不计入个数和统计）` } : {}),
             ...(是仅记录用(p) ? { 数据来源: `${来源字(p.source)}（为记一条沟通建的，不算在推、不计入个数和统计）` } : {}),
             // 历史成交・无合同（E-672 第四节）：个数照算，金额不进合计；AI 汇总订单金额时要扣掉，别把它说成「金额 0 的订单」
-            ...(是历史成交无合同(p) ? { 数据来源: `${来源字(p.source)}（已成交但没有合同的老单：算订单个数，金额不计入合计）` } : {}),
+            ...(是无合同单(p, 开) ? { 数据来源: `${来源字(p.source)}（已成交但没有合同的老单：算订单个数，金额不计入合计）` } : {}),
           })),
         },
       };
@@ -1511,7 +1514,7 @@ export const TOOLS: Tool[] = [
       // 项目表（E-789）：订单金额合计由服务端按全量条件算好交给模型（不含异常状态、无合同老单，按币种分开）。
       // 再并一次不进统计，只用于合计（list_projects 的计数 where 同一句）；编译里项目表已经排过，这里再并一次，免得以后有人从编译拿掉、合计又把历史回填算进去。
       const 项目合计 = 规格.表 === "项目"
-        ? await 订单金额合计(并条件(仅创.size ? { AND: [数的where as Prisma.ProjectWhereInput, { NOT: 仅创建人条件({ id: ctx.userId }, 仅创) }] } : (数的where as Prisma.ProjectWhereInput), 不进统计), 条件只限异常(规格, ctx.b))
+        ? await 订单金额合计(并条件(仅创.size ? { AND: [数的where as Prisma.ProjectWhereInput, { NOT: 仅创建人条件({ id: ctx.userId }, 仅创) }] } : (数的where as Prisma.ProjectWhereInput), 不进统计), 条件只限异常(规格, ctx.b), 结算开着())
         : null;
       return {
         summary: `${话} → ${总数} 条${总数 > rows.length ? `（给出前 ${rows.length} 条）` : ""}${补一句}`,

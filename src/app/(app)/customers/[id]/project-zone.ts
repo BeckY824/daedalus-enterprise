@@ -23,6 +23,8 @@ import { 默认页签 } from "@/lib/project/customer-detail-href";
 import { 节点字 } from "@/lib/project/customer-list-projects";
 import { 后售项目们 } from "@/lib/project/after-sale";
 import { 后售培育名 } from "@/lib/project/stage-dict";
+import { 结算金额列 } from "@/lib/project/order-amount";
+import { 结算开着 } from "@/lib/project/settle-switch";
 
 type 列表项目 = { id: string; name: string; phase: string; node: string; result: string | null; pooledAt: Date | null; createdAt?: Date };
 
@@ -37,7 +39,7 @@ export async function 客户页项目列表(me: SessionUser, customerId: string)
   const 行 = await prisma.project.findMany({
     where: { customerId },
     orderBy: { updatedAt: "desc" },
-    select: { id: true, name: true, phase: true, node: true, result: true, pooledAt: true, amount: true, currency: true, contractAmount: true, contractCurrency: true, updatedAt: true, createdAt: true, ownerId: true, awaitAssignAt: true, deletedAt: true },
+    select: { id: true, name: true, phase: true, node: true, result: true, pooledAt: true, amount: true, currency: true, contractAmount: true, contractCurrency: true, ...(结算开着() ? 结算金额列 : {}), updatedAt: true, createdAt: true, ownerId: true, awaitAssignAt: true, deletedAt: true },
   });
   return 回避.size ? 行.filter((p) => !回避.has(p.id)) : 行;
 }
