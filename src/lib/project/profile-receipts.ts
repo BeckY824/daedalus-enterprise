@@ -99,7 +99,7 @@ type 写入项 = { 键: string; 旧: string[]; 新: string[] };
 export async function 取补画像记录们(projectId: string, 筛?: { 谁?: string; 审计号?: string; 条数?: number }, 看?: Parameters<typeof 能管项目>[0]): Promise<补画像记录[]> {
   if (!projectId) return [];
   const 项目号 = `"项目":${JSON.stringify(projectId)}`;
-  const 项目 = await prisma.project.findFirst({ where: { id: projectId }, select: { ...权限项目选, name: true, customerId: true, customer: { select: { name: true } }, ...Object.fromEntries(项目画像项.map((x) => [x.键, true])) } });
+  const 项目 = await prisma.project.findFirst({ where: { id: projectId }, select: { id: true, ...权限项目选, name: true, customerId: true, customer: { select: { name: true } }, ...Object.fromEntries(项目画像项.map((x) => [x.键, true])) } });
   if (!项目) return [];
   const org = await 权限组织();
   const 能管 = !!看 && 能管项目(看, 项目, org);
@@ -264,7 +264,7 @@ export async function 取项目补画像记录们(projectId: string, 看?: Param
 
 /** 撤销现况：这个人此刻管不管得了这个项目、现在谁负责、能不能领回（服务端撤销接口的失败文案用，口径和记录里的指引同一套） */
 export async function 取撤销现况(me: Parameters<typeof 能管项目>[0], projectId: string) {
-  const 项 = await prisma.project.findFirst({ where: { id: projectId }, select: { ...权限项目选 } });
+  const 项 = await prisma.project.findFirst({ where: { id: projectId }, select: { id: true, ...权限项目选 } });
   if (!项) return null;
   const org = await 权限组织();
   const 在公海 = !!项.pooledAt;
