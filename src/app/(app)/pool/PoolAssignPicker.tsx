@@ -71,7 +71,6 @@ export default function PoolAssignPicker({
   useEffect(() => {
     if (!open || !取同线可选) return;
     let 还在 = true;
-    set同线(null);
     取同线可选().then((x) => 还在 && set同线(x), () => 还在 && set同线(null));
     return () => {
       还在 = false;
@@ -86,6 +85,7 @@ export default function PoolAssignPicker({
       setQ("");
       set错("");
       set忙(false);
+      set同线(null);
       set最近(近);
       set当前(近.find((id) => !满了(人们.find((p) => p.value === id)!)) ?? 人们.find((p) => !满了(p))?.value ?? null);
     }
