@@ -121,7 +121,7 @@ export async function 数转走的项目(ids: string[], 新: string, 除了: str
       const 滤 = 别线ids.length || 内存滤 ? new Set([...(内存滤 ?? []), ...别线ids]) : null;
       const where: Prisma.ProjectWhereInput = { AND: [{ OR: 条件 }, ...(新 ? [{ ownerId: { not: 新 } }] : []), ...没选中] };
       const 同事where: Prisma.ProjectWhereInput = { AND: [{ OR: 同事条件 }, ...没选中] };
-      if (别线ids.length) {
+      if (别线 && 别线ids.length) {
         // 同 带走一位 的 留下数：原负责人（公海前负责人 / 现挂的）自己的，或没结局的
         留别线 += await prisma.project.count({ where: { AND: [本段客户们, 别线, { OR: 段.map((c) => ({ customerId: c.id, OR: [{ ownerId: { in: [主.get(c.id)!, c.salesOwnerId] } }, { result: null }] })) }] } });
       }

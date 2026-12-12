@@ -77,4 +77,16 @@ describe("转让带走：别线项目留下", () => {
     expect(实?.项目).toBe(预.项目数);
     expect(实?.留别线).toBe(预.留别线);
   });
+
+  it("预览：接手人没挑（空）= 不筛线，别线项目也计入、不写留别线；挑了同线接手人 = 排掉别线", async () => {
+    const c = await prisma.customer.create({ data: { name: "客户未挑", phone: "", salesOwnerId: 内甲.id, bizLine: "内贸" } });
+    await prisma.project.create({ data: { name: "未挑内", customerId: c.id, ownerId: 内甲.id, creatorId: 内甲.id, bizLine: "内贸", phase: "商机", node: "痛点挖掘" } });
+    await prisma.project.create({ data: { name: "未挑外", customerId: c.id, ownerId: 内甲.id, creatorId: 内甲.id, bizLine: "外贸", phase: "商机", node: "痛点挖掘" } });
+    const 未挑 = await 以(管, () => 转走项目预览of([c.id], "", true));
+    expect(未挑.项目数).toBe(2);
+    expect(未挑.留别线).toBeUndefined();
+    const 挑了 = await 以(管, () => 转走项目预览of([c.id], 内乙.id, true));
+    expect(挑了.项目数).toBe(1);
+    expect(挑了.留别线).toBe(1);
+  });
 });
