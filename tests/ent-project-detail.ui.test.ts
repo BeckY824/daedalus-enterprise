@@ -3661,7 +3661,7 @@ describe("结算块（财务管理）", () => {
         expect(盒 && 盒.x >= 0 && 盒.x + 盒.width <= 宽).toBe(true);
         await 钮.click();
         const 框 = page.locator(".proj-settle-modal");
-        await 框.getByLabel("已开票金额").fill("700000");
+        await 框.getByRole("spinbutton", { name: "已开票金额" }).fill("700000");
         await 框.getByRole("button", { name: /保\s*存/ }).click();
         await expect.poll(() => 记(page, "__改开票")).toBe(1);
         expect(await page.evaluate(() => (window as unknown as { __改开票: unknown[][] }).__改开票[0])).toEqual(["p1", 700000, { 已开票金额: 610000, 结算金额: 1341200 }]);
@@ -3669,7 +3669,7 @@ describe("结算块（财务管理）", () => {
         // 服务端回错：框不关、显示原句
         await page.evaluate(() => { (window as unknown as Record<string, unknown>).__改开票回 = { ok: false, error: "刚有人改过，已刷新，请核对后再存" }; });
         await 钮.click();
-        await 框.getByLabel("已开票金额").fill("800000");
+        await 框.getByRole("spinbutton", { name: "已开票金额" }).fill("800000");
         await 框.getByRole("button", { name: /保\s*存/ }).click();
         await 框.getByText("刚有人改过，已刷新，请核对后再存").waitFor();
         expect(errors).toEqual([]);

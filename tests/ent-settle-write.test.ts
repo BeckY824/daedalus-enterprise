@@ -878,7 +878,7 @@ describe("九、确认后改已开票金额（1213A 67 审后修 1）", () => {
     const 前 = await 读项目(), 提成前 = await 读提成();
     expect(提成前?.fixedAt).not.toBeNull();
     expect(await 改(财务, 30000)).toMatchObject({ ok: true, 变了: true, 状态: "已确认", name: "编造订单一" });
-    expect(await 读项目()).toEqual({ ...前, invoicedAmount: 30000 });
+    expect({ ...(await 读项目()), updatedAt: 0 }).toEqual({ ...前, updatedAt: 0, invoicedAmount: 30000 }); // 最近更新时刻会跟着变，其余一格不动
     expect(await 读提成()).toEqual(提成前);
     const 痕 = await 日志(["settle-invoiced"]);
     expect(痕).toHaveLength(1);
@@ -900,7 +900,7 @@ describe("九、确认后改已开票金额（1213A 67 审后修 1）", () => {
     await prisma.entCommission.create({ data: { projectId: 项目id, basePrice: 80000, fixedAt: 时(-100), fixedDeal: 100000, fixedBase: 80000, fixedRateBase: 2, fixedRatePremium: 30, fixedTotal: 9000 } });
     const 前 = await 读项目(), 提成前 = await 读提成();
     expect(await 改(财务, 40000, { 已开票金额: null, 结算金额: 100000 })).toMatchObject({ ok: true, 变了: true, 状态: "已确认" });
-    expect(await 读项目()).toEqual({ ...前, invoicedAmount: 40000 });
+    expect({ ...(await 读项目()), updatedAt: 0 }).toEqual({ ...前, updatedAt: 0, invoicedAmount: 40000 });
     expect(await 读提成()).toEqual(提成前);
     expect(await 撤销(管)).toEqual({ ok: false, error: 上线前已固定不能撤话 });
   });
