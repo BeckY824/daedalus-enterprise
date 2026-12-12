@@ -16,7 +16,7 @@ import { useBusiness } from "@/lib/business-client";
 import type { 离职待交接, 交接客户, 交接项目, 等确认 } from "@/lib/enterprise/offboard-handover";
 import { deactivateUser } from "../../settings/actions";
 import { 撤回交接, 改接手人 } from "../../customers/handover-actions";
-import { 交接客户 as 交客户, 交接项目 as 交项目, 交接全部, 交接平均 } from "./actions";
+import { 交接客户 as 交客户, 交接项目 as 交项目, 交接全部, 交接平均, 交接前留别线 } from "./actions";
 import { 平均分配带冷却 } from "@/lib/enterprise/handover-average";
 import { 业务线中, 业务线取值, 筛中, 筛选了, type 业务线值, type 交接筛选, type 筛选键 } from "@/lib/enterprise/handover-filter";
 import { 超了, 交接沉默筛选天数 } from "@/lib/enterprise/handover-silence-pure";
@@ -185,18 +185,21 @@ function PersonCard({ p, 候选: 候选全, 同线, 平均候选, 冷却, 项目
   useEffect(() => {
     if (定位) 卡Ref.current?.scrollIntoView({ block: "start", behavior: "smooth" });
   }, [定位]);
+  /** 1212A-70g：发起成了、但有别线项目留在原负责人名下时，卡顶写这一句（回执的 留别线），下一笔开始就清掉 */
+  const [回执, set回执] = useState<string | null>(null);
   const [改, set改] = useState<等确认 | null>(null);
   const [新, set新] = useState<string | undefined>();
   const 名 = (id: string) => 候选.find((u) => u.id === id)?.name ?? "";
 
   /** 成了回 { ok:true }（行里自己变「等 X 确认」/ 回到可交，不弹提示）；没成原因写在卡顶，也回给调用的确认组件 */
-  async function 做(key: string, f: () => Promise<{ ok: true; message?: string } | { ok: false; error: string }>): Promise<{ ok: boolean; error?: string }> {
+  async function 做(key: string, f: () => Promise<{ ok: true; message?: string; 留别线?: number } | { ok: false; error: string }>): Promise<{ ok: boolean; error?: string }> {
     if (忙) return { ok: false, error: "上一笔还在办，稍等" };
     set忙(key);
     set错(null);
+    set回执(null);
     try {
       const r = await f();
-      if (r.ok) { router.refresh(); return { ok: true }; }
+      if (r.ok) { if (r.留别线 && r.message) set回执(r.message); router.refresh(); return { ok: true }; }
       set错(r.error);
       return r;
     } catch {
@@ -208,10 +211,14 @@ function PersonCard({ p, 候选: 候选全, 同线, 平均候选, 冷却, 项目
   }
 
   /** ls.ho.one：选人框挑好人，按钮写明「交给 X」，点了就交；交后这一行变「等 X 确认」 */
-  const 交这行 = (kind: "c" | "p", id: string) => {
+  const 交这行 = async (kind: "c" | "p", id: string) => {
     const to = 选了[`${kind}:${id}`];
     if (!to) return;
-    return 做(`${kind}:${id}`, () => (kind === "c" ? 交客户(p.id, id, to) : 交项目(p.id, id, to)));
+    const 交 = () => 做(`${kind}:${id}`, () => (kind === "c" ? 交客户(p.id, id, to) : 交项目(p.id, id, to)));
+    // 1212A-70g：发起前问服务端「有没有别线项目要留下」；有就先摆出来让人确认，没有（或问不到）= 和原来一样直接交
+    const 留 = await 交接前留别线(p.id, to, kind === "c" ? { 客户: id } : { 项目: id }).catch(() => null);
+    if (!留) return 交();
+    void 问后果({ 题: `交给「${名(to)}」`, 后果: [{ 标: "留在原处", 级: "警", 话: 留.话 }, { 标: "之后", 话: `「${名(to)}」确认后才转过去，确认前还在「${p.name}」名下` }], 是: `交给 ${名(to)}`, 危: false, 做: 交 });
   };
 
   const 改成 = async () => {
@@ -319,8 +326,10 @@ function PersonCard({ p, 候选: 候选全, 同线, 平均候选, 冷却, 项目
   };
 
   /** ls.ho.all：后果框（P-界面-40「全部交给」），分条写清几位客户、几个项目跟着走、业绩还算谁 */
-  const 一键 = () => {
+  const 一键 = async () => {
     if (!全部给) return;
+    // 1212A-70g：发起前问一次别线项目留下的个数（按筛出的这批），有就写进后果；问不到不拦
+    const 留 = await 交接前留别线(p.id, 全部给, 筛着 ? { 全部: true, 筛 } : { 全部: true }).catch(() => null);
     const 段 = 筛着 ? `筛出的 ${筛出可交} 位${b.customer}` : [
       p.客户.length && `${p.客户.length} 位${b.customer}`,
       p.项目.length && `${p.项目.length} 个项目`,
@@ -334,6 +343,7 @@ function PersonCard({ p, 候选: 候选全, 同线, 平均候选, 冷却, 项目
         ...(不动话 ? [{ 标: "这次不动", 话: 不动话 }] : []),
         { 标: "之后", 话: `「${谁}」确认后才转过去，确认前还在「${p.name}」名下` },
         { 标: "不动", 话: `已经签下的业绩、有结局的项目还算在「${p.name}」头上` },
+        ...(留 ? [{ 标: "留在原处", 级: "警" as const, 话: 留.话 }] : []),
       ],
       是: "全部交给",
       危: false,
@@ -354,6 +364,7 @@ function PersonCard({ p, 候选: 候选全, 同线, 平均候选, 冷却, 项目
           <Tag style={{ marginInlineEnd: 0 }}>已离职</Tag>
           {p.交接中 && <Tag color="orange" style={{ marginInlineEnd: 0 }}>交接中</Tag>}
           {错 && <Typography.Text type="danger" role="alert" className="ls-ho-err" title={错}>{错}</Typography.Text>}
+          {回执 && <Typography.Text type="warning" role="status" className="ls-ho-err" data-testid="ho-left-line" title={回执}>{回执}</Typography.Text>}
           <Typography.Text type="secondary" style={{ fontSize: 12, fontWeight: 400, minWidth: 0, maxWidth: 240, ...省略 }} title={p.上级 ?? undefined}>
             直属上级：{p.上级 ?? 空值符}
           </Typography.Text>
