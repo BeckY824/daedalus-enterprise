@@ -24,6 +24,7 @@ import { 权限组织, type 组织 } from "./org";
 import { 是系统管理员, 只读角色, 只看的人 } from "./permissions";
 import { 交接中的客户, 离职交接中的项目 } from "./handover-db";
 import { 跟着项目重算, 客户状态自动, 重复线索名们 } from "./cust-status-auto-db";
+import { 项目变了 } from "./assign-write";
 import { 存沟通后重算三态 } from "./tri-state-db";
 import { notify } from "./notify";
 import { 忘掉企业版范围 } from "./visibility";
@@ -487,6 +488,7 @@ export async function 执行项目合并(db: 库, 留下id: string, 并掉id: st
           }
           await 重算最近跟进(tx, A!.customerId);
           await 跟着项目重算(tx, 开, [A!.customerId]);
+          await 项目变了(tx, [A!.customerId, B!.customerId]); // 1213A-B4：合并后客户分配方式重算（一律重算，不带锁）
           通知要 = { A: A!, B: B!, 作废入组: 结.作废入组 };
           return 结;
         }, 合并事务选项),
@@ -856,6 +858,7 @@ export async function 在事务里撤回项目合并(
 
   await 重算最近跟进(tx, A.customerId);
   await 跟着项目重算(tx, 开, [A.customerId]);
+  await 项目变了(tx, [A.customerId]); // 1213A-B4：撤回合并，按库里当时状态重算
   // 条件更新：并发时（自己撤和异议裁定撤回同时来）只有第一个成，后到的整笔回滚
   const 撤了 = await tx.entCustomerMerge.updateMany({ where: { id: m.id, status: 单已合并 }, data: { status: 单已撤回, undoneAt: 现在, undoneById: me.id, undoLeft: 留.length ? JSON.stringify({ 没还原: 留 }) : null } });
   if (撤了.count !== 1) throw new 拦下("这张合并单已经撤回过了");

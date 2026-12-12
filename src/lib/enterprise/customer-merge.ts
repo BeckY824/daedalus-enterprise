@@ -29,6 +29,7 @@ import type { 组织 } from "./org";
 import { 在推项目条件 } from "@/lib/project/active";
 import { 交接中的客户, 离职交接中的客户, 离职交接中的项目 } from "./handover-db";
 import { 跟着项目重算, 客户状态自动 } from "./cust-status-auto-db";
+import { 合并后客户分配, 项目变了 } from "./assign-write";
 import { 存沟通后重算三态 } from "./tri-state-db";
 import { 不是同号留痕 } from "./same-number-mark";
 import { notify } from "./notify";
@@ -75,7 +76,7 @@ const 客户列 = {
   id: true, name: true, shortName: true, customerNo: true, salesOwnerId: true, channelId: true, attributionChannelId: true, channelOwnerId: true, touchpoint: true,
   bizLine: true, customerType: true, customerAttr: true, custStatus: true, poolInvalidAt: true, poolReturns: true,
   addrCountry: true, addrProvince: true, addrCity: true, addrDistrict: true, addrDetail: true, createdAt: true, deletedAt: true,
-  referrerCustomerId: true, attributionCustomerId: true, remark: true, assignWay: true,
+  referrerCustomerId: true, attributionCustomerId: true, remark: true, assignWay: true, assignLock: true,
   pool: { select: { customerId: true } },
   creator: { select: { userId: true } },
   extra: { select: { country: true, website: true, level: true, whatsapp: true, wechat: true, email: true, alibabaId: true } },
@@ -338,7 +339,7 @@ export async function 合并预览(db: 库, 留下id: string, 并掉id: string, 
     行("来源渠道", A.channel?.name ?? "", B.channel?.name ?? "", true),
     行("渠道触点", A.touchpoint ?? "", B.touchpoint ?? "", true),
     行("创建人", 人.get(A.creator?.userId ?? "") ?? "", 人.get(B.creator?.userId ?? "") ?? "", true),
-    行("分配方式", A.assignWay ?? "", B.assignWay ?? "", true),
+    行("分配方式", A.assignWay ?? "", B.assignWay ?? ""), // 1213A-B4：不取较早，合并后按项目重算
     ...(藏B ? [] : [行("业务线", A.bizLine ?? "", B.bizLine ?? "")]),
     行("客户类型", A.customerType ?? "", B.customerType ?? ""),
     行("客户属性", A.customerAttr ?? "", B.customerAttr ?? ""),
@@ -350,7 +351,7 @@ export async function 合并预览(db: 库, 留下id: string, 并掉id: string, 
   const 联系人们 = 原因.length ? { 留下: [], 并掉: [] } : { 留下: 不给号(await 预览联系人们(db, A.id, me)), 并掉: 不给号(await 预览联系人们(db, B.id, me)) };
   const 早 = await 判更早(db, A, B);
   const 取们 = 取早要改的(早, 取早值之(A), 取早值之(B));
-  const 不同项 = (Object.keys(取早值之(A)) as 取早项[]).filter((k) => 取早值之(A)[k] !== 取早值之(B)[k]);
+  const 不同项 = (Object.keys(取早值之(A)) as 取早项[]).filter((k) => k !== "客户分配" && 取早值之(A)[k] !== 取早值之(B)[k]); // 客户分配不取早（1213A-B4）
   const 显示 = (k: 取早项, c: 客户行) => (k === "创建人" ? 人.get(c.creator?.userId ?? "") ?? "" : k === "来源渠道" ? c.channel?.name ?? "" : k === "渠道触点" ? c.touchpoint ?? "" : c.assignWay ?? "");
   const 取早 = 不同项.length ? { 不同: 不同项 as string[], 按: 早, 取: 不同项.map((k) => ({ 格: k as string, 值: 显示(k, k in 取们 ? B : A) })) } : undefined;
   return { 能并: 原因.length === 0, 原因, 并排, 条数: await 数条数(db, B.id), 要勾选: 来源或创建人不同(A, B), ...(取早 ? { 取早 } : {}), 补空: 补空叫法(算补空(A, B)), 号格留下有值: 号格留下有值(A, B), 联系人们 };
@@ -596,7 +597,10 @@ async function 挪(tx: Tx, A: 客户行, B: 客户行, me: 合并人, 现在: Da
   // 创建人 / 来源渠道 / 渠道触点 / 客户分配：两家不同取建档更早那家（E-1050）；留痕记按谁取、原值
   const A值 = 取早值之(A);
   const B值 = 取早值之(B);
-  const 要改 = 取早要改的(早, A值, B值);
+  const 要改 = { ...取早要改的(早, A值, B值) };
+  // 1213A-B4（E-1230 四 / E-1236 五）：客户分配不再取较早那位的值，按合并后名下项目重算；算不出留空
+  delete 要改.客户分配;
+  { const 分 = await 合并后客户分配(tx, A); if (分 !== undefined) 要改.客户分配 = 分; }
   // 渠道归属三列（来源渠道、归属渠道、渠道负责人）跟着来源渠道一起换：负责人取并掉那家自己的，空了取它渠道的负责人（同合并后通知）
   const 写下渠道: 渠道三列 | undefined = 要改.来源渠道 !== undefined
     ? { channelId: 要改.来源渠道, attributionChannelId: B.attributionChannelId ?? null, channelOwnerId: B.channelOwnerId || B.channel?.channelOwnerId || null }
@@ -999,6 +1003,7 @@ export async function 撤回合并(db: 库, mergeId: string, me: 合并人, 现�
           await 重算最近跟进(tx, A.id);
           await 重算最近跟进(tx, B.id);
           await 跟着项目重算(tx, 开, [A.id, B.id]);
+          await 项目变了(tx, [A.id, B.id]); // 1213A-B4：撤回合并，项目回了 B，两位客户的分配方式按库里当时状态各重算一次
           await tx.entCustomerMerge.update({ where: { id: m.id }, data: { status: 单已撤回, undoneAt: 现在, undoneById: me.id, undoLeft: 存没还原(结, 拆开合成) } });
           const 留话 = `${拆开项目 ? `；${拆开项目话(拆开项目)}` : ""}${拆开合成 ? `；${拆开合成话(拆开合成)}` : ""}${结.length ? `；${结.length} 条之后被改过，留在原处` : ""}`;
           await tx.auditLog.createMany({

@@ -213,6 +213,8 @@ export type 必填数据 = {
    * 没读 = 只认默认名「已签收」
    */
   已签收物流们?: readonly string[];
+  /** 备货状态字典里现有的值（4.1 可加项；没读 = 原来三项）：「备货状态（选了任一项）」认这些 */
+  备货状态值们?: readonly string[];
 };
 
 /** 项目画像单选项 → 项目上的列 */
@@ -258,7 +260,7 @@ export function 所属联系人缺联系方式(d: 必填数据): { id: string; n
   return { id: c.id ?? d.项目.contactId, name: c.name ?? null };
 }
 
-function 齐了(项: 必填项, d: 必填数据): boolean {
+export function 齐了(项: 必填项, d: 必填数据): boolean {
   const x = d.客户.extra;
   switch (项) {
     // 企业版的格在前（客户本身的号码几行、来源渠道、国家 / 地区，审核 11-18 P1-5），老外贸档案那几格照旧也算（老数据、别的版本）
@@ -319,7 +321,7 @@ function 齐了(项: 必填项, d: 必填数据): boolean {
     case "定金金额": return (d.项目.depositAmount ?? 0) > 0;
     case "尾款结清": return !!d.项目.balanceSettled;
     // 备货状态只认三项里的（认不出的值不算）
-    case "备货状态": return 是备货状态(d.项目.stockStatus);
+    case "备货状态": return d.备货状态值们 ? !!d.项目.stockStatus && d.备货状态值们.includes(d.项目.stockStatus) : 是备货状态(d.项目.stockStatus);
     case "物流状态": return 有(d.项目.logisticsStatus);
     case "物流单号": return 有(d.项目.trackingNo);
     case "已备货": return d.项目.stockStatus === 已备货的备货状态;
@@ -376,9 +378,19 @@ export function 只管新建之后(规则: 组织规则): string | null {
   return 规则.节点推进.范围 === "新建" ? 规则.节点推进.生效于 ?? null : null;
 }
 
-/** 这个项目在它现在的节点上按必填走：节点推进管它、这个节点配了至少一样。拦手动推、自动推、项目页还差、看板预检都走这一个 */
-export function 项目按必填走(规则: 组织规则, p: { node: string; createdAt: Date | string }): boolean {
-  return 节点推进管(规则, p) && 按必填走(规则, p.node);
+/**
+ * 订单阶段且是导入来的项目，豁免节点必填（Even E-735 / E-737）：
+ * 手动推节点不拦、项目页不列「还差」、试算不算「会被拦」、看板预检不拦；
+ * 只免节点必填：交付结清硬门（尾款结算 + 勾尾款结清 + 验收）不放，线索 / 商机不豁免；
+ * 自动推进 / 回收预演调用时不传「导入的」= 不豁免，行为照旧。
+ */
+export function 豁免节点必填(p: { phase?: string | null; 导入的?: boolean }): boolean {
+  return p.phase === "订单" && !!p.导入的;
+}
+
+/** 这个项目在它现在的节点上按必填走：没豁免、节点推进管它、这个节点配了至少一样。拦手动推、自动推、项目页还差、看板预检都走这一个 */
+export function 项目按必填走(规则: 组织规则, p: { node: string; createdAt: Date | string; phase?: string | null; 导入的?: boolean }): boolean {
+  return !豁免节点必填(p) && 节点推进管(规则, p) && 按必填走(规则, p.node);
 }
 
 /** 现在这个节点还差哪几样（按配的顺序）；空 = 齐了。没配的节点永远空 */

@@ -362,7 +362,7 @@ function MergeCustomerDialog({ customerId, 客户名, 预选, 关 }: { customerI
               );
             })}
           </div>
-          {预.补空.length > 0 && <p className="mrg-note">留下这家空着的{预.补空.join("、")}，用并进来那家的补上；其余两家不同的格（除下面按建档较早取的四项）都按留下这家。</p>}
+          {预.补空.length > 0 && <p className="mrg-note">留下这家空着的{预.补空.join("、")}，用并进来那家的补上；其余两家不同的格（除下面按建档较早取的三项（创建人、来源渠道、渠道触点；分配方式按合并后的项目算））都按留下这家。</p>}
           {预.取早 && 预.取早.不同.length > 0 && <p className="mrg-note" data-testid="merge-earliest">{取早说明(预.取早.按, 预.取早.不同, 预.取早.取)}</p>}
           {(预.号格留下有值?.length ?? 0) > 0 && <p className="mrg-note" data-testid="merge-keep-keys">{预.号格留下有值.join("、")}两家都填了：留下这家的不动，并进来那家的随它进回收站（撤回时一起回来）。</p>}
           {预.要勾选 && (

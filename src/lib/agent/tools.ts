@@ -6,6 +6,7 @@
  *   data：   喂回模型的结构化内容（截断过，控制上下文）
  *   records：这次读到的跟进记录（带编号），最终回答里的 [n] 引用它们
  */
+import { 状态条件换值, 状态现名 } from "./status-dict-names";
 import { 新客户卡尾 } from "@/lib/ai-feedback";
 import { 滤同事项目计划 } from "@/lib/enterprise/plan-owner-view";
 import { 订单展示金额含来源, 合计金额, 是无合同单, 按展示金额分组, 结算金额列, 合计金额列of } from "@/lib/project/order-amount";
@@ -1303,7 +1304,7 @@ export const TOOLS: Tool[] = [
       }
 
       const 话 = `${ctx.页面筛选 && Object.keys(ctx.页面筛选).length ? "当前客户页范围；" : ""}${说人话(规格, ctx.b)}`;
-      const compiled = 编译(规格, ctx.b, 映射);
+      const compiled = 编译(await 状态条件换值(规格), ctx.b, 映射);
       const { orderBy, take } = compiled;
       let where = compiled.where;
       const 页面条件 = ctx.页面筛选 && Object.keys(ctx.页面筛选).length ? await 客户筛选条件(ctx.页面筛选, ctx.userId) : undefined;
@@ -1417,11 +1418,12 @@ export const TOOLS: Tool[] = [
         跟进状态、决策状态按设置里改过的显示名说（排查 C7）：存的还是「已试听」，
         设置里改成了「已演示」，别处都显示「已演示」，AI 分组出来却是「已试听」。
       */
-      const 显示 = (列: string, v: unknown) =>
+      const 状态名 = await 状态现名(规格.表 === "项目");
+      const 显示 = (列: string, v: unknown) => 状态名(列, v) ?? (
         (列 === "followStatus" || 列 === "decisionStatus") && typeof v === "string" ? statusLabel(ctx.b, v)
           : 规格.表 === "节点记录" && 列 === "kind" && typeof v === "string" ? 节点记录类型叫法[v] ?? v
           : 规格.表 === "项目成员" && 列 === "inviteStatus" && v === "APPLYING" ? "申请中" // 教练申请入组还没批：不露内部值
-          : v;
+          : v);
 
       if (规格.分组) {
         const 列 = (表定义.字段 as Record<string, { 列: string; 名: string; 型: string }>)[规格.分组];

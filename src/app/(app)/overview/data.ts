@@ -20,6 +20,7 @@ export type Bucket = { label: string; amount: number; count: number };
 export type Agg = { id: string; name: string; amount: number; count: number };
 // 明细行和「按人点进去」放在不引库的那份里：数据页的正文（ReportsView）是客户端组件，要用它挑明细（T-030）
 import type { 明细行 } from "./drill";
+import { 统计按未收窄范围算 } from "@/lib/enterprise/coach-scope-stats";
 export { 按人明细, type 明细行 } from "./drill";
 
 export type 复盘 = {
@@ -92,7 +93,8 @@ export function 签约总额(笔们: readonly { amount: number }[]): { amount: n
 /**
  * `想看` 是界面上选的币种；没选或这一段里没有那种币，就看本位币，本位币也没有就看签得最多的那种。
  */
-export async function 加载复盘(from: Date, to: Date, 粒: 粒度, 币: { 想看?: string; 本位币: string } = { 本位币: "CNY" }): Promise<复盘> {
+export const 加载复盘 = (...a: Parameters<typeof 加载复盘内>): ReturnType<typeof 加载复盘内> => 统计按未收窄范围算(() => 加载复盘内(...a));
+async function 加载复盘内(from: Date, to: Date, 粒: 粒度, 币: { 想看?: string; 本位币: string } = { 本位币: "CNY" }): Promise<复盘> {
   const 全部 = await prisma.contract.findMany({
     where: { signedAt: { gte: from, lt: to } },
     orderBy: { signedAt: "asc" },

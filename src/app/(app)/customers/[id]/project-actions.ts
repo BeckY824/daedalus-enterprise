@@ -39,6 +39,7 @@ import { 企业版字典, 节点序号 } from "@/lib/project/nodes";
 import { 有效线索节点, 建档不能过线索验证, 记沟通标记 } from "@/lib/project/stage-gates";
 import { 记沟通编号 } from "@/lib/project/followup-meta";
 import { 新项目默认值 } from "@/lib/project/proj-fields";
+import { 项目变了 } from "@/lib/enterprise/assign-write";
 import { 新项目所在地 } from "@/lib/project/profile-rules";
 import { 持有上限起点, 写前核上限, 整批或不做, 整批超上限 } from "@/lib/project/db";
 import { 客户跨线问题 } from "@/lib/enterprise/owner-same-line";
@@ -345,6 +346,7 @@ export async function 给客户建项目(输入: 给客户建项目输入): Prom
       });
       教练状态.项目 = p.id;
       await tx.projectNodeLog.create({ data: { projectId: p.id, userId: me.id, toPhase: "线索", toNode: 起点节点 } });
+      await 项目变了(tx, [customerId]); // 1213A-B4：客户分配方式跟项目走
       await 落市场判定(tx, 市场判.判, { projectId: p.id, userId: me.id, at: new Date() });
       const f = await 放(() => tx.followUp.create({
         data: { type: 跟进.type, method: 跟进.method, initiator: 跟进.initiator, content: 跟进.content, occurredAt: 跟进.occurredAt, title: "", status: "已完成", customerId, contactId: 联系人?.id ?? null, ownerId: me.id, ...(待.待 ? { deletedAt: 待.申请于 } : {}) },

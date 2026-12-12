@@ -156,7 +156,13 @@ describe("Project.ownerId 只经 换负责人 / 还负责人 写（P-转-21）",
   });
 
   it("不用原生 SQL 改 Project", () => {
-    const 坏 = 文件们.filter((f) => /UPDATE\s+["`]?Project["`]?\s/i.test(fs.readFileSync(f, "utf8"))).map((f) => path.relative(根, f));
+    // 唯一放行：字典改名只改合同状态 / 备货状态这一列（整句逐字对，多写一列就红）。别的写法一律不许
+    const 放行 = /UPDATE "Project" SET "(contractStatus|stockStatus)" = \$\{新值\} WHERE "\1" = \$\{旧值\}`/g;
+    const 放行文件 = path.join("lib", "enterprise", "status-dict-write.ts");
+    const 坏 = 文件们.filter((f) => {
+      const 文 = fs.readFileSync(f, "utf8");
+      return /UPDATE\s+["`]?Project["`]?\s/i.test(f.endsWith(放行文件) ? 文.replace(放行, "") : 文);
+    }).map((f) => path.relative(根, f));
     expect(坏).toEqual([]);
   });
 });

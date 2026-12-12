@@ -67,6 +67,7 @@ describe("人工改分配方式的锁（纯函数）", () => {
 describe("页面上改分配方式写锁", () => {
   it("客户详情行内改（patchCustomer）：改了值 = 锁；存回原值不锁", async () => {
     const id = await 新建id({ assignWay: "指定分配" });
+    await prisma.customer.update({ where: { id }, data: { assignWay: "指定分配" } }); // 1213A-B4：新建带的培育项目会把客户这格推成项目的值，这里钉回「指定分配」只看锁
     expect(await 锁of(id)).toBeNull();
     expect((await patchCustomer(id, "assignWay", "指定分配")).ok).toBe(true);
     expect(await 锁of(id)).toBeNull();
@@ -84,6 +85,7 @@ describe("页面上改分配方式写锁", () => {
   it("客户资料表单保存（saveCustomer 编辑）：改了分配方式 = 锁；没改别的格不锁；新建时选的不锁", async () => {
     const id = await 新建id({ assignWay: "指定分配" });
     expect(await 锁of(id)).toBeNull(); // 新建选的不算「改」
+    await prisma.customer.update({ where: { id }, data: { assignWay: "指定分配" } }); // 1213A-B4：培育项目可能把客户这格推成项目的值，钉回「指定分配」只看锁
     expect((await 整表保存(id, { assignWay: "指定分配" })).ok).toBe(true);
     expect(await 锁of(id)).toBeNull();
     expect((await 整表保存(id, { assignWay: "暂不分配" })).ok).toBe(true);

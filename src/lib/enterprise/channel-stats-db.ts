@@ -24,6 +24,7 @@ import { 合计金额, 待核算数, 结算金额列 } from "@/lib/project/order
 import { 结算开着 } from "@/lib/project/settle-switch";
 import { 金额遮角色, 项目金额遮, 清订单展示钱 } from "@/lib/project/amount-mask";
 import { 权限组织 } from "@/lib/enterprise/org";
+import { 统计按未收窄范围算 } from "@/lib/enterprise/coach-scope-stats";
 
 /**
  * 归到这批渠道的项目（两种来源都捞，见文件头）；渠道看板 channel-dash-db.ts 也用这一个。
@@ -55,7 +56,8 @@ export async function 名单落点(渠道ids: string[], 看的人?: { id: string
  * 节点日志在这里按时间排好（两边都要「头一回」）；返回的对象两边只读，别改
  */
 export type 渠道底 = Awaited<ReturnType<typeof 取渠道底>>;
-export async function 取渠道底(渠道ids: string[], 看的人?: { id: string }) {
+export const 取渠道底 = (...a: Parameters<typeof 取渠道底内>): ReturnType<typeof 取渠道底内> => 统计按未收窄范围算(() => 取渠道底内(...a));
+async function 取渠道底内(渠道ids: string[], 看的人?: { id: string }) {
   if (渠道ids.length === 0) return { 行: [], 落点: null, 投入们: [], 待认领们: new Set<string>() };
   // 名单（11-11）：企业版带了是谁在看，再取一趟「这些里哪些在他的项目列表上」，界面上每个数点进去对得上、对不上说清差在哪
   const [行, 落点, 投入们] = await Promise.all([
@@ -112,7 +114,8 @@ async function 取底(渠道们: 统计用渠道[], 看的人?: { id: string }, 
 }
 
 /** 看的人：给了（渠道页传当前登录的人）才算 渠道统计.名单；单测、别处不给就和原来一样 */
-export async function 读渠道统计(渠道们: 统计用渠道[], 今天: Date = new Date(), 看的人?: { id: string }): Promise<Record<string, 渠道统计>> {
+export const 读渠道统计 = (...a: Parameters<typeof 读渠道统计内>): ReturnType<typeof 读渠道统计内> => 统计按未收窄范围算(() => 读渠道统计内(...a));
+async function 读渠道统计内(渠道们: 统计用渠道[], 今天: Date = new Date(), 看的人?: { id: string }): Promise<Record<string, 渠道统计>> {
   const [项目们, 投入们] = await 取底(渠道们, 看的人);
   return 算渠道统计(渠道们, 项目们, 投入们, 今天, 字典of(企业版()));
 }
@@ -121,7 +124,8 @@ export async function 读渠道统计(渠道们: 统计用渠道[], 今天: Date
  * 渠道列表统计跟看板时间段（2D）：同一趟取数，按 本月 / 本季 / 全部（带了区间再加 自定义）各算一份，口径见 channel-dash.ts 算分期统计。
  * 全部 = 读渠道统计 的结果；区间 = 地址栏「自定义」那一段（日期段界() 算好的），同看板
  */
-export async function 读渠道分期统计(渠道们: 统计用渠道[], 今天: Date = new Date(), 区间?: 看板区间 | null, 看的人?: { id: string }, 底?: Promise<渠道底>): Promise<分期统计> {
+export const 读渠道分期统计 = (...a: Parameters<typeof 读渠道分期统计内>): ReturnType<typeof 读渠道分期统计内> => 统计按未收窄范围算(() => 读渠道分期统计内(...a));
+async function 读渠道分期统计内(渠道们: 统计用渠道[], 今天: Date = new Date(), 区间?: 看板区间 | null, 看的人?: { id: string }, 底?: Promise<渠道底>): Promise<分期统计> {
   const [项目们, 投入们] = await 取底(渠道们, 看的人, 底);
   return 算分期统计(渠道们, 项目们, 投入们, 今天, 字典of(企业版()), 区间);
 }

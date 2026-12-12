@@ -28,15 +28,16 @@ export function 建测试库() {
   execFileSync("npx", ["tsx", "prisma/seed.ts"], { cwd: ROOT, env, stdio: "pipe" });
 
   // 企业版权限只认业务角色（11-01，没设 = 没权限）：admin 记总管理，张三、李四记销售，和老规矩下各自能做的对得上
+  // 负责人只能是同一条业务线的人（1212A-70）：销售都设上内贸，和真实组织一样；没设线的人谁也转不到他名下
   if (process.env.CRM_ENTERPRISE === "1") {
     execFileSync("npx", ["tsx", "-e", `
       const { PrismaClient } = require(process.cwd() + "/src/generated/prisma");
       const p = new PrismaClient();
       (async () => {
         const ids = [];
-        for (const [email, bizRole] of [["admin", "director"], ["zhangsan", "sales"], ["lisi", "sales"]]) {
+        for (const [email, bizRole, line] of [["admin", "director", null], ["zhangsan", "sales", "内贸"], ["lisi", "sales", "内贸"]]) {
           const u = await p.user.findUnique({ where: { email }, select: { id: true } });
-          if (u) await p.entMember.upsert({ where: { userId: u.id }, create: { userId: u.id, bizRole }, update: { bizRole } });
+          if (u) await p.entMember.upsert({ where: { userId: u.id }, create: { userId: u.id, bizRole, line }, update: { bizRole, line } });
           // 周末 / 假日跑也能分配：开「周末假日接收」（原因见 e2e/receive-open.ts）
           if (u) ids.push(u.id);
         }

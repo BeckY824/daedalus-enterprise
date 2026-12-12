@@ -13,6 +13,8 @@ import { 放弃参数, 带放弃参数 } from "@/lib/enterprise/lead-giveup-core
 import { GiveUpGone } from "./GiveUpBanner";
 import ShareConfirmBar from "../ShareConfirmBar";
 import { 项目待确认页 } from "@/lib/enterprise/share-confirm";
+import OutOfCoachScope from "./OutOfCoachScope";
+import { 项目在教练范围外 } from "@/lib/enterprise/coach-scope-notice";
 
 export const dynamic = "force-dynamic";
 
@@ -32,13 +34,14 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
     // 共享确认（1213A-H10）：待确认 / 被拒绝 / 作废的项目藏在软删态，普通读不到；建的人、确认人、系统管理员在这里看到精简页（顶部一条 + 同意 / 拒绝）
     const 待 = await 项目待确认页({ id: me.id, name: me.name }, id);
     if (待) return <div className="share-confirm-page" data-testid="share-confirm-page"><ShareConfirmBar 行={待.行} 能处理={待.能处理} /></div>;
-    return 放弃来 ? <GiveUpGone /> : notFound();
+    // 收窄中的教练点进范围外的（记录在、不收窄时本来看得到）：提示「不在你负责的范围」，不带名字；真不存在 / 本来就看不到的仍 404
+    return 放弃来 ? <GiveUpGone /> : (await 项目在教练范围外(me, id)) ? <OutOfCoachScope /> : notFound();
   }
   if (去.种 === "转向") redirect(去.到);
   if (去.种 === "客户页") redirect(带上(去.到));
   const r = await 读项目详情(me, id);
   // 进不了的照原样：找不到 / 回避 404，市场成员已分出去的那条转回项目页高亮那一行（P-界面-11）
-  if (r.种 === "无") return 放弃来 ? <GiveUpGone /> : notFound();
+  if (r.种 === "无") return 放弃来 ? <GiveUpGone /> : (await 项目在教练范围外(me, id)) ? <OutOfCoachScope /> : notFound();
   if (r.种 === "转向") redirect(r.到);
   // 客户详情合并（11-12 第 2 批）：企业版里看得到客户、进得了客户详情的，项目详情就在客户详情的项目区里，跳过去停在这个项目的页签上。
   // 客户看不到的（只读卡、只露名字、公海里没领的同事客户）留在这页，照原样

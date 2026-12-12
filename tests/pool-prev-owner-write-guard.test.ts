@@ -101,6 +101,7 @@ const 读 = new Set([
   "src/lib/agent/query.ts",
   "src/lib/enterprise/channel-dash-db.ts",
   "src/lib/enterprise/channel-dash.ts",
+  "src/lib/enterprise/coach-scope-closed.ts", // 教练范围：只读结束后第一条转让 / pool-release 留痕的原负责人，不写
   "src/lib/enterprise/cust-status-undo.ts",
   "src/lib/enterprise/line-viewer.ts",
   "src/lib/enterprise/merge-moved-logs.ts",

@@ -57,12 +57,14 @@ export type 备货单号 = { stockStatus: string | null; trackingNo: string | nu
 export function 备货单号改成(
   patch: Partial<Record<keyof 备货单号, unknown>>,
   原: 备货单号,
+  /** 字典里现在能存的备货状态值（4.1 起可加项；不传 = 原来三项） */
+  可存: readonly string[] = 备货状态们,
 ): { ok: true; 值: 备货单号 } | { ok: false; error: string } {
   let stockStatus = 原.stockStatus;
   if (patch.stockStatus !== undefined) {
     const v = patch.stockStatus === null || patch.stockStatus === "" || patch.stockStatus === 不填值 ? null : patch.stockStatus;
-    if (v !== null && !是备货状态(v)) return { ok: false, error: `备货状态「${String(v)}」认不出来，从下拉里选一个` };
-    if (v !== 备货状态显示(原.stockStatus)) stockStatus = v;
+    if (v !== null && !可存.includes(v as string)) return { ok: false, error: `备货状态「${String(v)}」认不出来，从下拉里选一个` };
+    if (v !== (原.stockStatus && 可存.includes(原.stockStatus) ? 原.stockStatus : null)) stockStatus = v as string | null;
   }
   let trackingNo = 原.trackingNo;
   if (patch.trackingNo !== undefined) {
@@ -122,6 +124,13 @@ export function 合同状态显示(存的: string | null | undefined): 合同状
   return 是合同状态(存的) ? 存的 : null;
 }
 
+/** 下拉一行：value 是存的值，label 是显示名（4.1 起合同状态、备货状态的显示名能在字典里改） */
+export type 状态下拉行 = { value: string; label: string };
+/** 没带字典选项时（老路径、测试）用的种子下拉：值 = 名字 */
+export const 种子下拉 = (xs: readonly string[]): 状态下拉行[] => xs.map((x) => ({ value: x, label: x }));
+/** 存的值 → 显示名；没带选项或认不出就原样 */
+export const 状态名 = (选项: readonly 状态下拉行[] | undefined, v: string | null | undefined): string | null | undefined => (v && 选项 ? (选项.find((o) => o.value === v)?.label ?? v) : v);
+
 /** 痛点标注最多几个字：多行自由文本，比备注宽一些 */
 export const 痛点标注上限 = 2000;
 
@@ -136,6 +145,8 @@ export type 项目新字段 = { painPoints: string | null; contractStatus: strin
 export function 项目新字段改成(
   patch: Partial<Record<keyof 项目新字段, unknown>>,
   原: 项目新字段,
+  /** 字典里现在能存的合同状态值（4.1 起可加项；不传 = 原来七项） */
+  可存: readonly string[] = 合同状态们,
 ): { ok: true; 值: 项目新字段 } | { ok: false; error: string } {
   let painPoints = 原.painPoints;
   if (patch.painPoints !== undefined) {
@@ -147,9 +158,9 @@ export function 项目新字段改成(
   let contractStatus = 原.contractStatus;
   if (patch.contractStatus !== undefined) {
     const v = patch.contractStatus === null || patch.contractStatus === "" ? null : patch.contractStatus;
-    if (v !== null && !是合同状态(v)) return { ok: false, error: `合同状态「${String(v)}」认不出来，从下拉里选一个` };
+    if (v !== null && !可存.includes(v as string)) return { ok: false, error: `合同状态「${String(v)}」认不出来，从下拉里选一个` };
     // 和现在显示的一样就不动（不写库、不过字段权限）：空着又交「—」、选了原来那项都算没改
-    if (v !== 合同状态显示(原.contractStatus)) contractStatus = v;
+    if (v !== (原.contractStatus && 可存.includes(原.contractStatus) ? 原.contractStatus : null)) contractStatus = v as string | null;
   }
   return { ok: true, 值: { painPoints, contractStatus } };
 }
