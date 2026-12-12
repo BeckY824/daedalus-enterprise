@@ -630,7 +630,7 @@ describe("战前速览", () => {
 describe("1213A 审后修：花钱闸、计划口径、痛点藏、回避取法、金额抹", () => {
   const 现 = new Date(20000 * 86400e3 + 4 * 3600e3);
   it("并发点 3 次（双标签页）只调 1 次模型，其余回「正在生成中」", async () => {
-    剧本.回 = 好回(); 剧本.延迟毫秒 = 150;
+    剧本.回 = 好回(); 剧本.延迟毫秒 = 400;
     const rs = await Promise.all([1, 2, 3].map(() => 生成战前速览({ projectId: 项目 }, 甲, { 授权状态: 非计量态(), 现在: 现 })));
     expect(剧本.提示词们).toHaveLength(1);
     expect(rs.filter((r) => r.ok)).toHaveLength(1);

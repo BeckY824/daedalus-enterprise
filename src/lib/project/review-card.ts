@@ -237,7 +237,7 @@ export function 整理复盘卡(原始: unknown, 记录们: readonly 记录[], �
 
 /* ---------------- 入口 ---------------- */
 
-async function 生成(projectId: string, userId: string): Promise<复盘结果> {
+async function 生成(projectId: string, userId: string, 现在?: Date): Promise<复盘结果> {
   const 无权 = { ok: false as const, error: "这个项目已经不在了，或者你没有查看权限" };
   const 我 = await 看全部(() => prisma.user.findUnique({ where: { id: userId }, select: { id: true, name: true, email: true, role: true, title: true, avatar: true, active: true } }));
   if (!我 || !我.active) return 无权;
@@ -273,11 +273,16 @@ async function 生成(projectId: string, userId: string): Promise<复盘结果> 
     const 金额遮 = 企业 && 项目金额遮(我, await 权限组织(), { ownerId: 项目.ownerId, creatorId: 项目.creatorId, pooledAt: 项目.pooledAt, 已加入: 带已加入(项目).已加入 });
     const 材料 = await 读复盘材料(项目.id, 已知值, { ...项目, 创建只读: 创建只读 || 金额遮 });
     if (!材料.记录们.length) return { ok: false, error: 资料不够话.复盘 };
+    // 花钱的闸（1213A 改：权限、资料不够都判完之后、真正调模型之前；被拒 / 资料不够的不占次数、不留占位；调了模型报错算一次）
+    const 闸 = await 过花钱闸(String(userId), "复盘", String(projectId), 现在);
+    if (!闸.ok) return { ok: false, error: 闸.error };
     let 回: unknown;
     try {
       回 = await chatJSON(提示词(材料), { timeoutMs: 等模型毫秒, 不重发: true, feature: "other" });
     } catch (e) {
       return { ok: false, error: e instanceof Error ? e.message : "AI 复盘失败，请稍后重试" };
+    } finally {
+      await 闸.放();
     }
     const 卡 = 整理复盘卡(回, 材料.记录们, 已知值);
     if (!卡) return { ok: false, error: "AI 这次没有给出可用的复盘，请稍后重试" };
@@ -289,12 +294,5 @@ async function 生成(projectId: string, userId: string): Promise<复盘结果> 
 export async function 生成项目复盘卡(projectId: string, userId: string, 现在: Date = new Date()): Promise<复盘结果> {
   if (!复盘卡已开通()) return { ok: false, error: "项目复盘卡暂未开通" };
   if (!projectId || !userId) return { ok: false, error: "缺少项目或用户" };
-  // 花钱的闸（放在计量之前，同战前速览共用 lib/enterprise/ai-card-gate.ts）：同一个人 + 项目 + 种在途去重；每人每日次数（非计量模式也生效）
-  const 闸 = await 过花钱闸(String(userId), "复盘", String(projectId), 现在);
-  if (!闸.ok) return { ok: false, error: 闸.error };
-  try {
-    return await 计量回执(计量调用({ 入口: "ai-review-card", 用户: userId, 预估点数: () => 取预估点数("ai-review-card") }, () => 生成(String(projectId), String(userId))));
-  } finally {
-    await 闸.放();
-  }
+  return 计量回执(计量调用({ 入口: "ai-review-card", 用户: userId, 预估点数: () => 取预估点数("ai-review-card") }, () => 生成(String(projectId), String(userId), 现在)));
 }

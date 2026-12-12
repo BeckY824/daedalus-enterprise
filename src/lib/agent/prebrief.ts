@@ -201,19 +201,6 @@ export async function 生成战前速览(input: 战前速览入参, userId: stri
     在途.数 += 1;
   }
   const 请求号 = 外部号 ?? 在途!.号;
-  // 花钱的闸（放在计量之前，同复盘卡共用 lib/enterprise/ai-card-gate.ts）：同一个人 + 项目 + 种在途去重；每人每日次数（非计量模式也生效）
-  let 放闸: (() => Promise<void>) | null = null;
-  try {
-    const 闸 = await 过花钱闸(userId, "速览", 项目id || 客户id, 选项.现在);
-    if (!闸.ok) {
-      if (在途) { 在途.数 -= 1; if (在途.数 <= 0 && 在途请求号.get(在途键) === 在途) 在途请求号.delete(在途键); }
-      return { ok: false, error: 闸.error };
-    }
-    放闸 = 闸.放;
-  } catch (e) {
-    if (在途) { 在途.数 -= 1; if (在途.数 <= 0 && 在途请求号.get(在途键) === 在途) 在途请求号.delete(在途键); }
-    throw e;
-  }
   try {
     return await 计量回执(
       计量调用(
@@ -225,11 +212,10 @@ export async function 生成战前速览(input: 战前速览入参, userId: stri
           重复时: () => ({ ok: false as const, error: 重复话 }),
           授权状态: 选项.授权状态,
         },
-        () => 以谁的身份(userId, () => 生成(客户id, 项目id, userId)),
+        () => 以谁的身份(userId, () => 生成(客户id, 项目id, userId, 选项.现在)),
       ),
     );
   } finally {
-    await 放闸?.();
     if (在途) {
       在途.数 -= 1;
       if (在途.数 <= 0 && 在途请求号.get(在途键) === 在途) 在途请求号.delete(在途键);
@@ -237,7 +223,7 @@ export async function 生成战前速览(input: 战前速览入参, userId: stri
   }
 }
 
-async function 生成(客户id: string, 项目id: string, userId: string): Promise<战前速览回执> {
+async function 生成(客户id: string, 项目id: string, userId: string, 现在?: Date): Promise<战前速览回执> {
   // 新功能开着("prebrief") 含企业版：关着（含非企业版）一律拒，不往下走；过了这道，下面的企业版口径（权限、字典、公海）一律按企业版算
   if (!新功能开着("prebrief")) return { ok: false, error: "该功能暂未开放" };
   const 企业 = true;
@@ -451,11 +437,17 @@ ${timeline}
 
 规则：只基于上面提供的内容，禁止编造；不要复述沟通记录里出现的任何钱数（报价、定金、合同额等）；没有依据的字段宁可给空数组；用口语化中文；不要输出任何电话、邮箱、微信号等联系方式（上面也没有给）。`;
 
+  // 花钱的闸（1213A 改：挪到权限、资料不够、别线公海、创建人只读都判完之后、真正调模型之前，同复盘卡共用 ai-card-gate.ts）：
+  // 同一个人 + 项目 + 种在途去重；每人每日次数（非计量模式也生效）。被拒绝 / 资料不够的不占次数、不留占位；调了模型报错算一次（花了钱）
+  const 闸 = await 过花钱闸(userId, "速览", 项目id || 客户id, 现在);
+  if (!闸.ok) return { ok: false, error: 闸.error };
   let raw: unknown;
   try {
     raw = await chatJSON(prompt, { timeoutMs: 120_000, 不重发: true, feature: "prebrief" });
   } catch (e) {
     return { ok: false, error: e instanceof Error ? e.message : "战前速览生成失败，请稍后重试" };
+  } finally {
+    await 闸.放();
   }
   const 速览 = 校验速览(raw, 编号表);
   if (!速览) return { ok: false, error: "战前速览生成失败（AI 返回的格式不对），请稍后重试" };

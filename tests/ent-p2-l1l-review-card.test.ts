@@ -15,13 +15,14 @@ import type { 授权, 授权状态 } from "@/lib/license";
 import { beijingWallClock } from "@/lib/business-clock";
 
 const mocks = vi.hoisted(() => ({
-  回: null as unknown, 抛: false, 提示们: [] as string[], 授权: { 状态: "缺失" } as unknown, 当前人: "",
+  回: null as unknown, 抛: false, 延迟: 0, 提示们: [] as string[], 授权: { 状态: "缺失" } as unknown, 当前人: "",
 }));
 vi.mock("@/lib/llm", () => ({
   llmEnabled: async () => true,
   chatJSON: async (prompt: string) => {
     mocks.提示们.push(prompt);
     const c = 当前计量(); if (c) c.token += 2500; // 计量模式下模拟模型回包带的用量：2500 token = 3 点
+    if (mocks.延迟 > 0) await new Promise((r) => setTimeout(r, mocks.延迟));
     if (mocks.抛) throw new Error("模型挂了");
     return mocks.回;
   },
@@ -70,7 +71,7 @@ beforeEach(async () => {
   invalidateSettingsCache();
   忘掉企业版范围();
   清授权缓存();
-  mocks.抛 = false; mocks.提示们 = []; mocks.授权 = 开通不计量();
+  mocks.抛 = false; mocks.延迟 = 0; mocks.提示们 = []; mocks.授权 = 开通不计量();
   const 人 = async (e: string) => (await prisma.user.create({ data: { email: e, name: e, title: "", role: "SALES", password: "x" } })).id;
   甲 = await 人("l1l-jia"); 乙 = await 人("l1l-yi");
   await prisma.entMember.createMany({ data: [{ userId: 甲, bizRole: "sales" }, { userId: 乙, bizRole: "sales" }] });
@@ -605,6 +606,7 @@ describe("1213A 审后修：花钱闸、不复述钱数", () => {
   });
   it("同一人同项目同时点两次（双标签页）只调 1 次模型，另一个回「正在生成中」", async () => {
     mocks.授权 = 开通不计量();
+    mocks.延迟 = 400; // 闸在调模型之前才占：第一笔占着期间第二笔到闸，模型要有一段时间才回
     const rs = await Promise.all([生成项目复盘卡(项目id, 甲, new Date(基准)), 生成项目复盘卡(项目id, 甲, new Date(基准))]);
     expect(mocks.提示们).toHaveLength(1);
     expect(rs.filter((r) => r.ok)).toHaveLength(1);

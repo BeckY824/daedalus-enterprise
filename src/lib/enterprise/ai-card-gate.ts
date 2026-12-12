@@ -8,7 +8,8 @@
  * 别的进程同时写会撞库忙、整段重来，所以「查到没有 → 写」之间没有缝）。
  *   - 在途键 `ai-card-flight|用户|种|项目` 值 = `起始毫秒|占位令牌`；超过 在途最长毫秒（比模型超时长）视为崩掉的残留，可被接手；
  *     放掉时只删自己令牌的那一行（接手之后原主晚到的放掉不会误删新主人的）。
- *   - 次数键 `ai-card-day|用户` 值 = `北京日|次数`；换了日就从 1 重来，不留历史行。
+ *   - 次数键 `ai-card-day|用户` 值 = `北京日|次数`；每人一行、换了日原地覆盖从 1 重来，不按日期另起新行（行数 = 用过的人数，不随天数长）。
+ *   - 清理：占在途时顺手删这个人名下已过期的在途残留行。这些键不进设置页（设置页按固定 key 读）、不同步（同步的设置 只有 business）、不写操作日志（这里直接写库、不走 recordAudit）。
  * 时钟全部由调用方注入（默认真实现在），不写死日期。
  */
 import { 查完再写 } from "@/lib/check-then-write";
@@ -19,6 +20,7 @@ import { 每人每日次数, 次数用完话, 在生成中话, type AI卡种 } f
 export const 在途最长毫秒 = 180_000;
 
 const 在途键 = (人: string, 种: AI卡种, 项目: string) => `ai-card-flight|${人}|${种}|${项目}`;
+const 在途键头 = (人: string) => `ai-card-flight|${人}|`;
 const 次数键 = (人: string) => `ai-card-day|${人}`;
 
 export type 占位结果 = { ok: true; 令牌: string } | { ok: false; error: string };
@@ -29,6 +31,13 @@ export async function 占在途(人: string, 种: AI卡种, 项目: string, 现�
   const 令牌 = globalThis.crypto.randomUUID();
   const 起 = 现在.getTime();
   return 查完再写(async (tx) => {
+    // 顺手清：这个人名下已过期的在途占位（崩掉的残留，别的项目 / 别的种留下的）一并删，Setting 不会因崩溃残留越长越多
+    const 旧们 = await tx.setting.findMany({ where: { key: { startsWith: 在途键头(人) } }, select: { key: true, value: true } });
+    for (const r of 旧们) {
+      if (r.key === key || !r.key.startsWith(在途键头(人))) continue;
+      const 旧起 = Number(r.value.split("|")[0]);
+      if (!Number.isFinite(旧起) || 起 - 旧起 >= 在途最长毫秒) await tx.setting.delete({ where: { key: r.key } });
+    }
     const 行 = await tx.setting.findUnique({ where: { key } });
     if (行) {
       const 旧起 = Number(行.value.split("|")[0]);
