@@ -24,14 +24,14 @@ import { 权限组织 } from "@/lib/enterprise/org";
 import { 视图写拦 } from "@/lib/enterprise/view-as";
 import { 能填结算, 能撤销结算确认, type 谁 } from "@/lib/enterprise/permissions";
 import { 看全部, 结算写 } from "@/lib/team-scope";
-import { 补底价键, 固定实际提成 } from "./commission-db";
+import { 补底价键, 固定实际提成, 固定行算式合计 } from "./commission-db";
 import { 结算开着 } from "./settle-switch";
 import { 结算状态值 } from "./order-amount";
 import {
   填结算动作, 确认结算动作, 撤销结算动作, 结算来源,
   结算关着话, 不能填结算话, 不能撤销结算话, 项目不在话, 不是订单话, 异常项目话, 已确认不能填话, 没填不能确认话, 没确认不能撤销话,
   撤销要原因话, 原因太长话, 原因上限, 币种必填话, 币种不认话, 金额格式话, 金额负数话, 金额零话, 金额太大话, 小数位话,
-  提成已固定不能改底价话, 上线前已固定不能撤话, 没固定原因,
+  提成已固定不能改底价话, 上线前已固定不能撤话, 没固定原因, 确认数对不上话, 退回已更正提成动作,
 } from "./settle-words";
 
 /** 谁在操作：id、角色、名字（名字写进留痕） */
@@ -169,7 +169,8 @@ export async function 填结算(me: 结算操作人, projectId: string, 填: 结
     const c = await tx.entCommission.findUnique({ where: { projectId: p.id } });
     const 前 = { 结算金额: p.settleAmount, 币种: p.settleCurrency, 状态: 状态of(p.settleStatus), 已开票金额: p.invoicedAmount, 底价: c?.basePrice ?? null };
     const 要改底价 = 值.底价 !== undefined;
-    if (要改底价 && c?.fixedAt && (c.basePrice ?? null) !== 值.底价) return 拒(提成已固定不能改底价话);
+    // 提成已固定：底价不许改；底价同值、只换币种也不许（已固定行的底价币种要和固定时一致，提成币种按它走）
+    if (要改底价 && c?.fixedAt && ((c.basePrice ?? null) !== 值.底价 || (值.底价 != null && (c.basePriceCurrency || p.currency) !== 值.币种))) return 拒(提成已固定不能改底价话);
     const 新开票 = 值.已开票金额 === undefined ? p.invoicedAmount : 值.已开票金额;
     const 新底价 = 要改底价 ? (值.底价 ?? null) : (c?.basePrice ?? null);
     const 底价币种变 = 要改底价 && 值.底价 != null && (c?.basePriceCurrency ?? null) !== 值.币种;
@@ -206,6 +207,9 @@ export async function 填结算(me: 结算操作人, projectId: string, 填: 结
   })));
 }
 
+/** 确认结算时页面上看到的结算金额和币种（和库里对不上就拒，提示刷新） */
+export type 确认看到的 = { 结算金额: number; 币种: string };
+
 /** 确认没固定时给界面说的原因（按项目现状推断，只用来说话，不影响库） */
 async function 没固定的原因(tx: Prisma.TransactionClient, p: 项目行): Promise<string | undefined> {
   const c = await tx.entCommission.findUnique({ where: { projectId: p.id }, select: { basePrice: true, basePriceCurrency: true, fixedAt: true } });
@@ -222,16 +226,22 @@ async function 没固定的原因(tx: Prisma.TransactionClient, p: 项目行): P
  * 确认结算（待确认 → 已确认）。财务可确认自己填的（填和确认可以是同一个人，两步都留痕）；
  * 底价已有 → 同一事务当场固定提成；没有底价 → 先不固定，补了底价当场固定。并发两次确认只成一笔：条件更新 + 写事务串行，后到的看到已确认回「没变」。
  */
-export async function 确认结算(me: 结算操作人, projectId: string, 现在: Date = new Date()): Promise<结算结果<确认结算成功>> {
+export async function 确认结算(me: 结算操作人, projectId: string, 看到的: 确认看到的, 现在: Date = new Date()): Promise<结算结果<确认结算成功>> {
   const 头 = await 开头(me, "填");
   if (!头.ok) return 头;
+  // 页面上看到的金额和币种：缺 / 格式不对按对不上算（防两个人同时在改、或页面是旧的：确认的一定是眼前这个数）
+  const 看 = 看到的 && typeof 看到的 === "object" && typeof 看到的.结算金额 === "number" && Number.isFinite(看到的.结算金额) && typeof 看到的.币种 === "string"
+    ? { 结算金额: 两位(看到的.结算金额), 币种: 看到的.币种.trim().toUpperCase() } : null;
+  if (!看) return 拒(确认数对不上话);
   return 结算写(() => 查完再写((tx) => 看全部(async () => {
     const 找 = await 找订单(tx, projectId);
     if (!找.ok) return 找;
     const p = 找.p;
     const 信息 = { name: p.name, customerId: p.customerId };
-    if (p.settleStatus === 结算状态值.已确认) return { ok: true as const, ...信息, 变了: false, 状态: "已确认" as const, 固定了提成: false };
+    const 对得上 = p.settleAmount != null && 两位(p.settleAmount) === 看.结算金额 && (p.settleCurrency ?? "").toUpperCase() === 看.币种;
+    if (p.settleStatus === 结算状态值.已确认) return 对得上 ? { ok: true as const, ...信息, 变了: false, 状态: "已确认" as const, 固定了提成: false } : 拒(确认数对不上话);
     if (p.settleStatus !== 结算状态值.待确认 || p.settleAmount == null) return 拒(没填不能确认话);
+    if (!对得上) return 拒(确认数对不上话);
     // 条件更新：写事务独占，到这里没人能插进来；改到 0 行（别处刚确认）按「没变」回、不重复固定、不重复记日志
     const 改 = await tx.project.updateMany({
       where: { id: p.id, settleStatus: 结算状态值.待确认 },
@@ -267,7 +277,7 @@ export async function 撤销确认结算(me: 结算操作人, projectId: string,
     if (!找.ok) return 找;
     const p = 找.p;
     if (p.settleStatus !== 结算状态值.已确认) return 拒(没确认不能撤销话);
-    const c = await tx.entCommission.findUnique({ where: { projectId: p.id }, select: { fixedAt: true } });
+    const c = await tx.entCommission.findUnique({ where: { projectId: p.id }, select: { fixedAt: true, fixedDeal: true, fixedBase: true, fixedRateBase: true, fixedRatePremium: true, fixedTotal: true } });
     const 本次固定 = !!c?.fixedAt && !!p.settleConfirmedAt && c.fixedAt.getTime() >= p.settleConfirmedAt.getTime();
     if (c?.fixedAt && !本次固定) return 拒(上线前已固定不能撤话);
     const 改 = await tx.project.updateMany({
@@ -276,6 +286,17 @@ export async function 撤销确认结算(me: 结算操作人, projectId: string,
     });
     if (!改.count) return 拒(没确认不能撤销话);
     if (本次固定) {
+      // 被「更正实际提成」改过的：清掉之前留一条只有系统管理员看得到的记录（操作日志页，不进客户历史变更），写明退回的原金额和按算式本来的金额
+      const 算式 = c ? 固定行算式合计(c) : null;
+      if (c?.fixedTotal != null && 算式 != null && 两位(算式) !== 两位(c.fixedTotal)) {
+        await tx.auditLog.create({
+          data: {
+            userId: me.id, userName: me.name, action: 退回已更正提成动作, entity: "Project", entityId: p.id, at: 现在,
+            summary: `撤销结算确认退回了被更正过的提成：原金额 ${值字(c.fixedTotal, p.currency)}（按算式本来是 ${值字(算式, p.currency)}），项目「${p.name}」`,
+            detail: JSON.stringify({ 原金额: c.fixedTotal, 按算式: 算式, 币种: p.currency, 撤销人: me.id, 原因: 说 }),
+          },
+        });
+      }
       await tx.entCommission.updateMany({
         where: { projectId: p.id, fixedAt: { not: null } },
         data: { fixedAt: null, fixedDeal: null, fixedBase: null, fixedRateBase: null, fixedRatePremium: null, fixedTotal: null },

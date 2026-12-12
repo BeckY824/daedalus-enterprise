@@ -23,7 +23,7 @@ import { prisma } from "@/lib/prisma";
 import { 已成交条件 } from "./invoice-list";
 import { 可开票币种, 可开票金额 } from "./invoice-amount";
 import { 金额 } from "@/lib/currency";
-import { 结算动作们, 是结算动作, 结算历史文 } from "./settle-words";
+import { 结算动作们, 是结算动作, 结算历史文, type 结算可见 } from "./settle-words";
 import { 已开票撤回天数, 不能标已开票话, 不再是财务话, type 已开票格, type 已开票记录 } from "./invoiced-words";
 
 export { 已开票撤回天数, 不能标已开票话, 不再是财务话, 名单只限财务话, 已开票不能合并, 已开票拦合并, type 已开票格, type 已开票记录 } from "./invoiced-words";
@@ -148,8 +148,8 @@ export function 已开票明细人(detail: string | null): string[] {
 }
 
 /** 历史变更项目块那一行的文字（history-data.ts、项目详情变更记录用）：勾上 / 撤回；因 = 负责人（E-373 ③，老记录没记就不写）、撤回带原来谁何时勾的 */
-export function 已开票历史文(a: { action: string; detail: string | null }, 叫: (id: string | null) => string | null): { 文: string; 因: string[] } {
-  if (是结算动作(a.action)) return 结算历史文(a, 叫);
+export function 已开票历史文(a: { action: string; detail: string | null }, 叫: (id: string | null) => string | null, 结算看?: 结算可见): { 文: string; 因: string[] } {
+  if (是结算动作(a.action)) return 结算历史文(a, 叫, 结算看);
   let 原: { 负责人?: string | null; 原勾的人?: string | null; 原勾的时刻?: string | null; 可开票金额?: number | null; 已手改?: boolean; 币种?: string; 改前?: number | null; 改后?: number | null; 改后已手改?: boolean; 原因?: string } = {};
   try { 原 = a.detail ? JSON.parse(a.detail) : {}; } catch { /* 明细坏了只写动作 */ }
   const 负责 = typeof 原.负责人 === "string" ? [`负责人 ${叫(原.负责人) ?? "已不在的成员"}`] : [];

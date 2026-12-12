@@ -16,7 +16,10 @@ import type { SessionUser } from "@/lib/auth";
 import { 看全部 } from "@/lib/team-scope";
 import { 看已删 } from "@/lib/enterprise/soft-delete-core";
 import { 合并挪来的换人记录 } from "@/lib/enterprise/merge-moved-logs";
-import { 读组织 } from "@/lib/enterprise/org";
+import { 读组织, 权限组织 } from "@/lib/enterprise/org";
+import { 能看项目, 权限项目选, 带已加入, 能填结算 } from "@/lib/enterprise/permissions";
+import { 能看提成 } from "@/lib/project/commission-db";
+import { 结算啥也不见, type 结算可见 } from "@/lib/project/settle-words";
 import { 留痕说法, 能看理由 } from "@/lib/enterprise/tri-state-detail";
 import { 三态开着 } from "@/lib/enterprise/tri-state-db";
 import { 进公海理由显示 } from "@/lib/enterprise/tri-state-label";
@@ -40,7 +43,7 @@ import { 认放回 } from "../../projects/[id]/load";
 import { 开票和结算动作们, 已开票历史文, 已开票明细人 } from "@/lib/project/invoiced";
 import { 放回留痕标识 } from "@/lib/enterprise/pool-release-trace";
 import { 是市场创建全看客户 } from "@/lib/enterprise/market-view-db";
-import { 我回避的公海项目, 回避豁免 } from "@/lib/project/pool-owner";
+import { 我回避的公海项目, 回避豁免, 创建人只读看带豁免 } from "@/lib/project/pool-owner";
 import { 客户页项目列表, 能看的项目, 看不到的在推数, 客户负责人看的同事项目 } from "./project-zone";
 import type { 同事项目行 } from "./ColleagueProjectRows";
 import { 市场判定步 } from "@/lib/enterprise/market-judge-core";
@@ -431,10 +434,26 @@ async function 项目建档(projectId: string): Promise<建档格 | null> {
 }
 
 /**
+ * 历史变更里结算那几条能出哪些钱（金额第一刀审后修，服务端按人算，不是界面藏）：
+ *   金额（结算金额、已开票金额）= 能看这个项目的钱的人；只靠「创建人」身份看到的只读视图、看不了详情的人一个钱数都不出；
+ *   底价 = 金额可见 ∧（能看提成 ∨ 能填结算）；教练、普通只读不给。
+ */
+export async function 项目结算可见(me: SessionUser, projectId: string): Promise<结算可见> {
+  const [row, org] = await Promise.all([
+    看全部(() => prisma.project.findUnique({ where: { id: projectId }, select: { id: true, poolPrevOwnerId: true, ...权限项目选 } })),
+    权限组织(),
+  ]);
+  if (!row) return 结算啥也不见;
+  const p = 带已加入(row);
+  if (!能看项目(me, p, org) || (await 创建人只读看带豁免(prisma, me, p, org))) return 结算啥也不见;
+  return { 金额: true, 底价: 能填结算(me, org) || 能看提成(me, p, new Set(p.已加入), org) };
+}
+
+/**
  * 一个项目的一页：节点记录全部 kind（文案同项目详情「进程变更」卡，lib/project/node-log-text.ts）、线索验证每一步、卡点流转。
  * 调用方先确认这个项目在 客户页可看项目 里。号 = 号码脱敏器（理由、说明、卡点标题里像号码的串打码）
  */
-export async function 项目历史页(projectId: string, 号: 号码器, before?: 历史游标 | null): Promise<历史页 & { 建档: 建档格 | null }> {
+export async function 项目历史页(projectId: string, 号: 号码器, before?: 历史游标 | null, 结算看: 结算可见 = 结算啥也不见): Promise<历史页 & { 建档: 建档格 | null }> {
   const 叫法 = await 号码叫法们(号);
   const 游 = 游标of(before);
   const where = <T extends object>(w: T) => (游 ? { AND: [w, 游] } : w);
@@ -488,7 +507,7 @@ export async function 项目历史页(projectId: string, 号: 号码器, before?
       做: (叫) => {
         // 放回留痕（pool-release-trace.ts，action=update、detail 里有「放回公海」那格）：摘要当正文，几格改动当灰字
         if (a.action === "update") return { id: a.id, at: a.at.toISOString(), 标: "公海", 文: a.summary, 谁: 叫(a.userId) ?? a.userName ?? "已不在的成员", 因: 改动行们(a.detail, 号, !!号.在公海, 叫法).filter((x) => !x.startsWith("放回公海：")) };
-        const { 文, 因 } = 已开票历史文(a, 叫);
+        const { 文, 因 } = 已开票历史文(a, 叫, 结算看);
         return { id: a.id, at: a.at.toISOString(), 标: a.action.startsWith("settle-") ? "结算" : "开票", 文, 谁: 叫(a.userId) ?? a.userName ?? "已不在的成员", 因 };
       },
     })),
