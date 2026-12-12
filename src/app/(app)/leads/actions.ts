@@ -39,7 +39,8 @@ import { 生效组织规则 } from "@/lib/project/org-rules-store";
 import { 客户存了推项目 } from "@/lib/project/auto-advance";
 import { 项目变了重算 } from "@/lib/enterprise/cust-status-auto-db";
 import { 规则开着 } from "@/lib/enterprise/rules";
-import { 读组织 } from "@/lib/enterprise/org";
+import { 读组织, 权限组织 } from "@/lib/enterprise/org";
+import { 被新建限角色拦, 角色不能新建话 } from "@/lib/enterprise/permissions";
 import { 能分配 } from "@/lib/enterprise/lead-assign";
 import { 线索附件转给联系人 } from "@/lib/attachments";
 import { 验号码 } from "@/lib/enterprise/contact-format";
@@ -80,6 +81,8 @@ export async function saveLead(input: {
   // 企业版只用项目：老线索表不再写（X-88，审核 11-18 权限 P1-9）
   const 老入口 = await 只用项目挡老入口("线索");
   if (老入口) return { ok: false as const, error: 老入口 };
+  // 1212A-71（E-1251）：「新建客户限角色」开着，角色不在 销售 / 渠道运营 / 项目运营 里的不能新建线索（只管新建，编辑不拦；关着一行不动）
+  if (!input.id && 被新建限角色拦(user, await 权限组织())) return { ok: false as const, error: 角色不能新建话 };
   // 名字只有空格不收（第二轮 r2-data：原来存出一条没有名字的）
   if (!hasVisibleText(input.name)) return { ok: false as const, error: "请填写线索名称" };
   if (!LEAD_STATUSES.includes(input.status as (typeof LEAD_STATUSES)[number])) {
@@ -248,6 +251,8 @@ export async function convertLead(id: string, 跟进?: 向导跟进): Promise<
   const user = await requireUser();
   const 老入口 = await 只用项目挡老入口("线索");
   if (老入口) return { ok: false as const, error: 老入口 };
+  // 1212A-71：线索转化 = 新建客户，同一道拦（开着才判）
+  if (被新建限角色拦(user, await 权限组织())) return { ok: false as const, error: 角色不能新建话 };
   const b = await getBusiness();
   const lead = await prisma.lead.findUnique({ where: { id } });
   if (!lead) return { ok: false as const, error: "线索不存在" };

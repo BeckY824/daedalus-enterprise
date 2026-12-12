@@ -93,3 +93,22 @@ describe("打开前核名单", () => {
     expect(打开后不能新建的人们(null)).toEqual([]);
   });
 });
+
+describe("关着时三类人（只读、没设角色、销售管理）的界面判定逐格同原来（71b）", () => {
+  it("被新建限角色拦 全 否：只认它的入口（联系人空态、首页开始卡 / 新线索钮 / 对话框、?new=1）和关着之前一样摆", () => {
+    for (const 开 of [undefined, false]) {
+      const org = 组(开);
+      expect(["adm", "none", "mgr", "mkt", "sysadm"].map((id) => 被新建限角色拦(当(id), org))).toEqual([false, false, false, false, false]);
+    }
+  });
+  it("开着时同三类人都被拦（只读、没设角色走自己的原话，其余走新话）", () => {
+    const org = 组(true);
+    expect(["adm", "none", "mgr"].map((id) => 被新建限角色拦(当(id), org))).toEqual([true, true, true]);
+  });
+  it("打开后名单 = 开着时 能新建 为否、关着时为是的那批（同一个函数）", () => {
+    const org = 组(false);
+    const 单 = 打开后不能新建的人们(org);
+    expect(单).toEqual(全.filter((id) => 能新建(当(id), org) && !能新建(当(id), 组(true))));
+    expect(单).toEqual(打开后不能新建的人们(组(true)));
+  });
+});
