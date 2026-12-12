@@ -21,6 +21,8 @@ import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 规则 } from "@/lib/enterprise/rules";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 仅项目客户们, 仅项目可见 } from "@/lib/enterprise/project-only-customers";
+import { 读受限客户详情 } from "@/app/(app)/customers/[id]/restricted";
 import { assignSalesOwner } from "@/app/(app)/customers/actions";
 import { 自动分配线索 } from "@/app/(app)/leads/assign-actions";
 import { 自动分配不参与key, 不设配额key } from "@/lib/enterprise/lead-assign";
@@ -195,11 +197,21 @@ describe("三 别线项目留给原负责人后，他还能跟进自己的项目
     expect(项看).not.toContain(内);
     expect((await 以(内乙, () => prisma.project.findMany({ select: { id: true } }))).map((x) => x.id)).toContain(内);
   });
-  // 已知缺口（待总控定）：原负责人手上只剩别线项目时，客户本身不在他的客户列表里（只剩项目能看；试过他同时是客户创建人也一样：创建人只读那支会把「名下有负责项目」的客户减掉，而这类客户在列表范围里没有别的入口）。
-  // 现在这条用 it.fails 记着：补上「名下有负责项目的客户可读」后它会变红，到时改成普通 it。
-  it.fails("原负责人不是创建人：转让后客户不在他的客户列表里（缺口）", async () => {
-    const { c } = await 转走();
-    expect((await 以(内甲, () => prisma.customer.findMany({ select: { id: true } }))).map((x) => x.id)).toContain(c);
+  // 原负责人只负责项目、不是客户负责人：按 P-看-10 客户在他客户列表顶部的「仅项目」块，点进去是受限客户详情（不在可见客户里，不放宽）
+  it("原负责人的「仅项目」名单里有这位客户；受限详情能打开，只含他手上的外贸项目；接手人打开是完整详情（不走受限）", async () => {
+    const { c, 内, 外 } = await 转走();
+    const 甲 = { id: 内甲.id, role: 内甲.role };
+    expect([...(await 以(内甲, () => 仅项目客户们(甲))).keys()]).toContain(c);
+    expect(await 以(内甲, () => 仅项目可见(甲, c))).toEqual([外]);
+    const 详 = await 以(内甲, () => 读受限客户详情(mocks.user as never, c, null));
+    expect(详).not.toBeNull();
+    const 页签 = 详!.项目区.页签们.map((x) => x.id);
+    expect(页签).toContain(外);
+    expect(页签).not.toContain(内);
+    const 乙 = { id: 内乙.id, role: 内乙.role };
+    expect(await 以(内乙, () => 仅项目可见(乙, c))).toBeNull();
+    expect(await 以(内乙, () => 读受限客户详情(mocks.user as never, c, null))).toBeNull();
+    expect((await 以(内乙, () => prisma.customer.findMany({ select: { id: true } }))).map((x) => x.id)).toContain(c);
   });
 });
 
