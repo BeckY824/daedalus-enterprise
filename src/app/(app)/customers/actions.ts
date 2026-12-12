@@ -68,7 +68,7 @@ import { 客户显名, 客户引, 全称或显名, 显名列 } from "@/lib/enter
 import { 公海名打码 } from "@/lib/enterprise/phone-mask";
 import { 落到渠道 } from "@/lib/enterprise/channel-main";
 import { 是主渠道入口, 渠道启用 } from "@/lib/enterprise/channel-main-core";
-import { 能转让客户, 是系统管理员, 转自己客户要申请 } from "@/lib/enterprise/permissions";
+import { 能转让客户, 是系统管理员, 转自己客户要申请, 被新建限角色拦, 角色不能新建话 } from "@/lib/enterprise/permissions";
 import { 改客户挡, 公海先领话, 同事名下事项挡 } from "@/lib/enterprise/follow-perm";
 import { 有同事在推的客户, 同事在推不能删话, 同事在推项目说法 } from "@/lib/enterprise/colleague-projects";
 import { 权限组织, 读组织 } from "@/lib/enterprise/org";
@@ -763,6 +763,8 @@ export async function saveCustomer(input: CustomerInput, 接着?: unknown, 入�
     const 改线 = await 改成别线问题(me.id, { bizLine: 改前.bizLine, ownerId: 改前.salesOwnerId }, 企资料.bizLine, "客户");
     if (改线) return { ok: false, error: 改线 };
   }
+  // 1212A-71（E-1251）：「新建客户限角色」开着，角色不在 销售 / 渠道运营 / 项目运营 里的不能新建（建档向导、只建客户、首页 AI、背调存客户都经这里；关着一行不动）
+  if (!改前 && 被新建限角色拦(me, await 权限组织())) return { ok: false, error: 角色不能新建话 };
   if (!改前) { const 别线 = await 新建别线问题(me.id, 企资料.bizLine, "客户"); if (别线) return { ok: false, error: 别线 }; }
   // 换了负责人才查（老客户挂在没角色的人名下，改别的字段不拦）。11-03 完成度 D3-9
   if (salesOwnerId !== 改前?.salesOwnerId) {

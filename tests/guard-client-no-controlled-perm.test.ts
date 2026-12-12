@@ -152,13 +152,14 @@ describe("5 个客户端组件的受控判定都在服务端算好再传（读�
   const 含 = (f: string, re: RegExp) => expect(re.test(去注释(读(f))), `${f} 应匹配 ${re}`).toBe(true);
   it("客户页：能新建和领取、能分配公海、能删由 customers/page.tsx 算好传给 CustomersView", () => {
     含("src/app/(app)/customers/page.tsx", /能新建和领取=\{能新建和领取\(me,/);
+    含("src/app/(app)/customers/page.tsx", /能新建=\{能新建\(me,/); // 1212A-71：新建另一把，领取仍是上一条
     含("src/app/(app)/customers/page.tsx", /能分配公海=\{能管公海\(me,/);
-    expect(去注释(读("src/app/(app)/customers/CustomersView.tsx"))).not.toMatch(/(能新建和领取|能管公海|能删一些)\(/);
+    expect(去注释(读("src/app/(app)/customers/CustomersView.tsx"))).not.toMatch(/(能新建和领取|能新建|能管公海|能删一些)\(/);
   });
   it("项目页 / 线索页：能新建、能新建客户由 board-page.tsx / leads/page.tsx 的服务端算好传给 ProjectsView", () => {
-    含("src/app/(app)/projects/board-page.tsx", /能新建和领取\(/);
-    含("src/app/(app)/leads/page.tsx", /能新建和领取\(/);
-    expect(去注释(读("src/app/(app)/projects/ProjectsView.tsx"))).not.toMatch(/(能新建和领取|能管公海)\(/);
+    含("src/app/(app)/projects/board-page.tsx", /能新建\(/);
+    含("src/app/(app)/leads/page.tsx", /能新建\(/);
+    expect(去注释(读("src/app/(app)/projects/ProjectsView.tsx"))).not.toMatch(/(能新建和领取|能新建|能管公海)\(/);
   });
   it("项目详情：放回的是我由 load.ts 服务端算，ProjectDetail 不调 能领公海", () => {
     含("src/app/(app)/projects/[id]/load.ts", /放回的是我:/);

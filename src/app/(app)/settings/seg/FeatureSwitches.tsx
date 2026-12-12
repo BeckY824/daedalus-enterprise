@@ -5,7 +5,10 @@ import { Card, Switch, type SwitchProps } from "antd";
 import { 开关of, 开关后果of, 父关着打不开, type 开关键 } from "@/lib/enterprise/switch-table";
 import { 规则 } from "@/lib/enterprise/rules-table";
 import { 设扫库检测, 设重复咨询沉睡自动分配, 设待认领提醒, 设市场判定, 设公海按业务线 } from "../../leads/assign-actions";
+import { 设新建限角色 } from "../create-roles-actions";
 import { 设粘贴开关 } from "../paste-switch-actions";
+import { 角色名 } from "@/lib/sync/dept-policy";
+import type { 业务角色 } from "@/lib/sync/dept-policy";
 import type { OrgCtx } from "./org-shared";
 
 /**
@@ -21,6 +24,7 @@ const 项们: readonly 项[] = [
   { 键: "repeat_sleep_assign", 锚: "org.switch.repeat_sleep", 渲: (p) => <Switch data-set-id="org.switch.repeat_sleep" {...p} />, testid: "feat-switch-repeat-sleep", 动作: 设重复咨询沉睡自动分配 },
   { 键: "pending_claim_remind", 锚: "org.switch.pending_claim", 渲: (p) => <Switch data-set-id="org.switch.pending_claim" {...p} />, testid: "feat-switch-pending-claim", 动作: 设待认领提醒 },
   { 键: "pool_by_line", 锚: "org.switch.pool_by_line", 渲: (p) => <Switch data-set-id="org.switch.pool_by_line" {...p} />, testid: "feat-switch-pool-by-line", 动作: 设公海按业务线 },
+  { 键: "create_roles", 锚: "org.switch.create_roles", 渲: (p) => <Switch data-set-id="org.switch.create_roles" {...p} />, testid: "feat-switch-create-roles", 动作: 设新建限角色 },
   // 首页粘贴聊天 4 项 + 飞书消息直写总入口（E-1084，12-08；原「开关总览」里的入口，总览删后补回这里）
   { 键: "paste_direct_write", 锚: "org.switch.paste_direct_write", 渲: (p) => <Switch data-set-id="org.switch.paste_direct_write" {...p} />, testid: "feat-switch-paste-direct-write", 动作: (v) => 设粘贴开关("paste_direct_write", v) },
   { 键: "paste_confirm_first", 锚: "org.switch.paste_confirm_first", 渲: (p) => <Switch data-set-id="org.switch.paste_confirm_first" {...p} />, testid: "feat-switch-paste-confirm-first", 动作: (v) => 设粘贴开关("paste_confirm_first", v) },
@@ -86,6 +90,7 @@ export default function FeatureSwitchesCard({ ctx }: { ctx: OrgCtx }) {
               <b className="org-rule-name">{s.名}</b>
               <p className="muted org-rule-say">{s.what}</p>
               {打不开 && <p className="org-rule-say org-rule-lock" role="note">{父关着打不开(父名)}，现在打不开</p>}
+              {p.键 === "create_roles" && <新建限角色名单 ctx={ctx} 开着={开着(p.键)} />}
               {不起作用 && <p className="org-rule-say org-rule-lock" role="note">{父关着打不开(父名)}；现在开着不起作用，可以关掉</p>}
               {授权未含 && <p className="org-rule-say org-rule-lock" role="note" data-testid="feat-switch-paste-license-note">授权未含，不起作用（库里已开，授权文件没包含这个功能）</p>}
             </div>
@@ -93,5 +98,28 @@ export default function FeatureSwitchesCard({ ctx }: { ctx: OrgCtx }) {
         })}
       </div>
     </Card>
+  );
+}
+
+/** 「新建客户限角色」开关旁：打开前核名单（1212A-71）。现在能新建、角色里没有销售 / 渠道运营 / 项目运营的在用成员；点开看是谁、什么角色 */
+function 新建限角色名单({ ctx, 开着 }: { ctx: OrgCtx; 开着: boolean }) {
+  const ids = ctx.value.新建限角色待拦ids;
+  if (!ids) return null;
+  const 人们 = ctx.value.成员.filter((m) => ids.includes(m.id));
+  const 角色话 = (bizRole: string) => bizRole.split(",").filter(Boolean).map((r) => 角色名[r as 业务角色] ?? r).join("、") || "未设业务角色";
+  return (
+    <div className="org-rule-say" data-testid="create-roles-blocked">
+      <span data-testid="create-roles-blocked-count">{开着 ? "现在" : "打开后"}会有 {人们.length} 位在用成员不能新建</span>
+      {人们.length > 0 && (
+        <details data-testid="create-roles-blocked-list">
+          <summary>看名单</summary>
+          <ul>
+            {人们.map((m) => (
+              <li key={m.id}>{m.name}（{角色话(m.bizRole)}）</li>
+            ))}
+          </ul>
+        </details>
+      )}
+    </div>
   );
 }

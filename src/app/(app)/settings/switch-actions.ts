@@ -21,6 +21,7 @@ import { 市场判定开着 } from "@/lib/enterprise/market-judge";
 import { 市场判定开关key } from "@/lib/enterprise/market-judge-core";
 import { 待认领提醒开关key } from "@/lib/enterprise/pending-claim-remind-core";
 import { 公海按线开着, 公海按线开关key } from "@/lib/enterprise/pool-by-line-switch";
+import { 新建限角色开着, 新建限角色开关key } from "@/lib/enterprise/create-roles-switch";
 import { 不设配额key } from "@/lib/enterprise/lead-assign";
 import { 读组织规则 } from "@/lib/project/org-rules-store";
 import { 规整组织规则, 到上限的人数, type 组织规则 } from "@/lib/project/org-rules";
@@ -87,7 +88,7 @@ export async function 开关现状(): Promise<开关现状 | 拒> {
   if ("ok" in 人) return 人;
   const org = await 权限组织();
   const 在职 = org ? [...org.成员.keys()] : [];
-  const [开们, 不设, 扫库, 沉睡分, 待认领, 能力库值, 市场判, 公海线, 组织规则, 字段表, 推送, 通讯录, 录音, 持有, 起算, 密钥态] = await Promise.all([
+  const [开们, 不设, 扫库, 沉睡分, 待认领, 能力库值, 市场判, 公海线, 新建限角色, 组织规则, 字段表, 推送, 通讯录, 录音, 持有, 起算, 密钥态] = await Promise.all([
     Promise.all(规则名们.map(async (n) => [n, await 规则开着(n)] as const)),
     不设配额开着(),
     扫库检测开着(),
@@ -96,6 +97,7 @@ export async function 开关现状(): Promise<开关现状 | 拒> {
     读库能力开关().catch(() => new Map<string, boolean>()),
     市场判定开着(),
     公海按线开着(),
+    新建限角色开着(),
     读组织规则(),
     getSetting<unknown>(字段权限key).then(规整字段配置),
     读飞书推送(),
@@ -120,6 +122,7 @@ export async function 开关现状(): Promise<开关现状 | 拒> {
     paste_direct_write: 新功能开着(直写功能键),
     market_judge: 市场判,
     pool_by_line: 公海线,
+    create_roles: 新建限角色,
     node_advance: 组织规则.节点推进.开,
     first_two: 组织规则.阶段.前两节点要沟通,
     record_only: 组织规则.阶段.仅记录用 === true,
@@ -179,6 +182,7 @@ const 单键开关: Record<string, 开关键> = {
   ...(Object.fromEntries(粘贴开关们.map((x) => [能力键前缀 + x.键, x.k])) as Record<string, 开关键>),
   [市场判定开关key]: "market_judge",
   [公海按线开关key]: "pool_by_line",
+  [新建限角色开关key]: "create_roles",
 };
 const 单键动作 = (summary: string): string | null =>
   /^打开|改成不设配额/.test(summary) ? "打开" : /^关掉|改回按配额/.test(summary) ? "关掉" : null;

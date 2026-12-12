@@ -52,6 +52,7 @@ export default function ContactsView({
   keyword,
   学员们,
   有客户 = 学员们.length > 0,
+  能新建客户 = true,
   users,
   号码种类,
   职务选项,
@@ -64,6 +65,8 @@ export default function ContactsView({
   /** label：重名的带公司和手机尾号（2026-10-04 J-016） */
   学员们: { id: string; name: string; label?: string }[];
   有客户?: boolean;
+  /** 空态「去建第一位客户」摆不摆（服务端 能新建，1212A-71）；不能的没有这个钮 */
+  能新建客户?: boolean;
   /** 负责人候选。只用来判断是不是只有一个人 */
   users: { id: string; name: string }[];
   /** 企业版：给了「添加联系人」就用企业版那套表单（同客户页）；未归属的人编辑照旧 */
@@ -234,7 +237,7 @@ export default function ContactsView({
           primary:
             有客户
               ? { label: "添加第一位联系人", onClick: () => set表单开着(true) }
-              : { label: `去建第一位${b.customer}`, onClick: () => router.push("/customers?new=1") },
+              : 能新建客户 ? { label: `去建第一位${b.customer}`, onClick: () => router.push("/customers?new=1") } : undefined,
         }}
         筛选={
           <Space wrap size={[10, 10]}>

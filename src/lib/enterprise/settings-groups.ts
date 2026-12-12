@@ -66,6 +66,7 @@ const 项新位置: ReadonlyArray<[string, { 组: string; 新段: string }]> = [
   ["org.switch.scan_detect", { 组: "lead", 新段: "线索分配" }],
   ["org.switch.repeat_sleep", { 组: "lead", 新段: "线索分配" }],
   ["org.switch.pending_claim", { 组: "project", 新段: "公海与回收" }],
+  ["org.switch.create_roles", { 组: "lead", 新段: "线索分配" }],
   ["org.switch.pool_by_line", { 组: "project", 新段: "公海与回收" }],
   // 首页粘贴聊天 4 项 + 飞书消息直写总入口（E-1084，12-08；功能开关里的第 5–9 个）：卡实际在 OrgTab（成员与部门），落点照实际所在
   ["org.switch.paste", { 组: "people", 新段: "成员与部门" }],
