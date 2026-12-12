@@ -27,6 +27,7 @@ import { 存组织规则 } from "@/lib/project/org-rules-store";
 import { 合上改动, 默认组织规则 } from "@/lib/project/org-rules";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 市场成员key } from "@/lib/enterprise/market";
+import { 补内贸线 } from "./helpers/seed-line";
 
 let 老板: string, 市场: string, 经理: string, 小王: string, 小张: string;
 const 当 = (id: string, role = "SALES") => { mocks.user = { ...mocks.user, id, role, name: id }; };
@@ -66,6 +67,7 @@ beforeEach(async () => {
   await setSetting(市场成员key, [市场]);
   忘掉企业版范围();
   当(市场);
+  await 补内贸线();
 });
 /** 按市场的身份分（范围限定按这个人算；测试里没有请求 cookie，不包就不限定） */
 const 市场分 = (input: Parameters<typeof 分配线索>[0]) => 以谁的身份(市场, () => 分配线索(input));

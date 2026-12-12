@@ -36,15 +36,20 @@ const 大陆: 址 = { addrCountry: "中国", addrProvince: "浙江省", addrCity
 const 美国: 址 = { addrCountry: "美国" };
 
 /** 市场成员名下一位客户 + 一条项目（默认分配方式「暂不分配」、业务线内贸）+ 一位联系人 */
+// 客户 / 项目没特别指定时，业务线标签跟地址走（新规则：负责人只能和客户、项目同线）：大陆 = 内贸，港澳台 / 海外 = 外贸，没有地址 = 暂不分配（不拦）
+const 地址线 = (a: 址): string => {
+  if (!a.addrCountry && !a.addrProvince && !a.addrCity) return "暂不分配";
+  return a.addrCountry && a.addrCountry !== "中国" ? "外贸" : "内贸";
+};
 async function 建客户(o: { 负责人?: string; 地址?: 址; 方式?: string | null; 项目线?: string | null; 客户线?: string | null; 待分配?: boolean; 号?: string | null } = {}) {
   const 负责人 = o.负责人 ?? 市场管;
   号++;
   const c = await prisma.customer.create({
-    data: { name: `客户${号}`, phone: o.号 === undefined ? `1390000${String(号).padStart(4, "0")}` : o.号 ?? "", salesOwnerId: 负责人, bizLine: o.客户线 ?? "内贸", ...(o.地址 ?? 大陆) },
+    data: { name: `客户${号}`, phone: o.号 === undefined ? `1390000${String(号).padStart(4, "0")}` : o.号 ?? "", salesOwnerId: 负责人, bizLine: o.客户线 ?? 地址线(o.地址 ?? 大陆), ...(o.地址 ?? 大陆) },
   });
   const p = await prisma.project.create({
     data: {
-      name: `项目${号}`, customerId: c.id, ownerId: 负责人, creatorId: 负责人, bizLine: o.项目线 === undefined ? "内贸" : o.项目线,
+      name: `项目${号}`, customerId: c.id, ownerId: 负责人, creatorId: 负责人, bizLine: o.项目线 === undefined ? 地址线(o.地址 ?? 大陆) : o.项目线,
       assignMode: o.方式 === undefined ? "暂不分配" : o.方式, ...(o.待分配 ? { awaitAssignAt: new Date() } : {}),
     },
   });
@@ -61,21 +66,21 @@ beforeEach(async () => {
   const 内贸部 = await 部("内贸事业部");
   const 市场部 = await 部("市场运营部", 内贸部);
   let 第几 = 0;
-  const 人 = async (email: string, name: string, bizRole: string, deptId: string | null, role = "SALES", managerId: string | null = null) => {
+  const 人 = async (email: string, name: string, bizRole: string, deptId: string | null, role = "SALES", managerId: string | null = null, line: string | null = null) => {
     第几++;
     const id = (await prisma.user.create({ data: { email, name, title: "", role, password: "x", createdAt: new Date(2026, 0, 第几) } })).id;
-    await prisma.entMember.create({ data: { userId: id, bizRole, deptId, managerId } });
+    await prisma.entMember.create({ data: { userId: id, bizRole, deptId, managerId, line } });
     return id;
   };
   老板 = await 人("boss", "老板", "director", null, "ADMIN");
   市场管 = await 人("mkt", "市场管理", "marketing_mgr", 市场部);
   渠运 = await 人("ch", "渠运", "channel_ops", 市场部, "SALES", 市场管);
-  外一 = await 人("w1", "外贸一", "sales", 外贸部);
-  外二 = await 人("w2", "外贸二", "sales", 外贸部);
-  外组长 = await 人("wl", "外贸组长", "sales_mgr", 外贸部, "ADMIN");
-  内一 = await 人("n1", "内贸一", "sales", 内贸部);
-  内二 = await 人("n2", "内贸二", "sales", 内贸部);
-  内组长 = await 人("nl", "内贸组长", "sales_mgr", 内贸部, "MANAGER");
+  外一 = await 人("w1", "外贸一", "sales", 外贸部, "SALES", null, "外贸");
+  外二 = await 人("w2", "外贸二", "sales", 外贸部, "SALES", null, "外贸");
+  外组长 = await 人("wl", "外贸组长", "sales_mgr", 外贸部, "ADMIN", null, "外贸");
+  内一 = await 人("n1", "内贸一", "sales", 内贸部, "SALES", null, "内贸");
+  内二 = await 人("n2", "内贸二", "sales", 内贸部, "SALES", null, "内贸");
+  内组长 = await 人("nl", "内贸组长", "sales_mgr", 内贸部, "MANAGER", null, "内贸");
 
   for (const k of [规则.按组织看客户.key, 规则.线索分配.key]) await setSetting(k, true);
   await setSetting(不设配额key, true);
@@ -84,6 +89,7 @@ beforeEach(async () => {
   当(老板, "老板", "ADMIN");
   expect(await 设线部门({ 内贸: [内贸部], 外贸: [外贸部] })).toEqual({ ok: true });
   当(市场管, "市场管理");
+  // 不统一补内贸线：销售的线跟部门一致（上面各人给了），市场管理、渠运、总管理故意不设线（有用例专测「我也没事业部」）
 });
 
 describe("市场成员 + 暂不分配的客户：自动分配", () => {
@@ -97,7 +103,7 @@ describe("市场成员 + 暂不分配的客户：自动分配", () => {
 
     const r = await 客户自动分配(c, null);
     expect(r).toMatchObject({ ok: true, toUserId: 内二, 接手人: "内贸二" });
-    if (r.ok) expect(r.为什么).toContain("按客户区域：内贸");
+    if (r.ok) expect(r.为什么).toContain("按客户业务线：内贸");
     expect(await 客户负责人(c)).toBe(内二);
     expect((await 项目(p)).ownerId).toBe(内二);
     expect((await 项目(p)).awaitAssignAt).toBeNull();
@@ -159,7 +165,8 @@ describe("市场成员 + 暂不分配的客户：自动分配", () => {
     const r2 = await 客户自动分配(乙.c, null);
     if (r2.ok) { expect([内一, 内二]).toContain(r2.toUserId); expect(r2.为什么).toContain("按你所在事业部：内贸"); }
     expect(r2).toMatchObject({ ok: true });
-    const 丙 = await 建客户();
+    // 手选方向和客户标签相反会被拒（总控定）；标签是「暂不分配」才能手选方向
+    const 丙 = await 建客户({ 客户线: "暂不分配", 项目线: "暂不分配" });
     const r3 = await 客户自动分配(丙.c, null, "外贸");
     if (r3.ok) { expect([外一, 外二]).toContain(r3.toUserId); expect(r3.为什么).toContain("按选的分配方向：外贸"); }
     expect(r3).toMatchObject({ ok: true });
@@ -314,8 +321,9 @@ describe("市场分配的指定：只能指定正常参与的人", () => {
   it("市场成员把暂不分配的客户指定给暂停 / 禁止的销售：拒，客户不动；给正常的：照转", async () => {
     await setSetting(自动分配不参与key, { [内组长]: "禁止", [内一]: "暂停", [外一]: "禁止" });
     const a = await 建客户();
-    for (const 谁 of [内一, 外一]) {
-      const r = await assignSalesOwner([a.c], 谁, null, undefined, { 说明: "测试原因" });
+    const 外客户 = await 建客户({ 地址: 美国 });
+    for (const [谁, 客户] of [[内一, a], [外一, 外客户]] as const) {
+      const r = await assignSalesOwner([客户.c], 谁, null, undefined, { 说明: "测试原因" });
       expect(r.ok, String(谁)).toBe(false);
       if (!r.ok) expect(r.error).toMatch(/暂停|禁止/);
     }

@@ -48,6 +48,7 @@ import { 公海超时收回 } from "@/lib/project/db";
 import { 单项目客户跟进公海 } from "@/lib/enterprise/pool-link";
 import { 公海规则 } from "@/lib/enterprise/pool-rules";
 import { 默认组织规则 } from "@/lib/project/org-rules";
+import { 补内贸线 } from "./helpers/seed-line";
 
 type 人 = { id: string; role: string };
 let 老板: 人, 组长: 人, 销售: 人, 接手: 人, 同事: 人;
@@ -86,6 +87,7 @@ beforeEach(async () => {
   // 生产上「交接要确认」关着：申请移交不靠这个开关
   await setSetting("enterprise.rule.handover_confirm", false);
   当(销售);
+  await 补内贸线();
 });
 afterEach(() => { vi.unstubAllEnvs(); mocks.poolDays = 0; });
 afterAll(async () => { await prisma.$disconnect(); });
@@ -291,6 +293,7 @@ describe("白名单 ②③④ 直接转（不走申请）", () => {
   it("纯总管理（条线总管理）是负责人：能转自己的客户，走申请移交，和销售本人一样（P-转-01 ①）", async () => {
     const 条总 = await 建("linehead", "ADMIN");
     await prisma.entMember.create({ data: { userId: 条总.id, bizRole: "director", line: "外贸" } });
+    await 补内贸线();
     await prisma.entMember.update({ where: { userId: 接手.id }, data: { line: "外贸" } });
     const b = await 客户(条总.id);
     当(条总);
@@ -312,6 +315,7 @@ describe("白名单 ②③④ 直接转（不走申请）", () => {
   it("市场成员把自己的客户给销售（P-转-17）：当场转，不走申请", async () => {
     const 市场 = await 建("mkt");
     await prisma.entMember.create({ data: { userId: 市场.id, bizRole: "channel_ops" } });
+    await 补内贸线();
     const a = await 客户(市场.id);
     当(市场);
     expect(await assignSalesOwner([a.id], 接手.id, null, undefined, { 说明: "测试原因" })).toMatchObject({ ok: true, updated: 1 });

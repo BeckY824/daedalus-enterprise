@@ -21,6 +21,7 @@ import { deactivateUser } from "@/app/(app)/settings/actions";
 import { 交接平均, 交接客户, 交接全部, 交接项目 } from "@/app/(app)/projects/handover/actions";
 import { 平均接手人们 } from "@/lib/enterprise/offboard-handover";
 import { 以谁的身份 } from "@/lib/enterprise/visibility";
+import { 补内贸线 } from "./helpers/seed-line";
 
 let 系统: string, 上级: string, 离职: string, 甲: string, 乙: string, 丙: string;
 let 号 = 0;
@@ -29,6 +30,7 @@ const 当 = (id: string, role = "SALES") => { mocks.user = { ...mocks.user, id, 
 const 建人 = async (email: string, bizRole: string, managerId: string | null = null, role = "SALES") => {
   const id = (await prisma.user.create({ data: { email, name: email, title: "", role, password: "x" } })).id;
   await prisma.entMember.create({ data: { userId: id, bizRole, managerId } });
+  await 补内贸线();
   return id;
 };
 const 建客户 = async (owner: string) => (await prisma.customer.create({ data: { name: `客户${String(++号).padStart(2, "0")}`, phone: `1390000${String(号).padStart(4, "0")}`, salesOwnerId: owner, followStatus: "待跟进" } })).id;
@@ -48,6 +50,7 @@ beforeEach(async () => {
   丙 = await 建人("c", "sales", 上级);
   当(系统, "ADMIN");
   await deactivateUser(离职, "");
+  await 补内贸线();
 });
 afterEach(() => { mocks.冷表看空 = false; vi.unstubAllEnvs(); vi.restoreAllMocks(); });
 

@@ -225,14 +225,14 @@ describe("权限 P1-12 · 统计 P2-6 · 通知 P2-7 停用账号名下（M-公�
 });
 
 describe("节点 P2-1 补建项目的业务线（X-86 A1：项目 → 负责人线 → 内贸，永不为空）", () => {
-  it("补潜客培育：负责人设了线按他的线，没设按内贸；零项目客户补也一样；不看客户标签", async () => {
+  it("补潜客培育：客户标了线跟客户标签（1212A-70i）；没标的负责人设了线按他的线，没设按内贸；零项目客户补也一样", async () => {
     const 外 = await 人("外贸销售", "sales", { line: "外贸" });
     const a = await 客户(外, { bizLine: "内贸" });
     const b = await 客户(销售);
     const c = await 客户(外);
     const 建 = (customerId: string, ownerId: string) => prisma.$transaction((tx) => 补潜客培育(tx, { customerId, 客户名: "补的", ownerId, creatorId: ownerId }));
     const pa = await 建(a, 外), pb = await 建(b, 销售);
-    expect((await prisma.project.findUniqueOrThrow({ where: { id: pa! } })).bizLine).toBe("外贸");
+    expect((await prisma.project.findUniqueOrThrow({ where: { id: pa! } })).bizLine).toBe("内贸");
     expect((await prisma.project.findUniqueOrThrow({ where: { id: pb! } })).bizLine).toBe("内贸");
     const 补 = await prisma.$transaction((tx) => 零项目客户补潜客培育(tx, [c], 系管));
     expect((await prisma.project.findUniqueOrThrow({ where: { id: 补.get(c)! } })).bizLine).toBe("外贸");

@@ -48,7 +48,7 @@ beforeEach(async () => {
   invalidateSettingsCache();
   await prisma.user.create({ data: { id: 我.id, email: "t@x", name: 我.name, title: "管理员", role: "ADMIN", password: "x" } });
   李娜 = (await prisma.user.create({ data: { email: "ln@x", name: "李娜", title: "销售", role: "SALES", password: "x" } })).id;
-  await prisma.entMember.createMany({ data: [{ userId: 我.id, bizRole: "director" }, { userId: 李娜, bizRole: "sales" }] });
+  await prisma.entMember.createMany({ data: [{ userId: 我.id, bizRole: "director" }, { userId: 李娜, bizRole: "sales", line: "外贸" }] }); // 1212A-70h：这批整批标外贸，接手的销售线跟着是外贸；总管理故意不设线
 });
 afterEach(() => void vi.unstubAllEnvs());
 afterAll(() => prisma.$disconnect());

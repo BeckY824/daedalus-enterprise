@@ -19,6 +19,7 @@ import { 改项目下一步时间 } from "../../projects/actions";
 import RestrictedCustomerDetail from "./RestrictedCustomerDetail";
 import { 读受限客户详情 } from "./restricted";
 import { 读项目区, 客户页项目列表, 清看不到项目的金额 } from "./project-zone";
+import { 金额遮的项目ids } from "@/lib/project/amount-mask";
 import { 历史变更摘要, 客户页可看项目 } from "./history-data";
 import { 是市场创建全看客户 } from "@/lib/enterprise/market-view-db";
 import HistoryChanges from "./HistoryChanges";
@@ -32,6 +33,7 @@ import { 项目详情字典们 } from "../../projects/[id]/load";
 import SameNumberBanner from "../../projects/[id]/SameNumberBanner";
 import { followHistoryInclude, followHistoryOrder, serializeFollowHistory } from "./follow-history-query";
 import { 负责人候选 } from "@/lib/owners";
+import { 同线可选人 } from "@/lib/enterprise/owner-same-line-pick";
 import { 可选渠道 } from "@/lib/options";
 import { llmEnabled } from "@/lib/llm";
 import { 读最近背调 } from "@/lib/research/latest";
@@ -89,6 +91,12 @@ import PoolLineReadonly from "./PoolLineReadonly";
 import { 别线公海客户们 } from "@/lib/enterprise/pool-line-view";
 
 export const dynamic = "force-dynamic";
+
+/** 客户页项目行带不带金额：页签里的项目，去掉 E-1266 遮金额的（公海里的、下级建别人负责的） */
+async function 能看钱的页签ids(me: { id: string }, ids: string[]): Promise<Set<string>> {
+  const 遮 = await 金额遮的项目ids(me, ids);
+  return new Set(ids.filter((id) => !遮.has(id)));
+}
 
 export default async function CustomerDetailPage({
   params,
@@ -381,6 +389,8 @@ export default async function CustomerDetailPage({
   const 指定定向 = 定向项目
     ? { 候选表: await 指定方向候选表(await 读组织()), 默认方向: await 客户默认分配方向(await 读组织(), customer.id, me.id, 定向项目) }
     : undefined;
+  // 1212A-70c：转让框候选只列同线的人（服务端算好下发）
+  const 转让同线 = 企 && !customer.pool ? await 同线可选人({ 客户: [customer.id] }) : undefined;
   // 权限组织、仅创建人看得到的各只算一次（只读话、只读横幅、一串按钮判定共用）
   // 兼教练已入组的同事客户（P-教练-26）：只读客户才问，页头「新建项目」和服务端 给客户建项目 同口径
   const 教练建项目 = 企 && !!只读 && (await 教练可建项目(defaultClient, customer.id));
@@ -413,6 +423,7 @@ export default async function CustomerDetailPage({
       查重留痕={留痕卡 ? <DupeTrailCard 数据={留痕卡} /> : null}
       sourceLead={sourceLead}
       users={users}
+      转让同线={转让同线}
       channels={channels}
       aiEnabled={aiEnabled}
       上次背调={上次背调}
@@ -438,7 +449,7 @@ export default async function CustomerDetailPage({
       换负责人记录={换负责人记录}
       线撤={线撤判}
       旺旺们={旺旺们}
-      项目们={清看不到项目的金额(项目们, new Set(项目区?.页签们.map((t) => t.id) ?? []))}
+      项目们={清看不到项目的金额(项目们, await 能看钱的页签ids(me, 项目区?.页签们.map((t) => t.id) ?? []))}
       参与项目们={参与项目们}
       只读={只读}
       // 只读话按这位客户分别判（E-602）：只因创建人看得到的用创建人那句；和别的只读并存的混合句对这位不成立，虚线的说虚线那句、其余中性

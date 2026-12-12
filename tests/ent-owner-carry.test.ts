@@ -74,6 +74,7 @@ import { 公海规则, 客户在公海项目不单领提示, 客户在公海找�
 import { 分配公海项目 } from "@/app/(app)/pool/actions";
 import { 给客户建项目, 建项目带走的项目 } from "@/app/(app)/customers/[id]/project-actions";
 import { 建档向导, type 建档向导输入 } from "@/app/(app)/projects/actions";
+import { 补内贸线 } from "./helpers/seed-line";
 /** 11-09 起销售成员默认不能「指定」：这几条钉的是销售指定给同事以后怎么走，先按管理员把「指定」开给销售成员存一份 */
 const 指定开给销售成员 = () => setSetting("enterprise.assign_use", { "dict-assign-0": ["marketing_mgr", "sales_mgr", "sales", "channel_ops", "project_ops"] });
 
@@ -88,7 +89,8 @@ let 丙: 人;
 const 造人 = async (key: string, name: string, role: string, bizRole: string | null): Promise<人> => {
   const email = `${key}@x`;
   const u = await prisma.user.create({ data: { email, name, title: "", role, password: "x" } });
-  if (bizRole) await prisma.entMember.create({ data: { userId: u.id, bizRole, ...(bizRole === "sales" ? { line: "内贸" } : {}) } });
+  if (bizRole) await prisma.entMember.create({ data: { userId: u.id, bizRole, ...(bizRole?.includes("sales") ? { line: "内贸" } : {}) } });
+  await 补内贸线();
   return { id: u.id, name, email, role, title: "", avatar: null };
 };
 
@@ -143,6 +145,7 @@ beforeEach(async () => {
   await setSetting(不设配额key, true);
   invalidateSettingsCache();
   忘掉企业版范围();
+  await 补内贸线();
 });
 afterEach(() => { vi.unstubAllEnvs(); invalidateSettingsCache(); });
 
@@ -1457,6 +1460,7 @@ describe("A2：客户层把市场成员的客户转给销售", () => {
 
   it("接手的不是销售（市场转市场管理）：照旧带走", async () => {
     const 市场二 = await 造人("mkt2", "市场二", "SALES", "marketing_mgr");
+    await prisma.entMember.update({ where: { userId: 市场二.id }, data: { line: "内贸" } }); // 1212A-70：接手人没设线会被拒，补成内贸
     const c = await 客户(市场.id);
     const t = await 待办(c, 市场.id);
     await 以(总管, () => assignSalesOwner([c], 市场二.id, null, undefined, { 说明: "测试原因" }));
@@ -1701,6 +1705,7 @@ describe("市场转销售：客户层三个入口的通知也写条数（P-转-1
 
   it("接手的不是销售（市场转市场管理）不加", async () => {
     const 市场二 = await 造人("mkt2", "市场二", "SALES", "marketing_mgr");
+    await prisma.entMember.update({ where: { userId: 市场二.id }, data: { line: "内贸" } }); // 1212A-70：接手人没设线会被拒，补成内贸
     const c = await 市场带活();
     await 以(总管, () => assignSalesOwner([c], 市场二.id, null, undefined, { 说明: "测试原因" }));
     expect((await 分配(市场二))[0].body).not.toContain("未完成");

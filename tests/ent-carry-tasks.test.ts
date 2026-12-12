@@ -36,6 +36,7 @@ import { 带走一位, 还带过来的活 } from "@/lib/carry-over-db";
 import { 将回收提醒头 } from "@/lib/project/timeout";
 import { 离职转给接手人 } from "@/lib/offboard-move";
 import { 停用分拣 } from "@/lib/offboard-db";
+import { 补内贸线 } from "./helpers/seed-line";
 
 type 人 = { id: string; name: string; role: string };
 let 老板: 人;
@@ -86,6 +87,7 @@ beforeEach(async () => {
     ],
   });
   mocks.user = { ...mocks.user, id: 老板.id, name: 老板.name, role: 老板.role };
+  await 补内贸线();
 });
 afterEach(() => {
   vi.useRealTimers();
@@ -405,6 +407,7 @@ describe("转让带跟进计划（11-29 客户 E-544：转让、交接、退公�
     it("客户在市场成员名下、项目归销售乙：乙转丙，待办、计划照搬（按原项目负责人判）", async () => {
       const 市 = await 造人("mkt-cust", "市场某客", "SALES");
       await prisma.entMember.create({ data: { userId: 市.id, bizRole: "marketing_mgr" } });
+      await 补内贸线();
       const c = await 客户(市.id, `市场客户乙项目搬走`);
       const p = await 项目(乙.id, c, `乙项目搬走`);
       const t = await 待办(c, 乙.id, `跟进「乙项目搬走」`);
@@ -417,6 +420,7 @@ describe("转让带跟进计划（11-29 客户 E-544：转让、交接、退公�
     it("客户在市场成员名下、项目归销售乙、乙放回公海后老板分配线索给丙（11-29 边角，12-03 统一）：乙的待办、计划和项目页头转让一样搬到丙，客户层不重复搬", async () => {
       const 市 = await 造人("mkt-pool", "市场某分配", "SALES");
       await prisma.entMember.create({ data: { userId: 市.id, bizRole: "marketing_mgr" } });
+      await 补内贸线();
       const c = await 客户(市.id, `市场客户分配线索`);
       const p = await 项目(乙.id, c, `分配线索项目`);
       const t = await 待办(c, 乙.id, `跟进「分配线索项目」`);
@@ -433,8 +437,10 @@ describe("转让带跟进计划（11-29 客户 E-544：转让、交接、退公�
     it("客户在市场成员甲名下、项目原归另一位市场成员丁、放回公海后分配给丙：丁的待办、计划不搬（P-转-10，原负责人是任一市场角色）", async () => {
       const 甲 = await 造人("mkt-a-pool", "市场甲分配", "SALES");
       await prisma.entMember.create({ data: { userId: 甲.id, bizRole: "marketing_mgr" } });
+      await 补内贸线();
       const 丁 = await 造人("mkt-d-pool", "市场丁分配", "SALES");
       await prisma.entMember.create({ data: { userId: 丁.id, bizRole: "channel_ops" } });
+      await 补内贸线();
       const c = await 客户(甲.id, `市场客户另一位市场项目`);
       const p = await 项目(丁.id, c, `丁项目放回公海`);
       const t = await 待办(c, 丁.id, `跟进「丁项目放回公海」`);
@@ -449,6 +455,7 @@ describe("转让带跟进计划（11-29 客户 E-544：转让、交接、退公�
     it("客户归销售、项目在市场成员名下：转给销售不搬不关市场成员的待办、计划", async () => {
       const 市 = await 造人("mkt-proj", "市场某项", "SALES");
       await prisma.entMember.create({ data: { userId: 市.id, bizRole: "channel_ops" } });
+      await 补内贸线();
       const c = await 客户(乙.id, `销售客户市场项目搬走`);
       const p = await 项目(市.id, c, `市场项目搬走`);
       const t = await 待办(c, 市.id, `跟进「市场项目搬走」`);
@@ -462,6 +469,7 @@ describe("转让带跟进计划（11-29 客户 E-544：转让、交接、退公�
       it(`${说法}名下项目页头转让，都不动待办、计划，留痕记手动转让`, async () => {
         const 市 = await 造人(`mkt-${角色}`, "市场某", "SALES");
         await prisma.entMember.create({ data: { userId: 市.id, bizRole: 角色 } });
+        await 补内贸线();
         const c = await 客户(市.id, `市场客户搬走`);
         const p = await 项目(市.id, c, `项目搬走`);
         const t = await 待办(c, 市.id, `跟进「项目搬走」`);
@@ -477,6 +485,7 @@ describe("转让带跟进计划（11-29 客户 E-544：转让、交接、退公�
     it("兼任市场和销售的按销售算：待办、计划一起搬", async () => {
       const 兼 = await 造人("dual", "兼任某", "SALES");
       await prisma.entMember.create({ data: { userId: 兼.id, bizRole: "marketing_mgr,sales" } });
+      await 补内贸线();
       const c = await 客户(兼.id, "兼任客户");
       const p = await 项目(兼.id, c, "兼任项目");
       const t = await 待办(c, 兼.id, "跟进「兼任项目」");

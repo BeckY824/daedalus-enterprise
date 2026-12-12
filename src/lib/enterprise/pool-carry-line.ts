@@ -17,12 +17,15 @@ type 读库 = Pick<Prisma.TransactionClient, "setting" | "entMember">;
 /** 判不出线的公海项目随客户带不带（X-189 未决：现按「放行」照带） */
 export const 判不出照带 = true;
 
-export async function 读带线(db: 读库, 接手人: string | null | undefined): Promise<带线 | null> {
+export async function 读带线(db: 读库, 接手人: string | null | undefined, 无视开关 = false): Promise<带线 | null> {
   if (!接手人) return null; // 非企业版没有这行设置 / 成员表，开关读出来就是关
-  const 行 = await db.setting.findUnique({ where: { key: 公海按线开关key }, select: { value: true } });
-  let 开 = false;
-  try { 开 = !!行 && JSON.parse(行.value) === true; } catch { 开 = false; }
-  if (!开) return null;
+  // 无视开关：转客户带走公海项目只带接手人本线的（E-1238-回 三.3，1212A-70b），不看「公海按业务线」开关；领取、整包出公海照旧看开关
+  if (!无视开关) {
+    const 行 = await db.setting.findUnique({ where: { key: 公海按线开关key }, select: { value: true } });
+    let 开 = false;
+    try { 开 = !!行 && JSON.parse(行.value) === true; } catch { 开 = false; }
+    if (!开) return null;
+  }
   const 我 = await db.entMember.findUnique({ where: { userId: 接手人 }, select: { line: true } });
   if (!我 || !是业务线(我.line)) return null;
   const 外 = await db.entMember.findMany({ where: { line: "外贸" }, select: { userId: true } });

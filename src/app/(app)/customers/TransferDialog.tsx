@@ -23,6 +23,7 @@ import { 自动分配说明, 自动分配生效话 } from "@/lib/enterprise/cust
 import { 动作出错话 } from "@/lib/stale-deploy";
 import { 按方向挑, 指定方向话, type 指定候选表 } from "@/lib/enterprise/assign-direction-pick-core";
 import type { 线 } from "@/lib/enterprise/lead-assign";
+import { 方向限制, type 标签分布 } from "@/lib/enterprise/direction-label";
 
 export type 人 = { value: string; label: string };
 /** 批量自动分配预看：勾的里能自动分的有几位、不能的是谁为什么 */
@@ -54,6 +55,8 @@ export default function TransferDialog({
   做,
   自动,
   批量,
+  取同线可选,
+  标签分布,
 }: {
   open: boolean;
   onClose: (成了: boolean) => void;
@@ -82,6 +85,10 @@ export default function TransferDialog({
    */
   /** 一次转多位客户：框里说一句同事项目都保留（12-22） */
   批量?: boolean;
+  /** 1212A-70c：打开时取一次「选中的客户同线能接的人」（服务端算）；两条线混选 = 一个人都不列、写话让分开转；没给 = 不筛 */
+  取同线可选?: () => Promise<{ 可选: string[] | null; 话: string | null } | null>;
+  /** 1212A-70ui：选中的客户自己标的业务线各几位（没标的不计）。手选方向和标签相反的那条线不能选；两条线混着 = 两条都不能选、写清各几位；没给 = 不限 */
+  标签分布?: 标签分布;
   自动?: { 预看: () => Promise<自动预看 | null>; 做: (原因: string | null) => Promise<自动结果> };
 }) {
   const 默认 = () => 固定人?.value;
@@ -102,6 +109,8 @@ export default function TransferDialog({
   /** 自动分配分完（至少分出去一位）：框里原地列结果，只剩「知道了」 */
   const [分完, set分完] = useState<Extract<自动结果, { ok: true }> | null>(null);
   const 写框 = useRef<HTMLInputElement>(null);
+  /** 同线可选：undefined = 还没回；null = 不筛 / 取不到（不拦，服务端转时照样拒跨线） */
+  const [同线, set同线] = useState<{ 可选: string[] | null; 话: string | null } | null | undefined>(undefined);
 
   // 每次打开从头来（同后果框）：渲染时比上一次的 open
   const [上次开, set上次开] = useState(open);
@@ -120,6 +129,7 @@ export default function TransferDialog({
       set向(null);
       set预看(null);
       set分完(null);
+      set同线(undefined);
     }
   }
 
@@ -142,6 +152,14 @@ export default function TransferDialog({
       还在 = false;
     };
   }, [open, 自动, 有固定人]);
+  useEffect(() => {
+    if (!open || !取同线可选) return;
+    let 还在 = true;
+    取同线可选().then((x) => 还在 && set同线(x), () => 还在 && set同线(null));
+    return () => {
+      还在 = false;
+    };
+  }, [open, 取同线可选]);
   /** 摆不摆「指定分配 / 自动分配」：勾的里至少一位能自动分 */
   const 有自动 = !!自动 && !!预看 && 预看.可 > 0;
   const 自动中 = 有自动 && 法 === "自动";
@@ -149,9 +167,13 @@ export default function TransferDialog({
   const 列的人 = 有自动 ? 指定选项(人们, 预看?.可指定, null, 谁) : 人们;
   /** 指定也定方向（P-转-26）：预看给了定向才摆方向格，下拉只列这个方向能接的人；没定（默认不一样 / 判不出）= 两条线都列，服务端每位按各自默认核 */
   const 定向 = !自动中 && !固定人 ? 预看?.定向 : undefined;
-  const 指定线 = 定向 ? 向 ?? 定向.默认线 : null;
+  const 限 = 方向限制(标签分布 ?? { 内贸: 0, 外贸: 0 });
+  const 指定线 = 定向 ? 限.唯一线 ?? 向 ?? 定向.默认线 : null;
   const 可挑 = 定向 ? new Set(按方向挑(定向.候选表, 指定线)) : null;
-  const 列的人们 = 可挑 ? 列的人.filter((p) => 可挑.has(p.value)) : 列的人;
+  const 线内 = 同线?.可选 ? new Set(同线.可选) : null;
+  const 列的人们 = (可挑 ? 列的人.filter((p) => 可挑.has(p.value)) : 列的人).filter((p) => !线内 || 线内.has(p.value));
+  /** 筛完没人的原因（两条线混选 / 这条线没人）；取回来之前不说 */
+  const 没人话 = !列的人们.length && 同线 ? 同线.话 : null;
 
   useEffect(() => {
     if (!open || !谁 || !取转走) return;
@@ -178,7 +200,7 @@ export default function TransferDialog({
   const 转走说法 = 转走?.原 ? 转走项目说法(含勾选(转走.原, 逐项)) : 转走?.说法;
   /** 接手人选好了、服务端预览没回来：原因区只显示加载态（预览说了算是单选还是必填输入框），已选 / 已填的内容留着 */
   const 等预览 = !自动中 && !!谁 && !!取转走 && !转走好了;
-  const 能转 = (自动中 || !!谁) && !等预览 && 原因齐 && !忙 && (!要说明 || !!说明.trim());
+  const 能转 = (自动中 || !!谁) && !(定向 && 限.混话) && !等预览 && 原因齐 && !忙 && (!要说明 || !!说明.trim());
   /** true 要确认 / false 直接生效 / undefined 说不清（还在取、取不到） */
   const 是申请: boolean | undefined = !谁 ? undefined : 申请 ?? (转走好了 ? 转走?.要确认 : undefined);
 
@@ -204,7 +226,7 @@ export default function TransferDialog({
     if (!能转 || !谁) return;
     set忙(true);
     set错("");
-    const 因 = await 跑出原因(() => 做(谁, 要原因 && !要说明 ? 合其他(选, 写) : null, 定向 ? 向 ?? undefined : undefined, 要说明 ? { 说明: 说明.trim(), 随转: 随转的(逐项) } : undefined));
+    const 因 = await 跑出原因(() => 做(谁, 要原因 && !要说明 ? 合其他(选, 写) : null, 定向 ? 向 ?? 限.唯一线 ?? undefined : undefined, 要说明 ? { 说明: 说明.trim(), 随转: 随转的(逐项) } : undefined));
     set忙(false);
     if (因) return set错(因);
     onClose(true);
@@ -324,7 +346,7 @@ export default function TransferDialog({
                 placeholder="内贸 / 外贸"
                 value={指定线 ?? undefined}
                 disabled={忙}
-                options={(["内贸", "外贸"] as const).map((v) => ({ value: v, label: v }))}
+                options={(["内贸", "外贸"] as const).map((v) => ({ value: v, label: v, disabled: !!限.拦[v] }))}
                 onChange={(v: 线) => {
                   set向(v);
                   set错("");
@@ -337,7 +359,18 @@ export default function TransferDialog({
               </span>
             </div>
           )}
-          {!固定人 && !自动中 && (
+          {定向 && (限.混话 || 限.唯一线) && (
+            <ul className="csq-list" data-testid="transfer-direction-label">
+              <li className="csq-row">
+                <span className="csq-tag" data-level="警">方向</span>
+                <span className="csq-t">{限.混话 ?? `${限.拦[限.唯一线 === "内贸" ? "外贸" : "内贸"]}，${限.唯一线 === "内贸" ? "外贸" : "内贸"}不能选`}</span>
+              </li>
+            </ul>
+          )}
+          {!固定人 && !自动中 && !!没人话 && (
+            <div className="cu-tr-who" data-testid="transfer-no-candidate"><span className="muted">{没人话}</span></div>
+          )}
+          {!固定人 && !自动中 && !没人话 && (
             <div className="cu-tr-who">
               <Select
                 showSearch

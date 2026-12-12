@@ -6,6 +6,9 @@
  * 企业版只用项目（10-26「线索也要去项目里面作为三阶段」）：分的是线索阶段的项目，传 projectId；老的 Lead 传 leadId，两条路配额、留痕一样。
  * 规则判断（谁能分、能分给谁、算不算数）都在 lib/enterprise/lead-assign.ts 的纯函数里，这里读库、写库、留痕。
  */
+import { 同线可选人, 各对象的线 } from "@/lib/enterprise/owner-same-line-pick";
+import { 项目分配跨线问题, 自动候选只留同线, 客户跨线问题, 项目目标线, 标签冲突话 } from "@/lib/enterprise/owner-same-line";
+import { 标签相反话, 只留同线, 换成本人话 } from "@/lib/enterprise/owner-same-line-core";
 import { 待认领提醒开着, 写待认领提醒开关 } from "@/lib/enterprise/pending-claim-remind";
 import { 市场判定开着, 写市场判定开关 } from "@/lib/enterprise/market-judge";
 import { 市场判定开关key } from "@/lib/enterprise/market-judge-core";
@@ -216,6 +219,17 @@ async function 分给(
       if (客冷却满) return { ok: false, error: 客冷却满 };
     }
   }
+  // 1212A-70：不跨业务线当负责人（新线索指定 / 改分 / 公海分配 / 定时到点 / 自动分配的下一位都走这里）。
+  // 没同线候选时自动分配走原来的「分不出去」；这里是手动、定时指定的闸。公海整包带走客户：手动时客户也要同线
+  if (input.projectId !== undefined) {
+    const 跨线 = await 项目分配跨线问题(input.toUserId, input.projectId, input.line, input.自动, prisma, org);
+    if (跨线) return { ok: false, error: 换成本人话(跨线, input.toUserId === me.id) };
+    if (!input.自动 && input.公海客户 === "整包") {
+      const 客id = (await 看全部(() => prisma.project.findUnique({ where: { id: input.projectId! }, select: { customerId: true } })))?.customerId;
+      const 客跨线 = 客id ? await 客户跨线问题(input.toUserId, [客id], prisma, org) : null;
+      if (客跨线) return { ok: false, error: 换成本人话(客跨线, input.toUserId === me.id) };
+    }
+  }
   // 分配方式（10-27，字典「分配方式」前两项的叫法）：事务外读好，记进分配记录和审计
   const way = await 分配方式叫法(input.自动 ? 1 : 0);
   if (input.projectId !== undefined) return 分项目给(me, org, { ...input, projectId: input.projectId, way });
@@ -361,6 +375,18 @@ async function 分项目给(
     const 客户 = await tx.customer.findUnique({ where: { id: p.customerId }, select: { salesOwnerId: true, pool: { select: { customerId: true } } } });
     // 老客户重复咨询的线索（出口 C 交销售）：客户不动，不算市场转客户（market-transfer.ts 重复咨询不转客户）
     const 市场转客户 = !重复咨询不转客户(p) && 算市场转客户(org, 客户, input.toUserId);
+    // 1212A-70d：市场第一次分给销售会把客户一起转过去，客户的线也要和接手人同线（判线放在写入的同一事务里，不留「判完到写入」之间的空窗）
+    // 1212A-70f：客户整包出公海（公海分配、重复咨询沉睡后自动分出去）换负责人也一样判；沉睡那条判不过 = 这条不分、客户留在公海，原因由调用方通知
+    if (市场转客户 || 整包) {
+      // 1212A-70i：客户没标线又在市场手里的，按这次分配的方向（input.line：项目标的线，没有就按地区）判，不按市场负责人的线推
+      const 客跨线 = await 客户跨线问题(input.toUserId, [p.customerId], tx, org, undefined, input.line);
+      if (客跨线) return { ok: false, error: 换成本人话(客跨线, input.toUserId === me.id) };
+    }
+    // 项目自己的线也在事务里判（事务外 分给 那道只是提前报错）
+    if (org) {
+      const 项跨线 = await 项目分配跨线问题(input.toUserId, p.id, input.line, !!input.自动, tx, org);
+      if (项跨线) return { ok: false, error: 换成本人话(项跨线, input.toUserId === me.id) };
+    }
     if (!input.自动) {
       // 市场转客户时客户上同事待分配的项目随客户一起进手（市场转一位），照接待分配一起数（M-公海-18）；
       // 在公海里的、开关开着时还连带客户名下别的公海项目（领项目连带超上限）；这里只分线索阶段没结局的，手上这个算 1 个——
@@ -457,7 +483,7 @@ async function 分前看(
     const 址 = { addrCountry: true, addrProvince: true, addrCity: true, addrDistrict: true } as const;
     const p = await prisma.project.findFirst({
       where: { id: 哪条.projectId },
-      select: { ownerId: true, pooledAt: true, awaitAssignAt: true, phase: true, result: true, name: true, bizLine: true, assignDir: true, ...址, customer: { select: { ...址, pool: { select: { customerId: true } } } } },
+      select: { ownerId: true, pooledAt: true, awaitAssignAt: true, phase: true, result: true, name: true, bizLine: true, assignDir: true, ...址, customer: { select: { ...址, bizLine: true, pool: { select: { customerId: true } } } } },
     });
     if (!p) return { ok: false, error: 项目不在 };
     // 客户公海里的项目跟客户走，不单独分（M-公海-06、X-13）；线索公海（客户不在公海）照分
@@ -470,7 +496,8 @@ async function 分前看(
     // 公海里的、待分配的（A7 / A10，负责人那一格只是建的人占着）：原负责人也能被挑中
     return {
       ok: true, ownerId: p.pooledAt || p.awaitAssignAt ? null : p.ownerId || null, 实际负责人: p.ownerId || null,
-      待分配: !p.pooledAt && !!p.awaitAssignAt, 名: p.name, 线: 项目业务线(p, org?.成员), 手选方向: 是业务线(p.assignDir) ? p.assignDir : null, 公海: !!p.pooledAt,
+      待分配: !p.pooledAt && !!p.awaitAssignAt, 名: p.name, 线: 项目业务线(!p.bizLine && (p.customer.bizLine === "内贸" || p.customer.bizLine === "外贸") ? { ...p, bizLine: p.customer.bizLine } : p, org?.成员), // 1212A-70f：项目没标就用客户标签
+       手选方向: 是业务线(p.assignDir) ? p.assignDir : null, 公海: !!p.pooledAt,
       区域: {
         客户: { addrCountry: p.customer.addrCountry, addrProvince: p.customer.addrProvince, addrCity: p.customer.addrCity, addrDistrict: p.customer.addrDistrict },
         项目: { addrCountry: p.addrCountry, addrProvince: p.addrProvince, addrCity: p.addrCity, addrDistrict: p.addrDistrict },
@@ -488,7 +515,7 @@ async function 分前看(
  * 是不是市场首次分配（X-18：可选的都是销售，客户在市场手里就是；弹窗据此不摆「待办一起转」的勾，服务端在 分项目给 里再判一次）。
  * 不能分 / 看不到 = null
  */
-export async function 项目分配线(projectId: string): Promise<{ 线: 项目线; 可选: string[]; 市场转客户: boolean; 原是市场成员: boolean; 在公海: boolean } | null> {
+export async function 项目分配线(projectId: string): Promise<{ 线: 项目线; 可选: string[]; 无人话?: string; 市场转客户: boolean; 原是市场成员: boolean; 在公海: boolean } | null> {
   const me = await 进门();
   if (!me) return null;
   try {
@@ -498,7 +525,11 @@ export async function 项目分配线(projectId: string): Promise<{ 线: 项目�
     if (!看.ok) return null;
     const 线 = 看.线 ?? "内贸";
     const 项目 = await 看全部(() => prisma.project.findUnique({ where: { id: String(projectId ?? "") }, select: { source: true, customer: { select: { salesOwnerId: true, pool: { select: { customerId: true } } } } } }));
-    return { 线, 可选: await 指派可选(org, 线), 市场转客户: !重复咨询不转客户(项目) && 客户在市场手里(org, 项目?.customer ?? null), 原是市场成员: 原负责人在市场手里(org, 看.ownerId), 在公海: !!看.公海 };
+    // 1212A-70c：候选只留和项目同一条业务线的人（服务端算好下发）；筛完没人 = 写原因
+    const [指派, 同线] = await Promise.all([指派可选(org, 线), 同线可选人({ 项目: [String(projectId ?? "")] })]);
+    const 同线集 = 同线.可选 ? new Set(同线.可选) : null;
+    const 可选 = 同线集 ? 指派.filter((id) => 同线集.has(id)) : 指派;
+    return { 线, 可选, ...(!可选.length && 同线.话 ? { 无人话: 同线.话 } : {}), 市场转客户: !重复咨询不转客户(项目) && 客户在市场手里(org, 项目?.customer ?? null), 原是市场成员: 原负责人在市场手里(org, 看.ownerId), 在公海: !!看.公海 };
   } catch {
     return null;
   }
@@ -544,7 +575,7 @@ export type 自动分配结果 =
 /**
  * 服务端自己用：多带 留下（分配通知要）、要标（挑不到人、还没待分配的新线索：调用方标待分配、发提醒，X-85），不给浏览器
  */
-type 内部自动结果 = 自动分配结果 & { 留下?: 留下的活; 原名下?: string; 要标?: { 名: string; 为什么: string }; 挑不到?: string };
+type 内部自动结果 = 自动分配结果 & { 留下?: 留下的活; 原名下?: string; 要标?: { 名: string; 为什么: string; /** 项目和客户的业务线标签相反：先改标签再分，回话里不写手动指派（1212A-70i） */ 冲突?: true }; 挑不到?: string };
 
 function 对外(r: 内部自动结果): 自动分配结果 {
   const { 留下: _留下, 原名下: _原名下, 要标: _要标, 挑不到: _挑不到, ...外 } = r;
@@ -552,7 +583,7 @@ function 对外(r: 内部自动结果): 自动分配结果 {
 }
 
 /** 挑不到人标了待分配之后回给界面的那句（X-85） */
-const 标了待分配话 = (为什么: string) => `${为什么}。已标成待分配、留在新线索，已提醒能分配的人手动指派`;
+const 标了待分配话 = (为什么: string, 冲突?: true) => `${为什么}。已标成待分配、留在新线索，已提醒能分配的人${冲突 ? "处理" : "手动指派"}`;
 
 /**
  * 点自动分配（单条、批量）挑不到人、还没待分配的新线索：标成待分配（X-85，11-01 A10），回去的那句改成已标。
@@ -565,7 +596,7 @@ async function 挑不到就标(projectId: string, r: 内部自动结果): Promis
     const { 要标: _不标, ...原样 } = r;
     return 原样;
   }
-  return { ...r, error: 标了待分配话(r.要标.为什么) };
+  return { ...r, error: 标了待分配话(r.要标.为什么, r.要标.冲突) };
 }
 
 /**
@@ -703,14 +734,19 @@ async function 自动分给(
   }
   // 新线索（项目）挑不到人（QA #5）：不抛错、不动它，回 待分配: true 让界面提示「留在新线索待分配，手动指派」
   // 还没待分配的带上 要标：点自动分配的调用方标待分配、提醒（X-85）；建档向导由 建好再分 标
-  const 挑不到 = (为什么: string, 都满额?: true): 内部自动结果 =>
+  const 挑不到 = (为什么: string, 都满额?: true, 不提手动?: true): 内部自动结果 =>
     哪条.projectId !== undefined
       ? {
-        ok: false, 待分配: true, ...(都满额 ? { 都满额 } : {}), error: `${为什么}。${看.待分配 ? "已留在新线索待分配" : "这条新线索留在原处"}，可以手动指派`, 挑不到: 为什么,
-        ...(看.待分配 ? {} : { 要标: { 名: 看.名, 为什么 } }),
+        ok: false, 待分配: true, ...(都满额 ? { 都满额 } : {}), error: `${为什么}。${看.待分配 ? "已留在新线索待分配" : "这条新线索留在原处"}${不提手动 ? "" : "，可以手动指派"}`, 挑不到: 为什么,
+        ...(看.待分配 ? {} : { 要标: { 名: 看.名, 为什么, ...(不提手动 ? { 冲突: true as const } : {}) } }),
       }
       : { ok: false, ...(都满额 ? { 都满额 } : {}), error: 为什么 };
 
+  // 1212A-70f：项目和客户的业务线标签相反 = 不知道听谁的，不硬分：当「挑不到」，标待分配、写明原因、照常提醒（不是每次点都只报错）
+  if (哪条.projectId !== undefined) {
+    const 冲突 = (await 项目目标线(哪条.projectId, null, true, prisma)).标签冲突;
+    if (冲突) return 挑不到(标签冲突话(冲突), undefined, true); // 两边标签对不上手动指派也一样分不了：不写「可以手动指派」（1212A-70i）
+  }
   // 新线索（项目）：线看项目业务线（A1，三选一；老项目按负责人的线、再没有按内贸），不认弹窗传来的；
   // 「暂不分配」不自动分。勾了部门的线按部门挑人（A4），没勾退回按成员标记
   // 例外（P-转-26 自动分配这一半，X-141）：市场成员（按岗位：市场管理、渠道运营）发起的，不看项目业务线，按客户区域定事业部——
@@ -734,7 +770,10 @@ async function 自动分给(
     const 设 = await 读线部门();
     // 分配方向（11-18）：交了按交的；没交先认项目上存的手选方向（审核 11-18 P0-1：定时到点、列表 / 批量自动分配都认人改过的；超时自动转不走这里，按这条线索的流转线，[32G]），
     // 没改过按 客户区域 → 电话 → 发起人本人事业部，都判不出 = 两条线都算
-    向 = 方向 ?? (看.手选方向 ? { 线: 看.手选方向, 来源: "手动" } : 默认分配方向({
+    // 1212A-70d：项目标了内贸 / 外贸以标签为先（先按地区挑人再被标签筛空会把单卡住）；交来的手选方向和标签相反 = 拒
+    const 标签线 = (await 项目目标线(哪条.projectId!, null, true, prisma)).线;
+    if (标签线 && 方向?.线 && 方向.线 !== 标签线 && 方向.来源 === "手动") return { ok: false, error: 标签相反话(标签线) };
+    向 = 标签线 ? { 线: 标签线, 来源: "业务线" } : 方向 ?? (看.手选方向 ? { 线: 看.手选方向, 来源: "手动" } : 默认分配方向({
       客户: 看.区域?.客户, 项目: 看.区域?.项目, 号们: 哪条.projectId ? await 项目号们(哪条.projectId) : [], 本人线: 本人事业部(org, 设, 发起人 ?? me.id),
     }));
     line = 向.线;
@@ -756,6 +795,14 @@ async function 自动分给(
     人们 = 自动可接(org, 自动候选人们(org, 看.ownerId, line), line, await 读线部门()).filter((id) => !在不进自动分配部门(org, id));
   }
   if (排除?.length) 人们 = 人们.filter((id) => !排除.includes(id));
+  // 1212A-70：自动挑人只在同线的人里挑；项目标了内贸 / 外贸以标签为准，没标按这次定的方向。一个同线的都没有 = 走下面原来的「挑不到人」，不硬塞
+  if (哪条.projectId !== undefined) 人们 = await 自动候选只留同线(人们, 哪条.projectId, line, prisma, org);
+  // 1212A-70f：重复咨询沉睡自动分出去时客户整包换负责人，候选也只留和客户同线的人（没有 = 走下面「挑不到」，客户留在公海）
+  if (沉睡收回 && 哪条.projectId !== undefined) {
+    const 客id = (await 看全部(() => prisma.project.findUnique({ where: { id: 哪条.projectId! }, select: { customerId: true } })))?.customerId;
+    const 客线 = 客id ? (await 各对象的线([客id], [])).get(`c:${客id}`) ?? null : null;
+    人们 = 只留同线(人们.map((id) => ({ id })), org, 客线).map((x) => x.id);
+  }
   // 公海里的项目自动分配不挑把它放回公海的人（P-公海-04 回避；上级指定分回给他另说，X-67）
   if (看.公海 && 哪条.projectId !== undefined && 原负责人回避()) {
     const 放的人 = await 项目回避人(prisma, 哪条.projectId);

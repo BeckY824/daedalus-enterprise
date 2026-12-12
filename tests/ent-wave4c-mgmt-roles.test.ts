@@ -54,8 +54,9 @@ const 马来西亚: 址 = { addrCountry: "马来西亚" };
 /** 某人名下一位「暂不分配」的客户（项目暂不分配、在线索阶段），地址马来西亚（默认外贸），不带电话 */
 async function 建客户(负责人: string) {
   号++;
-  const c = await prisma.customer.create({ data: { name: `客户${号}`, phone: "", salesOwnerId: 负责人, bizLine: "外贸", ...马来西亚 } });
-  await prisma.project.create({ data: { name: `项目${号}`, customerId: c.id, ownerId: 负责人, creatorId: 负责人, bizLine: "外贸", assignMode: "暂不分配" } });
+  const c = await prisma.customer.create({ data: { name: `客户${号}`, phone: "", salesOwnerId: 负责人, bizLine: "暂不分配", ...马来西亚 } });
+  // 1212A-70h：客户 / 项目标签用「暂不分配」（不拦线），方向仍按地址（马来西亚 = 外贸）；标成外贸会先被同线规则拦，测不到这几条要钉的「兼管不按方向限人」
+  await prisma.project.create({ data: { name: `项目${号}`, customerId: c.id, ownerId: 负责人, creatorId: 负责人, bizLine: "暂不分配", assignMode: "暂不分配" } });
   return c.id;
 }
 const 客户负责人 = async (id: string) => (await prisma.customer.findUniqueOrThrow({ where: { id } })).salesOwnerId;
@@ -99,16 +100,17 @@ beforeEach(async () => {
   外渠 = await 人("wch", "channel_ops", 外贸部, { managerId: 兼管 });
   市场管 = await 人("mkt", "marketing_mgr", 内市场部);
   渠运 = await 人("ch", "channel_ops", 内市场部, { managerId: 市场管 });
-  外一 = await 人("w1", "sales", 外贸部);
-  外二 = await 人("w2", "sales", 外贸部);
-  外组长 = await 人("wl", "sales_mgr", 外贸部, { role: "ADMIN" });
-  档口一 = await 人("yw1", "sales", 档口);
-  内一 = await 人("n1", "sales", 内贸部);
+  外一 = await 人("w1", "sales", 外贸部, { line: "外贸" });
+  外二 = await 人("w2", "sales", 外贸部, { line: "外贸" });
+  外组长 = await 人("wl", "sales_mgr", 外贸部, { role: "ADMIN", line: "外贸" });
+  档口一 = await 人("yw1", "sales", 档口, { line: "外贸" });
+  内一 = await 人("n1", "sales", 内贸部, { line: "内贸" });
 
   for (const k of [规则.按组织看客户.key, 规则.线索分配.key]) await setSetting(k, true);
   await setSetting(不设配额key, true);
   当(老板, "ADMIN");
   expect(await 设线部门({ 内贸: [内贸部], 外贸: [外贸部] })).toEqual({ ok: true });
+  // 1212A-70h：不统一补内贸线；销售线跟部门一致（上面给了），市场、渠运、总管理故意不设线
 });
 afterEach(() => { vi.unstubAllEnvs(); 忘掉企业版范围(); });
 

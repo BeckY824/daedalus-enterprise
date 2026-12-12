@@ -90,10 +90,11 @@ const 人 = async (name: string, bizRole: string, deptId: string | null, line: s
   第几++;
   const id = (await prisma.user.create({ data: { email: `u${第几}@x`, name, title: "", role: "SALES", password: "x", active: true, createdAt: new Date(2026, 0, 第几) } })).id;
   await prisma.entMember.create({ data: { userId: id, bizRole, deptId, line } });
+  // 不统一补内贸线：这份造数的线要和部门一致（内贸部 = 内贸、外贸部 / 战队 / 档口 = 外贸），企划（营销企划部）和总管理故意不设线
   return id;
 };
 const 建项目 = async (name: string, extra: { pooledAt?: Date; ownerId?: string; bizLine?: string; 国家?: string } = {}) => {
-  const 客户 = (await prisma.customer.create({ data: { name: `客户${++客户号}`, phone: `1390000${String(客户号).padStart(4, "0")}`, salesOwnerId: extra.ownerId ?? 市场, addrCountry: extra.国家 ?? "美国" } })).id;
+  const 客户 = (await prisma.customer.create({ data: { name: `客户${++客户号}`, phone: `1390000${String(客户号).padStart(4, "0")}`, salesOwnerId: extra.ownerId ?? 市场, addrCountry: extra.国家 ?? "美国", ...(extra.bizLine ? { bizLine: extra.bizLine } : {}) } })).id;
   return (await prisma.project.create({ data: { name, customerId: 客户, ownerId: extra.ownerId ?? 市场, creatorId: 市场, bizLine: extra.bizLine ?? "外贸", ...(extra.pooledAt ? { pooledAt: extra.pooledAt } : {}) } })).id;
 };
 
@@ -110,13 +111,13 @@ beforeEach(async () => {
   老板 = await 人("老板", "director", null);
   市场 = await 人("市场", "marketing_mgr", null, "外贸");
   企划 = await 人("企划", "channel_ops", 企划部);
-  内一 = await 人("内贸销售一", "sales", 内销);
-  内二 = await 人("内贸销售二", "sales", 内销);
-  内管 = await 人("内贸销管", "sales_mgr", 内销);
-  外一 = await 人("外贸销售一", "sales", MVP);
-  外二 = await 人("外贸销售二", "sales", MVP);
-  外管 = await 人("外贸销管", "sales_mgr", MVP);
-  档口销售 = await 人("档口销售", "sales", 档口);
+  内一 = await 人("内贸销售一", "sales", 内销, "内贸");
+  内二 = await 人("内贸销售二", "sales", 内销, "内贸");
+  内管 = await 人("内贸销管", "sales_mgr", 内销, "内贸");
+  外一 = await 人("外贸销售一", "sales", MVP, "外贸");
+  外二 = await 人("外贸销售二", "sales", MVP, "外贸");
+  外管 = await 人("外贸销管", "sales_mgr", MVP, "外贸");
+  档口销售 = await 人("档口销售", "sales", 档口, "外贸");
   for (const k of [规则.线索分配.key]) await setSetting(k, true);
   await setSetting(不设配额key, true);
   当(老板, "老板");
@@ -149,7 +150,7 @@ describe("第 9 题 B / 第 8 题 B：自动分配池", () => {
     expect(估.get(内管)).toEqual({ 数: 2 });
     const 给了: string[] = [];
     for (let i = 0; i < 3; i++) {
-      const r = await 自动分配线索(await 建项目(`新${i}`, { 国家: "中国" }), { 项目: true });
+      const r = await 自动分配线索(await 建项目(`新${i}`, { 国家: "中国", bizLine: "内贸" }), { 项目: true });
       if (!r.ok) throw new Error(r.error);
       给了.push(r.toUserId);
     }
@@ -170,7 +171,7 @@ describe("第 3 题 B：参与状态回到正常记起算时刻", () => {
     当(市场, "市场");
     const 给了: string[] = [];
     for (let i = 0; i < 3; i++) {
-      const r = await 自动分配线索(await 建项目(`回来后${i}`, { 国家: "中国" }), { 项目: true });
+      const r = await 自动分配线索(await 建项目(`回来后${i}`, { 国家: "中国", bizLine: "内贸" }), { 项目: true });
       if (!r.ok) throw new Error(r.error);
       给了.push(r.toUserId);
       if (r.toUserId === 内二) expect(r.为什么).toContain("中途回来按 3 条起算");
@@ -250,7 +251,7 @@ describe("参与状态变了推一次「快轮到」", () => {
 
 describe("审核追加：一人多角色任一放行 / 指定下拉只列能指定的", () => {
   it("外贸兼「销售 + 销售管理」的：作为销售照常进外贸自动分配池；纯外贸销售管理也进（11-23），被暂停的照旧分不到", async () => {
-    const 外兼 = await 人("外贸兼管", "sales,sales_mgr", MVP);
+    const 外兼 = await 人("外贸兼管", "sales,sales_mgr", MVP, "外贸");
     const org = await 读组织();
     const 池 = 自动分配池(org, null, "外贸", await 读线部门());
     expect(池).toContain(外兼);

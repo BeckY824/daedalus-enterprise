@@ -1,5 +1,6 @@
 "use client";
 
+import { 没同线可选话 } from "@/lib/enterprise/owner-same-line-core";
 import type { 无效沟通原因 } from "@/lib/enterprise/tri-state-quota";
 import { 留落地话 } from "@/lib/landing-note";
 import { 位置文字, 换人文字, type 放回方式 } from "@/lib/project/node-log-text";
@@ -70,7 +71,8 @@ import { clearJob, runJob } from "@/lib/ai-jobs";
 import { 客户页项目地址 } from "@/lib/project/customer-detail-href";
 import ChannelPicker, { type 可选渠道 } from "@/components/ChannelPicker";
 import AddressInput from "@/components/AddressInput";
-import { 三种业务线, 建议业务线, 所在地提示 } from "@/lib/enterprise/assign-line";
+import { 线下拉选项, 建议业务线, 所在地提示 } from "@/lib/enterprise/assign-line";
+import { useLineLock } from "../../customers/use-line-lock";
 import { 拼地址, 企业级别, 企业客户级别, 企业级别说明, type 客户地址 } from "@/lib/enterprise/customer-v2";
 import { 级别星 } from "@/lib/enterprise/level-stars";
 import ReplyWindowInput, { type 回复两格 } from "@/components/ReplyWindowInput";
@@ -86,6 +88,9 @@ import { 文字格改动, 沟通正文改动, type 钱格值 } from "@/lib/proje
 import ProjectInlineField, { type 编辑器参数 } from "./ProjectInlineField";
 import { 钱编辑器, 钱格存法, 费编辑器 } from "./money-cell";
 import { 折叠合同与财务 } from "@/lib/project/money-fold";
+import ProjectSettle from "./ProjectSettle";
+import { 底价名, 预计金额名, 预计金额置灰原因 } from "@/lib/project/settle-names";
+import type { 结算格 } from "@/lib/project/settle-view";
 import { 可开票金额, 可开票币种 } from "@/lib/project/invoice-amount";
 import { 项目沟通预填, 沟通时间格式, 下一步文字上限 } from "@/lib/project/project-fields";
 import { 补默认钟点, 选择器取值 } from "@/lib/project/next-step-time";
@@ -300,6 +305,8 @@ export type 项目详情 = {
   acceptancePassed: boolean; acceptancePassedBy: string | null; acceptancePassedAt: string | null;
   /** 企业版「已开票」（12-15 第三批，lib/project/invoiced.ts）：不是企业版不传。能勾 / 取消不给 由服务端算，点了服务端再判 */
   已开票?: 已开票格;
+  /** 企业版「结算」（金额第一刀·界面，lib/project/settle-card.ts）：「财务管理」关着 / 创建人只读视图不传；订单 = false 时只带开关，给底价、预计成交金额改叫法用 */
+  结算?: 结算格;
   /** 企业版「金额待核」（E-658 二，lib/project/amount-pending.ts）：不是企业版不传。待核 = 角标；能切 = 系统管理员才给，服务端再判 */
   金额待核?: { 待核: boolean; 能切: boolean };
   /** kind 不是 node 的行是换负责人（转让 / 放回公海 / 从公海领取），transfer 记从谁到谁；category 是进异常时选的类别 */
@@ -350,6 +357,8 @@ const 开票人样: React.CSSProperties = { color: "var(--text-muted)" };
 const 开票记录字 = (r: 已开票记录) => `${fmtDateTime(r.何时)} ${r.谁} ${r.文}${r.因.length ? `（${r.因.join("；")}）` : ""}`;
 /** 「已开票」后面那句：勾了写谁 · 何时，没勾写「未开票」 */
 const 开票字 = (g: 已开票格) => (g.勾了 ? [g.谁 ?? "已不在的成员", g.何时 ? fmtDateTime(g.何时) : null].filter(Boolean).join(" · ") : "未开票");
+/** 订单阶段预计成交金额置灰（金额第一刀·界面）：灰字、不可点，原因在悬停 */
+const 订单预计灰样: React.CSSProperties = { color: "var(--text-muted)" };
 /** 详情页顶上提示条和下面隔开（行内样式闸门：新加的提示条用模块常量） */
 const 提示条下距: React.CSSProperties = { marginBottom: 16 };
 /** 指定分配时间那一行（11-17）：窄宽度折行；写在组件外，行内样式只减不增（tests/inline-style-cap.test.ts） */
@@ -678,6 +687,7 @@ export default function ProjectDetail({
   const 显项目名 = p.客户在公海 ? 号码型名打码(p.name) : p.name;
   // 合并客户第二批 2a：项目详情页「⋯」里的「并进另一个项目」，点了经 merge-bridge 叫 合并口 开框（客户页走 RecordView 那份，不经这里）
   const [并进请, set并进请] = useState<(合并请求 & { 次: number }) | null>(null);
+  const 线锁 = useLineLock(!!p.企业版 && p.bizLine !== undefined); // 1212A-70：改成别线的选项置灰
   const 并进桥 = useMemo(() => ({ 请求: 并进请, 收: () => set并进请(null) }), [并进请]);
   const 摆并进 = !嵌入 && !!合并口 && !!p.企业版 && !!p.并进;
   const 摆跨并 = !嵌入 && !!合并口 && !!p.企业版 && !!p.跨并;
@@ -694,6 +704,8 @@ export default function ProjectDetail({
   const [问后果, 后果框] = useConsequence();
   /** 合同与财务那组（定金、合同金额、居间费、其他费用、可开票）：整组都还空着、本节点也没配这几项必填时默认收起（P2-3） */
   const [钱展开, set钱展开] = useState(false);
+  // 头部「没填底价」点一下 +1，通知结算块按状态打开填结算 / 补结算底价（「财务管理」开着）
+  const [结算请求, set结算请求] = useState(0);
   /** 项目资料卡一行的 class / style：挂 .proj-info-row */
   const 资料行 = (样: React.CSSProperties = 行样) => ({ className: 样 === 多行行样 ? "proj-info-row is-top" : "proj-info-row", style: 现资料样.get(样) });
   /** 资料行的字段名挂 .proj-info-k（宽度、省略交给 globals.css，卡片改进统一成 68 列，和左栏客户资料同一列宽） */
@@ -1462,11 +1474,13 @@ export default function ProjectDetail({
    * 负责人（能填）可点：展开提成卡、滚到底价格并聚焦；别人只看、不可点
    */
   const 去填底价 = () => {
+    // 「财务管理」开着：去结算块（待确认 → 填结算，已确认 → 补结算底价，由 ProjectSettle 按状态开框）；关着照旧去提成卡的底价格
+    if (p.结算) { 定位到模块("proj-settle"); set结算请求((n) => n + 1); return; }
     定位到模块(提成落点);
-    window.setTimeout(() => document.querySelector<HTMLInputElement>(`#${提成落点} input[aria-label="项目底价"]`)?.focus({ preventScroll: true }), 400);
+    window.setTimeout(() => document.querySelector<HTMLInputElement>(`#${提成落点} input[aria-label="${底价名(!!p.结算, p.结算?.订单)}"]`)?.focus({ preventScroll: true }), 400);
   };
   const 底价标 = p.企业版 && p.底价提示 ? (
-    <Tooltip title={p.底价提示.能填 ? "这个订单还没填底价，填上就固定提成，点一下去填" : "这个订单还没填底价，填上就固定提成（由项目负责人填）"}>
+    <Tooltip title={p.结算 ? (p.底价提示.能填 ? "由财务填，确认结算后才固定提成，点一下去填" : "由财务填，确认结算后才固定提成") : p.底价提示.能填 ? "这个订单还没填底价，填上就固定提成，点一下去填" : "这个订单还没填底价，填上就固定提成（由项目负责人填）"}>
       {p.底价提示.能填 ? (
         <Tag color="warning" className="pd-nobase is-act" role="button" tabIndex={0} data-testid="proj-nobase" onClick={去填底价} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); 去填底价(); } }}>没填底价</Tag>
       ) : (
@@ -1571,14 +1585,15 @@ export default function ProjectDetail({
         </div>
       )}
       {!p.钱不给 && <div {...资料行()}>
-        <span {...键}>金额</span>
+        {/* 「财务管理」开着：全站这一格叫「预计成交金额」；订单阶段置灰（以结算金额为准，服务端 改项目 也拦）。关着一个字不动 */}
+        <span {...键} data-tip={p.结算 ? 预计金额名(true) : undefined}>{预计金额名(!!p.结算)}</span>
         <ProjectInlineField<钱格值>
           名="金额"
           值={{ 数: p.amount || null, 币: p.currency }}
-          能改={字段能改("商机金额")}
+          能改={字段能改("商机金额") && !p.结算?.订单}
           回车存
           // 必填占位只对库里那个值说话：刚改过（乐观值）就直接显示新值
-          显示={(v) => (v.数 === (p.amount || null) && p.必填?.还差.includes("金额") ? 占位确认("金额") : v.数 ? 钱字(金额(v.数, v.币)) : 待填("金额"))}
+          显示={(v) => (p.结算?.订单 ? <span className="proj-one" style={订单预计灰样} data-tip={`${v.数 ? `${金额(v.数, v.币)}：` : ""}${预计金额置灰原因}`} data-testid="proj-amount-locked">{v.数 ? 金额(v.数, v.币) : 空值符}（以结算金额为准）</span> : v.数 === (p.amount || null) && p.必填?.还差.includes("金额") ? 占位确认("金额") : v.数 ? 钱字(金额(v.数, v.币)) : 待填("金额"))}
           存={(v) => 存钱格("金额", v)}
           编辑器={钱编辑器("金额")}
         />
@@ -1653,6 +1668,8 @@ export default function ProjectDetail({
             })()}
           </div>
           </>)}
+          {/* 结算块（金额第一刀·界面）：订单阶段才摆；「财务管理」关着不传 = 不摆。不跟着上面的折叠走（财务要在空项目上填） */}
+          {!p.钱不给 && p.结算?.订单 && <ProjectSettle projectId={p.id} 结算={p.结算} 打开请求={结算请求} />}
           {p.项目新字段?.contractStatus !== undefined && (
             <div {...资料行()}>
               <span {...键}>合同状态</span>
@@ -1865,7 +1882,7 @@ export default function ProjectDetail({
             显示={(v) => v || 待填("业务线")}
             存={(v) => 存项目项({ 业务线: v })}
             编辑器={({ 草稿, 提交, 忙 }) => (
-              <Select aria-label="业务线" autoFocus defaultOpen disabled={忙} placeholder="选业务线" style={{ width: "100%" }} value={草稿 ?? undefined} options={三种业务线.map((x) => ({ value: x, label: x }))} onChange={(v: string) => 提交(v)} />
+              <Select aria-label="业务线" autoFocus defaultOpen disabled={忙} placeholder="选业务线" style={{ width: "100%" }} value={草稿 ?? undefined} options={线下拉选项(线锁, p.bizLine)} onChange={(v: string) => 提交(v)} />
             )}
           />
         </div>
@@ -2043,7 +2060,7 @@ export default function ProjectDetail({
     </Card>
   );
   const 项目组卡 = <ProjectTeamCard projectId={p.id} 组员们={p.members} 角色们={角色们} 在职={在职} 能改={可改 || !!p.能改组员} 能加={!!p.能加组员 || 可改} 忙={忙} 跑={跑} 企业版={p.企业版} 组长={p.ownerName} 能申请={!!p.能申请入组} 申请中={!!p.我申请中} 被邀请={!!p.我被邀请} 待批={p.待批申请} />;
-  const 提成区 = p.提成 && <ProjectCommissionCard key={`${p.提成.项目底价}-${p.提成.实际?.固定于 ?? ""}`} projectId={p.id} t={p.提成} 忙={忙} 跑={跑}  />;
+  const 提成区 = p.提成 && <ProjectCommissionCard key={`${p.提成.项目底价}-${p.提成.实际?.固定于 ?? ""}`} projectId={p.id} t={p.提成} 忙={忙} 跑={跑} 底价叫={底价名(!!p.结算, p.结算?.订单)} 结算开={!!p.结算} 订单阶段={!!p.结算?.订单} />;
   const 变更卡 = (
     // 设计语言 D5 · M11-a：折叠的卡都写条数（卡片改进：条数灰字，ProjectFold 计数题）
     <Card title={计数题(卡名("进程变更"), p.logs.length)}>
@@ -2435,6 +2452,7 @@ export default function ProjectDetail({
           联系人们={联系人们}
           渠道们={p.企业版 ? p.渠道们 : undefined}
           改负责人={!p.企业版}
+          结算={p.结算 ? { 订单: p.结算.订单 } : undefined}
         />
       )}
 
@@ -2536,6 +2554,7 @@ export default function ProjectDetail({
           aria-label="转给谁"
           value={转给谁}
           onChange={(v: string) => set转给谁(v)}
+          notFoundContent={p.bizLine === "内贸" || p.bizLine === "外贸" ? 没同线可选话(p.bizLine) : "没有同一条业务线的可选同事"}
           options={成员选项(候选).filter((o) => o.value !== p.ownerId)}
         />
         <div style={{ color: "var(--text-muted)" }}>

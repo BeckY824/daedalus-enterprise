@@ -26,6 +26,7 @@ import { 交接全部 } from "./helpers/offboard-auto-confirm";
 import { 历史负责人of } from "@/lib/owner-log-db";
 import { 历史负责人们, 换负责人一句, type 换负责人记录 } from "@/lib/owner-log";
 import { 转走项目说法, 预览列几个 } from "@/lib/carry-over";
+import { 补内贸线 } from "./helpers/seed-line";
 
 let 甲: string;
 let 乙: string;
@@ -50,6 +51,7 @@ beforeEach(async () => {
   await prisma.entMember.createMany({ data: [{ userId: 甲, bizRole: "director" }, { userId: 乙, bizRole: "sales" }, { userId: 丙, bizRole: "sales" }] });
   mocks.user = { ...mocks.user, id: 甲, role: "ADMIN" };
   vi.stubEnv("CRM_ENTERPRISE", "1");
+  await 补内贸线();
 });
 afterEach(() => { vi.unstubAllEnvs(); });
 

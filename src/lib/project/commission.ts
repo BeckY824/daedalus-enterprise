@@ -15,6 +15,7 @@
  * 叫法照对方表里的原文：项目底价、成交金额、项目溢价、提成比例；预估提成、实际提成是我们这边的说法。
  * 读写在 commission-db.ts
  */
+import { 结算底价名, 原底价名 } from "./settle-names";
 
 export type 提成比例 = { 底价比例: number; 溢价比例: number };
 
@@ -158,12 +159,13 @@ export function 更正问题(金额: unknown, 原因: unknown): string | null {
   return null;
 }
 
-export function 底价问题(v: unknown): string | null {
+/** 名：「财务管理」开着且订单阶段叫「结算底价」，其余叫「项目底价」 */
+export function 底价问题(v: unknown, 名: typeof 结算底价名 | typeof 原底价名 = 原底价名): string | null {
   if (v === null) return null;
-  if (typeof v !== "number" || !Number.isFinite(v)) return "项目底价要填一个数";
-  if (v < 0) return "项目底价不能是负数";
-  if (v > 1e12) return "项目底价太大了";
-  if (Math.abs(v * 100 - Math.round(v * 100)) > 1e-6) return "项目底价最多两位小数";
+  if (typeof v !== "number" || !Number.isFinite(v)) return `${名}要填一个数`;
+  if (v < 0) return `${名}不能是负数`;
+  if (v > 1e12) return `${名}太大了`;
+  if (Math.abs(v * 100 - Math.round(v * 100)) > 1e-6) return `${名}最多两位小数`;
   return null;
 }
 
@@ -198,8 +200,12 @@ export function 分到每人(合计: number | null, 组长: string, 分: { userI
 /** 项目详情上的提成卡（服务端算好给界面；没开企业版、看不了的人拿到 null） */
 export type 提成卡 = {
   币种: string;
+  /** 现在的成交币种（和 成交金额 配对，「现在项目金额」一格用它；币种 是提成自己的币种，开着且已固定时 = 固定时的底价币种，可能不同） */
+  成交币种: string;
   /** 现在项目上的金额；固定了以后看 实际.成交金额 */
   成交金额: number;
+  /** 成交金额从哪来（结算 / 合同 / 预计）；只在「财务管理」开着时给，关着不带 */
+  成交来源?: "结算" | "合同" | "预计";
   项目底价: number | null;
   /** 现在设置里的比例（预估按它算）：按负责人业务线取的那一套 */
   比例: 提成比例;

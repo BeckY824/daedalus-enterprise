@@ -79,7 +79,7 @@ beforeEach(async () => {
   张伟 = (await prisma.user.create({ data: { email: "zw@x", name: "张伟", title: "销售", role: "SALES", password: "x" } })).id;
   李娜 = (await prisma.user.create({ data: { email: "ln@x", name: "李娜", title: "销售", role: "SALES", password: "x" } })).id;
   // 11-03 起企业版负责人只认业务角色（D3-9）：两个销售设上，企业版的用例才能落到他们名下
-  await prisma.entMember.createMany({ data: [{ userId: 张伟, bizRole: "sales" }, { userId: 李娜, bizRole: "sales" }] });
+  await prisma.entMember.createMany({ data: [{ userId: 张伟, bizRole: "sales", line: "外贸" }, { userId: 李娜, bizRole: "sales", line: "外贸" }] }); // 1212A-70h：正式导入一律先定外贸（上面 写一批 包装），接手的销售线跟着是外贸
 });
 
 afterAll(async () => {

@@ -38,6 +38,7 @@ import { 规则 } from "@/lib/enterprise/rules";
 import { 虚线只读话 } from "@/lib/enterprise/visibility";
 import { assignSalesOwner, deleteCustomers, 客户删除预检, bulkFollowStatus, patchCustomer, saveCustomer } from "@/app/(app)/customers/actions";
 import { 放进公海 } from "@/app/(app)/customers/pool-actions";
+import { 补内贸线 } from "./helpers/seed-line";
 
 const 老板 = "e_boss";
 const 总管 = "e_dir";
@@ -76,6 +77,7 @@ beforeAll(async () => {
       { userId: 外人 },
     ],
   });
+  await 补内贸线();
   for (const [n, o] of [["A经理的", 经理], ["B小王的", 小王], ["C小张的", 小张], ["D小赵的", 小赵], ["E外人的", 外人], ["F老板的", 老板]] as const)
     await raw.customer.create({ data: { name: n, phone: `1380000${n.charCodeAt(0)}`, salesOwnerId: o } });
   const 公海 = await raw.customer.create({ data: { name: "G公海", phone: "13800009999", salesOwnerId: 老板 } });
@@ -358,9 +360,11 @@ describe("市场管理看线索（F9 10-25）", () => {
     await 开规则(true);
     await raw.user.create({ data: { id: 市场, email: `${市场}@x.com`, name: "市场", password: "x", role: "SALES" } });
     await raw.entMember.create({ data: { userId: 市场, bizRole: "marketing_mgr" } });
+    await 补内贸线();
     // 11-05 市场圈 = 本人 + 实线下属：挂一个下属
     await raw.user.create({ data: { id: 市场下属, email: `${市场下属}@x.com`, name: "市场下属", password: "x", role: "SALES" } });
     await raw.entMember.create({ data: { userId: 市场下属, bizRole: "channel_ops", managerId: 市场 } });
+    await 补内贸线();
     await raw.lead.createMany({
       data: [
         { id: "l_mkt", name: "L市场的", ownerId: 市场 },

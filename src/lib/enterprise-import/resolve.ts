@@ -12,7 +12,7 @@ import { prisma } from "../prisma";
 import { recordAudit, type Actor } from "../audit";
 import { 查完再写 } from "../check-then-write";
 import { 看全部 } from "../team-scope";
-import { 开现场, 落值, 建, 改, 负责人被异议拦, 读现值, 引用键, 无主客户进公海, 换人带走键, 号码待补, 补号码待补的, 库里样, 冲突说明键, type 现场, type 改的批 } from "./apply";
+import { 开现场, 落值, 建, 改, 记没写的格, 负责人被异议拦, 读现值, 引用键, 无主客户进公海, 换人带走键, 号码待补, 补号码待补的, 库里样, 冲突说明键, 金额没写标记, 是金额没写标记, type 现场, type 改的批 } from "./apply";
 import { 对照被项目合并改指, 对照已随合并话 } from "../enterprise/project-merge-guard";
 import { 企业版 } from "../enterprise/switch";
 import { 写不进, 规, type 值表 } from "./values";
@@ -20,6 +20,8 @@ import { 别的在写, 重算最近跟进, type 定的一笔 } from "./revert";
 import { 来源名, 实体名, type 来源, type 实体, type 映射, type 待写 } from "./types";
 import { 企业版只用项目 } from "../enterprise/project-only";
 import { 补待补的 } from "./nurture-rows";
+import { 订单金额锁住 } from "./project-target";
+import { 导入订单金额已锁话 } from "../project/settle-words";
 
 export const 一次最多 = 200;
 
@@ -56,7 +58,7 @@ const 名称 = (w: 待写 | null) => String(w?.值.name || w?.值.title || w?.�
 
 /** 记下之后又变了：不定，等下次同步重新比对 */
 function 过时了(c: { localDeleted: boolean; targetId: string }, ref: { fingerprint: string; targetId: string } | null, w: 待写, 还在: boolean): string | null {
-  if (!ref || ref.fingerprint !== w.指纹 || ref.targetId !== c.targetId) return "记下之后原系统这条又变了";
+  if (!ref || (ref.fingerprint !== w.指纹 && !是金额没写标记(ref.fingerprint, w.指纹)) || ref.targetId !== c.targetId) return "记下之后原系统这条又变了";
   if (!c.localDeleted && !还在) return "我们这边这条已经删了";
   if (c.localDeleted && 还在) return "我们这边这条又建回来了";
   return null;
@@ -202,6 +204,7 @@ export async function 定冲突(冲突Ids: string[], 选: 冲突选择, 用户: 
         const 新上次: 值表 = { ...上次 };
         const 改动: 值表 = {};
         const before: 值表 = {};
+        let 金额没写 = false;
         for (const k of Object.keys(字段)) {
           新上次[k] = 原系统(k);
           // 企业版客户没有电话（E-260）：老冲突里的客户电话采用原系统 = 号记成待补落到主联系人，客户主表不写
@@ -214,6 +217,16 @@ export async function 定冲突(冲突Ids: string[], 选: 冲突选择, 用户: 
             before[k] = 现值![k];
           }
         }
+        // 「财务管理」开着、项目在订单阶段：预计成交金额只读，采用原系统也不写这一格（真正拦在 project-target.ts 改项目）；
+        // 说明进「没写进去的」，「上次已写」留旧值（关开关后同值再导 / 再定还能写进去）
+        if (选 === "采用原系统" && e === "opportunity" && "amount" in 改动 && (await 订单金额锁住(tx, c.targetId))) {
+          delete 改动.amount;
+          delete before.amount;
+          if ("amount" in 上次) 新上次.amount = 上次.amount;
+          else delete 新上次.amount;
+          await 记没写的格(tx, 批.id, { 实体: e, 外部ID: c.externalId }, 导入订单金额已锁话);
+          金额没写 = true;
+        }
         if (Object.keys(改动).length) {
           const 这批: 改的批 = { 批次Id: 批.id, 补培育: !!现.补培育, 操作人: 现.操作人 };
           await 改(tx, e, c.targetId, 改动, 现值!, 现.现在, 这批);
@@ -225,7 +238,7 @@ export async function 定冲突(冲突Ids: string[], 选: 冲突选择, 用户: 
             if (改动.customerId) 碰过.add(String(改动.customerId));
           }
         }
-        await tx.entExternalRef.update({ where: { id: ref.id }, data: { written: J(新上次), batchId: 批.id } });
+        await tx.entExternalRef.update({ where: { id: ref.id }, data: { written: J(新上次), batchId: 批.id, ...(金额没写 ? { fingerprint: 金额没写标记(w!.指纹) } : {}) } });
         await tx.entImportRow.create({
           data: { batchId: 批.id, entity: e, externalId: c.externalId, targetId: c.targetId, kind: "update", before: J(before), written: J(改动), refBefore: J(ref) },
         });

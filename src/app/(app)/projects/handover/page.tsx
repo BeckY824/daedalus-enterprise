@@ -7,6 +7,7 @@ import { 权限组织 } from "@/lib/enterprise/org";
 import { 能改后台设置, 只读角色, 是总管理 } from "@/lib/enterprise/permissions";
 import { 平均冷却们, 平均接手人们, 读离职交接 } from "@/lib/enterprise/offboard-handover";
 import { 公海分配候选 } from "@/lib/owners";
+import { 各对象的线, 接手线成员 } from "@/lib/enterprise/owner-same-line-pick";
 import { 生效组织规则 } from "@/lib/project/org-rules-store";
 import { 项目链接们 } from "@/lib/project/customer-detail-direct";
 import "./handover.css";
@@ -42,6 +43,9 @@ export default async function HandoverPage({ searchParams }: { searchParams?: Pr
     生效组织规则(),
   ]);
   // 项目名直接链到项目页会跳去的地址（跳转优化 PR-A：不经过 /projects/<id> 的重定向那段空白）
+  // 1212A-70c：每行的业务线 + 各线能接的人（服务端算好；下拉只列同线的人）
+  const 行线 = await 各对象的线(人们.flatMap((p) => p.客户.map((c) => c.id)), 人们.flatMap((p) => p.项目.map((x) => x.id)));
+  const 同线 = { 行线: Object.fromEntries(行线), 线成员: { 内贸: 接手线成员(org, "内贸"), 外贸: 接手线成员(org, "外贸") } };
   const 平均候选 = await 平均接手人们(me, 人们.map((p) => p.id));
   const 平均冷却 = await 平均冷却们(人们.map((p) => p.id));
   const 链 = await 项目链接们(me, 人们.flatMap((p) => p.项目.map((x) => x.id)));
@@ -49,6 +53,7 @@ export default async function HandoverPage({ searchParams }: { searchParams?: Pr
     <HandoverView
       人们={人们.map((p) => ({ ...p, 项目: p.项目.map((x) => ({ ...x, 项目去: 链.get(x.id) })) }))}
       候选={候选.map((u) => ({ id: u.id, name: u.name }))}
+      同线={同线}
       平均候选={Object.fromEntries(平均候选)}
       平均冷却={Object.fromEntries(平均冷却)}
       项目模式={项目模式}

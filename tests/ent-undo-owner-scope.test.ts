@@ -20,6 +20,7 @@ import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { setSetting } from "@/lib/settings";
 import { assignSalesOwner, 撤销改负责人 } from "@/app/(app)/customers/actions";
+import { 补内贸线 } from "./helpers/seed-line";
 
 type 人 = { id: string; role: string };
 let 老板: 人, 组长: 人, 小王: 人, 小李: 人;
@@ -56,6 +57,7 @@ beforeEach(async () => {
   当(老板);
   vi.stubEnv("CRM_ENTERPRISE", "1");
   await setSetting("enterprise.rule.org_scope", true);
+  await 补内贸线();
 });
 afterEach(() => { vi.unstubAllEnvs(); });
 afterAll(async () => { await prisma.$disconnect(); });

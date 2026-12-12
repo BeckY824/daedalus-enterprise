@@ -79,7 +79,7 @@ let 序 = 0;
 async function 线索(owner: string, 补: Record<string, unknown> = {}) {
   序++;
   // 企业版客户没有电话（E-260）：号记在主要联系人上（放回公海查联系方式按联系人的号判）
-  const c = (await prisma.customer.create({ data: { name: `客户${序}`, phone: "", salesOwnerId: owner, contacts: { create: { name: `联系人${序}`, phone: `1390000${String(序).padStart(4, "0")}`, isPrimary: true } } } })).id;
+  const c = (await prisma.customer.create({ data: { name: `客户${序}`, phone: "", salesOwnerId: owner, bizLine: typeof 补.bizLine === "string" ? 补.bizLine : undefined, contacts: { create: { name: `联系人${序}`, phone: `1390000${String(序).padStart(4, "0")}`, isPrimary: true } } } })).id;
   const p = (await prisma.project.create({
     data: { name: `线索${序}`, customerId: c, ownerId: owner, creatorId: 老板.id, phase: "线索", node: "潜客培育", bizLine: "内贸", ...补 },
   })).id;
@@ -120,6 +120,7 @@ beforeEach(async () => {
   await setSetting(规则.线索分配.key, true);
   invalidateSettingsCache();
   当(老板);
+  // 1212A-70h：不统一补内贸线：「己」故意没设线（专测判不出事业部）
 });
 afterEach(() => { vi.unstubAllEnvs(); 公海规则.项目能单独领 = false; 忘掉企业版范围(); invalidateSettingsCache(); });
 afterAll(async () => { await prisma.$disconnect(); });
@@ -154,10 +155,15 @@ describe("分配写线 / 改线", () => {
     expect(await 线of(r)).toEqual({ 项目: "外贸", 客户: "外贸" });
   });
   it("管理手动跨线指定 = 改线：外贸线索被销售管理指给内贸销售，线改成内贸", async () => {
+    // 1212A-70h：旧断言「销售管理把外贸线索指给内贸销售成功，线改成内贸」；新规则（E-1246）下项目标内贸、接手人是外贸线才拦——
+    // 这里外贸销售（丁）名下标内贸的项目给内贸销售（甲）是同线，照常成功；而真正跨线（项目标外贸 → 内贸销售）被拒、线不改
     const r = await 线索(丁.id, { flowLine: "外贸", bizLine: "内贸" });
     当(销管内);
     expect(await 分配线索({ projectId: r.p, toUserId: 甲.id })).toMatchObject({ ok: true });
     expect(await 线of(r)).toEqual({ 项目: "内贸", 客户: "内贸" });
+    const 跨 = await 线索(丁.id, { flowLine: "外贸", bizLine: "外贸" });
+    expect(await 分配线索({ projectId: 跨.p, toUserId: 甲.id })).toMatchObject({ ok: false, error: expect.stringContaining("业务线对得上") });
+    expect(await 线of(跨)).toEqual({ 项目: "外贸", 客户: null });
   });
   it("自动分配（定时分出去）：按分配方向写", async () => {
     const r = await 线索(老板.id, { bizLine: "外贸", awaitAssignAt: new Date(Date.now() - 60_000) });

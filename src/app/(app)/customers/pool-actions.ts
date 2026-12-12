@@ -11,6 +11,7 @@ import { revalidatePath } from "next/cache";
 import { prisma, defaultClient } from "@/lib/prisma";
 import { 公海分不给 } from "@/lib/owners";
 import { 客户分出后只能销售, 项目分出后只能销售 } from "@/lib/enterprise/owner-sales-only";
+import { 客户跨线问题, 项目跨线问题 } from "@/lib/enterprise/owner-same-line";
 import { 公海自领问题 } from "@/lib/enterprise/recycle-cap";
 import { 看全部, 虚线只读挡 } from "@/lib/team-scope";
 import { 权限组织 } from "@/lib/enterprise/org";
@@ -536,7 +537,10 @@ async function 公海客户出手(
 ) {
   const 规则 = await 生效组织规则();
   const 冷却 = await 读冷却设置(); // 事务前读好，事务里不再走全局缓存读（E-926）
+  const 线组织 = kind === "pool-assign" ? await 权限组织() : null; // 1212A-70f：组织事务外读好传进事务里的判线（公海领取不拦，只有公海分配判）
   return 整批或不做(() => 查完再写(async (tx) => {
+    // 1212A-70f：判线和写入在同一个事务里（事务外那道只是提前报错）：整批不分，话由 整批或不做 回给调用方
+    if (线组织) { const 跨线 = await 客户跨线问题(给, ids, tx, 线组织); if (跨线) throw new 整批超上限(跨线); }
     // 动手前记下这几位（客户行 + 项目行的客户）存的客户状态，事务末尾记到这一下的出公海留痕上，撤销时原样还回（cust-status-undo.ts）
     const 动手时 = new Date();
     const 原状态 = await 读客户状态(tx, [...ids, ...(await 项目的客户们(tx, [...(项目?.ids ?? []), ...(分项目?.ids ?? [])]))]);
@@ -665,6 +669,10 @@ async function 分配公海内(ids: string[], userId: string, 带待办?: boolea
   if (别线) return { ok: false, error: 别线 };
   const 移交中 = await 移交中不能领(ids, "分");
   if (移交中) return { ok: false, error: 移交中 };
+  // 1212A-70：公海分配（指定给某人）不跨业务线当负责人；公海领取（自己领、重复客户领取）本件不拦，仍由 enterprise.pool_by_line 开关管。
+  // 放在「只能分本线的」「移交中」两道之后（1212A-70i）：看不到的客户不能从这句提示里知道客户名
+  const 跨线 = (await 客户跨线问题(给.id, ids, prisma, org)) ?? (await 项目跨线问题(给.id, 项目们, prisma, org));
+  if (跨线) return { ok: false, error: 跨线 };
   // E-926 二：公海转回冷却（先回收暂停——上面 公海分不给 里——再冷却）。分配是上级操作，经上级 = true；项目行在 在事务里分公海项目们 里逐个挡、各说各的原因
   const 冷却满 = await 客户冷却问题(ids, 给.id, me.id, undefined, true);
   if (冷却满) return { ok: false, error: 冷却满 };

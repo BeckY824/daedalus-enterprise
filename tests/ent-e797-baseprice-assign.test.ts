@@ -18,6 +18,7 @@ import { 补底价键, 分到人补底价提醒 } from "@/lib/project/commission
 import { 转项目, 带走公海项目 } from "@/lib/carry-over-db";
 import { 领取公海项目 } from "@/lib/project/db";
 import { 改项目, 读项目 } from "@/lib/enterprise-import/project-target";
+import { 补内贸线 } from "./helpers/seed-line";
 
 let 乙: string, 丙: string, 丁: string, 客户: string;
 let 序 = 0;
@@ -36,6 +37,7 @@ beforeEach(async () => {
   丁 = await 建人("ding");
   for (const u of [乙, 丙, 丁]) await raw.entMember.create({ data: { userId: u, bizRole: "sales" } });
   客户 = (await raw.customer.create({ data: { name: "客户甲", phone: "", salesOwnerId: 乙 } })).id;
+  await 补内贸线();
 });
 afterEach(async () => { await 等通知推完(); vi.unstubAllEnvs(); 忘掉企业版范围(); invalidateSettingsCache(); });
 

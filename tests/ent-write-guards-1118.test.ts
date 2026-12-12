@@ -49,7 +49,7 @@ beforeEach(async () => {
   await prisma.user.create({ data: { id: 我.id, email: "t@x", name: 我.name, title: "管理员", role: "ADMIN", password: "x" } });
   甲 = (await prisma.user.create({ data: { email: "a@x", name: "甲", title: "销售", role: "SALES", password: "x" } })).id;
   乙 = (await prisma.user.create({ data: { email: "b@x", name: "乙", title: "销售", role: "SALES", password: "x" } })).id;
-  await prisma.entMember.createMany({ data: [{ userId: 我.id, bizRole: "director" }, { userId: 甲, bizRole: "sales" }, { userId: 乙, bizRole: "sales" }] });
+  await prisma.entMember.createMany({ data: [{ userId: 我.id, bizRole: "director" }, { userId: 甲, bizRole: "sales", line: "外贸" }, { userId: 乙, bizRole: "sales", line: "外贸" }] }); // 1212A-70h：导入那几条整批标外贸（定这批业务线），接手的销售线跟着是外贸；总管理故意不设线
 });
 afterEach(() => void vi.unstubAllEnvs());
 afterAll(() => prisma.$disconnect());

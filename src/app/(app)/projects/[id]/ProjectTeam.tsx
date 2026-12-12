@@ -7,6 +7,7 @@ import InlineConfirm from "@/components/InlineConfirm";
 import DatePicker from "@/components/BusinessDatePicker";
 import { 币种选项, 默认币种 } from "@/lib/currency";
 import AmountInput, { 金额认不出 } from "@/components/AmountInput";
+import { 预计金额名, 预计金额置灰原因 } from "@/lib/project/settle-names";
 import { dayjs, 成员选项, 独自一人, type 可选成员 } from "@/lib/utils";
 import { 项目名上限, 备注上限 } from "@/lib/project/wizard";
 import ChannelPicker, { type 可选渠道 } from "@/components/ChannelPicker";
@@ -14,7 +15,8 @@ import AddressInput, { 空地址 } from "@/components/AddressInput";
 import { 企业客户级别, 企业级别说明, type 客户地址 } from "@/lib/enterprise/customer-v2";
 import { 详细地址上限, 详细地址提示, 成交需求上限, type 项目成交钱 } from "@/lib/project/profile-rules";
 import { 合同状态们, 痛点标注上限, 备货状态们, 物流单号上限, type 合同状态, type 备货状态 } from "@/lib/project/proj-fields";
-import { 三种业务线, 建议业务线, 所在地提示, type 项目线 } from "@/lib/enterprise/assign-line";
+import { 线下拉选项, 建议业务线, 所在地提示, type 项目线 } from "@/lib/enterprise/assign-line";
+import { useLineLock } from "../../customers/use-line-lock";
 import { 再邀默认角色 } from "@/lib/project/team-ui";
 import { 不填项, 去不填, 未选占位 } from "@/lib/enterprise/dict-kinds";
 import { 编辑项目, 加项目组员, 换项目组员角色, 移出项目组员, 申请入项目组, 批项目入组申请, 撤回项目入组申请 } from "../actions";
@@ -46,7 +48,7 @@ const 满宽: React.CSSProperties = { width: "100%" };
  * 业务线（11-02）：三选一；改了所在地、按所在地看像另一条线时在所在地下面提示 +「改成 X」，点了才换，不悄悄改；改线不重新自动分配
  */
 export function ProjectEditModal({
-  open, onClose, 跑, p, 候选, 联系人们, 渠道们, 改负责人 = true,
+  open, onClose, 跑, p, 候选, 联系人们, 渠道们, 改负责人 = true, 结算,
 }: {
   open: boolean;
   onClose: () => void;
@@ -75,6 +77,8 @@ export function ProjectEditModal({
   渠道们?: 可选渠道[];
   /** false = 不摆「负责人」这格（企业版换负责人走详情页的「转给…」，带 6 秒撤销） */
   改负责人?: boolean;
+  /** 「财务管理」开着才传（金额第一刀·界面）：金额这一格改叫「预计成交金额」；订单阶段置灰（以结算金额为准）。不传 = 一个字不动 */
+  结算?: { 订单: boolean };
 }) {
   // 父组件每次打开时才挂上，初值就是最新的
   const [d, setD] = useState({ name: p.name, ownerId: p.ownerId, amount: p.amount, currency: p.currency, remark: p.remark ?? "", contactId: p.contactId, expectedDealAt: p.expectedDealAt, channelId: 渠道们 ? (p.channelId ?? null) : undefined });
@@ -84,6 +88,7 @@ export function ProjectEditModal({
   const [地址, set地址] = useState<客户地址>(p.所在地 ? { addrCountry: p.所在地.addrCountry, addrProvince: p.所在地.addrProvince, addrCity: p.所在地.addrCity, addrDistrict: p.所在地.addrDistrict } : 空地址);
   const [详细, set详细] = useState(p.所在地?.location ?? "");
   const [线, set线] = useState<string | null>(p.bizLine ?? null);
+  const 线锁 = useLineLock(p.bizLine !== undefined); // 1212A-70：改成别线的选项置灰
   // 所在地动过才提示（打开时就不一致的老项目不打扰）；提示只给建议，点「改成 X」才换
   const 地址动了 = !!p.所在地 && (["addrCountry", "addrProvince", "addrCity", "addrDistrict"] as const).some((k) => (地址[k] ?? null) !== (p.所在地?.[k] ?? null));
   const 建议 = p.bizLine !== undefined && 地址动了 ? 建议业务线(地址) : null;
@@ -209,7 +214,7 @@ export function ProjectEditModal({
           aria-label="业务线"
           placeholder="选内贸 / 外贸 / 暂不分配"
           value={(线 ?? undefined) as 项目线 | undefined}
-          options={三种业务线.map((x) => ({ value: x, label: x }))}
+          options={线下拉选项(线锁, p.bizLine)}
           onChange={(v) => set线(v)}
         />
       ))}
@@ -227,11 +232,14 @@ export function ProjectEditModal({
           onChange={(v?: string) => 改({ contactId: 去不填(v) })}
         />
       ))}
-      {行("金额", (
-        <Space.Compact style={{ width: "100%" }}>
-          <Select style={{ width: 140 }} value={d.currency} options={币种选项()} onChange={(v) => 改({ currency: v })} showSearch optionFilterProp="label" />
-          <AmountInput style={{ width: "100%" }} aria-label="金额" min={0} currency={d.currency} value={d.amount} onChange={(v) => 改({ amount: v ?? 0 })} />
-        </Space.Compact>
+      {行(预计金额名(!!结算), (
+        <>
+          <Space.Compact style={{ width: "100%" }}>
+            <Select style={{ width: 140 }} value={d.currency} options={币种选项()} onChange={(v) => 改({ currency: v })} showSearch optionFilterProp="label" disabled={!!结算?.订单} />
+            <AmountInput style={{ width: "100%" }} aria-label="金额" min={0} currency={d.currency} value={d.amount} onChange={(v) => 改({ amount: v ?? 0 })} disabled={!!结算?.订单} />
+          </Space.Compact>
+          {结算?.订单 && <div className="muted" data-testid="edit-amount-locked-note">{预计金额置灰原因}</div>}
+        </>
       ))}
       {钱 && 行("定金金额", (
         <Space.Compact style={{ width: "100%" }}>

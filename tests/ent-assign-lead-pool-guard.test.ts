@@ -30,7 +30,7 @@ let 老板: string, 市场: string, 外一: string, 外二: string, 外三: stri
 let 客户号 = 0;
 
 const 建项目 = async (name: string, extra: { pooledAt?: Date; ownerId?: string; 放的人?: string } = {}) => {
-  const 客户 = (await prisma.customer.create({ data: { name: `客户${++客户号}`, phone: `1390000${String(客户号).padStart(4, "0")}`, salesOwnerId: 市场, addrCountry: "美国" } })).id;
+  const 客户 = (await prisma.customer.create({ data: { name: `客户${++客户号}`, phone: `1390000${String(客户号).padStart(4, "0")}`, salesOwnerId: 市场, addrCountry: "美国", bizLine: "外贸" } })).id; // 1212A-70b：客户标签和项目同线（市场管理没设线，不标的话按「没线当内贸」会被不跨线规则拦）
   const id = (await prisma.project.create({ data: { name, customerId: 客户, ownerId: extra.ownerId ?? 市场, creatorId: 市场, bizLine: "外贸", ...(extra.pooledAt ? { pooledAt: extra.pooledAt } : {}) } })).id;
   // 放回公海的留痕：历史负责人 = 最近一次 pool-release 的 fromOwnerId（企业版进公海清了负责人）
   if (extra.放的人) {

@@ -1,3 +1,4 @@
+import { 原底价名, 结算底价名 } from "@/lib/project/settle-names";
 import type { SessionUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
@@ -23,6 +24,8 @@ import { 默认页签 } from "@/lib/project/customer-detail-href";
 import { 节点字 } from "@/lib/project/customer-list-projects";
 import { 后售项目们 } from "@/lib/project/after-sale";
 import { 后售培育名 } from "@/lib/project/stage-dict";
+import { 结算金额列 } from "@/lib/project/order-amount";
+import { 结算开着 } from "@/lib/project/settle-switch";
 
 type 列表项目 = { id: string; name: string; phase: string; node: string; result: string | null; pooledAt: Date | null; createdAt?: Date };
 
@@ -37,10 +40,13 @@ export async function 客户页项目列表(me: SessionUser, customerId: string)
   const 行 = await prisma.project.findMany({
     where: { customerId },
     orderBy: { updatedAt: "desc" },
-    select: { id: true, name: true, phase: true, node: true, result: true, pooledAt: true, amount: true, currency: true, contractAmount: true, contractCurrency: true, updatedAt: true, createdAt: true, ownerId: true, awaitAssignAt: true, deletedAt: true },
+    select: { id: true, name: true, phase: true, node: true, result: true, pooledAt: true, amount: true, currency: true, contractAmount: true, contractCurrency: true, ...(结算开着() ? 结算金额列 : {}), updatedAt: true, createdAt: true, ownerId: true, awaitAssignAt: true, deletedAt: true },
   });
   return 回避.size ? 行.filter((p) => !回避.has(p.id)) : 行;
 }
+
+/** 结算相关的钱数列名（行里带着就一并清）：已开票金额、底价（两种写法） */
+const 结算钱数列们 = ["invoicedAmount", "basePrice", "settleBasePrice", 原底价名, 结算底价名] as const;
 
 /**
  * 客户页传给浏览器的项目行（page.tsx 的 项目们）逐项目清金额：不在「我能看」集合里的行，预计成交金额、合同金额各带币种全清。界面不显示不等于没有——页面数据（RSC payload）里照样带着。
@@ -55,6 +61,8 @@ export function 清看不到项目的金额<T extends { id: string; amount: numb
     const q: Record<string, unknown> = { ...p, amount: 0, currency: "" };
     if ("contractAmount" in q) q.contractAmount = null;
     if ("contractCurrency" in q) q.contractCurrency = null;
+    // 结算金额、币种、状态（结算开着才带）和已开票金额、结算底价一个不留（后两样现在页面不取，将来谁加进行里也先清）
+    for (const k of [...Object.keys(结算金额列), ...结算钱数列们]) if (k in q) q[k] = null;
     return q as T;
   });
 }

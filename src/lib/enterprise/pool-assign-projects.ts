@@ -16,6 +16,7 @@ import { 验证中不能改派 } from "@/lib/project/lead-verify-guard";
 import type { 出公海原值 } from "@/lib/enterprise/customer-assign-way";
 import { 进出公海重算 } from "@/lib/enterprise/cust-status-auto-db";
 import { 恢复过要计数, 记恢复分配 } from "@/lib/enterprise/restore-count";
+import { 客户跨线问题, 项目跨线问题 } from "@/lib/enterprise/owner-same-line";
 import { 读客户状态, 项目的客户们, 原状态记到出公海痕 } from "@/lib/enterprise/cust-status-undo";
 
 /**
@@ -78,6 +79,15 @@ export async function 在事务里分公海项目们(
       if (冷却满) return 冷却满;
       // 客户还在市场手里、分给销售 = 市场第一次分给销售，客户整体给他，记「分配」（P-公海-11；不看客户创建人），同事待分配的随客户进手
       const 转 = 出整包 || !org ? null : await 公海项目市场转(tx, org, p, 给, false);
+      // 1212A-70f：判线和写入在同一事务里（组织事务外已读好）；项目自己要同线；客户跟着换负责人（整包出公海、市场转客户）的，客户也要同线，否则这一条不分、写原因
+      if (org) {
+        const 项目跨线 = await 项目跨线问题(给, [id], tx, org);
+        if (项目跨线) return 项目跨线;
+        if (出整包 || 转) {
+          const 客跨线 = await 客户跨线问题(给, [p.customerId], tx, org);
+          if (客跨线) return `${客跨线}（这个项目的客户会跟着换负责人，所以这一个没分）`;
+        }
+      }
       // 恢复也是分配（E-666 七）：恢复过的客户整包出公海，计接手人本月已分、满额不分（和整包指定分配同一把尺）；要在动手和客户公海那一行删掉之前判，记在这个项目上
       if (出整包 && (await 恢复过要计数(tx, p.customerId))) {
         const 满 = await 记恢复分配(tx, { 给, 操作人, 原: (await 历史负责人(tx, id)) ?? (p.ownerId || null), projectId: id, way, 查额: 上下文.查额 ?? false });

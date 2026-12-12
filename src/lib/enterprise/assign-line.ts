@@ -34,6 +34,21 @@ export function 认业务线(x: unknown): 项目线 | null | undefined {
   return 是项目线(v) ? v : undefined;
 }
 
+/**
+ * 业务线下拉的选项（1212A-70，E-1246-回）：受线管的人（销售、销售管理、条线总管理，见 owner-same-line-core 受线管的线）
+ * 自己线以外的那条置灰、标明原因；「暂不分配」和他当前已经是的那一项（存量保存）不灰。锁 = null（不受管 / 没取到）时三项都能选
+ */
+export function 线下拉选项(锁: 线 | null | undefined, 当前?: string | null): { value: 项目线; label: string; disabled?: boolean }[] {
+  return 三种业务线.map((x) => {
+    const 不行 = !!锁 && 是业务线(x) && x !== 锁 && x !== 当前;
+    return 不行 ? { value: x, label: `${x}（你是${锁}，不能选）`, disabled: true } : { value: x, label: x };
+  });
+}
+/** 置灰那条线下面的灰字说明（新建 / 改成都用）：锁 = null 或当前没选别线 = null */
+export function 线锁说明(锁: 线 | null | undefined): string | null {
+  return 锁 ? `你是${锁}：别线的客户 / 项目请让对应业务线的同事建好后，邀请你加入项目组；要改成别线请找系统管理员` : null;
+}
+
 /** 业务线填了不认得时的话 */
 export const 业务线不认得 = "业务线只能选内贸、外贸或暂不分配";
 /** 新建项目没选业务线时的话（新建必填） */

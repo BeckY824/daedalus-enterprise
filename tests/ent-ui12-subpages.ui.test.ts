@@ -86,7 +86,7 @@ const plugin: Plugin = { name: "ui12", setup(b) {
   stub(/^next\/link$/, "export default function L({prefetch,...p}){return <a {...p}/>}");
   stub(/settings\/actions$/, "export const deactivateUser=async()=>({ok:true});");
   const 记 = `const 记=(名)=>async(...x)=>{return{ok:true,message:'好了'}};`;
-  stub(/^\.\/actions$/, `${记}export const 交接客户=记('a'),交接项目=记('b'),交接全部=记('c'),交接平均=记('d');`);
+  stub(/^\.\/actions$/, `${记}export const 交接客户=记('a'),交接项目=记('b'),交接全部=记('c'),交接平均=记('d'),交接前留别线=async()=>null;`);
   stub(/handover-actions$/, `${记}export const 确认交接=记('a'),撤回交接=记('b'),拒收交接=记('c'),改接手人=记('d');`);
   stub(/(^|\/)merge-actions$/, 补全动作桩("src/app/(app)/customers/merge-actions.ts", "export const 搜合并候选=async()=>[];"));
   stub(/(^|\/)dupe-actions$/, 补全动作桩("src/app/(app)/customers/dupe-actions.ts", "export const 标为不是同一个人=async()=>({ok:true,对们:[]});"));

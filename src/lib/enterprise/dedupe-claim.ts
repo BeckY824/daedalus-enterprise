@@ -343,6 +343,7 @@ export async function 查重领取建线索项目(
   let 序: number | null = null;
   let 名: string;
   if (typeof a.项目名 === "function") { 序 = await 重复咨询下一序号(tx, a.customerId); 名 = a.项目名(序); } else 名 = a.项目名;
+  // 1212A-70d：重复咨询（出口 C、补建）不算新建别线客户 / 项目，不按创建人的线拦，照常走（客户的负责人本来就在那条线）
   const 落 = await 新项目起点(a.分配方式, { db: tx });
   const p = await tx.project.create({
     data: {

@@ -28,7 +28,7 @@ it("线索与渠道新增电话共用客户规范：国家码、全角、海外�
  }
 });
 it("号码以外的字不悄悄截掉（11-17 复盘第 4 类）：夹字母、带说明、两个号整格拦下说清为什么，不截出号码存、不往备注里塞原文",async()=>{
- for(const [raw,话] of [["sqin17548955941",电话夹字母话],["wxid_a13800001111",电话夹字母话],["13800001111（微信同号）",电话带字话],["13800001111 13900002222",电话带字话],["手机:13800001111",电话带字话]]){
+ for(const [raw,话] of [["sqin13800000011",电话夹字母话],["wxid_a13800001111",电话夹字母话],["13800001111（微信同号）",电话带字话],["13800001111 13900002222",电话带字话],["手机:13800001111",电话带字话]]){
   await prisma.lead.deleteMany();await prisma.channel.deleteMany();
   expect(await lead(raw,undefined,"原备注")).toEqual({ok:false,error:话,字段:"phone"});expect(await channel(raw,undefined,"原备注")).toEqual({ok:false,error:话});
   expect(await prisma.lead.count()).toBe(0);expect(await prisma.channel.count()).toBe(0);

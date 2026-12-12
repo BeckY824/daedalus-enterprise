@@ -17,6 +17,7 @@ import { setSetting } from "@/lib/settings";
 import { assignSalesOwner, patchCustomer } from "@/app/(app)/customers/actions";
 import { 确认交接 } from "@/app/(app)/customers/handover-actions";
 import { 待分配不能转让, 待分配转让不能生效, 待分配占位的客户, 占着待分配的项目在内 } from "@/lib/enterprise/await-assign";
+import { 补内贸线 } from "./helpers/seed-line";
 
 type 人 = { id: string; role: string };
 let 老板: 人, 组长: 人, 销售: 人, 接手: 人, 同事: 人;
@@ -56,6 +57,7 @@ beforeEach(async () => {
   await setSetting("enterprise.rule.org_scope", true);
   await setSetting("enterprise.rule.handover_confirm", false);
   当(销售);
+  await 补内贸线();
 });
 afterEach(() => { vi.unstubAllEnvs(); });
 afterAll(async () => { await prisma.$disconnect(); });

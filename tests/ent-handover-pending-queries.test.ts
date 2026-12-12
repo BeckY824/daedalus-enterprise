@@ -19,6 +19,7 @@ import { 看全部 } from "@/lib/team-scope";
 import { 数转走的项目 } from "@/lib/carry-over-db";
 import { 无负责人占位邮箱 } from "@/lib/pool";
 import { 待确认的交接, 确认交接 } from "@/app/(app)/customers/handover-actions";
+import { 补内贸线 } from "./helpers/seed-line";
 
 type 人 = { id: string; role: string };
 let 老板: 人, 销售们: 人[], 接手: 人, 同事: 人;
@@ -27,6 +28,7 @@ let 号 = 0;
 async function 建(email: string, role: string, bizRole: string): Promise<人> {
   const u = await raw.user.create({ data: { email, name: email, title: "", role, password: "x" } });
   await raw.entMember.create({ data: { userId: u.id, bizRole } });
+  await 补内贸线();
   return { id: u.id, role };
 }
 const 当 = (p: 人) => { mocks.user = { ...mocks.user, id: p.id, role: p.role, name: p.id }; 忘掉企业版范围(); };
@@ -81,6 +83,7 @@ beforeEach(async () => {
   vi.stubEnv("CRM_READ_POOL", "0");
   await setSetting("enterprise.rule.org_scope", true);
   当(老板);
+  await 补内贸线();
 });
 afterEach(() => { vi.unstubAllEnvs(); 忘掉企业版范围(); });
 afterAll(async () => { await prisma.$disconnect(); });

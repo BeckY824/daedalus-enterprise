@@ -13,12 +13,13 @@ import { recordAudit } from "@/lib/audit";
 import { prisma } from "@/lib/prisma";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 待确认 } from "@/lib/enterprise/handover-db";
-import { type 交接对象, 交接挡, 平均接手人们, 发起交一位客户, 发起交一个项目, 发起全部交给, 发起平均交给 } from "@/lib/enterprise/offboard-handover";
-import { 整理筛选, 筛选了, type 交接筛选 } from "@/lib/enterprise/handover-filter";
+import { type 交接对象, 交接挡, 能交接, 离职交接留别线数, 平均接手人们, 发起交一位客户, 发起交一个项目, 发起全部交给, 发起平均交给 } from "@/lib/enterprise/offboard-handover";
+import { 整理线筛选 as 整理筛选, 筛了 as 筛选了, type 线筛选 as 交接筛选 } from "@/lib/enterprise/handover-line-filter";
+import { 留别线话 } from "@/lib/enterprise/owner-same-line-core";
 import { 交接通知 } from "@/lib/enterprise/notice-sources";
 
 import { 客户显名, 显名列 } from "@/lib/enterprise/customer-title";
-type 结果 = { ok: true; message: string; 交接?: string } | { ok: false; error: string };
+type 结果 = { ok: true; message: string; 交接?: string; /** 别线项目留在原负责人名下的个数（1212A-70f） */ 留别线?: number } | { ok: false; error: string };
 
 const 刷新 = () => {
   for (const p of ["/projects/handover", "/projects", "/customers", "/leads", "/channels", "/settings"]) revalidatePath(p);
@@ -43,10 +44,10 @@ export async function 交接客户(fromId: string, customerId: string, toId: str
   if (!r.ok) return r;
   const 客户行 = await prisma.customer.findUnique({ where: { id: customerId }, select: 显名列 });
   const 客户 = 客户行 ? 客户显名(客户行) : "";
-  await recordAudit({ user: me, action: "handover", entity: "Customer", entityId: customerId, summary: `离职交接：客户「${客户}」从「${从}」交给「${给}」，等对方确认`, detail: { from: fromId, to: toId, 交接: r.交接, 待确认: true } });
+  await recordAudit({ user: me, action: "handover", entity: "Customer", entityId: customerId, summary: `离职交接：客户「${客户}」从「${从}」交给「${给}」，等对方确认${r.留别线 ? `；${留别线话(r.留别线)}` : ""}`, detail: { from: fromId, to: toId, 交接: r.交接, 待确认: true, ...(r.留别线 ? { 留别线: r.留别线 } : {}) } });
   await 交接通知(me, r.交接, "发起");
   刷新();
-  return { ok: true, message: 等确认(给), 交接: r.交接 };
+  return { ok: true, message: 等确认(给) + (r.留别线 ? `；${留别线话(r.留别线)}` : ""), 交接: r.交接, ...(r.留别线 ? { 留别线: r.留别线 } : {}) };
 }
 
 export async function 交接项目(fromId: string, projectId: string, toId: string): Promise<结果> {
@@ -73,12 +74,12 @@ export async function 交接全部(fromId: string, toId: string, 筛选?: 交接
   if (!r.交接) return { ok: true, message: "TA 名下已经没有要交的了" };
   await recordAudit({
     user: me, action: "handover", entity: "User", entityId: fromId,
-    summary: `离职交接：「${从}」名下${r.段}${筛选了(筛) ? "（按筛选）" : "全部"}交给「${给}」，等对方确认`,
-    detail: { to: toId, 交接: r.交接, 待确认: true, 客户: r.客户.length, 项目: r.项目.length, ...(筛选了(筛) ? { 筛选: 筛 } : {}) },
+    summary: `离职交接：「${从}」名下${r.段}${筛选了(筛) ? "（按筛选）" : "全部"}交给「${给}」，等对方确认${r.留别线 ? `；${留别线话(r.留别线)}` : ""}`,
+    detail: { to: toId, 交接: r.交接, 待确认: true, 客户: r.客户.length, 项目: r.项目.length, ...(r.留别线 ? { 留别线: r.留别线 } : {}), ...(筛选了(筛) ? { 筛选: 筛 } : {}) },
   });
   await 交接通知(me, r.交接, "发起");
   刷新();
-  return { ok: true, message: `已把 ${r.段} 交给 ${给}，等 TA 确认后才转过去`, 交接: r.交接 };
+  return { ok: true, message: `已把 ${r.段} 交给 ${给}，等 TA 确认后才转过去${r.留别线 ? `；${留别线话(r.留别线)}` : ""}`, 交接: r.交接, ...(r.留别线 ? { 留别线: r.留别线 } : {}) };
 }
 
 /**
@@ -88,7 +89,7 @@ export async function 交接全部(fromId: string, toId: string, 筛选?: 交接
  */
 export async function 交接平均(fromId: string, toIds: string[], 排除: string[] = [], 筛选?: 交接筛选): Promise<结果 & { 分?: { 接手人: string; 客户数: number }[] }> {
   if (!企业版()) throw new Error("FORBIDDEN");
-  await 先挡(fromId, Array.isArray(toIds) && typeof toIds[0] === "string" ? toIds[0] : ""); // 先认人、先挡没资格的，再校验参数（权限表：未登录 401、非交接人 403）
+  await 先挡(fromId, Array.isArray(toIds) && typeof toIds[0] === "string" ? toIds[0] : "", { 平均: true }); // 先认人、先挡没资格的，再校验参数（权限表：未登录 401、非交接人 403）
   if (!Array.isArray(toIds) || !toIds.length || toIds.some((x) => typeof x !== "string" || !x)) return { ok: false, error: "先选接手人" };
   const 们 = [...new Set(toIds)];
   const 筛 = 整理筛选(筛选);
@@ -98,7 +99,8 @@ export async function 交接平均(fromId: string, toIds: string[], 排除: stri
   let 从 = "";
   for (const to of 们) {
     // E-926：冷却不在这里整批挡（接手人只对其中几位在冷却很常见）：发起时逐位客户跳过冷却中的接手人，谁都接不了的单列
-    const 挡 = await 先挡(fromId, to);
+    // 1212A-70f：跨线只按这次实际分到每个人的那批判（发起平均交给 事务里判），这里不再按名下全部预判、也不逐人重查全部客户
+    const 挡 = await 先挡(fromId, to, { 平均: true });
     if (挡.话) return { ok: false, error: 挡.话 };
     me = 挡.me; 从 = 挡.从; 名.set(to, 挡.给);
   }
@@ -122,5 +124,15 @@ export async function 交接平均(fromId: string, toIds: string[], 排除: stri
   }
   刷新();
   const 单列话 = r.单列.length ? `；另有 ${r.单列.length} 位客户接手人都在冷却期内，这几位需单独交接` : "";
-  return { ok: true, message: `已平均交给 ${r.发起.length} 位，等 TA 们确认后才转过去${单列话}`, 分: r.发起.map((x) => ({ 接手人: x.接手人, 客户数: x.客户.length })) };
+  const 留话 = r.留别线 ? `；${留别线话(r.留别线)}` : "";
+  return { ok: true, message: `已平均交给 ${r.发起.length} 位，等 TA 们确认后才转过去${单列话}${留话}`, ...(r.留别线 ? { 留别线: r.留别线 } : {}), 分: r.发起.map((x) => ({ 接手人: x.接手人, 客户数: x.客户.length })) };
+}
+
+/** 发起前的后果提示（1212A-70f）：这次交会留下几个别线项目、留在原负责人名下；没有 = null。和发起时回执同一句 */
+export async function 交接前留别线(fromId: string, toId: string, 对象?: 交接对象): Promise<{ 数: number; 话: string } | null> {
+  const me = await requireUser();
+  if (!(await 能交接(me, typeof fromId === "string" ? fromId : ""))) throw new Error("FORBIDDEN"); // 先认人、先挡没资格的（同 交接平均）
+  if (typeof fromId !== "string" || typeof toId !== "string" || !fromId || !toId) return null;
+  const 筛 = 对象?.筛 ? 整理筛选(对象.筛) : null;
+  return 离职交接留别线数(fromId, toId, 对象 ? { ...(typeof 对象.客户 === "string" ? { 客户: 对象.客户 } : {}), ...(typeof 对象.项目 === "string" ? { 项目: 对象.项目 } : {}), ...(对象.全部 ? { 全部: true as const } : {}), 筛 } : undefined);
 }

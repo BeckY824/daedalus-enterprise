@@ -190,6 +190,7 @@ const 现在文本 = () => {
   return `${d.getFullYear()}-${两位(d.getMonth() + 1)}-${两位(d.getDate())} ${两位(d.getHours())}:${两位(d.getMinutes())}`;
 };
 
+/** 1212A-70e：项目业务线随负责人（外销 / 外贸经理 = 外贸），不再一律内贸：新规则下外贸的人不能新建内贸项目 */
 function 向导输入(负责人: string, 名: string, 下一步: string | null, 指派给?: string) {
   号 += 1;
   const 尾 = String(号).padStart(4, "0");
@@ -200,7 +201,7 @@ function 向导输入(负责人: string, 名: string, 下一步: string | null, 
       salesOwnerId: 公.id[指派给 ?? 负责人], channelId: null, referrerCustomerId: null,
     },
     联系人: { name: `联系人${名}`, position: "采购", phone: `1380000${尾}` },
-    项目: { name: 名, amount: 10000, currency: "CNY", 业务线: "内贸", ...(指派给 ? { ownerId: 公.id[指派给] } : {}) },
+    项目: { name: 名, amount: 10000, currency: "CNY", 业务线: (指派给 ?? 负责人).startsWith("外") ? "外贸" : "内贸", ...(指派给 ? { ownerId: 公.id[指派给] } : {}) },
     跟进: { type: "PHONE", content: `${名} 首次沟通`, occurredAt: 现在文本(), ...(下一步 ? { 下一步时间: 下一步, 下一步: `${名} 回访` } : {}) },
   };
   // 企业版新建线索（10-26 三大阶段）：负责人、渠道、跟进节点、客户是否明确回复必选；首条沟通记成明确回复了（有效线索）

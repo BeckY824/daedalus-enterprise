@@ -40,7 +40,7 @@ export async function 本人线of(org: Pick<组织, "成员" | "部门">, userId
   return 本人事业部(org, await 读线部门(), userId);
 }
 
-const 址 = { addrCountry: true, addrProvince: true, addrCity: true, addrDistrict: true } as const;
+const 址 = { addrCountry: true, addrProvince: true, addrCity: true, addrDistrict: true, bizLine: true } as const;
 
 /**
  * 某位客户给市场成员自动分配时的默认方向（客户转让框）：客户地址 → 名下那条项目的所在地（有 projectId 才看）→ 客户的号 → 我的事业部
@@ -50,5 +50,5 @@ export async function 客户默认分配方向(org: Pick<组织, "成员" | "部
     看全部(() => prisma.customer.findUnique({ where: { id: customerId }, select: 址 })),
     projectId ? 看全部(() => prisma.project.findUnique({ where: { id: projectId }, select: 址 })) : null,
   ]);
-  return 默认分配方向({ 客户: c, 项目: p, 号们: await 客户号们(customerId), 本人线: await 本人线of(org, userId) });
+  return 默认分配方向({ 客户: c, 项目: p, 号们: await 客户号们(customerId), 本人线: await 本人线of(org, userId), 标签线: p?.bizLine === "内贸" || p?.bizLine === "外贸" ? p.bizLine : c?.bizLine });
 }

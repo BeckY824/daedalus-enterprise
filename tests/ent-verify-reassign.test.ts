@@ -26,6 +26,7 @@ import { 销售初判, 撤回验证, 读线索验证 } from "@/lib/project/lead-
 import { 改项目, 放回公海, 领取公海项目 } from "@/lib/project/db";
 import { 进公海清验证步 } from "@/lib/project/lead-verify-guard";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 补内贸线 } from "./helpers/seed-line";
 
 type 人 = { id: string; role: string };
 let 老板: 人, 组长: 人, 销售: 人, 接手: 人, 市场: 人;
@@ -69,6 +70,7 @@ beforeEach(async () => {
   await setSetting("business", { projectMode: true, poolDays: 30 });
   invalidateSettingsCache();
   当(老板);
+  await 补内贸线();
 });
 afterEach(() => { vi.unstubAllEnvs(); invalidateSettingsCache(); 忘掉企业版范围(); });
 afterAll(async () => { await prisma.$disconnect(); });

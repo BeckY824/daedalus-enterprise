@@ -25,6 +25,7 @@ import { 交接全部, 交接客户 } from "./helpers/offboard-auto-confirm";
 import { 分配公海项目 } from "@/app/(app)/pool/actions";
 import { 改项目 } from "@/lib/project/db";
 import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 补内贸线 } from "./helpers/seed-line";
 
 type 人 = { id: string; role: string };
 let 老板: 人, 管理员: 人, 双角色: 人, 没角色: 人, 销售: 人, 账号管理员销售: 人;
@@ -61,6 +62,7 @@ beforeEach(async () => {
   await setSetting("enterprise.rule.org_scope", true);
   忘掉企业版范围();
   当(老板);
+  await 补内贸线();
 });
 afterEach(() => { vi.unstubAllEnvs(); });
 afterAll(async () => { await prisma.$disconnect(); });

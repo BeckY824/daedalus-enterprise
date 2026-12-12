@@ -20,6 +20,7 @@ import { 确认交接 } from "@/app/(app)/customers/handover-actions";
 import { 挂起移交作废 } from "@/lib/enterprise/handover-expire";
 import { 交接通知 } from "@/lib/enterprise/notice-sources";
 import { 等通知推完 } from "@/lib/enterprise/notify";
+import { 补内贸线 } from "./helpers/seed-line";
 
 type 人 = { id: string; role: string };
 let 老板: 人, 组长: 人, 销售: 人, 接手: 人, 同事: 人;
@@ -56,6 +57,7 @@ beforeEach(async () => {
   await setSetting("enterprise.rule.org_scope", true);
   await setSetting("enterprise.rule.handover_confirm", false);
   当(销售);
+  await 补内贸线();
 });
 afterEach(async () => { await 等通知推完(); vi.unstubAllEnvs(); vi.useRealTimers(); });
 afterAll(async () => { await prisma.$disconnect(); });

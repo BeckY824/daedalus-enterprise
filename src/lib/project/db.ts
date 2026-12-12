@@ -13,6 +13,8 @@ import { prisma, defaultClient } from "../prisma";
 import { 分片, 分段查 } from "../sql-chunk";
 import { 不能当负责人 } from "../owners";
 import { 项目分出后只能销售 } from "./../enterprise/owner-sales-only";
+import { 项目跨线问题, 改成别线问题 } from "./../enterprise/owner-same-line";
+import { 换成本人话 } from "./../enterprise/owner-same-line-core";
 import { 回收暂停问题, 记回收 } from "@/lib/enterprise/recycle-cap";
 import { 项目冷却问题 } from "@/lib/enterprise/return-cooldown-db";
 import { 查完再写 } from "../check-then-write";
@@ -76,6 +78,8 @@ import { 项目有未裁定异议, 改回异议人记已退回 } from "@/lib/ent
 import { 换负责人待办, 待办痕, 手动转让痕 } from "./carry-tasks";
 import { 换负责人 } from "@/lib/project/owner-write";
 import { 分到人补底价提醒 } from "@/lib/project/commission-db";
+import { 结算开着 } from "./settle-switch";
+import { 订单预计金额只读话 } from "./settle-words";
 import { 待分配占位, 待分配不能动 } from "@/lib/enterprise/await-assign";
 import { 规整指定回复, 时刻转北京墙钟, 回复键们 } from "./time-fields";
 import { 清历史隐藏标记 } from "@/lib/enterprise/history-hide";
@@ -764,7 +768,7 @@ export async function 改项目(me: 谁, projectId: string, patch: 编辑项目�
     if ("error" in 好) return { ok: false as const, error: 好.error };
     if (好.ownerId !== p.ownerId && !(await 在职(tx, 好.ownerId))) return { ok: false as const, error: "项目负责人不存在或已停用，请选一位在职成员" };
     if (好.ownerId !== p.ownerId) {
-      const 不行 = (await 不能当负责人(好.ownerId)) ?? (await 项目分出后只能销售(好.ownerId, [p.id], tx)); // T-0226：已分出的项目负责人只能是销售
+      const 不行 = (await 不能当负责人(好.ownerId)) ?? (await 项目分出后只能销售(好.ownerId, [p.id], tx)); // T-0226：已分出的项目负责人只能是销售；不跨业务线在下面业务线解析之后判（同一次又改了业务线的按新线，1212A-70）
       if (不行) return { ok: false as const, error: 不行 };
     }
     const contactId = patch.contactId === undefined ? p.contactId : patch.contactId || null;
@@ -796,6 +800,16 @@ export async function 改项目(me: 谁, projectId: string, patch: 编辑项目�
     const 线 = 改线 ? 认业务线(patch.业务线) : null;
     if (改线 && 线 === undefined) return { ok: false as const, error: 业务线不认得 };
     if (改线 && !线) return { ok: false as const, error: 业务线必填 };
+    // 1212A-70：换负责人不跨业务线（同一次又改了业务线的，按提交后的新线判，不按库里旧线）
+    if (好.ownerId !== p.ownerId) {
+      const 跨线 = await 项目跨线问题(好.ownerId, [p.id], tx, org, 改线 ? 线 : undefined);
+      if (跨线) return { ok: false as const, error: 换成本人话(跨线, 好.ownerId === me.id) };
+    }
+    // 1212A-70：销售、销售管理、条线总管理不能把项目业务线改成别线（含从暂不分配改过去），找系统管理员
+    if (改线 && org) {
+      const 改成别 = await 改成别线问题(me.id, { bizLine: p.bizLine, ownerId: p.ownerId, 在公海: !!p.pooledAt }, 线, "项目", org);
+      if (改成别) return { ok: false as const, error: 改成别 };
+    }
     // 指定回复时间（11-17，企业版）：传了哪格改哪格，没传的照库里的；两格一起校验（结束不早于开始）
     const 改回复 = 企业版() && (patch.指定回复开始 !== undefined || patch.指定回复结束 !== undefined);
     const 回复 = 改回复
@@ -809,6 +823,8 @@ export async function 改项目(me: 谁, projectId: string, patch: 编辑项目�
     if (日变了) 变了.push("expectedDealAt");
     变了.push(...回复改了);
     if (!变了.length) return { ok: true as const, 变了 };
+    // 「财务管理」开着：订单阶段的预计成交金额（金额 + 币种）只读（金额第一刀 E-1250 回 2）；赢单前照旧。编辑框、卡片就地改、详情内联、首页 AI 都经这里
+    if (结算开着() && p.phase === "订单" && (变了.includes("amount") || 变了.includes("currency"))) return { ok: false as const, error: 订单预计金额只读话 };
     // 改负责人 = 转让，要 能转让项目；别的字段 = 编辑内容，要 能管项目（11-01：总管理、上级能转不能改；11-02：负责人本人能改，也能把自己的转出去）
     if (变了.includes("ownerId") && 待分配占位(me, p)) return { ok: false as const, error: 待分配不能动 };
     if (变了.includes("ownerId") && !能转) return { ok: false as const, error: "只有负责人本人、直属上级、条线总管理或系统管理员能转让这个项目" };

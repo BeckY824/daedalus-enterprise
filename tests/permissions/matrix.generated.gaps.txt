@@ -1,4 +1,4 @@
-覆盖缺口（有权限判断、但不在矩阵里的文件）：页面 / 布局 25 个，库函数 / 动作辅助文件 118 个
+覆盖缺口（有权限判断、但不在矩阵里的文件）：页面 / 布局 25 个，库函数 / 动作辅助文件 121 个
   页面 / 布局：
     src/app/(app)/channels/page.tsx
     src/app/(app)/coach-desk/page.tsx
@@ -82,6 +82,7 @@
     src/lib/enterprise/org-sync.ts
     src/lib/enterprise/org.ts
     src/lib/enterprise/owner-fix-e1157.ts
+    src/lib/enterprise/owner-same-line-core.ts
     src/lib/enterprise/password-login.ts
     src/lib/enterprise/pending-claim-remind-core.ts
     src/lib/enterprise/pending-claim-remind.ts
@@ -130,6 +131,8 @@
     src/lib/project/pool-owner.ts
     src/lib/project/profile-receipts.ts
     src/lib/project/self-assign-mode.ts
+    src/lib/project/settle-history.ts
+    src/lib/project/settle-write.ts
     src/lib/research/ent-store.ts
     src/lib/research/stream.ts
     src/lib/search-keyword.ts

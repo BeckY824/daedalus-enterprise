@@ -40,6 +40,9 @@ import { notify } from "@/lib/enterprise/notify";
 import { 唯一负责人, 不能当负责人, 不能接收 } from "@/lib/owners";
 import { 接收方式of } from "@/lib/enterprise/receive-self";
 import { 客户分出后只能销售 } from "@/lib/enterprise/owner-sales-only";
+import { 客户跨线问题, 改成别线问题 } from "@/lib/enterprise/owner-same-line";
+import { 换成本人话, 标签相反话 } from "@/lib/enterprise/owner-same-line-core";
+import { 新建跨线问题, 新建别线问题 } from "@/lib/enterprise/owner-same-line-new";
 import { getBusiness } from "@/lib/business";
 import { 写签约金额, 带币种, 商机币种, 签约币种, 签约金额, 签约合计 } from "@/lib/money-db";
 import { 金额 as 显示金额, 是币种, 规整币种 } from "@/lib/currency";
@@ -728,12 +731,18 @@ export async function saveCustomer(input: CustomerInput, 接着?: unknown, 入�
     }
   }
 
+  // 1212A-71（E-1251；1213A-70 提前到项目分配 / 方向判定之前，保证 71 先于 70 的一切判断）：「新建客户限角色」开着，角色不在 销售 / 渠道运营 / 项目运营 里的不能新建（建档向导、只建客户、首页 AI、背调存客户都经这里；关着一行不动）
+  if (!改前 && 被新建限角色拦(me, await 权限组织())) return { ok: false, error: 角色不能新建话 };
   /*
     市场成员新建客户选的项目分配方式（11-18，new-cust-assign.ts）：只在新建、项目模式（客户自带潜客培育）时认，别人交了拒。
     指定分配 = 客户负责人是选的那位（市场首次分给销售先建在自己名下、事务里走市场转一位）；自动 / 暂不分配 = 建在自己名下
   */
   const 新分配 = 交了项目分配 ? await 认新客户分配(me, input.项目分配, input.salesOwnerId) : null;
   if (新分配 && "error" in 新分配) return { ok: false, error: 新分配.error };
+  // 1212A-70i：自动分配手选的方向和客户标的线相反（旧草稿带进来的）= 拒并说明，什么都不写（不再返回 ok 却没分出去、还把方向存反）
+  if (新分配 && !("error" in 新分配) && 新分配.手选方向 && (企资料.bizLine === "内贸" || 企资料.bizLine === "外贸") && 企资料.bizLine !== 新分配.手选方向) {
+    return { ok: false, error: 标签相反话(企资料.bizLine) };
+  }
   // 市场判定（E-951）：开关开着、操作人是市场成员（新分配只有市场成员能走到这）时必须当场判；下一步只认服务端登记过的 接着（只建客户那条）带的 下一步已填
   const 项分配交 = input.项目分配;
   const 市场判 = 新分配 && !("error" in 新分配)
@@ -755,8 +764,13 @@ export async function saveCustomer(input: CustomerInput, 接着?: unknown, 入�
   const salesOwnerId = 新分配 ? (新分配.转客户 ? me.id : 新分配.负责人)
     : !input.id && (await 新建只给自己(me)) ? me.id : input.salesOwnerId || (await 唯一负责人());
   if (!salesOwnerId) return { ok: false, error: "请选择销售负责人" };
-  // 1212A-71（E-1251）：「新建客户限角色」开着，角色不在 销售 / 渠道运营 / 项目运营 里的不能新建（建档向导、只建客户、首页 AI、背调存客户都经这里；关着一行不动）
-  if (!改前 && 被新建限角色拦(me, await 权限组织())) return { ok: false, error: 角色不能新建话 };
+  // 1212A-70（E-1246-回）：销售、销售管理、条线总管理不能新建别线的客户（自己负责自己建的也一样；「暂不分配」不拦）
+  // 编辑里把名下客户的业务线改成别线（含从暂不分配改过去）：同样不行，找系统管理员（没交这一格的入口不进来）
+  if (改前 && 企资料.bizLine !== undefined) {
+    const 改线 = await 改成别线问题(me.id, { bizLine: 改前.bizLine, ownerId: 改前.salesOwnerId }, 企资料.bizLine, "客户");
+    if (改线) return { ok: false, error: 改线 };
+  }
+  if (!改前) { const 别线 = await 新建别线问题(me.id, 企资料.bizLine, "客户"); if (别线) return { ok: false, error: 别线 }; }
   // 换了负责人才查（老客户挂在没角色的人名下，改别的字段不拦）。11-03 完成度 D3-9
   if (salesOwnerId !== 改前?.salesOwnerId) {
     // 编辑换负责人、新建给别人 = 接收，回收暂停的人也挡（Even：暂停接收新的分配和转让）；新建给自己不挡
@@ -764,6 +778,8 @@ export async function saveCustomer(input: CustomerInput, 接着?: unknown, 入�
     if (不行) return { ok: false, error: 不行 };
     // T-0226：已分出的客户负责人只能是销售（编辑客户换负责人）
     if (改前) { const 非销售 = await 客户分出后只能销售(salesOwnerId, [改前.id]); if (非销售) return { ok: false, error: 非销售 }; }
+    // 1212A-70：不跨业务线当负责人（改负责人按库里这位客户的线；新建给别人按表单选的业务线；新建自己名下的由 新建别线问题 管，E-1246 已接）
+    { const 跨线 = 改前 ? await 客户跨线问题(salesOwnerId, [改前.id], undefined, undefined, 企资料.bizLine) : await 新建跨线问题(me.id, salesOwnerId, 企资料.bizLine); if (跨线) return { ok: false, error: 换成本人话(跨线, salesOwnerId === me.id) }; }
     // E-926 二：公海转回冷却（先回收暂停、再冷却）
     if (改前) { const 冷却满 = await 客户冷却问题([改前.id], salesOwnerId, me.id); if (冷却满) return { ok: false, error: 冷却满 }; }
   }
@@ -1528,6 +1544,10 @@ async function assignSalesOwner内(ids: string[], salesOwnerId: string, 原因?:
   if (不让) return { ok: false, error: 不让 };
   const 在公海 = await 公海挡(ids);
   if (在公海) return { ok: false, error: 在公海 };
+  // 1212A-70：不跨业务线当负责人（批量 / 单个 / 客户页转让、申请移交发起都走这里；确认那一刻在 handover-actions 再判）。
+  // 放在转让挡、公海挡之后（1212A-70i）：没有权限转、看不到的客户，不能从这句提示里知道客户名
+  const 跨线 = await 客户跨线问题(salesOwnerId, ids);
+  if (跨线) return { ok: false, error: 换成本人话(跨线, salesOwnerId === me.id) };
   const 验 = await 验证中挡(ids, salesOwnerId);
   if (验) return { ok: false, error: 验 };
   // 12-22 异议：未裁定的异议挂着，客户不能再转（申请移交那一路也一样，所以放在分路之前）
@@ -1662,6 +1682,9 @@ async function 接待分配写(ids: string[], salesOwnerId: string, 操作人: s
     const 动手时 = new Date();
     const 换人的 = await 分段查(ids, (段) => tx.customer.findMany({ where: { id: { in: 段 }, salesOwnerId: { not: salesOwnerId } }, select: { id: true, salesOwnerId: true, custStatus: true } }));
     await 接待分配核上限(tx, 规则, 换人的.map((c) => c.id), salesOwnerId);
+    // 1212A-70f：判线和写入在同一个事务里（组织事务外已读好）；事务外那道 客户跨线问题 只是提前报错
+    const 跨线 = org ? await 客户跨线问题(salesOwnerId, 换人的.map((c) => c.id), tx, org) : null;
+    if (跨线) throw new 整批超上限(换成本人话(跨线, salesOwnerId === 操作人));
     const res = { count: 0 };
     for (const 段 of 分片(换人的.map((c) => c.id))) res.count += (await tx.customer.updateMany({ where: { id: { in: 段 }, salesOwnerId: { not: salesOwnerId } }, data: { salesOwnerId } })).count;
     const 换成了 = res.count === 换人的.length ? 换人的 : await 看全部(async () => {
@@ -2419,6 +2442,8 @@ export async function patchCustomer(id: string, key: PatchableKey, value: string
     if (不行) return { ok: false, error: 不行 };
     const 非销售 = await 客户分出后只能销售(v, [id]); // T-0226：就地改负责人
     if (非销售) return { ok: false, error: 非销售 };
+    const 跨线 = await 客户跨线问题(v, [id]); // 1212A-70：就地改负责人不跨业务线
+    if (跨线) return { ok: false, error: 换成本人话(跨线, v === me.id) };
     const 冷却满 = await 客户冷却问题([id], v, me.id); // E-926 二：先回收暂停、再冷却
     if (冷却满) return { ok: false, error: 冷却满 };
     const 验 = await 验证中挡([id], v);
@@ -2533,10 +2558,14 @@ export async function patchCustomer(id: string, key: PatchableKey, value: string
     // 换负责人的记录、名下的活跟着走，和改负责人同一个事务（11-18 复盘第 5 类：原来改完另开事务带活）；组织事务外读
     const 换人org = 企业版() ? await 权限组织() : null;
     const 改 = await 查完再写(async (tx) => {
+      // 1212A-70f：判线和写入在同一个事务里（事务外那道只是提前报错）；组织事务外读好
+      const 跨线 = 换人org && 进来时负责人 !== data.salesOwnerId ? await 客户跨线问题(data.salesOwnerId as string, [id], tx, 换人org) : null;
+      if (跨线) throw new 整批超上限(换成本人话(跨线, data.salesOwnerId === me.id));
       const r = await tx.customer.updateMany({ where: { id, salesOwnerId: 进来时负责人 }, data });
       if (!r.count || 进来时负责人 === data.salesOwnerId) return { count: r.count, 带: undefined };
       return { count: r.count, 带: await 带走并记下在事务里(tx, [{ customerId: id, 旧: 进来时负责人 }], data.salesOwnerId as string, me.id, "assign", 换人org) };
-    }, { timeout: 30_000 });
+    }, { timeout: 30_000 }).catch((e: unknown) => { if (e instanceof 整批超上限) return e; throw e; });
+    if (改 instanceof 整批超上限) return { ok: false, error: 改.话 };
     带了 = 改.带;
     if (!改.count) {
       const 现 = await 看全部(() => prisma.customer.findUnique({ where: { id }, select: { salesOwnerId: true } }));

@@ -7,6 +7,7 @@
  *
  * 1024 / 1280 / 1366 三个宽度都量（scrollWidth 看横滚、elementFromPoint 看点不点得中）
  */
+import { 补全动作桩 } from "./helpers/action-stubs";
 import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
@@ -29,7 +30,7 @@ const plugin: Plugin = { name: "two-level-boundaries", setup(b) {
   stub(/^@\/app\/\(app\)\/demo-data$/, "export const 查演示数据状态=async()=>({可灌:false,可清:false}),灌一套演示数据=async()=>({ok:true}),清除演示数据=灌一套演示数据;");
   stub(/^\.\/CustomerPick$/, "export default function C(){return null}");
   // 表单那两份料点开才取（11-15，form-data-action.ts）：首屏给了 channels 的用例用不上；没给的点开拿这一份
-  stub(/^\.\/form-data-action$/, "export const 取客户页表单料=async()=>{window.__取料次=(window.__取料次??0)+1;await new Promise(r=>setTimeout(r,window.__取料延时??50));return {channels:window.__表单渠道??[],建档:window.__表单建档??null}};");
+  stub(/^\.\/form-data-action$/, 补全动作桩("src/app/(app)/customers/form-data-action.ts", "export const 取客户页表单料=async()=>{window.__取料次=(window.__取料次??0)+1;await new Promise(r=>setTimeout(r,window.__取料延时??50));return {channels:window.__表单渠道??[],建档:window.__表单建档??null}};", "async()=>null"));
   stub(/projects\/new\/ProjectWizard$/, "export function 建档弹窗(){return null}");
   // 页头「新建 ▾ → 新建项目」那条路（projects/NewProjectFlow.tsx，点了才挂）：里面的选客户、建项目都是 server action，这里换成一块牌子
   stub(/projects\/NewProjectFlow$/, "export default function F(){return <div className='new-proj-flow-stub'/>}");

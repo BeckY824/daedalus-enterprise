@@ -29,15 +29,16 @@ import { basename, dirname, join } from "node:path";
 import * as 前缀件 from "./ent-batch-audit-prefix";
 
 const argv = process.argv.slice(2);
-前缀件.核参数(argv, ["--dry-run", "--write"], ["--ids", "--undo", "--log", "--backup-dir", "--mode"]);
+前缀件.核参数(argv, ["--dry-run", "--write"], ["--ids", "--undo", "--log", "--backup-dir", "--mode", "--approver"]);
 const 取 = (k: string) => { const i = argv.indexOf(k); return i >= 0 ? argv[i + 1] : undefined; };
-const 库路径 = argv.find((a, i) => !a.startsWith("--") && !(i > 0 && ["--ids", "--undo", "--log", "--backup-dir", "--mode"].includes(argv[i - 1])));
+const 库路径 = argv.find((a, i) => !a.startsWith("--") && !(i > 0 && ["--ids", "--undo", "--log", "--backup-dir", "--mode", "--approver"].includes(argv[i - 1])));
 const 空跑 = argv.includes("--dry-run");
 const 要写 = argv.includes("--write");
 const 撤日志 = 取("--undo");
 const 名单文件 = 取("--ids");
 const 备份目录参 = 取("--backup-dir");
 const 模式参 = 取("--mode");
+const 批准人参 = 取("--approver");
 if (模式参 != null && 模式参 !== "offline" && 模式参 !== "pending") { console.error("--mode 只认 offline 或 pending"); process.exit(2); }
 if (模式参 != null && 取("--undo") != null) { console.error("--undo 按日志里的列撤，不要带 --mode"); process.exit(2); }
 const 待判定模式 = 模式参 === "pending";
@@ -45,9 +46,10 @@ type 列名 = "commissionOfflineSettledAt" | "commissionOfflinePendingAt";
 const 写的列: 列名 = 待判定模式 ? "commissionOfflinePendingAt" : "commissionOfflineSettledAt";
 const 模式数 = [空跑, 要写, 撤日志 != null].filter(Boolean).length;
 if (!库路径 || 模式数 !== 1) {
-  console.error("用法：<crm.db> (--ids <名单> --dry-run | --ids <名单> --write | --undo <日志>)（写和撤销要带 CONFIRM=yes）[--mode offline|pending] [--log <文件>] [--backup-dir <目录>]");
+  console.error("用法：<crm.db> (--ids <名单> --dry-run | --ids <名单> --write | --undo <日志>)（写和撤销要带 CONFIRM=yes）[--mode offline|pending] [--approver <批准人姓名>] [--log <文件>] [--backup-dir <目录>]");
   process.exit(2);
 }
+if ((要写 || 撤日志 != null) && !批准人参) { console.error("写库 / 撤销要带 --approver <批准人姓名>（审计里写谁批准的；名字不进仓库，运行时传入）"); process.exit(2); }
 if (撤日志 == null && !名单文件) { console.error("缺 --ids <项目 id 名单>，不跑"); process.exit(2); }
 if (撤日志 != null && 名单文件) { console.error("--undo 按日志撤，不要再带 --ids"); process.exit(2); }
 if ((要写 || 撤日志 != null) && process.env.CONFIRM !== "yes") { console.error("写库 / 撤销要带 CONFIRM=yes"); process.exit(2); }
@@ -93,7 +95,7 @@ function 备份() {
 }
 
 const 执行人 = "Becky（服务方）";
-const 批准人 = "冯巍耀（客户方系统管理员）";
+const 批准人 = `${批准人参 ?? "（空跑未指定）"}（客户方系统管理员）`;
 let 本次备份 = "";
 /** E-577：脚本动正式库留一条落到人的 AuditLog，和数据写入同一个事务（调用处在 BEGIN 之后、COMMIT 之前） */
 function 记审计(动作: "写入" | "撤销", 列: 列名, 条数: number, 前: string, 后: string) {
@@ -102,7 +104,7 @@ function 记审计(动作: "写入" | "撤销", 列: 列名, 条数: number, 前
   const 时 = 北京(Date.now());
   const 日志名 = basename(日志文件);
   const 行 = {
-    summary: `提成「${名}」标记${动作} ${条数} 个项目（批次 ${批次}，${执行人} 执行，冯巍耀批准，${依据.split("：")[0]}）`,
+    summary: `提成「${名}」标记${动作} ${条数} 个项目（批次 ${批次}，${执行人} 执行，${批准人参 ?? ""}批准，${依据.split("：")[0]}）`,
     detail: JSON.stringify({
       执行人: `${执行人}：用运维脚本在正式库${动作 === "写入" ? `给项目打提成「${名}」标记` : `把本批项目的提成「${名}」标记清掉（撤销）`}（北京 ${时}）`,
       批准人,

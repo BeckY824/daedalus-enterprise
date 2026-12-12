@@ -22,6 +22,7 @@ import { 公海无负责人 } from "@/lib/project/pool-owner";
 import { 培育计划来源, 撤培育计划话 } from "@/lib/project/nurture-plan";
 import { 将回收提醒头 } from "@/lib/project/timeout";
 import type { 值表 } from "@/lib/enterprise-import/values";
+import { 补内贸线 } from "./helpers/seed-line";
 
 let 导入人: string, 乙: string, 丙: string, 客户: string;
 let 序 = 0;
@@ -30,6 +31,7 @@ let 序 = 0;
 const 建人 = async (email: string) => {
   const id = (await raw.user.create({ data: { email, name: email, title: "", role: "SALES", password: "x" } })).id;
   await raw.entMember.create({ data: { userId: id, bizRole: "sales" } });
+  await 补内贸线();
   return id;
 };
 const 项目 = async (补: Record<string, unknown> = {}) =>
@@ -54,6 +56,7 @@ beforeEach(async () => {
   乙 = await 建人("yi");
   丙 = await 建人("bing");
   客户 = (await raw.customer.create({ data: { name: "客户甲", phone: "", salesOwnerId: 乙 } })).id;
+  await 补内贸线();
 });
 afterEach(async () => { await 等通知推完(); vi.unstubAllEnvs(); 忘掉企业版范围(); invalidateSettingsCache(); });
 

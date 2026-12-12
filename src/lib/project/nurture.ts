@@ -54,16 +54,19 @@ export async function 补潜客培育(
   const 联系人 = await tx.contact.findFirst({ where: { customerId: a.customerId, isPrimary: true }, select: { id: true } });
   /*
     业务线（X-86 A1，用户 11-01「项目业务线永不为空」；审核 11-18 节点 P2-1）：新项目自己没有线 → 负责人的线 → 内贸，和运行时 项目业务线 读到的一样。
-    不取客户标签：A1 的顺序里没有它，取了会让标签和负责人线对不上的客户悄悄换分配候选
+    1212A-70i 起客户标了内贸 / 外贸就跟客户标签（见下）；没标才按负责人的线
   */
   const 负责人线 = a.ownerId ? (await tx.entMember.findUnique({ where: { userId: a.ownerId }, select: { line: true } }))?.line : null;
   // 分配方式先定（隐藏潜客培育开着且是暂不分配时第一个节点落线索验证，M-节点-12 ①）
+  // 1212A-70i：客户标了内贸 / 外贸，培育项目的线跟客户标签走（不然渠道运营建外贸客户指给外贸销售时，培育项目落成内贸、被当别线项目留下，客户转了项目没转）
+  const 客标 = (await tx.customer.findUnique({ where: { id: a.customerId }, select: { bizLine: true } }))?.bizLine;
+  const 项目线 = 客标 === "内贸" || 客标 === "外贸" ? 客标 : 项目业务线({ ownerId: a.ownerId }, new Map(a.ownerId ? [[a.ownerId, { line: 负责人线 }]] : []));
   const 分配方式 = a.分配方式 ?? (await 系统建项目分配方式(tx, a.ownerId, a.creatorId, 记));
   const 落 = await 新项目起点(分配方式, { db: tx });
   const 项目 = await tx.project.create({
     data: {
       name: a.客户名.trim().slice(0, 项目名上限) || "潜客培育", customerId: a.customerId, contactId: 联系人?.id ?? null,
-      ownerId: a.ownerId, creatorId: a.creatorId, amount: 0, currency: 默认币种, bizLine: 项目业务线({ ownerId: a.ownerId }, new Map(a.ownerId ? [[a.ownerId, { line: 负责人线 }]] : [])),
+      ownerId: a.ownerId, creatorId: a.creatorId, amount: 0, currency: 默认币种, bizLine: 项目线,
       phase: 落.phase, node: 落.node,
       ...新项目默认值(true, { 分配方式, 项目来源: null }),
     },

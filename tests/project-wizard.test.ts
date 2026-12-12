@@ -26,6 +26,7 @@ import { 建档不能过线索验证 } from "@/lib/project/stage-gates";
 import { 默认组织规则 } from "@/lib/project/org-rules";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 北京日期 } from "./helpers/beijing-date";
+import { 补内贸线 } from "./helpers/seed-line";
 
 /** 以当下为基准的日期串（不写死日历日期） */
 const 距今日 = (天: number) => 北京日期(天);
@@ -75,6 +76,7 @@ beforeEach(async () => {
   // 11-01 权限只认业务角色：甲 = 总管理，乙 = 销售
   await prisma.entMember.createMany({ data: [{ userId: 甲, bizRole: "director" }, { userId: 乙 }] });
   mocks.user = { ...mocks.user, id: 甲, role: "ADMIN" };
+  await 补内贸线();
 });
 
 describe("建档向导", () => {

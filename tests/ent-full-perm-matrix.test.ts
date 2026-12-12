@@ -48,6 +48,7 @@ import { assignSalesOwner, deleteCustomers } from "@/app/(app)/customers/actions
 import { 放进公海 } from "@/app/(app)/customers/pool-actions";
 import { deactivateUser } from "@/app/(app)/settings/actions";
 import { 可选项 } from "@/lib/enterprise/dict";
+import { 补内贸线 } from "./helpers/seed-line";
 
 const 人 = {
   老板: "m_boss", // director，账号 SALES
@@ -113,6 +114,7 @@ async function 重建() {
       { userId: 人.教练, bizRole: "coach" },
     ],
   });
+  await 补内贸线();
   // 企业版客户没有电话（E-260）：号记在主要联系人上（放回公海查联系方式按联系人的号判）
   客户.甲的 = (await raw.customer.create({ data: { name: "甲的客户", phone: "", salesOwnerId: 人.销售甲, contacts: { create: { name: "甲的联系人", phone: "13800330001", isPrimary: true } } } })).id;
   客户.乙的 = (await raw.customer.create({ data: { name: "乙的客户", phone: "", salesOwnerId: 人.销售乙, contacts: { create: { name: "乙的联系人", phone: "13800330002", isPrimary: true } } } })).id;
@@ -128,6 +130,7 @@ beforeEach(async () => {
   delete process.env.DESKTOP_LOCAL;
   临时.票 = undefined;
   await 重建();
+  await 补内贸线();
 });
 afterAll(async () => {
   delete process.env.CRM_ENTERPRISE;

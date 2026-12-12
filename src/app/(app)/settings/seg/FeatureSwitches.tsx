@@ -33,6 +33,7 @@ const 项们: readonly 项[] = [
   { 键: "feishu_inbound", 锚: "org.switch.feishu_inbound", 渲: (p) => <Switch data-set-id="org.switch.feishu_inbound" {...p} />, testid: "feat-switch-feishu-inbound", 动作: (v) => 设粘贴开关("feishu_inbound", v) },
   { 键: "recording_star", 锚: "org.switch.recording_star", 渲: (p) => <Switch data-set-id="org.switch.recording_star" {...p} />, testid: "feat-switch-recording-star", 动作: (v) => 设粘贴开关("recording_star", v) },
   { 键: "script_library", 锚: "org.switch.script_library", 渲: (p) => <Switch data-set-id="org.switch.script_library" {...p} />, testid: "feat-switch-script-library", 动作: (v) => 设粘贴开关("script_library", v) },
+  { 键: "finance_mgmt", 锚: "org.switch.finance_mgmt", 渲: (p) => <Switch data-set-id="org.switch.finance_mgmt" {...p} />, testid: "feat-switch-finance-mgmt", 动作: (v) => 设粘贴开关("finance_mgmt", v) },
 ];
 
 export default function FeatureSwitchesCard({ ctx }: { ctx: OrgCtx }) {

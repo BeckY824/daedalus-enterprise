@@ -1,6 +1,6 @@
 /**
  * E-1021 起算往后挪 0–9 天小表（EntCustomerStartShift）：
- * 没记录 = 与改前完全一致；days=3 时客户钟与冷项目钟同日后移 3 天；清表恢复；挪的天数封顶 9。
+ * 没记录 = 与改前完全一致；days=3 时客户钟与冷项目钟同日后移 3 天；清表恢复；挪的天数封顶 31（E-1021 第二次写：暂缓结束后补天 + 抽到的 0 至 9）。
  * 日子全是固定基准 + 相对天数（基准由时间戳 0 推出，不写年份字面量），时钟一律显式传入。
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
@@ -71,8 +71,23 @@ describe("小表接进客户钟和冷项目钟", () => {
     expect({ 钟: await 钟(时(100)), 冷: await 读冷项目([项目], 时(100)) }).toEqual(前);
   });
 
-  it("天数封顶 9（库里写了更大的数也只挪 9 天）", async () => {
-    await prisma.entCustomerStartShift.create({ data: { customerId: 客户, days: 40, basis: "t" } });
+  it("上限 31（E-1021 暂缓后第二次写要挪到 9 以上）：挪 12 天照 12 天算，客户钟与冷项目钟同日；库里写了更大的数也只挪 31 天", async () => {
+    await prisma.entCustomerStartShift.create({ data: { customerId: 客户, days: 12, basis: "t" } });
+    expect((await 钟(时(100))).归零日).toBe(日(12));
+    expect((await 钟(时(100))).偏移).toBe(12);
+    await prisma.entCustomerStartShift.update({ where: { customerId: 客户 }, data: { days: 40 } });
+    expect((await 钟(时(100))).归零日).toBe(日(31));
+  });
+  it("冷项目钟同一把尺：挪 12 天，项目没动静的天数比没挪少 12 天", async () => {
+    // 标冷门槛以内的天数不出现在结果里，所以取远一点的「今天」：挪 12 天后仍在门槛之外
+    const 前 = (await 读冷项目([项目], 时(130)))[项目];
+    await prisma.entCustomerStartShift.create({ data: { customerId: 客户, days: 12, basis: "t" } });
+    const 后 = (await 读冷项目([项目], 时(130)))[项目];
+    expect(前).toBe(130);
+    expect(后).toBe(118);
+  });
+  it("挪 9 天及以下、没小表的人完全不变（9 天仍是 9 天）", async () => {
+    await prisma.entCustomerStartShift.create({ data: { customerId: 客户, days: 9, basis: "t" } });
     expect((await 钟(时(100))).归零日).toBe(日(9));
   });
 });

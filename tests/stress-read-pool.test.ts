@@ -27,6 +27,7 @@ vi.mock("@/app/(app)/customers/actions", async (importOriginal) => {
 
 import "./stress.test";
 import { prisma } from "@/lib/prisma";
+import { 补内贸线 } from "./helpers/seed-line";
 
 // 11-02 起企业版只认业务角色、没设的不能改：压测的操作人（u0）给个总管理（stress.test 的 beforeEach 先建人，这条后跑）
 beforeEach(async () => {
@@ -35,6 +36,7 @@ beforeEach(async () => {
   // 11-03 起负责人也只认业务角色（D3-9）：其余四个是建档时的负责人，设成销售
   const 其余 = await prisma.user.findMany({ where: { email: { in: ["u1", "u2", "u3", "u4"] } }, select: { id: true } });
   await prisma.entMember.createMany({ data: 其余.map((x) => ({ userId: x.id, bizRole: "sales" })) });
+  await 补内贸线();
 });
 
 it("这一遍真的开着只读通道，查询真的走了它", async () => {

@@ -25,6 +25,8 @@ export const 三态扫过键 = "entTriStateScanned";
 export const 扫过的是这份规则 = (记号: unknown, 三态: unknown): boolean => typeof 记号 === "string" && 记号.length > 11 && 记号.slice(11) === JSON.stringify(三态);
 /** 导入那批豁免几天（M-公海-35）：基准日不早于「导入完成日 + 30」 */
 export const 导入豁免天数 = 30;
+/** E-1021：起算偏移（EntCustomerStartShift.days）读出来的上限。第一次写只有 0 至 9；驻场暂缓结束后第二次写 = 补到止日的天数 + 抽到的 0 至 9，要更大 */
+export const 起算偏移上限天 = 31;
 /** 上级代选「我还在跟」从沉睡第几天起（M-公海-23「沉睡第 30 天（第 120 天）起」），从进沉睡那天数；与沉睡提醒抄上级无关（E-657 不提前代选权限） */
 export const 代选起点天 = 30;
 /** 沉睡周提醒的间隔：进入沉睡后每满 7 天一次，周末照发（E-657） */
@@ -114,7 +116,7 @@ export type 三态事实 = {
   导入完成日: string | null;
   /** 系统起算日：调用方应显式传组织规则里的起算日（超时回收.起算日）；不传或传空串 = 不设起算日 */
   系统起算日?: string;
-  /** E-1021：起算往后挪几天（EntCustomerStartShift，0 至 9）；不传 / 0 = 不挪，和没有这张小表时完全一致 */
+  /** E-1021：起算往后挪几天（EntCustomerStartShift，0 至 31）；不传 / 0 = 不挪，和没有这张小表时完全一致 */
   起算偏移天?: number;
   项目们: readonly 三态项目[];
   /** 成交成立日（调用方存的；成立后永久有效，M-公海-21）；还没成立传 null */

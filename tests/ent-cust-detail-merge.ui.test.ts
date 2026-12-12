@@ -108,7 +108,7 @@ beforeAll(async () => {
       if(当前&&o.只读) 当前.p={...当前.p,能记沟通:false,能放公海:false,能转让:false,能改节点:false,能删:false,关联:当前.p.关联};
       if(当前&&o.删) 当前.p={...当前.p,能删:true};
       // 11-23 项目组卡：一位已邀请没选角色的、一位进了组有角色的；在职里还有两位能邀请
-      if(当前&&o.组员){当前.p={...当前.p,members:[{id:'m1',userId:'u3',name:'刘琛',roleId:null,inviteStatus:'INVITED'},{id:'m2',userId:'u4',name:'欧阳超长名字某某某',roleId:'r1',inviteStatus:'JOINED'}],ownerName:'杜文富'};当前.在职=[{id:'u5',name:'赵六',email:'z@x'},{id:'u6',name:'钱七',email:'q@x'}];当前.角色们=[{id:'r1',name:'技术支持工程师',active:true},{id:'r2',name:'商务',active:true}];if(o.组员==='只看')当前.能改=false;}
+      if(当前&&o.组员){当前.p={...当前.p,members:[{id:'m1',userId:'u3',name:'云舟',roleId:null,inviteStatus:'INVITED'},{id:'m2',userId:'u4',name:'欧阳超长名字某某某',roleId:'r1',inviteStatus:'JOINED'}],ownerName:'白采薇'};当前.在职=[{id:'u5',name:'赵六',email:'z@x'},{id:'u6',name:'钱七',email:'q@x'}];当前.角色们=[{id:'r1',name:'技术支持工程师',active:true},{id:'r2',name:'商务',active:true}];if(o.组员==='只看')当前.能改=false;}
       // D4 审查：缺项小块各条落点——项目上的覆盖（必填、线索验证等）+ 画像卡
       if(当前&&o.项目改) 当前.p={...当前.p,...o.项目改,...(o.项目改.带画像?{画像:{项们:项目画像项.map(x=>({键:x.键,名:字典定义[x.种类].名,多选:x.多选,选项:[...字典定义[x.种类].默认]})),值:{}}}:{})};
       if(当前&&o.领不了) 当前.p={...当前.p,能领取:false,领取不给:'你是原负责人，不能领回'};
@@ -1462,7 +1462,7 @@ for (const 色 of ["light", "dark"] as const) {
         expect(m.组!.选人, 标).toEqual({ 满宽: true, 下一行: true });
         // 这套桩 1280 带名单，右栏约 245 宽：超长名字那一行操作落到下一行；1920 短名字那行一行放得下
         if (w === 1280) expect(m.组!.折行, 标).toContain("欧阳超长名字某某某");
-        if (w === 1920) expect(m.组!.折行, 标).not.toContain("刘琛");
+        if (w === 1920) expect(m.组!.折行, 标).not.toContain("云舟");
         expect(m.横滚, 标).toBe(false);
         expect(errors).toEqual([]);
       } finally { await page.close(); }

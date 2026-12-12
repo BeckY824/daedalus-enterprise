@@ -51,6 +51,8 @@ import { 读客户复制上一条 } from "@/lib/enterprise/copy-hint";
 import { 客户状态自动, 跟着项目重算 } from "@/lib/enterprise/cust-status-auto-db";
 import { 带待办勾 } from "@/lib/project/carry-tasks";
 import { 勾已开票 } from "@/lib/project/invoiced";
+import { 填结算, 确认结算, 撤销确认结算, 改已开票金额, type 结算填入 } from "@/lib/project/settle-write";
+import { 清看到的 } from "@/lib/project/settle-view";
 import { 标提成已线下结清, 判待判定提成, type 判定选择 } from "@/lib/project/commission-offline";
 import { 切金额待核 } from "@/lib/project/amount-pending";
 import { 核无效原因附件, 需附件的无效原因, 凭证附件编号 } from "@/lib/enterprise/invalid-attach-gate";
@@ -71,6 +73,9 @@ import { 是主渠道入口 } from "@/lib/enterprise/channel-main-core";
 import { 认渠道触点, 渠道触点们, 新建来源还差 } from "@/lib/enterprise/touchpoint";
 import { 指定问题 } from "@/lib/enterprise/assign-eta";
 import { 新建指定方向挡 } from "@/lib/enterprise/assign-direction-pick";
+import { 新建跨线问题, 新建别线问题 } from "@/lib/enterprise/owner-same-line-new";
+import { 客户跨线问题 } from "@/lib/enterprise/owner-same-line";
+import { 标签相反话 } from "@/lib/enterprise/owner-same-line-core";
 import { 记这个项目的自动推进, 客户存了推项目 } from "@/lib/project/auto-advance";
 import { 记新建指定分配 } from "@/lib/enterprise/direct-assign";
 import { 分给你通知, 项目分给你通知, 验证待办通知, 邀请通知, 入组申请通知, 入组申请结果通知, 转项目通知, 卡点发布通知, 项目被删通知, 项目放回公海通知, 市场改分通知 } from "@/lib/enterprise/notice-sources";
@@ -210,6 +215,8 @@ export async function 建档向导(输入: 建档向导输入) {
     let 区域定线 = false;
     /** 市场成员自动分配的分配方向（11-18）：建档时算一次，记业务线、建好再分 都用这一个（审核 11-18 P2-4） */
     let 建档方向: 分配方向 | undefined;
+    /** 自动分配、人没手选分配方向：项目线是按地址 / 电话自动定的（不是创建人选的） */
+    let 自动定线 = false;
     // 企业版新建线索要选渠道或渠道触点（10-26：直接选渠道，不是来源类型；P-渠道-08 起触点也算）
     if (企业版()) {
       if (是占位值(String(input.客户.name ?? ""))) return { ok: false as const, error: 占位名提示("客户名称") };
@@ -242,10 +249,12 @@ export async function 建档向导(输入: 建档向导输入) {
           // 分配方向（11-18）：人在界面上改过就按改的（只认内贸 / 外贸）；没改按 客户区域 → 项目所在地 → 电话 → 本人事业部；都判不出 = 不记线、两条线都算
           const 向 = 认分配方向(input.项目?.分配方向);
           if (!向.ok) return { ok: false as const, error: 向.error };
+          { const 客标 = 认业务线(input.客户.企业资料?.bizLine); if (向.线 && (客标 === "内贸" || 客标 === "外贸") && 客标 !== 向.线) return { ok: false as const, error: 标签相反话(客标) }; } // 1212A-70i：手选方向和客户标的线相反 = 拒，什么都不写
           建档方向 = 向.线 ? { 线: 向.线, 来源: "手动" } : 默认分配方向({
-            客户: input.客户.企业资料 ?? null, 项目: 好.企业.所在地 ?? null, 号们: 向导号们(input), 本人线: await 本人线of(组织, me.id),
+            客户: input.客户.企业资料 ?? null, 项目: 好.企业.所在地 ?? null, 号们: 向导号们(input), 本人线: await 本人线of(组织, me.id), 标签线: input.客户.企业资料?.bizLine,
           });
           好.企业.业务线 = 建档方向.线;
+          自动定线 = !向.线; // 没手选方向：线是按地址 / 电话自动定的，不是创建人选的（下面 70 的项目线判定不拿它拦，和「只建客户」一致）
           // 手动改的存在项目上（Project.assignDir），之后定时到点、超时自动转、列表 / 批量自动分配都认它（审核 11-18 P0-1）
           if (向.线) 好.企业.手选方向 = 向.线;
         } else {
@@ -258,10 +267,18 @@ export async function 建档向导(输入: 建档向导输入) {
         }
       }
     }
+    // 12-13 审后：自动分配、客户标签是「暂不分配」或没标、人没手选分配方向 = 项目线由地址自动定的，只判客户线（客户线是暂不分配 = 不拦），不拿自动定的线拦；明确选了线（客户标签、手选方向）照旧拦
+    // 1212A-70（E-1246-回）：销售、销售管理、条线总管理不能新建别线的客户 / 项目（客户线、项目线都判；没选线时自动带的线也是判的这一个值）
+    {
+      const 别线 = (await 新建别线问题(me.id, input.客户.企业资料?.bizLine, "客户")) ?? (好.企业 && !(自动定线 && !["内贸", "外贸"].includes(String(认业务线(input.客户.企业资料?.bizLine) ?? ""))) ? await 新建别线问题(me.id, 好.企业.业务线, "项目") : null);
+      if (别线) return { ok: false as const, error: 别线 };
+    }
     // 「指定分配 + 指定时间」先建在我名下、到点给 定时.接手人：业务线定好了，同样先核方向（P-转-26，11-20 审查）
     if (企业版() && 定时?.接手人) {
       const 方向不符 = await 新建指定方向挡(me, await 读组织(), 定时.接手人, 好.企业?.业务线);
       if (方向不符) return { ok: false as const, error: 方向不符 };
+      const 跨线 = await 新建跨线问题(me.id, 定时.接手人, 好.企业?.业务线); // 1212A-70：不跨业务线当负责人（指定时间的接手人）
+      if (跨线) return { ok: false as const, error: 跨线 };
     }
     const 负责人 = await prisma.user.findUnique({ where: { id: 好.项目.ownerId }, select: { name: true, active: true } });
     if (!负责人?.active) return { ok: false as const, error: "项目负责人不存在或已停用，请选一位在职成员" };
@@ -279,6 +296,8 @@ export async function 建档向导(输入: 建档向导输入) {
         // 市场成员指定分配也先定方向（P-转-26，11-20 3703 实操）：负责人要在所选方向（业务线内贸 / 外贸）能挑的人里，不然线会记错
         const 方向不符 = await 新建指定方向挡(me, org, 好.项目.ownerId, 好.企业?.业务线);
         if (方向不符) return { ok: false as const, error: 方向不符 };
+        const 跨线 = await 新建跨线问题(me.id, 好.项目.ownerId, 好.企业?.业务线); // 1212A-70：新建时指定给别人，按所选业务线判；自己负责的由 新建别线问题 管（E-1246 已接）
+        if (跨线) return { ok: false as const, error: 跨线 };
         // 市场指定给销售 = 市场首次分配，算转客户（X-18，和自动分配同一条）；其余角色指定给别人，客户留在建的人名下（P-转-03）
         转客户 = 算市场转客户(org, { salesOwnerId: me.id, pool: null }, 好.项目.ownerId);
       }
@@ -321,6 +340,7 @@ export async function 建档向导(输入: 建档向导输入) {
     const 向导 = 向导接着建(me, 好, 建了, 清历史隐藏标记, 记重复标记, async (名, 原) => (await 新项目起点(名, { 原节点: 原 })).node);
     // 企业版客户状态跟着项目算（cust-status-auto-db.ts）：开关事务外读，建好项目后在同一笔事务里算
     const 状态开 = 企 && (await 客户状态自动());
+    const 线组织 = 转客户 ? await 读组织() : null; // 1212A-70i：组织在事务外读好传入
     // 这笔事务只写刚建的这个客户和它名下的东西，放开范围（11-05 bug）：
     // 指定给别人时，客户一建好在我这儿就可能是只读的（市场成员建的、负责人不是我），
     // 后面写「最后跟进时间」、联系号码、客户状态会被范围拦下，整笔回滚
@@ -334,7 +354,14 @@ export async function 建档向导(输入: 建档向导输入) {
       await 向导(tx, customerId);
       await 落市场判定(tx, 市场判.判, { projectId: 建了.projectId!, userId: me.id, at: new Date() });
       // 客户先落在我名下（下面 saveCustomer 那一格）；市场指定给销售才转过去
-      if (转客户) await 转客户给销售(tx, customerId, me.id, 好.项目.ownerId, me.id, 分配?.名 ?? "指定分配");
+      if (转客户) {
+        // 1212A-70i：客户一起转过去，客户的线也要和接手人同线（客户自己选的线可能和项目线不一样；判线和写入同一事务，不过整笔回滚）。
+        // 客户没标线又在市场手里的，按这次项目的线判
+        const 向线 = 好.企业?.业务线 === "内贸" || 好.企业?.业务线 === "外贸" ? 好.企业.业务线 : null;
+        const 客跨线 = await 客户跨线问题(好.项目.ownerId, [customerId], tx, 线组织, undefined, 向线);
+        if (客跨线) throw new 整批超上限(客跨线);
+        await 转客户给销售(tx, customerId, me.id, 好.项目.ownerId, me.id, 分配?.名 ?? "指定分配");
+      }
       // 市场指定给销售：刚建的项目停在潜客培育的进线索验证（审核 11-18，market-assign-node.ts）
       if (转客户) await 市场分配进线索验证(tx, [建了.projectId], 好.项目.ownerId, me.id);
       for (const 号 of 联号) await 记号码(tx, { 刚建的: customerId }, 建了.contactId ?? null, 号);
@@ -489,6 +516,8 @@ async function 只建客户写(me: Awaited<ReturnType<typeof requireUser>>, 输�
     const 渠道不行 = 客户.channelId ? await 新数据渠道不行(String(客户.channelId)) : null;
     if (渠道不行) return { ok: false as const, error: 渠道不行 === "停用" ? "这个渠道不存在或已停用，换一个" : 渠道不行 };
   }
+  // 1212A-70（E-1246-回）：只建客户也不能建别线的客户（客户业务线 = 这一页选的）
+  { const 别线 = await 新建别线问题(me.id, 客户.企业资料?.bizLine, "客户"); if (别线) return { ok: false as const, error: 别线 }; }
   // 绕过口：开关开着的市场成员（项目模式下）没选项目分配方式就交上来 = 没判，直接拒（同 saveCustomer 新建口）
   if (企 && (await 开着()) && !(客户.项目分配 && typeof 客户.项目分配 === "object")) {
     const 要判 = await 市场判定闸(me, undefined, { 分配方式: -1, 下一步已填: false });
@@ -1732,5 +1761,53 @@ export async function 读客户上一条(customerId: string, 内容: string): Pr
   const me = await requireUser();
   try {
     return await 读客户复制上一条(me, customerId, 内容);
+  } catch (e) { return 不在了(e); }
+}
+
+/*
+ * 结算的页面入口（金额第一刀·界面，1212A-67D）：只管登录、刷新；身份、开关、订单阶段、校验、留痕、提成固定 / 退回都在 lib/project/settle-write.ts（C 单）。
+ * 财务是只读管理员，写库的拦已在 settle-write 里包好，这里不用再包。出错回服务端的原句（settle-words.ts），界面原样显示。
+ * 放在这个文件里（不另开文件）：项目详情的 UI 用例都已经按这个文件自动补桩，不用逐个改。
+ */
+/** 填结算（存待确认）：返回 变了 = false 时界面不弹成功 */
+export async function 填项目结算(projectId: string, 填: 结算填入) {
+  try {
+    const me = await requireUser();
+    // 页面必须带「打开时看到的」：没带 = 当对不上（防旧页面、脚本绕过去盖掉别人刚改的），由 填结算 回「填数对不上话」
+    const r = await 填结算({ ...me, name: me.name }, String(projectId ?? ""), { ...填, 看到的: 填?.看到的 ?? ({ 结算金额: Number.NaN } as never) });
+    if (r.ok && r.变了) { 刷新项目(projectId, r.customerId); revalidatePath("/invoicing"); }
+    return r.ok ? { ok: true as const, 变了: r.变了, 状态: r.状态 } : r;
+  } catch (e) { return 不在了(e); }
+}
+
+/** 确认之后改已开票金额（只动这一格，不动确认状态和提成）：看到的 = 页面此刻显示的已开票金额、结算金额，对不上就拒 */
+export async function 改项目已开票金额(projectId: string, 新值: number | null, 看到的: { 已开票金额: number | null; 结算金额: number | null }) {
+  try {
+    const me = await requireUser();
+    const r = await 改已开票金额({ ...me, name: me.name }, String(projectId ?? ""), typeof 新值 === "number" ? 新值 : 新值 === null ? null : Number.NaN, 看到的 ?? ({ 已开票金额: Number.NaN } as never));
+    if (r.ok && r.变了) { 刷新项目(projectId, r.customerId); revalidatePath("/invoicing"); }
+    return r.ok ? { ok: true as const, 变了: r.变了, 状态: r.状态 } : r;
+  } catch (e) { return 不在了(e); }
+}
+
+/** 确认结算：并发第二次点回 变了 = false（不是错误），界面不弹成功 */
+export async function 确认项目结算(projectId: string, 看到的: { 结算金额: number; 币种: string; 底价: number | null; 底价币种?: string | null }) {
+  try {
+    const me = await requireUser();
+    // 页面上看到的结算金额和币种：入参来自客户端，服务端先校验类型和有限数；不合格按没传，由 确认结算 回「数对不上」
+    const 看 = 清看到的(看到的);
+    const r = await 确认结算({ ...me, name: me.name }, String(projectId ?? ""), 看 ?? ({} as { 结算金额: number; 币种: string; 底价: number | null }));
+    if (r.ok && r.变了) { 刷新项目(projectId, r.customerId); revalidatePath("/invoicing"); }
+    return r.ok ? { ok: true as const, 变了: r.变了, 状态: r.状态, 固定了提成: r.固定了提成, 没固定原因: r.没固定原因 } : r;
+  } catch (e) { return 不在了(e); }
+}
+
+/** 撤销确认（只有系统管理员，原因必填）：因这次确认固定的提成一起退回。看到的确认时刻 = 页面上显示的确认时刻（毫秒），和库里不是同一次确认就拒（C 单 撤销确认结算 第四个参数） */
+export async function 撤销项目结算确认(projectId: string, 原因: string, 看到的确认时刻: number) {
+  try {
+    const me = await requireUser();
+    const r = await 撤销确认结算({ ...me, name: me.name }, String(projectId ?? ""), 原因, typeof 看到的确认时刻 === "number" ? 看到的确认时刻 : Number.NaN);
+    if (r.ok && r.变了) { 刷新项目(projectId, r.customerId); revalidatePath("/invoicing"); }
+    return r.ok ? { ok: true as const, 变了: r.变了, 状态: r.状态, 退回提成: r.退回提成 } : r;
   } catch (e) { return 不在了(e); }
 }

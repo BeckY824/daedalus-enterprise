@@ -29,6 +29,7 @@ import { 读公海页 } from "@/lib/enterprise/unified-pool-db";
 import { 公海规则, 进公海关待办尾 } from "@/lib/enterprise/pool-rules";
 import { 历史负责人, 我回避的公海项目, 原负责人挡着, 公海无负责人, 清组员快照 } from "@/lib/project/pool-owner";
 import { 分配公海项目 } from "@/app/(app)/pool/actions";
+import { 补内贸线 } from "./helpers/seed-line";
 
 type 人 = { id: string; name: string; role: string };
 let 老板: 人;
@@ -41,6 +42,7 @@ const 业务角色of: Record<string, string> = { ADMIN: "director", MANAGER: "sa
 async function 造人(email: string, name: string, role: string): Promise<人> {
   const u = await prisma.user.create({ data: { email, name, title: "", role, password: "x" } });
   await prisma.entMember.create({ data: { userId: u.id, bizRole: 业务角色of[role] } });
+  await 补内贸线();
   return { id: u.id, name, role };
 }
 async function 客户(ownerId: string, name = "测试客户") {
@@ -64,6 +66,7 @@ beforeEach(async () => {
   经理 = await 造人("mgr", "经理", "MANAGER");
   乙 = await 造人("yi", "乙", "SALES");
   丙 = await 造人("bing", "丙", "SALES");
+  await 补内贸线();
 });
 afterEach(() => {
   vi.unstubAllEnvs();

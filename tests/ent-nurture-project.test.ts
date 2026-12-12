@@ -23,6 +23,7 @@ import { invalidateSettingsCache } from "@/lib/settings";
 import { saveCustomer, patchCustomer } from "@/app/(app)/customers/actions";
 import { 要补潜客培育, 补潜客培育 } from "@/lib/project/nurture";
 import { 第一个节点 } from "@/lib/project/nodes";
+import { 补内贸线 } from "./helpers/seed-line";
 
 let 销售: string;
 let 序 = 0;
@@ -35,6 +36,7 @@ beforeEach(async () => {
   销售 = (await prisma.user.create({ data: { email: "s@t", name: "销售", role: "SALES", password: "x" } })).id;
   // 11-01 权限只认业务角色：测试员是总管理（才能新建时指定别人当负责人），销售是销售
   await prisma.entMember.createMany({ data: [{ userId: "tester-id", bizRole: "director" }, { userId: 销售, bizRole: "sales" }] });
+  await 补内贸线();
 });
 afterEach(() => vi.unstubAllEnvs());
 afterAll(() => prisma.$disconnect());
