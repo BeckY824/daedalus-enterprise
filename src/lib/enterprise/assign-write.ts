@@ -125,6 +125,7 @@ export async function 还原客户分配(db: 写库, 记: unknown, 只在: reado
 export async function 合并后客户分配(db: 库, A: { id: string; assignWay: string | null; assignLock?: string | null }): Promise<string | null | undefined> {
   if (!分配格可用()) return undefined;
   const 项目们 = await 看全部(() => db.project.findMany({ where: { customerId: A.id, deletedAt: null }, select: { id: true, customerId: true, assignMode: true, createdAt: true } }));
+  if (!项目们.length) return undefined; // 合并后一个项目都没有：保持原值（E-1229 第 3 条）；有项目但分配方式全空才留空（E-1236 五）
   const r = 推导客户分配({ id: A.id, assignWay: A.assignWay, assignLock: A.assignLock }, 项目们);
   if (r.动作 === "改") return r.新;
   if (r.动作 === "项目全空") return 空串(A.assignWay) ? undefined : null;

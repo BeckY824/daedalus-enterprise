@@ -89,7 +89,7 @@ describe("市场交给销售：客户分配空着补「指定分配」，已有�
     const c = await 客户(市场.id);
     const p = await 项目(c, 市场.id);
     const r = 成了(await 以(市场, () => 自动分配线索(p, { 项目: true, 原负责人: 市场.id })));
-    expect(await 分配of(c)).toBe("指定分配");
+    expect(await 分配of(c)).toBeNull(); // 1213A-B4：不再一律补指定分配；这条项目自己没有分配方式，客户保持原值
     expect(await 以(市场, () => 撤销自动分配(p, JSON.parse(JSON.stringify(r.还原))))).toEqual({ ok: true });
     expect(await 分配of(c)).toBeNull();
   });
@@ -108,9 +108,9 @@ describe("市场交给销售：客户分配空着补「指定分配」，已有�
     await 项目(c, 市场.id);
     const r = await 以(市场, () => assignSalesOwner([c], 甲.id, null, undefined, { 说明: "测试原因" }));
     expect(r).toMatchObject({ ok: true, updated: 1 });
-    expect(await 分配of(c)).toBe("指定分配");
+    expect(await 分配of(c)).toBeNull(); // 1213A-B4：项目没有分配方式 = 客户保持原值
     if (!r.ok) throw new Error("没转成");
-    expect(r.带过来?.补分配).toEqual([c]);
+    expect(r.带过来?.补分配).toEqual([]);
     expect(await 以(市场, () => 撤销改负责人(r.原值 ?? [], 甲.id, r.带过来))).toMatchObject({ ok: true, updated: 1 });
     expect(await 分配of(c)).toBeNull();
     expect((await prisma.customer.findUniqueOrThrow({ where: { id: c } })).salesOwnerId).toBe(市场.id);
@@ -137,7 +137,7 @@ describe("市场交给销售：客户分配空着补「指定分配」，已有�
     const p = await 项目(c, 市场.id, { pooledAt: new Date(), phase: "线索" });
     expect(await 以(甲, () => 领取公海项目(甲, p, true))).toEqual({ ok: true });
     expect((await prisma.customer.findUniqueOrThrow({ where: { id: c } })).salesOwnerId).toBe(甲.id);
-    expect(await 分配of(c)).toBe("指定分配");
+    expect(await 分配of(c)).toBeNull(); // 1213A-B4：项目没有分配方式，客户保持原值
   });
 
   it("字典里「指定分配」改了名：写改后的叫法；停用了不写", async () => {
@@ -146,7 +146,7 @@ describe("市场交给销售：客户分配空着补「指定分配」，已有�
     const c = await 客户(市场.id);
     const p = await 项目(c, 市场.id);
     expect(await 以(市场, () => 分配线索({ projectId: p, toUserId: 甲.id, line: "内贸" }))).toEqual({ ok: true });
-    expect(await 分配of(c)).toBe("市场分配");
+    expect(await 分配of(c)).toBeNull(); // 1213A-B4：客户这格不再补字典叫法，跟项目
 
     await prisma.entDictItem.update({ where: { id: "dict-assign-0" }, data: { active: false } });
     const c2 = await 客户(市场.id);
@@ -258,18 +258,18 @@ describe("销售自己建档：记「个人自持」，只补空", () => {
   it("表单里已经选了：不改", async () => {
     const r = await 以(甲, () => saveCustomer(入参(甲.id, { 企业资料: { bizLine: "内贸", assignWay: "指定分配" } })));
     if (!r.ok || !("id" in r)) throw new Error("没建成");
-    expect(await 分配of(r.id as string)).toBe("指定分配");
+    expect(await 分配of(r.id as string)).toBe("个人自持"); // 1213A-B4：新建带的培育项目是个人自持，客户这格只反映项目（表单选的不锁）
   });
 
   it("市场成员建档：不写（交给销售时再补指定分配）", async () => {
     const r = await 以(市场, () => saveCustomer(入参(市场.id)));
     if (!r.ok || !("id" in r)) throw new Error("没建成");
-    expect(await 分配of(r.id as string)).toBeNull();
+    expect(await 分配of(r.id as string)).toBe("暂不分配"); // 1213A-B4：培育项目是暂不分配，客户跟项目
   });
 
-  it("总管理建给别人：不写", async () => {
+  it("总管理建给别人：跟项目", async () => {
     const r = await 以(总管, () => saveCustomer(入参(甲.id)));
     if (!r.ok || !("id" in r)) throw new Error("没建成");
-    expect(await 分配of(r.id as string)).toBeNull();
+    expect(await 分配of(r.id as string)).toBe("指定分配"); // 1213A-B4：培育项目是指定分配，客户跟项目
   });
 });

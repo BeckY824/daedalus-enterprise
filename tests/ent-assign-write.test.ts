@@ -149,6 +149,8 @@ describe("各入口：项目写好以后客户这格跟项目（先红后绿）"
     expect(await 合并后客户分配(prisma, { id: A2, assignWay: "个人自持" })).toBeUndefined();
     const A3 = await 客户("指定分配"); await 项目(A3, 1, "自动分配");
     expect(await 合并后客户分配(prisma, { id: A3, assignWay: "指定分配" })).toBe("自动分配");
+    const A5 = await 客户("指定分配"); // 合并后一个项目都没有：保持原值
+    expect(await 合并后客户分配(prisma, { id: A5, assignWay: "指定分配" })).toBeUndefined();
     const A4 = await 客户(null); await 项目(A4, 1, null);
     expect(await 合并后客户分配(prisma, { id: A4, assignWay: null })).toBeUndefined(); // 本来就空：不动
   });
