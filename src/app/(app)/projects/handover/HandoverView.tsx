@@ -83,7 +83,7 @@ export default function HandoverView({ 人们, 候选, 平均候选 = {}, 平均
             options={人们.map((p) => ({ value: p.id, label: p.name }))}
             aria-label="按离职成员筛"
           />
-          <span className="ho-count">{词.trim() || 成员 ? `${筛后.length} / ${人们.length} 位离职成员` : `${人们.length} 位离职成员`}</span>
+          <span className="ho-count">{词.trim() || 成员 ? `${筛后.length} / ${人们.length} 位` : `${人们.length} 位`}</span>
         </div>
       )}
       {人们.length && !筛后.length ? (
