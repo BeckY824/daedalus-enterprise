@@ -10,7 +10,8 @@ export const 撤销结算动作 = "settle-revoke";
 export const 退出订单结算动作 = "settle-exit";
 /** 撤销确认退回「被更正过的提成」时另留的一条记录（只有系统管理员在操作日志页看得到，不进客户历史变更 / 项目变更记录，不在 结算动作们 里） */
 export const 退回已更正提成动作 = "settle-revoke-commission";
-export const 确认数对不上话 = "页面上的结算金额或币种和库里不一致（刚被别人改过，或页面是旧的），请刷新页面核对后再确认";
+export const 撤销确认对不上话 = "页面上看到的确认已经不是库里现在这一次了（刚被别人撤销或重新确认过，或页面是旧的），请刷新页面核对后再操作";
+export const 确认数对不上话 = "页面上的结算金额、币种或底价和库里不一致（刚被别人改过，或页面是旧的），请刷新页面核对后再确认";
 export const 结算动作们 = [填结算动作, 确认结算动作, 撤销结算动作, 退出订单结算动作] as const;
 export const 是结算动作 = (a: string) => (结算动作们 as readonly string[]).includes(a);
 
@@ -42,7 +43,7 @@ export const 小数位话 = (名: string) => `${名}最多两位小数`;
 export const 提成已固定不能改底价话 = "这个项目的提成已经固定，底价不能再改；要改请系统管理员走「更正实际提成」";
 export const 上线前已固定不能撤话 = "这个项目的提成在结算确认之前就已经固定了，不能撤销确认；要改提成请系统管理员走「更正实际提成」";
 export const 订单预计金额只读话 = "订单阶段预计成交金额只能看，不能改；要改结算金额请财务在「结算」里填";
-export const 订单底价由财务话 = "订单阶段的项目底价由财务在结算里填";
+export const 订单底价由财务话 = "订单阶段的结算底价由财务在结算里填";
 /** 项目合并拦话：「X」结算已确认，不能合并（和「已开票，不能合并」同一个说法） */
 export const 结算已确认不能合并 = (名: string) => `「${名 || "未命名项目"}」结算已确认，不能合并`;
 export function 结算拦合并(p: { name: string; settleStatus?: string | null }): string[] {

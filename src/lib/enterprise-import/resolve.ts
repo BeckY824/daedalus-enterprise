@@ -12,7 +12,7 @@ import { prisma } from "../prisma";
 import { recordAudit, type Actor } from "../audit";
 import { 查完再写 } from "../check-then-write";
 import { 看全部 } from "../team-scope";
-import { 开现场, 落值, 建, 改, 记没写的格, 负责人被异议拦, 读现值, 引用键, 无主客户进公海, 换人带走键, 号码待补, 补号码待补的, 库里样, 冲突说明键, type 现场, type 改的批 } from "./apply";
+import { 开现场, 落值, 建, 改, 记没写的格, 负责人被异议拦, 读现值, 引用键, 无主客户进公海, 换人带走键, 号码待补, 补号码待补的, 库里样, 冲突说明键, 金额没写指纹, type 现场, type 改的批 } from "./apply";
 import { 对照被项目合并改指, 对照已随合并话 } from "../enterprise/project-merge-guard";
 import { 企业版 } from "../enterprise/switch";
 import { 写不进, 规, type 值表 } from "./values";
@@ -204,6 +204,7 @@ export async function 定冲突(冲突Ids: string[], 选: 冲突选择, 用户: 
         const 新上次: 值表 = { ...上次 };
         const 改动: 值表 = {};
         const before: 值表 = {};
+        let 金额没写 = false;
         for (const k of Object.keys(字段)) {
           新上次[k] = 原系统(k);
           // 企业版客户没有电话（E-260）：老冲突里的客户电话采用原系统 = 号记成待补落到主联系人，客户主表不写
@@ -224,6 +225,7 @@ export async function 定冲突(冲突Ids: string[], 选: 冲突选择, 用户: 
           if ("amount" in 上次) 新上次.amount = 上次.amount;
           else delete 新上次.amount;
           await 记没写的格(tx, 批.id, { 实体: e, 外部ID: c.externalId }, 导入订单金额已锁话);
+          金额没写 = true;
         }
         if (Object.keys(改动).length) {
           const 这批: 改的批 = { 批次Id: 批.id, 补培育: !!现.补培育, 操作人: 现.操作人 };
@@ -236,7 +238,7 @@ export async function 定冲突(冲突Ids: string[], 选: 冲突选择, 用户: 
             if (改动.customerId) 碰过.add(String(改动.customerId));
           }
         }
-        await tx.entExternalRef.update({ where: { id: ref.id }, data: { written: J(新上次), batchId: 批.id } });
+        await tx.entExternalRef.update({ where: { id: ref.id }, data: { written: J(新上次), batchId: 批.id, ...(金额没写 ? { fingerprint: 金额没写指纹 } : {}) } });
         await tx.entImportRow.create({
           data: { batchId: 批.id, entity: e, externalId: c.externalId, targetId: c.targetId, kind: "update", before: J(before), written: J(改动), refBefore: J(ref) },
         });

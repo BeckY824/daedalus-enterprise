@@ -217,7 +217,7 @@ export async function 存项目底价(me: 谁, projectId: string, 底价: number
     if (订单底价归财务) {
       if (!能填结算(me, org)) return { ok: false as const, error: 订单底价由财务话 };
     } else if (!能填底价(me, p, org)) return { ok: false as const, error: p.pooledAt ? "这个项目在公海里，先领取再改" : "项目底价由项目负责人填" };
-    const 问题 = 底价问题(底价);
+    const 问题 = 底价问题(底价, 订单底价归财务 ? "结算底价" : "项目底价");
     if (问题) return { ok: false as const, error: 问题 };
     const 值 = 底价 == null ? null : 两位(底价);
     const 有 = await tx.entCommission.findUnique({ where: { projectId: p.id } });
