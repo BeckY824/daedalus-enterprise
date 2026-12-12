@@ -16,9 +16,9 @@ import { useBusiness } from "@/lib/business-client";
 import type { 离职待交接, 交接客户, 交接项目, 等确认 } from "@/lib/enterprise/offboard-handover";
 import { deactivateUser } from "../../settings/actions";
 import { 撤回交接, 改接手人 } from "../../customers/handover-actions";
-import { 交接客户 as 交客户, 交接项目 as 交项目, 交接全部, 交接平均 } from "./actions";
+import { 交接客户 as 交客户, 交接项目 as 交项目, 交接全部, 交接平均, 交接前留别线 } from "./actions";
 import { 平均分配带冷却 } from "@/lib/enterprise/handover-average";
-import { 筛中, 筛选了, type 交接筛选, type 筛选键 } from "@/lib/enterprise/handover-filter";
+import { 业务线中, 业务线取值, 筛中, 筛选了, type 业务线值, type 交接筛选, type 筛选键 } from "@/lib/enterprise/handover-filter";
 import { 超了, 交接沉默筛选天数 } from "@/lib/enterprise/handover-silence-pure";
 import { 企业客户级别 } from "@/lib/enterprise/customer-v2";
 import FilterSelect from "@/components/FilterSelect";
@@ -149,10 +149,23 @@ function PersonCard({ p, 候选: 候选全, 同线, 平均候选, 冷却, 项目
     const 人们 = 候选全.filter((u) => 同线.线成员[线].includes(u.id));
     return { 人们, ...(人们.length ? {} : { 话: 没同线可选话(线) }) };
   };
+  /** E-805 第二阶段：这一页上的筛选（国家 / 省 / 市 / 区 / 级别、业务线，每项可多选），只在本页、刷新就没，不存 */
+  const [筛, set筛] = useState<交接筛选>({});
+  const 筛着 = 筛选了(筛);
+  /** 筛出的客户（没筛 = 全部）；业务线用服务端算好的对象线（说不清 = 未标） */
+  const 筛出 = 筛着 ? p.客户.filter((c) => 筛中(c, 筛) && 业务线中(同线?.行线[`c:${c.id}`], 筛)) : p.客户;
+  /** 1212A-70ui：筛着时「全部交给」只交筛出的客户（项目不动），候选人只按筛出的客户算；没筛按名下全部（客户 + 项目） */
   const 整包候选 = ((): { 人们: 人[]; 话?: string } => {
     if (!同线) return { 人们: 候选全 };
-    const 线们 = new Set([...p.客户.map((c) => 同线.行线[`c:${c.id}`]), ...p.项目.map((x) => 同线.行线[`p:${x.id}`])].filter((x): x is 线名 => !!x));
-    if (线们.size > 1) return { 人们: [], 话: "名下的客户 / 项目有内贸也有外贸，负责人只能是同一条业务线的人：请按单个分别交给各线的同事" };
+    const 客户线们 = (筛着 ? 筛出 : p.客户).map((c) => 同线.行线[`c:${c.id}`]);
+    const 项目线们 = 筛着 ? [] : p.项目.map((x) => 同线.行线[`p:${x.id}`]);
+    const 线们 = new Set([...客户线们, ...项目线们].filter((x): x is 线名 => !!x));
+    if (线们.size > 1) {
+      const 数 = (l: 线名) => 客户线们.filter((x) => x === l).length;
+      const 项目数 = (l: 线名) => 项目线们.filter((x) => x === l).length;
+      const 项目段 = 项目线们.length ? `（另有项目内贸 ${项目数("内贸")} 个、外贸 ${项目数("外贸")} 个）` : "";
+      return { 人们: [], 话: `这批里内贸 ${数("内贸")} 位、外贸 ${数("外贸")} 位${项目段}，请先按业务线筛，再分两次交` };
+    }
     const 线 = [...线们][0];
     if (!线) return { 人们: 候选全 };
     const 人们 = 候选全.filter((u) => 同线.线成员[线].includes(u.id));
@@ -167,26 +180,26 @@ function PersonCard({ p, 候选: 候选全, 同线, 平均候选, 冷却, 项目
   const [平均开, set平均开] = useState(false);
   /** 平均移交里被去掉勾的接手人（默认全勾 = 空） */
   const [去掉, set去掉] = useState<string[]>([]);
-  /** E-805 第二阶段：这一页上的筛选（国家 / 省 / 市 / 区 / 级别，每项可多选），只在本页、刷新就没，不存 */
-  const [筛, set筛] = useState<交接筛选>({});
-  const 筛着 = 筛选了(筛);
   /** 从通知点进来（?focus=<停用同事 id>）：滚到这张卡并高亮；没有这张卡（已交完）就停在看板顶 */
   const 卡Ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (定位) 卡Ref.current?.scrollIntoView({ block: "start", behavior: "smooth" });
   }, [定位]);
+  /** 1212A-70g：发起成了、但有别线项目留在原负责人名下时，卡顶写这一句（回执的 留别线），下一笔开始就清掉 */
+  const [回执, set回执] = useState<string | null>(null);
   const [改, set改] = useState<等确认 | null>(null);
   const [新, set新] = useState<string | undefined>();
   const 名 = (id: string) => 候选.find((u) => u.id === id)?.name ?? "";
 
   /** 成了回 { ok:true }（行里自己变「等 X 确认」/ 回到可交，不弹提示）；没成原因写在卡顶，也回给调用的确认组件 */
-  async function 做(key: string, f: () => Promise<{ ok: true; message?: string } | { ok: false; error: string }>): Promise<{ ok: boolean; error?: string }> {
+  async function 做(key: string, f: () => Promise<{ ok: true; message?: string; 留别线?: number } | { ok: false; error: string }>): Promise<{ ok: boolean; error?: string }> {
     if (忙) return { ok: false, error: "上一笔还在办，稍等" };
     set忙(key);
     set错(null);
+    set回执(null);
     try {
       const r = await f();
-      if (r.ok) { router.refresh(); return { ok: true }; }
+      if (r.ok) { if (r.留别线 && r.message) set回执(r.message); router.refresh(); return { ok: true }; }
       set错(r.error);
       return r;
     } catch {
@@ -198,10 +211,14 @@ function PersonCard({ p, 候选: 候选全, 同线, 平均候选, 冷却, 项目
   }
 
   /** ls.ho.one：选人框挑好人，按钮写明「交给 X」，点了就交；交后这一行变「等 X 确认」 */
-  const 交这行 = (kind: "c" | "p", id: string) => {
+  const 交这行 = async (kind: "c" | "p", id: string) => {
     const to = 选了[`${kind}:${id}`];
     if (!to) return;
-    return 做(`${kind}:${id}`, () => (kind === "c" ? 交客户(p.id, id, to) : 交项目(p.id, id, to)));
+    const 交 = () => 做(`${kind}:${id}`, () => (kind === "c" ? 交客户(p.id, id, to) : 交项目(p.id, id, to)));
+    // 1212A-70g：发起前问服务端「有没有别线项目要留下」；有就先摆出来让人确认，没有（或问不到）= 和原来一样直接交
+    const 留 = await 交接前留别线(p.id, to, kind === "c" ? { 客户: id } : { 项目: id }).catch(() => null);
+    if (!留) return 交();
+    void 问后果({ 题: `交给「${名(to)}」`, 后果: [{ 标: "留在原处", 级: "警", 话: 留.话 }, { 标: "之后", 话: `「${名(to)}」确认后才转过去，确认前还在「${p.name}」名下` }], 是: `交给 ${名(to)}`, 危: false, 做: 交 });
   };
 
   const 改成 = async () => {
@@ -278,7 +295,6 @@ function PersonCard({ p, 候选: 候选全, 同线, 平均候选, 冷却, 项目
   ].filter(Boolean).join("、");
 
   /** E-805 第二阶段：筛出的客户（没筛 = 全部）；「全部交给」「平均移交」筛了只作用于这些，线索 / 渠道 / 挂在别人客户上的不跟着走 */
-  const 筛出 = 筛着 ? p.客户.filter((c) => 筛中(c, 筛)) : p.客户;
   const 筛出话 = 筛着 ? `（筛出 ${筛出.length} 位）` : "";
   const 筛出可交 = 筛出.filter((c) => !c.交接中).length;
   /** E-945 二：「只看超 90 天没有有效沟通」只管下面两张表摆哪些行，不进 筛 / 不传服务端：全部交给、平均移交照旧按上面的 筛出 算 */
@@ -310,8 +326,10 @@ function PersonCard({ p, 候选: 候选全, 同线, 平均候选, 冷却, 项目
   };
 
   /** ls.ho.all：后果框（P-界面-40「全部交给」），分条写清几位客户、几个项目跟着走、业绩还算谁 */
-  const 一键 = () => {
+  const 一键 = async () => {
     if (!全部给) return;
+    // 1212A-70g：发起前问一次别线项目留下的个数（按筛出的这批），有就写进后果；问不到不拦
+    const 留 = await 交接前留别线(p.id, 全部给, 筛着 ? { 全部: true, 筛 } : { 全部: true }).catch(() => null);
     const 段 = 筛着 ? `筛出的 ${筛出可交} 位${b.customer}` : [
       p.客户.length && `${p.客户.length} 位${b.customer}`,
       p.项目.length && `${p.项目.length} 个项目`,
@@ -325,6 +343,7 @@ function PersonCard({ p, 候选: 候选全, 同线, 平均候选, 冷却, 项目
         ...(不动话 ? [{ 标: "这次不动", 话: 不动话 }] : []),
         { 标: "之后", 话: `「${谁}」确认后才转过去，确认前还在「${p.name}」名下` },
         { 标: "不动", 话: `已经签下的业绩、有结局的项目还算在「${p.name}」头上` },
+        ...(留 ? [{ 标: "留在原处", 级: "警" as const, 话: 留.话 }] : []),
       ],
       是: "全部交给",
       危: false,
@@ -345,6 +364,7 @@ function PersonCard({ p, 候选: 候选全, 同线, 平均候选, 冷却, 项目
           <Tag style={{ marginInlineEnd: 0 }}>已离职</Tag>
           {p.交接中 && <Tag color="orange" style={{ marginInlineEnd: 0 }}>交接中</Tag>}
           {错 && <Typography.Text type="danger" role="alert" className="ls-ho-err" title={错}>{错}</Typography.Text>}
+          {回执 && <Typography.Text type="warning" role="status" className="ls-ho-err" data-testid="ho-left-line" title={回执}>{回执}</Typography.Text>}
           <Typography.Text type="secondary" style={{ fontSize: 12, fontWeight: 400, minWidth: 0, maxWidth: 240, ...省略 }} title={p.上级 ?? undefined}>
             直属上级：{p.上级 ?? 空值符}
           </Typography.Text>
@@ -382,6 +402,12 @@ function PersonCard({ p, 候选: 候选全, 同线, 平均候选, 冷却, 项目
               value={筛[k] ?? []} onChange={(v) => set筛((m) => ({ ...m, [k]: v }))}
               options={筛项(k).map((x) => ({ value: x, label: x }))} />
           ))}
+          {/* 1212A-70ui：业务线单选（内贸 / 外贸 / 未标）；按它筛后「全部交给」「平均移交」只动筛出的、接手人只列这条线的 */}
+          {同线 && (
+            <FilterSelect<业务线值 | undefined> allowClear className="ls-ho-filter-s" aria-label="业务线" placeholder="全部业务线"
+              value={筛.业务线} onChange={(v) => set筛((m) => { const { 业务线: _旧, ...余 } = m; return v ? { ...余, 业务线: v } : 余; })}
+              options={业务线取值.map((x) => ({ value: x, label: x }))} />
+          )}
           <Button className="ls-ho-filter-clear" disabled={!筛着} onClick={() => set筛({})}>清空筛选</Button>
         </div>
       )}
@@ -433,7 +459,7 @@ function PersonCard({ p, 候选: 候选全, 同线, 平均候选, 冷却, 项目
             ? (不动话 && ` ${不动话}。`)
             : 其余 && ` 另有 ${其余}不在平均移交里，仍留在 TA 名下，之后可用「全部交给」或逐条交。`}
         </Typography.Paragraph>
-        <Collapse size="small" items={平均候选.map((u) => {
+        <Collapse size="small" items={平均候选.filter((u) => !参与单线 || !同线 || 同线.线成员[参与单线].includes(u.id)).map((u) => {
           const 勾 = !去掉.includes(u.id);
           return {
             key: u.id,

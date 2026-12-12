@@ -67,7 +67,9 @@ export default function TrashTab() {
       const x = await 恢复回收站(r.表, r.id).catch(() => ({ ok: false as const, error: "恢复没能完成，请重试" }));
       if (!x.ok && r.表 === "Project" && x.error.includes("先撤回验证")) return 撤了再恢(r, x.error);
       if (!x.ok) return void 就地.error(x.error);
-      就地.success(`已恢复${叫(r.表)}「${r.名称}」${x.连带 ? `，连同 ${x.连带} 条一起` : ""}`);
+      // 1212A-70g：别线项目不跟客户走时，服务端回了原因（说明），原样写在提示里（提醒调，多停几秒）
+      const 说明 = "说明" in x && typeof x.说明 === "string" ? x.说明 : "";
+      (说明 ? 就地.warning : 就地.success)(`已恢复${叫(r.表)}「${r.名称}」${x.连带 ? `，连同 ${x.连带} 条一起` : ""}${说明 ? `；${说明}` : ""}`);
       await 拉();
     } finally {
       set忙(null);

@@ -5,6 +5,7 @@
  * 点了也没有写入：真转 / 真分时服务端各入口仍然各自拦跨线。
  */
 import { requireUser } from "@/lib/auth";
+import { 批客户标签线数 } from "@/lib/enterprise/owner-same-line";
 import { 同线可选人, type 同线可选 } from "@/lib/enterprise/owner-same-line-pick";
 
 const 最多 = 2000;
@@ -13,4 +14,10 @@ const 串们 = (x: unknown): string[] => (Array.isArray(x) ? x.filter((v): v is 
 export async function 取同线可选人(范围: { 客户?: string[]; 项目?: string[] }): Promise<同线可选> {
   await requireUser();
   return 同线可选人({ 客户: 串们(范围?.客户), 项目: 串们(范围?.项目) });
+}
+
+/** 1212A-70g：转让框跨页全选时，打开取一次选中客户自己标的业务线各几位（只读、只返回两个数）；手选方向和标签相反的限制按它算 */
+export async function 取标签线数(客户ids: string[]): Promise<{ 内贸: number; 外贸: number }> {
+  await requireUser();
+  return 批客户标签线数(串们(客户ids));
 }
