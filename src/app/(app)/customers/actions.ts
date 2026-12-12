@@ -40,6 +40,8 @@ import { notify } from "@/lib/enterprise/notify";
 import { 唯一负责人, 不能当负责人, 不能接收 } from "@/lib/owners";
 import { 接收方式of } from "@/lib/enterprise/receive-self";
 import { 客户分出后只能销售 } from "@/lib/enterprise/owner-sales-only";
+import { 客户跨线问题 } from "@/lib/enterprise/owner-same-line";
+import { 新建跨线问题 } from "@/lib/enterprise/owner-same-line-new";
 import { getBusiness } from "@/lib/business";
 import { 写签约金额, 带币种, 商机币种, 签约币种, 签约金额, 签约合计 } from "@/lib/money-db";
 import { 金额 as 显示金额, 是币种, 规整币种 } from "@/lib/currency";
@@ -762,6 +764,8 @@ export async function saveCustomer(input: CustomerInput, 接着?: unknown, 入�
     if (不行) return { ok: false, error: 不行 };
     // T-0226：已分出的客户负责人只能是销售（编辑客户换负责人）
     if (改前) { const 非销售 = await 客户分出后只能销售(salesOwnerId, [改前.id]); if (非销售) return { ok: false, error: 非销售 }; }
+    // 1212A-70：不跨业务线当负责人（改负责人按库里这位客户的线；新建给别人按表单选的业务线；新建自己名下的另待 E-1246，先留入口不接）
+    { const 跨线 = 改前 ? await 客户跨线问题(salesOwnerId, [改前.id]) : await 新建跨线问题(me.id, salesOwnerId, 企资料.bizLine); if (跨线) return { ok: false, error: 跨线 }; }
     // E-926 二：公海转回冷却（先回收暂停、再冷却）
     if (改前) { const 冷却满 = await 客户冷却问题([改前.id], salesOwnerId, me.id); if (冷却满) return { ok: false, error: 冷却满 }; }
   }
@@ -1515,6 +1519,9 @@ async function assignSalesOwner内(ids: string[], salesOwnerId: string, 原因?:
   // T-0226：已分出的客户负责人只能是销售（批量转让 / 单个转让 / 客户页转让都走这里）
   const 非销售 = await 客户分出后只能销售(salesOwnerId, ids);
   if (非销售) return { ok: false, error: 非销售 };
+  // 1212A-70：不跨业务线当负责人（批量 / 单个 / 客户页转让、申请移交发起都走这里；确认那一刻在 handover-actions 再判）
+  const 跨线 = await 客户跨线问题(salesOwnerId, ids);
+  if (跨线) return { ok: false, error: 跨线 };
   // E-926 二：公海转回冷却（先回收暂停、再冷却）；本人转给原负责人的也算（他被收回过）
   const 冷却满 = await 客户冷却问题(ids, salesOwnerId, me.id);
   if (冷却满) return { ok: false, error: 冷却满 };
@@ -2417,6 +2424,8 @@ export async function patchCustomer(id: string, key: PatchableKey, value: string
     if (不行) return { ok: false, error: 不行 };
     const 非销售 = await 客户分出后只能销售(v, [id]); // T-0226：就地改负责人
     if (非销售) return { ok: false, error: 非销售 };
+    const 跨线 = await 客户跨线问题(v, [id]); // 1212A-70：就地改负责人不跨业务线
+    if (跨线) return { ok: false, error: 跨线 };
     const 冷却满 = await 客户冷却问题([id], v, me.id); // E-926 二：先回收暂停、再冷却
     if (冷却满) return { ok: false, error: 冷却满 };
     const 验 = await 验证中挡([id], v);

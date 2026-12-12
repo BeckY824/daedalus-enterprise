@@ -22,6 +22,7 @@ import { 离职转给接手人, 离职放进公海 } from "@/lib/offboard-move";
 import { 交接卡点 } from "@/lib/project/blocker";
 import { 带走并记下在事务里 } from "@/lib/carry-over-db";
 import { 交接分出后只能销售 } from "@/lib/enterprise/owner-sales-only";
+import { 交接跨线问题 } from "@/lib/enterprise/owner-same-line";
 import { 持有上限起点, 整批核上限, 整批或不做 } from "@/lib/project/db";
 import { 查完再写 } from "@/lib/check-then-write";
 import { 客户有验证中线索 } from "@/lib/project/lead-verify-guard";
@@ -297,6 +298,14 @@ export async function 确认交接(id: string): Promise<结果> {
     const 非销售 = await 交接分出后只能销售(me.id, { 客户: 读ids(h.customerIds), 项目: 读ids(h.projectIds), ...(h.kind === "离职" && h.way === "全部" ? { 名下全部: h.fromUserId } : {}) });
     if (非销售) return { ok: false, error: `你现在接不了这笔${h.kind === "离职" ? "离职" : ""}交接（${非销售}）；交接还在等确认，请发起人改接手人或撤回` };
   }
+  // 1212A-70：不跨业务线当负责人——发起后客户 / 项目的线被改了、或接手人的线被改了，在确认这一刻再判；拒了通知发起人，交接留在待确认、线索不丢
+  {
+    const 跨线 = await 交接跨线问题(me.id, { 客户: 读ids(h.customerIds), 项目: 读ids(h.projectIds), ...(h.kind === "离职" && h.way === "全部" ? { 名下全部: h.fromUserId } : {}) });
+    if (跨线) {
+      await notify([...new Set([h.byUserId, h.fromUserId])].filter((u) => u !== me.id), { kind: "交接", title: `${me.name} 现在接不了你发起的${h.kind === "离职" ? "离职交接" : "移交"}（跨业务线）：${跨线}。请改接手人或撤回`, link: "/customers", key: `handover:${h.id}:跨线:${me.id}` }).catch((e) => console.warn("[通知] 跨线拒收没发出：", e));
+      return { ok: false, error: `你现在接不了这笔${h.kind === "离职" ? "离职" : ""}交接（${跨线}）；交接还在等确认，已通知发起人改接手人或撤回` };
+    }
+  }
   // E-926 二：公海转回冷却（先回收暂停、再冷却）：这笔里有被收回过的、冷却期内的，接手人不能是原负责人
   {
     const 经上级 = h.byUserId !== h.fromUserId;
@@ -474,6 +483,10 @@ export async function 改接手人(id: string, toUserId: string): Promise<结果
   { // T-0226：改接手人也核已分出只能给销售
     const 非销售 = await 交接分出后只能销售(toUserId, { 客户: 读ids(h.customerIds), 项目: 读ids(h.projectIds), ...(离职 && h.way === "全部" ? { 名下全部: h.fromUserId } : {}) });
     if (非销售) return { ok: false, error: 非销售 };
+  }
+  { // 1212A-70：改接手人同样不跨业务线
+    const 跨线 = await 交接跨线问题(toUserId, { 客户: 读ids(h.customerIds), 项目: 读ids(h.projectIds), ...(离职 && h.way === "全部" ? { 名下全部: h.fromUserId } : {}) });
+    if (跨线) return { ok: false, error: 跨线 };
   }
   {
     const 经上级 = 离职 || h.byUserId !== h.fromUserId;

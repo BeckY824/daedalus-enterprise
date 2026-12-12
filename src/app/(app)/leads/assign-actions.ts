@@ -6,6 +6,7 @@
  * 企业版只用项目（10-26「线索也要去项目里面作为三阶段」）：分的是线索阶段的项目，传 projectId；老的 Lead 传 leadId，两条路配额、留痕一样。
  * 规则判断（谁能分、能分给谁、算不算数）都在 lib/enterprise/lead-assign.ts 的纯函数里，这里读库、写库、留痕。
  */
+import { 项目分配跨线问题, 自动候选只留同线, 客户跨线问题 } from "@/lib/enterprise/owner-same-line";
 import { 待认领提醒开着, 写待认领提醒开关 } from "@/lib/enterprise/pending-claim-remind";
 import { 市场判定开着, 写市场判定开关 } from "@/lib/enterprise/market-judge";
 import { 市场判定开关key } from "@/lib/enterprise/market-judge-core";
@@ -214,6 +215,17 @@ async function 分给(
     if (客 && (客.customer?.pool || input.公海客户 === "整包")) {
       const 客冷却满 = await 客户冷却问题([客.customerId], input.toUserId, me.id, undefined, true);
       if (客冷却满) return { ok: false, error: 客冷却满 };
+    }
+  }
+  // 1212A-70：不跨业务线当负责人（新线索指定 / 改分 / 公海分配 / 定时到点 / 自动分配的下一位都走这里）。
+  // 没同线候选时自动分配走原来的「分不出去」；这里是手动、定时指定的闸。公海整包带走客户：手动时客户也要同线
+  if (input.projectId !== undefined) {
+    const 跨线 = await 项目分配跨线问题(input.toUserId, input.projectId, input.line, input.自动, prisma, org);
+    if (跨线) return { ok: false, error: 跨线 };
+    if (!input.自动 && input.公海客户 === "整包") {
+      const 客id = (await 看全部(() => prisma.project.findUnique({ where: { id: input.projectId! }, select: { customerId: true } })))?.customerId;
+      const 客跨线 = 客id ? await 客户跨线问题(input.toUserId, [客id], prisma, org) : null;
+      if (客跨线) return { ok: false, error: 客跨线 };
     }
   }
   // 分配方式（10-27，字典「分配方式」前两项的叫法）：事务外读好，记进分配记录和审计
@@ -756,6 +768,8 @@ async function 自动分给(
     人们 = 自动可接(org, 自动候选人们(org, 看.ownerId, line), line, await 读线部门()).filter((id) => !在不进自动分配部门(org, id));
   }
   if (排除?.length) 人们 = 人们.filter((id) => !排除.includes(id));
+  // 1212A-70：自动挑人只在同线的人里挑；项目标了内贸 / 外贸以标签为准，没标按这次定的方向。一个同线的都没有 = 走下面原来的「挑不到人」，不硬塞
+  if (哪条.projectId !== undefined) 人们 = await 自动候选只留同线(人们, 哪条.projectId, line, prisma, org);
   // 公海里的项目自动分配不挑把它放回公海的人（P-公海-04 回避；上级指定分回给他另说，X-67）
   if (看.公海 && 哪条.projectId !== undefined && 原负责人回避()) {
     const 放的人 = await 项目回避人(prisma, 哪条.projectId);

@@ -1,5 +1,6 @@
 "use server";
 
+import { 交接跨线问题 } from "@/lib/enterprise/owner-same-line";
 import { 补来源 } from "@/lib/customer-extra-db";
 
 import { 钉住老签约 } from "@/lib/contract-owner";
@@ -382,6 +383,8 @@ export async function deactivateUser(id: string, transferToId: string, 方式: �
   // T-0226：名下有已分出的客户 / 项目，接收人只能是销售
   const 接收非销售 = await 交接分出后只能销售(transferToId, { 名下全部: id });
   if (接收非销售) return { ok: false as const, error: 接收非销售 };
+  const 接收跨线 = await 交接跨线问题(transferToId, { 名下全部: id }); // 1212A-70：停用交接也不跨业务线，名下两条线都有的请分别交接
+  if (接收跨线) return { ok: false as const, error: 接收跨线 };
   if (await wouldLoseLastAdmin(id)) {
     return {
       ok: false as const,

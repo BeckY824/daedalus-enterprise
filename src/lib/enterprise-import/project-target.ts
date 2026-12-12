@@ -8,6 +8,7 @@
  *   - 原系统的节点名先认 2.0 的节点和结局，再认新版的叫法（旧名 表，草案，待对方确认）
  * 导入只认原系统：节点可以往回走（包括已转商机的退回线索），这一点和手动改节点不同；异常状态导进来没有类别。
  */
+import { 项目跨线问题 } from "@/lib/enterprise/owner-same-line";
 import { 项目分出后只能销售 } from "@/lib/enterprise/owner-sales-only";
 import type { Prisma } from "@/generated/prisma";
 import { 是结局, 本套名, 企业版字典, type 阶段 } from "../project/nodes";
@@ -189,6 +190,8 @@ export async function 改项目(tx: Tx, id: string, 改动: 值表, 现值: 值�
   if (有("ownerId") && 串(改动.ownerId ?? null) && 串(改动.ownerId ?? null) !== 原.ownerId) {
     const 非销售 = await 项目分出后只能销售(串(改动.ownerId ?? null)!, [id], tx);
     if (非销售) throw new 写不进(非销售);
+    const 跨线 = await 项目跨线问题(串(改动.ownerId ?? null)!, [id], tx); // 1212A-70：导入改项目负责人不跨业务线
+    if (跨线) throw new 写不进(跨线);
   }
   const 新负责人 = 串(改动.ownerId ?? null) || 公海无负责人; // 撤回、采用原系统改回「没负责人」是空的，别写成字符串 null
   // 负责人从有到无、从无到有，公海跟着走（11-02）：指定默认负责人再导一遍就出公海，撤回、采用原系统改回没负责人就回公海

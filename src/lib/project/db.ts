@@ -13,6 +13,7 @@ import { prisma, defaultClient } from "../prisma";
 import { 分片, 分段查 } from "../sql-chunk";
 import { 不能当负责人 } from "../owners";
 import { 项目分出后只能销售 } from "./../enterprise/owner-sales-only";
+import { 项目跨线问题 } from "./../enterprise/owner-same-line";
 import { 回收暂停问题, 记回收 } from "@/lib/enterprise/recycle-cap";
 import { 项目冷却问题 } from "@/lib/enterprise/return-cooldown-db";
 import { 查完再写 } from "../check-then-write";
@@ -764,7 +765,7 @@ export async function 改项目(me: 谁, projectId: string, patch: 编辑项目�
     if ("error" in 好) return { ok: false as const, error: 好.error };
     if (好.ownerId !== p.ownerId && !(await 在职(tx, 好.ownerId))) return { ok: false as const, error: "项目负责人不存在或已停用，请选一位在职成员" };
     if (好.ownerId !== p.ownerId) {
-      const 不行 = (await 不能当负责人(好.ownerId)) ?? (await 项目分出后只能销售(好.ownerId, [p.id], tx)); // T-0226：已分出的项目负责人只能是销售
+      const 不行 = (await 不能当负责人(好.ownerId)) ?? (await 项目分出后只能销售(好.ownerId, [p.id], tx)) ?? (await 项目跨线问题(好.ownerId, [p.id], tx, org)); // T-0226：已分出的项目负责人只能是销售；1212A-70：不跨业务线（按库里这个项目的线；同一次又改了业务线的另算，待总控定）
       if (不行) return { ok: false as const, error: 不行 };
     }
     const contactId = patch.contactId === undefined ? p.contactId : patch.contactId || null;

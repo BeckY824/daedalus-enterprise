@@ -23,6 +23,7 @@ import { 公海名打码 } from "@/lib/enterprise/phone-mask";
 export { 离职段 };
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 交接分出后只能销售, 名下有已分出的 } from "@/lib/enterprise/owner-sales-only";
+import { 交接跨线问题, 同线能接的人 } from "@/lib/enterprise/owner-same-line";
 import { 能改后台设置, 只读角色, 公海分不给话, 是总管理, 是销售角色, 没设业务角色, 只看的人, type 谁 } from "@/lib/enterprise/permissions";
 import { 待交接理由 } from "@/lib/enterprise/tri-state-quota";
 import { 差天, 工作日数, 交接挂起超了 } from "@/lib/enterprise/tri-state";
@@ -343,7 +344,7 @@ export async function 交接挡(me: 谁, fromId: string, toId: string, 对象?: 
   if (!(await 能交接(me, fromId))) return "FORBIDDEN";
   if (typeof toId !== "string" || !toId || toId === fromId) return "先选接手人";
   const org = await 权限组织();
-  return 公海分不给话(me, org, toId) ?? (await 回收暂停问题(toId, undefined, "管理员交接")) ?? (await 交接分出后只能销售(toId, 对象?.客户 ? { 客户: [对象.客户] } : 对象?.项目 ? { 项目: [对象.项目] } : { 名下全部: fromId })) ?? (await 发起冷却问题(me, fromId, toId, 对象, 现在));
+  return 公海分不给话(me, org, toId) ?? (await 回收暂停问题(toId, undefined, "管理员交接")) ?? (await 交接分出后只能销售(toId, 对象?.客户 ? { 客户: [对象.客户] } : 对象?.项目 ? { 项目: [对象.项目] } : { 名下全部: fromId })) ?? (await 交接跨线问题(toId, 对象?.客户 ? { 客户: [对象.客户] } : 对象?.项目 ? { 项目: [对象.项目] } : { 名下全部: fromId }, prisma, org)) ?? (await 发起冷却问题(me, fromId, toId, 对象, 现在));
 }
 
 async function 发起冷却问题(me: 谁, fromId: string, toId: string, 对象: 交接对象 | undefined, 现在: Date): Promise<string | null> {
@@ -388,7 +389,9 @@ export async function 平均接手人们(me: 谁, 离职们: readonly string[], 
     const 有分出 = await 名下有已分出的(from); // T-0226：名下有已分出的，接手人只能是销售
     const 冷表 = await 客户冷却表(客户ids, 现在, prisma, undefined, true); // 离职交接都是上级办，经上级
     const 全冷 = (人: string) => 客户ids.length > 0 && 客户ids.every((id) => 冷表.get(id)?.has(人));
-    范围.set(from, [...org.成员.values()].filter((m) => m.managerId === 上 && m.userId !== 上 && m.userId !== from && (!有分出 || 是销售角色(org, m.userId)) && !回收停.has(m.userId) && !全冷(m.userId) && 公海分不给话(me, org, m.userId) === null).map((m) => m.userId));
+    const 先选 = [...org.成员.values()].filter((m) => m.managerId === 上 && m.userId !== 上 && m.userId !== from && (!有分出 || 是销售角色(org, m.userId)) && !回收停.has(m.userId) && !全冷(m.userId) && 公海分不给话(me, org, m.userId) === null).map((m) => m.userId);
+    // 1212A-70：不跨业务线当负责人——平均移交是整包按人头分，只留「整包都同线」的人；名下客户 / 项目两条线都有的，名单为空（交接页说明：请按单个客户 / 项目分别交给各线同事）
+    范围.set(from, await 同线能接的人(先选, { 名下全部: from }));
   }
   const 全 = [...new Set([...范围.values()].flat())];
   const 名 = new Map<string, string>();

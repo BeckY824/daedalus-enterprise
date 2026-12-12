@@ -36,7 +36,7 @@ const ids: Record<string, string> = {};
 
 const 造人 = async (key: string, role: string, bizRole: string): Promise<人> => {
   const u = await prisma.user.create({ data: { email: `${key}@x`, name: key, title: "", role, password: "x" } });
-  await prisma.entMember.create({ data: { userId: u.id, bizRole } });
+  await prisma.entMember.create({ data: { userId: u.id, bizRole, line: "内贸" } }); // 1212A-70：接手人要有业务线，这份用例只测分出后只能销售，统一内贸
   return { id: u.id, name: key, email: `${key}@x`, role, title: "", avatar: null };
 };
 const 以 = <T,>(u: 人, fn: () => Promise<T>): Promise<T> => { mocks.user = { ...u }; 忘掉企业版范围(); return 以谁的身份(u.id, fn); };

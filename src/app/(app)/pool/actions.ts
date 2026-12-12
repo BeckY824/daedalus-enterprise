@@ -10,6 +10,7 @@ import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { 公海分不给 } from "@/lib/owners";
 import { 项目分出后只能销售 } from "@/lib/enterprise/owner-sales-only";
+import { 项目跨线问题 } from "@/lib/enterprise/owner-same-line";
 import { requireUser } from "@/lib/auth";
 import { recordAudit } from "@/lib/audit";
 import { 权限组织 } from "@/lib/enterprise/org";
@@ -177,6 +178,7 @@ async function 分配公海项目内(ids: string[], userId: string, 带待办?: 
   const 们 = 规整ids(ids);
   const 非销售 = await 项目分出后只能销售(给.id, 们, prisma, undefined, true); // T-0226：公海项目分出去负责人只能是销售
   if (非销售) return { ok: false, error: 非销售 };
+  { const 跨线 = await 项目跨线问题(给.id, 们, prisma, org); if (跨线) return { ok: false, error: 跨线 }; } // 1212A-70：不跨业务线当负责人（公海分配）
   // 销管、条线总管理只能分本业务线的（P-公海-07）：混了别线的整批不分
   const 别线 = await 公海按线拦(prisma, me, org, { 项目: 们 }, "分配");
   if (别线) return { ok: false, error: 别线 };

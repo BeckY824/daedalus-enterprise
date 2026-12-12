@@ -23,6 +23,7 @@
  * 企业版客户没有电话（E-260，11-24 客户「客户没有电话这一说法」）：客户主表电话存空串，原系统交来的客户电话落到主联系人（见 号码待补）。
  * 对照表里照旧记原系统的客户电话（三方比对靠它认原系统改没改号）；导入记录里客户那一行记库里真写的（电话空），撤回比对才对得上
  */
+import { 客户跨线问题 } from "@/lib/enterprise/owner-same-line";
 import { 客户分出后只能销售 } from "@/lib/enterprise/owner-sales-only";
 import { revalidatePath } from "next/cache";
 import type { Prisma } from "@/generated/prisma";
@@ -601,6 +602,8 @@ export async function 改(tx: Tx, e: 实体, id: string, 改动: 值表, 现值:
       if (!(await 是占位账号(tx, data.salesOwnerId))) {
         const 非销售 = await 客户分出后只能销售(data.salesOwnerId, [id], tx);
         if (非销售) throw new 写不进(非销售);
+        const 跨线 = await 客户跨线问题(data.salesOwnerId, [id], tx); // 1212A-70：导入改负责人也不跨业务线（没改负责人的行不进这里）
+        if (跨线) throw new 写不进(跨线);
       }
       // 无主客户后来有了负责人（指定默认负责人后再导）就出公海；撤回、采用原系统改回占位账号就回公海。别的原因进公海的不碰
       if (await 是占位账号(tx, data.salesOwnerId)) {

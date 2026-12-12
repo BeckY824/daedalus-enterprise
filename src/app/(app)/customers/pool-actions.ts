@@ -11,6 +11,7 @@ import { revalidatePath } from "next/cache";
 import { prisma, defaultClient } from "@/lib/prisma";
 import { 公海分不给 } from "@/lib/owners";
 import { 客户分出后只能销售, 项目分出后只能销售 } from "@/lib/enterprise/owner-sales-only";
+import { 客户跨线问题, 项目跨线问题 } from "@/lib/enterprise/owner-same-line";
 import { 公海自领问题 } from "@/lib/enterprise/recycle-cap";
 import { 看全部, 虚线只读挡 } from "@/lib/team-scope";
 import { 权限组织 } from "@/lib/enterprise/org";
@@ -659,6 +660,9 @@ async function 分配公海内(ids: string[], userId: string, 带待办?: boolea
   // T-0226：公海里的客户 / 项目一分出去就是已分出，负责人只能是销售
   const 非销售 = (await 客户分出后只能销售(给.id, ids, prisma, undefined, true)) ?? (await 项目分出后只能销售(给.id, 项目们, prisma, undefined, true));
   if (非销售) return { ok: false, error: 非销售 };
+  // 1212A-70：公海分配（指定给某人）不跨业务线当负责人；公海领取（自己领、重复客户领取）本件不拦，仍由 enterprise.pool_by_line 开关管
+  const 跨线 = (await 客户跨线问题(给.id, ids, prisma, org)) ?? (await 项目跨线问题(给.id, 项目们, prisma, org));
+  if (跨线) return { ok: false, error: 跨线 };
   if (!ids.length && !项目们.length) return { ok: true, updated: 0, unchanged: 0, 没权限: 0 };
   // 销管、条线总管理只能分本业务线的（P-公海-07）：混了别线的整批不分
   const 别线 = await 公海按线拦(prisma, me, org, { 客户: ids, 项目: 项目们 }, "分配");

@@ -14,6 +14,7 @@
  * 业务线（A1，11-01 16:1x）：内贸 / 外贸 / 暂不分配三选一，带了分配方式（企业版新弹窗）就必填；没传分配方式的老调用不要求
  * 项目所在地（11-02）：选填，四格 + 详细地址，规整同编辑项目；弹窗按所在地给业务线建议，人确认（提交即确认），服务端不按地址改线
  */
+import { 新建跨线问题 } from "@/lib/enterprise/owner-same-line-new";
 import { 交付结清客户们 } from "@/lib/project/after-sale";
 import { 仅记录用来源, 仅记录用节点 } from "@/lib/project/system-created";
 import { 记沟通要下一步时间 } from "@/lib/project/timeout";
@@ -260,6 +261,8 @@ export async function 给客户建项目(输入: 给客户建项目输入): Prom
     if (指定的人) {
       const 方向不符 = await 新建指定方向挡(me, org, 指定的人, 业务线);
       if (方向不符) return { ok: false, error: 方向不符 };
+      const 跨线 = await 新建跨线问题(me.id, 指定的人, 业务线); // 1212A-70：新建时指定给别人，按所选业务线判
+      if (跨线) return { ok: false, error: 跨线 };
     }
     const 读客户 = (db: Parameters<typeof 转客户给销售>[0]) => 看全部(() => db.customer.findUnique({ where: { id: customerId }, select: { salesOwnerId: true, pool: { select: { customerId: true } } } }));
     const 市场转客户 = 指定给别人 && 算市场转客户(org, await 读客户(prisma), 项目.ownerId);
