@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { App, Button, Modal, Radio } from "antd";
+import { App, Button, Modal, Segmented } from "antd";
 import { InfoTip } from "@/components/SchemeC";
 import { 动作出错话 } from "@/lib/stale-deploy";
 import { 分数范围, 能力们, type 五项分, type 打分方 } from "@/lib/enterprise/skill-score-rules";
@@ -53,7 +53,7 @@ export default function ScoreEditor({ 被评人, 名, 月, 能, 已有 }: {
           {能力们.map(({ 键, 名: 项, 说明 }) => (
             <li key={键} className="ss-edit-row">
               <span className="ss-edit-name">{项}<InfoTip text={说明} label={`${项}说明`} /></span>
-              <Radio.Group optionType="button" size="small" value={草[键]} onChange={(e) => 设草({ ...草, [键]: e.target.value as number })} aria-label={`${项}打分`}
+              <Segmented size="small" value={草[键] ?? 0} onChange={(v) => 设草({ ...草, [键]: Number(v) })} aria-label={`${项}打分`}
                 options={档.map((n) => ({ value: n, label: String(n) }))} />
             </li>
           ))}
