@@ -61,6 +61,7 @@ import { 清授权缓存 } from "@/lib/enterprise/credit-meter";
 import { 生成战前速览, 校验速览, 抹联系方式 } from "@/lib/agent/prebrief";
 import type { 授权, 授权状态 } from "@/lib/license";
 import { 注入授权读取, 注入开关读取 } from "@/lib/capability";
+import { invalidateSettingsCache } from "@/lib/settings";
 
 const 甲 = "pb_xs_a";
 const 乙 = "pb_xs_b";
@@ -663,11 +664,13 @@ describe("1213A 审后修：花钱闸、计划口径、痛点藏、回避取法�
     expect(剧本.提示词们[0]).toContain("编的痛点：担心交期");
     await raw.setting.upsert({ where: { key: 规则.字段权限.key }, update: { value: "true" }, create: { key: 规则.字段权限.key, value: "true" } });
     await raw.setting.upsert({ where: { key: 字段权限key }, update: { value: JSON.stringify({ 痛点标注: { sales: "藏" } }) }, create: { key: 字段权限key, value: JSON.stringify({ 痛点标注: { sales: "藏" } }) } });
+    invalidateSettingsCache();
     忘掉企业版范围();
     await raw.setting.deleteMany({ where: { key: { startsWith: "ai-card-" } } });
     await 生成战前速览({ projectId: 项目 }, 甲, { 授权状态: 非计量态(), 现在: 现 });
     expect(剧本.提示词们[1]).not.toContain("编的痛点");
     await raw.setting.deleteMany({ where: { key: { in: [规则.字段权限.key, 字段权限key] } } });
+    invalidateSettingsCache();
     忘掉企业版范围();
     await raw.project.update({ where: { id: 项目 }, data: { painPoints: null } });
   });
