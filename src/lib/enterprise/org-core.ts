@@ -265,6 +265,45 @@ export const 实线下属 = (org: 组织, 我: string, 层数 = Infinity) => 下
 export const 虚线下属 = (org: 组织, 我: string, 层数 = Infinity) => 下属(org, 虚线上级of, 我, 层数);
 
 /**
+ * 全部下级（上下级第一步「只改看」，E-1228）：从我出发，实线边、虚线边混着走、不限层数，成环不转圈。
+ * - 实线：只顺直属上级链往下（同 实线下属）；**写范围只认它**，不放大
+ * - 经虚线：路上至少走过一条虚线边才到得了的人（含「实线下属的虚线下属」「虚线下属的实线下属的虚线下属」……）；
+ *   和 实线 可以重叠（同一个人既在实线链上、又被虚线管着，按虚线算，不按业务线滤，同原来）。
+ * 「看」的范围 = 实线（按线滤）∪ 经虚线；「改」不用这个函数。结果都不含自己。
+ */
+export function 全部下级(org: 组织, 我: string): { 实线: Set<string>; 经虚线: Set<string> } {
+  const 实 = new Map<string, string[]>();
+  const 虚 = new Map<string, string[]>();
+  for (const id of org.成员.keys()) {
+    const a = 直属上级of(org, id);
+    if (a) 实.set(a, [...(实.get(a) ?? []), id]);
+    const d = 虚线上级of(org, id);
+    if (d) 虚.set(d, [...(虚.get(d) ?? []), id]);
+  }
+  const 走 = (起点: Iterable<string>, 边们: Map<string, string[]>[], 禁?: string): Set<string> => {
+    const 见过 = new Set<string>(起点);
+    let 这层 = [...见过];
+    while (这层.length) {
+      const 下层: string[] = [];
+      for (const a of 这层) for (const 边 of 边们) for (const b of 边.get(a) ?? []) if (b !== 禁 && !见过.has(b)) { 见过.add(b); 下层.push(b); }
+      这层 = 下层;
+    }
+    return 见过;
+  };
+  const 实线 = 走([我], [实]);
+  实线.delete(我);
+  // 任何边都能走到的人 = 虚线边的合法起点；从它们的虚线下属出发，再混着往下走
+  const 全 = 走([我], [实, 虚]);
+  const 虚起点 = new Set<string>();
+  for (const a of 全) for (const b of 虚.get(a) ?? []) 虚起点.add(b);
+  // 虚线上级同时是自己的实线下属（设置页不拦这种环）时，自己会成虚线起点、把全部实线下属都带成「经虚线」：走之前排除自己，途中也不再回到自己
+  虚起点.delete(我);
+  const 经虚线 = 走(虚起点, [实, 虚], 我);
+  经虚线.delete(我);
+  return { 实线, 经虚线 };
+}
+
+/**
  * 企业版管理员类别（10-24）：销售管理 / 市场管理 / 总管理员；别的角色 = 不是管理员。
  * 11-01 晚拆开：总管理员只有 director；admin（管理员）单列一类「管理员」= 看全部、只读（lib/enterprise/permissions.ts 只读角色），
  * 所以问「能不能改」时 .has("总管理员") 不再放 admin 进来

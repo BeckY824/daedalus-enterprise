@@ -35,7 +35,7 @@ import { 是只读角色们, 是兼教练们, 是兼管理员们, type 业务角
 import { 项目业务线 } from "./assign-line";
 import { 本线放开看得到 } from "./await-assign-open";
 import { 按线的线, 按线范围of, 条线范围of, 本线的项目 } from "./line-viewer";
-import { 实线下属, 虚线下属, 是系统管理员of, type 组织 } from "./org-core";
+import { 实线下属, 虚线下属, 全部下级, 是系统管理员of, type 组织 } from "./org-core";
 import { 企业版 } from "./switch";
 import { 新功能开着 } from "@/lib/new-feature-gate";
 import { 查动作放行, 策略表开关, type 动作能力名 } from "./policy-table";
@@ -230,11 +230,11 @@ export function 业务线放行(org: 组织, 我: string, p: { ownerId: string }
   return !线 || 线 === 我线;
 }
 
-/** 只看：实线下属（业务线对得上）+ 虚线下属（虚线只能看，D-39；虚线是专门跨线配的，不按业务线滤） */
+/** 只看：实线下属（业务线对得上）+ 经虚线到的人（虚线下属及混合链，只能看，D-39 / E-1228；虚线是专门跨线配的，不按业务线滤） */
 export function 看得到下属的(org: 组织, 我: string, ownerId: string): boolean {
-  if (实线下属(org, 我).has(ownerId) && 业务线放行(org, 我, { ownerId })) return true;
-  for (const d of 虚线下属(org, 我)) if (d === ownerId || 实线下属(org, d).has(ownerId)) return true;
-  return false;
+  const 下级 = 全部下级(org, 我);
+  // 经虚线 含混合链（实线下属的虚线下属等，E-1228）；只管「看」，改 / 转让不用它
+  return (下级.实线.has(ownerId) && 业务线放行(org, 我, { ownerId })) || 下级.经虚线.has(ownerId);
 }
 
 /** 看：项目详情、列表里露不露 */
@@ -332,7 +332,7 @@ export function 能转让项目(me: 谁, p: 权限项目, org: 组织 | null): b
 function 能转让名下(me: 谁, ownerId: string, org: 组织): boolean {
   if (ownerId === me.id) return 能转出自己的(me, org);
   if (实线下属(org, me.id, 1).has(ownerId) && 业务线放行(org, me.id, { ownerId })) return true;
-  return !!条线范围of(org, me.id)?.人们.includes(ownerId);
+  return !!条线范围of(org, me.id)?.写人们.includes(ownerId);
 }
 
 /** 负责人转出自己的（同 能转让项目 的负责人本人）：销售、销管、渠运、市管（11-03 反馈 7；11-05 客户：市场管理可以当负责人）、

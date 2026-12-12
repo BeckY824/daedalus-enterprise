@@ -5,7 +5,7 @@
  * 本线 = 条线总管理（line-viewer.ts 条线的线）看本线成员的；组员 = 我以组员身份加入了挂在这位客户上的项目（team-scope.ts 组员的客户）。
  * 判不出（市场成员相关、只看某人等）就说中性的「X 负责的客户」，不另造一套权限判断。
  */
-import { 实线下属, 虚线下属, type 组织 } from "./org-core";
+import { 实线下属, 全部下级, type 组织 } from "./org-core";
 import { 条线的线, 按线范围of } from "./line-viewer";
 import { 组织范围of, 虚线只读话, 组员只读话, 创建人只读话, 创建人或同事只读话 } from "./visibility";
 import { 只看某人话 } from "./permissions";
@@ -29,8 +29,7 @@ export function 只读原因of(org: 组织, 我: string, ownerId: string | null,
 
 /** 虚线下属和他们的实线下属（同 组织范围of 里虚线那一圈） */
 function 在虚线链(org: 组织, 我: string, ownerId: string): boolean {
-  for (const d of 虚线下属(org, 我)) if (d === ownerId || 实线下属(org, d).has(ownerId)) return true;
-  return false;
+  return 全部下级(org, 我).经虚线.has(ownerId);
 }
 
 /** 中性说法：服务端那句（话）是给整个人的，说的原因和这位客户对不上时用它 */

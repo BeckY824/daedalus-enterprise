@@ -6,7 +6,7 @@ import { hasVisibleText } from "@/lib/form-validation";
 import { 不在了 } from "@/lib/not-there";
 import { revalidatePath } from "next/cache";
 import { prisma, defaultClient } from "@/lib/prisma";
-import { 只读客户, 只读话, 读的我, 看全部, 同事的客户 } from "@/lib/team-scope";
+import { 只读客户, 只读话, 读的我, 看全部, 同事的客户, 教练可建项目 } from "@/lib/team-scope";
 import type { Prisma } from "@/generated/prisma";
 import { requireUser } from "@/lib/auth";
 import { FOLLOW_TYPES, FOLLOW_RECORD_STATUSES } from "@/lib/constants";
@@ -559,7 +559,7 @@ export async function 沟通可选项目(customerId: string, 计划id?: string |
     const 计划还能记 = !!计划项目 && 们.售后.some((x) => x.id === 计划项目);
     // 判定（F-052）：无意义沟通开关和占位词表，框里那一行提示用（首页 AI 卡不另调动作）
     return {
-      ok: true, 项目们: 们.可记, 能建项目: 能给客户建项目(me, await 权限组织(), await 同事的客户(defaultClient, customerId)), 判定, 售后: 们.售后,
+      ok: true, 项目们: 们.可记, 能建项目: 能给客户建项目(me, await 权限组织(), (await 同事的客户(defaultClient, customerId)) && !(await 教练可建项目(defaultClient, customerId))), 判定, 售后: 们.售后,
       ...(计划还能记 ? { 计划售后项目: 计划项目! } : 计划项目 ? { 售后计划失效: true as const } : {}),
     };
   } catch (e) { return 不在了(e); }

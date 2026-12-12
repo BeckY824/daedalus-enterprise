@@ -41,7 +41,7 @@ import { 客户来源线索 } from "@/lib/customer-lead-origin";
 import { 取档案 } from "@/lib/customer-extra-db";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 在推项目条件 } from "@/lib/project/active";
-import { 只读客户, 看全部, 只读话, 组员的客户, 仅创建人看得到的 } from "@/lib/team-scope";
+import { 只读客户, 看全部, 只读话, 组员的客户, 仅创建人看得到的, 教练可建项目 } from "@/lib/team-scope";
 import { 只读原因of, 只读横幅 } from "@/lib/enterprise/readonly-reason";
 import { 创建人只读话, 创建人或同事只读话, 虚线只读话 } from "@/lib/enterprise/visibility";
 import { getBusiness } from "@/lib/business";
@@ -470,7 +470,7 @@ export default async function CustomerDetailPage({
         && !(await 公海别线的(prisma, me, 组织, { 客户: [customer.id] })).客户.length ? 恢复有效客户 : undefined}
       // 无效客户上有还在等的恢复申请、我是收到申请的系统管理员：摆「驳回申请」（E-599 二）
       驳回申请={企 && !!customer.pool && !!customer.poolInvalidAt && 系统管理员们(await 读组织()).includes(me.id) && await 有待驳回申请(customer.id) ? 驳回恢复申请 : undefined}
-      能新建项目={!企 || 能给客户建项目(me, 组织, !!只读)}
+      能新建项目={!企 || 能给客户建项目(me, 组织, !!只读 && !(await 教练可建项目(defaultClient, customer.id)))}
       能改沟通={可改沟通}
       能删沟通={可删沟通}
       客户状态选项={客户状态选项}

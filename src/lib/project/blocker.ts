@@ -25,10 +25,10 @@ import { 看全部 } from "../team-scope";
 import { getSetting, setSetting } from "../settings";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 视图中跳过 } from "@/lib/enterprise/view-as";
-import { 读组织, 直属上级of, 实线下属, 虚线下属, 拆角色, type 组织 } from "@/lib/enterprise/org";
+import { 读组织, 直属上级of, 全部下级, 实线下属, 虚线下属, 拆角色, type 组织 } from "@/lib/enterprise/org";
 import type { 业务角色 } from "@/lib/sync/dept-policy";
 import { 公海名打码, 在公海的客户们 } from "@/lib/enterprise/phone-mask";
-import { 原负责人回避, 项目回避人, 不回避条件 } from "./pool-owner";
+import { 原负责人回避, 项目回避人, 项目回避人们, 不回避条件 } from "./pool-owner";
 import { 能编辑项目, 业务线放行, 只读按线, 是系统管理员, 只看的人, 只看某人话 } from "@/lib/enterprise/permissions";
 import { 按线范围of, 按线项目 } from "@/lib/enterprise/line-viewer";
 import {
@@ -281,6 +281,10 @@ const 组织of = async (): Promise<组织 | null> => (企业版() ? 读组织() 
 /** 单条判断用：项目在公海、且历史负责人要回避（C-01）时把历史负责人一起带上 */
 async function 相关人(tx: Prisma.TransactionClient, b: 带全的卡点) {
   const 回避人 = b.project.pooledAt !== null && 原负责人回避() ? await 项目回避人(tx, b.projectId) : null;
+  return 相关人of(b, 回避人);
+}
+/** 回避人已经查好（批量时一次查一批）：拼成判断要的那份 */
+function 相关人of(b: 带全的卡点, 回避人: string | null) {
   return {
     creatorId: b.creatorId, ownerId: b.project.ownerId, 在公海: b.project.pooledAt !== null,
     组员们: b.project.members.map((m) => m.userId), 认领人们: b.claims.map((c) => c.userId), 回避人,
@@ -291,7 +295,21 @@ async function 相关人(tx: Prisma.TransactionClient, b: 带全的卡点) {
  * 我凭上级身份能看谁的卡点（不含我自己）：实线下属整条链 + 虚线下属和他们的实线下属。
  * 和 组织范围of 的「读」同一套（11-01：「上级可以看下级。最下级只能看自己」），只是不认账号角色 ADMIN——卡点只认业务角色
  */
-function 我的下属们(org: 组织 | null, 我: string): Set<string> {
+export function 我的下属们(org: 组织 | null, 我: string): Set<string> {
+  if (!org || !org.成员.has(我)) return new Set();
+  const 线上 = (x: string) => 业务线放行(org, 我, { ownerId: x });
+  // 实线按业务线滤；经虚线的全部算、不按业务线滤（E-1226 回信第三条：各处统一不过滤）；混合链（E-1228）一并算
+  const 下级 = 全部下级(org, 我);
+  const 读 = new Set([...[...下级.实线].filter(线上), ...下级.经虚线]);
+  读.delete(我);
+  return 读;
+}
+
+/**
+ * 认领、点完成（写）认的下属：原口径（实线整条链 + 虚线下属和他们的实线下属，虚线也按业务线滤），**不含混合链新增的人**。
+ * E-1228 只改看：看得到卡点 和 认领 / 完成 原来共用 我的下属们，现在拆开——混合链上的人名下的卡点看得到，但认领 / 完成仍按原范围，不放大
+ */
+export function 我的下属们_改(org: 组织 | null, 我: string): Set<string> {
   if (!org || !org.成员.has(我)) return new Set();
   const 线上 = (x: string) => 业务线放行(org, 我, { ownerId: x });
   const 读 = new Set([...实线下属(org, 我)].filter(线上));
@@ -420,7 +438,7 @@ export async function 认领卡点(me: 谁, blockerId: string): Promise<卡点�
   if (!权.能写) return 只读of(org, me);
   return 查完再写((tx) => 看全部(async () => {
     const b = await 拿卡点(tx, blockerId);
-    if (!b || !看得到卡点(me.id, 权, await 相关人(tx, b), 我的下属们(org, me.id))) return 不在了;
+    if (!b || !看得到卡点(me.id, 权, await 相关人(tx, b), 我的下属们_改(org, me.id))) return 不在了;
     if (b.status === "已解决") return { ok: false as const, error: "这个卡点已经解决了，不能再认领" };
     if (b.claims.some((c) => c.userId === me.id)) return { ok: false as const, error: "你已经认领了" };
     await tx.entBlockerClaim.create({ data: { blockerId: b.id, userId: me.id } });
@@ -444,7 +462,7 @@ export async function 完成卡点(
   if (!权.能写) return 只读of(org, me);
   return 查完再写((tx) => 看全部(async () => {
     const b = await 拿卡点(tx, blockerId);
-    if (!b || !看得到卡点(me.id, 权, await 相关人(tx, b), 我的下属们(org, me.id))) return 不在了;
+    if (!b || !看得到卡点(me.id, 权, await 相关人(tx, b), 我的下属们_改(org, me.id))) return 不在了;
     if (b.status === "已解决") return { ok: false as const, error: "这个卡点已经解决了" };
     const 我的 = b.claims.find((c) => c.userId === me.id);
     if (!我的) return { ok: false as const, error: "你没认领这个卡点" };
@@ -636,13 +654,26 @@ async function 名字们(ids: (string | null)[]): Promise<Map<string, string>> {
   return new Map(us.map((u) => [u.id, u.name || u.email]));
 }
 
-async function 成视图(me: 谁, 们: 带全的卡点[], 权: 我的卡点权限): Promise<卡点视图[]> {
+async function 成视图(me: 谁, 们: 带全的卡点[], 权: 我的卡点权限, org: 组织 | null): Promise<卡点视图[]> {
   const 名 = await 名字们(们.flatMap((b) => [b.creatorId, ...b.claims.map((c) => c.userId), ...b.logs.flatMap((l) => [l.userId, l.fromUserId, l.toUserId])]));
   const 公海客户 = await 在公海的客户们(们.map((b) => b.project.customerId));
+  // 认领 / 完成的真入口按 我的下属们_改 判（只改看：看得到不等于能写）；按钮同口径，看得到但不能认领的人不出按钮
+  const 下属改 = 我的下属们_改(org, me.id);
+  const 能写们 = new Set<string>();
+  if (权.能写) {
+    if (权.全部) {
+      // 「可看全部」的人谁的卡点都看得到：不用逐条查回避人，直接都算
+      for (const b of 们) 能写们.add(b.id);
+    } else {
+      // 公海里的卡点要带历史负责人（C-01）：整批一次查，不逐条查（条数涨、查询数不涨）
+      const 回避们 = 原负责人回避() ? await 项目回避人们(prisma, [...new Set(们.filter((b) => b.project.pooledAt !== null).map((b) => b.projectId))]) : new Map<string, string>();
+      for (const b of 们) if (看得到卡点(me.id, 权, 相关人of(b, 回避们.get(b.projectId) ?? null), 下属改)) 能写们.add(b.id);
+    }
+  }
   return 们.map((b) => {
     const 我的 = b.claims.find((c) => c.userId === me.id);
     const 进度 = 会签进度(b.claims);
-    const 开着 = 权.能写 && b.status !== "已解决";
+    const 开着 = 能写们.has(b.id) && b.status !== "已解决";
     return {
       id: b.id, code: b.code, title: 卡点显示名({ title: b.title, type: b.type, 原因们: b.reasons.map((l) => l.reason.name), description: b.description }), 有标题: !!b.title.trim(), projectId: b.projectId, 项目: 公海名打码(b.project.name, b.project.pooledAt !== null || 公海客户.has(b.project.customerId)), followUpId: b.followUpId, phase: b.phase,
       type: b.type, impact: b.impact, 原因们: b.reasons.map((l) => l.reason), description: b.description,
@@ -673,7 +704,7 @@ async function 看得到的(me: 谁, where: Prisma.EntBlockerWhereInput): Promis
   const 范围 = 权.全部 ? {} : await 自己的条件(me.id, org);
   return 看全部(async () => {
     const 们 = await prisma.entBlocker.findMany({ where: { AND: [范围, where] }, include: 卡点带, orderBy: [{ createdAt: "desc" }] });
-    return 成视图(me, 们, 权);
+    return 成视图(me, 们, 权, org);
   });
 }
 
@@ -753,7 +784,7 @@ export async function 卡点看板(me: 谁, f: 看板筛选 = {}): Promise<卡�
       // 项目筛选的下拉：我看得到的卡点挂在哪些项目上（不带项目筛选本身）
       prisma.entBlocker.findMany({ where: 范围, distinct: ["projectId"], select: { project: { select: { id: true, name: true, pooledAt: true, customerId: true } } } }),
     ]);
-    const 视图 = await 成视图(me, [...开着, ...解决了], 权);
+    const 视图 = await 成视图(me, [...开着, ...解决了], 权, org);
     const 项目公海 = await 在公海的客户们(项目们.map((x) => x.project.customerId));
     const 栏: Record<卡点状态, 卡点视图[]> = { 待接受: [], 处理中: [], 已解决: [] };
     for (const v of 视图) (栏[v.status as 卡点状态] ?? 栏.待接受).push(v);
