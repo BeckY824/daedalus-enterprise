@@ -16,7 +16,7 @@ import { 发起身份of } from "@/lib/enterprise/coach-topic";
 import { 按线范围of, 条线范围of } from "@/lib/enterprise/line-viewer";
 import { 只读原因of } from "@/lib/enterprise/readonly-reason";
 import { 复盘负责人of } from "@/lib/project/board-member";
-import { 我的下属们 } from "@/lib/project/blocker";
+import { 我的下属们, 我的下属们_改 } from "@/lib/project/blocker";
 
 process.env.CRM_ENTERPRISE = "1";
 type 成 = { userId: string; deptId: null; bizRole: string; line: string | null; managerId: string | null; dottedManagerId: string | null };
@@ -48,6 +48,18 @@ describe("全部下级：混合闭包", () => {
     expect(排(全部下级(环, "X").实线)).toEqual(["Y"]);
     expect(全部下级(环, "X").经虚线.has("X")).toBe(false);
     expect(排(全部下级(环, "Y").经虚线)).toEqual(["Z"]);
+  });
+  it("虚线上级同时是自己的实线下属（成环）：实线下属不被当成经虚线，看和发主题的范围都不变大", () => {
+    // A -> B（实线），A 的虚线上级设成 B：B ~> A
+    const 环 = 造([员("A", "sales_mgr", { 虚: "B" }), 员("B", "sales", { 实: "A" }), 员("C", "sales", { 实: "A" }), 员("D", "sales", { 虚: "A" })]);
+    const r = 全部下级(环, "A");
+    expect(排(r.实线)).toEqual(["B", "C"]);
+    expect(排(r.经虚线)).toEqual(["D"]);
+    expect(排(我的下属们(环, "A"))).toEqual(["B", "C", "D"]);
+    const 无环 = 造([员("A", "sales_mgr"), 员("B", "sales", { 实: "A" }), 员("C", "sales", { 实: "A" }), 员("D", "sales", { 虚: "A" })]);
+    for (const id of ["B", "C", "D"]) expect([id, 发起身份of({ id: "A" }, 项目(id), 环)]).toEqual([id, 发起身份of({ id: "A" }, 项目(id), 无环)]);
+    expect(发起身份of({ id: "A" }, 项目("B"), 环)).toBe("实线上级");
+    expect(排(全部下级(无环, "A").经虚线)).toEqual(排(r.经虚线));
   });
   it("虚线成环也收得住", () => {
     const 环 = 造([员("X", "sales", { 虚: "Y" }), 员("Y", "sales", { 虚: "X" })]);
@@ -100,12 +112,13 @@ describe("各处读判定一致", () => {
     expect(发起身份of({ id: "A" }, 项目("B"), org)).toBe("实线上级");
     expect(发起身份of({ id: "A" }, 项目("H"), org)).toBeNull();
   });
-  it("卡点我的下属们：实线 + 混合链（卡点里虚线仍按业务线滤，第 5 行待总控定）", () => {
+  it("卡点我的下属们：实线按业务线滤，经虚线的全部算（E-1226：不过滤）；_改 口径不变", () => {
     expect(排(我的下属们(org, "A"))).toEqual(["B", "C", "D", "E", "F", "G"]);
     const o = 造([
       员("A", "sales_mgr", { 线: "内贸" }), 员("B", "sales", { 实: "A", 线: "外贸" }), 员("C", "sales", { 虚: "B", 线: "外贸" }), 员("G", "sales", { 实: "A", 线: "内贸" }),
     ]);
-    expect(排(我的下属们(o, "A"))).toEqual(["G"]);
+    expect(排(我的下属们(o, "A"))).toEqual(["C", "G"]);
+    expect(排(我的下属们_改(o, "A"))).toEqual(["G"]);
   });
   it("只读原因：混合链上的人 = 虚线（横幅），实线下属 = 下属", () => {
     expect(只读原因of(org, "A", "C", false)).toBe("虚线");

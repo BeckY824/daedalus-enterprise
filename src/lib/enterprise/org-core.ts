@@ -280,12 +280,12 @@ export function 全部下级(org: 组织, 我: string): { 实线: Set<string>; �
     const d = 虚线上级of(org, id);
     if (d) 虚.set(d, [...(虚.get(d) ?? []), id]);
   }
-  const 走 = (起点: Iterable<string>, 边们: Map<string, string[]>[]): Set<string> => {
+  const 走 = (起点: Iterable<string>, 边们: Map<string, string[]>[], 禁?: string): Set<string> => {
     const 见过 = new Set<string>(起点);
     let 这层 = [...见过];
     while (这层.length) {
       const 下层: string[] = [];
-      for (const a of 这层) for (const 边 of 边们) for (const b of 边.get(a) ?? []) if (!见过.has(b)) { 见过.add(b); 下层.push(b); }
+      for (const a of 这层) for (const 边 of 边们) for (const b of 边.get(a) ?? []) if (b !== 禁 && !见过.has(b)) { 见过.add(b); 下层.push(b); }
       这层 = 下层;
     }
     return 见过;
@@ -296,7 +296,9 @@ export function 全部下级(org: 组织, 我: string): { 实线: Set<string>; �
   const 全 = 走([我], [实, 虚]);
   const 虚起点 = new Set<string>();
   for (const a of 全) for (const b of 虚.get(a) ?? []) 虚起点.add(b);
-  const 经虚线 = 走(虚起点, [实, 虚]);
+  // 虚线上级同时是自己的实线下属（设置页不拦这种环）时，自己会成虚线起点、把全部实线下属都带成「经虚线」：走之前排除自己，途中也不再回到自己
+  虚起点.delete(我);
+  const 经虚线 = 走(虚起点, [实, 虚], 我);
   经虚线.delete(我);
   return { 实线, 经虚线 };
 }

@@ -294,9 +294,9 @@ async function 相关人(tx: Prisma.TransactionClient, b: 带全的卡点) {
 export function 我的下属们(org: 组织 | null, 我: string): Set<string> {
   if (!org || !org.成员.has(我)) return new Set();
   const 线上 = (x: string) => 业务线放行(org, 我, { ownerId: x });
-  // 虚线也按业务线滤（与列表不同，保持现状，第 5 行口径待总控定）；混合链（E-1228）一并算
+  // 实线按业务线滤；经虚线的全部算、不按业务线滤（E-1226 回信第三条：各处统一不过滤）；混合链（E-1228）一并算
   const 下级 = 全部下级(org, 我);
-  const 读 = new Set([...下级.实线, ...下级.经虚线].filter(线上));
+  const 读 = new Set([...[...下级.实线].filter(线上), ...下级.经虚线]);
   读.delete(我);
   return 读;
 }
@@ -650,13 +650,19 @@ async function 名字们(ids: (string | null)[]): Promise<Map<string, string>> {
   return new Map(us.map((u) => [u.id, u.name || u.email]));
 }
 
-async function 成视图(me: 谁, 们: 带全的卡点[], 权: 我的卡点权限): Promise<卡点视图[]> {
+async function 成视图(me: 谁, 们: 带全的卡点[], 权: 我的卡点权限, org: 组织 | null): Promise<卡点视图[]> {
   const 名 = await 名字们(们.flatMap((b) => [b.creatorId, ...b.claims.map((c) => c.userId), ...b.logs.flatMap((l) => [l.userId, l.fromUserId, l.toUserId])]));
   const 公海客户 = await 在公海的客户们(们.map((b) => b.project.customerId));
+  // 认领 / 完成的真入口按 我的下属们_改 判（只改看：看得到不等于能写）；按钮同口径，看得到但不能认领的人不出按钮
+  const 下属改 = 我的下属们_改(org, me.id);
+  const 能写们 = new Set<string>();
+  if (权.能写) {
+    for (const b of 们) if (看得到卡点(me.id, 权, await 相关人(prisma, b), 下属改)) 能写们.add(b.id);
+  }
   return 们.map((b) => {
     const 我的 = b.claims.find((c) => c.userId === me.id);
     const 进度 = 会签进度(b.claims);
-    const 开着 = 权.能写 && b.status !== "已解决";
+    const 开着 = 能写们.has(b.id) && b.status !== "已解决";
     return {
       id: b.id, code: b.code, title: 卡点显示名({ title: b.title, type: b.type, 原因们: b.reasons.map((l) => l.reason.name), description: b.description }), 有标题: !!b.title.trim(), projectId: b.projectId, 项目: 公海名打码(b.project.name, b.project.pooledAt !== null || 公海客户.has(b.project.customerId)), followUpId: b.followUpId, phase: b.phase,
       type: b.type, impact: b.impact, 原因们: b.reasons.map((l) => l.reason), description: b.description,
@@ -687,7 +693,7 @@ async function 看得到的(me: 谁, where: Prisma.EntBlockerWhereInput): Promis
   const 范围 = 权.全部 ? {} : await 自己的条件(me.id, org);
   return 看全部(async () => {
     const 们 = await prisma.entBlocker.findMany({ where: { AND: [范围, where] }, include: 卡点带, orderBy: [{ createdAt: "desc" }] });
-    return 成视图(me, 们, 权);
+    return 成视图(me, 们, 权, org);
   });
 }
 
@@ -767,7 +773,7 @@ export async function 卡点看板(me: 谁, f: 看板筛选 = {}): Promise<卡�
       // 项目筛选的下拉：我看得到的卡点挂在哪些项目上（不带项目筛选本身）
       prisma.entBlocker.findMany({ where: 范围, distinct: ["projectId"], select: { project: { select: { id: true, name: true, pooledAt: true, customerId: true } } } }),
     ]);
-    const 视图 = await 成视图(me, [...开着, ...解决了], 权);
+    const 视图 = await 成视图(me, [...开着, ...解决了], 权, org);
     const 项目公海 = await 在公海的客户们(项目们.map((x) => x.project.customerId));
     const 栏: Record<卡点状态, 卡点视图[]> = { 待接受: [], 处理中: [], 已解决: [] };
     for (const v of 视图) (栏[v.status as 卡点状态] ?? 栏.待接受).push(v);
