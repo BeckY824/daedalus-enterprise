@@ -3688,9 +3688,9 @@ describe("结算块（财务管理）", () => {
       await 框.getByRole("button", { name: /保\s*存/ }).click();
       await page.locator(".ant-message-success").getByText("已补上结算底价").waitFor();
       await 摆(page, { 结算: { ...已确认, 底价: { 值: 5, 币种: "CNY", 已固定: false } } });
-      expect(await page.getByTestId("proj-settle-addbase").count()).toBe(0);
+      await expect.poll(() => page.getByTestId("proj-settle-addbase").count()).toBe(0); // 摆完要等重画才没有，不能立刻数
       await 摆(page, { 结算: { ...已确认, 底价: { 值: null, 币种: null, 已固定: true } } });
-      expect(await page.getByTestId("proj-settle-addbase").count()).toBe(0);
+      await expect.poll(() => page.getByTestId("proj-settle-addbase").count()).toBe(0); // 摆完要等重画才没有，不能立刻数
       expect(errors).toEqual([]);
     } finally { await page.close(); }
   }, 60_000);
@@ -3847,9 +3847,9 @@ describe("结算块（财务管理）", () => {
       await page.locator(".ant-message-success").getByText("已补上结算底价，提成已按它固定").waitFor();
       // 币种相同且已填的不给；已固定的不给
       await 摆(page, { 结算: { ...币种不同, 底价: { 值: 1000, 币种: "CNY", 已固定: false } } });
-      expect(await page.getByTestId("proj-settle-addbase").count()).toBe(0);
+      await expect.poll(() => page.getByTestId("proj-settle-addbase").count()).toBe(0); // 摆完要等重画才没有，不能立刻数
       await 摆(page, { 结算: { ...币种不同, 底价: { 值: 1000, 币种: "USD", 已固定: true } } });
-      expect(await page.getByTestId("proj-settle-addbase").count()).toBe(0);
+      await expect.poll(() => page.getByTestId("proj-settle-addbase").count()).toBe(0); // 摆完要等重画才没有，不能立刻数
       expect(errors).toEqual([]);
     } finally { await page.close(); }
   }, 60_000);
