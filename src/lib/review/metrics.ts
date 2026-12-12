@@ -15,6 +15,7 @@ import { 排卡点分布 } from "@/lib/project/review-extras";
 import { businessTimeZone } from "@/lib/business-clock";
 import type { 币种合计, 转化, 渠道统计, 统计用投入, 统计用渠道, 统计用项目 } from "@/lib/enterprise/channel-stats";
 import type { 看板, 看板区间, 看板投入, 看板底数, 看板渠道, 看板项目, 周期, 档, 渠道期数 } from "@/lib/enterprise/channel-dash";
+import { 是历史未分店 } from "@/lib/enterprise/channel-main-core";
 import { 合计金额, type 带金额的项目 } from "@/lib/project/order-amount";
 import type { 组织规则 } from "@/lib/project/org-rules";
 import { 本套位置 } from "@/lib/project/nodes";
@@ -414,8 +415,22 @@ export function 低效预警(
   return out.sort((a, b) => b.线索 - a.线索).slice(0, 预警最多);
 }
 
+/**
+ * 低效预警专用的一份（E-1239 / E-1243）：「历史（未分店）」子渠道不进名单、也不进「全员平均」，别的都不动。
+ * 子渠道视图：渠道们里按名字剔；主渠道视图：底要给「并之前已剔历史子渠道」的那份（按主渠道算看板 出的 预警底），主渠道名本身不带子渠道，这里的剔除是空操作。
+ * 全是历史渠道 → 全员两项 null、名单空，不除零
+ */
+function 预警一份(渠道们: readonly 看板渠道[], 底: Record<string, 渠道期数>): 看板["预警"] {
+  const 在 = 渠道们.filter((c) => !是历史未分店(c.name));
+  const 期 = 在.map((c) => 底[c.id] ?? 空期());
+  const 加 = (k: "已判定" | "有效" | "线索" | "起有效" | "起线索" | "起转商机") => 期.reduce((s, d) => s + (d[k] ?? 0), 0);
+  const 线索 = 加("线索"), 已判定数 = 加("已判定");
+  const 分母 = 已判定数 > 0 && 已判定数 >= 线索 * 判够占比 ? "有效线索" : "总线索";
+  return 低效预警(在, 底, { 有效率: 比(加("有效"), 已判定数), 转商机: 比(加("起转商机"), 加(分母 === "有效线索" ? "起有效" : "起线索")) }, 分母);
+}
+
 /** 看板这一屏。同 channel-dash.ts 算看板。线索→商机的分母：已判定够一半改用有效线索，否则用从线索起步的总线索 */
-export function 看板一屏(渠道们: readonly 看板渠道[], 底: Record<string, 渠道期数>, 筛了负责人: boolean): 看板 {
+export function 看板一屏(渠道们: readonly 看板渠道[], 底: Record<string, 渠道期数>, 筛了负责人: boolean, 预警底?: Record<string, 渠道期数>): 看板 {
   const 期 = 渠道们.map((c) => 底[c.id] ?? 空期());
   const 加 = (k: "线索" | "已流失" | "关联线索" | "已转" | "已判定" | "有效" | "商机" | "订单" | "起线索" | "起有效" | "起转商机" | "市场判过" | "市场判合格") => 期.reduce((s, d) => s + (d[k] ?? 0), 0);
   const 线索 = 加("线索"), 已流失 = 加("已流失"), 已判定数 = 加("已判定"), 有效 = 加("有效"), 商机 = 加("商机"), 订单 = 加("订单");
@@ -436,7 +451,7 @@ export function 看板一屏(渠道们: readonly 看板渠道[], 底: Record<str
     转订单: 比(订单, 商机),
     ...产出比(成交, 投入),
     环: 环形(渠道们, 底, 筛了负责人),
-    预警: 低效预警(渠道们, 底, { 有效率, 转商机 }, 分母),
+    预警: 预警一份(渠道们, 预警底 ?? 底),
     榜: 渠道们
       .map((c) => {
         const 名 = 底[c.id]?.名单;

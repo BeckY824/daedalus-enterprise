@@ -124,7 +124,8 @@ export default function ChannelDash({
   // 刚点「自定义」、那一份还在路上：先摆本月 1 号到今天（同服务端默认），数先空着、看板压暗
   const 显段 = 段 ?? 读日期段();
   const 期底 = useMemo(() => (期 === 自定义 ? 底数.自定义 ?? {} : 底数[期]), [期, 底数]);
-  const k = useMemo(() => 算看板(渠道们, 期底, 筛了负责人), [渠道们, 期底, 筛了负责人]);
+  const 预警期底 = useMemo(() => (主看 ? (期 === 自定义 ? 主看.预警底数.自定义 ?? {} : 主看.预警底数[期]) : undefined), [主看, 期]);
+  const k = useMemo(() => 算看板(渠道们, 期底, 筛了负责人, 预警期底), [渠道们, 期底, 筛了负责人, 预警期底]);
   const 起 = 期 === 自定义 ? null : 周期起点(期, new Date());
   const 等自定义 = 期 === 自定义 && 换着;
   /** 改地址栏的 view / from / to，别的参数原样留着；不滚动、不进历史 */
@@ -390,7 +391,7 @@ export default function ChannelDash({
         <div className="chan-dash-cell">
           <div className="chan-dash-h">
             低效渠道预警{预警头数}
-            <Tooltip trigger={["hover", "focus"]} title={`线索不少于 ${预警线索下限} 条，且转商机率或有效率不到全员的一半、或转商机为 0；最多列 3 个，线索多的在前`}>
+            <Tooltip trigger={["hover", "focus"]} title={`线索不少于 ${预警线索下限} 条，且转商机率或有效率不到全员的一半、或转商机为 0；最多列 3 个，线索多的在前；不含历史（未分店）`}>
               <span className="chan-dash-q" tabIndex={0} aria-label="预警规则">?</span>
             </Tooltip>
           </div>
