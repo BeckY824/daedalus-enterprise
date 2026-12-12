@@ -10,6 +10,7 @@
  * 多种身份并存时取并集；来源按「直属 / 下级 / 虚线 / 本线 / 全公司」标一个，直属优先。
  */
 import { 条线范围of, 按线范围of } from "./line-viewer";
+import { 教练范围人们 } from "./coach-scope";
 import { 全部下级, 直属上级of, type 组织 } from "./org-core";
 import { 教练看全部, 能当负责人, 是销售角色, 是系统管理员, 只读角色, 有业务角色, type 谁 } from "./permissions";
 
@@ -31,6 +32,10 @@ export function 我带的人(me: 谁, org: 组织): { id: string; 来源: 带人
   for (const id of 下级.经虚线) 放(id, "虚线");
   const 线 = 条线范围of(org, me.id) ?? 按线范围of(org, me.id);
   if (线) for (const id of 线.人们) 放(id, "本线");
-  else if (是系统管理员(me, org) || 只读角色(me, org) || 教练看全部(me, org)) for (const id of org.成员.keys()) 放(id, "全公司");
+  else if (是系统管理员(me, org) || 只读角色(me, org) || 教练看全部(me, org)) {
+    // 设了「带哪些人」的教练（6.3 教练范围收窄）：能力矩阵 / 我带的人只留名单里的人，不再是全公司；兼销售管理等的，上面下级那几位照留（并集）
+    const 带 = 教练范围人们(org, me.id);
+    for (const id of 带 ?? org.成员.keys()) 放(id, "全公司");
+  }
   return [...出].map(([id, 来源]) => ({ id, 来源 }));
 }

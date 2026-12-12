@@ -34,7 +34,10 @@ import { 按线范围of, 按线项目, 按线客户, 条线范围of, 本线建�
 import { 规则, 开关值开着 } from "./rules";
 import { 市场部门key, 市场成员key, 市场成员们, 市场相关客户, 市场只读话, 规整市场部门 } from "./market";
 import { 视图票, 验视图票, 会话时刻, 切换视图开着 } from "./view-as";
-import { 兼看全部, 教练看全部, 是兼教练, 是兼管理员, 能看全部, 只读角色, 只读话of, 只看的人, 只看某人话, 没设业务角色, 业务线放行 } from "./permissions";
+import { 统计未收窄中 } from "./coach-scope-stats";
+import { 教练范围开关key, 教练范围名单key, 填教练范围, 教练范围人们, 要读已结项转手, 教练结项修正 } from "./coach-scope";
+import { 读已结项转手 } from "./coach-scope-closed";
+import { 兼看全部, 兼读全部, 教练看全部, 是兼教练, 是兼管理员, 能看全部, 只读角色, 只读话of, 只看的人, 只看某人话, 没设业务角色, 业务线放行 } from "./permissions";
 import { 客户单, 项目单, 单已合并 } from "./merge-kinds";
 import { 读纪元, 加纪元 } from "./scope-epoch";
 import { 本线放开的线, 本线放开条件 } from "./await-assign-open";
@@ -70,7 +73,7 @@ const 只看公海: 限定 = { 我: ["__无"], 互看: false, 别人的: new Set
  * 算范围（纯函数，测试直接用）：null = 看全部。
  * 写 = 自己 + 实线下属；读 = 写 + 每个虚线下属和他的实线下属。读比写多才带 读，不然和普通限定一样
  */
-export function 组织范围of(org: 组织, _账号角色: string | null, 我: string): { 写: string[]; 读?: string[] } | null {
+export function 组织范围of(org: 组织, _账号角色: string | null, 我: string): { 写: string[]; 读?: string[]; /** 只因教练名单才多出来的人（不含原范围里本来就有的）：待办 / 计划 / 卡点那几处教练部分另判（team-scope.ts） */ 教练名单?: string[] } | null {
   // 管理员设了业务线：看这条线的成员和下属（看板、复盘的选人框也从这里来），写在 加上限定 那边全拒
   // 兼管理员（P-角色-02）设了业务线的不走这一支（写不是只有自己）：按所兼角色走普通路径，读另并入 本线的人们
   const 按线 = 按线范围of(org, 我);
@@ -94,11 +97,18 @@ export function 组织范围of(org: 组织, _账号角色: string | null, 我: s
   // 只看——接手走离职交接（P-转-14）。分配候选、接手人、下拉照旧只认在职的（org.成员）
   for (const [离职, 上] of org.离职上级 ?? []) if (写.has(上)) 读.add(离职);
   // 兼教练（E-821）：教练给的看全部——所有人名下的都读得到（只读，写仍只有上面那一圈）；停用的人名下的在 算 里按全部账号补
-  if (兼看全部({ id: 我 }, org)) {
+  // 设了名单的教练（6.3 教练范围收窄）：读只并入名单里的人，不再是所有人；管理员那一半（管理员看全部）不动
+  if (兼读全部({ id: 我 }, org)) {
     for (const x of org.成员.keys()) 读.add(x);
     for (const x of org.离职上级?.keys() ?? []) 读.add(x);
   }
-  return 读.size > 写.size ? { 写: [...写], 读: [...读] } : { 写: [...写] };
+  const 教练只因名单: string[] = [];
+  for (const x of 教练范围人们(org, 我) ?? []) {
+    if (!读.has(x)) 教练只因名单.push(x);
+    读.add(x);
+  }
+  const 带名单 = 教练只因名单.length ? { 教练名单: 教练只因名单 } : {};
+  return 读.size > 写.size ? { 写: [...写], 读: [...读], ...带名单 } : { 写: [...写] };
 }
 
 /**
@@ -110,14 +120,15 @@ export function 回显可见(org: 组织, 我: string, id: string, 规则开着:
   if (!id || id === 我) return true;
   if (只读角色({ id: 我 }, org)) {
     const 线 = 按线范围of(org, 我);
-    return 线 ? 线.人们.includes(id) : true;
+    const 带 = 教练范围人们(org, 我);
+    return 线 ? 线.人们.includes(id) : 带 ? 带.has(id) : true;
   }
   const 目标 = 只看的人(org, 我);
   if (目标) return id === 目标;
   if (!规则开着) return !没设业务角色(org, 我);
   const 范围 = 组织范围of(org, null, 我);
   if (!范围) return true;
-  if (兼看全部({ id: 我 }, org)) return true;
+  if (兼读全部({ id: 我 }, org)) return true;
   if ((范围.读 ?? 范围.写).includes(id)) return true;
   return 市场的人(org, 我, 管理员类别们of(org, 我).has("市场管理"), undefined, undefined).includes(id);
 }
@@ -210,22 +221,31 @@ async function 是谁(): Promise<{ 钥: string; id: string | null } | "无请求
 export async function 企业版范围(db: PrismaClient): Promise<限定 | null> {
   const 人 = await 是谁();
   if (人 === "无请求") return null;
-  const 纪 = 对纪元();
-  const 现 = 缓存().get(人.钥);
-  if (现 && 现.纪 === 纪 && 现.到 > Date.now()) return 现.值;
-  if (现 && 现.纪 === 纪) {
-    void 认一次(db, 人.钥, 人.id, 纪).catch(() => {});
-    return 现.值;
-  }
-  return 认一次(db, 人.钥, 人.id, 纪);
+  // 统计按未收窄范围算（coach-scope-stats.ts）：先取平时那份；他没在收窄中（开关关着、不是教练、总管理）就直接用，不多算一遍范围；
+  // 只有收窄中的教练才另算「不套名单」那一份，缓存键另加后缀、不和收窄的混（A4）
+  const 常 = await 取范围(db, 人, false);
+  if (!统计未收窄中() || !常 || !常.教练收窄) return 常;
+  return 取范围(db, 人, true);
 }
 
-function 认一次(db: PrismaClient, 钥: string, id: string | null, 纪: number): Promise<限定 | null> {
+async function 取范围(db: PrismaClient, 人: { 钥: string; id: string | null }, 统计: boolean): Promise<限定 | null> {
+  const 纪 = 对纪元();
+  const 钥 = 统计 ? `${人.钥}:统计` : 人.钥;
+  const 现 = 缓存().get(钥);
+  if (现 && 现.纪 === 纪 && 现.到 > Date.now()) return 现.值;
+  if (现 && 现.纪 === 纪) {
+    void 认一次(db, 钥, 人.id, 纪, 统计).catch(() => {});
+    return 现.值;
+  }
+  return 认一次(db, 钥, 人.id, 纪, 统计);
+}
+
+function 认一次(db: PrismaClient, 钥: string, id: string | null, 纪: number, 统计 = false): Promise<限定 | null> {
   const 在跑 = 刷新中().get(钥);
   if (在跑) return 在跑;
   const 表 = 刷新中();
   // 只读通道开着就在那上面算（见文件头）；关着照旧用钩子给的 db
-  const p = 算(读通道不限定(db) ?? db, id)
+  const p = 算(读通道不限定(db) ?? db, id, 统计)
     .then((值) => {
       // 认的过程中被忘掉过（本进程，或别的进程加了纪元、这边已经清过）：结果可能是旧的，不写
       if (g.__企业范围刷新 === 表) {
@@ -248,18 +268,20 @@ async function 开着(db: PrismaClient, key: string): Promise<boolean> {
   return 开关值开着(v?.value);
 }
 
-async function 算(db: PrismaClient, id: string | null): Promise<限定 | null> {
-  const 旗: { 创建人读?: boolean } = {};
+async function 算(db: PrismaClient, id: string | null, 统计 = false): Promise<限定 | null> {
+  const 旗: { 创建人读?: boolean; 统计不收窄?: boolean; 教练收窄?: boolean } = { 统计不收窄: 统计 };
   const 出 = await 算原(db, id, 旗);
+  // 标「收窄中」：统计要不要另算一份看这个（没标的直接用平时那份）
+  if (出 && 旗.教练收窄 && !统计) return { ...出, 教练收窄: true, ...(旗.创建人读 ? { 创建人读: true } : {}) };
   // E-846 / E-857：创建人读自己建的项目只对市场成员（权限判定集中在 permissions.ts 创建人算市场成员，这里同一个函数）
   return 出 && 旗.创建人读 ? { ...出, 创建人读: true } : 出;
 }
 
-async function 算原(db: PrismaClient, id: string | null, 旗: { 创建人读?: boolean }): Promise<限定 | null> {
+async function 算原(db: PrismaClient, id: string | null, 旗: { 创建人读?: boolean; 统计不收窄?: boolean; 教练收窄?: boolean }): Promise<限定 | null> {
   if (!id) return 只看公海;
   const 规则开着 = await 开着(db, 规则.按组织看客户.key);
 
-  const [users, members, depts, 设的市场部门, 设的市场人, 副手, 只看, 标记] = await Promise.all([
+  const [users, members, depts, 设的市场部门, 设的市场人, 副手, 只看, 标记, 教练设置们] = await Promise.all([
     db.user.findMany({ select: { id: true, role: true, active: true } }),
     db.entMember.findMany(),
     db.entDept.findMany({ select: { id: true, name: true, parentId: true, sort: true } }),
@@ -268,17 +290,27 @@ async function 算原(db: PrismaClient, id: string | null, 旗: { 创建人读?:
     db.setting.findUnique({ where: { key: 回收站副手键 }, select: { value: true } }),
     db.setting.findUnique({ where: { key: 只看某人键 }, select: { value: true } }),
     db.setting.findUnique({ where: { key: 系统管理员标记键 }, select: { value: true } }),
+    db.setting.findMany({ where: { key: { in: [教练范围开关key, 教练范围名单key] } }, select: { key: true, value: true } }),
   ]);
   const 我 = users.find((u) => u.id === id);
   if (!我 || !我.active) return 只看公海;
   const org = 填组织设置(建组织(users, members, depts), 副手?.value, 只看?.value, 标记?.value ?? null);
+  填教练范围(org, !旗.统计不收窄 && 开关值开着(教练设置们.find((x) => x.key === 教练范围开关key)?.value), 教练设置们.find((x) => x.key === 教练范围名单key)?.value);
+  // 已结束项目按结束时的负责人认（coach-scope-closed.ts）：开着且有人设了名单才读
+  if (要读已结项转手(org)) org.已结项转手 = await 读已结项转手(db);
   旗.创建人读 = 创建人算市场成员(org, id);
+  旗.教练收窄 = 教练范围人们(org, id) !== null;
   // 管理员（admin）、销售教练（coach）：看全部、写全拒（规则开不开都一样）
   // 兼管理员（P-角色-02）不走这一支：写按所兼角色（自己 + 实线下属，设线时按线滤），读另并入本线（下面 带按线）
   const 兼线 = 是兼管理员({ id }, org) ? 按线范围of(org, id) : null;
   if (只读角色({ id }, org)) {
     const 线 = 按线范围of(org, id);
     const 话 = 只读话of({ id }, org);
+    // 设了名单的纯教练（6.3 教练范围收窄）：只看名单里的人现在负责的 + 公海；自己入组的项目挂着的客户照组员看。写照旧全拦（只读）
+    const 带 = 线 ? null : 教练范围人们(org, id);
+    if (带) {
+      return { 我: [id], 本人: id, 读: [id, ...带], ...(带.size ? { 教练名单: [...带], 教练结项: 教练结项修正(org, [...带]) } : {}), 组员客户: await 组员客户of(db, [id]), 互看: false, 别人的: new Set(), 全拦: true, 话, 只读: 话 };
+    }
     if (!线) return { 我: null, 互看: false, 别人的: new Set(), 只读: 话 };
     // 设了业务线：按人的那一半走 读 + 市场（看得到客户、raw SQL 回退 Prisma），按标签的那一半走 按线。
     // 组员的客户只认本人进的组（11-24 ②，同 按线 项目那一支只认 按线.本人；原来按整条线的人认，线上同事进组的客户也露）
@@ -314,7 +346,7 @@ async function 算原(db: PrismaClient, id: string | null, 旗: { 创建人读?:
   const 范围 = 组织范围of(org, 我.role, id);
   if (!范围) return null;
   // 兼教练 / 兼管理员：停用账号名下的客户也读得到（看全部）
-  if (兼看全部({ id }, org)) {
+  if (兼读全部({ id }, org)) {
     const 全 = new Set([...(范围.读 ?? 范围.写), ...users.map((u) => u.id)]);
     if (全.size > 范围.写.length) 范围.读 = [...全];
   }
@@ -432,6 +464,7 @@ async function 算原(db: PrismaClient, id: string | null, 旗: { 创建人读?:
     ...(教练看全部({ id }, org) ? { 教练: true, ...(组员编号.length && 是兼教练({ id }, org) ? { 教练已入组客户: new Set(组员编号) } : {}) } : {}),
     ...(虚线客户.size ? { 虚线客户 } : {}),
     ...(读 ? { 读 } : {}),
+    ...(范围.教练名单?.length ? { 教练名单: 范围.教练名单, 教练结项: 教练结项修正(org, 范围.教练名单, [...(教练范围人们(org, id) ?? [])]) } : {}),
     ...(市场.length ? { 市场 } : {}),
     ...(并入.length ? { 市场并入: 并入 } : {}),
     ...(并入项目.length ? { 市场并入项目: 并入项目 } : {}),

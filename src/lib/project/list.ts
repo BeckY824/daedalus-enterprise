@@ -55,6 +55,9 @@ import { 待分配筛, type 待分配数 } from "@/lib/enterprise/await-assign-c
 import { 能看项目, 权限项目选, 带已加入, 创建人只读看 } from "@/lib/enterprise/permissions";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 展开金额遮, 新增金额遮名单, 新增金额遮条件, 项目金额遮 } from "./amount-mask";
+import { 教练收窄中 } from "@/lib/enterprise/coach-scope";
+import { 统计按未收窄范围算 } from "@/lib/enterprise/coach-scope-stats";
+import { 汇总点开的名单 } from "@/lib/enterprise/stats-start-pure";
 import { 认来源筛选 } from "@/lib/enterprise/customer-source-filter";
 
 /** 判了无效的三个叫法：列表上叫法后面跟原因摘要（客户 11-05（X-09）：「初验无效 · 原因」） */
@@ -126,6 +129,8 @@ export type 项目筛选 = { keyword?: string; ownerId?: string; pool?: string; 
    * 线索流失这些已结束的不列，条数和渠道页的数一致。不进筛选栏，同 onlyNew
    */
   open?: string;
+  /** dz=1：从数据页 / 复盘概况点开的名单（coach-scope-stats.ts 汇总点开的名单）：设了名单的教练照汇总范围列行，点进去走提示页 */
+  dz?: string;
   /** 「手机号」筛选（11-11）：项目的客户号码对得上的（同客户列表，lib/search-keyword.ts 客户号码SQL）；客户不露的不算 */
   phone?: string;
   /**
@@ -671,7 +676,7 @@ async function 按序取行(ids: string[], include: ReturnType<typeof 行include
  * 列键不在这一屏看板的列里（白名单，看板列键们）、偏移 / 条数不对 = null。只读：不跑超时回收、不回填。
  * 看板列里恒按默认序（最近改过在前，同改动前的看板）：调用方（board-actions.ts）不传 sort；这里仍认各种 sort，给以后 / 临时列表用
  */
-export async function 读看板一列(me: Parameters<typeof 公海超时收回>[0] & Parameters<typeof 待我回的邀请>[0] & { role: string }, sp: 项目筛选, 列: string, 偏移: number, 条数: number = 每列条数): Promise<{ 行: 项目行[]; 总: number } | null> {
+async function 读看板一列内(me: Parameters<typeof 公海超时收回>[0] & Parameters<typeof 待我回的邀请>[0] & { role: string }, sp: 项目筛选, 列: string, 偏移: number, 条数: number = 每列条数): Promise<{ 行: 项目行[]; 总: number } | null> {
   if (typeof 列 !== "string" || !Number.isSafeInteger(偏移) || 偏移 < 0 || 偏移 > 每列偏移上限) return null;
   if (!Number.isSafeInteger(条数) || 条数 < 1 || 条数 > 每列一次最多) return null;
   const c = await 列表条件(me, sp);
@@ -892,7 +897,7 @@ export function 看板卡片版(r: 项目行): 看板卡片 {
   return 卡;
 }
 
-export async function 读项目列表(
+async function 读项目列表内(
   me: Parameters<typeof 公海超时收回>[0] & Parameters<typeof 待我回的邀请>[0] & { role: string },
   sp: 项目筛选,
   只看阶段?: 阶段,
@@ -1101,7 +1106,7 @@ export async function 读项目列表(
       // 导入批次：认得出的原样回给界面（页头标签），认不出的当没筛
       batch: 批次参数(批), histTodo: 企 && sp.histTodo === "1" ? "1" : "",
       // 不进筛选栏但要原样回给界面：翻页、排序、视图切换、改筛选按 filters 重拼地址，缺了这三个翻到第 2 页条数就变（F-073 遗留）
-      stat: 企 && (sp.stat === "1" || sp.stat === "2") ? sp.stat : "", ss: 企 && sp.ss === "1" ? "1" : "", open: sp.open === "1" ? "1" : "", onlyNew: sp.onlyNew === "1" ? "1" : "", pc: 企 ? 认待认领筛(sp.pc, 待认领提醒开) : "" },
+      stat: 企 && (sp.stat === "1" || sp.stat === "2") ? sp.stat : "", ss: 企 && sp.ss === "1" ? "1" : "", open: sp.open === "1" ? "1" : "", dz: sp.dz === "1" ? "1" : "", onlyNew: sp.onlyNew === "1" ? "1" : "", pc: 企 ? 认待认领筛(sp.pc, 待认领提醒开) : "" },
     待认领提醒开,
     // 电话藏着的人（字段权限 Y27）不摆「手机号」筛选
     能按号码筛: !(await 号码藏着(me.id)),
@@ -1254,4 +1259,20 @@ export async function 读名单项目(me: { id: string; role?: string }, 字典:
       };
     }),
   };
+}
+
+/** 看板「再看一列」：和首屏（读项目列表）同一口径，汇总点开的名单（dz 等）对收窄中的教练照汇总范围，不然首屏 + 再看 < 总数 */
+export async function 读看板一列(...a: Parameters<typeof 读看板一列内>): ReturnType<typeof 读看板一列内> {
+  if (汇总点开的名单(a[1]) && 教练收窄中(await 权限组织(), a[0].id)) return 统计按未收窄范围算(() => 读看板一列内(...a));
+  return 读看板一列内(...a);
+}
+
+/**
+ * 项目名单。从汇总点开的名单（数据页数字、首页卡、复盘概况格）对设了名单的教练照汇总范围列（行数 = 汇总数，E-1220 第二条），
+ * 其余（项目页、客户页、线索页直接进来的）照旧收窄。点进去的项目不在范围内走提示页。
+ */
+export async function 读项目列表(...a: Parameters<typeof 读项目列表内>): Promise<Awaited<ReturnType<typeof 读项目列表内>> & { 汇总名单中?: true }> {
+  // 汇总名单中：页头据此挂「从汇总点开的名单」标签；开关关着 / 不是收窄中的教练没有这一项，页面逐字不变
+  if (汇总点开的名单(a[1]) && 教练收窄中(await 权限组织(), a[0].id)) return { ...(await 统计按未收窄范围算(() => 读项目列表内(...a))), 汇总名单中: true as const };
+  return 读项目列表内(...a);
 }

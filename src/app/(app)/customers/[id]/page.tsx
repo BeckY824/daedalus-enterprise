@@ -88,6 +88,8 @@ import { 三态开着 } from "@/lib/enterprise/tri-state-db";
 import { 补项目去 } from "@/lib/project/customer-detail-direct";
 import CustomerStep from "./CustomerStep";
 import PoolLineReadonly from "./PoolLineReadonly";
+import OutOfCoachScope from "../../projects/[id]/OutOfCoachScope";
+import { 客户在教练范围外 } from "@/lib/enterprise/coach-scope-notice";
 import { 别线公海客户们 } from "@/lib/enterprise/pool-line-view";
 
 export const dynamic = "force-dynamic";
@@ -148,7 +150,8 @@ export default async function CustomerDetailPage({
     if (去) redirect(并入后去处(去.intoId, id, sp));
     // 只负责项目的人（用户 11-12 定）：客户看不到、名下有自己负责的项目 = 受限详情（只读卡 + 只有自己的项目）；别的照旧 404
     const 受限 = 只项目 ? await 读受限客户详情(me, id, sp.project ?? null) : null;
-    if (!受限) notFound();
+    // 收窄中的教练点进范围外的客户（记录在、不收窄时本来看得到）：提示「不在你负责的范围」，不带名字；别的仍 404
+    if (!受限) return (await 客户在教练范围外(me, id)) ? <OutOfCoachScope /> : notFound();
     // 被并走的项目负责人一般不是客户负责人，会落在这条受限分支：同样给「已并入 → 留下的项目 · 合并异议」那一行。
     // 数据同正常分支（读项目区 已带 已并入 / 跨并待确认，只含我自己负责的项目），不多放客户信息
     if (受限.项目区.当前) {
