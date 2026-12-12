@@ -1,0 +1,70 @@
+/**
+ * 条线总管理不能转让「别的线的虚线下属」名下的客户 / 项目（E-1226 回「虚线上级只读」：编辑、删除、转让、记跟进都不给；1213A small2-B）。
+ * 纯函数、不碰库。要点：
+ *   - 条线总管理（director 设了业务线）= 内贸线；虚线下属在外贸线（别线）→ 只看不转，他的实线下属同样；
+ *   - 实线下属（哪怕标的是别线）、本线成员（哪怕是虚线下属）、本人 → 照旧能转；
+ *   - 没挂线的总管理 = 系统管理员 → 照旧；销售管理的虚线下属本来就不在转让名单里，照旧不能。
+ */
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { 建组织, type 组织 } from "@/lib/enterprise/org-core";
+import { 能转让项目, 能转让客户, 能放回公海, 能放回客户公海 } from "@/lib/enterprise/permissions";
+import { 条线范围of } from "@/lib/enterprise/line-viewer";
+
+type 行 = { id: string; bizRole: string; line?: string | null; managerId?: string | null; dottedManagerId?: string | null };
+const 组织of = (们: 行[]): 组织 =>
+  建组织(
+    们.map((m) => ({ id: m.id, role: m.bizRole === "director" ? "ADMIN" : "SALES", active: true })),
+    们.map((m) => ({ userId: m.id, deptId: null, bizRole: m.bizRole, line: m.line ?? null, managerId: m.managerId ?? null, dottedManagerId: m.dottedManagerId ?? null, noSettings: false })),
+    [],
+  );
+
+const o = 组织of([
+  { id: "系统", bizRole: "director" }, // 没挂线 = 系统管理员
+  { id: "内线总", bizRole: "director", line: "内贸" },
+  { id: "内销", bizRole: "sales", line: "内贸", managerId: "内线总" }, // 实线下属
+  { id: "内员", bizRole: "sales", line: "内贸" }, // 本线成员，没上下级
+  { id: "外虚", bizRole: "sales_mgr", line: "外贸", dottedManagerId: "内线总" }, // 别线的虚线下属
+  { id: "外虚下", bizRole: "sales", line: "外贸", managerId: "外虚" }, // 他的实线下属
+  { id: "外实", bizRole: "sales", line: "外贸", managerId: "内线总" }, // 别线但实线下属
+  { id: "内虚", bizRole: "sales", line: "内贸", dottedManagerId: "内线总" }, // 本线的虚线下属
+  { id: "外无关", bizRole: "sales", line: "外贸" },
+  { id: "外销管", bizRole: "sales_mgr", line: "外贸", dottedManagerId: "外销管上" },
+  { id: "外销管上", bizRole: "sales_mgr", line: "外贸" },
+]);
+const 谁 = (id: string) => ({ id });
+const 项目转 = (我: string, 负责: string) => 能转让项目(谁(我), { ownerId: 负责, pooledAt: null }, o);
+const 客户转 = (我: string, 负责: string) => 能转让客户(谁(我), { salesOwnerId: 负责, 在公海: false }, o);
+
+beforeEach(() => vi.stubEnv("CRM_ENTERPRISE", "1"));
+afterEach(() => vi.unstubAllEnvs());
+
+describe("条线总管理转让：别线的虚线下属只读", () => {
+  it("别线的虚线下属、和他的实线下属名下的项目 / 客户：不能转、不能放回公海", () => {
+    for (const 负责 of ["外虚", "外虚下"]) {
+      expect(项目转("内线总", 负责), `项目 ${负责}`).toBe(false);
+      expect(客户转("内线总", 负责), `客户 ${负责}`).toBe(false);
+      expect(能放回公海(谁("内线总"), { ownerId: 负责, pooledAt: null }, o), `放回项目 ${负责}`).toBe(false);
+      expect(能放回客户公海(谁("内线总"), { salesOwnerId: 负责, 在公海: false }, o), `放回客户 ${负责}`).toBe(false);
+    }
+  });
+  it("照旧能转：实线下属（含标别线的）、本线成员（含本线虚线下属）、本人", () => {
+    for (const 负责 of ["内销", "内员", "外实", "内虚", "内线总"]) {
+      expect(项目转("内线总", 负责), `项目 ${负责}`).toBe(true);
+      expect(客户转("内线总", 负责), `客户 ${负责}`).toBe(true);
+    }
+  });
+  it("别线、没关系的人名下的本来就不能转（照旧）", () => {
+    expect([项目转("内线总", "外无关"), 客户转("内线总", "外无关")]).toEqual([false, false]);
+  });
+  it("没挂线的总管理（系统管理员）照旧什么都能转；销售管理的虚线下属照旧不能转", () => {
+    expect([项目转("系统", "外虚"), 客户转("系统", "外虚下")]).toEqual([true, true]);
+    expect([项目转("外销管上", "外销管"), 客户转("外销管上", "外销管")]).toEqual([false, false]);
+  });
+  it("看的范围不变：别线虚线下属还在条线总管理看得到的人里，只是不在能转的名单里", () => {
+    const 线 = 条线范围of(o, "内线总")!;
+    expect(线.人们).toEqual(expect.arrayContaining(["外虚", "外虚下"]));
+    expect(线.转让人们).not.toEqual(expect.arrayContaining(["外虚"]));
+    expect(线.转让人们).not.toEqual(expect.arrayContaining(["外虚下"]));
+    expect(线.转让人们).toEqual(expect.arrayContaining(["内线总", "内销", "内员", "外实", "内虚"]));
+  });
+});
