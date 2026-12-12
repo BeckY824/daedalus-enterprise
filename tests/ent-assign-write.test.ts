@@ -85,7 +85,7 @@ describe("批量：500 位只发几句，不逐位查库", () => {
     const 数: Record<string, number> = {};
     const 计 = (名: string, 表: object) => new Proxy(表, { get: (t, m) => (typeof (t as never)[m] === "function" ? (...a: never[]) => { 数[`${名}.${String(m)}`] = (数[`${名}.${String(m)}`] ?? 0) + 1; return ((t as never)[m] as (...x: never[]) => unknown)(...a); } : (t as never)[m]) });
     const 变 = await prisma.$transaction(async (tx) => 重算客户分配({ customer: 计("customer", tx.customer), project: 计("project", tx.project), entDictItem: 计("entDictItem", tx.entDictItem) } as unknown as typeof tx, ids));
-    expect(变).toHaveLength(167); // 只有空值那 167 位跟项目，公海捞取 / 个人自持不动
+    expect(变).toHaveLength(166); // 只有空值那 166 位（i % 3 === 2）跟项目，公海捞取 / 个人自持不动
     expect(数["entDictItem.findMany"] ?? 0).toBe(0);
     expect(Object.values(数).reduce((a, b) => a + b, 0)).toBeLessThanOrEqual(4);
   });
@@ -251,7 +251,7 @@ describe("守门：入口都调了 项目变了 / 重算客户分配", () => {
       "app/(app)/customers/actions.ts", "app/(app)/customers/query.ts", "app/(app)/projects/new/ProjectWizard.tsx", "lib/agent/query.ts", "lib/concurrency.ts",
       "lib/enterprise-import/apply.ts", "lib/enterprise-import/clean.ts", "lib/enterprise-import/mapping.ts", "lib/enterprise-import/revert.ts", "lib/enterprise-import/types.ts",
       "lib/enterprise/assign-derive.ts", "lib/enterprise/assign-lock.ts", "lib/enterprise/assign-write.ts", "lib/enterprise/customer-assign-way.ts", "lib/enterprise/customer-merge.ts",
-      "lib/enterprise/dict-kinds.ts", "lib/enterprise/dict.ts", "lib/project/db.ts", "lib/project/new-cust-assign.ts", "lib/project/required-fill.ts", "lib/project/required.ts",
+      "lib/enterprise/dict-kinds.ts", "lib/enterprise/dict.ts", "lib/project/db.ts", "lib/project/new-cust-assign.ts", "lib/project/required-fill.ts", "lib/project/required.ts", "lib/team-scope.ts",
     ]);
   });
 });

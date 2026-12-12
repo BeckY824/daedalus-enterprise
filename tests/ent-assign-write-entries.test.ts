@@ -282,7 +282,7 @@ describe("量级：5,000 位客户各一个项目，一趟收集后重算", () =
     const 计 = (名: string, t: object) => new Proxy(t, { get: (o, m) => (typeof (o as never)[m] === "function" ? (...a: never[]) => { 数[`${名}.${String(m)}`] = (数[`${名}.${String(m)}`] ?? 0) + 1; return ((o as never)[m] as (...x: never[]) => unknown)(...a); } : (o as never)[m]) });
     const 开始 = process.hrtime.bigint();
     await prisma.$transaction(async (tx) => {
-      const 包 = { customer: 计("customer", tx.customer), project: 计("project", tx.project) } as unknown as typeof tx;
+      const 包 = { customer: 计("customer", tx.customer), project: 计("project", tx.project), entDictItem: 计("entDictItem", tx.entDictItem) } as unknown as typeof tx;
       await 收集后重算(包, async () => { await 项目变了(包, ids); });
     }, { timeout: 120_000 });
     const 毫秒 = Number(process.hrtime.bigint() - 开始) / 1e6;
