@@ -42,6 +42,21 @@ export async function 客户页项目列表(me: SessionUser, customerId: string)
   return 回避.size ? 行.filter((p) => !回避.has(p.id)) : 行;
 }
 
+/**
+ * 只因是创建人才看得到这位客户（E-846 只读视图，page.tsx 的 仅创建）时，项目行传给浏览器前清掉所有金额和币种：
+ * 界面不显示不等于没有——页面数据（RSC payload）里照样带着。预计成交金额、合同金额各带币种一起清，
+ * 以及结算金额那几列（结算开着才会带；一个不留）。非只读创建人原样返回
+ */
+export function 清创建人只读金额<T extends { amount: number; currency: string }>(行们: T[] | null, 仅创建: boolean): T[] | null {
+  if (!行们 || !仅创建) return 行们;
+  return 行们.map((p) => {
+    const q: Record<string, unknown> = { ...p, amount: 0, currency: "" };
+    if ("contractAmount" in q) q.contractAmount = null;
+    if ("contractCurrency" in q) q.contractCurrency = null;
+    return q as T;
+  });
+}
+
 /** 列表里哪些项目我能看（同项目详情页那道 能看项目）：项目区页签、「历史变更」项目块同一把尺 */
 export async function 能看的项目(me: SessionUser, ids: readonly string[]): Promise<Set<string>> {
   if (!ids.length) return new Set();
