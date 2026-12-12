@@ -12,6 +12,7 @@
 import { prisma } from "./prisma";
 import { dayjs } from "./utils";
 import { CUSTOMER_FIELD_LABELS } from "./concurrency";
+import { 写批量对象 } from "./enterprise/audit-targets";
 
 export type Actor = { id: string; name: string };
 
@@ -26,9 +27,14 @@ export async function recordAudit(input: {
   summary: string;
   /** 结构化明细，存 JSON 字符串 */
   detail?: unknown;
-}) {
+  /**
+   * 批量操作涉及的对象（1213A-B3）：一次动了多位客户 / 多个项目时，把每一位的 id 逐个记下来（AuditLogTarget），
+   * 按客户查操作记录才查得到。entity 默认取上面的 entity；和 entityId 相同的那一位不重复记
+   */
+  targets?: { entity?: string; ids: readonly (string | null | undefined)[] };
+}): Promise<string | null> {
   try {
-    await prisma.auditLog.create({
+    const 行 = await prisma.auditLog.create({
       data: {
         userId: input.user.id,
         userName: input.user.name,
@@ -38,10 +44,20 @@ export async function recordAudit(input: {
         summary: input.summary,
         detail: input.detail === undefined ? null : JSON.stringify(input.detail),
       },
+      select: { id: true },
     });
+    if (行?.id && input.targets?.ids.length) {
+      try {
+        await 写批量对象(prisma, 行.id, input.targets.entity ?? input.entity, input.targets.ids, input.entityId);
+      } catch (e) {
+        console.error("写批量操作的对象清单失败：", e);
+      }
+    }
+    return 行?.id ?? null;
   } catch (e) {
     // 留痕是旁路，塌了也不能把主流程带下水
     console.error("写操作日志失败：", e);
+    return null;
   }
 }
 

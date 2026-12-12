@@ -8,6 +8,7 @@
  */
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
+import { 分段查 } from "@/lib/sql-chunk";
 import { 公海分不给 } from "@/lib/owners";
 import { 项目分出后只能销售 } from "@/lib/enterprise/owner-sales-only";
 import { 项目跨线问题 } from "@/lib/enterprise/owner-same-line";
@@ -114,7 +115,7 @@ export async function 标无效客户(ids: string[], 原因?: unknown, 凭证?: 
   if (r.count) {
     const 附件们 = await 凭证附件编号(Object.values(凭证们), { 用户: me.id, 客户们: Object.keys(凭证们) });
     await recordAudit({
-      user: me, action: "pool-invalid", entity: "Customer", entityId: 们.length === 1 ? 们[0] : null,
+      user: me, action: "pool-invalid", entity: "Customer", entityId: 们.length === 1 ? 们[0] : null, targets: { ids: 会标.map((c) => c.id) }, // 真标上的（上面核过 r.count 不少于会标）
       summary: `把公海里 ${r.count} 名客户标成无效客户${选.值 ? `（原因：${选.值}）` : ""}`,
       detail: { ids: 们, ...(选.值 ? { 原因: 选.值 } : {}), ...(附件们.length ? { 凭证附件: 附件们 } : {}) },
     });
@@ -134,10 +135,11 @@ export async function 恢复有效客户(ids: string[]): Promise<标记结果> {
   // 设了业务线的回收站副手（销管、条线总管理）只能恢复本业务线的（P-公海-07）；系统管理员不限
   const 别线 = await 公海按线拦(prisma, me, org, { 客户: 们 }, "恢复");
   if (别线) return { ok: false, error: 别线 };
+  const 要恢复 = (await 分段查(们, (段) => prisma.customer.findMany({ where: { id: { in: 段 }, poolInvalidAt: { not: null } }, select: { id: true } }))).map((c) => c.id);
   const r = await prisma.customer.updateMany({ where: { id: { in: 们 }, poolInvalidAt: { not: null } }, data: { poolInvalidAt: null } });
   if (r.count) {
     await recordAudit({
-      user: me, action: "pool-restore", entity: "Customer", entityId: 们.length === 1 ? 们[0] : null,
+      user: me, action: "pool-restore", entity: "Customer", entityId: 们.length === 1 ? 们[0] : null, targets: { ids: 要恢复 },
       summary: `把 ${r.count} 名无效客户恢复成有效`,
       detail: { ids: 们 },
     });
@@ -200,7 +202,7 @@ async function 分配公海项目内(ids: string[], userId: string, 带待办?: 
   const { 分到, 没分到, 跟来, 连客户, 整包, 随客户 } = 整批.值;
   if (分到.length) {
     await recordAudit({
-      user: me, action: "pool-assign", entity: "Project", entityId: 分到.length === 1 ? 分到[0] : null,
+      user: me, action: "pool-assign", entity: "Project", entityId: 分到.length === 1 ? 分到[0] : null, targets: { ids: 分到 },
       summary: `把线索公海里 ${分到.length} 个项目分给 ${给.name}`,
       detail: { ids: 分到, 给: 给.id },
     });
@@ -337,7 +339,7 @@ export async function 撤销公海项目(动作: "领取" | "分配", ids: strin
   if (撤了) {
     忘掉企业版范围(); // 回到公海，原负责人回避名单变了
     await recordAudit({
-      user: me, action: "update", entity: "Project", entityId: 们.length === 1 ? 们[0] : null,
+      user: me, action: "update", entity: "Project", entityId: 们.length === 1 ? 们[0] : null, targets: { ids: 们 },
       summary: `撤销${动作}：${撤了} 个项目放回线索公海`,
       // 撤成: 真撤回的那几个，刚撤回过的项目 按它认（ids 是这次要撤的全部，含没撤成的）
       detail: { ids: 们, 撤成: 撤成的 },

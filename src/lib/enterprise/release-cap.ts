@@ -181,7 +181,7 @@ export async function 记管理员放回(me: 谁 & { name?: string }, org: 组�
   const { recordAudit } = await import("@/lib/audit");
   await recordAudit({
     user: me as Parameters<typeof recordAudit>[0]["user"], action: "admin-release", entity: kind === "customer" ? "Customer" : "Project",
-    entityId: ids.length === 1 ? ids[0] : null,
+    entityId: ids.length === 1 ? ids[0] : null, targets: { ids },
     summary: `系统管理员放回公海 ${ids.length} 条${kind === "customer" ? "客户" : "项目"}（${beijingDay(new Date())}）`,
     detail: { 条数: ids.length, ids, 日: beijingDay(new Date()) },
   });

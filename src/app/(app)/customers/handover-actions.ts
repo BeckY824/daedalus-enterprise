@@ -429,7 +429,7 @@ export async function 确认交接(id: string): Promise<结果> {
   const 转成了 = 换.filter((id) => !没转成.includes(id));
   const 从 = await 读原负责人名(h.fromUserId);
   await 尽力("写审计", () => recordAudit({
-    user: me, action: "assign", entity: "Customer",
+    user: me, action: "assign", entity: "Customer", targets: { ids: 转成了 },
     summary: `确认接手「${从}」转来的 ${转成了.length} 名${b.customer}，销售负责人改为「${me.name}」` + (ids.length > 转成了.length ? `（${ids.length - 转成了.length} 名在交接期间已换了人或进了公海，没动）` : ""),
     detail: { 交接: h.id, ids: 转成了, salesOwnerId: me.id, 原负责人: 转成了.map((id) => ({ id, salesOwnerId: h.fromUserId })), 带走: 数, 带过来: 记下 },
   }));
@@ -548,6 +548,7 @@ async function 了结一笔(
   const n = 读ids(h.customerIds).length;
   await recordAudit({
     user: me, action: h.kind === "离职" ? "deactivate" : "assign", entity: h.kind === "离职" ? "User" : "Customer", entityId: h.kind === "离职" ? h.fromUserId : null,
+    ...(h.kind === "离职" ? {} : { targets: { ids: 读ids(h.customerIds) } }),
     summary: `${状态 === "已撤回" ? "撤回" : "拒收"}了「${人.get(h.fromUserId) ?? h.fromUserId}」交给「${人.get(h.toUserId) ?? h.toUserId}」的${h.kind}交接（${h.kind === "离职" ? 离职段(读个数(h.counts)) || "名下剩下的" : `${n} 位客户`}），数据留在原负责人名下`,
     detail: { 交接: h.id, kind: h.kind, 状态, fromUserId: h.fromUserId, toUserId: h.toUserId, 客户: 读ids(h.customerIds), ...(线撤?.理由 ? { 条线总管理撤回: true, 操作人身份: "条线总管理", 理由: 线撤.理由, 发起人: h.byUserId } : {}) },
   });

@@ -319,7 +319,7 @@ async function 放进公海核心(me: Awaited<ReturnType<typeof requireUser>>, i
   })().catch(() => ({ 代放回: [] as string[], 代放回客户: 0, 代放回项目: 0 }));
   const 代说 = [留.代放回客户 ? `${b.customer} ${留.代放回客户} 条` : "", 留.代放回项目 ? `项目 ${留.代放回项目} 条` : ""].filter(Boolean).join("、");
   await recordAudit({
-    user: me, action: "pool", entity: "Customer", entityId: 放了的.length === 1 ? 放了的[0].id : null,
+    user: me, action: "pool", entity: "Customer", entityId: 放了的.length === 1 ? 放了的[0].id : null, targets: { ids: 放了的.map((c) => c.id) },
     summary: `把 ${放了的.length} 名${b.customer}放进公海${代说 ? `（其中 ${代说} 是代放回，原负责人不是操作人）` : ""}`,
     detail: { ids: 放了的.map((c) => c.id), ...(选.值 ? { 原因: 选.值 } : {}), ...(留.代放回.length ? { 代放回: 留.代放回 } : {}) },
   });
@@ -491,7 +491,7 @@ export async function 领取(ids: string[], 带待办?: boolean, 项目ids: stri
   }
   if (公海项目.length) 带走.项目 = (带走.项目 ?? 0) + 公海项目.length;
   await recordAudit({
-    user: me, action: "claim", entity: "Customer", entityId: 领到.length === 1 ? 领到[0].id : null,
+    user: me, action: "claim", entity: "Customer", entityId: 领到.length === 1 ? 领到[0].id : null, targets: { ids: 领到.map((x) => x.id) },
     summary: `从公海领取 ${领到.length} 名${b.customer}`,
     detail: { ids: 领到.map((x) => x.id), 原负责人: 领到.map((x) => ({ id: x.id, salesOwnerId: x.值 })) },
   });
@@ -504,7 +504,7 @@ async function 记项目领取(me: { id: string; name: string }, 领到: string[
   if (!领到.length) return;
   const 名 = 领到.length === 1 ? (await prisma.project.findUnique({ where: { id: 领到[0] }, select: { name: true } }))?.name ?? "" : "";
   await recordAudit({
-    user: me, action: "update", entity: "Project", entityId: 领到.length === 1 ? 领到[0] : null,
+    user: me, action: "update", entity: "Project", entityId: 领到.length === 1 ? 领到[0] : null, targets: { ids: 领到 },
     summary: 领到.length === 1 ? `从线索公海领取项目「${名}」` : `从线索公海领取 ${领到.length} 个项目`, ...(领到.length > 1 ? { detail: { ids: 领到 } } : {}),
   });
   revalidatePath("/projects");
@@ -696,7 +696,7 @@ async function 分配公海内(ids: string[], userId: string, 带待办?: boolea
   }
   if (公海项目.length) 带走.项目 = (带走.项目 ?? 0) + 公海项目.length;
   await recordAudit({
-    user: me, action: "assign", entity: "Customer", entityId: 分到.length === 1 ? 分到[0].id : null,
+    user: me, action: "assign", entity: "Customer", entityId: 分到.length === 1 ? 分到[0].id : null, targets: { ids: 分到.map((x) => x.id) },
     summary: `把公海里 ${分到.length} 名${b.customer}分给「${给.name}」`,
     detail: { ids: 分到.map((x) => x.id), 给: 给.id, 原负责人: 分到.map((x) => ({ id: x.id, salesOwnerId: x.值 })) },
   });
@@ -710,7 +710,7 @@ async function 记项目分配(me: Awaited<ReturnType<typeof requireUser>>, 给:
   if (!结果?.分到.length) return;
   const { 分到, 跟来, 连客户, 随客户 } = 结果;
   await recordAudit({
-    user: me, action: "pool-assign", entity: "Project", entityId: 分到.length === 1 ? 分到[0] : null,
+    user: me, action: "pool-assign", entity: "Project", entityId: 分到.length === 1 ? 分到[0] : null, targets: { ids: 分到 },
     summary: `把线索公海里 ${分到.length} 个项目分给 ${给.name}`,
     detail: { ids: 分到, 给: 给.id },
   });
@@ -855,7 +855,7 @@ export async function 撤销公海(动作: "放进" | "领取" | "分配", 原: 
       // 操作日志紧跟着事务记（小修 1126-g 第 2 条）：另一个标签页同时撤、事务里没认到的，按这条认「刚才已经撤回了」（刚撤回过的）；
       // 记在退回计数、发通知之后，中间这段对面查不到，会说成「被人领走或分走了」
       await recordAudit({
-        user: me, action: "pool", entity: "Customer", entityId: 撤.length === 1 ? 撤[0] : null,
+        user: me, action: "pool", entity: "Customer", entityId: 撤.length === 1 ? 撤[0] : null, targets: { ids: 撤 },
         summary: `${撤销放进摘要}：${r.count} 位客户回到原负责人名下`,
         detail: { ids: 撤 },
       });
@@ -975,7 +975,7 @@ export async function 撤销公海(动作: "放进" | "领取" | "分配", 原: 
   }
   if (撤成.length) {
     await recordAudit({
-      user: me, action: 动作 === "分配" ? "assign" : "claim", entity: "Customer", entityId: 撤成.length === 1 ? 撤成[0].id : null,
+      user: me, action: 动作 === "分配" ? "assign" : "claim", entity: "Customer", entityId: 撤成.length === 1 ? 撤成[0].id : null, targets: { ids: 撤成.map((x) => x.id) },
       summary: `撤销了刚才的公海${动作 === "分配" ? "分配" : "领取"}：${撤成.length} 位客户放回公海`,
       detail: { ids: 撤成.map((x) => x.id), 原负责人: 撤成.map((x) => ({ id: x.id, salesOwnerId: x.值 })) },
     });
