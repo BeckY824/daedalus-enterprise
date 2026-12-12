@@ -157,11 +157,11 @@ describe("历史批量记录回填成按客户可查", () => {
     日志("g6", "pool", null, JSON.stringify({ ids: ["p1"] }), "Project"); // 项目：不在范围
     改("insert into AuditLogTarget values('g7','Customer',?)", cuid(1));
     日志("g7", "pool", null, JSON.stringify({ ids: [cuid(1), cuid(2)] })); // 只有半份清单（缺 2）：补缺的
-    改("insert into EntReleaseCap values('rc1','customer',?)", cuid(1));
-    改("insert into EntReleaseCap values('rc2','project','pj1')");
-    改("insert into Project values('pj1',?)", cuid(3));
-    日志("r1", "release-cap-approve", null, JSON.stringify({ ids: ["rc1", "rc2"], 没成: [] })); // 明细是申请号：从申请表查客户
-    日志("r2", "release-cap-reject", null, JSON.stringify({ ids: ["rc-不存在"], 理由: "x" })); // 申请表里也没有：补不回
+    改("insert into EntReleaseCap values(?,?,?)", cuid(101), "customer", cuid(1));
+    改("insert into EntReleaseCap values(?,?,?)", cuid(102), "project", cuid(103));
+    改("insert into Project values(?,?)", cuid(103), cuid(3));
+    日志("r1", "release-cap-approve", null, JSON.stringify({ ids: [cuid(101), cuid(102)], 没成: [] })); // 明细是申请号：从申请表查客户
+    日志("r2", "release-cap-reject", null, JSON.stringify({ ids: [cuid(104)], 理由: "x" })); // 申请表里也没有：补不回
   };
 
   it("空跑只读：出条数（能补 / 补不回 / 涉及客户数 / 按动作分）", () => {
