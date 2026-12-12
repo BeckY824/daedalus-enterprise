@@ -5,7 +5,12 @@ import { 读组织 } from "@/lib/enterprise/org";
 import { 读线部门 } from "@/lib/enterprise/assign-eta";
 import { 能看话术库, 能写话术, 能改话术, 能管场景, 能看这条话术, 我的业务线 } from "@/lib/enterprise/script-perm";
 import { 查话术, 读场景 } from "@/lib/enterprise/script-lib";
+import { prisma } from "@/lib/prisma";
+import { 认附件父记录 } from "@/app/api/attachments/access";
+import { 录音加精开着 } from "@/lib/enterprise/recording-star";
 import ScriptLibraryView from "./ScriptLibraryView";
+import StarPending from "./StarPending";
+import StarTabs from "./StarTabs";
 import "./script-library-page.css";
 
 export const dynamic = "force-dynamic";
@@ -14,18 +19,31 @@ export const dynamic = "force-dynamic";
  * 话术库（6.3 组织内教练·话术库）：全员能看，按角色增改（script-perm.ts）。功能开关（能力 script-library）关着 = 404，
  * 和飞书待挑页同一写法。搜索、场景筛选走地址栏（q、scene），服务端查。
  */
-export default async function ScriptLibraryPage({ searchParams }: { searchParams: Promise<{ q?: string; scene?: string }> }) {
+export default async function ScriptLibraryPage({ searchParams }: { searchParams: Promise<{ q?: string; scene?: string; tab?: string }> }) {
   const me = await requireUser();
   if (!新功能开着(能力表.话术库)) notFound();
   const org = await 读组织();
   if (!能看话术库(me, org)) notFound();
   const sp = await searchParams;
+  const 加精开 = 录音加精开着();
+  if (加精开 && sp.tab === "pending") {
+    const 场景们 = await 读场景(false);
+    return (<><StarTabs 当前="pending" /><StarPending 场景们={场景们} 视图中={!!me.视图由} /></>);
+  }
   const q = (sp.q ?? "").slice(0, 100);
   const scene = sp.scene ?? "";
   const [场景们, 话术们, 设] = await Promise.all([读场景(false), 查话术({ q, sceneId: scene || null }), 读线部门()]);
   const 视图中 = !!me.视图由;
-  const 行们 = 话术们.filter((r) => 能看这条话术(me, org, r, 设)).map((r) => ({ ...r, 能改: !视图中 && 能改话术(me, org, r, 设) }));
+  // 来源录音能不能听：按附件同一个可见判定（看不到那条沟通记录的人只看文字）
+  const 可听 = async (id: string | null) => {
+    if (!id) return false;
+    const a = await prisma.attachment.findFirst({ where: { id } });
+    return !!a && !("错" in (await 认附件父记录(a, false)));
+  };
+  const 行们 = await Promise.all(话术们.filter((r) => 能看这条话术(me, org, r, 设)).map(async (r) => ({ ...r, 能改: !视图中 && 能改话术(me, org, r, 设), 来源可听: await 可听(r.来源录音) })));
   return (
+    <>
+    {加精开 && <StarTabs 当前="library" />}
     <ScriptLibraryView
       行们={行们}
       场景们={场景们}
@@ -34,5 +52,6 @@ export default async function ScriptLibraryPage({ searchParams }: { searchParams
       默认业务线={我的业务线(me, org)}
       能管场景={!视图中 && 能管场景(me, org)}
     />
+    </>
   );
 }

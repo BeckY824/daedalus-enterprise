@@ -10,7 +10,7 @@ import { useFormDraft } from "@/components/FormDraft";
 import type { 场景行, 话术行 } from "@/lib/enterprise/script-lib";
 import { 存新话术, 存话术修改, 删一条话术, 加场景, 改场景, 停场景 } from "./actions";
 
-type 行 = 话术行 & { 能改: boolean };
+type 行 = 话术行 & { 能改: boolean; 来源可听?: boolean };
 const 时间文 = (iso: string) =>
   new Intl.DateTimeFormat("zh-CN", { timeZone: "Asia/Shanghai", dateStyle: "short", timeStyle: "short", hour12: false }).format(new Date(iso));
 const 空 = (s: string) => (s ? s : "—");
@@ -100,6 +100,9 @@ export default function ScriptLibraryView({
         {看 && (<>
           <p className="muted">{看.场景名} · {看.来源} · {空(看.创建人)} · {时间文(看.updatedAt)}</p>
           <div className="slib-body-full" data-testid="slib-body">{看.body}</div>
+          {看.来源录音 && (看.来源可听
+            ? <div data-testid="slib-source-rec"><p className="muted">来源录音</p><audio controls preload="none" src={`/api/attachments/${看.来源录音}`} aria-label="播放来源录音" /></div>
+            : <p className="muted" data-testid="slib-source-hidden">来源录音：你没有这条沟通记录的查看权限，只能看文字。</p>)}
         </>)}
       </Modal>
 
