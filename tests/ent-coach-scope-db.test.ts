@@ -388,3 +388,88 @@ describe("系统管理员不受影响", () => {
     expect(await 看客户("老板")).toEqual(全部客户);
   });
 });
+
+describe("第三段：入口逐个核（E-1220，纯教练设名单 = 甲）", () => {
+  beforeEach(async () => { await 存(教练范围开关key, true); await 设名单({ 纯教练: ["甲"] }); });
+
+  it("看板「再看一列」和第一列同一口径：汇总点开（dz=1）的名单各列总数 = 总管理；普通看板仍只剩名单里的", async () => {
+    const { 读项目列表, 读看板一列 } = await import("@/lib/project/list");
+    const 首 = await 以谁的身份(人.老板, () => 读项目列表(当("老板") as never, { dz: "1" } as never, undefined, { 每列: true, 要列表页: false }));
+    const 每列 = (首 as unknown as { 每列?: Map<string, unknown> | Record<string, unknown> }).每列;
+    const 键们 = 每列 instanceof Map ? [...每列.keys()] : Object.keys(每列 ?? {});
+    expect(键们.length).toBeGreaterThan(0);
+    const 总数们 = async (r: 谁, sp: Record<string, string>) => {
+      let 合 = 0;
+      for (const 列 of 键们) 合 += (await 以谁的身份(人[r], () => 读看板一列(当(r) as never, { ...sp, sort: undefined } as never, 列, 0, 20)))?.总 ?? 0;
+      return 合;
+    };
+    const 全 = await 总数们("老板", { dz: "1" });
+    expect(全).toBeGreaterThan(1);
+    expect(await 总数们("纯教练", { dz: "1" })).toBe(全);
+    expect(await 总数们("纯教练", {})).toBe(1);
+  });
+
+  it("全局搜索：客户、项目、联系人都只剩名单里的人 + 公海", async () => {
+    const { 全局搜索 } = await import("@/app/(app)/global-search");
+    当("纯教练");
+    const r = await 以谁的身份(人.纯教练, () => 全局搜索("客户"));
+    expect(r.客户.map((x) => x.name).sort()).toEqual(["公海客户", "甲客户"]);
+    const p = await 以谁的身份(人.纯教练, () => 全局搜索("项目"));
+    expect(p.项目.map((x) => x.name)).toEqual(["甲项目"]);
+    const c = await 以谁的身份(人.纯教练, () => 全局搜索("联系人"));
+    expect(c.联系人.map((x) => x.name).sort()).not.toContain("乙客户联系人");
+    expect(c.联系人.map((x) => x.name)).not.toContain("丙客户联系人");
+  });
+
+  it("客户 / 项目历史变更：范围外的客户进不去（看得到的客户 = null、可看项目 = 空）", async () => {
+    const { 看得到的客户, 客户页可看项目 } = await import("@/app/(app)/customers/[id]/history-data");
+    expect(await 以谁的身份(人.纯教练, () => 看得到的客户(甲客户id))).not.toBeNull();
+    expect(await 以谁的身份(人.纯教练, () => 看得到的客户(丙客户id))).toBeNull();
+    expect(await 以谁的身份(人.纯教练, () => 客户页可看项目(当("纯教练") as never, 丙客户id))).toEqual([]);
+    expect((await 以谁的身份(人.纯教练, () => 客户页可看项目(当("纯教练") as never, 甲客户id))).length).toBe(1);
+  });
+
+  it("疑似重复清单：范围外两家同名客户不进纯教练的清单；写（标不是同一个人）被只读拦", async () => {
+    const { 疑似重复页, 标不是同一个人 } = await import("@/lib/enterprise/dupe-groups");
+    const { 权限组织 } = await import("@/lib/enterprise/org");
+    const 重名 = async (属: 谁) => raw.customer.create({ data: { name: "同名重复公司", phone: "", salesOwnerId: 人[属] } });
+    const [a, b] = [await 重名("乙"), await 重名("丙")];
+    const 我 = 当("纯教练");
+    const 页 = await 以谁的身份(人.纯教练, async () => 疑似重复页(prisma, 我 as never, await 权限组织()));
+    expect(页.共).toBe(0);
+    expect(JSON.stringify(页)).not.toContain("同名重复公司");
+    const 写 = await 以谁的身份(人.纯教练, async () => 标不是同一个人(prisma, 我 as never, await 权限组织(), [a.id, b.id]).catch((e: unknown) => ({ ok: false as const, error: String(e) })));
+    expect(写.ok).toBe(false);
+    // 总管理仍看得到这一组
+    const 管 = await 以谁的身份(人.老板, async () => 疑似重复页(prisma, 当("老板") as never, await 权限组织()));
+    expect(管.共).toBeGreaterThan(0);
+  });
+
+  it("导出：纯教练不是总管理，不能导出（本来就不放行，不用另收）", async () => {
+    const { 能导入导出 } = await import("@/lib/enterprise/import-perm");
+    expect(await 以谁的身份(人.纯教练, () => 能导入导出(当("纯教练")))).toBe(false);
+    expect(await 以谁的身份(人.老板, () => 能导入导出(当("老板")))).toBe(true);
+  });
+
+  it("AI 工具逐个：找客户 / 读客户 / 列项目 / 查记录（客户、项目、联系人表）只回名单里的人 + 公海", async () => {
+    const { TOOLS } = await import("@/lib/agent/tools");
+    const { DEFAULT_BUSINESS } = await import("@/lib/business-config");
+    const 用 = (name: string) => TOOLS.find((x) => x.name === name)!;
+    const ctx = { userId: 人.纯教练, userName: "纯教练", b: DEFAULT_BUSINESS, recordOffset: 0, proposals: [] } as never;
+    const 跑 = async (name: string, args: Record<string, unknown>) => JSON.stringify((await 以谁的身份(人.纯教练, () => 用(name).run(args, ctx))).data);
+    const 范围外 = ["乙客户", "丙客户", "停用客户", "乙客户联系人", "丙客户联系人", "丙项目"];
+    const 无 = (s: string) => { for (const x of 范围外) expect(s, x).not.toContain(x); };
+    const a = await 跑("search_customers", { query: "客户", scope: "team" });
+    无(a); expect(a).toContain("甲客户");
+    无(await 跑("search_customers", { scope: "pool" }));
+    const g = await 跑("get_customer", { id: 丙客户id });
+    无(g);
+    expect(await 跑("get_customer", { id: 甲客户id })).toContain("甲客户");
+    const p = await 跑("list_projects", { result: "全部" });
+    无(p); expect(p).toContain("甲项目");
+    for (const 表 of ["客户", "项目", "联系人"]) 无(await 跑("query_records", { 表, 条件: [], 取: 50 }));
+    无(await 跑("find_person", { name: "联系人" }));
+    无(await 跑("search_followups", { keyword: "客户" }));
+    无(await 跑("get_my_plans", {}));
+  });
+});
