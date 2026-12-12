@@ -32,8 +32,8 @@ import { 交接挂起超了, 交接兜底工作日, 交接兜底自然日 } from
 import { 待确认, 离职盖住的客户, 离职盖住的项目 } from "./handover-db";
 import { 默认三态规则, type 组织规则 } from "@/lib/project/org-rules";
 import { 读组织, type 组织 } from "./org";
-import { 找条线总管理, 找直属上级, 本人在职, 原负责人上级, 系统管理员们 } from "./tri-state-people";
-import { 在一轮里, 记或发, 列项, type 一轮, type 汇总种 } from "./digest-round";
+import { 找条线总管理, 找直属上级, 本人在职, 系统管理员们 } from "./tri-state-people";
+import { 在一轮里, 记或发, 列项, 按rowId改家数和名, type 一轮, type 汇总种 } from "./digest-round";
 import { 企业版 } from "./switch";
 import { 隔几天 } from "./pending-claim-remind-core";
 import { 冷项目分档, 冷项目行文字, 冷项目行排序, type 冷项目收件, type 冷项目行 } from "./cold-project-remind";
@@ -244,14 +244,14 @@ function 回海文字(种类: "本人" | "代收" | "抄送", 条们: readonly �
     const 次 = x.第几次 >= 2 ? `这位客户第 ${x.第几次} 次被自动收回` : "";
     if (种类 === "本人") return { title: `「${通知里的客户名(x)}」即将回收阶段期满没人处理，已回客户公海`, body: 次 };
     if (种类 === "代收") return { title: `停用账号名下的客户「${通知里的客户名(x)}」即将回收阶段期满没人处理，已回客户公海`, body: 次 };
-    return { title: `下属的客户「${通知里的客户名(x)}」第 ${x.第几次} 次被自动收回，已回客户公海`, body: "要不要标无效由条线总管理在公海回收站里定" };
+    return { title: `下属的客户「${通知里的客户名(x)}」${x.第几次 >= 2 ? `第 ${x.第几次} 次被自动收回，` : "被自动收回，"}已回客户公海`, body: "要不要标无效由条线总管理在公海回收站里定" };
   }
   // 日标 = 补发那条（隔天才发）：不写「今天」，带客户进公海那天的日期
   const 量 = 日标 ? `${数} 位客户（${日标} 自动）` : `今天 ${数} 位客户`;
   const title =
     种类 === "本人" ? `${量}即将回收阶段期满没人处理，已回客户公海`
     : 种类 === "代收" ? `停用账号名下${量}即将回收阶段期满没人处理，已回客户公海`
-    : `下属${量}第 2 次起被自动收回，已回客户公海`;
+    : `下属${量}被自动收回，已回客户公海`;
   const 全行 = 条们.map(({ x, 负责人 }) => `「${通知里的客户名(x)}」${x.第几次 >= 2 ? `（第 ${x.第几次} 次被自动收回）` : ""}${种类 === "本人" ? "" : `，原负责人 ${名(负责人)}`}`);
   const 行: string[] = [];
   let 字 = 0;
@@ -273,8 +273,9 @@ function 分组(们: readonly 自动收了[], org: 组织) {
   const 抄 = new Map<string, 回海条[]>();
   const 加 = (m: Map<string, 回海条[]>, u: string, 条: 回海条) => m.set(u, [...(m.get(u) ?? []), 条]);
   for (const x of 们) {
-    // 上级要在职（停用了按原负责人停用前的上级，那位也要在职）；原负责人自己停用了不发给他
-    const 上 = x.第几次 >= 2 ? 原负责人上级(org, x.原负责人) : null;
+    // E-1238 定 A（12-12）：每次自动收回都抄原负责人的直属上级（不再只第 2 次起）；没有上级 / 上级已停用往上一级（条线总管理，再没有系统管理员），
+    // 同「沉睡待定」「即将回收」同一套找人（找直属上级）。上级就是原负责人自己的不抄；同一位上级多位客户在 抄 里按收件人合成一条
+    const 上们 = 找直属上级(org, x.bizLine ?? null, x.原负责人).filter((u) => u !== x.原负责人);
     const 条 = { x, 负责人: x.原负责人 };
     if (本人在职(org, x.原负责人)) {
       加(本, x.原负责人, 条);
@@ -282,9 +283,10 @@ function 分组(们: readonly 自动收了[], org: 组织) {
       // 原负责人停用了：改发他停用前的直属上级（同 T12 提醒，找直属上级：找不到往条线总管理、系统管理员兜）；抄送那条不再重复发
       const 代收 = 找直属上级(org, x.bizLine ?? null, x.原负责人);
       for (const u of 代收) 加(代, u, 条);
-      if (上 && 代收.includes(上)) continue;
+      for (const u of 上们) if (!代收.includes(u)) 加(抄, u, 条);
+      continue;
     }
-    if (上 && 上 !== x.原负责人) 加(抄, 上, 条);
+    for (const u of 上们) 加(抄, u, 条);
   }
   return { 本, 代, 抄 };
 }
@@ -328,6 +330,8 @@ async function 攒已回公海(轮: 一轮, 们: readonly 自动收了[], org: �
         const 新题 = 通知文字打码(title).slice(0, 200);
         const 新文 = 通知文字打码(body).slice(0, 2000);
         if (新题 !== 有.title || 新文 !== 有.body) await prisma.entNotice.update({ where: { id: 有.id }, data: { title: 新题, body: 新文, readAt: null } });
+        // 同一轮里前一批已把这一行攒进飞书汇总：家数和名跟着改成这一晚合起来的（否则汇总里还是前一批的家数）
+        按rowId改家数和名(有.id, 条们.length, 条名);
         continue;
       }
       await 轮.记([u], 种, 条名, { kind: "回收", title, body, link: "/pool", key }, 条们.length);

@@ -20,6 +20,7 @@ import { chatJSON } from "@/lib/llm";
 import { 计量回执, 计量调用, 取预估点数 } from "@/lib/enterprise/credit-meter";
 import { 带已加入, 权限项目选 } from "@/lib/enterprise/permissions";
 import { 权限组织 } from "@/lib/enterprise/org";
+import { 项目金额遮 } from "@/lib/project/amount-mask";
 import { 创建人只读看带豁免, 露沟通判, 原负责人回避, 回避豁免, 项目回避人含老数据 } from "@/lib/project/pool-owner";
 import { 创建人算市场成员 } from "@/lib/enterprise/creator-market";
 import { 露客户, 看得到的客户 } from "@/lib/project/db";
@@ -261,7 +262,9 @@ async function 生成(projectId: string, userId: string): Promise<复盘结果> 
     if (!露沟通判({ 露, 创建只读, 企业, 在公海: !!项目.pooledAt })) return { ok: false, error: "这个项目的客户内容你暂时看不到（公海里的项目先领取再复盘）" };
 
     const 已知值 = await 取已知联系方式(项目.id, 项目.customerId, 项目.contactId);
-    const 材料 = await 读复盘材料(项目.id, 已知值, { ...项目, 创建只读 });
+    // E-1266：金额遮（公海里的 / 下级建别人负责的，市场管理、渠道运营）：复盘材料里的金额同创建人只读一样不给
+    const 金额遮 = 企业 && 项目金额遮(我, await 权限组织(), { ownerId: 项目.ownerId, creatorId: 项目.creatorId, pooledAt: 项目.pooledAt, 已加入: 带已加入(项目).已加入 });
+    const 材料 = await 读复盘材料(项目.id, 已知值, { ...项目, 创建只读: 创建只读 || 金额遮 });
     if (!材料.记录们.length) return { ok: false, error: "这个项目还没有节点变更、沟通或卡点记录，没有可复盘的内容" };
     let 回: unknown;
     try {

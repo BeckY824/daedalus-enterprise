@@ -32,6 +32,7 @@ import { 阶段们, 结局们, 是阶段, 是结局, 同名们, 本套位置, �
 import { 后售培育名, 显示节点名 } from "../project/stage-dict";
 import { 看得到的客户, 露客户 } from "../project/db";
 import { 仅创建人ids, 仅创建人条件 } from "../project/list";
+import { 展开金额遮 } from "../project/amount-mask";
 
 import { 已排除历史导入字, 不进统计, 历史分析的, 仅记录用的, 是历史分析, 是仅记录用, 来源字, 并条件, 人名显示 } from "../project/system-created";
 import { 企业版 } from "../enterprise/switch";
@@ -961,7 +962,7 @@ export const TOOLS: Tool[] = [
       const 词号 = 词 ? 名字数字串(词) : "";
       const 项目名对上 = (名: string) => !!词 && (名.includes(词) || (!!词号 && 名字数字串(名) === 词号));
       // E-846：只因「自己建的」才看得到的项目，金额、合同金额不给，订单金额合计也不算
-      const 仅创 = await 仅创建人ids(me, where);
+      const 仅创 = await 展开金额遮(await 仅创建人ids(me, where), rows.map((p) => p.id)); // E-1266：公海里的（市场管理 / 渠道运营）、下级建别人负责的也在内
       const 开 = 结算开着(); // 金额第一刀：关着一切照旧（字段名、数字都不变）
       const 钱of = (p: Parameters<typeof 订单展示金额含来源>[0]) => 订单展示金额含来源(p, 开);
       const 列 = rows.filter((p) => !词 || 项目名对上(p.name) || 露客户(me, p, 可见)).map((p) => 本套位置(仅创.has(p.id) ? { ...p, amount: 0, contractAmount: null, ...(开 ? { settleAmount: null, settleCurrency: null, settleStatus: null } : {}) } : p, 字典));
@@ -1467,6 +1468,8 @@ export const TOOLS: Tool[] = [
       const rows = 排序列 && 日历列[排序列]
         ? await readCalendarSorted(args => 表.findMany(args), where, select, take, 排序列, 日历列[排序列], orderBy![排序列])
         : await 表.findMany({ where, orderBy, take, select });
+      // E-1266：记号名单（公海 / 下级建别人负责）按这批行展开成具体 id，下面订单金额与清钱列共用同一份
+      const 遮们 = 仅创.size && 规格.表 === "项目" ? await 展开金额遮(仅创, rows.map((r) => String(r.id))) : 仅创;
       if (行加订单金额) {
         const 多取 = Object.keys(行多取列).filter((k) => !(k in 选));
         for (const r of rows) {
@@ -1474,7 +1477,7 @@ export const TOOLS: Tool[] = [
           // 这样逐行相加 = 末尾的 订单金额合计（合计那句的 where：订单阶段、不含异常、不含无合同、不含历史分析 / 历史导入隐藏）
           // 只读创建人（仅创）的行也不给订单金额、币种、来源（和金额列一起置空，不是 0）
           const 项 = r as Parameters<typeof 订单展示金额含来源>[0] & { result?: string | null; source?: string | null; historyHideAt?: Date | null };
-          if (!仅创.has(String(r.id)) && 项.phase === "订单") {
+          if (!遮们.has(String(r.id)) && 项.phase === "订单") {
             if (项.result === "异常状态") {
               r["金额说明"] = "异常状态：不计业绩、不计提成；汇总订单金额请用「订单金额合计」（已扣掉），不要自己加；改回进程后才算";
             } else if (是历史分析(项) || 项.historyHideAt) {
@@ -1490,7 +1493,7 @@ export const TOOLS: Tool[] = [
         }
       }
       // E-846：只因创建人看得到的项目，钱和合同状态置空
-      if (仅创.size && 规格.表 === "项目") for (const r of rows) if (仅创.has(String(r.id))) for (const 列 of 创建人钱列) if (列 in r) r[列] = null;
+      if (仅创.size && 规格.表 === "项目") { for (const r of rows) if (遮们.has(String(r.id))) for (const 列 of 创建人钱列) if (列 in r) r[列] = null; }
       // 列名换成中文名再喂回模型：它看到的和过程条上写的是同一套说法
       const 中文 = Object.fromEntries(
         Object.values(表定义.字段 as Record<string, { 列: string; 名: string }>).map((f) => [f.列, f.名]),

@@ -71,7 +71,7 @@ describe("已回公海：飞书按收件人合成", () => {
     const 甲飞 = 飞.find((x) => x.receive_id === "ou_jia")!;
     expect(乙飞.content).toContain("今天 3 位客户即将回收阶段期满没人处理，已回客户公海");
     expect(乙飞.content).toContain("客户一");
-    expect(甲飞.content).toContain("下属今天 3 位客户第 2 次起被自动收回");
+    expect(甲飞.content).toContain("下属今天 3 位客户被自动收回");
     const 行 = await 站内(乙, "tri-pooled:");
     expect(行.every((n) => n.feishuStatus === "已推")).toBe(true);
   });

@@ -47,6 +47,8 @@ export class 一轮 {
   private 汇 = new Map<string, 组>();
   /** 已发过：之后晚到的 记 不再攒（没人会再发了），退回原 notify 单发 */
   private 已发 = false;
+  /** 每条站内行当前算几家（rowId → 家数）：后面的批就地改了那一行时按它换算 */
+  private 涉及of = new Map<string, number>();
 
   /** 给每个人各记一条站内（不推飞书），新记的行攒进这一轮；回新记了几条（重复键挡掉的不算，和 notify 一样） */
   async 记(人们: readonly (string | null | undefined)[], 种: 汇总种, 条名: string, n: 通知, 涉及 = 1, 附?: unknown): Promise<number> {
@@ -65,6 +67,7 @@ export class 一轮 {
       const g = this.汇.get(k) ?? { 人: u, 种, 条们: [], 数: 0 };
       g.条们.push({ rowId: ids[0], 名: 条名, ...(附 === undefined ? {} : { 附 }) });
       g.数 += Math.max(1, Math.floor(涉及));
+      this.涉及of.set(ids[0], Math.max(1, Math.floor(涉及)));
       this.汇.set(k, g);
     }
     return 数;
@@ -77,8 +80,24 @@ export class 一轮 {
     const g = this.汇.get(k) ?? { 人, 种, 条们: [], 数: 0 };
     g.条们.push(条);
     g.数 += Math.max(1, Math.floor(涉及));
+    this.涉及of.set(条.rowId, Math.max(1, Math.floor(涉及)));
     this.汇.set(k, g);
     return true;
+  }
+
+  /** 同一轮里后一批把前一批已攒的那行站内就地改了（家数变多）：把汇总里这一条的家数和名跟着改；这一轮没攒过这一行（前一批在别的轮）回 false */
+  按rowId改家数和名(rowId: string, 涉及: number, 名: string): boolean {
+    if (this.已发) return false;
+    for (const g of this.汇.values()) {
+      const 条 = g.条们.find((x) => x.rowId === rowId);
+      if (!条) continue;
+      const 新 = Math.max(1, Math.floor(涉及));
+      g.数 += 新 - (this.涉及of.get(rowId) ?? 1);
+      this.涉及of.set(rowId, 新);
+      条.名 = 名;
+      return true;
+    }
+    return false;
   }
 
   /** 这一轮攒完发飞书：同一人只 1 条。从不抛，站内早已记好 */
@@ -131,4 +150,9 @@ export function 攒已记(人: string, 种: 汇总种, 条们: readonly 汇总�
 export async function 记或发(人们: readonly (string | null | undefined)[], 种: 汇总种, 条名: string, n: 通知, 数 = 1, 附?: unknown): Promise<number> {
   const 轮 = 当前.getStore();
   return 轮 ? 轮.记(人们, 种, 条名, n, 数, 附) : notify(人们, n);
+}
+
+/** 外层开着一轮：把这一轮里已攒的那行（rowId）的家数和名改成新值（后一批就地改了站内那行时调，让飞书汇总的家数跟站内一致）；没开轮 / 没攒过回 false */
+export function 按rowId改家数和名(rowId: string, 涉及: number, 名: string): boolean {
+  return 当前.getStore()?.按rowId改家数和名(rowId, 涉及, 名) ?? false;
 }

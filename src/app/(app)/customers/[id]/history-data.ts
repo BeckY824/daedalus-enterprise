@@ -40,6 +40,7 @@ import { 逐个号码, 号码数字 } from "@/lib/enterprise/notice-mask";
 import { 公海打码文字, 号码类种类 } from "@/lib/pool-phone-mask";
 import { 号码种类表, 种类叫法 } from "@/lib/enterprise/customer-v2-db";
 import { 认放回 } from "../../projects/[id]/load";
+import { 金额遮的项目ids } from "@/lib/project/amount-mask";
 import { 开票和结算动作们, 已开票历史文, 已开票明细人 } from "@/lib/project/invoiced";
 import { 放回留痕标识 } from "@/lib/enterprise/pool-release-trace";
 import { 是市场创建全看客户 } from "@/lib/enterprise/market-view-db";
@@ -371,11 +372,13 @@ export async function 客户页可看项目(me: SessionUser, customerId: string)
     const 留 = 回避.size ? 行.filter((p) => !回避.has(p.id)) : 行;
     // 市场成员建档的客户名下全看，里面只因是创建人才看得到的项目不给钱：用页签同一把尺（能看的项目 已排除创建人只读）
     const 钱 = await 能看的项目(me, 留.map((p) => p.id));
-    return 留.map((p) => ({ ...本套位置(p, 企业版字典), 钱可见: 钱.has(p.id) }));
+    const 遮 = await 金额遮的项目ids(me, 留.map((p) => p.id)); // E-1266：公海里的 / 下级建别人负责的，对市场管理、渠道运营不给钱
+    return 留.map((p) => ({ ...本套位置(p, 企业版字典), 钱可见: 钱.has(p.id) && !遮.has(p.id) }));
   }
   const 列表 = await 客户页项目列表(me, customerId);
   const 能看 = await 能看的项目(me, 列表.map((p) => p.id));
-  return 列表.filter((p) => 能看.has(p.id)).map((p) => ({ ...本套位置(p, 企业版字典), 钱可见: true }));
+  const 遮 = await 金额遮的项目ids(me, 列表.filter((p) => 能看.has(p.id)).map((p) => p.id));
+  return 列表.filter((p) => 能看.has(p.id)).map((p) => ({ ...本套位置(p, 企业版字典), 钱可见: !遮.has(p.id) }));
 }
 
 /**

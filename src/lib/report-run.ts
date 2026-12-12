@@ -3,6 +3,7 @@
  * 报表页的「问数据」和首页的 agent 工具共用。模型永远碰不到数据库，
  * 能查什么在 report-query.ts 里白纸黑字。
  */
+import { 展开金额遮 } from "@/lib/project/amount-mask";
 import type { Prisma } from "@/generated/prisma";
 import { prisma } from "./prisma";
 import { 签约归属人 } from "./contract-owner";
@@ -210,7 +211,8 @@ async function 企业版按项目(spec: QuerySpec, customerWhere?: Prisma.Custom
   // 金额不算的项目（E-846：只因创建人看得到的，钱不给）：签约金额把这批排除；签约单数照算
   // 现在结局是「异常状态」的项目（纠纷取消 / 项目停滞 / 作废）签约金额也不算（M-状态-04，同 project-stats.ts / channel-stats.ts 的 result !== "异常状态"）；
   // 签约单数照旧（记录进过订单就数一次），改回进程后金额照算
-  const 单们 = 按渠道分组时去历史(spec.groupBy, 每项目取第一次(变, (l) => l.project.id), (l) => 项目渠道(l.project)).filter((l) => !(spec.metric === "contract_amount" && (金额不算的项目?.has(l.project.id) || l.project.result === "异常状态")));
+  const 金额遮们 = 金额不算的项目 ? await 展开金额遮(金额不算的项目, 变.map((l) => l.project.id)) : 金额不算的项目; // E-1266：名单里的「全公海」记号展开成这批里在公海的
+  const 单们 = 按渠道分组时去历史(spec.groupBy, 每项目取第一次(变, (l) => l.project.id), (l) => 项目渠道(l.project)).filter((l) => !(spec.metric === "contract_amount" && (金额遮们?.has(l.project.id) || l.project.result === "异常状态")));
   const 名 = await 名们(单们.map((l) => l.project.ownerId));
   const 金额 = spec.metric === "contract_amount";
   const 钱of = (p: (typeof 单们)[number]["project"]) => (开 ? 合计金额(p as unknown as 带金额的项目, true) : { 数: p.amount, 币种: p.currency });

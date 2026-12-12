@@ -106,7 +106,7 @@ describe("E-978 90 天冷却：满 90 天后创建人豁免口径一致（判法
     当(渠运);
     const 读 = async (id: string) => { const r = await 以谁的身份(渠运, () => 读项目详情(mocks.user, id)); if (r.种 !== "有") throw new Error(`读不到：${r.种}`); return r.props.p; };
     expect((await 读(第89)).钱不给).toBe(true);
-    expect((await 读(满90)).钱不给).toBeUndefined();
+    expect((await 读(满90)).钱不给).toBe(true); // 不走只读视图，但公海里的项目渠道运营不给金额（E-1266，amount-mask.ts）
     const 列 = (await 以谁的身份(渠运, () => 读项目列表(mocks.user, { pageSize: "100" }))).行.map((r) => r.id);
     expect(列).toContain(第89);
     expect(列).not.toContain(满90);
@@ -133,7 +133,7 @@ describe("E-857 本人放回公海的项目：详情走创建人只读视图", (
     当(渠运);
     const r = await 以谁的身份(渠运, () => 读项目详情(mocks.user, id));
     if (r.种 !== "有") throw new Error(`读不到：${r.种}`);
-    expect(r.props.p.钱不给).toBeUndefined();
+    expect(r.props.p.钱不给).toBe(true); // 公海里的项目：渠道运营不给金额（E-1266）；创建人只读视图的别的收口仍不开
   });
 });
 

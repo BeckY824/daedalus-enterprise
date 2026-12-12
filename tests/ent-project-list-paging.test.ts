@@ -61,6 +61,12 @@ async function 翻到底(谁: 人, sp: Record<string, string>, 每页 = 100, 只
   return { 行, 总数: 第一页.总数 };
 }
 
+/** E-1266 有意：金额遮的行只清钱、带「金额遮」，别的字段不变（旧实现没有这条） */
+function 套金额遮(r: 项目行) {
+  Object.assign(r, { 金额遮: true, amount: 0, contractAmount: null });
+  delete (r as { amountPending?: true }).amountPending;
+}
+
 /** 旧的（≤ 500 条）和新的逐条一样；旧的取到上限时，旧的那几行按原顺序是新的子序列 */
 async function 对拍(谁: 人, sp: Record<string, string>, 只看阶段?: "线索") {
   const o = await 旧(谁, sp, 只看阶段);
@@ -71,6 +77,7 @@ async function 对拍(谁: 人, sp: Record<string, string>, 只看阶段?: "线�
   for (const r of o.行) {
     const x = 新钱.get(r.id);
     if (x && x.amount === 0 && x.contractAmount === null && 谁.name.includes("市场")) Object.assign(r, { amount: 0, contractAmount: null });
+    if (x?.金额遮) 套金额遮(r); // E-1266：公海里的 / 下级建别人负责的，市场管理 / 渠道运营看不到金额（旧实现没有这条）
     if (x?.创建人只读) Object.assign(r, { 创建人只读: true, ...(r.只看进度 ? { 只看进度: false } : {}) }); // E-846 有意：创建人只读行
   }
   if (!o.取到上限) {
@@ -268,7 +275,9 @@ describe("各角色可见集合和旧实现逐条一致（≤ 500 条）", () =>
     for (const 谁 of ["销管", "销售乙", "市场管理"]) {
       const o = await 旧(人们[谁], {});
       expect(o.取到上限).toBe(false);
-      for (const sort of 排序们) expect((await 翻到底(人们[谁], { sort }, 25)).行, `${谁} ${sort}`).toEqual(旧排(o.行, sort));
+      const 遮们 = new Set((await 翻到底(人们[谁], {}, 100)).行.filter((r) => r.金额遮).map((r) => r.id));
+      // 金额遮的行显示 0；顺序仍按库里真实金额排（旧排之后再套遮，不拿遮后的 0 重排）
+      for (const sort of 排序们) expect((await 翻到底(人们[谁], { sort }, 25)).行, `${谁} ${sort}`).toEqual(旧排(o.行, sort).map((r) => (遮们.has(r.id) ? (套金额遮(r), r) : r)));
     }
   }, 120_000);
 });

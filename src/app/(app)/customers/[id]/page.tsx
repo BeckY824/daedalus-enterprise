@@ -19,6 +19,7 @@ import { 改项目下一步时间 } from "../../projects/actions";
 import RestrictedCustomerDetail from "./RestrictedCustomerDetail";
 import { 读受限客户详情 } from "./restricted";
 import { 读项目区, 客户页项目列表, 清看不到项目的金额 } from "./project-zone";
+import { 金额遮的项目ids } from "@/lib/project/amount-mask";
 import { 历史变更摘要, 客户页可看项目 } from "./history-data";
 import { 是市场创建全看客户 } from "@/lib/enterprise/market-view-db";
 import HistoryChanges from "./HistoryChanges";
@@ -90,6 +91,12 @@ import PoolLineReadonly from "./PoolLineReadonly";
 import { 别线公海客户们 } from "@/lib/enterprise/pool-line-view";
 
 export const dynamic = "force-dynamic";
+
+/** 客户页项目行带不带金额：页签里的项目，去掉 E-1266 遮金额的（公海里的、下级建别人负责的） */
+async function 能看钱的页签ids(me: { id: string }, ids: string[]): Promise<Set<string>> {
+  const 遮 = await 金额遮的项目ids(me, ids);
+  return new Set(ids.filter((id) => !遮.has(id)));
+}
 
 export default async function CustomerDetailPage({
   params,
@@ -442,7 +449,7 @@ export default async function CustomerDetailPage({
       换负责人记录={换负责人记录}
       线撤={线撤判}
       旺旺们={旺旺们}
-      项目们={清看不到项目的金额(项目们, new Set(项目区?.页签们.map((t) => t.id) ?? []))}
+      项目们={清看不到项目的金额(项目们, await 能看钱的页签ids(me, 项目区?.页签们.map((t) => t.id) ?? []))}
       参与项目们={参与项目们}
       只读={只读}
       // 只读话按这位客户分别判（E-602）：只因创建人看得到的用创建人那句；和别的只读并存的混合句对这位不成立，虚线的说虚线那句、其余中性
