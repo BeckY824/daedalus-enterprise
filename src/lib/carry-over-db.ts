@@ -527,8 +527,8 @@ export async function 带走一位(tx: Prisma.TransactionClient, customerId: str
   const 项目痕 = 选项.项目痕 ?? (kind === "deactivate" ? 离职交接痕 : 跟着客户痕);
   // 同事负责、正在待分配的（用户 11-09 定）：先查（原负责人自己的转完也归 新，不能混进来）；转项目 跳过接手人自己占着的，那些只清状态
   // 1212A-70b：名下别线（和接手人不同线）的项目不随客户带走，留在原负责人名下；公海项目另见 带走公海项目（只带接手人本线的）
-  const 别线 = 带项目 && 企业版() ? await 别线项目们(tx, customerId, 新, [实际旧, 旧]) : { 都: new Set<string>(), 留下数: 0 };
-  const 不带别线 = (w: Prisma.ProjectWhereInput): Prisma.ProjectWhereInput => (别线.都.size ? { AND: [w, { id: { notIn: [...别线.都] } }] } : w);
+  const 别线 = 带项目 ? await 别线项目们(tx, customerId, 新, [实际旧, 旧]) : { 都: new Set<string>(), 留下数: 0 };
+  const 不带别线 = (w: Prisma.ProjectWhereInput): Prisma.ProjectWhereInput => (别线.都.size ? { AND: [w, ...[...别线.都].map((id) => ({ id: { not: id } }))] } : w);
   const 待分配 = 带项目 && 企业版() && (kind === "assign" || kind === "deactivate")
     ? await tx.project.findMany({ where: 不带别线({ customerId, pooledAt: null, awaitAssignAt: { not: null }, ownerId: { notIn: [实际旧, 旧, ""] } }), select: { id: true, awaitAssignAt: true, ownerId: true } })
     : [];
@@ -546,7 +546,7 @@ export async function 带走一位(tx: Prisma.TransactionClient, customerId: str
   // 转项目 换负责人时已清待分配（owner-write.ts 换负责人，P-转-21）；这里只记下转了哪几个、原来的时刻，撤销按 清待分配 还
   const 清自己的 = 自己待分配.filter((p) => 项目.includes(p.id));
   const 同事在推 = 在推.length ? await 转项目(tx, { id: { in: 在推.map((p) => p.id) } }, 新, 操作人, true, 项目痕) : [];
-  const 留数 = { 留公海: 0, 必按线: 企业版() };
+  const 留数 = { 留公海: 0, 必按线: true };
   const 公海项目 = 带项目 && 转客户 ? await 带走公海项目(tx, [customerId], 新, 操作人, undefined, 项目痕, undefined, undefined, 留数) : [];
   const 同事待分配 = 待分配.length ? await 转项目(tx, { id: { in: 待分配.map((p) => p.id) } }, 新, 操作人, true, 项目痕) : [];
   if (待分配.length) await tx.project.updateMany({ where: { id: { in: 待分配.map((p) => p.id) } }, data: { awaitAssignAt: null } });
