@@ -458,7 +458,13 @@ export async function 别线切分of(me: { id: string; role?: string }): Promise
   const org = await 权限组织();
   const 线 = 公海操作限线(me, org);
   if (!线 || !org) return null;
-  return { 线, 外贸们: [...org.成员].filter(([, m]) => m.line === "外贸").map(([id]) => id), 我: me.id };
+  // 缓存键：本线计数 / 分组的 SQL 参数里带本人 id，缓存就按人一份。没有以负责人 / 组员身份沾到公海客户的人，「自己负责 / 自己是组员」两支恒假，
+  // 切分里不带本人 id（SQL 不写那两支），同一条线的人共用一份缓存；有的人仍单独一份（1212A-64b）
+  const 沾到 = !!(await 看全部(() => prisma.customer.findFirst({
+    where: { pool: { isNot: null }, OR: [{ salesOwnerId: me.id }, { projects: { some: { deletedAt: null, members: { some: { userId: me.id, inviteStatus: "JOINED" } } } } }] },
+    select: { id: true },
+  })));
+  return { 线, 外贸们: [...org.成员].filter(([, m]) => m.line === "外贸").map(([id]) => id), 我: 沾到 ? me.id : null };
 }
 
 /** 别线行出去的样子：只留编号、名字（项目行再留项目名），别的格占位同一个值；页面按 别线 不摆领取 / 分配 / 勾选 */
@@ -749,7 +755,8 @@ async function 读公海页_库里分页(me: { id: string; name: string; role?: 
   const 本线数 = 客户总数 + 项目筛.行.length;
   // 别线段（只按名字搜才有，用了字段筛选 / 快捷 / 字段排序整段不出）：别线客户在库里数、按名字分页；别线项目行在内存里按名字排
   const 带别线 = !!切 && !用了字段(sp, 跟进, false);
-  const 别筛: 客户行筛 = { ...筛, 词: 筛.词?.map((w) => ({ ...w, 项目对上: [] })) };
+  // 别线段口径固定 = 默认显示的那份名单（隐藏历史导入）：不随「显示历史导入」（hist=1）变，免得拨开关前后对比能反推哪几位是历史导入（1212A-64b）
+  const 别筛: 客户行筛 = { ...筛, 显示历史导入: undefined, 词: 筛.词?.map((w) => ({ ...w, 项目对上: [] })) };
   const 别客户数 = 带别线
     ? Number((await 缓存分组数(别线数SQL(别筛).sql, 别线数SQL(别筛).值, () => prisma.$queryRawUnsafe<{ n: number | bigint }[]>(别线数SQL(别筛).sql, ...别线数SQL(别筛).值)))[0]?.n ?? 0)
     : 0;

@@ -75,7 +75,11 @@ export const 被隐藏逐位SQL = `(EXISTS (SELECT 1 FROM "Project" q WHERE q."c
  * 写成 SQL 让别线段也在库里分页、不把名单拉进内存（tests/ent-pool-by-line-list.test.ts 拿 别线公海客户们 逐位对拍）。
  * 模式「本线」= 非别线（现有各组数、页签、快捷都只数这一段），「别线」= 只给名字的那一段
  */
-export type 别线切分 = { 模式: "本线" | "别线"; 线: 业务线; 外贸们: readonly string[]; 我: string };
+export type 别线切分 = {
+  模式: "本线" | "别线"; 线: 业务线; 外贸们: readonly string[];
+  /** 本人 id；null = 这个人没有以负责人 / 组员身份沾到任何公海客户，「自己负责 / 自己是组员」两支恒假、整句不带本人 id（缓存键按业务线共用，1212A-64b） */
+  我: string | null;
+};
 
 /** 非别线（本线 / 说不清线 / 自己负责 / 自己是组员）的 SQL。bizLine 一律 COALESCE，免得 NULL 让 NOT 整句变 NULL */
 export function 非别线SQL(b: Pick<别线切分, "线" | "外贸们" | "我">): { sql: string; 值: unknown[] } {
@@ -87,6 +91,7 @@ export function 非别线SQL(b: Pick<别线切分, "线" | "外贸们" | "我">)
     ? { sql: `(COALESCE(c."bizLine", '') = ? OR (${未填} AND c."salesOwnerId" IN (SELECT value FROM json_each(?))) OR (${未填} AND ${曾属外贸}))`, 值: [b.线, 外, 外] }
     : { sql: `(COALESCE(c."bizLine", '') = ? OR (${未填} AND c."salesOwnerId" NOT IN (SELECT value FROM json_each(?)) AND NOT ${曾属外贸}))`, 值: [b.线, 外, 外] };
   const 组员 = `EXISTS (SELECT 1 FROM "Project" q JOIN "ProjectMember" m ON m."projectId" = q.id WHERE q."customerId" = c.id AND q."deletedAt" IS NULL AND m."userId" = ? AND m."inviteStatus" = 'JOINED')`;
+  if (b.我 === null) return { sql: `(${本线.sql} OR (${未填} AND ${没进过}))`, 值: 本线.值 };
   return { sql: `(${本线.sql} OR (${未填} AND ${没进过}) OR c."salesOwnerId" = ? OR ${组员})`, 值: [...本线.值, b.我, b.我] };
 }
 

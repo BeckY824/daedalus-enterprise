@@ -23,6 +23,8 @@ import { 是客户范围 } from "@/lib/enterprise/customer-scope";
 import { 看得到的范围SQL } from "@/lib/scope-sql";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 组员客户编号 } from "@/lib/enterprise/visibility";
+import { 公海按线开着 } from "@/lib/enterprise/pool-by-line-switch";
+import { 非别线公海客户条件 } from "@/lib/enterprise/pool-line-view";
 import { 来源筛选条件, 来源筛选SQL } from "@/lib/enterprise/customer-source-filter";
 
 /**
@@ -223,6 +225,12 @@ async function 看得到的关键词条件(raw: unknown, 另比: Parameters<type
   return 客户id集合(rows.map((r) => r.id));
 }
 
+/** pool=1 且「公海按业务线」开着、这个人限在某条线时的「非别线公海客户」条件，否则 null（开关关着先判，不多读一次登录用户） */
+export async function 公海页签非别线条件(userId?: string): Promise<Prisma.CustomerWhereInput | null> {
+  if (!(await 公海按线开着())) return null;
+  return 非别线公海客户条件(userId ?? (await requireUser()));
+}
+
 export async function 客户筛选条件(
   sp: 客户条件,
   /** 关键词按谁的字段权限搜（电话藏着就不按号码匹配）；不给 = 当前登录的人。AI 助手经 MCP 调时没有 cookie，要传 */
@@ -261,8 +269,10 @@ export async function 客户筛选条件(
   const 档案国家 = 国家 ? undefined : sp.country;
   // 客户来源只有企业版认（开关关着地址栏带了也当没带）；「未填」「触点:…」和渠道 id 三种，口径同快路径（关键词分页）
   const 来源 = 企业版() ? 来源筛选条件(sp.channelId) : null;
+  // 公海按业务线（1212A-64b）：公海页签（pool=1）里别线公海客户整行不出，列表、看板、导出同走这份条件。开关关着、不限线的人 = null，条件逐字不变
+  const 别线收 = sp.pool === "1" ? await 公海页签非别线条件(userId) : null;
   return {
-    AND: [keyword, ...(范围 ? [范围] : []), ...(久未跟进 ? [久未跟进] : []), ...(国家 ? [国家] : []), ...(按项目 ? [按项目] : []), ...(三态 ? [三态] : []), ...(本批 ? [客户id集合(本批.map(r => r.customerId))] : []), ...(等级 ? [等级] : []), ...(部门 ? [部门] : []), ...(建于 ? [{ createdAt: 建于 }] : []), ...(号码 ? [号码] : []), ...(来源 ? [来源] : [])],
+    AND: [keyword, ...(别线收 ? [别线收] : []), ...(范围 ? [范围] : []), ...(久未跟进 ? [久未跟进] : []), ...(国家 ? [国家] : []), ...(按项目 ? [按项目] : []), ...(三态 ? [三态] : []), ...(本批 ? [客户id集合(本批.map(r => r.customerId))] : []), ...(等级 ? [等级] : []), ...(部门 ? [部门] : []), ...(建于 ? [{ createdAt: 建于 }] : []), ...(号码 ? [号码] : []), ...(来源 ? [来源] : [])],
     ...(sp.grade ? { grade: sp.grade } : {}),
     ...(sp.followStatus ? { followStatus: sp.followStatus } : {}),
     ...(sp.decisionStatus ? { decisionStatus: sp.decisionStatus } : {}),
@@ -475,6 +485,8 @@ export async function 关键词分页(sp: 客户条件, 请求页: number, pageS
   const kw = await 客户关键词SQL(sp.keyword, false, undefined, 项目名另比(() => 按谁算项目()));
   if (!kw) return null;
   const 公海 = sp.pool === "1";
+  // 公海按业务线（1212A-64b）：开着且本人限线时，公海页签要 AND 上「非别线公海客户」，裸 SQL 不另写一份，走老路（客户筛选条件）
+  if (公海 && (await 公海页签非别线条件())) return null;
   const 谁 = await 读的我(defaultClient);
   // 回收站里的客户（企业版软删，P9）不进列表：裸 SQL 不过 Prisma 扩展，这里自己带上
   // 关键词走三字索引时 deletedAt 前加 +：从名单出发按主键取，不顺 deletedAt 索引扫全表（见 客户关键词SQL 的 走索引）
