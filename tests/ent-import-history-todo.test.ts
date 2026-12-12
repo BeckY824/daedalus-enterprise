@@ -116,9 +116,9 @@ describe("启动回填写操作日志（E-577 落到人）", () => {
     const 行 = await 日志们();
     expect(行).toHaveLength(1);
     expect(行[0].userName).toBe("Becky（服务方）");
-    expect(行[0].summary).toBe("导入标记回填：历史待补 1、待认领 1（Becky（服务方）执行，沈知远批准，E-577 第四条）");
+    expect(行[0].summary).toBe("导入标记回填：历史待补 1、待认领 1（Becky（服务方）执行，客户方系统管理员批准，E-577 第四条）");
     const 明细 = JSON.parse(行[0].detail!);
-    expect(明细).toMatchObject({ 批准人: "沈知远（客户方系统管理员）", 改前: "无标记", 改后: { 历史待补: 1, 待认领: 1 }, 备份: "上线部署前 c2 自动备份" });
+    expect(明细).toMatchObject({ 批准人: "客户方系统管理员", 改前: "无标记", 改后: { 历史待补: 1, 待认领: 1 }, 备份: "上线部署前 c2 自动备份" });
     expect(明细.判定时刻).toMatch(/^\d{4}-\d\d-\d\dT/);
     expect(明细.名单.历史待补).toEqual((await prisma.project.findMany({ where: { importTodo: "历史待补" }, select: { id: true } })).map((r) => r.id));
     expect(明细.名单.待认领).toEqual((await prisma.project.findMany({ where: { importTodo: "待认领" }, select: { id: true } })).map((r) => r.id));
@@ -444,7 +444,7 @@ describe("四.4 负责人不带销售角色的导入线索归待认领（第二�
     const 行 = await prisma.auditLog.findMany({ where: { entity: "Setting", entityId: "enterprise.import_history.backfilled2" } });
     expect(行).toHaveLength(1);
     expect(行[0].userName).toBe("Becky（服务方）");
-    expect(JSON.parse(行[0].detail!)).toMatchObject({ 操作人说明, 批准人: "沈知远（客户方系统管理员）", 改后: { 导入的: 1, 卡着的: 0 }, 卡着待认领沟通起点: 测试卡着起点.toISOString(), 名单: { 导入的: [p.id], 卡着的: [] } });
+    expect(JSON.parse(行[0].detail!)).toMatchObject({ 操作人说明, 批准人: "客户方系统管理员", 改后: { 导入的: 1, 卡着的: 0 }, 卡着待认领沟通起点: 测试卡着起点.toISOString(), 名单: { 导入的: [p.id], 卡着的: [] } });
     expect(JSON.parse(行[0].detail!).判定时刻).toMatch(/^\d{4}-\d\d-\d\dT/);
     expect(JSON.parse(行[0].detail!).改后).not.toHaveProperty("待认领合计");
     expect(await prisma.setting.findUnique({ where: { key: "enterprise.import_history.backfilled" } })).not.toBeNull();
