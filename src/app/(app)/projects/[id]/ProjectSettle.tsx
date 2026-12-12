@@ -118,6 +118,7 @@ export default function ProjectSettle({ projectId, 结算, 打开请求 }: { pro
     if (!打开请求 || 打开请求 === 上次请求.current) return;
     上次请求.current = 打开请求;
     if (!结算.能填) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- 头部「没填底价」点一下才来一次请求，按请求号只开一次框
     if (结算.状态 === "已确认") { if (能补底价(结算)) 开补(); } else if (结算.状态 === "待确认") 开填();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [打开请求]);
