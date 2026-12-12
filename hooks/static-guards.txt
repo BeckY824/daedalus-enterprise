@@ -54,3 +54,4 @@ tests/ent-settings-global-search-guard.test.ts
 tests/capability-new-key-guard.test.ts
 tests/no-motion-setup-guard.test.ts
 tests/no-real-names.test.ts
+tests/no-real-today-in-tests.test.ts
