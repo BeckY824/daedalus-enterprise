@@ -213,3 +213,72 @@ describe("别线段走库里分页、走索引", () => {
     expect(组织).not.toBeNull();
   });
 });
+
+describe("别线段口径固定：不随「显示历史导入」变（1212A-64b）", () => {
+  it("拨前拨后别线名单、别线计数都相同；本线段照旧会变（开关只管本线）", async () => {
+    await 设开关(true);
+    const 占位 = await 无负责人占位Id(prisma);
+    // 一位别线历史导入（项目带标记、入池不晚于标记、客户没有更晚的跟进 = 被隐藏），一位别线普通，一位本线历史导入
+    const 历史 = async (标签: string, 名: string) => {
+      const c = await 公海客户({ 名, 标签 });
+      const 标 = new Date(Date.now() - 10 * 86400_000);
+      await prisma.project.create({ data: { name: `历史项目${名}`, customerId: c.id, ownerId: "", creatorId: 占位, pooledAt: new Date(标.getTime() - 86400_000), historyHideAt: 标 } });
+      return c;
+    };
+    await 历史("外贸", "历史别线客户");
+    await 公海客户({ 名: "普通别线客户", 标签: "外贸" });
+    await 历史("内贸", "历史本线客户");
+    const 默认 = await 页(内贸销售, {}, 1, 100);
+    const 开 = await 页(内贸销售, { 显示历史导入: "1" }, 1, 100);
+    const 别名 = (d: typeof 默认) => d.行.filter((r) => r.别线).map((r) => r.客户名);
+    expect(别名(默认)).toEqual(["普通别线客户"]);
+    expect(别名(开)).toEqual(别名(默认));
+    expect(开.别线数).toBe(默认.别线数);
+    expect(默认.别线数).toBe(1);
+    // 本线段：显示历史导入后多出历史本线客户
+    expect(默认.行.some((r) => r.客户名 === "历史本线客户")).toBe(false);
+    expect(开.行.some((r) => r.客户名 === "历史本线客户")).toBe(true);
+  });
+});
+
+describe("缓存键：不沾公海客户的人按业务线共用，沾到的人单独一份（1212A-64b）", () => {
+  const 键 = async (u: 人) => {
+    const 切 = (await 以(u, () => 别线切分of(u)))!;
+    const q = 别线数SQL({ 商机: [], 订单: [], 排掉: [], 别线: { ...切, 模式: "别线" } });
+    return JSON.stringify([q.sql, q.值]);
+  };
+  it("两位没沾到公海客户的内贸销售：键相同；不同线不同；键里没有本人 id", async () => {
+    await 设开关(true);
+    await 造一批();
+    const 内贸乙 = await 造人("ns2", "内贸乙", "SALES", "sales", "内贸");
+    const 外贸乙 = await 造人("ws2", "外贸乙", "SALES", "sales", "外贸");
+    expect(await 键(内贸乙)).not.toContain(内贸乙.id);
+    expect(await 键(内贸销管)).toBe(await 键(内贸乙));
+    expect(await 键(外贸乙)).not.toBe(await 键(内贸乙));
+  });
+  it("以组员 / 负责人身份沾到公海客户的人：键里带本人 id，各自一份，不串人", async () => {
+    await 设开关(true);
+    await 造一批(); // 内贸销售 在其中一位外贸标签客户里是组员，外贸销售 在另一位里是组员
+    const 内贸乙 = await 造人("ns2", "内贸乙", "SALES", "sales", "内贸");
+    const k组员 = await 键(内贸销售);
+    expect(k组员).toContain(内贸销售.id);
+    expect(k组员).not.toBe(await 键(内贸乙));
+    const 负责 = await 造人("ns3", "内贸丙", "SALES", "sales", "内贸");
+    await 公海客户({ 标签: "外贸" });
+    await prisma.customer.updateMany({ where: { name: { startsWith: "公海客户" }, bizLine: "外贸", pool: { isNot: null } }, data: { salesOwnerId: 负责.id } });
+    expect(await 键(负责)).toContain(负责.id);
+    expect(await 键(负责)).not.toBe(await 键(内贸销售));
+  });
+  it("共用键不改结果：没沾到的人的别线集 = 逐位判线的别线集（别线公海客户们 对拍）", async () => {
+    await 设开关(true);
+    await 造一批();
+    const 内贸乙 = await 造人("ns2", "内贸乙", "SALES", "sales", "内贸");
+    const 全 = (await prisma.customerPool.findMany({ select: { customerId: true } })).map((x) => x.customerId);
+    const 期望 = await 以(内贸乙, () => 别线公海客户们(内贸乙, 全));
+    const 切 = (await 以(内贸乙, () => 别线切分of(内贸乙)))!;
+    expect(切.我).toBeNull();
+    const q = 非别线SQL(切);
+    const 行 = await prisma.$queryRawUnsafe<{ id: string }[]>(`SELECT c.id AS id FROM "Customer" c WHERE c.id IN (SELECT value FROM json_each(?)) AND NOT ${q.sql}`, JSON.stringify(全), ...q.值);
+    expect(new Set(行.map((r) => r.id))).toEqual(期望);
+  });
+});
