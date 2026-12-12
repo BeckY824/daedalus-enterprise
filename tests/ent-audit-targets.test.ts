@@ -20,7 +20,7 @@ import { 整理对象ids, 写批量对象, 按客户读操作记录, 对象每�
 import { 客户历史页, 历史变更摘要 } from "@/app/(app)/customers/[id]/history-data";
 import { 申请们的客户ids } from "@/lib/enterprise/release-cap-targets";
 import { 按客户编号读操作日志 } from "@/app/(app)/settings/audit-customer-actions";
-import { 没这位客户话, 批次号of } from "@/lib/enterprise/audit-customer-view";
+import { 没这位客户话, 没有你能看到的记录话, 批次号of } from "@/lib/enterprise/audit-customer-view";
 
 const 老板 = { id: "", name: "老板", email: "boss@x", role: "ADMIN", title: "", avatar: null as string | null };
 const 系统 = { id: "sys", name: "系统" };
@@ -59,14 +59,17 @@ describe("对象清单：写入", () => {
     expect(await raw.auditLogTarget.count({ where: { auditLogId: 无! } })).toBe(0);
   });
 
-  it("日志和清单同一事务：清单写不进，整条日志回滚、recordAudit 不抛错、回 null（不连累业务）", async () => {
+  it("清单写坏：整个小事务回滚后补写一条不带清单的日志（内容照旧），不抛错、console 留一句，业务不受影响", async () => {
     const a = await 客户();
-    const 之前 = await raw.auditLog.count({ where: { summary: "清单写坏" } });
     const err = vi.spyOn(console, "error").mockImplementation(() => {});
-    const id = await recordAudit({ user: 系统, action: "pool", entity: "Customer", summary: "清单写坏", targets: { entity: 123 as unknown as string, ids: [a] } });
+    const id = await recordAudit({ user: 系统, action: "pool", entity: "Customer", summary: "清单写坏", detail: { x: 1 }, targets: { entity: 123 as unknown as string, ids: [a] } });
+    expect(err).toHaveBeenCalled();
     err.mockRestore();
-    expect(id).toBeNull();
-    expect(await raw.auditLog.count({ where: { summary: "清单写坏" } })).toBe(之前);
+    expect(id).not.toBeNull();
+    const 行们 = await raw.auditLog.findMany({ where: { summary: "清单写坏" } });
+    expect(行们).toHaveLength(1);
+    expect(行们[0]).toMatchObject({ id, action: "pool", entity: "Customer", userName: "系统", detail: JSON.stringify({ x: 1 }) });
+    expect(await raw.auditLogTarget.count({ where: { auditLogId: id! } })).toBe(0);
   });
 
   it("单条日志 entityId 就是这位：不重复记清单", async () => {
@@ -168,6 +171,25 @@ describe("1213A-B3 审后修：线索公海同时记所属客户、放回审批�
     expect(await 按客户编号读操作日志("123")).toMatchObject({ ok: true });
     expect(await 按客户编号读操作日志("999")).toEqual({ ok: false, error: 没这位客户话 });
     expect(await 按客户编号读操作日志("不是编号")).toMatchObject({ ok: false });
+  });
+
+  it("销售管理（非全看）：没有这位客户 / 有客户但没有你能看的记录，同一句；系统管理员照旧分开说", async () => {
+    const a = (await raw.customer.create({ data: { name: "编号客户", phone: "", salesOwnerId: 老板.id, customerNo: 123, contacts: { create: { name: "联", phone: "13900000001", isPrimary: true } } } })).id;
+    await recordAudit({ user: 系统, action: "pool", entity: "Customer", summary: "别人做的批量", targets: { ids: [a] } });
+    const 管 = await raw.user.create({ data: { email: "m@x", name: "销管", title: "", role: "SALES", password: "x" } });
+    await raw.entMember.create({ data: { userId: 管.id, bizRole: "sales_mgr" } });
+    mocks.user = { id: 管.id, name: "销管", email: "m@x", role: "SALES", title: "", avatar: null };
+    忘掉企业版范围();
+    expect(await 按客户编号读操作日志("123")).toEqual({ ok: false, error: 没有你能看到的记录话 }); // 有客户、记录不是自己 / 下属做的
+    expect(await 按客户编号读操作日志("999")).toEqual({ ok: false, error: 没有你能看到的记录话 }); // 没这位客户
+    expect(没有你能看到的记录话).toBe("没有你能看到的记录，请核对客户编号");
+    await recordAudit({ user: { id: 管.id, name: "销管" }, action: "pool", entity: "Customer", summary: "自己做的批量", targets: { ids: [a] } });
+    const r = await 按客户编号读操作日志("123");
+    expect(r.ok).toBe(true);
+    if (r.ok) expect(r.行们.map((x) => x.summary)).toEqual(["自己做的批量"]);
+    mocks.user = { ...老板 };
+    忘掉企业版范围();
+    expect(await 按客户编号读操作日志("999")).toEqual({ ok: false, error: 没这位客户话 });
   });
 
   it("没有权限的人（普通销售）查不了", async () => {

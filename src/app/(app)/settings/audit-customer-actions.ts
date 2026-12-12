@@ -13,7 +13,7 @@ import { 看全部 } from "@/lib/team-scope";
 import { 看已删 } from "@/lib/enterprise/soft-delete-core";
 import { 看成客户编号, 客户编号文字 } from "@/lib/customer-no";
 import { 按客户读操作记录 } from "@/lib/enterprise/audit-targets";
-import { 批次号of, 没这位客户话, type 客户日志结果 } from "@/lib/enterprise/audit-customer-view";
+import { 批次号of, 没这位客户话, 没有你能看到的记录话, type 客户日志结果 } from "@/lib/enterprise/audit-customer-view";
 
 export async function 按客户编号读操作日志(输入: string): Promise<客户日志结果> {
   const me = await requireUser();
@@ -24,8 +24,9 @@ export async function 按客户编号读操作日志(输入: string): Promise<�
   const n = 看成客户编号(typeof 输入 === "string" ? 输入 : "");
   if (n === null) return { ok: false, error: "请输入客户编号，如 NO.00123 或 123" };
   const c = await 看全部(() => 看已删(() => prisma.customer.findFirst({ where: { customerNo: n }, select: { id: true } })));
-  if (!c) return { ok: false, error: 没这位客户话 };
+  if (!c) return { ok: false, error: 范围.全部 ? 没这位客户话 : 没有你能看到的记录话 };
   const 行们 = await 看全部(() => 按客户读操作记录(prisma, c.id, 200, 范围.全部 ? undefined : 范围.人们));
+  if (!范围.全部 && !行们.length) return { ok: false, error: 没有你能看到的记录话 };
   return {
     ok: true,
     编号: 客户编号文字(n) ?? String(n),
