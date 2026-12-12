@@ -29,6 +29,9 @@ import { 读项目历史们, 读项目历史 } from "../src/app/(app)/customers/
 import { 项目结算可见 } from "../src/app/(app)/customers/[id]/history-data";
 import { 读开票页 } from "@/lib/project/invoice-list";
 import { 开票超结算, 开票超结算话 } from "@/lib/project/settle-view";
+import { 读客户历史 } from "../src/app/(app)/customers/[id]/history-actions";
+import { 按客户编号读操作日志 } from "../src/app/(app)/settings/audit-customer-actions";
+import { 写批量对象 } from "@/lib/enterprise/audit-targets";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };
 const 造人 = async (key: string, bizRole: string, managerId?: string, role = "SALES"): Promise<人> => {
@@ -54,6 +57,7 @@ const 预计 = 111111, 合同 = 222222, 结算 = 424242, 已开票 = 535353, 底
 const 漏 = /424242|535353|646464|757575|JPY|126\.2/;
 
 let 总管: 人, 销管: 人, 销售: 人, 市管: 人, 渠运: 人, 下: 人;
+let 客户编号: number, 批量日志: string;
 let 渠道: string, 客户: string, 海项目: string, 下建项目: string;
 
 beforeAll(async () => {
@@ -85,6 +89,11 @@ beforeAll(async () => {
       await prisma.auditLog.create({ data: { userId: 销管.id, userName: 销管.name, action, entity: "Project", entityId: p, summary, detail: JSON.stringify({ 结算金额: 结算, 已开票金额: 已开票, 底价 }), at: new Date(基) } });
     }
   }
+  // 1213A-B3：一次批量操作只有一条日志，涉及的客户（和项目所属客户）记进对象清单；客户页历史、设置 → 操作日志「客户编号」筛选都按清单查
+  客户编号 = (await prisma.customer.update({ where: { id: 客户 }, data: { customerNo: 4242 }, select: { customerNo: true } })).customerNo!;
+  const 批 = await prisma.auditLog.create({ data: { userId: 销管.id, userName: 销管.name, action: "update", entity: "Customer", entityId: null, summary: "[批次 b3mask · 批量改跟进状态] 共 2 位", detail: JSON.stringify({ 数: 2 }), at: new Date(基) } });
+  批量日志 = 批.id;
+  await 写批量对象(prisma, 批.id, "Customer", [客户, "other-customer"]);
   忘掉企业版范围();
 });
 afterAll(async () => { vi.unstubAllEnvs(); invalidateSettingsCache(); await prisma.$disconnect(); });
@@ -124,6 +133,14 @@ const 入口们: 入口[] = [
   {
     名: "渠道页：渠道底",
     取: async (u) => 以(u, async () => 串((await 取渠道底([渠道], u)).行)),
+  },
+  {
+    名: "客户页：历史变更客户块（批量操作按对象清单查出的行）",
+    取: async (u) => 以(u, async () => 串(await 读客户历史(客户, "全部"))),
+  },
+  {
+    名: "设置：操作日志按客户编号查（含批量操作行）",
+    取: async (u) => 以(u, async () => 串(await 按客户编号读操作日志(String(客户编号)))),
   },
   { 名: "首页 AI list_projects", 取: async (u) => 以(u, async () => 串((await 用("list_projects").run({}, ctx(u))).data)) },
   { 名: "首页 AI query_records（项目）", 取: async (u) => 以(u, async () => 串((await 用("query_records").run({ 表: "项目" }, ctx(u))).data)) },
@@ -172,6 +189,25 @@ for (const 开 of [true, false]) {
     }, 120_000);
   });
 }
+
+describe("批量操作按客户查（B3）：谁看得到、看到什么", () => {
+  it("客户页历史变更：批量那条按对象清单出现（总管理 / 销管对照），内容不带结算钱数", async () => {
+    for (const u of [总管, 销管]) {
+      const r = await 以(u, () => 读客户历史(客户, "全部"));
+      expect(串(r), `${u.name}：批量日志应出现在客户页历史里`).toContain("批量改跟进状态");
+      expect(串(r)).not.toMatch(漏);
+    }
+  });
+  it("设置 → 操作日志按客户编号查：系统管理员看得到批量行（带批次号）；市场管理、渠道运营、销售进不去（没有权限）", async () => {
+    const 管 = await 以(总管, () => 按客户编号读操作日志(String(客户编号)));
+    expect(管.ok).toBe(true);
+    if (管.ok) expect(管.行们.map((x) => x.id)).toContain(批量日志);
+    for (const u of [市管, 渠运, 下, 销售]) {
+      const r = await 以(u, () => 按客户编号读操作日志(String(客户编号)));
+      expect(r.ok, `${u.name} 不该查得到`).toBe(false);
+    }
+  });
+});
 
 describe("入口清单自检", () => {
   it("每个会带钱的入口都在表里（加新入口要在这里加一行）", () => {
