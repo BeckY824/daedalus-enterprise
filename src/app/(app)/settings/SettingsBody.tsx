@@ -259,6 +259,7 @@ export default async function SettingsBody() {
   const 功能开关 = org && 可改 && 粘贴现
     ? { market_judge: await 市场判定开着(), scan_detect: await 扫库检测开着(), repeat_sleep_assign: await 重复咨询沉睡开着(), pending_claim_remind: await 待认领提醒开着(), pool_by_line: await 公海按线开着(), create_roles: await 新建限角色开着(), coach_scope: (await getSetting<boolean>(教练范围开关key)) === true, ...粘贴现.值 }
     : null;
+  const 教练范围名单值 = 功能开关 ? Object.fromEntries(解教练范围名单(JSON.stringify(await getSetting<unknown>(教练范围名单key)))) : undefined;
   const 统计起算 = org ? await 读统计起算日() : undefined;
   const 开票原文 = org && 开关 && 字段权限 && 改权限 && !只个人 ? 名单原文ids((await prisma.setting.findUnique({ where: { key: 可标已开票键 }, select: { value: true } }))?.value) : [];
   const 组织架构: 组织架构 | null = org && 开关 && 字段权限 && 改权限 && !只个人
@@ -293,7 +294,7 @@ export default async function SettingsBody() {
           线索不设配额: 不设配额,
           功能开关,
           新建限角色待拦ids: 功能开关 ? 打开后不能新建的人们(org) : undefined,
-          教练范围名单: 功能开关 ? Object.fromEntries(解教练范围名单(JSON.stringify(await getSetting<unknown>(教练范围名单key)))) : undefined,
+          教练范围名单: 功能开关 ? 教练范围名单值 : undefined,
           直写授权未含: 粘贴现?.直写授权未含 ?? false,
           历史起算: 历史起算 ?? undefined,
           统计起算,
