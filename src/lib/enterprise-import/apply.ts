@@ -1025,6 +1025,9 @@ async function 并入(tx: Tx, 现: 现场, w: 待写, 目标: string): Promise<�
   return "跳过";
 }
 
+/** 订单阶段金额被跳过的那一行，对照行指纹记成它：永远对不上下次的指纹，下次同内容再导会重新比对（apply.ts 对照 / resolve.ts） */
+export const 金额没写指纹 = "amount-skipped";
+
 type 引用行 = Prisma.EntExternalRefGetPayload<object>;
 
 /** 以前导过：三方比对，只改原系统改了、我们这边没动过的格子；两边都改了记冲突 */
@@ -1032,8 +1035,10 @@ async function 对照(tx: Tx, 现: 现场, w: 待写, ref: 引用行): Promise<�
   if (ref.fingerprint === w.指纹) return "跳过";
   const 上次 = 解<值表>(ref.written, {});
   const 现值 = await 读现值(tx, w.实体, ref.targetId);
+  // 订单阶段金额这次被跳过：指纹也不能记成这次的（不然关开关后同样内容再导，整行按「没变」跳过，金额永远写不进）
+  let 金额没写 = false;
   const 记对照 = (written: 值表) =>
-    tx.entExternalRef.update({ where: { id: ref.id }, data: { fingerprint: w.指纹, written: J(written), raw: J(w.原始), batchId: 现.批次Id } });
+    tx.entExternalRef.update({ where: { id: ref.id }, data: { fingerprint: 金额没写 ? 金额没写指纹 : w.指纹, written: J(written), raw: J(w.原始), batchId: 现.批次Id } });
   const 记一行 = (before: 值表, written: 值表) =>
     tx.entImportRow.create({
       data: { batchId: 现.批次Id, entity: w.实体, externalId: w.外部ID, targetId: ref.targetId, kind: "update", before: J(before), written: J(written), refBefore: J(ref) },
@@ -1122,6 +1127,7 @@ async function 对照(tx: Tx, 现: 现场, w: 待写, ref: 引用行): Promise<�
     if ("amount" in 上次) 新上次.amount = 上次.amount;
     else delete 新上次.amount;
     await 记没写的格(tx, 现.批次Id, w, 导入订单金额已锁话);
+    金额没写 = true;
   }
   // 转让异议待裁定的客户 / 项目不换负责人：整行跳过（对照行不更新，裁定后再导一次照常比对），原因进「没写进去的」明细
   const 拦 = await 负责人被异议拦(tx, w.实体, ref.targetId, 改动, 现值);
