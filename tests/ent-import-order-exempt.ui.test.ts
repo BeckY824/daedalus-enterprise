@@ -171,7 +171,7 @@ it("极窄容器（200px）时单行省略号不折行、不撑宽", async () =>
     const el = page.getByTestId("proj-import-order-exempt");
     await el.waitFor();
     const 溢出省略 = await el.evaluate((node) => {
-      (node.parentElement as HTMLElement).style.width = "160px";
+      (node.parentElement as HTMLElement).style.width = "100px";
       return {
         scrollW: node.scrollWidth,
         clientW: node.clientWidth,

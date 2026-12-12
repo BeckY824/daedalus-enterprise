@@ -13,7 +13,7 @@ import { 历史分析来源, 历史成交无合同来源 } from "./system-create
 export const 导入项目来源们 = [历史分析来源, 历史成交无合同来源] as const;
 
 /** 项目详情页对导入的历史订单显示的灰字说明 */
-export const 导入项目灰字 = "导入的历史订单，节点必填不强制";
+export const 导入项目灰字 = "导入的历史订单，不用补节点必填";
 
 /** 只看项目行本身带的导入标记（导入 source），不碰表；不含 importBatch、importedAt */
 export function 是导入来源标记(p: { source?: string | null }): boolean {
