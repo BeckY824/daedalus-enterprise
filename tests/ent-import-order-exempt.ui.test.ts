@@ -64,7 +64,7 @@ beforeAll(async () => {
         import CustomerDetail from '@/app/(app)/customers/[id]/CustomerDetail';import ProjectDetail from '@/app/(app)/projects/[id]/ProjectDetail';import {BusinessProvider} from '@/lib/business-client';import {DEFAULT_BUSINESS} from '@/lib/business-config';
         const root=createRoot(document.getElementById('root'));
         const base=(o={})=>({id:'p1',name:'导入订单项目一',remark:null,amount:50000,currency:'CNY',customer:{id:'a',name:'测试客户甲',school:null},contact:null,
-          来源线索:null,原因选项:{回收:[],无效:[]},ownerId:'qa',ownerName:'QA',creatorName:'QA',createdAt:new Date(Date.now()-10*864e5).toISOString(),historyOwners:[],
+          来源线索:null,原因选项:{回收:[],无效:[]},ownerId:'qa',ownerName:'QA',creatorName:'QA',createdAt:new Date(1799136000000).toISOString(),historyOwners:[],
           phase:'订单',node:'尾款结算',result:null,exceptionReason:null,exceptionCategory:null,pooled:false,能放公海:false,能领取:false,领取不给:null,进公海:null,出口叫法:{},有效沟通差:[],
           nextStepAt:null,回收日:null,expectedDealAt:null,要下一步:false,必填:null,不给推:null,能改节点:true,能转让:true,能删:false,交付只在尾款:true,
           balanceSettled:false,balanceSettledBy:null,balanceSettledAt:null,acceptancePassed:false,acceptancePassedBy:null,acceptancePassedAt:null,
@@ -73,7 +73,7 @@ beforeAll(async () => {
         const propsOf=(p)=>({p,能改:true,候选:[],在职:[],联系人们:[],角色们:[],类别们:[],卡点:{们:[],能发:false,默认:{类型:'',影响:'',期限天:3},原因们:[]}});
         window.__renderP=(o={})=>flushSync(()=>root.render(<ConfigProvider locale={zhCN} theme={themeConfig}><App><BusinessProvider value={{...DEFAULT_BUSINESS,projectMode:true}}><div className='shell rail-mini'>{innerWidth>=768&&<nav className='rail' aria-label='主导航'/>}<main className='main app-content' style={{padding:'22px 26px'}}><ProjectDetail {...propsOf(base(o))}/></main></div></BusinessProvider></App></ConfigProvider>));
         window.__renderC=(o={})=>flushSync(()=>root.render(<ConfigProvider locale={zhCN} theme={themeConfig}><App><BusinessProvider value={{...DEFAULT_BUSINESS,projectMode:true}}><div className='shell rail-mini'>{innerWidth>=768&&<nav className='rail' aria-label='主导航'/>}<main className='main app-content' style={{padding:'22px 26px'}}>
-          <CustomerDetail customer={{id:'a',extra:null,name:'测试客户甲',phone:'13800138000',school:null,grade:null,major:null,followStatus:'跟进中',decisionStatus:'了解中',expectedSignAt:null,lastFollowAt:null,remark:null,referrerCustomerId:null,channelId:null,channelOwnerId:null,salesOwnerId:'qa',salesOwnerName:'QA',signedAmount:0,updatedAt:new Date(Date.now()-5*864e5).toISOString(),pool:null}}
+          <CustomerDetail customer={{id:'a',extra:null,name:'测试客户甲',phone:'13800138000',school:null,grade:null,major:null,followStatus:'跟进中',decisionStatus:'了解中',expectedSignAt:null,lastFollowAt:null,remark:null,referrerCustomerId:null,channelId:null,channelOwnerId:null,salesOwnerId:'qa',salesOwnerName:'QA',signedAmount:0,updatedAt:new Date(1799568000000).toISOString(),pool:null}}
             contacts={[]} contracts={[]} tasks={[]} plan={null} users={[{id:'qa',name:'QA',email:'qa@x'}]} channels={[]} aiEnabled={false} followUps={[]} followUpsHasMore={false}
             项目们={[{id:'p1',name:'导入订单项目一',phase:'订单',node:'尾款结算',result:null,pooledAt:null,amount:50000,currency:'CNY'}]} 参与项目们={[]} 关联们={[]} 旺旺们={[]}
             跟进去处={[]} 待办计划={[]} 能放公海 新建项目={null} 只读={false} 三态条={null}

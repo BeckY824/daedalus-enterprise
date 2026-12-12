@@ -47,6 +47,10 @@ import { 试跑, 重新试跑 } from "@/lib/enterprise-import/report";
 import { 写一批, 定这批业务线 } from "@/lib/enterprise-import/apply";
 import type { 读出的表 } from "@/lib/enterprise-import/excel";
 
+/** 固定时钟（毫秒时间戳，不依赖真实今天） */
+const 固定毫秒 = 1_800_000_000_000;
+const 固定今 = () => new Date(固定毫秒);
+
 const 推进规则 = (必填: Record<string, string[]>): 组织规则 => ({
   ...默认组织规则,
   节点推进: { 开: true, 必填, 生效于: null, 范围: "全部" },
@@ -108,7 +112,7 @@ afterAll(async () => { await resetDb(); await prisma.$disconnect(); });
 describe("导入订单豁免节点必填（各入口一致）", () => {
   it("风险 a：从生产备货一路推到尾款结算途中，提成不会再固定一次或重算", async () => {
     const p = await 建项目({ phase: "订单", node: "生产备货", amount: 10000, contractAmount: 12000, source: 历史成交无合同来源 });
-    const 固定时刻 = new Date(Date.now() - 30 * 86_400_000);
+    const 固定时刻 = new Date(固定毫秒 - 30 * 86_400_000);
     await prisma.entCommission.create({
       data: {
         projectId: p.id,
@@ -178,7 +182,7 @@ describe("导入订单豁免节点必填（各入口一致）", () => {
   });
 
   it("是导入项目单测：EntExternalRef(opportunity) ∪ EntImportRow ∪ source，不认 importBatch / importedAt、不豁免在系统里推进订单的", async () => {
-    const 仅标记 = await 建项目({ name: "仅importedAt", importedAt: new Date() });
+    const 仅标记 = await 建项目({ name: "仅importedAt", importedAt: 固定今() });
     const 重复 = await 建项目({ name: "重复咨询", source: 重复咨询来源 });
     const 仅记 = await 建项目({ name: "仅记录", source: 仅记录用来源 });
     const 批次 = await 建项目({ name: "带批次", importBatch: "batch-1" });
@@ -237,9 +241,9 @@ describe("导入订单豁免节点必填（各入口一致）", () => {
     expect(豁免节点必填({ phase: "线索", 导入的: true })).toBe(false);
     expect(豁免节点必填({ phase: "商机", 导入的: true })).toBe(false);
     expect(豁免节点必填({ phase: "订单", 导入的: false })).toBe(false);
-    expect(项目按必填走(r, { node: "生产备货", createdAt: new Date(), phase: "订单", 导入的: true })).toBe(false);
-    expect(项目按必填走(r, { node: "生产备货", createdAt: new Date(), phase: "订单", 导入的: false })).toBe(true);
-    expect(项目按必填走(r, { node: "潜客培育", createdAt: new Date(), phase: "线索", 导入的: true })).toBe(true);
+    expect(项目按必填走(r, { node: "生产备货", createdAt: 固定今(), phase: "订单", 导入的: true })).toBe(false);
+    expect(项目按必填走(r, { node: "生产备货", createdAt: 固定今(), phase: "订单", 导入的: false })).toBe(true);
+    expect(项目按必填走(r, { node: "潜客培育", createdAt: 固定今(), phase: "线索", 导入的: true })).toBe(true);
   });
 
   it("保存后自动推进照常（齐了自动推，不齐不推不算被拦）；销售愿意补能补、留痕不变", async () => {
@@ -289,7 +293,7 @@ describe("导入订单豁免节点必填（各入口一致）", () => {
   });
 
   it("不豁免范围：销售自建订单项目（即使手动填 importedAt）、导入的线索/商机项目", async () => {
-    const 自建订单 = await 建项目({ name: "自建订单", phase: "订单", node: "生产备货", importedAt: new Date() });
+    const 自建订单 = await 建项目({ name: "自建订单", phase: "订单", node: "生产备货", importedAt: 固定今() });
     const 导入线索 = await 建项目({ name: "导入线索", phase: "线索", node: "潜客培育", importBatch: "b1" });
     const 导入商机 = await 建项目({ name: "导入商机", phase: "商机", node: "痛点挖掘", source: 历史分析来源 });
 
@@ -370,7 +374,7 @@ describe("导入订单豁免节点必填（各入口一致）", () => {
   it("导入订单在公海：不走查库判导入（EntExternalRef / EntImportRow），不下发灰字、必填为 null", async () => {
     const p = await 建项目({ name: "公海导入订单", phase: "订单", node: "生产备货" }); // 无标记，只能靠查库认
     await 标对照(p.id);
-    await prisma.project.update({ where: { id: p.id }, data: { pooledAt: new Date(), ownerId: 公海无负责人 } });
+    await prisma.project.update({ where: { id: p.id }, data: { pooledAt: 固定今(), ownerId: 公海无负责人 } });
     vi.mocked(是导入项目).mockClear();
     const 详 = await 读项目详情(乙 as never, p.id);
     if (详.种 !== "有") throw new Error("没读到");
