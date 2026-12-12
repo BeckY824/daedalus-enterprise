@@ -18,7 +18,7 @@ import { deactivateUser } from "../../settings/actions";
 import { 撤回交接, 改接手人 } from "../../customers/handover-actions";
 import { 交接客户 as 交客户, 交接项目 as 交项目, 交接全部, 交接平均 } from "./actions";
 import { 平均分配带冷却 } from "@/lib/enterprise/handover-average";
-import { 筛中, 筛选了, type 交接筛选, type 筛选键 } from "@/lib/enterprise/handover-filter";
+import { 业务线取值, 筛中, 筛选了, type 交接筛选, type 筛选键 } from "@/lib/enterprise/handover-filter";
 import { 超了, 交接沉默筛选天数 } from "@/lib/enterprise/handover-silence-pure";
 import { 企业客户级别 } from "@/lib/enterprise/customer-v2";
 import FilterSelect from "@/components/FilterSelect";
@@ -149,10 +149,23 @@ function PersonCard({ p, 候选: 候选全, 同线, 平均候选, 冷却, 项目
     const 人们 = 候选全.filter((u) => 同线.线成员[线].includes(u.id));
     return { 人们, ...(人们.length ? {} : { 话: 没同线可选话(线) }) };
   };
+  /** E-805 第二阶段：这一页上的筛选（国家 / 省 / 市 / 区 / 级别、业务线，每项可多选），只在本页、刷新就没，不存 */
+  const [筛, set筛] = useState<交接筛选>({});
+  const 筛着 = 筛选了(筛);
+  /** 筛出的客户（没筛 = 全部）；业务线用服务端算好的对象线（说不清 = 未标） */
+  const 筛出 = 筛着 ? p.客户.filter((c) => 筛中({ ...c, 业务线: 同线?.行线[`c:${c.id}`] ?? null }, 筛)) : p.客户;
+  /** 1212A-70ui：筛着时「全部交给」只交筛出的客户（项目不动），候选人只按筛出的客户算；没筛按名下全部（客户 + 项目） */
   const 整包候选 = ((): { 人们: 人[]; 话?: string } => {
     if (!同线) return { 人们: 候选全 };
-    const 线们 = new Set([...p.客户.map((c) => 同线.行线[`c:${c.id}`]), ...p.项目.map((x) => 同线.行线[`p:${x.id}`])].filter((x): x is 线名 => !!x));
-    if (线们.size > 1) return { 人们: [], 话: "名下的客户 / 项目有内贸也有外贸，负责人只能是同一条业务线的人：请按单个分别交给各线的同事" };
+    const 客户线们 = (筛着 ? 筛出 : p.客户).map((c) => 同线.行线[`c:${c.id}`]);
+    const 项目线们 = 筛着 ? [] : p.项目.map((x) => 同线.行线[`p:${x.id}`]);
+    const 线们 = new Set([...客户线们, ...项目线们].filter((x): x is 线名 => !!x));
+    if (线们.size > 1) {
+      const 数 = (l: 线名) => 客户线们.filter((x) => x === l).length;
+      const 项目数 = (l: 线名) => 项目线们.filter((x) => x === l).length;
+      const 项目段 = 项目线们.length ? `（另有项目内贸 ${项目数("内贸")} 个、外贸 ${项目数("外贸")} 个）` : "";
+      return { 人们: [], 话: `这批里内贸 ${数("内贸")} 位、外贸 ${数("外贸")} 位${项目段}，请先按业务线筛，再分两次交` };
+    }
     const 线 = [...线们][0];
     if (!线) return { 人们: 候选全 };
     const 人们 = 候选全.filter((u) => 同线.线成员[线].includes(u.id));
@@ -167,9 +180,6 @@ function PersonCard({ p, 候选: 候选全, 同线, 平均候选, 冷却, 项目
   const [平均开, set平均开] = useState(false);
   /** 平均移交里被去掉勾的接手人（默认全勾 = 空） */
   const [去掉, set去掉] = useState<string[]>([]);
-  /** E-805 第二阶段：这一页上的筛选（国家 / 省 / 市 / 区 / 级别，每项可多选），只在本页、刷新就没，不存 */
-  const [筛, set筛] = useState<交接筛选>({});
-  const 筛着 = 筛选了(筛);
   /** 从通知点进来（?focus=<停用同事 id>）：滚到这张卡并高亮；没有这张卡（已交完）就停在看板顶 */
   const 卡Ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -278,7 +288,6 @@ function PersonCard({ p, 候选: 候选全, 同线, 平均候选, 冷却, 项目
   ].filter(Boolean).join("、");
 
   /** E-805 第二阶段：筛出的客户（没筛 = 全部）；「全部交给」「平均移交」筛了只作用于这些，线索 / 渠道 / 挂在别人客户上的不跟着走 */
-  const 筛出 = 筛着 ? p.客户.filter((c) => 筛中(c, 筛)) : p.客户;
   const 筛出话 = 筛着 ? `（筛出 ${筛出.length} 位）` : "";
   const 筛出可交 = 筛出.filter((c) => !c.交接中).length;
   /** E-945 二：「只看超 90 天没有有效沟通」只管下面两张表摆哪些行，不进 筛 / 不传服务端：全部交给、平均移交照旧按上面的 筛出 算 */
@@ -288,6 +297,7 @@ function PersonCard({ p, 候选: 候选全, 同线, 平均候选, 冷却, 项目
   const 不动数 = p.其余.线索 + p.其余.渠道 + p.其余.主渠道 + p.其余.待办 + p.项目.length;
   const 不动话 = 筛着 && 不动数 > 0 ? `线索 / 渠道 / 别人${b.customer}上的 ${不动数} 条这次不动，清空筛选后用「全部交给」一起交` : "";
   const 筛项 = (k: 筛选键): string[] => {
+    if (k === "业务线") return [...业务线取值];
     const 值 = k === "级别" ? 企业客户级别.filter((l) => p.客户.some((c) => c.级别 === l)) : [...new Set(p.客户.map((c) => c[k]).filter((x): x is string => !!x))].sort((a, z) => a.localeCompare(z, "zh-Hans-CN"));
     return [...new Set([...值, ...(筛[k] ?? [])])];
   };
@@ -376,9 +386,9 @@ function PersonCard({ p, 候选: 候选全, 同线, 平均候选, 冷却, 项目
       )}
       {p.客户.length > 0 && (
         <div className="ls-ho-filter" role="group" aria-label={`筛选${b.customer}`}>
-          {(["国家", "省", "市", "区", "级别"] as const).map((k) => (
+          {(同线 ? ["国家", "省", "市", "区", "级别", "业务线"] as const : ["国家", "省", "市", "区", "级别"] as const).map((k) => (
             <FilterSelect<string[]> key={k} mode="multiple" allowClear maxTagCount="responsive" className="ls-ho-filter-s" aria-label={k === "级别" ? `${b.customer}级别` : k}
-              placeholder={k === "级别" ? "全部级别" : `全部${k === "国家" ? "国家" : k === "省" ? "省" : k === "市" ? "市" : "区"}`}
+              placeholder={`全部${k === "级别" ? "级别" : k}`}
               value={筛[k] ?? []} onChange={(v) => set筛((m) => ({ ...m, [k]: v }))}
               options={筛项(k).map((x) => ({ value: x, label: x }))} />
           ))}
@@ -433,7 +443,7 @@ function PersonCard({ p, 候选: 候选全, 同线, 平均候选, 冷却, 项目
             ? (不动话 && ` ${不动话}。`)
             : 其余 && ` 另有 ${其余}不在平均移交里，仍留在 TA 名下，之后可用「全部交给」或逐条交。`}
         </Typography.Paragraph>
-        <Collapse size="small" items={平均候选.map((u) => {
+        <Collapse size="small" items={平均候选.filter((u) => !参与单线 || !同线 || 同线.线成员[参与单线].includes(u.id)).map((u) => {
           const 勾 = !去掉.includes(u.id);
           return {
             key: u.id,

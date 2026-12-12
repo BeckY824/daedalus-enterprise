@@ -20,6 +20,7 @@ import { 自动分配说明, 自动分配生效话 } from "@/lib/enterprise/cust
 import { 方向来源说明, 区域未填提示, type 分配方向 } from "@/lib/enterprise/customer-region";
 import type { 线 } from "@/lib/enterprise/lead-assign";
 import { 按方向挑, 指定方向话, type 指定候选表 } from "@/lib/enterprise/assign-direction-pick-core";
+import { 方向限制 } from "@/lib/enterprise/direction-label";
 
 export type 转让结果 = { ok: false; error: string } | { ok: true; 话?: string };
 type 方式 = "指定" | "自动";
@@ -32,6 +33,7 @@ export default function TransferBox({
   候选,
   无候选话 = null,
   定向,
+  标签线 = null,
   要申请,
   作废天数,
   原因选项,
@@ -47,6 +49,8 @@ export default function TransferBox({
   无候选话?: string | null;
   /** 市场成员转暂不分配的客户（P-转-26）：指定分配也按方向挑人。候选表 = 每个方向能接的人（已叠参与正常），默认方向同自动那份 */
   定向?: { 候选表: 指定候选表; 默认方向: 分配方向 };
+  /** 1212A-70ui：这位客户自己标的业务线（内贸 / 外贸；没标 = null）。手选方向和它相反的那条线不能选，写明原因（服务端同样拒） */
+  标签线?: 线 | null;
   要申请: boolean;
   作废天数: number;
   /** 字典「转让原因」；空 = 不问原因 */
@@ -91,7 +95,8 @@ export default function TransferBox({
   const 列的人 = 自动 ? 指定选项(候选, 自动.可指定, null, 谁) : 候选;
   /** 指定分配也定方向（P-转-26）：这次按哪条线挑人；判不出 = null（两条线都列） */
   const 定向中 = !自动中 && !!定向;
-  const 指定线 = 定向中 ? 向 ?? 定向!.默认方向.线 : null;
+  const 限 = 方向限制({ 内贸: 标签线 === "内贸" ? 1 : 0, 外贸: 标签线 === "外贸" ? 1 : 0 });
+  const 指定线 = 定向中 ? 限.唯一线 ?? 向 ?? 定向!.默认方向.线 : null;
   const 可挑 = 定向中 ? new Set(按方向挑(定向!.候选表, 指定线)) : null;
   const 列的候选 = 可挑 ? 列的人.filter((o) => 可挑.has(o.value)) : 列的人;
 
@@ -129,7 +134,7 @@ export default function TransferBox({
     let r: 转让结果;
     const 因 = 原因选项.length && !要说明 ? 合其他(选, 写) : null;
     try {
-      r = 自动中 && 自动 ? await 自动.做(因, 向 ?? undefined) : await 做(o!, 因, 定向中 ? 向 ?? undefined : undefined, 要说明 ? { 说明: 说明.trim(), 随转: 随转的(逐项) } : undefined);
+      r = 自动中 && 自动 ? await 自动.做(因, 向 ?? undefined) : await 做(o!, 因, 定向中 ? 向 ?? 限.唯一线 ?? undefined : undefined, 要说明 ? { 说明: 说明.trim(), 随转: 随转的(逐项) } : undefined);
     } catch (出错) {
       r = { ok: false, error: 动作出错话(出错, "没转成，请稍后再试") };
     }
@@ -207,11 +212,12 @@ export default function TransferBox({
                 <span className="cd-transfer-k">分配方向</span>
                 <div className="cd-transfer-v">
                   <Select className="dir-select-w120" placeholder="内贸 / 外贸" aria-label="分配方向" data-testid="transfer-direction" disabled={忙}
-                    value={指定线 ?? undefined} options={(["内贸", "外贸"] as const).map((v) => ({ value: v, label: v }))}
+                    value={指定线 ?? undefined} options={(["内贸", "外贸"] as const).map((v) => ({ value: v, label: v, disabled: !!限.拦[v] }))}
                     onChange={(v: 线) => { set向(v); if (谁 && !按方向挑(定向!.候选表, v).includes(谁)) set谁(undefined); }} />
                   <div className={指定线 ? "cd-transfer-mut" : "cd-transfer-mut cd-transfer-warn"} data-testid="transfer-direction-why">
                     {向 && 向 !== 默认.线 ? `你改成了${向}（默认${默认.线 ? 方向来源说明(默认) : "不限"}）` : 默认.线 ? 方向来源说明(默认) : 区域未填提示}；{指定方向话(指定线)}
                   </div>
+                  {限.唯一线 && <div className="cd-transfer-mut cd-transfer-warn" data-testid="transfer-direction-label">{限.拦[限.唯一线 === "内贸" ? "外贸" : "内贸"]}，{限.唯一线 === "内贸" ? "外贸" : "内贸"}不能选</div>}
                 </div>
               </div>
             );
@@ -224,10 +230,11 @@ export default function TransferBox({
                 <span className="cd-transfer-k">分配方向</span>
                 <div className="cd-transfer-v">
                   <Select className="dir-select-w120" placeholder="内贸 / 外贸" aria-label="分配方向" data-testid="transfer-direction" disabled={忙}
-                    value={向 ?? 默认.线 ?? undefined} options={(["内贸", "外贸"] as const).map((v) => ({ value: v, label: v }))} onChange={(v: 线) => set向(v)} />
+                    value={限.唯一线 ?? 向 ?? 默认.线 ?? undefined} options={(["内贸", "外贸"] as const).map((v) => ({ value: v, label: v, disabled: !!限.拦[v] }))} onChange={(v: 线) => set向(v)} />
                   <div className={向 || 默认.线 ? "cd-transfer-mut" : "cd-transfer-mut cd-transfer-warn"} data-testid="transfer-direction-why">
                     {向 && 向 !== 默认.线 ? `你改成了${向}（默认${默认.线 ? 方向来源说明(默认) : "不限"}）` : 默认.线 ? 方向来源说明(默认) : 区域未填提示}
                   </div>
+                  {限.唯一线 && <div className="cd-transfer-mut cd-transfer-warn" data-testid="transfer-direction-label">{限.拦[限.唯一线 === "内贸" ? "外贸" : "内贸"]}，{限.唯一线 === "内贸" ? "外贸" : "内贸"}不能选</div>}
                 </div>
               </div>
             );
