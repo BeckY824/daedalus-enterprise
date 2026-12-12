@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Button, Card, Input, Space, Tag } from "antd";
+import { Button, Card, Input, Space, Tag, Tooltip } from "antd";
 import InlineConfirm from "@/components/InlineConfirm";
 import { 字典项, 结果 } from "./project-shared";
 
@@ -54,7 +54,7 @@ export default function DictCard({
             <>
               <span style={{ flex: "1 1 auto", minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", color: r.active ? undefined : "var(--text-muted)" }} title={r.name}>{r.name}</span>
               {!r.active && <Tag>已停用</Tag>}
-              {r.系统用 && <Tag title={`系统用：${r.系统用}。只能改显示名，不能停用`}>系统用</Tag>}
+              {r.系统用 && <Tooltip title={`系统用：${r.系统用}。只能改显示名，不能停用`}><Tag tabIndex={0}>系统用</Tag></Tooltip>}
               {r.用的人 > 0 && <span style={{ color: "var(--text-muted)", fontSize: 12, flex: "0 0 auto" }}>{r.用的人} {用的说法}</span>}
               {!挡 && (
                 <>
