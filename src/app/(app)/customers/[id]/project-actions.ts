@@ -25,7 +25,7 @@ import { requireUser } from "@/lib/auth";
 import { recordAudit } from "@/lib/audit";
 import { 不在了 } from "@/lib/not-there";
 import { getBusiness } from "@/lib/business";
-import { 同事的客户, 只读话, 看全部, 教练可建项目 } from "@/lib/team-scope";
+import { 同事的客户, 只读话, 看全部, 教练可建项目, 在教练建事务里, type 教练建事务状态 } from "@/lib/team-scope";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 起链话 } from "@/lib/enterprise/reply-overdue";
 import { 权限组织 } from "@/lib/enterprise/org";
@@ -291,7 +291,9 @@ export async function 给客户建项目(输入: 给客户建项目输入): Prom
     // 兼教练放行的这一件：建项目连带的首条沟通、最近跟进落在这位同事的客户上，数据层按「同事客户下只放项目」会拦，
     // 所以只放开这两步（followUp.create、customer.updateMany），别的写（联系人、待办、附件、别的项目）照拦；放开前事务内再核一次他仍是这位客户项目组的 JOINED 成员
     const 放 = <T,>(f: () => Promise<T>): Promise<T> => (教练建 ? 看全部(f) : f());
-    const 建 = await 整批或不做(() => prisma.$transaction(async (tx) => {
+    // 兼教练这一条路径：事务里挂「教练建项目这笔」标记，数据层按它再卡一道——只许改这一个新项目、这位客户的最近跟进 / 客户状态，别的项目、联系人、待办、客户其他字段一律拒（team-scope.ts 核教练建事务的写）
+    const 教练状态: 教练建事务状态 = { 客户: customerId };
+    const 建 = await 整批或不做(() => prisma.$transaction((tx) => 在教练建事务里(教练建, 教练状态, async () => {
       // 事务里再判一次；转走后我可能就看不到这位客户了，这一段放开范围（同 分项目给）
       const 现客户 = 指定给别人 ? await 读客户(tx) : null;
       const 转这位 = !!现客户 && 算市场转客户(org, 现客户, 项目.ownerId);
@@ -304,6 +306,12 @@ export async function 给客户建项目(输入: 给客户建项目输入): Prom
       }
       // 隐藏潜客培育开着且分配方式是暂不分配：落线索验证（first-node-db.ts，M-节点-12 ①）；仅记录用的不动
       const 起点节点 = (await 新项目起点(分配?.名 ?? 指定分配名, { 原节点: 落.节点, 仅记录用: 记录用, db: tx })).node;
+      if (教练建) {
+        // 落库前在事务里再核一次（建项目那一笔之前）：中途退组 / 客户删了 / 进了公海 = 整笔回滚（项目和首条沟通都不落）
+        const 仍在组 = await 看全部(async () => (await tx.projectMember.count({ where: { userId: me.id, inviteStatus: "JOINED", project: { customerId, deletedAt: null } } })) > 0
+          && !!(await tx.customer.findUnique({ where: { id: customerId }, select: { id: true } })) && !(await tx.customerPool.findUnique({ where: { customerId }, select: { customerId: true } })));
+        if (!仍在组) throw Object.assign(new Error("你已不在这位客户的项目组里（或客户已删除 / 进了公海），项目没有建；刷新看看"), { code: "CRM_READONLY" });
+      }
       const p = await tx.project.create({
         data: {
           ...项目, ...(业务线 ? { bizLine: 业务线 } : {}), ...(手选方向 ? { assignDir: 手选方向 } : {}), ...地.值, ...回复.值, customerId, contactId: 联系人?.id ?? null, creatorId: me.id, phase: "线索", node: 起点节点,
@@ -314,14 +322,9 @@ export async function 给客户建项目(输入: 给客户建项目输入): Prom
           ...(记录用 ? { source: 仅记录用来源 } : {}),
         },
       });
+      教练状态.项目 = p.id;
       await tx.projectNodeLog.create({ data: { projectId: p.id, userId: me.id, toPhase: "线索", toNode: 起点节点 } });
       await 落市场判定(tx, 市场判.判, { projectId: p.id, userId: me.id, at: new Date() });
-      if (教练建) {
-        // 事务里再核一次：中途退组 / 客户删了 / 进了公海 = 整笔回滚（项目和首条沟通都不落）
-        const 仍在组 = await 看全部(async () => (await tx.projectMember.count({ where: { userId: me.id, inviteStatus: "JOINED", project: { customerId, deletedAt: null } } })) > 0
-          && !!(await tx.customer.findUnique({ where: { id: customerId }, select: { id: true } })) && !(await tx.customerPool.findUnique({ where: { customerId }, select: { customerId: true } })));
-        if (!仍在组) throw Object.assign(new Error("你已不在这位客户的项目组里（或客户已删除 / 进了公海），项目没有建；刷新看看"), { code: "CRM_READONLY" });
-      }
       const f = await 放(() => tx.followUp.create({
         data: { type: 跟进.type, method: 跟进.method, initiator: 跟进.initiator, content: 跟进.content, occurredAt: 跟进.occurredAt, title: "", status: "已完成", customerId, contactId: 联系人?.id ?? null, ownerId: me.id },
       }));
@@ -349,7 +352,7 @@ export async function 给客户建项目(输入: 给客户建项目输入): Prom
       // 企业版客户状态跟着项目算：多了一个项目（没项目的客户从空变潜在）
       await 看全部(() => 跟着项目重算(tx, 状态开, [customerId]));
       return { projectId: p.id, followUpId: f.id, 留下, 同事待分配: 转?.同事待分配 ?? [] };
-    }));
+    })));
     if (!建.ok) return { ok: false, error: 建.超 };
     const { projectId, followUpId, 留下, 同事待分配 } = 建.值;
 

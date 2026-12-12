@@ -300,6 +300,7 @@
       "src/lib/sync/client.ts": "5d4e057a0e7a47e6",
       "src/lib/sync/dept-policy.ts": "ab11996e4cea6b22",
       "src/lib/team-scope.ts": "57334afa1af0f6c9",
+      "src/lib/team-scope.ts": "5f67fb1d3fcc86af",
       "src/lib/telemetry/fields.ts": "94bda34f1b84cc95",
       "src/lib/telemetry/who.ts": "ca5879d765c6b846",
       "src/lib/tenant/ai-allowance.ts": "8ce4037843dbea7a",
