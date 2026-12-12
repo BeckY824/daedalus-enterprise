@@ -137,10 +137,14 @@ describe("条线总管理：看放大，写（转让 / 发主题）不放大", (
     expect(x.写人们).toContain("D");
     expect(按线范围of(o, "L")).toBeNull();
   });
-  it("转让：条线总管理转不了混合链上的人（C）名下的，原有的 B / D 不变", () => {
+  it("转让：条线总管理转不了混合链上的人（C）和别线虚线下属（D，1213A：E-1226 虚线上级只读）名下的，实线下属 B 不变", () => {
     expect(能转让项目({ id: "L" }, 项目("C"), o)).toBe(false);
     expect(能转让项目({ id: "L" }, 项目("B"), o)).toBe(true);
-    expect(能转让项目({ id: "L" }, 项目("D"), o)).toBe(true);
+    expect(能转让项目({ id: "L" }, 项目("D"), o)).toBe(false);
+    const x = 条线范围of(o, "L")!;
+    expect(x.转让人们).toContain("B");
+    expect(x.转让人们).not.toContain("C");
+    expect(x.转让人们).not.toContain("D");
   });
 });
 
