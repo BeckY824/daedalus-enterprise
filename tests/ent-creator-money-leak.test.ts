@@ -286,7 +286,7 @@ describe("翻页：超过 30 条记录翻到第二页也没有开票记录", () 
 describe("接线", () => {
   it("page.tsx 的 项目们 过 清看不到项目的金额（按页签可看逐项目判），不再按客户整体的 仅创建 判", () => {
     const src = readFileSync("src/app/(app)/customers/[id]/page.tsx", "utf8");
-    expect(src).toMatch(/项目们=\{清看不到项目的金额\(项目们, new Set\(项目区\?\.页签们/);
+    expect(src).toMatch(/项目们=\{清看不到项目的金额\(项目们, await 能看钱的页签ids\(me, 项目区\?\.页签们/); // E-1266：页签可看之外再去掉金额遮的（amount-mask.ts）
     expect(src).not.toMatch(/项目们=\{项目们\}/);
     expect(src).not.toMatch(/清创建人只读金额/);
   });

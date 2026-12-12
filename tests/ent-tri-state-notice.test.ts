@@ -150,7 +150,7 @@ describe("找人兜底", () => {
 describe("E-1238 已回公海抄送直属上级（每次）", () => {
   it("没有直属上级：抄条线总管理；同一上级两位客户合成一条", async () => {
     await prisma.entMember.update({ where: { userId: 人.乙 }, data: { managerId: null } });
-    await prisma.customer.create({ data: { name: "客户丙", phone: "13800000099", salesOwnerId: 人.乙, createdAt: new Date("2026-10-01T10:00:00+08:00") } });
+    await prisma.customer.create({ data: { name: "客户丙", phone: "13800000099", salesOwnerId: 人.乙, createdAt: new Date(`${日(-31)}T10:00:00+08:00`) } });
     for (const n of [180, 190, 200, 210]) await 过(n);
     const 总的 = (await 通知(人.总内)).filter((x) => x.dedupeKey.startsWith("tri-pooled:"));
     expect(总的).toHaveLength(1);
