@@ -914,7 +914,7 @@ it("受限客户详情（只负责项目的人）：页头「仅项目」+ 只�
 it("受限客户详情：page.tsx 的受限分支给当前项目接上 MergedIntoLine（已并入口）", async () => {
   const { readFileSync } = await import("node:fs");
   const 源 = readFileSync("src/app/(app)/customers/[id]/page.tsx", "utf8");
-  const 段 = 源.slice(源.indexOf("if (!受限) notFound();"), 源.indexOf("<RestrictedCustomerDetail"));
+  const 段 = 源.slice(源.indexOf("if (!受限) return"), 源.indexOf("<RestrictedCustomerDetail"));
   expect(段).toContain("受限.项目区.已并入口 = <MergedIntoLine");
   expect(段).toContain("受限.项目区.当前.p.已并入");
 });
