@@ -141,12 +141,12 @@ describe("结算块角色表（「财务管理」开着）：待确认 A（底�
     expect(await 读(系管, C[0])).toMatchObject({ 底价: null, 确认人: "测试财务", 按钮: 钮({ 补底价: true, 撤销: true }) });
   });
 
-  it("异常状态的项目：财务、系统管理员都不摆填结算 / 确认 / 补底价（撤销照旧给系统管理员）", async () => {
+  it("异常状态的项目：财务、系统管理员都不摆填结算 / 确认 / 补底价 / 撤销确认（撤销服务端本来就拒，不摆点了必失败的按钮）", async () => {
     await prisma.project.updateMany({ where: { id: { in: [待确认项目, 没底价已确认] } }, data: { result: "异常状态" } });
     expect((await 读(财务, 待确认项目)).按钮).toEqual(无钮);
     expect((await 读(财务, 没底价已确认)).按钮).toEqual(无钮);
     expect((await 读(系管, 待确认项目)).按钮).toEqual(无钮);
-    expect((await 读(系管, 没底价已确认)).按钮).toEqual(钮({ 撤销: true }));
+    expect((await 读(系管, 没底价已确认)).按钮).toEqual(无钮);
   });
 });
 

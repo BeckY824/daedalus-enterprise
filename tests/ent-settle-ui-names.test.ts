@@ -53,6 +53,13 @@ describe("叫法一处定", () => {
     expect(预计成交金额名).toBe("预计成交金额");
     expect(原预计金额名).toBe("金额");
   });
+  it("订单阶段才叫结算底价：开着 + 订单阶段才新叫法，商机阶段、关着都叫项目底价；不传阶段当订单阶段", () => {
+    expect(底价名(true, true)).toBe("结算底价");
+    expect(底价名(true, false)).toBe("项目底价");
+    expect(底价名(true, undefined)).toBe(结算底价名);
+    expect(底价名(false, true)).toBe("项目底价");
+    expect(底价名(true)).toBe(结算底价名);
+  });
   it("话术：置灰原因写明以结算金额为准；撤销话写明提成一起退回、重新确认后再算", () => {
     expect(预计金额置灰原因).toContain("以结算金额为准");
     expect(撤销确认后果话).toBe("这次确认固定的提成会一起退回，重新确认后再算");

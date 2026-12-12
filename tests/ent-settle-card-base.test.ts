@@ -6,7 +6,7 @@
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/project/settle-switch", () => ({ 结算开着: () => true }));
-vi.mock("@/lib/enterprise/permissions", () => ({ 能填结算: () => true, 能撤销结算确认: () => false }));
+vi.mock("@/lib/enterprise/permissions", () => ({ 能填结算: () => true, 能撤销结算确认: () => true }));
 vi.mock("@/lib/team-scope", () => ({ 看全部: (f: () => unknown) => f(), 结算写: (f: () => unknown) => f() }));
 
 vi.mock("@/lib/prisma", () => ({ prisma: {}, default: {} }));
@@ -31,9 +31,12 @@ describe("结算格of 的底价字段名", () => {
 });
 
 describe("结算格of 异常状态", () => {
-  it("异常状态的项目不摆填结算 / 确认 / 补底价（能填 = 假）；撤销照旧", async () => {
+  it("异常状态的项目不摆填结算 / 确认 / 补底价（能填 = 假）；撤销也不摆", async () => {
     const 异常 = await 结算格of({} as never, null, { ...行, result: "异常状态" }, () => null, false, 假库(null));
     expect(异常?.能填).toBe(false);
+    // 撤销确认也不摆（服务端本来就拒，不摆点了必失败的按钮）
+    expect(异常?.能撤销).toBe(false);
+    expect((await 结算格of({} as never, null, { ...行, result: null }, () => null, false, 假库(null)))?.能撤销).toBe(true);
     expect((await 结算格of({} as never, null, { ...行, result: null }, () => null, false, 假库(null)))?.能填).toBe(true);
   });
 });
