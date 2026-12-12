@@ -19,6 +19,7 @@ vi.mock("@/lib/business", async (原) => {
 
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
+import { 撤销自动分配, 自动分配线索 } from "@/app/(app)/leads/assign-actions";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 规则 } from "@/lib/enterprise/rules";
@@ -125,5 +126,21 @@ describe("R1 另核：转让框 / 公海分配 / 批量分配取默认方向（�
     if (!r.ok) return;
     const q = await 培育of(r.customerId);
     expect(await 客户默认分配方向(await 读组织(), r.customerId, 外市场, q.id)).toMatchObject({ 线: "外贸", 来源: "业务线" });
+  });
+  it("没标线、培育项目线是推的（内贸）、之后自动分给了外贸丙：项目线跟着改外贸；撤销还成内贸", async () => {
+    当(内市场);
+    const r = await 建档只建客户(只建(内市场, { bizLine: "暂不分配", addrCountry: "德国" }, 3));
+    expect(r.ok, r.ok ? "" : (r as { error: string }).error).toBe(true);
+    if (!r.ok) return;
+    const q = await 培育of(r.customerId);
+    const 分 = await 自动分配线索(q.id, { 项目: true });
+    expect(分.ok, 分.ok ? "" : (分 as { error: string }).error).toBe(true);
+    const 后 = await 培育of(r.customerId);
+    expect([后.ownerId, 后.bizLine]).toEqual([丙, "外贸"]);
+    if (!分.ok) return;
+    const 撤 = await 撤销自动分配(q.id, (分 as { 还原?: unknown }).还原);
+    expect(撤.ok, 撤.ok ? "" : 撤.error).toBe(true);
+    const 回 = await 培育of(r.customerId);
+    expect([回.ownerId, 回.bizLine, 回.assignMode]).toEqual([内市场, "内贸", "暂不分配"]);
   });
 });
