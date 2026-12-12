@@ -279,6 +279,7 @@ describe("静态守卫：直接读 contractAmount 的文件，新增的必须经
     "src/lib/enterprise/merge-request.ts": "误中：项目回款（entProjectPayment）的 amount，不是项目金额",
     "src/lib/agent/project-tools.ts": "误中：项目回款的 amount",
     "src/lib/enterprise-import/apply.ts": "C：导入写入侧；这里命中的 amount: true 是商机预览读数，不是展示金额",
+    "src/lib/project/amount-mask.ts": "遮金额（E-1266）：只把金额 / 合同金额 / 结算各列在读出来的行上清零，不取数、不做展示（并车 1213-t2）",
   };
   const 命中 = /contractAmount|_sum: ?\{ ?(amount|contractAmount)|\bamount: true/;
   function 扫(dir: string, out: string[] = []): string[] {
@@ -293,7 +294,7 @@ describe("静态守卫：直接读 contractAmount 的文件，新增的必须经
   const 全 = [...扫(path.join(ROOT, "src")), ...扫(path.join(ROOT, "scripts"))].map((f) => ({ 相对: path.relative(ROOT, f), 文: fs.readFileSync(f, "utf8") }));
   const 已接仍直读: Record<string, { 处: number; 因: string }> = {
     "src/app/(app)/customers/[id]/project-zone.ts": { 处: 2, 因: "客户页项目列表 select（结算三列随开关一起带上，展示走唯一函数）；清看不到项目的金额里置空合同金额（遮钱，不取数）" },
-    "src/app/(app)/overview/project-stats.ts": { 处: 8, 因: "类型 / 内存分组的 _sum.amount 结构（已是展示金额）、后售行 select（随开关带结算三列），取数都经唯一函数与 SQL 孪生" },
+    "src/app/(app)/overview/project-stats.ts": { 处: 9, 因: "类型 / 内存分组的 _sum.amount 结构（已是展示金额）、后售行 select（随开关带结算三列）、遮金额分组的组类型（E-1266，遮的那批记 0），取数都经唯一函数与 SQL 孪生" },
     "src/lib/enterprise/channel-stats-db.ts": { 处: 2, 因: "取渠道底 select（随开关带结算三列，合计走 合计金额）；渠道投入表 amount 不是项目金额" },
     "src/lib/agent/tools.ts": { 处: 9, 因: "签约记录 / 回款表 amount 不是项目金额（6 处）；创建人遮钱列名单；list_projects select 随开关带结算三列；创建人只读遮钱（含结算三列）" },
     "src/lib/project/commission-db.ts": { 处: 3, 因: "固定实际提成的 select 与参数类型、固定实际提成函数的项目参数类型（67C 第三轮带币种）：固定时的成交金额口径归 C 单（加「已确认」门），读卡已走 订单展示金额含来源" },
