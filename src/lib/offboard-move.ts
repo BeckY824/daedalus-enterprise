@@ -115,7 +115,7 @@ export async function 离职带走一批客户(
       // 1212A-70d：别线（和接手人不同线）的项目不随客户带走，和 带走一位 同一把尺（别线判，carry-over-db.ts），留在原负责人名下、可在离职交接页单独交给那条线的人
       const 别线ids = 判 ? new Set((await tx.project.findMany({ where: { AND: [{ customerId: { in: 段 } }, 判] }, select: { id: true } })).map((p) => p.id)) : new Set<string>();
       const 只本线 = async (w: Prisma.ProjectWhereInput): Promise<string[]> => (await tx.project.findMany({ where: w, select: { id: true } })).map((p) => p.id).filter((x) => !别线ids.has(x));
-      if (别线ids.size) 留别线 += (await tx.project.count({ where: { id: { in: [...别线ids] }, OR: [{ ownerId: 从 }, { result: null }] } }));
+      if (别线ids.size) 留别线 += (await tx.project.count({ where: { AND: [{ customerId: { in: 段 } }, 判!, { OR: [{ ownerId: 从 }, { result: null }] }] } }));
       // 同事负责、正在待分配的：先查（他自己的转完也归接手人，不能混进来）
       const 待分配 = (await tx.project.findMany({ where: { customerId: { in: 段 }, pooledAt: null, awaitAssignAt: { not: null }, ownerId: { notIn: [从, ""] } }, select: { id: true, ownerId: true, customerId: true } })).filter((p) => !别线ids.has(p.id));
       for (const 片 of 分片(await 只本线({ customerId: { in: 段 }, pooledAt: null, ownerId: 从 }))) await 转项目(tx, { id: { in: 片 }, pooledAt: null, ownerId: 从 }, 到, 操作人, true, 离职交接痕);

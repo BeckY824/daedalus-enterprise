@@ -115,14 +115,15 @@ export async function 数转走的项目(ids: string[], 新: string, 除了: str
         if (含同事在推) { const 同 = 同事在推的项目(c.id, 主人, 新); 同事条件.push(主人 === c.salesOwnerId ? 同 : { AND: [同, { ownerId: { not: c.salesOwnerId } }] }); } // 占位名下的已算进上面，不重数
       }
       // 新 是空串 = 接手人还没挑（批量自动分配）；线索公海里的 ownerId 也是空串，不能拿它排除
-      // 先取出别线项目的 id 再 notIn：不能写 NOT(业务线 = 外贸 …)，业务线是空的行在 SQL 里 NOT(NULL) 还是 NULL，会被一起筛掉
-      const 别线ids = 别线 ? (await prisma.project.findMany({ where: { AND: [{ customerId: { in: 段.map((c) => c.id) } }, 别线] }, select: { id: true } })).map((p) => p.id) : [];
-      const 不含别线: Prisma.ProjectWhereInput[] = 别线ids.length ? [{ id: { notIn: 别线ids } }] : [];
-      const where: Prisma.ProjectWhereInput = { AND: [{ OR: 条件 }, ...(新 ? [{ ownerId: { not: 新 } }] : []), ...没选中, ...不含别线] };
-      const 同事where: Prisma.ProjectWhereInput = { AND: [{ OR: 同事条件 }, ...没选中, ...不含别线] };
+      // 别线项目：先按客户取出它们的 id，之后在内存里排除（不能写 NOT(业务线 = 外贸 …)：业务线是空的行 NOT(NULL) 还是 NULL，会被一起筛掉；也不往 SQL 里塞 id 数组，过 999 个会 P2029）
+      const 本段客户们: Prisma.ProjectWhereInput = { OR: 段.map((c) => ({ customerId: c.id })) };
+      const 别线ids = 别线 ? (await prisma.project.findMany({ where: { AND: [本段客户们, 别线] }, select: { id: true } })).map((p) => p.id) : [];
+      const 滤 = 别线ids.length || 内存滤 ? new Set([...(内存滤 ?? []), ...别线ids]) : null;
+      const where: Prisma.ProjectWhereInput = { AND: [{ OR: 条件 }, ...(新 ? [{ ownerId: { not: 新 } }] : []), ...没选中] };
+      const 同事where: Prisma.ProjectWhereInput = { AND: [{ OR: 同事条件 }, ...没选中] };
       if (别线ids.length) {
         // 同 带走一位 的 留下数：原负责人（公海前负责人 / 现挂的）自己的，或没结局的
-        留别线 += await prisma.project.count({ where: { AND: [{ id: { in: 别线ids } }, { OR: 段.map((c) => ({ customerId: c.id, OR: [{ ownerId: { in: [主.get(c.id)!, c.salesOwnerId] } }, { result: null }] })) }] } });
+        留别线 += await prisma.project.count({ where: { AND: [本段客户们, 别线, { OR: 段.map((c) => ({ customerId: c.id, OR: [{ ownerId: { in: [主.get(c.id)!, c.salesOwnerId] } }, { result: null }] })) }] } });
       }
       if (带线) {
         const 公海们: Prisma.ProjectWhereInput = { AND: [{ OR: 段.map((c) => ({ customerId: c.id, pooledAt: { not: null } })) }, ...没选中] };
@@ -130,9 +131,9 @@ export async function 数转走的项目(ids: string[], 新: string, 除了: str
         留公海 += 全 - 本线;
       }
       const select = { name: true, ownerId: true, pooledAt: true, customerId: true, createdAt: true, customer: { select: { ...显名列, pool: { select: { customerId: true } } } } } as const;
-      if (内存滤) {
-        const 全 = (await prisma.project.findMany({ where, orderBy: { createdAt: "asc" }, select: { id: true, ...select } })).filter((p) => !内存滤.has(p.id));
-        const 同 = !含同事在推 ? [] : (await prisma.project.findMany({ where: 同事where, orderBy: { createdAt: "asc" }, select: { id: true, ...同事选 } })).filter((p) => !内存滤.has(p.id));
+      if (滤) {
+        const 全 = (await prisma.project.findMany({ where, orderBy: { createdAt: "asc" }, select: { id: true, ...select } })).filter((p) => !滤.has(p.id));
+        const 同 = !含同事在推 ? [] : (await prisma.project.findMany({ where: 同事where, orderBy: { createdAt: "asc" }, select: { id: true, ...同事选 } })).filter((p) => !滤.has(p.id));
         列名的数 += 全.length;
         同事数 += 同.length;
         同事们.push(...同.slice(0, 预览列几个));
