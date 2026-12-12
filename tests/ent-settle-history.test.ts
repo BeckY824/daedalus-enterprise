@@ -339,7 +339,7 @@ describe("四、脚本文件本身", () => {
     expect(s).not.toMatch(/\b97\b|\b83\b/);
     expect(s).not.toMatch(/c[a-z0-9]{24}/);
   });
-  it("lib 里没有写死的日期和 new Date()（时间由调用方传）", () => {
+  it("lib 里没有写死的日期和取当前时间的写法（时间由调用方传）", () => {
     const 码 = ["settle-history.ts", "settle-history-run.ts"].map((f) => 读文件(path.resolve(__dirname, "../src/lib/project", f), "utf8")).join("\n");
     expect(码).not.toMatch(/new Date\(\)/);
     expect(码).not.toMatch(/20(2[5-9]|3[0-9])-[0-9]{2}-[0-9]{2}/);

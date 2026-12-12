@@ -834,7 +834,7 @@ describe("八、67C 第三轮审后修", () => {
 
   it("8 进了公海仍带结算记录的项目：各角色在历史变更里的结算钱数——原负责人（回避期内）一个钱数都不出；其他人和订单详情同一把尺；只读创建人仍不出", async () => {
     await 填(财务, 110000, "CNY", { 已开票金额: 30000, 底价: 80000 });
-    await prisma.project.update({ where: { id: 项目id }, data: { pooledAt: new Date(), ownerId: "", poolPrevOwnerId: 销售.id } });
+    await prisma.project.update({ where: { id: 项目id }, data: { pooledAt: 时(0), ownerId: "", poolPrevOwnerId: 销售.id } });
     const 看 = (u: 人) => 以(u, () => 项目结算可见(u as never, 项目id));
     expect(await 看(销售)).toEqual({ 金额: false, 底价: false }); // 原负责人：详情都看不到
     expect(await 看(管)).toEqual({ 金额: true, 底价: true });
@@ -845,7 +845,7 @@ describe("八、67C 第三轮审后修", () => {
   });
   it("9 老数据：进了公海、poolPrevOwnerId 空而 ownerId 还留着原负责人 → 原负责人同样一个钱数都不出（走 读项目历史 整条入口）；销售管理 / 教练 / 没设角色按详情同一把尺", async () => {
     await 填(财务, 110000, "CNY", { 已开票金额: 30000, 底价: 80000 });
-    await prisma.project.update({ where: { id: 项目id }, data: { pooledAt: new Date(), ownerId: 销售.id, poolPrevOwnerId: null } });
+    await prisma.project.update({ where: { id: 项目id }, data: { pooledAt: 时(0), ownerId: 销售.id, poolPrevOwnerId: null } });
     const 钱串 = /110,?000|30,?000|80,?000/;
     const 页 = async (u: 人) => 以(u, () => 读项目历史(客户id, 项目id));
     const 可见 = async (u: 人) => 以(u, () => 项目结算可见(u as never, 项目id));
