@@ -54,12 +54,11 @@ export default async function SkillScorePage({ searchParams }: { searchParams: P
                   {能力们.map((x) => <td key={x.键} className="ss-cell" data-label={x.名} data-testid="skill-score-cell">{r.格子[x.键] ?? "—"}</td>)}
                   <td className="ss-cell" data-label="综合分" data-testid="skill-score-total" data-tip={r.仅 ? `只有${r.仅}评打了，按已打的算` : undefined}>{r.合计 ?? "—"}{r.仅 && <span className="ss-src">仅{r.仅}评</span>}</td>
                   <td className="ss-act" data-label="打分" data-testid="skill-score-state"><div className="ss-act-in">
-                    {(((r.来源 !== "本人") && (参与方.上级评 || r.上级)) || 参与方.自评 || r.自评) && (
-                      <span className="ss-state">
-                        {r.来源 !== "本人" && (参与方.上级评 || r.上级) && <span data-tip={r.上级 ? `${r.上级.打分人} · ${时间文(r.上级.于)}` : undefined}>上级评 {r.上级 ? "已打" : "—"}</span>}
-                        {(参与方.自评 || r.自评) && <span data-tip={r.自评 ? `${r.自评.打分人} · ${时间文(r.自评.于)}` : undefined}>自评 {r.自评 ? "已打" : "—"}</span>}
-                      </span>
-                    )}
+                    <span className="ss-state">
+                      <span data-testid="skill-score-mode" data-tip="每个月第一次有人打分时锁定，之后改设置要到下个月才生效">本月按：{r.本月按}</span>
+                      {r.来源 !== "本人" && (参与方.上级评 || r.上级) && <span data-tip={r.上级 ? `${r.上级.打分人} · ${时间文(r.上级.于)}` : undefined}>上级评 {r.上级 ? "已打" : "—"}{r.上级?.不计入 && <span className="ss-src" data-testid="skill-score-excluded">本月不计入综合分</span>}</span>}
+                      {(参与方.自评 || r.自评) && <span data-tip={r.自评 ? `${r.自评.打分人} · ${时间文(r.自评.于)}` : undefined}>自评 {r.自评 ? "已打" : "—"}{r.自评?.不计入 && <span className="ss-src" data-testid="skill-score-excluded">本月不计入综合分</span>}</span>}
+                    </span>
                     <ScoreEditor 被评人={r.id} 名={r.名} 月={数据.月} 能={r.能} 已有={{ 上级: r.上级 && { 分: r.上级.分, 次: r.上级.次 }, 自评: r.自评 && { 分: r.自评.分, 次: r.自评.次 } }} />
                   </div></td>
                 </tr>

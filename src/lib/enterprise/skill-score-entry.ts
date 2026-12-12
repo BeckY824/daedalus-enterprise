@@ -13,7 +13,8 @@
  *     这个月再有新的一行（另一方打分）直接拷第一行的，覆盖已有行不动快照。之后改权重 / 比例不回改这个月。存分和留痕在同一个事务里
  */
 import type { Actor } from "@/lib/audit";
-import { defaultClient, prisma } from "@/lib/prisma";
+import { defaultClient } from "@/lib/prisma";
+import { 查完再写 } from "@/lib/check-then-write";
 import { 读组织 } from "./org";
 import { 正在切换视图 } from "./view-as";
 import { 能力打分开着, 读参与方, 读权重存档 } from "./skill-score-db";
@@ -53,7 +54,7 @@ export async function 提交分数(me: 人, 交来: unknown, 现在: Date = new 
 
   for (let 轮 = 0; 轮 < 6; 轮++) {
     // 存分和留痕同一个事务：留痕写不进 = 整笔回滚、错误抛出，不留「有分没痕」（所以这里不用旁路吞错的 recordAudit）。事务里只用 tx，不碰别的连接
-    const 出 = await prisma.$transaction(async (tx) => {
+    const 出 = await 查完再写(async (tx) => {
       const 旧 = await tx.entSkillScore.findUnique({ where: { month_subjectId_party: { month: 月, subjectId: 被评人, party: 方 } } });
       const 新值 = { cognition: 分.分.cognition, expertise: 分.分.expertise, relationship: 分.分.relationship, negotiation: 分.分.negotiation, execution: 分.分.execution, raterId: me.id, ratedAt: 现在 };
       let 行id: string;

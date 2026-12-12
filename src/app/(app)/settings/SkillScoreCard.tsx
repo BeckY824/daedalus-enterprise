@@ -140,6 +140,7 @@ export default function SkillScoreCard() {
           )}
 
           <h4>谁来打分</h4>
+          <p className="muted cdc-note" data-testid="skill-score-parties-note">本月已打过分的人，下个月起按新设置算。</p>
           <ul className="cdc-list">
             <li className="cdc-row"><span className="cdc-name">上级评</span>
               <Switch data-set-id="business.skill_score_parties" aria-label="上级评" checked={参值.上级评} disabled={禁} onChange={(v) => set参草({ ...参值, 上级评: v })} /></li>
