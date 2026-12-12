@@ -24,6 +24,7 @@
  * 对照表里照旧记原系统的客户电话（三方比对靠它认原系统改没改号）；导入记录里客户那一行记库里真写的（电话空），撤回比对才对得上
  */
 import { 客户跨线问题 } from "@/lib/enterprise/owner-same-line";
+import { 导入新建别线问题 } from "@/lib/enterprise/owner-same-line-new";
 import { 客户分出后只能销售 } from "@/lib/enterprise/owner-sales-only";
 import { revalidatePath } from "next/cache";
 import type { Prisma } from "@/generated/prisma";
@@ -818,6 +819,12 @@ async function 联系人号码撞的客户(tx: Tx, phone: string): Promise<strin
 async function 新建(tx: Tx, 现: 现场, w: 待写): Promise<结果> {
   const v = await 落值(tx, 现, w, null, null);
   const 创建人 = w.创建人 && 现.可任.has(w.创建人) ? w.创建人 : undefined;
+  // 1212A-70（E-1246-回）：导入按表里的负责人判——销售、销售管理、条线总管理名下不能新建别线的客户 / 项目（这批的业务线是暂不分配 / 同线 / 占位账号的不拦）
+  if (企业版() && 现.业务线) {
+    const 负责 = w.实体 === "customer" ? 串(v.salesOwnerId ?? null) : (w.实体 === "opportunity" || w.实体 === "lead") && 现.项目 ? 串(v.ownerId ?? null) : null;
+    const 别线 = 负责 ? await 导入新建别线问题(负责, 现.业务线, w.实体 === "customer" ? "客户" : "项目") : null;
+    if (别线) throw new 写不进(别线);
+  }
   const id = await 建(tx, w.实体, v, 现.现在, 现.项目, 现.业务线, 现.操作人, w.原始, 创建人);
   await tx.entExternalRef.create({
     data: { source: 现.源, entity: w.实体, externalId: w.外部ID, targetId: id, fingerprint: w.指纹, written: J(v), raw: J(w.原始), batchId: 现.批次Id },

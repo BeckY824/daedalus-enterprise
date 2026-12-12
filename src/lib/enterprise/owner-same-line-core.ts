@@ -9,8 +9,9 @@
  * - 只拦「新写入」：对象已归接手人的不算换；存量跨线的负责人照常能看、能改资料，保存没改负责人的表单不拦。
  * 不碰数据库；查库那层在 owner-same-line.ts。
  */
-import type { 组织 } from "./org-core";
+import { 是系统管理员of, type 组织 } from "./org-core";
 import { 是业务线 } from "./assign-line";
+import type { 业务角色 } from "@/lib/sync/dept-policy";
 
 export type 线名 = "内贸" | "外贸";
 
@@ -51,3 +52,33 @@ export function 只留同线<T extends { id: string }>(人们: readonly T[], org
   return 对象线 ? 人们.filter((u) => 接手人的线(org, u.id) === 对象线) : [...人们];
 }
 export const 无同线候选话 = (线: 线名) => `没有${线}线的人可以接，请先给同事设好业务线，或把对象的业务线改正`;
+
+/* ───────────── 创建人也不跨线（E-1246-回，12-12）：别线的客户 / 项目不能新建、不能改过去 ───────────── */
+
+/**
+ * 受这条规矩管的角色（豁免名单就是「不在这里的」，只改这一处；等 Even 回 E-1247：市场管理、渠道运营要不要也管，要管就把 marketing_mgr / channel_ops 加进来）：
+ * 有业务线的销售、销售管理，和条线总管理（总管理设了业务线、又不是系统管理员）。兼了这些角色的市场管理 / 渠道运营按销售拦。
+ * 不管：只有市场管理 / 渠道运营的、系统管理员（没设线的总管理，或带系统管理员标记的）、没设业务线的人（没有「自己的线」可比）。
+ */
+export const 按线管新建的角色: readonly 业务角色[] = ["sales", "sales_mgr"];
+
+/** 这个人要不要受「不能新建 / 改成别线」管：要 = 他自己的线，不要 = null */
+export function 受线管的线(org: 组织, userId: string): 线名 | null {
+  const m = org.成员.get(userId);
+  if (!m || !是业务线(m.line)) return null;
+  const 兼销售 = m.角色们.some((r) => 按线管新建的角色.includes(r));
+  const 条线总管理 = m.角色们.includes("director") && !是系统管理员of(org, userId);
+  return 兼销售 || 条线总管理 ? m.line : null;
+}
+
+/** 新建别线的客户 / 项目被拦的话（对象线是「暂不分配」/ 空 = 不拦） */
+export function 新建别线话(自己线: 线名 | null, 对象线: string | null | undefined, 对象: "客户" | "项目"): string | null {
+  if (!自己线 || !是业务线(对象线) || 对象线 === 自己线) return null;
+  return `你是${自己线}，不能新建${对象线}${对象}。请让${对象线}的同事建好后，邀请你加入项目组`;
+}
+
+/** 把自己名下的客户 / 项目业务线改成别线被拦的话：旧线没变、改成自己的线、改成暂不分配都不拦；从暂不分配 / 空改过去也拦 */
+export function 改成别线话(自己线: 线名 | null, 旧线: string | null | undefined, 新线: string | null | undefined, 对象: "客户" | "项目"): string | null {
+  if (!自己线 || !是业务线(新线) || 新线 === 自己线 || 新线 === 旧线) return null;
+  return `你是${自己线}，不能把${对象}改成${新线}。请找系统管理员改`;
+}

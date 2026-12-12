@@ -23,7 +23,7 @@ import { 确认交接 } from "@/app/(app)/customers/handover-actions";
 import { 待确认 } from "@/lib/enterprise/handover-db";
 import { 客户跨线问题, 项目跨线问题, 交接跨线问题, 同线能接的人 } from "@/lib/enterprise/owner-same-line";
 import { 同线话, 对象的线, 只留同线 } from "@/lib/enterprise/owner-same-line-core";
-import { 新建跨线问题, 自建别线要拦 } from "@/lib/enterprise/owner-same-line-new";
+import { 新建跨线问题 } from "@/lib/enterprise/owner-same-line-new";
 import type { 组织 } from "@/lib/enterprise/org-core";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };
@@ -135,8 +135,7 @@ describe("各写入口", () => {
     expect(await 交接跨线问题(外甲.id, { 名下全部: 内甲.id })).not.toBeNull();
     expect(await 交接跨线问题(内乙.id, { 名下全部: 外甲.id })).toBeNull(); // 外贸人名下的存量客户标的是内贸，交给内贸的人同线放行
   });
-  it("新建时指定别人：按所选业务线判；自建自己负责的别线客户先不拦（等 E-1246，入口是 自建别线要拦）", async () => {
-    expect(自建别线要拦).toBe(false);
+  it("新建时指定别人：按所选业务线判；自己负责的这一个函数不管（创建人别线另有 新建别线问题，见 owner-same-line-create.test.ts）", async () => {
     expect(await 新建跨线问题(内甲.id, 外甲.id, "内贸")).not.toBeNull();
     expect(await 新建跨线问题(内甲.id, 内乙.id, "内贸")).toBeNull();
     expect(await 新建跨线问题(内甲.id, 外甲.id, "暂不分配")).toBeNull();

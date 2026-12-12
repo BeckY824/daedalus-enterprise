@@ -13,7 +13,7 @@ import { prisma, defaultClient } from "../prisma";
 import { 分片, 分段查 } from "../sql-chunk";
 import { 不能当负责人 } from "../owners";
 import { 项目分出后只能销售 } from "./../enterprise/owner-sales-only";
-import { 项目跨线问题 } from "./../enterprise/owner-same-line";
+import { 项目跨线问题, 改成别线问题 } from "./../enterprise/owner-same-line";
 import { 回收暂停问题, 记回收 } from "@/lib/enterprise/recycle-cap";
 import { 项目冷却问题 } from "@/lib/enterprise/return-cooldown-db";
 import { 查完再写 } from "../check-then-write";
@@ -765,7 +765,7 @@ export async function 改项目(me: 谁, projectId: string, patch: 编辑项目�
     if ("error" in 好) return { ok: false as const, error: 好.error };
     if (好.ownerId !== p.ownerId && !(await 在职(tx, 好.ownerId))) return { ok: false as const, error: "项目负责人不存在或已停用，请选一位在职成员" };
     if (好.ownerId !== p.ownerId) {
-      const 不行 = (await 不能当负责人(好.ownerId)) ?? (await 项目分出后只能销售(好.ownerId, [p.id], tx)) ?? (await 项目跨线问题(好.ownerId, [p.id], tx, org)); // T-0226：已分出的项目负责人只能是销售；1212A-70：不跨业务线（按库里这个项目的线；同一次又改了业务线的另算，待总控定）
+      const 不行 = (await 不能当负责人(好.ownerId)) ?? (await 项目分出后只能销售(好.ownerId, [p.id], tx)); // T-0226：已分出的项目负责人只能是销售；不跨业务线在下面业务线解析之后判（同一次又改了业务线的按新线，1212A-70）
       if (不行) return { ok: false as const, error: 不行 };
     }
     const contactId = patch.contactId === undefined ? p.contactId : patch.contactId || null;
@@ -797,6 +797,16 @@ export async function 改项目(me: 谁, projectId: string, patch: 编辑项目�
     const 线 = 改线 ? 认业务线(patch.业务线) : null;
     if (改线 && 线 === undefined) return { ok: false as const, error: 业务线不认得 };
     if (改线 && !线) return { ok: false as const, error: 业务线必填 };
+    // 1212A-70：换负责人不跨业务线（同一次又改了业务线的，按提交后的新线判，不按库里旧线）
+    if (好.ownerId !== p.ownerId) {
+      const 跨线 = await 项目跨线问题(好.ownerId, [p.id], tx, org, 改线 ? 线 : undefined);
+      if (跨线) return { ok: false as const, error: 跨线 };
+    }
+    // 1212A-70：销售、销售管理、条线总管理不能把项目业务线改成别线（含从暂不分配改过去），找系统管理员
+    if (改线 && org) {
+      const 改成别 = await 改成别线问题(me.id, { bizLine: p.bizLine, ownerId: p.ownerId, 在公海: !!p.pooledAt }, 线, "项目", org);
+      if (改成别) return { ok: false as const, error: 改成别 };
+    }
     // 指定回复时间（11-17，企业版）：传了哪格改哪格，没传的照库里的；两格一起校验（结束不早于开始）
     const 改回复 = 企业版() && (patch.指定回复开始 !== undefined || patch.指定回复结束 !== undefined);
     const 回复 = 改回复

@@ -11,32 +11,36 @@ import { 看全部 } from "@/lib/team-scope";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 权限组织 } from "./org";
 import type { 组织 } from "./org-core";
-import { 同线话, 对象的线, 接手人的线, 只留同线, type 线名 } from "./owner-same-line-core";
+import { 同线话, 对象的线, 接手人的线, 只留同线, 改成别线话, 受线管的线, type 线名 } from "./owner-same-line-core";
 
 type Db = Prisma.TransactionClient | typeof prisma;
 
 /** 这批客户里和接手人不同线的；放行 = null。点名第一个问题的话 */
-export async function 客户跨线问题(userId: string, customerIds: readonly string[], db: Db = prisma, org?: 组织 | null): Promise<string | null> {
+/**
+ * 新线 = 同一次提交里又改了业务线（1212A-70 三）：按提交后的新线判接手人，不按库里旧线（旧线是别线的会被误拦、旧线同线的会漏）。
+ * undefined = 这次没改线，按库里的；null / 空 = 改成空，按库里取法也不拦（没有这种提交，保险）
+ */
+export async function 客户跨线问题(userId: string, customerIds: readonly string[], db: Db = prisma, org?: 组织 | null, 新线?: string | null): Promise<string | null> {
   const o = org === undefined ? await 权限组织() : org;
   if (!o || !customerIds.length) return null;
   const 接 = 接手人的线(o, userId);
   const 客户选 = { bizLine: true, salesOwnerId: true, pool: { select: { customerId: true } }, ownerLogs: { where: { kind: "pool-release" }, select: { fromOwnerId: true } } } as const;
   const 行们 = await 分段查([...new Set(customerIds)], (段) => 看全部(() => db.customer.findMany({ where: { id: { in: 段 }, salesOwnerId: { not: userId }, deletedAt: null }, select: 客户选 })));
   for (const c of 行们) {
-    const 话 = 同线话(对象的线({ bizLine: c.bizLine, ownerId: c.salesOwnerId, 在公海: !!c.pool, 公海前负责人们: c.ownerLogs.map((l) => l.fromOwnerId) }, o), 接, "客户");
+    const 话 = 同线话(对象的线({ bizLine: 新线 === undefined ? c.bizLine : 新线, ownerId: c.salesOwnerId, 在公海: !!c.pool, 公海前负责人们: c.ownerLogs.map((l) => l.fromOwnerId) }, o), 接, "客户");
     if (话) return 话;
   }
   return null;
 }
 
-export async function 项目跨线问题(userId: string, projectIds: readonly string[], db: Db = prisma, org?: 组织 | null): Promise<string | null> {
+export async function 项目跨线问题(userId: string, projectIds: readonly string[], db: Db = prisma, org?: 组织 | null, 新线?: string | null): Promise<string | null> {
   const o = org === undefined ? await 权限组织() : org;
   if (!o || !projectIds.length) return null;
   const 接 = 接手人的线(o, userId);
   const 项目选 = { bizLine: true, ownerId: true, pooledAt: true, logs: { where: { kind: "pool-release" }, select: { fromOwnerId: true } } } as const;
   const 行们 = await 分段查([...new Set(projectIds)], (段) => 看全部(() => db.project.findMany({ where: { id: { in: 段 }, ownerId: { not: userId }, deletedAt: null }, select: 项目选 })));
   for (const p of 行们) {
-    const 话 = 同线话(对象的线({ bizLine: p.bizLine, ownerId: p.ownerId, 在公海: !!p.pooledAt, 公海前负责人们: p.logs.map((l) => l.fromOwnerId) }, o), 接, "项目");
+    const 话 = 同线话(对象的线({ bizLine: 新线 === undefined ? p.bizLine : 新线, ownerId: p.ownerId, 在公海: !!p.pooledAt, 公海前负责人们: p.logs.map((l) => l.fromOwnerId) }, o), 接, "项目");
     if (话) return 话;
   }
   return null;
@@ -94,4 +98,15 @@ export async function 自动候选只留同线(人们: readonly string[], projec
   if (!o) return [...人们];
   const { 线 } = await 项目目标线(projectId, 方向线, true, db);
   return 只留同线(人们.map((id) => ({ id })), o, 线).map((x) => x.id);
+}
+
+
+/**
+ * 销售、销售管理、条线总管理把客户 / 项目的业务线改成别线（1212A-70 二，E-1246-回）：旧线 = 库里标签，空的按负责人取法（同对象的线）。
+ * 没改线 / 改成自己的线 / 改成暂不分配 / 系统管理员、市场管理 = 放行；从暂不分配改过去也拦。放行 = null
+ */
+export async function 改成别线问题(我: string, 旧: { bizLine?: string | null; ownerId: string | null; 在公海?: boolean; 公海前负责人们?: readonly (string | null)[] }, 新线: string | null | undefined, 对象: "客户" | "项目", org?: 组织 | null): Promise<string | null> {
+  const o = org === undefined ? await 权限组织() : org;
+  if (!o || 新线 === undefined || 新线 === null) return null;
+  return 改成别线话(受线管的线(o, 我), 对象的线(旧, o) ?? (旧.bizLine === "内贸" || 旧.bizLine === "外贸" ? 旧.bizLine : null), 新线, 对象);
 }

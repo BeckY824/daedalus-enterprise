@@ -54,7 +54,8 @@ import { 给客户建项目, 建项目带走的项目, 新项目分配数据 } f
 import { useCarryConfirm } from "../../customers/useCarryConfirm";
 import { 指定选项, 方向可指定 } from "@/lib/enterprise/designate-options";
 import type { 指定候选表 } from "@/lib/enterprise/assign-direction-pick-core";
-import { 三种业务线, 两条线, 分配说明, 业务线必填, 客户业务线必填, 建议业务线, 所在地预填, 所在地提示, 新客户分配方式们, 新客户默认分配方式 } from "@/lib/enterprise/assign-line";
+import { use线锁 } from "../../customers/use-line-lock";
+import { 线下拉选项, 线锁说明, 两条线, 分配说明, 业务线必填, 客户业务线必填, 建议业务线, 所在地预填, 所在地提示, 新客户分配方式们, 新客户默认分配方式 } from "@/lib/enterprise/assign-line";
 import { 区域分配说明, 默认分配方向, 方向来源说明 } from "@/lib/enterprise/customer-region";
 import type { 线 } from "@/lib/enterprise/lead-assign";
 import AddressInput, { 空地址 } from "@/components/AddressInput";
@@ -850,6 +851,7 @@ function WizardBody({ users, 要下一步, 企业, 新线索, 弹窗, 开关, �
   };
 
   // 所在地给的业务线建议（11-02）：只提示，提交 = 人确认了
+  const 线锁 = use线锁(!!企业);
   const 线提示 = 企业 && 带项目 ? 所在地提示(建议业务线(d.项目.所在地), d.项目.业务线) : null;
   // 指定回复时间晚于预计回收日（开了超时回收：起点日 + 所选进程的天数；下一步时间只提醒、不改回收日，11-18）：黄条提示，不拦
   const 预估天数 = 企业?.回收预估 && d.跟进.节点 ? (d.项目.业务线 === "外贸" ? 企业.回收预估.外贸 : 企业.回收预估.内贸)[d.跟进.节点] : 0;
@@ -955,11 +957,11 @@ function WizardBody({ users, 要下一步, 企业, 新线索, 弹窗, 开关, �
       status={红("业务线")}
       value={d.项目.业务线 || undefined}
       placeholder="内贸 / 外贸 / 暂不分配"
-      options={三种业务线.map((x) => ({ value: x, label: x }))}
+      options={线下拉选项(线锁, 老客户 ? d.项目.业务线 : null)}
       onChange={(v) => 改("项目", { 业务线: v ?? null, 业务线手选: true })}
     />
   ), true, false, 带项目
-    ? <>{线提示 && <span data-testid="wizard-bizline-hint" className={线提示.同 ? undefined : "cr-warn"}>{线提示.话}；</span>}自动分配只分给这条线的销售；暂不分配 = 留在新线索等人指派。客户没另选时也记成这条线</>
+    ? <>{线锁说明(线锁) && <span data-testid="wizard-bizline-lock">{线锁说明(线锁)}；</span>}{线提示 && <span data-testid="wizard-bizline-hint" className={线提示.同 ? undefined : "cr-warn"}>{线提示.话}；</span>}自动分配只分给这条线的销售；暂不分配 = 留在新线索等人指派。客户没另选时也记成这条线</>
     : 只建预填说明 ? <span data-testid="cust-bizline-prefill-why" className={只建方向默认.来源 === "区域" || 只建方向默认.来源 === "电话" ? undefined : "cr-warn"}>{只建预填说明}{只建方式 === 1 ? "；自动分配按这里选的业务线分" : ""}</span> : `${b.customer}的业务线；以后开项目时默认带上`));
   const 未完 = 显错 && 差们.length > 0;
   /*

@@ -27,7 +27,8 @@ import { describeProposal, missingFields, 只留选中的改动, 可改字段表
 import { 线索号码种类, 线索号码上限, 线索号码行, type 线索联系方式 } from "@/lib/agent/proposals";
 import { 号码上限 } from "@/lib/enterprise/customer-v2";
 import { 认出备注里的号码 } from "@/lib/enterprise/remark-numbers";
-import { 三种业务线, 分配说明, 建议业务线, 认分给 } from "@/lib/enterprise/assign-line";
+import { 线下拉选项, 分配说明, 建议业务线, 认分给 } from "@/lib/enterprise/assign-line";
+import { use线锁 } from "@/app/(app)/customers/use-line-lock";
 import { 默认分配方向, 方向来源说明 } from "@/lib/enterprise/customer-region";
 import { 认渠道 } from "@/lib/enterprise/channel-match";
 import { 查重提示 } from "@/lib/enterprise/contact-format";
@@ -175,6 +176,7 @@ export default function ProposalCard({
   const 渠道名们 = useContext(新线索来源);
   const 要下一步 = useContext(新线索要下一步);
   const 企 = useContext(新线索企业);
+  const 线锁 = use线锁(!!企); // 1212A-70：别线置灰
   /* 三个档案字段叫什么、「职位」那一格有哪些选项，跟着业务配置走（通用版 vs 教培预设） */
   const 字段表 = 可改字段表(b);
   const router = useRouter();
@@ -992,7 +994,7 @@ export default function ProposalCard({
                   </Field>
                 ) : (
                   <Field label="业务线">
-                    <Select size="small" style={{ width: 110 }} placeholder="选一条" value={draft.业务线} options={三种业务线.map((v) => ({ value: v, label: v }))} onChange={(v) => setDraft({ ...draft, 业务线: v })} />
+                    <Select size="small" style={{ width: 110 }} placeholder="选一条" value={draft.业务线} options={线下拉选项(线锁)} onChange={(v) => setDraft({ ...draft, 业务线: v })} />
                   </Field>
                 )}
                 <Field label="当前进程">

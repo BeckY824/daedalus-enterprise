@@ -14,7 +14,7 @@
  * 业务线（A1，11-01 16:1x）：内贸 / 外贸 / 暂不分配三选一，带了分配方式（企业版新弹窗）就必填；没传分配方式的老调用不要求
  * 项目所在地（11-02）：选填，四格 + 详细地址，规整同编辑项目；弹窗按所在地给业务线建议，人确认（提交即确认），服务端不按地址改线
  */
-import { 新建跨线问题 } from "@/lib/enterprise/owner-same-line-new";
+import { 新建跨线问题, 新建别线问题 } from "@/lib/enterprise/owner-same-line-new";
 import { 交付结清客户们 } from "@/lib/project/after-sale";
 import { 仅记录用来源, 仅记录用节点 } from "@/lib/project/system-created";
 import { 记沟通要下一步时间 } from "@/lib/project/timeout";
@@ -255,6 +255,12 @@ export async function 给客户建项目(输入: 给客户建项目输入): Prom
     if (指定给别人) {
       const 问题 = await 指定问题(org, 项目.ownerId);
       if (问题) return { ok: false, error: 问题 };
+    }
+    // 1212A-70（E-1246-回）：销售、销售管理、条线总管理不能在别人的客户下新建别线的项目；客户归我（存量跨线）、项目线跟客户线一样的照常建
+    if (org) {
+      const 客 = await 看全部(() => prisma.customer.findUnique({ where: { id: customerId }, select: { salesOwnerId: true, bizLine: true } }));
+      const 别线 = await 新建别线问题(me.id, 业务线, "项目", { 客户线: 客?.salesOwnerId === me.id ? 客.bizLine : null });
+      if (别线) return { ok: false, error: 别线 };
     }
     // 市场成员指定分配先定方向（P-转-26，11-20）：直接指定的负责人、「指定时间」到点的接手人都要在所选方向（业务线内贸 / 外贸）能挑的人里
     const 指定的人 = 定时?.接手人 ?? (指定给别人 ? 项目.ownerId : null);

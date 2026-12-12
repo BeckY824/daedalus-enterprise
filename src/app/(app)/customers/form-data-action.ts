@@ -7,6 +7,7 @@
 import { requireUser } from "@/lib/auth";
 import { getBusiness } from "@/lib/business";
 import { 可选渠道 } from "@/lib/options";
+import { 我被限在的线 } from "@/lib/enterprise/owner-same-line-new";
 import { 建档向导数据 } from "../projects/new/wizard-data";
 import type { 建档数据 } from "../projects/new/ProjectWizard";
 
@@ -17,4 +18,13 @@ export async function 取客户页表单料(): Promise<客户页表单料> {
   const b = await getBusiness();
   const [channels, 建档] = await Promise.all([可选渠道(), b.projectMode ? 建档向导数据(me) : null]);
   return { channels, 建档 };
+}
+
+/**
+ * 新建 / 改业务线的下拉要不要把别线置灰（1212A-70，E-1246-回）：受线管的人（销售、销售管理、条线总管理）返回他自己的线，其余 null。
+ * 只读，谁都能取（只回自己的）；服务端各新建 / 改线入口仍然各自拦，这里只管界面别让人白选
+ */
+export async function 取我的线锁(): Promise<"内贸" | "外贸" | null> {
+  const me = await requireUser();
+  return 我被限在的线(me.id);
 }

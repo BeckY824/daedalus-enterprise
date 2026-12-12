@@ -70,7 +70,8 @@ import { clearJob, runJob } from "@/lib/ai-jobs";
 import { 客户页项目地址 } from "@/lib/project/customer-detail-href";
 import ChannelPicker, { type 可选渠道 } from "@/components/ChannelPicker";
 import AddressInput from "@/components/AddressInput";
-import { 三种业务线, 建议业务线, 所在地提示 } from "@/lib/enterprise/assign-line";
+import { 线下拉选项, 建议业务线, 所在地提示 } from "@/lib/enterprise/assign-line";
+import { use线锁 } from "../../customers/use-line-lock";
 import { 拼地址, 企业级别, 企业客户级别, 企业级别说明, type 客户地址 } from "@/lib/enterprise/customer-v2";
 import { 级别星 } from "@/lib/enterprise/level-stars";
 import ReplyWindowInput, { type 回复两格 } from "@/components/ReplyWindowInput";
@@ -678,6 +679,7 @@ export default function ProjectDetail({
   const 显项目名 = p.客户在公海 ? 号码型名打码(p.name) : p.name;
   // 合并客户第二批 2a：项目详情页「⋯」里的「并进另一个项目」，点了经 merge-bridge 叫 合并口 开框（客户页走 RecordView 那份，不经这里）
   const [并进请, set并进请] = useState<(合并请求 & { 次: number }) | null>(null);
+  const 线锁 = use线锁(!!p.企业版 && p.bizLine !== undefined); // 1212A-70：改成别线的选项置灰
   const 并进桥 = useMemo(() => ({ 请求: 并进请, 收: () => set并进请(null) }), [并进请]);
   const 摆并进 = !嵌入 && !!合并口 && !!p.企业版 && !!p.并进;
   const 摆跨并 = !嵌入 && !!合并口 && !!p.企业版 && !!p.跨并;
@@ -1865,7 +1867,7 @@ export default function ProjectDetail({
             显示={(v) => v || 待填("业务线")}
             存={(v) => 存项目项({ 业务线: v })}
             编辑器={({ 草稿, 提交, 忙 }) => (
-              <Select aria-label="业务线" autoFocus defaultOpen disabled={忙} placeholder="选业务线" style={{ width: "100%" }} value={草稿 ?? undefined} options={三种业务线.map((x) => ({ value: x, label: x }))} onChange={(v: string) => 提交(v)} />
+              <Select aria-label="业务线" autoFocus defaultOpen disabled={忙} placeholder="选业务线" style={{ width: "100%" }} value={草稿 ?? undefined} options={线下拉选项(线锁, p.bizLine)} onChange={(v: string) => 提交(v)} />
             )}
           />
         </div>

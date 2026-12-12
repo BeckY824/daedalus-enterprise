@@ -30,7 +30,8 @@ import { useFormGuard } from "@/lib/form-guard";
 import { 字段是公司, 字段是行业 } from "@/lib/lead-convert";
 import { 客户状态色of } from "@/lib/enterprise/cust-status-color";
 import { 级别选项, 企业级别, 国内叫法, 是国内, 地址每格上限, 地址叫法, 详细地址上限, 简称上限 } from "@/lib/enterprise/customer-v2";
-import { 三种业务线, 客户业务线必填 } from "@/lib/enterprise/assign-line";
+import { 客户业务线必填, 建议业务线, 所在地提示, 线下拉选项, 线锁说明 } from "@/lib/enterprise/assign-line";
+import { use线锁 } from "./use-line-lock";
 import { 释义下拉, type 客户字典释义 } from "@/components/DictNote";
 import ChannelPicker, { type 可选渠道 } from "@/components/ChannelPicker";
 import { 渠道触点们, 客户介绍触点 } from "@/lib/enterprise/touchpoint";
@@ -291,6 +292,12 @@ function CustomerFormInner({
   const 业务线要填 = 企业 && (!editing || editing.bizLine !== undefined);
   /** 企业版地址：国家是中国（或空着）就问省 / 市 / 区县，国外只问城市 */
   const 地址国家 = Form.useWatch("addrCountry", form) as string | undefined;
+  // 1212A-70：业务线下拉里别线置灰（销售、销售管理、条线总管理）；地址看着是另一条线时提醒、不拦（7）
+  const 线锁 = use线锁(企业);
+  const 地址省 = Form.useWatch("addrProvince", form) as string | undefined;
+  const 地址市 = Form.useWatch("addrCity", form) as string | undefined;
+  const 地址区 = Form.useWatch("addrDistrict", form) as string | undefined;
+  const 填的业务线 = Form.useWatch("bizLine", form) as string | undefined;
   const 国内址 = !地址国家 || 是国内(地址国家);
   /** 企业版客户来源建好就锁（原来没挂渠道的老客户还能补一次） */
   const 来源锁着 = 企业 && Boolean(editing?.channelId);
@@ -628,8 +635,14 @@ function CustomerFormInner({
             {/* 业务线（11-01 清单 A1）：内贸 / 外贸 / 暂不分配手动选，新开项目默认跟它；自动分配按项目上的业务线走 */}
             {/* 必填（M-必填-13，11-11）：新建、或打开时带着这一格的才标必填；列表行没带这格时不交也不拦（存量空着的不因此存不了别的格）。服务端同一条 */}
             <Form.Item label="业务线" name="bizLine" rules={业务线要填 ? [{ required: true, message: 客户业务线必填 }] : undefined}>
-              <Select allowClear={!业务线要填} placeholder="内贸 / 外贸 / 暂不分配" data-testid="customer-bizline" options={三种业务线.map((x) => ({ value: x, label: x }))} />
+              <Select allowClear={!业务线要填} placeholder="内贸 / 外贸 / 暂不分配" data-testid="customer-bizline" options={线下拉选项(线锁, editing?.bizLine)} />
             </Form.Item>
+            {(() => {
+              // 所在地提示：地址看着是另一条线时只提醒、不拦，和新建项目的业务线旁那句同一个函数（建议业务线 / 所在地提示）
+              const 提示 = 所在地提示(建议业务线({ addrCountry: 地址国家, addrProvince: 地址省, addrCity: 地址市, addrDistrict: 地址区 }), 填的业务线);
+              const 锁话 = 线锁说明(线锁);
+              return 提示 && !提示.同 && 填的业务线 ? <div data-testid="customer-bizline-hint" className="cr-warn">{提示.话}，请确认</div> : 锁话 ? <div data-testid="customer-bizline-lock" className="cr-hint">{锁话}</div> : null;
+            })()}
           </Col>
           </>) : (<>
           <Col span={8}>

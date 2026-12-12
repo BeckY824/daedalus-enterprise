@@ -14,7 +14,8 @@ import AddressInput, { 空地址 } from "@/components/AddressInput";
 import { 企业客户级别, 企业级别说明, type 客户地址 } from "@/lib/enterprise/customer-v2";
 import { 详细地址上限, 详细地址提示, 成交需求上限, type 项目成交钱 } from "@/lib/project/profile-rules";
 import { 合同状态们, 痛点标注上限, 备货状态们, 物流单号上限, type 合同状态, type 备货状态 } from "@/lib/project/proj-fields";
-import { 三种业务线, 建议业务线, 所在地提示, type 项目线 } from "@/lib/enterprise/assign-line";
+import { 线下拉选项, 建议业务线, 所在地提示, type 项目线 } from "@/lib/enterprise/assign-line";
+import { use线锁 } from "../../customers/use-line-lock";
 import { 再邀默认角色 } from "@/lib/project/team-ui";
 import { 不填项, 去不填, 未选占位 } from "@/lib/enterprise/dict-kinds";
 import { 编辑项目, 加项目组员, 换项目组员角色, 移出项目组员, 申请入项目组, 批项目入组申请, 撤回项目入组申请 } from "../actions";
@@ -84,6 +85,7 @@ export function ProjectEditModal({
   const [地址, set地址] = useState<客户地址>(p.所在地 ? { addrCountry: p.所在地.addrCountry, addrProvince: p.所在地.addrProvince, addrCity: p.所在地.addrCity, addrDistrict: p.所在地.addrDistrict } : 空地址);
   const [详细, set详细] = useState(p.所在地?.location ?? "");
   const [线, set线] = useState<string | null>(p.bizLine ?? null);
+  const 线锁 = use线锁(p.bizLine !== undefined); // 1212A-70：改成别线的选项置灰
   // 所在地动过才提示（打开时就不一致的老项目不打扰）；提示只给建议，点「改成 X」才换
   const 地址动了 = !!p.所在地 && (["addrCountry", "addrProvince", "addrCity", "addrDistrict"] as const).some((k) => (地址[k] ?? null) !== (p.所在地?.[k] ?? null));
   const 建议 = p.bizLine !== undefined && 地址动了 ? 建议业务线(地址) : null;
@@ -209,7 +211,7 @@ export function ProjectEditModal({
           aria-label="业务线"
           placeholder="选内贸 / 外贸 / 暂不分配"
           value={(线 ?? undefined) as 项目线 | undefined}
-          options={三种业务线.map((x) => ({ value: x, label: x }))}
+          options={线下拉选项(线锁, p.bizLine)}
           onChange={(v) => set线(v)}
         />
       ))}
