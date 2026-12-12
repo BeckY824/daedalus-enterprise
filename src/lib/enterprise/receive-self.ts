@@ -35,9 +35,14 @@ export type 接收方式 = "被动" | "主动" | "管理员交接";
 export const 接收方式of = (操作人id: string, 接收人id: string): 接收方式 => (操作人id === 接收人id ? "主动" : "被动");
 
 export const 本人接收key = "enterprise.receive_self";
+/**
+ * 每人「周末假日接收」最近一次从不接收翻到接收的时刻（1213A-69，首次跟进钟用）：{ [userId]: ISO }。只在本人存设置时写（见 存本人接收）；
+ * 没存过的人没有这一格 = 从没翻过，首次跟进钟只看总开关打开的时刻（weekend-clock.ts）
+ */
+export const 周末开于key = "enterprise.weekend_clock.user_on";
 export const 默认本人接收: 本人接收设置 = { 接收: true, 周末假日接收: true };
 
-const 认一人 = (v: unknown): 本人接收设置 => {
+export const 认一人 = (v: unknown): 本人接收设置 => {
   const o = v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : {};
   return {
     接收: typeof o.接收 === "boolean" ? o.接收 : 默认本人接收.接收,
@@ -54,7 +59,7 @@ export async function 读本人接收(userId: string): Promise<本人接收设�
 }
 
 /** 本人存自己的两个开关（调用方保证 userId 就是登录人）。只动这一格，其余人的原样写回 */
-export async function 存本人接收(userId: string, 新: Partial<本人接收设置>): Promise<本人接收设置> {
+export async function 存本人接收(userId: string, 新: Partial<本人接收设置>, 现在: Date = 接收现在()): Promise<本人接收设置> {
   const 出 = await 查完再写(async (tx) => {
     const 行 = await tx.setting.findUnique({ where: { key: 本人接收key } });
     let 表: Record<string, unknown> = {};
@@ -68,6 +73,15 @@ export async function 存本人接收(userId: string, 新: Partial<本人接收�
     表[userId] = 合;
     const value = JSON.stringify(表);
     await tx.setting.upsert({ where: { key: 本人接收key }, update: { value }, create: { key: 本人接收key, value } });
+    // 1213A-69：从「不会在休息日接收」翻到「会」的那一刻记下来（接收关 → 开、周末假日接收关 → 开都算）；首次跟进钟不回头算翻开以前的时间
+    if (!(旧.接收 && 旧.周末假日接收) && 合.接收 && 合.周末假日接收) {
+      const 行2 = await tx.setting.findUnique({ where: { key: 周末开于key } });
+      let 开于: Record<string, unknown> = {};
+      try { 开于 = 认表(行2 ? JSON.parse(行2.value) : {}); } catch { /* 坏了当空 */ }
+      开于[userId] = 现在.toISOString();
+      const v2 = JSON.stringify(开于);
+      await tx.setting.upsert({ where: { key: 周末开于key }, update: { value: v2 }, create: { key: 周末开于key, value: v2 } });
+    }
     return 合;
   });
   invalidateSettingsCache();

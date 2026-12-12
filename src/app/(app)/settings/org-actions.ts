@@ -17,6 +17,8 @@ import { getSetting, setSetting, invalidateSettingsCache } from "@/lib/settings"
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 规则, 规则开着, type 规则名 } from "@/lib/enterprise/rules";
 import { 超时转重新起算, 历史起算key, 历史进计时预估 } from "@/lib/enterprise/reply-overdue";
+import { 打开周末钟 } from "@/lib/enterprise/weekend-clock";
+import { 接收现在 } from "@/lib/enterprise/receive-clock";
 import { 北京日 } from "@/lib/enterprise/cn-workday";
 import { 起算时刻, 读统计起算日, 统计起算key } from "@/lib/enterprise/stats-start";
 import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
@@ -360,7 +362,17 @@ export async function 设规则(on: boolean, 名: 规则名 = "按组织看客�
   try {
     // 「超时未跟进自动转」从关拨到开：重新生效，只对打开以后新分配的计时，在计时的链全停（11-20 事故后用户定，别一打开就把以前分的一口气转走）
     const 重新起算 = 名 === "超时自动转" && on && !(await 规则开着(名));
-    await setSetting(r.key, on);
+    // 「周末白天计时」从关拨到开：记下打开这一刻（1213A-69），打开以前已在计时、没提醒过的从这一刻起算，不一打开就收回积压的
+    const 周末钟新开 = 名 === "周末白天计时" && on && !(await 规则开着(名));
+    if (周末钟新开) {
+      // 起点和开关同一个事务：起点写不进去开关仍关（提示没打开），不会出现「开着但起点是上一轮的旧值」
+      try {
+        await 打开周末钟(接收现在());
+      } catch (e) {
+        console.error("[周末白天计时] 打开时没记起点，开关保持关着", e);
+        return { ok: false, error: "「周末白天计时」没有打开：记录打开时刻失败，开关仍是关着的，请稍后再试" };
+      }
+    } else await setSetting(r.key, on);
     const 重算了 = 重新起算 ? await 超时转重新起算() : 0;
     await recordAudit({
       user: who.me, action: "update", entity: "Setting", entityId: r.key,
