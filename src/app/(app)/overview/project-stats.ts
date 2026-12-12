@@ -248,7 +248,7 @@ export async function 项目现在(本位币: string, 只看?: 只看谁, 批次
   // 金额按「合计金额」（订单展示金额，历史成交・无合同记 0）（订单阶段取合同金额 + 合同币种，空才取金额，lib/project/order-amount.ts）合计，币种也是展示币种
   type 全组 = 分组 & { currency: string; ownerId: string; _sum: { amount: number | null } };
   // E-1266：市场管理 / 渠道运营看的人：公海里的、下级建别人负责的项目，个数照算、金额记 0（不计入负责人名下的金额）
-  const 名单 = 企业版() && 看的人 ? await 新增金额遮名单(看的人) : null;
+  const 名单 = 看的人 ? await 新增金额遮名单(看的人) : null;
   const 遮条 = 名单 ? 新增金额遮条件(名单) : null;
   const 数组 = async (where: Prisma.ProjectWhereInput): Promise<全组[]> => {
     if (!遮条) return (await 按展示金额分组(prisma, where, 键)) as unknown as 全组[];
@@ -506,7 +506,7 @@ export async function 项目一段(from: Date, to: Date, 粒: 粒度, 本位币:
     流失去向们(新条件),
   ]);
   // E-1266：市场管理 / 渠道运营看的人：这一段结了的里公海的、下级建别人负责的，个数照算、交付金额记 0
-  const 遮名单 = 企业版() && 看的人 ? await 新增金额遮名单(看的人) : null;
+  const 遮名单 = 看的人 ? await 新增金额遮名单(看的人) : null;
   const 遮们 = 遮名单 ? await 展开金额遮(遮名单, 结原.map((r) => r.id)) : null;
   const 结 = 遮们 ? 结原.map((r) => (遮们.has(r.id) ? { ...r, amount: 0, contractAmount: null } : r)) : 结原;
   const 新 = 只看 === undefined ? 新全 : 新全.filter((p) => !p.pooledAt);

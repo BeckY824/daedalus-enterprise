@@ -76,7 +76,7 @@ export async function 取渠道底(渠道ids: string[], 看的人?: { id: string
   ]);
   for (const p of 行) p.logs.sort((a, b) => a.at.getTime() - b.at.getTime());
   // E-1266：市场管理 / 渠道运营看的人：公海里的、下级建别人负责的项目，金额、合同金额清零（单数照算）；销售管理等不变，两张图共用这一份
-  if (看的人 && 企业版()) {
+  if (看的人) {
     const org = await 权限组织();
     if (金额遮角色(org, 看的人.id)) for (const p of 行) if (项目金额遮(看的人, org, { ownerId: p.ownerId, creatorId: p.creatorId, pooledAt: p.pooledAt, 已加入: p.members.map((m) => m.userId) })) { p.amount = 0; p.contractAmount = null; }
   }
