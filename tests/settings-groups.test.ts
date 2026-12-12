@@ -103,7 +103,6 @@ describe("设置页 6 组一组一页", () => {
       "project.roles": "业务与 AI › 下拉选项",
       "business.sources": "业务与 AI › 下拉选项",
       "business.intro": "业务与 AI › 业务基础",
-      "business.ability_weights": "业务与 AI › AI 与录音点评",
       "project.limit.switch": "项目与公海 › 公海与回收",
       "project.timeout.days": "项目与公海 › 公海与回收",
       "recycle.days": "项目与公海 › 公海与回收",

@@ -26,7 +26,7 @@ import { requireUser } from "@/lib/auth";
 import { recordAudit } from "@/lib/audit";
 import { 不在了 } from "@/lib/not-there";
 import { getBusiness } from "@/lib/business";
-import { 同事的客户, 只读话, 看全部 } from "@/lib/team-scope";
+import { 同事的客户, 只读话, 看全部, 教练可建项目, 在教练建事务里, type 教练建事务状态 } from "@/lib/team-scope";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 起链话 } from "@/lib/enterprise/reply-overdue";
 import { 权限组织 } from "@/lib/enterprise/org";
@@ -102,7 +102,9 @@ export type 新项目分配数据 = Awaited<ReturnType<typeof 新建分配方式
   /** 客户的来源渠道：新项目的项目来源默认带它，建时可另选（P-删-03，审核 11-18 P1-1） */
   客户渠道: string | null;
   /** 后售培育（P-界面-63）：这位客户名下有交付结清的项目（after-sale.ts 交付结清客户们，看全部）。向导里「潜客培育」那一项显示成后售培育，存的照旧潜客培育 */
-  客户有交付结清?: boolean };
+  客户有交付结清?: boolean;
+  /** 兼教练在同事的客户下建项目：有值 = 只能自己负责，表单把指定 / 自动 / 公海置灰并写这句原因；其余 undefined */
+  只能自己负责?: string };
 
 /** 客户页「新增项目」弹窗打开时取：能用的分配方式、按业务角色的默认值、是不是销售（A6 / A9），业务线默认带客户的（A1）。看不到的客户 / 没开 = null */
 export async function 新项目分配数据(customerId: string): Promise<新项目分配数据 | null> {
@@ -118,6 +120,7 @@ export async function 新项目分配数据(customerId: string): Promise<新项�
       客户电话线: 电话定线(await 客户号们(String(customerId)), { 国家: 客户.addrCountry }),
       客户渠道: 客户.channelId ?? null,
       客户有交付结清: (await 交付结清客户们([String(customerId)])).has(String(customerId)),
+      ...((await 同事的客户(defaultClient, String(customerId))) && (await 教练可建项目(defaultClient, String(customerId))) ? { 只能自己负责: 教练建只自己话 } : {}),
     };
   } catch {
     return null;
@@ -133,7 +136,7 @@ export async function 建项目带走的项目(customerId: string, 项目: { 分
   const me = await requireUser();
   try {
     if (!企业版() || (await getBusiness()).projectMode !== true || typeof customerId !== "string" || !项目 || typeof 项目 !== "object") return 不弹;
-    if (!(await prisma.customer.findUnique({ where: { id: customerId }, select: { id: true } })) || (await 同事的客户(defaultClient, customerId))) return 不弹;
+    if (!(await prisma.customer.findUnique({ where: { id: customerId }, select: { id: true } })) || ((await 同事的客户(defaultClient, customerId)) && !(await 教练可建项目(defaultClient, customerId)))) return 不弹;
     const org = await 权限组织();
     if (!org || 没设业务角色(org, me.id) || 只读角色(me, org)) return 不弹;
     const 接手人 = typeof 项目.ownerId === "string" ? 项目.ownerId : "";
@@ -154,6 +157,9 @@ export async function 建项目带走的项目(customerId: string, 项目: { 分
   }
 }
 
+/** 兼教练在同事的客户下建项目：只能自己负责（服务端拒、表单置灰都用这句） */
+const 教练建只自己话 = "在同事的客户下建项目，只能自己负责";
+
 /** 指派给别人超了持有上限：「超了上限，」后面那半句 */
 const 建项目超上限尾 = "项目没有建；先推进或放回一些，或者换一位负责人";
 
@@ -168,7 +174,9 @@ export async function 给客户建项目(输入: 给客户建项目输入): Prom
     // 限定层：看不到的客户查不到；同事的 / 虚线下属的客户只读，不给建
     const 客户 = await prisma.customer.findUnique({ where: { id: customerId }, select: { ...显名列, channelId: true } });
     if (!客户) return { ok: false, error: "这位客户已经不在了（或你看不到），刷新看看" };
-    if (await 同事的客户(defaultClient, customerId)) return { ok: false, error: await 只读话(defaultClient) };
+    // 兼教练已加入该客户项目组的，建项目按项目组员放行（P-教练-26）
+    const 教练建 = (await 同事的客户(defaultClient, customerId)) && (await 教练可建项目(defaultClient, customerId));
+    if ((await 同事的客户(defaultClient, customerId)) && !教练建) return { ok: false, error: await 只读话(defaultClient) };
     // 11-05：公海里的客户不能直接建项目，先领取（建了项目客户还挂在公海、负责人还是空，见 V3.5.1 P-公海-08）
     if (await prisma.customerPool.findUnique({ where: { customerId }, select: { customerId: true } })) return { ok: false, error: 公海客户先领取话 };
 
@@ -176,6 +184,13 @@ export async function 给客户建项目(输入: 给客户建项目输入): Prom
     const org = await 权限组织();
     if (!org || 没设业务角色(org, me.id)) return { ok: false, error: "你还没有业务角色，不能改数据，请找总管理设置" };
     if (只读角色(me, org)) return { ok: false, error: 只读话of(me, org) };
+    // 兼教练放行的这一件（同事的客户下建项目）：负责人只许本人，分配方式只许「个人自持」「暂不分配」。
+    // 客户在市场手里时指定 / 自动分配会触发转客户（X-18），把同事的客户连名下项目一起转走；公海、定时、指定别人同理不给
+    if (教练建) {
+      const 方式 = 输入.项目.分配方式;
+      const 只自己 = (方式 === undefined || 方式 === null || 方式 === 3 || 方式 === 4) && (!输入.项目.ownerId || 输入.项目.ownerId === me.id) && !输入.项目.定时分配;
+      if (!只自己) return { ok: false, error: 教练建只自己话 };
+    }
     const 分配 = 输入.项目.分配方式 === undefined || 输入.项目.分配方式 === null ? null : await 定分配方式(me, 输入.项目);
     if (分配 && "error" in 分配) return { ok: false, error: 分配.error };
     let 指定分配名 = 分配?.i === 0 ? 分配.名 : null;
@@ -285,7 +300,12 @@ export async function 给客户建项目(输入: 给客户建项目输入): Prom
     // 算转客户的：换负责人之前钉住老签约（事务外，它用全局连接）
     if (市场转客户) await 钉住老签约();
     // 持有上限（M-公海-18）：指派给别人时核，和建在同一个事务里（11-11），超了整笔回滚、项目没建
-    const 建 = await 整批或不做(() => prisma.$transaction(async (tx) => {
+    // 兼教练放行的这一件：建项目连带的首条沟通、最近跟进落在这位同事的客户上，数据层按「同事客户下只放项目」会拦，
+    // 所以只放开这两步（followUp.create、customer.updateMany），别的写（联系人、待办、附件、别的项目）照拦；放开前事务内再核一次他仍是这位客户项目组的 JOINED 成员
+    const 放 = <T,>(f: () => Promise<T>): Promise<T> => (教练建 ? 看全部(f) : f());
+    // 兼教练这一条路径：事务里挂「教练建项目这笔」标记，数据层按它再卡一道——只许改这一个新项目、这位客户的最近跟进 / 客户状态，别的项目、联系人、待办、客户其他字段一律拒（team-scope.ts 核教练建事务的写）
+    const 教练状态: 教练建事务状态 = { 客户: customerId };
+    const 建 = await 整批或不做(() => prisma.$transaction((tx) => 在教练建事务里(教练建, 教练状态, async () => {
       // 事务里再判一次；转走后我可能就看不到这位客户了，这一段放开范围（同 分项目给）
       const 现客户 = 指定给别人 ? await 读客户(tx) : null;
       const 转这位 = !!现客户 && 算市场转客户(org, 现客户, 项目.ownerId);
@@ -304,6 +324,12 @@ export async function 给客户建项目(输入: 给客户建项目输入): Prom
       }
       // 隐藏潜客培育开着且分配方式是暂不分配：落线索验证（first-node-db.ts，M-节点-12 ①）；仅记录用的不动
       const 起点节点 = (await 新项目起点(分配?.名 ?? 指定分配名, { 原节点: 落.节点, 仅记录用: 记录用, db: tx })).node;
+      if (教练建) {
+        // 落库前在事务里再核一次（建项目那一笔之前）：中途退组 / 客户删了 / 进了公海 = 整笔回滚（项目和首条沟通都不落）
+        const 仍在组 = await 看全部(async () => (await tx.projectMember.count({ where: { userId: me.id, inviteStatus: "JOINED", project: { customerId, deletedAt: null } } })) > 0
+          && !!(await tx.customer.findUnique({ where: { id: customerId }, select: { id: true } })) && !(await tx.customerPool.findUnique({ where: { customerId }, select: { customerId: true } })));
+        if (!仍在组) throw Object.assign(new Error("你已不在这位客户的项目组里（或客户已删除 / 进了公海），项目没有建；刷新看看"), { code: "CRM_READONLY" });
+      }
       const p = await tx.project.create({
         data: {
           ...项目, ...(业务线 ? { bizLine: 业务线 } : {}), ...(手选方向 ? { assignDir: 手选方向 } : {}), ...地.值, ...回复.值, customerId, contactId: 联系人?.id ?? null, creatorId: me.id, phase: "线索", node: 起点节点,
@@ -314,11 +340,12 @@ export async function 给客户建项目(输入: 给客户建项目输入): Prom
           ...(记录用 ? { source: 仅记录用来源 } : {}),
         },
       });
+      教练状态.项目 = p.id;
       await tx.projectNodeLog.create({ data: { projectId: p.id, userId: me.id, toPhase: "线索", toNode: 起点节点 } });
       await 落市场判定(tx, 市场判.判, { projectId: p.id, userId: me.id, at: new Date() });
-      const f = await tx.followUp.create({
+      const f = await 放(() => tx.followUp.create({
         data: { type: 跟进.type, method: 跟进.method, initiator: 跟进.initiator, content: 跟进.content, occurredAt: 跟进.occurredAt, title: "", status: "已完成", customerId, contactId: 联系人?.id ?? null, ownerId: me.id },
-      });
+      }));
       // 二期（P-沟通-16 ③）：重复标记 + 无效标记都记（不属于 E-562 待定的那 4 个入口）
       await 记重复标记(tx, f.id);
       // 建项目带出的首条沟通（M-公海-54：建项目 + 首条沟通合计 1 次，补录早日期也回满额度，tri-state-quota.ts 额度沟通日of）
@@ -326,11 +353,13 @@ export async function 给客户建项目(输入: 给客户建项目输入): Prom
       await 记沟通编号(tx, f.id, p.id, 跟进.nextStepAt);
       await 记沟通标记(tx, f.id, p.id, "线索", false);
       // 这位可能有更晚的跟进：只往后挪，不往回改
-      await tx.customer.updateMany({
+      await 放(() => tx.customer.updateMany({
         where: { id: customerId, OR: [{ lastFollowAt: null }, { lastFollowAt: { lt: 跟进.occurredAt } }] },
         data: { lastFollowAt: 跟进.occurredAt },
-      });
-      await 清历史隐藏标记(tx, customerId); // 补填旧日期的首条沟通不推进 lastFollowAt，也要清
+      }));
+      // 补填旧日期的首条沟通不推进 lastFollowAt，也要清。兼教练在同事的客户下建：不动同事的项目——这位客户不在公海（上面已拦），历史隐藏标记只在公海页起作用，
+      // 新建的这一个项目本来就没有标记，所以这条路径不清（同事项目上的标记留给公海 / 领取那几条原有入口清）
+      if (!教练建) await 清历史隐藏标记(tx, customerId);
       const 转 = 现客户 && 转这位
         ? await 看全部(() => 转客户给销售(tx, customerId, 现客户.salesOwnerId, 项目.ownerId, me.id, 指定分配名!))
         : undefined;
@@ -341,7 +370,7 @@ export async function 给客户建项目(输入: 给客户建项目输入): Prom
       // 企业版客户状态跟着项目算：多了一个项目（没项目的客户从空变潜在）
       await 看全部(() => 跟着项目重算(tx, 状态开, [customerId]));
       return { projectId: p.id, followUpId: f.id, 留下, 同事待分配: 转?.同事待分配 ?? [] };
-    }));
+    })));
     if (!建.ok) return { ok: false, error: 建.超 };
     const { projectId, followUpId, 留下, 同事待分配 } = 建.值;
 

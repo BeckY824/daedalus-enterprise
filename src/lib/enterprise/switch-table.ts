@@ -16,7 +16,7 @@ export type 开关键 =
   | "org_scope" | "field_perm" | "lead_assign" | "no_quota" | "reply_overdue" | "lead_giveup" | "market_review" | "block_meaningless" | "quiet_hours"
   | "node_advance" | "first_two" | "push_perm" | "record_only" | "hide_nurture"
   | "hold_cap" | "node_timeout" | "record_only_recall" | "tri_state"
-  | "feishu_push" | "sync_feishu" | "coach_rec" | "scan_detect" | "repeat_sleep_assign" | "pending_claim_remind" | "market_judge" | "pool_by_line"
+  | "feishu_push" | "sync_feishu" | "coach_rec" | "scan_detect" | "repeat_sleep_assign" | "pending_claim_remind" | "market_judge" | "pool_by_line" | "create_roles"
   | "paste_direct_write" | "paste_confirm_first" | "paste_autofill" | "paste_autoadvance" | "feishu_inbound" | "script_library" | "recording_star";
 
 export type 开关组 = "see" | "lead" | "flow" | "pool" | "link" | "paste" | "coach";
@@ -180,6 +180,11 @@ export const 开关表: readonly 开关定义[] = [
     影响: "销售、销售管理、条线总管理（系统管理员不受限）", when: "立即", 默认: false, 关不问: true,
     off: "关掉以后全局搜索、首页 AI、客户详情页都回到现在的样子，别线公海客户的联系人也照旧能搜到" },
 
+  { k: "create_roles", g: "lead", 名: "新建客户、线索限销售和运营", alias: "新建 客户 线索 项目 角色 销售 渠道运营 项目运营 谁能新建 限制 建档",
+    what: "开着：只有角色含「销售」「渠道运营」「项目运营」任一的人能新建客户和线索（兼几个角色取并集）；只勾了销售管理、市场管理的，和总管理（含系统管理员、条线总管理）都不能新建，按钮不摆、直接调接口也拒。公海领取、查重后「领取并自动分配」、给自己名下已有客户再建项目、Excel 导入不受影响。关着时和现在完全一样。",
+    影响: "角色里没有销售、渠道运营、项目运营的在用成员（开关旁写着有几位、点开看名单）", when: "立即", 默认: false, 关不问: true,
+    off: "关掉以后谁能新建回到现在的样子（有业务角色、不是只读的都能新建）" },
+
   { k: "feishu_push", g: "link", 名: "飞书推送", tab: "org", 找: "通讯录同步", 位: "组织架构 → 通讯录同步 → 飞书", alias: "飞书 通知 消息 机器人 手机",
     what: "开着：铃铛里的每条通知也通过飞书机器人发给本人（要用飞书登录或同步过通讯录）。",
     影响: "绑了飞书的人", when: "之后的新通知", 默认: false, 小: true },
@@ -221,9 +226,9 @@ export const 开关表: readonly 开关定义[] = [
     off: "关掉以后飞书消息不再进待挑页、页面打不开；已落表的消息留着" },
   // 话术库（6.3 组织内教练·话术库，12-11）：库里是能力开关键 enterprise.cap.script-library，没设 = 关
   { k: "script_library", g: "coach", 名: "话术库", alias: "话术 话术库 场景 首次联系 价格异议 催回复 复购 教练 script-library",
-    what: "开着：左栏出现「话术库」，全员能查看，按角色增改话术；关着：入口不出现、页面和动作都不可用（404 / 拒绝），已写的话术留着。",
-    开后果: "打开后，左栏多一项「话术库」，所有成员能看，销售可写自己的话术，销售管理及以上可改全部；场景的增改给销售管理及以上。",
-    影响: "全员（看）；销售、销售管理、总管理（写）", when: "立即", 默认: false, 关不问: true,
+    what: "开着：左栏出现「话术库」，名单里的角色能看（默认总管理、销售管理，系统管理员在话术库页里调名单），按角色增改话术；关着：入口不出现、页面和动作都不可用（404 / 拒绝），已写的话术留着。",
+    开后果: "打开后，左栏多一项「话术库」，名单里的角色能看（默认总管理、销售管理），销售可写自己的话术，销售管理及以上可改全部；场景的增改给销售管理及以上。",
+    影响: "名单里的角色（看，默认总管理、销售管理）；销售、销售管理、总管理（写）", when: "立即", 默认: false, 关不问: true,
     off: "关掉以后左栏不再有「话术库」、页面打不开；已写的话术留着，再打开就都在" },
   // 录音加精（6.3 第三块，12-11）：库里是能力开关键 enterprise.cap.recording-star，没设 = 关；话术库也开着才生效
   { k: "recording_star", g: "coach", 名: "录音加精", alias: "录音 加精 提名 话术 话术库 确认人 recording-star",

@@ -165,6 +165,8 @@ type Props = {
   负责人只能自己?: boolean;
   /** 企业版没设业务角色、只读管理员（11-03 D3-7 ④）：「新建」「领取」都不摆，服务端另拦；不是企业版一律 true */
   能新建和领取?: boolean;
+  /** 摆不摆「新建客户 / 新建项目」「新建第一位」：同服务端 能新建（1212A-71，「新建客户限角色」开着时销售管理、市场管理、总管理没有）；没传 = 照 能新建和领取 */
+  能新建?: boolean;
   /** 和服务端 领取 同一把尺（permissions.能领公海，P-公海-01）：市场管理、渠道运营能新建但不能领，不摆「领取」；不传按能领 */
   能领公海?: boolean;
   /** 公海「分配给…」的下拉（11-03 B2-7）：只列能当负责人的，不是系统管理员再收到同业务线；没给 = 用 users */
@@ -379,7 +381,7 @@ type Props = {
 const 无订阅 = () => () => {};
 
 export default function CustomersView({
-  rows, total, page, requestedPage, pageSize, users, 能分配公海 = false, 能转出自己的 = false, 能导入导出 = true, 能删 = true, 负责人只能自己 = false, 能新建和领取 = true, 能领公海: 能领 = true, 公海分给, channels, 渠道筛选项 = [], filters, 直接新建, 直接粘贴, 本月新增, 直接推荐 = null, 本批, 公海数 = null, 客户数 = null, 客户页签 = "我的", 公海里匹配 = 0, 公海里隐藏 = 0, aiEnabled, 旧职位 = [], 国家们 = [], 部门选项 = [], 只读ids = [], 删不了ids = [], 放不了ids = [], 转让待分配ids = [], 转让待分配话 = "", 公海别线ids = [], 原负责人领不回ids = [], 转让原因, 取同线可选人, 取标签线数, 自动分配预看, 批量自动分配客户, 金额排序 = "", 等级排序 = "", 创建排序 = "", 跟进排序 = "", 转入排序 = "", 能按号码筛 = true, 排序币种, 企业版: 企业 = false, 客户状态选项 = [], 客户状态色, 客户状态自动 = false, 分配方式选项 = [], 客户类型选项 = [], 客户属性选项 = [], 客户属性字典 = [], 字典释义, 建档 = null, 建档要取 = false, 待交接 = null, 重复待处理 = null, 疑似重复数 = null, 项目概况, 最近一句, 抬头节点, 仅项目行 = [], 仅项目超了 = false, 待复核, 交接条, 三态标, 出口叫法, 项目看板 = false, 看板体, 市场视图 = false, 阶段太多 = false, 客户范围,
+  rows, total, page, requestedPage, pageSize, users, 能分配公海 = false, 能转出自己的 = false, 能导入导出 = true, 能删 = true, 负责人只能自己 = false, 能新建和领取 = true, 能新建: 能新建传 = undefined, 能领公海: 能领 = true, 公海分给, channels, 渠道筛选项 = [], filters, 直接新建, 直接粘贴, 本月新增, 直接推荐 = null, 本批, 公海数 = null, 客户数 = null, 客户页签 = "我的", 公海里匹配 = 0, 公海里隐藏 = 0, aiEnabled, 旧职位 = [], 国家们 = [], 部门选项 = [], 只读ids = [], 删不了ids = [], 放不了ids = [], 转让待分配ids = [], 转让待分配话 = "", 公海别线ids = [], 原负责人领不回ids = [], 转让原因, 取同线可选人, 取标签线数, 自动分配预看, 批量自动分配客户, 金额排序 = "", 等级排序 = "", 创建排序 = "", 跟进排序 = "", 转入排序 = "", 能按号码筛 = true, 排序币种, 企业版: 企业 = false, 客户状态选项 = [], 客户状态色, 客户状态自动 = false, 分配方式选项 = [], 客户类型选项 = [], 客户属性选项 = [], 客户属性字典 = [], 字典释义, 建档 = null, 建档要取 = false, 待交接 = null, 重复待处理 = null, 疑似重复数 = null, 项目概况, 最近一句, 抬头节点, 仅项目行 = [], 仅项目超了 = false, 待复核, 交接条, 三态标, 出口叫法, 项目看板 = false, 看板体, 市场视图 = false, 阶段太多 = false, 客户范围,
 }: Props) {
   const router = useRouter();
   const 要跟 = useContext(要跟Context);
@@ -1031,6 +1033,7 @@ export default function CustomersView({
   const 状态宽 = Math.min(220, Math.max(0, ...[...new Set([...客户状态选项, ...rows.map((r) => r.custStatus ?? "")])].map((n) => Math.ceil([...n].reduce((w, c) => w + (/[\u3000-\u9fff\uff00-\uffef]/.test(c) ? 13 : 8), 0)) + 16 + 16 + 6)));
   /** 这一页有公海里的、我又能领（能新建和领取、能领公海，同行内钮，批量「领取」钮 + 「领不回」提示也按这两条）：操作列多一颗「领取」、加宽到 132，手机宽照旧钉右。
    *  领不了的角色（没设业务角色、只读）行里不摆领取，操作列只剩「⋯」，照 56 宽、手机宽不钉（32B） */
+  const 能新建 = 能新建传 ?? 能新建和领取;
   const 有领取 = !不问归属 && 能新建和领取 && 能领 && rows.some((r) => r.pool);
   const 企业列: 列<CustomerRow>[] = [
     {
@@ -1370,10 +1373,10 @@ export default function CustomersView({
       .finally(() => set项目流程载入(false));
   };
   const 新建项 = [
-    ...(能新建和领取 ? [{ key: "customer", label: `新建${b.customer}`, onClick: 新建 }] : []),
+    ...(能新建 ? [{ key: "customer", label: `新建${b.customer}`, onClick: 新建 }] : []),
     // 企业版项目模式：原来只在看板上方「+ 新增项目」（先选新老客户，ProjectsView），11-12 收进页头「新建 ▾」，列表、看板两边都有。
     // 谁看得到照服务端：建档向导（不能新建项目话）、给老客户建项目（没设业务角色 / 只读角色）都按 能新建和领取 拒，这里同一条，免得摆一颗点了必被拒的
-    ...(项目看板 && 能新建和领取 ? [{ key: "project", label: "新建项目", onClick: 点新建项目 }] : []),
+    ...(项目看板 && 能新建 ? [{ key: "project", label: "新建项目", onClick: 点新建项目 }] : []),
   ];
   const [工具位, set工具位] = useState<HTMLDivElement | null>(null);
   /** 导出：按服务端这次查询用的条件导全部（filters），不是当前这一页，也不是输入框里还没搜的草稿 */
@@ -1590,7 +1593,7 @@ export default function CustomersView({
             : 外贸
             ? `${b.customer}是这套系统的中心：跟进记录、商机、订单都挂在他身上。`
             : `${b.customer}是这套系统的中心：跟进记录、商机、签约都挂在他身上，推荐归属也按他这条线往上算。`,
-          primary: 能新建和领取 ? { label: `新建第一位${b.customer}`, onClick: 新建 } : undefined,
+          primary: 能新建 ? { label: `新建第一位${b.customer}`, onClick: 新建 } : undefined,
           secondary: 能导入导出 && !视图中 ? [{ label: "从 Excel 导入", onClick: 去导入 }] : [],
         }}
         筛选={

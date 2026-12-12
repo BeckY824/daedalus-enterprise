@@ -12,6 +12,9 @@ import { 新功能开着, 能力表 } from "@/lib/capability";
 import { 读组织 } from "@/lib/enterprise/org";
 import { 读线部门 } from "@/lib/enterprise/assign-eta";
 import { 能写话术, 能改话术, 能管场景, 能看这条话术 } from "@/lib/enterprise/script-perm";
+import { 能改后台设置 } from "@/lib/enterprise/permissions";
+import { 角色名 } from "@/lib/sync/dept-policy";
+import { 读话术库角色, 存话术库角色, 能进话术库, 话术库可选角色 } from "@/lib/enterprise/script-roles";
 import { 新建话术, 改话术, 删话术, 读一条, 新增场景, 改场景名, 停用场景, 读场景 } from "@/lib/enterprise/script-lib";
 
 type 结果 = { ok: true } | { ok: false; error: string };
@@ -21,7 +24,9 @@ async function 门() {
   const me = await requireUser();
   if (!新功能开着(能力表.话术库)) return { ok: false, 错: 没开话 } as const;
   if (me.视图由) return { ok: false, 错: "视图模式下不能改话术库" } as const;
-  return { ok: true, me, org: await 读组织(), 设: await 读线部门() } as const;
+  const org = await 读组织();
+  if (!(await 能进话术库(me, org))) return { ok: false, 错: 没开话 } as const;
+  return { ok: true, me, org, 设: await 读线部门() } as const;
 }
 
 const 文 = (v: unknown) => (typeof v === "string" ? v : "");
@@ -120,6 +125,26 @@ export async function 停场景(id: string): Promise<结果> {
     const r = await 停用场景(文(id), new Date());
     if (!r.ok) return r;
     await recordAudit({ user: g.me, action: "update", entity: "EntScriptScene", entityId: 文(id), summary: "停用话术场景" });
+    revalidatePath("/script-library");
+    return { ok: true };
+  } catch (e) {
+    return 不在了(e);
+  }
+}
+
+/** 谁能用话术库（名单）：只有系统管理员能改；默认总管理 + 销售管理，要加人（如销售）在这里勾，写审计 */
+export async function 存话术库名单(角色们: string[]): Promise<结果> {
+  try {
+    const me = await requireUser();
+    if (me.视图由) return { ok: false, error: "视图模式下不能改话术库" };
+    const org = await 读组织();
+    if (!新功能开着(能力表.话术库)) return { ok: false, error: 没开话 };
+    if (!能改后台设置(me, org)) return { ok: false, error: "只有系统管理员能改谁能用话术库" };
+    const 要存 = Array.isArray(角色们) ? 话术库可选角色.filter((r) => 角色们.includes(r)) : [];
+    if (!要存.length) return { ok: false, error: "至少选一个角色" };
+    const 旧 = await 读话术库角色();
+    const 新 = await 存话术库角色(要存);
+    await recordAudit({ user: me, action: "update", entity: "EntScript", entityId: "roles", summary: `话术库可用角色 ${旧.map((r) => 角色名[r]).join("、") || "（无）"} → ${新.map((r) => 角色名[r]).join("、") || "（无）"}` });
     revalidatePath("/script-library");
     return { ok: true };
   } catch (e) {

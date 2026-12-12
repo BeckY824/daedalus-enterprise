@@ -18,7 +18,7 @@ import CustomerDetail from "./CustomerDetail";
 import { 改项目下一步时间 } from "../../projects/actions";
 import RestrictedCustomerDetail from "./RestrictedCustomerDetail";
 import { 读受限客户详情 } from "./restricted";
-import { 读项目区, 客户页项目列表 } from "./project-zone";
+import { 读项目区, 客户页项目列表, 清看不到项目的金额 } from "./project-zone";
 import { 历史变更摘要, 客户页可看项目 } from "./history-data";
 import { 是市场创建全看客户 } from "@/lib/enterprise/market-view-db";
 import HistoryChanges from "./HistoryChanges";
@@ -42,7 +42,7 @@ import { 客户来源线索 } from "@/lib/customer-lead-origin";
 import { 取档案 } from "@/lib/customer-extra-db";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 在推项目条件 } from "@/lib/project/active";
-import { 只读客户, 看全部, 只读话, 组员的客户, 仅创建人看得到的 } from "@/lib/team-scope";
+import { 只读客户, 看全部, 只读话, 组员的客户, 仅创建人看得到的, 教练可建项目 } from "@/lib/team-scope";
 import { 只读原因of, 只读横幅 } from "@/lib/enterprise/readonly-reason";
 import { 创建人只读话, 创建人或同事只读话, 虚线只读话 } from "@/lib/enterprise/visibility";
 import { getBusiness } from "@/lib/business";
@@ -274,7 +274,12 @@ export default async function CustomerDetailPage({
     企 ? 页面可选项("followInitiator").then((们) => (们.length ? 们 : null)) : undefined,
     aiP.then((开) => (开 ? 读最近背调(customer.id) : undefined)),
     // 客户名下那一行的「历史变更」小方框（11-24）：只数条数、取最近时刻（一句 SQL），明细点开才取（history-actions.ts）；项目按页签那几个算（E-745 市场创建人按名下项目算）
-    企 ? 项目区P.then(async (z) => 历史变更摘要(customer.id, (await 是市场创建全看客户(me.id, customer.id)) ? (await 客户页可看项目(me, customer.id)).map((p) => p.id) : (z?.页签们.map((t) => t.id) ?? []))) : null,
+    企 ? 项目区P.then(async (z) => {
+      // 开票类记录只数钱可见的项目（只读建档人那几个不数）：入口数 = 弹窗各节相加
+      if (!(await 是市场创建全看客户(me.id, customer.id))) { const ids = z?.页签们.map((t) => t.id) ?? []; return 历史变更摘要(customer.id, ids, ids); }
+      const 看 = await 客户页可看项目(me, customer.id);
+      return 历史变更摘要(customer.id, 看.map((p) => p.id), 看.filter((p) => p.钱可见).map((p) => p.id));
+    }) : null,
     // 顶上「还有 N 家同名」提示（12-15 C 审查建议 2）：原来 await 在 JSX 属性里排在大 Promise.all 后面串行；这里和上面各句并行，
     // 名键底数据走进程内短缓存（dupe-groups.ts 名键底数据，指纹一句 SQL），查询条数不多于原来
     企 ? 权限组织().then((org) => 本客户疑似重复(prisma, me, org, customer.id)) : { 数: 0, 只公海: false },
@@ -380,6 +385,8 @@ export default async function CustomerDetailPage({
   // 1212A-70c：转让框候选只列同线的人（服务端算好下发）
   const 转让同线 = 企 && !customer.pool ? await 同线可选人({ 客户: [customer.id] }) : undefined;
   // 权限组织、仅创建人看得到的各只算一次（只读话、只读横幅、一串按钮判定共用）
+  // 兼教练已入组的同事客户（P-教练-26）：只读客户才问，页头「新建项目」和服务端 给客户建项目 同口径
+  const 教练建项目 = 企 && !!只读 && (await 教练可建项目(defaultClient, customer.id));
   const 仅创建 = 只读 === "全" ? (await 仅创建人看得到的(defaultClient, [customer.id])).size > 0 : false;
   return (
     <CustomerDetail
@@ -435,7 +442,7 @@ export default async function CustomerDetailPage({
       换负责人记录={换负责人记录}
       线撤={线撤判}
       旺旺们={旺旺们}
-      项目们={项目们}
+      项目们={清看不到项目的金额(项目们, new Set(项目区?.页签们.map((t) => t.id) ?? []))}
       参与项目们={参与项目们}
       只读={只读}
       // 只读话按这位客户分别判（E-602）：只因创建人看得到的用创建人那句；和别的只读并存的混合句对这位不成立，虚线的说虚线那句、其余中性
@@ -474,7 +481,9 @@ export default async function CustomerDetailPage({
         && !(await 公海别线的(prisma, me, 组织, { 客户: [customer.id] })).客户.length ? 恢复有效客户 : undefined}
       // 无效客户上有还在等的恢复申请、我是收到申请的系统管理员：摆「驳回申请」（E-599 二）
       驳回申请={企 && !!customer.pool && !!customer.poolInvalidAt && 系统管理员们(await 读组织()).includes(me.id) && await 有待驳回申请(customer.id) ? 驳回恢复申请 : undefined}
-      能新建项目={!企 || 能给客户建项目(me, 组织, !!只读)}
+      能新建项目={!企 || 能给客户建项目(me, 组织, !!只读 && !教练建项目)}
+      // 兼教练已入组的同事客户：页面只读，但「新建项目」入口要有（1212A）；只读管理员、纯教练、未入组在 能给客户建项目 / 教练可建项目 两头已挡
+      仅看可建项目={企 && !!只读 && 教练建项目 && 能给客户建项目(me, 组织, false)}
       能改沟通={可改沟通}
       能删沟通={可删沟通}
       客户状态选项={客户状态选项}

@@ -16,7 +16,7 @@ import { 读组织于 } from "@/lib/enterprise/org";
 import { 查话术 } from "@/lib/enterprise/script-lib";
 import { 能改话术 } from "@/lib/enterprise/script-perm";
 import {
-  录音加精开着, 下级闭包, 我的确认角色, 读确认设置, 存确认设置, 提名, 撤销提名, 驳回提名, 确认提名, 读按钮状态, 查待确认, 默认确认角色, 默认业务线,
+  录音加精开着, 下级闭包, 我的确认角色, 读确认设置, 存确认设置, 提名, 撤销提名, 驳回提名, 确认提名, 读按钮状态, 查待确认, 默认确认角色, 默认业务线, 是确认人, 能进待确认,
 } from "@/lib/enterprise/recording-star";
 
 type 人 = { id: string; role: string; name: string };
@@ -250,6 +250,22 @@ describe("能否确认 = 勾选的角色 AND 带这条录音的负责人（E-121
     await raw.entMember.update({ where: { userId: 人们.director.id }, data: { line: null } });
     expect((await 确认提名(人们.director, await 组织(), id, 入, 固定时刻, 可见)).ok).toBe(true);
   });
+  it("条线总管理：实线下属虚线带的别线人只给看、不能确认（看范围放宽到混合链，确认仍按写范围）；自己的虚线下属照旧能确认", async () => {
+    const 造 = async (k: string, 设: object) => {
+      const u = await raw.user.create({ data: { email: `rs-d-${k}`, name: `名-d-${k}`, title: "", role: "SALES", password: "x" } });
+      await raw.entMember.create({ data: { userId: u.id, bizRole: "sales", ...设 } });
+      return u.id;
+    };
+    const d = 人们.director.id;
+    await raw.entMember.update({ where: { userId: d }, data: { line: "内贸" } });
+    const 甲 = await 造("a", { managerId: d, line: "内贸" });
+    const 乙 = await 造("b", { dottedManagerId: 甲, line: "外贸" });
+    const 丙 = await 造("c", { dottedManagerId: d, line: "外贸" });
+    const org = await 组织();
+    expect(我的确认角色(人们.director, org, 甲, ["总管理"])).toEqual(["总管理"]);
+    expect(我的确认角色(人们.director, org, 丙, ["总管理"])).toEqual(["总管理"]);
+    expect(我的确认角色(人们.director, org, 乙, ["总管理"])).toEqual([]);
+  });
   it("教练：待教练范围设置做好之前不覆盖任何人，勾了也不能确认", async () => {
     await 设角色(["销售教练"]);
     const org = await 组织();
@@ -374,5 +390,63 @@ describe("录音加精开关两态（独立能力 recording-star，话术库也�
     expect(录音加精开着()).toBe(true);
     await 设开关({ "script-library": "false", "recording-star": "true" });
     expect(录音加精开着()).toBe(false);
+  });
+});
+
+describe("待确认入口 = 勾选的确认类别里真能确认的人（1212A-65b）", () => {
+  const 还原们: (() => void)[] = [];
+  afterEach(() => { while (还原们.length) 还原们.pop()!(); 清能力缓存(); });
+  const 设开关 = async (m: Record<string, string>) => {
+    还原们.push(注入能力载入器(async () => new Map(Object.entries(m).map(([k, v]) => [`${能力键前缀}${k}`, v]))));
+    清能力缓存();
+    await 载入能力开关();
+  };
+  it("是确认人：销售管理要有下级、总管理、系统管理员；没下级的销售管理、教练、销售、没勾的类别都不算", async () => {
+    const org = await 组织();
+    const 全 = ["销售管理", "总管理", "销售教练", "系统管理员"] as const;
+    expect(是确认人(人们.sales_mgr, org, 全)).toBe(true); // sales 的直属上级
+    expect(是确认人(人们.director, org, 全)).toBe(true);
+    expect(是确认人(人们.coach, org, 全)).toBe(false); // 教练范围没设，勾了也不能确认
+    expect(是确认人(人们.sales, org, 全)).toBe(false);
+    expect(是确认人(人们.other, org, 全)).toBe(false);
+    expect(是确认人(人们.sales_mgr, org, ["总管理", "系统管理员"])).toBe(false); // 没勾销售管理
+    expect(是确认人(人们.director, org, ["销售管理"])).toBe(false);
+    const 空 = await raw.user.create({ data: { email: "rs-mgr0", name: "名-mgr0", title: "", role: "SALES", password: "x" } });
+    await raw.entMember.create({ data: { userId: 空.id, bizRole: "sales_mgr" } });
+    expect(是确认人({ id: 空.id, role: "SALES" }, org, 全)).toBe(false); // 没下级 = 带不到任何录音
+    expect(是确认人(人们.sales_mgr, null, 全)).toBe(false);
+  });
+  it("能进待确认：加精两个开关都开才算；读设置里勾的类别", async () => {
+    const org = await 组织();
+    await 设开关({ "script-library": "true" });
+    expect(await 能进待确认(人们.sales_mgr, org)).toBe(false);
+    await 设开关({ "script-library": "true", "recording-star": "true" });
+    expect(await 能进待确认(人们.sales_mgr, org)).toBe(true);
+    expect(await 能进待确认(人们.sales, org)).toBe(false);
+    await raw.setting.upsert({ where: { key: "coach.star.confirmers" }, create: { key: "coach.star.confirmers", value: JSON.stringify(["总管理"]) }, update: { value: JSON.stringify(["总管理"]) } });
+    invalidateSettingsCache();
+    expect(await 能进待确认(人们.sales_mgr, org)).toBe(false);
+    expect(await 能进待确认(人们.director, org)).toBe(true);
+  });
+  it("页面与左栏：只靠待确认进来的人只出待确认、不出「话术」页签；入口放行他们", () => {
+    const 读 = (p: string) => fs.readFileSync(path.resolve(__dirname, "../src", p), "utf8");
+    const 页 = 读("app/(app)/script-library/page.tsx");
+    expect(页).toMatch(/const 只待确认 = !进库 && \(await 能进待确认\(me, org\)\)/);
+    expect(页).toMatch(/if \(!进库 && !只待确认\) notFound\(\)/);
+    expect(页).toMatch(/\{进库 && <StarTabs 当前="pending" \/>\}/);
+    expect(读("app/(app)/layout.tsx")).toMatch(/\(await 能进话术库\(user[^)]*\)[^)]*\)\) \|\| \(await 能进待确认\(user/);
+  });
+  it("撤销提名放到录音旁：按钮状态带提名 id 与能撤销；提名人能撤、旁人不能；重复提名的提示不再指向话术库", async () => {
+    const org = await 组织();
+    expect((await 提名(人们.other, org, 录音, "", 可见)).ok).toBe(true);
+    const 我 = await 读按钮状态(人们.other, org, 录音, 可见);
+    expect(我).toMatchObject({ 状态: "待确认", 能撤销: true, 星id: (await 星())!.id });
+    expect((await 读按钮状态(人们.coach, org, 录音, 可见))?.能撤销).toBe(false);
+    const 重 = await 提名(人们.other, org, 录音, "", 可见);
+    expect(重).toMatchObject({ ok: false });
+    expect(JSON.stringify(重)).not.toContain("话术库");
+    const 按钮 = fs.readFileSync(path.resolve(__dirname, "../src/components/RecordingStarButton.tsx"), "utf8");
+    expect(按钮).toContain("撤销录音提名");
+    expect(按钮).toContain('data-testid="star-withdraw-inline"');
   });
 });

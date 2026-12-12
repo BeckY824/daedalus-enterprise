@@ -56,7 +56,17 @@ export type 组织 = {
    * 没填（测试里手搭的组织）= 关。能看项目 的待分配本线放开（await-assign-open.ts）按它判，和数据层同一口径（P-转-42 审查）
    */
   线索分配开着?: boolean;
+  /**
+   * 「新建客户限角色」开关（1212A-71，Setting enterprise.create_roles.on，只有存了 true 才算开）。org.ts 读组织 填（和上一项同一句 findMany，条数不涨）；
+   * 没填 = 关 = 谁能新建照旧。开着时只有角色含 销售 / 渠道运营 / 项目运营 任一的人能新建客户、线索（permissions.ts 能新建）
+   */
+  新建限角色开着?: boolean;
 };
+
+/** 新建限角色开关存的 Setting 键（只有系统管理员能拨，设置 → 组织架构 → 功能开关） */
+export const 新建限角色开关key = "enterprise.create_roles.on";
+/** 新建限角色开着时能新建客户、线索的业务角色（多角色取并集；其余角色都不能新建，包括销售管理、市场管理、总管理） */
+export const 能新建的业务角色: readonly 业务角色[] = ["sales", "channel_ops", "project_ops"];
 
 /** 回收站副手名单存的 Setting 键（设置页存 JSON 数组；手写的逗号串也认） */
 export const 回收站副手键 = "enterprise.trash_helpers";
@@ -263,6 +273,45 @@ function 下属(org: 组织, 上级of: (org: 组织, id: string) => string | nul
 export const 实线下属 = (org: 组织, 我: string, 层数 = Infinity) => 下属(org, 直属上级of, 我, 层数);
 /** 虚线下属：只顺虚线往下（A 虚线管 B、B 虚线管 C，A 也看 C），同团队版 虚线上级规则 */
 export const 虚线下属 = (org: 组织, 我: string, 层数 = Infinity) => 下属(org, 虚线上级of, 我, 层数);
+
+/**
+ * 全部下级（上下级第一步「只改看」，E-1228）：从我出发，实线边、虚线边混着走、不限层数，成环不转圈。
+ * - 实线：只顺直属上级链往下（同 实线下属）；**写范围只认它**，不放大
+ * - 经虚线：路上至少走过一条虚线边才到得了的人（含「实线下属的虚线下属」「虚线下属的实线下属的虚线下属」……）；
+ *   和 实线 可以重叠（同一个人既在实线链上、又被虚线管着，按虚线算，不按业务线滤，同原来）。
+ * 「看」的范围 = 实线（按线滤）∪ 经虚线；「改」不用这个函数。结果都不含自己。
+ */
+export function 全部下级(org: 组织, 我: string): { 实线: Set<string>; 经虚线: Set<string> } {
+  const 实 = new Map<string, string[]>();
+  const 虚 = new Map<string, string[]>();
+  for (const id of org.成员.keys()) {
+    const a = 直属上级of(org, id);
+    if (a) 实.set(a, [...(实.get(a) ?? []), id]);
+    const d = 虚线上级of(org, id);
+    if (d) 虚.set(d, [...(虚.get(d) ?? []), id]);
+  }
+  const 走 = (起点: Iterable<string>, 边们: Map<string, string[]>[], 禁?: string): Set<string> => {
+    const 见过 = new Set<string>(起点);
+    let 这层 = [...见过];
+    while (这层.length) {
+      const 下层: string[] = [];
+      for (const a of 这层) for (const 边 of 边们) for (const b of 边.get(a) ?? []) if (b !== 禁 && !见过.has(b)) { 见过.add(b); 下层.push(b); }
+      这层 = 下层;
+    }
+    return 见过;
+  };
+  const 实线 = 走([我], [实]);
+  实线.delete(我);
+  // 任何边都能走到的人 = 虚线边的合法起点；从它们的虚线下属出发，再混着往下走
+  const 全 = 走([我], [实, 虚]);
+  const 虚起点 = new Set<string>();
+  for (const a of 全) for (const b of 虚.get(a) ?? []) 虚起点.add(b);
+  // 虚线上级同时是自己的实线下属（设置页不拦这种环）时，自己会成虚线起点、把全部实线下属都带成「经虚线」：走之前排除自己，途中也不再回到自己
+  虚起点.delete(我);
+  const 经虚线 = 走(虚起点, [实, 虚], 我);
+  经虚线.delete(我);
+  return { 实线, 经虚线 };
+}
 
 /**
  * 企业版管理员类别（10-24）：销售管理 / 市场管理 / 总管理员；别的角色 = 不是管理员。

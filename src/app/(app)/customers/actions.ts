@@ -69,7 +69,7 @@ import { 客户显名, 客户引, 全称或显名, 显名列 } from "@/lib/enter
 import { 公海名打码 } from "@/lib/enterprise/phone-mask";
 import { 落到渠道 } from "@/lib/enterprise/channel-main";
 import { 是主渠道入口, 渠道启用 } from "@/lib/enterprise/channel-main-core";
-import { 能转让客户, 是系统管理员, 转自己客户要申请 } from "@/lib/enterprise/permissions";
+import { 能转让客户, 是系统管理员, 转自己客户要申请, 被新建限角色拦, 角色不能新建话 } from "@/lib/enterprise/permissions";
 import { 改客户挡, 公海先领话, 同事名下事项挡 } from "@/lib/enterprise/follow-perm";
 import { 有同事在推的客户, 同事在推不能删话, 同事在推项目说法 } from "@/lib/enterprise/colleague-projects";
 import { 权限组织, 读组织 } from "@/lib/enterprise/org";
@@ -762,6 +762,8 @@ export async function saveCustomer(input: CustomerInput, 接着?: unknown, 入�
   const salesOwnerId = 新分配 ? (新分配.转客户 ? me.id : 新分配.负责人)
     : !input.id && (await 新建只给自己(me)) ? me.id : input.salesOwnerId || (await 唯一负责人());
   if (!salesOwnerId) return { ok: false, error: "请选择销售负责人" };
+  // 1212A-71（E-1251）：「新建客户限角色」开着，角色不在 销售 / 渠道运营 / 项目运营 里的不能新建（建档向导、只建客户、首页 AI、背调存客户都经这里；关着一行不动）
+  if (!改前 && 被新建限角色拦(me, await 权限组织())) return { ok: false, error: 角色不能新建话 };
   // 1212A-70（E-1246-回）：销售、销售管理、条线总管理不能新建别线的客户（自己负责自己建的也一样；「暂不分配」不拦）
   // 编辑里把名下客户的业务线改成别线（含从暂不分配改过去）：同样不行，找系统管理员（没交这一格的入口不进来）
   if (改前 && 企资料.bizLine !== undefined) {

@@ -5,3 +5,4 @@
 .ho-bar .ho-who { flex: 0 1 220px; min-width: 0; }
 .ho-count { margin-left: auto; color: var(--text-muted); font-size: var(--fs-note); white-space: nowrap; }
 .ho-pager { display: flex; justify-content: flex-end; margin-top: var(--s3); }
+.ho-summary { margin-bottom: var(--s3); color: var(--text-muted); font-size: var(--fs-note); }

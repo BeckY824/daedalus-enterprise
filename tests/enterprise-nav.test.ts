@@ -3,7 +3,7 @@
  * 根目录这个顺序；11-12 去掉「项目」（客户和项目页合并）；不在左栏的项目、新线索、跟进、联系人亮「客户」；公海是 /pool，客户页带 pool=1 的老链接也亮公海。
  */
 import { describe, it, expect } from "vitest";
-import { 企业版根目录, 企业版亮项, 企业版页名, 公海入口 } from "@/lib/enterprise/nav";
+import { 企业版根目录, 企业版亮项, 企业版页名, 公海入口, 能力矩阵入口 } from "@/lib/enterprise/nav";
 
 describe("企业版根目录", () => {
   it("五项：首页 / 复盘 / 渠道 / 公海 / 客户，客户跟着业务叫法（11-12 去掉「项目」）", () => {
@@ -17,6 +17,14 @@ describe("企业版根目录", () => {
     for (const k of ["/projects", "/leads", "/follow-ups/plans", "/contacts"]) expect(r.map((x) => x.key)).not.toContain(k);
     expect(new Set(r.map((x) => x.key)).size).toBe(r.length);
     expect(r.filter((x) => x.挂要跟).map((x) => x.key)).toEqual(["/customers"]);
+  });
+
+  it("有资格且开关开才多一项「能力矩阵」，排在教练台后；不传没有；亮项、页名都认", () => {
+    expect(企业版根目录("客户", false, false, true, true).map((x) => x.label)).toEqual(["首页", "复盘", "渠道", "公海", "客户", "教练台", "能力矩阵"]);
+    expect(企业版根目录("客户", false, false, false, true).map((x) => x.key)).toContain(能力矩阵入口);
+    expect(企业版根目录("客户").map((x) => x.label)).not.toContain("能力矩阵");
+    expect(企业版亮项("/skill-score", null)).toBe(能力矩阵入口);
+    expect(企业版页名("/skill-score", null, "客户")).toBe("能力矩阵");
   });
 
   it("财务和系统管理员多一项「开票」（E-593），别人的左栏不变；开票页亮开票、页名叫开票", () => {

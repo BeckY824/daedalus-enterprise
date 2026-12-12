@@ -12,13 +12,15 @@
  */
 import type { 业务线 } from "@/lib/sync/dept-policy";
 import { 三种业务线 } from "./assign-line";
-import { 实线下属, 虚线下属, type 组织 } from "./org-core";
+import { 实线下属, 虚线下属, 全部下级, type 组织 } from "./org-core";
 
 export type 按线范围 = {
   本人: string;
   线: 业务线;
-  /** 本人 + 下属 + 这条线的成员：负责人或创建人是他们就看得到 */
+  /** 本人 + 下属（含混合链，E-1228）+ 这条线的成员：负责人或创建人是他们就看得到。**只给「看」用**，改 / 转让 / 发主题用下面那份 */
   人们: string[];
+  /** 「改」那一侧认的人：本人 + 实线下属 + 原来的虚线下属圈（不含混合链新增的人）+ 这条线的成员；E-1228 只改看，写侧判定不随 人们 放大 */
+  写人们: string[];
   /** 标记外贸的成员：没填标签的按负责人算线时要用（没设线、内贸都算内贸，同 项目业务线） */
   外贸们: string[];
 };
@@ -72,14 +74,17 @@ export function 本线建的客户条件(x: Pick<按线范围, "人们">): Recor
 }
 
 function 范围(org: 组织, id: string, 线: 业务线): 按线范围 {
-  const 人们 = new Set<string>([id, ...实线下属(org, id)]);
-  for (const d of 虚线下属(org, id)) for (const x of [d, ...实线下属(org, d)]) 人们.add(x);
+  // 写侧（原口径，不动）：本人 + 实线下属 + 每个虚线下属和他的实线下属
+  const 写 = new Set<string>([id, ...实线下属(org, id)]);
+  for (const d of 虚线下属(org, id)) for (const x of [d, ...实线下属(org, d)]) 写.add(x);
+  // 读侧（E-1228）：再并入混合链上的人
+  const 人们 = new Set<string>([id, ...写, ...全部下级(org, id).经虚线]);
   const 外贸们: string[] = [];
   for (const [uid, m] of org.成员) {
-    if (m.line === 线) 人们.add(uid);
+    if (m.line === 线) { 人们.add(uid); 写.add(uid); }
     if (m.line === "外贸") 外贸们.push(uid);
   }
-  return { 本人: id, 线, 人们: [...人们], 外贸们 };
+  return { 本人: id, 线, 人们: [...人们], 写人们: [...写], 外贸们 };
 }
 
 /** 标签是这条线；标签没填（或存坏了）按负责人的线算 */

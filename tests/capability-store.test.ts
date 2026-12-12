@@ -96,7 +96,7 @@ describe("能力开关读取接 Setting 表", () => {
     const r = 注入授权读取(() => ({ 状态: "缺失", 原因: "无" }));
     // 接线之前结果为关的：scene-pack、dedup-trace-card、feishu-inbound 都是二阶段新增（接线之前 c2 上没有这个功能，按「现状」本来就关；
     // feishu-inbound 另外走 新功能开着()，库里没键 = 关）。其余 key 接线前后都是开。新增 key 要在这里登记并写依据，不许直接改断言
-    const 新增 = ["scene-pack", "prebrief", "review-card", "personal-export", "onboarding-guide", "dedup-trace-card", "feishu-inbound"];
+    const 新增 = ["scene-pack", "prebrief", "review-card", "personal-export", "onboarding-guide", "dedup-trace-card", "feishu-inbound", "coach-desk", "skill-score"];
     // 现有照开；新增的没设开关 = 关（新增 key 都须在白名单：现状下按新功能开着，显式 true 才开；上面用例断言飞书入站在白名单）
     for (const k of Object.values(能力表)) expect(新增.includes(k) ? 新功能开着(k) : 能力(k), k).toBe(!新增.includes(k));
     r();

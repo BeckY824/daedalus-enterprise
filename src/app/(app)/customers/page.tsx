@@ -16,7 +16,7 @@ import { 负责人候选, 公海分配候选 } from "@/lib/owners";
 import { 取同线可选人, 取标签线数 } from "./pick-actions";
 import { 可选渠道 } from "@/lib/options";
 import { 号码脱敏器 } from "@/lib/enterprise/phone-mask";
-import { 离职交接入口 } from "@/lib/enterprise/offboard-handover";
+import { 离职交接概况 } from "@/lib/enterprise/offboard-handover";
 import { 重复客户处理待办数 } from "@/lib/enterprise/repeat-inquiry-v1-board";
 import { 疑似重复页 } from "@/lib/enterprise/dupe-groups";
 import { llmEnabled } from "@/lib/llm";
@@ -32,7 +32,7 @@ import { defaultClient } from "@/lib/prisma";
 import { 读团队 } from "@/lib/sync/client";
 import { 客户页签归属 } from "@/lib/pool";
 import { 权限组织 } from "@/lib/enterprise/org";
-import { 能管公海, 能转出自己的, 能删除, 能新建和领取, 能放回客户公海, 有管理范围, 能领公海 } from "@/lib/enterprise/permissions";
+import { 能管公海, 能转出自己的, 能删除, 能新建, 被新建限角色拦, 能新建和领取, 能放回客户公海, 有管理范围, 能领公海 } from "@/lib/enterprise/permissions";
 import { 生效客户范围, 默认客户范围, 客户范围选项, 是客户范围, 回显负责人 } from "@/lib/enterprise/customer-scope";
 import { 公海别线的 } from "@/lib/enterprise/pool-line-guard";
 import { 摊平部门 } from "@/lib/sync/dept-policy";
@@ -201,7 +201,7 @@ export default async function CustomersPage({ searchParams }: { searchParams: SP
     // 不再看 cookie 记的看法：地址就是视图，刷新、前进后退、发给同事都落在同一边；不带 view 一律是客户列表（含 ?scope=mine 那种入口）
     if (sp.hl || (市场角色 && sp.view === "out")) {
       // 页头「新建 ▾」里的「新建客户」和客户列表那一边同一个判定（没设业务角色、只读管理员不摆）
-      const 落 = { 基址: "/customers", 标题: b.customer, 换回客户列表: true, 能新建客户: 能新建和领取(me, await 权限组织()) };
+      const 落 = { 基址: "/customers", 标题: b.customer, 换回客户列表: true, 能新建客户: 能新建(me, await 权限组织()) };
       // F-078b：这一支（市场角色 / 被挡转来，两样的前提都是企业版）不走 CustomersView，「等你确认 / 移交申请中」条要自己挂在看板上面（和列表视图同一个组件、同一份数据），否则停在看板视图时接手人看不到。
       // 条作为 顶条 传进项目页、由它画在页首，不在外面包一层 Fragment（返回的还是那一个 ProjectsView 元素，按 props 取页数据的用例不受影响）
       const [交接们, 候选们] = await Promise.all([待确认的交接(), 负责人候选()]);
@@ -345,7 +345,7 @@ export default async function CustomersPage({ searchParams }: { searchParams: SP
   const [
     rows, users, channels, 用着的职位, 用着的国家,
     号, aiEnabled, 交接, 可导入导出, 只给自己, 客户状态选项, 分配方式选项, 客户类型选项, 只读ids, 转让选项, 直接推荐, 业务员,
-    建档, 客户状态字典, 状态自动, 客户属性选项, 客户属性字典, 字典释义, 待交接, 重复待处理, 渠道筛选项, 项目概况, 组织规则, 三态标, 最近一句, 抬头节点,
+    建档, 客户状态字典, 状态自动, 客户属性选项, 客户属性字典, 字典释义, 待交接入口, 重复待处理, 渠道筛选项, 项目概况, 组织规则, 三态标, 最近一句, 抬头节点,
     公海分给, 删挡, 公海别线ids, 原负责人领不回ids, 可自动分配, 仅项目行, 阶段太多, 看板, 待复核原, 疑似重复数, 转入时间们,
   ] = await Promise.all([
     行P,
@@ -381,7 +381,7 @@ export default async function CustomersPage({ searchParams }: { searchParams: SP
     企 ? 页面字典("custAttr") : [],
     企 ? 页面客户释义() : undefined,
     // 离职交接入口（11-03 B7-2）：企业版都摆在客户页页头（11-12 C15：导航去掉「项目」后入口挪到这里），谁看得见、数怎么数照原来
-    企 ? 离职交接入口(me) : null,
+    企 ? 离职交接概况(me) : null,
     // 「重复客户处理」入口（左栏没有「项目」，/projects/attach 只能从通知进）：页头按钮的角标 = 那一页上等我动手的条数，只数不拉行；0 / null 不摆
     企 ? 删权限orgP.then((o) => 重复客户处理待办数(me, o)).catch(() => null) : null,
     // 「客户来源」筛选的候选（11-06 自定义筛选）：含停用的，老客户还挂着；F-049（11-25）前面加「未填」和渠道触点一组
@@ -460,7 +460,7 @@ export default async function CustomersPage({ searchParams }: { searchParams: SP
     <CustomersView
       取同线可选人={企 ? 取同线可选人 : undefined}
       取标签线数={企 ? 取标签线数 : undefined}
-      交接条={企 ? <HandoverPending 等我确认={交接?.等我确认 ?? []} 我发起的={交接?.我发起的 ?? []} 候选={users} 我={me.id} /> : undefined}
+      交接条={企 ? <HandoverPending 等我确认={交接?.等我确认 ?? []} 我发起的={交接?.我发起的 ?? []} 候选={users} 我={me.id} 待交接概况={待交接入口?.概况 ?? undefined} /> : undefined}
       待复核={待复核们.length ? <VerifyInbox 们={待复核们} /> : undefined}
       // 公海里的直接分给同事：只给管理员（团队版的老板）。业务员那边不摆（2026-10-20）
       能分配公海={能管公海(me, 删权限org)}
@@ -468,6 +468,8 @@ export default async function CustomersPage({ searchParams }: { searchParams: SP
       能导入导出={可导入导出}
       // 没设业务角色、只读管理员不摆「新建」「领取」（11-03 D3-7 ④）
       能新建和领取={能新建和领取(me, 删权限org)}
+      // 新建客户 / 新建项目 / 新建第一位另按 能新建（「新建客户限角色」开着时销售管理、市场管理、总管理不摆，1212A-71）；领取不受影响
+      能新建={能新建(me, 删权限org)}
       // 领取钮和服务端同一把尺：市场管理、渠道运营能新建、不能领公海，不摆（P-公海-01）
       能领公海={能领公海(me, 删权限org)}
       // 公海「分配给…」只列分得过去的（11-03 B2-7）；不是企业版同 users
@@ -499,11 +501,11 @@ export default async function CustomersPage({ searchParams }: { searchParams: SP
       users={带部门的人}
       channels={channels}
       渠道筛选项={渠道筛选项}
-      直接新建={sp.new === "1"}
+      直接新建={sp.new === "1" && !被新建限角色拦(me, 删权限org)}
       // 企业版项目模式：「新建客户」在本页弹向导框「新增客户」（U-新建-01），向导要的数据一起给
       建档={建档}
       建档要取={!!b.projectMode && !建档}
-      待交接={待交接}
+      待交接={待交接入口?.入口 ?? null}
       重复待处理={重复待处理}
       疑似重复数={疑似重复数}
       /* ?import=paste：直接把导入抽屉开在「粘一段文本」那一栏（首页那张「开始」卡指过来） */

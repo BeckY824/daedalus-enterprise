@@ -118,6 +118,7 @@ const 读 = new Set([
   "src/lib/enterprise/tri-state-label.ts",
   "src/lib/enterprise/unbuilt-record.ts",
   "src/lib/enterprise/unified-pool-db.ts",
+  "src/lib/enterprise/unified-pool-sql.ts", // 别线切分 SQL 只读 pool-release 判线（1212A-64），不写
   "src/lib/enterprise/unified-pool.ts",
   "src/lib/offboard-db.ts",
   "src/lib/owner-log.ts",

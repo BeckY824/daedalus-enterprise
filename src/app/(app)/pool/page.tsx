@@ -63,15 +63,18 @@ export default async function PoolPage({
   ]);
   // 客户池并成一行的（11-11）：按里面每个项目认
   const 平 = d.行.flatMap((r) => r.子 ?? [r]);
+  // 只给名字的别线行（公海按业务线，1212A-64）：服务端已清空别的格，页面不摆领取 / 分配 / 勾选；不再为它们算别线（它们本来就是）
+  const 只名行 = 平.filter((r) => r.别线);
+  const 平算 = 平.filter((r) => !r.别线);
   // 公海不按线分，谁都看得到别线的行：销管、条线总管理对别线的行不摆分配、标无效、恢复（P-公海-07，服务端各入口另拦）
   const 别 = 能分配 || 能恢复(me, 权限org)
-    ? await 公海别线的(prisma, me, 权限org, { 客户: 平.filter((r) => r.种 === "客户").map((r) => r.customerId), 项目: 平.flatMap((r) => (r.种 === "项目" && r.projectId ? [r.projectId] : [])) })
+    ? await 公海别线的(prisma, me, 权限org, { 客户: 平算.filter((r) => r.种 === "客户").map((r) => r.customerId), 项目: 平算.flatMap((r) => (r.种 === "项目" && r.projectId ? [r.projectId] : [])) })
     : { 客户: [], 项目: [] };
   // 按行 id 给（渠道名单里客户行按项目拆成几行，id 是 c:客户:项目；客户池并出来的那行 k:客户，里面全是别线的才算）
   const 别客户 = new Set(别.客户.map((x) => x.id));
   const 别项目 = new Set(别.项目.map((x) => x.id));
   const 是别线 = (r: (typeof 平)[number]) => (r.种 === "客户" ? 别客户.has(r.customerId) : !!r.projectId && 别项目.has(r.projectId));
-  const 别线ids = [...平.filter(是别线), ...d.行.filter((r) => r.子?.every(是别线))].map((r) => r.id);
+  const 别线ids = [...只名行, ...平算.filter(是别线), ...d.行.filter((r) => r.子?.every(是别线))].map((r) => r.id);
   // 持有上限开着（且我不是不限）才在页头写「我手上 N / 上限 M」，领取按钮到上限时灰着写原因（交互规则 A、C）
   const 上限 = 持有上限of(规则, me.id);
   // 分配选人框（P-界面-43）：每位候选按部门分组、写当前持有 / 上限，满了置灰。持有同 持有数 的口径；上限没开 / 不限的不写（只读查询）
@@ -105,6 +108,8 @@ export default async function PoolPage({
       能恢复={能恢复(me, 权限org)}
       能分配={能分配}
       别线ids={别线ids}
+      本线数={"本线数" in d ? d.本线数 : undefined}
+      别线数={"别线数" in d ? d.别线数 : undefined}
       users={users}
       候选信息={候选信息}
       无效原因选项={无效原因选项}

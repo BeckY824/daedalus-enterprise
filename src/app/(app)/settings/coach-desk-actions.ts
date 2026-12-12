@@ -1,0 +1,17 @@
+"use server";
+/**
+ * 设置 →「主管工作台」的服务器动作（二阶段 6.3）：认人以后调 lib/enterprise/coach-desk-config.ts，谁能改、审计都在那边判
+ */
+import { requireUser } from "@/lib/auth";
+import { 读教练台设置 as 读, 设教练台开关 as 设开关, 设触发配置 as 设配置, type 教练台设置概况 } from "@/lib/enterprise/coach-desk-config";
+import type { 触发配置 } from "@/lib/enterprise/coach-desk-rules";
+
+export async function 读教练台设置(): Promise<教练台设置概况 | null> {
+  return 读(await requireUser());
+}
+export async function 设教练台开关(开: boolean) {
+  return 设开关(await requireUser(), 开);
+}
+export async function 设教练台触发(配置: 触发配置) {
+  return 设配置(await requireUser(), 配置);
+}

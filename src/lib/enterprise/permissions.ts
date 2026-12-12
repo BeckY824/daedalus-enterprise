@@ -35,7 +35,7 @@ import { 是只读角色们, 是兼教练们, 是兼管理员们, type 业务角
 import { 项目业务线 } from "./assign-line";
 import { 本线放开看得到 } from "./await-assign-open";
 import { 按线的线, 按线范围of, 条线范围of, 本线的项目 } from "./line-viewer";
-import { 实线下属, 虚线下属, 是系统管理员of, type 组织 } from "./org-core";
+import { 实线下属, 虚线下属, 全部下级, 是系统管理员of, 能新建的业务角色, type 组织 } from "./org-core";
 import { 企业版 } from "./switch";
 import { 新功能开着 } from "@/lib/new-feature-gate";
 import { 查动作放行, 策略表开关, type 动作能力名 } from "./policy-table";
@@ -230,11 +230,11 @@ export function 业务线放行(org: 组织, 我: string, p: { ownerId: string }
   return !线 || 线 === 我线;
 }
 
-/** 只看：实线下属（业务线对得上）+ 虚线下属（虚线只能看，D-39；虚线是专门跨线配的，不按业务线滤） */
+/** 只看：实线下属（业务线对得上）+ 经虚线到的人（虚线下属及混合链，只能看，D-39 / E-1228；虚线是专门跨线配的，不按业务线滤） */
 export function 看得到下属的(org: 组织, 我: string, ownerId: string): boolean {
-  if (实线下属(org, 我).has(ownerId) && 业务线放行(org, 我, { ownerId })) return true;
-  for (const d of 虚线下属(org, 我)) if (d === ownerId || 实线下属(org, d).has(ownerId)) return true;
-  return false;
+  const 下级 = 全部下级(org, 我);
+  // 经虚线 含混合链（实线下属的虚线下属等，E-1228）；只管「看」，改 / 转让不用它
+  return (下级.实线.has(ownerId) && 业务线放行(org, 我, { ownerId })) || 下级.经虚线.has(ownerId);
 }
 
 /** 看：项目详情、列表里露不露 */
@@ -332,7 +332,7 @@ export function 能转让项目(me: 谁, p: 权限项目, org: 组织 | null): b
 function 能转让名下(me: 谁, ownerId: string, org: 组织): boolean {
   if (ownerId === me.id) return 能转出自己的(me, org);
   if (实线下属(org, me.id, 1).has(ownerId) && 业务线放行(org, me.id, { ownerId })) return true;
-  return !!条线范围of(org, me.id)?.人们.includes(ownerId);
+  return !!条线范围of(org, me.id)?.写人们.includes(ownerId);
 }
 
 /** 负责人转出自己的（同 能转让项目 的负责人本人）：销售、销管、渠运、市管（11-03 反馈 7；11-05 客户：市场管理可以当负责人）、
@@ -535,11 +535,43 @@ export function 能领公海(me: 谁, org: 组织 | null): boolean {
   return !!org && !只读角色(me, org) && !只看的人(org, me.id) && 有(org, me.id, 领公海角色);
 }
 
-/** 摆不摆「领取」「新建客户」「新线索」（11-03 D3-7 ④）：没设业务角色、只读管理员看不到；服务端各入口另拦。不是企业版一律摆 */
+/**
+ * 摆不摆「领取」（公海领取、同行内「领取」钮；11-03 D3-7 ④ 原来「领取」「新建客户」「新线索」共用这一把）：没设业务角色、只读管理员看不到；服务端各入口另拦。不是企业版一律摆。
+ * 1212A-71 起「新建」另有 能新建（受「新建客户限角色」开关管），这一把只管领取和「给自己名下已有的客户建项目」，开关不影响
+ */
 export function 能新建和领取(me: 谁, org: 组织 | null): boolean {
   if (老()) return true;
   if (org && 新功能开着(策略表开关)) return 查表("新建和领取", me, org);
   return !!org && !没设业务角色(org, me.id) && !只读角色(me, org);
+}
+
+/** 「新建客户限角色」开着、这个人的角色不在 销售 / 渠道运营 / 项目运营 里（多角色取并集）。开关关着、不是企业版 = 否 */
+export function 被新建限角色拦(me: 谁, org: 组织 | null): boolean {
+  if (老() || !org?.新建限角色开着) return false;
+  return !有(org, me.id, 能新建的业务角色);
+}
+
+/**
+ * 摆不摆「新建客户」「新建项目 / 新线索」入口，服务端新建客户、建档向导同一把（1212A-71，E-1251）：
+ * 先是 能新建和领取（有业务角色、不是只读）；「新建客户限角色」开着时再要角色含 销售 / 渠道运营 / 项目运营 任一。关着 = 同 能新建和领取。
+ * 不管：公海领取、查重「领取并自动分配」、给自己名下已有客户再建项目（走 能新建和领取 / 能给客户建项目）、Excel 导入（只系统管理员能导，另有一套）
+ */
+export function 能新建(me: 谁, org: 组织 | null): boolean {
+  return 能新建和领取(me, org) && !被新建限角色拦(me, org);
+}
+
+/** 新建限角色开着、角色不够时那一句（E-1251，用户 12-12 定的原话） */
+export const 角色不能新建话 = "你的角色不能新建客户。需要的话请系统管理员在设置里加上「销售」或「运营」角色";
+
+/**
+ * 打开开关前核名单：现在能新建、打开后就不能新建的在用成员（org 里只有在职的）。按组织成员顺序。
+ * 和服务端、各入口按钮同一个函数（能新建）：只是把开关分别设成关 / 开各问一遍，设置页的人数和名单、服务端拒绝的人是同一批（1212A-71b）
+ */
+export function 打开后不能新建的人们(org: 组织 | null): string[] {
+  if (!org) return [];
+  const 关着: 组织 = { ...org, 新建限角色开着: false };
+  const 开着: 组织 = { ...org, 新建限角色开着: true };
+  return [...org.成员.keys()].filter((id) => 能新建({ id }, 关着) && !能新建({ id }, 开着));
 }
 
 /**
@@ -553,7 +585,8 @@ export function 能给客户建项目(me: 谁, org: 组织 | null, 客户只读:
 
 /** 新建项目（建档向导）挡在哪：能 = null；只读管理员说只能看，没设业务角色说去设（11-03 D3-7 ④） */
 export function 不能新建项目话(me: 谁, org: 组织 | null): string | null {
-  if (能新建和领取(me, org)) return null;
+  if (能新建(me, org)) return null;
+  if (能新建和领取(me, org)) return 角色不能新建话; // 开关挡的：有业务角色、不是只读，只是角色不在 销售 / 渠道运营 / 项目运营
   return org && 只读角色(me, org) ? 只读话of(me, org) : 没业务角色不能新建话;
 }
 

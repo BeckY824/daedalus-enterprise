@@ -37,6 +37,7 @@ import { 平均分配带冷却 } from "@/lib/enterprise/handover-average";
 import { 筛中, type 交接筛选 } from "@/lib/enterprise/handover-filter";
 import { 筛了 as 筛选了, 线合, type 线筛选 } from "@/lib/enterprise/handover-line-filter";
 import { 沉默天数, 读交接最近有效沟通 } from "@/lib/enterprise/handover-silence";
+import { 汇总待交接, type 待交接口径 } from "@/lib/enterprise/handover-count";
 
 /**
  * 离职交接看板（11-03 B7-2）：办离职时名下客户、项目原地不动（负责人仍是他，C4-4），
@@ -293,47 +294,60 @@ export async function 读离职交接(me: 谁, 现在: Date = new Date()): Promi
 }
 
 /**
- * 页头入口上的数：我能处理、名下还有东西的离职成员几位。
- * 客户页每次加载都调：原来每位离职成员最多 5 条 count，现在每样东西一句 groupBy（代码体检 5.2 N+1 第 1 条），查库次数不随人数涨
+ * 页头入口 / 横幅上的数：我能处理的离职成员里，待交接客户几位（N）、涉及几位同事（M，口径见 handover-count.ts，和离职交接页同一份），
+ * 另带「名下还有东西（客户、项目、线索、渠道）的人数」只用来判入口摆不摆（原来的口径，谁看得见不变）。
+ * 客户页每次加载都调：每样东西一句 groupBy（代码体检 5.2 N+1 第 1 条），客户那句改成带计数，查库次数不随人数涨、不比原来多
  */
-export async function 待交接人数(me: 谁): Promise<number> {
+export async function 待交接概况(me: 谁): Promise<待交接口径 & { 有东西的人: number }> {
   const ids = await 我管的离职(me);
-  if (!ids.length) return 0;
+  if (!ids.length) return { 客户数: 0, 人数: 0, 有东西的人: 0 };
   const 带项目 = await 项目模式();
   return 看全部(async () => {
     const 有 = new Set<string>();
+    const 每人客户 = new Map<string, number>();
     for (const 批 of 分批(ids)) {
       const 人 = { in: 批 };
       const [客户, 项目, 线索, 渠道, 主渠道] = await Promise.all([
-        prisma.customer.groupBy({ by: ["salesOwnerId"], where: { salesOwnerId: 人, pool: { is: null } } }),
+        prisma.customer.groupBy({ by: ["salesOwnerId"], where: { salesOwnerId: 人, pool: { is: null } }, _count: { _all: true } }),
         带项目 ? prisma.project.groupBy({ by: ["ownerId"], where: { ownerId: 人, pooledAt: null, result: null, OR: 挂在别人客户上(批) } }) : [],
         prisma.lead.groupBy({ by: ["ownerId"], where: { ownerId: 人 } }),
         prisma.channel.groupBy({ by: ["channelOwnerId"], where: { channelOwnerId: 人 } }),
         prisma.entChannelMain.groupBy({ by: ["ownerId"], where: { ownerId: 人 } }),
       ]);
-      for (const g of 客户) 有.add(g.salesOwnerId);
+      for (const g of 客户) { 有.add(g.salesOwnerId); 每人客户.set(g.salesOwnerId, g._count._all); }
       for (const g of 项目) 有.add(g.ownerId);
       for (const g of 线索) if (g.ownerId) 有.add(g.ownerId);
       for (const g of 渠道) if (g.channelOwnerId) 有.add(g.channelOwnerId);
       for (const g of 主渠道) if (g.ownerId) 有.add(g.ownerId);
     }
-    return 有.size;
+    return { ...汇总待交接(每人客户.values()), 有东西的人: 有.size };
   });
 }
 
+/** 名下还有东西的离职成员几位（原来的「待交接人数」，入口摆不摆看它；角标的数不是它，是 待交接概况 的客户数） */
+export async function 待交接人数(me: 谁): Promise<number> {
+  return (await 待交接概况(me)).有东西的人;
+}
+
 /**
- * 页头「离职交接」入口：null = 不摆；数字 = 摆，>0 时带上待交接人数。
+ * 页头「离职交接」入口：null = 不摆；数字 = 摆，>0 时角标放待交接客户数 N（不再是人数）。
  * 有待交接的就摆；没有待交接、但我是谁的手填直属上级（在这一页给下属办离职）也摆，数是 0
+ * 摆不摆、给谁摆都和原来一样（名下只有线索 / 渠道的人也算有待交接：摆，角标按客户数可能是 0）。
  */
-export async function 离职交接入口(me: 谁): Promise<number | null> {
+export async function 离职交接概况(me: 谁): Promise<{ 入口: number | null; 概况: 待交接口径 | null }> {
   const org = await 权限组织();
-  if (!org || 只读角色(me, org)) return null;
-  const n = await 待交接人数(me);
-  if (n > 0) return n;
-  if (能改后台设置(me, org)) return null;
+  if (!org || 只读角色(me, org)) return { 入口: null, 概况: null };
+  const g = await 待交接概况(me);
+  const 概况 = { 客户数: g.客户数, 人数: g.人数 };
+  if (g.有东西的人 > 0) return { 入口: g.客户数, 概况 };
+  if (能改后台设置(me, org)) return { 入口: null, 概况 };
   // 有在职的直属下属：组织里只收在职的人、managerId 是手填的直属上级，和原来查 EntMember + 数在职同一个口径，不再另查
   const 有下属 = [...org.成员.values()].some((m) => m.managerId === me.id && m.userId !== me.id);
-  return 有下属 ? 0 : null;
+  return { 入口: 有下属 ? 0 : null, 概况 };
+}
+
+export async function 离职交接入口(me: 谁): Promise<number | null> {
+  return (await 离职交接概况(me)).入口;
 }
 
 /**

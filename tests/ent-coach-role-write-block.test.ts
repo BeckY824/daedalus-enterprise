@@ -202,6 +202,32 @@ describe("教练兼销售：数据层别人客户下不能新建", () => {
   });
 });
 
+describe("P-教练-26：兼教练已加入项目组的客户下建项目放行", () => {
+  const 建 = (客id: string, uid: string, 名 = "进组放行项目") => () => db.project.create({ data: { name: 名, customerId: 客id, ownerId: uid, creatorId: uid, phase: "商机", node: "明确需求" } });
+  it("兼教练（销售 + 教练）已加入（JOINED）：进组客户下建项目放行；联系人 / 待办 / 沟通仍拦", async () => {
+    expect(await 作为(销, () => 被拦(建(进组的客.id, 销)))).toBe("放行");
+    expect(await 作为(销, () => 被拦(() => db.contact.create({ data: { name: "x", customerId: 进组的客.id } })))).toBe("拦");
+  });
+  it("只有待批申请（INVITED / 申请中，未加入）：同一客户下建项目照拦", async () => {
+    const p = await raw.project.create({ data: { name: "待批项目", customerId: 非下的客.id, ownerId: 非下, creatorId: 非下, phase: "商机", node: "明确需求" } });
+    await raw.projectMember.create({ data: { projectId: p.id, userId: 销, inviteStatus: "INVITED" } });
+    忘掉企业版范围();
+    expect(await 作为(销, () => 被拦(建(非下的客.id, 销, "待批下建")))).toBe("拦");
+  });
+  it("兼教练已加入的放行只管那一个客户：别的同事客户下照拦", async () => {
+    expect(await 作为(销, () => 被拦(建(同事的客.id, 销, "别的客户下")))).toBe("拦");
+  });
+  it("纯教练不放行（拿不到 教练已入组客户）：即使在组员名单里", async () => {
+    const 纯 = "s3_purecoach";
+    await raw.user.create({ data: { id: 纯, email: `${纯}@x.com`, name: 纯, password: "x", role: "SALES", active: true } });
+    await raw.entMember.create({ data: { userId: 纯, bizRole: "coach" } });
+    const p = await raw.project.findFirst({ where: { customerId: 进组的客.id } });
+    await raw.projectMember.create({ data: { projectId: p!.id, userId: 纯, inviteStatus: "JOINED" } });
+    忘掉企业版范围();
+    expect(await 作为(纯, () => 被拦(建(进组的客.id, 纯, "纯教练建")))).toBe("拦");
+  });
+});
+
 describe("反向守卫：不是教练的人，别人客户下建项目数据层照旧放行（审查 8）", () => {
   const 建项目 = (客id: string, uid: string) => () => db.project.create({ data: { name: "反向守卫项目", customerId: 客id, ownerId: uid, creatorId: uid, phase: "商机", node: "明确需求" } });
   it("非教练的项目组员：在进组的项目客户下建项目照旧放行（教练并入 Project 的拦只给兼教练）", async () => {

@@ -109,7 +109,9 @@ export type 新线索企业格 = { 成员: { value: string; label: string }[]; �
   /** 指定分配的负责人下拉只列这些人（审核 11-18 追加，同建档向导；没给 = 不筛） */
   可指定?: string[];
   /** 市场判定（E-951）：开关开着 + 我是市场成员才 true，卡上多摆「这条合不合格」；别的人 / 开关关着没有这格，卡和原来一样 */
-  市场判定?: boolean };
+  市场判定?: boolean;
+  /** 新建客户限角色开着、我的角色不够（服务端 不能新建项目话，1212A-71）：新线索卡不让确认，卡上说这句；没有 = 能新建 */
+  不能新建?: string };
 export const 新线索企业 = createContext<新线索企业格 | null>(null);
 /** 新建只能落在线索验证及之前（11-05：过了线索验证要看它的必填项，新建时填不了；lib/project/wizard.ts 同口径） */
 const 线索节点们 = 企业版字典.节点们.线索.slice(0, 企业版字典.节点们.线索.indexOf(有效线索节点) + 1 || undefined);
@@ -324,7 +326,8 @@ export default function ProposalCard({
   const 判稿 = draft.kind === "add_lead" ? (draft.市场判定 as 判定稿 | undefined) : undefined;
   const 判差 = 判显 && draft.kind === "add_lead" ? 判定还差短(判稿, { 分配方式: draft.分配方式, 下一步已填: !!draft.下一步?.trim() }) : null;
   if (判差) missing.push(判差);
-  const 能确认 = state !== "saving" && !停用卡 && missing.length === 0 && 勾了.length > 0;
+  const 不能新建话 = 企?.不能新建 && draft.kind === "add_lead" ? 企.不能新建 : null;
+  const 能确认 = state !== "saving" && !停用卡 && missing.length === 0 && 勾了.length > 0 && !不能新建话;
 
   /* 销售选自动分配：分出去自己就看不到了。原来点确认后再弹一次框问（两次点击才是一次决定），
      现在后果直接写在确认按钮上，点它就是那一个决定 */
@@ -1155,6 +1158,7 @@ export default function ProposalCard({
         <button type="button" className="prop-ok" onClick={confirm} disabled={!能确认} title={后果}>
           <CheckOutlined /> {state === "saving" ? "写入中…" : 逐项 ? `确认选中 ${勾了.length} 项` : 后果 ? "确认，自动分出去" : "确认"}
         </button>
+        {不能新建话 && <span className="prop-note" data-testid="prop-no-create-note">{不能新建话}</span>}
         {逐项 && (
           <button
             type="button"
