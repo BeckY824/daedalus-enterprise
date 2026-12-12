@@ -18,6 +18,7 @@ import { 底价名, 撤销确认后果话 } from "@/lib/project/settle-names";
 import { 开票比字, 填结算前端问题, type 结算格 } from "@/lib/project/settle-view";
 import { 已确认过话, 原因上限 } from "@/lib/project/settle-words";
 import { 填项目结算, 确认项目结算, 撤销项目结算确认 } from "../actions";
+import { 存项目底价 } from "../commission-actions";
 
 const 满宽: React.CSSProperties = { width: "100%" };
 const 空 = <span className="proj-one proj-settle-empty">{空值符}</span>;
@@ -30,8 +31,8 @@ export default function ProjectSettle({ projectId, 结算, 默认币种 }: { pro
   const { message } = App.useApp();
   // 防重复点：ref 立刻锁（state 要等下一轮渲染），state 只管按钮转圈
   const 锁 = useRef(false);
-  const [忙, set忙] = useState<"" | "填" | "确认" | "撤销">("");
-  const 跑 = async (名: "填" | "确认" | "撤销", 做: () => Promise<void>) => {
+  const [忙, set忙] = useState<"" | "填" | "确认" | "撤销" | "补底价">("");
+  const 跑 = async (名: "填" | "确认" | "撤销" | "补底价", 做: () => Promise<void>) => {
     if (锁.current) return;
     锁.current = true; set忙(名);
     try { await 做(); } catch { message.error("没成功，请稍后再试"); } finally { 锁.current = false; set忙(""); }
@@ -69,6 +70,19 @@ export default function ProjectSettle({ projectId, 结算, 默认币种 }: { pro
     // 变了 为假 = 别人刚确认过：照实说，不弹成功
     if (!r.变了) message.info(已确认过话);
     else message.success(r.固定了提成 ? "已确认，提成已按它固定" : r.没固定原因 ? `已确认（${r.没固定原因}）` : "已确认");
+    router.refresh();
+  });
+
+  // 补底价（确认后底价还没填：财务和系统管理员走原「存项目底价」，不走填结算；提成已固定的不给改）
+  const [补开, set补开] = useState(false);
+  const [补值, set补值] = useState<number | null>(null);
+  const [补错, set补错] = useState("");
+  const 补 = () => void 跑("补底价", async () => {
+    if (金额认不出(补值) || 补值 == null || 补值 <= 0) { set补错(`请填大于 0 的${底价名(true)}`); return; }
+    const r = await 存项目底价(projectId, 补值);
+    if (!r.ok) { set补错(r.error); return; }
+    set补开(false);
+    if (r.变了) message.success(`已补上${底价名(true)}，提成已按它固定`); else message.info("和现在一样，没有变化");
     router.refresh();
   });
 
@@ -111,6 +125,7 @@ export default function ProjectSettle({ projectId, 结算, 默认币种 }: { pro
               <Button size="small" type="primary" loading={忙 === "确认"} disabled={!!忙} data-testid="proj-settle-confirm">确认</Button>
             </Popconfirm>
           )}
+          {结算.能填 && 已确认 && 结算.底价 && 结算.底价.值 == null && !结算.底价.已固定 && <Button size="small" disabled={!!忙} onClick={() => { set补值(null); set补错(""); set补开(true); }} data-testid="proj-settle-addbase">{`补${底价名(true)}`}</Button>}
           {结算.能撤销 && 已确认 && <Button size="small" danger disabled={!!忙} onClick={() => { set原因(""); set撤错(""); set撤开(true); }} data-testid="proj-settle-revoke">撤销确认</Button>}
         </div>
       )}
@@ -126,6 +141,13 @@ export default function ProjectSettle({ projectId, 结算, 默认币种 }: { pro
             </label>
           )}
           {填错 && <p role="alert" className="proj-settle-err">{填错}</p>}
+        </div>
+      </Modal>
+      <Modal rootClassName="proj-settle-modal" open={补开} title={`补${底价名(true)}`} okText="保存" cancelText="取消" width={420} confirmLoading={忙 === "补底价"} onOk={补} onCancel={() => { if (!锁.current) set补开(false); }} destroyOnHidden>
+        <div className="proj-settle-form">
+          <label>{底价名(true)}（{结算.币种 ?? 默认币种}）<AmountInput aria-label={`补${底价名(true)}`} min={0} max={1e12} precision={2} currency={结算.币种 ?? 默认币种} value={补值} onChange={(v) => set补值(v)} /></label>
+          <p className="muted">补上后提成按它当场固定。</p>
+          {补错 && <p role="alert" className="proj-settle-err">{补错}</p>}
         </div>
       </Modal>
       <Modal rootClassName="proj-settle-modal" open={撤开} title="撤销结算确认" okText="撤销确认" okButtonProps={{ danger: true }} cancelText="取消" width={420} confirmLoading={忙 === "撤销"} onOk={撤} onCancel={() => { if (!锁.current) set撤开(false); }} destroyOnHidden>

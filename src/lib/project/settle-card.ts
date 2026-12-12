@@ -7,7 +7,6 @@
 import type { Prisma } from "@/generated/prisma";
 import { 能填结算, 能撤销结算确认, type 谁 } from "@/lib/enterprise/permissions";
 import type { 组织 } from "@/lib/enterprise/org-core";
-import { 企业版 } from "@/lib/enterprise/switch";
 import { 结算开着 } from "./settle-switch";
 import { 读结算底价 } from "./settle-write";
 import { 开票百分比, type 结算格 } from "./settle-view";
@@ -22,7 +21,8 @@ export async function 结算格of(
   me: 谁, org: 组织 | null, p: 结算源行, 叫: (id: string | null) => string | null, 看得到提成卡: boolean,
   db: Pick<Prisma.TransactionClient, "entCommission">,
 ): Promise<结算格 | undefined> {
-  if (!企业版() || !结算开着()) return undefined;
+  // 结算开着() 已含企业版（新功能开着 = 企业版 + 授权 + 开关显式 true）
+  if (!结算开着()) return undefined;
   const 订单 = p.phase === "订单";
   const 状态 = p.settleStatus === "已确认" ? "已确认" : p.settleStatus === "待确认" ? "待确认" : null;
   const 能填 = 能填结算(me, org);

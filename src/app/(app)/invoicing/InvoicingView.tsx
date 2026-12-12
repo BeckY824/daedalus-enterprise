@@ -94,7 +94,7 @@ export default function InvoicingView({ 行, 总数, 页, 每页, 能勾, 条件
         render: (_: unknown, r: 开票行) => (r.开票?.已开票金额 == null ? "—" : 金额(r.开票.已开票金额, r.开票.已开票币种)),
       },
       {
-        key: "invoicedPct", title: <span title="已开票金额 ÷ 结算金额；结算金额没填、为 0 或币种不同时不算">开票%</span>, 列名: "开票%", align: "right" as const, width: 100,
+        key: "invoicedPct", title: <span data-tip="已开票金额 ÷ 结算金额；结算金额没填、为 0 或币种不同时不算">开票%</span>, 列名: "开票%", align: "right" as const, width: 100,
         render: (_: unknown, r: 开票行) => 开票比字(r.开票?.开票比),
       },
     ] : []),

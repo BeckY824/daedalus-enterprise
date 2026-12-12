@@ -19,7 +19,7 @@ const plugin: Plugin = { name: "project-detail-boundaries", setup(b) {
   stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){window.__刷新&&window.__刷新()},push(){},prefetch(){}});export const usePathname=()=>location.pathname;export const useSearchParams=()=>new URLSearchParams();");
   stub(/^next\/link$/, "export default function L({prefetch,...p}){return <a {...p}/>}");
   stub(/^\.\.\/actions$/, 补全动作桩("src/app/(app)/projects/actions.ts", `const f=${空跑};export const 改项目节点=async(...a)=>{(window.__改节点||=[]).push(a);return window.__改节点回??{ok:true}},记完成节点被拦=async(...a)=>{(window.__被拦||=[]).push(a)},终止项目进程=async(...a)=>{(window.__终止||=[]).push(a);return{ok:true}},勾项目交付=f,勾项目已开票=async(...a)=>{(window.__开票||=[]).push(a);return window.__开票回??{ok:true,变了:true}},删除项目=f,放回项目公海=f,领取项目=f,记项目沟通Action=async(...a)=>{(window.__记沟通||=[]).push(a);return window.__记沟通回??{ok:true,followUpId:'fx'}},判MQLAction=f,线索初判Action=f,市场复核Action=f,销售终验Action=f,总管理终判Action=f,销售认领Action=f,撤回验证Action=f,编辑项目=async(...a)=>{(window.__编辑||=[]).push(a);return window.__编辑回||{ok:true}},改项目画像Action=async(...a)=>{(window.__画像存||=[]).push(a);return window.__画像回||{ok:true}},改项目沟通=async(...a)=>{(window.__改沟通||=[]).push(a);return window.__改沟通回??{ok:true}},删项目沟通=async(...a)=>{(window.__删沟通||=[]).push(a);return{ok:true}},加项目组员=f,换项目组员角色=f,移出项目组员=f,填项目结算=async(...a)=>{(window.__填结算||=[]).push(a);return window.__填结算回??{ok:true,变了:true,状态:'待确认'}},确认项目结算=async(...a)=>{(window.__确认结算||=[]).push(a);await new Promise(r=>setTimeout(r,60));return window.__确认结算回??{ok:true,变了:true,状态:'已确认',固定了提成:true}},撤销项目结算确认=async(...a)=>{(window.__撤销结算||=[]).push(a);return window.__撤销结算回??{ok:true,变了:true,状态:'待确认',退回提成:1}};`));
-  stub(/^\.\.\/commission-actions$/, `const f=${空跑};export const 存项目底价=f,存提成分配=f,更正实际提成=f;`);
+  stub(/^\.\.\/commission-actions$/, `const f=${空跑};export const 存项目底价=async()=>({ok:true,变了:true}),存提成分配=f,更正实际提成=f;`);
   // 定时分配（11-17）改 / 取消 / 现在分：服务端那串（prisma、通知）进不了浏览器包
   stub(/(^|\/)schedule-actions$/, 补全动作桩("src/app/(app)/leads/schedule-actions.ts", `const f=${空跑};export const 改定时分配=f,取消定时分配=f,定时分配现在分=f;`));
   stub(/^\.\.\/payment-actions$/, `const f=${空跑};export const 记回款=async(...a)=>{(window.__记回款||=[]).push(a);return window.__记回款回??{ok:true}},删回款=async(...a)=>{(window.__删回款||=[]).push(a);return window.__删回款回??{ok:true}};`);
@@ -3612,7 +3612,7 @@ describe("结算块（财务管理）", () => {
   it("撤销确认只有系统管理员：原因必填，框里写明提成一起退回、重新确认后再算；不写原因不调动作", async () => {
     const { page, errors } = await 打开页();
     try {
-      await 摆(page, { 结算: { ...结算基, 状态: "已确认", 确认人: "财务甲", 确认于: "2026-01-02T03:04:00.000Z", 能撤销: true } });
+      await 摆(page, { 结算: { ...结算基, 状态: "已确认", 确认人: "财务甲", 确认于: new Date(0).toISOString(), 能撤销: true } });
       expect(await page.getByTestId("proj-settle-state").innerText()).toContain("已确认");
       expect(await page.getByTestId("proj-settle-state").innerText()).toContain("财务甲");
       // 已确认：财务不能再填，也没有「确认」
@@ -3628,6 +3628,24 @@ describe("结算块（财务管理）", () => {
       await 框.getByRole("button", { name: "撤销确认" }).click();
       await expect.poll(() => 记(page, "__撤销结算")).toBe(1);
       expect(await page.evaluate(() => (window as unknown as { __撤销结算: unknown[][] }).__撤销结算[0])).toEqual(["p1", "金额填错了"]);
+      expect(errors).toEqual([]);
+    } finally { await page.close(); }
+  }, 60_000);
+
+  it("确认后底价没填：财务有「补结算底价」，补完走存项目底价；底价已固定或已填不给", async () => {
+    const { page, errors } = await 打开页();
+    try {
+      const 已确认 = { ...结算基, 状态: "已确认", 底价: { 值: null, 币种: null, 已固定: false } };
+      await 摆(page, { 结算: 已确认 });
+      await page.getByTestId("proj-settle-addbase").click();
+      const 框 = page.locator(".proj-settle-modal");
+      await 框.getByRole("spinbutton", { name: "补结算底价" }).fill("800000");
+      await 框.getByRole("button", { name: /保\s*存/ }).click();
+      await page.locator(".ant-message-success").getByText("已补上结算底价").waitFor();
+      await 摆(page, { 结算: { ...已确认, 底价: { 值: 5, 币种: "CNY", 已固定: false } } });
+      expect(await page.getByTestId("proj-settle-addbase").count()).toBe(0);
+      await 摆(page, { 结算: { ...已确认, 底价: { 值: null, 币种: null, 已固定: true } } });
+      expect(await page.getByTestId("proj-settle-addbase").count()).toBe(0);
       expect(errors).toEqual([]);
     } finally { await page.close(); }
   }, 60_000);

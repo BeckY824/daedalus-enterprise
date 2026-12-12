@@ -87,7 +87,7 @@ it("守卫：「结算底价」只写在 settle-names.ts（搜索关键词表里
     const 相对 = path.relative(源, f).replaceAll("\\", "/");
     if (相对 === "lib/project/settle-names.ts") continue;
     // 函数名「读结算底价」是标识符，不是叫法
-    const 正文 = 去注释(fs.readFileSync(f, "utf8")).replaceAll("读结算底价", "");
+    const 正文 = 去注释(fs.readFileSync(f, "utf8")).replaceAll("读结算底价", "").replaceAll("结算底价名", "");
     正文.split("\n").forEach((行, i) => {
       if (!行.includes("结算底价")) return;
       // 搜索关键词（别名）里必须同时能搜到：留着
@@ -107,5 +107,5 @@ it("守卫：财务管理关着时详情页只在有「结算」数据才摆结�
   // 创建人只读视图不给结算；关着时 结算格of 返回 undefined
   expect(载).toContain("...(!创建只读 ? { 结算: await 结算格of(");
   const 卡 = fs.readFileSync(path.join(源, "lib/project/settle-card.ts"), "utf8");
-  expect(卡).toMatch(/if \(!企业版\(\) \|\| !结算开着\(\)\) return undefined;/);
+  expect(卡).toMatch(/if \(!结算开着\(\)\) return undefined;/);
 });

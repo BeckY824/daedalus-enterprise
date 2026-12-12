@@ -15,6 +15,7 @@ import fs from "node:fs";
 import path from "node:path";
 
 const 不留草稿: Record<string, string> = {
+  "src/app/(app)/projects/[id]/ProjectSettle.tsx": "撤销结算确认的原因框：一次性的短原因，写错了重打一句；不该把一句操作原因留在浏览器里",
   "src/app/(app)/customers/[id]/LineWithdrawBox.tsx": "条线总管理撤回转让的理由框：一句话、点撤回就发出去；丢了重写一句，不值得留草稿",
   "src/app/(app)/customers/HandoverLineWithdrawDialog.tsx": "条线总管理撤回交接的理由框：一句话、点撤回就发出去；丢了重写一句，不值得留草稿",
   "src/app/(app)/pool/approvals/ReleaseApprovalView.tsx": "驳回理由框：一句话、点驳回就发出去；丢了重写一句，不值得留草稿",
