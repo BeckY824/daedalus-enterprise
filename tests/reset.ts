@@ -39,6 +39,7 @@ async function 清空() {
   // 话术库（6.3）：不建外键，单独清
   await prisma.entRecordingStar.deleteMany();
   await prisma.entRecordingStarVote.deleteMany();
+  await prisma.entSkillScore.deleteMany();
   await prisma.entScript.deleteMany();
   await prisma.entScriptScene.deleteMany();
   await prisma.entAiHit.deleteMany();

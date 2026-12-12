@@ -1,0 +1,81 @@
+/**
+ * 能力打分·录入与存分（二阶段 6.3 第四块第二段，12-13）。读矩阵在 skill-score-db.ts，谁能给谁打在 skill-score-who.ts。
+ *
+ * 规矩：
+ *   - 整块开关关着、切换视图中、不是企业版：一律拒（先判这三样）；上级评 / 自评各按各自开关
+ *   - 只能打「当月」（月份按北京时间切、时钟由调用方注入）；过了月的分只读。能不能补打上个月是待问口径
+ *   - 分数 = 五项各 1–5 的整数，五项必须齐
+ *   - 已交的分可以改（同一格再交 = 覆盖，revision +1）；每次提交（含首次、覆盖）都写一条操作留痕，带前后值、前一位打分人、有没有覆盖别人
+ *   - 同一格两人同时交：以后到的为准。用「读到的 revision 才写得进去」的比对写（updateMany），输的那一方重读再写，
+ *     所以两次提交都落成一次完整覆盖、各留一条前后衔接的留痕，不会丢更新、也不会出现两条同一格
+ *   - 权重快照：这个人这个月第一次有分时，把当月用的那套（来源 + 版本 + 五项权重本身）存进分记录；这个月再有新的一行（另一方打分）
+ *     直接拷第一行的，覆盖已有行不动快照。之后改权重不回改这个月。参与方设置每次写都按写的那一刻存（合成时取最后写的那一行的）
+ */
+import { recordAudit, type Actor } from "@/lib/audit";
+import { defaultClient, prisma } from "@/lib/prisma";
+import { 读组织 } from "./org";
+import { 正在切换视图 } from "./view-as";
+import { 能力打分开着, 读参与方, 读权重存档 } from "./skill-score-db";
+import { 能给他打 } from "./skill-score-who";
+import { 能力们, 打分方们, 月份标签, 校验分数, 选用权重, type 五项分, type 打分方 } from "./skill-score-rules";
+
+type 人 = Actor & { role: string };
+export type 提交结果 = { ok: true; 覆盖了他人: boolean; 次: number; 月: string } | { ok: false; error: string };
+
+const 分字段 = (r: 五项分): 五项分 => ({ cognition: r.cognition, expertise: r.expertise, relationship: r.relationship, negotiation: r.negotiation, execution: r.execution });
+const 分串 = (x: 五项分) => 能力们.map(({ 名, 键 }) => `${名}${x[键]}`).join(" ");
+
+export async function 提交分数(me: 人, 交来: unknown, 现在: Date = new Date()): Promise<提交结果> {
+  const 拒 = (error: string): 提交结果 => ({ ok: false, error });
+  if (!(await 能力打分开着())) return 拒("能力打分没有打开");
+  if (await 正在切换视图()) return 拒("切换视图中不能打分");
+  const o = 交来 as { 被评人?: unknown; 方?: unknown; 分?: unknown; 页面版本?: unknown } | null;
+  if (!o || typeof o !== "object") return 拒("提交的内容不对");
+  if (typeof o.被评人 !== "string" || !o.被评人) return 拒("没有选被评人");
+  if (typeof o.方 !== "string" || !(打分方们 as readonly string[]).includes(o.方)) return 拒("打分方不对");
+  const 被评人 = o.被评人;
+  const 方 = o.方 as 打分方;
+  const 页面版本 = typeof o.页面版本 === "number" && Number.isInteger(o.页面版本) ? o.页面版本 : null;
+  const 参 = await 读参与方();
+  const 许 = 能给他打(me, await 读组织(), 被评人, 方, 参);
+  if (!许.ok) return 拒(许.error);
+  const 分 = 校验分数(o.分);
+  if (!分.ok) return 拒(分.error);
+  const 月 = 月份标签(现在);
+  const 存档 = await 读权重存档();
+
+  for (let 轮 = 0; 轮 < 6; 轮++) {
+    const 旧 = await prisma.entSkillScore.findUnique({ where: { month_subjectId_party: { month: 月, subjectId: 被评人, party: 方 } } });
+    const 参串 = JSON.stringify(参);
+    const 新值 = { cognition: 分.分.cognition, expertise: 分.分.expertise, relationship: 分.分.relationship, negotiation: 分.分.negotiation, execution: 分.分.execution, raterId: me.id, ratedAt: 现在, parties: 参串 };
+    let 行id: string;
+    let 次: number;
+    if (旧) {
+      const 改 = await prisma.entSkillScore.updateMany({ where: { id: 旧.id, revision: 旧.revision }, data: { ...新值, revision: 旧.revision + 1 } });
+      if (改.count !== 1) continue; // 别人刚覆盖过：重读，在他的基础上再覆盖一次（后到为准，两条留痕前后衔接）
+      行id = 旧.id; 次 = 旧.revision + 1;
+    } else {
+      // 同月这个人已有另一方的分：权重快照拷它的（月内锁定）；没有 = 取现行
+      const 首 = (await prisma.entSkillScore.findMany({ where: { month: 月, subjectId: 被评人 }, orderBy: [{ createdAt: "asc" }, { id: "asc" }], take: 1 }))[0];
+      const 套 = 选用权重(存档, 被评人);
+      try {
+        const 建 = await prisma.entSkillScore.create({
+          data: { month: 月, subjectId: 被评人, party: 方, ...新值, revision: 1, weightSource: 首?.weightSource ?? 套.来源, weightVersion: 首?.weightVersion ?? 套.版本, weights: 首?.weights ?? JSON.stringify(套.权重) },
+        });
+        行id = 建.id; 次 = 1;
+      } catch (e) {
+        if ((e as { code?: string })?.code === "P2002") continue; // 同一格别人刚建出来：回去走覆盖
+        throw e;
+      }
+    }
+    const 覆盖了他人 = !!旧 && (旧.raterId !== me.id || (页面版本 !== null && 页面版本 !== 旧.revision));
+    const 名 = (await defaultClient.user.findUnique({ where: { id: 被评人 }, select: { name: true } }))?.name ?? 被评人;
+    await recordAudit({
+      user: me, action: 旧 ? "update" : "create", entity: "EntSkillScore", entityId: 行id,
+      summary: `能力打分「${名}」${月} ${方}评${旧 ? `改了（第 ${次} 次）` : "打了"}：${分串(分.分)}${覆盖了他人 ? "（覆盖了别人提交的分）" : ""}`,
+      detail: { 月, 被评人, 方, 前: 旧 ? 分字段(旧) : null, 前打分人: 旧?.raterId ?? null, 前次: 旧?.revision ?? null, 后: 分.分, 次, 页面版本, 覆盖了他人 },
+    });
+    return { ok: true, 覆盖了他人, 次, 月 };
+  }
+  return 拒("提交冲突次数太多，请刷新页面后再交");
+}
