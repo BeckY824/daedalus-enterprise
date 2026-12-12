@@ -145,8 +145,9 @@ describe("导出取数（导出客户 / 完整导出）", () => {
     // 条线总管理是外贸线：别线 = 内贸标签 / 暂不分配
     const 起 = await 以(条线总管理, () => 开始完整导出({ pool: "1" }));
     const 取 = await 以(条线总管理, () => 读取完整导出批次({ pool: "1" }, 起.截止, "客户"));
-    expect(取.rows.map((x) => x.name)).not.toContain(名.本线);
-    expect(取.rows.map((x) => x.name)).not.toContain(名.暂不);
+    const 取名 = (取.rows as { name: string }[]).map((x) => x.name);
+    expect(取名).not.toContain(名.本线);
+    expect(取名).not.toContain(名.暂不);
     const 管 = await 以(系统管理员, () => 导出客户({ pool: "1" }));
     expect(管.ok && 管.rows.map((x) => x.name).sort()).toEqual(全部公海);
   });
