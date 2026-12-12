@@ -9,8 +9,8 @@
  *   - 已交的分可以改（同一格再交 = 覆盖，revision +1）；每次提交（含首次、覆盖）都写一条操作留痕，带前后值、前一位打分人、有没有覆盖别人
  *   - 同一格两人同时交：以后到的为准。用「读到的 revision 才写得进去」的比对写（updateMany），输的那一方重读再写，
  *     所以两次提交都落成一次完整覆盖、各留一条前后衔接的留痕，不会丢更新、也不会出现两条同一格
- *   - 快照：这个人这个月第一次有分时，把当月用的那套权重（来源 + 版本 + 五项权重本身）和参与方设置（上级评 / 自评开关 + 比例）一起存进分记录；
- *     这个月再有新的一行（另一方打分）直接拷第一行的，覆盖已有行不动快照。之后改权重 / 比例不回改这个月。存分和留痕在同一个事务里
+ *   - 快照：每个新建的分记录存提交那一刻的现行设置（权重来源 + 版本 + 五项权重本身、参与方开关 + 比例），覆盖已有行不动快照；
+ *     不拷同月别的行（本人自评行不能带上级那行的快照）。管理侧综合分按本月第一行的快照算，之后改权重 / 比例不回改这个月。存分和留痕在同一个事务里
  */
 import type { Actor } from "@/lib/audit";
 import { defaultClient } from "@/lib/prisma";
@@ -65,12 +65,12 @@ export async function 提交分数(me: 人, 交来: unknown, 现在: Date = new 
         if (改.count !== 1) return 重试; // 别人刚覆盖过：重读，在他的基础上再覆盖一次（后到为准，两条留痕前后衔接）
         行id = 旧.id; 次 = 旧.revision + 1;
       } else {
-        // 同月这个人已有另一方的分：权重 + 参与方快照拷它的（月内锁定）；没有 = 取现行
-        const 首 = (await tx.entSkillScore.findMany({ where: { month: 月, subjectId: 被评人 }, orderBy: [{ createdAt: "asc" }, { id: "asc" }], take: 1 }))[0];
+        // 新建的一行存「提交这一刻的现行设置」（权重 + 参与方 + 比例），不拷同月别的行：本人自评行里不能带上级那行的快照（会泄露上级打没打、打在什么设置下）。
+        // 管理侧综合分仍按本月第一行（createdAt 最早）的快照算
         const 套 = 选用权重(存档, 被评人);
         try {
           const 建 = await tx.entSkillScore.create({
-            data: { month: 月, subjectId: 被评人, party: 方, ...新值, parties: 首?.parties ?? 参串, revision: 1, weightSource: 首?.weightSource ?? 套.来源, weightVersion: 首?.weightVersion ?? 套.版本, weights: 首?.weights ?? JSON.stringify(套.权重) },
+            data: { month: 月, subjectId: 被评人, party: 方, ...新值, parties: 参串, revision: 1, weightSource: 套.来源, weightVersion: 套.版本, weights: JSON.stringify(套.权重) },
           });
           行id = 建.id; 次 = 1;
         } catch (e) {
