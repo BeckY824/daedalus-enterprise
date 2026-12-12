@@ -98,14 +98,17 @@ describe("公海分配按线（客户）", () => {
     expect(await 在公海(别.id)).toBe(true);
   });
 
-  it("批量混了别线的：整批不分（本线那位也留在公海）；新规则下同一位接手人只能同线，提示是「这位客户是外贸线，接手人是内贸线」（不再点名客户、不写「整批没有分配」）", async () => {
+  it("批量混了别线的：整批不分（本线那位也留在公海）；新规则下同一位接手人只能同线，提示点名第一位不符的「「第一位名」：这位客户是外贸线，接手人是内贸线…这一批整批没有分配」（70f 新文案）", async () => {
     const 本 = await 公海客户({ 标签: "内贸" });
     const 别 = await 公海客户({ 标签: "外贸" });
     const r = await 以(内贸销管, () => 分配公海([本.id, 别.id], 内贸销售.id));
     expect(r.ok).toBe(false);
     if (!r.ok) {
+      expect(r.error).toContain(`「${别.name}」：`);
       expect(r.error).toContain("这位客户是外贸线，接手人是内贸线");
+      expect(r.error).toContain("这一批整批没有分配");
       expect(r.error).not.toContain(`「${本.name}」`);
+      expect(r.error).not.toContain("另有"); // 只有一位不符
     }
     expect(await 在公海(本.id)).toBe(true);
     expect(await 在公海(别.id)).toBe(true);
