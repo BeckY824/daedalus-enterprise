@@ -64,7 +64,12 @@ function 核教练建事务的写(model: string, operation: string, args: unknow
   const where = ((args ?? {}) as { where?: { id?: unknown } }).where;
   const 话 = "这一步只能新建项目和它的首条沟通，不能改别的项目、联系人、待办或客户资料";
   const 拒 = () => { throw new 只读错误(话); };
-  const 只这一位 = (id: unknown) => id === 状态.客户 || (!!id && typeof id === "object" && Array.isArray((id as { in?: unknown }).in) && (id as { in: unknown[] }).in.length > 0 && (id as { in: unknown[] }).in.every((x) => x === 状态.客户));
+  const 只这一位 = (id: unknown) => {
+    if (id === 状态.客户) return true;
+    const 键值 = id && typeof id === "object" ? Object.entries(id) : [];
+    const 们 = 键值.length === 1 && 键值[0][0] === "in" ? 键值[0][1] : undefined;
+    return Array.isArray(们) && 们.length > 0 && 们.every((x) => x === 状态.客户);
+  };
   if (model === "Contact" || model === "Task") return 拒();
   if (model === "Project" && operation !== "create") {
     if (!(["update", "updateMany", "delete", "deleteMany"].includes(operation) && 状态.项目 && where?.id === 状态.项目)) return 拒();
