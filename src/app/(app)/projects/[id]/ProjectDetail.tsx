@@ -1461,7 +1461,7 @@ export default function ProjectDetail({
         </div>
       )}
       {p.导入订单豁免 && (
-        <div className="proj-import-exempt" title={导入项目灰字} data-testid="proj-import-order-exempt">
+        <div className="proj-import-exempt" data-testid="proj-import-order-exempt">
           {导入项目灰字}
         </div>
       )}
