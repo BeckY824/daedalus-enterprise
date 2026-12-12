@@ -10,6 +10,7 @@ import { build, type Plugin } from "esbuild";
 import path from "node:path";
 import { chromium, type Browser, type Page } from "playwright";
 import { 补全动作桩 } from "./helpers/action-stubs";
+import { 读全局样式 } from "./css-read";
 
 let browser: Browser, bundle: string;
 const 空跑 = "async()=>({ok:true})";
@@ -106,7 +107,7 @@ async function open(width: number, fn: "__renderP" | "__renderC", o: Record<stri
     r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }),
   );
   await page.goto("http://exempt.test/projects/p1");
-  await page.addStyleTag({ path: path.resolve("src/app/globals.css") });
+  await page.addStyleTag({ content: 读全局样式() });
   await page.addScriptTag({ content: bundle });
   await page.evaluate(([name, opts]) => (window as unknown as Record<string, (x: unknown) => void>)[name](opts), [fn, o] as const);
   return { page, errors, close: () => page.close() };
