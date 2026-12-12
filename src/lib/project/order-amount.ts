@@ -55,6 +55,27 @@ export function 合计金额(p: 带金额的项目, 结算开?: boolean): { 数:
   return 钱.来源 !== "结算" && 是历史成交无合同(p) ? { 数: 0, 币种: 钱.币种 } : { 数: 钱.数, 币种: 钱.币种 };
 }
 
+/**
+ * 「无合同单」（看板列头「含 N 单无合同」、卡片「无合同」标）：历史成交・无合同的老单，**但财务已确认结算的不算**（它们金额进合计，和 合计金额 同口径）。
+ * 结算开关关着（不传 / false）= 和 是历史成交无合同 一字不差。
+ */
+export function 是无合同单(p: 带金额的项目, 结算开?: boolean): boolean {
+  return 是历史成交无合同(p) && 订单展示金额含来源(p, 结算开).来源 !== "结算";
+}
+
+/**
+ * 「金额待核」角标算不算（E-658 的待核是对销售填的预计成交金额说的）：金额已取财务确认的结算（来源「结算」）就不再待核。
+ * 关着「财务管理」（不传 / false）= 就看 amountPending 本身，一字不变
+ */
+export function 待核算数(p: 带金额的项目 & { amountPending?: boolean | null }, 结算开?: boolean): boolean {
+  return !!p.amountPending && 订单展示金额含来源(p, 结算开).来源 !== "结算";
+}
+
+/** 库里等价条件：「无合同单」（见 是无合同单）；关着 = 历史成交无合同的，开着排掉已确认的结算（它们金额进合计） */
+export function 无合同单条件of(结算开: boolean): Prisma.ProjectWhereInput {
+  return 结算开 ? { AND: [历史成交无合同的, { NOT: 订单取结算条件 }] } : 历史成交无合同的;
+}
+
 /** 取这几列就够订单展示金额用（select 里展开）。关着「财务管理」用它（没有结算三列 = 视同没有新列） */
 export const 订单金额列 = { phase: true, amount: true, currency: true, contractAmount: true, contractCurrency: true } as const;
 /** 合计用（合计金额）还要多取来源 */
@@ -137,7 +158,8 @@ export async function 按展示金额分组<K extends string>(
   for (const r of 一) 并(r, r.currency as string, (r._count as { _all: number })._all, ((r._sum as { amount: number | null }).amount) ?? 0);
   for (const r of 二) 并(r, ((r.contractCurrency as string | null) || (r.currency as string)), (r._count as { _all: number })._all, ((r._sum as { contractAmount: number | null }).contractAmount) ?? 0);
   for (const r of 三) 并(r, r.currency as string, (r._count as { _all: number })._all, 0, (r._count as { _all: number })._all);
-  for (const r of 四) 并(r, ((r.settleCurrency as string | null) || (r.currency as string)), (r._count as { _all: number })._all, ((r._sum as { settleAmount: number | null }).settleAmount) ?? 0);
+  // 已确认的结算不再「待核」（待核是对预计成交金额说的）：by 里带 amountPending 时，这批一律记成不待核
+  for (const r0 of 四) { const r = by.includes("amountPending" as K) ? { ...r0, amountPending: false } : r0; 并(r, ((r.settleCurrency as string | null) || (r.currency as string)), (r._count as { _all: number })._all, ((r._sum as { settleAmount: number | null }).settleAmount) ?? 0); }
   return [...出.values()];
 }
 
