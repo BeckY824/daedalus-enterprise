@@ -27,7 +27,9 @@ export async function 结算格of(
   const 状态 = p.settleStatus === "已确认" ? "已确认" : p.settleStatus === "待确认" ? "待确认" : null;
   const 能填 = 能填结算(me, org);
   const 已开票币种 = p.contractCurrency || p.currency;
-  const 底价 = 订单 && (能填 || 看得到提成卡) ? await 读结算底价(db, p.id) : null;
+  // 读结算底价 回 { 底价, 币种, 已固定 }（C 单口径），界面格是 { 值, 币种, 已固定 }：字段名在这里换，别直接塞
+  const 读 = 订单 && (能填 || 看得到提成卡) ? await 读结算底价(db, p.id) : null;
+  const 底价 = 读 ? { 值: 读.底价, 币种: 读.币种, 已固定: 读.已固定 } : null;
   return {
     订单,
     金额: p.settleAmount,

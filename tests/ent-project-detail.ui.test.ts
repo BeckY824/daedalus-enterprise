@@ -3527,7 +3527,7 @@ describe("完成节点：补齐必填后点一次就推进", () => {
 
 /* 金额第一刀·界面（1212A-67D）：详情页「合同与财务」订单阶段的结算块。数据都是编的；固定时钟不涉及（只看渲染和点击） */
 describe("结算块（财务管理）", () => {
-  type 摆参 = { 结算?: object };
+  type 摆参 = { 结算?: object; 提成?: object };
   const 结算基 = { 订单: true, 金额: 1341200, 币种: "CNY", 状态: "待确认", 确认人: null, 确认于: null, 已开票金额: 610000, 已开票币种: "CNY", 开票比: 45.5, 底价: { 值: 1000000, 币种: "CNY", 已固定: false }, 能填: true, 能撤销: false };
   // 成交钱要有（真数据一定有）：没有它整个「合同与财务」组不摆；合同金额填一个，免得整组折起来
   const 成交钱 = { contractAmount: 1000, contractCurrency: "CNY", depositAmount: null, depositCurrency: null, dealDemand: null, brokerFee: null, otherFee: null };
@@ -3601,6 +3601,8 @@ describe("结算块（财务管理）", () => {
       await page.getByTestId("proj-settle-confirm").click();
       await page.locator(".ant-popconfirm .ant-btn-primary").click();
       await page.locator(".ant-message-success").getByText("已确认，提成已按它固定").waitFor();
+      // 确认带上页面此刻看到的结算金额和币种（服务端对不上会拒）
+      expect(await page.evaluate(() => (window as unknown as { __确认结算: unknown[][] }).__确认结算[0])).toEqual(["p1", { 结算金额: 1341200, 币种: "CNY" }]);
       await page.evaluate(() => { (window as unknown as { __确认结算回: object }).__确认结算回 = { ok: false, error: "只有系统管理员或财务能填结算、确认结算" }; });
       await page.getByTestId("proj-settle-confirm").click();
       await page.locator(".ant-popconfirm .ant-btn-primary").click();
@@ -3646,6 +3648,45 @@ describe("结算块（财务管理）", () => {
       expect(await page.getByTestId("proj-settle-addbase").count()).toBe(0);
       await 摆(page, { 结算: { ...已确认, 底价: { 值: null, 币种: null, 已固定: true } } });
       expect(await page.getByTestId("proj-settle-addbase").count()).toBe(0);
+      expect(errors).toEqual([]);
+    } finally { await page.close(); }
+  }, 60_000);
+
+  it("确认数对不上（别人刚改过 / 页面是旧的）：显示服务端原句、刷新页面数据一次、不自动重试，再点才再调", async () => {
+    const { page, errors } = await 打开页();
+    try {
+      await 摆(page, { 结算: 结算基 });
+      await page.evaluate(() => {
+        const w = window as unknown as Record<string, unknown>;
+        w.__刷新数 = 0; w.__刷新 = () => { (w.__刷新数 as number)++; };
+        w.__确认结算回 = { ok: false, error: "页面上的结算金额或币种和库里不一致（刚被别人改过，或页面是旧的），请刷新页面核对后再确认" };
+      });
+      await page.getByTestId("proj-settle-confirm").click();
+      await page.locator(".ant-popconfirm .ant-btn-primary").click();
+      await page.locator(".ant-message-error").getByText("页面上的结算金额或币种和库里不一致").waitFor();
+      await expect.poll(() => page.evaluate(() => (window as unknown as { __刷新数: number }).__刷新数)).toBe(1);
+      expect(await 记(page, "__确认结算")).toBe(1);
+      expect(await page.locator(".ant-message-success").count()).toBe(0);
+      // 别的错不触发刷新
+      await page.evaluate(() => { (window as unknown as Record<string, unknown>).__确认结算回 = { ok: false, error: "别的错" }; });
+      await page.getByTestId("proj-settle-confirm").click();
+      await page.locator(".ant-popconfirm .ant-btn-primary").click();
+      await page.locator(".ant-message-error").getByText("别的错").waitFor();
+      expect(await page.evaluate(() => (window as unknown as { __刷新数: number }).__刷新数)).toBe(1);
+      expect(errors).toEqual([]);
+    } finally { await page.close(); }
+  }, 60_000);
+
+  it("订单阶段负责人填不了底价：提成卡不给可编辑底价框（只读一格）；系统管理员（能填底价）才有框", async () => {
+    const { page, errors } = await 打开页();
+    try {
+      const 提成 = { 币种: "CNY", 成交金额: 1234567.89, 项目底价: null, 比例: { 底价比例: 2, 溢价比例: 30 }, 范围: "外贸", 预估: null, 实际: null, 每人: [], 能改: false, 能填底价: false, 能更正: false, 组员: [], 分配: {} };
+      await 摆(page, { 结算: { ...结算基, 能填: false, 底价: null }, 提成 });
+      await page.getByTestId("proj-settle").waitFor();
+      expect(await page.getByLabel("结算底价").count()).toBe(0);
+      expect(await page.getByLabel("项目底价").count()).toBe(0);
+      await 摆(page, { 结算: { ...结算基, 能填: false, 底价: null }, 提成: { ...提成, 能填底价: true } });
+      await expect.poll(() => page.getByLabel("结算底价").count()).toBeGreaterThan(0);
       expect(errors).toEqual([]);
     } finally { await page.close(); }
   }, 60_000);

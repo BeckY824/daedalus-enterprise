@@ -8,7 +8,7 @@
 import { describe, expect, it } from "vitest";
 import fs from "node:fs";
 import path from "node:path";
-import { 开票百分比, 开票比字, 填结算前端问题 } from "@/lib/project/settle-view";
+import { 开票百分比, 开票比字, 填结算前端问题, 清看到的 } from "@/lib/project/settle-view";
 import { 底价名, 预计金额名, 结算底价名, 原底价名, 预计成交金额名, 原预计金额名, 预计金额置灰原因, 撤销确认后果话 } from "@/lib/project/settle-names";
 import { 订单预计金额只读话, 撤销要原因话, 已确认过话 } from "@/lib/project/settle-words";
 import { 源 } from "./css-read";
@@ -108,4 +108,15 @@ it("守卫：财务管理关着时详情页只在有「结算」数据才摆结�
   expect(载).toContain("...(!创建只读 ? { 结算: await 结算格of(");
   const 卡 = fs.readFileSync(path.join(源, "lib/project/settle-card.ts"), "utf8");
   expect(卡).toMatch(/if \(!结算开着\(\)\) return undefined;/);
+});
+
+describe("确认结算入参「看到的」的服务端校验（清看到的）", () => {
+  it("对象 + 有限数 + 字符串币种才放行；其余都是 null（按没传，服务端回对不上）", () => {
+    expect(清看到的({ 结算金额: 1341200, 币种: "CNY" })).toEqual({ 结算金额: 1341200, 币种: "CNY" });
+    for (const 坏 of [null, undefined, 1, "x", [], {}, { 结算金额: "100", 币种: "CNY" }, { 结算金额: Number.NaN, 币种: "CNY" }, { 结算金额: Infinity, 币种: "CNY" }, { 结算金额: 100, 币种: 1 }, { 结算金额: 100 }])
+      expect(清看到的(坏)).toBeNull();
+  });
+  it("不放行多余字段", () => {
+    expect(清看到的({ 结算金额: 5, 币种: "USD", 别的: 1 })).toEqual({ 结算金额: 5, 币种: "USD" });
+  });
 });

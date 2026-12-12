@@ -47,3 +47,13 @@ export function 填结算前端问题(填: { 金额: number | null; 币种: stri
   if (!填.币种) return "请选结算币种";
   return null;
 }
+
+/**
+ * 确认结算入参「页面上看到的结算金额和币种」的服务端入口校验（server action 的入参来自客户端，类型不可信）：
+ * 必须是对象、金额是有限数、币种是字符串，否则返回 null（action 照没传算，由 确认结算 回「数对不上」）。
+ */
+export function 清看到的(x: unknown): { 结算金额: number; 币种: string } | null {
+  if (!x || typeof x !== "object") return null;
+  const o = x as Record<string, unknown>;
+  return typeof o.结算金额 === "number" && Number.isFinite(o.结算金额) && typeof o.币种 === "string" ? { 结算金额: o.结算金额, 币种: o.币种 } : null;
+}

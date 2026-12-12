@@ -16,7 +16,7 @@ import { 空值符 } from "@/lib/empty-value";
 import { fmtDateTime } from "@/lib/utils";
 import { 底价名, 撤销确认后果话 } from "@/lib/project/settle-names";
 import { 开票比字, 填结算前端问题, type 结算格 } from "@/lib/project/settle-view";
-import { 已确认过话, 原因上限 } from "@/lib/project/settle-words";
+import { 已确认过话, 确认数对不上话, 原因上限 } from "@/lib/project/settle-words";
 import { 填项目结算, 确认项目结算, 撤销项目结算确认 } from "../actions";
 import { 存项目底价 } from "../commission-actions";
 
@@ -65,8 +65,9 @@ export default function ProjectSettle({ projectId, 结算, 默认币种 }: { pro
   });
 
   const 确认 = () => void 跑("确认", async () => {
-    const r = await 确认项目结算(projectId);
-    if (!r.ok) { message.error(r.error); return; }
+    // 带上页面此刻看到的结算金额和币种；对不上（别人刚改过 / 页面是旧的）：显示服务端原句，并刷新数据，让人看到新数再确认（不自动重试）
+    const r = await 确认项目结算(projectId, { 结算金额: 结算.金额 ?? Number.NaN, 币种: 结算.币种 ?? "" });
+    if (!r.ok) { message.error(r.error); if (r.error === 确认数对不上话) router.refresh(); return; }
     // 变了 为假 = 别人刚确认过：照实说，不弹成功
     if (!r.变了) message.info(已确认过话);
     else message.success(r.固定了提成 ? "已确认，提成已按它固定" : r.没固定原因 ? `已确认（${r.没固定原因}）` : "已确认");

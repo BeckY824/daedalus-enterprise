@@ -52,6 +52,7 @@ import { 客户状态自动, 跟着项目重算 } from "@/lib/enterprise/cust-st
 import { 带待办勾 } from "@/lib/project/carry-tasks";
 import { 勾已开票 } from "@/lib/project/invoiced";
 import { 填结算, 确认结算, 撤销确认结算, type 结算填入 } from "@/lib/project/settle-write";
+import { 清看到的 } from "@/lib/project/settle-view";
 import { 标提成已线下结清, 判待判定提成, type 判定选择 } from "@/lib/project/commission-offline";
 import { 切金额待核 } from "@/lib/project/amount-pending";
 import { 核无效原因附件, 需附件的无效原因, 凭证附件编号 } from "@/lib/enterprise/invalid-attach-gate";
@@ -1752,10 +1753,12 @@ export async function 填项目结算(projectId: string, 填: 结算填入) {
 }
 
 /** 确认结算：并发第二次点回 变了 = false（不是错误），界面不弹成功 */
-export async function 确认项目结算(projectId: string) {
+export async function 确认项目结算(projectId: string, 看到的: { 结算金额: number; 币种: string }) {
   try {
     const me = await requireUser();
-    const r = await 确认结算({ ...me, name: me.name }, String(projectId ?? ""));
+    // 页面上看到的结算金额和币种：入参来自客户端，服务端先校验类型和有限数；不合格按没传，由 确认结算 回「数对不上」
+    const 看 = 清看到的(看到的);
+    const r = await 确认结算({ ...me, name: me.name }, String(projectId ?? ""), 看 ?? ({} as { 结算金额: number; 币种: string }));
     if (r.ok && r.变了) { 刷新项目(projectId, r.customerId); revalidatePath("/invoicing"); }
     return r.ok ? { ok: true as const, 变了: r.变了, 状态: r.状态, 固定了提成: r.固定了提成, 没固定原因: r.没固定原因 } : r;
   } catch (e) { return 不在了(e); }
