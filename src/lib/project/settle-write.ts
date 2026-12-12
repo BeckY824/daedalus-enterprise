@@ -291,3 +291,12 @@ export async function 撤销确认结算(me: 结算操作人, projectId: string,
     return { ok: true as const, name: p.name, customerId: p.customerId, 变了: true, 状态: "待确认" as const, 退回提成: 本次固定 ? 1 : 0 };
   })));
 }
+
+/**
+ * 结算卡上的「底价」一格（D 单读）：财务看不到提成卡（读项目提成 对她们恒 null），但结算底价是她们要填的，所以单独给这一格：
+ * 只返回底价、币种、「提成已固定」（只有一个真假，不带提成金额、比例、分配；已固定时底价灰着不让改）。调用方已核过能看这个项目
+ */
+export async function 读结算底价(db: Pick<Prisma.TransactionClient, "entCommission">, projectId: string): Promise<{ 底价: number | null; 币种: string | null; 已固定: boolean }> {
+  const c = await 看全部(() => db.entCommission.findUnique({ where: { projectId }, select: { basePrice: true, basePriceCurrency: true, fixedAt: true } }));
+  return { 底价: c?.basePrice ?? null, 币种: c?.basePriceCurrency ?? null, 已固定: !!c?.fixedAt };
+}
