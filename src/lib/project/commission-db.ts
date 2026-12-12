@@ -26,7 +26,7 @@ import { 只读按线, 管理员看全部, 只读角色, 是总管理, 是系统
 import { 订单展示金额, 订单金额列, 订单金额列of, 结算金额列, 结算状态值 } from "./order-amount";
 import { 结算开着 } from "./settle-switch";
 import { 看全部, 结算写 } from "@/lib/team-scope";
-import { 订单底价由财务话, 填数对不上话, 退出订单结算动作 } from "./settle-words";
+import { 订单底价由财务话, 填数对不上话, 金额零话, 退出订单结算动作 } from "./settle-words";
 import {
   提成比例键, 提成范围们, 规整三套提成比例, 三套提成比例问题, 两位, 算提成, 底价问题, 分配问题, 分到每人, 更正问题,
   按人提成比例键, 规整按人提成比例, 按人提成比例问题, 取提成比例,
@@ -219,7 +219,8 @@ export async function 存项目底价(me: 谁, projectId: string, 底价: number
       if (!能填结算(me, org)) return { ok: false as const, error: 订单底价由财务话 };
     } else if (!能填底价(me, p, org)) return { ok: false as const, error: p.pooledAt ? "这个项目在公海里，先领取再改" : "项目底价由项目负责人填" };
     const 名 = 底价名(结算开着(), p.phase === "订单");
-    const 问题 = 底价问题(底价, 名 as Parameters<typeof 底价问题>[1]);
+    // 开着且订单阶段：0 也拒（同填结算：0 算没填还是真的 0 没定口径）；关着不变（0 照旧能填）
+    const 问题 = (订单底价归财务 && 底价 === 0 ? 金额零话(名) : null) ?? 底价问题(底价, 名 as Parameters<typeof 底价问题>[1]);
     if (问题) return { ok: false as const, error: 问题 };
     const 值 = 底价 == null ? null : 两位(底价);
     const 有 = await tx.entCommission.findUnique({ where: { projectId: p.id } });
@@ -393,7 +394,7 @@ export async function 提醒补底价(tx: Pick<Prisma.TransactionClient, "projec
   if (c?.basePrice != null) return 0;
   const key = 补底价键(projectId);
   // 「财务管理」开着：订单阶段的底价由财务填（金额第一刀 E-1250、拆单 2.3），提醒发给财务名单里在职的人，不再发负责人（负责人没有权限填）；
-  // 之前已发给负责人的在途提醒不收回、不挡这一条（去重只看发给财务的）；财务名单是空的 = 一条不发、也不记（名单配好后再进订单 / 再分人时补）
+  // 之前已发给负责人的在途提醒不收回、不挡这一条（去重只看发给财务的）；财务名单是空的 = 一条不发、也不记（名单配好后再进订单时补；分到人 / 换人 / 领公海不再补：开着时提醒和负责人是谁无关，见 分到人补底价提醒，待分配 / 公海订单分到人后不提醒负责人是对的，不是漏）
   if (结算开着()) {
     const 收 = await 财务收件人们(tx);
     if (!收.length) return 0;
@@ -508,7 +509,7 @@ async function 清已固定提成(
   从: { phase: string; node: string; result?: string | null }, 到: { phase: string; node: string; result?: string | null }, 操作人: { id: string },
   at: Date | undefined,
 ): Promise<void> {
-  const 清的 = await tx.entCommission.findMany({ where: { projectId, fixedAt: { not: null } }, select: { fixedTotal: true } });
+  const 清的 = await tx.entCommission.findMany({ where: { projectId, fixedAt: { not: null } }, select: { fixedTotal: true, basePriceCurrency: true } });
   if (!清的.length) return;
   await tx.entCommission.updateMany({
     where: { projectId, fixedAt: { not: null } },
@@ -517,14 +518,16 @@ async function 清已固定提成(
   const 合计金额 = 两位(清的.reduce((n, r) => n + (r.fixedTotal ?? 0), 0));
   const u = await tx.user.findUnique({ where: { id: 操作人.id }, select: { name: true } });
   const p = await tx.project.findUnique({ where: { id: projectId }, select: { name: true, currency: true } });
+  // 「财务管理」开着：已固定提成的币种 = 固定时记的底价币种（没记 = 项目币种）；关着不变（项目币种）
+  const 清币种 = 结算开着() ? 清的[0]?.basePriceCurrency || p?.currency : p?.currency;
   const 位 = (x: { phase: string; node: string }) => `${x.phase}·${x.node}`;
   await tx.auditLog.create({
     data: {
       userId: 操作人.id, userName: u?.name || "系统", ...(at ? { at } : {}),
       action: "clear-commission", entity: "Project", entityId: projectId,
       // 条数、金额放句首：操作记录的内容列一行省略号，只露前半句（11-29）
-      summary: `清掉 ${清的.length} 条已固定提成，合计 ${金额格式(合计金额, p?.currency)}：项目${p?.name ? `「${p.name}」` : ""}从「${位(从)}」改到「${位(到)}」`,
-      detail: JSON.stringify({ 操作人id: 操作人.id, 从阶段: 从.phase, 从节点: 从.node, 到阶段: 到.phase, 到节点: 到.node, 项目: p?.name || "—", 清掉条数: 清的.length, 清掉金额合计: 合计金额, 币种: p?.currency || "CNY" }),
+      summary: `清掉 ${清的.length} 条已固定提成，合计 ${金额格式(合计金额, 清币种)}：项目${p?.name ? `「${p.name}」` : ""}从「${位(从)}」改到「${位(到)}」`,
+      detail: JSON.stringify({ 操作人id: 操作人.id, 从阶段: 从.phase, 从节点: 从.node, 到阶段: 到.phase, 到节点: 到.node, 项目: p?.name || "—", 清掉条数: 清的.length, 清掉金额合计: 合计金额, 币种: 清币种 || "CNY" }),
     },
   });
 }
@@ -576,7 +579,7 @@ export async function 读项目提成(
   // 异常状态（E-789）：同线下结清，不算预估、不显示实际、不分到每人
   const 异常不计 = p.result === 异常结局;
   const 不计 = 线下结清 || 待判定 || 异常不计;
-  const 成交 = 订单展示金额(p);
+  const 成交 = 订单展示金额(p, 结算开着()); // 关着不认结算三列（读出的行里就算带着也不用）
   // 底价币种和现在的成交币种不同：预估不算，提示重填
   const 币种不符 = !底价币种对得上(c, 成交.币种, p.currency);
   const 预估 = 不计 || 币种不符 ? null : 算提成(成交.数, c?.basePrice, 比例);
@@ -590,8 +593,8 @@ export async function 读项目提成(
     : null;
   const 每人 = (不计 ? [] : 分到每人(实际 ? 实际.合计 : 预估?.合计 ?? null, p.ownerId, 分, 在组)).map((x) => ({ ...x, name: 叫(x.userId) }));
   return {
-    // 已固定的提成币种 = 当时固定用的底价币种（没记的老数据 = 项目币种），不跟着现在的成交币种走（确认结算后成交币种可能换成结算币种）
-    币种: 实际 ? c?.basePriceCurrency || p.currency : 成交.币种, 成交金额: 成交.数, 项目底价: c?.basePrice ?? null, 比例, 范围, 单设, 预估, 实际, 每人,
+    // 「财务管理」开着：已固定的提成币种 = 当时固定用的底价币种（没记的老数据 = 项目币种），不跟着现在的成交币种走（确认结算后成交币种可能换成结算币种）；关着一律旧算法（跟成交币种）
+    成交币种: 成交.币种, 币种: 实际 && 结算开着() ? c?.basePriceCurrency || p.currency : 成交.币种, 成交金额: 成交.数, 项目底价: c?.basePrice ?? null, 比例, 范围, 单设, 预估, 实际, 每人,
     线下结清: 线下结清 ? { 时刻: p.commissionOfflineSettledAt!.toISOString() } : null,
     ...(异常不计 ? { 异常不计: true as const } : {}),
     能标线下结清: 是系统管理员(me, org) && (线下结清 || !c?.fixedAt),
