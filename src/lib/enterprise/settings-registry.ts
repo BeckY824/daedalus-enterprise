@@ -112,7 +112,6 @@ const 原表: readonly 设置项[] = [
   {"id":"business.holiday_date","段":"business","名":"放假日期","别名":["日期","加入"],"说明":"选日期加入","类型":"字段","锚":"business.holiday_date","企业版专属":true,"也在段":["rules"]},
   {"id":"business.holiday_kind","段":"business","名":"放假或补班","别名":["休息","上班"],"说明":"选放假还是补班","类型":"选项","锚":"business.holiday_kind","企业版专属":true,"也在段":["rules"]},
   {"id":"business.holiday_note","段":"business","名":"放假说明","别名":["备注"],"说明":"说明可不写","类型":"字段","锚":"business.holiday_note","企业版专属":true,"也在段":["rules"]},
-  {"id":"business.ability_weights","段":"business","名":"能力评估权重","别名":["五项能力","权重"],"说明":"调五项能力权重","类型":"卡片","锚":"business.ability_weights","企业版专属":true},
   {"id":"business.star_confirmers","段":"business","名":"录音加精确认人","别名":["录音","加精","确认人","话术库","提名"],"说明":"谁能确认录音加精、写成话术","类型":"卡片","锚":"business.star_confirmers","企业版专属":true},
   {"id":"business.coach_desk","段":"business","名":"主管工作台开关","别名":["教练台","带人","主管工作台","教练"],"说明":"打开后主管看得到「我带的人」要不要教练；默认关","类型":"开关","锚":"business.coach_desk","企业版专属":true},
   {"id":"business.coach_desk_no_contact_on","段":"business","名":"主管工作台触发：没沟通","别名":["教练台","触发条件","没沟通","沟通间隔"],"说明":"7 天没沟通这条要不要算；系统管理员改","类型":"开关","锚":"business.coach_desk_no_contact_on","企业版专属":true},
