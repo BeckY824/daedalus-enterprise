@@ -42,13 +42,30 @@ export async function 客户页项目列表(me: SessionUser, customerId: string)
   return 回避.size ? 行.filter((p) => !回避.has(p.id)) : 行;
 }
 
+/**
+ * 客户页传给浏览器的项目行（page.tsx 的 项目们）逐项目清金额：不在「我能看」集合里的行，预计成交金额、合同金额各带币种全清。界面不显示不等于没有——页面数据（RSC payload）里照样带着。
+ * 可看ids 用项目区页签那份（读项目区 里 能看的项目 已排除「只因是创建人才看得到」的只读项目，E-846 / E-1122）：
+ * 按项目判，不按客户整体判——市场成员（市场管理、渠道运营）建档的客户恒不走「仅创建」，整体判会一行都清不掉；
+ * 同一客户下我自己负责的项目照常带钱。看不到的同事项目本来就不该把钱带给浏览器，一并清
+ */
+export function 清看不到项目的金额<T extends { id: string; amount: number; currency: string }>(行们: T[] | null, 可看ids: ReadonlySet<string>): T[] | null {
+  if (!行们) return 行们;
+  return 行们.map((p) => {
+    if (可看ids.has(p.id)) return p;
+    const q: Record<string, unknown> = { ...p, amount: 0, currency: "" };
+    if ("contractAmount" in q) q.contractAmount = null;
+    if ("contractCurrency" in q) q.contractCurrency = null;
+    return q as T;
+  });
+}
+
 /** 列表里哪些项目我能看（同项目详情页那道 能看项目）：项目区页签、「历史变更」项目块同一把尺 */
 export async function 能看的项目(me: SessionUser, ids: readonly string[]): Promise<Set<string>> {
   if (!ids.length) return new Set();
   const org = await 权限组织();
   // 能看项目 要的列同一份（含待分配本线放开那几格，P-转-42）：少带了这里会把项目页刚放行跳过来的那条筛掉
   // 分段查（F-057）：一位客户挂上千个项目时整串 in 过 SQLite 参数上限（限定层还带回避否定条件，Prisma 拆不了批 → P2029）
-  const 行们 = await 分段查(ids, (段) => prisma.project.findMany({ where: { id: { in: 段 } }, select: { id: true, ...权限项目选 } }), { 每段: 400 }); // 限定层另带下属 / 市场 / 回避名单参数，留 F-057 实测时的 400 余量
+  const 行们 = await 分段查(ids, (段) => prisma.project.findMany({ where: { id: { in: 段 } }, select: { id: true, poolPrevOwnerId: true, ...权限项目选 } }), { 每段: 400 }); // 限定层另带下属 / 市场 / 回避名单参数，留 F-057 实测时的 400 余量
   const 能看们 = new Set<string>();
   // 只靠「自己是创建人」才看得到的（E-846 只读视图）不进客户页项目区页签：客户页会摆客户名下的项目，只读视图只给项目详情
   for (const r of 行们) if (能看项目(me, 带已加入(r), org) && !(await 创建人只读看带豁免(prisma, me, 带已加入(r), org))) 能看们.add(r.id);
