@@ -64,7 +64,7 @@ export function 备货单号改成(
   if (patch.stockStatus !== undefined) {
     const v = patch.stockStatus === null || patch.stockStatus === "" || patch.stockStatus === 不填值 ? null : patch.stockStatus;
     if (v !== null && !可存.includes(v as string)) return { ok: false, error: `备货状态「${String(v)}」认不出来，从下拉里选一个` };
-    if (v !== (原.stockStatus && 可存.includes(原.stockStatus) ? 原.stockStatus : null)) stockStatus = v;
+    if (v !== (原.stockStatus && 可存.includes(原.stockStatus) ? 原.stockStatus : null)) stockStatus = v as string | null;
   }
   let trackingNo = 原.trackingNo;
   if (patch.trackingNo !== undefined) {
@@ -160,7 +160,7 @@ export function 项目新字段改成(
     const v = patch.contractStatus === null || patch.contractStatus === "" ? null : patch.contractStatus;
     if (v !== null && !可存.includes(v as string)) return { ok: false, error: `合同状态「${String(v)}」认不出来，从下拉里选一个` };
     // 和现在显示的一样就不动（不写库、不过字段权限）：空着又交「—」、选了原来那项都算没改
-    if (v !== (原.contractStatus && 可存.includes(原.contractStatus) ? 原.contractStatus : null)) contractStatus = v;
+    if (v !== (原.contractStatus && 可存.includes(原.contractStatus) ? 原.contractStatus : null)) contractStatus = v as string | null;
   }
   return { ok: true, 值: { painPoints, contractStatus } };
 }
