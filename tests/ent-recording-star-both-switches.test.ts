@@ -18,7 +18,7 @@ import { 读组织于 } from "@/lib/enterprise/org";
 import { 查话术 } from "@/lib/enterprise/script-lib";
 import { 能进话术库 } from "@/lib/enterprise/script-roles";
 import {
-  录音加精开着, 存确认设置, 提名, 撤销提名, 驳回提名, 确认提名, 读按钮状态, 能进待确认,
+  存确认设置, 提名, 撤销提名, 驳回提名, 确认提名, 读按钮状态, 能进待确认,
 } from "@/lib/enterprise/recording-star";
 
 type 人 = { id: string; role: string; name: string };
@@ -26,7 +26,6 @@ const 人们: Record<string, 人> = {};
 let 还原: (() => void) | null = null;
 const 固定时刻 = new Date(1_000_000_000_000);
 let 录音: string;
-let 跟进: string;
 let 能看 = true;
 const 可见 = async () => 能看;
 const 组织 = () => 读组织于(raw as never);
@@ -49,7 +48,6 @@ beforeEach(async () => {
   await raw.entMember.update({ where: { userId: 人们.sales.id }, data: { managerId: 人们.sales_mgr.id } });
   const c = await raw.customer.create({ data: { name: "测试客户甲", phone: "13700000000", salesOwnerId: 人们.sales.id, bizLine: "外贸" } });
   const f = await raw.followUp.create({ data: { type: "PHONE", title: "", content: "x", customerId: c.id, ownerId: 人们.sales.id, occurredAt: 固定时刻 } });
-  跟进 = f.id;
   录音 = (await raw.attachment.create({ data: { followUpId: f.id, name: "通话13812345678.mp3", mime: "audio/mpeg", size: 10, sha256: "0".repeat(64), userId: 人们.sales.id } })).id;
 });
 afterEach(() => {
