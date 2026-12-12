@@ -22,7 +22,6 @@ import { 写一批, 定这批业务线 } from "@/lib/enterprise-import/apply";
 import { 列冲突, 定冲突 } from "@/lib/enterprise-import/resolve";
 import type { 读出的表 } from "@/lib/enterprise-import/excel";
 import { 执行项目合并, 撤回项目合并 } from "@/lib/enterprise/project-merge";
-import { 补内贸线 } from "./helpers/seed-line";
 
 const 我 = { id: "tester-id", name: "测试员" };
 let 张伟: { id: string; name: string; role: string };
@@ -60,8 +59,7 @@ beforeEach(async () => {
   const u = await prisma.user.create({ data: { email: "zw@x", name: "张伟", title: "销售", role: "SALES", password: "x" } });
   张伟 = { id: u.id, name: u.name, role: u.role };
   李娜Id = (await prisma.user.create({ data: { email: "ln@x", name: "李娜", title: "销售", role: "SALES", password: "x" } })).id;
-  await prisma.entMember.createMany({ data: [{ userId: 我.id, bizRole: "director" }, { userId: 张伟.id, bizRole: "sales" }, { userId: 李娜Id, bizRole: "sales" }] });
-  await 补内贸线();
+  await prisma.entMember.createMany({ data: [{ userId: 我.id, bizRole: "director" }, { userId: 张伟.id, bizRole: "sales", line: "外贸" }, { userId: 李娜Id, bizRole: "sales", line: "外贸" }] }); // 1212A-70h：整批导入标外贸，销售线跟着
 });
 
 afterAll(async () => {

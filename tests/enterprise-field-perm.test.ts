@@ -23,7 +23,6 @@ import { 号码脱敏器 } from "@/lib/enterprise/phone-mask";
 import { patchCustomer, assignSalesOwner, bulkFollowStatus } from "@/app/(app)/customers/actions";
 import { 设字段权限 } from "@/app/(app)/settings/org-actions";
 import { 改节点, 改项目 } from "@/lib/project/db";
-import { 补内贸线 } from "./helpers/seed-line";
 
 let 老板: string;
 let 销售: string;
@@ -38,11 +37,10 @@ beforeEach(async () => {
   const 建人 = async (email: string, name: string, role: string) => (await prisma.user.create({ data: { email, name, title: "", role, password: "x" } })).id;
   老板 = await 建人("boss", "老板", "ADMIN");
   销售 = await 建人("s1", "小王", "SALES");
-  await prisma.entMember.createMany({ data: [{ userId: 销售, bizRole: "sales" }, { userId: 老板, bizRole: "director" }] });
+  await prisma.entMember.createMany({ data: [{ userId: 销售, bizRole: "sales", line: "内贸" }, { userId: 老板, bizRole: "director" }] }); // 1212A-70h：销售内贸线，总管理故意不设线
   客户 = (await prisma.customer.create({ data: { name: "张三", phone: "13800138000", salesOwnerId: 销售 } })).id;
   await setSetting(字段权限key, { 跟进状态: { sales: "看" }, 电话: { sales: "藏" }, 商机阶段: { sales: "看" } });
   当(销售);
-  await 补内贸线();
 });
 
 describe("纯函数", () => {
@@ -97,7 +95,10 @@ describe("规则开关", () => {
     expect(await bulkFollowStatus([客户], "跟进中")).toMatchObject({ ok: false, error: expect.stringContaining("跟进状态") });
     expect((await prisma.customer.findUniqueOrThrow({ where: { id: 客户 } })).followStatus).not.toBe("跟进中");
     expect(await patchCustomer(客户, "remark", "下周再打")).toMatchObject({ ok: true });
-    expect(await assignSalesOwner([客户], 老板, null, undefined, { 说明: "测试原因" })).toMatchObject({ ok: true });
+    // 1212A-70h：旧写法转给老板（没设业务线的总管理）；新规则下接手人没设线也拒，改转给一位内贸线的同事，钉的是「字段表不拦转负责人」
+    const 同事 = await prisma.user.create({ data: { email: "s2", name: "小李", title: "", role: "SALES", password: "x" } });
+    await prisma.entMember.create({ data: { userId: 同事.id, bizRole: "sales", line: "内贸" } });
+    expect(await assignSalesOwner([客户], 同事.id, null, undefined, { 说明: "测试原因" })).toMatchObject({ ok: true });
   });
 
   it("开了：电话设成看不到的角色打码，总管理不受字段表限", async () => {
