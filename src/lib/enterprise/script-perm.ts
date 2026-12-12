@@ -13,6 +13,7 @@ import type { 组织 } from "./org-core";
 import type { 业务角色 } from "@/lib/sync/dept-policy";
 import { 两条线, 本人事业部, 线部门们, type 线部门 } from "./assign-line";
 import type { 线 } from "./lead-assign";
+import { 在话术库名单 } from "./script-roles";
 
 /** 口径集中处：Even 定了谁能增改场景 / 谁能写话术，只改这里 */
 export const 话术口径: {
@@ -62,10 +63,9 @@ export function 我的业务线(me: 谁, org: 组织 | null): "内贸" | "外贸
   return org?.成员.get(me.id)?.line ?? null;
 }
 
-/** 看话术库：所有在职登录成员（有企业版组织的人）；页面入口另看功能开关 */
-export function 能看话术库(me: 谁, org: 组织 | null): boolean {
-  void me;
-  return !!org;
+/** 看话术库：在名单角色里的成员（默认总管理、销售管理；设置里可加，见 script-roles.ts）；页面入口另看功能开关 */
+export function 能看话术库(me: 谁, org: 组织 | null, 名单?: readonly 业务角色[]): boolean {
+  return 在话术库名单(me, org, 名单);
 }
 
 /** 能新建话术：有写话术角色（或系统管理员）、不是只读角色 */
