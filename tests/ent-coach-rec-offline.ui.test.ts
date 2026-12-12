@@ -106,7 +106,6 @@ it("录着断网：新片留在本机暂存（带账号）、提示别关页；�
   const { page, errors } = await 开(ctx, 环);
   await page.getByTestId("ptt-btn").click();
   await page.getByTestId("ptt-float").waitFor();
-  await page.waitForFunction(() => true);
   await expect.poll(() => Object.keys(环.收).length, { timeout: 8000 }).toBeGreaterThan(0);
   // 断网
   环.断 = true;
@@ -141,6 +140,7 @@ it("暂存写不进去（空间满）：当前录音照录照传，面板说清�
   await page.getByTestId("ptt-nostash").waitFor();
   expect(await page.getByTestId("ptt-nostash").innerText()).toContain("传完前别关页");
   await expect.poll(() => Object.keys(环.收).length, { timeout: 8000 }).toBeGreaterThan(0);
+  await page.waitForTimeout(1200); // 不到 1 秒的录音会被当太短丢掉
   await page.getByTestId("ptt-btn").click();
   await page.getByTestId("ptt-pending").waitFor();
   await ctx.close();
@@ -154,6 +154,7 @@ it("浏览器没有 IndexedDB（隐私模式 / 旧浏览器）：不丢当前录
   await page.getByTestId("ptt-float").waitFor();
   await page.getByTestId("ptt-nostash").waitFor();
   await expect.poll(() => Object.keys(环.收).length, { timeout: 8000 }).toBeGreaterThan(0);
+  await page.waitForTimeout(1200); // 不到 1 秒的录音会被当太短丢掉
   await page.getByTestId("ptt-btn").click();
   await page.getByTestId("ptt-pending").waitFor();
   await ctx.close();
