@@ -1460,18 +1460,31 @@ export const TOOLS: Tool[] = [
       const 主键 = 表定义.主键 ?? "id";
       // 财务管理开着、查项目表：每行另算订单金额 / 订单币种 / 金额来源（和上面的合计、list_projects 同一取法），要多取订单展示金额用的几列；算完把不在字段表里的几列去掉。关着一字不变
       const 行加订单金额 = 规格.表 === "项目" && 结算开着();
-      const select = { [主键]: true, ...选, ...带, ...Object.fromEntries(内部日历列.map(k => [k, true])), ...(行加订单金额 ? 合计金额列of(true) : {}) };
+      // 行加订单金额 多取：订单展示金额用的几列 + 结局、历史导入隐藏标记（判「正常单」要用，和合计的 where 同一口径）
+      const 行多取列 = 行加订单金额 ? { ...合计金额列of(true), result: true, historyHideAt: true } : {};
+      const select = { [主键]: true, ...选, ...带, ...Object.fromEntries(内部日历列.map(k => [k, true])), ...行多取列 };
       const 排序列 = orderBy ? Object.keys(orderBy)[0] : undefined;
       const rows = 排序列 && 日历列[排序列]
         ? await readCalendarSorted(args => 表.findMany(args), where, select, take, 排序列, 日历列[排序列], orderBy![排序列])
         : await 表.findMany({ where, orderBy, take, select });
       if (行加订单金额) {
-        const 多取 = Object.keys(合计金额列of(true)).filter((k) => !(k in 选));
+        const 多取 = Object.keys(行多取列).filter((k) => !(k in 选));
         for (const r of rows) {
-          // 只读创建人（仅创）的行不给订单金额、币种、来源（和金额列一起置空，不是 0）
-          if (!仅创.has(String(r.id))) {
-            const 钱 = 订单展示金额含来源(r as Parameters<typeof 订单展示金额含来源>[0], true);
-            r["订单金额"] = 钱.数; r["订单币种"] = 钱.币种; r["金额来源"] = 钱.来源;
+          // 订单金额只给「订单阶段的正常单」：线索 / 商机不写（它们没有订单金额）；异常状态、无合同的老单、历史回填照 list_projects 的说明标注、不写金额、不计入——
+          // 这样逐行相加 = 末尾的 订单金额合计（合计那句的 where：订单阶段、不含异常、不含无合同、不含历史分析 / 历史导入隐藏）
+          // 只读创建人（仅创）的行也不给订单金额、币种、来源（和金额列一起置空，不是 0）
+          const 项 = r as Parameters<typeof 订单展示金额含来源>[0] & { result?: string | null; source?: string | null; historyHideAt?: Date | null };
+          if (!仅创.has(String(r.id)) && 项.phase === "订单") {
+            if (项.result === "异常状态") {
+              r["金额说明"] = "异常状态：不计业绩、不计提成；汇总订单金额请用「订单金额合计」（已扣掉），不要自己加；改回进程后才算";
+            } else if (是历史分析(项) || 项.historyHideAt) {
+              r["数据来源"] = `${来源字(项.source)}（历史导入的老数据：不计入个数和统计，金额不计入合计）`;
+            } else if (是无合同单(项, true)) {
+              r["数据来源"] = `${来源字(项.source)}（已成交但没有合同的老单：算订单个数，金额不计入合计）`;
+            } else {
+              const 钱 = 订单展示金额含来源(项, true);
+              r["订单金额"] = 钱.数; r["订单币种"] = 钱.币种; r["金额来源"] = 钱.来源;
+            }
           }
           for (const k of 多取) delete r[k];
         }

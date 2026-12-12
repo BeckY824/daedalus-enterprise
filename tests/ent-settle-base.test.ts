@@ -292,7 +292,7 @@ describe("静态守卫：直接读 contractAmount 的文件，新增的必须经
   // 补扫 scripts/（12-12 审查 A 单：脚本里自己取项目金额也要登记）
   const 全 = [...扫(path.join(ROOT, "src")), ...扫(path.join(ROOT, "scripts"))].map((f) => ({ 相对: path.relative(ROOT, f), 文: fs.readFileSync(f, "utf8") }));
   const 已接仍直读: Record<string, { 处: number; 因: string }> = {
-    "src/app/(app)/customers/[id]/project-zone.ts": { 处: 2, 因: "客户页项目列表 select（结算三列随开关一起带上，展示走唯一函数）；清创建人只读金额里置空合同金额（遮钱，不取数）" },
+    "src/app/(app)/customers/[id]/project-zone.ts": { 处: 2, 因: "客户页项目列表 select（结算三列随开关一起带上，展示走唯一函数）；清看不到项目的金额里置空合同金额（遮钱，不取数）" },
     "src/app/(app)/overview/project-stats.ts": { 处: 8, 因: "类型 / 内存分组的 _sum.amount 结构（已是展示金额）、后售行 select（随开关带结算三列），取数都经唯一函数与 SQL 孪生" },
     "src/lib/enterprise/channel-stats-db.ts": { 处: 2, 因: "取渠道底 select（随开关带结算三列，合计走 合计金额）；渠道投入表 amount 不是项目金额" },
     "src/lib/agent/tools.ts": { 处: 9, 因: "签约记录 / 回款表 amount 不是项目金额（6 处）；创建人遮钱列名单；list_projects select 随开关带结算三列；创建人只读遮钱（含结算三列）" },

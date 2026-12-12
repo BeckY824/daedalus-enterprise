@@ -37,6 +37,7 @@ import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibil
 import CustomerPage from "@/app/(app)/customers/[id]/page";
 import { 读项目历史们, 读项目历史 } from "@/app/(app)/customers/[id]/history-actions";
 import { 清看不到项目的金额 } from "@/app/(app)/customers/[id]/project-zone";
+import { 写能力开关 } from "@/lib/capability-store";
 import { 放回留痕字段 } from "@/lib/enterprise/pool-release-trace";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };
@@ -152,10 +153,30 @@ describe("页面取数链：项目们（RSC payload）", () => {
     expect(y).toEqual(b);
     expect(清看不到项目的金额(null, new Set())).toBeNull();
   });
-  it("结算开着多带的结算金额、币种、状态也不留：整行序列化后找不到尾号", () => {
-    const 带结算 = { ...行, settleAmount: 555551, settleCurrency: "JPY", settleStatus: "已确认" };
-    const [r] = 清创建人只读金额([带结算], true)! as Record<string, unknown>[];
+  it("纯函数：结算开着多带的结算金额、币种、状态也清（不在集合里的行）：整行序列化后找不到尾号", () => {
+    const 带结算 = { id: "a", amount: 1, currency: "USD", contractAmount: 2, contractCurrency: "EUR", settleAmount: 555551, settleCurrency: "JPY", settleStatus: "已确认" };
+    const [r] = 清看不到项目的金额([带结算], new Set())! as Record<string, unknown>[];
     expect(JSON.stringify(r)).not.toMatch(/555551|JPY|已确认/);
+    expect(清看不到项目的金额([带结算], new Set(["a"]))![0]).toEqual(带结算);
+  });
+
+  it("真实取数链：财务管理开着，渠道运营看别人负责的项目没有结算三列，自己负责的照常有", async () => {
+    await prisma.project.update({ where: { id: P1 }, data: { settleAmount: 555551, settleCurrency: "JPY", settleStatus: "已确认" } });
+    await prisma.project.update({ where: { id: P2 }, data: { settleAmount: 666662, settleCurrency: "GBP", settleStatus: "已确认" } });
+    await 写能力开关("finance-mgmt", true);
+    invalidateSettingsCache();
+    try {
+      const 们 = await 页项目们(渠运, K1) as unknown as Record<string, unknown>[];
+      const 别 = 们.find((p) => p.id === P1)!;
+      const 自 = 们.find((p) => p.id === P2)!;
+      expect(JSON.stringify(别)).not.toMatch(/555551|JPY|已确认/);
+      expect([自.settleAmount, 自.settleCurrency, 自.settleStatus]).toEqual([666662, "GBP", "已确认"]);
+      const 甲们 = await 页项目们(甲, K1) as unknown as Record<string, unknown>[];
+      expect(甲们.find((p) => p.id === P1)!.settleAmount).toBe(555551);
+    } finally {
+      await 写能力开关("finance-mgmt", false);
+      invalidateSettingsCache();
+    }
   });
 });
 

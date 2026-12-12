@@ -38,6 +38,7 @@ import { 读渠道统计 } from "@/lib/enterprise/channel-stats-db";
 import { 读项目提成 } from "@/lib/project/commission-db";
 import { TOOLS } from "@/lib/agent/tools";
 import { DEFAULT_BUSINESS } from "@/lib/business-config";
+import { 历史成交无合同来源 } from "@/lib/project/system-created";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };
 const 人们: Record<string, 人> = {};
@@ -88,6 +89,19 @@ beforeAll(async () => {
     项目ids[p.键] = 行.id;
     await prisma.projectNodeLog.create({ data: { projectId: 行.id, userId: 人们.销售.id, kind: "node", fromPhase: "商机", fromNode: "合同审批", toPhase: "订单", toNode: "合同签订", at: new Date(86400_000 * 40) } });
   }
+  // 对账用的另外三种（不挂渠道，渠道统计不受影响）：商机（订单金额不写）、异常状态的订单、无合同的历史成交老单
+  const 另 = await prisma.customer.create({ data: { name: "编造客户对账", phone: "13900003333", salesOwnerId: 人们.销售.id } });
+  const 另造 = [
+    { 键: "商机", 名: "对账|商机", phase: "商机", node: "方案报价", 钱: 3341, 合同: null, 来源: null, 结局: null },
+    { 键: "异常", 名: "对账|异常", phase: "订单", node: "生产备货", 钱: 3342, 合同: 4452, 来源: null, 结局: "异常状态" },
+    { 键: "无合同", 名: "对账|无合同", phase: "订单", node: "生产备货", 钱: 3343, 合同: null, 来源: 历史成交无合同来源, 结局: null },
+  ] as const;
+  for (const p of 另造) {
+    const 行 = await prisma.project.create({
+      data: { name: p.名, customerId: 另.id, ownerId: 人们.销售.id, creatorId: 人们.销售.id, phase: p.phase, node: p.node, amount: p.钱, currency: "CNY", contractAmount: p.合同, contractCurrency: p.合同 != null ? "CNY" : null, source: p.来源, result: p.结局 },
+    });
+    项目ids[p.键] = 行.id;
+  }
   忘掉企业版范围();
 });
 afterAll(async () => { await 写能力开关("finance-mgmt", undefined); vi.unstubAllEnvs(); invalidateSettingsCache(); await prisma.$disconnect(); });
@@ -114,6 +128,27 @@ describe("首页 AI 通用查询（query_records 项目表）：开着每行带�
     const 加: Record<string, number> = {};
     for (const r of rows.filter((x) => x["订单金额"] != null)) 加[String(r["订单币种"])] = (加[String(r["订单币种"])] ?? 0) + Number(r["订单金额"]);
     expect(合计).toEqual(加);
+  });
+  it("开着：商机、异常、无合同的行不写订单金额 / 币种 / 来源（异常、无合同带说明），逐行相加仍 = 合计（造数里这三种都有）", async () => {
+    await 切开(true);
+    const rows = await 查项目行(人们.管理员);
+    const 商机 = 找(rows, "对账|商机")!, 异常 = 找(rows, "对账|异常")!, 无合同 = 找(rows, "对账|无合同")!;
+    for (const r of [商机, 异常, 无合同]) {
+      expect(r, "对账三行都要查得到").toBeTruthy();
+      for (const k of ["订单金额", "订单币种", "金额来源"]) expect(r[k], `${String(r["项目名称"])} ${k}`).toBeUndefined();
+    }
+    expect(异常["金额说明"]).toMatch(/异常状态：不计业绩/);
+    expect(无合同["数据来源"]).toMatch(/没有合同的老单：算订单个数，金额不计入合计/);
+    expect(商机["金额说明"]).toBeUndefined();
+    expect(商机["数据来源"]).toBeUndefined();
+    // 多取来判的列不漏进结果（除非本来就是字段表里的列）
+    for (const r of rows) for (const k of ["historyHideAt", "settleAmount", "settleStatus"]) expect(r[k], k).toBeUndefined();
+    const 合计 = ((await 跑("query_records", { 表: "项目", 取: 50 }, 人们.管理员)).data as unknown as { 订单金额合计: Record<string, number> }).订单金额合计;
+    const 加: Record<string, number> = {};
+    for (const r of rows.filter((x) => x["订单金额"] != null)) 加[String(r["订单币种"])] = (加[String(r["订单币种"])] ?? 0) + Number(r["订单金额"]);
+    expect(合计).toEqual(加);
+    // 三行的钱（3341 / 3342 / 3343 / 4452）一个都没进合计
+    expect(合计).toEqual({ USD: 7773 + 7774, CNY: 4443 + 3333 });
   });
   it("开着、只读创建人（市场建的）：自己那行没有订单金额 / 币种 / 来源，钱列全空，查回的数据里找不到任何一个钱数", async () => {
     await 切开(true);
