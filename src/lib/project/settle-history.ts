@@ -1,0 +1,213 @@
+/**
+ * 结算金额·历史迁移（金额第一刀·E 单 1212A-67E，拆单第 5 节）：把上线前订单阶段「预计成交金额」已有值、还没填结算的项目，
+ * 一次性补成结算金额。服务端 / 脚本专用（scripts/ent-settle-history.ts 调这里），读写库，不要进浏览器包。
+ *
+ * 范围（可核的判断，不写死项目 id、不写死条数；期望条数由调用方给，对不上整批不写）：
+ *   阶段 = 订单、没删（deletedAt 空）、预计成交金额 amount > 0、结算状态 settleStatus 空，再排掉「历史成交・无合同」（来源 + 合同金额空，system-created.ts）。
+ * 分三档（都写 结算金额 = amount、结算币种 = 项目币种 currency、来源「历史迁移」、确认人空）：
+ *   已确认      合同金额非空，且与 amount 不同（按两位小数比），且合同币种与项目币种相同（忽略大小写；合同币种空不算相同）。写 settleConfirmedAt = 写入那一刻（67C 撤销确认靠它认「因这次确认才固定」）。
+ *   待确认·币种不同  合同金额非空、与 amount 不同、但合同币种与项目币种不同（或合同币种空）：写待确认，等财务核币种。
+ *   待确认      其余（合同金额与 amount 相同，或没有合同金额）：写待确认，不写确认时刻。
+ * 不碰提成：不写 EntCommission，不触发固定（上线前已固定的提成原样）。待确认的行本来就不固定；已确认的行等补了底价才固定（固定实际提成 的门）。
+ *
+ * 写入：先把改前各列和这次要写的值落成名单（调用方给路径，权限 600，不进仓库），再整批一个事务写；写的当时逐行核「还是空 + amount 没变」，任一行不符整批回滚。
+ * 重跑：已写过的行结算状态不再为空，不在范围里，重跑 = 0 条（期望数也要给 0，否则对不上就停）。
+ * 撤回：只撤「来源仍是历史迁移，且结算各列还和写入时一模一样」的行（置回改前）；财务改过 / 确认过 / 系统管理员撤销过确认的、
+ *   迁移之后固定了提成的、项目已不在的，一律跳过并分类列出，不静默覆盖。每个项目一条 settle-migrate / settle-migrate-revert 留痕（summary「结算-迁移…」）。
+ * 时间一律由调用方传 现在，不在这里取当下时刻。
+ */
+import type { Prisma } from "@/generated/prisma";
+import { 看全部 } from "@/lib/team-scope";
+import { 历史成交无合同来源 } from "./system-created";
+import { 结算状态值 } from "./order-amount";
+import { 结算来源 } from "./settle-words";
+
+export const 迁移动作 = "settle-migrate";
+export const 迁移撤回动作 = "settle-migrate-revert";
+export const 迁移留痕名 = "结算-迁移";
+
+export type 档 = "已确认" | "待确认·币种不同" | "待确认";
+export const 档们: readonly 档[] = ["已确认", "待确认·币种不同", "待确认"];
+
+/** 迁移会动的列（名单里「改前」「写入」都是这一套；时间存 ISO 串） */
+export type 结算列 = {
+  settleAmount: number | null; settleCurrency: string | null; settleStatus: string | null; settleSource: string | null;
+  settleById: string | null; settleAt: string | null; settleConfirmedById: string | null; settleConfirmedAt: string | null;
+  invoicedAmount: number | null;
+};
+const 列名们: (keyof 结算列)[] = ["settleAmount", "settleCurrency", "settleStatus", "settleSource", "settleById", "settleAt", "settleConfirmedById", "settleConfirmedAt", "invoicedAmount"];
+
+export type 名单行 = { id: string; 档: 档; 改前: 结算列; 写入: 结算列; 预计金额: number; 合同金额: number | null };
+export type 名单文件 = { 版本: 1; 批次: string; 依据: string; 写入时刻: string; 期望: 期望数; 档数: Record<档, number>; 行: 名单行[] };
+export type 期望数 = { 总: number; 已确认: number; 币种不同: number; 待确认: number };
+
+type 库 = Pick<Prisma.TransactionClient, "project" | "auditLog" | "entCommission">;
+const 项目选 = {
+  id: true, amount: true, currency: true, contractAmount: true, contractCurrency: true, source: true, phase: true, deletedAt: true,
+  settleAmount: true, settleCurrency: true, settleStatus: true, settleSource: true, settleById: true, settleAt: true, settleConfirmedById: true, settleConfirmedAt: true, invoicedAmount: true,
+} satisfies Prisma.ProjectSelect;
+type 项目行 = Prisma.ProjectGetPayload<{ select: typeof 项目选 }>;
+
+const 两位 = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100;
+const 币同 = (a: string | null | undefined, b: string | null | undefined) => !!a && !!b && a.trim().toUpperCase() === b.trim().toUpperCase();
+const 时串 = (d: Date | null) => (d ? d.toISOString() : null);
+
+/** 这一行落在哪一档（纯判断，范围已确认过才调） */
+export function 分档(p: { amount: number; currency: string; contractAmount: number | null; contractCurrency: string | null }): 档 {
+  if (p.contractAmount == null || 两位(p.contractAmount) === 两位(p.amount)) return "待确认";
+  return 币同(p.contractCurrency, p.currency) ? "已确认" : "待确认·币种不同";
+}
+
+/** 范围条件（订单阶段、没删、预计成交金额 > 0、结算状态空；历史成交・无合同在内存里再排） */
+const 范围where = { phase: "订单", deletedAt: null, amount: { gt: 0 }, settleStatus: null } satisfies Prisma.ProjectWhereInput;
+const 无合同的老单 = (p: 项目行) => p.source === 历史成交无合同来源 && p.contractAmount == null;
+
+/** 范围里的行 + 分档 + 因「历史成交・无合同」被排掉的条数（给出来让人核，不静默） */
+export async function 读范围(db: Pick<Prisma.TransactionClient, "project">): Promise<{ 行: (项目行 & { 档: 档 })[]; 排掉老单: number }> {
+  const 全 = await 看全部(() => db.project.findMany({ where: 范围where, select: 项目选, orderBy: { id: "asc" } }));
+  const 行 = 全.filter((p) => !无合同的老单(p)).map((p) => ({ ...p, 档: 分档(p) }));
+  return { 行, 排掉老单: 全.length - 行.length };
+}
+
+export type 数结果 = { 总: number; 档数: Record<档, number>; 排掉老单: number; /** 已确认档：合同金额合计 − 结算金额合计（同币种才有意义，只报差） */ 已确认档合同减结算: number };
+export function 汇总(行: { 档: 档; amount: number; contractAmount: number | null }[], 排掉老单: number): 数结果 {
+  const 档数: Record<档, number> = { 已确认: 0, "待确认·币种不同": 0, 待确认: 0 };
+  let 差 = 0;
+  for (const r of 行) {
+    档数[r.档] += 1;
+    if (r.档 === "已确认") 差 += (r.contractAmount ?? 0) - r.amount;
+  }
+  return { 总: 行.length, 档数, 排掉老单, 已确认档合同减结算: 两位(差) };
+}
+
+/** 期望数和实际逐项比；全对 = 空数组，否则每项一句话（只有数字） */
+export function 核期望(实: 数结果, 期: 期望数): string[] {
+  const 错: string[] = [];
+  const 比 = (名: string, 该: number, 得: number) => { if (该 !== 得) 错.push(`${名}：期望 ${该}，实际 ${得}`); };
+  比("总数", 期.总, 实.总);
+  比("已确认档", 期.已确认, 实.档数["已确认"]);
+  比("待确认·币种不同档", 期.币种不同, 实.档数["待确认·币种不同"]);
+  比("待确认档", 期.待确认, 实.档数["待确认"]);
+  return 错;
+}
+
+/** 这一行要写的值（现在 = 写入那一刻） */
+export function 要写的(p: { amount: number; currency: string; 档: 档 }, 现在: Date): 结算列 {
+  const 确认 = p.档 === "已确认";
+  return {
+    settleAmount: p.amount, settleCurrency: p.currency, settleStatus: 确认 ? 结算状态值.已确认 : 结算状态值.待确认, settleSource: 结算来源.历史迁移,
+    settleById: null, settleAt: 现在.toISOString(), settleConfirmedById: null, settleConfirmedAt: 确认 ? 现在.toISOString() : null, invoicedAmount: null,
+  };
+}
+const 取列 = (p: 项目行): 结算列 => ({
+  settleAmount: p.settleAmount, settleCurrency: p.settleCurrency, settleStatus: p.settleStatus, settleSource: p.settleSource, settleById: p.settleById,
+  settleAt: 时串(p.settleAt), settleConfirmedById: p.settleConfirmedById, settleConfirmedAt: 时串(p.settleConfirmedAt), invoicedAmount: p.invoicedAmount,
+});
+/** 写入值里 invoicedAmount 不写（迁移不碰已开票金额）：比对时两边都取当前值，所以「写入」里记改前的值 */
+export function 造名单(行: (项目行 & { 档: 档 })[], 现在: Date, 批次: string, 依据: string, 期望: 期望数): 名单文件 {
+  const 汇 = 汇总(行, 0);
+  return {
+    版本: 1, 批次, 依据, 写入时刻: 现在.toISOString(), 期望, 档数: 汇.档数,
+    行: 行.map((p) => {
+      const 前 = 取列(p);
+      return { id: p.id, 档: p.档, 改前: 前, 写入: { ...要写的(p, 现在), invoicedAmount: 前.invoicedAmount }, 预计金额: p.amount, 合同金额: p.contractAmount };
+    }),
+  };
+}
+
+const 同列 = (a: 结算列, b: 结算列) => 列名们.every((k) => a[k] === b[k]);
+const 转库值 = (c: 结算列) => ({
+  settleAmount: c.settleAmount, settleCurrency: c.settleCurrency, settleStatus: c.settleStatus, settleSource: c.settleSource, settleById: c.settleById,
+  settleAt: c.settleAt ? new Date(c.settleAt) : null, settleConfirmedById: c.settleConfirmedById, settleConfirmedAt: c.settleConfirmedAt ? new Date(c.settleConfirmedAt) : null,
+});
+
+export type 操作人 = { id: string; name: string };
+/** 留痕正文前缀由调用方（脚本）按企业版批量写入的统一写法给：加前缀(summary)、加详情(detail) */
+export type 留痕写法 = { 加前缀: (summary: string) => string; 加详情: (detail: Record<string, unknown>, 项目id: string) => Record<string, unknown> };
+
+/**
+ * 整批写：一个事务；每行写的当时核「结算状态还是空、预计金额没变、阶段仍是订单、没删」，任一行不符就抛错，整批回滚、一行不留。
+ * 提成不碰。返回写了几条（= 名单行数）
+ */
+export async function 写入(
+  tx: 库, 名单: 名单文件, 操作: 操作人, 现在: Date, 写法: 留痕写法,
+): Promise<number> {
+  let 写了 = 0;
+  for (const r of 名单.行) {
+    const 改 = await tx.project.updateMany({
+      where: { id: r.id, phase: "订单", deletedAt: null, settleStatus: null, amount: r.预计金额 },
+      data: 转库值(r.写入),
+    });
+    if (改.count !== 1) throw new Error(`写入时发现有一行已变（结算状态不再为空、金额变了或阶段变了），整批回滚：${r.id}`);
+    await tx.auditLog.create({
+      data: {
+        userId: 操作.id, userName: 操作.name, action: 迁移动作, entity: "Project", entityId: r.id, at: 现在,
+        summary: 写法.加前缀(`${迁移留痕名}：历史预计成交金额补成结算金额（${r.档}）`),
+        detail: JSON.stringify(写法.加详情({ 档: r.档, 状态: r.写入.settleStatus, 来源: 结算来源.历史迁移, 确认时刻: r.写入.settleConfirmedAt }, r.id)),
+      },
+    });
+    写了 += 1;
+  }
+  return 写了;
+}
+
+/** 写完回读：库里每行的结算列是否等于名单「写入」；返回不一致的 id */
+export async function 回读(db: Pick<Prisma.TransactionClient, "project">, 名单: 名单文件): Promise<string[]> {
+  const 现 = await 看全部(() => db.project.findMany({ where: { id: { in: 名单.行.map((r) => r.id) } }, select: 项目选 }));
+  const 表 = new Map(现.map((p) => [p.id, p]));
+  return 名单.行.filter((r) => { const p = 表.get(r.id); return !p || !同列(取列(p), r.写入); }).map((r) => r.id);
+}
+
+export type 撤回跳过原因 = "已是改前" | "来源不是历史迁移" | "已被确认或确认被撤销" | "结算值被改过" | "迁移之后固定了提成" | "项目已不在";
+export type 撤回计划 = { 撤: 名单行[]; 跳过: { id: string; 原因: 撤回跳过原因 }[] };
+
+/** 逐行判：能撤 / 跳过（带原因）。不写库 */
+export async function 算撤回(db: Pick<Prisma.TransactionClient, "project" | "entCommission">, 名单: 名单文件): Promise<撤回计划> {
+  const 现 = await 看全部(() => db.project.findMany({ where: { id: { in: 名单.行.map((r) => r.id) }, deletedAt: null }, select: 项目选 }));
+  const 表 = new Map(现.map((p) => [p.id, p]));
+  const 提成 = await 看全部(() => db.entCommission.findMany({ where: { projectId: { in: 名单.行.map((r) => r.id) }, fixedAt: { not: null } }, select: { projectId: true, fixedAt: true } }));
+  const 固定于 = new Map(提成.map((c) => [c.projectId, c.fixedAt!]));
+  const 写入刻 = new Date(名单.写入时刻).getTime();
+  const 撤: 名单行[] = [];
+  const 跳过: 撤回计划["跳过"] = [];
+  for (const r of 名单.行) {
+    const p = 表.get(r.id);
+    if (!p) { 跳过.push({ id: r.id, 原因: "项目已不在" }); continue; }
+    const 现列 = 取列(p);
+    if (同列(现列, r.改前)) { 跳过.push({ id: r.id, 原因: "已是改前" }); continue; }
+    if (现列.settleSource !== 结算来源.历史迁移) { 跳过.push({ id: r.id, 原因: "来源不是历史迁移" }); continue; }
+    if (!同列(现列, r.写入)) {
+      跳过.push({ id: r.id, 原因: 现列.settleStatus !== r.写入.settleStatus || 现列.settleConfirmedAt !== r.写入.settleConfirmedAt ? "已被确认或确认被撤销" : "结算值被改过" });
+      continue;
+    }
+    const 固 = 固定于.get(r.id);
+    if (固 && 固.getTime() >= 写入刻) { 跳过.push({ id: r.id, 原因: "迁移之后固定了提成" }); continue; }
+    撤.push(r);
+  }
+  return { 撤, 跳过 };
+}
+
+/** 撤回：只写计划里「撤」的行；写的当时再核一遍结算列没变（变了整批回滚）。返回撤了几条 */
+export async function 撤回(tx: 库, 计划: 撤回计划, 操作: 操作人, 现在: Date, 写法: 留痕写法): Promise<number> {
+  let 撤了 = 0;
+  for (const r of 计划.撤) {
+    const w = r.写入;
+    const 改 = await tx.project.updateMany({
+      where: {
+        id: r.id, settleSource: 结算来源.历史迁移, settleStatus: w.settleStatus, settleAmount: w.settleAmount, settleCurrency: w.settleCurrency,
+        settleAt: w.settleAt ? new Date(w.settleAt) : null, settleConfirmedAt: w.settleConfirmedAt ? new Date(w.settleConfirmedAt) : null, settleConfirmedById: w.settleConfirmedById, settleById: w.settleById,
+      },
+      data: 转库值(r.改前),
+    });
+    if (改.count !== 1) throw new Error(`撤回时发现有一行已变，整批回滚：${r.id}`);
+    await tx.auditLog.create({
+      data: {
+        userId: 操作.id, userName: 操作.name, action: 迁移撤回动作, entity: "Project", entityId: r.id, at: 现在,
+        summary: 写法.加前缀(`${迁移留痕名}撤回：结算各列回到迁移前（${r.档}）`),
+        detail: JSON.stringify(写法.加详情({ 档: r.档, 回到: "改前" }, r.id)),
+      },
+    });
+    撤了 += 1;
+  }
+  return 撤了;
+}
