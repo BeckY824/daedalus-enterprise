@@ -166,7 +166,8 @@ export async function 给客户建项目(输入: 给客户建项目输入): Prom
     const 客户 = await prisma.customer.findUnique({ where: { id: customerId }, select: { ...显名列, channelId: true } });
     if (!客户) return { ok: false, error: "这位客户已经不在了（或你看不到），刷新看看" };
     // 兼教练已加入该客户项目组的，建项目按项目组员放行（P-教练-26）
-    if ((await 同事的客户(defaultClient, customerId)) && !(await 教练可建项目(defaultClient, customerId))) return { ok: false, error: await 只读话(defaultClient) };
+    const 教练建 = (await 同事的客户(defaultClient, customerId)) && (await 教练可建项目(defaultClient, customerId));
+    if ((await 同事的客户(defaultClient, customerId)) && !教练建) return { ok: false, error: await 只读话(defaultClient) };
     // 11-05：公海里的客户不能直接建项目，先领取（建了项目客户还挂在公海、负责人还是空，见 V3.5.1 P-公海-08）
     if (await prisma.customerPool.findUnique({ where: { customerId }, select: { customerId: true } })) return { ok: false, error: 公海客户先领取话 };
 
@@ -274,7 +275,10 @@ export async function 给客户建项目(输入: 给客户建项目输入): Prom
     // 算转客户的：换负责人之前钉住老签约（事务外，它用全局连接）
     if (市场转客户) await 钉住老签约();
     // 持有上限（M-公海-18）：指派给别人时核，和建在同一个事务里（11-11），超了整笔回滚、项目没建
-    const 建 = await 整批或不做(() => prisma.$transaction(async (tx) => {
+    // 兼教练放行的这一件：建项目连带的首条沟通、最近跟进、客户状态重算也落在这位同事的客户上，数据层按「同事客户下只放项目」会拦首条沟通，
+    // 所以只在这一条路径、前面的角色 / 只读 / 公海 / 已入组核对都过了之后，整个事务放开范围（和 转客户给销售 同一种用法）；改客户、联系人、待办、沟通、转让别的入口不走这里，照拦
+    const 放 = <T,>(f: () => Promise<T>): Promise<T> => (教练建 ? 看全部(f) : f());
+    const 建 = await 整批或不做(() => 放(() => prisma.$transaction(async (tx) => {
       // 事务里再判一次；转走后我可能就看不到这位客户了，这一段放开范围（同 分项目给）
       const 现客户 = 指定给别人 ? await 读客户(tx) : null;
       const 转这位 = !!现客户 && 算市场转客户(org, 现客户, 项目.ownerId);
@@ -324,7 +328,7 @@ export async function 给客户建项目(输入: 给客户建项目输入): Prom
       // 企业版客户状态跟着项目算：多了一个项目（没项目的客户从空变潜在）
       await 看全部(() => 跟着项目重算(tx, 状态开, [customerId]));
       return { projectId: p.id, followUpId: f.id, 留下, 同事待分配: 转?.同事待分配 ?? [] };
-    }));
+    })));
     if (!建.ok) return { ok: false, error: 建.超 };
     const { projectId, followUpId, 留下, 同事待分配 } = 建.值;
 

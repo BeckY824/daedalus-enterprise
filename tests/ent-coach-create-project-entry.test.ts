@@ -61,6 +61,7 @@ describe("兼教练在已入组客户下建项目：真入口 给客户建项目
     expect(r.ok, JSON.stringify(r)).toBe(true);
     if (!r.ok) return;
     expect((await prisma.project.findUniqueOrThrow({ where: { id: r.projectId } })).ownerId).toBe(兼);
+    expect(await prisma.followUpProject.count({ where: { projectId: r.projectId } })).toBe(1); // 建项目带出的首条沟通一并落
     expect(await 以谁的身份(兼, () => 教练可建项目(defaultClient, 进组客))).toBe(true);
     const 拦 = async (f: () => Promise<unknown>) => { try { await f(); return "放行"; } catch (e) { return (e as { code?: string }).code === "CRM_READONLY" ? "拦" : "别的错"; } };
     expect(await 以谁的身份(兼, () => 拦(() => prisma.task.create({ data: { title: "x", customerId: 进组客, ownerId: 兼 } })))).toBe("拦");
