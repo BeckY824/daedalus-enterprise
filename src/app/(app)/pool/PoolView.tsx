@@ -43,7 +43,6 @@ import { 带走说法, 转走项目说法, type 转走项目预览 } from "@/lib
 import { 同事项目列表, 转走项目列表 } from "../customers/useCarryConfirm";
 import { 公海规则, 原负责人不能领回提示, 项目不能单独领提示, 无效客户不能领短话, 并入无效说明 } from "@/lib/enterprise/pool-rules";
 import { 导入未沟通小标, 公海属性们, 快捷们, 默认排序, 多次退回起, 没原因, 入池类叫法, type 公海行, type 公海属性, type 快捷 } from "@/lib/enterprise/unified-pool";
-import { 取同线可选人 } from "../customers/pick-actions";
 import { 领取, 分配公海, 撤销公海, type 公海结果 } from "../customers/pool-actions";
 import { 确认条行们 } from "@/lib/enterprise/pool-ask-rows";
 import { 需附件的无效原因 } from "@/lib/enterprise/invalid-attach-texts";
@@ -51,6 +50,8 @@ import { 标无效客户, 恢复有效客户, 分配公海项目, 撤销公海�
 import FilterSelect from "@/components/FilterSelect";
 
 type Props = {
+  /** 1212A-70c：服务端动作，分配框打开时取这批对象同线能接的人（page 传下来；没给 = 不筛） */
+  取同线可选人?: (范围: { 客户?: string[]; 项目?: string[] }) => Promise<{ 可选: string[] | null; 话: string | null }>;
   行: 公海行[];
   总数: number;
   /** 总数里几位客户（客户行）、几个项目（线索公海项目行）：页脚写清单位（审核 11-18 统计 P2-2）；没给照旧「共 N 条」 */
@@ -187,7 +188,7 @@ function ResultNote({ 文案, 没领到, 关 }: { 文案: string; 没领到: 没
   );
 }
 
-export default function PoolView({ 行, 总数, 分项, 当前页, pageSize, 快捷数, 属性数, 截断, 库里有, 隐藏历史数, filters, 渠道筛选项, 能标无效, 能恢复, 能分配, 别线ids = [], users, 候选信息 = {}, 无效原因选项 = [], 转走预览, 持有, 只读 = false, 三态开 = false, 号码不全数 = null, 能看小标 = false, 能看退回记录 = false }: Props) {
+export default function PoolView({ 取同线可选人, 行, 总数, 分项, 当前页, pageSize, 快捷数, 属性数, 截断, 库里有, 隐藏历史数, filters, 渠道筛选项, 能标无效, 能恢复, 能分配, 别线ids = [], users, 候选信息 = {}, 无效原因选项 = [], 转走预览, 持有, 只读 = false, 三态开 = false, 号码不全数 = null, 能看小标 = false, 能看退回记录 = false }: Props) {
   const 别线 = new Set(别线ids);
   const router = useRouter();
   /*
@@ -279,7 +280,7 @@ export default function PoolView({ 行, 总数, 分项, 当前页, pageSize, 快
   const [结果, set结果] = useState<{ 文案: string; 没领到: 没到[] } | null>(null);
   /** 选人框：分给谁（单个 / 批量） */
   const [选人, set选人] = useState<{ 们: 公海行[]; 批: boolean; 完?: () => void } | null>(null);
-  const 取同线可选 = useCallback(() => 取同线可选人({ 客户: (选人?.们 ?? []).filter((r) => r.种 === "客户").map((r) => r.customerId), 项目: (选人?.们 ?? []).filter((r) => r.种 === "项目" && r.projectId).map((r) => r.projectId!) }), [选人]);
+  const 取同线可选 = useCallback(() => !取同线可选人 ? Promise.resolve(null) : 取同线可选人({ 客户: (选人?.们 ?? []).filter((r) => r.种 === "客户").map((r) => r.customerId), 项目: (选人?.们 ?? []).filter((r) => r.种 === "项目" && r.projectId).map((r) => r.projectId!) }), [取同线可选人, 选人]);
   /** 批量领取：选择条原地变确认（原型 pool.batch）。存的是那一批勾选的键，勾选变了就回到平时 */
   const [批问, set批问] = useState<string | null>(null);
   const [批忙, set批忙] = useState(false);

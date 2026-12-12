@@ -11,6 +11,7 @@ import { 退回记录范围 } from "@/lib/enterprise/release-cap";
 import { 读公海页 } from "@/lib/enterprise/unified-pool-db";
 import { 渠道筛选选项 } from "@/lib/enterprise/channel-options";
 import { 公海分配候选 } from "@/lib/owners";
+import { 取同线可选人 } from "../customers/pick-actions";
 import { 持有数, 各人持有数 } from "@/lib/project/db";
 import { 可选项 } from "@/lib/enterprise/dict";
 import { 持有上限of } from "@/lib/project/org-rules";
@@ -91,6 +92,7 @@ export default async function PoolPage({
   const 带去 = <T extends { 种: string; projectId: string | null }>(r: T): T => (r.种 === "项目" && r.projectId && 链.has(r.projectId) ? { ...r, 项目去: 链.get(r.projectId) } : r);
   return (
     <PoolView
+      取同线可选人={能分配 ? 取同线可选人 : undefined}
       {...d}
       行={d.行.map((r) => (r.子 ? { ...r, 子: r.子.map(带去) } : 带去(r)))}
       pageSize={pageSize}
