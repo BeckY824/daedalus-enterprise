@@ -18,7 +18,7 @@ import { deactivateUser } from "../../settings/actions";
 import { 撤回交接, 改接手人 } from "../../customers/handover-actions";
 import { 交接客户 as 交客户, 交接项目 as 交项目, 交接全部, 交接平均 } from "./actions";
 import { 平均分配带冷却 } from "@/lib/enterprise/handover-average";
-import { 业务线取值, 筛中, 筛选了, type 交接筛选, type 筛选键 } from "@/lib/enterprise/handover-filter";
+import { 业务线中, 业务线取值, 筛中, 筛选了, type 业务线值, type 交接筛选, type 筛选键 } from "@/lib/enterprise/handover-filter";
 import { 超了, 交接沉默筛选天数 } from "@/lib/enterprise/handover-silence-pure";
 import { 企业客户级别 } from "@/lib/enterprise/customer-v2";
 import FilterSelect from "@/components/FilterSelect";
@@ -153,7 +153,7 @@ function PersonCard({ p, 候选: 候选全, 同线, 平均候选, 冷却, 项目
   const [筛, set筛] = useState<交接筛选>({});
   const 筛着 = 筛选了(筛);
   /** 筛出的客户（没筛 = 全部）；业务线用服务端算好的对象线（说不清 = 未标） */
-  const 筛出 = 筛着 ? p.客户.filter((c) => 筛中({ ...c, 业务线: 同线?.行线[`c:${c.id}`] ?? null }, 筛)) : p.客户;
+  const 筛出 = 筛着 ? p.客户.filter((c) => 筛中(c, 筛) && 业务线中(同线?.行线[`c:${c.id}`], 筛)) : p.客户;
   /** 1212A-70ui：筛着时「全部交给」只交筛出的客户（项目不动），候选人只按筛出的客户算；没筛按名下全部（客户 + 项目） */
   const 整包候选 = ((): { 人们: 人[]; 话?: string } => {
     if (!同线) return { 人们: 候选全 };
@@ -297,7 +297,6 @@ function PersonCard({ p, 候选: 候选全, 同线, 平均候选, 冷却, 项目
   const 不动数 = p.其余.线索 + p.其余.渠道 + p.其余.主渠道 + p.其余.待办 + p.项目.length;
   const 不动话 = 筛着 && 不动数 > 0 ? `线索 / 渠道 / 别人${b.customer}上的 ${不动数} 条这次不动，清空筛选后用「全部交给」一起交` : "";
   const 筛项 = (k: 筛选键): string[] => {
-    if (k === "业务线") return [...业务线取值];
     const 值 = k === "级别" ? 企业客户级别.filter((l) => p.客户.some((c) => c.级别 === l)) : [...new Set(p.客户.map((c) => c[k]).filter((x): x is string => !!x))].sort((a, z) => a.localeCompare(z, "zh-Hans-CN"));
     return [...new Set([...值, ...(筛[k] ?? [])])];
   };
@@ -386,12 +385,18 @@ function PersonCard({ p, 候选: 候选全, 同线, 平均候选, 冷却, 项目
       )}
       {p.客户.length > 0 && (
         <div className="ls-ho-filter" role="group" aria-label={`筛选${b.customer}`}>
-          {(同线 ? ["国家", "省", "市", "区", "级别", "业务线"] as const : ["国家", "省", "市", "区", "级别"] as const).map((k) => (
+          {(["国家", "省", "市", "区", "级别"] as const).map((k) => (
             <FilterSelect<string[]> key={k} mode="multiple" allowClear maxTagCount="responsive" className="ls-ho-filter-s" aria-label={k === "级别" ? `${b.customer}级别` : k}
-              placeholder={`全部${k === "级别" ? "级别" : k}`}
+              placeholder={k === "级别" ? "全部级别" : `全部${k === "国家" ? "国家" : k === "省" ? "省" : k === "市" ? "市" : "区"}`}
               value={筛[k] ?? []} onChange={(v) => set筛((m) => ({ ...m, [k]: v }))}
               options={筛项(k).map((x) => ({ value: x, label: x }))} />
           ))}
+          {/* 1212A-70ui：业务线单选（内贸 / 外贸 / 未标）；按它筛后「全部交给」「平均移交」只动筛出的、接手人只列这条线的 */}
+          {同线 && (
+            <FilterSelect<业务线值 | undefined> allowClear className="ls-ho-filter-s" aria-label="业务线" placeholder="全部业务线"
+              value={筛.业务线} onChange={(v) => set筛((m) => { const { 业务线: _旧, ...余 } = m; return v ? { ...余, 业务线: v } : 余; })}
+              options={业务线取值.map((x) => ({ value: x, label: x }))} />
+          )}
           <Button className="ls-ho-filter-clear" disabled={!筛着} onClick={() => set筛({})}>清空筛选</Button>
         </div>
       )}

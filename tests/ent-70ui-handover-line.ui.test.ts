@@ -96,7 +96,7 @@ it("按业务线筛内贸：全部交给只列内贸的人、按钮写筛出 2 �
     const 弹 = page.locator(".ant-modal:visible");
     await 弹.waitFor();
     await 弹.getByRole("button", { name: "全部交给" }).click();
-    await expect.poll(() => 调(page)).toEqual([["交接全部", "a", "x", { 业务线: ["内贸"] }]]);
+    await expect.poll(() => 调(page)).toEqual([["交接全部", "a", "x", { 业务线: "内贸" }]]);
     expect(errors).toEqual([]);
   } finally { await page.close(); }
 }, 60_000);
@@ -111,12 +111,12 @@ it("按业务线筛外贸后平均移交：只有外贸的人参与，交上去�
     await 框.waitFor();
     expect(await 框.locator(".ls-ho-avg-row").allInnerTexts()).toEqual(["接手丙：2 位客户"]);
     await 框.getByRole("button", { name: /^(交给 TA|平均移交)/ }).click();
-    await expect.poll(() => 调(page)).toEqual([["交接平均", "a", ["z"], [], { 业务线: ["外贸"] }]]);
+    await expect.poll(() => 调(page)).toEqual([["交接平均", "a", ["z"], [], { 业务线: "外贸" }]]);
     expect(errors).toEqual([]);
   } finally { await page.close(); }
 }, 60_000);
 
-it("筛「未标」：只剩没标线的 1 位，候选不按线筛；筛内贸 + 外贸两项一起选回到两条线都有，下拉又空并写各几位", async () => {
+it("筛「未标」：只剩没标线的 1 位，候选不按线筛；换成「内贸」「外贸」是单选，不会同时选两条；清空筛选后回到两条线都有，下拉又空并写各几位", async () => {
   const { page, errors } = await 开(1280, 有候选);
   try {
     await page.locator(".ant-table-tbody tr.ant-table-row").first().waitFor();
@@ -125,8 +125,11 @@ it("筛「未标」：只剩没标线的 1 位，候选不按线筛；筛内贸 
     await 顶选(page).click();
     expect(await 下拉项(page)).toEqual(["接手甲", "接手乙", "接手丙"]);
     await page.keyboard.press("Escape");
-    await 选业务线(page, "内贸");
+    await expect.poll(() => page.locator(".ant-select-dropdown:visible").count()).toBe(0);
     await 选业务线(page, "外贸");
+    expect(await page.locator(".ant-table-tbody tr.ant-table-row").count()).toBe(2);
+    await page.getByRole("button", { name: "清空筛选" }).click();
+    expect(await page.locator(".ant-table-tbody tr.ant-table-row").count()).toBe(5);
     await 顶选(page).click();
     await page.locator(".ant-select-dropdown:visible").getByText("这批里内贸 2 位、外贸 2 位，请先按业务线筛，再分两次交").waitFor();
     expect(errors).toEqual([]);
