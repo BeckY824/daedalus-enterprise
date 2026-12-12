@@ -627,12 +627,35 @@ describe("裁定人按当前组织重算（审查 M3，口径 A2 / B1）", () =>
     await prisma.entMember.update({ where: { userId: 线总管.id }, data: { line: "外贸" } });
     const a = await 客户(销售.id, { bizLine: "内贸" });
     当(组长);
-    // 1212A-70h：旧断言「转给唯一的系统管理员，成功」并接着测「本人接手、本人裁定」；新规则（E-1246：接手人没设业务线也拒，系统管理员也不例外）
-    // 下，没设线的系统管理员接不了有线的客户 → 拒、客户不动、不写异议行。「本人接手本人裁定」这条路径现在没有入口能走到（待总控定：要不要保留 / 怎么造），这里只钉被拒
+    // 1212A-70：新规则（E-1246：接手人没设业务线也拒，系统管理员也不例外）下，没设线的系统管理员接不了有线的客户 → 直接转给他被拒，客户不动、不写异议行
     const 转 = await assignSalesOwner([a.id], 老板.id, null, undefined, { 说明: "转给唯一的管理员" });
     expect(转).toMatchObject({ ok: false, error: expect.stringContaining("接手人还没设业务线") });
     expect((await prisma.customer.findUniqueOrThrow({ where: { id: a.id } })).salesOwnerId).toBe(销售.id);
     expect(await 行们()).toHaveLength(0);
+    // 「本人接手、本人裁定」现在没有入口能走到（存量数据里的接手人可能是没设线的系统管理员）：先正常转给同线接手人，再直接改库把接手人造成唯一系统管理员，保留原来的覆盖
+    expect(await assignSalesOwner([a.id], 接手.id, null, undefined, { 说明: "转给唯一的管理员" })).toMatchObject({ ok: true });
+    const 行0 = (await 行们()).find((r) => r.kind === "客户")!;
+    await prisma.entTransferObjection.update({ where: { id: 行0.id }, data: { toOwnerId: 老板.id } });
+    await prisma.customerOwnerLog.updateMany({ where: { id: 行0.ownerLogId ?? "" }, data: { toOwnerId: 老板.id } });
+    await prisma.customer.update({ where: { id: a.id }, data: { salesOwnerId: 老板.id } });
+    const 行 = (await 行们()).find((r) => r.kind === "客户")!;
+    await 提(行, 销售);
+    const 待 = await 待我裁定(老板.id);
+    expect(待).toHaveLength(1);
+    expect(待[0]).toMatchObject({ 本人接手: true, 能裁: true });
+    expect(待[0].本人发起).toBeUndefined();
+    当(老板);
+    expect(await 裁定(老板, 行.id, "维持", "本人接手的")).toMatchObject({ ok: true });
+    const 审 = await prisma.auditLog.findMany({ where: { entityId: a.id } });
+    expect(审.some((x) => x.summary.includes("本人接手、本人裁定"))).toBe(true);
+    const 详 = JSON.parse(审.find((x) => x.summary.startsWith("转让异议裁定") && x.summary.includes("本人接手、本人裁定"))!.detail as string);
+    expect(详).toMatchObject({ 类型: "本人接手", 本人接手: true, 本人裁定: true });
+    // 进特殊裁定台账：类型写「本人接手」，裁定人 = 接手人，时间是北京时间字符串
+    const { 特殊裁定台账 } = await import("@/lib/enterprise/objection-judge");
+    const 台 = await 特殊裁定台账(老板.id);
+    expect(台).toHaveLength(1);
+    expect(台[0]).toMatchObject({ id: 行.id, 类型: "本人接手", 裁定人: 老板.name, 接手人: 老板.name, 结果: "维持" });
+    expect(台[0].裁定于).toMatch(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/);
   });
 
   it("全部待裁定每行带「能裁」：发起人是系统管理员、还有别的系统管理员可裁时，发起人那行不能裁（页上不出维持 / 撤回），别的系统管理员能裁", async () => {

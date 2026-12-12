@@ -139,12 +139,22 @@ describe("新建客户（只建客户）：市场成员选项目分配方式", (
     expect([p.ownerId, p.bizLine, p.assignDir]).toEqual([丙, "外贸", "外贸"]);
   });
 
-  it("F-063 交了手选方向（老草稿）：手选方向优先于业务线", async () => {
+  it("F-063 交了手选方向（老草稿）、方向和客户标的业务线相反：拒，什么都不写，提示写明原因（1212A-70：手选相反要拒，取代旧的「手选方向优先于业务线」）", async () => {
+    const 前 = { 客户: await prisma.customer.count(), 项目: await prisma.project.count(), 记录: await prisma.entLeadAssign.count() };
     const r = await 建档只建客户(只建(市场, { 分配方式: 1, 分配方向: "外贸" }, { 企业资料: { bizLine: "内贸" } }));
+    expect(r.ok).toBe(false);
+    expect((r as { error: string }).error).toContain("这位客户标的是内贸线，分配方向不能选外贸");
+    expect(await prisma.customer.count()).toBe(前.客户);
+    expect(await prisma.project.count()).toBe(前.项目);
+    expect(await prisma.entLeadAssign.count()).toBe(前.记录);
+  });
+
+  it("F-063 交了手选方向（老草稿）、方向和客户标的业务线相符：照旧能建，分给手选方向那条线的人", async () => {
+    const r = await 建档只建客户(只建(市场, { 分配方式: 1, 分配方向: "外贸" }, { 企业资料: { bizLine: "外贸" } }));
     expect(r.ok, r.ok ? "" : (r as { error: string }).error).toBe(true);
     if (!r.ok) return;
     const p = await 培育of(r.customerId);
-    expect([p.ownerId, p.assignDir]).toEqual([丙, "外贸"]);
+    expect([p.ownerId, p.customer.salesOwnerId, p.bizLine, p.assignDir]).toEqual([丙, 丙, "外贸", "外贸"]);
   });
 
   it("F-063 业务线是「暂不分配」：不当方向，建好后仍按 区域 → 电话 → 本人事业部 现算（大陆手机 → 内贸乙）", async () => {
