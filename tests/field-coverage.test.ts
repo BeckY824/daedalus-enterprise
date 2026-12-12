@@ -179,6 +179,7 @@ const 派生: Record<string, Record<string, string>> = {
     byUserId: "点分配的那个人，当前登录账号",
     counted: "算不算进当月配额，按线索种类和设置算出来",
     month: "分配那一刻的年月，按业务钟算（企业版北京时间），每月清零靠它",
+    slot: "分配那一刻属于日常 / 夜间 / 休息日，按公司日历和免打扰设定现算后记下（assign-slot.ts），不让人填",
     projectId: "分的是哪个项目（企业版新线索=项目的线索阶段），从被分的那条项目上来",
   },
   EntLeadQuota: { setById: "最后改配额的人，当前登录账号" },

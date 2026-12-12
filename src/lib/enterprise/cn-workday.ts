@@ -136,6 +136,16 @@ export function 规整免打扰(v: unknown, 开关?: unknown): 免打扰设定 {
 }
 export const 设免打扰 = (v: unknown, 开关?: unknown): void => { 免打扰现 = 规整免打扰(v, 开关); };
 export const 读免打扰 = (): 免打扰设定 => 免打扰现;
+
+/** 北京时间夜里（免打扰 [起, 止) 点，开关关 = 没有夜里）；周末、节假日不归它管。原在 reply-overdue.ts，分配时段（assign-slot.ts）也要用，搬到这里 */
+export function 在夜里(t: Date): boolean {
+  const { 开着, 起, 止 } = 读免打扰();
+  if (!开着) return false; // E-978 1A：开关关 = 夜里也照常计时，全天 24 小时一样（周末、节假日不归开关管，见 不执行）
+  const 墙 = new Date(t.getTime() + 京偏);
+  const h = 墙.getUTCHours() + 墙.getUTCMinutes() / 60; // 止 可以是半点（默认 08:30 = 8.5）
+  return 起 > 止 ? h >= 起 || h < 止 : h >= 起 && h < 止;
+}
+
 let 公司放假 = new Set<string>();
 let 公司补班 = new Set<string>();
 let 上次读 = 0;

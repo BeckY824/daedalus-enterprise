@@ -1,4 +1,6 @@
 import type { Prisma } from "@/generated/prisma";
+import { 时段of } from "./assign-slot";
+import { 接收现在 } from "./receive-clock";
 import { 本月已分, 配额of, 满了, 月份 } from "@/lib/enterprise/lead-assign";
 
 /**
@@ -51,7 +53,7 @@ export async function 记恢复分配(
     if (满了(已分, 配额)) return `他这个月已经分了 ${已分} 条，配额 ${配额} 条，分满了：找他的上级调配额，或者分给别人`;
   }
   const 行 = await tx.entLeadAssign.create({
-    data: { projectId: a.projectId, toUserId: a.给, fromUserId: a.原, byUserId: a.操作人, line: null, kind: "营销", counted: true, month: 月, way: a.way },
+    data: { projectId: a.projectId, toUserId: a.给, fromUserId: a.原, byUserId: a.操作人, line: null, kind: "营销", counted: true, month: 月, way: a.way, slot: 时段of(接收现在()) },
   });
   if (出参) 出参.行id = 行.id;
   return null;

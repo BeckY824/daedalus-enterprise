@@ -153,7 +153,7 @@ import { 链表统计保鲜 } from "./reply-overdue-stats";
 import { 读组织于 } from "./org";
 import { 是市场成员of, 直属上级of, 离职直属上级, 管理员类别们of, type 组织 } from "./org-core";
 import { 只留销售 } from "./assign-line";
-import { 是工作日, 北京日, 北京时刻话, 下一天, 前一天, 刷新公司自定日, 读免打扰 } from "./cn-workday";
+import { 是工作日, 北京日, 北京时刻话, 下一天, 前一天, 刷新公司自定日, 读免打扰, 在夜里 } from "./cn-workday";
 import { 攒已记, type 汇总种 } from "./digest-round";
 import { 记夜扫结果 } from "@/lib/telemetry/job-error";
 
@@ -242,13 +242,8 @@ const 京偏 = 8 * 3_600_000;
  * 北京时间夜里不执行：[起, 止) 点（默认 22:00–08:30，可配）；周末、法定节假日整天不执行（见 不执行）。落在这些时段的一步不顺延着执行，
  * 而是在下一个工作日的 止 点（08:30）从头重新计时（11-22，见文件头规则 1）
  */
-export function 在夜里(t: Date): boolean {
-  const { 开着, 起, 止 } = 读免打扰();
-  if (!开着) return false; // E-978 1A：开关关 = 夜里也照常计时，全天 24 小时一样（周末、节假日不归开关管，见 不执行）
-  const 墙 = new Date(t.getTime() + 京偏);
-  const h = 墙.getUTCHours() + 墙.getUTCMinutes() / 60; // 止 可以是半点（默认 08:30 = 8.5）
-  return 起 > 止 ? h >= 起 || h < 止 : h >= 起 && h < 止;
-}
+// 在夜里 搬到 cn-workday.ts（分配时段 assign-slot.ts 也要用，不能引 reply-overdue）；这里原样再导出，老引用不变
+export { 在夜里 };
 
 /** E-978 4A：约了回复时间、计时起点 = 约定基准（被指定的那一位）、且这个基准落在夜里的，夜里照常提醒、收回；其余按免打扰走 */
 export function 被指定者照常(p: { 按分配: boolean }, since: Date, 基: Date): boolean {

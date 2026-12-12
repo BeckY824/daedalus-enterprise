@@ -1195,7 +1195,7 @@ export async function 查重领取(类型: string, 值: string, 沟通: 查重�
           算数 = 候.查满 && !挂.公海 && !补位id;
           带出 = 出.公海项目.filter((x) => x !== 项目id).length;
           const 记 = await tx.entLeadAssign.create({
-            data: { projectId: 项目id, toUserId: 谁, fromUserId: 原负责人, byUserId: me.id, line: 候.向.线, kind: "营销", counted: 算数, month: 候.月, way },
+            data: { projectId: 项目id, toUserId: 谁, fromUserId: 原负责人, byUserId: me.id, line: 候.向.线, kind: "营销", counted: 算数, month: 候.月, way, slot: 底.时段 },
             select: { id: true },
           });
           // 判无效补发：标这个待补用在这条分配上（同 assign-actions 分项目给）
