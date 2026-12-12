@@ -185,7 +185,7 @@ export async function 填结算(me: 结算操作人, projectId: string, 填: 结
         ...(值.已开票金额 !== undefined ? { invoicedAmount: 值.已开票金额 } : {}),
       },
     });
-    if (要改底价 && (!c || c.basePrice !== (值.底价 ?? null) || 底价币种变)) {
+    if (要改底价 && (c ? c.basePrice !== (值.底价 ?? null) || 底价币种变 : 值.底价 != null)) {
       await tx.entCommission.upsert({
         where: { projectId: p.id },
         create: { projectId: p.id, basePrice: 值.底价 ?? null, basePriceCurrency: 值.底价 == null ? null : 值.币种, updatedById: me.id },
