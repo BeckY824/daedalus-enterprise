@@ -962,7 +962,7 @@ export async function 读项目列表(
     const 遮们 = await 展开金额遮(仅创, 剩.map((r) => r.id));
     for (const 原 of 剩) {
       const r = 带细分(原, 分);
-      const 钱 = 遮们.has(r.id) ? { 数: 0, 币种: 合计金额(r, 开).币种 } : 合计金额(r, 开);
+      const 钱 = 遮们.has(r.id) ? { 数: 0, 币种: 开 ? r.currency : 合计金额(r, 开).币种 } : 合计金额(r, 开);
       const k2 = JSON.stringify([r.phase, r.node, r.result, 钱.币种, r.细分 ?? ""]);
       const g = 组.get(k2) ?? { phase: r.phase, node: r.node, result: r.result, currency: 钱.币种, amount: 0, 数: 0, 待核: 0, ...(r.细分 ? { 细分: r.细分 } : {}) };
       g.amount += 钱.数;
@@ -982,7 +982,7 @@ export async function 读项目列表(
     const 组 = new Map<string, 看板合计组>();
     const 遮们 = await 展开金额遮(仅创, 全.map((r) => r.id));
     for (const r of 全) {
-      const 钱 = 遮们.has(r.id) ? { 数: 0, 币种: 合计金额(r, 开).币种 } : 合计金额(r, 开);
+      const 钱 = 遮们.has(r.id) ? { 数: 0, 币种: 开 ? r.currency : 合计金额(r, 开).币种 } : 合计金额(r, 开);
       const k = JSON.stringify([r.phase, r.node, r.result, 钱.币种]);
       const g = 组.get(k) ?? { phase: r.phase, node: r.node, result: r.result, currency: 钱.币种, amount: 0, 数: 0, 待核: 0 };
       g.amount += 钱.数;
