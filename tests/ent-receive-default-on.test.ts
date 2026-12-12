@@ -182,7 +182,7 @@ describe("脚本 ent-recv-weekend-default.cjs（老成员显式存成关）", ()
   });
   it("--operator 无效时先拒，不留回滚文件、重试不被「文件已存在」拦", () => {
     const 回 = path.join(目录, "r.json");
-    expect(跑([库, "--before", 线, "--apply", "--expect", "3", "--rollback", 回], { CONFIRM: "yes" }).status).toBe(2);
+    expect(跑([库, "--before", 线, "--apply", "--expect", "3", "--rollback", 回], { CONFIRM: "yes" }).status).toBe(1);
     expect(fs.existsSync(回)).toBe(false);
     expect(跑([库, "--before", 线, "--apply", "--expect", "3", "--rollback", 回, "--operator", "操作人"], { CONFIRM: "yes" }).status).toBe(0);
   });
