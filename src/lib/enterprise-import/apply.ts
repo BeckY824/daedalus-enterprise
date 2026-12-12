@@ -820,7 +820,7 @@ async function 新建(tx: Tx, 现: 现场, w: 待写): Promise<结果> {
   const v = await 落值(tx, 现, w, null, null);
   const 创建人 = w.创建人 && 现.可任.has(w.创建人) ? w.创建人 : undefined;
   // 1212A-70（E-1246-回）：导入按表里的负责人判——销售、销售管理、条线总管理名下不能新建别线的客户 / 项目（这批的业务线是暂不分配 / 同线 / 占位账号的不拦）
-  if (企业版() && 现.业务线) {
+  if (现.业务线) {
     const 负责 = w.实体 === "customer" ? 串(v.salesOwnerId ?? null) : (w.实体 === "opportunity" || w.实体 === "lead") && 现.项目 ? 串(v.ownerId ?? null) : null;
     const 别线 = 负责 ? await 导入新建别线问题(负责, 现.业务线, w.实体 === "customer" ? "客户" : "项目") : null;
     if (别线) throw new 写不进(别线);

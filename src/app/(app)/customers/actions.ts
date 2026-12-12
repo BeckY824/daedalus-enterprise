@@ -759,11 +759,11 @@ export async function saveCustomer(input: CustomerInput, 接着?: unknown, 入�
   if (!salesOwnerId) return { ok: false, error: "请选择销售负责人" };
   // 1212A-70（E-1246-回）：销售、销售管理、条线总管理不能新建别线的客户（自己负责自己建的也一样；「暂不分配」不拦）
   // 编辑里把名下客户的业务线改成别线（含从暂不分配改过去）：同样不行，找系统管理员（没交这一格的入口不进来）
-  if (改前 && 企业版() && 企资料.bizLine !== undefined) {
+  if (改前 && 企资料.bizLine !== undefined) {
     const 改线 = await 改成别线问题(me.id, { bizLine: 改前.bizLine, ownerId: 改前.salesOwnerId }, 企资料.bizLine, "客户");
     if (改线) return { ok: false, error: 改线 };
   }
-  if (!改前 && 企业版()) { const 别线 = await 新建别线问题(me.id, 企资料.bizLine, "客户"); if (别线) return { ok: false, error: 别线 }; }
+  if (!改前) { const 别线 = await 新建别线问题(me.id, 企资料.bizLine, "客户"); if (别线) return { ok: false, error: 别线 }; }
   // 换了负责人才查（老客户挂在没角色的人名下，改别的字段不拦）。11-03 完成度 D3-9
   if (salesOwnerId !== 改前?.salesOwnerId) {
     // 编辑换负责人、新建给别人 = 接收，回收暂停的人也挡（Even：暂停接收新的分配和转让）；新建给自己不挡

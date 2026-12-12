@@ -260,7 +260,7 @@ export async function 建档向导(输入: 建档向导输入) {
       }
     }
     // 1212A-70（E-1246-回）：销售、销售管理、条线总管理不能新建别线的客户 / 项目（客户线、项目线都判；没选线时自动带的线也是判的这一个值）
-    if (企业版()) {
+    {
       const 别线 = (await 新建别线问题(me.id, input.客户.企业资料?.bizLine, "客户")) ?? (好.企业 ? await 新建别线问题(me.id, 好.企业.业务线, "项目") : null);
       if (别线) return { ok: false as const, error: 别线 };
     }
@@ -500,7 +500,7 @@ async function 只建客户写(me: Awaited<ReturnType<typeof requireUser>>, 输�
     if (渠道不行) return { ok: false as const, error: 渠道不行 === "停用" ? "这个渠道不存在或已停用，换一个" : 渠道不行 };
   }
   // 1212A-70（E-1246-回）：只建客户也不能建别线的客户（客户业务线 = 这一页选的）
-  if (企) { const 别线 = await 新建别线问题(me.id, 客户.企业资料?.bizLine, "客户"); if (别线) return { ok: false as const, error: 别线 }; }
+  { const 别线 = await 新建别线问题(me.id, 客户.企业资料?.bizLine, "客户"); if (别线) return { ok: false as const, error: 别线 }; }
   // 绕过口：开关开着的市场成员（项目模式下）没选项目分配方式就交上来 = 没判，直接拒（同 saveCustomer 新建口）
   if (企 && (await 开着()) && !(客户.项目分配 && typeof 客户.项目分配 === "object")) {
     const 要判 = await 市场判定闸(me, undefined, { 分配方式: -1, 下一步已填: false });
