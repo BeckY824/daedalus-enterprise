@@ -59,7 +59,7 @@ async function 加联系人(customerId: string, 号码们: { kind: string; value
 
 describe("症状 1、2：新建交来的号只收手机号，带字母整格拒、不截数字；记在主要联系人上", () => {
   it("新建贴微信号、6 位乱数：拒；+86 写法规整成 11 位，记在主要联系人上，客户电话存空串", async () => {
-    await expect(新建("sqin17548955941")).rejects.toThrow(像微信号提示);
+    await expect(新建("sqin13800000011")).rejects.toThrow(像微信号提示);
     await expect(新建("748392")).rejects.toThrow();
     const id = await 新建("+86 139 0000 1103");
     expect((await 读(id)).phone).toBe("");
@@ -69,7 +69,7 @@ describe("症状 1、2：新建交来的号只收手机号，带字母整格拒�
   it("完整表单编辑不认交来的电话（E-260），库不变", async () => {
     const id = await 新建("13900001104");
     const c = await 读(id);
-    for (const phone of ["sqin17548955941", "13900001105", ""]) {
+    for (const phone of ["sqin13800000011", "13900001105", ""]) {
       const r = await saveCustomer({
         id, updatedAt: (await 读(id)).updatedAt.toISOString(), name: c.name, phone, school: null, grade: null, major: null,
         followStatus: c.followStatus, decisionStatus: c.decisionStatus, expectedSignAt: null, remark: null,
@@ -86,7 +86,7 @@ describe("客户电话格就地改：企业版一律拦（E-260 客户没有电�
   it("改号、清空都拦，库不变；别的格照旧回 值", async () => {
     const id = await 新建("13900001201");
     await prisma.customer.update({ where: { id }, data: { phone: "13900001299" } });
-    for (const v of ["13900001202", "", "sqin17548955941"]) {
+    for (const v of ["13900001202", "", "sqin13800000011"]) {
       expect(await patchCustomer(id, "phone", v)).toMatchObject({ ok: false, error: expect.stringContaining("号码请记在联系人上") });
     }
     expect((await 读(id)).phone).toBe("13900001299");

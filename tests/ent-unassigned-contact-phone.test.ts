@@ -32,7 +32,7 @@ describe("未归属联系人电话（纯函数）", () => {
     expect(未归属联系人电话("+852 9123 4567", null, true)).toEqual({ ok: true, phone: "+85291234567" });
     expect(未归属联系人电话("87654321", "87654321", true)).toEqual({ ok: true, phone: "87654321" });
     expect(未归属联系人电话("", "13912345678", true)).toEqual({ ok: true, phone: null });
-    for (const [号, 话] of [["sqin17548955941", /像微信号/], ["010-12345678", /像座机/], ["91234567", /香港/], ["12345678901", /占位/], ["748392", /格式错误/]] as const) {
+    for (const [号, 话] of [["sqin13800000011", /像微信号/], ["010-12345678", /像座机/], ["91234567", /香港/], ["12345678901", /占位/], ["748392", /格式错误/]] as const) {
       const r = 未归属联系人电话(号, null, true);
       expect(r.ok).toBe(false);
       if (!r.ok) expect(r.error).toMatch(话);
@@ -56,7 +56,7 @@ describe("saveUnassignedContact", () => {
   it("格式不对的拦、库里不动；改别的格时原样的老号照存", async () => {
     const u = await 造未归属("87654321");
     expect(await saveUnassignedContact({ id: u.id, name: "王经理", phone: "87654321", remark: "只改备注" })).toMatchObject({ ok: true });
-    for (const 号 of ["sqin17548955941", "0755-12345678", "61234567"]) {
+    for (const 号 of ["sqin13800000011", "0755-12345678", "61234567"]) {
       const r = await saveUnassignedContact({ id: u.id, name: "王经理", phone: 号 });
       expect(r.ok).toBe(false);
     }

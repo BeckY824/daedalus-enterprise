@@ -22,7 +22,7 @@ import type { 原始记录, 映射 } from "@/lib/enterprise-import/types";
 
 describe("号码粘着字母 / 录入电话（① ②）", () => {
   it("判据：数字和英文字母、下划线紧挨着才算；分机写法、标签加冒号、汉字说明不算", () => {
-    for (const v of ["sqin17548955941", "wxid_a13800001111", "13800001111abc", "Tel13800001111", "１３８００００１１１１ab"]) expect(号码粘着字母(v), v).toBe(true);
+    for (const v of ["sqin13800000011", "wxid_a13800001111", "13800001111abc", "Tel13800001111", "１３８００００１１１１ab"]) expect(号码粘着字母(v), v).toBe(true);
     for (const v of ["13800001111", "+1 415 555 0132 ext 12", "+1 415 555 0132 x12", "010-12345678 ext. 801", "Tel: 13800001111", "13800001111（微信同号）", "+1 415 555 0132 (cell)"]) expect(号码粘着字母(v), v).toBe(false);
   });
 
@@ -31,7 +31,7 @@ describe("号码粘着字母 / 录入电话（① ②）", () => {
     expect(录入电话("+1 (415) 555-0132", { 必填: false })).toEqual({ ok: true, phone: "+14155550132" });
     expect(录入电话("010-12345678 ext 801", { 必填: false })).toEqual({ ok: true, phone: "01012345678转801" });
     expect(录入电话("", { 必填: false })).toEqual({ ok: true, phone: "" });
-    expect(录入电话("sqin17548955941", { 必填: false })).toEqual({ ok: false, error: 电话夹字母话 });
+    expect(录入电话("sqin13800000011", { 必填: false })).toEqual({ ok: false, error: 电话夹字母话 });
     expect(录入电话("13800001111（微信同号）", { 必填: false })).toEqual({ ok: false, error: 电话带字话 });
     expect(录入电话("13800001111 13900002222", { 必填: false })).toEqual({ ok: false, error: 电话带字话 });
     expect(录入电话("13800001111 ext 8", { 必填: false })).toEqual({ ok: false, error: 电话带字话 });
@@ -49,7 +49,7 @@ describe("号码粘着字母 / 录入电话（① ②）", () => {
     await expect(电话格验("旧号待核对", "旧号待核对")).resolves.toBeUndefined();
     await expect(电话格验("", null)).resolves.toBeUndefined();
     await expect(电话格验("138 0000 1111")).resolves.toBeUndefined();
-    await expect(电话格验("sqin17548955941")).rejects.toThrow(电话夹字母话);
+    await expect(电话格验("sqin13800000011")).rejects.toThrow(电话夹字母话);
     await expect(电话格验("13800001111（微信同号）", "13800001111")).rejects.toThrow(电话带字话);
   });
 });
@@ -61,10 +61,10 @@ describe("普通导入（③ lib/import/plan）", () => {
     return 摊开({ 表头, 数据, 映射: 猜列(表头, 表), 字段表: 表 });
   };
   it("号码和字母连着写：不截数字当电话，这格挪到微信、原文进备注，这行照常导入（同企业导入 M-导入-56/57）；带说明的照旧号码取出、原文并进备注", () => {
-    const [甲, 乙] = 排("姓名,手机号\n张三,sqin17548955941\n李四,13800000002（微信同号）");
+    const [甲, 乙] = 排("姓名,手机号\n张三,sqin13800000011\n李四,13800000002（微信同号）");
     expect(甲.值.phone).toBeUndefined();
-    expect(甲.值.wechat).toBe("sqin17548955941");
-    expect(甲.值.remark).toContain("手机号：sqin17548955941");
+    expect(甲.值.wechat).toBe("sqin13800000011");
+    expect(甲.值.remark).toContain("手机号：sqin13800000011");
     expect(甲.问题.find((q) => q.字段 === "phone")).toMatchObject({ 严重: "照收", 说法: expect.stringContaining("像微信号") });
     expect(甲.进不了).toBeUndefined();
     expect(乙.值.phone).toBe("13800000002");
@@ -73,20 +73,20 @@ describe("普通导入（③ lib/import/plan）", () => {
   });
 
   it("号码格夹字母的几种写法：带「微信：」前缀取后半段；号码和微信两段的号当电话、那段进微信；表里另有微信列的不覆盖", () => {
-    const [甲, 乙, 丙] = 排("姓名,手机号\n张三,微信：sqin17548955941\n李四,13800000003 / wxid_a13800001111\n王五,138O0001111");
-    expect(甲).toMatchObject({ 值: { wechat: "sqin17548955941" } });
+    const [甲, 乙, 丙] = 排("姓名,手机号\n张三,微信：sqin13800000011\n李四,13800000003 / wxid_a13800001111\n王五,138O0001111");
+    expect(甲).toMatchObject({ 值: { wechat: "sqin13800000011" } });
     expect(甲.进不了).toBeUndefined();
-    expect(甲.值.remark).toContain("手机号：微信：sqin17548955941");
+    expect(甲.值.remark).toContain("手机号：微信：sqin13800000011");
     expect(乙.值).toMatchObject({ phone: "13800000003", wechat: "wxid_a13800001111" });
     expect(乙.进不了).toBeUndefined();
     expect(乙.值.remark).toContain("手机号：13800000003 / wxid_a13800001111");
     expect(丙.值.wechat).toBe("138O0001111");
     expect(丙.进不了).toBeUndefined();
     const 外贸 = 字段表({ ...DEFAULT_BUSINESS, template: "trade" });
-    const { 表头, 数据 } = 成表(解析CSV("姓名,电话,微信\n赵六,sqin17548955941,zhao6"));
+    const { 表头, 数据 } = 成表(解析CSV("姓名,电话,微信\n赵六,sqin13800000011,zhao6"));
     const [丁] = 摊开({ 表头, 数据, 映射: 猜列(表头, 外贸), 字段表: 外贸 });
     expect(丁.值.wechat).toBe("zhao6");
-    expect(丁.值.remark).toContain("sqin17548955941");
+    expect(丁.值.remark).toContain("sqin13800000011");
     expect(丁.进不了).toBeUndefined();
   });
 });
@@ -113,9 +113,9 @@ describe("企业导入（④ ⑤ enterprise-import/clean）", () => {
   });
 
   it("单段号码和字母连着写、前后带别的字：不截数字当电话，原样进备注、报告里说", () => {
-    const { 值, 话 } = 洗("Tel sqin17548955941");
+    const { 值, 话 } = 洗("Tel sqin13800000011");
     expect(值.phone).toBe("");
-    expect(String(值.remark)).toContain("电话：Tel sqin17548955941");
+    expect(String(值.remark)).toContain("电话：Tel sqin13800000011");
     expect(话).toContain("没截里面的数字当电话");
   });
 
@@ -124,8 +124,8 @@ describe("企业导入（④ ⑤ enterprise-import/clean）", () => {
     expect(甲.值.phone).toBe("13800001111");
     expect(String(甲.值.remark)).toContain("另一个电话：13900002222");
     expect(String(甲.值.remark)).toContain("电话原文：13800001111（微信同号）/13900002222");
-    const 乙 = 洗("13800001111 / sqin17548955941");
-    expect(乙.值).toMatchObject({ phone: "13800001111", wechat: "sqin17548955941" });
+    const 乙 = 洗("13800001111 / sqin13800000011");
+    expect(乙.值).toMatchObject({ phone: "13800001111", wechat: "sqin13800000011" });
     expect(乙.话).toContain("像微信号");
     // 纯号码的几段照旧，不多塞原文
     const 丙 = 洗("13800001111/13900002222");
@@ -135,17 +135,17 @@ describe("企业导入（④ ⑤ enterprise-import/clean）", () => {
 
 describe("导入联系人格拆人（⑥ enterprise-import/excel）", () => {
   it("号码和字母连着写的那段不拆：原样当名字，标出来；正常的照旧拆", () => {
-    expect(拆人格("张三 wx:sqin17548955941")).toEqual([{ 名: "张三 wx:sqin17548955941", 电话: [], 邮箱: [], 粘字母: true }]);
+    expect(拆人格("张三 wx:sqin13800000011")).toEqual([{ 名: "张三 wx:sqin13800000011", 电话: [], 邮箱: [], 粘字母: true }]);
     expect(拆人格("李四 138-0000-0002；王五 wxid_a13900000003")).toEqual([
       { 名: "李四", 电话: ["13800000002"], 邮箱: [] },
       { 名: "王五 wxid_a13900000003", 电话: [], 邮箱: [], 粘字母: true },
     ]);
   });
   it("拆联系人：有这种格就在联系人表的提醒里说一句", () => {
-    const t: 读出的表 = { 名: "客户.csv", 实体: "customer", 表头: ["客户名称", "联系人"], 行: [["甲公司", "张三 wx:sqin17548955941"]], 行号: [2], 提醒: [] };
+    const t: 读出的表 = { 名: "客户.csv", 实体: "customer", 表头: ["客户名称", "联系人"], 行: [["甲公司", "张三 wx:sqin13800000011"]], 行号: [2], 提醒: [] };
     const [, 人] = 拆联系人(t);
     expect(人.提醒.join("\n")).toContain("1 格号码和字母连着写");
-    expect(人.行[0]).toContain("张三 wx:sqin17548955941");
+    expect(人.行[0]).toContain("张三 wx:sqin13800000011");
   });
 });
 

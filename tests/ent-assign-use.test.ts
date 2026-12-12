@@ -161,7 +161,7 @@ describe("动作照着拦", () => {
 
   it("把市场管理从「自动分配」去掉：自动分配拦下、不改负责人", async () => {
     await prisma.entLeadQuota.create({ data: { userId: 销售, quota: 5, setById: 老板 } });
-    // 没设配额 = 不限额也能分（11-01）：另两位设成不参与，只剩小王可分
+    // 没设配额 = 不限额也能分（11-01）：另两位设成不参与，只剩小柯宁分
     await setSetting(自动分配不参与key, { [销售经理]: "禁止", [另一销售]: "禁止" });
     当(老板, "ADMIN");
     expect(await 存分配谁能用({ [分配方式id.自动]: [] })).toEqual({ ok: true });
