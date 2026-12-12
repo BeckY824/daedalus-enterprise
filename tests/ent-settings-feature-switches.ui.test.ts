@@ -20,8 +20,8 @@ beforeAll(async () => {
     import OrgTab from '@/app/(app)/settings/OrgTab';
     window.__act=(n)=>n==='通讯录概况'||n==='飞书表概况'?{ok:false,error:'不测'}:{ok:true};
     window.__render=(x)=>createRoot(document.getElementById('root')).render(<App><OrgTab value={{
-      部门:[],成员:[],能改:x.能改!==false,是老板:true,线索不设配额:null,
-      功能开关:x.没给?undefined:{market_judge:!!x.判,scan_detect:x.扫!==false,repeat_sleep_assign:!!x.沉睡,pending_claim_remind:!!x.待,pool_by_line:!!x.公海线,paste_direct_write:!!x.直写,paste_confirm_first:!!x.确认,paste_autofill:x.填入!==false,paste_autoadvance:x.推进!==false,feishu_inbound:!!x.飞书},直写授权未含:!!x.授权未含,
+      部门:[],成员:x.成员||[],新建限角色待拦ids:x.待拦,能改:x.能改!==false,是老板:true,线索不设配额:null,
+      功能开关:x.没给?undefined:{market_judge:!!x.判,scan_detect:x.扫!==false,repeat_sleep_assign:!!x.沉睡,pending_claim_remind:!!x.待,pool_by_line:!!x.公海线,create_roles:!!x.建限,paste_direct_write:!!x.直写,paste_confirm_first:!!x.确认,paste_autofill:x.填入!==false,paste_autoadvance:x.推进!==false,feishu_inbound:!!x.飞书},直写授权未含:!!x.授权未含,
       规则开着:{按组织看客户:false,线索分配:!!x.分配,字段权限:false,市场复核:true,超时自动转:true,主动放弃:false,无意义沟通拦:true,免打扰:true},字段权限:{},字段权限挡:null,改权限:{},线索分配:null}}/></App>);`);
   browser = await chromium.launch();
 }, 120_000);
@@ -201,5 +201,33 @@ it("公海按业务线：值跟着服务端；打开先弹后果框、确认才�
     expect(await b.page.getByTestId("feat-switch-pool-by-line").isChecked()).toBe(true);
     await b.page.getByTestId("feat-switch-pool-by-line").click();
     await expect.poll(() => 调的(b.page, "设公海按业务线")).toEqual([false]);
+  } finally { await b.page.close(); }
+});
+
+it("新建客户限角色（1212A-71）：开关旁写「打开后会有 N 位在用成员不能新建」，点开是名单；打开先弹后果框、确认才调 设新建限角色(true)", async () => {
+  const 成员 = [
+    { id: "m1", name: "甲", deptId: null, bizRole: "sales_mgr", line: null, managerId: null, dottedManagerId: null },
+    { id: "m2", name: "乙", deptId: null, bizRole: "marketing_mgr", line: null, managerId: null, dottedManagerId: null },
+    { id: "m3", name: "丙", deptId: null, bizRole: "sales", line: null, managerId: null, dottedManagerId: null },
+  ];
+  const a = await 开页(browser, 包, { 建限: false, 成员, 待拦: ["m1", "m2"] });
+  try {
+    expect(await a.page.getByTestId("create-roles-blocked-count").innerText()).toBe("打开后会有 2 位在用成员不能新建");
+    await a.page.getByTestId("create-roles-blocked-list").locator("summary").click();
+    const 名单 = await a.page.getByTestId("create-roles-blocked-list").innerText();
+    expect(名单).toContain("甲（销售管理）");
+    expect(名单).toContain("乙（市场管理）");
+    expect(名单).not.toContain("丙");
+    expect(await a.page.getByTestId("feat-switch-create-roles").isChecked()).toBe(false);
+    await a.page.getByTestId("feat-switch-create-roles").click();
+    await a.page.getByRole("dialog", { name: "打开「新建客户、线索限销售和运营」？" }).getByRole("button", { name: "确认打开" }).click();
+    await expect.poll(() => 调的(a.page, "设新建限角色")).toEqual([true]);
+  } finally { await a.page.close(); }
+  const b = await 开页(browser, 包, { 建限: true, 成员, 待拦: [] });
+  try {
+    expect(await b.page.getByTestId("create-roles-blocked-count").innerText()).toBe("现在有 0 位在用成员不能新建");
+    expect(await b.page.getByTestId("create-roles-blocked-list").count()).toBe(0);
+    await b.page.getByTestId("feat-switch-create-roles").click();
+    await expect.poll(() => 调的(b.page, "设新建限角色")).toEqual([false]);
   } finally { await b.page.close(); }
 });

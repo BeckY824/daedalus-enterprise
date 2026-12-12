@@ -110,7 +110,7 @@ function 新建限角色名单({ ctx, 开着 }: { ctx: OrgCtx; 开着: boolean }
   const 角色话 = (bizRole: string) => bizRole.split(",").filter(Boolean).map((r) => 角色名[r as 业务角色] ?? r).join("、") || "未设业务角色";
   return (
     <div className="org-rule-say" data-testid="create-roles-blocked">
-      <span data-testid="create-roles-blocked-count">{开着 ? "现在" : "打开后"}会有 {人们.length} 位在用成员不能新建</span>
+      <span data-testid="create-roles-blocked-count">{开着 ? "现在有" : "打开后会有"} {人们.length} 位在用成员不能新建</span>
       {人们.length > 0 && (
         <details data-testid="create-roles-blocked-list">
           <summary>看名单</summary>
