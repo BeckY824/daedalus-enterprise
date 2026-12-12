@@ -24,6 +24,7 @@ import { 是交付 } from "./nodes";
 import { 只读按线, 管理员看全部, 只读角色, 是总管理, 是系统管理员, 是教练, 只看的人, 能看全部, 能编辑项目, 是看不到提成的财务, 能填结算 } from "@/lib/enterprise/permissions";
 import { 订单展示金额, 订单金额列, 订单金额列of, 结算金额列, 结算状态值 } from "./order-amount";
 import { 结算开着 } from "./settle-switch";
+import { 结算底价名 } from "./settle-names";
 import { 看全部, 结算写 } from "@/lib/team-scope";
 import { 订单底价由财务话, 退出订单结算动作 } from "./settle-words";
 import {
@@ -373,7 +374,7 @@ export async function 提醒补底价(tx: Pick<Prisma.TransactionClient, "projec
     const 收 = await 财务收件人们(tx);
     if (!收.length) return 0;
     if (await tx.entNotice.findFirst({ where: { dedupeKey: key, userId: { in: 收 } }, select: { id: true } })) return 0;
-    const 文 = 通知文字打码(选.补发 ? `项目「${p.name}」订单阶段还没填底价，请补上结算底价` : `项目「${p.name}」已进订单，还没填结算底价，请补上`).slice(0, 200);
+    const 文 = 通知文字打码(选.补发 ? `项目「${p.name}」订单阶段还没填底价，请补上${结算底价名}` : `项目「${p.name}」已进订单，还没填${结算底价名}，请补上`).slice(0, 200);
     for (const uid of 收) {
       await tx.entNotice.upsert({
         where: { userId_dedupeKey: { userId: uid, dedupeKey: key } },

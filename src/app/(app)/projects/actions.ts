@@ -51,6 +51,7 @@ import { 读客户复制上一条 } from "@/lib/enterprise/copy-hint";
 import { 客户状态自动, 跟着项目重算 } from "@/lib/enterprise/cust-status-auto-db";
 import { 带待办勾 } from "@/lib/project/carry-tasks";
 import { 勾已开票 } from "@/lib/project/invoiced";
+import { 填结算, 确认结算, 撤销确认结算, type 结算填入 } from "@/lib/project/settle-write";
 import { 标提成已线下结清, 判待判定提成, type 判定选择 } from "@/lib/project/commission-offline";
 import { 切金额待核 } from "@/lib/project/amount-pending";
 import { 核无效原因附件, 需附件的无效原因, 凭证附件编号 } from "@/lib/enterprise/invalid-attach-gate";
@@ -1732,5 +1733,40 @@ export async function 读客户上一条(customerId: string, 内容: string): Pr
   const me = await requireUser();
   try {
     return await 读客户复制上一条(me, customerId, 内容);
+  } catch (e) { return 不在了(e); }
+}
+
+/*
+ * 结算的页面入口（金额第一刀·界面，1212A-67D）：只管登录、刷新；身份、开关、订单阶段、校验、留痕、提成固定 / 退回都在 lib/project/settle-write.ts（C 单）。
+ * 财务是只读管理员，写库的拦已在 settle-write 里包好，这里不用再包。出错回服务端的原句（settle-words.ts），界面原样显示。
+ * 放在这个文件里（不另开文件）：项目详情的 UI 用例都已经按这个文件自动补桩，不用逐个改。
+ */
+/** 填结算（存待确认）：返回 变了 = false 时界面不弹成功 */
+export async function 填项目结算(projectId: string, 填: 结算填入) {
+  try {
+    const me = await requireUser();
+    const r = await 填结算({ ...me, name: me.name }, String(projectId ?? ""), 填);
+    if (r.ok && r.变了) { 刷新项目(projectId, r.customerId); revalidatePath("/invoicing"); }
+    return r.ok ? { ok: true as const, 变了: r.变了, 状态: r.状态 } : r;
+  } catch (e) { return 不在了(e); }
+}
+
+/** 确认结算：并发第二次点回 变了 = false（不是错误），界面不弹成功 */
+export async function 确认项目结算(projectId: string) {
+  try {
+    const me = await requireUser();
+    const r = await 确认结算({ ...me, name: me.name }, String(projectId ?? ""));
+    if (r.ok && r.变了) { 刷新项目(projectId, r.customerId); revalidatePath("/invoicing"); }
+    return r.ok ? { ok: true as const, 变了: r.变了, 状态: r.状态, 固定了提成: r.固定了提成, 没固定原因: r.没固定原因 } : r;
+  } catch (e) { return 不在了(e); }
+}
+
+/** 撤销确认（只有系统管理员，原因必填）：因这次确认固定的提成一起退回 */
+export async function 撤销项目结算确认(projectId: string, 原因: string) {
+  try {
+    const me = await requireUser();
+    const r = await 撤销确认结算({ ...me, name: me.name }, String(projectId ?? ""), 原因);
+    if (r.ok && r.变了) { 刷新项目(projectId, r.customerId); revalidatePath("/invoicing"); }
+    return r.ok ? { ok: true as const, 变了: r.变了, 状态: r.状态, 退回提成: r.退回提成 } : r;
   } catch (e) { return 不在了(e); }
 }

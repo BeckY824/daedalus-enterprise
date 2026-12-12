@@ -1,0 +1,45 @@
+/**
+ * 项目详情「合同与财务」订单阶段的结算卡数据（金额第一刀·界面，1212A-67D）。服务端专用。
+ * 「财务管理」关着 = 返回 undefined（页面整块不摆，和现在逐字一样）；创建人只读视图（E-846）不给钱，也不给。
+ * 底价照现有可见规则：看得到提成卡的人（能看提成）+ 能填结算的人（财务名单、系统管理员；财务看不到提成卡，走 读结算底价）；别的角色底价 = null，界面不摆。
+ * 提成金额一概不进这里（财务也看得到这块）。
+ */
+import type { Prisma } from "@/generated/prisma";
+import { 能填结算, 能撤销结算确认, type 谁 } from "@/lib/enterprise/permissions";
+import type { 组织 } from "@/lib/enterprise/org-core";
+import { 企业版 } from "@/lib/enterprise/switch";
+import { 结算开着 } from "./settle-switch";
+import { 读结算底价 } from "./settle-write";
+import { 开票百分比, type 结算格 } from "./settle-view";
+
+export type 结算源行 = {
+  id: string; phase: string; currency: string; contractCurrency: string | null;
+  settleAmount: number | null; settleCurrency: string | null; settleStatus: string | null; settleConfirmedById: string | null; settleConfirmedAt: Date | null;
+  invoicedAmount: number | null;
+};
+
+export async function 结算格of(
+  me: 谁, org: 组织 | null, p: 结算源行, 叫: (id: string | null) => string | null, 看得到提成卡: boolean,
+  db: Pick<Prisma.TransactionClient, "entCommission">,
+): Promise<结算格 | undefined> {
+  if (!企业版() || !结算开着()) return undefined;
+  const 订单 = p.phase === "订单";
+  const 状态 = p.settleStatus === "已确认" ? "已确认" : p.settleStatus === "待确认" ? "待确认" : null;
+  const 能填 = 能填结算(me, org);
+  const 已开票币种 = p.contractCurrency || p.currency;
+  const 底价 = 订单 && (能填 || 看得到提成卡) ? await 读结算底价(db, p.id) : null;
+  return {
+    订单,
+    金额: p.settleAmount,
+    币种: p.settleCurrency,
+    状态,
+    确认人: 状态 === "已确认" ? 叫(p.settleConfirmedById) : null,
+    确认于: 状态 === "已确认" && p.settleConfirmedAt ? p.settleConfirmedAt.toISOString() : null,
+    已开票金额: p.invoicedAmount,
+    已开票币种,
+    开票比: 开票百分比(p.invoicedAmount, p.settleAmount, 已开票币种, p.settleCurrency),
+    底价,
+    能填: 订单 && 能填,
+    能撤销: 订单 && 能撤销结算确认(me, org),
+  };
+}

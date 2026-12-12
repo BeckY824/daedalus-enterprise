@@ -39,6 +39,7 @@ import type { 附件 } from "@/lib/attachment-rules";
 import { 生效组织规则 } from "@/lib/project/org-rules-store";
 import { 负责人可推 } from "@/lib/project/org-rules";
 import { 读底价提示, 读项目提成 } from "@/lib/project/commission-db";
+import { 结算格of } from "@/lib/project/settle-card";
 import { 读项目主题 } from "@/lib/enterprise/coach-topic-db";
 import { 超时回收日, 超时起点, 超时理由, 节点超时天数, 计时起点, 是超时自动转痕, 系统, 超时自动转理由, 放弃转理由, 记沟通要下一步时间 } from "@/lib/project/timeout";
 import { 停用项目进公海理由 } from "@/lib/offboard-db";
@@ -448,6 +449,8 @@ export async function 读项目详情(me: SessionUser, id: string, 选项?: { �
     // 成交需求、合同金额、定金金额（迁移 097）：和金额一样是项目自己的，都给看
     成交钱: { dealDemand: p.dealDemand, contractAmount: p.contractAmount, contractCurrency: p.contractCurrency, depositAmount: p.depositAmount, depositCurrency: p.depositCurrency, brokerFee: p.brokerFee, otherFee: p.otherFee },
     可开票手改: p.invoiceAmountOverride,
+    // 结算卡（金额第一刀·界面 1212A-67D）：「财务管理」关着 / 创建人只读视图 = 不传，页面和现在一样；底价只给看得到提成卡或能填结算的人
+    ...(!创建只读 ? { 结算: await 结算格of(me, org, p, 叫, !!提成, prisma) } : {}),
     // 合同状态库里空的给 null（界面写「—」）
     项目新字段: {
       ...(权限?.("痛点标注") !== "藏" ? { painPoints: p.painPoints } : {}),

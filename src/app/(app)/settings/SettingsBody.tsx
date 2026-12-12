@@ -40,6 +40,7 @@ import { aiUsageThisMonth } from "@/lib/ai-usage";
 import { multiTenant } from "@/lib/tenant/context";
 import { 规则开着, 规则名们 } from "@/lib/enterprise/rules";
 import { 同名带邮箱 } from "@/lib/utils";
+import { 结算开着 } from "@/lib/project/settle-switch";
 import { 读组织, 直属上级of, 虚线上级of, 权限组织, 名单原文ids, 可标已开票键 } from "@/lib/enterprise/org";
 import { 拆角色, 是系统管理员of } from "@/lib/enterprise/org-core";
 import { 能进设置, 是总管理, 能进开票名单 } from "@/lib/enterprise/permissions";
@@ -302,6 +303,7 @@ export default async function SettingsBody() {
           可标已开票停用: users.filter((u) => !u.active && 开票原文.includes(u.id)).map((u) => ({ id: u.id, name: u.name })),
           // 下拉只列系统管理员和财务（职位或部门）的人（E-373 ②，同服务端 设可标已开票）
           可标已开票候选: [...(org?.成员.keys() ?? [])].filter((id) => 能进开票名单(id, org)),
+          财务管理开: 结算开着(),
         };
       })()
     : null;

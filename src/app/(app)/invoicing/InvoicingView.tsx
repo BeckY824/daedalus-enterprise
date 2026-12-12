@@ -16,12 +16,13 @@ import { 金额 } from "@/lib/currency";
 import type { 开票行 } from "@/lib/project/invoice-list";
 import { 可开票金额, 手改原因上限 } from "@/lib/project/invoice-amount";
 import { 已开票撤回天数 } from "@/lib/project/invoiced-words";
+import { 开票比字 } from "@/lib/project/settle-view";
 import { 勾开票列表, 改开票金额 } from "./actions";
 
 type 条件 = { keyword: string; status: string; createdFrom: string; createdTo: string };
 
 /** 财务开票列表（E-593 一；E-628 金额改成可开票金额）：只摆 客户、项目 / 订单、可开票金额、开票状态 + 勾 / 取消已开票标记；行点不进详情（不给 行链接） */
-export default function InvoicingView({ 行, 总数, 页, 每页, 能勾, 条件 }: { 行: 开票行[]; 总数: number; 页: number; 每页: number; 能勾: boolean; 条件: 条件 }) {
+export default function InvoicingView({ 行, 总数, 页, 每页, 能勾, 条件, 有开票金额列 = false }: { 行: 开票行[]; 总数: number; 页: number; 每页: number; 能勾: boolean; 条件: 条件; 有开票金额列?: boolean }) {
   const router = useRouter();
   const { message } = App.useApp();
   const { f, setF, apply, reset, 翻页, pending } = useUrlFilters<条件>("/invoicing", 条件, 每页);
@@ -86,6 +87,17 @@ export default function InvoicingView({ 行, 总数, 页, 每页, 能勾, 条件
         );
       },
     },
+    // 已开票金额、开票%（金额第一刀·界面）：「财务管理」开着才有；原来的已开票勾选保留（12-22 那次再去）。空「—」、一行省略号（DataList 默认），开票% 分母空 / 0 显示「—」、超过 100% 照实
+    ...(有开票金额列 ? [
+      {
+        key: "invoicedAmount", title: "已开票金额", 列名: "已开票金额", align: "right" as const, width: 150,
+        render: (_: unknown, r: 开票行) => (r.开票?.已开票金额 == null ? "—" : 金额(r.开票.已开票金额, r.开票.已开票币种)),
+      },
+      {
+        key: "invoicedPct", title: <span title="已开票金额 ÷ 结算金额；结算金额没填、为 0 或币种不同时不算">开票%</span>, 列名: "开票%", align: "right" as const, width: 100,
+        render: (_: unknown, r: 开票行) => 开票比字(r.开票?.开票比),
+      },
+    ] : []),
     { key: "state", title: "开票状态", dataIndex: "已开票", width: 110, render: (_: unknown, r) => (r.已开票 ? <Tag color="green">已开票</Tag> : <Tag>未开票</Tag>) },
     {
       key: "act", title: "操作", 常驻: true, fixed: "right", width: 270,

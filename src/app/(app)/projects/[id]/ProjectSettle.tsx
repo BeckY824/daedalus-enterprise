@@ -1,0 +1,140 @@
+"use client";
+
+/**
+ * 项目详情「合同与财务」订单阶段的结算块（金额第一刀·界面，1212A-67D）：结算金额、结算币种、结算底价、状态、确认人和时间、已开票金额、开票%。
+ * 数据由服务端 结算格of 按身份算好：关着「财务管理」不传（整块不摆）；底价 = null 的角色不摆底价一行。
+ * 能填的人（财务名单、系统管理员）有「填结算」和「确认」；撤销确认只有系统管理员，原因必填，并写明提成一起退回。其他人只读。
+ * 写都走 ../settle-actions（server action → lib/project/settle-write.ts，身份、开关、校验、留痕、提成固定 / 退回都在那边判）；
+ * 出错的话用服务端回的原句（settle-words.ts），这里不另写。确认 / 填 / 撤销都防重复点（点一下就锁，回来才放）；返回「变了: false」不弹成功。
+ */
+import { useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import { App, Button, Input, Modal, Popconfirm, Select, Tag } from "antd";
+import AmountInput, { 金额认不出 } from "@/components/AmountInput";
+import { 币种选项, 金额 } from "@/lib/currency";
+import { 空值符 } from "@/lib/empty-value";
+import { fmtDateTime } from "@/lib/utils";
+import { 底价名, 撤销确认后果话 } from "@/lib/project/settle-names";
+import { 开票比字, 填结算前端问题, type 结算格 } from "@/lib/project/settle-view";
+import { 已确认过话, 原因上限 } from "@/lib/project/settle-words";
+import { 填项目结算, 确认项目结算, 撤销项目结算确认 } from "../actions";
+
+const 满宽: React.CSSProperties = { width: "100%" };
+const 空 = <span className="proj-one proj-settle-empty">{空值符}</span>;
+/** 一行放不下「…」，悬停（data-tip）看全文 */
+const 一行 = (字: string) => <span className="proj-one" data-tip={字}>{字}</span>;
+const 钱格 = (n: number | null, 币: string | null) => (n == null ? 空 : 一行(金额(n, 币 ?? undefined)));
+
+export default function ProjectSettle({ projectId, 结算, 默认币种 }: { projectId: string; 结算: 结算格; 默认币种: string }) {
+  const router = useRouter();
+  const { message } = App.useApp();
+  // 防重复点：ref 立刻锁（state 要等下一轮渲染），state 只管按钮转圈
+  const 锁 = useRef(false);
+  const [忙, set忙] = useState<"" | "填" | "确认" | "撤销">("");
+  const 跑 = async (名: "填" | "确认" | "撤销", 做: () => Promise<void>) => {
+    if (锁.current) return;
+    锁.current = true; set忙(名);
+    try { await 做(); } catch { message.error("没成功，请稍后再试"); } finally { 锁.current = false; set忙(""); }
+  };
+
+  // 填结算框
+  const [填开, set填开] = useState(false);
+  const [金额值, set金额值] = useState<number | null>(null);
+  const [币, set币] = useState<string>(默认币种);
+  const [开票值, set开票值] = useState<number | null>(null);
+  const [底价值, set底价值] = useState<number | null>(null);
+  const [填错, set填错] = useState("");
+  const 开填 = () => {
+    set金额值(结算.金额); set币(结算.币种 ?? 默认币种); set开票值(结算.已开票金额); set底价值(结算.底价?.值 ?? null); set填错(""); set填开(true);
+  };
+  const 存 = () => void 跑("填", async () => {
+    const 问 = 填结算前端问题({ 金额: 金额认不出(金额值) ? null : 金额值, 币种: 币 });
+    if (问) { set填错(问); return; }
+    if (金额认不出(开票值) || 金额认不出(底价值)) { set填错("已开票金额、底价要填数字"); return; }
+    const 底价能写 = !!结算.底价 && !结算.底价.已固定;
+    const r = await 填项目结算(projectId, {
+      结算金额: 金额值 as number, 币种: 币,
+      已开票金额: 开票值,
+      ...(底价能写 ? { 底价: 底价值 } : {}),
+    });
+    if (!r.ok) { set填错(r.error); return; }
+    set填开(false);
+    if (r.变了) message.success("已保存，等确认"); else message.info("和现在一样，没有变化");
+    router.refresh();
+  });
+
+  const 确认 = () => void 跑("确认", async () => {
+    const r = await 确认项目结算(projectId);
+    if (!r.ok) { message.error(r.error); return; }
+    // 变了 为假 = 别人刚确认过：照实说，不弹成功
+    if (!r.变了) message.info(已确认过话);
+    else message.success(r.固定了提成 ? "已确认，提成已按它固定" : r.没固定原因 ? `已确认（${r.没固定原因}）` : "已确认");
+    router.refresh();
+  });
+
+  // 撤销确认框（只有系统管理员；原因必填）
+  const [撤开, set撤开] = useState(false);
+  const [原因, set原因] = useState("");
+  const [撤错, set撤错] = useState("");
+  const 撤 = () => void 跑("撤销", async () => {
+    if (!原因.trim()) { set撤错("撤销确认要写原因"); return; }
+    const r = await 撤销项目结算确认(projectId, 原因);
+    if (!r.ok) { set撤错(r.error); return; }
+    set撤开(false);
+    if (r.变了) message.success(r.退回提成 ? "已撤销确认，这次固定的提成已退回" : "已撤销确认");
+    else message.info("已经不是已确认了");
+    router.refresh();
+  });
+
+  const 行 = (键名: string, 值: React.ReactNode, id?: string) => (
+    <div className="proj-info-row" data-testid={id}><span className="proj-info-k" data-tip={键名}>{键名}</span>{值}</div>
+  );
+  const 状态字 = 结算.状态 === "已确认" ? <Tag color="green" bordered={false}>已确认</Tag> : 结算.状态 === "待确认" ? <Tag color="orange" bordered={false}>待确认</Tag> : 空;
+  const 确认字 = 结算.状态 === "已确认" ? [结算.确认人, 结算.确认于 ? fmtDateTime(结算.确认于) : null].filter(Boolean).join(" · ") : "";
+  const 已确认 = 结算.状态 === "已确认";
+  const 币种说 = 结算.币种 ?? "";
+
+  return (
+    <div data-testid="proj-settle">
+      {行("结算金额", 钱格(结算.金额, 结算.币种), "proj-settle-amount")}
+      {行("结算币种", 币种说 ? 一行(币种说) : 空)}
+      {结算.底价 && 行(底价名(true), 钱格(结算.底价.值, 结算.底价.币种 ?? 结算.币种), "proj-settle-base")}
+      {行("结算状态", <span className="proj-one" data-testid="proj-settle-state">{状态字}{确认字 && <span className="proj-settle-by" data-tip={确认字}>{确认字}</span>}</span>)}
+      {行("已开票金额", 钱格(结算.已开票金额, 结算.已开票币种), "proj-settle-invoiced")}
+      {行("开票%", <span className="proj-one" data-testid="proj-settle-pct" data-tip={结算.开票比 == null && 结算.已开票金额 != null && 结算.金额 != null && 结算.已开票币种 !== 结算.币种 ? "已开票金额和结算金额币种不同，不算百分比" : undefined}>{结算.开票比 == null ? 空值符 : 开票比字(结算.开票比)}</span>)}
+      {(结算.能填 || 结算.能撤销) && (
+        <div className="proj-info-row proj-settle-acts" data-testid="proj-settle-actions">
+          <span className="proj-info-k" />
+          {结算.能填 && !已确认 && <Button size="small" disabled={!!忙} onClick={开填} data-testid="proj-settle-fill">{结算.金额 == null ? "填结算" : "改结算"}</Button>}
+          {结算.能填 && 结算.状态 === "待确认" && (
+            <Popconfirm title="确认这笔结算？" description="确认后看板、数据页等各处金额按它算；底价已填的话提成当场固定，之后财务不能直接改，要改请系统管理员撤销确认。" okText="确认" cancelText="再想想" disabled={!!忙} onConfirm={确认}>
+              <Button size="small" type="primary" loading={忙 === "确认"} disabled={!!忙} data-testid="proj-settle-confirm">确认</Button>
+            </Popconfirm>
+          )}
+          {结算.能撤销 && 已确认 && <Button size="small" danger disabled={!!忙} onClick={() => { set原因(""); set撤错(""); set撤开(true); }} data-testid="proj-settle-revoke">撤销确认</Button>}
+        </div>
+      )}
+      <Modal rootClassName="proj-settle-modal" open={填开} title="填结算" okText="保存" cancelText="取消" width={420} confirmLoading={忙 === "填"} onOk={存} onCancel={() => { if (!锁.current) set填开(false); }} destroyOnHidden>
+        <div className="proj-settle-form">
+          <label>结算金额<AmountInput aria-label="结算金额" min={0} max={1e12} precision={2} currency={币} value={金额值} onChange={(v) => set金额值(v)} /></label>
+          <label>结算币种<Select aria-label="结算币种" showSearch value={币} options={币种选项()} onChange={(v: string) => set币(v)} style={满宽} /></label>
+          <label>已开票金额（{结算.已开票币种}，没有可不填）<AmountInput aria-label="已开票金额" min={0} max={1e12} precision={2} currency={结算.已开票币种} value={开票值} onChange={(v) => set开票值(v)} /></label>
+          {结算.底价 && (
+            <label>{底价名(true)}（{币}）
+              <AmountInput aria-label={底价名(true)} min={0} max={1e12} precision={2} currency={币} disabled={结算.底价.已固定} value={底价值} onChange={(v) => set底价值(v)} />
+              {结算.底价.已固定 && <span className="muted">提成已固定，底价不能再改；要改请系统管理员走「更正实际提成」</span>}
+            </label>
+          )}
+          {填错 && <p role="alert" className="proj-settle-err">{填错}</p>}
+        </div>
+      </Modal>
+      <Modal rootClassName="proj-settle-modal" open={撤开} title="撤销结算确认" okText="撤销确认" okButtonProps={{ danger: true }} cancelText="取消" width={420} confirmLoading={忙 === "撤销"} onOk={撤} onCancel={() => { if (!锁.current) set撤开(false); }} destroyOnHidden>
+        <div className="proj-settle-form">
+          <p>撤销后结算回到「待确认」，各处金额回到按合同金额算。{撤销确认后果话}。</p>
+          <Input.TextArea aria-label="撤销原因" rows={3} maxLength={原因上限} placeholder="原因（必填），会记进操作记录" value={原因} onChange={(e) => set原因(e.target.value)} />
+          {撤错 && <p role="alert" className="proj-settle-err">{撤错}</p>}
+        </div>
+      </Modal>
+    </div>
+  );
+}

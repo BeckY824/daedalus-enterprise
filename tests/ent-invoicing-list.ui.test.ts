@@ -29,13 +29,13 @@ beforeAll(async () => {
       {id:'c',客户:'编造客户丙',订单号:'编造项目丙',可开票金额:null,已手改:false,合同金额:null,居间费:50,其他费用:null,币种:'CNY',已开票:true,取消不给:'超过 30 天，请找系统管理员'},
     ];
     const 覆盖=window.__覆盖||{};
-    createRoot(document.getElementById('root')).render(<App><InvoicingView 行={覆盖.行||行} 总数={覆盖.总数??3} 页={1} 每页={20} 能勾={true} 条件={覆盖.条件||{keyword:'',status:'',createdFrom:'',createdTo:''}}/></App>);
+    createRoot(document.getElementById('root')).render(<App><InvoicingView 行={覆盖.行||行} 总数={覆盖.总数??3} 页={1} 每页={20} 能勾={true} 有开票金额列={!!覆盖.有列} 条件={覆盖.条件||{keyword:'',status:'',createdFrom:'',createdTo:''}}/></App>);
   `, loader: "tsx", resolveDir: process.cwd() }, bundle: true, write: false, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, loader: { ".css": "empty" }, define: { "process.env.NODE_ENV": '"production"' }, plugins: [plugin], logLevel: "silent" });
   bundle = r.outputFiles[0].text; browser = await chromium.launch();
 }, 120_000);
 afterAll(async () => { await browser?.close(); });
 
-async function 打开(宽: number, 覆盖?: { 行?: unknown[]; 总数?: number; 条件?: Record<string, string> }): Promise<{ page: Page; errors: string[] }> {
+async function 打开(宽: number, 覆盖?: { 行?: unknown[]; 总数?: number; 条件?: Record<string, string>; 有列?: boolean }): Promise<{ page: Page; errors: string[] }> {
   const page = await browser.newPage({ viewport: { width: 宽, height: 800 } }); page.setDefaultTimeout(5000);
   const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
   await page.route("http://inv.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root' style='padding:0 16px'></div>" }));
@@ -188,3 +188,41 @@ it("改金额弹窗：金额输入框宽度撑满弹窗内容区，输入框、�
   expect(errors).toEqual([]);
   await page.close();
 });
+
+/* 金额第一刀·界面（1212A-67D）：财务页的已开票金额、开票% 两列。关着「财务管理」= 没有这两列、表和改前一样；开着才有 */
+const 开票行们 = [
+  { id: "a", 客户Id: null, 客户: "编造客户甲", 订单号: "编造项目甲", 可开票金额: 1000, 已手改: false, 合同金额: 1000, 居间费: null, 其他费用: null, 币种: "CNY", 已开票: false, 取消不给: null, 开票: { 已开票金额: 455, 已开票币种: "CNY", 开票比: 45.5 } },
+  { id: "b", 客户Id: null, 客户: "编造客户乙", 订单号: "编造项目乙", 可开票金额: 1000, 已手改: false, 合同金额: 1000, 居间费: null, 其他费用: null, 币种: "USD", 已开票: false, 取消不给: null, 开票: { 已开票金额: null, 已开票币种: "USD", 开票比: null } },
+  { id: "c", 客户Id: null, 客户: "编造客户丙", 订单号: "编造项目丙", 可开票金额: 1000, 已手改: false, 合同金额: 1000, 居间费: null, 其他费用: null, 币种: "USD", 已开票: true, 取消不给: null, 开票: { 已开票金额: 150, 已开票币种: "USD", 开票比: 150 } },
+  { id: "d", 客户Id: null, 客户: "编造客户丁".repeat(8), 订单号: "编造项目丁", 可开票金额: 1000, 已手改: false, 合同金额: 1000, 居间费: null, 其他费用: null, 币种: "EUR", 已开票: false, 取消不给: null, 开票: { 已开票金额: 999999999999.99, 已开票币种: "EUR", 开票比: 100000 } },
+];
+it("关着财务管理：表头没有「已开票金额」「开票%」（和改前一样）", async () => {
+  const { page, errors } = await 打开(1280, { 行: 开票行们.map((r) => { const { 开票, ...余 } = r; void 开票; return 余; }), 总数: 4 });
+  await page.locator(".ant-table-row").first().waitFor();
+  const 头 = await page.locator("thead th").allInnerTexts();
+  expect(头.join("|")).not.toContain("已开票金额");
+  expect(头.join("|")).not.toContain("开票%");
+  expect(头).toEqual(expect.arrayContaining(["客户", "项目 / 订单", "可开票金额", "开票状态"]));
+  expect(errors).toEqual([]);
+  await page.close();
+});
+for (const 宽 of [1280, 1440, 390]) {
+  it(`${宽} 宽：开着财务管理多「已开票金额」「开票%」两列，空 =「—」，超过 100% 照实，页面不横滚、行不被撑高`, async () => {
+    const { page, errors } = await 打开(宽, { 行: 开票行们, 总数: 4, 有列: true });
+    await page.locator(".ant-table-row").first().waitFor();
+    const 头 = (await page.locator("thead th").allInnerTexts()).join("|");
+    expect(头).toContain("已开票金额");
+    expect(头).toContain("开票%");
+    const 行 = page.locator(".ant-table-tbody tr.ant-table-row");
+    const 格 = async (i: number) => (await 行.nth(i).locator("td").allInnerTexts()).join("|");
+    expect(await 格(0)).toContain("45.5%");
+    expect(await 格(1)).toMatch(/—\|—|—.*—/);
+    expect(await 格(2)).toContain("150%");
+    expect(await 格(3)).toContain("100,000%");
+    const 量 = await page.evaluate(() => ({ 页横滚: document.documentElement.scrollWidth > window.innerWidth, 行高: [...document.querySelectorAll<HTMLElement>(".ant-table-tbody tr.ant-table-row")].map((e) => Math.round(e.getBoundingClientRect().height)) }));
+    expect(量.页横滚, JSON.stringify(量)).toBe(false);
+    expect(Math.max(...量.行高) - Math.min(...量.行高), JSON.stringify(量)).toBeLessThan(8);
+    expect(errors).toEqual([]);
+    await page.close();
+  });
+}

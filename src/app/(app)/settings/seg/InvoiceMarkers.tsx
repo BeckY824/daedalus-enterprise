@@ -4,11 +4,15 @@ import { useState, type ReactNode } from "react";
 import { Button, Card, Select, Space } from "antd";
 import SaveButton from "@/components/SaveButton";
 import { 设可标已开票 } from "../org-actions";
+import { 结算底价名 } from "@/lib/project/settle-names";
 import { useDirtyMark } from "@/lib/settings-dirty";
 import type { OrgCtx } from "./org-shared";
 
 export default function InvoiceMarkersCard({ ctx }: { ctx: OrgCtx }) {
   const { value, 能改, 忙, 存, 只看 } = ctx;
+  // 「财务管理」开着改叫财务名单，关着仍叫「可标已开票」（逐字不变）
+  const 财务管理开 = !!value.财务管理开;
+  const 名单名 = 财务管理开 ? "财务名单" : "可标已开票";
   const 页面开票 = JSON.stringify(value.可标已开票 ?? []);
   const [开票草稿, set开票草稿] = useState<{ 基于: string; 人: string[] } | null>(null);
   const 开票人 = 开票草稿 && 开票草稿.基于 === 页面开票 ? 开票草稿.人 : (value.可标已开票 ?? []);
@@ -21,9 +25,10 @@ export default function InvoiceMarkersCard({ ctx }: { ctx: OrgCtx }) {
   开票选项.push(...停用开票.map((u) => ({ value: u.id, name: u.name, label: <span title="已停用（离职），不能再标已开票，请去掉；他之前勾的照旧留">{`${u.name}（已停用，请去掉）`}</span> })));
   useDirtyMark("org-invoice-markers", 开票改了 ? 1 : 0);
   return (
-      <Card title="可标已开票" extra={只看} data-testid="org-invoice-markers" data-set-find="已开票 开票">
+      <Card title={名单名} extra={只看} data-testid="org-invoice-markers" data-set-find={财务管理开 ? "已开票 开票 财务名单 财务 结算" : "已开票 开票"}>
+        {财务管理开 && <p className="muted" data-testid="org-finance-roster-note">这份名单就是「财务名单」：名单里的人（和系统管理员）在订单阶段的项目上能填结算金额、{结算底价名}、已开票金额并确认；确认后各处金额按结算金额算，财务不能直接改，要改请系统管理员撤销确认。其他人只能看。名单里的人只能选系统管理员和客户指定的财务账号。</p>}
         <p className="muted">系统管理员之外，这些人也能在项目上勾「已开票」，看得到的项目都能勾（勾了的项目不能合并）；取消已开票标记：勾上后 30 天内他们自己能取消，过了 30 天只有系统管理员能取消。只能选系统管理员和财务（职位是财务，或在财务部门）的人。点名字上的 × 再保存就收回，他之前勾的照旧留在项目和历史变更里。</p>
-        <Select data-set-id="org.invoice_markers" mode="multiple" allowClear className="org-pick" aria-label="可标已开票" disabled={!能改 || 忙("开票")}
+        <Select data-set-id="org.invoice_markers" mode="multiple" allowClear className="org-pick" aria-label={名单名} disabled={!能改 || 忙("开票")}
           placeholder="没有（只有系统管理员能勾）" optionFilterProp="name"
           value={开票人} onChange={(v: string[]) => set开票草稿({ 基于: 页面开票, 人: v })}
           options={开票选项} />

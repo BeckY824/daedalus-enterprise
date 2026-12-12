@@ -18,7 +18,7 @@ const plugin: Plugin = { name: "project-detail-boundaries", setup(b) {
   const 空跑 = "async()=>({ok:true})";
   stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){window.__刷新&&window.__刷新()},push(){},prefetch(){}});export const usePathname=()=>location.pathname;export const useSearchParams=()=>new URLSearchParams();");
   stub(/^next\/link$/, "export default function L({prefetch,...p}){return <a {...p}/>}");
-  stub(/^\.\.\/actions$/, 补全动作桩("src/app/(app)/projects/actions.ts", `const f=${空跑};export const 改项目节点=async(...a)=>{(window.__改节点||=[]).push(a);return window.__改节点回??{ok:true}},记完成节点被拦=async(...a)=>{(window.__被拦||=[]).push(a)},终止项目进程=async(...a)=>{(window.__终止||=[]).push(a);return{ok:true}},勾项目交付=f,勾项目已开票=async(...a)=>{(window.__开票||=[]).push(a);return window.__开票回??{ok:true,变了:true}},删除项目=f,放回项目公海=f,领取项目=f,记项目沟通Action=async(...a)=>{(window.__记沟通||=[]).push(a);return window.__记沟通回??{ok:true,followUpId:'fx'}},判MQLAction=f,线索初判Action=f,市场复核Action=f,销售终验Action=f,总管理终判Action=f,销售认领Action=f,撤回验证Action=f,编辑项目=async(...a)=>{(window.__编辑||=[]).push(a);return window.__编辑回||{ok:true}},改项目画像Action=async(...a)=>{(window.__画像存||=[]).push(a);return window.__画像回||{ok:true}},改项目沟通=async(...a)=>{(window.__改沟通||=[]).push(a);return window.__改沟通回??{ok:true}},删项目沟通=async(...a)=>{(window.__删沟通||=[]).push(a);return{ok:true}},加项目组员=f,换项目组员角色=f,移出项目组员=f;`));
+  stub(/^\.\.\/actions$/, 补全动作桩("src/app/(app)/projects/actions.ts", `const f=${空跑};export const 改项目节点=async(...a)=>{(window.__改节点||=[]).push(a);return window.__改节点回??{ok:true}},记完成节点被拦=async(...a)=>{(window.__被拦||=[]).push(a)},终止项目进程=async(...a)=>{(window.__终止||=[]).push(a);return{ok:true}},勾项目交付=f,勾项目已开票=async(...a)=>{(window.__开票||=[]).push(a);return window.__开票回??{ok:true,变了:true}},删除项目=f,放回项目公海=f,领取项目=f,记项目沟通Action=async(...a)=>{(window.__记沟通||=[]).push(a);return window.__记沟通回??{ok:true,followUpId:'fx'}},判MQLAction=f,线索初判Action=f,市场复核Action=f,销售终验Action=f,总管理终判Action=f,销售认领Action=f,撤回验证Action=f,编辑项目=async(...a)=>{(window.__编辑||=[]).push(a);return window.__编辑回||{ok:true}},改项目画像Action=async(...a)=>{(window.__画像存||=[]).push(a);return window.__画像回||{ok:true}},改项目沟通=async(...a)=>{(window.__改沟通||=[]).push(a);return window.__改沟通回??{ok:true}},删项目沟通=async(...a)=>{(window.__删沟通||=[]).push(a);return{ok:true}},加项目组员=f,换项目组员角色=f,移出项目组员=f,填项目结算=async(...a)=>{(window.__填结算||=[]).push(a);return window.__填结算回??{ok:true,变了:true,状态:'待确认'}},确认项目结算=async(...a)=>{(window.__确认结算||=[]).push(a);await new Promise(r=>setTimeout(r,60));return window.__确认结算回??{ok:true,变了:true,状态:'已确认',固定了提成:true}},撤销项目结算确认=async(...a)=>{(window.__撤销结算||=[]).push(a);return window.__撤销结算回??{ok:true,变了:true,状态:'待确认',退回提成:1}};`));
   stub(/^\.\.\/commission-actions$/, `const f=${空跑};export const 存项目底价=f,存提成分配=f,更正实际提成=f;`);
   // 定时分配（11-17）改 / 取消 / 现在分：服务端那串（prisma、通知）进不了浏览器包
   stub(/(^|\/)schedule-actions$/, 补全动作桩("src/app/(app)/leads/schedule-actions.ts", `const f=${空跑};export const 改定时分配=f,取消定时分配=f,定时分配现在分=f;`));
@@ -3523,4 +3523,147 @@ describe("完成节点：补齐必填后点一次就推进", () => {
       expect(errors).toEqual([]);
     } finally { await page.close(); }
   }, 60_000);
+});
+
+/* 金额第一刀·界面（1212A-67D）：详情页「合同与财务」订单阶段的结算块。数据都是编的；固定时钟不涉及（只看渲染和点击） */
+describe("结算块（财务管理）", () => {
+  type 摆参 = { 结算?: object };
+  const 结算基 = { 订单: true, 金额: 1341200, 币种: "CNY", 状态: "待确认", 确认人: null, 确认于: null, 已开票金额: 610000, 已开票币种: "CNY", 开票比: 45.5, 底价: { 值: 1000000, 币种: "CNY", 已固定: false }, 能填: true, 能撤销: false };
+  const 摆 = (page: import("playwright").Page, x: 摆参) => page.evaluate((v) => (window as unknown as { __over: (x: object) => void }).__over(v), x);
+  const 记 = (page: import("playwright").Page, 键: string) => page.evaluate((k) => ((window as unknown as Record<string, unknown[]>)[k] ?? []).length, 键);
+  const 打开页 = async (宽 = 1366) => { const r = await open(true, 宽); await 摆(r.page, {}); return r; };
+
+  it("开关关着（没有结算）：金额仍叫「金额」、没有结算块、提成卡仍叫「项目底价」，和改前逐字一样", async () => {
+    const { page, errors } = await 打开页();
+    try {
+      await page.locator(".proj-side").getByText("定金金额").first().waitFor();
+      expect(await page.getByTestId("proj-settle").count()).toBe(0);
+      expect(await page.getByTestId("proj-amount-locked").count()).toBe(0);
+      const 侧 = await page.locator(".proj-side").innerText();
+      expect(侧).not.toContain("预计成交金额");
+      for (const 词 of ["结算金额", "结算底价", "结算状态", "已开票金额", "开票%"]) expect(侧).not.toContain(词);
+      expect(await page.locator('.proj-side .proj-info-k', { hasText: /^金额$/ }).count()).toBe(1);
+      expect(await page.getByLabel("项目底价").count()).toBe(1);
+      expect(await page.getByLabel("结算底价").count()).toBe(0);
+      expect(errors).toEqual([]);
+    } finally { await page.close(); }
+  }, 60_000);
+
+  it("财务（能填）：订单阶段「预计成交金额」置灰写明原因；结算金额 / 底价 / 状态 / 已开票金额 / 开票% 都在；底价改叫结算底价", async () => {
+    const { page, errors } = await 打开页();
+    try {
+      await 摆(page, { 结算: 结算基 });
+      const 块 = page.getByTestId("proj-settle");
+      await 块.waitFor();
+      const 字 = await 块.innerText();
+      expect(字).toMatch(/结算金额\s*¥\s*1,341,200/);
+      expect(字).toContain("结算币种");
+      expect(字).toMatch(/结算底价\s*¥\s*1,000,000/);
+      expect(字).toContain("待确认");
+      expect(字).toMatch(/已开票金额\s*¥\s*610,000/);
+      expect(字).toContain("45.5%");
+      // 预计成交金额：叫法统一、置灰、不能就地改、写明以结算金额为准
+      expect(await page.locator('.proj-side .proj-info-k', { hasText: /^预计成交金额$/ }).count()).toBe(1);
+      const 灰 = page.getByTestId("proj-amount-locked");
+      expect(await 灰.innerText()).toContain("以结算金额为准");
+      expect(await 灰.getAttribute("data-tip")).toBe("订单阶段以结算金额为准，预计成交金额只能看，不能改");
+      expect(await page.locator(".proj-side").getByRole("button", { name: "改金额" }).count()).toBe(0);
+      // 提成卡的底价同一个叫法
+      expect(await page.getByLabel("结算底价").count()).toBeGreaterThan(0);
+      expect(await page.getByLabel("项目底价").count()).toBe(0);
+      expect(errors).toEqual([]);
+    } finally { await page.close(); }
+  }, 60_000);
+
+  it("确认按钮防重复点：连点只调一次；返回「变了: false」不弹成功、写「已经确认过了」", async () => {
+    const { page, errors } = await 打开页();
+    try {
+      await 摆(page, { 结算: 结算基 });
+      await page.evaluate(() => { (window as unknown as { __确认结算回: object }).__确认结算回 = { ok: true, 变了: false, 状态: "已确认" }; });
+      await page.getByTestId("proj-settle-confirm").click();
+      const 确 = page.locator(".ant-popconfirm .ant-btn-primary");
+      await 确.waitFor();
+      await 确.dblclick();
+      await expect.poll(() => 记(page, "__确认结算")).toBe(1);
+      await page.locator(".ant-message").getByText("结算已经确认过了").waitFor();
+      expect(await page.locator(".ant-message-success").count()).toBe(0);
+      expect(await 记(page, "__确认结算")).toBe(1);
+      expect(errors).toEqual([]);
+    } finally { await page.close(); }
+  }, 60_000);
+
+  it("确认成功弹成功；服务端回错就用它的原句", async () => {
+    const { page, errors } = await 打开页();
+    try {
+      await 摆(page, { 结算: 结算基 });
+      await page.getByTestId("proj-settle-confirm").click();
+      await page.locator(".ant-popconfirm .ant-btn-primary").click();
+      await page.locator(".ant-message-success").getByText("已确认，提成已按它固定").waitFor();
+      await page.evaluate(() => { (window as unknown as { __确认结算回: object }).__确认结算回 = { ok: false, error: "只有系统管理员或财务能填结算、确认结算" }; });
+      await page.getByTestId("proj-settle-confirm").click();
+      await page.locator(".ant-popconfirm .ant-btn-primary").click();
+      await page.locator(".ant-message-error").getByText("只有系统管理员或财务能填结算、确认结算").waitFor();
+      expect(errors).toEqual([]);
+    } finally { await page.close(); }
+  }, 60_000);
+
+  it("撤销确认只有系统管理员：原因必填，框里写明提成一起退回、重新确认后再算；不写原因不调动作", async () => {
+    const { page, errors } = await 打开页();
+    try {
+      await 摆(page, { 结算: { ...结算基, 状态: "已确认", 确认人: "财务甲", 确认于: "2026-01-02T03:04:00.000Z", 能撤销: true } });
+      expect(await page.getByTestId("proj-settle-state").innerText()).toContain("已确认");
+      expect(await page.getByTestId("proj-settle-state").innerText()).toContain("财务甲");
+      // 已确认：财务不能再填，也没有「确认」
+      expect(await page.getByTestId("proj-settle-fill").count()).toBe(0);
+      expect(await page.getByTestId("proj-settle-confirm").count()).toBe(0);
+      await page.getByTestId("proj-settle-revoke").click();
+      const 框 = page.locator(".proj-settle-modal");
+      expect(await 框.innerText()).toContain("这次确认固定的提成会一起退回，重新确认后再算");
+      await 框.getByRole("button", { name: "撤销确认" }).click();
+      expect(await 框.innerText()).toContain("撤销确认要写原因");
+      expect(await 记(page, "__撤销结算")).toBe(0);
+      await 框.getByLabel("撤销原因").fill("金额填错了");
+      await 框.getByRole("button", { name: "撤销确认" }).click();
+      await expect.poll(() => 记(page, "__撤销结算")).toBe(1);
+      expect(await page.evaluate(() => (window as unknown as { __撤销结算: unknown[][] }).__撤销结算[0])).toEqual(["p1", "金额填错了"]);
+      expect(errors).toEqual([]);
+    } finally { await page.close(); }
+  }, 60_000);
+
+  it("只读角色：能填 / 能撤销都是假、底价不给 = 没有任何按钮，也不出结算底价一行；填结算框存时按 C 单入参交", async () => {
+    const { page, errors } = await 打开页();
+    try {
+      await 摆(page, { 结算: { ...结算基, 能填: false, 能撤销: false, 底价: null } });
+      const 块 = page.getByTestId("proj-settle");
+      await 块.waitFor();
+      expect(await 块.locator("button").count()).toBe(0);
+      expect(await 块.innerText()).not.toContain("结算底价");
+      await 摆(page, { 结算: 结算基 });
+      await page.getByTestId("proj-settle-fill").click();
+      const 框 = page.locator(".proj-settle-modal");
+      await 框.getByLabel("结算金额").fill("1500000");
+      await 框.getByRole("button", { name: "保存" }).click();
+      await expect.poll(() => 记(page, "__填结算")).toBe(1);
+      const 参 = await page.evaluate(() => (window as unknown as { __填结算: unknown[][] }).__填结算[0]);
+      expect(参[0]).toBe("p1");
+      expect(参[1]).toMatchObject({ 结算金额: 1500000, 币种: "CNY", 已开票金额: 610000, 底价: 1000000 });
+      expect(errors).toEqual([]);
+    } finally { await page.close(); }
+  }, 60_000);
+
+  it("开票%：分母空显示「—」、超过 100% 照实；长数字和外币一行不撑破页面（1280 / 1440 / 390）", async () => {
+    for (const 宽 of [1280, 1440, 390]) {
+      const { page, errors } = await 打开页(宽);
+      try {
+        await 摆(page, { 结算: { ...结算基, 金额: null, 币种: null, 状态: null, 已开票金额: 100, 开票比: null, 底价: null } });
+        await page.getByTestId("proj-settle").waitFor();
+        expect(await page.getByTestId("proj-settle-pct").innerText()).toBe("—");
+        await 摆(page, { 结算: { ...结算基, 金额: 99999999999.99, 币种: "USD", 已开票金额: 999999999999.99, 已开票币种: "USD", 开票比: 1000, 底价: { 值: 88888888888.88, 币种: "USD", 已固定: false } } });
+        await expect.poll(async () => await page.getByTestId("proj-settle-pct").innerText()).toBe("1,000%");
+        const 量 = await page.evaluate(() => ({ 页横滚: document.documentElement.scrollWidth > window.innerWidth, 行溢出: [...document.querySelectorAll<HTMLElement>('[data-testid="proj-settle"] .proj-one')].filter((e) => e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).textOverflow !== "ellipsis").length }));
+        expect(量, `宽 ${宽}`).toEqual({ 页横滚: false, 行溢出: 0 });
+        expect(errors).toEqual([]);
+      } finally { await page.close(); }
+    }
+  }, 120_000);
 });

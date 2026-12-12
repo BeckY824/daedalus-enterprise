@@ -20,6 +20,8 @@ import { 客户名或整号, 公海名字例外 } from "@/lib/search-keyword";
 import { 并入id们, 排除id们 } from "@/lib/pool-name-exception";
 import { 已开票撤回天数 } from "./invoiced-words";
 import { 可开票币种, 可开票金额 } from "./invoice-amount";
+import { 结算开着 } from "./settle-switch";
+import { 开票百分比 } from "./settle-view";
 
 export const 开票状态们 = ["", "yes", "no"] as const;
 export type 开票状态 = (typeof 开票状态们)[number];
@@ -43,10 +45,15 @@ export type 开票行 = {
   已开票: boolean;
   /** 能不能点「取消已开票标记」：null = 能，字 = 不能的原因（服务端按身份和 30 天算好，界面灰着只是提示） */
   取消不给: string | null;
+  /**
+   * 已开票金额和开票%（金额第一刀·界面，1212A-67D）：只有「财务管理」开着才有这个键，关着一个字段都不多（页面和现在逐字一样）。
+   * 开票比 = 已开票金额 ÷ 结算金额，结算金额空 / 0 / 币种和已开票币种不同 = null（界面「—」），超过 100% 照实给
+   */
+  开票?: { 已开票金额: number | null; 已开票币种: string; 开票比: number | null };
 };
 
 export type 开票页 =
-  | { ok: true; 行: 开票行[]; 总数: number; 页: number; 每页: number; 能勾: boolean }
+  | { ok: true; 行: 开票行[]; 总数: number; 页: number; 每页: number; 能勾: boolean; 有开票金额列: boolean }
   | { ok: false; status: 403; error: string };
 
 /**
@@ -98,6 +105,7 @@ export async function 读开票页(
     ...(状态 ? { invoiced: 状态 === "yes" } : {}),
     ...(段 ? { createdAt: 段 } : {}),
   };
+  const 开 = 结算开着();
   const [总数, 取] = await 看全部(() => Promise.all([
     prisma.project.count({ where }),
     prisma.project.findMany({
@@ -106,7 +114,7 @@ export async function 读开票页(
       skip: (页 - 1) * 每页,
       take: 每页,
       // 只取这几样：不整行取出来再在界面藏（沟通、提成、联系人、负责人一概不取）
-      select: { id: true, name: true, currency: true, contractAmount: true, contractCurrency: true, brokerFee: true, otherFee: true, invoiceAmountOverride: true, invoiced: true, invoicedAt: true, customer: { select: { ...显名列, pool: { select: { customerId: true } } } } },
+      select: { id: true, name: true, currency: true, contractAmount: true, contractCurrency: true, brokerFee: true, otherFee: true, invoiceAmountOverride: true, invoiced: true, invoicedAt: true, settleAmount: true, settleCurrency: true, invoicedAmount: true, customer: { select: { ...显名列, pool: { select: { customerId: true } } } } },
     }),
   ]));
   const 行 = 取.map((p): 开票行 => {
@@ -124,7 +132,8 @@ export async function 读开票页(
       币种: 可开票币种(p),
       已开票: p.invoiced,
       取消不给: p.invoiced ? 取消已开票不给(me, org, p.invoicedAt, 现在, 已开票撤回天数) : null,
+      ...(开 ? { 开票: { 已开票金额: p.invoicedAmount ?? null, 已开票币种: 可开票币种(p), 开票比: 开票百分比(p.invoicedAmount, p.settleAmount, 可开票币种(p), p.settleCurrency) } } : {}),
     };
   });
-  return { ok: true, 行, 总数, 页, 每页, 能勾: 能标已开票(me, org) };
+  return { ok: true, 行, 总数, 页, 每页, 能勾: 能标已开票(me, org), 有开票金额列: 开 };
 }
