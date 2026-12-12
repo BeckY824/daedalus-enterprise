@@ -14,7 +14,7 @@ import { 能录投入, 能管渠道 } from "@/lib/enterprise/channel-stats";
 import { 看全部 } from "@/lib/team-scope";
 import { 读组织 } from "@/lib/enterprise/org";
 import { 读主渠道们 } from "@/lib/enterprise/channel-main";
-import { 读策略, 沿用主渠道属性 } from "@/lib/enterprise/channel-main-core";
+import { 读策略, 沿用主渠道属性, 渠道不进分组统计 } from "@/lib/enterprise/channel-main-core";
 import "./chan-kpi-cards.css";
 
 export const dynamic = "force-dynamic";
@@ -39,6 +39,8 @@ export default async function ChannelsPage({ searchParams }: { searchParams?: Pr
         mainId: true, strategies: true,
         channelOwnerId: true,
         channelOwner: { select: { name: true } },
+        // 挂的主渠道分类：「历史渠道」下的不进按渠道分组的统计（E-1186）
+        main: { select: { category: true } },
       },
     }),
     /*
@@ -60,13 +62,16 @@ export default async function ChannelsPage({ searchParams }: { searchParams?: Pr
     行上「⋯ → 删除」有没有关联数据（10-30 交互规则 A）：口径照 deleteChannel——名下客户（来源或归属落在这个渠道）、录过的投入，
     有就把删除项变灰、原因写在旁边，不等点了确认才说删不了。只读，删不删照旧由 deleteChannel 判
   */
-  const 渠道ids = channels.map((c) => c.id);
+  // 历史渠道（E-1186）：列表照列、标「历史专用」，统计与看板不算它们（口径 channel-main-core.ts 渠道不进分组统计）；
+  // 总数（客户总数、项目总数）不在这一页，照常计入
+  const 统计渠道们 = channels.filter((c) => !渠道不进分组统计(c));
+  const 渠道ids = 统计渠道们.map((c) => c.id);
   // 项目、投入、名单落点只读一趟，列表统计和看板共用（11-18 提速：原来两边各读一遍，渠道页比别的页慢一截）
   const 底 = 取渠道底(渠道ids, me);
   const [统计, 看板底数, 创建人们, 属性选项, 挂客户, 投入笔数, 挂项目, 能录, 能管, 公海底数, 圈里的人, 主渠道们, 策略选项] = await Promise.all([
     // 带上是谁在看：每个数点进项目列表能看到几条（名单），对不上的抽屉里写一句
     // 列表统计跟看板时间段（2D）：同一趟取数按 本月 / 本季 / 全部（带了自定义再加那一段）各算一份，界面跟看板的档换
-    读渠道分期统计(channels, new Date(), 区间, me, 底),
+    读渠道分期统计(统计渠道们, new Date(), 区间, me, 底),
     // 总览看板（11-03）：每个渠道 × 本月 / 本季 / 全部（带了「自定义」再加那一段）的底数，界面按列表的筛选结果再合，口径见 channel-dash.ts；
     // 带上是谁在看：TOP5 每行拆「项目列表里 N 条、另 M 条在公海」（11-11）
     企业版() ? 读看板底数(渠道ids, new Date(), 区间, me, 底) : Promise.resolve(null),
@@ -134,9 +139,10 @@ export default async function ChannelsPage({ searchParams }: { searchParams?: Pr
         createdByName: c.createdById ? 创建人.get(c.createdById) ?? null : null,
         channelOwnerId: c.channelOwnerId,
         channelOwnerName: c.channelOwner.name,
+        历史专用: 渠道不进分组统计(c) || undefined,
         统计: 统计.全部[c.id],
         // 看板才有时间段（企业版）；全部那一份就是上面的 统计，不重复带
-        ...(看板底数 ? { 期统计: { 本月: 统计.本月[c.id], 本季: 统计.本季[c.id], ...(统计.自定义 ? { 自定义: 统计.自定义[c.id] } : {}) } } : {}),
+        ...(看板底数 && !渠道不进分组统计(c) ? { 期统计: { 本月: 统计.本月[c.id], 本季: 统计.本季[c.id], ...(统计.自定义 ? { 自定义: 统计.自定义[c.id] } : {}) } } : {}),
         客户数: 客户数.get(c.id) ?? 0,
         投入数: 投入数.get(c.id) ?? 0,
         项目数: 项目数.get(c.id) ?? 0,

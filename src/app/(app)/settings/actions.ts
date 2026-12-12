@@ -38,6 +38,7 @@ import { isEmail } from "@/lib/tenant/accounts";
 import { createSession } from "@/lib/auth";
 import { saveLlmConfig, clearLlmConfig, resolveLlmConfigForTest, testLlm, type ModelOption } from "@/lib/llm";
 import { getBusiness, saveBusiness, mergeBusiness, 企业版锁定, 状态名问题, 阶段名问题, type BusinessConfig } from "@/lib/business";
+import { 是历史创建人账号, 历史创建人话 } from "@/lib/pool";
 import { 判断可用 } from "@/lib/jev/client";
 import { 自动判断开着, 设自动判断 } from "@/lib/jev/settings";
 import { 客户背调开着, 设客户背调 } from "@/lib/research/ent-switch";
@@ -139,6 +140,12 @@ export async function saveUser(input: {
       typeof input.active !== "boolean" || (input.id !== undefined && (typeof input.id !== "string" || !input.id)) ||
       (input.password != null && typeof input.password !== "string")) {
     return { ok: false, error: "成员信息不完整或格式不正确" };
+  }
+  // 历史创建人账号（E-1186）不是成员：不能新建这种登录名、不能改、不能借编辑框启用
+  if (是历史创建人账号(input.email.trim())) return { ok: false, error: 历史创建人话 };
+  if (input.id) {
+    const 原号 = await prisma.user.findUnique({ where: { id: input.id }, select: { email: true } });
+    if (原号 && 是历史创建人账号(原号.email)) return { ok: false, error: 历史创建人话 };
   }
   // 职位（E-384）：去首尾空格，空串照存，最多 20 字
   const 职位 = input.title.trim();
@@ -560,6 +567,7 @@ export async function reactivateUser(id: string) {
   const u = typeof id === "string" && id ? await prisma.user.findUnique({ where: { id } }) : null;
   if (!u) return { ok: false as const, error: "这个成员已不存在，请刷新重试" };
   if (u.active) return { ok: true as const };
+  if (是历史创建人账号(u.email)) return { ok: false as const, error: 历史创建人话 };
   // 企业版「交接中」：人回来了，还没确认的离职交接都撤回（不然接手人之后一确认，在职的人名下的东西被转走）；11-13 起一位可能有好几笔单条的
   // 撤了的合成一条告诉每位接手人（11-13 审查：「X 已恢复启用，交给你的 N 笔交接已撤回」），不逐笔发
   const 撤了: { id: string; toUserId: string }[] = [];

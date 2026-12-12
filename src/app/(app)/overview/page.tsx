@@ -12,6 +12,7 @@ import { 企业版只用项目 } from "@/lib/enterprise/project-only";
 import { 项目现在, 项目一段, 数据页批次 } from "./project-stats";
 import { 数已排除历史导入 } from "@/lib/enterprise/history-hide";
 import { 批次参数, 范围含六万批 } from "@/lib/project/import-batch";
+import { 读统计起算日 } from "@/lib/enterprise/stats-start";
 import { ProjectNowView, ProjectPeriodView } from "./ProjectStatsView";
 import BoardTodos from "./BoardTodos";
 import "./review-cards.css";
@@ -180,11 +181,13 @@ async function 项目数据({ view, user, sp }: { view: 视图; user: { id: stri
   const [业务, { 批, 下拉: 批次 }] = await Promise.all([getBusiness(), 数据页批次(人.全看, sp.batch)]);
   const 本位币 = 业务.currency;
   const 链批 = 批次参数(批) || undefined;
+  // 启用了数据核算起始时间：卡片、名字点进名单带 ss=1，名单套同一个起算条件（数字 = 名单条数）
+  const 起算开 = !!(await 读统计起算日());
   if (view === "现在") {
     const [数, 唯一, 概况, 规则, 客户, 已排除, 异常] = await Promise.all([项目现在(本位币, 范围, 批), 唯一负责人(), 复盘概况of(范围, user, 本位币), 生效组织规则(), 客户分布of(范围), 范围含六万批(批) ? 数已排除历史导入() : 0, 按人异常of(范围)]);
     return (
       <DataShell view={view} 项目 选人={选人} 页签="data" 批次={批次}>
-        <ProjectNowView 异常数={异常} 已排除历史导入={已排除} 数={数} 本位币={本位币} 概况={概况} 客户={客户} 出口叫法={规则.阶段.出口叫法} 批次={链批} 单人={!!只看 || (唯一 !== null && 数.按人.every((r) => r.id === 唯一))} />
+        <ProjectNowView 异常数={异常} 已排除历史导入={已排除} 数={数} 本位币={本位币} 概况={概况} 客户={客户} 出口叫法={规则.阶段.出口叫法} 批次={链批} 起算={起算开} 单人={!!只看 || (唯一 !== null && 数.按人.every((r) => r.id === 唯一))} />
       </DataShell>
     );
   }
@@ -192,7 +195,7 @@ async function 项目数据({ view, user, sp }: { view: 视图; user: { id: stri
   const [数, 唯一, 规则, 已排除, 异常] = await Promise.all([项目一段(一段.from, 一段.to, 一段.粒, 本位币, 范围, 批), 唯一负责人(), 生效组织规则(), 范围含六万批(批) ? 数已排除历史导入() : 0, 按人异常of(范围)]);
   return (
     <DataShell view={view} 项目 选人={选人} 页签="data" 段={一段.段} 批次={批次}>
-      <ProjectPeriodView 异常数={异常} 已排除历史导入={已排除} 数={数} 本位币={本位币} 口径={一段.口径} 出口叫法={规则.阶段.出口叫法} 批次={链批} 单人={!!只看 || (唯一 !== null && 数.按人.every((r) => r.id === 唯一))} />
+      <ProjectPeriodView 异常数={异常} 已排除历史导入={已排除} 数={数} 本位币={本位币} 口径={一段.口径} 出口叫法={规则.阶段.出口叫法} 批次={链批} 起算={起算开} 单人={!!只看 || (唯一 !== null && 数.按人.every((r) => r.id === 唯一))} />
     </DataShell>
   );
 }

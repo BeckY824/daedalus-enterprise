@@ -65,7 +65,8 @@ async function 开(参: object, width: number) {
   return { page, errors };
 }
 /** 页头右上每颗按钮：整个在屏里、中心点没被盖住 */
-const 按钮们在屏里 = (page: Page) => page.locator(".page-head-a button").evaluateAll((bs) => bs.map((b) => {
+// UI-08 2-二-1a：页头「跟进计划」手机宽由 CSS 整颗收起（顶栏另有入口），不算在内
+const 按钮们在屏里 = (page: Page) => page.locator(".page-head-a button:not(.cust-head-follow)").evaluateAll((bs) => bs.map((b) => {
   const r = b.getBoundingClientRect();
   const 顶 = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
   return { 字: b.textContent?.trim(), 好: r.left >= 0 && r.right <= innerWidth && r.width > 0 && (b === 顶 || b.contains(顶)) };

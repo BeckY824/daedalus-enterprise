@@ -215,6 +215,12 @@ export function 非线索分组数SQL(筛: 客户行筛): { sql: string; 值: un
   };
 }
 
+/** 公海里有没有客户对得上这一个词（只按词比，不带名单 / 回避 / 隐藏 / 来源 / 跟进；那些只会更少，这里没有就是真没有） */
+export function 有词对上SQL(词: 一个词): { sql: string; 值: unknown[] } {
+  const d = 底({ 商机: [], 订单: [], 排掉: [], 词: [词], 显示历史导入: true });
+  return { sql: `SELECT 1 AS x ${d.sql} LIMIT 1`, 值: d.值 };
+}
+
 /** 排掉的那几位（这个人回避掉的）按 (属性, 快捷, 号码不全) 分组 */
 export function 排掉分组数SQL(筛: 客户行筛): { sql: string; 值: unknown[] } {
   const d = 底({ ...筛, 排掉: [] }, "名单");

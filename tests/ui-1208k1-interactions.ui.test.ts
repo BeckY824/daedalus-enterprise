@@ -79,6 +79,22 @@ it("渠道抽屉里「录一笔投入」按一次 Esc 只收表单，抽屉留�
   } finally { await page.close(); }
 }, 60_000);
 
+it("渠道抽屉里「录一笔投入」展开、焦点不在表单里（含填了一半）按 Esc 也只收表单，抽屉留着", async () => {
+  const { page, errors } = await 打开("drawer");
+  try {
+    await page.locator(".chan-invest-form").waitFor();
+    // 填金额框（第一个 input 是币种下拉的搜索框，往里填会开下拉，失焦后下拉要等收起动画才不算「开着」，CI 慢机上 Esc 先到就归下拉了）
+    await page.locator(".chan-invest-form input[aria-label='投入金额']").fill("12");
+    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+    await page.waitForFunction(() => !document.querySelector(".ant-select-open, [aria-expanded='true']"));
+    await page.keyboard.press("Escape");
+    await page.locator(".chan-invest-form").waitFor({ state: "detached" });
+    expect(await page.locator(".ant-drawer-open").count()).toBeGreaterThan(0);
+    expect(await page.evaluate(() => (window as unknown as { __关了?: boolean }).__关了)).toBeUndefined();
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+}, 60_000);
+
 it("tooltip 底是不透明白（不透字）", async () => {
   const { page } = await 打开("tip");
   try {

@@ -8,6 +8,7 @@ import { 号码脱敏器, 公海脱敏, 公海名打码, 在公海的客户们 }
 import { 读市场身份, 市场进不了详情的 } from "@/lib/enterprise/market-view-db";
 import { 项目链接们 } from "@/lib/project/customer-detail-direct";
 import { 客户显名, 显名列 } from "@/lib/enterprise/customer-title";
+import { 别线公海客户们 } from "@/lib/enterprise/pool-line-view";
 import { 看已删 } from "@/lib/enterprise/soft-delete-core";
 import { 并入去向们, 并入后去处 } from "@/lib/enterprise/customer-merge";
 import { 分段查 } from "@/lib/sql-chunk";
@@ -84,18 +85,32 @@ export async function 全局搜索(关键词: string): Promise<全局搜索结�
     ...客户们.map((c) => c.id),
     ...能开项目.flatMap((p) => (p.customer ? [p.customer.id] : [])),
   ]);
+  // 别线的公海客户（P-公海-21，E-881 一；开关「公海按业务线」开着才生效，关着与没有这条一样）：只给客户名，联系人名、职位、号码都不出（不是打码）。
+  // 本线、判不出线的照旧；自己负责的、自己是项目组员的客户按现有可见范围照显
+  const 别线客户 = await 别线公海客户们(
+    me,
+    [...联系人们.map((c) => c.customerId), ...客户们.map((c) => c.id), ...能开项目.flatMap((p) => (p.customer ? [p.customer.id] : []))],
+    公海客户,
+  );
   const 客名 = (c: Parameters<typeof 客户显名>[0], id: string) => 公海名打码(客户显名(c), 公海客户.has(id));
   return {
     // 全称选填（11-19）：名字空着的客户给显名（简称 → 全称 → 客户编号），结果里不出空白行
-    客户: [...客户们.map((c) => ({ id: c.id, name: 客名(c, c.id), 附注: 拼(c.school), 去: `/customers/${c.id}` })), ...并入的].slice(0, 每组上限),
+    客户: [
+      ...客户们.map((c) => ({ id: c.id, name: 客名(c, c.id), 附注: 别线客户.has(c.id) ? null : 拼(c.school), 去: `/customers/${c.id}` })),
+      ...并入的,
+      // 联系人命中的别线客户：联系人不出，只把客户名放进客户那一组（去详情页按现有规则只读）
+      ...[...new Map(联系人们.filter((c) => 别线客户.has(c.customerId) && c.customer).map((c) => [c.customerId, c.customer!])).entries()]
+        .filter(([id]) => !客户们.some((x) => x.id === id))
+        .map(([id, c]) => ({ id, name: 客名(c, id), 附注: null, 去: `/customers/${id}` })),
+    ].slice(0, 每组上限),
     项目: 能开项目.map((p) => ({
       id: p.id,
       name: 公海名打码(p.name, !!p.customer && 公海客户.has(p.customer.id)),
-      附注: 拼(p.customer ? 客名(p.customer, p.customer.id) : null, p.phase, p.node),
+      附注: p.customer && 别线客户.has(p.customer.id) ? 客名(p.customer, p.customer.id) : 拼(p.customer ? 客名(p.customer, p.customer.id) : null, p.phase, p.node),
       去: 链.get(p.id) ?? `/projects/${p.id}`,
     })),
     // 联系人没有自己的详情页，点了去所属客户。联系人自己的姓名不打
-    联系人: 联系人们.map((c) => ({ id: c.id, name: c.name, 附注: 拼(c.customer ? 客名(c.customer, c.customerId) : null, c.position, 公海脱敏(号, 公海客户.has(c.customerId))(c.phone)), 去: `/customers/${c.customerId}` })),
+    联系人: 联系人们.filter((c) => !别线客户.has(c.customerId)).map((c) => ({ id: c.id, name: c.name, 附注: 拼(c.customer ? 客名(c.customer, c.customerId) : null, c.position, 公海脱敏(号, 公海客户.has(c.customerId))(c.phone)), 去: `/customers/${c.customerId}` })),
     设置,
   };
 }

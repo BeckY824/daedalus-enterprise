@@ -46,7 +46,7 @@ const 公海页 = async (谁: 人, 链: string) => {
   设(谁);
   const q = spof(链);
   expect(new URL(链, "http://x").pathname).toBe("/pool");
-  return 以谁的身份(谁.id, () => 读公海页(谁, {}, 1, 100, { channelId: q.projChannel, phase: q.phase ?? "", createdFrom: q.createdFrom, createdTo: q.createdTo, open: q.open }));
+  return 以谁的身份(谁.id, () => 读公海页(谁, {}, 1, 100, { channelId: q.projChannel, phase: q.phase ?? "", createdFrom: q.createdFrom, createdTo: q.createdTo, onlyNew: q.onlyNew, open: q.open }));
 };
 
 beforeEach(async () => {
@@ -244,6 +244,22 @@ describe("渠道看板 TOP5：数字点进去 = 项目列表 N + 公海页 M", (
     }
   });
 
+  it("有补建项目时：榜上的数 = 跳转名单条数（列表、公海页都带 onlyNew=1，补建的不算）", async () => {
+    await 设时间();
+    const 客甲 = (await prisma.customer.findFirstOrThrow({ where: { name: "甲客户" } })).id;
+    const 补 = (await prisma.project.create({ data: { name: "补建线索", customerId: 客甲, ownerId: 销售.id, creatorId: "system", importBatch: 补建批次, phase: "线索", node: "潜客培育", currency: "CNY" } })).id;
+    await prisma.project.update({ where: { id: 补 }, data: { createdAt: (await prisma.project.findFirstOrThrow({ where: { name: "一线索" } })).createdAt } });
+    const 时段 = 看板时段(自定义, 今, 八月)!;
+    expect(榜链接(甲渠道, 时段, "列表")).toContain("onlyNew=1");
+    expect(榜链接(甲渠道, 时段, "公海")).toContain("onlyNew=1");
+    expect(榜链接(甲渠道, null, "列表")).not.toContain("onlyNew");
+    const k = await 榜of(老板, 自定义);
+    const 甲 = k.榜.find((x) => x.id === 甲渠道)!;
+    expect(甲.名单!.列表).toBe(await 列表总数(老板, 榜链接(甲渠道, 时段, "列表")));
+    expect(甲.名单!.公海).toBe((await 公海页(老板, 榜链接(甲渠道, 时段, "公海"))).总数);
+    expect((await 列表总数(老板, `/projects?channelId=${甲渠道}&stat=1&createdFrom=${八月.from}&createdTo=${八月.to}`))).toBe(甲.名单!.列表 + 1);
+  });
+
   it("老板 8 月：甲渠道 = 两条在列表（含北京 8-01 凌晨建的）+ 五条公海（不分阶段；北京 9-01 建的那条不算）；全公海只剩一条、直接去公海页", async () => {
     await 设时间();
     const k = await 榜of(老板, 自定义);
@@ -259,7 +275,7 @@ describe("渠道看板 TOP5：数字点进去 = 项目列表 N + 公海页 M", (
     expect(榜链接(全公海, 看板时段("全部", 今), "公海")).toBe(`/pool?projChannel=${全公海}`);
     // 本月：从北京 8-01 起、不写止（看板这档也没有上限）
     expect(看板时段("本月", 今)).toEqual({ createdFrom: "2026-08-01" });
-    expect(榜链接(甲渠道, 看板时段("本月", 今), "列表")).toBe(`/projects?channelId=${甲渠道}&stat=1&createdFrom=${八月.from}`);
+    expect(榜链接(甲渠道, 看板时段("本月", 今), "列表")).toBe(`/projects?channelId=${甲渠道}&stat=1&createdFrom=${八月.from}&onlyNew=1`);
   });
 
   it("公海页只按创建时间筛（不带渠道）：按项目一条一行，范围外的不列", async () => {

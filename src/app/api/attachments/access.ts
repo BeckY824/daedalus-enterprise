@@ -1,6 +1,8 @@
 import { prisma, defaultClient } from "@/lib/prisma";
 import { 同事的客户, 只读话, 虚线只读线索, 改得了线索, 看全部, 仅创建人看得到的 } from "@/lib/team-scope";
 import { 企业版 } from "@/lib/enterprise/switch";
+import { 别线公海只读 } from "@/lib/enterprise/pool-line-view";
+import { 公海按线开着 } from "@/lib/enterprise/pool-by-line-switch";
 import { 附件个数, 项目分类附件数 } from "@/lib/attachments";
 import { getCurrentUser } from "@/lib/auth";
 import { getBusiness } from "@/lib/business";
@@ -21,6 +23,15 @@ import { 被遮项目们, 是市场创建全看客户, 是导入旧跟进们 } f
 
 /** 删附件时带上：上传人和入库时刻（沟通附件限时删用） */
 type 删的附件 = { userId: string | null; createdAt: Date };
+
+const 别线话 = "这位客户不存在或当前账号无权查看，请刷新确认";
+/** 别线公海客户（公海按业务线开着，pool-line-view.ts）：附件和别的内容一样不给 */
+async function 别线只读(客户: string, 我?: { id: string; role?: string | null } | null): Promise<boolean> {
+  // 先判开关再取当前用户：关着时不多一次查询（与改前一致）
+  if (!(await 公海按线开着())) return false;
+  const u = 我 ?? (await getCurrentUser());
+  return !!u && (await 别线公海只读(u, 客户));
+}
 
 /**
  * ?opportunityId= / ?leadId= / ?contactId= / ?projectId= / ?followUpId=，多选一（沟通记录的截图、录音 10-31 F-跟进-07）。
@@ -70,6 +81,8 @@ export async function 认父记录(挂在: 归属, 要改: boolean | "删", 附�
     客户 = c.customerId;
     叫法 = `联系人「${c.name}」`;
   }
+  // 别线公海客户（公海按业务线开着）：只给名，联系人附件也不给
+  if (客户 && await 别线只读(客户)) return { 错: 别线话, 状态: 404 };
   // 同事的客户（只读范围）先挡，话说「只能看」；再按企业版负责人挡
   if (要改 && 客户 && await 同事的客户(defaultClient, 客户)) return { 错: await 只读话(defaultClient), 状态: 403 };
   if (要改 && 企业版()) {
@@ -125,6 +138,7 @@ async function 认项目看(projectId: string, 可见: (ids: string[]) => Promis
   // 公海里我是历史负责人的项目：当不在（C-01，lib/project/pool-owner.ts）
   if (!p || (await 原负责人挡着(prisma, 我, p))) return { 错: "这个项目已经不在了，刷新看看", 状态: 404 };
   if (!露客户(我, p, await 可见([p.customerId]))) return { 错: "这个项目在公海里，先领取再看附件", 状态: 403 };
+  if (await 别线只读(p.customerId, 我)) return { 错: 别线话, 状态: 404 };
   return { 我, p };
 }
 
@@ -168,6 +182,7 @@ async function 认沟通(followUpId: string, 要改: boolean | "删", 附件?: �
     }
     return { 错: "这条沟通记录已经不在了，刷新看看", 状态: 404 };
   }
+  if (await 别线只读(f.customerId, 我)) return { 错: 别线话, 状态: 404 };
   // 挂哪个项目这一格跟着项目可见范围滤：本人记的售后回访（客户负责人记在看不到的交付结清项目上的）按 id 取全，下面那一道再核
   const 本人售后 = 要改 !== "删" && f.afterSale && f.ownerId === 我.id;
   const 取挂 = () => prisma.followUpProject.findFirst({ where: { followUpId: f.id }, select: { projectId: true } });

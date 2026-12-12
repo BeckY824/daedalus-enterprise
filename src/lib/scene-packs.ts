@@ -27,6 +27,7 @@ export const 包开关值: Readonly<Record<开关键, Readonly<Record<包名, �
   scan_detect: 值(false, true, true),
   reply_overdue: 值(false, true, true),
   repeat_sleep_assign: 值(false, false, true), // ★
+  pool_by_line: 值(undefined, undefined, undefined), // 上线闸在 P-公海-33（抽样结果出来前不上），不进场景包
   lead_giveup: 值(false, true, true), // E-827：强管控也开，同协同档（Even 12-04 认）
   market_review: 值(false, true, true),
   block_meaningless: 值(false, true, true),
@@ -49,6 +50,7 @@ export const 包开关值: Readonly<Record<开关键, Readonly<Record<包名, �
   paste_autofill: 值(undefined, undefined, undefined),
   paste_autoadvance: 值(undefined, undefined, undefined),
   feishu_inbound: 值(undefined, undefined, undefined), // 飞书入站总入口：新功能，不入包
+  script_library: 值(undefined, undefined, undefined), // 话术库：新功能，不入包
   market_judge: 值(undefined, undefined, undefined), // 从打开时刻起算、市场成员多一步判定，客户亲手开
 });
 

@@ -1,5 +1,6 @@
 "use server";
 
+import { 别线公海只读 } from "@/lib/enterprise/pool-line-view";
 import { 客户跟进可见条件 } from "@/lib/enterprise/customer-follow-feed";
 import { 公海文字打码, 在公海的客户们 } from "@/lib/enterprise/phone-mask";
 import { scheduleValue, scheduleOrder, earliestScheduled } from "@/lib/schedule-date";
@@ -166,6 +167,8 @@ async function 生成简报(input: {
 }, emit?: Emit): Promise<简报回执> {
   const user = await requireUser();
   const b = await getBusiness();
+  // 别线公海客户（公海按业务线开着）：只给名，不读记录、不进简报；被拒的这一问不扣 AI 次数，所以放在扣次数之前
+  if (await 别线公海只读(user, input.customerId)) return { ok: false, error: `${b.customer}不存在` };
   const wait = consumeUserAiQuota(user);
   if (wait !== null) return { ok: false, error: `AI 调用太频繁，请 ${wait} 秒后再试` };
   stepStart(emit, "load", "读取记录");

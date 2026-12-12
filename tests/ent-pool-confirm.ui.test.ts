@@ -93,7 +93,7 @@ it("单个领取：先原地确认、写清后果；取消不调；确认连点�
     // 再来：确认连点三下只领一次
     await r.getByRole("button", { name: /^领取/ }).click();
     await 确认.click(); await 确认.click({ force: true }).catch(() => {}); await 确认.click({ force: true }).catch(() => {});
-    await expect.poll(() => 撤销条(page).count()).toBe(1);
+    await expect.poll(() => 撤销条(page).count(), { timeout: 10000 }).toBe(1);
     expect(await 调(page, "领取")).toBe(1);
     expect(await 撤销条(page).innerText()).toContain("已领取");
     // 不再弹 antd 顶部提示

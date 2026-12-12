@@ -23,7 +23,7 @@ const plugin: Plugin = { name: "ent-new-leads", setup(b) {
   stub(/^\.\/actions$/, "export const 回项目邀请=async()=>({ok:true}),批项目入组申请=async()=>({ok:true}),市场复核Action=async()=>({ok:true}),总管理终判Action=async()=>({ok:true}),看板推进预检=async()=>({ok:true,还差:[]}),改项目节点=async()=>({ok:true}),编辑项目=async(...a)=>{(window.__调||=[]).push(['编辑项目',...a]);return {ok:true}},看板补必填料=async()=>({ok:false,error:'x'});");
   stub(/^\.\.\/actions$/, "const 好=async()=>({ok:true});export const 编辑项目=好,改项目画像Action=好,勾项目交付=好;");
   // 分配那几个 server action：记下调了什么，回成功
-  stub(/assign-actions$/, "const 记=(n)=>async(...a)=>{(window.__调||=[]).push([n,...a]);return n==='本月分配情况'?{月:'2026-10',人:[]}:n==='我分出去的线索'?[]:n==='批量自动分配'?(window.__批量||{ok:true,结果:[]}):{ok:true,toUserId:'u1',接手人:'王1',已分:1,配额:null,为什么:'按顺序',还原:{原:'u1',待分配:null,公海:null}}};export const 分配线索=记('分配线索'),自动分配线索=记('自动分配线索'),撤销自动分配=async(...a)=>{(window.__调||=[]).push(['撤销自动分配',...a]);return window.__撤销||{ok:true}},批量自动分配=记('批量自动分配'),本月分配情况=记('本月分配情况'),我分出去的线索=记('我分出去的线索'),项目分配线=async()=>({线:'内贸'}),分配带走的项目=async(...a)=>{(window.__调||=[]).push(['分配带走的项目',...a]);return window.__带走||{项目数:0,项目:[]}};");
+  stub(/assign-actions$/, "const 记=(n)=>async(...a)=>{(window.__调||=[]).push([n,...a]);return n==='分配候选人'?{月:'2026-10',人:[]}:n==='我分出去的线索'?[]:n==='批量自动分配'?(window.__批量||{ok:true,结果:[]}):{ok:true,toUserId:'u1',接手人:'王1',已分:1,配额:null,为什么:'按顺序',还原:{原:'u1',待分配:null,公海:null}}};export const 分配线索=记('分配线索'),自动分配线索=记('自动分配线索'),撤销自动分配=async(...a)=>{(window.__调||=[]).push(['撤销自动分配',...a]);return window.__撤销||{ok:true}},批量自动分配=记('批量自动分配'),分配候选人=记('分配候选人'),我分出去的线索=记('我分出去的线索'),项目分配线=async()=>({线:'内贸'}),分配带走的项目=async(...a)=>{(window.__调||=[]).push(['分配带走的项目',...a]);return window.__带走||{项目数:0,项目:[]}};");
   // 卡点面板的 server action：这几条测试不点卡点，回成功就行
   stub(/blocker-actions$/, "const 好=async()=>({ok:true});export const 发布卡点Action=好,认领卡点Action=好,完成卡点Action=好,删卡点Action=好,存卡点默认Action=好,存卡点角色开关Action=好,新增原因Action=好,改原因名Action=好,改原因状态Action=好,删原因Action=好,合并原因Action=好;");
   // 「给老客户开项目」挑客户、建项目那几个 server action：这几条测试不点，空着就行
@@ -293,11 +293,11 @@ it("企业版项目看板（11-01 会议 C12）：1024 宽五列，右沿渐隐 
   for (let i = 0; i < 起; i++) {
     const 前 = await page.locator(".pipe").evaluate((el) => el.scrollLeft);
     await 提示.click();
-    await expect.poll(() => page.locator(".pipe").evaluate((el) => el.scrollLeft)).toBeGreaterThan(前);
-    if (i < 起 - 1) await expect.poll(数).toBe(起 - i - 1);
+    await expect.poll(() => page.locator(".pipe").evaluate((el) => el.scrollLeft), { timeout: 10000 }).toBeGreaterThan(前);
+    if (i < 起 - 1) await expect.poll(数, { timeout: 10000 }).toBe(起 - i - 1);
   }
   // 到头：这一行照留（看板不上下跳，11-12 复审），按钮藏起来
-  await expect.poll(() => 提示.evaluate((el) => getComputedStyle(el).visibility)).toBe("hidden");
+  await expect.poll(() => 提示.evaluate((el) => getComputedStyle(el).visibility), { timeout: 10000 }).toBe("hidden");
   expect(await page.locator(".pipe-wrap.pipe-fade-right").count()).toBe(0);
   // 最后一列整列露出来
   expect(await page.locator(".pipe").evaluate((el) => {

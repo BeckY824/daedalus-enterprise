@@ -6,6 +6,7 @@ import { 待分配不能转让, 待分配占位的客户 } from "@/lib/enterpris
 import { 客户在市场手里 } from "@/lib/enterprise/market-transfer";
 import { requireUser } from "@/lib/auth";
 import CustomersView from "./CustomersView";
+import "./cust-default-cols.css";
 import VerifyInbox from "../projects/VerifyInbox";
 import HandoverPending from "./HandoverPendingLazy";
 import { 待确认的交接 } from "./handover-actions";

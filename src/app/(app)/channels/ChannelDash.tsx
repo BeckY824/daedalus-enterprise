@@ -347,7 +347,7 @@ export default function ChannelDash({
               </li>
             ))}
           </ol>
-          <p className="chan-dash-fun-sub" data-testid="chan-dash-mql">MQL 有效 {k.已判定 ? 数(k.有效) : "—"} / 已判定 {数(k.已判定)} · 有效率 {百分(k.有效率)}</p>
+          <p className="chan-dash-fun-sub" data-testid="chan-dash-mql">{判开 ? "SQL 有效" : "MQL 有效"} {k.已判定 ? 数(k.有效) : "—"} / 已判定 {数(k.已判定)} · {判开 ? "SQL 有效率" : "有效率"} {百分(k.有效率)}</p>
         </div>
 
         {k.环 && (

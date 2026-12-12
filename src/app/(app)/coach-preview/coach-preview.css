@@ -1,0 +1,45 @@
+/* 组织内教练预览（6.3）：只放本页样式；颜色、字号、圆角都走 :root 的档 */
+.cp-page { display: flex; flex-direction: column; gap: var(--s4); padding: var(--s4); max-width: 960px; }
+.cp-tabs { display: flex; gap: var(--s2); flex-wrap: wrap; border-bottom: 1px solid var(--line); }
+.cp-tab { border: 0; background: transparent; padding: var(--s2) var(--s3); font-size: var(--fs-body); color: var(--text-muted); cursor: pointer; border-bottom: 2px solid transparent; }
+.cp-tab.on { color: var(--brand); border-bottom-color: var(--brand); font-weight: 600; }
+.cp-panel { display: flex; flex-direction: column; gap: var(--s3); }
+.cp-meta { font-size: var(--fs-note); color: var(--text-muted); margin: 0; }
+.cp-ell { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cp-name { font-size: var(--fs-body); color: var(--ink); }
+.cp-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--s2); }
+.cp-bench { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--s4); }
+.cp-row { width: 100%; display: flex; align-items: center; gap: var(--s3); padding: var(--s3); border: 1px solid var(--line-soft); border-radius: var(--r-card); background: var(--panel); cursor: pointer; text-align: left; }
+.cp-row .cp-name { flex: 1; }
+.cp-row.on { background: var(--brand-bg); border-color: var(--brand-line); }
+.cp-card { background: var(--panel); border: 1px solid var(--line-soft); border-radius: var(--r-card); padding: var(--s4); display: flex; flex-direction: column; gap: var(--s2); }
+.cp-h { margin: 0; font-size: var(--fs-section); font-weight: 600; color: var(--ink); }
+.cp-body { margin: 0; font-size: var(--fs-body); color: var(--ink-soft); }
+.cp-line { display: flex; align-items: center; gap: var(--s3); margin: 0; justify-content: space-between; }
+.cp-actions { display: flex; align-items: center; gap: var(--s2); flex-wrap: wrap; }
+.cp-btn { border: 1px solid var(--field-line); border-radius: var(--r-ctl); background: var(--panel); padding: var(--s1) var(--s3); font-size: var(--fs-body); color: var(--ink); cursor: pointer; min-height: 32px; }
+.cp-btn.primary { background: var(--brand); border-color: var(--brand); color: var(--on-ink); }
+.cp-btn.on { background: var(--brand-bg); border-color: var(--brand-line); color: var(--brand-deep); }
+.cp-chip { font-size: var(--fs-min); padding: 2px var(--s2); border-radius: 999px; background: var(--warning-bg); color: var(--warning-text); }
+.cp-chip.btn { border: 1px solid var(--line); background: var(--panel); color: var(--ink-soft); cursor: pointer; padding: var(--s1) var(--s3); font-size: var(--fs-note); }
+.cp-chip.btn.on { background: var(--brand-bg); border-color: var(--brand-line); color: var(--brand-deep); }
+.cp-chips { display: flex; gap: var(--s2); flex-wrap: wrap; margin: var(--s2) 0; }
+.cp-input { width: 100%; box-sizing: border-box; min-height: 32px; padding: var(--s1) var(--s3); border: 1px solid var(--field-line); border-radius: var(--r-ctl); font-size: var(--fs-body); }
+.cp-rec { display: flex; align-items: center; gap: var(--s3); padding: var(--s3); border: 1px solid var(--line-soft); border-radius: var(--r-card); background: var(--panel); }
+.cp-rec-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.cp-empty { font-size: var(--fs-body); color: var(--text-muted); padding: var(--s5) 0; text-align: center; margin: 0; }
+.cp-scroll { overflow-x: auto; }
+.cp-matrix { border-collapse: collapse; width: 100%; font-size: var(--fs-body); }
+.cp-matrix th, .cp-matrix td { padding: var(--s2) var(--s3); border-bottom: 1px solid var(--line-soft); text-align: center; }
+.cp-matrix thead th { font-size: var(--fs-note); color: var(--text-muted); font-weight: 500; }
+.cp-matrix tbody th { text-align: left; font-weight: 400; max-width: 160px; }
+.cp-score { display: inline-block; min-width: 40px; padding: 2px var(--s2); border-radius: var(--r-ctl); }
+.cp-score.hi { background: var(--success-bg); color: var(--success-text); }
+.cp-score.mid { background: var(--warning-bg); color: var(--warning-text); }
+.cp-score.lo { background: var(--danger-bg); color: var(--danger-text); }
+.cp-score.total { background: var(--brand-bg); color: var(--brand-deep); font-weight: 600; }
+.cp-pick .cp-line { padding: var(--s1) 0; }
+@media (max-width: 767px) {
+  .cp-bench { grid-template-columns: minmax(0, 1fr); }
+  .cp-page { padding: var(--s3); }
+}

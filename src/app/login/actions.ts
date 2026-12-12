@@ -1,5 +1,6 @@
 "use server";
 
+import { 是历史创建人账号 } from "@/lib/pool";
 import { 哈希密码, 核对密码串, 要升级 } from "@/lib/password";
 import { headers } from "next/headers";
 import { prisma } from "@/lib/prisma";
@@ -86,7 +87,7 @@ export async function login(email: string, password: string): Promise<LoginResul
   // 企业版接了飞书登录（11-03）：密码只给系统管理员兜底，登不进一律同一句（lib/enterprise/password-login.ts）
   const 只给管理员 = (await 飞书登录凭据()) !== null;
 
-  if (!user || !user.active) {
+  if (!user || !user.active || 是历史创建人账号(user.email)) {
     keys.forEach(([k, 上限]) => 记一次失败(k, Date.now(), 上限));
     return { ok: false, error: 只给管理员 ? 密码登录拒绝话 : "账号不存在或已停用" };
   }
