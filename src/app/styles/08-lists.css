@@ -181,6 +181,7 @@
 /* 漏斗层 / 三层转化率卡可点（F-073）：手型 + 悬停下划线数字，键盘聚焦有环；不能点的层旁边是 ⓘ 说明 */
 .chan-dash-fun-link, .chan-dash-tier-link { cursor: pointer; text-decoration: none; }
 .chan-dash-fun-link:hover b, .chan-dash-tier-link:hover b, .chan-dash-fun-link:hover, .chan-dash-tier-link:hover > span { text-decoration: underline; }
+.chan-dash-fun-val .chan-dash-fun-link { color: inherit; }
 .chan-dash-fun-link:focus-visible, .chan-dash-tier-link:focus-visible { outline: 1.5px solid var(--brand); outline-offset: 2px; }
 .chan-dash-fun-bar .chan-dash-q { margin-left: 6px; vertical-align: middle; }
 .chan-dash-fun-side { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-min); color: var(--text-muted); font-variant-numeric: tabular-nums; cursor: help; }
