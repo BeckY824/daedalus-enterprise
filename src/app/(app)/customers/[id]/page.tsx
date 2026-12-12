@@ -18,7 +18,7 @@ import CustomerDetail from "./CustomerDetail";
 import { 改项目下一步时间 } from "../../projects/actions";
 import RestrictedCustomerDetail from "./RestrictedCustomerDetail";
 import { 读受限客户详情 } from "./restricted";
-import { 读项目区, 客户页项目列表, 清创建人只读金额 } from "./project-zone";
+import { 读项目区, 客户页项目列表, 清看不到项目的金额 } from "./project-zone";
 import { 历史变更摘要, 客户页可看项目 } from "./history-data";
 import { 是市场创建全看客户 } from "@/lib/enterprise/market-view-db";
 import HistoryChanges from "./HistoryChanges";
@@ -431,7 +431,7 @@ export default async function CustomerDetailPage({
       换负责人记录={换负责人记录}
       线撤={线撤判}
       旺旺们={旺旺们}
-      项目们={清创建人只读金额(项目们, 仅创建)}
+      项目们={清看不到项目的金额(项目们, new Set(项目区?.页签们.map((t) => t.id) ?? []))}
       参与项目们={参与项目们}
       只读={只读}
       // 只读话按这位客户分别判（E-602）：只因创建人看得到的用创建人那句；和别的只读并存的混合句对这位不成立，虚线的说虚线那句、其余中性

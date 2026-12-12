@@ -350,7 +350,11 @@ export async function 客户历史页(me: SessionUser, c: 客户行, 筛: 历史
 /* ============================ 项目块 ============================ */
 
 
-/** 这位客户名下我能看的项目（和客户详情项目页签同一把尺：客户页项目列表 + 能看的项目；E-745 市场创建人只读全看名下项目） */
+/**
+ * 这位客户名下我能看的项目（和客户详情项目页签同一把尺：客户页项目列表 + 能看的项目；E-745 市场创建人只读全看名下项目）。
+ * 钱可见 = 不是「只因是创建人才看得到」的只读项目：只读建档人不给金额（E-846）、不给开票信息（E-1122，projects/[id]/load.ts 已照此做），
+ * 历史变更按它去掉开票类记录（金额、可开票金额都在里面）
+ */
 export async function 客户页可看项目(me: SessionUser, customerId: string) {
   if (await 是市场创建全看客户(me.id, customerId)) {
     const 回避 = new Set((await 回避豁免(me)) ? [] : await 我回避的公海项目(prisma, me.id));
@@ -359,25 +363,29 @@ export async function 客户页可看项目(me: SessionUser, customerId: string)
       orderBy: { updatedAt: "desc" },
       select: { id: true, name: true, phase: true, node: true, result: true, pooledAt: true, amount: true, currency: true, contractAmount: true, contractCurrency: true, updatedAt: true, createdAt: true, ownerId: true, awaitAssignAt: true, deletedAt: true },
     }));
-    return (回避.size ? 行.filter((p) => !回避.has(p.id)) : 行).map((p) => 本套位置(p, 企业版字典));
+    const 留 = 回避.size ? 行.filter((p) => !回避.has(p.id)) : 行;
+    // 市场成员建档的客户名下全看，里面只因是创建人才看得到的项目不给钱：用页签同一把尺（能看的项目 已排除创建人只读）
+    const 钱 = await 能看的项目(me, 留.map((p) => p.id));
+    return 留.map((p) => ({ ...本套位置(p, 企业版字典), 钱可见: 钱.has(p.id) }));
   }
   const 列表 = await 客户页项目列表(me, customerId);
   const 能看 = await 能看的项目(me, 列表.map((p) => p.id));
-  return 列表.filter((p) => 能看.has(p.id)).map((p) => 本套位置(p, 企业版字典));
+  return 列表.filter((p) => 能看.has(p.id)).map((p) => ({ ...本套位置(p, 企业版字典), 钱可见: true }));
 }
 
 /**
  * 项目页签：每个看得到的项目一节（名字、阶段节点、条数）；看不到的只给个数——只数同事在推的（P-看-12），
  * 和客户详情项目区的锁数同一个函数（project-zone.ts 看不到的在推数），结束了的、公海里的不数
  */
-export async function 历史项目们(me: SessionUser, customerId: string, 号: 号码器, 选项?: { 客户负责人?: boolean; 今?: Date }): Promise<{ 项目们: 项目概要[]; 看不到: number; 同事项目行?: 同事项目行[]; 同事项目共?: number }> {
+export async function 历史项目们(me: SessionUser, customerId: string, 号: 号码器, 选项?: { 客户负责人?: boolean; 今?: Date }): Promise<{ 项目们: 项目概要[]; 看不到: number; 同事项目行?: 同事项目行[]; 同事项目共?: number; /** 只读建档人那几个项目的 id：不给钱，展开历史时要去掉开票类记录（调用方用，不下发） */ 不给钱ids: string[] }> {
   const 可看 = await 客户页可看项目(me, customerId);
   const ids = 可看.map((p) => p.id);
+  const 钱ids = 可看.filter((p) => p.钱可见).map((p) => p.id);
   const [节点, 验证, 卡点, 开票, 共, 后售们] = await 看全部(() => Promise.all([
     ids.length ? prisma.projectNodeLog.groupBy({ by: ["projectId"], where: { projectId: { in: ids } }, _count: { _all: true } }) : [],
     ids.length ? prisma.entLeadVerifyLog.groupBy({ by: ["projectId"], where: { projectId: { in: ids }, step: { not: 市场判定步 } }, _count: { _all: true } }) : [],
     ids.length ? prisma.entBlocker.findMany({ where: { projectId: { in: ids } }, select: { projectId: true, _count: { select: { logs: true } } } }) : [],
-    ids.length ? prisma.auditLog.groupBy({ by: ["entityId"], where: { entity: "Project", entityId: { in: ids }, OR: [{ action: { in: [...已开票动作们] } }, { action: "update", detail: { contains: 放回留痕标识 } }] }, _count: { _all: true } }) : [],
+    ids.length ? prisma.auditLog.groupBy({ by: ["entityId"], where: { entity: "Project", entityId: { in: ids }, OR: [{ action: { in: [...已开票动作们] }, entityId: { in: 钱ids } }, { action: "update", detail: { contains: 放回留痕标识 } }] }, _count: { _all: true } }) : [],
     看不到的在推数(customerId, ids),
     // 后售培育（P-界面-63）：一次判完这几节（同客户详情项目页签 project-zone.ts；没有停在潜客培育的不查库）
     后售项目们(可看.map((p) => ({ ...p, customerId }))),
@@ -393,11 +401,12 @@ export async function 历史项目们(me: SessionUser, customerId: string, 号: 
     ...(同事?.行们.length ? { 同事项目行: 同事.行们.map((r) => ({ ...r, 名: 文字打码(r.名, 号) })), 同事项目共: 同事.共 } : {}),
     项目们: 可看.map((p) => ({ id: p.id, 名: 文字打码(p.name, 号), 阶段: `${p.phase} · ${节点字({ ...p, node: 显示节点名(p.node, 后售们.has(p.id), 企业版字典) })}`, 条数: 数.get(p.id) ?? 0 })),
     看不到: 共,
+    不给钱ids: 可看.filter((p) => !p.钱可见).map((p) => p.id),
   };
 }
 
 /** 项目建档那一格：建档时间、建档人、怎么来的、首个节点、首任负责人；库里有的才摆 */
-async function 项目建档(projectId: string): Promise<建档格 | null> {
+async function 项目建档(projectId: string, 不给钱 = false): Promise<建档格 | null> {
   const [p, 首节点, 首换人, 导入, 建档痕] = await 看全部(() => Promise.all([
     prisma.project.findUnique({ where: { id: projectId }, select: { createdAt: true, creatorId: true, ownerId: true, source: true, importBatch: true, awaitAssignAt: true, phase: true, node: true, result: true, contractAmount: true } }),
     prisma.projectNodeLog.findFirst({ where: { projectId, kind: "node" }, orderBy: [{ at: "asc" }, { id: "asc" }], select: { fromPhase: true, fromNode: true, fromResult: true, toPhase: true, toNode: true, toResult: true } }),
@@ -414,7 +423,7 @@ async function 项目建档(projectId: string): Promise<建档格 | null> {
     : p.creatorId === 补建创建人 || p.importBatch === 补建批次 ? "系统补建（潜客培育）"
     : 导入 ? "导入"
     : 建档痕 && 批量批次(建档痕, 叫.原名(建档痕.userId)) ? "导入（后台补录）"
-    : p.source === 历史成交无合同来源 && !是历史成交无合同(p) ? `${来源字(p.source)}（已填合同金额，照常计入合计）`
+    : p.source === 历史成交无合同来源 && !不给钱 && !是历史成交无合同(p) ? `${来源字(p.source)}（已填合同金额，照常计入合计）`
     : p.source ? 来源字(p.source) : "普通";
   // 首个节点：建档那一行（没有来处）落在哪；第一行就是换节点的，换之前那格就是首个；一次没换过 = 现在这格
   const 首 = 首节点
@@ -434,7 +443,7 @@ async function 项目建档(projectId: string): Promise<建档格 | null> {
  * 一个项目的一页：节点记录全部 kind（文案同项目详情「进程变更」卡，lib/project/node-log-text.ts）、线索验证每一步、卡点流转。
  * 调用方先确认这个项目在 客户页可看项目 里。号 = 号码脱敏器（理由、说明、卡点标题里像号码的串打码）
  */
-export async function 项目历史页(projectId: string, 号: 号码器, before?: 历史游标 | null): Promise<历史页 & { 建档: 建档格 | null }> {
+export async function 项目历史页(projectId: string, 号: 号码器, before?: 历史游标 | null, 选项?: { /** 只读建档人（不给金额、不给开票信息）：整条去掉开票类记录，建档那格不透露合同金额填没填 */ 不给钱?: boolean }): Promise<历史页 & { 建档: 建档格 | null }> {
   const 叫法 = await 号码叫法们(号);
   const 游 = 游标of(before);
   const where = <T extends object>(w: T) => (游 ? { AND: [w, 游] } : w);
@@ -444,8 +453,8 @@ export async function 项目历史页(projectId: string, 号: 号码器, before?
     看全部(() => prisma.entLeadVerifyLog.findMany({ where: where({ projectId, step: { not: 市场判定步 } }), orderBy: 倒序, take })),
     看全部(() => prisma.entBlockerLog.findMany({ where: where({ blocker: { projectId } }), orderBy: 倒序, take, include: { blocker: { select: { title: true, code: true } } } })),
     // 已开票勾 / 撤回（12-15 第三批）：留痕就是那条操作日志（lib/project/invoiced.ts），不另建表
-    看全部(() => prisma.auditLog.findMany({ where: where({ entity: "Project", entityId: projectId, OR: [{ action: { in: [...已开票动作们] } }, { action: "update", detail: { contains: 放回留痕标识 } }] }), orderBy: 倒序, take, select: { id: true, at: true, userId: true, userName: true, action: true, summary: true, detail: true } })),
-    before ? null : 项目建档(projectId),
+    看全部(() => prisma.auditLog.findMany({ where: where({ entity: "Project", entityId: projectId, OR: [...(选项?.不给钱 ? [] : [{ action: { in: [...已开票动作们] } }]), { action: "update", detail: { contains: 放回留痕标识 } }] }), orderBy: 倒序, take, select: { id: true, at: true, userId: true, userName: true, action: true, summary: true, detail: true } })),
+    before ? null : 项目建档(projectId, !!选项?.不给钱),
     生效组织规则(),
   ]);
   const 字典 = 字典of(true, 规则.阶段.出口叫法);
