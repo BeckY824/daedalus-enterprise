@@ -1674,6 +1674,9 @@ async function 接待分配写(ids: string[], salesOwnerId: string, 操作人: s
     const 动手时 = new Date();
     const 换人的 = await 分段查(ids, (段) => tx.customer.findMany({ where: { id: { in: 段 }, salesOwnerId: { not: salesOwnerId } }, select: { id: true, salesOwnerId: true, custStatus: true } }));
     await 接待分配核上限(tx, 规则, 换人的.map((c) => c.id), salesOwnerId);
+    // 1212A-70f：判线和写入在同一个事务里（组织事务外已读好）；事务外那道 客户跨线问题 只是提前报错
+    const 跨线 = org ? await 客户跨线问题(salesOwnerId, 换人的.map((c) => c.id), tx, org) : null;
+    if (跨线) throw new 整批超上限(跨线);
     const res = { count: 0 };
     for (const 段 of 分片(换人的.map((c) => c.id))) res.count += (await tx.customer.updateMany({ where: { id: { in: 段 }, salesOwnerId: { not: salesOwnerId } }, data: { salesOwnerId } })).count;
     const 换成了 = res.count === 换人的.length ? 换人的 : await 看全部(async () => {
@@ -2547,10 +2550,14 @@ export async function patchCustomer(id: string, key: PatchableKey, value: string
     // 换负责人的记录、名下的活跟着走，和改负责人同一个事务（11-18 复盘第 5 类：原来改完另开事务带活）；组织事务外读
     const 换人org = 企业版() ? await 权限组织() : null;
     const 改 = await 查完再写(async (tx) => {
+      // 1212A-70f：判线和写入在同一个事务里（事务外那道只是提前报错）；组织事务外读好
+      const 跨线 = 换人org && 进来时负责人 !== data.salesOwnerId ? await 客户跨线问题(data.salesOwnerId as string, [id], tx, 换人org) : null;
+      if (跨线) throw new 整批超上限(跨线);
       const r = await tx.customer.updateMany({ where: { id, salesOwnerId: 进来时负责人 }, data });
       if (!r.count || 进来时负责人 === data.salesOwnerId) return { count: r.count, 带: undefined };
       return { count: r.count, 带: await 带走并记下在事务里(tx, [{ customerId: id, 旧: 进来时负责人 }], data.salesOwnerId as string, me.id, "assign", 换人org) };
-    }, { timeout: 30_000 });
+    }, { timeout: 30_000 }).catch((e: unknown) => { if (e instanceof 整批超上限) return e; throw e; });
+    if (改 instanceof 整批超上限) return { ok: false, error: 改.话 };
     带了 = 改.带;
     if (!改.count) {
       const 现 = await 看全部(() => prisma.customer.findUnique({ where: { id }, select: { salesOwnerId: true } }));

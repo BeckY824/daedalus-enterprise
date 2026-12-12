@@ -30,6 +30,7 @@ import { 摘联系人号 } from "./contact-number-detach";
 import { 扫描没扫成告警, 扫描扫成了 } from "../upstream-alert";
 import { 记夜扫没跑 } from "@/lib/telemetry/job-error";
 import { 换负责人 } from "@/lib/project/owner-write";
+import { 对象的线, 接手人的线 } from "./owner-same-line-core";
 import { 分到人补底价提醒 } from "@/lib/project/commission-db";
 import { 验证中不能改派 } from "@/lib/project/lead-verify-guard";
 import { 企业版只用项目 } from "./project-only";
@@ -143,7 +144,7 @@ async function 恢复一条(t: 软删表名, id: string, 操作人 = ""): Promis
 }
 
 /** 恢复那笔提交之后才办的后续（负责人去向、潜客培育、三态重算）；这些都不会让恢复失败。查重捞回整批提交后逐条调 */
-async function 恢复后续(t: 软删表名, id: string, r: { ok: true; 连带: number; customerId: string | null }, 操作人 = ""): Promise<结果<恢复了>> {
+async function 恢复后续(t: 软删表名, id: string, r: { ok: true; 连带: number; customerId: string | null; 留原负责人?: string }, 操作人 = ""): Promise<结果<恢复了>> {
   let 停用负责人: 恢复了["停用负责人"];
   if (t === "Customer" && 企业版()) {
     // P-删-06：原负责人已停用 → 清空负责人进客户公海（例外留在他名下）。恢复那笔提交了再办，pool-link 引着 project/db、project/db 引着本文件，按需取
@@ -164,14 +165,16 @@ async function 恢复后续(t: 软删表名, id: string, r: { ok: true; 连带: 
 }
 
 /** 停用负责人：恢复的是客户、原负责人已停用时才有（P-删-06），进了公海没有、原负责人是谁，调用方发通知用 */
-export type 恢复了 = { 连带: number; customerId: string | null; 停用负责人?: { 原: string; 进了公海: boolean; 没进原因?: string[] } | null };
+export type 恢复了 = { 连带: number; customerId: string | null; /** 恢复项目时没跟客户现负责人走的原因（跨线，1212A-70f），没有 = 缺省 */ 留原负责人?: string; 停用负责人?: { 原: string; 进了公海: boolean; 没进原因?: string[] } | null };
 
-async function 只恢复(t: 软删表名, id: string, 操作人 = "", 外事务?: Tx): Promise<结果<{ 连带: number; customerId: string | null }>> {
+async function 只恢复(t: 软删表名, id: string, 操作人 = "", 外事务?: Tx): Promise<结果<{ 连带: number; customerId: string | null; 留原负责人?: string }>> {
   // 客户状态跟着项目算：项目回来了（单条或随客户连带）要重算，开关事务外读
   const 状态开 = (t === "Customer" || t === "Project") && (await 客户状态自动());
   // P-删-09：企业版单条恢复项目跟客户现负责人走（project/db 引着本文件，转让痕按需取，免得互相引用）
   const 项目跟客户 = t === "Project" && 企业版();
   const { 记转让 } = 项目跟客户 ? await import("../project/db") : { 记转让: null };
+  // 1212A-70f：组织事务外读好（事务里读会占着唯一连接），恢复项目时判「跟客户现负责人」会不会让项目落到别线负责人名下
+  const 线组织 = 项目跟客户 ? await 权限组织() : null;
   const 办 = (tx: Tx) => 看已删(async () => {
     const 行 = await 表(tx, t).findUnique({ where: { id }, select: t === "Customer" ? { id: true, deletedAt: true } : { id: true, deletedAt: true, customerId: true } });
     const 时刻 = 行?.deletedAt as Date | null | undefined;
@@ -187,15 +190,30 @@ async function 只恢复(t: 软删表名, id: string, 操作人 = "", 外事务?
     }
     // P-删-09：客户在客户公海就拦（不然客户在公海、项目有人）；不在公海、项目不在项目公海的，归客户现负责人
     let 改归: { p: { id: string; phase: string; node: string; result: string | null }; 从: string; 到: string } | null = null;
+    let 跨线留原: { 待分配: boolean; 话: string } | null = null;
     if (项目跟客户) {
       const c = await tx.customer.findUnique({ where: { id: customerId }, select: { ...显名列, salesOwnerId: true, pool: { select: { customerId: true } } } });
       if (c?.pool) return { ok: false as const, error: `所属客户${客户引(c)}在客户公海里，先把客户领出来或分给销售，再恢复项目` };
-      const p = await tx.project.findUnique({ where: { id }, select: { id: true, phase: true, node: true, result: true, ownerId: true, pooledAt: true } });
+      const p = await tx.project.findUnique({ where: { id }, select: { id: true, phase: true, node: true, result: true, ownerId: true, pooledAt: true, bizLine: true } });
       const 到 = c?.salesOwnerId ?? "";
       if (p && !p.pooledAt && 到 && p.ownerId !== 到) {
-        // 要换负责人的（跟客户现负责人）在验证中就不恢复（X-77）：先撤回验证再恢复
-        if (await 验证中不能改派(tx, id)) return { ok: false as const, error: "这条线索在验证中，恢复要换成客户现负责人、验证中不能改负责人：先撤回验证再恢复" };
-        改归 = { p, 从: p.ownerId, 到 };
+        // 1212A-70f：项目和客户现负责人不同线（负责人只能是同一条线的人）：照旧恢复，但负责人保留原来那位，不跟客户走；
+        // 原负责人已停用 = 没人接得住，进待分配（线索阶段），原因写进操作日志；别的阶段留在原名下，等系统管理员改负责人
+        const 项目线 = 线组织 ? 对象的线({ bizLine: p.bizLine, ownerId: p.ownerId }, 线组织) : null;
+        if (线组织 && 项目线 && 接手人的线(线组织, 到) !== 项目线) {
+          const 原在职 = (await tx.user.findUnique({ where: { id: p.ownerId }, select: { active: true } }))?.active === true;
+          if (!原在职) {
+            跨线留原 = p.phase === "线索" && !p.result
+              ? { 待分配: true, 话: `项目是${项目线}线，客户现负责人不是${项目线}线，原负责人又已停用：恢复后项目进了待分配，请分给${项目线}线的同事` }
+              : { 待分配: false, 话: `项目是${项目线}线，客户现负责人不是${项目线}线，原负责人又已停用：项目负责人没有跟客户走、仍写着原负责人，请系统管理员改给${项目线}线的同事` };
+          } else {
+            跨线留原 = { 待分配: false, 话: `项目是${项目线}线，客户现负责人不是${项目线}线：项目负责人没有跟客户走，仍是原负责人` };
+          }
+        } else {
+          // 要换负责人的（跟客户现负责人）在验证中就不恢复（X-77）：先撤回验证再恢复
+          if (await 验证中不能改派(tx, id)) return { ok: false as const, error: "这条线索在验证中，恢复要换成客户现负责人、验证中不能改负责人：先撤回验证再恢复" };
+          改归 = { p, 从: p.ownerId, 到 };
+        }
       }
     }
     // 按删除时刻匹配 0 行（读到后被别人先恢复 / 时刻对不上）：什么都不动，不再往下连带、捞回客户号（11-24 E-260 补点）
@@ -205,6 +223,7 @@ async function 只恢复(t: 软删表名, id: string, 操作人 = "", 外事务?
       await 分到人补底价提醒(tx, [id]); // E-797
       await 记转让(tx, 改归.p, 操作人 || 改归.到, 改归.从 || null, 改归.到, "transfer", "从回收站恢复，跟客户现负责人");
     }
+    if (跨线留原?.待分配) await tx.project.updateMany({ where: { id, phase: "线索", result: null, pooledAt: null }, data: { awaitAssignAt: new Date() } });
     let 连带 = 0;
     if (t === "Customer") {
       for (const x of 客户连带) 连带 += (await 看全部(() => 表(tx, x).updateMany({ where: { customerId: id, deletedAt: 时刻 }, data: { deletedAt: null } }))).count;
@@ -214,7 +233,7 @@ async function 只恢复(t: 软删表名, id: string, 操作人 = "", 外事务?
     if (t === "Customer" && 企业版()) await 捞回客户号落主联系人(tx, customerId);
     if (t === "Customer" || t === "FollowUp") await 重算最近跟进(tx, customerId);
     await 跟着项目重算(tx, 状态开, [customerId]);
-    return { ok: true as const, 连带, customerId };
+    return { ok: true as const, 连带, customerId, ...(跨线留原 ? { 留原负责人: 跨线留原.话 } : {}) };
   });
   // 外事务（查重捞回整批一个事务）：不在这里忘范围，整批提交后由调用方办
   if (外事务) return 办(外事务);

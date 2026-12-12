@@ -150,7 +150,7 @@ import { 扫描没扫成告警, 扫描扫成了 } from "@/lib/upstream-alert";
 import { getSetting, setSetting } from "@/lib/settings";
 import { 同号标题 } from "./same-number-mark";
 import { 链表统计保鲜 } from "./reply-overdue-stats";
-import { 读组织于 } from "./org";
+import { 读组织于, 权限组织 } from "./org";
 import { 是市场成员of, 直属上级of, 离职直属上级, 管理员类别们of, type 组织 } from "./org-core";
 import { 只留销售 } from "./assign-line";
 import { 是工作日, 北京日, 北京时刻话, 下一天, 前一天, 刷新公司自定日, 读免打扰 } from "./cn-workday";
@@ -1607,6 +1607,7 @@ async function 转出去(p: 链项目, 基: Date, 试过: string[], transfers: n
  * 回去向和客户现在在谁名下
  */
 export async function 客户随线索(projectId: string, customerId: string, 原: string, 新: string, 换人种类: "overdue-assign" | "repeat-sleep-assign" = "overdue-assign"): Promise<{ 去向: 客户去向; 在谁名下: string | null }> {
+  const org = await 权限组织(); // 组织事务外读好传进事务里的判线（1212A-70f：事务里再读会占着唯一连接）
   return 看全部(() => 查完再写(async (tx) => {
     const c = await tx.customer.findUnique({ where: { id: customerId }, select: { salesOwnerId: true, pool: { select: { customerId: true } } } });
     if (!c) return { 去向: "不动" as const, 在谁名下: null };
@@ -1618,7 +1619,7 @@ export async function 客户随线索(projectId: string, customerId: string, 原
     const 去向 = 客户怎么办({ salesOwnerId: c.salesOwnerId, 在公海: !!c.pool }, 原, 新, 别的);
     if (去向 !== "跟着走") return { 去向, 在谁名下: c.pool ? null : c.salesOwnerId };
     // 1212A-70d：客户的线和接手人不同线 = 客户不跟着走（项目照转），不让客户悄悄落到别线负责人名下
-    if (await 客户跨线问题(新, [customerId], tx)) return { 去向: "不动" as const, 在谁名下: c.salesOwnerId };
+    if (await 客户跨线问题(新, [customerId], tx, org)) return { 去向: "不动" as const, 在谁名下: c.salesOwnerId };
     const 改 = await tx.customer.updateMany({ where: { id: customerId, salesOwnerId: 原 }, data: { salesOwnerId: 新 } });
     if (改.count !== 1) return { 去向: "不动" as const, 在谁名下: null };
     await 带走一位(tx, customerId, 原, 新, 系统.id, 换人种类, false);

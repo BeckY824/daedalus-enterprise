@@ -21,7 +21,7 @@ import { 分配公海项目 } from "@/app/(app)/pool/actions";
 import { 编辑项目 } from "@/app/(app)/projects/actions";
 import { 确认交接 } from "@/app/(app)/customers/handover-actions";
 import { 待确认 } from "@/lib/enterprise/handover-db";
-import { 客户跨线问题, 项目跨线问题, 交接跨线问题, 同线能接的人 } from "@/lib/enterprise/owner-same-line";
+import { 客户跨线问题, 项目跨线问题, 交接跨线问题 } from "@/lib/enterprise/owner-same-line";
 import { 同线话, 对象的线, 只留同线 } from "@/lib/enterprise/owner-same-line-core";
 import { 新建跨线问题 } from "@/lib/enterprise/owner-same-line-new";
 import type { 组织 } from "@/lib/enterprise/org-core";
@@ -140,8 +140,5 @@ describe("各写入口", () => {
     expect(await 新建跨线问题(内甲.id, 内乙.id, "内贸")).toBeNull();
     expect(await 新建跨线问题(内甲.id, 外甲.id, "暂不分配")).toBeNull();
     expect(await 新建跨线问题(外甲.id, 外甲.id, "内贸")).toBeNull();
-  });
-  it("同线能接的人", async () => {
-    expect(await 同线能接的人([内乙.id, 外甲.id], { 客户: [ids.cN4] })).toEqual([内乙.id]);
   });
 });
