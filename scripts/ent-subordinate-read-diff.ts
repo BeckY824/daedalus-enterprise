@@ -10,7 +10,7 @@
  *   客户（列表 / 手机 / 首页 AI / 导出 / 附件）= 负责人在读范围里、没删、不在公海的客户数
  *   项目列表                                   = 负责人在读范围里、没删、不在公海的项目数
  *   统计看板（复盘 / 首页卡选人）              = 能选的人数（含自己）
- *   卡点                                       = 卡点可见人（我的下属们，虚线按业务线滤）名下项目的卡点数（只数按负责人认的那一路，创建人 / 认领 / 组员另几路不数）
+ *   卡点                                       = 卡点可见人名下、不在公海的项目的卡点数（改前 = 我的下属们_改 原口径，实线与虚线都按业务线滤；改后 = 我的下属们，经虚线的不按线滤；只数按负责人认的那一路，创建人 / 认领 / 组员另几路不数）
  *   教练主题可发                               = 能以「虚线上级」身份发主题的项目数（负责人在经虚线里、不在实线里）
  * 注：只含「看」范围变化；写范围不变，脚本不统计。
  */
@@ -35,7 +35,7 @@ async function main() {
 const { 建组织, 填组织设置, 回收站副手键, 只看某人键, 系统管理员标记键, 无主线索复核人键, 可标已开票键, 实线下属, 虚线下属, 全部下级 } = await import("@/lib/enterprise/org-core");
 const { 组织范围of } = await import("@/lib/enterprise/visibility");
 const { 复盘负责人of } = await import("@/lib/project/board-member");
-const { 我的下属们 } = await import("@/lib/project/blocker");
+const { 我的下属们, 我的下属们_改 } = await import("@/lib/project/blocker");
 const { 条线范围of, 按线范围of } = await import("@/lib/enterprise/line-viewer");
 
   const users = db.prepare(`SELECT id, email, role, active, title FROM User`).all() as { id: string; email: string; role: string; active: number; title: string | null }[];
@@ -54,7 +54,7 @@ const { 条线范围of, 按线范围of } = await import("@/lib/enterprise/line-v
   const 项目数 = new Map<string, number>();
   for (const r of db.prepare(`SELECT ownerId AS o, COUNT(*) AS n FROM Project WHERE deletedAt IS NULL AND pooledAt IS NULL GROUP BY ownerId`).all() as { o: string; n: number }[]) 项目数.set(r.o, r.n);
   const 卡点数 = new Map<string, number>();
-  for (const r of db.prepare(`SELECT p.ownerId AS o, COUNT(*) AS n FROM EntBlocker b JOIN Project p ON p.id = b.projectId WHERE p.deletedAt IS NULL GROUP BY p.ownerId`).all() as { o: string; n: number }[]) 卡点数.set(r.o, r.n);
+  for (const r of db.prepare(`SELECT p.ownerId AS o, COUNT(*) AS n FROM EntBlocker b JOIN Project p ON p.id = b.projectId WHERE p.deletedAt IS NULL AND p.pooledAt IS NULL GROUP BY p.ownerId`).all() as { o: string; n: number }[]) 卡点数.set(r.o, r.n);
   const 求和 = (m: Map<string, number>, 人们: Iterable<string>, 排除自己?: string) => { let s = 0; for (const x of 人们) if (x !== 排除自己) s += m.get(x) ?? 0; return s; };
 
   type 行 = { 登录名: string; 入口: string; 改前: number; 改后: number };
@@ -81,7 +81,8 @@ const { 条线范围of, 按线范围of } = await import("@/lib/enterprise/line-v
     const 看板 = 复盘负责人of(org, u.id);
     加("统计看板（能选的人数）", 看板 ? 看板.length - 新增.size : 0, 看板 ? 看板.length : 0);
     const 卡点现 = 我的下属们(org, u.id);
-    const 卡点前 = new Set([...卡点现].filter((x) => !新增.has(x)));
+    // 改前 = 我的下属们_改（和卡点认领 / 完成同一份原口径：实线按线滤 + 虚线下属和其实线下属按线滤），不再从「改后」倒推（倒推在经虚线不再按线滤之后会漏报）
+    const 卡点前 = 我的下属们_改(org, u.id);
     加("卡点（按负责人认的一路）", 求和(卡点数, 卡点前), 求和(卡点数, 卡点现));
     const 主题前 = new Set([...原虚线].filter((x) => !下级.实线.has(x)));
     const 主题后 = new Set([...下级.经虚线].filter((x) => !下级.实线.has(x)));
