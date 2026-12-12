@@ -39,7 +39,7 @@ async function 复盘逾期按人of内(只看?: string | readonly string[], now:
   return Object.fromEntries(逾期按人(await 未完成轻列表(prisma, 共用), { 只看, now }));
 }
 
-export async function 复盘待办of(
+async function 复盘待办of内(
   只看?: string | readonly string[],
   q: { 卡?: 待办卡; 页?: number; now?: ReturnType<typeof dayjs>; 每页?: number; 我id?: string; 我?: 谁 } = {},
 ): Promise<复盘待办> {
@@ -50,7 +50,7 @@ export async function 复盘待办of(
 }
 
 /** 「全部待办」的三列看板（挑看板）：同一份轻列表、同一层限定，三列各取前几条的详情，一次查 */
-export async function 复盘看板of(
+async function 复盘看板of内(
   只看?: string | readonly string[],
   q: { now?: ReturnType<typeof dayjs>; 每列?: number; 我id?: string; 我?: 谁 } = {},
 ): Promise<复盘看板> {
@@ -136,3 +136,9 @@ async function 补详情(要: readonly { key: string; 组: 组 }[], 给的我id?
     return d ? [{ ...d, 组: x.组 }] : [];
   });
 }
+
+/** 点开的明细按未收窄范围列（E-1220：名单照常列出，行数 = 汇总数；点进去走「不在你负责的范围」提示页） */
+export const 复盘待办of = (...a: Parameters<typeof 复盘待办of内>): ReturnType<typeof 复盘待办of内> => 统计按未收窄范围算(() => 复盘待办of内(...a));
+
+/** 点开的明细按未收窄范围列（E-1220：名单照常列出，行数 = 汇总数；点进去走「不在你负责的范围」提示页） */
+export const 复盘看板of = (...a: Parameters<typeof 复盘看板of内>): ReturnType<typeof 复盘看板of内> => 统计按未收窄范围算(() => 复盘看板of内(...a));

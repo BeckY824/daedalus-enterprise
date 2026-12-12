@@ -14,3 +14,5 @@ export function 统计按未收窄范围算<T>(fn: () => Promise<T>): Promise<T>
 
 /** 现在是不是在 统计按未收窄范围算 里 */
 export const 统计未收窄中 = (): boolean => !!上下文.getStore();
+
+export { 汇总点开的名单 } from "./stats-start-pure";

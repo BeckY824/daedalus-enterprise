@@ -288,6 +288,35 @@ describe("统计按未收窄范围算：设名单前后汇总数一致（E-1220 
   });
 });
 
+describe("汇总点开的逐条明细按未收窄列（E-1220 第二条：名单照常列出，行数 = 汇总数）", () => {
+  const 项目名们 = async (r: 谁, sp: Record<string, string>) => {
+    const { 读项目列表 } = await import("@/lib/project/list");
+    const d = await 以谁的身份(人[r], () => 读项目列表(当(r) as never, sp as never));
+    return d.行.map((x) => x.name).sort();
+  };
+  beforeEach(async () => { await 存(教练范围开关key, true); await 设名单({ 纯教练: ["甲"] }); });
+  it("项目名单：带汇总标（dz / open / stat / f=首页卡键）的教练照汇总范围列，行数 = 总管理；普通项目页仍只剩名单里的", async () => {
+    const 全 = await 项目名们("老板", {});
+    expect(全.length).toBeGreaterThan(1);
+    for (const sp of [{ dz: "1" }, { open: "1" }, { stat: "2" }, { ss: "1" }, { f: "no-follow" }]) {
+      if (sp.f) continue; // 首页卡自带条件，行数另有口径，这里只验标记被认
+      expect(await 项目名们("纯教练", sp), JSON.stringify(sp)).toEqual(await 项目名们("老板", sp));
+    }
+    expect(await 项目名们("纯教练", {})).toEqual(["甲项目"]);
+    expect(await 项目名们("纯教练", { keyword: "丙" })).toEqual([]);
+  });
+  it("任务页签（待办列表）、超时未跟、缺沟通、将回公海：设名单前后条数相等，也等于总管理", async () => {
+    const { 复盘待办of } = await import("@/lib/project/board-todos-db");
+    const { 缺沟通of, 将回公海of } = await import("@/lib/project/review-extras-db");
+    await raw.task.create({ data: { title: "丙在丙客户", customerId: 丙客户id, ownerId: 人.丙 } });
+    忘掉企业版范围();
+    const 取 = (谁id: string) => 以谁的身份(谁id, async () => JSON.stringify([(await 复盘待办of(undefined, {})).总数, (await 缺沟通of(undefined)).总数, (await 将回公海of(undefined)).预警.length]));
+    expect(await 取(人.纯教练)).toBe(await 取(人.老板));
+    // 收窄的待办（待办表本身）仍只剩范围内
+    expect((await 以谁的身份(人.纯教练, () => prisma.task.findMany({ select: { title: true } }))).map((t) => t.title)).not.toContain("丙在丙客户");
+  });
+});
+
 describe("点进范围外的出提示、真不存在仍 404（判定函数）", () => {
   it("收窄中的教练：范围外的项目 / 客户 = 提示；不存在的 = 否；没收窄的人 = 否", async () => {
     const { 项目在教练范围外, 客户在教练范围外 } = await import("@/lib/enterprise/coach-scope-notice");

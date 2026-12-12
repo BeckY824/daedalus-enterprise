@@ -138,7 +138,7 @@ export default function ProjectsView({
     /** 导入批次（11-19，lib/project/import-batch.ts）：数据页卡片点进来带的，页头挂一枚能关掉的标签，不进筛选栏 */
     batch?: string; histTodo?: string;
     /** 渠道页点进来带的口径（stat=1 统计口径 / open=1 只看没结局 / onlyNew=1 排掉补建）：不进筛选栏，随翻页、排序、改筛选回传，页头各挂一枚能去掉的标签 */
-    stat?: string; open?: string; onlyNew?: string;
+    stat?: string; open?: string; onlyNew?: string; dz?: string;
     /** ss=1：数据页点数字进来、启用了数据核算起始时间时带：只列建档在起始时间之后的，条数 = 数据页那个数 */
     ss?: string;
     /** 「待认领」筛选（E-885）：""全部 / "1"待认领 / "14"待认领超 14 天 */

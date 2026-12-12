@@ -1,4 +1,5 @@
 import { 复盘在跟口径, 统计起算条件 } from "@/lib/enterprise/stats-start";
+import { 统计按未收窄范围算 } from "@/lib/enterprise/coach-scope-stats";
 import { prisma } from "@/lib/prisma";
 import { 未分类原因名 } from "@/lib/project/blocker-rules";
 import { 分段查 } from "@/lib/sql-chunk";
@@ -44,7 +45,7 @@ async function 叫们(ids: readonly string[]): Promise<Map<string, string>> {
  * 3 天内回公海的项目：任务页签的「回收提醒」（按节点几条）和数据页签的「超时预警」（最早的几个）同一次查。
  * 库里先用首页卡同一个筛（即将逾期紧筛），再逐个算回收日（同 即将逾期的项目）
  */
-export async function 将回公海of(范围: 范围, 今: Date = new Date(), 我?: 谁): Promise<{ 提醒: 回收提醒; 预警: 预警行[] }> {
+async function 将回公海of内(范围: 范围, 今: Date = new Date(), 我?: 谁): Promise<{ 提醒: 回收提醒; 预警: 预警行[] }> {
   const 规则 = await 生效组织规则();
   const 字典 = 字典of(企业版());
   const 粗 = 即将逾期紧筛(规则, 字典, 今);
@@ -65,7 +66,7 @@ export async function 将回公海of(范围: 范围, 今: Date = new Date(), 我
 }
 
 /** 还没沟通过的项目：首页「暂未跟进」同一个条件，这一圈负责的，最近建的在前 */
-export async function 缺沟通of(范围: 范围, 我?: 谁): Promise<缺沟通> {
+async function 缺沟通of内(范围: 范围, 我?: 谁): Promise<缺沟通> {
   const 规则 = await 生效组织规则();
   const 人 = 负责人条件(范围);
   // 只认现负责人记的沟通（同首页卡，home-cards.ts 现负责人没记过沟通）：这一圈负责人；不限 = 在推项目的全部负责人
@@ -180,7 +181,7 @@ export async function 复盘概况of(
  * 范围 = 看板的人 给的那一圈，不扩大；「超时自动转」开关没开 = null（界面写「—」）
  */
 export type 超时未跟行 = { id: string; 名: string; 负责人id: string; 负责人: string; 回复时间: Date | null; 按分配: boolean; 分配于: Date | null };
-export async function 超时未跟项目of(范围: 范围): Promise<超时未跟行[] | null> {
+async function 超时未跟项目of内(范围: 范围): Promise<超时未跟行[] | null> {
   if (!(await 超时自动转开着())) return null;
   const 人 = 负责人条件(范围);
   // 先圈出可能有的负责人（链还在走、提醒已发的线索），再逐人走判定函数
@@ -203,3 +204,12 @@ export async function 按人异常of(范围: 范围, 今: Date = new Date()): Pr
   const [逾期, 超时们] = await Promise.all([复盘逾期按人of(范围, dayjs(今)), 超时未跟项目of(范围)]);
   return { 逾期, 超时: 超时们 ? 按负责人数(超时们.map((x) => ({ ownerId: x.负责人id }))) : null };
 }
+
+/** 点开的明细按未收窄范围列（E-1220：名单照常列出，行数 = 汇总数；点进去走「不在你负责的范围」提示页） */
+export const 将回公海of = (...a: Parameters<typeof 将回公海of内>): ReturnType<typeof 将回公海of内> => 统计按未收窄范围算(() => 将回公海of内(...a));
+
+/** 点开的明细按未收窄范围列（E-1220：名单照常列出，行数 = 汇总数；点进去走「不在你负责的范围」提示页） */
+export const 缺沟通of = (...a: Parameters<typeof 缺沟通of内>): ReturnType<typeof 缺沟通of内> => 统计按未收窄范围算(() => 缺沟通of内(...a));
+
+/** 点开的明细按未收窄范围列（E-1220：名单照常列出，行数 = 汇总数；点进去走「不在你负责的范围」提示页） */
+export const 超时未跟项目of = (...a: Parameters<typeof 超时未跟项目of内>): ReturnType<typeof 超时未跟项目of内> => 统计按未收窄范围算(() => 超时未跟项目of内(...a));
