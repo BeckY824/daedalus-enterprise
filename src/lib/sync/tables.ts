@@ -108,7 +108,7 @@ export const 不同步表 = [
   "EntScript", "EntScriptScene", "EntRecordingStar", "EntRecordingStarVote",
   // 能力打分存分（2026-12-13，迁移 20261213100000）：同上，企业版一台服务器上的网页
   "EntSkillScore",
-  // 共享确认（1213A-H10，迁移 20261213300000）：同上，企业版一台服务器上的网页
+  // 共享确认（1213A-H10，迁移 20261213230000）：同上，企业版一台服务器上的网页
   "EntShareConfirm",
   // 企业版客户三态：客户钟、状态留痕、冷项目（2026-11-11，migrations/121–123）：同上
   "EntCustomerClock", "EntCustomerStateLog", "EntProjectCold",

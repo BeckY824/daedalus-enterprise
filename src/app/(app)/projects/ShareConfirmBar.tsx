@@ -19,7 +19,11 @@ export default function ShareConfirmBar({ 行, 能处理, 处理后 }: { 行: �
   const [拒开, set拒开] = useState(false);
   const [理由, set理由] = useState("");
   const [错, set错] = useState<string | null>(null);
-  const 完 = (话: string) => { set拒开(false); 处理后 ? 处理后(话) : router.refresh(); };
+  const 完 = (话: string) => {
+    set拒开(false);
+    if (处理后) 处理后(话);
+    else router.refresh();
+  };
   const 同意 = async () => {
     set忙(true); set错(null);
     const r = await 共享确认同意Action(行.projectId).catch(() => ({ ok: false as const, error: "没点成，刷新后再试" }));
