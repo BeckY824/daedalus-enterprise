@@ -23,7 +23,6 @@ import { 是币种, 金额 } from "@/lib/currency";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 视图写拦 } from "@/lib/enterprise/view-as";
 import { 能填结算, 能撤销结算确认, type 谁 } from "@/lib/enterprise/permissions";
-import { 企业版 } from "@/lib/enterprise/switch";
 import { 看全部, 结算写 } from "@/lib/team-scope";
 import { 补底价键, 固定实际提成 } from "./commission-db";
 import { 结算开着 } from "./settle-switch";
@@ -133,8 +132,8 @@ type 项目行 = Prisma.ProjectGetPayload<{ select: typeof 项目列 }>;
 
 /** 三个函数共用的开头：开关 → 企业版 → 视图写拦 → 身份。返回 org 或拒 */
 async function 开头(me: 结算操作人, 谁能: "填" | "撤"): Promise<{ ok: true; org: Awaited<ReturnType<typeof 权限组织>> } | 错> {
+  // 结算开着() 已含企业版（新功能开着 = 企业版 + 授权 + 开关显式 true），不另判企业版()
   if (!结算开着()) return 拒(结算关着话);
-  if (!企业版()) return 拒(结算关着话);
   await 视图写拦("Project.settle");
   const org = await 权限组织();
   if (谁能 === "填" ? !能填结算(me, org) : !能撤销结算确认(me, org)) return 拒(谁能 === "填" ? 不能填结算话 : 不能撤销结算话);

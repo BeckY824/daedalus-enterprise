@@ -1116,7 +1116,7 @@ async function 对照(tx: Tx, 现: 现场, w: 待写, ref: 引用行): Promise<�
   }
   const 批: 改的批 = { 批次Id: 现.批次Id, 补培育: !!现.补培育, 操作人: 现.操作人 };
   // 「财务管理」开着：订单阶段项目的预计成交金额只读（金额第一刀 E-1250 回 2），导入也不改它：这一格跳过、其余格照常，原因进「没写进去的」明细
-  if (企业版() && w.实体 === "opportunity" && "amount" in 改动 && 结算开着() && (await 是项目(tx, ref.targetId))
+  if (w.实体 === "opportunity" && "amount" in 改动 && 结算开着() && (await 是项目(tx, ref.targetId))
     && (await tx.project.findUnique({ where: { id: ref.targetId }, select: { phase: true } }))?.phase === "订单") {
     delete 改动.amount;
     delete before.amount;
