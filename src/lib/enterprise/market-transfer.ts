@@ -6,8 +6,8 @@ import type { 留下的活, 同事待分配条 } from "./notice-sources";
 import type { 组织 } from "./org-core";
 import { 是市场角色, 是销售角色 } from "./permissions";
 import { 企业版 } from "./switch";
-import { 补客户分配, 还补的客户分配 } from "./customer-assign-way";
-import { 客户分配序号, 分配方式叫法 } from "./dict";
+import { 编码还原, 还原客户分配, 重算客户分配 } from "./assign-write";
+import { 分配方式叫法 } from "./dict";
 import { 市场分配进线索验证, 推回潜客培育 } from "./market-assign-node";
 import { 是重复咨询 } from "@/lib/project/system-created";
 import { 分段写 } from "@/lib/sql-chunk";
@@ -174,7 +174,8 @@ export async function 市场转一位(tx: Prisma.TransactionClient, customerId: 
   // 随客户带过去的「暂不分配」线索：改成这次的方式（客户层兜底名换成字典当前的指定分配叫法），记在 转方式，撤销还回暂不分配
   const 转方式 = 带走的项目.length ? (await tx.project.findMany({ where: { id: { in: 带走的项目 }, phase: "线索", assignMode: { in: await 暂不分配叫法们(tx) } }, select: { id: true } })).map((p) => p.id) : [];
   if (转方式.length) await tx.project.updateMany({ where: { id: { in: 转方式 } }, data: { assignMode: way === 客户层分配方式 ? await 分配方式叫法(0, tx) : way } });
-  const 补分配 = (await 补客户分配(tx, customerId, 客户分配序号.指定分配)) ? [customerId] : [];
+  // 1213A-B4（E-1230 六.1）：客户这格不再一律记「指定分配」，按名下项目推（assign-write.ts）；记下每位的旧 → 新，撤销按它还
+  const 补分配 = (await 重算客户分配(tx, [customerId])).map(编码还原);
   const 同事在推 = new Set(带走.同事待分配.filter((x) => x.在推).map((x) => x.id));
   const 推了 = 推节点 ? await 市场分配进线索验证(tx, 带走.项目.filter((id) => !同事在推.has(id)), 接手人, 操作人) : [];
   // 随客户走的项目算进接手人的持有数；超了上限不拦，只记标记给销售管理看（客户 11-29）
@@ -216,7 +217,7 @@ export async function 还待分配状态(tx: Prisma.TransactionClient, 带过来
     await 分段写(带过来.补方式, async (段) => tx.project.updateMany({ where: { ...条件, id: { in: await 限客户(tx, 段, 条件, 客户们) } }, data: { assignMode: null } }));
   }
   await 还成暂不分配(tx, 带过来.转方式 ?? [], 还归他, 客户们);
-  await 还补的客户分配(tx, 带过来.补分配, [...客户们]);
+  await 还原客户分配(tx, 带过来.补分配, [...客户们]);
   // 推节点：只认 市场分配进线索验证 那一行还是最后一次节点变更的（推回潜客培育 自己核），撤销之前被人推过、判过的不动
   if (带过来.推节点?.length) await 推回潜客培育(tx, 带过来.推节点, 接手人);
 }

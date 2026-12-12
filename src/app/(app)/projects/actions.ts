@@ -48,6 +48,7 @@ import { 补潜客培育 } from "@/lib/project/nurture";
 import { 新项目起点 } from "@/lib/project/first-node-db";
 import { 记重复标记 } from "@/lib/enterprise/meaningless-dup";
 import { 读客户复制上一条 } from "@/lib/enterprise/copy-hint";
+import { 项目变了 } from "@/lib/enterprise/assign-write";
 import { 客户状态自动, 跟着项目重算 } from "@/lib/enterprise/cust-status-auto-db";
 import { 带待办勾 } from "@/lib/project/carry-tasks";
 import { 勾已开票 } from "@/lib/project/invoiced";
@@ -350,6 +351,7 @@ export async function 建档向导(输入: 建档向导输入) {
         if (ids.length && !(await 撞的都点过否(tx, me.id, ids, 号.值))) throw new 联系人号码撞了(ids, 号.格, 号.值);
       }
       await 向导(tx, customerId);
+      await 项目变了(tx, [customerId]); // 1213A-B4：建档向导建的项目，客户分配方式跟项目走
       await 落市场判定(tx, 市场判.判, { projectId: 建了.projectId!, userId: me.id, at: new Date() });
       // 客户先落在我名下（下面 saveCustomer 那一格）；市场指定给销售才转过去
       if (转客户) {

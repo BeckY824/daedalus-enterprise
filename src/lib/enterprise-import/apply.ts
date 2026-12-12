@@ -55,6 +55,7 @@ import { 沟通挂潜客培育 } from "../project/nurture";
 import { 带走并记下在事务里, 还带过来的活, 还项目, type 带走的 } from "../carry-over-db";
 import { 记换负责人, 记客户放回人, 删被撤的换负责人记录, 公海前负责人 } from "../owner-log-db";
 import { 还待分配状态 } from "../enterprise/market-transfer";
+import { 收集后重算, 项目变了 } from "../enterprise/assign-write";
 import { 撤回项目公海 } from "../enterprise/pool-undo";
 import { 系统 } from "../project/timeout";
 import { 导入分配方式 } from "../project/proj-fields";
@@ -627,6 +628,7 @@ export async function 改(tx: Tx, e: 实体, id: string, 改动: 值表, 现值:
     if (有("channelId")) Object.assign(data, await 渠道格(tx, 串(改动.channelId)));
     const 主改 = Object.keys(data).length > 0;
     if (主改) await tx.customer.update({ where: { id }, data });
+    if (主改 && "assignWay" in data) await 项目变了(tx, [id]); // 1213A-B4：表里改了客户分配方式，名下项目有值的以项目为准
     // 换了负责人：走共用的换负责人（11-18 复盘第 5 类：原来只改这一格，不留换人记录、名下项目和待办不跟着走），和改写同一个事务
     const 旧负责人 = 串(现值.salesOwnerId ?? null);
     if (data.salesOwnerId && 旧负责人 && data.salesOwnerId !== 旧负责人) await 导入换客户负责人(tx, id, 旧负责人, String(data.salesOwnerId), 批);
@@ -1266,7 +1268,7 @@ async function 一趟(现: 现场, 段: 待写[], 起: number): Promise<void> {
   await 查完再写((tx) =>
     看全部(async () => {
       const 数 = 计数();
-      for (const w of 段) 数[await 写一条(tx, 现, w)]++;
+      await 收集后重算(tx, async () => { for (const w of 段) 数[await 写一条(tx, 现, w)]++; }); // 1213A-B4：一趟里碰过的客户统一重算一次
       const data: Prisma.EntImportBatchUpdateManyMutationInput = { cursor: { increment: 段.length } };
       for (const k of Object.keys(数) as 结果[]) if (数[k]) data[计数列[k]] = { increment: 数[k] };
       const n = await tx.entImportBatch.updateMany({ where: { id: 现.批次Id, cursor: 起, status: "applying" }, data });

@@ -38,6 +38,7 @@ import { 记沟通编号 } from "@/lib/project/followup-meta";
 import { 记沟通标记 } from "@/lib/project/stage-gates";
 import { 项目名上限, type 规整好的沟通 } from "@/lib/project/wizard";
 import { 新项目默认值 } from "@/lib/project/proj-fields";
+import { 项目变了 } from "./assign-write";
 import { 默认币种 } from "@/lib/currency";
 import { 号键 } from "@/lib/phone";
 import { 号键SQL } from "@/lib/phone-dedupe";
@@ -355,6 +356,7 @@ export async function 查重领取建线索项目(
     },
   });
   await tx.projectNodeLog.create({ data: { projectId: p.id, userId: a.创建人, toPhase: 落.phase, toNode: 落.node } });
+  await 项目变了(tx, [a.customerId]); // 1213A-B4：客户分配方式跟项目走
   return p.id;
 }
 

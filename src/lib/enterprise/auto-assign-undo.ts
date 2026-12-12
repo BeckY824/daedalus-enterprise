@@ -21,6 +21,7 @@ import { 将回收提醒跟着换人 } from "@/lib/project/db";
 import { 卡点随项目换人, 转让接手理由 } from "@/lib/project/blocker";
 import { 带过来对不上, 还带过来的活, 还项目, type 带走的 } from "@/lib/carry-over-db";
 import { 还待分配状态 } from "@/lib/enterprise/market-transfer";
+import { 项目变了 } from "@/lib/enterprise/assign-write";
 import { 市场分配进验证理由, 推回潜客培育 } from "@/lib/enterprise/market-assign-node";
 import { 分配方式叫法 } from "@/lib/enterprise/dict";
 import { 是将回收提醒 } from "@/lib/project/timeout";
@@ -164,7 +165,10 @@ export async function 撤回自动分配(
   });
   if (改.count !== 1) throw new 对不上("这条新线索刚又被改过");
   // 这一下把「暂不分配」改成了自动分配的：还成暂不分配（还原单不可信：只认现在还是这次写的自动分配叫法的）
-  if (单.暂不分配) await tx.project.updateMany({ where: { id: p.id, ownerId: 原, assignMode: 方式 }, data: { assignMode: await 分配方式叫法(3, tx) } });
+  if (单.暂不分配) {
+    const 还了 = await tx.project.updateMany({ where: { id: p.id, ownerId: 原, assignMode: 方式 }, data: { assignMode: await 分配方式叫法(3, tx) } });
+    if (还了.count) await 项目变了(tx, [p.customerId]); // 1213A-B4：项目还成暂不分配，客户这格跟着项目
+  }
   // 这一下推进线索验证的：推回潜客培育（只认转让痕之后、这位操作人推的那行；负责人已还给 原）
   await 推回潜客培育(tx, [p.id], 原, { 不早于: 痕.at, 操作人 });
   await tx.projectNodeLog.delete({ where: { id: 痕.id } });
