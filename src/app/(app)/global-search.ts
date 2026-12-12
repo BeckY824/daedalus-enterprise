@@ -14,6 +14,7 @@ import { 并入去向们, 并入后去处 } from "@/lib/enterprise/customer-merg
 import { 分段查 } from "@/lib/sql-chunk";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 设置范围of } from "@/lib/enterprise/settings-scope";
+import { 生效能力of } from "@/lib/enterprise/settings-effective-caps";
 import { 全局设置命中, type 设置命中 } from "@/lib/enterprise/settings-global-search";
 import type { Prisma } from "@/generated/prisma";
 
@@ -39,7 +40,7 @@ export async function 全局搜索(关键词: string): Promise<全局搜索结�
   const 词 = 搜索词(关键词.trim().slice(0, 50));
   if (!词 || 词.length < 2) return 空;
   // 设置那一组：身份判定同设置页（设置范围of）；全局搜索只在企业版项目模式开着时挂，项目模式按开着算
-  const 设置 = 全局设置命中(词, 设置范围of(me, await 权限组织(), true), true);
+  const 设置 = 全局设置命中(词, 设置范围of(me, await 权限组织(), true), true, 生效能力of());
   const [客户条件, 藏号, 号, 市场] = await Promise.all([客户关键词条件(词, true, me.id), 号码藏着(me.id), 号码脱敏器(me.id), 读市场身份(me.id)]);
   // 项目、联系人两组也按拆开的词比，每个词都要中（2F，同客户那一组 客户关键词条件）
   const 词们 = 拆搜索词(词);

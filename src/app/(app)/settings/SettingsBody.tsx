@@ -21,6 +21,7 @@ import { 公海按线开着 } from "@/lib/enterprise/pool-by-line-switch";
 import { 新建限角色开着 } from "@/lib/enterprise/create-roles-switch";
 import { 待认领提醒开着 } from "@/lib/enterprise/pending-claim-remind";
 import { 新功能开着, 能力, 能力表 } from "@/lib/capability";
+import { 生效能力of } from "@/lib/enterprise/settings-effective-caps";
 import { 飞书登录凭据 } from "@/lib/enterprise/feishu-login";
 import { 能管回收站 } from "@/lib/enterprise/soft-delete";
 import { 能导入导出 } from "@/lib/enterprise/import-perm";
@@ -390,6 +391,8 @@ export default async function SettingsBody() {
       /* 回收站副手（V3.5.1）不是系统管理员、进不了后台设置，回收站这栏照样给；勾了「不管设置」的系统管理员仍跟着「可进」走 */
       回收站={有回收站 && (可进 || !是总管理(me, 权限org))}
       场景包={可进 && 新功能开着(能力表.场景包)}
+      /* 设置搜索只给真渲染的卡：录音加精确认人要话术库 + 录音加精都开，能力打分的权重要打分开着 */
+      生效能力={[...生效能力of()]}
       /* 托管版的登录标识是邮箱（控制面账号按邮箱认，找回密码也靠它）；
          自部署版是用户名，既有账号是 admin / zhangsan 这种，不能改 */
       用邮箱登录={multiTenant()}
