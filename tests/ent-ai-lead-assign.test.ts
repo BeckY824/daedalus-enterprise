@@ -27,7 +27,6 @@ import { 超时转出, 自动分配线索, 批量自动分配, 定时分出去 }
 import { 超时转令牌, 定时分配令牌 } from "@/lib/enterprise/scheduled-assign-token";
 import { 系统操作人 } from "@/lib/enterprise/scheduled-assign";
 import { 北京日期 } from "./helpers/beijing-date";
-import { 补内贸线 } from "./helpers/seed-line";
 
 type 人 = { id: string; name: string };
 let 老板: 人, 市场: 人, 乙: 人, 丙: 人;
@@ -68,7 +67,6 @@ beforeEach(async () => {
   // 老板不参与自动分配：内贸只剩乙一个人
   await setSetting(自动分配不参与key, { [老板.id]: "禁止" });
   await prisma.channel.create({ data: { name: "展会", channelOwnerId: 老板.id } });
-  await 补内贸线();
 });
 afterEach(() => { vi.unstubAllEnvs(); 忘掉企业版范围(); });
 afterAll(async () => { await prisma.$disconnect(); });
@@ -99,18 +97,21 @@ describe("新线索卡：分配方式 × 角色", () => {
   it("销售 / 总管理指定给别人：负责人 = 选的那位销售，客户留在建的人名下（P-转-03，只有市场首次分给销售才转）", async () => {
     // 11-09 起销售默认不能「指定」（只按建议留个人自持 / 暂不分配）：这里测的是客户归属，先把「指定」开给销售
     await setSetting("enterprise.assign_use", { "dict-assign-0": ["marketing_mgr", "sales_mgr", "sales", "channel_ops", "project_ops"] });
+    // 1212A-70h：旧写法销售（内贸线）建外贸项目、指给外贸销售——本来就是跨线（销售不能新建别线项目）；这条测客户归属，改成内贸线内指定
+    const 戊 = await 造人("wu", "戊");
+    await prisma.entMember.create({ data: { userId: 戊.id, bizRole: "sales", line: "内贸" } });
     当(乙);
-    expect(await applyProposal(卡({ 分配方式: 0, ownerId: 丙.id, 业务线: "外贸" }) as never)).toMatchObject({ ok: true });
+    expect(await applyProposal(卡({ 分配方式: 0, ownerId: 戊.id, 业务线: "内贸" }) as never)).toMatchObject({ ok: true });
     const p = await 唯一项目();
-    expect([p.creatorId, p.ownerId, p.customer.salesOwnerId, p.assignMode]).toEqual([乙.id, 丙.id, 乙.id, "指定分配"]);
+    expect([p.creatorId, p.ownerId, p.customer.salesOwnerId, p.assignMode]).toEqual([乙.id, 戊.id, 乙.id, "指定分配"]);
     await prisma.followUpProject.deleteMany();
     await prisma.followUp.deleteMany();
     await prisma.projectNodeLog.deleteMany();
     await prisma.project.deleteMany();
     当(老板);
-    expect(await applyProposal(卡({ name: "老板录的客户", phone: "13911112222", 分配方式: 0, ownerId: 丙.id, 业务线: "外贸" }) as never)).toMatchObject({ ok: true });
+    expect(await applyProposal(卡({ name: "老板录的客户", phone: "13911112222", 分配方式: 0, ownerId: 戊.id, 业务线: "内贸" }) as never)).toMatchObject({ ok: true });
     const q = await 唯一项目();
-    expect([q.creatorId, q.ownerId, q.customer.salesOwnerId]).toEqual([老板.id, 丙.id, 老板.id]);
+    expect([q.creatorId, q.ownerId, q.customer.salesOwnerId]).toEqual([老板.id, 戊.id, 老板.id]);
   });
 
   it("只挂市场管理：指定分配给自己也能建，自己当负责人（客户 11-05 ⑧「市场管理是可以当负责人的」）", async () => {
@@ -280,7 +281,6 @@ describe("新线索卡：手动改的分配方向存在项目上，之后每次�
   beforeEach(async () => {
     丁 = await 造人("ding", "丁");
     await prisma.entMember.create({ data: { userId: 丁.id, bizRole: "sales", line: "外贸" } });
-    await 补内贸线();
   });
   const 外贸两位 = () => [丙.id, 丁.id];
   const 义乌 = (补: Record<string, unknown> = {}) => applyProposal(卡({ 分配方式: 1, 业务线: undefined, province: "浙江", city: "义乌", 区域去处: ["客户"], ...补 }) as never);
@@ -316,7 +316,8 @@ describe("新线索卡：手动改的分配方向存在项目上，之后每次�
     expect(a).toMatchObject({ ok: true });
     if (!a.ok) return;
     expect(外贸两位()).toContain(a.toUserId);
-    expect(a.为什么).toContain("按选的分配方向：外贸");
+    // 1212A-70h：旧理由「按选的分配方向：外贸」；自动分配以客户业务线标签为先（总控定，12-12），客户标签已是外贸，理由改写「按客户业务线：外贸」
+    expect(a.为什么).toContain("按客户业务线：外贸");
     const b = await 批量自动分配([p.id], { 项目: true });
     expect(b).toMatchObject({ ok: true, 结果: [{ ok: true }] });
     expect(外贸两位()).toContain(await 现负责人(p.id));
