@@ -22,7 +22,8 @@ import { 改项目节点 } from "../project/node-write";
 import { 换负责人 } from "@/lib/project/owner-write";
 import { 新项目默认值 } from "@/lib/project/proj-fields";
 import { 提醒补底价, 分到人补底价提醒 } from "../project/commission-db";
-import { 导入撤回结算已确认话 } from "../project/settle-words";
+import { 导入撤回填过结算话, 填过结算 } from "../project/settle-words";
+import { 结算开着 } from "../project/settle-switch";
 
 type Tx = Prisma.TransactionClient;
 
@@ -166,6 +167,12 @@ export async function 建项目(tx: Tx, v: 值表, 现在: string, 业务线?: s
   return p.id;
 }
 
+/** 「财务管理」开着且项目在订单阶段：预计成交金额（amount）只读，导入一律不写（改项目 兜底，导入 / 冲突 / 撤回 / 恢复先判它好写说明） */
+export async function 订单金额锁住(tx: Tx, id: string): Promise<boolean> {
+  if (!结算开着()) return false;
+  return (await tx.project.findUnique({ where: { id }, select: { phase: true } }))?.phase === "订单";
+}
+
 /**
  * 改项目的这几格；节点或结局变了记一条节点日志（谁改的记负责人）。
  * 2C 第 3 批（11-29）拆两次写：负责人 / 公海 / 待分配那几列 + 普通字段先单独写（负责人只经 换负责人 写、pooledAt），
@@ -176,6 +183,11 @@ export async function 建项目(tx: Tx, v: 值表, 现在: string, 业务线?: s
  * 撤回导入时作废的待补不复原（线索流失改回 → 撤回 → 结局回到线索流失，待补仍是作废）：与撤培育计划撤回不重建同一种刻意不对称。
  */
 export async function 改项目(tx: Tx, id: string, 改动: 值表, 现值: 值表, 现在: string, 操作人?: string): Promise<void> {
+  // 「财务管理」开着：订单阶段的预计成交金额只读（金额第一刀 E-1250 回 2）。导入、冲突「采用原系统」、撤回、恢复四条路都经这一处：这一格不写，别的格照写。
+  // 调用方要记「没写进去」的说明、不把它记成已写，先用 订单金额锁住 判（同一个条件）；这里是兜底，谁漏判也写不进
+  if ("amount" in 改动 && (await 订单金额锁住(tx, id))) {
+    改动 = Object.fromEntries(Object.entries(改动).filter(([k]) => k !== "amount")) as 值表;
+  }
   const 有 = (k: string) => k in 改动;
   // 导入 / 同步直接把结局写成交付结清时，不发「提成待判定」提醒（E-566）：提醒只在 lib/project/db.ts 改节点（人在界面上推到交付结清）那一处发，
   // 批量写进来的结清项目不逐个打扰销售管理；已打待判定的项目导入后需要判定，由销售管理在提成卡上选，或按 AI 项目表「提成待判定」列自己查
@@ -282,6 +294,8 @@ export async function 项目挂件(tx: Tx, id: string, 批次Id: string): Promis
       acceptancePassed: true,
       invoiced: true,
       settleStatus: true,
+      settleAmount: true,
+      invoicedAmount: true,
       exceptionCategoryId: true,
       _count: { select: { followUps: true, members: true } },
     },
@@ -298,8 +312,8 @@ export async function 项目挂件(tx: Tx, id: string, 批次Id: string): Promis
   if ((p.contactId && !自己的联系人) || p.nextStepAt || p.nextStepText || p.exceptionCategoryId) return "导入之后又补过项目（联系人、下一步、异常类别）";
   if (p.balanceSettled || p.acceptancePassed) return "项目勾过尾款结清或验收通过";
   if (p.invoiced) return "项目勾过已开票";
-  // 结算已确认的钱不能被撤回导入带走（金额第一刀）：删项目会把财务确认过的结算和固定的提成一起抹掉。不看开关：确认过就是确认过
-  if (p.settleStatus === "已确认") return 导入撤回结算已确认话;
+  // 财务填过的钱不能被撤回导入带走（金额第一刀）：删项目会把填过的结算（含待确认的）、已开票金额、固定的提成一起抹掉。不看开关：填过就是填过
+  if (填过结算(p)) return 导入撤回填过结算话;
   return null;
 }
 

@@ -8,6 +8,9 @@ export const 填结算动作 = "settle-fill";
 export const 确认结算动作 = "settle-confirm";
 export const 撤销结算动作 = "settle-revoke";
 export const 退出订单结算动作 = "settle-exit";
+/** 撤销确认退回「被更正过的提成」时另留的一条记录（只有系统管理员在操作日志页看得到，不进客户历史变更 / 项目变更记录，不在 结算动作们 里） */
+export const 退回已更正提成动作 = "settle-revoke-commission";
+export const 确认数对不上话 = "页面上的结算金额或币种和库里不一致（刚被别人改过，或页面是旧的），请刷新页面核对后再确认";
 export const 结算动作们 = [填结算动作, 确认结算动作, 撤销结算动作, 退出订单结算动作] as const;
 export const 是结算动作 = (a: string) => (结算动作们 as readonly string[]).includes(a);
 
@@ -47,8 +50,11 @@ export function 结算拦合并(p: { name: string; settleStatus?: string | null 
 }
 /** 导入跳过订单阶段预计成交金额那一格：进「没写进去的」明细的原因 */
 export const 导入订单金额已锁话 = "订单阶段预计成交金额已锁，这一格没改（结算金额由财务在系统里填）";
-/** 导入撤回删项目时被结算挡住的原因 */
-export const 导入撤回结算已确认话 = "项目结算已经确认，不能撤回";
+/** 撤回 / 恢复导入时项目已在订单阶段（预计成交金额只读）：这一行不动，写明 */
+export const 导入撤回订单金额已锁话 = "项目现在在订单阶段，预计成交金额只读，这一行没撤；要改金额请财务在「结算」里填";
+export const 导入撤回填过结算话 = "项目填过结算金额或已开票金额（含待确认的），不能撤回；要改请财务或系统管理员在「结算」里处理";
+/** 项目上有没有填过结算 / 已开票金额（含待确认）：撤回导入要看（删项目、改阶段会把财务填的钱带走 / 退回） */
+export const 填过结算 = (p: { settleStatus?: string | null; settleAmount?: number | null; invoicedAmount?: number | null }) => p.settleStatus != null || p.settleAmount != null || p.invoicedAmount != null;
 
 /** 提成没固定的原因（确认时给界面说一句） */
 export const 没固定原因 = {
@@ -61,7 +67,10 @@ export const 没固定原因 = {
 } as const;
 
 /** 历史变更项目块 / 变更记录里一条结算操作的文字（invoiced.ts 已开票历史文 转进来）。不写提成金额：财务也看得到客户历史变更 */
-export function 结算历史文(a: { action: string; detail: string | null }, 叫: (id: string | null) => string | null): { 文: string; 因: string[] } {
+/** 谁能在历史里看到哪些钱（服务端按人算好再传进来，不传 = 一个钱数都不出）：金额 = 结算金额、已开票金额；底价 = 项目底价（只给能看提成或能填结算的人，教练不给） */
+export type 结算可见 = { 金额: boolean; 底价: boolean };
+export const 结算啥也不见: 结算可见 = { 金额: false, 底价: false };
+export function 结算历史文(a: { action: string; detail: string | null }, 叫: (id: string | null) => string | null, 看: 结算可见 = 结算啥也不见): { 文: string; 因: string[] } {
   type 面 = { 结算金额?: number | null; 币种?: string | null; 状态?: string | null; 已开票金额?: number | null; 底价?: number | null };
   let d: { 改前?: 面; 改后?: 面; 原因?: string; 固定了提成?: boolean; 退回提成?: number; 负责人?: string | null } = {};
   try { d = a.detail ? JSON.parse(a.detail) : {}; } catch { /* 明细坏了只写动作 */ }
@@ -71,10 +80,15 @@ export function 结算历史文(a: { action: string; detail: string | null }, �
   if (a.action === 填结算动作) {
     return {
       文: "填结算（待确认）",
-      因: [`结算金额 ${钱(前.结算金额, 前.币种)} → ${钱(后.结算金额, 后.币种)}`, ...(前.已开票金额 !== 后.已开票金额 ? [`已开票金额 ${钱(前.已开票金额)} → ${钱(后.已开票金额)}`] : []), ...(前.底价 !== 后.底价 ? [`底价 ${钱(前.底价)} → ${钱(后.底价)}`] : []), ...负责],
+      因: [
+        ...(看.金额 ? [`结算金额 ${钱(前.结算金额, 前.币种)} → ${钱(后.结算金额, 后.币种)}`] : []),
+        ...(看.金额 && 前.已开票金额 !== 后.已开票金额 ? [`已开票金额 ${钱(前.已开票金额)} → ${钱(后.已开票金额)}`] : []),
+        ...(看.底价 && 前.底价 !== 后.底价 ? [`底价 ${钱(前.底价)} → ${钱(后.底价)}`] : []),
+        ...负责,
+      ],
     };
   }
-  if (a.action === 确认结算动作) return { 文: "确认结算", 因: [`结算金额 ${钱(后.结算金额, 后.币种)}`, ...(d.固定了提成 ? ["提成已按它固定"] : []), ...负责] };
-  if (a.action === 撤销结算动作) return { 文: "撤销结算确认", 因: [...(d.原因 ? [`原因：${d.原因}`] : []), ...(d.退回提成 ? ["因这次确认固定的提成已退回"] : []), ...负责] };
+  if (a.action === 确认结算动作) return { 文: "确认结算", 因: [...(看.金额 ? [`结算金额 ${钱(后.结算金额, 后.币种)}`] : []), ...(看.金额 && d.固定了提成 ? ["提成已按它固定"] : []), ...负责] };
+  if (a.action === 撤销结算动作) return { 文: "撤销结算确认", 因: [...(d.原因 ? [`原因：${d.原因}`] : []), ...(看.金额 && d.退回提成 ? ["因这次确认固定的提成已退回"] : []), ...负责] };
   return { 文: "退出订单阶段，结算确认退回待确认", 因: ["再进订单要重新确认"] };
 }

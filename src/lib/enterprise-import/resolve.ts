@@ -12,7 +12,7 @@ import { prisma } from "../prisma";
 import { recordAudit, type Actor } from "../audit";
 import { 查完再写 } from "../check-then-write";
 import { 看全部 } from "../team-scope";
-import { 开现场, 落值, 建, 改, 负责人被异议拦, 读现值, 引用键, 无主客户进公海, 换人带走键, 号码待补, 补号码待补的, 库里样, 冲突说明键, type 现场, type 改的批 } from "./apply";
+import { 开现场, 落值, 建, 改, 记没写的格, 负责人被异议拦, 读现值, 引用键, 无主客户进公海, 换人带走键, 号码待补, 补号码待补的, 库里样, 冲突说明键, type 现场, type 改的批 } from "./apply";
 import { 对照被项目合并改指, 对照已随合并话 } from "../enterprise/project-merge-guard";
 import { 企业版 } from "../enterprise/switch";
 import { 写不进, 规, type 值表 } from "./values";
@@ -20,6 +20,8 @@ import { 别的在写, 重算最近跟进, type 定的一笔 } from "./revert";
 import { 来源名, 实体名, type 来源, type 实体, type 映射, type 待写 } from "./types";
 import { 企业版只用项目 } from "../enterprise/project-only";
 import { 补待补的 } from "./nurture-rows";
+import { 订单金额锁住 } from "./project-target";
+import { 导入订单金额已锁话 } from "../project/settle-words";
 
 export const 一次最多 = 200;
 
@@ -213,6 +215,15 @@ export async function 定冲突(冲突Ids: string[], 选: 冲突选择, 用户: 
             改动[k] = 原系统(k);
             before[k] = 现值![k];
           }
+        }
+        // 「财务管理」开着、项目在订单阶段：预计成交金额只读，采用原系统也不写这一格（真正拦在 project-target.ts 改项目）；
+        // 说明进「没写进去的」，「上次已写」留旧值（关开关后同值再导 / 再定还能写进去）
+        if (选 === "采用原系统" && e === "opportunity" && "amount" in 改动 && (await 订单金额锁住(tx, c.targetId))) {
+          delete 改动.amount;
+          delete before.amount;
+          if ("amount" in 上次) 新上次.amount = 上次.amount;
+          else delete 新上次.amount;
+          await 记没写的格(tx, 批.id, { 实体: e, 外部ID: c.externalId }, 导入订单金额已锁话);
         }
         if (Object.keys(改动).length) {
           const 这批: 改的批 = { 批次Id: 批.id, 补培育: !!现.补培育, 操作人: 现.操作人 };

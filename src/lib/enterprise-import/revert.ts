@@ -26,8 +26,8 @@ import { 读现值, 改, 引用键, 摘联系人号, 记客户号, 记联系人�
 import { 带过来对不上 } from "../carry-over-db";
 import { 规, type 值表 } from "./values";
 import { 来源名, 实体名, 实体顺序, type 来源, type 实体 } from "./types";
-import { 建回项目, 是项目, 项目快照, 项目挂件 } from "./project-target";
-import { 导入撤回结算已确认话 } from "../project/settle-words";
+import { 建回项目, 是项目, 项目快照, 项目挂件, 订单金额锁住 } from "./project-target";
+import { 导入撤回填过结算话, 导入撤回订单金额已锁话, 填过结算 } from "../project/settle-words";
 import { 客户状态自动, 跟着项目重算 } from "../enterprise/cust-status-auto-db";
 import { 卡点脱离沟通 } from "../project/blocker";
 import { 带客户编号 } from "@/lib/customer-no";
@@ -380,9 +380,13 @@ async function 撤一行(tx: Tx, 源: 来源, 批次Id: string, row: 记的行, 
     // 改回客户负责人：只带回导入那一步带走的（导入记录里记着），接手人原本就有的不动；带走的那些被人动过就整条不撤（写之前核）
     const 回 = 拣(原, 键);
     const 这批: 改的批 = 批 ?? { 批次Id, 补培育: false };
-    // 结算已确认的项目：撤回不许改阶段 / 状态（把项目退出订单会把财务确认过的结算退回待确认、固定的提成清掉）；只改别的格（名称、备注等）照撤
-    if (e === "opportunity" && ("stage" in 回 || "status" in 回) && (await 是项目(tx, row.targetId))
-      && (await tx.project.findUnique({ where: { id: row.targetId }, select: { settleStatus: true } }))?.settleStatus === "已确认") throw new 不动(导入撤回结算已确认话);
+    // 填过结算 / 已开票金额（含待确认）的项目：撤回不许改阶段 / 状态（把项目退出订单会把确认过的结算退回待确认、固定的提成清掉）；整条留下并写明
+    if (e === "opportunity" && ("stage" in 回 || "status" in 回) && (await 是项目(tx, row.targetId))) {
+      const 结 = await tx.project.findUnique({ where: { id: row.targetId }, select: { settleStatus: true, settleAmount: true, invoicedAmount: true } });
+      if (结 && 填过结算(结)) throw new 不动(导入撤回填过结算话);
+    }
+    // 「财务管理」开着、项目在订单阶段：预计成交金额只读，撤回也不改它（真正拦在 project-target.ts 改项目）；这一行不半撤（不然金额留着、别的格退了），整条留下并写明
+    if (e === "opportunity" && "amount" in 回 && (await 是项目(tx, row.targetId)) && (await 订单金额锁住(tx, row.targetId))) throw new 不动(导入撤回订单金额已锁话);
     if (e === "customer" && "salesOwnerId" in 回 && 回.salesOwnerId !== 现值.salesOwnerId) {
       const 记录 = 读换人带走(原);
       if (记录 && (await 带过来对不上(tx, 记录.带走, [row.targetId], String(现值.salesOwnerId)))) throw new 不动(带走对不上话);
@@ -450,6 +454,8 @@ async function 恢复一条(tx: Tx, t: 回收行, row: 记的行 | null, 碰过:
     const 现值 = await 读现值(tx, e, t.targetId);
     if (现值) {
       if (!一致(现值, 改回)) throw new 不动("撤回之后又改过");
+      const 写回 = 拣(解<值表>(row.written, {}), 键);
+      if (e === "opportunity" && "amount" in 写回 && (await 是项目(tx, t.targetId)) && (await 订单金额锁住(tx, t.targetId))) throw new 不动(导入撤回订单金额已锁话);
       const 这批: 改的批 = 批 ?? { 批次Id: row.batchId, 补培育: false };
       await 改(tx, e, t.targetId, 拣(解<值表>(row.written, {}), 键), 现值, new Date().toISOString(), 这批);
       // 又换了一次客户负责人：这次带走了哪些重记进导入记录，下回撤回按它带回

@@ -19,9 +19,10 @@ import { invalidateSettingsCache } from "@/lib/settings";
 import { 写能力开关, 清能力缓存 } from "@/lib/capability-store";
 import { 试跑, 重新试跑 } from "@/lib/enterprise-import/report";
 import { 写一批 as 只写一批, 定这批业务线 } from "@/lib/enterprise-import/apply";
-import { 撤回一批 } from "@/lib/enterprise-import/revert";
+import { 撤回一批, 恢复一批 } from "@/lib/enterprise-import/revert";
+import { 定冲突 } from "@/lib/enterprise-import/resolve";
 import { 项目挂件 } from "@/lib/enterprise-import/project-target";
-import { 导入订单金额已锁话, 导入撤回结算已确认话 } from "@/lib/project/settle-words";
+import { 导入订单金额已锁话, 导入撤回填过结算话, 导入撤回订单金额已锁话 } from "@/lib/project/settle-words";
 import type { 读出的表 } from "@/lib/enterprise-import/excel";
 
 const 我 = { id: "tester-id", name: "测试员" };
@@ -63,9 +64,37 @@ describe("导入：订单阶段预计成交金额只读", () => {
     expect(await 项目()).toMatchObject({ name: "服务器采购改名", amount: 120000 });
     expect((await 明细(二)).map((x) => x.原因)).toContain(导入订单金额已锁话);
     await 写能力开关("finance-mgmt", false);
-    const 三 = await 导([商机表("备货安装", "15万", "服务器采购改名")]);
-    expect((await 项目()).amount).toBe(150000);
+    const 三 = await 导([商机表("备货安装", "16万", "服务器采购改名")]);
+    expect((await 项目()).amount).toBe(160000);
     expect((await 明细(三)).map((x) => x.原因)).not.toContain(导入订单金额已锁话);
+  });
+
+  it("跳过的金额不记成「上次已写」：开着时跳过后，关开关再导同样的内容，金额照写进去", async () => {
+    await 写能力开关("finance-mgmt", true);
+    await 导([客户表(), 商机表("备货安装", "12万")]);
+    await 导([商机表("备货安装", "15万")]);
+    expect((await 项目()).amount).toBe(120000);
+    await 写能力开关("finance-mgmt", false);
+    await 导([商机表("备货安装", "15万")]); // 和上一次内容完全一样
+    expect((await 项目()).amount).toBe(150000);
+  });
+
+  it("冲突「采用原系统」也不改订单阶段的金额：这一格不写、写明原因，「上次已写」留旧值（再导同样内容仍记冲突，不被当成没变）", async () => {
+    await 写能力开关("finance-mgmt", true);
+    await 导([客户表(), 商机表("备货安装", "12万")]);
+    await prisma.project.updateMany({ data: { amount: 130000 } }); // 我们这边改过
+    await 导([商机表("备货安装", "15万")]); // 原系统也改了：记一笔冲突
+    const 冲 = await prisma.entConflict.findFirstOrThrow({ where: { status: "待定" } });
+    const r = await 定冲突([冲.id], "采用原系统", 我);
+    expect(r.定了).toBe(1);
+    expect((await 项目()).amount).toBe(130000);
+    expect((await 明细(r.批次Id!)).map((x) => x.原因)).toContain(导入订单金额已锁话);
+    const 对照 = await prisma.entExternalRef.findFirstOrThrow({ where: { entity: "opportunity", externalId: "O1" } });
+    expect(JSON.parse(对照.written).amount).toBe(120000);
+    // 关开关后同样的内容再导：不是「没变」，照样问
+    await 写能力开关("finance-mgmt", false);
+    await 导([商机表("备货安装", "15万")]);
+    expect(await prisma.entConflict.count({ where: { status: "待定" } })).toBe(1);
   });
 
   it("开着：还没进订单的项目（商机阶段）金额照改；一行里同时把项目导进订单，金额跟着进（赢单前照旧）", async () => {
@@ -85,7 +114,7 @@ describe("导入撤回：不许改掉已确认的结算", () => {
     const 批 = await 导([客户表(), 商机表("备货安装", "12万")]);
     const p = await 项目();
     await prisma.project.update({ where: { id: p.id }, data: { settleAmount: 100000, settleCurrency: "CNY", settleStatus: "已确认", settleConfirmedAt: new Date(0) } });
-    expect(await prisma.$transaction((tx) => 项目挂件(tx, p.id, 批))).toBe(导入撤回结算已确认话);
+    expect(await prisma.$transaction((tx) => 项目挂件(tx, p.id, 批))).toBe(导入撤回填过结算话);
     await 撤回一批(批, 我);
     expect(await prisma.project.count({ where: { id: p.id } })).toBe(1);
     expect(await prisma.project.findUniqueOrThrow({ where: { id: p.id } })).toMatchObject({ settleStatus: "已确认", settleAmount: 100000 });
@@ -102,12 +131,47 @@ describe("导入撤回：不许改掉已确认的结算", () => {
     expect(await prisma.project.findUniqueOrThrow({ where: { id: p.id } })).toMatchObject({ phase: "订单", settleStatus: "已确认", settleAmount: 100000 });
   });
 
-  it("没确认结算的：撤回照常（建的项目删掉）", async () => {
+  it("填过结算（含待确认）或已开票金额的：撤回被拦并写明；什么都没填的撤回照常（建的项目删掉）", async () => {
     await 写能力开关("finance-mgmt", true);
+    for (const 填 of [{ settleAmount: 100000, settleCurrency: "CNY", settleStatus: "待确认" }, { invoicedAmount: 5000 }]) {
+      const 批 = await 导([客户表(), 商机表("备货安装", "12万")]);
+      const p = await 项目();
+      await prisma.project.update({ where: { id: p.id }, data: 填 });
+      expect(await prisma.$transaction((tx) => 项目挂件(tx, p.id, 批))).toBe(导入撤回填过结算话);
+      const 结 = await 撤回一批(批, 我);
+      expect(结.留下.map((x) => x.原因)).toContain(导入撤回填过结算话);
+      expect(await prisma.project.count({ where: { id: p.id } })).toBe(1);
+      await resetDb();
+      invalidateSettingsCache();
+      清能力缓存();
+      await prisma.user.create({ data: { id: 我.id, email: "t@x", name: 我.name, title: "管理员", role: "ADMIN", password: "x" } });
+      const 张伟 = await prisma.user.create({ data: { email: "zw@x", name: "张伟", title: "销售", role: "SALES", password: "x" } });
+      await prisma.entMember.create({ data: { userId: 张伟.id, bizRole: "sales" } });
+      await 写能力开关("finance-mgmt", true);
+    }
     const 批 = await 导([客户表(), 商机表("备货安装", "12万")]);
     const p = await 项目();
-    await prisma.project.update({ where: { id: p.id }, data: { settleAmount: 100000, settleCurrency: "CNY", settleStatus: "待确认" } });
     await 撤回一批(批, 我);
     expect(await prisma.project.count({ where: { id: p.id } })).toBe(0);
+  });
+
+  it("撤回 / 恢复：项目现在在订单阶段（预计成交金额只读），涉及金额的这一行整条不动并写明", async () => {
+    await 写能力开关("finance-mgmt", true);
+    await 导([客户表(), 商机表("需求确认", "12万")]);
+    const 二 = await 导([商机表("备货安装", "13万")]); // 进订单、金额同一行改（赢单前照旧）
+    expect(await 项目()).toMatchObject({ phase: "订单", amount: 130000 });
+    const 结 = await 撤回一批(二, 我);
+    expect(结.留下.map((x) => x.原因)).toContain(导入撤回订单金额已锁话);
+    expect(await 项目()).toMatchObject({ phase: "订单", amount: 130000 });
+    // 关着时把项目导回需求确认并改金额、再撤回（项目回到订单），开着时恢复：恢复这一行也不动
+    await 写能力开关("finance-mgmt", false);
+    const 三 = await 导([商机表("需求确认", "14万")]);
+    expect(await 项目()).toMatchObject({ phase: "商机", amount: 140000 });
+    await 撤回一批(三, 我);
+    expect(await 项目()).toMatchObject({ phase: "订单", amount: 130000 });
+    await 写能力开关("finance-mgmt", true);
+    const 恢 = await 恢复一批(三, 我);
+    expect(恢.留下.map((x) => x.原因)).toContain(导入撤回订单金额已锁话);
+    expect((await 项目()).amount).toBe(130000);
   });
 });
