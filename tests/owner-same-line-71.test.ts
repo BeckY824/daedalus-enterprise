@@ -23,6 +23,8 @@ import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibil
 import { saveCustomer } from "@/app/(app)/customers/actions";
 import { 建档向导, 建档只建客户 } from "@/app/(app)/projects/actions";
 import { 设新建限角色 } from "@/app/(app)/settings/create-roles-actions";
+import { setSetting } from "@/lib/settings";
+import { 规则 } from "@/lib/enterprise/rules";
 import { 角色不能新建话 } from "@/lib/enterprise/permissions";
 import { 新建别线话, 改成别线话 } from "@/lib/enterprise/owner-same-line-core";
 
@@ -135,15 +137,20 @@ describe("内贸市场成员建「暂不分配」客户、地址在国外、选�
     客户: { ...客户入参(u, 名, 客户线), 企业资料: { bizLine: 客户线, addrCountry: "美国" } }, 联系人: { name: "王经理", position: "采购", phone: 新号() },
     项目: { name: "一期", amount: 0, currency: "CNY", ownerId: u.id, 分配方式: 1, ...补 }, 跟进,
   }) as never;
+  const 开自动分配 = async () => { await setSetting(规则.线索分配.key, true); invalidateSettingsCache(); };
   it("「只建客户」放行；建档向导也放行（线由地址自动定为外贸，不算他新建外贸项目），不报「不能新建外贸项目」", async () => {
     await 开(false);
+    await 开自动分配();
     const a = await 以(内市场, () => 建档只建客户({ 客户: { ...客户入参(内市场, "只建暂不分配", "暂不分配"), 企业资料: { bizLine: "暂不分配", addrCountry: "美国" } }, 联系人: { name: "李经理", position: "采购", phone: "" }, 跟进 } as never));
     expect(错(a), JSON.stringify(a)).toBeUndefined();
     const b = await 以(内市场, () => 建档向导(向导自动(内市场, "向导暂不分配", "暂不分配")));
     expect(错(b) ?? "", JSON.stringify(b)).not.toContain("不能新建");
+    expect(错(b) ?? "", JSON.stringify(b)).not.toContain("没开");
+    expect(await prisma.project.count({ where: { name: "一期" } }), JSON.stringify(b)).toBe(1);
   });
   it("明确选了别线的照旧拦：客户标外贸、或手选分配方向外贸，仍报「你是内贸，不能新建外贸…」", async () => {
     await 开(false);
+    await 开自动分配();
     const 前 = await 行数();
     expect(错(await 以(内市场, () => 建档向导(向导自动(内市场, "标外贸", "外贸"))))).toBe(内贸拒外贸客户);
     expect(错(await 以(内市场, () => 建档向导(向导自动(内市场, "手选外贸", "暂不分配", { 分配方向: "外贸" }))))).toBe(内贸拒外贸项目);
