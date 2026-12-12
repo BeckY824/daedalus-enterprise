@@ -50,6 +50,14 @@ export function 汇总点开的名单(sp: { dz?: string; open?: string; stat?: s
 }
 const 汇总卡键们: ReadonlySet<string> = new Set(["month-new", "key", "no-follow", "due-soon", "month-won"]);
 
+/**
+ * 关掉「从汇总点开的名单」标签要清的参数：数据页链接常常同时带 open / stat / ss，只清 dz 的话 汇总点开的名单 仍成立、照旧不收窄。
+ * f 只清首页卡的键（「待分配新线索」那个不算汇总，留着）
+ */
+export function 去掉汇总标(当前: { f?: string }): { dz: string; open: string; stat: string; ss: string; f?: string } {
+  return { dz: "", open: "", stat: "", ss: "", ...(当前.f && 汇总卡键们.has(当前.f) ? { f: "" } : {}) };
+}
+
 /** 在站内链接上带 dz=1（数据页 / 复盘概况点进项目名单用，见 汇总点开的名单） */
 export function 带汇总标(href: string): string {
   return `${href}${href.includes("?") ? "&" : "?"}dz=1`;

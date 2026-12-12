@@ -69,7 +69,7 @@ export default function FeatureSwitchesCard({ ctx }: { ctx: OrgCtx }) {
         else { 就地.success(v ? `已打开「${s.名}」` : `已关掉「${s.名}」`); 刷新(键); }
         return;
       }
-      const 注意 = 没设的.length ? [`这几位还没设负责范围，打开后他们看不到任何人的客户和项目：${没设的.join("、")}`] : [];
+      const 注意 = 没设的.length ? [`这几位还没设负责范围，打开后他们作为教练看不到任何人的客户和项目（兼销售管理的，原来的范围不变）：${没设的.join("、")}`] : [];
       const 成了 = await 问后果({ ...开关后果of(p.键, v, { 注意 }), 做 });
       if (成了) 刷新(键);
     } catch {

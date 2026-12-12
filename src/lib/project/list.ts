@@ -1253,7 +1253,8 @@ export async function 读看板一列(...a: Parameters<typeof 读看板一列内
  * 项目名单。从汇总点开的名单（数据页数字、首页卡、复盘概况格）对设了名单的教练照汇总范围列（行数 = 汇总数，E-1220 第二条），
  * 其余（项目页、客户页、线索页直接进来的）照旧收窄。点进去的项目不在范围内走提示页。
  */
-export async function 读项目列表(...a: Parameters<typeof 读项目列表内>): ReturnType<typeof 读项目列表内> {
-  if (汇总点开的名单(a[1]) && 教练收窄中(await 权限组织(), a[0].id)) return 统计按未收窄范围算(() => 读项目列表内(...a));
+export async function 读项目列表(...a: Parameters<typeof 读项目列表内>): Promise<Awaited<ReturnType<typeof 读项目列表内>> & { 汇总名单中?: true }> {
+  // 汇总名单中：页头据此挂「从汇总点开的名单」标签；开关关着 / 不是收窄中的教练没有这一项，页面逐字不变
+  if (汇总点开的名单(a[1]) && 教练收窄中(await 权限组织(), a[0].id)) return { ...(await 统计按未收窄范围算(() => 读项目列表内(...a))), 汇总名单中: true as const };
   return 读项目列表内(...a);
 }

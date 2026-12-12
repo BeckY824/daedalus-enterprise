@@ -413,6 +413,22 @@ describe("第三段：入口逐个核（E-1220，纯教练设名单 = 甲）", (
     expect(await 总数们("纯教练", {})).toBe(1);
   });
 
+  it("页头「从汇总点开的名单」标签：只给收窄中的教练；别人、开关关着都没有；关掉标签后（连 open / stat / ss / 首页卡一起清）回到收窄", async () => {
+    const { 读项目列表 } = await import("@/lib/project/list");
+    const { 汇总点开的名单, 去掉汇总标 } = await import("@/lib/enterprise/stats-start-pure");
+    const 看 = (r: 谁, sp: Record<string, string>) => 以谁的身份(人[r], () => 读项目列表(当(r) as never, sp as never));
+    const 在跟 = { dz: "1", open: "1", stat: "2", ss: "1", f: "key" };
+    expect((await 看("纯教练", 在跟)).汇总名单中).toBe(true);
+    expect("汇总名单中" in (await 看("纯教练", {}))).toBe(false);
+    expect("汇总名单中" in (await 看("老板", 在跟))).toBe(false);
+    const 关后 = { ...在跟, ...去掉汇总标(在跟) };
+    expect(汇总点开的名单(关后)).toBe(false);
+    expect((await 看("纯教练", 关后)).总数).toBe(1);
+    expect(去掉汇总标({ f: "await-assign" })).not.toHaveProperty("f");
+    await 存(教练范围开关key, false);
+    expect("汇总名单中" in (await 看("纯教练", 在跟))).toBe(false);
+  });
+
   it("全局搜索：客户、项目、联系人都只剩名单里的人 + 公海", async () => {
     const { 全局搜索 } = await import("@/app/(app)/global-search");
     当("纯教练");

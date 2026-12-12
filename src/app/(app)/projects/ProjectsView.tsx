@@ -1,5 +1,6 @@
 "use client";
 
+import { 去掉汇总标 } from "@/lib/enterprise/stats-start-pure";
 import { 有值, 空显, 空值符 } from "@/lib/empty-value";
 import { useContext, useEffect, useLayoutEffect, useRef, useState, useTransition, type CSSProperties, type ReactNode } from "react";
 import { createPortal } from "react-dom";
@@ -117,7 +118,7 @@ function 待分配格({ r }: { r: 项目行 }) {
 }
 
 export default function ProjectsView({
-  行, 列: 看板, 总数, 页, 每页, 要的页, 排序 = "", users, filters, 企业版 = false, 出口叫法, 要下一步 = false, 存下一步, 邀请们 = [], 申请们 = [], 待复核们 = [], 阶段, 线索分配开着 = false, 能自动分配 = false, 能分公海客户项目 = false, 待分配 = null, 能按号码筛 = false, 待认领提醒开 = false, 能新建 = true, 待交接 = null, 市场 = null, 高亮, 渠道筛选项 = [], 客户页 = false, 基址 = "/projects", 标题, 换回客户列表 = false, 能新建客户 = false, 顶条, 三态点, 每列, 我id,
+  行, 列: 看板, 总数, 页, 每页, 要的页, 排序 = "", users, filters, 汇总名单中, 企业版 = false, 出口叫法, 要下一步 = false, 存下一步, 邀请们 = [], 申请们 = [], 待复核们 = [], 阶段, 线索分配开着 = false, 能自动分配 = false, 能分公海客户项目 = false, 待分配 = null, 能按号码筛 = false, 待认领提醒开 = false, 能新建 = true, 待交接 = null, 市场 = null, 高亮, 渠道筛选项 = [], 客户页 = false, 基址 = "/projects", 标题, 换回客户列表 = false, 能新建客户 = false, 顶条, 三态点, 每列, 我id,
 }: {
   /** 当前登录用户 id（F-075 看板位置记忆的键带它） */
   我id?: string;
@@ -147,6 +148,8 @@ export default function ProjectsView({
   能按号码筛?: boolean;
   /** 待认领提醒开关（E-885）：开着才摆筛选里的「待认领超 14 天」；「待认领」不随开关 */
   待认领提醒开?: boolean;
+  /** 收窄中的教练从汇总数字点开的名单（list.ts 读项目列表）：只有他挂「从汇总点开的名单」标签 */
+  汇总名单中?: true;
   渠道筛选项?: { value: string; label: string }[];
   /** 服务端的 企业版()：结局叫法跟着字典 */
   企业版?: boolean;
@@ -516,7 +519,7 @@ export default function ProjectsView({
   const 待补筛标 = filters.histTodo ? (
     <Tag className="batch-filter-tag" closable onClose={(e) => { e.preventDefault(); apply({ histTodo: "" }); }}><span className="batch-filter-t" title={历史待补提示}>只看：{历史待补叫法}</span></Tag>
   ) : undefined;
-  const 口径标 = (键: "stat" | "open" | "onlyNew" | "ss" | "dz", 字: string, 说明: string, 值 = "1") => filters[键] === 值 ? (
+  const 口径标 = (键: "stat" | "open" | "onlyNew" | "ss", 字: string, 说明: string, 值 = "1") => filters[键] === 值 ? (
     <Tag key={键} className="batch-filter-tag" closable onClose={(e) => { e.preventDefault(); apply({ [键]: "" }); }} closeIcon={<CloseOutlined aria-label={`去掉「${字}」`} />}>
       <Tooltip title={说明}><span className="batch-filter-t" tabIndex={0}>{字}</span></Tooltip>
     </Tag>
@@ -526,7 +529,11 @@ export default function ProjectsView({
     口径标("stat", "在跟（不含待认领）", "和复盘「在跟项目」那一格同一口径：还在推的，待认领的不算，条数 = 那一格上的数", "2"),
     口径标("open", "只看没结局的", "只列还没有结局的项目，条数和渠道页一致"),
     口径标("onlyNew", "不含补建项目", "按创建时间筛时排掉补建的项目"),
-    口径标("dz", "从汇总点开的名单", "从数据页 / 首页的汇总数字点开的名单，行数和汇总数一致；关掉回到普通项目列表"),
+    汇总名单中 ? (
+      <Tag key="dz" className="batch-filter-tag" closable onClose={(e) => { e.preventDefault(); apply(去掉汇总标(filters)); }} closeIcon={<CloseOutlined aria-label="去掉「从汇总点开的名单」" />}>
+        <Tooltip title="从数据页 / 首页的汇总数字点开的名单，行数和汇总数一致；关掉回到普通项目列表"><span className="batch-filter-t" tabIndex={0}>从汇总点开的名单</span></Tooltip>
+      </Tag>
+    ) : undefined,
     口径标("ss", "数据核算起始时间之后", "和数据页同一口径：建档在「数据核算起始时间」之前的项目不列，条数 = 数据页上的数"),
   ].filter(Boolean);
   // 看不到的客户不给客户名（page.tsx 露客户）：在公海的领了再看；不在公海的（比如组员）领不了，不写「领取」（11-03 B6-1）
