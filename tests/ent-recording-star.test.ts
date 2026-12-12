@@ -14,6 +14,7 @@ import { 注入授权读取, 现状放行新增, 能力表 } from "@/lib/capabil
 import { 注入能力载入器, 载入能力开关, 能力键前缀 } from "@/lib/capability-store";
 import { 读组织于 } from "@/lib/enterprise/org";
 import { 查话术 } from "@/lib/enterprise/script-lib";
+import { 能改话术 } from "@/lib/enterprise/script-perm";
 import {
   录音加精开着, 下级闭包, 我的确认角色, 读确认设置, 存确认设置, 提名, 撤销提名, 驳回提名, 确认提名, 读按钮状态, 查待确认, 默认确认角色, 默认业务线,
 } from "@/lib/enterprise/recording-star";
@@ -101,7 +102,6 @@ describe("确认（一位确认就算）", () => {
     expect(await raw.entScript.count()).toBe(0);
   });
   it("销售管理确认：生成话术，来源 = 录音、号码打码、业务线按所选；已确认后不能再提名 / 确认", async () => {
-    await raw.entMember.update({ where: { userId: 人们.sales_mgr.id }, data: { line: "内贸" } }); // 销售管理只能把话术放到自己线上（话术库同一判定）
     const org = await 组织();
     await 提名(人们.other, org, 录音, "", 可见);
     const id = (await 星())!.id;
@@ -115,14 +115,29 @@ describe("确认（一位确认就算）", () => {
     expect((await 提名(人们.sales, org, 录音, "", 可见)).ok).toBe(false);
     expect(await raw.entScript.count()).toBe(1);
   });
-  it("确认人只看内贸线时，不能把话术放到外贸线；通用 / 自己的线可以", async () => {
+  it("内贸销售管理确认外贸客户的录音：外贸 / 通用 / 内贸三类都成且留痕；不填仍拒；没资格的仍拒；入库后改外贸话术仍拒（E-1205 二.1）", async () => {
     await raw.entMember.update({ where: { userId: 人们.sales_mgr.id }, data: { line: "内贸" } });
-    const org2 = await 组织();
-    await 提名(人们.other, org2, 录音, "", 可见);
+    const org = await 组织();
+    await 提名(人们.other, org, 录音, "", 可见);
     const id = (await 星())!.id;
-    expect((await 确认提名(人们.sales_mgr, org2, id, { ...入, bizLine: "外贸" }, 固定时刻, 可见)).ok).toBe(false);
+    expect((await 确认提名(人们.sales_mgr, org, id, { ...入, bizLine: null }, 固定时刻, 可见)).ok).toBe(false);
+    expect((await 确认提名(人们.sales, org, id, { ...入, bizLine: "外贸" }, 固定时刻, 可见)).ok).toBe(false); // 没资格
     expect(await raw.entScript.count()).toBe(0);
-    expect((await 确认提名(人们.sales_mgr, org2, id, { ...入, bizLine: "内贸" }, 固定时刻, 可见)).ok).toBe(true);
+    expect((await 确认提名(人们.sales_mgr, org, id, { ...入, bizLine: "外贸" }, 固定时刻, 可见)).ok).toBe(true);
+    const 话 = (await 查话术({}))[0];
+    expect(话.bizLine).toBe("外贸");
+    // 入库后改 / 删越线仍拒（话术库口径不动）
+    expect(能改话术(人们.sales_mgr, org, { createdById: 人们.sales_mgr.id, bizLine: "外贸" })).toBe(false);
+    // 通用、内贸两类各在另一条录音上也成
+    for (const [i, 线] of (["通用", "内贸"] as const).entries()) {
+      const f2 = await raw.followUp.create({ data: { type: "PHONE", title: "", content: "x", customerId: (await raw.customer.findFirst())!.id, ownerId: 人们.sales.id, occurredAt: 固定时刻 } });
+      const a2 = await raw.attachment.create({ data: { followUpId: f2.id, name: `二${i}.mp3`, mime: "audio/mpeg", size: 10, sha256: String(i + 2).repeat(64), userId: 人们.sales.id } });
+      await 提名(人们.other, org, a2.id, "", 可见);
+      const s2 = (await raw.entRecordingStar.findUnique({ where: { attachmentId: a2.id } }))!.id;
+      expect((await 确认提名(人们.sales_mgr, org, s2, { ...入, bizLine: 线 }, 固定时刻, 可见)).ok, 线).toBe(true);
+    }
+    const 审 = await raw.auditLog.findMany({ where: { entity: "EntScript", summary: { contains: "业务线 外贸 → " } } });
+    expect(审.length).toBe(2); // 通用、内贸两条和客户线（外贸）不同才留痕；外贸那条与默认相同不留
   });
   it("业务线默认取客户的（外贸），确认人可改任一类；和默认不同才留痕", async () => {
     const org = await 组织();

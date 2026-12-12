@@ -25,7 +25,6 @@ import { 有业务角色, 是系统管理员, 能改后台设置, type 谁 } fro
 import { 条线范围of } from "./line-viewer";
 import { 通知文字打码, 文件名打码 } from "./notice-mask";
 import { 新建话术, 业务线们 } from "./script-lib";
-import { 能看这条话术 } from "./script-perm";
 import type { 线部门 } from "./assign-line";
 
 /** 录音加精开着：话术库（script-library）和录音加精（recording-star）两个能力开关都显式开才算开，任一关着都不可用 */
@@ -208,7 +207,7 @@ export async function 默认业务线(followUpId: string): Promise<"内贸" | "�
  * 确认：一位能确认的人确认就写话术入库（先点先算）。摘要文字打码号码；业务线必须是内贸 / 外贸 / 通用；和客户业务线默认不同时留痕。
  * 一个事务：条件更新（待确认 → 已确认）抢状态，并发只成一笔 → 建话术 → 记确认人一票；任何一步不成整体回滚
  */
-export async function 确认提名(me: 人, org: 组织 | null, starId: string, 入: 摘要入, 现在: Date, 可见: 可见判, 设: 线部门 | null = null): Promise<结果<{ scriptId?: string }>> {
+export async function 确认提名(me: 人, org: 组织 | null, starId: string, 入: 摘要入, 现在: Date, 可见: 可见判, _设: 线部门 | null = null): Promise<结果<{ scriptId?: string }>> {
   const s = await prisma.entRecordingStar.findUnique({ where: { id: starId } });
   if (!s) return { ok: false, error: "这条提名已经不在了，刷新看看" };
   if (s.status !== "待确认") return { ok: false, error: "这条提名已经处理过了，刷新看看" };
@@ -219,8 +218,7 @@ export async function 确认提名(me: 人, org: 组织 | null, starId: string, 
   const 标题 = 通知文字打码((入.title ?? "").trim());
   const 正文 = 通知文字打码((入.body ?? "").trim());
   if (!(业务线们 as readonly string[]).includes(入.bizLine ?? "")) return { ok: false, error: "请选业务线（内贸 / 外贸 / 通用）" };
-  // 话术库同一个可见判定：确认人不能把话术放到自己看不到的业务线（通用、自己的线、教练 / 系统管理员不受限）
-  if (!能看这条话术(me, org, { bizLine: 入.bizLine }, 设)) return { ok: false, error: "你不能把话术放到自己看不到的业务线" };
+  // Even E-1205 二.1：确认人确认时内贸 / 外贸 / 通用三类都能选，不按确认人自己的线拒（入库后改 / 删越线仍拒，那在话术库 script-perm）
   const 默认 = await 默认业务线(s.followUpId);
   class 回滚 extends Error { constructor(public 说明: string) { super(说明); } }
   let scriptId: string;
