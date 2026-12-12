@@ -16,6 +16,26 @@ export const 人工锁定 = "人工锁定";
 /** 现值是这两个 = 锁定类（Even E-1236 四：公海捞取 149 + 个人自持 4,940 + 人工改过 29 = 5,097 位），重算不动 */
 export const 锁定的现值: readonly string[] = ["公海捞取", "个人自持"];
 
+/**
+ * 「公海捞取」「个人自持」两类锁定的名字表（1213A-assignstock：设置里这两项改名后，新领 / 新建的客户存的是新名，也要锁）：
+ * 每一类 = 原名 + 字典里这一项（按固定 id dict-assign-2 / dict-assign-4，改名不变，停用的也算）现在的名字，和系统写入用的取名（dict.ts 客户分配叫法）认同一项。
+ * 原名永远算（改名前已经存着原名的客户照锁）。不给 = 只认原名（纯函数、脚本、老调用的默认）。
+ */
+export type 锁定名表 = { 公海捞取: readonly string[]; 个人自持: readonly string[] };
+/** 字典里这两项的固定 id（和 assign-use.ts 分配方式id 同值，有用例钉住；不 import 它是为了本文件保持轻、脚本可打包） */
+export const 锁定项id = { 公海捞取: "dict-assign-2", 个人自持: "dict-assign-4" } as const;
+export const 原名锁定名表: 锁定名表 = { 公海捞取: ["公海捞取"], 个人自持: ["个人自持"] };
+
+const 规 = (v: unknown) => (v == null ? "" : String(v).trim());
+/** 现值是哪一类锁定（按名字表）；不是锁定名 = null */
+export function 锁定类(现: unknown, 名: 锁定名表 = 原名锁定名表): "公海捞取" | "个人自持" | null {
+  const v = 规(现);
+  if (!v) return null;
+  if (名.公海捞取.includes(v)) return "公海捞取";
+  if (名.个人自持.includes(v)) return "个人自持";
+  return null;
+}
+
 export type 推导客户 = { id: string; assignWay: string | null; assignLock?: string | null };
 export type 推导项目 = { id: string; customerId: string; assignMode: string | null; createdAt: Date | number | string };
 
@@ -40,11 +60,12 @@ export function 最早有值的项目(项目们: readonly 推导项目[]): { id:
 }
 
 /** 一位客户：锁定先于一切（锁定的不看项目）；再看项目；算出来和现值一样 = 已是 */
-export function 推导客户分配(客户: 推导客户, 项目们: readonly 推导项目[]): 推导判定 {
+export function 推导客户分配(客户: 推导客户, 项目们: readonly 推导项目[], 名: 锁定名表 = 原名锁定名表): 推导判定 {
   // 标记有值 = 锁定。取值（列 Customer.assignLock，E-1236 四 备案）：人工锁定 = 页面上手动改过；公海捞取 / 个人自持 = 存量脚本按「锁定类」补的标记（现值是这两类的本来就锁，标记让它改值后仍锁）
   if (!空(客户.assignLock)) { const 锁 = String(客户.assignLock).trim(); return { 动作: "锁定", 原因: 锁 === "公海捞取" || 锁 === "个人自持" ? 锁 : "人工锁定" }; }
   const 现 = 空(客户.assignWay) ? "" : String(客户.assignWay).trim();
-  if (现 === "公海捞取" || 现 === "个人自持") return { 动作: "锁定", 原因: 现 };
+  const 类 = 锁定类(现, 名);
+  if (类) return { 动作: "锁定", 原因: 类 };
   const 早 = 最早有值的项目(项目们);
   if (!早) return { 动作: "项目全空" };
   if (早.值 === 现) return { 动作: "已是", 值: 现 };
@@ -58,7 +79,7 @@ export type 推导结果 = {
 };
 
 /** 一批客户 + 他们名下没删的项目 → 要改的清单（按客户 id 排序，脚本的名单文件和产品里的写入顺序一致）和计数 */
-export function 推导们(客户们: readonly 推导客户[], 项目们: readonly 推导项目[]): 推导结果 {
+export function 推导们(客户们: readonly 推导客户[], 项目们: readonly 推导项目[], 名: 锁定名表 = 原名锁定名表): 推导结果 {
   const 按客户 = new Map<string, 推导项目[]>();
   for (const p of 项目们) {
     const 行 = 按客户.get(p.customerId);
@@ -67,7 +88,7 @@ export function 推导们(客户们: readonly 推导客户[], 项目们: readonl
   const 变: 推导变动[] = [];
   const 统计 = { 客户数: 客户们.length, 要改: 0, 已是: 0, 人工锁定: 0, 公海捞取: 0, 个人自持: 0, 项目全空: 0 };
   for (const c of 客户们) {
-    const r = 推导客户分配(c, 按客户.get(c.id) ?? []);
+    const r = 推导客户分配(c, 按客户.get(c.id) ?? [], 名);
     if (r.动作 === "改") { 变.push({ id: c.id, 旧: r.旧, 新: r.新 }); 统计.要改++; }
     else if (r.动作 === "已是") 统计.已是++;
     else if (r.动作 === "项目全空") 统计.项目全空++;
@@ -77,15 +98,25 @@ export function 推导们(客户们: readonly 推导客户[], 项目们: readonl
   return { 变, 统计 };
 }
 
-type 取数库 = Pick<Prisma.TransactionClient, "customer" | "project">;
+type 取数库 = Pick<Prisma.TransactionClient, "customer" | "project" | "entDictItem">;
+
+/** 读字典里这两项现在的名字，和原名并成名字表。一句查询（两个固定 id），不随客户数增加 */
+export async function 读锁定名表(db: Pick<Prisma.TransactionClient, "entDictItem">): Promise<锁定名表> {
+  const 行们 = await db.entDictItem.findMany({ where: { id: { in: [锁定项id.公海捞取, 锁定项id.个人自持] } }, select: { id: true, name: true } });
+  const 加 = (原: readonly string[], id: string) => [...new Set([...原, ...行们.filter((r) => r.id === id).map((r) => 规(r.name)).filter(Boolean)])];
+  return { 公海捞取: 加(原名锁定名表.公海捞取, 锁定项id.公海捞取), 个人自持: 加(原名锁定名表.个人自持, 锁定项id.个人自持) };
+}
 
 /**
  * 事务里可调的取数封装：给一批客户 id，读（没删的）客户和他们名下没删的项目，算出要改的。**只读不写**，调用方在同一个事务里拿结果去写
  * （写之前核「现值还是读到的旧值」，别盖掉并发改的）。按 500 一段读，几千位一次也不超 SQL 参数上限。
+ * 锁定名按字典现名 + 原名认（读锁定名表）：只在这批客户里有「现值有内容、又不是原名、也没标记」的才多读那一句字典（整批最多一句，不逐位查）；
+ * 全是原名 / 空值 / 已标记的批次不多查。
  */
 export async function 读并推导(db: 取数库, 客户ids: readonly string[]): Promise<推导结果> {
   const ids = [...new Set(客户ids)];
   const 客户们 = await 分段查(ids, (段) => db.customer.findMany({ where: { id: { in: 段 }, deletedAt: null }, select: { id: true, assignWay: true, assignLock: true } }));
   const 项目们 = await 分段查(ids, (段) => db.project.findMany({ where: { customerId: { in: 段 }, deletedAt: null }, select: { id: true, customerId: true, assignMode: true, createdAt: true } }));
-  return 推导们(客户们, 项目们);
+  const 要查名 = 客户们.some((c) => 空(c.assignLock) && 规(c.assignWay) !== "" && !锁定类(c.assignWay));
+  return 推导们(客户们, 项目们, 要查名 ? await 读锁定名表(db) : 原名锁定名表);
 }

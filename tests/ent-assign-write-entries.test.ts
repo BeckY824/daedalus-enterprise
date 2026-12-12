@@ -212,6 +212,22 @@ describe("导入", () => {
     expect(await 按名("再导客户丁")).toBe("暂不分配");
   });
 
+  it("M2 改名：「公海捞取」在设置里改成展会项目后，现名的客户再导入不盖、撤回也不盖回旧值", async () => {
+    await raw.entDictItem.upsert({ where: { id: "dict-assign-2" }, create: { id: "dict-assign-2", kind: "assign", name: "展会项目", sort: 2, active: true }, update: { name: "展会项目" } });
+    const 头 = ["记录ID", "客户名称", "手机号码", "客户负责人", "分配方式"];
+    const 行 = (方式: string) => 表("客户.xlsx", "customer", 头, [["C1", "改名客户甲", "13800000061", "张伟", 方式], ["C2", "改名客户乙", "13800000062", "张伟", 方式]]);
+    await 导([行("指定分配")]);
+    const id = async (n: string) => (await raw.customer.findFirstOrThrow({ where: { name: n } })).id;
+    await raw.customer.update({ where: { id: await id("改名客户甲") }, data: { assignWay: "展会项目" } }); // 改名后新领的，没标记
+    await raw.customer.update({ where: { id: await id("改名客户乙") }, data: { assignWay: "公海捞取" } }); // 改名前领的，存着原名
+    const 批 = await 导([行("暂不分配")]);
+    expect(await 按名("改名客户甲")).toBe("展会项目");
+    expect(await 按名("改名客户乙")).toBe("公海捞取");
+    await 撤回一批(批, 我);
+    expect(await 按名("改名客户甲")).toBe("展会项目");
+    expect(await 按名("改名客户乙")).toBe("公海捞取");
+  });
+
   it("审后修 1：遇锁没写的不记进导入记录，同一行别的格照样撤得回；撤回再恢复不盖锁定的值", async () => {
     const 头 = ["记录ID", "客户名称", "手机号码", "客户负责人", "分配方式", "备注"];
     const 行 = (方式: string, 备注: string) => 表("客户.xlsx", "customer", 头, [["C1", "锁行客户甲", "13800000041", "张伟", 方式, 备注], ["C2", "锁行客户乙", "13800000042", "张伟", 方式, 备注]]);

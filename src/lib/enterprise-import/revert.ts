@@ -30,6 +30,7 @@ import { 建回项目, 是项目, 项目快照, 项目挂件, 订单金额锁住
 import { 导入撤回填过结算话, 导入撤回订单金额已锁话, 填过结算 } from "../project/settle-words";
 import { 客户状态自动, 跟着项目重算 } from "../enterprise/cust-status-auto-db";
 import { 项目变了 } from "../enterprise/assign-write";
+import { 读锁定名表, 锁定类 } from "../enterprise/assign-derive";
 import { 卡点脱离沟通 } from "../project/blocker";
 import { 带客户编号 } from "@/lib/customer-no";
 import { 客户显名, 显名列 } from "../enterprise/customer-title";
@@ -103,7 +104,10 @@ function 一致(现值: 值表, 期望: 值表): boolean {
 async function 一致吗(tx: Tx, e: 实体, id: string, 现值: 值表, 期望: 值表): Promise<boolean> {
   if (e !== "customer" || !("assignWay" in 期望)) return 一致(现值, 期望);
   const 锁 = (await tx.customer.findUnique({ where: { id }, select: { assignLock: true } }))?.assignLock;
-  if ((锁 && String(锁).trim() !== "") || 现值.assignWay === "公海捞取") return 一致(现值, 期望);
+  const 现 = 现值.assignWay == null ? "" : String(现值.assignWay).trim();
+  // 公海捞取按字典现名 + 原名认（设置里改名后新领的客户存的是新名）；只在现值有内容又不是原名时才读一句字典
+  const 是公海捞取 = 锁定类(现) === "公海捞取" || (现 !== "" && 锁定类(现) === null && 锁定类(现, await 读锁定名表(tx)) === "公海捞取");
+  if ((锁 && String(锁).trim() !== "") || 是公海捞取) return 一致(现值, 期望);
   const { assignWay: _略, ...其余 } = 期望;
   return 一致(现值, 其余);
 }
