@@ -34,7 +34,7 @@ export default defineConfig({
     // 跑测试前先把 schema 推到测试库，套件不依赖任何手工准备
     globalSetup: ["tests/setup-db.ts"],
     // 浏览器类用例全局关 CSS 动画 / 过渡（抽屉滑入中途量位置会偶红）；约定由 tests/no-motion-setup-guard.test.ts 守
-    setupFiles: ["tests/setup-no-motion.ts", "tests/setup-receive-clock.ts"],
+    setupFiles: ["tests/setup-no-motion.ts", "tests/setup-ui-server-actions.ts", "tests/setup-receive-clock.ts"],
     testTimeout: 20000,
     /**
      * 钩子超时要单独设：默认才 10 秒，而好几个 beforeAll 要先 build-template.mjs
