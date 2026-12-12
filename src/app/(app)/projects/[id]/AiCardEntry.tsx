@@ -55,8 +55,6 @@ export default function AiCardEntry({ 种, projectId, 项目名 }: { 种: AI卡�
   const 在世 = useRef(true);
   const 跑号 = useRef(0);
   useEffect(() => { 在世.current = true; return () => { 在世.current = false; }; }, []);
-  // 切到别的项目页签：组件按 key 重挂，这里不用处理；同一个组件换了项目时重取上次结果
-  useEffect(() => { set状态(上次结果.get(键) ?? { 种: "空" }); }, [键]);
   const 话 = 叫法[种];
   const 忙 = 状态.种 === "生成中";
 
