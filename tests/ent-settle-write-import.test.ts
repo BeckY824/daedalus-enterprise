@@ -145,9 +145,10 @@ describe("导入：同一行「金额被跳过 + 别的格冲突」（67C 第三
 
   it("原系统之后又变了（指纹换了）仍判过时：带标记也不会把真过时放过去", async () => {
     const 冲 = await 造();
-    await 导([商机表("备货安装", "17万", "服务器采购再改")]); // 原系统又变
+    // 对照行指纹换成别的原指纹（= 记下冲突之后原系统又变了）
+    await prisma.entExternalRef.updateMany({ where: { entity: "opportunity", externalId: "O1" }, data: { fingerprint: "amount-skipped:另一个指纹" } });
     const r = await 定冲突([冲.id], "采用原系统", 我);
-    expect(r.定了).toBe(0);
+    expect(r).toMatchObject({ 定了: 0, 过时: 1 });
   });
 });
 

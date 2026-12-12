@@ -780,6 +780,7 @@ describe("七、67D 界面审查追加（确认带底价、撤销带确认时刻
 });
 
 describe("八、67C 第三轮审后修", () => {
+  const 读卡 = async (u: 人) => 读项目提成(u, await prisma.project.findUniqueOrThrow({ where: { id: 项目id } }), [], await 权限组织(), () => "某人", prisma);
   const 固定行 = (币: string | null, 总 = 1000) => ({ projectId: 项目id, basePrice: 80000, basePriceCurrency: 币, fixedAt: 时(-5), fixedDeal: 20000, fixedBase: 15000, fixedRateBase: 2, fixedRatePremium: 30, fixedTotal: 总 });
 
   it("2 开关关着：已固定提成的币种一律旧算法（跟现在的成交币种）：固定后合同币种改了、老数据没记底价币种两种都不变", async () => {
@@ -803,10 +804,12 @@ describe("八、67C 第三轮审后修", () => {
     expect(JSON.parse(痕[0].detail!).币种).toBe("USD");
     expect(痕[0].summary).not.toContain("¥");
     // 清已固定提成（退出订单）
+    let 第几次 = 0;
     const 清 = async () => {
+      第几次++;
       await prisma.entCommission.deleteMany({ where: { projectId: 项目id } });
       await prisma.entCommission.create({ data: 固定行("USD") });
-      await prisma.$transaction((tx) => 节点变了的提成(tx, 项目id, { phase: "订单", node: "生产备货" }, { phase: "商机", node: "需求确认" }, { id: 管.id }, 时(9)));
+      await prisma.$transaction((tx) => 节点变了的提成(tx, 项目id, { phase: "订单", node: "生产备货" }, { phase: "商机", node: "需求确认" }, { id: 管.id }, 时(10 * 第几次)));
       const 行 = await prisma.auditLog.findMany({ where: { entity: "Project", entityId: 项目id, action: "clear-commission" }, orderBy: { at: "desc" }, take: 1 });
       return JSON.parse(行[0].detail!).币种 as string;
     };
