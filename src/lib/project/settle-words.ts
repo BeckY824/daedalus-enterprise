@@ -1,0 +1,61 @@
+/**
+ * 结算写入的常量和话术（金额第一刀，1212A-67C；不碰库，界面、项目合并、服务端共用）。规矩见 lib/project/settle-write.ts 文件头。
+ * 谁改这里的话，tests/ent-settle-write.test.ts 里逐句钉着。
+ */
+
+/** 操作日志的动作名（AuditLog.action，entity = Project）：填 / 确认 / 撤销确认；退出订单阶段退回确认用 settle-exit（和撤销同样记提成退回） */
+export const 填结算动作 = "settle-fill";
+export const 确认结算动作 = "settle-confirm";
+export const 撤销结算动作 = "settle-revoke";
+export const 退出订单结算动作 = "settle-exit";
+export const 结算动作们 = [填结算动作, 确认结算动作, 撤销结算动作, 退出订单结算动作] as const;
+export const 是结算动作 = (a: string) => (结算动作们 as readonly string[]).includes(a);
+
+/** 库里 Project.settleSource 的取值 */
+export const 结算来源 = { 财务填: "财务填", 历史迁移: "历史迁移" } as const;
+
+export const 结算关着话 = "财务管理还没开，不能填结算";
+export const 非企业版话 = "结算只在企业版有";
+export const 不能填结算话 = "只有系统管理员或财务能填结算、确认结算";
+export const 不能撤销结算话 = "只有系统管理员能撤销结算确认";
+export const 项目不在话 = "这个项目已经不在了，刷新看看";
+export const 不是订单话 = "只有订单阶段的项目能填结算";
+export const 异常项目话 = "这个项目是异常状态（作废 / 丢单 / 停滞），不能填结算";
+export const 已确认不能填话 = "结算已经确认，不能直接改；填错了请系统管理员先撤销确认，写明原因";
+export const 没填不能确认话 = "还没有填结算金额，先填再确认";
+export const 已确认过话 = "结算已经确认过了";
+export const 没确认不能撤销话 = "这个项目的结算还没有确认，不用撤销";
+export const 撤销要原因话 = "撤销确认要写原因";
+export const 原因太长话 = "撤销原因最多 200 个字";
+export const 原因上限 = 200;
+export const 币种必填话 = "结算币种必填，请选一个币种";
+export const 币种不认话 = (币: string) => `不认识的币种「${币}」，请从列表里选`;
+export const 金额格式话 = (名: string) => `${名}要是数字`;
+export const 金额负数话 = (名: string) => `${名}不能是负数`;
+/** 0 的口径：拆单没写结算金额 / 底价填 0 怎么算，先拒并说明（等 Even 定了再放） */
+export const 金额零话 = (名: string) => `${名}不能是 0：0 算没填还是真的 0 还没定口径，先填大于 0 的数；确实为 0 请找系统管理员`;
+export const 金额太大话 = (名: string) => `${名}太大了，请核对后再填`;
+export const 小数位话 = (名: string) => `${名}最多两位小数`;
+export const 提成已固定不能改底价话 = "这个项目的提成已经固定，底价不能再改；要改请系统管理员走「更正实际提成」";
+export const 上线前已固定不能撤话 = "这个项目的提成在结算确认之前就已经固定了，不能撤销确认；要改提成请系统管理员走「更正实际提成」";
+export const 订单预计金额只读话 = "订单阶段预计成交金额只能看，不能改；要改结算金额请财务在「结算」里填";
+export const 订单底价由财务话 = "订单阶段的项目底价由财务在结算里填";
+/** 项目合并拦话：「X」结算已确认，不能合并（和「已开票，不能合并」同一个说法） */
+export const 结算已确认不能合并 = (名: string) => `「${名 || "未命名项目"}」结算已确认，不能合并`;
+export function 结算拦合并(p: { name: string; settleStatus?: string | null }): string[] {
+  return p.settleStatus === "已确认" ? [结算已确认不能合并(p.name)] : [];
+}
+/** 导入跳过订单阶段预计成交金额那一格：进「没写进去的」明细的原因 */
+export const 导入订单金额已锁话 = "订单阶段预计成交金额已锁，这一格没改（结算金额由财务在系统里填）";
+/** 导入撤回删项目时被结算挡住的原因 */
+export const 导入撤回结算已确认话 = "项目结算已经确认，不能撤回";
+
+/** 提成没固定的原因（确认时给界面说一句） */
+export const 没固定原因 = {
+  没底价: "底价还没填，补上底价那一刻会自动固定提成",
+  线下结清: "提成已线下结清，不在系统计提",
+  待判定: "提成待判定，等销售管理选好再算",
+  异常: "项目是异常状态，提成不计",
+  币种对不上: "底价币种和结算币种对不上，请按结算币种重填底价",
+  已固定: "提成之前已经固定过，保持不变",
+} as const;
