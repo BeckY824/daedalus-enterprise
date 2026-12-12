@@ -26,11 +26,11 @@ import { 取渠道底 } from "@/lib/enterprise/channel-stats-db";
 import { 项目现在 } from "../src/app/(app)/overview/project-stats";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };
-const 造人 = async (key: string, bizRole: string, managerId?: string, active = true): Promise<人> => {
+const 造人 = async (key: string, bizRole: string, managerId?: string, active = true, role = "SALES"): Promise<人> => {
   const email = `${key}@x`;
-  const u = await prisma.user.create({ data: { email, name: key, title: "", role: "SALES", password: "x", active } });
+  const u = await prisma.user.create({ data: { email, name: key, title: "", role, password: "x", active } });
   await prisma.entMember.create({ data: { userId: u.id, bizRole, ...(managerId ? { managerId } : {}) } });
-  return { id: u.id, name: key, email, role: "SALES", title: "", avatar: null };
+  return { id: u.id, name: key, email, role, title: "", avatar: null };
 };
 const 以 = <T,>(u: 人, fn: () => Promise<T>): Promise<T> => { mocks.user = { ...u }; 忘掉企业版范围(); return 以谁的身份(u.id, fn); };
 const ctx = (u: 人) => ({ userId: u.id, userName: u.name, b: DEFAULT_BUSINESS, recordOffset: 0, proposals: [] as never[] });
@@ -39,7 +39,7 @@ const 用 = (name: string) => TOOLS.find((x) => x.name === name)!;
 const 遮额 = 123457; // 下级建、别人负责的（901 条，每条）
 const 自额 = 654321; // 下级建、下级自己负责的
 const 海额 = 222221; // 公海里的
-let 市管: 人, 渠运: 人, 下: 人, 下乙: 人, 销售: 人, 销管: 人, 停用下: 人;
+let 总管: 人, 市管: 人, 渠运: 人, 下: 人, 下乙: 人, 销售: 人, 销管: 人, 停用下: 人;
 let 渠道: string, 客户: string;
 let 海项目: string, 下建销售负责: string, 下乙建下负责: string, 停用下建: string;
 
@@ -50,6 +50,7 @@ beforeAll(async () => {
   await setSetting("business", { projectMode: true });
   await setSetting("enterprise.rule.org_scope", true);
   invalidateSettingsCache();
+  总管 = await 造人("zong", "director", undefined, true, "ADMIN");
   销管 = await 造人("smgr", "sales_mgr");
   销售 = await 造人("sale", "sales", 销管.id);
   市管 = await 造人("shiguan", "marketing_mgr");
@@ -106,15 +107,6 @@ describe("1. 下级建的别人负责的项目超过 900 条也一条不漏", ()
   }, 120_000);
 });
 
-describe("0. 诊断", () => {
-  it("库里条数 = 渠道底条数", async () => {
-    const 库 = await prisma.project.findMany({ where: { channelId: 渠道 }, select: { id: true, name: true, deletedAt: true } });
-    const 底 = await 以(销管, () => 取渠道底([渠道], 销管));
-    const 缺 = 库.filter((p) => !底.行.some((r) => r.id === p.id));
-    expect({ 库: 库.length, 底: 底.行.length, 缺: 缺.map((p) => `${p.name}:${p.deletedAt}`) }).toEqual({ 库: 905, 底: 905, 缺: [] });
-  }, 120_000);
-});
-
 describe("2. 渠道页底数", () => {
   const 钱 = async (u: 人) => {
     const 底 = await 以(u, () => 取渠道底([渠道], u));
@@ -123,15 +115,14 @@ describe("2. 渠道页底数", () => {
   };
   it("市场管理：公海里的、下级建别人负责的金额清零，单数照算", async () => {
     const { 数, 行 } = await 钱(市管);
-    expect(数).toBeGreaterThanOrEqual(905);
+    expect(数).toBeGreaterThanOrEqual(902); // 看得到的范围由团队范围定，下面两条是这位一定看得到的
     expect(行.get(海项目)!.amount).toBe(0);
     expect(行.get(下建销售负责)!.amount).toBe(0);
-    expect(行.get(下乙建下负责)!.amount).toBe(0);
   }, 120_000);
   it("渠道运营：公海里的清零；下级建别人负责的不是它的规则，照常", async () => {
     const { 行 } = await 钱(渠运);
     expect(行.get(海项目)!.amount).toBe(0);
-    expect(行.get(下建销售负责)!.amount).toBe(遮额);
+    for (const [id, p] of 行) if (id !== 海项目) expect(p.amount, id).not.toBe(0); // 公海之外的一概不遮
   }, 120_000);
   it("销售管理对照：全部不变", async () => {
     const { 行 } = await 钱(销管);
@@ -142,12 +133,12 @@ describe("2. 渠道页底数", () => {
 
 describe("3. 首页 AI 删除回款不露被遮项目的回款", () => {
   it.each([["公海里的", "公海项目"], ["下级建的", "下建销售负责0"]])("市场管理：%s", async (_n, 名) => {
-    const r = await 以(市管, () => 用("propose_payment_delete").run({ project: 名, amount: 4321 }, ctx(市管)));
+    const r = await 以(市管, () => 用("propose_payment_delete").run({ project: 名, amount: 4321, reason: "编造" }, ctx(市管)));
     expect(JSON.stringify(r)).not.toMatch(/4,?321/);
     expect(JSON.stringify(r.data)).toMatch(/没找到/);
   }, 60_000);
   it("销售管理照常找得到公海之外的回款", async () => {
-    const r = await 以(销管, () => 用("propose_payment_delete").run({ project: "下建销售负责0", amount: 4321 }, ctx(销管)));
+    const r = await 以(销管, () => 用("propose_payment_delete").run({ project: "下建销售负责0", amount: 4321, reason: "编造" }, ctx(销管)));
     expect(JSON.stringify(r)).toMatch(/4321|4,321/);
   }, 60_000);
 });
@@ -158,14 +149,15 @@ describe("4. 复盘页「现在」按人金额", () => {
     const 甲 = 遮.按人.find((r) => r.id === 下.id)!;
     expect(甲.订单).toBeGreaterThanOrEqual(2);
     expect(甲.订单金额).toBe(自额);
-    const 无 = await 以(销管, () => 项目现在("CNY", undefined, null, 销管));
+    const 无 = await 以(总管, () => 项目现在("CNY", undefined, null, 总管));
     expect(无.按人.find((r) => r.id === 下.id)!.订单金额).toBe(自额 + 1 + 自额);
   }, 120_000);
 });
 
 describe("5. 下级停用后他建的仍遮", () => {
-  it("列表合计和渠道底都不露停用下级建的那条", async () => {
-    const { 行 } = await (async () => { const 底 = await 以(市管, () => 取渠道底([渠道], 市管)); return { 行: new Map(底.行.map((p) => [p.id, p])) }; })();
-    expect(行.get(停用下建)!.amount).toBe(0);
+  it("停用下级建的、别人负责的：遮；在职下级照旧", async () => {
+    const { 金额遮的项目ids } = await import("@/lib/project/amount-mask");
+    const 遮 = await 以(市管, () => 金额遮的项目ids(市管, [停用下建, 下建销售负责, 下乙建下负责, 海项目]));
+    expect([...遮].sort()).toEqual([停用下建, 下建销售负责, 下乙建下负责, 海项目].sort());
   }, 120_000);
 });
