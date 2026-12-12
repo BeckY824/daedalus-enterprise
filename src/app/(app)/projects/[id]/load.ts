@@ -23,6 +23,7 @@ import { 客户其他在推项目, 重复咨询原始客户 } from "@/lib/enterp
 import { 页面可选项, 预读页面字典, 页面字典, 可选名们, 已签收认法, 运输中认法, type 字典种类 } from "@/lib/enterprise/dict";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 视图中跳过 } from "@/lib/enterprise/view-as";
+import { 清空项目钱, 项目金额遮 } from "@/lib/project/amount-mask";
 import { 创建人只读看, 能看项目, 能转让项目, 能删除, 能新建和领取, 权限项目选, 是系统管理员, 只读角色, 只看的人, type 权限项目 } from "@/lib/enterprise/permissions";
 import { 项目来历 } from "@/lib/enterprise/customer-merge";
 import { 合并异议of } from "@/lib/enterprise/objection";
@@ -277,8 +278,11 @@ export async function 读项目详情(me: SessionUser, id: string, 选项?: { �
   // 开关「公海按业务线」开着、客户是别线公海客户（P-公海-21）：项目本身照旧，项目页带的客户资料只给客户名，联系人、所在地、画像、附件、关联都不给；关着 = false
   const 别线客户 = 露 && (await 别线公海只读(me, p.customerId));
   const 露资料 = 露 && !别线客户;
+  // E-1266：公海里的项目对市场管理 / 渠道运营、下级建的别人负责的项目对市场管理：只遮钱，别的照常（和创建人只读不同，详情照样能改 / 看）
+  const 金额遮 = 企业版() && 项目金额遮(me, org, { ownerId: p.ownerId, creatorId: p.creatorId, pooledAt: p.pooledAt, 已加入 });
+  const 钱遮 = 创建只读 || 金额遮;
   // 创建人只读视图不给任何钱：金额、合同 / 定金 / 居间费 / 其他费用、可开票手改都清掉（只在这一份读出来的行上改，不写库）
-  if (创建只读) Object.assign(p, { amount: 0, contractAmount: null, depositAmount: null, brokerFee: null, otherFee: null, invoiceAmountOverride: null });
+  if (钱遮) Object.assign(p, 清空项目钱);
   // 客户那一格点了去哪（E①）：看得到客户 = 客户详情；只负责项目的人和实线上级 = 只读卡；只露名字的（比如虚线上级）= 文字，不链到一个报「没有找到」的页。
   // 创建人只读视图（E-846）也走只读卡的范围（客户资料、联系人姓名和职务，不给负责人 / 级别 / 状态）；公海项目 / 公海客户不开。露 的含义不变，只读卡不改限定层
   const 客户入口 = !企业版() || (!创建只读 && 看得到客户.has(p.customerId)) ? "详情" as const
@@ -380,9 +384,9 @@ export async function 读项目详情(me: SessionUser, id: string, 选项?: { �
   // 企业版：线索验证往后推要先有有效沟通 = 线索验证节点配的其他必填项都齐（没配看需求状态，11-05；经理和缺必填一样不拦；和 lib/project/db.ts 有效沟通差of 同一个算法）
   const 有效沟通差 = 企业 && !创建只读 && p.phase === "线索" && !p.result ? 有效沟通还差(await 必填数据()).map(必填叫法) : [];
   // 企业版提成卡：只给组长、已进组的组员、管理员、主管和负责人的上级（lib/project/commission-db.ts 能看提成）；不是企业版不查
-  const 提成 = 企业 && !创建只读 ? await 读项目提成(me, p, p.members.filter((m) => m.inviteStatus === "JOINED").map((m) => m.userId), org, (uid) => 叫(uid)!, prisma) : null;
+  const 提成 = 企业 && !钱遮 ? await 读项目提成(me, p, p.members.filter((m) => m.inviteStatus === "JOINED").map((m) => m.userId), org, (uid) => 叫(uid)!, prisma) : null;
   // 头部「没填底价」标记（E-560）：能打开项目的人都给，不跟提成卡的可见范围走
-  const 底价提示 = 企业 && !创建只读 ? await 读底价提示(me, p, org, prisma) : null;
+  const 底价提示 = 企业 && !钱遮 ? await 读底价提示(me, p, org, prisma) : null;
   // 企业版教练主题（11-17，lib/enterprise/coach-topic-db.ts）：看得到的才给；没有、也发不了就不给这一块
   const 主题们 = 企业 ? await 读项目主题(me, p.id) : null;
   const 教练主题 = 主题们 && (主题们.能发 || 主题们.们.length) ? 主题们 : null;
@@ -502,7 +506,7 @@ export async function 读项目详情(me: SessionUser, id: string, 选项?: { �
   // 沟通附件谁能删（P-删-11）：系统管理员任何时候、上传人本人 30 分钟内，负责人也不行；带到界面逐个附件决定出不出删除钮（服务端 api/attachments/access.ts 同一处再判）
   const 给沟通附件删权 = (a: 附件): 附件 => 附件带删权(me, org, a);
   // 企业版回款（10-31，迁移 100）：和合同金额一样是项目自己的钱，都给看
-  const 回款们 = 企业 && !创建只读 ? await 列回款(p.id) : null;
+  const 回款们 = 企业 && !钱遮 ? await 列回款(p.id) : null;
   // 企业版关联客户 / 联系人（P17）：同画像，公海里同事客户的项目没领之前不给
   const 关联 = 企业 && 露资料 ? await 项目关联们(me, p.id) : null;
   // 库里存着旧节点名 / 旧结局的（企业版 10-31 改名）按这套的新名给界面；节点变更历史（logs）照原样
@@ -534,7 +538,7 @@ export async function 读项目详情(me: SessionUser, id: string, 选项?: { �
   const 留痕数 = 概况 ? 概况.条数 : p.logs.length < 留痕取几条 ? p.logs.length : await prisma.projectNodeLog.count({ where: { projectId: p.id } });
   const 详情: 项目详情 = {
     收藏了: await 项目收藏了吗(me.id, id),
-    id: p.id, name: p.name, remark: p.remark, amount: 创建只读 ? 0 : p.amount, currency: p.currency,
+    id: p.id, name: p.name, remark: p.remark, amount: 钱遮 ? 0 : p.amount, currency: p.currency,
     // 名字整串是号码、客户在公海：页头和提示用打码名，name 仍是原值（编辑、转给会写回）
     客户在公海: !!p.customer.pool,
     // 全称选填（11-19）：没全称的叫显名（简称 → 客户编号），项目资料卡「客户」那格不空白
@@ -570,7 +574,7 @@ export async function 读项目详情(me: SessionUser, id: string, 选项?: { �
     ...(企业版() && 能转 && org && 原负责人在市场手里(org, p.ownerId) ? { 原是市场成员: true } : {}),
     // 自己是创建人（E-846）：转给谁都还能只读看，不逐人列（逐个列 = 把全员 id 摆进受限详情页数据，哨兵不放行），只给一个「都能看」
     ...(企业版() && 能转 && p.creatorId === me.id && 创建人算市场成员(org, me.id) ? { 转后都能看: true } : {}),
-    ...(创建只读 ? { 钱不给: true as const } : {}),
+    ...(钱遮 ? { 钱不给: true as const } : {}),
     ...(企业版() && 能转 && !(p.creatorId === me.id && 创建人算市场成员(org, me.id)) ? { 转后还能看: 候选.filter((c) => 能看项目(me, { ...p, ...换负责人(c.id), 已加入 }, org)).map((c) => c.id) } : {}),
     能放公海: !公海 && 能放回公海(me, p, org) && (能进公海的阶段 as readonly string[]).includes(p.phase) && !(企业 && p.result), // 已结束的不能单独放回（X-70）
     // 企业版删项目：项目负责人本人或系统管理员（V3.5.1，进回收站）；别的版本照旧按 能改
@@ -591,9 +595,9 @@ export async function 读项目详情(me: SessionUser, id: string, 选项?: { �
     balanceSettled: p.balanceSettled, balanceSettledBy: 叫(p.balanceSettledById), balanceSettledAt: p.balanceSettledAt?.toISOString() ?? null,
     acceptancePassed: p.acceptancePassed, acceptancePassedBy: 叫(p.acceptancePassedById), acceptancePassedAt: p.acceptancePassedAt?.toISOString() ?? null,
     // 已开票（12-15 第三批）：企业版才有；创建人只读不下发（E-1122，和金额同类，记录里还带负责人名）；能不能勾 / 取消按 lib/project/invoiced.ts（服务端 勾已开票 再判一遍）
-    ...(企业 && !创建只读 ? { 已开票: await 已开票格of(me, org, p, 叫(p.invoicedById)) } : {}),
+    ...(企业 && !钱遮 ? { 已开票: await 已开票格of(me, org, p, 叫(p.invoicedById)) } : {}),
     // 金额待核（E-658 二）：企业版才有；角标谁都看得到，切换只给系统管理员（服务端 切金额待核 再判一遍）
-    ...(企业 && !创建只读 ? { 金额待核: { 待核: p.amountPending, 能切: 能切金额待核(me, org) } } : {}),
+    ...(企业 && !钱遮 ? { 金额待核: { 待核: p.amountPending, 能切: 能切金额待核(me, org) } } : {}),
     logs: p.logs.map((l) => ({
       id: l.id, at: l.at.toISOString(), who: 叫(l.userId)!,
       from: l.fromNode ? { phase: l.fromPhase ?? "", node: l.fromNode, result: l.fromResult } : null,

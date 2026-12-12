@@ -31,6 +31,7 @@ import { 阶段们, 结局们, 是阶段, 是结局, 同名们, 本套位置, �
 import { 后售培育名, 显示节点名 } from "../project/stage-dict";
 import { 看得到的客户, 露客户 } from "../project/db";
 import { 仅创建人ids, 仅创建人条件 } from "../project/list";
+import { 展开金额遮 } from "../project/amount-mask";
 
 import { 已排除历史导入字, 不进统计, 历史分析的, 仅记录用的, 是历史分析, 是仅记录用, 是历史成交无合同, 来源字, 并条件, 人名显示 } from "../project/system-created";
 import { 企业版 } from "../enterprise/switch";
@@ -960,7 +961,7 @@ export const TOOLS: Tool[] = [
       const 词号 = 词 ? 名字数字串(词) : "";
       const 项目名对上 = (名: string) => !!词 && (名.includes(词) || (!!词号 && 名字数字串(名) === 词号));
       // E-846：只因「自己建的」才看得到的项目，金额、合同金额不给，订单金额合计也不算
-      const 仅创 = await 仅创建人ids(me, where);
+      const 仅创 = await 展开金额遮(await 仅创建人ids(me, where), rows.map((p) => p.id)); // E-1266：公海里的（市场管理 / 渠道运营）、下级建别人负责的也在内
       const 列 = rows.filter((p) => !词 || 项目名对上(p.name) || 露客户(me, p, 可见)).map((p) => 本套位置(仅创.has(p.id) ? { ...p, amount: 0, contractAmount: null } : p, 字典));
       // 带关键词时总数也按剔过的算（最多 30 个），不然「1 个项目、列出 0 个」一样露了底；历史回填的照样不算
       const 计入 = 列.filter((p) => !是历史分析(p) && !是仅记录用(p));
@@ -1461,7 +1462,7 @@ export const TOOLS: Tool[] = [
         ? await readCalendarSorted(args => 表.findMany(args), where, select, take, 排序列, 日历列[排序列], orderBy![排序列])
         : await 表.findMany({ where, orderBy, take, select });
       // E-846：只因创建人看得到的项目，钱和合同状态置空
-      if (仅创.size && 规格.表 === "项目") for (const r of rows) if (仅创.has(String(r.id))) for (const 列 of 创建人钱列) if (列 in r) r[列] = null;
+      if (仅创.size && 规格.表 === "项目") { const 遮们 = await 展开金额遮(仅创, rows.map((r) => String(r.id))); for (const r of rows) if (遮们.has(String(r.id))) for (const 列 of 创建人钱列) if (列 in r) r[列] = null; }
       // 列名换成中文名再喂回模型：它看到的和过程条上写的是同一套说法
       const 中文 = Object.fromEntries(
         Object.values(表定义.字段 as Record<string, { 列: string; 名: string }>).map((f) => [f.列, f.名]),
