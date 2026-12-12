@@ -58,6 +58,8 @@ import { 系统 } from "../project/timeout";
 import { 导入分配方式 } from "../project/proj-fields";
 import { 企业版只用项目 } from "../enterprise/project-only";
 import { 企业版 } from "../enterprise/switch";
+import { 结算开着 } from "../project/settle-switch";
+import { 导入订单金额已锁话 } from "../project/settle-words";
 import { 客户有未裁定异议, 项目有未裁定异议 } from "../enterprise/objection-guard";
 import { 对照被项目合并改指, 对照已随合并话 } from "../enterprise/project-merge-guard";
 import { 是项目线 } from "../enterprise/assign-line";
@@ -574,6 +576,16 @@ export async function 负责人被异议拦(tx: Tx, e: 实体, id: string, 改�
   if (e !== "opportunity" || !(变("ownerId") || 变("customerId")) || !(await 是项目(tx, id))) return null;
   const p = await tx.project.findUnique({ where: { id }, select: { id: true, customerId: true, ownerId: true } });
   return p ? 项目有未裁定异议(tx, [p]) : null;
+}
+
+/** 这一行的某一格因规矩没写（行里别的格照写）：记进这一批「没写进去的」明细（batch.note），满了不再记 */
+export async function 记没写的格(tx: Tx, 批次Id: string, w: { 实体: 实体; 外部ID: string; 行号?: number; 出处?: string }, 原因: string): Promise<void> {
+  const 批 = await tx.entImportBatch.findUnique({ where: { id: 批次Id }, select: { note: true } });
+  if (!批) return;
+  const 们 = 解<失败明细[]>(批.note, []);
+  if (们.length >= 失败上限) return;
+  们.push({ 实体: w.实体, 外部ID: w.外部ID, 行号: w.行号, 出处: w.出处, 原因 });
+  await tx.entImportBatch.update({ where: { id: 批次Id }, data: { note: J(们) } });
 }
 
 /** 这一行因转让异议待裁定没写：记进这一批「没写进去的」明细（batch.note），满了不再记 */
@@ -1103,6 +1115,13 @@ async function 对照(tx: Tx, 现: 现场, w: 待写, ref: 引用行): Promise<�
     else 冲[k] = { 原系统: n, 我们: c, 上次: l };
   }
   const 批: 改的批 = { 批次Id: 现.批次Id, 补培育: !!现.补培育, 操作人: 现.操作人 };
+  // 「财务管理」开着：订单阶段项目的预计成交金额只读（金额第一刀 E-1250 回 2），导入也不改它：这一格跳过、其余格照常，原因进「没写进去的」明细
+  if (w.实体 === "opportunity" && "amount" in 改动 && 结算开着() && (await 是项目(tx, ref.targetId))
+    && (await tx.project.findUnique({ where: { id: ref.targetId }, select: { phase: true } }))?.phase === "订单") {
+    delete 改动.amount;
+    delete before.amount;
+    await 记没写的格(tx, 现.批次Id, w, 导入订单金额已锁话);
+  }
   // 转让异议待裁定的客户 / 项目不换负责人：整行跳过（对照行不更新，裁定后再导一次照常比对），原因进「没写进去的」明细
   const 拦 = await 负责人被异议拦(tx, w.实体, ref.targetId, 改动, 现值);
   if (拦) {

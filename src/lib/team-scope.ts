@@ -96,6 +96,14 @@ const 主题表 = new Set(["EntCoachTopic", "EntCoachReply", "EntCoachRecording"
 export function 主题写<T>(fn: () => Promise<T>): Promise<T> {
   return 主题写这段.run(true, async () => await fn());
 }
+const 结算写这段 = 全进程上下文<true>("结算写");
+/**
+ * 这一段里写 Project / EntCommission（金额第一刀 1212A-67C）：财务（业务角色是只读管理员）填 / 确认结算、订单阶段补底价、确认当场固定提成。
+ * 身份已在 lib/project/settle-write.ts / commission-db.ts 存项目底价 里按 能填结算 判过；只放这两张表，包在里面写别的表照样拦；切换视图照样拦（视图拦 在前、不看这里）
+ */
+export function 结算写<T>(fn: () => Promise<T>): Promise<T> {
+  return 结算写这段.run(true, async () => await fn());
+}
 const 开票写这段 = 全进程上下文<true>("开票写");
 /**
  * 这一段里写 Project（只改已开票那三个字段）：只读管理员里「财务的」勾 / 取消已开票（E-593），身份已在 lib/project/invoiced.ts 勾已开票 里判过（能标已开票 / 取消已开票不给）。
@@ -107,6 +115,7 @@ export function 开票写<T>(fn: () => Promise<T>): Promise<T> {
 async function 只读拦(db: PrismaClient, model?: string): Promise<void> {
   if (系统写这段.getStore() || (model && 只读也能写.has(model))) return;
   if (model === "Project" && 开票写这段.getStore()) return;
+  if ((model === "Project" || model === "EntCommission") && 结算写这段.getStore()) return;
   if (model && 主题表.has(model) && 主题写这段.getStore()) return;
   const 只读 = await 只读的话(db);
   if (只读) throw new 只读错误(只读);
