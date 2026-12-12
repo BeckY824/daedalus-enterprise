@@ -32,6 +32,7 @@ import { 放进公海, 领取, 分配公海, 撤销公海 } from "@/app/(app)/cu
 import { 标无效客户, 恢复有效客户 } from "@/app/(app)/pool/actions";
 import { 读公海页 } from "@/lib/enterprise/unified-pool-db";
 import { 北京时刻 } from "./helpers/beijing-date";
+import { 补内贸线 } from "./helpers/seed-line";
 import {
   客户公海属性, 规整公海属性, 公海属性们, 客户入池类, 项目入池类, 入池原因文字, 归到快捷, 筛排, 多次退回起, 规整排序,
   客户定状态, 进程格, 拆退回原因, 归池, 进程显示项目, 项目行属性, 没项目进程, 并客户池, 要选退回原因提示, 快捷们, type 公海行,
@@ -257,6 +258,7 @@ const 业务角色of: Record<string, string> = { ADMIN: "director", MANAGER: "sa
 async function 造人(email: string, name: string, role: string): Promise<人> {
   const u = await prisma.user.create({ data: { email, name, title: "", role, password: "x" } });
   await prisma.entMember.create({ data: { userId: u.id, bizRole: 业务角色of[role] } });
+  await 补内贸线();
   return { id: u.id, name: u.name, role };
 }
 async function 客户(ownerId: string) {
@@ -283,6 +285,7 @@ beforeEach(async () => {
   丙 = await 造人("bing", "丙", "SALES");
   当(老板);
   await setSetting("business", { projectMode: true, poolDays: 0 });
+  await 补内贸线();
 });
 afterEach(() => {
   vi.unstubAllEnvs();

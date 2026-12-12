@@ -52,7 +52,7 @@ vi.mock("@/lib/enterprise/notice-sources", async (原) => {
  */
 vi.mock("@/lib/prisma", async (原) => {
   const m = await 原<typeof import("@/lib/prisma")>();
-  const 名单 = (a: unknown) => { const sel = (a as { select?: object } | undefined)?.select; return !!sel && ("pool" in sel || "customer" in sel); };
+  const 名单 = (a: unknown) => { const sel = (a as { select?: object } | undefined)?.select; return !!sel && !("bizLine" in sel) && ("pool" in sel || "customer" in sel); }; // 1212A-70h：同线判定（owner-same-line）那条查询也选了 pool，带 bizLine，不是取落点名单，放过
   const 包 = (模型: object, 方法: string, 炸: (a: unknown) => boolean, 话: string) => new Proxy(模型, {
     get(t, q) {
       const v = Reflect.get(t, q);
@@ -97,7 +97,8 @@ const 名: Record<string, string> = {};
 const 当 = (id: string, role = "SALES") => { mocks.user = { ...mocks.user, id, role, name: 名[id] ?? id }; };
 const 建人 = async (email: string, bizRole: string, managerId: string | null = null, role = "SALES") => {
   const id = (await prisma.user.create({ data: { email, name: email, title: "", role, password: "x" } })).id;
-  await prisma.entMember.create({ data: { userId: id, bizRole, managerId } });
+  // 1212A-70h：不统一补线；销售 / 销售管理给内贸线，总管理（director）故意不设线
+  await prisma.entMember.create({ data: { userId: id, bizRole, managerId, line: bizRole === "director" ? null : "内贸" } });
   名[id] = email;
   return id;
 };

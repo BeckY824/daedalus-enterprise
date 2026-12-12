@@ -17,6 +17,7 @@ import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 限定条件 } from "@/lib/team-scope";
 import { dayjs } from "@/lib/utils";
 import { 公海规则 } from "@/lib/enterprise/pool-rules";
+import { 补内贸线 } from "./helpers/seed-line";
 
 let 老板: { id: string; role: string };
 let 乙: { id: string; role: string };
@@ -42,6 +43,7 @@ beforeEach(async () => {
   客户甲 = (await prisma.customer.create({ data: { name: "客户甲", phone: "", salesOwnerId: 老板.id, contacts: { create: { name: "甲联系人", phone: "13800000001", isPrimary: true } } } })).id;
   // 企业版那几段（11-01 权限只认业务角色）：老板 = 总管理，乙丙 = 销售成员；不是企业版不看这张表
   await prisma.entMember.createMany({ data: [{ userId: 老板.id, bizRole: "director" }, { userId: 乙.id, bizRole: "sales" }, { userId: 丙.id, bizRole: "sales" }] });
+  await 补内贸线();
 });
 afterEach(() => { vi.unstubAllEnvs(); });
 
@@ -584,6 +586,7 @@ describe("企业版项目组：邀请 → 同意 / 拒绝（10-26）", () => {
     // 丁不是组员，照旧看不到
     const 丁 = await 人("ding", "SALES");
     await prisma.entMember.create({ data: { userId: 丁.id, bizRole: "sales" } });
+    await 补内贸线();
     expect((await prisma.project.findMany({ where: 限定条件("Project", 丁.id) as never }))).toEqual([]);
   });
 });

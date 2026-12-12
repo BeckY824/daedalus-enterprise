@@ -59,7 +59,7 @@ beforeEach(async () => {
   const u = await prisma.user.create({ data: { email: "zw@x", name: "张伟", title: "销售", role: "SALES", password: "x" } });
   张伟 = { id: u.id, name: u.name, role: u.role };
   李娜Id = (await prisma.user.create({ data: { email: "ln@x", name: "李娜", title: "销售", role: "SALES", password: "x" } })).id;
-  await prisma.entMember.createMany({ data: [{ userId: 我.id, bizRole: "director" }, { userId: 张伟.id, bizRole: "sales" }, { userId: 李娜Id, bizRole: "sales" }] });
+  await prisma.entMember.createMany({ data: [{ userId: 我.id, bizRole: "director" }, { userId: 张伟.id, bizRole: "sales", line: "外贸" }, { userId: 李娜Id, bizRole: "sales", line: "外贸" }] }); // 1212A-70h：整批导入标外贸，销售线跟着
 });
 
 afterAll(async () => {

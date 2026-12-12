@@ -35,8 +35,17 @@ let 外贸部: string, 外贸一组: string, 外贸一组下: string, 外贸二�
 // 市场成员点自动分配按客户区域定线（P-转-26）：客户地址默认跟项目业务线对上（外贸 → 美国，内贸 → 中国），按区域那组另传 址
 type 址 = { addrCountry?: string | null; addrProvince?: string | null; addrCity?: string | null };
 const 跟线的址 = (bizLine: string | null): 址 => (bizLine === "外贸" ? { addrCountry: "美国" } : bizLine === "内贸" ? { addrCountry: "中国", addrProvince: "浙江省" } : {});
-const 建项目 = async (name: string, bizLine: string | null, 地址: 址 = 跟线的址(bizLine), 项目址: 址 = {}, 电话: string | null = `1390000${String(客户号 + 1).padStart(4, "0")}`) => {
-  const 客户 = (await prisma.customer.create({ data: { name: `客户${++客户号}`, phone: 电话 ?? "", salesOwnerId: 市场, ...地址 } })).id;
+// 客户自己的业务线标签跟着区域走（市场自动分配按客户区域定线，客户标签要和区域一致，否则新规则按标签拦）：大陆 = 内贸，港澳台 / 海外 = 外贸，一格地址都没有 = 暂不分配（不拦）
+const 客户线 = (客户址: 址, 项目址: 址): string => {
+  const a = { ...项目址, ...Object.fromEntries(Object.entries(客户址).filter(([, v]) => v)) } as 址;
+  if (!a.addrCountry && !a.addrProvince && !a.addrCity) return "暂不分配";
+  const 国 = a.addrCountry ?? "";
+  if (!国) return a.addrProvince === "台湾省" ? "外贸" : "内贸";
+  if (国 === "中国") return a.addrProvince === "台湾省" ? "外贸" : "内贸";
+  return "外贸";
+};
+const 建项目 = async (name: string, bizLine: string | null, 地址: 址 = 跟线的址(bizLine), 项目址: 址 = {}, 电话: string | null = `1390000${String(客户号 + 1).padStart(4, "0")}`, 客户标签?: string) => {
+  const 客户 = (await prisma.customer.create({ data: { name: `客户${++客户号}`, phone: 电话 ?? "", salesOwnerId: 市场, bizLine: 客户标签 ?? 客户线(地址, 项目址), ...地址 } })).id;
   return (await prisma.project.create({ data: { name, customerId: 客户, ownerId: 市场, creatorId: 市场, bizLine, ...项目址 } })).id;
 };
 const 负责人 = async (id: string) => (await prisma.project.findUniqueOrThrow({ where: { id } })).ownerId;
@@ -64,16 +73,16 @@ beforeEach(async () => {
   };
   老板 = await 人("boss", "老板", "director", null);
   市场 = await 人("mkt", "市场", "marketing_mgr", null);
-  外一 = await 人("w1", "外贸销售一", "sales", 外贸一组);
-  外二 = await 人("w2", "外贸销售二", "sales", 外贸二组);
-  外三 = await 人("w3", "外贸销售三", "sales", 外贸一组下);
-  外组长 = await 人("wl", "外贸组长", "sales_mgr", 外贸二组);
+  外一 = await 人("w1", "外贸销售一", "sales", 外贸一组, { line: "外贸" });
+  外二 = await 人("w2", "外贸销售二", "sales", 外贸二组, { line: "外贸" });
+  外三 = await 人("w3", "外贸销售三", "sales", 外贸一组下, { line: "外贸" });
+  外组长 = await 人("wl", "外贸组长", "sales_mgr", 外贸二组, { line: "外贸" });
   档口销售 = await 人("dk", "档口销售", "sales", 档口, { line: "外贸" });
   外客服 = await 人("wcs", "外贸客服", "channel_ops", 外贸一组);
   外没角色 = await 人("wnr", "没角色的", "", 外贸一组);
-  外停用 = await 人("woff", "停用销售", "sales", 外贸二组, { active: false });
-  内一 = await 人("n1", "内贸销售一", "sales", 内贸小组);
-  内二 = await 人("n2", "内贸销售二", "sales", 内贸部);
+  外停用 = await 人("woff", "停用销售", "sales", 外贸二组, { active: false, line: "外贸" });
+  内一 = await 人("n1", "内贸销售一", "sales", 内贸小组, { line: "内贸" });
+  内二 = await 人("n2", "内贸销售二", "sales", 内贸部, { line: "内贸" });
 
   // c1 开关组合
   for (const k of [规则.按组织看客户.key, 规则.线索分配.key, 规则.市场复核.key]) await setSetting(k, true);
@@ -85,6 +94,7 @@ beforeEach(async () => {
   const r = await 设线部门({ 内贸: [内贸部], 外贸: [外贸一组, 外贸二组] });
   expect(r).toEqual({ ok: true });
   当(市场, "市场");
+  // 不统一补内贸线：销售的线跟部门一致（上面各人给了），市场、总管理、客服故意不设线
 });
 
 describe("按部门挑人：谁进候选", () => {
@@ -276,14 +286,14 @@ describe("市场成员自动分配按客户区域定事业部（P-转-26 自动�
   };
 
   it("客户在中国大陆 → 只给内贸销售；项目业务线写的外贸不算（市场不用选线）", async () => {
-    const 拿到 = await 连分(4, "大陆", { addrCountry: "中国", addrProvince: "广东省" }, "外贸");
+    const 拿到 = await 连分(4, "大陆", { addrCountry: "中国", addrProvince: "广东省" }, "暂不分配");
     expect(new Set(拿到)).toEqual(new Set([内一, 内二]));
   });
 
   it("港澳台 → 外贸销售（国家写中国香港、或国家中国省写台湾省都算）；内贸的一条拿不到", async () => {
     const 拿到 = [
-      ...(await 连分(3, "港", { addrCountry: "中国香港" }, "内贸")),
-      ...(await 连分(3, "台", { addrCountry: "中国", addrProvince: "台湾省" }, "内贸")),
+      ...(await 连分(3, "港", { addrCountry: "中国香港" }, "暂不分配")),
+      ...(await 连分(3, "台", { addrCountry: "中国", addrProvince: "台湾省" }, "暂不分配")),
     ];
     expect(new Set(拿到)).toEqual(new Set([外一, 外二, 外三]));
   });
@@ -316,7 +326,7 @@ describe("市场成员自动分配按客户区域定事业部（P-转-26 自动�
   it("内贸的销售管理参与内贸自动分配、外贸的参与外贸（11-18 第 9 题 B、11-23），不跨线", async () => {
     await setSetting(自动分配不参与key, {});
     const 内组长 = (await prisma.user.create({ data: { email: "nl", name: "内贸组长", title: "", role: "SALES", password: "x", createdAt: new Date(2025, 0, 1) } })).id;
-    await prisma.entMember.create({ data: { userId: 内组长, bizRole: "sales,sales_mgr", deptId: 内贸组, line: null } });
+    await prisma.entMember.create({ data: { userId: 内组长, bizRole: "sales,sales_mgr", deptId: 内贸组, line: "内贸" } });
     const 内 = await 连分(6, "内管", { addrCountry: "中国" });
     const 外 = await 连分(6, "外管", { addrCountry: "美国" });
     expect(内).toContain(内组长);
@@ -329,12 +339,12 @@ describe("市场成员自动分配按客户区域定事业部（P-转-26 自动�
   it("不是市场成员发起（总管理）：照项目业务线分，不按客户区域（P-转-08 不限）；兼着销售的销售管理照旧参与", async () => {
     当(老板, "老板");
     const 内组长 = (await prisma.user.create({ data: { email: "nl2", name: "内贸组长", title: "", role: "SALES", password: "x", createdAt: new Date(2025, 0, 1) } })).id;
-    await prisma.entMember.create({ data: { userId: 内组长, bizRole: "sales,sales_mgr", deptId: 内贸组, line: null } });
-    const r = await 自动分配线索(await 建项目("老板分", "外贸", { addrCountry: "中国" }), { 项目: true });
+    await prisma.entMember.create({ data: { userId: 内组长, bizRole: "sales,sales_mgr", deptId: 内贸组, line: "内贸" } });
+    const r = await 自动分配线索(await 建项目("老板分", "外贸", { addrCountry: "中国" }, {}, undefined, "外贸"), { 项目: true });
     expect(r.ok && [外一, 外二, 外三].includes(r.toUserId)).toBe(true);
     const 内: string[] = [];
     for (let i = 0; i < 3; i++) {
-      const x = await 自动分配线索(await 建项目(`老板内${i}`, "内贸", { addrCountry: "美国" }), { 项目: true });
+      const x = await 自动分配线索(await 建项目(`老板内${i}`, "内贸", { addrCountry: "美国" }, {}, undefined, "内贸"), { 项目: true });
       if (!x.ok) throw new Error(x.error);
       内.push(x.toUserId);
     }
@@ -350,8 +360,8 @@ describe("市场成员自动分配按客户区域定事业部（P-转-26 自动�
   });
 
   it("批量自动分配一样按区域：大陆的给内贸、海外的给外贸；档口（没勾部门）一条拿不到", async () => {
-    const 大 = await 建项目("批大陆", "外贸", { addrCountry: "中国" });
-    const 外 = await 建项目("批海外", "内贸", { addrCountry: "土耳其" });
+    const 大 = await 建项目("批大陆", "暂不分配", { addrCountry: "中国" });
+    const 外 = await 建项目("批海外", "暂不分配", { addrCountry: "土耳其" });
     const r = await 批量自动分配([大, 外], { 项目: true });
     if (!r.ok) throw new Error(r.error);
     expect([内一, 内二]).toContain(await 负责人(大));

@@ -48,9 +48,10 @@ const 当 = (u: 人) => { mocks.user = { ...mocks.user, id: u.id, name: u.name, 
 let 管理员: 人, 市管: 人, 别线市管: 人, 渠道运营: 人, 销管: 人, 销售: 人, 销售二: 人;
 let 序 = 0;
 
-async function 建人(email: string, name: string, bizRole: string, deptId: string | null, managerId: string | null = null, role = "SALES"): Promise<人> {
+async function 建人(email: string, name: string, bizRole: string, deptId: string | null, managerId: string | null = null, role = "SALES", line: string | null = null): Promise<人> {
   const u = await prisma.user.create({ data: { email, name, title: "", role, password: "x", active: true, createdAt: new Date(2026, 0, ++序) } });
-  await prisma.entMember.create({ data: { userId: u.id, bizRole, deptId, managerId } });
+  await prisma.entMember.create({ data: { userId: u.id, bizRole, deptId, managerId, line } });
+  // 不统一补内贸线：接手的销售线要和部门一致（MVP战队 = 外贸），市场、渠道运营、总管理故意不设线（专测「市场没设线」的口径）
   return { id: u.id, name, role };
 }
 const 建客户 = async (owner: string, creator?: string) => {
@@ -91,9 +92,9 @@ beforeEach(async () => {
   别线市管 = await 建人("cz", "别线市管", "marketing_mgr", 市场部);
   // 正式库里那位渠道运营：channel_ops，部门是营销企划部（名字不带「市场」），直属上级是市管
   渠道运营 = await 建人("dcl", "渠道运营代", "channel_ops", 企划部, 市管.id);
-  销管 = await 建人("zwc", "销管甄", "sales_mgr", MVP);
-  销售 = await 建人("s1", "销售一", "sales", MVP, 销管.id);
-  销售二 = await 建人("s2", "销售二", "sales", MVP, 销管.id);
+  销管 = await 建人("zwc", "销管甄", "sales_mgr", MVP, null, "SALES", "外贸");
+  销售 = await 建人("s1", "销售一", "sales", MVP, 销管.id, "SALES", "外贸");
+  销售二 = await 建人("s2", "销售二", "sales", MVP, 销管.id, "SALES", "外贸");
   for (const k of [规则.按组织看客户.key, 规则.线索分配.key]) await setSetting(k, true);
   await setSetting(不设配额key, true);
   当(管理员);

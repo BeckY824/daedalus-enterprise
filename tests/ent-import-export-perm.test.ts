@@ -25,6 +25,7 @@ import { 预览导入, 执行导入, 撤销批次 } from "@/app/(app)/customers/
 import { 导出客户, 开始完整导出 } from "@/app/(app)/customers/export-action";
 import { saveCustomer } from "@/app/(app)/customers/actions";
 import { 企业版导入概况 } from "@/app/(app)/settings/enterprise-import-actions";
+import { 补内贸线 } from "./helpers/seed-line";
 
 let 老板: string, 管员: string, 账号ADMIN: string, 总管: string, 销售经理: string, 市场: string, 销售: string, 另一销售: string, 没角色: string;
 const 当 = (id: string, role = "SALES") => { mocks.user = { ...mocks.user, id, role }; };
@@ -64,6 +65,7 @@ beforeEach(async () => {
     ],
   });
   当(老板, "ADMIN");
+  await 补内贸线();
 });
 
 describe("谁算什么", () => {
@@ -124,6 +126,7 @@ describe("服务端拦（不只是藏按钮）", () => {
     const 裸 = await prisma.user.create({ data: { email: "bare@x", name: "裸账号", role: "SALES", password: "x", active: true } });
     const 停 = await prisma.user.create({ data: { email: "off@x", name: "已停用", role: "SALES", password: "x", active: false } });
     await prisma.entMember.create({ data: { userId: 停.id, bizRole: "sales" } });
+    await 补内贸线();
     await prisma.entImportBatch.create({ data: { source: "excel", kind: "full", status: "done", userId: 停.id } });
     当(总管);
     const 概况 = await 企业版导入概况();

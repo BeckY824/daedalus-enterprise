@@ -29,7 +29,7 @@ beforeEach(async () => {
     { id: "q-s1", name: "甲", email: "q-s1@local", password: "x", role: "SALES" },
     { id: "q-s2", name: "乙", email: "q-s2@local", password: "x", role: "SALES" },
   ] });
-  await prisma.entMember.createMany({ data: [{ userId: "q-mgr", bizRole: "sales_mgr" }, { userId: "q-s1", bizRole: "sales", managerId: "q-mgr" }, { userId: "q-s2", bizRole: "sales", managerId: "q-mgr" }] });
+  await prisma.entMember.createMany({ data: [{ userId: "q-mgr", bizRole: "sales_mgr", line: "内贸" }, { userId: "q-s1", bizRole: "sales", managerId: "q-mgr", line: "内贸" }, { userId: "q-s2", bizRole: "sales", managerId: "q-mgr", line: "内贸" }] });
   const at = new Date("2026-01-01T00:00:00Z");
   await prisma.customer.createMany({ data: Array.from({ length: N }, (_, i) => ({ id: 号(i), name: `c${i}`, phone: "", salesOwnerId: "q-s1", createdAt: at, updatedAt: at })) });
   for (const who of ["q-mgr", "q-s1"]) {

@@ -30,6 +30,7 @@ import { 可选项 } from "@/lib/enterprise/dict";
 import { 放进公海 } from "@/app/(app)/customers/pool-actions";
 import { 放回公海 } from "@/lib/project/db";
 import { 交接全部 } from "./helpers/offboard-auto-confirm";
+import { 补内贸线 } from "./helpers/seed-line";
 
 type 人 = { id: string; role: string };
 let 老板: 人, 组长: 人, 销售: 人, 接手: 人;
@@ -71,6 +72,7 @@ beforeEach(async () => {
   当(老板);
   vi.stubEnv("CRM_ENTERPRISE", "1");
   await setSetting("enterprise.rule.org_scope", true);
+  await 补内贸线();
 });
 afterEach(() => { vi.unstubAllEnvs(); });
 afterAll(async () => { await prisma.$disconnect(); });
@@ -152,6 +154,7 @@ describe("办离职不再发起交接（11-03 C4-4）", () => {
 
     const 组员 = await 建("s3", "SALES");
     await prisma.entMember.create({ data: { userId: 组员.id, managerId: 组长.id, bizRole: "sales" } });
+    await 补内贸线();
     await 客户(组员.id);
     expect(await deactivateUser(组员.id, 接手.id, "公海")).toMatchObject({ ok: false, error: expect.stringContaining("不再放进公海") });
     expect((await prisma.user.findUniqueOrThrow({ where: { id: 组员.id } })).active).toBe(true);
@@ -372,19 +375,22 @@ describe("单条换负责人（P-转-16，客户 11-09 回执 X4 / 11-10 答复�
     expect(await prisma.entHandover.count()).toBe(0);
   });
 
-  it("转给自己：当场换，不写交接（同批量）", async () => {
+  // 1212A-70h：旧断言「系统管理员转给自己，当场换成功」；新规则（E-1246：接手人没设业务线也拒，系统管理员也不例外）下，
+  // 这里的老板是没设业务线的系统管理员、客户是内贸线 → 拒，客户不动、不写交接。转给自己当场换的口径由有线的组长 / 销售管理那几条钉（上面「转给自己：当场换」）
+  it("转给自己：系统管理员没设业务线 → 拒（接手人没设线也拒），客户不动、不写交接", async () => {
     const a = await 客户(销售.id);
     const b = await 客户(销售.id);
     当(老板);
-    expect(await 编辑(a.id, { salesOwnerId: 老板.id })).toMatchObject({ ok: true });
-    expect(await assignSalesOwner([b.id], 老板.id, null, undefined, { 说明: "测试原因" })).toMatchObject({ ok: true });
-    expect([await 归谁(a.id), await 归谁(b.id)]).toEqual([老板.id, 老板.id]);
+    expect(await 编辑(a.id, { salesOwnerId: 老板.id })).toMatchObject({ ok: false, error: expect.stringContaining("还没设业务线") });
+    expect(await assignSalesOwner([b.id], 老板.id, null, undefined, { 说明: "测试原因" })).toMatchObject({ ok: false, error: expect.stringContaining("还没设业务线") });
+    expect([await 归谁(a.id), await 归谁(b.id)]).toEqual([销售.id, 销售.id]);
     expect(await prisma.entHandover.count()).toBe(0);
   });
 
   it("客户在市场成员手里、转给销售（P-转-17）：编辑页、就地改都不走确认，当场换，只发分给你通知；看客户负责人，不看谁点的", async () => {
     const 市场 = await 建("mkt", "SALES");
     await prisma.entMember.create({ data: { userId: 市场.id, bizRole: "marketing_mgr" } });
+    await 补内贸线();
     const a = await 客户(市场.id);
     const b = await 客户(市场.id);
     expect(await 编辑(a.id, { salesOwnerId: 接手.id })).toMatchObject({ ok: true });
@@ -401,11 +407,13 @@ describe("单条换负责人（P-转-16，客户 11-09 回执 X4 / 11-10 答复�
     const 兼任 = await 建("dual", "SALES");
     const 市场乙 = await 建("mkt2", "SALES");
     await prisma.entMember.createMany({ data: [{ userId: 兼任.id, bizRole: "marketing_mgr,sales" }, { userId: 市场乙.id, bizRole: "marketing_mgr" }] });
+    await 补内贸线();
     const a = await 客户(兼任.id);
     当(兼任);
     expect(await assignSalesOwner([a.id], 接手.id, null, undefined, { 说明: "测试原因" })).toMatchObject({ ok: true, 交接中: 1 });
     const 市场 = await 建("mkt", "SALES");
     await prisma.entMember.create({ data: { userId: 市场.id, bizRole: "marketing_mgr" } });
+    await 补内贸线();
     const b = await 客户(市场.id);
     当(市场);
     expect(await assignSalesOwner([b.id], 市场乙.id, null, undefined, { 说明: "测试原因" })).toMatchObject({ ok: true, 交接中: 1 });
@@ -560,6 +568,7 @@ describe("最后一位总管理（11-03 C4-6）：企业版只认业务角色", 
     当({ ...老板, role: "SALES" });
     const 号管 = await 建("acct-admin", "ADMIN");
     await prisma.entMember.create({ data: { userId: 号管.id, bizRole: "sales" } });
+    await 补内贸线();
     expect((await deactivateUser(号管.id, 接手.id, "转交")).ok).toBe(true);
     expect((await prisma.user.findUniqueOrThrow({ where: { id: 号管.id } })).active).toBe(false);
   });
@@ -567,6 +576,7 @@ describe("最后一位总管理（11-03 C4-6）：企业版只认业务角色", 
   it("另有一位勾了「不管设置」的总管理，不算能管设置，还是拦", async () => {
     const 二 = await 建("boss2", "ADMIN");
     await prisma.entMember.create({ data: { userId: 二.id, bizRole: "director", noSettings: true } });
+    await 补内贸线();
     const r = await deactivateUser(老板.id, 接手.id, "转交");
     expect(r.ok).toBe(false);
   });

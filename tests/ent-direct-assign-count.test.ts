@@ -60,6 +60,7 @@ beforeEach(async () => {
   另一销售 = await 人("s2", "sales", "内贸");
   await setSetting(规则.线索分配.key, true);
   当(市场);
+  // 1212A-70h：不统一补内贸线（会把市场管理、渠运补成内贸，后面「市场新建外贸」被当成内贸人拦）；销售线在上面显式给
 });
 afterEach(() => { vi.unstubAllEnvs(); });
 
@@ -121,7 +122,7 @@ describe("市场成员新建、负责人选成销售：记 1 条指定分配、�
 
   it("只建客户（新建弹窗没开项目）：记在潜客培育项目上（渠道运营新建客户只能记在自己名下，这里是市场管理）", async () => {
     const 入 = 向导输入(销售);
-    const r = await 建档只建客户({ 客户: { ...入.客户, 企业资料: { bizLine: "外贸" } }, 联系人: 入.联系人, 跟进: 入.跟进 } as never);
+    const r = await 建档只建客户({ 客户: { ...入.客户, 企业资料: { bizLine: "内贸" } }, 联系人: 入.联系人, 跟进: 入.跟进 } as never); // 1212A-70h：旧写法客户标外贸、负责人是内贸销售（同线规则下互相矛盾）；改标内贸，下面「号是大陆手机 → 内贸」的断言不变
     expect(r.ok, r.ok ? "" : (r as { error: string }).error).toBe(true);
     if (!r.ok) return;
     const p = await prisma.project.findFirstOrThrow({ where: { customerId: r.customerId } });
@@ -312,8 +313,16 @@ describe("[P-转-26] 新线索向导「指定分配」也先定方向（11-20 37
 
   it("不是市场成员发起的（销售管理、条线总管理指定）不按方向限人（P-转-26 末句）", async () => {
     当(销管);
+    // 1212A-70h：旧断言「销售管理把内贸项目指定给外贸销售：不按方向限人，建成」；新规则（E-1246）下项目内贸、负责人外贸线 = 拒，
+    // 拦的是同线规则、不是方向那句；同线的（内贸项目给内贸销售）照常建成
     const r = await 建档向导(向导输入(外贸销售, { 分配方式: 0, 业务线: "内贸" }));
-    expect(r.ok, r.ok ? "" : r.error).toBe(true);
+    expect(r.ok).toBe(false);
+    if (!r.ok) {
+      expect(r.error).toContain("负责人只能是同一条业务线");
+      expect(r.error).not.toContain("负责人不在所选方向");
+    }
+    const 同线 = await 建档向导(向导输入(销售, { 分配方式: 0, 业务线: "内贸" }));
+    expect(同线.ok, 同线.ok ? "" : 同线.error).toBe(true);
   });
 
   it("负责人下拉跟着方向筛：市场成员拿到候选表（内贸 = 内贸销售 + 销售管理，外贸 = 外贸销售），方向一换下拉只留这条线的人；兼管理的不给表、不筛", async () => {

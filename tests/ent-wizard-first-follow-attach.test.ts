@@ -32,6 +32,7 @@ import { POST as 传 } from "@/app/api/attachments/route";
 import { 签首条附件票, 验首条附件票 } from "@/lib/enterprise/first-follow-ticket";
 import { 首条附件票头 } from "@/lib/attachment-rules";
 import { readSecret } from "@/lib/secret";
+import { 补内贸线 } from "./helpers/seed-line";
 
 const 附件夹 = fs.mkdtempSync(path.join(os.tmpdir(), "crm-ffatt-"));
 const 原数据夹 = process.env.CRM_DATA_DIR;
@@ -59,6 +60,7 @@ beforeEach(async () => {
   接手 = await 人("ff-b", "sales");
   旁人 = await 人("ff-c", "sales");
   当(录入);
+  await 补内贸线();
 });
 afterEach(() => { vi.unstubAllEnvs(); });
 

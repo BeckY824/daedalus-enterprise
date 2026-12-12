@@ -92,20 +92,23 @@ describe("公海分配按线（客户）", () => {
     const 别 = await 公海客户({ 标签: "外贸" });
     expect(await 以(内贸销管, () => 分配公海([本.id], 内贸销售.id))).toMatchObject({ ok: true, updated: 1 });
     expect(await 在公海(本.id)).toBe(false);
-    const r = await 以(内贸销管, () => 分配公海([别.id], 内贸销售.id));
+    // 接手人给外贸销售（和客户同线），这样只剩「分配人不是这条线的」那道门在拦；接手人不同线的写法见下面「接手人和对象不同线」
+    const r = await 以(内贸销管, () => 分配公海([别.id], 外贸销售.id));
     expect(r).toMatchObject({ ok: false, error: expect.stringContaining(`「${别.name}」不是内贸线的`) });
     expect(await 在公海(别.id)).toBe(true);
   });
 
-  it("批量混了别线的：整批不分（本线那位也留在公海），提示只点名别线的", async () => {
+  it("批量混了别线的：整批不分（本线那位也留在公海）；新规则下同一位接手人只能同线，提示点名第一位不符的「「第一位名」：这位客户是外贸线，接手人是内贸线…这一批整批没有分配」（70f 新文案）", async () => {
     const 本 = await 公海客户({ 标签: "内贸" });
     const 别 = await 公海客户({ 标签: "外贸" });
     const r = await 以(内贸销管, () => 分配公海([本.id, 别.id], 内贸销售.id));
     expect(r.ok).toBe(false);
     if (!r.ok) {
-      expect(r.error).toContain(别.name);
+      expect(r.error).toContain(`「${别.name}」：`);
+      expect(r.error).toContain("这位客户是外贸线，接手人是内贸线");
+      expect(r.error).toContain("这一批整批没有分配");
       expect(r.error).not.toContain(`「${本.name}」`);
-      expect(r.error).toContain("整批没有分配");
+      expect(r.error).not.toContain("另有"); // 只有一位不符
     }
     expect(await 在公海(本.id)).toBe(true);
     expect(await 在公海(别.id)).toBe(true);
@@ -114,12 +117,12 @@ describe("公海分配按线（客户）", () => {
   it("标签空：按放进公海的历史负责人判线（外贸的人放进来的算外贸）", async () => {
     const 外贸放的 = await 公海客户({ 放的人: 外贸销售 });
     const 内贸放的 = await 公海客户({ 放的人: 内贸销售 });
-    expect(await 以(内贸销管, () => 分配公海([外贸放的.id], 内贸销售.id))).toMatchObject({ ok: false, error: expect.stringContaining("不是内贸线的") });
+    expect(await 以(内贸销管, () => 分配公海([外贸放的.id], 外贸销售.id))).toMatchObject({ ok: false, error: expect.stringContaining("不是内贸线的") });
     expect(await 在公海(外贸放的.id)).toBe(true);
     expect(await 以(内贸销管, () => 分配公海([内贸放的.id], 内贸销售.id))).toMatchObject({ ok: true, updated: 1 });
     // 外贸条线总管理：反过来
     const 又一个内贸放的 = await 公海客户({ 放的人: 内贸销售 });
-    expect(await 以(外贸条线, () => 分配公海([又一个内贸放的.id], 外贸销售.id))).toMatchObject({ ok: false, error: expect.stringContaining("不是外贸线的") });
+    expect(await 以(外贸条线, () => 分配公海([又一个内贸放的.id], 内贸销售.id))).toMatchObject({ ok: false, error: expect.stringContaining("不是外贸线的") });
     const 又一个外贸放的 = await 公海客户({ 放的人: 外贸销售 });
     expect(await 以(外贸条线, () => 分配公海([又一个外贸放的.id], 外贸销售.id))).toMatchObject({ ok: true, updated: 1 });
   });
@@ -131,23 +134,35 @@ describe("公海分配按线（客户）", () => {
     expect(await 以(外贸条线, () => 分配公海([b.id], 外贸销售.id))).toMatchObject({ ok: true, updated: 1 });
   });
 
-  it("系统管理员不限线；自己没设业务线的销管也不限（同 公海分不给话）", async () => {
+  it("系统管理员不限分配人的线：分给同线的接手人成功；接手人没设业务线仍被拒（E-1245-回 01：系统管理员也不例外）", async () => {
     const 外 = await 公海客户({ 标签: "外贸" });
     const 内 = await 公海客户({ 标签: "内贸" });
-    expect(await 以(系统管理员, () => 分配公海([外.id, 内.id], 没线销售.id))).toMatchObject({ ok: true, updated: 2 });
+    // 旧断言（P-转-08）：系统管理员把外贸、内贸两位客户一起分给没设线的销售 → ok: true, updated: 2
+    const 拒 = await 以(系统管理员, () => 分配公海([外.id, 内.id], 没线销售.id));
+    expect(拒).toMatchObject({ ok: false, error: expect.stringContaining("接手人还没设业务线") });
+    expect(await 在公海(外.id)).toBe(true);
+    expect(await 在公海(内.id)).toBe(true);
+    expect(await 以(系统管理员, () => 分配公海([外.id], 外贸销售.id))).toMatchObject({ ok: true, updated: 1 });
+    expect(await 以(系统管理员, () => 分配公海([内.id], 内贸销售.id))).toMatchObject({ ok: true, updated: 1 });
   });
 });
 
-describe("接手人跨业务线（P-转-08）：限的是动哪条线的，不是分给谁", () => {
-  it("销管把本线公海客户、本线公海项目分给别线的销售、没设线的销售：成功", async () => {
+describe("接手人和对象不同线（E-1245-回 01 选 A，取代 P-转-08「接手人不限线」）", () => {
+  it("销管把本线公海客户、本线公海项目分给别线的销售、没设线的销售：被拒、还在公海；分给本线的销售成功", async () => {
     const 客 = await 公海客户({ 标签: "内贸" });
-    expect(await 以(内贸销管, () => 分配公海([客.id], 外贸销售.id))).toMatchObject({ ok: true, updated: 1 });
-    expect((await prisma.customer.findUniqueOrThrow({ where: { id: 客.id } })).salesOwnerId).toBe(外贸销售.id);
+    // 旧断言（P-转-08）：分给外贸销售 → ok: true, updated: 1，且 salesOwnerId = 外贸销售
+    expect(await 以(内贸销管, () => 分配公海([客.id], 外贸销售.id))).toMatchObject({ ok: false, error: expect.stringContaining("这位客户是内贸线，接手人是外贸线") });
+    expect(await 在公海(客.id)).toBe(true);
     const 客2 = await 公海客户({ 标签: "内贸" });
-    expect(await 以(内贸销管, () => 分配公海([客2.id], 没线销售.id))).toMatchObject({ ok: true, updated: 1 });
+    // 旧断言：分给没设线的销售 → ok: true, updated: 1
+    expect(await 以(内贸销管, () => 分配公海([客2.id], 没线销售.id))).toMatchObject({ ok: false, error: expect.stringContaining("接手人还没设业务线") });
+    expect(await 在公海(客2.id)).toBe(true);
     const 项 = await 公海项目({ 标签: "内贸" });
-    expect(await 以(内贸销管, () => 分配公海项目([项.id], 外贸销售.id))).toMatchObject({ ok: true, 分到: [项.id] });
-    expect((await prisma.project.findUniqueOrThrow({ where: { id: 项.id } })).ownerId).toBe(外贸销售.id);
+    // 旧断言：分给外贸销售 → ok: true, 分到: [项.id]，且 ownerId = 外贸销售
+    expect(await 以(内贸销管, () => 分配公海项目([项.id], 外贸销售.id))).toMatchObject({ ok: false, error: expect.stringContaining("这个项目是内贸线，接手人是外贸线") });
+    expect(await 项目在公海(项.id)).toBe(true);
+    expect(await 以(内贸销管, () => 分配公海([客.id], 内贸销售.id))).toMatchObject({ ok: true, updated: 1 });
+    expect((await prisma.customer.findUniqueOrThrow({ where: { id: 客.id } })).salesOwnerId).toBe(内贸销售.id);
   });
 
   it("别线的公海客户、项目照旧动不了（P-公海-07），分给哪条线的人都一样", async () => {
@@ -191,7 +206,7 @@ describe("撤销分配按线", () => {
     expect(await 在公海(本.id)).toBe(true);
 
     const 别 = await 公海客户({ 标签: "外贸" });
-    const r2 = await 以(系统管理员, () => 分配公海([别.id], 内贸销售.id));
+    const r2 = await 以(系统管理员, () => 分配公海([别.id], 外贸销售.id));
     expect(r2.ok).toBe(true);
     if (!r2.ok) return;
     const 撤2 = await 以(内贸销管, () => 撤销公海("分配", r2.原负责人!, r2.带过来, r2.给谁!.id, r2.公海项目));
@@ -201,8 +216,8 @@ describe("撤销分配按线", () => {
 
   it("项目：撤分配别线的项目被拦", async () => {
     const 别 = await 公海项目({ 标签: "外贸" });
-    expect(await 以(系统管理员, () => 分配公海项目([别.id], 内贸销售.id))).toMatchObject({ ok: true, 分到: [别.id] });
-    expect(await 以(内贸销管, () => 撤销公海项目("分配", [别.id], 内贸销售.id))).toMatchObject({ ok: false, error: expect.stringContaining(`项目「${别.name}」`) });
+    expect(await 以(系统管理员, () => 分配公海项目([别.id], 外贸销售.id))).toMatchObject({ ok: true, 分到: [别.id] });
+    expect(await 以(内贸销管, () => 撤销公海项目("分配", [别.id], 外贸销售.id))).toMatchObject({ ok: false, error: expect.stringContaining(`项目「${别.name}」`) });
     expect(await 项目在公海(别.id)).toBe(false);
   });
 });
@@ -241,15 +256,16 @@ describe("公海分配按线（项目）", () => {
     const 外贸放的 = await 公海项目({ 放的人: 外贸销售 });
     const 没历史 = await 公海项目();
     expect(await 以(内贸销管, () => 分配公海项目([本.id], 内贸销售.id))).toMatchObject({ ok: true, 分到: [本.id] });
-    expect(await 以(内贸销管, () => 分配公海项目([别.id], 内贸销售.id))).toMatchObject({ ok: false, error: expect.stringContaining(`项目「${别.name}」`) });
-    expect(await 以(内贸销管, () => 分配公海项目([外贸放的.id], 内贸销售.id))).toMatchObject({ ok: false });
+    // 接手人给外贸销售（和项目同线），只剩「分配人不是这条线的」那道门在拦
+    expect(await 以(内贸销管, () => 分配公海项目([别.id], 外贸销售.id))).toMatchObject({ ok: false, error: expect.stringContaining(`项目「${别.name}」`) });
+    expect(await 以(内贸销管, () => 分配公海项目([外贸放的.id], 外贸销售.id))).toMatchObject({ ok: false });
     expect(await 项目在公海(外贸放的.id)).toBe(true);
     expect(await 以(内贸销管, () => 分配公海项目([没历史.id], 内贸销售.id))).toMatchObject({ ok: true, 分到: [没历史.id] });
   });
 
   it("项目详情改负责人（公海里的项目）同样按线拦", async () => {
     const 别 = await 公海项目({ 标签: "外贸" });
-    const r = await 以(内贸销管, () => 改项目(内贸销管, 别.id, { ownerId: 内贸销售.id }));
+    const r = await 以(内贸销管, () => 改项目(内贸销管, 别.id, { ownerId: 外贸销售.id }));
     expect(r).toMatchObject({ ok: false, error: expect.stringContaining("不是内贸线的") });
     expect(await 项目在公海(别.id)).toBe(true);
   });
@@ -257,7 +273,8 @@ describe("公海分配按线（项目）", () => {
   it("公海页同时勾客户行和项目行：项目行是别线的，整批不分", async () => {
     const 客 = await 公海客户({ 标签: "内贸" });
     const 别 = await 公海项目({ 标签: "外贸" });
-    expect(await 以(内贸销管, () => 分配公海([客.id], 内贸销售.id, undefined, [别.id]))).toMatchObject({ ok: false, error: expect.stringContaining(`项目「${别.name}」`) });
+    // 同一位接手人对客户行（内贸）和项目行（外贸）不可能都同线：新规则下由「接手人和对象不同线」拦整批，提示不再点名项目
+    expect(await 以(内贸销管, () => 分配公海([客.id], 内贸销售.id, undefined, [别.id]))).toMatchObject({ ok: false, error: expect.stringContaining("这个项目是外贸线，接手人是内贸线") });
     expect(await 在公海(客.id)).toBe(true);
     expect(await 项目在公海(别.id)).toBe(true);
   });

@@ -27,6 +27,7 @@ import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibil
 import { 市场成员key } from "@/lib/enterprise/market";
 import { 市场改分通知 } from "@/lib/enterprise/notice-sources";
 import { 编辑项目 } from "@/app/(app)/projects/actions";
+import { 补内贸线 } from "./helpers/seed-line";
 
 let 老板: string, 市场: string, 经理: string, 小王: string, 小张: string;
 const 当 = (id: string, role = "SALES") => { mocks.user = { ...mocks.user, id, role, name: id }; };
@@ -70,6 +71,7 @@ beforeEach(async () => {
   await setSetting(市场成员key, [市场]);
   忘掉企业版范围();
   当(市场);
+  await 补内贸线();
 });
 afterEach(() => { vi.unstubAllEnvs(); });
 
@@ -260,6 +262,7 @@ describe("原负责人已停用：改发他停用前的直属上级", () => {
   it("停用前不是销售（市场名下的首次分配）、操作人不是市场管理：照旧不发", async () => {
     const 市场乙 = (await prisma.user.create({ data: { email: "mkt2", name: "mkt2", title: "", role: "SALES", password: "x" } })).id;
     await prisma.entMember.create({ data: { userId: 市场乙, bizRole: "marketing_mgr", managerId: 经理 } });
+    await 补内贸线();
     const a = await 线索项目(市场乙, 市场, 市场);
     const b = await 线索项目(小王, 市场, 市场);
     await 停用(市场乙);

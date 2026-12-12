@@ -19,6 +19,7 @@ import { setSetting } from "@/lib/settings";
 import { assignSalesOwner, patchCustomer, saveCustomer, 转走项目预览of } from "@/app/(app)/customers/actions";
 import { 历史负责人of } from "@/lib/owner-log-db";
 import { 转让留痕一句 } from "@/lib/owner-log";
+import { 补内贸线 } from "./helpers/seed-line";
 
 type 人 = { id: string; role: string };
 let 老板: 人, 组长: 人, 销售: 人, 接手: 人, 同事: 人, 同事二: 人;
@@ -57,6 +58,7 @@ beforeEach(async () => {
   vi.stubEnv("CRM_ENTERPRISE", "1");
   await setSetting("enterprise.rule.org_scope", true);
   await setSetting("enterprise.rule.handover_confirm", false);
+  await 补内贸线();
 });
 afterEach(() => { vi.unstubAllEnvs(); });
 afterAll(async () => { await prisma.$disconnect(); });
@@ -183,6 +185,7 @@ describe("审查修复（12-22 阶段 1 复审）", () => {
   it("市场成员的客户走转让框转给销售（市场转一位、全带）：预览数 = 实际带走数", async () => {
     const 市场 = await 建("mkt");
     await prisma.entMember.create({ data: { userId: 市场.id, managerId: 组长.id, bizRole: "channel_ops" } });
+    await 补内贸线();
     当(老板);
     const a = await 客户(市场.id);
     await 项目(a.id, 市场.id);

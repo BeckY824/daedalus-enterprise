@@ -37,6 +37,7 @@ import { 放进公海, 领取, 分配公海, 撤销公海 } from "@/app/(app)/cu
 import { 无负责人占位邮箱, 无负责人占位名 } from "@/lib/pool";
 import { assignSalesOwner } from "@/app/(app)/customers/actions";
 import { 分配公海项目, 撤销公海项目 } from "@/app/(app)/pool/actions";
+import { 补内贸线 } from "./helpers/seed-line";
 
 type 人 = { id: string; name: string; role: string };
 let 老板: 人;
@@ -92,6 +93,7 @@ beforeEach(async () => {
   await prisma.entMember.createMany({ data: [{ userId: 老板.id, bizRole: "director" }, { userId: 经理.id, bizRole: "sales_mgr" }, { userId: 乙.id, managerId: 经理.id }, { userId: 丙.id, managerId: 经理.id }] });
   当(老板);
   await setSetting("business", { projectMode: true, poolDays: 30 });
+  await 补内贸线();
 });
 afterEach(() => {
   vi.unstubAllEnvs();

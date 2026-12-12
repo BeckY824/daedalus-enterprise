@@ -68,13 +68,14 @@ beforeAll(async () => {
   await raw.entDept.createMany({ data: [{ id: "d_s", name: "销售部" }, { id: "d_m", name: "市场部" }] });
   await raw.entMember.createMany({
     data: [
+      // 1212A-70h：销售 / 销售管理给内贸线（转让的接手人要有线，先过同线判才轮到「创建人只读」那句）；总管理、渠运不设线
       { userId: 老板, bizRole: "director" },
-      { userId: 创销, bizRole: "sales", deptId: "d_s" },
-      { userId: 创管, bizRole: "sales_mgr", deptId: "d_s" },
-      { userId: 下属, bizRole: "sales", deptId: "d_s", managerId: 创管 },
+      { userId: 创销, bizRole: "sales", deptId: "d_s", line: "内贸" },
+      { userId: 创管, bizRole: "sales_mgr", deptId: "d_s", line: "内贸" },
+      { userId: 下属, bizRole: "sales", deptId: "d_s", managerId: 创管, line: "内贸" },
       { userId: 创运, bizRole: "channel_ops", deptId: "d_m" },
-      { userId: 负责, bizRole: "sales", deptId: "d_s" },
-      { userId: 外人, bizRole: "sales", deptId: "d_s" },
+      { userId: 负责, bizRole: "sales", deptId: "d_s", line: "内贸" },
+      { userId: 外人, bizRole: "sales", deptId: "d_s", line: "内贸" },
     ],
   });
   const 建 = async (name: string, salesOwnerId: string, 创建人?: string) => {
