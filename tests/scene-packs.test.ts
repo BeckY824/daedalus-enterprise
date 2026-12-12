@@ -7,7 +7,7 @@ const 默认现状: 现状值 = { 开关: {}, 能力: {} };
 const 全关: 现状值 = { 开关: Object.fromEntries(开关表.map((s) => [s.k, typeof s.默认 === "string" ? s.默认 : false])), 能力: {} };
 
 describe("包取值表守卫", () => {
-  it("每个开关都在表里；不入包的就是那 13 项（轻量另不写 no_quota）", () => {
+  it("每个开关都在表里；不入包的就是那 14 项（轻量另不写 no_quota）", () => {
     for (const s of 开关表) expect(包开关值[s.k]).toBeTruthy();
     // 首页粘贴聊天 4 项（二阶段 5.1）是新功能，按场景包「新功能默认不进包」不入包
     expect([...不入包开关].sort()).toEqual(["coach_rec", "feishu_inbound", "feishu_push", "hide_nurture", "market_judge", "paste_autoadvance", "paste_autofill", "paste_confirm_first", "paste_direct_write", "pending_claim_remind", "pool_by_line", "recording_star", "script_library", "sync_feishu"]);
