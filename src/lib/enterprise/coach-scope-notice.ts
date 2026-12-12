@@ -4,7 +4,6 @@
  * 判定：统计按未收窄范围算 里按他原来的范围再查一遍（数据层限定 + 能看项目 用去掉名单的组织），不改任何写入和列表。
  */
 import { prisma } from "@/lib/prisma";
-import { 企业版 } from "./switch";
 import { 权限组织 } from "./org";
 import { 教练收窄中 } from "./coach-scope";
 import { 统计按未收窄范围算 } from "./coach-scope-stats";
@@ -12,7 +11,6 @@ import { 能看项目, 权限项目选, 带已加入, type 谁 } from "./permiss
 
 /** 点进去的是项目 */
 export async function 项目在教练范围外(me: 谁, projectId: string): Promise<boolean> {
-  if (!企业版()) return false;
   const org = await 权限组织();
   if (!org || !教练收窄中(org, me.id)) return false;
   const p = await 统计按未收窄范围算(() => prisma.project.findUnique({ where: { id: projectId }, select: { id: true, ...权限项目选 } }));
@@ -23,7 +21,6 @@ export async function 项目在教练范围外(me: 谁, projectId: string): Prom
 
 /** 点进去的是客户 */
 export async function 客户在教练范围外(me: 谁, customerId: string): Promise<boolean> {
-  if (!企业版()) return false;
   const org = await 权限组织();
   if (!org || !教练收窄中(org, me.id)) return false;
   const c = await 统计按未收窄范围算(() => prisma.customer.findUnique({ where: { id: customerId }, select: { id: true, pool: { select: { customerId: true } } } }));
