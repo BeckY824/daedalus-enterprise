@@ -48,6 +48,34 @@ import { 为空或不是我 } from "./enterprise/pool-prev-owner-where";
 
 const 不限 = 全进程上下文<true>("看全部");
 
+/** 兼教练在同事的客户下建项目那一笔事务的标记（project-actions.ts 给客户建项目）：客户 = 这位客户，项目 = 这一笔新建的项目（建出来才有） */
+export type 教练建事务状态 = { 客户: string; 项目?: string };
+const 教练建这笔 = 全进程上下文<教练建事务状态>("教练建项目这笔事务");
+/** 开了就在这一段里挂上标记，数据层写入口按它再卡一道（核教练建事务的写）；没开原样跑 */
+export function 在教练建事务里<T>(开: boolean, 状态: 教练建事务状态, fn: () => Promise<T>): Promise<T> {
+  return 开 ? 教练建这笔.run(状态, async () => await fn()) : fn();
+}
+const 教练建只许改客户的 = new Set(["lastFollowAt", "custStatus"]);
+/**
+ * 教练建项目那笔事务里的写再收一道（放开范围只为了新项目、它的首条沟通、这位客户的最近跟进 / 状态重算）：
+ * 别的项目（新建的这个除外）、联系人、待办一律拒；客户只许改这一位的最近跟进 / 客户状态；不许新建 / 删客户
+ */
+function 核教练建事务的写(model: string, operation: string, args: unknown, 状态: 教练建事务状态): void {
+  const where = ((args ?? {}) as { where?: { id?: unknown } }).where;
+  const 话 = "这一步只能新建项目和它的首条沟通，不能改别的项目、联系人、待办或客户资料";
+  const 拒 = () => { throw new 只读错误(话); };
+  const 只这一位 = (id: unknown) => id === 状态.客户 || (!!id && typeof id === "object" && Array.isArray((id as { in?: unknown }).in) && (id as { in: unknown[] }).in.length > 0 && (id as { in: unknown[] }).in.every((x) => x === 状态.客户));
+  if (model === "Contact" || model === "Task") return 拒();
+  if (model === "Project" && operation !== "create") {
+    if (!(["update", "updateMany", "delete", "deleteMany"].includes(operation) && 状态.项目 && where?.id === 状态.项目)) return 拒();
+  }
+  if (model === "Customer") {
+    if (!["update", "updateMany"].includes(operation) || !只这一位(where?.id)) return 拒();
+    const data = ((args ?? {}) as { data?: Record<string, unknown> }).data ?? {};
+    if (Object.keys(data).some((k) => !教练建只许改客户的.has(k))) return 拒();
+  }
+}
+
 /**
  * 这一段照常按限定，外面包了 看全部 也一样（11-21）：按某个人的身份（以谁的身份）数「他看得到的」时用，
  * 不然调用方在 看全部 里，数出来的是全部（待分配提醒收件人，lib/project/list.ts 待分配看得到的）
@@ -893,6 +921,7 @@ export function 加上限定(db: PrismaClient): PrismaClient {
           if (写操作.has(operation) && 企业版()) await 视图拦(`${model}.${operation}`);
           // 企业版管理员（admin，11-01）：看全部、任何写都拒——客户、项目、线索、沟通、待办、卡点、设置、分配、删除、导入都走这里
           if (写操作.has(operation) && 企业版()) await 只读拦(db, model);
+          if (写操作.has(operation)) { const 教练状态 = 教练建这笔.getStore(); if (教练状态) 核教练建事务的写(model, operation, 原参数, 教练状态); }
           if (写操作.has(operation)) 改完推一下();
           // 写库版本前后各加一次（公海分组计数的短时缓存认它作废，enterprise/pool-count-cache.ts）：写着的时候开始读、读到旧数的那份也作废
           if (写操作.has(operation)) 记一次写库();

@@ -161,7 +161,7 @@ describe("兼教练在同事的客户下建项目：负责人只许本人、事�
     mocks.钩 = null;
     expect(await prisma.project.count({ where: { customerId: 市客 } })).toBe(1);
     expect(await prisma.followUp.count({ where: { customerId: 市客 } })).toBe(0);
-    expect(await prisma.projectMember.count({ where: { userId: 兼, inviteStatus: "JOINED" } })).toBe(1); // 退组那一手随整笔回滚
+    expect(await prisma.projectMember.count({ where: { userId: 兼, inviteStatus: "JOINED" } })).toBe(2); // 退组那一手随整笔回滚（兼教练有两条已加入：进组客那条 + 市客别项目那条；没回滚会是 0）
   });
   it("这条路径事务里，别的写（联系人、待办、别的项目）仍被拦", async () => {
     const 结果: string[] = [];
@@ -177,6 +177,40 @@ describe("兼教练在同事的客户下建项目：负责人只许本人、事�
     expect(r, JSON.stringify(r)).toMatchObject({ ok: true });
     expect(结果).toEqual(["拦", "拦", "拦"]);
     expect((await prisma.project.findUniqueOrThrow({ where: { id: 市客别项目 } })).name).not.toBe("被改了");
+  });
+  it("这条路径事务里，哪怕放开范围（看全部）也只许新建这一个项目、首条沟通、这位客户的最近跟进：别的项目 / 联系人 / 待办 / 客户其他字段 / 别的客户都拦", async () => {
+    const 结果: Record<string, string> = {};
+    const 他客 = await 客(同事);
+    const 试 = async (名: string, f: () => Promise<unknown>) => { try { await 看全部(f); 结果[名] = "放行"; } catch (e) { 结果[名] = (e as { code?: string }).code === "CRM_READONLY" ? "拦" : "别的错"; } };
+    mocks.钩 = async (tx) => {
+      await 试("别的项目", () => tx.project.update({ where: { id: 市客别项目 }, data: { name: "被改了" } }));
+      await 试("批量改项目", () => tx.project.updateMany({ where: { customerId: 市客 }, data: { name: "被改了" } }));
+      await 试("删项目", () => tx.project.delete({ where: { id: 市客别项目 } }));
+      await 试("联系人", () => tx.contact.create({ data: { name: "x", customerId: 市客 } }));
+      await 试("待办", () => tx.task.create({ data: { title: "x", customerId: 市客, ownerId: 兼 } }));
+      await 试("客户其他字段", () => tx.customer.update({ where: { id: 市客 }, data: { name: "被改了" } }));
+      await 试("客户负责人", () => tx.customer.updateMany({ where: { id: 市客 }, data: { salesOwnerId: 兼 } }));
+      await 试("别的客户最近跟进", () => tx.customer.updateMany({ where: { id: 他客 }, data: { lastFollowAt: new Date(0) } }));
+      await 试("建客户", () => tx.customer.create({ data: { name: "x", phone: "13900000000", salesOwnerId: 兼 } }));
+    };
+    const r = await 带方式建(兼, 市客, { 分配方式: 4 });
+    mocks.钩 = null;
+    expect(r, JSON.stringify(r)).toMatchObject({ ok: true });
+    expect(结果).toEqual({ 别的项目: "拦", 批量改项目: "拦", 删项目: "拦", 联系人: "拦", 待办: "拦", 客户其他字段: "拦", 客户负责人: "拦", 别的客户最近跟进: "拦", 建客户: "拦" });
+    expect((await prisma.project.findUniqueOrThrow({ where: { id: 市客别项目 } })).name).not.toBe("被改了");
+    expect((await prisma.customer.findUniqueOrThrow({ where: { id: 市客 } })).name).not.toBe("被改了");
+    // 放行的那三样确实落了：新项目、首条沟通、这位客户的最近跟进
+    if (r.ok) {
+      expect(await prisma.followUpProject.count({ where: { projectId: r.projectId } })).toBe(1);
+      expect((await prisma.customer.findUniqueOrThrow({ where: { id: 市客 } })).lastFollowAt).not.toBeNull();
+    }
+  });
+  it("事务外（非这条路径）：兼教练直接改同事客户 / 联系人 / 待办仍拦", async () => {
+    const 拦 = async (f: () => Promise<unknown>) => { try { await f(); return "放行"; } catch (e) { return (e as { code?: string }).code === "CRM_READONLY" ? "拦" : "别的错"; } };
+    expect(await 以谁的身份(兼, () => 拦(() => prisma.customer.update({ where: { id: 市客 }, data: { name: "x" } })))).toBe("拦");
+    expect(await 以谁的身份(兼, () => 拦(() => prisma.contact.create({ data: { name: "x", customerId: 市客 } })))).toBe("拦");
+    expect(await 以谁的身份(兼, () => 拦(() => prisma.task.create({ data: { title: "x", customerId: 市客, ownerId: 兼 } })))).toBe("拦");
+    expect(await 以谁的身份(兼, () => 拦(() => prisma.followUp.create({ data: { type: "PHONE", content: "x", customerId: 市客, ownerId: 兼, occurredAt: new Date(0), title: "", status: "已完成" } })))).toBe("拦");
   });
   it("表单取数：兼教练在同事客户下带「只能自己负责」的原因；自己的客户没有", async () => {
     const 自客 = await 客(兼);
