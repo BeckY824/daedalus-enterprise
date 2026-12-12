@@ -34,7 +34,7 @@ import { 企业版 } from "./switch";
 import { getBusiness } from "@/lib/business";
 import { 生效组织规则 } from "@/lib/project/org-rules-store";
 import type { 组织规则 } from "@/lib/project/org-rules";
-import { 算三态, 沟通是计时起点, 加天, 解除后几天收, 计时起算日, 三态扫过键, type 三态事实, type 三态结果, type 三态项目 } from "./tri-state";
+import { 算三态, 沟通是计时起点, 加天, 起算偏移上限天, 解除后几天收, 计时起算日, 三态扫过键, type 三态事实, type 三态结果, type 三态项目 } from "./tri-state";
 import { 去掉合并挪来的 } from "./merge-moved-logs";
 import { 换负责人们of, 撤销计次方式, 并上撤销计次, 换人方式, type 换人行 } from "./tri-state-transfer";
 export { 换负责人们of } from "./tri-state-transfer";
@@ -496,12 +496,12 @@ export async function 最近沟通日们(db: 库, ids: readonly string[], 现在
   return 出;
 }
 
-/** E-1021：这些客户在「起算往后挪」小表里的天数（没记录的不在 Map 里 = 0）；天数夹在 1 至 9 */
+/** E-1021：这些客户在「起算往后挪」小表里的天数（没记录的不在 Map 里 = 0）；天数夹在 1 至 起算偏移上限天（31；第一次写只有 0 至 9，暂缓后第二次写会更大） */
 export async function 起算偏移们(db: 库, ids: readonly string[]): Promise<Map<string, number>> {
   const 出 = new Map<string, number>();
   if (!ids.length) return 出;
   const 行 = await 分段查([...ids], (段) => db.entCustomerStartShift.findMany({ where: { customerId: { in: 段 } }, select: { customerId: true, days: true } }));
-  for (const r of 行) if (r.days > 0) 出.set(r.customerId, Math.min(9, r.days));
+  for (const r of 行) if (r.days > 0) 出.set(r.customerId, Math.min(起算偏移上限天, r.days));
   return 出;
 }
 
