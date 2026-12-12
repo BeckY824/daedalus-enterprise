@@ -36,7 +36,6 @@ import { 写一批, 定这批业务线 } from "@/lib/enterprise-import/apply";
 import { 撤回一批, 恢复一批, 带走对不上话 } from "@/lib/enterprise-import/revert";
 import type { 读出的表 } from "@/lib/enterprise-import/excel";
 import type { 实体 } from "@/lib/enterprise-import/types";
-import { 补内贸线 } from "./helpers/seed-line";
 
 const 我 = { id: "tester-id", name: "测试员" };
 let 甲 = "";
@@ -50,8 +49,7 @@ beforeEach(async () => {
   await prisma.user.create({ data: { id: 我.id, email: "t@x", name: 我.name, title: "管理员", role: "ADMIN", password: "x" } });
   甲 = (await prisma.user.create({ data: { email: "a@x", name: "甲", title: "销售", role: "SALES", password: "x" } })).id;
   乙 = (await prisma.user.create({ data: { email: "b@x", name: "乙", title: "销售", role: "SALES", password: "x" } })).id;
-  await prisma.entMember.createMany({ data: [{ userId: 我.id, bizRole: "director" }, { userId: 甲, bizRole: "sales" }, { userId: 乙, bizRole: "sales" }] });
-  await 补内贸线();
+  await prisma.entMember.createMany({ data: [{ userId: 我.id, bizRole: "director" }, { userId: 甲, bizRole: "sales", line: "外贸" }, { userId: 乙, bizRole: "sales", line: "外贸" }] }); // 1212A-70h：导入那几条整批标外贸（定这批业务线），接手的销售线跟着是外贸；总管理故意不设线
 });
 afterEach(() => void vi.unstubAllEnvs());
 afterAll(() => prisma.$disconnect());

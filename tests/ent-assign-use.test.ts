@@ -46,7 +46,6 @@ import { 给客户建项目 } from "@/app/(app)/customers/[id]/project-actions";
 import { convertLead } from "@/app/(app)/leads/actions";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 市场成员key } from "@/lib/enterprise/market";
-import { 补内贸线 } from "./helpers/seed-line";
 
 let 老板: string, 总管: string, 市场: string, 销售经理: string, 销售: string, 另一销售: string, 渠道: string, 项运: string;
 const 当 = (id: string, role = "SALES") => { mocks.user = { ...mocks.user, id, role }; };
@@ -79,16 +78,16 @@ beforeEach(async () => {
       { userId: 老板, bizRole: "director" },
       { userId: 总管, bizRole: "director" },
       { userId: 市场, bizRole: "marketing_mgr" },
-      { userId: 销售经理, bizRole: "sales_mgr" },
-      { userId: 销售, bizRole: "sales", managerId: 销售经理 },
-      { userId: 另一销售, bizRole: "sales", managerId: 销售经理 },
+      { userId: 销售经理, bizRole: "sales_mgr", line: "内贸" },
+      { userId: 销售, bizRole: "sales", managerId: 销售经理, line: "内贸" },
+      { userId: 另一销售, bizRole: "sales", managerId: 销售经理, line: "内贸" },
       { userId: 渠道, bizRole: "channel_ops" },
       { userId: 项运, bizRole: "project_ops" },
     ],
   });
   await setSetting(规则.线索分配.key, true);
   当(老板, "ADMIN");
-  await 补内贸线();
+  // 1212A-70h：不统一补内贸线（把市场、渠道、总管理这些故意没线的人补错）；销售线在上面显式给
 });
 
 describe("纯函数", () => {
@@ -115,7 +114,6 @@ describe("纯函数", () => {
 
   it("老板、总管理、管理员全能用；别人按表；不在组织里（停用）不能用", async () => {
     await prisma.entMember.create({ data: { userId: (await prisma.user.create({ data: { email: "ad", name: "管理员", title: "", role: "SALES", password: "x" } })).id, bizRole: "admin" } });
-    await 补内贸线();
     const org = await 读组织();
     const 管理员 = [...org.成员.entries()].find(([, m]) => m.bizRole === "admin")![0];
     const 能 = (id: string, who: string, role = "SALES", 配置 = {}) => 能用分配方式(org, { id: who, role }, id, 配置);
@@ -290,7 +288,6 @@ describe("新建线索向导：五种分配方式都生效（10-27 A7）", () =>
     await prisma.entMember.update({ where: { userId: 另一销售 }, data: { deptId: 市场部 } });
     const 企划人 = (await prisma.user.create({ data: { email: "plan", name: "企划", title: "", role: "SALES", password: "x" } })).id;
     await prisma.entMember.create({ data: { userId: 企划人, bizRole: "project_ops", deptId: 企划 } });
-    await 补内贸线();
     expect(await 新建分配方式数据(人(渠道))).toMatchObject({ 默认分配方式: 1, 是销售: false });
     // E-858：放在市场部门里也不算，只认业务角色（项运不是市场角色）；另一销售是销售，按销售算
     expect(await 新建分配方式数据(人(项运))).not.toMatchObject({ 默认分配方式: 1 });
@@ -302,7 +299,6 @@ describe("新建线索向导：五种分配方式都生效（10-27 A7）", () =>
   it("只读管理员（11-03 D3-7 ④）：新线索向导、新建客户都拦，一行不写", async () => {
     const 管 = (await prisma.user.create({ data: { email: "ad", name: "管理员", title: "", role: "ADMIN", password: "x" } })).id;
     await prisma.entMember.create({ data: { userId: 管, bizRole: "admin" } });
-    await 补内贸线();
     当(管, "ADMIN");
     expect(await 向导({ 分配方式: 0, ownerId: 销售 })).toMatchObject({ ok: false, error: 只读角色话 });
     expect(await saveCustomer({ name: "新客户甲", phone: "13900000001", salesOwnerId: 销售 } as never)).toMatchObject({ ok: false, error: 只读角色话 });
@@ -493,8 +489,12 @@ describe("新建线索向导：五种分配方式都生效（10-27 A7）", () =>
       if (!r.ok) throw new Error(r.error);
       expect(await 编辑(r.id, { 企业资料: { bizLine: null } })).toMatchObject({ ok: false, error: 客户业务线必填 });
       expect(await 客户线(r.id)).toBe("内贸");
-      expect(await 编辑(r.id, { 企业资料: { bizLine: "外贸" } })).toMatchObject({ ok: true });
-      expect(await 客户线(r.id)).toBe("外贸");
+      // 1212A-70h：旧断言「内贸客户（负责人是内贸线）能直接改成外贸」；负责人有线（内贸）时改成别线 = 拒（线上已有的「你是内贸，不能把客户改成外贸」，原来负责人没设线所以没拦）
+      expect(await 编辑(r.id, { 企业资料: { bizLine: "外贸" } })).toMatchObject({ ok: false, error: "你是内贸，不能把客户改成外贸。请找系统管理员改" });
+      expect(await 客户线(r.id)).toBe("内贸");
+      // 换成「暂不分配」不算跨线，照存
+      expect(await 编辑(r.id, { 企业资料: { bizLine: "暂不分配" } })).toMatchObject({ ok: true });
+      expect(await 客户线(r.id)).toBe("暂不分配");
     });
 
     it("存量空着的老客户：没交业务线这一格的照存（就地改、别的入口）；编辑框交了空的要补上，补了才存", async () => {
@@ -647,8 +647,8 @@ describe("新建线索向导：五种分配方式都生效（10-27 A7）", () =>
     expect(await prisma.entNotice.count({ where: { userId: 总管, kind: "待分配" } })).toBe(1);
     expect(await prisma.setting.count({ where: { key: `entLeadFullNotice:${总管}` } })).toBe(0);
     expect(r.提示).not.toMatch(/留在原处|可以手动指派/);
-    // 外贸项目只能指派给外贸线的人：先把销售改回两边都做
-    await prisma.entMember.update({ where: { userId: 销售 }, data: { line: null } });
+    // 外贸项目只能指派给外贸线的人：先把销售改成外贸线（1212A-70h：旧写法改成没设线 = 两边都做，新规则下没设线的人接不了，改成外贸）
+    await prisma.entMember.update({ where: { userId: 销售 }, data: { line: "外贸" } });
     expect(await 分配线索({ projectId: r.projectId, toUserId: 销售 })).toMatchObject({ ok: true });
     const p = await 项目of(r.projectId);
     expect([p.ownerId, p.awaitAssignAt]).toEqual([销售, null]);
