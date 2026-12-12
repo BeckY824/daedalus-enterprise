@@ -96,12 +96,13 @@ function 一致(现值: 值表, 期望: 值表): boolean {
 }
 /**
  * 撤回 / 恢复前核「导入之后有没有被人改过」：客户的分配方式现在会被系统按项目重算（1213A-B4），重算不算「有人改过」，比对时不看这一格；
- * 只有页面上人工改过（assignLock 有值）才仍算改过。其余格照旧逐格比
+ * 只有页面上人工改过（assignLock 有值）、或导入之后从公海领走（现值公海捞取，老数据可能没标记）才仍算改过。其余格照旧逐格比
+ * 个人自持不算在内：重算本身会写它
  */
 async function 一致吗(tx: Tx, e: 实体, id: string, 现值: 值表, 期望: 值表): Promise<boolean> {
   if (e !== "customer" || !("assignWay" in 期望)) return 一致(现值, 期望);
   const 锁 = (await tx.customer.findUnique({ where: { id }, select: { assignLock: true } }))?.assignLock;
-  if (锁 && String(锁).trim() !== "") return 一致(现值, 期望);
+  if ((锁 && String(锁).trim() !== "") || 现值.assignWay === "公海捞取") return 一致(现值, 期望);
   const { assignWay: _略, ...其余 } = 期望;
   return 一致(现值, 其余);
 }
