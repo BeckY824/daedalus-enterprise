@@ -11,7 +11,7 @@ import { prisma } from "@/lib/prisma";
 import { 有 } from "@/lib/enterprise/permissions";
 import { 实线下属, type 组织 } from "@/lib/enterprise/org-core";
 import { 权限组织 } from "@/lib/enterprise/org";
-import { 分段查, 分片 } from "@/lib/sql-chunk";
+import { 分段查 } from "@/lib/sql-chunk";
 import type { Prisma } from "@/generated/prisma";
 
 export type 金额遮项目 = { ownerId: string; creatorId?: string | null; pooledAt?: Date | null; 已加入?: readonly string[] };
@@ -29,6 +29,13 @@ export function 金额遮角色(org: 组织 | null, 我: string): { 市场管理
   return { 市场管理, 渠道运营 };
 }
 
+/** 直属下级：在职的实线直属下级，加上停用（离职）后手填直属上级还是我的人（他建的项目仍遮，E-1266 审后补） */
+export function 直属下级们(org: 组织, 我: string): Set<string> {
+  const 出 = new Set(实线下属(org, 我, 1));
+  for (const [人, 上] of org.离职上级 ?? []) if (上 === 我) 出.add(人);
+  return 出;
+}
+
 /** 纯判断：这个项目的金额对我遮不遮（只管本件两条；创建人只读那条另算，调用方取并集） */
 export function 项目金额遮(me: { id: string }, org: 组织 | null, p: 金额遮项目): boolean {
   const 角色 = 金额遮角色(org, me.id);
@@ -36,7 +43,7 @@ export function 项目金额遮(me: { id: string }, org: 组织 | null, p: 金�
   if (p.pooledAt) return true;
   if (!角色.市场管理 || !p.creatorId) return false;
   if (p.ownerId === p.creatorId || p.ownerId === me.id || p.已加入?.includes(me.id)) return false;
-  return 实线下属(org, me.id, 1).has(p.creatorId);
+  return 直属下级们(org, me.id).has(p.creatorId);
 }
 
 /** 这一批项目里金额遮的那几个（客户页、历史、搜索、通知等按 id 取的入口用）；不是遮角色的人不查库 */
@@ -56,11 +63,22 @@ export async function 金额遮这个项目(me: { id: string }, 项目id: string
   return (await 金额遮的项目ids(me, [项目id])).has(项目id);
 }
 
-const 名单上限 = 900;
+/** 「下级建、别人负责」的记号：每位直属下级一条（带我的 id），名单里不列项目 id，没有个数上限 */
+const 下级记号头 = "*下级遮:";
+const 下级记号 = (我: string, 下级: string) => `${下级记号头}${我}:${下级}*`;
+const 认下级记号 = (x: string): { 我: string; 下级: string } | null => {
+  if (!x.startsWith(下级记号头) || !x.endsWith("*")) return null;
+  const [我, 下级] = x.slice(下级记号头.length, -1).split(":");
+  return 我 && 下级 ? { 我, 下级 } : null;
+};
+/** 某位下级建的、别人负责的、不在公海的、我没加入的项目（同 项目金额遮 的第二条，库条件版） */
+const 下级遮条件 = ({ 我, 下级 }: { 我: string; 下级: string }): Prisma.ProjectWhereInput => ({
+  creatorId: 下级, ownerId: { notIn: [下级, 我] }, pooledAt: null, members: { none: { userId: 我, inviteStatus: "JOINED" } },
+});
 
 /**
  * 列表、看板、统计合计用：新增遮盖名单（不含创建人只读那批）。遮角色以外回空集；
- * 公海全遮用 全公海金额遮 记号，下级建的、别人负责的、不在公海的列成 id（不多）。
+ * 名单里只放记号：公海全遮一条，市场管理每位直属下级一条（不读下级的项目，不列项目 id）。
  */
 export async function 新增金额遮名单(me: { id: string }): Promise<Set<string>> {
   const 出 = new Set<string>();
@@ -68,34 +86,27 @@ export async function 新增金额遮名单(me: { id: string }): Promise<Set<str
   const 角色 = 金额遮角色(org, me.id);
   if (!角色 || !org) return 出;
   出.add(全公海金额遮);
-  if (!角色.市场管理) return 出;
-  const 下 = [...实线下属(org, me.id, 1)];
-  if (!下.length) return 出;
-  const 选 = { id: true, ownerId: true, creatorId: true, members: { where: { inviteStatus: "JOINED" as const }, select: { userId: true } } };
-  const 行们 = await 分段查(下, (段) => prisma.project.findMany({ where: { creatorId: { in: 段 }, pooledAt: null, ownerId: { not: me.id } }, select: 选 }));
-  for (const r of 行们) if (项目金额遮(me, org, { ...r, pooledAt: null, 已加入: r.members.map((m) => m.userId) })) 出.add(r.id);
+  if (角色.市场管理) for (const s of 直属下级们(org, me.id)) 出.add(下级记号(me.id, s));
   return 出;
 }
 
-/** 名单 → 库条件：看板列头、合计里 NOT 掉这批用。超过上限的 id 退成「公海 + 下级建的别人负责的」近似（多算遮、少算金额，不会漏遮） */
-export function 新增金额遮条件(me: { id: string }, 名单: ReadonlySet<string>, 下级们: readonly string[] = []): Prisma.ProjectWhereInput | null {
-  if (!名单.size) return null;
+/** 名单 → 库条件：看板列头、合计里 NOT 掉这批用。记号逐条展开成库条件，不退近似 */
+export function 新增金额遮条件(名单: ReadonlySet<string>): Prisma.ProjectWhereInput | null {
   const 或: Prisma.ProjectWhereInput[] = [];
   if (名单.has(全公海金额遮)) 或.push({ pooledAt: { not: null } });
-  const ids = [...名单].filter((x) => x !== 全公海金额遮);
-  if (ids.length && ids.length <= 名单上限) for (const 段 of 分片(ids)) 或.push({ id: { in: 段 } });
-  else if (ids.length) for (const 段 of 分片(下级们)) 或.push({ creatorId: { in: 段 }, ownerId: { not: me.id }, pooledAt: null });
+  for (const x of 名单) { const k = 认下级记号(x); if (k) 或.push(下级遮条件(k)); }
   return 或.length ? { OR: 或 } : null;
 }
 
 /** 把一份项目行里的钱清掉（读出来的行上改，不写库） */
 export const 清空项目钱 = { amount: 0, contractAmount: null, depositAmount: null, brokerFee: null, otherFee: null, invoiceAmountOverride: null } as const;
 
-/** 名单里带「全公海」记号时，把这批 id 里在公海的补进名单（按行判 has 的入口用）；没记号原样返回 */
+/** 名单里带记号时，把这批 id 里被记号遮住的（公海的、下级建别人负责的）补进名单（按行判 has 的入口用）；没记号原样返回 */
 export async function 展开金额遮(名单: ReadonlySet<string>, ids: readonly string[]): Promise<Set<string>> {
   const 出 = new Set(名单);
-  if (!名单.has(全公海金额遮) || !ids.length) return 出;
-  const 行们 = await 分段查([...new Set(ids)], (段) => prisma.project.findMany({ where: { id: { in: 段 }, pooledAt: { not: null } }, select: { id: true } }));
+  const 条 = 新增金额遮条件(名单);
+  if (!条 || !ids.length) return 出;
+  const 行们 = await 分段查([...new Set(ids)], (段) => prisma.project.findMany({ where: { AND: [{ id: { in: 段 } }, 条] }, select: { id: true } }));
   for (const r of 行们) 出.add(r.id);
   return 出;
 }

@@ -21,6 +21,8 @@ import { 算分期统计, type 分期统计, type 看板区间 } from "./channel
 import { 是补建, 不进统计, 补建批次 } from "@/lib/project/system-created";
 import { 待认领的ids } from "@/lib/project/pending-claim-db";
 import { 合计金额 } from "@/lib/project/order-amount";
+import { 金额遮角色, 项目金额遮 } from "@/lib/project/amount-mask";
+import { 权限组织 } from "@/lib/enterprise/org";
 
 /**
  * 归到这批渠道的项目（两种来源都捞，见文件头）；渠道看板 channel-dash-db.ts 也用这一个。
@@ -59,7 +61,7 @@ export async function 取渠道底(渠道ids: string[], 看的人?: { id: string
     prisma.project.findMany({
       where: 渠道项目条件(渠道ids),
       select: {
-        id: true, createdAt: true, creatorId: true, importBatch: true, importTodo: true,
+        id: true, createdAt: true, creatorId: true, ownerId: true, pooledAt: true, members: { where: { inviteStatus: "JOINED" }, select: { userId: true } }, importBatch: true, importTodo: true,
         channelId: true, phase: true, result: true, amount: true, currency: true, contractAmount: true, contractCurrency: true, amountPending: true, source: true,
         customer: { select: { channelId: true } },
         entLeadVerify: { select: { verdict: true } },
@@ -73,6 +75,11 @@ export async function 取渠道底(渠道ids: string[], 看的人?: { id: string
     prisma.entChannelInvest.findMany({ where: { channelId: { in: 渠道ids } }, select: { channelId: true, amount: true, currency: true, date: true, kind: true } }),
   ]);
   for (const p of 行) p.logs.sort((a, b) => a.at.getTime() - b.at.getTime());
+  // E-1266：市场管理 / 渠道运营看的人：公海里的、下级建别人负责的项目，金额、合同金额清零（单数照算）；销售管理等不变，两张图共用这一份
+  if (看的人 && 企业版()) {
+    const org = await 权限组织();
+    if (金额遮角色(org, 看的人.id)) for (const p of 行) if (项目金额遮(看的人, org, { ownerId: p.ownerId, creatorId: p.creatorId, pooledAt: p.pooledAt, 已加入: p.members.map((m) => m.userId) })) { p.amount = 0; p.contractAmount = null; }
+  }
   // 待认领（E-564）不进统计，单列个数：只有补建批次 / 标了待认领的行才再查一趟（待认领的ids，已含「还在走」限定），大多数渠道不多查；点进去才对得上列表上带小标的那几个
   // IN 一段不超过 400 个（SQLite 变量上限 999）：补建批次的行可能上千
   const 待认领们 = new Set<string>();

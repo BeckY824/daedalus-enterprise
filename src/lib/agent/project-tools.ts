@@ -7,6 +7,7 @@
  * 找人找项目都走带团队范围的 prisma（看不到的找不到）；公海里同事客户的项目不露客户名（和 list_projects 一个规矩）。
  * 找到不止一个不猜：全放进 候选，人在卡上挑。
  */
+import { 金额遮的项目ids } from "@/lib/project/amount-mask";
 import type { Tool, ToolContext, ToolResult } from "./tools";
 import { prisma } from "../prisma";
 import { 露客户, 看得到的客户, 异常类别字典, 能管项目 } from "../project/db";
@@ -328,7 +329,9 @@ export const 项目写工具: Tool[] = [
       // 金额里写了币种记号（「$5000」「5万元」）：只找那种币的，别把同数目的别种币那笔拿去删（审查 11-20）
       const 字币 = 金额字带币(a.amount);
       // 回款表不带团队范围：只在上面找到（看得到）的项目里找
-      const 项目们 = new Map(找.行.map((p) => [p.id, p]));
+      // E-1266：金额遮的项目（公海里的、下级建别人负责的，市场管理 / 渠道运营）：回款金额不给，查回款前先剔掉，不当没这个项目也不露金额
+      const 遮们 = await 金额遮的项目ids({ id: ctx.userId }, 找.行.map((p) => p.id));
+      const 项目们 = new Map(找.行.filter((p) => !遮们.has(p.id)).map((p) => [p.id, p]));
       const 笔们 = await prisma.entProjectPayment.findMany({
         where: {
           projectId: { in: [...项目们.keys()] },

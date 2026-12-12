@@ -6,6 +6,7 @@ import { 阶段们, 字典of, 本套位置, 结局们of, 是交付, type 阶段,
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 是我放回的公海项目条件 } from "@/lib/project/pool-owner";
 import type { Prisma } from "@/generated/prisma";
+import { 展开金额遮, 新增金额遮名单, 新增金额遮条件 } from "@/lib/project/amount-mask";
 import { bucketOf, 刻度们, type 粒度 } from "./data";
 import { 项目漏斗of, type 漏斗格 } from "./funnel";
 import { 不算补建, 不进统计, 历史分析来源, 历史成交无合同的, 留痕不算历史分析, 并条件 } from "@/lib/project/system-created";
@@ -228,7 +229,7 @@ function 后售分组(行们: readonly 后售行[]) {
  * 有结局的另数一组给线索瀑布；本套位置（旧名对新名）对分组的键做，口径和逐个数一样。
  * 线索流失拆项目合并 / 重复线索 / 判无效（P-界面-66）：只把 细分候选行 筛出的那些读回来判（流失去向们），从结了那组里同键减掉、另成一行，不逐个读全部线索流失
  */
-export async function 项目现在(本位币: string, 只看?: 只看谁, 批次?: 批次筛 | null): Promise<项目现在> {
+export async function 项目现在(本位币: string, 只看?: 只看谁, 批次?: 批次筛 | null, 看的人?: { id: string }): Promise<项目现在> {
   const 字典 = 字典of(企业版());
   const 隐藏培育 = await 隐藏潜客培育开着();
   const 谁的 = 只看 === undefined ? undefined : await 这些人的(只看);
@@ -245,7 +246,22 @@ export async function 项目现在(本位币: string, 只看?: 只看谁, 批次
   const 在跟条件 = 并条件(谁的, 批, 起算, 口径.在跟);
   const 键 = ["phase", "node", "result", "currency", "ownerId"] as const;
   // 金额按「合计金额」（订单展示金额，历史成交・无合同记 0）（订单阶段取合同金额 + 合同币种，空才取金额，lib/project/order-amount.ts）合计，币种也是展示币种
-  const 数组 = async (where: Prisma.ProjectWhereInput) => (await 按展示金额分组(prisma, where, 键)) as unknown as (分组 & { currency: string; ownerId: string; _sum: { amount: number | null } })[];
+  type 全组 = 分组 & { currency: string; ownerId: string; _sum: { amount: number | null } };
+  // E-1266：市场管理 / 渠道运营看的人：公海里的、下级建别人负责的项目，个数照算、金额记 0（不计入负责人名下的金额）
+  const 名单 = 企业版() && 看的人 ? await 新增金额遮名单(看的人) : null;
+  const 遮条 = 名单 ? 新增金额遮条件(名单) : null;
+  const 数组 = async (where: Prisma.ProjectWhereInput): Promise<全组[]> => {
+    if (!遮条) return (await 按展示金额分组(prisma, where, 键)) as unknown as 全组[];
+    const [甲, 乙] = await Promise.all([按展示金额分组(prisma, 并条件(where, { NOT: 遮条 }), 键), 按展示金额分组(prisma, 并条件(where, 遮条), 键)]) as unknown as [全组[], 全组[]];
+    const k = (g: 全组) => JSON.stringify(键.map((x) => (g as unknown as Record<string, unknown>)[x]));
+    const 出 = new Map(甲.map((g) => [k(g), g] as const));
+    for (const g of 乙) {
+      const 有 = 出.get(k(g));
+      if (有) 有._count._all += g._count._all;
+      else 出.set(k(g), { ...g, _sum: { amount: 0 } });
+    }
+    return [...出.values()];
+  };
   const 数结了 = (where: Prisma.ProjectWhereInput) => prisma.project.groupBy({ by: ["phase", "node", "result"], where, _count: { _all: true } });
   const 不在公海条件 = 并条件(范围, { pooledAt: null });
   const 在公海条件 = 并条件(范围, { pooledAt: { not: null } });
@@ -258,7 +274,11 @@ export async function 项目现在(本位币: string, 只看?: 只看谁, 批次
   const 后售那些 = 后售那片().then((后) => prisma.project.findMany({
     where: 并条件({ OR: [范围, 领走的历史条件] }, 后),
     select: { id: true, phase: true, node: true, result: true, currency: true, ownerId: true, amount: true, contractAmount: true, contractCurrency: true, pooledAt: true, source: true },
-  }));
+  })).then(async (行们) => {
+    if (!名单) return 行们;
+    const 遮们 = await 展开金额遮(名单, 行们.map((r) => r.id));
+    return 行们.map((r) => (遮们.has(r.id) ? { ...r, amount: 0, contractAmount: null } : r));
+  });
   const [不在公海全, 在公海全, 结了全, 外币, 领走的历史全, 后售行们, 流失, 待核组] = await Promise.all([
     数组(不在公海条件),
     数组(在公海条件),
@@ -453,7 +473,7 @@ export function 加总一段(
  * 批次（11-19，import-batch.ts）：只看 / 排掉某一批，新建、转商机 / 转订单、结局都只数这些项目；补建的照旧不进新建（选只看补建批次 = 0）
  * 后售培育（11-25，P-界面-65）：只有线索瀑布拆一行（后售那片，同 项目现在）；新建、走势、按人、漏斗不拆
  */
-export async function 项目一段(from: Date, to: Date, 粒: 粒度, 本位币: string, 只看?: 只看谁, 批次?: 批次筛 | null): Promise<项目一段> {
+export async function 项目一段(from: Date, to: Date, 粒: 粒度, 本位币: string, 只看?: 只看谁, 批次?: 批次筛 | null, 看的人?: { id: string }): Promise<项目一段> {
   const 字典 = 字典of(企业版());
   const 隐藏培育 = await 隐藏潜客培育开着();
   const 批 = 批次条件(批次);
@@ -463,7 +483,7 @@ export async function 项目一段(from: Date, to: Date, 粒: 粒度, 本位币:
   const 负责 = 只看 === undefined ? {} : await 这些人的(只看);
   const 谁 = 只看 === undefined ? {} : { ownerId: 负责人是(只看), pooledAt: null };
   const 新条件 = 并条件({ createdAt: 段, ...负责, ...不算补建 }, 批, 起算);
-  const [新全, 变, 结, 后售的, 流失] = await Promise.all([
+  const [新全, 变, 结原, 后售的, 流失] = await Promise.all([
     prisma.project.findMany({
       where: 新条件,
       select: { id: true, ownerId: true, createdAt: true, phase: true, node: true, result: true, pooledAt: true },
@@ -485,6 +505,10 @@ export async function 项目一段(from: Date, to: Date, 粒: 粒度, 本位币:
     // 线索瀑布的流失拆项目合并 / 重复线索 / 判无效（P-界面-66，同 项目现在）
     流失去向们(新条件),
   ]);
+  // E-1266：市场管理 / 渠道运营看的人：这一段结了的里公海的、下级建别人负责的，个数照算、交付金额记 0
+  const 遮名单 = 企业版() && 看的人 ? await 新增金额遮名单(看的人) : null;
+  const 遮们 = 遮名单 ? await 展开金额遮(遮名单, 结原.map((r) => r.id)) : null;
+  const 结 = 遮们 ? 结原.map((r) => (遮们.has(r.id) ? { ...r, amount: 0, contractAmount: null } : r)) : 结原;
   const 新 = 只看 === undefined ? 新全 : 新全.filter((p) => !p.pooledAt);
 
   const 桶 = new Map<string, 段桶>(刻度们(from, to, 粒).map((label) => [label, { label, 新建: 0, 转商机: 0, 转订单: 0, 成功交付: 0 }]));
