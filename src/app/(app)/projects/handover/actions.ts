@@ -131,8 +131,8 @@ export async function 交接平均(fromId: string, toIds: string[], 排除: stri
 /** 发起前的后果提示（1212A-70f）：这次交会留下几个别线项目、留在原负责人名下；没有 = null。和发起时回执同一句 */
 export async function 交接前留别线(fromId: string, toId: string, 对象?: 交接对象): Promise<{ 数: number; 话: string } | null> {
   const me = await requireUser();
+  if (!(await 能交接(me, typeof fromId === "string" ? fromId : ""))) throw new Error("FORBIDDEN"); // 先认人、先挡没资格的（同 交接平均）
   if (typeof fromId !== "string" || typeof toId !== "string" || !fromId || !toId) return null;
-  if (!(await 能交接(me, fromId))) throw new Error("FORBIDDEN");
   const 筛 = 对象?.筛 ? 整理筛选(对象.筛) : null;
   return 离职交接留别线数(fromId, toId, 对象 ? { ...(typeof 对象.客户 === "string" ? { 客户: 对象.客户 } : {}), ...(typeof 对象.项目 === "string" ? { 项目: 对象.项目 } : {}), ...(对象.全部 ? { 全部: true as const } : {}), 筛 } : undefined);
 }
