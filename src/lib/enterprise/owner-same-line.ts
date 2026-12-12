@@ -75,6 +75,16 @@ export async function 批客户线数(客户ids: readonly string[], db: Db = pri
   return 数;
 }
 
+/** 1212A-70g：这批客户自己标的业务线各几位（只数标签，没标的不计；不按负责人推，和转让框「手选方向 vs 标签」同一口径）。转让框跨页全选时页面不知道页外客户的线，打开时取一次。只读，非企业版 = 空 */
+export async function 批客户标签线数(客户ids: readonly string[], db: Db = prisma, org?: 组织 | null): Promise<{ 内贸: number; 外贸: number }> {
+  const o = org === undefined ? await 权限组织() : org;
+  const 数 = { 内贸: 0, 外贸: 0 };
+  if (!o || !客户ids.length) return 数;
+  const 行们 = await 分段查([...new Set(客户ids)], (段) => 看全部(() => db.customer.findMany({ where: { id: { in: 段 }, deletedAt: null }, select: { bizLine: true } })));
+  for (const c of 行们) if (c.bizLine === "内贸" || c.bizLine === "外贸") 数[c.bizLine]++;
+  return 数;
+}
+
 /** 这批客户两条线都有 = 「请按业务线分两次交」（各几位）；否则 null（筛选交 / 平均移交 / 全部交给：只按这次实际交的这批判） */
 export async function 批两线问题(客户ids: readonly string[], db: Db = prisma, org?: 组织 | null): Promise<string | null> {
   const 数 = await 批客户线数(客户ids, db, org);

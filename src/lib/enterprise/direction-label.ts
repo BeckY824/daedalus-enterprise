@@ -27,3 +27,16 @@ export function 方向限制(分布: 标签分布): 方向限制结果 {
   const 另: 线 = 唯一 === "内贸" ? "外贸" : "内贸";
   return { 拦: { [唯一]: null, [另]: 话 } as Record<线, string | null>, 唯一线: 唯一, 混话: null };
 }
+
+/** 客户自己标的业务线（只认内贸 / 外贸；没标 / 暂不分配 / 非企业版 = null） */
+export function 认标签线(x: string | null | undefined, 企业: boolean): 线 | null {
+  return 企业 && (x === "内贸" || x === "外贸") ? x : null;
+}
+
+/** 一批客户各自标的线 → 各几位（没标的不计）。非企业版 = 没有分布（undefined，转让框不限） */
+export function 线们分布(线们: readonly (string | null | undefined)[], 企业: boolean): 标签分布 | undefined {
+  if (!企业) return undefined;
+  const 数 = { 内贸: 0, 外贸: 0 };
+  for (const x of 线们) { const l = 认标签线(x, true); if (l) 数[l]++; }
+  return 数;
+}

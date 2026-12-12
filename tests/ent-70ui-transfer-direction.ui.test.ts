@@ -38,7 +38,17 @@ async function 开(width: number, 调: string, 参: unknown) {
   await page.getByRole("dialog").waitFor();
   return { page, errors };
 }
-const 方向项 = async (page: Page) => page.locator(".ant-select-dropdown:visible .ant-select-item-option").evaluateAll((os) => os.map((o) => ({ 字: (o.textContent ?? "").trim(), 禁: o.classList.contains("ant-select-item-option-disabled") })));
+const 方向项 = async (page: Page) => {
+  // 调用方已点开一次；框刚出来时预览 / 候选还在到，下拉可能被重绘收掉：读不到就再点开，重试到读到为止（竞态，不放宽断言）
+  let 结果: { 字: string; 禁: boolean }[] = [];
+  const 读 = () => page.locator(".ant-select-dropdown:visible .ant-select-item-option").evaluateAll((os) => os.map((o) => ({ 字: (o.textContent ?? "").trim(), 禁: o.classList.contains("ant-select-item-option-disabled") })));
+  await expect.poll(async () => {
+    结果 = await 读();
+    if (!结果.length) { await page.getByTestId("transfer-direction").click(); 结果 = await 读(); }
+    return 结果.length;
+  }, { timeout: 5000 }).toBe(2);
+  return 结果;
+};
 const 横滚 = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
 const 框内 = (page: Page) => page.getByRole("dialog").evaluate((d) => { const r = d.getBoundingClientRect(); return r.left >= 0 && r.right <= window.innerWidth; });
 
