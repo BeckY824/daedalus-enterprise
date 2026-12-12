@@ -217,7 +217,7 @@ function main(argv, env, 现在 = () => Date.now(), 出 = console.log, 错 = con
   };
   const 显 = (v) => (空(v) ? "（空）" : 规(v));
   /** 一个批次号下留过痕的客户：id → { at（最早一条）, n（条数） } */
-  const 批次客户 = (批次) => new Map(d.prepare("select entityId id, min(at) at, count(*) n from AuditLog where entity='Customer' and entityId is not null and json_valid(detail) and json_extract(detail,'$.批次')=? group by entityId").all(批次).map((r) => [r.id, { at: Number(r.at), n: Number(r.n) }]));
+  const 批次客户 = (批次) => new Map(d.prepare("select entityId id, min(at) at, count(*) n from AuditLog where entity='Customer' and entityId is not null and (case when json_valid(detail) then json_extract(detail,'$.批次') end)=? group by entityId").all(批次).map((r) => [r.id, { at: Number(r.at), n: Number(r.n) }]));
   const 事务 = (f) => { d.exec("BEGIN IMMEDIATE"); try { const r = f(); d.exec("COMMIT"); return r; } catch (e) { try { d.exec("ROLLBACK"); } catch { /* 已回滚 */ } throw e; } };
   const 读快照 = (路径) => {
     const 文本 = fs.readFileSync(路径, "utf8");
@@ -270,13 +270,15 @@ function main(argv, env, 现在 = () => Date.now(), 出 = console.log, 错 = con
       const 现 = new Map(d.prepare("select id, assignWay, assignLock, deletedAt, updatedAt from Customer").all().map((r) => [r.id, r]));
       const 后改 = d.prepare("select 1 from AuditLog where entity='Customer' and entityId=? and at>? and summary like '%分配方式%' and (case when json_valid(detail) then coalesce(json_extract(detail,'$.批次'),'') not in (?, ?) else 1 end) limit 1");
       const 名 = 读名表(d);
-      let 对 = 0, 清单外 = 0;
+      const 撤过 = 批次客户(`${批次}-undo`);
+      let 对 = 0, 清单外 = 0, 已撤回 = 0;
       const 正常改 = [], 对不上 = [];
       for (const [id, 留] of 本批) {
         const x = 快照行.get(id);
         if (!x) { 清单外++; continue; }
         const c = 现.get(id);
         if (c && c.deletedAt == null && (c.assignWay ?? null) === x.新) { 对++; continue; }
+        if (c && c.deletedAt == null && 撤过.has(id) && (c.assignWay ?? null) === (x.原 ?? null)) { 已撤回++; continue; } // 本批撤回过、现值已是写前的值
         // 现值不是本批写的新值：有被正常改过的痕迹（人工锁定 / 现值已是锁定名 / 客户之后被改过或删了 / 之后又有分配方式的改动留痕）算「改过」，单列；没有痕迹才是真对不上
         const 改过 = !c || c.deletedAt != null || !空(c.assignLock) || !!锁定类(c.assignWay, 名) || 毫秒(c.updatedAt) > 留.at || !!后改.get(id, 留.at, 批次, `${批次}-undo`);
         (改过 ? 正常改 : 对不上).push(id);
@@ -286,7 +288,7 @@ function main(argv, env, 现在 = () => Date.now(), 出 = console.log, 错 = con
       for (const x of 没写) { const c = 现.get(x.id); if (c && (c.assignWay ?? null) === (x.原 ?? null)) 没写仍旧++; else 没写变了++; }
       const { 客户们, 项目们 } = 读全部(d);
       const 还剩 = 推导们(客户们, 项目们, 名);
-      出(`写后核：本批留痕 ${本批.size} 位（快照 ${rows.length} 位）；现值 = 新值 ${对}、写后有人正常改过 ${正常改.length}（单列、不算错）、对不上 ${对不上.length}${对不上.length ? "：" + 对不上.slice(0, 50).join("、") : ""}；留痕里有快照外的 ${清单外}`);
+      出(`写后核：本批留痕 ${本批.size} 位（快照 ${rows.length} 位）；现值 = 新值 ${对}、已撤回 ${已撤回}、写后有人正常改过 ${正常改.length}（单列、不算错）、对不上 ${对不上.length}${对不上.length ? "：" + 对不上.slice(0, 50).join("、") : ""}；留痕里有快照外的 ${清单外}`);
       if (正常改.length) 出(`  写后正常改过的客户 id：${正常改.slice(0, 50).join("、")}${正常改.length > 50 ? " …" : ""}`);
       出(`没写的（跳过的）${没写.length} 位：仍是旧值 ${没写仍旧}、之后被改过 ${没写变了}`);
       出(`现在再算一遍：\n${摘要(还剩)}`);
@@ -358,7 +360,7 @@ function main(argv, env, 现在 = () => Date.now(), 出 = console.log, 错 = con
               写了.push(x.id);
             }
             if (钩子.段内) 钩子.段内(段号, 次, 写了.length);
-            const 留 = Number(d.prepare(`select count(distinct entityId) c from AuditLog where entity='Customer' and entityId in (${ids.map(() => "?").join(",")}) and json_valid(detail) and json_extract(detail,'$.批次')=?`).get(...ids, 批次).c);
+            const 留 = Number(d.prepare(`select count(distinct entityId) c from AuditLog where entity='Customer' and entityId in (${ids.map(() => "?").join(",")}) and (case when json_valid(detail) then json_extract(detail,'$.批次') end)=?`).get(...ids, 批次).c);
             if (留 !== 写了.length) throw new Error(`回读：本段留痕 ${留} 位 ≠ 本段写入 ${写了.length}`);
             return { 写了, 本段跳 };
           });
@@ -370,7 +372,7 @@ function main(argv, env, 现在 = () => Date.now(), 出 = console.log, 错 = con
       if (!成) { 跳.段放弃.push(...段.map((x) => x.id)); 错(`第 ${段号 + 1} 段重试 ${重试次数} 次仍失败，放弃（${段.length} 位没写）；原因：${末错 && 末错.message}。再跑同一条命令会接着写`); }
     }
     // 收尾：回读本批留痕，客户数、条数都要对得上（每位恰好一条）
-    const 实 = d.prepare("select count(*) n, count(distinct entityId) m from AuditLog where entity='Customer' and entityId is not null and json_valid(detail) and json_extract(detail,'$.批次')=?").get(批次);
+    const 实 = d.prepare("select count(*) n, count(distinct entityId) m from AuditLog where entity='Customer' and entityId is not null and (case when json_valid(detail) then json_extract(detail,'$.批次') end)=?").get(批次);
     const 共写 = Number(实.m);
     const 本批快照 = (() => { const 留 = 批次客户(批次); return rows.filter((x) => 留.has(x.id)); })();
     const 放弃 = 跳.段放弃.length;

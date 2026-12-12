@@ -221,7 +221,7 @@ describe("写 / 写后核 / 撤", () => {
     expect(批次()).toMatch(/-assign-derive$/);
     expect(查("select count(*) n from sqlite_master where name='AuditLogTarget'")[0]).toEqual({ n: 0 }); // 不再用对象清单表
     expect(跑(["--check", 快照路径()])).toBe(0);
-    expect(出.join("\n")).toContain("现值 = 新值 3、写后有人正常改过 0（单列、不算错）、对不上 0");
+    expect(出.join("\n")).toContain("现值 = 新值 3、已撤回 0、写后有人正常改过 0（单列、不算错）、对不上 0");
     expect(出.join("\n")).toContain("要改 0");
   });
 
@@ -299,6 +299,8 @@ describe("写 / 写后核 / 撤", () => {
     expect(跑(["--undo", 快照路径(), "--operator", "op"], { CONFIRM: "yes" })).toBe(0);
     expect(出.join("\n")).toContain("已撤回 3 位");
     expect([现("a"), 现("b"), 现("i")]).toEqual([null, "指定分配", "暂不分配"]);
+    expect(跑(["--check", 快照路径()])).toBe(0); // 全撤回后再核：已撤回 3，不算对不上
+    expect(出.join("\n")).toContain("已撤回 3、写后有人正常改过 0（单列、不算错）、对不上 0");
   });
 
   it("事务中途每次都抛错：三次都整段回滚，库里没有半截日志、值没动、退出码 1；再跑同一条命令正常写完", () => {
@@ -330,6 +332,9 @@ describe("写 / 写后核 / 撤", () => {
     expect(跑(["--undo", 快照路径(), "--operator", "op"], { CONFIRM: "yes" })).toBe(0);
     expect(出.join("\n")).toContain("已撤回 0 位；之前已撤回过 1 位");
     expect(查("select count(*) n from AuditLog where json_extract(detail,'$.批次')=?", `${批次()}-undo`)[0]).toEqual({ n: 1 });
+    // 撤回后再核：撤回过且现值已是写前的值的算「已撤回」，不算对不上
+    expect(跑(["--check", 快照路径()])).toBe(1); // a（被锁）、b（又变过）没撤、也没痕迹以外的改动：a 有锁 = 正常改，b 写后改过却没任何留痕 = 对不上
+    expect(出.join("\n")).toContain("已撤回 1");
     // 撤回过的批次不再续写
     expect(跑(写命令(3), { CONFIRM: "yes" })).toBe(2);
     expect(错.join("\n")).toContain("已经撤回过，不再续写");
@@ -376,7 +381,7 @@ describe("写 / 写后核 / 撤", () => {
     改("update Customer set assignLock='人工锁定', assignWay='暂不分配' where id='a'"); // 页面上人工改（锁定）
     改("update Customer set assignWay='暂不分配', updatedAt=6000000 where id='b'"); // 客户之后被改过
     expect(跑(["--check", 快照路径()])).toBe(0);
-    expect(出.join("\n")).toContain("现值 = 新值 1、写后有人正常改过 2（单列、不算错）、对不上 0");
+    expect(出.join("\n")).toContain("现值 = 新值 1、已撤回 0、写后有人正常改过 2（单列、不算错）、对不上 0");
     改("insert into AuditLog values('later',6000000,'u','u','update','Customer','i','修改客户「甲」：分配方式',null)");
     改("update Customer set assignWay='暂不分配' where id='i'"); // 之后有分配方式的改动留痕
     expect(跑(["--check", 快照路径()])).toBe(0);
