@@ -178,8 +178,8 @@ describe("休息日照常：谁照常、起点从哪一刻起算（首条口径�
     expect(首条该做(s, 京(7, 8, 30), false)).toBe("转");
     // 上线以后才发的提醒，他开着 → 之后的步照常
     expect(首条口径(k, "甲", { since: 京(5, 9, 10), overdueAt: 京(5, 9, 40) }).休息日照常).toBe(true);
-    // 没发过提醒、旧口径本来就该提醒的（周四分来没扫到）：起点不动
-    expect(首条口径(k, "甲", { since: 京(3, 10), overdueAt: null })).toEqual({ since: 京(3, 10), 休息日照常: true });
+    // 没发过提醒、旧口径本来就该提醒的（周四分来没扫到）：起点不动，且按旧口径（休息日不计）算，不因打开而提前
+    expect(首条口径(k, "甲", { since: 京(3, 10), overdueAt: null })).toEqual({ since: 京(3, 10), 休息日照常: false });
   });
 
   it("工作日里打开：没提醒过的不被推迟（旧到期还没到新到期的，起点不动）；旧到期不早于新到期的（周末分来等周一）才改从下限起算", () => {
@@ -237,4 +237,61 @@ describe("休息日照常：谁照常、起点从哪一刻起算（首条口径�
       expect(首条提醒到期(口.since, 口.休息日照常)).toEqual(京(7, 10, 30));
     }
   });
+});
+
+describe("首条口径「起点不动」那支：休息日照常 = 首条提醒到期(起点, true) ≥ 下限（打开不提前）", () => {
+  it("周六 12:00 分来、周一 08:55 打开：09:00 才提醒，08:55 不提醒；收回也不提前", () => {
+    const 打开 = 京(7, 8, 55);
+    const k = 钟({}, 打开);
+    const s = { since: 京(5, 12), overdueAt: null as Date | null };
+    const 口 = 首条口径(k, "甲", s);
+    expect(口).toEqual({ since: s.since, 休息日照常: false });
+    expect(首条提醒到期(口.since, 口.休息日照常)).toEqual(京(7, 9));
+    expect(首条该做(s, 打开, 口.休息日照常)).toBeNull();
+    expect(首条该做(s, 京(7, 9), 口.休息日照常)).toBe("提醒");
+    // 收回：旧口径 09:00 提醒、09:30 再提醒、10:00 收回，打开后不变
+    expect(首条转出到期({ overdueAt: 京(7, 9) }, 口.休息日照常)).toEqual(京(7, 10));
+    // 收回积压：09:00 前已发过提醒的链（提醒在下限之前）照旧，不在打开那一刻收回
+    const 发过 = { since: 京(4, 15), overdueAt: 京(4, 15, 30), overdue2At: 京(4, 16) };
+    const 口2 = 首条口径(k, "甲", 发过);
+    expect(口2.休息日照常).toBe(false);
+    // 步子和没有这个功能时一模一样（周五 16:30 本该转的，周末没人扫，周一第一遍转；不多不少）
+    expect(首条该做(发过, 打开, 口2.休息日照常)).toBe(首条该做(发过, 打开, false));
+    expect(首条转出到期(发过, 口2.休息日照常)).toEqual(首条转出到期(发过, false));
+  });
+
+  it("免打扰关着、周日夜里打开、周五 23:30 分来：不在周一 00:00 提醒（旧口径本来也不会）", () => {
+    设免打扰({ 起: 22, 止: 8.5 }, false);
+    const 打开 = 京(6, 23, 30);
+    const 口 = 首条口径(钟({}, 打开), "甲", { since: 京(4, 23, 30), overdueAt: null });
+    const 到期 = 首条提醒到期(口.since, 口.休息日照常);
+    expect(到期.getTime()).toBeGreaterThanOrEqual(打开.getTime());
+    expect(到期.getTime()).toBeGreaterThan(京(7, 0).getTime());
+    expect(到期.getTime()).toBeLessThanOrEqual(首条提醒到期(京(4, 23, 30), false).getTime());
+    expect(首条该做({ since: 口.since, overdueAt: null }, 京(7, 0), 口.休息日照常)).toBeNull();
+  });
+
+  it("穷举（打开时刻 × 分来时刻，各 15 分钟一格跑一周，免打扰开 / 关各一遍）：从不早于打开时刻提醒（旧口径本来就早该到期的除外），也不比旧口径晚", () => {
+    const 格 = 15 * 60_000, 格数 = (7 * 24 * 60) / 15;
+    for (const 开关 of [true, false]) {
+      设免打扰({ 起: 22, 止: 8.5 }, 开关);
+      for (let a = 0; a < 格数; a++) {
+        const 打开 = new Date(周一零点.getTime() + a * 格);
+        const k = 钟({}, 打开);
+        for (let b = 0; b < 格数; b++) {
+          const 起 = new Date(周一零点.getTime() + b * 格);
+          const 口 = 首条口径(k, "甲", { since: 起, overdueAt: null });
+          const 到期 = 首条提醒到期(口.since, 口.休息日照常).getTime();
+          const 旧 = 首条提醒到期(起, false).getTime();
+          if (到期 < 打开.getTime()) {
+            // 打开前就到期 = 只有旧口径本来就已到期的（照旧，不因打开提前，也不新增）
+            if (到期 !== 旧 || 口.休息日照常) throw new Error(`早于打开：开关${开关} 打开=${a} 分来=${b}`);
+          }
+          if (到期 > 旧) throw new Error(`比旧口径晚：开关${开关} 打开=${a} 分来=${b}`);
+          // 没提醒过且起点没动、开着休息日照常的：到期必须不早于打开
+          if (口.休息日照常 && 到期 < 打开.getTime()) throw new Error(`照常却早于打开：开关${开关} 打开=${a} 分来=${b}`);
+        }
+      }
+    }
+  }, 120_000);
 });
