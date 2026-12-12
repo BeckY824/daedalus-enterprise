@@ -51,6 +51,7 @@ export const 包开关值: Readonly<Record<开关键, Readonly<Record<包名, �
   paste_autoadvance: 值(undefined, undefined, undefined),
   feishu_inbound: 值(undefined, undefined, undefined), // 飞书入站总入口：新功能，不入包
   script_library: 值(undefined, undefined, undefined), // 话术库：新功能，不入包
+  recording_star: 值(undefined, undefined, undefined), // 录音加精：新功能，不入包
   market_judge: 值(undefined, undefined, undefined), // 从打开时刻起算、市场成员多一步判定，客户亲手开
 });
 

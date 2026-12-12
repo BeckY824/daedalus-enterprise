@@ -60,6 +60,8 @@ const 可写: Record<string, string[]> = {
   // 话术库（2026-12-11）：新建 / 编辑话术、场景改名（script-library/actions.ts → lib/enterprise/script-lib.ts）
   EntScript: ["title", "body", "sceneId", "bizLine"],
   EntScriptScene: ["name"],
+  // 录音加精（2026-12-11）：提名理由、驳回理由由人填（script-library/star-actions.ts → lib/enterprise/recording-star.ts）
+  EntRecordingStar: ["note", "rejectNote"],
   // 企业版沟通标记（2026-10-26）：记项目沟通 / 建档向导一起写，沟通弹窗里选阶段、选客户是否明确回复
   EntFollowUpMark: ["phase", "replied"],
   // 企业版提成（2026-10-26）：projects/commission-actions.ts 的 存项目底价 / 存提成分配
@@ -845,10 +847,25 @@ type 系统事实项 = { 写入方: string[]; 说明: string; 仓库外?: string
 const 系统事实: Record<string, Record<string, 系统事实项>> = {
   // 话术库（2026-12-11，迁移 20261211120000）：lib/enterprise/script-lib.ts 系统写
   EntScript: {
-    sourceKind: { 写入方: ["src/lib/enterprise/script-lib.ts"], 说明: "手写 / 录音：新建时按入口定，用户界面不选（录音加精是下一段）" },
+    sourceKind: { 写入方: ["src/lib/enterprise/script-lib.ts"], 说明: "手写 / 录音：新建时按入口定，用户界面不选（录音加精确认时写）" },
     sourceRecordingId: { 写入方: ["src/lib/enterprise/script-lib.ts"], 说明: "来源录音 id：录音加精时系统写，手写为空" },
     createdById: { 写入方: ["src/lib/enterprise/script-lib.ts"], 说明: "创建人，当前登录账号（不能代别人）" },
     deletedAt: { 写入方: ["src/lib/enterprise/script-lib.ts"], 说明: "删除时系统写的软删时刻" },
+  },
+  // 录音加精（2026-12-11，迁移 20261211130000）：lib/enterprise/recording-star.ts 系统写
+  EntRecordingStar: {
+    attachmentId: { 写入方: ["src/lib/enterprise/recording-star.ts"], 说明: "被提名的录音附件，提名时按所点的录音定" },
+    followUpId: { 写入方: ["src/lib/enterprise/recording-star.ts"], 说明: "录音所在沟通记录，提名时系统带上" },
+    status: { 写入方: ["src/lib/enterprise/recording-star.ts"], 说明: "待确认 / 已确认 / 驳回 / 撤销，随提名、确认、驳回、撤销动作系统改" },
+    nominatorId: { 写入方: ["src/lib/enterprise/recording-star.ts"], 说明: "提名人，提名时记当前登录账号（不能代别人）" },
+    decidedById: { 写入方: ["src/lib/enterprise/recording-star.ts"], 说明: "确认 / 驳回的人，当前登录账号" },
+    decidedAt: { 写入方: ["src/lib/enterprise/recording-star.ts"], 说明: "确认 / 驳回时刻，系统写" },
+    scriptId: { 写入方: ["src/lib/enterprise/recording-star.ts"], 说明: "确认后生成的话术 id，系统写" },
+  },
+  EntRecordingStarVote: {
+    starId: { 写入方: ["src/lib/enterprise/recording-star.ts"], 说明: "这张票属于哪条提名，投票时系统带上" },
+    userId: { 写入方: ["src/lib/enterprise/recording-star.ts"], 说明: "投票人，投票时记当前登录账号（不能代别人）" },
+    roles: { 写入方: ["src/lib/enterprise/recording-star.ts"], 说明: "这张票顶的确认人类别，系统按投票人身份算" },
   },
   EntScriptScene: {
     sortOrder: { 写入方: ["src/lib/enterprise/script-lib.ts"], 说明: "场景顺序，新增时排最后、默认四项按 0–3 补，界面暂不改顺序" },

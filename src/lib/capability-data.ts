@@ -38,6 +38,7 @@ export const 能力表 = {
   场景包: "scene-pack", // 设置 → 开关全览的场景包入口（P2-L3i；新增，现状模式关）
   飞书入站: "feishu-inbound", // 5.1 飞书机器人首通：/api/feishu/events 回调 + /feishu-inbox 待确认列表（新增，用 新功能开着()：没设 = 关）
 
+  录音加精: "recording-star", // 6.3 第三块：沟通录音提名 / 确认进话术库（新增，用 新功能开着()：没设 = 关；话术库也要开）
   话术库: "script-library", // 6.3 组织内教练·话术库：/script-library 页 + 增改删动作 + 左栏入口（新增，用 新功能开着()：没设 = 关，设置页功能开关卡拨）
 
   战前速览: "prebrief", // agent/prebrief.ts、agent/prebrief-actions.ts（新增，授权含它才开；增强层，可关）
@@ -82,7 +83,7 @@ export const 新客户默认关: readonly 能力key[] = Object.freeze([
 ] as 能力key[]);
 
 /** 二阶段新功能（用 新功能开着() 判断、没签字不开）：轻量预设也写 false，开通新客户时不会被预设成开。和 E-771 那五项分开列，不动原件 */
-export const 新功能默认关: readonly 能力key[] = Object.freeze([能力表.查重留痕卡, 能力表.场景引导, 能力表.个人资产导出, 能力表.话术库] as 能力key[]);
+export const 新功能默认关: readonly 能力key[] = Object.freeze([能力表.查重留痕卡, 能力表.场景引导, 能力表.个人资产导出, 能力表.话术库, 能力表.录音加精] as 能力key[]);
 
 /**
  * 「轻量预设」：新客户开通时写进开关的默认值（开通脚本用；c2 没有授权文件、处在「现状能力」，不读它）。
@@ -108,4 +109,5 @@ export const 现状放行新增: readonly 能力key[] = Object.freeze([
   能力表.查重留痕卡,
   能力表.飞书入站,
   能力表.话术库,
+  能力表.录音加精,
 ] as 能力key[]);

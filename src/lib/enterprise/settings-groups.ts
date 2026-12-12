@@ -71,6 +71,7 @@ const 项新位置: ReadonlyArray<[string, { 组: string; 新段: string }]> = [
   ["org.switch.paste", { 组: "people", 新段: "成员与部门" }],
   ["org.switch.feishu_inbound", { 组: "people", 新段: "成员与部门" }],
   ["org.switch.script_library", { 组: "people", 新段: "成员与部门" }],
+  ["org.switch.recording_star", { 组: "people", 新段: "成员与部门" }],
   ["org.sync", { 组: "people", 新段: "飞书通讯录与推送" }],
   ["org.feishu_push", { 组: "people", 新段: "飞书通讯录与推送" }],
   ["org.act.orgsynccard", { 组: "people", 新段: "飞书通讯录与推送" }],
@@ -106,6 +107,7 @@ const 项新位置: ReadonlyArray<[string, { 组: string; 新段: string }]> = [
   ["business.industries", { 组: "biz", 新段: "下拉选项" }],
   ["business.holiday", { 组: "lead", 新段: "线索分配" }],
   ["business.ability_weights", { 组: "biz", 新段: "AI 与录音点评" }],
+  ["business.star_confirmers", { 组: "biz", 新段: "AI 与录音点评" }],
   ["quota", { 组: "lead", 新段: "线索分配" }],
   ["assign", { 组: "lead", 新段: "线索分配" }],
 ];
