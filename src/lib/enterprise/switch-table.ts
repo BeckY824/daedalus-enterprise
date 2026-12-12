@@ -17,7 +17,7 @@ export type 开关键 =
   | "node_advance" | "first_two" | "push_perm" | "record_only" | "hide_nurture"
   | "hold_cap" | "node_timeout" | "record_only_recall" | "tri_state"
   | "feishu_push" | "sync_feishu" | "coach_rec" | "scan_detect" | "repeat_sleep_assign" | "pending_claim_remind" | "market_judge" | "pool_by_line"
-  | "paste_direct_write" | "paste_confirm_first" | "paste_autofill" | "paste_autoadvance" | "feishu_inbound" | "script_library";
+  | "paste_direct_write" | "paste_confirm_first" | "paste_autofill" | "paste_autoadvance" | "feishu_inbound" | "script_library" | "recording_star";
 
 export type 开关组 = "see" | "lead" | "flow" | "pool" | "link" | "paste" | "coach";
 export const 开关组们: readonly { id: 开关组; 名: string }[] = [
@@ -225,6 +225,12 @@ export const 开关表: readonly 开关定义[] = [
     开后果: "打开后，左栏多一项「话术库」，所有成员能看，销售可写自己的话术，销售管理及以上可改全部；场景的增改给销售管理及以上。",
     影响: "全员（看）；销售、销售管理、总管理（写）", when: "立即", 默认: false, 关不问: true,
     off: "关掉以后左栏不再有「话术库」、页面打不开；已写的话术留着，再打开就都在" },
+  // 录音加精（6.3 第三块，12-11）：库里是能力开关键 enterprise.cap.recording-star，没设 = 关；话术库也开着才生效
+  { k: "recording_star", g: "coach", 名: "录音加精", alias: "录音 加精 提名 话术 话术库 确认人 recording-star",
+    what: "开着（且话术库也开着）：沟通记录里的通话录音旁出现「加精」，提名后由确认人确认写成话术进话术库；关着：按钮不出现、提名和确认的动作都拒绝，已提名的留着。",
+    开后果: "打开后，能看到录音的人都能提名，设置里选的确认人确认后生成话术；话术库没开时这项不生效。",
+    影响: "全员（提名）；设置里选的确认人（确认 / 驳回）", when: "立即", 默认: false, 关不问: true,
+    off: "关掉以后录音旁不再有「加精」、待确认页签读不到；已提名和已入库的话术留着，再打开就都在" },
 ];
 
 export const 开关of = Object.fromEntries(开关表.map((s) => [s.k, s])) as Record<开关键, 开关定义>;

@@ -123,16 +123,19 @@ const 成待办 = (t: Prisma.TaskGetPayload<{ include: typeof 待办详情 }>): 
  * 按 key（plan:… / task:…）取详情，只取还没做完的；顺序同轻列表。
  * 稳定排序：加 id 定同一时刻的先后。翻过页（再看到底）时也要加，否则最后一下同一时刻的几条会换位置。
  */
-export async function 取详情(db: Db, keys: readonly string[] | "全部", 稳定排序 = keys !== "全部"): Promise<Pick<计划页, "plans" | "tasks">> {
+export async function 取详情(db: Db, keys: readonly string[] | "全部", 稳定排序 = keys !== "全部", 额外?: Record<string, unknown> | null): Promise<Pick<计划页, "plans" | "tasks">> {
   const 只要 = (前缀: string): { id?: { in: string[] } } => (keys === "全部" ? {} : { id: { in: keys.filter((k) => k.startsWith(前缀)).map((k) => k.slice(前缀.length)) } });
   const 计划条件 = 只要("plan:");
   const 待办条件 = 只要("task:");
   const [plans, tasks] = await Promise.all([
-    计划条件.id?.in.length === 0 ? [] : db.followPlan.findMany({ where: { done: false, ...计划条件 }, orderBy: 稳定排序 ? 计划排序 : 原计划排序, include: 计划详情 }),
-    待办条件.id?.in.length === 0 ? [] : db.task.findMany({ where: { done: false, ...待办条件 }, orderBy: 稳定排序 ? 待办排序 : 原待办排序, include: 待办详情 }),
+    计划条件.id?.in.length === 0 ? [] : db.followPlan.findMany({ where: { done: false, ...计划条件, ...带额外(额外) }, orderBy: 稳定排序 ? 计划排序 : 原计划排序, include: 计划详情 }),
+    待办条件.id?.in.length === 0 ? [] : db.task.findMany({ where: { done: false, ...待办条件, ...带额外(额外) }, orderBy: 稳定排序 ? 待办排序 : 原待办排序, include: 待办详情 }),
   ]);
   return { plans: plans.map(成计划), tasks: tasks.map(成待办) };
 }
+
+/** E-1218：组员只看自己的那一句（team-scope 组员只看自己条件）；没有就不加 */
+const 带额外 = (额外?: Record<string, unknown> | null) => (额外 ? { AND: [额外] } : {});
 
 export type 轻项 = { key: string; 时间: string | null; ownerId: string };
 /**
@@ -141,10 +144,10 @@ export type 轻项 = { key: string; 时间: string | null; ownerId: string };
  */
 type 轻份 = { 全部: 轻项[]; 压好?: { 轻: 轻行[]; 负责人: string[] }; 分好?: Map<string, Record<组, 轻项[]>> };
 
-async function 取轻份(db: Db): Promise<轻份> {
+async function 取轻份(db: Db, 额外?: Record<string, unknown> | null): Promise<轻份> {
   const [轻计划, 轻待办] = await Promise.all([
-    db.followPlan.findMany({ where: { done: false }, orderBy: 计划排序, select: { id: true, plannedAt: true, plannedOn: true, ownerId: true } }),
-    db.task.findMany({ where: { done: false }, orderBy: 待办排序, select: { id: true, dueAt: true, dueOn: true, ownerId: true } }),
+    db.followPlan.findMany({ where: { done: false, ...带额外(额外) }, orderBy: 计划排序, select: { id: true, plannedAt: true, plannedOn: true, ownerId: true } }),
+    db.task.findMany({ where: { done: false, ...带额外(额外) }, orderBy: 待办排序, select: { id: true, dueAt: true, dueOn: true, ownerId: true } }),
   ]);
   return {
     全部: [
@@ -174,8 +177,10 @@ export async function 取计划页(
   每组: readonly number[],
   meId: string,
   共用?: <T>(key: string, 算: () => Promise<T>) => Promise<T>,
+  额外?: Record<string, unknown> | null,
 ): Promise<计划页> {
-  const 份 = 共用 ? await 共用("计划页轻列表", () => 取轻份(db)) : await 取轻份(db);
+  // 带「组员只看自己」的人一定是限定的人，不走共用缓存（缓存只给不限定的人，所有人同一份）
+  const 份 = 共用 && !额外 ? await 共用("计划页轻列表", () => 取轻份(db)) : await 取轻份(db, 额外);
   const { 全部 } = 份;
 
   // 两种看法各挑每组前 N 条。分组只按「今天」变：共用时同一天的分好记在这份上，30 人同一时刻不再各分一遍
@@ -193,8 +198,8 @@ export async function 取计划页(
   }
 
   // 全都要摆（个人版几乎都是）：照原来那样整取，页面拿到的和原来一模一样；翻过页的照分批时的顺序
-  if (要.size === 全部.length) return 取详情(db, "全部", 每组.some((n) => n > 每批));
-  const 详 = await 取详情(db, [...要]);
+  if (要.size === 全部.length) return 取详情(db, "全部", 每组.some((n) => n > 每批), 额外);
+  const 详 = await 取详情(db, [...要], undefined, 额外);
 
   份.压好 ??= (() => {
     const 负责人 = [...new Set(全部.map((x) => x.ownerId))];

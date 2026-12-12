@@ -15,6 +15,7 @@ import fs from "node:fs";
 import path from "node:path";
 
 const 不留草稿: Record<string, string> = {
+  "src/app/(app)/script-library/StarPending.tsx": "待确认录音的话术摘要框（确认人几句话写成话术）和驳回理由框：摘要由录音要点摘出、驳回一句话；录音原处还在，丢了重写；摘要来自带号码的通话，不留在浏览器里",
   "src/app/(app)/customers/[id]/LineWithdrawBox.tsx": "条线总管理撤回转让的理由框：一句话、点撤回就发出去；丢了重写一句，不值得留草稿",
   "src/app/(app)/customers/HandoverLineWithdrawDialog.tsx": "条线总管理撤回交接的理由框：一句话、点撤回就发出去；丢了重写一句，不值得留草稿",
   "src/app/(app)/pool/approvals/ReleaseApprovalView.tsx": "驳回理由框：一句话、点驳回就发出去；丢了重写一句，不值得留草稿",
