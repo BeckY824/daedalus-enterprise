@@ -6,7 +6,7 @@ import { 钉住老签约 } from "@/lib/contract-owner";
 import { 转项目 } from "@/lib/carry-over-db";
 import { 离职交接痕 } from "@/lib/project/carry-tasks";
 import { 看全部 } from "@/lib/team-scope";
-import { 无负责人占位邮箱 } from "@/lib/pool";
+import { 无负责人占位邮箱, 是历史创建人账号, 非历史创建人账号 } from "@/lib/pool";
 import { 停用分拣, 停用的同事 } from "@/lib/offboard-db";
 import { 持有上限起点, 整批核上限 } from "@/lib/project/db";
 import { 查完再写 } from "@/lib/check-then-write";
@@ -105,7 +105,7 @@ export async function 能交接(me: 谁, fromId: string): Promise<boolean> {
   if (!org || 不能处理离职(me, org)) return false;
   if (typeof fromId !== "string" || !fromId) return false;
   const u = await prisma.user.findUnique({ where: { id: fromId }, select: { active: true, email: true } });
-  if (!u || u.active || u.email === 无负责人占位邮箱) return false;
+  if (!u || u.active || u.email === 无负责人占位邮箱 || 是历史创建人账号(u.email)) return false;
   if (能改后台设置(me, org)) return true;
   const m = await prisma.entMember.findUnique({ where: { userId: fromId }, select: { managerId: true } });
   return !!m?.managerId && m.managerId === me.id;
@@ -132,7 +132,7 @@ async function 我管的离职于(me: 谁, org: Awaited<ReturnType<typeof 权限
     : (await prisma.entMember.findMany({ where: { managerId: me.id }, select: { userId: true } })).map((m) => m.userId);
   if (下属 && !下属.length) return [];
   const 们 = await prisma.user.findMany({
-    where: { active: false, email: { not: 无负责人占位邮箱 }, ...(下属 ? { id: { in: 下属 } } : {}) },
+    where: { active: false, email: { not: 无负责人占位邮箱 }, ...非历史创建人账号, ...(下属 ? { id: { in: 下属 } } : {}) },
     select: { id: true },
   });
   return 们.map((u) => u.id);

@@ -4,6 +4,7 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { App, Button, Empty, Input, Modal, Select, Tag } from "antd";
 import { PageHead } from "@/components/ui";
+import { 复制文字, 复制失败文案 } from "@/lib/clipboard";
 import ListSearch from "@/components/ListSearch";
 import { useFormDraft } from "@/components/FormDraft";
 import type { 场景行, 话术行 } from "@/lib/enterprise/script-lib";
@@ -81,10 +82,10 @@ export default function ScriptLibraryView({
           <div className="slib-head" role="row"><span>标题</span><span className="slib-hide-m">场景</span><span className="slib-hide-m">来源</span><span className="slib-hide-m">创建人</span><span className="slib-hide-m">更新时间</span></div>
           {行们.map((r) => (
             <div className="slib-row" role="row" tabIndex={0} key={r.id} onClick={() => 设看(r)} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); 设看(r); } }} data-testid="slib-row">
-              <span className="slib-cell" title={r.title}>{r.title}</span>
+              <span className="slib-cell">{r.title}</span>
               <span className="slib-cell slib-hide-m"><Tag>{r.场景名}</Tag></span>
               <span className="slib-cell slib-hide-m">{r.来源}</span>
-              <span className="slib-cell slib-hide-m" title={r.创建人}>{空(r.创建人)}</span>
+              <span className="slib-cell slib-hide-m">{空(r.创建人)}</span>
               <span className="slib-cell">{时间文(r.updatedAt)}</span>
             </div>
           ))}
@@ -93,7 +94,7 @@ export default function ScriptLibraryView({
 
       <Modal open={!!看} title={看?.title} onCancel={() => 设看(null)} destroyOnHidden
         footer={看 ? [
-          <Button key="copy" onClick={() => void navigator.clipboard?.writeText(看.body).then(() => message.success("已复制"), () => message.error("复制失败，请手动选中复制"))}>复制正文</Button>,
+          <Button key="copy" onClick={() => void 复制文字(看.body).then((ok) => (ok ? message.success("已复制") : message.error(复制失败文案)))}>复制正文</Button>,
           ...(看.能改 ? [<Button key="edit" onClick={() => { 设编({ id: 看.id, title: 看.title, body: 看.body, sceneId: 看.sceneId, bizLine: 看.bizLine }); 设看(null); }}>编辑</Button>, <Button key="del" danger onClick={() => 删(看)}>删除</Button>] : []),
         ] : null}>
         {看 && (<>

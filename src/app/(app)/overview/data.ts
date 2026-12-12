@@ -6,6 +6,7 @@ import { 成员选项, dayjs } from "@/lib/utils";
 import { 公海名打码 } from "@/lib/enterprise/phone-mask";
 import { 带币种, 签约币种, 签约金额, 签约合计 } from "@/lib/money-db";
 import type { 币种合计 } from "@/lib/currency";
+import { 渠道不进分组统计 } from "@/lib/enterprise/channel-main-core";
 
 /**
  * 「数据」页那两个回看视图（本月 / 本年）的数据。
@@ -108,8 +109,8 @@ export async function 加载复盘(from: Date, to: Date, 粒: 粒度, 币: { 想
           pool: { select: { customerId: true } },
           salesOwner: { select: { id: true, name: true, email: true } },
           channelOwner: { select: { id: true, name: true, email: true } },
-          channel: { select: { id: true, name: true } },
-          attributionChannel: { select: { id: true, name: true } },
+          channel: { select: { id: true, name: true, main: { select: { category: true } } } },
+          attributionChannel: { select: { id: true, name: true, main: { select: { category: true } } } },
           attributionCustomer: { select: { id: true, name: true, pool: { select: { customerId: true } } } },
         },
       },
@@ -190,8 +191,9 @@ export async function 加载复盘(from: Date, to: Date, 粒: 粒度, 币: { 想
     明细: Object.fromEntries(明细),
     bySales: 成员agg(签约销售, "—"),
     byChannelOwner: 成员agg(签约渠道负责人, "无渠道负责人"),
-    byChannel: agg((c) => c.customer.channel, "无渠道"),
-    byAttribution: agg((c) => {
+    // 历史渠道（E-1186）不进按渠道的排名；total、未来等不按渠道分组的总数照常含它们
+    byChannel: 按id汇总(contracts.filter((c) => !渠道不进分组统计(c.customer.channel)), (c) => c.customer.channel, "无渠道"),
+    byAttribution: 按id汇总(contracts.filter((c) => !渠道不进分组统计(c.customer.attributionChannel)), (c) => {
       const a = c.customer.attributionCustomer;
       return c.customer.attributionChannel ?? (a ? { id: a.id, name: 公海名打码(a.name, !!a.pool) } : null);
     }, "无归属"),

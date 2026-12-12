@@ -7,6 +7,7 @@
 import { 二次新建挡号码 } from "@/lib/enterprise/repeat-inquiry-v1";
 import { 额度话 } from "@/lib/enterprise/release-cap";
 import { 忽略动作 } from "@/lib/project/profile-suggest";
+import { 所在地继承客户 } from "@/lib/project/profile-rules";
 import { 取恢复回执, 取撤销态, type 恢复回执, type 补画像撤销态 } from "@/lib/project/profile-receipts";
 import { 能往项目记沟通, 核售后回访 } from "@/lib/project/follow-needs-project";
 import { 本人限时可改of, 下一步跟着改of, 改沟通时顺带, 下一步没同步话 } from "@/lib/enterprise/follow-perm";
@@ -122,7 +123,7 @@ function 刷新项目(projectId?: string, customerId?: string) {
 }
 
 /** 要传附件：弹窗里给首条沟通挑了截图 / 附件（11-18）。交了 true 才回一张附件票（lib/enterprise/first-follow-ticket.ts），建好由浏览器凭票接着传 */
-export type 建档向导输入 = { 客户: CustomerInput; 联系人: 向导联系人; 项目: 向导项目; 跟进: 向导跟进; 要传附件?: boolean; /** 建档向导页自己交 true：保存被拦（号码 / 客户名撞上）记的台账行 entry = 建档向导，确认卡「是」要核材料；首页 AI 卡不交 */ 向导页?: true };
+export type 建档向导输入 = { 客户: CustomerInput; 联系人: 向导联系人; 项目: 向导项目; 跟进: 向导跟进; 要传附件?: boolean; /** 首页 AI 线索卡交 true：卡上已让人勾过区域去处，项目所在地没勾就不跟客户国家走（T-0251） */ 卡上已选区域?: true; /** 建档向导页自己交 true：保存被拦（号码 / 客户名撞上）记的台账行 entry = 建档向导，确认卡「是」要核材料；首页 AI 卡不交 */ 向导页?: true };
 
 /**
  * 同一号码 30 天内第二次新建（E-850 v1）：拦下，转新建人直属上级审批（24 小时没处理转总管理）；批准后同一人同一号码 30 天内可重新提交。
@@ -228,6 +229,8 @@ export async function 建档向导(输入: 建档向导输入) {
         if (项目渠道不行) return { ok: false as const, error: 项目渠道不行 === "停用" ? "项目来源这个渠道不存在或已停用，换一个" : 项目渠道不行 };
       }
       if (好.企业) {
+        // 新客户这一屏填了国家 / 省 / 市而项目所在地四格都空：项目所在地跟客户走（12-11 T-0251）
+        if (!input.卡上已选区域) 好.企业.所在地 = 所在地继承客户(好.企业.所在地, input.客户.企业资料) ?? undefined;
         好.企业.项目来源 = 来源;
         // 分配方式记在项目上（11-01 迁移 106）
         if (分配) 好.企业.分配方式名 = 分配.名;

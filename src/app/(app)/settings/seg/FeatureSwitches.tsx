@@ -4,7 +4,7 @@ import { useState, type ReactNode } from "react";
 import { Card, Switch, type SwitchProps } from "antd";
 import { 开关of, 开关后果of, 父关着打不开, type 开关键 } from "@/lib/enterprise/switch-table";
 import { 规则 } from "@/lib/enterprise/rules-table";
-import { 设扫库检测, 设重复咨询沉睡自动分配, 设待认领提醒, 设市场判定 } from "../../leads/assign-actions";
+import { 设扫库检测, 设重复咨询沉睡自动分配, 设待认领提醒, 设市场判定, 设公海按业务线 } from "../../leads/assign-actions";
 import { 设粘贴开关 } from "../paste-switch-actions";
 import type { OrgCtx } from "./org-shared";
 
@@ -20,6 +20,7 @@ const 项们: readonly 项[] = [
   { 键: "scan_detect", 锚: "org.switch.scan_detect", 渲: (p) => <Switch data-set-id="org.switch.scan_detect" {...p} />, testid: "feat-switch-scan-detect", 动作: 设扫库检测 },
   { 键: "repeat_sleep_assign", 锚: "org.switch.repeat_sleep", 渲: (p) => <Switch data-set-id="org.switch.repeat_sleep" {...p} />, testid: "feat-switch-repeat-sleep", 动作: 设重复咨询沉睡自动分配 },
   { 键: "pending_claim_remind", 锚: "org.switch.pending_claim", 渲: (p) => <Switch data-set-id="org.switch.pending_claim" {...p} />, testid: "feat-switch-pending-claim", 动作: 设待认领提醒 },
+  { 键: "pool_by_line", 锚: "org.switch.pool_by_line", 渲: (p) => <Switch data-set-id="org.switch.pool_by_line" {...p} />, testid: "feat-switch-pool-by-line", 动作: 设公海按业务线 },
   // 首页粘贴聊天 4 项 + 飞书消息直写总入口（E-1084，12-08；原「开关总览」里的入口，总览删后补回这里）
   { 键: "paste_direct_write", 锚: "org.switch.paste_direct_write", 渲: (p) => <Switch data-set-id="org.switch.paste_direct_write" {...p} />, testid: "feat-switch-paste-direct-write", 动作: (v) => 设粘贴开关("paste_direct_write", v) },
   { 键: "paste_confirm_first", 锚: "org.switch.paste_confirm_first", 渲: (p) => <Switch data-set-id="org.switch.paste_confirm_first" {...p} />, testid: "feat-switch-paste-confirm-first", 动作: (v) => 设粘贴开关("paste_confirm_first", v) },

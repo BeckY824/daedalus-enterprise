@@ -351,7 +351,9 @@ export default function SettingsView({
     const 对齐 = (行为: ScrollBehavior) => {
       if (目标行?.isConnected) {
         const r = 目标行.getBoundingClientRect();
-        if (r.top < 0 || r.bottom > window.innerHeight) 目标行.scrollIntoView({ block: "center", behavior: "instant" });
+        // 不只在屏外才拉：窄宽下上面的卡晚撑开，目标行会被推到屏下半截（差几百 px 仍「在屏内」），偏离居中超过 1/4 屏高也拉回
+        const 偏 = Math.abs((r.top + r.bottom) / 2 - window.innerHeight / 2);
+        if (r.top < 0 || r.bottom > window.innerHeight || 偏 > window.innerHeight / 4) 目标行.scrollIntoView({ block: "center", behavior: "instant" });
         return;
       }
       const el = 段();
@@ -371,7 +373,7 @@ export default function SettingsView({
         const 找 = () => {
           const el = 段();
           const 行 = el?.querySelector<HTMLElement>(`[data-set-id="${锚}"]`);
-          if (行) { const 块 = 行.closest<HTMLElement>(".org-rule") ?? 行; 目标行 = 块; 块.scrollIntoView({ block: "center", behavior: "instant" }); 闪(块, "set-hit2", 2000); return; }
+          if (行) { const 块 = 行.closest<HTMLElement>(".org-rule") ?? 行; 目标行 = 块; 块.scrollIntoView({ block: "center", behavior: "instant" }); 闪(块, "set-hit2", 2000); [400, 900, 1600].forEach((t) => 隔(t, () => 对齐("instant"))); return; }
           if (++次 < 10) 隔(150, 找);
           else if (el && o.闪) 闪(el, "set-flash", 1600);
         };

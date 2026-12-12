@@ -15,7 +15,7 @@
  * 只查有人名、且人会问「他电话多少」的四张表。商机、合同不查——那不是人。
  */
 import { prisma } from "../prisma";
-import { 负责人显示名, 无负责人占位邮箱 } from "@/lib/pool";
+import { 负责人显示名, 无负责人占位邮箱, 非历史创建人账号 } from "@/lib/pool";
 import { 包含模式, 号码片段, 号码藏着, 整号键们, 客户关键词条件, 客户号码条件, 线索关键词条件, 子表号码联系人SQL } from "@/lib/search-keyword";
 import { 号键SQL } from "@/lib/phone-dedupe";
 import { 渠道启用 } from "@/lib/enterprise/channel-main-core";
@@ -23,6 +23,8 @@ import { 客户显名, 显名列 } from "@/lib/enterprise/customer-title";
 import { 主联系人号码选, 客户电话 } from "@/lib/enterprise/primary-contact-phone";
 import { 公海脱敏, 公海名打码 } from "@/lib/enterprise/phone-mask";
 import { 公海打码文字 } from "@/lib/pool-phone-mask";
+import { 别线公海只给名, 非别线公海客户条件 } from "@/lib/enterprise/pool-line-view";
+import { 公海按线开着 } from "@/lib/enterprise/pool-by-line-switch";
 import { 企业版 } from "@/lib/enterprise/switch";
 
 /** 一张表里的命中 */
@@ -36,6 +38,8 @@ export type 别处命中 = {
 };
 
 const 每表最多 = 5;
+/** 开关「公海按业务线」开着时先多取再按线滤、滤完才留 每表最多 条（别线占满前 5 条会把本线的挤掉，E-494 r10）；关着取数与原来一样 */
+const 开着多取 = 4;
 
 /**
  * 问的是不是一段号码（批次 20a）：只有数字、空格、横杠、括号、+，去掉明写的 +86 / 0086 后至少 4 位数字。
@@ -104,6 +108,11 @@ export async function 名字在别处(名: string, 号: (p: string | null) => st
   const 号中 = 片段 ? await 号码命中的id(片段) : null;
   const 线索条件 = 片段 ? await 线索关键词条件(片段, 法.我) : { OR: [{ name: 名条件 }, { contact: 名条件 }] };
 
+  // 开关开着：已转成别线公海客户的线索不回联系人和电话（同 query_records 线索表）；关着 / 没给问的人 = null，照旧
+  const 非别 = 法.我 ? await 非别线公海客户条件(法.我) : null;
+  const 线索where = 非别 ? { AND: [线索条件, { OR: [{ customerId: null }, { customer: { is: 非别 } }] }] } : 线索条件;
+
+  const 联系人倍数 = 法.我 && (await 公海按线开着()) ? 开着多取 : 1;
   const [渠道, 联系人, 散的, 线索, 成员] = await Promise.all([
     prisma.channel.findMany({
       where: 号中 ? { id: { in: 号中.渠道 } } : { name: 名条件 },
@@ -112,7 +121,7 @@ export async function 名字在别处(名: string, 号: (p: string | null) => st
     }),
     prisma.contact.findMany({
       where: 号中 ? { id: { in: 号中.联系人 } } : { name: 名条件 },
-      take: 每表最多,
+      take: 每表最多 * 联系人倍数,
       select: { name: true, phone: true, position: true, wechat: true, customerId: true, customer: { select: { ...显名列, pool: { select: { customerId: true } } } } },
     }),
     // 从客户上移出、人留着的那些（未归属）。不查的话 AI 会说「库里没有这个人」，其实人在联系人页里
@@ -123,7 +132,7 @@ export async function 名字在别处(名: string, 号: (p: string | null) => st
     }),
     prisma.lead.findMany({
       // 线索有两个人名字段：线索本身的名称（多半是公司）和它的联系人；按号码时比电话（号键）
-      where: 线索条件,
+      where: 线索where,
       take: 每表最多,
       select: { name: true, contact: true, phone: true, status: true },
     }),
@@ -131,13 +140,19 @@ export async function 名字在别处(名: string, 号: (p: string | null) => st
     片段
       ? Promise.resolve([] as { name: string; title: string | null; role: string; active: boolean }[])
       : prisma.user.findMany({
-          where: { name: 名条件, email: { not: 无负责人占位邮箱 } },
+          where: { name: 名条件, email: { not: 无负责人占位邮箱 }, ...非历史创建人账号 },
           take: 每表最多,
           select: { name: true, title: true, role: true, active: true },
         }),
   ]);
 
   const out: 别处命中[] = [];
+  // 开关「公海按业务线」开着：别线公海客户的联系人不回人名、职位、号码，只回客户名（P-公海-21）；关着 / 没给问的人 = 空集，照旧
+  const 别线 = 法.我 ? await 别线公海只给名(法.我, 联系人.map((c) => c.customerId)) : new Set<string>();
+  const 别线客户行 = [...new Map(联系人.filter((c) => 别线.has(c.customerId) && c.customer).map((c) => [c.customerId, c.customer!])).entries()]
+    .map(([id, c]) => ({ id, 姓名: 公海名打码(客户显名(c), true), 归属: "公海" }))
+    .slice(0, 每表最多);
+  if (别线客户行.length) out.push({ 表: "客户", 条数: 别线客户行.length, 记录: 别线客户行, 怎么查: `get_customer（id=…）；别线公海客户只给客户名` });
   if (渠道.length)
     out.push({
       表: "渠道",
@@ -145,13 +160,14 @@ export async function 名字在别处(名: string, 号: (p: string | null) => st
       记录: 渠道.map((c) => ({ 名称: c.name, 电话: 号(c.phone), 渠道负责人: c.channelOwner?.name ?? "未指定", 状态: 渠道启用(c) ? "在用" : "已停用", 备注: c.remark ?? null })),
       怎么查: `list_channels（keyword="${q}"）`,
     });
-  if (联系人.length || 散的.length)
+  const 联系人可给 = 联系人.filter((c) => !别线.has(c.customerId)).slice(0, 每表最多);
+  if (联系人可给.length || 散的.length)
     out.push({
       表: "联系人",
-      条数: 联系人.length + 散的.length,
+      条数: 联系人可给.length + 散的.length,
       记录: [
         // 带上所属客户的 id：人问的多半是「这个人是哪家的、谁在跟」，拿它直接 get_customer（批次 20a 跨联系人查）
-        ...联系人.map((c) => ({ 姓名: c.name, 电话: 公海脱敏(号, !!c.customer?.pool)(c.phone), 职位: c.position ?? null, 微信: !!c.customer?.pool && c.wechat ? 公海打码文字(c.wechat) : c.wechat ?? null, 属于: c.customer ? 公海名打码(客户显名(c.customer), !!c.customer.pool) : null, 客户id: c.customerId })),
+        ...联系人可给.map((c) => ({ 姓名: c.name, 电话: 公海脱敏(号, !!c.customer?.pool)(c.phone), 职位: c.position ?? null, 微信: !!c.customer?.pool && c.wechat ? 公海打码文字(c.wechat) : c.wechat ?? null, 属于: c.customer ? 公海名打码(客户显名(c.customer), !!c.customer.pool) : null, 客户id: c.customerId })),
         ...散的.map((c) => ({
           姓名: c.name, 电话: 号(c.phone), 职位: c.position ?? null, 微信: c.wechat ?? null,
           属于: c.fromCustomerName ? `未归属（原来在${c.fromCustomerName}下面）` : "未归属",
@@ -241,7 +257,7 @@ async function 找客户(词: string, 法: 怎么找) {
   if (!where) return [];
   return prisma.customer.findMany({
     where,
-    take: 每表最多,
+    take: 每表最多 * (法.我 && (await 公海按线开着()) ? 开着多取 : 1),
     orderBy: { lastFollowAt: "desc" },
     // 企业版客户没有电话（E-260）：电话取主联系人的第一个号（客户电话），别的版本照旧客户电话那格
     select: { ...显名列, phone: true, contacts: 主联系人号码选, school: true, grade: true, followStatus: true, salesOwnerId: true, pool: { select: { customerId: true } }, salesOwner: { select: { name: true } } },
@@ -249,20 +265,29 @@ async function 找客户(词: string, 法: 怎么找) {
 }
 
 async function 一轮(词: string, 号: (p: string | null) => string | null, 叫: (v: string) => string, 法: 怎么找): Promise<别处命中[]> {
-  const [客户, 其余] = await Promise.all([找客户(词, 法), 名字在别处(词, 号, 法)]);
+  const [客户全, 其余] = await Promise.all([找客户(词, 法), 名字在别处(词, 号, 法)]);
   const 我 = 法.我;
   const out: 别处命中[] = [];
-  if (客户.length)
+  const 别线 = 我 ? await 别线公海只给名(我, 客户全.filter((c) => c.pool).map((c) => c.id)) : new Set<string>();
+  // 开关开着时 找客户 多取了：可见的留 每表最多 条、别线只给名的另留 每表最多 条（不让别线占满前 5 条挤掉本线）；关着 别线 为空、取数本来就 ≤ 每表最多，原样不动
+  let 可见数 = 0, 别数 = 0;
+  const 客户 = 客户全.filter((c) => (别线.has(c.id) ? ++别数 : ++可见数) <= 每表最多);
+  // 联系人命中的别线客户那一条（名字在别处 给的「客户」条）并进客户这一条，同一位不重复
+  const 联系人带出 = 其余.find((h) => h.表 === "客户");
+  const 其余们 = 其余.filter((h) => h !== 联系人带出);
+  const 已有 = new Set(客户.map((c) => c.id));
+  const 带出记录 = (联系人带出?.记录 ?? []).filter((r) => !已有.has(String(r.id)));
+  if (客户.length || 带出记录.length)
     out.push({
       表: "客户",
-      条数: 客户.length,
-      记录: 客户.map((c) => ({ id: c.id, 姓名: 公海名打码(客户显名(c), !!c.pool), [企业版() ? "主联系人电话" : "电话"]: 公海脱敏(号, !!c.pool)(客户电话(c)), 学校或公司: c.school, 年级或职位: c.grade, 跟进状态: 叫(c.followStatus),
+      条数: 客户.length + 带出记录.length,
+      记录: [...客户.map((c) => 别线.has(c.id) ? { id: c.id, 姓名: 公海名打码(客户显名(c), true), 归属: "公海" } : ({ id: c.id, 姓名: 公海名打码(客户显名(c), !!c.pool), [企业版() ? "主联系人电话" : "电话"]: 公海脱敏(号, !!c.pool)(客户电话(c)), 学校或公司: c.school, 年级或职位: c.grade, 跟进状态: 叫(c.followStatus),
         // 公海里的只写「公海」，不露原负责人（公海页签同样不列）
         负责人: c.pool ? "公海" : 负责人显示名(c.salesOwner.name),
-        ...(我 ? { 归属: c.pool ? "公海" : c.salesOwnerId === 我 ? "我负责的" : "同事或下属负责的" } : {}) })),
+        ...(我 ? { 归属: c.pool ? "公海" : c.salesOwnerId === 我 ? "我负责的" : "同事或下属负责的" } : {}) })), ...带出记录],
       怎么查: `get_customer（id=…）读这一位的完整档案和跟进时间线`,
     });
-  return [...out, ...其余];
+  return [...out, ...其余们];
 }
 
 /**

@@ -1,5 +1,6 @@
 "use server";
 
+import { 别线公海只读 } from "@/lib/enterprise/pool-line-view";
 import { hasVisibleText } from "@/lib/form-validation";
 
 import { 不在了 } from "@/lib/not-there";
@@ -549,6 +550,7 @@ export async function 沟通可选项目(customerId: string, 计划id?: string |
   try {
     if (typeof customerId !== "string" || !customerId) return { ok: false, error: "要记哪位客户？" };
     if (!企业版()) return { ok: true, 项目们: null, 能建项目: false };
+    if (await 别线公海只读(me, customerId)) return { ok: false, error: "这位客户不存在或当前账号无权查看，请刷新确认" };
     const 计划 = typeof 计划id === "string" && 计划id
       ? prisma.followPlan.findFirst({ where: { id: 计划id, customerId }, select: { afterSaleProjectId: true } })
       : Promise.resolve(null);
@@ -571,6 +573,7 @@ export async function 沟通可选项目(customerId: string, 计划id?: string |
 export async function 读同客户上一条(customerId: string, 内容: string): Promise<{ ok: true; 复制: boolean } | { ok: false; error: string }> {
   const me = await requireUser();
   try {
+    if (await 别线公海只读(me, customerId)) return { ok: false, error: "这位客户不存在或当前账号无权查看，请刷新确认" };
     return await 读客户复制上一条(me, customerId, 内容);
   } catch (e) { return 不在了(e); }
 }

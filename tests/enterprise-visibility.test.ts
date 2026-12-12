@@ -31,7 +31,7 @@ vi.mock("@/lib/prisma", async () => {
 });
 
 import { prisma as db, defaultClient as raw } from "@/lib/prisma";
-import { 以谁的身份, 忘掉企业版范围, 组织范围of } from "@/lib/enterprise/visibility";
+import { 以谁的身份, 忘掉企业版范围, 组织范围of, 企业版范围 } from "@/lib/enterprise/visibility";
 import { 建组织 } from "@/lib/enterprise/org-core";
 import { 只读客户, 读的我, 限定条件, 看得到, 只读话, 虚线只读的, 只读错误 } from "@/lib/team-scope";
 import { 规则 } from "@/lib/enterprise/rules";
@@ -204,6 +204,23 @@ describe("规则开着", () => {
     expect(await 作为(经理, () => 只读客户(raw, { salesOwnerId: 小张 }))).toBe("全");
     expect(await 作为(经理, () => 只读客户(raw, { salesOwnerId: 小王 }))).toBe(false);
     expect(await 作为(经理, () => 只读客户(raw, { salesOwnerId: 小张, pool: {} }))).toBe(false);
+  });
+
+  it("速度闸门 B：别人的 / 虚线客户 只含「不在公海、负责人在读不在写」的（查询里先滤，结果集同原来逐行判）", async () => {
+    const 在公海 = await raw.customer.create({ data: { name: "H虚线下属公海的", phone: "13800008888", salesOwnerId: 小张 } });
+    await raw.customerPool.create({ data: { customerId: 在公海.id } });
+    忘掉企业版范围();
+    try {
+      const 限 = await 作为(经理, () => 企业版范围(raw));
+      const 名 = async (ids: ReadonlySet<string> | undefined) => (await raw.customer.findMany({ where: { id: { in: [...(ids ?? [])] } }, orderBy: { name: "asc" } })).map((c) => c.name);
+      // 小张（虚线）和小赵（小张的实线下属）的非公海客户；经理自己、实线下属小王、外人、公海里的都不在
+      expect(await 名(限?.别人的)).toEqual(["C小张的", "D小赵的"]);
+      expect(await 名(限?.虚线客户)).toEqual(["C小张的", "D小赵的"]);
+    } finally {
+      await raw.customerPool.delete({ where: { customerId: 在公海.id } });
+      await raw.customer.delete({ where: { id: 在公海.id } });
+      忘掉企业版范围();
+    }
   });
 
   it("停用的人、不认识的人只看公海", async () => {

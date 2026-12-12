@@ -1,6 +1,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import bcrypt from "bcryptjs";
 import { PrismaClient } from "../src/generated/prisma";
+import { 开周末假日接收 } from "../e2e/receive-open";
 import { ENT_DB, 账号, 读种子, type 种子 } from "./global-setup";
 
 /**
@@ -56,6 +57,7 @@ test.beforeAll(async () => {
     const email = `own-${key}-${后缀}`;
     const u = await db.user.create({ data: { email, name, title: "", role: "SALES", password: hash } });
     await db.entMember.create({ data: { userId: u.id, bizRole, ...extra } });
+    await 开周末假日接收(db, [u.id]); // 周末 / 假日跑也能分给他（e2e/receive-open.ts）
     return { id: u.id, email, name };
   };
   丙 = await 建("c", `项目丙${后缀}`, "sales", { deptId: 销售部, line: "内贸", managerId: 经理.id });

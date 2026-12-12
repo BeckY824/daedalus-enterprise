@@ -57,6 +57,27 @@ export function 项目区域(a: Partial<客户地址> | null | undefined): strin
   return 港澳台.test(省) ? 省 : 格(a?.addrCity);
 }
 
+/**
+ * 项目所在地右栏里「区域」后面跟的那段小字（12-11 T-0251）：地址摘要里和区域同名的段去掉，
+ * 国外 区域 = 国家、摘要 = 国家 + 城市，不去重会写成「印度 · 印度」；国内同理（北京市 · 北京市 …）。去完没剩的再接详细地址
+ */
+export function 项目地址尾(摘要: string, 区域: string, 详细: string | null | undefined): string {
+  const 段 = 摘要.split(" ").map((x) => x.trim()).filter(Boolean).filter((x) => x !== 区域.trim());
+  return [...段, (详细 ?? "").trim()].filter(Boolean).join(" ");
+}
+
+/**
+ * 新建客户同时建项目：项目所在地四格都没填时，跟客户填的国家地区 / 省 / 市走（12-11 T-0251）；
+ * 项目自己填了任何一格都不动（项目所在地是项目自己的，不是客户地址）；客户地址全空也不动
+ */
+export function 所在地继承客户<T extends Partial<客户地址>>(项目所在地: T | null | undefined, 客户: Partial<客户地址> | null | undefined): T | null {
+  const 格 = (x: string | null | undefined) => (x ?? "").trim();
+  const 项目有 = !!(项目所在地 && (格(项目所在地.addrCountry) || 格(项目所在地.addrProvince) || 格(项目所在地.addrCity) || 格(项目所在地.addrDistrict)));
+  const 客户有 = !!(客户 && (格(客户.addrCountry) || 格(客户.addrProvince) || 格(客户.addrCity)));
+  if (项目有 || !客户有) return (项目所在地 ?? null) as T | null;
+  return { ...(项目所在地 ?? {}), addrCountry: 格(客户!.addrCountry) || null, addrProvince: 格(客户!.addrProvince) || null, addrCity: 格(客户!.addrCity) || null, addrDistrict: 格(客户!.addrDistrict) || null } as T;
+}
+
 /** 编辑项目里的级别和所在地（企业版，迁移 093 + 087 的 location）：没传的格 = 不动 */
 export type 项目级别和地址 = { level: string | null } & 客户地址 & { location: string | null };
 export const 地址键 = ["addrCountry", "addrProvince", "addrCity", "addrDistrict"] as const;

@@ -8,7 +8,7 @@ import { 是我放回的公海项目条件 } from "@/lib/project/pool-owner";
 import type { Prisma } from "@/generated/prisma";
 import { bucketOf, 刻度们, type 粒度 } from "./data";
 import { 项目漏斗of, type 漏斗格 } from "./funnel";
-import { 不算补建, 不进统计, 仅记录用的, 历史分析来源, 历史成交无合同的, 留痕不算历史分析, 并条件 } from "@/lib/project/system-created";
+import { 不算补建, 不进统计, 历史分析来源, 历史成交无合同的, 留痕不算历史分析, 并条件 } from "@/lib/project/system-created";
 import { 批次条件, 读批次, 批次参数, 批次下拉项, type 批次筛 } from "@/lib/project/import-batch";
 import { 后售客户片段 } from "@/lib/project/after-sale";
 import { 合计金额, 合计金额列, 按展示金额分组, 展示外币条件, type 带金额的项目 } from "@/lib/project/order-amount";
@@ -16,7 +16,7 @@ import { 后售培育名, 同名们 } from "@/lib/project/stage-dict";
 import { 线索流失细分详, 细分候选行 } from "@/lib/enterprise/lost-split";
 import { 重复线索名们 } from "@/lib/enterprise/cust-status-auto-db";
 import { 隐藏潜客培育开着 } from "@/lib/project/first-node-db";
-import { 统计起算条件 } from "@/lib/enterprise/stats-start";
+import { 在跟口径, 统计起算条件 } from "@/lib/enterprise/stats-start";
 
 /**
  * 企业版只用项目时「数据」页的数（10-26 用户：「「数据」页改成按项目统计」，线索 / 商机 / 订单是项目的三大阶段）。
@@ -237,11 +237,12 @@ export async function 项目现在(本位币: string, 只看?: 只看谁, 批次
   // 统计起算日（T-0220）：建档在起算日前的只留存、不进数；没设 = 不加条件
   const 起算 = await 统计起算条件();
   // 待认领按人怎么算还没定（E-564）：数据页按人排待认领 = false 只在「按人」那几列剔除（阶段分布照算），true 时整个范围都排掉
-  const 排 = 数据页按人排待认领 ? { NOT: 待认领条件() } : undefined;
-  const 范围 = 并条件(谁的, 不进统计, 批, 排, 起算);
+  // 在跟口径（范围 / 在跟 / 领走的历史）只有 stats-start.ts 在跟口径 这一份，名单 ss=1 和复盘「在跟项目」卡同源
+  const 口径 = 在跟口径(数据页按人排待认领);
+  const 范围 = 并条件(谁的, 批, 起算, 口径.范围);
   // 历史分析的项目被人领走、还在推的（领客户时一起带走的进行中项目）：是这个人手上真在跟的，只进阶段 / 节点 / 按人 / 外币（同 持有数、复盘「在跟」），
   // 结局、公海、漏斗、线索瀑布、线索转商机照样不算
-  const 在跟条件 = 并条件(谁的, 批, 起算, { result: null, pooledAt: null, NOT: 数据页按人排待认领 ? [仅记录用的, 待认领条件()] : 仅记录用的 });
+  const 在跟条件 = 并条件(谁的, 批, 起算, 口径.在跟);
   const 键 = ["phase", "node", "result", "currency", "ownerId"] as const;
   // 金额按「合计金额」（订单展示金额，历史成交・无合同记 0）（订单阶段取合同金额 + 合同币种，空才取金额，lib/project/order-amount.ts）合计，币种也是展示币种
   const 数组 = async (where: Prisma.ProjectWhereInput) => (await 按展示金额分组(prisma, where, 键)) as unknown as (分组 & { currency: string; ownerId: string; _sum: { amount: number | null } })[];
@@ -250,7 +251,7 @@ export async function 项目现在(本位币: string, 只看?: 只看谁, 批次
   const 在公海条件 = 并条件(范围, { pooledAt: { not: null } });
   // 线索瀑布：有结局的一组（流失怎么拆见 流失去向们）
   const 结了条件 = 并条件(范围, { result: { not: null } });
-  const 领走的历史条件 = 并条件(在跟条件, { source: 历史分析来源 });
+  const 领走的历史条件 = 并条件(谁的, 批, 起算, 口径.领走的历史);
   // 后售培育拆行（后售行名）：四组要拆的（不在公海、在公海、结了、领走的历史）只多一句——范围 ∪ 领走的历史 里落在 后售那片 的项目，
   // 取回来按同样的五组、同样的键在内存里分组（后售分组），拆后售 从原组里减掉。后售那片只在线索 · 潜客培育这一格、客户名下有交付结清的，条数小；
   // 不按行查库，也不把五句分组数各套一遍（8.5 万客户量级上五句要多 40 ms，一句约 10 ms，tests/perf-85k-data-page.test.ts）

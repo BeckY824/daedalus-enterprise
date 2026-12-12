@@ -2,6 +2,7 @@ import { unstable_rethrow } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { 新功能开着 } from "@/lib/capability";
 import { 能力表 } from "@/lib/capability-data";
+import { 读组织 } from "./org";
 import { 客户总数 } from "@/lib/pool-db";
 import { 数待分配 } from "@/lib/project/list";
 import { 拆已跳过, 全部节点, 已完成, type 引导事实, type 引导身份, type 引导节点id } from "./guide-core";
@@ -25,6 +26,12 @@ export async function 读引导状态(userId: string, 已看过?: boolean): Prom
   }
 }
 
+/** 「把系统配齐」两项（只给系统管理员查）：除自己外还有没有在职成员；除自己外有没有人设过业务角色 */
+async function 读配齐(selfId: string): Promise<{ 有第二成员: boolean; 已设角色: boolean }> {
+  const 他们 = [...(await 读组织()).成员.entries()].filter(([id]) => id !== selfId).map(([, m]) => m);
+  return { 有第二成员: 他们.length > 0, 已设角色: 他们.some((m) => m.角色们.length > 0) };
+}
+
 /**
  * 引导要看的几个数：按身份裁查询（用不到的不查），能并行的并行。
  * 不能分配的不查待分配数；只读的不查客户数 / 项目数。查不出来按「不触发」算（客户数按有客户、项目数 / 待分配数按 0）。
@@ -35,12 +42,13 @@ export async function 读引导事实(me: Parameters<typeof 数待分配>[0], �
     unstable_rethrow(e);
     return 缺;
   };
-  const [客户数, 项目数, 待分配数] = await Promise.all([
+  const [客户数, 项目数, 待分配数, 配齐] = await Promise.all([
     身.只读 ? 1 : 客户总数().catch(吞(1)),
     身.只读 ? 0 : prisma.project.count({ where: { ownerId: me.id, deletedAt: null, phase: { not: "线索" } } }).catch(吞(0)),
     身.能分配 && !身.只读 ? 数待分配(me).then((r) => r?.条数 ?? 0).catch(吞(0)) : 0,
+    身.系统管理员 ? 读配齐(me.id).catch(吞({ 有第二成员: true, 已设角色: true })) : { 有第二成员: true, 已设角色: true },
   ]);
-  return { 客户数, 项目数, 待分配数, 有AI };
+  return { 客户数, 项目数, 待分配数, 有AI, ...配齐 };
 }
 
 /**

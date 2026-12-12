@@ -38,6 +38,50 @@ export type AgentAnswer = Omit<AgentResult, "steps"> & { research?: 背调状态
 export type 会话 = { id: string; title: string; messages: 历史消息[] };
 
 /**
+ * 历史气泡里的裸 JSON（12-11 T-0271）：存下来的回答整段是 JSON（外面可能套 ** 粗体或代码块），或正文里夹着 **{…}** 一段，
+ * 翻历史时原样画出来就是一串花括号。这里只在读历史时转成「键：值」几行（先认 text / answer / reply 等字段当正文）；
+ * 认不出是 JSON 的原样返回，不碰别的文字。库里的原文不改
+ */
+const 正文键 = ["text", "answer", "reply", "message", "content", "回答", "答复", "回复"];
+function 值文(v: unknown): string {
+  if (v == null) return "—";
+  if (typeof v === "string") return v;
+  if (typeof v === "number" || typeof v === "boolean") return String(v);
+  if (Array.isArray(v)) return v.map(值文).join("、");
+  return Object.entries(v as Record<string, unknown>).map(([k, x]) => `${k} ${值文(x)}`).join("，");
+}
+function 摊开(j: unknown, 行: boolean): string | null {
+  if (j === null || typeof j !== "object") return null;
+  if (Array.isArray(j)) return j.length ? j.map((x) => (行 ? "- " : "") + 值文(x)).join(行 ? "\n" : "；") : null;
+  const o = j as Record<string, unknown>;
+  const 键 = 正文键.find((k) => typeof o[k] === "string" && (o[k] as string).trim());
+  if (键 && 行) return o[键] as string;
+  const 项 = Object.entries(o);
+  if (!项.length) return null;
+  return 项.map(([k, v]) => (行 ? `- ${k}：${值文(v)}` : `${k}：${值文(v)}`)).join(行 ? "\n" : "；");
+}
+export function 去裸JSON(text: string): string {
+  const t = text.trim();
+  if (!t) return text;
+  const 去壳 = t.replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, "").replace(/^(\*\*|__)([\s\S]*)\1$/, "$2").trim();
+  if (/^[{[]/.test(去壳)) {
+    try {
+      const 整 = 摊开(JSON.parse(去壳), true);
+      if (整) return 整;
+    } catch {
+      /* 不是整段 JSON：往下看有没有夹在正文里的 */
+    }
+  }
+  return text.replace(/(\*\*|__)(\{[^{}]*\})\1/g, (原, _粗, 段: string) => {
+    try {
+      return 摊开(JSON.parse(段), false) ?? 原;
+    } catch {
+      return 原;
+    }
+  });
+}
+
+/**
  * 把库里读回来的消息摊成这一屏的「轮」。
  *
  * 一轮 = 一条 user + 紧跟着的一条 assistant。turn 的 id 直接用那条 user 消息的 id，
@@ -66,11 +110,11 @@ export function 历史成屏(messages: 历史消息[]): { turns: Turn[]; jobs: {
       key: `home:${u.id}`,
       value: {
         steps: 认步骤(a.steps),
-        text: a.text,
+        text: 去裸JSON(a.text),
         ms: a.ms ?? undefined,
         research,
         answer: {
-          text: a.text,
+          text: 去裸JSON(a.text),
           records: refs.records ?? [],
           customers: refs.customers ?? [],
           proposals: [],
