@@ -649,7 +649,10 @@ export async function 改(tx: Tx, e: 实体, id: string, 改动: 值表, 现值:
     for (const k of 客户新列) {
       if (!有(k)) continue;
       // 1213A-B4（审查 M2）：再导入不盖锁定的分配方式（公海捞取 / 个人自持 / 人工锁定，标记有值也算）；撤回、恢复照原样写回，不看锁
-      if (k === "assignWay" && !批?.撤回导入 && !批?.还原写 && (await 分配方式被锁(tx, id, 现值.assignWay))) continue;
+      if (k === "assignWay" && !批?.撤回导入 && !批?.还原写 && (await 分配方式被锁(tx, id, 现值.assignWay))) {
+        delete 改动[k]; // 没写就别记进导入记录：记了的话撤回以为写过（整行撤不回），撤了再恢复还会把锁定的值盖掉
+        continue;
+      }
       data[k] = 串(改动[k]);
     }
     if (有("channelId")) Object.assign(data, await 渠道格(tx, 串(改动.channelId)));

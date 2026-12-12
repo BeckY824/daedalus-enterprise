@@ -212,6 +212,32 @@ describe("导入", () => {
     expect(await 按名("再导客户丁")).toBe("暂不分配");
   });
 
+  it("审后修 1：遇锁没写的不记进导入记录，同一行别的格照样撤得回；撤回再恢复不盖锁定的值", async () => {
+    const 头 = ["记录ID", "客户名称", "手机号码", "客户负责人", "分配方式", "备注"];
+    const 行 = (方式: string, 备注: string) => 表("客户.xlsx", "customer", 头, [["C1", "锁行客户甲", "13800000041", "张伟", 方式, 备注], ["C2", "锁行客户乙", "13800000042", "张伟", 方式, 备注]]);
+    await 导([行("指定分配", "旧备注")]);
+    const 客 = (n: string) => raw.customer.findFirstOrThrow({ where: { name: n } });
+    await raw.customer.update({ where: { id: (await 客("锁行客户甲")).id }, data: { assignLock: "人工锁定" } });
+    await raw.customer.update({ where: { id: (await 客("锁行客户乙")).id }, data: { assignWay: "公海捞取" } }); // 老数据没标记
+    const 批 = await 导([行("暂不分配", "新备注")]);
+    expect((await 客("锁行客户甲")).remark).toBe("新备注");
+    expect(await 撤回一批(批, 我)).toMatchObject({ 完了: true, 留下数: 0 });
+    expect((await 客("锁行客户甲")).remark).toBe("旧备注");
+    await 恢复一批(批, 我);
+    for (const [n, 值] of [["锁行客户甲", "指定分配"], ["锁行客户乙", "公海捞取"]] as const) expect(await 客(n)).toMatchObject({ remark: "新备注", assignWay: 值 });
+  });
+
+  it("审后修 2：导入改过分配方式、之后从公海领走（公海捞取、没标记）的，撤回不盖回旧值", async () => {
+    const 头 = ["记录ID", "客户名称", "手机号码", "客户负责人", "分配方式"];
+    const 行 = (方式: string) => 表("客户.xlsx", "customer", 头, [["C1", "领走客户", "13800000051", "张伟", 方式]]);
+    await 导([行("指定分配")]);
+    const 批 = await 导([行("暂不分配")]);
+    expect(await 按名("领走客户")).toBe("暂不分配");
+    await raw.customer.updateMany({ where: { name: "领走客户" }, data: { assignWay: "公海捞取" } });
+    await 撤回一批(批, 我);
+    expect(await 按名("领走客户")).toBe("公海捞取");
+  });
+
   it("撤回只导项目的那一批：客户按剩下的项目重算；恢复回来再重算", async () => {
     const 头 = ["记录ID", "客户名称", "手机号码", "客户负责人"];
     await 导([表("客户.xlsx", "customer", 头, [["C1", "撤回客户甲", "13800000011", "张伟"]])]);
