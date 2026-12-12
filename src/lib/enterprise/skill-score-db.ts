@@ -238,7 +238,7 @@ export type 矩阵行 = {
 };
 export type 矩阵数据 = { 月: string; /** 注入时钟算出的「现在这个月」 */ 现月: string; 当月: boolean; 只看自己: boolean; 视图中: boolean; 行们: 矩阵行[]; 参与方: 参与方; 比例: { 上级: number; 自评: number } };
 
-type 分行 = { id: string; subjectId: string; party: string; raterId: string; cognition: number; expertise: number; relationship: number; negotiation: number; execution: number; revision: number; ratedAt: Date; weightSource: string; weightVersion: number; weights: string; parties: string; createdAt: Date };
+type 分行 = { id: string; subjectId: string; party: string; raterId: string; cognition: number; expertise: number; relationship: number; negotiation: number; execution: number; revision: number; ratedAt: Date; weightSource: string; weightVersion: number; weights: string; parties: string; createdAt: Date; updatedAt: Date };
 const 五项of = (r: 分行): 五项分 => ({ cognition: r.cognition, expertise: r.expertise, relationship: r.relationship, negotiation: r.negotiation, execution: r.execution });
 function 读快照权重(r: 分行): 选用套 | null {
   try {
@@ -282,7 +282,7 @@ export async function 读能力矩阵(me: { id: string; role?: string | null; na
   const 行们: 矩阵行[] = 人们.map(({ id, 来源 }) => {
     const 本月 = (分们.get(id) ?? []).slice().sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime() || a.id.localeCompare(b.id));
     const 锁 = 本月[0] ? 读快照权重(本月[0]) : null;
-    const 最后 = 本月.slice().sort((a, b) => b.ratedAt.getTime() - a.ratedAt.getTime())[0];
+    const 最后 = 本月.slice().sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime() || b.ratedAt.getTime() - a.ratedAt.getTime() || b.id.localeCompare(a.id))[0]; // 最后写的那一行：库里的更新时刻为准（ratedAt 是注入时钟，可能相同）
     const 套 = 锁 ?? 选用权重(存档, id);
     const 行参 = (最后 && 读快照参与方(最后)) || 参;
     const 本人 = id === me.id;
