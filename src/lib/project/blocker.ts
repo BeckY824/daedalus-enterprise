@@ -25,7 +25,7 @@ import { 看全部 } from "../team-scope";
 import { getSetting, setSetting } from "../settings";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 视图中跳过 } from "@/lib/enterprise/view-as";
-import { 读组织, 直属上级of, 全部下级, 拆角色, type 组织 } from "@/lib/enterprise/org";
+import { 读组织, 直属上级of, 全部下级, 实线下属, 虚线下属, 拆角色, type 组织 } from "@/lib/enterprise/org";
 import type { 业务角色 } from "@/lib/sync/dept-policy";
 import { 公海名打码, 在公海的客户们 } from "@/lib/enterprise/phone-mask";
 import { 原负责人回避, 项目回避人, 不回避条件 } from "./pool-owner";
@@ -301,6 +301,19 @@ export function 我的下属们(org: 组织 | null, 我: string): Set<string> {
   return 读;
 }
 
+/**
+ * 认领、点完成（写）认的下属：原口径（实线整条链 + 虚线下属和他们的实线下属，虚线也按业务线滤），**不含混合链新增的人**。
+ * E-1228 只改看：看得到卡点 和 认领 / 完成 原来共用 我的下属们，现在拆开——混合链上的人名下的卡点看得到，但认领 / 完成仍按原范围，不放大
+ */
+export function 我的下属们_改(org: 组织 | null, 我: string): Set<string> {
+  if (!org || !org.成员.has(我)) return new Set();
+  const 线上 = (x: string) => 业务线放行(org, 我, { ownerId: x });
+  const 读 = new Set([...实线下属(org, 我)].filter(线上));
+  for (const d of 虚线下属(org, 我)) for (const x of [d, ...实线下属(org, d)]) if (线上(x)) 读.add(x);
+  读.delete(我);
+  return 读;
+}
+
 /** 「只看自己」时的查询条件，和 看得到卡点 一个意思（含 C-01：我是历史负责人、还在公海里的项目整条剔掉） */
 async function 自己的条件(我: string, org: 组织 | null): Promise<Prisma.EntBlockerWhereInput> {
   const 下属们 = [...我的下属们(org, 我)];
@@ -421,7 +434,7 @@ export async function 认领卡点(me: 谁, blockerId: string): Promise<卡点�
   if (!权.能写) return 只读of(org, me);
   return 查完再写((tx) => 看全部(async () => {
     const b = await 拿卡点(tx, blockerId);
-    if (!b || !看得到卡点(me.id, 权, await 相关人(tx, b), 我的下属们(org, me.id))) return 不在了;
+    if (!b || !看得到卡点(me.id, 权, await 相关人(tx, b), 我的下属们_改(org, me.id))) return 不在了;
     if (b.status === "已解决") return { ok: false as const, error: "这个卡点已经解决了，不能再认领" };
     if (b.claims.some((c) => c.userId === me.id)) return { ok: false as const, error: "你已经认领了" };
     await tx.entBlockerClaim.create({ data: { blockerId: b.id, userId: me.id } });
@@ -445,7 +458,7 @@ export async function 完成卡点(
   if (!权.能写) return 只读of(org, me);
   return 查完再写((tx) => 看全部(async () => {
     const b = await 拿卡点(tx, blockerId);
-    if (!b || !看得到卡点(me.id, 权, await 相关人(tx, b), 我的下属们(org, me.id))) return 不在了;
+    if (!b || !看得到卡点(me.id, 权, await 相关人(tx, b), 我的下属们_改(org, me.id))) return 不在了;
     if (b.status === "已解决") return { ok: false as const, error: "这个卡点已经解决了" };
     const 我的 = b.claims.find((c) => c.userId === me.id);
     if (!我的) return { ok: false as const, error: "你没认领这个卡点" };
