@@ -51,7 +51,7 @@ import { 读客户复制上一条 } from "@/lib/enterprise/copy-hint";
 import { 客户状态自动, 跟着项目重算 } from "@/lib/enterprise/cust-status-auto-db";
 import { 带待办勾 } from "@/lib/project/carry-tasks";
 import { 勾已开票 } from "@/lib/project/invoiced";
-import { 填结算, 确认结算, 撤销确认结算, type 结算填入 } from "@/lib/project/settle-write";
+import { 填结算, 确认结算, 撤销确认结算, 改已开票金额, type 结算填入 } from "@/lib/project/settle-write";
 import { 清看到的 } from "@/lib/project/settle-view";
 import { 标提成已线下结清, 判待判定提成, type 判定选择 } from "@/lib/project/commission-offline";
 import { 切金额待核 } from "@/lib/project/amount-pending";
@@ -1748,6 +1748,16 @@ export async function 填项目结算(projectId: string, 填: 结算填入) {
     const me = await requireUser();
     // 页面必须带「打开时看到的」：没带 = 当对不上（防旧页面、脚本绕过去盖掉别人刚改的），由 填结算 回「填数对不上话」
     const r = await 填结算({ ...me, name: me.name }, String(projectId ?? ""), { ...填, 看到的: 填?.看到的 ?? ({ 结算金额: Number.NaN } as never) });
+    if (r.ok && r.变了) { 刷新项目(projectId, r.customerId); revalidatePath("/invoicing"); }
+    return r.ok ? { ok: true as const, 变了: r.变了, 状态: r.状态 } : r;
+  } catch (e) { return 不在了(e); }
+}
+
+/** 确认之后改已开票金额（只动这一格，不动确认状态和提成）：看到的 = 页面此刻显示的已开票金额、结算金额，对不上就拒 */
+export async function 改项目已开票金额(projectId: string, 新值: number | null, 看到的: { 已开票金额: number | null; 结算金额: number | null }) {
+  try {
+    const me = await requireUser();
+    const r = await 改已开票金额({ ...me, name: me.name }, String(projectId ?? ""), typeof 新值 === "number" ? 新值 : 新值 === null ? null : Number.NaN, 看到的 ?? ({ 已开票金额: Number.NaN } as never));
     if (r.ok && r.变了) { 刷新项目(projectId, r.customerId); revalidatePath("/invoicing"); }
     return r.ok ? { ok: true as const, 变了: r.变了, 状态: r.状态 } : r;
   } catch (e) { return 不在了(e); }

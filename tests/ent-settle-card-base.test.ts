@@ -40,3 +40,13 @@ describe("结算格of 异常状态", () => {
     expect((await 结算格of({} as never, null, { ...行, result: null }, () => null, false, 假库(null)))?.能填).toBe(true);
   });
 });
+
+describe("结算格of 开票%只算已确认的结算金额", () => {
+  it("待确认 = null（界面「—」）；已确认才有数；已确认但金额空 = null", async () => {
+    const 带开票 = { ...行, settleAmount: 200, invoicedAmount: 100 };
+    expect((await 结算格of({} as never, null, { ...带开票, settleStatus: "待确认" }, () => null, false, 假库(null)))?.开票比).toBeNull();
+    expect((await 结算格of({} as never, null, { ...带开票, settleStatus: null }, () => null, false, 假库(null)))?.开票比).toBeNull();
+    expect((await 结算格of({} as never, null, { ...带开票, settleStatus: "已确认" }, () => null, false, 假库(null)))?.开票比).toBe(50);
+    expect((await 结算格of({} as never, null, { ...带开票, settleStatus: "已确认", settleAmount: null }, () => null, false, 假库(null)))?.开票比).toBeNull();
+  });
+});

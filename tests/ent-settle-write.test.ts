@@ -21,11 +21,11 @@ import { 规则 } from "@/lib/enterprise/rules";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 可标已开票键, 权限组织 } from "@/lib/enterprise/org";
 import { 写能力开关, 清能力缓存 } from "@/lib/capability-store";
-import { 填结算, 确认结算, 撤销确认结算, 确认后能直接改, 读结算底价 } from "@/lib/project/settle-write";
+import { 填结算, 确认结算, 撤销确认结算, 改已开票金额, 确认后能直接改, 读结算底价 } from "@/lib/project/settle-write";
 import {
   结算关着话, 不能填结算话, 不能撤销结算话, 不是订单话, 异常项目话, 已确认不能填话, 没填不能确认话, 没确认不能撤销话, 撤销要原因话, 币种必填话,
   金额零话, 金额负数话, 小数位话, 提成已固定不能改底价话, 上线前已固定不能撤话, 订单预计金额只读话, 订单底价由财务话, 结算已确认不能合并, 没固定原因,
-  结算历史文, 结算动作们, 确认数对不上话, 撤销确认对不上话, 退回已更正提成动作,
+  结算历史文, 结算动作们, 没确认不能改开票话, 填数对不上话, 确认数对不上话, 撤销确认对不上话, 退回已更正提成动作,
 } from "@/lib/project/settle-words";
 import { 存项目底价, 读项目提成, 能看提成, 节点变了的提成, 提醒补底价, 补底价键, 分到人补底价提醒, 固定实际提成 } from "@/lib/project/commission-db";
 import { 改项目 } from "@/lib/project/db";
@@ -523,7 +523,7 @@ describe("五、留痕文字、动作名登记", () => {
     expect(结算历史文({ action: "settle-fill", detail: "坏的" }, 叫).文).toBe("填结算（待确认）");
   });
 
-  it("四个动作名都在操作日志的叫法和颜色表里、历史变更按它们列", async () => {
+  it("各结算动作名都在操作日志的叫法和颜色表里、历史变更按它们列", async () => {
     const fs = await import("node:fs");
     const tab = fs.readFileSync(new URL("../src/app/(app)/settings/AuditTab.tsx", import.meta.url), "utf8");
     for (const a of 结算动作们) expect(tab, a).toContain(`"${a}"`);
@@ -864,5 +864,93 @@ describe("八、67C 第三轮审后修", () => {
       expect(k.底价, u.name).toBe(false);
       expect([u.name, k.金额, r.ok], "金额可见；入口只有教练进得去（销管 / 没设角色在公海项目上进不了客户页项目区）").toEqual([u.name, true, u === 教练]);
     }
+  });
+});
+
+describe("九、确认后改已开票金额（1213A 67 审后修 1）", () => {
+  const 改 = (u: 人, 新: number | null, 看?: { 已开票金额: number | null; 结算金额: number | null } | null, 分 = 10) =>
+    以(u, () => 改已开票金额(u, 项目id, 新, 看 === null ? undefined : (看 ?? { 已开票金额: null, 结算金额: 110000 }), 时(分)));
+  const 确认好 = async () => { await 填(财务); await 确认(财务); };
+
+  it("已确认后财务改成功：只动已开票金额，状态 / 确认人 / 确认时刻 / 结算金额 / 提成都不变；留痕写旧值新值", async () => {
+    await prisma.entCommission.create({ data: { projectId: 项目id, basePrice: 80000, basePriceCurrency: "CNY" } });
+    await 填(财务); await 确认(财务);
+    const 前 = await 读项目(), 提成前 = await 读提成();
+    expect(提成前?.fixedAt).not.toBeNull();
+    expect(await 改(财务, 30000)).toMatchObject({ ok: true, 变了: true, 状态: "已确认", name: "编造订单一" });
+    expect(await 读项目()).toEqual({ ...前, invoicedAmount: 30000 });
+    expect(await 读提成()).toEqual(提成前);
+    const 痕 = await 日志(["settle-invoiced"]);
+    expect(痕).toHaveLength(1);
+    expect(痕[0]).toMatchObject({ userId: 财务.id, userName: "测试财务甲" });
+    expect(JSON.parse(痕[0].detail!)).toMatchObject({ 改前: { 已开票金额: null }, 改后: { 已开票金额: 30000 }, 负责人: 销售.id });
+    // 分次开票：再改一次，看到的是上一次的值；同值 = 没变、不重复留痕；null 清空
+    expect(await 改(财务, 50000, { 已开票金额: 30000, 结算金额: 110000 }, 11)).toMatchObject({ ok: true, 变了: true });
+    expect(await 改(财务, 50000, { 已开票金额: 50000, 结算金额: 110000 }, 12)).toMatchObject({ ok: true, 变了: false });
+    expect(await 日志(["settle-invoiced"])).toHaveLength(2);
+    expect(await 改(管, null, { 已开票金额: 50000, 结算金额: 110000 }, 13)).toMatchObject({ ok: true, 变了: true });
+    expect((await 读项目()).invoicedAmount).toBeNull();
+    expect((await 读项目()).settleStatus).toBe("已确认");
+    // 日志也在「结算动作们」里：历史变更按它列
+    expect([...结算动作们]).toContain("settle-invoiced");
+  });
+
+  it("历史迁移直接确认的（确认人空、已开票金额空）、提成上线前已固定的：照样能填已开票金额，状态和提成不动，撤销仍被拒", async () => {
+    await prisma.project.update({ where: { id: 项目id }, data: { settleAmount: 100000, settleCurrency: "CNY", settleStatus: "已确认", settleSource: "历史迁移", settleConfirmedAt: 时(-50) } });
+    await prisma.entCommission.create({ data: { projectId: 项目id, basePrice: 80000, fixedAt: 时(-100), fixedDeal: 100000, fixedBase: 80000, fixedRateBase: 2, fixedRatePremium: 30, fixedTotal: 9000 } });
+    const 前 = await 读项目(), 提成前 = await 读提成();
+    expect(await 改(财务, 40000, { 已开票金额: null, 结算金额: 100000 })).toMatchObject({ ok: true, 变了: true, 状态: "已确认" });
+    expect(await 读项目()).toEqual({ ...前, invoicedAmount: 40000 });
+    expect(await 读提成()).toEqual(提成前);
+    expect(await 撤销(管)).toEqual({ ok: false, error: 上线前已固定不能撤话 });
+  });
+
+  it("销售、销管、条线、教练、只读、没设角色都拒（话 = 不能填结算话），库里不动、没有留痕", async () => {
+    await 确认好();
+    for (const u of [销售, 销管, 条线, 只读, 教练, 无角色]) expect(await 改(u, 1000), u.name).toEqual({ ok: false, error: 不能填结算话 });
+    expect((await 读项目()).invoicedAmount).toBeNull();
+    expect(await 日志(["settle-invoiced"])).toHaveLength(0);
+  });
+
+  it("旧页面的数被拒（别人刚改过已开票金额或结算金额）；看到的格式不对也拒；库里不动", async () => {
+    await 确认好();
+    await 改(财务, 30000);
+    expect(await 改(财务, 40000, { 已开票金额: null, 结算金额: 110000 })).toEqual({ ok: false, error: 填数对不上话 });
+    expect(await 改(财务, 40000, { 已开票金额: 30000, 结算金额: 99 })).toEqual({ ok: false, error: 填数对不上话 });
+    expect(await 以(财务, () => 改已开票金额(财务, 项目id, 40000, { 已开票金额: Number.NaN, 结算金额: 110000 }, 时(11)))).toEqual({ ok: false, error: 填数对不上话 });
+    expect(await 以(财务, () => 改已开票金额(财务, 项目id, 40000, "坏的" as never, 时(11)))).toEqual({ ok: false, error: 填数对不上话 });
+    expect((await 读项目()).invoicedAmount).toBe(30000);
+    expect(await 日志(["settle-invoiced"])).toHaveLength(1);
+  });
+
+  it("开关关着拒；没确认的（没填 / 待确认）拒并指去「填结算」；负数 / 0 / 三位小数 / 非数字拒", async () => {
+    expect(await 改(财务, 1000, null)).toEqual({ ok: false, error: 没确认不能改开票话 });
+    await 填(财务);
+    expect(await 改(财务, 1000, null)).toEqual({ ok: false, error: 没确认不能改开票话 });
+    await 确认(财务);
+    expect(await 改(财务, -1, null)).toEqual({ ok: false, error: 金额负数话("已开票金额") });
+    expect(await 改(财务, 0, null)).toEqual({ ok: false, error: 金额零话("已开票金额") });
+    expect(await 改(财务, 1.005, null)).toEqual({ ok: false, error: 小数位话("已开票金额") });
+    expect((await 改(财务, Number.NaN, null)).ok).toBe(false);
+    await 开(false);
+    expect(await 改(财务, 1000, null)).toEqual({ ok: false, error: 结算关着话 });
+    await 开(true);
+    expect((await 读项目()).invoicedAmount).toBeNull();
+    expect(await 日志(["settle-invoiced"])).toHaveLength(0);
+  });
+
+  it("异常状态 / 非订单阶段的项目拒", async () => {
+    await 确认好();
+    await prisma.project.update({ where: { id: 项目id }, data: { result: "异常状态" } });
+    expect(await 改(财务, 1000, null)).toEqual({ ok: false, error: 异常项目话 });
+    await prisma.project.update({ where: { id: 项目id }, data: { result: null, phase: "商机", node: "方案敲定" } });
+    expect(await 改(财务, 1000, null)).toEqual({ ok: false, error: 不是订单话 });
+  });
+
+  it("历史变更里的文字：有看钱的权限才写金额；动作名在操作日志叫法表里", async () => {
+    const 叫 = () => "某人";
+    const d = JSON.stringify({ 改前: { 已开票金额: 1000 }, 改后: { 已开票金额: 3000 }, 负责人: "x" });
+    expect(结算历史文({ action: "settle-invoiced", detail: d }, 叫, { 金额: true, 底价: false })).toMatchObject({ 文: "改已开票金额", 因: ["已开票金额 1,000 → 3,000", "负责人 某人"] });
+    expect(结算历史文({ action: "settle-invoiced", detail: d }, 叫).因).toEqual(["负责人 某人"]);
   });
 });

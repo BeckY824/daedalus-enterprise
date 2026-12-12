@@ -37,6 +37,9 @@ export function 开票百分比(已开票: number | null | undefined, 结算: nu
   return Math.round((已开票 / 结算) * 1000) / 10;
 }
 
+/** 开票%用的分母：只认已确认的结算金额；待确认 / 没填 = null（开票%显示「—」，不拿还会改的数算百分比） */
+export const 开票比分母 = (p: { settleStatus?: string | null; settleAmount?: number | null }): number | null => (p.settleStatus === "已确认" ? (p.settleAmount ?? null) : null);
+
 /** 开票%的显示字：「45.5%」；空 = 「—」 */
 export const 开票比字 = (n: number | null | undefined): string => (n == null ? "—" : `${n.toLocaleString("en-US", { maximumFractionDigits: 1 })}%`);
 

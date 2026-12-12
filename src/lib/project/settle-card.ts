@@ -9,7 +9,7 @@ import { 能填结算, 能撤销结算确认, type 谁 } from "@/lib/enterprise/
 import type { 组织 } from "@/lib/enterprise/org-core";
 import { 结算开着 } from "./settle-switch";
 import { 读结算底价 } from "./settle-write";
-import { 开票百分比, type 结算格 } from "./settle-view";
+import { 开票百分比, 开票比分母, type 结算格 } from "./settle-view";
 
 export type 结算源行 = {
   id: string; phase: string; currency: string; contractCurrency: string | null;
@@ -45,7 +45,7 @@ export async function 结算格of(
     确认于: 状态 === "已确认" && p.settleConfirmedAt ? p.settleConfirmedAt.toISOString() : null,
     已开票金额: p.invoicedAmount,
     已开票币种,
-    开票比: 开票百分比(p.invoicedAmount, p.settleAmount, 已开票币种, p.settleCurrency),
+    开票比: 开票百分比(p.invoicedAmount, 开票比分母(p), 已开票币种, p.settleCurrency),
     底价,
     // 异常状态的项目不摆填结算 / 确认 / 补底价
     能填: 订单 && 能填 && !异常,

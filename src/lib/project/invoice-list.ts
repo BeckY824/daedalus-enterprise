@@ -114,7 +114,7 @@ export async function 读开票页(
       skip: (页 - 1) * 每页,
       take: 每页,
       // 只取这几样：不整行取出来再在界面藏（沟通、提成、联系人、负责人一概不取）
-      select: { id: true, name: true, currency: true, contractAmount: true, contractCurrency: true, brokerFee: true, otherFee: true, invoiceAmountOverride: true, invoiced: true, invoicedAt: true, settleAmount: true, settleCurrency: true, invoicedAmount: true, customer: { select: { ...显名列, pool: { select: { customerId: true } } } } },
+      select: { id: true, name: true, currency: true, contractAmount: true, contractCurrency: true, brokerFee: true, otherFee: true, invoiceAmountOverride: true, invoiced: true, invoicedAt: true, settleAmount: true, settleCurrency: true, settleStatus: true, invoicedAmount: true, customer: { select: { ...显名列, pool: { select: { customerId: true } } } } },
     }),
   ]));
   const 行 = 取.map((p): 开票行 => {
@@ -132,7 +132,7 @@ export async function 读开票页(
       币种: 可开票币种(p),
       已开票: p.invoiced,
       取消不给: p.invoiced ? 取消已开票不给(me, org, p.invoicedAt, 现在, 已开票撤回天数) : null,
-      ...(开 ? { 开票: { 已开票金额: p.invoicedAmount ?? null, 已开票币种: 可开票币种(p), 开票比: 开票百分比(p.invoicedAmount, p.settleAmount, 可开票币种(p), p.settleCurrency) } } : {}),
+      ...(开 ? { 开票: { 已开票金额: p.invoicedAmount ?? null, 已开票币种: 可开票币种(p), 开票比: 开票百分比(p.invoicedAmount, 开票比分母(p), 可开票币种(p), p.settleCurrency) } } : {}),
     };
   });
   return { ok: true, 行, 总数, 页, 每页, 能勾: 能标已开票(me, org), ...(开 ? { 有开票金额列: true as const } : {}) };

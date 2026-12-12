@@ -1125,9 +1125,11 @@ async function 对照(tx: Tx, 现: 现场, w: 待写, ref: 引用行): Promise<�
   const 批: 改的批 = { 批次Id: 现.批次Id, 补培育: !!现.补培育, 操作人: 现.操作人 };
   // 「财务管理」开着：订单阶段项目的预计成交金额只读（金额第一刀 E-1250 回 2），导入也不改它：这一格跳过、其余格照常，原因进「没写进去的」明细。
   // 真正拦在 project-target.ts 改项目（兜底）；这里先判好才能写说明、也才能把「上次已写」留在旧值：不然关开关后同一个值再导进来会被当成没变而永远写不进
-  if (w.实体 === "opportunity" && "amount" in 改动 && (await 是项目(tx, ref.targetId)) && (await 订单金额锁住(tx, ref.targetId))) {
+  // 「冲」里的金额也算：我们改过金额、原系统也改了 = 本该记冲突，但金额这一格我们不写（锁着），记了冲突点「采用原系统」也写不进，指纹又对不上，下次同内容再导又记一笔，循环
+  if (w.实体 === "opportunity" && ("amount" in 改动 || "amount" in 冲) && (await 是项目(tx, ref.targetId)) && (await 订单金额锁住(tx, ref.targetId))) {
     delete 改动.amount;
     delete before.amount;
+    delete 冲.amount;
     if ("amount" in 上次) 新上次.amount = 上次.amount;
     else delete 新上次.amount;
     await 记没写的格(tx, 现.批次Id, w, 导入订单金额已锁话);

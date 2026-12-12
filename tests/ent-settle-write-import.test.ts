@@ -79,22 +79,61 @@ describe("导入：订单阶段预计成交金额只读", () => {
     expect((await 项目()).amount).toBe(150000);
   });
 
-  it("冲突「采用原系统」也不改订单阶段的金额：这一格不写、写明原因，「上次已写」留旧值（再导同样内容仍记冲突，不被当成没变）", async () => {
-    await 写能力开关("finance-mgmt", true);
+  it("开之前就挂着的金额冲突点「采用原系统」：金额不写、写明原因，「上次已写」留旧值；再导同样内容不再冒冲突；关开关后再导记 1 笔", async () => {
+    // 先关着造冲突（开关关着时金额冲突照记），再打开开关
+    await 写能力开关("finance-mgmt", false);
     await 导([客户表(), 商机表("备货安装", "12万")]);
     await prisma.project.updateMany({ data: { amount: 130000 } }); // 我们这边改过
     await 导([商机表("备货安装", "15万")]); // 原系统也改了：记一笔冲突
     const 冲 = await prisma.entConflict.findFirstOrThrow({ where: { status: "待定" } });
+    await 写能力开关("finance-mgmt", true);
     const r = await 定冲突([冲.id], "采用原系统", 我);
     expect(r.定了).toBe(1);
     expect((await 项目()).amount).toBe(130000);
     expect((await 明细(r.批次Id!)).map((x) => x.原因)).toContain(导入订单金额已锁话);
     const 对照 = await prisma.entExternalRef.findFirstOrThrow({ where: { entity: "opportunity", externalId: "O1" } });
     expect(JSON.parse(对照.written).amount).toBe(120000);
+    // 开着时同样的内容再导：金额是锁着的，不再生成冲突（不循环）
+    const 二 = await 导([商机表("备货安装", "15万")]);
+    expect(await prisma.entConflict.count({ where: { status: "待定" } })).toBe(0);
+    expect((await 项目()).amount).toBe(130000);
+    expect((await 明细(二)).map((x) => x.原因)).toContain(导入订单金额已锁话);
     // 关开关后同样的内容再导：不是「没变」，照样问
     await 写能力开关("finance-mgmt", false);
     await 导([商机表("备货安装", "15万")]);
     expect(await prisma.entConflict.count({ where: { status: "待定" } })).toBe(1);
+  });
+
+  it("开着、我们和原系统都改过金额：导两次，待定冲突 0 笔、金额不变、每次都有说明；关开关后再导记 1 笔", async () => {
+    await 写能力开关("finance-mgmt", true);
+    await 导([客户表(), 商机表("备货安装", "12万")]);
+    await prisma.project.updateMany({ data: { amount: 130000 } }); // 我们这边改过
+    const 一 = await 导([商机表("备货安装", "15万")]); // 原系统也改了：金额锁着，不记冲突
+    expect(await prisma.entConflict.count({ where: { status: "待定" } })).toBe(0);
+    expect((await 项目()).amount).toBe(130000);
+    expect((await 明细(一)).map((x) => x.原因)).toContain(导入订单金额已锁话);
+    const 二 = await 导([商机表("备货安装", "15万")]); // 同内容再导
+    expect(await prisma.entConflict.count({ where: { status: "待定" } })).toBe(0);
+    expect((await 项目()).amount).toBe(130000);
+    expect((await 明细(二)).map((x) => x.原因)).toContain(导入订单金额已锁话);
+    const 对照 = await prisma.entExternalRef.findFirstOrThrow({ where: { entity: "opportunity", externalId: "O1" } });
+    expect(JSON.parse(对照.written).amount).toBe(120000); // 上次已写留旧值
+    await 写能力开关("finance-mgmt", false);
+    await 导([商机表("备货安装", "15万")]);
+    expect(await prisma.entConflict.count({ where: { status: "待定" } })).toBe(1);
+  });
+
+  it("开着、金额和名称都两边改过：只问名称（冲突里没有金额），再导同内容仍只有这一笔", async () => {
+    await 写能力开关("finance-mgmt", true);
+    await 导([客户表(), 商机表("备货安装", "12万")]);
+    await prisma.project.updateMany({ data: { amount: 130000, name: "我们改的名" } });
+    await 导([商机表("备货安装", "15万", "服务器采购改名")]);
+    await 导([商机表("备货安装", "15万", "服务器采购改名")]);
+    const 冲们 = await prisma.entConflict.findMany({ where: { status: "待定" } });
+    expect(冲们).toHaveLength(1);
+    const 键 = Object.keys(JSON.parse(冲们[0].fields)).filter((k) => k !== "_说明");
+    expect(键).toEqual(["name"]);
+    expect((await prisma.project.findFirstOrThrow()).amount).toBe(130000);
   });
 
   it("开着：还没进订单的项目（商机阶段）金额照改；一行里同时把项目导进订单，金额跟着进（赢单前照旧）", async () => {

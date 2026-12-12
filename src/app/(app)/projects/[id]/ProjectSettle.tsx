@@ -17,7 +17,7 @@ import { fmtDateTime } from "@/lib/utils";
 import { 底价名, 撤销确认后果话, 默认结算币种 } from "@/lib/project/settle-names";
 import { 开票比字, 填结算前端问题, 底价币种不同, 底价预填, 底价重填话, 能补底价, type 结算格 } from "@/lib/project/settle-view";
 import { 已确认过话, 原因上限 } from "@/lib/project/settle-words";
-import { 填项目结算, 确认项目结算, 撤销项目结算确认 } from "../actions";
+import { 填项目结算, 确认项目结算, 撤销项目结算确认, 改项目已开票金额 } from "../actions";
 import { 存项目底价 } from "../commission-actions";
 
 const 满宽: React.CSSProperties = { width: "100%" };
@@ -31,8 +31,8 @@ export default function ProjectSettle({ projectId, 结算, 打开请求 }: { pro
   const { message } = App.useApp();
   // 防重复点：ref 立刻锁（state 要等下一轮渲染），state 只管按钮转圈
   const 锁 = useRef(false);
-  const [忙, set忙] = useState<"" | "填" | "确认" | "撤销" | "补底价">("");
-  const 跑 = async (名: "填" | "确认" | "撤销" | "补底价", 做: () => Promise<void>) => {
+  const [忙, set忙] = useState<"" | "填" | "确认" | "撤销" | "补底价" | "改开票">("");
+  const 跑 = async (名: "填" | "确认" | "撤销" | "补底价" | "改开票", 做: () => Promise<void>) => {
     if (锁.current) return;
     锁.current = true; set忙(名);
     try { await 做(); } catch { message.error("没成功，请稍后再试"); router.refresh(); } finally { 锁.current = false; set忙(""); }
@@ -99,6 +99,22 @@ export default function ProjectSettle({ projectId, 结算, 打开请求 }: { pro
   });
   const 开补 = () => { set补值(null); set补错(""); set补开(true); };
 
+  // 改已开票金额（确认后；财务和系统管理员）：只动这一格，不动确认状态和提成；留痕在服务端
+  const [票开, set票开] = useState(false);
+  const [票值, set票值] = useState<number | null>(null);
+  const [票错, set票错] = useState("");
+  const 开票 = () => { set票值(结算.已开票金额); set票错(""); set票开(true); };
+  const 存票 = () => void 跑("改开票", async () => {
+    if (金额认不出(票值)) { set票错("已开票金额要填数字"); return; }
+    if (票值 != null && 票值 <= 0) { set票错("已开票金额要大于 0；没有开票请清空"); return; }
+    // 看到的 = 页面此刻显示的已开票金额、结算金额：库里和它不一样 = 别人刚改过，服务端拒并刷新，框里已填的留着
+    const r = await 改项目已开票金额(projectId, 票值, { 已开票金额: 结算.已开票金额, 结算金额: 结算.金额 });
+    if (!r.ok) { 出错(r.error, set票错); return; }
+    set票开(false);
+    if (r.变了) message.success("已改已开票金额"); else message.info("和现在一样，没有变化");
+    router.refresh();
+  });
+
   // 撤销确认框（只有系统管理员；原因必填）
   const [撤开, set撤开] = useState(false);
   const [原因, set原因] = useState("");
@@ -163,6 +179,7 @@ export default function ProjectSettle({ projectId, 结算, 打开请求 }: { pro
               <Button size="small" type="primary" loading={忙 === "确认"} disabled={!!忙} data-testid="proj-settle-confirm">确认</Button>
             </Popconfirm>
           )}
+          {结算.能填 && 已确认 && <Button size="small" disabled={!!忙} onClick={开票} data-testid="proj-settle-invoiced-edit">改已开票金额</Button>}
           {能补底价(结算) && <Button size="small" disabled={!!忙} onClick={开补} data-testid="proj-settle-addbase">{`补${底价名(true)}`}</Button>}
           {结算.能撤销 && 已确认 && <Button size="small" danger disabled={!!忙} onClick={() => { set原因(""); set撤错(""); set撤看过(结算.确认于); set撤开(true); }} data-testid="proj-settle-revoke">撤销确认</Button>}
         </div>
@@ -188,6 +205,13 @@ export default function ProjectSettle({ projectId, 结算, 打开请求 }: { pro
           {补重填话 && <p className="muted" data-testid="proj-settle-rebase-tip">{补重填话}</p>}
           <p className="muted">补上后，提成能固定的话当场固定。</p>
           {补错 && <p role="alert" className="proj-settle-err">{补错}</p>}
+        </div>
+      </Modal>
+      <Modal rootClassName="proj-settle-modal" open={票开} title="改已开票金额" okText="保存" cancelText="取消" width={420} confirmLoading={忙 === "改开票"} onOk={存票} onCancel={() => { if (!锁.current) set票开(false); }} destroyOnHidden>
+        <div className="proj-settle-form">
+          <label>已开票金额（{结算.已开票币种}，没有可清空）<AmountInput aria-label="已开票金额" min={0} max={1e12} precision={2} currency={结算.已开票币种} value={票值} onChange={(v) => set票值(v)} /></label>
+          <p className="muted">只改这一格，结算金额、确认状态和提成都不变；会记进操作记录。</p>
+          {票错 && <p role="alert" className="proj-settle-err">{票错}</p>}
         </div>
       </Modal>
       <Modal rootClassName="proj-settle-modal" open={撤开} title="撤销结算确认" okText="撤销确认" okButtonProps={{ danger: true, disabled: 需重看 }} cancelText="取消" width={420} confirmLoading={忙 === "撤销"} onOk={撤} onCancel={() => { if (!锁.current) set撤开(false); }} destroyOnHidden>
