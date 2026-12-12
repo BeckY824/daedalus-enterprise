@@ -45,13 +45,15 @@ export async function 客户页项目列表(me: SessionUser, customerId: string)
 }
 
 /**
- * 只因是创建人才看得到这位客户（E-846 只读视图，page.tsx 的 仅创建）时，项目行传给浏览器前清掉所有金额和币种：
- * 界面不显示不等于没有——页面数据（RSC payload）里照样带着。预计成交金额、合同金额各带币种一起清，
- * 以及结算金额那几列（结算开着才会带；一个不留）。非只读创建人原样返回
+ * 客户页传给浏览器的项目行（page.tsx 的 项目们）逐项目清金额：不在「我能看」集合里的行，预计成交金额、合同金额各带币种全清。界面不显示不等于没有——页面数据（RSC payload）里照样带着。
+ * 可看ids 用项目区页签那份（读项目区 里 能看的项目 已排除「只因是创建人才看得到」的只读项目，E-846 / E-1122）：
+ * 按项目判，不按客户整体判——市场成员（市场管理、渠道运营）建档的客户恒不走「仅创建」，整体判会一行都清不掉；
+ * 同一客户下我自己负责的项目照常带钱。看不到的同事项目本来就不该把钱带给浏览器，一并清
  */
-export function 清创建人只读金额<T extends { amount: number; currency: string }>(行们: T[] | null, 仅创建: boolean): T[] | null {
-  if (!行们 || !仅创建) return 行们;
+export function 清看不到项目的金额<T extends { id: string; amount: number; currency: string }>(行们: T[] | null, 可看ids: ReadonlySet<string>): T[] | null {
+  if (!行们) return 行们;
   return 行们.map((p) => {
+    if (可看ids.has(p.id)) return p;
     const q: Record<string, unknown> = { ...p, amount: 0, currency: "" };
     if ("contractAmount" in q) q.contractAmount = null;
     if ("contractCurrency" in q) q.contractCurrency = null;
