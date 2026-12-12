@@ -852,6 +852,8 @@ describe("企业版「新线索」= 项目的线索阶段：分配、自动分�
   });
 
   it("批量自动分配：不同客户仍轮流分", async () => {
+    // 1212A-70：不跨线当负责人，没设线的人进不了自动候选；「两边」这里补成内贸，和内贸那位轮流
+    await prisma.entMember.update({ where: { userId: 两边 }, data: { line: "内贸" } });
     const 另一位 = (await prisma.customer.create({ data: { name: "客户乙", phone: "13900009999", salesOwnerId: 市场 } })).id;
     const A = await 建项目("A");
     const B = await 建项目("B", { customerId: 另一位 });
@@ -860,6 +862,7 @@ describe("企业版「新线索」= 项目的线索阶段：分配、自动分�
     if (!r.ok) return;
     expect(r.结果.map((x) => [x.name, x.ok])).toEqual([["A", true], ["B", true]]);
     expect(new Set([(await 项目(A)).ownerId, (await 项目(B)).ownerId]).size).toBe(2);
+    await prisma.entMember.update({ where: { userId: 两边 }, data: { line: null } });
   });
 
   it("我分出去的：项目行带当前阶段节点和负责人，进了公海写「公海」", async () => {
@@ -1056,6 +1059,7 @@ describe("新线索按项目业务线分、并发不覆盖（11-01 QA #4 / #5、
 
   it("QA #4 并发：两个人同时把同一条分给不同的人，只有一个成，另一个回「已被分配」，不覆盖", async () => {
     const P = await 建项目("并发", { bizLine: "内贸" });
+    await prisma.entMember.update({ where: { userId: 两边 }, data: { line: "内贸" } }); // 1212A-70：接手人没设线会被拒，补成内贸（用完还原）
     const [a, b] = await Promise.all([
       分配线索({ projectId: P, toUserId: 内贸, 原负责人: 市场 }),
       分配线索({ projectId: P, toUserId: 两边, 原负责人: 市场 }),
@@ -1069,6 +1073,7 @@ describe("新线索按项目业务线分、并发不覆盖（11-01 QA #4 / #5、
     expect((await 项目(P)).ownerId).toBe(赢家);
     expect(await prisma.entLeadAssign.count({ where: { projectId: P } })).toBe(1);
     expect(await prisma.projectNodeLog.count({ where: { projectId: P, kind: "transfer" } })).toBe(1);
+    await prisma.entMember.update({ where: { userId: 两边 }, data: { line: null } });
   });
 
   it("QA #4 公海里清了负责人的（ownerId 空串，C-01）：界面交「没人」照样能分，不误报「已被分配」", async () => {

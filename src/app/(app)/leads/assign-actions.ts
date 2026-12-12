@@ -7,7 +7,8 @@
  * 规则判断（谁能分、能分给谁、算不算数）都在 lib/enterprise/lead-assign.ts 的纯函数里，这里读库、写库、留痕。
  */
 import { 同线可选人 } from "@/lib/enterprise/owner-same-line-pick";
-import { 项目分配跨线问题, 自动候选只留同线, 客户跨线问题 } from "@/lib/enterprise/owner-same-line";
+import { 项目分配跨线问题, 自动候选只留同线, 客户跨线问题, 项目目标线 } from "@/lib/enterprise/owner-same-line";
+import { 标签相反话 } from "@/lib/enterprise/owner-same-line-core";
 import { 待认领提醒开着, 写待认领提醒开关 } from "@/lib/enterprise/pending-claim-remind";
 import { 市场判定开着, 写市场判定开关 } from "@/lib/enterprise/market-judge";
 import { 市场判定开关key } from "@/lib/enterprise/market-judge-core";
@@ -374,6 +375,11 @@ async function 分项目给(
     const 客户 = await tx.customer.findUnique({ where: { id: p.customerId }, select: { salesOwnerId: true, pool: { select: { customerId: true } } } });
     // 老客户重复咨询的线索（出口 C 交销售）：客户不动，不算市场转客户（market-transfer.ts 重复咨询不转客户）
     const 市场转客户 = !重复咨询不转客户(p) && 算市场转客户(org, 客户, input.toUserId);
+    // 1212A-70d：市场第一次分给销售会把客户一起转过去，客户的线也要和接手人同线（判线放在写入的同一事务里，不留「判完到写入」之间的空窗）
+    if (市场转客户 && !input.沉睡收回) {
+      const 客跨线 = await 客户跨线问题(input.toUserId, [p.customerId], tx, org);
+      if (客跨线) return { ok: false, error: 客跨线 };
+    }
     if (!input.自动) {
       // 市场转客户时客户上同事待分配的项目随客户一起进手（市场转一位），照接待分配一起数（M-公海-18）；
       // 在公海里的、开关开着时还连带客户名下别的公海项目（领项目连带超上限）；这里只分线索阶段没结局的，手上这个算 1 个——
@@ -751,7 +757,10 @@ async function 自动分给(
     const 设 = await 读线部门();
     // 分配方向（11-18）：交了按交的；没交先认项目上存的手选方向（审核 11-18 P0-1：定时到点、列表 / 批量自动分配都认人改过的；超时自动转不走这里，按这条线索的流转线，[32G]），
     // 没改过按 客户区域 → 电话 → 发起人本人事业部，都判不出 = 两条线都算
-    向 = 方向 ?? (看.手选方向 ? { 线: 看.手选方向, 来源: "手动" } : 默认分配方向({
+    // 1212A-70d：项目标了内贸 / 外贸以标签为先（先按地区挑人再被标签筛空会把单卡住）；交来的手选方向和标签相反 = 拒
+    const 标签线 = (await 项目目标线(哪条.projectId!, null, true, prisma)).线;
+    if (标签线 && 方向?.线 && 方向.线 !== 标签线 && 方向.来源 === "手动") return { ok: false, error: 标签相反话(标签线) };
+    向 = 标签线 ? { 线: 标签线, 来源: "业务线" } : 方向 ?? (看.手选方向 ? { 线: 看.手选方向, 来源: "手动" } : 默认分配方向({
       客户: 看.区域?.客户, 项目: 看.区域?.项目, 号们: 哪条.projectId ? await 项目号们(哪条.projectId) : [], 本人线: 本人事业部(org, 设, 发起人 ?? me.id),
     }));
     line = 向.线;

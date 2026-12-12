@@ -11,7 +11,7 @@ import { 看全部 } from "@/lib/team-scope";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 权限组织 } from "./org";
 import type { 组织 } from "./org-core";
-import { 同线话, 对象的线, 接手人的线, 只留同线, 改成别线话, 受线管的线, type 线名 } from "./owner-same-line-core";
+import { 同线话, 对象的线, 接手人的线, 只留同线, 改成别线话, 受线管的线, 批分两次交话, type 线名 } from "./owner-same-line-core";
 
 type Db = Prisma.TransactionClient | typeof prisma;
 
@@ -59,6 +59,26 @@ export async function 交接跨线问题(toId: string, 范围: { 客户?: readon
     客户 = [...客户, ...c.map((x) => x.id)]; 项目 = [...项目, ...p.map((x) => x.id)];
   }
   return (await 客户跨线问题(toId, 客户, db, o)) ?? (await 项目跨线问题(toId, 项目, db, o));
+}
+
+/** 这批客户内贸、外贸各几位（说不清的不计）。非企业版 = 空 */
+export async function 批客户线数(客户ids: readonly string[], db: Db = prisma, org?: 组织 | null): Promise<{ 内贸: number; 外贸: number }> {
+  const o = org === undefined ? await 权限组织() : org;
+  const 数 = { 内贸: 0, 外贸: 0 };
+  if (!o || !客户ids.length) return 数;
+  const 客户选 = { bizLine: true, salesOwnerId: true, pool: { select: { customerId: true } }, ownerLogs: { where: { kind: "pool-release" }, select: { fromOwnerId: true } } } as const;
+  const 行们 = await 分段查([...new Set(客户ids)], (段) => 看全部(() => db.customer.findMany({ where: { id: { in: 段 }, deletedAt: null }, select: 客户选 })));
+  for (const c of 行们) {
+    const l = 对象的线({ bizLine: c.bizLine, ownerId: c.salesOwnerId, 在公海: !!c.pool, 公海前负责人们: c.ownerLogs.map((x) => x.fromOwnerId) }, o);
+    if (l) 数[l]++;
+  }
+  return 数;
+}
+
+/** 这批客户两条线都有 = 「请按业务线分两次交」（各几位）；否则 null（筛选交 / 平均移交 / 全部交给：只按这次实际交的这批判） */
+export async function 批两线问题(客户ids: readonly string[], db: Db = prisma, org?: 组织 | null): Promise<string | null> {
+  const 数 = await 批客户线数(客户ids, db, org);
+  return 数.内贸 && 数.外贸 ? 批分两次交话(数.内贸, 数.外贸) : null;
 }
 
 /** 离职交接按「名下全部」整包平均移交 / 挑接手人时：候选里哪些人线对得上这批（没给范围 = 不筛）。返回能接的人 id */

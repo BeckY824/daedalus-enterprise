@@ -124,9 +124,9 @@ describe("一 新建别线（各入口共用的一处判定）", () => {
   it("系统管理员（含带系统管理员标记的总管理）、没设线的人不管", async () => {
     for (const u of [系统管理员, 标记总管, 无线]) expect(await 新建别线问题(u.id, "外贸", "客户")).toBeNull();
   });
-  it("例外：市场 / 渠道运营查重领取并自动分配（项目名 = 客户全称）不算新建别线，不拦", async () => {
+  it("重复咨询（出口 C、补建、查重领取）不按创建人的线拦（1212A-70d）：建线索项目的函数里不再调新建别线问题", async () => {
     const 文 = (await import("node:fs")).readFileSync("src/lib/enterprise/dedupe-claim.ts", "utf8");
-    expect(文).toMatch(/typeof a\.项目名 === "function"\) \{ const 别线 = await 新建别线问题/);
+    expect(文).not.toMatch(/新建别线问题/);
   });
   it("存量跨线客户名下，负责人本人建同线项目照常；建别线的项目照拦", async () => {
     expect(await 新建别线问题(内甲.id, "外贸", "项目", { 客户线: "外贸" })).toBeNull();

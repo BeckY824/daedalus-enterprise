@@ -23,7 +23,7 @@ import { 公海名打码 } from "@/lib/enterprise/phone-mask";
 export { 离职段 };
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 交接分出后只能销售, 名下有已分出的 } from "@/lib/enterprise/owner-sales-only";
-import { 交接跨线问题, 同线能接的人 } from "@/lib/enterprise/owner-same-line";
+import { 交接跨线问题, 批两线问题 } from "@/lib/enterprise/owner-same-line";
 import { 能改后台设置, 只读角色, 公海分不给话, 是总管理, 是销售角色, 没设业务角色, 只看的人, type 谁 } from "@/lib/enterprise/permissions";
 import { 待交接理由 } from "@/lib/enterprise/tri-state-quota";
 import { 差天, 工作日数, 交接挂起超了 } from "@/lib/enterprise/tri-state";
@@ -344,7 +344,21 @@ export async function 交接挡(me: 谁, fromId: string, toId: string, 对象?: 
   if (!(await 能交接(me, fromId))) return "FORBIDDEN";
   if (typeof toId !== "string" || !toId || toId === fromId) return "先选接手人";
   const org = await 权限组织();
-  return 公海分不给话(me, org, toId) ?? (await 回收暂停问题(toId, undefined, "管理员交接")) ?? (await 交接分出后只能销售(toId, 对象?.客户 ? { 客户: [对象.客户] } : 对象?.项目 ? { 项目: [对象.项目] } : { 名下全部: fromId })) ?? (await 交接跨线问题(toId, 对象?.客户 ? { 客户: [对象.客户] } : 对象?.项目 ? { 项目: [对象.项目] } : { 名下全部: fromId }, prisma, org)) ?? (await 发起冷却问题(me, fromId, toId, 对象, 现在));
+  const 范围 = 对象?.客户 ? { 客户: [对象.客户] } : 对象?.项目 ? { 项目: [对象.项目] } : { 名下全部: fromId };
+  return 公海分不给话(me, org, toId) ?? (await 回收暂停问题(toId, undefined, "管理员交接")) ?? (await 交接分出后只能销售(toId, 范围)) ?? (await 交接跨线问题待(toId, fromId, 对象, org)) ?? (await 发起冷却问题(me, fromId, toId, 对象, 现在));
+}
+
+/**
+ * 1212A-70d：跨线只按这次实际交的那批判（原来筛选交也按离职者名下全部判，两条线客户都有的人用不了）。
+ * 筛选交 = 筛中的那几位客户；整包全部 = 名下全部；批里两条线都有 = 说清各几位、请按业务线分两次交
+ */
+async function 交接跨线问题待(toId: string, fromId: string, 对象: 交接对象 | undefined, org: Awaited<ReturnType<typeof 权限组织>>): Promise<string | null> {
+  if (对象?.客户 || 对象?.项目) return 交接跨线问题(toId, 对象.客户 ? { 客户: [对象.客户] } : { 项目: [对象.项目!] }, prisma, org);
+  if (对象?.全部 && 筛选了(对象.筛)) {
+    const ids = await 筛后名下客户ids(fromId, 对象.筛);
+    return (await 批两线问题(ids, prisma, org)) ?? (await 交接跨线问题(toId, { 客户: ids }, prisma, org));
+  }
+  return (await 批两线问题(await 名下客户ids(fromId), prisma, org)) ?? (await 交接跨线问题(toId, { 名下全部: fromId }, prisma, org));
 }
 
 async function 发起冷却问题(me: 谁, fromId: string, toId: string, 对象: 交接对象 | undefined, 现在: Date): Promise<string | null> {
@@ -390,8 +404,8 @@ export async function 平均接手人们(me: 谁, 离职们: readonly string[], 
     const 冷表 = await 客户冷却表(客户ids, 现在, prisma, undefined, true); // 离职交接都是上级办，经上级
     const 全冷 = (人: string) => 客户ids.length > 0 && 客户ids.every((id) => 冷表.get(id)?.has(人));
     const 先选 = [...org.成员.values()].filter((m) => m.managerId === 上 && m.userId !== 上 && m.userId !== from && (!有分出 || 是销售角色(org, m.userId)) && !回收停.has(m.userId) && !全冷(m.userId) && 公海分不给话(me, org, m.userId) === null).map((m) => m.userId);
-    // 1212A-70：不跨业务线当负责人——平均移交是整包按人头分，只留「整包都同线」的人；名下客户 / 项目两条线都有的，名单为空（交接页说明：请按单个客户 / 项目分别交给各线同事）
-    范围.set(from, await 同线能接的人(先选, { 名下全部: from }));
+    // 1212A-70d：线不在名单层判（名单不知道这次筛了哪几位）：页面按参与的客户判线、两条线就说清分两次交；服务端 发起平均交给 按实际分到的那批判
+    范围.set(from, 先选);
   }
   const 全 = [...new Set([...范围.values()].flat())];
   const 名 = new Map<string, string>();
@@ -543,6 +557,9 @@ export async function 发起平均交给(me: 谁, fromId: string, 接手们: rea
     const 在内 = 他的.filter((c) => 筛中({ 国家: c.addrCountry, 省: c.addrProvince, 市: c.addrCity, 区: c.addrDistrict, 级别: c.extra?.level }, 筛));
     const 要 = 在内.filter((c) => !不带.has(c.id) && !盖.some((s) => s.has(c.id)));
     if (!要.length) return { ok: false as const, error: 筛选了(筛) ? "筛出的客户里没有可以交的（筛选后没有客户，或都已单独指定、在等确认）" : "没有可以平均移交的客户（都已单独指定或在等确认）" };
+    // 1212A-70d：只按这次实际交的这批判线：两条线都有 = 不发，说清各几位、请按业务线分两次交
+    const 两线 = await 批两线问题(要.map((c) => c.id), tx);
+    if (两线) return { ok: false as const, error: 两线 };
     const { 分, 单列 } = 平均分配带冷却(要.map((c) => ({ id: c.id, 级别: c.extra?.level })), 接手们, 冷表);
     if (单列.length === 要.length) return { ok: false as const, error: `这 ${单列.length} 位客户谁都接不了（接手人都在冷却期内），需单独交接` };
     const 发起: { 交接: string; 接手人: string; 客户: string[] }[] = [];
@@ -551,6 +568,8 @@ export async function 发起平均交给(me: 谁, fromId: string, 接手们: rea
       // 分完核每人实际拿到的那批（和分的时候同一份冷却表，兜底：不该有被挡的；挡了 = 事务前读的冷却表之后名单变过，整批不发，让人刷新重来）
       const 冷却满 = await 客户冷却问题(ids, to, me.id, 现在, true, tx, 设置);
       if (冷却满) return { ok: false as const, error: "名单刚变过，请刷新重试" };
+      const 跨线 = await 交接跨线问题(to, { 客户: ids }, tx);
+      if (跨线) return { ok: false as const, error: 跨线 };
       const h = await tx.entHandover.create({ data: { kind: "离职", way: "客户", fromUserId: fromId, toUserId: to, byUserId: me.id, customerIds: JSON.stringify(ids), counts: JSON.stringify({ 客户: ids.length }) } });
       发起.push({ 交接: h.id, 接手人: to, 客户: ids });
     }

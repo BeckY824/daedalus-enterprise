@@ -156,6 +156,7 @@ import { 只留销售 } from "./assign-line";
 import { 是工作日, 北京日, 北京时刻话, 下一天, 前一天, 刷新公司自定日, 读免打扰 } from "./cn-workday";
 import { 攒已记, type 汇总种 } from "./digest-round";
 import { 记夜扫结果 } from "@/lib/telemetry/job-error";
+import { 客户跨线问题 } from "./owner-same-line";
 
 /**
  * 总开关 = 组织规则「超时未跟进自动转」（rules-table.ts，设置 → 组织架构里系统管理员拨，默认开）。
@@ -1616,6 +1617,8 @@ export async function 客户随线索(projectId: string, customerId: string, 原
       : 0;
     const 去向 = 客户怎么办({ salesOwnerId: c.salesOwnerId, 在公海: !!c.pool }, 原, 新, 别的);
     if (去向 !== "跟着走") return { 去向, 在谁名下: c.pool ? null : c.salesOwnerId };
+    // 1212A-70d：客户的线和接手人不同线 = 客户不跟着走（项目照转），不让客户悄悄落到别线负责人名下
+    if (await 客户跨线问题(新, [customerId], tx)) return { 去向: "不动" as const, 在谁名下: c.salesOwnerId };
     const 改 = await tx.customer.updateMany({ where: { id: customerId, salesOwnerId: 原 }, data: { salesOwnerId: 新 } });
     if (改.count !== 1) return { 去向: "不动" as const, 在谁名下: null };
     await 带走一位(tx, customerId, 原, 新, 系统.id, 换人种类, false);

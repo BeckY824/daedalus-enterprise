@@ -1,6 +1,6 @@
 "use client";
 
-import { 没同线可选话, type 线名 } from "@/lib/enterprise/owner-same-line-core";
+import { 没同线可选话, 批分两次交话, type 线名 } from "@/lib/enterprise/owner-same-line-core";
 import { 空值符 } from "@/lib/empty-value";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
@@ -293,12 +293,17 @@ function PersonCard({ p, 候选: 候选全, 同线, 平均候选, 冷却, 项目
   };
 
   /** E-805 平均移交：接手人 = TA 直属上级名下具备承接资格的成员（服务端算好的 平均候选），页面默认全勾、可去掉个别人；已单独选了接手人、已在等确认的客户不参与；筛了只在筛出的里面分 */
-  const 接手们 = 平均候选.filter((u) => u.id !== p.id && !去掉.includes(u.id));
   const 单独指定 = 筛出.filter((c) => 选了[`c:${c.id}`]).length;
   const 参与 = 筛出.filter((c) => !c.交接中 && !选了[`c:${c.id}`]);
+  // 1212A-70d：只按这次实际参与分配的这批判线：只有一条线 = 接手人只留这条线的；两条线 = 说清各几位、请按业务线分两次交（先筛一条线再交）
+  const 参与线数 = { 内贸: 0, 外贸: 0 };
+  if (同线) for (const c of 参与) { const l = 同线.行线[`c:${c.id}`]; if (l) 参与线数[l]++; }
+  const 参与两线 = 参与线数.内贸 > 0 && 参与线数.外贸 > 0;
+  const 参与单线: 线名 | null = 参与两线 ? null : 参与线数.内贸 ? "内贸" : 参与线数.外贸 ? "外贸" : null;
+  const 接手们 = 平均候选.filter((u) => u.id !== p.id && !去掉.includes(u.id) && (!参与单线 || !同线 || 同线.线成员[参与单线].includes(u.id)));
   const 冷表 = new Map(Object.entries(冷却 ?? {}).map(([id, 人们]) => [id, new Set(人们)]));
   const { 分: 分到, 单列 } = 平均分配带冷却(参与.map((c) => ({ id: c.id, 级别: c.级别 })), 接手们.map((u) => u.id), 冷表);
-  const 无法平均 = 平均候选.length === 0 ? "TA 的直属上级名下没有具备承接资格的成员，没法平均移交" : 参与.length === 0 ? (筛着 ? "筛出的客户里没有可以平均移交的（筛选后没有客户，或都已单独指定、在等确认）" : "没有可以平均移交的（都已单独指定或在等确认）") : "";
+  const 无法平均 = 参与两线 ? 批分两次交话(参与线数.内贸, 参与线数.外贸) : 参与单线 && 平均候选.length > 0 && 接手们.length === 0 && 去掉.length === 0 ? 没同线可选话(参与单线) : 平均候选.length === 0 ? "TA 的直属上级名下没有具备承接资格的成员，没法平均移交" : 参与.length === 0 ? (筛着 ? "筛出的客户里没有可以平均移交的（筛选后没有客户，或都已单独指定、在等确认）" : "没有可以平均移交的（都已单独指定或在等确认）") : "";
   const 平均交 = async () => {
     const r = await 做("avg", () => 交接平均(p.id, 接手们.map((u) => u.id), p.客户.filter((c) => 选了[`c:${c.id}`]).map((c) => c.id), ...(筛着 ? [筛] : [])));
     if (r.ok) set平均开(false);
