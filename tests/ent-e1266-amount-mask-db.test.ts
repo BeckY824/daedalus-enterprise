@@ -24,6 +24,7 @@ import { TOOLS } from "@/lib/agent/tools";
 import { DEFAULT_BUSINESS } from "@/lib/business-config";
 import { 取渠道底 } from "@/lib/enterprise/channel-stats-db";
 import { 项目现在 } from "../src/app/(app)/overview/project-stats";
+import { 复盘概况of } from "@/lib/project/review-extras-db";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };
 const 造人 = async (key: string, bizRole: string, managerId?: string, active = true, role = "SALES"): Promise<人> => {
@@ -162,5 +163,21 @@ describe("5. 下级停用后他建的仍遮", () => {
     expect(项目金额遮(市管, org, { ownerId: 销售.id, creatorId: 停用下.id, pooledAt: null, 已加入: [] })).toBe(true);
     expect(项目金额遮(市管, org, { ownerId: 停用下.id, creatorId: 停用下.id, pooledAt: null, 已加入: [] })).toBe(false);
     expect(项目金额遮(市管, org, { ownerId: 销售.id, creatorId: 销售.id, pooledAt: null, 已加入: [] })).toBe(false);
+  }, 120_000);
+});
+
+describe("6. 复盘页「已回款 / 待回款」", () => {
+  it("市场管理：下级建别人负责的合同和回款不计入；自己负责的照算；总管理对照不变", async () => {
+    const 基 = { customerId: 客户, phase: "订单", node: "生产备货", currency: "CNY", channelId: 渠道, contractCurrency: "CNY" };
+    await prisma.project.create({ data: { ...基, name: "遮合同", ownerId: 销售.id, creatorId: 下.id, amount: 1, contractAmount: 10000 } });
+    const 自 = await prisma.project.create({ data: { ...基, name: "自合同", ownerId: 下.id, creatorId: 下.id, amount: 1, contractAmount: 500 } });
+    await prisma.entProjectPayment.create({ data: { projectId: 自.id, paidAt: new Date(0), currency: "CNY", amount: 100, userId: 销管.id } });
+    忘掉企业版范围();
+    const 遮 = await 以(市管, () => 复盘概况of(undefined, 市管, "CNY"));
+    expect(遮.概况.已回款).toBe(100);
+    expect(遮.概况.待回款).toBe(400);
+    const 无 = await 以(总管, () => 复盘概况of(undefined, 总管, "CNY"));
+    expect(无.概况.已回款).toBe(4321 * 2 + 100);
+    expect(无.概况.待回款).toBe(10000 + 400);
   }, 120_000);
 });

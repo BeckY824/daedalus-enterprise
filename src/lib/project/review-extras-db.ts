@@ -2,6 +2,7 @@ import { 复盘在跟口径, 统计起算条件 } from "@/lib/enterprise/stats-s
 import { prisma } from "@/lib/prisma";
 import { 未分类原因名 } from "@/lib/project/blocker-rules";
 import { 分段查 } from "@/lib/sql-chunk";
+import { 展开金额遮, 新增金额遮名单 } from "./amount-mask";
 import { 看全部 } from "@/lib/team-scope";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 我超时未跟进们, 超时自动转开着 } from "@/lib/enterprise/reply-overdue";
@@ -152,12 +153,15 @@ export async function 复盘概况of(
     卡点分布of(me),
     prisma.project.findMany({
       where: 圈({ pooledAt: null, OR: [{ contractAmount: { gt: 0 } }, { entPayments: { some: {} } }] }),
-      select: { contractAmount: true, contractCurrency: true, currency: true, result: true, entPayments: { select: { currency: true, amount: true } } },
+      select: { id: true, contractAmount: true, contractCurrency: true, currency: true, result: true, entPayments: { select: { currency: true, amount: true } } },
     }),
     将回公海of(范围, now.toDate(), me),
     生效组织规则(),
   ]);
-  const 回款 = 算回款(钱们, 本位币);
+  // E-1266：市场管理 / 渠道运营看的人：公海里的（本查询已排除）、下级建别人负责的项目，合同和回款不计入已回款 / 待回款
+  const 名单 = await 新增金额遮名单(me);
+  const 遮们 = 名单.size ? await 展开金额遮(名单, 钱们.map((r) => r.id)) : null;
+  const 回款 = 算回款(遮们 ? 钱们.filter((r) => !遮们.has(r.id)) : 钱们, 本位币);
   return {
     概况: {
       在跟,

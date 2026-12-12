@@ -33,7 +33,7 @@ import { 待确认, 离职盖住的客户, 离职盖住的项目 } from "./hando
 import { 默认三态规则, type 组织规则 } from "@/lib/project/org-rules";
 import { 读组织, type 组织 } from "./org";
 import { 找条线总管理, 找直属上级, 本人在职, 系统管理员们 } from "./tri-state-people";
-import { 在一轮里, 记或发, 列项, type 一轮, type 汇总种 } from "./digest-round";
+import { 在一轮里, 记或发, 列项, 按rowId改家数和名, type 一轮, type 汇总种 } from "./digest-round";
 import { 企业版 } from "./switch";
 import { 隔几天 } from "./pending-claim-remind-core";
 import { 冷项目分档, 冷项目行文字, 冷项目行排序, type 冷项目收件, type 冷项目行 } from "./cold-project-remind";
@@ -330,6 +330,8 @@ async function 攒已回公海(轮: 一轮, 们: readonly 自动收了[], org: �
         const 新题 = 通知文字打码(title).slice(0, 200);
         const 新文 = 通知文字打码(body).slice(0, 2000);
         if (新题 !== 有.title || 新文 !== 有.body) await prisma.entNotice.update({ where: { id: 有.id }, data: { title: 新题, body: 新文, readAt: null } });
+        // 同一轮里前一批已把这一行攒进飞书汇总：家数和名跟着改成这一晚合起来的（否则汇总里还是前一批的家数）
+        按rowId改家数和名(有.id, 条们.length, 条名);
         continue;
       }
       await 轮.记([u], 种, 条名, { kind: "回收", title, body, link: "/pool", key }, 条们.length);
