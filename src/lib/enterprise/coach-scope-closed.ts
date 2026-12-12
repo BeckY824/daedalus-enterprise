@@ -7,10 +7,12 @@
  */
 import type { PrismaClient } from "@/generated/prisma";
 
+/** 结束后换手的两种留痕：转让、放回公海（pool-release，带原负责人；放回公海后再被领走的也按结束时的人认，A5） */
+
 export async function 读已结项转手(db: Pick<PrismaClient, "project">): Promise<Map<string, { 现: string; 结束时: string }>> {
   const 行们 = await db.project.findMany({
-    where: { closedAt: { not: null }, logs: { some: { kind: "transfer" } } },
-    select: { id: true, ownerId: true, closedAt: true, logs: { where: { kind: "transfer" }, orderBy: { at: "asc" }, select: { at: true, fromOwnerId: true } } },
+    where: { closedAt: { not: null }, logs: { some: { kind: { in: ["transfer", "pool-release"] } } } },
+    select: { id: true, ownerId: true, closedAt: true, logs: { where: { kind: { in: ["transfer", "pool-release"] } }, orderBy: { at: "asc" }, select: { at: true, fromOwnerId: true } } },
   });
   const 出 = new Map<string, { 现: string; 结束时: string }>();
   for (const p of 行们) {
