@@ -204,7 +204,7 @@ export function 底价币种对得上(c: { basePrice: number | null; basePriceCu
  * 填 / 改 / 清项目底价。已经赢单固定了的不让改（企业版进了订单不能退回商机，固定后就不变）；
  * 在订单阶段还没固定（赢单时底价没填）的，填上那一刻按当时的比例固定
  */
-export async function 存项目底价(me: 谁, projectId: string, 底价: number | null, 现在: Date = new Date(), 看到的?: 补底价看到的): Promise<错 | { ok: true; 变了: boolean; 前?: number | null; 后?: number | null; 固定了?: boolean; name?: string; customerId?: string; 订单底价?: boolean }> {
+export async function 存项目底价(me: 谁, projectId: string, 底价: number | null, 现在: Date = new Date(), 看到的?: 补底价看到的 | null): Promise<错 | { ok: true; 变了: boolean; 前?: number | null; 后?: number | null; 固定了?: boolean; name?: string; customerId?: string; 订单底价?: boolean }> {
   if (!企业版()) return 没开企业版;
   // 组织在事务外读好（事务里再用全局连接读，单连接时会等到事务超时）
   const org = await 读组织();

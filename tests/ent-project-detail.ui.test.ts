@@ -3575,8 +3575,9 @@ describe("结算块（财务管理）", () => {
       // 悬停写完整金额 + 原因
       expect(await 灰.getAttribute("data-tip")).toMatch(/^.+：订单阶段以结算金额为准，预计成交金额只能看，不能改$/);
       expect(await page.locator(".proj-side").getByRole("button", { name: "改金额" }).count()).toBe(0);
-      // 提成卡的底价同一个叫法
-      expect(await page.getByLabel("结算底价").count()).toBeGreaterThan(0);
+      // 提成卡的底价同一个叫法，但开着且订单阶段不摆可编辑框（写入口只在结算卡）
+      expect(await page.locator(".pd-cm-row .pd-cm-k", { hasText: /^结算底价$/ }).count()).toBeGreaterThan(0);
+      expect(await page.locator(".pd-cm-row").getByLabel("结算底价").count()).toBe(0);
       expect(await page.getByLabel("项目底价").count()).toBe(0);
       expect(errors).toEqual([]);
     } finally { await page.close(); }
@@ -3691,8 +3692,30 @@ describe("结算块（财务管理）", () => {
       await page.getByTestId("proj-settle").waitFor();
       expect(await page.getByLabel("结算底价").count()).toBe(0);
       expect(await page.getByLabel("项目底价").count()).toBe(0);
+      // 系统管理员（能填底价 = 真）：开着且订单阶段提成卡也不摆可编辑框（写入口只在结算卡，带「看到的」核对）；预估说明用结算底价叫法
       await 摆(page, { 结算: { ...结算基, 能填: false, 底价: null }, 提成: { ...提成, 能填底价: true } });
-      await expect.poll(() => page.getByLabel("结算底价").count()).toBeGreaterThan(0);
+      await page.getByTestId("proj-settle").waitFor();
+      expect(await page.locator(".pd-cm-row").getByLabel("结算底价").count()).toBe(0);
+      expect(await page.locator(".pd-cm-row").getByLabel("项目底价").count()).toBe(0);
+      expect(await page.getByText("填了结算底价才算得出来").count()).toBeGreaterThan(0);
+      // 开关关着：系统管理员照旧有项目底价框
+      await 摆(page, { 结算: undefined, 提成: { ...提成, 能填底价: true } });
+      await expect.poll(() => page.getByLabel("项目底价").count()).toBeGreaterThan(0);
+      expect(await page.getByText("填了项目底价才算得出来").count()).toBeGreaterThan(0);
+      expect(errors).toEqual([]);
+    } finally { await page.close(); }
+  }, 60_000);
+
+  it("开着但还在商机阶段：提成卡仍有项目底价框（负责人填），「实际提成」说明写「由财务确认结算后固定」", async () => {
+    const { page, errors } = await 打开页();
+    try {
+      const 提成 = { 币种: "CNY", 成交金额: 1000, 项目底价: null, 比例: { 底价比例: 2, 溢价比例: 30 }, 范围: "外贸", 预估: null, 实际: null, 每人: [], 能改: true, 能填底价: true, 能更正: false, 组员: [], 分配: {} };
+      await 摆(page, { 结算: { ...结算基, 订单: false, 状态: null }, 提成 });
+      await expect.poll(() => page.getByLabel("项目底价").count()).toBeGreaterThan(0);
+      expect(await page.getByText("由财务确认结算后固定").count()).toBeGreaterThan(0);
+      expect(await page.getByText("赢单（进到订单阶段）时固定").count()).toBe(0);
+      await 摆(page, { 结算: undefined, 提成 });
+      await expect.poll(() => page.getByText("赢单（进到订单阶段）时固定").count()).toBeGreaterThan(0);
       expect(errors).toEqual([]);
     } finally { await page.close(); }
   }, 60_000);

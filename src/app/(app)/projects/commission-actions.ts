@@ -34,12 +34,12 @@ function 刷新项目(projectId: string, customerId?: string) {
 const 钱 = (n: number | null | undefined) => (n == null ? "空" : String(n));
 
 /** 项目负责人填、改、清项目底价（只有负责人，用户 10-26 定）；「财务管理」开着的订单阶段由财务补（叫结算底价）。返回 固定了 = 这次写入当场固定了提成（界面按它说话，不乱说「提成已固定」） */
-export async function 存项目底价(projectId: string, 底价: number | null, 看到的?: { 结算币种: string | null; 底价: number | null; 底价币种: string | null }) {
+export async function 存项目底价(projectId: string, 底价: number | null, 看到的?: { 结算币种: string | null; 底价: number | null; 底价币种: string | null } | null) {
   try {
     const me = await requireUser();
     if (!(await 开着())) return 没开;
     if (!企业版()) return 不是企业版;
-    const r = await 存底价(me, projectId, 底价, new Date(), 看到的);
+    const r = await 存底价(me, projectId, 底价, new Date(), 看到的 ?? null); // 没传 = 对不上：开着且订单阶段按拒（不传 undefined，undefined 在 db 层是「不查」，只给脚本用）
     if (r.ok && r.变了) {
       await recordAudit({
         user: me, action: "update", entity: "EntCommission", entityId: projectId,

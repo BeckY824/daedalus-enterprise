@@ -113,4 +113,15 @@ describe("补结算底价带看到的结算币种和底价", () => {
     expect(await 补(财务, 5000, { 结算币种: "CNY", 底价: null, 底价币种: null })).toMatchObject({ ok: true, 变了: true, 订单底价: true });
     expect((await 读底价())?.basePrice).toBe(5000);
   });
+  it("页面 action 没传看到的（action 把缺省换成 null）= 对不上，系统管理员和财务都拒；管理员拿旧页（币种 / 底价对不上）也拒；库里不动", async () => {
+    await 填(财务, 110000, "CNY", { 看到的: 看() });
+    await 以(管, async () => 确认结算(管, 项目id, { 结算金额: 110000, 币种: "CNY", 底价: null }, 时(2)));
+    expect(await 补(管, 5000, null as never)).toEqual({ ok: false, error: 填数对不上话 });
+    expect(await 补(财务, 5000, null as never)).toEqual({ ok: false, error: 填数对不上话 });
+    expect(await 补(管, 5000, { 结算币种: "USD", 底价: null, 底价币种: null })).toEqual({ ok: false, error: 填数对不上话 });
+    expect(await 读底价()).toBeNull();
+    // 系统管理员带对的「看到的」才写，币种记结算币种
+    expect(await 补(管, 5000, { 结算币种: "CNY", 底价: null, 底价币种: null })).toMatchObject({ ok: true, 变了: true, 订单底价: true });
+    expect((await 读底价())?.basePriceCurrency).toBe("CNY");
+  });
 });
