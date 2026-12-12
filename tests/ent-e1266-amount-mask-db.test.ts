@@ -155,9 +155,12 @@ describe("4. 复盘页「现在」按人金额", () => {
 });
 
 describe("5. 下级停用后他建的仍遮", () => {
-  it("停用下级建的、别人负责的：遮；在职下级照旧", async () => {
-    const { 金额遮的项目ids } = await import("@/lib/project/amount-mask");
-    const 遮 = await 以(市管, () => 金额遮的项目ids(市管, [停用下建, 下建销售负责, 下乙建下负责, 海项目]));
-    expect([...遮].sort()).toEqual([停用下建, 下建销售负责, 下乙建下负责, 海项目].sort());
+  it("停用下级建的、别人负责的：遮；在职下级自己负责的照常", async () => {
+    const { 项目金额遮 } = await import("@/lib/project/amount-mask");
+    const { 权限组织 } = await import("@/lib/enterprise/org");
+    const org = await 以(市管, () => 权限组织());
+    expect(项目金额遮(市管, org, { ownerId: 销售.id, creatorId: 停用下.id, pooledAt: null, 已加入: [] })).toBe(true);
+    expect(项目金额遮(市管, org, { ownerId: 停用下.id, creatorId: 停用下.id, pooledAt: null, 已加入: [] })).toBe(false);
+    expect(项目金额遮(市管, org, { ownerId: 销售.id, creatorId: 销售.id, pooledAt: null, 已加入: [] })).toBe(false);
   }, 120_000);
 });
