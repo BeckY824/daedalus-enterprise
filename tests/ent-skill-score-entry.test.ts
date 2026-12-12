@@ -93,7 +93,7 @@ const 本月 = 月份标签(现在);
 const 开自评 = async (比例 = 70) => { await 设参与方(当("老板"), { 上级评: true, 自评: true, 上级比例: 比例 }); };
 const 打 = (谁人: 谁, 被评人: keyof typeof 人, 方: "上级" | "自评", 分: unknown, 页面版本?: number, 时钟 = 现在) => 提交分数(当(谁人), { 被评人: 人[被评人], 方, 分, 页面版本 }, 时钟);
 const 行数 = () => raw.entSkillScore.count();
-const 审 = () => raw.auditLog.findMany({ where: { entity: "EntSkillScore" }, orderBy: { createdAt: "asc" } });
+const 审 = () => raw.auditLog.findMany({ where: { entity: "EntSkillScore" }, orderBy: [{ at: "asc" }, { id: "asc" }] });
 const 看 = async (谁人: 谁, 被评人: keyof typeof 人, 时钟 = 现在, 月?: string) => (await 读能力矩阵(当(谁人), 时钟, 月))!.行们.find((x) => x.id === 人[被评人])!;
 
 beforeAll(() => { process.env.CRM_ENTERPRISE = "1"; delete process.env.DESKTOP_LOCAL; }, 60_000);
