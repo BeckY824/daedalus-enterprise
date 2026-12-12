@@ -254,7 +254,7 @@ export async function 项目现在(本位币: string, 只看?: 只看谁, 批次
   const 遮条 = 名单 ? 新增金额遮条件(名单) : null;
   const 数组 = async (where: Prisma.ProjectWhereInput): Promise<全组[]> => {
     if (!遮条) return (await 按展示金额分组(prisma, where, 键, 开)) as unknown as 全组[];
-    const [甲, 乙] = await Promise.all([按展示金额分组(prisma, 并条件(where, { NOT: 遮条 }), 键, 开), 按展示金额分组(prisma, 并条件(where, 遮条), 键, 开)]) as unknown as [全组[], 全组[]];
+    const [甲, 乙] = await Promise.all([按展示金额分组(prisma, 并条件(where, { NOT: 遮条 }), 键, 开), 按展示金额分组(prisma, 并条件(where, 遮条), 键, false)]) as unknown as [全组[], 全组[]];
     const k = (g: 全组) => JSON.stringify(键.map((x) => (g as unknown as Record<string, unknown>)[x]));
     const 出 = new Map(甲.map((g) => [k(g), g] as const));
     for (const g of 乙) {

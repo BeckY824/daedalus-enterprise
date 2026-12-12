@@ -775,7 +775,8 @@ async function 分组不含创建人钱<K extends string>(me: { id: string }, wh
   const 条 = 仅创建人条件(me, 仅);
   const [甲, 乙] = await Promise.all([
     按展示金额分组含待核(prisma, { AND: [where, { NOT: 条 }] }, by, 开),
-    按展示金额分组含待核(prisma, { AND: [where, 条] }, by, 开),
+    // 遮掉 / 只读的那批金额记 0，币种也不能用结算币种分组（会露结算币种）：这批一律按不看结算分组（同关着时）
+    按展示金额分组含待核(prisma, { AND: [where, 条] }, by, false),
   ]);
   const 键 = (g: (typeof 甲)[number]) => JSON.stringify(by.map((k) => (g as Record<string, unknown>)[k]));
   const 出 = new Map(甲.map((g) => [键(g), g] as const));
