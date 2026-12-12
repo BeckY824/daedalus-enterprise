@@ -22,7 +22,7 @@ import { 给客户建项目, 建项目带走的项目 } from "@/app/(app)/custom
 import { 教练可建项目 } from "@/lib/team-scope";
 import { 北京日期 } from "./helpers/beijing-date";
 
-let 兼, 纯, 同事: string;
+let 兼: string, 纯: string, 同事: string;
 let 进组客: string, 待批客: string, 别客: string;
 let 序 = 0;
 const 当 = (id: string) => { mocks.user = { ...mocks.user, id }; };
