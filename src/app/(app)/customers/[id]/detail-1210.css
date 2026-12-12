@@ -29,15 +29,15 @@
 :root:root .pd-blk-pop .ant-select-item-option-content { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* 1213A 项目详情「AI 复盘」「战前速览」弹窗：一层浮层，长话折行不横滚，项目名一行省略号（全文走气泡） */
-.aicard-modal .ant-modal-body { overflow-wrap: anywhere; }
 .aicard-name { display: flex; min-width: 0; margin-bottom: 12px; color: var(--text-muted); font-size: var(--fs-note); }
 .aicard-name-t { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.aicard-body { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; min-width: 0; max-height: min(60vh, 520px); overflow-y: auto; }
-.aicard-body > .ant-alert { width: 100%; }
+.aicard-body { overflow-wrap: anywhere; display: flex; flex-direction: column; align-items: flex-start; gap: 12px; min-width: 0; max-height: min(60vh, 520px); overflow-y: auto; }
+.aicard-msg { width: 100%; box-sizing: border-box; padding: 8px 12px; border-radius: var(--r-ctl); background: var(--hover); color: var(--ink); line-height: 1.6; }
+.aicard-msg.is-warn { border-inline-start: 3px solid var(--text-muted); }
 .aicard-sec { width: 100%; min-width: 0; }
 .aicard-h { margin: 0 0 4px; color: var(--ink-soft); font-size: var(--fs-note); font-weight: 600; }
 .aicard-p { margin: 0; color: var(--ink); line-height: 1.6; }
 .aicard-list { margin: 0; padding-inline-start: 18px; color: var(--ink); line-height: 1.6; }
 .aicard-foot-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; min-width: 0; }
 .aicard-muted { min-width: 0; color: var(--text-muted); font-size: var(--fs-note); }
-.aicard-note { margin: 12px 0 0; color: var(--text-muted); font-size: var(--fs-note); }
+.aicard-note { overflow-wrap: anywhere; margin: 12px 0 0; color: var(--text-muted); font-size: var(--fs-note); }

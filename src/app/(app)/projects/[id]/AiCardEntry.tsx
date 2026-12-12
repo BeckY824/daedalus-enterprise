@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Alert, Button, Modal, Tooltip } from "antd";
+import { Button, Modal, Tooltip } from "antd";
 import AiWait from "@/components/AiWait";
 import { AI卡说明, 友好错误话, 是资料不够, type AI卡种 } from "@/lib/ai-card-entry";
 import { fmtDateTime } from "@/lib/utils";
@@ -107,13 +107,13 @@ export default function AiCardEntry({ 种, projectId, 项目名 }: { 种: AI卡�
         )}
         {状态.种 === "失败" && (
           <div className="aicard-body" data-testid="ai-card-failed">
-            <Alert type="warning" showIcon title={状态.话} />
+            <div className="aicard-msg is-warn" role="alert">{状态.话}</div>
             <Button onClick={() => void 生成()} data-testid="ai-card-retry">重试</Button>
           </div>
         )}
         {状态.种 === "资料不够" && (
           <div className="aicard-body" data-testid="ai-card-nodata">
-            <Alert type="info" showIcon title={状态.话} />
+            <div className="aicard-msg" role="status">{状态.话}</div>
           </div>
         )}
         {状态.种 === "结果" && 结果体(状态)}

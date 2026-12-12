@@ -158,7 +158,7 @@ describe("手机 390 / 窄宽度", () => {
     await page.getByRole("button", { name: "生成复盘" }).click();
     await page.getByTestId("ai-card-result").waitFor();
     const 量 = await page.evaluate(() => {
-      const m = document.querySelector(".aicard-modal .ant-modal-content")!.getBoundingClientRect();
+      const m = document.querySelector("[role=dialog]")!.getBoundingClientRect();
       const n = document.querySelector(".aicard-name-t") as HTMLElement;
       return { 页横滚: document.documentElement.scrollWidth - document.documentElement.clientWidth, 弹窗左: m.left, 弹窗右: m.right, 视口: window.innerWidth, 名溢出: n.scrollWidth > n.clientWidth, 名省略: getComputedStyle(n).textOverflow, 名换行: getComputedStyle(n).whiteSpace, 体横滚: (document.querySelector(".aicard-body") as HTMLElement).scrollWidth - (document.querySelector(".aicard-body") as HTMLElement).clientWidth };
     });
