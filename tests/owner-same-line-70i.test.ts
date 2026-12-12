@@ -33,7 +33,6 @@ import { 分配公海 } from "@/app/(app)/customers/pool-actions";
 import { 确认交接 } from "@/app/(app)/customers/handover-actions";
 import { 给客户建项目 } from "@/app/(app)/customers/[id]/project-actions";
 import { 建档向导, 建档只建客户 } from "@/app/(app)/projects/actions";
-import { 别线判 } from "@/lib/carry-over-db";
 import { applyProposal } from "@/app/(app)/dashboard/apply";
 import { 自动分配线索 } from "@/app/(app)/leads/assign-actions";
 import { 交接全部, 交接客户, 交接前留别线 } from "@/app/(app)/projects/handover/actions";
@@ -56,7 +55,7 @@ const 客户 = async (owner: string, bizLine: string | null, 省 = "浙江省", 
 const 项目 = async (customerId: string, ownerId: string, bizLine: string | null, extra: Record<string, unknown> = {}) =>
   (await prisma.project.create({ data: { name: `项目${++号}`, customerId, ownerId, creatorId: ownerId, bizLine, phase: "商机", node: "痛点挖掘", ...extra } })).id;
 const 线索项目 = (c: string, owner: string, bizLine: string | null, extra: Record<string, unknown> = {}) => 项目(c, owner, bizLine, { phase: "线索", node: "潜客培育", ...extra });
-const 跟进 = { type: "PHONE", content: "聊了需求", occurredAt: "2026-10-20 10:00", 节点: "潜客培育", 明确回复: false } as const;
+const 跟进 = { type: "PHONE", content: "聊了需求", occurredAt: "2000-01-03 10:00", 节点: "潜客培育", 明确回复: false } as const;
 const 建输入 = (customerId: string, ownerId: string, 业务线: string) => ({
   customerId, 项目: { name: `新项目${++号}`, amount: 0, currency: "CNY", ownerId, 分配方式: 0, 业务线 }, 跟进,
 });
@@ -339,12 +338,16 @@ describe("10 恢复回收站进待分配：提醒能分配的人", () => {
   });
 });
 
-describe("11 企业版关着：别线判直接放行（项目照旧跟着客户走）", () => {
-  it("非企业版：别线判回 null；企业版开着时外贸项目对内贸接手人是别线", async () => {
-    expect(await 别线判(prisma, 内乙.id)).not.toBeNull();
+describe("11 企业版关着：转让时项目照旧跟着客户走（和 main 一致，不留别线）", () => {
+  it("非企业版：客户带走一位，外贸项目跟着客户转给内贸接手人（企业版开着时留在原负责人名下）", async () => {
+    const c = await 客户(内甲.id, "内贸");
+    const p = await 项目(c, 内甲.id, "外贸");
     vi.stubEnv("CRM_ENTERPRISE", "0");
-    expect(await 别线判(prisma, 内乙.id)).toBeNull();
-    vi.stubEnv("CRM_ENTERPRISE", "1");
+    try {
+      const { 带走一位 } = await import("@/lib/carry-over-db");
+      await prisma.$transaction((tx) => 带走一位(tx, c, 内甲.id, 内乙.id, 系统.id, "assign"));
+    } finally { vi.stubEnv("CRM_ENTERPRISE", "1"); }
+    expect((await prisma.project.findUnique({ where: { id: p } }))?.ownerId).toBe(内乙.id);
   });
 });
 
@@ -356,7 +359,7 @@ const 只建 = (负责人: string, 项目分配: unknown, 补: Record<string, un
     ...(项目分配 === undefined ? {} : { 项目分配 }), ...补,
   },
   联系人: { name: "王经理", position: "采购", phone: "" },
-  跟进: { type: "PHONE", content: "电话聊了需求", occurredAt: "2026-10-20 10:00" },
+  跟进: { type: "PHONE", content: "电话聊了需求", occurredAt: "2000-01-03 10:00" },
 }) as never;
 
 describe("12 自动分配手选方向和客户标签相反：拒并说明，什么都不写", () => {

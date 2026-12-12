@@ -520,11 +520,13 @@ export function 不跟着转的提醒(kind: 换负责人种类): Prisma.TaskWher
  * 记录种类（同样只有市场转给销售传 market-assign）：换负责人记录记成「分配」、不算转客户（P-转-03、P-公海-11）；带什么照 kind
  */
 export async function 带走一位(tx: Prisma.TransactionClient, customerId: string, 旧: string, 新: string, 操作人: string, kind: 换负责人种类, 带项目 = true, 选项: { 留下待办计划?: boolean; 项目痕?: string; 记录种类?: 换负责人种类; 同事在推?: "全带" | readonly string[]; 留痕?: ReadonlyMap<string, 转让留痕> } = {}) {
-  const 实际旧 = 企业版() ? await 公海前负责人(tx, customerId, 旧) : 旧;
+  const 企 = 企业版();
+  const 实际旧 = 企 ? await 公海前负责人(tx, customerId, 旧) : 旧;
   const 留下 = 选项.留下待办计划 === true;
   // 1212A-70b / 70f：名下别线（和接手人不同线）的项目不随客户带走，留在原负责人名下；挂在这些项目上的待办、跟进计划也留下（认法 project/carry-stay.ts）
-  const 别线 = 带项目 ? await 别线项目们(tx, customerId, 新, [实际旧, 旧]) : { 都: new Set<string>(), 留下数: 0 };
-  const 留 = 带项目 && !留下 ? await 建留下判(tx, [customerId], 别线.都) : null;
+  // 非企业版没有业务线规矩：项目照旧跟着客户走，不留别线（1212A-70i，和 main 一致）
+  const 别线 = 带项目 && 企 ? await 别线项目们(tx, customerId, 新, [实际旧, 旧]) : { 都: new Set<string>(), 留下数: 0 };
+  const 留 = 带项目 && 企 && !留下 ? await 建留下判(tx, [customerId], 别线.都) : null;
   const 计划们 = 留下 ? [] : (await tx.followPlan.findMany({ where: { customerId, ownerId: 实际旧, done: false }, select: { id: true, carriedFrom: true, customerId: true, subject: true, projectId: true, afterSaleProjectId: true } })).filter((x) => !留?.计划(x));
   const 待办们 = 留下 ? [] : (await tx.task.findMany({ where: { customerId, ownerId: 实际旧, done: false, AND: 不跟着转的提醒(kind) }, select: { id: true, title: true, carriedFrom: true, customerId: true } })).filter((x) => !留?.待办(x));
   const 计划 = 计划们.map((x) => x.id);
@@ -643,12 +645,11 @@ async function 别线项目们(tx: Prisma.TransactionClient, customerId: string,
  * 「另有 N 个别线项目留在原负责人名下」的数法（1212A-70i，四处共用：发起前提示 / 发起回执、离职带走一批、转让预览、转让带走一位）：
  * 别线项目（别线判：不在公海、没删、项目线和接手人不同）里，只数原负责人自己的、没结局的；同事的、已结束的不算
  */
-export const 留别线项目条件 = (原负责人们: readonly string[]): Prisma.ProjectWhereInput => ({ ownerId: { in: [...原负责人们] }, result: null });
+export const 留别线项目条件 = (原负责人们: readonly string[]): Prisma.ProjectWhereInput => ({ OR: 原负责人们.map((o) => ({ ownerId: o })), result: null }); // 一两个人，不用 in（P2029 守卫）
 export const 算留别线 = (p: { ownerId: string; result: string | null }, 原负责人们: readonly string[]): boolean => 原负责人们.includes(p.ownerId) && p.result == null;
 
 /** 「别线项目」的 where（不在公海、没删、项目线和接手人不同）：真转和预览共用一处。接手人没设线 = null */
 export async function 别线判(db: Pick<Prisma.TransactionClient, "entMember">, 新: string): Promise<Prisma.ProjectWhereInput | null> {
-  if (!企业版()) return null; // 非企业版没有业务线规矩：项目照旧跟着客户走（1212A-70i）
   const 我 = await db.entMember.findUnique({ where: { userId: 新 }, select: { line: true } });
   if (!我 || (我.line !== "内贸" && 我.line !== "外贸")) return null;
   const 另 = 我.line === "内贸" ? "外贸" : "内贸";
