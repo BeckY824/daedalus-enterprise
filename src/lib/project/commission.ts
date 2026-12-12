@@ -158,12 +158,13 @@ export function 更正问题(金额: unknown, 原因: unknown): string | null {
   return null;
 }
 
-export function 底价问题(v: unknown): string | null {
+/** 名：「财务管理」开着且订单阶段叫「结算底价」，其余叫「项目底价」 */
+export function 底价问题(v: unknown, 名: "项目底价" | "结算底价" = "项目底价"): string | null {
   if (v === null) return null;
-  if (typeof v !== "number" || !Number.isFinite(v)) return "项目底价要填一个数";
-  if (v < 0) return "项目底价不能是负数";
-  if (v > 1e12) return "项目底价太大了";
-  if (Math.abs(v * 100 - Math.round(v * 100)) > 1e-6) return "项目底价最多两位小数";
+  if (typeof v !== "number" || !Number.isFinite(v)) return `${名}要填一个数`;
+  if (v < 0) return `${名}不能是负数`;
+  if (v > 1e12) return `${名}太大了`;
+  if (Math.abs(v * 100 - Math.round(v * 100)) > 1e-6) return `${名}最多两位小数`;
   return null;
 }
 

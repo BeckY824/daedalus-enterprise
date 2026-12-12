@@ -31,7 +31,7 @@ import {
   填结算动作, 确认结算动作, 撤销结算动作, 结算来源,
   结算关着话, 不能填结算话, 不能撤销结算话, 项目不在话, 不是订单话, 异常项目话, 已确认不能填话, 没填不能确认话, 没确认不能撤销话,
   撤销要原因话, 原因太长话, 原因上限, 币种必填话, 币种不认话, 金额格式话, 金额负数话, 金额零话, 金额太大话, 小数位话,
-  提成已固定不能改底价话, 上线前已固定不能撤话, 没固定原因, 确认数对不上话, 退回已更正提成动作,
+  提成已固定不能改底价话, 上线前已固定不能撤话, 没固定原因, 确认数对不上话, 撤销确认对不上话, 退回已更正提成动作,
 } from "./settle-words";
 
 /** 谁在操作：id、角色、名字（名字写进留痕） */
@@ -207,8 +207,8 @@ export async function 填结算(me: 结算操作人, projectId: string, 填: 结
   })));
 }
 
-/** 确认结算时页面上看到的结算金额和币种（和库里对不上就拒，提示刷新） */
-export type 确认看到的 = { 结算金额: number; 币种: string };
+/** 确认结算时页面上看到的结算金额、币种、底价（和库里对不上就拒，提示刷新）。底价必传：没填传 null（库里也空才算对得上）；底价币种可不传，传了就和库里底价币种比 */
+export type 确认看到的 = { 结算金额: number; 币种: string; 底价: number | null; 底价币种?: string | null };
 
 /** 确认没固定时给界面说的原因（按项目现状推断，只用来说话，不影响库） */
 async function 没固定的原因(tx: Prisma.TransactionClient, p: 项目行): Promise<string | undefined> {
@@ -231,14 +231,18 @@ export async function 确认结算(me: 结算操作人, projectId: string, 看�
   if (!头.ok) return 头;
   // 页面上看到的金额和币种：缺 / 格式不对按对不上算（防两个人同时在改、或页面是旧的：确认的一定是眼前这个数）
   const 看 = 看到的 && typeof 看到的 === "object" && typeof 看到的.结算金额 === "number" && Number.isFinite(看到的.结算金额) && typeof 看到的.币种 === "string"
-    ? { 结算金额: 两位(看到的.结算金额), 币种: 看到的.币种.trim().toUpperCase() } : null;
+    && (看到的.底价 === null || (typeof 看到的.底价 === "number" && Number.isFinite(看到的.底价)))
+    ? { 结算金额: 两位(看到的.结算金额), 币种: 看到的.币种.trim().toUpperCase(), 底价: 看到的.底价 === null ? null : 两位(看到的.底价), 底价币种: typeof 看到的.底价币种 === "string" ? 看到的.底价币种.trim().toUpperCase() : null } : null;
   if (!看) return 拒(确认数对不上话);
   return 结算写(() => 查完再写((tx) => 看全部(async () => {
     const 找 = await 找订单(tx, projectId);
     if (!找.ok) return 找;
     const p = 找.p;
     const 信息 = { name: p.name, customerId: p.customerId };
-    const 对得上 = p.settleAmount != null && 两位(p.settleAmount) === 看.结算金额 && (p.settleCurrency ?? "").toUpperCase() === 看.币种;
+    const 底 = await tx.entCommission.findUnique({ where: { projectId: p.id }, select: { basePrice: true, basePriceCurrency: true } });
+    const 底价对得上 = (底?.basePrice == null ? null : 两位(底.basePrice)) === 看.底价
+      && (看.底价 == null || !看.底价币种 || ((底?.basePriceCurrency || p.currency || "").toUpperCase() === 看.底价币种));
+    const 对得上 = p.settleAmount != null && 两位(p.settleAmount) === 看.结算金额 && (p.settleCurrency ?? "").toUpperCase() === 看.币种 && 底价对得上;
     if (p.settleStatus === 结算状态值.已确认) return 对得上 ? { ok: true as const, ...信息, 变了: false, 状态: "已确认" as const, 固定了提成: false } : 拒(确认数对不上话);
     if (p.settleStatus !== 结算状态值.待确认 || p.settleAmount == null) return 拒(没填不能确认话);
     if (!对得上) return 拒(确认数对不上话);
@@ -266,7 +270,7 @@ export async function 确认结算(me: 结算操作人, projectId: string, 看�
  * 撤销确认（已确认 → 待确认）：只有系统管理员；原因必填（最多 200 字）；清掉确认人和确认时刻。
  * 提成：只退回「因这次确认才固定」的（固定时刻 >= 确认时刻），同一事务、留痕；固定时刻早于确认时刻的（上线前已固定）不许撤销确认。
  */
-export async function 撤销确认结算(me: 结算操作人, projectId: string, 原因: string, 现在: Date = new Date()): Promise<结算结果<撤销结算成功>> {
+export async function 撤销确认结算(me: 结算操作人, projectId: string, 原因: string, 看到的确认时刻: number, 现在: Date = new Date()): Promise<结算结果<撤销结算成功>> {
   const 头 = await 开头(me, "撤");
   if (!头.ok) return 头;
   const 说 = typeof 原因 === "string" ? 原因.trim() : "";
@@ -277,6 +281,8 @@ export async function 撤销确认结算(me: 结算操作人, projectId: string,
     if (!找.ok) return 找;
     const p = 找.p;
     if (p.settleStatus !== 结算状态值.已确认) return 拒(没确认不能撤销话);
+    // 页面上看到的是不是库里现在这一次确认（别人撤了又重新确认过 = 时刻不同；缺 / 不是数按对不上）
+    if (typeof 看到的确认时刻 !== "number" || !p.settleConfirmedAt || p.settleConfirmedAt.getTime() !== 看到的确认时刻) return 拒(撤销确认对不上话);
     const c = await tx.entCommission.findUnique({ where: { projectId: p.id }, select: { fixedAt: true, fixedDeal: true, fixedBase: true, fixedRateBase: true, fixedRatePremium: true, fixedTotal: true } });
     const 本次固定 = !!c?.fixedAt && !!p.settleConfirmedAt && c.fixedAt.getTime() >= p.settleConfirmedAt.getTime();
     if (c?.fixedAt && !本次固定) return 拒(上线前已固定不能撤话);

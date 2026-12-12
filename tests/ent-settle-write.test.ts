@@ -25,7 +25,7 @@ import { 填结算, 确认结算, 撤销确认结算, 确认后能直接改, 读
 import {
   结算关着话, 不能填结算话, 不能撤销结算话, 不是订单话, 异常项目话, 已确认不能填话, 没填不能确认话, 没确认不能撤销话, 撤销要原因话, 币种必填话,
   金额零话, 金额负数话, 小数位话, 提成已固定不能改底价话, 上线前已固定不能撤话, 订单预计金额只读话, 订单底价由财务话, 结算已确认不能合并, 没固定原因,
-  结算历史文, 结算动作们, 确认数对不上话, 退回已更正提成动作,
+  结算历史文, 结算动作们, 确认数对不上话, 撤销确认对不上话, 退回已更正提成动作,
 } from "@/lib/project/settle-words";
 import { 存项目底价, 读项目提成, 能看提成, 节点变了的提成, 提醒补底价, 补底价键, 分到人补底价提醒, 固定实际提成 } from "@/lib/project/commission-db";
 import { 改项目 } from "@/lib/project/db";
@@ -87,11 +87,16 @@ beforeEach(async () => {
 afterEach(() => { vi.unstubAllEnvs(); invalidateSettingsCache(); 清能力缓存(); });
 
 const 填 = (u: 人, 金额 = 110000, 币 = "CNY", 补: Record<string, unknown> = {}, 分 = 1) => 以(u, () => 填结算(u, 项目id, { 结算金额: 金额, 币种: 币, ...补 } as never, 时(分)));
-const 确认 = async (u: 人, 分 = 2, 看?: { 结算金额: number; 币种: string }) => {
+const 确认 = async (u: 人, 分 = 2, 看?: { 结算金额: number; 币种: string; 底价?: number | null; 底价币种?: string | null }) => {
   const p = await 读项目();
-  return 以(u, () => 确认结算(u, 项目id, 看 ?? { 结算金额: p.settleAmount ?? 0, 币种: p.settleCurrency ?? "" }, 时(分)));
+  const 库底价 = (await prisma.entCommission.findUnique({ where: { projectId: 项目id } }))?.basePrice ?? null;
+  return 以(u, () => 确认结算(u, 项目id, { 底价: 库底价, ...(看 ?? { 结算金额: p.settleAmount ?? 0, 币种: p.settleCurrency ?? "" }) }, 时(分)));
 };
-const 撤销 = (u: 人, 原因 = "金额填错了", 分 = 3) => 以(u, () => 撤销确认结算(u, 项目id, 原因, 时(分)));
+// 看到的确认时刻：不指定 = 库里现在这一次（页面是新的）
+const 撤销 = async (u: 人, 原因 = "金额填错了", 分 = 3, 看到的确认时刻?: number) => {
+  const 现 = (await 读项目()).settleConfirmedAt?.getTime() ?? 0;
+  return 以(u, () => 撤销确认结算(u, 项目id, 原因, 看到的确认时刻 ?? 现, 时(分)));
+};
 
 describe("一、谁能填 / 确认 / 撤销", () => {
   it("权限函数：填 / 确认 = 系统管理员 + 两位财务之一；撤销 = 只有系统管理员；财务看不到提成 = 只有两位财务", async () => {
@@ -706,5 +711,51 @@ describe("六、审后修（1212A-67C 审后 10 条）", () => {
     expect(await 确认(财务, 31)).toMatchObject({ ok: true, 固定了提成: false, 没固定原因: 没固定原因.已固定 });
     expect(await 撤销(管, "确认前就固定了", 32)).toEqual({ ok: false, error: 上线前已固定不能撤话 });
     expect(await 读提成()).toMatchObject({ fixedDeal: 120000 });
+  });
+});
+
+describe("七、67D 界面审查追加（确认带底价、撤销带确认时刻、结算底价叫法）", () => {
+  it("1 确认带底价：甲看到底价 100、乙改成 200，甲点确认被拒，提成不按 200 固定；没填底价传 null，库里也空才对得上", async () => {
+    await prisma.entCommission.create({ data: { projectId: 项目id, basePrice: 100, basePriceCurrency: "CNY" } });
+    await 填(财务, 110000, "CNY");
+    await prisma.entCommission.update({ where: { projectId: 项目id }, data: { basePrice: 200 } }); // 乙在甲打开页面之后改了底价
+    expect(await 确认(财务, 2, { 结算金额: 110000, 币种: "CNY", 底价: 100 })).toEqual({ ok: false, error: 确认数对不上话 });
+    expect(await 读项目()).toMatchObject({ settleStatus: "待确认", settleConfirmedAt: null });
+    expect((await 读提成())!.fixedAt).toBeNull();
+    // 页面传 null、库里有底价：也对不上；缺这一格（旧调用）也拒
+    expect(await 确认(财务, 2, { 结算金额: 110000, 币种: "CNY", 底价: null })).toEqual({ ok: false, error: 确认数对不上话 });
+    expect(await 以(财务, () => 确认结算(财务, 项目id, { 结算金额: 110000, 币种: "CNY" } as never, 时(2)))).toEqual({ ok: false, error: 确认数对不上话 });
+    // 底价币种传了就比：库里是 CNY，页面说 USD 对不上
+    expect(await 确认(财务, 2, { 结算金额: 110000, 币种: "CNY", 底价: 200, 底价币种: "USD" })).toEqual({ ok: false, error: 确认数对不上话 });
+    expect(await 确认(财务, 3, { 结算金额: 110000, 币种: "CNY", 底价: 200, 底价币种: "cny" })).toMatchObject({ ok: true, 变了: true, 固定了提成: true });
+    expect(await 读提成()).toMatchObject({ fixedBase: 200 });
+  });
+
+  it("1b 没填底价：页面传 null 对得上、确认后不固定；库里空而页面传了数 = 对不上", async () => {
+    await 填(财务, 110000, "CNY");
+    expect(await 确认(财务, 2, { 结算金额: 110000, 币种: "CNY", 底价: 100 })).toEqual({ ok: false, error: 确认数对不上话 });
+    expect(await 确认(财务, 2, { 结算金额: 110000, 币种: "CNY", 底价: null })).toMatchObject({ ok: true, 变了: true, 固定了提成: false });
+  });
+
+  it("2 撤销带看到的确认时刻：不是库里现在这一次（别人撤了又重新确认）就拒并提示刷新；对得上才撤；没带也拒", async () => {
+    await 填(财务); await 确认(财务, 2);
+    const 旧页 = (await 读项目()).settleConfirmedAt!.getTime();
+    expect(await 撤销(管, "甲撤", 3)).toMatchObject({ ok: true });
+    await 确认(财务, 4); // 重新确认：时刻变了
+    expect(await 撤销(管, "旧页面撤", 5, 旧页)).toEqual({ ok: false, error: 撤销确认对不上话 });
+    expect(await 以(管, () => 撤销确认结算(管, 项目id, "没带", undefined as never, 时(5)))).toEqual({ ok: false, error: 撤销确认对不上话 });
+    expect(await 读项目()).toMatchObject({ settleStatus: "已确认" });
+    expect(await 撤销(管, "新页面撤", 6)).toMatchObject({ ok: true });
+    // 已经不是已确认：照旧说没确认
+    expect(await 撤销(管, "再撤", 7, 旧页)).toEqual({ ok: false, error: 没确认不能撤销话 });
+  });
+
+  it("3 开着且订单阶段叫「结算底价」，关着照旧「项目底价」", async () => {
+    expect(订单底价由财务话).toContain("结算底价");
+    expect(订单底价由财务话).not.toContain("项目底价");
+    expect(await 补底价(财务, -1)).toMatchObject({ ok: false, error: "结算底价不能是负数" });
+    expect(await 补底价(财务, 1.234)).toMatchObject({ ok: false, error: "结算底价最多两位小数" });
+    await 开(false);
+    expect(await 补底价(销售, -1)).toMatchObject({ ok: false, error: "项目底价不能是负数" });
   });
 });
