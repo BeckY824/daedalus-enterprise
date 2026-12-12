@@ -31,18 +31,22 @@ beforeEach(async () => { await resetDb(); 原企业版 = process.env.CRM_ENTERPR
 afterEach(() => { if (原企业版 === undefined) delete process.env.CRM_ENTERPRISE; else process.env.CRM_ENTERPRISE = 原企业版; });
 
 describe("默认值与纯判定", () => {
-  it("默认：接收开、周末假日不接收", () => {
-    expect(默认本人接收).toEqual({ 接收: true, 周末假日接收: false });
+  it("默认：接收开、周末假日接收开（E-1240 12-12）", () => {
+    expect(默认本人接收).toEqual({ 接收: true, 周末假日接收: true });
     expect(此刻不接收(默认本人接收, false)).toBeNull();
-    expect(此刻不接收(默认本人接收, true)).toBe("周末假日");
+    expect(此刻不接收(默认本人接收, true)).toBeNull();
+    expect(此刻不接收({ 接收: true, 周末假日接收: false }, true)).toBe("周末假日");
     expect(此刻不接收({ 接收: true, 周末假日接收: true }, true)).toBeNull();
     expect(此刻不接收({ 接收: false, 周末假日接收: true }, false)).toBe("关了");
   });
 });
 
 describe("接收闸（分配 / 转让 / 交接）", () => {
-  it("没存过：工作日能接，休息日拦（话里点名）", async () => {
+  it("没存过：工作日、休息日都能接（新成员默认开）；本人显式关了周末假日，休息日拦（话里点名）", async () => {
     const a = await 建人("甲");
+    expect(await 本人不接收问题(a, await 找日(false))).toBeNull();
+    expect(await 本人不接收问题(a, await 找日(true))).toBeNull();
+    await 存本人接收(a, { 周末假日接收: false });
     expect(await 本人不接收问题(a, await 找日(false))).toBeNull();
     expect(await 本人不接收问题(a, await 找日(true))).toBe(不接收话("周末假日", "甲"));
   });
@@ -68,7 +72,7 @@ describe("接收闸（分配 / 转让 / 交接）", () => {
     expect(await 回收暂停问题(a, 现在)).toBe(暂停接收话("甲"));
     await 存本人接收(a, { 接收: false });
     expect(await 回收暂停问题(a, 现在)).toBe(暂停接收话("甲"));
-    expect(await 读本人接收(a)).toEqual({ 接收: false, 周末假日接收: false });
+    expect(await 读本人接收(a)).toEqual({ 接收: false, 周末假日接收: true });
   });
   it("没有暂停时，回收暂停问题 = 本人开关那句", async () => {
     const a = await 建人("甲");
@@ -80,7 +84,7 @@ describe("接收闸（分配 / 转让 / 交接）", () => {
     await 存本人接收(a, { 接收: false });
     delete process.env.CRM_ENTERPRISE;
     expect(await 本人不接收问题(a, await 找日(true))).toBeNull();
-    expect(await 本人不接收名单(await 找日(true), async () => [a])).toEqual([]);
+    expect(await 本人不接收名单(await 找日(true))).toEqual([]);
   });
 });
 
@@ -116,25 +120,34 @@ describe("本人自领公海", () => {
 });
 
 describe("自动分配挑人（不参与名单的来源）", () => {
-  it("工作日：只有显式关了的；休息日：关了的 + 没存过的（默认不接收），开了周末假日接收的不在", async () => {
-    const [甲, 乙, 丙] = [await 建人("甲"), await 建人("乙"), await 建人("丙")];
+  it("工作日：只有显式关了接收的；休息日：再加上显式关了周末假日接收的；没存过的、开着的都不在", async () => {
+    const [甲, 乙, 丙, 丁] = [await 建人("甲"), await 建人("乙"), await 建人("丙"), await 建人("丁")];
     await 存本人接收(甲, { 接收: false });
     await 存本人接收(乙, { 周末假日接收: true });
-    const 成员 = async () => [甲, 乙, 丙];
-    expect(await 本人不接收名单(await 找日(false), 成员)).toEqual([甲]);
-    expect((await 本人不接收名单(await 找日(true), 成员)).sort()).toEqual([甲, 丙].sort());
+    await 存本人接收(丁, { 周末假日接收: false });
+    expect(丙).toBeTruthy(); // 丙没存过
+    expect(await 本人不接收名单(await 找日(false))).toEqual([甲]);
+    expect((await 本人不接收名单(await 找日(true))).sort()).toEqual([甲, 丁].sort());
   });
 });
 
 describe("存取与并发", () => {
-  it("只动自己那一格；和默认一样就删掉那一格", async () => {
+  it("只动自己那一格；存回和默认一样也显式留着格（不再删格，关掉的不会被默认还原）", async () => {
     const [甲, 乙] = [await 建人("甲"), await 建人("乙")];
     await 存本人接收(甲, { 接收: false });
-    await 存本人接收(乙, { 周末假日接收: true });
+    await 存本人接收(乙, { 周末假日接收: false });
     expect(Object.keys(await 读本人接收表()).sort()).toEqual([甲, 乙].sort());
     await 存本人接收(甲, { 接收: true });
-    expect(Object.keys(await 读本人接收表())).toEqual([乙]);
+    expect(Object.keys(await 读本人接收表()).sort()).toEqual([甲, 乙].sort());
     expect(await 读本人接收(甲)).toEqual(默认本人接收);
+    expect(await 读本人接收(乙)).toEqual({ 接收: true, 周末假日接收: false });
+  });
+  it("显式关了周末假日接收：不被默认还原；再存别的开关也不动它", async () => {
+    const a = await 建人("甲");
+    await 存本人接收(a, { 周末假日接收: false });
+    await 存本人接收(a, { 接收: true });
+    expect(await 读本人接收(a)).toEqual({ 接收: true, 周末假日接收: false });
+    expect(await 本人不接收问题(a, await 找日(true))).toBe(不接收话("周末假日", "甲"));
   });
   it("不同人同时存，互不覆盖", async () => {
     const ids = await Promise.all(["甲", "乙", "丙", "丁"].map(建人));
@@ -152,11 +165,13 @@ describe("接收方式：被动 / 主动 / 管理员交接（休息日只拦被�
   it("休息日：被动（他人分配、转让、自动分配）拦；主动（自领、确认交接、转给自己）和管理员离职交接不拦", async () => {
     const a = await 建人("甲");
     const 休 = await 找日(true);
+    await 存本人接收(a, { 周末假日接收: false });
     expect(await 回收暂停问题(a, 休)).toBe(不接收话("周末假日", "甲"));
     expect(await 回收暂停问题(a, 休, "被动")).toBe(不接收话("周末假日", "甲"));
     expect(await 回收暂停问题(a, 休, "主动")).toBeNull();
     expect(await 回收暂停问题(a, 休, "管理员交接")).toBeNull();
-    expect(await 本人不接收名单(休, async () => [a])).toContain(a); // 自动分配挑人：休息日留待分配
+    await 存本人接收(a, { 周末假日接收: false });
+    expect(await 本人不接收名单(休)).toContain(a); // 自动分配挑人：关了周末假日接收的人，休息日留待分配
   });
   it("接收 = 关：三种方式都拦（休息日、工作日都一样）", async () => {
     const a = await 建人("甲");

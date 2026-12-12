@@ -25,7 +25,7 @@ import { prisma } from "@/lib/prisma";
 import { 不能当负责人 } from "@/lib/owners";
 import { 交接分出后只能销售 } from "@/lib/enterprise/owner-sales-only";
 import { 回收暂停问题 } from "@/lib/enterprise/recycle-cap";
-import { 存本人接收, 读本人接收 } from "@/lib/enterprise/receive-self";
+import { 存本人接收, 读本人接收, 记新成员待提示 } from "@/lib/enterprise/receive-self";
 import { requireUser } from "@/lib/auth";
 import { ROLES } from "@/lib/constants";
 import { recordAudit } from "@/lib/audit";
@@ -334,6 +334,7 @@ export async function saveUser(input: {
     }
   }
 
+  if (!input.id && 新id) await 记新成员待提示(新id); // E-1240：新成员首次登录提示一次「周末、节假日也接收」已打开
   await recordAudit({
     user: me, action: input.id ? "update" : "create", entity: "User", entityId: input.id ?? 新id,
     summary: `${input.id ? "修改" : "新建"}成员「${base.name}」（${base.role}）` +
