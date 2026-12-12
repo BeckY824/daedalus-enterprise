@@ -128,6 +128,11 @@ describe("按客户查", () => {
     expect(await 公海行数(c)).toBe(0);
     expect((await 历史变更摘要(a, [])).客户).toBe(1);
     expect((await 历史变更摘要(c, [])).客户).toBe(0);
+    // 项目日志（摘要带项目名）顺带记了所属客户的：客户历史里不出，看得到客户的人未必看得到那个项目
+    const 项目 = (await raw.project.create({ data: { name: "看不到的项目", customerId: c, ownerId: 老板.id, creatorId: 老板.id } })).id;
+    await recordAudit({ user: 系统, action: "pool-invalid", entity: "Project", summary: "领取线索「看不到的项目」", targets: { ids: [项目], 含所属客户: true } });
+    expect(await 公海行数(c)).toBe(0);
+    expect((await 历史变更摘要(c, [])).客户).toBe(0);
   });
 });
 

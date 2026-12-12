@@ -202,7 +202,7 @@ export async function 历史变更摘要(customerId: string, 可看项目: reado
        SELECT 'c' AS part, o."at" AS at FROM "CustomerOwnerLog" o WHERE o."customerId" = ?
        ${状态 ? `UNION ALL SELECT 'c', s."at" FROM "EntCustomerStateLog" s WHERE s."customerId" = ? AND ${状态记SQL}` : ""}
        UNION ALL SELECT 'c', a."at" FROM "AuditLog" a WHERE a."entity" = 'Customer' AND a."entityId" = ? AND a."action" IN (?, ?, ?)
-       UNION ALL SELECT 'c', a2."at" FROM "AuditLog" a2 WHERE a2."id" IN (SELECT t."auditLogId" FROM "AuditLogTarget" t WHERE t."entity" = 'Customer' AND t."entityId" = ?) AND a2."action" IN (?, ?, ?)
+       UNION ALL SELECT 'c', a2."at" FROM "AuditLog" a2 WHERE a2."id" IN (SELECT t."auditLogId" FROM "AuditLogTarget" t WHERE t."entity" = 'Customer' AND t."entityId" = ?) AND a2."entity" = 'Customer' AND a2."action" IN (?, ?, ?)
        UNION ALL SELECT 'c', f."createdAt" FROM "FollowUp" f LEFT JOIN "FollowUpProject" fl ON fl."followUpId" = f."id"
          WHERE f."customerId" = ? AND f."deletedAt" IS NULL AND f."title" LIKE '${同号标题}%'
            AND (fl."projectId" IS NULL OR fl."projectId" IN (SELECT value FROM json_each(?))
@@ -279,6 +279,7 @@ async function 记的状态留痕(customerId: string, 游: 游标条件 | null, 
 
 /**
  * 这位客户的审计行：对象栏直接写着他的（单条操作），加上批量操作按对象清单（AuditLogTarget）记着他的（1213A-B3，E-1236 六）。
+ * 批量那路也只认客户类日志：线索公海领取、撤销这些项目日志的摘要带项目名，看得到客户的人未必看得到那个项目。
  * 两路各取一页、按时间倒序合并去重后截 take 条；批量那路按 500 一段查日志（单位客户涉及的批量条数通常个位数，段数不会多）
  */
 async function 读客户审计(customerId: string, 动作: string[], where: <T extends object>(w: T) => object, take: number) {
@@ -287,7 +288,7 @@ async function 读客户审计(customerId: string, 动作: string[], where: <T e
     prisma.auditLog.findMany({ where: where({ entity: "Customer", entityId: customerId, action: 动作条 }), orderBy: 倒序, take }),
     读对象的日志ids(prisma, "Customer", customerId),
   ]);
-  const 批 = 批ids.length ? await 分段查(批ids, (段) => prisma.auditLog.findMany({ where: where({ id: { in: 段 }, action: 动作条 }), orderBy: 倒序, take })) : [];
+  const 批 = 批ids.length ? await 分段查(批ids, (段) => prisma.auditLog.findMany({ where: where({ id: { in: 段 }, entity: "Customer", action: 动作条 }), orderBy: 倒序, take })) : [];
   const 见 = new Set<string>();
   return [...直接, ...批]
     .filter((r) => (见.has(r.id) ? false : (见.add(r.id), true)))
