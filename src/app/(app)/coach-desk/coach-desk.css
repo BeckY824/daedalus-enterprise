@@ -1,0 +1,30 @@
+/* 主管工作台（6.3）：只放本页样式；颜色、字号、圆角都走 :root 的档 */
+.cd-page { display: flex; flex-direction: column; gap: var(--s3); padding: var(--s4); max-width: 1100px; }
+.cd-note, .cd-muted { font-size: var(--fs-note); color: var(--text-muted); margin: 0; }
+.cd-ell { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cd-err { color: var(--danger-text); font-size: var(--fs-note); margin-top: var(--s2); }
+.cd-gap { margin-top: var(--s2); }
+.cd-empty { font-size: var(--fs-body); color: var(--text-muted); padding: var(--s5) 0; text-align: center; margin: 0; }
+.cd-head, .cd-row { display: grid; grid-template-columns: minmax(120px, 1.2fr) 80px minmax(120px, 1.2fr) minmax(0, 1.6fr) minmax(0, 1.6fr); gap: var(--s3); align-items: center; }
+.cd-head { padding: 0 var(--s3); font-size: var(--fs-note); color: var(--text-muted); }
+.cd-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--s2); }
+.cd-person { border: 1px solid var(--line-soft); border-radius: var(--r-card); background: var(--panel); }
+.cd-person.on { border-color: var(--brand-line); }
+.cd-row { width: 100%; padding: var(--s3); border: 0; background: transparent; cursor: pointer; text-align: left; font-size: var(--fs-body); color: var(--ink); }
+.cd-name { display: flex; align-items: center; gap: var(--s2); }
+.cd-src { font-size: var(--fs-min); color: var(--text-muted); flex: none; }
+.cd-cell { min-width: 0; }
+.cd-chip { font-size: var(--fs-min); padding: 2px var(--s2); border-radius: 999px; background: var(--warning-bg); color: var(--warning-text); }
+.cd-detail { border-top: 1px solid var(--line-soft); padding: var(--s3); }
+.cd-plist { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--s3); }
+.cd-proj { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--s3); }
+.cd-proj-main { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 2px; }
+.cd-pname { font-size: var(--fs-body); color: var(--ink); }
+.cd-why { list-style: none; margin: 0; padding: 0; font-size: var(--fs-note); color: var(--warning-text); }
+@media (max-width: 767px) {
+  .cd-page { padding: var(--s3); }
+  .cd-head { display: none; }
+  .cd-row { grid-template-columns: minmax(0, 1fr); gap: var(--s1); }
+  .cd-cell[data-k]::before { content: attr(data-k) "："; color: var(--text-muted); font-size: var(--fs-note); }
+  .cd-proj { flex-direction: column; }
+}
