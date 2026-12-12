@@ -10,10 +10,10 @@ import { 全部节点, 引导文案, 已完成, 拆已跳过, 角色节点们, �
 import { 造用法回答, 点到的开关 } from "@/lib/agent/usage-guide";
 import { 开关表 } from "@/lib/enterprise/switch-table";
 
-const 销售: 引导身份 = { 只读: false, 能分配: false, 看复盘: false };
-const 销管: 引导身份 = { 只读: false, 能分配: true, 看复盘: true };
-const 只读管理: 引导身份 = { 只读: true, 能分配: false, 看复盘: true };
-const 事: 引导事实 = { 客户数: 0, 项目数: 2, 待分配数: 3, 有AI: true };
+const 销售: 引导身份 = { 只读: false, 能分配: false, 看复盘: false, 系统管理员: false };
+const 销管: 引导身份 = { 只读: false, 能分配: true, 看复盘: true, 系统管理员: false };
+const 只读管理: 引导身份 = { 只读: true, 能分配: false, 看复盘: true, 系统管理员: false };
+const 事: 引导事实 = { 客户数: 0, 项目数: 2, 待分配数: 3, 有AI: true, 有第二成员: true, 已设角色: true };
 const 没跳 = new Set<string>();
 
 describe("引导 Agent 评估：下一步节点（选节点）", () => {
@@ -47,7 +47,7 @@ describe("引导 Agent 评估：下一步节点（选节点）", () => {
     expect(拆已跳过(null).size).toBe(0);
   });
   it("08 没配 AI → 首页不提示「试试首页 AI」", () => {
-    expect(选节点("/dashboard", 销售, { ...事, 有AI: false }, 没跳)).toBeNull();
+    expect(选节点("/dashboard", 销售, { ...事, 有AI: false, 有第二成员: true, 已设角色: true }, 没跳)).toBeNull();
     expect(选节点("/dashboard", 销售, 事, 没跳)).toBe("ai");
   });
   it("09 同一路径、同一输入反复问结果一致（无时间、无随机）", () => {

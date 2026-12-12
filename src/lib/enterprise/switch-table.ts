@@ -16,10 +16,10 @@ export type 开关键 =
   | "org_scope" | "field_perm" | "lead_assign" | "no_quota" | "reply_overdue" | "lead_giveup" | "market_review" | "block_meaningless" | "quiet_hours"
   | "node_advance" | "first_two" | "push_perm" | "record_only" | "hide_nurture"
   | "hold_cap" | "node_timeout" | "record_only_recall" | "tri_state"
-  | "feishu_push" | "sync_feishu" | "coach_rec" | "scan_detect" | "repeat_sleep_assign" | "pending_claim_remind" | "market_judge"
-  | "paste_direct_write" | "paste_confirm_first" | "paste_autofill" | "paste_autoadvance" | "feishu_inbound";
+  | "feishu_push" | "sync_feishu" | "coach_rec" | "scan_detect" | "repeat_sleep_assign" | "pending_claim_remind" | "market_judge" | "pool_by_line"
+  | "paste_direct_write" | "paste_confirm_first" | "paste_autofill" | "paste_autoadvance" | "feishu_inbound" | "script_library";
 
-export type 开关组 = "see" | "lead" | "flow" | "pool" | "link" | "paste";
+export type 开关组 = "see" | "lead" | "flow" | "pool" | "link" | "paste" | "coach";
 export const 开关组们: readonly { id: 开关组; 名: string }[] = [
   { id: "see", 名: "谁看得到什么" },
   { id: "lead", 名: "线索分配" },
@@ -27,6 +27,7 @@ export const 开关组们: readonly { id: 开关组; 名: string }[] = [
   { id: "pool", 名: "公海与回收" },
   { id: "link", 名: "飞书与录音" },
   { id: "paste", 名: "首页粘贴聊天" },
+  { id: "coach", 名: "组织内教练" },
 ];
 
 /** 原卡片所在的设置页签（SettingsView 的 key） */
@@ -174,6 +175,11 @@ export const 开关表: readonly 开关定义[] = [
     危: "打开当下就给全部客户计时，几分钟内建好沉睡 / 即将回收状态，当天就发提醒",
     off: "关掉后不再按客户计时，不再发沉睡、即将回收的提醒，到期的客户也不会自动进公海" },
 
+  { k: "pool_by_line", g: "pool", 名: "公海按业务线", alias: "公海 业务线 内贸 外贸 别线 搜索 只给名字 跨线",
+    what: "开着：别线公海客户在全局搜索里只显示客户名，联系人名、职位、号码都不显示；首页 AI 找人、查客户、查记录同样只给客户名；别线公海客户详情页只读、只给名。本人负责、项目组员、本线、判不出线的照旧显示。关着时和现在完全一样。",
+    影响: "销售、销售管理、条线总管理（系统管理员不受限）", when: "立即", 默认: false, 关不问: true,
+    off: "关掉以后全局搜索、首页 AI、客户详情页都回到现在的样子，别线公海客户的联系人也照旧能搜到" },
+
   { k: "feishu_push", g: "link", 名: "飞书推送", tab: "org", 找: "通讯录同步", 位: "组织架构 → 通讯录同步 → 飞书", alias: "飞书 通知 消息 机器人 手机",
     what: "开着：铃铛里的每条通知也通过飞书机器人发给本人（要用飞书登录或同步过通讯录）。",
     影响: "绑了飞书的人", when: "之后的新通知", 默认: false, 小: true },
@@ -213,6 +219,12 @@ export const 开关表: readonly 开关定义[] = [
     开后果: "打开后，飞书机器人收到的消息会落进「待挑」页，等人挑客户确认；认客户直写还要看「粘贴聊天自动写跟进」。",
     影响: "飞书里给机器人发消息的人，和在待挑页处理的人（只看得到自己有权限的客户）", when: "立即，只管打开之后收到的", 默认: false, 关不问: true,
     off: "关掉以后飞书消息不再进待挑页、页面打不开；已落表的消息留着" },
+  // 话术库（6.3 组织内教练·话术库，12-11）：库里是能力开关键 enterprise.cap.script-library，没设 = 关
+  { k: "script_library", g: "coach", 名: "话术库", alias: "话术 话术库 场景 首次联系 价格异议 催回复 复购 教练 script-library",
+    what: "开着：左栏出现「话术库」，全员能查看，按角色增改话术；关着：入口不出现、页面和动作都不可用（404 / 拒绝），已写的话术留着。",
+    开后果: "打开后，左栏多一项「话术库」，所有成员能看，销售可写自己的话术，销售管理及以上可改全部；场景的增改给销售管理及以上。",
+    影响: "全员（看）；销售、销售管理、总管理（写）", when: "立即", 默认: false, 关不问: true,
+    off: "关掉以后左栏不再有「话术库」、页面打不开；已写的话术留着，再打开就都在" },
 ];
 
 export const 开关of = Object.fromEntries(开关表.map((s) => [s.k, s])) as Record<开关键, 开关定义>;

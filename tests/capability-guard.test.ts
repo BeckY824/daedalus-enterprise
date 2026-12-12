@@ -11,7 +11,7 @@ import path from "node:path";
 
 const 根 = path.resolve(__dirname, "..");
 // 基线只降不升（见文件头）。12-06 集成抬到 1091，12-09 再 +1 到 1092（共 5 处）；5 处语义不是能力开关、无对应能力 key：
-//  - src/lib/enterprise/ability-config.ts 2 处：能力评估权重的「看 / 改」入口，是企业版整体功能，本身不是一项可开关的能力；
+//  - （原 ability-config.ts 2 处，12-12 老能力权重卡下线随文件删除；基线不动是因为别的在飞分支可能还有同类 +1，降基线留总控合并后统一做）
 //  - src/lib/enterprise/feishu-events.ts 1 处：飞书入站事件回调，叠加 !multiTenant()；暂无飞书入站能力 key，加 key 时迁到 能力()；
 //  - src/app/(app)/customers/[id]/history-why-actions.ts 1 处（12-09 起）：「问为什么」动作开头的企业版闸，照同目录 history-actions.ts 三个读动作的写法；历史变更整体是企业版功能，无对应能力 key；
 //  - src/app/api/ai/stream/route.ts 1 处：名片识别免计量的前置判断，挂在计量模式内，沿用同文件另一处同写法。

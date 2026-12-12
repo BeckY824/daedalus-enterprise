@@ -428,10 +428,23 @@ test("项目公海：原负责人看不到公海里的项目；客户在公海�
   // 客户行的「项目名称」里列着公海项目一，但没有单独的项目行（项目行才链到项目详情）
   await expect(正文.locator(`a[href="/projects/${种.项目1}"]`)).toHaveCount(0);
   await 正文.getByRole("button", { name: "领取 公海客户甲" }).click();
+  // 「已领取」在底部撤销条里只停 6 秒就收（UndoBar），CI 上整页被 dev 编译 / 刷新卡住几秒时，等的那一下可能正好错过它（11-27 首跑红、rerun 绿）。
+  // 所以点之前先在页面里挂个观察器，把撤销条出现过的文字记下来；断言等「行没了」这个落定信号，再查记下来的话（刷新不重载页面，观察器还在）
+  await page.evaluate(() => {
+    const w = window as unknown as { __撤销条见过?: string[] };
+    w.__撤销条见过 = [];
+    const 记 = () => document.querySelectorAll(".undo-bar .undo-t").forEach((el) => {
+      const 字 = el.textContent ?? "";
+      if (字 && !w.__撤销条见过!.includes(字)) w.__撤销条见过!.push(字);
+    });
+    new MutationObserver(记).observe(document.body, { childList: true, subtree: true, characterData: true });
+  });
   // 11-15 起领取在行上原地确认（InlineConfirm），点「确认领取」才领
   await 正文.getByRole("button", { name: "确认领取" }).click();
-  await expect(提示(page, "已领取「公海客户甲」")).toBeVisible();
   await expect(正文.getByRole("button", { name: "领取 公海客户甲" })).toHaveCount(0);
+  await expect
+    .poll(() => page.evaluate(() => ((window as unknown as { __撤销条见过?: string[] }).__撤销条见过 ?? []).join("|")))
+    .toContain("已领取「公海客户甲」");
   await page.goto(`/projects/${种.项目1}`);
   await 停在项目页签(page, 种.客户, 种.项目1, "公海项目一");
   await expect(正文.getByText("这个项目在线索公海里")).toHaveCount(0);

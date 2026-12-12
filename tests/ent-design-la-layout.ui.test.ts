@@ -50,7 +50,7 @@ const 市场桩: Plugin = { name: "design-la-market", setup(b) {
   stub(/^@\/app\/\(app\)\/demo-data$/, "export const 查演示数据状态=async()=>({可灌:false,可清:false}),灌一套演示数据=async()=>({ok:true}),清除演示数据=灌一套演示数据;");
   stub(/^\.\/actions$/, `const f=${好};export const 回项目邀请=f,批项目入组申请=f,市场复核Action=f,总管理终判Action=f,看板推进预检=async()=>({ok:true,还差:[]}),改项目节点=f,记完成节点被拦=f,编辑项目=f,看板补必填料=async()=>({ok:false,error:'x'});`);
   stub(/^\.\.\/actions$/, `const f=${好};export const 编辑项目=f,改项目画像Action=f,勾项目交付=f;`);
-  stub(/assign-actions$/, `const f=${好};export const 分配线索=f,自动分配线索=f,撤销自动分配=f,批量自动分配=f,本月分配情况=async()=>({月:'2026-11',人:[]}),我分出去的线索=async()=>[],项目分配线=async()=>({线:'内贸'}),分配带走的项目=async()=>({项目数:0,项目:[]});`);
+  stub(/assign-actions$/, `const f=${好};export const 分配线索=f,自动分配线索=f,撤销自动分配=f,批量自动分配=f,分配候选人=async()=>({月:'2026-11',人:[]}),我分出去的线索=async()=>[],项目分配线=async()=>({线:'内贸'}),分配带走的项目=async()=>({项目数:0,项目:[]});`);
   stub(/blocker-actions$/, `const f=${好};export const 发布卡点Action=f,认领卡点Action=f,完成卡点Action=f,删卡点Action=f,存卡点默认Action=f,存卡点角色开关Action=f,新增原因Action=f,改原因名Action=f,改原因状态Action=f,删原因Action=f,合并原因Action=f;`);
   stub(/customers\/\[id\]\/pick$/, "export const 搜客户=async()=>[],取客户选项=async()=>null,取客户近况=async()=>null;");
   stub(/project-actions$/, "export const 给客户建项目=async()=>({ok:true});export const 新项目分配数据=async()=>null;export const 建项目带走的项目=async()=>({项目数:0,项目:[]});");
@@ -143,8 +143,8 @@ for (const w of [1024, 1280, 1366, 390]) {
   it(`L-新3 / D35：页头「导入 · 导出 · 离职交接 · 新建 ▾」，新建在最右；每颗点得中、页面不横滚（${w} 宽）`, async () => {
     const { page, errors } = await 开(w);
     try {
-      expect(await 页头钮序(page)).toEqual(["导入", "导出", "离职交接", "新建"]);
-      for (const x of await 点得中(page, ".page-head-a button")) expect(x, `${w} 宽 ${x.字}`).toEqual({ 字: x.字, 中: true, 在屏: true });
+      expect(await 页头钮序(page)).toEqual(["导入", "导出", "跟进计划", "离职交接", "新建"]); // UI-08 2-二-1a：跟进计划 0 条也常显（手机宽由 CSS 收起）
+      for (const x of await 点得中(page, w < 768 ? ".page-head-a button:not(.cust-head-follow)" : ".page-head-a button")) expect(x, `${w} 宽 ${x.字}`).toEqual({ 字: x.字, 中: true, 在屏: true });
       expect(await 页横滚(page)).toBe(false);
       // D35：导入、导出两颗图标不一样
       const 图标 = await page.locator(".page-head-a button .anticon").evaluateAll((xs) => xs.slice(0, 2).map((x) => x.getAttribute("aria-label")));
@@ -173,10 +173,10 @@ it("M1-c：390 宽导入、导出只剩图标也是触屏点击区（≥ 44×44�
 it("L-新3：销售（没有导入导出、没有离职交接）只剩「新建 ▾」；只读管理员一颗都没有", async () => {
   const { page, errors } = await 开(1366, { 导入导出: false, 交接: null, 管: false });
   try {
-    expect(await 页头钮序(page)).toEqual(["新建"]);
+    expect(await 页头钮序(page)).toEqual(["跟进计划", "新建"]); // UI-08 2-二-1a
     await page.close();
     const 读 = await 开(1366, { 导入导出: false, 交接: null, 新建: false });
-    expect(await 页头钮序(读.page)).toEqual([]);
+    expect(await 页头钮序(读.page)).toEqual(["跟进计划"]); // UI-08 2-二-1a：只读也看得到跟进计划入口
     await 读.page.close();
     expect(errors).toEqual([]);
   } finally { if (!page.isClosed()) await page.close(); }

@@ -50,6 +50,9 @@ const 拍全 = (客户ids: string[]): Promise<表快照> => 拍表(prisma, 客�
 const 行 = (p: { id: string }, 去向: string, 接手人 = "", 客户编号 = "") => ({ 行号: 1, 项目编号: p.id, 客户编号, 去向原文: 去向, 接手人, 备注: "" });
 
 beforeEach(async () => {
+  // 固定时刻（表外年份回落周一到周五：北京周五），不依赖真实今天是不是休息日（E-926 接收设置「周末、节假日不接收」）；只假 Date，不动定时器
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(钟);
   vi.stubEnv("CRM_ENTERPRISE", "1");
   await resetDb();
   号 = 0;
@@ -61,7 +64,7 @@ beforeEach(async () => {
   离职销 = await 人("gone", "sales", "SALES", false);
   非销 = await 人("ops", "channel_ops");
 });
-afterEach(() => vi.unstubAllEnvs());
+afterEach(() => { vi.useRealTimers(); vi.unstubAllEnvs(); });
 
 describe("读表", () => {
   it("csv 引号 / 说明行 / 去向写法容错", () => {

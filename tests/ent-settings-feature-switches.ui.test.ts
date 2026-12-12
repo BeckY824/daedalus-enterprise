@@ -21,7 +21,7 @@ beforeAll(async () => {
     window.__act=(n)=>n==='通讯录概况'||n==='飞书表概况'?{ok:false,error:'不测'}:{ok:true};
     window.__render=(x)=>createRoot(document.getElementById('root')).render(<App><OrgTab value={{
       部门:[],成员:[],能改:x.能改!==false,是老板:true,线索不设配额:null,
-      功能开关:x.没给?undefined:{market_judge:!!x.判,scan_detect:x.扫!==false,repeat_sleep_assign:!!x.沉睡,pending_claim_remind:!!x.待,paste_direct_write:!!x.直写,paste_confirm_first:!!x.确认,paste_autofill:x.填入!==false,paste_autoadvance:x.推进!==false,feishu_inbound:!!x.飞书},直写授权未含:!!x.授权未含,
+      功能开关:x.没给?undefined:{market_judge:!!x.判,scan_detect:x.扫!==false,repeat_sleep_assign:!!x.沉睡,pending_claim_remind:!!x.待,pool_by_line:!!x.公海线,paste_direct_write:!!x.直写,paste_confirm_first:!!x.确认,paste_autofill:x.填入!==false,paste_autoadvance:x.推进!==false,feishu_inbound:!!x.飞书},直写授权未含:!!x.授权未含,
       规则开着:{按组织看客户:false,线索分配:!!x.分配,字段权限:false,市场复核:true,超时自动转:true,主动放弃:false,无意义沟通拦:true,免打扰:true},字段权限:{},字段权限挡:null,改权限:{},线索分配:null}}/></App>);`);
   browser = await chromium.launch();
 }, 120_000);
@@ -102,7 +102,7 @@ it("重复咨询沉睡分配：线索分配规则关着、本开关关着时打�
 it("不能改的身份四个开关都灰；没给功能开关整张卡不出", async () => {
   const a = await 开页(browser, 包, { 能改: false });
   try {
-    for (const id of ["market-judge", "scan-detect", "repeat-sleep", "pending-claim"]) expect(await a.page.getByTestId(`feat-switch-${id}`).isDisabled()).toBe(true);
+    for (const id of ["market-judge", "scan-detect", "repeat-sleep", "pending-claim", "pool-by-line"]) expect(await a.page.getByTestId(`feat-switch-${id}`).isDisabled()).toBe(true);
   } finally { await a.page.close(); }
   const b = await 开页(browser, 包, { 没给: true });
   try { expect(await b.page.getByTestId("org-feature-switches").count()).toBe(0); } finally { await b.page.close(); }
@@ -115,7 +115,7 @@ it("搜「市场判定」搜得到功能开关，且跳到的锚在页面上", a
   for (const 词 of ["扫库", "重复咨询", "待认领"]) expect(搜设置(词, new Set(["org"]), { 企业版: true }).some((x) => x.项.id.startsWith("org.switch.")), 词).toBe(true);
   const { page } = await 开页(browser, 包, {});
   try {
-    for (const 锚 of ["market_judge", "scan_detect", "repeat_sleep", "pending_claim"]) expect(await page.locator(`[data-set-id="org.switch.${锚}"]`).count(), 锚).toBe(1);
+    for (const 锚 of ["market_judge", "scan_detect", "repeat_sleep", "pending_claim", "pool_by_line"]) expect(await page.locator(`[data-set-id="org.switch.${锚}"]`).count(), 锚).toBe(1);
   } finally { await page.close(); }
 });
 
@@ -180,4 +180,26 @@ it("直写关着：自动填入 / 自动推进关着的打不开并提示；开�
   } finally { await b.page.close(); }
   const c = await 开页(browser, 包, { 直写: true, 填入: false, 推进: false });
   try { expect(await c.page.getByTestId("feat-switch-paste-autofill").isDisabled()).toBe(false); } finally { await c.page.close(); }
+});
+
+it("公海按业务线：值跟着服务端；打开先弹后果框、确认才调 设公海按业务线(true)；关着的取消不调；开着的关掉一步完成", async () => {
+  const a = await 开页(browser, 包, { 公海线: false });
+  try {
+    expect(await a.page.getByTestId("feat-switch-pool-by-line").isChecked()).toBe(false);
+    await a.page.getByTestId("feat-switch-pool-by-line").click();
+    const 框 = a.page.getByRole("dialog", { name: "打开「公海按业务线」？" });
+    await 框.waitFor();
+    await 框.getByRole("button", { name: /^取\s*消$/ }).click();
+    await 框.waitFor({ state: "hidden" });
+    expect(await 调的(a.page, "设公海按业务线")).toEqual([]);
+    await a.page.getByTestId("feat-switch-pool-by-line").click();
+    await a.page.getByRole("dialog", { name: "打开「公海按业务线」？" }).getByRole("button", { name: "确认打开" }).click();
+    await expect.poll(() => 调的(a.page, "设公海按业务线")).toEqual([true]);
+  } finally { await a.page.close(); }
+  const b = await 开页(browser, 包, { 公海线: true });
+  try {
+    expect(await b.page.getByTestId("feat-switch-pool-by-line").isChecked()).toBe(true);
+    await b.page.getByTestId("feat-switch-pool-by-line").click();
+    await expect.poll(() => 调的(b.page, "设公海按业务线")).toEqual([false]);
+  } finally { await b.page.close(); }
 });

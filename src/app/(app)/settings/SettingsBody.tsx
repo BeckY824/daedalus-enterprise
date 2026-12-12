@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/prisma";
-import { 无负责人占位邮箱 } from "@/lib/pool";
+import { 无负责人占位邮箱, 非历史创建人账号 } from "@/lib/pool";
 import { requireUser } from "@/lib/auth";
 import SettingsView from "./SettingsView";
 import { 我的机器 } from "./actions";
@@ -17,6 +17,7 @@ import { 不能当负责人 } from "@/lib/owners";
 import { 市场判定开着 } from "@/lib/enterprise/market-judge";
 import { 扫库检测开着 } from "@/lib/enterprise/scan-query";
 import { 重复咨询沉睡开着 } from "@/lib/enterprise/repeat-sleep-switch";
+import { 公海按线开着 } from "@/lib/enterprise/pool-by-line-switch";
 import { 待认领提醒开着 } from "@/lib/enterprise/pending-claim-remind";
 import { 新功能开着, 能力, 能力表 } from "@/lib/capability";
 import { 飞书登录凭据 } from "@/lib/enterprise/feishu-login";
@@ -95,7 +96,7 @@ export default async function SettingsBody() {
 
   const users = await prisma.user.findMany({
     // 占位账号（lib/pool.ts）不是成员：不进团队成员表，也就不会被人点「启用」
-    where: { email: { not: 无负责人占位邮箱 } },
+    where: { email: { not: 无负责人占位邮箱 }, ...非历史创建人账号 },
     orderBy: { createdAt: "asc" },
     include: {
       // 客户数不算公海里的、回收站里的（11-04：公海里的负责人是原负责人，不是他手上的）
@@ -191,7 +192,7 @@ export default async function SettingsBody() {
         Promise.all(规则名们.map(async (n) => [n, await 规则开着(n)] as const)).then((xs) => Object.fromEntries(xs) as Record<(typeof 规则名们)[number], boolean>),
         getSetting<unknown>(字段权限key).then(规整字段配置),
         // 「线索分配」规则关着时是 null，那一块不出现
-        本月分配情况(true),
+        本月分配情况(),
         读改权限(),
         // 规则里的「不设配额」选项：规则关着是 null
         读不设配额(),
@@ -253,7 +254,7 @@ export default async function SettingsBody() {
   // 四个单键开关（原「开关总览」里的入口，12-09 补回组织架构栏）：只给能改后台设置的系统管理员
   const 粘贴现 = org && 可改 ? await 粘贴开关现值() : null;
   const 功能开关 = org && 可改 && 粘贴现
-    ? { market_judge: await 市场判定开着(), scan_detect: await 扫库检测开着(), repeat_sleep_assign: await 重复咨询沉睡开着(), pending_claim_remind: await 待认领提醒开着(), ...粘贴现.值 }
+    ? { market_judge: await 市场判定开着(), scan_detect: await 扫库检测开着(), repeat_sleep_assign: await 重复咨询沉睡开着(), pending_claim_remind: await 待认领提醒开着(), pool_by_line: await 公海按线开着(), ...粘贴现.值 }
     : null;
   const 统计起算 = org ? await 读统计起算日() : undefined;
   const 开票原文 = org && 开关 && 字段权限 && 改权限 && !只个人 ? 名单原文ids((await prisma.setting.findUnique({ where: { key: 可标已开票键 }, select: { value: true } }))?.value) : [];

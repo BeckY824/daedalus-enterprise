@@ -31,8 +31,8 @@ vi.mock("@/lib/enterprise/feishu-push", () => ({ 推通知们: async () => {} })
 import { defaultClient as raw } from "@/lib/prisma";
 import { 能力键前缀, 清能力缓存 } from "@/lib/capability-store";
 import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 读能力矩阵, 能力矩阵入口of, 能力打分开着, 读权重存档, 读参与方, 读打分设置, 设打分开关, 设公司权重, 设个人权重, 设参与方 } from "@/lib/enterprise/skill-score-db";
-import { 开关键, 权重键, 参与键, 能力们, 能力键们, 校验权重, 校验参与方, 生效比例, 月份标签 } from "@/lib/enterprise/skill-score-rules";
+import { 读能力矩阵, 能力矩阵入口of, 能力打分开着, 读权重存档, 读参与方, 读打分设置, 设打分开关, 设公司权重, 设个人权重, 设参与方, 读权重原文, 写权重存档CAS } from "@/lib/enterprise/skill-score-db";
+import { 开关键, 权重键, 参与键, 能力们, 能力键们, 校验权重, 校验参与方, 生效比例, 月份标签, 做月快照, 选用权重, 默认权重存档 } from "@/lib/enterprise/skill-score-rules";
 import { 规则 } from "@/lib/enterprise/rules";
 import { invalidateSettingsCache } from "@/lib/settings";
 
@@ -146,12 +146,13 @@ describe("功能开关两态", () => {
     expect(await 能力矩阵入口of(当("老板"))).toBe(true);
     expect((await 设公司权重(当("老板"), 平())).ok).toBe(true);
   });
-  it("左栏入口 开关两态 × 角色：关 = 谁都没有；开 = 系统管理员 / 销售管理 / 总管理 / 销售教练有，销售没有", async () => {
+  it("左栏入口 开关两态 × 角色：关 = 谁都没有；开 = 系统管理员 / 销售管理 / 总管理 / 销售教练有；销售有（只看自己），市场管理 / 项目组员 / 没角色没有", async () => {
     const 该有: 谁[] = ["老板", "线总", "大组长", "组长", "教练"];
-    for (const r of [...该有, "甲" as 谁]) expect(await 能力矩阵入口of(当(r)), `关 ${r}`).toBe(false);
+    for (const r of [...该有, "甲" as 谁, "乙" as 谁]) expect(await 能力矩阵入口of(当(r)), `关 ${r}`).toBe(false);
     await 开();
     for (const r of 该有) expect(await 能力矩阵入口of(当(r)), `开 ${r}`).toBe(true);
-    expect(await 能力矩阵入口of(当("甲"))).toBe(false);
+    for (const r of ["甲", "乙", "丙"] as 谁[]) expect(await 能力矩阵入口of(当(r)), `开 ${r}`).toBe(true);
+    for (const r of ["市场", "组员", "没角色"] as 谁[]) expect(await 能力矩阵入口of(当(r)), `开 ${r}`).toBe(false);
   });
   it("不是企业版：开着也是 null；设置概况 null", async () => {
     await 开();
@@ -182,8 +183,22 @@ describe("可见范围 = 主管工作台「我带的人」（只调用同一个�
     expect(await 人们("大组长")).toEqual(["甲", "组长"].sort());
     expect(await 人们("虚管")).toEqual(["甲"]);
   });
-  it("销售、市场管理、项目组员、没角色：看不到、左栏也没有", async () => {
-    for (const r of ["甲", "乙", "市场", "组员", "没角色"] as 谁[]) {
+  it("销售只看自己一行（权重也是自己那套）；别人的名字、别人的权重都不出现", async () => {
+    await 存(权重键, { 版本: 3, 公司: 平(), 按人: { [人.乙]: { cognition: 40, expertise: 15, relationship: 15, negotiation: 15, execution: 15 }, [人.甲]: 平(20) } });
+    for (const r of ["甲", "乙", "丙"] as 谁[]) {
+      const d = (await 读能力矩阵(当(r), 现在))!;
+      expect(d.行们.map((x) => x.id), r).toEqual([人[r]]);
+      expect(d.行们[0].来源).toBe("本人");
+      expect(d.只看自己).toBe(true);
+      expect(Object.values(d.行们[0].格子).every((v) => v === null)).toBe(true);
+    }
+    expect((await 读能力矩阵(当("乙"), 现在))!.行们[0].套.权重.cognition).toBe(40);
+    expect((await 读能力矩阵(当("丙"), 现在))!.行们[0].套.来源).toBe("公司默认");
+    // 有资格看教练台的人不受影响、不标「只看自己」
+    expect((await 读能力矩阵(当("老板"), 现在))!.只看自己).toBe(false);
+  });
+  it("市场管理、项目组员、没角色：看不到、左栏也没有", async () => {
+    for (const r of ["市场", "组员", "没角色"] as 谁[]) {
       expect(await 读能力矩阵(当(r), 现在), r).toBeNull();
       expect(await 能力矩阵入口of(当(r)), r).toBe(false);
     }
@@ -238,6 +253,61 @@ describe("权重：公司一套 + 按人覆盖", () => {
     expect(Object.keys(档.按人)).toEqual([人.甲]);
     expect(err).toHaveBeenCalled();
     err.mockRestore();
+  });
+});
+
+describe("月快照：连权重本身一起存", () => {
+  it("快照含权重 / 版本 / 参与方 / 比例，改了原权重不影响已拷的快照；JSON 往返不丢", () => {
+    const 存档 = { ...默认权重存档(), 版本: 4, 公司: 平(20), 按人: { u1: { cognition: 50, expertise: 10, relationship: 10, negotiation: 10, execution: 20 } } };
+    const 参 = { 上级评: true, 自评: true, 上级比例: 70 };
+    const 套 = 选用权重(存档, "u1");
+    const 快 = 做月快照("2099-01", 套, 参);
+    expect(快).toEqual({ 月: "2099-01", 来源: "单独一套", 版本: 4, 权重: { cognition: 50, expertise: 10, relationship: 10, negotiation: 10, execution: 20 }, 参与方: 参, 比例: { 上级: 70, 自评: 30 } });
+    套.权重.cognition = 0; 参.上级比例 = 0; 存档.按人.u1.cognition = 1;
+    expect(快.权重.cognition).toBe(50);
+    expect(快.参与方.上级比例).toBe(70);
+    expect(JSON.parse(JSON.stringify(快))).toEqual(快);
+  });
+  it("矩阵每行带本月快照：权重本身在里面，之后改公司权重不回改已取出的快照", async () => {
+    await 开();
+    const 前 = (await 读能力矩阵(当("老板"), 现在))!;
+    const 乙行 = 前.行们.find((x) => x.id === 人.乙)!;
+    expect(乙行.月快照).toMatchObject({ 月: 月份标签(现在), 来源: "公司默认", 版本: 0, 权重: 平(20) });
+    expect((await 设公司权重(当("老板"), { cognition: 40, expertise: 15, relationship: 15, negotiation: 15, execution: 15 })).ok).toBe(true);
+    expect(乙行.月快照.权重).toEqual(平(20));
+    expect((await 读能力矩阵(当("老板"), 现在))!.行们.find((x) => x.id === 人.乙)!.月快照).toMatchObject({ 版本: 1, 权重: { cognition: 40, expertise: 15, relationship: 15, negotiation: 15, execution: 15 } });
+  });
+});
+
+describe("并发：权重存档读改写要原子", () => {
+  beforeEach(async () => { await 开(); });
+  it("比对写：读到旧原文后别人先改了，再拿旧原文写必须失败、库里还是别人那份（没有这句比对时会覆盖丢更新）", async () => {
+    const 旧文 = await 读权重原文(); // 还没存过 = null
+    expect((await 设公司权重(当("老板"), { cognition: 40, expertise: 15, relationship: 15, negotiation: 15, execution: 15 })).ok).toBe(true);
+    expect(await 写权重存档CAS(旧文, { ...默认权重存档(), 版本: 1, 公司: 平(20) })).toBe(false); // 旧文 null：库里已有，不能当没有而建
+    const 第一版文 = await 读权重原文();
+    expect((await 设公司权重(当("老板"), { cognition: 10, expertise: 10, relationship: 10, negotiation: 10, execution: 60 })).ok).toBe(true);
+    expect(await 写权重存档CAS(第一版文, { ...默认权重存档(), 版本: 2, 公司: 平(20) })).toBe(false);
+    const 现 = await 读权重存档();
+    expect(现.版本).toBe(2);
+    expect(现.公司.execution).toBe(60);
+    expect(await 写权重存档CAS(await 读权重原文(), { ...现, 版本: 3, 公司: 平(20) })).toBe(true);
+  });
+  it("两人同时改：不管谁先读，成功几次版本就到几、审计就几条、各版本号不重复、库里是最后成功那份", async () => {
+    const A = { cognition: 30, expertise: 20, relationship: 20, negotiation: 15, execution: 15 };
+    const B = { cognition: 10, expertise: 10, relationship: 10, negotiation: 10, execution: 60 };
+    const [a, b] = await Promise.all([设公司权重(当("老板"), A), 设公司权重(当("老板"), B)]);
+    const 成 = [a, b].filter((x) => x.ok).length;
+    expect(成).toBeGreaterThanOrEqual(1);
+    for (const x of [a, b]) if (!x.ok) expect(x.error).toContain("别人刚改过");
+    const 现 = await 读权重存档();
+    expect(现.版本).toBe(成);
+    const 行 = await 审计(权重键);
+    expect(行).toHaveLength(成);
+    const 版们 = 行.map((r) => (JSON.parse(r.detail as string) as { 版本: number }).版本).sort();
+    expect(new Set(版们).size).toBe(成);
+    expect(版们).toEqual(Array.from({ length: 成 }, (_, i) => i + 1));
+    expect([A, B]).toContainEqual(现.公司);
   });
 });
 

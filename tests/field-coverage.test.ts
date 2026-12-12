@@ -57,6 +57,9 @@ const 可写: Record<string, string[]> = {
   // 企业版教练主题（11-17）：发起时填主题、内容，回复时填内容（customers/[id]/coach-topic-actions.ts）；发出后都不能改
   EntCoachTopic: ["title", "body"],
   EntCoachReply: ["body"],
+  // 话术库（2026-12-11）：新建 / 编辑话术、场景改名（script-library/actions.ts → lib/enterprise/script-lib.ts）
+  EntScript: ["title", "body", "sceneId", "bizLine"],
+  EntScriptScene: ["name"],
   // 企业版沟通标记（2026-10-26）：记项目沟通 / 建档向导一起写，沟通弹窗里选阶段、选客户是否明确回复
   EntFollowUpMark: ["phase", "replied"],
   // 企业版提成（2026-10-26）：projects/commission-actions.ts 的 存项目底价 / 存提成分配
@@ -840,6 +843,19 @@ const 派生: Record<string, Record<string, string>> = {
  */
 type 系统事实项 = { 写入方: string[]; 说明: string; 仓库外?: string; 漏写?: string };
 const 系统事实: Record<string, Record<string, 系统事实项>> = {
+  // 话术库（2026-12-11，迁移 20261211120000）：lib/enterprise/script-lib.ts 系统写
+  EntScript: {
+    sourceKind: { 写入方: ["src/lib/enterprise/script-lib.ts"], 说明: "手写 / 录音：新建时按入口定，用户界面不选（录音加精是下一段）" },
+    sourceRecordingId: { 写入方: ["src/lib/enterprise/script-lib.ts"], 说明: "来源录音 id：录音加精时系统写，手写为空" },
+    createdById: { 写入方: ["src/lib/enterprise/script-lib.ts"], 说明: "创建人，当前登录账号（不能代别人）" },
+    deletedAt: { 写入方: ["src/lib/enterprise/script-lib.ts"], 说明: "删除时系统写的软删时刻" },
+  },
+  EntScriptScene: {
+    sortOrder: { 写入方: ["src/lib/enterprise/script-lib.ts"], 说明: "场景顺序，新增时排最后、默认四项按 0–3 补，界面暂不改顺序" },
+    preset: { 写入方: ["src/lib/enterprise/script-lib.ts"], 说明: "默认四项补进时置 true（可改名、不可停用），用户新增的为 false" },
+    disabledAt: { 写入方: ["src/lib/enterprise/script-lib.ts"], 说明: "系统管理员点停用时系统写的时刻" },
+    createdById: { 写入方: ["src/lib/enterprise/script-lib.ts"], 说明: "新增场景的人，当前登录账号" },
+  },
   Customer: {
     poolPrevOwnerId: {
       写入方: ["src/lib/owner-log-db.ts", "src/lib/enterprise/pool-owner-backfill.ts", "src/lib/enterprise/pool-prev-owner-backfill.ts"],

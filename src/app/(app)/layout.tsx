@@ -16,7 +16,7 @@ import { businessTimeZone } from "@/lib/business-clock";
 import { 本地模式, 归属对不上, 读 as 读云端凭据 } from "@/lib/desktop/cloud";
 import { multiTenant } from "@/lib/tenant/context";
 import { 企业版 } from "@/lib/enterprise/switch";
-import { 新功能开着 } from "@/lib/capability";
+import { 新功能开着, 能力表 } from "@/lib/capability";
 import { 手机底栏开关 } from "@/lib/enterprise/mobile-tabs";
 import ProfileSuggestLazy from "@/components/ProfileSuggestLazy";
 import { 自定产品名 } from "@/lib/enterprise/brand";
@@ -112,6 +112,8 @@ export default async function AppLayout({
   const 有开票入口 = 企业版() && !user.视图由 && (await 能用开票列表(user));
   const 有教练台入口 = await 教练台入口of(user);
   const 有能力矩阵入口 = await 能力矩阵入口of(user);
+  // 话术库（6.3）：功能开关开着才有左栏入口；关着时页面本身也是 404
+  const 有话术库入口 = 企业版() && 新功能开着(能力表.话术库);
   const 业务 = getBusiness();
   const 有AIP = llmEnabled();
   /*
@@ -196,6 +198,7 @@ export default async function AppLayout({
         有开票入口={有开票入口}
         有教练台入口={有教练台入口}
         有能力矩阵入口={有能力矩阵入口}
+        有话术库入口={有话术库入口}
         手机底栏={新功能开着(手机底栏开关)}
         // 企业版站内通知（11-01）：铃铛上的未读数，之后铃铛自己每分钟问一次（lib/enterprise/notify.ts）；以别人视图看时不摆（undefined）。和要跟的数同一句 SQL、同样不等
         通知未读={带通知 ? 角标.then((r) => r.通知未读 ?? 0) : undefined}

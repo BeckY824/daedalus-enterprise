@@ -8,7 +8,7 @@ import { PageHead } from "@/components/ui";
 export const dynamic = "force-dynamic";
 
 /**
- * 能力矩阵（6.3 第四块第一段）：我带的人 × 五项能力，格子「—」（打分录入随后）。
+ * 能力矩阵（6.3 第四块第一段）：我带的人 × 五项能力，格子「—」（打分录入随后）；销售只看自己一行。
  * 功能开关关着、不是企业版、没资格看的人都是 404（不暴露页面存在）。每人一行标「本月用哪套权重」。
  */
 export default async function SkillScorePage() {
@@ -19,7 +19,7 @@ export default async function SkillScorePage() {
   const 谁评 = 参与方.上级评 && 参与方.自评 ? `上级评 ${比例.上级}% + 自评 ${比例.自评}%` : 参与方.上级评 ? "只有上级评" : "只有本人自评";
   return (
     <div className="ss-page">
-      <PageHead title="能力矩阵" subtitle={`${数据.月} 月 · 我带的人 ${数据.行们.length} 位 · ${谁评} · 还没有打分，格子都是「—」`} />
+      <PageHead title="能力矩阵" subtitle={`${数据.月} 月 · ${数据.只看自己 ? "只显示你自己" : `我带的人 ${数据.行们.length} 位`} · ${谁评} · 还没有打分，格子都是「—」`} />
       {数据.行们.length === 0 ? <p className="ss-empty">你名下还没有直属或虚线下属</p> : (
         <div className="ss-scroll">
           <table className="ss-table" aria-label="能力矩阵">

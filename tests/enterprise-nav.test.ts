@@ -20,8 +20,8 @@ describe("企业版根目录", () => {
   });
 
   it("有资格且开关开才多一项「能力矩阵」，排在教练台后；不传没有；亮项、页名都认", () => {
-    expect(企业版根目录("客户", false, true, true).map((x) => x.label)).toEqual(["首页", "复盘", "渠道", "公海", "客户", "教练台", "能力矩阵"]);
-    expect(企业版根目录("客户", false, false, true).map((x) => x.key)).toContain(能力矩阵入口);
+    expect(企业版根目录("客户", false, false, true, true).map((x) => x.label)).toEqual(["首页", "复盘", "渠道", "公海", "客户", "教练台", "能力矩阵"]);
+    expect(企业版根目录("客户", false, false, false, true).map((x) => x.key)).toContain(能力矩阵入口);
     expect(企业版根目录("客户").map((x) => x.label)).not.toContain("能力矩阵");
     expect(企业版亮项("/skill-score", null)).toBe(能力矩阵入口);
     expect(企业版页名("/skill-score", null, "客户")).toBe("能力矩阵");

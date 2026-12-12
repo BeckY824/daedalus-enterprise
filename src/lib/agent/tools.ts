@@ -39,8 +39,8 @@ import { 客户跟进可见条件, 跨客户跟进可见条件 } from "../enterp
 import { 认渠道触点 } from "../enterprise/touchpoint";
 import { 主联系人号码选, 主联系人电话, 客户电话 } from "../enterprise/primary-contact-phone";
 import { 启用渠道条件 } from "../enterprise/channel-main";
-import { 渠道启用 } from "../enterprise/channel-main-core";
-import { 无负责人占位邮箱 } from "../pool";
+import { 渠道启用, 渠道不进分组统计 } from "../enterprise/channel-main-core";
+import { 无负责人占位邮箱, 非历史创建人账号 } from "../pool";
 import { 现值选取, 现值表 } from "./current-values";
 import { 客户显名, 显名列 } from "../enterprise/customer-title";
 import { prisma, defaultClient } from "../prisma";
@@ -55,6 +55,7 @@ import { statusLabel, 外贸精简 } from "../business-config";
 import { 公海脱敏, 公海文字打码, 公海名打码, 在公海的客户们 } from "../enterprise/phone-mask";
 import { 公海打码文字, 号码型名打码, 名字数字串 } from "../pool-phone-mask";
 import { 公海客户先领取说 } from "../enterprise/pool-customer-guard";
+import { 别线公海只给名, 非别线公海客户条件 } from "../enterprise/pool-line-view";
 import { 名字在别处, 别处说法, 别处附件, 找人详, 没找到话 } from "./find-name";
 import type { BusinessConfig } from "../business-config";
 import type { BriefRecord } from "../ai-draft";
@@ -363,14 +364,19 @@ export const TOOLS: Tool[] = [
         n <= 0 ? Promise.resolve([]) : 预签条件
           ? readCalendarSorted(read, w, select, n, "expectedSignAt", "expectedSignOn", "asc") as Promise<行>
           : read({ where: w, take: n, orderBy: { lastFollowAt: "desc" } });
+      // 开关开着：计数和分组不含别线公海客户（P-公海-21）；行里的别线公海客户仍只给名。关着 = null，与之前一样
+      const 非别 = await 非别线公海客户条件(me);
+      const 数where: Prisma.CustomerWhereInput = 非别 ? { AND: [where, 非别] } : where;
       const [total, 我的数, 公海数, 我的行, 另有] = await Promise.all([
-        prisma.customer.count({ where }),
+        prisma.customer.count({ where: 数where }),
         prisma.customer.count({ where: 我的 }),
-        范围 === "pool" || 范围 === "page" || 范围 === "all" ? prisma.customer.count({ where: { AND: [where, { pool: { isNot: null } }] } }) : Promise.resolve(0),
+        范围 === "pool" || 范围 === "page" || 范围 === "all" ? prisma.customer.count({ where: { AND: [数where, { pool: { isNot: null } }] } }) : Promise.resolve(0),
         取(我的, 30),
         范围 === "mine" ? prisma.customer.count({ where: { AND: [条件, { pool: { is: null } }, { salesOwnerId: { not: me } }] } }) : Promise.resolve(0),
       ]);
       const rows = 范围 === "mine" ? 我的行 : [...我的行, ...(await 取(别的, 30 - 我的行.length))];
+      // 开关「公海按业务线」开着：别线公海客户只回客户名（P-公海-21）；关着 = 空集，与没有这条一样
+      const 别线 = await 别线公海只给名(me, rows.filter((r) => r.pool).map((r) => r.id));
       const data = {
         total,
         shown: rows.length,
@@ -378,13 +384,16 @@ export const TOOLS: Tool[] = [
         ...(隐藏数 ? { 已隐藏历史导入: 隐藏数, 已隐藏说明: 隐话.slice(1) } : {}),
         分组: { [归属叫法.我]: 我的数, [归属叫法.别人]: total - 我的数 - 公海数, [归属叫法.公海]: 公海数 },
         ...(另有 ? { 另有, 另有说明: `另有 ${另有} 位你看得到、但不归你负责（同事或下属负责的、你在组里的项目挂的）；用户问团队 / 下属 / 同事的才用 scope=team 查，别混进「我的客户」` } : {}),
-        customers: rows.map((r) => ({ id: r.id, name: 公海名打码(客户显名(r), !!r.pool), 归属: 客户归属(me, r), phone: 公海脱敏(号, !!r.pool)(客户电话(r)), school: r.school, grade: r.grade, major: r.major, followStatus: statusLabel(ctx.b, r.followStatus), decisionStatus: statusLabel(ctx.b, r.decisionStatus), owner: 客户负责人名(r), channel: r.channel?.name ?? null, touchpoint: r.touchpoint || null, expectedSignAt: r.expectedSignOn ?? (r.expectedSignAt ? dayjs(r.expectedSignAt).format("YYYY-MM-DD") : null), createdAt: dayjs(r.createdAt).format("YYYY-MM-DD"), lastFollowAt: r.lastFollowAt ? dayjs(r.lastFollowAt).format("MM-DD") : null })),
+        customers: rows.map((r) => 别线.has(r.id) ? { id: r.id, name: 公海名打码(客户显名(r), true), 归属: 客户归属(me, r) } : ({ id: r.id, name: 公海名打码(客户显名(r), !!r.pool), 归属: 客户归属(me, r), phone: 公海脱敏(号, !!r.pool)(客户电话(r)), school: r.school, grade: r.grade, major: r.major, followStatus: statusLabel(ctx.b, r.followStatus), decisionStatus: statusLabel(ctx.b, r.decisionStatus), owner: 客户负责人名(r), channel: r.channel?.name ?? null, touchpoint: r.touchpoint || null, expectedSignAt: r.expectedSignOn ?? (r.expectedSignAt ? dayjs(r.expectedSignAt).format("YYYY-MM-DD") : null), createdAt: dayjs(r.createdAt).format("YYYY-MM-DD"), lastFollowAt: r.lastFollowAt ? dayjs(r.lastFollowAt).format("MM-DD") : null }) ),
       };
       const 区间说法 = (r: { from?: Dayjs; to?: Dayjs }, 名: string) =>
         r.from || r.to ? `${名} ${r.from ? r.from.format("YYYY-MM-DD") : "最早"}~${r.to ? r.to.format("YYYY-MM-DD") : "今天"}` : "";
       const cond = [页面条件 && "当前客户页筛选", q && `「${q}」`, channel && `渠道 ${channel}`, owner && `负责人 ${owner}`, status && `状态 ${status}`, decision && `决策 ${decision}`, 区间说法(建档, "建档"), 区间说法(预签, "预计签约")].filter(Boolean).join("、") || "全部";
-      if (total) {
-        return { summary: `${范围说法[范围]} · ${cond}：${total} 位${total > rows.length ? `，列出前 ${rows.length}` : ""}——${rows.slice(0, 6).map((r) => 公海名打码(客户显名(r), !!r.pool)).join("、")}${rows.length > 6 ? "…" : ""}${隐话}`, data };
+      if (total || (非别 && rows.length)) {
+        // 开关开着：人数只认 total（不含别线公海客户）；列出的行里有别线只给名的，补一句不带数字的说明；total 为 0 时直说可算进来的没有
+        const 别话 = 别线.size ? "；另有别业务线公海客户只给名、没算进计数" : "";
+        const 人数话 = 非别 && !total ? "可算进来的没有" : `${total} 位${total > rows.length ? `，列出前 ${rows.length}` : ""}`;
+        return { summary: `${范围说法[范围]} · ${cond}：${人数话}${rows.length ? `——${rows.slice(0, 6).map((r) => 公海名打码(客户显名(r), !!r.pool)).join("、")}${rows.length > 6 ? "…" : ""}` : ""}${别话}${隐话}`, data };
       }
       // 我负责的里没有、但看得到的别人名下有：照实说「你负责的里没有」，不去别的表找（那一位就在客户表里）
       if (另有) return { summary: `${范围说法[范围]}里没有匹配 ${cond} 的${ctx.b.customer}（另有 ${另有} 位不归你负责）${隐话}`, data: { ...data, 没有匹配: cond } };
@@ -398,7 +407,7 @@ export const TOOLS: Tool[] = [
 
         只在 q 非空且真的一条都没有时才多查这四次。有结果的那条路一次都不多花。
       */
-      const 别处 = q ? await 名字在别处(q, 号) : [];
+      const 别处 = q ? await 名字在别处(q, 号, { 我: ctx.userId }) : [];
       const 附 = 别处附件(q, 别处);
       return {
         summary: `${范围说法[范围]}里没有匹配 ${cond} 的${ctx.b.customer}${别处说法(q, 别处)}${隐话}`,
@@ -477,18 +486,20 @@ export const TOOLS: Tool[] = [
         });
         if (!候选.length) {
           // 和 search_customers 同一条：查无此人时把别的表一起看了，别让模型只会说「没有」
-          const 别处 = await 名字在别处(name, 号);
+          const 别处 = await 名字在别处(name, 号, { 我: ctx.userId });
           const 附 = 别处附件(name, 别处);
           return {
             summary: `当前可访问范围内未找到叫「${name}」的${ctx.b.customer}${别处说法(name, 别处)}`,
             data: 附 ?? { 找到: 0, error: "当前可访问范围内未找到该客户；无法据此判断记录不存在还是无权访问" },
           };
         }
-        if (候选.length > 1)
+        if (候选.length > 1) {
+          const 别候选 = await 别线公海只给名(ctx.userId, 候选.filter((c) => c.pool).map((c) => c.id));
           return {
             summary: `叫「${name}」的有 ${候选.length} 位，要哪一位`,
-            data: { 需要挑一位: 候选.map((c) => ({ id: c.id, 姓名: 公海名打码(客户显名(c), !!c.pool), 学校: c.school, [企业版() ? "主联系人电话" : "电话"]: 公海脱敏(号, !!c.pool)(客户电话(c)), 负责人: 客户负责人名(c) })) },
+            data: { 需要挑一位: 候选.map((c) => 别候选.has(c.id) ? { id: c.id, 姓名: 公海名打码(客户显名(c), true), 归属: "公海" } : ({ id: c.id, 姓名: 公海名打码(客户显名(c), !!c.pool), 学校: c.school, [企业版() ? "主联系人电话" : "电话"]: 公海脱敏(号, !!c.pool)(客户电话(c)), 负责人: 客户负责人名(c) })) },
           };
+        }
         id = 候选[0].id;
       }
       if (!id) return { summary: "没给客户", data: { error: "id / name 至少给一个" } };
@@ -517,6 +528,9 @@ export const TOOLS: Tool[] = [
         },
       });
       if (!c) return { summary: "当前可访问范围内未找到这位", data: { 找到: 0, error: "当前可访问范围内未找到该客户；无法据此判断记录不存在还是无权访问" } };
+      // 开关「公海按业务线」开着、别线公海客户（P-公海-21）：只回客户名，联系人、号码、跟进、项目都不回（客户页对这位本来就只读）
+      if (c.pool && (await 别线公海只给名(ctx.userId, [c.id])).has(c.id))
+        return { summary: `${公海名打码(客户显名(c), true)}：别业务线的公海客户，只能看到客户名`, data: { id: c.id, name: 公海名打码(客户显名(c), true), 归属: "公海", 说明: "别业务线的公海客户，只给客户名；领取后才能看档案" }, records: [] };
       // 公海里的客户（E-628 三）：电话、WhatsApp 按公海码，微信、邮箱只留前 2 位，领回才看全
       const 号C = 公海脱敏(号, !!c.pool);
       const 字C = <T extends string | null | undefined>(v: T): T => (c.pool && v ? (公海打码文字(v) as T) : v);
@@ -795,7 +809,7 @@ export const TOOLS: Tool[] = [
   */
   {
     name: "list_channels",
-    description: "列渠道（客户从哪儿来：合作方、中介、转介绍人），每个渠道的负责人、直接带来多少客户、连转介绍一共多少、签约额、停用与否。问「有哪些渠道」「哪个渠道带来的客户最多」用它。",
+    description: "列渠道（客户从哪儿来：合作方、中介、转介绍人），每个渠道的负责人、直接带来多少客户、连转介绍一共多少、签约额、停用与否。问「有哪些渠道」「哪个渠道带来的客户最多」用它。历史专用渠道（只承载历史客户）不给数、不参与排名。",
     args: '{"keyword": "名字里的关键词，可空", "includeInactive": true|false 可空，默认不列停用的}',
     async run(args, ctx) {
       const 号 = 脱敏(ctx);
@@ -809,7 +823,7 @@ export const TOOLS: Tool[] = [
         orderBy: { createdAt: "desc" },
         take: 50,
         select: {
-          id: true, name: true, phone: true, active: true, remark: true, main: { select: { active: true } },
+          id: true, name: true, phone: true, active: true, remark: true, main: { select: { active: true, category: true } },
           channelOwner: { select: { name: true } },
           // 这个关系名叫 directCustomers，其实是 channelId 命中的整条链（转介绍来的也继承链顶渠道）
           directCustomers: { select: { referrerCustomerId: true, contracts: { select: { amount: true, ...带币种.签约 } } } },
@@ -825,7 +839,10 @@ export const TOOLS: Tool[] = [
       );
       return {
         summary: `${rows.length} 个渠道`,
-        data: rows.map((c) => ({
+        data: rows.map((c) => 渠道不进分组统计(c)
+          // 历史渠道（E-1186）：只承载历史客户，不给客户数 / 签约额、不参与排名
+          ? { 名称: c.name, 渠道负责人: c.channelOwner?.name ?? "未指定", 备注: "历史专用：不统计客户数和签约额，不参与渠道排名", 电话: 号(c.phone ?? null), 状态: 渠道启用(c) ? "在用" : "已停用", 历史专用: true }
+          : {
           名称: c.name,
           渠道负责人: c.channelOwner?.name ?? "未指定",
           直接带来: 汇总[c.id].directCustomers,
@@ -835,7 +852,7 @@ export const TOOLS: Tool[] = [
           电话: 号(c.phone ?? null),
           状态: 渠道启用(c) ? "在用" : "已停用",
           备注: c.remark ?? null,
-        })),
+        }),
       };
     },
   },
@@ -848,11 +865,14 @@ export const TOOLS: Tool[] = [
       const q = str(args.keyword, 20);
       const status = str(args.status, 10);
       const source = str(args.source, 20);
+      // 开关「公海按业务线」开着：已转成别线公海客户的线索不列、不计数（customerId 空 = 还没建档，照旧）；关着 = null，与之前一样
+      const 非别 = await 非别线公海客户条件(ctx.userId);
       const where = {
         // 电话藏着的人不按号码搜（Y27，线索关键词条件里按藏号跳过电话列）；带横线存的电话按号键比，纯数字也搜得到
         ...(q ? await 线索关键词条件(q, ctx.userId) : {}),
         ...(status ? { status } : {}),
         ...(source ? { source } : {}),
+        ...(非别 ? { AND: [{ OR: [{ customerId: null }, { customer: { is: 非别 } }] }] } : {}),
       };
       const [total, rows] = await Promise.all([
         prisma.lead.count({ where }),
@@ -1088,7 +1108,7 @@ export const TOOLS: Tool[] = [
     async run(args) {
       const kw = str(args.keyword, 20);
       const rows = await prisma.user.findMany({
-        where: { email: { not: 无负责人占位邮箱 }, ...(kw ? { name: { contains: kw } } : {}), ...(args.includeInactive === true ? {} : { active: true }) },
+        where: { email: { not: 无负责人占位邮箱 }, ...非历史创建人账号, ...(kw ? { name: { contains: kw } } : {}), ...(args.includeInactive === true ? {} : { active: true }) },
         orderBy: { createdAt: "asc" },
         take: 50,
         select: {
@@ -1295,6 +1315,12 @@ export const TOOLS: Tool[] = [
         const 可见跟进 = await 跨客户跟进可见条件(await 读我(ctx.userId));
         if (可见跟进) where = { AND: [where, 可见跟进] };
       }
+      // 开关「公海按业务线」开着：别线公海客户名下的联系人 / 跟进 / 计划 / 任务 / 商机 / 签约一并排除，分组、计数、总数、取行共用这个 where（P-公海-21）；关着 = null
+      // 公海表（CustomerPool 一行一位公海客户）同样按客户收：别线的不进分组 / 计数 / 取行；线索表只收已转成客户的那些（customerId 空 = 还没建档，照旧）
+      const 非别线 = ["联系人", "跟进记录", "跟进计划", "任务", "商机", "签约", "公海", "线索"].includes(规格.表) ? await 非别线公海客户条件(ctx.userId) : null;
+      if (非别线) where = { AND: [where, 规格.表 === "线索" ? { OR: [{ customerId: null }, { customer: { is: 非别线 } }] } : { customer: { is: 非别线 } }] };
+      // 客户表带页面筛选（公海页签会带进公海客户）、项目表：只并进计数 / 分组 / 合计用的 where，取行照旧（别线的只给名 / 项目名 + 客户名）
+      const 仅数别线 = (规格.表 === "客户" && !!页面条件) || 规格.表 === "项目" ? await 非别线公海客户条件(ctx.userId) : null;
       const 表定义 = 查询表(规格.表, ctx.b);
       /*
         E-846 创建人只读视图：只因「自己建的」才看得到的项目（仅创建人ids），钱和合同状态不给——
@@ -1358,7 +1384,8 @@ export const TOOLS: Tool[] = [
       }
       // 沟通条数默认只算有效沟通（P-沟通-16）：问「跟进记录有多少 / 按谁分组数」时数有效的，不算有效沟通的另说一个数；列出来看的明细不筛
       const 数有效 = 规格.表 === "跟进记录" && (规格.只计数 || !!规格.分组);
-      const 数的where = 数有效 ? { AND: [where, 只算有效] } : where;
+      const 数的where0 = 数有效 ? { AND: [where, 只算有效] } : where;
+      const 数的where = 仅数别线 ? { AND: [数的where0, 规格.表 === "项目" ? { customer: { is: 仅数别线 } } : 仅数别线] } : 数的where0;
       const 总数 = await 表.count({ where: 数的where });
       const 无效沟通数 = 数有效 ? await 表.count({ where: { AND: [where, 只算无效] } }) : 0;
       /*
@@ -1379,6 +1406,7 @@ export const TOOLS: Tool[] = [
         ...(未归属 ? { 未归属联系人: 未归属 } : {}),
         ...(隐话 ? { 已隐藏说明: 隐话.slice(1) } : {}),
         ...(无效沟通数 ? { 无效沟通条数: 无效沟通数 } : {}),
+        ...(非别线 || 仅数别线 ? { 另有不回的: "别业务线公海客户名下的记录不在结果里" } : {}),
       };
 
       /*
@@ -1462,9 +1490,16 @@ export const TOOLS: Tool[] = [
       const 名字列 = new Set(["name", "shortName", "position"]);
       const 打文字 = (r: Record<string, unknown>, k: string, x: unknown) =>
         typeof x === "string" && 字段型.get(k) === "文本" && !名字列.has(k) && 行在公海(r) ? 公海文字打码(x, true) : x;
-      const 结果 = rows.map((r) =>
+      // 开关「公海按业务线」开着：别线公海客户名下的联系人 / 跟进等行整行不回，客户表的行只留名字（P-公海-21）；关着 = 空集
+      const 别线们 = 在公海们.size ? await 别线公海只给名(ctx.userId, [...在公海们]) : new Set<string>();
+      const 行别线 = (r: Record<string, unknown>) => 别线们.has(String(规格.表 === "客户" ? r[主键] : r.customerId));
+      const 只给名列 = new Set([主键, "name", "shortName", "customerNo"]);
+      const 可给行 = 规格.表 === "客户" || 规格.表 === "项目" ? rows : rows.filter((r) => !行别线(r));
+      // 项目表里别线公海客户名下的项目：只留项目名和所属客户名（同全局搜索项目组）
+      const 项目只给名列 = new Set([主键, "name", "customer"]);
+      const 结果 = 可给行.map((r) => 别线们.size && 规格.表 === "客户" && 行别线(r) ? Object.fromEntries(Object.entries(r).filter(([k]) => 只给名列.has(k)).map(([k, v]) => [中文[k] ?? k, (k === "name" || k === "shortName") && typeof v === "string" ? 公海名打码(v, true) : v])) : 
         Object.fromEntries(
-          Object.entries(r).filter(([k]) => !内部日历列.includes(k) && k !== "customerId").map(([k, v]) => [
+          Object.entries(r).filter(([k]) => !内部日历列.includes(k) && k !== "customerId" && !(规格.表 === "项目" && 行别线(r) && !项目只给名列.has(k))).map(([k, v]) => [
             k === "project" ? "所属项目" : k === "customer" ? "所属客户" : 中文[k] ?? k,
             k === "project" ? 公海名打码((v as { name: string } | null)?.name ?? null, 行在公海(r))
               : k === "customer" ? (露(r) ? (v ? 公海名打码(客户显名(v as Parameters<typeof 客户显名>[0]), 行在公海(r)) : null) : "（客户对你不可见）")
@@ -1480,7 +1515,7 @@ export const TOOLS: Tool[] = [
         : null;
       return {
         summary: `${话} → ${总数} 条${总数 > rows.length ? `（给出前 ${rows.length} 条）` : ""}${补一句}`,
-        data: { 查询: 话, 总数, 列出: rows.length, 结果, ...额外可见, ...(项目合计 ?? {}) },
+        data: { 查询: 话, 总数, 列出: 可给行.length, ...(非别线 || 仅数别线 || 别线们.size ? { 另有不回的: "别业务线公海客户名下的记录不在结果里" } : {}), 结果, ...额外可见, ...(项目合计 ?? {}) },
       };
     },
   },

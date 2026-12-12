@@ -81,7 +81,9 @@ type Props = {
      * open=1 只看没结局的、onlyNew=1 按创建时间筛时排掉补建（filters.ts 读公海页筛）：不进筛选栏、不算在筛，
      * 但要留在 filters 里——翻页、换池、改筛选都按它重拼地址，不留就丢了，名单条数和点进来的卡对不上
      */
-    open?: string; onlyNew?: string };
+    open?: string; onlyNew?: string;
+    /** ss=1：数据页点进来、启用了数据核算起始时间时带（filters.ts），随翻页回传 */
+    ss?: string };
   /** 自定义筛选「客户来源」的候选 */
   渠道筛选项: { value: string; label: string }[];
   /** 老板、主管 */
@@ -211,7 +213,7 @@ export default function PoolView({ 行, 总数, 分项, 当前页, pageSize, 快
   /** 关掉名单类的标签 / 清掉创建时间：名单的条件都没了，open / onlyNew 一起去掉（它们只对名单起作用，留着会跟到下次筛的名单上） */
   const 改名单 = (改: Partial<typeof f>) => {
     const 后 = { ...f, ...改 };
-    apply(后.projChannel || 后.createdFrom || 后.createdTo || 后.batch ? 改 : { ...改, open: "", onlyNew: "" });
+    apply(后.projChannel || 后.createdFrom || 后.createdTo || 后.batch ? 改 : { ...改, open: "", onlyNew: "", ss: "" });
   };
   // 渠道名单：说清现在只看哪个渠道、哪个阶段的公海项目（一条一行，条数 = 渠道页的「另 M 条在公海」），能关掉
   const 名单渠道 = filters.projChannel?.includes(",") ? `${filters.projChannel.split(",").length} 个渠道` : filters.projChannel ? (渠道筛选项.find((o) => o.value === filters.projChannel)?.label ?? "这个渠道") : "";
@@ -224,8 +226,8 @@ export default function PoolView({ 行, 总数, 分项, 当前页, pageSize, 快
   const 批标 = filters.batch ? <BatchFilterTag batch={filters.batch} 清掉={() => 改名单({ batch: "" })} /> : undefined;
   // 只带 open=1（数据页没选批次时「公海里还有 N 个 ›」点进来）：公海里还没结局的项目一个一行，条数 = 那个 N；能关掉回到平常的公海
   const 进行中标 = filters.open && !(filters.projChannel || filters.createdFrom || filters.createdTo || filters.batch) ? (
-    <Tag closable title="从数据页点进来的：公海里还没结局的项目，一个一行" onClose={(e) => { e.preventDefault(); 改名单({}); }} closeIcon={<CloseOutlined aria-label="清掉进行中项目筛选" />}>
-      公海里进行中的项目
+    <Tag closable title={filters.ss ? "从数据页点进来的：公海里还没结局、建档在「数据核算起始时间」之后的项目，一个一行" : "从数据页点进来的：公海里还没结局的项目，一个一行"} onClose={(e) => { e.preventDefault(); 改名单({ ss: "" }); }} closeIcon={<CloseOutlined aria-label="清掉进行中项目筛选" />}>
+      公海里进行中的项目{filters.ss ? "（核算起始时间之后）" : ""}
     </Tag>
   ) : undefined;
   const 到上限 = !!持有 && 持有.有 >= 持有.上限;
@@ -833,9 +835,9 @@ export default function PoolView({ 行, 总数, 分项, 当前页, pageSize, 快
     d ? <span className="nowrap pool-t" title={fmtDateTime(d)}>{smartTime(d)}</span> : <span className="muted">{空}</span>;
   const 全部列: 列<公海行>[] = [
     {
-      // 列宽留余量（G-A 审查）：1366 各列 + 勾选列 1062 对内容区 1094、1024 是 720 对 752，各留 32——Windows 纵向滚动条占 17 也不横滚、
+      // 列宽留余量（G-A 审查）：1366 各列 + 勾选列 1062 对内容区 1094、1024 是 732 对 752（入池原因 +20、项目名与入池 / 跟进各 -4 后），留 20——Windows 纵向滚动条占 17 也不横滚、
       // 钉住的操作列不冒阴影线；客户名、项目名各让出 8（原来 168 / 160、窄档 132 / 116，只留 16）
-      title: "客户名称", key: "客户", width: 窄 ? 94 : 宽档 ? 136 : 120, 常驻: true,
+      title: "客户名称", key: "客户", width: 窄 ? 94 : 宽档 ? 136 : 112, 常驻: true,
       render: (_, r) => r.子 ? (
         <span className="pool-name">
           <RightOutlined className="pool-fold" rotate={展开的.includes(r.id) ? 90 : 0} aria-hidden />
@@ -848,7 +850,7 @@ export default function PoolView({ 行, 总数, 分项, 当前页, pageSize, 快
       render: (_: unknown, r: 公海行) => <Tag className="pool-attr">{r.属性}</Tag>,
     }]),
     {
-      title: "项目名称", key: "项目", width: 窄 ? 72 : 宽档 ? 100 : 92,
+      title: "项目名称", key: "项目", width: 窄 ? 68 : 宽档 ? 100 : 88,
       render: (_, r) => {
         if (r.子) return (
           <span className="pool-many">
@@ -866,12 +868,12 @@ export default function PoolView({ 行, 总数, 分项, 当前页, pageSize, 快
       },
     },
     ...(窄 ? [] : [{
-      title: "当前进程", key: "进程", width: 宽档 ? 116 : 94,
+      title: "当前进程", key: "进程", width: 宽档 ? 116 : 86,
       render: (_: unknown, r: 公海行) => r.进程 ? <span className="clamp" title={r.进程明细 ?? r.进程}>{r.进程}</span> : <span className="muted">—</span>,
     }]),
     ...(窄
       ? [{
-        title: "入池 / 跟进", key: "时间", width: 120, align: "right" as const, className: "pool-tcol", ...序列("pooled"),
+        title: "入池 / 跟进", key: "时间", width: 116, align: "right" as const, className: "pool-tcol", ...序列("pooled"),
         render: (_: unknown, r: 公海行) => (
           <div className="pool-t2">
             <div>{时间(r.入池时间)}</div>
@@ -885,7 +887,8 @@ export default function PoolView({ 行, 总数, 分项, 当前页, pageSize, 快
       ]),
     // 创建时间（原排序下拉里的一项）：默认收在「列」里，勾出来再点表头排
     { title: "创建时间", key: "创建", width: 104, align: "right" as const, className: "pool-tcol", 默认: false, ...序列("created"), render: (_: unknown, r: 公海行) => (r.创建时间 ? <span className="nowrap pool-t">{smartTime(r.创建时间)}</span> : <span className="muted">—</span>) },
-    { title: "入池原因", key: "原因", width: 窄 ? 76 : 宽档 ? 156 : 92, render: (_, r) => 原因格(r) },
+    // T-0165：1024 / 1280 原因文字区原只露 4 个字（53 / 65px），1280 让到至少 6 个字、1024 让到 5 个字（1024 再多就破「内容区减 24px 不横滚」）；仍一行省略号 + 悬停看全文
+    { title: "入池原因", key: "原因", width: 窄 ? 96 : 宽档 ? 156 : 112, render: (_, r) => 原因格(r) },
     // 有无电话（E-628 三）：公海里号码打码，列表只告诉有没有（任一电话类号码有值 = 有）；项目行（客户不在客户公海）没有这一说，写「—」
     {
       title: "有无电话", key: "电话", width: 窄 ? 104 : 108, /* 列头字 ≈53 + 左 8 + 右 32（紧挨钉住操作列的渐隐留白）+ 真页多出的 6 + 余量；再窄表头被省略号截 */

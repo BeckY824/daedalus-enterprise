@@ -1,5 +1,5 @@
 import type { Prisma } from "@/generated/prisma";
-import { 不掉公海的状态, 无负责人占位邮箱 } from "@/lib/pool";
+import { 不掉公海的状态, 无负责人占位邮箱, 非历史创建人账号 } from "@/lib/pool";
 import { 能进公海的阶段 } from "@/lib/project/db";
 import { 有同事在推的客户 } from "@/lib/enterprise/colleague-projects";
 import { 公海客户原负责人是 } from "@/lib/owner-log-db";
@@ -70,7 +70,7 @@ type 读库 = Pick<Prisma.TransactionClient, "customer" | "task" | "followPlan" 
  * 不然项目留在停用账号名下没人管。有结局的是历史，不动
  */
 export async function 停用的同事(db: Pick<Prisma.TransactionClient, "user">, 除了: string[]): Promise<string[]> {
-  return (await db.user.findMany({ where: { active: false, id: { notIn: 除了 }, email: { not: 无负责人占位邮箱 } }, select: { id: true } })).map((u) => u.id);
+  return (await db.user.findMany({ where: { active: false, id: { notIn: 除了 }, email: { not: 无负责人占位邮箱 }, ...非历史创建人账号 }, select: { id: true } })).map((u) => u.id);
 }
 
 export async function 停用分拣(db: 读库, id: string, 方式: 停用方式, 企业: boolean): Promise<停用分拣结果> {

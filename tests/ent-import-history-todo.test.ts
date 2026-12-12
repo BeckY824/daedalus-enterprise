@@ -4,6 +4,7 @@
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
+import { getSetting, setSetting } from "@/lib/settings";
 import { 定导入待办类, 历史待补候选条件, 带销售类角色, 带销售角色 } from "@/lib/project/import-history";
 import { 建项目 } from "@/lib/enterprise-import/project-target";
 import { 带销售角色们, 历史待补列表条件, 各人历史待补数, 发历史待补通知, 历史待补的ids, 全部历史待补的ids, 导入标记回填, 导入标记回填一次, 导入标记回填二, 导入标记回填二一次, 操作人说明 } from "@/lib/project/import-history-db";
@@ -576,6 +577,29 @@ describe("六 卡着的线索里负责人不带销售角色的归待认领", () 
     const 报 = await 导入标记回填二();
     expect(报).toMatchObject({ 导入的: 1, 卡着的: 0, 卡着其中已是导入的: 1 });
     expect(await 读(p.id)).toMatchObject({ importTodo: "待认领" });
+  });
+  it("总开关关着：两个记号都先写好也不动（二一次返 0、行不变、不写第二次记号）；打开后清掉第二次记号，二一次能跑", async () => {
+    const 重置 = () => {
+      (globalThis as unknown as { __entImportMarkFill?: unknown }).__entImportMarkFill = undefined;
+      (globalThis as unknown as { __entImportMarkFill2?: unknown }).__entImportMarkFill2 = undefined;
+    };
+    const 管 = await 建人("销管", "sales_mgr");
+    const p = await 卡着线索("开关关时二一次", 管.id);
+    await setSetting("enterprise.import_history.backfilled", new Date().toISOString()); // 第一次回填算做完
+    vi.stubEnv("CRM_IMPORT_BACKFILL", "0");
+    重置();
+    const 前 = await 读(p.id);
+    expect(await 导入标记回填一次()).toBe(0);
+    expect(await 导入标记回填二一次()).toBe(0);
+    expect(await 读(p.id)).toEqual(前);
+    expect(await getSetting("enterprise.import_history.backfilled2")).toBeFalsy();
+    expect(await prisma.auditLog.count({ where: { entity: "Setting", entityId: "enterprise.import_history.backfilled2" } })).toBe(0);
+    vi.stubEnv("CRM_IMPORT_BACKFILL", "1");
+    重置();
+    expect(await 导入标记回填二一次()).toBe(1);
+    expect(await 读(p.id)).toMatchObject({ importTodo: "卡着待认领" });
+    重置();
+    expect(await 导入标记回填二一次()).toBe(0); // 有记号，开着也不重跑
   });
 });
 

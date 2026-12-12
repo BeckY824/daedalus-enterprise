@@ -15,6 +15,7 @@ import type { BusinessConfig } from "./business-config";
 import { statusLabel } from "./business-config";
 import { 企业版只用项目 } from "./enterprise/project-only";
 import { 项目算哪个渠道 } from "./enterprise/channel-stats";
+import { 渠道不进分组统计 } from "./enterprise/channel-main-core";
 import { 不算补建, 留痕不算历史分析, 并条件 } from "./project/system-created";
 
 function dateWhere(field: string, spec: QuerySpec) {
@@ -23,6 +24,11 @@ function dateWhere(field: string, spec: QuerySpec) {
   const now = new Date();
   cond.lte = spec.to ? new Date(Math.min(dayjs(spec.to).endOf("day").valueOf(), now.getTime())) : now;
   return Object.keys(cond).length ? { [field]: cond } : {};
+}
+
+/** 按渠道 / 线索来源分组时，历史渠道（E-1186）的行不出现；不按渠道分组、按月 / 销售等的总数照常含它们 */
+function 按渠道分组时去历史<T>(groupBy: GroupBy | null, 行们: T[], 渠道: (x: T) => { main?: { category: string | null } | null } | null | undefined): T[] {
+  return groupBy === "channel" || groupBy === "source" ? 行们.filter((x) => !渠道不进分组统计(渠道(x))) : 行们;
 }
 
 /** 归组 key/label。key 用 id（姓名可重复，按名归组会把两个人加进同一行） */
@@ -62,10 +68,10 @@ export async function runQuery(spec: QuerySpec, b: BusinessConfig, customerWhere
   if (spec.metric === "customers_count") {
     const customers = await prisma.customer.findMany({
       where: { AND: [dateWhere("createdAt", spec), ...(customerWhere ? [customerWhere] : [])] },
-      select: { createdAt: true, grade: true, followStatus: true, decisionStatus: true, salesOwner: { select: { id: true, name: true } }, channel: { select: { id: true, name: true } } },
+      select: { createdAt: true, grade: true, followStatus: true, decisionStatus: true, salesOwner: { select: { id: true, name: true } }, channel: { select: { id: true, name: true, main: { select: { category: true } } } } },
     });
     return sumRows(
-      customers.map((c) => ({
+      按渠道分组时去历史(spec.groupBy, customers, (c) => c.channel).map((c) => ({
         ...keyOf(spec.groupBy, c.createdAt, {
           sales: { id: c.salesOwner.id, label: c.salesOwner.name },
           channel: c.channel ? { id: c.channel.id, label: c.channel.name } : null,
@@ -86,7 +92,7 @@ export async function runQuery(spec: QuerySpec, b: BusinessConfig, customerWhere
         amount: true, signedAt: true,
         ...带币种.签约,
         owner: { select: { salesOwnerId: true, channelOwnerId: true } },
-        customer: { select: { salesOwner: { select: { id: true, name: true, email: true } }, channel: { select: { id: true, name: true } } } },
+        customer: { select: { salesOwner: { select: { id: true, name: true, email: true } }, channel: { select: { id: true, name: true, main: { select: { category: true } } } } } },
       },
     });
     // 按销售拆时算在签约那一刻的负责人头上，和数据页同一份规则（排查 B2，lib/contract-owner.ts）
@@ -95,7 +101,7 @@ export async function runQuery(spec: QuerySpec, b: BusinessConfig, customerWhere
     const 金额 = spec.metric === "contract_amount";
     const 多币 = 金额 && new Set(contracts.map(签约币种)).size > 1;
     return sumRows(
-      contracts.map((c) => {
+      按渠道分组时去历史(spec.groupBy, contracts, (c) => c.customer.channel).map((c) => {
         const 销售 = 归属.销售(c);
         const k = keyOf(spec.groupBy, c.signedAt, {
           sales: 销售 ? { id: 销售.id, label: 销售.name } : null,
@@ -155,15 +161,17 @@ async function 企业版按项目(spec: QuerySpec, customerWhere?: Prisma.Custom
   const 客户筛 = customerWhere ? { customer: { is: customerWhere } } : undefined;
   const 项目选 = {
     id: true, ownerId: true, pooledAt: true, phase: true, result: true, amount: true, currency: true,
-    channel: { select: { id: true, name: true } },
-    customer: { select: { channel: { select: { id: true, name: true } } } },
+    channel: { select: { id: true, name: true, main: { select: { category: true } } } },
+    customer: { select: { channel: { select: { id: true, name: true, main: { select: { category: true } } } } } },
   } as const;
-  type 项目行 = { ownerId: string; pooledAt: Date | null; channel: { id: string; name: string } | null; customer: { channel: { id: string; name: string } | null } };
+  type 渠道行 = { id: string; name: string; main?: { category: string | null } | null };
+  type 项目行 = { ownerId: string; pooledAt: Date | null; channel: 渠道行 | null; customer: { channel: 渠道行 | null } };
+  /** 项目算到的那个渠道（项目来源优先，退回客户来源，同渠道统计） */
+  const 项目渠道 = (p: 项目行) => { const chId = 项目算哪个渠道(p.channel?.id, p.customer.channel?.id); return chId ? (p.channel?.id === chId ? p.channel : p.customer.channel) : null; };
   const 名们 = async (ids: string[]) =>
     new Map((await prisma.user.findMany({ where: { id: { in: [...new Set(ids)] } }, select: { id: true, name: true } })).map((u) => [u.id, u.name]));
   const 维度 = (p: 项目行, 名: Map<string, string>) => {
-    const chId = 项目算哪个渠道(p.channel?.id, p.customer.channel?.id);
-    const ch = chId ? (p.channel?.id === chId ? p.channel : p.customer.channel) : null;
+    const ch = 项目渠道(p);
     const 渠道 = ch ? { id: ch.id, label: ch.name } : null;
     return { sales: p.pooledAt ? null : { id: p.ownerId, label: 名.get(p.ownerId) ?? "已不在的成员" }, channel: 渠道, source: 渠道 };
   };
@@ -174,7 +182,7 @@ async function 企业版按项目(spec: QuerySpec, customerWhere?: Prisma.Custom
       select: { ...项目选, createdAt: true, logs: { where: { kind: "node", fromPhase: null }, select: { toPhase: true, at: true } } },
     });
     // 建项目那条日志的 toPhase = 起步阶段（channel-stats-db.ts 同一条）；没有的当从线索起
-    const 线索们 = 们.filter((p) => 项目起步阶段(p.logs) === "线索");
+    const 线索们 = 按渠道分组时去历史(spec.groupBy, 们.filter((p) => 项目起步阶段(p.logs) === "线索"), 项目渠道);
     const 名 = await 名们(线索们.map((p) => p.ownerId));
     const shaped = 线索们.map((p) => ({
       ...keyOf(spec.groupBy, p.createdAt, 维度(p, 名)),
@@ -197,7 +205,7 @@ async function 企业版按项目(spec: QuerySpec, customerWhere?: Prisma.Custom
   // 金额不算的项目（E-846：只因创建人看得到的，钱不给）：签约金额把这批排除；签约单数照算
   // 现在结局是「异常状态」的项目（纠纷取消 / 项目停滞 / 作废）签约金额也不算（M-状态-04，同 project-stats.ts / channel-stats.ts 的 result !== "异常状态"）；
   // 签约单数照旧（记录进过订单就数一次），改回进程后金额照算
-  const 单们 = 每项目取第一次(变, (l) => l.project.id).filter((l) => !(spec.metric === "contract_amount" && (金额不算的项目?.has(l.project.id) || l.project.result === "异常状态")));
+  const 单们 = 按渠道分组时去历史(spec.groupBy, 每项目取第一次(变, (l) => l.project.id), (l) => 项目渠道(l.project)).filter((l) => !(spec.metric === "contract_amount" && (金额不算的项目?.has(l.project.id) || l.project.result === "异常状态")));
   const 名 = await 名们(单们.map((l) => l.project.ownerId));
   const 金额 = spec.metric === "contract_amount";
   const 多币 = 金额 && new Set(单们.map((l) => l.project.currency)).size > 1;

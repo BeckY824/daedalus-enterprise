@@ -385,7 +385,9 @@ async function 算原(db: PrismaClient, id: string | null, 旗: { 创建人读?:
   if (读) {
     const 那些 = await db.customer.findMany({
       // 企业版不认渠道负责人（11-04，同 team-scope 可见客户）
-      where: { salesOwnerId: { in: 读 } },
+      // 1211A 速度闸门 B：下面只留「不在公海、负责人不在写范围」的（看得到 = 负责人在写 或 在公海），查询里先滤掉，
+      // 约 8.6 万行里只剩约 1.4 万物化成对象（读到全公司时 410ms → 60ms 量级）；循环里仍照 看得到 再判一次，结果集不变
+      where: { salesOwnerId: { in: 读.filter((x) => !范围.写.includes(x)) }, pool: null },
       select: { id: true, salesOwnerId: true, channelOwnerId: true, pool: { select: { customerId: true } } },
     });
     // 自己（含实线下属）负责的项目挂着的客户不算只读（P-教练-25：兼教练按所兼角色并集，不比纯销售写得少；同组员、市场那两支）。

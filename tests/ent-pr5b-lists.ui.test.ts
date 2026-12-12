@@ -38,7 +38,7 @@ const plugin: Plugin = { name: "pr5b-lists", setup(b) {
   stub(/handover-actions$/, `${记}export const 撤回交接=记('撤回交接'),改接手人=记('改接手人');`);
   stub(/assign-actions$/, `${记}
     export const 分配线索=记('分配线索'),项目分配线=async()=>null,分配带走的项目=async()=>({项目:[]}),我分出去的线索=async()=>[];
-    export const 本月分配情况=async()=>[{userId:'s1',name:${JSON.stringify(长人)},line:null,已分:1,配额:5,加额:0},{userId:'s2',name:'小王',line:null,已分:0,配额:5,加额:0}];
+    export const 分配候选人=async()=>[{userId:'s1',name:${JSON.stringify(长人)},line:null,已分:1,配额:5,加额:0},{userId:'s2',name:'小王',line:null,已分:0,配额:5,加额:0}];
     export const 批量自动分配=记('批量自动分配',(ids)=>({ok:true,结果:ids.map((id,i)=>i===0?{leadId:id,name:${JSON.stringify(长客户)},ok:true,接手人:'小王',已分:2,配额:5}:{leadId:id,name:'第'+i+'条',ok:false,error:'配额满了'})}));`);
   b.onLoad({ filter: /.*/, namespace: "fixture" }, (a) => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
 } };

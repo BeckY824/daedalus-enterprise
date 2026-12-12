@@ -1,7 +1,8 @@
-覆盖缺口（有权限判断、但不在矩阵里的文件）：页面 / 布局 23 个，库函数 / 动作辅助文件 113 个
+覆盖缺口（有权限判断、但不在矩阵里的文件）：页面 / 布局 25 个，库函数 / 动作辅助文件 115 个
   页面 / 布局：
     src/app/(app)/channels/page.tsx
     src/app/(app)/coach-desk/page.tsx
+    src/app/(app)/coach-preview/page.tsx
     src/app/(app)/contacts/page.tsx
     src/app/(app)/customers/[id]/page.tsx
     src/app/(app)/customers/dupes/page.tsx
@@ -21,6 +22,7 @@
     src/app/(app)/projects/attach/page.tsx
     src/app/(app)/projects/handover/page.tsx
     src/app/(app)/projects/page.tsx
+    src/app/(app)/script-library/page.tsx
     src/app/(app)/skill-score/page.tsx
     src/app/page.tsx
   库函数文件：
@@ -61,6 +63,7 @@
     src/lib/enterprise/follow-perm.ts
     src/lib/enterprise/guide-core.ts
     src/lib/enterprise/guide-who.ts
+    src/lib/enterprise/guide.ts
     src/lib/enterprise/handover-db.ts
     src/lib/enterprise/health-run.ts
     src/lib/enterprise/import-perm.ts
@@ -92,6 +95,7 @@
     src/lib/enterprise/rules-table.ts
     src/lib/enterprise/same-number-collab.ts
     src/lib/enterprise/scheduled-assign.ts
+    src/lib/enterprise/script-perm.ts
     src/lib/enterprise/settings-registry.ts
     src/lib/enterprise/settings-scope-data.ts
     src/lib/enterprise/settings-scope.ts

@@ -310,6 +310,8 @@ export function 榜链接(channelId: string, 时段: 时段参数 | null, 去: "
   if (去 === "列表") q.set("stat", "1");
   if (时段?.createdFrom) q.set("createdFrom", 时段.createdFrom);
   if (时段?.createdTo) q.set("createdTo", 时段.createdTo);
+  // 看板的「线索」不含补建项目（分档口径），带了时段就带 onlyNew=1，落地名单同样排掉补建，条数对得上
+  if (时段?.createdFrom || 时段?.createdTo) q.set("onlyNew", "1");
   return `${去 === "列表" ? "/projects" : "/pool"}?${q}`;
 }
 

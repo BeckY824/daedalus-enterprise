@@ -1,4 +1,4 @@
-import { 统计起算条件 } from "@/lib/enterprise/stats-start";
+import { 复盘在跟口径, 统计起算条件 } from "@/lib/enterprise/stats-start";
 import { prisma } from "@/lib/prisma";
 import { 未分类原因名 } from "@/lib/project/blocker-rules";
 import { 分段查 } from "@/lib/sql-chunk";
@@ -146,7 +146,7 @@ export async function 复盘概况of(
   const [在跟, 待认领, 计数, 分布, 钱们, 回公海, 规则] = await Promise.all([
     // 在跟：仅记录用的（X-147，还停在潜客培育）不算在推、不数；历史分析回填的照旧算（这一格从来就数它们，口径不跟着改）
     // 待认领（pending-claim.ts，E-564）不算在跟，下一行单列
-    prisma.project.count({ where: 圈({ result: null, pooledAt: null, NOT: [仅记录用的, 待认领条件()] }) }),
+    prisma.project.count({ where: 圈(复盘在跟口径().在跟) }),
     prisma.project.count({ where: 圈({ result: null, pooledAt: null, NOT: 仅记录用的, ...待认领条件() }) }),
     复盘待办计数(范围, now),
     卡点分布of(me),
