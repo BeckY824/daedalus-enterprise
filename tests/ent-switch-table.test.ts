@@ -96,3 +96,13 @@ describe("开关都有设置页入口", () => {
     for (const [k, id] of Object.entries(开关入口)) expect(ids.has(id), `${k} → ${id}`).toBe(true);
   });
 });
+
+describe("话术库开关说明不再写「全员」（1212A-65b）", () => {
+  it("名单里的角色能看，默认总管理、销售管理", () => {
+    const 段 = JSON.stringify(开关of.script_library);
+    expect(段).not.toContain("全员能查看");
+    expect(段).not.toContain("所有成员能看");
+    expect(段).not.toContain("全员（看）");
+    expect(段).toContain("默认总管理、销售管理");
+  });
+});

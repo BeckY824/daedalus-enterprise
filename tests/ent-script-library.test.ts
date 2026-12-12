@@ -85,7 +85,7 @@ describe("功能开关两态", () => {
   it("待确认页签：录音加精关着时不显示页签、tab=pending 回落话术页签（源码守）", () => {
     const 页 = fs.readFileSync(path.resolve(__dirname, "../src/app/(app)/script-library/page.tsx"), "utf8");
     expect(页).toMatch(/const 加精开 = 录音加精开着\(\)/);
-    expect(页).toMatch(/if \(加精开 && sp\.tab === "pending"\)/);
+    expect(页).toMatch(/if \(只待确认 \|\| \(加精开 && sp\.tab === "pending"\)\)/);
     expect(页).toMatch(/\{加精开 && <StarTabs 当前="library" \/>\}/);
     expect(页).not.toMatch(/\n\s*<StarTabs 当前="library" \/>/);
   });
@@ -115,9 +115,30 @@ describe("权限各角色", () => {
     const 页 = fs.readFileSync(path.join(process.cwd(), "src/app/(app)/script-library/page.tsx"), "utf8");
     const 壳 = fs.readFileSync(path.join(process.cwd(), "src/app/(app)/layout.tsx"), "utf8");
     expect(动作).toMatch(/if \(!\(await 能进话术库\(me, org\)\)\) return \{ ok: false, 错: 没开话 \}/);
-    expect(页).toMatch(/if \(!\(await 能进话术库\(me, org\)\)\) notFound\(\)/);
-    expect(壳).toMatch(/新功能开着\(能力表\.话术库\) && \(await 能进话术库\(user/);
+    expect(页).toMatch(/const 进库 = await 能进话术库\(me, org\)/);
+    expect(页).toMatch(/if \(!进库 && !只待确认\) notFound\(\)/);
+    expect(壳).toMatch(/新功能开着\(能力表\.话术库\) && \(\(await 能进话术库\(user/);
     expect(动作).toMatch(/只有系统管理员能改谁能用话术库/);
+  });
+  it("存话术库名单：先查开关、权限用 能改后台设置（不管设置的系统管理员不能改）、一个角色都不勾拦下（1212A-65b）", () => {
+    const 动作 = fs.readFileSync(path.join(process.cwd(), "src/app/(app)/script-library/actions.ts"), "utf8");
+    const 段 = 动作.slice(动作.indexOf("export async function 存话术库名单"));
+    expect(段.indexOf("新功能开着(能力表.话术库)")).toBeGreaterThan(0);
+    expect(段.indexOf("新功能开着(能力表.话术库)")).toBeLessThan(段.indexOf("能改后台设置(me, org)"));
+    expect(段).toMatch(/if \(!能改后台设置\(me, org\)\) return \{ ok: false, error: "只有系统管理员能改谁能用话术库" \}/);
+    expect(段).not.toContain("是系统管理员(me, org)");
+    expect(段).toMatch(/if \(!要存\.length\) return \{ ok: false, error: "至少选一个角色" \}/);
+    expect(段.indexOf("至少选一个角色")).toBeLessThan(段.indexOf("存话术库角色("));
+  });
+  it("名单卡：用共享 Card + SaveButton，类名对得上 CSS（sl-roles 已没有）；页面里按 能改后台设置 显示", () => {
+    const 卡 = fs.readFileSync(path.join(process.cwd(), "src/app/(app)/script-library/ScriptRolesCard.tsx"), "utf8");
+    const css = fs.readFileSync(path.join(process.cwd(), "src/app/(app)/script-library/script-library-page.css"), "utf8");
+    const 页 = fs.readFileSync(path.join(process.cwd(), "src/app/(app)/script-library/page.tsx"), "utf8");
+    expect(卡).toContain('import SaveButton from "@/components/SaveButton"');
+    expect(卡).toMatch(/<Card [^>]*className="slib-roles"/);
+    expect(卡).not.toContain("sl-roles");
+    expect(css).toMatch(/\.slib-roles \{/);
+    expect(页).toContain("能改后台设置(me, org)");
   });
   it("写话术：销售、销售管理、总管理能；教练、管理员（只读）、市场管理不能", async () => {
     const org = await 组织();

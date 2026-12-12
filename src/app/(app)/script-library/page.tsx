@@ -6,12 +6,12 @@ import { 读线部门 } from "@/lib/enterprise/assign-eta";
 import { 能写话术, 能改话术, 能管场景, 能看这条话术, 我的业务线 } from "@/lib/enterprise/script-perm";
 import { 查话术, 读场景 } from "@/lib/enterprise/script-lib";
 import { 角色名 } from "@/lib/sync/dept-policy";
-import { 是系统管理员 } from "@/lib/enterprise/permissions";
+import { 能改后台设置 } from "@/lib/enterprise/permissions";
 import { 能进话术库, 读话术库角色, 话术库可选角色 } from "@/lib/enterprise/script-roles";
 import ScriptRolesCard from "./ScriptRolesCard";
 import { prisma } from "@/lib/prisma";
 import { 认附件父记录 } from "@/app/api/attachments/access";
-import { 录音加精开着 } from "@/lib/enterprise/recording-star";
+import { 录音加精开着, 能进待确认 } from "@/lib/enterprise/recording-star";
 import ScriptLibraryView from "./ScriptLibraryView";
 import StarPending from "./StarPending";
 import StarTabs from "./StarTabs";
@@ -27,12 +27,15 @@ export default async function ScriptLibraryPage({ searchParams }: { searchParams
   const me = await requireUser();
   if (!新功能开着(能力表.话术库)) notFound();
   const org = await 读组织();
-  if (!(await 能进话术库(me, org))) notFound();
+  const 进库 = await 能进话术库(me, org);
+  // 没话术库权限、只因勾了录音确认角色进来的人：只有「待确认」，不显示「话术」页签、不给话术列表
+  const 只待确认 = !进库 && (await 能进待确认(me, org));
+  if (!进库 && !只待确认) notFound();
   const sp = await searchParams;
   const 加精开 = 录音加精开着();
-  if (加精开 && sp.tab === "pending") {
+  if (只待确认 || (加精开 && sp.tab === "pending")) {
     const 场景们 = await 读场景(false);
-    return (<><StarTabs 当前="pending" /><StarPending 场景们={场景们} 视图中={!!me.视图由} /></>);
+    return (<>{进库 && <StarTabs 当前="pending" />}<StarPending 场景们={场景们} 视图中={!!me.视图由} /></>);
   }
   const q = (sp.q ?? "").slice(0, 100);
   const scene = sp.scene ?? "";
@@ -45,7 +48,7 @@ export default async function ScriptLibraryPage({ searchParams }: { searchParams
     return !!a && !("错" in (await 认附件父记录(a, false)));
   };
   const 行们 = await Promise.all(话术们.filter((r) => 能看这条话术(me, org, r, 设)).map(async (r) => ({ ...r, 能改: !视图中 && 能改话术(me, org, r, 设), 来源可听: await 可听(r.来源录音) })));
-  const 看名单 = !视图中 && 是系统管理员(me, org);
+  const 看名单 = !视图中 && 能改后台设置(me, org);
   const 名单 = 看名单 ? await 读话术库角色() : [];
   return (
     <>

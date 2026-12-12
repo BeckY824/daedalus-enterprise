@@ -12,9 +12,9 @@ import { 新功能开着, 能力表 } from "@/lib/capability";
 import { 读组织 } from "@/lib/enterprise/org";
 import { 读线部门 } from "@/lib/enterprise/assign-eta";
 import { 能写话术, 能改话术, 能管场景, 能看这条话术 } from "@/lib/enterprise/script-perm";
-import { 是系统管理员 } from "@/lib/enterprise/permissions";
+import { 能改后台设置 } from "@/lib/enterprise/permissions";
 import { 角色名 } from "@/lib/sync/dept-policy";
-import { 读话术库角色, 存话术库角色, 能进话术库 } from "@/lib/enterprise/script-roles";
+import { 读话术库角色, 存话术库角色, 能进话术库, 话术库可选角色 } from "@/lib/enterprise/script-roles";
 import { 新建话术, 改话术, 删话术, 读一条, 新增场景, 改场景名, 停用场景, 读场景 } from "@/lib/enterprise/script-lib";
 
 type 结果 = { ok: true } | { ok: false; error: string };
@@ -138,9 +138,12 @@ export async function 存话术库名单(角色们: string[]): Promise<结果> {
     const me = await requireUser();
     if (me.视图由) return { ok: false, error: "视图模式下不能改话术库" };
     const org = await 读组织();
-    if (!是系统管理员(me, org)) return { ok: false, error: "只有系统管理员能改谁能用话术库" };
+    if (!新功能开着(能力表.话术库)) return { ok: false, error: 没开话 };
+    if (!能改后台设置(me, org)) return { ok: false, error: "只有系统管理员能改谁能用话术库" };
+    const 要存 = Array.isArray(角色们) ? 话术库可选角色.filter((r) => 角色们.includes(r)) : [];
+    if (!要存.length) return { ok: false, error: "至少选一个角色" };
     const 旧 = await 读话术库角色();
-    const 新 = await 存话术库角色(Array.isArray(角色们) ? 角色们.filter((x) => typeof x === "string") : []);
+    const 新 = await 存话术库角色(要存);
     await recordAudit({ user: me, action: "update", entity: "EntScript", entityId: "roles", summary: `话术库可用角色 ${旧.map((r) => 角色名[r]).join("、") || "（无）"} → ${新.map((r) => 角色名[r]).join("、") || "（无）"}` });
     revalidatePath("/script-library");
     return { ok: true };

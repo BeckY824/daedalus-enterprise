@@ -35,6 +35,7 @@ import { 能首页背调 } from "@/lib/research/ent-store";
 import { 客户背调开着 } from "@/lib/research/ent-switch";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 能进话术库 } from "@/lib/enterprise/script-roles";
+import { 能进待确认 } from "@/lib/enterprise/recording-star";
 import { 在职成员名 } from "@/lib/enterprise/member-names";
 import { ResearchEntryProvider } from "@/components/research/ResearchEntry";
 import TruncTip from "@/components/TruncTip";
@@ -110,7 +111,8 @@ export default async function AppLayout({
   // 财务和系统管理员左栏多一项「开票」（E-593）；别人没有这一项，地址直开也回首页
   const 有开票入口 = 企业版() && !user.视图由 && (await 能用开票列表(user));
   // 话术库（6.3）：功能开关开着才有左栏入口；关着时页面本身也是 404
-  const 有话术库入口 = 企业版() && 新功能开着(能力表.话术库) && (await 能进话术库(user, await 权限组织()));
+  // 能进话术库的人，或只因勾了录音确认角色而要去「待确认」的人（左栏入口直达待确认，页面只给待确认）
+  const 有话术库入口 = 企业版() && 新功能开着(能力表.话术库) && ((await 能进话术库(user, await 权限组织())) || (await 能进待确认(user, await 权限组织())));
   const 业务 = getBusiness();
   const 有AIP = llmEnabled();
   /*
