@@ -37,6 +37,14 @@ beforeEach(async () => { await resetDb(); 原企业版 = process.env.CRM_ENTERPR
 afterEach(() => { if (原企业版 === undefined) delete process.env.CRM_ENTERPRISE; else process.env.CRM_ENTERPRISE = 原企业版; });
 
 describe("新成员默认", () => {
+  it("读设置认得带批次标记的格；本人一存标记就没了", async () => {
+    const a = await 建人("标记", "sales");
+    const K = "enterprise.receive_self";
+    await prisma.setting.create({ data: { key: K, value: JSON.stringify({ [a]: { 接收: true, 周末假日接收: false, 批次: "recvdef-1" } }) } });
+    expect(await 读本人接收(a)).toEqual({ 接收: true, 周末假日接收: false });
+    await 存本人接收(a, { 周末假日接收: true });
+    expect(JSON.parse((await prisma.setting.findUnique({ where: { key: K } }))!.value)[a]).toEqual({ 接收: true, 周末假日接收: true });
+  });
   it("没存过 = 接收开、周末假日接收开：休息日分配不拦，自动分配休息日名单里没有他", async () => {
     const a = await 建人("甲", "sales");
     const 休 = await 找日(true);
@@ -159,6 +167,24 @@ describe("脚本 ent-recv-weekend-default.cjs（老成员显式存成关）", ()
     expect(u.status).toBe(0);
     expect(表()).toEqual({ 老已有格: { 接收: true, 周末假日接收: true }, 老2: { 接收: true, 周末假日接收: true } });
     expect(审计数()).toBe(2);
+  });
+  it("写完本人打开又关回（值和脚本写的一样）：撤回不动他；本人一存标记就没了；读设置认得带标记的格", () => {
+    const 回 = path.join(目录, "r.json");
+    expect(跑([库, "--before", 线, "--apply", "--expect", "3", "--rollback", 回, "--operator", "操作人"], { CONFIRM: "yes" }).status).toBe(0);
+    expect((表().老1 as Record<string, unknown>).批次).toMatch(/^recvdef-/);
+    // 老1 自己打开又关回：本人存的格不带批次标记，值和脚本写的一样
+    const d = new DatabaseSync(库); const t = 表(); t.老1 = { 接收: true, 周末假日接收: false };
+    d.prepare("update Setting set value=? where key=?").run(JSON.stringify(t), K); d.close();
+    const u = 跑([库, "--undo", 回, "--operator", "操作人"], { CONFIRM: "yes" });
+    expect(u.status).toBe(0);
+    expect(表().老1).toEqual({ 接收: true, 周末假日接收: false });
+    expect(表().老2).toBeUndefined();
+  });
+  it("--operator 无效时先拒，不留回滚文件、重试不被「文件已存在」拦", () => {
+    const 回 = path.join(目录, "r.json");
+    expect(跑([库, "--before", 线, "--apply", "--expect", "3", "--rollback", 回], { CONFIRM: "yes" }).status).toBe(2);
+    expect(fs.existsSync(回)).toBe(false);
+    expect(跑([库, "--before", 线, "--apply", "--expect", "3", "--rollback", 回, "--operator", "操作人"], { CONFIRM: "yes" }).status).toBe(0);
   });
   it("写完再空跑 = 0 人（幂等）", () => {
     const 回 = path.join(目录, "r.json");
