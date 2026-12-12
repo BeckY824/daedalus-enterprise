@@ -17,7 +17,7 @@
  */
 import { 业务线放行, 只读角色, 有教练身份, 是系统管理员, 只看的人, 没设业务角色, 能看项目, 创建人只读看, type 谁, type 权限项目 } from "./permissions";
 import { 条线范围of } from "./line-viewer";
-import { 实线下属, 虚线下属, type 组织 } from "./org-core";
+import { 实线下属, 全部下级, type 组织 } from "./org-core";
 
 /** Q2（11-17 定，客户方原话「包括实线上级或者虚线上级」）：虚线上级能对虚线下属（和他们的实线下属）负责的项目发主题；虚线下属的别的数据照旧只读 */
 export const 虚线上级能发 = true;
@@ -79,12 +79,13 @@ export function 发起身份of(me: 谁, p: 主题项目, org: 组织 | null): �
   if (只读角色(me, org)) return null;
   if (是系统管理员(me, org)) return 系统管理员能发 ? "系统管理员" : null;
   const 条线 = 条线范围of(org, me.id);
-  if (条线总管理能发 && 条线 && 条线.人们.includes(p.ownerId)) return "条线总管理";
+  if (条线总管理能发 && 条线 && 条线.写人们.includes(p.ownerId)) return "条线总管理";
   // 按关系认（11-17 评估）：销售管理、市场管理都一样，只看是不是负责人的上级
   if (实线下属(org, me.id, 实线上级层数).has(p.ownerId) && 业务线放行(org, me.id, p)) return "实线上级";
   if (虚线上级能发) {
     // 同 permissions.ts 看得到下属的：虚线下属和他们的实线下属，不按业务线滤（虚线是专门跨线配的）
-    for (const d of 虚线下属(org, me.id)) if (d === p.ownerId || 实线下属(org, d).has(p.ownerId)) return "虚线上级";
+    // E-1228：混合链（实线下属的虚线下属等）一并算，同 看得到下属的
+    if (全部下级(org, me.id).经虚线.has(p.ownerId)) return "虚线上级";
   }
   return null;
 }

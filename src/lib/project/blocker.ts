@@ -25,7 +25,7 @@ import { 看全部 } from "../team-scope";
 import { getSetting, setSetting } from "../settings";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 视图中跳过 } from "@/lib/enterprise/view-as";
-import { 读组织, 直属上级of, 实线下属, 虚线下属, 拆角色, type 组织 } from "@/lib/enterprise/org";
+import { 读组织, 直属上级of, 全部下级, 拆角色, type 组织 } from "@/lib/enterprise/org";
 import type { 业务角色 } from "@/lib/sync/dept-policy";
 import { 公海名打码, 在公海的客户们 } from "@/lib/enterprise/phone-mask";
 import { 原负责人回避, 项目回避人, 不回避条件 } from "./pool-owner";
@@ -291,11 +291,12 @@ async function 相关人(tx: Prisma.TransactionClient, b: 带全的卡点) {
  * 我凭上级身份能看谁的卡点（不含我自己）：实线下属整条链 + 虚线下属和他们的实线下属。
  * 和 组织范围of 的「读」同一套（11-01：「上级可以看下级。最下级只能看自己」），只是不认账号角色 ADMIN——卡点只认业务角色
  */
-function 我的下属们(org: 组织 | null, 我: string): Set<string> {
+export function 我的下属们(org: 组织 | null, 我: string): Set<string> {
   if (!org || !org.成员.has(我)) return new Set();
   const 线上 = (x: string) => 业务线放行(org, 我, { ownerId: x });
-  const 读 = new Set([...实线下属(org, 我)].filter(线上));
-  for (const d of 虚线下属(org, 我)) for (const x of [d, ...实线下属(org, d)]) if (线上(x)) 读.add(x);
+  // 虚线也按业务线滤（与列表不同，保持现状，第 5 行口径待总控定）；混合链（E-1228）一并算
+  const 下级 = 全部下级(org, 我);
+  const 读 = new Set([...下级.实线, ...下级.经虚线].filter(线上));
   读.delete(我);
   return 读;
 }
