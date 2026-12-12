@@ -27,6 +27,8 @@ import { 读组织 } from "@/lib/enterprise/org";
 import { 规则 } from "@/lib/enterprise/rules";
 
 const 日 = 24 * 3600 * 1000;
+/** 模拟用的固定起点（毫秒数，远早于任何「近期」；只当相对时间用，不是日历日期） */
+const 基 = 1e12;
 /** 从今天往后数第一个满足 要上班 的日子的下一个（含）：按公司日历现扫，只取「一个这样的日子」；返回那天北京 钟点 的时刻 */
 async function 找(要工作日: boolean, 钟点: string, 跳过: number = 0): Promise<Date> {
   await 刷新公司自定日();
@@ -67,7 +69,6 @@ describe("时段判定（纯函数，注入时钟）", () => {
   });
 
   it("当前时段 走注入的接收时钟", async () => {
-    设接收时钟(() => new Date("2000-01-01T00:00:00Z"));
     const 周六 = await 找(false, "11:00");
     设接收时钟(() => 周六);
     expect(await 当前时段()).toBe("休息日");
@@ -77,14 +78,14 @@ describe("时段判定（纯函数，注入时钟）", () => {
 
 // —— 纯模拟：和真分配同一套（按行数已分 → 起算补 → 挑接手人），分一条就记一行，时段由「这一刻」定 ——
 const 十人 = Array.from({ length: 10 }, (_, i) => `P${i + 1}`);
-const 候选们 = (ids: string[], 非日常轮: boolean): 候选人[] => ids.map((userId, i) => ({ userId, 已分: 0, 配额: null, 进池: new Date(1999, 0, i + 1), ...(非日常轮 ? { 本次非日常: true } : {}) }));
-const 月初 = new Date(2000, 0, 1); // 候选的进池都在月初之前（1999），不触发起算补；要测起算补的用例自己给 起算
+const 候选们 = (ids: string[], 非日常轮: boolean): 候选人[] => ids.map((userId, i) => ({ userId, 已分: 0, 配额: null, 进池: new Date(基 + i * 日), ...(非日常轮 ? { 本次非日常: true } : {}) }));
+const 月初 = new Date(基 + 400 * 日); // 候选的进池都在月初之前（相对起点 + 0..9 天），不触发起算补；要测起算补的用例自己给 起算
 function 分(行们: 分配行[], 能接: string[], 非日常轮: boolean, 起算 = new Map<string, Date>(), 在池 = 十人, 配额?: Record<string, number>): string | null {
   const 不参与 = new Set(在池.filter((id) => !能接.includes(id)));
   const 底 = 候选们(在池, 非日常轮).map((c) => ({ ...c, 配额: 配额?.[c.userId] ?? null }));
   const 排 = 起算补(按行数已分(底, 行们), 起算, 行们, 不参与, 月初);
   const 谁 = 挑接手人(排, 不参与, true, !配额);
-  if (谁) 行们.push({ toUserId: 谁, at: new Date(2000, 0, 1, 0, 0, 行们.length), ...(非日常轮 ? { 非日常: true } : {}) });
+  if (谁) 行们.push({ toUserId: 谁, at: new Date(基 + 500 * 日 + 行们.length * 1000), ...(非日常轮 ? { 非日常: true } : {}) });
   return 谁;
 }
 const 数 = (行们: readonly 分配行[]) => { const m: Record<string, number> = {}; for (const r of 行们) m[r.toUserId] = (m[r.toUserId] ?? 0) + 1; return m; };
@@ -111,7 +112,7 @@ describe("占额度、不占轮次（10 人例：3 人周末开着）", () => {
     const 行们: 分配行[] = [];
     // 他们日常条数不一样：A 3、B 3、C 8
     const 人 = ["A", "B", "C"];
-    for (const [id, n] of [["A", 3], ["B", 3], ["C", 8]] as const) for (let i = 0; i < n; i++) 行们.push({ toUserId: id, at: new Date(2000, 0, 1, 0, 0, 行们.length) });
+    for (const [id, n] of [["A", 3], ["B", 3], ["C", 8]] as const) for (let i = 0; i < n; i++) 行们.push({ toUserId: id, at: new Date(基 + 500 * 日 + 行们.length * 1000) });
     const 序: (string | null)[] = [];
     for (let i = 0; i < 3; i++) 序.push(分(行们, 人, true, undefined, 人)); // 工作日夜间
     for (let i = 0; i < 3; i++) 序.push(分(行们, 人, true, undefined, 人)); // 休息日
@@ -126,7 +127,7 @@ describe("占额度、不占轮次（10 人例：3 人周末开着）", () => {
     const 行们: 分配行[] = [];
     const 人 = ["A", "B"];
     const 配额 = { A: 3, B: 10 };
-    for (let i = 0; i < 3; i++) 行们.push({ toUserId: "A", at: new Date(2000, 0, 1, 0, 0, i), 非日常: true }); // A 周末 3 条
+    for (let i = 0; i < 3; i++) 行们.push({ toUserId: "A", at: new Date(基 + 500 * 日 + i * 1000), 非日常: true }); // A 周末 3 条
     // 排序数：日常轮次 A 的日常 = 0（没占轮次）；但已分 3 = 配额 3，满了
     const 底 = 按行数已分(候选们(人, false).map((c) => ({ ...c, 配额: 配额[c.userId as "A" | "B"] })), 行们);
     expect(排序数(底[0])).toBe(0);
@@ -137,7 +138,7 @@ describe("占额度、不占轮次（10 人例：3 人周末开着）", () => {
 
   it("老数据（没有非日常标记）行为不变：排序数 = 已分，和旧写法同一结果", () => {
     const 行们: 分配行[] = [];
-    for (const [id, n] of [["A", 2], ["B", 0], ["C", 1]] as const) for (let i = 0; i < n; i++) 行们.push({ toUserId: id, at: new Date(2000, 0, 1, 0, 0, 行们.length) });
+    for (const [id, n] of [["A", 2], ["B", 0], ["C", 1]] as const) for (let i = 0; i < n; i++) 行们.push({ toUserId: id, at: new Date(基 + 500 * 日 + 行们.length * 1000) });
     const 底 = 按行数已分(候选们(["A", "B", "C"], false), 行们);
     expect(底.map(排序数)).toEqual([2, 0, 1]);
     expect(底.map((c) => c.非日常)).toEqual([0, 0, 0]);
@@ -149,9 +150,9 @@ describe("占额度、不占轮次（10 人例：3 人周末开着）", () => {
 describe("起算补：两个轮次各补各的", () => {
   it("日常轮次：中途回来的 D 只和同池日常条数比（同池的周末条数不算基数）", () => {
     const 行们: 分配行[] = [];
-    const 加 = (id: string, n: number, 非 = false) => { for (let i = 0; i < n; i++) 行们.push({ toUserId: id, at: new Date(2000, 0, 1, 0, 0, i), ...(非 ? { 非日常: true } : {}) }); };
+    const 加 = (id: string, n: number, 非 = false) => { for (let i = 0; i < n; i++) 行们.push({ toUserId: id, at: new Date(基 + 500 * 日 + i * 1000), ...(非 ? { 非日常: true } : {}) }); };
     加("A", 6); 加("B", 4); 加("B", 9, true); // B 日常 4、周末 9
-    const 回来 = new Map([["D", new Date(2000, 0, 5)]]);
+    const 回来 = new Map([["D", new Date(基 + 600 * 日)]]);
     const 池 = ["A", "B", "D"];
     const 底 = 起算补(按行数已分(候选们(池, false), 行们), 回来, 行们, new Set(), 月初);
     const D = 底.find((c) => c.userId === "D")!;
@@ -162,9 +163,9 @@ describe("起算补：两个轮次各补各的", () => {
 
   it("非日常轮次：D 按「这会儿能接的人」里非日常最少的条数起算；额度数仍是实数", () => {
     const 行们: 分配行[] = [];
-    const 加 = (id: string, n: number, 非 = false) => { for (let i = 0; i < n; i++) 行们.push({ toUserId: id, at: new Date(2000, 0, 1, 0, 0, i), ...(非 ? { 非日常: true } : {}) }); };
+    const 加 = (id: string, n: number, 非 = false) => { for (let i = 0; i < n; i++) 行们.push({ toUserId: id, at: new Date(基 + 500 * 日 + i * 1000), ...(非 ? { 非日常: true } : {}) }); };
     加("A", 7, true); 加("B", 5, true); 加("B", 20);
-    const 回来 = new Map([["D", new Date(2000, 0, 5)]]);
+    const 回来 = new Map([["D", new Date(基 + 600 * 日)]]);
     const 池 = ["A", "B", "D", "E"];
     // E 这会儿不接收（在 不参与 里）：不当基数
     const 底 = 起算补(按行数已分(候选们(池, true), 行们), 回来, 行们, new Set(["E"]), 月初);
@@ -178,7 +179,7 @@ describe("起算补：两个轮次各补各的", () => {
 describe("判无效待补：两个轮次里都优先，补发不进条数", () => {
   it("有待补的人先挑（日常、非日常都一样）；补发那条不写算数行，不进已分，也就不进任何轮次", () => {
     for (const 非日常轮 of [false, true]) {
-      const 底 = 候选们(["A", "B"], 非日常轮).map((c) => (c.userId === "B" ? { ...c, 已分: 9, ...(非日常轮 ? { 非日常: 9 } : {}), 待补: [new Date(2000, 0, 1)] } : c));
+      const 底 = 候选们(["A", "B"], 非日常轮).map((c) => (c.userId === "B" ? { ...c, 已分: 9, ...(非日常轮 ? { 非日常: 9 } : {}), 待补: [new Date(基)] } : c));
       expect(挑接手人(底, new Set(), true, true)).toBe("B");
     }
     // 补发 counted=false → 不在 本月分配行（counted: true 才读）里：已分不变
@@ -190,7 +191,7 @@ describe("快轮到我估算与真分配一致（非日常轮次）", () => {
   it("估算 N：真分配前 N 条都不给他、第 N+1 条给他", () => {
     const 人 = ["A", "B", "C"];
     const 行们: 分配行[] = [];
-    for (const [id, n] of [["A", 4], ["B", 1], ["C", 6]] as const) for (let i = 0; i < n; i++) 行们.push({ toUserId: id, at: new Date(2000, 0, 1, 0, 0, 行们.length), ...(i % 2 ? { 非日常: true } : {}) });
+    for (const [id, n] of [["A", 4], ["B", 1], ["C", 6]] as const) for (let i = 0; i < n; i++) 行们.push({ toUserId: id, at: new Date(基 + 500 * 日 + 行们.length * 1000), ...(i % 2 ? { 非日常: true } : {}) });
     for (const 非日常轮 of [false, true]) for (const 我 of 人) {
       const 底 = 起算补(按行数已分(候选们(人, 非日常轮), 行们), new Map(), 行们, new Set(), 月初);
       const N = 前面几条(底, new Set(), true, true, 我)!;
@@ -233,7 +234,7 @@ describe("真分配：时段随分配那一刻记下，周末只分给开着的�
     let 第几 = 0;
     const 人 = async (name: string, bizRole: string, deptId: string | null, line: string | null) => {
       第几++;
-      const id = (await prisma.user.create({ data: { email: `u${第几}@x`, name, title: "", role: "SALES", password: "x", createdAt: new Date(2026, 0, 第几) } })).id;
+      const id = (await prisma.user.create({ data: { email: `u${第几}@x`, name, title: "", role: "SALES", password: "x", createdAt: new Date(基 + 第几 * 日) } })).id;
       await prisma.entMember.create({ data: { userId: id, bizRole, deptId, line } });
       return id;
     };
