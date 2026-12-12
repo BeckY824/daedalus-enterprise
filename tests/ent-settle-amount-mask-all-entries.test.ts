@@ -76,6 +76,8 @@ beforeAll(async () => {
     settleAmount: 结算, settleCurrency: "JPY", settleStatus: "已确认", invoicedAmount: 已开票, settleSource: "财务填", settleById: 销管.id, settleConfirmedById: 销管.id, settleConfirmedAt: new Date(基),
   };
   // 公海里的（对市场管理、渠道运营遮）；下级建、销售负责的（对市场管理遮）
+  // 客户在公海：市场管理、渠道运营才看得到这位，历史变更 / get_customer 两条不会拿到「无权」空过
+  await prisma.customerPool.create({ data: { customerId: 客户, reason: "手动" } });
   海项目 = (await prisma.project.create({ data: { ...基础, name: "公海订单", ownerId: 销售.id, creatorId: 销售.id, pooledAt: new Date(基), poolPrevOwnerId: 销售.id } })).id;
   下建项目 = (await prisma.project.create({ data: { ...基础, name: "下建订单", ownerId: 销售.id, creatorId: 下.id } })).id;
   for (const p of [海项目, 下建项目]) {
@@ -107,7 +109,11 @@ const 入口们: 入口[] = [
   },
   {
     名: "客户页：历史变更项目块（含展开的这一个）",
-    取: async (u) => 以(u, async () => 串([await 读项目历史们(客户, 下建项目), await 读项目历史们(客户, 海项目), await 读项目历史(客户, 下建项目), await 读项目历史(客户, 海项目)])),
+    取: async (u) => 以(u, async () => {
+      const 出 = [await 读项目历史们(客户, 下建项目), await 读项目历史们(客户, 海项目), await 读项目历史(客户, 下建项目), await 读项目历史(客户, 海项目)];
+      for (const r of 出.slice(0, 2)) expect(串(r), "看得到这位客户，不是无权空过").not.toContain('"error"');
+      return 串(出);
+    }),
   },
   {
     名: "客户页：历史变更的结算可见（钱数 / 底价）",
@@ -130,7 +136,7 @@ const 入口们: 入口[] = [
   { 名: "首页 AI query_records（项目回款）", 取: async (u) => 以(u, async () => 串((await 用("query_records").run({ 表: "项目回款" }, ctx(u))).data)) },
   { 名: "首页 AI query_metric 合同额", 取: async (u) => 以(u, async () => 串((await 用("query_metric").run({ metric: "contract_amount", groupBy: null, from: null, to: null }, ctx(u))).data)) },
   { 名: "首页 AI list_channels", 取: async (u) => 以(u, async () => 串((await 用("list_channels").run({}, ctx(u))).data)) },
-  { 名: "首页 AI get_customer", 取: async (u) => 以(u, async () => 串((await 用("get_customer").run({ id: 客户 }, ctx(u))).data)) },
+  { 名: "首页 AI get_customer", 取: async (u) => 以(u, async () => { const s = 串((await 用("get_customer").run({ id: 客户 }, ctx(u))).data); expect(s, "看得到这位客户，不是无权空过").not.toContain('"error"'); return s; }) },
   { 名: "首页 AI my_recap", 取: async (u) => 以(u, async () => 串((await 用("my_recap").run({ period: "recent", days: 90 }, ctx(u))).data)) },
 ];
 
@@ -155,6 +161,15 @@ for (const 开 of [true, false]) {
         }
       }, 120_000);
     }
+
+    it("复盘页「现在」：被遮项目的结算币种、确认状态怎么改，市场管理看到的都一字不变（外币数、待核数也不变）", async () => {
+      const 看 = () => 以(市管, async () => 串(await 项目现在("CNY", undefined, null, 市管)));
+      const 原 = await 看();
+      await prisma.project.update({ where: { id: 下建项目 }, data: { settleCurrency: "CNY", settleStatus: "待确认", amountPending: true } });
+      const 改后 = await 看();
+      await prisma.project.update({ where: { id: 下建项目 }, data: { settleCurrency: "JPY", settleStatus: "已确认", amountPending: false } });
+      expect(改后).toBe(原);
+    }, 120_000);
 
     it("对照：总管理在项目列表看得到钱（开着看结算金额、关着看合同金额）；销售管理在下级建的订单详情照样看到结算块（开着）", async () => {
       const 列 = 入口们[0];
