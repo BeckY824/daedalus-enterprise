@@ -12,12 +12,12 @@ export async function 读打分设置(): Promise<打分设置概况 | null> {
 export async function 设打分开关(开: boolean) {
   return 设开关(await requireUser(), 开);
 }
-export async function 设打分公司权重(权重: 权重) {
-  return 设公司(await requireUser(), 权重);
+export async function 设打分公司权重(权重: 权重, 页面版本: number) {
+  return 设公司(await requireUser(), 权重, 页面版本);
 }
 /** 权重 = null：撤掉这个人的单独一套 */
-export async function 设打分个人权重(userId: string, 权重: 权重 | null) {
-  return 设个人(await requireUser(), userId, 权重);
+export async function 设打分个人权重(userId: string, 权重: 权重 | null, 页面版本: number) {
+  return 设个人(await requireUser(), userId, 权重, 页面版本);
 }
 export async function 设打分参与方(参与: 参与方) {
   return 设参与(await requireUser(), 参与);

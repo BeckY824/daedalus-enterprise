@@ -42,9 +42,10 @@ async function 概况of(me: 人): Promise<教练台设置概况> {
   return { 能改: 有权 && !视图中, ...(有权 && !视图中 ? {} : { 只读原因: 视图中 ? ("视图" as const) : ("权限" as const) }), 开: await 教练台开着(), 配置: await 读触发配置() };
 }
 
-/** 设置页上的卡：企业版任何管理后台能进的人都可能看到；别人只读。不是企业版回 null */
+/** 设置页上的卡：只有能改后台设置的人拿得到；不是企业版 / 没这个权限回 null（页面藏了接口也要拦） */
 export async function 读教练台设置(me: 人): Promise<教练台设置概况 | null> {
   if (!版本可用()) return null;
+  if (!能改后台设置(me, await 权限组织())) return null;
   return 概况of(me);
 }
 

@@ -96,9 +96,10 @@ async function 概况of(me: 人): Promise<打分设置概况> {
   };
 }
 
-/** 设置页上的卡：不可用（不是企业版 / 授权层没放行）回 null；别人只读 */
+/** 设置页上的卡：不可用（不是企业版 / 授权层没放行）回 null；不是能改后台设置的人也回 null（里面有全体销售名单和每人单独权重，页面藏了接口也要拦） */
 export async function 读打分设置(me: 人): Promise<打分设置概况 | null> {
   if (!可用()) return null;
+  if (!能改后台设置(me, await 权限组织())) return null;
   return 概况of(me);
 }
 
@@ -125,14 +126,15 @@ export async function 设打分开关(me: 人, 开: unknown): Promise<结果> {
 
 const 差话 = (a: 权重, b: 权重) => 能力们.filter(({ 键 }) => a[键] !== b[键]).map(({ 键, 名 }) => `${名} ${a[键]}→${b[键]}`).join("；");
 
-/** 改公司默认那一套；整套校验（合计 100）；没变化不涨版本、不留痕 */
-export async function 设公司权重(me: 人, 交来: unknown): Promise<结果> {
+/** 改公司默认那一套；整套校验（合计 100）；页面带打开时的版本号，与库里不一致就拒；没变化不涨版本、不留痕 */
+export async function 设公司权重(me: 人, 交来: unknown, 页面版本: unknown): Promise<结果> {
   const 不能 = await 能改(me, true);
   if (不能) return { ok: false, error: 不能 };
   const 新 = 校验权重(交来);
   if (!新.ok) return 新;
   const 原文 = await 读权重原文();
   const 旧 = 解读原文(原文);
+  if (页面版本 !== 旧.版本) return 别人刚改; // 旧页面（别人在你打开后改过）：同一次比对里核版本，不写库不留痕
   if (能力键们.every((k) => 旧.公司[k] === 新.权重[k])) return { ok: true, 概况: await 概况of(me) };
   const 后: 权重存档 = { ...旧, 版本: 旧.版本 + 1, 公司: 新.权重 };
   if (!(await 写权重存档CAS(原文, 后))) return 别人刚改;
@@ -141,13 +143,14 @@ export async function 设公司权重(me: 人, 交来: unknown): Promise<结果>
 }
 
 /** 给某个人单独设一套（权重 = null：撤掉、回公司默认）；对象必须是能当负责人的销售类成员；没变化不留痕 */
-export async function 设个人权重(me: 人, userId: unknown, 交来: unknown): Promise<结果> {
+export async function 设个人权重(me: 人, userId: unknown, 交来: unknown, 页面版本: unknown): Promise<结果> {
   const 不能 = await 能改(me, true);
   if (不能) return { ok: false, error: 不能 };
   const org = await 读组织();
   if (typeof userId !== "string" || !org || !org.成员.has(userId) || !能当负责人(org, userId) || !是销售角色(org, userId)) return { ok: false, error: "这个人不能单独设权重" };
   const 原文 = await 读权重原文();
   const 旧 = 解读原文(原文);
+  if (页面版本 !== 旧.版本) return 别人刚改;
   const 按人 = { ...旧.按人 };
   let 说: string;
   if (交来 === null) {

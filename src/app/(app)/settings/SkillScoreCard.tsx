@@ -8,6 +8,7 @@
 import { useEffect, useState } from "react";
 import { Button, Card, InputNumber, Select, Switch } from "antd";
 import SaveButton from "@/components/SaveButton";
+import { InfoTip } from "@/components/SchemeC";
 import { 动作出错话 } from "@/lib/stale-deploy";
 import type { 打分设置概况 } from "@/lib/enterprise/skill-score-db";
 import { 能力们, 权重合计, type 权重 } from "@/lib/enterprise/skill-score-rules";
@@ -33,7 +34,7 @@ function WeightSet({ 草, 改, 禁, 前缀 }: { 草: 草; 改: (k: string, v: nu
       <ul className="cdc-list">
         {能力们.map(({ 键, 名, 说明 }) => (
           <li key={键} className="cdc-row">
-            <span className="cdc-name"><span className="cdc-ell" title={`${名}：${说明}`}>{名}</span></span>
+            <span className="cdc-name"><span className="cdc-ell">{名}</span><InfoTip text={`${名}：${说明}`} label={`${名}说明`} /></span>
             <span className="cdc-days">
               {前缀 === "公司"
                 ? <InputNumber data-set-id="business.skill_score_weights" aria-label={`${前缀}${名}权重`} min={0} max={权重合计} step={1} precision={0} value={草[键]} disabled={禁} onChange={(v) => 改(键, typeof v === "number" ? v : null)} />
@@ -100,8 +101,8 @@ export default function SkillScoreCard() {
       extra={禁 && <span className="muted">{概况.只读原因 === "视图" ? "切换视图中不能改" : "只有系统管理员能改"}</span>}
     >
       <p className="muted cdc-note">
-        打开后，销售管理、总管理、销售教练等能在左栏看到「能力矩阵」：我带的人 × 认知力、专业力、关系力、谈判力、执行力。关着时没有入口、地址直开也是 404。
-        目前只有权重和参与方的配置，打分录入随后上线；改权重只影响以后的月份，不回改旧月份。
+        打开后，销售管理、总管理、销售教练等能在左栏看到「能力矩阵」，销售只能看到自己那一行；关着时没有入口、地址直开也是 404。
+        现在还不按月保存：改了权重，本月的数会马上按新权重变；打分录入随后上线。
       </p>
       <div className="cdc-master">
         <Switch data-set-id="business.skill_score" aria-label="能力打分开关" checked={概况.开} disabled={禁} onChange={(v) => void 切开关(v)} />
@@ -114,7 +115,7 @@ export default function SkillScoreCard() {
           {概况.能改 && (
             <div className="cdc-save">
               <SaveButton data-set-id="business.skill_score_weights" disabled={公司草 == null || !合计话(公司值).合格} data-testid="skill-score-save-company"
-                做={() => 做(() => 设打分公司权重(公司值 as 权重), () => set公司草(null))}>保存</SaveButton>
+                做={() => 做(() => 设打分公司权重(公司值 as 权重, 概况.存档.版本), () => set公司草(null))}>保存</SaveButton>
               <Button data-set-id="business.act.skillscorecard1" disabled={公司草 == null} onClick={() => set公司草(null)}>放弃修改</Button>
             </div>
           )}
@@ -131,8 +132,8 @@ export default function SkillScoreCard() {
               {概况.能改 && (
                 <div className="cdc-save">
                   <SaveButton disabled={人草 == null || !合计话(人值).合格} data-testid="skill-score-save-person"
-                    做={() => 做(() => 设打分个人权重(人, 人值 as 权重), () => set人草(null))}>保存这个人的一套</SaveButton>
-                  <Button data-set-id="business.act.skillscorecard2" disabled={!概况.存档.按人[人]} onClick={() => void 做(() => 设打分个人权重(人, null), () => set人草(null)).then((r) => !r.ok && set错(r.error ?? "没改成"))}>改回公司默认</Button>
+                    做={() => 做(() => 设打分个人权重(人, 人值 as 权重, 概况.存档.版本), () => set人草(null))}>保存这个人的一套</SaveButton>
+                  <Button data-set-id="business.act.skillscorecard2" disabled={!概况.存档.按人[人]} onClick={() => void 做(() => 设打分个人权重(人, null, 概况.存档.版本), () => set人草(null)).then((r) => !r.ok && set错(r.error ?? "没改成"))}>改回公司默认</Button>
                 </div>
               )}
             </>

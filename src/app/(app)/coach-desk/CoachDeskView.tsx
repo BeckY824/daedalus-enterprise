@@ -7,7 +7,7 @@
  */
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Button, Input, Modal } from "antd";
+import { Button, Input, Modal, Tooltip } from "antd";
 import { PageHead } from "@/components/ui";
 import { fmtDate } from "@/lib/utils";
 import { 主题标题上限, 主题内容上限 } from "@/lib/enterprise/coach-topic";
@@ -42,7 +42,7 @@ function StartTopicModal({ 项目, 关 }: { 项目: 教练台项目; 关: () => 
         <Button key="ok" type="primary" loading={忙} onClick={() => void 发()} data-testid="coach-desk-send">发送</Button>,
       ]}>
       {稿.提示}
-      <p className="cd-note cd-ell" title={项目.名}>项目：{项目.名}（当前节点：{项目.节点 || "—"}）</p>
+      <p className="cd-note cd-ell">项目：{项目.名}（当前节点：{项目.节点 || "—"}）</p>
       <Input aria-label="主题" maxLength={主题标题上限} showCount placeholder="一句话" value={title} onChange={(e) => setTitle(e.target.value)} />
       <Input.TextArea aria-label="内容" className="cd-gap" maxLength={主题内容上限} autoSize={{ minRows: 3, maxRows: 10 }} placeholder="点评或建议" value={body} onChange={(e) => setBody(e.target.value)} />
       {错 && <div className="cd-err" role="alert">{错}</div>}
@@ -56,15 +56,15 @@ function PersonRow({ 行, 开, 点, 发 }: { 行: 教练台行; 开: boolean; �
   return (
     <li className={`cd-person${开 ? " on" : ""}`} data-testid="coach-desk-row">
       <button type="button" className="cd-row" aria-expanded={开} onClick={点}>
-        <span className="cd-name cd-ell" title={行.名}>{行.名}<span className="cd-src">{行.来源}</span></span>
+        <span className="cd-name cd-ell">{行.名}<span className="cd-src">{行.来源}</span></span>
         <span className="cd-cell" data-k="在推项目"><b>{行.在推数}</b></span>
         <span className="cd-cell" data-k="需要教练">
-          {行.命中项目数 > 0 ? <span className="cd-chip" title={理由们.join("\n")}>{行.命中项目数} 个项目要教练</span> : <span className="cd-muted">本周无</span>}
+          {行.命中项目数 > 0 ? <Tooltip title={理由们.join("；")} placement="top" styles={{ root: { maxWidth: 360 } }}><span className="cd-chip">{行.命中项目数} 个项目要教练</span></Tooltip> : <span className="cd-muted">本周无</span>}
         </span>
-        <span className="cd-cell cd-ell" data-k="卡点" title={行.卡点 ? `${行.卡点.项目名}：${行.卡点.标题}（${行.卡点.类型}）` : undefined}>
+        <span className="cd-cell cd-ell" data-k="卡点" data-tip={行.卡点 ? `${行.卡点.项目名}：${行.卡点.标题}（${行.卡点.类型}）` : undefined}>
           {行.卡点 ? `${行.卡点.标题 || 行.卡点.类型}（${行.卡点.类型}）` : "—"}
         </span>
-        <span className="cd-cell cd-ell" data-k="下一步" title={行.下一步 ? `${行.下一步.项目名}：${行.下一步.文字 ?? ""}` : undefined}>
+        <span className="cd-cell cd-ell" data-k="下一步" data-tip={行.下一步 ? `${行.下一步.项目名}：${行.下一步.文字 ?? ""}` : undefined}>
           {行.下一步 ? `${fmtDate(行.下一步.时间)} ${行.下一步.文字 ?? ""}`.trim() : "—"}
         </span>
       </button>
@@ -75,10 +75,10 @@ function PersonRow({ 行, 开, 点, 发 }: { 行: 教练台行; 开: boolean; �
               {行.项目们.map((p) => (
                 <li key={p.id} className="cd-proj">
                   <div className="cd-proj-main">
-                    <span className="cd-ell cd-pname" title={p.名}>{p.名}</span>
+                    <span className="cd-ell cd-pname">{p.名}</span>
                     <span className="cd-muted cd-ell">{p.节点 || "—"}　下一步：{p.下一步 ? `${fmtDate(p.下一步.时间)} ${p.下一步.文字 ?? ""}`.trim() : "—"}</span>
                     {p.命中.length > 0 ? (
-                      <ul className="cd-why">{p.命中.map((m, i) => <li key={i} className="cd-ell" title={m.理由}>{m.理由}</li>)}</ul>
+                      <ul className="cd-why">{p.命中.map((m, i) => <li key={i} className="cd-ell">{m.理由}</li>)}</ul>
                     ) : null}
                   </div>
                   {p.能发主题 && <Button size="small" onClick={() => 发(p)}>发起教练主题</Button>}

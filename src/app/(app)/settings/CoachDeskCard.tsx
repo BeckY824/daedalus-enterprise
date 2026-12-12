@@ -7,6 +7,7 @@
  */
 import { useEffect, useState, type ReactNode } from "react";
 import { Card, InputNumber, Switch } from "antd";
+import { InfoTip } from "@/components/SchemeC";
 import SaveButton from "@/components/SaveButton";
 import { 动作出错话 } from "@/lib/stale-deploy";
 import type { 教练台设置概况 } from "@/lib/enterprise/coach-desk-config";
@@ -21,7 +22,7 @@ const 好 = (x: unknown): 教练台设置概况 | null => {
 function RuleRow({ 键, 开关, 天数, 当前 }: { 键: 触发键; 开关: ReactNode; 天数: ReactNode; 当前: number }) {
   return (
     <li className="cdc-row" data-testid={`coach-desk-rule-${键}`}>
-      <span className="cdc-name">{开关}<span className="cdc-ell" title={触发说明[键].replace("N", String(当前))}>{触发名[键]}</span></span>
+      <span className="cdc-name">{开关}<span className="cdc-ell">{触发名[键]}</span><InfoTip text={触发说明[键].replace("N", String(当前))} label={`${触发名[键]}说明`} /></span>
       <span className="cdc-days">{天数}<span className="muted">天</span></span>
     </li>
   );

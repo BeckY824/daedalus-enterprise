@@ -31,7 +31,7 @@ vi.mock("@/lib/enterprise/feishu-push", () => ({ 推通知们: async () => {} })
 import { defaultClient as raw } from "@/lib/prisma";
 import { 能力键前缀, 清能力缓存 } from "@/lib/capability-store";
 import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 读能力矩阵, 能力矩阵入口of, 能力打分开着, 读权重存档, 读参与方, 读打分设置, 设打分开关, 设公司权重, 设个人权重, 设参与方, 读权重原文, 写权重存档CAS } from "@/lib/enterprise/skill-score-db";
+import { 读能力矩阵, 能力矩阵入口of, 能力打分开着, 读权重存档, 读参与方, 读打分设置, 设打分开关, 设公司权重 as 设公司权重原, 设个人权重 as 设个人权重原, 设参与方, 读权重原文, 写权重存档CAS } from "@/lib/enterprise/skill-score-db";
 import { 开关键, 权重键, 参与键, 能力们, 能力键们, 校验权重, 校验参与方, 生效比例, 月份标签, 做月快照, 选用权重, 默认权重存档 } from "@/lib/enterprise/skill-score-rules";
 import { 规则 } from "@/lib/enterprise/rules";
 import { invalidateSettingsCache } from "@/lib/settings";
@@ -43,6 +43,10 @@ const 人 = {
 type 谁 = keyof typeof 人;
 const 我 = (r: 谁) => ({ id: 人[r], name: r, role: r === "教练" || r === "没角色" ? "ADMIN" : "SALES" });
 const 当 = (r: 谁) => { 登录.user = { ...登录.user, ...我(r) }; return 登录.user; };
+
+// 页面带上「打开时的版本号」：普通用例默认拿库里当前版本（等于刚打开页面），旧页面用例自己传旧版本
+const 设公司权重 = async (me: ReturnType<typeof 当>, 交来: unknown, 版本?: number) => 设公司权重原(me, 交来, 版本 ?? (await 读权重存档()).版本);
+const 设个人权重 = async (me: ReturnType<typeof 当>, userId: unknown, 交来: unknown, 版本?: number) => 设个人权重原(me, userId, 交来, 版本 ?? (await 读权重存档()).版本);
 
 const 天 = 24 * 3600 * 1000;
 const 现在 = new Date(4_000_000_000_000);
@@ -161,6 +165,14 @@ describe("功能开关两态", () => {
     expect(await 能力矩阵入口of(当("老板"))).toBe(false);
     expect(await 读打分设置(当("老板"))).toBeNull();
     process.env.CRM_ENTERPRISE = "1";
+  });
+  it("读设置：只有系统管理员拿得到（全体销售名单和每人单独权重）；销售 / 市场管理 / 销售管理 / 教练 / 只读管理员 / 不管设置的 都是 null", async () => {
+    await 开();
+    await 设个人权重(当("老板"), 人.甲, 平(20), 0);
+    for (const r of ["甲", "市场", "组长", "大组长", "虚管", "教练", "管理员", "线总", "不管", "组员", "没角色"] as 谁[]) expect(await 读打分设置(当(r)), r).toBeNull();
+    const 概 = await 读打分设置(当("老板"));
+    expect(概?.候选.length).toBeGreaterThan(0);
+    expect(概?.能改).toBe(true);
   });
   it("设置概况关着也给（设置页要显示开关本身）", async () => {
     const 概 = await 读打分设置(当("老板"));
@@ -308,6 +320,31 @@ describe("并发：权重存档读改写要原子", () => {
     expect(new Set(版们).size).toBe(成);
     expect(版们).toEqual(Array.from({ length: 成 }, (_, i) => i + 1));
     expect([A, B]).toContainEqual(现.公司);
+  });
+});
+
+describe("旧页面覆盖：改权重要带打开时的版本号", () => {
+  beforeEach(async () => { await 开(); });
+  it("A、B 同时打开（都是第 0 版）：A 存成，B 存被拒、不写库、不写审计", async () => {
+    const A = { cognition: 30, expertise: 20, relationship: 20, negotiation: 15, execution: 15 };
+    const B = { cognition: 10, expertise: 10, relationship: 10, negotiation: 10, execution: 60 };
+    const 打开时 = (await 读权重存档()).版本;
+    expect((await 设公司权重原(当("老板"), A, 打开时)).ok).toBe(true);
+    const 后 = await 读权重原文();
+    const b = await 设公司权重原(当("老板"), B, 打开时);
+    expect(b).toEqual({ ok: false, error: "别人刚改过，请刷新页面再改" });
+    expect(await 读权重原文()).toBe(后);
+    expect(await 审计(权重键)).toHaveLength(1);
+  });
+  it("个人权重同理；缺版本号 / 不是数字也拒", async () => {
+    const 打开时 = (await 读权重存档()).版本;
+    expect((await 设个人权重原(当("老板"), 人.甲, 平(20), 打开时)).ok).toBe(true);
+    const 后 = await 读权重原文();
+    expect(await 设个人权重原(当("老板"), 人.乙, 平(20), 打开时)).toEqual({ ok: false, error: "别人刚改过，请刷新页面再改" });
+    expect(await 设个人权重原(当("老板"), 人.乙, null, 打开时)).toEqual({ ok: false, error: "别人刚改过，请刷新页面再改" });
+    expect(await 设公司权重原(当("老板"), 平(20), undefined as unknown as number)).toEqual({ ok: false, error: "别人刚改过，请刷新页面再改" });
+    expect(await 读权重原文()).toBe(后);
+    expect(await 审计(权重键)).toHaveLength(1);
   });
 });
 
