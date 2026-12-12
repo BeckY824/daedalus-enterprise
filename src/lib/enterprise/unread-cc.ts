@@ -6,7 +6,8 @@
  *     → 抄送接收人的直属上级一次；
  *   - 线索因超时被自动收回（键 reply-overdue-out:…，发给原负责人那条）→ 同时告知原负责人的直属上级，不等 15 分钟、不看读没读；
  *   - 移交待确认类、转满 3 次提醒（reply-overdue-full:）、转来的「分到」、验证时限（lead-verify-timeout）等别的提醒一律不抄送；
- *   - 免打扰时段不发：北京夜里（组织规则「免打扰」设的起止，默认 22:00–08:30）和周末、法定节假日不扫（同 reply-overdue.ts 的 不执行）。
+ *   - 免打扰时段不发：北京夜里（组织规则「免打扰」设的起止，默认 22:00–08:30）不扫；周末、法定节假日也不扫，只有一种例外（1213A-69）：组织规则「周末白天计时」开着、
+ *     且原负责人本人开着「周末、节假日也接收」的那几条，休息日白天照常抄（首次跟进钟那一位的钟走到哪，抄送跟到哪）；别人的留到下一个工作日补抄。
  *     免打扰是整个公司一套（没有按人设置），发的是上级那一条，以发出这一刻为准，接收人和上级用同一套，不分人。
  *
  * 不新开定时器：挂在 nightly.ts 每分钟的钟上，紧跟超时自动转那一步。靠 EntNotice 的 (userId, dedupeKey) 唯一键去重：
@@ -26,8 +27,9 @@ import { 读组织于 } from "./org";
 import { 直属上级of, 离职直属上级 } from "./org-core";
 import { 视图中跳过 } from "./view-as";
 import { 分段查 } from "./tri-state-db";
-import { 刷新公司自定日 } from "./cn-workday";
-import { 不执行, 超时自动转开着, 超时通知种类 } from "./reply-overdue";
+import { 北京日, 是工作日, 刷新公司自定日 } from "./cn-workday";
+import { 在夜里, 超时自动转开着, 超时通知种类 } from "./reply-overdue";
+import { 读周末钟, 他休息日照常 } from "./weekend-clock";
 import { 推通知们, 推汇总 } from "./feishu-push";
 import { 挂后台推, notify } from "./notify";
 
@@ -66,22 +68,27 @@ export async function 扫未读抄送(现在: Date = new Date()): Promise<抄送
   const 明细: 抄送明细 = { 抄送: 0, 收回告知: 0, 没人可抄: 0, 已失效: 0 };
   try {
     await 刷新公司自定日();
-    if (不执行(现在)) return 明细; // 免打扰（夜里 + 周末 + 节假日）不发，下一遍能执行时再扫，没读的那时照样在
+    if (在夜里(现在)) return 明细; // 免打扰夜里不发，下一遍能执行时再扫，没读的那时照样在
+    // 休息日（周末、节假日）：只给「周末白天计时」开着、且本人开着「周末、节假日也接收」的人发（1213A-69，首次跟进钟的抄送跟着本人的钟走）；别人的下一个工作日再补抄
+    const 休息日 = !是工作日(北京日(现在));
+    const 钟 = 休息日 ? await 读周末钟(现在) : null;
+    if (休息日 && !钟?.开着) return 明细;
     if (!(await 超时自动转开着())) return 明细; // 含企业版判断：非企业版一律 false
     if (await 视图中跳过()) return 明细;
     const 生效 = await 读生效(现在);
     const 起 = new Date(Math.max(生效.getTime(), 现在.getTime() - 抄送回看天数 * 24 * 60 * 分));
     const 满 = new Date(现在.getTime() - 未读抄送分钟 * 分); // 刚好 15 分钟算满（createdAt <= 现在 - 15 分）
-    const 提醒们 = await prisma.entNotice.findMany({
+    const 本人照常 = (n: { userId: string }): boolean => !休息日 || !!他休息日照常(钟, n.userId);
+    const 提醒们 = (await prisma.entNotice.findMany({
       where: { kind: 超时通知种类, dedupeKey: { startsWith: 提醒键前缀 }, readAt: null, createdAt: { gte: 起, lte: 满 } },
       select: { id: true, userId: true, dedupeKey: true, createdAt: true },
       orderBy: { createdAt: "asc" },
-    });
-    const 收回们 = await prisma.entNotice.findMany({
+    })).filter(本人照常);
+    const 收回们 = (await prisma.entNotice.findMany({
       where: { kind: 超时通知种类, dedupeKey: { startsWith: 收回键前缀 }, createdAt: { gte: 起, lte: 现在 } },
       select: { id: true, userId: true, dedupeKey: true, createdAt: true },
       orderBy: { createdAt: "asc" },
-    });
+    })).filter(本人照常);
     if (!提醒们.length && !收回们.length) return 明细;
     // 抄过的（任何一位上级收到过同一条原通知）不再抄
     const 键们 = [...提醒们.map((n) => 提醒抄送键(n.id)), ...收回们.map((n) => 收回告知键(n.id))];
