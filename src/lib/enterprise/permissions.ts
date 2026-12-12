@@ -332,7 +332,8 @@ export function 能转让项目(me: 谁, p: 权限项目, org: 组织 | null): b
 function 能转让名下(me: 谁, ownerId: string, org: 组织): boolean {
   if (ownerId === me.id) return 能转出自己的(me, org);
   if (实线下属(org, me.id, 1).has(ownerId) && 业务线放行(org, me.id, { ownerId })) return true;
-  return !!条线范围of(org, me.id)?.写人们.includes(ownerId);
+  // 条线总管理：实线下属、本线成员、本人；别线的虚线下属名下只读（E-1226「虚线上级只读」，1213A），用 转让人们 不用 写人们
+  return !!条线范围of(org, me.id)?.转让人们.includes(ownerId);
 }
 
 /** 负责人转出自己的（同 能转让项目 的负责人本人）：销售、销管、渠运、市管（11-03 反馈 7；11-05 客户：市场管理可以当负责人）、

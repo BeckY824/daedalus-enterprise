@@ -63,7 +63,7 @@ import { 填法表, 客户格, type 窗外去处, type 草稿们, type 已签收
 import ProjectStages from "./ProjectStages";
 import 只显已填 from "./OnlyFilled";
 import ProjectStarButton from "./ProjectStarButton";
-import { 两行, 等复核说法, 能项目转让, 并进说明, 跨并说明, type 项目动作键 } from "./project-menu";
+import { 两行, 等复核说法, 能项目转让, 项目转让灰话, 并进说明, 跨并说明, type 项目动作键 } from "./project-menu";
 import { 合并桥, type 合并请求 } from "../../customers/[id]/merge-bridge";
 import AiWait from "@/components/AiWait";
 import AiCost, { AiRemaining, useAiOutOfCredits } from "@/components/AiCost";
@@ -293,6 +293,8 @@ export type 项目详情 = {
   能改节点: boolean;
   /** 能转让（换负责人）：企业版 = 总管理、负责人的实线上级（业务线对得上，lib/enterprise/permissions.ts 能转让项目）、负责人本人转出自己的 */
   能转让?: boolean;
+  /** 1213A：转让入口摆着但这位转不了（虚线下属名下只读等）：项目转让钮灰着，悬停写这一句；没有 = 能转或本来就不摆 */
+  转让不给?: string;
   /** 企业版：转给这些人以后我还看得到这个项目（没有 = 按看不到说） */
   转后还能看?: string[];
   /** 自己是项目创建人：转给谁都还能只读看（E-846），不逐人列 */
@@ -2287,9 +2289,11 @@ export default function ProjectDetail({
   );
   // 企业版换负责人单独一个按钮（10-30），弹窗说清转了会怎样、点「确认转让」才转（U-项目-07）
   // 11-01：转让按 能转让 给（总管理、上级能转不能改；负责人本人能改不能自己转），和 lib/project/db.ts 改项目 同一个判断
-  const 转给钮 = 能项目转让(p, 候选) && (
+  const 转给钮 = 能项目转让(p, 候选) ? (
     <Button size={嵌入 ? "small" : undefined} title={嵌入 ? "只转当前页签的项目，客户不动" : undefined} disabled={忙} onClick={() => { set转给谁(null); set转给框(true); }}>项目转让</Button>
-  );
+  ) : 项目转让灰话(p) ? (
+    <Tooltip title={项目转让灰话(p)}><Button size={嵌入 ? "small" : undefined} disabled>项目转让</Button></Tooltip>
+  ) : null;
   const 放回问 = () => {
     // 企业版：放回前可选一个「回收原因」（字典，不选也行）；别的版本照旧一个确认
     if (p.企业版) {

@@ -23,11 +23,15 @@ export const 等复核说法 = (p: 项目详情Props["p"]) =>
 /** 企业版换负责人（10-30 / 11-01）：按 能转让 给，和 lib/project/db.ts 改项目 同一个判断；公海里的、只有自己一个人时不给 */
 export const 能项目转让 = (p: 项目详情Props["p"], 候选: 项目详情Props["候选"]) => !!(p.企业版 && !p.pooled && p.能转让 && !独自一人(候选, p.ownerId));
 
+/** 1213A：转让入口摆着但这位转不了：项目转让灰着，悬停写原因（企业版、不在公海、有原因才给） */
+export const 项目转让灰话 = (p: 项目详情Props["p"]): string | null => (p.企业版 && !p.pooled && !p.能转让 && p.转让不给) || null;
+
 export function 项目菜单项们({ p, 候选 }: Pick<项目详情Props, "p" | "候选">): 项目菜单项[] {
   const 项们: 项目菜单项[] = [];
   if (p.能领取) 项们.push({ key: "claim", 字: "领取" });
   else if (p.领取不给) 项们.push({ key: "claim", 字: "领取", 灰: p.领取不给 });
   if (能项目转让(p, 候选)) 项们.push({ key: "transfer", 字: "项目转让", 注: "只转当前项目，客户不动" });
+  else if (项目转让灰话(p)) 项们.push({ key: "transfer", 字: "项目转让", 灰: 项目转让灰话(p) ?? undefined });
   if (p.能放公海) {
     const 等 = 等复核说法(p);
     项们.push({ key: "pool", 字: "项目退回公海", 注: "只退回当前项目，客户不动", 灰: 等 ? `${等}，暂时不能退回公海` : undefined });

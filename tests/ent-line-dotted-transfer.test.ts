@@ -7,7 +7,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { 建组织, type 组织 } from "@/lib/enterprise/org-core";
-import { 能转让项目, 能转让客户, 能放回公海, 能放回客户公海 } from "@/lib/enterprise/permissions";
+import { 能转让项目, 能转让客户, 能放回公海, 能放回客户公海, 能管公海, 转让为什么不给, 虚线上级只读转让话, 非上级不能转让话 } from "@/lib/enterprise/permissions";
 import { 条线范围of } from "@/lib/enterprise/line-viewer";
 
 type 行 = { id: string; bizRole: string; line?: string | null; managerId?: string | null; dottedManagerId?: string | null };
@@ -66,5 +66,15 @@ describe("条线总管理转让：别线的虚线下属只读", () => {
     expect(线.转让人们).not.toEqual(expect.arrayContaining(["外虚"]));
     expect(线.转让人们).not.toEqual(expect.arrayContaining(["外虚下"]));
     expect(线.转让人们).toEqual(expect.arrayContaining(["内线总", "内销", "内员", "外实", "内虚"]));
+  });
+  it("按钮不给点时的原因：虚线下属名下说「虚线上级只读」；不是上级的说另一句；能转的、本人、系统管理员没有原因", () => {
+    expect(能管公海(谁("内线总"), o)).toBe(true); // 转让入口对他摆着
+    expect(转让为什么不给(谁("内线总"), "外虚", o)).toBe(虚线上级只读转让话);
+    expect(转让为什么不给(谁("内线总"), "外虚下", o)).toBe(虚线上级只读转让话);
+    expect(转让为什么不给(谁("内线总"), "外无关", o)).toBe(非上级不能转让话);
+    expect(转让为什么不给(谁("内线总"), "内销", o)).toBeNull();
+    expect(转让为什么不给(谁("内线总"), "内线总", o)).toBeNull();
+    expect(转让为什么不给(谁("系统"), "外虚", o)).toBeNull();
+    expect(转让为什么不给(谁("外销管上"), "外销管", o)).toBe(虚线上级只读转让话);
   });
 });
