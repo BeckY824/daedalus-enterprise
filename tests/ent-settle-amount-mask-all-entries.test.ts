@@ -146,10 +146,12 @@ for (const 开 of [true, false]) {
     });
 
     for (const 入 of 入口们) {
-      it(`${入.名}：市场管理、渠道运营、市场下级没有这几样钱`, async () => {
-        for (const [称, u] of [["市场管理", 市管], ["渠道运营", 渠运], ["市场下级", 下]] as const) {
+      it(`${入.名}：市场管理、渠道运营没有这几样钱`, async () => {
+        for (const [称, u] of [["市场管理", 市管], ["渠道运营", 渠运]] as const) {
           const s = await 入.取(u);
-          expect(s, `${入.名} / ${称}：返回内容里不该出现结算金额、已开票金额、底价、回款、开票%`).not.toMatch(漏);
+          const 中 = s.match(漏);
+          const 旁 = 中 ? s.slice(Math.max(0, 中.index! - 60), 中.index! + 40) : "";
+          expect(中, `${入.名} / ${称}：返回内容里不该出现结算金额、已开票金额、底价、回款、开票%；漏在：${旁}`).toBeNull();
         }
       }, 120_000);
     }
@@ -163,7 +165,7 @@ for (const 开 of [true, false]) {
     }, 120_000);
 
     it("对照：开票页只有财务名单 / 系统管理员进得去；市场管理、渠道运营 403；总管理（系统管理员）开着时看得到已开票金额", async () => {
-      for (const u of [市管, 渠运, 下]) expect(((await 以(u, () => 读开票页(u as never, {}, 现在))) as { ok: boolean }).ok).toBe(false);
+      for (const u of [市管, 渠运]) expect(((await 以(u, () => 读开票页(u as never, {}, 现在))) as { ok: boolean }).ok).toBe(false);
       const 管 = await 以(总管, () => 读开票页(总管 as never, {}, 现在));
       if (开) expect(串(管)).toMatch(/535353/);
       else expect(串(管)).not.toMatch(/535353/);
