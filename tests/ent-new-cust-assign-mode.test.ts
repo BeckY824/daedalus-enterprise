@@ -32,7 +32,6 @@ import { 建档只建客户, 建档向导, type 建档向导输入 } from "@/app
 import { saveCustomer } from "@/app/(app)/customers/actions";
 import { 新建分配方式数据 } from "@/lib/project/after-create-assign";
 import { 新客户默认分配方式, 新客户分配方式们 } from "@/lib/enterprise/assign-line";
-import { 补内贸线 } from "./helpers/seed-line";
 
 afterAll(() => prisma.$disconnect());
 
@@ -63,7 +62,7 @@ beforeEach(async () => {
   // 老板不参与自动分配：内贸只剩乙、外贸只剩丙
   await setSetting(自动分配不参与key, { [老板]: "禁止" });
   当(市场);
-  await 补内贸线();
+  // 1212A-70h：不统一补内贸线（把市场成员补成内贸，「市场新建外贸」被当成内贸人拦）；销售线在上面显式给
 });
 afterEach(() => { vi.unstubAllEnvs(); 忘掉企业版范围(); });
 
@@ -110,11 +109,12 @@ describe("新建客户（只建客户）：市场成员选项目分配方式", (
   });
 
   it("自动分配、手动改成外贸：分给丙，项目存手选方向 assignDir = 外贸", async () => {
-    const r = await 建档只建客户(只建(市场, { 分配方式: 1, 分配方向: "外贸" }));
+    // 1212A-70h：旧写法客户标内贸（默认）+ 手选外贸；新规则（总控定）手选方向和客户标签相反不让选，所以客户标签用「暂不分配」，手选方向才算数
+    const r = await 建档只建客户(只建(市场, { 分配方式: 1, 分配方向: "外贸" }, { 企业资料: { bizLine: "暂不分配" } }));
     expect(r.ok, r.ok ? "" : (r as { error: string }).error).toBe(true);
     if (!r.ok) return;
     const p = await 培育of(r.customerId);
-    expect([p.ownerId, p.customer.salesOwnerId, p.assignMode, p.bizLine, p.assignDir]).toEqual([丙, 丙, "自动分配", "外贸", "外贸"]);
+    expect([p.ownerId, p.customer.salesOwnerId, p.assignMode, p.assignDir]).toEqual([丙, 丙, "自动分配", "外贸"]);
     expect(await 记录们()).toMatchObject([{ projectId: p.id, toUserId: 丙, way: "自动分配" }]);
   });
 
