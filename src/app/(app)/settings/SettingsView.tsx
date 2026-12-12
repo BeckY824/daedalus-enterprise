@@ -296,7 +296,7 @@ export default function SettingsView({
     ...(导出记录 ? [{ key: "exports", label: "导出记录", children: <AuditTab logs={导出记录} 导出 /> }] : []),
     ...(合并台账 ? [{ key: "merges", label: "合并台账", children: <MergeLedgerTab 查={合并台账.查} 导出={合并台账.导出} /> }] : []),
     ...(附件占比 ? [{ key: "attach-usage", label: "附件占比", children: <AttachUsageTab 查={附件占比.查} /> }] : []),
-    { key: "audit", label: "操作日志", children: <AuditTab logs={logs} 范围={销管看日志 ? "自己和下属" : undefined} /> },
+    { key: "audit", label: "操作日志", children: <AuditTab logs={logs} 范围={销管看日志 ? "自己和下属" : undefined} 查客户={企业版} /> },
     ...(销管看日志 && 拦截记录 ? [{ key: "blocks", label: "必填拦截记录", children: <RequiredBlockTab rows={拦截记录} /> }] : []),
     // 场景包（h2）：只给系统管理员；原「开关总览」一栏已并入搜索框「只看开关」，「去看」直接跳到那张卡
     ...(企业版 && isAdmin && !只读 && 场景包 ? [{ key: "scene", label: "场景包", children: (

@@ -14,6 +14,8 @@
 import { prisma } from "@/lib/prisma";
 import type { SessionUser } from "@/lib/auth";
 import { 看全部 } from "@/lib/team-scope";
+import { 分段查 } from "@/lib/sql-chunk";
+import { 读对象的日志ids } from "@/lib/enterprise/audit-targets";
 import { 看已删 } from "@/lib/enterprise/soft-delete-core";
 import { 合并挪来的换人记录 } from "@/lib/enterprise/merge-moved-logs";
 import { 读组织, 权限组织 } from "@/lib/enterprise/org";
@@ -200,6 +202,7 @@ export async function 历史变更摘要(customerId: string, 可看项目: reado
        SELECT 'c' AS part, o."at" AS at FROM "CustomerOwnerLog" o WHERE o."customerId" = ?
        ${状态 ? `UNION ALL SELECT 'c', s."at" FROM "EntCustomerStateLog" s WHERE s."customerId" = ? AND ${状态记SQL}` : ""}
        UNION ALL SELECT 'c', a."at" FROM "AuditLog" a WHERE a."entity" = 'Customer' AND a."entityId" = ? AND a."action" IN (?, ?, ?)
+       UNION ALL SELECT 'c', a2."at" FROM "AuditLog" a2 WHERE a2."id" IN (SELECT t."auditLogId" FROM "AuditLogTarget" t WHERE t."entity" = 'Customer' AND t."entityId" = ?) AND a2."action" IN (?, ?, ?)
        UNION ALL SELECT 'c', f."createdAt" FROM "FollowUp" f LEFT JOIN "FollowUpProject" fl ON fl."followUpId" = f."id"
          WHERE f."customerId" = ? AND f."deletedAt" IS NULL AND f."title" LIKE '${同号标题}%'
            AND (fl."projectId" IS NULL OR fl."projectId" IN (SELECT value FROM json_each(?))
@@ -209,7 +212,7 @@ export async function 历史变更摘要(customerId: string, 可看项目: reado
        UNION ALL SELECT 'p', bl."at" FROM "EntBlockerLog" bl JOIN "EntBlocker" b ON b."id" = bl."blockerId" WHERE b."projectId" IN (SELECT value FROM json_each(?))
        UNION ALL SELECT 'p', pa."at" FROM "AuditLog" pa WHERE pa."entity" = 'Project' AND pa."entityId" IN (SELECT value FROM json_each(?)) AND ((pa."action" IN (${开票和结算动作们.map(() => "?").join(", ")}) AND pa."entityId" IN (SELECT value FROM json_each(?))) OR (pa."action" = ? AND pa."detail" LIKE ?))
      ) GROUP BY part`,
-    ...(状态 ? [customerId, customerId] : [customerId]), customerId, ...客户审计动作, customerId, ids, customerId, ids, ids, 市场判定步, ids, ids, ...开票和结算动作们, 钱ids, "update", `%${放回留痕标识}%`,
+    ...(状态 ? [customerId, customerId] : [customerId]), customerId, ...客户审计动作, customerId, ...客户审计动作, customerId, ids, customerId, ids, ids, 市场判定步, ids, ids, ...开票和结算动作们, 钱ids, "update", `%${放回留痕标识}%`,
   ));
   const 取 = (k: string) => rows.find((r) => r.part === k);
   const 最近 = Math.max(...rows.map((r) => Number(r.t ?? 0)));
@@ -275,6 +278,24 @@ async function 记的状态留痕(customerId: string, 游: 游标条件 | null, 
 }
 
 /**
+ * 这位客户的审计行：对象栏直接写着他的（单条操作），加上批量操作按对象清单（AuditLogTarget）记着他的（1213A-B3，E-1236 六）。
+ * 两路各取一页、按时间倒序合并去重后截 take 条；批量那路按 500 一段查日志（单位客户涉及的批量条数通常个位数，段数不会多）
+ */
+async function 读客户审计(customerId: string, 动作: string[], where: <T extends object>(w: T) => object, take: number) {
+  const 动作条 = { in: 动作 };
+  const [直接, 批ids] = await Promise.all([
+    prisma.auditLog.findMany({ where: where({ entity: "Customer", entityId: customerId, action: 动作条 }), orderBy: 倒序, take }),
+    读对象的日志ids(prisma, "Customer", customerId),
+  ]);
+  const 批 = 批ids.length ? await 分段查(批ids, (段) => prisma.auditLog.findMany({ where: where({ id: { in: 段 }, action: 动作条 }), orderBy: 倒序, take })) : [];
+  const 见 = new Set<string>();
+  return [...直接, ...批]
+    .filter((r) => (见.has(r.id) ? false : (见.add(r.id), true)))
+    .sort((a, b) => b.at.getTime() - a.at.getTime() || (a.id < b.id ? 1 : a.id > b.id ? -1 : 0))
+    .slice(0, take);
+}
+
+/**
  * 客户块一页。调用方先用 看得到的客户 确认看得到（客户详情同一道）。
  * 可看项目：同号再次录入挂在我看不到的项目上的不出（同客户页沟通记录，进了回收站的项目上的照出）。号 = 号码脱敏器（调用方按看的人取一次）
  */
@@ -289,7 +310,7 @@ export async function 客户历史页(me: SessionUser, c: 客户行, 筛: 历史
   const [换人, 状态, 审计, 同号, 建档] = await Promise.all([
     要("负责人") ? 看全部(() => prisma.customerOwnerLog.findMany({ where: where({ customerId: c.id }), orderBy: 倒序, take })) : [],
     状态开 ? 记的状态留痕(c.id, 游, take) : [],
-    审计动作.length ? 看全部(() => prisma.auditLog.findMany({ where: where({ entity: "Customer", entityId: c.id, action: { in: 审计动作 } }), orderBy: 倒序, take })) : [],
+    审计动作.length ? 看全部(() => 读客户审计(c.id, 审计动作, where, take)) : [],
     要("同号录入")
       ? 看全部(async () => {
           const 删了的 = (await 看已删(() => prisma.project.findMany({ where: { customerId: c.id, deletedAt: { not: null } }, select: { id: true } }))).map((p) => p.id);

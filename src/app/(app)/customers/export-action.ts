@@ -52,10 +52,10 @@ async function 补主联系人<T extends { id: string }>(rows: readonly T[]): Pr
   导出留痕（11-03）：谁、什么时候、导了哪张表、多少行、按什么筛的。日志平时只记写操作，
   导出是数据整批离开系统，单独记一条；设置 →「导出记录」给系统管理员翻
 */
-async function 记导出(条件: 客户条件, 客户数: number, 跟进数: number) {
+async function 记导出(条件: 客户条件, 客户数: number, 跟进数: number, 导出的客户ids: readonly string[] = []) {
   const me = await requireUser();
   const 筛选 = Object.fromEntries(Object.entries(条件 ?? {}).filter(([, v]) => v !== undefined && v !== null && v !== ""));
-  await recordAudit({ user: me, action: "export", entity: "Customer", summary: `导出客户表 ${客户数} 位、沟通记录 ${跟进数} 条`, detail: { 筛选, 客户数, 跟进数 } });
+  await recordAudit({ user: me, action: "export", entity: "Customer", summary: `导出客户表 ${客户数} 位、沟通记录 ${跟进数} 条`, detail: { 筛选, 客户数, 跟进数 }, targets: { ids: 导出的客户ids } });
 }
 
 export async function 导出客户(条件: 客户条件): Promise<
@@ -114,7 +114,7 @@ export async function 导出客户(条件: 客户条件): Promise<
       customerNo: 人.get(f.customerId)?.customerNo ?? null,
     }));
   const 附件 = await 客户附件个数(prisma, rows.map((r) => r.id), 企业版());
-  await 记导出(条件, rows.length, 跟进.length);
+  await 记导出(条件, rows.length, 跟进.length, rows.map((r) => r.id));
   return { ok: true, rows: rows.map((r) => ({ ...成列表行(r, 号), 附件数: 附件.get(r.id) ?? null })), 跟进, 截断了: 全部.length > 导出上限, 跟进截断了: 跟进行.length > 跟进上限 };
 }
 

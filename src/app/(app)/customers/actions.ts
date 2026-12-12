@@ -82,6 +82,7 @@ import { 交接中的客户 } from "@/lib/enterprise/handover-db";
 import { 待分配不能转让, 待分配占位的客户 } from "@/lib/enterprise/await-assign";
 import { 选的原因, 可选项, 客户分配序号 } from "@/lib/enterprise/dict";
 import { 建档记自持, 补客户分配 } from "@/lib/enterprise/customer-assign-way";
+import { 人工改分配方式的锁, 带锁 } from "@/lib/enterprise/assign-lock";
 import { 验号码, 验客户电话 } from "@/lib/enterprise/contact-format";
 import { 客户电话撞号 } from "@/lib/enterprise/customer-phone-db";
 import { 撞的都点过否, 点过不是的客户, 二次新建挡号码 } from "@/lib/enterprise/repeat-inquiry-v1";
@@ -979,7 +980,8 @@ export async function saveCustomer(input: CustomerInput, 接着?: unknown, 入�
   // 换负责人的记录、名下的活跟着走，和改负责人写在同一个事务里（11-18 复盘第 5 类：原来改完另开事务带活，中间断了就有负责人换了、记录没写的）。
   // 市场转客户要的组织在事务外读（事务里读组织会等到超时）
   const 换人org = 换人 && !交接给 && 企业版() ? await 权限组织() : null;
-  const 写主表 = async (where: Prisma.CustomerWhereInput & { id: string }, 改: Record<string, unknown>, 旧负责人: string | null) => {
+  const 写主表 = async (where: Prisma.CustomerWhereInput & { id: string }, 改原: Record<string, unknown>, 旧负责人: string | null) => {
+    const 改 = 带锁(改前?.assignWay, 改原); // 1213A-B3：页面上改了分配方式 = 人工锁定，同一条语句写
     const 换负责人 = 旧负责人 !== null && "salesOwnerId" in 改 && 改.salesOwnerId !== 旧负责人;
     if (!换负责人) return { count: (await prisma.customer.updateMany({ where, data: 改 })).count, 带: undefined };
     return 查完再写(async (tx) => {
@@ -1261,6 +1263,7 @@ export async function deleteCustomers(
     await recordAudit({
       user: me, action: "delete", entity: "Customer",
       entityId: 待删.length === 1 ? 待删[0].id : null,
+      targets: { ids: 待删.map((c) => c.id) },
       summary: `删除 ${删了} 名${b.customer}（进回收站，${回收站保留天数} 天内可恢复）：${删名单}`,
       detail: { 客户: 待删, 一起进回收站的: 清点 },
     });
@@ -1288,6 +1291,7 @@ export async function deleteCustomers(
   await recordAudit({
     user: me, action: "delete", entity: "Customer",
     entityId: 待删.length === 1 ? 待删[0].id : null,
+    targets: { ids: 待删.map((c) => c.id) },
     summary: `删除 ${res.count} 名${b.customer}：${删名单}` +
       (联系人.length ? `（${联系人.length} 位联系人留在联系人页，未归属）` : ""),
     detail: { 客户: 待删, 一起删掉的: 清点 },
@@ -1634,7 +1638,7 @@ async function assignSalesOwner内(ids: string[], salesOwnerId: string, 原因?:
 
   if (res.count) {
     await recordAudit({
-      user: me, action: "assign", entity: "Customer",
+      user: me, action: "assign", entity: "Customer", targets: { ids: 转成了.map((c) => c.id) },
       summary: `把 ${转成了.length} 名${b.customer}的销售负责人改为「${(await prisma.user.findUnique({ where: { id: salesOwnerId }, select: { name: true } }))?.name ?? salesOwnerId}」${reason ? `（${reason}）` : ""}${没转成.length ? `（${没转成.length} 名刚被别人改了负责人，没转）` : ""}`,
       // 原值也记下：撤销提示条过了时限（6 秒，≥100 位 10 秒），还能照着这里手工改回去（排查 D1）
       detail: { ids, salesOwnerId, 原负责人: 转成了.map((c) => ({ id: c.id, salesOwnerId: c.salesOwnerId })), ...(没转成.length ? { 没转成 } : {}), ...(reason ? { 转让原因: reason } : {}), ...(说明 ? { 转让说明: 说明, 随客户转的项目: 勾的 } : {}) },
@@ -1800,7 +1804,7 @@ async function 发起转让交接(me: { id: string; name: string }, ids: string[
   if (n) {
     const 接手 = (await prisma.user.findUnique({ where: { id: to }, select: { name: true } }))?.name ?? to;
     await recordAudit({
-      user: me, action: "assign", entity: "Customer",
+      user: me, action: "assign", entity: "Customer", targets: { ids: 发起.flatMap((h) => h.customerIds) }, // 真发起了交接的客户（已在交接中 / 本来就是接手人的不记）
       summary: `把 ${n} 名${b.customer}${申请 ? "申请移交" : "交接"}给「${接手}」，等对方确认后才换销售负责人${reason ? `（${reason}）` : ""}`,
       detail: { ids, salesOwnerId: to, 交接中: true, ...(申请 ? { 申请移交: true } : {}), 交接: 发起.map((h) => ({ id: h.id, 原负责人: h.from, 客户: h.customerIds })), ...(reason ? { 转让原因: reason } : {}) },
     });
@@ -1912,7 +1916,7 @@ export async function 撤销改负责人(原值: { id: string; 值: string }[], 
   if (作废的待裁定.length) await 通知撤销作废异议(作废的待裁定).catch((e) => console.warn("[异议] 撤销作废通知没发出：", e));
   if (退了.length) {
     await recordAudit({
-      user: me, action: "assign", entity: "Customer",
+      user: me, action: "assign", entity: "Customer", targets: { ids: 退了.map((x) => x.id) },
       summary: `撤销了刚才的批量分配：${退了.length} 名${b.customer}的销售负责人改回原来的人`,
       detail: { ids: 退了.map((x) => x.id), 从: 新负责人, 改回: 退了 },
     });
@@ -2014,7 +2018,7 @@ export async function bulkFollowStatus(ids: string[], followStatus: string): Pro
 
   if (res.count) {
     await recordAudit({
-      user: me, action: "assign", entity: "Customer",
+      user: me, action: "assign", entity: "Customer", targets: { ids: 要改的.map((c) => c.id) },
       summary: `把 ${res.count} 名${b.customer}的跟进状态改为「${statusLabel(b, followStatus)}」`,
       detail: { ids, followStatus, 原状态: 要改的.map((c) => ({ id: c.id, followStatus: c.followStatus })) },
     });
@@ -2498,6 +2502,7 @@ export async function patchCustomer(id: string, key: PatchableKey, value: string
     if (!原) return { ok: false, error: `这条${b.customer}已被删除` };
     if (v && v !== 原.assignWay && !(await 可选项("assign")).includes(v)) return { ok: false, error: `分配方式「${v}」不在可选范围内，请刷新后重选` };
     data.assignWay = v || null;
+    Object.assign(data, 人工改分配方式的锁(原.assignWay, v)); // 1213A-B3：人工改 = 锁定，同一条 update 写
   } else if (key === "customerType") {
     const 原 = await prisma.customer.findUnique({ where: { id }, select: { customerType: true } });
     if (!原) return { ok: false, error: `这条${b.customer}已被删除` };

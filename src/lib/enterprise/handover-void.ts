@@ -63,6 +63,7 @@ export async function 作废申请移交(
         user: me, action: "assign", entity: "Customer", entityId: null,
         summary: `${me.name} 直接把 ${几位}转给「${接}」，「${本人?.name ?? h.byUserId}」发给「${原接手?.name ?? h.toUserId}」的转让申请${余.length ? "里这几位" : ""}作废`,
         detail: { 交接: h.id, kind: "转让", 状态: 余.length ? "部分作废" : 已作废, fromUserId: h.fromUserId, toUserId: h.toUserId, 客户: 去掉 },
+        targets: { ids: 去掉 },
       });
       // 全作废：原接手人那条「发起」标已读；部分作废：申请还有人等他确认，不标已读，只把标题 / 正文改成说清哪几位已被上级转走
       if (余.length) {

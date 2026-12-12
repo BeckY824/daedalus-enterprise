@@ -208,6 +208,10 @@ model Customer {
   addrDetail   String?
   /// 分配方式：指定分配 / 自动分配 / 公海捞取 / 暂不分配 / 个人自持（企业版字典 assign，同项目；T-0304 前是自持 / 非自持 / 公海领取）
   assignWay    String?
+  /// 分配方式「人工锁定」标记（迁移 20261213200000，1213A-B3，E-1230 三.3 / E-1236 四）：有人在页面上手动改过分配方式 = "人工锁定"，空 = 没锁。
+  /// 锁上以后「分配方式跟项目走」的重算跳过这位客户（lib/enterprise/assign-derive.ts）；公海捞取、个人自持两类看 assignWay 本身，不靠这一列。
+  /// 只由页面上人工改分配方式写（lib/enterprise/assign-lock.ts）；存量标记由脚本 scripts/ent-assign-lock-backfill.ts 另写
+  assignLock   String?
   /// 企业版客户类型（迁移 092，2026-10-29 P13 第 4 条）：个人买家 / 贸易商 / 代理商 / 经销商……（企业版字典 custType）。别的版本一直是空
   customerType String?
   /// 企业版客户属性（迁移 104，2026-10-31 F-客户-04）：自用非商用 / 个人投资者……（企业版字典 custAttr），客户看板按它分列。别的版本一直是空
@@ -832,6 +836,18 @@ model FollowPlan {
 /// 刻意不与 User 建外键关系，改为把姓名冗余存下来：
 /// 日志只增不改不删，不该因为某个成员被删掉就丢失或被置空。
 /// 也因此这张表永远不需要 ALTER，是最安全的第一张迁移表。
+/// 批量操作记录的对象清单（迁移 20261213200100，1213A-B3，E-1236 五.2 / 六）：一次批量操作只写一条 AuditLog（对象栏放不下几百位），
+/// 涉及的客户 / 项目逐个记在这里，客户详情「历史变更」和按客户查操作记录走 (entity, entityId) 索引。只增不改；不建外键（日志本身不与别的表建外键）。
+/// 写入见 lib/enterprise/audit-targets.ts；799 条历史按批记录的回填见 scripts/ent-audit-target-backfill.ts
+model AuditLogTarget {
+  auditLogId String
+  entity     String
+  entityId   String
+
+  @@id([auditLogId, entityId])
+  @@index([entity, entityId])
+}
+
 model AuditLog {
   id       String   @id @default(cuid())
   at       DateTime @default(now())

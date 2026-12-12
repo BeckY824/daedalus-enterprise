@@ -153,6 +153,12 @@ const 可写: Record<string, string[]> = {
 
 /** 派生 / 只读：写明为什么不能直接改 */
 const 派生: Record<string, Record<string, string>> = {
+  // 批量操作记录的对象清单（1213A-B3，迁移 20261213200100）：只由 recordAudit 在写批量日志时一并记（lib/enterprise/audit-targets.ts）和回填脚本写，不给人改
+  AuditLogTarget: {
+    auditLogId: "哪一条批量操作日志（AuditLog.id），写日志时系统带上",
+    entity: "涉及的对象类型（Customer / Project），写日志时系统带上",
+    entityId: "涉及的那一位客户 / 那一个项目的 id，写日志时系统逐个记下",
+  },
   // 5.3 沟通无感录入入站采集表（迁移 20261205160000-inbound-communication-ingest）：回调与上传入口幂等落一行，后续解析推进状态，不给表单手改单格
   InboundCommunicationIngest: {
     channel: "从哪条入站通道进来（飞书 / 网页语音 / 手机语音等），落库时按入口定",
@@ -906,6 +912,10 @@ const 系统事实: Record<string, Record<string, 系统事实项>> = {
       写入方: ["src/lib/enterprise/flow-line.ts"],
       说明: "流转线（迁移 158，32G）：名下线索最近一次写的流转线，跟着 Project.flowLine 一起写（flow-line.ts 写流转线，裸 SQL 不碰 updatedAt）；公海按线可见用它",
       仓库外: "老数据由一次性定线脚本回填（r20-按线定线）",
+    },
+    assignLock: {
+      写入方: ["src/lib/enterprise/assign-lock.ts"],
+      说明: "分配方式「人工锁定」标记（迁移 20261213200000，1213A-B3）：有人在页面上手动改分配方式时系统写（assign-lock.ts），「跟项目推」的重算跳过它；存量由 scripts/ent-assign-lock-backfill.ts 另写",
     },
     assignWay: {
       写入方: ["src/lib/enterprise/customer-assign-way.ts", "src/lib/enterprise-import/clean.ts"],

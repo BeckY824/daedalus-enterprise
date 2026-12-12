@@ -883,7 +883,7 @@ async function 收完一批后(收了: readonly 自动收了[], org: 组织, 今
   // 补发（三态 = null）是隔天才发的：标题带上客户进公海那天的日期，不写「今天」
   await (await import("./tri-state-notice")).已回公海通知(收了, org, 今天, 三态 ? undefined : 今天.slice(5));
   await recordAudit({
-    user: 系统, action: "pool", entity: "Customer", entityId: ids.length === 1 ? ids[0] : null,
+    user: 系统, action: "pool", entity: "Customer", entityId: ids.length === 1 ? ids[0] : null, targets: { ids },
     summary: `${ids.length} 位客户即将回收阶段期满、3 次提醒都没人处理，自动进客户公海`,
     detail: { ids, ...(三态 ? { 三态 } : { 补发: true }) },
   });

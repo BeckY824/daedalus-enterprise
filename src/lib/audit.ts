@@ -12,6 +12,9 @@
 import { prisma } from "./prisma";
 import { dayjs } from "./utils";
 import { CUSTOMER_FIELD_LABELS } from "./concurrency";
+import { 写批量对象 } from "./enterprise/audit-targets";
+import { 项目们的客户ids } from "./enterprise/release-cap-targets";
+import { 看全部 } from "./team-scope";
 
 export type Actor = { id: string; name: string };
 
@@ -26,22 +29,54 @@ export async function recordAudit(input: {
   summary: string;
   /** 结构化明细，存 JSON 字符串 */
   detail?: unknown;
-}) {
+  /**
+   * 批量操作涉及的对象（1213A-B3）：一次动了多位客户 / 多个项目时，把每一位的 id 逐个记下来（AuditLogTarget），
+   * 按客户查操作记录才查得到。entity 默认取上面的 entity；和 entityId 相同的那一位不重复记
+   */
+  targets?: {
+    entity?: string;
+    ids: readonly (string | null | undefined)[];
+    /** 对象是项目时（线索公海那几处）：同时把这些项目所属的客户记进清单（对象类型 Customer），按客户查得到 */
+    含所属客户?: boolean;
+  };
+}): Promise<string | null> {
   try {
-    await prisma.auditLog.create({
-      data: {
-        userId: input.user.id,
-        userName: input.user.name,
-        action: input.action,
-        entity: input.entity,
-        entityId: input.entityId ?? null,
-        summary: input.summary,
-        detail: input.detail === undefined ? null : JSON.stringify(input.detail),
-      },
-    });
+    const data = {
+      userId: input.user.id,
+      userName: input.user.name,
+      action: input.action,
+      entity: input.entity,
+      entityId: input.entityId ?? null,
+      summary: input.summary,
+      detail: input.detail === undefined ? null : JSON.stringify(input.detail),
+    };
+    if (!input.targets?.ids.length) {
+      const 行 = await prisma.auditLog.create({ data, select: { id: true } });
+      return 行?.id ?? null;
+    }
+    // 带对象清单的批量日志：日志和清单放同一个小事务（日志已有、清单没写全 = 按客户查会漏）。
+    // 这个事务是日志自己的，不是业务事务：业务动作早已提交。等锁口径同 查完再写（maxWait 10 秒、限时 15 秒）
+    try {
+      return await prisma.$transaction(async (tx) => {
+        const 行 = await tx.auditLog.create({ data, select: { id: true } });
+        const t = input.targets!;
+        await 写批量对象(tx, 行.id, t.entity ?? input.entity, t.ids, input.entityId);
+        if (t.含所属客户) {
+          const 项目ids = t.ids.filter((x): x is string => typeof x === "string" && !!x);
+          await 写批量对象(tx, 行.id, "Customer", await 看全部(() => 项目们的客户ids(tx, 项目ids)));
+        }
+        return 行.id;
+      }, { maxWait: 10_000, timeout: 15_000 });
+    } catch (e) {
+      // 清单写坏：整个小事务已回滚；补写一条不带清单的日志（内容照旧），不许整条丢（按客户查不到这条，但按操作人 / 时间查得到）
+      console.error("写操作日志的对象清单失败，改写不带清单的日志：", e);
+      const 行 = await prisma.auditLog.create({ data, select: { id: true } });
+      return 行?.id ?? null;
+    }
   } catch (e) {
     // 留痕是旁路，塌了也不能把主流程带下水
     console.error("写操作日志失败：", e);
+    return null;
   }
 }
 
