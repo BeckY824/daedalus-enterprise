@@ -1,0 +1,64 @@
+/**
+ * 1212A-70b 5：转让带走名下对象——别线的项目不带走、留在原负责人名下，结果里说清留下几个；公海项目只带接手人本线的（不看「公海按业务线」开关）。
+ * 数据全是编的，不依赖真实今天。
+ */
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+
+const mocks = vi.hoisted(() => ({ user: { id: "", name: "", email: "a@x", role: "ADMIN", title: "", avatar: null as string | null } }));
+vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
+vi.mock("next/navigation", () => ({ redirect: (u: string) => { throw new Error(`REDIRECT:${u}`); }, notFound: () => { throw new Error("NOT_FOUND"); } }));
+vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), requireUser: async () => mocks.user, getCurrentUser: async () => mocks.user }));
+vi.mock("@/lib/sync/client", () => ({ 读团队: () => null }));
+vi.mock("@/lib/llm", () => ({ llmEnabled: async () => false }));
+
+import { prisma } from "@/lib/prisma";
+import { resetDb } from "./reset";
+import { setSetting, invalidateSettingsCache } from "@/lib/settings";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { assignSalesOwner } from "@/app/(app)/customers/actions";
+import { 带走说法 } from "@/lib/carry-over";
+
+type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };
+let 管: 人, 内甲: 人, 内乙: 人;
+const 造人 = async (key: string, role: string, bizRole: string, line: string | null): Promise<人> => {
+  const u = await prisma.user.create({ data: { email: `${key}@x`, name: key, title: "", role, password: "x" } });
+  await prisma.entMember.create({ data: { userId: u.id, bizRole, line } });
+  return { id: u.id, name: key, email: `${key}@x`, role, title: "", avatar: null };
+};
+const 以 = <T,>(u: 人, fn: () => Promise<T>): Promise<T> => { mocks.user = { ...u }; 忘掉企业版范围(); return 以谁的身份(u.id, fn); };
+
+beforeAll(async () => {
+  vi.stubEnv("CRM_ENTERPRISE", "1");
+  await resetDb();
+  invalidateSettingsCache();
+  管 = await 造人("dir", "ADMIN", "director", null);
+  内甲 = await 造人("n1", "SALES", "sales", "内贸");
+  内乙 = await 造人("n2", "SALES", "sales", "内贸");
+  await setSetting("business", { projectMode: true });
+  invalidateSettingsCache();
+}, 60_000);
+afterAll(async () => { vi.unstubAllEnvs(); await prisma.$disconnect(); });
+
+describe("纯说法", () => {
+  it("留别线：说清留下几个；和带走的、留公海的拼在一起不乱", () => {
+    expect(带走说法({ 计划和待办: 0, 商机: 0, 项目: 2, 留别线: 1 })).toBe("，连同 2 个项目，另有1 个别线项目不是接手人这条线的，留在原负责人名下，没有随客户带走");
+    expect(带走说法({ 计划和待办: 0, 商机: 0, 项目: 0, 留别线: 2 })).toContain("名下 2 个别线项目");
+    expect(带走说法({ 计划和待办: 0, 商机: 0, 项目: 1 })).toBe("，连同 1 个项目");
+  });
+});
+
+describe("转让带走：别线项目留下", () => {
+  it("同线客户名下的外贸项目不带走、内贸项目带走；公海里的外贸项目留在公海（不看公海按业务线开关）", async () => {
+    const c = await prisma.customer.create({ data: { name: "客户带", phone: "", salesOwnerId: 内甲.id, bizLine: "内贸" } });
+    const 内 = await prisma.project.create({ data: { name: "内项目", customerId: c.id, ownerId: 内甲.id, creatorId: 内甲.id, bizLine: "内贸", phase: "商机", node: "痛点挖掘" } });
+    const 外 = await prisma.project.create({ data: { name: "外项目", customerId: c.id, ownerId: 内甲.id, creatorId: 内甲.id, bizLine: "外贸", phase: "商机", node: "痛点挖掘" } });
+    const 海外 = await prisma.project.create({ data: { name: "海外项目", customerId: c.id, ownerId: "", creatorId: 内甲.id, bizLine: "外贸", phase: "线索", node: "潜客培育", pooledAt: new Date(0) } });
+    const r = await 以(管, () => assignSalesOwner([c.id], 内乙.id, null, undefined, { 说明: "摘要" }));
+    expect(r.ok).toBe(true);
+    expect((await prisma.customer.findUnique({ where: { id: c.id } }))?.salesOwnerId).toBe(内乙.id);
+    expect((await prisma.project.findUnique({ where: { id: 内.id } }))?.ownerId).toBe(内乙.id);
+    expect((await prisma.project.findUnique({ where: { id: 外.id } }))?.ownerId).toBe(内甲.id);
+    expect((await prisma.project.findUnique({ where: { id: 海外.id } }))?.pooledAt).not.toBeNull();
+    expect((r as { 带走?: { 留别线?: number; 留公海?: number } }).带走).toMatchObject({ 留别线: 1, 留公海: 1 });
+  });
+});
