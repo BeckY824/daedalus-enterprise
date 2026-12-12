@@ -413,7 +413,7 @@ describe("月份、权重快照、本人看不到上级的分", () => {
     await 打("老板", "丙", "上级", 全5(5));
     expect(await 看("老板", "丙")).toMatchObject({ 仅: "上级", 合计: 100 });
   });
-  const 去身份 = (r: Awaited<ReturnType<typeof 看>>) => { const { id: _i, 名: _n, ...余 } = r; return JSON.parse(JSON.stringify(余)); };
+  const 去身份 = (r: Awaited<ReturnType<typeof 看>>) => { const { id: _i, 名: _n, ...余 } = r; return JSON.parse(JSON.stringify(余).replaceAll(r.名, "某人")); };
   const 改法: Record<string, () => Promise<unknown>> = {
     设置没变: async () => {},
     打分后改权重: () => 设公司权重(当("老板"), { cognition: 60, expertise: 10, relationship: 10, negotiation: 10, execution: 10 }, 0),
