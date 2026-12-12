@@ -132,23 +132,20 @@ describe("看板（客户页看板条件）", () => {
 });
 
 describe("导出取数（导出客户 / 完整导出）", () => {
-  it("条线总管理导出 pool=1：别线 0 行；系统管理员照旧全部（导出客户 与 完整导出 两条都查）", async () => {
+  it("限线的人（销售管理、条线总管理）导出入口本来就拒（只给系统管理员），且它们取数用的条件里别线 0 行；系统管理员照旧全部", async () => {
     await 设开关(true);
-    const r = await 以(条线总管理, () => 导出客户({ pool: "1" }));
-    expect(r.ok).toBe(true);
-    if (r.ok) {
-      const 名们 = r.rows.map((x) => x.name);
-      expect(名们).not.toContain(名.本线);
-      expect(名们).not.toContain(名.暂不);
-      expect(名们).toContain(名.别线);
+    for (const u of [内贸销管, 条线总管理]) {
+      const r = await 以(u, () => 导出客户({ pool: "1" }));
+      expect(r.ok, u.name).toBe(false);
+      await expect(以(u, () => 开始完整导出({ pool: "1" }))).rejects.toThrow();
     }
-    // 条线总管理是外贸线：别线 = 内贸标签 / 暂不分配
-    const 起 = await 以(条线总管理, () => 开始完整导出({ pool: "1" }));
-    const 取 = await 以(条线总管理, () => 读取完整导出批次({ pool: "1" }, 起.截止, "客户"));
-    const 取名 = (取.rows as { name: string }[]).map((x) => x.name);
-    expect(取名).not.toContain(名.本线);
-    expect(取名).not.toContain(名.暂不);
+    // 导出取数 = 客户筛选条件 的同一份条件：限线人的条件收住别线（防以后放开导出权限时漏）
+    expect(await 列表名们(内贸销管)).toEqual([名.本线]);
     const 管 = await 以(系统管理员, () => 导出客户({ pool: "1" }));
     expect(管.ok && 管.rows.map((x) => x.name).sort()).toEqual(全部公海);
+    const 起 = await 以(系统管理员, () => 开始完整导出({ pool: "1" }));
+    expect(起.客户数).toBe(全部公海.length);
+    const 取 = await 以(系统管理员, () => 读取完整导出批次({ pool: "1" }, 起.截止, "客户"));
+    expect((取.rows as { name: string }[]).map((x) => x.name).sort()).toEqual(全部公海);
   });
 });
