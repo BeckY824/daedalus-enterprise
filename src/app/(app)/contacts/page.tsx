@@ -88,7 +88,7 @@ export default async function ContactsPage({
       keyword={sp.keyword ?? ""}
       学员们={[]}
       有客户={Boolean(firstCustomer)}
-      能新建客户={!(企 && 被新建限角色拦(me, await 权限组织()))}
+      能新建客户={!被新建限角色拦(me, await 权限组织())}
       users={users}
       号码种类={号码种类}
       职务选项={职务选项}

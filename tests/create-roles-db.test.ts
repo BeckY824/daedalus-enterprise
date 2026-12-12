@@ -45,7 +45,7 @@ const 客户入参 = (u: 人, 名: string, 补: Record<string, unknown> = {}) =>
   name: 名, phone: 新号(), school: null, grade: null, major: null, followStatus: "待跟进", decisionStatus: "了解中", expectedSignAt: null, remark: null,
   salesOwnerId: u.id, channelId: null, referrerCustomerId: null, touchpoint: "公司资源", 企业资料: { bizLine: "内贸" }, ...补,
 });
-const 跟进 = { type: "PHONE", content: "电话聊了需求", occurredAt: "2026-10-20 10:00", 节点: "潜客培育", 明确回复: false };
+const 跟进 = { type: "PHONE", content: "电话聊了需求", occurredAt: new Date().toISOString(), 节点: "潜客培育", 明确回复: false };
 const 向导入参 = (u: 人, 名: string) => ({
   客户: 客户入参(u, 名), 联系人: { name: "王经理", position: "采购", phone: 新号() },
   项目: { name: "一期", amount: 0, currency: "CNY", ownerId: u.id, 业务线: "内贸" }, 跟进,

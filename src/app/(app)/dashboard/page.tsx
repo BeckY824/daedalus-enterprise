@@ -121,11 +121,11 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
     const 学员数 = await 客户总数();
     if (学员数 === 0 && (await 数线索(只用项目)) === 0) {
       // StartCard 自带那句「欢迎使用 <产品名>」，这里不再叠一个页头
-      return <StartCard 自己服务器={自己服务器()} 去导入={await 去导入(user)} 企业版={企业版()} 能新建={!(企业版() && 被新建限角色拦(user, await 权限组织()))} 产品名={自定产品名() ?? undefined} />;
+      return <StartCard 自己服务器={自己服务器()} 去导入={await 去导入(user)} 企业版={企业版()} 能新建={!被新建限角色拦(user, await 权限组织())} 产品名={自定产品名() ?? undefined} />;
     }
     // 老的数据看板（Board / DashboardView）10-28 删了：企业版只用项目，没配 AI 的首页一律是这一屏
     // 「去设置里配 AI」那个按钮：能改后台设置的人才摆（企业版 = 总管理，11-01 只认业务角色）
-    return <NoAiHome 管理员={企业版() ? 能改后台设置(user, await 权限组织()) : user.role === "ADMIN"} 能新建={!(企业版() && 被新建限角色拦(user, await 权限组织()))} 找谁={企业版() ? "总管理" : "管理员"} 待分配={待分配} 待回复主题={待回复主题} 待回复客户={待回复客户} 轮到={轮到} 待复核={待复核} 放弃条={放弃条} 超上限们={超上限们} 回收暂停={回收暂停} />;
+    return <NoAiHome 管理员={企业版() ? 能改后台设置(user, await 权限组织()) : user.role === "ADMIN"} 能新建={!被新建限角色拦(user, await 权限组织())} 找谁={企业版() ? "总管理" : "管理员"} 待分配={待分配} 待回复主题={待回复主题} 待回复客户={待回复客户} 轮到={轮到} 待复核={待复核} 放弃条={放弃条} 超上限们={超上限们} 回收暂停={回收暂停} />;
   }
 
   if (只用项目) {
@@ -150,7 +150,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
       企 ? 负责人候选() : null,
       企 ? 新建分配方式数据(user) : null,
     ]);
-    const 不能新建话 = 企 && 被新建限角色拦(user, await 权限组织()) ? 角色不能新建话 : null;
+    const 不能新建话 = 被新建限角色拦(user, await 权限组织()) ? 角色不能新建话 : null;
     const 新线索企业格 = 候选 && 分配
       ? {
           成员: 候选.some((u) => u.id === user.id) ? 成员选项(候选) : [...成员选项(候选), { value: user.id, label: user.name }],
@@ -293,7 +293,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
       自己服务器={自己服务器()}
       去导入={await 去导入(user)}
       企业版={企业版()}
-      能新建={!(企业版() && 被新建限角色拦(user, await 权限组织()))}
+      能新建={!被新建限角色拦(user, await 权限组织())}
       产品名={自定产品名() ?? undefined}
       空库={学员数 === 0 && 线索数 === 0 && mine.total === 0 && myPlans === 0 && 没做完的待办 === 0}
       信号={{

@@ -46,8 +46,8 @@ describe("界面入口：新建按钮按 能新建，领取按钮仍按 能新�
     expect(去注释(读("src/app/(app)/customers/page.tsx"))).toMatch(/直接新建=\{sp\.new === "1" && !被新建限角色拦\(me, 删权限org\)\}/);
     expect(去注释(读("src/app/(app)/leads/page.tsx"))).toMatch(/能新建=\{能新建\(me, await 权限组织\(\)\)\}/);
     expect(去注释(读("src/app/(app)/projects/board-page.tsx"))).toMatch(/能新建\(me, await 权限组织\(\)\)\} \/>/);
-    expect(去注释(读("src/app/(app)/dashboard/page.tsx"))).toMatch(/<NoAiHome[^>]*能新建=\{!\(企业版\(\) && 被新建限角色拦\(user, await 权限组织\(\)\)\)\}/);
-    expect(去注释(读("src/app/(app)/contacts/page.tsx"))).toMatch(/能新建客户=\{!\(企 && 被新建限角色拦\(me, await 权限组织\(\)\)\)\}/);
+    expect(去注释(读("src/app/(app)/dashboard/page.tsx"))).toMatch(/<NoAiHome[^>]*能新建=\{!被新建限角色拦\(user, await 权限组织\(\)\)\}/);
+    expect(去注释(读("src/app/(app)/contacts/page.tsx"))).toMatch(/能新建客户=\{!被新建限角色拦\(me, await 权限组织\(\)\)\}/);
   });
 });
 
