@@ -39,7 +39,7 @@ const 项 = async (customerId: string, owner: string) => (await prisma.project.c
 const 建 = (我: string, customerId: string) => 以谁的身份(我, () => 给客户建项目({
   customerId,
   项目: { name: `新项目${++序}`, amount: 0, currency: "CNY", ownerId: 我, 业务线: "内贸" },
-  跟进: { type: "PHONE", content: "聊了需求", occurredAt: `${北京日期()} 10:00`, 节点: "潜客培育", 明确回复: false },
+  跟进: { type: "PHONE", content: "聊了需求", occurredAt: `${北京日期()} 00:00`, 节点: "潜客培育", 明确回复: false },
 }));
 const 重算 = () => { invalidateSettingsCache(); 忘掉企业版范围(); };
 
@@ -110,7 +110,7 @@ describe("兼教练在同事的客户下建项目：负责人只许本人、事�
   const 带方式建 = (我: string, customerId: string, 项目: Record<string, unknown>) => 以谁的身份(我, () => 给客户建项目({
     customerId,
     项目: { name: `新项目${++序}`, amount: 0, currency: "CNY", ownerId: 我, 业务线: "内贸", ...项目 } as never,
-    跟进: { type: "PHONE", content: "聊了需求", occurredAt: `${北京日期()} 10:00`, 节点: "潜客培育", 明确回复: false },
+    跟进: { type: "PHONE", content: "聊了需求", occurredAt: `${北京日期()} 00:00`, 节点: "潜客培育", 明确回复: false },
   }));
   beforeEach(async () => {
     mocks.钩 = null;
