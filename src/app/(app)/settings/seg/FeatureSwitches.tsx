@@ -94,7 +94,7 @@ export default function FeatureSwitchesCard({ ctx }: { ctx: OrgCtx }) {
               <p className="muted org-rule-say">{s.what}</p>
               {打不开 && <p className="org-rule-say org-rule-lock" role="note">{父关着打不开(父名)}，现在打不开</p>}
               {p.键 === "create_roles" && <新建限角色名单 ctx={ctx} 开着={开着(p.键)} />}
-              {p.键 === "coach_scope" && <教练范围名单 ctx={ctx} 开着={开着(p.键)} />}
+              {p.键 === "coach_scope" && <CoachScopeList ctx={ctx} 开着={开着(p.键)} />}
               {不起作用 && <p className="org-rule-say org-rule-lock" role="note">{父关着打不开(父名)}；现在开着不起作用，可以关掉</p>}
               {授权未含 && <p className="org-rule-say org-rule-lock" role="note" data-testid="feat-switch-paste-license-note">授权未含，不起作用（库里已开，授权文件没包含这个功能）</p>}
             </div>
@@ -132,7 +132,7 @@ function 新建限角色名单({ ctx, 开着 }: { ctx: OrgCtx; 开着: boolean }
  * 「销售教练只看被设的人」开关下面：每位销售教练一行，选他带哪些人（6.3，E-1211 / E-1220）。
  * 名单为空 = 这位教练不收窄（看全部，同现在）；名单里已停用的人照认，显示成「已停用」。选一下存一下，写入口在 coach-scope-actions.ts
  */
-function 教练范围名单({ ctx, 开着 }: { ctx: OrgCtx; 开着: boolean }) {
+function CoachScopeList({ ctx, 开着 }: { ctx: OrgCtx; 开着: boolean }) {
   const { value, 能改, 就地, 刷新 } = ctx;
   const 存的 = value.教练范围名单;
   const [改了, set改了] = useState<Record<string, string[]>>({});
