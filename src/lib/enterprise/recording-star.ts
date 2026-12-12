@@ -97,7 +97,7 @@ export function 我的确认角色(me: 谁, org: 组织 | null, ownerId: string 
   if (选中.includes("销售管理") && 有业务角色(me, org, "sales_mgr") && 下级闭包(org, me.id).has(ownerId)) 有.push("销售管理");
   if (选中.includes("总管理") && 有业务角色(me, org, "director")) {
     const 线 = 条线范围of(org, me.id); // 条线总管理只管本线（本人 + 下属 + 这条线的成员）；没设条线 = 全组织
-    if (!线 || 线.人们.includes(ownerId)) 有.push("总管理");
+    if (!线 || 线.写人们.includes(ownerId)) 有.push("总管理"); // 确认会写话术库，按写范围；人们 是看范围（E-1228 放宽到混合链）
   }
   // 教练：待教练范围设置（E-1210/E-1211，后台设「负责哪些人 / 分组」）做好并设了人之前，不覆盖任何人、不能确认录音；做的时候只改这一处
   if (选中.includes("系统管理员") && 是系统管理员(me, org)) 有.push("系统管理员");

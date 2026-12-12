@@ -250,6 +250,22 @@ describe("能否确认 = 勾选的角色 AND 带这条录音的负责人（E-121
     await raw.entMember.update({ where: { userId: 人们.director.id }, data: { line: null } });
     expect((await 确认提名(人们.director, await 组织(), id, 入, 固定时刻, 可见)).ok).toBe(true);
   });
+  it("条线总管理：实线下属虚线带的别线人只给看、不能确认（看范围放宽到混合链，确认仍按写范围）；自己的虚线下属照旧能确认", async () => {
+    const 造 = async (k: string, 设: object) => {
+      const u = await raw.user.create({ data: { email: `rs-d-${k}`, name: `名-d-${k}`, title: "", role: "SALES", password: "x" } });
+      await raw.entMember.create({ data: { userId: u.id, bizRole: "sales", ...设 } });
+      return u.id;
+    };
+    const d = 人们.director.id;
+    await raw.entMember.update({ where: { userId: d }, data: { line: "内贸" } });
+    const 甲 = await 造("a", { managerId: d, line: "内贸" });
+    const 乙 = await 造("b", { dottedManagerId: 甲, line: "外贸" });
+    const 丙 = await 造("c", { dottedManagerId: d, line: "外贸" });
+    const org = await 组织();
+    expect(我的确认角色(人们.director, org, 甲, ["总管理"])).toEqual(["总管理"]);
+    expect(我的确认角色(人们.director, org, 丙, ["总管理"])).toEqual(["总管理"]);
+    expect(我的确认角色(人们.director, org, 乙, ["总管理"])).toEqual([]);
+  });
   it("教练：待教练范围设置做好之前不覆盖任何人，勾了也不能确认", async () => {
     await 设角色(["销售教练"]);
     const org = await 组织();

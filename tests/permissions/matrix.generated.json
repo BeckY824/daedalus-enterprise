@@ -250,7 +250,7 @@
       "src/lib/enterprise/pool-rules.ts": "7dfe47c318dbc4ac",
       "src/lib/enterprise/project-merge-guard.ts": "4a0916ede98b3b04",
       "src/lib/enterprise/receive-self.ts": "41a62a565e421c5e",
-      "src/lib/enterprise/recording-star.ts": "915a5a5627d63675",
+      "src/lib/enterprise/recording-star.ts": "06eba2fd64fe24b0",
       "src/lib/enterprise/repeat-inquiry-v1-board.ts": "0d9b4014cd3e850d",
       "src/lib/enterprise/repeat-inquiry.ts": "14afe4908a273b71",
       "src/lib/enterprise/reply-overdue.ts": "9314e17dc65f30dd",
