@@ -283,7 +283,7 @@
       "src/lib/project/pool-owner.ts": "f093ea99703dab9e",
       "src/lib/project/profile-receipts.ts": "443f3c52981dfd7e",
       "src/lib/project/self-assign-mode.ts": "331dbd7dd2ee9110",
-      "src/lib/project/settle-history.ts": "647ff266f3de12c1",
+      "src/lib/project/settle-history.ts": "afd6981dc590a1b4",
       "src/lib/project/settle-write.ts": "68ce73f015fc81c1",
       "src/lib/research/actions.ts": "57272423d1690847",
       "src/lib/research/ent-store.ts": "959b31d0be9ca1e0",
