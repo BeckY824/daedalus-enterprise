@@ -1,4 +1,5 @@
 import type { Prisma } from "@/generated/prisma";
+import { 建留下判 } from "@/lib/project/carry-stay";
 import { 项目们撤培育计划 } from "@/lib/project/nurture-plan";
 import { 转项目, 不跟着转的提醒, 别线判 } from "@/lib/carry-over-db";
 import { 离职交接痕, 标接手带来 } from "@/lib/project/carry-tasks";
@@ -102,9 +103,13 @@ export async function 离职带走一批客户(
   for (const 段 of 分片(真在们, 每段)) {
     await tx.customer.updateMany({ where: { id: { in: 段 } }, data: { salesOwnerId: 到 } });
     转了.push(...段);
+    // 1212A-70d：别线（和接手人不同线）的项目不随客户带走，和 带走一位 同一把尺（别线判，carry-over-db.ts），留在原负责人名下、可在离职交接页单独交给那条线的人
+    const 别线ids = 带项目 && 判 ? new Set((await tx.project.findMany({ where: { AND: [{ customerId: { in: 段 } }, 判] }, select: { id: true } })).map((p) => p.id)) : new Set<string>();
+    // 1212A-70f：留下的别线项目挂着的待办、跟进计划也留下（按客户 + 原负责人整批认，project/carry-stay.ts）
+    const 留 = await 建留下判(tx, 段, 别线ids);
     const [计划们, 待办们] = await Promise.all([
-      tx.followPlan.findMany({ where: { customerId: { in: 段 }, ownerId: 从, done: false }, select: { id: true } }),
-      tx.task.findMany({ where: { customerId: { in: 段 }, ownerId: 从, done: false, AND: 不跟着转的提醒("deactivate") }, select: { id: true, title: true } }),
+      tx.followPlan.findMany({ where: { customerId: { in: 段 }, ownerId: 从, done: false }, select: { id: true, customerId: true, subject: true, projectId: true, afterSaleProjectId: true } }).then((r) => r.filter((x) => !留?.计划(x))),
+      tx.task.findMany({ where: { customerId: { in: 段 }, ownerId: 从, done: false, AND: 不跟着转的提醒("deactivate") }, select: { id: true, title: true, customerId: true } }).then((r) => r.filter((x) => !留?.待办(x))),
     ]);
     for (const 片 of 分片(计划们.map((x) => x.id))) await tx.followPlan.updateMany({ where: { id: { in: 片 } }, data: { ownerId: 到 } });
     for (const 片 of 分片(待办们.map((x) => x.id))) await tx.task.updateMany({ where: { id: { in: 片 } }, data: { ownerId: 到 } });
@@ -112,8 +117,6 @@ export async function 离职带走一批客户(
     for (const 片 of 分片(计划们.map((x) => x.id))) await 标接手带来(tx, { 计划: 片 }, 从);
     for (const 片 of 分片(待办们.filter((t) => !是将回收提醒(t.title)).map((t) => t.id))) await 标接手带来(tx, { 待办: 片 }, 从);
     if (带项目) {
-      // 1212A-70d：别线（和接手人不同线）的项目不随客户带走，和 带走一位 同一把尺（别线判，carry-over-db.ts），留在原负责人名下、可在离职交接页单独交给那条线的人
-      const 别线ids = 判 ? new Set((await tx.project.findMany({ where: { AND: [{ customerId: { in: 段 } }, 判] }, select: { id: true } })).map((p) => p.id)) : new Set<string>();
       const 只本线 = async (w: Prisma.ProjectWhereInput): Promise<string[]> => (await tx.project.findMany({ where: w, select: { id: true } })).map((p) => p.id).filter((x) => !别线ids.has(x));
       if (判 && 别线ids.size) 留别线 += (await tx.project.count({ where: { AND: [{ customerId: { in: 段 } }, 判, { OR: [{ ownerId: 从 }, { result: null }] }] } }));
       // 同事负责、正在待分配的：先查（他自己的转完也归接手人，不能混进来）
