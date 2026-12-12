@@ -23,6 +23,7 @@ import { 号码脱敏器 } from "@/lib/enterprise/phone-mask";
 import { patchCustomer, assignSalesOwner, bulkFollowStatus } from "@/app/(app)/customers/actions";
 import { 设字段权限 } from "@/app/(app)/settings/org-actions";
 import { 改节点, 改项目 } from "@/lib/project/db";
+import { 补内贸线 } from "./helpers/seed-line";
 
 let 老板: string;
 let 销售: string;
@@ -41,6 +42,7 @@ beforeEach(async () => {
   客户 = (await prisma.customer.create({ data: { name: "张三", phone: "13800138000", salesOwnerId: 销售 } })).id;
   await setSetting(字段权限key, { 跟进状态: { sales: "看" }, 电话: { sales: "藏" }, 商机阶段: { sales: "看" } });
   当(销售);
+  await 补内贸线();
 });
 
 describe("纯函数", () => {

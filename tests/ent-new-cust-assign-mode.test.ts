@@ -32,6 +32,7 @@ import { 建档只建客户, 建档向导, type 建档向导输入 } from "@/app
 import { saveCustomer } from "@/app/(app)/customers/actions";
 import { 新建分配方式数据 } from "@/lib/project/after-create-assign";
 import { 新客户默认分配方式, 新客户分配方式们 } from "@/lib/enterprise/assign-line";
+import { 补内贸线 } from "./helpers/seed-line";
 
 afterAll(() => prisma.$disconnect());
 
@@ -62,6 +63,7 @@ beforeEach(async () => {
   // 老板不参与自动分配：内贸只剩乙、外贸只剩丙
   await setSetting(自动分配不参与key, { [老板]: "禁止" });
   当(市场);
+  await 补内贸线();
 });
 afterEach(() => { vi.unstubAllEnvs(); 忘掉企业版范围(); });
 

@@ -29,6 +29,7 @@ import { 客户有未裁定异议, 项目有未裁定异议 } from "@/lib/enterp
 import { 裁定异议 } from "@/app/(app)/objections/actions";
 import { 裁定说明上限, 台账满了, 台账条数上限 } from "@/lib/enterprise/objection-core";
 import { 北京时刻 } from "./helpers/beijing-date";
+import { 补内贸线 } from "./helpers/seed-line";
 
 type 人 = { id: string; role: string; name: string };
 let 老板: 人, 副管: 人, 线总管: 人, 组长: 人, 销售: 人, 接手: 人, 同事: 人, 同事二: 人;
@@ -66,6 +67,7 @@ async function beforeEachSetup() {
       ...[销售, 接手, 同事, 同事二].map((u) => ({ userId: u.id, managerId: 组长.id, bizRole: "sales", line: "内贸" })),
     ],
   });
+  await 补内贸线();
   vi.stubEnv("CRM_ENTERPRISE", "1");
   await setSetting("enterprise.rule.org_scope", true);
   await setSetting("enterprise.rule.handover_confirm", false);
@@ -171,6 +173,7 @@ describe("待我裁定 + 裁定的规矩", () => {
     expect((await 通知们(接手.id)).filter((n) => n.title.includes("已裁定"))).toHaveLength(0);
     expect((await 我的异议(同事.id)).已提[0]).toMatchObject({ 状态: "维持", 裁定说明: "客户指定新负责人" });
   });
+  await 补内贸线();
 });
 
 describe("撤回 = 退回原负责人", () => {
@@ -338,6 +341,7 @@ describe("撤回 = 退回原负责人", () => {
         { userId: 组长.id, bizRole: "sales_mgr", line: "内贸" },
         ...[销售, 接手, 同事, 同事二].map((u) => ({ userId: u.id, managerId: 组长.id, bizRole: "sales", line: "内贸" })),
       ] });
+      await 补内贸线();
       const { a, 转的, 项目行 } = await 转一单();
       await 提(项目行, 同事);
       await 动(转的.id, a.id);
@@ -787,6 +791,7 @@ describe("特殊裁定台账（E-436）：留痕文案、结果细分、条数�
       // 把副管恢复成系统管理员，验证「全部」系统管理员都收
       await prisma.user.update({ where: { id: 副管.id }, data: { role: "ADMIN" } });
       await prisma.entMember.create({ data: { userId: 副管.id, bizRole: "director" } });
+      await 补内贸线();
       await 钟上特殊裁定月通知(北京("2026-12-01T09:00:00"));
       for (const a of [老板, 副管]) {
         const n = await 管理员收到(a.id);
@@ -825,6 +830,7 @@ describe("特殊裁定台账（E-436）：留痕文案、结果细分、条数�
       await 上月有一条();
       await prisma.user.update({ where: { id: 副管.id }, data: { role: "ADMIN", active: false } });
       await prisma.entMember.create({ data: { userId: 副管.id, bizRole: "director" } });
+      await 补内贸线();
       await 钟上特殊裁定月通知(北京("2026-12-01T09:00:00"));
       expect(await 管理员收到(老板.id)).toHaveLength(1);
       expect(await 管理员收到(副管.id)).toHaveLength(0);

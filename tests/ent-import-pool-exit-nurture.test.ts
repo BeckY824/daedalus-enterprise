@@ -20,6 +20,7 @@ import { 无主入池理由 } from "@/lib/enterprise-import/project-target";
 import { 第一个节点 } from "@/lib/project/nodes";
 import type { 读出的表 } from "@/lib/enterprise-import/excel";
 import type { 实体 } from "@/lib/enterprise-import/types";
+import { 补内贸线 } from "./helpers/seed-line";
 
 const 表 = (名: string, 实体: 实体, 表头: string[], 行: string[][]): 读出的表 => ({ 名, 实体, 表头, 行, 行号: 行.map((_, i) => i + 2), 提醒: [] });
 const 客户头 = ["记录ID", "客户名称", "手机号码", "客户负责人", "客户等级", "备注"];
@@ -49,6 +50,7 @@ beforeEach(async () => {
   await prisma.user.create({ data: { id: 我.id, email: "t@x", name: 我.name, title: "管理员", role: "ADMIN", password: "x" } });
   李娜 = (await prisma.user.create({ data: { email: "ln@x", name: "李娜", title: "销售", role: "SALES", password: "x" } })).id;
   await prisma.entMember.createMany({ data: [{ userId: 我.id, bizRole: "director" }, { userId: 李娜, bizRole: "sales" }] });
+  await 补内贸线();
 });
 afterEach(() => void vi.unstubAllEnvs());
 afterAll(() => prisma.$disconnect());

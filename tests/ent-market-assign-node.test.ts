@@ -41,6 +41,7 @@ import { 补建创建人, 补建批次, 补建的, 不算补建, 是补建, 仅�
 import { 给客户建项目 } from "@/app/(app)/customers/[id]/project-actions";
 import { 默认组织规则 } from "@/lib/project/org-rules";
 import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 补内贸线 } from "./helpers/seed-line";
 
 type 人 = { id: string; name: string; role: string };
 const 当 = (u: 人) => { mocks.user = { ...mocks.user, id: u.id, name: u.name, role: u.role }; };
@@ -51,6 +52,7 @@ let 序 = 0;
 async function 建人(email: string, name: string, bizRole: string, deptId: string | null, managerId: string | null = null, role = "SALES"): Promise<人> {
   const u = await prisma.user.create({ data: { email, name, title: "", role, password: "x", active: true, createdAt: new Date(2026, 0, ++序) } });
   await prisma.entMember.create({ data: { userId: u.id, bizRole, deptId, managerId } });
+  await 补内贸线();
   return { id: u.id, name, role };
 }
 const 建客户 = async (owner: string, creator?: string) => {
@@ -98,6 +100,7 @@ beforeEach(async () => {
   await setSetting(不设配额key, true);
   当(管理员);
   expect(await 设线部门({ 内贸: [], 外贸: [MVP] })).toEqual({ ok: true });
+  await 补内贸线();
 });
 
 describe("N 市场分给销售：停在潜客培育的进线索验证", () => {

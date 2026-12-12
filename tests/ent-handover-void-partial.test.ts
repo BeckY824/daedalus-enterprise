@@ -16,6 +16,7 @@ import { resetDb } from "./reset";
 import { setSetting } from "@/lib/settings";
 import { assignSalesOwner } from "@/app/(app)/customers/actions";
 import { 等确认的申请移交, 作废申请移交 } from "@/lib/enterprise/handover-void";
+import { 补内贸线 } from "./helpers/seed-line";
 
 type 人 = { id: string; role: string };
 let 老板: 人, 组长: 人, 销售: 人, 接手: 人, 同事: 人;
@@ -58,6 +59,7 @@ beforeEach(async () => {
   await setSetting("enterprise.rule.org_scope", true);
   await setSetting("enterprise.rule.handover_confirm", false);
   当(销售);
+  await 补内贸线();
 });
 afterEach(() => { vi.unstubAllEnvs(); });
 afterAll(async () => { await prisma.$disconnect(); });

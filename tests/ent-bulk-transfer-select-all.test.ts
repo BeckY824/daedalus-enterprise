@@ -6,6 +6,7 @@ import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { 取全部客户ids, assignSalesOwner } from "@/app/(app)/customers/actions";
 import { 以谁的身份 } from "@/lib/enterprise/visibility";
+import { 补内贸线 } from "./helpers/seed-line";
 
 /*
   客户页「选择全部 M 位（按当前筛选）」（跨页全选，11-29）：
@@ -31,6 +32,7 @@ beforeEach(async () => {
     { id: "sa-s2", name: "销售乙", email: "sa-s2@local", password: "x", role: "SALES" },
   ] });
   await prisma.entMember.createMany({ data: [{ userId: "sa-boss", bizRole: "director" }, { userId: "sa-s1", bizRole: "sales" }, { userId: "sa-s2", bizRole: "sales" }] });
+  await 补内贸线();
 }, 60_000);
 
 it("1100 位跨三段：总管理按空筛选取全部，不漏不重、按 id 有序", async () => {

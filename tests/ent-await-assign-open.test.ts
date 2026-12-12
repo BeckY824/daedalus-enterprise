@@ -25,6 +25,7 @@ import { 发待分配提醒 } from "@/lib/enterprise/lead-full-notice";
 import { 读组织 } from "@/lib/enterprise/org";
 import { 分配线索 } from "@/app/(app)/leads/assign-actions";
 import { 能看项目, 能编辑项目, 能转让项目, 能删除 } from "@/lib/enterprise/permissions";
+import { 补内贸线 } from "./helpers/seed-line";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: string | null };
 let 老板: 人, 外条线: 人, 市场管: 人, 内管: 人, 外管: 人, 外销: 人, 外销散: 人;
@@ -71,6 +72,7 @@ beforeEach(async () => {
   内贸待分 = await 线索("内贸待分", 市场管, "内贸");
   暂不待分 = await 线索("暂不待分", 市场管, "暂不分配");
   外贸定时 = await 线索("外贸定时", 市场管, "外贸", { scheduledAssignAt: new Date("2026-12-01T00:00:00Z") });
+  await 补内贸线();
 });
 afterEach(() => { vi.unstubAllEnvs(); 忘掉企业版范围(); });
 

@@ -37,6 +37,7 @@ import { POST as 传 } from "@/app/api/attachments/route";
 import { 首条附件票头 } from "@/lib/attachment-rules";
 import { 读一个 } from "@/components/AskFiles";
 import { 记下对话截图, 对话截图 } from "@/lib/card-scan/originals";
+import { 补内贸线 } from "./helpers/seed-line";
 
 const 附件夹 = fs.mkdtempSync(path.join(os.tmpdir(), "crm-aishot-"));
 const 原数据夹 = process.env.CRM_DATA_DIR;
@@ -75,6 +76,7 @@ beforeEach(async () => {
   const 老板 = await 人("shot-boss", "director", "ADMIN");
   await prisma.channel.create({ data: { name: "展会", channelOwnerId: 老板 } });
   当(录入);
+  await 补内贸线();
 });
 afterEach(() => { vi.unstubAllEnvs(); });
 

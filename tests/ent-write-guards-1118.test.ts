@@ -36,6 +36,7 @@ import { 写一批, 定这批业务线 } from "@/lib/enterprise-import/apply";
 import { 撤回一批, 恢复一批, 带走对不上话 } from "@/lib/enterprise-import/revert";
 import type { 读出的表 } from "@/lib/enterprise-import/excel";
 import type { 实体 } from "@/lib/enterprise-import/types";
+import { 补内贸线 } from "./helpers/seed-line";
 
 const 我 = { id: "tester-id", name: "测试员" };
 let 甲 = "";
@@ -50,6 +51,7 @@ beforeEach(async () => {
   甲 = (await prisma.user.create({ data: { email: "a@x", name: "甲", title: "销售", role: "SALES", password: "x" } })).id;
   乙 = (await prisma.user.create({ data: { email: "b@x", name: "乙", title: "销售", role: "SALES", password: "x" } })).id;
   await prisma.entMember.createMany({ data: [{ userId: 我.id, bizRole: "director" }, { userId: 甲, bizRole: "sales" }, { userId: 乙, bizRole: "sales" }] });
+  await 补内贸线();
 });
 afterEach(() => void vi.unstubAllEnvs());
 afterAll(() => prisma.$disconnect());

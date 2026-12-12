@@ -33,6 +33,7 @@ import { 读组织 } from "@/lib/enterprise/org";
 import { 新建分配方式数据 } from "@/lib/project/after-create-assign";
 import { 指定选项, 方向可指定 } from "@/lib/enterprise/designate-options";
 import { 时刻转北京墙钟 } from "@/lib/project/time-fields";
+import { 补内贸线 } from "./helpers/seed-line";
 
 afterAll(() => prisma.$disconnect());
 
@@ -60,6 +61,7 @@ beforeEach(async () => {
   另一销售 = await 人("s2", "sales", "内贸");
   await setSetting(规则.线索分配.key, true);
   当(市场);
+  await 补内贸线();
 });
 afterEach(() => { vi.unstubAllEnvs(); });
 
@@ -233,6 +235,7 @@ describe("[P-转-26] 新线索向导「指定分配」也先定方向（11-20 37
   beforeEach(async () => {
     外贸销售 = (await prisma.user.create({ data: { email: "w1", name: "w1", title: "", role: "SALES", password: "x" } })).id;
     await prisma.entMember.create({ data: { userId: 外贸销售, bizRole: "sales", line: "外贸" } });
+    await 补内贸线();
   });
 
   it("市场选内贸销售当负责人、方向选外贸：拒，提示改方向或换人，客户、项目都没建；内贸销售管理选外贸也拒（外贸方向不含销售管理）", async () => {

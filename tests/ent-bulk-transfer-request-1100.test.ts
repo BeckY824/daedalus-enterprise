@@ -12,6 +12,7 @@ import { resetDb } from "./reset";
 import { assignSalesOwner } from "@/app/(app)/customers/actions";
 import { 确认交接 } from "@/app/(app)/customers/handover-actions";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 补内贸线 } from "./helpers/seed-line";
 
 /*
   申请移交 → 接手人确认，1100 位过 999 个参数：
@@ -35,6 +36,7 @@ beforeEach(async () => {
   await prisma.project.createMany({ data: Array.from({ length: N }, (_, i) => ({ id: `r-p-${i}`, name: `p${i}`, customerId: 号(i), ownerId: "r-s1", creatorId: "r-s1" })) });
   当前.我 = { id: "r-s1", name: "甲", role: "SALES" };
   忘掉企业版范围?.();
+  await 补内贸线();
 }, 60_000);
 
 it("本人 1100 位申请移交 → 接手人确认：整批换到接手人，名下项目跟着走，不报参数超限", async () => {

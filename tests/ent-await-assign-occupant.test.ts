@@ -24,6 +24,7 @@ import { 默认组织规则 } from "@/lib/project/org-rules";
 import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 规则 } from "@/lib/enterprise/rules";
 import { 不设配额key } from "@/lib/enterprise/lead-assign";
+import { 补内贸线 } from "./helpers/seed-line";
 
 type 人 = { id: string; role: string };
 let 老板: 人, 组长: 人, 销售: 人, 接手: 人;
@@ -73,6 +74,7 @@ beforeEach(async () => {
   await setSetting(不设配额key, true);
   invalidateSettingsCache();
   当(销售);
+  await 补内贸线();
 });
 afterEach(() => { vi.unstubAllEnvs(); invalidateSettingsCache(); 忘掉企业版范围(); });
 afterAll(async () => { await prisma.$disconnect(); });

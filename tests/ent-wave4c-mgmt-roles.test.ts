@@ -39,6 +39,7 @@ import { 市场分配指定挡, 市场分配限指定 } from "@/lib/enterprise/c
 import { 新建算指定分配 } from "@/lib/enterprise/direct-assign";
 import { 新建分配方式数据 } from "@/lib/project/after-create-assign";
 import { 系统建项目分配方式 } from "@/lib/project/self-assign-mode";
+import { 补内贸线 } from "./helpers/seed-line";
 
 afterAll(() => prisma.$disconnect());
 
@@ -109,6 +110,7 @@ beforeEach(async () => {
   await setSetting(不设配额key, true);
   当(老板, "ADMIN");
   expect(await 设线部门({ 内贸: [内贸部], 外贸: [外贸部] })).toEqual({ ok: true });
+  await 补内贸线();
 });
 afterEach(() => { vi.unstubAllEnvs(); 忘掉企业版范围(); });
 

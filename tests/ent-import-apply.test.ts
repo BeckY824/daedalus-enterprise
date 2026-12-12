@@ -18,6 +18,7 @@ import { 公海无负责人 } from "@/lib/project/pool-owner";
 import { 入池原因文字, 客户入池类 } from "@/lib/enterprise/unified-pool";
 import type { 读出的表 } from "@/lib/enterprise-import/excel";
 import type { 实体, 待写 } from "@/lib/enterprise-import/types";
+import { 补内贸线 } from "./helpers/seed-line";
 
 // 11-02 起企业版正式导入前必选业务线：老用例一律先定外贸
 const 写一批: typeof 只写一批 = async (id, ...r) => {
@@ -80,6 +81,7 @@ beforeEach(async () => {
   李娜 = (await prisma.user.create({ data: { email: "ln@x", name: "李娜", title: "销售", role: "SALES", password: "x" } })).id;
   // 11-03 起企业版负责人只认业务角色（D3-9）：两个销售设上，企业版的用例才能落到他们名下
   await prisma.entMember.createMany({ data: [{ userId: 张伟, bizRole: "sales" }, { userId: 李娜, bizRole: "sales" }] });
+  await 补内贸线();
 });
 
 afterAll(async () => {

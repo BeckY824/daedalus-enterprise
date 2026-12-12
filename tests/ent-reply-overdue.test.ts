@@ -43,6 +43,7 @@ import { 同号再次录入, 同号节点 } from "@/lib/enterprise/same-number-c
 import { 验号码 } from "@/lib/enterprise/contact-format";
 import { 北京日 as 时刻北京日, 北京日期 } from "./helpers/beijing-date";
 import { 是工作日, 有节假日表, 节假日表, 北京日, 设公司自定日 } from "@/lib/enterprise/cn-workday";
+import { 补内贸线 } from "./helpers/seed-line";
 
 /** 北京时间的一个瞬间 */
 const 京 = (s: string) => new Date(`${s.replace(" ", "T")}:00+08:00`);
@@ -130,6 +131,7 @@ beforeEach(async () => {
   // 生效时刻（11-20 事故后）：下面老用例都按「早就生效了」算；生效范围的用例自己改
   await setSetting(超时转生效key, 京(`${距基准(-323)} 00:00`).toISOString());
   invalidateSettingsCache();
+  await 补内贸线();
 });
 afterEach(() => { vi.unstubAllEnvs(); 忘掉企业版范围(); invalidateSettingsCache(); 设公司自定日([]); });
 afterAll(async () => { await prisma.$disconnect(); });
@@ -655,6 +657,7 @@ describe("计时范围（11-18 第 1 题 B；用户 11-20「包括」：销售�
   it("[S4] 市场成员自留（市场建给自己、没有分给他的记录）：11-20 起填了指定回复时间也不计时（自建只对销售），不提醒、不转、首页待办不标", async () => {
     const 市 = await 造人("mkt-self", "市场自留");
     await prisma.entMember.create({ data: { userId: 市.id, bizRole: "channel_ops", line: "内贸" } });
+    await 补内贸线();
     忘掉企业版范围();
     const 甲 = 市;
     const { id } = await 建线索(甲, { replyEndAt: 京(`${距基准(0)} 15:00`), creatorId: 甲.id });
@@ -979,6 +982,7 @@ describe("没填指定回复时间：从分配给销售那一刻起算（11-20 �
     await prisma.entExternalRef.create({ data: { source: "excel", entity: "opportunity", externalId: "O-导入建", targetId: 导入建.id, fingerprint: "x", written: "{}", raw: "{}" } });
     const 市 = await 造人("mkt-pool", "市场");
     await prisma.entMember.create({ data: { userId: 市.id, bizRole: "marketing_mgr", line: "内贸" } });
+    await 补内贸线();
     忘掉企业版范围();
     const 市场自留 = await 建线索(市, { createdAt: t, creatorId: 市.id, assignMode: "潜客培育" });
     // 自建、自领与分配同一把尺子（E-843）：10:00 起算，10:30 提醒、11:00 再提醒、11:30 收回
@@ -1539,6 +1543,7 @@ describe("生效范围（11-20 事故：只对生效以后新分配的计时、�
     // 市场成员自留：不进
     const 市 = await 造人("mkt-his", "市场");
     await prisma.entMember.create({ data: { userId: 市.id, bizRole: "channel_ops", line: "内贸" } });
+    await 补内贸线();
     忘掉企业版范围();
     const 市场自留 = await 建线索(市, { createdAt: 京(`${距基准(-19)} 00:00`), creatorId: 市.id });
     // 没设历史起算：老线索都不动
@@ -1661,6 +1666,7 @@ describe("[32G] 超时自动转按线索的流转线流转：有流转线按它�
         { userId: 己.id, bizRole: "sales" },
       ],
     });
+    await 补内贸线();
     // 没部门的组织按成员业务线挑候选，没标线的成员（己）两条线都算（现有自动分配候选口径，不归这里管）：禁止掉，只看事业部这一条
     await setSetting(自动分配不参与key, { [老板.id]: "禁止", [己.id]: "禁止" });
     invalidateSettingsCache();
@@ -1871,6 +1877,7 @@ describe("11-20 审查修正（B1 按时也只计新分配、B2 导入不算自�
         { userId: 兼.id, bizRole: "sales_mgr,sales", line: "内贸" },
       ],
     });
+    await 补内贸线();
     忘掉企业版范围();
     const t = 京(`${距基准(0)} 10:00`);
     const 自留们 = [];

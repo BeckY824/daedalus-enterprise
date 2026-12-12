@@ -10,6 +10,7 @@ import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { 取全部客户ids, assignSalesOwner, 撤销改负责人 } from "@/app/(app)/customers/actions";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 补内贸线 } from "./helpers/seed-line";
 
 /*
   还待分配状态（market-transfer.ts）过 999 个参数：市场成员名下 1100 位客户转给销售 → 撤销。
@@ -35,6 +36,7 @@ beforeEach(async () => {
   ] });
   当前.我 = { id: "m-dir", name: "总管", role: "SALES" };
   忘掉企业版范围?.();
+  await 补内贸线();
 }, 60_000);
 
 it("市场成员名下 1100 位转给销售再撤销：带过来项（清待分配 / 补方式 / 转方式）分段不报错，撤销后数据回原样", async () => {

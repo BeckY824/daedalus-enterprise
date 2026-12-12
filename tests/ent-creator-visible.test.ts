@@ -40,6 +40,7 @@ import { 客户筛选条件, 关键词分页 } from "@/app/(app)/customers/query
 import { 创建人看的项目们 } from "@/app/(app)/customers/[id]/project-zone";
 import { 客户沟通汇总, 客户沟通汇总一条, 列表最近一句们 } from "@/lib/enterprise/customer-follow-feed";
 import { 认附件父记录 } from "@/app/api/attachments/access";
+import { 补内贸线 } from "./helpers/seed-line";
 
 const 老板 = "c_boss";
 const 创销 = "c_sales"; // 销售，创建人
@@ -77,6 +78,7 @@ beforeAll(async () => {
       { userId: 外人, bizRole: "sales", deptId: "d_s" },
     ],
   });
+  await 补内贸线();
   const 建 = async (name: string, salesOwnerId: string, 创建人?: string) => {
     const c = await raw.customer.create({ data: { name, phone: `139${String(name.charCodeAt(0)).padStart(8, "0")}`, salesOwnerId } });
     if (创建人) await raw.customerCreator.create({ data: { customerId: c.id, userId: 创建人 } });
@@ -104,6 +106,7 @@ afterAll(async () => {
   忘掉企业版范围();
   await raw.$disconnect();
   fs.rmSync(临时.dir, { recursive: true, force: true });
+  await 补内贸线();
 });
 
 describe("可见：三种身份的创建人", () => {

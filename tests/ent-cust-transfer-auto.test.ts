@@ -24,6 +24,7 @@ import { assignSalesOwner } from "@/app/(app)/customers/actions";
 import { 页面可自动分配, 批量可自动分配, 不是市场话, 不是暂不分配话 } from "@/lib/enterprise/cust-auto-assign";
 import { 自动分配不参与key, 不设配额key, 月份 } from "@/lib/enterprise/lead-assign";
 import { 规则 } from "@/lib/enterprise/rules";
+import { 补内贸线 } from "./helpers/seed-line";
 
 const 当 = (id: string, name: string, role = "SALES") => { mocks.user = { ...mocks.user, id, name, role }; };
 
@@ -84,6 +85,7 @@ beforeEach(async () => {
   当(老板, "老板", "ADMIN");
   expect(await 设线部门({ 内贸: [内贸部], 外贸: [外贸部] })).toEqual({ ok: true });
   当(市场管, "市场管理");
+  await 补内贸线();
 });
 
 describe("市场成员 + 暂不分配的客户：自动分配", () => {

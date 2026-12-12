@@ -40,6 +40,7 @@ import { 记项目沟通Action } from "@/app/(app)/projects/actions";
 import { 分配公海 } from "@/app/(app)/customers/pool-actions";
 import { 分配公海项目 } from "@/app/(app)/pool/actions";
 import { 北京日期 } from "./helpers/beijing-date";
+import { 补内贸线 } from "./helpers/seed-line";
 
 const 名字 = new Map<string, string>();
 let 总管: string, 组长: string, 甲: string, 乙: string, 独行: string, 客户: string, 项目: string;
@@ -76,6 +77,7 @@ beforeEach(async () => {
   });
   客户 = (await prisma.customer.create({ data: { name: "客户一", phone: "13800000001", salesOwnerId: 甲 } })).id;
   项目 = (await prisma.project.create({ data: { name: "一期", customerId: 客户, ownerId: 甲, creatorId: 甲 } })).id;
+  await 补内贸线();
 });
 afterEach(async () => {
   await 等通知推完();

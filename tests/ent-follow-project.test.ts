@@ -29,6 +29,7 @@ import { 转项目 } from "@/lib/carry-over-db";
 import { 改项目 as 导入改项目 } from "@/lib/enterprise-import/project-target";
 import { 将回收提醒 } from "@/lib/project/timeout";
 import { 默认组织规则 } from "@/lib/project/org-rules";
+import { 补内贸线 } from "./helpers/seed-line";
 
 type 人 = { id: string; name: string; role: string };
 let 老板: 人;
@@ -80,6 +81,7 @@ beforeEach(async () => {
     ],
   });
   mocks.user = { ...mocks.user, id: 老板.id, name: 老板.name, role: 老板.role };
+  await 补内贸线();
 });
 afterEach(() => {
   vi.unstubAllEnvs();

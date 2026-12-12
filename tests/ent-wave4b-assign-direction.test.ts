@@ -20,6 +20,7 @@ import { 批量客户自动分配预看, 设线部门 } from "@/app/(app)/leads/
 import { assignSalesOwner } from "@/app/(app)/customers/actions";
 import { 自动分配不参与key, 不设配额key } from "@/lib/enterprise/lead-assign";
 import { 规则 } from "@/lib/enterprise/rules";
+import { 补内贸线 } from "./helpers/seed-line";
 
 const 当 = (id: string, name: string, role = "SALES") => { mocks.user = { ...mocks.user, id, name, role }; };
 
@@ -77,6 +78,7 @@ beforeEach(async () => {
   当(老板, "老板", "ADMIN");
   expect(await 设线部门({ 内贸: [内贸部], 外贸: [外贸部] })).toEqual({ ok: true });
   当(市场管, "市场管理");
+  await 补内贸线();
 });
 
 const 马来西亚: 址 = { addrCountry: "马来西亚" };

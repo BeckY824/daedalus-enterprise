@@ -34,6 +34,7 @@ import { 改项目 } from "@/lib/project/db";
 import { 进公海关待办尾 } from "@/lib/enterprise/pool-rules";
 import { 存组织规则 } from "@/lib/project/org-rules-store";
 import { 合上改动, 默认组织规则 } from "@/lib/project/org-rules";
+import { 补内贸线 } from "./helpers/seed-line";
 
 /** 这个人收到的「待分配」站内提醒（铃铛 + 飞书，11-21 起不再写 Setting 快照） */
 const 读满额提醒 = (userId: string) => prisma.entNotice.findMany({ where: { userId, kind: "待分配" }, orderBy: { createdAt: "desc" }, select: { title: true, body: true } });
@@ -79,6 +80,7 @@ beforeEach(async () => {
   当(老板, "ADMIN");
   // 11-01 起「不设配额」没存 = 开（A10 / A11）。这个文件大半钉的是按配额分的老规矩，先显式关上；默认开着的样子见「不设配额」那两组
   await setSetting(不设配额key, false);
+  await 补内贸线();
 });
 
 describe("纯函数", () => {

@@ -25,6 +25,7 @@ import { 估算轮到, 自动分配池, 读线部门, 指定问题, 可指定的
 import { 本人事业部 } from "@/lib/enterprise/customer-region";
 import { 读组织 } from "@/lib/enterprise/org";
 import { 规则 } from "@/lib/enterprise/rules";
+import { 补内贸线 } from "./helpers/seed-line";
 
 const 当 = (id: string, name: string) => { mocks.user = { ...mocks.user, id, name }; };
 
@@ -90,6 +91,7 @@ const 人 = async (name: string, bizRole: string, deptId: string | null, line: s
   第几++;
   const id = (await prisma.user.create({ data: { email: `u${第几}@x`, name, title: "", role: "SALES", password: "x", active: true, createdAt: new Date(2026, 0, 第几) } })).id;
   await prisma.entMember.create({ data: { userId: id, bizRole, deptId, line } });
+  await 补内贸线();
   return id;
 };
 const 建项目 = async (name: string, extra: { pooledAt?: Date; ownerId?: string; bizLine?: string; 国家?: string } = {}) => {
@@ -123,6 +125,7 @@ beforeEach(async () => {
   // 同正式库：外贸只勾战队，义乌档口没勾
   expect(await 设线部门({ 内贸: [内销], 外贸: [MVP] })).toEqual({ ok: true });
   当(市场, "市场");
+  await 补内贸线();
 });
 afterAll(async () => { await prisma.$disconnect(); });
 

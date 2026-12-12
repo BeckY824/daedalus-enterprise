@@ -27,6 +27,7 @@ import { 分配线索, 定时分出去 } from "@/app/(app)/leads/assign-actions"
 import { 定时分配令牌 } from "@/lib/enterprise/scheduled-assign-token";
 import { 系统操作人 } from "@/lib/enterprise/scheduled-assign";
 import { 放回公海, 领取公海项目 } from "@/lib/project/db";
+import { 补内贸线 } from "./helpers/seed-line";
 
 describe("纯函数", () => {
   const 行 = (userId: string, bizRole: string, line: string | null = null) => ({ userId, deptId: null, bizRole, line, managerId: null, dottedManagerId: null });
@@ -120,6 +121,7 @@ beforeEach(async () => {
   await setSetting(规则.线索分配.key, true);
   invalidateSettingsCache();
   当(老板);
+  await 补内贸线();
 });
 afterEach(() => { vi.unstubAllEnvs(); 公海规则.项目能单独领 = false; 忘掉企业版范围(); invalidateSettingsCache(); });
 afterAll(async () => { await prisma.$disconnect(); });

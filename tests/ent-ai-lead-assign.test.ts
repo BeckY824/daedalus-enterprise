@@ -27,6 +27,7 @@ import { 超时转出, 自动分配线索, 批量自动分配, 定时分出去 }
 import { 超时转令牌, 定时分配令牌 } from "@/lib/enterprise/scheduled-assign-token";
 import { 系统操作人 } from "@/lib/enterprise/scheduled-assign";
 import { 北京日期 } from "./helpers/beijing-date";
+import { 补内贸线 } from "./helpers/seed-line";
 
 type 人 = { id: string; name: string };
 let 老板: 人, 市场: 人, 乙: 人, 丙: 人;
@@ -67,6 +68,7 @@ beforeEach(async () => {
   // 老板不参与自动分配：内贸只剩乙一个人
   await setSetting(自动分配不参与key, { [老板.id]: "禁止" });
   await prisma.channel.create({ data: { name: "展会", channelOwnerId: 老板.id } });
+  await 补内贸线();
 });
 afterEach(() => { vi.unstubAllEnvs(); 忘掉企业版范围(); });
 afterAll(async () => { await prisma.$disconnect(); });
@@ -278,6 +280,7 @@ describe("新线索卡：手动改的分配方向存在项目上，之后每次�
   beforeEach(async () => {
     丁 = await 造人("ding", "丁");
     await prisma.entMember.create({ data: { userId: 丁.id, bizRole: "sales", line: "外贸" } });
+    await 补内贸线();
   });
   const 外贸两位 = () => [丙.id, 丁.id];
   const 义乌 = (补: Record<string, unknown> = {}) => applyProposal(卡({ 分配方式: 1, 业务线: undefined, province: "浙江", city: "义乌", 区域去处: ["客户"], ...补 }) as never);

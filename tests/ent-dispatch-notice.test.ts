@@ -29,6 +29,7 @@ import { 建档向导, 编辑项目, type 建档向导输入 } from "@/app/(app)
 import { 给客户建项目 } from "@/app/(app)/customers/[id]/project-actions";
 import { 无负责人占位邮箱 } from "@/lib/pool";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 补内贸线 } from "./helpers/seed-line";
 /** 11-09 起销售成员默认不能「指定」：这几条钉的是销售指定给同事以后怎么走，先按管理员把「指定」开给销售成员存一份 */
 const 指定开给销售成员 = () => setSetting("enterprise.assign_use", { "dict-assign-0": ["marketing_mgr", "sales_mgr", "sales", "channel_ops", "project_ops"] });
 
@@ -62,6 +63,7 @@ beforeEach(async () => {
   });
   await setSetting(规则.线索分配.key, true);
   当(运营, "运营");
+  await 补内贸线();
 });
 afterEach(async () => {
   await 等通知推完();

@@ -22,6 +22,7 @@ import { 分配线索, 自动分配线索, 批量自动分配, 项目分配线, 
 import { 区域未填提示 } from "@/lib/enterprise/customer-region";
 import { 自动分配不参与key, 不设配额key } from "@/lib/enterprise/lead-assign";
 import { 规则 } from "@/lib/enterprise/rules";
+import { 补内贸线 } from "./helpers/seed-line";
 
 const 当 = (id: string, name: string, role = "SALES") => { mocks.user = { ...mocks.user, id, name, role }; };
 
@@ -85,6 +86,7 @@ beforeEach(async () => {
   const r = await 设线部门({ 内贸: [内贸部], 外贸: [外贸一组, 外贸二组] });
   expect(r).toEqual({ ok: true });
   当(市场, "市场");
+  await 补内贸线();
 });
 
 describe("按部门挑人：谁进候选", () => {
@@ -317,6 +319,7 @@ describe("市场成员自动分配按客户区域定事业部（P-转-26 自动�
     await setSetting(自动分配不参与key, {});
     const 内组长 = (await prisma.user.create({ data: { email: "nl", name: "内贸组长", title: "", role: "SALES", password: "x", createdAt: new Date(2025, 0, 1) } })).id;
     await prisma.entMember.create({ data: { userId: 内组长, bizRole: "sales,sales_mgr", deptId: 内贸组, line: null } });
+    await 补内贸线();
     const 内 = await 连分(6, "内管", { addrCountry: "中国" });
     const 外 = await 连分(6, "外管", { addrCountry: "美国" });
     expect(内).toContain(内组长);
@@ -330,6 +333,7 @@ describe("市场成员自动分配按客户区域定事业部（P-转-26 自动�
     当(老板, "老板");
     const 内组长 = (await prisma.user.create({ data: { email: "nl2", name: "内贸组长", title: "", role: "SALES", password: "x", createdAt: new Date(2025, 0, 1) } })).id;
     await prisma.entMember.create({ data: { userId: 内组长, bizRole: "sales,sales_mgr", deptId: 内贸组, line: null } });
+    await 补内贸线();
     const r = await 自动分配线索(await 建项目("老板分", "外贸", { addrCountry: "中国" }), { 项目: true });
     expect(r.ok && [外一, 外二, 外三].includes(r.toUserId)).toBe(true);
     const 内: string[] = [];

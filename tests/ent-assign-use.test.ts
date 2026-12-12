@@ -46,6 +46,7 @@ import { 给客户建项目 } from "@/app/(app)/customers/[id]/project-actions";
 import { convertLead } from "@/app/(app)/leads/actions";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 市场成员key } from "@/lib/enterprise/market";
+import { 补内贸线 } from "./helpers/seed-line";
 
 let 老板: string, 总管: string, 市场: string, 销售经理: string, 销售: string, 另一销售: string, 渠道: string, 项运: string;
 const 当 = (id: string, role = "SALES") => { mocks.user = { ...mocks.user, id, role }; };
@@ -87,6 +88,7 @@ beforeEach(async () => {
   });
   await setSetting(规则.线索分配.key, true);
   当(老板, "ADMIN");
+  await 补内贸线();
 });
 
 describe("纯函数", () => {
@@ -113,6 +115,7 @@ describe("纯函数", () => {
 
   it("老板、总管理、管理员全能用；别人按表；不在组织里（停用）不能用", async () => {
     await prisma.entMember.create({ data: { userId: (await prisma.user.create({ data: { email: "ad", name: "管理员", title: "", role: "SALES", password: "x" } })).id, bizRole: "admin" } });
+    await 补内贸线();
     const org = await 读组织();
     const 管理员 = [...org.成员.entries()].find(([, m]) => m.bizRole === "admin")![0];
     const 能 = (id: string, who: string, role = "SALES", 配置 = {}) => 能用分配方式(org, { id: who, role }, id, 配置);
@@ -287,6 +290,7 @@ describe("新建线索向导：五种分配方式都生效（10-27 A7）", () =>
     await prisma.entMember.update({ where: { userId: 另一销售 }, data: { deptId: 市场部 } });
     const 企划人 = (await prisma.user.create({ data: { email: "plan", name: "企划", title: "", role: "SALES", password: "x" } })).id;
     await prisma.entMember.create({ data: { userId: 企划人, bizRole: "project_ops", deptId: 企划 } });
+    await 补内贸线();
     expect(await 新建分配方式数据(人(渠道))).toMatchObject({ 默认分配方式: 1, 是销售: false });
     // E-858：放在市场部门里也不算，只认业务角色（项运不是市场角色）；另一销售是销售，按销售算
     expect(await 新建分配方式数据(人(项运))).not.toMatchObject({ 默认分配方式: 1 });
@@ -298,6 +302,7 @@ describe("新建线索向导：五种分配方式都生效（10-27 A7）", () =>
   it("只读管理员（11-03 D3-7 ④）：新线索向导、新建客户都拦，一行不写", async () => {
     const 管 = (await prisma.user.create({ data: { email: "ad", name: "管理员", title: "", role: "ADMIN", password: "x" } })).id;
     await prisma.entMember.create({ data: { userId: 管, bizRole: "admin" } });
+    await 补内贸线();
     当(管, "ADMIN");
     expect(await 向导({ 分配方式: 0, ownerId: 销售 })).toMatchObject({ ok: false, error: 只读角色话 });
     expect(await saveCustomer({ name: "新客户甲", phone: "13900000001", salesOwnerId: 销售 } as never)).toMatchObject({ ok: false, error: 只读角色话 });

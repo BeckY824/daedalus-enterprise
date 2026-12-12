@@ -23,6 +23,7 @@ import { 分配公海, 撤销公海 } from "@/app/(app)/customers/pool-actions";
 import { 标无效客户, 恢复有效客户, 分配公海项目, 撤销公海项目 } from "@/app/(app)/pool/actions";
 import { 改项目 } from "@/lib/project/db";
 import { 公海分配候选 } from "@/lib/owners";
+import { 补内贸线 } from "./helpers/seed-line";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };
 let 系统管理员: 人, 内贸销管: 人, 外贸条线: 人, 内贸销售: 人, 外贸销售: 人, 没线销售: 人;
@@ -30,6 +31,7 @@ let 系统管理员: 人, 内贸销管: 人, 外贸条线: 人, 内贸销售: �
 const 造人 = async (key: string, name: string, role: string, bizRole: string, line: string | null): Promise<人> => {
   const u = await prisma.user.create({ data: { email: `${key}@x`, name, title: "", role, password: "x" } });
   await prisma.entMember.create({ data: { userId: u.id, bizRole, line } });
+  await 补内贸线();
   return { id: u.id, name, email: `${key}@x`, role, title: "", avatar: null };
 };
 const 以 = <T,>(u: 人, fn: () => Promise<T>): Promise<T> => { mocks.user = { ...u }; return 以谁的身份(u.id, fn); };
@@ -83,6 +85,7 @@ beforeEach(async () => {
   await setSetting(回收站副手键, [内贸销管.id]);
   invalidateSettingsCache();
   忘掉企业版范围();
+  await 补内贸线();
 });
 afterEach(() => { vi.unstubAllEnvs(); invalidateSettingsCache(); });
 
