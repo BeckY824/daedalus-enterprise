@@ -29,7 +29,7 @@ vi.mock("@/lib/enterprise/assign-write", async (原) => {
 });
 vi.mock("@/lib/project/auto-advance", async (原) => {
   const m = await 原<typeof import("@/lib/project/auto-advance")>();
-  return { ...m, 客户存了推项目: async (me: { id: string }, customerId: string, opt: { 新建的?: string } = {}) => { 记.推.push({ 人: me.id, 客户: customerId, 新建的: opt.新建的 }); return m.客户存了推项目(me, customerId, opt); } };
+  return { ...m, 客户存了推项目: async (me: Parameters<typeof m.客户存了推项目>[0], customerId: string, opt: { 新建的?: string } = {}) => { 记.推.push({ 人: me.id, 客户: customerId, 新建的: opt.新建的 }); return m.客户存了推项目(me, customerId, opt); } };
 });
 vi.mock("@/lib/enterprise/reply-overdue", async (原) => ({ ...(await 原<object>()), 起链话: async () => "请在 TEST 前记录一条有效沟通" }));
 
@@ -70,7 +70,7 @@ const 重算 = () => { invalidateSettingsCache(); 忘掉企业版范围(); };
 const 行 = (projectId: string) => 看待确认(() => prisma.entShareConfirm.findUniqueOrThrow({ where: { projectId } }));
 const 改申请于 = (projectId: string, t: Date) => 看待确认(() => prisma.entShareConfirm.update({ where: { projectId }, data: { createdAt: t } }));
 const 通知们 = (userId: string) => prisma.entNotice.findMany({ where: { userId, kind: 共享确认通知种类 }, orderBy: { createdAt: "asc" } });
-const 谁 = (id: string) => ({ id, name: id });
+const 谁 = (id: string) => ({ id, name: id, role: id === 人.D ? "ADMIN" : "SALES" });
 const 项目 = (id: string) => 看待确认(() => prisma.project.findUniqueOrThrow({ where: { id } }));
 
 beforeEach(async () => {
@@ -233,7 +233,7 @@ describe("必改 5：同意后补的效果", () => {
   it("市场判定「不合格 + 终止」：同意后补终止进程", async () => {
     const { pid } = await 申请();
     await prisma.entLeadVerifyLog.create({ data: { projectId: pid, step: 市场判定步, verdict: 判不合格, reason: "终止", userId: 人.M, at: 在(周六十点, 0) } });
-    await 看待确认(() => prisma.entShareConfirm.update({ where: { projectId: pid }, data: { termNote: "对方没有需求" } }));
+    await 看待确认(() => prisma.entShareConfirm.update({ where: { projectId: pid }, data: { termNote: "对方没有需求" } as never }));
     expect(await 同意(谁(人.A), pid, 在(周六十点, 分))).toEqual({ ok: true });
     expect((await 项目(pid)).result).not.toBeNull();
   });
@@ -291,7 +291,7 @@ describe("建议", () => {
     const { cid } = await 申请();
     const c = await prisma.contact.findFirstOrThrow({ where: { customerId: cid } });
     const 们 = await 我要处理的待确认(谁(人.A), 在(周六十点, 0));
-    expect(们[0].联系人名).toBe(c.name);
+    expect((们[0] as { 联系人名?: string | null }).联系人名).toBe(c.name);
   });
   it("首页待办先按客户负责人筛再取：别人名下积压 200 条以上，我的新申请也不漏", async () => {
     const cX = await 客(人.C);
