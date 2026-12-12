@@ -4,7 +4,7 @@
  *   - 同一人 5 家只收 1 条汇总
  *   - 第 90 天当天进入沉睡提醒本人和直属上级；周一周报、周二不发；第 180 / 190 / 200 天推条线总管理、抄本人和上级；第 210 天自动进公海、「已回公海」单发
  *   - 找人兜底：没直属上级 → 条线总管理；客户业务线优先、没填按负责人的线；都没有 → 系统管理员
- *   - 第 2 次被自动收回起抄原负责人的直属上级
+ *   - 每次被自动收回都抄原负责人的直属上级（E-1238 定 A）；没有 / 停用往上一级，同一位上级多位客户合成一条
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 
@@ -110,8 +110,8 @@ describe("三级提醒链", () => {
     expect(await prisma.customerPool.findUnique({ where: { customerId: 客户 } })).not.toBeNull();
     const 回 = (await 通知(人.乙)).filter((x) => x.dedupeKey.startsWith("tri-pooled:"));
     expect(回.map((x) => x.title)).toEqual(["「客户甲」即将回收阶段期满没人处理，已回客户公海"]);
-    // 第 1 次被收回不抄上级
-    expect((await 通知(人.甲)).filter((x) => x.dedupeKey.startsWith("tri-pooled:"))).toHaveLength(0);
+    // E-1238 定 A：第 1 次被收回也抄直属上级
+    expect((await 通知(人.甲)).filter((x) => x.dedupeKey.startsWith("tri-pooled:")).map((x) => x.title)).toEqual(["下属的客户「客户甲」被自动收回，已回客户公海"]);
   });
 
   it("同一人 5 家进入沉睡只收 1 条汇总，标题数家数、正文逐家列", async () => {
@@ -144,6 +144,18 @@ describe("找人兜底", () => {
     await 过(180);
     expect(await 三态通知(人.系)).toHaveLength(1);
     expect(await 三态通知(人.总内)).toHaveLength(0);
+  });
+});
+
+describe("E-1238 已回公海抄送直属上级（每次）", () => {
+  it("没有直属上级：抄条线总管理；同一上级两位客户合成一条", async () => {
+    await prisma.entMember.update({ where: { userId: 人.乙 }, data: { managerId: null } });
+    await prisma.customer.create({ data: { name: "客户丙", phone: "13800000099", salesOwnerId: 人.乙, createdAt: new Date("2026-10-01T10:00:00+08:00") } });
+    for (const n of [180, 190, 200, 210]) await 过(n);
+    const 总的 = (await 通知(人.总内)).filter((x) => x.dedupeKey.startsWith("tri-pooled:"));
+    expect(总的).toHaveLength(1);
+    expect(总的[0].title).toContain("下属今天 2 位客户被自动收回");
+    expect((await 通知(人.甲)).filter((x) => x.dedupeKey.startsWith("tri-pooled:"))).toHaveLength(0);
   });
 });
 

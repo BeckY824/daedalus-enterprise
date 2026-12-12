@@ -152,7 +152,7 @@ describe("站内按人合成（阶段 3）", () => {
     expect(n.body).toContain("另有 5 家");
   });
 
-  it("第 2 次起抄送上级：同一位上级也合成 1 条", async () => {
+  it("每次都抄送上级（E-1238 定 A，含第 1 次）：同一位上级也合成 1 条", async () => {
     // 乙、丙的直属上级都设成甲
     const 甲 = (await prisma.user.create({ data: { email: "jia", name: "甲", title: "", role: "SALES", password: "x" } })).id;
     await prisma.entMember.create({ data: { userId: 甲, bizRole: "sales_mgr", line: "内贸" } });
@@ -161,7 +161,7 @@ describe("站内按人合成（阶段 3）", () => {
     await 已回公海通知([一位("e-1-xxxx", 人[0], 2), 一位("e-2-xxxx", 人[1], 3), 一位("e-3-xxxx", 人[0], 1)], org, "2026-11-01");
     const 抄 = await 记(甲);
     expect(抄).toHaveLength(1);
-    expect(抄[0].title).toBe("下属今天 2 位客户第 2 次起被自动收回，已回客户公海");
+    expect(抄[0].title).toBe("下属今天 3 位客户被自动收回，已回客户公海");
     expect(抄[0].dedupeKey).toBe(`tri-pooled:2026-11-01:抄送:${甲}`);
     expect(await 记(人[0])).toHaveLength(1); // 乙自己：2 位（含第 1 次那位）合成一条
     expect((await 记(人[0]))[0].title).toContain("今天 2 位");
