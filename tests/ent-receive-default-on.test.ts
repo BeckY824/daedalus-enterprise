@@ -154,9 +154,10 @@ describe("脚本 ent-recv-weekend-default.cjs（老成员显式存成关）", ()
     const 回 = path.join(目录, "r.json");
     const w = 跑([库, "--before", 线, "--apply", "--expect", "3", "--rollback", 回, "--operator", "操作人"], { CONFIRM: "yes" });
     expect(w.status).toBe(0);
+    const 批次 = JSON.parse(fs.readFileSync(回, "utf8")).批次 as string;
     expect(表()).toEqual({
       老已有格: { 接收: true, 周末假日接收: true },
-      老1: { 接收: true, 周末假日接收: false }, 老2: { 接收: true, 周末假日接收: false }, 操作人: { 接收: true, 周末假日接收: false },
+      老1: { 接收: true, 周末假日接收: false, 批次 }, 老2: { 接收: true, 周末假日接收: false, 批次 }, 操作人: { 接收: true, 周末假日接收: false, 批次 },
     });
     expect(审计数()).toBe(1);
     // 老2 在两次之间自己把周末假日接收打开了：撤回不碰他
