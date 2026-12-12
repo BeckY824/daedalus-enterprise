@@ -278,6 +278,8 @@ describe("存分、改分留痕、同一格并发", () => {
     const 记 = await 审();
     expect(记).toHaveLength(1);
     expect(记[0]).toMatchObject({ action: "create", entityId: 行.id, userId: 人.组长 });
+    expect(记[0].summary).toContain("上级评打了");
+    expect(fs.readFileSync("src/lib/enterprise/skill-score-entry.ts", "utf8") + fs.readFileSync("src/app/(app)/skill-score/page.tsx", "utf8")).not.toMatch(/\$?\{(方|r\.仅)\}评/); // 方 = 自评 时会写成「自评评」
     const 甲 = await 看("组长", "甲");
     expect(甲.格子).toEqual({ cognition: 5, expertise: 1, relationship: 1, negotiation: 1, execution: 1 });
     expect(甲.合计).toBe(36);
