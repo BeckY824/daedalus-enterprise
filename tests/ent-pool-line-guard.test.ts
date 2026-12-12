@@ -104,11 +104,10 @@ describe("公海分配按线（客户）", () => {
     const r = await 以(内贸销管, () => 分配公海([本.id, 别.id], 内贸销售.id));
     expect(r.ok).toBe(false);
     if (!r.ok) {
-      expect(r.error).toContain(`「${别.name}」：`);
-      expect(r.error).toContain("这位客户是外贸线，接手人是内贸线");
-      expect(r.error).toContain("这一批整批没有分配");
+      // 1212A-70j：内贸销售管理只能分本线，混了别线的整批先被「只能分配本业务线」拦（在接手人同线判之前），点名别线那位
+      expect(r.error).toContain(`「${别.name}」不是内贸线的`);
+      expect(r.error).toContain("只能分配本业务线的客户和项目，整批没有分配");
       expect(r.error).not.toContain(`「${本.name}」`);
-      expect(r.error).not.toContain("另有"); // 只有一位不符
     }
     expect(await 在公海(本.id)).toBe(true);
     expect(await 在公海(别.id)).toBe(true);
@@ -273,8 +272,8 @@ describe("公海分配按线（项目）", () => {
   it("公海页同时勾客户行和项目行：项目行是别线的，整批不分", async () => {
     const 客 = await 公海客户({ 标签: "内贸" });
     const 别 = await 公海项目({ 标签: "外贸" });
-    // 同一位接手人对客户行（内贸）和项目行（外贸）不可能都同线：新规则下由「接手人和对象不同线」拦整批，提示不再点名项目
-    expect(await 以(内贸销管, () => 分配公海([客.id], 内贸销售.id, undefined, [别.id]))).toMatchObject({ ok: false, error: expect.stringContaining("这个项目是外贸线，接手人是内贸线") });
+    // 1212A-70j：内贸销管只能分本线，项目行是外贸的 = 先被「只能分配本业务线」拦整批（接手人同线判在它之后）
+    expect(await 以(内贸销管, () => 分配公海([客.id], 内贸销售.id, undefined, [别.id]))).toMatchObject({ ok: false, error: expect.stringContaining("只能分配本业务线的客户和项目，整批没有分配") });
     expect(await 在公海(客.id)).toBe(true);
     expect(await 项目在公海(别.id)).toBe(true);
   });

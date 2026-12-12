@@ -9,7 +9,7 @@ import { 线们分布, type 标签分布 } from "@/lib/enterprise/direction-labe
  *   - 含页外的（跨页全选）= 页面不知道全部的线，打开时向服务端要一次各线条数；拿不到（报错 / 没给）= undefined，照旧都能选、由服务端拦
  * ids 为 null = 框没开，不取
  */
-export function use转让标签分布(
+export function useTransferLabelDist(
   ids: readonly string[] | null,
   行们: readonly { id: string; colBizLine?: string | null }[],
   企业: boolean,

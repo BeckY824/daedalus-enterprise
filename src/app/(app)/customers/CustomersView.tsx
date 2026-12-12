@@ -83,7 +83,7 @@ import { 字典of, 阶段们, 后售培育名, type 阶段, type 出口叫法改
 import type { 客户项目概况 } from "@/lib/project/customer-list-projects";
 import { 电话列宽 } from "./phone-col-width";
 import type { 仅项目列表行 } from "@/lib/enterprise/project-only-list-rows";
-import { use转让标签分布 } from "./useTransferLine";
+import { useTransferLabelDist } from "./useTransferLine";
 import ProjectOnlyBlock from "./ProjectOnlyBlock";
 import { 换客户页看法, 换市场视图, 市场视图名 } from "@/lib/customers-view-pref";
 import NewMenuButton from "@/components/NewMenuButton";
@@ -438,7 +438,7 @@ export default function CustomersView({
   /** 转让框是懒块：第一次开才挂，挂上以后不卸（关的动画照放） */
   const [转让框挂过, set转让框挂过] = useState(false);
   const 取同线可选 = useCallback(() => (取同线可选人 ? 取同线可选人({ 客户: 转让框?.ids ?? [] }) : Promise.resolve(null)), [取同线可选人, 转让框]);
-  const 转让标签分布 = use转让标签分布(转让框 ? 转让框.ids : null, rows, 企业, 取标签线数);
+  const 转让标签分布 = useTransferLabelDist(转让框 ? 转让框.ids : null, rows, 企业, 取标签线数);
   const 取转走 = useCallback((人id: string) => 转走项目预览of(转让框?.ids ?? [], 人id, true), [转让框]);
   /**
    * 批量转让框的自动分配（客户 11-17）：页面递了两个动作才有。预看 = 勾的里几位能自动分、别的为什么不行；

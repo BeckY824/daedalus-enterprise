@@ -87,7 +87,7 @@ describe("纯判定", () => {
   });
 });
 
-describe("各写入口", () => {
+describe("P-转-65 各写入口", () => {
   it("转让（批量 / 单个 / 客户页 / 申请移交发起）：同线过、跨线拒、没设线拒", async () => {
     const 拒 = await 以(管, () => assignSalesOwner([ids.cN1], 外甲.id, null, undefined, { 说明: "摘要" }));
     expect(拒).toMatchObject({ ok: false });

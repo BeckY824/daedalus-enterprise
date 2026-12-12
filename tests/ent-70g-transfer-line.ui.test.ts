@@ -1,7 +1,7 @@
 /**
  * 1212A-70g 转让框接上「客户标的线」（从页面侧的接线进，不只测纯函数）：
  *   - 单个（详情页 RecordView 传 标签线 = 认标签线(customer.bizLine, 企业)）：标外贸 → 内贸不能选；没标两条都能选；非企业版和原来一样
- *   - 批量（客户列表 CustomersView 用 use转让标签分布）：本页同线 / 混线 / 没标线；非企业版不限
+ *   - 批量（客户列表 CustomersView 用 useTransferLabelDist）：本页同线 / 混线 / 没标线；非企业版不限
  *   - 跨页全选：页外的线页面不知道 → 打开时向服务端要一次各线条数；拿不到就照旧可选（服务端拦）
  *   - 接线没丢：两个页面源码里真传了参数
  */
@@ -17,13 +17,13 @@ beforeAll(async () => {
   包 = (await build({ stdin: { contents: `
     import React from 'react';import {createRoot} from 'react-dom/client';import {App,ConfigProvider} from 'antd';import zhCN from 'antd/locale/zh_CN';
     import TransferBox from '@/app/(app)/customers/[id]/TransferBox';import TransferDialog from '@/app/(app)/customers/TransferDialog';
-    import {use转让标签分布} from '@/app/(app)/customers/useTransferLine';import {认标签线} from '@/lib/enterprise/direction-label';
+    import {useTransferLabelDist} from '@/app/(app)/customers/useTransferLine';import {认标签线} from '@/lib/enterprise/direction-label';
     const root=createRoot(document.getElementById('root'));
     const 候选表={内贸:['u2'],外贸:['u3']};
     const 人们=[{value:'u2',label:'小张'},{value:'u3',label:'小李'}];
     window.__调用=[];
     function 批({ids,行们,企业,取}){
-      const 分布=use转让标签分布(ids,行们,企业,取);
+      const 分布=useTransferLabelDist(ids,行们,企业,取);
       return <TransferDialog open onClose={()=>{}} 题='转给' 人们={人们} 标签分布={分布} 原因选项={[]} 做={async()=>({ok:true})}
         自动={{预看:async()=>({可:3,不可:[],定向:{候选表,默认线:'内贸'}}),做:async()=>({ok:false,error:'x'})}}/>;
     }
