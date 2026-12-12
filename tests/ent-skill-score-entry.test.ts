@@ -319,16 +319,18 @@ describe("存分、改分留痕、同一格并发", () => {
     expect(改.后.cognition).toBe(行.cognition); // 库里是后到的
     expect([2, 4]).toContain(行.cognition);
   });
-  it("两方各一行：上级和自评互不覆盖，同月权重快照拷第一行的", async () => {
+  it("两方各一行：上级和自评互不覆盖，各存提交那一刻的现行设置（不拷第一行）；管理侧综合分仍按本月第一行", async () => {
     await 开自评();
     await 打("组长", "甲", "上级", 分A);
     await 设公司权重(当("老板"), { cognition: 60, expertise: 10, relationship: 10, negotiation: 10, execution: 10 }, 0);
     await 打("甲", "甲", "自评", 全5(3));
     const 行们 = await raw.entSkillScore.findMany({ where: { subjectId: 人.甲 }, orderBy: { party: "asc" } });
     expect(行们.map((x) => x.party)).toEqual(["上级", "自评"]);
-    expect(行们[0].weights).toBe(行们[1].weights);
-    expect(JSON.parse(行们[1].weights)).toEqual(全5(20));
-    expect(行们[1].weightVersion).toBe(0);
+    expect(JSON.parse(行们[0].weights)).toEqual(全5(20));
+    expect(行们[0].weightVersion).toBe(0);
+    expect(JSON.parse(行们[1].weights)).toEqual({ cognition: 60, expertise: 10, relationship: 10, negotiation: 10, execution: 10 }); // 自评那一刻的现行
+    expect(行们[1].weightVersion).toBe(1);
+    expect((await 看("组长", "甲")).套.版本).toBe(0); // 管理侧按第一行
   });
 });
 
@@ -411,26 +413,55 @@ describe("月份、权重快照、本人看不到上级的分", () => {
     await 打("老板", "丙", "上级", 全5(5));
     expect(await 看("老板", "丙")).toMatchObject({ 仅: "上级", 合计: 100 });
   });
-  it("本人没自评时，看自己那一行（当月、旧月）和「没人给他打过分」的同事完全一样：权重版本、套可显示、本月按、快照、各列都推不出上级打没打过", async () => {
-    await 开自评(70);
-    await 打("组长", "甲", "上级", 全5(5)); // 上级先打：锁定第一行（权重版本 0、参与方 70/30）
-    await 设公司权重(当("老板"), { cognition: 60, expertise: 10, relationship: 10, negotiation: 10, execution: 10 }, 0); // 版本 → 1
-    await 设参与方(当("老板"), { 上级评: false, 自评: true, 上级比例: 50 });
-    const 去身份 = (r: Awaited<ReturnType<typeof 看>>) => { const { id: _i, 名: _n, ...余 } = r; return JSON.parse(JSON.stringify(余)); };
-    for (const [时钟, 月] of [[现在, undefined], [下月, 本月]] as const) {
-      const 有上级打过的 = await 看("甲", "甲", 时钟, 月);
-      const 没人打过的 = await 看("乙", "乙", 时钟, 月);
-      expect(去身份(有上级打过的), `${月 ?? "当月"}`).toEqual(去身份(没人打过的));
+  const 去身份 = (r: Awaited<ReturnType<typeof 看>>) => { const { id: _i, 名: _n, ...余 } = r; return JSON.parse(JSON.stringify(余)); };
+  const 改法: Record<string, () => Promise<unknown>> = {
+    设置没变: async () => {},
+    打分后改权重: () => 设公司权重(当("老板"), { cognition: 60, expertise: 10, relationship: 10, negotiation: 10, execution: 10 }, 0),
+    打分后改参与方: () => 设参与方(当("老板"), { 上级评: false, 自评: true, 上级比例: 50 }),
+    打分后改比例: () => 设参与方(当("老板"), { 上级评: true, 自评: true, 上级比例: 40 }),
+    打分后现行不含自评: () => 设参与方(当("老板"), { 上级评: true, 自评: false, 上级比例: 70 }),
+  };
+  for (const [名, 改] of Object.entries(改法)) {
+    for (const 上级先打 of [true, false]) {
+      it(`本人视角无泄露：${名}、上级${上级先打 ? "先打了" : "没打"}，本人自评前后看自己那行（当月、旧月）与对照同事去掉姓名 id 后逐字相同`, async () => {
+        await 开自评(70);
+        if (上级先打) await 打("组长", "甲", "上级", 全5(5));
+        await 改();
+        const 拍 = async (标: string) => {
+          for (const [时钟, 月] of [[现在, undefined], [下月, 本月]] as const) {
+            expect(去身份(await 看("甲", "甲", 时钟, 月)), `${名} ${标} ${月 ?? "当月"}`).toEqual(去身份(await 看("乙", "乙", 时钟, 月)));
+          }
+        };
+        await 拍("自评前");
+        const 甲结果 = await 打("甲", "甲", "自评", 全5(3));
+        const 乙结果 = await 打("乙", "乙", "自评", 全5(3));
+        expect(甲结果, `${名} 自评结果`).toEqual(乙结果); // 允许与否、提示的话都和上级打没打无关
+        await 拍("自评后");
+        expect(JSON.stringify(await 读能力矩阵(当("甲"), 现在))).not.toContain(人.组长);
+      });
     }
-    const 旧月 = await 看("甲", "甲", 下月, 本月);
-    expect(旧月.套可显示).toBe(false);
-    expect(旧月.本月按).toBe("仅自评"); // 现行设置，不是上级那一行锁的 70/30
-    expect((await 看("甲", "甲")).套.版本).toBe(1); // 现行，不是第一行锁的版本 0
-    expect(JSON.stringify(await 读能力矩阵(当("甲"), 现在))).not.toContain(人.组长);
-    // 管理侧照旧看得到锁定的那套
+  }
+  it("本人自评存的是提交那一刻的现行设置：上级先打后改权重 / 参与方 / 比例，自评行用新的；旧月没有任何分的人「本月按」显示「—」", async () => {
+    await 开自评(70);
+    await 打("组长", "甲", "上级", 全5(5));
+    await 设公司权重(当("老板"), { cognition: 60, expertise: 10, relationship: 10, negotiation: 10, execution: 10 }, 0);
+    await 设参与方(当("老板"), { 上级评: false, 自评: true, 上级比例: 50 });
+    expect((await 打("甲", "甲", "自评", 全5(3))).ok).toBe(true);
+    const 自行 = await raw.entSkillScore.findFirstOrThrow({ where: { subjectId: 人.甲, party: "自评" } });
+    expect(自行.weightVersion).toBe(1);
+    expect(JSON.parse(自行.parties)).toEqual({ 上级评: false, 自评: true, 上级比例: 50 });
+    const 上行 = await raw.entSkillScore.findFirstOrThrow({ where: { subjectId: 人.甲, party: "上级" } });
+    expect(上行.weightVersion).toBe(0);
+    expect(JSON.parse(上行.parties)).toEqual({ 上级评: true, 自评: true, 上级比例: 70 });
+    // 管理侧仍按本月第一行（上级那行）
     const 组长看 = await 看("组长", "甲");
     expect(组长看.套.版本).toBe(0);
     expect(组长看.本月按).toBe("上级评 70% + 自评 30%");
+    // 旧月没有任何分的人 = 「—」；本人旧月只有上级分也是「—」（和没人打过一样）
+    expect((await 看("老板", "乙", 下月, 本月)).本月按).toBe("—");
+    expect((await 看("乙", "乙", 下月, 本月)).本月按).toBe("—");
+    expect((await 看("老板", "乙")).本月按).toBe("仅自评"); // 当月没分 = 现行设置
+    expect((await 看("甲", "甲", 下月, 本月)).本月按).toBe("仅自评");
   });
   it("参与方当月第一次有分就锁：矩阵每行写明本月按哪种算，后打但不计入的那一方标「不计入」；本人行不显示上级那份的有无", async () => {
     // 先自评、锁「仅自评」，之后开上级评：上级的分存着但不计入
@@ -460,11 +491,12 @@ describe("月份、权重快照、本人看不到上级的分", () => {
     expect(丙上).toMatchObject({ 本月按: "仅上级评", 合计: 80 });
     expect(丙上.自评).toMatchObject({ 不计入: true });
     expect(丙上.上级).toMatchObject({ 不计入: false });
+    // 本人自评行存的是提交那一刻的现行设置（上级评 70% + 自评 30%），和上级打没打无关：本人行不写「仅上级评」
     const 丙自己 = await 看("丙", "丙");
-    expect(丙自己.本月按).toBe("仅上级评");
-    expect(丙自己.自评).toMatchObject({ 不计入: true });
-    expect(丙自己.合计).toBeNull();
-    expect(丙自己.格子.cognition).toBeNull(); // 自评不计入，不拿它冒充综合
+    expect(丙自己.本月按).toBe("上级评 70% + 自评 30%");
+    expect(丙自己.自评).toMatchObject({ 不计入: false });
+    expect(丙自己.合计).toBeNull(); // 上级评参与：本人不给综合
+    expect(丙自己.格子.cognition).toBe(2);
     expect(丙自己.上级).toBeNull();
   });
   it("销售看矩阵只有自己一行，别人的分一个也不出现", async () => {
