@@ -249,6 +249,7 @@ async function 生成(客户id: string, 项目id: string, userId: string): Promi
   );
   if (!我 || !我.active) return { ok: false, error: 拒话 };
   const b = await getBusiness();
+  let 金额遮 = false; // 金额被遮的人（见下）：沟通原文里的钱数送模型前抹掉
   // 先按项目找（带限定的 prisma：看不到的项目 = 查不到）
   const 项目本体 = 项目id
     ? await prisma.project.findUnique({
@@ -278,7 +279,6 @@ async function 生成(客户id: string, 项目id: string, userId: string): Promi
   const cid = 项目本体?.customerId ?? 客户id;
   // 别线公海客户（公海按业务线开着）：只给名，不读记录、不进速览；同客户页 ai.ts，放在取数和花钱之前
   if (await 别线公海只读(会话人, cid)) return { ok: false, error: 拒话 };
-  let 金额遮 = false;
 
   const 可见跟进 = await 客户跟进可见条件(我, cid);
   // 只因创建人身份看得到的客户（E-602，同 P-看-21）：别人记的沟通不给、名下项目不列（同客户页沟通汇总），只留本人记的
