@@ -15,10 +15,12 @@ import { 读组织 } from "@/lib/enterprise/org";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 等通知推完 } from "@/lib/enterprise/notify";
 import { 飞书推送开关键, 清飞书推送令牌 } from "@/lib/enterprise/feishu-push";
+import { beijingDay } from "@/lib/business-clock";
 import { 在一轮里 } from "@/lib/enterprise/digest-round";
 
-const 今天 = "2026-11-02";
-const 那晚 = new Date("2026-11-02T22:00:00+08:00");
+const 那晚 = new Date(1_800_000_000_000); // 固定注入的时刻（北京时间傍晚，离 00:00 远）
+const 今天 = beijingDay(那晚);
+const 一天 = 86_400_000;
 let fetchMock: ReturnType<typeof vi.fn>;
 let 乙: string, 甲: string;
 const 回 = (body: unknown) => new Response(JSON.stringify(body), { status: 200, headers: { "Content-Type": "application/json" } });
@@ -31,9 +33,9 @@ const 一位 = (id: string, 负责人: string, 第几次: number) => ({ id, name
 /** 真进了公海的客户（成批造）：客户 + 公海 + 状态留痕 + 换负责人留痕，重建当晚用 */
 const 造一批 = async (前缀: string, 负责人: string, 个数: number, 第几次: number, 起 = 0) => {
   const ids = Array.from({ length: 个数 }, (_, i) => `${前缀}${起 + i}`);
-  await prisma.customer.createMany({ data: ids.map((id, i) => ({ id, name: `客户-${id}`, phone: `139${String(起 + i).padStart(4, "0")}${前缀.length}${前缀.charCodeAt(0) % 10}000`.slice(0, 11), salesOwnerId: 负责人, createdAt: new Date("2026-10-01T10:00:00+08:00") })) });
+  await prisma.customer.createMany({ data: ids.map((id, i) => ({ id, name: `客户-${id}`, phone: `139${String(起 + i).padStart(4, "0")}${前缀.length}${前缀.charCodeAt(0) % 10}000`.slice(0, 11), salesOwnerId: 负责人, createdAt: new Date(那晚.getTime() - 40 * 一天) })) });
   await prisma.customerPool.createMany({ data: ids.map((id) => ({ customerId: id, reason: "自动", at: 那晚 })) });
-  if (第几次 >= 2) await prisma.entCustomerStateLog.createMany({ data: ids.map((id) => ({ customerId: id, fromState: "待回收", toState: "公海", via: "自动", reason: "自动进客户公海（前一次）", at: new Date(那晚.getTime() - 864000_000) })) });
+  if (第几次 >= 2) await prisma.entCustomerStateLog.createMany({ data: ids.map((id) => ({ customerId: id, fromState: "待回收", toState: "公海", via: "自动", reason: "自动进客户公海（前一次）", at: new Date(那晚.getTime() - 10 * 一天) })) });
   await prisma.entCustomerStateLog.createMany({ data: ids.map((id) => ({ customerId: id, fromState: "待回收", toState: "公海", via: "自动", reason: "自动进客户公海", at: 那晚 })) });
   await prisma.customerOwnerLog.createMany({ data: ids.map((id) => ({ customerId: id, userId: 负责人, kind: "pool-release", fromOwnerId: 负责人, toOwnerId: null, at: new Date(那晚.getTime() + 1000) })) });
   return ids.map((id) => 一位(id, 负责人, 第几次));
