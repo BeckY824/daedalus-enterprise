@@ -73,7 +73,7 @@ const 原表: readonly 设置项[] = [
   {"id":"profile.name","段":"profile","名":"名字","别名":["姓名","昵称"],"说明":"改自己的显示名","类型":"字段","锚":"profile.name"},
   {"id":"profile.title","段":"profile","名":"职位","别名":["岗位"],"说明":"职位由系统管理员改","类型":"字段","锚":"seg.profile"},
   {"id":"profile.receive","段":"profile","名":"接收新线索","别名":["接收设置","暂停接收","不接收","本人开关"],"说明":"关了不再分给你，也不能自己去公海领","类型":"开关","锚":"profile.receive","企业版专属":true},
-  {"id":"profile.receive_weekend","段":"profile","名":"周末、节假日也接收","别名":["接收设置","周末","节假日","休息日"],"说明":"默认周末、节假日不接收","类型":"开关","锚":"profile.receive_weekend","企业版专属":true},
+  {"id":"profile.receive_weekend","段":"profile","名":"周末、节假日也接收","别名":["接收设置","周末","节假日","休息日"],"说明":"默认接收；关了周末、节假日不分给你","类型":"开关","锚":"profile.receive_weekend","企业版专属":true},
   {"id":"profile.login","段":"profile","名":"登录名","别名":["账号","邮箱"],"说明":"建好后不能改","类型":"字段","锚":"profile.login"},
   {"id":"appearance.theme","段":"appearance","名":"明暗主题","别名":["深色","浅色","黑夜","暗色"],"说明":"切换深浅色","类型":"开关","锚":"appearance.theme"},
   {"id":"keymap.keys","段":"keymap","名":"快捷键","别名":["键位","热键"],"说明":"查看和试按快捷键","类型":"表格","锚":"seg.keymap"},
