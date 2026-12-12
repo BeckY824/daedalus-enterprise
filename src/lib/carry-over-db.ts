@@ -636,7 +636,7 @@ async function 别线项目们(tx: Prisma.TransactionClient, customerId: string,
 }
 
 /** 「别线项目」的 where（不在公海、没删、项目线和接手人不同）：真转和预览共用一处。接手人没设线 = null */
-async function 别线判(db: Pick<Prisma.TransactionClient, "entMember">, 新: string): Promise<Prisma.ProjectWhereInput | null> {
+export async function 别线判(db: Pick<Prisma.TransactionClient, "entMember">, 新: string): Promise<Prisma.ProjectWhereInput | null> {
   const 我 = await db.entMember.findUnique({ where: { userId: 新 }, select: { line: true } });
   if (!我 || (我.line !== "内贸" && 我.line !== "外贸")) return null;
   const 另 = 我.line === "内贸" ? "外贸" : "内贸";
