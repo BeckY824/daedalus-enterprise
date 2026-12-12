@@ -34,7 +34,7 @@ import { 能看的项目 } from "@/app/(app)/customers/[id]/project-zone";
 
 let 渠运: { id: string; name: string; email: string; role: string; title: string; avatar: null };
 let 客: string;
-const 基准 = new Date(Date.UTC(2026, 5, 1, 8, 0, 0));
+const 基准 = new Date(1_750_000_000_000); // 固定毫秒数，不写日历日期
 
 async function 造公海项目们(n: number): Promise<string[]> {
   const ids: string[] = [];

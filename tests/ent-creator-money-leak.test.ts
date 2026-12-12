@@ -65,7 +65,7 @@ let P1: string, P2: string, P3: string, P4: string, P5: string;
 let 虚线上级: 人, 条线总管理: 人, 只读管理员: 人, 丁: 人;
 let K4: string, K5: string, P6: string, P7: string, P8: string;
 /** 固定时钟：开票那一刻比转让晚，用来证明「最近」不是开票那刻（相对注入基准，不写日历日期） */
-const 基准 = new Date(Date.UTC(2026, 5, 1, 8, 0, 0));
+const 基准 = new Date(1_750_000_000_000); // 固定毫秒数，不写日历日期
 
 async function 开票痕(projectId: string, 负责人: string, 额: number, 起?: Date) {
   const 时 = (分: number) => (起 ? { at: new Date(起.getTime() + 分 * 60_000) } : {});
@@ -118,7 +118,7 @@ beforeAll(async () => {
   await prisma.entMember.update({ where: { userId: 条线总管理.id }, data: { line: "内贸" } });
   只读管理员 = await 造人("guanli", "admin", undefined, "ADMIN");
   丁 = await 造人("ding", "sales", 销售管理.id);
-  await prisma.entMember.update({ where: { userId: 丁.id }, data: { dottedManagerId: 虚线上级.id } });
+  await prisma.entMember.update({ where: { userId: 丁.id }, data: { dottedManagerId: 虚线上级.id, line: "内贸" } });
   K5 = await 客("渠运建的第三家", 丁.id, 渠运.id);
   await prisma.customer.update({ where: { id: K5 }, data: { bizLine: "内贸" } });
   P7 = await 项("渠运建丁负责", K5, 丁.id, 渠运.id, 钱.预计, 钱.合同);
