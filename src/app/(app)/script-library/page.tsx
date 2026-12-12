@@ -3,11 +3,15 @@ import { requireUser } from "@/lib/auth";
 import { 新功能开着, 能力表 } from "@/lib/capability";
 import { 读组织 } from "@/lib/enterprise/org";
 import { 读线部门 } from "@/lib/enterprise/assign-eta";
-import { 能看话术库, 能写话术, 能改话术, 能管场景, 能看这条话术, 我的业务线 } from "@/lib/enterprise/script-perm";
+import { 能写话术, 能改话术, 能管场景, 能看这条话术, 我的业务线 } from "@/lib/enterprise/script-perm";
 import { 查话术, 读场景 } from "@/lib/enterprise/script-lib";
+import { 角色名 } from "@/lib/sync/dept-policy";
+import { 能改后台设置 } from "@/lib/enterprise/permissions";
+import { 能进话术库, 读话术库角色, 话术库可选角色 } from "@/lib/enterprise/script-roles";
+import ScriptRolesCard from "./ScriptRolesCard";
 import { prisma } from "@/lib/prisma";
 import { 认附件父记录 } from "@/app/api/attachments/access";
-import { 录音加精开着 } from "@/lib/enterprise/recording-star";
+import { 录音加精开着, 能进待确认 } from "@/lib/enterprise/recording-star";
 import ScriptLibraryView from "./ScriptLibraryView";
 import StarPending from "./StarPending";
 import StarTabs from "./StarTabs";
@@ -16,19 +20,22 @@ import "./script-library-page.css";
 export const dynamic = "force-dynamic";
 
 /**
- * 话术库（6.3 组织内教练·话术库）：全员能看，按角色增改（script-perm.ts）。功能开关（能力 script-library）关着 = 404，
+ * 话术库（6.3 组织内教练·话术库）：只有名单里的角色能看（默认总管理、销售管理，script-roles.ts），按角色增改（script-perm.ts）。功能开关（能力 script-library）关着 = 404，
  * 和飞书待挑页同一写法。搜索、场景筛选走地址栏（q、scene），服务端查。
  */
 export default async function ScriptLibraryPage({ searchParams }: { searchParams: Promise<{ q?: string; scene?: string; tab?: string }> }) {
   const me = await requireUser();
   if (!新功能开着(能力表.话术库)) notFound();
   const org = await 读组织();
-  if (!能看话术库(me, org)) notFound();
+  const 进库 = await 能进话术库(me, org);
+  // 没话术库权限、只因勾了录音确认角色进来的人：只有「待确认」，不显示「话术」页签、不给话术列表
+  const 只待确认 = !进库 && (await 能进待确认(me, org));
+  if (!进库 && !只待确认) notFound();
   const sp = await searchParams;
   const 加精开 = 录音加精开着();
-  if (加精开 && sp.tab === "pending") {
+  if (只待确认 || (加精开 && sp.tab === "pending")) {
     const 场景们 = await 读场景(false);
-    return (<><StarTabs 当前="pending" /><StarPending 场景们={场景们} 视图中={!!me.视图由} /></>);
+    return (<>{进库 && <StarTabs 当前="pending" />}<StarPending 场景们={场景们} 视图中={!!me.视图由} /></>);
   }
   const q = (sp.q ?? "").slice(0, 100);
   const scene = sp.scene ?? "";
@@ -41,8 +48,11 @@ export default async function ScriptLibraryPage({ searchParams }: { searchParams
     return !!a && !("错" in (await 认附件父记录(a, false)));
   };
   const 行们 = await Promise.all(话术们.filter((r) => 能看这条话术(me, org, r, 设)).map(async (r) => ({ ...r, 能改: !视图中 && 能改话术(me, org, r, 设), 来源可听: await 可听(r.来源录音) })));
+  const 看名单 = !视图中 && 能改后台设置(me, org);
+  const 名单 = 看名单 ? await 读话术库角色() : [];
   return (
     <>
+    {看名单 ? <ScriptRolesCard 可选={话术库可选角色.map((k) => ({ 键: k, 名: 角色名[k] }))} 当前={[...名单]} /> : null}
     {加精开 && <StarTabs 当前="library" />}
     <ScriptLibraryView
       行们={行们}

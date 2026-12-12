@@ -54,7 +54,7 @@ export default function StarPending({ 场景们, 视图中 }: { 场景们: 场�
           <div className="slib-star-actions">
             {!视图中 && r.进度.我能确认 && <Button type="primary" size="small" disabled={忙} onClick={() => 开确认(r)} data-testid="star-confirm">确认并写话术</Button>}
             {!视图中 && r.进度.我能确认 && <Button size="small" danger disabled={忙} onClick={() => 驳回(r)} data-testid="star-reject">驳回</Button>}
-            {!视图中 && <Button size="small" disabled={忙} onClick={() => 撤销(r)} data-testid="star-withdraw">撤销提名</Button>}
+            {!视图中 && r.能撤销 && <Button size="small" disabled={忙} onClick={() => 撤销(r)} data-testid="star-withdraw">撤销提名</Button>}
           </div>
         </div>
       ))}

@@ -8,6 +8,8 @@ import { 公海文字打码, 号码脱敏器, 公海脱敏, 公海脱敏文字, 
 import { 负责人候选 } from "@/lib/owners";
 import { 号码种类表, 联系人另挂 } from "@/lib/enterprise/customer-v2-db";
 import { 企业版 } from "@/lib/enterprise/switch";
+import { 权限组织 } from "@/lib/enterprise/org";
+import { 被新建限角色拦 } from "@/lib/enterprise/permissions";
 import { 客户显名 } from "@/lib/enterprise/customer-title";
 import { 页面可选项 } from "@/lib/enterprise/dict";
 
@@ -18,7 +20,7 @@ export default async function ContactsPage({
 }: {
   searchParams: Promise<{ keyword?: string }>;
 }) {
-  await requireUser();
+  const me = await requireUser();
   const sp = await searchParams;
   // 关键词去掉前后空格再搜（2026-10-04 J-008）：复制来的「张三 」原来一个都搜不到
   const 词 = 搜索词(sp.keyword);
@@ -86,6 +88,7 @@ export default async function ContactsPage({
       keyword={sp.keyword ?? ""}
       学员们={[]}
       有客户={Boolean(firstCustomer)}
+      能新建客户={!被新建限角色拦(me, await 权限组织())}
       users={users}
       号码种类={号码种类}
       职务选项={职务选项}

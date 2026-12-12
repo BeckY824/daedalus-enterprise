@@ -56,7 +56,17 @@ export type 组织 = {
    * 没填（测试里手搭的组织）= 关。能看项目 的待分配本线放开（await-assign-open.ts）按它判，和数据层同一口径（P-转-42 审查）
    */
   线索分配开着?: boolean;
+  /**
+   * 「新建客户限角色」开关（1212A-71，Setting enterprise.create_roles.on，只有存了 true 才算开）。org.ts 读组织 填（和上一项同一句 findMany，条数不涨）；
+   * 没填 = 关 = 谁能新建照旧。开着时只有角色含 销售 / 渠道运营 / 项目运营 任一的人能新建客户、线索（permissions.ts 能新建）
+   */
+  新建限角色开着?: boolean;
 };
+
+/** 新建限角色开关存的 Setting 键（只有系统管理员能拨，设置 → 组织架构 → 功能开关） */
+export const 新建限角色开关key = "enterprise.create_roles.on";
+/** 新建限角色开着时能新建客户、线索的业务角色（多角色取并集；其余角色都不能新建，包括销售管理、市场管理、总管理） */
+export const 能新建的业务角色: readonly 业务角色[] = ["sales", "channel_ops", "project_ops"];
 
 /** 回收站副手名单存的 Setting 键（设置页存 JSON 数组；手写的逗号串也认） */
 export const 回收站副手键 = "enterprise.trash_helpers";

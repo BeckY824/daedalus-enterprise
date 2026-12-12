@@ -16,9 +16,9 @@ import { 设置项们 } from "@/lib/enterprise/settings-registry";
 const 读 = (p: string) => fs.readFileSync(path.resolve(__dirname, "../src", p), "utf8");
 
 describe("开关文案表", () => {
-  it("33 项、键不重复；子开关的父开关在表里；二选一的默认是其中一项", () => {
-    expect(开关表).toHaveLength(33);
-    expect(new Set(开关表.map((s) => s.k)).size).toBe(33);
+  it("34 项、键不重复；子开关的父开关在表里；二选一的默认是其中一项", () => {
+    expect(开关表).toHaveLength(34);
+    expect(new Set(开关表.map((s) => s.k)).size).toBe(34);
     for (const s of 开关表) {
       if (s.parent) expect(开关of[s.parent]).toBeTruthy();
       if (s.opts) expect(s.opts.map(([v]) => v)).toContain(s.默认);
@@ -81,7 +81,7 @@ const 开关入口: Record<开关键, string> = {
   org_scope: "org.rule.switch", field_perm: "org.rule.switch", lead_assign: "org.rule.switch", lead_giveup: "org.rule.switch",
   market_review: "org.rule.switch", reply_overdue: "org.rule.switch", block_meaningless: "org.rule.switch", quiet_hours: "org.rule.switch",
   no_quota: "org.rule.no_quota",
-  scan_detect: "org.switch.scan_detect", repeat_sleep_assign: "org.switch.repeat_sleep", pending_claim_remind: "org.switch.pending_claim", market_judge: "org.switch.market_judge", pool_by_line: "org.switch.pool_by_line",
+  scan_detect: "org.switch.scan_detect", repeat_sleep_assign: "org.switch.repeat_sleep", pending_claim_remind: "org.switch.pending_claim", market_judge: "org.switch.market_judge", pool_by_line: "org.switch.pool_by_line", create_roles: "org.switch.create_roles",
   node_advance: "project.advance.switch", first_two: "project.stage.talk", record_only: "project.stage.record_only", hide_nurture: "project.stage.hide_nurture",
   push_perm: "project.stage.push", hold_cap: "project.limit.switch", node_timeout: "project.timeout.switch", record_only_recall: "project.timeout.record_only",
   tri_state: "recycle.switch", feishu_push: "org.feishu_push", sync_feishu: "org.sync.switch", coach_rec: "asr.switch",
@@ -94,5 +94,15 @@ describe("开关都有设置页入口", () => {
     expect(Object.keys(开关入口).sort()).toEqual(开关表.map((s) => s.k).sort());
     const ids = new Set(设置项们.map((x) => x.id));
     for (const [k, id] of Object.entries(开关入口)) expect(ids.has(id), `${k} → ${id}`).toBe(true);
+  });
+});
+
+describe("话术库开关说明不再写「全员」（1212A-65b）", () => {
+  it("名单里的角色能看，默认总管理、销售管理", () => {
+    const 段 = JSON.stringify(开关of.script_library);
+    expect(段).not.toContain("全员能查看");
+    expect(段).not.toContain("所有成员能看");
+    expect(段).not.toContain("全员（看）");
+    expect(段).toContain("默认总管理、销售管理");
   });
 });

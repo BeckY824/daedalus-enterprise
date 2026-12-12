@@ -158,6 +158,7 @@ export default function SettingsView({
   导入记录 = true,
   回收站 = false,
   场景包 = false,
+  生效能力,
   导出记录 = null,
   合并台账 = null,
   附件占比 = null,
@@ -212,6 +213,8 @@ export default function SettingsView({
   回收站?: boolean;
   /** 场景包页（P2-3.3）：新功能开着("scene-pack") 开着 + 系统管理员；c2 现状模式下是 false，入口不出现 */
   场景包?: boolean;
+  /** 现在真生效的能力开关键（服务端 生效能力of 算）：搜索据此滤掉「卡没渲染」的项（录音加精确认人、能力打分权重等）；不传 = 不按开关滤 */
+  生效能力?: string[];
   /** 「导出记录」那一栏（11-03）：最近 200 次导出，只给系统管理员；null = 不摆 */
   导出记录?: AuditRow[] | null;
   /** 「合并台账」那一栏（12-02，客户 E-336 / E-337 / E-339）：项目合并一单一行，只给系统管理员；两个动作由 SettingsBody 传进来，null = 不摆 */
@@ -554,7 +557,7 @@ export default function SettingsView({
 
   const 词 = 搜.trim().toLowerCase();
   const 搜着 = !!词 || 只开关;
-  const 项命中 = 搜着 ? 搜设置(词, new Set(段们), { 企业版, 只读, 只开关 }).sort((a, b) => 段们.indexOf(a.段) - 段们.indexOf(b.段)) : [];
+  const 项命中 = 搜着 ? 搜设置(词, new Set(段们), { 企业版, 只读, 只开关, 生效能力: 生效能力 ? new Set(生效能力) : undefined }).sort((a, b) => 段们.indexOf(a.段) - 段们.indexOf(b.段)) : [];
   /** 整栏命中（页签名、说明）：没有具体项时也给一条 */
   const 栏命中 = 词 && !只开关 ? 目录.filter((x) => `${x.label}${x.说明}${x.key}`.toLowerCase().includes(词)) : [];
   const 搜到的 = 搜着 ? 目录.filter((x) => 栏命中.includes(x) || 项命中.some((h) => h.段 === x.key)) : 目录;

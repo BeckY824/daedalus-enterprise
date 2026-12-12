@@ -31,7 +31,7 @@ import { defaultClient } from "@/lib/prisma";
 import { 读团队 } from "@/lib/sync/client";
 import { 客户页签归属 } from "@/lib/pool";
 import { 权限组织 } from "@/lib/enterprise/org";
-import { 能管公海, 能转出自己的, 能删除, 能新建和领取, 能放回客户公海, 有管理范围, 能领公海 } from "@/lib/enterprise/permissions";
+import { 能管公海, 能转出自己的, 能删除, 能新建, 被新建限角色拦, 能新建和领取, 能放回客户公海, 有管理范围, 能领公海 } from "@/lib/enterprise/permissions";
 import { 生效客户范围, 默认客户范围, 客户范围选项, 是客户范围, 回显负责人 } from "@/lib/enterprise/customer-scope";
 import { 公海别线的 } from "@/lib/enterprise/pool-line-guard";
 import { 摊平部门 } from "@/lib/sync/dept-policy";
@@ -200,7 +200,7 @@ export default async function CustomersPage({ searchParams }: { searchParams: SP
     // 不再看 cookie 记的看法：地址就是视图，刷新、前进后退、发给同事都落在同一边；不带 view 一律是客户列表（含 ?scope=mine 那种入口）
     if (sp.hl || (市场角色 && sp.view === "out")) {
       // 页头「新建 ▾」里的「新建客户」和客户列表那一边同一个判定（没设业务角色、只读管理员不摆）
-      const 落 = { 基址: "/customers", 标题: b.customer, 换回客户列表: true, 能新建客户: 能新建和领取(me, await 权限组织()) };
+      const 落 = { 基址: "/customers", 标题: b.customer, 换回客户列表: true, 能新建客户: 能新建(me, await 权限组织()) };
       // F-078b：这一支（市场角色 / 被挡转来，两样的前提都是企业版）不走 CustomersView，「等你确认 / 移交申请中」条要自己挂在看板上面（和列表视图同一个组件、同一份数据），否则停在看板视图时接手人看不到。
       // 条作为 顶条 传进项目页、由它画在页首，不在外面包一层 Fragment（返回的还是那一个 ProjectsView 元素，按 props 取页数据的用例不受影响）
       const [交接们, 候选们] = await Promise.all([待确认的交接(), 负责人候选()]);
@@ -465,6 +465,8 @@ export default async function CustomersPage({ searchParams }: { searchParams: SP
       能导入导出={可导入导出}
       // 没设业务角色、只读管理员不摆「新建」「领取」（11-03 D3-7 ④）
       能新建和领取={能新建和领取(me, 删权限org)}
+      // 新建客户 / 新建项目 / 新建第一位另按 能新建（「新建客户限角色」开着时销售管理、市场管理、总管理不摆，1212A-71）；领取不受影响
+      能新建={能新建(me, 删权限org)}
       // 领取钮和服务端同一把尺：市场管理、渠道运营能新建、不能领公海，不摆（P-公海-01）
       能领公海={能领公海(me, 删权限org)}
       // 公海「分配给…」只列分得过去的（11-03 B2-7）；不是企业版同 users
@@ -496,7 +498,7 @@ export default async function CustomersPage({ searchParams }: { searchParams: SP
       users={带部门的人}
       channels={channels}
       渠道筛选项={渠道筛选项}
-      直接新建={sp.new === "1"}
+      直接新建={sp.new === "1" && !被新建限角色拦(me, 删权限org)}
       // 企业版项目模式：「新建客户」在本页弹向导框「新增客户」（U-新建-01），向导要的数据一起给
       建档={建档}
       建档要取={!!b.projectMode && !建档}

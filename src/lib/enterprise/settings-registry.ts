@@ -29,6 +29,11 @@ export type 设置项 = {
   企业版专属?: boolean;
   /** 写操作入口（添加成员、重置密码 …）：只读管理员搜到时标「只能看」 */
   写?: boolean;
+  /**
+   * 这一项所在的卡 / 控件要这些能力开关都真生效（新功能开着，键 = capability-data 能力表的值）才会渲染；缺任一个就不渲染，搜索也不该给（点过去没内容）。
+   * 搜设置按 搜设置选项.生效能力 过滤，设置页搜索和顶部全局搜索共用；开关本身（org.switch.* / 打分总开关）不写，关着也要搜得到、好打开。
+   */
+  需能力?: string[];
   /** 搜到某个别名时多给的一句说明（别名 → 说明）：设置里没有这一项时，告诉人最近的是什么 */
   别名提示?: Record<string, string>;
 };
@@ -112,7 +117,7 @@ const 原表: readonly 设置项[] = [
   {"id":"business.holiday_date","段":"business","名":"放假日期","别名":["日期","加入"],"说明":"选日期加入","类型":"字段","锚":"business.holiday_date","企业版专属":true,"也在段":["rules"]},
   {"id":"business.holiday_kind","段":"business","名":"放假或补班","别名":["休息","上班"],"说明":"选放假还是补班","类型":"选项","锚":"business.holiday_kind","企业版专属":true,"也在段":["rules"]},
   {"id":"business.holiday_note","段":"business","名":"放假说明","别名":["备注"],"说明":"说明可不写","类型":"字段","锚":"business.holiday_note","企业版专属":true,"也在段":["rules"]},
-  {"id":"business.star_confirmers","段":"business","名":"录音加精确认人","别名":["录音","加精","确认人","话术库","提名"],"说明":"谁能确认录音加精、写成话术","类型":"卡片","锚":"business.star_confirmers","企业版专属":true},
+  {"id":"business.star_confirmers","段":"business","名":"录音加精确认人","别名":["录音","加精","确认人","话术库","提名"],"说明":"谁能确认录音加精、写成话术","类型":"卡片","锚":"business.star_confirmers","企业版专属":true,"需能力":["script-library","recording-star"]},
   {"id":"business.coach_desk","段":"business","名":"主管工作台开关","别名":["教练台","带人","主管工作台","教练"],"说明":"打开后主管看得到「我带的人」要不要教练；默认关","类型":"开关","锚":"business.coach_desk","企业版专属":true},
   {"id":"business.coach_desk_no_contact_on","段":"business","名":"主管工作台触发：没沟通","别名":["教练台","触发条件","没沟通","沟通间隔"],"说明":"7 天没沟通这条要不要算；系统管理员改","类型":"开关","锚":"business.coach_desk_no_contact_on","企业版专属":true},
   {"id":"business.coach_desk_no_contact_days","段":"business","名":"主管工作台触发天数：没沟通","别名":["教练台","天数","没沟通","沟通间隔"],"说明":"7 天没沟通的天数","类型":"字段","锚":"business.coach_desk_no_contact_days","企业版专属":true},
@@ -125,11 +130,11 @@ const 原表: readonly 设置项[] = [
   {"id":"business.coach_desk_blocker_over_on","段":"business","名":"主管工作台触发：卡点超时限","别名":["教练台","触发条件","卡点","超时"],"说明":"卡点超解决时限这条要不要算；系统管理员改","类型":"开关","锚":"business.coach_desk_blocker_over_on","企业版专属":true},
   {"id":"business.coach_desk_blocker_over_days","段":"business","名":"主管工作台触发天数：卡点超时限","别名":["教练台","天数","卡点","超时"],"说明":"卡点超解决时限的天数","类型":"字段","锚":"business.coach_desk_blocker_over_days","企业版专属":true},
   {"id":"business.skill_score","段":"business","名":"能力打分开关","别名":["能力矩阵","五项能力","认知力","专业力","关系力","谈判力","执行力"],"说明":"打开后主管看得到「能力矩阵」；默认关；系统管理员改","类型":"开关","锚":"business.skill_score","企业版专属":true},
-  {"id":"business.skill_score_weights","段":"business","名":"能力打分公司默认权重","别名":["权重","五项能力","合计100"],"说明":"五项权重合计必须 100；系统管理员改","类型":"卡片","锚":"business.skill_score_weights","企业版专属":true},
-  {"id":"business.skill_score_person","段":"business","名":"能力打分按人单独设权重","别名":["权重","单独一套","按人"],"说明":"给某个人单独设一套权重，其余人用公司默认","类型":"选项","锚":"business.skill_score_person","企业版专属":true},
-  {"id":"business.skill_score_parties","段":"business","名":"能力打分参与方","别名":["上级评","自评","比例"],"说明":"上级评、自评各一个开关，两边都开时可配上级占比","类型":"开关","锚":"business.skill_score_parties","企业版专属":true},
-  {"id":"business.act.skillscorecard1","段":"business","名":"放弃修改","别名":[],"说明":"「放弃修改」按钮（能力打分公司默认权重）","类型":"按钮","锚":"business.act.skillscorecard1"},
-  {"id":"business.act.skillscorecard2","段":"business","名":"改回公司默认","别名":[],"说明":"「改回公司默认」按钮（能力打分按人单独一套）","类型":"按钮","锚":"business.act.skillscorecard2"},
+  {"id":"business.skill_score_weights","段":"business","名":"能力打分公司默认权重","别名":["权重","五项能力","合计100"],"说明":"五项权重合计必须 100；系统管理员改","类型":"卡片","锚":"business.skill_score_weights","企业版专属":true,"需能力":["skill-score"]},
+  {"id":"business.skill_score_person","段":"business","名":"能力打分按人单独设权重","别名":["权重","单独一套","按人"],"说明":"给某个人单独设一套权重，其余人用公司默认","类型":"选项","锚":"business.skill_score_person","企业版专属":true,"需能力":["skill-score"]},
+  {"id":"business.skill_score_parties","段":"business","名":"能力打分参与方","别名":["上级评","自评","比例"],"说明":"上级评、自评各一个开关，两边都开时可配上级占比","类型":"开关","锚":"business.skill_score_parties","企业版专属":true,"需能力":["skill-score"]},
+  {"id":"business.act.skillscorecard1","段":"business","名":"放弃修改","别名":[],"说明":"「放弃修改」按钮（能力打分公司默认权重）","类型":"按钮","锚":"business.act.skillscorecard1","需能力":["skill-score"]},
+  {"id":"business.act.skillscorecard2","段":"business","名":"改回公司默认","别名":[],"说明":"「改回公司默认」按钮（能力打分按人单独一套）","类型":"按钮","锚":"business.act.skillscorecard2","需能力":["skill-score"]},
   {"id":"org.rule.switch","段":"org","名":"组织规则开关","别名":["规则"],"说明":"每条组织规则一个开关","类型":"开关","锚":"org.rule.switch"},
   {"id":"org.rule.no_quota","段":"org","名":"不设配额","别名":["配额","不限额"],"说明":"线索分配下不设配额","类型":"开关","锚":"org.rule.no_quota"},
   {"id":"org.switch.market_judge","段":"org","名":"市场建线索当场判合格 / 不合格","别名":["市场判定","MQL","合格","不合格","当场判","潜客培育","合格率"],"说明":"市场成员新建线索时当场判合格或不合格","类型":"开关","锚":"org.switch.market_judge","企业版专属":true},
@@ -137,6 +142,7 @@ const 原表: readonly 设置项[] = [
   {"id":"org.switch.repeat_sleep","段":"org","名":"重复咨询遇沉睡客户自动分配","别名":["重复咨询","同号","沉睡","自动分配","换负责人"],"说明":"同号再次录入撞到沉睡客户时自动分给别的销售","类型":"开关","锚":"org.switch.repeat_sleep","企业版专属":true},
   {"id":"org.switch.pending_claim","段":"org","名":"待认领提醒","别名":["待认领","14 天","28 天","堆积","没人领"],"说明":"待认领满 14 天提醒负责人，满 28 天抄给直属上级","类型":"开关","锚":"org.switch.pending_claim","企业版专属":true},
   {"id":"org.switch.pool_by_line","段":"org","名":"公海按业务线","别名":["公海","业务线","内贸","外贸","别线","只给名字","跨线"],"说明":"开着：别线公海客户在全局搜索、首页 AI 里只显示客户名，详情页只读","类型":"开关","锚":"org.switch.pool_by_line","企业版专属":true},
+  {"id":"org.switch.create_roles","段":"org","名":"新建客户、线索限销售和运营","别名":["新建","谁能新建","建档","线索","客户","角色","销售","渠道运营","项目运营","限制"],"说明":"开着：只有销售、渠道运营、项目运营角色的人能新建客户和线索；关着和现在一样","类型":"开关","锚":"org.switch.create_roles","企业版专属":true},
   {"id":"org.switch.paste_direct_write","段":"org","名":"粘贴聊天自动写跟进","别名":["粘贴","聊天","直写","自动写跟进","首页","微信","聊天记录"],"说明":"首页粘贴聊天认得出客户时直接写成跟进","类型":"开关","锚":"org.switch.paste_direct_write","企业版专属":true},
   {"id":"org.switch.paste_confirm_first","段":"org","名":"写入前确认","别名":["确认卡","先确认","粘贴","直写"],"说明":"粘贴聊天先出确认卡再写","类型":"开关","锚":"org.switch.paste_confirm_first","企业版专属":true},
   {"id":"org.switch.paste_autofill","段":"org","名":"自动填入字段","别名":["自动填入","项目画像","补画像","字段","只补空"],"说明":"自动写跟进后把聊天里说到的画像字段补进空格","类型":"开关","锚":"org.switch.paste_autofill","企业版专属":true},
@@ -382,7 +388,11 @@ const 只读灰掉段: readonly string[] = ["ai", "business"];
 export const 通用按钮名: readonly string[] = ["取消", "保存", "确定", "确认", "删除", "关闭", "提交", "返回", "编辑", "添加", "新增", "重试", "恢复", "刷新", "知道了", "清空", "重置", "再读一次"];
 
 /** 只开关：只留 类型 = 开关 的项（搜索框旁的「只看开关」筛选，12-07）；词为空时列出全部开关 */
-export type 搜设置选项 = { 企业版?: boolean; 只读?: boolean; 只开关?: boolean };
+export type 搜设置选项 = {
+  企业版?: boolean; 只读?: boolean; 只开关?: boolean;
+  /** 现在真生效的能力键（生效能力of 算）；传了就把「需能力」没全在里面的项滤掉，不传 = 不按开关滤 */
+  生效能力?: ReadonlySet<string>;
+};
 
 /**
  * 按在场的段搜：看不到的段不出结果。名字、别名、说明、id 任一含词即中（不分大小写）。
@@ -399,6 +409,7 @@ export function 搜设置(词: string, 在场段: ReadonlySet<string>, 选项: �
     if (项.企业版专属 && 选项.企业版 === false) continue;
     if (通用按钮名.includes(项.名.trim())) continue;
     if (选项.只开关 && 项.类型 !== "开关") continue;
+    if (选项.生效能力 && 项.需能力?.some((k) => !选项.生效能力!.has(k))) continue;
     const 段 = [项.段, ...(项.也在段 ?? [])].find((k) => 在场段.has(k));
     if (!段) continue;
     const 只能看 = !!选项.只读 && (!!项.写 || 只读灰掉段.includes(段));
@@ -414,3 +425,6 @@ export function 搜设置(词: string, 在场段: ReadonlySet<string>, 选项: �
   }
   return 结果;
 }
+
+/** 注册表里用到的所有「需能力」键（生效能力of 只问这些） */
+export const 需能力键们: readonly string[] = [...new Set(设置项们.flatMap((x) => x.需能力 ?? []))];

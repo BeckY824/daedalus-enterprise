@@ -39,7 +39,8 @@ import { 生效组织规则 } from "@/lib/project/org-rules-store";
 import { 客户存了推项目 } from "@/lib/project/auto-advance";
 import { 项目变了重算 } from "@/lib/enterprise/cust-status-auto-db";
 import { 规则开着 } from "@/lib/enterprise/rules";
-import { 读组织 } from "@/lib/enterprise/org";
+import { 读组织, 权限组织 } from "@/lib/enterprise/org";
+import { 被新建限角色拦, 角色不能新建话 } from "@/lib/enterprise/permissions";
 import { 能分配 } from "@/lib/enterprise/lead-assign";
 import { 线索附件转给联系人 } from "@/lib/attachments";
 import { 验号码 } from "@/lib/enterprise/contact-format";
@@ -77,6 +78,9 @@ export async function saveLead(input: {
   版本?: string | null;
 }) {
   const user = await requireUser();
+  // 1212A-71（E-1251）：「新建客户限角色」开着，角色不在 销售 / 渠道运营 / 项目运营 里的不能新建线索（只管新建，编辑不拦；关着一行不动）。
+  // 放在 只用项目挡老入口 前面：企业版这个入口本来整个拒，先说角色这句，免得以后老入口放开时漏拦
+  if (!input.id && 被新建限角色拦(user, await 权限组织())) return { ok: false as const, error: 角色不能新建话 };
   // 企业版只用项目：老线索表不再写（X-88，审核 11-18 权限 P1-9）
   const 老入口 = await 只用项目挡老入口("线索");
   if (老入口) return { ok: false as const, error: 老入口 };
@@ -246,6 +250,8 @@ export async function convertLead(id: string, 跟进?: 向导跟进): Promise<
   { ok: true; customerId: string; projectId?: string } | { ok: false; error: string; 撞号?: 线索撞号 }
 > {
   const user = await requireUser();
+  // 1212A-71：线索转化 = 新建客户，同一道拦（开着才判；放在 只用项目挡老入口 前面，理由同 saveLead）
+  if (被新建限角色拦(user, await 权限组织())) return { ok: false as const, error: 角色不能新建话 };
   const 老入口 = await 只用项目挡老入口("线索");
   if (老入口) return { ok: false as const, error: 老入口 };
   const b = await getBusiness();
