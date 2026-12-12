@@ -1,0 +1,215 @@
+/**
+ * 公海列表页按业务线收住（1212A-64，E-1241-回 一选 A / E-1238-回 三.3）：
+ * 「公海按业务线」开着、限线的人看公海列表，别线 / 暂不分配的行服务端只给编号、名字，排在本线之后、按名字固定顺序；
+ * 用了字段筛选 / 快捷 / 字段排序别线整段不出，只按名字搜照出名字；翻页不重不漏；开关关着（和不限线的人）输出逐字不变。
+ * 不写死日历日期：入池时间都用库默认的现在，期望值跟着输入算。
+ */
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
+
+const mocks = vi.hoisted(() => ({ user: { id: "", name: "", email: "", role: "SALES", title: "", avatar: null as string | null } }));
+vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
+vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), requireUser: async () => mocks.user }));
+vi.mock("@/lib/sync/client", () => ({ 读团队: () => null }));
+vi.mock("@/lib/llm", () => ({ llmEnabled: async () => false }));
+
+import { prisma } from "@/lib/prisma";
+import { resetDb } from "./reset";
+import { invalidateSettingsCache, setSetting } from "@/lib/settings";
+import { 规则 } from "@/lib/enterprise/rules";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 无负责人占位Id } from "@/lib/no-owner-db";
+import { 公海按线开关key } from "@/lib/enterprise/pool-by-line-switch";
+import { 读公海页, 别线切分of } from "@/lib/enterprise/unified-pool-db";
+import { 别线公海客户们 } from "@/lib/enterprise/pool-line-view";
+import { 非别线SQL, 取别线一段SQL, 别线数SQL, type 客户行筛 } from "@/lib/enterprise/unified-pool-sql";
+import { 权限组织 } from "@/lib/enterprise/org";
+
+type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };
+let 系统管理员: 人, 内贸销管: 人, 外贸条线: 人, 内贸销售: 人, 外贸销售: 人, 没线销售: 人;
+const 造人 = async (key: string, name: string, role: string, bizRole: string, line: string | null): Promise<人> => {
+  const u = await prisma.user.create({ data: { email: `${key}@x`, name, title: "", role, password: "x" } });
+  await prisma.entMember.create({ data: { userId: u.id, bizRole, line } });
+  return { id: u.id, name, email: `${key}@x`, role, title: "", avatar: null };
+};
+const 以 = <T,>(u: 人, fn: () => Promise<T>): Promise<T> => { mocks.user = { ...u }; return 以谁的身份(u.id, fn); };
+const 设开关 = async (on: boolean) => { await setSetting(公海按线开关key, on); invalidateSettingsCache(); };
+
+let 序号 = 0;
+/** 公海客户：标签 / 放的人 / 项目 / 组员 / 跟进都可配。名字 = 前缀 + 序号（按名字排序可预期） */
+const 公海客户 = async (o: { 名?: string; 标签?: string | null; 放的人?: 人 | null; 进组?: 人; 来源?: boolean; 跟进?: boolean } = {}) => {
+  序号 += 1;
+  const 占位 = await 无负责人占位Id(prisma);
+  const c = await prisma.customer.create({
+    data: { name: o.名 ?? `公海客户${String(序号).padStart(3, "0")}`, phone: `139${String(序号).padStart(8, "0")}`, salesOwnerId: 占位, bizLine: o.标签 ?? null, ...(o.跟进 ? { lastFollowAt: new Date() } : {}) },
+  });
+  await prisma.customerPool.create({ data: { customerId: c.id, reason: "手动", userId: o.放的人?.id ?? null } });
+  if (o.放的人) await prisma.customerOwnerLog.create({ data: { customerId: c.id, userId: o.放的人.id, fromOwnerId: o.放的人.id, toOwnerId: 占位, kind: "pool-release", at: new Date(Date.now() - 100 * 86400_000) } });
+  if (o.进组) {
+    const p = await prisma.project.create({ data: { name: `项目${序号}`, customerId: c.id, ownerId: 占位, phase: "线索", node: "潜客培育" } });
+    await prisma.projectMember.create({ data: { projectId: p.id, userId: o.进组.id, inviteStatus: "JOINED" } });
+  }
+  return c;
+};
+
+beforeEach(async () => {
+  await resetDb();
+  invalidateSettingsCache();
+  vi.stubEnv("CRM_ENTERPRISE", "1");
+  序号 = 0;
+  系统管理员 = await 造人("dir", "系统管理员", "ADMIN", "director", null);
+  内贸销管 = await 造人("nm", "内贸销管", "SALES", "sales_mgr", "内贸");
+  外贸条线 = await 造人("wd", "外贸条线", "SALES", "director", "外贸");
+  内贸销售 = await 造人("ns", "内贸销售", "SALES", "sales", "内贸");
+  外贸销售 = await 造人("ws", "外贸销售", "SALES", "sales", "外贸");
+  没线销售 = await 造人("xs", "没线销售", "SALES", "sales", null);
+  await setSetting("business", { projectMode: true });
+  await setSetting(规则.按组织看客户.key, true);
+  invalidateSettingsCache();
+  忘掉企业版范围();
+});
+afterEach(() => { vi.unstubAllEnvs(); invalidateSettingsCache(); });
+
+/** 造一批覆盖各种判线分支的公海客户 */
+const 造一批 = async () => {
+  await 公海客户({ 标签: "内贸" });
+  await 公海客户({ 标签: "外贸" });
+  await 公海客户({ 标签: "暂不分配" });
+  await 公海客户({ 放的人: 外贸销售 });
+  await 公海客户({ 放的人: 内贸销售 });
+  await 公海客户({});
+  await 公海客户({ 标签: "外贸", 进组: 内贸销售 });
+  await 公海客户({ 标签: "内贸", 进组: 外贸销售 });
+};
+
+const 页 = (u: 人, sp: Parameters<typeof 读公海页>[1] = {}, page = 1, size = 20) => 以(u, () => 读公海页(u, sp, page, size));
+
+describe("SQL 判线与详情页那套逐位一致（别线公海客户们 对拍）", () => {
+  for (const [名, 取人] of [["内贸销管", () => 内贸销管], ["外贸条线", () => 外贸条线], ["内贸销售", () => 内贸销售], ["外贸销售", () => 外贸销售]] as const) {
+    it(`${名}：SQL 别线集 = 别线公海客户们`, async () => {
+      await 设开关(true);
+      await 造一批();
+      const u = 取人();
+      const 全 = (await prisma.customerPool.findMany({ select: { customerId: true } })).map((x) => x.customerId);
+      const 期望 = await 以(u, () => 别线公海客户们(u, 全));
+      const 切 = (await 以(u, () => 别线切分of(u)))!;
+      expect(切).not.toBeNull();
+      const q = 非别线SQL(切);
+      const 行 = await prisma.$queryRawUnsafe<{ id: string }[]>(`SELECT c.id AS id FROM "Customer" c WHERE c.id IN (SELECT value FROM json_each(?)) AND NOT ${q.sql}`, JSON.stringify(全), ...q.值);
+      expect(new Set(行.map((r) => r.id))).toEqual(期望);
+    });
+  }
+  it("不限线（系统管理员、没设业务线）、开关关着：不切", async () => {
+    await 设开关(true);
+    expect(await 以(系统管理员, () => 别线切分of(系统管理员))).toBeNull();
+    expect(await 以(没线销售, () => 别线切分of(没线销售))).toBeNull();
+    await 设开关(false);
+    expect(await 以(内贸销售, () => 别线切分of(内贸销售))).toBeNull();
+  });
+});
+
+describe("别线行只给名字、排在本线后、按名字固定顺序", () => {
+  it("内贸销售：本线行字段照旧，别线行只有编号 / 名字，没有进程 / 时间 / 原因 / 电话", async () => {
+    await 设开关(true);
+    await 造一批();
+    const d = await 页(内贸销售);
+    const 别 = d.行.filter((r) => r.别线);
+    const 本 = d.行.filter((r) => !r.别线);
+    expect(别.length).toBeGreaterThan(0);
+    expect(本.length).toBeGreaterThan(0);
+    // 别线都排在本线后面
+    expect(d.行.map((r) => !!r.别线)).toEqual([...本.map(() => false), ...别.map(() => true)]);
+    for (const r of 别) {
+      expect(r.客户名).toBeTruthy();
+      expect(r).toMatchObject({ 进程: null, 进程明细: null, 最后跟进: null, 入池时间: "", 创建时间: "", 入池原因: "—", 快捷: null, 项目名: null, 原负责人是我: false });
+      expect(r.有电话).toBeUndefined();
+      expect(r.号码不全).toBeUndefined();
+      expect(r.导入未沟通).toBeUndefined();
+    }
+    // 名字固定顺序
+    const 名们 = 别.map((r) => r.客户名!);
+    expect(名们).toEqual([...名们].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0)));
+    expect(d).toMatchObject({ 本线数: 本.length, 别线数: 别.length, 总数: 本.length + 别.length });
+  });
+
+  it("自己是组员的别线标签客户照显（本线段），不是别线", async () => {
+    await 设开关(true);
+    const 组员客户 = await 公海客户({ 标签: "外贸", 进组: 内贸销售 });
+    const d = await 页(内贸销售);
+    const r = d.行.find((x) => x.customerId === 组员客户.id)!;
+    expect(r.别线).toBeUndefined();
+    expect(r.入池时间).not.toBe("");
+  });
+
+  it("翻页不重不漏：每页 3 行，跨过本线 / 别线分界，拼起来 = 一页取全", async () => {
+    await 设开关(true);
+    await 造一批();
+    await 公海客户({ 标签: "外贸" });
+    await 公海客户({ 标签: "内贸" });
+    const 全 = await 页(内贸销售, {}, 1, 100);
+    const 拼: string[] = [];
+    const 页数 = Math.ceil(全.总数 / 3);
+    for (let i = 1; i <= 页数; i++) 拼.push(...(await 页(内贸销售, {}, i, 3)).行.map((r) => r.id));
+    expect(拼).toEqual(全.行.map((r) => r.id));
+    expect(new Set(拼).size).toBe(拼.length);
+  });
+
+  it("用了字段筛选 / 快捷 / 字段排序：别线整个不出；只按名字搜：别线照出名字", async () => {
+    await 设开关(true);
+    await 公海客户({ 名: "甲本线客户", 标签: "内贸", 跟进: true });
+    await 公海客户({ 名: "甲别线客户", 标签: "外贸" });
+    const 无 = await 页(内贸销售);
+    expect(无.行.some((r) => r.别线)).toBe(true);
+    for (const sp of [{ 属性: "线索池" }, { 快捷: "超时回收" }, { 排序: "follow" }, { 排序: "created-asc" }, { 跟进档: "7" }, { 号码不全: "1" }]) {
+      const d = await 页(内贸销售, sp);
+      expect(d.行.some((r) => r.别线), JSON.stringify(sp)).toBe(false);
+      expect(d.别线数).toBe(0);
+    }
+    const 搜 = await 页(内贸销售, { keyword: "甲" });
+    expect(搜.行.map((r) => [r.客户名, !!r.别线])).toEqual([["甲本线客户", false], ["甲别线客户", true]]);
+  });
+
+  it("按项目名搜不能让别线客户靠项目名露面", async () => {
+    await 设开关(true);
+    const c = await 公海客户({ 标签: "外贸" });
+    const 占位 = await 无负责人占位Id(prisma);
+    await prisma.project.create({ data: { name: "独特项目名QZX", customerId: c.id, ownerId: 占位, phase: "线索", node: "潜客培育" } });
+    expect((await 页(内贸销售, { keyword: "QZX" })).行).toHaveLength(0);
+    // 系统管理员（不限线）照旧搜得到
+    expect((await 页(系统管理员, { keyword: "QZX" })).行).toHaveLength(1);
+  });
+});
+
+describe("开关关着 / 不限线：输出逐字不变", () => {
+  it("开关关着：没有 本线数 / 别线数 / 别线 标记，行与改前一致；系统管理员开关开着也一样", async () => {
+    await 造一批();
+    await 设开关(false);
+    const 关 = await 页(内贸销售, {}, 1, 100);
+    expect(关).not.toHaveProperty("本线数");
+    expect(关).not.toHaveProperty("别线数");
+    expect(关.行.some((r) => "别线" in r)).toBe(false);
+    expect(关.总数).toBe(8);
+    const 关管 = await 页(系统管理员, {}, 1, 100);
+    await 设开关(true);
+    const 开管 = await 页(系统管理员, {}, 1, 100);
+    expect(JSON.stringify(开管)).toBe(JSON.stringify(关管));
+    const 开没线 = await 页(没线销售, {}, 1, 100);
+    expect(开没线).not.toHaveProperty("别线数");
+  });
+});
+
+describe("别线段走库里分页、走索引", () => {
+  it("查询计划：Customer 按主键 / 索引取，没有整表扫", async () => {
+    await 设开关(true);
+    await 造一批();
+    const 切 = (await 以(内贸销售, () => 别线切分of(内贸销售)))!;
+    const 筛: 客户行筛 = { 商机: [], 订单: [], 排掉: [], 显示历史导入: true, 别线: { ...切, 模式: "别线" } };
+    for (const q of [取别线一段SQL(筛, 0, 20), 别线数SQL(筛)]) {
+      const 计划 = (await prisma.$queryRawUnsafe<{ detail: string }[]>(`EXPLAIN QUERY PLAN ${q.sql}`, ...q.值)).map((r) => r.detail);
+      const 主 = 计划.filter((x) => /\b(SCAN|SEARCH) c\b/.test(x) || /\b(SCAN|SEARCH) Customer\b/.test(x));
+      expect(主.length, 计划.join("\n")).toBeGreaterThan(0);
+      for (const x of 主) expect(x, 计划.join("\n")).toMatch(/SEARCH .* USING (INTEGER )?PRIMARY KEY|SEARCH .* USING (COVERING )?INDEX/);
+    }
+    const 组织 = await 权限组织();
+    expect(组织).not.toBeNull();
+  });
+});

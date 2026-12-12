@@ -16,6 +16,8 @@
 import { 自动理由 } from "@/lib/pool";
 import { 名整号SQL, 是号码名SQL } from "@/lib/pool-phone-mask";
 import type { 跟进范围 } from "./pool-follow-filter";
+import type { 业务线 } from "@/lib/sync/dept-policy";
+import { 三种业务线 } from "./assign-line";
 import { 离职理由们, 多次退回起, 快捷们, type 快捷, type 公海属性 } from "./unified-pool";
 
 /** SQL 字符串字面（只给代码里的常量用；用户输入一律走参数） */
@@ -68,7 +70,29 @@ export const 被隐藏SQL = `(c.id IN (SELECT q."customerId" FROM "Project" q IN
 export const 被隐藏逐位SQL = `(EXISTS (SELECT 1 FROM "Project" q WHERE q."customerId" = c.id AND q."deletedAt" IS NULL AND q."historyHideAt" IS NOT NULL)
   AND NOT EXISTS (SELECT 1 FROM "Project" q WHERE q."customerId" = c.id AND q."deletedAt" IS NULL AND (q."historyHideAt" IS NULL OR q."pooledAt" IS NULL OR q."pooledAt" > q."historyHideAt" OR c."lastFollowAt" > q."historyHideAt")))`;
 
+/**
+ * 「公海按业务线」开着、这个人限在某条线时的本线 / 别线切分（1212A-64）。判法逐条对着 pool-line-view.ts 别线公海客户们（Prisma 条件 客户属线条件 / 客户说不清线 / 自己负责 / 组员的客户），
+ * 写成 SQL 让别线段也在库里分页、不把名单拉进内存（tests/ent-pool-by-line-list.test.ts 拿 别线公海客户们 逐位对拍）。
+ * 模式「本线」= 非别线（现有各组数、页签、快捷都只数这一段），「别线」= 只给名字的那一段
+ */
+export type 别线切分 = { 模式: "本线" | "别线"; 线: 业务线; 外贸们: readonly string[]; 我: string };
+
+/** 非别线（本线 / 说不清线 / 自己负责 / 自己是组员）的 SQL。bizLine 一律 COALESCE，免得 NULL 让 NOT 整句变 NULL */
+export function 非别线SQL(b: Pick<别线切分, "线" | "外贸们" | "我">): { sql: string; 值: unknown[] } {
+  const 外 = JSON.stringify([...b.外贸们]);
+  const 未填 = `(c."bizLine" IS NULL OR c."bizLine" NOT IN (${三种业务线.map(字面).join(", ")}))`;
+  const 曾属外贸 = `EXISTS (SELECT 1 FROM "CustomerOwnerLog" o WHERE o."customerId" = c.id AND o."kind" = 'pool-release' AND o."fromOwnerId" IN (SELECT value FROM json_each(?)))`;
+  const 没进过 = `NOT EXISTS (SELECT 1 FROM "CustomerOwnerLog" o WHERE o."customerId" = c.id AND o."kind" = 'pool-release')`;
+  const 本线 = b.线 === "外贸"
+    ? { sql: `(COALESCE(c."bizLine", '') = ? OR (${未填} AND c."salesOwnerId" IN (SELECT value FROM json_each(?))) OR (${未填} AND ${曾属外贸}))`, 值: [b.线, 外, 外] }
+    : { sql: `(COALESCE(c."bizLine", '') = ? OR (${未填} AND c."salesOwnerId" NOT IN (SELECT value FROM json_each(?)) AND NOT ${曾属外贸}))`, 值: [b.线, 外, 外] };
+  const 组员 = `EXISTS (SELECT 1 FROM "Project" q JOIN "ProjectMember" m ON m."projectId" = q.id WHERE q."customerId" = c.id AND q."deletedAt" IS NULL AND m."userId" = ? AND m."inviteStatus" = 'JOINED')`;
+  return { sql: `(${本线.sql} OR (${未填} AND ${没进过}) OR c."salesOwnerId" = ? OR ${组员})`, 值: [...本线.值, b.我, b.我] };
+}
+
 export type 客户行筛 = {
+  /** 本线 / 别线切分（1212A-64）：没给 = 不切（开关关着、不限线的人），SQL 与以前逐字一样 */
+  别线?: 别线切分;
   /** 显示历史导入（hist=1）：默认不带 = 隐藏被隐藏的客户；带不带关键词都一样（E-829），开了才含 */
   显示历史导入?: boolean;
   /** 属性名单：商机池、订单池的客户 id（其余线索池） */
@@ -117,6 +141,11 @@ function 底(筛: 客户行筛, 从名单?: "名单" | "两个名单", 逐位?: 
   if (筛.排掉.length) {
     段.push(`c.id NOT IN (SELECT value FROM json_each(?))`);
     值.push(JSON.stringify(筛.排掉));
+  }
+  if (筛.别线) {
+    const x = 非别线SQL(筛.别线);
+    段.push(筛.别线.模式 === "本线" ? x.sql : `NOT ${x.sql}`);
+    值.push(...x.值);
   }
   const 词们 = 筛.词 ?? [];
   // 从哪个词的名单出发：有索引式的词里挑最长的（三字索引上越长越窄）；从名单数（拆开数）时不挑
@@ -291,6 +320,18 @@ export function 取一段SQL(筛: 客户行筛, 选: { 属性?: 公海属性 | "
   const 序 = 排序基 === "pooled" ? `p."at" ${向}, p."customerId" ASC` : `${升 ? `(${键} IS NULL), ` : ""}${键} ${向}, c.id ASC`;
   值.push(选.取几, 选.跳过);
   return { sql: `SELECT c.id AS id, ${键} AS k ${d.sql}${加.join("")} ORDER BY ${序} LIMIT ? OFFSET ?`, 值 };
+}
+
+/** 别线段的人数（关键词照筛，别的筛选不带——用了字段筛选别线整段不出，调用方不会来问） */
+export function 别线数SQL(筛: 客户行筛): { sql: string; 值: unknown[] } {
+  const d = 底({ ...筛, 别线: 筛.别线 && { ...筛.别线, 模式: "别线" } }, undefined, true);
+  return { sql: `SELECT COUNT(*) AS n ${d.sql}`, 值: d.值 };
+}
+
+/** 别线段按名字固定顺序（同名按 id）取一段：只回 id、名字、简称、编号，别的列一概不取 */
+export function 取别线一段SQL(筛: 客户行筛, 跳过: number, 取几: number): { sql: string; 值: unknown[] } {
+  const d = 底({ ...筛, 别线: 筛.别线 && { ...筛.别线, 模式: "别线" } }, undefined, true);
+  return { sql: `SELECT c.id AS id, c."name" AS name, c."shortName" AS shortName, c."customerNo" AS customerNo ${d.sql} ORDER BY c."name" ASC, c.id ASC LIMIT ? OFFSET ?`, 值: [...d.值, 取几, 跳过] };
 }
 
 /** 库里回的时间（整数毫秒；万一是文本也认）→ 毫秒，空 = 负无穷（同 筛排 的 时） */

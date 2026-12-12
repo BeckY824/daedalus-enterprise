@@ -94,6 +94,9 @@ type Props = {
   能分配: boolean;
   /** 不是我这条业务线的行（「c:客户 id」/「p:项目 id」，P-公海-07）：不摆分配、标无效、恢复；批量里混了服务端整批拦 */
   别线ids?: string[];
+  /** 公海按业务线开着且限线时才有（1212A-64）：本线几位、别线几位（只显示名称）；没给 = 不分 */
+  本线数?: number;
+  别线数?: number;
   /** 分配给谁（能分配时才有） */
   users: 可选成员[];
   /** 选人框用（P-界面-43）：每位候选的部门（空 = 没分部门）、当前持有 / 上限（上限没开或不限 = null） */
@@ -186,7 +189,7 @@ function ResultNote({ 文案, 没领到, 关 }: { 文案: string; 没领到: 没
   );
 }
 
-export default function PoolView({ 行, 总数, 分项, 当前页, pageSize, 快捷数, 属性数, 截断, 库里有, 隐藏历史数, filters, 渠道筛选项, 能标无效, 能恢复, 能分配, 别线ids = [], users, 候选信息 = {}, 无效原因选项 = [], 转走预览, 持有, 只读 = false, 三态开 = false, 号码不全数 = null, 能看小标 = false, 能看退回记录 = false }: Props) {
+export default function PoolView({ 行, 总数, 分项, 当前页, pageSize, 快捷数, 属性数, 截断, 库里有, 隐藏历史数, filters, 渠道筛选项, 能标无效, 能恢复, 能分配, 别线ids = [], 本线数, 别线数, users, 候选信息 = {}, 无效原因选项 = [], 转走预览, 持有, 只读 = false, 三态开 = false, 号码不全数 = null, 能看小标 = false, 能看退回记录 = false }: Props) {
   const 别线 = new Set(别线ids);
   const router = useRouter();
   /*
@@ -765,7 +768,7 @@ export default function PoolView({ 行, 总数, 分项, 当前页, pageSize, 快
   }
 
   /** 入池原因那一格：退回原因（M-公海-09）；标了无效的前面多一个红标，原因照旧写（无效是入池方式，不是原因） */
-  const 原因格 = (r: 公海行): ReactNode => (
+  const 原因格 = (r: 公海行): ReactNode => r.别线 ? <span className="muted">—</span> : (
     // 胶囊整颗放得下才摆，原因文字在后面整段省略（悬停看全文）：不再把胶囊截成半个字（UI-1208g 一）
     <span className="pool-why-cell" title={`${能看小标 && r.导入未沟通 ? `${导入未沟通小标}。` : ""}${r.类 === "无效" ? `无效客户：${r.入池原因}` : r.入池原因}`}>
       {r.类 === "无效" && <Tag color="red">无效</Tag>}
@@ -789,6 +792,8 @@ export default function PoolView({ 行, 总数, 分项, 当前页, pageSize, 快
 
   /** 操作那一格：客户池并成一行的是「展开 N 个 / 收起」，别的是领取 / 恢复 + ⋯（确认条在行下），领不了的短原因写在下面 */
   const 操作格 = (r: 公海行): ReactNode => {
+    // 别线行（公海按业务线）：不摆领取 / 分配 / 标无效，只留一个「—」
+    if (r.别线) return <span className="muted">—</span>;
     if (r.子) {
       const 开 = 展开的.includes(r.id);
       return (
@@ -847,7 +852,7 @@ export default function PoolView({ 行, 总数, 分项, 当前页, pageSize, 快
     },
     ...(filters.attr ? [] : [{
       title: "公海属性", key: "属性", width: 窄 ? 104 : 108, /* 列头字 ≈53（苹方 / 雅黑实测）+ 左 32（紧挨勾选列的渐隐留白 24+8）+ 右 8 + 真页多出的 6 + 余量；97 在 3703 仍被截，这两列不排序故无排序图标区 */ 常驻: true,
-      render: (_: unknown, r: 公海行) => <Tag className="pool-attr">{r.属性}</Tag>,
+      render: (_: unknown, r: 公海行) => r.别线 ? <span className="muted">—</span> : <Tag className="pool-attr">{r.属性}</Tag>,
     }]),
     {
       title: "项目名称", key: "项目", width: 窄 ? 68 : 宽档 ? 100 : 88,
@@ -1104,15 +1109,16 @@ export default function PoolView({ 行, 总数, 分项, 当前页, pageSize, 快
             </div>
           : <div className="list-none">{没对上话}</div>}
         筛选={筛选}
-        汇总={结果 || 截断 || 回收站只读 ? (
+        汇总={结果 || 截断 || 回收站只读 || 别线数 !== undefined ? (
           <>
+            {别线数 !== undefined && <div className="muted pool-line-split" data-testid="pool-line-split">本线 {数(本线数 ?? 0)} 位，另有别线 {数(别线数)} 位只显示名称</div>}
             {回收站只读 && <div className="pool-note pool-bin-tip" role="note">{回收站只读提示}</div>}
             {结果 && <ResultNote 文案={结果.文案} 没领到={结果.没领到} 关={() => set结果(null)} />}
             {/* G2：13 号灰字、写数 */}
             {截断 && <div className="muted pool-cut">公海里太多了，这里只列最近入池的 {数(总数)} 条；更早的请用搜索找</div>}
           </>
         ) : undefined}
-        不可勾={回收站态 ? (r) => !可恢复(r) : undefined}
+        不可勾={回收站态 ? (r) => !可恢复(r) || !!r.别线 : 别线数 !== undefined ? (r) => !!r.别线 : undefined}
         批量={回收站态 ? (能恢复 ? 恢复批量条 : undefined) : 只读 ? undefined : (选中, 清空, 选中行) => {
           const 键 = 选中.join(",");
           // 原型 pool.batch：选择条原地变确认，写清后果；确认后清掉勾选、顶部撤销条
