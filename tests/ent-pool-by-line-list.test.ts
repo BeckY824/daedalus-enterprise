@@ -45,7 +45,7 @@ const 公海客户 = async (o: { 名?: string; 标签?: string | null; 放的人
   await prisma.customerPool.create({ data: { customerId: c.id, reason: "手动", userId: o.放的人?.id ?? null } });
   if (o.放的人) await prisma.customerOwnerLog.create({ data: { customerId: c.id, userId: o.放的人.id, fromOwnerId: o.放的人.id, toOwnerId: 占位, kind: "pool-release", at: new Date(Date.now() - 100 * 86400_000) } });
   if (o.进组) {
-    const p = await prisma.project.create({ data: { name: `项目${序号}`, customerId: c.id, ownerId: 占位, phase: "线索", node: "潜客培育" } });
+    const p = await prisma.project.create({ data: { name: `项目${序号}`, customerId: c.id, ownerId: "", creatorId: 占位 } });
     await prisma.projectMember.create({ data: { projectId: p.id, userId: o.进组.id, inviteStatus: "JOINED" } });
   }
   return c;
@@ -172,7 +172,7 @@ describe("别线行只给名字、排在本线后、按名字固定顺序", () =
     await 设开关(true);
     const c = await 公海客户({ 标签: "外贸" });
     const 占位 = await 无负责人占位Id(prisma);
-    await prisma.project.create({ data: { name: "独特项目名QZX", customerId: c.id, ownerId: 占位, phase: "线索", node: "潜客培育" } });
+    await prisma.project.create({ data: { name: "独特项目名QZX", customerId: c.id, ownerId: "", creatorId: 占位 } });
     expect((await 页(内贸销售, { keyword: "QZX" })).行).toHaveLength(0);
     // 系统管理员（不限线）照旧搜得到
     expect((await 页(系统管理员, { keyword: "QZX" })).行).toHaveLength(1);
