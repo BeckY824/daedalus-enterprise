@@ -40,11 +40,17 @@ import { 显示节点名 } from "@/lib/project/stage-dict";
 import { 是历史分析, 是仅记录用 } from "@/lib/project/system-created";
 import { 带已加入, 权限项目选 } from "@/lib/enterprise/permissions";
 import { 权限组织 } from "@/lib/enterprise/org";
-import { 原负责人回避, 回避豁免, 创建人只读看带豁免 } from "@/lib/project/pool-owner";
+import { 原负责人回避, 回避豁免, 创建人只读看带豁免, 项目回避人含老数据 } from "@/lib/project/pool-owner";
 import { 项目页去向 } from "@/app/(app)/projects/[id]/load";
 import { 计量回执, 计量调用, 取预估点数 } from "@/lib/enterprise/credit-meter";
 import type { 授权状态 } from "@/lib/license";
 import { 资料不够话 } from "@/lib/ai-card-entry";
+import { 过花钱闸 } from "@/lib/enterprise/ai-card-gate";
+import { 别线公海只读 } from "@/lib/enterprise/pool-line-view";
+import { 字段权限of } from "@/lib/enterprise/field-perm";
+import { 滤同事项目计划 } from "@/lib/enterprise/plan-owner-view";
+import { 项目金额遮 } from "@/lib/project/amount-mask";
+import { 抹金额 } from "@/lib/ai-card-money";
 
 export type 战前速览 = {
   一句话现状: string;
@@ -175,7 +181,7 @@ const 在途请求号 = new Map<string, { 号: string; 数: number }>();
  * 计量：计量模式（点数）下冻结 / 结算一笔「ai-prebrief」，带请求号防连点扣两笔；非计量（c2 现状）不碰账本；点数不足等错转成 { ok:false, error }。
  * `授权状态` 只给测试注入，生产不传。
  */
-export async function 生成战前速览(input: 战前速览入参, userId: string, 选项: { 授权状态?: 授权状态 } = {}): Promise<战前速览回执> {
+export async function 生成战前速览(input: 战前速览入参, userId: string, 选项: { 授权状态?: 授权状态; 现在?: Date } = {}): Promise<战前速览回执> {
   // 新功能开着("prebrief") 关着（含非企业版）直接拒，放在计量之前：被拒时不冻结、不结算、账本 0 行
   if (!新功能开着("prebrief")) return { ok: false, error: "该功能暂未开放" };
   const 客户id = typeof input?.customerId === "string" ? input.customerId.trim() : "";
@@ -195,6 +201,19 @@ export async function 生成战前速览(input: 战前速览入参, userId: stri
     在途.数 += 1;
   }
   const 请求号 = 外部号 ?? 在途!.号;
+  // 花钱的闸（放在计量之前，同复盘卡共用 lib/enterprise/ai-card-gate.ts）：同一个人 + 项目 + 种在途去重；每人每日次数（非计量模式也生效）
+  let 放闸: (() => Promise<void>) | null = null;
+  try {
+    const 闸 = await 过花钱闸(userId, "速览", 项目id || 客户id, 选项.现在);
+    if (!闸.ok) {
+      if (在途) { 在途.数 -= 1; if (在途.数 <= 0 && 在途请求号.get(在途键) === 在途) 在途请求号.delete(在途键); }
+      return { ok: false, error: 闸.error };
+    }
+    放闸 = 闸.放;
+  } catch (e) {
+    if (在途) { 在途.数 -= 1; if (在途.数 <= 0 && 在途请求号.get(在途键) === 在途) 在途请求号.delete(在途键); }
+    throw e;
+  }
   try {
     return await 计量回执(
       计量调用(
@@ -210,6 +229,7 @@ export async function 生成战前速览(input: 战前速览入参, userId: stri
       ),
     );
   } finally {
+    await 放闸?.();
     if (在途) {
       在途.数 -= 1;
       if (在途.数 <= 0 && 在途请求号.get(在途键) === 在途) 在途请求号.delete(在途键);
@@ -244,16 +264,21 @@ async function 生成(客户id: string, 项目id: string, userId: string): Promi
     const 去 = await 项目页去向(会话人, 项目本体.id);
     if (去.种 !== "客户页" && 去.种 !== "留") return { ok: false, error: 拒话 };
     if (项目本体.pooledAt && 原负责人回避()) {
-      const 放 = await 看全部(() => prisma.projectNodeLog.findFirst({ where: { projectId: 项目本体.id, kind: "pool-release" }, orderBy: { at: "desc" }, select: { fromOwnerId: true } }));
-      const 上一任 = 放?.fromOwnerId ?? (项目本体.ownerId || null);
+      // 与项目详情页 / 复盘卡同一取法：Project.poolPrevOwnerId，带 90 天冷却（满 90 天原负责人不再回避），空列老数据退回 ownerId
+      const 上一任 = await 项目回避人含老数据(prisma, 项目本体);
       if (我.id === 上一任 && !(await 回避豁免(我))) return { ok: false, error: 拒话 };
     }
     // 创建人只读（P-看-21，与复盘卡同口径）：项目分给销售后的创建人（市场）进不了项目详情；速览带联系人和沟通摘要，同样不给
     const 权限行 = await prisma.project.findUnique({ where: { id: 项目本体.id }, select: 权限项目选 });
     if (!权限行) return { ok: false, error: 拒话 };
     if (await 创建人只读看带豁免(prisma, 会话人, 带已加入({ ...权限行, id: 项目本体.id }), await 权限组织())) return { ok: false, error: 拒话 };
+    // E-1266：金额被遮的人（公海里的、下级建别人负责的，市场管理 / 渠道运营）：沟通原文里的钱数送模型前抹掉
+    金额遮 = 项目金额遮(会话人, await 权限组织(), { ownerId: 权限行.ownerId, creatorId: 权限行.creatorId, pooledAt: 权限行.pooledAt, 已加入: 带已加入({ ...权限行, id: 项目本体.id }).已加入 });
   }
   const cid = 项目本体?.customerId ?? 客户id;
+  // 别线公海客户（公海按业务线开着）：只给名，不读记录、不进速览；同客户页 ai.ts，放在取数和花钱之前
+  if (await 别线公海只读(会话人, cid)) return { ok: false, error: 拒话 };
+  let 金额遮 = false;
 
   const 可见跟进 = await 客户跟进可见条件(我, cid);
   // 只因创建人身份看得到的客户（E-602，同 P-看-21）：别人记的沟通不给、名下项目不列（同客户页沟通汇总），只留本人记的
@@ -271,7 +296,7 @@ async function 生成(客户id: string, 项目id: string, userId: string): Promi
       // 只取姓名和职位：不取 phone / wechat / email / contactMethods
       contacts: { select: { id: true, name: true, position: true, isPrimary: true }, orderBy: [{ isPrimary: "desc" }, { createdAt: "asc" }] },
       tasks: { where: { done: false }, select: { title: true, dueAt: true, dueOn: true }, orderBy: { dueAt: { sort: "asc", nulls: "last" } }, take: 10 },
-      plans: { where: { done: false }, select: { subject: true, plannedAt: true, plannedOn: true, method: true } },
+      plans: { where: { done: false }, select: { subject: true, plannedAt: true, plannedOn: true, method: true, ownerId: true, projectId: true } },
       followUps: {
         where: { AND: [...(可见跟进 ? [可见跟进] : []), ...(仅创建 ? [{ ownerId: 我.id } as Prisma.FollowUpWhereInput] : []), ...(项目线 ? [{ OR: 项目线 } as Prisma.FollowUpWhereInput] : [])] },
         orderBy: { occurredAt: "desc" },
@@ -309,9 +334,12 @@ async function 生成(客户id: string, 项目id: string, userId: string): Promi
       const 权限行们 = await 分段查(ids, (段) => prisma.project.findMany({ where: { id: { in: 段 } }, select: { id: true, ...权限项目选 } }));
       const 组织 = await 权限组织();
       for (const r of 权限行们) if (await 创建人只读看带豁免(prisma, 会话人, 带已加入(r), 组织)) 挡掉项目.add(r.id);
+      for (const r of 权限行们) if (项目金额遮(会话人, 组织, { ownerId: r.ownerId, creatorId: r.creatorId, pooledAt: r.pooledAt, 已加入: 带已加入(r).已加入 })) 金额遮 = true;
     }
     展示项目 = 初筛.filter((p) => !挡掉项目.has(p.id)).slice(0, 项目最多);
   }
+  // 痛点标注设成「藏」的人，痛点不进提示词（同项目详情 load.ts）
+  const 痛点藏 = (await 字段权限of(我.id))("痛点标注") === "藏";
   const 后售们 = 展示项目.length ? await 后售项目们(展示项目.map((p) => ({ ...p, customerId: customer.id }))) : new Set<string>();
   const 字典 = 字典of(企业);
   const 项目们 = 展示项目.map((p) => 本套位置(p, 字典)).map((p) => ({ ...p, 节点显示: 显示节点名(p.node, 后售们.has(p.id), 字典) }));
@@ -329,7 +357,9 @@ async function 生成(客户id: string, 项目id: string, userId: string): Promi
 
   if (!customer.followUps.some((f) => !(f.projectNode && 挡掉项目.has(f.projectNode.projectId))) && !项目们.length) return { ok: false, error: 资料不够话.速览 };
 
-  const followUps = customer.followUps.filter((f) => !(f.projectNode && 挡掉项目.has(f.projectNode.projectId))).map((f) => ({ ...f, title: 净(f.title), content: 净(f.content), source: f.source ? { ...f.source, text: 净(f.source.text) } : f.source }));
+  // 沟通原文里的钱数：金额被遮的人先抹掉再送模型（没被遮的不变）
+  const 钱 = <T extends string | null | undefined>(x: T): T => (金额遮 ? 抹金额(x) : x);
+  const followUps = customer.followUps.filter((f) => !(f.projectNode && 挡掉项目.has(f.projectNode.projectId))).map((f) => ({ ...f, title: 净(钱(f.title)), content: 净(钱(f.content)), source: f.source ? { ...f.source, text: 净(钱(f.source.text)) } : f.source }));
   const 编号表 = new Map<number, string>(followUps.map((f, i) => [i + 1, f.id]));
   const timeline = followUps.length ? formatTimeline(followUps, { numbered: true }) : "（还没有沟通记录）";
 
@@ -368,7 +398,7 @@ async function 生成(客户id: string, 项目id: string, userId: string): Promi
             p.pooledAt ? "  在公海" : null,
             `  上次承诺 / 下一步：${p.nextStepText ? 净(p.nextStepText) : "（没记）"}${p.nextStepAt ? `，约定 ${dayjs(p.nextStepAt).format("YYYY-MM-DD")}` : ""}`,
             p.expectedDealAt ? `  预计成交：${dayjs(p.expectedDealAt).format("YYYY-MM-DD")}` : null,
-            p.painPoints ? `  痛点：${净(p.painPoints).slice(0, 200)}` : null,
+            p.painPoints && !痛点藏 ? `  痛点：${净(p.painPoints).slice(0, 200)}` : null,
             主 ? `  主联系人：${人名(主)}` : null,
             角.length ? `  关键联系人角色：${角.join("；")}` : null,
           ]
@@ -382,7 +412,10 @@ async function 生成(客户id: string, 项目id: string, userId: string): Promi
   const 待办块 = customer.tasks.length
     ? customer.tasks.map((t) => `- ${净(t.title)}${t.dueAt ? `（截止 ${dayjs(scheduleValue(t.dueAt, t.dueOn)).format(t.dueOn ? "MM-DD" : "MM-DD HH:mm")}）` : ""}`).join("\n")
     : "（无）";
-  const 计划 = earliestScheduled(customer.plans, (p) => scheduleOrder(p.plannedAt, p.plannedOn), 1)[0];
+  // 下次计划：只限本项目（或按客户进入时展示的那几个）和没挂项目的，再过「滤同事项目计划」（同客户页）：同客户别的项目、同事项目上的计划不混进来
+  const 本次项目ids = new Set(展示项目.map((p) => p.id));
+  const 限项目计划 = customer.plans.filter((x) => x.projectId == null || 本次项目ids.has(x.projectId));
+  const 计划 = earliestScheduled(滤同事项目计划(限项目计划, 本次项目ids, 我.id, false).留下, (p) => scheduleOrder(p.plannedAt, p.plannedOn), 1)[0];
 
   const prompt = `现在时间：${现在带周几()}
 你要为销售生成见${b.customer}或打电话前的「战前速览」，让他一分钟内看明白现状、该问什么。
@@ -416,11 +449,11 @@ ${timeline}
   "依据记录ids": [上面时间线里你实际引用的 [编号] 数字，如 [1, 3]]
 }
 
-规则：只基于上面提供的内容，禁止编造；没有依据的字段宁可给空数组；用口语化中文；不要输出任何电话、邮箱、微信号等联系方式（上面也没有给）。`;
+规则：只基于上面提供的内容，禁止编造；不要复述沟通记录里出现的任何钱数（报价、定金、合同额等）；没有依据的字段宁可给空数组；用口语化中文；不要输出任何电话、邮箱、微信号等联系方式（上面也没有给）。`;
 
   let raw: unknown;
   try {
-    raw = await chatJSON(prompt, { timeoutMs: 120_000, feature: "prebrief" });
+    raw = await chatJSON(prompt, { timeoutMs: 120_000, 不重发: true, feature: "prebrief" });
   } catch (e) {
     return { ok: false, error: e instanceof Error ? e.message : "战前速览生成失败，请稍后重试" };
   }

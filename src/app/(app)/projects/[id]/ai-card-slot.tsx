@@ -3,6 +3,7 @@ import AiCardEntry from "./AiCardEntry";
 import type { AI卡入口 } from "@/lib/ai-card-entry";
 import { 号码型名打码 } from "@/lib/pool-phone-mask";
 import { 新功能开着 } from "@/lib/capability";
+import { requireUser } from "@/lib/auth";
 import { 正在切换视图 } from "@/lib/enterprise/view-as";
 
 /**
@@ -18,5 +19,6 @@ export async function AI卡钮of(入口: AI卡入口 | null | undefined, p: { id
   if (!复盘 && !速览) return null;
   if (await 正在切换视图()) return null;
   const 种 = 复盘 ? "复盘" : "速览";
-  return <AiCardEntry key={`${种}:${p.id}`} 种={种} projectId={p.id} 项目名={p.客户在公海 ? 号码型名打码(p.name) : p.name} />;
+  const me = await requireUser(); // 「上次结果」的键带用户 id：同一标签页换人登录不串（1213A 审后修）
+  return <AiCardEntry key={`${me.id}:${种}:${p.id}`} 种={种} 用户id={me.id} projectId={p.id} 项目名={p.客户在公海 ? 号码型名打码(p.name) : p.name} />;
 }

@@ -2,6 +2,7 @@
 
 import { requireUser } from "@/lib/auth";
 import { 新功能开着 } from "@/lib/capability";
+import { 视图外部拒 } from "@/lib/enterprise/view-as";
 import { 生成项目复盘卡, type 复盘结果 } from "@/lib/project/review-card";
 
 /**
@@ -12,5 +13,8 @@ import { 生成项目复盘卡, type 复盘结果 } from "@/lib/project/review-c
 export async function 项目复盘卡Action(projectId: string): Promise<复盘结果> {
   const me = await requireUser();
   if (!新功能开着("review-card")) return { ok: false, error: "项目复盘卡暂未开通" };
+  // 切换视图期间不花钱调模型（同战前速览）
+  const 拒 = await 视图外部拒();
+  if (拒) return 拒;
   return 生成项目复盘卡(String(projectId ?? ""), me.id);
 }

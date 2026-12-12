@@ -32,6 +32,7 @@
 .aicard-name { display: flex; min-width: 0; margin-bottom: 12px; color: var(--text-muted); font-size: var(--fs-note); }
 .aicard-name-t { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .aicard-body { overflow-wrap: anywhere; display: flex; flex-direction: column; align-items: flex-start; gap: 12px; min-width: 0; max-height: min(60vh, 520px); overflow-y: auto; }
+.aicard-live:focus { outline: none; }
 .aicard-msg { width: 100%; box-sizing: border-box; padding: 8px 12px; border-radius: var(--r-ctl); background: var(--hover); color: var(--ink); line-height: 1.6; }
 .aicard-msg.is-warn { border-inline-start: 3px solid var(--text-muted); }
 .aicard-sec { width: 100%; min-width: 0; }

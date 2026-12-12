@@ -16,18 +16,28 @@ export const 资料不够话: Record<AI卡种, string> = {
 
 export const AI卡说明 = "AI 生成，仅供参考；点「生成」才会调用 AI，每次生成都会计入用量。";
 export const 默认失败话 = "AI 这次没有生成成功，请稍后重试";
+/** 每人每天（北京自然日）两个动作合计最多生成几次：复盘卡和战前速览共用这一处常量，计量模式、非计量模式都生效 */
+export const 每人每日次数 = 20;
+export const 次数用完话 = "今天的次数用完了，明天再试";
+/** 同一个人对同一个项目同一种卡还在生成中（服务端在途去重回的话；两个动作各一句，都带「正在生成中」） */
+export const 在生成中话: Record<AI卡种, string> = { 复盘: "这个项目的复盘正在生成中，请稍候", 速览: "战前速览正在生成中，请稍候" };
+export function 是生成中(error: string | null | undefined): boolean {
+  return typeof error === "string" && /正在生成中/.test(error);
+}
+/** 模型 / 供应商的名字不摆到界面上（失败话来自底层报错，可能夹着模型名） */
+const 模型名正则 = /deepseek|gpt[-\w.]*|claude|qwen|glm|gemini|llama|moonshot|kimi|ernie|doubao|mistral|sonnet|opus|haiku|openai|anthropic/i;
 
 /**
  * 两个入口摆不摆：
  *  - 复盘卡：项目已结束（成交 / 丢单等有结局的），能看沟通（露沟通判，与动作同口径），非创建人只读；
- *  - 战前速览：项目进行中，客户内容看得到；
+ *  - 战前速览：项目进行中，客户真看得到（客户在我看得到的名单里，不是「只负责项目」靠项目露出来的）且客户资料露出来（非别线公海客户）——动作取数用限定过的 prisma 查客户，看不到客户就拒，入口要和它一致；
  *  - 都要求企业版、对应功能开关显式开着、不在「切换视图」预览里（动作会拒）。
  */
-export function 算AI卡入口(a: { 企业: boolean; 复盘开: boolean; 速览开: boolean; 创建只读: boolean; 露: boolean; 露沟通: boolean; 已结束: boolean; 切换视图中: boolean }): AI卡入口 {
+export function 算AI卡入口(a: { 企业: boolean; 复盘开: boolean; 速览开: boolean; 创建只读: boolean; 速览可看: boolean; 露沟通: boolean; 已结束: boolean; 切换视图中: boolean }): AI卡入口 {
   const 基 = a.企业 && !a.创建只读 && !a.切换视图中;
   return {
     复盘: 基 && a.复盘开 && a.已结束 && a.露沟通,
-    速览: 基 && a.速览开 && !a.已结束 && a.露,
+    速览: 基 && a.速览开 && !a.已结束 && a.速览可看,
   };
 }
 
@@ -38,5 +48,5 @@ export function 是资料不够(种: AI卡种, error: string | null | undefined)
 /** 失败话给人看：中文原句照用；没有中文（英文报错、内部码）或空的，换成统一一句，不把内部码摆到界面 */
 export function 友好错误话(error: string | null | undefined): string {
   const s = typeof error === "string" ? error.trim() : "";
-  return /[一-鿿]/.test(s) ? s : 默认失败话;
+  return /[一-鿿]/.test(s) && !模型名正则.test(s) ? s : 默认失败话;
 }

@@ -86,6 +86,7 @@ beforeEach(async () => {
   mocks.回 = { 结论: "价格是主要阻力", 关键节点: [`${今.横} 进入明确需求，报价 1500000 元`], 卡点: ["客户嫌价格高"], 下次可以怎么做: ["带案例对比报价"], 依据记录ids: ["F1", "N1", "Z99"] };
 });
 afterEach(async () => {
+  await prisma.setting.deleteMany({ where: { key: { startsWith: "ai-card-" } } }); // 花钱闸的在途 / 每日次数记在 Setting 里，每条用例清空
   还原授权();
   还原开关();
   vi.useRealTimers();
@@ -593,5 +594,28 @@ describe("开通授权门（lib 函数与 server action 双重把关）", () => 
     vi.stubEnv("CRM_ENTERPRISE", "0");
     mocks.当前人 = 甲; mocks.授权 = 有效();
     expect((await 项目复盘卡Action(项目id)).ok).toBe(false);
+  });
+});
+
+describe("1213A 审后修：花钱闸、不复述钱数", () => {
+  it("提示词写明不要复述沟通里的钱数", async () => {
+    mocks.授权 = 开通不计量();
+    expect((await 生成项目复盘卡(项目id, 甲, new Date(基准))).ok).toBe(true);
+    expect(mocks.提示们[0]).toContain("不要复述沟通记录里出现的任何钱数");
+  });
+  it("同一人同项目同时点两次（双标签页）只调 1 次模型，另一个回「正在生成中」", async () => {
+    mocks.授权 = 开通不计量();
+    const rs = await Promise.all([生成项目复盘卡(项目id, 甲, new Date(基准)), 生成项目复盘卡(项目id, 甲, new Date(基准))]);
+    expect(mocks.提示们).toHaveLength(1);
+    expect(rs.filter((r) => r.ok)).toHaveLength(1);
+    const 另 = rs.find((r) => !r.ok);
+    expect(另 && !另.ok && 另.error).toContain("正在生成中");
+  });
+  it("每人每日 20 次（非计量也生效）：第 21 次拒「今天的次数用完了，明天再试」；次日重新计", async () => {
+    mocks.授权 = 开通不计量();
+    for (let i = 0; i < 20; i++) expect((await 生成项目复盘卡(项目id, 甲, new Date(基准))).ok).toBe(true);
+    expect(await 生成项目复盘卡(项目id, 甲, new Date(基准))).toEqual({ ok: false, error: "今天的次数用完了，明天再试" });
+    expect(mocks.提示们).toHaveLength(20);
+    expect((await 生成项目复盘卡(项目id, 甲, new Date(基准 + 86400e3))).ok).toBe(true);
   });
 });

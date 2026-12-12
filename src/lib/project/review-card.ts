@@ -28,6 +28,9 @@ import { 项目页去向 } from "@/app/(app)/projects/[id]/load";
 import { 订单展示金额含来源, 订单金额列of, type 带金额的项目 } from "@/lib/project/order-amount";
 import { 结算开着 } from "@/lib/project/settle-switch";
 import { 资料不够话 } from "@/lib/ai-card-entry";
+import { 过花钱闸 } from "@/lib/enterprise/ai-card-gate";
+import { 别线公海只读 } from "@/lib/enterprise/pool-line-view";
+import { 抹金额 } from "@/lib/ai-card-money";
 
 export type 复盘卡 = { 结论: string; 关键节点: string[]; 卡点: string[]; 下次可以怎么做: string[]; 依据记录ids: string[] };
 export type 复盘结果 = { ok: true; 卡: 复盘卡 } | { ok: false; error: string };
@@ -158,7 +161,8 @@ function 展示金额项(p: { amount: number; phase: string; currency?: string }
 }
 
 export async function 读复盘材料(projectId: string, 已知值: string[], p: { name: string; phase: string; node: string; result: string | null; amount: number; 创建只读?: boolean; nextStepText: string | null; createdAt: Date } & Partial<带金额的项目>): Promise<复盘材料> {
-  const 洗 = (s: string) => 脱敏(s, 已知值);
+  // 金额被遮的人（创建人只读 / 公海里的、下级建别人负责的，市场管理、渠道运营）：沟通原文里的钱数先抹掉再送模型；没被遮的不变
+  const 洗 = (s: string) => (p.创建只读 ? 抹金额(脱敏(s, 已知值)) : 脱敏(s, 已知值));
   const [最近日志, 沟通挂行, 最近卡点] = await 看全部(() => Promise.all([
     prisma.projectNodeLog.findMany({ where: { projectId }, orderBy: { at: "desc" }, take: 60, select: { id: true, at: true, kind: true, fromNode: true, toNode: true, toResult: true, reason: true, fromOwnerId: true, toOwnerId: true } }),
     prisma.followUpProject.findMany({
@@ -197,7 +201,7 @@ export function 提示词(m: 复盘材料): string {
   const p = m.项目;
   return [
     "你是 CRM 里的销售复盘助手。下面是一个项目从立项到现在的全部记录，请写一张复盘卡，帮销售看清这一单怎么走到这里、卡在哪、下次怎么做得更好。",
-    "只依据下面的记录，禁止编造；记录里没有的事不要写。联系方式已被抹掉，不要猜、不要补。",
+    "只依据下面的记录，禁止编造；记录里没有的事不要写。联系方式已被抹掉，不要猜、不要补。不要复述沟通记录里出现的任何钱数（报价、定金、合同额等）。",
     ...(p.金额 === null ? ["不要写金额（含报价、合同额、定金等任何钱数）。"] : []),
     `项目：${p.名}（立项 ${p.立项}）；现在在 ${p.阶段} / ${p.节点}${p.结局 ? `，结局：${p.结局}` : "，进行中"}${p.金额 === null ? "" : `；金额 ${p.金额}${p.金额币种 ? ` ${p.金额币种}` : ""}${p.金额来源 ? `（${p.金额来源}）` : ""}`}${p.下一步 ? `；下一步：${p.下一步}` : ""}`,
     "记录（编号 | 内容），编号 N=节点变更、F=沟通、B=卡点：",
@@ -253,6 +257,8 @@ async function 生成(projectId: string, userId: string): Promise<复盘结果> 
       const 上一任 = await 项目回避人含老数据(prisma, 项目); // 与 load.ts 同一取法：带 90 天冷却（满 90 天不再回避），空列老数据退回 ownerId
       if (我.id === 上一任 && !(项目.creatorId === 我.id && 创建人算市场成员(await 权限组织(), 我.id)) && !(await 回避豁免(我))) return 无权;
     }
+    // 别线公海客户（公海按业务线开着）：项目页只给客户名、不给记录；复盘材料也不读，同客户页 ai.ts，放在取数和花钱之前
+    if (await 别线公海只读(会话人, 项目.customerId)) return 无权;
     // 创建人只读（E-846 / E-857）：与详情页 load.ts 同判法；为真时不给金额、客户内容也不开，沟通是否露与详情页同一个条件（露沟通判）
     const 企业 = true; // 复盘卡只在企业版开通（复盘卡已开通 = 新功能开着，要企业版），不另查企业版开关（守门基线只许调小）
     const 创建只读 = 企业 && (await 创建人只读看带豁免(prisma, 会话人, 带已加入(项目), await 权限组织()));
@@ -280,8 +286,15 @@ async function 生成(projectId: string, userId: string): Promise<复盘结果> 
 }
 
 /** 一键复盘：只读；先过企业版与授权开通门，再校验项目详情权限；计量模式扣点，非计量模式不碰账本 */
-export async function 生成项目复盘卡(projectId: string, userId: string): Promise<复盘结果> {
+export async function 生成项目复盘卡(projectId: string, userId: string, 现在: Date = new Date()): Promise<复盘结果> {
   if (!复盘卡已开通()) return { ok: false, error: "项目复盘卡暂未开通" };
   if (!projectId || !userId) return { ok: false, error: "缺少项目或用户" };
-  return 计量回执(计量调用({ 入口: "ai-review-card", 用户: userId, 预估点数: () => 取预估点数("ai-review-card") }, () => 生成(String(projectId), String(userId))));
+  // 花钱的闸（放在计量之前，同战前速览共用 lib/enterprise/ai-card-gate.ts）：同一个人 + 项目 + 种在途去重；每人每日次数（非计量模式也生效）
+  const 闸 = await 过花钱闸(String(userId), "复盘", String(projectId), 现在);
+  if (!闸.ok) return { ok: false, error: 闸.error };
+  try {
+    return await 计量回执(计量调用({ 入口: "ai-review-card", 用户: userId, 预估点数: () => 取预估点数("ai-review-card") }, () => 生成(String(projectId), String(userId))));
+  } finally {
+    await 闸.放();
+  }
 }

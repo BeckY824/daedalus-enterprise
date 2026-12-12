@@ -23,8 +23,10 @@ beforeAll(async () => {
   const r = await build({ stdin: { contents: `
     import React from 'react';import {createRoot} from 'react-dom/client';import {App,ConfigProvider} from 'antd';import zhCN from 'antd/locale/zh_CN';
     import AiCardEntry from '@/app/(app)/projects/[id]/AiCardEntry';
+    import {清AI卡上次结果} from '@/lib/ai-card-memory';
+    window.__清=清AI卡上次结果;
     const root=createRoot(document.getElementById('root'));
-    window.__画=(种,名,id)=>root.render(<ConfigProvider locale={zhCN}><App><div style={{padding:8}}><AiCardEntry 种={种} projectId={id||'p1'} 项目名={名||'编的项目甲'} /></div></App></ConfigProvider>);
+    window.__画=(种,名,id,用户)=>root.render(<ConfigProvider locale={zhCN}><App><div style={{padding:8}}><AiCardEntry key={用户||'u1'} 种={种} projectId={id||'p1'} 用户id={用户||'u1'} 项目名={名||'编的项目甲'} /></div></App></ConfigProvider>);
   `, loader: "tsx", resolveDir: process.cwd() }, bundle: true, write: false, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, plugins: [plugin], define: { "process.env.NODE_ENV": '"production"' }, logLevel: "silent" });
   bundle = r.outputFiles[0].text; browser = await chromium.launch();
 }, 120_000);
@@ -121,6 +123,83 @@ describe("复盘卡入口", () => {
     await page.getByRole("dialog").waitFor();
     await page.keyboard.press("Escape");
     await page.getByRole("dialog").waitFor({ state: "hidden" });
+    await page.close();
+  });
+});
+
+describe("1213A 审后修：换人不串、退出清掉、重新生成失败保留上一份、无障碍", () => {
+  it("同一标签页换人：u1 生成的结果，u2 打开同一项目看不到（键带用户 id）", async () => {
+    const { page } = await 打开();
+    await 设回(page, "__复盘回", { ok: true, 卡 });
+    await 开(page, "AI 复盘");
+    await page.getByRole("button", { name: "生成复盘" }).click();
+    await page.getByTestId("ai-card-result").waitFor();
+    await page.keyboard.press("Escape");
+    await page.evaluate(() => (window as unknown as { __画: (a: string, b: string, c: string, d: string) => void }).__画("复盘", "编的项目甲", "p1", "u2"));
+    await 开(page, "AI 复盘");
+    await page.getByRole("button", { name: "生成复盘" }).waitFor();
+    expect(await page.getByTestId("ai-card-result").count()).toBe(0);
+    await page.close();
+  });
+  it("退出登录清掉上次结果；退出前发出、退出后才回来的在途结果不许写入", async () => {
+    const { page } = await 打开();
+    await page.evaluate(() => { (window as unknown as Record<string, unknown>).__复盘回 = () => new Promise((r) => { (window as unknown as Record<string, unknown>).__放 = r; }); });
+    await 开(page, "AI 复盘");
+    await page.getByRole("button", { name: "生成复盘" }).click();
+    await page.getByTestId("ai-card-running").waitFor();
+    await page.evaluate(() => (window as unknown as { __清: () => void }).__清());
+    await page.evaluate((c) => (window as unknown as { __放: (x: unknown) => void }).__放({ ok: true, 卡: c }), 卡);
+    await page.keyboard.press("Escape");
+    // 同一个人换回来重挂（模拟退出后再登录）：在途结果没有写进记忆，看到的是「还没生成」
+    await page.evaluate(() => (window as unknown as { __画: (a: string, b: string, c: string, d: string) => void }).__画("复盘", "编的项目甲", "p1", "u1"));
+    await 开(page, "AI 复盘");
+    await page.getByRole("button", { name: "生成复盘" }).waitFor();
+    await page.close();
+  });
+  it("重新生成失败：保留上一份，上面加失败话（不带模型名）；「正在生成中」不当失败、不带重试键", async () => {
+    const { page } = await 打开();
+    await 设回(page, "__复盘回", { ok: true, 卡 });
+    await 开(page, "AI 复盘");
+    await page.getByRole("button", { name: "生成复盘" }).click();
+    await page.getByTestId("ai-card-result").waitFor();
+    await 设回(page, "__复盘回", { ok: false, error: "deepseek-chat 调用失败，请稍后" });
+    await page.getByTestId("ai-card-regen").click();
+    await page.getByTestId("ai-card-regen-failed").waitFor();
+    const 文 = await page.getByTestId("ai-card-result").innerText();
+    expect(文).toContain("编的结论：这单卡在报价后");
+    expect(文).toContain("AI 这次没有生成成功，请稍后重试");
+    expect(文.toLowerCase()).not.toContain("deepseek");
+    await 设回(page, "__复盘回", { ok: false, error: "这个项目的复盘正在生成中，请稍候" });
+    await page.getByTestId("ai-card-regen").click();
+    await page.getByTestId("ai-card-busy").waitFor();
+    expect(await page.getByTestId("ai-card-regen").count(), "正在生成中不带重试键").toBe(0);
+    expect(await page.getByTestId("ai-card-regen-failed").count(), "正在生成中不当失败").toBe(0);
+    expect(await page.getByTestId("ai-card-result").innerText()).toContain("编的结论：这单卡在报价后");
+    await page.close();
+  });
+  it("没有上一份时「正在生成中」也不当失败、不带重试键", async () => {
+    const { page } = await 打开(1024, "速览");
+    await 设回(page, "__速览回", { ok: false, error: "战前速览正在生成中，请稍候" });
+    await 开(page, "战前速览");
+    await page.getByRole("button", { name: "生成速览" }).click();
+    await page.getByTestId("ai-card-busy-only").waitFor();
+    expect(await page.getByTestId("ai-card-failed").count()).toBe(0);
+    expect(await page.getByTestId("ai-card-retry").count()).toBe(0);
+    await page.close();
+  });
+  it("无障碍：结果区在 aria-live 里；点「生成」后焦点不丢（落在弹窗里）；结果滚动区能键盘聚焦", async () => {
+    const { page } = await 打开();
+    await 设回(page, "__复盘回", { ok: true, 卡 });
+    await 开(page, "AI 复盘");
+    expect(await page.getByTestId("ai-card-live").getAttribute("aria-live")).toBe("polite");
+    await page.getByRole("button", { name: "生成复盘" }).focus();
+    await page.keyboard.press("Enter");
+    await page.getByTestId("ai-card-result").waitFor();
+    const 焦点在弹窗里 = await page.evaluate(() => !!document.activeElement && document.activeElement !== document.body && !!document.activeElement.closest("[role=dialog]"));
+    expect(焦点在弹窗里).toBe(true);
+    expect(await page.getByTestId("ai-card-result").getAttribute("tabindex")).toBe("0");
+    await page.getByTestId("ai-card-result").focus();
+    expect(await page.evaluate(() => (document.activeElement as HTMLElement).dataset.testid)).toBe("ai-card-result");
     await page.close();
   });
 });
