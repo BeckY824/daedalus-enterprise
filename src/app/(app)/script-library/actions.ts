@@ -141,7 +141,7 @@ export async function 存话术库名单(角色们: string[]): Promise<结果> {
     if (!是系统管理员(me, org)) return { ok: false, error: "只有系统管理员能改谁能用话术库" };
     const 旧 = await 读话术库角色();
     const 新 = await 存话术库角色(Array.isArray(角色们) ? 角色们.filter((x) => typeof x === "string") : []);
-    await recordAudit({ user: me, action: "update", entity: "EntScriptRoles", entityId: "script-library", summary: `话术库可用角色 ${旧.map((r) => 角色名[r]).join("、") || "（无）"} → ${新.map((r) => 角色名[r]).join("、") || "（无）"}` });
+    await recordAudit({ user: me, action: "update", entity: "EntScript", entityId: "roles", summary: `话术库可用角色 ${旧.map((r) => 角色名[r]).join("、") || "（无）"} → ${新.map((r) => 角色名[r]).join("、") || "（无）"}` });
     revalidatePath("/script-library");
     return { ok: true };
   } catch (e) {
