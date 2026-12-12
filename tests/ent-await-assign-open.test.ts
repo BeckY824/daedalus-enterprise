@@ -25,7 +25,6 @@ import { 发待分配提醒 } from "@/lib/enterprise/lead-full-notice";
 import { 读组织 } from "@/lib/enterprise/org";
 import { 分配线索 } from "@/app/(app)/leads/assign-actions";
 import { 能看项目, 能编辑项目, 能转让项目, 能删除 } from "@/lib/enterprise/permissions";
-import { 补内贸线 } from "./helpers/seed-line";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: string | null };
 let 老板: 人, 外条线: 人, 市场管: 人, 内管: 人, 外管: 人, 外销: 人, 外销散: 人;
@@ -34,7 +33,7 @@ let 序 = 0;
 
 async function 线索(name: string, 建的人: 人, bizLine: string, 另: { scheduledAssignAt?: Date } = {}) {
   序++;
-  const c = (await prisma.customer.create({ data: { name: `客户${序}`, phone: `1390000${String(序).padStart(4, "0")}`, salesOwnerId: 建的人.id } })).id;
+  const c = (await prisma.customer.create({ data: { name: `客户${序}`, phone: `1390000${String(序).padStart(4, "0")}`, salesOwnerId: 建的人.id, bizLine } })).id; // 1212A-70h：客户标签跟项目线（新规则按标签判接手人同线）
   return (await prisma.project.create({
     data: { name, customerId: c, ownerId: 建的人.id, creatorId: 建的人.id, phase: "线索", bizLine, awaitAssignAt: new Date("2026-11-20T08:00:00Z"), scheduledAssignAt: 另.scheduledAssignAt ?? null },
   })).id;
@@ -72,7 +71,7 @@ beforeEach(async () => {
   内贸待分 = await 线索("内贸待分", 市场管, "内贸");
   暂不待分 = await 线索("暂不待分", 市场管, "暂不分配");
   外贸定时 = await 线索("外贸定时", 市场管, "外贸", { scheduledAssignAt: new Date("2026-12-01T00:00:00Z") });
-  await 补内贸线();
+  // 1212A-70h：不统一补内贸线（把市场管理补成内贸，看不到外贸待分配）；有线的人在上面显式给
 });
 afterEach(() => { vi.unstubAllEnvs(); 忘掉企业版范围(); });
 

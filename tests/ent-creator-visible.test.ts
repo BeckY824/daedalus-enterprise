@@ -40,7 +40,6 @@ import { 客户筛选条件, 关键词分页 } from "@/app/(app)/customers/query
 import { 创建人看的项目们 } from "@/app/(app)/customers/[id]/project-zone";
 import { 客户沟通汇总, 客户沟通汇总一条, 列表最近一句们 } from "@/lib/enterprise/customer-follow-feed";
 import { 认附件父记录 } from "@/app/api/attachments/access";
-import { 补内贸线 } from "./helpers/seed-line";
 
 const 老板 = "c_boss";
 const 创销 = "c_sales"; // 销售，创建人
@@ -69,16 +68,16 @@ beforeAll(async () => {
   await raw.entDept.createMany({ data: [{ id: "d_s", name: "销售部" }, { id: "d_m", name: "市场部" }] });
   await raw.entMember.createMany({
     data: [
+      // 1212A-70h：销售 / 销售管理给内贸线（转让的接手人要有线，先过同线判才轮到「创建人只读」那句）；总管理、渠运不设线
       { userId: 老板, bizRole: "director" },
-      { userId: 创销, bizRole: "sales", deptId: "d_s" },
-      { userId: 创管, bizRole: "sales_mgr", deptId: "d_s" },
-      { userId: 下属, bizRole: "sales", deptId: "d_s", managerId: 创管 },
+      { userId: 创销, bizRole: "sales", deptId: "d_s", line: "内贸" },
+      { userId: 创管, bizRole: "sales_mgr", deptId: "d_s", line: "内贸" },
+      { userId: 下属, bizRole: "sales", deptId: "d_s", managerId: 创管, line: "内贸" },
       { userId: 创运, bizRole: "channel_ops", deptId: "d_m" },
-      { userId: 负责, bizRole: "sales", deptId: "d_s" },
-      { userId: 外人, bizRole: "sales", deptId: "d_s" },
+      { userId: 负责, bizRole: "sales", deptId: "d_s", line: "内贸" },
+      { userId: 外人, bizRole: "sales", deptId: "d_s", line: "内贸" },
     ],
   });
-  await 补内贸线();
   const 建 = async (name: string, salesOwnerId: string, 创建人?: string) => {
     const c = await raw.customer.create({ data: { name, phone: `139${String(name.charCodeAt(0)).padStart(8, "0")}`, salesOwnerId } });
     if (创建人) await raw.customerCreator.create({ data: { customerId: c.id, userId: 创建人 } });
@@ -106,7 +105,6 @@ afterAll(async () => {
   忘掉企业版范围();
   await raw.$disconnect();
   fs.rmSync(临时.dir, { recursive: true, force: true });
-  await 补内贸线();
 });
 
 describe("可见：三种身份的创建人", () => {
