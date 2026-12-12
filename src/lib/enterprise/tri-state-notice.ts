@@ -35,6 +35,8 @@ import { 读组织, type 组织 } from "./org";
 import { 找条线总管理, 找直属上级, 本人在职, 系统管理员们 } from "./tri-state-people";
 import { 在一轮里, 记或发, 列项, 按rowId改家数和名, type 一轮, type 汇总种 } from "./digest-round";
 import { 企业版 } from "./switch";
+import { 公海规则 } from "./pool-rules";
+import { 原负责人冷却天数 } from "./pool-cooldown";
 import { 隔几天 } from "./pending-claim-remind-core";
 import { 冷项目分档, 冷项目行文字, 冷项目行排序, type 冷项目收件, type 冷项目行 } from "./cold-project-remind";
 import { getBusiness } from "@/lib/business";
@@ -236,13 +238,22 @@ const 回海正文字数 = 1800;
 
 type 回海条 = { x: 自动收了; 负责人: string };
 
+/**
+ * 原负责人点进「已回客户公海」的提醒到公海页，自己刚被收回的客户本人暂时看不到（原负责人回避，规则不动）：补一句说明。
+ * 天数读 pool-cooldown 的 原负责人冷却天数（回避的时限），规则关了（原负责人能领回）就不写；只给「本人」那份，代收 / 抄送上级的不加
+ */
+export function 回避说明(数: number): string {
+  if (公海规则.原负责人能领回) return "";
+  return `${数 > 1 ? "这几位" : "这位"}你暂时看不到也领不回（进公海起 ${原负责人冷却天数} 天内）`;
+}
+
 /** 一位收件人这一轮的「已回公海」：只 1 家保持原来那句（带客户名）；2 家起合成一条「今天 N 位客户已回客户公海」，正文逐家列、点进去到公海页 */
-function 回海文字(种类: "本人" | "代收" | "抄送", 条们: readonly 回海条[], 名: (id: string) => string, 日标?: string): { title: string; body: string } {
+export function 回海文字(种类: "本人" | "代收" | "抄送", 条们: readonly 回海条[], 名: (id: string) => string, 日标?: string): { title: string; body: string } {
   const 数 = 条们.length;
   if (数 === 1) {
     const { x } = 条们[0];
     const 次 = x.第几次 >= 2 ? `这位客户第 ${x.第几次} 次被自动收回` : "";
-    if (种类 === "本人") return { title: `「${通知里的客户名(x)}」即将回收阶段期满没人处理，已回客户公海`, body: 次 };
+    if (种类 === "本人") return { title: `「${通知里的客户名(x)}」即将回收阶段期满没人处理，已回客户公海`, body: [次, 回避说明(1)].filter(Boolean).join("\n") };
     if (种类 === "代收") return { title: `停用账号名下的客户「${通知里的客户名(x)}」即将回收阶段期满没人处理，已回客户公海`, body: 次 };
     return { title: `下属的客户「${通知里的客户名(x)}」${x.第几次 >= 2 ? `第 ${x.第几次} 次被自动收回，` : "被自动收回，"}已回客户公海`, body: "要不要标无效由条线总管理在公海回收站里定" };
   }
@@ -261,6 +272,7 @@ function 回海文字(种类: "本人" | "代收" | "抄送", 条们: readonly �
     字 += l.length + 1;
   }
   if (行.length < 数) 行.push(`……另有 ${数 - 行.length} 家，到客户公海里看`);
+  if (种类 === "本人" && 回避说明(数)) 行.push(回避说明(数));
   return { title, body: 行.join("\n") + (种类 === "抄送" ? "\n要不要标无效由条线总管理在公海回收站里定" : "") };
 }
 

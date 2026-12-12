@@ -1196,6 +1196,8 @@ export default function RecordView({
   const 我的计划 = 计入待办数的计划(计划行);
   const 同事计划 = 计划行.filter((p) => !我的计划.includes(p));
   const 同事组数 = 同事计划.length + 同事待办数;
+  /* 1213A：卡标题的数 = 我的待办 + 同事计划（两组头各自带数，标题 0 而下面有行的矛盾去掉）；没有同事的就等于我的待办数、照旧 */
+  const 标题待办数 = 待办数 + 同事组数;
   const 组头 = (名: string, 数: number, 开: boolean, 切: () => void, id: string) => (
     <button type="button" className="cd-tgrp-h" aria-expanded={开} aria-controls={id} onClick={切}>
       <span className="cd-tgrp-c" aria-hidden>{开 ? "▾" : "▸"}</span>
@@ -1281,7 +1283,7 @@ export default function RecordView({
   const 待办卡 = 摆法.待办 && !去项目跟进 ? (
     <div className="rec-card rec-side-card" aria-label="待办">
       <div className="rec-side-t">
-        <span>待办 {待办数 > 0 && 待办数}</span>
+        <span>待办 {标题待办数 > 0 && 标题待办数}</span>
         {!只读 && (
           <Button type="link" size="small" style={{ padding: 0, height: "auto", fontWeight: 400 }} icon={<PlusOutlined />} onClick={() => setTaskOpen(true)}>
             新建待办
@@ -1872,7 +1874,7 @@ export default function RecordView({
         {项目区?.({
           全部沟通: <div className="proj-mod-body">{筛选条}{时间线}</div>,
           全部沟通数: `${history.rows.length + (被遮沟通?.条数 ?? 0)}${history.hasMore ? "+" : ""}`,
-          待办: 摆法.待办 ? 节(客户详情待办, 待办数, null, <div className="proj-mod-body" aria-label={客户详情待办}>{待办身}</div>, { 主: 只读 ? null : { 字: "新建待办", onClick: () => setTaskOpen(true) }, 色: 模块钮色.待办 }) : null,
+          待办: 摆法.待办 ? 节(客户详情待办, 标题待办数, null, <div className="proj-mod-body" aria-label={客户详情待办}>{待办身}</div>, { 主: 只读 ? null : { 字: "新建待办", onClick: () => setTaskOpen(true) }, 色: 模块钮色.待办 }) : null,
           开建项目: 能建项目 ? 开建项目 : null,
           全只读,
           提醒: 提醒条,
@@ -1954,7 +1956,7 @@ export default function RecordView({
                 </Space>
               ), <div className="proj-mod-body">{筛选条}{时间线}</div>, { 主: { 字: "新建沟通", onClick: 点跟进 }, 色: 模块钮色.沟通 })}
               {/* 待办单独一块（11-01 用户：「你看待办板块你就和沟通记录放一起了」），摆在沟通记录下面 */}
-              {摆法.待办 && 节(去项目跟进 ? 客户详情待办 : "待办", 待办数, null, <div className="proj-mod-body" aria-label={去项目跟进 ? 客户详情待办 : "待办"}>{待办身}</div>, { 主: 只读 ? null : { 字: "新建待办", onClick: () => setTaskOpen(true) }, 色: 模块钮色.待办 })}
+              {摆法.待办 && 节(去项目跟进 ? 客户详情待办 : "待办", 标题待办数, null, <div className="proj-mod-body" aria-label={去项目跟进 ? 客户详情待办 : "待办"}>{待办身}</div>, { 主: 只读 ? null : { 字: "新建待办", onClick: () => setTaskOpen(true) }, 色: 模块钮色.待办 })}
             </>
           ) : (
             <>

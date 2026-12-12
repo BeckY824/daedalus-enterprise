@@ -21,6 +21,7 @@ import { 方向来源说明, 区域未填提示, type 分配方向 } from "@/lib
 import type { 线 } from "@/lib/enterprise/lead-assign";
 import { 按方向挑, 指定方向话, type 指定候选表 } from "@/lib/enterprise/assign-direction-pick-core";
 import { 方向限制 } from "@/lib/enterprise/direction-label";
+import { useScrollErr } from "@/lib/use-scroll-err";
 
 export type 转让结果 = { ok: false; error: string } | { ok: true; 话?: string };
 type 方式 = "指定" | "自动";
@@ -76,6 +77,7 @@ export default function TransferBox({
   const [写, set写] = useState("");
   const [忙, set忙] = useState(false);
   const [错, set错] = useState("");
+  const 错条 = useScrollErr<HTMLDivElement>(错);
   const [发出, set发出] = useState<string | null>(null);
   const [法, set法] = useState<方式>("指定");
   /** 分配方向（11-18）：人改了才有；没改 = 按默认（不交，服务端同顺序算） */
@@ -308,7 +310,7 @@ export default function TransferBox({
               ? 自动分配生效话
               : 要申请 ? `接手人确认后生效，之前仍在你名下；${作废天数} 天不确认自动作废` : "转了马上换负责人，几秒内可以撤销"}
           </div>
-          {错 && <div className="csq-err" role="alert">{错}</div>}
+          {错 && <div ref={错条} className="csq-err" role="alert">{错}</div>}
         </div>
       )}
     </Modal>
