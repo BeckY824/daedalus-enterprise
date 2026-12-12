@@ -221,8 +221,10 @@ describe("确认人 / 首页待办 / 项目页精简页", () => {
     const { cid, pid } = await 申请();
     await prisma.user.update({ where: { id: 人.A }, data: { active: false } });
     重算();
-    expect(确认人们(await 读组织于(prisma), 人.A)).toEqual([人.M]);
-    expect(await 我要处理的待确认({ id: 人.M, name: 人.M })).toHaveLength(1);
+    expect(确认人们(await 读组织于(prisma), 人.A, 人.C)).toEqual([人.M]);
+    // 这条是 M 自己建的：不落在他头上，转系统管理员（自己不能批自己建的）
+    expect(await 我要处理的待确认({ id: 人.M, name: 人.M })).toHaveLength(0);
+    expect(await 我要处理的待确认({ id: 人.D, name: 人.D })).toHaveLength(1);
     await prisma.user.update({ where: { id: 人.A }, data: { active: true } });
     await prisma.customer.update({ where: { id: cid }, data: { salesOwnerId: 人.C } });
     重算();
@@ -235,7 +237,7 @@ describe("确认人 / 首页待办 / 项目页精简页", () => {
     重算();
     const org2 = await 读组织于(prisma);
     expect(org.成员.has(人.N)).toBe(true);
-    expect(确认人们(org2, 人.N)).toEqual([人.D]);
+    expect(确认人们(org2, 人.N, 人.C)).toEqual([人.D]);
   });
 });
 

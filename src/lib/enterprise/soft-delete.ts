@@ -407,9 +407,10 @@ export async function 清过期(现在: Date = new Date()): Promise<Record<软�
     // 共享确认：已拒绝 / 已作废的项目和它的首条沟通是借软删藏着的（回收站里看不到、上面的清理也扫不到），处理满 30 天一并真删（EntShareConfirm 随项目级联）
     const 没成立 = await 看待确认(() => tx.entShareConfirm.findMany({ where: { state: { in: ["已拒绝", "已作废"] }, decidedAt: { lt: 线 } }, select: { projectId: true, followUpId: true } }));
     const 没成立沟通 = 没成立.flatMap((r) => (r.followUpId ? [r.followUpId] : []));
+    // 只删还藏着的：回滚到旧程序时有人在回收站把它恢复成活的，就不许再删
     // 藏着的首条沟通上不会有卡点（项目没成立），不用先脱开
-    数.FollowUp += (await 看待确认(() => 分段写(没成立沟通, (段) => tx.followUp.deleteMany({ where: { id: { in: 段 } } })))).count;
-    数.Project += (await 看待确认(() => 分段写(没成立.map((r) => r.projectId), (段) => tx.project.deleteMany({ where: { id: { in: 段 } } })))).count;
+    数.FollowUp += (await 看待确认(() => 分段写(没成立沟通, (段) => tx.followUp.deleteMany({ where: { id: { in: 段 }, deletedAt: { not: null } } })))).count;
+    数.Project += (await 看待确认(() => 分段写(没成立.map((r) => r.projectId), (段) => tx.project.deleteMany({ where: { id: { in: 段 }, deletedAt: { not: null } } })))).count;
     const 客户 = (await tx.customer.findMany({ where: { deletedAt: { lt: 线 } }, select: { id: true } })).map((c) => c.id);
     for (const 段 of 切(客户)) {
       await 线索退回(tx, 段);

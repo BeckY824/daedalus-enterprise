@@ -145,6 +145,15 @@ describe("必改 1：同意过的项目，删了能进回收站、能恢复、�
     expect(await 看待确认(() => prisma.entShareConfirm.count())).toBe(0);
     expect(await 看待确认(() => prisma.followUp.count({ where: { customerId: { in: [a.cid, b.cid] } } }))).toBe(0);
   });
+  it("已拒绝的项目被恢复成活的（回滚到旧程序时回收站点得到）：满 30 天也不删", async () => {
+    const { pid, cid } = await 申请();
+    await 拒绝(谁(人.A), pid, "不方便", 在(周六十点, 0));
+    await 看待确认(() => prisma.project.update({ where: { id: pid }, data: { deletedAt: null } }));
+    await 看待确认(() => prisma.followUp.updateMany({ where: { customerId: cid }, data: { deletedAt: null } }));
+    await 清过期(在(周六十点, 31 * 天));
+    expect(await 看待确认(() => prisma.project.count({ where: { id: pid } }))).toBe(1);
+    expect(await 看待确认(() => prisma.followUp.count({ where: { customerId: cid } }))).toBe(1);
+  });
 });
 
 describe("必改 2：客户已删 / 进公海，同意不成立；钟上遇到直接作废并通知建的人写明原因", () => {
@@ -286,6 +295,16 @@ describe("建议", () => {
     expect((await 行(pid)).state).toBe("待确认");
     await prisma.customer.update({ where: { id: cid }, data: { salesOwnerId: 人.D } });
     expect(await 同意(谁(人.D), pid, 在(周六十点, 分))).toEqual({ ok: true });
+  });
+  it("客户负责人停用、接手的上级正好是建的人：待办转到系统管理员，不落在建的人头上；系统管理员点得了", async () => {
+    const { pid } = await 申请();
+    await prisma.user.update({ where: { id: 人.A }, data: { active: false } });
+    重算();
+    const 到 = 在(周六十点, 0);
+    expect(await 我要处理的待确认(谁(人.M), 到)).toEqual([]);
+    expect((await 我要处理的待确认(谁(人.D), 到)).map((x) => x.projectId)).toEqual([pid]);
+    expect((await 项目待确认页(谁(人.M), pid, 到))?.能处理).toBe(false);
+    expect(await 同意(谁(人.D), pid, 到)).toEqual({ ok: true });
   });
   it("确认条写明用的是哪位联系人", async () => {
     const { cid } = await 申请();

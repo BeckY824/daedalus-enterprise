@@ -44,12 +44,14 @@ export type { 待确认行 };
 
 const 链接 = (projectId: string) => `/projects/${encodeURIComponent(projectId)}`;
 
-/** 确认人：客户当前负责人（在职）→ 停用 / 离职则他的直属上级（离职上级）→ 没上级则系统管理员们。不存快照：客户交接给新负责人，待确认项自动跟着走 */
-export function 确认人们(org: 组织, 客户负责人: string | null | undefined): string[] {
-  if (!客户负责人) return 系统管理员们(org);
-  if (org.成员.has(客户负责人)) return [客户负责人];
-  const 上 = 离职直属上级(org, 客户负责人);
-  return 上 ? [上] : 系统管理员们(org);
+/**
+ * 确认人：客户当前负责人（在职）→ 停用 / 离职则他的直属上级（离职上级）→ 没上级则系统管理员们。不存快照：客户交接给新负责人，待确认项自动跟着走。
+ * 接手的上级正好是建的人：自己不能批自己建的（能处理 同一条），转系统管理员们（去掉他自己），不然待办落在他头上又点不了
+ */
+export function 确认人们(org: 组织, 客户负责人: string | null | undefined, 建的人: string): string[] {
+  if (客户负责人 && org.成员.has(客户负责人)) return [客户负责人];
+  const 上 = 客户负责人 ? 离职直属上级(org, 客户负责人) : null;
+  return 上 && 上 !== 建的人 ? [上] : 系统管理员们(org).filter((x) => x !== 建的人);
 }
 
 /** 90 分钟提醒要抄的上级：负责人在职 = 他的直属上级（没上级转系统管理员）；负责人已停用 = 确认已转给上级，再抄系统管理员 */
@@ -60,10 +62,10 @@ export function 抄送上级们(org: 组织, 客户负责人: string | null | un
 }
 
 /** 谁能同意 / 拒绝：确认人，和系统管理员（代为共享，E-1136 第 06 条：直属上级不放，负责人停用时才由上级接） */
-export function 能处理(org: 组织, 我: string, 客户负责人: string | null | undefined, 建的人?: string): boolean {
+export function 能处理(org: 组织, 我: string, 客户负责人: string | null | undefined, 建的人: string): boolean {
   // 系统管理员不能批自己建的（客户中途转到他名下的除外：那时他就是客户负责人）
-  if (建的人 && 建的人 === 我 && 客户负责人 !== 我) return false;
-  return 确认人们(org, 客户负责人).includes(我) || 是系统管理员of(org, 我);
+  if (建的人 === 我 && 客户负责人 !== 我) return false;
+  return 确认人们(org, 客户负责人, 建的人).includes(我) || 是系统管理员of(org, 我);
 }
 
 const 重试记号 = "\u0000重试";
@@ -110,7 +112,7 @@ export async function 记待确认(tx: Tx, o: { projectId: string; followUpId: s
 /** 事务提交后：操作日志「申请」+ 通知确认人。从不抛；返回给建项目的人看的那句提示 */
 export async function 申请收尾(me: 谁, o: { projectId: string; 项目名: string; customerId: string; 客户负责人: string; 申请于: Date }): Promise<string> {
   const org = await 读组织于(prisma);
-  const 确认们 = 确认人们(org, o.客户负责人);
+  const 确认们 = 确认人们(org, o.客户负责人, me.id);
   const 客 = await 看全部(() => prisma.customer.findUnique({ where: { id: o.customerId }, select: 显名列 }));
   const 客名 = 客 ? 客户显名(客) : "客户";
   const 名 = await 名字们([o.客户负责人, ...确认们]);
@@ -196,7 +198,7 @@ export async function 同意(me: 谁, projectId: string, 现在: Date = new Date
   if (成.种 === "重试") return { ok: false, error: "这位客户的负责人刚换了，刷新后再点" };
   if (成.种 === "占不到") return { ok: false, error: 已处理话 };
   if (成.种 === "作废") {
-    await 作废收尾(行, 成.原因, 确认人们(org, 负责人), false);
+    await 作废收尾(行, 成.原因, 确认人们(org, 负责人, 行.creatorId), false);
     return { ok: false, error: 成.原因 ? `这个项目不能成立，已作废：${成.原因}` : "已满 24 小时，这个项目已自动作废，请让建的人换联系人重新建" };
   }
   // 申请那一刻没做的建项目收尾，成立这一刻补：流转线、客户三态的钟、节点必填自动推进、市场判定「不合格 + 终止」（都出错不连累已成立的项目）
@@ -265,7 +267,7 @@ export async function 钟上共享确认(现在: Date = new Date()): Promise<钟
     for (const 行 of 行们) {
       try {
         const 负责人 = await 客户负责人of(行.customerId);
-        const 确认们 = 确认人们(org, 负责人);
+        const 确认们 = 确认人们(org, 负责人, 行.creatorId);
         // 客户已删 / 已并走 / 进了公海、建的人已停用：不成立，直接作废并通知建的人（写明原因）；满 24 小时的也作废
         const 不 = await 看全部(() => 看待确认(() => 不成立原因(prisma as unknown as Tx, org, 行)));
         if (不 || 该作废(行.createdAt, 现在)) {
@@ -299,12 +301,12 @@ export async function 钟上共享确认(现在: Date = new Date()): Promise<钟
 async function 行转界面(行们: readonly { projectId: string; customerId: string; creatorId: string; contactId: string | null; state: string; createdAt: Date; reason: string | null; project: { name: string } }[], org: 组织, 现在: Date): Promise<待确认行[]> {
   if (!行们.length) return [];
   const 客们 = new Map((await 看全部(() => 分段查([...new Set(行们.map((r) => r.customerId))], (段) => prisma.customer.findMany({ where: { id: { in: 段 } }, select: { ...显名列, salesOwnerId: true } })))).map((c) => [c.id, c]));
-  const 人 = await 名字们(行们.flatMap((r) => [r.creatorId, ...确认人们(org, 客们.get(r.customerId)?.salesOwnerId)]));
+  const 人 = await 名字们(行们.flatMap((r) => [r.creatorId, ...确认人们(org, 客们.get(r.customerId)?.salesOwnerId, r.creatorId)]));
   // 确认条写明用的是哪位联系人（同意 = 共享这位联系人，负责人要看得见才好判断）；联系人本来就是他客户的，不算泄露
   const 联系人们 = new Map((await 看全部(() => 分段查([...new Set(行们.flatMap((r) => (r.contactId ? [r.contactId] : [])))], (段) => prisma.contact.findMany({ where: { id: { in: 段 } }, select: { id: true, name: true } })))).map((c) => [c.id, c.name]));
   return 行们.map((r) => {
     const 客 = 客们.get(r.customerId);
-    const 确认们 = 确认人们(org, 客?.salesOwnerId);
+    const 确认们 = 确认人们(org, 客?.salesOwnerId, r.creatorId);
     return {
       projectId: r.projectId, 项目名: r.project.name, 客户id: r.customerId, 客户名: 客 ? 客户显名(客) : "客户", 建的人id: r.creatorId, 建的人名: 人.get(r.creatorId) ?? "同事",
       确认人名: 确认们.map((x) => 人.get(x) ?? 负责人叫法).join("、") || 负责人叫法, 申请于: r.createdAt.toISOString(), 剩余: 剩余话(r.createdAt, 现在), 状态: r.state as 状态, 拒绝理由: r.reason,
@@ -318,11 +320,11 @@ async function 行转界面(行们: readonly { projectId: string; customerId: st
  * 开关关着照给（已有的要走完）；没有 = 空数组
  */
 export async function 我要处理的待确认(me: 谁, 现在: Date = new Date()): Promise<待确认行[]> {
-  const 全部待 = await 看待确认(() => prisma.entShareConfirm.findMany({ where: { state: "待确认" }, select: { projectId: true, customerId: true } }));
+  const 全部待 = await 看待确认(() => prisma.entShareConfirm.findMany({ where: { state: "待确认" }, select: { projectId: true, customerId: true, creatorId: true } }));
   if (!全部待.length) return [];
   const org = await 读组织于(prisma);
   const 负责人们 = new Map((await 看全部(() => 分段查([...new Set(全部待.map((r) => r.customerId))], (段) => prisma.customer.findMany({ where: { id: { in: 段 } }, select: { id: true, salesOwnerId: true } })))).map((c) => [c.id, c.salesOwnerId]));
-  const 我的 = 全部待.filter((r) => 确认人们(org, 负责人们.get(r.customerId)).includes(me.id)).map((r) => r.projectId);
+  const 我的 = 全部待.filter((r) => 确认人们(org, 负责人们.get(r.customerId), r.creatorId).includes(me.id)).map((r) => r.projectId);
   if (!我的.length) return [];
   const 行们 = await 看待确认(() => 分段查(我的, (段) => prisma.entShareConfirm.findMany({ where: { state: "待确认", projectId: { in: 段 } }, orderBy: { createdAt: "asc" }, select: { projectId: true, customerId: true, creatorId: true, contactId: true, state: true, createdAt: true, reason: true, project: { select: { name: true } } } })));
   return 行转界面(行们.sort((x, y) => x.createdAt.getTime() - y.createdAt.getTime()).slice(0, 200), org, 现在);
@@ -338,7 +340,7 @@ export async function 项目待确认页(me: 谁, projectId: string, 现在: Dat
   const org = await 读组织于(prisma);
   const 负责人 = await 客户负责人of(r.customerId);
   const 可处理 = 能处理(org, me.id, 负责人, r.creatorId);
-  const 确认们 = 确认人们(org, 负责人);
+  const 确认们 = 确认人们(org, 负责人, r.creatorId);
   const 能看 = r.creatorId === me.id || 可处理 || 确认们.includes(me.id) || 抄送上级们(org, 负责人, 确认们).includes(me.id);
   if (!能看) return null;
   const [行] = await 行转界面([r], org, 现在);
