@@ -125,7 +125,7 @@ export default function HandoverPending({ 等我确认, 我发起的, 候选 = [
   return (
     <div className="cu-ho-wrap" data-testid="cu-handover">
       <SchemeBar kind={待我.length ? "warn" : "info"} label="交接待确认" testid="cu-handover-bar"
-        sub={待交接概况 && 待交接概况.客户数 > 0 ? 待交接说(待交接概况) : 涉及 > 0 ? `共涉及 ${涉及} 位客户${有离职 ? `（含离职交接 ${离职笔} 笔）` : ""}` : undefined}
+        sub={有离职 && 待交接概况 && 待交接概况.客户数 > 0 ? 待交接说(待交接概况) : 涉及 > 0 ? `共涉及 ${涉及} 位客户${有离职 ? `（含离职交接 ${离职笔} 笔）` : ""}` : undefined}
         actions={<SchemeAct testid="cu-handover-toggle" onClick={() => set面板开((v) => !v)}>{`查看并处理 (${条数}) ${面板开 ? "▴" : "▾"}`}</SchemeAct>}>
         {摘要}
       </SchemeBar>
