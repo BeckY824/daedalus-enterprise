@@ -78,11 +78,12 @@ export async function saveLead(input: {
   版本?: string | null;
 }) {
   const user = await requireUser();
+  // 1212A-71（E-1251）：「新建客户限角色」开着，角色不在 销售 / 渠道运营 / 项目运营 里的不能新建线索（只管新建，编辑不拦；关着一行不动）。
+  // 放在 只用项目挡老入口 前面：企业版这个入口本来整个拒，先说角色这句，免得以后老入口放开时漏拦
+  if (!input.id && 被新建限角色拦(user, await 权限组织())) return { ok: false as const, error: 角色不能新建话 };
   // 企业版只用项目：老线索表不再写（X-88，审核 11-18 权限 P1-9）
   const 老入口 = await 只用项目挡老入口("线索");
   if (老入口) return { ok: false as const, error: 老入口 };
-  // 1212A-71（E-1251）：「新建客户限角色」开着，角色不在 销售 / 渠道运营 / 项目运营 里的不能新建线索（只管新建，编辑不拦；关着一行不动）
-  if (!input.id && 被新建限角色拦(user, await 权限组织())) return { ok: false as const, error: 角色不能新建话 };
   // 名字只有空格不收（第二轮 r2-data：原来存出一条没有名字的）
   if (!hasVisibleText(input.name)) return { ok: false as const, error: "请填写线索名称" };
   if (!LEAD_STATUSES.includes(input.status as (typeof LEAD_STATUSES)[number])) {
@@ -249,10 +250,10 @@ export async function convertLead(id: string, 跟进?: 向导跟进): Promise<
   { ok: true; customerId: string; projectId?: string } | { ok: false; error: string; 撞号?: 线索撞号 }
 > {
   const user = await requireUser();
+  // 1212A-71：线索转化 = 新建客户，同一道拦（开着才判；放在 只用项目挡老入口 前面，理由同 saveLead）
+  if (被新建限角色拦(user, await 权限组织())) return { ok: false as const, error: 角色不能新建话 };
   const 老入口 = await 只用项目挡老入口("线索");
   if (老入口) return { ok: false as const, error: 老入口 };
-  // 1212A-71：线索转化 = 新建客户，同一道拦（开着才判）
-  if (被新建限角色拦(user, await 权限组织())) return { ok: false as const, error: 角色不能新建话 };
   const b = await getBusiness();
   const lead = await prisma.lead.findUnique({ where: { id } });
   if (!lead) return { ok: false as const, error: "线索不存在" };

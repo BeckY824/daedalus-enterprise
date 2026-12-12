@@ -65,7 +65,7 @@ describe("关着时逐字不变（71b）：原来没判权限的入口，只认�
   it("线索新建、线索转化也过同一道拦（开着才判）", () => {
     const t = 去注释(读("src/app/(app)/leads/actions.ts"));
     expect(t).toMatch(/!input\.id && 被新建限角色拦\(user, await 权限组织\(\)\)\) return \{ ok: false as const, error: 角色不能新建话 \}/);
-    expect(t).toMatch(/被新建限角色拦\(user, await 权限组织\(\)\)\) return \{ ok: false as const, error: 角色不能新建话 \}[\s\S]*?const lead = await prisma\.lead\.findUnique/);
+    expect(t).toMatch(/被新建限角色拦\(user, await 权限组织\(\)\)\) return \{ ok: false as const, error: 角色不能新建话 \}\s*const 老入口[\s\S]*?const lead = await prisma\.lead\.findUnique/);
   });
   it("设置页人数 / 名单用 能新建（和服务端同一个函数，开关分别设关 / 开各问一遍）", () => {
     expect(去注释(读("src/lib/enterprise/permissions.ts"))).toMatch(/export function 打开后不能新建的人们[\s\S]*?能新建\(\{ id \}, 关着\) && !能新建\(\{ id \}, 开着\)/);

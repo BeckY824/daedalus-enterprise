@@ -60,11 +60,11 @@ describe("预览（P2-L3j 补）", () => {
 });
 
 describe("预览", () => {
-  it("四块 + 指纹齐全；不入包的 13 项永远在不动里", () => {
+  it("四块 + 指纹齐全；不入包的 14 项永远在不动里", () => {
     for (const 包 of 包名们) {
       const p = 预览(包, 默认现状);
       // 轻量另不写 no_quota（Even 认过的预览稿轻量不动不设配额）
-      const 基 = ["coach_rec", "feishu_inbound", "feishu_push", "hide_nurture", "market_judge", "paste_autoadvance", "paste_autofill", "paste_confirm_first", "paste_direct_write", "pending_claim_remind", "pool_by_line", "recording_star", "script_library", "sync_feishu"];
+      const 基 = ["coach_rec", "create_roles", "feishu_inbound", "feishu_push", "hide_nurture", "market_judge", "paste_autoadvance", "paste_autofill", "paste_confirm_first", "paste_direct_write", "pending_claim_remind", "pool_by_line", "recording_star", "script_library", "sync_feishu"];
       expect(p.不动.不入包.sort()).toEqual(包 === "轻量" ? [...基, "no_quota"].sort() : 基);
       expect(p.指纹).toMatch(/^[0-9a-f]{16}$/);
       expect(p.关掉.every((x) => x.到 !== x.从)).toBe(true);
