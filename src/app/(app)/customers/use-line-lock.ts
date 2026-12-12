@@ -6,7 +6,7 @@ import { 取我的线锁 } from "./form-data-action";
 type 锁 = "内贸" | "外贸" | null;
 let 缓存: Promise<锁> | null = null;
 
-export function use线锁(要 = true): 锁 {
+export function useLineLock(要 = true): 锁 {
   const [锁, set锁] = useState<锁>(null);
   useEffect(() => {
     if (!要) return;
