@@ -48,7 +48,7 @@ describe("锁定标记补写：分类", () => {
 });
 
 describe("锁定标记补写：空跑 / 快照 / 写 / 撤", () => {
-  const 造 = () => {
+  const 造 = (含交接 = false) => {
     改("insert into Customer values('a','公海捞取',null,null,1)");
     改("insert into Customer values('b','个人自持',null,null,1)");
     改("insert into Customer values('c','指定分配',null,null,1)"); // 人工改过
@@ -144,7 +144,7 @@ describe("历史批量记录回填成按客户可查", () => {
     expect(对象脚本.捞ids(null)).toEqual([]);
   });
 
-  const 造 = () => {
+  const 造 = (含交接 = false) => {
     for (const n of [1, 2, 3]) 改("insert into Customer values(?,?,null,null,1)", cuid(n), "指定分配");
     改("insert into Customer values(?,?,null,100,1)", cuid(4), "指定分配"); // 进了回收站的也认
     const 日志 = (id: string, action: string, entityId: string | null, detail: string | null, entity = "Customer") =>
@@ -161,6 +161,11 @@ describe("历史批量记录回填成按客户可查", () => {
     改("insert into EntReleaseCap values(?,?,?)", cuid(102), "project", cuid(103));
     改("insert into Project values(?,?)", cuid(103), cuid(3));
     日志("r1", "release-cap-approve", null, JSON.stringify({ ids: [cuid(101), cuid(102)], 没成: [] })); // 明细是申请号：从申请表查客户
+    if (含交接) {
+      日志("t1", "assign", null, JSON.stringify({ ids: [cuid(1), cuid(2), cuid(3)], 交接中: true, 交接: [{ id: cuid(201), 原负责人: cuid(88), 客户: [cuid(2)] }] })); // 选了 3 位、真发起的只有 2
+      日志("t2", "assign", null, JSON.stringify({ ids: [cuid(1)], 交接中: true, 交接: [] })); // 一位都没发起：不进
+      日志("s1", "update", null, JSON.stringify({ 脚本: "ent-assign-lock-backfill.cjs", 批次: "x-undo", 没动的客户: [cuid(1), cuid(2)] })); // 我们自己脚本的批次日志：跳过
+    }
     日志("r2", "release-cap-reject", null, JSON.stringify({ ids: [cuid(104)], 理由: "x" })); // 申请表里也没有：补不回
   };
 
@@ -171,6 +176,17 @@ describe("历史批量记录回填成按客户可查", () => {
     expect(出.join("\n")).toContain("批量日志 7 条（含只有半份清单的）：能补 4 条（共 7 行、涉及 4 位客户），补不回 3 条；能补的按动作分：pool 2、delete 1、release-cap-approve 1");
     expect(fs.readFileSync(名单, "utf8").trim().split("\n")).toHaveLength(7);
     expect(查("select count(*) n from AuditLogTarget")[0]).toEqual({ n: 1 });
+  });
+
+  it("转让交接只取「交接[].客户」；脚本自己的批次日志（明细带脚本 / 摘要 [批次 开头）不进清单也不算补不回", () => {
+    造(true);
+    改("insert into AuditLog values(?,?,?,?,?,?,?,?,?)", "s2", 1, "u", "u", "update", "Customer", null, "[批次 20261213-x · 执行：y] 回填", JSON.stringify({ ids: [cuid(1), cuid(2)] }));
+    const 名单 = path.join(目录, "t.tsv");
+    expect(跑(对象脚本, ["--list-out", 名单])).toBe(0);
+    const 行 = fs.readFileSync(名单, "utf8").trim().split("\n").map((l) => l.split("\t"));
+    expect(行.filter(([a]) => a === "t1")).toEqual([["t1", cuid(2)]]);
+    expect(行.some(([a]) => a === "t2" || a === "s1" || a === "s2")).toBe(false);
+    expect(出.join("\n")).toContain("批量日志 9 条（含只有半份清单的）：能补 5 条（共 8 行、涉及 4 位客户），补不回 4 条");
   });
 
   it("写：--expect 对不上不写；写后每位客户按清单查得到；回滚文件提交后才落名；可撤、可重复", () => {

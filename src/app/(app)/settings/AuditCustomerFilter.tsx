@@ -59,7 +59,7 @@ export default function AuditCustomerFilter({ 动作叫法 }: { 动作叫法: (a
               { title: "时间", dataIndex: "at", width: 152, render: (v: string) => <span className="audit-at">{dayjs(v).format("YYYY-MM-DD HH:mm")}</span> },
               { title: "操作人", dataIndex: "userName", width: 96, render: (v: string) => <span className="audit-who">{v}</span> },
               { title: "动作", dataIndex: "action", width: 144, render: (v: string, r: 客户日志行) => <Tag className="audit-cust-tag">{动作叫法(v, r.entity)}</Tag> },
-              { title: "批次号", dataIndex: "批次号", width: 168, ellipsis: true },
+              { title: "记录号", dataIndex: "批次号", width: 168, ellipsis: true },
               { title: "内容", dataIndex: "summary", ellipsis: true },
             ]}
           />

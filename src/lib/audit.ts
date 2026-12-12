@@ -55,17 +55,24 @@ export async function recordAudit(input: {
       return 行?.id ?? null;
     }
     // 带对象清单的批量日志：日志和清单放同一个小事务（日志已有、清单没写全 = 按客户查会漏）。
-    // 这个事务是日志自己的，不是业务事务：业务动作早已提交，这里写不进只丢这一条日志（整笔回滚），不连累业务
-    return await prisma.$transaction(async (tx) => {
-      const 行 = await tx.auditLog.create({ data, select: { id: true } });
-      const t = input.targets!;
-      await 写批量对象(tx, 行.id, t.entity ?? input.entity, t.ids, input.entityId);
-      if (t.含所属客户) {
-        const 项目ids = t.ids.filter((x): x is string => typeof x === "string" && !!x);
-        await 写批量对象(tx, 行.id, "Customer", await 看全部(() => 项目们的客户ids(tx, 项目ids)));
-      }
-      return 行.id;
-    });
+    // 这个事务是日志自己的，不是业务事务：业务动作早已提交。等锁口径同 查完再写（maxWait 10 秒、限时 15 秒）
+    try {
+      return await prisma.$transaction(async (tx) => {
+        const 行 = await tx.auditLog.create({ data, select: { id: true } });
+        const t = input.targets!;
+        await 写批量对象(tx, 行.id, t.entity ?? input.entity, t.ids, input.entityId);
+        if (t.含所属客户) {
+          const 项目ids = t.ids.filter((x): x is string => typeof x === "string" && !!x);
+          await 写批量对象(tx, 行.id, "Customer", await 看全部(() => 项目们的客户ids(tx, 项目ids)));
+        }
+        return 行.id;
+      }, { maxWait: 10_000, timeout: 15_000 });
+    } catch (e) {
+      // 清单写坏：整个小事务已回滚；补写一条不带清单的日志（内容照旧），不许整条丢（按客户查不到这条，但按操作人 / 时间查得到）
+      console.error("写操作日志的对象清单失败，改写不带清单的日志：", e);
+      const 行 = await prisma.auditLog.create({ data, select: { id: true } });
+      return 行?.id ?? null;
+    }
   } catch (e) {
     // 留痕是旁路，塌了也不能把主流程带下水
     console.error("写操作日志失败：", e);
