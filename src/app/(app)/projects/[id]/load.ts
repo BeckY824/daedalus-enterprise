@@ -226,7 +226,7 @@ async function 备货物流格(p: { stockStatus: string | null; logisticsStatus:
 }
 
 /** 项目详情这一屏读的字典（回收 / 无效原因、项目画像各项、关联的身份 / 角色 / 立场）：客户页项目区和项目页开头一起预读，合成两句 */
-export const 项目详情字典们: readonly 字典种类[] = ["recycle", "invalid", ...项目画像项.map((x) => x.种类), "projTag", "projLogistics", "projCustRole", "projContactRole", "projStance"];
+export const 项目详情字典们: readonly 字典种类[] = ["recycle", "invalid", ...项目画像项.map((x) => x.种类), "projTag", "projLogistics", "contractStatus", "stockStatus", "projCustRole", "projContactRole", "projStance"];
 
 /** 节点变更（logs）最多取几条：页面上的历史只摆最近这些 */
 const 留痕取几条 = 200;

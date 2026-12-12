@@ -83,10 +83,10 @@ describe("纯规矩", () => {
 
   it("必填：已备货按值认；备货状态（选了任一项）认字典里的新值，认不出的不算", () => {
     const 项目 = (stockStatus: string) => ({ node: "生产备货", contactId: null, nextStepAt: null, expectedDealAt: null, amount: 0, remark: null, acceptancePassed: false, stockStatus }) as never;
-    expect(齐了("备货状态", { 项目: 项目("试产"), 备货状态值们: [...备货状态们, "试产"] } as never)).toBe(true);
-    expect(齐了("备货状态", { 项目: 项目("试产") } as never)).toBe(false);
-    expect(齐了("已备货", { 项目: 项目("试产"), 备货状态值们: [...备货状态们, "试产"] } as never)).toBe(false);
-    expect(齐了("已备货", { 项目: 项目("已备货") } as never)).toBe(true);
+    expect(齐了("备货状态", { 客户: { phone: null, extra: null }, 项目: 项目("试产"), 备货状态值们: [...备货状态们, "试产"] } as never)).toBe(true);
+    expect(齐了("备货状态", { 客户: { phone: null, extra: null }, 项目: 项目("试产") } as never)).toBe(false);
+    expect(齐了("已备货", { 客户: { phone: null, extra: null }, 项目: 项目("试产"), 备货状态值们: [...备货状态们, "试产"] } as never)).toBe(false);
+    expect(齐了("已备货", { 客户: { phone: null, extra: null }, 项目: 项目("已备货") } as never)).toBe(true);
   });
 });
 
