@@ -469,8 +469,6 @@
     "动作 app/(app)/script-library/star-actions.ts#读加精设置": {"未登录":"401","销售":"允许","市场":"允许","经理":"允许","老板":"允许"},
     "动作 app/(app)/script-library/star-actions.ts#读待确认录音": {"未登录":"401","销售":"允许","市场":"允许","经理":"允许","老板":"允许"},
     "动作 app/(app)/script-library/star-actions.ts#驳回录音提名": {"未登录":"401","销售":"404","市场":"404","经理":"404","老板":"404"},
-    "动作 app/(app)/settings/ability-actions.ts#设能力权重": {"未登录":"401","销售":"403","市场":"403","经理":"403","老板":"允许"},
-    "动作 app/(app)/settings/ability-actions.ts#读能力权重": {"未登录":"401","销售":"允许","市场":"允许","经理":"允许","老板":"允许","注":"企业版任何登录成员只读看；非企业版回 null"},
     "动作 app/(app)/settings/actions.ts#changeMyPassword": {"未登录":"401","销售":"允许","市场":"允许","经理":"允许","老板":"允许"},
     "动作 app/(app)/settings/actions.ts#clearLlmSettings": {"未登录":"401","销售":"403","市场":"403","经理":"403","老板":"允许"},
     "动作 app/(app)/settings/actions.ts#deactivateUser": {"未登录":"401","销售":"403","市场":"403","经理":"403","老板":"允许"},
