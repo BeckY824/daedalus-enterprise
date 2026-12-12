@@ -31,6 +31,7 @@ import { 本月已分, 月份, 自动分配不参与key } from "@/lib/enterprise
 import { 估算轮到, 快轮到kind } from "@/lib/enterprise/assign-eta";
 import { 设接收时钟 } from "@/lib/enterprise/receive-clock";
 import { 找日 } from "./offhours-clock";
+import { 存本人接收 } from "@/lib/enterprise/receive-self";
 import { 读组织 } from "@/lib/enterprise/org";
 import { 新建分配方式数据 } from "@/lib/project/after-create-assign";
 import { 指定选项, 方向可指定 } from "@/lib/enterprise/designate-options";
@@ -115,6 +116,7 @@ describe("市场成员新建、负责人选成销售：记 1 条指定分配、�
 
   it("直接指定在休息日 / 夜里做：slot 记当时的时段（休息日 / 夜间），不是日常；之后日常再指定记回日常", async () => {
     const 平日 = await 找日(true, "10:00");
+    await 存本人接收(销售, { 周末假日接收: true }); // 休息日默认不接收，先开
     try {
       for (const [钟, 期望] of [[await 找日(false, "10:00"), "休息日"], [await 找日(true, "23:00"), "夜间"]] as const) {
         设接收时钟(() => 钟);

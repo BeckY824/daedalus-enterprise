@@ -28,6 +28,7 @@ import { 客户在公海项目不单领提示, 公海规则 } from "@/lib/enterp
 import { 恢复过要计数 } from "@/lib/enterprise/restore-count";
 import { 设接收时钟 } from "@/lib/enterprise/receive-clock";
 import { 找日 } from "./offhours-clock";
+import { 存本人接收 } from "@/lib/enterprise/receive-self";
 import { 销售初判, 市场复核 } from "@/lib/project/lead-verify";
 import { 待补数们 } from "@/lib/enterprise/invalid-makeup";
 import { 放弃资格明细, 不给放弃话 } from "@/lib/enterprise/lead-giveup";
@@ -194,6 +195,7 @@ describe("恢复后的分配计入本月已分（E-666 七）", () => {
 
   it("公海页分配恢复过的客户在休息日 / 夜里做：slot 记当时的时段（事务里同步取时段，公司日历事务前读好）", async () => {
     const 平日 = await 找日(true, "10:00");
+    await 存本人接收(外一.id, { 周末假日接收: true }); // 休息日默认不接收，先开
     try {
       for (const [钟, 期望] of [[await 找日(false, "10:00"), "休息日"], [await 找日(true, "23:00"), "夜间"]] as const) {
         设接收时钟(() => 钟);
