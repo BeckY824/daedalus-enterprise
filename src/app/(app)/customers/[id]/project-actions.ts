@@ -222,8 +222,8 @@ export async function 给客户建项目(输入: 给客户建项目输入): Prom
       const 向 = 认分配方向(输入.项目.分配方向);
       if (!向.ok) return { ok: false, error: 向.error };
       手选方向 = 向.线;
-      const 址 = await prisma.customer.findUnique({ where: { id: customerId }, select: { addrCountry: true, addrProvince: true, addrCity: true, addrDistrict: true } });
-      建档方向 = 向.线 ? { 线: 向.线, 来源: "手动" } : 默认分配方向({ 客户: 址, 项目: 地.值, 号们: await 客户号们(customerId), 本人线: await 本人线of(org, me.id) });
+      const 址 = await prisma.customer.findUnique({ where: { id: customerId }, select: { addrCountry: true, addrProvince: true, addrCity: true, addrDistrict: true, bizLine: true } });
+      建档方向 = 向.线 ? { 线: 向.线, 来源: "手动" } : 默认分配方向({ 客户: 址, 项目: 地.值, 号们: await 客户号们(customerId), 本人线: await 本人线of(org, me.id), 标签线: 址?.bizLine });
       业务线 = 建档方向.线;
     } else {
       业务线 = 认业务线(输入.项目.业务线);

@@ -244,7 +244,7 @@ export async function 建档向导(输入: 建档向导输入) {
           const 向 = 认分配方向(input.项目?.分配方向);
           if (!向.ok) return { ok: false as const, error: 向.error };
           建档方向 = 向.线 ? { 线: 向.线, 来源: "手动" } : 默认分配方向({
-            客户: input.客户.企业资料 ?? null, 项目: 好.企业.所在地 ?? null, 号们: 向导号们(input), 本人线: await 本人线of(组织, me.id),
+            客户: input.客户.企业资料 ?? null, 项目: 好.企业.所在地 ?? null, 号们: 向导号们(input), 本人线: await 本人线of(组织, me.id), 标签线: input.客户.企业资料?.bizLine,
           });
           好.企业.业务线 = 建档方向.线;
           // 手动改的存在项目上（Project.assignDir），之后定时到点、超时自动转、列表 / 批量自动分配都认它（审核 11-18 P0-1）
