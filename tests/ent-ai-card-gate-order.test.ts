@@ -202,26 +202,30 @@ describe("被遮金额的角色整链：沟通原文里的钱数不进提示词"
   const 钱们 = ["¥12,000", "1.2万", "USD 500"];
   const 数们 = ["12,000", "1.2万", "USD 500", "12000"];
   const 造 = async () => {
-    // 市场管理 市 的直属下级 下 建项目、销售 甲 负责（E-1266 ①：别人负责的遮钱，项目本身看得到）
-    const 下 = (await prisma.user.create({ data: { email: "gate-sub", name: "gate-sub", title: "", role: "SALES", password: "x" } })).id;
-    await prisma.entMember.create({ data: { userId: 下, bizRole: "market", managerId: 市 } });
+    // 渠道运营看公海里的项目（E-1266 ②：公海项目金额遮，项目和客户内容照样看得到——公海客户谁都露）；
+    // （市场管理看下级建的项目那一支，详情页就把市场角色挡在项目页外，复盘 / 速览本来就进不去，不在这里测）
     await setSetting("enterprise.rule.org_scope", true);
-    const 项 = (await prisma.project.create({ data: { name: "遮钱项目", customerId: 客户id, ownerId: 甲, creatorId: 下 } })).id;
-    await 记沟通(客户id, 项, 甲, `客户嫌贵，报价 ${钱们[0]}，还价 ${钱们[1]}，另有一笔 ${钱们[2]} 的定金`);
+    await prisma.entMember.create({ data: { userId: (await prisma.user.create({ data: { email: "gate-chan", name: "gate-chan", title: "", role: "SALES", password: "x" } })).id, bizRole: "channel_ops" } });
+    const 渠 = (await prisma.user.findUniqueOrThrow({ where: { email: "gate-chan" } })).id;
+    const 海客户 = (await prisma.customer.create({ data: { name: "公海里的客户", phone: "13800005555", salesOwnerId: 甲 } })).id;
+    await prisma.customerPool.create({ data: { customerId: 海客户 } });
+    const 项 = (await prisma.project.create({ data: { name: "遮钱项目", customerId: 海客户, ownerId: "", creatorId: 甲, pooledAt: new Date(现.getTime() - 1 * 日), poolPrevOwnerId: 甲 } })).id;
+    await 记沟通(海客户, 项, 甲, `客户嫌贵，报价 ${钱们[0]}，还价 ${钱们[1]}，另有一笔 ${钱们[2]} 的定金`);
     await prisma.projectNodeLog.create({ data: { projectId: 项, userId: 甲, fromNode: "潜客培育", toNode: "明确需求", toPhase: "线索" } });
     忘掉企业版范围();
-    return 项;
+    return { 项, 渠 };
   };
   for (const 名 of ["复盘", "速览"] as const) {
-    it(`${名}：被遮的人（市场管理看下级建的项目）送模型的提示词里没有这些数；负责人的照旧有`, async () => {
-      const 项 = await 造();
-      const 遮 = await 适配[名].直接(市, 项);
+    it(`${名}：被遮的人（渠道运营看公海项目）送模型的提示词里没有这些数；没被遮的人照旧有`, async () => {
+      const { 项, 渠 } = await 造();
+      const 遮 = await 适配[名].直接(渠, 项);
       expect(遮.ok, JSON.stringify(遮)).toBe(true);
       expect(mocks.提示们).toHaveLength(1);
       for (const 数 of 数们) expect(mocks.提示们[0], `被遮的提示词里不该有 ${数}`).not.toContain(数);
       expect(mocks.提示们[0]).toContain("[金额]");
       mocks.提示们 = [];
-      const 未遮 = await 适配[名].直接(甲, 项);
+      // 没被遮的人（总管理）：同一个项目，提示词照旧带钱数
+      const 未遮 = await 适配[名].直接(老板, 项);
       expect(未遮.ok, JSON.stringify(未遮)).toBe(true);
       for (const 数 of 钱们) expect(mocks.提示们[0], `未遮的提示词里应有 ${数}`).toContain(数);
     });
