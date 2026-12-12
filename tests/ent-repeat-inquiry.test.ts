@@ -182,7 +182,7 @@ describe("出口 C：在负责人名下新建线索", () => {
     });
     expect(await 本月已分(乙.id)).toBe(0);
     const 记 = await prisma.entLeadAssign.findFirstOrThrow({ where: { projectId: p.id } });
-    expect(记).toMatchObject({ toUserId: 外贸甲.id, fromUserId: 市场.id, byUserId: 市场.id, kind: "营销", counted: true, line: "外贸", way: "指定分配" });
+    expect(记).toMatchObject({ toUserId: 外贸甲.id, fromUserId: 市场.id, byUserId: 市场.id, kind: "营销", counted: true, line: "外贸", way: "指定分配", slot: "日常" });
     expect(await 本月已分(外贸甲.id)).toBe(1);
     // 对接人挂撞上的王经理、他的信息不改
     expect(await prisma.contact.findMany({ where: { customerId: c.id }, orderBy: { id: "asc" } })).toEqual(联系人前);

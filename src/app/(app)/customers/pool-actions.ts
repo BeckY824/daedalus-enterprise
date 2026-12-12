@@ -66,6 +66,7 @@ import { 认跟进方式 } from "@/lib/enterprise/dict";
 import { 规整沟通 } from "@/lib/project/wizard";
 import { 规则开着 } from "@/lib/enterprise/rules";
 import { 恢复过要计数, 仍在项目公海的最晚一条, 记恢复分配 } from "@/lib/enterprise/restore-count";
+import { 刷新公司自定日 } from "@/lib/enterprise/cn-workday";
 import { 挑接手人, 挑的理由, 本月已分, 配额of, 满了 } from "@/lib/enterprise/lead-assign";
 import { 本月分配行, 读挑人底子, 不设配额开着 } from "@/lib/enterprise/assign-eta";
 import { 找待用补位, 用掉补位, 待用补位行 } from "@/lib/enterprise/invalid-makeup";
@@ -536,6 +537,7 @@ async function 公海客户出手(
 ) {
   const 规则 = await 生效组织规则();
   const 冷却 = await 读冷却设置(); // 事务前读好，事务里不再走全局缓存读（E-926）
+  await 刷新公司自定日(); // 恢复分配事务里记 slot 用同步取时段，公司日历事务前读好（restore-count.ts）
   return 整批或不做(() => 查完再写(async (tx) => {
     // 动手前记下这几位（客户行 + 项目行的客户）存的客户状态，事务末尾记到这一下的出公海留痕上，撤销时原样还回（cust-status-undo.ts）
     const 动手时 = new Date();

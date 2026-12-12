@@ -26,6 +26,8 @@ import { 标无效客户, 恢复有效客户, 分配公海项目 } from "@/app/(
 import { 分配线索, 批量自动分配, 设线部门 } from "@/app/(app)/leads/assign-actions";
 import { 客户在公海项目不单领提示, 公海规则 } from "@/lib/enterprise/pool-rules";
 import { 恢复过要计数 } from "@/lib/enterprise/restore-count";
+import { 设接收时钟 } from "@/lib/enterprise/receive-clock";
+import { 找日 } from "./offhours-clock";
 import { 销售初判, 市场复核 } from "@/lib/project/lead-verify";
 import { 待补数们 } from "@/lib/enterprise/invalid-makeup";
 import { 放弃资格明细, 不给放弃话 } from "@/lib/enterprise/lead-giveup";
@@ -184,10 +186,22 @@ describe("恢复后的分配计入本月已分（E-666 七）", () => {
   it("公海页分配项目（分配公海项目）：恢复过的客户整包出公海，记 counted=true 一行；没恢复过不计", async () => {
     const 恢 = await 公海客户(true), 没 = await 公海客户(false);
     expect(await 以(系统管理员, () => 分配公海项目([恢.p.id], 外一.id))).toMatchObject({ ok: true, 分到: [恢.p.id] });
-    expect((await 记录(恢.p.id))[0]).toMatchObject({ counted: true, toUserId: 外一.id });
+    expect((await 记录(恢.p.id))[0]).toMatchObject({ counted: true, toUserId: 外一.id, slot: "日常" });
     expect(await 以(系统管理员, () => 分配公海项目([没.p.id], 外一.id))).toMatchObject({ ok: true, 分到: [没.p.id] });
     expect(await 记录(没.p.id)).toHaveLength(0);
     expect(await 本月已分(外一.id)).toBe(1);
+  });
+
+  it("公海页分配恢复过的客户在休息日 / 夜里做：slot 记当时的时段（事务里同步取时段，公司日历事务前读好）", async () => {
+    const 平日 = await 找日(true, "10:00");
+    try {
+      for (const [钟, 期望] of [[await 找日(false, "10:00"), "休息日"], [await 找日(true, "23:00"), "夜间"]] as const) {
+        设接收时钟(() => 钟);
+        const 恢 = await 公海客户(true);
+        expect(await 以(系统管理员, () => 分配公海项目([恢.p.id], 外一.id))).toMatchObject({ ok: true, 分到: [恢.p.id] });
+        expect((await 记录(恢.p.id))[0]).toMatchObject({ counted: true, slot: 期望 });
+      }
+    } finally { 设接收时钟(() => 平日); }
   });
 
   it("公海页一起勾客户行和项目行：恢复过的只记一次", async () => {

@@ -1,7 +1,7 @@
 /**
  * E-1141 / E-1243 / E-1240：夜间、休息日接到的线索「占额度、不占轮次」（lib/enterprise/assign-slot.ts + lead-assign.ts 排序数）。
- * 口径：额度满没满数全部条数；轮次分两个——日常轮次只比日常条数，夜间和休息日合用一个非日常轮次、只比非日常条数
- * （只从排序数里去掉的话，非日常时段会一直挑中同一个人）。时段在分配那一刻记下（EntLeadAssign.slot），不事后按日历推。
+ * 口径：额度满没满数全部条数；轮次分两个——日常轮次只比日常条数；夜间和休息日合用一个非日常轮次，不比条数，
+ * 比「本月最近一次非日常分到的时刻」（最早的先，没分到过的最先），不做起算补（只从排序数里去掉、或比条数，都会让夜里一直挑中同几个人）。时段在分配那一刻记下（EntLeadAssign.slot），不事后按日历推。
  * 时钟全部注入：周几、钟点按公司日历现扫出来（find 一个这样的日子），不写死任何日期；期望值跟着输入走。
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
@@ -22,9 +22,10 @@ import { 时段of, 当前时段, 是非日常 } from "@/lib/enterprise/assign-sl
 import { 北京日, 是工作日, 刷新公司自定日, 设免打扰 } from "@/lib/enterprise/cn-workday";
 import { 设接收时钟 } from "@/lib/enterprise/receive-clock";
 import { 存本人接收 } from "@/lib/enterprise/receive-self";
-import { 估算轮到, 读挑人底子 } from "@/lib/enterprise/assign-eta";
+import { 估算轮到, 读挑人底子, 快轮到提醒 } from "@/lib/enterprise/assign-eta";
 import { 读组织 } from "@/lib/enterprise/org";
 import { 规则 } from "@/lib/enterprise/rules";
+import { 快轮到kind } from "@/lib/enterprise/assign-eta";
 
 const 日 = 24 * 3600 * 1000;
 /** 模拟用的固定起点（毫秒数，远早于任何「近期」；只当相对时间用，不是日历日期） */
@@ -161,18 +162,64 @@ describe("起算补：两个轮次各补各的", () => {
     expect(满了(D.已分 - (D.补 ?? 0), 3)).toBe(false); // 额度数 = 实数 0
   });
 
-  it("非日常轮次：D 按「这会儿能接的人」里非日常最少的条数起算；额度数仍是实数", () => {
+  it("非日常轮次不做起算补：D 回来不补条数（补 = 空）；按时刻轮流，没分到过的最先", () => {
     const 行们: 分配行[] = [];
-    const 加 = (id: string, n: number, 非 = false) => { for (let i = 0; i < n; i++) 行们.push({ toUserId: id, at: new Date(基 + 500 * 日 + i * 1000), ...(非 ? { 非日常: true } : {}) }); };
+    const 加 = (id: string, n: number, 非 = false) => { for (let i = 0; i < n; i++) 行们.push({ toUserId: id, at: new Date(基 + 500 * 日 + 行们.length * 1000), ...(非 ? { 非日常: true } : {}) }); };
     加("A", 7, true); 加("B", 5, true); 加("B", 20);
     const 回来 = new Map([["D", new Date(基 + 600 * 日)]]);
     const 池 = ["A", "B", "D", "E"];
-    // E 这会儿不接收（在 不参与 里）：不当基数
     const 底 = 起算补(按行数已分(候选们(池, true), 行们), 回来, 行们, new Set(["E"]), 月初);
     const D = 底.find((c) => c.userId === "D")!;
-    expect(D.补).toBe(5);
-    expect(排序数(D)).toBe(5);
-    expect(D.已分).toBe(5); // 含补；实数 = 已分 − 补 = 0 照满额算
+    expect(D.补).toBeUndefined();
+    expect(D.已分).toBe(0);
+    expect(挑接手人(底, new Set(["E"]), true, true)).toBe("D"); // 没分到过的最先
+  });
+});
+
+describe("非日常轮次：按最近一次非日常分到的时刻轮流（不比条数）", () => {
+  it("① 周末 3 人各接 5 条后，工作日夜间来 20 条、10 人都能接：每人 2 条（不是全给另外 7 人）", () => {
+    const 行们: 分配行[] = [];
+    for (let i = 0; i < 10; i++) 分(行们, 十人, false); // 周五日常 10 条
+    const 周末开 = ["P2", "P5", "P9"];
+    for (let i = 0; i < 15; i++) 分(行们, 周末开, true); // 周末每人 5 条
+    const 前 = { ...数(行们) };
+    const 夜得: (string | null)[] = [];
+    for (let i = 0; i < 20; i++) 夜得.push(分(行们, 十人, true));
+    const 后 = 数(行们);
+    expect(十人.map((id) => 后[id] - 前[id])).toEqual(Array(10).fill(2));
+    // 前 7 条是没在非日常分到过的 7 人（按进池先后），再轮到周末接过的 3 人（上一次分到的最早的先）
+    expect(夜得.slice(0, 7)).toEqual(十人.filter((id) => !周末开.includes(id)));
+    expect(夜得.slice(7, 10)).toEqual(["P2", "P5", "P9"]);
+  });
+
+  it("② 下个周末第 4 人新打开接收：不连收，只比大家多 1 条（补差最多 1 条）", () => {
+    const 行们: 分配行[] = [];
+    const 开 = ["P2", "P5", "P9"];
+    for (let i = 0; i < 15; i++) 分(行们, 开, true); // 上个周末
+    const 前 = { ...数(行们) };
+    const 四人 = [...开, "P4"];
+    for (let i = 0; i < 10; i++) 分(行们, 四人, true); // 下个周末 10 条，P4 新打开
+    const 后 = 数(行们);
+    const 得 = Object.fromEntries(四人.map((id) => [id, (后[id] ?? 0) - (前[id] ?? 0)]));
+    expect(得.P4).toBe(3);
+    expect(Math.max(...开.map((id) => 得[id]))).toBe(3);
+    expect(得.P4 - Math.min(...开.map((id) => 得[id]))).toBeLessThanOrEqual(1);
+  });
+
+  it("③ 估算与真分配逐条一致：每一步每个人的「前面几条」都等于他在后续真分配里第一次被挑中的位置", () => {
+    const 行们: 分配行[] = [];
+    for (let i = 0; i < 6; i++) 分(行们, 十人, false);
+    for (let i = 0; i < 4; i++) 分(行们, ["P2", "P5", "P9"], true);
+    for (let 步 = 0; 步 < 12; 步++) {
+      const 不参与 = new Set(["P7"]);
+      const 底 = 起算补(按行数已分(候选们(十人, true), 行们), new Map(), 行们, 不参与, 月初);
+      const 估 = Object.fromEntries(十人.filter((id) => !不参与.has(id)).map((id) => [id, 前面几条(底, 不参与, true, true, id)]));
+      const 试: 分配行[] = [...行们];
+      const 序: (string | null)[] = [];
+      for (let i = 0; i < 12; i++) 序.push(分(试, 十人.filter((id) => !不参与.has(id)), true, undefined, 十人));
+      for (const [id, n] of Object.entries(估)) expect(序.indexOf(id)).toBe(n);
+      分(行们, 十人.filter((id) => !不参与.has(id)), true, undefined, 十人); // 往下走一条真分配
+    }
   });
 });
 
@@ -287,5 +334,18 @@ describe("真分配：时段随分配那一刻记下，周末只分给开着的�
     for (let i = 0; i <= N; i++) 真.push(await 自动分一条());
     expect(真.slice(0, N)).not.toContain(内[5]);
     expect(真[N]).toBe(内[5]);
+  });
+
+  it("快轮到提醒：夜里 / 休息日分一条不推；白天进入「前面 3 条内」照推（和白天共用去重键，夜里不占键）", async () => {
+    设接收时钟(() => 工作日夜里);
+    for (let i = 0; i < 2; i++) await 自动分一条();
+    expect(await 快轮到提醒(await 读组织())).toBe(0);
+    expect(await prisma.entNotice.count({ where: { kind: 快轮到kind } })).toBe(0);
+    设接收时钟(() => 休息日白天);
+    for (const id of 内) await 存本人接收(id, { 周末假日接收: true });
+    expect(await 快轮到提醒(await 读组织())).toBe(0);
+    设接收时钟(() => 工作日白天);
+    expect(await 快轮到提醒(await 读组织())).toBeGreaterThan(0);
+    expect(await prisma.entNotice.count({ where: { kind: 快轮到kind } })).toBeGreaterThan(0);
   });
 });

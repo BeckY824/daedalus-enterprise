@@ -272,6 +272,8 @@ const 快轮到种: 汇总种 = { 种: "快轮到", 类名: "快轮到", kind: �
  * 返回这次新推了几位（测试用）
  */
 export async function 快轮到提醒(org: 组织): Promise<number> {
+  // 夜间 / 休息日不推（和白天共用去重键：夜里推过白天就不推了，所以夜里干脆不推；白天进入前面 3 条内照推）
+  if (是非日常(await 当前时段())) return 0;
   const 估 = await 估算轮到(org);
   const 近的 = [...估].filter((e): e is [string, { 数: number }] => e[1] !== "暂无法估算" && e[1].数 <= 快轮到条数);
   if (!近的.length) return 0;

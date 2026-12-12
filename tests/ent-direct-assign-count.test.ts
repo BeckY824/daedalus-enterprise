@@ -29,6 +29,8 @@ import { saveCustomer } from "@/app/(app)/customers/actions";
 import { 记新建指定分配, 新建算指定分配, 新建指定方向 } from "@/lib/enterprise/direct-assign";
 import { 本月已分, 月份, 自动分配不参与key } from "@/lib/enterprise/lead-assign";
 import { 估算轮到, 快轮到kind } from "@/lib/enterprise/assign-eta";
+import { 设接收时钟 } from "@/lib/enterprise/receive-clock";
+import { 找日 } from "./offhours-clock";
 import { 读组织 } from "@/lib/enterprise/org";
 import { 新建分配方式数据 } from "@/lib/project/after-create-assign";
 import { 指定选项, 方向可指定 } from "@/lib/enterprise/designate-options";
@@ -106,9 +108,26 @@ describe("市场成员新建、负责人选成销售：记 1 条指定分配、�
     const 们 = await 记录们();
     expect(们).toHaveLength(1);
     expect(们[0]).toMatchObject({
-      projectId: r.projectId, toUserId: 销售, byUserId: 市场, fromUserId: 市场, way: "指定分配", kind: "营销", counted: true, month: 月份(), line: "内贸", leadId: "",
+      projectId: r.projectId, toUserId: 销售, byUserId: 市场, fromUserId: 市场, way: "指定分配", kind: "营销", counted: true, month: 月份(), line: "内贸", leadId: "", slot: "日常",
     });
     expect(await 本月已分(销售)).toBe(1);
+  });
+
+  it("直接指定在休息日 / 夜里做：slot 记当时的时段（休息日 / 夜间），不是日常；之后日常再指定记回日常", async () => {
+    const 平日 = await 找日(true, "10:00");
+    try {
+      for (const [钟, 期望] of [[await 找日(false, "10:00"), "休息日"], [await 找日(true, "23:00"), "夜间"]] as const) {
+        设接收时钟(() => 钟);
+        const r = await 建档向导(向导输入(销售, { 分配方式: 0 }));
+        expect(r.ok, r.ok ? "" : r.error).toBe(true);
+        if (!r.ok) return;
+        expect((await 记录们()).find((x) => x.projectId === r.projectId)?.slot).toBe(期望);
+      }
+      设接收时钟(() => 平日);
+      const r = await 建档向导(向导输入(销售, { 分配方式: 0 }));
+      if (!r.ok) throw new Error(r.error);
+      expect((await 记录们()).find((x) => x.projectId === r.projectId)?.slot).toBe("日常");
+    } finally { 设接收时钟(() => 平日); }
   });
 
   it("渠道运营走建档向导指定给销售：同样记", async () => {
