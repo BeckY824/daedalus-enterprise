@@ -8,6 +8,8 @@ import { describe, it, expect, beforeEach, afterEach, afterAll, vi } from "vites
 
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 vi.mock("@/lib/sync/client", () => ({ 读团队: () => null }));
+const 登录 = vi.hoisted(() => ({ user: { id: "", name: "老板", email: "boss", role: "ADMIN", title: "", avatar: null } }));
+vi.mock("@/lib/auth", () => ({ requireUser: async () => 登录.user }));
 
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
@@ -19,9 +21,11 @@ import { 超时转扫一遍, 超时转生效key, 超时通知种类, 盘点超�
 import { 本人接收key, 存本人接收, 周末开于key } from "@/lib/enterprise/receive-self";
 import { 周末钟起key, 读周末钟, 记周末钟起 } from "@/lib/enterprise/weekend-clock";
 import { 扫未读抄送, 抄送通知种类, 抄送生效key } from "@/lib/enterprise/unread-cc";
+import { 设规则 } from "@/app/(app)/settings/org-actions";
+import { 设接收时钟, 接收现在 } from "@/lib/enterprise/receive-clock";
 import { 等通知推完 } from "@/lib/enterprise/notify";
 import { 北京日 as 时刻北京日, 北京日期 } from "./helpers/beijing-date";
-import { 是工作日, 设公司自定日 } from "@/lib/enterprise/cn-workday";
+import { 是工作日, 设公司自定日, 设免打扰 } from "@/lib/enterprise/cn-workday";
 
 const 京 = (s: string) => new Date(`${s.replace(" ", "T")}:00+08:00`);
 const 日加 = (日: string, n: number) => 时刻北京日(new Date(Date.parse(`${日}T00:00:00Z`) + n * 86400e3));
@@ -68,6 +72,11 @@ async function 设接收(表: Record<string, { 接收: boolean; 周末假日接�
   await setSetting(本人接收key, 表);
   invalidateSettingsCache();
 }
+/** 周末接收设置按「那一刻」判（本人关了周末假日接收的人，周六不能被转给）：接收时钟注入成扫描时刻，和线上「现在」一致 */
+async function 扫于(t: Date) {
+  设接收时钟(() => new Date(t));
+  return 超时转扫一遍(t);
+}
 async function 开总开关(开: boolean, 起?: Date) {
   await setSetting(规则.周末白天计时.key, 开);
   if (起) await setSetting(周末钟起key, 起.toISOString());
@@ -81,6 +90,8 @@ beforeEach(async () => {
   设公司自定日([]);
   vi.stubEnv("CRM_ENTERPRISE", "1");
   老板 = await 造人("boss", "老板");
+  await prisma.user.update({ where: { id: 老板.id }, data: { role: "ADMIN" } });
+  登录.user = { ...登录.user, id: 老板.id };
   甲 = await 造人("jia", "甲");
   乙 = await 造人("yi", "乙");
   丙 = await 造人("bing", "丙");
@@ -101,7 +112,8 @@ beforeEach(async () => {
   await 设接收({ [甲.id]: { 接收: true, 周末假日接收: true }, [乙.id]: { 接收: true, 周末假日接收: true }, [丙.id]: { 接收: true, 周末假日接收: true } });
   invalidateSettingsCache();
 });
-afterEach(async () => { await 等通知推完(); vi.unstubAllEnvs(); 忘掉企业版范围(); invalidateSettingsCache(); 设公司自定日([]); });
+const 钉住的接收时刻 = 接收现在();
+afterEach(async () => { 设接收时钟(() => new Date(钉住的接收时刻)); vi.restoreAllMocks(); await 等通知推完(); vi.unstubAllEnvs(); 忘掉企业版范围(); invalidateSettingsCache(); 设公司自定日([]); 设免打扰(undefined); });
 afterAll(async () => { await prisma.$disconnect(); });
 
 describe("周末白天计时：谁计、谁不计", () => {
@@ -272,18 +284,151 @@ describe("周末白天计时：上线与中途开关", () => {
   });
 });
 
+describe("周末白天计时：总开关起点（设规则，同事务、重开不沿用旧起点）", () => {
+  const 开关值 = () => getSetting<boolean>(规则.周末白天计时.key);
+  const 起值 = () => getSetting<string>(周末钟起key);
+  const 当时 = (t: Date) => { 设接收时钟(() => new Date(t)); invalidateSettingsCache(); };
+
+  it("设规则 关 → 开 → 关 → 开：每次从关拨到开都记新起点；周六已再提醒后关、周日 10:00 重开，不沿用旧起点，不当场收回", async () => {
+    当时(时(0, "09:00"));
+    expect(await 设规则(true, "周末白天计时")).toEqual({ ok: true });
+    expect(await 开关值()).toBe(true);
+    expect(await 起值()).toBe(时(0, "09:00").toISOString());
+    const id = await 分来线索(甲, 时(1, "10:00"));
+    expect(await 扫于(时(1, "10:30"))).toMatchObject({ 提醒: 1 });
+    expect(await 扫于(时(1, "11:00"))).toMatchObject({ 提醒: 1 });
+    当时(时(1, "11:10"));
+    expect(await 设规则(false, "周末白天计时")).toEqual({ ok: true });
+    expect(await 开关值()).toBe(false);
+    expect(await 起值()).toBe(时(0, "09:00").toISOString()); // 关的时候不动旧起点
+    当时(时(2, "10:00"));
+    expect(await 设规则(true, "周末白天计时")).toEqual({ ok: true });
+    expect(await 起值()).toBe(时(2, "10:00").toISOString()); // 重开 = 新起点（周日 10:00），不是周五的旧值
+    // 周六 11:00 的再提醒早于新起点：这条链剩下的步照旧不计周末，周日 10:00 重开不当场收回
+    expect(await 扫于(时(2, "10:00"))).toMatchObject({ 提醒: 0, 转出: 0 });
+    expect(await 扫于(时(2, "12:00"))).toMatchObject({ 提醒: 0, 转出: 0 });
+    expect((await 项目(id)).ownerId).toBe(甲.id);
+    // 周一照旧：收回那一步落在周末，08:30 先提醒一次（晨提醒），09:00 才收回
+    expect(await 超时转扫一遍(时(3, "08:30"))).toMatchObject({ 提醒: 1, 转出: 0 });
+    expect(await 超时转扫一遍(时(3, "09:00"))).toMatchObject({ 转出: 1 });
+  });
+
+  it("已经开着再拨开：不改起点；关着再拨关：不改起点", async () => {
+    当时(时(0, "09:00"));
+    await 设规则(true, "周末白天计时");
+    当时(时(1, "09:00"));
+    await 设规则(true, "周末白天计时");
+    expect(await 起值()).toBe(时(0, "09:00").toISOString());
+  });
+
+  /** 让某个 key 的写入在库里直接失败（真实的库错误，不是替身）；返回撤掉的函数 */
+  async function 让写入失败(key: string): Promise<() => Promise<void>> {
+    await prisma.$executeRawUnsafe(`CREATE TRIGGER IF NOT EXISTS 测试写失败 BEFORE UPDATE ON Setting WHEN NEW.key = '${key}' BEGIN SELECT RAISE(ABORT, '库忙'); END`);
+    await prisma.$executeRawUnsafe(`CREATE TRIGGER IF NOT EXISTS 测试写失败插入 BEFORE INSERT ON Setting WHEN NEW.key = '${key}' BEGIN SELECT RAISE(ABORT, '库忙'); END`);
+    return async () => {
+      await prisma.$executeRawUnsafe("DROP TRIGGER IF EXISTS 测试写失败");
+      await prisma.$executeRawUnsafe("DROP TRIGGER IF EXISTS 测试写失败插入");
+    };
+  }
+
+  it("写起点失败：开关仍是关着，提示没打开，起点原样；重试成功才开", async () => {
+    当时(时(0, "09:00"));
+    await 设规则(true, "周末白天计时");
+    await 设规则(false, "周末白天计时");
+    const 旧起 = await 起值();
+    当时(时(2, "10:00"));
+    const 撤 = await 让写入失败(周末钟起key);
+    try {
+      const r = await 设规则(true, "周末白天计时");
+      expect(r.ok).toBe(false);
+      expect(!r.ok && r.error).toContain("没有打开");
+      expect(await 开关值()).toBe(false);
+      expect(await 起值()).toBe(旧起);
+    } finally { await 撤(); }
+    expect(await 设规则(true, "周末白天计时")).toEqual({ ok: true });
+    expect(await 开关值()).toBe(true);
+    expect(await 起值()).toBe(时(2, "10:00").toISOString());
+  });
+
+  it("写开关失败：起点同事务回滚，仍是旧值（不出现起点变了、开关没开）", async () => {
+    当时(时(0, "09:00"));
+    await 设规则(true, "周末白天计时");
+    await 设规则(false, "周末白天计时");
+    const 旧起 = await 起值();
+    当时(时(2, "10:00"));
+    const 撤 = await 让写入失败(规则.周末白天计时.key);
+    try {
+      expect((await 设规则(true, "周末白天计时")).ok).toBe(false);
+      expect(await 开关值()).toBe(false);
+      expect(await 起值()).toBe(旧起);
+    } finally { await 撤(); }
+  });
+});
+
+describe("周末白天计时：工作日打开、免打扰关着", () => {
+  it("工作日里打开：没提醒过的不被推迟——周五 09:45 分来（本来 10:15 提醒）、10:00 打开 → 10:15 照提醒，不晚到 10:30", async () => {
+    await 开总开关(true, 时(0, "10:00"));
+    const id = await 分来线索(甲, 时(0, "09:45"));
+    expect(await 超时转扫一遍(时(0, "10:14"))).toMatchObject({ 提醒: 0 });
+    expect(await 超时转扫一遍(时(0, "10:15"))).toMatchObject({ 提醒: 1 });
+    expect(await 链(id)).not.toBeNull();
+  });
+
+  it("免打扰关着：周六白天仍按 08:30–22:00（周六 22:30 不提醒、周日 08:30 才起算），工作日夜里照常 24 小时", async () => {
+    await setSetting(规则.免打扰.key, false);
+    设免打扰(undefined, false); // 进程里那份（刷新公司自定日 10 秒内不重读库）
+    invalidateSettingsCache();
+    await 开总开关(true, 时(0, "09:00"));
+    const 夜 = await 分来线索(甲, 时(1, "21:50"));
+    expect(await 超时转扫一遍(时(1, "22:20"))).toMatchObject({ 提醒: 0 }); // 周六夜里不计
+    expect(await 超时转扫一遍(时(2, "08:29"))).toMatchObject({ 提醒: 0 });
+    expect(await 超时转扫一遍(时(2, "08:30"))).toMatchObject({ 提醒: 1 });
+    expect(await 链(夜)).not.toBeNull();
+    // 工作日（周一）夜里照常计时：23:00 分来 → 23:30 提醒
+    const 周一夜 = await 分来线索(乙, 时(3, "23:00"));
+    await 超时转扫一遍(时(3, "23:29"));
+    expect(await 链(周一夜)).toBeNull();
+    await 超时转扫一遍(时(3, "23:30"));
+    expect(await 链(周一夜)).not.toBeNull();
+  });
+});
+
 describe("周末白天计时：转人、同时跑、停机补跑", () => {
-  it("超时收回转给下一位，下一位按他自己的开关：乙关着周末 → 乙不计（周六不提醒），周一 09:00 才提醒；乙开着 → 周六 12:00 提醒", async () => {
+  it("周六收回时下一位关了周末接收：不转给他（注入周六的接收时钟）；没别人可转，线索留在原负责人，乙没收到任何东西", async () => {
     await 开总开关(true, 时(0, "09:00"));
     await 设接收({ [甲.id]: { 接收: true, 周末假日接收: true }, [乙.id]: { 接收: true, 周末假日接收: false } });
     const id = await 分来线索(甲, 时(1, "10:00"));
-    await 超时转扫一遍(时(1, "10:30"));
-    await 超时转扫一遍(时(1, "11:00"));
-    expect(await 超时转扫一遍(时(1, "11:30"))).toMatchObject({ 转出: 1 });
+    await 扫于(时(1, "10:30"));
+    await 扫于(时(1, "11:00"));
+    expect(await 扫于(时(1, "11:30"))).toMatchObject({ 转出: 0 });
+    expect(await 扫于(时(1, "12:30"))).toMatchObject({ 转出: 0 });
+    expect((await 项目(id)).ownerId).toBe(甲.id);
+    expect(await 超时通知(乙.id)).toHaveLength(0);
+    expect(await prisma.projectNodeLog.count({ where: { projectId: id, kind: "transfer", toOwnerId: 乙.id } })).toBe(0);
+  });
+
+  /** 周五 20:00 分给甲，21:30 收回转给乙（工作日，乙能接）；乙的周末接收开关由参数定 */
+  async function 周五晚转给乙(乙开: boolean) {
+    await 开总开关(true, 时(-3, "09:00"));
+    await 设接收({ [甲.id]: { 接收: true, 周末假日接收: true }, [乙.id]: { 接收: true, 周末假日接收: 乙开 } });
+    const id = await 分来线索(甲, 时(0, "20:00"));
+    await 扫于(时(0, "20:30"));
+    await 扫于(时(0, "21:00"));
+    expect(await 扫于(时(0, "21:30"))).toMatchObject({ 转出: 1 });
     expect((await 项目(id)).ownerId).toBe(乙.id);
-    expect(await 链(id)).toMatchObject({ holderId: 乙.id, since: 时(1, "11:30"), transfers: 1 });
-    for (const t of [时(1, "12:00"), 时(1, "13:00"), 时(2, "10:00")]) expect(await 超时转扫一遍(t)).toMatchObject({ 提醒: 0, 转出: 0 });
-    expect(await 超时转扫一遍(时(3, "09:00"))).toMatchObject({ 提醒: 1 });
+    expect(await 链(id)).toMatchObject({ holderId: 乙.id, since: 时(0, "21:30"), transfers: 1 });
+  }
+  it("周五晚转给关了周末接收的乙：乙按自己的开关，周六周日不计，周一 08:30（顺延到的第一个工作日时刻）才提醒", async () => {
+    await 周五晚转给乙(false);
+    for (const t of [时(1, "09:00"), 时(1, "13:00"), 时(2, "10:00")]) expect(await 扫于(t)).toMatchObject({ 提醒: 0, 转出: 0 });
+    expect(await 扫于(时(3, "08:29"))).toMatchObject({ 提醒: 0 });
+    expect(await 扫于(时(3, "08:30"))).toMatchObject({ 提醒: 1 });
+  });
+
+  it("周五晚转给开着周末接收的乙：周六 08:30 提醒（22:00 起不计，顺延到 08:30）", async () => {
+    await 周五晚转给乙(true);
+    expect(await 扫于(时(1, "08:29"))).toMatchObject({ 提醒: 0 });
+    expect(await 扫于(时(1, "08:30"))).toMatchObject({ 提醒: 1 });
   });
 
   it("下一位开着周末接收：转给他以后周六照样按 30 分钟起算（12:00 提醒）", async () => {
@@ -374,5 +519,26 @@ describe("周末白天计时：15 分钟未读抄送上级", () => {
     expect(await 扫(时(1, "10:45"))).toMatchObject({ 抄送: 0 });
     expect(await 抄送行()).toHaveLength(0);
     expect(await 扫(时(3, "09:00"))).toMatchObject({ 抄送: 1 });
+  });
+
+  it("周六打开总开关：打开前（周五晚）发的未读提醒不补抄，周一 09:00 才补抄；打开以后发的周六照抄", async () => {
+    await 开总开关(true, 时(1, "09:00"));
+    await 造提醒(甲.id, 时(0, "21:00"));
+    expect(await 扫(时(1, "09:30"))).toMatchObject({ 抄送: 0 });
+    expect(await 抄送行()).toHaveLength(0);
+    await 造提醒(甲.id, 时(1, "10:00"));
+    expect(await 扫(时(1, "10:20"))).toMatchObject({ 抄送: 1 });
+    expect(await 抄送行()).toHaveLength(1);
+    expect(await 扫(时(3, "09:00"))).toMatchObject({ 抄送: 1 }); // 周五晚那条下一个工作日补抄
+  });
+
+  it("免打扰关着：周六 22:30 仍不抄（休息日白天范围仍是 08:30–22:00），白天照抄", async () => {
+    await setSetting(规则.免打扰.key, false);
+    设免打扰(undefined, false); // 进程里那份（刷新公司自定日 10 秒内不重读库）
+    invalidateSettingsCache();
+    await 开总开关(true, 时(0, "09:00"));
+    await 造提醒(甲.id, 时(1, "21:30"));
+    expect(await 扫(时(1, "22:30"))).toMatchObject({ 抄送: 0 });
+    expect(await 扫(时(2, "08:45"))).toMatchObject({ 抄送: 1 });
   });
 });

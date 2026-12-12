@@ -28,7 +28,7 @@ import { 直属上级of, 离职直属上级 } from "./org-core";
 import { 视图中跳过 } from "./view-as";
 import { 分段查 } from "./tri-state-db";
 import { 北京日, 是工作日, 刷新公司自定日 } from "./cn-workday";
-import { 在夜里, 超时自动转开着, 超时通知种类 } from "./reply-overdue";
+import { 在夜里, 在夜里时段, 超时自动转开着, 超时通知种类 } from "./reply-overdue";
 import { 读周末钟, 他休息日照常 } from "./weekend-clock";
 import { 推通知们, 推汇总 } from "./feishu-push";
 import { 挂后台推, notify } from "./notify";
@@ -72,13 +72,18 @@ export async function 扫未读抄送(现在: Date = new Date()): Promise<抄送
     // 休息日（周末、节假日）：只给「周末白天计时」开着、且本人开着「周末、节假日也接收」的人发（1213A-69，首次跟进钟的抄送跟着本人的钟走）；别人的下一个工作日再补抄
     const 休息日 = !是工作日(北京日(现在));
     const 钟 = 休息日 ? await 读周末钟(现在) : null;
-    if (休息日 && !钟?.开着) return 明细;
+    if (休息日 && (!钟?.开着 || 在夜里时段(现在))) return 明细; // 休息日白天范围只看免打扰的起止，免打扰关着也不变成全天
     if (!(await 超时自动转开着())) return 明细; // 含企业版判断：非企业版一律 false
     if (await 视图中跳过()) return 明细;
     const 生效 = await 读生效(现在);
     const 起 = new Date(Math.max(生效.getTime(), 现在.getTime() - 抄送回看天数 * 24 * 60 * 分));
     const 满 = new Date(现在.getTime() - 未读抄送分钟 * 分); // 刚好 15 分钟算满（createdAt <= 现在 - 15 分）
-    const 本人照常 = (n: { userId: string }): boolean => !休息日 || !!他休息日照常(钟, n.userId);
+    // 休息日：本人开着，且这条提醒是他的下限（总开关打开 / 他翻开）之后发的才抄；下限以前发的（周五晚的未读等）留到下一个工作日补抄，不在打开那天补
+    const 本人照常 = (n: { userId: string; createdAt: Date }): boolean => {
+      if (!休息日) return true;
+      const 他 = 他休息日照常(钟, n.userId);
+      return !!他 && n.createdAt.getTime() >= 他.下限.getTime();
+    };
     const 提醒们 = (await prisma.entNotice.findMany({
       where: { kind: 超时通知种类, dedupeKey: { startsWith: 提醒键前缀 }, readAt: null, createdAt: { gte: 起, lte: 满 } },
       select: { id: true, userId: true, dedupeKey: true, createdAt: true },

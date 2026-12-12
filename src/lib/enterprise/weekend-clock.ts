@@ -15,9 +15,9 @@
  *     这一位剩下的步照旧按休息日不计走（链换人、重新计时后才按新口径），所以上线那一刻不会有「积压的一起收回」。
  * 判断「照常」每次现算（总开关 + 本人当前的接收设置），所以中途开关翻来翻去、接手人没开，都按那一刻他自己的设置走。
  */
-import { getSetting, setSetting } from "@/lib/settings";
+import { getSetting, setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { prisma } from "@/lib/prisma";
-import { 规则开着 } from "./rules";
+import { 规则, 规则开着 } from "./rules";
 import { 认一人, 读本人接收表, 周末开于key } from "./receive-self";
 
 export const 周末钟起key = "enterprise.weekend_clock.since";
@@ -55,13 +55,22 @@ export async function 读周末钟(现在: Date, 写 = false): Promise<周末钟
   return { 开着: true, 起, 接收表, 人开于 };
 }
 
-/** 总开关从关拨到开时调（org-actions 设规则）：起 = 现在。出错只记日志，不挡开关本身 */
+/**
+ * 总开关从关拨到开：起点和开关在同一个事务里写（起点先写；写不进去整个回滚，开关仍关，调用方提示「没打开」）。
+ * 每次从关拨到开都重写起点 = 那一刻，不沿用上一轮开过的旧起点（周六提醒过后关、周日重开，不会把上一轮的链当场收回）
+ */
+export async function 打开周末钟(现在: Date): Promise<void> {
+  await prisma.$transaction(async (tx) => {
+    const 起 = JSON.stringify(现在.toISOString());
+    await tx.setting.upsert({ where: { key: 周末钟起key }, update: { value: 起 }, create: { key: 周末钟起key, value: 起 } });
+    await tx.setting.upsert({ where: { key: 规则.周末白天计时.key }, update: { value: "true" }, create: { key: 规则.周末白天计时.key, value: "true" } });
+  }, { maxWait: 15_000, timeout: 20_000 });
+  invalidateSettingsCache();
+}
+
+/** 只写起点（不动开关；出错抛出，不吞）。测试和造数用 */
 export async function 记周末钟起(现在: Date): Promise<void> {
-  try {
-    await setSetting(周末钟起key, 现在.toISOString());
-  } catch (e) {
-    console.error("[周末白天计时] 打开时没记起点", e);
-  }
+  await setSetting(周末钟起key, 现在.toISOString());
 }
 
 /** 纯函数：这个人此刻要不要按「休息日也计时」算，以及个人下限；钟没开 / 他关了接收或周末假日接收 = 不 */

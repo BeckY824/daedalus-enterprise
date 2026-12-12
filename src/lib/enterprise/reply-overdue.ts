@@ -248,8 +248,12 @@ const 京偏 = 8 * 3_600_000;
  * 而是在下一个工作日的 止 点（08:30）从头重新计时（11-22，见文件头规则 1）
  */
 export function 在夜里(t: Date): boolean {
-  const { 开着, 起, 止 } = 读免打扰();
-  if (!开着) return false; // E-978 1A：开关关 = 夜里也照常计时，全天 24 小时一样（周末、节假日不归开关管，见 不执行）
+  if (!读免打扰().开着) return false; // E-978 1A：开关关 = 夜里也照常计时，全天 24 小时一样（周末、节假日不归开关管，见 不执行）
+  return 在夜里时段(t);
+}
+/** 只看免打扰设的起止（不管开关开没开）：休息日照常计时的白天范围用它——免打扰关了，周末也不变成全天（E-1244：周末白天 08:30–22:00），改了时段跟着改 */
+export function 在夜里时段(t: Date): boolean {
+  const { 起, 止 } = 读免打扰();
   const 墙 = new Date(t.getTime() + 京偏);
   const h = 墙.getUTCHours() + 墙.getUTCMinutes() / 60; // 止 可以是半点（默认 08:30 = 8.5）
   return 起 > 止 ? h >= 起 || h < 止 : h >= 起 && h < 止;
@@ -443,7 +447,10 @@ export const 首条步分钟 = 30;
  * 重复咨询验证、待确认移交）仍走 不执行 / 顺延到可执行（休息日整天不执行）。
  */
 export function 不执行钟(t: Date, 休息日照常: boolean): boolean {
-  return 在夜里(t) || (!休息日照常 && !是工作日(北京日(t)));
+  if (在夜里(t)) return true;
+  if (是工作日(北京日(t))) return false;
+  // 休息日：照常的人只看免打扰设的起止（免打扰关着也不变成全天），不照常的整天不执行
+  return !休息日照常 || 在夜里时段(t);
 }
 /** 同 顺延到可执行：落在不执行时段的顺延到下一个能执行日的 止 点（08:30）；休息日照常 = 休息日也是能执行日 */
 export function 顺延钟(t: Date, 休息日照常: boolean): Date {
@@ -491,8 +498,12 @@ export function 首条口径(钟: 周末钟 | null | undefined, 人: string, s: 
   const 最近 = s.overdue2At ?? s.overdueAt;
   if (最近) return { since: s.since, 休息日照常: 最近.getTime() >= 他.下限.getTime() };
   if (s.since.getTime() >= 他.下限.getTime()) return { since: s.since, 休息日照常: true };
-  const 旧到期 = 首条提醒到期(s.since, false); // 按旧口径（休息日整天不计）这一条的第一次提醒本来在什么时候
-  return { since: 旧到期.getTime() > 他.下限.getTime() ? 他.下限 : s.since, 休息日照常: true };
+  // 旧到期 = 按旧口径（休息日整天不计）这一条第一次提醒本来在什么时候；新到期 = 从下限起算的第一次提醒。
+  // 旧到期不早于新到期（周末里分来、等到下周一才提醒的）才改从下限起算，等于把它提前到下限后 30 分钟；
+  // 旧到期还比新到期早的（工作日里打开开关，没提醒过的本来再过几分钟就该提醒）起点不动，不被推迟最多 30 分钟
+  const 旧到期 = 首条提醒到期(s.since, false);
+  const 新到期 = 首条提醒到期(他.下限, true);
+  return { since: 旧到期.getTime() >= 新到期.getTime() ? 他.下限 : s.since, 休息日照常: true };
 }
 
 /** 库里存的「这一轮超时过的人」 */
