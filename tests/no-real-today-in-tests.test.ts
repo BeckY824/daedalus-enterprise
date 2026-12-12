@@ -20,6 +20,6 @@ describe("测试里不新增「真实今天」", () => {
   it("自测：判定规则", () => {
     expect(数("const a = new Date(); const b = Date.now();")).toBe(2);
     expect(数("vi.useFakeTimers(); const a = new Date();")).toBe(0);
-    expect(数("new Date('2099-01-01')")).toBe(0);
+    expect(数("new Date(0)")).toBe(0);
   });
 });
