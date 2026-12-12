@@ -7,8 +7,8 @@ import { existsSync, readFileSync, writeFileSync, mkdirSync, chmodSync } from "n
 import path from "node:path";
 import { prisma } from "@/lib/prisma";
 import {
-  读范围, 汇总, 核期望, 造名单, 写入, 回读, 算撤回, 撤回,
-  type 期望数, type 名单文件, type 操作人, type 留痕写法, type 数结果, type 撤回跳过原因,
+  读范围, 汇总, 核期望, 造名单, 写入, 回读, 算撤回, 撤回, 回读撤, 核操作人, 核对,
+  type 期望数, type 名单文件, type 操作人, type 留痕写法, type 数结果, type 撤回跳过原因, type 核对结果,
 } from "./settle-history";
 
 export type 迁移选项 = {
@@ -26,6 +26,9 @@ export type 迁移结果 =
   | { 状态: "停"; 原因: string[]; 数: 数结果 }
   | { 状态: "已写"; 数: 数结果; 写了: number; 回读不符: string[]; 名单路径: string };
 
+/** 事务限时 15 秒（c2 上 97 行远用不到；久了说明锁住了别人，宁可整批回滚） */
+const 事务选项 = { timeout: 15_000, maxWait: 15_000 };
+
 const 默认写法 = (批次: string, 依据: string): 留痕写法 => ({
   加前缀: (s) => `[批次 ${批次} · 依据 ${依据}] ${s}`,
   加详情: (d, id) => ({ 批次, 依据, ...d, 对应行: { Project: id } }),
@@ -39,8 +42,8 @@ function 落名单(路径: string, 内容: 名单文件) {
 }
 
 export async function 跑迁移(o: 迁移选项): Promise<迁移结果> {
-  const { 行, 排掉老单 } = await 读范围(prisma);
-  const 数 = 汇总(行, 排掉老单);
+  const { 行, 排掉老单, 异常状态订单 } = await 读范围(prisma);
+  const 数 = 汇总(行, 排掉老单, 异常状态订单);
   if (!o.apply) return { 状态: "只数", 数 };
   const 停 = (原因: string[]): 迁移结果 => ({ 状态: "停", 原因, 数 });
   const 缺: string[] = [];
@@ -48,6 +51,8 @@ export async function 跑迁移(o: 迁移选项): Promise<迁移结果> {
   if (!o.名单路径) 缺.push("写入要给改前名单的路径");
   if (!o.批次 || !o.依据 || !o.操作) 缺.push("写入要给批次、依据、操作人");
   if (缺.length) return 停(缺);
+  const 人话 = await 核操作人(prisma, o.操作!.id);
+  if (人话) return 停([人话]);
   const 不符 = 核期望(数, o.期望!);
   if (不符.length) return 停(["期望数对不上，什么都没写：", ...不符]);
   // 0 条：不落名单（免得盖掉或造一份空名单），直接回「已写 0」
@@ -56,26 +61,44 @@ export async function 跑迁移(o: 迁移选项): Promise<迁移结果> {
   const 名单 = 造名单(行, o.现在, o.批次!, o.依据!, o.期望!);
   落名单(o.名单路径!, 名单);
   const 写法 = o.写法 ?? 默认写法(o.批次!, o.依据!);
-  const 写了 = await prisma.$transaction((tx) => 写入(tx, 名单, o.操作!, o.现在, 写法), { timeout: 300_000, maxWait: 60_000 });
+  const 写了 = await prisma.$transaction((tx) => 写入(tx, 名单, o.操作!, o.现在, 写法), 事务选项);
   const 回读不符 = await 回读(prisma, 名单);
   return { 状态: "已写", 数, 写了, 回读不符, 名单路径: o.名单路径! };
 }
 
-export type 撤回选项 = { 现在: Date; 名单路径: string; apply?: boolean; 批次?: string; 依据?: string; 操作?: 操作人; 写法?: 留痕写法 };
+export type 撤回选项 = { 现在: Date; 名单路径: string; /** 名单里的行数（= 可撤 + 各类跳过）；写时必给，对不上就停 */ 期望名单数?: number; apply?: boolean; 批次?: string; 依据?: string; 操作?: 操作人; 写法?: 留痕写法 };
 export type 撤回结果 =
-  | { 状态: "只数"; 可撤: number; 跳过: Record<string, number>; 跳过ids: { id: string; 原因: 撤回跳过原因 }[] }
+  | { 状态: "只数"; 名单数: number; 可撤: number; 跳过: Record<string, number>; 跳过ids: { id: string; 原因: 撤回跳过原因 }[] }
   | { 状态: "停"; 原因: string[] }
-  | { 状态: "已撤"; 撤了: number; 跳过: Record<string, number>; 跳过ids: { id: string; 原因: 撤回跳过原因 }[] };
+  | { 状态: "已撤"; 名单数: number; 撤了: number; 跳过: Record<string, number>; 跳过ids: { id: string; 原因: 撤回跳过原因 }[] };
 
 export async function 跑撤回(o: 撤回选项): Promise<撤回结果> {
   let 名单: 名单文件;
   try { 名单 = JSON.parse(readFileSync(o.名单路径, "utf8")) as 名单文件; } catch { return { 状态: "停", 原因: ["名单文件读不了或不是迁移名单"] }; }
-  if (名单.版本 !== 1 || !Array.isArray(名单.行)) return { 状态: "停", 原因: ["名单文件格式不对"] };
-  const 计划 = await 算撤回(prisma, 名单);
-  const 跳过: Record<string, number> = {};
-  for (const s of 计划.跳过) 跳过[s.原因] = (跳过[s.原因] ?? 0) + 1;
-  if (!o.apply) return { 状态: "只数", 可撤: 计划.撤.length, 跳过, 跳过ids: 计划.跳过 };
+  if (名单.版本 !== 2 || !Array.isArray(名单.行)) return { 状态: "停", 原因: ["名单文件格式不对"] };
+  const 名单数 = 名单.行.length;
+  if (o.期望名单数 !== undefined && o.期望名单数 !== 名单数) return { 状态: "停", 原因: [`名单行数对不上：期望 ${o.期望名单数}，名单里 ${名单数}，什么都没写`] };
+  const 汇跳 = (跳过: { 原因: string }[]) => { const m: Record<string, number> = {}; for (const s of 跳过) m[s.原因] = (m[s.原因] ?? 0) + 1; return m; };
+  if (!o.apply) {
+    const 计划 = await 算撤回(prisma, 名单);
+    return { 状态: "只数", 名单数, 可撤: 计划.撤.length, 跳过: 汇跳(计划.跳过), 跳过ids: 计划.跳过 };
+  }
+  if (o.期望名单数 === undefined) return { 状态: "停", 原因: ["撤回写入要给 --expect <名单行数>（名单 N = 可撤 + 各类跳过）"] };
   if (!o.批次 || !o.依据 || !o.操作) return { 状态: "停", 原因: ["撤回要给批次、依据、操作人"] };
-  const 撤了 = await prisma.$transaction((tx) => 撤回(tx, 计划, o.操作!, o.现在, o.写法 ?? 默认写法(o.批次!, o.依据!)), { timeout: 300_000, maxWait: 60_000 });
-  return { 状态: "已撤", 撤了, 跳过, 跳过ids: 计划.跳过 };
+  const 人话 = await 核操作人(prisma, o.操作.id);
+  if (人话) return { 状态: "停", 原因: [人话] };
+  // 算撤回、撤、回读都在同一个事务里：算完到写之间没人能插进来；回读不符整批回滚
+  const 做 = await prisma.$transaction(async (tx) => {
+    const 计划 = await 算撤回(tx, 名单);
+    const 撤了 = await 撤回(tx, 计划, o.操作!, o.现在, o.写法 ?? 默认写法(o.批次!, o.依据!));
+    const 不符 = await 回读撤(tx, 计划.撤);
+    if (不符.length) throw new Error(`撤回后回读不一致 ${不符.length} 条，整批回滚`);
+    return { 计划, 撤了 };
+  }, 事务选项);
+  return { 状态: "已撤", 名单数, 撤了: 做.撤了, 跳过: 汇跳(做.计划.跳过), 跳过ids: 做.计划.跳过 };
+}
+
+/** --check：开开关前只读核对，不写库 */
+export async function 跑核对(): Promise<核对结果> {
+  return 核对(prisma);
 }

@@ -32,7 +32,7 @@ import { 存项目底价 } from "@/lib/project/commission-db";
 import { 历史成交无合同来源 } from "@/lib/project/system-created";
 import { 订单展示金额含来源 } from "@/lib/project/order-amount";
 import { 分档, 写入, 迁移动作, 迁移撤回动作, type 名单文件 } from "@/lib/project/settle-history";
-import { 跑迁移, 跑撤回 } from "@/lib/project/settle-history-run";
+import { 跑迁移, 跑撤回, 跑核对 } from "@/lib/project/settle-history-run";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };
 let 管: 人, 财务: 人;
@@ -56,7 +56,7 @@ const 项 = async (键: string, extra: Record<string, unknown>) => {
   return p;
 };
 const 读 = (键: string) => prisma.project.findUniqueOrThrow({ where: { id: ids[键] } });
-const 结算列 = { settleAmount: true, settleCurrency: true, settleStatus: true, settleSource: true, settleById: true, settleAt: true, settleConfirmedById: true, settleConfirmedAt: true, invoicedAmount: true } as const;
+const 结算列 = { updatedAt: true, settleAmount: true, settleCurrency: true, settleStatus: true, settleSource: true, settleById: true, settleAt: true, settleConfirmedById: true, settleConfirmedAt: true, invoicedAmount: true } as const;
 const 全库快照 = async () => JSON.stringify(await prisma.project.findMany({ orderBy: { id: "asc" } }));
 const 名单路径 = () => path.join(目录, "改前名单.json");
 const 写批 = (额外: Partial<Parameters<typeof 跑迁移>[0]> = {}) =>
@@ -100,11 +100,12 @@ beforeEach(async () => {
 afterEach(() => { vi.unstubAllEnvs(); invalidateSettingsCache(); 清能力缓存(); if (目录) rmSync(目录, { recursive: true, force: true }); });
 
 describe("一、只数不写、期望数、范围、分档", () => {
-  it("分档判断：纯函数（币种忽略大小写、合同币种空算不同、金额按两位小数比）", () => {
+  it("分档判断：纯函数（币种忽略大小写、合同币种空按项目币种算、金额按两位小数比）", () => {
     expect(分档({ amount: 1, currency: "CNY", contractAmount: null, contractCurrency: null })).toBe("待确认");
     expect(分档({ amount: 1, currency: "CNY", contractAmount: 1.001, contractCurrency: "USD" })).toBe("待确认");
     expect(分档({ amount: 1, currency: "CNY", contractAmount: 2, contractCurrency: "cny" })).toBe("已确认");
-    expect(分档({ amount: 1, currency: "CNY", contractAmount: 2, contractCurrency: null })).toBe("待确认·币种不同");
+    expect(分档({ amount: 1, currency: "CNY", contractAmount: 2, contractCurrency: null })).toBe("已确认");
+    expect(分档({ amount: 1, currency: "CNY", contractAmount: 2, contractCurrency: "" })).toBe("已确认");
     expect(分档({ amount: 1, currency: "CNY", contractAmount: 2, contractCurrency: "USD" })).toBe("待确认·币种不同");
   });
 
@@ -112,7 +113,7 @@ describe("一、只数不写、期望数、范围、分档", () => {
     const 前 = await 全库快照();
     const r = await 跑迁移({ 现在: 写入时刻 });
     expect(r.状态).toBe("只数");
-    expect(r.数).toEqual({ 总: 5, 档数: { 已确认: 2, "待确认·币种不同": 1, 待确认: 2 }, 排掉老单: 1, 已确认档合同减结算: 20000 });
+    expect(r.数).toEqual({ 总: 5, 异常状态订单: 0, 档数: { 已确认: 2, "待确认·币种不同": 1, 待确认: 2 }, 排掉老单: 1, 已确认档合同减结算: 20000 });
     expect(await 全库快照()).toBe(前);
     expect(await prisma.auditLog.count({ where: { action: 迁移动作 } })).toBe(0);
     expect(existsSync(名单路径())).toBe(false);
@@ -227,7 +228,7 @@ describe("二、撤回", () => {
     await 写批();
     const 只 = await 跑撤回({ 现在: 时(30), 名单路径: 名单路径() });
     expect(只).toMatchObject({ 状态: "只数", 可撤: 5, 跳过: {} });
-    const r = await 跑撤回({ 现在: 时(30), 名单路径: 名单路径(), apply: true, 批次: "t-rev", 依据: "E-1", 操作: { id: 管.id, name: 管.name } });
+    const r = await 跑撤回({ 现在: 时(30), 名单路径: 名单路径(), apply: true, 期望名单数: 5, 批次: "t-rev", 依据: "E-1", 操作: { id: 管.id, name: 管.name } });
     expect(r).toMatchObject({ 状态: "已撤", 撤了: 5 });
     const 后 = await prisma.project.findMany({ where: { id: { in: 改前.map((x) => x.id) } }, select: { id: true, ...结算列 }, orderBy: { id: "asc" } });
     expect(后).toEqual(改前);
@@ -245,13 +246,13 @@ describe("二、撤回", () => {
     expect(await 以(财务, () => 填结算(财务, ids.d1, { 结算金额: 79000, 币种: "CNY" }, 时(15)))).toMatchObject({ ok: true });
     // p1：财务确认迁移来的待确认（来源仍是历史迁移，但状态变已确认）
     const p1 = await 读("p1");
-    expect(await 以(财务, () => 确认结算(财务, ids.p1, { 结算金额: p1.settleAmount!, 币种: p1.settleCurrency! }, 时(16)))).toMatchObject({ ok: true, 变了: true });
+    expect(await 以(财务, () => 确认结算(财务, ids.p1, { 结算金额: p1.settleAmount!, 币种: p1.settleCurrency!, 底价: null }, 时(16)))).toMatchObject({ ok: true, 变了: true });
     // p2：结算值被直接改（来源仍是历史迁移）
     await prisma.project.update({ where: { id: ids.p2 }, data: { settleAmount: 31000 } });
     // a2：已开票金额被填
     await prisma.project.update({ where: { id: ids.a2 }, data: { invoicedAmount: 100 } });
     // a1 不动
-    const r = await 跑撤回({ 现在: 时(40), 名单路径: 名单路径(), apply: true, 批次: "t-rev", 依据: "E-1", 操作: { id: 管.id, name: 管.name } });
+    const r = await 跑撤回({ 现在: 时(40), 名单路径: 名单路径(), apply: true, 期望名单数: 5, 批次: "t-rev", 依据: "E-1", 操作: { id: 管.id, name: 管.name } });
     expect(r.状态).toBe("已撤");
     if (r.状态 !== "已撤") return;
     expect(r.撤了).toBe(1);
@@ -280,7 +281,7 @@ describe("二、撤回", () => {
 describe("三、和结算写入、提成的衔接（67C）", () => {
   it("已确认的迁移行能被系统管理员撤销确认（没固定过提成）：回待确认、确认时刻清空；撤回再把它跳过（确认被撤销）", async () => {
     await 写批();
-    const r = await 以(管, () => 撤销确认结算(管, ids.a1, "迁移的金额要重核", 时(20)));
+    const r = await 以(管, async () => 撤销确认结算(管, ids.a1, "迁移的金额要重核", (await 读("a1")).settleConfirmedAt!.getTime(), 时(20)));
     expect(r).toMatchObject({ ok: true, 状态: "待确认", 退回提成: 0 });
     expect(await 读("a1")).toMatchObject({ settleStatus: "待确认", settleConfirmedAt: null, settleSource: "历史迁移" });
     const 撤 = await 跑撤回({ 现在: 时(41), 名单路径: 名单路径() });
@@ -300,7 +301,7 @@ describe("三、和结算写入、提成的衔接（67C）", () => {
     const 撤 = await 跑撤回({ 现在: 时(41), 名单路径: 名单路径() });
     expect(撤).toMatchObject({ 可撤: 4, 跳过: { 迁移之后固定了提成: 1 } });
     expect(撤.状态 === "只数" && 撤.跳过ids.find((s) => s.id === ids.a1)?.原因).toBe("迁移之后固定了提成");
-    const 销 = await 以(管, () => 撤销确认结算(管, ids.a1, "补错底价", 时(25)));
+    const 销 = await 以(管, async () => 撤销确认结算(管, ids.a1, "补错底价", (await 读("a1")).settleConfirmedAt!.getTime(), 时(25)));
     expect(销).toMatchObject({ ok: true, 退回提成: 1 });
     expect((await prisma.entCommission.findUniqueOrThrow({ where: { projectId: ids.a1 } })).fixedAt).toBeNull();
   });
@@ -311,7 +312,7 @@ describe("三、和结算写入、提成的衔接（67C）", () => {
     const 前 = await prisma.entCommission.findUniqueOrThrow({ where: { projectId: ids.a1 } });
     await 写批();
     expect(await prisma.entCommission.findUniqueOrThrow({ where: { projectId: ids.a1 } })).toEqual(前);
-    expect(await 以(管, () => 撤销确认结算(管, ids.a1, "想撤", 时(20)))).toEqual({ ok: false, error: 上线前已固定不能撤话 });
+    expect(await 以(管, async () => 撤销确认结算(管, ids.a1, "想撤", (await 读("a1")).settleConfirmedAt!.getTime(), 时(20)))).toEqual({ ok: false, error: 上线前已固定不能撤话 });
     const 撤 = await 跑撤回({ 现在: 时(41), 名单路径: 名单路径() });
     expect(撤).toMatchObject({ 可撤: 5, 跳过: {} });
   });
@@ -342,5 +343,129 @@ describe("四、脚本文件本身", () => {
     const 码 = ["settle-history.ts", "settle-history-run.ts"].map((f) => 读文件(path.resolve(__dirname, "../src/lib/project", f), "utf8")).join("\n");
     expect(码).not.toMatch(/new Date\(\)/);
     expect(码).not.toMatch(/20(2[5-9]|3[0-9])-[0-9]{2}-[0-9]{2}/);
+  });
+});
+
+describe("五、审后修（更新时刻、写入条件、撤回留痕、期望名单数、操作人、核对）", () => {
+  const 五个 = () => [ids.a1, ids.a2, ids.d1, ids.p1, ids.p2];
+  const 撤回写 = (额外: Partial<Parameters<typeof 跑撤回>[0]> = {}) =>
+    跑撤回({ 现在: 时(30), 名单路径: 名单路径(), apply: true, 期望名单数: 5, 批次: "t-rev", 依据: "E-1", 操作: { id: 管.id, name: 管.name }, ...额外 });
+
+  it("写入、撤回都不顶掉「最近更新」：写入后 updatedAt 仍是原值，撤回后还是原值；名单记着改前更新时刻", async () => {
+    await prisma.project.updateMany({ where: { id: { in: 五个() } }, data: { updatedAt: 时(-100) } });
+    await 写批();
+    for (const k of ["a1", "a2", "d1", "p1", "p2"]) expect((await 读(k)).updatedAt.getTime()).toBe(时(-100).getTime());
+    expect(读名单().行.every((r) => r.改前更新时刻 === 时(-100).toISOString())).toBe(true);
+    expect(await 撤回写()).toMatchObject({ 状态: "已撤", 撤了: 5 });
+    for (const k of ["a1", "a2", "d1", "p1", "p2"]) expect((await 读(k)).updatedAt.getTime()).toBe(时(-100).getTime());
+  });
+
+  it("写入的当时还要核币种、合同金额、合同币种、来源没变：名单做好后任一项变了 → 整批回滚", async () => {
+    await 写批({ 名单路径: path.join(目录, "w.json") });
+    const 单 = JSON.parse(读文件(path.join(目录, "w.json"), "utf8")) as 名单文件;
+    const 复原 = () => prisma.project.updateMany({ where: { id: { in: 五个() } }, data: { settleAmount: null, settleCurrency: null, settleStatus: null, settleSource: null, settleAt: null, settleConfirmedAt: null } });
+    const 改法: [string, Record<string, unknown>][] = [["币种", { currency: "USD" }], ["合同金额", { contractAmount: 1 }], ["合同币种", { contractCurrency: "EUR" }], ["来源", { source: "别的来源" }]];
+    for (const [名, 改] of 改法) {
+      await 复原();
+      await prisma.auditLog.deleteMany({ where: { action: 迁移动作 } });
+      const 原 = await prisma.project.findUniqueOrThrow({ where: { id: ids.p1 } });
+      await prisma.project.update({ where: { id: ids.p1 }, data: 改 });
+      await expect(prisma.$transaction((tx) => 写入(tx, 单, { id: 管.id, name: 管.name }, 写入时刻, { 加前缀: (s) => s, 加详情: (d) => d })), 名).rejects.toThrow(/整批回滚/);
+      expect(await prisma.auditLog.count({ where: { action: 迁移动作 } }), 名).toBe(0);
+      await prisma.project.update({ where: { id: ids.p1 }, data: { currency: 原.currency, contractAmount: 原.contractAmount, contractCurrency: 原.contractCurrency, source: 原.source } });
+    }
+  });
+
+  it("只数时列出异常状态订单条数（结算状态不是空也不是待确认 / 已确认），不进范围", async () => {
+    await prisma.project.update({ where: { id: ids["x-已有"] }, data: { settleStatus: "乱写的状态" } });
+    const r = await 跑迁移({ 现在: 写入时刻 });
+    expect(r.数.异常状态订单).toBe(1);
+    expect(r.数.总).toBe(5);
+  });
+
+  it("撤回前查写入之后有没有别的 settle-* 留痕：有就跳过（即使各列看起来没变）；迁移自己和迁移撤回的留痕不算", async () => {
+    await 写批();
+    await prisma.auditLog.create({ data: { userId: 管.id, userName: 管.name, action: "settle-fill", entity: "Project", entityId: ids.p1, at: 时(15), summary: "编造", detail: "{}" } });
+    // 写入之前的旧留痕不算
+    await prisma.auditLog.create({ data: { userId: 管.id, userName: 管.name, action: "settle-fill", entity: "Project", entityId: ids.p2, at: 时(-5), summary: "编造", detail: "{}" } });
+    const 只 = await 跑撤回({ 现在: 时(30), 名单路径: 名单路径() });
+    expect(只).toMatchObject({ 状态: "只数", 名单数: 5, 可撤: 4, 跳过: { 写入之后有结算留痕: 1 } });
+    expect(只.状态 === "只数" && 只.跳过ids).toEqual([{ id: ids.p1, 原因: "写入之后有结算留痕" }]);
+    expect(await 撤回写()).toMatchObject({ 状态: "已撤", 撤了: 4 });
+    expect(await 读("p1")).toMatchObject({ settleStatus: "待确认", settleSource: "历史迁移" });
+    // 再撤一遍：迁移撤回自己的留痕不让别的行被跳
+    const 再 = await 跑撤回({ 现在: 时(31), 名单路径: 名单路径() });
+    expect(再).toMatchObject({ 可撤: 0, 跳过: { 已是改前: 4, 写入之后有结算留痕: 1 } });
+  });
+
+  it("撤回写入要给 --expect 名单行数：缺 / 对不上就停、什么都不写；对得上报「名单 N = 可撤 + 跳过」", async () => {
+    await 写批();
+    const 前 = await 全库快照();
+    const 缺 = await 撤回写({ 期望名单数: undefined });
+    expect(缺.状态).toBe("停");
+    const 错 = await 撤回写({ 期望名单数: 4 });
+    expect(错).toEqual({ 状态: "停", 原因: [expect.stringContaining("期望 4，名单里 5")] });
+    expect(await 全库快照()).toBe(前);
+    const 只 = await 跑撤回({ 现在: 时(30), 名单路径: 名单路径(), 期望名单数: 5 });
+    expect(只).toMatchObject({ 状态: "只数", 名单数: 5, 可撤: 5 });
+    expect(await 撤回写()).toMatchObject({ 状态: "已撤", 名单数: 5, 撤了: 5 });
+  });
+
+  it("操作人要在职且是系统管理员：停用的、销售、财务、不存在的一律停，什么都不写（写入和撤回都一样）", async () => {
+    const 前 = await 全库快照();
+    const 停用 = await 造人("off", "已停用管理", "ADMIN", "director");
+    await prisma.user.update({ where: { id: 停用.id }, data: { active: false } });
+    const 销 = await prisma.user.findFirstOrThrow({ where: { email: "s1@x" } });
+    for (const id of [停用.id, 销.id, 财务.id, "不存在的id"]) {
+      const r = await 写批({ 操作: { id, name: "x" } });
+      expect(r.状态, id).toBe("停");
+    }
+    expect(await 全库快照()).toBe(前);
+    expect(existsSync(名单路径())).toBe(false);
+    await 写批();
+    expect((await 撤回写({ 操作: { id: 销.id, name: "x" } })).状态).toBe("停");
+    expect((await 读("a1")).settleStatus).toBe("已确认");
+  });
+
+  it("--check：刚写完两项都是 0；预计金额被改 / 合同金额换了档 → ① 报出来；写入之后固定的提成 → ② 报出来；上线前固定的不算", async () => {
+    await prisma.entCommission.create({ data: { projectId: ids.a2, basePrice: 1, basePriceCurrency: "CNY", fixedAt: 时(-60), fixedDeal: 60000, fixedBase: 1, fixedRateBase: 0.1, fixedRatePremium: 0.2, fixedTotal: 1 } });
+    await 写批();
+    expect(await 跑核对()).toEqual({ 迁移行: 5, 变了: 0, 变了_金额币种: 0, 变了_分档: 0, 变了_无留痕: 0, 写后固定提成: 0 });
+    await prisma.project.update({ where: { id: ids.p2 }, data: { amount: 31000 } });
+    await prisma.project.update({ where: { id: ids.p1 }, data: { contractAmount: 90000 } }); // 待确认档 → 合同不同了 → 现在算已确认档
+    expect(await 跑核对()).toMatchObject({ 变了: 2, 变了_金额币种: 1, 变了_分档: 1 });
+    await prisma.project.update({ where: { id: ids.p2 }, data: { amount: 30000 } });
+    await prisma.project.update({ where: { id: ids.p1 }, data: { contractAmount: 70000 } });
+    expect(await 跑核对()).toMatchObject({ 变了: 0, 写后固定提成: 0 });
+    await prisma.entCommission.create({ data: { projectId: ids.a1, basePrice: 1, basePriceCurrency: "CNY", fixedAt: 时(20), fixedDeal: 110000, fixedBase: 1, fixedRateBase: 0.1, fixedRatePremium: 0.2, fixedTotal: 1 } });
+    expect(await 跑核对()).toMatchObject({ 变了: 0, 写后固定提成: 1 });
+  });
+
+  it("--check：来源是历史迁移的行找不到写入留痕也算「变了」；财务重填（来源变了）的不在核对范围", async () => {
+    await 写批();
+    await prisma.auditLog.deleteMany({ where: { action: 迁移动作, entityId: ids.p1 } });
+    expect(await 跑核对()).toMatchObject({ 变了: 1, 变了_无留痕: 1 });
+    expect(await 以(财务, () => 填结算(财务, ids.d1, { 结算金额: 79000, 币种: "CNY" }, 时(15)))).toMatchObject({ ok: true });
+    expect(await 跑核对()).toMatchObject({ 迁移行: 4, 变了: 1 });
+  });
+});
+
+describe("六、脚本入口的参数和环境", () => {
+  const 源 = () => readFileSync(path.resolve(__dirname, "../scripts/ent-settle-history.ts"), "utf8");
+  it("脚本：拒库路径类多余参数；缺 CRM_ENTERPRISE 或 DATABASE_URL 就停；打印连的库文件；有 --check 和 --expect；头注写着打 cjs 的命令", () => {
+    const s = 源();
+    expect(s).toContain("不接受库路径");
+    expect(s).toContain("process.env.DATABASE_URL");
+    expect(s).toContain("process.env.CRM_ENTERPRISE");
+    expect(s).toContain("pragma_database_list");
+    expect(s).toContain('"--check"');
+    expect(s).toContain('"--expect"');
+    expect(s).toContain("npx esbuild scripts/ent-settle-history.ts --bundle --platform=node --format=cjs");
+    expect(s).toContain("--external:./src/generated/prisma --external:@/generated/prisma");
+  });
+  it("事务限时 15 秒；写入和撤回都没有 300 秒", () => {
+    const r = 读文件(path.resolve(__dirname, "../src/lib/project/settle-history-run.ts"), "utf8");
+    expect(r).toContain("timeout: 15_000");
+    expect(r).not.toContain("300_000");
   });
 });
