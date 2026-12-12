@@ -331,14 +331,17 @@ describe("月份、权重快照、本人看不到上级的分", () => {
       expect(r.合计, 看的).toBe(88);
     }
   });
-  it("只有自评参与时本人看得到综合分；只一方打了标「仅…评」", async () => {
+  it("只有自评参与时本人看得到综合分；两边都参与、只一方打了标「仅…评」；综合分按写分时的参与方快照算，设置改了在下次写之前不变", async () => {
     await 设参与方(当("老板"), { 上级评: false, 自评: true, 上级比例: 50 });
     await 打("甲", "甲", "自评", 全5(3));
     expect((await 看("甲", "甲")).合计).toBe(60);
     await 设参与方(当("老板"), { 上级评: true, 自评: true, 上级比例: 50 });
-    const r = await 看("组长", "甲");
-    expect(r.仅).toBe("自评");
-    expect(r.合计).toBe(60);
+    const 前 = await 看("组长", "甲");
+    expect(前).toMatchObject({ 仅: null, 合计: 60 }); // 还是写分时那一刻的设置，没被回改
+    await 打("组长", "甲", "上级", 全5(5));
+    expect(await 看("组长", "甲")).toMatchObject({ 仅: null, 合计: 80 }); // (5 + 3) / 2
+    await 打("老板", "丙", "上级", 全5(5));
+    expect(await 看("老板", "丙")).toMatchObject({ 仅: "上级", 合计: 100 });
   });
   it("销售看矩阵只有自己一行，别人的分一个也不出现", async () => {
     await 打("组长", "甲", "上级", 全5(5));
@@ -363,7 +366,7 @@ describe("入口清单（源码守）：AI / 导出不碰存分表；写入口�
   });
   it("只有 skill-score-entry.ts 写存分表；动作文件只转调它；迁移只加表不建外键", () => {
     const 写的: string[] = [];
-    for (const f of 递归("src")) if (/\.(ts|tsx)$/.test(f) && /entSkillScore\.(create|update|upsert|delete)/.test(读(f))) 写的.push(f.replace(/\\/g, "/"));
+    for (const f of 递归("src")) if (!f.startsWith("src/generated") && /\.(ts|tsx)$/.test(f) && /entSkillScore\.(create|update|upsert|delete)/.test(读(f))) 写的.push(f.replace(/\\/g, "/"));
     expect(写的).toEqual(["src/lib/enterprise/skill-score-entry.ts"]);
     expect(读("src/app/(app)/skill-score/actions.ts")).toContain("提交分数(await requireUser()");
     const 迁 = 读("migrations/20261213100000-ent-skill-score.sql");
