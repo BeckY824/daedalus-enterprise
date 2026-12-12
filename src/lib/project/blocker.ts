@@ -28,7 +28,7 @@ import { 视图中跳过 } from "@/lib/enterprise/view-as";
 import { 读组织, 直属上级of, 全部下级, 实线下属, 虚线下属, 拆角色, type 组织 } from "@/lib/enterprise/org";
 import type { 业务角色 } from "@/lib/sync/dept-policy";
 import { 公海名打码, 在公海的客户们 } from "@/lib/enterprise/phone-mask";
-import { 原负责人回避, 项目回避人, 不回避条件 } from "./pool-owner";
+import { 原负责人回避, 项目回避人, 项目回避人们, 不回避条件 } from "./pool-owner";
 import { 能编辑项目, 业务线放行, 只读按线, 是系统管理员, 只看的人, 只看某人话 } from "@/lib/enterprise/permissions";
 import { 按线范围of, 按线项目 } from "@/lib/enterprise/line-viewer";
 import {
@@ -281,6 +281,10 @@ const 组织of = async (): Promise<组织 | null> => (企业版() ? 读组织() 
 /** 单条判断用：项目在公海、且历史负责人要回避（C-01）时把历史负责人一起带上 */
 async function 相关人(tx: Prisma.TransactionClient, b: 带全的卡点) {
   const 回避人 = b.project.pooledAt !== null && 原负责人回避() ? await 项目回避人(tx, b.projectId) : null;
+  return 相关人of(b, 回避人);
+}
+/** 回避人已经查好（批量时一次查一批）：拼成判断要的那份 */
+function 相关人of(b: 带全的卡点, 回避人: string | null) {
   return {
     creatorId: b.creatorId, ownerId: b.project.ownerId, 在公海: b.project.pooledAt !== null,
     组员们: b.project.members.map((m) => m.userId), 认领人们: b.claims.map((c) => c.userId), 回避人,
@@ -657,7 +661,14 @@ async function 成视图(me: 谁, 们: 带全的卡点[], 权: 我的卡点权�
   const 下属改 = 我的下属们_改(org, me.id);
   const 能写们 = new Set<string>();
   if (权.能写) {
-    for (const b of 们) if (看得到卡点(me.id, 权, await 相关人(prisma, b), 下属改)) 能写们.add(b.id);
+    if (权.全部) {
+      // 「可看全部」的人谁的卡点都看得到：不用逐条查回避人，直接都算
+      for (const b of 们) 能写们.add(b.id);
+    } else {
+      // 公海里的卡点要带历史负责人（C-01）：整批一次查，不逐条查（条数涨、查询数不涨）
+      const 回避们 = 原负责人回避() ? await 项目回避人们(prisma, [...new Set(们.filter((b) => b.project.pooledAt !== null).map((b) => b.projectId))]) : new Map<string, string>();
+      for (const b of 们) if (看得到卡点(me.id, 权, 相关人of(b, 回避们.get(b.projectId) ?? null), 下属改)) 能写们.add(b.id);
+    }
   }
   return 们.map((b) => {
     const 我的 = b.claims.find((c) => c.userId === me.id);

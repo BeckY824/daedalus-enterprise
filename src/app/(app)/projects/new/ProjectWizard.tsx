@@ -605,11 +605,16 @@ function WizardBody({ users, 要下一步, 企业, 新线索, 弹窗, 开关, �
   // 业务线默认带这位客户的（A1，和客户页「新增项目」同一个取数）；看不到 / 没开 = null 不带
   // 老客户的区域（P-转-26）：市场成员选自动分配时业务线那格只读显示按区域定的线；客户没填地址 = null，看项目所在地
   // 渠道 = 这位客户的来源渠道：项目渠道默认带它，建时可另选（P-删-03，审核 11-18 P1-1）
-  const [老客户区域, set老客户区域] = useState<{ id: string; 线: 线 | null; 电话线: 线 | null; 渠道: string | null; 后售?: boolean } | null>(null);
+  const [老客户区域, set老客户区域] = useState<{ id: string; 线: 线 | null; 电话线: 线 | null; 渠道: string | null; 后售?: boolean; 只自己?: string } | null>(null);
   const 带客户业务线 = (c: 可挑客户) => {
     新项目分配数据(c.id).then((r) => {
       if (r?.客户业务线 && !d.项目.业务线) 改("项目", { 业务线: r.客户业务线 });
-      set老客户区域(r ? { id: c.id, 线: r.客户有地址 ? r.客户区域线 : null, 电话线: r.客户电话线 ?? null, 渠道: r.客户渠道 ?? null, ...(r.客户有交付结清 ? { 后售: true } : {}) } : null);
+      // 兼教练在同事的客户下建项目：分配方式只剩个人自持 / 暂不分配，当前选的不在里面就换成能用的（负责人也回本人）
+      if (r?.只能自己负责 && 企业) {
+        const 能用 = [4, 3].find((i) => 企业.分配方式们.some((x) => x.i === i));
+        if (能用 !== undefined && d.项目.分配方式 !== 3 && d.项目.分配方式 !== 4) 改("项目", { 分配方式: 能用, ...(我 ? { ownerId: 我.id } : {}) });
+      }
+      set老客户区域(r ? { id: c.id, 线: r.客户有地址 ? r.客户区域线 : null, 电话线: r.客户电话线 ?? null, 渠道: r.客户渠道 ?? null, ...(r.客户有交付结清 ? { 后售: true } : {}), ...(r.只能自己负责 ? { 只自己: r.只能自己负责 } : {}) } : null);
     }, () => {});
   };
   const 挑中 = (c: 可挑客户) => {
@@ -1240,10 +1245,10 @@ function WizardBody({ users, 要下一步, 企业, 新线索, 弹窗, 开关, �
                 value={判显值(d.项目.分配方式, 企业.分配方式们)}
                 disabled={市场判定要交 && 判结论 === "不合格"}
                 placeholder="选分配方式"
-                options={判分配们(企业.分配方式们).map((x) => ({ value: x.i, label: x.名 }))}
+                options={判分配们(企业.分配方式们).map((x) => ({ value: x.i, label: x.名, ...(老的?.只自己 && x.i !== 3 && x.i !== 4 ? { disabled: true } : {}) }))}
                 onChange={(v) => 改("项目", { 分配方式: v })}
               />
-            ), true, false, d.项目.分配方式 !== undefined && !自动分出去 ? (区域定线中(d, 带项目, 企业) ? 区域分配说明 : 分配说明[d.项目.分配方式] || undefined) : undefined)}
+            ), true, false, 老的?.只自己 ? `${老的.只自己}：只剩「个人自持」「暂不分配」` : d.项目.分配方式 !== undefined && !自动分出去 ? (区域定线中(d, 带项目, 企业) ? 区域分配说明 : 分配说明[d.项目.分配方式] || undefined) : undefined)}
             {(企业 ? 要选负责人(d, 企业) : !独自一人(users, d.项目.ownerId)) && 一格("负责人", "项目负责人", (
               <Select className="cr-full" aria-label="项目负责人" status={红("负责人")} value={d.项目.ownerId || undefined} placeholder="选项目负责人" options={企业 && d.项目.分配方式 === 0 ? 指定选项(负责人选项, 方向可指定(企业.可指定, 企业.指定候选表, d.项目.业务线), 我?.id, d.项目.ownerId) : 负责人选项} onChange={(v) => 改("项目", { ownerId: v })} showSearch optionFilterProp="label" />
             ), !!企业)}
