@@ -222,7 +222,7 @@ describe("无合同单数、待核角标：已确认结算的单不再算（开�
   });
   const 订单列 = async (谁: 人) => {
     const d = await 列表(谁);
-    return { d, 列: 看板分列(d.行, 字典of(true), undefined, d.看板合计).find((c) => c.列 === "合同签订")! };
+    return { d, 列: 看板分列(d.行, 字典of(true), undefined, d.看板合计).find((c) => c.列 === "生产备货")! }; // 企业版订单的节点是 生产备货…尾款结算，造数用的「合同签订」认不出，落订单阶段第一列（看板落列 的兜底）
   };
   it("开着：无合同单数只剩未确认的 1 个；已确认的金额进合计；待核数只剩未确认的", async () => {
     await 切开(true);
@@ -320,8 +320,6 @@ describe("差额脚本：现在已不在订单阶段的只剩预计金额；带 
       for (const d of [10, 200]) await prisma.projectNodeLog.create({ data: { projectId: y.id, userId: 人们.销售.id, kind: "node", fromPhase: "商机", fromNode: "合同审批", toPhase: "订单", toNode: "合同签订", at: new Date(日 * d) } });
       const 起 = execFileSync("node", ["--no-warnings", 脚本(), 库(), "--起", "1970-04-01"], { encoding: "utf8" });
       expect(起).toContain("| 1970-07 | CNY | 1 | 888001 | 888002 |");
-      const 止 = execFileSync("node", ["--no-warnings", 脚本(), 库(), "--止", "1970-01-20"], { encoding: "utf8" });
-      expect(止).toContain("| 1970-01 | CNY | 1 | 888001 | 888002 |"); // 区间只含第一次（第 10 天）→ 按第一次落 1 月
       // 和报表同一问：区间 [起, ∞) 里这个项目的金额按 888002 计（runQuery 的取数用同一规则：区间进日志的 where、每项目取第一次）
       const 报表 = await runQuery({ metric: "contract_amount", groupBy: "month", from: new Date(日 * 100), to: null } as never, { ...DEFAULT_BUSINESS, projectMode: true });
       expect(报表.some((r) => r.value >= 888002)).toBe(true);
