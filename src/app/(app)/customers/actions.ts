@@ -778,7 +778,7 @@ export async function saveCustomer(input: CustomerInput, 接着?: unknown, 入�
     if (不行) return { ok: false, error: 不行 };
     // T-0226：已分出的客户负责人只能是销售（编辑客户换负责人）
     if (改前) { const 非销售 = await 客户分出后只能销售(salesOwnerId, [改前.id]); if (非销售) return { ok: false, error: 非销售 }; }
-    // 1212A-70：不跨业务线当负责人（改负责人按库里这位客户的线；新建给别人按表单选的业务线；新建自己名下的另待 E-1246，先留入口不接）
+    // 1212A-70：不跨业务线当负责人（改负责人按库里这位客户的线；新建给别人按表单选的业务线；新建自己名下的由 新建别线问题 管，E-1246 已接）
     { const 跨线 = 改前 ? await 客户跨线问题(salesOwnerId, [改前.id], undefined, undefined, 企资料.bizLine) : await 新建跨线问题(me.id, salesOwnerId, 企资料.bizLine); if (跨线) return { ok: false, error: 换成本人话(跨线, salesOwnerId === me.id) }; }
     // E-926 二：公海转回冷却（先回收暂停、再冷却）
     if (改前) { const 冷却满 = await 客户冷却问题([改前.id], salesOwnerId, me.id); if (冷却满) return { ok: false, error: 冷却满 }; }

@@ -290,7 +290,7 @@ export async function 建档向导(输入: 建档向导输入) {
         // 市场成员指定分配也先定方向（P-转-26，11-20 3703 实操）：负责人要在所选方向（业务线内贸 / 外贸）能挑的人里，不然线会记错
         const 方向不符 = await 新建指定方向挡(me, org, 好.项目.ownerId, 好.企业?.业务线);
         if (方向不符) return { ok: false as const, error: 方向不符 };
-        const 跨线 = await 新建跨线问题(me.id, 好.项目.ownerId, 好.企业?.业务线); // 1212A-70：新建时指定给别人，按所选业务线判；自己负责的另待 E-1246
+        const 跨线 = await 新建跨线问题(me.id, 好.项目.ownerId, 好.企业?.业务线); // 1212A-70：新建时指定给别人，按所选业务线判；自己负责的由 新建别线问题 管（E-1246 已接）
         if (跨线) return { ok: false as const, error: 跨线 };
         // 市场指定给销售 = 市场首次分配，算转客户（X-18，和自动分配同一条）；其余角色指定给别人，客户留在建的人名下（P-转-03）
         转客户 = 算市场转客户(org, { salesOwnerId: me.id, pool: null }, 好.项目.ownerId);

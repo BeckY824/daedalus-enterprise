@@ -72,10 +72,10 @@ export const 无同线候选话 = (线: 线名) => `没有${线}线的人可以�
 
 /**
  * 受这条规矩管的角色（E-1247 已定 B：市场管理、渠道运营也管；豁免名单就是「不在这里的」，只改这一处）：
- * 设了业务线的销售、销售管理、市场管理、渠道运营，和条线总管理（总管理设了业务线、又不是系统管理员）。
+ * 设了业务线的销售、销售管理、市场管理、渠道运营、项目组员，和条线总管理（总管理设了业务线、又不是系统管理员）。
  * 不管：系统管理员（没设线的总管理，或带系统管理员标记的）、没设业务线的人（没有「自己的线」可比，现状不变）。
  */
-export const 按线管新建的角色: readonly 业务角色[] = ["sales", "sales_mgr", "marketing_mgr", "channel_ops"];
+export const 按线管新建的角色: readonly 业务角色[] = ["sales", "sales_mgr", "marketing_mgr", "channel_ops", "project_ops"];
 
 /** 这个人要不要受「不能新建 / 改成别线」管：要 = 他自己的线，不要 = null */
 export function 受线管的线(org: 组织, userId: string): 线名 | null {

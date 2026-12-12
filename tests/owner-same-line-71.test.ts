@@ -30,7 +30,7 @@ afterAll(() => prisma.$disconnect());
 afterEach(() => { vi.unstubAllEnvs(); invalidateSettingsCache(); });
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };
-let 系统管理员: 人, 内销: 人, 内销管: 人, 内市场: 人, 内总: 人, 外渠兼市场: 人, 内销兼销售管: 人;
+let 系统管理员: 人, 内销: 人, 内销管: 人, 内市场: 人, 内总: 人, 外渠兼市场: 人, 内销兼销售管: 人, 内项目组员: 人;
 let 号序 = 0;
 
 const 造人 = async (key: string, role: string, bizRole: string, line: string | null): Promise<人> => {
@@ -70,6 +70,7 @@ beforeEach(async () => {
   内总 = await 造人("n-dir", "ADMIN", "director", "内贸");
   外渠兼市场 = await 造人("w-chmkt", "SALES", "channel_ops,marketing_mgr", "外贸");
   内销兼销售管 = await 造人("n-mgrsales", "MANAGER", "sales_mgr,sales", "内贸");
+  内项目组员 = await 造人("n-po", "SALES", "project_ops", "内贸");
   expect(内贸拒外贸客户).toBeTruthy();
 });
 
@@ -100,6 +101,14 @@ describe("开关开着：71 先拦（角色），角色够了才轮到 70（线�
     expect(错(await 以(内销, () => 建档只建客户(只建入参(内销, "销售丙", "外贸"))))).toBe(内贸拒外贸客户);
     expect(await 行数()).toEqual(前);
   });
+  it("71 开着、内贸项目组员（过 71）建外贸客户：三个入口都报 70 那句，库里 0 行", async () => {
+    await 开(true);
+    const 前 = await 行数();
+    expect(错(await 以(内项目组员, () => saveCustomer(客户入参(内项目组员, "组员甲", "外贸") as never)))).toBe(内贸拒外贸客户);
+    expect(错(await 以(内项目组员, () => 建档向导(向导入参(内项目组员, "组员乙", "外贸", "外贸"))))).toBe(内贸拒外贸客户);
+    expect(错(await 以(内项目组员, () => 建档只建客户(只建入参(内项目组员, "组员丙", "外贸"))))).toBe(内贸拒外贸客户);
+    expect(await 行数()).toEqual(前);
+  });
   it("销售新建内贸客户、「暂不分配」客户：都过（两道都不拦）", async () => {
     await 开(true);
     const a = await 以(内销, () => saveCustomer(客户入参(内销, "销售内贸", "内贸") as never));
@@ -117,6 +126,27 @@ describe("开关开着：71 先拦（角色），角色够了才轮到 70（线�
     await 开(true);
     const 前 = await 行数();
     expect(错(await 以(内销兼销售管, () => 建档向导(向导入参(内销兼销售管, "兼职甲", "内贸", "外贸"))))).toBe(内贸拒外贸项目);
+    expect(await 行数()).toEqual(前);
+  });
+});
+
+describe("内贸市场成员建「暂不分配」客户、地址在国外、选自动分配（12-13 审后）：向导和「只建客户」一致", () => {
+  const 向导自动 = (u: 人, 名: string, 客户线: string | null, 补: Record<string, unknown> = {}) => ({
+    客户: { ...客户入参(u, 名, 客户线), 企业资料: { bizLine: 客户线, addrCountry: "美国" } }, 联系人: { name: "王经理", position: "采购", phone: 新号() },
+    项目: { name: "一期", amount: 0, currency: "CNY", ownerId: u.id, 分配方式: 1, ...补 }, 跟进,
+  }) as never;
+  it("「只建客户」放行；建档向导也放行（线由地址自动定为外贸，不算他新建外贸项目），不报「不能新建外贸项目」", async () => {
+    await 开(false);
+    const a = await 以(内市场, () => 建档只建客户({ 客户: { ...客户入参(内市场, "只建暂不分配", "暂不分配"), 企业资料: { bizLine: "暂不分配", addrCountry: "美国" } }, 联系人: { name: "李经理", position: "采购", phone: "" }, 跟进 } as never));
+    expect(错(a), JSON.stringify(a)).toBeUndefined();
+    const b = await 以(内市场, () => 建档向导(向导自动(内市场, "向导暂不分配", "暂不分配")));
+    expect(错(b) ?? "", JSON.stringify(b)).not.toContain("不能新建");
+  });
+  it("明确选了别线的照旧拦：客户标外贸、或手选分配方向外贸，仍报「你是内贸，不能新建外贸…」", async () => {
+    await 开(false);
+    const 前 = await 行数();
+    expect(错(await 以(内市场, () => 建档向导(向导自动(内市场, "标外贸", "外贸"))))).toBe(内贸拒外贸客户);
+    expect(错(await 以(内市场, () => 建档向导(向导自动(内市场, "手选外贸", "暂不分配", { 分配方向: "外贸" }))))).toBe(内贸拒外贸项目);
     expect(await 行数()).toEqual(前);
   });
 });

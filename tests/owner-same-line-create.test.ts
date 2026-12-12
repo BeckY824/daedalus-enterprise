@@ -1,6 +1,6 @@
 /**
  * 1212A-70 补完（E-1246-回）：创建人也不跨线。
- *  1 销售 / 销售管理 / 条线总管理（含兼了这些角色的市场管理、渠道运营）不能新建别线的客户 / 项目；市场管理、渠道运营、系统管理员不管；暂不分配不拦；存量跨线客户名下负责人本人照常建同线项目；导入按表里的负责人判
+ *  1 销售 / 销售管理 / 条线总管理、市场管理、渠道运营、项目组员（E-1247 B、E-1246）不能新建别线的客户 / 项目；系统管理员、没设业务线的人不管；暂不分配不拦；存量跨线客户名下负责人本人照常建同线项目；导入按表里的负责人判
  *  2 同样不能把名下客户 / 项目改成别线（含从暂不分配改过去），找系统管理员
  *  3 同一次改业务线又改负责人：按提交后的新线判负责人
  * 数据全是编的，不依赖真实今天。
@@ -27,7 +27,7 @@ import { 线下拉选项, 线锁说明 } from "@/lib/enterprise/assign-line";
 import type { 组织 } from "@/lib/enterprise/org-core";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };
-let 内渠道: 人, 无线渠道: 人, 系统管理员: 人, 内甲: 人, 内乙: 人, 外甲: 人, 无线: 人, 内总: 人, 内市场: 人, 外渠道: 人, 外兼销售市场: 人, 标记总管: 人;
+let 内渠道: 人, 无线渠道: 人, 内项目组员: 人, 外项目教练: 人, 无线项目组员: 人, 系统管理员: 人, 内甲: 人, 内乙: 人, 外甲: 人, 无线: 人, 内总: 人, 内市场: 人, 外渠道: 人, 外兼销售市场: 人, 标记总管: 人;
 const ids: Record<string, string> = {};
 
 const 造人 = async (key: string, role: string, bizRole: string, line: string | null): Promise<人> => {
@@ -57,6 +57,9 @@ beforeAll(async () => {
   外兼销售市场 = await 造人("w-mix", "SALES", "marketing_mgr,sales", "外贸");
   内渠道 = await 造人("n-ch", "SALES", "channel_ops", "内贸");
   无线渠道 = await 造人("x-ch", "SALES", "channel_ops", null);
+  内项目组员 = await 造人("n-po", "SALES", "project_ops", "内贸");
+  外项目教练 = await 造人("w-pocoach", "SALES", "project_ops,coach", "外贸");
+  无线项目组员 = await 造人("x-po", "SALES", "project_ops", null);
   标记总管 = await 造人("n-flag", "ADMIN", "director", "内贸");
   await setSetting("enterprise.sysadmin_flag", [标记总管.id]);
   await setSetting("business", { projectMode: true });
@@ -78,9 +81,10 @@ describe("受线管的线（豁免名单一处）", () => {
     const o = org({
       a: { 角色们: ["sales"], line: "内贸" }, b: { 角色们: ["sales_mgr"], line: "外贸" }, c: { 角色们: ["director"], line: "内贸" },
       d: { 角色们: ["marketing_mgr"], line: "内贸" }, e: { 角色们: ["channel_ops"], line: "外贸" }, j: { 角色们: ["channel_ops"], line: null }, f: { 角色们: ["marketing_mgr", "sales"], line: "外贸" },
+      k: { 角色们: ["project_ops"], line: "内贸" }, l: { 角色们: ["project_ops", "coach"], line: "外贸" }, m: { 角色们: ["project_ops"], line: null },
       g: { 角色们: ["director"], line: null }, h: { 角色们: ["sales"], line: null }, i: { 角色们: ["director"], line: "内贸" },
     }, ["i"]);
-    expect(["a", "b", "c", "d", "e", "f", "g", "h", "i", "j"].map((k) => 受线管的线(o, k))).toEqual(["内贸", "外贸", "内贸", "内贸", "外贸", "外贸", null, null, null, null]);
+    expect(["a", "b", "c", "d", "e", "f", "g", "h", "i", "j", "k", "l", "m"].map((k) => 受线管的线(o, k))).toEqual(["内贸", "外贸", "内贸", "内贸", "外贸", "外贸", null, null, null, null, "内贸", "外贸", null]);
   });
   it("话：新建别线点明两条线并给「邀请加入项目组」；暂不分配 / 同线 / 不受管不拦；改成别线话写找系统管理员", () => {
     expect(新建别线话("内贸", "外贸", "客户")).toBe(话);
@@ -121,6 +125,14 @@ describe("一 新建别线（各入口共用的一处判定）", () => {
     expect(await 新建别线问题(内市场.id, "外贸", "项目")).not.toBeNull();
     expect(await 新建别线问题(外渠道.id, "内贸", "客户")).not.toBeNull();
   });
+  it("项目组员也管（E-1246「它都不能创建」）：有线的项目组员、项目组员兼教练建别线拒；没设线的项目组员不拦", async () => {
+    expect(await 新建别线问题(内项目组员.id, "外贸", "客户")).toBe(话);
+    expect(await 新建别线问题(内项目组员.id, "外贸", "项目")).toContain("不能新建外贸项目");
+    expect(await 新建别线问题(内项目组员.id, "内贸", "客户")).toBeNull();
+    expect(await 新建别线问题(外项目教练.id, "内贸", "客户")).not.toBeNull();
+    expect(await 新建别线问题(外项目教练.id, "外贸", "客户")).toBeNull();
+    expect(await 新建别线问题(无线项目组员.id, "外贸", "客户")).toBeNull();
+  });
   it("系统管理员（含带系统管理员标记的总管理）、没设线的人不管", async () => {
     for (const u of [系统管理员, 标记总管, 无线]) expect(await 新建别线问题(u.id, "外贸", "客户")).toBeNull();
   });
@@ -133,7 +145,7 @@ describe("一 新建别线（各入口共用的一处判定）", () => {
     expect(await 新建别线问题(内甲.id, "外贸", "项目", { 客户线: null })).not.toBeNull();
     expect(await 新建别线问题(内甲.id, "外贸", "项目", { 客户线: "内贸" })).not.toBeNull();
   });
-  it("导入按表里的负责人判：销售名下别线拒；暂不分配、同线、占位账号（不在组织里）、市场管理不拦", async () => {
+  it("导入按表里的负责人判：销售名下别线拒；暂不分配、同线、占位账号（不在组织里）不拦；市场管理按线拦（E-1247 B）", async () => {
     expect(await 导入新建别线问题(内甲.id, "外贸", "客户")).toContain("这位负责人是内贸线");
     expect(await 导入新建别线问题(内甲.id, "暂不分配", "客户")).toBeNull();
     expect(await 导入新建别线问题(内甲.id, "内贸", "项目")).toBeNull();
