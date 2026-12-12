@@ -279,7 +279,7 @@ export async function 读项目详情(me: SessionUser, id: string, 选项?: { �
   const 别线客户 = 露 && (await 别线公海只读(me, p.customerId));
   const 露资料 = 露 && !别线客户;
   // E-1266：公海里的项目对市场管理 / 渠道运营、下级建的别人负责的项目对市场管理：只遮钱，别的照常（和创建人只读不同，详情照样能改 / 看）
-  const 金额遮 = 企业版() && 项目金额遮(me, org, { ownerId: p.ownerId, creatorId: p.creatorId, pooledAt: p.pooledAt, 已加入 });
+  const 金额遮 = 项目金额遮(me, org, { ownerId: p.ownerId, creatorId: p.creatorId, pooledAt: p.pooledAt, 已加入 });
   const 钱遮 = 创建只读 || 金额遮;
   // 创建人只读视图不给任何钱：金额、合同 / 定金 / 居间费 / 其他费用、可开票手改都清掉（只在这一份读出来的行上改，不写库）
   if (钱遮) Object.assign(p, 清空项目钱);

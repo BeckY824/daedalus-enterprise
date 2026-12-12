@@ -66,10 +66,6 @@ describe("② 公海里的项目", () => {
   it("渠道运营看别人负责的非公海项目：不属于这两条，不遮", () => {
     expect(项目金额遮(现("chan"), org, 非公海("sale", "sub"))).toBe(false);
   });
-  it("非企业版不遮", () => {
-    vi.stubEnv("CRM_ENTERPRISE", "");
-    expect(项目金额遮(现("mm"), org, 公海项目("sub"))).toBe(false);
-  });
   it("没组织（读不到）：不遮（无角色可判；调用方本来就拒读）", () => {
     expect(金额遮角色(null, "mm")).toBeNull();
   });

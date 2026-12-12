@@ -8,11 +8,10 @@
  * 服务端判，调用方拿结果置空数据；各入口都用这一处判断，不另写一套。
  */
 import { prisma } from "@/lib/prisma";
-import { 企业版 } from "@/lib/enterprise/switch";
 import { 有 } from "@/lib/enterprise/permissions";
 import { 实线下属, type 组织 } from "@/lib/enterprise/org-core";
 import { 权限组织 } from "@/lib/enterprise/org";
-import { 分段查 } from "@/lib/sql-chunk";
+import { 分段查, 分片 } from "@/lib/sql-chunk";
 import type { Prisma } from "@/generated/prisma";
 
 export type 金额遮项目 = { ownerId: string; creatorId?: string | null; pooledAt?: Date | null; 已加入?: readonly string[] };
@@ -32,7 +31,6 @@ export function 金额遮角色(org: 组织 | null, 我: string): { 市场管理
 
 /** 纯判断：这个项目的金额对我遮不遮（只管本件两条；创建人只读那条另算，调用方取并集） */
 export function 项目金额遮(me: { id: string }, org: 组织 | null, p: 金额遮项目): boolean {
-  if (!企业版()) return false;
   const 角色 = 金额遮角色(org, me.id);
   if (!角色 || !org) return false;
   if (p.pooledAt) return true;
@@ -44,13 +42,11 @@ export function 项目金额遮(me: { id: string }, org: 组织 | null, p: 金�
 /** 这一批项目里金额遮的那几个（客户页、历史、搜索、通知等按 id 取的入口用）；不是遮角色的人不查库 */
 export async function 金额遮的项目ids(me: { id: string }, ids: readonly string[]): Promise<Set<string>> {
   const 出 = new Set<string>();
-  if (!ids.length || !企业版()) return 出;
+  if (!ids.length) return 出;
   const org = await 权限组织();
   if (!金额遮角色(org, me.id)) return 出;
-  const 行们 = await 分段查([...new Set(ids)], (段) => prisma.project.findMany({
-    where: { id: { in: 段 } },
-    select: { id: true, ownerId: true, creatorId: true, pooledAt: true, members: { where: { inviteStatus: "JOINED" }, select: { userId: true } } },
-  }));
+  const 选 = { id: true, ownerId: true, creatorId: true, pooledAt: true, members: { where: { inviteStatus: "JOINED" as const }, select: { userId: true } } };
+  const 行们 = await 分段查([...new Set(ids)], (段) => prisma.project.findMany({ where: { id: { in: 段 } }, select: 选 }));
   for (const r of 行们) if (项目金额遮(me, org, { ...r, 已加入: r.members.map((m) => m.userId) })) 出.add(r.id);
   return 出;
 }
@@ -68,7 +64,6 @@ const 名单上限 = 900;
  */
 export async function 新增金额遮名单(me: { id: string }): Promise<Set<string>> {
   const 出 = new Set<string>();
-  if (!企业版()) return 出;
   const org = await 权限组织();
   const 角色 = 金额遮角色(org, me.id);
   if (!角色 || !org) return 出;
@@ -76,10 +71,8 @@ export async function 新增金额遮名单(me: { id: string }): Promise<Set<str
   if (!角色.市场管理) return 出;
   const 下 = [...实线下属(org, me.id, 1)];
   if (!下.length) return 出;
-  const 行们 = await 分段查(下, (段) => prisma.project.findMany({
-    where: { creatorId: { in: 段 }, pooledAt: null, ownerId: { not: me.id } },
-    select: { id: true, ownerId: true, creatorId: true, members: { where: { inviteStatus: "JOINED" }, select: { userId: true } } },
-  }));
+  const 选 = { id: true, ownerId: true, creatorId: true, members: { where: { inviteStatus: "JOINED" as const }, select: { userId: true } } };
+  const 行们 = await 分段查(下, (段) => prisma.project.findMany({ where: { creatorId: { in: 段 }, pooledAt: null, ownerId: { not: me.id } }, select: 选 }));
   for (const r of 行们) if (项目金额遮(me, org, { ...r, pooledAt: null, 已加入: r.members.map((m) => m.userId) })) 出.add(r.id);
   return 出;
 }
@@ -90,8 +83,8 @@ export function 新增金额遮条件(me: { id: string }, 名单: ReadonlySet<st
   const 或: Prisma.ProjectWhereInput[] = [];
   if (名单.has(全公海金额遮)) 或.push({ pooledAt: { not: null } });
   const ids = [...名单].filter((x) => x !== 全公海金额遮);
-  if (ids.length && ids.length <= 名单上限) 或.push({ id: { in: ids } });
-  else if (ids.length) 或.push({ creatorId: { in: [...下级们] }, ownerId: { not: me.id }, pooledAt: null });
+  if (ids.length && ids.length <= 名单上限) for (const 段 of 分片(ids)) 或.push({ id: { in: 段 } });
+  else if (ids.length) for (const 段 of 分片(下级们)) 或.push({ creatorId: { in: 段 }, ownerId: { not: me.id }, pooledAt: null });
   return 或.length ? { OR: 或 } : null;
 }
 
