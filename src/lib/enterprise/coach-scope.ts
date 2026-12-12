@@ -108,6 +108,12 @@ export function AI范围注(org: 组织 | null | undefined, id: string): string 
   return 教练收窄中(org, id) ? `（${AI仅限范围话}）` : null;
 }
 
+/** 回答末尾由代码补注明句（范围注 = AI范围注 的结果；null = 不收窄不补）：回答里已经有「仅限你负责范围内」的不重复补 */
+export function 补范围注(text: string, 范围注: string | null): string {
+  if (!范围注 || text.includes(AI仅限范围话)) return text;
+  return `${text.replace(/\s+$/, "")}\n\n${范围注}`;
+}
+
 /** 开着、而且有教练设了人：已结项目要不要去读「结束时的负责人」（没人设名单 = 谁都看不到名单里的，不用读） */
 export const 要读已结项转手 = (org: 组织): boolean => !!org.教练范围 && [...org.教练范围.values()].some((l) => l.length > 0);
 

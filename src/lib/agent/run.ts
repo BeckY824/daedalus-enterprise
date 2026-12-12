@@ -98,7 +98,7 @@ import type { BusinessConfig } from "../business-config";
 import { dayjs, 现在带周几 } from "../utils";
 import { 号码脱敏器 } from "../enterprise/phone-mask";
 import { 权限组织 } from "../enterprise/org";
-import { AI范围注 } from "../enterprise/coach-scope";
+import { AI范围注, 补范围注 } from "../enterprise/coach-scope";
 import { 只读角色, 只读话of, 只看的人, 只看某人话, 没设业务角色 } from "../enterprise/permissions";
 
 export type AgentEvents = {
@@ -875,8 +875,11 @@ ${范围注 ? `- 这位用户只能看到他负责范围内的人的数据，所
   const 空查询话 = () => (空查询话们.length ? 空查询话们.join("\n\n") : 可见范围未找到) + (排除历史话们.length ? `\n\n${排除历史话们.join("；")}。` : "");
   if (只有空查询() && !有DSML(text) && !不是答案(text, 工具名单)) {
     ev.onToken?.(空查询话());
+    // 收窄中的教练：末尾由代码补「仅限你负责范围内」，不只靠提示词（E-1220 三）
+    const 空尾 = 补范围注(空查询话(), 范围注);
+    if (空尾 !== 空查询话()) ev.onToken?.(空尾.slice(空查询话().length));
     ev.emit?.({ id: "answer", label: "组织回答", status: "done" });
-    return { text: 空查询话(), records, customers: [...customers.values()], proposals: ctx.proposals, steps, ...(写不了 ? { 写不了 } : {}), ...(ctx.拒了写 ? { 拒了写: true } : {}) };
+    return { text: 空尾, records, customers: [...customers.values()], proposals: ctx.proposals, steps, ...(写不了 ? { 写不了 } : {}), ...(ctx.拒了写 ? { 拒了写: true } : {}) };
   }
   /*
     **回答里吐的是一个认得出来的工具调用**：它还想查（或者想提一张卡），只是这一步手上没有工具，
@@ -1003,6 +1006,9 @@ ${范围注 ? `- 这位用户只能看到他负责范围内的人的数据，所
     推回答(text);
   }
   if (只有空查询()) { text = 空查询话(); ev.onToken?.(text); }
+  // 收窄中的教练：末尾由代码补「仅限你负责范围内」（模型没写就补，写了不重复），流式的界面也追推这一句
+  const 补后 = 补范围注(text, 范围注);
+  if (补后 !== text) { ev.onToken?.(补后.slice(text.length)); text = 补后; }
   ev.emit?.({ id: "answer", label: "组织回答", status: "done" });
   for (const r of mentioned.values()) if (!customers.has(r.id) && customers.size < 5 && text.includes(r.name)) customers.set(r.id, r);
   // 只读被拒的兜底（HC-2b）：只读的人这一轮，回答里却说「已记下 / 已改好」——库里什么都没动，照样带 拒了写，界面那一行把话说清
