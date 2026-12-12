@@ -266,7 +266,7 @@
       "src/lib/project/after-create-assign.ts": "980f4a41f79d4ebf",
       "src/lib/project/amount-pending.ts": "2ba8713cb85a1a3f",
       "src/lib/project/blocker-rules.ts": "7becf09fc2d1ca75",
-      "src/lib/project/blocker.ts": "b5729447b7c4d89e",
+      "src/lib/project/blocker.ts": "bb2f8e91fed11797",
       "src/lib/project/board-member.ts": "4766d349c24caba5",
       "src/lib/project/commission-db.ts": "ae5b51f452e05e7d",
       "src/lib/project/commission-offline.ts": "5f72fa2ee73bbfb1",
