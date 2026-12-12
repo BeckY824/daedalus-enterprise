@@ -1764,11 +1764,14 @@ export async function 确认项目结算(projectId: string, 看到的: { 结算�
   } catch (e) { return 不在了(e); }
 }
 
+/** 67C 新头里 撤销确认结算 多了第四个参数（看到的确认时刻，毫秒）；合并 67C 新头之前本分支的类型还是旧的，先按新签名转一道，合并后去掉这个转换直接调 */
+const 撤销带确认时刻 = 撤销确认结算 as unknown as (me: Parameters<typeof 撤销确认结算>[0], projectId: string, 原因: string, 看到的确认时刻: number) => ReturnType<typeof 撤销确认结算>;
+
 /** 撤销确认（只有系统管理员，原因必填）：因这次确认固定的提成一起退回。看到的确认时刻 = 页面上显示的确认时刻（毫秒），和库里不是同一次确认就拒（C 单 撤销确认结算 第四个参数） */
 export async function 撤销项目结算确认(projectId: string, 原因: string, 看到的确认时刻: number) {
   try {
     const me = await requireUser();
-    const r = await 撤销确认结算({ ...me, name: me.name }, String(projectId ?? ""), 原因, typeof 看到的确认时刻 === "number" ? 看到的确认时刻 : Number.NaN);
+    const r = await 撤销带确认时刻({ ...me, name: me.name }, String(projectId ?? ""), 原因, typeof 看到的确认时刻 === "number" ? 看到的确认时刻 : Number.NaN);
     if (r.ok && r.变了) { 刷新项目(projectId, r.customerId); revalidatePath("/invoicing"); }
     return r.ok ? { ok: true as const, 变了: r.变了, 状态: r.状态, 退回提成: r.退回提成 } : r;
   } catch (e) { return 不在了(e); }
