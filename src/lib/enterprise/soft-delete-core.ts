@@ -163,6 +163,31 @@ export function 去掉已删(model: string | undefined, operation: string, args:
   return 条件 ? { ...a, where: 并上(a.where, 条件) } : a;
 }
 
+/**
+ * 共享确认（1213A-H10）：自建项目用了别人客户时，项目和它的首条沟通在「待确认」期间借软删藏起来（deletedAt = 申请那一刻，EntShareConfirm 有一行）。
+ * 这些行不是被人删进回收站的：看已删() 里（回收站、历史变更里的「已删项目」、恢复）也不该露出来，所以在看已删 里并一个「不是待确认借的软删」条件。
+ * 只有 看待确认()（lib/enterprise/share-confirm.ts 的同意 / 拒绝 / 钟 / 精简页）能看到。同意后 deletedAt 清掉，就是普通未删项目
+ */
+const 看待确认上下文 = 全进程上下文<true>("看待确认");
+export function 看待确认<T>(fn: () => Promise<T>): Promise<T> {
+  return 看删.run(true, () => 看待确认上下文.run(true, async () => await fn()));
+}
+export function 在看待确认(): boolean {
+  return 看待确认上下文.getStore() === true;
+}
+const 不是借的软删: Record<string, 参数> = {
+  Project: { OR: [{ deletedAt: null }, { shareConfirm: { is: null } }] },
+  FollowUp: { OR: [{ deletedAt: null }, { shareConfirms: { none: {} } }] },
+};
+/** lib/team-scope.ts 的扩展在 看已删() 里（不在 看待确认() 里）也调：项目、沟通查询并上「不是待确认借的软删」 */
+export function 去掉待确认(model: string | undefined, operation: string, args: unknown): unknown {
+  const 条件 = model ? 不是借的软删[model] : undefined;
+  if (!条件) return args;
+  const a = (args ?? {}) as 参数;
+  if (!(读操作.has(operation) || 带条件的写.has(operation))) return args;
+  return { ...a, where: 并上(a.where, 条件) };
+}
+
 /** 按主键取没删的 那一段：只认里面第一句 findMany（一次性），之后的查询照常补「没删」 */
 const 主键取 = 全进程上下文<{ 用过: boolean }>("按主键取没删的");
 
