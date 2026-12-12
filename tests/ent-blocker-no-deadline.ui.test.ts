@@ -31,7 +31,7 @@ beforeAll(async () => {
     import {BlockerList,PublishBlockerModal} from '@/app/(app)/projects/BlockerPanel';import Settings from '@/app/(app)/settings/ProjectSettingsTab';
     import {默认卡点默认,默认卡点角色开关} from '@/lib/project/blocker-rules';
     const root=createRoot(document.getElementById('root'));
-    const 串='卡在哪'.repeat(40)+'X'.repeat(120), 天前=n=>new Date(Date.now()-n*86400000+3600000).toISOString();
+    const 串='卡在哪'.repeat(40)+'X'.repeat(120), 天前=n=>new Date(Date.now()-n*86400000).toISOString();
     const 长名='认领人'+'X'.repeat(60);
     const 卡=(id,status,开,解)=>({id,code:'BLK-20261101-00'+id,title:'报价卡住'+'Y'.repeat(60),有标题:true,projectId:'p1',项目:'项目',followUpId:'f1',phase:'订单',type:'重要卡点',impact:'可能丢单',
       原因们:[{id:'r1',name:'价格',status:'启用'}],description:串,status,发布人:'组长甲',resourceRequest:null,solution:解==null?null:'降价',result:解==null?null:'签了',
@@ -49,8 +49,11 @@ beforeAll(async () => {
   browser = await chromium.launch();
 }, 120_000);
 afterAll(async () => { await browser?.close(); });
-async function open(what: "list" | "list新" | "publish" | "publish2" | "settings", width = 1366) {
+// 注入时钟：页面里的 Date.now() 固定在「今天北京日历日」的某个时刻（日期随真实今天，钟点固定；不写死日历日期）；默认北京正午
+const 北京时刻 = (时: number, 分 = 0) => Math.floor((Date.now() + 8 * 3600e3) / 86400e3) * 86400e3 - 8 * 3600e3 + 时 * 3600e3 + 分 * 60e3;
+async function open(what: "list" | "list新" | "publish" | "publish2" | "settings", width = 1366, 现在 = 北京时刻(12)) {
   const page = await browser.newPage({ viewport: { width, height: 900 } }); page.setDefaultTimeout(5000);
+  await page.clock.setFixedTime(现在);
   const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
   await page.route("http://blk.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
   await page.goto("http://blk.test"); await page.addStyleTag({ content: 读全局样式() }); await page.addScriptTag({ content: bundle });
@@ -71,8 +74,9 @@ it("耗时：没解决按北京日历日数「已开 N 天」、今天建的写�
   expect(耗时文字({ status: "已解决", createdAt: 前(7 * 日), resolvedAt: 前(5 * 日 - 时) }, now)).toMatch(/^用了 3 天解决（/);
 });
 
-it("卡点列表：显示开了几天 / 用了几天解决，没有时限、没有「已超时」、不标红", async () => {
-  const { page, errors } = await open("list");
+// 北京 23:30、00:10、12:00 各跑一遍：天数按北京日历日数，跨零点前后都不变（原按小时算，23–24 点必红）
+it.each([["23:30", 北京时刻(23, 30)], ["00:10", 北京时刻(0, 10)], ["12:00", 北京时刻(12)]])("卡点列表：显示开了几天 / 用了几天解决，没有时限、没有「已超时」、不标红（北京 %s）", async (_n, 现在) => {
+  const { page, errors } = await open("list", 1366, 现在);
   try {
     const t = await page.locator("#root").innerText();
     expect(t).toContain("已开 5 天");
