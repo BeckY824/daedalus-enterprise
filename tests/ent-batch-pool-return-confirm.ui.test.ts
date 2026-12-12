@@ -2,6 +2,7 @@
  * E-698 批量退公海二次确认：一次勾超过 10 家，确认框写「将把 N 家客户退回公海」并多一条家数提醒；10 家（含）以内照旧；
  * 取消不执行。只前端确认，服务端不强制。认元素用 role / 文字。
  */
+import { 补全动作桩 } from "./helpers/action-stubs";
 import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
@@ -21,7 +22,7 @@ const 桩: Plugin = { name: "cust-list-confirm", setup(b) {
   stub(/^\.\/pool-actions$/, `const f=${空跑};export const 放进公海=async(ids,因)=>{(window.__调??=[]).push(['放',ids,因]);return{ok:true,updated:ids.length,unchanged:0}},领取=f,分配公海=f,撤销公海=f,退回原因选项=async()=>['联系不上','预算不足','其他'];`);
   stub(/^@\/app\/\(app\)\/demo-data$/, "export const 查演示数据状态=async()=>({可灌:false,可清:false}),灌一套演示数据=async()=>({ok:true}),清除演示数据=灌一套演示数据;");
   stub(/^\.\/CustomerPick$/, "export default function C(){return null}");
-  stub(/^\.\/form-data-action$/, "export const 取客户页表单料=async()=>({channels:[],建档:null});");
+  stub(/^\.\/form-data-action$/, 补全动作桩("src/app/(app)/customers/form-data-action.ts", "export const 取客户页表单料=async()=>({channels:[],建档:null});", "async()=>null"));
   stub(/projects\/new\/ProjectWizard$/, "export function 建档弹窗(){return null}");
   stub(/projects\/NewProjectFlow$/, "export default function F(){return null}");
   stub(/^\.\.\/channels\/actions$/, `export const saveChannel=${空跑};`);
