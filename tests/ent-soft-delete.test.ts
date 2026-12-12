@@ -203,6 +203,8 @@ describe("回收站列表与恢复", () => {
     await 补二期();
     expect(await 删项目({ id: 老板, role: "ADMIN" }, 项目)).toMatchObject({ ok: true });
     // 删了以后客户转给销售经理
+    // 1212A-70f 起项目只跟同一条线的客户负责人走（跨线留原负责人另有用例），这里给他设上内贸线
+    await prisma.entMember.update({ where: { userId: 销售经理 }, data: { line: "内贸" } });
     await prisma.customer.update({ where: { id: 张三 }, data: { salesOwnerId: 销售经理 } });
     await prisma.customerPool.create({ data: { customerId: 张三, reason: "手动" } });
     const 拦 = await 恢复({ id: 老板, role: "ADMIN" }, "Project", 项目);
