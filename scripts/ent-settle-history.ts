@@ -3,18 +3,19 @@
  * 默认只数不写（不改库、不落文件）。输出只有条数和项目 id，不写名称、号码、具体金额（金额只报合计差）。
  *
  * 用法：库只由环境变量 DATABASE_URL 指定（不接受库路径参数，带了就拒）；CRM_ENTERPRISE=1 和 DATABASE_URL 缺一个就停。开头第一行打印连到的库文件真实路径，先核再往下。
- *   只数：   node ent-settle-history.cjs                    （开发副本里等价于 npx tsx scripts/ent-settle-history.ts）
+ *   只数：   node ent-settle-history.cjs [--操作人 <userId>]  （开发副本里等价于 npx tsx scripts/ent-settle-history.ts；只数时给了 --操作人 也核在职且是系统管理员，不对就停）
  *   写入：   CONFIRM=yes node ent-settle-history.cjs --apply --basis E-1250 --操作人 <userId> --list <改前名单路径> \
  *              --expect-total N --expect-confirmed N --expect-currency N --expect-pending N
  *            四个期望数（总数 / 已确认 / 待确认·币种不同 / 待确认）一个都不能少，和实际对不上就停、什么都不写；名单文件权限 600、已存在不覆盖。
- *            整批一个事务（限时 15 秒），任一行写的当时已变就整批回滚。重跑：已写过的不在范围里，重跑 = 0 条（期望数写 0）。
+ *            整批一个事务（限时 15 秒；写、回读都在里面），任一行写的当时已变或回读不符就整批回滚，报错里带 id。重跑：已写过的不在范围里，重跑 = 0 条（期望数写 0）。
  *            --操作人 必须是在职、系统管理员的账号。
  *   核对（只读，开开关前跑）： node ent-settle-history.cjs --check
  *            ① 来源是历史迁移、且结算金额 / 币种和现在的预计不同，或合同金额 / 币种换算出的档和写入时不同的行数；② 写入时刻之后固定的提成数。两个都是 0 才退出 0。
+ *            另印一行提示：写过 N 个、仍在订单阶段 M 个、状态和写入时不同 K 个（N≠M 或 K>0 时多提醒一句，不影响退出码）。
  *   撤回只数：node ent-settle-history.cjs --revert <名单文件> [--expect <名单行数>]
  *   撤回：   CONFIRM=yes node ent-settle-history.cjs --revert <名单文件> --apply --expect <名单行数> --basis E-1250 --操作人 <userId>
  *            只撤来源仍是历史迁移、结算各列和写入时一模一样的行；财务改过 / 确认过 / 被撤销确认的、写入之后有结算留痕的、迁移之后固定了提成的、项目已不在的跳过并分类列出条数和 id。
- *            算、撤、回读在同一个事务里，回读不符整批回滚；名单 N = 可撤 + 各类跳过。
+ *            算、撤、回读在同一个事务里，回读不符整批回滚；名单 N = 可撤 + 各类跳过。撤回把项目的「最近更新」写回撤回那刻读到的当前值（迁移后被正常编辑过的不退回旧值），where 也带它。
  * 不碰提成：不写 EntCommission，不触发固定。
  *
  * c2 部署目录（/opt/crm-enterprise/app）是 standalone 构建、没有 tsx / esbuild：本机打成一个 cjs，放 app 目录下用服务器自带 node 跑
@@ -68,6 +69,8 @@ async function main() {
     console.log(`来源仍是历史迁移的订单 ${c.迁移行} 条`);
     console.log(`① 结算金额 / 币种或合同分档和写入时不一致 ${c.变了} 条（金额或币种 ${c.变了_金额币种}；分档 ${c.变了_分档}；找不到写入留痕 ${c.变了_无留痕}）`);
     console.log(`② 写入时刻之后固定的提成 ${c.写后固定提成} 条`);
+    console.log(`提示：迁移写过 ${c.写过} 个项目，其中仍在订单阶段 ${c.仍在订单} 个；这些里结算状态和写入时不同的 ${c.状态不同} 个（财务确认过 / 系统管理员撤销过确认都算，不影响通过与否）`);
+    if (c.写过 !== c.仍在订单 || c.状态不同 > 0) console.log("提示：写过的数和仍在订单的数不等，或有状态变过的：说明写入之后已经有人动过，开开关前先弄清是谁动的、动了什么");
     const 过 = c.变了 === 0 && c.写后固定提成 === 0;
     console.log(过 ? "核对通过（两项都是 0）" : "核对不通过：先查清再开开关，不要开");
     if (!过) process.exitCode = 1;
@@ -84,16 +87,21 @@ async function main() {
     const u = await prisma.user.findUnique({ where: { id }, select: { id: true, name: true } });
     if (!u) { console.error(`找不到操作人「${id}」（--操作人 要填账号的 userId）`); process.exit(2); }
     操作 = u;
+  } else if (取("--操作人")) {
+    // 只数时给了 --操作人：照样核在职且是系统管理员（上线链空跑就能挑出 OP 填错）
+    const u = await prisma.user.findUnique({ where: { id: 取("--操作人")! }, select: { id: true, name: true } });
+    if (!u) { console.error(`找不到操作人「${取("--操作人")}」（--操作人 要填账号的 userId）`); process.exit(2); }
+    操作 = u;
   }
   const 批次 = `settle-hist-${现在.toISOString().replace(/\D/g, "").slice(0, 14)}-${randomBytes(3).toString("hex")}`;
-  const 写法 = 依据 ? {
+  const 写法 = 依据 && 写 ? {
     加前缀: (s: string) => 前缀件.加前缀(批次, 依据, s),
     加详情: (d: Record<string, unknown>, id: string) => 前缀件.加键(d, 批次, 依据, { Project: id }),
   } : undefined;
 
   const 名单 = 取("--revert");
   if (名单) {
-    const r = await 跑撤回({ 现在, 名单路径: 名单, apply: 写, 批次, 依据, 操作, 写法, 期望名单数: 数字("--expect") });
+    const r = await 跑撤回({ 现在, 名单路径: 名单, apply: 写, 批次, 依据, 操作: 写 ? 操作 : undefined, 写法, 期望名单数: 数字("--expect") });
     if (r.状态 === "停") { console.log(`停：${r.原因.join("；")}`); process.exitCode = 1; return; }
     console.log(`# 结算历史迁移撤回 · ${写 ? "写" : "只数（一行没写）"}${写 ? ` · 批次 ${批次}` : ""}`);
     const 跳总 = Object.values(r.跳过).reduce((a, b) => a + b, 0);
@@ -112,6 +120,7 @@ async function main() {
     名单路径: 取("--list"), 批次, 依据, 操作, 写法,
   });
   console.log(`# 结算历史迁移 · ${r.状态 === "已写" ? `写 · 批次 ${批次}` : r.状态 === "停" ? "停（什么都没写）" : "只数（一行没写）"}`);
+  if (!写 && 操作 && r.状态 === "只数") console.log("操作人核对：在职且是系统管理员（通过）");
   console.log(`范围内 ${r.数.总} 条；排掉「历史成交・无合同」${r.数.排掉老单} 条；异常状态订单（结算状态不是空也不是待确认 / 已确认）${r.数.异常状态订单} 条`);
   for (const d of 档们) console.log(`档\t${d}\t${r.数.档数[d]}`);
   console.log(`已确认档 合同金额合计 − 结算金额合计 = ${r.数.已确认档合同减结算}（同币种）`);
@@ -122,4 +131,10 @@ async function main() {
     if (r.回读不符.length) process.exitCode = 1;
   }
 }
-main().finally(() => prisma.$disconnect());
+main()
+  .catch((e: unknown) => {
+    // 事务失败（回读不符、写的当时有行已变、限时到）整批已回滚：把原因和 id 打出来，不让上线链只看到退出码
+    console.error(`失败（事务内的写入已整批回滚）：${e instanceof Error ? e.message : String(e)}`);
+    process.exitCode = 1;
+  })
+  .finally(() => prisma.$disconnect());

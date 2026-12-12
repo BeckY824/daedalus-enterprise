@@ -44,8 +44,12 @@ function 落名单(路径: string, 内容: 名单文件) {
 export async function 跑迁移(o: 迁移选项): Promise<迁移结果> {
   const { 行, 排掉老单, 异常状态订单 } = await 读范围(prisma);
   const 数 = 汇总(行, 排掉老单, 异常状态订单);
-  if (!o.apply) return { 状态: "只数", 数 };
   const 停 = (原因: string[]): 迁移结果 => ({ 状态: "停", 原因, 数 });
+  // 只数时给了操作人也核一遍（上线链空跑就把 OP 问题挑出来，不等到写）
+  if (!o.apply) {
+    if (o.操作) { const 话 = await 核操作人(prisma, o.操作.id); if (话) return 停([话]); }
+    return { 状态: "只数", 数 };
+  }
   const 缺: string[] = [];
   if (!o.期望) 缺.push("写入要给全部期望条数（总数、已确认、币种不同、待确认）");
   if (!o.名单路径) 缺.push("写入要给改前名单的路径");
@@ -61,9 +65,14 @@ export async function 跑迁移(o: 迁移选项): Promise<迁移结果> {
   const 名单 = 造名单(行, o.现在, o.批次!, o.依据!, o.期望!);
   落名单(o.名单路径!, 名单);
   const 写法 = o.写法 ?? 默认写法(o.批次!, o.依据!);
-  const 写了 = await prisma.$transaction((tx) => 写入(tx, 名单, o.操作!, o.现在, 写法), 事务选项);
-  const 回读不符 = await 回读(prisma, 名单);
-  return { 状态: "已写", 数, 写了, 回读不符, 名单路径: o.名单路径! };
+  // 写、回读在同一个事务里：回读不符整批回滚（报错里带 id），不会出现「已提交、回读才发现不对」
+  const 写了 = await prisma.$transaction(async (tx) => {
+    const n = await 写入(tx, 名单, o.操作!, o.现在, 写法);
+    const 不符 = await 回读(tx, 名单);
+    if (不符.length) throw new Error(`写入后回读不一致 ${不符.length} 条，整批回滚（一行没留）：${不符.join(" ")}`);
+    return n;
+  }, 事务选项);
+  return { 状态: "已写", 数, 写了, 回读不符: [], 名单路径: o.名单路径! };
 }
 
 export type 撤回选项 = { 现在: Date; 名单路径: string; /** 名单里的行数（= 可撤 + 各类跳过）；写时必给，对不上就停 */ 期望名单数?: number; apply?: boolean; 批次?: string; 依据?: string; 操作?: 操作人; 写法?: 留痕写法 };
@@ -91,8 +100,8 @@ export async function 跑撤回(o: 撤回选项): Promise<撤回结果> {
   const 做 = await prisma.$transaction(async (tx) => {
     const 计划 = await 算撤回(tx, 名单);
     const 撤了 = await 撤回(tx, 计划, o.操作!, o.现在, o.写法 ?? 默认写法(o.批次!, o.依据!));
-    const 不符 = await 回读撤(tx, 计划.撤);
-    if (不符.length) throw new Error(`撤回后回读不一致 ${不符.length} 条，整批回滚`);
+    const 不符 = await 回读撤(tx, 计划.撤, 计划.现更新);
+    if (不符.length) throw new Error(`撤回后回读不一致 ${不符.length} 条，整批回滚（一行没改）：${不符.join(" ")}`);
     return { 计划, 撤了 };
   }, 事务选项);
   return { 状态: "已撤", 名单数, 撤了: 做.撤了, 跳过: 汇跳(做.计划.跳过), 跳过ids: 做.计划.跳过 };

@@ -398,6 +398,45 @@ describe("五、审后修（更新时刻、写入条件、撤回留痕、期望�
     expect(再).toMatchObject({ 可撤: 0, 跳过: { 已是改前: 4, 写入之后有结算留痕: 1 } });
   });
 
+  it("迁移后改了备注再撤回：撤回不把「最近更新」退回旧值，写回撤回那刻读到的当前值；结算各列照回改前", async () => {
+    await prisma.project.updateMany({ where: { id: { in: 五个() } }, data: { updatedAt: 时(-100) } });
+    await 写批();
+    await prisma.project.update({ where: { id: ids.p1 }, data: { remark: "迁移后财务之外的人改了备注" } });
+    const 改后 = (await 读("p1")).updatedAt.getTime();
+    expect(改后).not.toBe(时(-100).getTime());
+    expect(await 撤回写()).toMatchObject({ 状态: "已撤", 撤了: 5 });
+    expect((await 读("p1")).updatedAt.getTime()).toBe(改后);
+    expect(await 读("p1")).toMatchObject({ settleStatus: null, settleAmount: null, remark: "迁移后财务之外的人改了备注" });
+    expect((await 读("p2")).updatedAt.getTime()).toBe(时(-100).getTime());
+  });
+
+  it("写入的 where 带更新时刻：名单做好后项目被正常编辑过（更新时刻变了）→ 整批回滚", async () => {
+    await 写批({ 名单路径: path.join(目录, "w2.json") });
+    const 单 = JSON.parse(读文件(path.join(目录, "w2.json"), "utf8")) as 名单文件;
+    await prisma.project.updateMany({ where: { id: { in: 五个() } }, data: { settleAmount: null, settleCurrency: null, settleStatus: null, settleSource: null, settleAt: null, settleConfirmedAt: null } });
+    await prisma.auditLog.deleteMany({ where: { action: 迁移动作 } });
+    await prisma.project.update({ where: { id: ids.p2 }, data: { remark: "名单之后改了备注" } });
+    await expect(prisma.$transaction((tx) => 写入(tx, 单, { id: 管.id, name: 管.name }, 写入时刻, { 加前缀: (s) => s, 加详情: (d) => d }))).rejects.toThrow(/整批回滚/);
+    expect(await prisma.auditLog.count({ where: { action: 迁移动作 } })).toBe(0);
+  });
+
+  it("只数时给了操作人也核：销售 / 停用的停；系统管理员通过；不写库", async () => {
+    const 前 = await 全库快照();
+    const 销 = await prisma.user.findFirstOrThrow({ where: { email: "s1@x" } });
+    expect((await 跑迁移({ 现在: 写入时刻, 操作: { id: 销.id, name: "x" } })).状态).toBe("停");
+    expect((await 跑迁移({ 现在: 写入时刻, 操作: { id: 管.id, name: 管.name } })).状态).toBe("只数");
+    expect(await 全库快照()).toBe(前);
+  });
+
+  it("--check 另报：写过几个、仍在订单几个、状态和写入时不同几个（财务确认一个 → 状态不同 1；退出订单一个 → 仍在订单少 1）", async () => {
+    await 写批();
+    expect(await 跑核对()).toMatchObject({ 写过: 5, 仍在订单: 5, 状态不同: 0 });
+    expect(await 以(财务, () => 确认结算(财务, ids.p1, { 结算金额: 70000, 币种: "CNY", 底价: null }, 时(15)))).toMatchObject({ ok: true });
+    expect(await 跑核对()).toMatchObject({ 写过: 5, 仍在订单: 5, 状态不同: 1 });
+    await prisma.project.update({ where: { id: ids.p2 }, data: { phase: "商机" } });
+    expect(await 跑核对()).toMatchObject({ 写过: 5, 仍在订单: 4, 状态不同: 1 });
+  });
+
   it("撤回写入要给 --expect 名单行数：缺 / 对不上就停、什么都不写；对得上报「名单 N = 可撤 + 跳过」", async () => {
     await 写批();
     const 前 = await 全库快照();
@@ -430,7 +469,7 @@ describe("五、审后修（更新时刻、写入条件、撤回留痕、期望�
   it("--check：刚写完两项都是 0；预计金额被改 / 合同金额换了档 → ① 报出来；写入之后固定的提成 → ② 报出来；上线前固定的不算", async () => {
     await prisma.entCommission.create({ data: { projectId: ids.a2, basePrice: 1, basePriceCurrency: "CNY", fixedAt: 时(-60), fixedDeal: 60000, fixedBase: 1, fixedRateBase: 0.1, fixedRatePremium: 0.2, fixedTotal: 1 } });
     await 写批();
-    expect(await 跑核对()).toEqual({ 迁移行: 5, 变了: 0, 变了_金额币种: 0, 变了_分档: 0, 变了_无留痕: 0, 写后固定提成: 0 });
+    expect(await 跑核对()).toEqual({ 迁移行: 5, 变了: 0, 变了_金额币种: 0, 变了_分档: 0, 变了_无留痕: 0, 写后固定提成: 0, 写过: 5, 仍在订单: 5, 状态不同: 0 });
     await prisma.project.update({ where: { id: ids.p2 }, data: { amount: 31000 } });
     await prisma.project.update({ where: { id: ids.p1 }, data: { contractAmount: 90000 } }); // 待确认档 → 合同不同了 → 现在算已确认档
     expect(await 跑核对()).toMatchObject({ 变了: 2, 变了_金额币种: 1, 变了_分档: 1 });
