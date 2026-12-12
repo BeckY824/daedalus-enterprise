@@ -2,7 +2,7 @@
 /* 历史批量操作记录回填成「按客户可查」（1213A-B3；Even E-1236 六.1：799 条带编号清单的回填，101 条补不回的以后按批次号翻）。
  *
  * 只写 AuditLogTarget（对象清单）一张表的新行（INSERT OR IGNORE），不改 AuditLog 任何一行、不碰客户和项目。
- * 取哪些日志：对象类型 Customer、对象栏为空（entityId 空）的批量日志（不含我们自己脚本留的批次日志：摘要「[批次 」开头 / 明细带「脚本」；转让交接日志只取「交接[].客户」）（已有一半清单的也要，只补缺的那几行）；从明细 JSON 里递归捞出长得像 id 的字符串，
+ * 取哪些日志：对象类型 Customer、对象栏为空（entityId 空）的批量日志（不含我们自己脚本留的批次日志：摘要「[批次 」开头 / 明细同时带「脚本」「批次」；转让交接日志只取「交接[].客户」）（已有一半清单的也要，只补缺的那几行）；从明细 JSON 里递归捞出长得像 id 的字符串，
  *   留下库里真有的客户 id（含进了回收站的；用户 id、项目 id 不在 Customer 表里，自然筛掉）；
  *   放回公海审批的日志（release-cap-approve / release-cap-reject）明细里是**申请号**，按申请表（EntReleaseCap）查成客户：申请的是客户就取 targetId，是项目就取项目所属客户。
  *   捞不到任何客户、也没有任何清单的 = 补不回的那一类，只计数。
@@ -22,8 +22,9 @@ const 像id = /^c[a-z0-9]{20,}$/;
 const 北京 = (ms) => new Date(ms + 8 * 3600e3).toISOString().slice(0, 19).replace(/[-: T]/g, "");
 
 /** 纯函数：从明细 JSON 文本里递归捞出像 id 的字符串（去重、保持出现顺序）。不是 JSON / 空 = [] */
-function 是脚本日志(detail) {
-  try { const v = JSON.parse(detail); return !!v && typeof v === "object" && !Array.isArray(v) && "脚本" in v; } catch { return false; }
+/** 我们自己脚本留的批次日志 = 明细同时带「脚本」和「批次」（锁脚本 / 本脚本的写、撤批次日志）；脚本改数据时留的操作日志（只带脚本、没有批次，如标无效、分配）是真动了客户的，照回填 */
+function 是批次日志(detail) {
+  try { const v = JSON.parse(detail); return !!v && typeof v === "object" && !Array.isArray(v) && "脚本" in v && "批次" in v; } catch { return false; }
 }
 
 function 捞ids(detail) {
@@ -31,8 +32,8 @@ function 捞ids(detail) {
   let v;
   try { v = JSON.parse(detail); } catch { return []; }
   const 出 = new Set();
-  // 我们自己脚本留的批次日志（明细带「脚本」；含锁脚本撤回里「没动的客户」）：不是用户的批量操作，不回填
-  if (v && typeof v === "object" && !Array.isArray(v) && "脚本" in v) return [];
+  // 我们自己脚本留的批次日志（明细带「脚本」和「批次」；含锁脚本撤回里「没动的客户」）：不是对客户的操作，不回填
+  if (是批次日志(detail)) return [];
   // 转让交接日志（交接中）：明细 ids 是选中的全部，真发起交接的只有「交接[].客户」；没发起的（已在交接中 / 本来就是接手人）不进
   if (v && typeof v === "object" && !Array.isArray(v) && v.交接中) {
     for (const h of Array.isArray(v.交接) ? v.交接 : []) for (const c of Array.isArray(h?.客户) ? h.客户 : []) if (typeof c === "string" && 像id.test(c)) 出.add(c);
@@ -101,7 +102,7 @@ function main(argv, env, 现在 = () => Date.now(), 出 = console.log, 错 = con
   }
 
   // 日志们：对象类型 Customer、对象栏空（已有清单的也看：只补缺的几行，不跳过只有半份清单的）
-  const 日志们 = d.prepare("select id, action, detail from AuditLog a where entity='Customer' and (entityId is null or entityId='') and summary not like '[批次 %' order by at, id").all().filter((l) => !是脚本日志(l.detail));
+  const 日志们 = d.prepare("select id, action, detail from AuditLog a where entity='Customer' and (entityId is null or entityId='') and summary not like '[批次 %' order by at, id").all().filter((l) => !是批次日志(l.detail));
   const 候选 = 日志们.map((l) => ({ ...l, ids: 捞ids(l.detail) }));
   const 全部ids = [...new Set(候选.flatMap((l) => l.ids))];
   const 分段 = (arr) => { const 出 = []; for (let i = 0; i < arr.length; i += 5000) 出.push(JSON.stringify(arr.slice(i, i + 5000))); return 出; };

@@ -178,15 +178,17 @@ describe("历史批量记录回填成按客户可查", () => {
     expect(查("select count(*) n from AuditLogTarget")[0]).toEqual({ n: 1 });
   });
 
-  it("转让交接只取「交接[].客户」；脚本自己的批次日志（明细带脚本 / 摘要 [批次 开头）不进清单也不算补不回", () => {
+  it("转让交接只取「交接[].客户」；脚本自己的批次日志（明细同时带脚本和批次 / 摘要 [批次 开头）不进清单也不算补不回", () => {
     造(true);
     改("insert into AuditLog values(?,?,?,?,?,?,?,?,?)", "s2", 1, "u", "u", "update", "Customer", null, "[批次 20261213-x · 执行：y] 回填", JSON.stringify({ ids: [cuid(1), cuid(2)] }));
+    改("insert into AuditLog values(?,?,?,?,?,?,?,?,?)", "s3", 1, "u", "u", "pool-invalid", "Customer", null, "脚本改数据留的操作日志", JSON.stringify({ ids: [cuid(4)], 脚本: "x.cjs" })); // 只带脚本、没有批次：真动了客户，照回填
     const 名单 = path.join(目录, "t.tsv");
     expect(跑(对象脚本, ["--list-out", 名单])).toBe(0);
     const 行 = fs.readFileSync(名单, "utf8").trim().split("\n").map((l) => l.split("\t"));
     expect(行.filter(([a]) => a === "t1")).toEqual([["t1", cuid(2)]]);
     expect(行.some(([a]) => a === "t2" || a === "s1" || a === "s2")).toBe(false);
-    expect(出.join("\n")).toContain("批量日志 9 条（含只有半份清单的）：能补 5 条（共 8 行、涉及 4 位客户），补不回 4 条");
+    expect(行.filter(([a]) => a === "s3")).toEqual([["s3", cuid(4)]]);
+    expect(出.join("\n")).toContain("批量日志 10 条（含只有半份清单的）：能补 6 条（共 9 行、涉及 4 位客户），补不回 4 条");
   });
 
   it("写：--expect 对不上不写；写后每位客户按清单查得到；回滚文件提交后才落名；可撤、可重复", () => {
