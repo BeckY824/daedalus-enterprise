@@ -112,3 +112,50 @@ describe("订单在推不回收（E-907 只订单豁免）", () => {
     expect(await 在公海([c])).toBe(1);
   });
 });
+
+describe("商机阶段到期照收（T-0338 / E-907 落库：天数用组织规则里的三态天数，起算日显式注入）", () => {
+  const 天 = 默认三态规则.内贸; // 沉睡 / 待回收 / 进公海
+  const 客户 = async (i: number) => (await prisma.customer.create({ data: { name: `商机客户${i}`, phone: `1370000000${i}`, salesOwnerId: 人A, createdAt: new Date(`${加天(起, -30)}T10:00:00+08:00`) } })).id;
+  const 商机 = (客户id: string) =>
+    prisma.project.create({ data: { name: "商机项目", customerId: 客户id, ownerId: 人A, creatorId: 人A, phase: "商机", node: "明确需求", createdAt: new Date(`${加天(起, -30)}T10:00:00+08:00`), updatedAt: new Date(`${加天(起, -30)}T10:00:00+08:00`) } });
+  const 钟 = (id: string) => prisma.entCustomerClock.findUnique({ where: { customerId: id } });
+  beforeEach(async () => {
+    await setSetting("orgRules", { ...开三态(), 超时回收: { ...默认组织规则.超时回收, 起算日: 起 } });
+    invalidateSettingsCache();
+  });
+
+  it("起算日 + 待回收天数 − 1 扫一次：还在沉睡、不进公海；到待回收天数那天：即将回收、仍不进公海（提醒没发完）", async () => {
+    const c = await 客户(1);
+    await 商机(c);
+    await 扫(天.待回收 - 1);
+    expect((await 钟(c))!.state).toBe("沉睡");
+    expect(await 在公海([c])).toBe(0);
+    await 扫(天.待回收);
+    expect((await 钟(c))!.state).toBe("待回收");
+    expect(await 在公海([c])).toBe(0);
+  });
+
+  it("到期：待回收 + 进公海天数 − 1 还在即将回收、不进公海；提醒发完、满进公海天数那天进公海", async () => {
+    const c = await 客户(2);
+    await 商机(c);
+    await 扫(天.待回收 + 天.进公海 - 1);
+    expect((await 钟(c))!.state).toBe("待回收");
+    expect(await 在公海([c])).toBe(0);
+    await prisma.entCustomerClock.updateMany({ where: { customerId: c }, data: { noticeCount: 3, lastNoticeDay: 加天(起, 天.待回收 + 10) } });
+    await 扫(天.待回收 + 天.进公海);
+    expect(await 在公海([c])).toBe(1);
+  });
+
+  it("商机丢单（项目结束）后钟照旧：不回活跃、到期照样进公海", async () => {
+    const c = await 客户(3);
+    const p = await 商机(c);
+    await 扫(天.待回收);
+    expect((await 钟(c))!.state).toBe("待回收");
+    await prisma.project.update({ where: { id: p.id }, data: { result: "丢单" } });
+    await 扫(天.待回收 + 1);
+    expect((await 钟(c))!.state).toBe("待回收"); // 丢单不是订单阶段，不豁免、不回活跃
+    await prisma.entCustomerClock.updateMany({ where: { customerId: c }, data: { noticeCount: 3, lastNoticeDay: 加天(起, 天.待回收 + 10) } });
+    await 扫(天.待回收 + 天.进公海);
+    expect(await 在公海([c])).toBe(1);
+  });
+});
