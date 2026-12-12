@@ -59,7 +59,7 @@ export function 在教练建事务里<T>(开: boolean, 状态: 教练建事务�
 const 教练建只许改客户的 = new Set(["lastFollowAt", "custStatus"]);
 /**
  * 教练建项目那笔事务里的写再收一道（放开范围只为了新项目、它的首条沟通、这位客户的最近跟进 / 状态重算）：
- * 别的项目（新建的这个除外）、联系人、待办一律拒；客户只许改这一位的最近跟进 / 客户状态；不许新建 / 删客户
+ * 别的项目（新建的这个除外）、联系人、待办一律拒；客户只许改这一位的最近跟进 / 客户状态、按名下项目重算的分配方式；不许新建 / 删客户
  */
 function 核教练建事务的写(model: string, operation: string, args: unknown, 状态: 教练建事务状态): void {
   const where = ((args ?? {}) as { where?: { id?: unknown } }).where;
@@ -78,6 +78,8 @@ function 核教练建事务的写(model: string, operation: string, args: unknow
   if (model === "Customer") {
     if (!["update", "updateMany"].includes(operation) || !只这一位(where?.id)) return 拒();
     const data = ((args ?? {}) as { data?: Record<string, unknown> }).data ?? {};
+    // 建完项目按名下项目重算客户的分配方式（assign-write.ts 项目变了，1213A-B4）：只放「updateMany 只写这一格」这一种写法，和别的字段一起写照拦
+    if (operation === "updateMany" && Object.keys(data).join() === "assignWay") return;
     if (Object.keys(data).some((k) => !教练建只许改客户的.has(k))) return 拒();
   }
 }

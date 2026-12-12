@@ -77,9 +77,14 @@ export function 批量批次(r: Pick<审计原行, "userId" | "userName" | "summ
   return null;
 }
 
-/** 折叠行上那句说明：第一条的说明去掉 [批次头]，客户自己的名字不重复 */
+/**
+ * 折叠行上那句说明：第一条的说明去掉开头的 [批次头]（脚本有时套两层：「[批次 … 依据 …] [T-0304 …] 分配方式 A → B」，都去掉）、
+ * 后面跟的客户编号「NO.123：」和字段代号 custStatus。员工只看改了什么，批次号和依据在操作日志里查
+ */
 export function 批量说明(summary: string): string {
-  const s = summary.startsWith("[") && summary.includes("]") ? summary.slice(summary.indexOf("]") + 1).trim() : summary.trim();
+  let s = summary.trim();
+  while (s.startsWith("[") && s.includes("]")) s = s.slice(s.indexOf("]") + 1).trim();
+  s = s.replace(/^NO\.\d+[：:]\s*/, "").replace(/custStatus\s*/g, "").trim();
   return s || summary;
 }
 

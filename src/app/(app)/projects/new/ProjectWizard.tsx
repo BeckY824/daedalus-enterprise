@@ -456,6 +456,12 @@ function WizardBody({ users, 要下一步, 企业, 新线索, 弹窗, 开关, �
   // 查重的写在客户那节头下面，建档的写在底栏上面。下一次点的时候清掉
   const [查错, set查错] = useState("");
   const [交错, set交错] = useState("");
+  // 服务端回错（跨线被拦、查重、超上限…）出现时滚到看得见：手机上它在弹窗最底下，落在可视区外，用户点保存后看不到任何反应（1213A fix70b R2）。
+  // nearest：已经看得见就不动（桌面不跳）；role=alert 在元素上，读屏自己会读
+  const 交错条 = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (交错) 交错条.current?.scrollIntoView({ block: "nearest", behavior: 滚法() });
+  }, [交错]);
   // 保存时按邮箱 / 微信 / 阿里 ID 撞上同事客户（外贸模板）：错误下面摆同一个「申请挂靠」（F-060）
   const [交错挂靠, set交错挂靠] = useState<撞号露出 | null>(null);
   /**
@@ -1372,7 +1378,7 @@ function WizardBody({ users, 要下一步, 企业, 新线索, 弹窗, 开关, �
         </div>
       </section>
 
-      {交错 && <div role="alert" className="csq-err">{交错}</div>}
+      {交错 && <div ref={交错条} role="alert" className="csq-err">{交错}</div>}
       {交错 && 交错挂靠 && <AttachEntry key={交错挂靠.撞号id ?? "attach"} 露出={交错挂靠} 取材料={取录入材料} 材料必填 选了不是={记放行} />}
       {建后话 && <div role="status" className="pj-wiz-after" data-warn={建后话.警 || undefined}>{建后话.话}</div>}
       <div className="cr-foot">
