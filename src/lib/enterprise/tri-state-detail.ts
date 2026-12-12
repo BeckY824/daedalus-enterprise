@@ -22,7 +22,7 @@ import type { 组织规则 } from "@/lib/project/org-rules";
 import type { Prisma } from "@/generated/prisma";
 import { 无负责人占位Id只读 } from "@/lib/no-owner-db";
 import { 换负责人原行of } from "@/lib/owner-log-db";
-import { 算三态, 差天, 待回收提醒次数, 计时起算日, 加天 } from "./tri-state";
+import { 算三态, 差天, 待回收提醒次数, 计时起算日, 加天, 起算偏移上限天 } from "./tri-state";
 import { 分段查, 导入完成日们, 有效历史标记, 收三态客户, 三态开着, 读占位词, 读沟通附件们, 按行造词表, 判定词表键们, 待交接理由, type 三态客户 } from "./tri-state-db";
 import { 继续持有身份, 暂缓回收不给, 能代选了, 代选起始, type 在计时 } from "./tri-state-hold";
 import { 无效沟通原因of, 二期无效原因, 有内容的沟通, 沟通生效时刻, 沟通生效时刻SQL, 生效时刻余量, type 判定词表, type 沟通附件, 暂缓回收, 让同事结束项目, 历史不算话, type 无效沟通原因 } from "./tri-state-quota";
@@ -412,7 +412,7 @@ async function 项目起算地们(projectIds: readonly string[], 系统起算日
   for (const r of 行们) {
     在表.add(r.id);
     if (Number(r.days) <= 0) continue;
-    const 挪 = Math.min(9, Number(r.days));
+    const 挪 = Math.min(起算偏移上限天, Number(r.days));
     const 日 = 计时起算日({ 系统起算日: 系统起算日 ?? undefined, 导入完成日: 导入.get(r.customerId) ?? null, 起算偏移天: 挪 });
     if (日) 出.set(r.id, 日);
   }
