@@ -379,6 +379,17 @@ describe("只领旧项目（查重领取口径.新建线索项目 = false，好�
     for (const p of [早, 晚]) expect((await 盘点超时链(扫于)).some((x) => x.id === p && x.按分配)).toBe(false);
   });
 
+  it("领旧项目把分配方式写成自动分配：客户这格跟着项目变（1213A-B4，执行级）", async () => {
+    const c = await 公海客户(总管.id);
+    await prisma.customer.update({ where: { id: c.id }, data: { assignWay: "暂不分配" } });
+    const 晚 = await 公海项目(c.id, 总管.id, new Date(1_700_000_000_000));
+    当(市场);
+    const r = await 查重领取("手机号", c.号, 沟通());
+    if (!r.ok) throw new Error(r.error);
+    expect((await prisma.project.findUniqueOrThrow({ where: { id: 晚 } })).assignMode).toBe("自动分配");
+    expect((await prisma.customer.findUniqueOrThrow({ where: { id: c.id } })).assignWay).toBe("自动分配");
+  });
+
   it("零项目客户：出公海补潜客培育那一条，分配方式自动分配，沟通挂在它上面", async () => {
     const c = await 公海客户(总管.id);
     当(市场);

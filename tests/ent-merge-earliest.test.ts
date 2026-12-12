@@ -119,6 +119,19 @@ describe("四项取建档较早那家", () => {
     expect(await 读(a)).toMatchObject({ assignWay: "指定分配" });
   });
 
+  it("B 是锁定类（个人自持）、A 不是：按「合并后一律重算」保持现状，B 的锁定不带过来（Even 没说，按 A 名下合并后的项目推；用例钉住现状）", async () => {
+    const a = await 客户({ createdAt: 早前(1), assignWay: "指定分配" });
+    const b = await 客户({ createdAt: 早前(9), assignWay: "个人自持" });
+    await raw.project.create({ data: { name: "A 的项目", customerId: a, ownerId: 乙.id, creatorId: 乙.id, assignMode: "指定分配", createdAt: 早前(2) } });
+    await raw.project.create({ data: { name: "B 的项目", customerId: b, ownerId: 乙.id, creatorId: 乙.id, assignMode: "自动分配", createdAt: 早前(8) } });
+    const r = await 执行合并(prisma, a, b, 乙);
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(await 读(a)).toMatchObject({ assignWay: "自动分配", assignLock: null }); // B 的项目更早，A 跟着；不带 B 的个人自持，也不带锁
+    expect((await 撤回合并(prisma, r.mergeId, 乙)).ok).toBe(true);
+    expect(await 读(a)).toMatchObject({ assignWay: "指定分配" });
+  });
+
   it("更早那家是空的：不拿空盖有值的", async () => {
     const a = await 客户({ createdAt: 早前(1), assignWay: "自持" });
     const b = await 客户({ createdAt: 早前(9), assignWay: null });

@@ -28,6 +28,7 @@ import { 规, type 值表 } from "./values";
 import { 来源名, 实体名, 实体顺序, type 来源, type 实体 } from "./types";
 import { 建回项目, 是项目, 项目快照, 项目挂件 } from "./project-target";
 import { 客户状态自动, 跟着项目重算 } from "../enterprise/cust-status-auto-db";
+import { 项目变了 } from "../enterprise/assign-write";
 import { 卡点脱离沟通 } from "../project/blocker";
 import { 带客户编号 } from "@/lib/customer-no";
 import { 客户显名, 显名列 } from "../enterprise/customer-title";
@@ -573,6 +574,7 @@ export async function 撤回一批(批次Id: string, 用户: Actor, opts: { 段�
         }
         await 重算最近跟进(tx, 碰过);
         await 跟着项目重算(tx, 状态开, 项目碰过);
+        await 项目变了(tx, [...项目碰过]); // 1213A-B4：撤回 / 恢复一批，客户分配方式按库里当时状态重算
         await 入账(tx, 批次Id, "reverting", "撤回", 加, 留);
       }),
     );
@@ -668,6 +670,7 @@ export async function 恢复一批(批次Id: string, 用户: Actor, opts: { 段�
         }
         await 重算最近跟进(tx, 碰过);
         await 跟着项目重算(tx, 状态开, 项目碰过);
+        await 项目变了(tx, [...项目碰过]); // 1213A-B4：撤回 / 恢复一批，客户分配方式按库里当时状态重算
         await 入账(tx, 批次Id, "restoring", "恢复", { 恢复 }, 留);
       }),
     );

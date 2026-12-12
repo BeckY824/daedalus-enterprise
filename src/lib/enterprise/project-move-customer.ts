@@ -23,6 +23,7 @@ import { 权限组织, type 组织 } from "./org";
 import { 能删除, 是系统管理员, 只读角色, 只看的人 } from "./permissions";
 import { 交接中的客户, 离职交接中的项目 } from "./handover-db";
 import { 跟着项目重算, 客户状态自动 } from "./cust-status-auto-db";
+import { 项目变了 } from "./assign-write";
 import { 存沟通后重算三态 } from "./tri-state-db";
 import { notify } from "./notify";
 import { 通知里的客户名 } from "./notice-mask";
@@ -117,6 +118,7 @@ export async function 项目换客户(db: 库, projectId: string, 目标id: stri
           await 重算最近跟进(tx, 原!.id);
           await 重算最近跟进(tx, 目标!.id);
           await 跟着项目重算(tx, 开, [原!.id, 目标!.id]);
+          await 项目变了(tx, [原!.id, 目标!.id]); // 1213A-B4：新旧两位客户的分配方式都按名下项目重算
           通知要 = { p: p!, 原: 原!, 目标: 目标! };
           return 结;
         }, 合并事务选项),
@@ -250,6 +252,7 @@ export async function 撤销换客户(db: 库, logId: string, me: 合并人, 现
           await 重算最近跟进(tx, 明.从);
           await 重算最近跟进(tx, 明.到);
           await 跟着项目重算(tx, 开, [明.从, 明.到]);
+          await 项目变了(tx, [明.从, 明.到]); // 1213A-B4：撤销换客户，两位按库里当时状态重算
           两家 = [明.从, 明.到];
           通知要 = { p: p!, 原: 原客户!, 现: 现客户! };
         }, 合并事务选项),
