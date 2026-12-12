@@ -57,7 +57,8 @@ it("手机宽 390：不横向滚动，标题和返回都在可视宽度内", asy
   expect(m.滚).toBeLessThanOrEqual(m.宽);
   for (const sel of ["h1", "[data-testid=back-to-list]"]) {
     const b = await page.locator(sel).boundingBox();
-    expect(b && b.x >= 0 && b.x + b.width <= 390, sel).toBe(true);
+    // 返回键自带 -6px 左外边距（贴齐页边距，真页面外面有内边距）；这里没有外壳，所以左边放 8px 的余量，右边必须在 390 以内
+    expect(b && b.x >= -8 && b.x + b.width <= 390, `${sel} ${JSON.stringify(b)}`).toBe(true);
   }
   expect(errors).toEqual([]);
   await page.close();
