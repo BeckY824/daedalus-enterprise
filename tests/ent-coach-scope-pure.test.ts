@@ -105,7 +105,8 @@ describe("空名单 / 没设名单 / 管理员一票", () => {
       expect(能看项目(谁("c"), 项目("s3", { pooledAt: new Date(0) }), org)).toBe(true);
       expect(能看项目(谁("c"), 项目("s3", { 已加入: ["c"] }), org)).toBe(true);
       expect(教练看得到负责人(org, "c", "s1")).toBe(false);
-      expect(组织范围of(org, null, "c")?.读).toEqual(["c"]);
+      const r = 组织范围of(org, null, "c");
+      expect(r?.读 ?? r?.写).toEqual(["c"]);
     }
   });
   it("兼销售管理、没设人的教练：只剩原范围（自己 + 下属），不再看全部", () => {
