@@ -131,7 +131,7 @@ export async function 项目线是推的(
   p: { bizLine: string | null; ownerId: string | null; assignMode: string | null } | null | undefined, 客户线: string | null | undefined, db: Db = prisma,
 ): Promise<boolean> {
   if (!p || (p.bizLine !== "内贸" && p.bizLine !== "外贸") || 客户线 === "内贸" || 客户线 === "外贸") return false;
-  const 暂不 = new Set([暂不分配, await 分配方式叫法(3)]);
+  const 暂不 = new Set(["暂不分配", await 分配方式叫法(3)]);
   if (!p.assignMode || !暂不.has(p.assignMode)) return false;
   const 负责人线 = p.ownerId ? (await db.entMember.findUnique({ where: { userId: p.ownerId }, select: { line: true } }))?.line : null;
   return p.bizLine === (负责人线 === "内贸" || 负责人线 === "外贸" ? 负责人线 : "内贸");
