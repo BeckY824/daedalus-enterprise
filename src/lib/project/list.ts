@@ -673,7 +673,7 @@ async function 按序取行(ids: string[], include: ReturnType<typeof 行include
  * 列键不在这一屏看板的列里（白名单，看板列键们）、偏移 / 条数不对 = null。只读：不跑超时回收、不回填。
  * 看板列里恒按默认序（最近改过在前，同改动前的看板）：调用方（board-actions.ts）不传 sort；这里仍认各种 sort，给以后 / 临时列表用
  */
-export async function 读看板一列(me: Parameters<typeof 公海超时收回>[0] & Parameters<typeof 待我回的邀请>[0] & { role: string }, sp: 项目筛选, 列: string, 偏移: number, 条数: number = 每列条数): Promise<{ 行: 项目行[]; 总: number } | null> {
+async function 读看板一列内(me: Parameters<typeof 公海超时收回>[0] & Parameters<typeof 待我回的邀请>[0] & { role: string }, sp: 项目筛选, 列: string, 偏移: number, 条数: number = 每列条数): Promise<{ 行: 项目行[]; 总: number } | null> {
   if (typeof 列 !== "string" || !Number.isSafeInteger(偏移) || 偏移 < 0 || 偏移 > 每列偏移上限) return null;
   if (!Number.isSafeInteger(条数) || 条数 < 1 || 条数 > 每列一次最多) return null;
   const c = await 列表条件(me, sp);
@@ -1241,6 +1241,12 @@ export async function 读名单项目(me: { id: string; role?: string }, 字典:
       };
     }),
   };
+}
+
+/** 看板「再看一列」：和首屏（读项目列表）同一口径，汇总点开的名单（dz 等）对收窄中的教练照汇总范围，不然首屏 + 再看 < 总数 */
+export async function 读看板一列(...a: Parameters<typeof 读看板一列内>): ReturnType<typeof 读看板一列内> {
+  if (汇总点开的名单(a[1]) && 教练收窄中(await 权限组织(), a[0].id)) return 统计按未收窄范围算(() => 读看板一列内(...a));
+  return 读看板一列内(...a);
 }
 
 /**

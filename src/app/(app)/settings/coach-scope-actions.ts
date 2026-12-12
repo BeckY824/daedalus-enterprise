@@ -9,6 +9,7 @@ import { requireUser } from "@/lib/auth";
 import { recordAudit } from "@/lib/audit";
 import { prisma } from "@/lib/prisma";
 import { 分段查 } from "@/lib/sql-chunk";
+import { 无负责人占位邮箱 } from "@/lib/pool";
 import { 不在了 } from "@/lib/not-there";
 import { getSetting, setSetting } from "@/lib/settings";
 import { 读组织 } from "@/lib/enterprise/org";
@@ -57,7 +58,10 @@ export async function 设教练范围名单(coachId: string, ids: unknown): Prom
     const 新 = [...new Set((ids as string[]).map((x) => x.trim()).filter((x) => x && x !== coachId))];
     // 只能设在职的人；本来就在名单里的（后来停用了）可以留着
     // 名单里的项：人（在职的）或部门（"dept:<部门id>"，含下级部门；读组织时展开，部门里加减人立刻跟着变）
-    if (新.some((x) => (是部门项(x) ? !org.部门.has(x.slice(部门项前缀.length)) : !org.成员.has(x)) && !旧.has(x))) return { ok: false, error: "选的人或部门有的已经不在组织里了，刷新再选" };
+    // 已停用的账号也能设（E-1220：要看谁就把谁设进来）：不在组织里的人项再查一次库，存在的账号放行（占位账号不算）；按部门设的不自动带停用的人
+    const 不在组织的人 = 新.filter((x) => !是部门项(x) && !org.成员.has(x) && !旧.has(x));
+    const 在库的 = new Set((await 分段查(不在组织的人, (段) => prisma.user.findMany({ where: { id: { in: 段 }, email: { not: 无负责人占位邮箱 } }, select: { id: true } }))).map((u) => u.id));
+    if (新.some((x) => (是部门项(x) ? !org.部门.has(x.slice(部门项前缀.length)) : !org.成员.has(x) && !在库的.has(x)) && !旧.has(x))) return { ok: false, error: "选的人或部门有的已经不在组织里了，刷新再选" };
     if (新.length) 现.set(coachId, 新);
     else 现.delete(coachId);
     const 存 = 现.size ? Object.fromEntries(现) : null;

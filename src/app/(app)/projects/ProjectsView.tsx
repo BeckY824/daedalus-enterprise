@@ -516,7 +516,7 @@ export default function ProjectsView({
   const 待补筛标 = filters.histTodo ? (
     <Tag className="batch-filter-tag" closable onClose={(e) => { e.preventDefault(); apply({ histTodo: "" }); }}><span className="batch-filter-t" title={历史待补提示}>只看：{历史待补叫法}</span></Tag>
   ) : undefined;
-  const 口径标 = (键: "stat" | "open" | "onlyNew" | "ss", 字: string, 说明: string, 值 = "1") => filters[键] === 值 ? (
+  const 口径标 = (键: "stat" | "open" | "onlyNew" | "ss" | "dz", 字: string, 说明: string, 值 = "1") => filters[键] === 值 ? (
     <Tag key={键} className="batch-filter-tag" closable onClose={(e) => { e.preventDefault(); apply({ [键]: "" }); }} closeIcon={<CloseOutlined aria-label={`去掉「${字}」`} />}>
       <Tooltip title={说明}><span className="batch-filter-t" tabIndex={0}>{字}</span></Tooltip>
     </Tag>
@@ -526,6 +526,7 @@ export default function ProjectsView({
     口径标("stat", "在跟（不含待认领）", "和复盘「在跟项目」那一格同一口径：还在推的，待认领的不算，条数 = 那一格上的数", "2"),
     口径标("open", "只看没结局的", "只列还没有结局的项目，条数和渠道页一致"),
     口径标("onlyNew", "不含补建项目", "按创建时间筛时排掉补建的项目"),
+    口径标("dz", "从汇总点开的名单", "从数据页 / 首页的汇总数字点开的名单，行数和汇总数一致；关掉回到普通项目列表"),
     口径标("ss", "数据核算起始时间之后", "和数据页同一口径：建档在「数据核算起始时间」之前的项目不列，条数 = 数据页上的数"),
   ].filter(Boolean);
   // 看不到的客户不给客户名（page.tsx 露客户）：在公海的领了再看；不在公海的（比如组员）领不了，不写「领取」（11-03 B6-1）

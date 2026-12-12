@@ -98,7 +98,7 @@ import type { BusinessConfig } from "../business-config";
 import { dayjs, 现在带周几 } from "../utils";
 import { 号码脱敏器 } from "../enterprise/phone-mask";
 import { 权限组织 } from "../enterprise/org";
-import { AI范围注, 补范围注 } from "../enterprise/coach-scope";
+import { AI范围注, 补范围注, 本轮范围注 } from "../enterprise/coach-scope";
 import { 只读角色, 只读话of, 只看的人, 只看某人话, 没设业务角色 } from "../enterprise/permissions";
 
 export type AgentEvents = {
@@ -1007,7 +1007,7 @@ ${范围注 ? `- 这位用户只能看到他负责范围内的人的数据，所
   }
   if (只有空查询()) { text = 空查询话(); ev.onToken?.(text); }
   // 收窄中的教练：末尾由代码补「仅限你负责范围内」（模型没写就补，写了不重复），流式的界面也追推这一句
-  const 补后 = 补范围注(text, 范围注);
+  const 补后 = 补范围注(text, 本轮范围注(范围注, 查过的工具));
   if (补后 !== text) { ev.onToken?.(补后.slice(text.length)); text = 补后; }
   ev.emit?.({ id: "answer", label: "组织回答", status: "done" });
   for (const r of mentioned.values()) if (!customers.has(r.id) && customers.size < 5 && text.includes(r.name)) customers.set(r.id, r);

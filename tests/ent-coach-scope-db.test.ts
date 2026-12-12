@@ -198,7 +198,11 @@ describe("设置动作：只有系统管理员能改，改了写审计并立刻�
   it("停用的人已在名单里的可以留着（再存一次不报错）", async () => {
     当("老板");
     await 存(教练范围开关key, true);
-    expect(await 设教练范围名单(人.纯教练, [人.停用])).toMatchObject({ ok: false }); // 不在名单里的停用的人不能新设
+    // E-1220：要看已停用的人就把他设进名单（停用账号可新设；不存在的账号、占位账号仍拒）
+    expect(await 设教练范围名单(人.纯教练, [人.停用])).toEqual({ ok: true });
+    expect(await 看客户("纯教练")).toEqual(["公海客户", "停用客户"].sort());
+    expect(await 设教练范围名单(人.纯教练, ["不存在的人"])).toMatchObject({ ok: false });
+    await 存(教练范围名单key, {});
     await 设名单({ 纯教练: ["停用"] });
     expect(await 设教练范围名单(人.纯教练, [人.停用, 人.甲])).toEqual({ ok: true });
   });

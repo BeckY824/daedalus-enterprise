@@ -108,6 +108,9 @@ export function AI范围注(org: 组织 | null | undefined, id: string): string 
   return 教练收窄中(org, id) ? `（${AI仅限范围话}）` : null;
 }
 
+/** 这一轮没查过任何数据（打招呼、闲聊）不补注明句：没有数字，不用说「仅限范围内」（R4） */
+export const 本轮范围注 = (范围注: string | null, 查过工具数: number): string | null => (查过工具数 > 0 ? 范围注 : null);
+
 /** 回答末尾由代码补注明句（范围注 = AI范围注 的结果；null = 不收窄不补）：回答里已经有「仅限你负责范围内」的不重复补 */
 export function 补范围注(text: string, 范围注: string | null): string {
   if (!范围注 || text.includes(AI仅限范围话)) return text;
