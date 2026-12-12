@@ -21,6 +21,7 @@ import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 规则 } from "@/lib/enterprise/rules";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { assignSalesOwner } from "@/app/(app)/customers/actions";
 import { 自动分配线索 } from "@/app/(app)/leads/assign-actions";
 import { 自动分配不参与key, 不设配额key } from "@/lib/enterprise/lead-assign";
 import { 离职带走一批客户 } from "@/lib/offboard-move";
@@ -175,5 +176,22 @@ describe("二 超时转带走客户也判客户的线", () => {
     const 同 = await 客户随线索(p, c, 内甲.id, 内乙.id);
     expect(同.去向).toBe("跟着走");
     expect((await prisma.customer.findUnique({ where: { id: c } }))?.salesOwnerId).toBe(内乙.id);
+  });
+});
+
+describe("三 别线项目留给原负责人后，他还能看到客户、还能跟进自己的项目", () => {
+  it("转让后原负责人（只剩外贸项目）仍看得到这位客户和自己的项目；接手人看得到客户和带走的内贸项目", async () => {
+    const c = await 客户(内甲.id, "内贸");
+    const 内 = await 项目(c, 内甲.id, "内贸");
+    const 外 = await 项目(c, 内甲.id, "外贸");
+    const r = await 以(系统, () => assignSalesOwner([c], 内乙.id, null, undefined, { 说明: "摘要" }));
+    expect(r.ok).toBe(true);
+    const 客看 = await 以(内甲, () => prisma.customer.findMany({ select: { id: true } }));
+    expect(客看.map((x) => x.id)).toContain(c);
+    const 项看 = await 以(内甲, () => prisma.project.findMany({ select: { id: true } }));
+    expect(项看.map((x) => x.id)).toContain(外);
+    expect(项看.map((x) => x.id)).not.toContain(内);
+    const 接看 = await 以(内乙, () => prisma.project.findMany({ select: { id: true } }));
+    expect(接看.map((x) => x.id)).toContain(内);
   });
 });
