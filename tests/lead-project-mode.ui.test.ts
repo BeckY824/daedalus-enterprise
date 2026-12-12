@@ -149,7 +149,7 @@ it("新建线索的电话格：号码以外的字不悄悄截掉——夹字母�
   await 框.locator("#name").fill("甲公司");
   const 电话格 = 框.locator(".ant-form-item").filter({ has: page.locator("#phone") });
   const 存了 = () => page.evaluate(() => ((window as unknown as { __存?: unknown[] }).__存 ?? []).length);
-  for (const [填, 话] of [["sqin17548955941", 电话夹字母话], ["13800001111（微信同号）", 电话带字话]] as const) {
+  for (const [填, 话] of [["sqin13800000011", 电话夹字母话], ["13800001111（微信同号）", 电话带字话]] as const) {
     await 框.locator("#phone").fill(填);
     await 框.getByRole("button", { name: /保\s*存/ }).click();
     await expect.poll(() => 电话格.locator(".ant-form-item-explain-error").innerText()).toBe(话);

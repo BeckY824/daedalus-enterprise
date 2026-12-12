@@ -1,5 +1,5 @@
 /**
- * 付费能力随拓普全开（E-1143 / E-1144 / E-1150）：正式库「只给 enterprise.cap.* 这 9 键置开」的写入脚本。服务方数据脚本，不属于上线代码。
+ * 付费能力随客户全开（E-1143 / E-1144 / E-1150）：正式库「只给 enterprise.cap.* 这 9 键置开」的写入脚本。服务方数据脚本，不属于上线代码。
  * 9 键：guide-agent（首页引导助手）、mobile-bottom-nav（手机底栏）、attach-usage（附件占比）、onboarding-guide（新成员上手引导）、
  *   prebrief（战前速览）、review-card（项目复盘卡）、dedup-trace-card（查重留痕卡）、scene-pack（场景包）、home-paste-direct-write（粘贴聊天自动写跟进）。
  *   --含写前确认：再加第 10 键 home-paste-confirm-first（头几天建议同开，Even 可随时叫停）。
@@ -111,7 +111,7 @@ if (撤参 == null) {
         db.prepare("INSERT INTO Setting (key, value, updatedAt) VALUES (?, 'true', ?) ON CONFLICT(key) DO UPDATE SET value = 'true', updatedAt = excluded.updatedAt").run(前缀 + p.k, T);
         写日志({ 类: "写入", 批次, 键: p.k, 改前: p.前, 改后: "true" });
       }
-      if (要写.length) 审计(T, `[批次 ${批次} · 执行：${执行人}] 付费能力随拓普全开：写 true ${要写.length} 键（${要写.map((p) => p.k).join("、")}）`, { 批次, 类: "写入", 键: 要写.map((p) => p.k), 备份: 备份文件, 逐键日志: 日志文件 });
+      if (要写.length) 审计(T, `[批次 ${批次} · 执行：${执行人}] 付费能力随客户全开：写 true ${要写.length} 键（${要写.map((p) => p.k).join("、")}）`, { 批次, 类: "写入", 键: 要写.map((p) => p.k), 备份: 备份文件, 逐键日志: 日志文件 });
       db.exec("COMMIT");
     } catch (e) {
       db.exec("ROLLBACK");

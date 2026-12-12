@@ -46,8 +46,9 @@ beforeEach(() => {
   db.close();
 });
 
+// 批准人姓名改成运行参数（名字不进仓库）：用例默认带一个编造的；传 --approver 时按传的来
 const 跑 = (args: string[], env: Record<string, string> = {}) =>
-  spawnSync(process.execPath, [包, 库, ...args], { encoding: "utf8", env: { ...process.env, ...env } });
+  spawnSync(process.execPath, [包, 库, ...args, ...(args.includes("--approver") ? [] : ["--approver", "测试批准人"])], { encoding: "utf8", env: { ...process.env, ...env } });
 const 全 = () => { const d = 只读(库); const r = d.prepare("SELECT * FROM Project ORDER BY id").all() as Record<string, unknown>[]; d.close(); return r; };
 const 标的 = () => 全().filter((r) => r.commissionOfflineSettledAt != null).map((r) => r.id);
 const 写名单 = (ids: string[]) => writeFileSync(名单, `# 注释\n${ids.join("\n")}\n\n`);
@@ -64,6 +65,10 @@ describe("命令行守门", () => {
     expect(跑(["--ids", 名单, "--dry-run", "--oops"]).status).toBe(2);
     expect(跑(["--ids", 名单, "--dry-run", "--write"], { CONFIRM: "yes" }).status).toBe(2);
     expect(跑(["--undo", 日志]).status).toBe(2);
+    // 写库 / 撤销不带 --approver：退出码 2（名字不进仓库，必须运行时传）
+    const 缺 = spawnSync(process.execPath, [包, 库, "--ids", 名单, "--write"], { encoding: "utf8", env: { ...process.env, CONFIRM: "yes" } });
+    expect(缺.status).toBe(2);
+    expect(缺.stderr).toContain("--approver");
     expect(全()).toEqual(前);
   });
 });

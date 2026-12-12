@@ -26,11 +26,11 @@ const plugin: Plugin = { name: "ui-1208e-a1", setup(b) {
 } };
 
 const 行 = (id: string, o: Record<string, unknown>) => ({
-  id, kind: "转让", 从: "王芮", 给: "程俊杰", 发起人: "王芮", 自己的: true, way: null, reason: "造数",
+  id, kind: "转让", 从: "桑榆", 给: "韩子墨", 发起人: "桑榆", 自己的: true, way: null, reason: "造数",
   个数: {}, 确认说明: "", 客户: ["甲"], 客户总数: 1, 离职说: "", createdAt: new Date(Date.now() - 30 * 86_400_000).toISOString(),
   我能确认: false, 我能撤回: true, 我能改接手人: false, 接手人id: "u2", 状态: "待确认", ...o,
 });
-const 离职 = (id: string, 给: string) => 行(id, { kind: "离职", 从: "纵瑞涛", 发起人: "纵瑞涛", 给, 自己的: false, 客户: [], 客户总数: 0, 个数: { 客户: 123 }, 离职说: "全部（123 位客户）", 我能改接手人: true });
+const 离职 = (id: string, 给: string) => 行(id, { kind: "离职", 从: "唐亦安", 发起人: "唐亦安", 给, 自己的: false, 客户: [], 客户总数: 0, 个数: { 客户: 123 }, 离职说: "全部（123 位客户）", 我能改接手人: true });
 
 beforeAll(async () => {
   const r = await build({ stdin: { contents: `
@@ -72,7 +72,7 @@ it("纯函数：聚合总数 = 转让点名数 + 离职各批次（点名数或 
 it("聚合条：4 笔（1 转让 + 3 离职各 123）写「共涉及 370 位客户（含离职交接 3 笔）」；逐笔单行，撤回靠右列对齐", async () => {
   for (const w of [1440, 1280]) {
     const { page, errors } = await 开(w);
-    await page.evaluate((x) => (window as unknown as { __画交接: (v: unknown) => void }).__画交接(x), [行("h0", {}), 离职("h1", "李珍"), 离职("h2", "程俊杰"), 离职("h3", "邹锦锦")]);
+    await page.evaluate((x) => (window as unknown as { __画交接: (v: unknown) => void }).__画交接(x), [行("h0", {}), 离职("h1", "岳翎"), 离职("h2", "韩子墨"), 离职("h3", "邹锦锦")]);
     const 条 = page.getByTestId("cu-handover-bar");
     await 条.waitFor();
     const t = await 条.innerText();

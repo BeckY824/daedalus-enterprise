@@ -231,8 +231,8 @@ describe("跨类型全局查重（11-20：号码不分类型，全公司唯一�
   beforeEach(() => { vi.stubEnv("CRM_ENTERPRISE", "1"); });
 
   it("跨类键：像电话的按手机号键规整（+86 / 0086 / 空格横杠去掉），别的去空格小写", () => {
-    expect(跨类键("+86 189-2505-7449")).toEqual({ 键: "18925057449", 电话: true });
-    expect(跨类键("0086 18925057449")).toEqual({ 键: "18925057449", 电话: true });
+    expect(跨类键("+86 139-0000-0799")).toEqual({ 键: "13900000799", 电话: true });
+    expect(跨类键("0086 13900000799")).toEqual({ 键: "13900000799", 电话: true });
     expect(跨类键("+44 20 7946 0958")).toEqual({ 键: "442079460958", 电话: true });
     expect(跨类键(" WangLi_88 ")).toEqual({ 键: "wangli_88", 电话: false });
     expect(跨类键("Boss@Corp.com")).toEqual({ 键: "boss@corp.com", 电话: false });
@@ -305,11 +305,11 @@ describe("跨类型全局查重（11-20：号码不分类型，全公司唯一�
 
   it("先把手机号填在微信，再在手机格建同号：拦下", async () => {
     当(乙);
-    expect(await saveCustomer(客户({ name: "微信登记的", salesOwnerId: 乙, 企业号码: { 类型: "微信", 值: "18925057449" } }))).toMatchObject({ ok: true });
+    expect(await saveCustomer(客户({ name: "微信登记的", salesOwnerId: 乙, 企业号码: { 类型: "微信", 值: "13900000799" } }))).toMatchObject({ ok: true });
     当(甲);
-    expect(await 查号码("手机号", "18925057449")).toMatchObject({ 状态: "重复", 提示: "号码重复：客户「微信登记的」已有此号码，本次录入已拦截，可与 乙 沟通核实" });
-    expect(await 查号码("手机号", "+86 189 2505 7449")).toMatchObject({ 状态: "重复" });
-    const 再建 = await saveCustomer(客户({ name: "手机登记的", 企业号码: { 类型: "手机号", 值: "18925057449" } }));
+    expect(await 查号码("手机号", "13900000799")).toMatchObject({ 状态: "重复", 提示: "号码重复：客户「微信登记的」已有此号码，本次录入已拦截，可与 乙 沟通核实" });
+    expect(await 查号码("手机号", "+86 139 0000 0799")).toMatchObject({ 状态: "重复" });
+    const 再建 = await saveCustomer(客户({ name: "手机登记的", 企业号码: { 类型: "手机号", 值: "13900000799" } }));
     expect(再建.ok).toBe(false);
     expect(await prisma.customer.count({ where: { name: "手机登记的" } })).toBe(0);
   });
