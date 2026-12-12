@@ -3529,7 +3529,9 @@ describe("完成节点：补齐必填后点一次就推进", () => {
 describe("结算块（财务管理）", () => {
   type 摆参 = { 结算?: object };
   const 结算基 = { 订单: true, 金额: 1341200, 币种: "CNY", 状态: "待确认", 确认人: null, 确认于: null, 已开票金额: 610000, 已开票币种: "CNY", 开票比: 45.5, 底价: { 值: 1000000, 币种: "CNY", 已固定: false }, 能填: true, 能撤销: false };
-  const 摆 = (page: import("playwright").Page, x: 摆参) => page.evaluate((v) => (window as unknown as { __over: (x: object) => void }).__over(v), x);
+  // 成交钱要有（真数据一定有）：没有它整个「合同与财务」组不摆；合同金额填一个，免得整组折起来
+  const 成交钱 = { contractAmount: 1000, contractCurrency: "CNY", depositAmount: null, depositCurrency: null, dealDemand: null, brokerFee: null, otherFee: null };
+  const 摆 = (page: import("playwright").Page, x: 摆参) => page.evaluate((v) => (window as unknown as { __over: (x: object) => void }).__over(v), { 成交钱, 项目来源: null, ...x });
   const 记 = (page: import("playwright").Page, 键: string) => page.evaluate((k) => ((window as unknown as Record<string, unknown[]>)[k] ?? []).length, 键);
   const 打开页 = async (宽 = 1366) => { const r = await open(true, 宽); await 摆(r.page, {}); return r; };
 
@@ -3642,7 +3644,7 @@ describe("结算块（财务管理）", () => {
       await page.getByTestId("proj-settle-fill").click();
       const 框 = page.locator(".proj-settle-modal");
       await 框.getByLabel("结算金额").fill("1500000");
-      await 框.getByRole("button", { name: "保存" }).click();
+      await 框.getByRole("button", { name: /保\s*存/ }).click();
       await expect.poll(() => 记(page, "__填结算")).toBe(1);
       const 参 = await page.evaluate(() => (window as unknown as { __填结算: unknown[][] }).__填结算[0]);
       expect(参[0]).toBe("p1");
