@@ -26,6 +26,7 @@ import { 自动分配不参与key, 不设配额key } from "@/lib/enterprise/lead
 import { 离职带走一批客户 } from "@/lib/offboard-move";
 import { 交接挡, 发起平均交给 } from "@/lib/enterprise/offboard-handover";
 import { 批两线问题, 批客户线数 } from "@/lib/enterprise/owner-same-line";
+import { 客户随线索 } from "@/lib/enterprise/reply-overdue";
 import { 批分两次交话, 标签相反话 } from "@/lib/enterprise/owner-same-line-core";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };
@@ -162,5 +163,17 @@ describe("4 重复咨询不按创建人的线拦", () => {
   it("建线索项目的函数里不再调新建别线问题（重复咨询不算新建）", async () => {
     const 文 = (await import("node:fs")).readFileSync("src/lib/enterprise/dedupe-claim.ts", "utf8");
     expect(文).not.toMatch(/新建别线问题/);
+  });
+});
+
+describe("二 超时转带走客户也判客户的线", () => {
+  it("客户是内贸、接手人是外贸：项目照转，客户不跟着走；同线接手人 = 客户跟着走", async () => {
+    const c = await 客户(内甲.id, "内贸");
+    const p = await 项目(c, 内甲.id, "内贸");
+    expect((await 客户随线索(p, c, 内甲.id, 外丙.id)).去向).toBe("不动");
+    expect((await prisma.customer.findUnique({ where: { id: c } }))?.salesOwnerId).toBe(内甲.id);
+    const 同 = await 客户随线索(p, c, 内甲.id, 内乙.id);
+    expect(同.去向).toBe("跟着走");
+    expect((await prisma.customer.findUnique({ where: { id: c } }))?.salesOwnerId).toBe(内乙.id);
   });
 });

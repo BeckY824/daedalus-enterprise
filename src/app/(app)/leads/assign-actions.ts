@@ -375,6 +375,11 @@ async function 分项目给(
     const 客户 = await tx.customer.findUnique({ where: { id: p.customerId }, select: { salesOwnerId: true, pool: { select: { customerId: true } } } });
     // 老客户重复咨询的线索（出口 C 交销售）：客户不动，不算市场转客户（market-transfer.ts 重复咨询不转客户）
     const 市场转客户 = !重复咨询不转客户(p) && 算市场转客户(org, 客户, input.toUserId);
+    // 1212A-70d：市场第一次分给销售会把客户一起转过去，客户的线也要和接手人同线（判线放在写入的同一事务里，不留「判完到写入」之间的空窗）
+    if (市场转客户 && !input.沉睡收回) {
+      const 客跨线 = await 客户跨线问题(input.toUserId, [p.customerId], tx, org);
+      if (客跨线) return { ok: false, error: 客跨线 };
+    }
     if (!input.自动) {
       // 市场转客户时客户上同事待分配的项目随客户一起进手（市场转一位），照接待分配一起数（M-公海-18）；
       // 在公海里的、开关开着时还连带客户名下别的公海项目（领项目连带超上限）；这里只分线索阶段没结局的，手上这个算 1 个——
