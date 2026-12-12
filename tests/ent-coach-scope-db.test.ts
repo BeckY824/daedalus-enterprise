@@ -449,6 +449,12 @@ describe("第三段：入口逐个核（E-1220，纯教练设名单 = 甲）", (
     expect(管.共).toBeGreaterThan(0);
   });
 
+  it("线索待签收（待分配新线索）：纯教练没有这一行（不能分配线索），总管理照有", async () => {
+    const { 待分配范围 } = await import("@/lib/enterprise/await-assign-scope");
+    expect(await 以谁的身份(人.纯教练, () => 待分配范围(当("纯教练") as never))).toBeNull();
+    expect(await 以谁的身份(人.老板, () => 待分配范围(当("老板") as never))).not.toBeNull();
+  });
+
   it("导出：纯教练不是总管理，不能导出（本来就不放行，不用另收）", async () => {
     const { 能导入导出 } = await import("@/lib/enterprise/import-perm");
     expect(await 以谁的身份(人.纯教练, () => 能导入导出(当("纯教练")))).toBe(false);
