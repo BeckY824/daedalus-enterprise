@@ -11,7 +11,6 @@ import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { 取全部客户ids, assignSalesOwner, 撤销改负责人, 转走项目预览of } from "@/app/(app)/customers/actions";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 补内贸线 } from "./helpers/seed-line";
 
 /*
   转让框 / 撤销过 999 个参数（11-29 opus 审查复现）：
@@ -30,7 +29,7 @@ beforeEach(async () => {
     { id: "q-s1", name: "甲", email: "q-s1@local", password: "x", role: "SALES" },
     { id: "q-s2", name: "乙", email: "q-s2@local", password: "x", role: "SALES" },
   ] });
-  await prisma.entMember.createMany({ data: [{ userId: "q-mgr", bizRole: "sales_mgr" }, { userId: "q-s1", bizRole: "sales", managerId: "q-mgr" }, { userId: "q-s2", bizRole: "sales", managerId: "q-mgr" }] });
+  await prisma.entMember.createMany({ data: [{ userId: "q-mgr", bizRole: "sales_mgr", line: "内贸" }, { userId: "q-s1", bizRole: "sales", managerId: "q-mgr", line: "内贸" }, { userId: "q-s2", bizRole: "sales", managerId: "q-mgr", line: "内贸" }] });
   const at = new Date("2026-01-01T00:00:00Z");
   await prisma.customer.createMany({ data: Array.from({ length: N }, (_, i) => ({ id: 号(i), name: `c${i}`, phone: "", salesOwnerId: "q-s1", createdAt: at, updatedAt: at })) });
   for (const who of ["q-mgr", "q-s1"]) {
@@ -93,7 +92,6 @@ it("转让框「自动分配」（还没挑人，新负责人 = 空串）带项�
   if (!r.ok) throw new Error(r.error);
   const p = await 以谁的身份("q-mgr", () => 转走项目预览of(r.ids, ""));
   expect(p.项目数).toBe(N);
-  await 补内贸线();
 });
 
 it("取全部：移交中的客户先剔掉并计入「无权」；条件字段里塞对象被丢掉（不当筛选用）", async () => {
