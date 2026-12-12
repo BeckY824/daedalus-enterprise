@@ -192,7 +192,7 @@ export async function 同意(me: 谁, projectId: string, 现在: Date = new Date
     await 项目变了(tx, [行.customerId]);
     await 跟着项目重算(tx, 状态开, [行.customerId]);
     return { 种: "成" };
-  }, { maxWait: 15_000, timeout: 20_000 })))));
+  }, { maxWait: 15_000, timeout: 20_000 }))));
   if (成.种 === "重试") return { ok: false, error: "这位客户的负责人刚换了，刷新后再点" };
   if (成.种 === "占不到") return { ok: false, error: 已处理话 };
   if (成.种 === "作废") {
