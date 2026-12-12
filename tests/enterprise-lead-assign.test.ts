@@ -1057,6 +1057,7 @@ describe("新线索按项目业务线分、并发不覆盖（11-01 QA #4 / #5、
 
   it("QA #4 并发：两个人同时把同一条分给不同的人，只有一个成，另一个回「已被分配」，不覆盖", async () => {
     const P = await 建项目("并发", { bizLine: "内贸" });
+    await prisma.entMember.update({ where: { userId: 两边 }, data: { line: "内贸" } }); // 1212A-70：接手人没设线会被拒，补成内贸（用完还原）
     const [a, b] = await Promise.all([
       分配线索({ projectId: P, toUserId: 内贸, 原负责人: 市场 }),
       分配线索({ projectId: P, toUserId: 两边, 原负责人: 市场 }),
@@ -1070,6 +1071,7 @@ describe("新线索按项目业务线分、并发不覆盖（11-01 QA #4 / #5、
     expect((await 项目(P)).ownerId).toBe(赢家);
     expect(await prisma.entLeadAssign.count({ where: { projectId: P } })).toBe(1);
     expect(await prisma.projectNodeLog.count({ where: { projectId: P, kind: "transfer" } })).toBe(1);
+    await prisma.entMember.update({ where: { userId: 两边 }, data: { line: null } });
   });
 
   it("QA #4 公海里清了负责人的（ownerId 空串，C-01）：界面交「没人」照样能分，不误报「已被分配」", async () => {
