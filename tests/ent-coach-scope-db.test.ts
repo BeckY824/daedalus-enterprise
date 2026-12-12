@@ -316,6 +316,35 @@ describe("汇总点开的逐条明细按未收窄列（E-1220 第二条：名单
   });
 });
 
+describe("提醒只发给还能看项目的人 / 勾了「销售教练」的教练确认加精（E-1220 审后修）", () => {
+  beforeEach(async () => { await 存(教练范围开关key, true); await 设名单({ 纯教练: ["甲"] }); });
+  it("主题提醒：项目移出教练范围（负责人不在名单）后不发给教练，负责人照发", async () => {
+    const { 过能看项目的收件人 } = await import("@/lib/enterprise/coach-topic-db");
+    const 项目行 = (名: string) => raw.project.findFirstOrThrow({ where: { name: 名 }, select: { id: true, name: true, node: true, ...权限项目选, customer: { select: { pool: { select: { customerId: true } } } } } });
+    const org = await 读组织();
+    expect((await 过能看项目的收件人([人.纯教练, 人.甲], (await 项目行("甲项目")) as never, org)).sort()).toEqual([人.纯教练, 人.甲].sort());
+    expect(await 过能看项目的收件人([人.纯教练, 人.丙], (await 项目行("丙项目")) as never, org)).toEqual([人.丙]);
+  });
+  it("勾了销售教练：负责人在名单内的录音能确认（写库不被只读拦），名单外的不能；没勾 / 没设人时照旧不能", async () => {
+    const { 确认提名, 我的确认角色 } = await import("@/lib/enterprise/recording-star");
+    const 跟进 = await raw.followUp.create({ data: { type: "PHONE", title: "", content: "x", customerId: 甲客户id, ownerId: 人.甲, occurredAt: new Date(1_000_000_000_000) } });
+    const 附件 = await raw.attachment.create({ data: { followUpId: 跟进.id, name: "a.mp3", mime: "audio/mpeg", size: 1, sha256: "0".repeat(64), userId: 人.甲 } });
+    const 星 = await raw.entRecordingStar.create({ data: { attachmentId: 附件.id, followUpId: 跟进.id, nominatorId: 人.乙 } });
+    await 存("coach.star.confirmers", ["系统管理员"]);
+    expect(我的确认角色(当("纯教练"), await 读组织(), 人.甲, ["销售教练"])).toEqual(["销售教练"]);
+    expect(我的确认角色(当("纯教练"), await 读组织(), 人.丙, ["销售教练"])).toEqual([]);
+    const 入 = { title: "开场", body: "先问用量", sceneId: null, bizLine: "内贸" };
+    const 试 = (id: string) => 以谁的身份(人.纯教练, async () => 确认提名({ ...当("纯教练"), name: "纯教练" } as never, await 读组织(), id, 入, new Date(1_000_000_000_000), async () => true));
+    expect((await 试(星.id)).ok).toBe(false); // 设置里没勾销售教练
+    await 存("coach.star.confirmers", ["销售教练"]);
+    const r = await 试(星.id);
+    expect(r, JSON.stringify(r)).toMatchObject({ ok: true });
+    expect((await raw.entRecordingStar.findUniqueOrThrow({ where: { id: 星.id } })).status).toBe("已确认");
+    await 设名单({ 纯教练: [] });
+    expect(我的确认角色(当("纯教练"), await 读组织(), 人.甲, ["销售教练"])).toEqual([]);
+  });
+});
+
 describe("点进范围外的出提示、真不存在仍 404（判定函数）", () => {
   it("收窄中的教练：范围外的项目 / 客户 = 提示；不存在的 = 否；没收窄的人 = 否", async () => {
     const { 项目在教练范围外, 客户在教练范围外 } = await import("@/lib/enterprise/coach-scope-notice");

@@ -14,7 +14,7 @@ import { getSetting, setSetting } from "@/lib/settings";
 import { 读组织 } from "@/lib/enterprise/org";
 import { 能改后台设置 } from "@/lib/enterprise/permissions";
 import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 教练范围开关key, 教练范围名单key, 解教练范围名单 } from "@/lib/enterprise/coach-scope";
+import { 教练范围开关key, 教练范围名单key, 解教练范围名单, 是部门项, 部门项前缀 } from "@/lib/enterprise/coach-scope";
 
 type 结果 = { ok: true } | { ok: false; error: string };
 
@@ -56,18 +56,19 @@ export async function 设教练范围名单(coachId: string, ids: unknown): Prom
     const 旧 = new Set(现.get(coachId) ?? []);
     const 新 = [...new Set((ids as string[]).map((x) => x.trim()).filter((x) => x && x !== coachId))];
     // 只能设在职的人；本来就在名单里的（后来停用了）可以留着
-    if (新.some((x) => !org.成员.has(x) && !旧.has(x))) return { ok: false, error: "选的人有的已经不在组织里了，刷新再选" };
+    // 名单里的项：人（在职的）或部门（"dept:<部门id>"，含下级部门；读组织时展开，部门里加减人立刻跟着变）
+    if (新.some((x) => (是部门项(x) ? !org.部门.has(x.slice(部门项前缀.length)) : !org.成员.has(x)) && !旧.has(x))) return { ok: false, error: "选的人或部门有的已经不在组织里了，刷新再选" };
     if (新.length) 现.set(coachId, 新);
     else 现.delete(coachId);
     const 存 = 现.size ? Object.fromEntries(现) : null;
     await setSetting(教练范围名单key, 存);
     const 加 = 新.filter((x) => !旧.has(x));
     const 减 = [...旧].filter((x) => !新.includes(x));
-    const 名们 = new Map((await 分段查([coachId, ...加, ...减], (段) => prisma.user.findMany({ where: { id: { in: 段 } }, select: { id: true, name: true } }))).map((u) => [u.id, u.name]));
-    const 话 = (xs: string[]) => xs.map((x) => 名们.get(x) ?? "已删除").join("、");
+    const 名们 = new Map((await 分段查([coachId, ...加, ...减].filter((x) => !是部门项(x)), (段) => prisma.user.findMany({ where: { id: { in: 段 } }, select: { id: true, name: true } }))).map((u) => [u.id, u.name]));
+    const 话 = (xs: string[]) => xs.map((x) => (是部门项(x) ? `部门「${org.部门.get(x.slice(部门项前缀.length))?.name ?? "已删除"}」` : 名们.get(x) ?? "已删除")).join("、");
     await recordAudit({
       user: who.me, action: "update", entity: "Setting", entityId: 教练范围名单key,
-      summary: `改教练「${名们.get(coachId) ?? "已删除"}」带的人（共 ${新.length} 位${加.length ? `；加：${话(加)}` : ""}${减.length ? `；去：${话(减)}` : ""}）`,
+      summary: `改教练「${名们.get(coachId) ?? "已删除"}」带的人（共 ${新.length} 项${加.length ? `；加：${话(加)}` : ""}${减.length ? `；去：${话(减)}` : ""}）`,
       detail: 存,
     });
     忘掉企业版范围();

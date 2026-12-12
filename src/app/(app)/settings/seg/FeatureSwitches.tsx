@@ -170,9 +170,9 @@ function CoachScopeList({ ctx, 开着 }: { ctx: OrgCtx; 开着: boolean }) {
             <b>{c.name}</b> 带：
             <Select
               data-set-id="org.coach_scope.list" aria-label={`${c.name}带的人`}
-              mode="multiple" allowClear showSearch optionFilterProp="label" placeholder="选他带的人（不选 = 看不到任何人的）"
+              mode="multiple" allowClear showSearch optionFilterProp="label" placeholder="选他带的人或部门（不选 = 看不到任何人的）"
               value={ids} disabled={!能改 || 忙 === c.id} popupMatchSelectWidth={false}
-              options={[...value.成员.filter((m) => m.id !== c.id).map((m) => ({ value: m.id, label: m.name })), ...ids.filter((id) => !名(id)).map((id) => ({ value: id, label: "已停用成员" }))]}
+              options={[...value.部门.map((d) => ({ value: `dept:${d.id}`, label: `部门：${d.name}（含下级）` })), ...value.成员.filter((m) => m.id !== c.id).map((m) => ({ value: m.id, label: m.name })), ...ids.filter((id) => !id.startsWith("dept:") && !名(id)).map((id) => ({ value: id, label: "已停用成员" })), ...ids.filter((id) => id.startsWith("dept:") && !value.部门.some((d) => `dept:${d.id}` === id)).map((id) => ({ value: id, label: "已删除的部门" }))]}
               onChange={(v: string[]) => void 存(c.id, v)}
               data-testid={`coach-scope-select-${c.id}`}
             />

@@ -130,6 +130,16 @@ const 主题表 = new Set(["EntCoachTopic", "EntCoachReply", "EntCoachRecording"
 export function 主题写<T>(fn: () => Promise<T>): Promise<T> {
   return 主题写这段.run(true, async () => await fn());
 }
+const 加精写这段 = 全进程上下文<true>("加精确认写");
+/** 录音加精确认写的三张表：提名、投票、进话术库的那条话术（只读的销售教练勾了「销售教练」确认人后，确认时写这三张） */
+const 加精表 = new Set(["EntRecordingStar", "EntRecordingStarVote", "EntScript"]);
+/**
+ * 这一段里写录音加精确认的三张表：已过 recording-star.ts 我的确认角色 的判定（勾了「销售教练」确认人、负责人在他名单内），只读角色的写也放。
+ * 只放 加精表 那几张；包在里面写别的表照样拦；切换视图照样拦（视图拦 在前、不看这里）
+ */
+export function 加精写<T>(fn: () => Promise<T>): Promise<T> {
+  return 加精写这段.run(true, async () => await fn());
+}
 const 开票写这段 = 全进程上下文<true>("开票写");
 /**
  * 这一段里写 Project（只改已开票那三个字段）：只读管理员里「财务的」勾 / 取消已开票（E-593），身份已在 lib/project/invoiced.ts 勾已开票 里判过（能标已开票 / 取消已开票不给）。
@@ -142,6 +152,7 @@ async function 只读拦(db: PrismaClient, model?: string): Promise<void> {
   if (系统写这段.getStore() || (model && 只读也能写.has(model))) return;
   if (model === "Project" && 开票写这段.getStore()) return;
   if (model && 主题表.has(model) && 主题写这段.getStore()) return;
+  if (model && 加精表.has(model) && 加精写这段.getStore()) return;
   const 只读 = await 只读的话(db);
   if (只读) throw new 只读错误(只读);
 }

@@ -163,7 +163,8 @@ describe("筛选框回显、我带的人、申请入组、AI 注明", () => {
   it("申请入组按钮只在范围内项目上出现", () => {
     const p = (ownerId: string) => ({ ownerId, pooledAt: null, result: null });
     expect(能申请入组(谁("c"), p("s1"), org, false)).toBe(true);
-    expect(能申请入组(谁("c"), p("s3"), org, false)).toBe(false);
+    // E-1220 审后修：「申请入组」只看有没有进得了详情（范围外的人点不进去），不再另按负责人在不在名单里拦；兼销管在下属项目上也有
+    expect(能申请入组(谁("c"), p("s3"), org, false)).toBe(true);
   });
   it("AI 汇总：收窄中的教练回答里要注明「仅限你负责范围内」，别人没有", () => {
     expect(AI范围注(org, "c")).toContain("仅限你负责范围内");
@@ -189,5 +190,23 @@ describe("已结束项目按结束时的负责人（org.已结项转手）", () 
     expect(教练结项修正(转手({ c: ["s1"] }), ["s1"])).toEqual({ 加: ["px"], 减: [] });
     expect(教练结项修正(转手({ c: ["s3"] }), ["s3"])).toEqual({ 加: [], 减: ["px"] });
     expect(教练结项修正(转手({ c: ["s2"] }), ["s2"])).toEqual({ 加: [], 减: [] });
+  });
+});
+
+describe("名单加部门（E-1220 审后修：人 + 部门，含下级部门，读组织时展开）", () => {
+  const 成部 = (userId: string, bizRole: string, deptId: string | null) => ({ userId, deptId, bizRole, line: null, managerId: null, dottedManagerId: null });
+  const 部 = (id: string, name: string, parentId: string | null) => ({ id, name, parentId, sort: 0 });
+  const 造部 = (名单: Record<string, string[]>, 改: (m: ReturnType<typeof 成部>[]) => ReturnType<typeof 成部>[] = (m) => m) => 填教练范围(
+    建组织([号("c"), 号("a"), 号("b"), 号("x")], 改([成部("c", "coach", null), 成部("a", "sales", "d1"), 成部("b", "sales", "d2"), 成部("x", "sales", "d3")]), [部("d1", "一部", null), 部("d2", "一部下组", "d1"), 部("d3", "二部", null)]),
+    true, JSON.stringify(名单),
+  );
+  it("部门项展开成该部门及下级部门的成员；和单独选的人并集；部门不在了的项当没有", () => {
+    expect([...教练范围人们(造部({ c: ["dept:d1"] }), "c")!].sort()).toEqual(["a", "b"]);
+    expect([...教练范围人们(造部({ c: ["dept:d2", "x"] }), "c")!].sort()).toEqual(["b", "x"]);
+    expect([...教练范围人们(造部({ c: ["dept:不存在"] }), "c")!]).toEqual([]);
+  });
+  it("部门成员变动（挪部门）下次读组织就跟着变；教练自己在部门里不算", () => {
+    expect([...教练范围人们(造部({ c: ["dept:d1"] }, (m) => m.map((x) => (x.userId === "c" ? { ...x, deptId: "d1" } : x))), "c")!].sort()).toEqual(["a", "b"]);
+    expect([...教练范围人们(造部({ c: ["dept:d1"] }, (m) => m.map((x) => (x.userId === "x" ? { ...x, deptId: "d2" } : x))), "c")!].sort()).toEqual(["a", "b", "x"]);
   });
 });

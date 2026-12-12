@@ -32,7 +32,6 @@ import { 是主渠道入口, 渠道启用 } from "@/lib/enterprise/channel-main-
 import { parseDateInput } from "@/lib/date-input";
 import { 直属上级of, 权限组织, 读组织, 负责人和上级, type 组织 } from "@/lib/enterprise/org";
 import { 占额度们, 每日上限, 通知待审批, 额度话, 待审批的项目ids, 记管理员放回 } from "@/lib/enterprise/release-cap";
-import { 教练看得到负责人 } from "@/lib/enterprise/coach-scope";
 import { 能编辑项目, 能转让项目, 能放回公海 as 能放回公海判, 是总管理, 是经理, 能删除, 能删一些, 没设业务角色, 没业务角色不能领话, 不能领公海话, 能领公海, 只读角色, 只读话of, 有业务角色, 是系统管理员, 只看的人, 只看某人话, 有教练身份, 能看项目, 权限项目选, 带已加入 } from "@/lib/enterprise/permissions";
 import { 公海按线拦 } from "@/lib/enterprise/pool-line-guard";
 import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
@@ -2083,7 +2082,7 @@ export const 申请已过期 = (createdAt: Date, 现在 = Date.now()) => 现在 
 
 /** 能不能点「申请入组」：有销售教练角色（含叠在别的角色上的）、不是负责人、还没进组、项目不在公海、项目没结束（合并后被并项目结束为「重复线索」，不能再挂人）。能不能看到这个项目由调用方（页面）先判 */
 export function 能申请入组(me: 谁, p: { ownerId: string; pooledAt: Date | null; result?: string | null }, org: 组织 | null, 已加入: boolean): boolean {
-  return 能力(能力表.项目) && !!org && 有教练身份(me, org) && !已加入 && !p.pooledAt && !p.result && p.ownerId !== me.id && 教练看得到负责人(org, me.id, p.ownerId);
+  return 能力(能力表.项目) && !!org && 有教练身份(me, org) && !已加入 && !p.pooledAt && !p.result && p.ownerId !== me.id;
 }
 
 /** 入组申请遇到已有结局的项目时的提示原因（P-教练-28 / P-沟通-08 提示原因）：被并掉的单独说「已并入」，其余仍是「已结束」 */

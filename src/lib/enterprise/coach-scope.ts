@@ -46,8 +46,39 @@ export function 解教练范围名单(v: string | null | undefined): Map<string,
 
 /** 读完 Setting 后把名单补到组织上（org.ts 读组织、visibility.ts 算原 共用）：开关没开 = 不填 = 全部判断回不收窄 */
 export function 填教练范围(org: 组织, 开: boolean, 名单原文: string | null | undefined): 组织 {
-  org.教练范围 = 开 ? 解教练范围名单(名单原文) : undefined;
+  org.教练范围 = 开 ? 展开名单部门(org, 解教练范围名单(名单原文)) : undefined;
   return org;
+}
+
+/** 名单里「部门」那一项存成 "dept:<部门id>"（和人的 id 同在一个数组里，老数据不受影响） */
+export const 部门项前缀 = "dept:";
+export const 部门项 = (deptId: string): string => `${部门项前缀}${deptId}`;
+export const 是部门项 = (x: string): boolean => x.startsWith(部门项前缀);
+
+/**
+ * 读组织时把部门项展开成「该部门及其下级部门里的在职成员」（每次读组织都重算：部门加减人、挪部门立刻跟着变）。
+ * 部门不在了的项当没有；教练自己不算；名单里的人（含已停用仍留着的）照认。跨部门自定义分组这次不做。
+ */
+export function 展开名单部门(org: 组织, 名单: Map<string, string[]>): Map<string, string[]> {
+  if (![...名单.values()].some((xs) => xs.some(是部门项))) return 名单;
+  const 出 = new Map<string, string[]>();
+  for (const [教练, xs] of 名单) {
+    const 人们 = new Set(xs.filter((x) => !是部门项(x)));
+    for (const x of xs.filter(是部门项)) {
+      const 根 = x.slice(部门项前缀.length);
+      if (!org.部门.has(根)) continue;
+      const 下 = new Set([根]);
+      // 逐层往下找子部门（层数有上限，成环也不会死循环）
+      for (let 加 = true; 加;) {
+        加 = false;
+        for (const d of org.部门.values()) if (d.parentId && 下.has(d.parentId) && !下.has(d.id)) { 下.add(d.id); 加 = true; }
+      }
+      for (const [id, m] of org.成员) if (m.deptId && 下.has(m.deptId)) 人们.add(id);
+    }
+    人们.delete(教练);
+    if (人们.size) 出.set(教练, [...人们]);
+  }
+  return 出;
 }
 
 /**
