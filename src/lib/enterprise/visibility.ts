@@ -34,7 +34,8 @@ import { 按线范围of, 按线项目, 按线客户, 条线范围of, 本线建�
 import { 规则, 开关值开着 } from "./rules";
 import { 市场部门key, 市场成员key, 市场成员们, 市场相关客户, 市场只读话, 规整市场部门 } from "./market";
 import { 视图票, 验视图票, 会话时刻, 切换视图开着 } from "./view-as";
-import { 兼看全部, 教练看全部, 是兼教练, 是兼管理员, 能看全部, 只读角色, 只读话of, 只看的人, 只看某人话, 没设业务角色, 业务线放行 } from "./permissions";
+import { 教练范围开关key, 教练范围名单key, 填教练范围, 教练范围人们 } from "./coach-scope";
+import { 兼看全部, 兼读全部, 教练看全部, 是兼教练, 是兼管理员, 能看全部, 只读角色, 只读话of, 只看的人, 只看某人话, 没设业务角色, 业务线放行 } from "./permissions";
 import { 客户单, 项目单, 单已合并 } from "./merge-kinds";
 import { 读纪元, 加纪元 } from "./scope-epoch";
 import { 本线放开的线, 本线放开条件 } from "./await-assign-open";
@@ -94,10 +95,12 @@ export function 组织范围of(org: 组织, _账号角色: string | null, 我: s
   // 只看——接手走离职交接（P-转-14）。分配候选、接手人、下拉照旧只认在职的（org.成员）
   for (const [离职, 上] of org.离职上级 ?? []) if (写.has(上)) 读.add(离职);
   // 兼教练（E-821）：教练给的看全部——所有人名下的都读得到（只读，写仍只有上面那一圈）；停用的人名下的在 算 里按全部账号补
-  if (兼看全部({ id: 我 }, org)) {
+  // 设了名单的教练（6.3 教练范围收窄）：读只并入名单里的人，不再是所有人；管理员那一半（管理员看全部）不动
+  if (兼读全部({ id: 我 }, org)) {
     for (const x of org.成员.keys()) 读.add(x);
     for (const x of org.离职上级?.keys() ?? []) 读.add(x);
   }
+  for (const x of 教练范围人们(org, 我) ?? []) 读.add(x);
   return 读.size > 写.size ? { 写: [...写], 读: [...读] } : { 写: [...写] };
 }
 
@@ -110,14 +113,15 @@ export function 回显可见(org: 组织, 我: string, id: string, 规则开着:
   if (!id || id === 我) return true;
   if (只读角色({ id: 我 }, org)) {
     const 线 = 按线范围of(org, 我);
-    return 线 ? 线.人们.includes(id) : true;
+    const 带 = 教练范围人们(org, 我);
+    return 线 ? 线.人们.includes(id) : 带 ? 带.has(id) : true;
   }
   const 目标 = 只看的人(org, 我);
   if (目标) return id === 目标;
   if (!规则开着) return !没设业务角色(org, 我);
   const 范围 = 组织范围of(org, null, 我);
   if (!范围) return true;
-  if (兼看全部({ id: 我 }, org)) return true;
+  if (兼读全部({ id: 我 }, org)) return true;
   if ((范围.读 ?? 范围.写).includes(id)) return true;
   return 市场的人(org, 我, 管理员类别们of(org, 我).has("市场管理"), undefined, undefined).includes(id);
 }
@@ -259,7 +263,7 @@ async function 算原(db: PrismaClient, id: string | null, 旗: { 创建人读?:
   if (!id) return 只看公海;
   const 规则开着 = await 开着(db, 规则.按组织看客户.key);
 
-  const [users, members, depts, 设的市场部门, 设的市场人, 副手, 只看, 标记] = await Promise.all([
+  const [users, members, depts, 设的市场部门, 设的市场人, 副手, 只看, 标记, 教练设置们] = await Promise.all([
     db.user.findMany({ select: { id: true, role: true, active: true } }),
     db.entMember.findMany(),
     db.entDept.findMany({ select: { id: true, name: true, parentId: true, sort: true } }),
@@ -268,10 +272,12 @@ async function 算原(db: PrismaClient, id: string | null, 旗: { 创建人读?:
     db.setting.findUnique({ where: { key: 回收站副手键 }, select: { value: true } }),
     db.setting.findUnique({ where: { key: 只看某人键 }, select: { value: true } }),
     db.setting.findUnique({ where: { key: 系统管理员标记键 }, select: { value: true } }),
+    db.setting.findMany({ where: { key: { in: [教练范围开关key, 教练范围名单key] } }, select: { key: true, value: true } }),
   ]);
   const 我 = users.find((u) => u.id === id);
   if (!我 || !我.active) return 只看公海;
   const org = 填组织设置(建组织(users, members, depts), 副手?.value, 只看?.value, 标记?.value ?? null);
+  填教练范围(org, 开关值开着(教练设置们.find((x) => x.key === 教练范围开关key)?.value), 教练设置们.find((x) => x.key === 教练范围名单key)?.value);
   旗.创建人读 = 创建人算市场成员(org, id);
   // 管理员（admin）、销售教练（coach）：看全部、写全拒（规则开不开都一样）
   // 兼管理员（P-角色-02）不走这一支：写按所兼角色（自己 + 实线下属，设线时按线滤），读另并入本线（下面 带按线）
@@ -279,6 +285,11 @@ async function 算原(db: PrismaClient, id: string | null, 旗: { 创建人读?:
   if (只读角色({ id }, org)) {
     const 线 = 按线范围of(org, id);
     const 话 = 只读话of({ id }, org);
+    // 设了名单的纯教练（6.3 教练范围收窄）：只看名单里的人现在负责的 + 公海；自己入组的项目挂着的客户照组员看。写照旧全拦（只读）
+    const 带 = 线 ? null : 教练范围人们(org, id);
+    if (带) {
+      return { 我: [id], 本人: id, 读: [id, ...带], 组员客户: await 组员客户of(db, [id]), 互看: false, 别人的: new Set(), 全拦: true, 话, 只读: 话 };
+    }
     if (!线) return { 我: null, 互看: false, 别人的: new Set(), 只读: 话 };
     // 设了业务线：按人的那一半走 读 + 市场（看得到客户、raw SQL 回退 Prisma），按标签的那一半走 按线。
     // 组员的客户只认本人进的组（11-24 ②，同 按线 项目那一支只认 按线.本人；原来按整条线的人认，线上同事进组的客户也露）
@@ -314,7 +325,7 @@ async function 算原(db: PrismaClient, id: string | null, 旗: { 创建人读?:
   const 范围 = 组织范围of(org, 我.role, id);
   if (!范围) return null;
   // 兼教练 / 兼管理员：停用账号名下的客户也读得到（看全部）
-  if (兼看全部({ id }, org)) {
+  if (兼读全部({ id }, org)) {
     const 全 = new Set([...(范围.读 ?? 范围.写), ...users.map((u) => u.id)]);
     if (全.size > 范围.写.length) 范围.读 = [...全];
   }

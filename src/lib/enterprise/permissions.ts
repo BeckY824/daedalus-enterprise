@@ -31,6 +31,7 @@
  * 不是企业版（这个仓库已不部署）按老规矩（账号角色）走，见 老；企业版里 org 传 null 一律拒。org 用 org.ts 的 权限组织() 读。
  */
 import { 创建人算市场成员 } from "./creator-market";
+import { 教练范围人们 } from "./coach-scope";
 import { 是只读角色们, 是兼教练们, 是兼管理员们, type 业务角色, type 业务线 } from "@/lib/sync/dept-policy";
 import { 项目业务线 } from "./assign-line";
 import { 本线放开看得到 } from "./await-assign-open";
@@ -121,7 +122,7 @@ export const 是总管理 = 是系统管理员;
 /** 能看全部：系统管理员、没设业务线的管理员（admin 只读）。条线总管理只看本线（条线范围of）。老规矩 = 账号 ADMIN / MANAGER */
 export function 能看全部(me: 谁, org: 组织 | null): boolean {
   if (老()) return 老管(me);
-  return !!org && (是系统管理员(me, org) || (只读角色(me, org) && !按线的线(org, me.id)));
+  return !!org && (是系统管理员(me, org) || (只读角色(me, org) && !按线的线(org, me.id) && !教练范围人们(org, me.id)));
 }
 
 /** 管理员设了业务线（11-02）：只看这条线，回这条线；别的情况 null。写一律拒，同 只读角色 */
@@ -174,6 +175,13 @@ export function 管理员看全部(me: 谁, org: 组织 | null): boolean {
 /** 看全部但写不全放：兼教练的教练看全部、兼管理员的管理员看全部。总管理 / 纯只读各走 能看全部 */
 export function 兼看全部(me: 谁, org: 组织 | null): boolean {
   return 教练看全部(me, org) || 管理员看全部(me, org);
+}
+/**
+ * 兼看全部里「读客户、项目」的那一半（6.3 教练范围收窄，coach-scope.ts）：教练设了名单就不再看全部，只看名单里的人；管理员那一半不动。
+ * 统计（board-member.ts 复盘负责人of）不收，仍用 兼看全部
+ */
+export function 兼读全部(me: 谁, org: 组织 | null): boolean {
+  return 管理员看全部(me, org) || (教练看全部(me, org) && !教练范围人们(org, me.id));
 }
 /** 有销售教练这个身份（含兼教练），不兼总管理 / 管理员：教练主题的发起身份认这个 */
 export const 有教练身份 = 教练看全部;
@@ -256,7 +264,9 @@ function 能看项目原路径(me: 谁, p: 权限项目, org: 组织 | null): bo
   if (目标) return !!p.pooledAt || p.ownerId === me.id || p.ownerId === 目标 || (!!p.creatorId && p.creatorId === 目标) || !!p.已加入?.includes(me.id);
   if (能看全部(me, org)) return true;
   // 教练给的看全部（兼了别的角色的也有，E-821）：写不写、提成看不看各按别的角色，不在这里
-  if (兼看全部(me, org)) return true;
+  if (兼读全部(me, org)) return true;
+  // 教练范围收窄（6.3）：设了名单的教练只看名单里的人现在负责的项目（公海、自己进组的在下面照判）
+  if (教练范围人们(org, me.id)?.has(p.ownerId)) return true;
   // 项目公海：谁都看得到才能领（历史负责人不能领、不能看另由公海那条规则管）
   if (p.pooledAt) return true;
   if (p.ownerId === me.id) return true;

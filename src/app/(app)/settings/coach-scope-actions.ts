@@ -1,0 +1,79 @@
+"use server";
+/**
+ * 设置 → 组织架构：销售教练「带哪些人」（二阶段 6.3，E-1211 / E-1220）的两个写入口：总开关、每位教练的名单。
+ * 同 设新建限角色：只有系统管理员（能改后台设置）；写 Setting + 操作日志；写完 忘掉企业版范围()，被设的人变了立刻生效。
+ * 判断在 lib/enterprise/coach-scope.ts；总开关默认关，关着时名单存着但不起作用。
+ */
+import { revalidatePath } from "next/cache";
+import { requireUser } from "@/lib/auth";
+import { recordAudit } from "@/lib/audit";
+import { prisma } from "@/lib/prisma";
+import { 分段查 } from "@/lib/sql-chunk";
+import { 不在了 } from "@/lib/not-there";
+import { getSetting, setSetting } from "@/lib/settings";
+import { 读组织 } from "@/lib/enterprise/org";
+import { 能改后台设置 } from "@/lib/enterprise/permissions";
+import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 教练范围开关key, 教练范围名单key, 解教练范围名单 } from "@/lib/enterprise/coach-scope";
+
+type 结果 = { ok: true } | { ok: false; error: string };
+
+async function 能改的人() {
+  const me = await requireUser();
+  const org = await 读组织();
+  return 能改后台设置(me, org) ? { me, org } : null;
+}
+const 不能改 = { ok: false as const, error: "只有系统管理员能改教练的范围" };
+
+export async function 设教练范围开关(on: boolean): Promise<结果> {
+  const who = await 能改的人();
+  if (!who) return 不能改;
+  try {
+    if (typeof on !== "boolean") return { ok: false, error: "开关只能开或关" };
+    if ((await getSetting<boolean>(教练范围开关key)) === on) return { ok: true };
+    await setSetting(教练范围开关key, on);
+    await recordAudit({
+      user: who.me, action: "update", entity: "Setting", entityId: 教练范围开关key,
+      summary: on ? "打开销售教练范围收窄" : "关掉销售教练范围收窄",
+    });
+    忘掉企业版范围();
+    revalidatePath("/settings");
+    return { ok: true };
+  } catch (e) {
+    return 不在了(e);
+  }
+}
+
+/** 给一位教练设「带哪些人」；ids 空 = 清掉他的名单（名单为空 = 不收窄，看全部，同现状） */
+export async function 设教练范围名单(coachId: string, ids: unknown): Promise<结果> {
+  const who = await 能改的人();
+  if (!who) return 不能改;
+  try {
+    if (typeof coachId !== "string" || !Array.isArray(ids) || ids.some((x) => typeof x !== "string")) return { ok: false, error: "选的人不对，刷新再试" };
+    const { org } = who;
+    if (!(org.成员.get(coachId)?.角色们 ?? []).includes("coach")) return { ok: false, error: "这位成员不是销售教练" };
+    const 现 = 解教练范围名单(JSON.stringify(await getSetting<unknown>(教练范围名单key)));
+    const 旧 = new Set(现.get(coachId) ?? []);
+    const 新 = [...new Set((ids as string[]).map((x) => x.trim()).filter((x) => x && x !== coachId))];
+    // 只能设在职的人；本来就在名单里的（后来停用了）可以留着
+    if (新.some((x) => !org.成员.has(x) && !旧.has(x))) return { ok: false, error: "选的人有的已经不在组织里了，刷新再选" };
+    if (新.length) 现.set(coachId, 新);
+    else 现.delete(coachId);
+    const 存 = 现.size ? Object.fromEntries(现) : null;
+    await setSetting(教练范围名单key, 存);
+    const 加 = 新.filter((x) => !旧.has(x));
+    const 减 = [...旧].filter((x) => !新.includes(x));
+    const 名们 = new Map((await 分段查([coachId, ...加, ...减], (段) => prisma.user.findMany({ where: { id: { in: 段 } }, select: { id: true, name: true } }))).map((u) => [u.id, u.name]));
+    const 话 = (xs: string[]) => xs.map((x) => 名们.get(x) ?? "已删除").join("、");
+    await recordAudit({
+      user: who.me, action: "update", entity: "Setting", entityId: 教练范围名单key,
+      summary: `改教练「${名们.get(coachId) ?? "已删除"}」带的人（共 ${新.length} 位${加.length ? `；加：${话(加)}` : ""}${减.length ? `；去：${话(减)}` : ""}）`,
+      detail: 存,
+    });
+    忘掉企业版范围();
+    revalidatePath("/settings");
+    return { ok: true };
+  } catch (e) {
+    return 不在了(e);
+  }
+}

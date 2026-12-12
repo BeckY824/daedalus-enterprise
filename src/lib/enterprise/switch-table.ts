@@ -16,7 +16,7 @@ export type 开关键 =
   | "org_scope" | "field_perm" | "lead_assign" | "no_quota" | "reply_overdue" | "lead_giveup" | "market_review" | "block_meaningless" | "quiet_hours"
   | "node_advance" | "first_two" | "push_perm" | "record_only" | "hide_nurture"
   | "hold_cap" | "node_timeout" | "record_only_recall" | "tri_state"
-  | "feishu_push" | "sync_feishu" | "coach_rec" | "scan_detect" | "repeat_sleep_assign" | "pending_claim_remind" | "market_judge" | "pool_by_line" | "create_roles"
+  | "feishu_push" | "sync_feishu" | "coach_rec" | "scan_detect" | "repeat_sleep_assign" | "pending_claim_remind" | "market_judge" | "pool_by_line" | "create_roles" | "coach_scope"
   | "paste_direct_write" | "paste_confirm_first" | "paste_autofill" | "paste_autoadvance" | "feishu_inbound" | "script_library" | "recording_star";
 
 export type 开关组 = "see" | "lead" | "flow" | "pool" | "link" | "paste" | "coach";
@@ -184,6 +184,11 @@ export const 开关表: readonly 开关定义[] = [
     what: "开着：只有角色含「销售」「渠道运营」「项目运营」任一的人能新建客户和线索（兼几个角色取并集）；只勾了销售管理、市场管理的，和总管理（含系统管理员、条线总管理）都不能新建，按钮不摆、直接调接口也拒。公海领取、查重后「领取并自动分配」、给自己名下已有客户再建项目、Excel 导入不受影响。关着时和现在完全一样。",
     影响: "角色里没有销售、渠道运营、项目运营的在用成员（开关旁写着有几位、点开看名单）", when: "立即", 默认: false, 关不问: true,
     off: "关掉以后谁能新建回到现在的样子（有业务角色、不是只读的都能新建）" },
+
+  { k: "coach_scope", g: "see", 名: "销售教练只看被设的人", alias: "教练 销售教练 范围 收窄 带哪些人 只看 名单 看全部",
+    what: "开着：在这里给每位销售教练设「带哪些人」，设了名单的教练，客户、项目、联系人、线索、搜索、首页 AI 等只剩名单里的人现在负责的（公海、统计看板、渠道看板、话术库照常）；没设名单的教练、兼了总管理的不受影响；兼销售管理等别的角色的，那些角色本来能看的照看，再加上名单里的人。关着和现在一样（教练看全部）。",
+    影响: "销售教练（只对设了名单的）", when: "立即", 默认: false, 关不问: true,
+    off: "关掉以后教练回到现在的样子（看全部），名单存着、再打开就生效" },
 
   { k: "feishu_push", g: "link", 名: "飞书推送", tab: "org", 找: "通讯录同步", 位: "组织架构 → 通讯录同步 → 飞书", alias: "飞书 通知 消息 机器人 手机",
     what: "开着：铃铛里的每条通知也通过飞书机器人发给本人（要用飞书登录或同步过通讯录）。",

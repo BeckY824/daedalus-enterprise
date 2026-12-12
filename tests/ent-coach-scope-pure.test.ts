@@ -1,0 +1,162 @@
+/**
+ * 6.3 教练范围收窄（coach-scope.ts）纯函数用例：组织在内存里造，不碰库。
+ * 名单内外 / 空名单 / 开关关 / 兼角色并集 / 停用的人 / 转给别人后按新负责人 / 公海 / 自己入组 / 直链判定 / 我带的人 / AI 注明句 / 管理员那一半不动。
+ */
+import { describe, it, expect } from "vitest";
+process.env.CRM_ENTERPRISE = "1";
+import { 建组织, type 组织 } from "@/lib/enterprise/org-core";
+import { 填教练范围, 解教练范围名单, 教练范围人们, 教练看得到负责人, AI范围注, 教练范围开关key, 教练范围名单key } from "@/lib/enterprise/coach-scope";
+import { 能看项目, 能看全部, 兼看全部, 兼读全部, 教练看全部 } from "@/lib/enterprise/permissions";
+import { 组织范围of, 回显可见 } from "@/lib/enterprise/visibility";
+import { 我带的人 } from "@/lib/enterprise/coach-desk";
+import { 能申请入组 } from "@/lib/project/db";
+import { 复盘负责人of } from "@/lib/project/board-member";
+
+const 成 = (userId: string, bizRole: string, managerId: string | null = null) => ({ userId, deptId: null, bizRole, line: null, managerId, dottedManagerId: null });
+const 号 = (id: string, active = true) => ({ id, role: "SALES", active });
+const 谁 = (id: string) => ({ id, role: "SALES" });
+
+/** 在职：纯教练 c、兼销售管理的教练 cm（下属 s2）、兼总管理的教练 cd、销售 s1 s2 s3、总管理 boss；停用：old */
+const 造 = (名单: Record<string, string[]> | null, 开 = true): 组织 => {
+  const org = 建组织(
+    [号("c"), 号("cm"), 号("cd"), 号("s1"), 号("s2"), 号("s3"), 号("boss"), 号("old", false)],
+    [成("c", "coach"), 成("cm", "coach,sales_mgr"), 成("cd", "coach,director"), 成("s1", "sales"), 成("s2", "sales", "cm"), 成("s3", "sales"), 成("boss", "director"), 成("old", "sales")],
+    [],
+  );
+  return 填教练范围(org, 开, 名单 ? JSON.stringify(名单) : null);
+};
+const 项目 = (ownerId: string, 改: Record<string, unknown> = {}) => ({ ownerId, pooledAt: null, 已加入: [] as string[], ...改 }) as never;
+
+describe("名单解析", () => {
+  it("坏数据当空；去重、去空、去掉自己；空数组不留", () => {
+    expect(解教练范围名单(null).size).toBe(0);
+    expect(解教练范围名单("不是json").size).toBe(0);
+    expect(解教练范围名单("[1,2]").size).toBe(0);
+    const m = 解教练范围名单(JSON.stringify({ c: ["s1", "s1", " s2 ", "", "c", 5], x: [] }));
+    expect(m.get("c")).toEqual(["s1", "s2"]);
+    expect(m.has("x")).toBe(false);
+  });
+  it("键名固定（上线脚本、设置页按它写）", () => {
+    expect(教练范围开关key).toBe("enterprise.coach_scope.on");
+    expect(教练范围名单key).toBe("enterprise.coach_scope.map");
+  });
+});
+
+describe("开关关 = 和现状逐处一致", () => {
+  const org = 造({ c: ["s1"], cm: ["s1"] }, false);
+  it("org 上不挂名单，教练照旧看全部", () => {
+    expect(org.教练范围).toBeUndefined();
+    expect(教练范围人们(org, "c")).toBeNull();
+    expect(能看全部(谁("c"), org)).toBe(true);
+    expect(能看项目(谁("c"), 项目("s3"), org)).toBe(true);
+    expect(组织范围of(org, null, "c")).toBeNull();
+    expect(new Set(组织范围of(org, null, "cm")?.读)).toEqual(new Set(["c", "cm", "cd", "s1", "s2", "s3", "boss"]));
+    expect(兼读全部(谁("cm"), org)).toBe(true);
+    expect(教练看得到负责人(org, "c", "s3")).toBe(true);
+    expect(AI范围注(org, "c")).toBeNull();
+  });
+});
+
+describe("名单内外（纯教练）", () => {
+  const org = 造({ c: ["s1", "old"] });
+  it("名单内的人负责的看得到，名单外的看不到", () => {
+    expect(教练范围人们(org, "c")).toEqual(new Set(["s1", "old"]));
+    expect(能看项目(谁("c"), 项目("s1"), org)).toBe(true);
+    expect(能看项目(谁("c"), 项目("s3"), org)).toBe(false);
+    expect(能看全部(谁("c"), org)).toBe(false);
+  });
+  it("停用的人在名单里照认；不在名单里的停用的人不再自动看到", () => {
+    expect(能看项目(谁("c"), 项目("old"), org)).toBe(true);
+    const 没设 = 造({ c: ["s1"] });
+    expect(能看项目(谁("c"), 项目("old"), 没设)).toBe(false);
+  });
+  it("公海照常看；自己入组的项目照组员看", () => {
+    expect(能看项目(谁("c"), 项目("s3", { pooledAt: new Date(0) }), org)).toBe(true);
+    expect(能看项目(谁("c"), 项目("s3", { 已加入: ["c"] }), org)).toBe(true);
+  });
+  it("转给别人后按新负责人算：新负责人不在名单里就看不到，换回名单里的就看到", () => {
+    expect(能看项目(谁("c"), 项目("s1"), org)).toBe(true);
+    expect(能看项目(谁("c"), 项目("s2"), org)).toBe(false);
+  });
+  it("只认现在的负责人：名单里的人的下属 / 组员不算", () => {
+    const o = 造({ cm: ["s3"] });
+    expect(能看项目(谁("cm"), 项目("s3"), o)).toBe(true);
+    expect(能看项目(谁("c"), 项目("s3", { 已加入: ["s1"] }), org)).toBe(false);
+  });
+  it("直链判定：教练看得到负责人（自己、名单内 true，名单外 false）", () => {
+    expect(教练看得到负责人(org, "c", "c")).toBe(true);
+    expect(教练看得到负责人(org, "c", "s1")).toBe(true);
+    expect(教练看得到负责人(org, "c", "s3")).toBe(false);
+    expect(教练看得到负责人(org, "c", null)).toBe(false);
+    expect(教练看得到负责人(org, "s1", "s3")).toBe(true); // 不是教练：不管
+  });
+  it("列表范围：读 = 自己 + 名单里的人，不再是不限定", () => {
+    const r = 组织范围of(org, null, "c");
+    expect(new Set(r?.读)).toEqual(new Set(["c", "s1", "old"]));
+    expect(r?.写).toEqual(["c"]);
+  });
+});
+
+describe("空名单 / 没设名单 / 管理员一票", () => {
+  it("名单为空或没这个人 = 不收窄（保持现状看全部；要不要改成看不到任何人，已列成要问 Even 的）", () => {
+    const org = 造({ c: [] });
+    expect(教练范围人们(org, "c")).toBeNull();
+    expect(能看项目(谁("c"), 项目("s3"), org)).toBe(true);
+    expect(教练范围人们(造({ cm: ["s1"] }), "c")).toBeNull();
+  });
+  it("兼总管理的教练不收窄（本来就看全部）；非教练设了名单也不起作用", () => {
+    const org = 造({ cd: ["s1"], s1: ["s3"] });
+    expect(教练范围人们(org, "cd")).toBeNull();
+    expect(教练范围人们(org, "s1")).toBeNull();
+    expect(能看项目(谁("cd"), 项目("s3"), org)).toBe(true);
+  });
+});
+
+describe("兼角色并集（P-教练-25）", () => {
+  const org = 造({ cm: ["s1"] });
+  it("兼销售管理的教练 = 自己 + 下属 + 名单里的人；别人的看不到", () => {
+    expect(能看项目(谁("cm"), 项目("cm"), org)).toBe(true);
+    expect(能看项目(谁("cm"), 项目("s2"), org)).toBe(true); // 实线下属
+    expect(能看项目(谁("cm"), 项目("s1"), org)).toBe(true); // 名单
+    expect(能看项目(谁("cm"), 项目("s3"), org)).toBe(false);
+    const r = 组织范围of(org, null, "cm");
+    expect(new Set(r?.读 ?? r?.写)).toEqual(new Set(["cm", "s2", "s1"]));
+    expect(r?.写).toEqual(["cm", "s2"]);
+  });
+  it("管理员那一半不动：兼读全部 对设了名单的教练是 false，兼看全部（统计）仍 true", () => {
+    expect(教练看全部(谁("cm"), org)).toBe(true);
+    expect(兼看全部(谁("cm"), org)).toBe(true);
+    expect(兼读全部(谁("cm"), org)).toBe(false);
+  });
+  it("统计不收：复盘负责人of 对设了名单的兼教练仍回 null（Even：统计看板、数据页汇总不收）", () => {
+    expect(复盘负责人of(org, "cm")).toBeNull();
+  });
+});
+
+describe("筛选框回显、我带的人、申请入组、AI 注明", () => {
+  const org = 造({ c: ["s1"], cm: ["s1"] });
+  it("客户页「负责人」筛选框：名单内回显，名单外不回显", () => {
+    expect(回显可见(org, "c", "s1", true)).toBe(true);
+    expect(回显可见(org, "c", "s3", true)).toBe(false);
+    expect(回显可见(org, "cm", "s3", true)).toBe(false);
+    expect(回显可见(org, "cm", "s1", true)).toBe(true);
+  });
+  it("我带的人（能力矩阵范围）：纯教练只剩名单里的销售；没设名单的教练仍是全公司", () => {
+    expect(我带的人(谁("c"), org).map((x) => x.id)).toEqual(["s1"]);
+    const 空 = 造({ c: [] });
+    expect(我带的人(谁("c"), 空).map((x) => x.id).sort()).toEqual(["cm", "s1", "s2", "s3"]);
+  });
+  it("我带的人：兼销售管理的教练 = 下属 + 名单（并集）", () => {
+    expect(我带的人(谁("cm"), org).map((x) => x.id).sort()).toEqual(["s1", "s2"]);
+  });
+  it("申请入组按钮只在范围内项目上出现", () => {
+    const p = (ownerId: string) => ({ ownerId, pooledAt: null, result: null });
+    expect(能申请入组(谁("c"), p("s1"), org, false)).toBe(true);
+    expect(能申请入组(谁("c"), p("s3"), org, false)).toBe(false);
+  });
+  it("AI 汇总：收窄中的教练回答里要注明「仅限你负责范围内」，别人没有", () => {
+    expect(AI范围注(org, "c")).toContain("仅限你负责范围内");
+    expect(AI范围注(org, "s1")).toBeNull();
+    expect(AI范围注(org, "boss")).toBeNull();
+  });
+});

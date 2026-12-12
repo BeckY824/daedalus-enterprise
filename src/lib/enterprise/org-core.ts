@@ -61,6 +61,11 @@ export type 组织 = {
    * 没填 = 关 = 谁能新建照旧。开着时只有角色含 销售 / 渠道运营 / 项目运营 任一的人能新建客户、线索（permissions.ts 能新建）
    */
   新建限角色开着?: boolean;
+  /**
+   * 教练范围收窄（6.3，coach-scope.ts）：教练 userId → 被设的人们。总开关（Setting enterprise.coach_scope.on）关着 = 不填（undefined）= 所有判断回不收窄。
+   * org.ts 读组织、visibility.ts 算原 用 填教练范围 填
+   */
+  教练范围?: ReadonlyMap<string, readonly string[]>;
 };
 
 /** 新建限角色开关存的 Setting 键（只有系统管理员能拨，设置 → 组织架构 → 功能开关） */
