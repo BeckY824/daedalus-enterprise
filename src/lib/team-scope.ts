@@ -255,6 +255,15 @@ export async function 同事的客户(db: PrismaClient, id: string): Promise<boo
   return x.别人的.has(id);
 }
 
+/**
+ * 兼教练（P-教练-26）：这位客户名下有项目、自己已加入（JOINED）项目组 = 可以在这位客户下建项目（只放这一件，改客户 / 联系人 / 待办 / 沟通 / 转让照拦）。
+ * 待批申请、纯教练、别的客户都是 false。和数据层 拦同事客户下新建 用同一份名单，页面按钮、服务端先拦、数据层三处同口径
+ */
+export async function 教练可建项目(db: PrismaClient, id: string): Promise<boolean> {
+  const x = await 现在的限定(db);
+  return !!x.教练 && !!x.教练已入组客户?.has(id);
+}
+
 /** 只读客户被挡时那一句：企业版虚线下属用 虚线只读话、市场成员相关用 市场只读话，团队版互看用 只读错误 的默认话 */
 export async function 只读话(db: PrismaClient): Promise<string> {
   return (await 现在的限定(db)).话 ?? new 只读错误().message;

@@ -25,7 +25,7 @@ import { requireUser } from "@/lib/auth";
 import { recordAudit } from "@/lib/audit";
 import { 不在了 } from "@/lib/not-there";
 import { getBusiness } from "@/lib/business";
-import { 同事的客户, 只读话, 看全部 } from "@/lib/team-scope";
+import { 同事的客户, 只读话, 看全部, 教练可建项目 } from "@/lib/team-scope";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 起链话 } from "@/lib/enterprise/reply-overdue";
 import { 权限组织 } from "@/lib/enterprise/org";
@@ -130,7 +130,7 @@ export async function 建项目带走的项目(customerId: string, 项目: { 分
   const me = await requireUser();
   try {
     if (!企业版() || (await getBusiness()).projectMode !== true || typeof customerId !== "string" || !项目 || typeof 项目 !== "object") return 不弹;
-    if (!(await prisma.customer.findUnique({ where: { id: customerId }, select: { id: true } })) || (await 同事的客户(defaultClient, customerId))) return 不弹;
+    if (!(await prisma.customer.findUnique({ where: { id: customerId }, select: { id: true } })) || ((await 同事的客户(defaultClient, customerId)) && !(await 教练可建项目(defaultClient, customerId)))) return 不弹;
     const org = await 权限组织();
     if (!org || 没设业务角色(org, me.id) || 只读角色(me, org)) return 不弹;
     const 接手人 = typeof 项目.ownerId === "string" ? 项目.ownerId : "";
@@ -165,7 +165,8 @@ export async function 给客户建项目(输入: 给客户建项目输入): Prom
     // 限定层：看不到的客户查不到；同事的 / 虚线下属的客户只读，不给建
     const 客户 = await prisma.customer.findUnique({ where: { id: customerId }, select: { ...显名列, channelId: true } });
     if (!客户) return { ok: false, error: "这位客户已经不在了（或你看不到），刷新看看" };
-    if (await 同事的客户(defaultClient, customerId)) return { ok: false, error: await 只读话(defaultClient) };
+    // 兼教练已加入该客户项目组的，建项目按项目组员放行（P-教练-26）
+    if ((await 同事的客户(defaultClient, customerId)) && !(await 教练可建项目(defaultClient, customerId))) return { ok: false, error: await 只读话(defaultClient) };
     // 11-05：公海里的客户不能直接建项目，先领取（建了项目客户还挂在公海、负责人还是空，见 V3.5.1 P-公海-08）
     if (await prisma.customerPool.findUnique({ where: { customerId }, select: { customerId: true } })) return { ok: false, error: 公海客户先领取话 };
 
