@@ -123,7 +123,7 @@ describe("1 给已有客户新建项目 / 建档向导 / 首页 AI：指定给�
   it("首页 AI「记到这位客户上」：同一个动作，客户是外贸线、卡上项目选内贸指给内贸销售 = 不记，项目一条没建", async () => {
     await prisma.channel.create({ data: { name: "展会", channelOwnerId: 系统.id } });
     const c = await 客户(市场.id, "外贸", "", "德国", "老外客户");
-    const 卡 = { id: "p1", kind: "add_lead" as const, customerId: "", customerName: "", reason: "测试", name: "老外客户", contact: "周经理", phone: "", source: "展会", status: "待跟进", remark: "", 分配方式: 0, ownerId: 内甲.id, 业务线: "内贸", 节点: "潜客培育", 明确回复: false };
+    const 卡 = { id: "p1", kind: "add_lead" as const, customerId: "", customerName: "", reason: "测试", name: "老外客户", contact: "周经理", phone: "13911112222", source: "展会", status: "待跟进", remark: "", 分配方式: 0, ownerId: 内甲.id, 业务线: "内贸", 节点: "潜客培育", 明确回复: false };
     const r = await 以(市场, () => applyProposal(卡 as never, { 记到客户: c }));
     expect(r.ok).toBe(false);
     expect(JSON.stringify(r)).toContain("外贸线");
@@ -216,13 +216,13 @@ describe("5 看不到 / 没权限的客户，不能从跨线提示里知道客�
     expect(话).not.toContain("机密甲方");
     expect(话).not.toContain("负责人只能是同一条业务线的人");
   });
-  it("销售管理（内贸）分配外贸的公海客户：先被「只能分本线」拦下，不带客户名、不是跨线那句", async () => {
+  it("销售管理（内贸）分配外贸的公海客户：先被「只能分本线」拦下，不是跨线那句", async () => {
     const c = await 客户(内乙.id, "外贸", "", "德国", "机密公海客");
     await prisma.customerPool.create({ data: { customerId: c } });
     const r = await 以(销管, () => 分配公海([c], 内甲.id));
     expect(r.ok).toBe(false);
     const 话 = (r as { error: string }).error;
-    expect(话).not.toContain("机密公海客");
+    expect(话).toContain("只能分配本业务线的客户和项目"); // 先是「只能分本线」那一道（能管公海的人本来就看得到公海名单）
     expect(话).not.toContain("负责人只能是同一条业务线的人");
   });
 });
