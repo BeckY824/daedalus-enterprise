@@ -91,7 +91,6 @@ afterAll(async () => {
   忘掉企业版范围();
   await raw.$disconnect();
   fs.rmSync(临时.dir, { recursive: true, force: true });
-  await 补内贸线();
 });
 
 describe("组织范围of（纯函数）", () => {
