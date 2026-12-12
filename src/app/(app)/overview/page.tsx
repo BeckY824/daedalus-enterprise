@@ -31,6 +31,7 @@ import BoardTalks from "./BoardTalks";
 import BoardTopics from "./BoardTopics";
 import { 项目链接们, 补项目去 } from "@/lib/project/customer-detail-direct";
 import { 生效组织规则 } from "@/lib/project/org-rules-store";
+import { 统计按未收窄范围算 } from "@/lib/enterprise/coach-scope-stats";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 只读角色, 是系统管理员 } from "@/lib/enterprise/permissions";
 import { 读日期段, 日期段界, 日期段粒度, 日期段叫法, type 日期段 } from "@/lib/custom-date-range";
@@ -184,7 +185,8 @@ async function 项目数据({ view, user, sp }: { view: 视图; user: { id: stri
   // 启用了数据核算起始时间：卡片、名字点进名单带 ss=1，名单套同一个起算条件（数字 = 名单条数）
   const 起算开 = !!(await 读统计起算日());
   if (view === "现在") {
-    const [数, 唯一, 概况, 规则, 客户, 已排除, 异常] = await Promise.all([项目现在(本位币, 范围, 批), 唯一负责人(), 复盘概况of(范围, user, 本位币), 生效组织规则(), 客户分布of(范围), 范围含六万批(批) ? 数已排除历史导入() : 0, 按人异常of(范围)]);
+    // 统计汇总（含概况、客户分布、按人异常）按未收窄范围算：设了名单的教练汇总数不变，点进去的名单才收窄（coach-scope-stats.ts）
+    const [数, 唯一, 概况, 规则, 客户, 已排除, 异常] = await 统计按未收窄范围算(() => Promise.all([项目现在(本位币, 范围, 批), 唯一负责人(), 复盘概况of(范围, user, 本位币), 生效组织规则(), 客户分布of(范围), 范围含六万批(批) ? 数已排除历史导入() : 0, 按人异常of(范围)]));
     return (
       <DataShell view={view} 项目 选人={选人} 页签="data" 批次={批次}>
         <ProjectNowView 异常数={异常} 已排除历史导入={已排除} 数={数} 本位币={本位币} 概况={概况} 客户={客户} 出口叫法={规则.阶段.出口叫法} 批次={链批} 起算={起算开} 单人={!!只看 || (唯一 !== null && 数.按人.every((r) => r.id === 唯一))} />
@@ -192,7 +194,7 @@ async function 项目数据({ view, user, sp }: { view: 视图; user: { id: stri
     );
   }
   const 一段 = 这一段(view, sp);
-  const [数, 唯一, 规则, 已排除, 异常] = await Promise.all([项目一段(一段.from, 一段.to, 一段.粒, 本位币, 范围, 批), 唯一负责人(), 生效组织规则(), 范围含六万批(批) ? 数已排除历史导入() : 0, 按人异常of(范围)]);
+  const [数, 唯一, 规则, 已排除, 异常] = await 统计按未收窄范围算(() => Promise.all([项目一段(一段.from, 一段.to, 一段.粒, 本位币, 范围, 批), 唯一负责人(), 生效组织规则(), 范围含六万批(批) ? 数已排除历史导入() : 0, 按人异常of(范围)]));
   return (
     <DataShell view={view} 项目 选人={选人} 页签="data" 段={一段.段} 批次={批次}>
       <ProjectPeriodView 异常数={异常} 已排除历史导入={已排除} 数={数} 本位币={本位币} 口径={一段.口径} 出口叫法={规则.阶段.出口叫法} 批次={链批} 起算={起算开} 单人={!!只看 || (唯一 !== null && 数.按人.every((r) => r.id === 唯一))} />

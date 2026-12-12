@@ -66,6 +66,11 @@ export type 组织 = {
    * org.ts 读组织、visibility.ts 算原 用 填教练范围 填
    */
   教练范围?: ReadonlyMap<string, readonly string[]>;
+  /**
+   * 已结束的项目、结束后又转过手的：项目编号 → { 现：现在的负责人，结束时：结束时的负责人（closedAt 之后第一条转让留痕的原负责人） }（coach-scope-closed.ts）。
+   * 只在教练范围开着、有教练设了名单时才读；教练范围按「结束时的负责人」认这些项目（E-1220），没读 = 按现在的负责人
+   */
+  已结项转手?: ReadonlyMap<string, { 现: string; 结束时: string }>;
 };
 
 /** 新建限角色开关存的 Setting 键（只有系统管理员能拨，设置 → 组织架构 → 功能开关） */

@@ -44,7 +44,7 @@ export async function 设教练范围开关(on: boolean): Promise<结果> {
   }
 }
 
-/** 给一位教练设「带哪些人」；ids 空 = 清掉他的名单（名单为空 = 不收窄，看全部，同现状） */
+/** 给一位教练设「带哪些人」；ids 空 = 清掉他的名单（开关开着时，名单为空 = 看不到任何人的客户和项目） */
 export async function 设教练范围名单(coachId: string, ids: unknown): Promise<结果> {
   const who = await 能改的人();
   if (!who) return 不能改;

@@ -8,7 +8,7 @@
  *   - 名单点进去不在范围的项目：提示「不在你负责的范围」，不做两套数；AI 汇总问句也收窄，回答里注明「仅限你负责范围内」；
  *   - 不收：公海、统计看板（board-member.ts 复盘负责人of 不动）、渠道看板、话术库。
  * 总开关（Setting enterprise.coach_scope.on，只有存了 true 才算开）默认关；关着时本文件所有判断回「不收窄」，和没有这个功能时逐处一致。
- * 名单（Setting enterprise.coach_scope.map，JSON {教练 userId: [被设的人 userId]}）：名单为空 = 不收窄（保持现状看全部；Even 没说空名单怎么算，已列成要问的）。
+ * 名单（Setting enterprise.coach_scope.map，JSON {教练 userId: [被设的人 userId]}）：开关开着、名单为空 = 空集合（E-1220：没设人的纯教练看不到任何人的客户 / 项目，只剩公海、看板、话术库、自己入组的）；兼销售管理等的只剩原范围。
  * 名单里已停用的人照认（他名下的客户 / 项目仍算范围内；要看谁就把谁设进来）。兼了总管理 / 管理员的不收窄（本来就看全部）；
  * 兼销售管理等别的角色的教练 = 那些角色本来能看的 并集 名单里的人（P-教练-25）。
  * 内部教练现有的限制（电话打码、提成藏）不在这里动。只靠设置值，不看日期。
@@ -51,15 +51,15 @@ export function 填教练范围(org: 组织, 开: boolean, 名单原文: string 
 }
 
 /**
- * 这个人被收窄到哪些人：null = 不收窄（开关关着、不是教练、兼了总管理 / 管理员、没设名单）。
+ * 这个人被收窄到哪些人：null = 不收窄（开关关着、不是教练、兼了总管理 / 管理员）；开着、是教练、没设人 = 空集合（什么人的都看不到）。
  * 判定不看账号角色，只看业务角色（11-01 起的规矩）
  */
 export function 教练范围人们(org: 组织 | null | undefined, id: string): ReadonlySet<string> | null {
-  const 名单 = org?.教练范围?.get(id);
-  if (!名单?.length) return null;
-  const 角色 = org?.成员.get(id)?.角色们 ?? [];
+  // 开关没开（org.教练范围 没填）= 不收窄；开着时没设人的教练 = 空集合（只见公海 / 自己入组的，E-1220 逐条核后改，原来误做成看全部）
+  if (!org?.教练范围) return null;
+  const 角色 = org.成员.get(id)?.角色们 ?? [];
   if (!角色.includes("coach") || 角色.includes("director") || 角色.includes("admin")) return null;
-  return new Set(名单);
+  return new Set(org.教练范围.get(id) ?? []);
 }
 
 /** 这位教练是不是在收窄中 */
@@ -75,4 +75,33 @@ export function 教练看得到负责人(org: 组织 | null | undefined, id: str
 /** 首页 AI 回答里的注明句：收窄中的教练才有 */
 export function AI范围注(org: 组织 | null | undefined, id: string): string | null {
   return 教练收窄中(org, id) ? `（${AI仅限范围话}）` : null;
+}
+
+/** 开着、而且有教练设了人：已结项目要不要去读「结束时的负责人」（没人设名单 = 谁都看不到名单里的，不用读） */
+export const 要读已结项转手 = (org: 组织): boolean => !!org.教练范围 && [...org.教练范围.values()].some((l) => l.length > 0);
+
+/**
+ * 这位收窄中的教练，按名单算看不看得到这个项目：已结束的按结束时的负责人（org.已结项转手，没有记录 = 没转过手 = 现在的负责人），没结束的按现在的负责人。
+ * 不收窄的人回 true（调用方先判 教练范围人们 再用）
+ */
+export function 教练名单内项目(org: 组织 | null | undefined, id: string, p: { id?: string; ownerId: string }): boolean {
+  const 带 = 教练范围人们(org, id);
+  if (!带) return true;
+  const 归 = (p.id ? org?.已结项转手?.get(p.id)?.结束时 : undefined) ?? p.ownerId;
+  return 带.has(归);
+}
+
+/**
+ * 数据层用：这位教练「名单那部分」（只因名单才多出来的人 只）在已结项目上要补 / 要减的项目编号。
+ * 加 = 结束时的负责人在 只 里、现在的不在；减 = 现在的负责人在 只 里、结束时的不在。列表、计数、详情（教练名单内项目）同一份来源
+ */
+export function 教练结项修正(org: 组织, 只: readonly string[]): { 加: string[]; 减: string[] } {
+  const 在 = new Set(只);
+  const 加: string[] = [];
+  const 减: string[] = [];
+  for (const [项目, { 现, 结束时 }] of org.已结项转手 ?? []) {
+    if (在.has(结束时) && !在.has(现)) 加.push(项目);
+    else if (在.has(现) && !在.has(结束时)) 减.push(项目);
+  }
+  return { 加, 减 };
 }

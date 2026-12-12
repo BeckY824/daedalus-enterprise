@@ -94,14 +94,19 @@ afterAll(async () => {
   fs.rmSync(临时.dir, { recursive: true, force: true });
 });
 
-describe("开关关 / 空名单 = 现状（教练看全部）", () => {
-  it("没开开关：设了名单也看全部；开了开关但名单空：看全部", async () => {
+describe("开关关 = 现状（教练看全部）；开关开着名单空 = 只剩公海（E-1220）", () => {
+  it("没开开关：设了名单也看全部", async () => {
     await 设名单({ 纯教练: ["甲"] });
     expect(await 看客户("纯教练")).toEqual(全部客户);
+  });
+  it("开了开关但没设人：纯教练只见公海、项目一个都看不到；兼销管只见原范围（自己 + 下属 + 公海）", async () => {
     await 存(教练范围开关key, true);
     await 存(教练范围名单key, {});
-    expect(await 看客户("纯教练")).toEqual(全部客户);
-    expect(await 看项目("纯教练")).toEqual(["丙项目", "甲项目"]);
+    expect(await 看客户("纯教练")).toEqual(["公海客户"]);
+    expect(await 看项目("纯教练")).toEqual([]);
+    expect(await 以谁的身份(人.纯教练, () => prisma.customer.count())).toBe(1);
+    expect(await 看客户("兼销管")).toEqual(["公海客户", "甲客户"].sort());
+    expect(await 看客户("老板")).toEqual(全部客户);
   });
 });
 
@@ -182,9 +187,9 @@ describe("设置动作：只有系统管理员能改，改了写审计并立刻�
     const 审 = await raw.auditLog.findMany({ where: { entity: "Setting" }, select: { summary: true } });
     expect(审.some((a) => a.summary.includes("打开销售教练范围收窄"))).toBe(true);
     expect(审.some((a) => a.summary.includes("带的人") && a.summary.includes("加：甲"))).toBe(true);
-    // 清空名单 = 这位教练不再收窄
+    // 清空名单 = 这位教练看不到任何人的（E-1220），只剩公海
     expect(await 设教练范围名单(人.纯教练, [])).toEqual({ ok: true });
-    expect(await 看客户("纯教练")).toEqual(全部客户);
+    expect(await 看客户("纯教练")).toEqual(["公海客户"]);
     // 再关掉开关
     expect(await 设教练范围名单(人.纯教练, [人.甲])).toEqual({ ok: true });
     expect(await 设教练范围开关(false)).toEqual({ ok: true });
@@ -196,6 +201,105 @@ describe("设置动作：只有系统管理员能改，改了写审计并立刻�
     expect(await 设教练范围名单(人.纯教练, [人.停用])).toMatchObject({ ok: false }); // 不在名单里的停用的人不能新设
     await 设名单({ 纯教练: ["停用"] });
     expect(await 设教练范围名单(人.纯教练, [人.停用, 人.甲])).toEqual({ ok: true });
+  });
+});
+
+describe("待办 / 计划 / 卡点：教练那部分不单独放开（E-1220 审后修）", () => {
+  beforeEach(async () => { await 存(教练范围开关key, true); await 设名单({ 纯教练: ["甲"] }); });
+  const 建事项 = async () => {
+    const 项目甲 = 甲项目id;
+    const 项目丙在甲客户 = (await raw.project.create({ data: { name: "丙在甲客户", customerId: 甲客户id, ownerId: 人.丙, creatorId: 人.丙, phase: "线索", node: "线索验证" } })).id;
+    const 项目甲在丙客户 = (await raw.project.create({ data: { name: "甲在丙客户", customerId: 丙客户id, ownerId: 人.甲, creatorId: 人.甲, phase: "线索", node: "线索验证" } })).id;
+    const 待办 = (title: string, customerId: string, ownerId: string) => raw.task.create({ data: { title, customerId, ownerId } });
+    await 待办("甲在甲客户", 甲客户id, 人.甲);
+    await 待办("丙在甲客户", 甲客户id, 人.丙);
+    await 待办("甲在丙客户", 丙客户id, 人.甲);
+    await 待办("丙在丙客户", 丙客户id, 人.丙);
+    const 卡 = (code: string, projectId: string, customerId: string) => raw.entBlocker.create({ data: { code, projectId, customerId, phase: "线索", type: "t", impact: "i", obstacle: "o", description: "d", dueDays: 1, dueAt: new Date(0), creatorId: 人.丙 } });
+    await 卡("卡-甲", 项目甲, 甲客户id);
+    await 卡("卡-丙在甲客户", 项目丙在甲客户, 甲客户id);
+    await 卡("卡-甲在丙客户", 项目甲在丙客户, 丙客户id);
+    await 卡("卡-丙", (await raw.project.findFirstOrThrow({ where: { name: "丙项目" } })).id, 丙客户id);
+    忘掉企业版范围();
+  };
+  it("待办只按客户判：甲负责的待办在丙的客户上看不到；丙的待办在甲的客户上看得到", async () => {
+    await 建事项();
+    const 名 = (await 以谁的身份(人.纯教练, () => prisma.task.findMany({ select: { title: true } }))).map((t) => t.title).sort();
+    expect(名).toEqual(["甲在甲客户", "丙在甲客户"].sort());
+  });
+  it("卡点只按项目负责人判：负责人在名单里的项目上的看得到；客户在名单里、项目负责人不在的看不到", async () => {
+    await 建事项();
+    const 码 = (await 以谁的身份(人.纯教练, () => prisma.entBlocker.findMany({ select: { code: true } }))).map((t) => t.code).sort();
+    expect(码).toEqual(["卡-甲", "卡-甲在丙客户"].sort());
+  });
+  it("兼销管教练：名单那部分同样不放开（下属甲的待办仍看得到，名单里乙的不单独放开）", async () => {
+    await 设名单({ 兼销管: ["乙"] });
+    await raw.task.create({ data: { title: "乙在丙客户", customerId: 丙客户id, ownerId: 人.乙 } });
+    await raw.task.create({ data: { title: "甲在丙客户", customerId: 丙客户id, ownerId: 人.甲 } });
+    忘掉企业版范围();
+    const 名 = (await 以谁的身份(人.兼销管, () => prisma.task.findMany({ select: { title: true } }))).map((t) => t.title);
+    expect(名).toContain("甲在丙客户");
+    expect(名).not.toContain("乙在丙客户");
+  });
+});
+
+describe("已结束项目按结束时的负责人（E-1220）", () => {
+  beforeEach(async () => {
+    await 存(教练范围开关key, true);
+    // 甲结束的项目，之后随客户转给丙：closedAt 之后第一条转让留痕的原负责人是甲
+    const p = await raw.project.create({ data: { name: "甲结束后转丙", customerId: 甲客户id, ownerId: 人.丙, creatorId: 人.甲, phase: "订单", node: "交付", result: "成功交付", closedAt: new Date(1000) } });
+    await raw.projectNodeLog.create({ data: { projectId: p.id, userId: 人.老板, at: new Date(2000), kind: "transfer", fromOwnerId: 人.甲, toOwnerId: 人.丙, toPhase: "订单", toNode: "交付" } });
+    忘掉企业版范围();
+  });
+  const 已结 = async (r: 谁) => (await 以谁的身份(人[r], () => prisma.project.findMany({ select: { name: true } }))).map((x) => x.name).includes("甲结束后转丙");
+  const 详情看得到 = async (r: 谁) => {
+    const row = await raw.project.findFirstOrThrow({ where: { name: "甲结束后转丙" }, select: { id: true, ...权限项目选 } });
+    return 能看项目(当(r), 带已加入(row), await 读组织());
+  };
+  it("只带甲的看得到（列表、计数、详情同口径）；只带丙的看不到", async () => {
+    await 设名单({ 纯教练: ["甲"] });
+    expect(await 已结("纯教练")).toBe(true);
+    expect(await 详情看得到("纯教练")).toBe(true);
+    expect(await 以谁的身份(人.纯教练, () => prisma.project.count({ where: { name: "甲结束后转丙" } }))).toBe(1);
+    await 设名单({ 纯教练: ["丙"] });
+    expect(await 已结("纯教练")).toBe(false);
+    expect(await 详情看得到("纯教练")).toBe(false);
+    expect(await 以谁的身份(人.纯教练, () => prisma.project.count({ where: { name: "甲结束后转丙" } }))).toBe(0);
+  });
+  it("没结束的照现在的负责人算（丙名下在推的项目，带丙的看得到）", async () => {
+    await 设名单({ 纯教练: ["丙"] });
+    expect(await 看项目("纯教练")).toEqual(["丙项目"]);
+  });
+});
+
+describe("统计按未收窄范围算：设名单前后汇总数一致（E-1220 不收统计）", () => {
+  it("数据页汇总、待办计数不因设名单变；明细（项目列表）仍收窄", async () => {
+    const { 项目现在 } = await import("@/app/(app)/overview/project-stats");
+    const { 复盘待办计数 } = await import("@/lib/project/board-todos-db");
+    await 存(教练范围开关key, true);
+    await 存(教练范围名单key, {});
+    const 前 = JSON.stringify(await 以谁的身份(人.纯教练, () => 项目现在("CNY")));
+    const 前待办 = JSON.stringify(await 以谁的身份(人.纯教练, () => 复盘待办计数()));
+    await 设名单({ 纯教练: ["甲"] });
+    expect(JSON.stringify(await 以谁的身份(人.纯教练, () => 项目现在("CNY")))).toBe(前);
+    expect(JSON.stringify(await 以谁的身份(人.纯教练, () => 复盘待办计数()))).toBe(前待办);
+    expect(await 看项目("纯教练")).toEqual(["甲项目"]);
+    expect(JSON.stringify(await 以谁的身份(人.老板, () => 项目现在("CNY")))).toBe(前);
+  });
+});
+
+describe("点进范围外的出提示、真不存在仍 404（判定函数）", () => {
+  it("收窄中的教练：范围外的项目 / 客户 = 提示；不存在的 = 否；没收窄的人 = 否", async () => {
+    const { 项目在教练范围外, 客户在教练范围外 } = await import("@/lib/enterprise/coach-scope-notice");
+    await 存(教练范围开关key, true);
+    await 设名单({ 纯教练: ["甲"] });
+    const 丙项目id = (await raw.project.findFirstOrThrow({ where: { name: "丙项目" } })).id;
+    expect(await 以谁的身份(人.纯教练, () => 项目在教练范围外(当("纯教练"), 丙项目id))).toBe(true);
+    expect(await 以谁的身份(人.纯教练, () => 客户在教练范围外(当("纯教练"), 丙客户id))).toBe(true);
+    expect(await 以谁的身份(人.纯教练, () => 项目在教练范围外(当("纯教练"), "不存在的id"))).toBe(false);
+    expect(await 以谁的身份(人.纯教练, () => 客户在教练范围外(当("纯教练"), "不存在的id"))).toBe(false);
+    expect(await 以谁的身份(人.老板, () => 项目在教练范围外(当("老板"), 丙项目id))).toBe(false);
+    expect(await 以谁的身份(人.乙, () => 客户在教练范围外(当("乙"), 丙客户id))).toBe(false);
   });
 });
 

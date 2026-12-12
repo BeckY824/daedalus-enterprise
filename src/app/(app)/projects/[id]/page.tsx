@@ -11,6 +11,8 @@ import { 读项目详情, 项目页去向 } from "./load";
 import { 客户页项目地址, 录音确认参数, 带录音确认参数 } from "@/lib/project/customer-detail-href";
 import { 放弃参数, 带放弃参数 } from "@/lib/enterprise/lead-giveup-core";
 import { GiveUpGone } from "./GiveUpBanner";
+import OutOfCoachScope from "./OutOfCoachScope";
+import { 项目在教练范围外 } from "@/lib/enterprise/coach-scope-notice";
 
 export const dynamic = "force-dynamic";
 
@@ -26,12 +28,13 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
   const 带上 = (到: string) => 带录音确认参数(放弃来 ? 带放弃参数(到) : 到, 录音号);
   // 先轻判断跳不跳（审查 #3）：跳去客户页的不读整份详情
   const 去 = await 项目页去向(me, id);
-  if (去.种 === "无") return 放弃来 ? <GiveUpGone /> : notFound();
+  // 收窄中的教练点进范围外的（记录在、不收窄时本来看得到）：提示「不在你负责的范围」，不带名字；真不存在 / 本来就看不到的仍 404
+  if (去.种 === "无") return 放弃来 ? <GiveUpGone /> : (await 项目在教练范围外(me, id)) ? <OutOfCoachScope /> : notFound();
   if (去.种 === "转向") redirect(去.到);
   if (去.种 === "客户页") redirect(带上(去.到));
   const r = await 读项目详情(me, id);
   // 进不了的照原样：找不到 / 回避 404，市场成员已分出去的那条转回项目页高亮那一行（P-界面-11）
-  if (r.种 === "无") return 放弃来 ? <GiveUpGone /> : notFound();
+  if (r.种 === "无") return 放弃来 ? <GiveUpGone /> : (await 项目在教练范围外(me, id)) ? <OutOfCoachScope /> : notFound();
   if (r.种 === "转向") redirect(r.到);
   // 客户详情合并（11-12 第 2 批）：企业版里看得到客户、进得了客户详情的，项目详情就在客户详情的项目区里，跳过去停在这个项目的页签上。
   // 客户看不到的（只读卡、只露名字、公海里没领的同事客户）留在这页，照原样

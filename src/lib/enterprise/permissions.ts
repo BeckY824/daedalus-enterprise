@@ -31,7 +31,7 @@
  * 不是企业版（这个仓库已不部署）按老规矩（账号角色）走，见 老；企业版里 org 传 null 一律拒。org 用 org.ts 的 权限组织() 读。
  */
 import { 创建人算市场成员 } from "./creator-market";
-import { 教练范围人们 } from "./coach-scope";
+import { 教练范围人们, 教练名单内项目 } from "./coach-scope";
 import { 是只读角色们, 是兼教练们, 是兼管理员们, type 业务角色, type 业务线 } from "@/lib/sync/dept-policy";
 import { 项目业务线 } from "./assign-line";
 import { 本线放开看得到 } from "./await-assign-open";
@@ -44,7 +44,7 @@ import { 找条线总管理 } from "./tri-state-people";
 
 export type 谁 = { id: string; role?: string | null };
 /** 判权限用到的项目字段。已加入 = 点了同意（inviteStatus = JOINED）的组员 userId */
-export type 权限项目 = { ownerId: string; creatorId?: string | null; pooledAt?: Date | null; bizLine?: string | null; 已加入?: readonly string[];
+export type 权限项目 = { /** 教练范围按「结束时的负责人」认已结项目要它（coach-scope.ts 教练名单内项目）；没带 = 按现在的负责人 */ id?: string; ownerId: string; creatorId?: string | null; pooledAt?: Date | null; bizLine?: string | null; 已加入?: readonly string[];
   /** 待分配本线放开（P-转-42）要的几格；没带 = 不按这条放开 */
   phase?: string | null; result?: string | null; awaitAssignAt?: Date | null; scheduledAssignAt?: Date | null; deletedAt?: Date | null };
 
@@ -266,7 +266,7 @@ function 能看项目原路径(me: 谁, p: 权限项目, org: 组织 | null): bo
   // 教练给的看全部（兼了别的角色的也有，E-821）：写不写、提成看不看各按别的角色，不在这里
   if (兼读全部(me, org)) return true;
   // 教练范围收窄（6.3）：设了名单的教练只看名单里的人现在负责的项目（公海、自己进组的在下面照判）
-  if (教练范围人们(org, me.id)?.has(p.ownerId)) return true;
+  if (教练范围人们(org, me.id) && 教练名单内项目(org, me.id, p)) return true;
   // 项目公海：谁都看得到才能领（历史负责人不能领、不能看另由公海那条规则管）
   if (p.pooledAt) return true;
   if (p.ownerId === me.id) return true;
