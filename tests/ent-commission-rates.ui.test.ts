@@ -37,17 +37,17 @@ beforeAll(async () => {
     const 比例={内贸:{底价比例:2,溢价比例:30},外贸:{底价比例:3,溢价比例:40},不限:{底价比例:2,溢价比例:30}};
     const 长名='欧阳超级无敌长名字销售同学（华东大区第三组）zhangsan.very.long.email@example.com';
     const 按人提成={人们:[{id:'u1',name:'张三',范围:'内贸'},{id:'u2',name:长名,范围:'外贸'},{id:'u3',name:'李四',范围:'不限'}],比例:{u1:{底价比例:5}}};
-    window.__render=({能改,宽,按人})=>root.render(<App><div style={{maxWidth:宽,padding:16}}><Settings 成员={[]} value={{角色们:[],类别们:[],组织规则:null,持有:{},企业选项:null,卡点默认:默认卡点默认,提成比例:比例,能改提成比例:能改,按人提成:按人?按人提成:null,挡:{字典:null,持有上限:null,节点时限:null,必填字段:null,阶段规则:null}}}/></div></App>);
+    window.__render=({能改,宽,按人,财务开})=>root.render(<App><div style={{maxWidth:宽,padding:16}}><Settings 成员={[]} value={{角色们:[],类别们:[],组织规则:null,持有:{},企业选项:null,卡点默认:默认卡点默认,财务管理开:!!财务开,提成比例:比例,能改提成比例:能改,按人提成:按人?按人提成:null,挡:{字典:null,持有上限:null,节点时限:null,必填字段:null,阶段规则:null}}}/></div></App>);
   `, loader: "tsx", resolveDir: process.cwd() }, bundle: true, write: false, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, define: { "process.env.NODE_ENV": '"production"' }, plugins: [plugin], logLevel: "silent" })).outputFiles[0].text;
   browser = await chromium.launch();
 }, 120_000);
 afterAll(async () => { await browser?.close(); });
-async function open(能改: boolean, width = 1366, 宽: number | string = "none", 按人 = false) {
+async function open(能改: boolean, width = 1366, 宽: number | string = "none", 按人 = false, 财务开 = false) {
   const page = await browser.newPage({ viewport: { width, height: 900 } }); page.setDefaultTimeout(5000);
   const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
   await page.route("http://rates.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
   await page.goto("http://rates.test"); await page.addStyleTag({ content: 读全局样式() }); await page.addScriptTag({ content: bundle });
-  await page.evaluate(x => (window as unknown as { __render: (x: unknown) => void }).__render(x), { 能改, 宽, 按人 });
+  await page.evaluate(x => (window as unknown as { __render: (x: unknown) => void }).__render(x), { 能改, 宽, 按人, 财务开 });
   const 卡 = page.locator(".ant-card").filter({ hasText: "提成比例" }).filter({ hasText: "不限" }).filter({ hasNotText: "按人设置" });
   await 卡.waitFor();
   const 按人卡 = page.locator(".ant-card").filter({ hasText: "提成比例 · 按人设置" });
@@ -190,6 +190,19 @@ it.each([1024, 1280])("按人设置 Windows %ipx（含 640 窄栏）：长名字
       expect(box.x + box.width).toBeLessThanOrEqual(w);
       const 点中 = await page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.closest("button")?.textContent ?? "", [box.x + box.width / 2, box.y + box.height / 2]);
       expect(点中).toBe(await btn.textContent());
+    } finally { await page.close(); }
+  }
+});
+
+it("提成比例说明的底价叫法跟「财务管理」开关：关着「项目底价」、开着「结算底价」（两种文字都断言）", async () => {
+  for (const [开, 有, 无] of [[false, "项目底价", "结算底价"], [true, "结算底价", "项目底价"]] as const) {
+    const { page, errors, 卡 } = await open(true, 1366, "none", false, 开);
+    try {
+      const t = await 卡.innerText();
+      expect(t).toContain(`底价提成 = ${有} × 底价比例`);
+      expect(t).toContain(`（成交金额 − ${有}）× 溢价比例`);
+      expect(t).not.toContain(无);
+      expect(errors).toEqual([]);
     } finally { await page.close(); }
   }
 });

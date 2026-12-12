@@ -16,7 +16,10 @@ import type { SessionUser } from "@/lib/auth";
 import { 看全部 } from "@/lib/team-scope";
 import { 看已删 } from "@/lib/enterprise/soft-delete-core";
 import { 合并挪来的换人记录 } from "@/lib/enterprise/merge-moved-logs";
-import { 读组织 } from "@/lib/enterprise/org";
+import { 读组织, 权限组织 } from "@/lib/enterprise/org";
+import { 能看项目, 权限项目选, 带已加入, 能填结算 } from "@/lib/enterprise/permissions";
+import { 能看提成 } from "@/lib/project/commission-db";
+import { 结算啥也不见, type 结算可见 } from "@/lib/project/settle-words";
 import { 留痕说法, 能看理由 } from "@/lib/enterprise/tri-state-detail";
 import { 三态开着 } from "@/lib/enterprise/tri-state-db";
 import { 进公海理由显示 } from "@/lib/enterprise/tri-state-label";
@@ -37,10 +40,10 @@ import { 逐个号码, 号码数字 } from "@/lib/enterprise/notice-mask";
 import { 公海打码文字, 号码类种类 } from "@/lib/pool-phone-mask";
 import { 号码种类表, 种类叫法 } from "@/lib/enterprise/customer-v2-db";
 import { 认放回 } from "../../projects/[id]/load";
-import { 已开票动作们, 已开票历史文, 已开票明细人 } from "@/lib/project/invoiced";
+import { 开票和结算动作们, 已开票历史文, 已开票明细人 } from "@/lib/project/invoiced";
 import { 放回留痕标识 } from "@/lib/enterprise/pool-release-trace";
 import { 是市场创建全看客户 } from "@/lib/enterprise/market-view-db";
-import { 我回避的公海项目, 回避豁免 } from "@/lib/project/pool-owner";
+import { 我回避的公海项目, 回避豁免, 创建人只读看带豁免, 原负责人回避, 项目回避人含老数据 } from "@/lib/project/pool-owner";
 import { 客户页项目列表, 能看的项目, 看不到的在推数, 客户负责人看的同事项目 } from "./project-zone";
 import type { 同事项目行 } from "./ColleagueProjectRows";
 import { 市场判定步 } from "@/lib/enterprise/market-judge-core";
@@ -203,9 +206,9 @@ export async function 历史变更摘要(customerId: string, 可看项目: reado
        UNION ALL SELECT 'p', l."at" FROM "ProjectNodeLog" l WHERE l."projectId" IN (SELECT value FROM json_each(?))
        UNION ALL SELECT 'p', v."at" FROM "EntLeadVerifyLog" v WHERE v."projectId" IN (SELECT value FROM json_each(?)) AND v."step" <> ?
        UNION ALL SELECT 'p', bl."at" FROM "EntBlockerLog" bl JOIN "EntBlocker" b ON b."id" = bl."blockerId" WHERE b."projectId" IN (SELECT value FROM json_each(?))
-       UNION ALL SELECT 'p', pa."at" FROM "AuditLog" pa WHERE pa."entity" = 'Project' AND pa."entityId" IN (SELECT value FROM json_each(?)) AND ((pa."action" IN (${已开票动作们.map(() => "?").join(", ")}) AND pa."entityId" IN (SELECT value FROM json_each(?))) OR (pa."action" = ? AND pa."detail" LIKE ?))
+       UNION ALL SELECT 'p', pa."at" FROM "AuditLog" pa WHERE pa."entity" = 'Project' AND pa."entityId" IN (SELECT value FROM json_each(?)) AND ((pa."action" IN (${开票和结算动作们.map(() => "?").join(", ")}) AND pa."entityId" IN (SELECT value FROM json_each(?))) OR (pa."action" = ? AND pa."detail" LIKE ?))
      ) GROUP BY part`,
-    ...(状态 ? [customerId, customerId] : [customerId]), customerId, ...客户审计动作, customerId, ids, customerId, ids, ids, 市场判定步, ids, ids, ...已开票动作们, 钱ids, "update", `%${放回留痕标识}%`,
+    ...(状态 ? [customerId, customerId] : [customerId]), customerId, ...客户审计动作, customerId, ids, customerId, ids, ids, 市场判定步, ids, ids, ...开票和结算动作们, 钱ids, "update", `%${放回留痕标识}%`,
   ));
   const 取 = (k: string) => rows.find((r) => r.part === k);
   const 最近 = Math.max(...rows.map((r) => Number(r.t ?? 0)));
@@ -387,7 +390,7 @@ export async function 历史项目们(me: SessionUser, customerId: string, 号: 
     ids.length ? prisma.projectNodeLog.groupBy({ by: ["projectId"], where: { projectId: { in: ids } }, _count: { _all: true } }) : [],
     ids.length ? prisma.entLeadVerifyLog.groupBy({ by: ["projectId"], where: { projectId: { in: ids }, step: { not: 市场判定步 } }, _count: { _all: true } }) : [],
     ids.length ? prisma.entBlocker.findMany({ where: { projectId: { in: ids } }, select: { projectId: true, _count: { select: { logs: true } } } }) : [],
-    ids.length ? prisma.auditLog.groupBy({ by: ["entityId"], where: { entity: "Project", entityId: { in: ids }, OR: [{ action: { in: [...已开票动作们] }, entityId: { in: 钱ids } }, { action: "update", detail: { contains: 放回留痕标识 } }] }, _count: { _all: true } }) : [],
+    ids.length ? prisma.auditLog.groupBy({ by: ["entityId"], where: { entity: "Project", entityId: { in: ids }, OR: [{ action: { in: [...开票和结算动作们] }, entityId: { in: 钱ids } }, { action: "update", detail: { contains: 放回留痕标识 } }] }, _count: { _all: true } }) : [],
     看不到的在推数(customerId, ids),
     // 后售培育（P-界面-63）：一次判完这几节（同客户详情项目页签 project-zone.ts；没有停在潜客培育的不查库）
     后售项目们(可看.map((p) => ({ ...p, customerId }))),
@@ -442,10 +445,29 @@ async function 项目建档(projectId: string, 不给钱 = false): Promise<建�
 }
 
 /**
+ * 历史变更里结算那几条能出哪些钱（金额第一刀审后修，服务端按人算，不是界面藏）：
+ *   金额（结算金额、已开票金额）= 能看这个项目的钱的人；只靠「创建人」身份看到的只读视图、看不了详情的人一个钱数都不出；
+ *   底价 = 金额可见 ∧（能看提成 ∨ 能填结算）；教练、普通只读不给。
+ */
+export async function 项目结算可见(me: SessionUser, projectId: string): Promise<结算可见> {
+  const [row, org] = await Promise.all([
+    看全部(() => prisma.project.findUnique({ where: { id: projectId }, select: { id: true, poolPrevOwnerId: true, ...权限项目选 } })),
+    权限组织(),
+  ]);
+  if (!row) return 结算啥也不见;
+  const p = 带已加入(row);
+  if (!能看项目(me, p, org) || (await 创建人只读看带豁免(prisma, me, p, org))) return 结算啥也不见;
+  // 进了公海、我是原负责人且还在回避期：项目详情对她整个挡掉（看不到），历史里的结算钱数也不给（只靠 能看项目 的公海放行不够）
+  // 判法同项目详情页 load.ts：回避人用「含老数据」（poolPrevOwnerId 空、ownerId 还留着原负责人的公海项目也挡）
+  if (row.pooledAt && 原负责人回避() && !(await 回避豁免(me)) && (await 项目回避人含老数据(prisma, { id: projectId, ownerId: row.ownerId })) === me.id) return 结算啥也不见;
+  return { 金额: true, 底价: 能填结算(me, org) || 能看提成(me, p, new Set(p.已加入), org) };
+}
+
+/**
  * 一个项目的一页：节点记录全部 kind（文案同项目详情「进程变更」卡，lib/project/node-log-text.ts）、线索验证每一步、卡点流转。
  * 调用方先确认这个项目在 客户页可看项目 里。号 = 号码脱敏器（理由、说明、卡点标题里像号码的串打码）
  */
-export async function 项目历史页(projectId: string, 号: 号码器, before?: 历史游标 | null, 选项?: { /** 只读建档人（不给金额、不给开票信息）：整条去掉开票类记录，建档那格不透露合同金额填没填 */ 不给钱?: boolean }): Promise<历史页 & { 建档: 建档格 | null }> {
+export async function 项目历史页(projectId: string, 号: 号码器, before?: 历史游标 | null, 结算看: 结算可见 = 结算啥也不见, /** 只读建档人（不给金额、不给开票信息）：整条去掉开票和结算类记录，建档那格不透露合同金额填没填 */ 不给钱 = false): Promise<历史页 & { 建档: 建档格 | null }> {
   const 叫法 = await 号码叫法们(号);
   const 游 = 游标of(before);
   const where = <T extends object>(w: T) => (游 ? { AND: [w, 游] } : w);
@@ -455,8 +477,8 @@ export async function 项目历史页(projectId: string, 号: 号码器, before?
     看全部(() => prisma.entLeadVerifyLog.findMany({ where: where({ projectId, step: { not: 市场判定步 } }), orderBy: 倒序, take })),
     看全部(() => prisma.entBlockerLog.findMany({ where: where({ blocker: { projectId } }), orderBy: 倒序, take, include: { blocker: { select: { title: true, code: true } } } })),
     // 已开票勾 / 撤回（12-15 第三批）：留痕就是那条操作日志（lib/project/invoiced.ts），不另建表
-    看全部(() => prisma.auditLog.findMany({ where: where({ entity: "Project", entityId: projectId, OR: [...(选项?.不给钱 ? [] : [{ action: { in: [...已开票动作们] } }]), { action: "update", detail: { contains: 放回留痕标识 } }] }), orderBy: 倒序, take, select: { id: true, at: true, userId: true, userName: true, action: true, summary: true, detail: true } })),
-    before ? null : 项目建档(projectId, !!选项?.不给钱),
+    看全部(() => prisma.auditLog.findMany({ where: where({ entity: "Project", entityId: projectId, OR: [...(不给钱 ? [] : [{ action: { in: [...开票和结算动作们] } }]), { action: "update", detail: { contains: 放回留痕标识 } }] }), orderBy: 倒序, take, select: { id: true, at: true, userId: true, userName: true, action: true, summary: true, detail: true } })),
+    before ? null : 项目建档(projectId, 不给钱),
     生效组织规则(),
   ]);
   const 字典 = 字典of(true, 规则.阶段.出口叫法);
@@ -499,8 +521,8 @@ export async function 项目历史页(projectId: string, 号: 号码器, before?
       做: (叫) => {
         // 放回留痕（pool-release-trace.ts，action=update、detail 里有「放回公海」那格）：摘要当正文，几格改动当灰字
         if (a.action === "update") return { id: a.id, at: a.at.toISOString(), 标: "公海", 文: a.summary, 谁: 叫(a.userId) ?? a.userName ?? "已不在的成员", 因: 改动行们(a.detail, 号, !!号.在公海, 叫法).filter((x) => !x.startsWith("放回公海：")) };
-        const { 文, 因 } = 已开票历史文(a, 叫);
-        return { id: a.id, at: a.at.toISOString(), 标: "开票", 文, 谁: 叫(a.userId) ?? a.userName ?? "已不在的成员", 因 };
+        const { 文, 因 } = 已开票历史文(a, 叫, 结算看);
+        return { id: a.id, at: a.at.toISOString(), 标: a.action.startsWith("settle-") ? "结算" : "开票", 文, 谁: 叫(a.userId) ?? a.userName ?? "已不在的成员", 因 };
       },
     })),
     ...卡点.map((b): 原 => ({

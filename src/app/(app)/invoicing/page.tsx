@@ -22,6 +22,7 @@ export default async function InvoicingPage({ searchParams }: { searchParams: Pr
       页={r.页}
       每页={r.每页}
       能勾={r.能勾}
+      有开票金额列={r.有开票金额列}
       条件={{ keyword: (sp.keyword ?? "").slice(0, 100), status: sp.status === "yes" || sp.status === "no" ? sp.status : "", createdFrom: sp.createdFrom ?? "", createdTo: sp.createdTo ?? "" }}
     />
   );

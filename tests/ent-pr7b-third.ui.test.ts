@@ -50,6 +50,7 @@ beforeAll(async () => {
       what==='att'?<AttachmentsPanel 归属={{projectId:'p1'}}/>:
       what==='team'?<ProjectTeamCard projectId='p1' 组员们={[{id:'m1',userId:'u2',name:'王小二',roleId:null,inviteStatus:'ACCEPTED'}]} 角色们={[]} 在职={在职} 能改 忙={false} 企业版 组长='组长甲'/>:
       what==='card'?<ProjectCommissionCard projectId='p1' 忙={false} 跑={async(f)=>{const r=await f();return !!r?.ok}} t={{币种:'USD',成交金额:500,项目底价:1000,比例:{底价比例:1,溢价比例:2},范围:'默认',预估:null,实际:null,提示:'底价是按 CNY 填的，现在成交币种是 USD，请按 USD 重填',每人:[],能改:true,能填底价:true,能更正:false,组员:[],分配:{}}}/>:
+      what==='card-fixed'?<ProjectCommissionCard projectId='p1' 忙={false} 跑={async(f)=>{const r=await f();return !!r?.ok}} t={{币种:'CNY',成交币种:'USD',成交金额:777,项目底价:1000,比例:{底价比例:1,溢价比例:2},范围:'默认',预估:null,实际:{成交金额:2000,项目底价:1000,项目溢价:1000,底价提成:10,溢价提成:20,合计:30,比例:{底价比例:1,溢价比例:2},固定于:'x'},每人:[],能改:false,能填底价:false,能更正:false,组员:[],分配:{}}}/>:
       what==='split'?<SplitModal projectId='p1' t={{币种:'CNY',成交金额:0,项目底价:null,比例:{底价比例:1,溢价比例:2},范围:'默认',预估:null,实际:null,每人:[],能改:true,能填底价:true,能更正:false,组员:[{userId:'u2',name:'王小二'},{userId:'u3',name:'李四'+长}],分配:{u2:10}}} onClose={()=>{window.__关=1}}/>:
       <格/>));
   `, loader: "tsx", resolveDir: process.cwd() }, bundle: true, write: false, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, define: { "process.env.NODE_ENV": '"production"' }, plugins: [桩], logLevel: "silent" })).outputFiles[0].text;
@@ -57,7 +58,7 @@ beforeAll(async () => {
 }, 120_000);
 afterAll(async () => { await browser?.close(); });
 
-async function 开(what: "att" | "team" | "split" | "card" | "field", width = 1280, 删回 = 200) {
+async function 开(what: "att" | "team" | "split" | "card" | "card-fixed" | "field", width = 1280, 删回 = 200) {
   const page = await browser.newPage({ viewport: { width, height: 860 } }); page.setDefaultTimeout(5000);
   const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
   await page.route("http://pr7c.test/**", async r => {
@@ -238,6 +239,18 @@ it("dt.field：Enter 存，存的时候就摆新值、刷新回来前不闪回�
     expect(await 格.innerText()).toContain("新公司");
     expect(await 格.innerText()).not.toContain("再改");
     expect(await 顶部提示(page)).toBe("");
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});
+
+it("提成卡：已固定的提成币种 CNY、现在的成交币种 USD 时，「现在项目金额」按成交币种写（不跟提成币种）", async () => {
+  const { page, errors } = await 开("card-fixed", 1024);
+  try {
+    const 行 = page.locator(".pd-cm-row").filter({ hasText: "成交金额" }).first();
+    await 行.waitFor();
+    const 文 = await 行.innerText();
+    expect(文).toMatch(/现在项目金额\s*US\$\s*777/);
+    expect(文).not.toMatch(/现在项目金额\s*¥/);
     expect(errors).toEqual([]);
   } finally { await page.close(); }
 });

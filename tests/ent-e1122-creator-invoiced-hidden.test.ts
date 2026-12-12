@@ -14,6 +14,7 @@ import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 读项目详情 } from "@/app/(app)/projects/[id]/load";
+import { 写能力开关 } from "@/lib/capability-store";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 
 let 创建人: string, 负责人: string, 项目id: string, 无名项目id: string;
@@ -64,5 +65,25 @@ describe("E-1122 创建人只读：不下发开票状态", () => {
   it("界面：开票区只在没有 钱不给 时渲染", () => {
     const src = readFileSync("src/app/(app)/projects/[id]/ProjectDetail.tsx", "utf8");
     expect(src).toMatch(/\{p\.已开票 && !p\.钱不给 && \(/);
+  });
+});
+
+describe("结算那几格：创建人只读视图一个都不下发（页面源数据里也没有）", () => {
+  it("财务管理开着、项目已确认结算并有底价：创建人读 = 没有结算块、串里找不到结算金额 / 币种 / 状态 / 已开票金额 / 底价 / 开票%；负责人读照常有", async () => {
+    await prisma.project.update({ where: { id: 项目id }, data: { settleAmount: 424242, settleCurrency: "JPY", settleStatus: "已确认", invoicedAmount: 535353, settleSource: "财务填", settleById: 负责人, settleConfirmedById: 负责人, settleConfirmedAt: new Date(1_750_000_000_000), settleAt: new Date(1_750_000_000_000) } });
+    await prisma.entCommission.create({ data: { projectId: 项目id, basePrice: 646464, basePriceCurrency: "JPY" } });
+    await 写能力开关("finance-mgmt", true);
+    invalidateSettingsCache();
+    try {
+      const p = (await 读(创建人, 项目id)) as unknown as Record<string, unknown>;
+      expect(p.结算).toBeUndefined();
+      const 串 = JSON.stringify(p);
+      expect(串).not.toMatch(/424242|535353|646464|JPY|已确认|settleAmount|invoicedAmount/);
+      const 负 = (await 读(负责人, 项目id)) as unknown as Record<string, unknown>;
+      expect(JSON.stringify(负.结算 ?? null)).toMatch(/424242/);
+    } finally {
+      await 写能力开关("finance-mgmt", false);
+      invalidateSettingsCache();
+    }
   });
 });

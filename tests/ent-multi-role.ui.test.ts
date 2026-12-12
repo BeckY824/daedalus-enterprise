@@ -26,11 +26,11 @@ beforeAll(async () => {
     // 候选（系统管理员和财务的）由服务端算好给：a 当系统管理员、g 当财务部门的
     // 通讯录同步卡挂上就会拉概况（读 .来源们 / .角色们）：套件默认回 {ok:true} 会让它读空报错，给一个空概况
     window.__act=(n)=>n==='飞书表概况'?{ok:false,error:'没接'}:n==='通讯录概况'?{ok:true,角色们:[],来源们:[]}:{ok:true};
-    window.__render=({是老板,开票})=>{
+    window.__render=({是老板,开票,财务开})=>{
       const 成员=[人('a',长,'sales_mgr,marketing_mgr'),人('b','小王','sales'),...(开票?[人('c','管理员甲','admin'),人('d','教练甲','coach'),人('e','只看甲','sales'),人('f','旧名单人','coach'),人('g','财务甲','sales')]:[])];
       const 们=成员.map(m=>行(m.id,m.name,m.bizRole.split(',')));
       const 组织={部门:[],成员,能改:true,是老板,
-        ...(开票?{只看某人:{e:'b'},可标已开票:['f','h'],可标已开票停用:[{id:'h',name:'离职甲'}],可标已开票候选:['a','g']}:{}),
+        ...(开票?{只看某人:{e:'b'},可标已开票:['f','h'],可标已开票停用:[{id:'h',name:'离职甲'}],可标已开票候选:['a','g'],财务管理开:!!财务开}:{}),
         规则开着:{按组织看客户:false,线索分配:false,字段权限:false,市场复核:true,超时自动转:true},字段权限:{},字段权限挡:null,改权限:{},线索分配:null};
       createRoot(document.getElementById('root')).render(<ConfigProvider locale={zhCN} button={{autoInsertSpace:false}}><App><div className="set-body" style={{maxWidth:1100}}>
         <MembersTab users={们} me={{id:'a',name:长,email:'a',role:'SALES',title:'',avatar:null}} isAdmin 用邮箱登录={false} 企业版 下属可停用={[]} 部门={组织.部门} 组织={组织}/>
@@ -40,8 +40,8 @@ beforeAll(async () => {
   browser = await chromium.launch();
 }, 120_000);
 afterAll(async () => { await browser?.close(); });
-async function open(是老板: boolean, width = 1366, 开票 = false) {
-  const { page, errors } = await 开页(browser, bundle, { 是老板, 开票 }, width);
+async function open(是老板: boolean, width = 1366, 开票 = false, 财务开 = false) {
+  const { page, errors } = await 开页(browser, bundle, { 是老板, 开票, 财务开 }, width);
   await page.locator(".member-table tr.ant-table-row").first().waitFor();
   return { page, errors };
 }
@@ -134,6 +134,22 @@ it.each([1024, 1280, 1366])("Windows %ipx：抽屉里多个标签和超长名字
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   } finally { await page.close(); }
 });
+
+it("名单卡开 / 关对照：「财务管理」关着叫「可标已开票」、没有财务名单说明；开着叫「财务名单」并写明能填结算、确认", async () => {
+  for (const 开 of [false, true]) {
+    const { page, errors } = await open(true, 1366, true, 开);
+    try {
+      const 卡 = page.getByTestId("org-invoice-markers");
+      await 卡.waitFor();
+      expect((await 卡.locator(".ant-card-head-title").innerText()).trim()).toBe(开 ? "财务名单" : "可标已开票");
+      expect(await 卡.getByLabel(开 ? "财务名单" : "可标已开票").count()).toBeGreaterThan(0);
+      expect(await page.getByTestId("org-finance-roster-note").count()).toBe(开 ? 1 : 0);
+      if (开) expect(await page.getByTestId("org-finance-roster-note").innerText()).toContain("填结算");
+      else expect(await 卡.innerText()).not.toContain("结算");
+      expect(errors).toEqual([]);
+    } finally { await page.close(); }
+  }
+}, 慢);
 
 it("可标已开票：只列系统管理员和财务（服务端给的候选），销售、只读管理员、销售教练、只看某人的人不在选项里；已在名单里后来不能选的照留一项、标明请去掉", async () => {
   const { page, errors } = await open(true, 1366, true);

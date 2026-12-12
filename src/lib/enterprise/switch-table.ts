@@ -7,6 +7,8 @@
  * 称呼定一种（OrgTab「只有总管理能改」、IdentityTabs「总管理（系统管理员）」）：见 改的人 / 只有总管理能改
  */
 
+import { 原底价名, 结算底价名 } from "@/lib/project/settle-names"; // 纯常量文件（不碰库），浏览器包里也安全
+
 /** 身份名：谁能改这些开关 */
 export const 改的人 = "总管理（系统管理员）";
 /** 拦人的那句 */
@@ -17,7 +19,7 @@ export type 开关键 =
   | "node_advance" | "first_two" | "push_perm" | "record_only" | "hide_nurture"
   | "hold_cap" | "node_timeout" | "record_only_recall" | "tri_state"
   | "feishu_push" | "sync_feishu" | "coach_rec" | "scan_detect" | "repeat_sleep_assign" | "pending_claim_remind" | "market_judge" | "pool_by_line" | "create_roles"
-  | "paste_direct_write" | "paste_confirm_first" | "paste_autofill" | "paste_autoadvance" | "feishu_inbound" | "script_library" | "recording_star";
+  | "paste_direct_write" | "paste_confirm_first" | "paste_autofill" | "paste_autoadvance" | "feishu_inbound" | "script_library" | "recording_star" | "finance_mgmt";
 
 export type 开关组 = "see" | "lead" | "flow" | "pool" | "link" | "paste" | "coach";
 export const 开关组们: readonly { id: 开关组; 名: string }[] = [
@@ -236,6 +238,12 @@ export const 开关表: readonly 开关定义[] = [
     开后果: "打开后，能看到录音的人都能提名，设置里选的确认人确认后生成话术；话术库没开时这项不生效。",
     影响: "全员（提名）；设置里选的确认人（确认 / 驳回）", when: "立即", 默认: false, 关不问: true,
     off: "关掉以后录音旁不再有「加精」、待确认页签读不到；已提名和已入库的话术留着，再打开就都在" },
+  // 财务管理（1212A-67A 金额第一刀）：库里是能力开关键 enterprise.cap.finance-mgmt，没设 = 关
+  { k: "finance_mgmt", g: "flow", 名: "财务管理", alias: "财务 结算 结算金额 结算底价 确认 已开票金额 开票 金额 finance-mgmt",
+    what: "开着：订单阶段的项目多一格由财务填的「结算金额」，财务确认后看板、数据页、渠道统计按它算；关着：一切照旧，按合同金额、预计成交金额算，已填的结算数据留着不动。",
+    开后果: `打开后立即生效，订单阶段的项目会这样变：一、项目详情「合同与财务」多一块「结算」（结算金额、币种、${结算底价名}、状态、已开票金额、开票%），只有财务名单里的人和系统管理员能填、确认，其他人只能看；二、销售填的「预计成交金额」保留，但订单阶段置灰、只能看；三、财务确认以后，看板、数据页、渠道统计、首页 AI 的金额按结算金额算，没确认的仍按合同金额；提成按确认后的结算金额固定，确认后财务不能直接改，要改请系统管理员撤销确认（这次固定的提成一起退回，重新确认后再算）；四、「${原底价名}」改叫「${结算底价名}」，订单阶段由财务填；五、财务「开票」页多「已开票金额」「开票%」两列；六、设置里的「可标已开票」名单改叫「财务名单」。关掉后以上全部回到现状，已填的结算数据留着。`,
+    影响: "全员（看）；财务名单里的人（填、确认）", when: "立即", 默认: false, 关不问: true,
+    off: "关掉以后各处金额回到按合同金额、预计成交金额算；库里已填的结算金额和确认状态留着，再打开就恢复" },
 ];
 
 export const 开关of = Object.fromEntries(开关表.map((s) => [s.k, s])) as Record<开关键, 开关定义>;

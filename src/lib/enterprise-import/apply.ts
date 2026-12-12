@@ -42,7 +42,7 @@ import { 客户附加列, 客户新列, 联系人新列 } from "./clean";
 import { 客户类型未定 } from "./mapping";
 import { 成交钱键 as 项目成交钱列 } from "../project/profile-rules";
 import { 来源名, type 来源, type 实体, type 映射, type 待写 } from "./types";
-import { 读项目, 建项目, 改项目, 是项目, 无主入池理由, 无主项目进公海 } from "./project-target";
+import { 读项目, 建项目, 改项目, 订单金额锁住, 是项目, 无主入池理由, 无主项目进公海 } from "./project-target";
 import { 规, 写不进, type 值表, type 标量 } from "./values";
 import { 要挂项目的类型 } from "@/lib/project/follow-needs-project-text";
 import { 无负责人占位邮箱 } from "../pool";
@@ -60,6 +60,7 @@ import { 系统 } from "../project/timeout";
 import { 导入分配方式 } from "../project/proj-fields";
 import { 企业版只用项目 } from "../enterprise/project-only";
 import { 企业版 } from "../enterprise/switch";
+import { 导入订单金额已锁话 } from "../project/settle-words";
 import { 客户有未裁定异议, 项目有未裁定异议 } from "../enterprise/objection-guard";
 import { 对照被项目合并改指, 对照已随合并话 } from "../enterprise/project-merge-guard";
 import { 是项目线 } from "../enterprise/assign-line";
@@ -580,6 +581,16 @@ export async function 负责人被异议拦(tx: Tx, e: 实体, id: string, 改�
   return p ? 项目有未裁定异议(tx, [p]) : null;
 }
 
+/** 这一行的某一格因规矩没写（行里别的格照写）：记进这一批「没写进去的」明细（batch.note），满了不再记 */
+export async function 记没写的格(tx: Tx, 批次Id: string, w: { 实体: 实体; 外部ID: string; 行号?: number; 出处?: string }, 原因: string): Promise<void> {
+  const 批 = await tx.entImportBatch.findUnique({ where: { id: 批次Id }, select: { note: true } });
+  if (!批) return;
+  const 们 = 解<失败明细[]>(批.note, []);
+  if (们.length >= 失败上限) return;
+  们.push({ 实体: w.实体, 外部ID: w.外部ID, 行号: w.行号, 出处: w.出处, 原因 });
+  await tx.entImportBatch.update({ where: { id: 批次Id }, data: { note: J(们) } });
+}
+
 /** 这一行因转让异议待裁定没写：记进这一批「没写进去的」明细（batch.note），满了不再记 */
 export async function 记被异议拦的行(tx: Tx, 批次Id: string, w: { 实体: 实体; 外部ID: string; 行号?: number; 出处?: string }, 话: string): Promise<void> {
   const 批 = await tx.entImportBatch.findUnique({ where: { id: 批次Id }, select: { note: true } });
@@ -1027,6 +1038,13 @@ async function 并入(tx: Tx, 现: 现场, w: 待写, 目标: string): Promise<�
   return "跳过";
 }
 
+/** 订单阶段金额被跳过的那一行，对照行指纹记成它：永远对不上下次的指纹，下次同内容再导会重新比对（apply.ts 对照 / resolve.ts） */
+export const 金额没写指纹 = "amount-skipped";
+/** 跳过标记带上原指纹（`amount-skipped:<原指纹>`）：仍永远对不上下次的指纹（apply 重新比对），但冲突定时（resolve 过时了）认得出原指纹，不把同一行「金额被跳过 + 别的格冲突」判成过时 */
+export const 金额没写标记 = (原指纹: string) => `${金额没写指纹}:${原指纹}`;
+/** 对照行指纹是不是「金额被跳过」带着这个原指纹 */
+export const 是金额没写标记 = (指纹: string, 原指纹: string) => 指纹 === 金额没写标记(原指纹);
+
 type 引用行 = Prisma.EntExternalRefGetPayload<object>;
 
 /** 以前导过：三方比对，只改原系统改了、我们这边没动过的格子；两边都改了记冲突 */
@@ -1034,8 +1052,10 @@ async function 对照(tx: Tx, 现: 现场, w: 待写, ref: 引用行): Promise<�
   if (ref.fingerprint === w.指纹) return "跳过";
   const 上次 = 解<值表>(ref.written, {});
   const 现值 = await 读现值(tx, w.实体, ref.targetId);
+  // 订单阶段金额这次被跳过：指纹也不能记成这次的（不然关开关后同样内容再导，整行按「没变」跳过，金额永远写不进）
+  let 金额没写 = false;
   const 记对照 = (written: 值表) =>
-    tx.entExternalRef.update({ where: { id: ref.id }, data: { fingerprint: w.指纹, written: J(written), raw: J(w.原始), batchId: 现.批次Id } });
+    tx.entExternalRef.update({ where: { id: ref.id }, data: { fingerprint: 金额没写 ? 金额没写标记(w.指纹) : w.指纹, written: J(written), raw: J(w.原始), batchId: 现.批次Id } });
   const 记一行 = (before: 值表, written: 值表) =>
     tx.entImportRow.create({
       data: { batchId: 现.批次Id, entity: w.实体, externalId: w.外部ID, targetId: ref.targetId, kind: "update", before: J(before), written: J(written), refBefore: J(ref) },
@@ -1116,6 +1136,18 @@ async function 对照(tx: Tx, 现: 现场, w: 待写, ref: 引用行): Promise<�
     else 冲[k] = { 原系统: n, 我们: c, 上次: l };
   }
   const 批: 改的批 = { 批次Id: 现.批次Id, 补培育: !!现.补培育, 操作人: 现.操作人 };
+  // 「财务管理」开着：订单阶段项目的预计成交金额只读（金额第一刀 E-1250 回 2），导入也不改它：这一格跳过、其余格照常，原因进「没写进去的」明细。
+  // 真正拦在 project-target.ts 改项目（兜底）；这里先判好才能写说明、也才能把「上次已写」留在旧值：不然关开关后同一个值再导进来会被当成没变而永远写不进
+  // 「冲」里的金额也算：我们改过金额、原系统也改了 = 本该记冲突，但金额这一格我们不写（锁着），记了冲突点「采用原系统」也写不进，指纹又对不上，下次同内容再导又记一笔，循环
+  if (w.实体 === "opportunity" && ("amount" in 改动 || "amount" in 冲) && (await 是项目(tx, ref.targetId)) && (await 订单金额锁住(tx, ref.targetId))) {
+    delete 改动.amount;
+    delete before.amount;
+    delete 冲.amount;
+    if ("amount" in 上次) 新上次.amount = 上次.amount;
+    else delete 新上次.amount;
+    await 记没写的格(tx, 现.批次Id, w, 导入订单金额已锁话);
+    金额没写 = true;
+  }
   // 转让异议待裁定的客户 / 项目不换负责人：整行跳过（对照行不更新，裁定后再导一次照常比对），原因进「没写进去的」明细
   const 拦 = await 负责人被异议拦(tx, w.实体, ref.targetId, 改动, 现值);
   if (拦) {
