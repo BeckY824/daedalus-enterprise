@@ -3,7 +3,7 @@
 /**
  * 设置 → 业务配置 →「能力打分」（企业版，二阶段 6.3 第四块第一段，E-1201 / E-1203）：
  * 整块功能开关（默认关）+ 公司默认的五项权重 + 可按人另设一套 + 上级评 / 自评开关与比例。每套五项合计必须 100。
- * 系统管理员改，别人只读；改完留痕。这一段只有配置和空矩阵，打分录入随后。打开时自己取一遍，页签不用多传。
+ * 系统管理员改，别人只读；改完留痕。打分录入在能力矩阵页。打开时自己取一遍，页签不用多传。
  */
 import { useEffect, useState } from "react";
 import { Button, Card, InputNumber, Select, Switch } from "antd";
@@ -102,7 +102,7 @@ export default function SkillScoreCard() {
     >
       <p className="muted cdc-note">
         打开后，销售管理、总管理、销售教练等能在左栏看到「能力矩阵」，销售只能看到自己那一行；关着时没有入口、地址直开也是 404。
-        现在还不按月保存：改了权重，本月的数会马上按新权重变；打分录入随后上线。
+        改了权重后：已打分的人本月沿用原权重，没打的用新权重。
       </p>
       <div className="cdc-master">
         <Switch data-set-id="business.skill_score" aria-label="能力打分开关" checked={概况.开} disabled={禁} onChange={(v) => void 切开关(v)} />

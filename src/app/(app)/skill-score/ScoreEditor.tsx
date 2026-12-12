@@ -32,7 +32,7 @@ export default function ScoreEditor({ 被评人, 名, 月, 能, 已有 }: {
     const 方 = 开;
     开始(async () => {
       try {
-        const r = await 提交能力分(被评人, 方, 草 as 五项分, 已有[方]?.次 ?? 0);
+        const r = await 提交能力分(被评人, 方, 草 as 五项分, 已有[方]?.次 ?? 0, 月);
         if (!r.ok) return void message.error(r.error);
         message.success(r.覆盖了他人 ? "已保存（覆盖了别人刚交的分）" : "已保存");
         设开(null);

@@ -222,6 +222,8 @@ export type 矩阵行 = {
   id: string; 名: string; 来源: 矩阵来源;
   /** 本月用哪套权重（公司默认 / 单独一套 + 五项数 + 版本）；这个月已有分的人 = 第一次打分那一刻锁定的那套，没有分 = 现行 */
   套: 选用套;
+  /** 套能不能给人看：当月一定能（没分 = 现行）；看旧月时没分的人没有当时那套，false，页面标「—」，不拿现行的冒充 */
+  套可显示: boolean;
   /** 这一行本月的快照（权重本身 + 版本 + 参与方）：存分时原样存进每月分记录 */
   月快照: 月快照;
   /** 五项合成分（保留 1 位小数）；没有分 = null，页面画「—」 */
@@ -273,6 +275,7 @@ export async function 读能力矩阵(me: { id: string; role?: string | null; na
   const 存档 = await 读权重存档();
   const 参 = await 读参与方();
   const 视图中 = await 正在切换视图();
+  const 当月标 = 月 === 当月;
   const 人们 = [...范围];
   if (参.自评 && !人们.some((x) => x.id === me.id) && 能当负责人(org, me.id) && 是销售角色(org, me.id)) 人们.push({ id: me.id, 来源: "本人" });
   const 分们 = await 读月分们(月, 人们.map((x) => x.id));
@@ -282,9 +285,9 @@ export async function 读能力矩阵(me: { id: string; role?: string | null; na
   const 行们: 矩阵行[] = 人们.map(({ id, 来源 }) => {
     const 本月 = (分们.get(id) ?? []).slice().sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime() || a.id.localeCompare(b.id));
     const 锁 = 本月[0] ? 读快照权重(本月[0]) : null;
-    const 最后 = 本月.slice().sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime() || b.ratedAt.getTime() - a.ratedAt.getTime() || b.id.localeCompare(a.id))[0]; // 最后写的那一行：库里的更新时刻为准（ratedAt 是注入时钟，可能相同）
     const 套 = 锁 ?? 选用权重(存档, id);
-    const 行参 = (最后 && 读快照参与方(最后)) || 参;
+    const 行参 = (本月[0] && 读快照参与方(本月[0])) || 参; // 参与方设置和权重一起在当月第一次有分时锁定（第一行的），之后改设置不回改这个月
+    const 套可显示 = 当月标 || !!锁; // 看旧月时没分的人没有「当时那套」，不拿现行的冒充
     const 本人 = id === me.id;
     const 上记 = 本月.find((r) => r.party === "上级");
     const 自记 = 本月.find((r) => r.party === "自评");
@@ -294,7 +297,7 @@ export async function 读能力矩阵(me: { id: string; role?: string | null; na
       : 合成综合(套.权重, 生效比例(行参), 上记 ? 五项of(上记) : null, 自记 ? 五项of(自记) : null);
     const 可打 = 月 === 当月 && !视图中;
     return {
-      id, 名: 名.get(id) ?? "已不在的成员", 来源, 套, 月快照: 做月快照(月, 套, 行参), 格子: 合.单项,
+      id, 名: 名.get(id) ?? "已不在的成员", 来源, 套, 套可显示, 月快照: 做月快照(月, 套, 行参), 格子: 合.单项,
       合计: 本人 && 行参.上级评 ? null : 合.综合,
       仅: 本人 ? null : 合.仅,
       上级: 本人 ? null : 单元(上记), 自评: 单元(自记),

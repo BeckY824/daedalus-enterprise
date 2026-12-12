@@ -7,6 +7,6 @@ import { requireUser } from "@/lib/auth";
 import { 提交分数 } from "@/lib/enterprise/skill-score-entry";
 import type { 五项分, 打分方 } from "@/lib/enterprise/skill-score-rules";
 
-export async function 提交能力分(被评人: string, 方: 打分方, 分: 五项分, 页面版本: number) {
-  return 提交分数(await requireUser(), { 被评人, 方, 分, 页面版本 });
+export async function 提交能力分(被评人: string, 方: 打分方, 分: 五项分, 页面版本: number, 页面月: string) {
+  return 提交分数(await requireUser(), { 被评人, 方, 分, 页面版本, 页面月 });
 }

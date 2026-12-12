@@ -43,7 +43,7 @@ import { invalidateSettingsCache } from "@/lib/settings";
 
 const 人 = {
   老板: "cd_boss", 线总: "cd_line", 大组长: "cd_big", 组长: "cd_mgr", 虚管: "cd_dot", 甲: "cd_a", 乙: "cd_b", 丙: "cd_c",
-  市场: "cd_mkt", 管理员: "cd_adm", 教练: "cd_coach", 组员: "cd_ops", 没角色: "cd_none", 不管: "cd_nos",
+  兼教: "cd_cm", 丁: "cd_d", 戊: "cd_e", 己: "cd_f", 市场: "cd_mkt", 管理员: "cd_adm", 教练: "cd_coach", 组员: "cd_ops", 没角色: "cd_none", 不管: "cd_nos",
 } as const;
 type 谁 = keyof typeof 人;
 const 我 = (r: 谁) => ({ id: 人[r], name: r, role: r === "教练" || r === "没角色" ? "ADMIN" : "SALES" });
@@ -72,7 +72,11 @@ async function 建() {
       { userId: 人.虚管, bizRole: "sales_mgr" },
       { userId: 人.甲, bizRole: "sales", line: "外贸", managerId: 人.组长, dottedManagerId: 人.虚管 },
       { userId: 人.乙, bizRole: "sales", line: "内贸" },
-      { userId: 人.丙, bizRole: "sales", line: "外贸" },
+      { userId: 人.丙, bizRole: "sales", line: "外贸", dottedManagerId: 人.老板 }, // 系统管理员兼丙的虚线上级
+      { userId: 人.兼教, bizRole: "sales_mgr,coach" }, // 兼教练的销售管理：并集，直属照打
+      { userId: 人.丁, bizRole: "sales_mgr", managerId: 人.兼教 },
+      { userId: 人.戊, bizRole: "sales", managerId: 人.丁 }, // 兼教 → 丁 → 戊：兼教是戊的隔级
+      { userId: 人.己, bizRole: "sales", line: "外贸", dottedManagerId: 人.线总 }, // 条线总管理兼己的虚线上级
       { userId: 人.市场, bizRole: "marketing_mgr", managerId: 人.乙 },
       { userId: 人.管理员, bizRole: "admin" },
       { userId: 人.教练, bizRole: "coach" },
@@ -91,7 +95,7 @@ const 分A = { cognition: 5, expertise: 1, relationship: 1, negotiation: 1, exec
 const 下月 = new Date(现在.getTime() + 40 * 天);
 const 本月 = 月份标签(现在);
 const 开自评 = async (比例 = 70) => { await 设参与方(当("老板"), { 上级评: true, 自评: true, 上级比例: 比例 }); };
-const 打 = (谁人: 谁, 被评人: keyof typeof 人, 方: "上级" | "自评", 分: unknown, 页面版本?: number, 时钟 = 现在) => 提交分数(当(谁人), { 被评人: 人[被评人], 方, 分, 页面版本 }, 时钟);
+const 打 = (谁人: 谁, 被评人: keyof typeof 人, 方: "上级" | "自评", 分: unknown, 页面版本?: number, 时钟 = 现在, 页面月 = 月份标签(时钟)) => 提交分数(当(谁人), { 被评人: 人[被评人], 方, 分, 页面版本, 页面月 }, 时钟);
 const 行数 = () => raw.entSkillScore.count();
 const 审 = () => raw.auditLog.findMany({ where: { entity: "EntSkillScore" }, orderBy: [{ at: "asc" }, { id: "asc" }] });
 const 看 = async (谁人: 谁, 被评人: keyof typeof 人, 时钟 = 现在, 月?: string) => (await 读能力矩阵(当(谁人), 时钟, 月))!.行们.find((x) => x.id === 人[被评人])!;
@@ -138,13 +142,15 @@ describe("分数与合成（纯函数）", () => {
 
 describe("谁能给谁打（范围复用主管工作台）", () => {
   beforeEach(async () => { await 开(); });
-  it("上级评：直属 / 下级（逐级）/ 本线 / 系统管理员全公司都行；非下级、跨线、虚线、自己给自己、只读角色、没资格的都拒，库里一行不落", async () => {
+  it("上级评（E-1269 A）：直属 + 条线总管理代打本线 + 系统管理员代打；隔级、别线、虚线、自己给自己、只读角色、没资格的都拒，库里一行不落", async () => {
     expect((await 打("组长", "甲", "上级", 全5(4))).ok).toBe(true); // 直属
-    expect((await 打("大组长", "甲", "上级", 全5(4))).ok).toBe(true); // 下级（逐级）
-    expect((await 打("线总", "甲", "上级", 全5(4))).ok).toBe(true); // 本线
+    expect((await 打("线总", "甲", "上级", 全5(4))).ok).toBe(true); // 条线总管理代打本线
     expect((await 打("老板", "乙", "上级", 全5(4))).ok).toBe(true); // 系统管理员全公司
+    expect((await 打("兼教", "丁", "上级", 全5(4))).ok).toBe(true); // 兼教练的销售管理：并集，直属照打
     const 数 = await 行数();
     const 拒: [谁, keyof typeof 人][] = [
+      ["大组长", "甲"], // 隔级实线上级（能看不能打）
+      ["兼教", "戊"], ["兼教", "甲"], // 兼教练的销售管理：隔级、不是自己的人都不行（教练给的看全部只管看）
       ["组长", "乙"], ["组长", "丙"], // 非下级、跨线
       ["线总", "乙"], // 跨线（内贸）
       ["虚管", "甲"], // 虚线只读
@@ -156,6 +162,20 @@ describe("谁能给谁打（范围复用主管工作台）", () => {
     for (const [谁人, 被评人] of 拒) expect((await 打(谁人, 被评人, "上级", 全5(4))).ok, `${谁人}→${被评人}`).toBe(false);
     expect(await 行数()).toBe(数);
     expect((能给他打({ id: 人.虚管 }, null, 人.甲, "上级", { 上级评: true, 自评: false, 上级比例: 50 })).ok).toBe(false);
+  });
+  it("系统管理员 / 条线总管理兼某人的虚线上级：先认身份，照样能打；纯虚线的销售管理仍拒；条线总管理别线仍拒", async () => {
+    expect((await 读能力矩阵(当("老板"), 现在))!.行们.find((x) => x.id === 人.丙)!.来源).toBe("虚线"); // 前提：这条关系在矩阵里标的是虚线
+    expect((await 打("老板", "丙", "上级", 全5(4))).ok).toBe(true);
+    expect((await 打("线总", "己", "上级", 全5(4))).ok).toBe(true);
+    expect((await 打("线总", "乙", "上级", 全5(4))).ok).toBe(false); // 别线
+    expect((await 打("虚管", "甲", "上级", 全5(4))).ok).toBe(false); // 纯虚线
+    expect(await 行数()).toBe(2);
+  });
+  it("条线总管理：本线的（直属、隔级都算本线）能代打，别线的拒；隔级的销售管理拒", async () => {
+    expect((await 打("线总", "丙", "上级", 全5(4))).ok).toBe(true); // 本线、不是他的直属
+    expect((await 打("线总", "乙", "上级", 全5(4))).ok).toBe(false); // 内贸
+    expect(await 打("大组长", "甲", "上级", 全5(4))).toEqual({ ok: false, error: expect.stringContaining("隔级") });
+    expect(await 行数()).toBe(1);
   });
   it("停用的人不能被打；停用后从打分人的矩阵里也消失", async () => {
     expect((await 读能力矩阵(当("组长"), 现在))!.行们.map((x) => x.id)).toContain(人.甲);
@@ -200,13 +220,38 @@ describe("谁能给谁打（范围复用主管工作台）", () => {
   });
   it("提交内容不对：缺被评人 / 打分方不对 / 分数越界都拒", async () => {
     const 我 = 当("组长");
-    for (const 坏 of [null, {}, { 被评人: 人.甲, 方: "别的", 分: 全5(3) }, { 被评人: "", 方: "上级", 分: 全5(3) }, { 被评人: 人.甲, 方: "上级", 分: 全5(0) }, { 被评人: 人.甲, 方: "上级", 分: 全5(6) }, { 被评人: 人.甲, 方: "上级" }]) expect((await 提交分数(我, 坏, 现在)).ok, JSON.stringify(坏)).toBe(false);
+    for (const 坏 of [null, {}, { 被评人: 人.甲, 方: "别的", 分: 全5(3) }, { 被评人: "", 方: "上级", 分: 全5(3) }, { 被评人: 人.甲, 方: "上级", 分: 全5(0) }, { 被评人: 人.甲, 方: "上级", 分: 全5(6) }, { 被评人: 人.甲, 方: "上级" }, { 被评人: 人.甲, 方: "上级", 分: 全5(3) }]) expect((await 提交分数(我, 坏, 现在)).ok, JSON.stringify(坏)).toBe(false);
     expect(await 行数()).toBe(0);
   });
 });
 
 describe("存分、改分留痕、同一格并发", () => {
   beforeEach(async () => { await 开(); });
+  it("弹窗是上个月打开的、提交时已跨过北京月底：拒并提示刷新，0 行落库、0 条留痕；同月照常", async () => {
+    const 旧月 = 月份标签(现在);
+    const 月初 = new Date(Date.UTC(Number(挪月(旧月, 1).slice(0, 4)), Number(挪月(旧月, 1).slice(5)) - 1, 1) - 8 * 3600 * 1000); // 下个月北京 1 日 0 点
+    const 月底前 = new Date(月初.getTime() - 1000);
+    expect(月份标签(月底前)).toBe(旧月);
+    expect(月份标签(月初)).toBe(挪月(旧月, 1));
+    const r = await 打("组长", "甲", "上级", 分A, undefined, 月初, 旧月);
+    expect(r).toEqual({ ok: false, error: expect.stringContaining("刷新") });
+    expect(await 行数()).toBe(0);
+    expect(await 审()).toHaveLength(0);
+    expect((await 打("组长", "甲", "上级", 分A, undefined, 月底前, 旧月)).ok).toBe(true);
+    expect(await 行数()).toBe(1);
+  });
+  it("存分和留痕同一个事务：留痕写不进 = 分也不落", async () => {
+    await raw.$executeRawUnsafe('CREATE TRIGGER ss_audit_fail BEFORE INSERT ON "AuditLog" WHEN NEW.entity = \'EntSkillScore\' BEGIN SELECT RAISE(ABORT, \'审计写不进\'); END');
+    try {
+      await expect(打("组长", "甲", "上级", 分A)).rejects.toThrow();
+      expect(await 行数()).toBe(0);
+    } finally {
+      await raw.$executeRawUnsafe("DROP TRIGGER IF EXISTS ss_audit_fail");
+    }
+    expect((await 打("组长", "甲", "上级", 分A)).ok).toBe(true);
+    expect(await 行数()).toBe(1);
+    expect(await 审()).toHaveLength(1);
+  });
   it("首次交：一行、月份按注入时钟、记打分人和时刻、一条 create 留痕；矩阵显示真分，没打的是 null", async () => {
     expect(await 打("组长", "甲", "上级", 分A)).toEqual({ ok: true, 覆盖了他人: false, 次: 1, 月: 本月 });
     const 行 = await raw.entSkillScore.findFirstOrThrow();
@@ -232,7 +277,7 @@ describe("存分、改分留痕、同一格并发", () => {
     expect(await 行数()).toBe(1);
     const r3 = await 打("组长", "甲", "上级", 全5(4), 1); // 打开时是第 1 次、现在已是第 2 次（另一个窗口改过）
     expect(r3).toMatchObject({ ok: true, 覆盖了他人: true, 次: 3 });
-    const r4 = await 打("大组长", "甲", "上级", 全5(2), 3); // 换了一位上级覆盖
+    const r4 = await 打("线总", "甲", "上级", 全5(2), 3); // 换了一位上级覆盖
     expect(r4).toMatchObject({ ok: true, 覆盖了他人: true, 次: 4 });
     const 记 = await 审();
     expect(记.map((x) => x.action)).toEqual(["create", "update", "update", "update"]);
@@ -240,11 +285,11 @@ describe("存分、改分留痕、同一格并发", () => {
     expect(详[1]).toMatchObject({ 前: 分A, 后: 全5(3), 前打分人: 人.组长, 前次: 1, 次: 2 });
     expect(详[3]).toMatchObject({ 前打分人: 人.组长, 覆盖了他人: true, 次: 4 });
     expect(记[3].summary).toContain("覆盖了别人");
-    expect((await raw.entSkillScore.findFirstOrThrow()).raterId).toBe(人.大组长);
-    expect((await 看("老板", "甲")).上级).toMatchObject({ 打分人: "大组长", 次: 4 });
+    expect((await raw.entSkillScore.findFirstOrThrow()).raterId).toBe(人.线总);
+    expect((await 看("老板", "甲")).上级).toMatchObject({ 打分人: "线总", 次: 4 });
   });
   it("同一格两人同时交：以后到的为准，只有一行，两条留痕前后衔接（一条 create 一条 update），谁都不丢", async () => {
-    const [a, b] = await Promise.all([打("组长", "甲", "上级", 全5(2)), 打("大组长", "甲", "上级", 全5(4))]);
+    const [a, b] = await Promise.all([打("组长", "甲", "上级", 全5(2)), 打("线总", "甲", "上级", 全5(4))]);
     expect(a.ok && b.ok).toBe(true);
     expect(await 行数()).toBe(1);
     const 行 = await raw.entSkillScore.findFirstOrThrow();
@@ -306,6 +351,11 @@ describe("月份、权重快照、本人看不到上级的分", () => {
     const 甲 = 上.行们.find((x) => x.id === 人.甲)!;
     expect(甲.合计).toBe(36);
     expect(甲.能).toEqual({ 上级: false, 自评: false });
+    // 看旧月：没分的人不拿现行权重冒充（套可显示 = false），有分的人是当时锁的那套
+    expect(甲.套可显示).toBe(true);
+    const 丙旧 = (await 读能力矩阵(当("老板"), 下月, 本月))!.行们.find((x) => x.id === 人.丙)!;
+    expect(丙旧.套可显示).toBe(false);
+    expect((await 读能力矩阵(当("老板"), 下月))!.行们.find((x) => x.id === 人.丙)!.套可显示).toBe(true); // 当月没分 = 现行，照常显示
     const 未来 = (await 读能力矩阵(当("组长"), 现在, 挪月(本月, 1)))!;
     expect(未来.月).toBe(本月);
     expect((await 读能力矩阵(当("组长"), 现在, "乱写"))!.月).toBe(本月);
@@ -339,7 +389,9 @@ describe("月份、权重快照、本人看不到上级的分", () => {
     const 前 = await 看("组长", "甲");
     expect(前).toMatchObject({ 仅: null, 合计: 60 }); // 还是写分时那一刻的设置，没被回改
     await 打("组长", "甲", "上级", 全5(5));
-    expect(await 看("组长", "甲")).toMatchObject({ 仅: null, 合计: 80 }); // (5 + 3) / 2
+    // 参与方设置和权重一起在当月第一次有分时锁定：甲这个月是按「只有自评」锁的，之后开上级评不回改，上级的分存了但不计入比例
+    expect(await 看("组长", "甲")).toMatchObject({ 仅: null, 合计: 60 });
+    expect(JSON.parse((await raw.entSkillScore.findFirstOrThrow({ where: { subjectId: 人.甲, party: "上级" } })).parties)).toEqual({ 上级评: false, 自评: true, 上级比例: 50 });
     await 打("老板", "丙", "上级", 全5(5));
     expect(await 看("老板", "丙")).toMatchObject({ 仅: "上级", 合计: 100 });
   });
@@ -372,5 +424,15 @@ describe("入口清单（源码守）：AI / 导出不碰存分表；写入口�
     const 迁 = 读("migrations/20261213100000-ent-skill-score.sql");
     expect(迁).toContain('CREATE TABLE IF NOT EXISTS "EntSkillScore"');
     expect(迁).not.toMatch(/FOREIGN KEY|REFERENCES|DROP|ALTER/i);
+  });
+  it("文案：设置页说清权重怎么沿用；页头 / 权重列按旧月和本人两种情况写（源码断言，真页由脚本实操看）", () => {
+    const 卡 = 读("src/app/(app)/settings/SkillScoreCard.tsx");
+    expect(卡).toContain("已打分的人本月沿用原权重，没打的用新权重");
+    expect(卡).not.toContain("现在还不按月保存");
+    expect(卡).not.toContain("打分录入随后上线");
+    const 页 = 读("src/app/(app)/skill-score/page.tsx");
+    expect(页).toContain("上级评的分不在这里显示");
+    expect(页).toContain("套可显示");
+    expect(页).toMatch(/数据\.当月 \? `\$\{谁评\} · ` : ""/); // 看旧月不写现行比例
   });
 });
