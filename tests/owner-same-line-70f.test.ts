@@ -281,6 +281,23 @@ describe("8 回收站恢复项目：别线不跟客户走", () => {
   });
 });
 
+describe("批量转让混着两条线：提示点名第一位、说还有几位、说清整批没有分", () => {
+  it("assignSalesOwner：一位同线、两位别线 = 整批不动，话里点名第一位别线客户、另有 1 位、整批没有分配", async () => {
+    const a = await 客户(内甲.id, "内贸");
+    const b = await 客户(内甲.id, "外贸");
+    const c = await 客户(内甲.id, "外贸");
+    const r = await 以(系统, () => assignSalesOwner([a, b, c], 内乙.id, null, undefined, { 说明: "摘要" }));
+    expect(r.ok).toBe(false);
+    const 话 = (r as { error: string }).error;
+    const 名 = (await prisma.customer.findMany({ where: { id: { in: [b, c] } }, select: { name: true } })).map((x) => x.name);
+    expect(名.some((n) => 话.includes(`「${n}」`))).toBe(true);
+    expect(话).toContain("另有 1 位也不是同一条线");
+    expect(话).toContain("整批没有分配");
+    expect(话).not.toContain(`「${(await prisma.customer.findUniqueOrThrow({ where: { id: a } })).name}」`);
+    expect(await prisma.customer.count({ where: { salesOwnerId: 内甲.id } })).toBe(3);
+  });
+});
+
 describe("存量跨线客户：日常编辑、保存没改负责人的表单不拦", () => {
   it("内贸客户落在外贸负责人名下（存量）：负责人改备注、就地「改成」同一位负责人都照常成功", async () => {
     const c = await 客户(外丙.id, "内贸");

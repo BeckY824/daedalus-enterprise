@@ -8,10 +8,12 @@
 import type { Prisma } from "@/generated/prisma";
 import { prisma } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
+import { 客户显名, 显名列 } from "./customer-title";
+import { 公海名打码 } from "./phone-mask";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 权限组织 } from "./org";
 import type { 组织 } from "./org-core";
-import { 同线话, 对象的线, 接手人的线, 只留同线, 改成别线话, 受线管的线, 批分两次交话, type 线名 } from "./owner-same-line-core";
+import { 同线话, 批不符话, 对象的线, 接手人的线, 只留同线, 改成别线话, 受线管的线, 批分两次交话, type 线名 } from "./owner-same-line-core";
 
 type Db = Prisma.TransactionClient | typeof prisma;
 
@@ -24,13 +26,17 @@ export async function 客户跨线问题(userId: string, customerIds: readonly s
   const o = org === undefined ? await 权限组织() : org;
   if (!o || !customerIds.length) return null;
   const 接 = 接手人的线(o, userId);
-  const 客户选 = { bizLine: true, salesOwnerId: true, pool: { select: { customerId: true } }, ownerLogs: { where: { kind: "pool-release" }, select: { fromOwnerId: true } } } as const;
+  const 客户选 = { ...显名列, bizLine: true, salesOwnerId: true, pool: { select: { customerId: true } }, ownerLogs: { where: { kind: "pool-release" }, select: { fromOwnerId: true } } } as const;
   const 行们 = await 分段查([...new Set(customerIds)], (段) => 看全部(() => db.customer.findMany({ where: { id: { in: 段 }, salesOwnerId: { not: userId }, deletedAt: null }, select: 客户选 })));
+  // 点名第一位不同线的客户（公海里的打码）、写明还有几位同样不符、说清这一批都没有分（1212A-70f，一处生成，各入口共用）
+  let 第一话: string | null = null, 第一名 = "", 不符 = 0;
   for (const c of 行们) {
     const 话 = 同线话(对象的线({ bizLine: 新线 === undefined ? c.bizLine : 新线, ownerId: c.salesOwnerId, 在公海: !!c.pool, 公海前负责人们: c.ownerLogs.map((l) => l.fromOwnerId) }, o), 接, "客户");
-    if (话) return 话;
+    if (!话) continue;
+    if (第一话 === null) { 第一话 = 话; 第一名 = 公海名打码(客户显名(c), !!c.pool); }
+    不符++;
   }
-  return null;
+  return 第一话 === null ? null : 批不符话(第一名, 第一话, 不符, 行们.length > 1 || customerIds.length > 1);
 }
 
 export async function 项目跨线问题(userId: string, projectIds: readonly string[], db: Db = prisma, org?: 组织 | null, 新线?: string | null): Promise<string | null> {
