@@ -77,8 +77,8 @@ describe("读并推导（事务里可调的取数封装）", () => {
     (await prisma.customer.create({ data: { name: n, phone: "", salesOwnerId: (await 人()).id, assignWay, assignLock, ...(删 ? { deletedAt: new Date(起) } : {}) } })).id;
   let 人缓: { id: string } | null = null;
   const 人 = async () => (人缓 ??= await prisma.user.create({ data: { email: `d${Math.random()}@x`, name: "某人", role: "SALES", password: "x" } }));
-  const 造项目 = (customerId: string, 第几: number, assignMode: string | null, 删 = false) =>
-    prisma.project.create({ data: { name: `项${第几}`, customerId, ownerId: null, creatorId: "x", assignMode, createdAt: new Date(起 + 第几 * 1000), ...(删 ? { deletedAt: new Date(起) } : {}) } });
+  const 造项目 = async (customerId: string, 第几: number, assignMode: string | null, 删 = false) =>
+    prisma.project.create({ data: { name: `项${第几}`, customerId, ownerId: (await 人()).id, creatorId: (await 人()).id, assignMode, createdAt: new Date(起 + 第几 * 1000), ...(删 ? { deletedAt: new Date(起) } : {}) } });
 
   it("没删的项目才算、没删的客户才算；锁定的和人工锁定的不在「要改」里", async () => {
     人缓 = null;
