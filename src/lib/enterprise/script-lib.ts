@@ -3,7 +3,7 @@
  * 录音加精（下一段）只需要往 EntScript 里写 sourceKind = "录音" + sourceRecordingId，这里的 新建话术 留了 来源 参数当接口。
  * 场景字典：默认四项首次读取时补进（库里一行都没有才补）；只停用不真删，停用后话术并入「未分类」。
  */
-import type { Prisma } from "@prisma/client";
+import type { Prisma } from "@/generated/prisma";
 import { prisma } from "@/lib/prisma";
 import { 分段查 } from "@/lib/sql-chunk";
 
