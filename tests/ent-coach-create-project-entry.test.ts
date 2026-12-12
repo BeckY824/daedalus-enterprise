@@ -26,7 +26,7 @@ import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 规则 } from "@/lib/enterprise/rules";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 给客户建项目, 建项目带走的项目 } from "@/app/(app)/customers/[id]/project-actions";
+import { 给客户建项目, 建项目带走的项目, 新项目分配数据 } from "@/app/(app)/customers/[id]/project-actions";
 import { 教练可建项目, 看全部 } from "@/lib/team-scope";
 import { 北京日期 } from "./helpers/beijing-date";
 
@@ -177,5 +177,10 @@ describe("兼教练在同事的客户下建项目：负责人只许本人、事�
     expect(r, JSON.stringify(r)).toMatchObject({ ok: true });
     expect(结果).toEqual(["拦", "拦", "拦"]);
     expect((await prisma.project.findUniqueOrThrow({ where: { id: 市客别项目 } })).name).not.toBe("被改了");
+  });
+  it("表单取数：兼教练在同事客户下带「只能自己负责」的原因；自己的客户没有", async () => {
+    const 自客 = await 客(兼);
+    expect((await 以谁的身份(兼, () => 新项目分配数据(市客)))?.只能自己负责).toContain(只自己话);
+    expect((await 以谁的身份(兼, () => 新项目分配数据(自客)))?.只能自己负责).toBeUndefined();
   });
 });

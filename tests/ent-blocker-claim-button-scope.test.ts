@@ -5,7 +5,15 @@
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 
-const mocks = vi.hoisted(() => ({ user: { id: "", name: "上", email: "a@x", role: "SALES", title: "", avatar: null } }));
+const mocks = vi.hoisted(() => ({ user: { id: "", name: "上", email: "a@x", role: "SALES", title: "", avatar: null }, 单条: 0, 批量: 0 }));
+vi.mock("@/lib/project/pool-owner", async (原) => {
+  const m = await 原<typeof import("@/lib/project/pool-owner")>();
+  return {
+    ...m,
+    项目回避人: (...a: Parameters<typeof m.项目回避人>) => { mocks.单条++; return m.项目回避人(...a); },
+    项目回避人们: (...a: Parameters<typeof m.项目回避人们>) => { mocks.批量++; return m.项目回避人们(...a); },
+  };
+});
 vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
 vi.mock("@/lib/sync/client", () => ({ 读团队: () => null }));
 vi.mock("@/lib/auth", () => ({ requireUser: async () => mocks.user }));
@@ -74,18 +82,23 @@ describe("卡点按钮跟真入口同口径", () => {
       }
       return p.id;
     };
-    const 数查询 = async (projectId: string) => {
-      const a = vi.spyOn(prisma.project, "findUnique");
-      const b = vi.spyOn(prisma.project, "findMany");
-      try {
-        const 们 = await 项目的卡点({ id: ids.A, role: "SALES" } as never, projectId);
-        return { 条数: 们.length, 次数: a.mock.calls.length + b.mock.calls.length };
-      } finally { a.mockRestore(); b.mockRestore(); }
+    const 数查询 = async (projectId: string, 谁 = ids.A) => {
+      mocks.单条 = 0; mocks.批量 = 0;
+      const 们 = await 项目的卡点({ id: 谁, role: "SALES" } as never, projectId);
+      return { 条数: 们.length, 单条: mocks.单条, 批量: mocks.批量 };
     };
     const 小 = await 数查询(await 造公海项目卡点们(2));
     const 大 = await 数查询(await 造公海项目卡点们(20));
     expect(小.条数).toBe(2);
     expect(大.条数).toBe(20);
-    expect(大.次数).toBe(小.次数);
+    // 回避人整批查一次：条数涨、查询数不涨，也不再逐条查
+    expect(小).toMatchObject({ 单条: 0, 批量: 1 });
+    expect(大).toMatchObject({ 单条: 0, 批量: 1 });
+    // 可看全部的人（总管理）直接跳过，不查回避人
+    await prisma.user.create({ data: { id: "bt_boss", email: "bt_boss@x", name: "boss", title: "", role: "SALES", password: "x" } });
+    await prisma.entMember.create({ data: { userId: "bt_boss", bizRole: "director" } });
+    const 全 = await 数查询(await 造公海项目卡点们(3), "bt_boss");
+    expect(全.条数).toBe(3);
+    expect(全).toMatchObject({ 单条: 0, 批量: 0 });
   });
 });
