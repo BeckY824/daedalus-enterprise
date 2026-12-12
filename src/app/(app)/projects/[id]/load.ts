@@ -23,7 +23,9 @@ import { 来源字, 人名显示, 是重复咨询, 是仅记录用, 仅记录用
 import { 客户其他在推项目, 重复咨询原始客户 } from "@/lib/enterprise/repeat-inquiry";
 import { 页面可选项, 预读页面字典, 页面字典, 可选名们, 已签收认法, 运输中认法, type 字典种类 } from "@/lib/enterprise/dict";
 import { 权限组织 } from "@/lib/enterprise/org";
-import { 视图中跳过 } from "@/lib/enterprise/view-as";
+import { 视图中跳过, 正在切换视图 } from "@/lib/enterprise/view-as";
+import { 新功能开着 } from "@/lib/capability";
+import { 算AI卡入口 } from "@/lib/ai-card-entry";
 import { 清空项目钱, 项目金额遮 } from "@/lib/project/amount-mask";
 import { 创建人只读看, 能看项目, 能转让项目, 能删除, 能新建和领取, 权限项目选, 是系统管理员, 只读角色, 只看的人, type 权限项目 } from "@/lib/enterprise/permissions";
 import { 项目来历 } from "@/lib/enterprise/customer-merge";
@@ -651,9 +653,13 @@ export async function 读项目详情(me: SessionUser, id: string, 选项?: { �
     ...(回款们 ? { 回款们 } : {}),
     删前清点: { 留痕: 留痕数, 组员: p.members.length, 沟通: p.followUps.length },
   };
+  // 复盘卡 / 战前速览入口（1213A）：和动作放行同一判断（开关、创建人只读、露沟通、切换视图），开关关着不查视图票
+  const 复盘开 = 企业 && 新功能开着("review-card");
+  const 速览开 = 企业 && 新功能开着("prebrief");
+  const AI卡入口 = 算AI卡入口({ 企业, 复盘开, 速览开, 创建只读, 露, 露沟通, 已结束: !!p.result, 切换视图中: 复盘开 || 速览开 ? await 正在切换视图() : false });
   return {
     种: "有", customerId: p.customerId, 露, 客户入口,
-    props: { 卡点, 教练主题, p: 详情, 能改, 候选: 候选同线, 在职, 联系人们, 角色们: 角色们.map((r) => ({ id: r.id, name: r.name, active: r.active })), 类别们: 类别们.filter((c) => c.active).map((c) => ({ id: c.id, name: c.name })) },
+    props: { 卡点, 教练主题, AI卡入口, p: 详情, 能改, 候选: 候选同线, 在职, 联系人们, 角色们: 角色们.map((r) => ({ id: r.id, name: r.name, active: r.active })), 类别们: 类别们.filter((c) => c.active).map((c) => ({ id: c.id, name: c.name })) },
   };
 }
 

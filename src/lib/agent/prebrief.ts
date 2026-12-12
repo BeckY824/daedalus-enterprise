@@ -44,6 +44,7 @@ import { 原负责人回避, 回避豁免, 创建人只读看带豁免 } from "@
 import { 项目页去向 } from "@/app/(app)/projects/[id]/load";
 import { 计量回执, 计量调用, 取预估点数 } from "@/lib/enterprise/credit-meter";
 import type { 授权状态 } from "@/lib/license";
+import { 资料不够话 } from "@/lib/ai-card-entry";
 
 export type 战前速览 = {
   一句话现状: string;
@@ -326,7 +327,7 @@ async function 生成(客户id: string, 项目id: string, userId: string): Promi
     );
   }
 
-  if (!customer.followUps.some((f) => !(f.projectNode && 挡掉项目.has(f.projectNode.projectId))) && !项目们.length) return { ok: false, error: "还没有沟通记录和项目，暂时没有可速览的内容" };
+  if (!customer.followUps.some((f) => !(f.projectNode && 挡掉项目.has(f.projectNode.projectId))) && !项目们.length) return { ok: false, error: 资料不够话.速览 };
 
   const followUps = customer.followUps.filter((f) => !(f.projectNode && 挡掉项目.has(f.projectNode.projectId))).map((f) => ({ ...f, title: 净(f.title), content: 净(f.content), source: f.source ? { ...f.source, text: 净(f.source.text) } : f.source }));
   const 编号表 = new Map<number, string>(followUps.map((f, i) => [i + 1, f.id]));

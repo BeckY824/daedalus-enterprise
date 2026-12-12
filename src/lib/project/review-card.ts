@@ -27,6 +27,7 @@ import { 露客户, 看得到的客户 } from "@/lib/project/db";
 import { 项目页去向 } from "@/app/(app)/projects/[id]/load";
 import { 订单展示金额含来源, 订单金额列of, type 带金额的项目 } from "@/lib/project/order-amount";
 import { 结算开着 } from "@/lib/project/settle-switch";
+import { 资料不够话 } from "@/lib/ai-card-entry";
 
 export type 复盘卡 = { 结论: string; 关键节点: string[]; 卡点: string[]; 下次可以怎么做: string[]; 依据记录ids: string[] };
 export type 复盘结果 = { ok: true; 卡: 复盘卡 } | { ok: false; error: string };
@@ -265,7 +266,7 @@ async function 生成(projectId: string, userId: string): Promise<复盘结果> 
     // E-1266：金额遮（公海里的 / 下级建别人负责的，市场管理、渠道运营）：复盘材料里的金额同创建人只读一样不给
     const 金额遮 = 企业 && 项目金额遮(我, await 权限组织(), { ownerId: 项目.ownerId, creatorId: 项目.creatorId, pooledAt: 项目.pooledAt, 已加入: 带已加入(项目).已加入 });
     const 材料 = await 读复盘材料(项目.id, 已知值, { ...项目, 创建只读: 创建只读 || 金额遮 });
-    if (!材料.记录们.length) return { ok: false, error: "这个项目还没有节点变更、沟通或卡点记录，没有可复盘的内容" };
+    if (!材料.记录们.length) return { ok: false, error: 资料不够话.复盘 };
     let 回: unknown;
     try {
       回 = await chatJSON(提示词(材料), { timeoutMs: 等模型毫秒, 不重发: true, feature: "other" });

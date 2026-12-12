@@ -40,7 +40,7 @@ import SalesClaimKey from "../../customers/SalesClaimKey";
 import RestoreInvalidKey from "../../customers/RestoreInvalidKey";
 import RequestRestoreKey from "../../customers/RequestRestoreKey";
 import RepeatInquiryKey from "../../customers/RepeatInquiryKey";
-import { 向导能选类型, 带进联系人, 号码类型叫法, 查重提示, type 联系人三格 } from "@/lib/enterprise/contact-format";
+import { 向导能选类型, 带进联系人, 号码类型叫法, 查重提示, 二次新建放行, type 联系人三格 } from "@/lib/enterprise/contact-format";
 import { 每人最多号码, 内置号码种类, 号码上限, 联系人姓名问题 } from "@/lib/enterprise/customer-v2";
 import { 线索号码种类 } from "@/lib/agent/proposals";
 import ChannelPicker, { type 可选渠道 } from "@/components/ChannelPicker";
@@ -1437,10 +1437,12 @@ export function 撞号面板({ 查, users, 类型, 捞回了, 恢复话, 恢复�
     ...(查.在推个数 != null ? [查重提示.在推个数(查.在推个数)] : []),
     ...(查.归属地 ? [`归属地：${查.归属地}`] : []),
   ].join(" · ");
+  // 已批准二次新建放行了（同 number-actions 的卡头话）：不是拦截，样式不再红（E-1158 ②）
+  const 放行了 = 查.状态 === "重复" && 二次新建放行(查.挂靠);
   return (
     <Alert
       className="prop-claim-card"
-      type={在公海 ? "warning" : "error"}
+      type={放行了 ? "success" : 在公海 ? "warning" : "error"}
       showIcon
       title={<span title={我退的 ? "在公海" : 去符号(恢复话 ?? 查.提示)}>{我退的 ? "在公海" : 去符号(恢复话 ?? 查.提示)}</span>}
       description={
