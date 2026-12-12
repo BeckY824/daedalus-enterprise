@@ -117,7 +117,7 @@ beforeAll(async () => {
   await prisma.entMember.update({ where: { userId: 条线总管理.id }, data: { line: "内贸" } });
   只读管理员 = await 造人("guanli", "admin", undefined, "ADMIN");
   丁 = await 造人("ding", "sales", 销售管理.id);
-  await prisma.entMember.update({ where: { userId: 丁.id }, data: { dottedManagerId: 虚线上级.id } });
+  await prisma.entMember.update({ where: { userId: 丁.id }, data: { dottedManagerId: 虚线上级.id, line: "内贸" } });
   K5 = await 客("渠运建的第三家", 丁.id, 渠运.id);
   await prisma.customer.update({ where: { id: K5 }, data: { bizLine: "内贸" } });
   P7 = await 项("渠运建丁负责", K5, 丁.id, 渠运.id, 钱.预计, 钱.合同);
