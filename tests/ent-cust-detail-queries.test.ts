@@ -145,14 +145,19 @@ beforeEach(async () => {
 });
 afterAll(async () => { vi.unstubAllEnvs(); invalidateSettingsCache(); await prisma.$disconnect(); });
 
-/** 打开一次客户详情：先热一遍（设置缓存、组织缓存这类跨请求的照生产一样是热的），再清掉请求内缓存量第二遍 */
+/** 打开一次客户详情：先热一遍（设置缓存、组织缓存这类跨请求的照生产一样是热的），再清掉请求内缓存量第二遍；这样量两次取少的 */
 async function 量(): Promise<string[]> {
   mocks.user = { ...甲 };
   const 开 = () => 以谁的身份(甲.id, () => CustomerPage({ params: Promise.resolve({ id: 客户 }), searchParams: Promise.resolve({}) } as never));
-  await 开();
-  记.缓存.clear(); 记.句 = []; 记.开 = true; await 都等齐(记.们, 记.句); 记.句 = [];
-  try { await 开(); await 都等齐(记.们, 记.句); } finally { 记.开 = false; }
-  return 记.句;
+  const 一遍 = async (): Promise<string[]> => {
+    await 开();
+    记.缓存.clear(); 记.句 = []; 记.开 = true; await 都等齐(记.们, 记.句); 记.句 = [];
+    try { await 开(); await 都等齐(记.们, 记.句); } finally { 记.开 = false; }
+    return 记.句;
+  };
+  // 跨请求缓存带有效期：机器忙时热完到量之间正好过期，会多读一两句。量两遍取少的那遍，真多了一句两遍都会多，上限不放宽
+  const [甲遍, 乙遍] = [await 一遍(), await 一遍()];
+  return 乙遍.length < 甲遍.length ? 乙遍 : 甲遍;
 }
 
 describe("客户详情一次打开的查询条数", () => {

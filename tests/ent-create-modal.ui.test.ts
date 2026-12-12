@@ -788,3 +788,25 @@ it.each([1024, 1280, 1366])("Windows %ipx 没开项目（只建客户）：照�
     expect(收到.every((x) => x.url.includes("followUpId=f2") && x.票 === "ticket-2")).toBe(true);
   } finally { await page.close(); }
 });
+
+/** 1213A fix70b R2：服务端回错（外贸被拦这类）时，错误条要落进可视区、读屏读得到（role=alert）；桌面本来看得见时不跳动 */
+const 错条在视口 = (page: Page) => page.evaluate(() => {
+  const e = document.querySelector(".cr-sheet [role=alert].csq-err, [role=alert].csq-err") as HTMLElement | null;
+  if (!e) return null;
+  const r = e.getBoundingClientRect();
+  return { 上: r.top, 下: r.bottom, 视高: window.innerHeight, 页滚: window.scrollY };
+});
+it.each([[390, 844], [1280, 800]])("服务端回错（只建客户被拦）：%i×%i 错误条在可视区内、role=alert；页面本身不被带着滚", async (w, h) => {
+  const 回错 = "你是内贸，不能新建外贸客户。请让外贸的同事建好后，邀请你加入项目组";
+  const page = await 开(w, { __回只客户: { ok: false, error: 回错 } });
+  try {
+    await page.setViewportSize({ width: w, height: h });
+    const 框 = page.getByRole("dialog");
+    await 填好新客户(page, false);
+    await 框.getByRole("button", { name: /^保\s*存$/ }).click();
+    const 条 = page.getByRole("alert").filter({ hasText: 回错 });
+    await 条.waitFor();
+    await expect.poll(async () => { const m = await 错条在视口(page); return !!m && m.上 >= 0 && m.下 <= m.视高; }, { message: "错误条要落在可视区内" }).toBe(true);
+    expect((await 错条在视口(page))!.页滚).toBe(0);
+  } finally { await page.close(); }
+});

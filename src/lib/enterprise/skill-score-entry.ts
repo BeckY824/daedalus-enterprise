@@ -82,7 +82,7 @@ export async function 提交分数(me: 人, 交来: unknown, 现在: Date = new 
       await tx.auditLog.create({
         data: {
           userId: me.id, userName: me.name, action: 旧 ? "update" : "create", entity: "EntSkillScore", entityId: 行id,
-          summary: `能力打分「${名}」${月} ${方}评${旧 ? `改了（第 ${次} 次）` : "打了"}：${分串(分.分)}${覆盖了他人 ? "（覆盖了别人提交的分）" : ""}`,
+          summary: `能力打分「${名}」${月} ${方 === "自评" ? "自评" : "上级评"}${旧 ? `改了（第 ${次} 次）` : "打了"}：${分串(分.分)}${覆盖了他人 ? "（覆盖了别人提交的分）" : ""}`,
           detail: JSON.stringify({ 月, 被评人, 方, 前: 旧 ? 分字段(旧) : null, 前打分人: 旧?.raterId ?? null, 前次: 旧?.revision ?? null, 后: 分.分, 次, 页面版本, 覆盖了他人 }),
         },
       });

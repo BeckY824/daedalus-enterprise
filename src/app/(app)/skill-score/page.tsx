@@ -52,7 +52,7 @@ export default async function SkillScorePage({ searchParams }: { searchParams: P
                   <th scope="row" className="ss-ell">{r.名}<span className="ss-src">{r.来源}</span></th>
                   <td className="ss-ell" data-label="本月用的权重" data-testid="skill-score-set" data-tip={r.套可显示 ? `${r.套.来源}：${权重串(r.套.权重)}（第 ${r.套.版本} 版）` : undefined}>{r.套可显示 ? <>{r.套.来源}<span className="ss-src">{权重串(r.套.权重)}</span></> : "—"}</td>
                   {能力们.map((x) => <td key={x.键} className="ss-cell" data-label={x.名} data-testid="skill-score-cell">{r.格子[x.键] ?? "—"}</td>)}
-                  <td className="ss-cell" data-label="综合分" data-testid="skill-score-total" data-tip={r.仅 ? `只有${r.仅}评打了，按已打的算` : undefined}>{r.合计 ?? "—"}{r.仅 && <span className="ss-src">仅{r.仅}评</span>}</td>
+                  <td className="ss-cell" data-label="综合分" data-testid="skill-score-total" data-tip={r.仅 ? `只有${r.仅 === "自评" ? "自评" : "上级评"}打了，按已打的算` : undefined}>{r.合计 ?? "—"}{r.仅 && <span className="ss-src">仅{r.仅 === "自评" ? "自评" : "上级评"}</span>}</td>
                   <td className="ss-act" data-label="打分" data-testid="skill-score-state"><div className="ss-act-in">
                     <span className="ss-state">
                       <span data-testid="skill-score-mode" data-tip={r.来源 === "本人" ? "按你自评那一刻的设置，可能和上级看到的不同" : "每个月第一次有人打分时锁定，之后改设置要到下个月才生效"}>本月按：{r.本月按}</span>
