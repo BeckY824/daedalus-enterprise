@@ -43,10 +43,31 @@ describe("界面入口：新建按钮按 能新建，领取按钮仍按 能新�
   it("客户页、新线索页、项目看板、市场看板落点、?new=1 地址、首页、联系人空态都传 能新建", () => {
     expect(去注释(读("src/app/(app)/customers/page.tsx"))).toMatch(/能新建客户: 能新建\(me, await 权限组织\(\)\)/);
     expect(去注释(读("src/app/(app)/customers/page.tsx"))).toMatch(/能新建=\{能新建\(me, 删权限org\)\}/);
-    expect(去注释(读("src/app/(app)/customers/page.tsx"))).toMatch(/直接新建=\{sp\.new === "1" && 能新建\(me, 删权限org\)\}/);
+    expect(去注释(读("src/app/(app)/customers/page.tsx"))).toMatch(/直接新建=\{sp\.new === "1" && !被新建限角色拦\(me, 删权限org\)\}/);
     expect(去注释(读("src/app/(app)/leads/page.tsx"))).toMatch(/能新建=\{能新建\(me, await 权限组织\(\)\)\}/);
     expect(去注释(读("src/app/(app)/projects/board-page.tsx"))).toMatch(/能新建\(me, await 权限组织\(\)\)\} \/>/);
-    expect(去注释(读("src/app/(app)/dashboard/page.tsx"))).toMatch(/<NoAiHome[^>]*能新建=\{!企业版\(\) \|\| 能新建\(user, await 权限组织\(\)\)\}/);
-    expect(去注释(读("src/app/(app)/contacts/page.tsx"))).toMatch(/能新建客户=\{!企 \|\| 能新建\(me, await 权限组织\(\)\)\}/);
+    expect(去注释(读("src/app/(app)/dashboard/page.tsx"))).toMatch(/<NoAiHome[^>]*能新建=\{!\(企业版\(\) && 被新建限角色拦\(user, await 权限组织\(\)\)\)\}/);
+    expect(去注释(读("src/app/(app)/contacts/page.tsx"))).toMatch(/能新建客户=\{!\(企 && 被新建限角色拦\(me, await 权限组织\(\)\)\)\}/);
+  });
+});
+
+describe("关着时逐字不变（71b）：原来没判权限的入口，只认「被新建限角色拦」，不能借 能新建 多判只读 / 没设角色", () => {
+  it("联系人空态、首页（空库开始卡、没配 AI 的首页、首页对话 / 新线索卡）不再用 能新建( 判，只用 被新建限角色拦", () => {
+    for (const f of ["src/app/(app)/contacts/page.tsx", "src/app/(app)/dashboard/page.tsx"]) {
+      const t = 去注释(读(f));
+      expect(t, f).not.toMatch(/[^被]能新建\(/);
+      expect(t, f).toMatch(/被新建限角色拦\(/);
+    }
+  });
+  it("客户页 ?new=1 直接开表单：被限角色的人不开（服务端另拒）；关着 被新建限角色拦 = 否，照旧开", () => {
+    expect(去注释(读("src/app/(app)/customers/page.tsx"))).toMatch(/sp\.new === "1" && !被新建限角色拦/);
+  });
+  it("线索新建、线索转化也过同一道拦（开着才判）", () => {
+    const t = 去注释(读("src/app/(app)/leads/actions.ts"));
+    expect(t).toMatch(/!input\.id && 被新建限角色拦\(user, await 权限组织\(\)\)\) return \{ ok: false as const, error: 角色不能新建话 \}/);
+    expect(t).toMatch(/被新建限角色拦\(user, await 权限组织\(\)\)\) return \{ ok: false as const, error: 角色不能新建话 \}[\s\S]*?const lead = await prisma\.lead\.findUnique/);
+  });
+  it("设置页人数 / 名单用 能新建（和服务端同一个函数，开关分别设关 / 开各问一遍）", () => {
+    expect(去注释(读("src/lib/enterprise/permissions.ts"))).toMatch(/export function 打开后不能新建的人们[\s\S]*?能新建\(\{ id \}, 关着\) && !能新建\(\{ id \}, 开着\)/);
   });
 });
