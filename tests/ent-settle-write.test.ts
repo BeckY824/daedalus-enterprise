@@ -862,6 +862,7 @@ describe("八、67C 第三轮审后修", () => {
       const r = await 页(u);
       if (r.ok) expect(钱串.test(JSON.stringify(r)), u.name).toBe(k.金额);
       expect(k.底价, u.name).toBe(false);
+      expect([u.name, k.金额, r.ok], "金额可见；入口只有教练进得去（销管 / 没设角色在公海项目上进不了客户页项目区）").toEqual([u.name, true, u === 教练]);
     }
   });
 });

@@ -1,3 +1,4 @@
+import { 原底价名, 结算底价名 } from "@/lib/project/settle-names";
 import type { SessionUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
@@ -45,7 +46,7 @@ export async function 客户页项目列表(me: SessionUser, customerId: string)
 }
 
 /** 结算相关的钱数列名（行里带着就一并清）：已开票金额、底价（两种写法） */
-const 结算钱数列们 = ["invoicedAmount", "basePrice", "settleBasePrice", "项目底价", "结算底价"] as const;
+const 结算钱数列们 = ["invoicedAmount", "basePrice", "settleBasePrice", 原底价名, 结算底价名] as const;
 
 /**
  * 客户页传给浏览器的项目行（page.tsx 的 项目们）逐项目清金额：不在「我能看」集合里的行，预计成交金额、合同金额各带币种全清。界面不显示不等于没有——页面数据（RSC payload）里照样带着。
