@@ -8,7 +8,7 @@
  */
 import { 新客户卡尾 } from "@/lib/ai-feedback";
 import { 滤同事项目计划 } from "@/lib/enterprise/plan-owner-view";
-import { 订单展示金额含来源, 合计金额, 是无合同单, 按展示金额分组, 结算金额列 } from "@/lib/project/order-amount";
+import { 订单展示金额含来源, 合计金额, 是无合同单, 按展示金额分组, 结算金额列, 合计金额列of } from "@/lib/project/order-amount";
 import { 结算开着 } from "@/lib/project/settle-switch";
 import { 后售条件, 后售项目们 } from "@/lib/project/after-sale";
 import type { Dayjs } from "dayjs";
@@ -1458,11 +1458,24 @@ export const TOOLS: Tool[] = [
         ...(客户子表们.has(规格.表) ? { customerId: true } : {}),
       };
       const 主键 = 表定义.主键 ?? "id";
-      const select = { [主键]: true, ...选, ...带, ...Object.fromEntries(内部日历列.map(k => [k, true])) };
+      // 财务管理开着、查项目表：每行另算订单金额 / 订单币种 / 金额来源（和上面的合计、list_projects 同一取法），要多取订单展示金额用的几列；算完把不在字段表里的几列去掉。关着一字不变
+      const 行加订单金额 = 规格.表 === "项目" && 结算开着();
+      const select = { [主键]: true, ...选, ...带, ...Object.fromEntries(内部日历列.map(k => [k, true])), ...(行加订单金额 ? 合计金额列of(true) : {}) };
       const 排序列 = orderBy ? Object.keys(orderBy)[0] : undefined;
       const rows = 排序列 && 日历列[排序列]
         ? await readCalendarSorted(args => 表.findMany(args), where, select, take, 排序列, 日历列[排序列], orderBy![排序列])
         : await 表.findMany({ where, orderBy, take, select });
+      if (行加订单金额) {
+        const 多取 = Object.keys(合计金额列of(true)).filter((k) => !(k in 选));
+        for (const r of rows) {
+          // 只读创建人（仅创）的行不给订单金额、币种、来源（和金额列一起置空，不是 0）
+          if (!仅创.has(String(r.id))) {
+            const 钱 = 订单展示金额含来源(r as Parameters<typeof 订单展示金额含来源>[0], true);
+            r["订单金额"] = 钱.数; r["订单币种"] = 钱.币种; r["金额来源"] = 钱.来源;
+          }
+          for (const k of 多取) delete r[k];
+        }
+      }
       // E-846：只因创建人看得到的项目，钱和合同状态置空
       if (仅创.size && 规格.表 === "项目") for (const r of rows) if (仅创.has(String(r.id))) for (const 列 of 创建人钱列) if (列 in r) r[列] = null;
       // 列名换成中文名再喂回模型：它看到的和过程条上写的是同一套说法

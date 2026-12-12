@@ -5,10 +5,10 @@
  * 两处是同一个取数（lib/report-run.ts 企业版按项目：contract_amount）：这一段里「商机 → 订单」的项目，一个项目只数一次、
  * 按第一次进订单的月份落段，现在结局是「异常状态」的、历史分析回填的不算（期间口径不改，只换金额）。
  *   改前 = 项目的预计成交金额 amount（项目币种）
- *   改后 = 结算已确认且结算金额非空 → 结算金额（结算币种空退项目币种）；否则合同金额非空 → 合同金额（合同币种空退项目币种）；否则预计成交金额。
+ *   改后 = （现在仍是订单阶段才认下面三支，已退回商机 / 线索的只剩预计）结算已确认且结算金额非空 → 结算金额（结算币种空退项目币种）；否则合同金额非空 → 合同金额（合同币种空退项目币种）；否则预计成交金额。
  *          「历史成交・无合同」且没有已确认结算的单记 0（同看板合计金额）
  * 用法：node --no-warnings scripts/ent-settle-diff.cjs <crm.db> [--起 YYYY-MM-DD] [--止 YYYY-MM-DD]
- *   只读库（readOnly），不写任何东西、不连网。--起 / --止 是北京日期，[起, 止) 半开；不给 = 不限。
+ *   只读库（readOnly），不写任何东西、不连网。--起 / --止 是北京日期，[起, 止) 半开；不给 = 不限。带区间时先按区间滤进订单的日志、再一个项目取区间内第一次进订单（和 report-run.ts 一致）。
  *   不看「今天」：区间只认你给的参数。「财务管理」开关开没开不影响本脚本（它同时算两套，给上线前报差额用）。
  * 输出（只出合计和条数，不出项目名 / 客户名 / 负责人名）：
  *   一、分线 × 币种：条数、改前合计、改后合计、差额、有变化的条数
@@ -46,17 +46,22 @@ const 日志们 = db.prepare(
 const 见过 = new Set();
 const 行们 = [];
 for (const l of 日志们) {
-  if (见过.has(l.projectId)) continue;
-  见过.add(l.projectId);
+  // 先按区间滤日志、再一个项目取这一段里第一次进订单（和 report-run.ts 一致：区间进日志的 where，每项目取第一次）；
+  // 不能先取全局第一次再滤区间——早先进过订单、区间内又进一次的项目，报表按区间内那次落段，脚本会漏
   if (起 != null && Number(l.at) < 起) continue;
   if (止 != null && Number(l.at) >= 止) continue;
+  if (见过.has(l.projectId)) continue;
+  见过.add(l.projectId);
   if (l.result === "异常状态") continue;
   行们.push(l);
 }
 const 后 = (p) => {
-  if (p.settleStatus === "已确认" && p.settleAmount != null) return { 数: p.settleAmount, 币: p.settleCurrency || p.currency, 支: "结算" };
-  if (p.source === "history-deal-no-contract" && p.contractAmount == null) return { 数: 0, 币: p.currency, 支: "无合同记0" };
-  if (p.contractAmount != null) return { 数: p.contractAmount, 币: p.contractCurrency || p.currency, 支: "合同" };
+  // 结算 / 合同 / 无合同记 0 都只在「现在仍是订单阶段」才认（同 订单展示金额含来源：退回商机 / 线索的项目只剩预计成交金额）
+  if (p.phase === "订单") {
+    if (p.settleStatus === "已确认" && p.settleAmount != null) return { 数: p.settleAmount, 币: p.settleCurrency || p.currency, 支: "结算" };
+    if (p.source === "history-deal-no-contract" && p.contractAmount == null) return { 数: 0, 币: p.currency, 支: "无合同记0" };
+    if (p.contractAmount != null) return { 数: p.contractAmount, 币: p.contractCurrency || p.currency, 支: "合同" };
+  }
   return { 数: p.amount, 币: p.currency, 支: "预计" };
 };
 const 状态 = (p) => `${p.phase}${p.result ? "·" + p.result : ""}`;

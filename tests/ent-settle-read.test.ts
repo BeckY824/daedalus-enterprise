@@ -169,8 +169,12 @@ describe("一致性：同一批造数，看板列头 = 列表合计 = 数据页 
     expect(舍((ai.data as { 订单金额合计?: Record<string, number> }).订单金额合计 ?? {})).toEqual({});
     for (const x of (ai.data as { 项目: Record<string, unknown>[] }).项目.filter((y) => y.阶段 === "订单")) { expect(x.订单金额).toBe(0); expect(x.金额来源).toBeUndefined(); }
     const q = await 跑("query_metric", { metric: "contract_amount", groupBy: null, from: null, to: null }, 人们.市场);
-    const 数 = JSON.stringify(q.data);
-    for (const s of ["50000", "1000"]) expect(数).not.toContain(`"value":${s}`);
+    // 造数的结算 / 合同金额都带序号尾号（50000+序、1000+序），合计是它们的和：不能拿单个整数去找。
+    // 做法：取回 value 全部数字，创建人的一个钱数都不许有（全 0 或空）；同一查询管理员的有钱，证明这个断言抓得到
+    const 数们 = (o: unknown) => [...JSON.stringify(o).matchAll(/"value":(-?[\d.]+)/g)].map((m) => Number(m[1]));
+    expect(数们(q.data).filter((v) => v !== 0)).toEqual([]);
+    const 管 = await 跑("query_metric", { metric: "contract_amount", groupBy: null, from: null, to: null }, 人们.管理员);
+    expect(数们(管.data).filter((v) => v > 0).length).toBeGreaterThan(0);
   });
 
   it("首页 AI 项目行：字段叫「订单金额」带来源（结算 / 合同 / 预计）；已确认的取结算", async () => {
@@ -253,7 +257,8 @@ describe("复盘卡 / 提成卡成交金额", () => {
     const 开 = await 读复盘材料("不存在的项目id", [], 底);
     expect(开.项目.金额).toBe(30);
     expect(开.项目.金额来源).toBe("结算");
-    expect(提示词(开)).toContain("金额 30（结算）");
+    expect(开.项目.金额币种).toBe("CNY");
+    expect(提示词(开)).toContain("金额 30 CNY（结算）");
     await 切开(false);
     const 关 = await 读复盘材料("不存在的项目id", [], 底);
     expect(关.项目.金额).toBe(10);
@@ -283,6 +288,47 @@ describe("只读差额脚本 scripts/ent-settle-diff.cjs（在测试库跑通；
     // 区间：止在最早进订单那天之前 = 0 个项目
     const 空 = execFileSync("node", ["--no-warnings", path.resolve(__dirname, "../scripts/ent-settle-diff.cjs"), 库, "--止", "1970-01-01"], { encoding: "utf8" });
     expect(空).toContain("0 个项目");
+    await 切开(false);
+  });
+});
+
+describe("差额脚本：现在已不在订单阶段的只剩预计金额；带 --起 时取区间内第一次进订单（和报表一致）", () => {
+  const 脚本 = () => path.resolve(__dirname, "../scripts/ent-settle-diff.cjs");
+  const 库 = () => path.resolve(__dirname, "../prisma/test.db");
+  const 日 = 86400_000;
+  it("退回商机的单：结算 / 合同金额不认，改后 = 预计成交金额", async () => {
+    await 切开(true);
+    const 客 = await prisma.customer.findFirstOrThrow({ select: { id: true } });
+    const x = await prisma.project.create({ data: { name: "差额退回单", customerId: 客.id, ownerId: 人们.销售.id, creatorId: 人们.销售.id, phase: "商机", node: "痛点挖掘", amount: 999003, currency: "CNY", contractAmount: 999001, contractCurrency: "CNY", settleStatus: "已确认", settleAmount: 999002, settleCurrency: "USD" } });
+    try {
+      await prisma.projectNodeLog.create({ data: { projectId: x.id, userId: 人们.销售.id, kind: "node", fromPhase: "商机", fromNode: "合同审批", toPhase: "订单", toNode: "合同签订", at: new Date(日 * 5) } });
+      const 出 = execFileSync("node", ["--no-warnings", 脚本(), 库()], { encoding: "utf8" });
+      expect(出).toContain("| 商机 | CNY | 1 | 999003 | 999003 | 0 | 0 |");
+      expect(出).not.toContain("999001");
+      expect(出).not.toContain("999002");
+    } finally {
+      await prisma.projectNodeLog.deleteMany({ where: { projectId: x.id } });
+      await prisma.project.delete({ where: { id: x.id } });
+    }
+    await 切开(false);
+  });
+  it("--起：早先进过订单、区间内又进一次的项目，按区间内那次算（报表同口径）；区间里只有更早那次的不算", async () => {
+    await 切开(true);
+    const 客 = await prisma.customer.findFirstOrThrow({ select: { id: true } });
+    const y = await prisma.project.create({ data: { name: "差额二次进订单", customerId: 客.id, ownerId: 人们.销售.id, creatorId: 人们.销售.id, phase: "订单", node: "合同签订", amount: 888001, currency: "CNY", contractAmount: 888002, contractCurrency: "CNY" } });
+    try {
+      for (const d of [10, 200]) await prisma.projectNodeLog.create({ data: { projectId: y.id, userId: 人们.销售.id, kind: "node", fromPhase: "商机", fromNode: "合同审批", toPhase: "订单", toNode: "合同签订", at: new Date(日 * d) } });
+      const 起 = execFileSync("node", ["--no-warnings", 脚本(), 库(), "--起", "1970-04-01"], { encoding: "utf8" });
+      expect(起).toContain("| 1970-07 | CNY | 1 | 888001 | 888002 |");
+      const 止 = execFileSync("node", ["--no-warnings", 脚本(), 库(), "--止", "1970-01-20"], { encoding: "utf8" });
+      expect(止).toContain("| 1970-01 | CNY | 1 | 888001 | 888002 |"); // 区间只含第一次（第 10 天）→ 按第一次落 1 月
+      // 和报表同一问：区间 [起, ∞) 里这个项目的金额按 888002 计（runQuery 的取数用同一规则：区间进日志的 where、每项目取第一次）
+      const 报表 = await runQuery({ metric: "contract_amount", groupBy: "month", from: new Date(日 * 100), to: null } as never, { ...DEFAULT_BUSINESS, projectMode: true });
+      expect(报表.some((r) => r.value >= 888002)).toBe(true);
+    } finally {
+      await prisma.projectNodeLog.deleteMany({ where: { projectId: y.id } });
+      await prisma.project.delete({ where: { id: y.id } });
+    }
     await 切开(false);
   });
 });

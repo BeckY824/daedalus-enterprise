@@ -55,6 +55,8 @@ export function 清创建人只读金额<T extends { amount: number; currency: s
     const q: Record<string, unknown> = { ...p, amount: 0, currency: "" };
     if ("contractAmount" in q) q.contractAmount = null;
     if ("contractCurrency" in q) q.contractCurrency = null;
+    // 结算金额、币种、状态（结算开着才带）一个不留
+    for (const k of Object.keys(结算金额列)) if (k in q) q[k] = null;
     return q as T;
   });
 }

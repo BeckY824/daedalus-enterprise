@@ -249,7 +249,7 @@ describe("静态守卫：直接读 contractAmount 的文件，新增的必须经
     "src/lib/project/invoice-amount.ts": "不改：可开票金额按合同金额算（开票口径，和展示金额无关）",
     "src/lib/project/invoice-adjust.ts": "不改：财务手改可开票金额，开票口径",
     "src/lib/project/invoiced.ts": "不改：勾已开票的写入口，开票口径（C 单只在合并拦截处加条件）",
-    "src/lib/agent/query.ts": "不改（B 单核过）：首页 AI 通用查询的列字典，「金额」列是项目表原始 amount 逐行列出、不求和，字段名就叫预计成交金额口径；展示 / 合计口径走 list_projects 与 query_metric（已接）",
+    "src/lib/agent/query.ts": "不改（B 单审后更正）：这里只是通用查询的列字典（登记原始列「商机金额」「合同金额」，不取数、不求和）；开着「财务管理」时每行的订单金额 / 订单币种 / 金额来源和合计，都在 tools.ts 的 query_records 里按统一取法算（只读创建人的行不给），合计另走 query_metric；所以字典本身不接",
     "src/lib/enterprise/field-perm-table.ts": "不改：字段权限的字段名叫法表，不取数",
     "src/lib/enterprise-import/project-target.ts": "C：导入写入，订单阶段预计成交金额跳过",
     "src/lib/enterprise-import/types.ts": "C：导入类型",

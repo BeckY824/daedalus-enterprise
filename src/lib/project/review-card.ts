@@ -113,7 +113,7 @@ export function 脱敏(文: string, 已知值: readonly string[] = []): string {
 type 记录 = { 号: string; id: string; 行: string };
 
 export type 复盘材料 = {
-  项目: { 名: string; 阶段: string; 节点: string; 结局: string | null; 金额: number | null; 金额来源?: string; 下一步: string | null; 立项: string };
+  项目: { 名: string; 阶段: string; 节点: string; 结局: string | null; 金额: number | null; 金额币种?: string; 金额来源?: string; 下一步: string | null; 立项: string };
   记录们: 记录[];
 };
 
@@ -150,9 +150,9 @@ async function 取已知联系方式(projectId: string, customerId: string, cont
 
 /** 调用方须先通过项目详情权限与 露客户 校验；内部从 FollowUpProject 按项目索引取沟通（避免仅负责项目或跨客户沟通被客户级范围漏掉） */
 /** 开着「财务管理」时，复盘材料里的金额 = 订单展示金额（结算 / 合同 / 预计），并标来源；关着不走这里（仍是项目的预计成交金额） */
-function 展示金额项(p: { amount: number; phase: string; currency?: string } & Partial<带金额的项目>): { 金额: number; 金额来源: string } {
+function 展示金额项(p: { amount: number; phase: string; currency?: string } & Partial<带金额的项目>): { 金额: number; 金额币种: string; 金额来源: string } {
   const 钱 = 订单展示金额含来源({ ...p, phase: p.phase, amount: p.amount, currency: p.currency ?? "" } as 带金额的项目, true);
-  return { 金额: 钱.数, 金额来源: 钱.来源 };
+  return { 金额: 钱.数, 金额币种: 钱.币种, 金额来源: 钱.来源 };
 }
 
 export async function 读复盘材料(projectId: string, 已知值: string[], p: { name: string; phase: string; node: string; result: string | null; amount: number; 创建只读?: boolean; nextStepText: string | null; createdAt: Date } & Partial<带金额的项目>): Promise<复盘材料> {
@@ -197,7 +197,7 @@ export function 提示词(m: 复盘材料): string {
     "你是 CRM 里的销售复盘助手。下面是一个项目从立项到现在的全部记录，请写一张复盘卡，帮销售看清这一单怎么走到这里、卡在哪、下次怎么做得更好。",
     "只依据下面的记录，禁止编造；记录里没有的事不要写。联系方式已被抹掉，不要猜、不要补。",
     ...(p.金额 === null ? ["不要写金额（含报价、合同额、定金等任何钱数）。"] : []),
-    `项目：${p.名}（立项 ${p.立项}）；现在在 ${p.阶段} / ${p.节点}${p.结局 ? `，结局：${p.结局}` : "，进行中"}${p.金额 === null ? "" : `；金额 ${p.金额}${p.金额来源 ? `（${p.金额来源}）` : ""}`}${p.下一步 ? `；下一步：${p.下一步}` : ""}`,
+    `项目：${p.名}（立项 ${p.立项}）；现在在 ${p.阶段} / ${p.节点}${p.结局 ? `，结局：${p.结局}` : "，进行中"}${p.金额 === null ? "" : `；金额 ${p.金额}${p.金额币种 ? ` ${p.金额币种}` : ""}${p.金额来源 ? `（${p.金额来源}）` : ""}`}${p.下一步 ? `；下一步：${p.下一步}` : ""}`,
     "记录（编号 | 内容），编号 N=节点变更、F=沟通、B=卡点：",
     ...(m.记录们.length ? m.记录们.map((r) => `${r.号} | ${r.行}`) : ["（没有记录）"]),
     "",

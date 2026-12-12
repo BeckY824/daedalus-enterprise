@@ -22,6 +22,11 @@ describe("清创建人只读金额", () => {
     expect(清创建人只读金额([行], false)![0]).toEqual(行);
     expect(清创建人只读金额(null, true)).toBeNull();
   });
+  it("结算开着多带的结算金额、币种、状态也不留：整行序列化后找不到尾号", () => {
+    const 带结算 = { ...行, settleAmount: 555551, settleCurrency: "JPY", settleStatus: "已确认" };
+    const [r] = 清创建人只读金额([带结算], true)! as Record<string, unknown>[];
+    expect(JSON.stringify(r)).not.toMatch(/555551|JPY|已确认/);
+  });
 });
 
 describe("客户页接线", () => {
