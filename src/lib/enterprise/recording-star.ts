@@ -266,6 +266,8 @@ export async function 确认提名(me: 人, org: 组织 | null, starId: string, 
 export type 待确认行 = {
   id: string; attachmentId: string; 录音名: string; 提名人: string; 理由: string | null; 提名于: string; 客户: string;
   默认业务线: "内贸" | "外贸" | null; 进度: 进度;
+  /** 我能撤销这条提名（提名人本人或系统管理员，同 撤销提名 的判定）；页面只对能撤销的人显示按钮 */
+  能撤销: boolean;
 };
 
 /** 待确认页签：我提名的 + 我是确认人的，并且看得到那条录音（看不到的不列）；最近的在前，最多 100 条 */
@@ -282,7 +284,7 @@ export async function 查待确认(me: 谁, org: 组织 | null, 可见: 可见�
     const f = await prisma.followUp.findFirst({ where: { id: s.followUpId }, select: { customerId: true } });
     const c = f?.customerId ? await prisma.customer.findUnique({ where: { id: f.customerId }, select: { name: true } }) : null;
     const u = await prisma.user.findUnique({ where: { id: s.nominatorId }, select: { name: true } });
-    出.push({ id: s.id, attachmentId: s.attachmentId, 录音名: 文件名打码(a?.name ?? "录音"), 提名人: u?.name ?? "—", 理由: s.note, 提名于: s.createdAt.toISOString(), 客户: c?.name ?? "—", 默认业务线: await 默认业务线(s.followUpId), 进度: 进 });
+    出.push({ id: s.id, attachmentId: s.attachmentId, 录音名: 文件名打码(a?.name ?? "录音"), 提名人: u?.name ?? "—", 理由: s.note, 提名于: s.createdAt.toISOString(), 客户: c?.name ?? "—", 默认业务线: await 默认业务线(s.followUpId), 进度: 进, 能撤销: s.nominatorId === me.id || 是系统管理员(me, org) });
   }
   return 出;
 }

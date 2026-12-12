@@ -244,7 +244,7 @@
       "src/lib/enterprise/pool-line-guard.ts": "c19065d74fde2e46",
       "src/lib/enterprise/pool-rules.ts": "7dfe47c318dbc4ac",
       "src/lib/enterprise/project-merge-guard.ts": "4a0916ede98b3b04",
-      "src/lib/enterprise/recording-star.ts": "5cf9d32e0e68df91",
+      "src/lib/enterprise/recording-star.ts": "4cd7f9432c4fee7a",
       "src/lib/enterprise/repeat-inquiry-v1-board.ts": "0d9b4014cd3e850d",
       "src/lib/enterprise/repeat-inquiry.ts": "14afe4908a273b71",
       "src/lib/enterprise/reply-overdue.ts": "9314e17dc65f30dd",
