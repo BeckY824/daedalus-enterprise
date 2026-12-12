@@ -22,6 +22,7 @@ import { 超了, 交接沉默筛选天数 } from "@/lib/enterprise/handover-sile
 import { 企业客户级别 } from "@/lib/enterprise/customer-v2";
 import FilterSelect from "@/components/FilterSelect";
 import { 筛人们, 分页 } from "./people-filter";
+import { 汇总待交接, 待交接说 } from "@/lib/enterprise/handover-count";
 
 type 人 = { id: string; name: string };
 
@@ -54,6 +55,8 @@ export default function HandoverView({ 人们, 候选, 平均候选 = {}, 平均
   // 人数降到阈值以下（如交接成功后刷新）条会消失：旧搜索词 / 选中成员一起清掉，免得无处清除
   if (!显示条 && (词 || 成员)) { set词(""); set成员(undefined); }
   // 条不显示时按全部离职成员显示，筛选条件只在条显示时参与计算
+  // 页面自己的待交接合计：和客户页横幅、页头角标同一个口径（handover-count.ts），不随搜索 / 成员筛选变
+  const 合计 = 汇总待交接(人们.map((p) => p.客户.length));
   const 筛后 = 显示条 ? 筛人们(人们, 词, 成员) : 人们;
   const { 本页, 页: 当前页 } = 分页(筛后, 页);
   return (
@@ -64,6 +67,7 @@ export default function HandoverView({ 人们, 候选, 平均候选 = {}, 平均
         subtitle={`已离职成员名下还没交走的${b.customer}${项目模式 ? "和项目" : ""}：${系统管理员 ? "系统管理员看全部" : "你是他们的直属上级"}，给每条选接手人，或一键全部交给一个人；接手人确认后才转过去`}
       />
       {下属.length > 0 && <OffboardReport 下属={下属} />}
+      {合计.客户数 > 0 && <div className="ho-summary" data-testid="handover-summary">{待交接说(合计)}</div>}
       {三态开 && <TriPending 人们={人们} />}
       {显示条 && (
         <div className="ho-bar" data-testid="handover-bar">
@@ -523,7 +527,7 @@ function TriPending({ 人们 }: { 人们: 离职待交接[] }) {
     { title: "原直属上级", dataIndex: "原直属上级", width: "16%", ellipsis: true, render: (v: string | null) => <span title={v ?? undefined} style={省略}>{v ?? 空值符}</span> },
   ];
   return (
-    <Card size="small" className="tri-pending" title={`待交接（${行们.length}）${超期数 ? ` · 超期 ${超期数}` : ""}`}>
+    <Card size="small" className="tri-pending" title={`已标待交接 / 等确认（${行们.length}）${超期数 ? ` · 超期 ${超期数}` : ""}`}>
       <Typography.Paragraph type="secondary" className="tri-pending-p">
         已停用账号名下、到了回收节点被标「待交接」的{b.customer}，和离职交接还在等接手人确认的{b.customer}。挂起超过 15 个工作日或 30 个自然日（哪条先到算哪条）的标红；交给谁在下面各人的卡片里交。
       </Typography.Paragraph>
