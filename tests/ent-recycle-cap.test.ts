@@ -5,7 +5,7 @@
 import { describe, it, expect, beforeEach } from "vitest";
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
-import { setSetting } from "@/lib/settings";
+import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import {
   存回收上限, 读回收上限, 记回收, 撤回收, 回收暂停们, 回收暂停了, 回收暂停问题, 公海自领问题, 解除回收暂停, 月起点, 暂停接收话,
   回收事件key,
@@ -23,7 +23,8 @@ async function 建人(名: string) {
 }
 const 设 = (超时: number | null, 沉睡: number | null, 能自领公海 = true, 现在 = 当时(0)) => 存回收上限({ 超时, 沉睡, 能自领公海 }, 现在);
 
-beforeEach(async () => { await resetDb(); });
+// 清库不清设置缓存：不清的话上一条用例的「启用于」会漏到下一条，真实时刻一过注入的基准日就红
+beforeEach(async () => { await resetDb(); invalidateSettingsCache(); });
 
 describe("设置", () => {
   it("没设 = 不限、不暂停；留空不限；首次存了次数才记启用时刻，之后改上限不动起点", async () => {
