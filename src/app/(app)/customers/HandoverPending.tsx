@@ -9,6 +9,7 @@ import { SchemeAct, SchemeBar, SchemeChip } from "@/components/SchemeC";
 import { LinkPending } from "@/components/NavProgress";
 import InlineConfirm from "@/components/InlineConfirm";
 import { 交接涉及客户总数, 一笔涉及客户数 } from "./handover-total";
+import { 待交接说, type 待交接口径 } from "@/lib/enterprise/handover-count";
 import { 确认交接, 撤回交接, 拒收交接, 改接手人, type 交接行, type 接手名单 } from "./handover-actions";
 
 const 线撤框 = dynamic(() => import("./HandoverLineWithdrawDialog"));
@@ -20,7 +21,9 @@ const 线撤框 = dynamic(() => import("./HandoverLineWithdrawDialog"));
  * 发起人、总管理在「我发起的」里能撤回、改接手人。
  * 没有待确认的交接 = 什么都不显示（不是企业版的页面根本不放这个组件）
  */
-export default function HandoverPending({ 等我确认, 我发起的, 候选 = [], 我 }: {
+export default function HandoverPending({ 等我确认, 我发起的, 候选 = [], 我, 待交接概况 }: {
+  /** 和页头角标、离职交接页同一份口径（lib/enterprise/handover-count.ts）；没有待交接客户（接手人、普通销售）就不给，横幅照旧只写这几笔涉及几位 */
+  待交接概况?: 待交接口径;
   等我确认: 交接行[]; 我发起的: 交接行[];
   /** 改接手人的下拉（X-46 ⑥）：同转让的负责人候选，服务端再挡一遍 */
   候选?: { id: string; name: string }[]; 我?: string;
@@ -122,7 +125,7 @@ export default function HandoverPending({ 等我确认, 我发起的, 候选 = [
   return (
     <div className="cu-ho-wrap" data-testid="cu-handover">
       <SchemeBar kind={待我.length ? "warn" : "info"} label="交接待确认" testid="cu-handover-bar"
-        sub={涉及 > 0 ? `共涉及 ${涉及} 位客户${有离职 ? `（含离职交接 ${离职笔} 笔）` : ""}` : undefined}
+        sub={待交接概况 && 待交接概况.客户数 > 0 ? 待交接说(待交接概况) : 涉及 > 0 ? `共涉及 ${涉及} 位客户${有离职 ? `（含离职交接 ${离职笔} 笔）` : ""}` : undefined}
         actions={<SchemeAct testid="cu-handover-toggle" onClick={() => set面板开((v) => !v)}>{`查看并处理 (${条数}) ${面板开 ? "▴" : "▾"}`}</SchemeAct>}>
         {摘要}
       </SchemeBar>
