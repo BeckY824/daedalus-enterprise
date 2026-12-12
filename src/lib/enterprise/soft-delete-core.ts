@@ -175,9 +175,11 @@ export function 看待确认<T>(fn: () => Promise<T>): Promise<T> {
 export function 在看待确认(): boolean {
   return 看待确认上下文.getStore() === true;
 }
+/** 只有这三种状态的软删是「借的」（项目还没成立 / 没成立）；已同意的项目 = 普通项目，删了就是普通的回收站项目（恢复、满 30 天清理、附件、补培育都照普通的算） */
+const 借的状态 = ["待确认", "已拒绝", "已作废"];
 const 不是借的软删: Record<string, 参数> = {
-  Project: { OR: [{ deletedAt: null }, { shareConfirm: { is: null } }] },
-  FollowUp: { OR: [{ deletedAt: null }, { shareConfirms: { none: {} } }] },
+  Project: { OR: [{ deletedAt: null }, { shareConfirm: { is: null } }, { shareConfirm: { is: { state: { notIn: 借的状态 } } } }] },
+  FollowUp: { OR: [{ deletedAt: null }, { shareConfirms: { none: { state: { in: 借的状态 } } } }] },
 };
 /** lib/team-scope.ts 的扩展在 看已删() 里（不在 看待确认() 里）也调：项目、沟通查询并上「不是待确认借的软删」 */
 export function 去掉待确认(model: string | undefined, operation: string, args: unknown): unknown {

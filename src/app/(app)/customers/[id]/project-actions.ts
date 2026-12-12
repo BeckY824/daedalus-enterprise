@@ -358,14 +358,15 @@ export async function 给客户建项目(输入: 给客户建项目输入): Prom
       await 记沟通编号(tx, f.id, p.id, 跟进.nextStepAt);
       await 记沟通标记(tx, f.id, p.id, "线索", false);
       // 这位可能有更晚的跟进：只往后挪，不往回改
-      if (待.待) await 记待确认(tx, { projectId: p.id, followUpId: f.id, customerId, creatorId: me.id, contactId: 联系人?.id ?? null, 申请于: 待.申请于 });
+      if (待.待) await 记待确认(tx, { projectId: p.id, followUpId: f.id, customerId, creatorId: me.id, contactId: 联系人?.id ?? null, 申请于: 待.申请于, 终止原因: 市场判.判?.原因 ?? null });
       else await 放(() => tx.customer.updateMany({
         where: { id: customerId, OR: [{ lastFollowAt: null }, { lastFollowAt: { lt: 跟进.occurredAt } }] },
         data: { lastFollowAt: 跟进.occurredAt },
       }));
       // 补填旧日期的首条沟通不推进 lastFollowAt，也要清。兼教练在同事的客户下建：不动同事的项目——这位客户不在公海（上面已拦），历史隐藏标记只在公海页起作用，
       // 新建的这一个项目本来就没有标记，所以这条路径不清（同事项目上的标记留给公海 / 领取那几条原有入口清）
-      if (!教练建) await 清历史隐藏标记(tx, customerId);
+      // 待确认期间不清（藏着的项目没算进最近跟进；同意那一笔会清）
+      if (!教练建 && !待.待) await 清历史隐藏标记(tx, customerId);
       const 转 = 现客户 && 转这位
         ? await 看全部(() => 转客户给销售(tx, customerId, 现客户.salesOwnerId, 项目.ownerId, me.id, 指定分配名!))
         : undefined;
@@ -380,7 +381,11 @@ export async function 给客户建项目(输入: 给客户建项目输入): Prom
     if (!建.ok) return { ok: false, error: 建.超 };
     const { projectId, followUpId, 留下, 同事待分配 } = 建.值;
     // 待确认：只记「申请」日志、通知客户负责人，下面建好再分 / 通知 / 起链等都等同意后才有；返回的话让建的人知道要等确认
-    if (待.待) return { ok: true, projectId, 提示: await 申请收尾(me, { projectId, 项目名: 项目.name, customerId, 客户负责人: 待.客户负责人, 申请于: 待.申请于 }), 待确认: true };
+    if (待.待) {
+      // 首条沟通的截图 / 附件：待确认期间也签票（凭票认首条沟通 认得这条藏着的沟通），建的人当场传上去；同意后跟着首条沟通一起出现
+      const 待票 = 输入.要传附件 === true ? { followUpId, 票: await 签首条附件票(me.id, followUpId) } : null;
+      return { ok: true, projectId, 提示: await 申请收尾(me, { projectId, 项目名: 项目.name, customerId, 客户负责人: 待.客户负责人, 申请于: 待.申请于 }), 待确认: true, ...(待票 ? { 附件票: 待票 } : {}) };
+    }
 
     await recordAudit({
       user: me, action: "create", entity: "Project", entityId: projectId,

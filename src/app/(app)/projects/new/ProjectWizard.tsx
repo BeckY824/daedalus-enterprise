@@ -720,6 +720,8 @@ function WizardBody({ users, 要下一步, 企业, 新线索, 弹窗, 开关, �
         // 不然落到这位客户、停在新项目（landed：新项目卡亮 2 秒，原型 cr.submit）；本来就在这位客户页上的换地址不加历史
         if (看不到) return void 去页.push("/customers");
         if (r.转走) return void router.refresh();
+        // 待客户负责人确认的项目藏着、客户页看不到：直接去项目页（那里给建的人看「待某某确认 · 还剩 N 小时」）
+        if (r.待确认) return void 去页.push(`/projects/${encodeURIComponent(r.projectId)}`);
         const 去 = `/customers/${encodeURIComponent(客.id)}?project=${encodeURIComponent(r.projectId)}&landed=1`;
         if (锁客户) 去页.replace(去, { scroll: false });
         else 去页.push(去);

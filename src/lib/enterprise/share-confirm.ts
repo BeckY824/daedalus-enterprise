@@ -1,7 +1,7 @@
 /**
  * 共享确认 · 数据层（1213A-H10，Even E-1136 05 / E-1139 02 / E-1141 2B；设计见 ~/CRM/wt/设计-1213a-share.md）。
  *
- * 在别人负责的客户名下自建项目（客户页「新增项目」、首页 AI 建到已有客户）：项目建出来先「待客户负责人确认」。
+ * 在别人负责的客户名下自建项目（客户页「新增项目」；首页 AI 只认自己负责的客户，触发不了）：项目建出来先「待客户负责人确认」。
  * 待确认期间项目和它的首条沟通都借软删藏起来（deletedAt = 申请那一刻，EntShareConfirm 有一行）：所有查询、统计、计时都看不到，
  * 不算项目数、不进自动分配 / 回收 / 提醒的钟、不更新客户最近跟进。同意 = 清掉这两处 deletedAt；拒绝 / 作废 = 留在软删态。
  * 读写这些行一律包在 看待确认() 里（soft-delete-core.ts）；回收站、历史变更里的「已删项目」看不到它们。
@@ -18,12 +18,17 @@ import { 规则开着 } from "./rules";
 import { 读组织于 } from "./org";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 直属上级of, 离职直属上级, 是系统管理员of, type 组织 } from "./org-core";
+import { 不能当负责人话 } from "./permissions";
 import { 系统管理员们 } from "./tri-state-people";
 import { notify } from "./notify";
 import { 看待确认 } from "./soft-delete-core";
 import { 视图中跳过 } from "./view-as";
 import { 刷新公司自定日 } from "./cn-workday";
-import { 在夜里 } from "./reply-overdue";
+import { 在夜里, 起链话 } from "./reply-overdue";
+import { 项目变了 } from "./assign-write";
+import { 客户存了推项目 } from "@/lib/project/auto-advance";
+import { 市场判定终止 } from "./market-judge-entry";
+import { 判不合格, 市场判定步 } from "./market-judge-core";
 import { 客户状态自动, 跟着项目重算 } from "./cust-status-auto-db";
 import { 显名列, 客户显名 } from "./customer-title";
 import { 记重复标记 } from "./meaningless-dup";
@@ -55,8 +60,27 @@ export function 抄送上级们(org: 组织, 客户负责人: string | null | un
 }
 
 /** 谁能同意 / 拒绝：确认人，和系统管理员（代为共享，E-1136 第 06 条：直属上级不放，负责人停用时才由上级接） */
-export function 能处理(org: 组织, 我: string, 客户负责人: string | null | undefined): boolean {
+export function 能处理(org: 组织, 我: string, 客户负责人: string | null | undefined, 建的人?: string): boolean {
+  // 系统管理员不能批自己建的（客户中途转到他名下的除外：那时他就是客户负责人）
+  if (建的人 && 建的人 === 我 && 客户负责人 !== 我) return false;
   return 确认人们(org, 客户负责人).includes(我) || 是系统管理员of(org, 我);
+}
+
+const 重试记号 = "\u0000重试";
+const 已处理话 = "这条已经处理过了，刷新看看";
+type Tx = Parameters<Parameters<typeof prisma.$transaction>[0]>[0];
+
+/**
+ * 这条待确认还成不成立（同意的事务里、钟上每遍都问）：客户已删（含合并后被并掉的那一位）/ 进了公海 / 建的人已停用或不能再当负责人 = 不成立，回原因话；
+ * 传了 判权限的负责人 且客户负责人在这中间变了 = 回 重试记号（不作废，让点的人刷新再点）。成立 = null
+ */
+async function 不成立原因(db: Tx, org: 组织, 行: { customerId: string; creatorId: string }, 判权限的负责人?: string | null): Promise<string | null> {
+  const 客 = await db.customer.findUnique({ where: { id: 行.customerId }, select: { salesOwnerId: true, deletedAt: true } });
+  if (!客 || 客.deletedAt) return "客户已被删除或并入别的客户";
+  if (await db.customerPool.findUnique({ where: { customerId: 行.customerId }, select: { customerId: true } })) return "客户已进公海（公海客户要先领取才能建项目）";
+  if (!org.成员.has(行.creatorId) || 不能当负责人话(org, 行.creatorId)) return "建的人已停用或不能再当负责人";
+  if (判权限的负责人 !== undefined && 客.salesOwnerId !== 判权限的负责人) return 重试记号;
+  return null;
 }
 
 const 名字们 = async (ids: readonly string[]): Promise<Map<string, string>> =>
@@ -76,12 +100,10 @@ export async function 要待确认(o: {
   return { 待: true, 客户负责人: 客.salesOwnerId, 申请于: o.现在 ?? new Date() };
 }
 
-type Tx = Parameters<Parameters<typeof prisma.$transaction>[0]>[0];
-
 /** 建项目那一笔事务里调（项目、首条沟通已带 deletedAt = 申请于 建好）：记待确认一行 */
-export async function 记待确认(tx: Tx, o: { projectId: string; followUpId: string | null; customerId: string; creatorId: string; contactId: string | null; 申请于: Date }): Promise<void> {
+export async function 记待确认(tx: Tx, o: { projectId: string; followUpId: string | null; customerId: string; creatorId: string; contactId: string | null; 申请于: Date; 终止原因?: string | null }): Promise<void> {
   await 看待确认(() => tx.entShareConfirm.create({
-    data: { projectId: o.projectId, followUpId: o.followUpId, customerId: o.customerId, creatorId: o.creatorId, contactId: o.contactId, state: "待确认", createdAt: o.申请于 },
+    data: { projectId: o.projectId, followUpId: o.followUpId, customerId: o.customerId, creatorId: o.creatorId, contactId: o.contactId, state: "待确认", createdAt: o.申请于, termNote: o.终止原因 ?? null },
   }));
 }
 
@@ -110,45 +132,94 @@ export async function 申请收尾(me: 谁, o: { projectId: string; 项目名: s
 
 const 读行 = (projectId: string) => 看待确认(() => prisma.entShareConfirm.findUnique({
   where: { projectId },
-  select: { id: true, projectId: true, followUpId: true, customerId: true, creatorId: true, contactId: true, state: true, createdAt: true, remindedAt: true, reason: true, project: { select: { name: true } } },
+  select: { id: true, projectId: true, followUpId: true, customerId: true, creatorId: true, contactId: true, state: true, createdAt: true, remindedAt: true, reason: true, termNote: true, project: { select: { name: true } } },
 }));
 
 async function 客户负责人of(customerId: string): Promise<string | null> {
   return (await 看全部(() => prisma.customer.findUnique({ where: { id: customerId }, select: { salesOwnerId: true } })))?.salesOwnerId ?? null;
 }
 
-/** 点同意：项目和首条沟通回到普通未删，客户状态、最近跟进补算；记日志、通知建的人。同一条只能处理一次 */
+type 事务结果 = { 种: "成" } | { 种: "占不到" } | { 种: "重试" } | { 种: "作废"; 原因: string | null };
+
+/** 作废之后的收尾（同意事务里判出不成立、钟上判出不成立 / 满 24 小时共用）：操作日志 + 通知建的人（和别的相关人）；原因 = null 是满 24 小时 */
+async function 作废收尾(行: { projectId: string; creatorId: string; project: { name: string } }, 原因: string | null, 还通知: readonly string[], 不推飞书: boolean): Promise<void> {
+  await recordAudit({
+    user: 系统, action: "share-confirm-expire", entity: "Project", entityId: 行.projectId,
+    summary: 原因 ? `在别人客户下新建的项目「${行.project.name}」不能成立，自动作废。原因：${原因}` : `在别人客户下新建的项目「${行.project.name}」满 24 小时没人确认，自动作废`,
+    detail: { 项目: 行.project.name, ...(原因 ? { 原因 } : {}) },
+  });
+  // 夜里只记站内、不推飞书（提醒的发送走免打扰）
+  await notify([行.creatorId, ...还通知.filter((x) => x !== 行.creatorId)], {
+    kind: 共享确认通知种类, title: 原因 ? `项目「${行.project.name}」已作废：${原因}` : `项目「${行.project.name}」满 24 小时没人确认，已自动作废`, body: "要建的话请换联系人重新建一次。", link: null,
+    key: `share-confirm:expire:${行.projectId}`, 不推飞书,
+  });
+}
+
+/**
+ * 点同意：项目和首条沟通回到普通未删，客户状态、最近跟进补算；记日志、通知建的人。同一条只能处理一次。
+ * 同意的事务里重查：满 24 小时 / 客户已删（含合并被并掉）/ 进了公海 / 建的人已停用 = 不成立，按作废处理（不会生出活项目）。
+ * 成立这一刻 = 项目、首条沟通、建档节点留痕的起算时刻（createdAt / at 都记成同意时刻：首次跟进钟、冷项目、三态、节点停留天数都从这里数；
+ * 申请时刻留在 EntShareConfirm.createdAt，沟通的 occurredAt 不动）
+ */
 export async function 同意(me: 谁, projectId: string, 现在: Date = new Date()): Promise<结果> {
   const 行 = await 读行(projectId);
-  if (!行 || 行.state !== "待确认") return { ok: false, error: "这条已经处理过了，刷新看看" };
+  if (!行 || 行.state !== "待确认") return { ok: false, error: 已处理话 };
   const org = await 读组织于(prisma);
   const 负责人 = await 客户负责人of(行.customerId);
-  if (!能处理(org, me.id, 负责人)) return { ok: false, error: "只有这位客户的负责人（或系统管理员）能确认" };
+  if (!能处理(org, me.id, 负责人, 行.creatorId)) return { ok: false, error: 行.creatorId === me.id ? "不能确认自己建的项目，请客户负责人处理" : "只有这位客户的负责人（或系统管理员）能确认" };
   const 状态开 = await 客户状态自动();
-  const 成 = await 系统写(() => 看全部(() => 看待确认(() => prisma.$transaction(async (tx) => {
+  const 成 = await 系统写(() => 看全部(() => 看待确认(() => prisma.$transaction(async (tx): Promise<事务结果> => {
+    const 满 = 该作废(行.createdAt, 现在);
+    const 不 = 满 ? null : await 不成立原因(tx, org, 行, 负责人);
+    if (不 === 重试记号) return { 种: "重试" };
+    if (满 || 不) {
+      const x = await tx.entShareConfirm.updateMany({ where: { id: 行.id, state: "待确认" }, data: { state: "已作废", decidedAt: 现在, ...(不 ? { reason: 不 } : {}) } });
+      return x.count === 1 ? { 种: "作废", 原因: 不 } : { 种: "占不到" };
+    }
     const 占 = await tx.entShareConfirm.updateMany({ where: { id: 行.id, state: "待确认" }, data: { state: "已同意", decidedAt: 现在, decidedById: me.id } });
-    if (占.count !== 1) return false;
-    await tx.project.updateMany({ where: { id: projectId, deletedAt: { not: null } }, data: { deletedAt: null } });
+    if (占.count !== 1) return { 种: "占不到" };
+    await tx.project.updateMany({ where: { id: projectId, deletedAt: { not: null } }, data: { deletedAt: null, createdAt: 现在 } });
+    await tx.projectNodeLog.updateMany({ where: { projectId }, data: { at: 现在 } });
     if (行.followUpId) {
       const 沟通 = await tx.followUp.findUnique({ where: { id: 行.followUpId }, select: { occurredAt: true } });
-      await tx.followUp.updateMany({ where: { id: 行.followUpId, deletedAt: { not: null } }, data: { deletedAt: null } });
+      await tx.followUp.updateMany({ where: { id: 行.followUpId, deletedAt: { not: null } }, data: { deletedAt: null, createdAt: 现在 } });
       // 申请那一刻首条沟通是藏着的，查不到、没判重复 / 无效标记：成立这一刻补判一次
       await 记重复标记(tx, 行.followUpId);
       if (沟通) await tx.customer.updateMany({ where: { id: 行.customerId, OR: [{ lastFollowAt: null }, { lastFollowAt: { lt: 沟通.occurredAt } }] }, data: { lastFollowAt: 沟通.occurredAt } });
     }
     await 清历史隐藏标记(tx, 行.customerId); // 同建项目那一笔：补了最近跟进，历史隐藏标记跟着清
+    // 1213A-B4：客户分配方式跟项目走。申请那一刻项目藏着、算不到，要在清掉 deletedAt 之后补调
+    await 项目变了(tx, [行.customerId]);
     await 跟着项目重算(tx, 状态开, [行.customerId]);
-    return true;
-  }, { maxWait: 15_000, timeout: 20_000 }))));
-  if (!成) return { ok: false, error: "这条已经处理过了，刷新看看" };
-  // 申请那一刻没做的建项目收尾，成立这一刻补：流转线、客户三态的钟（都出错不连累已成立的项目）
+    return { 种: "成" };
+  }, { maxWait: 15_000, timeout: 20_000 })))));
+  if (成.种 === "重试") return { ok: false, error: "这位客户的负责人刚换了，刷新后再点" };
+  if (成.种 === "占不到") return { ok: false, error: 已处理话 };
+  if (成.种 === "作废") {
+    await 作废收尾(行, 成.原因, 确认人们(org, 负责人), false);
+    return { ok: false, error: 成.原因 ? `这个项目不能成立，已作废：${成.原因}` : "已满 24 小时，这个项目已自动作废，请让建的人换联系人重新建" };
+  }
+  // 申请那一刻没做的建项目收尾，成立这一刻补：流转线、客户三态的钟、节点必填自动推进、市场判定「不合格 + 终止」（都出错不连累已成立的项目）
   await 新建后定线(projectId, 行.creatorId).catch(() => {});
   await 存沟通后重算三态(行.customerId).catch(() => {});
+  const 创建人 = await 看全部(() => prisma.user.findUnique({ where: { id: 行.creatorId }, select: { id: true, name: true, role: true } })).catch(() => null);
+  let 终止话: string | null = null;
+  if (创建人) {
+    await 看全部(() => 客户存了推项目(创建人, 行.customerId, { 新建的: projectId })).catch(() => []);
+    const 判 = await 看全部(() => prisma.entLeadVerifyLog.findFirst({ where: { projectId, step: 市场判定步 }, select: { verdict: true, reason: true } })).catch(() => null);
+    if (判 && 判.verdict === 判不合格 && 判.reason === "终止") {
+      终止话 = await 看全部(() => 市场判定终止(创建人, { 结论: 判不合格, 去向: "终止", 原因: 行.termNote }, projectId)).catch(() => null);
+    }
+  }
+  const 起话 = await 起链话([projectId], 现在).catch(() => null);
   await recordAudit({
     user: me, action: "share-confirm-approve", entity: "Project", entityId: projectId,
     summary: `同意在别人客户下新建的项目「${行.project.name}」，项目正式成立`, detail: { 项目: 行.project.name },
   });
-  await notify([行.creatorId], { kind: 共享确认通知种类, title: `你建的项目「${行.project.name}」已被确认，正式成立`, link: 链接(projectId), key: `share-confirm:ok:${projectId}` });
+  await notify([行.creatorId], {
+    kind: 共享确认通知种类, title: `你建的项目「${行.project.name}」已被确认，正式成立`,
+    ...([起话, 终止话].filter(Boolean).length ? { body: [起话, 终止话].filter(Boolean).join("；") } : {}), link: 链接(projectId), key: `share-confirm:ok:${projectId}`,
+  });
   return { ok: true };
 }
 
@@ -158,12 +229,12 @@ export async function 拒绝(me: 谁, projectId: string, 理由: string, 现在:
   if (!话) return { ok: false, error: 拒绝要写理由话 };
   if ([...话].length > 理由最长) return { ok: false, error: `理由最多 ${理由最长} 个字` };
   const 行 = await 读行(projectId);
-  if (!行 || 行.state !== "待确认") return { ok: false, error: "这条已经处理过了，刷新看看" };
+  if (!行 || 行.state !== "待确认") return { ok: false, error: 已处理话 };
   const org = await 读组织于(prisma);
   const 负责人 = await 客户负责人of(行.customerId);
-  if (!能处理(org, me.id, 负责人)) return { ok: false, error: "只有这位客户的负责人（或系统管理员）能确认" };
+  if (!能处理(org, me.id, 负责人, 行.creatorId)) return { ok: false, error: 行.creatorId === me.id ? "不能确认自己建的项目，请客户负责人处理" : "只有这位客户的负责人（或系统管理员）能确认" };
   const 成 = await 系统写(() => 看全部(() => 看待确认(() => prisma.entShareConfirm.updateMany({ where: { id: 行.id, state: "待确认" }, data: { state: "已拒绝", decidedAt: 现在, decidedById: me.id, reason: 话 } })))).then((r) => r.count === 1);
-  if (!成) return { ok: false, error: "这条已经处理过了，刷新看看" };
+  if (!成) return { ok: false, error: 已处理话 };
   await recordAudit({
     user: me, action: "share-confirm-reject", entity: "Project", entityId: projectId,
     summary: `拒绝在别人客户下新建的项目「${行.project.name}」，项目作废。理由：${话}`, detail: { 项目: 行.project.name, 理由: 话 },
@@ -195,19 +266,13 @@ export async function 钟上共享确认(现在: Date = new Date()): Promise<钟
       try {
         const 负责人 = await 客户负责人of(行.customerId);
         const 确认们 = 确认人们(org, 负责人);
-        if (该作废(行.createdAt, 现在)) {
-          const 占 = await 系统写(() => 看全部(() => 看待确认(() => prisma.entShareConfirm.updateMany({ where: { id: 行.id, state: "待确认" }, data: { state: "已作废", decidedAt: 现在 } }))));
+        // 客户已删 / 已并走 / 进了公海、建的人已停用：不成立，直接作废并通知建的人（写明原因）；满 24 小时的也作废
+        const 不 = await 看全部(() => 看待确认(() => 不成立原因(prisma as unknown as Tx, org, 行)));
+        if (不 || 该作废(行.createdAt, 现在)) {
+          const 占 = await 系统写(() => 看全部(() => 看待确认(() => prisma.entShareConfirm.updateMany({ where: { id: 行.id, state: "待确认" }, data: { state: "已作废", decidedAt: 现在, ...(不 ? { reason: 不 } : {}) } }))));
           if (占.count !== 1) continue;
           明细.作废++;
-          await recordAudit({
-            user: 系统, action: "share-confirm-expire", entity: "Project", entityId: 行.projectId,
-            summary: `在别人客户下新建的项目「${行.project.name}」满 24 小时没人确认，自动作废`, detail: { 项目: 行.project.name },
-          });
-          // 夜里只记站内、不推飞书（提醒的发送走免打扰）
-          await notify([行.creatorId, ...确认们], {
-            kind: 共享确认通知种类, title: `项目「${行.project.name}」满 24 小时没人确认，已自动作废`, body: "要建的话请换联系人重新建一次。", link: null,
-            key: `share-confirm:expire:${行.projectId}`, 不推飞书: 夜里,
-          });
+          await 作废收尾(行, 不, 不 ? [] : 确认们, 夜里);
           continue;
         }
         if (!该提醒(行.createdAt, 行.remindedAt, 现在)) continue;
@@ -231,35 +296,43 @@ export async function 钟上共享确认(现在: Date = new Date()): Promise<钟
   return 明细;
 }
 
-async function 行转界面(行们: readonly { projectId: string; customerId: string; creatorId: string; state: string; createdAt: Date; reason: string | null; project: { name: string } }[], org: 组织, 现在: Date): Promise<待确认行[]> {
+async function 行转界面(行们: readonly { projectId: string; customerId: string; creatorId: string; contactId: string | null; state: string; createdAt: Date; reason: string | null; project: { name: string } }[], org: 组织, 现在: Date): Promise<待确认行[]> {
   if (!行们.length) return [];
   const 客们 = new Map((await 看全部(() => 分段查([...new Set(行们.map((r) => r.customerId))], (段) => prisma.customer.findMany({ where: { id: { in: 段 } }, select: { ...显名列, salesOwnerId: true } })))).map((c) => [c.id, c]));
   const 人 = await 名字们(行们.flatMap((r) => [r.creatorId, ...确认人们(org, 客们.get(r.customerId)?.salesOwnerId)]));
+  // 确认条写明用的是哪位联系人（同意 = 共享这位联系人，负责人要看得见才好判断）；联系人本来就是他客户的，不算泄露
+  const 联系人们 = new Map((await 看全部(() => 分段查([...new Set(行们.flatMap((r) => (r.contactId ? [r.contactId] : [])))], (段) => prisma.contact.findMany({ where: { id: { in: 段 } }, select: { id: true, name: true } })))).map((c) => [c.id, c.name]));
   return 行们.map((r) => {
     const 客 = 客们.get(r.customerId);
     const 确认们 = 确认人们(org, 客?.salesOwnerId);
     return {
       projectId: r.projectId, 项目名: r.project.name, 客户id: r.customerId, 客户名: 客 ? 客户显名(客) : "客户", 建的人id: r.creatorId, 建的人名: 人.get(r.creatorId) ?? "同事",
       确认人名: 确认们.map((x) => 人.get(x) ?? 负责人叫法).join("、") || 负责人叫法, 申请于: r.createdAt.toISOString(), 剩余: 剩余话(r.createdAt, 现在), 状态: r.state as 状态, 拒绝理由: r.reason,
+      联系人名: r.contactId ? 联系人们.get(r.contactId) ?? null : null,
     };
   });
 }
 
-/** 首页待办：确认人是我的、还待确认的（只查本人，一批判）。开关关着照给（已有的要走完）；没有 = 空数组 */
+/**
+ * 首页待办：确认人是我的、还待确认的。先按客户负责人筛（确认人是我 = 客户负责人是我，或负责人已停用而我是接手的上级 / 系统管理员），再取，积压多也不漏新的。
+ * 开关关着照给（已有的要走完）；没有 = 空数组
+ */
 export async function 我要处理的待确认(me: 谁, 现在: Date = new Date()): Promise<待确认行[]> {
-  const 行们 = await 看待确认(() => prisma.entShareConfirm.findMany({
-    where: { state: "待确认" }, orderBy: { createdAt: "asc" }, take: 200,
-    select: { projectId: true, customerId: true, creatorId: true, state: true, createdAt: true, reason: true, project: { select: { name: true } } },
-  }));
-  if (!行们.length) return [];
+  const 全部待 = await 看待确认(() => prisma.entShareConfirm.findMany({ where: { state: "待确认" }, select: { projectId: true, customerId: true } }));
+  if (!全部待.length) return [];
   const org = await 读组织于(prisma);
-  const 负责人们 = new Map((await 看全部(() => 分段查([...new Set(行们.map((r) => r.customerId))], (段) => prisma.customer.findMany({ where: { id: { in: 段 } }, select: { id: true, salesOwnerId: true } })))).map((c) => [c.id, c.salesOwnerId]));
-  const 我的 = 行们.filter((r) => 确认人们(org, 负责人们.get(r.customerId)).includes(me.id));
-  return 行转界面(我的, org, 现在);
+  const 负责人们 = new Map((await 看全部(() => 分段查([...new Set(全部待.map((r) => r.customerId))], (段) => prisma.customer.findMany({ where: { id: { in: 段 } }, select: { id: true, salesOwnerId: true } })))).map((c) => [c.id, c.salesOwnerId]));
+  const 我的 = 全部待.filter((r) => 确认人们(org, 负责人们.get(r.customerId)).includes(me.id)).map((r) => r.projectId);
+  if (!我的.length) return [];
+  const 行们 = await 看待确认(() => 分段查(我的, (段) => prisma.entShareConfirm.findMany({
+    where: { state: "待确认", projectId: { in: 段 } }, orderBy: { createdAt: "asc" },
+    select: { projectId: true, customerId: true, creatorId: true, contactId: true, state: true, createdAt: true, reason: true, project: { select: { name: true } } },
+  })));
+  return 行转界面(行们.sort((x, y) => x.createdAt.getTime() - y.createdAt.getTime()).slice(0, 200), org, 现在);
 }
 
 /**
- * 项目页精简页：这个项目是待确认 / 刚被拒绝 / 作废的，且我是建的人、确认人或系统管理员 → 给页面要画的那一条（含我能不能点同意 / 拒绝）。
+ * 项目页精简页：这个项目是待确认 / 刚被拒绝 / 作废的，且我是建的人、确认人、系统管理员、或被抄送的客户负责人的直属上级 → 给页面要画的那一条（含我能不能点同意 / 拒绝；直属上级只看、没有按钮）。
  * 不是这些人、没有这一行 = null（页面照旧「找不到」）。项目已同意 = null（走普通项目页）
  */
 export async function 项目待确认页(me: 谁, projectId: string, 现在: Date = new Date()): Promise<{ 行: 待确认行; 能处理: boolean } | null> {
@@ -267,8 +340,10 @@ export async function 项目待确认页(me: 谁, projectId: string, 现在: Dat
   if (!r || r.state === "已同意") return null;
   const org = await 读组织于(prisma);
   const 负责人 = await 客户负责人of(r.customerId);
-  const 可处理 = 能处理(org, me.id, 负责人);
-  if (r.creatorId !== me.id && !可处理) return null;
-  const [行] = await 行转界面([{ ...r, reason: r.reason }], org, 现在);
+  const 可处理 = 能处理(org, me.id, 负责人, r.creatorId);
+  const 确认们 = 确认人们(org, 负责人);
+  const 能看 = r.creatorId === me.id || 可处理 || 确认们.includes(me.id) || 抄送上级们(org, 负责人, 确认们).includes(me.id);
+  if (!能看) return null;
+  const [行] = await 行转界面([r], org, 现在);
   return { 行, 能处理: 可处理 && r.state === "待确认" };
 }

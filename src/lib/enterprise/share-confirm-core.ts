@@ -61,5 +61,5 @@ export const 负责人叫法 = "客户负责人";
 /** 一条待确认（首页待办、项目页精简页用） */
 export type 待确认行 = {
   projectId: string; 项目名: string; 客户id: string; 客户名: string; 建的人id: string; 建的人名: string; 确认人名: string;
-  申请于: string; 剩余: string; 状态: 状态; 拒绝理由: string | null;
+  申请于: string; 剩余: string; 状态: 状态; 拒绝理由: string | null; 联系人名: string | null;
 };

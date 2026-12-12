@@ -3056,7 +3056,11 @@ model EntShareConfirm {
   decidedAt  DateTime?
   decidedById String?
   reason     String?
+  /// 市场判定「不合格 + 终止」时的终止原因（建项目那一刻记下，同意后调 市场判定终止 用；别的情况为空）
+  termNote   String?
 
   @@index([state, createdAt])
   @@index([customerId])
+  /// 删沟通时外键（置空）要按它扫这张表
+  @@index([followUpId])
 }

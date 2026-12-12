@@ -13,9 +13,11 @@ CREATE TABLE IF NOT EXISTS "EntShareConfirm" (
     "decidedAt" DATETIME,
     "decidedById" TEXT,
     "reason" TEXT,
+    "termNote" TEXT,
     CONSTRAINT "EntShareConfirm_projectId_fkey" FOREIGN KEY ("projectId") REFERENCES "Project" ("id") ON DELETE CASCADE ON UPDATE CASCADE,
     CONSTRAINT "EntShareConfirm_followUpId_fkey" FOREIGN KEY ("followUpId") REFERENCES "FollowUp" ("id") ON DELETE SET NULL ON UPDATE CASCADE
 );
 CREATE UNIQUE INDEX IF NOT EXISTS "EntShareConfirm_projectId_key" ON "EntShareConfirm"("projectId");
 CREATE INDEX IF NOT EXISTS "EntShareConfirm_state_createdAt_idx" ON "EntShareConfirm"("state", "createdAt");
 CREATE INDEX IF NOT EXISTS "EntShareConfirm_customerId_idx" ON "EntShareConfirm"("customerId");
+CREATE INDEX IF NOT EXISTS "EntShareConfirm_followUpId_idx" ON "EntShareConfirm"("followUpId");

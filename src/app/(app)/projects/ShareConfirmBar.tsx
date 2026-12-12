@@ -41,7 +41,7 @@ export default function ShareConfirmBar({ 行, 能处理, 处理后 }: { 行: �
     return <SchemeBar kind="err" label="已拒绝" testid="share-confirm-bar" sub={行.拒绝理由 ? `理由：${行.拒绝理由}` : undefined}>项目「{行.项目名}」被拒绝作废，要换联系人重新建</SchemeBar>;
   }
   if (行.状态 === "已作废") {
-    return <SchemeBar kind="idle" label="已作废" testid="share-confirm-bar">项目「{行.项目名}」满 24 小时没人确认，已自动作废，要建请重新建</SchemeBar>;
+    return <SchemeBar kind="idle" label="已作废" testid="share-confirm-bar">项目「{行.项目名}」{行.拒绝理由 ? `已作废：${行.拒绝理由}` : "满 24 小时没人确认，已自动作废"}，要建请重新建</SchemeBar>;
   }
   if (!能处理) {
     return <SchemeBar kind="warn" label="待确认" testid="share-confirm-bar" sub={行.剩余}>待 {行.确认人名} 确认后「{行.项目名}」才正式成立</SchemeBar>;
@@ -55,7 +55,7 @@ export default function ShareConfirmBar({ 行, 能处理, 处理后 }: { 行: �
           <SchemeAct onClick={() => { set错(null); set拒开(true); }} disabled={忙} testid="share-confirm-no">拒绝</SchemeAct>
         </>}
       >
-        {行.建的人名} 想在你的客户「{行.客户名}」下建项目「{行.项目名}」
+        {行.建的人名} 想在你的客户「{行.客户名}」下建项目「{行.项目名}」{行.联系人名 ? `（用的联系人：${行.联系人名}）` : ""}
       </SchemeBar>
       {错 && !拒开 ? <div className="sc-bar-sub" role="alert" data-testid="share-confirm-err">{错}</div> : null}
       <Modal

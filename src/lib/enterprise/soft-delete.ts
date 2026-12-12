@@ -21,7 +21,7 @@ import { 系统 } from "../project/timeout";
 import { 企业版 } from "./switch";
 import { 权限组织 } from "./org";
 import { 能删除, 能删一些, 能真删, 能恢复 } from "./permissions";
-import { 看已删, 回收站保留天数, 客户连带, type 软删表名 } from "./soft-delete-core";
+import { 看已删, 看待确认, 回收站保留天数, 客户连带, type 软删表名 } from "./soft-delete-core";
 import { 客户状态自动, 跟着项目重算 } from "./cust-status-auto-db";
 import { 项目变了 } from "./assign-write";
 import { 卡点脱离沟通 } from "../project/blocker";
@@ -403,6 +403,14 @@ export async function 清过期(现在: Date = new Date()): Promise<Record<软�
     // 到期的联系人先摘号（审核 11-18 P1-4，同 彻底删除）
     for (const 段 of 切((await tx.contact.findMany({ where: { deletedAt: { lt: 线 } }, select: { id: true } })).map((c) => c.id))) await 摘联系人号(tx, 段);
     for (const t of ["Contact", "Project"] as const) 数[t] = (await 表(tx, t).deleteMany({ where: { deletedAt: { lt: 线 } } })).count;
+    // 共享确认：已拒绝 / 已作废的项目和它的首条沟通是借软删藏着的（回收站里看不到、上面的清理也扫不到），处理满 30 天一并真删（EntShareConfirm 随项目级联）
+    const 没成立 = await 看待确认(() => tx.entShareConfirm.findMany({ where: { state: { in: ["已拒绝", "已作废"] }, decidedAt: { lt: 线 } }, select: { projectId: true, followUpId: true } }));
+    const 没成立沟通 = 没成立.flatMap((r) => (r.followUpId ? [r.followUpId] : []));
+    for (const 段 of 切(没成立沟通)) {
+      const 留段 = new Set(await 卡点脱离沟通(tx, 段));
+      数.FollowUp += (await 看待确认(() => tx.followUp.deleteMany({ where: { id: { in: 段.filter((id) => !留段.has(id)) } } }))).count;
+    }
+    for (const 段 of 切(没成立.map((r) => r.projectId))) 数.Project += (await 看待确认(() => tx.project.deleteMany({ where: { id: { in: 段 } } }))).count;
     const 客户 = (await tx.customer.findMany({ where: { deletedAt: { lt: 线 } }, select: { id: true } })).map((c) => c.id);
     for (const 段 of 切(客户)) {
       await 线索退回(tx, 段);
