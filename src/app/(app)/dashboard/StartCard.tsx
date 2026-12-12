@@ -23,7 +23,9 @@ import { 外贸精简 } from "@/lib/business-config";
 /** 没设自定产品名（CRM_PRODUCT_NAME）时「欢迎使用 …」里的名字；企业版首页的欢迎语也用它 */
 export const 默认产品名 = "Daedalus CRM";
 
-export default function StartCard({ 自己服务器 = false, 去导入 = false, 企业版 = false, 产品名 = 默认产品名 }: {
+export default function StartCard({ 自己服务器 = false, 去导入 = false, 企业版 = false, 产品名 = 默认产品名, 能新建 = true }: {
+  /** 能不能新建客户 / 项目（服务端 能新建，1212A-71；不能的不摆「手动录一位」「新建项目」） */
+  能新建?: boolean;
   /**
    * 跑在客户自己部署的服务器上（企业版私有部署、自部署的网页版，2026-10-25）：
    * 第三句不能再说「数据只在你的电脑上」「账号用来记 AI 次数和团队版同步」——
@@ -65,7 +67,7 @@ export default function StartCard({ 自己服务器 = false, 去导入 = false, 
   */
   const 步骤 = [`粘一段聊天，切成${b.customer}`, "问一句进展", "让它记一笔"];
 
-  if (企业版) return <企业版开始 b={b} 管理员={去导入} 产品名={产品名} 去={(u) => router.push(u)} />;
+  if (企业版) return <企业版开始 b={b} 管理员={去导入} 能新建={能新建} 产品名={产品名} 去={(u) => router.push(u)} />;
 
   return (
     <>
@@ -144,9 +146,11 @@ export default function StartCard({ 自己服务器 = false, 去导入 = false, 
           >
             粘一段聊天
           </Button>
-          <Button icon={<PlusOutlined />} onClick={() => router.push("/customers?new=1")}>
-            手动录一位
-          </Button>
+          {能新建 && (
+            <Button icon={<PlusOutlined />} onClick={() => router.push("/customers?new=1")}>
+              手动录一位
+            </Button>
+          )}
         </div>
         {能灌演示 && <p className="start-note">不会覆盖已有业务数据</p>}
       </div>
@@ -155,7 +159,7 @@ export default function StartCard({ 自己服务器 = false, 去导入 = false, 
 }
 
 /** 企业版空库首页：项目从建档到推进一条线，不提演示数据和粘聊天（验收 #8） */
-function 企业版开始({ b, 管理员, 产品名, 去 }: { b: ReturnType<typeof useBusiness>; 管理员: boolean; 产品名: string; 去: (url: string) => void }) {
+function 企业版开始({ b, 管理员, 能新建, 产品名, 去 }: { b: ReturnType<typeof useBusiness>; 管理员: boolean; 能新建: boolean; 产品名: string; 去: (url: string) => void }) {
   const 步骤 = 管理员 ? [`导入${b.customer}数据`, "建组织和成员", "设好项目规则"] : ["新建第一个项目", "记一次沟通", "按进程往前推"];
   return (
     <>
@@ -199,9 +203,11 @@ function 企业版开始({ b, 管理员, 产品名, 去 }: { b: ReturnType<typeo
               </Button>
             </>
           ) : (
-            <Button type="primary" icon={<PlusOutlined />} onClick={() => 去("/projects?new=1")}>
-              新建项目
-            </Button>
+            能新建 && (
+              <Button type="primary" icon={<PlusOutlined />} onClick={() => 去("/projects?new=1")}>
+                新建项目
+              </Button>
+            )
           )}
         </div>
       </div>
