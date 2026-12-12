@@ -95,6 +95,15 @@ export function 渠道不进分组统计(c: { main?: { category: string | null }
   return 是历史渠道(c?.main?.category);
 }
 
+/**
+ * 子渠道名「历史（未分店）」（E-1239 / E-1243）：库里形如「淘宝|历史（未分店）」，只在低效渠道预警里排除（名单和「全员平均」两边都去掉），
+ * 总数、漏斗、TOP5、首页 AI 照算。判定只认拆出来的子渠道名（括号全 / 半角都认），主渠道名叫这个不算。和「历史渠道」主渠道分类是两回事
+ */
+export const 历史未分店子渠道名 = "历史（未分店）";
+export function 是历史未分店(全称: string | null | undefined): boolean {
+  return 拆主子(全称 ?? "").子.replace(/\(/g, "（").replace(/\)/g, "）").replace(/\s+/g, "") === 历史未分店子渠道名;
+}
+
 /** 新数据选了历史渠道时的报错（表单、导入、服务端同一句） */
 export function 历史渠道报错(全称: string): string {
   return `「${全称}」是历史渠道，只承载历史客户，新数据不能选`;

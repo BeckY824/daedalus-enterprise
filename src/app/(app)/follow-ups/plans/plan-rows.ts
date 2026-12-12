@@ -1,6 +1,7 @@
 "use server";
 
-import { prisma } from "@/lib/prisma";
+import { prisma, defaultClient } from "@/lib/prisma";
+import { 组员只看自己条件 } from "@/lib/team-scope";
 import { requireUser } from "@/lib/auth";
 import { 取详情 } from "@/lib/plans-page";
 import { 带回访去处 } from "@/lib/project/after-sale-plan-link";
@@ -16,7 +17,7 @@ export async function 补计划详情(keys: string[]) {
   if (!Array.isArray(keys) || keys.length > 500 || !keys.every((k) => typeof k === "string" && /^(plan|task):[\w-]+$/.test(k))) {
     return { plans: [], tasks: [] };
   }
-  const r = await 取详情(prisma, keys);
+  const r = await 取详情(prisma, keys, undefined, await 组员只看自己条件(defaultClient));
   // 回访计划的去处同整页（E-283 第 3 条）
   return { ...r, plans: await 带回访去处(me, r.plans) };
 }

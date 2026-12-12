@@ -19,6 +19,7 @@
  * ENT_DINGTALK_APP_KEY / ENT_DINGTALK_APP_SECRET）。状态和对照表存 Setting `entOrgSync.<来源>`。
  * 企业版开关关着时什么都不做。
  */
+import { 记新成员待提示 } from "./receive-self";
 import { prisma } from "@/lib/prisma";
 import { encryptSecret, getSetting, invalidateSettingsCache, maskSecret } from "@/lib/settings";
 import { recordAudit, type Actor } from "@/lib/audit";
@@ -325,6 +326,7 @@ async function 记名的人(id: string | null): Promise<Actor | null> {
 async function 写进去(源: 通讯录来源, s: 通讯录设置, 本: 通讯录, 现在: Date, 变动: Map<string, 关键名变动> = new Map()): Promise<通讯录一次结果> {
   const 名 = 通讯录来源名[源];
   const 报告: string[] = [];
+  const 新账号们: string[] = []; // 本次新建的账号：事务后记「周末假日接收」待提示（E-1240）
   return prisma.$transaction(
     async (tx) => {
       const 有: 现有 = {
@@ -475,6 +477,7 @@ async function 写进去(源: 通讯录来源, s: 通讯录设置, 本: 通讯�
         const n = p.新建!;
         const u = await tx.user.create({ data: { email: n.email, name: n.name, title: n.title, role: "SALES", password: 不能登录, guideSeen: true } });
         p.userId = u.id;
+        新账号们.push(u.id);
         职位给过[u.id] = n.title;
         人对照[p.外部ID] = u.id;
         用户有.set(u.id, { id: u.id, email: u.email, name: u.name, role: u.role, active: true, feishuOpenId: null, password: u.password, title: u.title });
@@ -591,7 +594,10 @@ async function 写进去(源: 通讯录来源, s: 通讯录设置, 本: 通讯�
       return { 结果, 话, 报告 };
     },
     { timeout: 120_000, maxWait: 10_000 },
-  ).finally(() => invalidateSettingsCache());
+  ).then(async (r) => {
+    for (const id of 新账号们) await 记新成员待提示(id);
+    return r;
+  }).finally(() => invalidateSettingsCache());
 }
 
 /* ───────────────────────── 定时 ───────────────────────── */

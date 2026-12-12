@@ -34,7 +34,7 @@ import {
   看板一屏, 看板各档 as 层看板各档, 看板底数 as 层看板底数,
 } from "../review/metrics";
 import type { 阶段字典 } from "../project/stage-dict";
-import { 渠道启用, 主渠道显示名, type 主渠道行 } from "./channel-main-core";
+import { 渠道启用, 主渠道显示名, 是历史未分店, type 主渠道行 } from "./channel-main-core";
 
 export const 周期们 = ["本月", "本季", "全部"] as const;
 export type 周期 = (typeof 周期们)[number];
@@ -220,7 +220,7 @@ export function 判够(已判定数: number, 线索: number): boolean {
 export const 低效预警: (渠道们: 看板渠道[], 底: Record<string, 渠道期数>, 全员: { 有效率: number | null; 转商机: number | null }, 分母: "总线索" | "有效线索") => 预警[] = 层低效预警;
 
 /** 看板这一屏的数：渠道们 = 列表筛出来的那批（同顺序），底 = 选中周期那一份 */
-export const 算看板: (渠道们: 看板渠道[], 底: Record<string, 渠道期数>, 筛了负责人: boolean) => 看板 = 看板一屏;
+export const 算看板: (渠道们: 看板渠道[], 底: Record<string, 渠道期数>, 筛了负责人: boolean, 预警底?: Record<string, 渠道期数>) => 看板 = 看板一屏;
 
 /**
  * 漏斗柱宽类（总第 2 份 2-一-2b / T-0240）：值是 0 的层柱宽严格为 0（不画最小可见的实心胶囊）；
@@ -237,6 +237,8 @@ export type 主看板 = {
   /** 一个主渠道一行：id = 主渠道 id（没补挂主渠道的老渠道 =「名:主渠道名」，同 按主渠道汇总 的行键） */
   渠道们: 看板渠道[];
   底数: 看板底数;
+  /** 只给低效预警用的底数（E-1239 / E-1243）：并成主渠道之前先剔掉「历史（未分店）」子渠道；别的统计都用 底数 */
+  预警底数: 看板底数;
   /** 主渠道行键 → 它名下进了看板的子渠道 id（点开漏斗 / 榜链接带这批） */
   子们: Map<string, string[]>;
   /** 主渠道行键 → 名下投入数为 0 的第一个子渠道（「去补录」只能落到具体子渠道上） */
@@ -268,6 +270,7 @@ export function 合并期数(们: 渠道期数[]): 渠道期数 {
  */
 export function 按主渠道算看板(渠道们: readonly 看板子渠道[], 底数: 看板底数, 主渠道们: readonly 主渠道行[]): 主看板 {
   const 主表 = new Map(主渠道们.map((m) => [m.id, m]));
+  const 历史子 = new Set(渠道们.filter((r) => 是历史未分店(r.name)).map((r) => r.id));
   const 组 = new Map<string, { 名: string; 属性: string | null; 负责人: string; 投入数: number; 子: string[]; 首个未录?: string }>();
   for (const r of 渠道们) {
     const m = r.mainId ? 主表.get(r.mainId) : undefined;
@@ -284,9 +287,15 @@ export function 按主渠道算看板(渠道们: readonly 看板子渠道[], 底
     for (const [键, g] of 组) 出[键] = 合并期数(g.子.map((id) => 底?.[id]).filter((x): x is 渠道期数 => Boolean(x)));
     return 出;
   };
+  const 并预警 = (底: Record<string, 渠道期数> | undefined): Record<string, 渠道期数> => {
+    const 出: Record<string, 渠道期数> = {};
+    for (const [键, g] of 组) 出[键] = 合并期数(g.子.filter((id) => !历史子.has(id)).map((id) => 底?.[id]).filter((x): x is 渠道期数 => Boolean(x)));
+    return 出;
+  };
+  const 预警底数: 看板底数 = { 本月: 并预警(底数.本月), 本季: 并预警(底数.本季), 全部: 并预警(底数.全部), ...(底数.自定义 ? { 自定义: 并预警(底数.自定义) } : {}), ...(底数.市场判定开 !== undefined ? { 市场判定开: 底数.市场判定开 } : {}) };
   const 新: 看板底数 = { 本月: 并(底数.本月), 本季: 并(底数.本季), 全部: 并(底数.全部), ...(底数.自定义 ? { 自定义: 并(底数.自定义) } : {}), ...(底数.市场判定开 !== undefined ? { 市场判定开: 底数.市场判定开 } : {}) };
   return {
-    渠道们: 主渠道们出, 底数: 新,
+    渠道们: 主渠道们出, 底数: 新, 预警底数,
     子们: new Map([...组].map(([k, g]) => [k, g.子])),
     首个未录: new Map([...组].flatMap(([k, g]) => (g.首个未录 ? [[k, g.首个未录] as [string, string]] : []))),
   };

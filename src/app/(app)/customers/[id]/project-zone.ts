@@ -44,6 +44,9 @@ export async function 客户页项目列表(me: SessionUser, customerId: string)
   return 回避.size ? 行.filter((p) => !回避.has(p.id)) : 行;
 }
 
+/** 结算相关的钱数列名（行里带着就一并清）：已开票金额、底价（两种写法） */
+const 结算钱数列们 = ["invoicedAmount", "basePrice", "settleBasePrice", "项目底价", "结算底价"] as const;
+
 /**
  * 客户页传给浏览器的项目行（page.tsx 的 项目们）逐项目清金额：不在「我能看」集合里的行，预计成交金额、合同金额各带币种全清。界面不显示不等于没有——页面数据（RSC payload）里照样带着。
  * 可看ids 用项目区页签那份（读项目区 里 能看的项目 已排除「只因是创建人才看得到」的只读项目，E-846 / E-1122）：
@@ -57,8 +60,8 @@ export function 清看不到项目的金额<T extends { id: string; amount: numb
     const q: Record<string, unknown> = { ...p, amount: 0, currency: "" };
     if ("contractAmount" in q) q.contractAmount = null;
     if ("contractCurrency" in q) q.contractCurrency = null;
-    // 结算金额、币种、状态（结算开着才带）一个不留
-    for (const k of Object.keys(结算金额列)) if (k in q) q[k] = null;
+    // 结算金额、币种、状态（结算开着才带）和已开票金额、结算底价一个不留（后两样现在页面不取，将来谁加进行里也先清）
+    for (const k of [...Object.keys(结算金额列), ...结算钱数列们]) if (k in q) q[k] = null;
     return q as T;
   });
 }

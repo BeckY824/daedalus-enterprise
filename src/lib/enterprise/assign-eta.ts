@@ -66,7 +66,7 @@ export async function 参与状态表() {
  */
 export async function 不参与名单(现在?: Date): Promise<string[]> {
   const 管理员 = Object.keys(await 参与状态表());
-  const 本人 = await 本人不接收名单(现在, async () => [...(await (await import("./org")).读组织()).成员.keys()]);
+  const 本人 = await 本人不接收名单(现在);
   return [...new Set([...管理员, ...本人])];
 }
 /** 规则里的「不设配额」开着没：没存过 = 开着（11-01 A10 / A11），存了 false 才按配额 */

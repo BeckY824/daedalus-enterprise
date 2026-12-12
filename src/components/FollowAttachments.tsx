@@ -10,6 +10,7 @@ import { 文件类型, 文件类型们 } from "@/lib/follow-attach-kind";
 import { 传附件 } from "@/lib/attachment-upload";
 import { usePasteUpload, 粘贴标记 } from "@/lib/paste-upload";
 import { useViewAs } from "@/components/ViewAsContext";
+import RecordingStarButton from "@/components/RecordingStarButton";
 import { 视图外部话 } from "@/lib/enterprise/view-as-words";
 
 /**
@@ -138,6 +139,7 @@ export default function FollowAttachments({ followUpId, 附件: 起始, 能传: 
           <span className="follow-att-name" title={a.name}>{a.name}</span>
           {a.类型 && <span className="muted follow-att-kind" data-testid="follow-att-kind">{a.类型}</span>}
           {是音频(a.mime) && <audio controls preload="none" src={`/api/attachments/${a.id}`} aria-label={`播放 ${a.name}`} />}
+          {是音频(a.mime) && <RecordingStarButton attachmentId={a.id} />}
           {!视图中 && <a href={`/api/attachments/${a.id}?download`} download={a.name} aria-label={`下载 ${a.name}`}><DownloadOutlined /></a>}
           {删钮(a)}
         </div>

@@ -1,9 +1,9 @@
 /**
  * E-1141 / T-0222 接收设置首批：本人开关（Even 12-10 定：放在设置页，不放首页）。
  *
- * 每人两个开关，存一份 Setting `enterprise.receive_self`（稀疏表 { [userId]: { 接收?, 周末假日接收? } }，没存 = 默认）：
+ * 每人两个开关，存一份 Setting `enterprise.receive_self`（表 { [userId]: { 接收?, 周末假日接收? } }，没存 = 默认；本人存过的一律显式存，不再靠「和默认一样就删格」）：
  *   接收          默认 开。关 = 不再接收自动 / 指定 / 流转给自己的客户和项目，本人去公海领也拦（M-公海-81）
- *   周末假日接收  默认 关（E-1143 定稿 d1：默认周末、假日关）。关 = 北京「休息日」当天不接收；休息日按公司日历现算（cn-workday 是工作日：
+ *   周末假日接收  默认 开（E-1240 12-12 改：新成员默认也接休息日；原 E-1143 d1 默认关）。关 = 北京「休息日」当天不接收；休息日按公司日历现算（cn-workday 是工作日：
  *                 国务院放假、调休上班、公司自定放假 / 补班），不在这里写任何日期
  * 「现在是不是接收」每次现算（设置 + 注入的「现在」），不存状态，所以没有「到点自动翻」的逻辑，也不会有积压集中补发：
  *   开关一翻回来只是「以后能分给他」，已留在待分配里的不会自己分出去（E-1143 d6：上线前在计时的不补发，按新规则往后算）。
@@ -35,7 +35,7 @@ export type 接收方式 = "被动" | "主动" | "管理员交接";
 export const 接收方式of = (操作人id: string, 接收人id: string): 接收方式 => (操作人id === 接收人id ? "主动" : "被动");
 
 export const 本人接收key = "enterprise.receive_self";
-export const 默认本人接收: 本人接收设置 = { 接收: true, 周末假日接收: false };
+export const 默认本人接收: 本人接收设置 = { 接收: true, 周末假日接收: true };
 
 const 认一人 = (v: unknown): 本人接收设置 => {
   const o = v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : {};
@@ -64,9 +64,8 @@ export async function 存本人接收(userId: string, 新: Partial<本人接收�
       接收: typeof 新.接收 === "boolean" ? 新.接收 : 旧.接收,
       周末假日接收: typeof 新.周末假日接收 === "boolean" ? 新.周末假日接收 : 旧.周末假日接收,
     };
-    // 和默认一样就删掉这一格，表不会随人数长胖
-    if (合.接收 === 默认本人接收.接收 && 合.周末假日接收 === 默认本人接收.周末假日接收) delete 表[userId];
-    else 表[userId] = 合;
+    // 一律显式存（12-12）：默认改成开以后，「和默认一样就删格」会把本人关掉的又还原成开；显式存的格也让「本人动过」可查
+    表[userId] = 合;
     const value = JSON.stringify(表);
     await tx.setting.upsert({ where: { key: 本人接收key }, update: { value }, create: { key: 本人接收key, value } });
     return 合;
@@ -117,15 +116,47 @@ export async function 本人自领问题(userId: string, 现在: Date = 接收�
 }
 
 /**
- * 自动分配挑人用：此刻不接收的人。显式关了的一定在；休息日再加上「没开周末假日接收」的所有在册成员（默认就是不接收）。
- * 候选里的人由 组织成员ids 给（休息日才要读）
+ * 自动分配挑人用：此刻不接收的人 = 表里存过、且此刻不接收的（关了接收；休息日没开周末假日接收）。
+ * 没存过的人按默认（接收开、周末假日接收开）算，不在名单里（12-12 默认翻开；原来休息日把没存过的当不接收）
  */
-export async function 本人不接收名单(现在: Date = 接收现在(), 组织成员ids?: () => Promise<readonly string[]>): Promise<string[]> {
+export async function 本人不接收名单(现在: Date = 接收现在()): Promise<string[]> {
   if (!企业版()) return [];
   const 表 = await 读本人接收表();
   const 休 = await 今天是休息日(现在);
   const 出 = new Set<string>();
   for (const [id, v] of Object.entries(表)) if (此刻不接收(认一人(v), 休)) 出.add(id);
-  if (休 && 组织成员ids) for (const id of await 组织成员ids()) if (!(id in 表)) 出.add(id); // 没存过 = 默认「周末假日不接收」
   return [...出];
+}
+
+/**
+ * 新成员「周末、节假日也接收」首次登录提示（E-1240 12-12）：新建成员时记一格「待提示」（Setting enterprise.receive_notice，{ [userId]: true }），
+ * 只有记过的人才弹，老成员没有这一格不弹；不比较任何日期。弹出时（客户端一挂上）就消掉，所以关掉、刷新、换设备都不再弹。
+ * 本人已在设置里存过接收设置（表里有这一格）= 自己动过，不弹；不能当负责人的身份（只读管理员、没业务角色）不弹，格留着（以后能接收了再弹一次）。
+ */
+export const 接收提示key = "enterprise.receive_notice";
+export { 接收提示话 } from "./receive-notice-text";
+const 读提示表 = async (): Promise<Record<string, unknown>> => 认表(await getSetting<unknown>(接收提示key));
+async function 改提示表(改: (表: Record<string, unknown>) => boolean): Promise<void> {
+  await 查完再写(async (tx) => {
+    const 行 = await tx.setting.findUnique({ where: { key: 接收提示key } });
+    let 表: Record<string, unknown> = {};
+    try { 表 = 认表(行 ? JSON.parse(行.value) : {}); } catch { /* 坏了当空 */ }
+    if (!改(表)) return;
+    const value = JSON.stringify(表);
+    await tx.setting.upsert({ where: { key: 接收提示key }, update: { value }, create: { key: 接收提示key, value } });
+  });
+  invalidateSettingsCache();
+}
+/** 新建成员时调：记一格待提示（团队版建号也会记一格，没人读，无害；不另判企业版：企业版() 调用数有基线守卫）。失败不挡建号 */
+export async function 记新成员待提示(userId: string): Promise<void> {
+  try { await 改提示表((表) => { 表[userId] = true; return true; }); } catch { /* 提示是锦上添花，不挡建号 */ }
+}
+/** 此刻要不要给这个人弹；调用方先确认他能接收线索（不能当负责人 = 不弹） */
+export async function 该弹接收提示(userId: string): Promise<boolean> {
+  if (!(userId in (await 读提示表()))) return false;
+  if (userId in (await 读本人接收表())) return false; // 自己已在设置里动过（渲染里不写库，格留着无害）
+  return true;
+}
+export async function 消接收提示(userId: string): Promise<void> {
+  await 改提示表((表) => { if (!(userId in 表)) return false; delete 表[userId]; return true; });
 }

@@ -43,6 +43,8 @@ import UpdateBanner from "@/components/UpdateBanner";
 import PageFreshness from "@/components/PageFreshness";
 import ErrorReporter from "@/components/ErrorReporter";
 import GuideCard from "@/components/guide/GuideCard";
+import ReceiveNotice from "@/components/guide/ReceiveNotice";
+import { 要弹接收提示 } from "@/lib/enterprise/receive-notice";
 import { 读引导事实, 读引导状态 } from "@/lib/enterprise/guide";
 import { 引导身份of } from "@/lib/enterprise/guide-who";
 import { 遥测开着 } from "@/lib/telemetry/store";
@@ -171,6 +173,8 @@ export default async function AppLayout({
         return { 身份, 已跳过: [...引导.已跳过], 事实: await 读引导事实(user, 身份, 有AI) };
       })()
     : null;
+  // 新成员首次登录提示「周末、节假日也接收」已打开（E-1240）：只给记过「待提示」且能接收线索的人；先查待提示格（读设置缓存），没格就不再查别的
+  const 弹接收提示 = 带通知 && (await 要弹接收提示(user.id).catch(() => false));
   // 网页版不再有试用期：只有一个长期运行的共享工作区，横条整条去掉了（2026-09-16）。
   // 到期只读那套机制还在 computeWritable 里，共享工作区靠 paidUntil 设在很远来绕过它——
   // 机制留着是因为运营台还要用它停用工作区，不是因为网页版还在计时。
@@ -221,6 +225,7 @@ export default async function AppLayout({
       <槽位 名="modal">{modal}</槽位>
       <TruncTip />
       {引导props && <GuideCard {...引导props} />}
+      {弹接收提示 && <ReceiveNotice />}
       {/* 沟通保存后的「补画像」建议卡（D2）：项目详情、客户页记沟通都发信号，这里接、浮在右下；只企业版只用项目时挂 */}
       {企业版() && business.projectMode === true && <ProfileSuggestLazy />}
       {/* 发过版了、这一页还是老的：顶上提示刷新（lib/stale-deploy.ts）。编号是这一次渲染时的，客户端只认第一次拿到的 */}

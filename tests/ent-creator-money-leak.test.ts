@@ -176,9 +176,9 @@ describe("页面取数链：项目们（RSC payload）", () => {
     expect(清看不到项目的金额(null, new Set())).toBeNull();
   });
   it("纯函数：结算开着多带的结算金额、币种、状态也清（不在集合里的行）：整行序列化后找不到尾号", () => {
-    const 带结算 = { id: "a", amount: 1, currency: "USD", contractAmount: 2, contractCurrency: "EUR", settleAmount: 555551, settleCurrency: "JPY", settleStatus: "已确认" };
+    const 带结算 = { id: "a", amount: 1, currency: "USD", contractAmount: 2, contractCurrency: "EUR", settleAmount: 555551, settleCurrency: "JPY", settleStatus: "已确认", invoicedAmount: 777773, basePrice: 888884, settleBasePrice: 999995 };
     const [r] = 清看不到项目的金额([带结算], new Set())! as Record<string, unknown>[];
-    expect(JSON.stringify(r)).not.toMatch(/555551|JPY|已确认/);
+    expect(JSON.stringify(r)).not.toMatch(/555551|JPY|已确认|777773|888884|999995/);
     expect(清看不到项目的金额([带结算], new Set(["a"]))![0]).toEqual(带结算);
   });
 
@@ -219,6 +219,20 @@ describe("历史变更：只读建档人整条去掉开票类记录", () => {
       expect(条数(r, 项())).toBe(抽事件(r.页.行们 as unknown[]).length);
     },
   );
+
+  it("结算记录（填结算 / 确认）里的结算金额、已开票金额、结算底价：只读建档人整页、展开、条数里一个都没有；负责销售看得到结算金额", async () => {
+    const 行 = await prisma.auditLog.create({ data: { action: "settle-fill", entity: "Project", entityId: P1, userId: 总管.id, userName: "zong", summary: "填结算", detail: JSON.stringify({ 改前: {}, 改后: { 结算金额: 424242, 币种: "JPY", 状态: "待确认", 已开票金额: 535353, 底价: 646464 } }) } });
+    try {
+      const r = await 历史项目(渠运, K1, P1);
+      for (const 个 of [r.展开, r.页]) expect(JSON.stringify(个)).not.toMatch(/424,?242|535,?353|646,?464/);
+      expect(JSON.stringify(r.们)).not.toMatch(/424,?242|535,?353|646,?464/);
+      expect(条数(r, P1)).toBe(抽事件(r.页.行们 as unknown[]).length);
+      const 负责 = await 历史项目(甲, K1, P1);
+      expect(JSON.stringify(负责.页)).toMatch(/424,?242/);
+    } finally {
+      await prisma.auditLog.delete({ where: { id: 行.id } });
+    }
+  });
 
   it("渠道运营：自己负责的 P2 的开票记录照常有", async () => {
     const r = await 历史项目(渠运, K1, P2);
