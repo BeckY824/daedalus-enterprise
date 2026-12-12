@@ -108,9 +108,9 @@ describe("市场交给销售：客户分配空着补「指定分配」，已有�
     await 项目(c, 市场.id);
     const r = await 以(市场, () => assignSalesOwner([c], 甲.id, null, undefined, { 说明: "测试原因" }));
     expect(r).toMatchObject({ ok: true, updated: 1 });
-    expect(await 分配of(c)).toBeNull(); // 1213A-B4：项目没有分配方式 = 客户保持原值
+    expect(await 分配of(c)).toBe("指定分配"); // 1213A-B4：带走的线索项目补上这次的方式，客户跟项目
     if (!r.ok) throw new Error("没转成");
-    expect(r.带过来?.补分配).toEqual([]);
+    expect(r.带过来?.补分配).toEqual([`${c}\u0001\u0001指定分配`]); // 记下 旧（空）→ 新，撤销按它还
     expect(await 以(市场, () => 撤销改负责人(r.原值 ?? [], 甲.id, r.带过来))).toMatchObject({ ok: true, updated: 1 });
     expect(await 分配of(c)).toBeNull();
     expect((await prisma.customer.findUniqueOrThrow({ where: { id: c } })).salesOwnerId).toBe(市场.id);
