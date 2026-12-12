@@ -103,7 +103,7 @@ it("守卫：财务管理关着时详情页只在有「结算」数据才摆结�
   const 详情 = fs.readFileSync(path.join(源, "app/(app)/projects/[id]/ProjectDetail.tsx"), "utf8");
   expect(详情).toContain("p.结算?.订单 && <ProjectSettle");
   expect(详情).toContain("预计金额名(!!p.结算)");
-  expect(详情).toContain("底价名(!!p.结算)");
+  expect(详情).toContain("底价名(!!p.结算, p.结算?.订单)");
   const 载 = fs.readFileSync(path.join(源, "app/(app)/projects/[id]/load.ts"), "utf8");
   // 创建人只读视图不给结算；关着时 结算格of 返回 undefined
   expect(载).toContain("...(!创建只读 ? { 结算: await 结算格of(");

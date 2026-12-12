@@ -8,8 +8,11 @@ export const 原底价名 = "项目底价";
 export const 预计成交金额名 = "预计成交金额";
 export const 原预计金额名 = "金额";
 
-/** 底价这一格叫什么：「财务管理」开着叫结算底价，关着仍叫项目底价 */
-export const 底价名 = (开: boolean | undefined | null): string => (开 ? 结算底价名 : 原底价名);
+/**
+ * 底价这一格叫什么（界面、留痕、服务端报错都只用这一处判）：「财务管理」开着 且 订单阶段才叫结算底价，商机阶段、关着都叫项目底价。
+ * 订单阶段 不传 = 当订单阶段（结算块、设置页说明本来就只在订单阶段说）；有阶段可分的地方（详情头部、提成卡、留痕、服务端报错）必须传
+ */
+export const 底价名 = (开: boolean | undefined | null, 订单阶段: boolean | undefined | null = true): string => (开 && 订单阶段 ? 结算底价名 : 原底价名);
 /** 预计成交金额这一格叫什么：开着统一叫预计成交金额，关着仍是原来的「金额」 */
 export const 预计金额名 = (开: boolean | undefined | null): string => (开 ? 预计成交金额名 : 原预计金额名);
 

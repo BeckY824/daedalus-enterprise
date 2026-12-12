@@ -53,7 +53,7 @@ export type 开票行 = {
 };
 
 export type 开票页 =
-  | { ok: true; 行: 开票行[]; 总数: number; 页: number; 每页: number; 能勾: boolean; 有开票金额列: boolean }
+  | { ok: true; 行: 开票行[]; 总数: number; 页: number; 每页: number; 能勾: boolean; 有开票金额列?: true }
   | { ok: false; status: 403; error: string };
 
 /**
@@ -135,5 +135,5 @@ export async function 读开票页(
       ...(开 ? { 开票: { 已开票金额: p.invoicedAmount ?? null, 已开票币种: 可开票币种(p), 开票比: 开票百分比(p.invoicedAmount, p.settleAmount, 可开票币种(p), p.settleCurrency) } } : {}),
     };
   });
-  return { ok: true, 行, 总数, 页, 每页, 能勾: 能标已开票(me, org), 有开票金额列: 开 };
+  return { ok: true, 行, 总数, 页, 每页, 能勾: 能标已开票(me, org), ...(开 ? { 有开票金额列: true as const } : {}) };
 }

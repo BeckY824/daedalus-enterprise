@@ -24,9 +24,9 @@ import { 是交付 } from "./nodes";
 import { 只读按线, 管理员看全部, 只读角色, 是总管理, 是系统管理员, 是教练, 只看的人, 能看全部, 能编辑项目, 是看不到提成的财务, 能填结算 } from "@/lib/enterprise/permissions";
 import { 订单展示金额, 订单金额列, 订单金额列of, 结算金额列, 结算状态值 } from "./order-amount";
 import { 结算开着 } from "./settle-switch";
-import { 结算底价名 } from "./settle-names";
+import { 底价名, 结算底价名 } from "./settle-names";
 import { 看全部, 结算写 } from "@/lib/team-scope";
-import { 订单底价由财务话, 退出订单结算动作 } from "./settle-words";
+import { 订单底价由财务话, 填数对不上话, 退出订单结算动作 } from "./settle-words";
 import {
   提成比例键, 提成范围们, 规整三套提成比例, 三套提成比例问题, 两位, 算提成, 底价问题, 分配问题, 分到每人, 更正问题,
   按人提成比例键, 规整按人提成比例, 按人提成比例问题, 取提成比例,
@@ -204,7 +204,7 @@ export function 底价币种对得上(c: { basePrice: number | null; basePriceCu
  * 填 / 改 / 清项目底价。已经赢单固定了的不让改（企业版进了订单不能退回商机，固定后就不变）；
  * 在订单阶段还没固定（赢单时底价没填）的，填上那一刻按当时的比例固定
  */
-export async function 存项目底价(me: 谁, projectId: string, 底价: number | null, 现在: Date = new Date()): Promise<错 | { ok: true; 变了: boolean; 前?: number | null; 后?: number | null; 固定了?: boolean; name?: string; customerId?: string }> {
+export async function 存项目底价(me: 谁, projectId: string, 底价: number | null, 现在: Date = new Date(), 看到的?: 补底价看到的): Promise<错 | { ok: true; 变了: boolean; 前?: number | null; 后?: number | null; 固定了?: boolean; name?: string; customerId?: string; 订单底价?: boolean }> {
   if (!企业版()) return 没开企业版;
   // 组织在事务外读好（事务里再用全局连接读，单连接时会等到事务超时）
   const org = await 读组织();
@@ -218,16 +218,19 @@ export async function 存项目底价(me: 谁, projectId: string, 底价: number
     if (订单底价归财务) {
       if (!能填结算(me, org)) return { ok: false as const, error: 订单底价由财务话 };
     } else if (!能填底价(me, p, org)) return { ok: false as const, error: p.pooledAt ? "这个项目在公海里，先领取再改" : "项目底价由项目负责人填" };
-    const 问题 = 底价问题(底价, 订单底价归财务 ? "结算底价" : "项目底价");
+    const 名 = 底价名(结算开着(), p.phase === "订单");
+    const 问题 = 底价问题(底价, 名 as Parameters<typeof 底价问题>[1]);
     if (问题) return { ok: false as const, error: 问题 };
     const 值 = 底价 == null ? null : 两位(底价);
     const 有 = await tx.entCommission.findUnique({ where: { projectId: p.id } });
+    // 财务补结算底价：页面打开时看到的结算币种、底价（和币种）和库里不一样 = 别人刚改过，拒（库里不动）
+    if (订单底价归财务 && 看到的 !== undefined && !补底价对得上(看到的, p.settleCurrency ?? null, p.currency, 有)) return { ok: false as const, error: 填数对不上话 };
     if (有?.fixedAt) return { ok: false as const, error: "已经赢单，实际提成已固定，不能再改" };
     const 前 = 有?.basePrice ?? null;
     // 记下填的时候提成卡显示的成交币种（订单阶段 = 订单展示金额的币种，商机阶段 = 项目币种）；清掉底价就一起清
     // 「财务管理」开着的订单阶段：币种以结算币种为准（确认后成交金额就按它算，固定时底价币种要和它对上）；还没填结算币种才退回展示币种
     const 币 = 值 == null ? null : 订单底价归财务 && p.settleCurrency ? p.settleCurrency : 订单展示金额(p, 结算开着()).币种;
-    if (前 === 值 && (有?.basePriceCurrency ?? null) === 币) return { ok: true as const, 变了: false };
+    if (前 === 值 && (有?.basePriceCurrency ?? null) === 币) return { ok: true as const, 变了: false, 订单底价: 订单底价归财务 };
     await tx.entCommission.upsert({
       where: { projectId: p.id },
       create: { projectId: p.id, basePrice: 值, basePriceCurrency: 币, updatedById: me.id },
@@ -236,8 +239,21 @@ export async function 存项目底价(me: 谁, projectId: string, 底价: number
     const 固定了 = p.phase === "订单" && 值 != null ? await 固定实际提成(tx, p.id, 现在) : false;
     // 填上底价：同项目的「补底价」提醒标已读（企业版 entNotice 同一张表，事务内直接写）
     if (值 != null) await tx.entNotice.updateMany({ where: { dedupeKey: 补底价键(p.id), readAt: null }, data: { readAt: new Date() } });
-    return { ok: true as const, 变了: true, 前, 后: 值, 固定了, name: p.name, customerId: p.customerId };
+    return { ok: true as const, 变了: true, 前, 后: 值, 固定了, name: p.name, customerId: p.customerId, 订单底价: 订单底价归财务 };
   }));
+}
+
+/** 补结算底价时页面看到的结算币种、底价、底价币种（有底价才比底价币种；没记币种 = 项目币种） */
+export type 补底价看到的 = { 结算币种: string | null; 底价: number | null; 底价币种: string | null };
+function 补底价对得上(看: unknown, 库结算币种: string | null, 项目币种: string, c: { basePrice: number | null; basePriceCurrency: string | null } | null): boolean {
+  if (!看 || typeof 看 !== "object") return false;
+  const o = 看 as Record<string, unknown>;
+  const 大 = (v: unknown) => (typeof v === "string" ? v.trim().toUpperCase() : "");
+  const 底ok = o.底价 === null || (typeof o.底价 === "number" && Number.isFinite(o.底价));
+  if (!底ok || (o.结算币种 != null && typeof o.结算币种 !== "string")) return false;
+  if (大(o.结算币种) !== (库结算币种 ?? "").toUpperCase()) return false;
+  if ((c?.basePrice == null ? null : 两位(c.basePrice)) !== (o.底价 == null ? null : 两位(o.底价 as number))) return false;
+  return c?.basePrice == null || !o.底价币种 || 大(o.底价币种) === (c.basePriceCurrency || 项目币种).toUpperCase();
 }
 
 /**

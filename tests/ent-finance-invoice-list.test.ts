@@ -127,7 +127,8 @@ describe("财务开票列表", () => {
       await 写能力开关("finance-mgmt", false);
       const 关 = await 以(财务, () => 读开票页(财务, {}));
       if (!关.ok) throw new Error("应该放行");
-      expect(关.有开票金额列).toBe(false);
+      // 关着整页返回逐键和原来一样：不多带「有开票金额列」
+      expect(Object.keys(关).sort()).toEqual(["ok", "总数", "能勾", "行", "页", "每页"].sort());
       for (const 行 of 关.行) expect(Object.keys(行).sort()).toEqual(原字段);
       await 写能力开关("finance-mgmt", true);
       const 开 = await 以(财务, () => 读开票页(财务, {}));

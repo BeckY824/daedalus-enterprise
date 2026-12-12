@@ -1474,7 +1474,7 @@ export default function ProjectDetail({
     // 「财务管理」开着：去结算块（待确认 → 填结算，已确认 → 补结算底价，由 ProjectSettle 按状态开框）；关着照旧去提成卡的底价格
     if (p.结算) { 定位到模块("proj-settle"); set结算请求((n) => n + 1); return; }
     定位到模块(提成落点);
-    window.setTimeout(() => document.querySelector<HTMLInputElement>(`#${提成落点} input[aria-label="${底价名(!!p.结算)}"]`)?.focus({ preventScroll: true }), 400);
+    window.setTimeout(() => document.querySelector<HTMLInputElement>(`#${提成落点} input[aria-label="${底价名(!!p.结算, p.结算?.订单)}"]`)?.focus({ preventScroll: true }), 400);
   };
   const 底价标 = p.企业版 && p.底价提示 ? (
     <Tooltip title={p.结算 ? (p.底价提示.能填 ? "由财务填，确认结算后才固定提成，点一下去填" : "由财务填，确认结算后才固定提成") : p.底价提示.能填 ? "这个订单还没填底价，填上就固定提成，点一下去填" : "这个订单还没填底价，填上就固定提成（由项目负责人填）"}>
@@ -2057,7 +2057,7 @@ export default function ProjectDetail({
     </Card>
   );
   const 项目组卡 = <ProjectTeamCard projectId={p.id} 组员们={p.members} 角色们={角色们} 在职={在职} 能改={可改 || !!p.能改组员} 能加={!!p.能加组员 || 可改} 忙={忙} 跑={跑} 企业版={p.企业版} 组长={p.ownerName} 能申请={!!p.能申请入组} 申请中={!!p.我申请中} 被邀请={!!p.我被邀请} 待批={p.待批申请} />;
-  const 提成区 = p.提成 && <ProjectCommissionCard key={`${p.提成.项目底价}-${p.提成.实际?.固定于 ?? ""}`} projectId={p.id} t={p.提成} 忙={忙} 跑={跑} 底价叫={底价名(!!p.结算)} />;
+  const 提成区 = p.提成 && <ProjectCommissionCard key={`${p.提成.项目底价}-${p.提成.实际?.固定于 ?? ""}`} projectId={p.id} t={p.提成} 忙={忙} 跑={跑} 底价叫={底价名(!!p.结算, p.结算?.订单)} />;
   const 变更卡 = (
     // 设计语言 D5 · M11-a：折叠的卡都写条数（卡片改进：条数灰字，ProjectFold 计数题）
     <Card title={计数题(卡名("进程变更"), p.logs.length)}>

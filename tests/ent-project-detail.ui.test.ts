@@ -18,8 +18,8 @@ const plugin: Plugin = { name: "project-detail-boundaries", setup(b) {
   const 空跑 = "async()=>({ok:true})";
   stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){window.__刷新&&window.__刷新()},push(){},prefetch(){}});export const usePathname=()=>location.pathname;export const useSearchParams=()=>new URLSearchParams();");
   stub(/^next\/link$/, "export default function L({prefetch,...p}){return <a {...p}/>}");
-  stub(/^\.\.\/actions$/, 补全动作桩("src/app/(app)/projects/actions.ts", `const f=${空跑};export const 改项目节点=async(...a)=>{(window.__改节点||=[]).push(a);return window.__改节点回??{ok:true}},记完成节点被拦=async(...a)=>{(window.__被拦||=[]).push(a)},终止项目进程=async(...a)=>{(window.__终止||=[]).push(a);return{ok:true}},勾项目交付=f,勾项目已开票=async(...a)=>{(window.__开票||=[]).push(a);return window.__开票回??{ok:true,变了:true}},删除项目=f,放回项目公海=f,领取项目=f,记项目沟通Action=async(...a)=>{(window.__记沟通||=[]).push(a);return window.__记沟通回??{ok:true,followUpId:'fx'}},判MQLAction=f,线索初判Action=f,市场复核Action=f,销售终验Action=f,总管理终判Action=f,销售认领Action=f,撤回验证Action=f,编辑项目=async(...a)=>{(window.__编辑||=[]).push(a);return window.__编辑回||{ok:true}},改项目画像Action=async(...a)=>{(window.__画像存||=[]).push(a);return window.__画像回||{ok:true}},改项目沟通=async(...a)=>{(window.__改沟通||=[]).push(a);return window.__改沟通回??{ok:true}},删项目沟通=async(...a)=>{(window.__删沟通||=[]).push(a);return{ok:true}},加项目组员=f,换项目组员角色=f,移出项目组员=f,填项目结算=async(...a)=>{(window.__填结算||=[]).push(a);return window.__填结算回??{ok:true,变了:true,状态:'待确认'}},确认项目结算=async(...a)=>{(window.__确认结算||=[]).push(a);await new Promise(r=>setTimeout(r,60));return window.__确认结算回??{ok:true,变了:true,状态:'已确认',固定了提成:true}},撤销项目结算确认=async(...a)=>{(window.__撤销结算||=[]).push(a);return window.__撤销结算回??{ok:true,变了:true,状态:'待确认',退回提成:1}};`));
-  stub(/^\.\.\/commission-actions$/, `const f=${空跑};export const 存项目底价=async(...a)=>{(window.__存底价||=[]).push(a);return window.__存底价回??{ok:true,变了:true}},存提成分配=f,更正实际提成=f;`);
+  stub(/^\.\.\/actions$/, 补全动作桩("src/app/(app)/projects/actions.ts", `const f=${空跑};export const 改项目节点=async(...a)=>{(window.__改节点||=[]).push(a);return window.__改节点回??{ok:true}},记完成节点被拦=async(...a)=>{(window.__被拦||=[]).push(a)},终止项目进程=async(...a)=>{(window.__终止||=[]).push(a);return{ok:true}},勾项目交付=f,勾项目已开票=async(...a)=>{(window.__开票||=[]).push(a);return window.__开票回??{ok:true,变了:true}},删除项目=f,放回项目公海=f,领取项目=f,记项目沟通Action=async(...a)=>{(window.__记沟通||=[]).push(a);return window.__记沟通回??{ok:true,followUpId:'fx'}},判MQLAction=f,线索初判Action=f,市场复核Action=f,销售终验Action=f,总管理终判Action=f,销售认领Action=f,撤回验证Action=f,编辑项目=async(...a)=>{(window.__编辑||=[]).push(a);return window.__编辑回||{ok:true}},改项目画像Action=async(...a)=>{(window.__画像存||=[]).push(a);return window.__画像回||{ok:true}},改项目沟通=async(...a)=>{(window.__改沟通||=[]).push(a);return window.__改沟通回??{ok:true}},删项目沟通=async(...a)=>{(window.__删沟通||=[]).push(a);return{ok:true}},加项目组员=f,换项目组员角色=f,移出项目组员=f,填项目结算=async(...a)=>{(window.__填结算||=[]).push(a);if(window.__填结算抛)throw new Error('断网');return window.__填结算回??{ok:true,变了:true,状态:'待确认'}},确认项目结算=async(...a)=>{(window.__确认结算||=[]).push(a);await new Promise(r=>setTimeout(r,60));if(window.__确认结算抛)throw new Error('断网');return window.__确认结算回??{ok:true,变了:true,状态:'已确认',固定了提成:true}},撤销项目结算确认=async(...a)=>{(window.__撤销结算||=[]).push(a);if(window.__撤销结算抛)throw new Error('断网');return window.__撤销结算回??{ok:true,变了:true,状态:'待确认',退回提成:1}};`));
+  stub(/^\.\.\/commission-actions$/, `const f=${空跑};export const 存项目底价=async(...a)=>{(window.__存底价||=[]).push(a);if(window.__存底价抛)throw new Error('断网');return window.__存底价回??{ok:true,变了:true}},存提成分配=f,更正实际提成=f;`);
   // 定时分配（11-17）改 / 取消 / 现在分：服务端那串（prisma、通知）进不了浏览器包
   stub(/(^|\/)schedule-actions$/, 补全动作桩("src/app/(app)/leads/schedule-actions.ts", `const f=${空跑};export const 改定时分配=f,取消定时分配=f,定时分配现在分=f;`));
   stub(/^\.\.\/payment-actions$/, `const f=${空跑};export const 记回款=async(...a)=>{(window.__记回款||=[]).push(a);return window.__记回款回??{ok:true}},删回款=async(...a)=>{(window.__删回款||=[]).push(a);return window.__删回款回??{ok:true}};`);
@@ -3710,7 +3710,7 @@ describe("结算块（财务管理）", () => {
       const 参 = await page.evaluate(() => (window as unknown as { __填结算: unknown[][] }).__填结算[0]);
       expect(参[0]).toBe("p1");
       // 没动的已开票金额、底价不传（不传 = 服务端不动）
-      expect(参[1]).toEqual({ 结算金额: 1500000, 币种: "CNY" });
+      expect(参[1]).toEqual({ 看到的: { 结算金额: 1341200, 币种: "CNY", 底价: 1000000, 底价币种: "CNY", 已开票金额: 610000 }, 结算金额: 1500000, 币种: "CNY" });
       expect(errors).toEqual([]);
     } finally { await page.close(); }
   }, 60_000);
@@ -3733,7 +3733,7 @@ describe("结算块（财务管理）", () => {
       expect(await page.getByTestId("proj-settle-rebase-tip").count()).toBe(0);
       await page.locator(".proj-settle-modal").getByRole("button", { name: /取\s*消/ }).click();
       // 结算币种还没填：默认人民币（不取项目币种）
-      await 摆(page, { 结算: { ...结算基, 金额: null, 币种: null, 状态: null, 已开票金额: null, 开票比: null, 底价: { 值: null, 币种: null, 已固定: false } } });
+      await 摆(page, { currency: "USD", contractCurrency: "USD", 结算: { ...结算基, 金额: null, 币种: null, 状态: null, 已开票金额: null, 开票比: null, 底价: { 值: null, 币种: null, 已固定: false } } });
       await page.getByTestId("proj-settle-fill").click();
       expect(await page.locator(".proj-settle-modal").getByRole("combobox", { name: "结算币种" }).locator("xpath=ancestor::div[contains(@class,'ant-select')]").first().innerText()).toContain("CNY");
       expect(errors).toEqual([]);
@@ -3752,7 +3752,7 @@ describe("结算块（财务管理）", () => {
       await 框.getByLabel("结算金额").fill("1500000");
       await 框.getByRole("button", { name: /保\s*存/ }).click();
       await expect.poll(() => 记(page, "__填结算")).toBe(1);
-      expect(await page.evaluate(() => (window as unknown as { __填结算: unknown[][] }).__填结算[0][1])).toEqual({ 结算金额: 1500000, 币种: "CNY" });
+      expect(await page.evaluate(() => (window as unknown as { __填结算: unknown[][] }).__填结算[0][1])).toEqual({ 看到的: { 结算金额: 1341200, 币种: "CNY", 底价: 800000, 底价币种: "CNY", 已开票金额: 610000 }, 结算金额: 1500000, 币种: "CNY" });
       // 本人清空底价才传 null
       await 摆(page, { 结算: { ...结算基, 底价: { 值: 800000, 币种: "CNY", 已固定: false } } });
       await page.getByTestId("proj-settle-fill").click();

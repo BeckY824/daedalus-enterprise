@@ -31,7 +31,7 @@ import {
   填结算动作, 确认结算动作, 撤销结算动作, 结算来源,
   结算关着话, 不能填结算话, 不能撤销结算话, 项目不在话, 不是订单话, 异常项目话, 已确认不能填话, 没填不能确认话, 没确认不能撤销话,
   撤销要原因话, 原因太长话, 原因上限, 币种必填话, 币种不认话, 金额格式话, 金额负数话, 金额零话, 金额太大话, 小数位话,
-  提成已固定不能改底价话, 上线前已固定不能撤话, 没固定原因, 确认数对不上话, 撤销确认对不上话, 退回已更正提成动作,
+  提成已固定不能改底价话, 填数对不上话, 上线前已固定不能撤话, 没固定原因, 确认数对不上话, 撤销确认对不上话, 退回已更正提成动作,
 } from "./settle-words";
 
 /** 谁在操作：id、角色、名字（名字写进留痕） */
@@ -50,7 +50,15 @@ export type 结算填入 = {
   已开票金额?: number | null;
   /** 底价（沿用项目底价那一格 EntCommission.basePrice，币种记 = 结算币种）：> 0 或 null 清空，不传 = 不动；提成已固定的不许改 */
   底价?: number | null;
+  /**
+   * 页面打开时看到的结算金额、币种、底价（和币种）、已开票金额（防「别人刚改的被我盖回去」）：传了就和库里比，不一样一律拒（填数对不上话），库里不动。
+   * 页面（server action）必传；不传 = 不查（只给不经页面的脚本、老用例用）
+   */
+  看到的?: 填看到的;
 };
+
+/** 填结算时页面看到的五样：没有的传 null（库里也空才算对得上）；底价币种只在有底价时比 */
+export type 填看到的 = { 结算金额: number | null; 币种: string | null; 底价: number | null; 底价币种: string | null; 已开票金额: number | null };
 
 /** 三个函数共有的返回里带的项目信息（刷新页面用） */
 export type 结算项目信息 = { name: string; customerId: string };
@@ -101,6 +109,28 @@ function 金额问题(v: unknown, 名: string): string | null {
   if (v > 1e12) return 金额太大话(名);
   if (Math.abs(v * 100 - Math.round(v * 100)) > 1e-6) return 小数位话(名);
   return null;
+}
+
+const 币同 = (a: string | null | undefined, b: string | null | undefined) => (a ?? "").trim().toUpperCase() === (b ?? "").trim().toUpperCase();
+const 钱同 = (a: number | null | undefined, b: number | null | undefined) => (a == null ? null : 两位(a)) === (b == null ? null : 两位(b));
+
+/** 入参里的「看到的」：没传 = undefined（不查）；传了但格式不对 = null（按对不上拒）；否则规整后的五样 */
+function 规整填看到的(x: unknown): 填看到的 | null | undefined {
+  if (x === undefined) return undefined;
+  if (!x || typeof x !== "object") return null;
+  const o = x as Record<string, unknown>;
+  const 数 = (v: unknown): number | null | "坏" => (v === null ? null : typeof v === "number" && Number.isFinite(v) ? v : "坏");
+  const 串 = (v: unknown): string | null | "坏" => (v === null || v === undefined ? null : typeof v === "string" ? v : "坏");
+  const [a, b, c, d, e] = [数(o.结算金额), 串(o.币种), 数(o.底价), 串(o.底价币种), 数(o.已开票金额)];
+  if (a === "坏" || b === "坏" || c === "坏" || d === "坏" || e === "坏") return null;
+  return { 结算金额: a, 币种: b, 底价: c, 底价币种: d, 已开票金额: e };
+}
+
+/** 库里现在的五样和页面看到的是不是一样（金额按两位小数比、币种忽略大小写；底价币种没记 = 项目币种，只在有底价时比） */
+function 填看到的对得上(看: 填看到的, p: 项目行, c: { basePrice: number | null; basePriceCurrency: string | null } | null): boolean {
+  return 钱同(p.settleAmount, 看.结算金额) && ((p.settleCurrency ?? null) === null ? 看.币种 == null || 看.币种 === "" : 币同(p.settleCurrency, 看.币种))
+    && 钱同(p.invoicedAmount, 看.已开票金额) && 钱同(c?.basePrice, 看.底价)
+    && (c?.basePrice == null || !看.底价币种 || 币同(c.basePriceCurrency || p.currency, 看.底价币种));
 }
 
 /** 填的入参整体校验：返回规整后的值或一句话 */
@@ -161,12 +191,15 @@ export async function 填结算(me: 结算操作人, projectId: string, 填: 结
   const 验 = 校验填入(填);
   if (!验.ok) return 验;
   const 值 = 验.值;
+  const 看 = 规整填看到的((填 as { 看到的?: unknown }).看到的);
+  if (看 === null) return 拒(填数对不上话);
   return 结算写(() => 查完再写((tx) => 看全部(async () => {
     const 找 = await 找订单(tx, projectId);
     if (!找.ok) return 找;
     const p = 找.p;
     if (p.settleStatus === 结算状态值.已确认 && !确认后能直接改(me, 头.org)) return 拒(已确认不能填话);
     const c = await tx.entCommission.findUnique({ where: { projectId: p.id } });
+    if (看 && !填看到的对得上(看, p, c)) return 拒(填数对不上话);
     const 前 = { 结算金额: p.settleAmount, 币种: p.settleCurrency, 状态: 状态of(p.settleStatus), 已开票金额: p.invoicedAmount, 底价: c?.basePrice ?? null };
     const 要改底价 = 值.底价 !== undefined;
     // 提成已固定：底价不许改；底价同值、只换币种也不许（已固定行的底价币种要和固定时一致，提成币种按它走）
@@ -178,14 +211,16 @@ export async function 填结算(me: 结算操作人, projectId: string, 填: 结
       && (p.invoicedAmount ?? null) === (新开票 ?? null) && (!要改底价 || ((c?.basePrice ?? null) === (值.底价 ?? null) && !底价币种变));
     const 信息 = { name: p.name, customerId: p.customerId };
     if (没变) return { ok: true as const, ...信息, 变了: false, 状态: 状态of(p.settleStatus), 固定了提成: false };
-    await tx.project.update({
-      where: { id: p.id },
+    // 写入条件带上刚读到的几样：就算读和写之间有别处改过，也只会改到 0 行，不会盖回去
+    const 写 = await tx.project.updateMany({
+      where: { id: p.id, settleAmount: p.settleAmount, settleCurrency: p.settleCurrency, settleStatus: p.settleStatus, invoicedAmount: p.invoicedAmount },
       data: {
         settleAmount: 值.结算金额, settleCurrency: 值.币种, settleStatus: 结算状态值.待确认, settleSource: 结算来源.财务填,
         settleById: me.id, settleAt: 现在, settleConfirmedById: null, settleConfirmedAt: null,
         ...(值.已开票金额 !== undefined ? { invoicedAmount: 值.已开票金额 } : {}),
       },
     });
+    if (!写.count) return 拒(填数对不上话);
     if (要改底价 && (c ? c.basePrice !== (值.底价 ?? null) || 底价币种变 : 值.底价 != null)) {
       await tx.entCommission.upsert({
         where: { projectId: p.id },
