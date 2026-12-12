@@ -132,13 +132,15 @@ export function 教练名单内项目(org: 组织 | null | undefined, id: string
  * 数据层用：这位教练「名单那部分」（只因名单才多出来的人 只）在已结项目上要补 / 要减的项目编号。
  * 加 = 结束时的负责人在 只 里、现在的不在；减 = 现在的负责人在 只 里、结束时的不在。列表、计数、详情（教练名单内项目）同一份来源
  */
-export function 教练结项修正(org: 组织, 只: readonly string[]): { 加: string[]; 减: string[] } {
+export function 教练结项修正(org: 组织, 只: readonly string[], 完整: readonly string[] = 只): { 加: string[]; 减: string[] } {
+  // 完整 = 他完整的名单（含名单里本来就在他原范围里的下属）：加看完整（兼销管名单含下属时，下属结束后转走的项目也要补回来），减只看「只」
   const 在 = new Set(只);
+  const 全 = new Set(完整);
   const 加: string[] = [];
   const 减: string[] = [];
   for (const [项目, { 现, 结束时 }] of org.已结项转手 ?? []) {
-    if (在.has(结束时) && !在.has(现)) 加.push(项目);
-    else if (在.has(现) && !在.has(结束时)) 减.push(项目);
+    if (全.has(结束时) && !在.has(现)) 加.push(项目);
+    else if (在.has(现) && !全.has(结束时)) 减.push(项目);
   }
   return { 加, 减 };
 }

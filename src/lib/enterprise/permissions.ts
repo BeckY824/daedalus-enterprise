@@ -54,7 +54,7 @@ export type 权限项目 = { /** 教练范围按「结束时的负责人」认�
  * 只是 Prisma select 用的纯数据（这个文件客户端组件也 import）
  */
 export const 权限项目列 = {
-  ownerId: true, creatorId: true, pooledAt: true, bizLine: true,
+  id: true, ownerId: true, creatorId: true, pooledAt: true, bizLine: true,
   phase: true, result: true, awaitAssignAt: true, scheduledAssignAt: true, deletedAt: true,
 } as const;
 /** 权限项目列 + 点了同意的组员（交给 能看项目 前用 带已加入 转成 已加入） */

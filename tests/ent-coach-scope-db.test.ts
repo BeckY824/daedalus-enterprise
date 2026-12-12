@@ -345,6 +345,27 @@ describe("提醒只发给还能看项目的人 / 勾了「销售教练」的教�
   });
 });
 
+describe("A4 统计另算一份范围只给收窄中的教练", () => {
+  it("开关关着：统计里查一次和平常查一次，读组织成员的次数一样（不多算一遍范围）；收窄中的教练统计那份才另算", async () => {
+    const { 统计按未收窄范围算 } = await import("@/lib/enterprise/coach-scope-stats");
+    const 数次 = async (谁id: string, 统计: boolean) => {
+      忘掉企业版范围();
+      const spy = vi.spyOn(raw.user, "findMany");
+      await 以谁的身份(谁id, () => (统计 ? 统计按未收窄范围算(() => prisma.customer.findMany({ select: { id: true } })) : prisma.customer.findMany({ select: { id: true } })));
+      const n = spy.mock.calls.length;
+      spy.mockRestore();
+      return n;
+    };
+    await 存(教练范围开关key, false);
+    expect(await 数次(人.乙, true)).toBe(await 数次(人.乙, false));
+    expect(await 数次(人.纯教练, true)).toBe(await 数次(人.纯教练, false));
+    await 存(教练范围开关key, true);
+    await 设名单({ 纯教练: ["甲"] });
+    expect(await 数次(人.乙, true)).toBe(await 数次(人.乙, false));
+    expect(await 数次(人.纯教练, true)).toBeGreaterThan(await 数次(人.纯教练, false));
+  });
+});
+
 describe("点进范围外的出提示、真不存在仍 404（判定函数）", () => {
   it("收窄中的教练：范围外的项目 / 客户 = 提示；不存在的 = 否；没收窄的人 = 否", async () => {
     const { 项目在教练范围外, 客户在教练范围外 } = await import("@/lib/enterprise/coach-scope-notice");

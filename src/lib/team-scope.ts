@@ -237,6 +237,8 @@ export type 限定 = {
   待分配放开?: Record<string, unknown>;
   /** 只因「教练范围名单」（coach-scope.ts）才并进 读 的人：跟进计划、待办的负责人那一支不认他们（教练那部分只按客户判），卡点的客户那一支也不认（只按项目负责人判） */
   教练名单?: readonly string[];
+  /** 这位教练在收窄中（visibility.ts 标，统计按未收窄范围算 才另算一份；没标的直接用平时那份） */
+  教练收窄?: true;
   /** 教练名单那部分在已结束项目上的修正（按结束时的负责人认，coach-scope.ts 教练结项修正）：加 = 补进来、减 = 剔出去的项目编号 */
   教练结项?: { 加: readonly string[]; 减: readonly string[] };
 };
@@ -662,11 +664,11 @@ export function 限定条件(model: string, 谁们: 谁, 互看读 = false, 市�
     // 企业版卡点（10-26，11-01 改）：项目负责人、点了同意的组员、看得到这位客户的、认领了的、发布的；
     // 项目放在公海里时卡点不跟着公开（E11：无关的人直连接口也拿不到）
     case "EntBlocker":
-      return 看得到的卡点(我, 卡点客户(), 按线, 避项, 组员人);
+      return 看得到的卡点(项目我, 卡点客户(), 按线, 避项, 组员人, 教练项);
     case "EntBlockerLog":
     case "EntBlockerClaim":
     case "EntBlockerReasonLink":
-      return { blocker: 看得到的卡点(我, 卡点客户(), 按线, 避项, 组员人) };
+      return { blocker: 看得到的卡点(项目我, 卡点客户(), 按线, 避项, 组员人, 教练项) };
     default:
       return 跟客户走(model, 客户) ?? (跟项目的表.has(model) ? { project: 看得到的项目(项目我, 客户, 市场, 按线, 避项, 市场全看, 待分配放开, 组员人, 条线建的, 市场并入项目, 读创建人, 教练项) } : null);
   }
@@ -794,15 +796,7 @@ function 看得到的项目(我: string | { in: string[] }, 客户: Record<strin
     // 同一位客户下同事负责的项目看不到
     // 自己建的（不分角色，E-846，同详情 能看项目；只认本人，不跟下属链走，和组员同一个 组员人）：只读，进公海后也在
     // 教练名单那部分（E-1220）：名单里的人现在负责的算，已结束的项目按结束时的负责人认（加 = 结束时在名单、现在转走了；减 = 现在在名单、结束时不在）
-    const 教练段: Record<string, unknown>[] = [];
-    if (教练) {
-      const 名单们: Record<string, unknown>[] = [];
-      const 减们: Record<string, unknown>[] = [];
-      for (const 段 of 分片(教练.名单)) 名单们.push({ ownerId: { in: 段 } });
-      for (const 段 of 分片(教练.减)) 减们.push({ id: { notIn: 段 } });
-      教练段.push({ AND: [{ OR: 名单们 }, ...减们] });
-      for (const 段 of 分片(教练.加)) 教练段.push({ id: { in: 段 } });
-    }
+    const 教练段 = 教练项段(教练);
     const 或: Record<string, unknown>[] = [{ ownerId: 我 },  ...教练段, ...(读创建人 ? [{ creatorId: 组员人 }] : []), { pooledAt: { not: null } }, { members: { some: { userId: 组员人, inviteStatus: "JOINED" } } }];
     // 本人是创建人只给市场成员（E-857 / E-861）：不是市场成员（读创建人 假）时「建的」这一支把本人剔掉（只看某人带的 市场 = 本人 + 那个人，本人自建不算）
     const 市场建 = 市场?.filter((x) => 读创建人 || typeof 组员人 !== "string" || x !== 组员人);
@@ -821,10 +815,23 @@ function 看得到的项目(我: string | { in: string[] }, 客户: Record<strin
   return { OR: [{ ownerId: 我 }, { customer: 客户 }, { pooledAt: { not: null } }] };
 }
 
-function 看得到的卡点(我: string | { in: string[] }, 客户: Record<string, unknown>, 按线?: 按线读, 避项?: Record<string, unknown> | null, 组员人: string | { in: string[] } = 我) {
+/** 教练名单那部分在项目上的条件（看得到的项目、看得到的卡点共用）：名单里的人现在负责的 − 减 + 加（已结束的按结束时的负责人认） */
+function 教练项段(教练?: { 名单: readonly string[]; 加: readonly string[]; 减: readonly string[] }): Record<string, unknown>[] {
+  const 段们: Record<string, unknown>[] = [];
+  if (!教练) return 段们;
+  const 名单们: Record<string, unknown>[] = [];
+  const 减们: Record<string, unknown>[] = [];
+  for (const 段 of 分片(教练.名单)) 名单们.push({ ownerId: { in: 段 } });
+  for (const 段 of 分片(教练.减)) 减们.push({ id: { notIn: 段 } });
+  段们.push({ AND: [{ OR: 名单们 }, ...减们] });
+  for (const 段 of 分片(教练.加)) 段们.push({ id: { in: 段 } });
+  return 段们;
+}
+
+function 看得到的卡点(我: string | { in: string[] }, 客户: Record<string, unknown>, 按线?: 按线读, 避项?: Record<string, unknown> | null, 组员人: string | { in: string[] } = 我, 教练?: { 名单: readonly string[]; 加: readonly string[]; 减: readonly string[] }) {
   const 项目 = 按线
     ? { OR: [{ AND: [{ pooledAt: null }, 按线.项目] }, { members: { some: { userId: 按线.本人, inviteStatus: "JOINED" } } }] }
-    : { OR: [{ ownerId: 我 }, { customer: 客户 }, { members: { some: { userId: 组员人, inviteStatus: "JOINED" } } }] };
+    : { OR: [{ ownerId: 我 }, ...教练项段(教练), { customer: 客户 }, { members: { some: { userId: 组员人, inviteStatus: "JOINED" } } }] };
   // 11-01 起没有处理人，认领人一人一行（claims）；角色「可看全部」、直属上级在 lib/project/blocker.ts 里另算（那边绕开这层）
   const 卡点 = { OR: [{ claims: { some: { userId: 我 } } }, { creatorId: 我 }, { project: 项目 }] };
   return 避项 ? { AND: [卡点, { project: 避项 }] } : 卡点;

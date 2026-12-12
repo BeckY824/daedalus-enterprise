@@ -221,9 +221,15 @@ async function 是谁(): Promise<{ 钥: string; id: string | null } | "无请求
 export async function 企业版范围(db: PrismaClient): Promise<限定 | null> {
   const 人 = await 是谁();
   if (人 === "无请求") return null;
+  // 统计按未收窄范围算（coach-scope-stats.ts）：先取平时那份；他没在收窄中（开关关着、不是教练、总管理）就直接用，不多算一遍范围；
+  // 只有收窄中的教练才另算「不套名单」那一份，缓存键另加后缀、不和收窄的混（A4）
+  const 常 = await 取范围(db, 人, false);
+  if (!统计未收窄中() || !常 || !常.教练收窄) return 常;
+  return 取范围(db, 人, true);
+}
+
+async function 取范围(db: PrismaClient, 人: { 钥: string; id: string | null }, 统计: boolean): Promise<限定 | null> {
   const 纪 = 对纪元();
-  // 统计按未收窄范围算（coach-scope-stats.ts）：缓存键另加后缀，不和收窄的那份混
-  const 统计 = 统计未收窄中();
   const 钥 = 统计 ? `${人.钥}:统计` : 人.钥;
   const 现 = 缓存().get(钥);
   if (现 && 现.纪 === 纪 && 现.到 > Date.now()) return 现.值;
@@ -263,13 +269,15 @@ async function 开着(db: PrismaClient, key: string): Promise<boolean> {
 }
 
 async function 算(db: PrismaClient, id: string | null, 统计 = false): Promise<限定 | null> {
-  const 旗: { 创建人读?: boolean; 统计不收窄?: boolean } = { 统计不收窄: 统计 };
+  const 旗: { 创建人读?: boolean; 统计不收窄?: boolean; 教练收窄?: boolean } = { 统计不收窄: 统计 };
   const 出 = await 算原(db, id, 旗);
+  // 标「收窄中」：统计要不要另算一份看这个（没标的直接用平时那份）
+  if (出 && 旗.教练收窄 && !统计) return { ...出, 教练收窄: true, ...(旗.创建人读 ? { 创建人读: true } : {}) };
   // E-846 / E-857：创建人读自己建的项目只对市场成员（权限判定集中在 permissions.ts 创建人算市场成员，这里同一个函数）
   return 出 && 旗.创建人读 ? { ...出, 创建人读: true } : 出;
 }
 
-async function 算原(db: PrismaClient, id: string | null, 旗: { 创建人读?: boolean; 统计不收窄?: boolean }): Promise<限定 | null> {
+async function 算原(db: PrismaClient, id: string | null, 旗: { 创建人读?: boolean; 统计不收窄?: boolean; 教练收窄?: boolean }): Promise<限定 | null> {
   if (!id) return 只看公海;
   const 规则开着 = await 开着(db, 规则.按组织看客户.key);
 
@@ -291,6 +299,7 @@ async function 算原(db: PrismaClient, id: string | null, 旗: { 创建人读?:
   // 已结束项目按结束时的负责人认（coach-scope-closed.ts）：开着且有人设了名单才读
   if (要读已结项转手(org)) org.已结项转手 = await 读已结项转手(db);
   旗.创建人读 = 创建人算市场成员(org, id);
+  旗.教练收窄 = 教练范围人们(org, id) !== null;
   // 管理员（admin）、销售教练（coach）：看全部、写全拒（规则开不开都一样）
   // 兼管理员（P-角色-02）不走这一支：写按所兼角色（自己 + 实线下属，设线时按线滤），读另并入本线（下面 带按线）
   const 兼线 = 是兼管理员({ id }, org) ? 按线范围of(org, id) : null;
@@ -455,7 +464,7 @@ async function 算原(db: PrismaClient, id: string | null, 旗: { 创建人读?:
     ...(教练看全部({ id }, org) ? { 教练: true, ...(组员编号.length && 是兼教练({ id }, org) ? { 教练已入组客户: new Set(组员编号) } : {}) } : {}),
     ...(虚线客户.size ? { 虚线客户 } : {}),
     ...(读 ? { 读 } : {}),
-    ...(范围.教练名单?.length ? { 教练名单: 范围.教练名单, 教练结项: 教练结项修正(org, 范围.教练名单) } : {}),
+    ...(范围.教练名单?.length ? { 教练名单: 范围.教练名单, 教练结项: 教练结项修正(org, 范围.教练名单, [...(教练范围人们(org, id) ?? [])]) } : {}),
     ...(市场.length ? { 市场 } : {}),
     ...(并入.length ? { 市场并入: 并入 } : {}),
     ...(并入项目.length ? { 市场并入项目: 并入项目 } : {}),
