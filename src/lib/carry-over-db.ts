@@ -16,6 +16,7 @@ import { 撞号提醒尾 } from "@/lib/enterprise/contact-format";
 import { 预览列几个, type 带走数, type 转走项目预览 } from "@/lib/carry-over";
 import { 权限组织, type 组织 } from "@/lib/enterprise/org";
 import { 算市场转客户, 市场转一位, 客户层分配方式 } from "@/lib/enterprise/market-transfer";
+import { 重算客户分配, 编码还原 } from "@/lib/enterprise/assign-write";
 import { 同事待分配随客户通知, type 留下的活, type 同事待分配条 } from "@/lib/enterprise/notice-sources";
 import { 停用的同事 } from "@/lib/offboard-db";
 import { 换负责人, 还负责人 } from "@/lib/project/owner-write";
@@ -381,10 +382,13 @@ export async function 带走并记下在事务里(
   tx: Prisma.TransactionClient, 换: { customerId: string; 旧: string }[], 新: string, 操作人: string, kind: 换负责人种类, org: 组织 | null = null, 逐项?: 逐项选项,
 ): Promise<{ 数: 带走数; 记下: 带走的; 没转成: string[]; 留下: 留下的活[]; 同事待分配: 同事待分配条[] }> {
   const 攒 = 新攒();
+  const 转的客户 = new Set<string>();
   for (const { customerId, 旧 } of 换) {
     if (旧 === 新) continue;
-    攒进(攒, customerId, 旧, await 看全部(() => 带走一位分市场(tx, customerId, 旧, 新, 操作人, kind, kind === "assign" ? org : null, 逐项)));
+    攒进(攒, customerId, 旧, await 看全部(() => 带走一位分市场(tx, customerId, 旧, 新, 操作人, kind, kind === "assign" ? org : null, 逐项, 转的客户)));
   }
+  // 1213A-B4：市场转销售的这批客户整批一次重算分配方式（不逐位查库写库），旧 → 新记进 补分配，撤销按它还
+  if (转的客户.size) (攒.记下.补分配 ??= []).push(...(await 重算客户分配(tx, [...转的客户])).map(编码还原));
   return 攒;
 }
 
@@ -394,11 +398,14 @@ type 这位带走的 = 带走的 & { 项目: string[]; 公海项目: string[]; �
  * 一位客户（已经归 新）名下的活跟着走。kind = assign 时企业版里算市场转客户的走 市场转一位（结果和项目分配入口一样，待办、计划不搬，X-45 / P-转-10），
  * 进来先核对客户还归 新：中间被别人改走（或进了公海）的什么都不动，回 null = 没转成
  */
-async function 带走一位分市场(tx: Prisma.TransactionClient, customerId: string, 旧: string, 新: string, 操作人: string, kind: 换负责人种类, org: 组织 | null, 逐项?: 逐项选项): Promise<这位带走的 | null> {
+async function 带走一位分市场(tx: Prisma.TransactionClient, customerId: string, 旧: string, 新: string, 操作人: string, kind: 换负责人种类, org: 组织 | null, 逐项?: 逐项选项, 转的客户?: Set<string>): Promise<这位带走的 | null> {
   if (org && 算市场转客户(org, { salesOwnerId: 旧, pool: null }, 新)) {
     const 现在 = await tx.customer.findUnique({ where: { id: customerId }, select: { salesOwnerId: true, pool: { select: { customerId: true } } } });
     if (现在?.salesOwnerId !== 新) return null;
-    if (!现在.pool) return { ...(await 市场转一位(tx, customerId, 旧, 新, 操作人, 客户层分配方式)), 留在原负责人: true };
+    if (!现在.pool) {
+      转的客户?.add(customerId);
+      return { ...(await 市场转一位(tx, customerId, 旧, 新, 操作人, 客户层分配方式, true, !!转的客户)), 留在原负责人: true };
+    }
   }
   return 带走一位(tx, customerId, 旧, 新, 操作人, kind, true, { 同事在推: 逐项?.随转 ?? [], 留痕: 逐项?.留痕 });
 }

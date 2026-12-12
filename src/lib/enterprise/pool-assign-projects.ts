@@ -1,4 +1,5 @@
 import type { Prisma } from "@/generated/prisma";
+import { 重算客户分配 } from "./assign-write";
 import { 客户冷却问题, 项目冷却问题, 读冷却设置, 项目收回事件们 } from "./return-cooldown-db";
 import type { 冷却设置 } from "./return-cooldown";
 import { 企业版 } from "@/lib/enterprise/switch";
@@ -53,6 +54,7 @@ export async function 在事务里分公海项目们(
   const { org, way, 带 } = 上下文;
   const 出: 分项目们结果 = { 分到: [], 没分到: [], 跟来: 0, 连客户: 0, 整包: { 原: [], 带过来: { 计划: [], 待办: [], 商机: [], 项目: [] }, 公海项目: [] }, 随客户: [] };
   const 出了的客户 = new Set<string>();
+  const 转了的客户 = new Set<string>();
   // 动手前记下这几位客户存的客户状态，分完记到这一下的 pool-claim / 整包出公海的领取行上，撤销时原样还回（cust-status-undo.ts）
   const 动手时 = new Date();
   const 原状态 = await 读客户状态(tx, await 项目的客户们(tx, ids));
@@ -108,7 +110,8 @@ export async function 在事务里分公海项目们(
       if (出整包) 包 = await 客户整包出公海(tx, p.customerId, 给, 操作人, 带, "pool-assign");
       else await 单项目客户跟着领(tx, p.customerId, 给, 操作人, 这带);
       // 推节点 false：公海分配不推进线索验证（审核 11-18；这条路的撤销也不带 带过来）
-      if (转) 同事待分配 = (await 转客户给销售(tx, p.customerId, 转.原, 给, 操作人, way, false)).同事待分配;
+      if (转) 同事待分配 = (await 转客户给销售(tx, p.customerId, 转.原, 给, 操作人, way, false, true)).同事待分配;
+      转了的客户.add(p.customerId);
       出了的客户.add(p.customerId);
       return null;
     })();
@@ -129,6 +132,7 @@ export async function 在事务里分公海项目们(
   }
   // 分出了公海 = 又在推：整批分完攒齐客户一次重算（cust-status-auto-db.ts 进出公海重算），不逐个项目算
   await 进出公海重算(tx, 出了的客户);
+  if (转了的客户.size) await 重算客户分配(tx, [...转了的客户]); // 1213A-B4：整批一次重算，不逐位
   await 原状态记到出公海痕(tx, 原状态, 动手时);
   return 出;
 }
