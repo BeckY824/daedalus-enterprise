@@ -17,7 +17,7 @@ export type 开关键 =
   | "node_advance" | "first_two" | "push_perm" | "record_only" | "hide_nurture"
   | "hold_cap" | "node_timeout" | "record_only_recall" | "tri_state"
   | "feishu_push" | "sync_feishu" | "coach_rec" | "scan_detect" | "repeat_sleep_assign" | "pending_claim_remind" | "market_judge" | "pool_by_line"
-  | "paste_direct_write" | "paste_confirm_first" | "paste_autofill" | "paste_autoadvance" | "feishu_inbound" | "script_library";
+  | "paste_direct_write" | "paste_confirm_first" | "paste_autofill" | "paste_autoadvance" | "feishu_inbound" | "script_library" | "finance_mgmt";
 
 export type 开关组 = "see" | "lead" | "flow" | "pool" | "link" | "paste" | "coach";
 export const 开关组们: readonly { id: 开关组; 名: string }[] = [
@@ -225,6 +225,12 @@ export const 开关表: readonly 开关定义[] = [
     开后果: "打开后，左栏多一项「话术库」，所有成员能看，销售可写自己的话术，销售管理及以上可改全部；场景的增改给销售管理及以上。",
     影响: "全员（看）；销售、销售管理、总管理（写）", when: "立即", 默认: false, 关不问: true,
     off: "关掉以后左栏不再有「话术库」、页面打不开；已写的话术留着，再打开就都在" },
+  // 财务管理（1212A-67A 金额第一刀）：库里是能力开关键 enterprise.cap.finance-mgmt，没设 = 关
+  { k: "finance_mgmt", g: "flow", 名: "财务管理", alias: "财务 结算 结算金额 结算底价 确认 已开票金额 开票 金额 finance-mgmt",
+    what: "开着：订单阶段的项目多一格由财务填的「结算金额」，财务确认后看板、数据页、渠道统计按它算；关着：一切照旧，按合同金额、预计成交金额算，已填的结算数据留着不动。",
+    开后果: "打开后，财务名单里的人能填结算金额并确认，已确认的项目各处金额改按结算金额算；销售填的预计成交金额保留，订单阶段起只能看。",
+    影响: "全员（看）；财务名单里的人（填、确认）", when: "立即", 默认: false, 关不问: true,
+    off: "关掉以后各处金额回到按合同金额、预计成交金额算；库里已填的结算金额和确认状态留着，再打开就恢复" },
 ];
 
 export const 开关of = Object.fromEntries(开关表.map((s) => [s.k, s])) as Record<开关键, 开关定义>;

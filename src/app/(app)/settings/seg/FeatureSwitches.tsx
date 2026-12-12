@@ -28,6 +28,7 @@ const 项们: readonly 项[] = [
   { 键: "paste_autoadvance", 锚: "org.switch.paste_autoadvance", 渲: (p) => <Switch data-set-id="org.switch.paste_autoadvance" {...p} />, testid: "feat-switch-paste-autoadvance", 动作: (v) => 设粘贴开关("paste_autoadvance", v) },
   { 键: "feishu_inbound", 锚: "org.switch.feishu_inbound", 渲: (p) => <Switch data-set-id="org.switch.feishu_inbound" {...p} />, testid: "feat-switch-feishu-inbound", 动作: (v) => 设粘贴开关("feishu_inbound", v) },
   { 键: "script_library", 锚: "org.switch.script_library", 渲: (p) => <Switch data-set-id="org.switch.script_library" {...p} />, testid: "feat-switch-script-library", 动作: (v) => 设粘贴开关("script_library", v) },
+  { 键: "finance_mgmt", 锚: "org.switch.finance_mgmt", 渲: (p) => <Switch data-set-id="org.switch.finance_mgmt" {...p} />, testid: "feat-switch-finance-mgmt", 动作: (v) => 设粘贴开关("finance_mgmt", v) },
 ];
 
 export default function FeatureSwitchesCard({ ctx }: { ctx: OrgCtx }) {

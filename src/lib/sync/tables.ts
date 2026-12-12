@@ -202,6 +202,9 @@ export const 指向人的列: [string, string][] = [
   ["Project", "creatorId"],
   ["Project", "balanceSettledById"],
   ["Project", "invoicedById"],
+  // 财务管理·结算（1212A-67A）：填的人、确认的人，不建外键
+  ["Project", "settleById"],
+  ["Project", "settleConfirmedById"],
   ["Project", "commissionOfflineSettledById"],
   ["Project", "acceptancePassedById"],
   ["ProjectMember", "userId"],

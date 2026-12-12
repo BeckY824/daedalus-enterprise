@@ -1,0 +1,308 @@
+/**
+ * 金额第一刀·底座（1212A-67A）：结算九列 + 「财务管理」开关 + 取数唯一函数及其 SQL 孪生 + 守卫矩阵。
+ * 矩阵：开 / 关 × 阶段 × 结算状态 × 有无合同 × 币种，纯函数（订单展示金额含来源 / 合计金额）与 SQL（按展示金额分组 / 展示外币条件）逐格对拍。
+ * 另有静态守卫：直接读 contractAmount 的文件，新增的必须经 order-amount.ts（现存没接的钉在白名单、注明归哪张单）。
+ * 不依赖今天的日期；数据全是编造的。
+ */
+import fs from "node:fs";
+import path from "node:path";
+import { describe, it, expect, beforeAll, afterAll, vi } from "vitest";
+import { prisma } from "@/lib/prisma";
+import { resetDb } from "./reset";
+import { 写能力开关, 清能力缓存 } from "@/lib/capability-store";
+import { 新功能开着, 能力表, 现状放行新增, 二阶段前已有 } from "@/lib/capability";
+import { 结算开着 } from "@/lib/project/settle-switch";
+import {
+  订单展示金额, 订单展示金额含来源, 合计金额, 订单金额列, 订单金额列of, 合计金额列, 合计金额列of,
+  订单取合同条件, 订单不取合同条件, 订单取结算条件, 订单取合同条件of, 订单不取合同条件of, 展示外币条件, 按展示金额分组, 按展示金额分组含待核,
+  type 带金额的项目,
+} from "@/lib/project/order-amount";
+import { 历史成交无合同来源, 历史成交无合同的 } from "@/lib/project/system-created";
+
+const ROOT = path.resolve(__dirname, "..");
+const 新九列 = ["settleAmount", "settleCurrency", "settleStatus", "settleSource", "settleById", "settleAt", "settleConfirmedById", "settleConfirmedAt", "invoicedAmount"] as const;
+
+describe("迁移与 schema：Project 九列全可空，不改现有数据", () => {
+  it("schema 里九列都在 Project 里、都是可空（带 ?）", () => {
+    const 体 = fs.readFileSync(path.join(ROOT, "prisma/schema.prisma"), "utf8").match(/^model Project \{([\s\S]*?)^\}/m)![1];
+    for (const c of 新九列) expect(体, c).toMatch(new RegExp(`^\\s+${c}\\s+\\w+\\?`, "m"));
+  });
+  it("迁移文件：只放这九句 ADD COLUMN，一句不多（不回填、不 UPDATE）", () => {
+    const f = fs.readdirSync(path.join(ROOT, "migrations")).filter((x) => x.includes("project-settle-cols"));
+    expect(f).toHaveLength(1);
+    const 句们 = fs.readFileSync(path.join(ROOT, "migrations", f[0]), "utf8").split("\n").map((l) => l.trim()).filter((l) => l && !l.startsWith("--"));
+    expect(句们.map((l) => l.match(/^ALTER TABLE "Project" ADD COLUMN "(\w+)" (REAL|TEXT|DATETIME);$/)?.[1])).toEqual([...新九列]);
+  });
+  it("库里九列都有、没有默认值；新建项目后九列全是 null", async () => {
+    await resetDb();
+    const 列 = (await prisma.$queryRawUnsafe(`PRAGMA table_info("Project")`)) as { name: string; notnull: number; dflt_value: unknown }[];
+    for (const c of 新九列) { const x = 列.find((y) => y.name === c); expect(x, c).toBeTruthy(); expect(x!.notnull, c).toBe(0); expect(x!.dflt_value, c).toBeNull(); }
+    const u = await prisma.user.create({ data: { email: "sb0@t", name: "甲", title: "", role: "ADMIN", password: "x" } });
+    const c = await prisma.customer.create({ data: { name: "编造客户", phone: "13900000002", salesOwnerId: u.id } });
+    const p = await prisma.project.create({ data: { name: "空列", customerId: c.id, ownerId: u.id, creatorId: u.id, phase: "订单", node: "生产备货", amount: 5 } });
+    const 行 = (await prisma.project.findUniqueOrThrow({ where: { id: p.id } })) as unknown as Record<string, unknown>;
+    for (const k of 新九列) expect(行[k], k).toBeNull();
+  });
+});
+
+describe("「财务管理」开关：默认关、显式 true 才开", () => {
+  afterAll(() => { 清能力缓存(); vi.unstubAllEnvs(); });
+  it("能力表登记、是「新增」、在现状放行白名单里（c2 没有授权文件，要靠它才能拨开）", () => {
+    expect(能力表.财务管理).toBe("finance-mgmt");
+    expect(二阶段前已有).not.toContain("finance-mgmt");
+    expect(现状放行新增).toContain("finance-mgmt");
+  });
+  it("没设 = 关；写 true = 开；写 false / 删键 = 关；非企业版恒关", async () => {
+    vi.stubEnv("CRM_ENTERPRISE", "1");
+    await resetDb();
+    清能力缓存();
+    expect(结算开着()).toBe(false);
+    expect(新功能开着("finance-mgmt")).toBe(false);
+    await 写能力开关("finance-mgmt", true);
+    expect(结算开着()).toBe(true);
+    await 写能力开关("finance-mgmt", false);
+    expect(结算开着()).toBe(false);
+    await 写能力开关("finance-mgmt", true);
+    await 写能力开关("finance-mgmt", undefined);
+    expect(结算开着()).toBe(false);
+    await 写能力开关("finance-mgmt", true);
+    vi.stubEnv("CRM_ENTERPRISE", "");
+    expect(结算开着()).toBe(false);
+  });
+  it("select 列按开关：关着没有结算三列（视同没有新列），开着多三列；老常量不变", () => {
+    expect(订单金额列of(false)).toBe(订单金额列);
+    expect(合计金额列of(false)).toBe(合计金额列);
+    expect(订单金额列of(true)).toMatchObject({ ...订单金额列, settleAmount: true, settleCurrency: true, settleStatus: true });
+    expect(合计金额列of(true)).toMatchObject({ ...合计金额列, settleAmount: true, settleCurrency: true, settleStatus: true });
+    expect(Object.keys(订单金额列)).toEqual(["phase", "amount", "currency", "contractAmount", "contractCurrency"]);
+    expect(订单取合同条件of(false)).toBe(订单取合同条件);
+    expect(订单不取合同条件of(false)).toBe(订单不取合同条件);
+  });
+});
+
+/* ───────────────────────── 矩阵 ───────────────────────── */
+
+type 格 = { 阶段: string; 合同: { a: number | null; c: string | null }; 结算: { s: string | null; a: number | null; c: string | null }; id?: string; 名: string };
+const 阶段们 = ["线索", "商机", "订单"] as const;
+const 合同们: 格["合同"][] = [{ a: null, c: null }, { a: null, c: "USD" }, { a: 100, c: "CNY" }, { a: 100, c: "USD" }, { a: 100, c: null }, { a: 100, c: "" }, { a: 0, c: "USD" }];
+const 结算们: 格["结算"][] = [
+  { s: null, a: null, c: null }, { s: null, a: 30, c: "USD" }, { s: "待确认", a: 30, c: "USD" }, { s: "已确认", a: null, c: "USD" },
+  { s: "已确认", a: 30, c: "CNY" }, { s: "已确认", a: 30, c: "USD" }, { s: "已确认", a: 30, c: null }, { s: "已确认", a: 30, c: "" }, { s: "已确认", a: 0, c: "USD" },
+];
+const 项目币种 = "CNY";
+const 预计 = 10;
+const 全格: 格[] = [];
+for (const 阶段 of 阶段们) for (const 合同 of 合同们) for (const 结算 of 结算们) 全格.push({ 阶段, 合同, 结算, 名: `矩阵|${阶段}|${合同.a}/${合同.c}|${结算.s}/${结算.a}/${结算.c}` });
+
+const 行of = (g: 格): 带金额的项目 => ({ phase: g.阶段, amount: 预计, currency: 项目币种, contractAmount: g.合同.a, contractCurrency: g.合同.c, settleStatus: g.结算.s, settleAmount: g.结算.a, settleCurrency: g.结算.c });
+/** 期望：独立于被测代码，照文件头三支规则手写一遍 */
+function 期望(g: 格, 开: boolean): { 数: number; 币种: string; 来源: string } {
+  if (g.阶段 === "订单" && 开 && g.结算.s === "已确认" && g.结算.a != null) return { 数: g.结算.a, 币种: g.结算.c || 项目币种, 来源: "结算" };
+  if (g.阶段 === "订单" && g.合同.a != null) return { 数: g.合同.a, 币种: g.合同.c || 项目币种, 来源: "合同" };
+  return { 数: 预计, 币种: 项目币种, 来源: "预计" };
+}
+
+describe("守卫矩阵 · 纯函数（开 / 关 × 阶段 × 结算状态 × 有无合同 × 币种）", () => {
+  it(`全部 ${全格.length} 格：开着照三支取数，关着视同没有结算列（行里带着结算列也不用）`, () => {
+    for (const g of 全格) for (const 开 of [true, false]) {
+      expect(订单展示金额含来源(行of(g), 开), `${g.名} 开=${开}`).toEqual(期望(g, 开));
+      expect(订单展示金额(行of(g), 开), `${g.名} 开=${开}`).toEqual({ 数: 期望(g, 开).数, 币种: 期望(g, 开).币种 });
+      expect(合计金额(行of(g), 开), `${g.名} 开=${开}`).toEqual({ 数: 期望(g, 开).数, 币种: 期望(g, 开).币种 });
+    }
+  });
+  it("关着 = 行里压根没有结算列：和老写法逐格一样（老函数的取法）", () => {
+    for (const g of 全格) {
+      const { settleStatus: _a, settleAmount: _b, settleCurrency: _c, ...无列 } = 行of(g);
+      void _a; void _b; void _c;
+      expect(订单展示金额含来源(无列), g.名).toEqual(期望(g, false));
+      expect(订单展示金额含来源(行of(g), false), g.名).toEqual(订单展示金额含来源(无列));
+      const 老 = 无列.phase === "订单" && 无列.contractAmount != null ? { 数: 无列.contractAmount, 币种: 无列.contractCurrency || 无列.currency } : { 数: 无列.amount, 币种: 无列.currency };
+      expect(订单展示金额(无列), g.名).toEqual(老);
+    }
+  });
+  it("不传开关参数 = 看行里有没有结算列（行里有已确认的就取结算）", () => {
+    expect(订单展示金额含来源({ phase: "订单", amount: 1, currency: "CNY", contractAmount: 2, contractCurrency: "CNY", settleStatus: "已确认", settleAmount: 3, settleCurrency: "USD" })).toEqual({ 数: 3, 币种: "USD", 来源: "结算" });
+    expect(订单展示金额含来源({ phase: "订单", amount: 1, currency: "CNY", contractAmount: 2, contractCurrency: "CNY", settleStatus: "待确认", settleAmount: 3, settleCurrency: "USD" })).toEqual({ 数: 2, 币种: "CNY", 来源: "合同" });
+  });
+  it("历史成交・无合同：没确认结算记 0；财务确认了结算就是真金额（合计照算）；单个项目自己的金额栏不受影响", () => {
+    const 基 = { phase: "订单", amount: 7, currency: "CNY", source: 历史成交无合同来源, contractAmount: null };
+    expect(合计金额(基, true)).toEqual({ 数: 0, 币种: "CNY" });
+    expect(合计金额({ ...基, settleStatus: "待确认", settleAmount: 9, settleCurrency: "CNY" }, true)).toEqual({ 数: 0, 币种: "CNY" });
+    expect(合计金额({ ...基, settleStatus: "已确认", settleAmount: 9, settleCurrency: "USD" }, true)).toEqual({ 数: 9, 币种: "USD" });
+    expect(合计金额({ ...基, settleStatus: "已确认", settleAmount: 9, settleCurrency: "USD" }, false)).toEqual({ 数: 0, 币种: "CNY" });
+    expect(订单展示金额(基, true)).toEqual({ 数: 7, 币种: "CNY" });
+  });
+});
+
+describe("守卫矩阵 · SQL 孪生与纯函数逐格对拍（读库）", () => {
+  beforeAll(async () => {
+    await resetDb();
+    const u = await prisma.user.create({ data: { email: "sb1@t", name: "乙", title: "", role: "ADMIN", password: "x" } });
+    const c = await prisma.customer.create({ data: { name: "编造客户矩阵", phone: "13900000003", salesOwnerId: u.id } });
+    for (const g of 全格) {
+      const p = await prisma.project.create({
+        data: {
+          name: g.名, customerId: c.id, ownerId: u.id, creatorId: u.id, phase: g.阶段, node: "n", amount: 预计, currency: 项目币种,
+          contractAmount: g.合同.a, contractCurrency: g.合同.c, settleStatus: g.结算.s, settleAmount: g.结算.a, settleCurrency: g.结算.c,
+        },
+      });
+      g.id = p.id;
+    }
+    // 历史成交・无合同的几条（订单、合同空、source 标记）：对拍无合同那支
+    for (const [名, 结算] of [["史|无结算", null], ["史|待确认", { s: "待确认", a: 9, c: "USD" }], ["史|已确认", { s: "已确认", a: 9, c: "USD" }]] as const) {
+      await prisma.project.create({
+        data: {
+          name: 名, customerId: c.id, ownerId: u.id, creatorId: u.id, phase: "订单", node: "n", amount: 7, currency: "CNY", source: 历史成交无合同来源,
+          ...(结算 ? { settleStatus: 结算.s, settleAmount: 结算.a, settleCurrency: 结算.c } : {}),
+        },
+      });
+    }
+  });
+
+  it("按展示金额分组：每格单独分组，币种和金额 = 纯函数（开 / 关各一遍）", async () => {
+    for (const 开 of [true, false]) {
+      for (const g of 全格) {
+        const 组 = await 按展示金额分组(prisma, { id: g.id }, ["currency"] as const, 开);
+        const 想 = 期望(g, 开);
+        expect(组, `${g.名} 开=${开}`).toHaveLength(1);
+        expect({ 币种: 组[0].currency, 数: 组[0]._sum.amount, 个: 组[0]._count._all }, `${g.名} 开=${开}`).toEqual({ 币种: 想.币种, 数: 想.数, 个: 1 });
+      }
+    }
+  });
+
+  it("展示外币条件：每格命中与否 = 纯函数「展示金额 > 0 且币种 ≠ 本位币」（本位币 CNY / USD、开 / 关）", async () => {
+    for (const 本位 of ["CNY", "USD"]) for (const 开 of [true, false]) {
+      for (const g of 全格) {
+        const 想 = 期望(g, 开);
+        const 中 = await prisma.project.count({ where: { AND: [{ id: g.id }, 展示外币条件(本位, 开)] } });
+        expect(中, `${g.名} 本位=${本位} 开=${开}`).toBe(想.数 > 0 && 想.币种 !== 本位 ? 1 : 0);
+      }
+    }
+  });
+
+  it("三支互斥：开着时每个项目恰好落在 结算 / 合同 / 预计 三条件之一；关着只有后两支", async () => {
+    for (const 开 of [true, false]) {
+      const 结 = 开 ? await prisma.project.findMany({ where: 订单取结算条件, select: { id: true } }) : [];
+      const 合 = await prisma.project.findMany({ where: 订单取合同条件of(开), select: { id: true } });
+      const 余 = await prisma.project.findMany({ where: 订单不取合同条件of(开), select: { id: true } });
+      const 总 = await prisma.project.count();
+      const 全 = [...结, ...合, ...余].map((x) => x.id);
+      expect(new Set(全).size, `开=${开} 有重叠`).toBe(全.length);
+      expect(全.length, `开=${开} 有漏`).toBe(总);
+      // 各支对应的来源和纯函数一致
+      const 来源按id = new Map<string, string>();
+      for (const g of 全格) 来源按id.set(g.id!, 期望(g, 开).来源);
+      for (const x of 结) if (来源按id.has(x.id)) expect(来源按id.get(x.id)).toBe("结算");
+      for (const x of 合) if (来源按id.has(x.id)) expect(来源按id.get(x.id)).toBe("合同");
+      for (const x of 余) if (来源按id.has(x.id)) expect(来源按id.get(x.id)).toBe("预计");
+    }
+  });
+
+  it("整批合计：按币种分组的总和 = 纯函数逐个相加（含历史成交・无合同那三条；开 / 关）", async () => {
+    const 全部 = await prisma.project.findMany({ select: { ...合计金额列of(true), name: true } });
+    for (const 开 of [true, false]) {
+      const 想: Record<string, [number, number]> = {};
+      for (const p of 全部) { const m = 合计金额(p as unknown as 带金额的项目, 开); (想[m.币种] ??= [0, 0]); 想[m.币种][0] += 1; 想[m.币种][1] += m.数; }
+      const 组 = await 按展示金额分组(prisma, {}, ["currency"] as const, 开);
+      const 实 = Object.fromEntries(组.map((x) => [x.currency, [x._count._all, x._sum.amount]]));
+      expect(实, `开=${开}`).toEqual(想);
+      // 含待核版同口径（没有待核单，待核全 0，合计相同）
+      const 含 = await 按展示金额分组含待核(prisma, {}, ["currency"] as const, 开);
+      expect(Object.fromEntries(含.map((x) => [x.currency, [x._count._all, x._sum.amount, x.待核]])), `含待核 开=${开}`).toEqual(Object.fromEntries(Object.entries(想).map(([k, v]) => [k, [...v, 0]])));
+    }
+  });
+
+  it("历史成交・无合同：关着 / 未确认记 0（个数照算、记「无合同」数）；已确认的结算开着时记真金额、不再算无合同", async () => {
+    const 一组 = async (名: string, 开: boolean) => (await 按展示金额分组(prisma, { name: 名 }, ["currency"] as const, 开)).map((x) => ({ 币种: x.currency, 数: x._sum.amount, 个: x._count._all, 无合同: x.无合同 ?? 0 }));
+    expect(await 一组("史|无结算", true)).toEqual([{ 币种: "CNY", 数: 0, 个: 1, 无合同: 1 }]);
+    expect(await 一组("史|待确认", true)).toEqual([{ 币种: "CNY", 数: 0, 个: 1, 无合同: 1 }]);
+    expect(await 一组("史|已确认", true)).toEqual([{ 币种: "USD", 数: 9, 个: 1, 无合同: 0 }]);
+    expect(await 一组("史|已确认", false)).toEqual([{ 币种: "CNY", 数: 0, 个: 1, 无合同: 1 }]);
+  });
+
+  it("关着时 SQL 与「列都不存在」的老写法一字不差：分组结果和手写的老两句 groupBy 相同（库里虽然有结算值）", async () => {
+    const 老一 = await prisma.project.groupBy({ by: ["currency"], where: { AND: [订单不取合同条件, { NOT: 历史成交无合同的 }] }, _count: { _all: true }, _sum: { amount: true } });
+    const 老二 = await prisma.project.groupBy({ by: ["currency", "contractCurrency"], where: 订单取合同条件, _count: { _all: true }, _sum: { contractAmount: true } });
+    const 想: Record<string, number> = {};
+    for (const r of 老一) 想[r.currency] = (想[r.currency] ?? 0) + (r._sum.amount ?? 0);
+    for (const r of 老二) 想[r.contractCurrency || r.currency] = (想[r.contractCurrency || r.currency] ?? 0) + (r._sum.contractAmount ?? 0);
+    const 实 = Object.fromEntries((await 按展示金额分组(prisma, {}, ["currency"] as const)).map((x) => [x.currency, x._sum.amount]));
+    expect(实).toEqual(想);
+  });
+});
+
+/* ───────────────────────── 静态守卫 ───────────────────────── */
+
+describe("静态守卫：直接读 contractAmount 的文件，新增的必须经唯一函数（order-amount.ts）", () => {
+  /**
+   * 现存没接的（2026-12-12 开工时 ent/main 实查）：钉在这里，注明归哪张单。接上之后从这里删（守卫会要求你删：名单里的文件如果已经 import order-amount 就红）。
+   * B = 读接线单（看板 / 列表 / 复盘 / 首页 AI / 客户页小列表）；C = 写 + 权限 + 导入单；D = 界面单；不改 = 有理由不走（写在后面）。
+   */
+  const 白名单: Record<string, string> = {
+    "src/app/(app)/customers/[id]/project-zone.ts": "B：客户页项目小列表（拆单第 3 节「客户页项目小列表」，走唯一函数）",
+    "src/app/(app)/customers/[id]/history-data.ts": "C：历史变更要认新动作名；读金额只是列表项展示，随 B 一起核",
+    "src/app/(app)/projects/actions.ts": "C：写入口（预计成交金额订单阶段只读的服务端拦），不是展示",
+    "src/app/(app)/projects/[id]/load.ts": "D：详情页「合同与财务」那组（结算 / 状态 / 已开票金额行），D 单加行",
+    "src/app/(app)/projects/[id]/ProjectDetail.tsx": "D：同上，界面单",
+    "src/app/(app)/projects/[id]/ProjectTeam.tsx": "D：编辑项目弹窗，订单阶段预计成交金额置灰，界面单",
+    "src/app/(app)/invoicing/InvoicingView.tsx": "D：财务页加列，界面单",
+    "src/lib/project/invoice-list.ts": "D：财务页取数，加结算 / 已开票金额 / 开票%",
+    "src/lib/project/invoice-amount.ts": "不改：可开票金额按合同金额算（开票口径，和展示金额无关）",
+    "src/lib/project/invoice-adjust.ts": "不改：财务手改可开票金额，开票口径",
+    "src/lib/project/invoiced.ts": "不改：勾已开票的写入口，开票口径（C 单只在合并拦截处加条件）",
+    "src/lib/report-run.ts": "不改：业绩报表取「商机进订单」那批的预计成交金额，12-12 总控定 Q4 前先钉住不变（B 单加「不变」用例）",
+    "src/lib/agent/query.ts": "B：首页 AI 通用查询的列字典（逐行列出，不求和），随 B 的首页 AI 一起核",
+    "src/lib/enterprise/field-perm-table.ts": "不改：字段权限的字段名叫法表，不取数",
+    "src/lib/enterprise-import/project-target.ts": "C：导入写入，订单阶段预计成交金额跳过",
+    "src/lib/enterprise-import/types.ts": "C：导入类型",
+    "src/lib/enterprise-import/clean.ts": "C：导入清洗",
+    "src/lib/enterprise-import/mapping.ts": "C：导入列映射",
+    "src/lib/project/profile-rules.ts": "C：项目资料字段规则（写）",
+    "src/lib/project/inline-edit.ts": "C：就地改（写）",
+    "src/lib/project/db.ts": "C：改项目字段的服务端（写），订单阶段预计成交金额只读在这里拦",
+    "src/lib/project/required.ts": "不改：必填「金额」发生在赢单前（拆单第 3 节）",
+    "src/lib/project/required-fill.ts": "不改：同上",
+    "src/lib/project/review-extras.ts": "B：复盘待办的回款判断，随复盘一起核",
+    "src/lib/project/review-extras-db.ts": "B：同上（取合同金额 / 币种）",
+    "src/lib/project/history-deal-fill.ts": "不改：历史成交无合同补合同金额的脚本入口，只认合同金额",
+    "src/lib/project/amount-pending.ts": "不改：金额待核标记，管预计成交金额，和结算无关（拆单第 3 节）",
+    "src/lib/project/system-created.ts": "不改：判定「历史成交・无合同」（来源 + 订单阶段 + 合同金额空），只认合同金额",
+    "src/lib/tenant/credits.ts": "误中：AI 点数充值表的 _sum amount，不是项目金额",
+    "src/lib/tenant/admin-credits.ts": "误中：同上",
+  };
+  const 命中 = /contractAmount|_sum: ?\{ ?(amount|contractAmount)|amount: true, ?currency: true/;
+  function 扫(dir: string, out: string[] = []): string[] {
+    for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+      const f = path.join(dir, e.name);
+      if (e.isDirectory()) { if (e.name !== "generated" && e.name !== "node_modules") 扫(f, out); }
+      else if (/\.(ts|tsx)$/.test(e.name)) out.push(f);
+    }
+    return out;
+  }
+  const 全 = 扫(path.join(ROOT, "src")).map((f) => ({ 相对: path.relative(ROOT, f), 文: fs.readFileSync(f, "utf8") }));
+  const 引唯一函数 = (文: string) => /from ["'](?:@\/lib\/project|\.)\/order-amount["']/.test(文);
+
+  it("读 contractAmount / 合计项目金额的文件：要么 import order-amount，要么在白名单（新增的不许悄悄自己取）", () => {
+    const 野 = 全.filter((x) => 命中.test(x.文) && !引唯一函数(x.文) && x.相对 !== "src/lib/project/order-amount.ts" && !(x.相对 in 白名单)).map((x) => x.相对);
+    expect(野, "新增文件直接读合同金额 / 项目金额做展示或合计：改走 lib/project/order-amount.ts，写入 / 非展示的才进白名单并写明理由").toEqual([]);
+  });
+  it("白名单不许发霉：名单里的文件都还在、还命中、还没接唯一函数（接上了就从名单删）", () => {
+    const 有 = new Map(全.map((x) => [x.相对, x]));
+    const 坏: string[] = [];
+    for (const k of Object.keys(白名单)) {
+      const x = 有.get(k);
+      if (!x) 坏.push(`${k}：文件不在了`);
+      else if (!命中.test(x.文)) 坏.push(`${k}：已不再读合同金额，从白名单删掉`);
+      else if (引唯一函数(x.文)) 坏.push(`${k}：已经走唯一函数，从白名单删掉`);
+    }
+    expect(坏).toEqual([]);
+    for (const [k, 因] of Object.entries(白名单)) expect(因.length, k).toBeGreaterThan(5);
+  });
+  it("已经走唯一函数的文件不许绕回：它们不再手写「合同金额优先」那套（contractAmount ?? / != null 取数）", () => {
+    const 已接 = 全.filter((x) => 引唯一函数(x.文) && x.相对 !== "src/lib/project/order-amount.ts");
+    expect(已接.length).toBeGreaterThan(5);
+    // 只看最典型的手写取法：`contractAmount != null ? … : …amount`；这些文件现在都没有
+    const 手写 = 已接.filter((x) => /contractAmount\s*(!=|!==)\s*null\s*\?/.test(x.文)).map((x) => x.相对);
+    expect(手写).toEqual([]);
+  });
+});
