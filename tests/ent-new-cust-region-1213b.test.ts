@@ -68,7 +68,7 @@ function 只建(负责人: string, 企业资料: Record<string, unknown>, 分配
       项目分配: { 分配方式 },
     },
     联系人: { name: "王经理", position: "采购", phone: "" },
-    跟进: { type: "PHONE", content: "电话聊了需求", occurredAt: `${北京日期(0)} 10:00` },
+    跟进: { type: "PHONE", content: "电话聊了需求", occurredAt: `${北京日期(-1)} 10:00` },
   } as never;
 }
 const 培育of = (customerId: string) => prisma.project.findFirstOrThrow({ where: { customerId }, include: { customer: true } });
