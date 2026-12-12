@@ -14,6 +14,7 @@ import { 分段查 } from "@/lib/sql-chunk";
 import { 权限组织 } from "./org";
 import type { 组织 } from "./org-core";
 import { 是市场角色, 是销售角色 } from "./permissions";
+import { 分配方式叫法 } from "./dict";
 import { 同线话, 批不符话, 对象的线, 接手人的线, 只留同线, 改成别线话, 受线管的线, 批分两次交话, type 线名 } from "./owner-same-line-core";
 
 type Db = Prisma.TransactionClient | typeof prisma;
@@ -121,9 +122,24 @@ export async function 批两线问题(客户ids: readonly string[], db: Db = pri
  */
 export type 目标线 = { 线: 线名 | null; 按库: boolean; /** 项目标的线和客户标的线相反（1212A-70f）：不能按任一边分，自动分配当「挑不到」、手动拒 */ 标签冲突?: { 项目: 线名; 客户: 线名 } };
 
+/**
+ * 项目上的内贸 / 外贸是不是「系统按负责人推的」（1213A fix70b）：自动建的潜客培育项目，客户没标线时项目线取负责人的线（没设线 = 内贸，nurture.ts，「项目业务线永不为空」），
+ * 这不是人选的线，不能压过客户地区。认法（推断，没有单独的来源字段）：客户没标内贸 / 外贸、项目分配方式是暂不分配、项目线正好等于负责人的线（没设线按内贸）。
+ * 是推的 = true，调用方把它当「项目没标线」
+ */
+export async function 项目线是推的(
+  p: { bizLine: string | null; ownerId: string | null; assignMode: string | null } | null | undefined, 客户线: string | null | undefined, db: Db = prisma,
+): Promise<boolean> {
+  if (!p || (p.bizLine !== "内贸" && p.bizLine !== "外贸") || 客户线 === "内贸" || 客户线 === "外贸") return false;
+  const 暂不 = new Set([暂不分配, await 分配方式叫法(3)]);
+  if (!p.assignMode || !暂不.has(p.assignMode)) return false;
+  const 负责人线 = p.ownerId ? (await db.entMember.findUnique({ where: { userId: p.ownerId }, select: { line: true } }))?.line : null;
+  return p.bizLine === (负责人线 === "内贸" || 负责人线 === "外贸" ? 负责人线 : "内贸");
+}
+
 export async function 项目目标线(projectId: string, 方向线: 线名 | null, 自动: boolean, db: Db = prisma): Promise<目标线> {
-  const p = await 看全部(() => db.project.findUnique({ where: { id: projectId }, select: { bizLine: true, customer: { select: { bizLine: true } } } }));
-  const 项目线 = p?.bizLine === "内贸" || p?.bizLine === "外贸" ? p.bizLine : null;
+  const p = await 看全部(() => db.project.findUnique({ where: { id: projectId }, select: { bizLine: true, ownerId: true, assignMode: true, customer: { select: { bizLine: true } } } }));
+  const 项目线 = (p?.bizLine === "内贸" || p?.bizLine === "外贸") && !(await 项目线是推的(p, p.customer?.bizLine, db)) ? p.bizLine : null;
   const 客户线 = p?.customer?.bizLine === "内贸" || p?.customer?.bizLine === "外贸" ? p.customer.bizLine : null;
   // 两个标签都标了又相反：说不清听谁的，不硬分（1212A-70f）
   if (项目线 && 客户线 && 项目线 !== 客户线) return { 线: null, 按库: false, 标签冲突: { 项目: 项目线, 客户: 客户线 } };
