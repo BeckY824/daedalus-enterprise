@@ -15,6 +15,7 @@ import { recordAudit } from "@/lib/audit";
 import { 企业版 } from "./switch";
 import { 公海名打码 } from "./phone-mask";
 import { 读组织, type 组织 } from "./org";
+import { 分段查 } from "@/lib/sql-chunk";
 import { 角色名, type 业务角色 } from "@/lib/sync/dept-policy";
 import {
   发起身份of, 能发主题, 不能发主题话, 能看主题, 能回主题, 能关主题, 能删主题, 冻结了, 回复后状态, 主题输入问题, 回复输入问题,
@@ -201,7 +202,7 @@ async function 读主题(topicId: string) {
 export async function 过能看项目的收件人(收件人: readonly string[], p: Parameters<typeof 判项目>[0], org: 组织 | null): Promise<string[]> {
   const ids = [...new Set(收件人.filter(Boolean))];
   if (!ids.length) return [];
-  const 们 = await defaultClient.user.findMany({ where: { id: { in: ids }, active: true }, select: { id: true, role: true } });
+  const 们 = await 分段查(ids, (段) => defaultClient.user.findMany({ where: { id: { in: 段 }, active: true }, select: { id: true, role: true } }));
   const 判 = 判项目(p);
   return 们.filter((u) => 能看项目(u, 判, org)).map((u) => u.id);
 }
