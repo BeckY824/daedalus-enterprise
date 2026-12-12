@@ -19,8 +19,8 @@ describe("UI 包 6", () => {
     expect(s).toContain("偏 > window.innerHeight / 4");
     expect(s).toContain("[400, 900, 1600].forEach((t) => 隔(t, () => 对齐(\"instant\")))");
   });
-  it("看板卡创建人只读：aria-label 写「金额不可见」，不拼金额", () => {
-    expect(读("src/app/(app)/projects/ProjectsView.tsx")).toContain('r.创建人只读 ? "金额不可见" : 金额(');
+  it("看板卡创建人只读 / 金额遮着：aria-label 写「金额不可见」，不拼金额", () => {
+    expect(读("src/app/(app)/projects/ProjectsView.tsx")).toContain('r.创建人只读 || r.金额遮 ? "金额不可见" : 金额(');
   });
   it("渠道抽屉：录投入展开时 Esc 挂 window、Drawer 自带 keyboard 让位", () => {
     const s = 读("src/app/(app)/channels/ChannelDrawer.tsx");
