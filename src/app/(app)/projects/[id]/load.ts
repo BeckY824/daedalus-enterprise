@@ -317,7 +317,8 @@ export async function 读项目详情(me: SessionUser, id: string, 选项?: { �
   // 不是企业版（放回过 = 空）照旧从 p.logs 找
   const 最近放回: { userId: string; reason: string | null } | undefined = 公海 ? 放回过[0] ?? p.logs.find((l) => l.kind === "pool-release") : undefined;
   const 人id = new Set<string>([...历史负责人, ...(上一任 ? [上一任] : []), ...(最近放回 ? [最近放回.userId] : []), p.ownerId, p.creatorId, ...(p.scheduledAssignTo ? [p.scheduledAssignTo] : []), ...p.members.map((m) => m.userId), ...p.logs.flatMap((l) => [l.userId, l.fromOwnerId, l.toOwnerId].filter((x): x is string => !!x)), ...(露沟通 ? p.followUps.map((f) => f.followUp.ownerId) : [])]);
-  for (const x of [p.balanceSettledById, p.acceptancePassedById, p.invoicedById]) if (x) 人id.add(x);
+  // 结算确认人（金额第一刀·界面）：不取名就显示成「已不在的成员」
+  for (const x of [p.balanceSettledById, p.acceptancePassedById, p.invoicedById, p.settleConfirmedById]) if (x) 人id.add(x);
   const 人 = await prisma.user.findMany({ where: { id: { in: [...人id] } }, select: { id: true, name: true } });
   const 名 = new Map(人.map((u) => [u.id, u.name]));
   // 超时回收记在「系统」名下（timeout.ts 系统，QA #16），不是真成员

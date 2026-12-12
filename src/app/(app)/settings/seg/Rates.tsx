@@ -7,6 +7,7 @@ import SaveButton from "@/components/SaveButton";
 import { 改提成比例 } from "@/app/(app)/projects/commission-actions";
 import { 三套提成比例问题, 提成范围们, type 三套提成比例, type 提成范围 } from "@/lib/project/commission";
 import { 存法 } from "./project-shared";
+import { 原底价名 } from "@/lib/project/settle-names";
 
 /**
  * 提成比例（企业版）：底价提成 = 项目底价 × A，溢价提成 = 项目溢价 × B。内贸、外贸、不限三套，按项目负责人的业务线取（10-27 会议）。
@@ -20,9 +21,11 @@ const 范围说明: Record<提成范围, string> = {
 type 草稿比例 = Record<提成范围, { 底价比例: number | null; 溢价比例: number | null }>;
 
 export default function RatesCard({
-  比例, 能改, 忙, 存,
+  比例, 能改, 忙, 存, 底价叫 = 原底价名,
 }: {
   比例: 三套提成比例; 能改: boolean; 忙: boolean; 存: 存法;
+  /** 底价叫：「财务管理」开着叫结算底价，关着仍是项目底价（lib/project/settle-names.ts 一处定） */
+  底价叫?: string;
 }) {
   const [草稿, set草稿] = useState<草稿比例>(比例);
   const 交 = Object.fromEntries(提成范围们.map((k) => [k, { 底价比例: 草稿[k].底价比例 ?? undefined, 溢价比例: 草稿[k].溢价比例 ?? undefined }]));
@@ -33,7 +36,7 @@ export default function RatesCard({
   return (
     <Card title="提成比例" extra={!能改 && <span style={{ color: "var(--text-muted)" }}>只有总管理能改</span>}>
       <div style={{ color: "var(--text-muted)", marginBottom: 12 }}>
-        底价提成 = 项目底价 × 底价比例；溢价提成 =（成交金额 − 项目底价）× 溢价比例，成交金额低于底价时溢价算 0、底价提成按成交金额 × 底价比例折算。按项目负责人的业务线用内贸 / 外贸那一套，两边都做或没设业务线的用「不限」。改了以后，还没赢单的项目按新比例预估；已经赢单的实际提成不变。
+        底价提成 = {底价叫} × 底价比例；溢价提成 =（成交金额 − {底价叫}）× 溢价比例，成交金额低于底价时溢价算 0、底价提成按成交金额 × 底价比例折算。按项目负责人的业务线用内贸 / 外贸那一套，两边都做或没设业务线的用「不限」。改了以后，还没赢单的项目按新比例预估；已经赢单的实际提成不变。
       </div>
       <div style={{ display: "flex", flexDirection: "column", gap: 12, marginBottom: 12 }}>
         {提成范围们.map((k) => (

@@ -179,6 +179,7 @@ export default async function SettingsBody() {
           能改卡点,
           持有: Object.fromEntries(持有.map((x) => [x.ownerId, x._count._all])),
           提成比例,
+          财务管理开: 结算开着(),
           能改提成比例: false,
         };
       })
@@ -369,6 +370,7 @@ export default async function SettingsBody() {
       接收设置={接收设置}
       项目设置={项目设置 && { ...项目设置, 能改提成比例: !!项目设置.提成比例 && 能改提成比例(me, org), 导出拦截: 企业版() && 能导入 ? 导出必填拦截Action : undefined, 试算必填: 企业版() ? 试算必填Action : undefined, 回退: 回退卡 }}
       企业选项块={企业选项块}
+      财务管理开={结算开着()}
       组织架构={组织架构}
       客户回收={客户回收}
       me={me}

@@ -15,7 +15,11 @@ export type 结算源行 = {
   id: string; phase: string; currency: string; contractCurrency: string | null;
   settleAmount: number | null; settleCurrency: string | null; settleStatus: string | null; settleConfirmedById: string | null; settleConfirmedAt: Date | null;
   invoicedAmount: number | null;
+  /** 结局（异常状态不计提成，也不摆填结算 / 确认）；不传按没有 */
+  result?: string | null;
 };
+
+const 异常结局 = "异常状态";
 
 export async function 结算格of(
   me: 谁, org: 组织 | null, p: 结算源行, 叫: (id: string | null) => string | null, 看得到提成卡: boolean,
@@ -29,7 +33,9 @@ export async function 结算格of(
   const 已开票币种 = p.contractCurrency || p.currency;
   // 读结算底价 回 { 底价, 币种, 已固定 }（C 单口径），界面格是 { 值, 币种, 已固定 }：字段名在这里换，别直接塞
   const 读 = 订单 && (能填 || 看得到提成卡) ? await 读结算底价(db, p.id) : null;
-  const 底价 = 读 ? { 值: 读.底价, 币种: 读.币种, 已固定: 读.已固定 } : null;
+  // 底价原币种为空 = 项目币种（老数据没记币种的按项目币种算）
+  const 底价 = 读 ? { 值: 读.底价, 币种: 读.币种 ?? (读.底价 != null ? p.currency : null), 已固定: 读.已固定 } : null;
+  const 异常 = p.result === 异常结局;
   return {
     订单,
     金额: p.settleAmount,
@@ -41,7 +47,8 @@ export async function 结算格of(
     已开票币种,
     开票比: 开票百分比(p.invoicedAmount, p.settleAmount, 已开票币种, p.settleCurrency),
     底价,
-    能填: 订单 && 能填,
+    // 异常状态的项目不摆填结算 / 确认（也不摆补底价）；撤销确认照旧
+    能填: 订单 && 能填 && !异常,
     能撤销: 订单 && 能撤销结算确认(me, org),
   };
 }

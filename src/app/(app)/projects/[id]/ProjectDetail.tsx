@@ -701,6 +701,8 @@ export default function ProjectDetail({
   const [问后果, 后果框] = useConsequence();
   /** 合同与财务那组（定金、合同金额、居间费、其他费用、可开票）：整组都还空着、本节点也没配这几项必填时默认收起（P2-3） */
   const [钱展开, set钱展开] = useState(false);
+  // 头部「没填底价」点一下 +1，通知结算块按状态打开填结算 / 补结算底价（「财务管理」开着）
+  const [结算请求, set结算请求] = useState(0);
   /** 项目资料卡一行的 class / style：挂 .proj-info-row */
   const 资料行 = (样: React.CSSProperties = 行样) => ({ className: 样 === 多行行样 ? "proj-info-row is-top" : "proj-info-row", style: 现资料样.get(样) });
   /** 资料行的字段名挂 .proj-info-k（宽度、省略交给 globals.css，卡片改进统一成 68 列，和左栏客户资料同一列宽） */
@@ -1469,11 +1471,13 @@ export default function ProjectDetail({
    * 负责人（能填）可点：展开提成卡、滚到底价格并聚焦；别人只看、不可点
    */
   const 去填底价 = () => {
+    // 「财务管理」开着：去结算块（待确认 → 填结算，已确认 → 补结算底价，由 ProjectSettle 按状态开框）；关着照旧去提成卡的底价格
+    if (p.结算) { 定位到模块("proj-settle"); set结算请求((n) => n + 1); return; }
     定位到模块(提成落点);
     window.setTimeout(() => document.querySelector<HTMLInputElement>(`#${提成落点} input[aria-label="${底价名(!!p.结算)}"]`)?.focus({ preventScroll: true }), 400);
   };
   const 底价标 = p.企业版 && p.底价提示 ? (
-    <Tooltip title={p.底价提示.能填 ? "这个订单还没填底价，填上就固定提成，点一下去填" : "这个订单还没填底价，填上就固定提成（由项目负责人填）"}>
+    <Tooltip title={p.结算 ? (p.底价提示.能填 ? "由财务填，确认结算后才固定提成，点一下去填" : "由财务填，确认结算后才固定提成") : p.底价提示.能填 ? "这个订单还没填底价，填上就固定提成，点一下去填" : "这个订单还没填底价，填上就固定提成（由项目负责人填）"}>
       {p.底价提示.能填 ? (
         <Tag color="warning" className="pd-nobase is-act" role="button" tabIndex={0} data-testid="proj-nobase" onClick={去填底价} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); 去填底价(); } }}>没填底价</Tag>
       ) : (
@@ -1586,7 +1590,7 @@ export default function ProjectDetail({
           能改={字段能改("商机金额") && !p.结算?.订单}
           回车存
           // 必填占位只对库里那个值说话：刚改过（乐观值）就直接显示新值
-          显示={(v) => (p.结算?.订单 ? <span className="proj-one" style={订单预计灰样} data-tip={预计金额置灰原因} data-testid="proj-amount-locked">{v.数 ? 金额(v.数, v.币) : 空值符}（以结算金额为准）</span> : v.数 === (p.amount || null) && p.必填?.还差.includes("金额") ? 占位确认("金额") : v.数 ? 钱字(金额(v.数, v.币)) : 待填("金额"))}
+          显示={(v) => (p.结算?.订单 ? <span className="proj-one" style={订单预计灰样} data-tip={`${v.数 ? `${金额(v.数, v.币)}：` : ""}${预计金额置灰原因}`} data-testid="proj-amount-locked">{v.数 ? 金额(v.数, v.币) : 空值符}（以结算金额为准）</span> : v.数 === (p.amount || null) && p.必填?.还差.includes("金额") ? 占位确认("金额") : v.数 ? 钱字(金额(v.数, v.币)) : 待填("金额"))}
           存={(v) => 存钱格("金额", v)}
           编辑器={钱编辑器("金额")}
         />
@@ -1662,7 +1666,7 @@ export default function ProjectDetail({
           </div>
           </>)}
           {/* 结算块（金额第一刀·界面）：订单阶段才摆；「财务管理」关着不传 = 不摆。不跟着上面的折叠走（财务要在空项目上填） */}
-          {!p.钱不给 && p.结算?.订单 && <ProjectSettle projectId={p.id} 结算={p.结算} 默认币种={p.currency} />}
+          {!p.钱不给 && p.结算?.订单 && <ProjectSettle projectId={p.id} 结算={p.结算} 打开请求={结算请求} />}
           {p.项目新字段?.contractStatus !== undefined && (
             <div {...资料行()}>
               <span {...键}>合同状态</span>

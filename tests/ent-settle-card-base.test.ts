@@ -24,6 +24,16 @@ describe("结算格of 的底价字段名", () => {
   });
   it("没填底价：值 = null；已固定照实", async () => {
     expect((await 结算格of({} as never, null, 行, () => null, false, 假库(null)))?.底价).toEqual({ 值: null, 币种: null, 已固定: false });
-    expect((await 结算格of({} as never, null, 行, () => null, false, 假库({ basePrice: 5, basePriceCurrency: null, fixedAt: new Date(0) })))?.底价).toEqual({ 值: 5, 币种: null, 已固定: true });
+    // 底价原币种为空 = 项目币种（行里项目币种 CNY）
+    expect((await 结算格of({} as never, null, 行, () => null, false, 假库({ basePrice: 5, basePriceCurrency: null, fixedAt: new Date(0) })))?.底价).toEqual({ 值: 5, 币种: "CNY", 已固定: true });
+    expect((await 结算格of({} as never, null, { ...行, currency: "USD" }, () => null, false, 假库({ basePrice: 5, basePriceCurrency: null, fixedAt: null })))?.底价?.币种).toBe("USD");
+  });
+});
+
+describe("结算格of 异常状态", () => {
+  it("异常状态的项目不摆填结算 / 确认 / 补底价（能填 = 假）；撤销照旧", async () => {
+    const 异常 = await 结算格of({} as never, null, { ...行, result: "异常状态" }, () => null, false, 假库(null));
+    expect(异常?.能填).toBe(false);
+    expect((await 结算格of({} as never, null, { ...行, result: null }, () => null, false, 假库(null)))?.能填).toBe(true);
   });
 });

@@ -366,7 +366,14 @@ const 只读灰掉段: readonly string[] = ["ai", "business"];
 export const 通用按钮名: readonly string[] = ["取消", "保存", "确定", "确认", "删除", "关闭", "提交", "返回", "编辑", "添加", "新增", "重试", "恢复", "刷新", "知道了", "清空", "重置", "再读一次"];
 
 /** 只开关：只留 类型 = 开关 的项（搜索框旁的「只看开关」筛选，12-07）；词为空时列出全部开关 */
-export type 搜设置选项 = { 企业版?: boolean; 只读?: boolean; 只开关?: boolean };
+export type 搜设置选项 = { 企业版?: boolean; 只读?: boolean; 只开关?: boolean; 财务管理开?: boolean };
+
+/**
+ * 「可标已开票」这一项的说明和别名按「财务管理」开关取（登记的是开着的写法）：关着时和改前逐字一样，搜「财务名单」搜不到它。
+ * 不传 财务管理开 = 关着
+ */
+const 开票名单关着 = { 说明: "谁能标已开票", 别名: ["开票", "已开票"] };
+const 按开关取 = (项: 设置项, 开: boolean | undefined): 设置项 => (项.id === "org.invoice_markers" && !开 ? { ...项, ...开票名单关着 } : 项);
 
 /**
  * 按在场的段搜：看不到的段不出结果。名字、别名、说明、id 任一含词即中（不分大小写）。
@@ -379,7 +386,8 @@ export function 搜设置(词: string, 在场段: ReadonlySet<string>, 选项: �
   const w紧 = 紧(w);
   if (!w && !选项.只开关) return [];
   const 结果: 搜到项[] = [];
-  for (const 项 of 设置项们) {
+  for (const 原项 of 设置项们) {
+    const 项 = 按开关取(原项, 选项.财务管理开);
     if (项.企业版专属 && 选项.企业版 === false) continue;
     if (通用按钮名.includes(项.名.trim())) continue;
     if (选项.只开关 && 项.类型 !== "开关") continue;

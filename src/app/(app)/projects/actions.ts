@@ -1753,22 +1753,22 @@ export async function 填项目结算(projectId: string, 填: 结算填入) {
 }
 
 /** 确认结算：并发第二次点回 变了 = false（不是错误），界面不弹成功 */
-export async function 确认项目结算(projectId: string, 看到的: { 结算金额: number; 币种: string }) {
+export async function 确认项目结算(projectId: string, 看到的: { 结算金额: number; 币种: string; 底价: number | null; 底价币种?: string | null }) {
   try {
     const me = await requireUser();
     // 页面上看到的结算金额和币种：入参来自客户端，服务端先校验类型和有限数；不合格按没传，由 确认结算 回「数对不上」
     const 看 = 清看到的(看到的);
-    const r = await 确认结算({ ...me, name: me.name }, String(projectId ?? ""), 看 ?? ({} as { 结算金额: number; 币种: string }));
+    const r = await 确认结算({ ...me, name: me.name }, String(projectId ?? ""), 看 ?? ({} as { 结算金额: number; 币种: string; 底价: number | null }));
     if (r.ok && r.变了) { 刷新项目(projectId, r.customerId); revalidatePath("/invoicing"); }
     return r.ok ? { ok: true as const, 变了: r.变了, 状态: r.状态, 固定了提成: r.固定了提成, 没固定原因: r.没固定原因 } : r;
   } catch (e) { return 不在了(e); }
 }
 
-/** 撤销确认（只有系统管理员，原因必填）：因这次确认固定的提成一起退回 */
-export async function 撤销项目结算确认(projectId: string, 原因: string) {
+/** 撤销确认（只有系统管理员，原因必填）：因这次确认固定的提成一起退回。看到的确认时刻 = 页面上显示的确认时刻（毫秒），和库里不是同一次确认就拒（C 单 撤销确认结算 第四个参数） */
+export async function 撤销项目结算确认(projectId: string, 原因: string, 看到的确认时刻: number) {
   try {
     const me = await requireUser();
-    const r = await 撤销确认结算({ ...me, name: me.name }, String(projectId ?? ""), 原因);
+    const r = await 撤销确认结算({ ...me, name: me.name }, String(projectId ?? ""), 原因, typeof 看到的确认时刻 === "number" ? 看到的确认时刻 : Number.NaN);
     if (r.ok && r.变了) { 刷新项目(projectId, r.customerId); revalidatePath("/invoicing"); }
     return r.ok ? { ok: true as const, 变了: r.变了, 状态: r.状态, 退回提成: r.退回提成 } : r;
   } catch (e) { return 不在了(e); }

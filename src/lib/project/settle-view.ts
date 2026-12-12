@@ -52,8 +52,35 @@ export function 填结算前端问题(填: { 金额: number | null; 币种: stri
  * 确认结算入参「页面上看到的结算金额和币种」的服务端入口校验（server action 的入参来自客户端，类型不可信）：
  * 必须是对象、金额是有限数、币种是字符串，否则返回 null（action 照没传算，由 确认结算 回「数对不上」）。
  */
-export function 清看到的(x: unknown): { 结算金额: number; 币种: string } | null {
+export function 清看到的(x: unknown): { 结算金额: number; 币种: string; 底价: number | null; 底价币种: string | null } | null {
   if (!x || typeof x !== "object") return null;
   const o = x as Record<string, unknown>;
-  return typeof o.结算金额 === "number" && Number.isFinite(o.结算金额) && typeof o.币种 === "string" ? { 结算金额: o.结算金额, 币种: o.币种 } : null;
+  // 底价必传：没填 = null；缺或不是数 = 按没传（由 确认结算 回「数对不上」）
+  const 底价ok = o.底价 === null || (typeof o.底价 === "number" && Number.isFinite(o.底价));
+  if (!(typeof o.结算金额 === "number" && Number.isFinite(o.结算金额) && typeof o.币种 === "string" && 底价ok)) return null;
+  return { 结算金额: o.结算金额, 币种: o.币种, 底价: o.底价 as number | null, 底价币种: typeof o.底价币种 === "string" ? o.底价币种 : null };
+}
+
+const 同币 = (a: string | null | undefined, b: string | null | undefined) => (a ?? "").trim().toUpperCase() === (b ?? "").trim().toUpperCase();
+
+/** 底价币种和选的结算币种不同（底价有值时才有意义） */
+export function 底价币种不同(底价: 结算格["底价"], 结算币种: string | null | undefined): boolean {
+  return !!底价 && 底价.值 != null && !!底价.币种 && !!结算币种 && !同币(底价.币种, 结算币种);
+}
+
+/** 底价预填：币种相同才预填库里的值；不同不预填（让人按新币种重填），返回 null */
+export function 底价预填(底价: 结算格["底价"], 选的币种: string): number | null {
+  if (!底价 || 底价.值 == null) return null;
+  return 底价币种不同(底价, 选的币种) ? null : 底价.值;
+}
+
+/** 币种不同不预填时的说明：「原来按 USD 填的 1,000，请按 CNY 重填」；不用说明 = null */
+export function 底价重填话(底价: 结算格["底价"], 选的币种: string): string | null {
+  return 底价币种不同(底价, 选的币种) && 底价 && 底价.值 != null ? `原来按 ${底价.币种} 填的 ${底价.值.toLocaleString("en-US", { maximumFractionDigits: 2 })}，请按 ${选的币种} 重填` : null;
+}
+
+/** 摆不摆「补结算底价」：能填、已确认、提成没固定，且底价没填 或 底价币种和结算币种不同 */
+export function 能补底价(结算: Pick<结算格, "能填" | "状态" | "底价" | "币种">): boolean {
+  const 底 = 结算.底价;
+  return 结算.能填 && 结算.状态 === "已确认" && !!底 && !底.已固定 && (底.值 == null || 底价币种不同(底, 结算.币种));
 }

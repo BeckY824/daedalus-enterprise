@@ -8,9 +8,10 @@
 import { describe, expect, it } from "vitest";
 import fs from "node:fs";
 import path from "node:path";
-import { 开票百分比, 开票比字, 填结算前端问题, 清看到的 } from "@/lib/project/settle-view";
-import { 底价名, 预计金额名, 结算底价名, 原底价名, 预计成交金额名, 原预计金额名, 预计金额置灰原因, 撤销确认后果话 } from "@/lib/project/settle-names";
+import { 开票百分比, 开票比字, 填结算前端问题, 清看到的, 底价预填, 底价重填话, 能补底价, 底价币种不同 } from "@/lib/project/settle-view";
+import { 底价名, 预计金额名, 结算底价名, 原底价名, 预计成交金额名, 原预计金额名, 预计金额置灰原因, 撤销确认后果话, 默认结算币种 } from "@/lib/project/settle-names";
 import { 订单预计金额只读话, 撤销要原因话, 已确认过话 } from "@/lib/project/settle-words";
+import { 搜设置 } from "@/lib/enterprise/settings-registry";
 import { 源 } from "./css-read";
 
 describe("开票%", () => {
@@ -112,11 +113,53 @@ it("守卫：财务管理关着时详情页只在有「结算」数据才摆结�
 
 describe("确认结算入参「看到的」的服务端校验（清看到的）", () => {
   it("对象 + 有限数 + 字符串币种才放行；其余都是 null（按没传，服务端回对不上）", () => {
-    expect(清看到的({ 结算金额: 1341200, 币种: "CNY" })).toEqual({ 结算金额: 1341200, 币种: "CNY" });
+    expect(清看到的({ 结算金额: 1341200, 币种: "CNY", 底价: 1000 })).toEqual({ 结算金额: 1341200, 币种: "CNY", 底价: 1000, 底价币种: null });
+    // 没填底价传 null；底价缺 / 不是数 = 按没传
+    expect(清看到的({ 结算金额: 5, 币种: "CNY", 底价: null, 底价币种: "USD" })).toEqual({ 结算金额: 5, 币种: "CNY", 底价: null, 底价币种: "USD" });
+    for (const 坏 of [{ 结算金额: 5, 币种: "CNY" }, { 结算金额: 5, 币种: "CNY", 底价: "1" }, { 结算金额: 5, 币种: "CNY", 底价: Number.NaN }]) expect(清看到的(坏)).toBeNull();
     for (const 坏 of [null, undefined, 1, "x", [], {}, { 结算金额: "100", 币种: "CNY" }, { 结算金额: Number.NaN, 币种: "CNY" }, { 结算金额: Infinity, 币种: "CNY" }, { 结算金额: 100, 币种: 1 }, { 结算金额: 100 }])
       expect(清看到的(坏)).toBeNull();
   });
   it("不放行多余字段", () => {
-    expect(清看到的({ 结算金额: 5, 币种: "USD", 别的: 1 })).toEqual({ 结算金额: 5, 币种: "USD" });
+    expect(清看到的({ 结算金额: 5, 币种: "USD", 底价: null, 别的: 1 })).toEqual({ 结算金额: 5, 币种: "USD", 底价: null, 底价币种: null });
+  });
+});
+
+describe("结算底价币种（预填、重填说明、补底价入口）", () => {
+  const 底 = (值: number | null, 币种: string | null, 已固定 = false) => ({ 值, 币种, 已固定 });
+  it("币种相同才预填；不同不预填并写明「原来按 USD 填的 1,000，请按 CNY 重填」", () => {
+    expect(底价预填(底(1000, "CNY"), "CNY")).toBe(1000);
+    expect(底价预填(底(1000, "usd"), "USD")).toBe(1000);
+    expect(底价预填(底(1000, "USD"), "CNY")).toBeNull();
+    expect(底价预填(底(null, null), "CNY")).toBeNull();
+    expect(底价预填(null, "CNY")).toBeNull();
+    expect(底价重填话(底(1000, "USD"), "CNY")).toBe("原来按 USD 填的 1,000，请按 CNY 重填");
+    expect(底价重填话(底(1000, "CNY"), "CNY")).toBeNull();
+    expect(底价重填话(底(null, null), "CNY")).toBeNull();
+    expect(底价币种不同(底(1000, "USD"), "CNY")).toBe(true);
+  });
+  it("补底价入口：已确认 + 能填 + 没固定，且底价没填或币种不同；其余不给", () => {
+    const 基 = { 能填: true, 状态: "已确认" as const, 币种: "CNY", 底价: 底(null, null) };
+    expect(能补底价(基)).toBe(true);
+    expect(能补底价({ ...基, 底价: 底(1000, "USD") })).toBe(true);
+    expect(能补底价({ ...基, 底价: 底(1000, "CNY") })).toBe(false);
+    expect(能补底价({ ...基, 底价: 底(1000, "USD", true) })).toBe(false);
+    expect(能补底价({ ...基, 底价: null })).toBe(false);
+    expect(能补底价({ ...基, 能填: false })).toBe(false);
+    expect(能补底价({ ...基, 状态: "待确认" })).toBe(false);
+  });
+  it("结算币种默认人民币（不取项目币种）", () => {
+    expect(默认结算币种).toBe("CNY");
+  });
+});
+
+describe("设置搜索里「可标已开票」的说明按「财务管理」开关取", () => {
+  const 取 = (开?: boolean) => 搜设置("可标已开票", new Set(["org"]), 开 === undefined ? {} : { 财务管理开: 开 }).find((h) => h.项.id === "org.invoice_markers")?.项;
+  it("关着 / 不传 = 原说明「谁能标已开票」、搜「财务名单」搜不到；开着 = 写明财务名单和能填结算", () => {
+    for (const 关 of [取(), 取(false)]) expect(关?.说明).toBe("谁能标已开票");
+    expect(搜设置("财务名单", new Set(["org"]), { 财务管理开: false }).some((h) => h.项.id === "org.invoice_markers")).toBe(false);
+    expect(取(true)?.说明).toContain("财务名单");
+    expect(取(true)?.说明).toContain("结算");
+    expect(搜设置("财务名单", new Set(["org"]), { 财务管理开: true }).some((h) => h.项.id === "org.invoice_markers")).toBe(true);
   });
 });

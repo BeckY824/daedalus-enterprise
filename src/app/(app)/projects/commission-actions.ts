@@ -14,6 +14,8 @@ import { getBusiness } from "@/lib/business";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 看全部 } from "@/lib/team-scope";
 import { 存项目底价 as 存底价, 存提成分配 as 存分配, 改提成比例 as 改比例, 改按人提成比例 as 改按人, 更正实际提成 as 更正 } from "@/lib/project/commission-db";
+import { 结算开着 } from "@/lib/project/settle-switch";
+import { 结算底价名, 原底价名 } from "@/lib/project/settle-names";
 import type { 分配, 三套提成比例, 按人提成提交, 单设比例 } from "@/lib/project/commission";
 
 const 没开 = { ok: false as const, error: "项目模式没开：请管理员在「设置 → 业务配置」里打开" };
@@ -31,7 +33,7 @@ function 刷新项目(projectId: string, customerId?: string) {
 
 const 钱 = (n: number | null | undefined) => (n == null ? "空" : String(n));
 
-/** 项目负责人填、改、清项目底价（只有负责人，用户 10-26 定） */
+/** 项目负责人填、改、清项目底价（只有负责人，用户 10-26 定）；「财务管理」开着的订单阶段由财务补（叫结算底价）。返回 固定了 = 这次写入当场固定了提成（界面按它说话，不乱说「提成已固定」） */
 export async function 存项目底价(projectId: string, 底价: number | null) {
   try {
     const me = await requireUser();
@@ -41,12 +43,12 @@ export async function 存项目底价(projectId: string, 底价: number | null) 
     if (r.ok && r.变了) {
       await recordAudit({
         user: me, action: "update", entity: "EntCommission", entityId: projectId,
-        summary: `项目「${r.name ?? ""}」的项目底价：${钱(r.前)} → ${钱(r.后)}${r.固定了 ? "（已在订单阶段，实际提成按现在的比例固定）" : ""}`,
+        summary: `项目「${r.name ?? ""}」的${结算开着() ? 结算底价名 : 原底价名}：${钱(r.前)} → ${钱(r.后)}${r.固定了 ? "（已在订单阶段，实际提成按现在的比例固定）" : ""}`,
         detail: { 项目底价: { 前: r.前 ?? null, 后: r.后 ?? null }, 固定了: !!r.固定了 },
       });
       刷新项目(projectId, r.customerId);
     }
-    return r.ok ? { ok: true as const, 变了: r.变了 } : r;
+    return r.ok ? { ok: true as const, 变了: r.变了, 固定了: !!r.固定了 } : r;
   } catch (e) { return 不在了(e); }
 }
 

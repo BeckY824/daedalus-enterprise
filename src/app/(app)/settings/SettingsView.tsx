@@ -151,6 +151,7 @@ export default function SettingsView({
   项目设置 = null,
   企业选项块 = null,
   企业版 = false,
+  财务管理开 = false,
   组织架构 = null,
   企业版导入 = false,
   导入记录 = true,
@@ -200,6 +201,8 @@ export default function SettingsView({
    * 停用成员多了离职交接（放进公海、先清点）
    */
   企业版?: boolean;
+  /** 「财务管理」开着没有（设置搜索里「可标已开票」的说明按它取） */
+  财务管理开?: boolean;
   /** 企业版多一栏「组织架构」；null = 不是企业版，这一栏不出现 */
   组织架构?: 组织架构 | null;
   /** 企业版（CRM_ENTERPRISE=1）的管理员：多一栏「企业版导入」（飞书 / 钉钉 / Excel 首次导入、同步、切换） */
@@ -552,7 +555,7 @@ export default function SettingsView({
 
   const 词 = 搜.trim().toLowerCase();
   const 搜着 = !!词 || 只开关;
-  const 项命中 = 搜着 ? 搜设置(词, new Set(段们), { 企业版, 只读, 只开关 }).sort((a, b) => 段们.indexOf(a.段) - 段们.indexOf(b.段)) : [];
+  const 项命中 = 搜着 ? 搜设置(词, new Set(段们), { 企业版, 只读, 只开关, 财务管理开 }).sort((a, b) => 段们.indexOf(a.段) - 段们.indexOf(b.段)) : [];
   /** 整栏命中（页签名、说明）：没有具体项时也给一条 */
   const 栏命中 = 词 && !只开关 ? 目录.filter((x) => `${x.label}${x.说明}${x.key}`.toLowerCase().includes(词)) : [];
   const 搜到的 = 搜着 ? 目录.filter((x) => 栏命中.includes(x) || 项命中.some((h) => h.段 === x.key)) : 目录;

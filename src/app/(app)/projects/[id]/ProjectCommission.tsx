@@ -29,7 +29,7 @@ const 行样: React.CSSProperties = { display: "flex", gap: 12, alignItems: "bas
 const 淡: React.CSSProperties = { color: "var(--text-muted)" };
 
 /** 不摆改：不在卡上摆「改分配」（10-31 页头放过；11-01 页头只留转让项目 / 退回公海，卡上照摆，目前没人传） */
-/** 底价叫：默认 = 原来的「项目底价」；「财务管理」开着由详情页传 底价名(true)（lib/project/settle-names.ts 一处定，Even E-1255 确认叫法后改那里） */
+/** 底价叫：默认 = 原来的「项目底价」；「财务管理」开着由详情页传 底价名(true)（lib/project/settle-names.ts 一处定，Even E-1255 已定叫结算底价，改叫法只改那里） */
 export function ProjectCommissionCard({ projectId, t, 忙, 跑, 不摆改 = false, 底价叫 = 原底价名 }: { projectId: string; t: 提成卡; 忙: boolean; 跑: 跑法; 不摆改?: boolean; 底价叫?: string }) {
   const 卡名 = useCardName();
   const [底价, set底价] = useState<number | null>(t.项目底价);
@@ -107,7 +107,9 @@ export function ProjectCommissionCard({ projectId, t, 忙, 跑, 不摆改 = fals
             ? <span style={淡}>重填底价后固定</span>
             : t.待补底价
               ? <span style={淡}>—</span>
-              : <span style={淡}>赢单（进到订单阶段）时固定{t.项目底价 == null ? "；底价要先填" : ""}</span>}
+              : 底价叫 === 原底价名
+                ? <span style={淡}>赢单（进到订单阶段）时固定{t.项目底价 == null ? "；底价要先填" : ""}</span>
+                : <span style={淡}>由财务确认结算后固定{t.项目底价 == null ? `；${底价叫}要先填` : ""}</span>}
         {t.能更正 && <Button type="link" size="small" disabled={忙} onClick={() => set更正开着(true)}>更正</Button>}
       </div>
 

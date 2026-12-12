@@ -24,6 +24,7 @@ import BlockerDefaultsCard from "./seg/BlockerDefaults";
 import BlockerRolesCard from "./seg/BlockerRoles";
 import BlockerReasonsCard from "./seg/BlockerReasons";
 import RatesCard from "./seg/Rates";
+import { 底价名 } from "@/lib/project/settle-names";
 import PerUserRatesCard from "./seg/PerUserRates";
 
 
@@ -52,6 +53,8 @@ export type 项目设置 = {
   能改卡点?: boolean;
   /** 企业版提成比例 A（底价）/ B（溢价），百分数，内贸 / 外贸 / 不限三套；不是企业版 = null，卡片不出（服务端读的 企业版()） */
   提成比例: 三套提成比例 | null;
+  /** 「财务管理」开着：提成比例说明里底价叫结算底价；关着 / 不传仍叫项目底价 */
+  财务管理开?: boolean;
   /** 老板、总管理员能改提成比例 */
   能改提成比例: boolean;
   /**
@@ -152,7 +155,7 @@ export default function ProjectSettingsTab({ value, 成员 }: { value: 项目设
       {value.卡点默认 && <BlockerDefaultsCard 默认={value.卡点默认} 挡={卡点挡} {...卡("卡点默认")} />}
       {value.卡点开关 && <BlockerRolesCard 开关={value.卡点开关} 挡={卡点挡} {...卡("卡点开关")} />}
       {value.卡点原因 && <BlockerReasonsCard 们={value.卡点原因} 挡={卡点挡} {...卡("卡点原因")} />}
-      {value.提成比例 && <RatesCard 比例={value.提成比例} 能改={value.能改提成比例} {...卡("提成")} />}
+      {value.提成比例 && <RatesCard 比例={value.提成比例} 能改={value.能改提成比例} 底价叫={底价名(!!value.财务管理开)} {...卡("提成")} />}
       {value.提成比例 && value.按人提成 && <PerUserRatesCard 三套={value.提成比例} {...value.按人提成} 能改={value.能改提成比例} {...卡("提成")} />}
       {提示条}
     </div>

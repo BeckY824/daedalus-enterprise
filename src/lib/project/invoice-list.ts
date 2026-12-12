@@ -118,14 +118,14 @@ export async function 读开票页(
     }),
   ]));
   const 行 = 取.map((p): 开票行 => {
-    const 开 = 可开票金额(p);
+    const 可开 = 可开票金额(p);
     return {
       id: p.id,
       客户Id: p.customer.pool ? null : p.customer.id,
       客户: 公海名打码(客户显名(p.customer), !!p.customer.pool),
       订单号: 公海名打码(p.name, !!p.customer.pool),
-      可开票金额: 开.值,
-      已手改: 开.手改,
+      可开票金额: 可开.值,
+      已手改: 可开.手改,
       合同金额: p.contractAmount,
       居间费: p.brokerFee,
       其他费用: p.otherFee,

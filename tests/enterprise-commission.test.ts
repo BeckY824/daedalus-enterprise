@@ -141,7 +141,7 @@ describe("提成比例 A / B", () => {
 describe("项目底价和分配", () => {
   it("组长填底价、分给组员；预估按现在的比例，剩下归组长；各记一条操作记录", async () => {
     当(乙, "SALES");
-    expect(await 存项目底价(项目id, 100000)).toEqual({ ok: true, 变了: true });
+    expect(await 存项目底价(项目id, 100000)).toMatchObject({ ok: true, 变了: true, 固定了: false });
     expect(await 存提成分配(项目id, { [丙]: 30 })).toEqual({ ok: true, 变了: true });
     const t = (await 卡({ id: 乙, role: "SALES" }))!;
     expect(t.预估).toMatchObject({ 成交金额: 120000, 项目底价: 100000, 项目溢价: 20000, 合计: 8000 });
@@ -199,7 +199,7 @@ describe("项目底价和分配", () => {
     expect(await 卡({ id: 乙, role: "SALES" })).toMatchObject({ 能改: true, 能填底价: true });
     expect(await 卡({ id: 丙, role: "SALES" })).toMatchObject({ 能改: false, 能填底价: false });
     当(乙, "SALES");
-    expect(await 存项目底价(项目id, 100000)).toEqual({ ok: true, 变了: true });
+    expect(await 存项目底价(项目id, 100000)).toMatchObject({ ok: true, 变了: true });
   });
 
   it("成交金额低于项目底价：项目溢价算 0，底价提成按成交金额折算，不出负数", async () => {
@@ -248,7 +248,7 @@ describe("赢单固定实际提成", () => {
     expect(await 改节点(mocks.user, 项目id, { phase: "订单", node: "生产备货" })).toMatchObject({ ok: true });
     expect(await prisma.entCommission.findUnique({ where: { projectId: 项目id } })).toBeNull();
     当(乙, "SALES");
-    expect(await 存项目底价(项目id, 100000)).toEqual({ ok: true, 变了: true });
+    expect(await 存项目底价(项目id, 100000)).toMatchObject({ ok: true, 变了: true });
     expect(await prisma.entCommission.findUniqueOrThrow({ where: { projectId: 项目id } })).toMatchObject({ fixedTotal: 8000 });
   });
 });

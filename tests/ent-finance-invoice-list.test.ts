@@ -15,6 +15,7 @@ vi.mock("@/lib/llm", () => ({ llmEnabled: async () => false }));
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
+import { 写能力开关 } from "@/lib/capability-store";
 import { 规则 } from "@/lib/enterprise/rules";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 可标已开票键 } from "@/lib/enterprise/org";
@@ -118,6 +119,22 @@ describe("财务开票列表", () => {
     invalidateSettingsCache();
     忘掉企业版范围();
     expect(await 以(财务, () => 能用开票列表(财务))).toBe(false);
+  });
+
+  it("「财务管理」开着才带「开票」字段（已开票金额、开票%）；关着每行的字段和原来逐字段一样", async () => {
+    const 原字段 = ["id", "客户Id", "客户", "取消不给", "已开票", "币种", "订单号", "可开票金额", "已手改", "合同金额", "居间费", "其他费用"].sort();
+    try {
+      await 写能力开关("finance-mgmt", false);
+      const 关 = await 以(财务, () => 读开票页(财务, {}));
+      if (!关.ok) throw new Error("应该放行");
+      expect(关.有开票金额列).toBe(false);
+      for (const 行 of 关.行) expect(Object.keys(行).sort()).toEqual(原字段);
+      await 写能力开关("finance-mgmt", true);
+      const 开 = await 以(财务, () => 读开票页(财务, {}));
+      if (!开.ok) throw new Error("应该放行");
+      expect(开.有开票金额列).toBe(true);
+      for (const 行 of 开.行) expect(Object.keys(行).sort()).toEqual([...原字段, "开票"].sort());
+    } finally { await 写能力开关("finance-mgmt", false); }
   });
 
   it("没成交的不列也勾不了：公海里的、线索阶段的、丢单的", async () => {
