@@ -250,6 +250,7 @@
       "src/lib/enterprise/permissions-delete.ts": "213f3cf5060f7102",
       "src/lib/enterprise/permissions.ts": "46a120d726f28c7c",
       "src/lib/enterprise/permissions.ts": "3c0acd5ba14ed6c0",
+      "src/lib/enterprise/permissions.ts": "629de80519d48a53",
       "src/lib/enterprise/phone-mask.ts": "da9c31635ea51048",
       "src/lib/enterprise/plan-owner-view.ts": "f697323d70cf552e",
       "src/lib/enterprise/plan-project-guard.ts": "cfe6eb8990bbdb26",
