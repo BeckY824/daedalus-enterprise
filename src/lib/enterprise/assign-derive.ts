@@ -112,7 +112,7 @@ export function 锁定名表认法(行们: readonly { id: string; name: string }
     if (!那项) return [...原名们];
     const 现名 = 规(那项.name);
     const 被占 = (原: string) => 行们.some((r) => r.id !== id && 规(r.name) === 原);
-    return [...new Set([...(现名 ? [现名] : []), ...原名们.filter((原) => !被占(原))])];
+    return [...new Set([...原名们.filter((原) => !被占(原)), ...(现名 ? [现名] : [])])];
   };
   return { 公海捞取: 认(锁定项id.公海捞取, 原名锁定名表.公海捞取), 个人自持: 认(锁定项id.个人自持, 原名锁定名表.个人自持) };
 }

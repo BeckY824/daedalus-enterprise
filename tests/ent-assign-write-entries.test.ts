@@ -239,9 +239,12 @@ describe("导入", () => {
     const id = async (n: string) => (await raw.customer.findFirstOrThrow({ where: { name: n } })).id;
     await raw.customer.update({ where: { id: await id("占名客户甲") }, data: { assignWay: "公海捞取" } }); // 存着原名、没标记：现在是另一项的值
     await raw.customer.update({ where: { id: await id("占名客户乙") }, data: { assignWay: "展会项目" } }); // 现名：仍锁
+    const 现行 = await raw.customer.findMany({ where: { name: { startsWith: "占名客户" } }, select: { name: true, assignWay: true, assignLock: true }, orderBy: { name: "asc" } });
+    expect(现行).toEqual([{ name: "占名客户乙", assignWay: "展会项目", assignLock: null }, { name: "占名客户甲", assignWay: "公海捞取", assignLock: null }].sort((a, b) => (a.name < b.name ? -1 : 1)));
+    expect((await raw.entDictItem.findMany({ where: { kind: "assign" }, select: { id: true, name: true } })).filter((r) => ["dict-assign-2", "occupy-item"].includes(r.id)).sort((a, b) => (a.id < b.id ? -1 : 1))).toEqual([{ id: "dict-assign-2", name: "展会项目" }, { id: "occupy-item", name: "公海捞取" }]);
     await 导([行("暂不分配")]);
-    expect(await 按名("占名客户甲")).toBe("暂不分配");
     expect(await 按名("占名客户乙")).toBe("展会项目");
+    expect(await 按名("占名客户甲")).toBe("暂不分配");
     const 源 = fs.readFileSync(path.join(__dirname, "../src/lib/enterprise-import/revert.ts"), "utf8");
     expect(源).toContain("锁定名们(tx)");
     expect(源).not.toContain("读锁定名表");
