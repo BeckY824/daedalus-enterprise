@@ -25,7 +25,7 @@ vi.mock("next/headers.js", 假头);
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 
 import { SignJWT } from "jose";
-import { prisma, defaultClient as raw } from "@/lib/prisma";
+import { defaultClient as raw } from "@/lib/prisma";
 import { readSecret } from "@/lib/secret";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache } from "@/lib/settings";
@@ -189,18 +189,15 @@ describe("④ 补种四条一个事务", () => {
     expect(await raw.entScriptScene.count()).toBe(4);
   });
   it("补到一半断了：一条都不落，下次打开补齐四条", async () => {
-    const 原事务 = prisma.$transaction.bind(prisma) as (fn: (tx: unknown) => Promise<unknown>) => Promise<unknown>;
-    const 假 = vi.spyOn(prisma, "$transaction").mockImplementationOnce(((fn: (tx: unknown) => Promise<unknown>) =>
-      原事务((tx) => {
-        let 次 = 0;
-        const 场景 = (tx as { entScriptScene: { create: (a: unknown) => Promise<unknown> } }).entScriptScene;
-        const 包 = new Proxy(场景, { get: (t, k) => (k === "create" ? (a: unknown) => { if (++次 === 3) throw new Error("断了"); return t.create(a); } : Reflect.get(t, k)) });
-        return fn(new Proxy(tx as object, { get: (t, k) => (k === "entScriptScene" ? 包 : Reflect.get(t, k)) }));
-      })) as never);
-    await 确保默认场景().catch(() => {});
-    假.mockRestore();
-    // 中途断：事务回滚后表仍空（若没有事务，这里会留着前两条）
-    expect(await raw.entScriptScene.count()).toBe(0);
+    // 用库里的触发器模拟补到第三条时断掉（比 mock 更接近真实中断）
+    await raw.$executeRawUnsafe(`CREATE TRIGGER 断在第三条 BEFORE INSERT ON "EntScriptScene" WHEN NEW.id = 'preset-scene-2' BEGIN SELECT RAISE(ABORT, '断了'); END`);
+    try {
+      await expect(确保默认场景()).rejects.toThrow();
+      // 事务回滚后表仍空（若没有事务，这里会留着前两条）
+      expect(await raw.entScriptScene.count()).toBe(0);
+    } finally {
+      await raw.$executeRawUnsafe(`DROP TRIGGER IF EXISTS 断在第三条`);
+    }
     await 确保默认场景();
     expect(await raw.entScriptScene.count()).toBe(4);
   });
@@ -226,7 +223,7 @@ describe("⑤⑥⑦ 重提：条件带 scriptId、审计带原话术和原确认
     await 提名(人们.other, org, 录音, "", 可见);
     const id = (await 星())!.id;
     const r = await 确认提名(人们.sales_mgr, org, id, 入, 固定时刻, 可见);
-    expect(r.ok).toBe(true);
+    expect(r).toMatchObject({ ok: true });
     const 原话术 = (r as { scriptId: string }).scriptId;
     await 删话术(原话术, 固定时刻);
     expect((await 提名(人们.other, org, 录音, "再来", 可见)).ok).toBe(true);
