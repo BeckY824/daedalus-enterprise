@@ -81,11 +81,28 @@ for (const w of [1280, 390]) {
     expect(await page.getByRole("button", { name: "排序" }).count()).toBe(w >= 768 ? 0 : 1);
     expect(await page.locator(".cust-sort-btn").count()).toBe(0);
     const 列 = await 有箭头的列(page);
-    for (const 要 of ["创建时间", "转入时间", "最近跟进"]) expect(列.some((t) => t.includes(要)), `${w} 缺 ${要}`).toBe(true);
+    for (const 要 of ["创建时间", "转入时间", "最近跟进", "编号"]) expect(列.some((t) => t.includes(要)), `${w} 缺 ${要}`).toBe(true);
     for (const 不要 of ["客户名称", "客户状态", "负责人"]) expect(列.some((t) => t.includes(不要)), `${w} 不该有 ${不要}`).toBe(false);
     expect(errors).toEqual([]); await page.close();
   });
 }
+
+it("编号（T-0158）：点表头 → no-asc → no-desc → 回默认；带 sort=no-desc 进来时编号的降序箭头亮", async () => {
+  const { page } = await 开(1280);
+  await page.locator("thead th.dl-col-customerNo").click();
+  expect(await 参数(page)).toBe("no-asc");
+  await page.close();
+  const 二 = await 开(1280, { __sort: "no-asc" });
+  expect(await 亮着的(二.page)).toEqual([expect.stringContaining("编号:升")]);
+  await 二.page.locator("thead th.dl-col-customerNo").click();
+  expect(await 参数(二.page)).toBe("no-desc");
+  await 二.page.close();
+  const 三 = await 开(1280, { __sort: "no-desc" });
+  expect(await 亮着的(三.page)).toEqual([expect.stringContaining("编号:降")]);
+  await 三.page.locator("thead th.dl-col-customerNo").click();
+  expect(await 参数(三.page)).toBe("");
+  await 三.page.close();
+});
 
 it("默认（没带 sort）：创建时间的降序箭头亮着；点创建时间 → created-asc；再点 → 回默认（空）", async () => {
   const { page } = await 开(1280);
