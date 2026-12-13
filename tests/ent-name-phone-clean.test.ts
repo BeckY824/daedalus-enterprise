@@ -255,7 +255,7 @@ describe("脚本读写（合成库）", () => {
     const 行 = Object.fromEntries(fs.readFileSync(f, "utf8").split("\n").filter(Boolean).map((l) => l.split("\t")).map((c) => [c[0], c]));
     expect(行.c12[5]).toBe("留标签");
     expect(行.c13[5]).toBe("同名");
-    expect(行.c14[5]).toBe("杂符");
+    expect(行.c14[5]).toBe("收标签,杂符"); // 「电话：」紧贴号被收掉，去号后还剩首尾杂符
     expect(JSON.parse(行.c14[2])).toBe("孔十四 *"); // 「电话：」紧贴号，收掉
   });
 
@@ -286,7 +286,7 @@ describe("脚本读写（合成库）", () => {
     日志 = [];
     expect(写(f, n, "contact")).toBe(0);
     expect(客名()).toContain("c15=钱十五 wx13800000015");
-    expect(客名()).toContain("c16=孙十六");
+    expect(客名()).toContain("c16=孙十六 ab"); // 整串存过：号删掉，字母留在名字里
     expect(客名()).toContain("c17=周十七");
     // 带 --include-wechat-like：空跑把他算进「补」，写才改（空跑和写要给一样）
     const g = path.join(目录, "list2.tsv"); 日志 = [];
@@ -296,7 +296,7 @@ describe("脚本读写（合成库）", () => {
     expect(行2.c15[5]).toBe("疑似微信号");
     const rb2 = path.join(目录, "rb2.json"); 日志 = [];
     expect(跑(["--missing", "contact", "--include-wechat-like", "--apply", "--list", g, "--expect", "1", "--rollback", rb2, "--operator", "op"], { CONFIRM: "yes" })).toBe(0);
-    expect(客名()).toContain("c15=钱十五");
+    expect(客名()).toContain("c15=钱十五 wx");
     // 撤回不接这个开关
     日志 = [];
     expect(跑(["--undo", rb2, "--include-wechat-like", "--operator", "op"], { CONFIRM: "yes" })).toBe(2);
