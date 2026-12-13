@@ -37,7 +37,7 @@ beforeEach(async () => {
   await 补内贸线();
 }, 60_000);
 
-const 固定时刻 = new Date("2026-03-04T02:00:00Z"); // 只当造数时间，不参与判断
+const 固定时刻 = new Date(1_800_000_000_000); // 只当造数时间，不参与判断
 
 async function 造数() {
   const 旧of = (i: number) => (i % 9 === 0 ? "bq-s3" : i === 13 ? "bq-s1" : i === 12 ? "bq-s2" : "bq-s1");
