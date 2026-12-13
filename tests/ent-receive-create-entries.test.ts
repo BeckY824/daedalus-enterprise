@@ -37,9 +37,9 @@ afterEach(() => { vi.unstubAllEnvs(); invalidateSettingsCache(); });
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };
 let 总管理: 人, 销管: 人, 销售: 人, 别人: 人;
 let 号序 = 0;
-const 造人 = async (key: string, role: string, bizRole: string): Promise<人> => {
+const 造人 = async (key: string, role: string, bizRole: string, line?: string): Promise<人> => {
   const u = await prisma.user.create({ data: { email: `${key}@x`, name: key, title: "", role, password: "x" } });
-  await prisma.entMember.create({ data: { userId: u.id, bizRole } });
+  await prisma.entMember.create({ data: { userId: u.id, bizRole, ...(line ? { line } : {}) } });
   return { id: u.id, name: key, email: `${key}@x`, role, title: "", avatar: null };
 };
 const 以 = <T,>(u: 人, fn: () => Promise<T>): Promise<T> => { mocks.user = { ...u }; 忘掉企业版范围(); invalidateSettingsCache(); return 以谁的身份(u.id, fn); };
@@ -67,7 +67,7 @@ beforeEach(async () => {
   总管理 = await 造人("director", "ADMIN", "director");
   销管 = await 造人("mgr", "MANAGER", "sales_mgr");
   销售 = await 造人("sales", "SALES", "sales");
-  别人 = await 造人("other", "SALES", "sales");
+  别人 = await 造人("other", "SALES", "sales", "内贸");
 });
 
 describe("新建客户（saveCustomer，含首页 AI 建档卡 / 手机宽走的同一动作）", () => {

@@ -12,7 +12,7 @@ export const 自建不接收话 = "你在「设置 → 个人资料 → 接收�
 
 /** 操作人新建、负责人是 负责人：负责人就是操作人本人、且本人关了接收 = 拦（话）；其余 null */
 export async function 自建不接收问题(操作人: string, 负责人: string | null | undefined, 现在: Date = 接收现在()): Promise<string | null> {
-  if (!负责人 || 负责人 !== 操作人 || 负责人) return null; // 红测：临时拿掉判断
+  if (!负责人 || 负责人 !== 操作人) return null;
   return (await 本人不接收原因(操作人, 现在, "主动")) === "关了" ? 自建不接收话 : null;
 }
 

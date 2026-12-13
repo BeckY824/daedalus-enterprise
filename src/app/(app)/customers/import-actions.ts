@@ -1,7 +1,5 @@
 "use server";
-
 import { parseSignDate } from "@/lib/schedule-date";
-
 import { 外贸导入字段 } from "@/lib/import/fields";
 import { 写外贸档案 } from "@/lib/customer-extra-db";
 import { 按阿里找, 按微信找, 按邮箱找, 同阿里条件, 同微信条件, 同邮箱条件, 邮箱认人表 } from "@/lib/email-dedupe";
@@ -40,7 +38,7 @@ import { 看已删 } from "@/lib/enterprise/soft-delete-core";
 import { getBusiness } from "@/lib/business";
 import { resolveAttribution } from "@/lib/attribution";
 import { recordAudit } from "@/lib/audit";
-import { 唯一负责人 } from "@/lib/owners"; import { 导入新建被拦话 } from "@/lib/enterprise/receive-create";
+import { 唯一负责人 } from "@/lib/owners"; import { 导入新建被拦话 } from "@/lib/enterprise/receive-create"; import { 预览新建被拦 } from "@/lib/enterprise/receive-create-ui";
 import { 字段表, type 字段名 } from "@/lib/import/fields";
 import { 摊开, 并重复行, 添行, type 排布 } from "@/lib/import/plan";
 import { 认人表, 分机留存起, 同号条件, 这一批同号的 } from "@/lib/phone-dedupe";
@@ -94,8 +92,7 @@ export type 预览 = {
   只跳过?: true;
   撞已有?: 撞已有[];
   撞号名?: number;
-  /** T-0222 余项：导入人接收关着时，这份表里要新建的行数（都落在自己名下，不会建）和话；补空 / 跳过的行照走。没拦 = 没有这个字段 */
-  新建被拦?: { 行: number; 话: string };
+  新建被拦?: { 行: number; 话: string }; // T-0222 余项：导入人接收关着时，要新建的行数和话（都落在自己名下，不会建）；补空 / 跳过照走
   /**
    * 企业版（M-导入-29，同 #207 归档导入的「疑似重名」）：同一份表里要新建的行，名字很像（公司名键：再去括号、标点、「有限公司」这类尾巴）、
    * 号不同——只提醒，照写两条。像行号 = 前面那一行；最多列 20 条
@@ -412,7 +409,6 @@ export async function 预览导入(原方案: 导入方案): Promise<{ ok: true;
     }
   }
 
-  const 被拦话 = ((await 唯一负责人()) ?? me.id) === me.id ? await 导入新建被拦话(me.id) : null; // 和落库准备同一个落点：新行都在 唯一负责人 ?? 导入人 名下
   return {
     ok: true,
     预览: {
@@ -437,7 +433,7 @@ export async function 预览导入(原方案: 导入方案): Promise<{ ok: true;
         return h ? [h] : 方案.数据.some((r) => (r[列] ?? "").trim()) ? [`第 ${列 + 1} 列`] : [];
       }),
       ...(查重 ? { 只跳过: true as const, 撞已有: 撞了, 撞号名: 撞号名几行, 疑似重名 } : {}),
-      ...(被拦话 && 新建 > 0 ? { 新建被拦: { 行: 新建, 话: 被拦话 } } : {}),
+      ...(await 预览新建被拦(me.id, await 唯一负责人(), 新建)),
     },
   };
 }
