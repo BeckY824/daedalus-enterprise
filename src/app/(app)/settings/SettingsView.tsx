@@ -602,11 +602,11 @@ export default function SettingsView({
               // 回车直达第一个结果：命中具体那一项滚到那张卡、卡亮一下；命中整栏回到正文顶、正文亮一下
               if (e.key === "Enter" && 搜着) { if (项命中[0]) 搜着去项(项命中[0]); else if (栏命中[0]) 搜着去(栏命中[0], true); }
             }}
-            placeholder="搜一项设置，比如「公海」「分配」"
+            placeholder="搜索设置项…"
             aria-label="搜索设置"
           />
           {/* 筛选：只留开关类的项（各栏里能拨的开关）；没写词时列出全部开关，点结果直达那张卡 */}
-          <button type="button" className={`set-nav-i set-nav-chip${只开关 ? " on" : ""}`} aria-pressed={只开关} data-testid="set-only-switch" onClick={() => set只开关((v) => !v)}>只看开关</button>
+          <label className="set-only-row"><span>只看开关</span><button type="button" role="switch" className="set-mini-sw" aria-checked={只开关} aria-label="只看开关" data-testid="set-only-switch" onClick={() => set只开关((v) => !v)} /></label>
           {搜着 && 项命中.length === 0 && 栏命中.length === 0 && <div className="set-nav-empty">暂无此设置</div>}
           {项命中.slice(0, 60).map((h) => (
             <button key={h.项.id} type="button" className="set-nav-i set-nav-item" data-set-hit={h.项.id} onClick={() => 搜着去项(h)}>

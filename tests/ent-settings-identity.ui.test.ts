@@ -348,7 +348,7 @@ it("搜索框「只看开关」（单 2b）：没写词列出全部开关项，�
   const { page } = await 开页(browser, 页包, props("系统管理员", { 客户回收: true }), 1280);
   try {
     await page.getByTestId("set-only-switch").click();
-    expect(await page.getByTestId("set-only-switch").getAttribute("aria-pressed")).toBe("true");
+    expect(await page.getByTestId("set-only-switch").getAttribute("aria-checked")).toBe("true");
     const 全 = await page.locator("[data-set-hit]").evaluateAll((els) => els.map((e) => e.getAttribute("data-set-hit")));
     expect(全).toContain("appearance.theme");
     expect(全).toContain("recycle.switch"); // 组织规则开关在「组织架构」段，本例没给组织架构数据，不在可见段里；换同样是开关的「客户回收」
@@ -375,11 +375,11 @@ it("隐藏潜客培育（10.1 审后）：写「潜客培育」，「只看开�
 it("旧链接 ?tab=switches（单 2b 审后）：系统管理员打开「只看开关」按下；销售落回默认不按下", async () => {
   const 管 = await 开页(browser, 页包, props("系统管理员", { 客户回收: true }), 1280, "?tab=switches");
   try {
-    expect(await 管.page.getByTestId("set-only-switch").getAttribute("aria-pressed")).toBe("true");
+    expect(await 管.page.getByTestId("set-only-switch").getAttribute("aria-checked")).toBe("true");
   } finally { await 管.page.close(); }
   const 销 = await 开页(browser, 页包, props("成员"), 1280, "?tab=switches");
   try {
-    expect(await 销.page.getByTestId("set-only-switch").getAttribute("aria-pressed")).toBe("false");
+    expect(await 销.page.getByTestId("set-only-switch").getAttribute("aria-checked")).toBe("false");
   } finally { await 销.page.close(); }
 }, 60_000);
 
@@ -432,7 +432,7 @@ it("T-0162：旧链接 ?tab=switches（系统管理员）：滚到「功能开�
     const 行 = page.locator('[data-set-id="org.switch.market_judge"]').first();
     await 行.waitFor();
     await expect.poll(async () => { const b = await 行.boundingBox(); return !!b && b.y >= 0 && b.y + b.height <= 800; }, { timeout: 5000 }).toBe(true);
-    expect(await page.getByTestId("set-only-switch").getAttribute("aria-pressed")).toBe("true"); // 只看开关筛选打开时目录不摆组，所以不查组高亮
+    expect(await page.getByTestId("set-only-switch").getAttribute("aria-checked")).toBe("true"); // 只看开关筛选打开时目录不摆组，所以不查组高亮
     expect(errors.filter((e) => !e.includes("不测"))).toEqual([]); // 成员与部门段挂上后会去问通讯录概况，夹具里这类动作统一抛「不测」
   } finally { await page.close(); }
 }, 60_000);
