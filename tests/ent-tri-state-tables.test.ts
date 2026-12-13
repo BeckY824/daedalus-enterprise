@@ -37,7 +37,7 @@ function 在老库上<T>(fn: (db: DatabaseSync) => T): T {
 /** 11-12 补列：每份只有一句 ADD COLUMN，重跑抛 duplicate column name，runner 当预期跳过（migrations/README.md 第 4 条）。127 是换负责人日志那张表，不在这三张里 */
 const 补列 = readdirSync(DIR).filter((f) => /^(12[45689]|13[13])-/.test(f)).sort();
 /** 冷项目三选一给冷标旁表加的两列（deferCount / deferNext，一份两句 ADD COLUMN，不进上面「每份只有一句」那张清单），两条安装路径对比时要一起跑 */
-const 冷标补列 = readdirSync(DIR).filter((f) => f === "20261213235900-ent-project-cold-defer.sql");
+const 冷标补列 = readdirSync(DIR).filter((f) => f === "20261214030000-ent-project-cold-defer.sql");
 const 跑迁移 = (db: DatabaseSync) => {
   for (const f of 三份) db.exec(readFileSync(path.join(DIR, f), "utf8"));
   for (const f of [...补列, ...冷标补列]) {

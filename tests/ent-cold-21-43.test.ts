@@ -75,7 +75,7 @@ afterEach(() => { 还原?.(); 还原 = null; vi.useRealTimers(); vi.restoreAllMo
 
 describe("天数集中一处、整套一个开关", () => {
   it("四个数 21 / 42 / 42 / 43，一处常量；开着取常量不读组织规则，关着原样读组织规则", () => {
-    expect(冷项目新天数).toEqual({ 标冷: 21, 抄上级: 42, 推总管理: 42, 三选一: 43 });
+    expect(冷项目新天数).toEqual({ 标冷: 21, 抄上级: 21, 推总管理: 42, 三选一: 43 });
     expect(冷档of(规则, true)).toEqual(冷项目新天数);
     expect(冷档of(规则, false)).toEqual(默认三态规则.冷项目);
     expect(冷档of({ ...规则, 三态: { ...规则.三态, 冷项目: { 标冷: 5, 抄上级: 6, 三选一: 7, 推总管理: 8 } } }, true)).toEqual(冷项目新天数);

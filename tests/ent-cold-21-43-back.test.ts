@@ -93,43 +93,43 @@ afterEach(async () => {
 
 describe("第 42 天三方都收", () => {
   it("第 42 天：负责人收本人那行、直属上级收「抄送你」、条线总管理收「需裁决」；第 41 天都不收", async () => {
-    await 跑(档.抄上级 - 1, 1);
-    expect(await 冷行(人.甲, 档.抄上级 - 1)).toEqual([]);
-    expect(await 冷行(人.总内, 档.抄上级 - 1)).toEqual([]);
-    await 跑(档.抄上级, 1);
-    expect(await 冷行(人.乙, 档.抄上级)).toEqual([`「客户甲」有 1 个冷项目（${档.抄上级} 天没动静），记一条沟通或推进节点即可`]);
-    expect(await 冷行(人.甲, 档.抄上级)).toEqual([`「客户甲」有 1 个冷项目（${档.抄上级} 天没动静，抄送你），负责人 乙`]);
-    expect(await 冷行(人.总内, 档.抄上级)).toEqual([`「客户甲」有 1 个冷项目（${档.抄上级} 天没动静，需裁决），负责人 乙`]);
+    await 跑(档.推总管理 - 1, 1);
+    expect(await 冷行(人.甲, 档.推总管理 - 1)).toEqual([]);
+    expect(await 冷行(人.总内, 档.推总管理 - 1)).toEqual([]);
+    await 跑(档.推总管理, 1);
+    expect(await 冷行(人.乙, 档.推总管理)).toEqual([`「客户甲」有 1 个冷项目（${档.推总管理} 天没动静，项目停滞），记一条沟通或推进节点即可`]);
+    expect(await 冷行(人.甲, 档.推总管理)).toEqual([`「客户甲」有 1 个冷项目（${档.推总管理} 天没动静，项目停滞，抄送你），负责人 乙`]);
+    expect(await 冷行(人.总内, 档.推总管理)).toEqual([`「客户甲」有 1 个冷项目（${档.推总管理} 天没动静，项目停滞，需裁决），负责人 乙`]);
   });
 
   it("一人兼两个身份：负责人没有直属上级（上级兜到条线总管理）→ 条线总管理只收一条（需裁决），不再多一条抄送", async () => {
     await prisma.entMember.update({ where: { userId: 人.乙 }, data: { managerId: null } });
-    await 跑(档.抄上级, 1);
-    expect(await 冷行(人.总内, 档.抄上级)).toEqual([`「客户甲」有 1 个冷项目（${档.抄上级} 天没动静，需裁决），负责人 乙`]);
+    await 跑(档.推总管理, 1);
+    expect(await 冷行(人.总内, 档.推总管理)).toEqual([`「客户甲」有 1 个冷项目（${档.推总管理} 天没动静，项目停滞，需裁决），负责人 乙`]);
   });
 
   it("同一客户两个项目一个到档一个没到：兼两个身份的人只扣到档那个的重复，另一个项目照出一行", async () => {
     await prisma.entMember.update({ where: { userId: 人.乙 }, data: { managerId: null } });
     // 第二个项目晚 3 天建，第 42 天时只有 39 天（标冷层不踩坎、不到 42），不出行；这里只验到档的那个不重复
     await prisma.project.create({ data: { name: "晚建", customerId: 客户, ownerId: 人.乙, creatorId: 人.乙, createdAt: 过(3) } });
-    await 跑(档.抄上级, 1);
-    const 行 = await 冷行(人.总内, 档.抄上级);
+    await 跑(档.推总管理, 1);
+    const 行 = await 冷行(人.总内, 档.推总管理);
     expect(行.filter((l) => l.includes("需裁决"))).toHaveLength(1);
     expect(行.filter((l) => l.includes("抄送你"))).toHaveLength(0);
   });
 
   it("之后同节奏每 7 天再提，中间的天不提", async () => {
-    for (const n of [档.抄上级 + 3, 档.抄上级 + 7]) {
-      await 跑(n, n === 档.抄上级 + 3 ? 3 : 4);
+    for (const n of [档.推总管理 + 3, 档.推总管理 + 7]) {
+      await 跑(n, n === 档.推总管理 + 3 ? 3 : 4);
     }
-    expect((await 冷行(人.总内, 档.抄上级 + 3)).filter((l) => l.includes("需裁决"))).toEqual([]);
-    expect((await 冷行(人.总内, 档.抄上级 + 7)).filter((l) => l.includes("需裁决"))).toHaveLength(1);
+    expect((await 冷行(人.总内, 档.推总管理 + 3)).filter((l) => l.includes("需裁决"))).toEqual([]);
+    expect((await 冷行(人.总内, 档.推总管理 + 7)).filter((l) => l.includes("需裁决"))).toHaveLength(1);
   });
 
   it("开关关着：老口径不变——第 42 天谁都不收，到组织规则的 120 天只有上级、210 天只有总管理", async () => {
     开(false);
-    await 跑(档.抄上级, 1);
-    for (const u of [人.乙, 人.甲, 人.总内]) expect(await 冷行(u, 档.抄上级)).toEqual([]);
+    await 跑(档.推总管理, 1);
+    for (const u of [人.乙, 人.甲, 人.总内]) expect(await 冷行(u, 档.推总管理)).toEqual([]);
     const 旧 = 默认三态规则.冷项目;
     await 跑(旧.抄上级, 1);
     expect(await 冷行(人.甲, 旧.抄上级)).toEqual([`「客户甲」有 1 个冷项目（${旧.抄上级} 天没动静，抄送你），负责人 乙`]);
@@ -137,6 +137,38 @@ describe("第 42 天三方都收", () => {
     await 跑(旧.推总管理, 1);
     expect(await 冷行(人.总内, 旧.推总管理)).toEqual([`「客户甲」有 1 个冷项目（${旧.推总管理} 天没动静，需裁决），负责人 乙`]);
     expect(await 冷行(人.甲, 旧.推总管理)).toEqual([]);
+  });
+});
+
+describe("第 21 / 28 / 35 天直属上级同收「项目即将停滞」（E-982 / E-989）", () => {
+  const 即 = (n: number, 说: string) => `「客户甲」有 1 个冷项目（${n} 天没动静，项目即将停滞${说}）`;
+  it("第 21 / 28 / 35 天负责人、直属上级同时收，条线总管理不收；第 22 天谁都不收；文案不出现「回收」", async () => {
+    for (const n of [档.标冷 + 1, 档.标冷, 档.标冷 + 7, 档.标冷 + 14]) {
+      await 跑(n, n === 档.标冷 + 1 ? null : 1);
+      const 期 = n === 档.标冷 + 1 ? [] : n === 档.标冷 ? [档.标冷] : [n];
+      const 乙行 = await 冷行(人.乙, n), 甲行 = await 冷行(人.甲, n);
+      expect(乙行, `第 ${n} 天负责人`).toEqual(期.length ? [`${即(n, "")}，记一条沟通或推进节点即可`] : []);
+      expect(甲行, `第 ${n} 天上级`).toEqual(期.length ? [`${即(n, "，抄送你")}，负责人 乙`] : []);
+      expect(await 冷行(人.总内, n), `第 ${n} 天总管理`).toEqual([]);
+      expect([...乙行, ...甲行].join("")).not.toContain("回收");
+    }
+  });
+  it("没有直属上级：不报错，改由条线总管理收「抄送你」一条", async () => {
+    await prisma.entMember.update({ where: { userId: 人.乙 }, data: { managerId: null } });
+    await 跑(档.标冷, 1);
+    expect(await 冷行(人.总内, 档.标冷)).toEqual([`${即(档.标冷, "，抄送你")}，负责人 乙`]);
+    expect(await 冷行(人.乙, 档.标冷)).toHaveLength(1);
+  });
+  it("直属上级已停用：照现有规则往上找，条线总管理收；停用的上级不收", async () => {
+    await prisma.user.update({ where: { id: 人.甲 }, data: { active: false } });
+    await 跑(档.标冷, 1);
+    expect(await 冷行(人.甲, 档.标冷)).toEqual([]);
+    expect(await 冷行(人.总内, 档.标冷)).toEqual([`${即(档.标冷, "，抄送你")}，负责人 乙`]);
+  });
+  it("开关关着：第 21 天谁都不收（一字不变）", async () => {
+    开(false);
+    await 跑(档.标冷, 1);
+    for (const u of [人.乙, 人.甲, 人.总内]) expect(await 冷行(u, 档.标冷)).toEqual([]);
   });
 });
 
@@ -154,8 +186,8 @@ describe("补扫封顶 2（停机 / 漏跑 / 打开开关当天）", () => {
 
   it("停机很久（水位 400 天前）重开：第 43 天只补「昨天（第 42 天）」那一坎，三方各一条；第 44 天不再补；没有逐天补", async () => {
     await 跑(档.三选一, 400);
-    expect(await 冷行(人.甲, 档.三选一)).toEqual([`「客户甲」有 1 个冷项目（${档.三选一} 天没动静，抄送你），负责人 乙`]);
-    expect(await 冷行(人.总内, 档.三选一)).toEqual([`「客户甲」有 1 个冷项目（${档.三选一} 天没动静，需裁决），负责人 乙`]);
+    expect(await 冷行(人.甲, 档.三选一)).toEqual([`「客户甲」有 1 个冷项目（${档.三选一} 天没动静，项目停滞，抄送你），负责人 乙`]);
+    expect(await 冷行(人.总内, 档.三选一)).toEqual([`「客户甲」有 1 个冷项目（${档.三选一} 天没动静，项目停滞，需裁决），负责人 乙`]);
     // 负责人那层：第 42 天坎（标冷 + 21）和第 43 天待选同时命中，一人同一项目一天一行 = 只剩待选
     expect(await 冷行(人.乙, 档.三选一)).toEqual(["「客户甲」有 1 个冷项目等你选：结束、放回公海或继续跟"]);
     // 第二天水位已是昨天（正常连着跑）：间隔回到 1，不再补
@@ -177,10 +209,10 @@ describe("补扫封顶 2（停机 / 漏跑 / 打开开关当天）", () => {
 
 describe("第 43 天客户同日进公海：真实链路（夜扫 + 三态提醒）", () => {
   it("客户一直没动静：第 21 天沉睡、第 42 天待回收、第 43 天进公海——整条链走下来任何一天都没有「等你选」，卡也不出", async () => {
-    for (const n of [档.标冷, 档.抄上级, 档.三选一]) {
-      await 跑(n, n === 档.标冷 ? null : n - (n === 档.抄上级 ? 档.标冷 : 档.抄上级), false);
+    for (const n of [档.标冷, 档.推总管理, 档.三选一]) {
+      await 跑(n, n === 档.标冷 ? null : n - (n === 档.推总管理 ? 档.标冷 : 档.推总管理), false);
     }
-    for (const n of [档.标冷, 档.抄上级, 档.三选一]) {
+    for (const n of [档.标冷, 档.推总管理, 档.三选一]) {
       for (const u of [人.乙, 人.甲, 人.总内]) expect((await 冷行(u, n)).filter((l) => l.includes("等你选"))).toEqual([]);
     }
     // 第 43 天客户已被夜扫收进公海，项目卡不出

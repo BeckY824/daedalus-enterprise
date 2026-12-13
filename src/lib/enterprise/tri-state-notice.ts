@@ -79,7 +79,7 @@ const 类顺序: 今天提醒["事由"][] = ["进入沉睡", "沉睡周提醒", 
 type 条 = { 客户: string; 名: string; 负责人: string; 事由: 今天提醒["事由"]; 第几次?: number; 历史不算?: 历史不算 };
 
 /** 一个人这一天那条汇总：标题按类数家数，正文逐家列（最多列 30 家） */
-export function 汇总文字(条们: readonly 条[], org名: (id: string) => string, 收件人?: string, 冷?: { 收: 冷项目收件; 天数: { 标冷: number; 抄上级: number; 推总管理: number } }): { title: string; body: string } {
+export function 汇总文字(条们: readonly 条[], org名: (id: string) => string, 收件人?: string, 冷?: { 收: 冷项目收件; 天数: { 标冷: number; 抄上级: number; 推总管理: number }; 新口径?: boolean }): { title: string; body: string } {
   const 数 = new Map<今天提醒["事由"], number>();
   for (const x of 条们) 数.set(x.事由, (数.get(x.事由) ?? 0) + 1);
   const 冷数 = (行们: readonly 冷项目行[]) => 行们.reduce((a, x) => a + x.数, 0);
@@ -98,7 +98,7 @@ export function 汇总文字(条们: readonly 条[], org名: (id: string) => str
     if (单选.length > 30) 行.push(`……另有 ${单选.length - 30} 行冷项目三选一，到「冷项目」页看`);
     const 果漏 = 单选.length >= 30 ? 果.length : Math.max(0, 果.length - (30 - 单选.length));
     if (果漏 > 0) 行.push(`……另有 ${果漏} 条选择结果没列出`);
-    const 冷行 = 冷项目行排序([...冷总.map((x) => ({ 行: x, 档: "总管" as const })), ...冷上.map((x) => ({ 行: x, 档: "上级" as const })), ...冷代.map((x) => ({ 行: x, 档: "代收" as const })), ...冷负.map((x) => ({ 行: x, 档: "负责" as const }))]).map((x) => 冷项目行文字(x.行, x.档, org名));
+    const 冷行 = 冷项目行排序([...冷总.map((x) => ({ 行: x, 档: "总管" as const })), ...冷上.map((x) => ({ 行: x, 档: "上级" as const })), ...冷代.map((x) => ({ 行: x, 档: "代收" as const })), ...冷负.map((x) => ({ 行: x, 档: "负责" as const }))]).map((x) => 冷项目行文字(x.行, x.档, org名, 冷.新口径 ? { 停滞起: 冷.天数.推总管理 } : undefined));
     行.push(...冷行.slice(0, 30));
     if (冷行.length > 30) 行.push(`……另有 ${冷行.length - 30} 行冷项目，到客户详情的项目页签看`);
   }
@@ -214,7 +214,7 @@ async function 发三态提醒(规则: Awaited<ReturnType<typeof 生效组织规
     const 列表看得到 = !!冷收 && 新功能开着(冷项目三选一开关) && !!(冷收.负责.length || 冷收.上级.length || 冷收.总管.length || 冷收.待选?.length || 冷收.用满?.length);
     const 冷链接 = 列表看得到 ? 冷项目页 : "/customers";
     const 分开发 = 条们.length > 0 && 有冷行 && 列表看得到;
-    const 冷参 = 冷收 ? { 收: 冷收, 天数: 冷天数 } : undefined;
+    const 冷参 = 冷收 ? { 收: 冷收, 天数: 冷天数, 新口径: 新功能开着(冷项目三选一开关) } : undefined;
     const { title, body } = 汇总文字(条们, (id) => 名.get(id) ?? "（已停用）", u, 分开发 ? undefined : 冷参);
     await 记或发([u], 每日种(title, body, 条们.length ? "/customers" : 冷链接), "", { kind: "三态", title, body, link: 条们.length ? "/customers" : 冷链接, key });
     if (分开发) {
