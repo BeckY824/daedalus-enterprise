@@ -12,7 +12,7 @@
 .appr-opt:hover { border-color: var(--field-line); }
 .appr-opt { position: relative; }
 .appr-opt.on { border-color: var(--field-line); background: var(--brand-bg); }
-.appr-opt.on::after { content: "✓"; position: absolute; top: 8px; right: 10px; font-size: var(--fs-note); font-weight: 600; color: var(--brand-deep); } /* 选中项要有底色：深色下 --panel 与页面底同色，只剩描边看不出选了哪个；--brand-bg 浅深两套都有 */
+.appr-opt.on::after { content: "✓"; position: absolute; bottom: 31px; right: 12px; line-height: 1.5; font-size: var(--fs-note); font-weight: 600; color: var(--brand-deep); } /* 选中项要有底色：深色下 --panel 与页面底同色，只剩描边看不出选了哪个；--brand-bg 浅深两套都有 */
 .appr-opt b { font-size: var(--fs-body); font-weight: 600; }
 .appr-opt > span:last-child { font-size: var(--fs-min); color: var(--text-muted); line-height: 1.5; }
 .appr-opt:focus, .appr-opt:focus-visible { outline: none; }
