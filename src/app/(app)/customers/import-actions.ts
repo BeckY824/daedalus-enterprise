@@ -40,7 +40,7 @@ import { 看已删 } from "@/lib/enterprise/soft-delete-core";
 import { getBusiness } from "@/lib/business";
 import { resolveAttribution } from "@/lib/attribution";
 import { recordAudit } from "@/lib/audit";
-import { 唯一负责人 } from "@/lib/owners";
+import { 唯一负责人, 导入新建被拦话 } from "@/lib/owners";
 import { 字段表, type 字段名 } from "@/lib/import/fields";
 import { 摊开, 并重复行, 添行, type 排布 } from "@/lib/import/plan";
 import { 认人表, 分机留存起, 同号条件, 这一批同号的 } from "@/lib/phone-dedupe";
@@ -443,7 +443,7 @@ export type 导入结果 = { ok: true; batchId: string; 新建: number; 补空: 
 
 type 排好的行 = Awaited<ReturnType<typeof 排好>>["行"];
 /** 查重：企业版的查重索引（M-导入-29），不是企业版 null */
-type 落库现场 = { batchId: string; 重复行: 导入方案["重复行"]; salesOwnerId: string; 渠道: Map<string, string>; 操作人: string; 查重: 导入查重索引 | null };
+type 落库现场 = { batchId: string; 重复行: 导入方案["重复行"]; salesOwnerId: string; 渠道: Map<string, string>; 操作人: string; 查重: 导入查重索引 | null; 新建被拦?: string | null };
 type 几条 = { 新建: number; 补空: number; 跳过: number; 进不了: number; 回收站里: number; 撞已有: 撞已有[] };
 
 async function 落库准备(行: 排好的行, me: Awaited<ReturnType<typeof requireUser>>) {
@@ -461,7 +461,7 @@ async function 落库准备(行: 排好的行, me: Awaited<ReturnType<typeof req
       if (落.ok && 落.id) 渠道.set(名, 落.id);
     }
   }
-  return { salesOwnerId, 渠道, 操作人: me.id };
+  return { salesOwnerId, 渠道, 操作人: me.id, 新建被拦: salesOwnerId === me.id ? await 导入新建被拦话(me.id) : null };
 }
 
 /**
@@ -569,6 +569,8 @@ async function 落这些行(现场: 落库现场, 行: 排好的行, 续接 = fa
       continue;
     }
 
+    // T-0222 余项：关了接收的导入人，新建的行（都落在自己名下）挡掉、记进「进不了」；补空、跳过的行不受影响
+    if (现场.新建被拦) { 进不了++; continue; }
     const channelId = r.值.channelName ? (现场.渠道.get(r.值.channelName) ?? null) : null;
     const attribution = await resolveAttribution({ channelId, referrerCustomerId: null });
     try {

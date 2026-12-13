@@ -37,7 +37,7 @@ import { 客户存了推项目 } from "@/lib/project/auto-advance";
 import { recordAudit, describeCustomerChanges } from "@/lib/audit";
 import { 接手方已有效沟通, 接手方在跟进话, 原负责人停用话, 能撤回的转让, 理由上限 } from "@/lib/enterprise/line-withdraw";
 import { notify } from "@/lib/enterprise/notify";
-import { 唯一负责人, 不能当负责人, 不能接收 } from "@/lib/owners";
+import { 唯一负责人, 不能当负责人, 不能接收, 自建不接收问题 } from "@/lib/owners";
 import { 接收方式of } from "@/lib/enterprise/receive-self";
 import { 客户分出后只能销售 } from "@/lib/enterprise/owner-sales-only";
 import { 客户跨线问题, 改成别线问题 } from "@/lib/enterprise/owner-same-line";
@@ -777,7 +777,7 @@ export async function saveCustomer(input: CustomerInput, 接着?: unknown, 入�
   // 换了负责人才查（老客户挂在没角色的人名下，改别的字段不拦）。11-03 完成度 D3-9
   if (salesOwnerId !== 改前?.salesOwnerId) {
     // 编辑换负责人、新建给别人 = 接收，回收暂停的人也挡（Even：暂停接收新的分配和转让）；新建给自己不挡
-    const 不行 = 改前 || salesOwnerId !== me.id ? await 不能接收(salesOwnerId, 接收方式of(me.id, salesOwnerId)) : await 不能当负责人(salesOwnerId);
+    const 不行 = 改前 || salesOwnerId !== me.id ? await 不能接收(salesOwnerId, 接收方式of(me.id, salesOwnerId)) : (await 不能当负责人(salesOwnerId)) ?? (入口 || 新分配 ? null : await 自建不接收问题(me.id, salesOwnerId));
     if (不行) return { ok: false, error: 不行 };
     // T-0226：已分出的客户负责人只能是销售（编辑客户换负责人）
     if (改前) { const 非销售 = await 客户分出后只能销售(salesOwnerId, [改前.id]); if (非销售) return { ok: false, error: 非销售 }; }

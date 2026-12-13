@@ -27,6 +27,7 @@ import { recordAudit, type Actor } from "@/lib/audit";
 import { getBusiness } from "@/lib/business";
 import { 线索转档案 } from "@/lib/lead-convert";
 import { 企业版 } from "@/lib/enterprise/switch";
+import { 自建不接收问题 } from "@/lib/owners";
 import { 公海线索先领取话 } from "@/lib/enterprise/pool-rules";
 import { 公海客户要先领取 } from "@/lib/enterprise/pool-customer-guard";
 import { 真删挡 } from "@/lib/enterprise/soft-delete";
@@ -129,6 +130,8 @@ export async function saveLead(input: {
   // 新建、没人管的线索，原负责人都当作「我」：建给自己、认领照常，给别人要走分配
   const 不给 = input.id && !原 ? null : await 改负责人不给(user, 原?.ownerId ?? user.id, data.ownerId);
   if (不给) return { ok: false as const, error: 不给 };
+  const 自建挡 = input.id ? null : await 自建不接收问题(user.id, data.ownerId); // T-0222 余项：关了接收的人不能新建负责人是自己的线索
+  if (自建挡) return { ok: false as const, error: 自建挡 };
   // 企业版新建：号码已在有人跟的客户上 = 同号再次录入，来源和备注写进现有项目、不另建线索；公海、占位、停用的照常建
   if (企业版() && !input.id) {
     for (const 号 of [验号码("手机号", data.phone ?? ""), 验号码("邮箱", data.email ?? "")]) {
@@ -281,6 +284,8 @@ export async function convertLead(id: string, 跟进?: 向导跟进): Promise<
   const 我 = await 限定的我(defaultClient);
   // 团队开了互看：同事的客户看得到、但并不过去（并 = 改那位客户）
   const 读我 = await 读的我(defaultClient);
+  const 自建挡 = await 自建不接收问题(user.id, lead.ownerId ?? user.id); // 转化 = 建出负责人是线索负责人的客户
+  if (自建挡) return { ok: false as const, error: 自建挡 };
   const 项目 = await 转项目前查(b, user, lead.ownerId ?? user.id, 跟进);
   if (项目 && "error" in 项目) return { ok: false as const, error: 项目.error };
   const outcome = await prisma.$transaction(async (tx) => {
@@ -424,6 +429,8 @@ export async function mergeLeadInto(leadId: string, customerId: string, 跟进?:
   if (!对得上) return { ok: false, error: `线索${邮箱 ? "邮箱" : "电话"}和${b.customer}「${customer.name}」对不上，不能并` };
   const 项目 = await 转项目前查(b, user, lead.ownerId ?? user.id, 跟进);
   if (项目 && "error" in 项目) return { ok: false, error: 项目.error };
+  const 自建挡 = 项目 ? await 自建不接收问题(user.id, lead.ownerId ?? user.id) : null; // 并进现有客户只在建项目时才算新增
+  if (自建挡) return { ok: false, error: 自建挡 };
 
   const 结果 = await prisma.$transaction(async (tx) => {
     // 唯一约束不分人：要看全部（关联着那位的线索可能是同事的）
