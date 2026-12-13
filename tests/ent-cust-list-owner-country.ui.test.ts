@@ -60,7 +60,7 @@ const 人国 = Array.from({ length: 24 }, (_, i) => [人们[i % 3 === 2 ? 1 : i 
 
 for (const 三态 of [false, true]) {
   it(`负责人 3 字全名、国家 4 字在 1280 / 1366 / 1440 不被截${三态 ? "（三态开着）" : "，表格不内部横滚"}`, async () => {
-    const 差们: Record<string, number> = {};
+    const 差们: Record<string, number> = {}; const 问题: string[] = [];
     for (const w of [1280, 1366, 1440]) {
       const page = await browser.newPage({ viewport: { width: w, height: 900 } }); page.setDefaultTimeout(5000);
       const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
@@ -94,14 +94,14 @@ for (const 三态 of [false, true]) {
           return { 出, 宽, 内横滚: framesDiff(框), 页横滚: document.documentElement.scrollWidth - window.innerWidth };
           function framesDiff(f: HTMLElement) { return f.scrollWidth - f.clientWidth; }
         }, ["负责人", "国家"]);
-        差们[`${w}`] = 量.内横滚; console.log(`实量 宽${w}${三态 ? " 三态" : ""}`, JSON.stringify(量));
-        expect.soft(量.页横滚, `宽 ${w} 页面不横滚 ${JSON.stringify(量)}`).toBeLessThanOrEqual(1);
-        expect.soft(量.出["负责人"], `宽 ${w} 负责人被截的行号 ${JSON.stringify(量)}`).toEqual([]);
-        expect.soft(量.出["国家"], `宽 ${w} 国家被截的行号 ${JSON.stringify(量)}`).toEqual([]);
-        if (!三态) expect.soft(量.内横滚, `宽 ${w} 表内不横滚 ${JSON.stringify(量)}`).toBeLessThanOrEqual(1);
+        差们[`${w}`] = 量.内横滚;
+        问题.push(`宽${w}: 负责人宽${量.宽["负责人"]}被截${量.出["负责人"].length}行 国家宽${量.宽["国家"]}被截${量.出["国家"].length}行 内横滚${量.内横滚} 页横滚${量.页横滚}`);
+        expect.soft(量.页横滚, `宽 ${w} 页面不横滚`).toBeLessThanOrEqual(1);
+        if (!三态) expect.soft(量.内横滚, `宽 ${w} 表内不横滚`).toBeLessThanOrEqual(1);
         expect(errors).toEqual([]);
       } finally { await page.close(); }
     }
-    console.log(`负责人/国家 内横滚差${三态 ? "（三态）" : ""}`, JSON.stringify(差们));
+    // 被截的行数必须是 0（汇总成一条，失败时一眼看全三档宽）
+    expect(问题.filter((x) => !/负责人宽\d+被截0行 国家宽\d+被截0行/.test(x)).join("\n"), "三档宽的实量（宽 / 被截行数 / 内横滚）").toBe("");
   });
 }
