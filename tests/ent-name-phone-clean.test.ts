@@ -153,7 +153,7 @@ describe("脚本读写（合成库）", () => {
     expect(查("select count(*) n from ContactMethod")[0]).toEqual({ n: 1 });
     expect(查("select phone from Contact where id='k2'")[0]).toEqual({ phone: null });
     日志 = [];
-    expect(跑(["--undo", 回, "--operator", "op"], { CONFIRM: "yes" })).toBe(0);
+    expect(脚本.main([库, "--undo", 回, "--operator", "op"], { CONFIRM: "yes" }, () => 钟() + 1000)).toBe(0); // 第二次撤回换一个时刻（同一毫秒的回读按时刻 + 批次数，固定时钟会把第一次的算进来）
     expect(全部()).toMatch(/已撤回 0 位；现值已不是本批写的 3 位/);
   });
 
