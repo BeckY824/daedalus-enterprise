@@ -267,6 +267,23 @@ describe("开关开着后又被关掉（F-071）：库里还在的草稿只留�
     expect((await 读项目主题({ id: 人.教练, role: "ADMIN" }, 项目))?.录音).toBeUndefined();
   });
 
+  it("开关关着：录的人本人仍能查自己草稿的进度（status，清过期片要问）；别人、切换视图的人照旧 404 / 403；没有的编号 404", async () => {
+    await 开关(true);
+    当("教练");
+    const id = ((await 开一条(项目, { bytes: 100 })).体.录音 as { id: string }).id;
+    await 开关(false);
+    const 自己 = await 看(id);
+    expect(自己.status).toBe(200);
+    expect((自己.体.录音 as { id: string; status: string })).toMatchObject({ id, status: "上传中" });
+    当("管理员");
+    expect((await 看(id)).status).toBe(404); // 别人（含管理员）：不露编号在不在
+    当("教练");
+    expect((await 看("c".padEnd(25, "a"))).status).toBe(404);
+    // 开关关着时传片、新开照旧 404（只放开「看自己的进度」这一件）
+    expect((await 片(id, 0, 字节(100))).status).toBe(404);
+    expect((await 开一条()).status).toBe(404);
+  });
+
   it("待提交的草稿仍给界面；传完回现状（保存）；转写中 / 整理中的不给；别人的草稿删不了（404）", async () => {
     await 开关(true);
     const id = await 传好一条();
