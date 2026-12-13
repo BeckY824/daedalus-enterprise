@@ -1165,7 +1165,7 @@ describe("新线索按项目业务线分、并发不覆盖（11-01 QA #4 / #5、
 
   it("1214A 界面看到的是待分配、现在已被分好（接手人没变也算）：回「已被分配」写清现在在谁名下，不覆盖；没带这个标的照旧", async () => {
     await prisma.entMember.update({ where: { userId: 两边 }, data: { line: "内贸" } });
-    const 现在 = new Date(); // 只用来标「待分配」，不参与判断
+    const 现在 = new Date(0); // 只用来标「待分配」，不参与判断
     const P = await 建项目("先分好", { bizLine: "内贸", ownerId: 内贸 });
     // 库里已不是待分配（awaitAssignAt 空）、负责人 = 内贸；界面还以为是待分配、负责人也是内贸
     const 名 = (await prisma.user.findUniqueOrThrow({ where: { id: 内贸 }, select: { name: true } })).name;
