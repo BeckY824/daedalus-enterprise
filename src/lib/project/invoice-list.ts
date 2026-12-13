@@ -114,7 +114,7 @@ export async function 读开票页(
       skip: (页 - 1) * 每页,
       take: 每页,
       // 只取这几样：不整行取出来再在界面藏（沟通、提成、联系人、负责人一概不取）
-      select: { id: true, name: true, currency: true, contractAmount: true, contractCurrency: true, brokerFee: true, otherFee: true, invoiceAmountOverride: true, invoiced: true, invoicedAt: true, settleAmount: true, settleCurrency: true, settleStatus: true, invoicedAmount: true, customer: { select: { ...显名列, pool: { select: { customerId: true } } } } },
+      select: { id: true, name: true, currency: true, contractAmount: true, contractCurrency: true, brokerFee: true, otherFee: true, invoiceAmountOverride: true, invoiced: true, invoicedAt: true, invoicedAmount: true, customer: { select: { ...显名列, pool: { select: { customerId: true } } } } },
     }),
   ]));
   const 行 = 取.map((p): 开票行 => {

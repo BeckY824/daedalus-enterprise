@@ -138,6 +138,13 @@ describe("财务开票列表", () => {
     } finally { await 写能力开关("finance-mgmt", false); }
   });
 
+  it("开票列表「开票%」表头说明和分母同一口径：写可开票金额，不再写结算金额", async () => {
+    const { readFileSync } = await import("node:fs");
+    const 文 = readFileSync("src/app/(app)/invoicing/InvoicingView.tsx", "utf8");
+    expect(文).toContain("已开票金额 ÷ 可开票金额；可开票金额没有或不大于 0 时不算");
+    expect(文).not.toContain("已确认的结算金额");
+  });
+
   it("开票%：分母 = 可开票金额（合同金额 − 居间费 − 其他费用，手改以手改值为准），不看结算金额和结算状态；合同金额没填 = null", async () => {
     try {
       await 写能力开关("finance-mgmt", true);

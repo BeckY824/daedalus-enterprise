@@ -169,7 +169,7 @@ export default function ProjectSettle({ projectId, 结算, 打开请求 }: { pro
       {结算.底价 && 行(底价名(true), 钱格(结算.底价.值, 结算.底价.币种), "proj-settle-base")}
       {行("结算状态", <span className="proj-one" data-testid="proj-settle-state">{状态字}{确认字 && <span className="proj-settle-by" data-tip={确认字}>{确认字}</span>}</span>)}
       {行("已开票金额", 钱格(结算.已开票金额, 结算.已开票币种), "proj-settle-invoiced")}
-      {行("开票%", <span className="proj-one" data-testid="proj-settle-pct" data-tip={结算.开票比 == null && 结算.已开票金额 != null && 结算.可开票金额 == null ? "可开票金额还没有（合同金额没填），不算开票%" : undefined}>{结算.开票比 == null ? 空值符 : 开票比字(结算.开票比)}</span>)}
+      {行("开票%", <span className="proj-one" data-testid="proj-settle-pct" data-tip={结算.开票比 == null && 结算.已开票金额 != null ? (结算.可开票金额 == null ? "可开票金额还没有（合同金额没填），不算开票%" : "可开票金额不大于 0，不算开票%") : undefined}>{结算.开票比 == null ? 空值符 : 开票比字(结算.开票比)}</span>)}
       {(结算.能填 || 结算.能撤销) && (
         <div className="proj-info-row proj-settle-acts" data-testid="proj-settle-actions">
           <span className="proj-info-k" />
