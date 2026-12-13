@@ -260,6 +260,7 @@
       "src/lib/enterprise/pool-customer-guard.ts": "ef8c467d73ed32f1",
       "src/lib/enterprise/pool-line-guard.ts": "c19065d74fde2e46",
       "src/lib/enterprise/pool-rules.ts": "7dfe47c318dbc4ac",
+      "src/lib/enterprise/pool-say.ts": "2a8da5e1d09a664a",
       "src/lib/enterprise/project-merge-guard.ts": "4a0916ede98b3b04",
       "src/lib/enterprise/receive-self.ts": "7697f46519f9a123",
       "src/lib/enterprise/recording-star.ts": "69277375f7123eb8",
