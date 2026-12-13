@@ -46,7 +46,7 @@ export default function HomeCards({ 数 }: { 数: 首页卡数 }) {
               <span className="muted home-kpi-note">{短}</span>
               <span className="home-kpi-chev" aria-hidden>›</span>
             </button>
-            <span className="home-kpi-info"><InfoTip text={说明} label={`${名}口径`} /></span>
+            <span className="home-kpi-info"><InfoTip text={说明} label={`${名}口径`} placement="topRight" 最宽={220} /></span>
             </div>
             {开 && (
               <div className="home-kpi-body">

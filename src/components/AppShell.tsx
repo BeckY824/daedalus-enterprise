@@ -55,7 +55,7 @@ import CommandBar from "./CommandBar";
 import type { 全局搜索结果, 搜到的一条 } from "@/app/(app)/global-search";
 import Shortcut, { useModifierKey } from "./Shortcut";
 import { useBusiness } from "@/lib/business-client";
-import { DockOpenContext, useNarrow, usePageOwnsCmdK } from "@/lib/roster";
+import { DockOpenContext, useNarrow } from "@/lib/roster";
 import { 跟随过渡 } from "@/lib/motion";
 import NavProgress, { LinkPending, PageFade } from "@/components/NavProgress";
 import { NavGoProvider, useNavGo } from "@/lib/nav-pending";
@@ -230,7 +230,6 @@ export default function AppShell({ user, workspace, 收藏 = [], 项目收藏 = 
   /** 手机菜单、顶栏日历这些 router.push 的跳转：等新页时顶上的条亮（lib/nav-pending.ts） */
   const 跳 = useNavGo();
   const pathname = usePathname();
-  const 页内占着CmdK = usePageOwnsCmdK();
   /** 从详情页点左栏「客户」「公海」：回记住的那一屏（员工反馈 1A，components/ListReturn.tsx） */
   const 左栏地址 = useRailHref();
   /** 设置浮层开着时，底下那页（不是地址栏的 /settings）。见 lib/page-under-overlay.ts */
@@ -850,11 +849,11 @@ export default function AppShell({ user, workspace, 收藏 = [], 项目收藏 = 
             产品名改由标签页标题（「客户 · Daedalus CRM」，见下面 当前页名）和图标、登录页来认。
           */}
           {带名("search", "搜索", (
-            <button type="button" className="rail-search" data-rail-tip="搜索" onClick={() => window.dispatchEvent(new Event("cmdbar:open"))} aria-label={页内占着CmdK ? "搜索" : `搜索（${modifier}K）`}>
+            <button type="button" className="rail-search" data-rail-tip="搜索" onClick={() => window.dispatchEvent(new Event("cmdbar:open"))} aria-label={`搜索（${modifier}K）`}>
               <SearchOutlined />
               <span>搜索</span>
-              {/* 首页的 ⌘K 是「回问答框」、记录页是「换一位」：那两处不写，免得标签和按下去的对不上（lib/roster.ts） */}
-              {!页内占着CmdK && <kbd><Shortcut>⌘K</Shortcut></kbd>}
+              {/* 12-14（T-0274）：首页也写 ⌘K（原来问答框占着就藏）；点这个按钮开的始终是跳转单 */}
+              <kbd><Shortcut>⌘K</Shortcut></kbd>
             </button>
           ))}
           {通知未读 !== undefined && <NoticeBell 初始未读={通知未读} />}

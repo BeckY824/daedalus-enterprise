@@ -156,7 +156,7 @@
 .cmdk-in { display: flex; align-items: center; gap: var(--s2); padding: var(--s3) var(--s4); border-bottom: 1px solid var(--line); color: var(--text-muted); }
 .cmdk-in input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; font: inherit; font-size: var(--fs-section); color: var(--ink); }
 .cmdk-in input::placeholder { color: var(--text-faint); }
-.cmdk-list { max-height: 320px; overflow: auto; padding: var(--s2); }
+.cmdk-list { max-height: 320px; overflow: auto; padding: var(--s2); scrollbar-width: thin; scrollbar-color: var(--scrollbar-thumb) transparent; }
 .cmdk-row { display: flex; align-items: baseline; gap: var(--s3); width: 100%; text-align: left; border: 0; background: none;
   padding: var(--s2) var(--s3); border-radius: var(--r-ctl); cursor: pointer; font: inherit; }
 .cmdk-row b { flex: none; font-weight: 500; color: var(--ink); }
