@@ -53,6 +53,7 @@ export default function ContactsView({
   学员们,
   有客户 = 学员们.length > 0,
   能新建客户 = true,
+  只能看 = false,
   users,
   号码种类,
   职务选项,
@@ -67,6 +68,8 @@ export default function ContactsView({
   有客户?: boolean;
   /** 空态「去建第一位客户」摆不摆（服务端 能新建，1212A-71）；不能的没有这个钮 */
   能新建客户?: boolean;
+  /** 只读管理员 / 纯销售教练（服务端写全拦，同 permissions.ts 只读角色）：不摆「添加联系人」，点了必被拒 */
+  只能看?: boolean;
   /** 负责人候选。只用来判断是不是只有一个人 */
   users: { id: string; name: string }[];
   /** 企业版：给了「添加联系人」就用企业版那套表单（同客户页）；未归属的人编辑照旧 */
@@ -209,9 +212,11 @@ export default function ContactsView({
         title="联系人"
         subtitle="档案里的联系人"
         extra={
-          <Button type="primary" icon={<PlusOutlined />} onClick={() => set表单开着(true)} disabled={!有客户}>
-            添加联系人
-          </Button>
+          只能看 ? undefined : (
+            <Button type="primary" icon={<PlusOutlined />} onClick={() => set表单开着(true)} disabled={!有客户}>
+              添加联系人
+            </Button>
+          )
         }
       />
 
@@ -235,7 +240,7 @@ export default function ContactsView({
           title: "还没有联系人",
           hint: `联系人是${b.customer}那边真正在对话的人：${关系候选(b).slice(0, 3).join("、")}。他挂在某一位${b.customer}下面，所以要先有${b.customer}。`,
           primary:
-            有客户
+            有客户 && !只能看
               ? { label: "添加第一位联系人", onClick: () => set表单开着(true) }
               : 能新建客户 ? { label: `去建第一位${b.customer}`, onClick: () => router.push("/customers?new=1") } : undefined,
         }}

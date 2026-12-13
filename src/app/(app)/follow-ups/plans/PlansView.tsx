@@ -153,6 +153,7 @@ export default function PlansView({
   done,
   meId,
   我是系统管理员 = false,
+  只能看 = false,
   公海事项锁 = false,
   预选客户,
   直接新建,
@@ -177,6 +178,8 @@ export default function PlansView({
   meId: string;
   /** 系统管理员不受「同事名下的只能看」限制（colleague-item.ts） */
   我是系统管理员?: boolean;
+  /** 只读管理员 / 纯销售教练（服务端写全拦，同 permissions.ts 只读角色）：不摆「新建计划」 */
+  只能看?: boolean;
   /** 企业版才开：公海客户上的事项先领取再改（团队版服务端不挡，这里也不锁） */
   公海事项锁?: boolean;
   /** 从某位客户带过来的（?customer=）：「新建计划」预填这一位 */
@@ -435,7 +438,7 @@ export default function PlansView({
       {嵌入 ? (
         <div className="plans-embed-bar">
           <span className="plans-embed-sub">{`逾期、今天、本周要联系的人 · ${timeZone ? "北京时间（UTC+8）" : "本机时区"}`}</span>
-          <Button type="primary" size="small" icon={<PlusOutlined />} onClick={() => set新建开着(true)}>新建计划</Button>
+          {!只能看 && <Button type="primary" size="small" icon={<PlusOutlined />} onClick={() => set新建开着(true)}>新建计划</Button>}
         </div>
       ) : (
         <>
@@ -444,11 +447,13 @@ export default function PlansView({
             title="跟进计划"
             subtitle={`逾期、今天、本周要联系的人 · ${timeZone ? "北京时间（UTC+8）" : "本机时区"}`}
             extra={
-              <Space>
-                <Button type="primary" icon={<PlusOutlined />} onClick={() => set新建开着(true)}>
-                  新建计划
-                </Button>
-              </Space>
+              只能看 ? undefined : (
+                <Space>
+                  <Button type="primary" icon={<PlusOutlined />} onClick={() => set新建开着(true)}>
+                    新建计划
+                  </Button>
+                </Space>
+              )
             }
           />
         </>
@@ -459,7 +464,7 @@ export default function PlansView({
           <EmptyState
             title="还没有排任何跟进"
             hint={`跟进计划是「下次什么时候、找谁、谈什么」。排好之后，到时间了这一页会把它顶到最前面。`}
-            primary={{ label: "排第一条计划", onClick: () => set新建开着(true) }}
+            primary={只能看 ? undefined : { label: "排第一条计划", onClick: () => set新建开着(true) }}
           />
         </div>
       ) : (
