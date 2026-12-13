@@ -81,6 +81,45 @@ export async function 读参与方存档(): Promise<{ 参与方: 参与方; 比�
   return { 参与方, 比例待: 坏 ? null : 解读比例待(存) };
 }
 
+/** 参与方存档的库里原文（不走缓存）：改参与方时当「读到的版本」，写时比对 */
+export async function 读参与原文(): Promise<string | null> {
+  return (await prisma.setting.findUnique({ where: { key: 参与键 } }))?.value ?? null;
+}
+/** 页面打开时看到的「存的原样」（现行参与方 + 比例待）：保存时交回，和库里原文比对，不一致就拒 */
+export type 参与基准 = { 参与方: 参与方; 比例待: 比例待 | null };
+function 解读参与原文(原文: string | null): 参与基准 {
+  let 存: unknown = null;
+  try { 存 = 原文 == null ? null : JSON.parse(原文); } catch { 存 = "坏"; }
+  const { 参与方, 坏 } = 解读参与方(存);
+  return { 参与方, 比例待: 坏 ? null : 解读比例待(存) };
+}
+/** 库里现在的参与方基准（页面打开时拿到的就是它；测试 / 脚本用它当「刚打开页面」） */
+export async function 读参与基准(): Promise<参与基准> {
+  return 解读参与原文(await 读参与原文());
+}
+/** 交回来的基准长什么样才认；格式不对 = null（按旧页面拒） */
+function 认基准(x: unknown): 参与基准 | null {
+  const o = x as { 参与方?: unknown; 比例待?: unknown } | null;
+  if (!o || typeof o !== "object") return null;
+  const v = 校验参与方(o.参与方);
+  if (!v.ok) return null;
+  if (o.比例待 === null) return { 参与方: v.参与方, 比例待: null };
+  const t = 解读比例待({ 比例待: o.比例待 });
+  return t ? { 参与方: v.参与方, 比例待: t } : null;
+}
+const 同基准 = (a: 参与基准, b: 参与基准) =>
+  a.参与方.上级评 === b.参与方.上级评 && a.参与方.自评 === b.参与方.自评 && a.参与方.上级比例 === b.参与方.上级比例
+  && (a.比例待 === null ? b.比例待 === null : b.比例待 !== null && a.比例待.起 === b.比例待.起 && a.比例待.上级比例 === b.比例待.上级比例);
+/** 比对后写参与方：只有库里还是读到的那份原文才写成（没有这个 key 时靠主键撞来判别人刚建过），同 写权重存档CAS */
+async function 写参与CAS(原文: string | null, 存: unknown): Promise<boolean> {
+  const 新文 = JSON.stringify(存);
+  const 成 = 原文 == null
+    ? await prisma.setting.create({ data: { key: 参与键, value: 新文 } }).then(() => true, (e: { code?: string }) => { if (e?.code === "P2002") return false; throw e; })
+    : (await prisma.setting.updateMany({ where: { key: 参与键, value: 原文 }, data: { value: 新文 } })).count === 1;
+  invalidateSettingsCache();
+  return 成;
+}
+
 /** 「开过」键：整块功能打开过一次就写（之后改权重 / 占比一律从次月起；从没打开过之前设的，打开当月就用） */
 export const 开过键 = "coach.skill.opened.v1";
 /** 整块功能开过没有：现在开着、或写过开过键、或已经有人打过分，都算开过 */
@@ -102,6 +141,8 @@ export type 打分设置概况 = {
   待权重: 待权重 | null; 待比例: 比例待 | null;
   /** 能单独设权重的人：要被打分的人（角色里含「销售」）。单独一套按「待生效的」算（有待生效的就看待里有没有） */
   候选: 打分候选[];
+  /** 参与方存的原样（现行 + 比例待）：保存「谁来打分」时原样交回做版本比对 */
+  参与基准: 参与基准;
 };
 type 结果 = { ok: true; 概况: 打分设置概况 } | { ok: false; error: string };
 
@@ -116,12 +157,13 @@ async function 概况of(me: 人, 现在: Date): Promise<打分设置概况> {
   const 目标按人 = 待权重 ? 待权重.按人 : 已.按人;
   const ids = org ? [...org.成员.keys()].filter((id) => 能被打分(org, id)) : [];
   const 名 = new Map((await 分段查(ids, (段) => defaultClient.user.findMany({ where: { id: { in: 段 } }, select: { id: true, name: true } }))).map((u) => [u.id, u.name]));
-  const { 参与方: 基, 比例待: 原待比例 } = await 读参与方存档();
+  const 参与基准 = 解读参与原文(await 读参与原文());
+  const { 参与方: 基, 比例待: 原待比例 } = 参与基准;
   const 参 = 折比例(基, 原待比例, 现月);
   const 待比例 = 原待比例 && 原待比例.起 > 现月 ? 原待比例 : null;
   return {
     能改: 有权 && !视图中, ...(有权 && !视图中 ? {} : { 只读原因: 视图中 ? ("视图" as const) : ("权限" as const) }),
-    开: await 能力打分开着(), 存档: 已, 参与方: 参, 比例: 生效比例(参), 现月, 开过: await 开过么(), 待权重, 待比例,
+    开: await 能力打分开着(), 存档: 已, 参与方: 参, 比例: 生效比例(参), 现月, 开过: await 开过么(), 待权重, 待比例, 参与基准,
     候选: ids.map((id) => ({ id, 名: 名.get(id) ?? "已不在的成员", 单独一套: !!目标按人[id] })).sort((a, b) => a.名.localeCompare(b.名, "zh")),
   };
 }
@@ -244,12 +286,15 @@ export async function 设个人权重(me: 人, userId: unknown, 交来: unknown,
  * 改参与方：上级评 / 自评两个开关即时生效（已打的分按各自存下的快照，不回改）；「上级占比」从次月起（存成「比例待」，同一个月改几次以最后一次为准）；没变化不留痕。
  * 从没打开过功能时占比也直接生效
  */
-export async function 设参与方(me: 人, 交来: unknown, 现在: Date = new Date()): Promise<结果> {
+export async function 设参与方(me: 人, 交来: unknown, 页面基准: unknown, 现在: Date = new Date()): Promise<结果> {
   const 不能 = await 能改(me, true);
   if (不能) return { ok: false, error: 不能 };
   const 新 = 校验参与方(交来);
   if (!新.ok) return 新;
-  const { 参与方: 基, 比例待: 原待 } = await 读参与方存档();
+  const 原文 = await 读参与原文();
+  const { 参与方: 基, 比例待: 原待 } = 解读参与原文(原文);
+  const 页面 = 认基准(页面基准);
+  if (!页面 || !同基准(页面, { 参与方: 基, 比例待: 原待 })) return 别人刚改; // 旧页面（别人在你打开后改过）：不写库不留痕
   const 现月 = 月份标签(现在);
   const 立即 = !(await 开过么());
   const 已 = 折比例(基, 原待, 现月); // 这个月已经在用的
@@ -265,23 +310,30 @@ export async function 设参与方(me: 人, 交来: unknown, 现在: Date = new 
     const 同已用 = 新比例 === 已.上级比例;
     const 存 = 立即 ? { 上级评: 新.参与方.上级评, 自评: 新.参与方.自评, 上级比例: 填 }
       : { 上级评: 新.参与方.上级评, 自评: 新.参与方.自评, 上级比例: 已.上级比例, ...(!同已用 && 起 ? { 比例待: { 起, 上级比例: 新比例 } } : {}) };
-    await setSetting(参与键, 存);
+    if (!(await 写参与CAS(原文, 存))) return 别人刚改;
     const 开话 = (p: { 上级评: boolean; 自评: boolean }) => `上级评${p.上级评 ? "开" : "关"}、自评${p.自评 ? "开" : "关"}`;
     const 单方话 = !两边 && !立即 ? `；只开一方，占比保持 ${已.上级比例}%${!同已用 && 起 ? `，${起} 起改为 ${新比例}% 的待改仍留着` : ""}` : "";
     await recordAudit({
       user: me, action: "update", entity: "Setting", entityId: 参与键,
       summary: `能力打分参与方改了：${开话(已)}、上级比例 ${已.上级比例} → ${开话(新.参与方)}、上级比例 ${立即 ? 填 : 新比例}${开关变了 ? "（开关马上生效，已打的分按当时的设置）" : ""}${比例变了 && !立即 ? `；占比从 ${起} 起生效，这个月仍用 ${已.上级比例}` : ""}${单方话}`,
-      detail: { 前: 已, 后: { ...新.参与方, 上级比例: 立即 ? 填 : 新比例 }, 占比生效月: 比例变了 ? (起 ?? 现月) : null },
+      detail: { 前: 已, 前待改: 原待, 后: { ...新.参与方, 上级比例: 立即 ? 填 : 新比例 }, 后待改: !立即 && !同已用 && 起 ? { 起, 上级比例: 新比例 } : null, 占比生效月: 比例变了 ? (起 ?? 现月) : null },
     });
   }
   return { ok: true, 概况: await 概况of(me, 现在) };
 }
 
-/** 左栏要不要出「能力矩阵」：开关开着、且这个人有资格看（同主管工作台）；出错当没有，不拖垮整个壳 */
-export async function 能力矩阵入口of(me: { id: string; role?: string | null }): Promise<boolean> {
+/** 这个人本人最近一个有分的月（不晚于「当月」）；一个都没有 = null。走 (subjectId, month) 索引，只对原判定没有入口的人才多查这一句 */
+export async function 本人最近有分月(id: string, 当月: string): Promise<string | null> {
+  return (await prisma.entSkillScore.findFirst({ where: { subjectId: id, month: { lte: 当月 } }, orderBy: { month: "desc" }, select: { month: true } }))?.month ?? null;
+}
+
+/** 左栏要不要出「能力矩阵」：开关开着、且这个人有资格看（同主管工作台）；原判定没有时，再看本人有没有任何一个月的分（后来被去掉销售的人，旧月的分仍能自己看）；出错当没有，不拖垮整个壳 */
+export async function 能力矩阵入口of(me: { id: string; role?: string | null }, 现在: Date = new Date()): Promise<boolean> {
   try {
     if (!(await 能力打分开着())) return false;
-    return 矩阵范围(me, await 读组织()) !== null;
+    const org = await 读组织();
+    if (矩阵范围(me, org) !== null) return true;
+    return !!org && org.成员.has(me.id) && (await 本人最近有分月(me.id, 月份标签(现在))) !== null;
   } catch (e) {
     console.error("[能力打分] 判左栏入口出错，按没有：", e instanceof Error ? e.message : e);
     return false;
@@ -333,7 +385,7 @@ export type 矩阵行 = {
   /** 页面能不能给这一行打：上级评 / 自评（当月、开关开着、非切换视图、在范围里才 true） */
   能: { 上级: boolean; 自评: boolean };
 };
-export type 矩阵数据 = { 月: string; /** 注入时钟算出的「现在这个月」 */ 现月: string; 当月: boolean; 只看自己: boolean; 视图中: boolean; 行们: 矩阵行[]; 参与方: 参与方; 比例: { 上级: number; 自评: number } };
+export type 矩阵数据 = { /** 本人已不在可看范围、只靠旧月的分进来，而这个月没有他的分：页面写「这个月没有你的分」 */ 本人无分: boolean; 月: string; /** 注入时钟算出的「现在这个月」 */ 现月: string; 当月: boolean; 只看自己: boolean; 视图中: boolean; 行们: 矩阵行[]; 参与方: 参与方; 比例: { 上级: number; 自评: number } };
 
 type 分行 = { id: string; subjectId: string; party: string; raterId: string; cognition: number; expertise: number; relationship: number; negotiation: number; execution: number; revision: number; ratedAt: Date; weightSource: string; weightVersion: number; weights: string; parties: string; createdAt: Date; updatedAt: Date };
 const 按文 = (p: 参与方): string => {
@@ -369,11 +421,16 @@ export async function 读能力矩阵(me: { id: string; role?: string | null; na
   const org = await 读组织();
   if (!org) return null;
   const 当月 = 月份标签(现在);
-  const 月 = 要看的月 && 月份格式.test(要看的月) && 要看的月 <= 当月 ? 要看的月 : 当月;
   let 范围 = 矩阵范围(me, org);
-  // 本人永远能看自己的分（含旧月；后来不能看教练台、不再是销售也不 404）：没有别的范围时只给本人那一行
+  const 带月 = !!要看的月 && 月份格式.test(要看的月) && 要看的月 <= 当月;
+  // 本人永远能看自己的分（含旧月；后来不能看教练台、不再是销售也不 404）：没有别的范围时只给本人那一行。
+  // 没带月份且当月没分 → 落到他最近有分的那个月；有过分的人切到没分的月是空表（不 404）；从没有过分又没资格的 404
+  const 最近 = 范围 || !org.成员.has(me.id) ? null : await 本人最近有分月(me.id, 当月);
+  const 本人靠旧月 = !范围;
+  if (本人靠旧月 && !最近) return null;
+  const 月 = 带月 ? 要看的月! : 本人靠旧月 && 最近 ? 最近 : 当月;
   const 我的分 = org.成员.has(me.id) ? await prisma.entSkillScore.findFirst({ where: { month: 月, subjectId: me.id }, select: { id: true } }) : null;
-  if (!范围) { if (!我的分) return null; 范围 = []; }
+  if (!范围) 范围 = [];
   const 存档 = await 读权重存档();
   const 参 = await 读参与方(月); // 上级占比到「月」这个月才换新的；两个开关是即时的
   const 视图中 = await 正在切换视图();
@@ -426,5 +483,5 @@ export async function 读能力矩阵(me: { id: string; role?: string | null; na
       能: { 上级: 可打 && 能给他打(me, org, id, "上级", 参).ok, 自评: 可打 && !自评锁 && 能给他打(me, org, id, "自评", 参).ok },
     };
   }).sort((a, b) => a.名.localeCompare(b.名, "zh"));
-  return { 月, 现月: 当月, 当月: 月 === 当月, 只看自己: 人们.length === 1 && 人们[0].来源 === "本人", 视图中, 行们, 参与方: 参, 比例: 生效比例(参) };
+  return { 本人无分: 本人靠旧月 && 行们.length === 0, 月, 现月: 当月, 当月: 月 === 当月, 只看自己: 人们.length === 1 && 人们[0].来源 === "本人", 视图中, 行们, 参与方: 参, 比例: 生效比例(参) };
 }

@@ -168,7 +168,7 @@ export default function SkillScoreCard() {
           {概况.能改 && (
             <div className="cdc-save">
               <SaveButton disabled={参草 == null || !参合格} data-testid="skill-score-save-parties"
-                做={() => 做(() => 设打分参与方({ 上级评: 参值.上级评, 自评: 参值.自评, 上级比例: 参值.上级比例 as number }), () => set参草(null))}>保存</SaveButton>
+                做={() => 做(() => 设打分参与方({ 上级评: 参值.上级评, 自评: 参值.自评, 上级比例: 参值.上级比例 as number }, 概况.参与基准), () => set参草(null))}>保存</SaveButton>
             </div>
           )}
         </>

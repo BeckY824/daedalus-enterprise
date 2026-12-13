@@ -29,7 +29,7 @@ import { 现在, 上月钟, 下月钟, 下月初 } from "./helpers/score-clock";
 import { defaultClient as raw } from "@/lib/prisma";
 import { 能力键前缀, 清能力缓存 } from "@/lib/capability-store";
 import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 读能力矩阵, 设公司权重 as 设公司原, 设个人权重 as 设个人原, 设参与方, 设打分开关, 读权重存档, 读打分设置 } from "@/lib/enterprise/skill-score-db";
+import { 读能力矩阵, 设公司权重 as 设公司原, 设个人权重 as 设个人原, 设参与方 as 设参与方原, 读参与基准, 设打分开关, 读权重存档, 读打分设置 } from "@/lib/enterprise/skill-score-db";
 import { 读操作日志 } from "@/lib/enterprise/log-read";
 import { 提交分数 } from "@/lib/enterprise/skill-score-entry";
 import { 能给他打 } from "@/lib/enterprise/skill-score-who";
@@ -81,6 +81,8 @@ async function 建() {
   忘掉企业版范围();
 }
 const 开 = async () => { await 存(能力键前缀 + 开关键, true); 清能力缓存(); };
+/** 设参与方：页面基准默认取库里当前的（等于刚打开页面）；钟在第三位，同本文件原来的写法 */
+const 设参与方 = async (me: Parameters<typeof 设参与方原>[0], p: unknown, 钟: Date) => 设参与方原(me, p, await 读参与基准(), 钟);
 const 版本 = async () => (await 读权重存档()).版本;
 const 设公司 = async (钟: Date, w: unknown) => 设公司原(当("老板"), w, await 版本(), 钟);
 const 设个人 = async (钟: Date, id: string, w: unknown) => 设个人原(当("老板"), id, w, await 版本(), 钟);

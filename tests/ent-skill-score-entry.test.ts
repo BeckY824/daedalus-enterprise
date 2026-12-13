@@ -35,7 +35,7 @@ import { 现在, 上月钟, 下月钟, 下月初 } from "./helpers/score-clock";
 import { defaultClient as raw } from "@/lib/prisma";
 import { 能力键前缀, 清能力缓存 } from "@/lib/capability-store";
 import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 读能力矩阵, 设公司权重 as 设公司权重原, 设参与方 as 设参与方原, 设个人权重 as 设个人权重原 } from "@/lib/enterprise/skill-score-db";
+import { 读能力矩阵, 设公司权重 as 设公司权重原, 设参与方 as 设参与方原, 读参与基准, 设个人权重 as 设个人权重原 } from "@/lib/enterprise/skill-score-db";
 import { 提交分数 } from "@/lib/enterprise/skill-score-entry";
 import { 能给他打 } from "@/lib/enterprise/skill-score-who";
 import { 开关键, 校验分数, 合成综合, 挪月, 月份标签, 分数范围 } from "@/lib/enterprise/skill-score-rules";
@@ -95,7 +95,8 @@ const 下月 = 下月钟;
 // 设置类调用一律用注入的「上个月最后一天」时钟：权重 / 占比从次月起，起始月正好 = 现在这个月，和读矩阵用的时钟是同一个
 const 设公司权重 = (me: Parameters<typeof 设公司权重原>[0], 交来: unknown, 页面版本: unknown) => 设公司权重原(me, 交来, 页面版本, 上月钟);
 const 设个人权重 = (me: Parameters<typeof 设个人权重原>[0], userId: unknown, 交来: unknown, 页面版本: unknown) => 设个人权重原(me, userId, 交来, 页面版本, 上月钟);
-const 设参与方 = (me: Parameters<typeof 设参与方原>[0], 交来: unknown) => 设参与方原(me, 交来, 上月钟);
+// 页面带上「打开时的参与方基准」：普通用例默认拿库里当前的（等于刚打开页面），旧页面用例自己传旧基准
+const 设参与方 = async (me: Parameters<typeof 设参与方原>[0], 交来: unknown, 基准?: unknown) => 设参与方原(me, 交来, 基准 ?? (await 读参与基准()), 上月钟);
 const 本月 = 月份标签(现在);
 const 开自评 = async (比例 = 70) => { await 设参与方(当("老板"), { 上级评: true, 自评: true, 上级比例: 比例 }); };
 const 打 = (谁人: 谁, 被评人: keyof typeof 人, 方: "上级" | "自评", 分: unknown, 页面版本?: number, 时钟 = 现在, 页面月 = 月份标签(时钟)) => 提交分数(当(谁人), { 被评人: 人[被评人], 方, 分, 页面版本, 页面月 }, 时钟);

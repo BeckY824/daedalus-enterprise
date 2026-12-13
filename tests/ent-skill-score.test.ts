@@ -32,7 +32,7 @@ import { 现在, 上月钟, 下月初 } from "./helpers/score-clock";
 import { defaultClient as raw } from "@/lib/prisma";
 import { 能力键前缀, 清能力缓存 } from "@/lib/capability-store";
 import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 读能力矩阵, 能力矩阵入口of, 能力打分开着, 读权重存档, 读参与方, 读打分设置, 设打分开关 as 设打分开关原, 设公司权重 as 设公司权重原, 设个人权重 as 设个人权重原, 设参与方 as 设参与方原, 读权重原文, 写权重存档CAS } from "@/lib/enterprise/skill-score-db";
+import { 读能力矩阵, 能力矩阵入口of, 能力打分开着, 读权重存档, 读参与方, 读打分设置, 设打分开关 as 设打分开关原, 设公司权重 as 设公司权重原, 设个人权重 as 设个人权重原, 设参与方 as 设参与方原, 读参与基准, 读权重原文, 写权重存档CAS } from "@/lib/enterprise/skill-score-db";
 import { 开关键, 权重键, 参与键, 能力们, 能力键们, 校验权重, 校验参与方, 生效比例, 月份标签, 做月快照, 选用权重, 默认权重存档 } from "@/lib/enterprise/skill-score-rules";
 import { 规则 } from "@/lib/enterprise/rules";
 import { invalidateSettingsCache } from "@/lib/settings";
@@ -49,7 +49,8 @@ const 当 = (r: 谁) => { 登录.user = { ...登录.user, ...我(r) }; return �
 const 设公司权重 = async (me: ReturnType<typeof 当>, 交来: unknown, 版本?: number) => 设公司权重原(me, 交来, 版本 ?? (await 读权重存档()).版本, 上月钟);
 const 设个人权重 = async (me: ReturnType<typeof 当>, userId: unknown, 交来: unknown, 版本?: number) => 设个人权重原(me, userId, 交来, 版本 ?? (await 读权重存档()).版本, 上月钟);
 const 设打分开关 = (me: Parameters<typeof 设打分开关原>[0], 开: unknown) => 设打分开关原(me, 开, 上月钟);
-const 设参与方 = (me: Parameters<typeof 设参与方原>[0], 交来: unknown) => 设参与方原(me, 交来, 上月钟);
+// 页面带上「打开时的参与方基准」：普通用例默认拿库里当前的（等于刚打开页面），旧页面用例自己传旧基准
+const 设参与方 = async (me: Parameters<typeof 设参与方原>[0], 交来: unknown, 基准?: unknown) => 设参与方原(me, 交来, 基准 ?? (await 读参与基准()), 上月钟);
 
 // 时钟统一从 helpers/score-clock 来（可用 SCORE_TEST_NOW 换月份扫一遍）
 
