@@ -790,7 +790,7 @@ export default function ProjectDetail({
   const 可改 = 能改 && !p.pooled;
   // 企业版 11-01：只有负责人能改内容，总管理、上级、组员都只能看
   const 改不了话 = p.企业版 ? "只有项目负责人能改，其他人只能看" : "只有项目负责人、老板或主管能改";
-  const 不能改 = p.pooled ? "这个项目在线索公海里，领取了才能改" : 能改 ? undefined : 改不了话;
+  const 不能改 = p.pooled ? (p.能领取 || p.领取不给 ? "这个项目在线索公海里，领取了才能改" : "这个项目在线索公海里，请找销售或销售管理领取后才能改") : 能改 ? undefined : 改不了话;
   const 节点可改 = p.能改节点 && !p.pooled;
   const 节点不能改 = p.能改节点 ? (p.pooled ? 不能改 : undefined) : 不能改;
   // 企业版：线索阶段线索验证的必填项还没填齐（没配就看需求状态），推不过「线索验证」（服务端 lib/project/stage-gates.ts 同一条）
