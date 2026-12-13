@@ -28,7 +28,7 @@ import { 读项目详情 } from "@/app/(app)/projects/[id]/load";
 import { 读项目历史们, 读项目历史 } from "../src/app/(app)/customers/[id]/history-actions";
 import { 项目结算可见 } from "../src/app/(app)/customers/[id]/history-data";
 import { 读开票页 } from "@/lib/project/invoice-list";
-import { 开票超结算, 开票超结算话 } from "@/lib/project/settle-view";
+import { 开票超可开票, 开票超可开票话 } from "@/lib/project/settle-view";
 import { 读客户历史 } from "../src/app/(app)/customers/[id]/history-actions";
 import { 按客户编号读操作日志 } from "../src/app/(app)/settings/audit-customer-actions";
 import { 写批量对象 } from "@/lib/enterprise/audit-targets";
@@ -231,13 +231,14 @@ describe("入口清单自检", () => {
   });
 });
 
-describe("改开票框超过结算金额：只提醒一句、不拦（审查小提示 2）", () => {
+describe("改开票框超过可开票金额：只提醒一句、不拦（审查小提示 2）", () => {
   it("同币种超过才提醒；空 / 币种不同 / 等于不提醒", () => {
-    expect(开票超结算(120, 100, "CNY", "CNY")).toBe(true);
-    expect(开票超结算(100, 100, "CNY", "CNY")).toBe(false);
-    expect(开票超结算(120, 100, "USD", "CNY")).toBe(false);
-    expect(开票超结算(null, 100, "CNY", "CNY")).toBe(false);
-    expect(开票超结算(120, null, "CNY", "CNY")).toBe(false);
-    expect(开票超结算话).toMatch(/仍可保存/);
+    expect(开票超可开票(120, 100, "CNY", "CNY")).toBe(true);
+    expect(开票超可开票(100, 100, "CNY", "CNY")).toBe(false);
+    expect(开票超可开票(120, 100, "USD", "CNY")).toBe(false);
+    expect(开票超可开票(null, 100, "CNY", "CNY")).toBe(false);
+    expect(开票超可开票(120, null, "CNY", "CNY")).toBe(false);
+    expect(开票超可开票话).toMatch(/仍可保存/);
+    expect(开票超可开票话).toMatch(/可开票金额/);
   });
 });

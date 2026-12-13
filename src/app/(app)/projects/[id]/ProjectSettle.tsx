@@ -15,7 +15,7 @@ import { 币种选项, 金额 } from "@/lib/currency";
 import { 空值符 } from "@/lib/empty-value";
 import { fmtDateTime } from "@/lib/utils";
 import { 底价名, 撤销确认后果话, 默认结算币种 } from "@/lib/project/settle-names";
-import { 开票比字, 开票超结算, 开票超结算话, 填结算前端问题, 底价币种不同, 底价预填, 底价重填话, 能补底价, type 结算格 } from "@/lib/project/settle-view";
+import { 开票比字, 开票超可开票, 开票超可开票话, 填结算前端问题, 底价币种不同, 底价预填, 底价重填话, 能补底价, type 结算格 } from "@/lib/project/settle-view";
 import { 已确认过话, 原因上限 } from "@/lib/project/settle-words";
 import { 填项目结算, 确认项目结算, 撤销项目结算确认, 改项目已开票金额 } from "../actions";
 import { 存项目底价 } from "../commission-actions";
@@ -169,7 +169,7 @@ export default function ProjectSettle({ projectId, 结算, 打开请求 }: { pro
       {结算.底价 && 行(底价名(true), 钱格(结算.底价.值, 结算.底价.币种), "proj-settle-base")}
       {行("结算状态", <span className="proj-one" data-testid="proj-settle-state">{状态字}{确认字 && <span className="proj-settle-by" data-tip={确认字}>{确认字}</span>}</span>)}
       {行("已开票金额", 钱格(结算.已开票金额, 结算.已开票币种), "proj-settle-invoiced")}
-      {行("开票%", <span className="proj-one" data-testid="proj-settle-pct" data-tip={结算.开票比 == null && 结算.已开票金额 != null && 结算.金额 != null && !已确认 ? "结算金额还没确认，确认后才算开票%" : 结算.开票比 == null && 结算.已开票金额 != null && 结算.金额 != null && 结算.已开票币种 !== 结算.币种 ? "已开票金额和结算金额币种不同，不算百分比" : undefined}>{结算.开票比 == null ? 空值符 : 开票比字(结算.开票比)}</span>)}
+      {行("开票%", <span className="proj-one" data-testid="proj-settle-pct" data-tip={结算.开票比 == null && 结算.已开票金额 != null && 结算.可开票金额 == null ? "可开票金额还没有（合同金额没填），不算开票%" : undefined}>{结算.开票比 == null ? 空值符 : 开票比字(结算.开票比)}</span>)}
       {(结算.能填 || 结算.能撤销) && (
         <div className="proj-info-row proj-settle-acts" data-testid="proj-settle-actions">
           <span className="proj-info-k" />
@@ -184,7 +184,7 @@ export default function ProjectSettle({ projectId, 结算, 打开请求 }: { pro
           {结算.能撤销 && 已确认 && <Button size="small" danger disabled={!!忙} onClick={() => { set原因(""); set撤错(""); set撤看过(结算.确认于); set撤开(true); }} data-testid="proj-settle-revoke">撤销确认</Button>}
         </div>
       )}
-      <Modal rootClassName="proj-settle-modal" open={填开} title="填结算" okText="保存" cancelText="取消" width={420} confirmLoading={忙 === "填"} onOk={存} onCancel={() => { if (!锁.current) set填开(false); }} destroyOnHidden>
+      <Modal rootClassName="proj-settle-modal" open={填开} title={结算.金额 == null ? "填结算" : "改结算"} okText="保存" cancelText="取消" width={420} confirmLoading={忙 === "填"} onOk={存} onCancel={() => { if (!锁.current) set填开(false); }} destroyOnHidden>
         <div className="proj-settle-form">
           <label>结算金额<AmountInput aria-label="结算金额" min={0} max={1e12} precision={2} currency={币} value={金额有} onChange={(v) => set金额值(v)} /></label>
           <label>结算币种<Select aria-label="结算币种" showSearch value={币} options={币种选项()} onChange={(v: string) => set币值(v)} style={满宽} /></label>
@@ -196,7 +196,7 @@ export default function ProjectSettle({ projectId, 结算, 打开请求 }: { pro
               {结算.底价.已固定 && <span className="muted">提成已固定，底价不能再改；要改请系统管理员走「更正实际提成」</span>}
             </label>
           )}
-          {开票超结算(开票有, 金额有, 结算.已开票币种, 币) && <p className="muted" data-testid="proj-settle-over-tip">{开票超结算话}</p>}
+          {开票超可开票(开票有, 结算.可开票金额, 结算.已开票币种, 结算.已开票币种) && <p className="muted" data-testid="proj-settle-over-tip">{开票超可开票话}</p>}
           {填错 && <p role="alert" className="proj-settle-err">{填错}</p>}
         </div>
       </Modal>
@@ -212,7 +212,7 @@ export default function ProjectSettle({ projectId, 结算, 打开请求 }: { pro
         <div className="proj-settle-form">
           <label>已开票金额（{结算.已开票币种}，没有可清空）<AmountInput aria-label="已开票金额" min={0} max={1e12} precision={2} currency={结算.已开票币种} value={票值} onChange={(v) => set票值(v)} /></label>
           <p className="muted">只改这一格，结算金额、确认状态和提成都不变；会记进操作记录。</p>
-          {开票超结算(票值, 结算.金额, 结算.已开票币种, 结算.币种) && <p className="muted" data-testid="proj-settle-over-tip">{开票超结算话}</p>}
+          {开票超可开票(票值, 结算.可开票金额, 结算.已开票币种, 结算.已开票币种) && <p className="muted" data-testid="proj-settle-over-tip">{开票超可开票话}</p>}
           {票错 && <p role="alert" className="proj-settle-err">{票错}</p>}
         </div>
       </Modal>

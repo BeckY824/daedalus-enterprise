@@ -138,18 +138,25 @@ describe("财务开票列表", () => {
     } finally { await 写能力开关("finance-mgmt", false); }
   });
 
-  it("开票%：待确认的结算金额不算（显示「—」），已确认才算；没填结算也是 null", async () => {
+  it("开票%：分母 = 可开票金额（合同金额 − 居间费 − 其他费用，手改以手改值为准），不看结算金额和结算状态；合同金额没填 = null", async () => {
     try {
       await 写能力开关("finance-mgmt", true);
-      await prisma.project.update({ where: { id: 看得到的 }, data: { contractCurrency: "CNY", currency: "CNY", settleAmount: 200, settleCurrency: "CNY", settleStatus: "待确认", invoicedAmount: 100 } });
       const 取 = async () => {
         const r = await 以(财务, () => 读开票页(财务, {}));
         if (!r.ok) throw new Error("应该放行");
         return r.行.find((x) => x.订单号 === "编造订单一")?.开票;
       };
+      // 合同金额没填：「—」；结算金额再大也不拿来算
+      await prisma.project.update({ where: { id: 看得到的 }, data: { contractCurrency: "CNY", currency: "CNY", settleAmount: 200, settleCurrency: "CNY", settleStatus: "已确认", invoicedAmount: 100 } });
       expect(await 取()).toMatchObject({ 已开票金额: 100, 开票比: null });
-      await prisma.project.update({ where: { id: 看得到的 }, data: { settleStatus: "已确认" } });
+      // 合同 400 − 居间费 100 − 其他 100 = 可开票 200：待确认也算
+      await prisma.project.update({ where: { id: 看得到的 }, data: { contractAmount: 400, brokerFee: 100, otherFee: 100, settleStatus: "待确认" } });
       expect(await 取()).toMatchObject({ 已开票金额: 100, 开票比: 50 });
+      await prisma.project.update({ where: { id: 看得到的 }, data: { settleAmount: null, settleStatus: null } });
+      expect(await 取()).toMatchObject({ 开票比: 50 });
+      // 财务手改可开票金额 = 400：跟着手改值走
+      await prisma.project.update({ where: { id: 看得到的 }, data: { invoiceAmountOverride: 400 } });
+      expect(await 取()).toMatchObject({ 开票比: 25 });
     } finally { await 写能力开关("finance-mgmt", false); }
   });
 
