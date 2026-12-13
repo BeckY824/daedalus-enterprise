@@ -94,7 +94,7 @@ for (const w of [1440, 1280, 1024, 390]) {
 
 const 壳宽们 = [1440, 1200, 1100, 800];
 for (const w of 壳宽们) {
-  it(`T-0274 / T-0292 左栏：首页（问答框占着 ⌘K）搜索也有 ⌘K 徽标；搜索与铃铛有间距、红点不压搜索框；99+ 角标不溢出（${w} 宽）`, async () => {
+  it(`T-0274 / T-0292 左栏：首页（问答框占着 ⌘K）搜索不写 ⌘K（在首页按它是回问答框，写了就对不上）；搜索与铃铛有间距、红点不压搜索框；99+ 角标不溢出（${w} 宽）`, async () => {
     const { page, errors } = await 开(w, "shell", "window.__占=1;");
     try {
       await page.locator(".rail-search").waitFor();
@@ -107,7 +107,7 @@ for (const w of 壳宽们) {
         return { kbd: !!kbd && getComputedStyle(kbd).display !== "none" && kbd.getBoundingClientRect().width > 0, 隔: Math.max(铃.left - 搜.right, 铃.top - 搜.bottom), // 宽栏左右排、窄栏（≤1120 图标栏）上下排
           点压搜索: 点 ? 点.left < 搜.right && 点.right > 搜.left && 点.top < 搜.bottom && 点.bottom > 搜.top : null, 铃右: 铃.right, 轨右: 轨.right };
       });
-      if (w > 1120) expect(m.kbd).toBe(true); // ≤1120 是图标窄栏，本来不写字也不写徽标
+      expect(m.kbd).toBe(false);
       expect(m.隔).toBeGreaterThanOrEqual(6);
       expect(m.点压搜索).not.toBe(true);
       expect(m.铃右).toBeLessThanOrEqual(m.轨右 + 1);
