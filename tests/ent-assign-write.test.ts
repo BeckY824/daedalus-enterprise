@@ -11,6 +11,7 @@ import { resetDb } from "./reset";
 import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 重算客户分配, 项目变了, 收集后重算, 编码还原, 还原客户分配, 合并后客户分配 } from "@/lib/enterprise/assign-write";
 import { 人工锁定 } from "@/lib/enterprise/assign-derive";
+import { 写公海捞取 } from "@/lib/enterprise/customer-assign-way";
 import { 补潜客培育 } from "@/lib/project/nurture";
 import { 线索建项目 } from "@/lib/project/from-lead";
 import { 查重领取建线索项目 } from "@/lib/enterprise/dedupe-claim";
@@ -67,13 +68,61 @@ describe("批量：500 位只发几句，不逐位查库", () => {
     for (let i = 0; i < 500; i++) ids.push(`bulk-c${i}`);
     const 数: Record<string, number> = {};
     const 计 = (名: string, 表: object) => new Proxy(表, { get: (t, m) => (typeof (t as never)[m] === "function" ? (...a: never[]) => { 数[`${名}.${String(m)}`] = (数[`${名}.${String(m)}`] ?? 0) + 1; return ((t as never)[m] as (...x: never[]) => unknown)(...a); } : (t as never)[m]) });
-    const 变 = await prisma.$transaction(async (tx) => 重算客户分配({ customer: 计("customer", tx.customer), project: 计("project", tx.project) } as unknown as typeof tx, ids));
+    const 变 = await prisma.$transaction(async (tx) => 重算客户分配({ customer: 计("customer", tx.customer), project: 计("project", tx.project), entDictItem: 计("entDictItem", tx.entDictItem) } as unknown as typeof tx, ids));
     expect(变).toHaveLength(500);
     expect(数["customer.findMany"]).toBe(1);
     expect(数["project.findMany"]).toBe(1);
     expect(数["customer.updateMany"]).toBe(2); // (空 → 自动分配)、(指定分配 → 自动分配) 两组，各 250 位 < 500 一段
-    expect(Object.values(数).reduce((a, b) => a + b, 0)).toBeLessThanOrEqual(4);
+    expect(数["entDictItem.findMany"]).toBe(1); // 有「现值有内容」且没标记的客户：整批读一句字典认锁定名（改名后仍锁、原名被占不认），不逐位查
+    expect(Object.values(数).reduce((a, b) => a + b, 0)).toBeLessThanOrEqual(5);
     expect(await prisma.customer.count({ where: { assignWay: "自动分配" } })).toBe(500);
+  });
+
+  it("500 位客户现值全是空或已标记：不读字典，仍只发 4 句", async () => {
+    await prisma.customer.createMany({ data: Array.from({ length: 500 }, (_, i) => ({ id: `orig-c${i}`, name: `原名${i}`, phone: "", salesOwnerId: 人.id, assignWay: i % 3 === 0 ? "公海捞取" : i % 3 === 1 ? "个人自持" : null, assignLock: i % 3 === 2 ? null : i % 3 === 0 ? "公海捞取" : "个人自持" })) });
+    await prisma.project.createMany({ data: Array.from({ length: 500 }, (_, i) => ({ id: `orig-p${i}`, name: `原名项${i}`, customerId: `orig-c${i}`, ownerId: 人.id, creatorId: 人.id, assignMode: "自动分配", createdAt: new Date(起 + i) })) });
+    const ids = Array.from({ length: 500 }, (_, i) => `orig-c${i}`);
+    const 数: Record<string, number> = {};
+    const 计 = (名: string, 表: object) => new Proxy(表, { get: (t, m) => (typeof (t as never)[m] === "function" ? (...a: never[]) => { 数[`${名}.${String(m)}`] = (数[`${名}.${String(m)}`] ?? 0) + 1; return ((t as never)[m] as (...x: never[]) => unknown)(...a); } : (t as never)[m]) });
+    const 变 = await prisma.$transaction(async (tx) => 重算客户分配({ customer: 计("customer", tx.customer), project: 计("project", tx.project), entDictItem: 计("entDictItem", tx.entDictItem) } as unknown as typeof tx, ids));
+    expect(变).toHaveLength(166); // 只有空值那 166 位（i % 3 === 2）跟项目，已标记的不动
+    expect(数["entDictItem.findMany"] ?? 0).toBe(0);
+    expect(Object.values(数).reduce((a, b) => a + b, 0)).toBeLessThanOrEqual(4);
+  });
+
+  it("500 位客户现值是原名、没标记：整批读一句字典（原名可能已被别的项占了），共 5 句；原名被别的项占了时不再算锁定", async () => {
+    await prisma.customer.createMany({ data: Array.from({ length: 500 }, (_, i) => ({ id: `occ-c${i}`, name: `占${i}`, phone: "", salesOwnerId: 人.id, assignWay: i % 2 ? "公海捞取" : "个人自持" })) });
+    await prisma.project.createMany({ data: Array.from({ length: 500 }, (_, i) => ({ id: `occ-p${i}`, name: `占项${i}`, customerId: `occ-c${i}`, ownerId: 人.id, creatorId: 人.id, assignMode: "自动分配", createdAt: new Date(起 + i) })) });
+    const ids = Array.from({ length: 500 }, (_, i) => `occ-c${i}`);
+    const 数: Record<string, number> = {};
+    const 计 = (名: string, 表: object) => new Proxy(表, { get: (t, m) => (typeof (t as never)[m] === "function" ? (...a: never[]) => { 数[`${名}.${String(m)}`] = (数[`${名}.${String(m)}`] ?? 0) + 1; return ((t as never)[m] as (...x: never[]) => unknown)(...a); } : (t as never)[m]) });
+    expect(await prisma.$transaction(async (tx) => 重算客户分配({ customer: 计("customer", tx.customer), project: 计("project", tx.project), entDictItem: 计("entDictItem", tx.entDictItem) } as unknown as typeof tx, ids))).toHaveLength(0);
+    expect(数["entDictItem.findMany"]).toBe(1);
+    expect(Object.values(数).reduce((a, b) => a + b, 0)).toBeLessThanOrEqual(5);
+    // 2 号项改名、设置里又新加一项叫「公海捞取」：原名不再认，现值「公海捞取」的客户跟项目走（个人自持那半不动）
+    await prisma.entDictItem.upsert({ where: { id: "dict-assign-2" }, create: { id: "dict-assign-2", kind: "assign", name: "展会项目", sort: 2, active: true }, update: { name: "展会项目" } });
+    await prisma.entDictItem.create({ data: { id: "occ-item", kind: "assign", name: "公海捞取", sort: 9, active: true } });
+    const 变 = await prisma.$transaction((tx) => 重算客户分配(tx, ids));
+    expect(变).toHaveLength(250);
+    expect(await 现值("occ-c1")).toBe("自动分配");
+    expect(await 现值("occ-c0")).toBe("个人自持");
+  });
+
+  it("设置里把「公海捞取」改名后：系统写入用现名，重算仍锁；改回原名后现名客户不再算锁、原名照锁；合并后分配同样认", async () => {
+    const 改名 = (name: string) => prisma.entDictItem.upsert({ where: { id: "dict-assign-2" }, create: { id: "dict-assign-2", kind: "assign", name, sort: 2, active: true }, update: { name } });
+    await 改名("展会项目");
+    const 甲 = await 客户("指定分配"); await 项目(甲, 1, "自动分配");
+    const 乙 = await 客户("公海捞取"); await 项目(乙, 1, "自动分配"); // 改名前存着原名的
+    await prisma.$transaction((tx) => 写公海捞取(tx, 甲)); // 系统领公海：写字典现名
+    expect(await 现值(甲)).toBe("展会项目");
+    const 变 = await prisma.$transaction((tx) => 重算客户分配(tx, [甲, 乙]));
+    expect(变).toEqual([]);
+    expect(await 现值(甲)).toBe("展会项目");
+    expect(await 现值(乙)).toBe("公海捞取");
+    expect(await 合并后客户分配(prisma, { id: 甲, assignWay: "展会项目" })).toBeUndefined();
+    await 改名("公海捞取"); // 改回
+    expect(await prisma.$transaction((tx) => 重算客户分配(tx, [乙]))).toEqual([]);
+    expect((await prisma.$transaction((tx) => 重算客户分配(tx, [甲]))).map((x) => x.新)).toEqual(["自动分配"]); // 现名不再是锁定名
   });
 
   it("导入一趟里碰过的客户先登记、一趟写完统一重算一次（中途不算）", async () => {
