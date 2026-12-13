@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Button, message } from "antd";
 import DictSelect from "@/components/DictSelect";
+import { LinkPending } from "@/components/NavProgress";
 import { 冷项目三选一 } from "./cold-choice-actions";
 import { 需附件的无效原因 } from "@/lib/enterprise/invalid-attach-texts";
 import type { 三选一卡 } from "@/lib/enterprise/cold-choice";
@@ -49,7 +50,7 @@ export default function ColdChoiceCard({ projectId, 卡, 原因选项 }: { proje
           )}
         </>
       )}
-      <div className="cd-cold-choice-link"><Link href="/projects/cold">看全部冷项目</Link></div>
+      <div className="cd-cold-choice-link"><Link href="/projects/cold">看全部冷项目<LinkPending /></Link></div>
     </div>
   );
 }
