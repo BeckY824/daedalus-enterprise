@@ -74,6 +74,7 @@ async function 清空() {
   await prisma.entCustomerClock.deleteMany();
   await prisma.entCustomerStateLog.deleteMany();
   await prisma.entProjectCold.deleteMany();
+  await prisma.entShareConfirm.deleteMany();
   // 自引用先断开，否则删学员时互相牵制
   await prisma.customer.updateMany({
     data: { referrerCustomerId: null, attributionCustomerId: null },

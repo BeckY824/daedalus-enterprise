@@ -63,6 +63,7 @@ import { 区域线of, 按区域分配of, 默认分配方向, 认分配方向, �
 import { 客户号们, 本人线of } from "@/lib/enterprise/assign-direction-db";
 import type { 线 } from "@/lib/enterprise/lead-assign";
 import { 存沟通后重算三态 } from "@/lib/enterprise/tri-state-db";
+import { 要待确认, 记待确认, 申请收尾 } from "@/lib/enterprise/share-confirm";
 import { 规整指定回复 } from "@/lib/project/time-fields";
 import { 客户引, 全称或显名, 显名列 } from "@/lib/enterprise/customer-title";
 import { 新建后定线 } from "@/lib/enterprise/flow-line";
@@ -86,7 +87,7 @@ export type 给客户建项目输入 = {
   仅记录用?: boolean;
 };
 
-type 结果 = { ok: true; projectId: string; 提示?: string; 转走?: boolean; 看不到客户了?: boolean; 附件票?: { followUpId: string; 票: string } } | { ok: false; error: string };
+type 结果 = { ok: true; projectId: string; 提示?: string; 待确认?: boolean; 转走?: boolean; 看不到客户了?: boolean; 附件票?: { followUpId: string; 票: string } } | { ok: false; error: string };
 
 /** 跟进节点（和 规整向导 企业版那段同一套口径；11-05 去掉明确回复） */
 function 认节点和回复(f: 向导跟进): { 节点: string } | { error: string } {
@@ -297,6 +298,8 @@ export async function 给客户建项目(输入: 给客户建项目输入): Prom
       : await prisma.contact.findFirst({ where: { customerId, isPrimary: true }, select: { id: true } });
     if (输入.联系人Id && !联系人) return { ok: false, error: "选的联系人已经不在这位客户名下了，刷新后再选" };
 
+    // 共享确认（1213A-H10）：自建项目、客户是别人负责的 → 项目和首条沟通先藏起来待客户负责人确认（开关关着 / 不触发 = 待.待 为 false，下面逐字照旧）
+    const 待 = await 要待确认({ 我: me.id, 项目负责人: 项目.ownerId, 客户id: customerId, 分配方式: 分配?.i, 定时: !!定时, 指定给别人 });
     const 状态开 = await 客户状态自动();
     // 算转客户的：换负责人之前钉住老签约（事务外，它用全局连接）
     if (市场转客户) await 钉住老签约();
@@ -333,7 +336,7 @@ export async function 给客户建项目(输入: 给客户建项目输入): Prom
       }
       const p = await tx.project.create({
         data: {
-          ...项目, ...(业务线 ? { bizLine: 业务线 } : {}), ...(手选方向 ? { assignDir: 手选方向 } : {}), ...地.值, ...回复.值, customerId, contactId: 联系人?.id ?? null, creatorId: me.id, phase: "线索", node: 起点节点,
+          ...项目, ...(业务线 ? { bizLine: 业务线 } : {}), ...(手选方向 ? { assignDir: 手选方向 } : {}), ...地.值, ...回复.值, customerId, contactId: 联系人?.id ?? null, creatorId: me.id, phase: "线索", node: 起点节点, ...(待.待 ? { deletedAt: 待.申请于 } : {}),
           nextStepAt: 跟进.nextStepAt, nextStepText: 跟进.nextStepText,
           // 分配方式：选了的那一项；没选、指定给别人的记「指定分配」。项目来源：另选的，没选带客户来源（P-删-03 建时可选，审核 11-18 P1-1）
           ...新项目默认值(true, { 分配方式: 分配?.名 ?? 指定分配名, 项目来源 }),
@@ -346,7 +349,7 @@ export async function 给客户建项目(输入: 给客户建项目输入): Prom
       await 项目变了(tx, [customerId]); // 1213A-B4：客户分配方式跟项目走
       await 落市场判定(tx, 市场判.判, { projectId: p.id, userId: me.id, at: new Date() });
       const f = await 放(() => tx.followUp.create({
-        data: { type: 跟进.type, method: 跟进.method, initiator: 跟进.initiator, content: 跟进.content, occurredAt: 跟进.occurredAt, title: "", status: "已完成", customerId, contactId: 联系人?.id ?? null, ownerId: me.id },
+        data: { type: 跟进.type, method: 跟进.method, initiator: 跟进.initiator, content: 跟进.content, occurredAt: 跟进.occurredAt, title: "", status: "已完成", customerId, contactId: 联系人?.id ?? null, ownerId: me.id, ...(待.待 ? { deletedAt: 待.申请于 } : {}) },
       }));
       // 二期（P-沟通-16 ③）：重复标记 + 无效标记都记（不属于 E-562 待定的那 4 个入口）
       await 记重复标记(tx, f.id);
@@ -355,13 +358,15 @@ export async function 给客户建项目(输入: 给客户建项目输入): Prom
       await 记沟通编号(tx, f.id, p.id, 跟进.nextStepAt);
       await 记沟通标记(tx, f.id, p.id, "线索", false);
       // 这位可能有更晚的跟进：只往后挪，不往回改
-      await 放(() => tx.customer.updateMany({
+      if (待.待) await 记待确认(tx, { projectId: p.id, followUpId: f.id, customerId, creatorId: me.id, contactId: 联系人?.id ?? null, 申请于: 待.申请于, 终止原因: 市场判.判?.原因 ?? null });
+      else await 放(() => tx.customer.updateMany({
         where: { id: customerId, OR: [{ lastFollowAt: null }, { lastFollowAt: { lt: 跟进.occurredAt } }] },
         data: { lastFollowAt: 跟进.occurredAt },
       }));
       // 补填旧日期的首条沟通不推进 lastFollowAt，也要清。兼教练在同事的客户下建：不动同事的项目——这位客户不在公海（上面已拦），历史隐藏标记只在公海页起作用，
       // 新建的这一个项目本来就没有标记，所以这条路径不清（同事项目上的标记留给公海 / 领取那几条原有入口清）
-      if (!教练建) await 清历史隐藏标记(tx, customerId);
+      // 待确认期间不清（藏着的项目没算进最近跟进；同意那一笔会清）
+      if (!教练建 && !待.待) await 清历史隐藏标记(tx, customerId);
       const 转 = 现客户 && 转这位
         ? await 看全部(() => 转客户给销售(tx, customerId, 现客户.salesOwnerId, 项目.ownerId, me.id, 指定分配名!))
         : undefined;
@@ -375,6 +380,12 @@ export async function 给客户建项目(输入: 给客户建项目输入): Prom
     })));
     if (!建.ok) return { ok: false, error: 建.超 };
     const { projectId, followUpId, 留下, 同事待分配 } = 建.值;
+    // 待确认：只记「申请」日志、通知客户负责人，下面建好再分 / 通知 / 起链等都等同意后才有；返回的话让建的人知道要等确认
+    if (待.待) {
+      // 首条沟通的截图 / 附件：待确认期间也签票（凭票认首条沟通 认得这条藏着的沟通），建的人当场传上去；同意后跟着首条沟通一起出现
+      const 待票 = 输入.要传附件 === true ? { followUpId, 票: await 签首条附件票(me.id, followUpId) } : null;
+      return { ok: true, projectId, 提示: await 申请收尾(me, { projectId, 项目名: 项目.name, customerId, 客户负责人: 待.客户负责人, 申请于: 待.申请于 }), 待确认: true, ...(待票 ? { 附件票: 待票 } : {}) };
+    }
 
     await recordAudit({
       user: me, action: "create", entity: "Project", entityId: projectId,

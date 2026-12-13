@@ -11,6 +11,8 @@ import { 读项目详情, 项目页去向 } from "./load";
 import { 客户页项目地址, 录音确认参数, 带录音确认参数 } from "@/lib/project/customer-detail-href";
 import { 放弃参数, 带放弃参数 } from "@/lib/enterprise/lead-giveup-core";
 import { GiveUpGone } from "./GiveUpBanner";
+import ShareConfirmBar from "../ShareConfirmBar";
+import { 项目待确认页 } from "@/lib/enterprise/share-confirm";
 import OutOfCoachScope from "./OutOfCoachScope";
 import { 项目在教练范围外 } from "@/lib/enterprise/coach-scope-notice";
 
@@ -28,8 +30,13 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
   const 带上 = (到: string) => 带录音确认参数(放弃来 ? 带放弃参数(到) : 到, 录音号);
   // 先轻判断跳不跳（审查 #3）：跳去客户页的不读整份详情
   const 去 = await 项目页去向(me, id);
-  // 收窄中的教练点进范围外的（记录在、不收窄时本来看得到）：提示「不在你负责的范围」，不带名字；真不存在 / 本来就看不到的仍 404
-  if (去.种 === "无") return 放弃来 ? <GiveUpGone /> : (await 项目在教练范围外(me, id)) ? <OutOfCoachScope /> : notFound();
+  if (去.种 === "无") {
+    // 共享确认（1213A-H10）：待确认 / 被拒绝 / 作废的项目藏在软删态，普通读不到；建的人、确认人、系统管理员在这里看到精简页（顶部一条 + 同意 / 拒绝）
+    const 待 = await 项目待确认页({ id: me.id, name: me.name }, id);
+    if (待) return <div className="share-confirm-page" data-testid="share-confirm-page"><ShareConfirmBar 行={待.行} 能处理={待.能处理} /></div>;
+    // 收窄中的教练点进范围外的（记录在、不收窄时本来看得到）：提示「不在你负责的范围」，不带名字；真不存在 / 本来就看不到的仍 404
+    return 放弃来 ? <GiveUpGone /> : (await 项目在教练范围外(me, id)) ? <OutOfCoachScope /> : notFound();
+  }
   if (去.种 === "转向") redirect(去.到);
   if (去.种 === "客户页") redirect(带上(去.到));
   const r = await 读项目详情(me, id);
