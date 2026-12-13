@@ -6,11 +6,12 @@
  *   三态开着（1280 本来就内部横滚）只量这两列不被截、记下横滚差，不让它比改前更多。
  *   截断 / 度量类断言以 PR CI 为准（mini 与 CI 字体度量不同）。
  */
+import { 补全动作桩 } from "./helpers/action-stubs";
 import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
 import path from "node:path";
-import { chromium, type Browser, type Page } from "playwright";
+import { chromium, type Browser } from "playwright";
 
 let browser: Browser, 包: string;
 const 桩: Plugin = { name: "cust-owner-country", setup(b) {
@@ -42,7 +43,7 @@ beforeAll(async () => {
     import CustomersView from '@/app/(app)/customers/CustomersView';
     const users=[{id:'me',name:'小王',email:'s1',role:'SALES',active:true}];
     const 长='某某超长贸易进出口有限公司'.repeat(6);
-    const 行=(i,人,国)=>({id:'c'+i,name:长+i,phone:'+8613800'+String(100000+i),school:null,grade:null,major:null,followStatus:'待跟进',decisionStatus:'了解中',custStatus:'跟进中',salesOwnerId:'me',salesOwnerName:人,createdAt:'2026-10-01T00:00:00.000Z',updatedAt:'2026-10-01T00:00:00.000Z',lastFollowAt:'2026-11-01T00:00:00.000Z',signedAmount:0,referrerCustomerId:null,referrerName:null,channelId:null,channelName:null,expectedSignAt:null,remark:null,addrCountry:国,extra:{level:'A'},customerNo:100000+i,pool:null});
+    const 行=(i,人,国)=>({id:'c'+i,name:长+i,phone:'+8613800'+String(100000+i),school:null,grade:null,major:null,followStatus:'待跟进',decisionStatus:'了解中',custStatus:'跟进中',salesOwnerId:'me',salesOwnerName:人,createdAt:'2000-01-01T00:00:00.000Z',updatedAt:'2000-01-01T00:00:00.000Z',lastFollowAt:'2000-01-01T00:00:00.000Z',signedAmount:0,referrerCustomerId:null,referrerName:null,channelId:null,channelName:null,expectedSignAt:null,remark:null,addrCountry:国,extra:{level:'A'},customerNo:100000+i,pool:null});
     const rows=window.__人国.map((x,i)=>行(i,x[0],x[1]));
     createRoot(document.getElementById('root')).render(<ConfigProvider locale={zhCN}><App><BusinessProvider value={{...DEFAULT_BUSINESS,projectMode:true}}><我Provider value={{id:'me',name:'小王'}}>
       <CustomersView rows={rows} total={rows.length} page={1} requestedPage="1" pageSize={50} users={users} channels={[]} filters={{phase:'',node:'',...(window.__三态?{triState:''}:{})}} 客户数={rows.length} 企业版 项目概况={{}} 项目看板 三态标={window.__三态?{}:undefined}/>
@@ -53,7 +54,7 @@ beforeAll(async () => {
 afterAll(async () => { await browser?.close(); });
 
 // 真实长度分布：负责人 2、3 字；国家 2 字最多、3、4 字；5 字以上少数（不要求放全）
-const 人们 = ["小王", "李小明", "张三", "欧阳小红"];
+const 人们 = ["小王", "李小明", "张三"];
 const 国们 = ["中国", "美国", "新加坡", "阿联酋", "马来西亚", "澳大利亚", "俄罗斯", "日本"];
 const 人国 = Array.from({ length: 24 }, (_, i) => [人们[i % 3 === 2 ? 1 : i % 2], 国们[i % 国们.length]]);
 
