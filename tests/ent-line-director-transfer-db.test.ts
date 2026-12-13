@@ -14,10 +14,16 @@ vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), requireUser: a
 vi.mock("@/lib/sync/client", () => ({ 读团队: () => null }));
 vi.mock("@/lib/llm", () => ({ llmEnabled: async () => false }));
 // 判完权限、真写库之前 assignSalesOwner 会调一次 钉住老签约：借它在这个缝里插一手（模拟别人刚把客户转走）
-const 缝 = vi.hoisted(() => ({ 插: null as null | (() => Promise<void>) }));
+const 缝 = vi.hoisted(() => ({ 插: null as null | (() => Promise<void>), 改项目插: null as null | (() => Promise<void>) }));
 vi.mock("@/lib/contract-owner", async (原) => {
   const m = await 原<typeof import("@/lib/contract-owner")>();
   return { ...m, 钉住老签约: async () => { const f = 缝.插; 缝.插 = null; if (f) await f(); return m.钉住老签约(); } };
+});
+
+// 改项目：预读之后、事务之前会查一次「接手人冷却」（项目冷却问题）——借它在这个缝里插一手（模拟别人刚把项目换了负责人）
+vi.mock("@/lib/enterprise/return-cooldown-db", async (原) => {
+  const m = await 原<typeof import("@/lib/enterprise/return-cooldown-db")>();
+  return { ...m, 项目冷却问题: async (...a: Parameters<typeof m.项目冷却问题>) => { const f = 缝.改项目插; 缝.改项目插 = null; if (f) await f(); return m.项目冷却问题(...a); } };
 });
 
 import { prisma, defaultClient as raw } from "@/lib/prisma";
@@ -158,14 +164,14 @@ describe("1213A-small4 审后修 1：条线总管理改项目只在「本线、�
 
 describe("1213A-small9：改项目 的顺序与事务内再核", () => {
   it("事务内再核：判权限之后、写库之前项目被别人换了负责人——整个不改，提示刷新（放开限定那条路）", async () => {
-    缝.插 = async () => { await raw.project.update({ where: { id: 项目号.同线 }, data: { ownerId: ID.外无关 } }); };
+    缝.改项目插 = async () => { await raw.project.update({ where: { id: 项目号.同线 }, data: { ownerId: ID.外无关 } }); };
     try {
       const r = await 以条线总(() => 改项目(谁(ID.总, "ADMIN"), 项目号.同线, { ownerId: ID.接手 }));
-      expect(缝.插, "缝里的那一手执行过（执行后清空）").toBeNull();
+      expect(缝.改项目插, "缝里的那一手执行过（执行后清空）").toBeNull();
       expect(r.ok).toBe(false);
       if (!r.ok) expect(r.error).toContain("刷新");
       expect((await prisma.project.findUniqueOrThrow({ where: { id: 项目号.同线 } })).ownerId).toBe(ID.外无关);
-    } finally { 缝.插 = null; }
+    } finally { 缝.改项目插 = null; }
   });
 
   it("接手人的接收开关关着：能转的项目照旧报「不接收」；没资格转的（别线项目）先是「不在了」，不透出接手人的状态", async () => {
