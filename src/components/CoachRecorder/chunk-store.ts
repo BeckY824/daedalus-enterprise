@@ -45,14 +45,16 @@ const 包 = <T,>(r: IDBRequest<T>) => new Promise<T>((ok, no) => { r.onsuccess =
 export function 建浏览器片存储(): 片存储 | null {
   if (typeof indexedDB === "undefined") return null;
   let 开: Promise<IDBDatabase> | null = null;
+  // open 失败（抛错、onerror、blocked）要把缓存的失败结果置回 null：下一次真的重新 open，不让一次失败卡死整个页面生命周期
   const 库 = () => (开 ??= new Promise<IDBDatabase>((ok, no) => {
+    const 败 = (e: unknown) => { no(e); void Promise.resolve().then(() => { 开 = null; }); }; // 同步抛错时赋值在执行器之后，晚一个微任务再置空
     try {
       const q = indexedDB.open(库名, 1);
       q.onupgradeneeded = () => { q.result.createObjectStore(表名, { keyPath: "主键" }).createIndex("账号", "账号"); };
       q.onsuccess = () => ok(q.result);
-      q.onerror = () => no(q.error);
-      q.onblocked = () => no(new Error("blocked"));
-    } catch (e) { no(e); }
+      q.onerror = () => 败(q.error);
+      q.onblocked = () => 败(new Error("blocked"));
+    } catch (e) { 败(e); }
   }));
   const 安静 = async <T,>(f: (s: IDBObjectStore) => Promise<T>, 写: boolean, 无: T): Promise<T> => {
     try {

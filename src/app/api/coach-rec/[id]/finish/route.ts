@@ -12,5 +12,5 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
   const me = await 先过(true);
   if (me instanceof Response) return me;
   const 体 = (await req.json().catch(() => null)) as Record<string, unknown> | null;
-  return 回(await 传完(me, (await ctx.params).id, 体 && typeof 体 === "object" ? 体.打断 : undefined));
+  return 回(await 传完(me, (await ctx.params).id, 体 && typeof 体 === "object" ? 体.打断 : undefined, 体 && typeof 体 === "object" ? 体.令牌 : undefined));
 }

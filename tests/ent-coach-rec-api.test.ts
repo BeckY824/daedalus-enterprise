@@ -736,8 +736,10 @@ describe("录音 PR3：补段、丢段、打断", () => {
     const 二 = await 续录(id);
     expect(二.status).toBe(200);
     expect(二.体.录音).toMatchObject({ status: "上传中", 段数: 1 });
-    // 再点一次（两个窗口、连点）当成功
-    expect((await 续录(id)).status).toBe(200);
+    // 再点一次（两个窗口、连点；没带这一次录音的幂等号）：1213A 第六轮起服务端拒，不再当成功（同号重试见 ent-coach-rec-1213a-r6）
+    const 再点 = await 续录(id);
+    expect(再点.status).toBe(409);
+    expect(再点.体.error).toBe("这条还有一段没传完，先到草稿条接着传或保存");
     const 旧段 = await 片(id, 0, 字节(100), "1");
     expect(旧段.status).toBe(409);
     expect(旧段.体.error).toBe("这一段已经传完了");

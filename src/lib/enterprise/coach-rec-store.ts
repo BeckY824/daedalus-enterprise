@@ -134,6 +134,22 @@ export async function 删片(dir: string, 段: number, 片: number): Promise<voi
   await fsp.rm(path.join(dir, 段名(段), 片名(片)), { force: true });
 }
 
+/**
+ * 每段记「是哪一次录音写的」（1213A 第六轮）：seg-NN/.tok 里放这一次录音的幂等号（写在片之前）。
+ * 第 0 片带着不同的号来 = 新的一次接手这一段，旧的片整段清掉；拼合只认号对得上的段。没有记号 = 老片（升级前写的），照旧认
+ */
+export async function 读段令牌(dir: string, 段: number): Promise<string | null> {
+  const t = await fsp.readFile(path.join(dir, 段名(段), ".tok"), "utf8").catch(() => null);
+  return t && t.trim() ? t.trim() : null;
+}
+export async function 写段令牌(dir: string, 段: number, 令牌: string): Promise<void> {
+  const 段目录 = path.join(dir, 段名(段));
+  await fsp.mkdir(段目录, { recursive: true });
+  const 临时 = path.join(段目录, `.tok.${randomUUID()}.tmp`);
+  await fsp.writeFile(临时, 令牌, { mode: 0o600 });
+  await fsp.rename(临时, path.join(段目录, ".tok"));
+}
+
 /** 删一整段还没拼的片（连片目录，PR3 丢段：上滑取消、不到 1 秒） */
 export async function 删段片(dir: string, 段: number): Promise<void> {
   await fsp.rm(path.join(dir, 段名(段)), { recursive: true, force: true });

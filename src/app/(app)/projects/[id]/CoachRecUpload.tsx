@@ -363,7 +363,7 @@ export function CoachRecDrafts({ projectId, 项目名, 草稿们, 可提交 = fa
   const 存储 = useRef<片存储 | null>(null);
   const 先停 = useRef(false);
   /** 点「保存已传的」时本机还有没传的片：先问一句（段数 = 刚重新读到的） */
-  const [问保存, set问保存] = useState<{ id: string; 段数: number } | null>(null);
+  const [问保存, set问保存] = useState<{ id: string; 段数: number | null } | null>(null); // 段数 null = 读不出本机有没有没传的片
   /** 点「丢掉」（本机没传的片）：和「删掉」一样先确认 */
   const [问丢, set问丢] = useState<string | null>(null);
   /** 续传 / 保存完写一句（不是错误） */
@@ -420,7 +420,7 @@ export function CoachRecDrafts({ projectId, 项目名, 草稿们, 可提交 = fa
     let g: Awaited<ReturnType<typeof 重读>> = null;
     try { g = await 重读(录音); } catch { set忙(false); return set错("读不出这台设备上暂存的片，稍后再点「接着传」（片没有动）"); }
     if (!g) { set忙(false); set暂存们((x) => x.filter((y) => y.录音 !== 录音)); return set错("这台设备上已经没有没传的片了（可能在别的窗口传完了），刷新看看"); }
-    const q = 建片队列({ 每秒字节: 3000, 账号, 项目: g.项目 ?? projectId, 存储: 存储.current });
+    const q = 建片队列({ 每秒字节: 3000, 账号, 项目: g.项目 ?? projectId, 存储: 存储.current, 令牌: 草稿们.find((d) => d.id === g.录音)?.令牌 ?? undefined }); // 带这条录音现在的幂等号：服务端凭它认「这是录的人自己的草稿条在接着传」
     q.给编号(g.录音);
     // 带上每片原来的项目和存入时刻：重新写进暂存时不冲掉，到期清理才按原来的时刻算
     for (const x of g.片们) q.放(x.段, x.片, x.数据, { 项目: x.项目, 存入于: x.存入于 });
@@ -493,7 +493,7 @@ export function CoachRecDrafts({ projectId, 项目名, 草稿们, 可提交 = fa
   const 请保存 = async (d: 录音给界面) => {
     set错(null);
     let g: Awaited<ReturnType<typeof 重读>> = null;
-    try { g = await 重读(d.id); } catch { return set错("读不出这台设备上暂存的片，先别保存，稍后再试（片没有动）"); } // 读失败不当「没有」：直接保存会把没读到的片一起丢掉
+    try { g = await 重读(d.id); } catch { return set问保存({ id: d.id, 段数: null }); } // 读失败不当「没有」，也不卡死在报错：照样出确认条，让人选「先不保存 / 仍然保存」（直接保存会把没读到的片一起丢掉，所以必须问）
     if (g && g.段数 > 0) return set问保存({ id: d.id, 段数: g.段数 });
     void 保存已传(d);
   };
@@ -541,10 +541,10 @@ export function CoachRecDrafts({ projectId, 项目名, 草稿们, 可提交 = fa
           ))}
           {问保存?.id === d.id && (
             <div className="pd-del-band" role="group" aria-label="确认保存已传的" data-testid="crec-save-ask" onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); set问保存(null); } }}>
-              <span className="pd-del-band-t">还有 {问保存.段数} 段没传完，保存后这几段就不要了</span>
+              <span className="pd-del-band-t">{问保存.段数 === null ? "读不出这台设备上有没有没传的片，保存后没传的就不要了" : `还有 ${问保存.段数} 段没传完，保存后这几段就不要了`}</span>
               <span className="pd-del-band-a">
                 {/* 「先接着传」：点了直接开始接着传（接着传暂存自己重读本机，不从组件早先读到的列表里找）；开关关着时本机的片传不上去（服务端不收），没有意义：改成「先不保存」，只收起这句 */}
-                <Button size="small" onClick={() => { set问保存(null); if (已暂停) return; void 接着传暂存({ 录音: d.id }); }} disabled={忙} data-testid="crec-save-ask-back">{已暂停 ? "先不保存" : "先接着传"}</Button>
+                <Button size="small" onClick={() => { set问保存(null); if (已暂停 || 问保存.段数 === null) return; void 接着传暂存({ 录音: d.id }); }} disabled={忙} data-testid="crec-save-ask-back">{已暂停 || 问保存.段数 === null ? "先不保存" : "先接着传"}</Button>
                 <Button size="small" type="primary" danger loading={忙} autoFocus onClick={() => void 保存已传(d)} data-testid="crec-save-ask-go">仍然保存</Button>
               </span>
             </div>

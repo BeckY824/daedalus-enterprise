@@ -64,7 +64,9 @@ export function 建片队列(opt: { 每秒字节: number; 变了?: (s: 队列状
   /** 这条录音挂在哪个项目、现在几点（毫秒，可注入）：每片暂存时一起记，草稿条按项目清、按时刻判过期 */
   项目?: string; 钟?: () => number;
   /** 暂存写不进去（配额满、隐私模式）时叫一次：面板提示「这台设备存不下暂存」 */
-  存不下?: () => void }): 片队列 {
+  存不下?: () => void;
+  /** 这次录音的幂等号（1213A 第六轮）：每片 PUT 带 x-rec-token，服务端对不上就 409（别的入口 / 别的标签页 / 旧请求写不进来） */
+  令牌?: string }): 片队列 {
   const 取 = opt.取 ?? ((...a: Parameters<typeof fetch>) => fetch(...a));
   const 存储 = opt.账号 ? (opt.存储 ?? null) : null;
   const 钟 = opt.钟 ?? (() => Date.now());
@@ -74,7 +76,8 @@ export function 建片队列(opt: { 每秒字节: number; 变了?: (s: 队列状
     const 代 = 取记号代(opt.账号!, 录音); // 这次写入发起时的记号代：写失败回来时中间被清过就不再记
     void 存储.存({ 账号: opt.账号!, 录音, 段: x.段, 片: x.片, 项目: x.原?.项目 ?? opt.项目, 存入于: x.原?.存入于 ?? 钟() }, x.数据).then(() => {
       // 写入比上传慢：片已经传上服务器、划掉记号并删过暂存之后才写成功 → 再删一次，别让这片留在本机（草稿条会白报「没传完」）
-      if (x.已传 && 存储) void 存储.删({ 账号: opt.账号!, 录音, 段: x.段, 片: x.片 }).catch(() => {});
+      // 迟到再删前比一下记号代：这期间被清过（丢段 / 取消 / 保存）= 号变了，这一次的迟到删除不再动手（同键的新片可能是后来那一次录音写的）
+      if (x.已传 && 存储 && 取记号代(opt.账号!, 录音) === 代) void 存储.删({ 账号: opt.账号!, 录音, 段: x.段, 片: x.片 }).catch(() => {});
     }, () => {
       if (x.已传) return; // 片已经传上服务器、划掉记号之后才迟到的写入失败：片不丢，不记「存不下」、不叫提示（误报）
       记存不下(opt.账号!, 录音, x.段, x.片, undefined, 代); // 这片没存上：页面再被杀就只能靠这个记号提醒「最后一小段没存上」
@@ -131,7 +134,7 @@ export function 建片队列(opt: { 每秒字节: number; 变了?: (s: 队列状
         for (;;) {
           if (停了) return;
           const 起 = performance.now();
-          const r = await 取(`/api/coach-rec/${id}/chunk/${x.段}/${x.片}`, { method: "PUT", credentials: "same-origin", headers: { "content-type": "application/octet-stream" }, body: x.数据 }).catch(() => null);
+          const r = await 取(`/api/coach-rec/${id}/chunk/${x.段}/${x.片}`, { method: "PUT", credentials: "same-origin", headers: { "content-type": "application/octet-stream", ...(opt.令牌 ? { "x-rec-token": opt.令牌 } : {}) }, body: x.数据 }).catch(() => null);
           if (r?.ok) {
             已传片 += 1;
             x.已传 = true; // 先标上：本机写入还没回来时，它迟到的失败 / 成功要认得出「这片已经在服务端」
