@@ -256,7 +256,9 @@ export function 子表号码联系人SQL(公海: "池外" | "池内", n = 1): st
  * 只算联系人没删的；微信行很少（c2 28 行），走 kind 索引前缀，不另建索引。只给搜索框（客户列表关键词）用，微信不是电话，电话「藏」着也照搜
  */
 const 联系人子表微信子查询 = (取: "customerId" | "contactId", 公海: "池外" | "池内" | null = null) => {
-  const 池句 = 公海 === "池外" ? ` AND ${池外SQL('m."customerId"')}` : 公海 === "池内" ? ` AND ${池内SQL('m."customerId"')}` : "";
+  // 取联系人时按联系人所属客户判公海（同 子表号取）；取客户时按号码行的客户，和返回的 id 一致
+  const 池列 = 取 === "contactId" ? 'mt."customerId"' : 'm."customerId"';
+  const 池句 = 公海 === "池外" ? ` AND ${池外SQL(池列)}` : 公海 === "池内" ? ` AND ${池内SQL(池列)}` : "";
   // 取联系人（全局搜索联系人组、联系人页）：只比挂在联系人身上的微信。
   if (取 === "contactId") return `SELECT m."contactId" FROM "ContactMethod" m CROSS JOIN "Contact" mt ON mt.id = m."contactId" WHERE mt."deletedAt" IS NULL AND m.kind = 'wechat' AND m.value GLOB ?${池句}`;
   // 取客户（客户列表搜索框，F-058 补全 1213A）：文字类号再认邮箱、旺旺，并认「客户本身的号」（contactId 空，系统一直算活的行，见 primary-contact-number 活的行）；
