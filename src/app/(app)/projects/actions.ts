@@ -16,8 +16,7 @@ import { revalidatePath } from "next/cache";
 import { 读项目详情 } from "./[id]/load";
 import type { 项目详情Props } from "./[id]/ProjectDetail";
 import { prisma, defaultClient } from "@/lib/prisma";
-import { 不能当负责人, 不能接收 } from "@/lib/owners";
-import { 自建不接收问题 } from "@/lib/enterprise/receive-create";
+import { 不能当负责人, 不能接收 } from "@/lib/owners"; import { 自建不接收问题 } from "@/lib/enterprise/receive-create";
 import { 公海自领问题 } from "@/lib/enterprise/recycle-cap";
 import { requireUser } from "@/lib/auth";
 import { recordAudit } from "@/lib/audit";
@@ -445,8 +444,7 @@ export async function 建档只建客户(输入: 只建客户输入) {
     // E-850：只建客户也算「新建」，同号码 30 天内第二次新建同样拦下转审批
     const 二次 = await 二次新建挡(me, 输入 as 建档向导输入);
     if (二次) return 二次;
-    if (!输入.客户?.项目分配) { const 自建 = await 自建不接收问题(me.id, String(输入.客户?.salesOwnerId || me.id)); if (自建) return { ok: false as const, error: 自建 }; }
-    return await 只建客户写(me, 输入);
+    const 自建 = 输入.客户?.项目分配 ? null : await 自建不接收问题(me.id, String(输入.客户?.salesOwnerId || me.id)); return 自建 ? { ok: false as const, error: 自建 } : await 只建客户写(me, 输入);
   } catch (e) { return 不在了(e); }
 }
 

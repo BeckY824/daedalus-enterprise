@@ -40,8 +40,7 @@ import { 看已删 } from "@/lib/enterprise/soft-delete-core";
 import { getBusiness } from "@/lib/business";
 import { resolveAttribution } from "@/lib/attribution";
 import { recordAudit } from "@/lib/audit";
-import { 唯一负责人 } from "@/lib/owners";
-import { 导入新建被拦话 } from "@/lib/enterprise/receive-create";
+import { 唯一负责人 } from "@/lib/owners"; import { 导入新建被拦话 } from "@/lib/enterprise/receive-create";
 import { 字段表, type 字段名 } from "@/lib/import/fields";
 import { 摊开, 并重复行, 添行, type 排布 } from "@/lib/import/plan";
 import { 认人表, 分机留存起, 同号条件, 这一批同号的 } from "@/lib/phone-dedupe";
@@ -570,9 +569,7 @@ async function 落这些行(现场: 落库现场, 行: 排好的行, 续接 = fa
       continue;
     }
 
-    // T-0222 余项：关了接收的导入人，新建的行（都落在自己名下）挡掉、记进「进不了」；补空、跳过的行不受影响
-    if (现场.新建被拦) { 进不了++; continue; }
-    const channelId = r.值.channelName ? (现场.渠道.get(r.值.channelName) ?? null) : null;
+    if (现场.新建被拦) { 进不了++; continue; } /* T-0222 余项：关了接收的导入人，新建行（都在自己名下）挡进「进不了」；补空 / 跳过不受影响 */ const channelId = r.值.channelName ? (现场.渠道.get(r.值.channelName) ?? null) : null;
     const attribution = await resolveAttribution({ channelId, referrerCustomerId: null });
     try {
       /*
