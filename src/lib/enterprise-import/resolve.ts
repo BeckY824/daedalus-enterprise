@@ -229,7 +229,7 @@ export async function 定冲突(冲突Ids: string[], 选: 冲突选择, 用户: 
           金额没写 = true;
         }
         // 客户分配方式锁定：采用原系统也不写这一格（和再导入同一句说明）
-        if (选 === "采用原系统" && (await 去掉锁定的分配方式(tx, e, c.targetId, 改动, before, 现值!, 上次, 新上次))) await 记没写的格(tx, 批.id, { 实体: e, 外部ID: c.externalId }, 导入分配方式已锁话);
+        if (选 === "采用原系统" && (await 去掉锁定的分配方式(tx, e, c.targetId, 改动, before, {}, 现值!, 上次, 新上次))) await 记没写的格(tx, 批.id, { 实体: e, 外部ID: c.externalId }, 导入分配方式已锁话);
         if (Object.keys(改动).length) {
           const 这批: 改的批 = { 批次Id: 批.id, 补培育: !!现.补培育, 操作人: 现.操作人 };
           await 改(tx, e, c.targetId, 改动, 现值!, 现.现在, 这批);

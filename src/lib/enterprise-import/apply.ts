@@ -616,12 +616,14 @@ async function 分配方式被锁(tx: Tx, id: string, 现值: unknown): Promise<
 
 /**
  * 导入 / 定冲突要写客户的分配方式，但这位客户锁定了：从这次要写的里去掉这一格（改动、before 一起去；「上次已写」留旧值，原系统值没落地就不当成已同步）。
- * 去掉了回 true，调用方写一句说明进「没写进去的」。不是客户、没带这一格、没锁 = false，什么都不动
+ * 我们这边改过的也一样（冲 里这一格不再记成「我们改过的不覆盖」的冲突：锁着，采用原系统也写不进去，留着只会反复冒）。
+ * 去掉了回 true，调用方写一句说明进「没写进去的」。不是客户、这次没碰这一格、没锁 = false，什么都不动
  */
-export async function 去掉锁定的分配方式(tx: Tx, e: 实体, id: string, 改动: 值表, before: 值表, 现值: 值表, 上次: 值表, 新上次: 值表): Promise<boolean> {
-  if (e !== "customer" || !("assignWay" in 改动) || !(await 分配方式被锁(tx, id, 现值.assignWay))) return false;
+export async function 去掉锁定的分配方式(tx: Tx, e: 实体, id: string, 改动: 值表, before: 值表, 冲: object, 现值: 值表, 上次: 值表, 新上次: 值表): Promise<boolean> {
+  if (e !== "customer" || !("assignWay" in 改动 || "assignWay" in 冲) || !(await 分配方式被锁(tx, id, 现值.assignWay))) return false;
   delete 改动.assignWay;
   delete before.assignWay;
+  delete (冲 as Record<string, unknown>).assignWay;
   if ("assignWay" in 上次) 新上次.assignWay = 上次.assignWay;
   else delete 新上次.assignWay;
   return true;
@@ -1184,7 +1186,7 @@ async function 对照(tx: Tx, 现: 现场, w: 待写, ref: 引用行): Promise<�
     金额没写 = true;
   }
   // 1213A-small4 第 6 条：客户分配方式是锁定的（公海捞取 / 个人自持 / 人工锁定）：这一格不写、其余格照写，原因进「没写进去的」明细；「上次已写」留旧值（不当成原系统没改）
-  if (await 去掉锁定的分配方式(tx, w.实体, ref.targetId, 改动, before, 现值, 上次, 新上次)) await 记没写的格(tx, 现.批次Id, w, 导入分配方式已锁话);
+  if (await 去掉锁定的分配方式(tx, w.实体, ref.targetId, 改动, before, 冲, 现值, 上次, 新上次)) await 记没写的格(tx, 现.批次Id, w, 导入分配方式已锁话);
   // 转让异议待裁定的客户 / 项目不换负责人：整行跳过（对照行不更新，裁定后再导一次照常比对），原因进「没写进去的」明细
   const 拦 = await 负责人被异议拦(tx, w.实体, ref.targetId, 改动, 现值);
   if (拦) {
