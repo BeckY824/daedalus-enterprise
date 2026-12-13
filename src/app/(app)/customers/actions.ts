@@ -1483,8 +1483,7 @@ const 只有管理能转让话 = "只能转出自己的或直属下属的客户�
  * 回他们的编号：转让路径上不当虚线只读拦，写库放开限定（权限已由 转让挡 逐位判过）。别的人、别线的一位不放。
  */
 async function 本线能转的(me: Awaited<ReturnType<typeof requireUser>>, ids: string[]): Promise<Set<string>> {
-  if (!企业版()) return new Set();
-  const org = await 权限组织();
+  const org = await 权限组织(); // 不是企业版回 null
   const 线 = org ? 条线范围of(org, me.id) : null;
   if (!org || !线) return new Set();
   const 们 = await 看全部(() => 分段查(ids, (段) => prisma.customer.findMany({ where: { id: { in: 段 } }, select: { id: true, salesOwnerId: true, pool: { select: { customerId: true } } } })));

@@ -762,7 +762,7 @@ export async function 改项目(me: 谁, projectId: string, patch: 编辑项目�
   const org = await 权限组织();
   let 自动退回: Awaited<ReturnType<typeof 改回异议人记已退回>> = [];
   // 1213A-small4：条线总管理转本线、非下属的项目——写范围只有自己和实线下属，限定层会滤掉这一行；能不能改 / 转由下面 能管项目 / 能转让项目 逐个判，所以这一段不再加限定
-  const 不加限定 = 企业版() && !!org && !!条线的线(org, me.id) ? 看全部 : <R,>(f: () => Promise<R>) => f();
+  const 不加限定 = !!org && !!条线的线(org, me.id) ? 看全部 : <R,>(f: () => Promise<R>) => f();
   const 结果 = await 不加限定(() => 查完再写(async (tx) => {
     自动退回 = [];
     const p = await tx.project.findUnique({ where: { id: String(projectId ?? "") } });
