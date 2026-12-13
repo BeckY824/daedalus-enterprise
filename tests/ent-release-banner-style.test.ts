@@ -37,4 +37,9 @@ describe("四入口同一个函数出话（源码守卫）", () => {
     expect(s).toContain("二次新建放行(查.挂靠)");
     expect(s).not.toMatch(/type=\{在公海 \? "warning" : "error"\}/);
   });
+  it("首页「+」查重框（DedupeKey）的结果条也走 二次新建放行，放行时不是 error 红条", () => {
+    const s = 读("src/app/(app)/dashboard/DedupeKey.tsx");
+    expect(s).toContain("二次新建放行(结果.挂靠)");
+    expect(s).not.toMatch(/<Alert\s+type="error"/);
+  });
 });
