@@ -51,7 +51,7 @@ const 客户入参 = (负责: string, 名: string) => ({
 const 跟进 = { type: "PHONE", content: "电话聊了需求", occurredAt: 接收现在().toISOString(), 节点: "潜客培育", 明确回复: false };
 const 向导入参 = (负责: string, 名: string, 分配方式?: number) => ({
   客户: 客户入参(负责, 名), 联系人: { name: "王经理", position: "采购", phone: 新号() },
-  项目: { name: "一期", amount: 0, currency: "CNY", ownerId: 负责, 业务线: "内贸", ...(分配方式 === undefined ? {} : { 分配方式 }) }, 跟进,
+  项目: { name: "一期", amount: 0, currency: "CNY", ownerId: 负责, 业务线: "内贸", ...(分配方式 === undefined ? {} : { 分配方式 }) }, 跟进, 向导页: true, // 真页面（ProjectWizard）交 true；首页 AI 卡不交（见交回：那一路替别人建会被客户那一步误拦，未改）
 }) as never;
 const 只建入参 = (负责: string, 名: string) => ({ 客户: 客户入参(负责, 名), 联系人: { name: "李经理", position: "采购", phone: "" }, 跟进 }) as never;
 const 行数 = async () => ({ 客户: await prisma.customer.count(), 项目: await prisma.project.count(), 联系人: await prisma.contact.count() });
