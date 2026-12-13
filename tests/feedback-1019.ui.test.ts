@@ -17,6 +17,7 @@ let bundle: string;
 
 const plugin: Plugin = { name: "feedback-1019-ui", setup(b) {
   const stub = (filter: RegExp, code: string) => b.onResolve({ filter }, (a) => ({ path: a.path, namespace: "stub", pluginData: code }));
+  stub(/^next\/link$/, "export default function L({prefetch,...p}){return <a {...p}/>}"); // 表单里的接收提示（ReceiveOffNotice）带链接
   stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){},push(){}});export const usePathname=()=>'/customers';");
   stub(/projects\/new\/AttachEntry$/, "export default function A(p){return <button data-testid=\x27attach-stub\x27>{p.露出.负责人.姓名}</button>}");
   stub(/^\.\/actions$/, `
