@@ -167,13 +167,15 @@ describe("打开开关当天不一次涌出（在途的项目：已过 21 天、
     await prisma.project.delete({ where: { id: 项目 } });
     const 天们 = Array.from({ length: 50 }, (_, i) => 20 + i);
     for (const 天 of 天们) await prisma.project.create({ data: { name: `冷${天}`, customerId: 客户, ownerId: 乙, creatorId: 乙, createdAt: 时(70 - 天) } });
-    const 收 = (await 冷项目分档(await 读组织(), await 生效组织规则(), 现在, 9999)).get(乙);
+    const 全收 = await 冷项目分档(await 读组织(), await 生效组织规则(), 现在, 9999);
+    const 收 = 全收.get(乙);
+    const 上级收 = 全收.get(甲); // 乙的直属上级收「上级」那一档
     const 数 = (行们: { 数: number }[] | undefined) => (行们 ?? []).reduce((a, x) => a + x.数, 0);
     const 命中 = (起: number) => new Set(天们.filter((d) => d >= 起 && 冷命中(d, 起, 冷补扫封顶)));
     const 负 = 命中(冷项目新天数.标冷), 上 = 命中(冷项目新天数.抄上级), 待 = 命中(冷项目新天数.三选一);
     // 一人同一项目一天一行：负责人那层扣掉已在上级 / 待选行里的
     expect(数(收?.待选)).toBe(待.size);
-    expect(数(收?.上级)).toBe(上.size);
+    expect(数(上级收?.上级)).toBe(上.size);
     expect(数(收?.负责)).toBe([...负].filter((d) => !上.has(d) && !待.has(d)).length);
     // 不涌出：当天出行的项目数远少于已过 21 天的在途项目数，已过 43 天的在途里也只有踩坎的进待选
     const 已过21 = 天们.filter((d) => d >= 冷项目新天数.标冷).length;

@@ -30,10 +30,11 @@ import { 离职交接链接 } from "./offboard-notice-link";
 import { 有效历史标记, 收三态客户, 候选客户, 分批, 分段查, 三态开着, 三态夜扫, 三态扫过键, 钟状态of, 离职交接中的, 待交接理由, 重建当晚自动收了, type 自动收了 } from "./tri-state-db";
 import { 交接挂起超了, 交接兜底工作日, 交接兜底自然日 } from "./tri-state";
 import { 待确认, 离职盖住的客户, 离职盖住的项目 } from "./handover-db";
-import { 默认三态规则, type 组织规则 } from "@/lib/project/org-rules";
+import type { 组织规则 } from "@/lib/project/org-rules";
 import { 读组织, type 组织 } from "./org";
 import { 新功能开着 } from "@/lib/capability";
 import { 冷项目三选一开关 } from "./cold-choice";
+import { 冷档of } from "./cold-days";
 import { 找条线总管理, 找直属上级, 本人在职, 系统管理员们 } from "./tri-state-people";
 import { 在一轮里, 记或发, 列项, 按rowId改家数和名, type 一轮, type 汇总种 } from "./digest-round";
 import { 企业版 } from "./switch";
@@ -197,7 +198,7 @@ async function 发三态提醒(规则: Awaited<ReturnType<typeof 生效组织规
   // 冷项目分档（M-公海-22 第 120 / 210 天）：并进同一人这一条汇总，不单发（M-公海-26）
   // 提醒节奏（E-907 三）：距上次扫成那天隔了几天（漏跑补扫）；同一天重跑在上面水位判断处已提前返回；水位被清时间隔从 2 变 1，靠 dedupeKey 去重
   const 冷 = await 冷项目分档(org, 规则, 现在, 隔几天((await getSetting<string>(三态提醒水位键)) ?? null, 今天));
-  const 冷天数 = 规则.三态.冷项目 ?? 默认三态规则.冷项目;
+  const 冷天数 = 冷档of(规则);
   for (const u of 冷.keys()) if (!给.has(u)) 给.set(u, []);
   const key = `tri-daily:${今天}`;
   const 角色 = new Map<string, string>(新功能开着(冷项目三选一开关) ? (await 分段查([...冷.keys()], (段) => prisma.user.findMany({ where: { id: { in: 段 } }, select: { id: true, role: true } }))).map((x) => [x.id, x.role] as [string, string]) : []);
