@@ -22,15 +22,10 @@ const 桩: Plugin = { name: "ui22", setup(b) {
   stub(/^\.\/ImportDrawer$/, "export default function D(){return null}");
   stub(/follow-ups\/plans\/PlansDrawer$/, "export default function P(){return null}");
   stub(/^\.\/export-client$/, "export const 完整导出=async()=>({ok:true});");
-  stub(/^\.\/pool-actions$/, `const f=${空跑};export const 放进公海=f,领取=f,分配公海=f,撤销公海=f,退回原因选项=async()=>[];`);
   stub(/^@\/app\/\(app\)\/demo-data$/, "export const 查演示数据状态=async()=>({可灌:false,可清:false}),灌一套演示数据=async()=>({ok:true}),清除演示数据=灌一套演示数据;");
   stub(/^\.\/CustomerPick$/, "export default function C(){return null}");
-  stub(/^\.\/form-data-action$/, 补全动作桩("src/app/(app)/customers/form-data-action.ts", "export const 取客户页表单料=async()=>({channels:[],建档:null});", "async()=>null"));
   stub(/projects\/new\/ProjectWizard$/, "export function 建档弹窗(){return null}");
   stub(/projects\/NewProjectFlow$/, "export default function F(){return null}");
-  stub(/^\.\.\/channels\/actions$/, `export const saveChannel=${空跑};`);
-  stub(/^\.\/handover-actions$/, `const f=${空跑};export const 确认交接=f,拒收交接=f,撤回交接=f,改接手人=f;`);
-  stub(/^(\.\/|\.\.\/)actions$/, `const f=${空跑};export const saveCustomer=f,checkDuplicate=async()=>null,推荐人候选=async()=>[],patchCustomer=f,bulkFollowStatus=f,撤销改负责人=f,saveChannel=f,供应商候选=async()=>[],assignSalesOwner=f,取全部客户ids=async()=>({ok:true,ids:[],只读:0}),deleteCustomers=f,删除前清点=async()=>({}),客户删除预检=f,转走项目预览of=async()=>({项目数:0,项目:[]});`);
   // "use server" 文件：每个 export 换成假的（同设置页用例的做法）
   b.onLoad({ filter: /\/src\/.*\.tsx?$/ }, a => {
     const src = readFileSync(a.path, "utf8");
