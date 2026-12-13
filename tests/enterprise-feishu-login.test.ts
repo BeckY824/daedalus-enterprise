@@ -66,6 +66,14 @@ describe("认飞书用户", () => {
     expect(await 原因(认飞书用户({ openId: "ou_2", name: "李四" }))).toBe("inactive");
   });
 
+  it("同名的只有历史创建人账号（原表标离职的创建人）：当没对上 nomatch，不报「账号停用」；真停用的同名号照旧 inactive（E-1194）", async () => {
+    await 建号("王五", { active: false, email: "former-0123456789ab@placeholder.local" });
+    expect(await 原因(认飞书用户({ openId: "ou_1", name: "王五" }))).toBe("nomatch");
+    await 建号("赵六", { active: false });
+    await 建号("赵六", { active: false, email: "former-ba9876543210@placeholder.local" });
+    expect(await 原因(认飞书用户({ openId: "ou_2", name: "赵六" }))).toBe("inactive");
+  });
+
   it("同名里一个停用一个在用：认在用的那个", async () => {
     await 建号("张三", { active: false });
     const 在用 = await 建号("张三");

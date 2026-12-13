@@ -25,7 +25,7 @@
  * 快照与摘要还原（E-1194）：写前把 User、CustomerCreator 整表摘要（行数 + 逐行 sha1）落进 <回滚目录>/<批次>/snapshot.json；撤销做完（非 --只看）再算一遍对比，一致打「整表摘要还原：一致」。
  * 断点续写（E-1194）：--续写 <批次号>（要同一个 --回滚目录 / --backup-dir）：中途停了（建账号后、某批前、某批中）接着写剩下的，沿用原批次号、原回滚文件、原写前备份；
  *   --expect-accounts / --expect-attach 写「总数」（含已写的），脚本核 已写 + 剩余 = 总数。全部核完才动文件：没提交那批的回滚文件改名成 .作废-<时刻> 留着、不删。
- *   快照里记了库标识（最早 5 个账号、5 位客户的 id 的摘要），续写 / 撤销时对不上就停。建账号那一笔没提交就中断：提示写明「没写，直接不带 --续写 重跑」。
+ *   认库看本批痕迹（账号文件里本批新建的账号库里还有、或 AuditLog 有本批批次号的日志，任一个就对；两样都没有 = 这一批没写进这个库，停）。建账号那一笔没提交就中断：提示写明「没写，直接不带 --续写 重跑」。
  * 撤销退出码（E-1194 审后）：有写后被改跳过的、留着的账号、批号不连续、回滚文件条数少于写入总数（summary.json，写一批更新一次）任一件 → 退出码 1，写明还剩几条；整表摘要不一致只提示。
  *
  * 用法（代码副本根目录）：
@@ -115,15 +115,28 @@ const 整表摘要 = () => ({
 });
 
 /**
- * 库的标识（E-1194 审后）：写前存进 snapshot.json，续写 / 撤销时对一遍，指错库就停。
- * 取最早建的 5 个非历史创建人账号、最早建的 5 位客户的 id（写的过程中新增的账号 / 客户排不进前面，不会变）。
+ * 认库（E-1194 第二轮）：看本批在这个库里留下的痕迹，不再用「最早几个账号 / 客户」（彻底删掉一位客户就误停；另一个库副本也认不出）。
+ * 痕迹 = 账号文件（accounts.jsonl）里本批新建的账号，库里还有任一个；或 AuditLog 里带本批批次号前缀的日志有任一条。两样都没有 = 这一批没写进这个库。
  */
-const 库标识 = (): string => {
-  const 号 = 全(`SELECT id FROM "User" WHERE id NOT LIKE 'former%' ORDER BY createdAt, id LIMIT 5`).map((r) => String(r.id));
-  const 客 = 全(`SELECT id FROM "Customer" ORDER BY createdAt, id LIMIT 5`).map((r) => String(r.id));
-  return createHash("sha1").update(JSON.stringify([号, 客])).digest("hex");
+const 本批痕迹 = (目录: string): { 号: number; 日志: number } => {
+  const 账号文件 = path.join(目录, "accounts.jsonl");
+  let 号 = 0;
+  if (existsSync(账号文件)) {
+    for (const l of readFileSync(账号文件, "utf8").split("\n").filter(Boolean)) {
+      const x = JSON.parse(l) as { id: string; 新建: boolean };
+      if (x.新建 && 一('SELECT 1 n FROM "User" WHERE id = ?', x.id)) 号++;
+    }
+  }
+  const 日志 = Number(一('SELECT count(*) n FROM "AuditLog" WHERE summary LIKE ?', `[批次 ${批次} %`)?.n ?? 0);
+  return { 号, 日志 };
 };
-const 读快照 = (文件: string) => JSON.parse(readFileSync(文件, "utf8")) as { 批次: string; 北京: string; 摘要: ReturnType<typeof 整表摘要>; 库标识?: string };
+const 认库 = (目录: string, 动作: "撤销" | "续写") => {
+  const 痕 = 本批痕迹(目录);
+  if (痕.号 === 0 && 痕.日志 === 0) {
+    停(`这一批在这个库里什么都没写（没有本批新建的账号，也没有本批的操作日志）。${动作 === "续写" ? "不带 --续写 重跑" : "指错库了？这一批不用撤销"}，一行不动`);
+  }
+};
+const 读快照 = (文件: string) => JSON.parse(readFileSync(文件, "utf8")) as { 批次: string; 北京: string; 摘要: ReturnType<typeof 整表摘要> };
 const 回滚行 = (文件: string) => readFileSync(文件, "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l) as { 客户: string; 新: string });
 const 批文件们 = (目录: string) => readdirSync(目录).filter((f) => /^b\d+\.jsonl$/.test(f)).sort();
 /** 被别人先补、本批没写的客户（写后追加；撤销不把它们当「写后被改」） */
@@ -157,30 +170,28 @@ if (撤销批) {
   const 目录 = path.join(回滚目录 ?? "", 撤销批);
   if (!回滚目录 || !existsSync(目录)) 停(`找不到回滚文件目录 ${目录}`);
   const 快照文件 = path.join(目录, "snapshot.json");
-  if (existsSync(快照文件)) {
-    const 标 = 读快照(快照文件).库标识;
-    if (标 === undefined) 说("提示：快照里没有库标识（旧版本写的），没法核是不是同一个库");
-    else if (标 !== 库标识()) 停("快照里记的库标识和这个库对不上（指错库了？），一行不动");
-  }
+  认库(目录, "撤销");
   const 文件们 = 批文件们(目录).reverse();
   const 被抢 = 读被抢(目录);
   说(`# ${件名} · 撤销 ${撤销批}${只看 ? "（只比对，不写）" : ""} · 北京 ${北京(现在)}`);
   // 批号要连续（b0001 … bN）：缺一个 = 回滚文件丢了，那一批撤不掉
   const 批号们 = 文件们.map((f) => Number(f.slice(1, 5))).sort((a, b) => a - b);
   const 缺批 = 批号们.length ? Array.from({ length: 批号们[批号们.length - 1] }, (_, i) => i + 1).filter((n) => !批号们.includes(n)) : [];
-  let 还原 = 0, 跳过 = 0, 总 = 0, 本未写 = 0;
+  let 还原 = 0, 跳过 = 0, 总 = 0, 本未写 = 0, 现无 = 0;
+  const 跳明细: { 客户: string; 现: string }[] = [];
   const 查 = db.prepare('SELECT "userId" v FROM "CustomerCreator" WHERE "customerId" = ?');
   const 删 = db.prepare('DELETE FROM "CustomerCreator" WHERE "customerId" = ? AND "userId" = ?');
   for (const f of 文件们) {
     const 行们 = 回滚行(path.join(目录, f));
     if (!只看) db.exec("BEGIN IMMEDIATE");
     try {
-      let 本还原 = 0, 本跳 = 0;
+      let 本还原 = 0, 本跳 = 0, 本无 = 0;
       for (const x of 行们) {
         if (被抢.has(x.客户)) { 本未写++; continue; } // 写的时候已经被别人先补，不是我们写的
         总++;
         const 现 = (查.get(x.客户) as { v: string } | undefined)?.v;
-        if (现 !== x.新) { 本跳++; continue; }
+        if (现 === undefined) { 本无++; continue; } // 现在没有创建人（已撤过、该批没提交、客户被彻底删除）：不用撤，不算剩余
+        if (现 !== x.新) { 本跳++; 跳明细.push({ 客户: x.客户, 现 }); continue; }
         if (!只看) {
           const r = 删.run(x.客户, x.新) as { changes: number | bigint };
           if (Number(r.changes) !== 1) throw new Error(`客户 ${x.客户} 还原不了`);
@@ -191,8 +202,8 @@ if (撤销批) {
         本还原++;
       }
       if (!只看) db.exec("COMMIT");
-      还原 += 本还原; 跳过 += 本跳;
-      说(`${f}\t${只看 ? "可还原" : "已还原"} ${本还原}\t写后被改、跳过 ${本跳}`);
+      还原 += 本还原; 跳过 += 本跳; 现无 += 本无;
+      说(`${f}\t${只看 ? "可还原" : "已还原"} ${本还原}\t写后被改、跳过 ${本跳}\t现在没有创建人、不用撤 ${本无}`);
     } catch (e) {
       if (!只看) { try { db.exec("ROLLBACK"); } catch { /* 已回滚 */ } }
       停(`${f} 出错，该批已回滚：${(e as Error).message}`);
@@ -200,11 +211,12 @@ if (撤销批) {
   }
   // 账号：只删本批新建、且已经没有任何引用的
   const 账号文件 = path.join(目录, "accounts.jsonl");
-  let 删号 = 0, 留号 = 0;
+  let 删号 = 0, 留号 = 0, 号已无 = 0;
   if (existsSync(账号文件)) {
     const 号们 = readFileSync(账号文件, "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l) as { id: string; 新建: boolean });
     if (!只看) db.exec("PRAGMA foreign_keys = ON");
     for (const a of 号们.filter((x) => x.新建)) {
+      if (!一('SELECT 1 n FROM "User" WHERE id = ?', a.id)) { 号已无++; continue; } // 账号已不在（撤过了）：不算留号
       const 引用 = Number(一('SELECT count(*) n FROM "CustomerCreator" WHERE "userId" = ?', a.id)?.n ?? 0)
         + Number(一('SELECT count(*) n FROM "Project" WHERE "creatorId" = ? OR "ownerId" = ?', a.id, a.id)?.n ?? 0)
         + Number(一('SELECT count(*) n FROM "Customer" WHERE "salesOwnerId" = ?', a.id)?.n ?? 0);
@@ -223,7 +235,17 @@ if (撤销批) {
       } catch { try { db.exec("ROLLBACK"); } catch { /* */ } 留号++; }
     }
   }
-  说(`汇总：回挂 ${总} 行（另有 ${本未写} 行写的时候已被别人先补，不是我们写的、不算）；${只看 ? "可还原" : "已还原"} ${还原}；写后被改、跳过 ${跳过}；本批新建账号 ${只看 ? "可删" : "已删"} ${删号}、因仍有引用或不符留着 ${留号}`);
+  说(`汇总：回挂 ${总} 行（另有 ${本未写} 行写的时候已被别人先补，不是我们写的、不算）；${只看 ? "可还原" : "已还原"} ${还原}；写后被改、跳过 ${跳过}；现在没有创建人、不用撤 ${现无}；本批新建账号 ${只看 ? "可删" : "已删"} ${删号}、已经不在 ${号已无}、因仍有引用或不符留着 ${留号}`);
+  // 跳过的写成文件（客户 id、现值），放回滚目录
+  if (跳过 > 0) {
+    const 跳文件 = path.join(目录, "撤销跳过.jsonl");
+    if (!只看) {
+      const fd = openSync(跳文件, "w", 0o600);
+      writeSync(fd, 跳明细.map((x) => JSON.stringify(x)).join("\n") + "\n");
+      fsyncSync(fd); closeSync(fd);
+    }
+    说(`撤销跳过 ${跳过} 条（现值是另一个人）${只看 ? "（只比对，没写文件；去掉 --只看 会写到）" : "，清单（客户 id、现值）："}${只看 ? "" : 跳文件}`);
+  }
   // 退出码：任何一件没撤干净都非 0，并写明剩几条
   const 总文件 = path.join(目录, "summary.json");
   const 写入总数 = existsSync(总文件) ? (JSON.parse(readFileSync(总文件, "utf8")) as { 写入总数: number }).写入总数 : null;
@@ -336,15 +358,27 @@ if (写) {
   const 被抢文件 = path.join(根, "skipped.jsonl");
   const 备份 = path.join(备份目录 as string, `${批次}-写前.db`);
   // 续写：先读出已写的（账号新建数、已挂条数、回滚批文件序号），再核 已写 + 剩余 = 总数。这一段只读，不动任何文件：全部核完才作废旧文件
-  let 已有新建账号 = 0, 已挂前 = 0, 下批号 = 1;
+  let 已有新建账号 = 0, 已挂前 = 0, 下批号 = 1, 丢过旧号 = false;
   const 旧账号行: { id: string; 新建: boolean }[] = [];
   const 要作废: string[] = [];
   if (续写批) {
     if (!existsSync(根) || !existsSync(快照文件) || !existsSync(备份)) 停(`续写要有原来的回滚目录和写前备份：${根}、${备份}`);
-    const 标 = 读快照(快照文件).库标识;
-    if (标 === undefined) 停("快照里没有库标识，不能续写（不确定是不是同一个库）");
-    if (标 !== 库标识()) 停("快照里记的库标识和这个库对不上（指错库了？），一行不写");
-    if (existsSync(账号文件)) for (const l of readFileSync(账号文件, "utf8").split("\n").filter(Boolean)) { const x = JSON.parse(l) as { id: string; 新建: boolean }; 旧账号行.push(x); if (x.新建) 已有新建账号++; }
+    认库(根, "续写");
+    // 账号数按库里实际存在的算（建账号时进程被强杀：账号文件已写、账号没建成，不能把文件里的行当已建）
+    let 文件里新建 = 0;
+    if (existsSync(账号文件)) {
+      for (const l of readFileSync(账号文件, "utf8").split("\n").filter(Boolean)) {
+        const x = JSON.parse(l) as { id: string; 新建: boolean };
+        if (x.新建) {
+          文件里新建++;
+          if (!一('SELECT 1 n FROM "User" WHERE id = ?', x.id)) continue; // 库里没有：不算已建，也不留在新账号文件里
+          已有新建账号++;
+        }
+        旧账号行.push(x);
+      }
+    }
+    if (文件里新建 !== 已有新建账号) 丢过旧号 = true;
+    if (丢过旧号) 说(`提示：账号文件里记了 ${文件里新建} 个新建账号，库里实际只有 ${已有新建账号} 个，按实际 ${已有新建账号} 个算（缺的会按本次计划重新建）`);
     const 查挂 = db.prepare('SELECT "userId" v FROM "CustomerCreator" WHERE "customerId" = ?');
     const 旧被抢 = 读被抢(根);
     for (const f of 批文件们(根)) {
@@ -357,7 +391,7 @@ if (写) {
   }
   const 总账号 = 已有新建账号 + P.新账号.size, 总挂 = 已挂前 + P.回挂.length;
   if (String(总账号) !== 取("--expect-accounts") || String(总挂) !== 取("--expect-attach")) {
-    停(`--expect（新建账号 ${取("--expect-accounts")} / 回挂 ${取("--expect-attach")}）和算出来的（新建账号 ${总账号}${续写批 ? `，其中已建 ${已有新建账号}` : ""} / 回挂 ${总挂}${续写批 ? `，其中已挂 ${已挂前}` : ""}）不一致（空跑之后库又变了？）一行不写`);
+    停(`--expect（新建账号 ${取("--expect-accounts")} / 回挂 ${取("--expect-attach")}）和算出来的（新建账号 ${总账号}${续写批 ? `，其中已建 ${已有新建账号}` : ""} / 回挂 ${总挂}${续写批 ? `，其中已挂 ${已挂前}` : ""}）不一致（空跑之后库又变了？）一行不写。${续写批 ? "" : "要是上次写到一半被中断：用上次打印的批次号加 --续写 <批次号>；上次提示「建账号那一笔没提交、什么都没写」的才是不带 --续写 重跑"}`);
   }
   if (P.同名真人.length > 0) 停(`有 ${P.同名真人.length} 条创建人姓名对上库里已有的真人账号，要先定口径，一行不写`);
   // 核都过了，才动文件：作废的回滚文件改名留着（不删），排查时还能看
@@ -372,7 +406,7 @@ if (写) {
     db.exec(`VACUUM INTO '${备份.replace(/'/g, "''")}'`);
     说(`写前备份：${备份}`);
     const fd = openSync(快照文件, "w", 0o600);
-    writeSync(fd, JSON.stringify({ 批次, 北京: 北京(现在), 摘要: 前, 库标识: 库标识() }));
+    writeSync(fd, JSON.stringify({ 批次, 北京: 北京(现在), 摘要: 前 }));
     fsyncSync(fd); closeSync(fd);
   } else {
     前 = 读快照(快照文件).摘要;
@@ -385,7 +419,7 @@ if (写) {
   };
   // 1 账号
   const 号们 = [...P.新账号.values()];
-  if (号们.length > 0 || !续写批) {
+  if (号们.length > 0 || !续写批 || 丢过旧号) {
     const 新行 = [...号们.map((a) => ({ id: a.id, 新建: true })), ...[...P.复用.values()].filter((id) => !旧账号行.some((x) => x.id === id)).map((id) => ({ id, 新建: false }))];
     const fd = openSync(账号文件, "w", 0o600);
     writeSync(fd, [...旧账号行, ...新行].map((x) => JSON.stringify(x)).join("\n") + "\n");
@@ -464,12 +498,14 @@ if (写) {
   const 后 = 整表摘要();
   const 全被抢 = 读被抢(根);
   const 查现 = db.prepare('SELECT "userId" v FROM "CustomerCreator" WHERE "customerId" = ?');
-  let 对 = 0, 先补 = 0, 不对 = 0;
+  let 对 = 0, 先补 = 0, 不对 = 0, 没了 = 0;
+  const 客户在 = db.prepare('SELECT 1 n FROM "Customer" WHERE id = ? AND "deletedAt" IS NULL');
   for (const f of 批文件们(根)) {
     for (const x of 回滚行(path.join(根, f))) {
       const 现 = (查现.get(x.客户) as { v: string } | undefined)?.v;
       if (现 === x.新) 对++;
       else if (全被抢.has(x.客户)) 先补++;
+      else if (!客户在.get(x.客户)) 没了++; // 客户被合并或彻底删除了：不是写错，单列
       else 不对++;
     }
   }
@@ -481,10 +517,10 @@ if (写) {
   }).length;
   const 核问题: string[] = [];
   if (不对 > 0) 核问题.push(`回滚文件里有 ${不对} 条客户的创建人不是预期账号（也不是被别人先补的）`);
-  if (对 !== 已挂前 + 已挂) 核问题.push(`逐条核对对上 ${对} 条，应是 ${已挂前 + 已挂} 条`);
+  if (对 + 没了 < 已挂前 + 已挂) 核问题.push(`逐条核对对上 ${对} 条（另有客户已不在 ${没了} 条），应是 ${已挂前 + 已挂} 条`);
   if (账号坏 > 0) 核问题.push(`新建账号属性不对 ${账号坏} 个`);
   if (核问题.length) { 说(`写后核不过：${核问题.join("；")}。撤销：--undo ${批次}`); db.close(); process.exit(1); }
-  说(`写后核：User ${前.User.n} → ${后.User.n}；CustomerCreator ${前.CustomerCreator.n} → ${后.CustomerCreator.n}（整表行数只打印，不当失败）；本批回滚文件逐条核对 ${对 + 先补 + 不对} 条：对 ${对}、被别人先补 ${先补}、不对 ${不对}；本批新建账号 ${本批账号.length} 个属性全对（停用、密码串、无 EntMember）`);
+  说(`写后核：User ${前.User.n} → ${后.User.n}；CustomerCreator ${前.CustomerCreator.n} → ${后.CustomerCreator.n}（整表行数只打印，不当失败）；本批回滚文件逐条核对 ${对 + 先补 + 没了 + 不对} 条：对 ${对}、被别人先补 ${先补}、不对 ${不对}；另有客户被合并或彻底删除 ${没了} 条（不是写错，不用撤销整批）；本批新建账号 ${本批账号.length} 个属性全对（停用、密码串、无 EntMember）`);
   P = 算计划(); // 写完再算：应是 0 回挂
   if (P.回挂.length > 0 || 全被抢.size > 0) {
     说(`写完重算：还有可回挂 ${P.回挂.length}；被别人先补而没写 ${全被抢.size}。这两项应都是 0，不是 0 请先看明细再决定（退出码 ${P.回挂.length > 0 ? 3 : 4}）`);

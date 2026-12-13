@@ -15,6 +15,7 @@
  * 手机号：CRM 的账号没有手机号这一格，没法按它认。
  */
 import { prisma } from "@/lib/prisma";
+import { 非历史创建人账号 } from "@/lib/pool";
 import { recordAudit } from "@/lib/audit";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { multiTenant } from "@/lib/tenant/context";
@@ -134,7 +135,8 @@ export async function 认飞书用户(身份: 飞书身份): Promise<{ id: strin
   });
   if (同名.length === 0) {
     // 同名的号有，但停用了：说清是停用，而不是「没对上」
-    const 停用 = await prisma.user.count({ where: { name: 身份.name, active: false } });
+    // 历史创建人账号（原表标离职的创建人，E-1186 / E-1194）不是同事，不算「同名的号停用了」
+    const 停用 = await prisma.user.count({ where: { name: 身份.name, active: false, ...非历史创建人账号 } });
     throw new 飞书登录出错(停用 ? "inactive" : "nomatch");
   }
   if (同名.length > 1) throw new 飞书登录出错("dup");

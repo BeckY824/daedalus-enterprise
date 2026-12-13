@@ -178,6 +178,11 @@ describe("写 → 核 → 撤 → 整表摘要还原", () => {
     expect(撤.out).toContain("CustomerCreator 写前 1 行 → 现 2 行，不一致");
     expect(撤.out).toContain("只提示，不当失败");
     expect(数(`SELECT count(*) n FROM CustomerCreator WHERE customerId = 'c1' AND userId = 'ulz'`)).toBe(1);
+    // 跳过的写成文件（客户 id、现值），打印路径和条数
+    const 跳文件 = path.join(回滚, 批次(r.out), "撤销跳过.jsonl");
+    expect(撤.out).toContain("撤销跳过 1 条");
+    expect(撤.out).toContain(跳文件);
+    expect(readFileSync(跳文件, "utf8").trim().split("\n").map((l) => JSON.parse(l))).toEqual([{ 客户: "c1", 现: "ulz" }]);
   });
 });
 
@@ -270,25 +275,25 @@ describe("审后补的几条（写后核只核本批、续写不先动文件、�
     expect(回滚文件们(批).filter((f) => f.startsWith("b0002.jsonl.作废-")).length).toBe(1);
     expect(回滚文件们(批).filter((f) => /^b\d+\.jsonl$/.test(f)).length).toBe(2);
   });
-  it("续写指错库：快照里的库标识对不上就停，一行不写、文件不动", () => {
-    const 批 = 先炸一批();
+  it("续写 / 撤销指错库（库里没有本批的账号、也没有本批的日志）：停，一行不写、文件不动", () => {
     const 另 = path.join(目录, `other-${序}.db`);
-    装(`DROP TRIGGER 炸; VACUUM INTO '${另}'`);
-    const db = new DatabaseSync(另);
-    db.exec(`PRAGMA foreign_keys = OFF; UPDATE "User" SET id = 'ulz9' WHERE id = 'ulz'`);
-    db.close();
+    装(`VACUUM INTO '${另}'`); // 写之前的样子：没有本批任何痕迹
+    const 批 = 先炸一批();
+    装(`DROP TRIGGER 炸`);
     const 参 = 写参(2, 4, ["--续写", 批, "--批大小", "2"]);
     参[0] = 另;
     const 前 = 摘(另);
     const r = 跑(参, true);
     expect(r.code).toBe(1);
-    expect(r.out).toContain("库标识");
+    expect(r.out).toContain("这一批在这个库里什么都没写");
+    expect(r.out).toContain("不带 --续写 重跑");
     expect(摘(另)).toBe(前);
     expect(回滚文件们(批).filter((f) => f.includes("作废"))).toEqual([]);
     // 撤销也一样
     const 撤 = 跑([另, "--undo", 批, "--回滚目录", 回滚, ...必带], true);
     expect(撤.code).toBe(1);
-    expect(撤.out).toContain("库标识");
+    expect(撤.out).toContain("这一批在这个库里什么都没写");
+    expect(摘(另)).toBe(前);
   });
   it("回滚文件缺失：撤销退出码非 0，写明批号不连续、少几条、还剩几条", () => {
     const r = 跑(写参(2, 4, ["--批大小", "2"]), true);
@@ -329,5 +334,119 @@ describe("审后补的几条（写后核只核本批、续写不先动文件、�
     const 再 = 跑(写参(2, 4), true);
     expect(再.code, 再.out).toBe(0);
     expect(数(`SELECT count(*) n FROM CustomerCreator`)).toBe(5);
+  });
+});
+
+describe("E-1194 第二轮小修（认库看本批痕迹、撤销口径、强杀、写后核单列）", () => {
+  const 装 = (sql: string) => { const db = new DatabaseSync(库); db.exec(sql); db.close(); };
+  const 先炸 = () => {
+    装(`CREATE TRIGGER 炸 BEFORE INSERT ON CustomerCreator WHEN NEW.customerId = 'c5' BEGIN SELECT RAISE(ABORT, 'boom'); END;`);
+    const 前 = 跑(写参(2, 4, ["--批大小", "2"]), true);
+    expect(前.code).toBe(1);
+    return 前.out.match(/--undo (e1186-[0-9a-z-]+)/)?.[1] as string;
+  };
+  const 撤参 = (批: string) => [库, "--undo", 批, "--回滚目录", 回滚, ...必带];
+  const 各批 = (批: string) => readdirSync(path.join(回滚, 批));
+
+  it("彻底删掉最早一位客户后撤销：不误停，那位算「现在没有创建人」，退出码 0", () => {
+    const r = 跑(写参(2, 4), true);
+    expect(r.code, r.out).toBe(0);
+    装(`DELETE FROM Customer WHERE id = 'c1'`); // 最早建的客户，CustomerCreator 随之级联删
+    const 撤 = 跑(撤参(批次(r.out)), true);
+    expect(撤.code, 撤.out).toBe(0);
+    expect(撤.out).toContain("现在没有创建人、不用撤 1");
+    expect(撤.out).not.toContain("还剩");
+    expect(数(`SELECT count(*) n FROM "User" WHERE email LIKE 'former-%'`)).toBe(0);
+  });
+  it("彻底删掉最早一位客户后续写：不误停，能补完", () => {
+    const 批 = 先炸();
+    装(`DROP TRIGGER 炸; DELETE FROM Customer WHERE id = 'c1'`);
+    // 总挂：已挂 1（c2）+ 还剩 2（c3、c5）= 3
+    const 续 = 跑(写参(2, 3, ["--续写", 批, "--批大小", "2"]), true);
+    expect(续.code, 续.out).toBe(0);
+    expect(续.out).not.toContain("写后核不过");
+    expect(数(`SELECT count(*) n FROM CustomerCreator`)).toBe(4); // 原有 c8 + c2 + c3 + c5
+  });
+  it("第二批出错后撤销：该批没写进去的行算「现在没有创建人」，退出码 0，账号删掉", () => {
+    const 批 = 先炸();
+    装(`DROP TRIGGER 炸`);
+    const 撤 = 跑(撤参(批), true);
+    expect(撤.code, 撤.out).toBe(0);
+    expect(撤.out).toContain("现在没有创建人、不用撤 2");
+    expect(撤.out).not.toContain("还剩");
+    expect(数(`SELECT count(*) n FROM CustomerCreator`)).toBe(1);
+    expect(数(`SELECT count(*) n FROM "User" WHERE email LIKE 'former-%'`)).toBe(0);
+  });
+  it("撤完再撤一次：退出码 0，账号已不在不算留号", () => {
+    const r = 跑(写参(2, 4), true);
+    expect(r.code, r.out).toBe(0);
+    expect((跑(撤参(批次(r.out)), true)).code).toBe(0);
+    const 再 = 跑(撤参(批次(r.out)), true);
+    expect(再.code, 再.out).toBe(0);
+    expect(再.out).toContain("现在没有创建人、不用撤 4");
+    expect(再.out).toContain("已经不在 2、因仍有引用或不符留着 0");
+  });
+  it("撤销中途断了再跑：第二次退出码 0", () => {
+    const r = 跑(写参(2, 4, ["--批大小", "2"]), true);
+    expect(r.code, r.out).toBe(0);
+    // 撤销从最后一批倒着来：b0002 先撤掉，b0001 里 c1 被触发器拦住 → 中途停
+    装(`CREATE TRIGGER 断 BEFORE DELETE ON CustomerCreator WHEN OLD.customerId = 'c1' BEGIN SELECT RAISE(ABORT, 'boom'); END;`);
+    const 断 = 跑(撤参(批次(r.out)), true);
+    expect(断.code).toBe(1);
+    expect(数(`SELECT count(*) n FROM CustomerCreator`)).toBe(3); // c8 + b0001 的两条
+    装(`DROP TRIGGER 断`);
+    const 再 = 跑(撤参(批次(r.out)), true);
+    expect(再.code, 再.out).toBe(0);
+    expect(数(`SELECT count(*) n FROM CustomerCreator`)).toBe(1);
+    expect(数(`SELECT count(*) n FROM "User" WHERE email LIKE 'former-%'`)).toBe(0);
+  });
+  it("现值是另一个人才算跳过：另一位的现值写进跳过文件", () => {
+    const r = 跑(写参(2, 4), true);
+    装(`DELETE FROM CustomerCreator WHERE customerId = 'c2'; UPDATE CustomerCreator SET userId = 'ulz' WHERE customerId = 'c3'`);
+    const 撤 = 跑(撤参(批次(r.out)), true);
+    expect(撤.code).toBe(1);
+    expect(撤.out).toContain("写后被改、跳过 1");
+    expect(撤.out).toContain("现在没有创建人、不用撤 1");
+    expect(撤.out).toContain("还剩 1 条没撤掉");
+    expect(readFileSync(path.join(回滚, 批次(r.out), "撤销跳过.jsonl"), "utf8").trim()).toBe(JSON.stringify({ 客户: "c3", 现: "ulz" }));
+  });
+  it("建账号时进程被强杀（账号文件已写、账号没建成）：续写停，写明什么都没写、不带 --续写 重跑", () => {
+    装(`CREATE TRIGGER 炸号 BEFORE INSERT ON "User" WHEN NEW.name = '赵一' BEGIN SELECT RAISE(ABORT, 'boom'); END;`);
+    const r = 跑(写参(2, 4), true);
+    expect(r.code).toBe(1);
+    const 批 = 批次(r.out);
+    expect(existsSync(path.join(回滚, 批, "accounts.jsonl"))).toBe(true);
+    装(`DROP TRIGGER 炸号`);
+    const 前 = 摘(库);
+    const 续 = 跑(写参(2, 4, ["--续写", 批]), true);
+    expect(续.code).toBe(1);
+    expect(续.out).toContain("这一批在这个库里什么都没写");
+    expect(续.out).toContain("不带 --续写 重跑");
+    expect(摘(库)).toBe(前);
+  });
+  it("续写时账号文件里记的新建账号库里没有：账号数按库里实际的算，提示写明", () => {
+    const 批 = 先炸();
+    装(`DROP TRIGGER 炸`);
+    const 文件 = path.join(回滚, 批, "accounts.jsonl");
+    writeFileSync(文件, readFileSync(文件, "utf8") + JSON.stringify({ id: "formerghost0000000000000000", 新建: true }) + "\n");
+    const 续 = 跑(写参(2, 4, ["--续写", 批, "--批大小", "2"]), true);
+    expect(续.code, 续.out).toBe(0);
+    expect(续.out).toContain("账号文件里记了 3 个新建账号，库里实际只有 2 个");
+    expect(readFileSync(文件, "utf8")).not.toContain("formerghost");
+  });
+  it("没带 --续写 重跑但上次其实已建了账号：不一致提示里写清用 --续写 <批次号>", () => {
+    先炸();
+    const 错 = 跑(写参(2, 4), true);
+    expect(错.code).toBe(1);
+    expect(错.out).toContain("不一致");
+    expect(错.out).toContain("加 --续写 <批次号>");
+  });
+  it("写后核：写的过程中客户被彻底删除，单列「客户被合并或彻底删除」，不当失败、不引向撤销整批", () => {
+    装(`CREATE TRIGGER 删了 AFTER INSERT ON CustomerCreator WHEN NEW.customerId = 'c5' BEGIN DELETE FROM Customer WHERE id = 'c1'; END;`);
+    const r = 跑(写参(2, 4), true);
+    expect(r.code, r.out).toBe(0);
+    expect(r.out).toContain("另有客户被合并或彻底删除 1 条（不是写错，不用撤销整批）");
+    expect(r.out).toContain("不对 0");
+    expect(r.out).not.toContain("写后核不过");
   });
 });
