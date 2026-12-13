@@ -174,7 +174,7 @@ it("面板建队列时带账号和本机暂存；草稿条续传走同一队列 
   expect(草稿条).toContain("有 {g.段数} 段没传完");
   expect(草稿条).toContain('data-testid="crec-local-resume"');
   expect(草稿条).toContain('data-testid="crec-local-drop"');
-  expect(草稿条).toMatch(/q\.放\(x\.段, x\.片, x\.数据\)/);
+  expect(草稿条).toMatch(/q\.放\(x\.段, x\.片, x\.数据, \{ 项目: x\.项目, 存入于: x\.存入于 \}\)/); // 带原项目和存入时刻（f071-fix 另有用例）
 });
 
 it("开关关时（已暂停）：草稿行只有保存已传的 / 删掉，没有接着传、提交、补段", () => {
@@ -305,7 +305,7 @@ it("写入失败（配额满）叫一次「存不下」，仍照常传；面板�
   expect(面板).toContain("这台设备存不下暂存");
   expect(面板).not.toMatch(/ptt-nostash[^\n]*title=/);
   expect(草稿条).toContain("草稿保留天 * 24 * 60 * 60 * 1000");
-  expect(草稿条).toContain('r.status === 404 && r.体.error === "找不到这条录音"');
+  expect(readFileSync("src/components/CoachRecorder/stash-sweep.ts", "utf8")).toContain('r.status === 404 && 体.error === "找不到这条录音"'); // 查服务端状态已抽到 stash-sweep.ts
 });
 
 // ---- 1213A 重上追加：换人登录 / 手机切后台回来 / 存不下说明 ----

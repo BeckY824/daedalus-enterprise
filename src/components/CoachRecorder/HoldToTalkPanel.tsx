@@ -23,6 +23,7 @@ import type { 录音给界面 } from "@/lib/enterprise/coach-rec-db";
 import { 复制文字 } from "@/lib/clipboard";
 import { 按住上限毫秒, 点按上限毫秒, 最短录音毫秒, 录音每片毫秒, 片上限字节, type 打断原因 } from "@/lib/enterprise/coach-rec";
 import { 建浏览器片存储 } from "./chunk-store";
+import { 占录音锁 } from "./rec-lock";
 import { 建片队列, 慢话, 丢段怎么办, type 片队列, type 队列状态 } from "./uploader";
 import { 能网页录, 麦克风权限, 开麦, 开麦错话, 开录, 网页录每秒字节, type 网页录音 } from "./web-recorder";
 import { 在飞书里, 准备飞书录音, 飞书录每秒字节, type 飞书录音器 } from "./feishu-recorder";
@@ -93,6 +94,8 @@ export function HoldToTalkPanel({ projectId, 项目名, 续, 关, 改传文件, 
   /** 传完（finish）没成：留着这一条的参数，面板给「重试保存」（重试同一 finish，不重新上传） */
   const [存失败, set存失败] = useState<{ id: string; 体: unknown; 合计: number; 打断?: 打断原因; 式: 录法式; 上限: number } | null>(null);
   const 这次 = useRef<一次 | null>(null);
+  /** 这条录音的 Web Lock（录完 / 取消 / 面板关了放掉） */
+  const 放锁 = useRef<(() => void) | null>(null);
   const 按着 = useRef(false);
   const 按钮 = useRef<HTMLButtonElement>(null);
   const 面板 = useRef<HTMLDivElement>(null);
@@ -197,7 +200,10 @@ export function HoldToTalkPanel({ projectId, 项目名, 续, 关, 改传文件, 
       // 补段（前面已有拼好的段）传片被拒（格式不一样、超大小）：丢掉这段、退回待提交，不让整条停在上传中（7 天后连前面的段一起删，PR3 二审）
       if (x.段 > 1) {
         const d = await 调(`/api/coach-rec/${id}/drop`).catch(() => null);
-        if (d?.ok) set录((d.体.录音 as 录音给界面 | null) ?? null);
+        if (d?.ok) {
+          set录((d.体.录音 as 录音给界面 | null) ?? null);
+          x.队列.清暂存(); // 这段已丢掉：它留在本机的片也不要了（别让草稿条又提示「接着传」）
+        }
         set阶("空");
         // 录音的说法（跟进 11-22）：先说这段没传上、前面的还在，原因放括号里（「这一段……」开头的去掉重复的「这一段」）
         set提示({ 话: `这一段录音没传上，前面录的还在（${错.replace(/^这一段/, "")}）`, 坏: true });
@@ -260,6 +266,7 @@ export function HoldToTalkPanel({ projectId, 项目名, 续, 关, 改传文件, 
     if (式 === "按住" && !按着.current) { for (const t of 流?.getTracks() ?? []) t.stop(); set阶("空"); return; }
     const 段 = (录?.段数 ?? 0) + 1;
     const 每秒字节 = fs ? 飞书录每秒字节 : 网页录每秒字节;
+    set存不下(false); // 新的一段开始：上一段的「存不下」提示复位，这一段再存不下才再出
     const 暂存库 = 账号 ? 建浏览器片存储() : null;
     if (账号 && !暂存库) set存不下(true); // 隐私模式 / 旧浏览器：根本没有 IndexedDB
     const 队列 = 建片队列({ 每秒字节, 变了: set队, 账号, 项目: projectId, 存储: 暂存库, 存不下: () => set存不下(true) });
@@ -275,6 +282,12 @@ export function HoldToTalkPanel({ projectId, 项目名, 续, 关, 改传文件, 
       }
       const x = r.体.录音 as 录音给界面;
       队列.给编号(x.id);
+      // 占住这条录音的 Web Lock：另一个窗口点「接着传 / 保存已传的」时认得出这里正在录
+      void 占录音锁(x.id).then((放) => {
+        if (!这次.current) { 放(); return; } // 等锁的时候这段已经取消 / 收尾完了：不留着
+        放锁.current?.();
+        放锁.current = 放;
+      });
       return x.id;
     })();
     const x: 一次 = { 录法: fs ? "飞书" : "网页", 队列, 每秒字节, 编号, 段, 起: Date.now(), 结束中: false };
@@ -308,6 +321,8 @@ export function HoldToTalkPanel({ projectId, 项目名, 续, 关, 改传文件, 
     }
   }, [阶, 还能, 上限, 前面, 录, 式, 定的来源, projectId, 收尾, 账号, router]);
 
+  useEffect(() => { if (阶 === "空") { 放锁.current?.(); 放锁.current = null; } }, [阶]);
+  useEffect(() => () => { 放锁.current?.(); 放锁.current = null; }, []);
   useEffect(() => { 音量条.current?.style.setProperty("transform", `scaleX(${Math.max(0.05, 音量)})`); });
 
   // 计时、倒数、到上限自动当松手

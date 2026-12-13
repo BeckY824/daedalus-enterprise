@@ -8,7 +8,7 @@
  * 只在浏览器里用；网络用 fetch（测试里换成假的）
  */
 import { 登记忙 } from "@/lib/swap-guard";
-import type { 片存储 } from "./chunk-store";
+import { 划掉存不下, 记存不下, type 片存储 } from "./chunk-store";
 
 export type 队列状态 = {
   /** 还没传上去的字节 */
@@ -32,11 +32,14 @@ export type 队列状态 = {
 export type 片队列 = {
   /** 录音编号到了（开始 / 接着录接口回来） */
   给编号: (id: string) => void;
-  放: (段: number, 片: number, 数据: Blob) => void;
+  /** 原：接着传时带上这片原来的项目和存入时刻，重新写进暂存时不冲掉（到期清理按原存入时刻算） */
+  放: (段: number, 片: number, 数据: Blob, 原?: { 项目?: string; 存入于?: number }) => void;
   /** 等全部传上去：传完 true；超时（还在重试）false；出错 false */
   等传完: (最多毫秒: number) => Promise<boolean>;
   /** 不传了（取消、放弃）：没传的扔掉 */
   停: (保留暂存?: boolean) => void;
+  /** 清掉这条录音在本机的暂存（补段被拒、drop 成功后用） */
+  清暂存: () => void;
   状态: () => 队列状态;
 };
 
@@ -61,8 +64,15 @@ export function 建片队列(opt: { 每秒字节: number; 变了?: (s: 队列状
   const 取 = opt.取 ?? ((...a: Parameters<typeof fetch>) => fetch(...a));
   const 存储 = opt.账号 ? (opt.存储 ?? null) : null;
   const 钟 = opt.钟 ?? (() => Date.now());
-  const 暂存 = (x: { 段: number; 片: number; 数据: Blob }) => { if (存储 && id) void 存储.存({ 账号: opt.账号!, 录音: id, 段: x.段, 片: x.片, 项目: opt.项目, 存入于: 钟() }, x.数据).catch(() => { try { opt.存不下?.(); } catch { /* 提示失败不影响传 */ } }); };
-  const 删存 = (x: { 段: number; 片: number }) => { if (存储 && id) void 存储.删({ 账号: opt.账号!, 录音: id, 段: x.段, 片: x.片 }).catch(() => {}); };
+  const 暂存 = (x: { 段: number; 片: number; 数据: Blob; 原?: { 项目?: string; 存入于?: number } }) => {
+    if (!存储 || !id) return;
+    const 录音 = id;
+    void 存储.存({ 账号: opt.账号!, 录音, 段: x.段, 片: x.片, 项目: x.原?.项目 ?? opt.项目, 存入于: x.原?.存入于 ?? 钟() }, x.数据).catch(() => {
+      记存不下(opt.账号!, 录音, x.段, x.片); // 这片没存上：页面再被杀就只能靠这个记号提醒「最后一小段没存上」
+      try { opt.存不下?.(); } catch { /* 提示失败不影响传 */ }
+    });
+  };
+  const 删存 = (x: { 段: number; 片: number }) => { if (存储 && id) { 划掉存不下(opt.账号!, id, x.段, x.片); void 存储.删({ 账号: opt.账号!, 录音: id, 段: x.段, 片: x.片 }).catch(() => {}); } };
   const 清存 = () => { if (存储 && id) void 存储.清录音(opt.账号!, id).catch(() => {}); };
   const 慢线 = opt.每秒字节 * (opt.慢线秒 ?? 20);
   let id: string | null = null;
@@ -73,7 +83,7 @@ export function 建片队列(opt: { 每秒字节: number; 变了?: (s: 队列状
   let 待登录 = false;
   let 已传片 = 0;
   let 醒: (() => void) | null = null;
-  const 排: { 段: number; 片: number; 数据: Blob }[] = [];
+  const 排: { 段: number; 片: number; 数据: Blob; 原?: { 项目?: string; 存入于?: number } }[] = [];
   const 样本: { 字节: number; 毫秒: number }[] = [];
   const 等着的: (() => void)[] = [];
 
@@ -133,7 +143,7 @@ export function 建片队列(opt: { 每秒字节: number; 变了?: (s: 队列状
           if (r && r.status !== 408 && r.status !== 429 && r.status < 500) {
             const 体 = (await r.json().catch(() => ({}))) as { error?: unknown };
             错 = typeof 体.error === "string" ? 体.error : "没传上去";
-            if (r.status !== 409 && r.status !== 404) 清存(); // 409「正在合成」只是这会儿不收、404 可能是换了人登录（别人的录音也答「找不到」），都不清、片留在原账号名下（草稿条会按服务端状态清真正没了的）；其余服务器明说不行：这些片再传也不会收，别留着让下次打开又提示续传
+            if (r.status !== 409 && r.status !== 404 && r.status !== 403) 清存(); // 409「正在合成」只是这会儿不收、404 可能是换了人登录（别人的录音也答「找不到」）、403 是切换视图（系统管理员借别人视角）：都只是这会儿不让传，不清、片留在原账号名下（草稿条会按服务端状态清真正没了的）；其余服务器明说不行：这些片再传也不会收，别留着让下次打开又提示续传
             重试中 = false;
             报();
             return;
@@ -163,9 +173,9 @@ export function 建片队列(opt: { 每秒字节: number; 变了?: (s: 队列状
 
   return {
     给编号(x) { id = x; for (const y of 排) 暂存(y); void 跑(); },
-    放(段, 片, 数据) {
+    放(段, 片, 数据, 原) {
       if (停了 || 数据.size === 0) return;
-      const y = { 段, 片, 数据 };
+      const y = { 段, 片, 数据, ...(原 ? { 原 } : {}) };
       排.push(y);
       暂存(y);
       报();
@@ -181,6 +191,7 @@ export function 建片队列(opt: { 每秒字节: number; 变了?: (s: 队列状
       return !错 && !停了;
     },
     停(保留暂存) { if (!保留暂存) 清存(); 停了 = true; 待登录 = false; 重试中 = false; 排.length = 0; 醒?.(); 叫醒(); 报(); },
+    清暂存: 清存,
     状态,
   };
 }

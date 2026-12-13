@@ -15,6 +15,8 @@ export type 片存储 = {
   列: (账号: string) => Promise<存的片[]>;
   /** 清掉这个账号这条录音的全部片 */
   清录音: (账号: string, 录音: string) => Promise<void>;
+  /** 列出本机全部账号的片（登录后的外壳清到期用；不给 = 不做跨账号清理） */
+  列全部?: () => Promise<存的片[]>;
 };
 
 const 库名 = "crec-chunks";
@@ -29,6 +31,7 @@ export function 建内存片存储(): 片存储 & { 全部: () => 存的片[] } 
     async 删(k) { m.delete(主键(k)); },
     async 列(账号) { return [...m.values()].filter((x) => x.账号 === 账号); },
     async 清录音(账号, 录音) { for (const [key, x] of m) if (x.账号 === 账号 && x.录音 === 录音) m.delete(key); },
+    async 列全部() { return [...m.values()]; },
     全部: () => [...m.values()],
   };
 }
@@ -67,6 +70,7 @@ export function 建浏览器片存储(): 片存储 | null {
     },
     删: (k) => 安静(async (s) => { await 包(s.delete(主键(k))); }, true, undefined),
     列: (账号) => 安静(async (s) => ((await 包(s.index("账号").getAll(账号))) as 存的片[]), false, []),
+    列全部: () => 安静(async (s) => ((await 包(s.getAll())) as 存的片[]), false, []),
     清录音: (账号, 录音) => 安静(async (s) => {
       const 们 = (await 包(s.index("账号").getAll(账号))) as 存的片[];
       for (const x of 们) if (x.录音 === 录音) await 包(s.delete(主键(x)));
@@ -107,4 +111,77 @@ export async function 清死暂存(opt: {
     清了.push(g.录音);
   }
   return 清了;
+}
+
+const 天毫秒 = 24 * 60 * 60 * 1000;
+
+/**
+ * 登录后的外壳每次打开页面最多跑一次（空闲时、失败静默、不挡首屏）：清本机暂存里放过头的片。
+ *   - 存入时刻早于「草稿保留天 + 1 天」：服务端草稿早已过期，留着没用，**不论哪个账号、有没有项目，一律清**（共用电脑上个人不再登录也清得掉）；不发请求
+ *   - 没到期的：只看自己账号的，服务端明确答「不在上传中」才清（查不到 / 失败 / 还在上传中都不清）
+ *   - 旧片（没记存入时刻）不清；本机没有暂存时一个请求也不发
+ * 退出登录不清（片要留着让人再登录接着传）。现在 由调用方传（注入时钟）。回：清掉的 { 账号, 录音 }
+ */
+export async function 清到期暂存(opt: {
+  库: 片存储; 账号: string; 现在: number; 保留毫秒: number;
+  查: (录音: string) => Promise<服务端状态>;
+  /** 面板正在录 / 传时让开（每次动手前问一次） */
+  在录?: () => boolean;
+}): Promise<{ 账号: string; 录音: string }[]> {
+  const 全 = (await opt.库.列全部?.().catch(() => [] as 存的片[])) ?? [];
+  if (!全.length) return [];
+  const 组 = new Map<string, { 账号: string; 录音: string; 们: 存的片[] }>();
+  for (const x of 全) {
+    const k = `${x.账号}\u0000${x.录音}`;
+    const g = 组.get(k) ?? { 账号: x.账号, 录音: x.录音, 们: [] };
+    g.们.push(x);
+    组.set(k, g);
+  }
+  const 线 = opt.现在 - (opt.保留毫秒 + 天毫秒);
+  const 清了: { 账号: string; 录音: string }[] = [];
+  const 清 = async (g: { 账号: string; 录音: string }) => { await opt.库.清录音(g.账号, g.录音).catch(() => {}); 清了.push({ 账号: g.账号, 录音: g.录音 }); };
+  const 没到期且是我的: typeof 清了 = [];
+  for (const g of 组.values()) {
+    const 全有时刻 = g.们.every((x) => typeof x.存入于 === "number");
+    const 存入于 = 全有时刻 ? Math.max(...g.们.map((x) => x.存入于 as number)) : undefined;
+    if (存入于 !== undefined && 存入于 < 线) { if (!opt.在录?.()) await 清(g); continue; }
+    if (g.账号 === opt.账号) 没到期且是我的.push(g);
+  }
+  for (const g of 没到期且是我的) {
+    if (opt.在录?.()) break;
+    let 状: 服务端状态 = "未知";
+    try { 状 = await opt.查(g.录音); } catch { 状 = "未知"; }
+    if (状 === "不在上传中" && !opt.在录?.()) await 清(g);
+  }
+  return 清了;
+}
+
+/**
+ * 「存不下」记号（F-071 补）：暂存写不进去的那一片记在 localStorage（小）；传上去了就划掉。
+ * 页面又被杀、这片没传上去时，记号还在 → 续传完成后提醒「最后一小段没存上」。localStorage 也写不进（本机满了）就没有记号，不报错。
+ */
+type 记号库 = Pick<Storage, "getItem" | "setItem" | "removeItem">;
+const 记号键 = (账号: string, 录音: string) => `crec-nostash:${账号}:${录音}`;
+const 默认记号库 = (): 记号库 | null => { try { return typeof localStorage === "undefined" ? null : localStorage; } catch { return null; } };
+function 读记号(库: 记号库, 账号: string, 录音: string): string[] {
+  try { const v = JSON.parse(库.getItem(记号键(账号, 录音)) ?? "[]"); return Array.isArray(v) ? v.filter((x) => typeof x === "string") : []; } catch { return []; }
+}
+export function 记存不下(账号: string, 录音: string, 段: number, 片: number, 库: 记号库 | null = 默认记号库()): void {
+  if (!库) return;
+  try { const 们 = new Set(读记号(库, 账号, 录音)); 们.add(`${段}/${片}`); 库.setItem(记号键(账号, 录音), JSON.stringify([...们])); } catch { /* 记号也写不下：不做 */ }
+}
+export function 划掉存不下(账号: string, 录音: string, 段: number, 片: number, 库: 记号库 | null = 默认记号库()): void {
+  if (!库) return;
+  try {
+    const 们 = new Set(读记号(库, 账号, 录音));
+    if (!们.delete(`${段}/${片}`)) return;
+    if (们.size) 库.setItem(记号键(账号, 录音), JSON.stringify([...们]));
+    else 库.removeItem(记号键(账号, 录音));
+  } catch { /* 忽略 */ }
+}
+export function 有存不下记号(账号: string, 录音: string, 库: 记号库 | null = 默认记号库()): boolean {
+  return !!库 && 读记号(库, 账号, 录音).length > 0;
+}
+export function 清存不下记号(账号: string, 录音: string, 库: 记号库 | null = 默认记号库()): void {
+  try { 库?.removeItem(记号键(账号, 录音)); } catch { /* 忽略 */ }
 }
