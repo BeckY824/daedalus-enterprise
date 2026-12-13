@@ -3,7 +3,7 @@
  * 只出行、不发：每天 08:00 那一遍三态每日汇总（tri-state-notice.ts 发三态提醒）并进同一条，一人一天一条（M-公海-26）；没有自己的水位和表，
  * 每天按当天的事实现算，同一项目同一档一天只进一行（合并 key 带档，N 只数本档项目）；客户负责人驻场暂缓中的客户不出行（同客户页，判客户负责人而非项目负责人）；清冷（记了挂项目的沟通 / 换节点）后下一天算不出来，自然停。
  * 提醒节奏（E-907 三，M-公海-22）：负责人那一层从「标冷」天起、抄上级那一层从「抄上级」天起、推总管理那一层从「推总管理」天起，各自到档当天提一次，没处理每满 7 天再提（冷命中，夜扫漏跑次日补、同一坎不重复）；
- * 第 210 天起抄上级那一层停发，只剩总管理那一行（设计取舍）。处理（记挂项目的沟通 / 换节点）后天数归零，自然停。
+ * 第 210 天起抄上级那一层停发，只剩总管理那一行（设计取舍，只在新口径开关关着时；开着时第 42 天起负责人、直属上级、条线总管理三方同节奏都收，一人兼两个身份只收最高那档一条）。处理（记挂项目的沟通 / 换节点）后天数归零，自然停。
  * 负责人那一层发项目当前负责人，同一客户同一负责人合一行；负责人已停用的，这一行改发他停用前的直属上级（代收，找人同 T12，tri-state-people.ts），不发给停用账号；
  * 同一人同一项目当天只出一行：他同时收到上级 / 总管理那档行的项目，从负责人行（代收行）里扣掉，其余合成一行（数相加，天取最大）。
  * 天数用组织规则里的配置值（含端点 >=，M-公海-41）；21 / 43 天新口径开关（cold-days.ts）开着时改用那一处常量：第 21 / 28 / 35 / 42 天负责人提醒、第 42 天抄上级、第 43 天三选一。只在项目能力开着、客户活跃时有（冷项目只在客户活跃时标）。
@@ -18,7 +18,7 @@ import { 分批 } from "./tri-state-db";
 import { beijingDay } from "@/lib/business-clock";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 找条线总管理, 找直属上级, 本人在职 } from "./tri-state-people";
-import { 冷档of } from "./cold-days";
+import { 冷档of, 冷项目再提间隔 as 再提间隔常量 } from "./cold-days";
 import { 同日进公海的项目们, 到档起日 } from "./cold-same-day";
 import { 看不到客户写法, 冷项目三选一开关, 本轮三选一, 顺延上限, 三选一审计前缀, 能再顺延, 暂不出的客户们 } from "./cold-choice";
 import { 首页卡的人 } from "@/lib/project/home-cards-db";
@@ -35,7 +35,7 @@ export type 选择结果行 = { 客户名: string; 负责人: string; 选: strin
 export type 冷项目收件 = { 负责: 冷项目行[]; 代收: 冷项目行[]; 上级: 冷项目行[]; 总管: 冷项目行[]; 待选?: 冷项目行[]; 用满?: 冷项目行[]; 结果?: 选择结果行[] };
 
 /** 冷项目提醒的再提间隔：到档当天提一次，没处理每满 7 天再提（E-907 三） */
-export const 冷项目再提间隔 = 7;
+export const 冷项目再提间隔 = 再提间隔常量;
 
 /**
  * 今天该不该提这一档：项目没动静 天 天，这一档从 起 天起算。到档当天（天 = 起）、之后每满 7 天（起 + 7k）命中；
@@ -55,7 +55,7 @@ export const 冷命中 = (天: number, 起: number, 间隔 = 1): boolean => {
  */
 export const 冷补扫封顶 = 2;
 
-type 并行 = { 行: 冷项目行; 线: string | null; ids: string[] };
+type 并行 = { 行: 冷项目行; 线: string | null; ids: string[]; 天们: number[] };
 const 小 = (a: string, b: string) => (a < b ? a : b);
 
 /**
@@ -92,8 +92,8 @@ export async function 冷项目分档(org: 组织, 规则: 组织规则, 现在:
   const 负责们 = new Map<string, { 客户名: string; 负责人: string; 线: string | null; 项: Map<string, number>; 客户id: string; 客户主: string | null }>();
   const 并 = (m: Map<string, 并行>, k: string, 天: number, p: (typeof 项目们)[number]) => {
     const 有 = m.get(k);
-    if (有) { 有.行.数++; 有.行.天 = Math.max(有.行.天, 天); 有.行.序 = 小(有.行.序, p.id); 有.ids.push(p.id); return; }
-    m.set(k, { 行: { 客户名: 通知里的客户名(p.customer), 负责人: p.ownerId, 数: 1, 天, 序: p.id, 客户id: p.customerId, 客户主: p.customer.salesOwnerId }, 线: p.customer.bizLine, ids: [p.id] });
+    if (有) { 有.行.数++; 有.行.天 = Math.max(有.行.天, 天); 有.行.序 = 小(有.行.序, p.id); 有.ids.push(p.id); 有.天们.push(天); return; }
+    m.set(k, { 行: { 客户名: 通知里的客户名(p.customer), 负责人: p.ownerId, 数: 1, 天, 序: p.id, 客户id: p.customerId, 客户主: p.customer.salesOwnerId }, 线: p.customer.bizLine, ids: [p.id], 天们: [天] });
   };
   // 三选一：这一轮冷已选过几次继续跟（旧轮的次数不认），只读够档项目的那几行
   const 轮们 = new Map<string, { coldDay: string; deferCount: number; deferNext: number | null }>();
@@ -106,9 +106,13 @@ export async function 冷项目分档(org: 组织, 规则: 组织规则, 现在:
     // 选了「继续跟」推的那 30 天里：负责人和直属上级都不再收这个项目的冷项目提醒（总控 12-13）；到期（天 >= 起）重新按档走
     const 本 = 选开 && 天 >= 档.三选一 ? 本轮三选一(档, 轮们.get(p.id), 天, 现在) : null;
     if (本 && 本.n > 0 && 天 < 本.起) continue;
-    // 开关开着：第 210 天推总管理那档不再发（E-989 三，被 3 次继续跟覆盖），抄上级那档照常往后走
+    // 开关关着：到推总管理档只发总管理那一行（老口径）；开着：第 42 天起上级行和总管行同一个坎一起发（下面 else 分支），不再有「到档就只剩总管理」
     if (!选开 && 天 >= 档.推总管理) { if (冷命中(天, 档.推总管理, 间隔)) 并(总管行们, `${k}\n总管`, 天, p); }
-    else if (天 >= 档.抄上级 && 冷命中(天, 档.抄上级, 间隔)) 并(上级行们, `${k}\n上级`, 天, p);
+    else if (天 >= 档.抄上级 && 冷命中(天, 档.抄上级, 间隔)) {
+      并(上级行们, `${k}\n上级`, 天, p);
+      // 开关开着：第 42 天「项目停滞」负责人、直属上级、条线总管理三方都收（E-1275 回 2B、1214A 定）；之后同节奏每 7 天再提
+      if (选开) 并(总管行们, `${k}\n总管`, 天, p);
+    }
     if (选开 && 天 >= 档.三选一 && 本人在职(org, p.ownerId)) {
       const { n, 起 } = 本!;
       // 到点当天提一次，没选每满 7 天再提（卡一直挂着，不自动结束 / 放回）；3 次用满的同时抄条线总管理
@@ -131,13 +135,21 @@ export async function 冷项目分档(org: 组织, 规则: 组织规则, 现在:
       if (!能再顺延(n)) 并(用满行们, `${k}\n用满`, 天, p);
     }
   }
-  // 一人同一项目一天只出一行：先记下谁已经收到哪些项目的高档行，负责人那一层（含代收）再扣掉
+  // 一人同一项目一天只出一行：高档行先发、先记下谁已经收到哪些项目，低档行（含负责人那一层）再扣掉。
+  // 顺序 = 待选 > 用满 > 总管 > 上级 > 负责；一个人兼两个身份（如直属上级同时是本线条线总管理）只收最高那一档的一条
   const 已收 = new Map<string, Set<string>>();
-  const 记 = (u: string, ids: string[]) => { let s = 已收.get(u); if (!s) { s = new Set(); 已收.set(u, s); } for (const id of ids) s.add(id); };
-  for (const { 行, 线, ids } of 总管行们.values()) for (const u of 找条线总管理(org, 线, 行.负责人)) { 取(u).总管.push(行); 记(u, ids); }
-  for (const { 行, ids } of 待选行们.values()) { (取(行.负责人).待选 ??= []).push(行); 记(行.负责人, ids); }
-  for (const { 行, 线, ids } of 用满行们.values()) for (const u of 找条线总管理(org, 线, 行.负责人)) { (取(u).用满 ??= []).push(行); 记(u, ids); }
-  for (const { 行, 线, ids } of 上级行们.values()) for (const u of 找直属上级(org, 线, 行.负责人)) { 取(u).上级.push(行); 记(u, ids); }
+  const 发 = (u: string, 并: 并行, 放: (收: 冷项目收件, 行: 冷项目行) => void) => {
+    const 有 = 已收.get(u) ?? new Set<string>();
+    const 剩下 = 并.ids.map((id, i) => ({ id, 天: 并.天们[i] })).filter((x) => !有.has(x.id));
+    if (!剩下.length) return;
+    放(取(u), 剩下.length === 并.ids.length ? 并.行 : { ...并.行, 数: 剩下.length, 天: Math.max(...剩下.map((x) => x.天)), 序: 剩下.map((x) => x.id).reduce(小) });
+    for (const x of 剩下) 有.add(x.id);
+    已收.set(u, 有);
+  };
+  for (const 并 of 待选行们.values()) 发(并.行.负责人, 并, (收, 行) => { (收.待选 ??= []).push(行); });
+  for (const 并 of 用满行们.values()) for (const u of 找条线总管理(org, 并.线, 并.行.负责人)) 发(u, 并, (收, 行) => { (收.用满 ??= []).push(行); });
+  for (const 并 of 总管行们.values()) for (const u of 找条线总管理(org, 并.线, 并.行.负责人)) 发(u, 并, (收, 行) => { 收.总管.push(行); });
+  for (const 并 of 上级行们.values()) for (const u of 找直属上级(org, 并.线, 并.行.负责人)) 发(u, 并, (收, 行) => { 收.上级.push(行); });
   for (const 负 of 负责们.values()) {
     // 负责人在职发本人；已停用不发给他，改发他停用前的直属上级（E-907 三；上级也停用 / 没有往条线总管理、系统管理员兜）
     const 在职 = 本人在职(org, 负.负责人);

@@ -208,12 +208,12 @@ export default function RecycleTab({ value }: { value: 客户回收设置 }) {
         )}
       </Card>
       {value.冷新口径 && (
-        <Card title="冷项目天数" data-set-id="recycle.cold">
+        <Card title="冷项目天数">
           <div className="tri-set-note">{value.冷新口径.说}。</div>
           {(["标冷", "抄上级", "三选一", "推总管理"] as const).map((k) => (
             <div key={k} className="tri-set-row">
               <span className="nowrap">{k}</span>
-              <InputNumber aria-label={`冷项目${k}天数（现在不用）`} precision={0} className="tri-num" disabled value={三态.冷项目[k]} />
+              <InputNumber data-set-id="recycle.days" aria-label={`冷项目${k}天数（现在不用）`} precision={0} className="tri-num" disabled value={三态.冷项目[k]} />
               <span className="nowrap">天</span>
             </div>
           ))}
