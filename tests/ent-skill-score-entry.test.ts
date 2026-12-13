@@ -142,15 +142,18 @@ describe("分数与合成（纯函数）", () => {
 
 describe("谁能给谁打（范围复用主管工作台）", () => {
   beforeEach(async () => { await 开(); });
-  it("上级评（E-1269 A）：直属 + 条线总管理代打本线 + 系统管理员代打；隔级、别线、虚线、自己给自己、只读角色、没资格的都拒，库里一行不落", async () => {
+  it("上级评（E-1269 回改）：只有实线直属能打（总管理本人是直属的照常）；条线总管理 / 系统管理员代打、隔级、虚线、自己给自己、只读角色、没资格的都拒，库里一行不落", async () => {
     expect((await 打("组长", "甲", "上级", 全5(4))).ok).toBe(true); // 直属
-    expect((await 打("线总", "甲", "上级", 全5(4))).ok).toBe(true); // 条线总管理代打本线
-    expect((await 打("老板", "乙", "上级", 全5(4))).ok).toBe(true); // 系统管理员全公司
-    expect((await 打("兼教", "丁", "上级", 全5(4))).ok).toBe(true); // 兼教练的销售管理：并集，直属照打
+    await raw.entMember.update({ where: { userId: 人.乙 }, data: { managerId: 人.老板 } }); // 总管理本人就是直属上级
+    忘掉企业版范围();
+    expect((await 打("老板", "乙", "上级", 全5(4))).ok).toBe(true);
     const 数 = await 行数();
     const 拒: [谁, keyof typeof 人][] = [
+      ["线总", "甲"], // 条线总管理不再代打本线
+      ["老板", "甲"], ["老板", "丙"], // 系统管理员不再代打（丙：老板只是虚线）
+      ["线总", "己"], // 虚线
       ["大组长", "甲"], // 隔级实线上级（能看不能打）
-      ["兼教", "戊"], ["兼教", "甲"], // 兼教练的销售管理：隔级、不是自己的人都不行（教练给的看全部只管看）
+      ["兼教", "戊"], ["兼教", "甲"], // 兼教练的销售管理：隔级、不是自己的人都不行
       ["组长", "乙"], ["组长", "丙"], // 非下级、跨线
       ["线总", "乙"], // 跨线（内贸）
       ["虚管", "甲"], // 虚线只读
@@ -158,40 +161,37 @@ describe("谁能给谁打（范围复用主管工作台）", () => {
       ["组长", "组长"], ["大组长", "大组长"], // 自己
       ["教练", "甲"], ["管理员", "甲"], // 只读角色
       ["市场", "甲"], ["组员", "甲"], ["没角色", "甲"],
-    ].filter(Boolean) as [谁, keyof typeof 人][];
+    ];
     for (const [谁人, 被评人] of 拒) expect((await 打(谁人, 被评人, "上级", 全5(4))).ok, `${谁人}→${被评人}`).toBe(false);
+    expect(await 打("老板", "甲", "上级", 全5(4))).toEqual({ ok: false, error: "只有直属上级能打分" });
     expect(await 行数()).toBe(数);
     expect((能给他打({ id: 人.虚管 }, null, 人.甲, "上级", { 上级评: true, 自评: false, 上级比例: 50 })).ok).toBe(false);
   });
-  it("系统管理员 / 条线总管理兼某人的虚线上级：先认身份，照样能打；纯虚线的销售管理仍拒；条线总管理别线仍拒", async () => {
+  it("系统管理员 / 条线总管理兼某人的虚线上级：也不能打（虚线只能看）", async () => {
     expect((await 读能力矩阵(当("老板"), 现在))!.行们.find((x) => x.id === 人.丙)!.来源).toBe("虚线"); // 前提：这条关系在矩阵里标的是虚线
-    expect((await 打("老板", "丙", "上级", 全5(4))).ok).toBe(true);
-    expect((await 打("线总", "己", "上级", 全5(4))).ok).toBe(true);
-    expect((await 打("线总", "乙", "上级", 全5(4))).ok).toBe(false); // 别线
+    expect((await 打("老板", "丙", "上级", 全5(4))).ok).toBe(false);
+    expect((await 打("线总", "己", "上级", 全5(4))).ok).toBe(false);
     expect((await 打("虚管", "甲", "上级", 全5(4))).ok).toBe(false); // 纯虚线
-    expect(await 行数()).toBe(2);
+    expect(await 行数()).toBe(0);
   });
-  it("条线总管理：本线的（直属、隔级都算本线）能代打，别线的拒；隔级的销售管理拒", async () => {
-    expect((await 打("线总", "丙", "上级", 全5(4))).ok).toBe(true); // 本线、不是他的直属
+  it("条线总管理：本线的隔级 / 别线的都不能打；隔级的销售管理拒，话是「只有直属上级能打分」", async () => {
+    expect((await 打("线总", "丙", "上级", 全5(4))).ok).toBe(false); // 本线、不是他的直属：不再代打
     expect((await 打("线总", "乙", "上级", 全5(4))).ok).toBe(false); // 内贸
-    expect(await 打("大组长", "甲", "上级", 全5(4))).toEqual({ ok: false, error: expect.stringContaining("隔级") });
-    expect(await 行数()).toBe(1);
+    expect(await 打("大组长", "甲", "上级", 全5(4))).toEqual({ ok: false, error: "只有直属上级能打分" });
+    expect(await 行数()).toBe(0);
   });
-  it("条线总管理非直属代打要「被评人的线 = 本线」：别线的虚线下级、别线的实线隔级下级都拒，别线的直属照样能打；本线的虚线下级能打", async () => {
+  it("条线总管理：自己直属的能打（不看线）；别线的虚线 / 实线隔级、本线的虚线都不能打", async () => {
     await raw.entMember.update({ where: { userId: 人.乙 }, data: { managerId: 人.线总 } }); // 内贸，线总的直属
     await raw.entMember.update({ where: { userId: 人.戊 }, data: { managerId: 人.乙, line: "内贸" } }); // 内贸，线总 → 乙 → 戊：隔级
-    await raw.entMember.update({ where: { userId: 人.丁 }, data: { dottedManagerId: 人.线总, line: "内贸" } }); // 内贸，线总的虚线下级
     忘掉企业版范围();
     const 来源 = (await 读能力矩阵(当("线总"), 现在))!.行们.reduce<Record<string, string>>((a, r) => ({ ...a, [r.id]: r.来源 }), {});
     expect(来源[人.戊]).toBe("下级"); // 前提：它们都在线总的「看」范围里，不是因为不在范围而拒
-    expect(来源[人.丁]).toBe("虚线");
     expect((await 打("线总", "戊", "上级", 全5(4))).ok).toBe(false); // 别线的实线隔级
-    expect((await 打("线总", "丁", "上级", 全5(4))).ok).toBe(false); // 别线的虚线
     expect(await 行数()).toBe(0);
     expect((await 打("线总", "乙", "上级", 全5(4))).ok).toBe(true); // 直属照样能打（不看线）
-    expect((await 打("线总", "己", "上级", 全5(4))).ok).toBe(true); // 本线的虚线下级
-    expect((await 打("线总", "丙", "上级", 全5(4))).ok).toBe(true); // 本线、不是直属
-    expect(await 行数()).toBe(3);
+    expect((await 打("线总", "己", "上级", 全5(4))).ok).toBe(false); // 本线的虚线下级：只能看
+    expect((await 打("线总", "丙", "上级", 全5(4))).ok).toBe(false); // 本线、不是直属
+    expect(await 行数()).toBe(1);
   });
   it("停用的人不能被打；停用后从打分人的矩阵里也消失", async () => {
     expect((await 读能力矩阵(当("组长"), 现在))!.行们.map((x) => x.id)).toContain(人.甲);
