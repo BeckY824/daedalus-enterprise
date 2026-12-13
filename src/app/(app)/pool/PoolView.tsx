@@ -146,7 +146,7 @@ type 公海计数 = {
 };
 type 计数态 = { 键?: string; 态: "等" | "到" | "败"; 值?: 公海计数 };
 /** 后到的数：到之前「等」（页面留空格）、取失败「败」（写「没取到」）；没给 计数 = 数在 props 里，不走这里 */
-function use公海计数(p: Promise<公海计数 | null> | undefined, 键: string | undefined): 计数态 {
+function useLateCounts(p: Promise<公海计数 | null> | undefined, 键: string | undefined): 计数态 {
   const [态, set态] = useState<计数态>({ 键, 态: "等" });
   useEffect(() => {
     if (!p) return;
@@ -226,7 +226,7 @@ function ResultNote({ 文案, 没领到, 关 }: { 文案: string; 没领到: 没
 }
 
 export default function PoolView({ 取同线可选人, 行, 总数: 总数0, 分项: 分项0, 当前页, pageSize, 快捷数: 快捷数0, 属性数: 属性数0, 截断, 库里有, 隐藏历史数: 隐藏历史数0, 计数, 计数键, 有分线, filters, 渠道筛选项, 能标无效, 能恢复, 能分配, 别线ids = [], 本线数: 本线数0, 别线数: 别线数0, users, 候选信息 = {}, 无效原因选项 = [], 转走预览, 持有, 只读 = false, 三态开 = false, 号码不全数: 号码不全数0 = null, 能看小标 = false, 能看退回记录 = false }: Props) {
-  const 晚 = use公海计数(计数, 计数键);
+  const 晚 = useLateCounts(计数, 计数键);
   const 等 = 晚.态 === "等", 败 = 晚.态 === "败";
   const 包 = 晚.值;
   const 总数 = 包?.总数 ?? 总数0 ?? 0;
