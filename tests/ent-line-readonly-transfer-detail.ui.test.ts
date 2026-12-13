@@ -53,7 +53,7 @@ beforeAll(async () => {
     const 项目们=[{id:'p1',name:'项目一',phase:'进行中',node:'报价',result:null,pooledAt:null,amount:0,currency:'CNY'}];
     const 项目={跟进去处:[{id:'p1',名:'项目一',主:true,结束:false,说明:null,下一步:null,下一步文字:null}],待办计划:[],followUps:[]};
     window.__render=({能放,只读,能转})=>root.render(<ConfigProvider locale={zhCN}><App><BusinessProvider value={DEFAULT_BUSINESS}><div className='shell'><nav className='rail' aria-label='主导航'/><main className='main app-content' style={{padding:'22px 26px'}}><div>
-      <Record customer={{id:'a',extra:null,name:长,phone:'13800138000',school:长,grade:null,major:null,followStatus:'跟进中',decisionStatus:'了解中',expectedSignAt:null,lastFollowAt:null,remark:null,referrerCustomerId:null,channelId:null,channelOwnerId:null,salesOwnerId:'u2',salesOwnerName:'小张',signedAmount:0,updatedAt:'2026-01-01T02:00:00.000Z'}} contacts={[]} contracts={[]} opportunities={[]} tasks={[]} plan={null} users={users} channels={[]} aiEnabled={false} followUpsHasMore={false} 项目们={项目们} 参与项目们={[]} 关联们={[]} 旺旺们={[]} 企业版 能放公海={能放} 能转让客户 只读={只读} 只读能转让={能转} {...项目}/>
+      <Record customer={{id:'a',extra:null,name:长,phone:'13800138000',school:长,grade:null,major:null,followStatus:'跟进中',decisionStatus:'了解中',expectedSignAt:null,lastFollowAt:null,remark:null,referrerCustomerId:null,channelId:null,channelOwnerId:null,salesOwnerId:'u2',salesOwnerName:'小张',signedAmount:0,updatedAt:'2000-01-01T02:00:00.000Z'}} contacts={[]} contracts={[]} opportunities={[]} tasks={[]} plan={null} users={users} channels={[]} aiEnabled={false} followUpsHasMore={false} 项目们={项目们} 参与项目们={[]} 关联们={[]} 旺旺们={[]} 企业版 能放公海={能放} 能转让客户 只读={只读} 只读能转让={能转} {...项目}/>
     </div></main></div></BusinessProvider></App></ConfigProvider>);
   `, 详情桩);
   browser = await chromium.launch();
