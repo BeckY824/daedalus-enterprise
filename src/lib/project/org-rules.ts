@@ -222,11 +222,12 @@ const 三态数块: { readonly [K in 三态数块名]: { 叫法: string; 项: re
 export const 三态数块名们 = Object.keys(三态数块) as 三态数块名[];
 
 /** 一块里几个数互相对不对得上；对不上给一句话（改的时候报出来，读的时候整块退默认） */
-function 三态块不通(块: 三态数块名, v: Record<string, number>): string | null {
+function 三态块不通(块: 三态数块名, v: Record<string, number>, 冷新口径开 = false): string | null {
   const 叫 = 三态数块[块].叫法;
   if (块 === "继续持有") return v.累计天数 < v.每次天数 ? `${叫}的累计天数不能小于每次推后天数` : null;
   if (块 === "转让归零" || 块 === "成交") return null;
-  if (块 === "冷项目") return v.标冷 <= v.抄上级 && v.抄上级 <= v.三选一 && v.三选一 < v.推总管理 ? null : `${叫}的四个天数要从小到大：标冷 ≤ 抄上级 ≤ 三选一 < 推总管理`;
+  // 冷项目 21 / 43 天新口径开着时不读这四个数（cold-days.ts），不管它们顺不顺（1214A-cold，系统管理员在设置页也改不了）；关着照旧
+  if (块 === "冷项目") return 冷新口径开 ? null : v.标冷 <= v.抄上级 && v.抄上级 <= v.三选一 && v.三选一 < v.推总管理 ? null : `${叫}的四个天数要从小到大：标冷 ≤ 抄上级 ≤ 三选一 < 推总管理`;
   return v.待回收 > v.沉睡 ? null : `${叫}进入即将回收的天数要大于进入沉睡待定的天数`;
 }
 
@@ -414,7 +415,7 @@ export type 规则改动 = {
  * 老板在界面上改了一部分：先挑出填错的报出来（不偷偷改成默认），再合到现在的那份上。
  * 每人上限整份替换（界面每次带全），传 null 的人 = 删掉单独设置、回到默认
  */
-export function 合上改动(现在: 组织规则, 改: 规则改动, 此刻: Date = new Date()): 组织规则 | { error: string } {
+export function 合上改动(现在: 组织规则, 改: 规则改动, 此刻: Date = new Date(), 选项: { 冷新口径开?: boolean } = {}): 组织规则 | { error: string } {
   if (!改 || typeof 改 !== "object") return { error: "要改什么？" };
   const 公海 = { ...现在.公海 };
   if (改.公海 !== undefined) {
@@ -586,7 +587,7 @@ export function 合上改动(现在: 组织规则, 改: 规则改动, 此刻: Da
         if (n === null) return { error: `${叫法}的${叫}请填 ${最小}–${最大} 的整数` };
         v[k] = n;
       }
-      const 不通 = 三态块不通(块, v);
+      const 不通 = 三态块不通(块, v, 选项.冷新口径开 === true);
       if (不通) return { error: 不通 };
       (三态 as Record<string, unknown>)[块] = v;
     }

@@ -33,6 +33,8 @@ export type 客户回收设置 = {
   占位词: string[] | null;
   /** 敷衍短句词表（P-沟通-16 ②），规则同占位词；不传 = 不摆这一栏 */
   敷衍词?: string[] | null;
+  /** 冷项目 21 / 43 天新口径开着时给：四个天数灰掉只读，旁边一句 说；关着 / 不传 = 不摆（设置页本来就没有这四个数的输入） */
+  冷新口径?: { 说: string } | null;
   /** 驻场暂缓（E-671）：只有系统管理员给；null = 看不了 */
   驻场暂缓?: { 今天: string; 概览: 驻场暂缓行[]; 名们: Record<string, string>; 候选: { id: string; name: string }[] } | null;
 };
@@ -205,6 +207,18 @@ export default function RecycleTab({ value }: { value: 客户回收设置 }) {
           </div>
         )}
       </Card>
+      {value.冷新口径 && (
+        <Card title="冷项目天数" data-set-id="recycle.cold">
+          <div className="tri-set-note">{value.冷新口径.说}。</div>
+          {(["标冷", "抄上级", "三选一", "推总管理"] as const).map((k) => (
+            <div key={k} className="tri-set-row">
+              <span className="nowrap">{k}</span>
+              <InputNumber aria-label={`冷项目${k}天数（现在不用）`} precision={0} className="tri-num" disabled value={三态.冷项目[k]} />
+              <span className="nowrap">天</span>
+            </div>
+          ))}
+        </Card>
+      )}
       {value.驻场暂缓 && <OnsiteCard 数据={value.驻场暂缓} />}
       <WordsCard 词们={value.占位词} />
       {value.敷衍词 !== undefined && (

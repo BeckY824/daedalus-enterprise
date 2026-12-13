@@ -11,6 +11,7 @@ import { 成员表项目数条件 } from "@/lib/project/pending-claim";
 import { 读组织规则 } from "@/lib/project/org-rules-store";
 import { 读卡点默认, 读卡点角色开关, 原因字典, 卡点权限 } from "@/lib/project/blocker";
 import { 企业版 } from "@/lib/enterprise/switch";
+import { 冷项目新口径开着, 冷项目新口径说明 } from "@/lib/enterprise/cold-days";
 import { 读本人接收 } from "@/lib/enterprise/receive-self";
 import { 我的回收暂停 } from "@/lib/enterprise/recycle-cap";
 import { 不能当负责人 } from "@/lib/owners";
@@ -322,7 +323,7 @@ export default async function SettingsBody() {
   */
   const 词表 = 项目设置底?.组织规则 && 企业版() && 可改 ? await 读占位词() : null;
   const 客户回收: 客户回收设置 | null = 项目设置底?.组织规则 && 企业版()
-    ? { 三态: 项目设置底.组织规则.三态, 超时回收开: 项目设置底.组织规则.超时回收.开, 挡: 挡("节点时限"), 占位词: 词表 ? [...词表] : null, 敷衍词: 词表 ? [...(词表.敷衍 ?? [])] : null,
+    ? { 三态: 项目设置底.组织规则.三态, 超时回收开: 项目设置底.组织规则.超时回收.开, 挡: 挡("节点时限"), ...(冷项目新口径开着() ? { 冷新口径: { 说: 冷项目新口径说明() } } : {}), 占位词: 词表 ? [...词表] : null, 敷衍词: 词表 ? [...(词表.敷衍 ?? [])] : null,
         // 驻场暂缓（E-671）：只有能改后台设置的系统管理员看得到、点得了（服务端另判）
         驻场暂缓: 可改 ? await (async () => {
           const 概览 = 暂缓概览(await 读驻场暂缓(), beijingDay(new Date()));
