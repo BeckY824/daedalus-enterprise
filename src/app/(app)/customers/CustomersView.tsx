@@ -1660,7 +1660,8 @@ export default function CustomersView({
           // 跨页全选（选择全部 M 位）后勾的含页外的客户：页上看不见他们，退回公海 / 删除 / 批量状态这些不摆，只留「转让给同事」（服务端逐条照旧判）
           const 含页外 = selected.length > 选中行.length;
           // 1213A：勾的里混着「只读但能转让」的（条线总管理名下本线非下属）：只留「转让给同事」，退回公海 / 删除 / 领取都不摆（服务端本来就整批拦只读行，这里不让人点到才拦）
-          const 含只读能转 = 选中行.some((r) => 只读能转.has(r.id));
+          const 只读能转数 = 选中行.filter((r) => 只读能转.has(r.id)).length;
+          const 含只读能转 = 只读能转数 > 0;
           return (
           <>
             <PrefetchOnPick />
@@ -1766,6 +1767,8 @@ export default function CustomersView({
             >
               删除
             </Button>}
+            {/* 其他按钮没了要说为什么（窄宽度：文字自己换行、不挤按钮）；跨页全选数不出 N 就不写数 */}
+            {含只读能转 && <span className="muted list-sel-note" data-testid="只能转让提示">{含页外 ? "含只能转让的客户，其他操作先去掉这几位" : `含 ${只读能转数} 位只能转让的客户，其他操作先去掉这几位`}</span>}
           </>
           );
         }}

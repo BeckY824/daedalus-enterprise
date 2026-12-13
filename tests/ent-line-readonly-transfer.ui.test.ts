@@ -134,3 +134,21 @@ it("普通销售管理 / 销售（只读名单里没有「能转」的）：只�
     expect(errors).toEqual([]);
   } finally { await page.close(); }
 });
+
+it("批量条提示：含本线非下属的只读行 → 说「含 N 位只能转让的客户，其他操作先去掉这几位」；只勾自己的没有这句", async () => {
+  const errors: string[] = [];
+  const page = await 新页(errors);
+  try {
+    await 开(page, ["c2", "c3", "c4"], ["c3", "c4"]);
+    const 提示 = page.getByTestId("只能转让提示");
+    await 勾(page, "c1");
+    await 钮(page, /转让给同事/).waitFor();
+    expect(await 提示.count(), "只勾自己的：没有提示").toBe(0);
+    await 勾(page, "c3");
+    await 勾(page, "c4");
+    expect(await 提示.innerText()).toBe("含 2 位只能转让的客户，其他操作先去掉这几位");
+    await 框(page, "c4").uncheck();
+    expect(await 提示.innerText()).toBe("含 1 位只能转让的客户，其他操作先去掉这几位");
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});

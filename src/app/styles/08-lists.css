@@ -295,6 +295,8 @@
    原来它一直摆在那儿、按钮是灰的，人得先猜哪几个是给多选用的 */
 .list-sel { display: flex; align-items: center; gap: var(--s2); flex-wrap: wrap;
   padding: var(--s2) var(--s3); background: var(--brand-bg); border: 1px solid var(--brand-line); border-radius: var(--r-ctl); }
+/* 批量条里「为什么别的按钮没了」的一句：次要文字，窄宽度自己换行、不挤按钮 */
+.list-sel-note { flex: 0 1 auto; min-width: 0; font-size: var(--fs-note); color: var(--text-muted); }
 .list-sel b { font-weight: 600; color: var(--brand-deep); }
 .list-xsel { display: flex; align-items: center; gap: var(--s2); flex-wrap: wrap; padding: var(--s2) var(--s3); margin-bottom: var(--s2); background: var(--brand-bg); border: 1px solid var(--brand-line); border-radius: var(--r-ctl); font-size: var(--fs-note); color: var(--ink); }
 .list-xsel b { font-weight: 600; color: var(--brand-deep); }

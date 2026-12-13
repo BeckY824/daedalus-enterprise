@@ -45,7 +45,7 @@ import { 取档案 } from "@/lib/customer-extra-db";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 在推项目条件 } from "@/lib/project/active";
 import { 只读客户, 看全部, 只读话, 组员的客户, 仅创建人看得到的, 教练可建项目 } from "@/lib/team-scope";
-import { 只读原因of, 只读横幅 } from "@/lib/enterprise/readonly-reason";
+import { 只读原因of, 只读横幅, 只读能转话 } from "@/lib/enterprise/readonly-reason";
 import { 本线能转的 } from "@/lib/enterprise/line-transfer";
 import { 创建人只读话, 创建人或同事只读话, 虚线只读话 } from "@/lib/enterprise/visibility";
 import { getBusiness } from "@/lib/business";
@@ -402,6 +402,8 @@ export default async function CustomerDetailPage({
   // 兼教练已入组的同事客户（P-教练-26）：只读客户才问，页头「新建项目」和服务端 给客户建项目 同口径
   const 教练建项目 = 企 && !!只读 && (await 教练可建项目(defaultClient, customer.id));
   const 仅创建 = 只读 === "全" ? (await 仅创建人看得到的(defaultClient, [customer.id])).size > 0 : false;
+  // 1213A：条线总管理名下本线非下属的客户整页只读但能转让（只算一次：入口、只读话、横幅共用）
+  const 只读能转 = 企 && 只读 === "全" && (await 本线能转的(me, [customer.id])).has(customer.id);
   return (
     <CustomerDetail
       key={customer.id}
@@ -440,7 +442,7 @@ export default async function CustomerDetailPage({
       能放公海={能放回客户公海(me, { salesOwnerId: customer.salesOwnerId, 在公海: !!customer.pool }, 组织)}
       能转让客户={!企 || 能管公海(me, 组织) || (customer.salesOwnerId === me.id && 能转出自己的(me, 组织))}
       // 1213A：条线总管理名下本线非下属的客户整页只读，但能转让（服务端 assignSalesOwner 同一判定，lib/enterprise/line-transfer.ts）：只多「客户转让」入口，其余仍只读
-      只读能转让={企 && 只读 === "全" && (await 本线能转的(me, [customer.id])).has(customer.id)}
+      只读能转让={只读能转}
       // 1213A：按钮摆着的人（能管公海）里转不了的（负责人是他的虚线下属 / 不在他管的线里）：按钮灰着、悬停说为什么，不等点了才报错（服务端 能转让客户 同一个判定照拦）
       转让不给话={企 && !customer.pool && 能管公海(me, 组织) ? 转让为什么不给(me, customer.salesOwnerId, 组织) : null}
       // 负责人本人转自己的 = 申请移交（X4）；市场成员手里的转给销售照旧直接转（P-转-17），按钮不改说法，结果按服务端回的
@@ -466,6 +468,7 @@ export default async function CustomerDetailPage({
       // 只读话按这位客户分别判（E-602）：只因创建人看得到的用创建人那句；和别的只读并存的混合句对这位不成立，虚线的说虚线那句、其余中性
       只读话={只读 === "全" ? await (async () => {
         const 话 = await 只读话(defaultClient);
+        if (只读能转) return 只读能转话;
         if (仅创建) return 创建人只读话;
         if (话 !== 创建人或同事只读话) return 话;
         const org = 组织;
@@ -476,7 +479,7 @@ export default async function CustomerDetailPage({
         const org = 组织;
         if (!org) return undefined;
         const 组员 = (await prisma.customer.count({ where: { id: customer.id, ...组员的客户(me.id) } })) > 0;
-        return 只读横幅(只读原因of(org, me.id, customer.salesOwnerId, 组员, 仅创建), 负责人显示名(customer.salesOwner.name), (await getBusiness()).customer, await 只读话(defaultClient));
+        return 只读横幅(只读原因of(org, me.id, customer.salesOwnerId, 组员, 仅创建), 负责人显示名(customer.salesOwner.name), (await getBusiness()).customer, await 只读话(defaultClient), 只读能转);
       })() : undefined}
       只能看的格={await 只能看的格P}
       管理员只读={企 && 只读角色(me, 组织)}
