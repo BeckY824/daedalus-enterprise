@@ -98,6 +98,3 @@ export async function 公海分不给(me: 谁, userId: string): Promise<string |
   const org = await 权限组织();
   return (org ? 公海分不给话(me, org, userId) : null) ?? (await 回收暂停问题(userId, undefined, me.id === userId ? "主动" : "被动"));
 }
-
-/** T-0222 余项：关了接收的人自己新建负责人是自己的客户 / 项目 / 线索，拦（lib/enterprise/receive-create.ts；放这里是为了大文件不多一行 import） */
-export { 自建不接收问题, 导入新建被拦话 } from "./enterprise/receive-create";

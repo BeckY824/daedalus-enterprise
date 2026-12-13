@@ -7,13 +7,14 @@ import { readFileSync } from "node:fs";
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { 北京日, 是工作日, 刷新公司自定日 } from "@/lib/enterprise/cn-workday";
+import { 接收现在 } from "@/lib/enterprise/receive-clock";
 import { 存本人接收 } from "@/lib/enterprise/receive-self";
 import { 自建不接收问题, 自建不接收话, 导入新建被拦话 } from "@/lib/enterprise/receive-create";
 
 const 日 = 24 * 3600 * 1000;
 async function 找日(休息: boolean): Promise<Date> {
   await 刷新公司自定日();
-  const 起 = Date.now();
+  const 起 = 接收现在().getTime(); // 全局钉住的接收时钟（setup-receive-clock），不读真实今天
   for (let i = 0; i < 800; i++) { const d = new Date(起 + i * 日); if (是工作日(北京日(d)) !== 休息) return d; }
   throw new Error("日历里找不到这种日子");
 }

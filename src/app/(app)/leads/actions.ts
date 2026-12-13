@@ -27,7 +27,7 @@ import { recordAudit, type Actor } from "@/lib/audit";
 import { getBusiness } from "@/lib/business";
 import { 线索转档案 } from "@/lib/lead-convert";
 import { 企业版 } from "@/lib/enterprise/switch";
-import { 自建不接收问题 } from "@/lib/owners";
+import { 自建不接收问题 } from "@/lib/enterprise/receive-create";
 import { 公海线索先领取话 } from "@/lib/enterprise/pool-rules";
 import { 公海客户要先领取 } from "@/lib/enterprise/pool-customer-guard";
 import { 真删挡 } from "@/lib/enterprise/soft-delete";
