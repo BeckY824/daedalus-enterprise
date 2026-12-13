@@ -760,7 +760,7 @@ const 派生: Record<string, Record<string, string>> = {
     termNote: "市场判定不合格 + 终止时的终止原因，建项目那一刻系统写",
   },
   EntProjectCold: {
-    projectId: "哪个项目，标冷时系统建", coldDay: "从哪天冷的，系统算", level: "提醒到第几级，发提醒时系统写",
+    projectId: "哪个项目，标冷时系统建", coldDay: "从哪天冷的，系统算", level: "提醒到第几级，发提醒时系统写", deferCount: "三选一选「继续跟」的次数，负责人选时系统写（迁移 20261214030000）", deferNext: "下一次三选一卡出现的没动静天数，负责人选「继续跟」时系统写（迁移 20261214030000）",
   },
   EntFollowUpFirstValid: {
     followUpId: "哪条沟通，存的时候无效、后来改成有效时系统建（迁移 132）", at: "改成有效的那一刻，系统写、之后不改",

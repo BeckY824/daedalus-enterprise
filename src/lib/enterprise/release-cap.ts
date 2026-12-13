@@ -29,6 +29,8 @@ export async function 每日上限(): Promise<number> {
 }
 export const 审批页 = "/pool/approvals";
 // 记数的状态 = 已放回 / 待审批 / 已批准（下面两处 status in 写字面量，改动时两处一起改）
+/** 冷项目三选一的放回（E-990 二：不限量、不要审批）：台账里记一行方便查条数，但不在上面三种记数状态里，不占别的入口的每日额度；退回记录单独把它算进条数 */
+export const 三选一放回状态 = "三选一放回";
 /** 作废行里这几种原因不算「放回没成、线索留在他名下」，不触发超时 / 三态重新计时 */
 export const 撤销放回说明 = "撤销放回";
 export const 离开名下说明 = "已不在申请人名下";
@@ -94,11 +96,11 @@ export async function 占额度们(
 /** 撤销放进公海：撤回的不算放回过一次，台账里这几位最近一条「已放回」（按那条自己的 day 找，不按今天，跨过北京零点撤销也对得上）改「已作废」 */
 export async function 作废已放回(db: 库, userId: string, kind: "customer" | "project", 目标们: string[], 现在: Date = new Date()): Promise<number> {
   if (!企业版() || !目标们.length) return 0;
-  const 行们 = await db.entReleaseCap.findMany({ where: { userId, kind, targetId: { in: 目标们 }, status: "已放回" }, orderBy: { createdAt: "desc" }, select: { id: true, targetId: true } });
+  const 行们 = await db.entReleaseCap.findMany({ where: { userId, kind, targetId: { in: 目标们 }, status: { in: ["已放回", 三选一放回状态] } }, orderBy: { createdAt: "desc" }, select: { id: true, targetId: true } });
   const 最近 = new Map<string, string>();
   for (const r of 行们) if (!最近.has(r.targetId)) 最近.set(r.targetId, r.id);
   if (!最近.size) return 0;
-  return (await db.entReleaseCap.updateMany({ where: { id: { in: [...最近.values()] }, status: "已放回" }, data: { status: "已作废", note: 撤销放回说明, decidedAt: 现在 } })).count;
+  return (await db.entReleaseCap.updateMany({ where: { id: { in: [...最近.values()] }, status: { in: ["已放回", 三选一放回状态] } }, data: { status: "已作废", note: 撤销放回说明, decidedAt: 现在 } })).count;
 }
 
 /** 给审批人发一条站内通知（同时推飞书，走 notify）：一次放回挂起 N 条合一条，key 按第一条台账行 */
@@ -367,7 +369,7 @@ export function 退回记录范围(me: 谁, org: 组织 | null): "全部" | stri
 /** 退回记录（E-990，只读）：近 N 个北京自然日（含今天，正好 N 天）每人每天放回了几条（已放回 + 已批准 + 待审批，不含已作废 / 已驳回），按日倒序、条数倒序。只看人们 给了就只算这些人 */
 export async function 退回记录(天数 = 30, 现在: Date = new Date(), 只看人们?: string[]): Promise<{ day: string; userId: string; 姓名: string; 条数: number; 客户: number; 项目: number }[]> {
   const 起 = beijingDay(new Date(现在.getTime() - (天数 - 1) * 86400000));
-  const 条件 = { day: { gte: 起 }, status: { in: ["已放回", "待审批", "已批准"] } };
+  const 条件 = { day: { gte: 起 }, status: { in: ["已放回", "待审批", "已批准", 三选一放回状态] } };
   const 取 = { userId: true, day: true, kind: true } as const;
   const 行们 = 只看人们 ? await 分段查(只看人们, (段) => prisma.entReleaseCap.findMany({ where: { ...条件, userId: { in: 段 } }, select: 取 })) : await prisma.entReleaseCap.findMany({ where: 条件, select: 取 });
   if (!行们.length) return [];

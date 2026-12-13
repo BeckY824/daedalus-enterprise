@@ -42,3 +42,16 @@
 .aicard-foot-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; min-width: 0; }
 .aicard-muted { min-width: 0; color: var(--text-muted); font-size: var(--fs-note); }
 .aicard-note { overflow-wrap: anywhere; margin: 12px 0 0; color: var(--text-muted); font-size: var(--fs-note); }
+/* 冷项目三选一卡（1213A-cold180，projects/ColdChoiceCard.tsx）：电脑和手机同一个组件；手机宽按钮铺满一行、原因框竖排 */
+.cd-cold-choice { border: 1px solid var(--warning-line); background: var(--warning-bg); padding: 10px 12px; border-radius: 8px; margin: 8px 0; min-width: 0; }
+.cd-cold-choice-title { font-weight: 600; color: var(--warning-text); }
+.cd-cold-choice-text { margin: 4px 0; overflow-wrap: anywhere; }
+.cd-cold-choice-muted { color: var(--text-muted); overflow-wrap: anywhere; }
+.cd-cold-choice-btns { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 6px; }
+.cd-cold-choice-reason { margin-top: 8px; display: flex; gap: 8px; align-items: flex-start; }
+.cd-cold-choice-reason > :first-child { flex: 1; min-width: 0; }
+.cd-cold-choice-link { margin-top: 6px; }
+@media (max-width: 767px) {
+  .cd-cold-choice-btns > .ant-btn { flex: 1 1 0; min-width: 0; }
+  .cd-cold-choice-reason { flex-direction: column; align-items: stretch; }
+}
