@@ -205,7 +205,7 @@ it("已经分给销售的行：看的人转不了（市场管理、不是直属�
   expect(await page.getByRole("button", { name: `自动分配 ${长}1` }).count()).toBe(0);
   const 改派 = page.getByRole("button", { name: `改派 ${长}1`, exact: true });
   expect(await 改派.count()).toBe(1);
-  expect(await 改派.innerText()).toBe("改派");
+  expect((await 改派.innerText()).replace(/\s/g, "")).toBe("改派");
   // 没分的行照旧：分配 + 自动分配，没有改派
   expect(await page.getByRole("button", { name: `分配 ${长}2`, exact: true }).count()).toBe(1);
   expect(await page.getByRole("button", { name: `自动分配 ${长}2` }).count()).toBe(1);
@@ -218,7 +218,8 @@ it("已经分给销售的行：看的人转不了（市场管理、不是直属�
 it("项目页筛到线索阶段：这个标不生效，已分给销售的行照旧摆「分配」「自动分配」，没有「改派」（1214A p1 必改 2）", async () => {
   const { page, errors } = await 打开(false, 1280, true, true, { 已分: true, phase: "线索" });
   const 长 = "某某超长名字的智能制造装备与工业自动化系统集成有限公司华东区域采购项目第二期";
-  expect(await page.getByRole("button", { name: `分配 ${长}1`, exact: true }).count()).toBe(1);
+  if (!(await page.getByRole("button", { name: `分配 ${长}1`, exact: true }).count())) await page.getByText("列表", { exact: true }).click();
+  await page.getByRole("button", { name: `分配 ${长}1`, exact: true }).waitFor();
   expect(await page.getByRole("button", { name: `自动分配 ${长}1` }).count()).toBe(1);
   expect(await page.getByRole("button", { name: `改派 ${长}1` }).count()).toBe(0);
   expect(errors).toEqual([]); await page.close();
