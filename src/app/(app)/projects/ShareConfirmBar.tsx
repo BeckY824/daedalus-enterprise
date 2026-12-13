@@ -8,13 +8,16 @@
  */
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Input, Modal } from "antd";
+import { App, Input, Modal } from "antd";
+import { useNavGo } from "@/lib/nav-pending";
 import { SchemeAct, SchemeBar } from "@/components/SchemeC";
 import { 理由最长, 拒绝要写理由话, type 待确认行 } from "@/lib/enterprise/share-confirm-core";
 import { 共享确认同意Action, 共享确认拒绝Action } from "./share-confirm-actions";
 
 export default function ShareConfirmBar({ 行, 能处理, 处理后 }: { 行: 待确认行; 能处理: boolean; 处理后?: (话: string) => void }) {
   const router = useRouter();
+  const { message } = App.useApp();
+  const 去 = useNavGo();
   const [忙, set忙] = useState(false);
   const [拒开, set拒开] = useState(false);
   const [理由, set理由] = useState("");
@@ -28,7 +31,10 @@ export default function ShareConfirmBar({ 行, 能处理, 处理后 }: { 行: �
     set忙(true); set错(null);
     const r = await 共享确认同意Action(行.projectId).catch(() => ({ ok: false as const, error: "没点成，刷新后再试" }));
     set忙(false);
-    if (r.ok) 完(`已同意：「${行.项目名}」正式成立`); else set错(r.error);
+    // 项目页上点的（没传 处理后）：处理人按项目权限看不到项目页了（客户负责人不是项目负责人）= 去客户详情的项目区，别刷成 404
+    if (r.ok && !处理后 && r.去) { set拒开(false); message.success("已同意，项目已成立"); 去.push(r.去); }
+    else if (r.ok) 完(`已同意：「${行.项目名}」正式成立`);
+    else set错(r.error);
   };
   const 拒绝 = async () => {
     if (!理由.trim()) { set错(拒绝要写理由话); return; }

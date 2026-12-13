@@ -13,7 +13,7 @@ import { 放弃参数, 带放弃参数 } from "@/lib/enterprise/lead-giveup-core
 import { GiveUpGone } from "./GiveUpBanner";
 import { AI卡钮of } from "./ai-card-slot";
 import ShareConfirmBar from "../ShareConfirmBar";
-import { 项目待确认页 } from "@/lib/enterprise/share-confirm";
+import { 项目待确认页, 成立后的客户 } from "@/lib/enterprise/share-confirm";
 import OutOfCoachScope from "./OutOfCoachScope";
 import { 项目在教练范围外 } from "@/lib/enterprise/coach-scope-notice";
 
@@ -35,6 +35,9 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
     // 共享确认（1213A-H10）：待确认 / 被拒绝 / 作废的项目藏在软删态，普通读不到；建的人、确认人、系统管理员在这里看到精简页（顶部一条 + 同意 / 拒绝）
     const 待 = await 项目待确认页({ id: me.id, name: me.name }, id);
     if (待) return <div className="share-confirm-page" data-testid="share-confirm-page"><ShareConfirmBar 行={待.行} 能处理={待.能处理} /></div>;
+    // 已同意、项目成立了，但我（客户负责人 / 被抄送的上级）按项目权限进不了项目页：老链接（通知、提醒）带去客户详情的项目区，不落 404
+    const 客户 = await 成立后的客户({ id: me.id, name: me.name }, id);
+    if (客户) redirect(客户页项目地址(客户, id));
     // 收窄中的教练点进范围外的（记录在、不收窄时本来看得到）：提示「不在你负责的范围」，不带名字；真不存在 / 本来就看不到的仍 404
     return 放弃来 ? <GiveUpGone /> : (await 项目在教练范围外(me, id)) ? <OutOfCoachScope /> : notFound();
   }
