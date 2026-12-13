@@ -40,7 +40,7 @@ beforeAll(() => { vi.stubEnv("CRM_ENTERPRISE", "1"); });
 afterAll(async () => { vi.unstubAllEnvs(); await prisma.$disconnect(); });
 
 const N = 820;
-const T0 = Date.now();
+const T0 = 1_800_000_000_000; // 固定时刻，只当造数的基准，不参与判断
 const 前 = (d: number) => new Date(T0 - d * 86400000);
 function 随机数(种子: number) {
   let s = 种子;
