@@ -615,7 +615,7 @@ function 组块({
   只有我: boolean;
 }) {
   return (
-    <section className={`plan-g${危险 ? " plan-g-warn" : ""}`}>
+    <section className={`plan-g${危险 ? " plan-g-warn" : ""}${共 + 项目.length === 0 ? " plan-g-none" : ""}`}>
       <div className="plan-g-h">
         <b>{名}</b>
         {/* F-056：两类分开数。「计划和待办」= 页头「跟进计划 N」、左栏红点同口径（各组合计 = N）；项目下一步是项目上填的下一步时间，另算，为 0 不写。
@@ -624,11 +624,10 @@ function 组块({
           {共 > 0 && <><span className="plan-g-d">·</span>计划和待办 <span className="plan-g-n">{共}</span></>}
           {项目.length > 0 && <><span className="plan-g-d">·</span>项目下一步 <span className="plan-g-n plan-g-p">{项目.length}</span></>}
         </span>}
-        <span className="plan-g-s" title={说明}>{说明}</span>
+        {/* 空分组压成一行（T-0261）：没有内容就不另起一行摆空话，空话放进表头右边，说明留在悬停里 */}
+        <span className="plan-g-s" title={说明}>{共 + 项目.length === 0 ? 空话 : 说明}</span>
       </div>
-      {共 + 项目.length === 0 ? (
-        <div className="plan-empty">{空话}</div>
-      ) : (
+      {共 + 项目.length === 0 ? null : (
         行.map((x) => {
           if ("待取" in x) {
             return (

@@ -145,6 +145,11 @@
 .chan-picker-pop.ant-cascader-dropdown .ant-cascader-menu .ant-cascader-menu-item { max-width: min(300px, 30vw); white-space: nowrap; }
 .chan-picker-pop.ant-cascader-dropdown .ant-cascader-menu .ant-cascader-menu-item-content { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .chan-num { font-variant-numeric: tabular-nums; }
+/* 选渠道弹层顶上的「常用」（T-0252 / T-0280）：本人最近用过的前 3 个，点一下就选上；无框、浅底小胶囊，一行、放不下省略号 */
+.chan-recent { display: flex; align-items: center; gap: var(--s2); padding: var(--s2) var(--s3); min-width: 0; }
+.chan-recent-t { flex: none; color: var(--text-muted); font-size: var(--fs-note); white-space: nowrap; }
+.chan-recent-i { min-width: 0; max-width: 40%; padding: 2px var(--s3); border: 0; border-radius: 999px; background: var(--brand-bg); color: var(--ink); font: inherit; font-size: var(--fs-note); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; outline: none; }
+.chan-recent-i:hover { filter: brightness(0.97); }
 /* 关联线索格旁「不含已流失 N 条」（E-578）：和数字同一行，放不下「…」；表格行一行不折 */
 .chan-num-money { display: inline-flex; flex-direction: column; align-items: flex-end; max-width: 100%; min-width: 0; }
 .chan-num-money .chan-num-note { font-size: var(--fs-note); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } /* 累计成交下一行「含待核 N 单」（E-658 二），一行放不下「…」悬停看全 */
@@ -377,6 +382,7 @@
 /* 逾期那一组：红只给标题和数字，不给整块底色——整块红会让人以为出错了 */
 .plan-g-warn .plan-g-h b, .plan-g-warn .plan-g-n { color: var(--danger); }
 .plan-g-warn .plan-g-h { border-bottom-color: var(--danger-line); }
+.plan-g-none .plan-g-h { padding-bottom: 0; border-bottom: 0; } /* 空分组一行：不留表头下的线和空话那一行（T-0261） */
 .plan-switch { border: 0; background: none; padding: 0; color: var(--brand); cursor: pointer; font: inherit; font-size: var(--fs-note); }
 .plan-empty { padding: var(--s3) 0; color: var(--text-muted); font-size: var(--fs-note); }
 .plan-row { flex-wrap: wrap; /* 删除确认问句展开时整块掉到下一行，不把标题挤成竖排（E-1005 实操） */ display: flex; align-items: center; gap: var(--s2); padding: var(--s2) 0; border-bottom: 1px solid var(--line-soft); }

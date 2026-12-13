@@ -1,7 +1,8 @@
 "use client";
 
-import { useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
+import { useEffect, useRef, useState, useTransition } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { useLocalPref } from "@/lib/local-pref";
 
 /**
  * 列表页的筛选条件：本地留一份（输入框随打随显），查的时候写进地址栏、交给服务端重新取数。
@@ -18,8 +19,20 @@ export function 拼列表地址(path: string, 每页: number | undefined, 条件
   return q.size ? `${path}?${q}` : path;
 }
 
-export function useUrlFilters<F extends Record<string, string>>(path: string, 初始: F, 初始每页?: number, 固定?: Record<string, string>) {
+/** 记住的每页条数能不能用：只认 10–100 的整数（和服务端 page.tsx 夹的范围一致），别的当没记过 */
+export function 可用的每页(v: unknown): v is number {
+  return typeof v === "number" && Number.isInteger(v) && v >= 10 && v <= 100;
+}
+
+/**
+ * 记每页键：给了就把「条/页」记在这台机器上（和列设置同一套 useLocalPref，丢了回默认）；
+ * 下次从侧栏进来、地址上没带 pageSize 时，打开那一刻按记的条数查一次（只一次，之后地址栏说了算）。
+ */
+export function useUrlFilters<F extends Record<string, string>>(path: string, 初始: F, 初始每页?: number, 固定?: Record<string, string>, 记每页键?: string) {
   const router = useRouter();
+  const 地址带了每页 = useSearchParams().has("pageSize");
+  const [记的每页, 记下每页] = useLocalPref<number | null>(`list-size:${记每页键 ?? "-"}`, null);
+  const 已恢复 = useRef(false);
   const [pending, startTransition] = useTransition();
   const [f, setF] = useState(初始);
   const [每页, set每页] = useState(初始每页);
@@ -36,6 +49,14 @@ export function useUrlFilters<F extends Record<string, string>>(path: string, �
     startTransition(() => router.push(址, { scroll: false }));
   };
 
+  useEffect(() => {
+    if (!记每页键 || 已恢复.current) return;
+    已恢复.current = true;
+    if (!地址带了每页 && 可用的每页(记的每页) && 记的每页 !== 初始每页) 去({ ...f, page: 1, pageSize: 记的每页 });
+    // 只在打开那一刻看一次
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   return {
     f,
     setF,
@@ -50,6 +71,7 @@ export function useUrlFilters<F extends Record<string, string>>(path: string, �
     /** 条件不动，只翻页 */
     翻页(page: number, pageSize: number) {
       set每页(pageSize);
+      if (记每页键 && pageSize !== 每页) 记下每页(pageSize);
       去({ ...f, page, pageSize });
     },
     /** 清掉所有条件，回到全部 */

@@ -5,6 +5,7 @@ import { 新建分配方式数据 } from "@/lib/project/after-create-assign";
 import { 企业版字典 } from "@/lib/project/nodes";
 import { 计时起点, 节点超时天数 } from "@/lib/project/timeout";
 import { 可选渠道们 } from "@/lib/enterprise/channel-options";
+import { 带常用 } from "@/lib/enterprise/channel-recent";
 import type { 建档数据 } from "./ProjectWizard";
 import type { SessionUser } from "@/lib/auth";
 import { 新建只给自己 } from "@/lib/enterprise/import-perm";
@@ -22,7 +23,7 @@ export async function 建档向导数据(me: SessionUser): Promise<建档数据>
   const [users, 规则, 渠道们, 分配方式们, 只给自己] = await Promise.all([
     负责人候选(),
     生效组织规则(),
-    企 ? 可选渠道们() : null,
+    企 ? 可选渠道们().then((cs) => 带常用(cs, me.id)) : null,
     企 ? 新建分配方式数据(me) : null,
     企 ? 新建只给自己(me) : false,
   ]);

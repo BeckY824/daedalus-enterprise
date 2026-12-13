@@ -275,7 +275,7 @@ export default function ProjectsView({
     return () => cancelAnimationFrame(帧);
   }, [高亮]);
   // 排序跟筛选一起记在地址栏（sort），翻页、改筛选都带着；每页条数（pageSize）由 翻页 记
-  const { f, setF, apply, 翻页: 按筛选翻页, reset, pending: 筛选中 } = useUrlFilters(新线索 ? "/leads" : 基址, { ...filters, sort: 排序 }, 每页, 换回客户列表 ? { [市场视图参数.键]: 市场视图参数.我分出去的 } : undefined);
+  const { f, setF, apply, 翻页: 按筛选翻页, reset, pending: 筛选中 } = useUrlFilters(新线索 ? "/leads" : 基址, { ...filters, sort: 排序 }, 每页, 换回客户列表 ? { [市场视图参数.键]: 市场视图参数.我分出去的 } : undefined, 新线索 ? "leads" : 基址 === "/projects" ? "projects" : undefined);
   // 「项目标签」筛选的候选：第一次点开下拉才取，取过不再取；没取到（出错）下次点开再试
   const [标签项, set标签项] = useState<string[] | null>(null);
   const [标签取中, set标签取中] = useState(false);

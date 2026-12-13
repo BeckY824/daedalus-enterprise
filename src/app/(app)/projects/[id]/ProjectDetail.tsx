@@ -56,7 +56,7 @@ import { 历史待补详情提示 } from "@/lib/project/import-history";
 import GiveUpBanner from "./GiveUpBanner";
 import type { 放弃入口 } from "@/lib/enterprise/lead-giveup-core";
 import { useDetailNote, 框里原因, type 跑法, type 就地回执 } from "./detail-note";
-import { FoldSplit, ProjectFold, 模块钮色, 连体箭头, 计数题 } from "./ProjectFold";
+import { FoldSplit, ProjectFold, 模块钮色, useFoldMemo, 连体箭头, 计数题 } from "./ProjectFold";
 import { 卡名Provider, 客户详情卡点, 项目卡名 } from "./card-names";
 import type { AI卡入口 } from "@/lib/ai-card-entry";
 import { ProjectFillRequired, 定位到模块, 定位到附件格, 附件必填格 } from "./ProjectFillRequired";
@@ -762,8 +762,8 @@ export default function ProjectDetail({
   const 框错 = 框错原 && 框错原.框 === 开着的框 ? 框错原.话 : null;
   const 框报错 = { 报错: (话: string | null) => set框错原(话 ? { 框: 开着的框, 话 } : null) };
   /** 企业版瀑布流（U-项目-01/04）：沟通默认展开、卡点与任务默认收起；搜索词非空时两块都摊开、只列搜得到的 */
-  const [沟通开, set沟通开] = useState(true);
-  const [卡点开, set卡点开] = useState(false);
+  const [沟通开, set沟通开] = useFoldMemo("project-follow", true);
+  const [卡点开, set卡点开] = useFoldMemo("project-blockers", false);
   const [搜, set搜] = useState("");
   /** 嵌在客户页：沟通卡看「本项目」还是「这位客户全部」（定稿 D1：默认本项目） */
   const [看全部沟通, set看全部沟通] = useState(false);
