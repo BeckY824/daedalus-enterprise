@@ -407,4 +407,114 @@ describe("脚本读写（合成库）", () => {
     expect(查("select count(*) n from ContactMethod where customerId='c2'")[0]).toEqual({ n: 1 });
     expect(客名()[0]).toBe("c1=张三 13800000001 公司");
   });
+
+  /* ───────── 审10 返工（12-14）：标签 / 字母 / 项目名 / 查重 / 格式 / 跳过 / 撤回对称 ───────── */
+  it("去号：号左边收了标签就不再连删字母；号右边是下一项的标签（带冒号和内容）不收；字母前还有标签的再收一次；备注不收右标签", () => {
+    const 去 = (t: string, 字 = true) => 脚本.去号(t, 脚本.取号(t), 字);
+    expect(去("张三Tom微信：13800000001")).toBe("张三Tom");
+    expect(去("张三 13800000001 微信：abc123")).toBe("张三 微信：abc123");
+    expect(去("张三微信wx13800000001")).toBe("张三");
+    expect(去("张三 微信 wx13800000001")).toBe("张三");
+    expect(去("13800000001 微信 张三")).toBe("张三");
+    expect(脚本.去号留字("号 13800000001 微信：abc123", ["13800000001"])).toBe("号  微信：abc123");
+    expect(脚本.收了标签("张三微信wx13800000001", ["13800000001"])).toBe(true);
+    expect(脚本.收了标签("张三 13800000001 微信：abc", ["13800000001"])).toBe(false);
+  });
+
+  it("项目名：整串已存 / 这次先存进的整串一起删；没存过的整串不动、单列；联系人微信格式不合的单列；同批两位同一整串都不动", () => {
+    加客("c15", 15, "钱十五 wx13800000015", null, null);
+    改("insert into Project values('pw1','钱十五项目 wx13800000015','c15',null)");
+    改("insert into Project values('pw2','旧 zz13800000015','c15',null)");
+    加客("c30", 30, "赵三十 ab13800000030", null, null);
+    加客("c31", 31, "孙三一 ab13800000030", null, null);
+    加客("c32", 32, "周三二 abcdefghijk13800000032", null, null); // 字母 11 个：整串超 20 位，不合应用的微信格式
+    const f = path.join(目录, "l.tsv"); 日志 = [];
+    expect(跑(["--missing", "contact", "--with-projects", "--list-out", f])).toBe(0);
+    const 行 = 读行(f);
+    expect(行.c15[1]).toBe("微信");
+    expect(行.c30[1]).toBe("撞"); expect(行.c31[1]).toBe("撞");
+    expect(行.c32[1]).toBe("格式");
+    expect(全部()).toMatch(/F 不动、单列.*：1 位/);
+    expect(全部()).toMatch(/项目名里含没存过的微信整串、项目不动 1 个/);
+    expect(全部()).toMatch(/--expect-projects \d+$/m);
+    const n = Object.values(行).filter((c) => c[1] === "删" || c[1] === "补").length;
+    const 期 = Number(/要改的项目名 (\d+) 个/.exec(全部())![1]);
+    expect(写(f, n, "contact", ["--with-projects", "--expect-projects", String(期), "--expect-wechat", "1"])).toBe(0);
+    expect(查<{ name: string }>("select name from Project where id='pw1'")[0].name).toBe("钱十五项目");
+    expect(查<{ name: string }>("select name from Project where id='pw2'")[0].name).toBe("旧 zz13800000015");
+    expect(客名()).toContain("c30=赵三十 ab13800000030");
+  });
+
+  it("简称里的字母 + 号整串：存过 / 这次先存进的才连字母删；没存过的简称不动", () => {
+    加客("c15", 15, "钱十五 wx13800000015", null, null);
+    改("update Customer set shortName='钱 wx13800000015' where id='c15'");
+    加客("c16", 16, "孙十六 wx13800000016", null, null);
+    改("update Customer set shortName='孙 zz13800000016' where id='c16'");
+    const f = 出名单("contact");
+    const 行 = 读行(f);
+    expect(行.c15[3]).toBe(JSON.stringify("钱"));
+    expect(行.c16[3] ?? "").toBe("");
+    expect(全部()).toMatch(/简称去号后不足 2 个字、简称不动 1 位/);
+  });
+
+  it("微信查重和应用一样宽：别家联系人电话 / 邮箱格、别家档案 WhatsApp / 邮箱 / 国际站 ID 带同一整串都算撞", () => {
+    const 串 = "wx13800000015";
+    const 撞 = [
+      ["别家联系人电话格", `insert into Contact(id,name,phone,isPrimary,createdAt,customerId) values('kx','x','${串}',1,1,'c10')`],
+      ["别家联系人邮箱格", `insert into Contact(id,name,email,isPrimary,createdAt,customerId) values('kx','x','${串.toUpperCase()}',1,1,'c10')`],
+      ["别家档案邮箱", `insert into CustomerExtra(customerId,email) values('c10','${串}')`],
+      ["别家档案国际站 ID", `insert into CustomerExtra(customerId,alibabaId) values('c10','${串}')`],
+      ["别家档案 WhatsApp", `insert into CustomerExtra(customerId,whatsapp) values('c10','${串}')`],
+    ];
+    加客("c15", 15, "钱十五 wx13800000015", null, null);
+    for (const [名, sql] of 撞) {
+      改(sql);
+      const f = path.join(目录, "l.tsv"); 日志 = [];
+      expect(跑(["--missing", "contact", "--list-out", f]), 名).toBe(0);
+      expect(读行(f).c15[1], 名).toBe("撞");
+      改("delete from Contact where id='kx'"); 改("delete from CustomerExtra where customerId='c10'");
+    }
+    expect(读行(出名单("contact")).c15[1]).toBe("微信");
+  });
+
+  it("按客户编号跳过：编号 12791 默认跳过单列；--unskip 放开；--skip 追加；EXPECT 随之算；参数写错整个不跑", () => {
+    加客("c40", 12791, "钱 q13800000040", null, null);
+    加客("c41", 41, "孙 wx13800000041", null, null);
+    let f = 出名单("contact");
+    expect(读行(f).c40[1]).toBe("跳"); expect(读行(f).c41[1]).toBe("微信");
+    expect(全部()).toMatch(/G 按客户编号跳过.*：1 位/);
+    expect(全部()).toMatch(/--expect-wechat 1$/m);
+    f = path.join(目录, "l2.tsv"); 日志 = [];
+    expect(跑(["--missing", "contact", "--skip", "41", "--list-out", f])).toBe(0);
+    expect(读行(f).c40[1]).toBe("跳"); expect(读行(f).c41[1]).toBe("跳");
+    expect(全部()).toMatch(/--expect-wechat 0$/m);
+    f = path.join(目录, "l3.tsv"); 日志 = [];
+    expect(跑(["--missing", "contact", "--unskip", "12791", "--list-out", f])).toBe(0);
+    expect(读行(f).c40[1]).not.toBe("跳");
+    expect(跑(["--missing", "contact", "--skip", "abc"])).toBe(2);
+    expect(跑(["--missing", "contact", "--skip", "5", "--unskip", "5"])).toBe(2);
+    // 写：名单里是跳的人不写；跳过参数在写时也按同一套重算
+    f = 出名单("contact");
+    const n = Object.values(读行(f)).filter((c) => c[1] === "删" || c[1] === "补").length;
+    expect(写(f, n, "contact", ["--expect-wechat", "1"])).toBe(0);
+    expect(客名()).toContain("c40=钱 q13800000040");
+    expect(客名()).toContain("c41=孙");
+  });
+
+  it("撤回对称：联系方式行已被页面删了重建（行 id 变了）→ 删不掉，联系人的微信格 / 电话格也不清；行删掉了才清", () => {
+    加客("c15", 15, "钱十五 wx13800000015", null, null);
+    加客("c16", 16, "孙十六 wx13800000016", null, null);
+    const f = 出名单("contact");
+    const n = Object.values(读行(f)).filter((c) => c[1] === "删" || c[1] === "补").length;
+    expect(写(f, n, "contact", ["--expect-wechat", "2"])).toBe(0);
+    // c15：页面存一次联系人，号码行删掉重建（id 变）
+    改("delete from ContactMethod where kind='wechat' and customerId='c15'");
+    改("insert into ContactMethod values('mnew','c15','kc15','wechat','wx13800000015','wx13800000015','ok',NULL,9)");
+    日志 = [];
+    expect(跑(["--undo", 回, "--operator", "op"], { CONFIRM: "yes" })).toBe(0);
+    expect(全部()).toMatch(/本批加的微信联系方式已撤 1 条/);
+    expect(全部()).toMatch(/没清的联系人微信格 \/ 电话格 1 个/);
+    expect(查<{ wechat: string | null }>("select wechat from Contact where id='kc15'")[0].wechat).toBe("wx13800000015");
+    expect(查<{ wechat: string | null }>("select wechat from Contact where id='kc16'")[0].wechat).toBeNull();
+  });
 });
