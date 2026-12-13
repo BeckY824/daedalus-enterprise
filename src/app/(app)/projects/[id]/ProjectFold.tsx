@@ -2,17 +2,25 @@
 
 import { createContext, useContext, useState, type ReactNode } from "react";
 import { Button, Space, Tooltip } from "antd";
+import { useLocalPref } from "@/lib/local-pref";
 
 /**
  * 企业版项目详情的模块壳（11-01 用户：「页面各模块采用可展开/收起的瀑布流布局……各功能模块采用插件化设计，便于后续独立优化调整」
  * 「收起按钮，放在整个模块的上方的最右边。且换一个图标」）。
  * 任何一张卡（自己带 Card 的组件也行）包一层就能收起：卡头最右一颗圆角小按钮，开着箭头朝上、收着朝下；收起只藏卡身、留卡头。
  * 模块自己的按钮照旧摆在卡头 extra 里，这颗按钮挨在它们右边（globals.css .proj-fold）。
- * 开 / set开 不传 = 自己记着（默认开）；沟通、卡点要跟搜索联动，由页面管。锁开 = 搜索时都摊开、按钮灰着。
+ * 开 / set开 不传 = 自己记着（默认开；给了 id 就记在这台机器上，下次进来还是人上次收 / 展的样子，丢了回默认，12-14）；沟通、卡点要跟搜索联动，由页面管。锁开 = 搜索时都摊开、按钮灰着。
  *
  * 11-12 用户「模块内的按钮格式保持一致，都以完成节点为参照」：连体 = 不摆那颗独立的收起钮，
  * 由卡头里的 FoldSplit（左半主动作、右半收起 / 展开）接手，见下面
  */
+/** 一块的收起 / 展开记在这台机器上（键 = 落点 id；没记过 = 默认）。沟通、卡点由页面管（要跟搜索联动），也走这一条 */
+export function 用折叠记忆(id: string | undefined, 默认开: boolean): [boolean, (v: boolean) => void] {
+  const [记, 记下] = useLocalPref<boolean | null>(`fold:${id ?? "-"}`, null);
+  const [内开, set内开] = useState(默认开);
+  return id ? [记 ?? 默认开, 记下] : [内开, set内开];
+}
+
 type 折叠态 = { 摊开: boolean; 锁开: boolean; 名: string; 控制?: string; 切: () => void };
 const 折叠上下文 = createContext<折叠态 | null>(null);
 
@@ -30,7 +38,7 @@ export function ProjectFold({ id, 名, 开: 外开, set开: 外set开, 默认开
   连体?: boolean;
   children: ReactNode;
 }) {
-  const [内开, set内开] = useState(默认开);
+  const [内开, set内开] = 用折叠记忆(id, 默认开);
   /** 人点过收起 / 展开才放高度动画（dt.fold）：首屏、搜索联动摊开不动，免得一进页面每张卡都从 0 长出来 */
   const [点过, set点过] = useState(false);
   const 开 = 外开 ?? 内开;

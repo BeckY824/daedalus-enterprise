@@ -285,7 +285,7 @@ export default function PoolView({ 取同线可选人, 行, 总数: 总数0, 分
     return 态 === "等" ? <span className="pool-n-wait" aria-hidden="true" /> : 态 === "败" ? <span className="pool-n-fail">没取到</span> : 计数 ? <span className="pool-n-num">{数(n ?? 0)}</span> : 数(n ?? 0);
   };
   const 数串 = (组: "池" | "总", n: number | undefined) => (晚[组].态 !== "到" || n === undefined ? "" : ` ${n}`);
-  const { f, setF, apply, 翻页, reset, pending } = useUrlFilters("/pool", filters, pageSize);
+  const { f, setF, apply, 翻页, reset, pending } = useUrlFilters("/pool", filters, pageSize, undefined, "pool");
   const 在筛 = !!(f.keyword || f.attr || f.quick || f.sort || f.channelId || f.projChannel || f.createdFrom || f.createdTo || f.batch || (三态开 && f.phoneIncomplete) || (能看小标 && f.poolTag) || f.follow || f.followFrom || f.followTo);
   /** 关掉名单类的标签 / 清掉创建时间：名单的条件都没了，open / onlyNew 一起去掉（它们只对名单起作用，留着会跟到下次筛的名单上） */
   const 改名单 = (改: Partial<typeof f>) => {
