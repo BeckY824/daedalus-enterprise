@@ -18,7 +18,7 @@ import { 最近几周, type 周 } from "@/lib/project/eff-talk";
 import { 有效沟通of, 有效沟通钻取of } from "@/lib/project/eff-talk-db";
 import { 超时自动转理由, 放弃转理由 } from "@/lib/project/timeout";
 
-const 现在串 = "2026-12-30T04:00:00.000Z"; // 北京周三中午
+const 现在串 = "2020-12-30T04:00:00.000Z"; // 北京周三中午
 const 现在 = new Date(现在串);
 const 周们 = 最近几周(现在, 8);
 const 老板 = "e_boss", 主管A = "e_ma", 甲1 = "e_a1", 甲2 = "e_a2", 主管B = "e_mb", 乙1 = "e_b1", 外人 = "e_solo", 离职 = "e_gone";

@@ -168,7 +168,7 @@ const 路由白名单: { 文件: string; 参数: string; 理由: string }[] = [
  */
 const 链接白名单: { 文件: string; 参数: string; 理由: string }[] = [
   { 文件: "src/app/(app)/overview/BoardEffTalk.tsx", 参数: "链(人, 周, \"ok\")", 理由: "有效沟通表里的数点进去：同一页换地址栏 eo / ek / es 展开那人的沟通明细，不去详情页" },
-  { 文件: "src/app/(app)/overview/BoardEffTalk.tsx", 参数: "链(人, 周, \"bad\")", 理由: "同上：无效数" },
+  { 文件: "src/app/(app)/overview/BoardEffTalk.tsx", 参数: "链(人, 周, \"bad\")", 理由: "同上：无效数也是同页展开明细" },
   { 文件: "src/app/(app)/channels/ChannelDrawer.tsx", 参数: "数字链接(", 理由: "渠道数字点进去是带筛选的项目 / 公海列表（lib/enterprise/channel-stats.ts 数字链接），不去详情" },
   { 文件: "src/app/(app)/channels/ChannelsView.tsx", 参数: "数字链接(", 理由: "同上：渠道表里的数字链到列表" },
   { 文件: "src/app/(app)/channels/RosterNote.tsx", 参数: "去.列表", 理由: "「项目列表里 N 条」：链到带筛选的项目列表" },

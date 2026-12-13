@@ -7,6 +7,7 @@ import { Pagination, Segmented } from "antd";
 import type { EChartsCoreOption } from "echarts/core";
 import Chart from "@/components/Chart";
 import EmptyState from "@/components/EmptyState";
+import { LinkPending } from "@/components/NavProgress";
 import FilterSelect from "@/components/FilterSelect";
 import { palette } from "@/lib/palette";
 import { 复盘列表每页 } from "@/lib/project/review-tabs";
@@ -144,7 +145,7 @@ export default function BoardEffTalk({ 数, 周数, 钻 }: {
                   <li key={x.id} className="eff-drill-i" data-testid="eff-drill-row">
                     <div className="eff-drill-top">
                       <time>{x.时间}</time>
-                      <Link href={`/customers/${encodeURIComponent(x.客户id)}`}>{x.客户}</Link>
+                      <Link href={`/customers/${encodeURIComponent(x.客户id)}`}>{x.客户}<LinkPending /></Link>
                       <span>{x.方式}</span>
                       {x.无效原因 && <span className="eff-drill-bad">未计入：{x.无效原因}</span>}
                     </div>

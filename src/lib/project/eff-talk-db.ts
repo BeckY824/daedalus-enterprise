@@ -4,7 +4,6 @@ import { 看全部 } from "@/lib/team-scope";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 成员表有效沟通, 沟通没删, 只算无效 } from "@/lib/enterprise/meaningless-dup";
 import { 不是同号留痕 } from "@/lib/enterprise/same-number-mark";
-import { 不算沟通的类型 } from "@/lib/enterprise/tri-state-quota";
 import { 公海文字打码, 公海名打码, 在公海的客户们 } from "@/lib/enterprise/phone-mask";
 import { 客户显名, 显名列 } from "@/lib/enterprise/customer-title";
 import type { 组织 } from "@/lib/enterprise/org";
@@ -22,7 +21,7 @@ import { 跟进方式名 } from "@/lib/follow-method";
  * 超时被转 = 项目留痕 transfer、操作人系统、原因含「超时未跟进自动转」，按 fromOwnerId（转走那一刻的负责人）、at 落周；主动放弃转不算。
  * 范围 谁 = 看板的人 给的那一圈（undefined = 不限人）；这里不另判权限。
  */
-const 沟通基 = { ...沟通没删, type: { notIn: [...不算沟通的类型] }, ...不是同号留痕 };
+const 沟通基 = { ...沟通没删, type: 成员表有效沟通.type, ...不是同号留痕 };
 const 有效条件 = 成员表有效沟通;
 const 无效条件 = { ...沟通基, ...只算无效 };
 
