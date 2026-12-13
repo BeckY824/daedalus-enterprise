@@ -31,6 +31,7 @@ import { 能裁决三态, 能继续持有三态, 能代选三态, 是市场角�
 import { 找条线总管理 } from "./tri-state-people";
 import { 三态显示名, 换成新叫法, 暂缓回收按钮名 } from "./tri-state-label";
 import { 读组织, 是系统管理员of, type 组织 } from "./org";
+import { 去掉合并挪来的 } from "./merge-moved-logs";
 import { 读驻场暂缓, 客户在暂缓, 某人现在暂缓中, 客户的暂缓段们 } from "./tri-state-onsite";
 import { 不是同号留痕SQL } from "./same-number-mark";
 
@@ -443,7 +444,9 @@ async function 项目回收起点们(projectIds: readonly string[], 系统起算
   const 有暂缓 = 暂缓存.当前们.length > 0 || 暂缓存.历史.length > 0;
   const 换人 = new Map<string, { at: Date; fromOwnerId: string | null }[]>();
   if (有暂缓) {
-    for (const r of await 分段查(客户ids, (段) => 看全部(() => prisma.customerOwnerLog.findMany({ where: { customerId: { in: 段 } }, select: { customerId: true, at: true, fromOwnerId: true }, orderBy: [{ at: "asc" }, { id: "asc" }] })))) {
+    // 合并客户挪来的（B 的）换人记录不拨 A 的钟、也不拨 A 名下项目的起点：和 收三态客户 同一个读法（merge-moved-logs.ts），不然 B 家原负责人的暂缓顺延会把项目起点推后
+    const 全部换人 = await 分段查(客户ids, (段) => 看全部(() => prisma.customerOwnerLog.findMany({ where: { customerId: { in: 段 } }, select: { id: true, customerId: true, at: true, fromOwnerId: true }, orderBy: [{ at: "asc" }, { id: "asc" }] })));
+    for (const r of await 去掉合并挪来的(prisma, 全部换人)) {
       换人.set(r.customerId, [...(换人.get(r.customerId) ?? []), { at: r.at, fromOwnerId: r.fromOwnerId }]);
     }
   }
