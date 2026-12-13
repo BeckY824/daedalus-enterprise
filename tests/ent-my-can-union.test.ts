@@ -61,13 +61,13 @@ describe("我能做什么：兼角色的说明和服务端判断一致", () => {
   }
 });
 
-describe("兼教练（E-821）：不再并列「销售教练只读」，电话说清按客户打码", () => {
+describe("兼教练（E-821）：不再并列「销售教练只读」，电话说清按客户打码、提成只限负责或参与的", () => {
   it("销售 + 教练：没有「改任何数据：不能」「当负责人：不能」「看提成：不能」；改自己负责的能；电话那句写别的角色看得到的不打码", () => {
     const 项 = 我能做什么(["sales", "coach"], "成员", false);
     const m = new Map(项.map((x) => [x.事, x]));
     expect(m.has("改任何数据")).toBe(false);
     expect(m.has("当负责人、接交接")).toBe(false);
-    expect(m.has("看提成")).toBe(false);
+    expect(m.get("看提成")).toMatchObject({ 能: true, 注: "只限你负责或参与的项目" });
     expect(m.has("导出、进后台设置")).toBe(false);
     expect(m.get("看全部客户和项目")?.能).toBe(true);
     expect(m.get("改自己负责的客户和项目")?.能).toBe(true);
