@@ -340,7 +340,7 @@ describe("脚本读写（合成库）", () => {
   });
 
   it("--with-contacts-remarks：默认不带不动联系人姓名和备注；带了要给两个 expect；清后太短 / 空的不动；备注别的字不动；撤回还原", () => {
-    expect(脚本.去号留字("联系 138 0000 0001 电话\n别的 字  不动", ["13800000001"])).toBe("别的 字  不动");
+    expect(脚本.去号留字("联系 138 0000 0001 电话\n别的 字  不动", ["13800000001"])).toBe(" 电话\n别的 字  不动"); // 备注不收号右边的标签
     expect(脚本.去号留字("甲  乙 微信：13800000001，丙", ["13800000001"])).toBe("甲  乙 ，丙");
     expect(脚本.去号留字("无关 13800000009", ["13800000001"])).toBe("无关 13800000009");
     // c8：联系人 k8 姓名「庚 13800000008」、备注「备注含 13800000008」
@@ -447,12 +447,12 @@ describe("脚本读写（合成库）", () => {
 
   it("简称里的字母 + 号整串：存过 / 这次先存进的才连字母删；没存过的简称不动", () => {
     加客("c15", 15, "钱十五 wx13800000015", null, null);
-    改("update Customer set shortName='钱 wx13800000015' where id='c15'");
+    改("update Customer set shortName='钱十五 wx13800000015' where id='c15'");
     加客("c16", 16, "孙十六 wx13800000016", null, null);
     改("update Customer set shortName='孙 zz13800000016' where id='c16'");
     const f = 出名单("contact");
     const 行 = 读行(f);
-    expect(行.c15[3]).toBe(JSON.stringify("钱"));
+    expect(行.c15[3]).toBe(JSON.stringify("钱十五"));
     expect(行.c16[3] ?? "").toBe("");
     expect(全部()).toMatch(/简称去号后不足 2 个字、简称不动 1 位/);
   });
@@ -478,8 +478,8 @@ describe("脚本读写（合成库）", () => {
   });
 
   it("按客户编号跳过：编号 12791 默认跳过单列；--unskip 放开；--skip 追加；EXPECT 随之算；参数写错整个不跑", () => {
-    加客("c40", 12791, "钱 q13800000040", null, null);
-    加客("c41", 41, "孙 wx13800000041", null, null);
+    加客("c40", 12791, "钱钱 q13800000040", null, null);
+    加客("c41", 41, "孙孙 wx13800000041", null, null);
     let f = 出名单("contact");
     expect(读行(f).c40[1]).toBe("跳"); expect(读行(f).c41[1]).toBe("微信");
     expect(全部()).toMatch(/G 按客户编号跳过.*：1 位/);
@@ -497,8 +497,8 @@ describe("脚本读写（合成库）", () => {
     f = 出名单("contact");
     const n = Object.values(读行(f)).filter((c) => c[1] === "删" || c[1] === "补").length;
     expect(写(f, n, "contact", ["--expect-wechat", "1"])).toBe(0);
-    expect(客名()).toContain("c40=钱 q13800000040");
-    expect(客名()).toContain("c41=孙");
+    expect(客名()).toContain("c40=钱钱 q13800000040");
+    expect(客名()).toContain("c41=孙孙");
   });
 
   it("撤回对称：联系方式行已被页面删了重建（行 id 变了）→ 删不掉，联系人的微信格 / 电话格也不清；行删掉了才清", () => {
