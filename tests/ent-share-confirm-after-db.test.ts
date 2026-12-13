@@ -40,16 +40,11 @@ import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 规则 } from "@/lib/enterprise/rules";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 给客户建项目 } from "@/app/(app)/customers/[id]/project-actions";
-import { 同意, 拒绝, 钟上共享确认, 我要处理的待确认, 项目待确认页, 成立后的客户 } from "@/lib/enterprise/share-confirm";
+import { 同意, 项目待确认页, 成立后的客户 } from "@/lib/enterprise/share-confirm";
 import { 同意后去处 } from "@/app/(app)/projects/share-confirm-after";
 import { 共享确认同意Action, 共享确认拒绝Action } from "@/app/(app)/projects/share-confirm-actions";
-import { 看待确认 } from "@/lib/enterprise/soft-delete-core";
-import { 软删一条, 软删客户, 恢复, 回收站列表, 清过期 } from "@/lib/enterprise/soft-delete";
-import { 共享确认通知种类 } from "@/lib/enterprise/share-confirm-core";
 import { 设公司自定日 } from "@/lib/enterprise/cn-workday";
 import { 等通知推完 } from "@/lib/enterprise/notify";
-import { 凭票认首条沟通 } from "@/lib/enterprise/first-follow-ticket";
-import { 判不合格, 市场判定步 } from "@/lib/enterprise/market-judge-core";
 import { 北京日期 } from "./helpers/beijing-date";
 
 const 分 = 60_000;
@@ -70,11 +65,7 @@ const 建 = (我: string, customerId: string, 附件 = false) => 以谁的身份
   ...(附件 ? { 要传附件: true } : {}),
 }));
 const 重算 = () => { invalidateSettingsCache(); 忘掉企业版范围(); };
-const 行 = (projectId: string) => 看待确认(() => prisma.entShareConfirm.findUniqueOrThrow({ where: { projectId } }));
-const 改申请于 = (projectId: string, t: Date) => 看待确认(() => prisma.entShareConfirm.update({ where: { projectId }, data: { createdAt: t } }));
-const 通知们 = (userId: string) => prisma.entNotice.findMany({ where: { userId, kind: 共享确认通知种类 }, orderBy: { createdAt: "asc" } });
 const 谁 = (id: string) => ({ id, name: id, role: id === 人.D ? "ADMIN" : "SALES" });
-const 项目 = (id: string) => 看待确认(() => prisma.project.findUniqueOrThrow({ where: { id } }));
 
 beforeEach(async () => {
   await resetDb();
