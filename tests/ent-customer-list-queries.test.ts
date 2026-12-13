@@ -330,8 +330,10 @@ describe("客户页「看板」视图（11-12 第 3 批 C17 / C18：页头、筛
     const 他们的 = await prisma.project.findMany({ where: { ownerId: 甲.id }, select: { id: true }, take: 3 });
     expect(他们的.length).toBeGreaterThan(1);
     await prisma.projectMember.create({ data: { projectId: 他们的[0].id, userId: 申请人们[0].id, inviteStatus: "APPLYING" } });
-    const 一条 = (await 项目页()).句.length;
-    expect(一条).toBeLessThanOrEqual(基 + 2);
+    const 一条句 = (await 项目页()).句;
+    const 一条 = 一条句.length;
+    // 红了把多出来的几句原样带出来（CI 上多过 1 句、本机复现不了，要靠这行看是哪句）
+    expect(一条, `基 ${基} 句，现 ${一条} 句：\n${一条句.map((q) => q.replace(/`main`\./g, "").slice(0, 160)).join("\n")}`).toBeLessThanOrEqual(基 + 2);
     for (const p of 他们的) for (const u of 申请人们) await prisma.projectMember.upsert({ where: { projectId_userId: { projectId: p.id, userId: u.id } }, update: {}, create: { projectId: p.id, userId: u.id, inviteStatus: "APPLYING" } });
     expect((await 项目页()).句.length).toBe(一条);
   });

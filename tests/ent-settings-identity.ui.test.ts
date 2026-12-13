@@ -356,7 +356,7 @@ it("搜索框「只看开关」（单 2b）：没写词列出全部开关项，�
     expect(全).not.toContain("org.rule.switch"); // 不可见段（没给组织架构数据）的开关不列出
     await page.getByRole("searchbox", { name: "搜索设置" }).fill("教练");
     const 词后 = await page.locator("[data-set-hit]").evaluateAll((els) => els.map((e) => e.getAttribute("data-set-hit")));
-    expect(词后).toEqual(["ai.coach_review", "business.coach_desk", "business.coach_desk_no_contact_on", "business.coach_desk_next_overdue_on", "business.coach_desk_node_stuck_on", "business.coach_desk_topic_no_reply_on", "business.coach_desk_blocker_over_on"]); // 02 主管工作台开关别名含「教练」，搜「教练」会多命中这六项
+    expect(词后).toEqual(["ai.coach_review", "asr.switch", "business.coach_desk", "business.coach_desk_no_contact_on", "business.coach_desk_next_overdue_on", "business.coach_desk_node_stuck_on", "business.coach_desk_topic_no_reply_on", "business.coach_desk_blocker_over_on"]); // 02 主管工作台开关别名含「教练」，搜「教练」会多命中这六项；另有「录音点评（语音转文字）」开关，别名含「教练 销售教练」（开关表 coach_rec → asr.switch，设置页搜索认开关表登记的词），也命中
     await page.getByTestId("set-only-switch").click();
     expect(await page.getByRole("tab", { name: /开关总览/ }).count()).toBe(0);
   } finally { await page.close(); }

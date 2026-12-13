@@ -900,6 +900,9 @@ describe("字段覆盖守卫：库里带项目 id 的表都定过挪不挪", () 
       "EntProjectMergeRequest.fromProjectId", "EntProjectMergeRequest.intoProjectId",
       // 沟通无感录入入站采集表（5.3，迁移 20261205160000）：入站原账，projectId 不建外键、照留原值；合并不挪（后续确认写沟通记录时才落到项目）
       "InboundCommunicationIngest.projectId",
+      // 共享确认（1213A-H10，EntShareConfirm）：合并不挪、撤回不用回。待确认 / 被拒 / 作废的项目软删着，候选和读项目都带 deletedAt: null，两头都进不了合并；
+      // 已同意的行是留痕，90 分钟提醒 / 24 小时作废只扫待确认，碰不到被并掉的项目；老链接 /projects/<被并掉的 id> 走 成立后的客户 跳客户页，不报错
+      "EntShareConfirm.projectId",
     ];
     // 这里只扫列名带 projectId 的。不叫 projectId、也会指项目的几处（2a 审查人工核过，处理写在 project-merge.ts 去重表旁边）：
     //   多态 targetId —— EntExternalRef（opportunity 的挪，再同步记冲突不写）、EntImportRow（不挪，整批撤回跳过合并单里的项目）、

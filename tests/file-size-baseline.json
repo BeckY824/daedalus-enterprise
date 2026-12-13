@@ -62,7 +62,7 @@
   "src/lib/enterprise/tri-state-db.ts": 1062,
   "src/lib/enterprise/unified-pool-db.ts": 874,
   "src/lib/enterprise/visibility.ts": 653,
-  "src/lib/llm.ts": 616,
+  "src/lib/llm.ts": 617,
   "src/lib/project/blocker.ts": 820,
   "src/lib/project/commission-db.ts": 663,
   "src/lib/project/db.ts": 2475,
