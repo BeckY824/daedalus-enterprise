@@ -285,7 +285,7 @@ export async function 读项目详情(me: SessionUser, id: string, 选项?: { �
   const 能改 = !创建只读 && 能管项目(me, p, org);
   const 能转 = !创建只读 && 能转让项目(me, p, org);
   // 1213A：转让入口摆着的人（能管公海：销管、总管理）里转不了的（负责人是他的虚线下属 / 不在他管的线里）：按钮灰着、悬停说为什么，不等点了才报错（服务端 能转让项目 同一个判定照拦）
-  const 转让不给 = 企业版() && !创建只读 && !能转 && !p.pooledAt && !p.awaitAssignAt && !!org && 能管公海(me, org) ? 转让为什么不给(me, p.ownerId, org) : null;
+  const 转让不给 = !创建只读 && !能转 && !p.pooledAt && !p.awaitAssignAt && !!org && 能管公海(me, org) ? 转让为什么不给(me, p.ownerId, org) : null;
   // 公海里同事客户的项目：只给项目本身，客户、联系人、沟通内容领了再看（lib/project/db.ts 露客户）
   const 看得到客户 = await 页面看得到的客户([p.customerId]);
   const 露 = !创建只读 && 露客户(me, p, 看得到客户);
