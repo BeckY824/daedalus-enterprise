@@ -205,7 +205,7 @@ describe("名片整理（不走 llm.ts 的入口）", () => {
 
 describe("汇总脚本的纯函数", () => {
   it("按北京日 / 功能 / 模型汇总，起止半开区间，估算单列", () => {
-    const 起 = Date.UTC(2000, 0, 1, 0, 0, 0);
+    const 起 = 946_684_800_000; // 固定瞬间（UTC 零点），不读钟
     const 行 = (偏移时: number, 功能: string, d: object) => ({ at: 起 + 偏移时 * 3600_000, 功能, detail: JSON.stringify(d) });
     const s = 汇总调用明细(
       [
