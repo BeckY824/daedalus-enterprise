@@ -27,13 +27,14 @@ export type 转项目行 = { id: string; name: string; customerId: string; owner
  */
 export async function 转这些项目(tx: Prisma.TransactionClient, 们: 转项目行[], 新: string, 操作人: string, 卡点跟着 = true, 痕说明: string | null = null): Promise<string[]> {
   if (!们.length) return [];
+  const 企 = 企业版();
   const ids = 们.map((p) => p.id);
-  for (const 段 of 分片(ids, 400)) await tx.project.updateMany({ where: { id: { in: 段 } }, data: { ...换负责人(新), ...(企业版() ? {} : { nextStepAt: null, nextStepText: null }) } });
+  for (const 段 of 分片(ids, 400)) await tx.project.updateMany({ where: { id: { in: 段 } }, data: { ...换负责人(新), ...(企 ? {} : { nextStepAt: null, nextStepText: null }) } });
   await 分到人补底价提醒(tx, ids); // E-797：订单项目新分到在职的人补发一次底价提醒（每项目最多一次）
   if (们.length === 1) await 将回收提醒跟着换人(tx, 们[0], 们[0].ownerId || null, 新);
-  else await 将回收提醒们跟着换人(tx, 们, 新);
+  else if (企) await 将回收提醒们跟着换人(tx, 们, 新);
   await tx.projectNodeLog.createMany({ data: 们.map((p) => 转让痕(p, 操作人, p.ownerId, 新, "transfer", 痕说明)) });
-  if (卡点跟着) await 卡点随项目们换人(tx, 们.filter((p) => p.ownerId).map((p) => ({ id: p.id, 原: p.ownerId })), 新, 操作人, 转让接手理由);
+  if (卡点跟着 && 企) await 卡点随项目们换人(tx, 们.filter((p) => p.ownerId).map((p) => ({ id: p.id, 原: p.ownerId })), 新, 操作人, 转让接手理由);
   return ids;
 }
 
@@ -42,7 +43,7 @@ export async function 转这些项目(tx: Prisma.TransactionClient, 们: 转项�
  * 按原负责人分组、一组一段（400 个项目）一次查认领行，不再每个项目各查一次；只有一个项目时走原来那一句
  */
 async function 卡点随项目们换人(tx: Prisma.TransactionClient, 们: readonly { id: string; 原: string }[], 新: string, 操作人: string, 理由: string): Promise<void> {
-  if (!企业版() || !新) return;
+  if (!新) return;
   if (们.length <= 1) { for (const p of 们) await 卡点随项目换人(tx, p.id, p.原, 新, 操作人, 理由); return; }
   const 按人 = new Map<string, string[]>();
   for (const p of 们) 按人.set(p.原, [...(按人.get(p.原) ?? []), p.id]);
@@ -51,7 +52,6 @@ async function 卡点随项目们换人(tx: Prisma.TransactionClient, 们: reado
 
 /** 将回收提醒跟着换人 的整批版：这几个项目各自原负责人名下、同客户、没做完、标题以该项目将回收提醒头开头的待办一起给新负责人（结果同逐个项目各做一遍） */
 async function 将回收提醒们跟着换人(tx: Prisma.TransactionClient, 们: readonly 转项目行[], 新: string): Promise<void> {
-  if (!企业版()) return;
   const 要 = 们.filter((p) => p.ownerId && p.ownerId !== 新);
   if (!要.length) return;
   const 客户们 = [...new Set(要.map((p) => p.customerId))];
