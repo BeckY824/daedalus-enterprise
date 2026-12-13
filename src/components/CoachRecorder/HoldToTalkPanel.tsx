@@ -22,6 +22,8 @@ import { useNarrow } from "@/lib/roster";
 import type { 录音给界面 } from "@/lib/enterprise/coach-rec-db";
 import { 复制文字 } from "@/lib/clipboard";
 import { 按住上限毫秒, 点按上限毫秒, 最短录音毫秒, 录音每片毫秒, 片上限字节, type 打断原因 } from "@/lib/enterprise/coach-rec";
+import { 建浏览器片存储 } from "./chunk-store";
+import { 占录音锁 } from "./rec-lock";
 import { 建片队列, 慢话, 丢段怎么办, type 片队列, type 队列状态 } from "./uploader";
 import { 能网页录, 麦克风权限, 开麦, 开麦错话, 开录, 网页录每秒字节, type 网页录音 } from "./web-recorder";
 import { 在飞书里, 准备飞书录音, 飞书录每秒字节, type 飞书录音器 } from "./feishu-recorder";
@@ -50,13 +52,23 @@ export const 读秒 = (毫秒: number) => {
 const 上滑取消距离 = 60;
 const 倒数毫秒 = 30_000;
 
-async function 调(url: string, 体?: unknown): Promise<{ ok: boolean; 体: Record<string, unknown> }> {
-  const r = await fetch(url, { method: "POST", credentials: "same-origin", cache: "no-store", headers: { "content-type": "application/json" }, body: JSON.stringify(体 ?? {}) });
-  return { ok: r.ok, 体: (await r.json().catch(() => ({}))) as Record<string, unknown> };
+/** drop / finish 最多等这么久：超时按失败处理（面板锁住，不当成「已取消」） */
+const 收尾超时毫秒 = 20_000;
+async function 调(url: string, 体?: unknown, 超时?: number): Promise<{ ok: boolean; 状态: number; 体: Record<string, unknown> }> {
+  const 停 = 超时 ? new AbortController() : null;
+  const 计时 = 停 ? setTimeout(() => 停.abort(), 超时) : undefined;
+  try {
+    const r = await fetch(url, { method: "POST", credentials: "same-origin", cache: "no-store", headers: { "content-type": "application/json" }, body: JSON.stringify(体 ?? {}), ...(停 ? { signal: 停.signal } : {}) });
+    return { ok: r.ok, 状态: r.status, 体: (await r.json().catch(() => ({}))) as Record<string, unknown> };
+  } finally {
+    clearTimeout(计时);
+  }
 }
+/** 这一次录音的幂等号：开录时生成，start / resume / 每片 / finish / drop 都带着，服务端凭它认「是不是同一次」 */
+const 新令牌 = (): string => (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function" ? crypto.randomUUID() : `t${Date.now().toString(36)}${Math.random().toString(36).slice(2, 12)}`);
 /** 出错要收掉这一段：服务端已收到片就「保存已传的」（finish），一片没收到才 drop（F-071：飞书录出错 / 开录抛错不再连带删已传的片） */
-async function 丢或存(id: string, 已传片: number) {
-  return 调(`/api/coach-rec/${id}/${丢段怎么办(已传片)}`).catch(() => null);
+async function 丢或存(id: string, 已传片: number, 令牌: string) {
+  return 调(`/api/coach-rec/${id}/${丢段怎么办(已传片)}`, { 令牌 }, 收尾超时毫秒).catch(() => null);
 }
 const 话 = (x: { 体: Record<string, unknown> }, 默认: string) => (typeof x.体.error === "string" ? x.体.error : 默认);
 
@@ -65,6 +77,7 @@ type 一次 = {
   web?: 网页录音;
   fs?: 飞书录音器;
   队列: 片队列;
+  令牌: string;
   每秒字节: number;
   编号: Promise<string | null>;
   段: number;
@@ -72,9 +85,16 @@ type 一次 = {
   结束中: boolean;
   /** 开始 / 接着录接口没成：丢掉这段时给这句，不说「已取消」 */
   失败话?: string;
+  /** 这一段的片有没有存不进本机暂存（没有 IndexedDB、没登录账号、写入失败）：补段被网关拒、留片时，提示按它分两种说法 */
+  存不下了?: () => boolean;
+  /** 这次录音的 Web Lock：跟着这一次走，收尾真正结束（传完、finish / drop 回来或失败）才放；锁比收尾晚到手时看「完了」直接放掉 */
+  放锁?: () => void;
+  完了?: boolean;
 };
+/** 这一次彻底结束：放掉它的锁；之后才到手的锁（等锁慢于收尾 / 面板已关）到手即放 */
+const 放这次锁 = (x: 一次) => { x.完了 = true; const f = x.放锁; x.放锁 = undefined; f?.(); };
 
-export function HoldToTalkPanel({ projectId, 项目名, 续, 关, 改传文件 }: { projectId: string; 项目名: string; 续?: 录音给界面 | null; 关: () => void; 改传文件?: () => void }) {
+export function HoldToTalkPanel({ projectId, 项目名, 续, 关, 改传文件, 账号 }: { projectId: string; 项目名: string; 续?: 录音给界面 | null; 关: () => void; 改传文件?: () => void; /** 当前登录的人：本机暂存的键里带它（没有就不暂存） */ 账号?: string }) {
   const router = useRouter();
   // 手机按 767 断点直接读（11-26）：Grid.useBreakpoint 头一次渲染还是空的（md 未知），手机上会先挂一下 480 宽的弹框再换成底部面板
   const 手机 = useNarrow("(max-width: 767px)");
@@ -86,10 +106,19 @@ export function HoldToTalkPanel({ projectId, 项目名, 续, 关, 改传文件 }
   const [音量, set音量] = useState(0);
   const [提示, set提示] = useState<{ 话: string; 坏?: boolean } | null>(null);
   const [队, set队] = useState<队列状态 | null>(null);
+  const [存不下, set存不下] = useState(false);
+  /** 补段传片被网关拒、片留着（本机或服务端还有这一段没交完的片）：面板里不许再录同一段，只指向草稿条；存不下 = 这段的片没能存进本机 */
+  const [留片, set留片] = useState<{ 存不下: boolean } | null>(null);
   const [问删, set问删] = useState(false);
+  /** 取消 / 丢段时 drop 没成（网络断、超时、服务器不认）：服务端这一段可能还在上传中，面板锁住，不说「已取消」 */
+  const [丢失败, set丢失败] = useState(false);
   const [忙, set忙] = useState(false);
+  /** 传完（finish）没成：留着这一条的参数，面板给「重试保存」（重试同一 finish，不重新上传） */
+  const [存失败, set存失败] = useState<{ id: string; 体: unknown; 合计: number; 打断?: 打断原因; 式: 录法式; 上限: number } | null>(null);
   const 这次 = useRef<一次 | null>(null);
   const 按着 = useRef(false);
+  /** start / resume 因网络没回应（请求可能已到服务端）时留着的号：下一次按下沿用，服务端答了（成功或明确拒）才换新号。录的是哪条也记着，换条不沿用 */
+  const 留号 = useRef<{ 条: string | null; 令牌: string } | null>(null);
   const 按钮 = useRef<HTMLButtonElement>(null);
   const 面板 = useRef<HTMLDivElement>(null);
   /** 面板关了（点 ×、Esc、换页）：准备中的这次中止，不再开麦克风 */
@@ -111,12 +140,38 @@ export function HoldToTalkPanel({ projectId, 项目名, 续, 关, 改传文件 }
   const 上限 = 式 === "按住" ? 按住上限毫秒 : 点按上限毫秒;
   const 还能 = 上限 - 前面;
 
+  // 统一一条规则：这一段本机或服务端还有没交完的片时，面板里不许再录（resume 会写同一段号、取消 / 太短会 drop 掉它）
+  const 锁话 = 存失败
+    ? "这一段已经传到服务器，但还没保存成功：先点「重试保存」，保存好才能再录"
+    : 丢失败
+      ? "刚才取消这一段时没能通知服务器，这一段可能还留在草稿条里：先到草稿条保存或删掉，再回来录"
+    : 留片
+      ? (留片.存不下
+        ? "这一段录音没传完，这台设备存不下它的片（浏览器不支持或空间不够），草稿条里可能没有「接着传」：到草稿条点「保存已传的」留下已传的部分，没传上的这一段要另录"
+        : "这一段录音还有片没传完，片还留在这台设备上：先到草稿条点「接着传」，传完才能再录")
+      : null;
+  const 锁 = 锁话 !== null;
+
   // 飞书里先把原生录音准备好（按下时少等一会儿）；准备不好按下时退网页录
   useEffect(() => { if (式 === "按住" && 在飞书里() && 定的来源 !== "网页录") void 准备飞书录音(); }, [式, 定的来源]);
 
-  const 收尾 = useCallback(async (怎么: "松手" | "取消" | { 打断: 打断原因 }) => {
-    const x = 这次.current;
-    if (!x || x.结束中) return;
+  const 存好 = useCallback((新: 录音给界面, 合计: number, 打断: 打断原因 | undefined, 式: 录法式, 上限: number) => {
+    set存失败(null);
+    set录(新);
+    set提示(打断 ? { 话: `录音在 ${读秒(合计)} 被打断（${打断}），已录部分已保存，可以再${式 === "按住" ? "按住" : "点"}补一段` } : 合计 >= 上限 - 500 ? { 话: `单次最长 ${上限 / 60_000} 分钟，已到上限` } : null);
+    router.refresh();
+  }, [router]);
+  const 重试保存 = async () => {
+    const f = 存失败;
+    if (!f) return;
+    set忙(true);
+    const r = await 调(`/api/coach-rec/${f.id}/finish`, f.体, 收尾超时毫秒).catch(() => null);
+    set忙(false);
+    if (!r?.ok) return set提示({ 话: r ? 话(r, "没存上，请重试") : "网络断了，没存上，可以再点「重试保存」", 坏: true });
+    存好(r.体.录音 as 录音给界面, f.合计, f.打断, f.式, f.上限);
+  };
+
+  const 收尾内 = useCallback(async (x: 一次, 怎么: "松手" | "取消" | { 打断: 打断原因 }) => {
     x.结束中 = true;
     set问丢段(false);
     const 时长 = Date.now() - x.起;
@@ -132,12 +187,16 @@ export function HoldToTalkPanel({ projectId, 项目名, 续, 关, 改传文件 }
       这次.current = null;
       set阶("收");
       const id = await x.编号;
+      let 没丢成 = false;
       if (id) {
-        const r = await 调(`/api/coach-rec/${id}/drop`).catch(() => null);
-        set录(r?.ok ? ((r.体.录音 as 录音给界面 | null) ?? null) : 录);
+        const r = await 调(`/api/coach-rec/${id}/drop`, { 令牌: x.令牌 }, 收尾超时毫秒).catch(() => null);
+        if (r?.ok) set录((r.体.录音 as 录音给界面 | null) ?? null);
+        else { 没丢成 = true; set丢失败(true); }
       }
       set阶("空");
-      set提示(x.失败话 ? { 话: x.失败话, 坏: true } : { 话: 怎么 === "取消" ? "已取消，这段没留" : "说话时间太短，这段没留" });
+      set提示(没丢成
+        ? { 话: "没能取消成功（网络或服务器没回应），这一段可能已经传上去了：到草稿条保存或删掉；这个窗口先不能再录", 坏: true }
+        : x.失败话 ? { 话: x.失败话, 坏: true } : { 话: 怎么 === "取消" ? "已取消，这段没留" : "说话时间太短，这段没留" });
       router.refresh();
       return;
     }
@@ -153,13 +212,18 @@ export function HoldToTalkPanel({ projectId, 项目名, 续, 关, 改传文件 }
       // 飞书原生录中途坏了：这一页之后改走网页录（feishu-recorder 记着）；前面是飞书录的补段不能换网页录
       x.队列.停();
       这次.current = null;
-      set阶("空");
       set提示({ 话: 定的来源 === "飞书原生录" ? "这段没录下来（飞书录音出错）。这条前面是飞书录的，补的也得飞书录：先提交这条，要补的另录一条" : "这段没录下来（飞书录音出错），再按住一次会改用网页录", 坏: true });
-      const id = await x.编号;
-      if (id) {
-        const r = await 丢或存(id, x.队列.状态().已传片);
-        if (r?.ok && r.体.录音) set录(r.体.录音 as 录音给界面);
-        router.refresh();
+      // finish / drop 回来之前阶段留在「收」（录音钮禁用）：这之前再录会 resume 同一条、写同一段号，和它抢
+      try {
+        const id = await x.编号;
+        if (id) {
+          const r = await 丢或存(id, x.队列.状态().已传片, x.令牌);
+          if (r?.ok && r.体.录音) set录(r.体.录音 as 录音给界面);
+          else if (!r?.ok) set丢失败(true);
+          router.refresh();
+        }
+      } finally {
+        set阶("空");
       }
       return;
     }
@@ -175,9 +239,24 @@ export function HoldToTalkPanel({ projectId, 项目名, 续, 关, 改传文件 }
     这次.current = null;
     if (错) {
       // 补段（前面已有拼好的段）传片被拒（格式不一样、超大小）：丢掉这段、退回待提交，不让整条停在上传中（7 天后连前面的段一起删，PR3 二审）
+      // 不是本应用明说的（网关自己的 413 / 400、没有 error 的回答）：片在本机还留着、服务端也没说这段不行，不 drop、不清暂存，
+      // 停在上传中，留给草稿条「接着传 / 保存已传的」（接着传会重读本机的片）
+      if (x.段 > 1 && !x.队列.状态().错本应用) {
+        const 存不下了 = x.存不下了?.() ?? false;
+        set阶("空");
+        set留片({ 存不下: 存不下了 }); // 这一段还有没交完的片：面板里不许再录，只指向草稿条
+        set提示({ 话: 存不下了
+          ? `这一段录音没传上去（${错}），这台设备存不下它的片（浏览器不支持或空间不够）：到草稿条点「保存已传的」留下已传的部分，这一段要另录；这个窗口先不能再录`
+          : `这一段录音没传上去（${错}），片还在这台设备上：到草稿条点「接着传」或「保存已传的」；传完之前这个窗口不能再录`, 坏: true });
+        router.refresh();
+        return;
+      }
       if (x.段 > 1) {
-        const d = await 调(`/api/coach-rec/${id}/drop`).catch(() => null);
-        if (d?.ok) set录((d.体.录音 as 录音给界面 | null) ?? null);
+        const d = await 调(`/api/coach-rec/${id}/drop`, { 令牌: x.令牌 }, 收尾超时毫秒).catch(() => null);
+        if (d?.ok) {
+          set录((d.体.录音 as 录音给界面 | null) ?? null);
+          x.队列.清暂存(); // 这段已丢掉：它留在本机的片也不要了（别让草稿条又提示「接着传」）
+        } else set丢失败(true); // drop 没成：服务端这一段还在，片也留着，面板锁住
         set阶("空");
         // 录音的说法（跟进 11-22）：先说这段没传上、前面的还在，原因放括号里（「这一段……」开头的去掉重复的「这一段」）
         set提示({ 话: `这一段录音没传上，前面录的还在（${错.replace(/^这一段/, "")}）`, 坏: true });
@@ -191,17 +270,34 @@ export function HoldToTalkPanel({ projectId, 项目名, 续, 关, 改传文件 }
       return;
     }
     const 秒 = Math.round((前面 + 时长) / 1000);
-    const r = await 调(`/api/coach-rec/${id}/finish`, 打断 ? { 打断: { 秒, 原因: 打断 } } : {}).catch(() => null);
+    const 体 = { ...(打断 ? { 打断: { 秒, 原因: 打断 } } : {}), 令牌: x.令牌 };
+    const r = await 调(`/api/coach-rec/${id}/finish`, 体, 收尾超时毫秒).catch(() => null);
     set阶("空");
     set队(null);
-    if (!r?.ok) { set提示({ 话: r ? 话(r, "没存上，请重试") : "网络断了，没存上，刷新后从草稿条接着来", 坏: true }); return; }
-    set录(r.体.录音 as 录音给界面);
-    set提示(打断 ? { 话: `录音在 ${读秒(前面 + 时长)} 被打断（${打断}），已录部分已保存，可以再${式 === "按住" ? "按住" : "点"}补一段` } : 前面 + 时长 >= 上限 - 500 ? { 话: `单次最长 ${上限 / 60_000} 分钟，已到上限` } : null);
-    router.refresh();
-  }, [前面, 上限, 式, 录, 定的来源, router]);
+    const 合计 = 前面 + 时长;
+    if (!r?.ok) {
+      // 没存上：片都在服务器上，面板给「重试保存」；也刷新让草稿条出现
+      set存失败({ id, 体, 合计, 打断, 式, 上限 });
+      set提示({ 话: r ? 话(r, "没存上，请重试") : "网络断了，没存上，可以点「重试保存」", 坏: true });
+      router.refresh();
+      return;
+    }
+    存好(r.体.录音 as 录音给界面, 合计, 打断, 式, 上限);
+  }, [前面, 上限, 式, 录, 定的来源, router, 存好]);
+
+  const 收尾 = useCallback(async (怎么: "松手" | "取消" | { 打断: 打断原因 }) => {
+    const x = 这次.current;
+    if (!x || x.结束中) return;
+    try {
+      await 收尾内(x, 怎么);
+    } finally {
+      放这次锁(x); // 不论哪条路径结束（含抛错）：收尾真正做完才放锁，别的窗口这之前一直认得出「正在录」
+    }
+  }, [收尾内]);
 
   const 开始 = useCallback(async () => {
     if (阶 !== "空" || 这次.current) return;
+    if (锁话) return set提示({ 话: 锁话, 坏: true });
     set提示(null);
     if (还能 <= 最短录音毫秒) return set提示({ 话: 式 === "按住" && 定的来源 === "网页录" && 前面 < 点按上限毫秒 ? `这条已经超过 ${上限 / 60_000} 分钟，改用「点按录音」接着录，或者先提交` : `这条已经录满 ${上限 / 60_000} 分钟，提交以后另录一条`, 坏: true });
     if (录 && !录.能补) return set提示({ 话: "这条已经交了，另起一条录", 坏: true });
@@ -234,11 +330,20 @@ export function HoldToTalkPanel({ projectId, 项目名, 续, 关, 改传文件 }
     if (式 === "按住" && !按着.current) { for (const t of 流?.getTracks() ?? []) t.stop(); set阶("空"); return; }
     const 段 = (录?.段数 ?? 0) + 1;
     const 每秒字节 = fs ? 飞书录每秒字节 : 网页录每秒字节;
-    const 队列 = 建片队列({ 每秒字节, 变了: set队 });
+    set存不下(false); // 新的一段开始：上一段的「存不下」提示复位，这一段再存不下才再出
+    const 暂存库 = 账号 ? 建浏览器片存储() : null;
+    if (账号 && !暂存库) set存不下(true); // 隐私模式 / 旧浏览器：根本没有 IndexedDB
+    let 本段存不下 = !账号 || !暂存库; // 没有账号 / 没有 IndexedDB：这一段的片根本进不了本机暂存
+    const 条 = 录?.id ?? null;
+    const 令牌 = 留号.current && 留号.current.条 === 条 ? 留号.current.令牌 : 新令牌(); // 这一次录音的幂等号（上次 start / resume 没回应的，沿用同一个）
+    留号.current = null;
+    const 队列 = 建片队列({ 令牌, 每秒字节, 变了: set队, 账号, 项目: projectId, 存储: 暂存库, 存不下: () => { 本段存不下 = true; set存不下(true); } });
+    let 本次: 一次 | null = null; // 编号回来后给占锁认「是哪一次」
     const 编号 = (async () => {
       const r = 录
-        ? await 调(`/api/coach-rec/${录.id}/resume`).catch(() => null)
-        : await 调("/api/coach-rec/start", { projectId, sourceKind: fs ? "飞书原生录" : "网页录" }).catch(() => null);
+        ? await 调(`/api/coach-rec/${录.id}/resume`, { 令牌 }).catch(() => null)
+        : await 调("/api/coach-rec/start", { projectId, sourceKind: fs ? "飞书原生录" : "网页录", 令牌 }).catch(() => null);
+      if (!r) 留号.current = { 条, 令牌 }; // 网络没回应（不是服务端拒）：这个号可能已被服务端记下，下一次按下沿用
       if (!r?.ok) {
         const 这 = 这次.current;
         if (这) 这.失败话 = r ? 话(r, "没开始录，请重试") : "网络断了，没开始录，请重试";
@@ -247,10 +352,17 @@ export function HoldToTalkPanel({ projectId, 项目名, 续, 关, 改传文件 }
       }
       const x = r.体.录音 as 录音给界面;
       队列.给编号(x.id);
+      // 占住这条录音的 Web Lock：另一个窗口点「接着传 / 保存已传的」时认得出这里正在录
+      void 占录音锁(x.id).then((放) => {
+        const 本 = 本次;
+        if (!本 || 本.完了) { 放(); return; } // 等锁的时候这一次已经收尾完了 / 面板已关：到手即放，不留着
+        本.放锁 = 放;
+      });
       return x.id;
     })();
-    const x: 一次 = { 录法: fs ? "飞书" : "网页", 队列, 每秒字节, 编号, 段, 起: Date.now(), 结束中: false };
+    const x: 一次 = { 录法: fs ? "飞书" : "网页", 队列, 令牌, 每秒字节, 编号, 段, 起: Date.now(), 结束中: false, 存不下了: () => 本段存不下 };
     这次.current = x;
+    本次 = x;
     try {
       if (fs) fs.开始({ 音量: set音量, 断了: (原因) => void 收尾({ 打断: 原因 }) });
       else x.web = 开录(流!, { 每片毫秒: 录音每片毫秒, 片到了: (b, i) => 队列.放(段, i, b), 音量: set音量, 断了: (原因) => void 收尾({ 打断: 原因 }) });
@@ -258,12 +370,19 @@ export function HoldToTalkPanel({ projectId, 项目名, 续, 关, 改传文件 }
     } catch {
       for (const t of 流?.getTracks() ?? []) t.stop();
       这次.current = null;
-      set阶("空");
+      set阶("收"); // drop / finish 回来之前不回「空」：这之前再录会 resume 同一条，和它抢同一段号
+      // 锁放在 finish / drop 那段 then 的最后（finally）：这之前别的窗口一直认得出「这条还在处理」；编号没拿到（开始接口失败）也走 finally
       void 编号.then(async (id) => {
-        if (!id) return;
-        const r = await 丢或存(id, 队列.状态().已传片);
-        if (r?.ok && r.体.录音) set录(r.体.录音 as 录音给界面);
-        router.refresh();
+        try {
+          if (!id) return;
+          const r = await 丢或存(id, 队列.状态().已传片, 令牌);
+          if (r?.ok && r.体.录音) set录(r.体.录音 as 录音给界面);
+          else if (!r?.ok) set丢失败(true);
+          router.refresh();
+        } finally {
+          set阶("空");
+          放这次锁(x);
+        }
       });
       return set提示({ 话: "录音开不起来，可以改用「传录音文件」", 坏: true });
     }
@@ -278,7 +397,7 @@ export function HoldToTalkPanel({ projectId, 项目名, 续, 关, 改传文件 }
         常亮.current = null; // 拿不到不报错
       }
     }
-  }, [阶, 还能, 上限, 前面, 录, 式, 定的来源, projectId, 收尾]);
+  }, [阶, 还能, 上限, 前面, 录, 式, 定的来源, projectId, 收尾, 账号, router, 锁话]);
 
   useEffect(() => { 音量条.current?.style.setProperty("transform", `scaleX(${Math.max(0.05, 音量)})`); });
 
@@ -413,14 +532,14 @@ export function HoldToTalkPanel({ projectId, 项目名, 续, 关, 改传文件 }
   const 录着 = 阶 === "录";
   const 补 = !!录 && 录.能补;
   const 按钮字 = 式 === "按住"
-    ? 录着 ? (取消中 ? "松手 取消" : "松开 结束") : 阶 === "准备" ? "准备中…" : 阶 === "收" ? "正在保存…" : 补 ? "按住 再补一段" : "按住 说话"
-    : 录着 ? "点击 停止" : 阶 === "准备" ? "准备中…" : 阶 === "收" ? "正在保存…" : 补 ? "点击 接着录一段" : "点击 开始录音";
+    ? 录着 ? (取消中 ? "松手 取消" : "松开 结束") : 阶 === "准备" ? "准备中…" : 阶 === "收" ? "正在保存…" : 锁 ? "上传中，暂不能录" : 补 ? "按住 再补一段" : "按住 说话"
+    : 录着 ? "点击 停止" : 阶 === "准备" ? "准备中…" : 阶 === "收" ? "正在保存…" : 锁 ? "上传中，暂不能录" : 补 ? "点击 接着录一段" : "点击 开始录音";
   const 剩 = 还能 - 已;
   const 慢 = 队 ? 慢话(队, 这次.current?.每秒字节 ?? 网页录每秒字节) : null;
   const 体 = (
     <div className="ptt-panel" data-testid="ptt-panel" ref={面板} tabIndex={-1}>
       <div className="crec-notice" data-testid="ptt-upload-notice">录音会上传做转写。请先告知在场的人正在录音。录音挂在项目「{项目名}」上；原声只有你和项目负责人能听。</div>
-      <Segmented block value={式} disabled={阶 !== "空" || 锁式} onChange={(v) => { set式(v as 录法式); 记式(v as 录法式); set提示(null); }}
+      <Segmented block value={式} disabled={阶 !== "空" || 锁式} onChange={(v) => { set式(v as 录法式); 记式(v as 录法式); set提示(锁话 ? { 话: 锁话, 坏: true } : null); }}
         options={[{ label: "按住说话", value: "按住" }, { label: "点按录音", value: "点按" }]} data-testid="ptt-mode" />
       <div className="crec-hint">{式 === "按住" ? `按住说话，松手结束；往上滑（或按 Esc）取消。一条最长 ${按住上限毫秒 / 60_000} 分钟，适合短点评。` : `点一下开始、再点一下停，适合陪练这类长录音，一条最长 ${点按上限毫秒 / 3_600_000} 小时。`}</div>
       {/* 按着的时候按钮上面的东西不能变高变矮（按钮一挪，指针就「出了按钮」= 取消）：待提交块录着也留着（只收起按钮），计时条占一格固定高的位置，提示写在按钮下面 */}
@@ -434,13 +553,13 @@ export function HoldToTalkPanel({ projectId, 项目名, 续, 关, 改传文件 }
           {录.能听 && Array.from({ length: Math.max(1, 录.段数) }, (_, i) => (
             <div key={i} className="crec-seg">{录.段数 > 1 && <span className="crec-hint">第 {i + 1} 段</span>}<audio className="crec-audio" controls preload="none" src={`/api/coach-rec/${录.id}/audio${录.段数 > 1 ? `?seg=${i + 1}` : ""}`} aria-label={录.段数 > 1 ? `回放第 ${i + 1} 段` : "回放录音"} /></div>
           ))}
-          {录.status === "待提交" && 阶 === "空" && (
+          {录.status === "待提交" && 阶 === "空" && !锁 && (
             <div className="crec-acts">
               <Button size="small" type="primary" loading={忙} onClick={() => void 交()} data-testid="ptt-submit">提交整理</Button>
               <Button size="small" danger type="text" disabled={忙} onClick={() => set问删(true)} data-testid="ptt-delete">删掉</Button>
             </div>
           )}
-          {问删 && 阶 === "空" && (
+          {问删 && 阶 === "空" && !锁 && (
             <div className="pd-del-band" role="group" aria-label="放弃这段录音？">
               <span className="pd-del-band-t">放弃这段录音？{录.时长毫秒 ? `已录 ${读秒(录.时长毫秒)}，` : ""}删了不能恢复</span>
               <span className="pd-del-band-a">
@@ -474,7 +593,7 @@ export function HoldToTalkPanel({ projectId, 项目名, 续, 关, 改传文件 }
       ) : (
         <div className="ptt-row">
           <button ref={按钮} type="button" className={`ptt-btn${录着 ? " ptt-on" : ""}${取消中 ? " ptt-cancel" : ""}`} data-testid="ptt-btn"
-            disabled={阶 === "收" || (阶 === "准备" && 式 === "点按")}
+            disabled={阶 === "收" || 锁 || (阶 === "准备" && 式 === "点按")}
             aria-label={式 === "点按" ? (录着 ? "停止录音" : "开始录音") : 按钮字} aria-pressed={录着}
             onPointerDown={按下} onPointerMove={移} onPointerUp={抬} onPointerCancel={被收走} onLostPointerCapture={() => { if (式 === "按住" && 按着.current && 这次.current) 被收走(); }}
             onClick={点} onContextMenu={(e) => e.preventDefault()}>
@@ -492,7 +611,9 @@ export function HoldToTalkPanel({ projectId, 项目名, 续, 关, 改传文件 }
           </span>
         </div>
       )}
+      {存失败 && 阶 === "空" && <div className="crec-acts"><Button size="small" type="primary" loading={忙} onClick={() => void 重试保存()} data-testid="ptt-retry-finish">重试保存</Button></div>}
       {提示 && <div role={提示.坏 ? "alert" : "status"} className={提示.坏 ? "crec-warn" : "crec-hint"} data-testid="ptt-tip">{提示.话}</div>}
+      {存不下 && <div role="status" className="crec-hint" data-testid="ptt-nostash">这台设备存不下暂存（浏览器不支持或空间不够），当前这段录音不受影响，传完前别关页</div>}
       {慢 && <div role="status" className="crec-warn" data-testid="ptt-slow">{慢}</div>}
       {式 === "点按" && 手机 && <div className="crec-hint" data-testid="ptt-keep-awake">录音时请保持屏幕亮着、不要切到别的 App；来电会打断录音</div>}
     </div>

@@ -205,8 +205,8 @@ it("按住说话：按下开录、15 秒一片边录边传，松手交最后一�
   await page.mouse.up();
   await page.getByTestId("ptt-pending").waitFor();
   expect(await 请求们(page)).toEqual(["POST /api/coach-rec/start", "PUT /api/coach-rec/crec1/chunk/1/0", "PUT /api/coach-rec/crec1/chunk/1/1", "PUT /api/coach-rec/crec1/chunk/1/2", "POST /api/coach-rec/crec1/finish"]);
-  expect((await 体(page)).start).toEqual({ projectId: "p1", sourceKind: "网页录" });
-  expect((await 体(page)).finish).toEqual({});
+  expect((await 体(page)).start).toEqual({ projectId: "p1", sourceKind: "网页录", 令牌: expect.stringMatching(/^[\w-]{8,64}$/) });
+  expect((await 体(page)).finish).toEqual({ 令牌: (await 体(page)).start && ((await 体(page)).start as { 令牌: string }).令牌 }); // 只有幂等号，且和 start 同一个
   expect(await page.getByTestId("ptt-pending").innerText()).toContain("已录 1 段");
   expect((await page.getByTestId("ptt-btn").innerText()).replace(/\s+/g, "")).toBe("按住再补一段");
   expect(await page.evaluate(() => (window as unknown as Record<string, number>).__停轨)).toBe(1); // 松手就关麦克风
@@ -466,7 +466,7 @@ it("飞书里：按住说话走飞书原生录（签名、config、授权），�
   await page.waitForTimeout(1100);
   await page.mouse.up();
   await page.getByTestId("ptt-pending").waitFor();
-  expect((await 体(page)).start).toEqual({ projectId: "p1", sourceKind: "飞书原生录" });
+  expect((await 体(page)).start).toEqual({ projectId: "p1", sourceKind: "飞书原生录", 令牌: expect.stringMatching(/^[\w-]{8,64}$/) });
   expect(await 请求们(page)).toEqual(["POST /api/coach-rec/start", "PUT /api/coach-rec/crec1/chunk/1/0", "POST /api/coach-rec/crec1/finish"]);
   expect(await page.evaluate(() => (window as unknown as 页).__飞书)).toMatchObject({ 开始: 1, 停: 1, 读: "ttfile://temp/a1.aac" });
   expect(await page.evaluate(() => (window as unknown as Record<string, number>).__开麦 ?? 0)).toBe(0); // 没走网页麦克风
@@ -498,7 +498,7 @@ it("PR3 审查：飞书原生录中途没给文件 → 这段丢掉，这一页�
   await page.waitForTimeout(1100);
   await page.mouse.up();
   await page.getByTestId("ptt-pending").waitFor();
-  expect((await 体(page)).start).toEqual({ projectId: "p1", sourceKind: "网页录" });
+  expect((await 体(page)).start).toEqual({ projectId: "p1", sourceKind: "网页录", 令牌: expect.stringMatching(/^[\w-]{8,64}$/) });
   expect(await page.evaluate(() => (window as unknown as 页).__飞书)).toMatchObject({ 开始: 1 });
   expect(await page.evaluate(() => (window as unknown as Record<string, number>).__开麦)).toBe(1);
   expect(errors).toEqual([]);

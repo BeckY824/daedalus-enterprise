@@ -28,11 +28,11 @@ import type { 主题项目 } from "./coach-topic";
 import {
   不能开始话, 不能传片话, 能看录音进度, 不能放弃话, 能听原声, 给人看的文件名, 给人看的文字, 规整文件名, 开始输入问题, 片们问题,
   认录音格式, 片上限字节, 文件上限字节, 每人未完成上限, 草稿状态, 格式类型, 是录音格式, 是录音编号, 拼合占位毫秒,
-  能补段, 认打断, 读打断们, type 打断,
+  能补段, 认打断, 读打断们, 认令牌, type 打断,
   type 录音状态, type 录音来源,
   草稿到期, 自动删头, 自动删话, 录音目录上限字节, 磁盘至少剩字节, 收片磁盘至少剩字节, 存储满了话,
 } from "./coach-rec";
-import { 录音目录, 录音相对目录, 写片, 已收片, 删片, 删段片, 拼段, 删录音文件, 认录音文件, 文件大小, 片超限, 片读超时, 录音根, 目录字节, 磁盘剩字节 } from "./coach-rec-store";
+import { 录音目录, 录音相对目录, 写片, 已收片, 删片, 删段片, 拼段, 删录音文件, 认录音文件, 文件大小, 读段令牌, 写段令牌, 片超限, 片读超时, 录音根, 目录字节, 磁盘剩字节 } from "./coach-rec-store";
 import { consumeUserAiQuota } from "@/lib/ai-quota";
 import { 选通道 } from "./asr/channel";
 import { 主题标题上限, 主题内容上限 } from "./coach-topic";
@@ -48,9 +48,13 @@ import { ffmpeg自检 } from "./asr/ffmpeg";
 
 /** 开关的 Setting 键（PR4 设置页「语音转文字」拨的就是它；没有这一行 = 关） */
 export const 录音点评开关键 = "enterprise.coachRec.on";
+/** 开 / 关 / 不是企业版（F-071：开关关着时库里的草稿还能保存、删掉，所以要分开「关」和「不是企业版」） */
+export async function 录音点评状态(): Promise<"开" | "关" | "无"> {
+  if (!企业版()) return "无";
+  return (await getSetting<boolean>(录音点评开关键)) === true ? "开" : "关";
+}
 export async function 录音点评开着(): Promise<boolean> {
-  if (!企业版()) return false;
-  return (await getSetting<boolean>(录音点评开关键)) === true;
+  return (await 录音点评状态()) === "开";
 }
 export const 没开放话 = "录音点评还没开放";
 
@@ -79,10 +83,10 @@ export async function 读项目(projectId: unknown): Promise<(主题项目 & { i
   return p ? { ...p, 已加入: p.members.map((m) => m.userId) } : null;
 }
 
-const 录音选 = { id: true, projectId: true, authorId: true, status: true, sourceKind: true, fileName: true, format: true, bytes: true, chunks: true, segCount: true, audioPath: true, durationMs: true, error: true, deletedAt: true, audioPurgedAt: true, startedAt: true, endedAt: true, createdAt: true, updatedAt: true,
+const 录音选 = { id: true, projectId: true, authorId: true, status: true, sourceKind: true, fileName: true, format: true, bytes: true, chunks: true, segCount: true, audioPath: true, durationMs: true, error: true, deletedAt: true, audioPurgedAt: true, startedAt: true, endedAt: true, createdAt: true, updatedAt: true, recToken: true,
   transcript: true, draftTitle: true, draftBody: true, interrupts: true } as const;
 type 录音库行 = { id: string; projectId: string; authorId: string; status: string; sourceKind: string; fileName: string | null; format: string | null; bytes: number | null; chunks: number; segCount: number;
-  audioPath: string | null; durationMs: number | null; error: string | null; deletedAt: Date | null; audioPurgedAt: Date | null; startedAt: Date; endedAt: Date | null; createdAt: Date; updatedAt: Date;
+  audioPath: string | null; durationMs: number | null; error: string | null; deletedAt: Date | null; audioPurgedAt: Date | null; startedAt: Date; endedAt: Date | null; createdAt: Date; updatedAt: Date; recToken: string | null;
   transcript: string | null; draftTitle: string | null; draftBody: string | null; interrupts: string | null };
 async function 读录音(id: unknown): Promise<录音库行 | null> {
   if (!是录音编号(id)) return null;
@@ -101,6 +105,8 @@ export type 录音给界面 = {
   打断们: 打断[];
   /** 能「再按住补一段」 */
   能补: boolean;
+  /** 当前这次录音的幂等号（只给录的人自己）：草稿条「接着传」带着它传片，服务端才认 */
+  令牌?: string | null;
   /** 整理失败的原因（给人看的话）；待确认时是提示（没听清，请自己写） */
   错: string | null;
   /**
@@ -120,7 +126,7 @@ async function 给界面(me: 谁, r: 录音库行, 判: 主题项目 | null): Pr
     已收片: 片们, 格式: r.format, 开始于: r.startedAt.toISOString(), 更新于: r.updatedAt.toISOString(),
     能听: !!判 && !!r.audioPath && 能听原声(me, r, 判, org),
     时长毫秒: r.durationMs, 错: r.status === "整理失败" || r.status === "待确认" ? r.error : null,
-    段数: r.segCount, 打断们: 读打断们(r.interrupts), 能补: r.authorId === me.id && 能补段(r),
+    段数: r.segCount, 打断们: 读打断们(r.interrupts), 能补: r.authorId === me.id && 能补段(r), 令牌: r.authorId === me.id ? r.recToken : null,
     ...(r.status === "待确认" || r.status === "整理失败"
       ? { 确认: { 主题: 给人看的文字(r.draftTitle, me, org, 判) ?? "", 要点: 给人看的文字(r.draftBody, me, org, 判) ?? "", 转写: 给人看的文字(r.transcript, me, org, 判) } }
       : {}),
@@ -143,7 +149,7 @@ export async function 读存储情况(刷新 = false): Promise<存储情况> {
 export const 忘掉存储情况 = () => { 存储缓存 = null; };
 
 /** 开始一条（传文件：报文件名、大小；录音 PR3 起用）。填写人 = 当前登录的人，不收 authorId */
-export async function 开始录音(me: 人, 输入: { projectId?: unknown; sourceKind?: unknown; fileName?: unknown; bytes?: unknown; mime?: unknown }): Promise<结果<{ 录音: 录音给界面 }>> {
+export async function 开始录音(me: 人, 输入: { projectId?: unknown; sourceKind?: unknown; fileName?: unknown; bytes?: unknown; mime?: unknown; 令牌?: unknown }): Promise<结果<{ 录音: 录音给界面 }>> {
   if (!(await 录音点评开着())) return 不行(没开放话, 404);
   const p = await 读项目(输入.projectId);
   if (!p) return 不行("项目不在了，刷新看看", 404);
@@ -152,6 +158,12 @@ export async function 开始录音(me: 人, 输入: { projectId?: unknown; sourc
   if (不能) return 不行(不能, 403);
   const 问题 = 开始输入问题(输入);
   if (问题) return 不行(问题, 400);
+  // 同号再来（请求到了、回应丢了的重试）：回同一条，不多建
+  const 令牌 = 认令牌(输入.令牌);
+  if (令牌) {
+    const 已有 = await defaultClient.entCoachRecording.findFirst({ where: { authorId: me.id, projectId: p.id, recToken: 令牌, deletedAt: null, status: "上传中" }, select: 录音选 });
+    if (已有) return { ok: true, 录音: await 给界面(me, 已有, p) };
+  }
   const 没完 = await defaultClient.entCoachRecording.count({ where: { authorId: me.id, status: "上传中", deletedAt: null } });
   if (没完 >= 每人未完成上限) return 不行(`你还有 ${没完} 条没传完的录音，先接着传完或删掉几条再开新的`, 429);
   if ((await 读存储情况()).满了) return 不行(存储满了话, 409);
@@ -159,7 +171,7 @@ export async function 开始录音(me: 人, 输入: { projectId?: unknown; sourc
   const fileName = 上传 ? 规整文件名(输入.fileName) : null;
   const mime = typeof 输入.mime === "string" ? 输入.mime.slice(0, 100) : null;
   const r = await 主题写(() => prisma.entCoachRecording.create({
-    data: { projectId: p.id, authorId: me.id, status: "上传中", sourceKind: String(输入.sourceKind), fileName, mime, bytes: 上传 ? (输入.bytes as number) : null },
+    data: { projectId: p.id, authorId: me.id, status: "上传中", sourceKind: String(输入.sourceKind), fileName, mime, bytes: 上传 ? (输入.bytes as number) : null, recToken: 令牌 },
     select: 录音选,
   }));
   await recordAudit({ user: me, action: "create", entity: "EntCoachRecording", entityId: r.id, summary: `开始${上传 ? `传录音文件「${文件名打码(fileName ?? "")}」` : "录音"}（项目「${p.name}」）`, detail: { 来源: 输入.sourceKind, 字节: r.bytes } });
@@ -167,8 +179,8 @@ export async function 开始录音(me: 人, 输入: { projectId?: unknown; sourc
 }
 
 /** 判一条能不能接着传（传片、传完共用）：回录音行和项目 */
-async function 认能传(me: 人, id: unknown): Promise<结果<{ r: 录音库行; p: 主题项目 & { id: string; name: string } }>> {
-  if (!(await 录音点评开着())) return 不行(没开放话, 404);
+async function 认能传(me: 人, id: unknown, 关着也行 = false): Promise<结果<{ r: 录音库行; p: 主题项目 & { id: string; name: string } }>> {
+  if (!关着也行 && !(await 录音点评开着())) return 不行(没开放话, 404);
   const r = await 读录音(id);
   if (!r || r.authorId !== me.id) return 不行("找不到这条录音", 404); // 别人的录音：和不存在一个说法，不露编号是否存在
   const p = await 读项目(r.projectId);
@@ -182,6 +194,9 @@ async function 认能传(me: 人, id: unknown): Promise<结果<{ r: 录音库行
 const 拼合占着 = (r: { status: string; endedAt: Date | null }, 现在 = Date.now()) =>
   r.status === "上传中" && !!r.endedAt && r.endedAt.getTime() > 现在 - 拼合占位毫秒;
 const 正在合成话 = "正在合成录音文件，稍等几秒再看";
+const 刚又收到话 = "刚又收到了一段，请刷新再选";
+const 别的一次话 = "这条录音已经被另一次录音接着在用，先到草稿条接着传或保存";
+export const 没传完话 = "这条还有一段没传完，先到草稿条接着传或保存";
 
 /**
  * 收一片（PUT chunk/:seg/:seq）。每片都重判权限（开始以后丢了权限的就停）；同一片重复传按片号覆盖；正在拼合的不收。
@@ -189,16 +204,30 @@ const 正在合成话 = "正在合成录音文件，稍等几秒再看";
  * 一段都还没拼好、一片都还没收就被拒的（第一片就不是录音），这一条直接放弃，不留空的「上传中」占着每人 5 条的名额；
  * 补段（前面已经有拼好的段）被拒的只拒这一片，整条留着（PR3 审查：补一段格式不一样不能把前面的段弄丢）
  */
-export async function 收一片(me: 人, id: unknown, 段: number, 片: number, 体: ReadableStream<Uint8Array> | null, 声明字节: number | null): Promise<结果<{ 字节: number; 已收字节: number }>> {
+export async function 收一片(me: 人, id: unknown, 段: number, 片: number, 体: ReadableStream<Uint8Array> | null, 声明字节: number | null, 令牌输入?: unknown): Promise<结果<{ 字节: number; 已收字节: number }>> {
   const 认 = await 认能传(me, id);
   if (!认.ok) return 认;
   const { r } = 认;
+  // 这一条已有幂等号：片必须带同一个号（别的入口 / 别的标签页 / 迟到的旧请求写不进来）；老录音（没号）照旧
+  const 令牌 = 认令牌(令牌输入);
+  if (r.recToken && 令牌 !== r.recToken) return 不行(别的一次话, 409);
   if (拼合占着(r)) return 不行(正在合成话, 409);
   if (r.sourceKind === "上传" && 段 !== 1) return 不行("传文件只有一段", 400);
   if (段 <= r.segCount) return 不行("这一段已经传完了", 409); // 补段（PR3）：已经拼好的段不能再往里传
   const 盘 = (await 读存储情况()).剩;
   if (盘 !== null && 盘 < 收片磁盘至少剩字节) return 不行("服务器磁盘快满了，这一段没存上，请联系系统管理员", 409);
   const dir = 录音目录(r);
+  if (r.recToken) {
+    // 这一段的片记着是哪一次写的：第 0 片换了号 = 新的一次接手，旧片整段清掉；不是第 0 片号又对不上就拒（旧的迟到片）
+    const 记 = await 读段令牌(dir, 段);
+    if (记 && 记 !== r.recToken) {
+      if (片 !== 0) return 不行(别的一次话, 409);
+      await 删段片(dir, 段);
+    }
+    // 有号的这一条，第 0 片到来时段目录里有片却没 .tok（没写完号就被打断 / 号文件丢了）= 来历不明的片，也整段清掉；没号的老录音不进这个分支
+    if (!记 && 片 === 0 && (await 已收片(dir)).some((x) => x.段 === 段)) await 删段片(dir, 段);
+    if (记 !== r.recToken) await 写段令牌(dir, 段, r.recToken);
+  }
   const 别的片 = (await 已收片(dir)).filter((x) => !(x.段 === 段 && x.片 === 片));
   const 已拼字节 = r.sourceKind !== "上传" && r.segCount ? r.bytes ?? 0 : 0;
   const 别的字节 = 别的片.reduce((a, x) => a + x.字节, 0);
@@ -271,8 +300,10 @@ const 拼合中 = new Map<string, Promise<unknown>>();
  * 传完（POST finish）：片齐了（传文件另核总字节），每段拼成一个文件、删片，进「待提交」。
  * 同时只许一个：先过进程内锁，再在库里占位（上传中、endedAt 空或占位已过期 → 记上占位时刻）；占不到 / 已经传完的回现状，不再拼
  */
-export async function 传完(me: 人, id: unknown, 打断输入?: unknown): Promise<结果<{ 录音: 录音给界面 }>> {
-  if (!(await 录音点评开着())) return 不行(没开放话, 404);
+export async function 传完(me: 人, id: unknown, 打断输入?: unknown, 令牌输入?: unknown): Promise<结果<{ 录音: 录音给界面 }>> {
+  // 开关关着也认（12-08 F-071）：库里还在的草稿能「保存」（收尾拼合），只是不能再收新片、不能新录；企业版以外照旧拒
+  if ((await 录音点评状态()) === "无") return 不行(没开放话, 404);
+  const 令牌 = 认令牌(令牌输入);
   const 在拼 = 是录音编号(id) ? 拼合中.get(id) : undefined;
   if (在拼) {
     await 在拼.catch(() => {});
@@ -280,10 +311,12 @@ export async function 传完(me: 人, id: unknown, 打断输入?: unknown): Prom
   }
   const 先看 = await 读录音(id);
   if (先看 && 先看.authorId === me.id && !先看.deletedAt && 先看.status === "待提交") return 传完现状(me, 先看.id);
-  const 认 = await 认能传(me, id);
+  const 认 = await 认能传(me, id, true);
   if (!认.ok) return 认;
   const { r, p } = 认;
-  if (拼合中.has(r.id)) return 传完(me, id, 打断输入);
+  // 带了号、和这一条现在的号对不上 = 别的一次录音（或迟到的旧请求）：不拼、不动片。没带号（草稿条「保存已传的」，录的人自己点）按这一条现在的号拼
+  if (令牌 && r.recToken && 令牌 !== r.recToken) return 不行(别的一次话, 409);
+  if (拼合中.has(r.id)) return 传完(me, id, 打断输入, 令牌输入);
   const 做 = 拼合一条(me, r, p, r.sourceKind === "上传" ? null : 认打断(打断输入));
   拼合中.set(r.id, 做);
   try {
@@ -304,7 +337,16 @@ async function 拼合一条(me: 人, r: 录音库行, p: { name: string }, 打�
   const 还位 = () => 主题写(() => prisma.entCoachRecording.updateMany({ where: { id: r.id, status: "上传中", endedAt: 占位 }, data: { endedAt: null } }));
   try {
     const 新行 = (await 读录音(r.id))!;
-    const 片们 = await 已收片(录音目录(r));
+    const dir = 录音目录(r);
+    // 只拼这一次的片：号对不上的段（别的一次留下的旧片）不算，当场删掉；没有记号的是升级前的老片，照旧认
+    if (新行.recToken) {
+      for (const 段 of new Set((await 已收片(dir)).map((x) => x.段))) {
+        if (段 <= 新行.segCount) continue;
+        const 记 = await 读段令牌(dir, 段);
+        if (记 && 记 !== 新行.recToken) await 删段片(dir, 段);
+      }
+    }
+    const 片们 = await 已收片(dir);
     // 补段（PR3）：前面已经拼好的段（seg-01.<格式>…）不动，这回的片从下一段起
     const 已有段数 = 新行.segCount;
     const 问题 = 片们问题(片们, r.sourceKind, r.sourceKind === "上传" ? r.bytes : null, 已有段数);
@@ -377,18 +419,23 @@ async function 各段时长(r: 录音库行, 起: { 从段: number; 基: number 
  * 再按住补一段（POST :id/resume，PR3）：只有录的人；录的（不是传的文件）、待提交、段数没到上限 → 回到上传中，下一段从 段数 + 1 传。
  * 仍要能对这个项目发（开始以后丢了权限、项目进了公海的不能补）。已经是上传中（两个窗口、连点）当成功回现状
  */
-export async function 接着录(me: 人, id: unknown): Promise<结果<{ 录音: 录音给界面 }>> {
+export async function 接着录(me: 人, id: unknown, 令牌输入?: unknown): Promise<结果<{ 录音: 录音给界面 }>> {
   if (!(await 录音点评开着())) return 不行(没开放话, 404);
   const r = await 读录音(id);
   if (!r || r.authorId !== me.id || r.deletedAt) return 不行("找不到这条录音", 404);
   const p = await 读项目(r.projectId);
   if (!p) return 不行("项目不在了，刷新看看", 404);
-  if (r.status === "上传中" && r.sourceKind !== "上传") return { ok: true, 录音: await 给界面(me, r, p) };
+  // 已经是上传中：只有同一次录音自己的重试（同号，请求到了、回应丢了）当成功；别的入口 / 别的标签页（异号、没带号）一律 409，不动片
+  const 令牌 = 认令牌(令牌输入);
+  if (r.status === "上传中" && r.sourceKind !== "上传") {
+    if (令牌 && r.recToken === 令牌) return { ok: true, 录音: await 给界面(me, r, p) };
+    return 不行(没传完话, 409);
+  }
   if (!能补段(r)) return 不行(r.sourceKind === "上传" ? "传的文件不能补录" : r.status !== "待提交" ? "这条已经交了，不能再补" : "这条录音段数到上限了，提交以后另录一条", 409);
   const 不能 = 不能开始话(me, p, await 读组织());
   if (不能) return 不行(不能, 403);
   if ((await 读存储情况()).满了) return 不行(存储满了话, 409);
-  const 改 = await 主题写(() => prisma.entCoachRecording.updateMany({ where: { id: r.id, status: "待提交", deletedAt: null }, data: { status: "上传中", endedAt: null } }));
+  const 改 = await 主题写(() => prisma.entCoachRecording.updateMany({ where: { id: r.id, status: "待提交", deletedAt: null }, data: { status: "上传中", endedAt: null, recToken: 令牌 } }));
   if (改.count !== 1) return 不行("这条录音刚变了，刷新看看", 409);
   return { ok: true, 录音: await 给界面(me, (await 读录音(r.id))!, p) };
 }
@@ -397,18 +444,23 @@ export async function 接着录(me: 人, id: unknown): Promise<结果<{ 录音: 
  * 丢掉正在录的这一段（POST :id/drop，PR3：上滑取消、不到 1 秒）：只有录的人、上传中。
  * 前面已经拼好的段（补段的情况）留着、回到待提交；一段都没有的 = 整条放弃（同 放弃录音，已收的片当场删）
  */
-export async function 丢掉这段(me: 人, id: unknown): Promise<结果<{ 录音: 录音给界面 | null }>> {
-  if (!(await 录音点评开着())) return 不行(没开放话, 404);
+export async function 丢掉这段(me: 人, id: unknown, 令牌输入?: unknown): Promise<结果<{ 录音: 录音给界面 | null }>> {
+  if ((await 录音点评状态()) === "无") return 不行(没开放话, 404); // 开关关着也认：草稿条「保存」可能走这条（12-08 F-071）
   const r = await 读录音(id);
   if (!r || r.authorId !== me.id) return 不行("找不到这条录音", 404);
   if (r.deletedAt || r.status === "已放弃") return { ok: true, 录音: null };
   if (r.status !== "上传中") return { ok: true, 录音: await 给界面(me, r, await 读项目(r.projectId)) };
+  // 带了号、和这一条现在的号对不上 = 别的一次录音的 drop（或迟到的旧 drop）：不许删这一次的片。没带号（草稿条，录的人自己点）照旧
+  const 令牌 = 认令牌(令牌输入);
+  if (令牌 && r.recToken && 令牌 !== r.recToken) return 不行(别的一次话, 409);
+  // 这条有号、请求没带号、未拼的段已有片 = 别处（另一个窗口 / 设备）刚又传了一段：没带号的 drop 不许把它删掉，让草稿条刷新再选
+  if (r.recToken && !令牌 && (await 已收片(录音目录(r))).some((x) => x.段 > r.segCount)) return 不行(刚又收到话, 409);
   if (r.segCount < 1) {
     const x = await 放弃录音(me, r.id);
     return x.ok ? { ok: true, 录音: null } : x;
   }
   if (拼合占着(r)) return 不行(正在合成话, 409);
-  const 改 = await 主题写(() => prisma.entCoachRecording.updateMany({ where: { id: r.id, status: "上传中", deletedAt: null, segCount: r.segCount }, data: { status: "待提交", endedAt: new Date() } }));
+  const 改 = await 主题写(() => prisma.entCoachRecording.updateMany({ where: { id: r.id, status: "上传中", deletedAt: null, segCount: r.segCount, recToken: r.recToken }, data: { status: "待提交", endedAt: new Date() } }));
   if (改.count !== 1) return 不行("这条录音刚变了，刷新看看", 409);
   const dir = 录音目录(r);
   for (const 段 of new Set((await 已收片(dir)).map((x) => x.段))) if (段 > r.segCount) await 删段片(dir, 段);
@@ -417,7 +469,8 @@ export async function 丢掉这段(me: 人, id: unknown): Promise<结果<{ 录�
 
 /** 放弃 / 删掉（POST abandon）：只有录的人；文件当场删、行打记号。已经放弃的当成功 */
 export async function 放弃录音(me: 人, id: unknown): Promise<结果> {
-  if (!(await 录音点评开着())) return 不行(没开放话, 404);
+  // 开关关着也能删自己的草稿（12-08 F-071：草稿条在开关关时只留「保存 / 删掉」）
+  if ((await 录音点评状态()) === "无") return 不行(没开放话, 404);
   const r = await 读录音(id);
   if (!r || r.authorId !== me.id) return 不行("找不到这条录音", 404);
   if (r.deletedAt || r.status === "已放弃") return { ok: true };
@@ -437,7 +490,8 @@ export async function 放弃录音(me: 人, id: unknown): Promise<结果> {
 
 /** 看进度（GET :id/status，续传用）：只有录的人 */
 export async function 录音进度(me: 人, id: unknown): Promise<结果<{ 录音: 录音给界面 }>> {
-  if (!(await 录音点评开着())) return 不行(没开放话, 404);
+  // 开关关着也认（和 finish / drop / abandon 一样）：自己库里还在的草稿，本机的过期片要先问「它还在不在上传中」才清得掉；能看录音进度 仍只给录的人本人
+  if ((await 录音点评状态()) === "无") return 不行(没开放话, 404);
   const r = await 读录音(id);
   if (!r || !能看录音进度(me, r)) return 不行("找不到这条录音", 404);
   return { ok: true, 录音: await 给界面(me, r, await 读项目(r.projectId)) };
@@ -550,10 +604,13 @@ async function 交去转写(me: 人, r: 录音库行, 从: "待提交" | "整理
  * 切换视图（系统管理员看别人视角）时也是空：草稿只给录的人自己，旁人借视角也看不到对方的草稿和待提交卡（PR2 审查）
  */
 export async function 我的录音草稿(me: 谁, projectId: string): Promise<录音给界面[]> {
-  if (!(await 录音点评开着())) return [];
+  const 状 = await 录音点评状态();
+  if (状 === "无") return [];
+  // 开关关着：库里还在的草稿（上传中 / 待提交）照样给，界面只留「保存 / 删掉」；转写中、整理中的原样放着不给
+  const 开着 = 状 === "开";
   if (await 正在切换视图()) return [];
   const 行们 = await defaultClient.entCoachRecording.findMany({
-    where: { projectId, authorId: me.id, status: { in: [...草稿状态, "转写中", "整理中"] }, deletedAt: null },
+    where: { projectId, authorId: me.id, status: { in: 开着 ? [...草稿状态, "转写中", "整理中"] : ["上传中", "待提交"] }, deletedAt: null },
     select: 录音选, orderBy: { startedAt: "desc" }, take: 20,
   });
   if (!行们.length) return [];
