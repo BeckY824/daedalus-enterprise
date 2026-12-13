@@ -5,7 +5,7 @@ export function 分页总数文案(总数: number, 分项: { 客户: number; 项
   // 公海按业务线开着、「全部」页里含别线只显示名称的行：页脚写清「其中 Y 行是别的业务线」，免得和页签数字并排像对不上（别线数是页面已算好的数，不另查）；
   // 「其中…」那半句整块换行（窄屏放不下时不截断）。别线为 0 / 开关关着 = 和原来一字不差
   const 内 = 别线行数 > 0 ? (
-    <>共 <span className={定宽 ? "list-total-n pool-n-num" : "list-total-n"}>{数(总数)}</span> 行<span className="pool-pg-other" data-testid="pool-pg-other">，其中 {数(别线行数)} 行是别的业务线、只显示名称</span></>
+    <>共 <span className={定宽 ? "list-total-n pool-n-num" : "list-total-n"}>{数(总数)}</span> 行<span className="pool-pg-other" data-testid="pool-pg-other">，其中 <span className={定宽 ? "pool-n-num" : undefined}>{数(别线行数)}</span> 行是别的业务线、只显示名称</span></>
   ) : (
     <>共 <span className={定宽 ? "list-total-n pool-n-num" : "list-total-n"}>{数(总数)}</span> {分项.项目 ? `行（客户 ${数(分项.客户)} 位、项目 ${数(分项.项目)} 个）` : "位客户"}</>
   );

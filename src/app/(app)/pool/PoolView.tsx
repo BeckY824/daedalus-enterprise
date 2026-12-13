@@ -1249,7 +1249,7 @@ export default function PoolView({ 取同线可选人, 行, 总数: 总数0, 分
         行类={(r) => [r.类 === "无效" ? "row-off" : "", 走的[r.id] ? "pool-row-leave" : "", 回来的.includes(r.id) ? "pool-row-back" : ""].filter(Boolean).join(" ") || undefined}
         // 数没到 / 取失败：总数当「多一条」，下一页能点（原来 = 当前页 × 每页，下一页是灰的，取失败时用户卡在这一页，1214A-06 可改 1）；
         // 页码只摆当前页和前后箭头（pool-page.css 靠 pool-pg-wait 收），「共 N 位」留好位置，数到了不跳（审稿「逐条回答」5）
-        分页={{ 当前页, 每页: pageSize, 总数: 总等 || 总败 ? 当前页 * pageSize + 1 : 总数, 翻页, ...(总等 || 总败 ? { 单位: () => <span className="pool-pg-wait">{总败 ? 数格("总", undefined) : <>共 {数格("总", undefined)} 位客户</>}</span> } : 分项 ? { 单位: () => <>{分页总数文案(总数, 分项, 数, !!计数, 分线 ? 别线数 ?? 0 : 0)}</> } : {}) }}
+        分页={{ 当前页, 每页: pageSize, 总数: 总等 || 总败 ? 当前页 * pageSize + 1 : 总数, 翻页, ...(总等 || 总败 ? { 单位: () => <span className="pool-pg-wait">{总败 ? 数格("总", undefined) : 分线 ? <>共 {数格("总", undefined)} 行<span className="pool-pg-other">，其中 {数格("总", undefined)} 行是别的业务线、只显示名称</span></> : <>共 {数格("总", undefined)} 位客户</>}</span> } : 分项 ? { 单位: () => <>{分页总数文案(总数, 分项, 数, !!计数, 分线 ? 别线数 ?? 0 : 0)}</> } : {}) }}
       />
       {后果框}
       <PoolAssignPicker
