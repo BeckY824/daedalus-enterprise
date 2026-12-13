@@ -16,7 +16,8 @@ vi.mock("@/lib/llm", () => ({ llmEnabled: async () => false }));
 
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
-import { invalidateSettingsCache } from "@/lib/settings";
+import { invalidateSettingsCache, setSetting } from "@/lib/settings";
+import { 规则 } from "@/lib/enterprise/rules";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { assignSalesOwner, patchCustomer } from "@/app/(app)/customers/actions";
 import { 改项目 } from "@/lib/project/db";
@@ -38,6 +39,8 @@ beforeEach(async () => {
   invalidateSettingsCache();
   忘掉企业版范围();
   vi.stubEnv("CRM_ENTERPRISE", "1");
+  await setSetting(规则.按组织看客户.key, true); // 线上开着：按组织范围看 / 写，本线非下属的客户才会落进「只读」名单（不开这条，限定层不拦、用例白过）
+  invalidateSettingsCache();
   await 造人(ID.总, "ADMIN", "director", { line: "内贸" });
   await 造人(ID.下属, "SALES", "sales", { line: "内贸", managerId: ID.总 });
   await 造人(ID.同线, "SALES", "sales", { line: "内贸" });
