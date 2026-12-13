@@ -133,7 +133,7 @@ async function 指派可选(org: 组织, 线: 项目线): Promise<string[]> {
  * 带待办（企业版 C-06）：分的是新线索（项目）、项目不在公海时，原负责人没做完的待办、计划一律跟着转给接手人（P-转-53，不看勾）；项目在公海里（出公海）才按弹窗的勾，没传按默认勾。
  * 市场首次分给销售（X-18）不看这个勾：待办、计划还归原负责人（P-转-10，见 分项目给）
  */
-export async function 分配线索(input: { leadId?: string; projectId?: string; toUserId: string; line?: 线 | null; kind?: 线索种类; 原负责人?: string | null; 带待办?: boolean }): Promise<结果 | { ok: false; error: string; 已被分配: true }> {
+export async function 分配线索(input: { leadId?: string; projectId?: string; toUserId: string; line?: 线 | null; kind?: 线索种类; 原负责人?: string | null; 原待分配?: boolean; 带待办?: boolean }): Promise<结果 | { ok: false; error: string; 已被分配: true }> {
   const me = await 进门();
   if (!me) return 没开;
   const 哪条 = 目标of(input ?? {});
@@ -164,7 +164,7 @@ export async function 分配线索(input: { leadId?: string; projectId?: string;
       // 人已经按线（部门 / 标记）筛过了，这里不再查标记
       // 界面没交看到的负责人（老页面）：按这次请求开头读到的比
       const 原负责人 = 看到的 === undefined ? 看.实际负责人 : 看到的;
-      const r = await 分给(me, org, { ...哪条, toUserId: input.toUserId, line: 用线, 查线: null, kind, 自动: false, 原负责人, 带待办: 带待办勾(input.带待办), 公海客户 });
+      const r = await 分给(me, org, { ...哪条, toUserId: input.toUserId, line: 用线, 查线: null, kind, 自动: false, 原负责人, 原待分配: input.原待分配, 带待办: 带待办勾(input.带待办), 公海客户 });
       if (r.ok) await 分配通知(me, [{ ...哪条, toUserId: input.toUserId, ...通知字段(r) }], false);
       return r.ok ? { ok: true } : r.已被分配 ? 已被分配 : { ok: false, error: r.error };
     }
@@ -199,9 +199,14 @@ type 复核挑人 = (tx: Prisma.TransactionClient) => Promise<boolean>;
 type 用补位 = { 线: 线 | null };
 const 换人: { ok: false; error: string; 换人: true } = { ok: false, error: "刚才同时有别的分配，按最新的数重挑", 换人: true };
 const 已被分配: { ok: false; error: string; 已被分配: true } = { ok: false, error: 已被分配的话, 已被分配: true };
+/** 新线索（项目）别人先分好了：话里带上现在的负责人，要改派去项目详情转让（1214A，不覆盖） */
+async function 已被分配之后(tx: Prisma.TransactionClient, 现负责人: string | null): Promise<typeof 已被分配> {
+  const 名 = 现负责人 ? (await tx.user.findUnique({ where: { id: 现负责人 }, select: { name: true } }))?.name : null;
+  return { ok: false, error: 名 ? `这条新线索已被分配：刚被分给「${名}」，没有覆盖；刷新看看，要改派请在项目详情里转让` : 已被分配的话, 已被分配: true };
+}
 
 async function 分给(
-  me: SessionUser, org: 组织, input: 目标 & { toUserId: string; line: 线 | null; kind: 线索种类; 自动: boolean; 查线?: 线 | null; 原负责人?: string | null; 带待办?: boolean; 公海客户?: 公海客户分法; 沉睡收回?: { 算名额: boolean }; 备注?: string; 复核?: 复核挑人; 用补位?: 用补位; 定线?: 定线法; 月?: string },
+  me: SessionUser, org: 组织, input: 目标 & { toUserId: string; line: 线 | null; kind: 线索种类; 自动: boolean; 查线?: 线 | null; 原负责人?: string | null; 原待分配?: boolean; 带待办?: boolean; 公海客户?: 公海客户分法; 沉睡收回?: { 算名额: boolean }; 备注?: string; 复核?: 复核挑人; 用补位?: 用补位; 定线?: 定线法; 月?: string },
 ): Promise<分给结果> {
   // 查线：核对接手人内贸 / 外贸标记用的线；这条线勾了部门时传 null（按部门挑，不看标记）。没传 = 就用 line
   const 问题 = 接手问题(org, input.toUserId, input.查线 === undefined ? input.line : input.查线);
@@ -322,7 +327,7 @@ async function 线索公海挡(me: SessionUser, org: 组织, projectId: string):
 type 定线法 = "不改" | { 方向: 线 | null };
 
 async function 分项目给(
-  me: SessionUser, org: 组织, input: { projectId: string; toUserId: string; line: 线 | null; kind: 线索种类; way: string; 自动?: boolean; 原负责人?: string | null; 带待办?: boolean; 公海客户?: 公海客户分法; 沉睡收回?: { 算名额: boolean }; 备注?: string; 复核?: 复核挑人; 用补位?: 用补位; 定线?: 定线法; 月?: string },
+  me: SessionUser, org: 组织, input: { projectId: string; toUserId: string; line: 线 | null; kind: 线索种类; way: string; 自动?: boolean; 原负责人?: string | null; 原待分配?: boolean; 带待办?: boolean; 公海客户?: 公海客户分法; 沉睡收回?: { 算名额: boolean }; 备注?: string; 复核?: 复核挑人; 用补位?: 用补位; 定线?: 定线法; 月?: string },
 ): Promise<分给结果> {
   const p0 = await prisma.project.findFirst({ where: { id: input.projectId }, select: { id: true, name: true, customerId: true } });
   if (!p0) return { ok: false, error: 项目不在 };
@@ -351,7 +356,9 @@ async function 分项目给(
     const 沉睡算数 = !!input.沉睡收回?.算名额;
     if (!整包 && 拦客户公海里的项目(!!在公海)) return { ok: false, error: 公海客户拦的话(input.公海客户) };
     // 进公海清了负责人的（C-01）ownerId 是空串，和界面交来的「没人」(null) 当一回事
-    if (input.原负责人 !== undefined && (p.ownerId || null) !== input.原负责人) return 已被分配;
+    if (input.原负责人 !== undefined && (p.ownerId || null) !== input.原负责人) return 已被分配之后(tx, p.ownerId);
+    // 界面看到的是「待分配」、现在已不是（别人刚分好，接手人没变也算）：不覆盖，说清现在在谁名下
+    if (input.原待分配 === true && !p.awaitAssignAt && !p.pooledAt) return 已被分配之后(tx, p.ownerId);
     if (p.phase !== "线索") return { ok: false, error: "已经转了商机，不用再分：去「项目」里转让负责人" };
     if (p.result) return { ok: false, error: `这条新线索已经${p.result}，不用再分` };
     // 验证中不能改派（X-77）：分前看查过一次，弹框开着时可能刚进验证，事务里再查

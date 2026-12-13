@@ -195,7 +195,7 @@ export function useBatchAutoAssign(
  * 给一条线索点「分配」：lead = null 时不显示；项目 = 企业版「新线索」（项目的线索阶段），id 是项目的。
  * 不看配额 = 企业版项目列表里的分配入口（11-01 会议 §5）：接手人后面、说明里不写配额，只是不显示，服务端照旧查
  */
-export function AssignLeadModal({ lead, 关, 不看配额 = false, 分好了 }: { lead: { id: string; name: string; ownerId: string | null; 项目?: boolean } | null; 关: () => void; 不看配额?: boolean; /** 给了 = 分成了把「分给谁」写回这一行（原型 pr.assign），不再弹成功提示 */ 分好了?: (接手人: string) => void }) {
+export function AssignLeadModal({ lead, 关, 不看配额 = false, 分好了 }: { lead: { id: string; name: string; ownerId: string | null; 项目?: boolean; 待分配?: boolean } | null; 关: () => void; 不看配额?: boolean; /** 给了 = 分成了把「分给谁」写回这一行（原型 pr.assign），不再弹成功提示 */ 分好了?: (接手人: string) => void }) {
   const router = useRouter();
   const 问一起转 = useCarryConfirm();
   /** 没分成的原因：就地写在框里（g.save：不弹顶部提示），框不关 */
@@ -267,7 +267,7 @@ export function AssignLeadModal({ lead, 关, 不看配额 = false, 分好了 }: 
       }
       const 哪条 = lead.项目 ? { projectId: lead.id } : { leadId: lead.id };
       // 原负责人 = 打开弹窗时看到的负责人（乐观锁）：别人先分走了回「已被分配」，不覆盖
-      const res = await 分配线索({ ...哪条, toUserId: v.toUserId, line: v.line || null, kind: v.kind, 原负责人: lead.ownerId, ...(带待办勾出 ? { 带待办: v.带待办 } : {}) });
+      const res = await 分配线索({ ...哪条, toUserId: v.toUserId, line: v.line || null, kind: v.kind, 原负责人: lead.ownerId, ...(lead.项目 && lead.待分配 ? { 原待分配: true } : {}), ...(带待办勾出 ? { 带待办: v.带待办 } : {}) });
       if (!res.ok) {
         set错(res.error);
         return;
