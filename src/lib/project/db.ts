@@ -56,6 +56,7 @@ import { 项目们撤培育计划 } from "./nurture-plan";
 import { 读团队 } from "../sync/client";
 import { dayjs } from "../utils";
 import { 看全部, 只读身份中, 系统写 } from "../team-scope";
+import { 条线的线, 条线范围of } from "@/lib/enterprise/line-viewer";
 import { 正在切换视图, 视图只读错误 } from "@/lib/enterprise/view-as";
 import { FOLLOW_RECORD_STATUSES, FOLLOW_TYPE_MAP } from "../constants";
 import { 记沟通编号 } from "./followup-meta";
@@ -745,9 +746,18 @@ export async function 改项目(me: 谁, projectId: string, patch: 编辑项目�
   if (标签 && !标签.ok) return 标签;
   const 物流 = 企业版() && patch.logisticsStatus !== undefined ? await 字典格改成(String(projectId ?? ""), "logisticsStatus", patch.logisticsStatus) : null;
   if (物流 && !物流.ok) return 物流;
+  const org = await 权限组织();
+  // 1213A-small4 审后修 1：条线总管理转「本线、非下属」的项目——写范围只有自己和实线下属，限定层会滤掉这一行。先用 看全部 读一眼，
+  // 四条**同时**满足才放开限定：这次真换负责人；不在公海（pooledAt 为空，公海回避「原负责人 90 天内领不回」不能被一起放掉）；现负责人在 条线范围of 的 转让人们 里；能转让项目 过。其余照旧走限定
+  const 线总 = !!org && !!条线的线(org, me.id);
+  const 预读 = typeof patch.ownerId === "string" && patch.ownerId
+    ? await (线总 ? 看全部 : <R,>(f: () => Promise<R>) => f())(() => prisma.project.findUnique({ where: { id: String(projectId ?? "") } }))
+    : null;
+  const 放开限定 = !!org && 线总 && !!预读 && patch.ownerId !== 预读.ownerId && !预读.pooledAt
+    && !!预读.ownerId && !!条线范围of(org, me.id)?.转让人们.includes(预读.ownerId) && 能转让项目(me, 预读, org);
   // E-926：换了负责人，接手人回收次数已满的不收（读设置，放事务外：事务占着库的唯一连接）
   if (typeof patch.ownerId === "string" && patch.ownerId) {
-    const 现负责人 = (await prisma.project.findUnique({ where: { id: String(projectId ?? "") }, select: { ownerId: true } }))?.ownerId;
+    const 现负责人 = 预读?.ownerId;
     if (现负责人 && 现负责人 !== patch.ownerId) {
       const 满 = await 回收暂停问题(patch.ownerId, undefined, me.id === patch.ownerId ? "主动" : "被动");
       if (满) return { ok: false, error: 满 };
@@ -758,12 +768,14 @@ export async function 改项目(me: 谁, projectId: string, patch: 编辑项目�
   const 规则 = await 生效组织规则();
   const 级别 = await 字段权限of(me.id);
   const 状态开 = await 客户状态自动();
-  const org = await 权限组织();
   let 自动退回: Awaited<ReturnType<typeof 改回异议人记已退回>> = [];
-  const 结果 = await 查完再写(async (tx) => {
+  const 不加限定 = 放开限定 ? 看全部 : <R,>(f: () => Promise<R>) => f();
+  const 结果 = await 不加限定(() => 查完再写(async (tx) => {
     自动退回 = [];
     const p = await tx.project.findUnique({ where: { id: String(projectId ?? "") } });
     if (!p) return { ok: false as const, error: "这个项目已经不在了，刷新看看" };
+    // 放开了限定的，事务里再核一次：判权限到写库之间被放进公海 / 换了负责人的整个不改，刷新再来
+    if (放开限定 && (p.pooledAt || p.ownerId !== 预读?.ownerId)) return { ok: false as const, error: "这个项目刚被别人动过（换了负责人或放进了公海），刷新看看再转" };
     const 能改 = 能管项目(me, p, org);
     const 能转 = 能转让项目(me, p, org);
     // 指定回复时间（11-17）：定时 / 待分配期间录入人也能改（方案「谁能改」；市场管理当负责人也不能编辑 P-判定-02 不因此放开别的格）
@@ -896,7 +908,7 @@ export async function 改项目(me: 谁, projectId: string, patch: 编辑项目�
     // 公海里的项目改负责人 = 分出公海、又在推（换人 && p.pooledAt 上面清了 pooledAt）：同推进一样重算客户状态
     if (推进.length || (换人 && p.pooledAt)) await 跟着项目重算(tx, 状态开, [p.customerId]);
     return { ok: true as const, 变了, ...带推进(推进) };
-  });
+  }));
   // 12-22 审查 M1：自动记成「已退回」的，事务提交后补留痕和通知（同「已手工退回」按钮）
   if (自动退回.length && 结果.ok) {
     // 事务已提交：动态引入、查操作人名字、补留痕都在这一个 catch 里，出错只记日志、不往外抛

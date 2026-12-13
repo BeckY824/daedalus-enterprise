@@ -103,6 +103,7 @@ describe("话术库开关说明不再写「全员」（1212A-65b）", () => {
     expect(段).not.toContain("全员能查看");
     expect(段).not.toContain("所有成员能看");
     expect(段).not.toContain("全员（看）");
-    expect(段).toContain("默认总管理、销售管理");
+    expect(段).toContain("默认总管理、销售管理、系统管理员");
+    expect(段).toContain("销售要另外勾进名单");
   });
 });

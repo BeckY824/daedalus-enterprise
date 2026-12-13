@@ -3,7 +3,8 @@
 import DatePicker from "@/components/BusinessDatePicker";
 
 import { isCalendarDate } from "@/lib/schedule-date";
-import { requiredText, 电话格验, 跳到第一处 } from "@/lib/form-validation";
+import { isFormValidationError, requiredText, 电话格验, 跳到第一处 } from "@/lib/form-validation";
+import { 滚法 } from "@/lib/reduced-motion";
 
 import OptionInput from "@/components/OptionInput";
 import { useEffect, useRef, useState } from "react";
@@ -328,13 +329,27 @@ function CustomerFormInner({
   const 挂靠条 = useScrollErr<HTMLDivElement>(撞挂靠?.撞号id ?? 撞挂靠);
   const 成话条 = useScrollErr<HTMLDivElement>(成话?.错 ? 成话.话 : null);
   function 关或收尾() {
+    set还差(0); // 关框就收掉小签，下次打开不带着上回的数
     if (存上了.current) { 存上了.current = false; onClose(true); }
     else 守.要关();
   }
+  /**
+   * 点保存没过校验：和新建弹窗（ProjectWizard 点建好）同一套——底栏出「还差 N 项」小签（.cr-miss，和新建弹窗同一个类），
+   * 框身滚到第一处缺的格子居中、焦点也跳过去（1213A-small4）。填好一格小签数跟着减，全填好 / 关框 = 收掉。
+   * 新建、编辑**都保留**（同一份表单，行为一致，审后修 5）：小签和滚动都不加 editing 条件；两边各一条用例（tests/ent-customer-form-miss.ui.test.ts）
+   */
+  const [还差, set还差] = useState(0);
+  const 没过的们 = (e: unknown): { name: (string | number)[] }[] => (isFormValidationError(e) ? (e as { errorFields: { name: (string | number)[] }[] }).errorFields : []);
   async function onOk(): Promise<{ ok: boolean; error?: string }> {
-    // 校验没过 antd 自己把错标在格子下面；键上再说一句
-    const v = await form.validateFields().catch(跳到第一处(form));
+    // 校验没过 antd 自己把错标在格子下面；键上再说一句，底栏小签说还差几项，滚 + 聚焦到第一处
+    const v = await form.validateFields().catch((e) => {
+      const 们 = 没过的们(e);
+      set还差(们.length);
+      if (们[0]) form.scrollToField(们[0].name, { block: "center", behavior: 滚法() });
+      return 跳到第一处(form)(e);
+    });
     if (!v) return { ok: false, error: "有几项没填好，看标红的" };
+    set还差(0);
     // 编辑时换了销售负责人：客户名下的项目跟着走（企业版同事负责的留下，P-转-07），先列出来问一句（D-36）；取消 = 留在表单里
     setSaving(true);
     try {
@@ -462,6 +477,7 @@ function CustomerFormInner({
       title={editing ? `编辑${b.customer}` : `新建${b.customer}`}
       onCancel={关或收尾}
       footer={[
+        ...(还差 > 0 ? [<span key="差" className="cr-miss" role="status">还差 {还差} 项</span>] : []),
         <Button key="取消" onClick={关或收尾}>取消</Button>,
         <SaveButton key="存" 做={onOk} 已保存={editing ? "已保存" : "已创建"} 没保存="没存上" 成了={() => { if (存上了.current) { 存上了.current = false; onClose(true); } }}>保存</SaveButton>,
       ]}
@@ -476,6 +492,7 @@ function CustomerFormInner({
         layout="vertical"
         style={{ marginTop: 8 }}
         onValuesChange={守.改了}
+        onFieldsChange={() => { if (还差 > 0) set还差(form.getFieldsError().filter((f) => f.errors.length > 0).length); }}
         initialValues={
           editing
             ? {

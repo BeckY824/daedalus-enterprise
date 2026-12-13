@@ -456,6 +456,7 @@
 .cr-foot { position: sticky; bottom: 0; z-index: 1; display: flex; align-items: center; gap: 8px; padding: 12px 0 0; background: var(--panel); border-top: 1px solid var(--line); min-width: 0; }
 .cr-saved { font-size: var(--fs-note); color: var(--text-muted); white-space: nowrap; }
 .cr-miss { font-size: var(--fs-note); color: var(--danger-text); white-space: nowrap; }
+.ant-modal-footer > .cr-miss { margin-inline-end: 12px; } /* 编辑客户弹窗底栏的「还差 N 项」（小改 4），和新建弹窗同一个小签 */
 @media (max-width: 767px) { .cr-grid { grid-template-columns: minmax(0, 1fr); } }
 /* 老客户新增项目（原型 cr.old）：挑中老客户后客户段收成一行；搜到的候选一行省略 */
 .cr-old { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 4px 0; }

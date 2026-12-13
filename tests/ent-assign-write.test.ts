@@ -122,7 +122,11 @@ describe("批量：500 位只发几句，不逐位查库", () => {
     expect(await 合并后客户分配(prisma, { id: 甲, assignWay: "展会项目" })).toBeUndefined();
     await 改名("公海捞取"); // 改回
     expect(await prisma.$transaction((tx) => 重算客户分配(tx, [乙]))).toEqual([]);
-    expect((await prisma.$transaction((tx) => 重算客户分配(tx, [甲]))).map((x) => x.新)).toEqual(["自动分配"]); // 现名不再是锁定名
+    // 1213A-small4：系统写公海捞取时同时写了锁定标记（assignLock），判断认标记，所以甲改回原名后仍锁（不漏锁）
+    expect(await prisma.$transaction((tx) => 重算客户分配(tx, [甲]))).toEqual([]);
+    // 没有标记、只有字典现名的客户（老数据 / 改名前后手工存的）：改回原名后现名不再是锁定名，照项目重算
+    const 丙 = await 客户("展会项目"); await 项目(丙, 1, "自动分配");
+    expect((await prisma.$transaction((tx) => 重算客户分配(tx, [丙]))).map((x) => x.新)).toEqual(["自动分配"]);
   });
 
   it("导入一趟里碰过的客户先登记、一趟写完统一重算一次（中途不算）", async () => {

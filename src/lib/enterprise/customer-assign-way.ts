@@ -33,12 +33,22 @@ export async function 建档记自持(me: { id: string }, 负责人: string): Pr
   return 是销售角色(org.成员.get(me.id)?.角色们 ?? [], (await 读市场成员们(org)).has(me.id));
 }
 
+/** 锁定类的标记（Customer.assignLock，同 assign-derive.ts 的取值）：公海捞取、个人自持；指定分配不锁 */
+const 锁定标记 = (i: 客户分配序号): string | null => (i === 客户分配序号.公海捞取 ? "公海捞取" : i === 客户分配序号.个人自持 ? "个人自持" : null);
+
 /** 客户分配为空才补（指定分配、个人自持）：补上了回 true。不是企业版 / 这一项停用了不写 */
 export async function 补客户分配(db: 库, customerId: string, i: 客户分配序号): Promise<boolean> {
   if (!企业版()) return false;
   const 叫法 = await 客户分配叫法(i, db);
   if (!叫法) return false;
-  const r = await db.customer.updateMany({ where: { id: customerId, OR: [{ assignWay: null }, { assignWay: "" }] }, data: { assignWay: 叫法 } });
+  const 空分配 = { OR: [{ assignWay: null }, { assignWay: "" }] };
+  // 1213A-small4：个人自持是锁定类，系统写的时候同时写标记（判断认标记，字典改名后不漏锁）；已有标记（人工锁定）的不盖
+  const 锁 = 锁定标记(i);
+  if (锁) {
+    const 带锁 = await db.customer.updateMany({ where: { id: customerId, AND: [空分配, { OR: [{ assignLock: null }, { assignLock: "" }] }] }, data: { assignWay: 叫法, assignLock: 锁 } });
+    if (带锁.count > 0) return true;
+  }
+  const r = await db.customer.updateMany({ where: { id: customerId, ...空分配 }, data: { assignWay: 叫法 } });
   return r.count > 0;
 }
 
@@ -49,9 +59,11 @@ export async function 写公海捞取(db: 库, customerId: string): Promise<{ �
   if (!企业版()) return undefined;
   const 叫法 = await 客户分配叫法(客户分配序号.公海捞取, db);
   if (!叫法) return undefined;
-  const c = await db.customer.findUnique({ where: { id: customerId }, select: { assignWay: true } });
+  const c = await db.customer.findUnique({ where: { id: customerId }, select: { assignWay: true, assignLock: true } });
   if (!c || c.assignWay === 叫法) return undefined;
-  await db.customer.update({ where: { id: customerId }, data: { assignWay: 叫法 } });
+  // 1213A-small4：同一条语句写锁定标记（已有标记的不盖）
+  const 要写标记 = c.assignLock == null || String(c.assignLock).trim() === "";
+  await db.customer.update({ where: { id: customerId }, data: { assignWay: 叫法, ...(要写标记 ? { assignLock: 锁定标记(客户分配序号.公海捞取) } : {}) } });
   return { 原: c.assignWay || null };
 }
 
@@ -77,5 +89,7 @@ export async function 还公海捞取前的客户分配(db: 库, customerId: str
   if (还成 !== null && 还成 !== "" && !(await 是客户分配项(还成, db))) return;
   const 叫法 = await 客户分配叫法(客户分配序号.公海捞取, db);
   if (!叫法) return;
-  await db.customer.updateMany({ where: { id: customerId, assignWay: 叫法 }, data: { assignWay: 还成 || null } });
+  const 还了 = await db.customer.updateMany({ where: { id: customerId, assignWay: 叫法 }, data: { assignWay: 还成 || null } });
+  // 1213A-small4：领取时我们写的「公海捞取」标记跟着撤掉（只撤这一种标记，人工锁定的不动）
+  if (还了.count > 0) await db.customer.updateMany({ where: { id: customerId, assignLock: 锁定标记(客户分配序号.公海捞取)! }, data: { assignLock: null } });
 }
