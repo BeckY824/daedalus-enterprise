@@ -42,13 +42,18 @@ const 规则: 组织规则 = { ...默认组织规则, 超时回收: { ...默认�
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };
 let 总管: 人, 销管: 人, 乙: 人, 丙: 人, 客户: string, 项目: string, 还原: (() => void) | null;
-const 造人 = async (key: string, role: string, bizRole: string, managerId?: string): Promise<人> => {
+const 造人 = async (key: string, role: string, bizRole: string, managerId?: string, 线: string | null = "内贸"): Promise<人> => {
   const u = await prisma.user.create({ data: { email: `${key}@x`, name: key, title: "", role, password: "x" } });
-  await prisma.entMember.create({ data: { userId: u.id, bizRole, line: "内贸", ...(managerId ? { managerId } : {}) } });
+  await prisma.entMember.create({ data: { userId: u.id, bizRole, ...(线 ? { line: 线 } : {}), ...(managerId ? { managerId } : {}) } });
   return { id: u.id, name: key, email: `${key}@x`, role, title: "", avatar: null };
 };
 const 以 = <T,>(u: 人, fn: () => Promise<T>): Promise<T> => { mocks.user = { ...u }; return 以谁的身份(u.id, fn); };
 const 现 = (n: number) => vi.setSystemTime(时(n));
+/** 库里 @default(now()) 走真实时钟、不跟注入时钟：动作写完把这次真写的换人痕（时刻早于所有注入时刻的）挪到注入的那一刻，其余不动 */
+const 校时 = async (n: number) => {
+  await prisma.projectNodeLog.updateMany({ where: { projectId: 项目, kind: { in: ["transfer", "pool-claim"] }, at: { lt: 时(-5) } }, data: { at: 时(n) } });
+  await prisma.customerOwnerLog.updateMany({ where: { customerId: 客户, at: { lt: 时(-5) } }, data: { at: 时(n) } });
+};
 
 beforeEach(async () => {
   vi.useFakeTimers({ toFake: ["Date"] });
@@ -57,7 +62,7 @@ beforeEach(async () => {
   invalidateSettingsCache();
   忘掉企业版范围();
   vi.stubEnv("CRM_ENTERPRISE", "1");
-  总管 = await 造人("dir", "ADMIN", "director");
+  总管 = await 造人("dir", "ADMIN", "director", undefined, null);
   销管 = await 造人("mgr", "SALES", "sales_mgr");
   乙 = await 造人("yi", "SALES", "sales", 销管.id);
   丙 = await 造人("bing", "SALES", "sales", 销管.id);
@@ -102,6 +107,7 @@ describe("1214A 冷项目：换负责人四个入口，从接手那天重新数�
     const h = await prisma.entHandover.findFirst({ where: { status: "待确认" } });
     if (h) expect(await 以(丙, () => 确认交接(h.id))).toMatchObject({ ok: true });
     expect((await prisma.project.findUniqueOrThrow({ where: { id: 项目 } })).ownerId).toBe(丙.id);
+    await 校时(40);
     await 归零了(40);
   });
 
@@ -111,6 +117,7 @@ describe("1214A 冷项目：换负责人四个入口，从接手那天重新数�
     现(40);
     expect(await 以(丙, () => 领取项目(项目))).toMatchObject({ ok: true });
     expect((await prisma.project.findUniqueOrThrow({ where: { id: 项目 } })).ownerId).toBe(丙.id);
+    await 校时(40);
     await 归零了(40);
   });
 
@@ -121,6 +128,7 @@ describe("1214A 冷项目：换负责人四个入口，从接手那天重新数�
     现(40);
     expect(await 以(总管, () => 分配公海项目([项目], 丙.id))).toMatchObject({ ok: true });
     expect((await prisma.project.findUniqueOrThrow({ where: { id: 项目 } })).ownerId).toBe(丙.id);
+    await 校时(40);
     await 归零了(40);
   });
 
@@ -133,6 +141,7 @@ describe("1214A 冷项目：换负责人四个入口，从接手那天重新数�
     const h = await prisma.entHandover.findFirstOrThrow({ where: { status: "待确认" } });
     expect(await 以(丙, () => 确认交接(h.id))).toMatchObject({ ok: true });
     expect((await prisma.project.findUniqueOrThrow({ where: { id: 项目 } })).ownerId).toBe(丙.id);
+    await 校时(40);
     await 归零了(40);
   });
 });
@@ -148,6 +157,7 @@ describe("1214A 冷项目：不归零的情况和撤销", () => {
     const h = await prisma.entHandover.findFirst({ where: { status: "待确认" } });
     if (h) await 以(丙, () => 确认交接(h.id));
     expect((await prisma.project.findUniqueOrThrow({ where: { id: 项目 } })).ownerId).toBe(丙.id);
+    await 校时(40);
     await 没归零(40);
   });
 
@@ -163,11 +173,15 @@ describe("1214A 冷项目：不归零的情况和撤销", () => {
   it("撤销转让：撤销后动静日回到原来的，不留归零", async () => {
     await 标旧轮();
     现(40);
-    const r = await 以(总管, () => assignSalesOwner([客户], 丙.id, null, undefined, { 说明: "测试原因" }));
+    const r = await 以(销管, () => assignSalesOwner([客户], 丙.id, null, undefined, { 说明: "测试原因" }));
     if (!r.ok) throw new Error(r.error);
-    expect(r.交接中 ?? 0).toBe(0); // 直接生效的才有撤销；要接手人确认的没生效，也没有归零
+    expect(r.交接中 ?? 0).toBe(0); // 直接生效的才有撤销
+    await 校时(40);
+    await 归零了(40); // 转完确实归零了
     现(41);
-    expect(await 以(总管, () => 撤销改负责人(r.原值 ?? [], 乙.id, JSON.parse(JSON.stringify(r.带过来 ?? null))))).toMatchObject({ ok: true });
+    const u = await 以(销管, () => 撤销改负责人(r.原值 ?? [], 乙.id, JSON.parse(JSON.stringify(r.带过来 ?? null))));
+    if (!u.ok) throw new Error(u.error);
+    expect((await prisma.project.findUniqueOrThrow({ where: { id: 项目 } })).ownerId).toBe(乙.id);
     await 没归零(40);
   });
 });
