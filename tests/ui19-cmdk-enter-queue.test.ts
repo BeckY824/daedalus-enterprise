@@ -11,11 +11,11 @@ const 读 = (p: string) => fs.readFileSync(path.join(__dirname, "..", p), "utf8"
 describe("⌘K 回车排队", () => {
   const c = 读("src/components/CommandBar.tsx");
   it("回车在搜着时排队、不直接走", () => {
-    expect(c).toMatch(/if \(搜着\) \{ set排队\(true\); return; \}\s*走\(\);/);
+    expect(c).toMatch(/if \(搜着\) \{ 排队\.current = true; return; \}\s*走\(\);/);
   });
   it("结果就绪后只走一次，改字或关浮层清掉排队", () => {
-    expect(c).toMatch(/if \(排队 && !搜着\) \{ set排队\(false\); 走\(\); \}/);
-    expect(c).toMatch(/useEffect\(\(\) => \{ set排队\(false\); \}, \[词, open\]\)/);
+    expect(c).toMatch(/if \(排队\.current && !搜着\) \{ 排队\.current = false; 走\(\); \}/);
+    expect(c).toMatch(/useEffect\(\(\) => \{ 排队\.current = false; \}, \[词, open\]\)/);
   });
 });
 
