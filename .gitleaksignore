@@ -54,3 +54,7 @@ fd851cf21cf2ded88be2bcc6d3072bf1d37cb00b:src/lib/research/verify/sanctions.ts:ge
 ef2c8db9fda7361d9ab1a0478f5a0a748e2f6de3:tests/ent-prebrief.test.ts:generic-api-key:462
 # #654（int/1208-c）分支测试 tests/ent-pool-phone-mask-r2.test.ts 里的假微信号夹具（wxid_secret99，测试造的值，不是凭据），CI 扫全部远端分支时被 generic-api-key 命中
 066baebf90b7c64cccca26f9fd40fabd65d0a3c4:tests/ent-pool-phone-mask-r2.test.ts:generic-api-key:203
+# 能力打分用例（tests/ent-skill-score-1213a.test.ts，提交 88caa75a）：where 条件里查的是设置项的键名（coach.skill.parties.v1），
+# 不是密钥，被 generic-api-key 按「key: "…"」的写法误判（12-13，PR 725 密钥扫描）。
+88caa75a654ac37c934a303466630656521bf35e:tests/ent-skill-score-1213a.test.ts:generic-api-key:477
+88caa75a654ac37c934a303466630656521bf35e:tests/ent-skill-score-1213a.test.ts:generic-api-key:487
