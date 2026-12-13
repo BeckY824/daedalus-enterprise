@@ -161,8 +161,6 @@ export default async function SettingsBody() {
   const 有线们 = new Set((成员行 ?? []).filter((m) => m.line === "内贸" || m.line === "外贸").map((m) => m.userId));
   const 阶段数of = (id: string) => Object.fromEntries((项目数 ?? []).filter((g) => g.ownerId === id).map((g) => [g.phase, g._count._all]));
 
-  // 进设置页 / 改后台设置（11-01 #9）：企业版只认业务角色——系统管理员，勾了「不管设置」的不行；
-  // 别的版本照旧账号 ADMIN。和服务端 settings/actions.ts 能改设置、org-actions.ts 能改的人 同一套
   /*
     按登录身份（P-界面-46，lib/enterprise/settings-scope.ts）：系统管理员全看全改；别人（含只读管理员、条线总管理）只个人几项
     （加自己能改的，比如给下属设线索配额），P-全局-02 不放宽。原来「只读 = 可进 && !可改」而 可进 和 可改 是同一个判断，只读恒为 false（PR10b ④）：
