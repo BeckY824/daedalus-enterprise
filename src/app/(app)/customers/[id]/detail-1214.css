@@ -1,4 +1,0 @@
-/* T-0287（12-14）：客户详情里点项目页签（切项目）时，新项目的内容还没回来，旧内容留在原地淡到 0.6，不出整页灰骨架。
-   判断靠页签链接里的等待标记（LinkPending 在等时画 .nav-pend）；页签行自己也在 .cd-zb 里，一起淡，点击不受影响（只动透明度） */
-:root:root .rec-zone .cd-zb { transition: opacity var(--t) var(--ease); }
-:root:root .rec-zone:has(.cd-pj-pill > .nav-pend) .cd-zb { opacity: 0.6; }

@@ -159,10 +159,8 @@
   animation-duration: var(--t) !important;
   animation-timing-function: var(--ease) !important;
 }
-/* T-0288：下拉 / 气泡 / 弹窗 / 抽屉的进出场时长统一 --t（180ms，落在 160–200 里）。抽屉 antd 默认 0.3s；减弱动态时不覆盖，走文件末尾那段兜底 */
-@media (prefers-reduced-motion: no-preference) {
-  .ant-drawer :is([class*="-mask-motion-"], [class*="-panel-motion-"]):is([class*="-enter-active"], [class*="-appear-active"], [class*="-leave-active"]) { transition-duration: var(--t) !important; }
-}
+/* T-0288：抽屉进出场的时长 antd 默认 0.3s（motionDurationSlow），改它读的变量，统一成 --t（180ms，落在 160–200 里）；不写 !important，减弱动态走文件末尾的兜底 */
+.ant-drawer { --ant-motion-duration-slow: var(--t); }
 /* 模态框（反馈、⌘K、开工作区）：进场用 morph 那条，两头慢中间快 */
 .ant-modal-mask { transition-duration: var(--t) !important; }
 .ant-modal .ant-zoom-enter, .ant-modal .ant-zoom-appear { animation-timing-function: var(--ease-morph) !important; }

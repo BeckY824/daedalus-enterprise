@@ -102,3 +102,18 @@ it("保存键报错浮签：离保存键（同一行的取消键）≥ 12px；�
     expect(errors).toEqual([]);
   } finally { await page.close(); }
 }, 60_000);
+
+it("T-0288 抽屉：antd 的进出场过渡读 --ant-motion-duration-slow，在抽屉上量到 180ms", async () => {
+  const { page, errors } = await 打开("drawer");
+  try {
+    await page.locator(".ant-drawer-open").first().waitFor();
+    const r = await page.evaluate(() => {
+      const 抽屉 = document.querySelector(".ant-drawer") as HTMLElement;
+      const 用到 = [...document.styleSheets].some((sh) => { try { return [...sh.cssRules].some((x) => x.cssText.includes("drawer-mask-motion") && x.cssText.includes("--ant-motion-duration-slow")); } catch { return false; } });
+      return { 变量: getComputedStyle(抽屉).getPropertyValue("--ant-motion-duration-slow").trim(), 用到 };
+    });
+    expect(r.用到).toBe(true);
+    expect(r.变量).toBe("180ms");
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+}, 60_000);

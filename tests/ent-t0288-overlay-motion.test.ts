@@ -27,12 +27,8 @@ describe("T-0288 浮层缓动统一", () => {
     const 起 = css.indexOf(".ant-slide-up-leave, .ant-slide-down-leave, .ant-zoom-big-leave, .ant-zoom-leave {");
     expect(css.slice(起, css.indexOf("}", 起))).toMatch(/animation-duration: var\(--t\) !important/);
   });
-  it("抽屉的进出场时长 = var(--t)，且只在没开减弱动态时覆盖", () => {
-    const 起 = css.indexOf('.ant-drawer :is([class*="-mask-motion-"]');
-    expect(起).toBeGreaterThan(-1);
-    expect(css.slice(起, css.indexOf("}", 起))).toMatch(/transition-duration: var\(--t\) !important/);
-    const 前 = css.lastIndexOf("@media", 起);
-    expect(css.slice(前, 起)).toMatch(/prefers-reduced-motion: no-preference/);
+  it("抽屉的进出场时长：把 antd 读的 --ant-motion-duration-slow 在 .ant-drawer 上改成 var(--t)，不加 !important", () => {
+    expect(css).toMatch(/\.ant-drawer \{ --ant-motion-duration-slow: var\(--t\); \}/);
   });
 });
 
@@ -41,9 +37,9 @@ describe("T-0287 客户详情切项目页签：旧内容淡到 0.6、不出骨�
     const fs = await import("node:fs");
     const path = await import("node:path");
     const dir = path.resolve(__dirname, "../src/app/(app)/customers/[id]");
-    const c = fs.readFileSync(path.join(dir, "detail-1214.css"), "utf8");
+    const c = fs.readFileSync(path.join(dir, "detail-1210.css"), "utf8");
     expect(c).toMatch(/\.rec-zone:has\(\.cd-pj-pill > \.nav-pend\) \.cd-zb \{ opacity: 0\.6; \}/);
-    expect(fs.readFileSync(path.join(dir, "page.tsx"), "utf8")).toContain('import "./detail-1214.css";');
+    expect(fs.readFileSync(path.join(dir, "page.tsx"), "utf8")).toContain('import "./detail-1210.css";');
     // 切项目页签是 <Link replace scroll=false>：旧内容靠 transition 留着，不走 loading.tsx / 骨架
     expect(fs.existsSync(path.join(dir, "loading.tsx"))).toBe(false);
   });

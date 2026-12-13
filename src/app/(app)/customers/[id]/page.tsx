@@ -1,5 +1,4 @@
 import "./detail-1210.css";
-import "./detail-1214.css";
 import { scheduleValue, scheduleOrder, earliestScheduled } from "@/lib/schedule-date";
 import { 后售项目们 } from "@/lib/project/after-sale";
 import { 负责人显示名 } from "@/lib/pool";
