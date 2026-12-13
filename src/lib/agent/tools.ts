@@ -21,6 +21,9 @@ import type { Prisma } from "@/generated/prisma";
 import { scheduleValue, scheduleOrder, earliestScheduled } from "@/lib/schedule-date";
 import { calendarColumns, readCalendarSorted } from "./calendar-query";
 import { 客户筛选条件 } from "@/app/(app)/customers/query";
+import { beijingDay } from "@/lib/business-clock";
+import { 分段查 } from "@/lib/sql-chunk";
+import { 回收匹配们, 回收标们, 回收答之, 回收没开答, 认回收天内, 回收候选上限, 回收列出上限, type 回收答 } from "./recycle-answer";
 import { 客户关键词条件, 线索关键词条件, 号码藏着, 公海联系人整号命中, 公海名字例外, 项目关键词条件, 客户名或整号, 子表号码联系人ids } from "../search-keyword";
 import type { 页面客户筛选 } from "../ai-page-filters";
 import { 签约归属人 } from "../contract-owner";
@@ -311,8 +314,9 @@ export const TOOLS: Tool[] = [
       "按关键词或条件找一批客户，返回总数和名单。query 同时匹配姓名、学校、年级、专业、备注，外贸的 WhatsApp / 邮箱 / 微信 / 国家、联系人（「武汉大学的有几位」→ query=\"武汉大学\"）。" +
       "「小红这个渠道里有谁」用 channelName（先用 list_channels 看渠道叫什么），「李四手上有哪些客户」用 ownerName，「这周新增了哪些」用 createdFrom/To，" +
       "「这个月预计能签哪几个」用 expectedSignFrom/To（按预计签约日从近到远）。找到某一位后用 get_customer 读记录。" +
-      "默认只看我负责的；问团队 / 下属 / 同事名下的用 scope=team，问公海里的用 scope=pool。每行带「归属」（我负责的 / 同事或下属负责的 / 公海），回答按归属分开说。",
-    args: '{"query": "姓名 / 学校 / 年级 / 专业 / 备注 / WhatsApp / 邮箱里的关键词，可为空", "channelName": "渠道名称（也可写渠道触点：公司资源 / 客户介绍），可选", "ownerName": "销售负责人姓名，可选", "followStatus": "跟进状态，可选", "decisionStatus": "决策状态，可选", "createdFrom": "建档起始 YYYY-MM-DD，可选", "createdTo": "建档截止，可选", "expectedSignFrom": "预计签约起始，可选", "expectedSignTo": "预计签约截止，可选", "mine": true|false 可选, "scope": "mine|team|pool，可空：不给时首页默认 mine（只看我负责的），公海页默认 pool，客户页跟页面", "hist": true|false 可选：scope=pool 时默认不含历史导入默认隐藏的客户（回答里写明「不含已隐藏的 N 位」），问历史导入或要全部公海时填 true}',
+      "默认只看我负责的；问团队 / 下属 / 同事名下的用 scope=team，问公海里的用 scope=pool。每行带「归属」（我负责的 / 同事或下属负责的 / 公海），回答按归属分开说。" +
+      "「几天内要回公海」「还有几天被收回」用 recycleWithinDays（N 天内进公海，0 = 今天就进）或 recycleSort=true（所有即将回收的按剩余天数从近到远），照 total 数、照 customers 里的 回收.回收日 / 回收.剩余天数 答；开了客户回收时每行都带「回收」一栏，没有回收日的（正常跟进、沉睡待定、暂缓待收、不计时、已在公海）照 回收.说明 答，不要自己编天数。",
+    args: '{"query": "姓名 / 学校 / 年级 / 专业 / 备注 / WhatsApp / 邮箱里的关键词，可为空", "channelName": "渠道名称（也可写渠道触点：公司资源 / 客户介绍），可选", "ownerName": "销售负责人姓名，可选", "followStatus": "跟进状态，可选", "decisionStatus": "决策状态，可选", "createdFrom": "建档起始 YYYY-MM-DD，可选", "createdTo": "建档截止，可选", "expectedSignFrom": "预计签约起始，可选", "expectedSignTo": "预计签约截止，可选", "mine": true|false 可选, "scope": "mine|team|pool，可空：不给时首页默认 mine（只看我负责的），公海页默认 pool，客户页跟页面", "hist": true|false 可选：scope=pool 时默认不含历史导入默认隐藏的客户（回答里写明「不含已隐藏的 N 位」），问历史导入或要全部公海时填 true, "recycleWithinDays": "N 天内会进公海的即将回收客户，0–3650 的整数，可选", "recycleSort": true|false 可选：只列即将回收的、按剩余天数从近到远}',
     async run(args, ctx) {
       const q = str(args.query, 20);
       const channel = str(args.channelName, 20);
@@ -331,7 +335,7 @@ export const TOOLS: Tool[] = [
       const 号 = 脱敏(ctx);
       const 页面条件 = ctx.页面筛选 && Object.keys(ctx.页面筛选).length ? await 客户筛选条件(ctx.页面筛选, ctx.userId) : null;
       const 明说范围 = args.mine === true || args.scope === "mine" || args.scope === "team" || args.scope === "pool";
-      if (!页面条件 && !q && !channel && !owner && !status && !decision && !明说范围 && !建档条件 && !预签条件)
+      if (!页面条件 && !q && !channel && !owner && !status && !decision && !明说范围 && !建档条件 && !预签条件 && args.recycleWithinDays === undefined && args.recycleSort !== true)
         return { summary: "没给条件", data: { error: "query / channelName / ownerName / followStatus / decisionStatus / scope / createdFrom-To / expectedSignFrom-To 至少给一个" } };
       const 范围 = 认客户范围(args, ctx, Boolean(页面条件));
       const me = ctx.userId;
@@ -351,6 +355,10 @@ export const TOOLS: Tool[] = [
         ...(decisionKey ? { decisionStatus: decisionKey } : {}),
         ...(建档条件 ? { createdAt: 建档条件 } : {}),
       };
+      const 回收天内 = 认回收天内(args.recycleWithinDays);
+      if (回收天内 === "无效") return { summary: "天数不合法", data: { error: "recycleWithinDays 要写成 0–3650 的整数" } };
+      const 回收模式 = 回收天内 !== null || args.recycleSort === true;
+      const 今天 = beijingDay(new Date());
       // 公海里默认不含「历史导入」默认隐藏的客户（E-679 阶段 4，同公海页）：只在 scope=pool、没传 hist=true 时（带不带关键词都一样，E-829）；N 单独报
       const 隐 = 范围 === "pool" && args.hist !== true && 企业版() ? await 隐藏历史客户条件() : null;
       const 隐藏数 = 隐 ? await prisma.customer.count({ where: { AND: [条件, 客户范围条件(范围, me), 隐] } }) : 0;
@@ -370,14 +378,19 @@ export const TOOLS: Tool[] = [
       // 开关开着：计数和分组不含别线公海客户（P-公海-21）；行里的别线公海客户仍只给名。关着 = null，与之前一样
       const 非别 = await 非别线公海客户条件(me);
       const 数where: Prisma.CustomerWhereInput = 非别 ? { AND: [where, 非别] } : where;
-      const [total, 我的数, 公海数, 我的行, 另有] = await Promise.all([
+      // 「N 天内回公海」：匹配和排序走列表那一格同一个函数（recycle-answer.ts），计数、列表都从匹配来
+      const 回收 = 回收模式 ? await 回收匹配们(数where, 回收天内) : null;
+      const 回收行们: 行 = 回收 && 回收.匹配.length
+        ? await 分段查(回收.匹配.slice(0, 回收列出上限).map((m) => m.id), (段) => read({ where: { id: { in: 段 } } })).then((fs) => 回收.匹配.slice(0, 回收列出上限).flatMap((m) => fs.filter((f) => f.id === m.id)))
+        : [];
+      const [total, 我的数, 公海数, 我的行, 另有] = 回收 ? ([回收.匹配.length, 回收.匹配.filter((m) => m.salesOwnerId === me).length, 0, 回收行们, 0] as [number, number, number, 行, number]) : await Promise.all([
         prisma.customer.count({ where: 数where }),
         prisma.customer.count({ where: 我的 }),
         范围 === "pool" || 范围 === "page" || 范围 === "all" ? prisma.customer.count({ where: { AND: [数where, { pool: { isNot: null } }] } }) : Promise.resolve(0),
         取(我的, 30),
         范围 === "mine" ? prisma.customer.count({ where: { AND: [条件, { pool: { is: null } }, { salesOwnerId: { not: me } }] } }) : Promise.resolve(0),
       ]);
-      const rows = 范围 === "mine" ? 我的行 : [...我的行, ...(await 取(别的, 30 - 我的行.length))];
+      const rows = 回收 ? 我的行 : 范围 === "mine" ? 我的行 : [...我的行, ...(await 取(别的, 30 - 我的行.length))];
       // 开关「公海按业务线」开着：别线公海客户只回客户名（P-公海-21）；关着 = 空集，与没有这条一样
       const 别线 = await 别线公海只给名(me, rows.filter((r) => r.pool).map((r) => r.id));
       const data = {
@@ -389,14 +402,22 @@ export const TOOLS: Tool[] = [
         ...(另有 ? { 另有, 另有说明: `另有 ${另有} 位你看得到、但不归你负责（同事或下属负责的、你在组里的项目挂的）；用户问团队 / 下属 / 同事的才用 scope=team 查，别混进「我的客户」` } : {}),
         customers: rows.map((r) => 别线.has(r.id) ? { id: r.id, name: 公海名打码(客户显名(r), true), 归属: 客户归属(me, r) } : ({ id: r.id, name: 公海名打码(客户显名(r), !!r.pool), 归属: 客户归属(me, r), phone: 公海脱敏(号, !!r.pool)(客户电话(r)), school: r.school, grade: r.grade, major: r.major, followStatus: statusLabel(ctx.b, r.followStatus), decisionStatus: statusLabel(ctx.b, r.decisionStatus), owner: 客户负责人名(r), channel: r.channel?.name ?? null, touchpoint: r.touchpoint || null, expectedSignAt: r.expectedSignOn ?? (r.expectedSignAt ? dayjs(r.expectedSignAt).format("YYYY-MM-DD") : null), createdAt: dayjs(r.createdAt).format("YYYY-MM-DD"), lastFollowAt: r.lastFollowAt ? dayjs(r.lastFollowAt).format("MM-DD") : null }) ),
       };
+      // 回收日、剩余天数：和客户列表「N 天后进公海」同一个函数；客户回收没开的只在问回收时才说一句，不往每行加字
+      const 回收标 = rows.length || 回收模式 ? await 回收标们(rows.map((r) => ({ id: r.id, salesOwnerId: r.salesOwnerId, 在公海: !!r.pool })), 今天) : { 开: false, 标: {} };
+      if (回收标.开) {
+        const 在 = new Map(rows.map((r) => [r.id, !!r.pool]));
+        for (const c of data.customers as { id: string; 回收?: 回收答 }[]) c.回收 = 回收答之(回收标.标[c.id], 在.get(c.id) === true, 今天);
+      }
+      const 回收话 = !回收模式 ? "" : !回收标.开 ? `；${回收没开答.说明}` : 回收?.截断 ? `；即将回收的客户太多，只核了前 ${回收候选上限} 位，数字可能偏少` : "";
+      Object.assign(data, 回收模式 ? { 回收口径: !回收标.开 ? 回收没开答.说明 : `即将回收 = 客户回收开着、客户进入「即将回收」且没被暂缓；回收日和剩余天数按北京日历日、和客户列表「N 天后进公海」同一算法${回收天内 !== null ? `；只列 ${回收天内} 天内进公海的` : ""}；暂缓待收 / 沉睡待定 / 不计时 / 已在公海 的客户没有回收日，不在这里` } : {});
       const 区间说法 = (r: { from?: Dayjs; to?: Dayjs }, 名: string) =>
         r.from || r.to ? `${名} ${r.from ? r.from.format("YYYY-MM-DD") : "最早"}~${r.to ? r.to.format("YYYY-MM-DD") : "今天"}` : "";
-      const cond = [页面条件 && "当前客户页筛选", q && `「${q}」`, channel && `渠道 ${channel}`, owner && `负责人 ${owner}`, status && `状态 ${status}`, decision && `决策 ${decision}`, 区间说法(建档, "建档"), 区间说法(预签, "预计签约")].filter(Boolean).join("、") || "全部";
+      const cond = [页面条件 && "当前客户页筛选", q && `「${q}」`, channel && `渠道 ${channel}`, owner && `负责人 ${owner}`, status && `状态 ${status}`, decision && `决策 ${decision}`, 区间说法(建档, "建档"), 区间说法(预签, "预计签约"), 回收天内 !== null && `${回收天内} 天内进公海`, 回收模式 && 回收天内 === null && "即将回收按剩余天数排"].filter(Boolean).join("、") || "全部";
       if (total || (非别 && rows.length)) {
         // 开关开着：人数只认 total（不含别线公海客户）；列出的行里有别线只给名的，补一句不带数字的说明；total 为 0 时直说可算进来的没有
         const 别话 = 别线.size ? "；另有别业务线公海客户只给名、没算进计数" : "";
         const 人数话 = 非别 && !total ? "可算进来的没有" : `${total} 位${total > rows.length ? `，列出前 ${rows.length}` : ""}`;
-        return { summary: `${范围说法[范围]} · ${cond}：${人数话}${rows.length ? `——${rows.slice(0, 6).map((r) => 公海名打码(客户显名(r), !!r.pool)).join("、")}${rows.length > 6 ? "…" : ""}` : ""}${别话}${隐话}`, data };
+        return { summary: `${范围说法[范围]} · ${cond}：${人数话}${回收话}${rows.length ? `——${rows.slice(0, 6).map((r) => 公海名打码(客户显名(r), !!r.pool)).join("、")}${rows.length > 6 ? "…" : ""}` : ""}${别话}${隐话}`, data };
       }
       // 我负责的里没有、但看得到的别人名下有：照实说「你负责的里没有」，不去别的表找（那一位就在客户表里）
       if (另有) return { summary: `${范围说法[范围]}里没有匹配 ${cond} 的${ctx.b.customer}（另有 ${另有} 位不归你负责）${隐话}`, data: { ...data, 没有匹配: cond } };
