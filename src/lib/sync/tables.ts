@@ -258,6 +258,8 @@ export const 指向人的列: [string, string][] = [
   // 能力打分（2026-12-13）：被评人、打分人，不建外键
   ["EntSkillScore", "subjectId"],
   ["EntSkillScore", "raterId"],
+  ["EntShareConfirm", "creatorId"],
+  ["EntShareConfirm", "decidedById"],
   // 企业版客户三态状态留痕（2026-11-11）：谁改的；撤销转让 / 待交接那几行的从谁、到谁（迁移 128 / 129）。都不建外键
   ["EntCustomerStateLog", "userId"],
   ["EntCustomerStateLog", "fromOwnerId"],

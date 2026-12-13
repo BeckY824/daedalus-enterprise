@@ -86,6 +86,7 @@ beforeEach(async () => {
   await prisma.entMember.create({ data: { userId: 甲, bizRole: "sales" } });
 });
 afterEach(async () => {
+  await prisma.setting.deleteMany({ where: { key: { startsWith: "ai-card-" } } }); // 花钱闸的在途 / 每日次数记在 Setting 里，每条用例清空
   还原授权();
   还原开关();
   vi.useRealTimers();

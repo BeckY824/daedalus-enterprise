@@ -16,9 +16,9 @@ import { 企业版 } from "./switch";
 import { 是客户分配项 } from "./dict";
 import { 还补的客户分配 } from "./customer-assign-way";
 import { 看全部 } from "@/lib/team-scope";
-import { 推导客户分配, 读并推导, type 推导变动 } from "./assign-derive";
+import { 推导客户分配, 读并推导, 读锁定名表, 原名锁定名表, type 推导变动 } from "./assign-derive";
 
-type 库 = Pick<Prisma.TransactionClient, "customer" | "project">;
+type 库 = Pick<Prisma.TransactionClient, "customer" | "project" | "entDictItem">;
 type 写库 = Pick<Prisma.TransactionClient, "customer" | "project" | "entDictItem">;
 
 /** 本文件各入口共用的一处企业版判断（只有企业版有「分配方式」这一格；团队版 / 桌面端什么都不做） */
@@ -126,7 +126,9 @@ export async function 合并后客户分配(db: 库, A: { id: string; assignWay:
   if (!分配格可用()) return undefined;
   const 项目们 = await 看全部(() => db.project.findMany({ where: { customerId: A.id, deletedAt: null }, select: { id: true, customerId: true, assignMode: true, createdAt: true } }));
   if (!项目们.length) return undefined; // 合并后一个项目都没有：保持原值（E-1229 第 3 条）；有项目但分配方式全空才留空（E-1236 五）
-  const r = 推导客户分配({ id: A.id, assignWay: A.assignWay, assignLock: A.assignLock }, 项目们);
+  // 锁定名按字典现名 + 原名认；A 的现值是空 / 原名 / 已有标记时不用多读字典
+  const 要查名 = !空串(A.assignWay) && 空串(A.assignLock ?? null);
+  const r = 推导客户分配({ id: A.id, assignWay: A.assignWay, assignLock: A.assignLock }, 项目们, 要查名 ? await 读锁定名表(db) : 原名锁定名表);
   if (r.动作 === "改") return r.新;
   if (r.动作 === "项目全空") return 空串(A.assignWay) ? undefined : null;
   return undefined;
