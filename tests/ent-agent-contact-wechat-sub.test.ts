@@ -48,6 +48,8 @@ beforeAll(async () => {
   await 子微信("h", "ph", "WxAgentSub_Pool9");
   await raw.contact.create({ data: { id: "pgone", name: "联系删", phone: "", customerId: "a", deletedAt: new Date(0) } });
   await 子微信("a", "pgone", "WxAgentSub_Gone9");
+  // 号码行上的客户和联系人所属客户不一致（应用层同步没跟上）：联系人在公海，行上写着池外的客户 a。判公海按联系人的客户，和电话那句同一写法
+  await 子微信("a", "ph", "WxAgentSub_Mis9");
   忘掉企业版范围();
 }, 120_000);
 afterAll(async () => { vi.unstubAllEnvs(); 忘掉企业版范围(); await prisma.$disconnect(); });
@@ -72,6 +74,10 @@ describe("AI 查联系人：微信包含认号码子表", () => {
   it("公海客户名下只认整串，片段不中", async () => {
     expect(await 查(甲, "WxAgentSub_Pool9")).toContain("联系h");
     expect(await 查(甲, "AgentSub_Pool")).not.toContain("联系h");
+  });
+  it("号码行上的客户和联系人所属客户不一致：按联系人的客户判公海，公海联系人片段仍不中、整串才中", async () => {
+    expect(await 查(甲, "AgentSub_Mis")).not.toContain("联系h");
+    expect(await 查(甲, "WxAgentSub_Mis9")).toContain("联系h");
   });
   it("删进回收站的联系人不算", async () => {
     expect(await 查(甲, "WxAgentSub_Gone9")).toEqual([]);
