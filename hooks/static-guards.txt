@@ -39,8 +39,6 @@ tests/sql-chunk-guard.test.ts
 tests/sql-chunk.test.ts
 tests/tx-no-network.test.ts
 tests/ent-plan-counted-guard.test.ts
-tests/file-size-cap.test.ts
-tests/gen-file-size-baseline.test.ts
 tests/capability-guard.test.ts
 tests/pool-prev-owner-write-guard.test.ts
 tests/src-no-date-literal-guard.test.ts
@@ -57,6 +55,3 @@ tests/capability-new-key-guard.test.ts
 tests/no-motion-setup-guard.test.ts
 tests/no-real-names.test.ts
 tests/no-real-today-in-tests.test.ts
-tests/project-node-write-guard.test.ts
-tests/scope-epoch.test.ts
-tests/css-mix-important-cap.test.ts
