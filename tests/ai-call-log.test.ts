@@ -83,9 +83,13 @@ describe("非流式：chatMessagesJSON / chatTools", () => {
     装(() => 回应({ choices: [{ message: { content: "ab", tool_calls: 调 }, finish_reason: "tool_calls" }] }));
     await chatTools([{ role: "user", content: "hi" }], [], { feature: "ask" });
     const 们 = await 明细行们();
-    expect(们.map((x) => x.d.估)).toEqual([false, true]);
-    expect(们[0].d).toMatchObject({ 输入: 50, 输出: 7 });
-    expect(们[1].d.输出).toBe(Math.ceil((2 + JSON.stringify(调).length) / 2));
+    // 同一毫秒写入的行次序不定：按「是不是估的」各取一行
+    const 实 = 们.filter((x) => !x.d.估);
+    const 估 = 们.filter((x) => x.d.估);
+    expect(实).toHaveLength(1);
+    expect(估).toHaveLength(1);
+    expect(实[0].d).toMatchObject({ 输入: 50, 输出: 7 });
+    expect(估[0].d.输出).toBe(Math.ceil((2 + JSON.stringify(调).length) / 2));
   });
 
   it("重试也各算一次：第一次回坏 JSON、修一次，记两行", async () => {
