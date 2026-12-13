@@ -524,6 +524,9 @@ export function 不跟着转的提醒(kind: 换负责人种类): Prisma.TaskWher
  * 客户负责人、项目、公海项目、联系人（跟客户走）照走。别的入口不传，照旧带活
  * 项目痕（同样只有市场转给销售传）：被带走的项目那行转让痕记这一句，「我分出去的」按它认
  * 记录种类（同样只有市场转给销售传 market-assign）：换负责人记录记成「分配」、不算转客户（P-转-03、P-公海-11）；带什么照 kind
+ *
+ * 改一处要改三处：这里的步骤和判断，整批版 带走一批（carry-over-batch.ts，批量转客户走它）、离职带走一批客户（offboard-move.ts，离职交接的客户类走它）各有一份同样的写法；
+ * 改完跑 tests/ent-bulk-transfer-batch-vs-single.test.ts（逐位和整批当场互比）和 tests/ent-bulk-transfer-batch-equiv.test.ts（固定基线）
  */
 export async function 带走一位(tx: Prisma.TransactionClient, customerId: string, 旧: string, 新: string, 操作人: string, kind: 换负责人种类, 带项目 = true, 选项: { 留下待办计划?: boolean; 项目痕?: string; 记录种类?: 换负责人种类; 同事在推?: "全带" | readonly string[]; 留痕?: ReadonlyMap<string, 转让留痕> } = {}) {
   const 企 = 企业版();

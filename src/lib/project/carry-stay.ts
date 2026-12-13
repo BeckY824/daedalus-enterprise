@@ -16,13 +16,8 @@ export type 留下判 = {
 
 const 点名 = (文: string, 们: readonly 项目名[]) => 们.some((p) => p.name && 文.includes(`「${p.name}」`));
 
-/** 留下项目 = 这批客户里被留在原负责人名下的别线项目 id；没有 = null（调用方不用滤） */
-export async function 建留下判(db: Pick<Prisma.TransactionClient, "project">, 客户ids: readonly string[], 留下ids: ReadonlySet<string>): Promise<留下判 | null> {
-  if (!留下ids.size || !客户ids.length) return null;
-  const 全: 项目名[] = [];
-  for (const 段 of 分片([...new Set(客户ids)], 400)) {
-    全.push(...(await db.project.findMany({ where: { customerId: { in: 段 }, deletedAt: null }, select: { id: true, customerId: true, name: true } })));
-  }
+/** 一批项目（只含要用到的客户的）按「留下 / 走」造判；留下们为空 = null */
+function 造判(全: readonly 项目名[], 留下ids: ReadonlySet<string>): 留下判 | null {
   const 留下们 = 全.filter((p) => 留下ids.has(p.id));
   if (!留下们.length) return null;
   const 留 = new Map<string, 项目名[]>(), 走 = new Map<string, 项目名[]>();
@@ -39,4 +34,33 @@ export async function 建留下判(db: Pick<Prisma.TransactionClient, "project">
       return 按名(p.customerId, p.subject);
     },
   };
+}
+
+/** 留下项目 = 这批客户里被留在原负责人名下的别线项目 id；没有 = null（调用方不用滤） */
+export async function 建留下判(db: Pick<Prisma.TransactionClient, "project">, 客户ids: readonly string[], 留下ids: ReadonlySet<string>): Promise<留下判 | null> {
+  if (!留下ids.size || !客户ids.length) return null;
+  const 全: 项目名[] = [];
+  for (const 段 of 分片([...new Set(客户ids)], 400)) {
+    全.push(...(await db.project.findMany({ where: { customerId: { in: 段 }, deletedAt: null }, select: { id: true, customerId: true, name: true } })));
+  }
+  return 造判(全, 留下ids);
+}
+
+/**
+ * 建留下判 的整批版（批量转客户一段 400 位里有别线项目的客户，原来每位各查一次项目名）：一次把这些客户的项目名读回来，再按客户各造各的判，
+ * 每位客户的判只看他自己的项目和他自己的留下项目 id，结果同逐位各调一次 建留下判（没有留下项目的客户不在返回里 = 同回 null）
+ */
+export async function 建留下判们(db: Pick<Prisma.TransactionClient, "project">, 留下按客户: ReadonlyMap<string, ReadonlySet<string>>): Promise<Map<string, 留下判>> {
+  const 出 = new Map<string, 留下判>();
+  const 客户们 = [...留下按客户].filter(([, ids]) => ids.size).map(([c]) => c);
+  for (const 段 of 分片(客户们, 400)) {
+    const 行 = await db.project.findMany({ where: { customerId: { in: 段 }, deletedAt: null }, select: { id: true, customerId: true, name: true } });
+    const 按客户 = new Map<string, 项目名[]>();
+    for (const p of 行) (按客户.get(p.customerId) ?? 按客户.set(p.customerId, []).get(p.customerId)!).push(p);
+    for (const c of 段) {
+      const 判 = 造判(按客户.get(c) ?? [], 留下按客户.get(c)!);
+      if (判) 出.set(c, 判);
+    }
+  }
+  return 出;
 }

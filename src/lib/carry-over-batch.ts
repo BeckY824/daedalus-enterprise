@@ -14,7 +14,7 @@ import { 记换负责人, 公海前负责人们, type 换负责人种类 } from 
 import { 换负责人 } from "@/lib/project/owner-write";
 import { 分到人补底价提醒 } from "@/lib/project/commission-db";
 import { 分片 } from "@/lib/sql-chunk";
-import { 建留下判 } from "@/lib/project/carry-stay";
+import { 建留下判们 } from "@/lib/project/carry-stay";
 import type { 同事待分配条 } from "@/lib/enterprise/notice-sources";
 import { 别线判, 算留别线, 带走公海项目, 不跟着转的提醒, 转项目, type 这位带走的, type 逐项选项 } from "@/lib/carry-over-db";
 
@@ -78,7 +78,8 @@ const 小写ascii = (s: string) => s.replace(/[A-Z]/g, (c) => c.toLowerCase());
 /**
  * 带走一位 的整批版（只给企业版转客户 kind = assign、不带逐项勾选同事项目、也不是市场转客户的那些客户，带走并记下在事务里 挑好再交进来）：
  * 每段 400 位客户一起读、一起写，结果（每位客户带走了什么）和逐位调 带走一位 一字不差。写的顺序仍是：计划 → 待办 → 标接手带来 → 原负责人的项目 → 线索公海项目 → 同事待分配项目 → 清待分配 → 换负责人记录；
- * 各位客户的数据互不相干，读都先于写（和逐位时每位客户自己的先后一致）。别线项目要判留下的客户（少见）仍逐位建 留下判
+ * 改一处要改三处：带走一位（carry-over-db.ts）、本函数、离职带走一批客户（offboard-move.ts）是同一套步骤的三份写法，互比用例 tests/ent-bulk-transfer-batch-vs-single.test.ts。
+ * 各位客户的数据互不相干，读都先于写（和逐位时每位客户自己的先后一致）。别线项目要判留下的客户一段一起建 留下判（建留下判们）
  */
 export async function 带走一批(tx: Prisma.TransactionClient, 换: { customerId: string; 旧: string }[], 新: string, 操作人: string, kind: 换负责人种类, 逐项?: 逐项选项): Promise<Map<string, 这位带走的>> {
   const 出 = new Map<string, 这位带走的>();
@@ -99,8 +100,8 @@ export async function 带走一批(tx: Prisma.TransactionClient, 换: { customer
       if (算留别线(p, 主们(p.customerId))) 留下数.set(p.customerId, (留下数.get(p.customerId) ?? 0) + 1);
     }
     const 都 = (c: string) => 别线都.get(c) ?? new Set<string>();
-    const 留判 = new Map<string, Awaited<ReturnType<typeof 建留下判>>>();
-    for (const c of ids) if (都(c).size) 留判.set(c, await 建留下判(tx, [c], 都(c)));
+    // 有别线项目的客户一段一次查项目名（原来每位各查一次），每位的判仍只看自己的项目（建留下判们）
+    const 留判 = await 建留下判们(tx, new Map(ids.filter((c) => 都(c).size).map((c) => [c, 都(c)] as const)));
     // 没做完的计划、待办（原负责人名下；别线项目上的留下）
     const 计划行 = await tx.followPlan.findMany({ where: { customerId: { in: 段 }, done: false }, select: { id: true, carriedFrom: true, customerId: true, subject: true, projectId: true, afterSaleProjectId: true, ownerId: true } });
     const 待办行 = await tx.task.findMany({ where: { customerId: { in: 段 }, done: false, AND: 不跟着转的提醒(kind) }, select: { id: true, title: true, carriedFrom: true, customerId: true, ownerId: true } });
