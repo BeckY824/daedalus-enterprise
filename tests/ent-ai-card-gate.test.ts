@@ -53,6 +53,16 @@ describe("在途去重（人 + 项目 + 种）", () => {
     expect(们.filter((x) => x.ok).length).toBe(1);
     for (const x of 们) if (!x.ok) expect(x.error).toBe(在生成中话.复盘);
   });
+  it("时刻差的绝对值不到 180 秒一律算在途：时刻更早的一笔也不能接手（双标签同点）", async () => {
+    const 先 = await 占在途("u1", "速览", "p1", 加(某日中午, 5000));
+    expect(先.ok).toBe(true);
+    // 后到的一笔时钟比先到的还早（多进程时钟差 / 双标签）：之前「起 >= 旧起」判不过，会接手、调两次模型
+    const 早 = await 占在途("u1", "速览", "p1", 某日中午);
+    expect(早.ok).toBe(false);
+    if (!早.ok) expect(早.error).toBe(在生成中话.速览);
+    // 差超过 在途最长毫秒 才可接手（早的一边也一样）
+    expect((await 占在途("u1", "速览", "p1", 加(某日中午, 5000 - 在途最长毫秒 - 1))).ok).toBe(true);
+  });
   it("崩掉留下的占位超过最长等待就可被接手；原主晚到的放掉不误删新主人", async () => {
     const 旧 = await 占在途("u1", "速览", "p1", 某日中午);
     const 新 = await 占在途("u1", "速览", "p1", 加(某日中午, 在途最长毫秒 + 1));

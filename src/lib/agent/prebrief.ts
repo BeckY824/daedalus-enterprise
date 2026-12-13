@@ -21,7 +21,7 @@ import type { SessionUser } from "@/lib/auth";
 import { prisma, defaultClient } from "@/lib/prisma";
 import { 分片, 分段查 } from "@/lib/sql-chunk";
 import { 看全部, 仅创建人看得到的 } from "@/lib/team-scope";
-import { chatJSON } from "@/lib/llm";
+import { chatJSON, llmEnabled } from "@/lib/llm";
 import { dayjs, 现在带周几 } from "@/lib/utils";
 import { formatTimeline } from "@/lib/ai-context";
 import { scheduleValue, scheduleOrder, earliestScheduled } from "@/lib/schedule-date";
@@ -44,7 +44,7 @@ import { 原负责人回避, 回避豁免, 创建人只读看带豁免, 项目�
 import { 项目页去向 } from "@/app/(app)/projects/[id]/load";
 import { 计量回执, 计量调用, 取预估点数 } from "@/lib/enterprise/credit-meter";
 import type { 授权状态 } from "@/lib/license";
-import { 资料不够话 } from "@/lib/ai-card-entry";
+import { 资料不够话, AI没配置话 } from "@/lib/ai-card-entry";
 import { 过花钱闸 } from "@/lib/enterprise/ai-card-gate";
 import { 别线公海只读 } from "@/lib/enterprise/pool-line-view";
 import { 字段权限of } from "@/lib/enterprise/field-perm";
@@ -294,7 +294,8 @@ async function 生成(客户id: string, 项目id: string, userId: string, 现在
   if (!customer) return { ok: false, error: 拒话 };
 
   const 公 = (await 在公海的客户们([customer.id])).has(customer.id);
-  const 净 = <T extends string | null | undefined>(x: T): T => 抹联系方式(公海文字打码(抹联系方式(x), 公));
+  // 送模型的文字一律过「净」：抹联系方式、公海打码，金额被遮的人再抹钱数（沟通、备注、下一步、待办标题、痛点、下次计划主题、项目名同一覆盖面）
+  const 净 = <T extends string | null | undefined>(x: T): T => 抹联系方式(公海文字打码(抹联系方式(金额遮 ? 抹金额(x) : x), 公));
 
   // 项目：按项目点进来给这一个；按客户点进来给最近动过的几个进行中的，先滤掉历史分析、仅记录用及市场进不了详情的项目
   let 展示项目: NonNullable<typeof 项目本体>[];
@@ -343,9 +344,7 @@ async function 生成(客户id: string, 项目id: string, userId: string, 现在
 
   if (!customer.followUps.some((f) => !(f.projectNode && 挡掉项目.has(f.projectNode.projectId))) && !项目们.length) return { ok: false, error: 资料不够话.速览 };
 
-  // 沟通原文里的钱数：金额被遮的人先抹掉再送模型（没被遮的不变）
-  const 钱 = <T extends string | null | undefined>(x: T): T => (金额遮 ? 抹金额(x) : x);
-  const followUps = customer.followUps.filter((f) => !(f.projectNode && 挡掉项目.has(f.projectNode.projectId))).map((f) => ({ ...f, title: 净(钱(f.title)), content: 净(钱(f.content)), source: f.source ? { ...f.source, text: 净(钱(f.source.text)) } : f.source }));
+  const followUps = customer.followUps.filter((f) => !(f.projectNode && 挡掉项目.has(f.projectNode.projectId))).map((f) => ({ ...f, title: 净(f.title), content: 净(f.content), source: f.source ? { ...f.source, text: 净(f.source.text) } : f.source }));
   const 编号表 = new Map<number, string>(followUps.map((f, i) => [i + 1, f.id]));
   const timeline = followUps.length ? formatTimeline(followUps, { numbered: true }) : "（还没有沟通记录）";
 
@@ -437,6 +436,8 @@ ${timeline}
 
 规则：只基于上面提供的内容，禁止编造；不要复述沟通记录里出现的任何钱数（报价、定金、合同额等）；没有依据的字段宁可给空数组；用口语化中文；不要输出任何电话、邮箱、微信号等联系方式（上面也没有给）。`;
 
+  // AI 没配置：在占次数之前拒（不扣每日次数、不留在途占位）；连不上网络 / 模型报错是配了之后的失败，请求已发出，照扣一次
+  if (!(await llmEnabled())) return { ok: false, error: AI没配置话 };
   // 花钱的闸（1213A 改：挪到权限、资料不够、别线公海、创建人只读都判完之后、真正调模型之前，同复盘卡共用 ai-card-gate.ts）：
   // 同一个人 + 项目 + 种在途去重；每人每日次数（非计量模式也生效）。被拒绝 / 资料不够的不占次数、不留占位；调了模型报错算一次（花了钱）
   const 闸 = await 过花钱闸(userId, "速览", 项目id || 客户id, 现在);

@@ -17,17 +17,17 @@ import { 注入授权读取, 注入开关读取 } from "@/lib/capability";
 import { 清授权缓存 } from "@/lib/enterprise/credit-meter";
 import type { 授权, 授权状态 } from "@/lib/license";
 import { beijingDay } from "@/lib/business-clock";
-import { 资料不够话 } from "@/lib/ai-card-entry";
+import { 资料不够话, AI没配置话 } from "@/lib/ai-card-entry";
 import { 同步的设置 } from "@/lib/sync/tables";
 
 const mocks = vi.hoisted(() => ({
-  抛: false, 提示们: [] as string[], 当前人: "", 视图拒: false,
+  抛: false, 没配: false, 抛话: "模型挂了", 提示们: [] as string[], 当前人: "", 视图拒: false,
 }));
 vi.mock("@/lib/llm", () => ({
-  llmEnabled: async () => true,
+  llmEnabled: async () => !mocks.没配,
   chatJSON: async (prompt: string) => {
     mocks.提示们.push(prompt);
-    if (mocks.抛) throw new Error("模型挂了");
+    if (mocks.抛) throw new Error(mocks.抛话);
     // 两个动作各回一份合格的 JSON（按提示词里的自称认）
     if (prompt.includes("战前速览")) return { 一句话现状: "在谈", 上次聊到: "聊了方案", 对方关注点: [], 这次建议问: ["问预算"], 风险提醒: [], 依据记录ids: [1] };
     return { 结论: "在谈", 关键节点: [], 卡点: [], 下次可以怎么做: ["再约"], 依据记录ids: [] };
@@ -92,7 +92,7 @@ beforeEach(async () => {
   invalidateSettingsCache();
   忘掉企业版范围();
   清授权缓存();
-  mocks.抛 = false; mocks.提示们 = []; mocks.视图拒 = false;
+  mocks.抛 = false; mocks.没配 = false; mocks.抛话 = "模型挂了"; mocks.提示们 = []; mocks.视图拒 = false;
   const 人 = async (e: string) => (await prisma.user.create({ data: { email: e, name: e, title: "", role: "SALES", password: "x" } })).id;
   甲 = await 人("gate-jia"); 乙 = await 人("gate-yi"); 市 = await 人("gate-mkt"); 老板 = await 人("gate-boss"); 外 = await 人("gate-out");
   await prisma.entMember.createMany({ data: [{ userId: 甲, bizRole: "sales" }, { userId: 乙, bizRole: "sales" }, { userId: 市, bizRole: "marketing_mgr" }, { userId: 老板, bizRole: "director" }, { userId: 外, bizRole: "sales", line: "内贸" }] });
@@ -177,6 +177,28 @@ describe.each(["复盘", "速览"] as const)("%s：次数闸在权限之后、�
     expect((await 直接(甲, 项目id)).ok).toBe(true);
     expect(await 今次数(甲)).toBe(2);
   });
+  it("AI 没配置：回「AI 功能未启用」话，模型 0 次、不占次数、不留在途占位（直接调和走动作都一样）", async () => {
+    mocks.没配 = true;
+    for (const 调 of [直接, 动作]) {
+      const r = await 调(甲, 项目id);
+      expect(r.ok).toBe(false);
+      expect(r.error).toBe(AI没配置话);
+    }
+    expect(mocks.提示们).toHaveLength(0);
+    expect(await 闸行们()).toEqual([]);
+    mocks.没配 = false;
+    expect((await 直接(甲, 项目id)).ok).toBe(true);
+    expect(await 今次数(甲)).toBe(1);
+  });
+  it("连不上网络（配了 AI 但调用失败）：照扣一次（请求已发出去），在途占位放掉", async () => {
+    mocks.抛 = true;
+    mocks.抛话 = "连不上 AI 服务，检查一下网络再试";
+    const r = await 直接(甲, 项目id);
+    expect(r.ok).toBe(false);
+    expect(mocks.提示们).toHaveLength(1);
+    expect(await 今次数(甲)).toBe(1);
+    expect(await 在途行数()).toBe(0);
+  });
   it("别线公海只读：开关开、别线公海客户上的项目，直接调和走动作都拒，模型 0 次、不占次数；开关关着同一个人放行", async () => {
     const 外客户 = (await prisma.customer.create({ data: { name: "外贸公海客户", phone: "13800004444", bizLine: "外贸", salesOwnerId: 老板 } })).id;
     await prisma.customerPool.create({ data: { customerId: 外客户 } });
@@ -230,6 +252,31 @@ describe("被遮金额的角色整链：沟通原文里的钱数不进提示词"
       for (const 数 of 钱们) expect(mocks.提示们[0], `未遮的提示词里应有 ${数}`).toContain(数);
     });
   }
+});
+
+describe("战前速览：备注、下一步、待办、痛点、下次计划主题、项目名也抹金额（被遮的人）", () => {
+  it("被遮的人提示词里没有这些字段里的钱数；没被遮的人照旧有", async () => {
+    // 与上一组同一个造法：渠道运营看公海项目
+    await setSetting("enterprise.rule.org_scope", true);
+    const 渠 = (await prisma.user.create({ data: { email: "gate-chan2", name: "gate-chan2", title: "", role: "SALES", password: "x" } })).id;
+    await prisma.entMember.create({ data: { userId: 渠, bizRole: "channel_ops" } });
+    const 海客户 = (await prisma.customer.create({ data: { name: "公海里的客户二", phone: "13800006666", salesOwnerId: 甲, remark: "备注里写着预算 ¥31,111 的事" } })).id;
+    await prisma.customerPool.create({ data: { customerId: 海客户 } });
+    const 项 = (await prisma.project.create({ data: { name: "项目名带 ¥32,222 字样", customerId: 海客户, ownerId: "", creatorId: 甲, pooledAt: new Date(现.getTime() - 1 * 日), poolPrevOwnerId: 甲, nextStepText: "下一步先收 33333 块定金", painPoints: "痛点是对方只肯出 3.4444万" } })).id;
+    await 记沟通(海客户, 项, 甲, "客户说下周再谈方案");
+    await prisma.projectNodeLog.create({ data: { projectId: 项, userId: 甲, fromNode: "潜客培育", toNode: "明确需求", toPhase: "线索" } });
+    await prisma.task.create({ data: { title: "催回款 35,555 元", customerId: 海客户, ownerId: 甲 } });
+    await prisma.followPlan.create({ data: { subject: "谈价格到 36666", plannedAt: new Date(现.getTime() + 日), customerId: 海客户, ownerId: 甲 } });
+    忘掉企业版范围();
+    const 数们 = ["31,111", "32,222", "33333", "3.4444万", "35,555", "36666"];
+    const 遮 = await 适配.速览.直接(渠, 项);
+    expect(遮.ok, JSON.stringify(遮)).toBe(true);
+    for (const 数 of 数们) expect(mocks.提示们[0], `被遮的提示词里不该有 ${数}`).not.toContain(数);
+    mocks.提示们 = [];
+    const 未遮 = await 适配.速览.直接(老板, 项);
+    expect(未遮.ok, JSON.stringify(未遮)).toBe(true);
+    for (const 数 of ["31,111", "32,222", "33333", "35,555", "36666"]) expect(mocks.提示们[0], `未遮的提示词里应有 ${数}`).toContain(数);
+  });
 });
 
 describe("闸的记录行：不随天数长、崩掉的残留顺手清、不外露", () => {

@@ -116,6 +116,25 @@ describe("复盘卡入口", () => {
     expect(await page.getByTestId("ai-card-retry").count()).toBe(0);
     await page.close();
   });
+  it("「在忙」「资料不够」关掉弹窗再开：清回「还没生成」，能再点生成重试", async () => {
+    for (const [话, 测试号] of [["这个项目的复盘正在生成中，请稍候", "ai-card-busy-only"], ["这个项目还没有节点变更、沟通或卡点记录，没有可复盘的内容", "ai-card-nodata"]] as const) {
+      const { page } = await 打开();
+      await 设回(page, "__复盘回", { ok: false, error: 话 });
+      await 开(page, "AI 复盘");
+      await page.getByRole("button", { name: "生成复盘" }).click();
+      await page.getByTestId(测试号).waitFor();
+      expect(await 调用数(page, "__复盘调用")).toBe(1);
+      await page.keyboard.press("Escape");
+      await page.getByRole("dialog").waitFor({ state: "hidden" });
+      await 开(page, "AI 复盘");
+      expect(await page.getByTestId(测试号).count()).toBe(0);
+      await 设回(page, "__复盘回", { ok: true, 卡 });
+      await page.getByRole("button", { name: "生成复盘" }).click();
+      await page.getByTestId("ai-card-result").waitFor();
+      expect(await 调用数(page, "__复盘调用")).toBe(2);
+      await page.close();
+    }
+  });
   it("键盘：Tab 到按钮 Enter 打开，Esc 关闭", async () => {
     const { page } = await 打开();
     await page.getByRole("button", { name: "AI 复盘", exact: true }).focus();

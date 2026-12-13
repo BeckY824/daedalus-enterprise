@@ -90,6 +90,12 @@ export default function AiCardEntry({ 种, projectId, 项目名, 用户id }: { �
     if (在世.current && 号 === 跑号.current) set状态(写进去 ? 出 : { 种: "空" });
   }
 
+  /** 关弹窗：「在忙」「资料不够」是当时那一刻的话，清回「还没生成」，再开能重试；生成中、失败、结果原样留着 */
+  function 关弹窗() {
+    set开(false);
+    set状态((s) => (s.种 === "在忙" || s.种 === "资料不够" ? { 种: "空" } : s));
+  }
+
   const 结果体 = (s: Extract<状态, { 种: "结果" }>) => (
     <div className="aicard-body" data-testid="ai-card-result" role="region" aria-label={`${话.题}结果`} tabIndex={0}>
       {s.提示 && (s.提示.忙 ? <div className="aicard-msg" role="status" data-testid="ai-card-busy">{s.提示.话}</div> : <div className="aicard-msg is-warn" role="alert" data-testid="ai-card-regen-failed">{s.提示.话}</div>)}
@@ -105,7 +111,7 @@ export default function AiCardEntry({ 种, projectId, 项目名, 用户id }: { �
   return (
     <>
       <Button type="text" size="small" onClick={() => set开(true)} data-testid={`ai-card-open-${种 === "复盘" ? "review" : "prebrief"}`} aria-haspopup="dialog">{话.钮}</Button>
-      <Modal open={开} title={话.题} footer={null} width="min(560px, calc(100vw - 32px))" onCancel={() => set开(false)} className="aicard-modal">
+      <Modal open={开} title={话.题} footer={null} width="min(560px, calc(100vw - 32px))" onCancel={关弹窗} className="aicard-modal">
         <div className="aicard-name">
           <Tooltip title={项目名}><span className="aicard-name-t">{项目名 || "—"}</span></Tooltip>
         </div>

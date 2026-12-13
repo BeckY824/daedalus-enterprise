@@ -16,7 +16,7 @@ import { 看全部 } from "@/lib/team-scope";
 import { 以谁的身份 } from "@/lib/enterprise/visibility";
 import { 新功能开着 } from "@/lib/capability";
 import { beijingDay } from "@/lib/business-clock";
-import { chatJSON } from "@/lib/llm";
+import { chatJSON, llmEnabled } from "@/lib/llm";
 import { 计量回执, 计量调用, 取预估点数 } from "@/lib/enterprise/credit-meter";
 import { 带已加入, 权限项目选 } from "@/lib/enterprise/permissions";
 import { 权限组织 } from "@/lib/enterprise/org";
@@ -27,7 +27,7 @@ import { 露客户, 看得到的客户 } from "@/lib/project/db";
 import { 项目页去向 } from "@/app/(app)/projects/[id]/load";
 import { 订单展示金额含来源, 订单金额列of, type 带金额的项目 } from "@/lib/project/order-amount";
 import { 结算开着 } from "@/lib/project/settle-switch";
-import { 资料不够话 } from "@/lib/ai-card-entry";
+import { 资料不够话, AI没配置话 } from "@/lib/ai-card-entry";
 import { 过花钱闸 } from "@/lib/enterprise/ai-card-gate";
 import { 别线公海只读 } from "@/lib/enterprise/pool-line-view";
 import { 抹金额 } from "@/lib/ai-card-money";
@@ -273,6 +273,8 @@ async function 生成(projectId: string, userId: string, 现在?: Date): Promise
     const 金额遮 = 企业 && 项目金额遮(我, await 权限组织(), { ownerId: 项目.ownerId, creatorId: 项目.creatorId, pooledAt: 项目.pooledAt, 已加入: 带已加入(项目).已加入 });
     const 材料 = await 读复盘材料(项目.id, 已知值, { ...项目, 创建只读: 创建只读 || 金额遮 });
     if (!材料.记录们.length) return { ok: false, error: 资料不够话.复盘 };
+    // AI 没配置：在占次数之前拒（不扣每日次数、不留在途占位）；连不上网络 / 模型报错是配了之后的失败，请求已发出，照扣一次
+    if (!(await llmEnabled())) return { ok: false, error: AI没配置话 };
     // 花钱的闸（1213A 改：权限、资料不够都判完之后、真正调模型之前；被拒 / 资料不够的不占次数、不留占位；调了模型报错算一次）
     const 闸 = await 过花钱闸(String(userId), "复盘", String(projectId), 现在);
     if (!闸.ok) return { ok: false, error: 闸.error };

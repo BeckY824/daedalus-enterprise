@@ -6,7 +6,7 @@
  *
  * 多进程可靠：不新建表，记在已有的 Setting（键值，key 唯一）里，读和写落进同一个 SQLite 写事务（查完再写，
  * 别的进程同时写会撞库忙、整段重来，所以「查到没有 → 写」之间没有缝）。
- *   - 在途键 `ai-card-flight|用户|种|项目` 值 = `起始毫秒|占位令牌`；超过 在途最长毫秒（比模型超时长）视为崩掉的残留，可被接手；
+ *   - 在途键 `ai-card-flight|用户|种|项目` 值 = `起始毫秒|占位令牌`；时刻差的绝对值超过 在途最长毫秒（比模型超时长；早到晚到都按绝对值，双标签 / 多进程时钟略有差也算在途）视为崩掉的残留，可被接手；
  *     放掉时只删自己令牌的那一行（接手之后原主晚到的放掉不会误删新主人的）。
  *   - 次数键 `ai-card-day|用户` 值 = `北京日|次数`；每人一行、换了日原地覆盖从 1 重来，不按日期另起新行（行数 = 用过的人数，不随天数长）。
  *   - 清理：占在途时顺手删这个人名下已过期的在途残留行。这些键不进设置页（设置页按固定 key 读）、不同步（同步的设置 只有 business）、不写操作日志（这里直接写库、不走 recordAudit）。
@@ -36,12 +36,12 @@ export async function 占在途(人: string, 种: AI卡种, 项目: string, 现�
     for (const r of 旧们) {
       if (r.key === key || !r.key.startsWith(在途键头(人))) continue;
       const 旧起 = Number(r.value.split("|")[0]);
-      if (!Number.isFinite(旧起) || 起 - 旧起 >= 在途最长毫秒) await tx.setting.delete({ where: { key: r.key } });
+      if (!Number.isFinite(旧起) || Math.abs(起 - 旧起) >= 在途最长毫秒) await tx.setting.delete({ where: { key: r.key } });
     }
     const 行 = await tx.setting.findUnique({ where: { key } });
     if (行) {
       const 旧起 = Number(行.value.split("|")[0]);
-      if (Number.isFinite(旧起) && 起 - 旧起 < 在途最长毫秒 && 起 >= 旧起) return { ok: false as const, error: 在生成中话[种] };
+      if (Number.isFinite(旧起) && Math.abs(起 - 旧起) < 在途最长毫秒) return { ok: false as const, error: 在生成中话[种] };
     }
     const value = `${起}|${令牌}`;
     await tx.setting.upsert({ where: { key }, update: { value }, create: { key, value } });

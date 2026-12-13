@@ -40,6 +40,7 @@ vi.mock("@/lib/prisma", async () => {
 });
 vi.mock("@/lib/llm", async (原) => ({
   ...(await 原<typeof import("@/lib/llm")>()),
+  llmEnabled: async () => true,
   chatJSON: async (prompt: string, opts?: { feature?: string; timeoutMs?: number }) => {
     剧本.提示词们.push(prompt);
     剧本.选项们.push(opts);
