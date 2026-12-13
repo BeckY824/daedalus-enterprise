@@ -189,6 +189,30 @@
   --shadow-card: 0 1px 2px rgb(0 0 0 / var(--card-raise-a));
   --card-line: var(--field-line);      /* 卡片外框：明暗都是 --field-line */
   --shadow-pop: 0 0 0 0.5px rgba(0, 0, 0, 0.08), 0 2px 6px rgba(0, 0, 0, 0.04), 0 12px 32px rgba(0, 0, 0, 0.10);
+  /* ---------- UI-01 视觉底盘 token（只建 token；各页改用在 UI-02 起） ----------
+     --canvas       页面底（浅灰微雾；深色在 dark.css 跟 --workbench）
+     --r-surface    纯白大卡圆角 16px（= --r-hero）；--shadow-soft 无描边柔影（浅 / 深各自的透明度 --soft-a）
+     --ring-select  选中态描边环（柔和品牌蓝，取代浅蓝底 + 蓝字 + 底部短蓝线）
+     --pill-h       32px 胶囊高；--r-pill 胶囊圆角
+     --funnel-*     漏斗柱条 / 轨道（深色提亮，1-五-1/2）；--warn-mark 预警琥珀（1-五-2）
+     --scrollbar-*  滚动条拇指 / 轨道（深色另配，1-五-3） */
+  --canvas: var(--workbench);
+  --r-surface: var(--r-hero);
+  --soft-a: 0.05;
+  --shadow-soft: 0 1px 2px rgb(0 0 0 / 0.03), 0 4px 16px rgb(0 0 0 / var(--soft-a));
+  --ring-select: 0 0 0 2px var(--brand-line);
+  --pill-h: 32px;
+  --r-pill: var(--r-tag);
+  --funnel-l0: color-mix(in srgb, var(--brand) 34%, var(--panel));
+  --funnel-l1: color-mix(in srgb, var(--brand) 27%, var(--panel));
+  --funnel-l2: color-mix(in srgb, var(--brand) 20%, var(--panel));
+  --funnel-l3: color-mix(in srgb, var(--brand) 13%, var(--panel));
+  --funnel-bar: color-mix(in srgb, var(--brand) 18%, var(--panel));
+  --funnel-bar-line: var(--brand-line);
+  --funnel-track: var(--line-soft);
+  --warn-mark: var(--warning);
+  --scrollbar-thumb: var(--field-line);
+  --scrollbar-track: transparent;
   /* 聚焦 / 报错的光晕（D1 · 设计语言 11-21）：输入框、按钮键盘聚焦 --focus-ring，报错格子 --error-ring。
      原来的「输入框铺 4% 墨色灰底、不画框」（--field-bg）和底色只有约 1.08:1，用户 11-21 定为缺陷（D17），整段换掉 */
   --focus-ring: 0 0 0 3px color-mix(in srgb, var(--brand) 18%, transparent);

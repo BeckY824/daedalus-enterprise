@@ -137,3 +137,52 @@ describe("亮色：根块对比度", () => {
     }
   });
 });
+
+describe("UI-01 · 视觉底盘 token", () => {
+  it("底盘 token 都在 :root，值照规范（16px 大卡、32px 胶囊、选中环、柔影）", () => {
+    expect(根.get("--canvas")).toBe("var(--workbench)");
+    expect(根.get("--r-surface")).toBe("var(--r-hero)");
+    expect(根.get("--r-hero")).toBe("16px");
+    expect(根.get("--pill-h")).toBe("32px");
+    expect(根.get("--r-pill")).toBe("var(--r-tag)");
+    expect(根.get("--ring-select")).toBe("0 0 0 2px var(--brand-line)");
+    expect(根.get("--shadow-soft")).toMatch(/^0 1px 2px rgb\(0 0 0 \/ 0\.03\), 0 4px 16px rgb\(0 0 0 \/ var\(--soft-a\)\)$/);
+    expect(根.get("--soft-a")).toBe("0.05");
+  });
+  it("深色柔影透明度比浅色重（暗底上才看得出浮起）", () => {
+    expect(Number(暗层.get("--soft-a"))).toBeGreaterThan(Number(根.get("--soft-a")));
+  });
+
+  it("穿帮 1（复盘 全周期漏斗）：深色柱条是 brand 混 ≥50%，不再是 18%（#26324d 贴卡底）；轨道抬到 --line", () => {
+    const 混 = (v: string | undefined) => Number(/var\(--brand\) (\d+)%/.exec(v ?? "")?.[1] ?? 0);
+    expect(混(根.get("--funnel-bar"))).toBe(18);
+    expect(混(暗层.get("--funnel-bar"))).toBeGreaterThanOrEqual(50);
+    expect(暗层.get("--funnel-bar-line")).toBe("var(--brand)");
+    expect(暗层.get("--funnel-track")).toBe("var(--line)");
+    const 样 = fs.readFileSync(path.join(源, "app/styles/06-visual-system.css"), "utf8");
+    expect(样).toMatch(/\.pfun-bar \{[^}]*background: var\(--funnel-bar\)/);
+  });
+
+  it("穿帮 2（渠道 转化漏斗 + 低效渠道预警）：四档漏斗柱深色都 ≥42%；预警琥珀深色亮于文字底；样式表走 token", () => {
+    for (const i of [0, 1, 2, 3]) {
+      const m = /var\(--brand\) (\d+)%/.exec(暗层.get(`--funnel-l${i}`) ?? "");
+      expect(Number(m?.[1]), `--funnel-l${i}`).toBeGreaterThanOrEqual(42);
+    }
+    const 表 = 解(叠(true));
+    expect(对比(取色(表, "--warn-mark"), 取色(表, "--panel"))).toBeGreaterThanOrEqual(7);
+    const 列 = fs.readFileSync(path.join(源, "app/styles/08-lists.css"), "utf8");
+    for (const i of [0, 1, 2, 3]) expect(列).toContain(`.chan-fun-l${i} { background: var(--funnel-l${i}); }`);
+    const 详 = fs.readFileSync(path.join(源, "app/styles/14-cust-detail-d.css"), "utf8");
+    expect(详).toMatch(/\.chan-dot\.is-warn \{ background: var\(--warn-mark\); \}/);
+    expect(详).toMatch(/\.chan-dash-fun-track \{[^}]*background: var\(--funnel-track\)/);
+  });
+
+  it("穿帮 3（滚动条）：深色根声明 color-scheme: dark，滚动条拇指 / 轨道专配，thin 容器也吃 scrollbar-color", () => {
+    expect(暗文).toMatch(/:root\[data-mode="dark"\][^{]*\{\s*color-scheme: dark;/);
+    expect(暗层.get("--scrollbar-thumb")).toBeTruthy();
+    expect(暗层.get("--scrollbar-thumb")).not.toBe(根.get("--scrollbar-thumb"));
+    const 通 = fs.readFileSync(path.join(源, "app/styles/04-common.css"), "utf8");
+    expect(通).toContain('::-webkit-scrollbar-thumb {\n  background: var(--scrollbar-thumb);');
+    expect(通).toContain(':root[data-mode="dark"] * { scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track); }');
+  });
+});

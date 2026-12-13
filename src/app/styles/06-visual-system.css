@@ -14,8 +14,8 @@
 .pfun-track { display: flex; min-width: 0; }
 .pfun-bar {
   display: flex; align-items: center; min-width: 3em; height: 32px; padding: 0 var(--s3); box-sizing: border-box;
-  border-radius: var(--r-ctl); border: 1px solid var(--brand-line);
-  background: color-mix(in srgb, var(--brand) 18%, var(--panel));
+  border-radius: var(--r-ctl); border: 1px solid var(--funnel-bar-line);
+  background: var(--funnel-bar);
   /* ov.data：进页从零长出（从左往右揭开，条上的数字不被压扁），一条接一条；换本月 / 本年同一张图，宽度平滑过去 */
   animation: pfun-grow var(--t-morph) var(--ease-morph) backwards;
   animation-delay: calc(var(--stagger) * var(--pfun-i, 0));

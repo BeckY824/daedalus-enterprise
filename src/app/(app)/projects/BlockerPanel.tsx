@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { LinkPending } from "@/components/NavProgress";
-import { Button, Dropdown, Input, Modal, Select, Space, Timeline } from "antd";
+import { Button, Dropdown, Input, Modal, Select, Space, Timeline, Tooltip } from "antd";
 import { MoreOutlined } from "@ant-design/icons";
 import InlineConfirm from "@/components/InlineConfirm";
 import SaveButton from "@/components/SaveButton";
@@ -269,7 +269,7 @@ export function BlockerList({ 们, 带项目 = false, 空 = "还没有卡点", �
               <div className="bk-meta">
                 {重要 ? <span className="bk-flag is-bad">{b.type}</span> : <span>{b.type}</span>}
                 <span className="bk-sep" aria-hidden>·</span>
-                <span>{b.impact}</span>
+                <span className="bk-imp">{b.impact}</span>
                 {b.原因们.map((r) => (
                   <span key={r.id} className="bk-reason">
                     <span className="bk-sep" aria-hidden>·</span>
@@ -437,9 +437,13 @@ export function BlockerTable({ 们 }: { 们: 卡点卡[] }) {
               <tr key={b.id} data-status={状态}>
                 <td className="rbk-tbl-proj"><Link href={b.项目去 ?? `/projects/${b.projectId}`}>{b.项目}<LinkPending /></Link></td>
                 <td><span className="bk-st"><i className={`rblk-dot ${状态圆点[状态] ?? ""}`} aria-hidden />{状态}</span></td>
-                <td>
-                  {b.type === "重要卡点" ? <span className="bk-flag is-bad">{b.type}</span> : <span>{b.type}</span>}
-                  <span className="bk-sep" aria-hidden> · </span>{b.impact}
+                <td className="rbk-tbl-lvl">
+                  <Tooltip title={`${b.type} · ${b.impact}`} trigger={["hover", "focus"]}>
+                    <span className="rbk-tbl-lvl-t">
+                      {b.type === "重要卡点" ? <span className="bk-flag is-bad">{b.type}</span> : <span>{b.type}</span>}
+                      <span className="bk-sep" aria-hidden> · </span>{b.impact}
+                    </span>
+                  </Tooltip>
                 </td>
                 <td className="rbk-tbl-why" title={因 || undefined}>
                   {因 || "—"}

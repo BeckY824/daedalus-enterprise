@@ -298,7 +298,7 @@
 :root:root .rkpi-blk-sum b { font-variant-numeric: tabular-nums; color: var(--ink); }
 /* 漏斗：个数在条外右侧一列，不压条（D39 后半）；「已经结束的」在卡底（R-新13） */
 :root:root .pfun-now .pfun-row { grid-template-columns: 3em minmax(0, 1fr) 6ch 5.5em; }
-:root:root .pfun-now .pfun-bar { min-width: 6px; padding: 0; }
+:root:root .pfun-now .pfun-bar { min-width: 4px; padding: 0; border-radius: 4px; }  /* 1-一-4：极小值是 4px 宽的小圆角矩形，不被 8px 圆角压成圆点 */
 :root:root .pfun-n-out { text-align: end; }
 :root:root .pfun-foot { margin: var(--s3) 0 0; padding-top: var(--s3); border-top: 1px solid var(--line-soft); font-size: var(--fs-note); color: var(--text-muted); overflow-wrap: anywhere; }
 /* 按负责人：默认 10 行，多的藏起来（R-新12） */
