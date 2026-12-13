@@ -1,4 +1,6 @@
 /** AI 调用明细汇总的纯函数（scripts/ai-call-report.ts 用，测试直接用）：不碰数据库、不读钟 */
+import { beijingDay } from "./business-clock";
+
 export type 明细行 = { at: number | string | Date; 功能: string; detail: string | null };
 export type 汇总格 = { 次数: number; 输入: number; 输出: number; 估次数: number };
 export type 汇总 = { 合计: 汇总格; 按天: Record<string, 汇总格>; 按功能: Record<string, 汇总格>; 按模型: Record<string, 汇总格> };
@@ -9,10 +11,8 @@ const 加 = (g: 汇总格, 输入: number, 输出: number, 估: boolean) => {
 };
 const 取 = (m: Record<string, 汇总格>, k: string) => (m[k] ??= 空());
 
-/** 北京日（固定 UTC+8，不看宿主时区）：YYYY-MM-DD */
-export function 北京日(ms: number): string {
-  return new Date(ms + 8 * 3600_000).toISOString().slice(0, 10);
-}
+/** 北京日：YYYY-MM-DD */
+export const 北京日 = (ms: number): string => beijingDay(new Date(ms));
 
 export function 汇总调用明细(行们: readonly 明细行[], 起ms: number, 止ms: number): 汇总 {
   const out: 汇总 = { 合计: 空(), 按天: {}, 按功能: {}, 按模型: {} };
