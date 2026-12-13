@@ -28,20 +28,21 @@ beforeAll(async () => {
     import PlansView from '@/app/(app)/follow-ups/plans/PlansView';
     import ContactsView from '@/app/(app)/contacts/ContactsView';
     const 壳 = (x) => <ConfigProvider locale={zhCN}><App><BusinessProvider value={DEFAULT_BUSINESS} timeZone={null}>{x}</BusinessProvider></App></ConfigProvider>;
-    window.__计划 = (只能看, 嵌入) => createRoot(document.getElementById('root')).render(壳(
+    window.__plans = (只能看, 嵌入) => createRoot(document.getElementById('root')).render(壳(
       <PlansView meId="me" 公海事项锁={true} 只能看={只能看} 嵌入={嵌入} 全员={true} 预选客户={null} 直接新建={false} plans={[]} tasks={[]} done={[]} 项目下一步={[]} 进不了的客户={[]} 改不了的客户={[]} />));
-    window.__联系人 = (只能看) => createRoot(document.getElementById('root')).render(壳(
+    window.__contacts = (只能看) => createRoot(document.getElementById('root')).render(壳(
       <ContactsView rows={[]} 总数={0} keyword="" 学员们={[]} 有客户={true} 只能看={只能看} users={[{id:'a',name:'甲'}]} />));
   `, loader: "tsx", resolveDir: process.cwd() }, bundle: true, write: false, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, define: { "process.env.NODE_ENV": '"production"' }, plugins: [plugin], logLevel: "silent" });
   bundle = r.outputFiles[0].text; browser = await chromium.launch();
 }, 120_000);
 afterAll(async () => { await browser?.close(); });
 
-async function 开(画: "__计划" | "__联系人", ...参: unknown[]): Promise<{ page: Page; errors: string[] }> {
+async function 开(画: "__plans" | "__contacts", ...参: unknown[]): Promise<{ page: Page; errors: string[] }> {
   const page = await browser.newPage({ viewport: { width: 390, height: 800 } }); page.setDefaultTimeout(5000);
   const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
   await page.route("http://ent.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
   await page.goto("http://ent.test/x"); await page.addScriptTag({ content: bundle });
+  if (errors.length) throw new Error("页面脚本报错：" + errors.join(" | "));
   await page.evaluate(([n, a]) => { (window as unknown as Record<string, (...x: unknown[]) => void>)[n as string](...(a as unknown[])); }, [画, 参] as const);
   await page.getByRole("heading").first().waitFor().catch(() => page.waitForTimeout(500));
   return { page, errors };
@@ -49,31 +50,31 @@ async function 开(画: "__计划" | "__联系人", ...参: unknown[]): Promise<
 const 有字钮 = (page: Page, 字: string) => page.getByRole("button", { name: 字 }).count();
 
 it("计划页：只读不摆「新建计划」「排第一条计划」（整页）；能写的照旧都摆（手机宽 390）", async () => {
-  const 读 = await 开("__计划", true, false);
+  const 读 = await 开("__plans", true, false);
   expect(await 有字钮(读.page, "新建计划")).toBe(0);
   expect(await 有字钮(读.page, "排第一条计划")).toBe(0);
   expect(读.errors).toEqual([]); await 读.page.close();
-  const 写 = await 开("__计划", false, false);
+  const 写 = await 开("__plans", false, false);
   expect(await 有字钮(写.page, "新建计划")).toBe(1);
   expect(await 有字钮(写.page, "排第一条计划")).toBe(1);
   expect(写.errors).toEqual([]); await 写.page.close();
 });
 
 it("计划页嵌入抽屉：只读不摆「新建计划」；能写的摆", async () => {
-  const 读 = await 开("__计划", true, true);
+  const 读 = await 开("__plans", true, true);
   expect(await 有字钮(读.page, "新建计划")).toBe(0);
   await 读.page.close();
-  const 写 = await 开("__计划", false, true);
+  const 写 = await 开("__plans", false, true);
   expect(await 有字钮(写.page, "新建计划")).toBe(1);
   await 写.page.close();
 });
 
 it("联系人页：只读不摆「添加联系人」「添加第一位联系人」；能写的摆", async () => {
-  const 读 = await 开("__联系人", true);
+  const 读 = await 开("__contacts", true);
   expect(await 有字钮(读.page, "添加联系人")).toBe(0);
   expect(await 有字钮(读.page, "添加第一位联系人")).toBe(0);
   expect(读.errors).toEqual([]); await 读.page.close();
-  const 写 = await 开("__联系人", false);
+  const 写 = await 开("__contacts", false);
   expect(await 有字钮(写.page, "添加联系人")).toBe(1);
   expect(await 有字钮(写.page, "添加第一位联系人")).toBe(1);
   expect(写.errors).toEqual([]); await 写.page.close();
