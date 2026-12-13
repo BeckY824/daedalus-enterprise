@@ -17,7 +17,7 @@ import { 金额能排 } from "@/lib/enterprise/amount-sort-gate";
 const 基 = 1e12;
 let 号序 = 0;
 const 造 = (name: string, customerNo: number | null) =>
-  prisma.customer.create({ data: { name, phone: `1380000${String(1000 + 号序++)}`, createdAt: new Date(基 + 号序 * 1000), ...(customerNo === null ? {} : { customerNo }) } }).then((c) => c.id);
+  prisma.customer.create({ data: { name, phone: `1380000${String(1000 + 号序++)}`, createdAt: new Date(基 + 号序 * 1000), customerNo: customerNo ?? undefined } }).then((c) => c.id);
 
 beforeEach(async () => { await resetDb(); 号序 = 0; 级别.值 = "改"; });
 afterAll(async () => { await prisma.$disconnect(); });
