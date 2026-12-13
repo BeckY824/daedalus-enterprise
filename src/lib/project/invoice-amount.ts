@@ -23,6 +23,10 @@ export function 可开票金额(p: 可开票底子): 可开票结果 {
   return { 值: 两位(p.contractAmount - (p.brokerFee ?? 0) - (p.otherFee ?? 0)), 手改: false };
 }
 
+/** 开票%用的分母 = 可开票金额的值（手改以手改值为准）；合同金额没填 = null。结算卡、开票列表共用，不看结算状态 */
+export const 开票比分母 = (p: Partial<可开票底子>): number | null =>
+  可开票金额({ contractAmount: p.contractAmount ?? null, brokerFee: p.brokerFee ?? null, otherFee: p.otherFee ?? null, invoiceAmountOverride: p.invoiceAmountOverride ?? null }).值;
+
 /** 币种：和合同金额同币种；合同金额没填 / 没币种时落项目的币种 */
 export const 可开票币种 = (p: { contractCurrency: string | null; currency: string }): string => p.contractCurrency || p.currency;
 

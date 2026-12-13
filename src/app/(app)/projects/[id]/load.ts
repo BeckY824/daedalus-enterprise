@@ -25,6 +25,7 @@ import { 客户其他在推项目, 重复咨询原始客户 } from "@/lib/enterp
 import { 页面可选项, 预读页面字典, 页面字典, 可选名们, 已签收认法, 运输中认法, type 字典种类 } from "@/lib/enterprise/dict";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 视图中跳过 } from "@/lib/enterprise/view-as";
+import { 算AI卡入口 } from "@/lib/ai-card-entry";
 import { 清空项目钱, 项目金额遮 } from "@/lib/project/amount-mask";
 import { 创建人只读看, 能看项目, 能转让项目, 能管公海, 转让为什么不给, 能删除, 能新建和领取, 权限项目选, 是系统管理员, 只读角色, 只看的人, type 权限项目 } from "@/lib/enterprise/permissions";
 import { 项目来历 } from "@/lib/enterprise/customer-merge";
@@ -285,7 +286,7 @@ export async function 读项目详情(me: SessionUser, id: string, 选项?: { �
   const 能改 = !创建只读 && 能管项目(me, p, org);
   const 能转 = !创建只读 && 能转让项目(me, p, org);
   // 1213A：转让入口摆着的人（能管公海：销管、总管理）里转不了的（负责人是他的虚线下属 / 不在他管的线里）：按钮灰着、悬停说为什么，不等点了才报错（服务端 能转让项目 同一个判定照拦）
-  const 转让不给 = 企业版() && !创建只读 && !能转 && !p.pooledAt && !p.awaitAssignAt && !!org && 能管公海(me, org) ? 转让为什么不给(me, p.ownerId, org) : null;
+  const 转让不给 = !创建只读 && !能转 && !p.pooledAt && !p.awaitAssignAt && !!org && 能管公海(me, org) ? 转让为什么不给(me, p.ownerId, org) : null;
   // 公海里同事客户的项目：只给项目本身，客户、联系人、沟通内容领了再看（lib/project/db.ts 露客户）
   const 看得到客户 = await 页面看得到的客户([p.customerId]);
   const 露 = !创建只读 && 露客户(me, p, 看得到客户);
@@ -666,9 +667,12 @@ export async function 读项目详情(me: SessionUser, id: string, 选项?: { �
     ...(回款们 ? { 回款们 } : {}),
     删前清点: { 留痕: 留痕数, 组员: p.members.length, 沟通: p.followUps.length },
   };
+  // 复盘卡 / 战前速览入口（1213A）：这里只按数据算（企业版、创建人只读、露客户 / 露沟通、项目结没结束）；功能开关和「切换视图」由 ai-card-slot.tsx 在页面层再叠上
+  // （开关读进程缓存、过期会多一句库查询，放在这里会让客户详情一次打开的查询条数多 1）
+  const AI卡入口 = 算AI卡入口({ 企业, 复盘开: true, 速览开: true, 创建只读, 速览可看: 看得到客户.has(p.customerId) && 露资料, 露沟通, 已结束: !!p.result, 切换视图中: false });
   return {
     种: "有", customerId: p.customerId, 露, 客户入口,
-    props: { 卡点, 教练主题, p: 详情, 能改, 候选: 候选同线, 在职, 联系人们, 角色们: 角色们.map((r) => ({ id: r.id, name: r.name, active: r.active })), 类别们: 类别们.filter((c) => c.active).map((c) => ({ id: c.id, name: c.name })) },
+    props: { 卡点, 教练主题, AI卡入口, p: 详情, 能改, 候选: 候选同线, 在职, 联系人们, 角色们: 角色们.map((r) => ({ id: r.id, name: r.name, active: r.active })), 类别们: 类别们.filter((c) => c.active).map((c) => ({ id: c.id, name: c.name })) },
   };
 }
 

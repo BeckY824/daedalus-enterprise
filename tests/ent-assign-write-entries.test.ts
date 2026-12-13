@@ -5,6 +5,8 @@
  * 时间一律固定毫秒数，不依赖真实今天。
  */
 import { describe, it, expect, beforeEach, afterEach, afterAll, vi } from "vitest";
+import fs from "node:fs";
+import path from "node:path";
 
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 const 登录 = vi.hoisted(() => ({ user: null as null | { id: string; name: string; email: string; role: string; title: string; avatar: null } }));
@@ -22,7 +24,7 @@ import { 恢复 } from "@/lib/enterprise/soft-delete";
 import { 项目换客户, 撤销换客户 } from "@/lib/enterprise/project-move-customer";
 import { 执行项目合并, 撤回项目合并 } from "@/lib/enterprise/project-merge";
 import { 试跑 } from "@/lib/enterprise-import/report";
-import { 写一批 as 只写一批, 定这批业务线 } from "@/lib/enterprise-import/apply";
+import { 写一批 as 只写一批, 定这批业务线, 分配方式被锁 } from "@/lib/enterprise-import/apply";
 import { 撤回一批, 恢复一批 } from "@/lib/enterprise-import/revert";
 import { 导入分配方式已锁话 } from "@/lib/enterprise/assign-lock";
 import { 收集后重算, 项目变了, 还原客户分配, 编码还原 } from "@/lib/enterprise/assign-write";
@@ -230,6 +232,50 @@ describe("导入", () => {
     expect(导入分配方式已锁话).toBe("分配方式已锁定，没有改");
   });
 
+  it("M2 改名：「公海捞取」在设置里改成展会项目后，现名的客户再导入不盖、撤回也不盖回旧值", async () => {
+    await raw.entDictItem.upsert({ where: { id: "dict-assign-2" }, create: { id: "dict-assign-2", kind: "assign", name: "展会项目", sort: 2, active: true }, update: { name: "展会项目" } });
+    const 头 = ["记录ID", "客户名称", "手机号码", "客户负责人", "分配方式"];
+    const 行 = (方式: string) => 表("客户.xlsx", "customer", 头, [["C1", "改名客户甲", "13800000061", "张伟", 方式], ["C2", "改名客户乙", "13800000062", "张伟", 方式]]);
+    await 导([行("指定分配")]);
+    const id = async (n: string) => (await raw.customer.findFirstOrThrow({ where: { name: n } })).id;
+    await raw.customer.update({ where: { id: await id("改名客户甲") }, data: { assignWay: "展会项目" } }); // 改名后新领的，没标记
+    await raw.customer.update({ where: { id: await id("改名客户乙") }, data: { assignWay: "公海捞取" } }); // 改名前领的，存着原名
+    const 批 = await 导([行("暂不分配")]);
+    expect(await 按名("改名客户甲")).toBe("展会项目");
+    expect(await 按名("改名客户乙")).toBe("公海捞取");
+    await 撤回一批(批, 我);
+    expect(await 按名("改名客户甲")).toBe("展会项目");
+    expect(await 按名("改名客户乙")).toBe("公海捞取");
+  });
+
+  it("M2 改名后原名被别的项占了：存着原名的客户不再算锁，现名 / 个人自持 / 人工锁定仍锁；同一事务字典只读一次（撤回「一致吗」复用这份缓存、不再自己读字典）", async () => {
+    await raw.entDictItem.upsert({ where: { id: "dict-assign-2" }, create: { id: "dict-assign-2", kind: "assign", name: "展会项目", sort: 2, active: true }, update: { name: "展会项目" } });
+    await raw.entDictItem.create({ data: { id: "occupy-item", kind: "assign", name: "公海捞取", sort: 9, active: true } }); // 设置里又新加了一项叫「公海捞取」
+    const 头 = ["记录ID", "客户名称", "手机号码", "客户负责人", "分配方式"];
+    await 导([表("客户.xlsx", "customer", 头, [["C1", "占名客户甲", "13800000071", "张伟", "指定分配"], ["C2", "占名客户乙", "13800000072", "张伟", "指定分配"]])]);
+    const 甲 = (await raw.customer.findFirstOrThrow({ where: { name: "占名客户甲" } })).id;
+    const 乙 = (await raw.customer.findFirstOrThrow({ where: { name: "占名客户乙" } })).id;
+    await raw.customer.update({ where: { id: 乙 }, data: { assignLock: "人工锁定" } });
+    const 数: Record<string, number> = {};
+    const 计 = (表: object) => new Proxy(表, { get: (t, m) => (typeof (t as never)[m] === "function" ? (...a: never[]) => { 数[String(m)] = (数[String(m)] ?? 0) + 1; return ((t as never)[m] as (...x: never[]) => unknown)(...a); } : (t as never)[m]) });
+    const 结 = await raw.$transaction(async (tx) => {
+      const t = { customer: tx.customer, entDictItem: 计(tx.entDictItem) } as unknown as typeof tx;
+      return [
+        await 分配方式被锁(t, 甲, "公海捞取"), // 原名被别的项占了：不再认
+        await 分配方式被锁(t, 甲, "展会项目"), // 现名：锁
+        await 分配方式被锁(t, 甲, "个人自持"), // 没改名的另一类：锁
+        await 分配方式被锁(t, 甲, "指定分配"),
+        await 分配方式被锁(t, 乙, "指定分配"), // 人工锁定标记：锁
+        await 分配方式被锁(t, 甲, ""),
+      ];
+    });
+    expect(结).toEqual([false, true, true, false, true, false]);
+    expect(数.findMany).toBe(1); // 同一个事务里整趟只读一次字典
+    const 源 = fs.readFileSync(path.join(__dirname, "../src/lib/enterprise-import/revert.ts"), "utf8");
+    expect(源).toContain("锁定名们(tx)");
+    expect(源).not.toContain("读锁定名表");
+  });
+
   it("审后修 1：遇锁没写的不记进导入记录，同一行别的格照样撤得回；撤回再恢复不盖锁定的值", async () => {
     const 头 = ["记录ID", "客户名称", "手机号码", "客户负责人", "分配方式", "备注"];
     const 行 = (方式: string, 备注: string) => 表("客户.xlsx", "customer", 头, [["C1", "锁行客户甲", "13800000041", "张伟", 方式, 备注], ["C2", "锁行客户乙", "13800000042", "张伟", 方式, 备注]]);
@@ -284,7 +330,7 @@ describe("量级：5,000 位客户各一个项目，一趟收集后重算", () =
     const 计 = (名: string, t: object) => new Proxy(t, { get: (o, m) => (typeof (o as never)[m] === "function" ? (...a: never[]) => { 数[`${名}.${String(m)}`] = (数[`${名}.${String(m)}`] ?? 0) + 1; return ((o as never)[m] as (...x: never[]) => unknown)(...a); } : (o as never)[m]) });
     const 开始 = process.hrtime.bigint();
     await prisma.$transaction(async (tx) => {
-      const 包 = { customer: 计("customer", tx.customer), project: 计("project", tx.project) } as unknown as typeof tx;
+      const 包 = { customer: 计("customer", tx.customer), project: 计("project", tx.project), entDictItem: 计("entDictItem", tx.entDictItem) } as unknown as typeof tx;
       await 收集后重算(包, async () => { await 项目变了(包, ids); });
     }, { timeout: 120_000 });
     const 毫秒 = Number(process.hrtime.bigint() - 开始) / 1e6;
