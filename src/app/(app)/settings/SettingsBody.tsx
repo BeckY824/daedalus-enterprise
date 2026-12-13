@@ -95,35 +95,65 @@ export default async function SettingsBody() {
    * 机器那一栏：托管版里用这个账号登录过桌面端的机器。
    * 自部署版拿到的是 null，界面上那一栏整个不出现（见 actions.ts 的 我的控制面账号）。
    */
-  const [llm, business, aiUsage, 机器] = await Promise.all([
-    describeLlmConfig(), getBusiness(), aiUsageThisMonth(), 我的机器(),
+  /*
+    1214A-03：下面这些取数互不依赖、也不依赖「谁能看什么」的判断（组织块、成员行等原来就是人人都取），一起发出去，不再一句等一句。
+    凡要先过权限判断才取的（操作日志、导出记录、项目设置、企业选项、必填拦截记录），仍排在 范围 / 可进 / 日志范围 算出来之后（见下面第二批）。
+  */
+  const [[llm, business, aiUsage, 机器], users, 无效数们, [项目数, 待认领们], 成员行, 权限org, org结果] = await Promise.all([
+    Promise.all([describeLlmConfig(), getBusiness(), aiUsageThisMonth(), 我的机器()]),
+    prisma.user.findMany({
+      // 占位账号（lib/pool.ts）不是成员：不进团队成员表，也就不会被人点「启用」
+      where: { email: { not: 无负责人占位邮箱 }, ...非历史创建人账号 },
+      orderBy: { createdAt: "asc" },
+      include: {
+        // 客户数不算公海里的、回收站里的（11-04：公海里的负责人是原负责人，不是他手上的）
+        _count: { select: { salesCustomers: { where: { pool: { is: null }, deletedAt: null } }, followUps: { where: 成员表有效沟通 } } },
+      },
+    }),
+    // 成员列表「跟进数」分列（P-沟通-16）：上面数的是有效沟通，无效的（不算有效沟通的标记）按人另数
+    企业版()
+      ? prisma.followUp.groupBy({ by: ["ownerId"], where: { ...沟通没删, ...只算无效 }, _count: { _all: true } })
+          .then((rows) => new Map(rows.map((g) => [g.ownerId, g._count._all])))
+      : null,
+    // 企业版只用项目（10-27 用户「改成项目数」）：「商机数」换成在跟的项目数（没结局、不在公海——公海里的 ownerId 是放回的人），
+    // 按三阶段分开数；别的版本照旧数老商机（lib/project/member-count.ts）
+    (async () => {
+      const 项目数 = (await 企业版只用项目())
+        // 11-30（E-564）：照原口径（没结局、不在公海，三阶段含订单，弹层按阶段分）减掉仅记录用的和待认领，待认领单列一格（各人待认领数）。
+        // 不用 算持有：它把订单阶段、待分配排掉了，弹层订单永远 0，和数据页按人对不上
+        ? await prisma.project.groupBy({ by: ["ownerId", "phase"], where: 成员表项目数条件(), _count: { _all: true } })
+        : null;
+      return [项目数, 项目数 ? await 各人待认领数() : null] as const;
+    })(),
+    // 企业版「团队成员」的角色列摆业务角色（10-28 用户：「看所有人的角色都是销售？这个不应该吧」）。
+    // 停用的人也要有，所以直接读 EntMember，不走只含在职的 读组织()。没设过的就是空——不按账号角色推（11-01：没设业务角色 = 没权限，界面上也别装作有）
+    企业版() ? prisma.entMember.findMany({ select: { userId: true, bizRole: true, noSettings: true, line: true } }) : null,
+    // 进设置页 / 改后台设置（11-01 #9）：企业版只认业务角色——系统管理员，勾了「不管设置」的不行；
+    // 别的版本照旧账号 ADMIN。和服务端 settings/actions.ts 能改设置、org-actions.ts 能改的人 同一套
+    企业版() ? 权限组织() : null,
+    // 组织架构那一栏的底数据（原来就不看身份、人人都取）
+    企业版()
+      ? Promise.all([
+          读组织(),
+          Promise.all(规则名们.map(async (n) => [n, await 规则开着(n)] as const)).then((xs) => Object.fromEntries(xs) as Record<(typeof 规则名们)[number], boolean>),
+          getSetting<unknown>(字段权限key).then(规整字段配置),
+          // 「线索分配」规则关着时是 null，那一块不出现
+          本月分配情况(),
+          读改权限(),
+          // 规则里的「不设配额」选项：规则关着是 null
+          读不设配额(),
+          // 市场部门（10-31）：null = 没设，按名字带「市场」的部门认
+          getSetting<unknown>(市场部门key).then(规整市场部门),
+          // 逐人设的市场成员（11-01）
+          getSetting<unknown>(市场成员key).then(规整市场部门),
+          // 回收次数上限设置块（E-926）：系统管理员可改、市场管理只读
+          // 不依赖规则「线索分配和配额」：规则关着暂停照样生效
+          读回收暂停区(),
+        ])
+      : null,
   ]);
+  const [org, 开关, 字段权限, 线索分配, 改权限, 不设配额, 市场部门, 市场单设, 回收区] = org结果 ?? [null, null, null, null, null, null, null, null, null];
 
-  const users = await prisma.user.findMany({
-    // 占位账号（lib/pool.ts）不是成员：不进团队成员表，也就不会被人点「启用」
-    where: { email: { not: 无负责人占位邮箱 }, ...非历史创建人账号 },
-    orderBy: { createdAt: "asc" },
-    include: {
-      // 客户数不算公海里的、回收站里的（11-04：公海里的负责人是原负责人，不是他手上的）
-      _count: { select: { salesCustomers: { where: { pool: { is: null }, deletedAt: null } }, followUps: { where: 成员表有效沟通 } } },
-    },
-  });
-  const 飞书开着 = 企业版() && ((await 飞书登录凭据()) !== null || users.some((u) => !!u.feishuOpenId));
-  // 成员列表「跟进数」分列（P-沟通-16）：上面数的是有效沟通，无效的（不算有效沟通的标记）按人另数
-  const 无效数们 = 企业版()
-    ? new Map((await prisma.followUp.groupBy({ by: ["ownerId"], where: { ...沟通没删, ...只算无效 }, _count: { _all: true } })).map((g) => [g.ownerId, g._count._all]))
-    : null;
-  // 企业版只用项目（10-27 用户「改成项目数」）：「商机数」换成在跟的项目数（没结局、不在公海——公海里的 ownerId 是放回的人），
-  // 按三阶段分开数；别的版本照旧数老商机（lib/project/member-count.ts）
-  const 项目数 = (await 企业版只用项目())
-    // 11-30（E-564）：照原口径（没结局、不在公海，三阶段含订单，弹层按阶段分）减掉仅记录用的和待认领，待认领单列一格（各人待认领数）。
-    // 不用 算持有：它把订单阶段、待分配排掉了，弹层订单永远 0，和数据页按人对不上
-    ? await prisma.project.groupBy({ by: ["ownerId", "phase"], where: 成员表项目数条件(), _count: { _all: true } })
-    : null;
-  const 待认领们 = 项目数 ? await 各人待认领数() : null;
-  // 企业版「团队成员」的角色列摆业务角色（10-28 用户：「看所有人的角色都是销售？这个不应该吧」）。
-  // 停用的人也要有，所以直接读 EntMember，不走只含在职的 读组织()。没设过的就是空——不按账号角色推（11-01：没设业务角色 = 没权限，界面上也别装作有）
-  const 成员行 = 企业版() ? await prisma.entMember.findMany({ select: { userId: true, bizRole: true, noSettings: true, line: true } }) : null;
   const 业务角色of = 成员行
     ? ((存) => (u: { id: string }) => 存.get(u.id) ?? [])(new Map(成员行.map((m) => [m.userId, 拆角色(m.bizRole)])))
     : null;
@@ -133,7 +163,6 @@ export default async function SettingsBody() {
 
   // 进设置页 / 改后台设置（11-01 #9）：企业版只认业务角色——系统管理员，勾了「不管设置」的不行；
   // 别的版本照旧账号 ADMIN。和服务端 settings/actions.ts 能改设置、org-actions.ts 能改的人 同一套
-  const 权限org = 企业版() ? await 权限组织() : null;
   /*
     按登录身份（P-界面-46，lib/enterprise/settings-scope.ts）：系统管理员全看全改；别人（含只读管理员、条线总管理）只个人几项
     （加自己能改的，比如给下属设线索配额），P-全局-02 不放宽。原来「只读 = 可进 && !可改」而 可进 和 可改 是同一个判断，只读恒为 false（PR10b ④）：
@@ -149,12 +178,12 @@ export default async function SettingsBody() {
   */
   const 日志范围 = 企业版() ? 日志范围of(me, 权限org, 可进) : { 全部: true as const };
   const 销管看日志 = 企业版() && 只个人 && !!日志范围;
-  const logs = await 读操作日志(日志范围, me.id);
-  const 拦截记录 = 销管看日志 ? await 读必填拦截记录(日志范围) : null;
+  const logs读 = 读操作日志(日志范围, me.id);
+  const 拦截记录读 = 销管看日志 ? 读必填拦截记录(日志范围) : null;
 
   // 项目模式（团队版 1a）开着才多一栏：组员角色字典、异常类别字典
-  const 项目设置底 = business.projectMode && !只个人
-    ? await Promise.all([
+  const 项目设置底读 = business.projectMode && !只个人
+    ? Promise.all([
         角色字典(),
         prisma.projectMember.groupBy({ by: ["roleId"], _count: { _all: true } }),
         异常类别字典(),
@@ -190,27 +219,15 @@ export default async function SettingsBody() {
     : null;
 
   // 导出记录（11-03）：只给系统管理员；单独取，不让「最近 200 条」操作日志把导出挤没了
-  const 导出日志 = 可进 ? await prisma.auditLog.findMany({ where: { action: "export" }, orderBy: { at: "desc" }, take: 200 }) : null;
+  const 导出日志读 = 可进 ? prisma.auditLog.findMany({ where: { action: "export" }, orderBy: { at: "desc" }, take: 200 }) : null;
   // 企业版才多一栏「组织架构」：部门树、每个人的部门 / 角色 / 业务线 / 上级。老板和总管理员能改（字段权限、谁能改按「后台设置谁能改」）
-  const [org, 开关, 字段权限, 线索分配, 改权限, 不设配额, 市场部门, 市场单设, 回收区] = 企业版()
-    ? await Promise.all([
-        读组织(),
-        Promise.all(规则名们.map(async (n) => [n, await 规则开着(n)] as const)).then((xs) => Object.fromEntries(xs) as Record<(typeof 规则名们)[number], boolean>),
-        getSetting<unknown>(字段权限key).then(规整字段配置),
-        // 「线索分配」规则关着时是 null，那一块不出现
-        本月分配情况(),
-        读改权限(),
-        // 规则里的「不设配额」选项：规则关着是 null
-        读不设配额(),
-        // 市场部门（10-31）：null = 没设，按名字带「市场」的部门认
-        getSetting<unknown>(市场部门key).then(规整市场部门),
-        // 逐人设的市场成员（11-01）
-        getSetting<unknown>(市场成员key).then(规整市场部门),
-        // 回收次数上限设置块（E-926）：系统管理员可改、市场管理只读
-        // 不依赖规则「线索分配和配额」：规则关着暂停照样生效
-        读回收暂停区(),
-      ])
-    : [null, null, null, null, null, null, null, null, null];
+  // E-1026：企业选项卡归「业务配置」栏，不再依赖项目模式开关，单独读（能进设置的人；不是企业版 全部企业字典 返回 null）
+  const 企业选项读 = !只个人 ? 全部企业字典() : null;
+  // 第二批（1214A-03）：上面几样都是过了权限判断才发的，互相不依赖，一起等；飞书登录凭据只在企业版读
+  const [logs, 拦截记录, 项目设置底, 导出日志, 企业选项, 飞书开着] = await Promise.all([
+    logs读, 拦截记录读, 项目设置底读, 导出日志读, 企业选项读,
+    企业版() ? 飞书登录凭据().then((c) => c !== null || users.some((u) => !!u.feishuOpenId)) : false,
+  ]);
   const 回收上限 = 回收区?.设置 ?? null;
   // 规则关着（线索分配 = null）时没有成员表，被暂停的人单独给
   const 规则关着的暂停们 = 线索分配 === null && 回收区 ? 回收区.暂停们 : null;
@@ -238,8 +255,6 @@ export default async function SettingsBody() {
   };
   // 企业版选项字典（分配方式、回收原因……）也放在项目模式这一栏。分配 / 回收 / 转让 / 判无效的记录里存的是当时的叫法（文字），
   // 改名、停用、删都不动旧记录，所以用的人记 0
-  // E-1026：企业选项卡归「业务配置」栏，不再依赖项目模式开关，单独读（能进设置的人；不是企业版 全部企业字典 返回 null）
-  const 企业选项 = !只个人 ? await 全部企业字典() : null;
   const 企业选项块 = 企业选项
     ? {
         各类: Object.fromEntries(Object.entries(企业选项).map(([k, xs]) => [k, xs.map((x) => ({ id: x.id, name: x.name, active: x.active, 用的人: 0, ...(是状态类(k) && 系统用项[k][项值(k, x)] ? { 系统用: 系统用项[k][项值(k, x)] } : {}) }))])),
@@ -254,16 +269,19 @@ export default async function SettingsBody() {
     时限节点: org && 改权限 ? 能改时限的节点(org, me, 改权限) : undefined,
     按人提成: 项目设置底.提成比例 && org ? await 按人提成数据(org) : null,
   };
-  const 起算时刻 = 企业版() && org && !只个人 ? await 读起算时刻() : undefined;
-  // 「历史数据起算日期」「生效时刻」（E-572）：只读两个 Setting，北京时间显示
-  const 历史起算 = org ? await 读历史起算显示() : null;
-  // 四个单键开关（原「开关总览」里的入口，12-09 补回组织架构栏）：只给能改后台设置的系统管理员
-  const 粘贴现 = org && 可改 ? await 粘贴开关现值() : null;
+  // 这四样互不依赖，一起取（各自的条件不变）
+  const [起算时刻, 历史起算, 粘贴现, 统计起算] = await Promise.all([
+    企业版() && org && !只个人 ? 读起算时刻() : undefined,
+    // 「历史数据起算日期」「生效时刻」（E-572）：只读两个 Setting，北京时间显示
+    org ? 读历史起算显示() : null,
+    // 四个单键开关（原「开关总览」里的入口，12-09 补回组织架构栏）：只给能改后台设置的系统管理员
+    org && 可改 ? 粘贴开关现值() : null,
+    org ? 读统计起算日() : undefined,
+  ]);
   const 功能开关 = org && 可改 && 粘贴现
     ? { market_judge: await 市场判定开着(), scan_detect: await 扫库检测开着(), repeat_sleep_assign: await 重复咨询沉睡开着(), pending_claim_remind: await 待认领提醒开着(), pool_by_line: await 公海按线开着(), create_roles: await 新建限角色开着(), coach_scope: (await getSetting<boolean>(教练范围开关key)) === true, ...粘贴现.值 }
     : null;
   const 教练范围名单值 = 功能开关 ? Object.fromEntries(解教练范围名单(JSON.stringify(await getSetting<unknown>(教练范围名单key)))) : undefined;
-  const 统计起算 = org ? await 读统计起算日() : undefined;
   const 开票原文 = org && 开关 && 字段权限 && 改权限 && !只个人 ? 名单原文ids((await prisma.setting.findUnique({ where: { key: 可标已开票键 }, select: { value: true } }))?.value) : [];
   const 组织架构: 组织架构 | null = org && 开关 && 字段权限 && 改权限 && !只个人
     ? (() => {

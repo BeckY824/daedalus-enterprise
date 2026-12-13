@@ -869,6 +869,8 @@ model AuditLog {
   @@index([at])
   @@index([entity, entityId])
   @@index([userId])
+  /// 按动作 + 时间查（导出记录、本月 AI 用量）：1214A-03
+  @@index([action, at])
 }
 
 /// 系统设置（键值）。AI 接入、业务术语等在界面里改的配置都放这里，
