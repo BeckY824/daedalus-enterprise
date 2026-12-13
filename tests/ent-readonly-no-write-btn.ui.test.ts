@@ -41,6 +41,7 @@ async function 开(画: "__plans" | "__contacts", ...参: unknown[]): Promise<{ 
   const page = await browser.newPage({ viewport: { width: 390, height: 800 } }); page.setDefaultTimeout(5000);
   const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
   await page.route("http://ent.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
+  await page.addInitScript("window.process={env:{}}");
   await page.goto("http://ent.test/x"); await page.addScriptTag({ content: bundle });
   if (errors.length) throw new Error("页面脚本报错：" + errors.join(" | "));
   await page.evaluate(([n, a]) => { (window as unknown as Record<string, (...x: unknown[]) => void>)[n as string](...(a as unknown[])); }, [画, 参] as const);
