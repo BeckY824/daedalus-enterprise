@@ -202,7 +202,7 @@
       "src/lib/enterprise/coach-scope-notice.ts": "cf1f95c4861326ff",
       "src/lib/enterprise/coach-scope-stats.ts": "9da7b6e18f59f87f",
       "src/lib/enterprise/coach-scope.ts": "819915f47d681c44",
-      "src/lib/enterprise/coach-topic-db.ts": "39f356d6c4cbe8cc",
+      "src/lib/enterprise/coach-topic-db.ts": "ac385595c68bb8d5",
       "src/lib/enterprise/coach-topic.ts": "c0a301307a2a678b",
       "src/lib/enterprise/contact-guard.ts": "52e6a08e99b38ccd",
       "src/lib/enterprise/copy-hint.ts": "77330e4f221a3c3c",

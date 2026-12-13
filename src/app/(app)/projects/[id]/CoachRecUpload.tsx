@@ -498,7 +498,7 @@ export function CoachRecDrafts({ projectId, 项目名, 草稿们, 可提交 = fa
       ))}
       {错 && <div role="alert" className="cd-task-err">{错}</div>}
       {续 && <CoachRecUploadModal projectId={projectId} 项目名={项目名} 续={续} 可提交={可提交} 关={() => set续(null)} />}
-      {补 && <HoldToTalkPanel projectId={projectId} 项目名={项目名} 续={补} 关={() => { set补(null); router.refresh(); }} />}
+      {补 && <HoldToTalkPanel projectId={projectId} 项目名={项目名} 续={补} 关={() => { set补(null); router.refresh(); }} 账号={账号} />}
       {确认 && <CoachRecConfirm 录={确认} 数据={数据} 可整理={可提交} 关={() => set确认(null)} />}
     </div>
   );
