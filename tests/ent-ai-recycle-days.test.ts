@@ -23,8 +23,8 @@ import { 三态标们 } from "@/lib/enterprise/tri-state-list";
 import { 加天, 三态扫过键 } from "@/lib/enterprise/tri-state";
 import { 默认组织规则, 默认三态规则 } from "@/lib/project/org-rules";
 import { 生效组织规则 } from "@/lib/project/org-rules-store";
-import { beijingDay } from "@/lib/business-clock";
-import { 北京时刻 } from "./helpers/beijing-date";
+import { beijingDay, businessValueOf } from "@/lib/business-clock";
+import { 回收匹配们, 回收收尾 } from "@/lib/agent/recycle-answer";
 
 type 人 = { id: string; name: string };
 const 角色们 = ["销售", "销售管理", "条线总管理", "渠道运营", "教练", "只读管理员"] as const;
@@ -32,7 +32,9 @@ const 人们 = {} as Record<string, 人>;
 const 客户id: Record<string, string> = {};
 let 序 = 0;
 // 固定时钟：只假 Date，时刻由「北京时刻」按数字毫秒造（不依赖真实今天）
-const 今天时刻 = () => 北京时刻("2000-01-01 10:00");
+// 固定毫秒数（不是日历字面量）：UTC 02 点 = 北京 10 点；「今天」一律从它算出来
+const 固定毫秒 = 946_692_000_000;
+const 今天时刻 = () => new Date(固定毫秒);
 let 今天: string;
 
 async function 造人(email: string, name: string, role = "SALES"): Promise<人> {
@@ -47,9 +49,9 @@ async function 客户(name: string, 主: string, 钟?: { state: "沉睡" | "待�
   else if (钟) await prisma.entCustomerClock.create({ data: { customerId: c.id, state: 钟.state, enteredDay: 加天(今天, -20), blocked: !!钟.blocked, poolDueDay: 钟.剩余 === undefined ? null : 加天(今天, 钟.剩余) } });
   return c.id;
 }
-const 跑 = (args: Record<string, unknown>, me: 人) =>
+const 跑 = (args: Record<string, unknown>, me: 人, 页面?: string) =>
   以谁的身份(me.id, () =>
-    TOOLS.find((t) => t.name === "search_customers")!.run(args, { userId: me.id, userName: me.name, b: { ...DEFAULT_BUSINESS, projectMode: true }, recordOffset: 0, proposals: [] } as never),
+    TOOLS.find((t) => t.name === "search_customers")!.run(args, { userId: me.id, userName: me.name, b: { ...DEFAULT_BUSINESS, projectMode: true }, recordOffset: 0, proposals: [], ...(页面 ? { 页面 } : {}) } as never),
   );
 type 行 = { id: string; name: string; 归属: string; phone?: string; 回收?: { 状态: string; 回收日: string | null; 剩余天数: number | null; 说明: string } };
 const 名单 = (r: { data?: unknown }) => ((r.data as { customers?: 行[] }).customers ?? []);
@@ -161,7 +163,8 @@ describe("search_customers · N 天内回公海", () => {
   });
 
   it("北京日历日：同一时刻换成北京凌晨前一刻（UTC 还是前一天），回收日仍按北京日算", async () => {
-    vi.setSystemTime(北京时刻("2000-01-01 00:30"));
+    // 北京今天零点后 30 分钟（businessValueOf = 北京某日零点的毫秒数）
+    vi.setSystemTime(new Date(businessValueOf(今天) + 30 * 60_000));
     const 今 = beijingDay(new Date());
     const r = await 跑({ recycleWithinDays: 3 }, 人们.乙);
     // 钟上存的是 今天(10:00 那天) + n：同一北京日，所以和上面一样
@@ -192,4 +195,79 @@ describe("六种角色：行数和客户列表筛出来的一致，遮号规则�
       }
     });
   }
+});
+
+describe("补审11：截断说明、公海页、无效客户、null 条件", () => {
+  const 造钟 = (customerId: string, 剩余: number) => prisma.entCustomerClock.create({ data: { customerId, state: "待回收", enteredDay: 加天(今天, -20), poolDueDay: 加天(今天, 剩余) } });
+
+  it("候选超过上限（上限注入 2）：按到期先后取、说明截断；说明和口径都排在 customers 前面，进模型的前 12000 字里先看到", async () => {
+    const 乙 = 人们.乙;
+    const 全部 = await 回收匹配们({ salesOwnerId: 乙.id }, null, 今天, 2);
+    expect(全部).toMatchObject({ 开: true, 截断: true, 上限: 2 });
+    // 乙名下待回收 4 位（0 / 1 / 3 / 4 天）：取到期最早的 2 位
+    expect(全部.匹配.map((m) => m.剩余天数)).toEqual([0, 1]);
+    const 够 = await 回收匹配们({ salesOwnerId: 乙.id }, null, 今天, 4);
+    expect(够.截断).toBe(false);
+    const data: Record<string, unknown> = { total: 2, shown: 0, customers: [] };
+    const 话 = await 回收收尾(data, [], true, 全部, null, 今天);
+    const 键 = Object.keys(data);
+    expect(键.indexOf("回收已截断")).toBeGreaterThan(-1);
+    expect(键.indexOf("回收已截断")).toBeLessThan(键.indexOf("customers"));
+    expect(键.indexOf("回收口径")).toBeLessThan(键.indexOf("customers"));
+    expect(String(data.回收已截断)).toContain("至少");
+    expect(String(data.回收已截断)).toContain("不一定");
+    expect(话).toContain("只核了到期靠前的 2 位");
+    // 没截断：不出现这一栏
+    const 另: Record<string, unknown> = { customers: [] };
+    await 回收收尾(另, [], true, 够, null, 今天);
+    expect(Object.keys(另)).not.toContain("回收已截断");
+  });
+
+  it("问回收时整个 data 里 回收口径 先于 customers", async () => {
+    const r = await 跑({ recycleWithinDays: 3 }, 人们.乙);
+    const 键 = Object.keys(r.data as object);
+    expect(键.indexOf("回收口径")).toBeGreaterThan(-1);
+    expect(键.indexOf("回收口径")).toBeLessThan(键.indexOf("customers"));
+  });
+
+  it("公海页问回收没明说范围：按我负责的（不查公海），页面上的筛选不带；明说 scope=pool 才查公海", async () => {
+    const r = await 跑({ recycleWithinDays: 3 }, 人们.乙, "公海");
+    expect(名字(r)).toEqual(["乙到期", "乙一天", "乙三天"]);
+    expect((r.data as { 范围: string }).范围).toBe("我负责的");
+    const 池 = await 跑({ recycleWithinDays: 3, scope: "pool" }, 人们.乙, "公海");
+    expect((池.data as { total: number }).total).toBe(0);
+    // 不问回收时公海页照旧默认查公海
+    expect((await 跑({ query: "乙" }, 人们.乙, "公海").then((x) => (x.data as { 范围: string }).范围))).toBe("公海");
+  });
+
+  it("手动放回公海、钟还写着待回收的客户：不算进回收总数（和行上「已在公海」一致）", async () => {
+    const id = await 客户("乙放回", 人们.乙.id, undefined, true);
+    await 造钟(id, 1);
+    const 匹配 = await 回收匹配们({}, 3, 今天);
+    expect(匹配.匹配.map((m) => m.id)).not.toContain(id);
+    const r = await 跑({ recycleWithinDays: 3 }, 人们.乙);
+    expect(名字(r)).not.toContain("乙放回");
+    expect((r.data as { total: number }).total).toBe(3);
+  });
+
+  it("无效客户没有钟：回收一栏写「无效客户」，不说正常跟进", async () => {
+    const id = await 客户("乙无效", 人们.乙.id);
+    await prisma.customer.update({ where: { id }, data: { poolInvalidAt: 今天时刻() } });
+    const r = await 跑({ query: "乙无效", scope: "team" }, 人们.总);
+    expect(名单(r)[0]?.回收).toMatchObject({ 状态: "无效客户", 回收日: null, 剩余天数: null });
+    expect(名单(r)[0]?.回收?.说明).not.toContain("正常");
+  });
+
+  it("recycleWithinDays 传 null / 空串 = 没给条件：不会绕过去列全部", async () => {
+    for (const v of [null, ""]) {
+      const r = await 跑({ recycleWithinDays: v }, 人们.乙);
+      expect(JSON.stringify(r.data)).toContain("至少给一个");
+    }
+  });
+
+  it("0 天的说法：已到天数、等提醒发够就进，不写「今天就进」", () => {
+    const t = TOOLS.find((x) => x.name === "search_customers")!;
+    expect(JSON.stringify(t)).not.toContain("今天就进");
+    expect(JSON.stringify(t)).toContain("等提醒发够就进");
+  });
 });
