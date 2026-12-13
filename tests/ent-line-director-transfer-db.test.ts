@@ -20,7 +20,7 @@ vi.mock("@/lib/contract-owner", async (原) => {
   return { ...m, 钉住老签约: async () => { const f = 缝.插; 缝.插 = null; if (f) await f(); return m.钉住老签约(); } };
 });
 
-import { prisma } from "@/lib/prisma";
+import { prisma, defaultClient as raw } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 规则 } from "@/lib/enterprise/rules";
@@ -157,7 +157,7 @@ describe("1213A-small4 审后修 1：条线总管理改项目只在「本线、�
 
 describe("1213A-small4 审后修 2：接待分配写在事务里再核一次负责人没变；混批只放开本线非下属那几位", () => {
   it("判权限之后、写库之前客户被别人转走：整批拒，提示刷新重来，谁都没动", async () => {
-    缝.插 = async () => { await prisma.customer.update({ where: { id: 客户号.同线 }, data: { salesOwnerId: ID.外无关 } }); };
+    缝.插 = async () => { await raw.customer.update({ where: { id: 客户号.同线 }, data: { salesOwnerId: ID.外无关 } }); };
     try {
       const r = await 以条线总(() => assignSalesOwner([客户号.下属, 客户号.同线], ID.接手, null, undefined, { 说明: "测试原因" }));
       expect(缝.插, "缝里的那一手执行过（执行后清空）").toBeNull();
