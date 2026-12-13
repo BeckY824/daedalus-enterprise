@@ -282,8 +282,9 @@ describe("3 权重从次月生效", () => {
     清能力缓存();
     expect((await 设公司(现在, 新套)).ok).toBe(true); // 还没打开过：直接生效
     expect((await 读打分设置(当("老板"), 现在))!).toMatchObject({ 待权重: null, 开过: false });
-    expect((await 看("老板", "甲") ?? { 套: { 权重: 新套 } }).套.权重).toEqual(新套);
     expect((await 设打分开关(当("老板"), true, 现在)).ok).toBe(true);
+    expect((await 读打分设置(当("老板"), 现在))!.存档.公司).toEqual(新套); // 打开当月就用新的
+    expect((await 看("老板", "甲"))!.套.权重).toEqual(新套);
     expect((await 设公司(现在, 再套)).ok).toBe(true); // 打开过了：次月起
     expect((await 读打分设置(当("老板"), 现在))!).toMatchObject({ 开过: true, 待权重: { 起: 次月 } });
     expect((await 设打分开关(当("老板"), false, 现在)).ok).toBe(true);

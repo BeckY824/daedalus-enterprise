@@ -373,6 +373,10 @@ export async function 读能力矩阵(me: { id: string; role?: string | null; na
   const 分们0 = await 读月分们(月, 范围.map((x) => x.id));
   // 只列要被打分的人（角色里含「销售」）；后来去掉销售的，这个月有分的照列（旧月照看，只是不能再打）
   const 人们 = 范围.filter((x) => 能被打分(org, x.id) || (分们0.get(x.id)?.length ?? 0) > 0);
+  // 后来角色里去掉「销售」、已经不在「我带的人」里的：我打过的 / 自己的分这个月还在就照列（旧月照看），只是不能再打（能给他打 会拒）
+  for (const r of await prisma.entSkillScore.findMany({ where: { month: 月, OR: [{ raterId: me.id }, { subjectId: me.id }] }, select: { subjectId: true } })) {
+    if (!人们.some((x) => x.id === r.subjectId) && org.成员.has(r.subjectId)) 人们.push({ id: r.subjectId, 来源: r.subjectId === me.id ? "本人" : "直属" });
+  }
   if (参.自评 && !人们.some((x) => x.id === me.id) && 能被打分(org, me.id)) 人们.push({ id: me.id, 来源: "本人" });
   const 分们 = new Map(分们0);
   if (!分们.has(me.id) && 人们.some((x) => x.id === me.id)) for (const [k, v] of await 读月分们(月, [me.id])) 分们.set(k, v);
