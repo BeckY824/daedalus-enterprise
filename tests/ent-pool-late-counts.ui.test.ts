@@ -134,7 +134,8 @@ it("换池 / 换入池方式（总键变、池键没变）：四个池的数留�
     await page.locator(".pool-line-split .pool-n-wait").first().waitFor();
     expect(await 文字(page, ".pool-pools")).toContain("线索池 10,000");
     expect(await 文字(page, ".pool-head-n")).toContain("12,652");
-    expect(await page.locator(".pool-pools .pool-n-wait").count()).toBe(0);
+    expect(await page.locator(".pool-pools .pool-seg .pool-n-wait").count(), "四个池的数不空").toBe(0);
+    expect(await page.locator(".pool-pools .pool-bin .pool-n-wait").count(), "回收站的数跟池和入池方式变，换池时空").toBe(1);
     expect(await page.locator(".ant-pagination:has(.pool-pg-wait)").count()).toBe(1);
     // 换排序 / 保存后刷新（两把键都没变、新的数还没到）：什么都不空
     await 到(page);

@@ -179,9 +179,11 @@ const 空快捷数 = {} as Record<快捷, number>;
 const 空属性数 = {} as Record<公海属性 | "全部", number>;
 
 function 分页总数文案(总数: number, 分项: { 客户: number; 项目: number }, 数: (n: number) => string = (n) => n.toLocaleString("zh-CN"), 定宽 = false): ReactNode {
-  return (
+  const 内 = (
     <>共 <span className={定宽 ? "list-total-n pool-n-num" : "list-total-n"}>{数(总数)}</span> {分项.项目 ? `行（客户 ${数(分项.客户)} 位、项目 ${数(分项.项目)} 个）` : "位客户"}</>
   );
+  // 先出行时包一层 pool-pg-total：「共 N 位」贴分页条左端，页码在右端伸缩，数到了左边的字不挪位（pool-page.css）
+  return 定宽 ? <span className="pool-pg-total">{内}</span> : 内;
 }
 
 /** 「号码不全」标签的悬停说明（M-公海-51：同手动退回公海那把尺） */

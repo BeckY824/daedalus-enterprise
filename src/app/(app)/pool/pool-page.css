@@ -18,3 +18,5 @@
 :root:root .ant-pagination:has(.pool-pg-wait) .ant-pagination-jump-prev,
 :root:root .ant-pagination:has(.pool-pg-wait) .ant-pagination-jump-next { display: none; }
 .pool-n-fail { opacity: 0.6; font-size: var(--fs-note); }
+/* 「共 N 位」贴分页条左端、页码靠右（原来整条靠右，页码一多「共 N 位」整个往左挪）；数没到只摆当前页和箭头，数到了页码摆全，左边的字不动 */
+:root:root .ant-pagination:has(.pool-pg-total, .pool-pg-wait) .ant-pagination-total-text { margin-inline-end: auto; }
