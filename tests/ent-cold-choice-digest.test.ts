@@ -283,9 +283,9 @@ describe("汇总里选择结果行的溢出提示与链接", () => {
   });
 
   it("同一天既有客户提醒又有冷项目行：冷项目行单独一条通知（链接直达冷项目页），客户提醒那条仍指客户列表；仍是每人每天各一条、不按项目发", async () => {
-    await 设规则(旧档, 1, { 内贸: { ...默认三态规则.内贸, 沉睡: 85 }, 外贸: { ...默认三态规则.外贸, 沉睡: 85 } });
+    await 设规则(旧档, 1, { 内贸: { ...默认三态规则.内贸, 沉睡: 86 }, 外贸: { ...默认三态规则.外贸, 沉睡: 86 } });
     // 另一位客户（没沟通）第 84 天进入沉睡待定（沉睡天数设 85），和项目标冷的第 84 天（21 + 63）撞在同一天
-    await prisma.customer.create({ data: { name: "客户乙", phone: "13800000002", salesOwnerId: 人.乙, createdAt: 过(-1) } });
+    // 另一位客户（没沟通）第 85 天进入沉睡待定（沉睡天数设 86），和项目第 85 天的「等你选」（43 + 6 × 7）撞在同一天（到三选一档后负责人只收待选，1214A 可改 3）
     await 跑(84, 1);
     const 条 = (await prisma.entNotice.findMany({ where: { userId: 人.乙, dedupeKey: { startsWith: `tri-daily:${beijingDay(过(84))}` } }, orderBy: { dedupeKey: "asc" } }));
     expect(条.map((x) => x.link).sort()).toEqual(["/customers", "/projects/cold"]);
