@@ -250,7 +250,7 @@ export async function 客户页可见项目ids(me: { id: string; role?: string }
 }
 
 /** 客户列表「最近跟进」那一句最多给多少字（列里一行省略，悬停看全文） */
-export const 一句字数 = 120;
+export const 一句字数 = 300;
 
 /**
  * 客户列表这一页取「最近跟进那一条」的查询（员工反馈 2I）：一页一句，不随行数加查询。
