@@ -758,7 +758,8 @@ export async function 改项目(me: 谁, projectId: string, patch: 编辑项目�
   // E-926：换了负责人，接手人回收次数已满的不收（读设置，放事务外：事务占着库的唯一连接）
   if (typeof patch.ownerId === "string" && patch.ownerId) {
     const 现负责人 = 预读?.ownerId;
-    if (现负责人 && 现负责人 !== patch.ownerId) {
+    // 1213A-small9：这一步在权限判断之前（事务外），没资格转让这个项目的人不查——让他在事务里先看到「项目不在了」/ 权限话，不透出冷却 / 回收次数提示
+    if (现负责人 && 现负责人 !== patch.ownerId && 能转让项目(me, 预读!, org)) {
       const 满 = await 回收暂停问题(patch.ownerId, undefined, me.id === patch.ownerId ? "主动" : "被动");
       if (满) return { ok: false, error: 满 };
       const 冷 = await 项目冷却问题([String(projectId ?? "")], patch.ownerId, me.id); // E-926 二：先回收暂停、再冷却
@@ -819,11 +820,6 @@ export async function 改项目(me: 谁, projectId: string, patch: 编辑项目�
     const 线 = 改线 ? 认业务线(patch.业务线) : null;
     if (改线 && 线 === undefined) return { ok: false as const, error: 业务线不认得 };
     if (改线 && !线) return { ok: false as const, error: 业务线必填 };
-    // 1212A-70：换负责人不跨业务线（同一次又改了业务线的，按提交后的新线判，不按库里旧线）
-    if (好.ownerId !== p.ownerId) {
-      const 跨线 = await 项目跨线问题(好.ownerId, [p.id], tx, org, 改线 ? 线 : undefined);
-      if (跨线) return { ok: false as const, error: 换成本人话(跨线, 好.ownerId === me.id) };
-    }
     // 1212A-70：销售、销售管理、条线总管理不能把项目业务线改成别线（含从暂不分配改过去），找系统管理员
     if (改线 && org) {
       const 改成别 = await 改成别线问题(me.id, { bizLine: p.bizLine, ownerId: p.ownerId, 在公海: !!p.pooledAt }, 线, "项目", org);
@@ -848,6 +844,11 @@ export async function 改项目(me: 谁, projectId: string, patch: 编辑项目�
     if (变了.includes("ownerId") && 待分配占位(me, p)) return { ok: false as const, error: 待分配不能动 };
     if (变了.includes("ownerId") && !能转) return { ok: false as const, error: "只有负责人本人、直属上级、条线总管理或系统管理员能转让这个项目" };
     if (变了.some((k) => k !== "ownerId" && !(录入人改回复 && (回复键们 as readonly string[]).includes(k))) && !能改) return { ok: false as const, error: p.pooledAt ? "这个项目在公海里，先领取再改" : "只能转让负责人，项目内容只有负责人能改" };
+    // 1212A-70（1213A-small9 挪到权限判断之后：没权限的人先看到权限话，不靠试别线编号探出跨线提示）：换负责人不跨业务线（同一次又改了业务线的，按提交后的新线判，不按库里旧线）
+    if (好.ownerId !== p.ownerId) {
+      const 跨线 = await 项目跨线问题(好.ownerId, [p.id], tx, org, 改线 ? 线 : undefined);
+      if (跨线) return { ok: false as const, error: 换成本人话(跨线, 好.ownerId === me.id) };
+    }
     // 企业版字段权限：动了「只能看」的金额（含合同金额、定金金额、成交需求）/ 负责人 / 预计成交日期 / 痛点标注 / 合同状态就拒（名称、备注、联系人不在表里，照旧能改）
     const 挡 = 改不了的话(级别, 变了.flatMap((k) => (项目列字段[k] ? [项目列字段[k]] : [])));
     if (挡) return { ok: false as const, error: 挡 };
