@@ -1,5 +1,4 @@
 import { prisma } from "@/lib/prisma";
-import { 企业版 } from "@/lib/enterprise/switch";
 import { 看全部 } from "@/lib/team-scope";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 成员表有效沟通, 沟通没删, 只算无效 } from "@/lib/enterprise/meaningless-dup";
@@ -19,7 +18,7 @@ import { 跟进方式名 } from "@/lib/follow-method";
  * 无效 = 同样三条 + 有无效标记（EntFollowUpInvalid）；导入 / 同步撞号写的备注也是同号留痕（P-沟通-06），两边都不算。
  * 沟通按 occurredAt 落周（同复盘「沟通」页签）；按记录人（FollowUp.ownerId）算，不是按项目负责人。
  * 超时被转 = 项目留痕 transfer、操作人系统、原因含「超时未跟进自动转」，按 fromOwnerId（转走那一刻的负责人）、at 落周；主动放弃转不算。
- * 范围 谁 = 看板的人 给的那一圈（undefined = 不限人）；这里不另判权限。
+ * 范围 谁 = 看板的人 给的那一圈（undefined = 不限人）；这里不另判权限，只在企业版复盘页里调（页面那边判），所以一律 看全部（范围由 谁 明说，不靠限定层）。
  */
 const 沟通基 = { ...沟通没删, type: 成员表有效沟通.type, ...不是同号留痕 };
 const 有效条件 = 成员表有效沟通;
@@ -33,7 +32,6 @@ export async function 有效沟通of(
   const 收 = 收到这一组(q.org, 谁, q.组);
   const 范围 = 收.谁;
   const 组选项 = 看得到的组们(q.org, 谁);
-  const run = <T,>(f: () => Promise<T>) => (企业版() ? 看全部(f) : f());
   const 取沟通 = (where: object) => prisma.followUp.groupBy({ by: ["ownerId"], where, _count: { _all: true } }).then((rs) => rs.map((r) => ({ id: r.ownerId as string | null, n: r._count._all })));
   const 取转走 = (where: object) => prisma.projectNodeLog.groupBy({ by: ["fromOwnerId"], where, _count: { _all: true } }).then((rs) => rs.map((r) => ({ id: r.fromOwnerId, n: r._count._all })));
   const 落计数 = (行们: { id: string | null; n: number }[]) => {
@@ -52,7 +50,7 @@ export async function 有效沟通of(
       return 落计数(范围 ? await 分段查(范围, (段) => 取转走({ ...基, fromOwnerId: { in: 段 } })) : await 取转走({ ...基, fromOwnerId: { not: null } }));
     }));
 
-  const 计数: 周计数 = await run(async () => {
+  const 计数: 周计数 = await 看全部(async () => {
     const [有效, 无效, 转走] = await Promise.all([沟通们(有效条件), 沟通们(无效条件), 转走们()]);
     return { 有效, 无效, 转走 };
   });
@@ -64,7 +62,7 @@ export async function 有效沟通of(
   for (const id of [...要摆, ...有数的]) { const g = 组长of(q.org, id); if (g) 组们.add(g); }
   for (const g of 组选项) 组们.add(g);
   const 要名 = [...new Set([...要摆, ...有数的, ...组们])];
-  const users = await run(() => 分段查(要名, (段) => prisma.user.findMany({ where: { id: { in: 段 } }, select: { id: true, name: true, email: true } })));
+  const users = await 看全部(() => 分段查(要名, (段) => prisma.user.findMany({ where: { id: { in: 段 } }, select: { id: true, name: true, email: true } })));
   const 名们 = new Map(users.map((u) => [u.id, u.name || u.email] as const));
   const 组名们 = new Map([...组们].map((g) => [g, `${名们.get(g) ?? "—"} 组`] as const));
   const 行 = 拼人行(周们, 计数, 要摆, 名们, 组名们, (id) => 组长of(q.org, id));
@@ -95,7 +93,7 @@ export async function 有效沟通钻取of(
     ownerId: q.人,
     occurredAt: { gte: 选[0].始, lt: 选[选.length - 1].止 },
   };
-  return run钻(async () => {
+  return 看全部(async () => {
     const 总数 = await prisma.followUp.count({ where });
     const 页 = 夹页(q.页 ?? 1, 总数, 每页);
     if (!总数) return { 总数, 页, 行: [] };
@@ -117,4 +115,3 @@ export async function 有效沟通钻取of(
     };
   });
 }
-const run钻 = <T,>(f: () => Promise<T>) => (企业版() ? 看全部(f) : f());

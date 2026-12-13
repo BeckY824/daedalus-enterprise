@@ -157,7 +157,9 @@ async function 项目数据({ view, user, sp }: { view: 视图; user: { id: stri
       </DataShell>
     );
   }
-  if (页签 === "talk" && 企业版() && 读沟通档(sp.tv) === "eff") {
+  // 沟通页签的档：企业版才有「主题」「有效沟通」，别的当「沟通」
+  const 档 = 页签 === "talk" && 企业版() ? 读沟通档(sp.tv) : "talk";
+  if (档 === "eff") {
     // 「沟通」页签里的「有效沟通」一档（T-0206）：每人每周有效 / 无效条数 + 超时被转走；范围同「沟通」页签（谁），点数进去看那些沟通
     const 周数 = 读周数(sp.ew);
     const d = await 有效沟通of(谁, { 周数, 组: sp.eg, org: await 读组织() });
@@ -170,15 +172,15 @@ async function 项目数据({ view, user, sp }: { view: 视图; user: { id: stri
       </DataShell>
     );
   }
-  if (页签 === "talk" && 企业版() && 读沟通档(sp.tv) === "topic") {
+  if (档 === "topic") {
     // 「沟通」页签里的「主题」一档（教练主题，11-17）：全部 = 这一圈负责的项目上的，每条再过 能看主题
-    const 档 = 读主题范围(sp.tw);
+    const 范围档 = 读主题范围(sp.tw);
     const 状态 = 读主题状态(sp.ts);
-    const 原 = await 复盘主题of(user, 谁, { 范围: 档, 状态, 页: 读页码(sp.p) });
+    const 原 = await 复盘主题of(user, 谁, { 范围: 范围档, 状态, 页: 读页码(sp.p) });
     const d = { ...原, 行: await 补项目去(user, 原.行, (r) => r.projectId) };
     return (
       <DataShell view={view} 项目 选人={选人} 页签="talk">
-        <BoardTopics 数={d} 范围={档} 状态={状态} />
+        <BoardTopics 数={d} 范围={范围档} 状态={状态} />
       </DataShell>
     );
   }
