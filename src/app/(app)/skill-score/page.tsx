@@ -31,7 +31,7 @@ export default async function SkillScorePage({ searchParams }: { searchParams: P
       <PageHead title="能力矩阵" subtitle={`${数据.月} 月 · ${数据.只看自己 || 数据.本人无分 ? "只显示你自己" : `${数据.行们.length} 位`} · ${数据.当月 ? `${谁评} · ` : ""}每项 ${分数范围.最小}–${分数范围.最大} 分${本人不见上级分 ? " · 交了自评才能看到上级的分" : 有分 ? "" : " · 这个月还没有人打分，格子是「—」"}${数据.视图中 ? " · 切换视图中，只读" : ""}`} />
       <nav className="ss-month" aria-label="换月份">
         <Link href={`?m=${挪月(数据.月, -1)}`} data-testid="skill-score-prev">上个月</Link>
-        {!数据.当月 && <Link href={挪月(数据.月, 1) === 数据.现月 ? "?" : `?m=${挪月(数据.月, 1)}`} data-testid="skill-score-next">下个月</Link>}
+        {!数据.当月 && <Link href={`?m=${挪月(数据.月, 1)}`} data-testid="skill-score-next">下个月</Link>}
         {!数据.当月 && <span className="ss-src">过了月的分只能看，不能改</span>}
       </nav>
       {数据.行们.length === 0 ? <p className="ss-empty">{数据.本人无分 ? "这个月没有你的分" : "你名下还没有直属或虚线下属"}</p> : (
