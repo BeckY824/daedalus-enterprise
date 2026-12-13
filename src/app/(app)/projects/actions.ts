@@ -1397,7 +1397,7 @@ export async function 预览超时回收(改: 规则改动) {
     if (挡) return { ok: false as const, error: 挡 };
     const 新 = 合上改动(await 读组织规则(), 改, new Date(), { 冷新口径开: 冷项目新口径开着() });
     if ("error" in 新) return { ok: false as const, error: 新.error };
-    return { ok: true as const, 个数: await 超时预览(新), 团队: !!读团队() };
+    return { ok: true as const, 个数: 新.超时回收.开 ? await 超时预览(新) : 0, 团队: !!读团队() };
   } catch (e) { return 不在了(e); }
 }
 

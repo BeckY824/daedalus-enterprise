@@ -48,7 +48,7 @@ export default function TimeoutCard({
       });
       // 没成的原因 跑 已经写在就地小条里：框照旧关掉（同原来）
       return { ok: true };
-    });
+    }, 规则.开);
     if (r && !r.ok) 就地.error(r.error ?? "没改成，请稍后再试");
   };
 
@@ -92,7 +92,7 @@ export default function TimeoutCard({
       {数框}
       {提示条}
       <div style={{ color: "var(--text-muted)", marginBottom: 12 }}>
-        开了以后，线索、商机阶段的项目在一个进程上超过处理时长还没跟进，自动回到线索公海，负责人会收到提醒；下一步时间到期、逾期只提醒，不会因此回收。项目上记沟通要填下一步时间。{默认天数 ? `没填天数的进程按 ${默认天数} 天算` : "没填天数的进程不回收"}，订单阶段不回收。默认关。
+        开了以后，线索、商机阶段的项目在一个进程上超过处理时长还没跟进，自动回到线索公海，负责人会收到提醒；下一步时间到期、逾期只提醒，不会因此回收。项目上记沟通要填下一步时间。{默认天数 ? `打开后，没填天数的进程按 ${默认天数} 天算` : "打开后，没填天数的进程不回收"}，订单阶段不回收。默认关。
         内贸、外贸项目各按各的时长算（按项目的业务线）；外贸空着 = 和内贸一样。业务线选「暂不分配」的、老项目没填业务线的负责人也没设的，按内贸算。
       </div>
       <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", marginBottom: 12 }}>
@@ -128,40 +128,37 @@ export default function TimeoutCard({
           {范围.length ? `你能改${范围.map((n) => `「${n}」`).join("")}的时限；其他进程、开关和起算日由总管理员改。` : "进程时限、开关和起算日由总管理员改。"}
         </div>
       )}
-      {规则.开 && (
-        <>
-          {(["线索", "商机"] as const).map((阶段) => (
-            <div key={阶段} style={{ marginBottom: 8 }}>
-              <div style={{ fontWeight: 500, marginBottom: 8 }}>{阶段}阶段{阶段 === "线索" && 含后售注}</div>
-              {节点们[阶段].map((n) => (
-                <div key={n} style={{ display: "flex", gap: 8, alignItems: "center", marginBottom: 8, minWidth: 0 }}>
-                  <span style={{ flex: "1 1 auto", minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} title={n}>{n}</span>
-                  <span style={{ flex: "0 0 auto", color: "var(--text-muted)" }}>内贸</span>
-                  <InputNumber data-set-id="project.timeout.days"
-                    aria-label={`「${n}」的处理时长`}
-                    min={1} max={时长最大} precision={0} suffix="天" style={{ width: 120, flex: "0 0 auto" }}
-                    placeholder={默认天数 ? `默认 ${默认天数} 天` : "不回收"}
-                    disabled={!能改(n)}
-                    value={天数[n] ?? null}
-                    onChange={(v) => set天数((m) => ({ ...m, [n]: v }))}
-                  />
-                  <span style={{ flex: "0 0 auto", color: "var(--text-muted)" }}>外贸</span>
-                  <InputNumber data-set-id="project.timeout.warn"
-                    aria-label={`「${n}」的外贸处理时长`}
-                    min={1} max={时长最大} precision={0} suffix="天" style={{ width: 120, flex: "0 0 auto" }}
-                    placeholder="同内贸"
-                    disabled={!能改(n)}
-                    value={外贸天数[n] ?? null}
-                    onChange={(v) => set外贸天数((m) => ({ ...m, [n]: v }))}
-                  />
-                </div>
-              ))}
+      {!规则.开 && <p className="muted" data-testid="timeout-off-note">超时回收关着，天数可以先改、先存，打开开关后才生效</p>}
+      {(["线索", "商机"] as const).map((阶段) => (
+        <div key={阶段} style={{ marginBottom: 8 }}>
+          <div style={{ fontWeight: 500, marginBottom: 8 }}>{阶段}阶段{阶段 === "线索" && 含后售注}</div>
+          {节点们[阶段].map((n) => (
+            <div key={n} style={{ display: "flex", gap: 8, alignItems: "center", marginBottom: 8, minWidth: 0 }}>
+              <span style={{ flex: "1 1 auto", minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} title={n}>{n}</span>
+              <span style={{ flex: "0 0 auto", color: "var(--text-muted)" }}>内贸</span>
+              <InputNumber data-set-id="project.timeout.days"
+                aria-label={`「${n}」的处理时长`}
+                min={1} max={时长最大} precision={0} suffix="天" style={{ width: 120, flex: "0 0 auto" }}
+                placeholder={默认天数 ? `默认 ${默认天数} 天` : "不回收"}
+                disabled={!能改(n)}
+                value={天数[n] ?? null}
+                onChange={(v) => set天数((m) => ({ ...m, [n]: v }))}
+              />
+              <span style={{ flex: "0 0 auto", color: "var(--text-muted)" }}>外贸</span>
+              <InputNumber data-set-id="project.timeout.warn"
+                aria-label={`「${n}」的外贸处理时长`}
+                min={1} max={时长最大} precision={0} suffix="天" style={{ width: 120, flex: "0 0 auto" }}
+                placeholder="同内贸"
+                disabled={!能改(n)}
+                value={外贸天数[n] ?? null}
+                onChange={(v) => set外贸天数((m) => ({ ...m, [n]: v }))}
+              />
             </div>
           ))}
-          {节点.some(能改) && (
-            <Button data-set-id="project.act.projectsettingstab2" type="primary" style={{ marginTop: 4 }} disabled={忙 || !改了} onClick={() => void 确认后存({ 超时回收: { 节点天数: 天数, 外贸节点天数: 外贸天数 } }, "已保存")}>保存</Button>
-          )}
-        </>
+        </div>
+      ))}
+      {节点.some(能改) && (
+        <Button data-set-id="project.act.projectsettingstab2" type="primary" style={{ marginTop: 4 }} disabled={忙 || !改了} onClick={() => void 确认后存({ 超时回收: { 节点天数: 天数, 外贸节点天数: 外贸天数 } }, "已保存")}>保存</Button>
       )}
     </Card>
   );

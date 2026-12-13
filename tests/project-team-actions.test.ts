@@ -131,7 +131,7 @@ describe("改组织规则（企业版持有上限）", () => {
   it("超时回收关着时：预览恒为 0、能改节点天数保存且不触发回收（T-0180）", async () => {
     await setSetting("orgRules", { ...默认组织规则, 超时回收: { ...默认组织规则.超时回收, 开: false, 起算日: null } });
     invalidateSettingsCache();
-    await prisma.project.update({ where: { id: 项目id }, data: { createdAt: new Date(Date.now() - 10 * 86400_000) } });
+    await prisma.project.update({ where: { id: 项目id }, data: { createdAt: new Date(0) } });
     const 改 = { 超时回收: { 节点天数: { 潜客培育: 3 } } };
     expect(await 预览超时回收(改)).toEqual({ ok: true, 个数: 0, 团队: false });
     expect(await 改组织规则(改)).toEqual({ ok: true, 收回: 0 });
