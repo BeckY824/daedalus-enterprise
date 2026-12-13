@@ -12,7 +12,6 @@
  * - PR4（11-22）：提交整理 / 重试整理（待提交 / 整理失败 → 转写中，转写钟在 coach-rec-jobs.ts）；录音可用 = 开关 + 密钥 + ffmpeg 自检；
  *   删掉文件以后记 audioPurgedAt；传完占位被别的请求接手时，原来那个请求不再删目录（重读一遍，真放弃了才删）。
  */
-import fs from "node:fs";
 import path from "node:path";
 import { prisma, defaultClient } from "@/lib/prisma";
 import { 主题写 } from "@/lib/team-scope";
@@ -27,12 +26,12 @@ import { 正在切换视图 } from "./view-as";
 import type { 主题项目 } from "./coach-topic";
 import {
   不能开始话, 不能传片话, 能看录音进度, 不能放弃话, 能听原声, 给人看的文件名, 给人看的文字, 规整文件名, 开始输入问题, 片们问题,
-  认录音格式, 片上限字节, 文件上限字节, 每人未完成上限, 草稿状态, 格式类型, 是录音格式, 是录音编号, 拼合占位毫秒,
+  认录音格式, 片上限字节, 文件上限字节, 每人未完成上限, 草稿状态, 是录音格式, 是录音编号, 拼合占位毫秒,
   能补段, 认打断, 读打断们, 认令牌, type 打断,
   type 录音状态, type 录音来源,
   草稿到期, 自动删头, 自动删话, 录音目录上限字节, 磁盘至少剩字节, 收片磁盘至少剩字节, 存储满了话,
 } from "./coach-rec";
-import { 录音目录, 录音相对目录, 写片, 已收片, 删片, 删段片, 拼段, 删录音文件, 认录音文件, 文件大小, 读段令牌, 写段令牌, 片超限, 片读超时, 录音根, 目录字节, 磁盘剩字节 } from "./coach-rec-store";
+import { 录音目录, 录音相对目录, 写片, 已收片, 删片, 删段片, 拼段, 删录音文件, 认录音文件, 读段令牌, 写段令牌, 片超限, 片读超时, 录音根, 目录字节, 磁盘剩字节 } from "./coach-rec-store";
 import { consumeUserAiQuota } from "@/lib/ai-quota";
 import { 选通道 } from "./asr/channel";
 import { 主题标题上限, 主题内容上限 } from "./coach-topic";
@@ -69,10 +68,10 @@ export async function 录音可用(): Promise<boolean> {
 }
 export const 没配好话 = "语音转文字还没配好，请系统管理员到设置 → AI 接入 →「语音转文字」里看";
 
-type 人 = 谁 & { name: string };
-type 错 = { ok: false; error: string; 状态: number };
-type 结果<T = object> = ({ ok: true } & T) | 错;
-const 不行 = (error: string, 状态: number): 错 => ({ ok: false, error, 状态 });
+export type 人 = 谁 & { name: string };
+export type 错 = { ok: false; error: string; 状态: number };
+export type 结果<T = object> = ({ ok: true } & T) | 错;
+export const 不行 = (error: string, 状态: number): 错 => ({ ok: false, error, 状态 });
 
 const 项目选 = { id: true, name: true, ...权限项目选 } as const;
 type 项目行 = { id: string; name: string; ownerId: string; creatorId: string | null; pooledAt: Date | null; bizLine: string | null; deletedAt: Date | null; result: string | null;
@@ -88,7 +87,7 @@ const 录音选 = { id: true, projectId: true, authorId: true, status: true, sou
 type 录音库行 = { id: string; projectId: string; authorId: string; status: string; sourceKind: string; fileName: string | null; format: string | null; bytes: number | null; chunks: number; segCount: number;
   audioPath: string | null; durationMs: number | null; error: string | null; deletedAt: Date | null; audioPurgedAt: Date | null; startedAt: Date; endedAt: Date | null; createdAt: Date; updatedAt: Date; recToken: string | null;
   transcript: string | null; draftTitle: string | null; draftBody: string | null; interrupts: string | null };
-async function 读录音(id: unknown): Promise<录音库行 | null> {
+export async function 读录音(id: unknown): Promise<录音库行 | null> {
   if (!是录音编号(id)) return null;
   return defaultClient.entCoachRecording.findUnique({ where: { id }, select: 录音选 });
 }
@@ -280,7 +279,7 @@ async function 弃掉空的(me: 人, r: 录音库行): Promise<void> {
 }
 
 /** 文件删掉以后记上 audioPurgedAt（PR4 修 PR2 审查遗留）：删成功才记；已经记过的不改 */
-async function 记音频已删(id: string): Promise<void> {
+export async function 记音频已删(id: string): Promise<void> {
   await 主题写(() => prisma.entCoachRecording.updateMany({ where: { id, audioPurgedAt: null }, data: { audioPurgedAt: new Date() } }));
 }
 
@@ -618,51 +617,6 @@ export async function 我的录音草稿(me: 谁, projectId: string): Promise<�
   return Promise.all(行们.map((r) => 给界面(me, r, p)));
 }
 
-/**
- * 听原声（GET :id/audio）：回文件绝对路径、类型；判定在 coach-rec.ts 能听原声。
- * PR3：录了几段的，交之前（待提交）带 ?seg=N 听第 N 段（audioPath 只指第 1 段；交了以后规整成一整条，seg 不认、给整条）
- */
-export async function 取原声(me: 人, id: unknown, 段?: unknown): Promise<结果<{ 文件: string; 类型: string; 大小: number; 名: string }>> {
-  if (!(await 录音点评开着())) return 不行(没开放话, 404);
-  const r = await 读录音(id);
-  if (!r) return 不行("找不到这条录音", 404);
-  const p = await 读项目(r.projectId);
-  if (!p || !能听原声(me, r, p, await 读组织())) return 不行("原声只有发起人和项目负责人能听", 403);
-  const 第 = typeof 段 === "string" && /^\d{1,2}$/.test(段) ? Number(段) : null;
-  const 分段 = 第 !== null && 第 >= 1 && 第 <= r.segCount && r.status === "待提交" && 是录音格式(r.format);
-  const 文件 = 认录音文件(分段 ? path.join(录音相对目录(r), `seg-${String(第).padStart(2, "0")}.${r.format}`) : r.audioPath);
-  const 大小 = 文件 ? 文件大小(文件) : null;
-  if (!文件 || 大小 === null || !是录音格式(r.format)) return 不行(r.status === "上传中" ? "还没传完" : "录音文件不在了", 404);
-  return { ok: true, 文件, 类型: 格式类型[r.format], 大小, 名: `录音-${r.id.slice(-6)}${分段 ? `-${第}` : ""}.${r.format}` };
-}
-
-/** 设置页「测试连接」的样例音频（ffmpeg 现生成的 3 秒正弦音，不是业务数据）：编号前缀、放哪、多久以后不给取 */
-export const 样例编号头 = "zasrtest";
-export const 样例目录 = () => path.join(录音根(), "_asrtest");
-const 样例有效毫秒 = 30 * 60 * 1000;
-
-/**
- * 腾讯云取文件（GET fetch/:id，只认签名，签名在路由里验）：只给正在转写的（PR4 起才有）。开关关着照样拒。
- * 设置页「测试连接」走签名地址那条路时取的是样例音频（编号 zasrtest…，cuid 不会这样开头）：开关关着也给（开开关之前先测通），30 分钟后不给
- */
-export async function 取给转写(id: string): Promise<{ 文件: string; 类型: string; 大小: number } | null> {
-  if (id.startsWith(样例编号头) && 是录音编号(id)) {
-    const 文件 = path.join(样例目录(), `${id}.m4a`);
-    try {
-      const st = fs.statSync(文件);
-      return Date.now() - st.mtimeMs < 样例有效毫秒 ? { 文件, 类型: "audio/mp4", 大小: st.size } : null;
-    } catch {
-      return null;
-    }
-  }
-  if (!(await 录音点评开着())) return null;
-  const r = await 读录音(id);
-  if (!r || r.deletedAt || r.audioPurgedAt || r.status !== "转写中" || !是录音格式(r.format)) return null;
-  const 文件 = 认录音文件(r.audioPath);
-  const 大小 = 文件 ? 文件大小(文件) : null;
-  return 文件 && 大小 !== null ? { 文件, 类型: 格式类型[r.format], 大小 } : null;
-}
-
 /** 停用清点（停用确认框）：这个人还有几条没发出的录音点评（停用时 停用成员录音 会删掉的那些，口径同一份）。不看开关 */
 export async function 没发出的录音数(userId: string): Promise<number> {
   if (!企业版() || !userId) return 0;
@@ -690,18 +644,5 @@ export async function 停用成员录音(userId: string): Promise<number> {
     await recordAudit({ user: 系统, action: "delete", entity: "EntCoachRecording", entityId: r.id, summary: `${r.fileName ? `录音文件「${文件名打码(r.fileName)}」` : "录音"}${自动删话.停用}` }).catch(() => {});
   }
   return 改.count;
-}
-
-/** 系统管理员删主题（PR6，coach-topic-db.ts 删主题 调）：这个主题的录音文件删掉、记 audioPurgedAt（行留着）。不看开关。回删了几条 */
-export async function 删主题的录音文件(topicId: string): Promise<number> {
-  if (!企业版() || !topicId) return 0;
-  const 们 = await defaultClient.entCoachRecording.findMany({ where: { topicId, audioPurgedAt: null }, select: { id: true, createdAt: true } });
-  let 数 = 0;
-  for (const r of 们) {
-    if (!(await 删录音文件(r).then(() => true, () => false))) continue;
-    await 记音频已删(r.id);
-    数 += 1;
-  }
-  return 数;
 }
 

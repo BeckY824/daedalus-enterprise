@@ -28,42 +28,13 @@ import { 建片队列, 慢话, 丢段怎么办, type 片队列, type 队列状�
 import { 能网页录, 麦克风权限, 开麦, 开麦错话, 开录, 网页录每秒字节, type 网页录音 } from "./web-recorder";
 import { 在飞书里, 准备飞书录音, 飞书录每秒字节, type 飞书录音器 } from "./feishu-recorder";
 
-export type 录法式 = "按住" | "点按";
-const 式键 = "crec-rec-mode";
-function 读式(): 录法式 {
-  try {
-    return localStorage.getItem(式键) === "点按" ? "点按" : "按住";
-  } catch {
-    return "按住";
-  }
-}
-function 记式(x: 录法式) {
-  try {
-    localStorage.setItem(式键, x);
-  } catch {
-    /* 记不住就下次再选 */
-  }
-}
-
-export const 读秒 = (毫秒: number) => {
-  const 秒 = Math.max(0, Math.floor(毫秒 / 1000));
-  return 秒 >= 3600 ? `${Math.floor(秒 / 3600)}:${String(Math.floor((秒 % 3600) / 60)).padStart(2, "0")}:${String(秒 % 60).padStart(2, "0")}` : `${Math.floor(秒 / 60)}:${String(秒 % 60).padStart(2, "0")}`;
-};
-const 上滑取消距离 = 60;
+import { 读式, 记式, 读秒, 调, type 录法式 } from "./panel-util";
+export { 读秒 };
+export type { 录法式 };
 const 倒数毫秒 = 30_000;
 
 /** drop / finish 最多等这么久：超时按失败处理（面板锁住，不当成「已取消」） */
 const 收尾超时毫秒 = 20_000;
-async function 调(url: string, 体?: unknown, 超时?: number): Promise<{ ok: boolean; 状态: number; 体: Record<string, unknown> }> {
-  const 停 = 超时 ? new AbortController() : null;
-  const 计时 = 停 ? setTimeout(() => 停.abort(), 超时) : undefined;
-  try {
-    const r = await fetch(url, { method: "POST", credentials: "same-origin", cache: "no-store", headers: { "content-type": "application/json" }, body: JSON.stringify(体 ?? {}), ...(停 ? { signal: 停.signal } : {}) });
-    return { ok: r.ok, 状态: r.status, 体: (await r.json().catch(() => ({}))) as Record<string, unknown> };
-  } finally {
-    clearTimeout(计时);
-  }
-}
 /** 这一次录音的幂等号：开录时生成，start / resume / 每片 / finish / drop 都带着，服务端凭它认「是不是同一次」 */
 const 新令牌 = (): string => (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function" ? crypto.randomUUID() : `t${Date.now().toString(36)}${Math.random().toString(36).slice(2, 12)}`);
 /** 出错要收掉这一段：服务端已收到片就「保存已传的」（finish），一片没收到才 drop（F-071：飞书录出错 / 开录抛错不再连带删已传的片） */

@@ -752,8 +752,7 @@ export default function AppShell({ user, workspace, 收藏 = [], 项目收藏 = 
       <Layout className={[显示浮标 && "has-ai-fab", 有底栏 && "has-bottom-nav"].filter(Boolean).join(" ") || undefined} style={{ minHeight: "100vh", background: "var(--page-bg)" }}>
         {视图条}
         {挑人框}
-        {/* 录音暂存开机清理：小屏外壳也挂（同一个组件，模块级标记保证一次打开页面只跑一次） */}
-        {企业版 && !正在视图 && <CoachRecStashSweep 账号={user.id} />}
+        {企业版 && !正在视图 && <CoachRecStashSweep 账号={user.id} />}{/* 录音暂存开机清理：每次打开页面最多一次；切换视图时不跑（user 可能是被看的人） */}
         {/* 底线和底色在 globals.css .m-top（设计语言 D-1：顶栏白底 + 一根 --line） */}
         <Header className="m-top" style={{ display: "flex", alignItems: "center", gap: 10, padding: "0 12px", position: "sticky", top: 0, zIndex: 10, height: 48 }}>
           <Dropdown
@@ -955,11 +954,6 @@ export default function AppShell({ user, workspace, 收藏 = [], 项目收藏 = 
       <NavProgress />
       {/* 我们回了你的反馈、还没看：左下角一条轻提示（一次一条，可关） */}
       {反馈去向 !== "none" && <FeedbackReplyToast 去向={反馈去向} />}
-      {/* 录音暂存开机清理（F-071 补）：每次打开页面最多一次、空闲时跑、没有暂存不发请求；退出登录不清 */}
-      {/* 切换视图时不跑：那时 user 可能是被看的人，查别人的录音会被误判成「不在了」 */}
-      {企业版 && !正在视图 && <CoachRecStashSweep 账号={user.id} />}
-
-
       {/* 中栏：槽位自己带 <aside class="pane">，没有中栏的路由返回 null；整页打开时槽位里的 Suspense 按中栏画骨架（SlotSkeleton） */}
       <槽位 名="pane" 有AI={Boolean(ai)}>{pane}</槽位>
 

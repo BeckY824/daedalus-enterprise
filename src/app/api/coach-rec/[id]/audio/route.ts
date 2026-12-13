@@ -1,4 +1,4 @@
-import { 取原声 } from "@/lib/enterprise/coach-rec-db";
+import { 取原声 } from "@/lib/enterprise/coach-rec-read";
 import { 先过, 发文件 } from "../../common";
 
 export const dynamic = "force-dynamic";

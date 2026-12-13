@@ -1,4 +1,4 @@
-import { 取给转写 } from "@/lib/enterprise/coach-rec-db";
+import { 取给转写 } from "@/lib/enterprise/coach-rec-read";
 import { 验取文件签名 } from "@/lib/enterprise/coach-rec-sign";
 import { 发文件 } from "../../common";
 
