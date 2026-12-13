@@ -110,9 +110,9 @@ export const 沟通有效数 = (数: { 总数: number; 无效数?: number }): { 
  * 地址栏：tv=topic 看主题（不给 = 沟通）；tw=mine（我发起的）| wait（待我回复）| all（全部，默认）；ts=待回复 | 已回复 | 已关闭（不给 = 全部状态）；p=页码。
  * 谁看得到哪条照 lib/enterprise/coach-topic.ts 能看主题（先判能看项目），取数在 coach-topic-db.ts 复盘主题of
  */
-export const 沟通档们 = ["talk", "topic"] as const;
+export const 沟通档们 = ["talk", "topic", "eff"] as const;
 export type 沟通档 = (typeof 沟通档们)[number];
-export const 读沟通档 = (v?: string): 沟通档 => (v === "topic" ? "topic" : "talk");
+export const 读沟通档 = (v?: string): 沟通档 => (v === "topic" ? "topic" : v === "eff" ? "eff" : "talk");
 export const 主题范围们 = ["all", "mine", "wait"] as const;
 export type 主题范围 = (typeof 主题范围们)[number];
 export const 主题范围叫法: Record<主题范围, string> = { all: "全部", mine: "我发起的", wait: "待我回复" };
