@@ -6,7 +6,7 @@
  */
 import { createContext, useContext } from "react";
 import Link from "next/link";
-import { Alert } from "antd";
+import { SchemeBar } from "@/components/SchemeC";
 
 type 值 = { 关着: boolean; 我: string };
 const Ctx = createContext<值>({ 关着: false, 我: "" });
@@ -26,13 +26,9 @@ export default function ReceiveOffNotice({ 负责人, 空即自己 = false }: { 
   const { 关着, 我 } = useContext(Ctx);
   if (!该提前拦(关着, 我, 负责人, 空即自己)) return null;
   return (
-    <Alert
-      type="warning"
-      showIcon
-      role="alert"
-      data-testid="receive-off-notice"
-      message={<>{提前拦话}<Link href="/settings?tab=profile">去打开接收 ›</Link></>}
-    />
+    <div className="sc-bar-multi">
+      <SchemeBar kind="warn" label="接收已关" role="alert" testid="receive-off-notice" actions={<Link className="sc-act" href="/settings?tab=profile">去打开接收 ›</Link>}>{提前拦话}</SchemeBar>
+    </div>
   );
 }
 
