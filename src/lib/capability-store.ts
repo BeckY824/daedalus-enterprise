@@ -130,7 +130,8 @@ export async function 写能力开关(key: string, 值: boolean | undefined): Pr
   s.到 = Date.now() + 兜底毫秒;
 }
 
-/** 仅测试用：清空本进程缓存 */
+/** 仅测试用：清空本进程缓存（后台重读走设置缓存，那一份一起清，同 invalidateSettingsCache） */
 export function 清能力缓存(): void {
   g.__capStore = undefined;
+  Object.assign(globalThis, { __settingsCache: new Map(), __settingsLoading: new Map() });
 }
