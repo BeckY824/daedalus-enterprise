@@ -144,20 +144,21 @@ type 公海计数 = {
   本线数?: number;
   别线数?: number;
 };
-type 计数态 = { 键?: string; 态: "等" | "到" | "败"; 值?: 公海计数 };
-/** 后到的数：到之前「等」（页面留空格）、取失败「败」（写「没取到」）；没给 计数 = 数在 props 里，不走这里 */
+type 计数态 = { 态: "等" | "到" | "败"; 值?: 公海计数 };
+/** 后到的数：到之前「等」（页面留空格）、取失败「败」（写「没取到」）；没给 计数 = 数在 props 里，不走这里。换了新 Promise 但 键 没变（保存后刷新）时旧数留着，到了再换 */
 function useLateCounts(p: Promise<公海计数 | null> | undefined, 键: string | undefined): 计数态 {
-  const [态, set态] = useState<计数态>({ 键, 态: "等" });
+  const [到的, set到的] = useState<{ p: Promise<公海计数 | null>; 键?: string; 态: "到" | "败"; 值?: 公海计数 } | null>(null);
   useEffect(() => {
     if (!p) return;
     let 还在 = true;
-    set态((旧) => (旧.键 === 键 && 旧.值 ? 旧 : { 键, 态: "等" }));
-    p.then((v) => 还在 && set态(v ? { 键, 态: "到", 值: v } : { 键, 态: "败" }), () => 还在 && set态({ 键, 态: "败" }));
+    p.then((v) => 还在 && set到的(v ? { p, 键, 态: "到", 值: v } : { p, 键, 态: "败" }), () => 还在 && set到的({ p, 键, 态: "败" }));
     return () => {
       还在 = false;
     };
   }, [p, 键]);
-  return p ? 态 : { 态: "到" };
+  if (!p) return { 态: "到" };
+  if (到的?.p === p) return 到的;
+  return 到的?.键 === 键 && 到的.值 ? { 态: "到", 值: 到的.值 } : { 态: "等" };
 }
 const 空快捷数 = {} as Record<快捷, number>;
 const 空属性数 = {} as Record<公海属性 | "全部", number>;
