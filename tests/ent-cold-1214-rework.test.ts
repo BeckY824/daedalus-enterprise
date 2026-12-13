@@ -11,7 +11,7 @@ vi.mock("@/lib/llm", () => ({ llmEnabled: async () => false }));
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { beijingDay } from "@/lib/business-clock";
-import { 读冷项目们 } from "@/lib/enterprise/tri-state-detail";
+import { 读冷项目们, 客户页要标冷 } from "@/lib/enterprise/tri-state-detail";
 import { 加天 } from "@/lib/enterprise/tri-state";
 import { 读组织 } from "@/lib/enterprise/org";
 import { 默认组织规则, 默认三态规则, type 组织规则 } from "@/lib/project/org-rules";
@@ -217,5 +217,22 @@ describe("最后一改 可改：列表给停用负责人的直属上级列出", 
     const 行们 = await 读冷项目列表({ id: 甲, role: "SALES" }, 时(25));
     expect(行们).toHaveLength(1);
     expect(行们[0]).toMatchObject({ 已停用: true, 能选: false, 到三选一: false, 节点: "负责人已停用，请安排交接" });
+  });
+});
+
+describe("最后一改 可改：客户页冷标和提醒 / 列表 / 卡同一个判断", () => {
+  const 条 = (状态: string) => ({ 状态 });
+  it("开着：沉睡 / 待回收的标冷，没有钟的不标，驻场暂缓的不标；活跃照旧", () => {
+    expect(客户页要标冷({ 活跃: false, 条: 条("沉睡") }, "沉睡")).toBe(true);
+    expect(客户页要标冷({ 活跃: false, 条: 条("待回收") }, "待回收")).toBe(true);
+    expect(客户页要标冷({ 活跃: false, 条: null }, undefined)).toBe(false);
+    expect(客户页要标冷({ 活跃: false, 条: 条("驻场暂缓") }, "沉睡")).toBe(false);
+    expect(客户页要标冷({ 活跃: true, 条: null }, "活跃")).toBe(true);
+    expect(客户页要标冷(null, "沉睡")).toBe(false);
+  });
+  it("关着：只有活跃的标冷（一字不变）", () => {
+    还原?.(); 还原 = 注入开关读取((k) => ((k as string) === 冷项目新口径开关 ? false : undefined));
+    expect(客户页要标冷({ 活跃: false, 条: 条("沉睡") }, "沉睡")).toBe(false);
+    expect(客户页要标冷({ 活跃: true, 条: null }, "活跃")).toBe(true);
   });
 });

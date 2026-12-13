@@ -86,8 +86,7 @@ import { 客户页沟通两样 } from "@/lib/enterprise/customer-follow-feed";
 import { 客户显名, 抬头节点们, 只留看得见的项目名 } from "@/lib/enterprise/customer-title";
 import { 页面看得到的客户 } from "@/lib/project/visible-customers";
 import { 显示用客户状态 } from "@/lib/enterprise/cust-status-auto-db";
-import { 读客户三态, 读冷项目, 冷项目新口径开着 } from "@/lib/enterprise/tri-state-detail";
-import { 冷项目认的客户钟 } from "@/lib/enterprise/cold-days";
+import { 读客户三态, 读冷项目, 客户页要标冷 } from "@/lib/enterprise/tri-state-detail";
 import { 三态开着 } from "@/lib/enterprise/tri-state-db";
 import { 补项目去 } from "@/lib/project/customer-detail-direct";
 import CustomerStep from "./CustomerStep";
@@ -278,7 +277,7 @@ export default async function CustomerDetailPage({
     三态开
       ? Promise.all([读客户三态(me, customer), 项目区P]).then(async ([t, z]) => ({
           条: t?.条 ?? null,
-          冷: (t?.活跃 || (t && 冷项目新口径开着() && t.条?.状态 !== "驻场暂缓" && (冷项目认的客户钟 as readonly string[]).includes(customer.entClock?.state ?? ""))) && z ? await 读冷项目(z.页签们.map((x) => x.id)) : ({} as Record<string, number>),
+          冷: 客户页要标冷(t, customer.entClock?.state) && z ? await 读冷项目(z.页签们.map((x) => x.id)) : ({} as Record<string, number>),
         }))
       : null,
     // 页头抬头（11-17 客户抬头 PR-5，出口 2）：简称、全称、类型都空才要当前节点，一句（含公海项目、不按看的人算，U9）；别的不查。
