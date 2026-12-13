@@ -174,15 +174,18 @@ describe("查看申请因客户进公海关闭（N-1）", () => {
   });
 
   it("提示末句按收件人能不能领公海换说法：销售可去公海领取；渠道运营、市场管理、项目运营请找销售或销售管理领取", async () => {
+    // 注入固定时钟：只冻结 Date，不碰计时器（连库的异步照常走）
+    const 固定此刻 = new Date(1_700_000_000_000);
+    vi.useFakeTimers({ toFake: ["Date"], now: 固定此刻 });
     const 原 = await 人("原负责人");
     const 收 = { 销售: await 人("申请销售"), 渠道运营: await 人("申请渠运", "channel_ops"), 市场管理: await 人("申请市管", "marketing_mgr"), 项目运营: await 人("申请项运", "project_ops") };
     const c = await prisma.customer.create({ data: { name: "某客户", phone: "13912345678", salesOwnerId: 原 } });
     for (const id of Object.values(收)) {
       await prisma.entDupeHit.create({
-        data: { userId: id, keyType: "手机号", keyValue: "13912345678", customerId: c.id, ownerId: 原, action: "申请挂靠", actionAt: new Date(), status: 挂靠进公海状态, decidedAt: new Date() },
+        data: { userId: id, keyType: "手机号", keyValue: "13912345678", customerId: c.id, ownerId: 原, action: "申请挂靠", actionAt: 固定此刻, status: 挂靠进公海状态, decidedAt: 固定此刻 },
       });
     }
-    await 进公海挂靠通知([c.id]);
+    try { await 进公海挂靠通知([c.id]); } finally { vi.useRealTimers(); }
     const 体 = async (id: string) => (await prisma.entNotice.findMany({ where: { userId: id } }))[0]?.body ?? "";
     expect(await 体(收.销售)).toContain("可去公海领取");
     for (const k of ["渠道运营", "市场管理", "项目运营"] as const) {

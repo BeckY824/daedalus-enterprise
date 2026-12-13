@@ -483,7 +483,7 @@ describe("决定二：批量自动分配按客户算一份", () => {
   it("同一位客户两条待分配、带原负责人们和原待分配们：第二条随客户走，不误报已被分配", async () => {
     await 只留参与(甲);
     const C = await 客户(市场.id);
-    const at = new Date();
+    const at = new Date(1_700_000_000_000);
     const [L1, L2] = [await 项目(C, 市场.id, { awaitAssignAt: at }), await 项目(C, 市场.id, { awaitAssignAt: at })];
     const r = await 以(市场, () => 批量自动分配([L1, L2], {
       项目: true, 原负责人们: { [L1]: 市场.id, [L2]: 市场.id }, 原待分配们: { [L1]: true, [L2]: true },
