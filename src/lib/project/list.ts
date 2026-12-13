@@ -54,7 +54,7 @@ import { 客户显名 } from "@/lib/enterprise/customer-title";
 import { 公海名打码 } from "@/lib/enterprise/phone-mask";
 import { 待分配范围 } from "@/lib/enterprise/await-assign-scope";
 import { 待分配筛, type 待分配数 } from "@/lib/enterprise/await-assign-core";
-import { 能看项目, 权限项目选, 带已加入, 创建人只读看 } from "@/lib/enterprise/permissions";
+import { 能看项目, 权限项目选, 带已加入, 创建人只读看, 是销售角色, 能转让项目 } from "@/lib/enterprise/permissions";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 展开金额遮, 新增金额遮名单, 新增金额遮条件, 项目金额遮 } from "./amount-mask";
 import { 教练收窄中 } from "@/lib/enterprise/coach-scope";
@@ -869,6 +869,7 @@ async function 拼项目行(
     pooled: !!p.pooledAt,
     ...(企 && p.customer.pool ? { 客户在公海: true } : {}),
     ...(企 && p.awaitAssignAt && !p.pooledAt ? { 待分配: true } : {}),
+    ...(企 && 下一步组织 && p.ownerId && !p.pooledAt && !p.awaitAssignAt && 是销售角色(下一步组织, p.ownerId) ? { 已分给销售: true as const, ...(能转让项目(me as never, p as never, 下一步组织) ? { 能转让: true as const } : {}) } : {}),
     // 老客户重复咨询（重复咨询第一步）：项目名旁一枚小标签
     ...(企 && 是重复咨询(p) ? { 重复咨询: true as const } : {}),
     // 历史成交・无合同（E-672 第四节）：金额不进看板列头合计（只合计排它，卡片自己的金额栏照显示）

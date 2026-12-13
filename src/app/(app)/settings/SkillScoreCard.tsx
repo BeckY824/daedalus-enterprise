@@ -158,7 +158,7 @@ export default function SkillScoreCard() {
                 <div className="cdc-save">
                   <SaveButton disabled={人草 == null || !合计话(人值).合格} data-testid="skill-score-save-person"
                     做={() => { const 交 = 人版 ?? 概况.存档.版本; return 做(() => 设打分个人权重(人, 人值 as 权重, 交), (新) => { 清人草(); 推(set公司版, 交, 新); }); }}>保存这个人的一套</SaveButton>
-                  <Button data-set-id="business.act.skillscorecard1" disabled={人草 == null} onClick={放弃人}>放弃修改</Button>
+                  <Button data-set-id="business.act.skillscorecard3" disabled={人草 == null} onClick={放弃人}>放弃修改</Button>
                   <Button data-set-id="business.act.skillscorecard2" disabled={!目标.按人[人]} onClick={() => { const 交 = 概况.存档.版本; void 做(() => 设打分个人权重(人, null, 交), (新) => { 清人草(); 推(set公司版, 交, 新); }).then((r) => !r.ok && set错(r.error ?? "没改成")); }}>改回公司默认</Button>
                 </div>
               )}
@@ -186,7 +186,7 @@ export default function SkillScoreCard() {
             <div className="cdc-save">
               <SaveButton disabled={参草 == null || !参合格} data-testid="skill-score-save-parties"
                 做={() => 做(() => 设打分参与方({ 上级评: 参值.上级评, 自评: 参值.自评, 上级比例: 参值.上级比例 as number }, 参基 ?? 概况.参与基准), 清参草)}>保存</SaveButton>
-              <Button data-set-id="business.act.skillscorecard1" disabled={参草 == null} onClick={放弃参}>放弃修改</Button>
+              <Button data-set-id="business.act.skillscorecard4" disabled={参草 == null} onClick={放弃参}>放弃修改</Button>
             </div>
           )}
         </>

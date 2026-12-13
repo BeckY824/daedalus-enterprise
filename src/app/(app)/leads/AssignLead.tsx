@@ -63,8 +63,11 @@ export function useBatchAutoAssign(
   /** 先问那种（线索页，ls.ld.batch）：分完的名单就地摆在列表上方，可以收，不弹 modal.info */
   const [名单, set名单] = useState<Extract<Awaited<ReturnType<typeof 批量自动分配>>, { ok: true }>["结果"] | null>(null);
   const 传给服务端 = 选项?.项目 ? { 项目: true as const } : {};
-  const 批量自动分 = async function 批量自动分(ids: string[], 清空: () => void, 选中行: readonly { id: string; ownerId: string | null }[] = []) {
+  const 批量自动分 = async function 批量自动分(ids: string[], 清空: () => void, 选中行: readonly { id: string; ownerId: string | null; 待分配?: boolean }[] = []) {
     const 原负责人们 = Object.fromEntries(选中行.map((r) => [r.id, r.ownerId]));
+    // 新线索（项目）勾选时看到的是待分配的：带上，服务端核「现在已不是待分配」= 别人刚分好，不覆盖（单条分配同）；线索（老表）没有这一说
+    const 待们 = 选项?.项目 ? Object.fromEntries(选中行.filter((r) => r.待分配).map((r) => [r.id, true as const])) : {};
+    const 原待分配话 = Object.keys(待们).length ? { 原待分配们: 待们 } : {};
     if (选项?.先问) {
       /*
         ls.ld.batch（P-界面-40 批量分配 = 后果框）：先说清分给谁、分不出去的怎么办，确认了才分。
@@ -81,7 +84,7 @@ export function useBatchAutoAssign(
         是: "自动分配",
         危: false,
         async 做() {
-          const res = await 批量自动分配(ids, { ...传给服务端, 原负责人们 });
+          const res = await 批量自动分配(ids, { ...传给服务端, 原负责人们, ...原待分配话 });
           if (!res.ok) return res;
           结果 = res.结果;
           return { ok: true };
@@ -112,7 +115,7 @@ export function useBatchAutoAssign(
         危: false,
         宽: 520,
         async 做() {
-          const r = await 批量自动分配(ids, { ...传给服务端, 原负责人们 });
+          const r = await 批量自动分配(ids, { ...传给服务端, 原负责人们, ...原待分配话 });
           if (!r.ok) return r;
           分完 = r;
           return { ok: true };
@@ -123,7 +126,7 @@ export function useBatchAutoAssign(
     } else {
       set批错(null);
       try {
-        res = await 批量自动分配(ids, { ...传给服务端, 原负责人们 });
+        res = await 批量自动分配(ids, { ...传给服务端, 原负责人们, ...原待分配话 });
       } catch (出错) {
         return void set批错(动作出错话(出错, "没分成，请稍后再试"));
       }
@@ -195,7 +198,7 @@ export function useBatchAutoAssign(
  * 给一条线索点「分配」：lead = null 时不显示；项目 = 企业版「新线索」（项目的线索阶段），id 是项目的。
  * 不看配额 = 企业版项目列表里的分配入口（11-01 会议 §5）：接手人后面、说明里不写配额，只是不显示，服务端照旧查
  */
-export function AssignLeadModal({ lead, 关, 不看配额 = false, 分好了 }: { lead: { id: string; name: string; ownerId: string | null; 项目?: boolean } | null; 关: () => void; 不看配额?: boolean; /** 给了 = 分成了把「分给谁」写回这一行（原型 pr.assign），不再弹成功提示 */ 分好了?: (接手人: string) => void }) {
+export function AssignLeadModal({ lead, 关, 不看配额 = false, 分好了 }: { lead: { id: string; name: string; ownerId: string | null; 项目?: boolean; 待分配?: boolean } | null; 关: () => void; 不看配额?: boolean; /** 给了 = 分成了把「分给谁」写回这一行（原型 pr.assign），不再弹成功提示 */ 分好了?: (接手人: string) => void }) {
   const router = useRouter();
   const 问一起转 = useCarryConfirm();
   /** 没分成的原因：就地写在框里（g.save：不弹顶部提示），框不关 */
@@ -267,7 +270,7 @@ export function AssignLeadModal({ lead, 关, 不看配额 = false, 分好了 }: 
       }
       const 哪条 = lead.项目 ? { projectId: lead.id } : { leadId: lead.id };
       // 原负责人 = 打开弹窗时看到的负责人（乐观锁）：别人先分走了回「已被分配」，不覆盖
-      const res = await 分配线索({ ...哪条, toUserId: v.toUserId, line: v.line || null, kind: v.kind, 原负责人: lead.ownerId, ...(带待办勾出 ? { 带待办: v.带待办 } : {}) });
+      const res = await 分配线索({ ...哪条, toUserId: v.toUserId, line: v.line || null, kind: v.kind, 原负责人: lead.ownerId, ...(lead.项目 && lead.待分配 ? { 原待分配: true } : {}), ...(带待办勾出 ? { 带待办: v.带待办 } : {}) });
       if (!res.ok) {
         set错(res.error);
         return;

@@ -15,7 +15,7 @@
 import type { Prisma } from "@/generated/prisma";
 import { prisma } from "../prisma";
 import { dayjs } from "../utils";
-import { 看全部 } from "../team-scope";
+import { 看全部, 恢复写 } from "../team-scope";
 import { 分段写 } from "../sql-chunk";
 import { 项目们撤培育计划 } from "../project/nurture-plan";
 import { 系统 } from "../project/timeout";
@@ -135,7 +135,8 @@ async function 重算最近跟进(tx: Tx, customerId: string) {
  */
 export async function 恢复(me: 谁, t: 软删表名, id: string): Promise<结果<恢复了>> {
   if (!(await 能管回收站(me))) return { ok: false, error: "只有系统管理员或回收站副手能恢复" };
-  return 恢复一条(t, id, me.id);
+  // 只读管理员当回收站副手也能恢复（P-删-02）：上面 能管回收站 判过才进 恢复写；彻底删不包（只给系统管理员）。查重捞回（恢复一条的另一个调用方）不包
+  return 恢复写(() => 恢复一条(t, id, me.id));
 }
 
 /** 恢复一条，不查谁能恢复：回收站页（恢复，先查权限）、查重捞回（查重撞上才给）共用 */

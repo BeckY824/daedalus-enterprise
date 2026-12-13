@@ -50,7 +50,7 @@ import { 即将逾期天数 } from "@/lib/project/home-cards";
  * 右上角「看板 / 列表」切换（lay=list 回到上面那张表）；点逾期 / 今天 / 本周那几张卡照旧是筛过的表。
  * 看板下面是「回收提醒」：按节点一条，天数从组织规则读，条长 = 这一圈 3 天内要回公海的项目数。
  */
-export default function BoardTodos({ 数, 看板, 卡, 布局 = "list", 回收, 回收项目 = [], 只看自己, 看全员, 只读 = false, 我id, 我是系统管理员 = false, 改不了的客户 = [], 我负责项目的客户 = [] }: {
+export default function BoardTodos({ 数, 看板, 卡, 布局 = "list", 回收, 回收项目 = [], 只看自己, 看全员, 范围词, 只读 = false, 我id, 我是系统管理员 = false, 改不了的客户 = [], 我负责项目的客户 = [] }: {
   /** 表格那份（列表时给） */
   数?: 复盘待办;
   /** 三列看板那份（全部待办、没选列表时给）；给了就摆看板、不摆表 */
@@ -62,6 +62,8 @@ export default function BoardTodos({ 数, 看板, 卡, 布局 = "list", 回收, 
   /** 3 天内要回公海的那几个项目（同 将回公海of 的 预警，回收日早的在前、最多 8 个）：回收提醒点开节点就列它们，原地记沟通 */
   回收项目?: 预警行[];
   只看自己: boolean; 看全员: boolean;
+  /** 卡头前面写清这些数是谁的（我的 / 团队 / 所选成员）；不给就不写（U-11②，逾期数三处范围本来不同） */
+  范围词?: string;
   /** 只读角色（业务角色只读管理员 / 销售教练，lib/enterprise/permissions.ts 只读角色）：不摆行首的勾、回收提醒里不摆「记一条沟通」——点了服务端也拒（3703 实操：只读管理员能点） */
   只读?: boolean;
   /** E-1005：客户负责人只能勾自己名下的，同事（下属）名下的不摆勾（colleague-item.ts，服务端同一条判定） */
@@ -280,7 +282,7 @@ export default function BoardTodos({ 数, 看板, 卡, 布局 = "list", 回收, 
       </div>
       <section className="btodo-list" aria-label="待办列表">
         <div className="btodo-head">
-          <b className="section-title">{待办卡叫法[卡]}<span className="card-count">（{计数[卡]}）</span></b>
+          <b className="section-title">{范围词}{待办卡叫法[卡]}<span className="card-count">（{计数[卡]}）</span></b>
           {错 && <span className="ov-todo-err" role="alert" title={错}>{错}</span>}
           <div className="btodo-head-r">
             {/* T-0246：点逾期 / 今天 / 本周卡筛选后胶囊不消失（原来只在「全部待办」摆，筛了就切不回看板）：筛选中停在「列表」，点「看板」= 回到全部待办的看板 */}

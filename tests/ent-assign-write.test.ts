@@ -129,6 +129,20 @@ describe("批量：500 位只发几句，不逐位查库", () => {
     expect((await prisma.$transaction((tx) => 重算客户分配(tx, [丙]))).map((x) => x.新)).toEqual(["自动分配"]);
   });
 
+  it("1213A-small9：现值已是「公海捞取」但没标记的，系统写公海捞取顺手补标记（不回原值）；已有别的标记不盖；写过的再来一次什么都不动", async () => {
+    const 读锁 = async (id: string) => (await prisma.customer.findUniqueOrThrow({ where: { id }, select: { assignLock: true } })).assignLock;
+    const 甲 = await 客户("公海捞取"); // 老数据：值对、没标记
+    expect(await 读锁(甲)).toBeNull();
+    expect(await prisma.$transaction((tx) => 写公海捞取(tx, 甲))).toBeUndefined(); // 没改分配方式，没有「原值」可还
+    expect(await 现值(甲)).toBe("公海捞取");
+    expect(await 读锁(甲)).toBe("公海捞取");
+    const 乙 = await 客户("公海捞取", 人工锁定);
+    await prisma.$transaction((tx) => 写公海捞取(tx, 乙));
+    expect(await 读锁(乙)).toBe(人工锁定);
+    await prisma.$transaction((tx) => 写公海捞取(tx, 甲));
+    expect(await 读锁(甲)).toBe("公海捞取");
+  });
+
   it("导入一趟里碰过的客户先登记、一趟写完统一重算一次（中途不算）", async () => {
     const 甲 = await 客户(null); const 乙 = await 客户(null);
     await prisma.$transaction(async (tx) => {

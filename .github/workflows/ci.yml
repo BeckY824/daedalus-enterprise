@@ -403,7 +403,7 @@ jobs:
         if: matrix.part == 'A'
         # 红了也把这轮的表留下，Summary 里看得到
         run: |
-          rc=0; node scripts/perf/enterprise-p95.mjs --out /tmp/perf --scale 1 --duration 60 --rounds 3 --extra --limit 300 --first-js || rc=$?
+          rc=0; node scripts/perf/enterprise-p95.mjs --out /tmp/perf --scale 1 --duration 60 --rounds 3 --extra --pages4 --limit 300 --first-js || rc=$?
           cp /tmp/perf/result.md /tmp/perf/A.md 2>/dev/null || true
           exit $rc
         env:
@@ -415,7 +415,7 @@ jobs:
         run: |
           node scripts/perf/enterprise-p95.mjs --out /tmp/perf --scale 1 --extra --prepare-only
           DATABASE_URL=file:/tmp/perf/crm.db SEED=/tmp/perf/seed.json NODE_ENV=development npx tsx scripts/perf/enterprise-org-seed.ts
-          node scripts/perf/enterprise-p95.mjs --out /tmp/perf --scale 1 --duration 60 --rounds 3 --extra --limit 400 --reuse-db
+          node scripts/perf/enterprise-p95.mjs --out /tmp/perf --scale 1 --duration 60 --rounds 3 --extra --pages4 --limit 400 --reuse-db
         env:
           GATE: "1"
       - name: 结果写进 Summary
