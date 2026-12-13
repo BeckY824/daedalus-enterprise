@@ -5,7 +5,7 @@
  *   T-0278 每页条数点一下选 50 → 记下；再进页地址没带条数 → 按记的查一次
  *   T-0252 常用渠道行点一下选上（真 ChannelPicker）
  */
-import { 补全动作桩 } from "./helpers/action-stubs";
+import { readFileSync } from "node:fs";
 import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
@@ -31,6 +31,13 @@ const 桩: Plugin = { name: "ui22", setup(b) {
   stub(/^\.\.\/channels\/actions$/, `export const saveChannel=${空跑};`);
   stub(/^\.\/handover-actions$/, `const f=${空跑};export const 确认交接=f,拒收交接=f,撤回交接=f,改接手人=f;`);
   stub(/^(\.\/|\.\.\/)actions$/, `const f=${空跑};export const saveCustomer=f,checkDuplicate=async()=>null,推荐人候选=async()=>[],patchCustomer=f,bulkFollowStatus=f,撤销改负责人=f,saveChannel=f,供应商候选=async()=>[],assignSalesOwner=f,取全部客户ids=async()=>({ok:true,ids:[],只读:0}),deleteCustomers=f,删除前清点=async()=>({}),客户删除预检=f,转走项目预览of=async()=>({项目数:0,项目:[]});`);
+  // "use server" 文件：每个 export 换成假的（同设置页用例的做法）
+  b.onLoad({ filter: /\/src\/.*\.tsx?$/ }, a => {
+    const src = readFileSync(a.path, "utf8");
+    if (!/^\s*(\/\*[\s\S]*?\*\/\s*|\/\/.*\n\s*)*["']use server["']/.test(src)) return undefined;
+    const 名们 = new Set([...src.matchAll(/^export\s+(?:async\s+)?(?:function|const)\s+([\p{L}\p{N}_$]+)/gmu)].map(m => m[1]));
+    return { loader: "js", contents: [...名们].map(n => `export const ${n}=async(...a)=>({ok:true,ids:[],项目数:0,项目:[]});`).join("\n") };
+  });
   b.onLoad({ filter: /.*/, namespace: "fixture" }, a => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
 } };
 const 打包 = async (contents: string) => (await build({ stdin: { contents, loader: "tsx", resolveDir: process.cwd() }, bundle: true, write: false, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, loader: { ".css": "empty" }, define: { "process.env.NODE_ENV": '"production"' }, banner: { js: "var process=globalThis.process??{env:{}};" }, plugins: [桩], logLevel: "silent" })).outputFiles[0].text;
