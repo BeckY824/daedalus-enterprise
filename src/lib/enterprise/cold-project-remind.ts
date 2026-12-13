@@ -16,6 +16,7 @@ import type { 组织 } from "./org";
 import { 通知里的客户名 } from "./notice-mask";
 import { 读冷项目 } from "./tri-state-detail";
 import { 分批, 离职交接中的 } from "./tri-state-db";
+import { 分段查 } from "@/lib/sql-chunk";
 import { 读驻场暂缓, 客户在暂缓, 现在暂缓中们 } from "./tri-state-onsite";
 import { beijingDay } from "@/lib/business-clock";
 import { 找条线总管理, 找直属上级, 本人在职 } from "./tri-state-people";
@@ -98,7 +99,7 @@ export async function 冷项目分档(org: 组织, 规则: 组织规则, 现在:
   };
   // 三选一：这一轮冷已选过几次继续跟（旧轮的次数不认），只读够档项目的那几行
   const 轮们 = new Map<string, { coldDay: string; deferCount: number }>();
-  if (选开) for (const 批 of 分批(项目们.filter((p) => (天们[p.id] ?? -1) >= 档.三选一).map((p) => p.id), 300)) for (const r of await prisma.entProjectCold.findMany({ where: { projectId: { in: 批 } }, select: { projectId: true, coldDay: true, deferCount: true } })) 轮们.set(r.projectId, r);
+  if (选开) for (const r of await 分段查(项目们.filter((p) => (天们[p.id] ?? -1) >= 档.三选一).map((p) => p.id), (段) => prisma.entProjectCold.findMany({ where: { projectId: { in: 段 } }, select: { projectId: true, coldDay: true, deferCount: true } }))) 轮们.set(r.projectId, r);
   for (const p of 项目们) {
     const 天 = 天们[p.id];
     if (天 === undefined || 天 < 档.标冷) continue;

@@ -15,6 +15,7 @@ import { 条线范围of } from "./line-viewer";
 import { 本人在职 } from "./tri-state-people";
 import { 读冷项目 } from "./tri-state-detail";
 import { 分批 } from "./tri-state-db";
+import { 分段查 } from "@/lib/sql-chunk";
 import { 通知里的客户名 } from "./notice-mask";
 import { 冷项目三选一开关, 冷档, 冷日of, 三选一天, 顺延上限, 能再顺延 } from "./cold-choice";
 
@@ -45,16 +46,16 @@ export async function 读冷项目列表(me: { id: string; role: string }, 现�
   if (!圈) { const 线 = 条线范围of(org, me.id); if (线) 圈 = 线.人们; }
   // 没动静天数不会比「建档到现在」更长：建档晚于（现在 − 第一次三选一天数）的一定没到点，库里先筛掉
   const 早于 = new Date(现在.getTime() - 档.三选一 * 86400000);
-  const 项目们 = await prisma.project.findMany({
+  const 基础 = {
     where: {
-      phase: { in: ["线索", "商机"] }, result: null, pooledAt: null, deletedAt: null, ownerId: { not: "" }, createdAt: { lte: 早于 },
-      ...(圈 ? { ownerId: { in: [...圈] } } : {}),
-      customer: { deletedAt: null, pool: { is: null }, poolInvalidAt: null, entClock: { is: { state: "活跃" } } },
+      phase: { in: ["线索", "商机"] as string[] }, result: null, pooledAt: null, deletedAt: null, ownerId: { not: "" }, createdAt: { lte: 早于 },
+      customer: { deletedAt: null, pool: { is: null }, poolInvalidAt: null, entClock: { is: { state: "活跃" as const } } },
     },
     select: { id: true, name: true, ownerId: true, customerId: true, customer: { select: { name: true, shortName: true, customerNo: true } } },
-    orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+    orderBy: [{ createdAt: "asc" as const }, { id: "asc" as const }],
     take: 候选上限,
-  });
+  };
+  const 项目们 = 圈 ? await 分段查([...圈], (段) => prisma.project.findMany({ ...基础, where: { ...基础.where, ownerId: { in: 段 } } })) : await prisma.project.findMany(基础);
   const 在职的 = 项目们.filter((p) => 本人在职(org, p.ownerId));
   if (!在职的.length) return [];
   const 天们: Record<string, number> = {};
@@ -62,13 +63,13 @@ export async function 读冷项目列表(me: { id: string; role: string }, 现�
   const 够档 = 在职的.filter((p) => (天们[p.id] ?? -1) >= 档.三选一);
   if (!够档.length) return [];
   const 轮们 = new Map<string, { coldDay: string; deferCount: number }>();
-  for (const 批 of 分批(够档.map((p) => p.id), 300)) for (const r of await prisma.entProjectCold.findMany({ where: { projectId: { in: 批 } }, select: { projectId: true, coldDay: true, deferCount: true } })) 轮们.set(r.projectId, r);
+  for (const r of await 分段查(够档.map((p) => p.id), (段) => prisma.entProjectCold.findMany({ where: { projectId: { in: 段 } }, select: { projectId: true, coldDay: true, deferCount: true } }))) 轮们.set(r.projectId, r);
   // 客户不露给我的（我只是项目负责人）：客户名写空，不借列表露出
   const 露 = await 露客户条件(me);
   const 露的 = new Set<string>();
   if (!露) for (const p of 够档) 露的.add(p.id);
-  else for (const 批 of 分批(够档.map((p) => p.id), 300)) for (const r of await prisma.project.findMany({ where: { id: { in: 批 }, ...露 }, select: { id: true } })) 露的.add(r.id);
-  const 名们 = new Map((await prisma.user.findMany({ where: { id: { in: [...new Set(够档.map((p) => p.ownerId))] } }, select: { id: true, name: true } })).map((u) => [u.id, u.name]));
+  else for (const r of await 分段查(够档.map((p) => p.id), (段) => prisma.project.findMany({ where: { id: { in: 段 }, ...露 }, select: { id: true } }))) 露的.add(r.id);
+  const 名们 = new Map((await 分段查([...new Set(够档.map((p) => p.ownerId))], (段) => prisma.user.findMany({ where: { id: { in: 段 } }, select: { id: true, name: true } }))).map((u) => [u.id, u.name]));
   const 行们: 冷项目表行[] = [];
   for (const p of 够档) {
     const 天 = 天们[p.id];
