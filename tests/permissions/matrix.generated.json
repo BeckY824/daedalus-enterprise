@@ -277,7 +277,7 @@
       "src/lib/enterprise/settings-scope-data.ts": "185e338200e5f669",
       "src/lib/enterprise/settings-scope.ts": "aef0a43ecf283e37",
       "src/lib/enterprise/skill-score-rules.ts": "584e65d5502920c1",
-      "src/lib/enterprise/switch-table.ts": "caebcb8ee82c5c70",
+      "src/lib/enterprise/switch-table.ts": "010d15e700da6918",
       "src/lib/enterprise/tri-state-hold.ts": "72f5abdcc8b3d35f",
       "src/lib/enterprise/tri-state-onsite.ts": "db17cbff722e6b74",
       "src/lib/enterprise/view-as-menu.ts": "d8633a8ad1f32eda",
