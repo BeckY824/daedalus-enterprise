@@ -136,7 +136,7 @@ export default function SkillScoreCard() {
           />
           {人 && 人值 && (
             <>
-              {待 && 人现用 && 人的现值 && 能力们.some(({ 键 }) => 人现用[键] !== 人的现值[键]) && <p className="cdc-note" data-testid="skill-score-pending-person">{说起用(转草(人现用) as 权重, 转草(人的现值) as 权重)}</p>}
+              {待 && 人现用 && 人的现值 && 能力们.some(({ 键 }) => 人现用[键] !== 人的现值[键]) && <p className="cdc-note" data-testid="skill-score-pending-person">{说起用(人现用, 人的现值 as 权重)}</p>}
               <WeightSet 草={人值} 改={(k, v) => set人草({ ...人值, [k]: v })} 禁={禁} 前缀="个人" />
               {概况.能改 && (
                 <div className="cdc-save">
