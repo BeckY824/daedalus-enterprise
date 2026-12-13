@@ -97,7 +97,6 @@ const 读 = new Set([
   "src/app/(app)/projects/actions.ts", // 只 import 记放回留痕（pool-release-trace），本身不写留痕；放回调 lib/project/db.ts 放回公海
   "src/app/(app)/projects/[id]/ProjectDetail.tsx",
   "src/app/(app)/projects/[id]/load.ts",
-  "src/lib/agent/prebrief.ts",
   "src/lib/agent/query.ts",
   "src/lib/enterprise/channel-dash-db.ts",
   "src/lib/enterprise/channel-dash.ts",

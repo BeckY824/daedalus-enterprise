@@ -25,6 +25,7 @@ import { 是市场创建全看客户 } from "@/lib/enterprise/market-view-db";
 import HistoryChanges from "./HistoryChanges";
 import DupeTrailCard from "./DupeTrailCard";
 import { 查重留痕卡开着, 能看留痕卡, 读留痕卡 } from "@/lib/enterprise/dupe-trail";
+import { AI卡钮of } from "../../projects/[id]/ai-card-slot";
 import MergedIntoLine from "../../projects/[id]/MergedIntoLine";
 import { 客户页项目地址 } from "@/lib/project/customer-detail-href";
 import MergeHost from "./MergeHost";
@@ -157,6 +158,7 @@ export default async function CustomerDetailPage({
     if (受限.项目区.当前) {
       const 并 = 受限.项目区.当前.p.已并入 ?? null;
       受限.项目区.已并入口 = <MergedIntoLine 待确认={受限.项目区.当前.p.跨并待确认 ?? null} 单={并} 项目名={受限.项目区.当前.p.name} 去={并 ? 客户页项目地址(id, 并.到id) : null} 嵌入 />;
+      受限.项目区.AI卡钮 = await AI卡钮of(受限.项目区.当前.AI卡入口, 受限.项目区.当前.p);
     }
     return <RestrictedCustomerDetail key={id} 数据={受限} />;
   }
@@ -322,6 +324,7 @@ export default async function CustomerDetailPage({
   if (项目区?.当前) {
     const 并 = 项目区.当前.p.已并入 ?? null;
     项目区.已并入口 = <MergedIntoLine 待确认={项目区.当前.p.跨并待确认 ?? null} 单={并} 项目名={项目区.当前.p.name} 去={并 ? 客户页项目地址(customer.id, 并.到id) : null} 嵌入 />;
+    项目区.AI卡钮 = await AI卡钮of(项目区.当前.AI卡入口, 项目区.当前.p);
   }
   const [[汇总, 跟进去处, 可见项目], 转让选项, 全待办计划] = 只项目几样 ?? [[null, null, null], null, null];
   // 同事项目上的待办计划不露标题 / 负责人 / 链接，只数条数（P0-3，P-看-12、P-界面-62）：留下没挂项目的（含 P-转-10 市场留下的）、挂在我看得到的项目上的、本人的；

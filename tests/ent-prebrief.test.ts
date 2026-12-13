@@ -40,6 +40,7 @@ vi.mock("@/lib/prisma", async () => {
 });
 vi.mock("@/lib/llm", async (原) => ({
   ...(await 原<typeof import("@/lib/llm")>()),
+  llmEnabled: async () => true,
   chatJSON: async (prompt: string, opts?: { feature?: string; timeoutMs?: number }) => {
     剧本.提示词们.push(prompt);
     剧本.选项们.push(opts);
@@ -61,6 +62,7 @@ import { 清授权缓存 } from "@/lib/enterprise/credit-meter";
 import { 生成战前速览, 校验速览, 抹联系方式 } from "@/lib/agent/prebrief";
 import type { 授权, 授权状态 } from "@/lib/license";
 import { 注入授权读取, 注入开关读取 } from "@/lib/capability";
+import { invalidateSettingsCache } from "@/lib/settings";
 
 const 甲 = "pb_xs_a";
 const 乙 = "pb_xs_b";
@@ -114,6 +116,7 @@ afterAll(async () => {
   fs.rmSync(临时.dir, { recursive: true, force: true });
 });
 afterEach(async () => {
+  await raw.setting.deleteMany({ where: { key: { startsWith: "ai-card-" } } }); // 花钱闸的在途 / 每日次数记在 Setting 里，每条用例清空
   剧本.提示词们.length = 0; 剧本.选项们.length = 0; 剧本.回 = undefined; 剧本.抛 = null; 剧本.token = 0; 剧本.延迟毫秒 = 0;
   清授权缓存();
   授权桩.状态 = undefined;
@@ -622,5 +625,79 @@ describe("战前速览", () => {
       expect(抹联系方式(原文), 原文).toBe(原文);
     }
     expect(抹联系方式("2000-12-03 报价 1,500,000 元，打 13800138000/0571-88888888 确认")).toBe("2000-12-03 报价 1,500,000 元，打 [号码]/[号码] 确认");
+  });
+});
+
+describe("1213A 审后修：花钱闸、计划口径、痛点藏、回避取法、金额抹", () => {
+  const 现 = new Date(20000 * 86400e3 + 4 * 3600e3);
+  it("并发点 3 次（双标签页）只调 1 次模型，其余回「正在生成中」", async () => {
+    剧本.回 = 好回(); 剧本.延迟毫秒 = 400;
+    const rs = await Promise.all([1, 2, 3].map(() => 生成战前速览({ projectId: 项目 }, 甲, { 授权状态: 非计量态(), 现在: 现 })));
+    expect(剧本.提示词们).toHaveLength(1);
+    expect(rs.filter((r) => r.ok)).toHaveLength(1);
+    for (const r of rs) if (!r.ok) expect(r.error).toContain("正在生成中");
+  });
+  it("每人每日 20 次（非计量模式也生效）：第 21 次拒「今天的次数用完了，明天再试」，不调模型；次日重新计", async () => {
+    剧本.回 = 好回();
+    for (let i = 0; i < 20; i++) expect((await 生成战前速览({ projectId: 项目 }, 甲, { 授权状态: 非计量态(), 现在: 现 })).ok).toBe(true);
+    const 满 = await 生成战前速览({ projectId: 项目 }, 甲, { 授权状态: 非计量态(), 现在: 现 });
+    expect(满).toEqual({ ok: false, error: "今天的次数用完了，明天再试" });
+    expect(剧本.提示词们).toHaveLength(20);
+    expect((await 生成战前速览({ projectId: 项目 }, 甲, { 授权状态: 非计量态(), 现在: new Date(现.getTime() + 86400e3) })).ok).toBe(true);
+  });
+  it("下次计划：同客户别的项目的计划、同事项目的计划不混进按项目速览；没挂项目的和本项目的留下", async () => {
+    const 他项目 = (await raw.project.create({ data: { name: "甲的别的项目", customerId: 客户, ownerId: 甲, creatorId: 甲 } })).id;
+    const 加计划 = (subject: string, projectId: string | null, 天: number) => raw.followPlan.create({ data: { subject, plannedAt: new Date(固定基准 + 天 * 86400e3), customerId: 客户, ownerId: 甲, projectId } });
+    await 加计划("别项目的最早计划", 他项目, 1);
+    await 加计划("本项目的计划", 项目, 2);
+    await 加计划("客户层的计划", null, 3);
+    剧本.回 = 好回();
+    await 生成战前速览({ projectId: 项目 }, 甲, { 授权状态: 非计量态(), 现在: 现 });
+    expect(剧本.提示词们[0]).not.toContain("别项目的最早计划");
+    expect(剧本.提示词们[0]).toContain("本项目的计划");
+    await raw.followPlan.deleteMany({ where: { customerId: 客户 } });
+    await raw.project.delete({ where: { id: 他项目 } });
+  });
+  it("痛点标注设成「藏」：痛点不进提示词；没藏照常进", async () => {
+    await raw.project.update({ where: { id: 项目 }, data: { painPoints: "编的痛点：担心交期" } });
+    剧本.回 = 好回();
+    await 生成战前速览({ projectId: 项目 }, 甲, { 授权状态: 非计量态(), 现在: 现 });
+    expect(剧本.提示词们[0]).toContain("编的痛点：担心交期");
+    await raw.setting.upsert({ where: { key: 规则.字段权限.key }, update: { value: "true" }, create: { key: 规则.字段权限.key, value: "true" } });
+    await raw.setting.upsert({ where: { key: 字段权限key }, update: { value: JSON.stringify({ 痛点标注: { sales: "藏" } }) }, create: { key: 字段权限key, value: JSON.stringify({ 痛点标注: { sales: "藏" } }) } });
+    invalidateSettingsCache();
+    忘掉企业版范围();
+    await raw.setting.deleteMany({ where: { key: { startsWith: "ai-card-" } } });
+    await 生成战前速览({ projectId: 项目 }, 甲, { 授权状态: 非计量态(), 现在: 现 });
+    expect(剧本.提示词们[1]).not.toContain("编的痛点");
+    await raw.setting.deleteMany({ where: { key: { in: [规则.字段权限.key, 字段权限key] } } });
+    invalidateSettingsCache();
+    忘掉企业版范围();
+    await raw.project.update({ where: { id: 项目 }, data: { painPoints: null } });
+  });
+  it("提示词写明不要复述钱数", async () => {
+    剧本.回 = 好回();
+    await 生成战前速览({ projectId: 项目 }, 甲, { 授权状态: 非计量态(), 现在: 现 });
+    expect(剧本.提示词们[0]).toContain("不要复述沟通记录里出现的任何钱数");
+  });
+  it("公海回避取法同详情页：满 90 天的原负责人不再被回避；冷却内的仍拒（poolPrevOwnerId + pooledAt）", async () => {
+    // 钟固定在 固定基准：冷却内 = 放回在 1 天前；满 90 天 = 放回在 100 天前（相对注入的钟算，不依赖真实今天）
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(固定基准);
+    try {
+      const 天 = 86400e3;
+      await raw.project.update({ where: { id: 项目 }, data: { pooledAt: new Date(固定基准 - 1 * 天), poolPrevOwnerId: 甲 } });
+      剧本.回 = 好回();
+      const 冷 = await 生成战前速览({ projectId: 项目 }, 甲, { 授权状态: 非计量态(), 现在: 现 });
+      expect(冷.ok).toBe(false);
+      await raw.setting.deleteMany({ where: { key: { startsWith: "ai-card-" } } });
+      await raw.project.update({ where: { id: 项目 }, data: { pooledAt: new Date(固定基准 - 100 * 天) } });
+      const 满 = await 生成战前速览({ projectId: 项目 }, 甲, { 授权状态: 非计量态(), 现在: 现 });
+      // 满 90 天不再回避：不再因「回避」被拒（旧写法读 pool-release 日志，满 90 天也照拒）
+      expect(满.ok).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
+    await raw.project.update({ where: { id: 项目 }, data: { pooledAt: null, poolPrevOwnerId: null } });
   });
 });

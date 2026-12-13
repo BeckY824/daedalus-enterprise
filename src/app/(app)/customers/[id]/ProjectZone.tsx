@@ -52,6 +52,8 @@ export type 项目区数据 = {
   当前: 项目详情Props | null;
   /** 当前项目顶上「已并入 → 留下的项目」那一行（第二批 2a，page.tsx 递 MergedIntoLine 进来）：递给 ProjectDetail 摆在告示格最上面 */
   已并入口?: ReactNode;
+  /** 当前项目的「AI 复盘」/「战前速览」按钮（1213A，page.tsx 按 当前.AI卡入口 建好）：递给 ProjectDetail */
+  AI卡钮?: ReactNode;
   /** 我写入的补画像、项目已转走 / 进公海：只读回执（项目名 + 现负责人 + 下一步），不出退回 / 撤销按钮 */
   转走回执?: { 项目名: string; 状态: string; 下一步: string; 异议id?: string; 待裁定?: boolean }[];
 };
@@ -297,6 +299,7 @@ export default function ProjectZone({ 数据, 槽, 挂动作, 报忙 }: { 数据
       key={当前.p.id}
       {...当前}
       已并入口={数据.已并入口}
+      AI卡钮={数据.AI卡钮}
       嵌入={{
         页签行: <ProjectSwitch 数据={数据} 当前id={当前.p.id} />,
         转走回执: <转走回执条 们={数据.转走回执} />,

@@ -58,6 +58,7 @@ import type { 放弃入口 } from "@/lib/enterprise/lead-giveup-core";
 import { useDetailNote, 框里原因, type 跑法, type 就地回执 } from "./detail-note";
 import { FoldSplit, ProjectFold, 模块钮色, 连体箭头, 计数题 } from "./ProjectFold";
 import { 卡名Provider, 客户详情卡点, 项目卡名 } from "./card-names";
+import type { AI卡入口 } from "@/lib/ai-card-entry";
 import { ProjectFillRequired, 定位到模块, 定位到附件格, 附件必填格 } from "./ProjectFillRequired";
 import { CustomerReadonlyCard } from "./CustomerReadonlyCard";
 import { 填法表, 客户格, type 窗外去处, type 草稿们, type 已签收格 } from "@/lib/project/required-fill";
@@ -633,6 +634,8 @@ export type 项目详情Props = {
   卡点?: 项目卡点 | null;
   /** 企业版教练主题（11-17）：看得到才给；没有主题、我也发不了 = null，沟通卡里不出这一块 */
   教练主题?: 项目主题们 | null;
+  /** 「AI 复盘」「战前速览」入口摆不摆（1213A）：服务端按动作同一判断算好，没给 = 都不摆 */
+  AI卡入口?: AI卡入口 | null;
 };
 
 /**
@@ -681,13 +684,15 @@ export type 嵌在客户页 = {
 };
 
 export default function ProjectDetail({
-  p, 能改, 候选, 在职, 联系人们, 角色们, 类别们, 卡点 = null, 教练主题 = null, 嵌入, 合并口 = null, 已并入口 = null,
+  p, 能改, 候选, 在职, 联系人们, 角色们, 类别们, 卡点 = null, 教练主题 = null, 嵌入, 合并口 = null, 已并入口 = null, AI卡钮 = null,
 }: 项目详情Props & {
   嵌入?: 嵌在客户页;
   /** 项目详情页（不嵌在客户页）的「并进另一个项目」框（page.tsx 递 MergeHost 进来，同客户页 合并口）；不给 = 不摆那一项 */
   合并口?: ReactNode;
   /** 顶上「已并入 → 留下的项目」那一行（第二批 2a，MergedIntoLine；两个 page.tsx 递进来，没并入时它自己画空）：摆在告示最上面 */
   已并入口?: ReactNode;
+  /** 「AI 复盘」/「战前速览」按钮（1213A，ai-card-slot.tsx，两个 page.tsx 按 props.AI卡入口 建好递进来）；不给 = 不摆 */
+  AI卡钮?: ReactNode;
 }) {
   const 显项目名 = p.客户在公海 ? 号码型名打码(p.name) : p.name;
   // 合并客户第二批 2a：项目详情页「⋯」里的「并进另一个项目」，点了经 merge-bridge 叫 合并口 开框（客户页走 RecordView 那份，不经这里）
@@ -1511,7 +1516,14 @@ export default function ProjectDetail({
         // 嵌在客户页：项目收藏星挪到这张卡头（审查 #2，页签行 1024 宽已经很挤），只管当前页签这个项目；编辑笔照旧在最右
         <span className="cd-card-acts">
           {底价标}
+          {AI卡钮}
           <ProjectStarButton projectId={p.id} 初值={p.收藏了 ?? false} />
+          {可改 && <Tooltip title="编辑项目"><Button type="text" size="small" icon={<EditOutlined />} aria-label="编辑项目" disabled={忙} onClick={() => set编辑开着(true)} /></Tooltip>}
+        </span>
+      ) : AI卡钮 ? (
+        // 独立项目页（没嵌在客户页）有 AI 按钮时才包一层；没有就保持下面原样，不动现有 DOM
+        <span className="cd-card-acts">
+          {AI卡钮}
           {可改 && <Tooltip title="编辑项目"><Button type="text" size="small" icon={<EditOutlined />} aria-label="编辑项目" disabled={忙} onClick={() => set编辑开着(true)} /></Tooltip>}
         </span>
       ) : 可改 && (p.企业版
