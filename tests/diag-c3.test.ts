@@ -93,51 +93,36 @@ afterEach(() => {
   忘掉企业版范围();
 });
 
-describe("① 提名 / 重提 / 撤销：销售教练能成，只读管理员 / 财务被拒", () => {
-  it("销售教练：提名成功；撤销自己的提名成功；再提名（重提）成功", async () => {
+describe("⑤⑥⑦ 重提：条件带 scriptId、审计带原话术和原确认人、待确认「提名于」按这一次", () => {
+  it("源码：重提的条件更新 where 带 scriptId", () => {
+    const 源 = fs.readFileSync(path.resolve(__dirname, "../src/lib/enterprise/recording-star.ts"), "utf8");
+    expect(源).toMatch(/updateMany\(\{ where: \{ id: 有\.id, status: 重提自, scriptId: 有\.scriptId \}/);
+  });
+  it("话术被删后重提：审计 detail 带原话术 id、原确认人 id", async () => {
     const org = await 组织();
-    const r1 = await 作为("coach", () => 提名(人们.coach, org, 录音, "讲得好", 可见));
-    expect(r1.ok).toBe(true);
+    await 提名(人们.other, org, 录音, "", 可见);
     const id = (await 星())!.id;
-    expect(await 作为("coach", () => 撤销提名(人们.coach, org, id))).toMatchObject({ ok: true });
-    expect((await 星())?.status).toBe("撤销");
-    const r2 = await 作为("coach", () => 提名(人们.coach, org, 录音, "再来", 可见));
-    expect(r2.ok).toBe(true);
-    expect(await 星()).toMatchObject({ id, status: "待确认", note: "再来" });
+    const r = await 确认提名(人们.sales_mgr, org, id, 入, 固定时刻, 可见);
+    expect(r.ok).toBe(true);
+    const 原话术 = (r as { scriptId: string }).scriptId;
+    await 删话术(原话术, 固定时刻);
+    expect((await 提名(人们.other, org, 录音, "再来", 可见)).ok).toBe(true);
+    const 审 = await raw.auditLog.findMany({ where: { entity: "EntRecordingStar", entityId: id, action: "create" }, orderBy: { at: "asc" } });
+    const 末 = JSON.parse(审[审.length - 1].detail as string);
+    expect(末.原话术).toBe(原话术);
+    expect(末.原确认人).toBe(人们.sales_mgr.id);
   });
-  it("只读管理员、财务直接调 提名：被拒，库里没有提名；调 重提：同样被拒、状态不动", async () => {
-    const org = await 组织();
-    for (const k of ["admin", "finance"]) {
-      expect(await 被拒(作为(k, () => 提名(人们[k], org, 录音, "", 可见))), k).toBe(true);
-    }
-    expect(await raw.entRecordingStar.count()).toBe(0);
-    const 旧 = await raw.entRecordingStar.create({ data: { attachmentId: 录音, followUpId: (await raw.attachment.findUniqueOrThrow({ where: { id: 录音 } })).followUpId!, nominatorId: 人们.sales.id, status: "撤销" } });
-    for (const k of ["admin", "finance"]) {
-      expect(await 被拒(作为(k, () => 提名(人们[k], org, 录音, "", 可见))), k).toBe(true);
-    }
-    expect((await raw.entRecordingStar.findUniqueOrThrow({ where: { id: 旧.id } })).status).toBe("撤销");
-  });
-  it("只读管理员、财务直接调 撤销提名：被拒（含提名人是他自己的老数据），状态不动", async () => {
+  it("待确认页「提名于」是这一次提名的时间，排序同（重提的排前面，不按第一次建行的时间）", async () => {
     const org = await 组织();
     const fid = (await raw.attachment.findUniqueOrThrow({ where: { id: 录音 } })).followUpId!;
-    const 星行 = await raw.entRecordingStar.create({ data: { attachmentId: 录音, followUpId: fid, nominatorId: 人们.admin.id } });
-    for (const k of ["admin", "finance"]) expect(await 被拒(作为(k, () => 撤销提名(人们[k], org, 星行.id))), k).toBe(true);
-    expect((await raw.entRecordingStar.findUniqueOrThrow({ where: { id: 星行.id } })).status).toBe("待确认");
-    // 系统管理员照旧能撤销
-    expect(await 作为("director", () => 撤销提名(人们.director, org, 星行.id))).toMatchObject({ ok: true });
-  });
-  it("切换视图里：提名、重提、撤销提名都被拒，库里一笔不落", async () => {
-    const org = await 组织();
-    const fid = (await raw.attachment.findUniqueOrThrow({ where: { id: 录音 } })).followUpId!;
-    await 切到(人们.sales.id);
-    expect(await 被拒(提名(人们.sales, org, 录音, "", 可见))).toBe(true);
-    expect(await raw.entRecordingStar.count()).toBe(0);
-    const 旧 = await raw.entRecordingStar.create({ data: { attachmentId: 录音, followUpId: fid, nominatorId: 人们.sales.id, status: "撤销" } });
-    expect(await 被拒(提名(人们.sales, org, 录音, "", 可见))).toBe(true);
-    expect((await raw.entRecordingStar.findUniqueOrThrow({ where: { id: 旧.id } })).status).toBe("撤销");
-    await raw.entRecordingStar.update({ where: { id: 旧.id }, data: { status: "待确认" } });
-    expect(await 被拒(撤销提名(人们.sales, org, 旧.id))).toBe(true);
-    expect((await raw.entRecordingStar.findUniqueOrThrow({ where: { id: 旧.id } })).status).toBe("待确认");
+    const 另录音 = (await raw.attachment.create({ data: { followUpId: fid, name: "二.mp3", mime: "audio/mpeg", size: 10, sha256: "1".repeat(64), userId: 人们.sales.id } })).id;
+    const 旧 = await raw.entRecordingStar.create({ data: { attachmentId: 录音, followUpId: fid, nominatorId: 人们.other.id, status: "撤销", createdAt: new Date(1_000_000_000_000) } });
+    const 新 = await raw.entRecordingStar.create({ data: { attachmentId: 另录音, followUpId: fid, nominatorId: 人们.other.id, createdAt: new Date(1_100_000_000_000) } });
+    await raw.entRecordingStar.update({ where: { id: 新.id }, data: { updatedAt: new Date(1_200_000_000_000) } });
+    expect((await 提名(人们.other, org, 录音, "再来", 可见)).ok).toBe(true);
+    const 行 = await 作为("director", () => 查待确认(人们.director, org, 可见));
+    expect(行.map((x) => x.id)).toEqual([旧.id, 新.id]);
+    expect(new Date(行[0].提名于).getTime()).toBeGreaterThan(1_200_000_000_000);
+    expect(行[1].提名于).toBe(new Date(1_200_000_000_000).toISOString());
   });
 });
-

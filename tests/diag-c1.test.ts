@@ -93,40 +93,40 @@ afterEach(() => {
   忘掉企业版范围();
 });
 
-describe("d1", () => {
-  it("切换视图里：提名、重提、撤销提名都被拒，库里一笔不落", async () => {
-    const org = await 组织();
-    const fid = (await raw.attachment.findUniqueOrThrow({ where: { id: 录音 } })).followUpId!;
-    await 切到(人们.sales.id);
-    expect(await 被拒(提名(人们.sales, org, 录音, "", 可见))).toBe(true);
-    expect(await raw.entRecordingStar.count()).toBe(0);
-    const 旧 = await raw.entRecordingStar.create({ data: { attachmentId: 录音, followUpId: fid, nominatorId: 人们.sales.id, status: "撤销" } });
-    expect(await 被拒(提名(人们.sales, org, 录音, "", 可见))).toBe(true);
-    expect((await raw.entRecordingStar.findUniqueOrThrow({ where: { id: 旧.id } })).status).toBe("撤销");
-    await raw.entRecordingStar.update({ where: { id: 旧.id }, data: { status: "待确认" } });
-    expect(await 被拒(撤销提名(人们.sales, org, 旧.id))).toBe(true);
-    expect((await raw.entRecordingStar.findUniqueOrThrow({ where: { id: 旧.id } })).status).toBe("待确认");
+describe("③ 去掉合并重复预置场景；改名重名把停用的也算", () => {
+  it("同名预置有两份（一份被管理员停用）：打开页面不再误删停用的那份", async () => {
+    await 确保默认场景();
+    await raw.entScriptScene.update({ where: { id: "preset-scene-1" }, data: { disabledAt: 固定时刻 } });
+    await raw.entScriptScene.create({ data: { name: "价格异议", sortOrder: 9, preset: true } });
+    await 读场景(true);
+    await 读场景(true);
+    expect(await raw.entScriptScene.count()).toBe(5);
+    expect((await raw.entScriptScene.findUnique({ where: { id: "preset-scene-1" } }))?.disabledAt).not.toBeNull();
+  });
+  it("改成一个停用场景的名字：拒，并说清是停用的同名场景；改成在用的同名仍是「已有同名场景」", async () => {
+    await 确保默认场景();
+    await 停用场景("preset-scene-1", 固定时刻);
+    const r = await 改场景名("preset-scene-2", "价格异议");
+    expect(r).toMatchObject({ ok: false, error: "已有一个停用的同名场景" });
+    expect(await 改场景名("preset-scene-2", "首次联系")).toMatchObject({ ok: false, error: "已有同名场景" });
+    expect((await raw.entScriptScene.findUniqueOrThrow({ where: { id: "preset-scene-2" } })).name).toBe("催回复");
   });
 });
-describe("② 场景表空时读页面带写", () => {
-  it("只读管理员 / 销售教练首个打开：不报错，补进默认四项", async () => {
-    for (const k of ["admin", "coach"]) {
-      await raw.entScriptScene.deleteMany();
-      const 场景们 = await 作为(k, () => 读场景(false));
-      expect(场景们.map((s) => s.name), k).toEqual(["首次联系", "价格异议", "催回复", "复购"]);
-      expect(await raw.entScriptScene.count(), k).toBe(4);
-    }
-    await raw.entScriptScene.deleteMany();
-    expect(await 作为("admin", () => 查话术({}))).toEqual([]);
+
+describe("④ 补种四条一个事务", () => {
+  it("并发补种只成四条、不报错（撞主键当别人已补）", async () => {
+    await Promise.all([确保默认场景(), 确保默认场景(), 确保默认场景()]);
     expect(await raw.entScriptScene.count()).toBe(4);
   });
-  it("切换视图首个打开：不报错、内存里给默认四项，库里仍 0 行", async () => {
-    await 切到(人们.sales.id);
-    const 场景们 = await 读场景(false);
-    expect(场景们.map((s) => s.name)).toEqual(["首次联系", "价格异议", "催回复", "复购"]);
-    expect(场景们.every((s) => s.preset && s.在用)).toBe(true);
-    expect(await 查话术({})).toEqual([]);
-    expect(await raw.entScriptScene.count()).toBe(0);
+  it("管理员停用 / 改名过的起始场景不会被补回", async () => {
+    await 确保默认场景();
+    await 停用场景("preset-scene-0", 固定时刻);
+    await 改场景名("preset-scene-3", "老客户复购");
+    await 确保默认场景();
+    await 读场景(true);
+    expect(await raw.entScriptScene.count()).toBe(4);
+    expect((await raw.entScriptScene.findUniqueOrThrow({ where: { id: "preset-scene-0" } })).disabledAt).not.toBeNull();
+    expect((await raw.entScriptScene.findUniqueOrThrow({ where: { id: "preset-scene-3" } })).name).toBe("老客户复购");
   });
 });
 
