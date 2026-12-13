@@ -13,6 +13,8 @@ import { DatabaseSync } from "node:sqlite";
 const 脚本 = createRequire(import.meta.url)("../scripts/ent-name-phone-clean.cjs") as {
   去号: (原: string, 要删: string[]) => string;
   取号: (s: string) => string[];
+  疑似微信串们: (原: string, 要删: string[]) => string[];
+  收了标签: (原: string, 要删: string[]) => boolean;
   main: (argv: string[], env: Record<string, string>, 现在?: () => number) => number;
 };
 const 钟 = () => 6_000_000;
@@ -255,6 +257,49 @@ describe("脚本读写（合成库）", () => {
     expect(行.c13[5]).toBe("同名");
     expect(行.c14[5]).toBe("杂符");
     expect(JSON.parse(行.c14[2])).toBe("孔十四 *"); // 「电话：」紧贴号，收掉
+  });
+
+  it("疑似微信号（号前紧贴字母）：整串没存过默认不写、单列；存过的照写；--include-wechat-like 才写；收标签、疑似微信号写进第 6 列", () => {
+    expect(脚本.疑似微信串们("张三 wx13800000015", ["13800000015"])).toEqual(["wx13800000015"]);
+    expect(脚本.疑似微信串们("张三 wx 13800000015", ["13800000015"])).toEqual([]);
+    expect(脚本.疑似微信串们("张三微信13800000015", ["13800000015"])).toEqual([]);
+    expect(脚本.收了标签("张三 微信 13800000015", ["13800000015"])).toBe(true);
+    expect(脚本.收了标签("微信 张三 13800000015", ["13800000015"])).toBe(false);
+    const 加 = (id: string, n: number, 名: string, 联系微信: string | null, 联系电话: string | null) => {
+      改("insert into Customer(id,name,customerNo,updatedAt) values(?,?,?,?)", id, 名, n, 20 + n);
+      改("insert into Contact(id,name,phone,wechat,isPrimary,createdAt,customerId) values(?,?,?,?,1,1,?)", "k" + id, "z", 联系电话, 联系微信, id);
+    };
+    加("c15", 15, "钱十五 wx13800000015", null, null);          // 号不在名下、整串没存过 → 疑微信（不写）
+    加("c16", 16, "孙十六 ab13800000016", "AB13800000016", "13800000016"); // 整串存过（微信格，不分大小写）→ 照写，提示疑似微信号
+    加("c17", 17, "周十七 微信 13800000017", null, "13800000017");     // 收了标签
+    const f = 出名单("contact");
+    const 行 = Object.fromEntries(fs.readFileSync(f, "utf8").split("\n").filter(Boolean).map((l) => l.split("\t")).map((c) => [c[0], c]));
+    expect(行.c15[1]).toBe("疑微信");
+    expect(行.c15[5]).toBe("疑似微信号");
+    expect(行.c16[1]).toBe("删");
+    expect(行.c16[5]).toBe("疑似微信号");
+    expect(行.c17[1]).toBe("删");
+    expect(行.c17[5]).toBe("收标签");
+    expect(全部()).toMatch(/E 不动、单列（号前紧贴字母.*）：1 位；名单第 6 列带「疑似微信号」的共 2 位/);
+    // 疑微信那位不在 EXPECT 里，写入不动他
+    const n = Object.values(行).filter((c) => c[1] === "删" || c[1] === "补").length;
+    日志 = [];
+    expect(写(f, n, "contact")).toBe(0);
+    expect(客名()).toContain("c15=钱十五 wx13800000015");
+    expect(客名()).toContain("c16=孙十六");
+    expect(客名()).toContain("c17=周十七");
+    // 带 --include-wechat-like：空跑把他算进「补」，写才改（空跑和写要给一样）
+    const g = path.join(目录, "list2.tsv"); 日志 = [];
+    expect(跑(["--missing", "contact", "--include-wechat-like", "--list-out", g])).toBe(0);
+    const 行2 = Object.fromEntries(fs.readFileSync(g, "utf8").split("\n").filter(Boolean).map((l) => l.split("\t")).map((c) => [c[0], c]));
+    expect(行2.c15[1]).toBe("补");
+    expect(行2.c15[5]).toBe("疑似微信号");
+    const rb2 = path.join(目录, "rb2.json"); 日志 = [];
+    expect(跑(["--missing", "contact", "--include-wechat-like", "--apply", "--list", g, "--expect", "1", "--rollback", rb2, "--operator", "op"], { CONFIRM: "yes" })).toBe(0);
+    expect(客名()).toContain("c15=钱十五");
+    // 撤回不接这个开关
+    日志 = [];
+    expect(跑(["--undo", rb2, "--include-wechat-like", "--operator", "op"], { CONFIRM: "yes" })).toBe(2);
   });
 
   it("--with-projects：默认不带不改项目；带了要同时给 --expect-projects；实际比报的多整笔不写；写、历史、撤回（后来被改过的项目不动）", () => {
