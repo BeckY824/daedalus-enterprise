@@ -372,8 +372,7 @@ it("开录抛错那条路：drop 没回来之前面板不让再录（录音钮�
   await page.getByTestId("ptt-btn").click();
   await expect.poll(() => 数(环, "POST /api/coach-rec/crec1/drop"), { timeout: 8000 }).toBe(1);
   expect(await page.getByTestId("ptt-btn").isDisabled()).toBe(true);
-  await 切到按住(page);
-  await 按空格(page, 300);
+  await page.getByTestId("ptt-btn").dispatchEvent("click"); // 强点也不能再开一条
   await page.waitForTimeout(300);
   expect(数(环, "POST /api/coach-rec/start")).toBe(1); // 没有再开一条
   环.放行();

@@ -169,7 +169,7 @@ it("finish 失败：面板留参数、给「重试保存」，重试只调同一
 });
 
 it("面板建队列时带账号和本机暂存；草稿条续传走同一队列 + finish", () => {
-  expect(面板).toMatch(/建片队列\(\{ 每秒字节, 变了: set队, 账号, 项目: projectId, 存储: 暂存库, 存不下: \(\) => set存不下\(true\) \}\)/);
+  expect(面板).toMatch(/建片队列\(\{ 每秒字节, 变了: set队, 账号, 项目: projectId, 存储: 暂存库, 存不下: \(\) => \{ 本段存不下 = true; set存不下\(true\); \} \}\)/);
   expect(面板).toContain("const 暂存库 = 账号 ? 建浏览器片存储() : null;");
   expect(草稿条).toContain("有 {g.段数} 段没传完");
   expect(草稿条).toContain('data-testid="crec-local-resume"');
