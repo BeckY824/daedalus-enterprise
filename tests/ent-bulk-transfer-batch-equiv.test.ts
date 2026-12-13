@@ -4,6 +4,7 @@ const 当前 = vi.hoisted(() => ({ 我: { id: "bq-boss", name: "总管理", role
 vi.mock("@/lib/auth", () => ({ requireUser: async () => 当前.我, getCurrentUser: async () => 当前.我 }));
 import { readFileSync, writeFileSync, existsSync } from "node:fs";
 import { prisma } from "@/lib/prisma";
+import type { Prisma } from "@/generated/prisma";
 import { resetDb } from "./reset";
 import { assignSalesOwner } from "@/app/(app)/customers/actions";
 import { 补内贸线 } from "./helpers/seed-line";
@@ -41,10 +42,10 @@ const 固定时刻 = new Date("2026-03-04T02:00:00Z"); // 只当造数时间，�
 async function 造数() {
   const 旧of = (i: number) => (i % 9 === 0 ? "bq-s3" : i === 13 ? "bq-s1" : i === 12 ? "bq-s2" : "bq-s1");
   await prisma.customer.createMany({ data: Array.from({ length: 份数 }, (_, i) => ({ id: 号(i), name: `对拍客户${i}`, phone: "", salesOwnerId: 旧of(i), createdAt: 固定时刻, updatedAt: 固定时刻 })) });
-  const 项目: Parameters<typeof prisma.project.createMany>[0]["data"] = [];
-  const 待办: Parameters<typeof prisma.task.createMany>[0]["data"] = [];
-  const 计划: Parameters<typeof prisma.followPlan.createMany>[0]["data"] = [];
-  const 项 = (id: string, i: number, ownerId: string, extra: Record<string, unknown> = {}) => 项目.push({ id, name: `项目${id}`, customerId: 号(i), ownerId, creatorId: ownerId || "bq-s1", ...extra } as never);
+  const 项目: Prisma.ProjectCreateManyInput[] = [];
+  const 待办: Prisma.TaskCreateManyInput[] = [];
+  const 计划: Prisma.FollowPlanCreateManyInput[] = [];
+  const 项 = (id: string, i: number, ownerId: string, extra: Record<string, unknown> = {}) => 项目.push({ id, name: `项目${id}`, customerId: 号(i), ownerId, creatorId: ownerId || "bq-s1", ...extra } as Prisma.ProjectCreateManyInput);
   for (let i = 0; i < 份数; i++) {
     const 主 = 旧of(i);
     const 种 = i % 12;
