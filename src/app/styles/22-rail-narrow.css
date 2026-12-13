@@ -23,7 +23,7 @@
   :root:root .shell .notice-bell-badge > .ant-badge-count { top: -4px; right: -4px; inset-inline-end: -4px; }
 
   .shell [data-rail-tip]:is(:hover, :focus-visible)::after {
-    content: attr(data-tip);
+    content: attr(data-rail-tip);
     position: fixed; left: calc(var(--rail-w) + 8px); z-index: var(--z-pop);
     padding: 4px 10px; border-radius: var(--r-card); white-space: nowrap; pointer-events: none;
     font-size: var(--fs-note); font-weight: 400; line-height: 1.5; color: var(--ink);
