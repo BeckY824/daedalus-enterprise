@@ -63,7 +63,7 @@ import { 名字在别处, 别处说法, 别处附件, 找人详, 没找到话 } 
 import type { BusinessConfig } from "../business-config";
 import type { BriefRecord } from "../ai-draft";
 import { 扩同义词 } from "./synonyms";
-import { 校验规格, 说人话, 编译, 能查的表, 查询表, 分组上限, 关联们, 用到的名字, 用到后售培育, 用到的联系人整号, 联系人整号键, 用到的公海名字, 公海名字键, 认字段, 节点记录类型叫法, type 名映射, type 查询规格, type 表名 } from "./query";
+import { 校验规格, 说人话, 编译, 能查的表, 查询表, 分组上限, 关联们, 用到的名字, 用到的人名分用, 用到后售培育, 用到的联系人整号, 联系人整号键, 用到的公海名字, 公海名字键, 认字段, 节点记录类型叫法, type 名映射, type 查询规格, type 表名 } from "./query";
 import { 限定的我 } from "../team-scope";
 import { 字段权限of } from "../enterprise/field-perm";
 import { 能看提成 } from "../project/commission-db";
@@ -1270,7 +1270,8 @@ export const TOOLS: Tool[] = [
         先精确后模糊（「小王」对不上全名时按包含找），都对不上就照实说，不瞎猜。
       */
       const 名字 = 用到的名字(规格, ctx.b);
-      const 映射: 名映射 = { 人: new Map(), 部门: new Map() };
+      const 映射: 名映射 = { 人: new Map(), 部门: new Map(), 创建人: new Map() };
+      const 人名 = 用到的人名分用(规格, ctx.b);
       // 「节点」比后售培育 / 潜客培育时先取好后售条件（query.ts 名映射.后售）
       if (企业版() && 用到后售培育(规格, ctx.b)) 映射.后售 = await 后售条件();
       if (企业版()) {
@@ -1290,11 +1291,15 @@ export const TOOLS: Tool[] = [
           for (const x of 公海名) 映射.公海名字.set(公海名字键(x.表, x.列, x.值), await 公海名字例外(x.表, x.列, x.值));
         }
       }
-      for (const n of 名字.人) {
-        let 们 = await prisma.user.findMany({ where: { name: n }, select: { id: true } });
-        if (!们.length) 们 = await prisma.user.findMany({ where: { name: { contains: n } }, select: { id: true } });
-        if (!们.length) return { summary: `没有叫${n}的同事`, data: { error: `没有叫「${n}」的同事。换个写法，或先用 query_records 查「同事」表看全名。` } };
-        映射.人.set(n, 们.map((u) => u.id));
+      // 人名换 id：先全名相同、再按包含。负责人等字段排掉历史创建人账号（同名在职同事不被它抢走）；创建人字段不排（要能对上历史创建人，E-1194）
+      for (const [名们, 目标, 排历史] of [[人名.普通, 映射.人, true], [人名.创建人, 映射.创建人!, false]] as const) {
+        const 排 = 排历史 ? 非历史创建人账号 : {};
+        for (const n of 名们) {
+          let 们 = await prisma.user.findMany({ where: { name: n, ...排 }, select: { id: true } });
+          if (!们.length) 们 = await prisma.user.findMany({ where: { name: { contains: n }, ...排 }, select: { id: true } });
+          if (!们.length) return { summary: `没有叫${n}的同事`, data: { error: `没有叫「${n}」的同事。换个写法，或先用 query_records 查「同事」表看全名。` } };
+          目标.set(n, 们.map((u) => u.id));
+        }
       }
       for (const n of 名字.部门) {
         let 们 = await prisma.entDept.findMany({ where: { name: n }, select: { id: true } });
