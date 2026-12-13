@@ -444,7 +444,7 @@ describe("1213A 参与方保存防互相覆盖（带打开时的基准比对）"
     expect(r).toEqual({ ok: false, error: "别人刚改过，请刷新页面再改" });
     const 后 = await 读参与基准();
     expect(后.参与方).toEqual(两边50);
-    expect(后.比例待).toEqual({ 起: 次月, 上级比例: 70 });
+    expect(后.比例待).toEqual({ 起: 本月, 上级比例: 70 });
     expect((await 审计参()).length).toBe(条数);
   });
   it("甲关自评 -> 乙旧页面改占比：被拒，自评仍关", async () => {
@@ -465,8 +465,8 @@ describe("1213A 参与方保存防互相覆盖（带打开时的基准比对）"
     expect((await 存参({ 上级评: true, 自评: true, 上级比例: 60 }, await 读参与基准())).ok).toBe(true); // 刷新后
     const 记 = await 审计参();
     const 末 = JSON.parse(记[记.length - 1].detail ?? "{}");
-    expect(末.前待改).toEqual({ 起: 次月, 上级比例: 70 });
-    expect(末.后待改).toEqual({ 起: 次月, 上级比例: 60 });
+    expect(末.前待改).toEqual({ 起: 本月, 上级比例: 70 });
+    expect(末.后待改).toEqual({ 起: 本月, 上级比例: 60 });
   });
   it("基准缺 / 格式不对一律按旧页面拒", async () => {
     for (const 坏 of [undefined, null, "x", { 参与方: 两边50 }, { 参与方: { 上级评: true }, 比例待: null }]) {
