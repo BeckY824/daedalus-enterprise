@@ -222,7 +222,7 @@ describe("⑤⑥⑦ 重提：条件带 scriptId、审计带原话术和原确认
     const org = await 组织();
     await 提名(人们.other, org, 录音, "", 可见);
     const id = (await 星())!.id;
-    const r = await 确认提名(人们.director, org, id, 入, 固定时刻, 可见);
+    const r = await 作为("director", () => 确认提名(人们.director, org, id, 入, 固定时刻, 可见)); // 带身份读：假 cookie 在场时没有身份的读按「谁都不是」收窄
     expect(r).toMatchObject({ ok: true });
     const 原话术 = (r as { scriptId: string }).scriptId;
     await 删话术(原话术, 固定时刻);
