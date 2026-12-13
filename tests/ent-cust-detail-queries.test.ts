@@ -169,8 +169,8 @@ describe("客户详情一次打开的查询条数", () => {
     await prisma.entMember.update({ where: { userId: 甲.id }, data: { managerId: 经理.id } });
     const 管 = await 造人("adm", "admin");
     忘掉企业版范围(); invalidateSettingsCache();
-    // 各角色一次打开的条数（12-14 实测，上限 = 实测 +0）：销售 120、销售管理 117、系统管理员 107
-    const 上限: Record<string, number> = { jia: 客户详情查询上限, jl: 117, adm: 107 };
+    // 各角色一次打开的条数（12-14 实测，上限 = 实测 +0）：销售 120、销售管理 118（117 + 录音断网续传找「我没传完的录音」1 句）、系统管理员 107
+    const 上限: Record<string, number> = { jia: 客户详情查询上限, jl: 118, adm: 107 };
     for (const 谁 of [甲, 经理, 管]) {
       await 量(谁);
       const 热 = await 量(谁);
