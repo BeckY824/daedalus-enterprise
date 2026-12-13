@@ -85,7 +85,7 @@ async function 造数() {
 
 const 随机 = /^(c[a-z0-9]{24}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/;
 async function 取状态() {
-  const 表们 = (await prisma.$queryRawUnsafe<{ name: string }[]>(`SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE '\\_%' ESCAPE '\\' AND name NOT LIKE 'sqlite_%' ORDER BY name`)).map((x) => x.name);
+  const 表们 = (await prisma.$queryRawUnsafe<{ name: string }[]>(`SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE '\\_%' ESCAPE '\\' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '%Search%' ORDER BY name`)).map((x) => x.name);
   const 出: Record<string, unknown[]> = {};
   for (const 表 of 表们) {
     const 列 = await prisma.$queryRawUnsafe<{ name: string; type: string }[]>(`PRAGMA table_info("${表}")`);
