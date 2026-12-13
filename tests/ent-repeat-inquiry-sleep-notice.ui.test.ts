@@ -8,6 +8,7 @@ import { build, type Plugin } from "esbuild";
 import path from "node:path";
 import { chromium, type Browser, type Page } from "playwright";
 import { 补全动作桩 } from "./helpers/action-stubs";
+import { 读全局样式 } from "./css-read";
 import { 出口C沉睡预告话 } from "@/lib/enterprise/repeat-inquiry";
 
 let browser: Browser, bundle: string;
@@ -84,7 +85,7 @@ async function 打开弹框(框数据: Record<string, unknown>, 交销售 = fals
   page.on("pageerror", (e) => errors.push(e.message));
   await page.route("http://repeat.test/**", (r) => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
   await page.goto("http://repeat.test");
-  await page.addStyleTag({ path: path.resolve("src/app/globals.css") });
+  await page.addStyleTag({ content: 读全局样式() });
   await page.evaluate((d) => { (window as unknown as { __框: unknown }).__框 = d; }, 框数据);
   await page.addScriptTag({ content: bundle });
   await page.evaluate((x) => { (window as unknown as { __render: (p: { 交销售: boolean }) => void }).__render({ 交销售: x }); }, 交销售);

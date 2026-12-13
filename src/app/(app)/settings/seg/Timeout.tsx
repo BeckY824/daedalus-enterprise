@@ -133,9 +133,9 @@ export default function TimeoutCard({
         <div key={阶段} style={{ marginBottom: 8 }}>
           <div style={{ fontWeight: 500, marginBottom: 8 }}>{阶段}阶段{阶段 === "线索" && 含后售注}</div>
           {节点们[阶段].map((n) => (
-            <div key={n} style={{ display: "flex", gap: 8, alignItems: "center", marginBottom: 8, minWidth: 0 }}>
+            <div key={n} style={{ display: "flex", gap: 8, alignItems: "center", marginBottom: 8, minWidth: 0, flexWrap: "wrap" }}>
               <span style={{ flex: "1 1 auto", minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} title={n}>{n}</span>
-              <span style={{ flex: "0 0 auto", color: "var(--text-muted)" }}>内贸</span>
+              <span className="set-timeout-pair"><span style={{ flex: "0 0 auto", color: "var(--text-muted)" }}>内贸</span>
               <InputNumber data-set-id="project.timeout.days"
                 aria-label={`「${n}」的处理时长`}
                 min={1} max={时长最大} precision={0} suffix="天" style={{ width: 120, flex: "0 0 auto" }}
@@ -143,8 +143,8 @@ export default function TimeoutCard({
                 disabled={!能改(n)}
                 value={天数[n] ?? null}
                 onChange={(v) => set天数((m) => ({ ...m, [n]: v }))}
-              />
-              <span style={{ flex: "0 0 auto", color: "var(--text-muted)" }}>外贸</span>
+              /></span>
+              <span className="set-timeout-pair"><span style={{ flex: "0 0 auto", color: "var(--text-muted)" }}>外贸</span>
               <InputNumber data-set-id="project.timeout.warn"
                 aria-label={`「${n}」的外贸处理时长`}
                 min={1} max={时长最大} precision={0} suffix="天" style={{ width: 120, flex: "0 0 auto" }}
@@ -152,7 +152,7 @@ export default function TimeoutCard({
                 disabled={!能改(n)}
                 value={外贸天数[n] ?? null}
                 onChange={(v) => set外贸天数((m) => ({ ...m, [n]: v }))}
-              />
+              /></span>
             </div>
           ))}
         </div>
