@@ -50,7 +50,7 @@ const 公海客户 = async () => {
 };
 const 回收站客户 = async () => {
   序号 += 1;
-  return prisma.customer.create({ data: { name: `回收站客户${序号}`, phone: `136${String(序号).padStart(8, "0")}`, salesOwnerId: 销售.id, deletedAt: new Date(2e12) } });
+  return prisma.customer.create({ data: { name: `回收站客户${序号}`, phone: `136${String(序号).padStart(8, "0")}`, salesOwnerId: 销管副手.id, deletedAt: new Date(2e12) } });
 };
 const 无效了 = async (id: string) => !!(await prisma.customer.findUniqueOrThrow({ where: { id } })).poolInvalidAt;
 const 在回收站 = async (id: string) => !!(await 看已删(() => prisma.customer.findUniqueOrThrow({ where: { id } }))).deletedAt;
