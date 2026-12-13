@@ -1294,7 +1294,7 @@ function WizardBody({ users, 要下一步, 企业, 新线索, 弹窗, 开关, �
             {分配警 && <Alert type="warning" showIcon className="cr-wide" data-testid="wizard-schedule-warn" title={分配警} />}
             {!企业 && 一格(null, "金额", (
               <Space.Compact className="cr-full">
-                <Select className="cr-cur" aria-label="币种" value={d.项目.currency} options={币种选项(企业?.常用?.币种)} onChange={(v) => 改("项目", { currency: v })} showSearch optionFilterProp="label" />
+                <Select className="cr-cur" aria-label="币种" value={d.项目.currency} options={币种选项()} onChange={(v) => 改("项目", { currency: v })} showSearch optionFilterProp="label" />
                 <InputNumber<number> className="cr-full" aria-label="金额" min={0} value={d.项目.amount} formatter={金额格式} onChange={(v) => 改("项目", { amount: v })} />
               </Space.Compact>
             ))}

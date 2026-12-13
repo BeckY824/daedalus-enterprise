@@ -4,7 +4,6 @@
  * 各取最近 30 条、按时间合在一起、去重取前 3。只在打开新建客户 / 新建项目时算一次，不进列表每行。
  */
 import { prisma } from "@/lib/prisma";
-import { 是币种 } from "@/lib/currency";
 import { 是业务线 } from "@/lib/enterprise/assign-line";
 
 export const 常用条数 = 3;
@@ -29,12 +28,12 @@ export function 标常用<T extends { id: string }>(渠道们: readonly T[], 常
 }
 
 /**
- * 本人最近用过的：渠道、国家、币种、业务线（T-0280）。两句查询和原来「常用渠道」那两句是同一对（我创建的项目 / 我负责的客户各最近 30 条），
+ * 本人最近用过的：渠道、国家、业务线（T-0280；企业版新建客户 / 项目没有币种格，币种在项目合同里、不在这一单范围，所以不算）。两句查询和原来「常用渠道」那两句是同一对（我创建的项目 / 我负责的客户各最近 30 条），
  * 只是多选了几列、去掉「渠道不为空」的限制（渠道为空的项目照样带币种），不加表、不多一句查询。
  * 同一时刻同一个人的并发调用合成一次（取客户页表单料 里渠道和建档向导各算一遍，原来是两对查询）。
  */
 const 在算 = new Map<string, Promise<最近用过>>();
-export type 最近用过 = { 渠道: string[]; 国家: string[]; 币种: string[]; 业务线: string[] };
+export type 最近用过 = { 渠道: string[]; 国家: string[]; 业务线: string[] };
 export function 我的最近用过(userId: string): Promise<最近用过> {
   const 已有 = 在算.get(userId);
   if (已有) return 已有;
@@ -44,17 +43,16 @@ export function 我的最近用过(userId: string): Promise<最近用过> {
 }
 async function 算最近用过(userId: string): Promise<最近用过> {
   const [项目们, 客户们] = await Promise.all([
-    prisma.project.findMany({ where: { creatorId: userId, deletedAt: null }, orderBy: { createdAt: "desc" }, take: 30, select: { channelId: true, currency: true, bizLine: true, createdAt: true } }),
+    prisma.project.findMany({ where: { creatorId: userId, deletedAt: null }, orderBy: { createdAt: "desc" }, take: 30, select: { channelId: true, bizLine: true, createdAt: true } }),
     prisma.customer.findMany({ where: { salesOwnerId: userId, deletedAt: null }, orderBy: { createdAt: "desc" }, take: 30, select: { channelId: true, addrCountry: true, bizLine: true, createdAt: true } }),
   ]);
   const 合 = [
-    ...项目们.map((r) => ({ 渠道: r.channelId, 国家: null, 币种: r.currency, 业务线: r.bizLine, 时: r.createdAt.getTime() })),
-    ...客户们.map((r) => ({ 渠道: r.channelId, 国家: r.addrCountry?.trim() || null, 币种: null, 业务线: r.bizLine, 时: r.createdAt.getTime() })),
+    ...项目们.map((r) => ({ 渠道: r.channelId, 国家: null, 业务线: r.bizLine, 时: r.createdAt.getTime() })),
+    ...客户们.map((r) => ({ 渠道: r.channelId, 国家: r.addrCountry?.trim() || null, 业务线: r.bizLine, 时: r.createdAt.getTime() })),
   ].sort((a, b) => b.时 - a.时);
   return {
     渠道: 前几个不同的(合.map((r) => r.渠道)),
     国家: 前几个不同的(合.map((r) => r.国家)),
-    币种: 前几个不同的(合.map((r) => (是币种(r.币种) ? r.币种 : null))),
     业务线: 前几个不同的(合.map((r) => (是业务线(r.业务线) ? r.业务线 : null))),
   };
 }

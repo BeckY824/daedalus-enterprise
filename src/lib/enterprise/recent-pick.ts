@@ -3,7 +3,7 @@
  * 取数在 channel-recent.ts（和「常用渠道」同一套、同一次查询）；这里只管排：不预填、不改选项的值，只挪位置。
  * 单独一个文件、不 import prisma：向导、地址格这些客户端组件要用，不能把服务端代码打进浏览器包。
  */
-export type 常用项 = { 国家: string[]; 币种: string[]; 业务线: string[] };
+export type 常用项 = { 国家: string[]; 业务线: string[] };
 
 type 项 = { value?: unknown };
 type 组 = { label: string; options: 项[] };
@@ -16,7 +16,7 @@ const 是组 = (x: 项 | 组): x is 组 => Array.isArray((x as 组).options);
  */
 export function 置顶<T extends 项 | 组>(选项: readonly T[], 常用: readonly string[] | undefined, 组名?: string): T[] {
   if (!常用?.length) return [...选项];
-  const 全: 项[] = 选项.flatMap((x) => (是组(x) ? x.options : [x]));
+  const 全: 项[] = 选项.flatMap((x): 项[] => (是组(x) ? x.options : [x]));
   const 挑 = 常用.map((v) => 全.find((o) => o.value === v && !(o as { disabled?: boolean }).disabled)).filter((o): o is 项 => !!o);
   if (!挑.length) return [...选项];
   const 中 = new Set<项>(挑);
