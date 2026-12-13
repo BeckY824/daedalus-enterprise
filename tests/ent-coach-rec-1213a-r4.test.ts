@@ -29,7 +29,7 @@ function 迟失败存储() {
 
 it("存不下记号：这次录音的暂存被清掉后，迟到的写入失败不再把记号记回去", async () => {
   const { 存, 失败 } = 迟失败存储();
-  const q = 建片队列({ 每秒字节: 3000, 账号: "u1", 项目: "p1", 存储: 存, 取: (async () => 回(200)) as typeof fetch });
+  const q = 建片队列({ 每秒字节: 3000, 账号: "u1", 项目: "p1", 存储: 存, 取: (async () => 回(503)) as typeof fetch });
   q.给编号("c1");
   q.放(1, 0, 块(5));
   await vi.advanceTimersByTimeAsync(10);
@@ -37,11 +37,12 @@ it("存不下记号：这次录音的暂存被清掉后，迟到的写入失败�
   失败();
   await vi.advanceTimersByTimeAsync(10);
   expect(有存不下记号("u1", "c1")).toBe(false);
+  q.停();
 });
 
 it("存不下记号：组件那边（丢掉、保存后）直接清记号，迟到的失败同样不再记上", async () => {
   const { 存, 失败 } = 迟失败存储();
-  const q = 建片队列({ 每秒字节: 3000, 账号: "u1", 项目: "p1", 存储: 存, 取: (async () => 回(200)) as typeof fetch });
+  const q = 建片队列({ 每秒字节: 3000, 账号: "u1", 项目: "p1", 存储: 存, 取: (async () => 回(503)) as typeof fetch });
   q.给编号("c1");
   q.放(1, 0, 块(5));
   await vi.advanceTimersByTimeAsync(10);
@@ -49,32 +50,65 @@ it("存不下记号：组件那边（丢掉、保存后）直接清记号，迟�
   失败();
   await vi.advanceTimersByTimeAsync(10);
   expect(有存不下记号("u1", "c1")).toBe(false);
+  q.停();
 });
 
-it("存不下记号：没清过时失败照记；清过之后新一轮暂存的失败照记（只挡清之前发起的写入）", async () => {
+it("存不下记号：这片还没传上去时失败照记（并叫一次提示）；清过之后新一轮暂存的失败照记（只挡清之前发起的写入）", async () => {
   const a = 迟失败存储();
-  const q = 建片队列({ 每秒字节: 3000, 账号: "u1", 项目: "p1", 存储: a.存, 取: (async () => 回(200)) as typeof fetch });
+  const 叫 = vi.fn();
+  const q = 建片队列({ 每秒字节: 3000, 账号: "u1", 项目: "p1", 存储: a.存, 存不下: 叫, 取: (async () => 回(503)) as typeof fetch }); // 传不上去（5xx 一直重试）：这片只在内存里
   q.给编号("c1");
   q.放(1, 0, 块(5));
   await vi.advanceTimersByTimeAsync(10);
   a.失败();
   await vi.advanceTimersByTimeAsync(10);
   expect(有存不下记号("u1", "c1")).toBe(true);
+  expect(叫).toHaveBeenCalledTimes(1);
   清存不下记号("u1", "c1");
   expect(有存不下记号("u1", "c1")).toBe(false);
   const b = 迟失败存储();
-  const q2 = 建片队列({ 每秒字节: 3000, 账号: "u1", 项目: "p1", 存储: b.存, 取: (async () => 回(200)) as typeof fetch });
+  const q2 = 建片队列({ 每秒字节: 3000, 账号: "u1", 项目: "p1", 存储: b.存, 取: (async () => 回(503)) as typeof fetch });
   q2.给编号("c1");
   q2.放(1, 0, 块(5));
   await vi.advanceTimersByTimeAsync(10);
   b.失败();
   await vi.advanceTimersByTimeAsync(10);
   expect(有存不下记号("u1", "c1")).toBe(true);
+  q.停(); q2.停();
+});
+
+it("存不下记号：片已经传成功（划掉记号之后），迟到的本机写入失败不再记「存不下」、也不叫提示（片在服务端，不丢）", async () => {
+  const { 存, 失败 } = 迟失败存储();
+  const 叫 = vi.fn();
+  const q = 建片队列({ 每秒字节: 3000, 账号: "u1", 项目: "p1", 存储: 存, 存不下: 叫, 取: (async () => 回(200)) as typeof fetch });
+  q.给编号("c1");
+  q.放(1, 0, 块(5));
+  await vi.advanceTimersByTimeAsync(10);
+  expect(q.状态().已传片).toBe(1); // 先传成功
+  失败();
+  await vi.advanceTimersByTimeAsync(10);
+  expect(有存不下记号("u1", "c1")).toBe(false);
+  expect(叫).not.toHaveBeenCalled();
+});
+
+it("存不下记号：片已传成功后，迟到的本机写入才成功，这片不能留在本机暂存里（否则草稿条白报「没传完」）", async () => {
+  const 内 = 建内存片存储();
+  let 放行: () => void = () => {};
+  const 闸 = new Promise<void>((ok) => { 放行 = ok; });
+  const 存: 片存储 = { ...内, 存: async (k, d) => { await 闸; await 内.存(k, d); } };
+  const q = 建片队列({ 每秒字节: 3000, 账号: "u1", 项目: "p1", 存储: 存, 取: (async () => 回(200)) as typeof fetch });
+  q.给编号("c1");
+  q.放(1, 0, 块(5));
+  await vi.advanceTimersByTimeAsync(10);
+  expect(q.状态().已传片).toBe(1);
+  放行();
+  await vi.advanceTimersByTimeAsync(10);
+  expect(内.全部()).toEqual([]);
 });
 
 it("存不下记号：别的录音被清，不影响这一条的迟到失败照记", async () => {
   const { 存, 失败 } = 迟失败存储();
-  const q = 建片队列({ 每秒字节: 3000, 账号: "u1", 项目: "p1", 存储: 存, 取: (async () => 回(200)) as typeof fetch });
+  const q = 建片队列({ 每秒字节: 3000, 账号: "u1", 项目: "p1", 存储: 存, 取: (async () => 回(503)) as typeof fetch });
   q.给编号("c1");
   q.放(1, 0, 块(5));
   await vi.advanceTimersByTimeAsync(10);
@@ -82,6 +116,7 @@ it("存不下记号：别的录音被清，不影响这一条的迟到失败照�
   失败();
   await vi.advanceTimersByTimeAsync(10);
   expect(有存不下记号("u1", "c1")).toBe(true);
+  q.停();
 });
 
 // ---------- 外壳清理：动态引入失败 ----------

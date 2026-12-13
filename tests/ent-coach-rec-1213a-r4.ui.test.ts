@@ -44,11 +44,13 @@ type 环境 = {
   闸: Promise<void>;
   /** 服务端「这条录音」现在的状态（status 接口 / resume 回） */
   段数: number;
+  /** finish 答 500（本应用的 JSON 错）：传完了存不上 */
+  finish失败: boolean;
 };
 const 新环境 = (x: Partial<Pick<环境, "chunk" | "挂" | "段数">> = {}): 环境 => {
   let 放: () => void = () => {};
   const 闸 = new Promise<void>((ok) => { 放 = ok; });
-  return { 请求: [], chunk: x.chunk ?? "ok", 挂: x.挂 ?? false, 放行: 放, 闸, 段数: x.段数 ?? 1 };
+  return { 请求: [], chunk: x.chunk ?? "ok", 挂: x.挂 ?? false, 放行: 放, 闸, 段数: x.段数 ?? 1, finish失败: false };
 };
 const 录 = (status: string, 段数: number) => ({ id: "crec1", status, sourceKind: "网页录", 文件名: null, 总字节: null, 已收字节: 0, 已收片: [], 格式: null, 开始于: "", 更新于: "1", 能听: false, 时长毫秒: 5000, 段数, 打断们: [], 能补: true, 错: null });
 
@@ -82,7 +84,7 @@ const 假麦 = (抛: boolean) => {
   };
 };
 
-async function 开页(ctx: BrowserContext, 环: 环境, opt: { 抛?: boolean } = {}): Promise<Page> {
+async function 开页(ctx: BrowserContext, 环: 环境, opt: { 抛?: boolean; 无库?: boolean } = {}): Promise<Page> {
   const page = await ctx.newPage();
   page.setDefaultTimeout(10_000);
   await page.route("http://crec.test/**", async (r) => {
@@ -98,7 +100,7 @@ async function 开页(ctx: BrowserContext, 环: 环境, opt: { 抛?: boolean } =
     if (url.pathname.endsWith("/status")) return json({ ok: true, 录音: 录("上传中", 环.段数) });
     if (url.pathname.endsWith("/resume")) return json({ ok: true, 录音: 录("上传中", 环.段数) });
     if (url.pathname.endsWith("/start")) return json({ ok: true, 录音: 录("上传中", 0) });
-    if (url.pathname.endsWith("/finish")) { if (环.挂) await 环.闸; return json({ ok: true, 录音: 录("待提交", 环.段数 + 1) }); }
+    if (url.pathname.endsWith("/finish")) { if (环.挂) await 环.闸; if (环.finish失败) return json({ error: "没存上，请重试" }, 500); return json({ ok: true, 录音: 录("待提交", 环.段数 + 1) }); }
     if (url.pathname.endsWith("/drop")) { if (环.挂) await 环.闸; return json({ ok: true, 录音: 录("待提交", 环.段数) }); }
     return json({ error: "没有" }, 404);
   });
@@ -106,6 +108,7 @@ async function 开页(ctx: BrowserContext, 环: 环境, opt: { 抛?: boolean } =
   await page.addStyleTag({ content: 读全局样式() });
   await page.evaluate(假锁);
   await page.evaluate(假麦, !!opt.抛);
+  if (opt.无库) await page.evaluate(() => { Object.defineProperty(window, "indexedDB", { configurable: true, value: undefined }); }); // 隐私模式 / 旧浏览器：根本没有 IndexedDB
   await page.addScriptTag({ content: bundle });
   return page;
 }
@@ -246,5 +249,177 @@ it("锁的时序：开录抛错那条路，drop 没回来锁一直在，回来�
   await expect.poll(() => 锁在(page), { timeout: 3000 }).toBe(true); // drop 还没回来：另一个窗口仍要认得出「这条在处理」
   环.放行();
   await expect.poll(() => 锁在(page), { timeout: 5000 }).toBe(false);
+  await ctx.close();
+}, 60_000);
+
+// ---------- 第五轮：这一段还有没交完的片，面板里不许再录同一段 ----------
+
+const 数 = (环: 环境, 头: string) => 环.请求.filter((x) => x.startsWith(头)).length;
+const 切到按住 = async (page: Page) => { await page.getByTestId("ptt-mode").getByText("按住说话").click(); };
+/** 按住空格 ms 毫秒（焦点在面板上） */
+async function 按空格(page: Page, ms: number) {
+  await page.getByTestId("ptt-panel").focus();
+  await page.keyboard.down("Space");
+  await page.waitForTimeout(ms);
+  await page.keyboard.up("Space");
+}
+/** 面板里各处「会清片 / 会写同一段号」的入口，锁住后都不能动：录音钮禁用、提交 / 删掉不在 */
+async function 该锁住(page: Page, 环: 环境) {
+  expect(await page.getByTestId("ptt-btn").isDisabled()).toBe(true);
+  expect(await page.getByTestId("ptt-btn").innerText()).toContain("上传中");
+  expect(await page.getByTestId("ptt-submit").count()).toBe(0);
+  expect(await page.getByTestId("ptt-delete").count()).toBe(0);
+  const 前 = { 续: 数(环, "POST /api/coach-rec/crec1/resume"), 开: 数(环, "POST /api/coach-rec/start") };
+  // 键盘：按住空格（按住式）长按 / 短按（不到 1 秒）都不开录
+  await 切到按住(page);
+  await 按空格(page, 1300);
+  await 按空格(page, 300);
+  await page.keyboard.press("Escape");
+  // 强行点（不管禁用）也不开录
+  await page.getByTestId("ptt-btn").dispatchEvent("click");
+  await page.waitForTimeout(300);
+  expect(数(环, "POST /api/coach-rec/crec1/resume")).toBe(前.续);
+  expect(数(环, "POST /api/coach-rec/start")).toBe(前.开);
+  expect(数(环, "POST /api/coach-rec/crec1/drop")).toBe(0);
+  expect(数(环, "POST /api/coach-rec/crec1/finish")).toBe(环.finish失败 ? 1 : 0);
+}
+
+it("补段被网关 413 拒后：面板里录音钮禁用、空格长按 / 短按 / 强点都不发 resume / drop，本机片一片不少，提示指向草稿条", async () => {
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+  const 环 = 新环境({ chunk: "网关413" });
+  const page = await 开页(ctx, 环);
+  await 补一段并停(page);
+  await page.getByTestId("ptt-tip").waitFor();
+  await page.waitForTimeout(500);
+  const 片前 = await 暂存键(page);
+  expect(片前.length).toBeGreaterThan(0);
+  await 该锁住(page, 环);
+  expect(await 暂存键(page)).toEqual(片前);
+  const 话 = await page.getByTestId("ptt-tip").innerText();
+  expect(话).toContain("草稿条");
+  expect(话).toContain("留在这台设备上"); // 存得下：片还在本机
+  await ctx.close();
+}, 60_000);
+
+it("补段被网关 413 拒、本机又存不下（没有 IndexedDB）：提示不许说「还留在这台设备上」，改说存不下", async () => {
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+  const 环 = 新环境({ chunk: "网关413" });
+  const page = await 开页(ctx, 环, { 无库: true });
+  await 补一段并停(page);
+  await page.getByTestId("ptt-tip").waitFor();
+  const 话 = await page.getByTestId("ptt-tip").innerText();
+  expect(话).not.toContain("留在这台设备上");
+  expect(话).toContain("存不下");
+  expect(await page.getByTestId("ptt-btn").isDisabled()).toBe(true); // 同样锁住
+  await ctx.close();
+}, 60_000);
+
+it("传完 finish 没成（重试保存）：同样锁住录音钮，空格不开录；重试保存成功后才放开", async () => {
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+  const 环 = 新环境();
+  环.finish失败 = true;
+  const page = await 开页(ctx, 环);
+  await page.evaluate((r) => (window as unknown as { __渲染面板: (x: unknown) => void }).__渲染面板(r), null);
+  await page.getByTestId("ptt-btn").click();
+  await page.getByTestId("ptt-float").waitFor();
+  await page.waitForTimeout(1300);
+  await page.getByTestId("ptt-btn").click();
+  await page.getByTestId("ptt-retry-finish").waitFor();
+  expect(await page.getByTestId("ptt-btn").isDisabled()).toBe(true);
+  expect(await page.getByTestId("ptt-btn").innerText()).toContain("上传中");
+  await 切到按住(page);
+  await 按空格(page, 1300);
+  await 按空格(page, 300);
+  await page.getByTestId("ptt-btn").dispatchEvent("click");
+  await page.waitForTimeout(300);
+  expect(数(环, "POST /api/coach-rec/start")).toBe(1); // 没有第二条
+  expect(数(环, "POST /api/coach-rec/crec1/resume")).toBe(0);
+  expect(数(环, "POST /api/coach-rec/crec1/drop")).toBe(0);
+  环.finish失败 = false;
+  await page.getByTestId("ptt-retry-finish").click();
+  await page.getByTestId("ptt-pending").waitFor();
+  await expect.poll(() => page.getByTestId("ptt-btn").isDisabled(), { timeout: 5000 }).toBe(false);
+  await ctx.close();
+}, 60_000);
+
+it("补段被网关 413 拒后关面板，走草稿条「接着传」：本机留的这段片传上去、再保存，一片不少", async () => {
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+  const 环 = 新环境({ chunk: "网关413" });
+  const page = await 开页(ctx, 环);
+  await 补一段并停(page);
+  await page.getByTestId("ptt-tip").waitFor();
+  await page.waitForTimeout(500);
+  const 片前 = await 暂存键(page);
+  expect(片前.length).toBeGreaterThan(0);
+  await 该锁住(page, 环);
+  环.chunk = "ok"; // 关了面板、网络好了
+  await 渲染草稿条(page);
+  await page.getByTestId("crec-local-left").waitFor();
+  await page.getByTestId("crec-local-resume").click();
+  await expect.poll(() => 数(环, "POST /api/coach-rec/crec1/finish"), { timeout: 10_000 }).toBe(1);
+  expect(await 暂存键(page)).toEqual([]);
+  const 末 = 环.请求.findIndex((x) => x.endsWith("/finish"));
+  for (const k of 片前) expect(环.请求.slice(0, 末).some((x) => x.startsWith("PUT ") && x.endsWith(`/chunk/${k.split("/")[2]}/${k.split("/")[3]}`))).toBe(true);
+  expect(数(环, "POST /api/coach-rec/crec1/drop")).toBe(0);
+  await ctx.close();
+}, 60_000);
+
+it("开录抛错那条路：drop 没回来之前面板不让再录（录音钮禁用，不回到「空」）；回来后放开", async () => {
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+  const 环 = 新环境({ 挂: true });
+  const page = await 开页(ctx, 环, { 抛: true });
+  await page.evaluate((r) => (window as unknown as { __渲染面板: (x: unknown) => void }).__渲染面板(r), null);
+  await page.getByTestId("ptt-btn").click();
+  await expect.poll(() => 数(环, "POST /api/coach-rec/crec1/drop"), { timeout: 8000 }).toBe(1);
+  expect(await page.getByTestId("ptt-btn").isDisabled()).toBe(true);
+  await 切到按住(page);
+  await 按空格(page, 300);
+  await page.waitForTimeout(300);
+  expect(数(环, "POST /api/coach-rec/start")).toBe(1); // 没有再开一条
+  环.放行();
+  await expect.poll(() => page.getByTestId("ptt-btn").isDisabled(), { timeout: 5000 }).toBe(false);
+  await ctx.close();
+}, 60_000);
+
+// ---------- 第五轮：接着传失败后重读本机，读失败 ≠ 一片不剩 ----------
+
+/** 让本机暂存的读（getAll）从第 n 次起抛错；之前的读照常 */
+const 第几次起读坏 = (page: Page, 让过: number) => page.evaluate((n) => {
+  const 原 = IDBIndex.prototype.getAll;
+  let 次 = 0;
+  IDBIndex.prototype.getAll = function (this: IDBIndex, ...a: Parameters<IDBIndex["getAll"]>) { if (次++ >= n) throw new Error("读坏了"); return 原.apply(this, a); };
+}, 让过);
+
+it("接着传失败后重读本机：读失败（不是一片不剩）时那一行原样不动、段数不变", async () => {
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+  const 环 = 新环境({ chunk: "网关413" });
+  const page = await 开页(ctx, 环);
+  await 种片(page, 2, 0);
+  await 种片(page, 3, 0);
+  await 渲染草稿条(page);
+  await page.getByTestId("crec-local-left").waitFor();
+  await 第几次起读坏(page, 1); // 点接着传时第一次读（取片）正常，传失败后的第二次读坏
+  await page.getByTestId("crec-local-resume").click();
+  await page.getByRole("alert").first().waitFor();
+  await page.waitForTimeout(300);
+  expect(await page.getByTestId("crec-local-left").count()).toBe(1);
+  expect(await page.getByTestId("crec-local-left").innerText()).toContain("有 2 段没传完");
+  expect((await 暂存键(page)).length).toBe(2);
+  await ctx.close();
+}, 60_000);
+
+it("点「接着传」时本机读不出来：不说「已经没有没传的片了」，那一行不去掉、不发请求", async () => {
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+  const 环 = 新环境();
+  const page = await 开页(ctx, 环);
+  await 种片(page, 2, 0);
+  await 渲染草稿条(page);
+  await page.getByTestId("crec-local-left").waitFor();
+  await 第几次起读坏(page, 0);
+  await page.getByTestId("crec-local-resume").click();
+  await page.getByRole("alert").first().waitFor();
+  expect(await page.getByRole("alert").first().innerText()).not.toContain("已经没有");
+  expect(await page.getByTestId("crec-local-left").count()).toBe(1);
+  expect(环.请求.some((x) => x.includes("/chunk/"))).toBe(false);
   await ctx.close();
 }, 60_000);
