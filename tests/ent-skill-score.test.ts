@@ -303,7 +303,7 @@ describe("并发：权重存档读改写要原子", () => {
     expect(await 写权重存档CAS(第一版文, { ...默认权重存档(), 版本: 2, 公司: 平(20) })).toBe(false);
     const 现 = await 读权重存档();
     expect(现.版本).toBe(2);
-    expect(现.公司.execution).toBe(60);
+    expect((现.待?.公司 ?? 现.公司).execution).toBe(60); // 改的权重放在「待生效」里（从次月起）
     expect(await 写权重存档CAS(await 读权重原文(), { ...现, 版本: 3, 公司: 平(20) })).toBe(true);
   });
   it("两人同时改：不管谁先读，成功几次版本就到几、审计就几条、各版本号不重复、库里是最后成功那份", async () => {
@@ -320,7 +320,7 @@ describe("并发：权重存档读改写要原子", () => {
     const 版们 = 行.map((r) => (JSON.parse(r.detail as string) as { 版本: number }).版本).sort();
     expect(new Set(版们).size).toBe(成);
     expect(版们).toEqual(Array.from({ length: 成 }, (_, i) => i + 1));
-    expect([A, B]).toContainEqual(现.公司);
+    expect([A, B]).toContainEqual(现.待?.公司 ?? 现.公司);
   });
 });
 
@@ -354,9 +354,10 @@ describe("参与方设置", () => {
   it("默认上级评开、自评关；两边都开可配比例；两个都关拒", async () => {
     expect(await 读参与方()).toEqual({ 上级评: true, 自评: false, 上级比例: 50 });
     const r = await 设参与方(当("老板"), { 上级评: true, 自评: true, 上级比例: 70 });
-    expect(r.ok && r.概况.比例).toEqual({ 上级: 70, 自评: 30 });
+    expect(r.ok && r.概况.比例).toEqual({ 上级: 50, 自评: 50 }); // 占比从次月起：这个月仍用原来的
+    expect(r.ok && r.概况.待比例?.上级比例).toBe(70);
     expect((await 设参与方(当("老板"), { 上级评: false, 自评: false, 上级比例: 70 })).ok).toBe(false);
-    expect(await 读参与方()).toEqual({ 上级评: true, 自评: true, 上级比例: 70 });
+    expect(await 读参与方()).toMatchObject({ 上级评: true, 自评: true }); // 开关即时生效
     const 页 = (await 读能力矩阵(当("老板"), 现在))!;
     expect(页.比例).toEqual({ 上级: 70, 自评: 30 });
   });
