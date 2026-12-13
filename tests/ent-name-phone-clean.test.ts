@@ -27,6 +27,17 @@ describe("去号：删号后收拾空格、空括号、首尾标点", () => {
     ["王小明 - 13800000003", "王小明"],
     ["公司(张三 13800000001)", "公司(张三)"],
     ["张三 +8613800000001 / 李四 13800000001", "张三 / 李四"],
+    // 紧贴在号前后的空标签一起收
+    ["张三 微信 13800000001", "张三"],
+    ["张三 微信：13800000001 公司", "张三 公司"],
+    ["13800000001 微信 张三", "张三"],
+    ["张三 13800000001微信", "张三"],
+    ["联系电话：13800000001 王小明", "王小明"],
+    ["王小明 手机 13800000001 / 电话 13800000002", "王小明 /"],
+    // 夹在别的文字里的不动
+    ["微信 张三 13800000001 公司", "微信 张三 公司"],
+    ["联系人 张三 13800000001", "联系人 张三"],
+    ["张三 13800000001 微信公司", "张三 微信公司"],
   ])("%s → %s", (原, 新) => {
     expect(脚本.去号(原, 脚本.取号(原))).toBe(新);
   });
@@ -53,7 +64,10 @@ describe("脚本读写（合成库）", () => {
     const d = new DatabaseSync(库);
     d.exec(`create table User(id text primary key, name text, active integer);
       create table Customer(id text primary key, name text not null, shortName text, remark text, phone text not null default '', customerNo integer, updatedAt integer, deletedAt integer);
-      create table Contact(id text primary key, name text, phone text, wechat text, isPrimary integer, createdAt integer, customerId text, deletedAt integer);
+      create table Contact(id text primary key, name text, phone text, wechat text, email text, isPrimary integer, createdAt integer, customerId text, deletedAt integer);
+      create table CustomerExtra(customerId text primary key, wechat text, whatsapp text, email text, alibabaId text);
+      create table Project(id text primary key, name text, customerId text, deletedAt integer);
+      create table AuditLogTarget(auditLogId text, entity text, entityId text);
       create table ContactCustomer(id text primary key, contactId text, customerId text);
       create table ContactMethod(id text primary key, customerId text, contactId text, kind text, value text, numberKey text, formatStatus text, region text, createdAt integer);
       create table EntExternalRef(id text primary key, entity text, targetId text);
@@ -77,10 +91,13 @@ describe("脚本读写（合成库）", () => {
     联.run("k4", "丁", null, null, 1, 1, "c4", null);
     联.run("k9", "戊", null, null, 1, 1, "c9", null);
     联.run("k10", "己", "+86 138 0000 0004", null, 1, 1, "c10", null);                // 别的客户名下有 c4 的号
-    联.run("k8", "庚", null, null, 1, 1, "c8", null);
+    联.run("k8", "庚 13800000008", null, null, 1, 1, "c8", null);                       // 联系人姓名里也带着号
     d.prepare("insert into ContactCustomer values('l1','k9','c8')").run();             // 吴九名下的联系人挂靠到 c8
     d.prepare("insert into ContactMethod values('m1','c9','k9','phone','13800000008','13800000008','ok',NULL,1)").run();
     d.prepare("insert into EntExternalRef values('x1','customer','c2')").run();
+    d.prepare("update Customer set remark='备注含 13800000008' where id='c8'").run();
+    const 项 = d.prepare("insert into Project values(?,?,?,?)");
+    项.run("p1", "张三 13800000001 项目", "c1", null); 项.run("p2", "李四项目 13800000002", "c2", null); 项.run("p3", "13800000002 微", "c2", null); 项.run("p4", "旧项目 13800000001", "c1", 1);
     d.close();
     日志 = [];
     vi.spyOn(console, "log").mockImplementation((s: string) => { 日志.push(String(s)); });
@@ -107,6 +124,8 @@ describe("脚本读写（合成库）", () => {
     expect(文).toMatch(/简称里有同样的号、一并处理 1 位/);
     expect(文).toMatch(/原系统同步来的客户 1 位/);
     expect(文).toMatch(/合计要写 3 位/);
+    expect(文).toMatch(/名下项目名还带着同一个号的 3 个项目（2 位客户）；联系人姓名里带同一个号的 1 位；备注里带同一个号的 1 位/); // 不带 --with-projects 也报
+    expect(文).not.toMatch(/要改的项目名/);
     expect(文).not.toMatch(/(?<!\d)1[3-9]\d{9}(?!\d)|张三|李四|赵六/);
     expect((fs.statSync(f).mode & 0o777).toString(8)).toBe("600");
     const 行 = fs.readFileSync(f, "utf8").split("\n").filter(Boolean).map((l) => l.split("\t").slice(0, 2).join(":"));
@@ -196,6 +215,85 @@ describe("脚本读写（合成库）", () => {
     expect(fs.existsSync(回)).toBe(false);
     expect(fs.existsSync(回 + ".tmp")).toBe(false);
     expect(查("select count(*) n from AuditLog")[0]).toEqual({ n: 0 });
+    expect(客名()[0]).toBe("c1=张三 13800000001 公司");
+  });
+  it("撞别家和应用查重同口径：别的客户的联系人微信 / 邮箱、档案微信 / WhatsApp / 邮箱、任何种类的子表、回收站里的客户 / 联系人，以及自己回收站里的联系人，都算撞，整位单列", () => {
+    const 号 = "13800000002"; // c2 本来是「补」
+    const 撞 = [
+      ["联系人微信（别家）", `insert into Contact(id,name,wechat,isPrimary,createdAt,customerId) values('kx','x','${号}',1,1,'c10')`],
+      ["联系人邮箱（别家）", `insert into Contact(id,name,email,isPrimary,createdAt,customerId) values('kx','x','${号}',1,1,'c10')`],
+      ["回收站里的联系人（别家）", `insert into Contact(id,name,phone,isPrimary,createdAt,customerId,deletedAt) values('kx','x','${号}',1,1,'c10',5)`],
+      ["自己回收站里的联系人", `insert into Contact(id,name,phone,isPrimary,createdAt,customerId,deletedAt) values('kx','x','${号}',0,1,'c2',5)`],
+      ["档案微信", `insert into CustomerExtra(customerId,wechat) values('c10','${号}')`],
+      ["档案 WhatsApp（带空格）", `insert into CustomerExtra(customerId,whatsapp) values('c10','138 0000 0002')`],
+      ["档案邮箱格", `insert into CustomerExtra(customerId,email) values('c10','${号}')`],
+      ["回收站里的客户的子表（任何种类）", `insert into ContactMethod values('mx','c7',NULL,'telegram','${号}','${号}','ok',NULL,1)`],
+      ["回收站里的客户的电话格", `update Customer set phone='${号}' where id='c7'`],
+    ];
+    for (const [名, sql] of 撞) {
+      改(sql);
+      日志 = [];
+      expect(跑(["--missing", "contact", "--list-out", path.join(目录, "l.tsv")]), 名).toBe(0);
+      const 行 = fs.readFileSync(path.join(目录, "l.tsv"), "utf8").split("\n").filter((l) => l.startsWith("c2\t"));
+      expect(行[0].split("\t")[1], 名).toBe("撞");
+      改("delete from Contact where id='kx'"); 改("delete from CustomerExtra where customerId='c10'"); 改("delete from ContactMethod where id='mx'"); 改("update Customer set phone='' where id='c7'");
+    }
+  });
+
+  it("名单第 6 列和空跑计数：去号后同名、留着夹在别的文字里的标签、首尾杂符；紧贴的标签收掉", () => {
+    改("insert into Customer(id,name,customerNo,updatedAt) values('c12','微信 钱十 13800000012 厂',12,22)");
+    改("insert into Contact(id,name,phone,isPrimary,createdAt,customerId) values('k12','z','13800000012',1,1,'c12')");
+    改("insert into Customer(id,name,customerNo,updatedAt) values('c13','吴九公司 13800000013',13,23)");
+    改("insert into Contact(id,name,phone,isPrimary,createdAt,customerId) values('k13','z','13800000013',1,1,'c13')");
+    改("insert into Customer(id,name,customerNo,updatedAt) values('c14','孔十四 电话：13800000014 *',14,24)");
+    改("insert into Contact(id,name,phone,isPrimary,createdAt,customerId) values('k14','z','13800000014',1,1,'c14')");
+    const f = 出名单("contact");
+    const 文 = 全部();
+    expect(文).toMatch(/同名 1 位；.*留着「微信 \/ 手机 \/ 电话 \/ 联系」字样（夹在别的文字里、没自动收）1 位；去号后首尾剩杂符 1 位/);
+    const 行 = Object.fromEntries(fs.readFileSync(f, "utf8").split("\n").filter(Boolean).map((l) => l.split("\t")).map((c) => [c[0], c]));
+    expect(行.c12[5]).toBe("留标签");
+    expect(行.c13[5]).toBe("同名");
+    expect(行.c14[5]).toBe("杂符");
+    expect(JSON.parse(行.c14[2])).toBe("孔十四 *"); // 「电话：」紧贴号，收掉
+  });
+
+  it("--with-projects：默认不带不改项目；带了要同时给 --expect-projects；实际比报的多整笔不写；写、历史、撤回（后来被改过的项目不动）", () => {
+    const f = 出名单("contact");
+    expect(写(f, 3, "contact")).toBe(0); // 不带：项目名不动
+    expect(查<{ name: string }>("select name from Project order by id").map((r) => r.name)).toEqual(["张三 13800000001 项目", "李四项目 13800000002", "13800000002 微", "旧项目 13800000001"]);
+    expect(跑(["--undo", 回, "--operator", "op"], { CONFIRM: "yes" })).toBe(0);
+    fs.rmSync(回);
+    日志 = [];
+    expect(跑(["--missing", "contact", "--with-projects", "--list-out", f])).toBe(0);
+    expect(全部()).toMatch(/要改的项目名 2 个（去号后不足 2 字、不动 1 个）；写时带 --with-projects --expect-projects 2/);
+    expect(写(f, 3, "contact", ["--with-projects"])).toBe(2);
+    expect(写(f, 3, "contact", ["--expect-projects", "2"])).toBe(2);
+    expect(写(f, 3, "contact", ["--with-projects", "--expect-projects", "1"])).toBe(1); // 比报的多：整笔回滚
+    expect(fs.existsSync(回)).toBe(false);
+    expect(客名()[0]).toBe("c1=张三 13800000001 公司");
+    日志 = [];
+    expect(写(f, 3, "contact", ["--with-projects", "--expect-projects", "2"])).toBe(0);
+    expect(全部()).toMatch(/项目名已改 2 个（去号后不足 2 字不动 1 个，并发跳过 0 个；带 --with-projects）/);
+    expect(查<{ name: string }>("select name from Project order by id").map((r) => r.name)).toEqual(["张三 项目", "李四项目", "13800000002 微", "旧项目 13800000001"]);
+    expect(查("select count(*) n from AuditLog where entity='Project'")[0]).toEqual({ n: 2 });
+    expect(查("select count(*) n from AuditLogTarget where entity='Customer'")[0]).toEqual({ n: 2 });
+    expect(查<{ summary: string; detail: string }>("select summary, detail from AuditLog where entity='Project'").map((x) => x.summary + x.detail).join("")).not.toMatch(/(?<!\d)1[3-9]\d{9}(?!\d)/);
+    改("update Project set name='李四项目 改' where id='p2'"); // 写后被人改过
+    日志 = [];
+    expect(跑(["--undo", 回, "--operator", "op"], { CONFIRM: "yes" })).toBe(0);
+    expect(全部()).toMatch(/项目名已还原 1 个，现值不是本批的或之后改过 1 个没动/);
+    expect(查<{ name: string }>("select name from Project order by id").map((r) => r.name)).toEqual(["张三 13800000001 项目", "李四项目 改", "13800000002 微", "旧项目 13800000001"]);
+  });
+
+  it("撤回：本批加的联系方式行值被人改过就不删（客户名照还原），没改才删", () => {
+    const f = 出名单("contact");
+    expect(写(f, 3, "contact")).toBe(0);
+    改("update ContactMethod set value='13800009999' where customerId='c2'");
+    日志 = [];
+    expect(跑(["--undo", 回, "--operator", "op"], { CONFIRM: "yes" })).toBe(0);
+    expect(全部()).toMatch(/已撤回 3 位/);
+    expect(全部()).toMatch(/联系方式行没删（值 \/ 类型 \/ 联系人变过或已不在）1 条/);
+    expect(查("select count(*) n from ContactMethod where customerId='c2'")[0]).toEqual({ n: 1 });
     expect(客名()[0]).toBe("c1=张三 13800000001 公司");
   });
 });
