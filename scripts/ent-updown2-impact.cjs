@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+/* eslint-disable @typescript-eslint/no-require-imports -- 总控在服务器上直接用 node 跑的 CommonJS 只读脚本（node:sqlite），不依赖应用代码，不进打包 */
 /**
  * 上下级第二步（E-1226 市场管理那一圈并入「逐级、含虚线」）上线前报影响：只读一份库，一行不写。
  *
