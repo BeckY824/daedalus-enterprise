@@ -87,7 +87,7 @@ for (const 三态 of [false, true]) {
             出[列] = []; 宽[列] = ci < 0 ? -1 : ths[ci].offsetWidth;
             [...t.querySelectorAll("tr")].forEach((tr, ri) => {
               const td = tr.children[ci] as HTMLElement | undefined;
-              if (ci >= 0 && td && td.tagName === "TD" && td.offsetParent && 截(td)) 出[列].push(ri);
+              if (ci >= 0 && td && td.tagName === "TD" && td.offsetParent && tr.classList.contains("ant-table-row") && 截(td)) 出[列].push(ri);
             });
           }
           const 框 = document.querySelector(".ant-table-content") as HTMLElement;

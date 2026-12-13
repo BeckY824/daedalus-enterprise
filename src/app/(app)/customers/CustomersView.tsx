@@ -1062,7 +1062,7 @@ export default function CustomersView({
       改成固定摆，没填的写「—」（X-08 空值都采用「—」）。客户名里带的「｜国家」（M-导入-54 补名字）不拆，另问业务方
     */
     {
-      title: "国家", key: "addrCountry", width: 宽(96, 84), 最小宽: 64,
+      title: "国家", key: "addrCountry", width: 宽(96, 84), 最小宽: 74, // 74 = 格内边距 8×2（cust-default-cols.css）+ 4 个汉字 56 + 余量：真实数据国家 2 字占 75%、≤4 字占 99%，4 字放全；更长的省略号 + 悬停（T-0255）
       render: (_: unknown, r: CustomerRow) => (有值(r.addrCountry) ? <span className="clamp-1" style={{ display: "block" }} title={r.addrCountry ?? ""}>{r.addrCountry}</span> : 空),
     },
     { title: "地址", key: "address", width: 180, 默认: false, render: (_: unknown, r) => { const t = 拼地址(r); return t ? <span title={t}>{t}</span> : 空; } },
@@ -1110,7 +1110,7 @@ export default function CustomersView({
         企业版显示抬头（11-17 客户抬头 PR-5，出口 1）：区域|简称 / 全称 / 类型 / 当前节点，全空写当前项目名、没项目名写编号|节点（F-040，lib/enterprise/customer-title.ts）。
         一行、放不下省略号，悬停看全文（P-抬头-11，同 11-04 全站一行省略，.fulltext 现在就是一行；TruncTip 量到截了才出，title 兜底）
       */
-      width: 企业 ? 宽(200, 148) : 160, ...(企业 ? { 最小宽: 100 } : {}),
+      width: 企业 ? 宽(200, 148) : 160, ...(企业 ? { 最小宽: 宽(100, 84) } : {}), // 紧凑下让出 16：国家 / 负责人放全多要的宽，表内横滚不变多（客户名本来就是省略号 + 悬停）
       常驻: true,
       render: (v, r) => {
         if (!企业) return <RowLink href={`/customers/${r.id}`} className="link-strong">{v}</RowLink>;
@@ -1204,7 +1204,7 @@ export default function CustomersView({
     ...(企业 ? 企业列 : 外贸 ? 外贸列 : []),
     ...(不问归属 ? [] : [{
       // 这一页有公海里的（「公海（原 X）」标签）照旧 140，三态开着也不收
-      title: "负责人", 列名: "负责人", key: "salesOwnerName", dataIndex: "salesOwnerName", width: 140, ...(rows.some((r) => r.pool) ? {} : { 最小宽: 88 }),
+      title: "负责人", 列名: "负责人", key: "salesOwnerName", dataIndex: "salesOwnerName", width: 140, ...(rows.some((r) => r.pool) ? {} : { 最小宽: 92 }), // 92 = 格内边距 8×2 + 头像 24 + 间隙 8 + 3 个汉字 42 + 余量：真实数据负责人 2–3 字，放全（T-0255）
       // 在公海里：写「公海（原 X）」——原负责人还挂着，但谁都能领
       render: (v: string, r: CustomerRow) => r.pool
         ? <Tag className="pool-tag" title={`${公海标签(v)} · ${r.pool.reason === "手动" ? "手动放回公海" : 进公海理由显示(r.pool.reason)}`}>{公海标签(v)}</Tag>
