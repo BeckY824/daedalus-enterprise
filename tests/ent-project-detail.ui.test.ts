@@ -3955,13 +3955,16 @@ describe("结算块（财务管理）", () => {
       await page.getByTestId("proj-settle-fill").click();
       await page.locator(".proj-settle-modal .ant-modal-title").getByText("改结算", { exact: true }).waitFor();
       expect(await page.locator(".proj-settle-modal .ant-modal-title").getByText("填结算", { exact: true }).count()).toBe(0);
-      await page.locator(".proj-settle-modal").getByRole("button", { name: /取\s*消/ }).click();
-      await 摆(page, { 结算: { ...结算基, 金额: null, 币种: null, 状态: null, 已开票金额: null, 可开票金额: null, 开票比: null } });
-      expect(await page.getByTestId("proj-settle-fill").innerText()).toMatch(/填\s*结算/);
-      await page.getByTestId("proj-settle-fill").click();
-      await page.locator(".proj-settle-modal .ant-modal-title").getByText("填结算", { exact: true }).waitFor();
       expect(errors).toEqual([]);
     } finally { await page.close(); }
+    const 新 = await 打开页();
+    try {
+      await 摆(新.page, { 结算: { ...结算基, 金额: null, 币种: null, 状态: null, 已开票金额: null, 可开票金额: null, 开票比: null } });
+      expect(await 新.page.getByTestId("proj-settle-fill").innerText()).toMatch(/填\s*结算/);
+      await 新.page.getByTestId("proj-settle-fill").click();
+      await 新.page.locator(".proj-settle-modal .ant-modal-title").getByText("填结算", { exact: true }).waitFor();
+      expect(新.errors).toEqual([]);
+    } finally { await 新.page.close(); }
   }, 60_000);
   it("状态空（还没填过结算）点头部「没填底价」也开填结算框", async () => {
     const { page, errors } = await 打开页();
