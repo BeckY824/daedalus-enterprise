@@ -476,7 +476,7 @@ function CustomerFormInner({
       title={editing ? `编辑${b.customer}` : `新建${b.customer}`}
       onCancel={关或收尾}
       footer={[
-        ...(还差 > 0 ? [<span key="差" className="cr-miss" role="status" style={{ marginInlineEnd: 12 }}>还差 {还差} 项</span>] : []),
+        ...(还差 > 0 ? [<span key="差" className="cr-miss" role="status">还差 {还差} 项</span>] : []),
         <Button key="取消" onClick={关或收尾}>取消</Button>,
         <SaveButton key="存" 做={onOk} 已保存={editing ? "已保存" : "已创建"} 没保存="没存上" 成了={() => { if (存上了.current) { 存上了.current = false; onClose(true); } }}>保存</SaveButton>,
       ]}

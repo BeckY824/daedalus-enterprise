@@ -1487,7 +1487,7 @@ async function 本线能转的(me: Awaited<ReturnType<typeof requireUser>>, ids:
   const org = await 权限组织();
   const 线 = org ? 条线范围of(org, me.id) : null;
   if (!org || !线) return new Set();
-  const 们 = await 看全部(() => prisma.customer.findMany({ where: { id: { in: ids } }, select: { id: true, salesOwnerId: true, pool: { select: { customerId: true } } } }));
+  const 们 = await 看全部(() => 分段查(ids, (段) => prisma.customer.findMany({ where: { id: { in: 段 } }, select: { id: true, salesOwnerId: true, pool: { select: { customerId: true } } } })));
   return new Set(们.filter((c) => !c.pool && !!c.salesOwnerId && 线.转让人们.includes(c.salesOwnerId) && 能转让客户(me, { salesOwnerId: c.salesOwnerId, 在公海: false }, org)).map((c) => c.id));
 }
 
