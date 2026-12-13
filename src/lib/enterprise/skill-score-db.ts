@@ -260,7 +260,9 @@ export async function 设参与方(me: 人, 交来: unknown, 现在: Date = new 
     const 起 = 立即 ? null : 挪月(现月, 1);
     const 新比例 = 比例变了 ? 新.参与方.上级比例 : 目标比例;
     const 同已用 = 新比例 === 已.上级比例;
-    const 存 = { 上级评: 新.参与方.上级评, 自评: 新.参与方.自评, 上级比例: 立即 ? 新比例 : 已.上级比例, ...(!立即 && !同已用 && 起 ? { 比例待: { 起, 上级比例: 新比例 } } : {}) };
+    // 只开一方时占比没有意义：随手存新值、不排「次月起」；两边都开才走「次月起」
+    const 存 = !两边 ? { 上级评: 新.参与方.上级评, 自评: 新.参与方.自评, 上级比例: 新.参与方.上级比例 }
+      : { 上级评: 新.参与方.上级评, 自评: 新.参与方.自评, 上级比例: 立即 ? 新比例 : 已.上级比例, ...(!立即 && !同已用 && 起 ? { 比例待: { 起, 上级比例: 新比例 } } : {}) };
     await setSetting(参与键, 存);
     const 开话 = (p: { 上级评: boolean; 自评: boolean }) => `上级评${p.上级评 ? "开" : "关"}、自评${p.自评 ? "开" : "关"}`;
     await recordAudit({
@@ -378,8 +380,7 @@ export async function 读能力矩阵(me: { id: string; role?: string | null; na
     if (!人们.some((x) => x.id === r.subjectId) && org.成员.has(r.subjectId)) 人们.push({ id: r.subjectId, 来源: r.subjectId === me.id ? "本人" : "直属" });
   }
   if (参.自评 && !人们.some((x) => x.id === me.id) && 能被打分(org, me.id)) 人们.push({ id: me.id, 来源: "本人" });
-  const 分们 = new Map(分们0);
-  if (!分们.has(me.id) && 人们.some((x) => x.id === me.id)) for (const [k, v] of await 读月分们(月, [me.id])) 分们.set(k, v);
+  const 分们 = await 读月分们(月, 人们.map((x) => x.id));
   const 打分人ids = [...new Set([...分们.values()].flat().map((r) => r.raterId))];
   const 名 = new Map((await 分段查([...new Set([...人们.map((x) => x.id), ...打分人ids])], (段) => defaultClient.user.findMany({ where: { id: { in: 段 } }, select: { id: true, name: true } }))).map((u) => [u.id, u.name]));
   const 单元 = (r: 分行 | undefined, 不计入: boolean): 打分单元 | null => (r ? { 分: 五项of(r), 打分人: 名.get(r.raterId) ?? "已不在的成员", 于: r.ratedAt.toISOString(), 次: r.revision, 不计入 } : null);

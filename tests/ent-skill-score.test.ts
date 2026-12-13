@@ -142,6 +142,7 @@ describe("功能开关两态", () => {
     expect(await 能力打分开着()).toBe(false);
     expect(await 读能力矩阵(当("老板"), 现在)).toBeNull();
     expect(await 能力矩阵入口of(当("老板"))).toBe(false);
+    await 设打分开关(当("老板"), true); await 设打分开关(当("老板"), false); // 打开过一次再关着：写动作拒（从没打开过的先设好、打开当月就用，见 1213a 用例）
     for (const r of [await 设公司权重(当("老板"), 平()), await 设个人权重(当("老板"), 人.甲, 平()), await 设参与方(当("老板"), { 上级评: true, 自评: true, 上级比例: 60 })]) expect(r).toEqual({ ok: false, error: "能力打分没有打开" });
     expect(await raw.setting.count({ where: { key: { in: [权重键, 参与键] } } })).toBe(0);
     const 开了 = await 设打分开关(当("老板"), true);
@@ -184,7 +185,7 @@ describe("功能开关两态", () => {
 describe("可见范围 = 主管工作台「我带的人」（只调用同一个函数）", () => {
   beforeEach(async () => { await 开(); });
   it("系统管理员 / 教练 / 管理员：全公司能当负责人的销售类；条线总管理本线；销售管理直属 + 下级 + 虚线", async () => {
-    const 全 = ["丙", "乙", "组长", "虚管", "大组长", "甲"].sort();
+    const 全 = ["丙", "乙", "甲"].sort(); // 只任销售管理的（组长 / 虚管 / 大组长）不被打，不列（E-1273）
     expect(await 人们("老板")).toEqual(全);
     expect(await 人们("教练")).toEqual(全);
     expect(await 人们("管理员")).toEqual(全);
@@ -192,7 +193,7 @@ describe("可见范围 = 主管工作台「我带的人」（只调用同一个�
     expect(线).toContain("甲");
     expect(线).not.toContain("乙");
     expect(await 人们("组长")).toEqual(["甲"]);
-    expect(await 人们("大组长")).toEqual(["甲", "组长"].sort());
+    expect(await 人们("大组长")).toEqual(["甲"]);
     expect(await 人们("虚管")).toEqual(["甲"]);
   });
   it("销售只看自己一行（权重也是自己那套）；别人的名字、别人的权重都不出现", async () => {

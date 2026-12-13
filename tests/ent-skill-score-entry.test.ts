@@ -484,9 +484,9 @@ describe("月份、权重快照、本人看不到上级的分", () => {
     expect(上侧.合计).toBe(88);
     // 本人侧只认自己的自评行：提交那一刻是「仅自评」，综合分 = 自评分，不露上级打过
     const 本人侧 = await 看("甲", "甲");
-    expect(本人侧.本月按).toBe("仅自评");
-    expect(本人侧.合计).toBe(60);
-    expect(本人侧.合计).not.toBe(上侧.合计);
+    // E-1269 回改：现在自评关着（只剩自评参与已不需要先交自评），本人交了自评又看得到上级的分：和上级侧一样按本月第一行
+    expect(本人侧.本月按).toBe("上级评 70% + 自评 30%");
+    expect(本人侧.合计).toBe(88);
   });
   it("参与方当月第一次有分就锁：矩阵每行写明本月按哪种算，后打但不计入的那一方标「不计入」；本人行不显示上级那份的有无", async () => {
     // 先自评、锁「仅自评」，之后开上级评：上级的分存着但不计入
@@ -503,9 +503,11 @@ describe("月份、权重快照、本人看不到上级的分", () => {
     const 本人看 = await 看("甲", "甲");
     expect(本人看.本月按).toBe("仅自评");
     expect(本人看.自评).toMatchObject({ 不计入: false });
-    expect(本人看.上级).toBeNull();
+    expect(本人看.上级).toMatchObject({ 不计入: true }); // 交了自评、上级也打了：看得到，写明不计入
     expect(本人看.合计).toBe(60);
     // 反过来：先上级、锁「仅上级评」，之后甲自评：自评存着但不计入；上级看得到、本人自己那份写明不计入
+    await raw.entMember.update({ where: { userId: 人.丙 }, data: { managerId: 人.老板 } }); // 总管理本人是直属上级才能打
+    忘掉企业版范围();
     await 设参与方(当("老板"), { 上级评: true, 自评: false, 上级比例: 50 });
     await 打("老板", "丙", "上级", 全5(4)); // 丙这个月锁「仅上级评」
     await 设参与方(当("老板"), { 上级评: true, 自评: true, 上级比例: 70 });
@@ -518,11 +520,12 @@ describe("月份、权重快照、本人看不到上级的分", () => {
     expect(丙上.上级).toMatchObject({ 不计入: false });
     // 本人自评行存的是提交那一刻的现行设置（上级评 70% + 自评 30%），和上级打没打无关：本人行不写「仅上级评」
     const 丙自己 = await 看("丙", "丙");
-    expect(丙自己.本月按).toBe("上级评 70% + 自评 30%");
-    expect(丙自己.自评).toMatchObject({ 不计入: false });
-    expect(丙自己.合计).toBeNull(); // 上级评参与：本人不给综合
-    expect(丙自己.格子.cognition).toBe(2);
-    expect(丙自己.上级).toBeNull();
+    // 交了自评、上级也打了：本人看得到整月，和上级侧一样按本月第一行（仅上级评），自评写明不计入
+    expect(丙自己.本月按).toBe("仅上级评");
+    expect(丙自己.自评).toMatchObject({ 不计入: true });
+    expect(丙自己.合计).toBe(80);
+    expect(丙自己.格子.cognition).toBe(4);
+    expect(丙自己.上级).toMatchObject({ 不计入: false });
   });
   it("销售看矩阵只有自己一行，别人的分一个也不出现", async () => {
     await 打("组长", "甲", "上级", 全5(5));
@@ -562,12 +565,12 @@ describe("入口清单（源码守）：AI / 导出不碰存分表；写入口�
   });
   it("文案：设置页说清权重怎么沿用；页头 / 权重列按旧月和本人两种情况写（源码断言，真页由脚本实操看）", () => {
     const 卡 = 读("src/app/(app)/settings/SkillScoreCard.tsx");
-    expect(卡).toContain("已打分的人本月沿用原权重，没打的用新权重");
-    expect(卡).toContain("本月已打过分的人，下个月起按新设置算");
+    expect(卡).toContain("这个月所有人（打过的、没打的）仍用原来那一套");
+    expect(卡).toContain("两边都开时的上级占比从下个月起生效");
     expect(卡).not.toContain("现在还不按月保存");
     expect(卡).not.toContain("打分录入随后上线");
     const 页 = 读("src/app/(app)/skill-score/page.tsx");
-    expect(页).toContain("上级评的分不在这里显示");
+    expect(页).toContain("交了自评才能看到上级的分");
     expect(页).toContain("套可显示");
     expect(页).toContain("本月按：{r.本月按}");
     expect(页).toContain("本月不计入综合分");
