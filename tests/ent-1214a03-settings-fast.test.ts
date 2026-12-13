@@ -2,7 +2,8 @@
 import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import Database from "better-sqlite3";
+import { createRequire } from "node:module";
+const { DatabaseSync } = createRequire(import.meta.url)("node:sqlite");
 
 const 根 = join(__dirname, "..");
 const 迁移 = readFileSync(join(根, "migrations/20261214000000-ent-auditlog-action-at.sql"), "utf8");
@@ -10,7 +11,7 @@ const 体 = readFileSync(join(根, "src/app/(app)/settings/SettingsBody.tsx"), "
 
 describe("1214A-03 操作日志（动作, 时间）索引", () => {
   it("迁移只加索引、IF NOT EXISTS，重复跑不抛，库里真有这条索引", () => {
-    const db = new Database(":memory:");
+    const db = new DatabaseSync(":memory:");
     db.exec('CREATE TABLE "AuditLog" ("id" TEXT PRIMARY KEY, "at" DATETIME, "action" TEXT)');
     db.exec(迁移);
     db.exec(迁移);
