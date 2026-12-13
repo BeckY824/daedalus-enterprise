@@ -614,7 +614,7 @@ export async function 锁定名们(tx: Tx): Promise<锁定名表> {
 }
 
 /** 客户分配方式是锁定的：现值是公海捞取 / 个人自持（字典现名或原名，设置里改名后仍认），或 assignLock 有值（人工锁定、存量标记） */
-async function 分配方式被锁(tx: Tx, id: string, 现值: unknown): Promise<boolean> {
+export async function 分配方式被锁(tx: Tx, id: string, 现值: unknown): Promise<boolean> {
   const 现 = 现值 == null ? "" : String(现值).trim();
   if (现 !== "" && 锁定类(现, await 锁定名们(tx))) return true;
   const 锁 = (await tx.customer.findUnique({ where: { id }, select: { assignLock: true } }))?.assignLock;

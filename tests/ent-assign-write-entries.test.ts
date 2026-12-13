@@ -24,7 +24,7 @@ import { 恢复 } from "@/lib/enterprise/soft-delete";
 import { 项目换客户, 撤销换客户 } from "@/lib/enterprise/project-move-customer";
 import { 执行项目合并, 撤回项目合并 } from "@/lib/enterprise/project-merge";
 import { 试跑 } from "@/lib/enterprise-import/report";
-import { 写一批 as 只写一批, 定这批业务线 } from "@/lib/enterprise-import/apply";
+import { 写一批 as 只写一批, 定这批业务线, 分配方式被锁 } from "@/lib/enterprise-import/apply";
 import { 撤回一批, 恢复一批 } from "@/lib/enterprise-import/revert";
 import { 收集后重算, 项目变了, 还原客户分配, 编码还原 } from "@/lib/enterprise/assign-write";
 import type { 读出的表 } from "@/lib/enterprise-import/excel";
@@ -230,21 +230,29 @@ describe("导入", () => {
     expect(await 按名("改名客户乙")).toBe("公海捞取");
   });
 
-  it("M2 改名后原名被别的项占了：存着原名的客户不再算锁（再导入照写），现名客户仍锁；撤回「一致吗」复用导入那份按事务缓存的字典名（不再自己读字典）", async () => {
+  it("M2 改名后原名被别的项占了：存着原名的客户不再算锁，现名 / 个人自持 / 人工锁定仍锁；同一事务字典只读一次（撤回「一致吗」复用这份缓存、不再自己读字典）", async () => {
     await raw.entDictItem.upsert({ where: { id: "dict-assign-2" }, create: { id: "dict-assign-2", kind: "assign", name: "展会项目", sort: 2, active: true }, update: { name: "展会项目" } });
     await raw.entDictItem.create({ data: { id: "occupy-item", kind: "assign", name: "公海捞取", sort: 9, active: true } }); // 设置里又新加了一项叫「公海捞取」
     const 头 = ["记录ID", "客户名称", "手机号码", "客户负责人", "分配方式"];
-    const 行 = (方式: string) => 表("客户.xlsx", "customer", 头, [["C1", "占名客户甲", "13800000071", "张伟", 方式], ["C2", "占名客户乙", "13800000072", "张伟", 方式]]);
-    await 导([行("指定分配")]);
-    const id = async (n: string) => (await raw.customer.findFirstOrThrow({ where: { name: n } })).id;
-    await raw.customer.update({ where: { id: await id("占名客户甲") }, data: { assignWay: "公海捞取" } }); // 存着原名、没标记：现在是另一项的值
-    await raw.customer.update({ where: { id: await id("占名客户乙") }, data: { assignWay: "展会项目" } }); // 现名：仍锁
-    const 现行 = await raw.customer.findMany({ where: { name: { startsWith: "占名客户" } }, select: { name: true, assignWay: true, assignLock: true }, orderBy: { name: "asc" } });
-    expect(现行).toEqual([{ name: "占名客户乙", assignWay: "展会项目", assignLock: null }, { name: "占名客户甲", assignWay: "公海捞取", assignLock: null }].sort((a, b) => (a.name < b.name ? -1 : 1)));
-    expect((await raw.entDictItem.findMany({ where: { kind: "assign" }, select: { id: true, name: true } })).filter((r) => ["dict-assign-2", "occupy-item"].includes(r.id)).sort((a, b) => (a.id < b.id ? -1 : 1))).toEqual([{ id: "dict-assign-2", name: "展会项目" }, { id: "occupy-item", name: "公海捞取" }]);
-    await 导([行("暂不分配")]);
-    expect(await 按名("占名客户乙")).toBe("展会项目");
-    expect(await 按名("占名客户甲")).toBe("暂不分配");
+    await 导([表("客户.xlsx", "customer", 头, [["C1", "占名客户甲", "13800000071", "张伟", "指定分配"], ["C2", "占名客户乙", "13800000072", "张伟", "指定分配"]])]);
+    const 甲 = (await raw.customer.findFirstOrThrow({ where: { name: "占名客户甲" } })).id;
+    const 乙 = (await raw.customer.findFirstOrThrow({ where: { name: "占名客户乙" } })).id;
+    await raw.customer.update({ where: { id: 乙 }, data: { assignLock: "人工锁定" } });
+    const 数: Record<string, number> = {};
+    const 计 = (表: object) => new Proxy(表, { get: (t, m) => (typeof (t as never)[m] === "function" ? (...a: never[]) => { 数[String(m)] = (数[String(m)] ?? 0) + 1; return ((t as never)[m] as (...x: never[]) => unknown)(...a); } : (t as never)[m]) });
+    const 结 = await raw.$transaction(async (tx) => {
+      const t = { customer: tx.customer, entDictItem: 计(tx.entDictItem) } as unknown as typeof tx;
+      return [
+        await 分配方式被锁(t, 甲, "公海捞取"), // 原名被别的项占了：不再认
+        await 分配方式被锁(t, 甲, "展会项目"), // 现名：锁
+        await 分配方式被锁(t, 甲, "个人自持"), // 没改名的另一类：锁
+        await 分配方式被锁(t, 甲, "指定分配"),
+        await 分配方式被锁(t, 乙, "指定分配"), // 人工锁定标记：锁
+        await 分配方式被锁(t, 甲, ""),
+      ];
+    });
+    expect(结).toEqual([false, true, true, false, true, false]);
+    expect(数.findMany).toBe(1); // 同一个事务里整趟只读一次字典
     const 源 = fs.readFileSync(path.join(__dirname, "../src/lib/enterprise-import/revert.ts"), "utf8");
     expect(源).toContain("锁定名们(tx)");
     expect(源).not.toContain("读锁定名表");
