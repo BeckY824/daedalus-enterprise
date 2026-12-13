@@ -262,8 +262,8 @@
 /* 摆出来的那几颗能缩（最窄由 JS 按量尺写在 style 上），量尺里的不缩 */
 .cd-pj-pills > .cd-pj-pill[role=tab] { flex: 0 1 auto; }
 .cd-pj-pill.on { background: var(--brand-bg); border-color: transparent; color: var(--brand-deep); font-weight: 600; }
-/* 焦点框贴边（offset 0）：外面 .cd-pj-pills 只留了 2px 内边距，offset 1 时框伸出 3px、被裁掉 1px（11-23） */
-.cd-pj-pill:focus-visible { outline: 2px solid var(--brand); outline-offset: 0; }
+/* 1214A：项目切换条的键盘焦点框不画（用户 12-13「正常显示白色框即可」，选中只留白滑块），不换灰框；别处焦点框照旧 */
+.cd-pj-pill:focus, .cd-pj-pill:focus-visible { outline: none; -webkit-tap-highlight-color: transparent; }
 /* 「更多 N 个」放不下时的短样子「+N」（ProjectZone.tsx 量()） */
 .cd-pj-more.is-short { padding: 0 6px; gap: 4px; }
 .cd-pj-nm { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: inherit; }

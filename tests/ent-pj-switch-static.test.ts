@@ -17,6 +17,23 @@ describe("J 项目切换器 / 空态 / 统计条", () => {
       expect(r.体, r.选择器).not.toMatch(/border(-color)?\s*:\s*[^;]*var\(--brand\)/);
     }
   });
+  it("1214A：项目切换条不画落地光圈、不画焦点框（只留白滑块）", () => {
+    expect(全.filter((r) => /\.cd-pj-(pill|one)(?![\w-])[^,]*::after/.test(r.选择器)), "切换条上不许有 ::after 光圈").toEqual([]);
+    const 焦 = 全.filter((r) => /\.cd-pj-pill:focus(-visible)?(?![\w-])/.test(r.选择器));
+    expect(焦.length).toBeGreaterThan(0);
+    for (const r of 焦) {
+      expect(r.体, r.选择器).toMatch(/outline:\s*none/);
+      expect(r.体, r.选择器).not.toMatch(/var\(--brand\)|var\(--line|var\(--field-line/);
+    }
+  });
+  it("1214A：设置「外观」选中项没有蓝描边 / 蓝影，焦点框不画", () => {
+    const 项 = 全.filter((r) => /\.appr-opt(\.on|:focus|:focus-visible)(?![\w-])/.test(r.选择器) && !/::after/.test(r.选择器));
+    expect(项.length).toBeGreaterThan(0);
+    for (const r of 项) {
+      expect(r.体, r.选择器).not.toMatch(/border(-color)?\s*:\s*[^;]*var\(--brand\)|box-shadow\s*:\s*[^;]*var\(--brand\)|outline\s*:\s*[^;]*var\(--brand\)/);
+    }
+    expect(项.some((r) => /:focus-visible/.test(r.选择器) && /outline:\s*none/.test(r.体))).toBe(true);
+  });
   it("外槽 3px 内边距 + --r-seg 圆角，选中项 --r-seg-in 圆角", () => {
     const 槽 = 全.find((r) => /\.cd-pj > \.cd-pj-pills$/.test(r.选择器) && /--r-seg/.test(r.体));
     expect(槽?.体).toMatch(/padding:\s*3px/);
