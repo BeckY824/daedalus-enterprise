@@ -15,7 +15,7 @@ import { useLocalPref } from "@/lib/local-pref";
  * 由卡头里的 FoldSplit（左半主动作、右半收起 / 展开）接手，见下面
  */
 /** 一块的收起 / 展开记在这台机器上（键 = 落点 id；没记过 = 默认）。沟通、卡点由页面管（要跟搜索联动），也走这一条 */
-export function 用折叠记忆(id: string | undefined, 默认开: boolean): [boolean, (v: boolean) => void] {
+export function use折叠记忆(id: string | undefined, 默认开: boolean): [boolean, (v: boolean) => void] {
   const [记, 记下] = useLocalPref<boolean | null>(`fold:${id ?? "-"}`, null);
   const [内开, set内开] = useState(默认开);
   return id ? [记 ?? 默认开, 记下] : [内开, set内开];
@@ -38,7 +38,7 @@ export function ProjectFold({ id, 名, 开: 外开, set开: 外set开, 默认开
   连体?: boolean;
   children: ReactNode;
 }) {
-  const [内开, set内开] = 用折叠记忆(id, 默认开);
+  const [内开, set内开] = use折叠记忆(id, 默认开);
   /** 人点过收起 / 展开才放高度动画（dt.fold）：首屏、搜索联动摊开不动，免得一进页面每张卡都从 0 长出来 */
   const [点过, set点过] = useState(false);
   const 开 = 外开 ?? 内开;
