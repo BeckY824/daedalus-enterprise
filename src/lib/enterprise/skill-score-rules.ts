@@ -48,8 +48,10 @@ export function 校验权重(x: unknown): { ok: true; 权重: 权重 } | { ok: f
  * 12-13（E-1269 第 5 条）权重从次月生效：公司 / 按人这两块永远是「到现在为止已生效的那一套」，改的时候把整套新值先放进「待」（带「从 YYYY-MM 起」），
  * 月份一到（现月 ≥ 待.起）读的时候折进来；同一个月改几次，待 被整个覆盖 = 以最后一次为准。旧存档没有「待」= 全部已生效，照读。
  */
-export type 待权重 = { 起: string; 公司: 权重; 按人: Record<string, 权重> };
-export type 权重存档 = { 版本: number; 公司: 权重; 按人: Record<string, 权重>; 待?: 待权重 };
+export type 待权重 = { 起: string; 公司: 权重; 按人: Record<string, 权重>; /** 这套待生效的权重存时的版本号（到了起始月才换上） */ 版本?: number };
+/** 版本：每改一次 +1（也是页面比对「别人刚改过」用的）。现行版本：当前已生效那一套标的版本号（改了次月起的，当月仍标旧版本）；没有 = 同版本 */
+export type 权重存档 = { 版本: number; 现行版本?: number; 公司: 权重; 按人: Record<string, 权重>; 待?: 待权重 };
+const 非负整数 = (x: unknown): x is number => typeof x === "number" && Number.isInteger(x) && x >= 0;
 
 export const 默认权重存档 = (): 权重存档 => ({ 版本: 0, 公司: 默认公司权重(), 按人: {} });
 
@@ -71,6 +73,8 @@ export function 解读权重存档(存: unknown): { 存档: 权重存档; 坏: s
       else 坏.push(id);
     }
   }
+  const 现行 = (存 as { 现行版本?: unknown }).现行版本;
+  if (非负整数(现行)) 出.现行版本 = 现行;
   const 待 = (存 as { 待?: unknown }).待;
   if (待 != null) {
     const t = 待 as { 起?: unknown; 公司?: unknown; 按人?: unknown };
@@ -78,7 +82,8 @@ export function 解读权重存档(存: unknown): { 存档: 权重存档; 坏: s
     const 按人: Record<string, 权重> = {};
     let 好 = typeof t.起 === "string" && 月份格式.test(t.起) && 公.ok && !!t.按人 && typeof t.按人 === "object";
     if (好) for (const [id, w] of Object.entries(t.按人 as Record<string, unknown>)) { const r = 校验权重(w); if (r.ok) 按人[id] = r.权重; else 好 = false; }
-    if (好 && 公.ok) 出.待 = { 起: t.起 as string, 公司: 公.权重, 按人 };
+    const 待版本 = (t as { 版本?: unknown }).版本;
+    if (好 && 公.ok) 出.待 = { 起: t.起 as string, 公司: 公.权重, 按人, ...(非负整数(待版本) ? { 版本: 待版本 } : {}) };
     else 坏.push("待生效的权重");
   }
   return { 存档: 出, 坏 };
@@ -91,12 +96,17 @@ export function 生效存档(存档: 权重存档, 月?: string): 权重存档 {
   return { ...余 };
 }
 
+/** 到「月」这个月，标哪个版本号：待生效的起始月到了 = 待的版本，否则 = 现行版本（没有就是存档版本）；月不传 = 已生效的 */
+export function 现行版本of(存档: 权重存档, 月?: string): number {
+  if (存档.待 && 月 && 月 >= 存档.待.起) return 存档.待.版本 ?? 存档.版本;
+  return 存档.现行版本 ?? 存档.版本;
+}
 export type 选用套 = { 来源: "公司默认" | "单独一套"; 版本: number; 权重: 权重 };
 /** 这个人在「月」用哪套（月不传 = 已生效的）：有单独一套用单独的，否则公司默认；版本是整份存档的版本 */
 export function 选用权重(存档: 权重存档, userId: string, 月?: string): 选用套 {
   const 用 = 生效存档(存档, 月);
   const 单 = 用.按人[userId];
-  return 单 ? { 来源: "单独一套", 版本: 存档.版本, 权重: 单 } : { 来源: "公司默认", 版本: 存档.版本, 权重: 用.公司 };
+  return 单 ? { 来源: "单独一套", 版本: 现行版本of(存档, 月), 权重: 单 } : { 来源: "公司默认", 版本: 现行版本of(存档, 月), 权重: 用.公司 };
 }
 
 export const 权重串 = (w: 权重) => 能力键们.map((k) => w[k]).join(" / ");

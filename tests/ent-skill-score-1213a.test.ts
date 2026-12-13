@@ -298,3 +298,131 @@ describe("3 权重从次月生效", () => {
     expect(坏.坏).toContain("待生效的权重");
   });
 });
+
+describe("6 审后修（占比留痕 / 开过键 / 版本号 / 我打过的人 / 旧月照看 / 无人能打）", () => {
+  const 新套 = { cognition: 40, expertise: 15, relationship: 15, negotiation: 15, execution: 15 };
+  beforeEach(async () => { await 开(); });
+  const 改参 = (p: { 上级评: boolean; 自评: boolean; 上级比例: number }, 钟 = 现在) => 设参与方(当("老板"), p, 钟);
+  const 概 = async (钟 = 现在) => (await 读打分设置(当("老板"), 钟))!;
+
+  it("占比：50 → 改 70 → 关自评 → 同月再开自评：当月仍 50、次月 70（只开一方时现行占比和未到期的待改原样留着）；留痕写清", async () => {
+    await 设参与({ 上级评: true, 自评: true, 上级比例: 50 });
+    expect((await 改参({ 上级评: true, 自评: true, 上级比例: 70 })).ok).toBe(true);
+    expect((await 改参({ 上级评: true, 自评: false, 上级比例: 70 })).ok).toBe(true);
+    const 单 = await 概();
+    expect(单.参与方.上级比例).toBe(50);
+    expect(单.待比例).toEqual({ 起: 次月, 上级比例: 70 });
+    expect((await 改参({ 上级评: true, 自评: true, 上级比例: 70 })).ok).toBe(true);
+    const 双 = await 概();
+    expect(双.比例.上级).toBe(50);
+    expect(双.待比例).toEqual({ 起: 次月, 上级比例: 70 });
+    expect((await 看("老板", "兼销"))!.本月按).toBe("上级评 50% + 自评 50%");
+    expect((await 看("老板", "兼销", 下月钟))!.本月按).toBe("上级评 70% + 自评 30%");
+    const 日志 = await raw.auditLog.findMany({ where: { entityId: "coach.skill.parties.v1" } });
+    const 单日志 = 日志.find((r) => r.summary.includes("自评关、上级比例") && r.summary.includes("占比保持 50%"));
+    expect(单日志?.summary).toContain(`${次月} 起改为 70%`);
+  });
+  it("同一次保存里先改占比再关自评：当月 50，再开自评后次月 70", async () => {
+    await 设参与({ 上级评: true, 自评: true, 上级比例: 50 });
+    expect((await 改参({ 上级评: true, 自评: false, 上级比例: 70 })).ok).toBe(true);
+    const 单 = await 概();
+    expect(单.参与方.上级比例).toBe(50);
+    expect(单.待比例).toEqual({ 起: 次月, 上级比例: 70 });
+    expect((await 改参({ 上级评: true, 自评: true, 上级比例: 70 })).ok).toBe(true);
+    expect((await 看("老板", "兼销", 下月钟))!.本月按).toBe("上级评 70% + 自评 30%");
+    expect((await 看("老板", "兼销"))!.本月按).toBe("上级评 50% + 自评 50%");
+  });
+  it("从没开过功能时只开一方照旧直接存", async () => {
+    await raw.setting.deleteMany({ where: { key: 能力键前缀 + 开关键 } });
+    清能力缓存();
+    expect((await 改参({ 上级评: false, 自评: true, 上级比例: 70 })).ok).toBe(true);
+    expect((await 概()).参与方.上级比例).toBe(70);
+  });
+  it("「开过」键：升级前就开着、没打过分，升级后先关：算开过，再改权重要从次月起", async () => {
+    expect(await raw.setting.findUnique({ where: { key: "coach.skill.opened.v1" } })).toBeNull();
+    expect((await 设打分开关(当("老板"), false, 现在)).ok).toBe(true);
+    expect(await raw.setting.findUnique({ where: { key: "coach.skill.opened.v1" } })).not.toBeNull();
+    expect((await 概()).开过).toBe(true);
+  });
+  it("权重版本号跟生效走：改了次月起的，当月仍标旧版本，次月才换；当月新打的分快照也是旧版本", async () => {
+    const 旧版本 = await 版本();
+    expect((await 设公司(现在, 新套)).ok).toBe(true);
+    const 新版本 = await 版本();
+    expect(新版本).toBe(旧版本 + 1);
+    expect((await 看("老板", "甲"))!.套.版本).toBe(旧版本);
+    expect((await 看("老板", "甲", 下月钟))!.套.版本).toBe(新版本);
+    expect((await 打("组长", "甲", "上级")).ok).toBe(true);
+    expect((await raw.entSkillScore.findFirst())!.weightVersion).toBe(旧版本);
+    expect((await 看("老板", "乙"))!.套.版本).toBe(旧版本);
+    // 再改一次（待生效上接着改）：当月仍是旧版本，次月是最后一版
+    expect((await 设公司(现在, 全5(20))).ok).toBe(true);
+    expect((await 看("老板", "乙"))!.套.版本).toBe(旧版本);
+  });
+  it("矩阵补「我打过的人」：月中换直属（旧直属看不到）", async () => {
+    expect((await 打("组长", "甲", "上级")).ok).toBe(true);
+    expect((await 看("组长", "甲"))).toBeTruthy();
+    await raw.entMember.update({ where: { userId: 人.甲 }, data: { managerId: 人.老板 } });
+    忘掉企业版范围();
+    expect(await 看("组长", "甲")).toBeUndefined();
+    expect(await 看("组长", "甲", 下月钟, 本月)).toBeUndefined();
+    expect(await 看("老板", "甲")).toBeTruthy(); // 新直属看得到
+  });
+  it("矩阵补「我打过的人」：打分人降为只任销售（只看得到自己）", async () => {
+    expect((await 打("组长", "甲", "上级")).ok).toBe(true);
+    await raw.entMember.update({ where: { userId: 人.组长 }, data: { bizRole: "sales" } });
+    忘掉企业版范围();
+    const 数据 = (await 读能力矩阵(当("组长"), 现在))!;
+    expect(数据.行们.map((r) => r.id)).not.toContain(人.甲);
+    expect(数据.只看自己).toBe(true);
+  });
+  it("矩阵补「我打过的人」：他后来不是销售了、仍在我下级里：照列、不能再打", async () => {
+    expect((await 打("组长", "甲", "上级", 全5(5))).ok).toBe(true);
+    await raw.entMember.update({ where: { userId: 人.甲 }, data: { bizRole: "marketing_mgr" } });
+    忘掉企业版范围();
+    const 行 = await 看("组长", "甲");
+    expect(行?.合计).toBe(100);
+    expect(行?.能.上级).toBe(false);
+  });
+  it("当月被去掉「销售」、上级已打而本人没交自评：本人直接看得到上级分，不再提示先交；旧月本人照看不 404", async () => {
+    await 设参与({ 上级评: true, 自评: true, 上级比例: 50 });
+    expect((await 打("组长", "甲", "上级", 全5(5))).ok).toBe(true);
+    await raw.entMember.update({ where: { userId: 人.甲 }, data: { bizRole: "marketing_mgr" } });
+    忘掉企业版范围();
+    const 数据 = await 读能力矩阵(当("甲"), 现在);
+    expect(数据).not.toBeNull();
+    const 行 = 数据!.行们.find((r) => r.id === 人.甲)!;
+    expect(行.上级分待自评).toBe(false);
+    expect(行.上级?.分).toEqual(全5(5));
+    expect(行.能).toEqual({ 上级: false, 自评: false });
+    const 旧 = await 读能力矩阵(当("甲"), 下月钟, 本月);
+    expect(旧!.行们.map((r) => r.id)).toEqual([人.甲]);
+    expect(旧!.行们[0].上级?.分).toEqual(全5(5));
+    // 没有任何自己的分的人，仍然不给看
+    await raw.entMember.update({ where: { userId: 人.乙 }, data: { bizRole: "marketing_mgr" } });
+    忘掉企业版范围();
+    expect(await 读能力矩阵(当("乙"), 现在)).toBeNull();
+  });
+  it("旧月照看给谁：其余按现在的组织范围；换走的直属看不到旧月", async () => {
+    expect((await 打("组长", "甲", "上级")).ok).toBe(true);
+    expect((await 看("组长", "甲", 下月钟, 本月))).toBeTruthy();
+    await raw.entMember.update({ where: { userId: 人.甲 }, data: { managerId: 人.丙 } });
+    忘掉企业版范围();
+    expect(await 看("组长", "甲", 下月钟, 本月)).toBeUndefined();
+  });
+  it("「直属上级不能打分」：只在当月且没有上级分时显示；上级打完后停用 / 撤掉，有分就不标，旧月不按今天的组织判", async () => {
+    expect((await 看("老板", "甲"))!.无人能打).toBe(false);
+    expect((await 打("组长", "甲", "上级")).ok).toBe(true);
+    await raw.user.update({ where: { id: 人.组长 }, data: { active: false } });
+    忘掉企业版范围();
+    expect((await 看("老板", "甲"))!.无人能打).toBe(false); // 已有上级分
+    expect((await 看("老板", "甲", 下月钟, 本月))!.无人能打).toBe(false);
+    expect((await 看("老板", "丙", 下月钟, 本月))?.无人能打 ?? false).toBe(false); // 旧月没分也不判
+    // 当月没有上级分、直属停用：照常标
+    await raw.entSkillScore.deleteMany({});
+    expect((await 看("老板", "甲"))!.无人能打).toBe(true);
+  });
+  it("自评弹窗文案：上级打分后就不能再改", () => {
+    const 源 = fs.readFileSync(path.resolve(__dirname, "../src/app/(app)/skill-score/ScoreEditor.tsx"), "utf8");
+    expect(源).toContain("上级打分后就不能再改");
+  });
+});

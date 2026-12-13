@@ -21,10 +21,11 @@ export function 能看教练台(me: 谁, org: 组织 | null): boolean {
   return 是系统管理员(me, org) || !!条线范围of(org, me.id) || 有业务角色(me, org, "sales_mgr") || 只读角色(me, org) || 教练看全部(me, org);
 }
 
-export function 我带的人(me: 谁, org: 组织): { id: string; 来源: 带人来源 }[] {
+/** 放宽 = true：不要求「销售类」（矩阵给「我打过、后来去掉销售」的人找范围用，只看他是不是仍在我的下级 / 本线 / 全公司范围里） */
+export function 我带的人(me: 谁, org: 组织, 放宽 = false): { id: string; 来源: 带人来源 }[] {
   const 出 = new Map<string, 带人来源>();
   const 放 = (id: string, 来源: 带人来源) => {
-    if (id !== me.id && 能当负责人(org, id) && 是销售角色(org, id) && !出.has(id)) 出.set(id, 来源);
+    if (id !== me.id && (放宽 || (能当负责人(org, id) && 是销售角色(org, id))) && !出.has(id)) 出.set(id, 来源);
   };
   // 和 07 / 12 的「看」同一处判定（全部下级）：实线逐级往下 + 经虚线（含实线 / 虚线混着走的混合链）；实线优先标直属 / 下级
   const 下级 = 全部下级(org, me.id);

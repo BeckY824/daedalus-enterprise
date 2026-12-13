@@ -60,7 +60,7 @@ export default function ScoreEditor({ 被评人, 名, 月, 能, 已有 }: {
           ))}
         </ul>
         {!齐 && <p className="muted" role="status" data-testid="skill-score-missing">还差：{还差.join("、")}</p>}
-        <p className="muted">每项 {分数范围.最小}–{分数范围.最大} 分，五项都要打；这个月内可以再改，每次改动都有记录。</p>
+        <p className="muted">每项 {分数范围.最小}–{分数范围.最大} 分，五项都要打；{开 === "自评" ? "上级打分后就不能再改" : "这个月内可以再改"}，每次改动都有记录。</p>
       </Modal>
     </>
   );
