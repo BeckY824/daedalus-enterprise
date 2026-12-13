@@ -421,8 +421,13 @@ it("U-15：「我能做什么」段里标题只出现一次（外层 h2），不
   } finally { await page.close(); }
 }, 60_000);
 
+const 组织架构带开关 = {
+  部门: [], 成员: [], 新建限角色待拦ids: [], 能改: true, 是老板: true, 线索不设配额: null,
+  功能开关: { market_judge: false, scan_detect: true, repeat_sleep_assign: false, pending_claim_remind: false, pool_by_line: false, create_roles: false },
+  规则开着: { 按组织看客户: false, 线索分配: false, 字段权限: false, 市场复核: true, 超时自动转: true, 主动放弃: false, 无意义沟通拦: true, 免打扰: true }, 字段权限: {}, 字段权限挡: null, 改权限: {}, 线索分配: null,
+};
 it("T-0162：旧链接 ?tab=switches（系统管理员）：滚到「功能开关」里第一个开关，在屏内、高亮到的是成员与部门组", async () => {
-  const { page, errors } = await 开页(browser, 页包, props("系统管理员", { 客户回收: true }), 1280, "?tab=switches");
+  const { page, errors } = await 开页(browser, 页包, props("系统管理员", { 客户回收: true, 组织架构: 组织架构带开关 }), 1280, "?tab=switches");
   try {
     const 行 = page.locator('[data-set-id="org.switch.market_judge"]').first();
     await 行.waitFor();
