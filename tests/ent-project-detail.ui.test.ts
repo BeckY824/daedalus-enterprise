@@ -3528,7 +3528,7 @@ describe("完成节点：补齐必填后点一次就推进", () => {
 /* 金额第一刀·界面（1212A-67D）：详情页「合同与财务」订单阶段的结算块。数据都是编的；固定时钟不涉及（只看渲染和点击） */
 describe("结算块（财务管理）", () => {
   type 摆参 = { currency?: string; contractCurrency?: string; 结算?: object | undefined; 提成?: object; 底价提示?: object | null };
-  const 结算基 = { 订单: true, 金额: 1341200, 币种: "CNY", 状态: "待确认", 确认人: null, 确认于: null, 已开票金额: 610000, 已开票币种: "CNY", 开票比: 45.5, 底价: { 值: 1000000, 币种: "CNY", 已固定: false }, 能填: true, 能撤销: false };
+  const 结算基 = { 订单: true, 金额: 1341200, 币种: "CNY", 状态: "待确认", 确认人: null, 确认于: null, 已开票金额: 610000, 已开票币种: "CNY", 可开票金额: 1341200, 开票比: 45.5, 底价: { 值: 1000000, 币种: "CNY", 已固定: false }, 能填: true, 能撤销: false };
   // 成交钱要有（真数据一定有）：没有它整个「合同与财务」组不摆；合同金额填一个，免得整组折起来
   const 成交钱 = { contractAmount: 1000, contractCurrency: "CNY", depositAmount: null, depositCurrency: null, dealDemand: null, brokerFee: null, otherFee: null };
   const 摆 = (page: import("playwright").Page, x: 摆参) => page.evaluate((v) => (window as unknown as { __over: (x: object) => void }).__over(v), { 成交钱, 项目来源: null, ...x });
@@ -3908,7 +3908,7 @@ describe("结算块（财务管理）", () => {
       await 钮.hover();
       await page.locator(".ant-tooltip").getByText("由财务填，确认结算后才固定提成").waitFor();
       await 钮.click();
-      await page.locator(".proj-settle-modal").getByText("填结算", { exact: true }).waitFor();
+      await page.locator(".proj-settle-modal").getByText("改结算", { exact: true }).waitFor();
       await page.locator(".proj-settle-modal").getByRole("button", { name: /取\s*消/ }).click();
       await 摆(page, { 结算: { ...结算基, 状态: "已确认", 底价: { 值: null, 币种: null, 已固定: false } }, 底价提示: { 能填: true } });
       await page.locator(".proj-head").getByRole("button", { name: "没填底价" }).click();
@@ -3947,6 +3947,25 @@ describe("结算块（财务管理）", () => {
     } finally { await page.close(); }
   }, 60_000);
 
+  it("点「改结算」打开的弹框标题写「改结算」；还没填过（按钮写「填结算」）标题写「填结算」", async () => {
+    const { page, errors } = await 打开页();
+    try {
+      await 摆(page, { 结算: 结算基 });
+      expect(await page.getByTestId("proj-settle-fill").innerText()).toMatch(/改\s*结算/);
+      await page.getByTestId("proj-settle-fill").click();
+      await page.locator(".proj-settle-modal .ant-modal-title").getByText("改结算", { exact: true }).waitFor();
+      expect(await page.locator(".proj-settle-modal .ant-modal-title").getByText("填结算", { exact: true }).count()).toBe(0);
+      expect(errors).toEqual([]);
+    } finally { await page.close(); }
+    const 新 = await 打开页();
+    try {
+      await 摆(新.page, { 结算: { ...结算基, 金额: null, 币种: null, 状态: null, 已开票金额: null, 可开票金额: null, 开票比: null } });
+      expect(await 新.page.getByTestId("proj-settle-fill").innerText()).toMatch(/填\s*结算/);
+      await 新.page.getByTestId("proj-settle-fill").click();
+      await 新.page.locator(".proj-settle-modal .ant-modal-title").getByText("填结算", { exact: true }).waitFor();
+      expect(新.errors).toEqual([]);
+    } finally { await 新.page.close(); }
+  }, 60_000);
   it("状态空（还没填过结算）点头部「没填底价」也开填结算框", async () => {
     const { page, errors } = await 打开页();
     try {
