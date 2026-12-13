@@ -294,7 +294,7 @@
       "src/lib/project/commission-offline.ts": "5f72fa2ee73bbfb1",
       "src/lib/project/commission.ts": "3ae10235464ebf93",
       "src/lib/project/customer-list-projects.ts": "a209310feca5fb04",
-      "src/lib/project/db.ts": "6a106b6ea42c4c2f",
+      "src/lib/project/db.ts": "55b0d66fc72c86e9",
       "src/lib/project/follow-needs-project.ts": "d5a213b0e7dbfed0",
       "src/lib/project/home-cards-db.ts": "8f03a58296c833a0",
       "src/lib/project/import-history-db.ts": "6438d3429ab1a829",
