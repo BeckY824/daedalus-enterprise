@@ -182,7 +182,7 @@
     "共享判定": {
       "src/lib/agent/query.ts": "560e73d8cacf9b02",
       "src/lib/agent/run.ts": "69f30443f726673c",
-      "src/lib/agent/tools.ts": "5bab0f0f4c7372e2",
+      "src/lib/agent/tools.ts": "431e294c30d43d82",
       "src/lib/agent/usage-guide.ts": "dc73f1ba334456fd",
       "src/lib/agent/usage-tool.ts": "be7d1d3e5155dd81",
       "src/lib/ai-quota.ts": "fadb0a7d0941f24f",
@@ -312,7 +312,7 @@
       "src/lib/research/ent-store.ts": "959b31d0be9ca1e0",
       "src/lib/research/stream.ts": "804876c1784816ef",
       "src/lib/scope-sql.ts": "350b098e2e65452e",
-      "src/lib/search-keyword.ts": "c681d9cd009648a0",
+      "src/lib/search-keyword.ts": "3349077e75e5111a",
       "src/lib/sync/client.ts": "5d4e057a0e7a47e6",
       "src/lib/sync/dept-policy.ts": "ab11996e4cea6b22",
       "src/lib/team-scope.ts": "83fd2b50080641d1",
