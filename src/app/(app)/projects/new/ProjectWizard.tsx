@@ -1,5 +1,6 @@
 "use client";
 
+import ReceiveOffNotice from "@/components/ReceiveOffNotice";
 import { 下一步选择器属性, 几天后默认钟点 } from "@/lib/project/next-step-picker";
 import { 选择器取值 } from "@/lib/project/next-step-time";
 import { Fragment, useEffect, useRef, useState, useSyncExternalStore } from "react";
@@ -915,6 +916,10 @@ function WizardBody({ users, 要下一步, 企业, 新线索, 弹窗, 开关, �
   */
   const 只建摆 = 摆只建分配(带项目, 企业);
   const 只建方式 = 只建摆 ? d.只建分配?.方式 : undefined;
+  // 接收关着时的提前提示：只在负责人会是自己（指定选了自己 / 个人自持 / 没分配方式 / 团队版）时出；自动、公海捞取、暂不分配是过渡建，不拦
+  const 提前拦负责人 = !企业 ? d.项目.ownerId || 我?.id
+    : 带项目 ? (要选负责人(d, 企业) ? d.项目.ownerId : d.项目.分配方式 === undefined || d.项目.分配方式 === 4 ? 我?.id : null)
+    : 只建方式 === undefined || 只建方式 === 0 ? d.客户负责人 || 我?.id : null;
   const 只建说明 = 只建方式 === 0 ? `${b.customer}和潜客培育项目一起给下面选的负责人`
     : 只建方式 === 1 ? (企业?.按区域 ? 区域分配说明 : 分配说明[1]) : 只建方式 !== undefined ? 分配说明[只建方式] : "自动建的潜客培育项目怎么分";
   // 市场判定（E-951）：判完分配方式跟着定（不合格 = 暂不分配、锁住；合格 = 只剩指定 / 自动），判定的几格摆在分配方式前面
@@ -1220,6 +1225,7 @@ function WizardBody({ users, 要下一步, 企业, 新线索, 弹窗, 开关, �
         </div>}
       </section>
 
+      <ReceiveOffNotice 负责人={提前拦负责人} />
       <section className="cr-sec" aria-label="项目">
         <div className="cr-sec-head">
           <b>项目</b>

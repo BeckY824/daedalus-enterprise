@@ -16,7 +16,7 @@ import { revalidatePath } from "next/cache";
 import { 读项目详情 } from "./[id]/load";
 import type { 项目详情Props } from "./[id]/ProjectDetail";
 import { prisma, defaultClient } from "@/lib/prisma";
-import { 不能当负责人, 不能接收 } from "@/lib/owners"; import { 自建不接收问题 } from "@/lib/enterprise/receive-create";
+import { 不能当负责人, 不能接收 } from "@/lib/owners"; import { 自建不接收问题, 过渡建 } from "@/lib/enterprise/receive-create";
 import { 公海自领问题 } from "@/lib/enterprise/recycle-cap";
 import { requireUser } from "@/lib/auth";
 import { recordAudit } from "@/lib/audit";
@@ -285,7 +285,7 @@ export async function 建档向导(输入: 建档向导输入) {
     }
     const 负责人 = await prisma.user.findUnique({ where: { id: 好.项目.ownerId }, select: { name: true, active: true } });
     if (!负责人?.active) return { ok: false as const, error: "项目负责人不存在或已停用，请选一位在职成员" };
-    const 不行 = 好.项目.ownerId !== me.id ? await 不能接收(好.项目.ownerId) : (await 不能当负责人(好.项目.ownerId)) ?? (分配 && (分配.i !== 0 || 定时) ? null : await 自建不接收问题(me.id, 好.项目.ownerId));
+    const 不行 = 好.项目.ownerId !== me.id ? await 不能接收(好.项目.ownerId) : (await 不能当负责人(好.项目.ownerId)) ?? (分配 && 过渡建(分配.i, 定时) ? null : await 自建不接收问题(me.id, 好.项目.ownerId));
     if (不行) return { ok: false as const, error: 不行 };
     // 负责人选了别人 = 指派，开了持有上限的要算；自己建给自己不拦（lib/project/db.ts 超上限）
     let 转客户 = false;

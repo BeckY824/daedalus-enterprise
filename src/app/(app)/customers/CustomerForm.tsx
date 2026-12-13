@@ -8,6 +8,7 @@ import { 滚法 } from "@/lib/reduced-motion";
 
 import OptionInput from "@/components/OptionInput";
 import { useEffect, useRef, useState } from "react";
+import ReceiveOffNotice from "@/components/ReceiveOffNotice";
 import SaveButton from "@/components/SaveButton";
 import { Alert, AutoComplete, Button, Col, Divider, Form, Input, Modal, Segmented, Row, Select, Space, Spin, Tag, Typography } from "antd";
 import { PlusOutlined } from "@ant-design/icons";
@@ -300,6 +301,7 @@ function CustomerFormInner({
   const 地址市 = Form.useWatch("addrCity", form) as string | undefined;
   const 地址区 = Form.useWatch("addrDistrict", form) as string | undefined;
   const 填的业务线 = Form.useWatch("bizLine", form) as string | undefined;
+  const 填的负责人 = Form.useWatch("salesOwnerId", form) as string | undefined;
   const 国内址 = !地址国家 || 是国内(地址国家);
   /** 企业版客户来源建好就锁（原来没挂渠道的老客户还能补一次） */
   const 来源锁着 = 企业 && Boolean(editing?.channelId);
@@ -701,6 +703,7 @@ function CustomerFormInner({
               </Form.Item>
             </Col>
           )}
+          {!editing && <Col span={24}><ReceiveOffNotice 负责人={填的负责人} 空即自己 /></Col>}
         </Row>
 
         {/*

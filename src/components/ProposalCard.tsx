@@ -1,5 +1,6 @@
 "use client";
 
+import ReceiveOffNotice from "@/components/ReceiveOffNotice";
 import AttachEntry from "@/app/(app)/projects/new/AttachEntry";
 import type { 撞号露出 } from "@/lib/enterprise/dupe-ledger";
 import { 下一步选择器属性 } from "@/lib/project/next-step-picker";
@@ -1159,6 +1160,8 @@ export default function ProposalCard({
           <CheckOutlined /> {state === "saving" ? "写入中…" : 逐项 ? `确认选中 ${勾了.length} 项` : 后果 ? "确认，自动分出去" : "确认"}
         </button>
         {不能新建话 && <span className="prop-note" data-testid="prop-no-create-note">{不能新建话}</span>}
+        {/* 接收关着、建出来负责人是自己：提前说清（自动 / 公海捞取 / 暂不分配是过渡建，不提示）；按钮不动，点了由服务端说原因 */}
+        {draft.kind === "add_lead" && (draft.分配方式 === undefined || draft.分配方式 === 0 || draft.分配方式 === 4) && <ReceiveOffNotice 负责人={draft.ownerId} 空即自己 />}
         {逐项 && (
           <button
             type="button"
