@@ -311,6 +311,7 @@ async function chatRaw(cfg: LlmConfig, messages: ToolMessage[], opts: ChatOpts, 
     */
     // 认的是「这次打的是不是我们的网关」，不是「是不是桌面端」：桌面端也能自己填 Key（复查 R：原来 Key 填错了被叫去退出重登我们的账号）
     const 网关的 = /\/api\/gateway\/v1\/?$/.test(cfg.baseUrl) || /"type"\s*:\s*"gateway_error"/.test(errText);
+    if (!网关的) console.warn(`[llm] 接口返回 ${res.status}：${errText.slice(0, 300)}`);
     throw Object.assign(new Error(网关的 ? AI报错人话(res.status, errText) : `接口返回 ${res.status}：${errText}`), { status: res.status });
   }
   // 点数计量（P2-L1e）：只有入口外层开了计量上下文才记；没开（c2 现在所有调用）这一行什么都不做。
