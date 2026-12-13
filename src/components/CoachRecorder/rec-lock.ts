@@ -3,7 +3,7 @@
  * 另一个标签页点「接着传 / 保存已传的」前先问一下这把锁在不在，在就写「另一个窗口正在录这条」，不去动它的片。
  * 浏览器没有 navigator.locks（旧浏览器）= 认不出，照旧放行（不做 BroadcastChannel 兜底）。
  */
-type 锁管 = { request: (name: string, ...a: unknown[]) => Promise<unknown> };
+type 锁管 = { request: (name: string, opt: { ifAvailable?: boolean }, cb: (l: unknown) => unknown) => Promise<unknown> };
 const 管 = (): 锁管 | null => (typeof navigator !== "undefined" && (navigator as unknown as { locks?: 锁管 }).locks) || null;
 const 锁名 = (录音: string) => `crec-rec:${录音}`;
 
