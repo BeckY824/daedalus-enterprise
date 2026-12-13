@@ -31,6 +31,7 @@ import { 在飞书里, 准备飞书录音, 飞书录每秒字节, type 飞书录
 import { 读式, 记式, 读秒, 调, type 录法式 } from "./panel-util";
 export { 读秒 };
 export type { 录法式 };
+const 上滑取消距离 = 60;
 const 倒数毫秒 = 30_000;
 
 /** drop / finish 最多等这么久：超时按失败处理（面板锁住，不当成「已取消」） */
