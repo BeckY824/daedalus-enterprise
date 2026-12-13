@@ -83,7 +83,7 @@ describe("两个开关一起开：销售不在话术库名单", () => {
     expect(await 左栏有入口(人们.sales, org)).toBe(false);
     // 页面规则（源码守）：进库 或 只待确认 才不 404；销售两样都不是
     const 页 = 读("src/app/(app)/script-library/page.tsx");
-    expect(页).toMatch(/if \(!进库 && !只待确认\) notFound\(\)/);
+    expect(页).toMatch(/if \(!进库 && !只待确认\) return <NoScriptAccess \/>/);
     // 管理员 / 销售管理 / 总管理照常有入口
     for (const k of ["director", "sales_mgr"]) expect(await 左栏有入口(人们[k], org), k).toBe(true);
   });

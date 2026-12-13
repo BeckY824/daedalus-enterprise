@@ -116,7 +116,7 @@ describe("权限各角色", () => {
     const 壳 = fs.readFileSync(path.join(process.cwd(), "src/app/(app)/layout.tsx"), "utf8");
     expect(动作).toMatch(/if \(!\(await 能进话术库\(me, org\)\)\) return \{ ok: false, 错: 没开话 \}/);
     expect(页).toMatch(/const 进库 = await 能进话术库\(me, org\)/);
-    expect(页).toMatch(/if \(!进库 && !只待确认\) notFound\(\)/);
+    expect(页).toMatch(/if \(!进库 && !只待确认\) return <NoScriptAccess \/>/);
     expect(壳).toMatch(/新功能开着\(能力表\.话术库\) && \(\(await 能进话术库\(user/);
     expect(动作).toMatch(/只有系统管理员能改谁能用话术库/);
   });
