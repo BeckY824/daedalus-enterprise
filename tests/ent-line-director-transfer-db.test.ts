@@ -13,6 +13,12 @@ vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {}
 vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), requireUser: async () => 当前.我, getCurrentUser: async () => 当前.我 }));
 vi.mock("@/lib/sync/client", () => ({ 读团队: () => null }));
 vi.mock("@/lib/llm", () => ({ llmEnabled: async () => false }));
+// 判完权限、真写库之前 assignSalesOwner 会调一次 钉住老签约：借它在这个缝里插一手（模拟别人刚把客户转走）
+const 缝 = vi.hoisted(() => ({ 插: null as null | (() => Promise<void>) }));
+vi.mock("@/lib/contract-owner", async (原) => {
+  const m = await 原<typeof import("@/lib/contract-owner")>();
+  return { ...m, 钉住老签约: async () => { const f = 缝.插; 缝.插 = null; if (f) await f(); return m.钉住老签约(); } };
+});
 
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
@@ -151,17 +157,15 @@ describe("1213A-small4 审后修 1：条线总管理改项目只在「本线、�
 
 describe("1213A-small4 审后修 2：接待分配写在事务里再核一次负责人没变；混批只放开本线非下属那几位", () => {
   it("判权限之后、写库之前客户被别人转走：整批拒，提示刷新重来，谁都没动", async () => {
-    const 原 = prisma.customer.count.bind(prisma.customer);
-    const 偷转 = vi.spyOn(prisma.customer, "count").mockImplementationOnce(((a: Parameters<typeof prisma.customer.count>[0]) =>
-      prisma.customer.update({ where: { id: 客户号.同线 }, data: { salesOwnerId: ID.外无关 } }).then(() => 原(a))) as never);
+    缝.插 = async () => { await prisma.customer.update({ where: { id: 客户号.同线 }, data: { salesOwnerId: ID.外无关 } }); };
     try {
       const r = await 以条线总(() => assignSalesOwner([客户号.下属, 客户号.同线], ID.接手, null, undefined, { 说明: "测试原因" }));
-      expect(偷转).toHaveBeenCalled();
+      expect(缝.插, "缝里的那一手执行过（执行后清空）").toBeNull();
       expect(r.ok).toBe(false);
       if (!r.ok) expect(r.error).toContain("刷新");
       expect(await 负责人of(客户号.下属)).toBe(ID.下属);
       expect(await 负责人of(客户号.同线)).toBe(ID.外无关);
-    } finally { 偷转.mockRestore(); }
+    } finally { 缝.插 = null; }
   });
 
   it("写库那段不再整个套看全部：只有放行的那几位走看全部", () => {
