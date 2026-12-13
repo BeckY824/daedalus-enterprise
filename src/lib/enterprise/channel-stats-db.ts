@@ -25,6 +25,7 @@ import { 结算开着 } from "@/lib/project/settle-switch";
 import { 金额遮角色, 项目金额遮, 清订单展示钱 } from "@/lib/project/amount-mask";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 统计按未收窄范围算 } from "@/lib/enterprise/coach-scope-stats";
+import { 看全部 } from "@/lib/team-scope";
 
 /**
  * 归到这批渠道的项目（两种来源都捞，见文件头）；渠道看板 channel-dash-db.ts 也用这一个。
@@ -128,4 +129,22 @@ export const 读渠道分期统计 = (...a: Parameters<typeof 读渠道分期统
 async function 读渠道分期统计内(渠道们: 统计用渠道[], 今天: Date = new Date(), 区间?: 看板区间 | null, 看的人?: { id: string }, 底?: Promise<渠道底>): Promise<分期统计> {
   const [项目们, 投入们] = await 取底(渠道们, 看的人, 底);
   return 算分期统计(渠道们, 项目们, 投入们, 今天, 字典of(企业版()), 区间);
+}
+
+/**
+ * 每个渠道名下的客户数（渠道页「删除」项变灰用）：数全部客户（不按「按组织看客户」限定），来源和归属是同一个渠道的只算一位。
+ * 旧写法把来源 / 归属不为空的客户逐行读出来在内存里数（4 万行转对象）；现在交给库按（来源，归属）分组数，只回几十行
+ */
+export async function 读客户数们(): Promise<Map<string, number>> {
+  const 组们 = await 看全部(() => prisma.customer.groupBy({
+    by: ["channelId", "attributionChannelId"],
+    where: { OR: [{ channelId: { not: null } }, { attributionChannelId: { not: null } }] },
+    _count: { _all: true },
+  }));
+  const 数 = new Map<string, number>();
+  for (const g of 组们) {
+    // 来源和归属是同一个渠道的只算一位（deleteChannel 那条 OR 也是按人数）
+    for (const id of new Set([g.channelId, g.attributionChannelId])) if (id) 数.set(id, (数.get(id) ?? 0) + g._count._all);
+  }
+  return 数;
 }
