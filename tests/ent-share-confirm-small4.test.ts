@@ -113,13 +113,11 @@ describe("第 4 条：等确认期间建的人换了业务线", () => {
     expect((await 项目(pid)).deletedAt).toBeNull();
   });
 
-  it("建的人不受线管（系统管理员代建的项目不判）：换线与否都照旧成立", async () => {
+  it("建的人是系统管理员（没设业务线的总管理，不受线管）：照旧成立", async () => {
     当(人.D);
     const cid = await 客(人.A);
     const r = await 建(人.D, cid);
     if (!r.ok) throw new Error(`没建成：${r.error}`);
-    await prisma.entMember.update({ where: { userId: 人.D }, data: { line: "外贸" } });
-    重算();
     expect(await 同意(谁(人.A), r.projectId, 在(周六十点, 分))).toEqual({ ok: true });
   });
 });

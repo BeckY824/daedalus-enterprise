@@ -42,8 +42,8 @@ describe("件6 导入遇到分配方式已锁定：说明写进「没写进去�
   it("再导入、采用原系统两处都记（记没写的格），锁定的判断函数没改", () => {
     const ap = 读("src/lib/enterprise-import/apply.ts");
     const rs = 读("src/lib/enterprise-import/resolve.ts");
-    expect(ap).toContain("await 记没写的格(tx, 现.批次Id, w, 导入分配方式已锁话)");
-    expect(rs).toContain("await 记没写的格(tx, 批.id, { 实体: e, 外部ID: c.externalId }, 导入分配方式已锁话)");
+    expect(ap).toContain("await 去掉锁定的分配方式(tx, w.实体, ref.targetId, 改动, before, 现值, 上次, 新上次)) await 记没写的格(tx, 现.批次Id, w, 导入分配方式已锁话)");
+    expect(rs).toContain("await 去掉锁定的分配方式(tx, e, c.targetId, 改动, before, 现值!, 上次, 新上次))) await 记没写的格(tx, 批.id, { 实体: e, 外部ID: c.externalId }, 导入分配方式已锁话)");
     expect(ap).toContain("锁定的现值.includes(现)");
   });
 });
