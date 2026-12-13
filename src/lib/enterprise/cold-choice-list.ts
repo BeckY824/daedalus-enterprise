@@ -16,7 +16,6 @@ import { 条线范围of } from "./line-viewer";
 import { 本人在职 } from "./tri-state-people";
 import { 读冷项目 } from "./tri-state-detail";
 import { 分批 } from "./tri-state-db";
-import { 分段查, 分片 } from "@/lib/sql-chunk";
 import { 通知里的客户名 } from "./notice-mask";
 import { 冷项目三选一开关, 冷档, 本轮三选一, 暂不出的客户们, 看不到客户写法, 顺延上限, 能再顺延 } from "./cold-choice";
 import { 同日进公海的项目们, 到档起日 } from "./cold-same-day";
@@ -47,17 +46,15 @@ const 候选页 = 1000;
 /** 读冷项目 一批多少个项目：SQL 里项目 id 出现两遍，450 × 2 = 900 < 999 */
 export const 冷天数一批 = 450;
 
-/** 候选分页取完（按 id 游标，不用 take 截断）；有圈的按负责人分段各取各的 */
-async function 分页取候选<T extends { id: string }>(查: (段: string[] | null, 游标: string | undefined) => Promise<T[]>, 圈: readonly string[] | undefined): Promise<T[]> {
+/** 候选分页取完（按 id 游标，不用 take 截断）：读 = 给游标读下一页 */
+async function 页读<T extends { id: string }>(读: (游标: string | undefined) => Promise<T[]>): Promise<T[]> {
   const 出: T[] = [];
-  for (const 段 of 圈 ? 分片([...圈]) : [null]) {
-    let 游标: string | undefined;
-    for (;;) {
-      const 页 = await 查(段, 游标);
-      出.push(...页);
-      if (页.length < 候选页) break;
-      游标 = 页[页.length - 1].id;
-    }
+  let 游标: string | undefined;
+  for (;;) {
+    const 页 = await 读(游标);
+    出.push(...页);
+    if (页.length < 候选页) break;
+    游标 = 页[页.length - 1].id;
   }
   return 出;
 }
@@ -76,7 +73,8 @@ export async function 读冷项目列表(me: { id: string; role: string }, 现�
     customer: { deletedAt: null, pool: { is: null }, poolInvalidAt: null, entClock: { is: { state: "活跃" as const } } },
   };
   const select = { id: true, name: true, ownerId: true, customerId: true, customer: { select: { name: true, shortName: true, customerNo: true, salesOwnerId: true } } };
-  const 项目们 = await 分页取候选((段, 游标) => prisma.project.findMany({ where: { ...where, ...(段 ? { ownerId: { in: 段 } } : {}) }, select, orderBy: { id: "asc" }, take: 候选页, ...(游标 ? { cursor: { id: 游标 }, skip: 1 } : {}) }), 圈);
+  const 页 = (游标: string | undefined) => ({ select, orderBy: { id: "asc" as const }, take: 候选页, ...(游标 ? { cursor: { id: 游标 }, skip: 1 } : {}) });
+  const 项目们 = 圈 ? await 分段查([...圈], (段) => 页读((游标) => prisma.project.findMany({ where: { ...where, ownerId: { in: 段 } }, ...页(游标) }))) : await 页读((游标) => prisma.project.findMany({ where, ...页(游标) }));
   const 不出 = await 暂不出的客户们(项目们.filter((p) => 本人在职(org, p.ownerId)), 现在);
   const 在职的 = 项目们.filter((p) => 本人在职(org, p.ownerId) && !不出.has(p.customerId));
   if (!在职的.length) return [];
