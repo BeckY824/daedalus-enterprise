@@ -14,9 +14,9 @@ import { 默认三态规则, type 组织规则 } from "@/lib/project/org-rules";
 export const 冷项目新口径开关 = "cold-21-43";
 
 /** 开着时用的四个数（项目没动静的天数，含端点 >=）；再提间隔 7 天在 cold-project-remind.ts（冷项目再提间隔） */
-export const 冷项目新天数 = { 标冷: 21, 抄上级: 42, 推总管理: 42, 三选一: 43 } as const;
-
 export type 冷档 = { 标冷: number; 抄上级: number; 三选一: number; 推总管理: number };
+
+export const 冷项目新天数: Readonly<冷档> = { 标冷: 21, 抄上级: 42, 推总管理: 42, 三选一: 43 };
 
 export const 冷项目新口径开着 = (): boolean => 新功能开着(冷项目新口径开关);
 

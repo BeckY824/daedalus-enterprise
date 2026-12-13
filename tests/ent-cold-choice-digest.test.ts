@@ -35,8 +35,10 @@ let 客户: string, 项目: string, 还原: (() => void) | null;
 type 用户 = NonNullable<Awaited<ReturnType<typeof prisma.user.findUnique>>>;
 const 用 = async (id: string) => (await prisma.user.findUniqueOrThrow({ where: { id } })) as 用户;
 const 开 = (v: boolean | undefined) => { 还原?.(); 还原 = 注入开关读取((k) => ((k as string) === 冷项目三选一开关 ? v : undefined)); };
-const 设规则 = async (冷项目: typeof 档, 起算前: number) => {
-  await setSetting("orgRules", { ...默认组织规则, 超时回收: { ...默认组织规则.超时回收, 起算日: beijingDay(过(-起算前)) }, 三态: { ...默认三态规则, 开: true, 冷项目 } });
+/** 组织规则里的冷项目四个数：开关关着时读它（默认 90 / 120 / 180 / 210，原样）；开着时一律认 cold-days.ts 那一处常量，不读它 */
+const 旧档 = 默认三态规则.冷项目;
+const 设规则 = async (冷项目: typeof 档, 起算前: number, 三态覆盖: Partial<typeof 默认三态规则> = {}) => {
+  await setSetting("orgRules", { ...默认组织规则, 超时回收: { ...默认组织规则.超时回收, 起算日: beijingDay(过(-起算前)) }, 三态: { ...默认三态规则, ...三态覆盖, 开: true, 冷项目 } });
   invalidateSettingsCache();
 };
 const 当天汇总 = (u: string, n: number) => prisma.entNotice.findMany({ where: { userId: u, dedupeKey: `tri-daily:${beijingDay(过(n))}` } });
@@ -71,7 +73,7 @@ beforeEach(async () => {
   客户 = (await prisma.customer.create({ data: { name: "客户甲", phone: "13800000001", salesOwnerId: 人.乙, createdAt: 过(-1) } })).id;
   项目 = (await prisma.project.create({ data: { name: "线索", customerId: 客户, ownerId: 人.乙, creatorId: 人.乙, createdAt: 过(0) } })).id;
   await setSetting("business", { projectMode: true });
-  await 设规则(档, 1);
+  await 设规则(旧档, 1);
   开(true);
 });
 afterEach(async () => {
@@ -103,24 +105,35 @@ describe("三选一汇总行：待选", () => {
     expect(p.pooledAt).toBeNull();
   });
 
-  it("天数全走组织规则配置：三选一改 40，第 40 天就提", async () => {
+  it("开着时天数只认 cold-days.ts 那一处：组织规则里把三选一改成 40，第 40 天不提、第 43 天才提", async () => {
     await 设规则({ 标冷: 30, 抄上级: 35, 三选一: 40, 推总管理: 50 }, 1);
     await 跑(40, 1);
-    expect(await 冷行(人.乙, 40)).toContain("「客户甲」有 1 个冷项目等你选：结束、放回公海或继续跟");
-  });
-
-  it("已收扣行：同一天负责人那一层（标冷坎）和待选撞上，同一项目只出一行", async () => {
-    await 设规则({ 标冷: 33, 抄上级: 120, 三选一: 180, 推总管理: 210 }, 1);
-    await 跑(180, 1);
-    expect(await 冷行(人.乙, 180)).toEqual(["「客户甲」有 1 个冷项目等你选：结束、放回公海或继续跟"]);
-  });
-
-  it("开关关着：没有待选行，也没有新增任何行（行为同没做这件事）；210 天照旧推总管理", async () => {
-    开(false);
+    expect(await 冷行(人.乙, 40)).toEqual([]);
     await 跑(档.三选一, 1);
-    expect((await 冷行(人.乙, 档.三选一)).filter((l) => l.includes("等你选"))).toEqual([]);
-    await 跑(档.推总管理, 1);
-    expect(await 冷行(人.总内, 档.推总管理)).toEqual([`「客户甲」有 1 个冷项目（${档.推总管理} 天没动静，需裁决），负责人 乙`]);
+    expect(await 冷行(人.乙, 档.三选一)).toContain("「客户甲」有 1 个冷项目等你选：结束、放回公海或继续跟");
+  });
+
+  it("已收扣行：同一天负责人那一层（标冷坎）和待选撞上（继续跟推到第 77 天 = 第 21 + 56 天），同一项目只出一行", async () => {
+    await prisma.entProjectCold.create({ data: { projectId: 项目, coldDay: 冷日of(77, 过(77)), deferCount: 1, deferNext: 77 } });
+    await 跑(77, 1);
+    expect(await 冷行(人.乙, 77)).toEqual(["「客户甲」有 1 个冷项目等你选：结束、放回公海或继续跟"]);
+  });
+
+  it("第 21 / 28 / 35 / 42 天负责人各收一次提醒，中间的天不收", async () => {
+    for (const n of [20, 21, 22, 27, 28, 35, 41, 42]) {
+      await 跑(n, 1);
+      const 行 = (await 冷行(人.乙, n)).filter((l) => l.includes("没动静"));
+      expect(行.length, `第 ${n} 天`).toBe([21, 28, 35, 42].includes(n) ? 1 : 0);
+    }
+  });
+
+  it("开关关着：没有待选行，也没有新增任何行（行为同没做这件事）；第 21 / 43 天一概不提，210 天照旧推总管理", async () => {
+    开(false);
+    for (const n of [档.标冷, 档.三选一]) { await 跑(n, 1); expect(await 冷行(人.乙, n)).toEqual([]); }
+    await 跑(旧档.三选一, 1);
+    expect((await 冷行(人.乙, 旧档.三选一)).filter((l) => l.includes("等你选"))).toEqual([]);
+    await 跑(旧档.推总管理, 1);
+    expect(await 冷行(人.总内, 旧档.推总管理)).toEqual([`「客户甲」有 1 个冷项目（${旧档.推总管理} 天没动静，需裁决），负责人 乙`]);
   });
 
   it("开关开着：到推总管理档不再推「需裁决」（E-989 三被 3 次继续跟覆盖），上级那档照常抄", async () => {
@@ -183,9 +196,9 @@ describe("三选一汇总行：选择结果只给直属上级", () => {
 });
 
 describe("三选一汇总行：老项目打开开关那天不涌出", () => {
-  it("21 个项目分别已冷 180～200 天：打开开关当天只有踩到各自 7 天坎的进待选行（补扫封顶 2），不是全部", async () => {
+  it("21 个项目分别已冷 43～63 天：打开开关当天只有踩到各自 7 天坎的进待选行（补扫封顶 2），不是全部", async () => {
     await prisma.customer.update({ where: { id: 客户 }, data: { createdAt: 过(-60) } });
-    await 设规则(档, 40);
+    await 设规则(旧档, 40);
     for (let k = 1; k <= 20; k++) await prisma.project.create({ data: { name: `老${k}`, customerId: 客户, ownerId: 人.乙, creatorId: 人.乙, createdAt: 过(-k) } });
     // 项目：本体 createdAt = 过(0) → 天 = 当天；老 k → 天 = 当天 + k。当天取 三选一天（本体刚到点）
     await 跑(档.三选一);
@@ -214,26 +227,26 @@ describe("汇总文字（单元）", () => {
 });
 
 describe("选了继续跟的那 30 天：负责人和直属上级都不再收这个项目的冷项目提醒（总控 12-13 五）", () => {
-  it("对照：没选继续跟，第 190 天（抄上级档的 7 天坎）直属上级收抄送行", async () => {
-    await 跑(190, 1);
-    expect((await 冷行(人.甲, 190)).filter((l) => l.includes("抄送你"))).toHaveLength(1);
+  it("对照：没选继续跟，第 49 天（抄上级档第 42 天的 7 天坎）直属上级收抄送行", async () => {
+    await 跑(49, 1);
+    expect((await 冷行(人.甲, 49)).filter((l) => l.includes("抄送你"))).toHaveLength(1);
   });
-  it("第 180 天选了继续跟 → 第 190 天上级、负责人都不收；到期（第 210 天）重新按档走：负责人收「等你选」", async () => {
+  it("第 43 天选了继续跟 → 第 49 天上级、负责人都不收；到期（第 73 天）重新按档走：负责人收「等你选」", async () => {
     vi.setSystemTime(过(档.三选一));
     await 造活跃钟();
     expect((await 冷项目继续跟(await 用(人.乙), 项目, 过(档.三选一))).ok).toBe(true);
-    await 跑(190, 1);
-    expect(await 冷行(人.甲, 190)).toEqual([]);
-    expect(await 冷行(人.乙, 190)).toEqual([]);
-    await 跑(210, 1);
-    expect((await 冷行(人.乙, 210)).filter((l) => l.includes("等你选"))).toHaveLength(1);
+    await 跑(49, 1);
+    expect(await 冷行(人.甲, 49)).toEqual([]);
+    expect(await 冷行(人.乙, 49)).toEqual([]);
+    await 跑(73, 1);
+    expect((await 冷行(人.乙, 73)).filter((l) => l.includes("等你选"))).toHaveLength(1);
   });
-  it("第 215 天选 → 第 244 天不提、第 245 天（自己的 7 天坎之外也）按到期当天提一次", async () => {
-    await prisma.entProjectCold.create({ data: { projectId: 项目, coldDay: 冷日of(215, 过(215)), deferCount: 1, deferNext: 245 } });
-    await 跑(244, 1);
-    expect((await 冷行(人.乙, 244)).filter((l) => l.includes("等你选"))).toEqual([]);
-    await 跑(245, 1);
-    expect((await 冷行(人.乙, 245)).filter((l) => l.includes("等你选"))).toHaveLength(1);
+  it("第 50 天选 → 第 79 天不提、第 80 天（自己的 7 天坎之外也）按到期当天提一次", async () => {
+    await prisma.entProjectCold.create({ data: { projectId: 项目, coldDay: 冷日of(50, 过(50)), deferCount: 1, deferNext: 80 } });
+    await 跑(79, 1);
+    expect((await 冷行(人.乙, 79)).filter((l) => l.includes("等你选"))).toEqual([]);
+    await 跑(80, 1);
+    expect((await 冷行(人.乙, 80)).filter((l) => l.includes("等你选"))).toHaveLength(1);
   });
 });
 
@@ -269,11 +282,11 @@ describe("汇总里选择结果行的溢出提示与链接", () => {
   });
 
   it("同一天既有客户提醒又有冷项目行：冷项目行单独一条通知（链接直达冷项目页），客户提醒那条仍指客户列表；仍是每人每天各一条、不按项目发", async () => {
-    await 设规则({ ...档, 标冷: 89 }, 1);
-    // 另一位客户（没沟通）第 89 天进入沉睡待定，和项目标冷撞在同一天
+    await 设规则(旧档, 1, { 内贸: { ...默认三态规则.内贸, 沉睡: 85 }, 外贸: { ...默认三态规则.外贸, 沉睡: 85 } });
+    // 另一位客户（没沟通）第 84 天进入沉睡待定（沉睡天数设 85），和项目标冷的第 84 天（21 + 63）撞在同一天
     await prisma.customer.create({ data: { name: "客户乙", phone: "13800000002", salesOwnerId: 人.乙, createdAt: 过(-1) } });
-    await 跑(89, 1);
-    const 条 = (await prisma.entNotice.findMany({ where: { userId: 人.乙, dedupeKey: { startsWith: `tri-daily:${beijingDay(过(89))}` } }, orderBy: { dedupeKey: "asc" } }));
+    await 跑(84, 1);
+    const 条 = (await prisma.entNotice.findMany({ where: { userId: 人.乙, dedupeKey: { startsWith: `tri-daily:${beijingDay(过(84))}` } }, orderBy: { dedupeKey: "asc" } }));
     expect(条.map((x) => x.link).sort()).toEqual(["/customers", "/projects/cold"]);
     const 客户条 = 条.find((x) => x.link === "/customers")!;
     const 冷条 = 条.find((x) => x.link === "/projects/cold")!;
@@ -283,9 +296,8 @@ describe("汇总里选择结果行的溢出提示与链接", () => {
     expect(冷条.body).toContain("1 个冷项目");
   });
   it("只有冷项目行（没有客户提醒）：只一条，链接直达冷项目页", async () => {
-    await 设规则({ ...档, 标冷: 89 }, 1);
-    await 跑(89, 1);
-    const 条 = await 当天汇总(人.乙, 89);
+    await 跑(84, 1);
+    const 条 = await 当天汇总(人.乙, 84);
     expect(条).toHaveLength(1);
     expect(条[0].link).toBe("/projects/cold");
   });

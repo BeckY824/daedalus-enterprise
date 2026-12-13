@@ -78,11 +78,12 @@ describe("冷项目三选一：开关与出卡", () => {
     expect(await prisma.entProjectCold.count()).toBe(0);
   });
 
-  it("天数走组织规则配置：改成 40 天就在第 40 天出卡", async () => {
+  it("开着时天数只认 cold-days.ts 那一处：组织规则里改成 40 天也是第 43 天才出卡", async () => {
     await setSetting("orgRules", { ...默认组织规则, 超时回收: { ...默认组织规则.超时回收, 起算日: beijingDay(过(-1)) }, 三态: { ...默认三态规则, 开: true, 冷项目: { 标冷: 30, 抄上级: 35, 三选一: 40, 推总管理: 50 } } });
     invalidateSettingsCache();
-    expect(await 读三选一卡(项目, 乙, 过(39))).toBeNull();
-    expect(await 读三选一卡(项目, 乙, 过(40))).not.toBeNull();
+    expect(await 读三选一卡(项目, 乙, 过(40))).toBeNull();
+    expect(await 读三选一卡(项目, 乙, 过(档.三选一 - 1))).toBeNull();
+    expect(await 读三选一卡(项目, 乙, 过(档.三选一))).not.toBeNull();
   });
 });
 
@@ -172,7 +173,7 @@ describe("继续跟：从选的那天起推满 30 天（deferNext = 选那天的
     expect(await 读三选一卡(项目, 乙, 过(329))).toBeNull();
     expect((await 读三选一卡(项目, 乙, 过(330)))?.已顺延).toBe(1);
   });
-  it("正好踩档那天（第 180 天）选 → 第 210 天出，同老口径", async () => {
+  it("正好踩档那天（第 43 天）选 → 第 73 天出，同老口径", async () => {
     await 冷项目继续跟(await 人(乙), 项目, 过(档.三选一));
     expect(await 读三选一卡(项目, 乙, 过(档.三选一 + 29))).toBeNull();
     expect((await 读三选一卡(项目, 乙, 过(档.三选一 + 30)))?.已顺延).toBe(1);
@@ -202,10 +203,13 @@ describe("继续跟：从选的那天起推满 30 天（deferNext = 选那天的
 
 describe("卡：驻场暂缓 / 离职交接中不出（和汇总同一判断）", () => {
   it("客户负责人驻场暂缓中：不出卡；暂缓过了照出", async () => {
-    await setSetting(驻场暂缓键, { 当前: { userId: 乙, 起日: beijingDay(过(100)), 到期日: beijingDay(过(档.三选一 + 5)), 发起人Id: 乙, 撤销日: null, 续了几次: 0, 到期已提醒: false, 免已定: true, 不受影响ids: [] }, 历史: [] });
+    await setSetting(驻场暂缓键, { 当前: { userId: 乙, 起日: beijingDay(过(30)), 到期日: beijingDay(过(档.三选一 + 5)), 发起人Id: 乙, 撤销日: null, 续了几次: 0, 到期已提醒: false, 免已定: true, 不受影响ids: [] }, 历史: [] });
     invalidateSettingsCache();
     expect(await 读三选一卡(项目, 乙, 过(档.三选一))).toBeNull();
-    expect(await 读三选一卡(项目, 乙, 过(档.三选一 + 6))).not.toBeNull();
+    // 暂缓 18 天（第 30 至 48 天）把项目起点顺延 18 天：暂缓结束后第 54 天只冷了 37 天，到第 60 天（17 + 43）才出卡
+    expect(await 读三选一卡(项目, 乙, 过(档.三选一 + 11))).toBeNull();
+    expect(await 读三选一卡(项目, 乙, 过(59))).toBeNull();
+    expect(await 读三选一卡(项目, 乙, 过(60))).not.toBeNull();
   });
   it("客户在离职交接中（待确认）：不出卡", async () => {
     await prisma.entHandover.create({ data: { kind: "离职", fromUserId: 乙, toUserId: 甲, byUserId: 甲, way: "全部", customerIds: JSON.stringify([客户]), status: "待确认" } });
