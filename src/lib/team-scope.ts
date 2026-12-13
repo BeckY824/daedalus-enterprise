@@ -158,8 +158,18 @@ const 开票写这段 = 全进程上下文<true>("开票写");
 export function 开票写<T>(fn: () => Promise<T>): Promise<T> {
   return 开票写这段.run(true, async () => await fn());
 }
+const 恢复写这段 = 全进程上下文<true>("恢复写");
+/**
+ * 这一段里写的是「恢复」：公海回收站恢复无效客户、系统回收站恢复一条（P-删-02：回收站副手可以是只读管理员，他们能看和恢复，彻底删只给系统管理员）。
+ * 只给两个入口用（pool/actions.ts 恢复有效客户、soft-delete.ts 恢复），且都在 能恢复 / 能管回收站 判过之后才进；领取、分配、彻底删、别的写不包。
+ * 切换视图照样拦（视图拦 在前、不看这里）
+ */
+export function 恢复写<T>(fn: () => Promise<T>): Promise<T> {
+  return 恢复写这段.run(true, async () => await fn());
+}
 async function 只读拦(db: PrismaClient, model?: string): Promise<void> {
   if (系统写这段.getStore() || (model && 只读也能写.has(model))) return;
+  if (恢复写这段.getStore()) return;
   if (model === "Project" && 开票写这段.getStore()) return;
   if ((model === "Project" || model === "EntCommission") && 结算写这段.getStore()) return;
   if (model && 主题表.has(model) && 主题写这段.getStore()) return;
