@@ -122,13 +122,15 @@ describe("冷项目三选一：继续跟", () => {
 describe("冷项目三选一：不出卡的情况", () => {
   const 满 = 过(档.三选一 + 1);
   it("项目已结束 / 已成单 / 在公海 / 已删", async () => {
-    for (const data of [{ result: "无效" }, { result: "成交" }, { pooledAt: 过(1) }, { deletedAt: 过(1) }]) {
+    for (const data of [{ result: "无效" }, { result: "成交" }, { pooledAt: 过(1) }]) {
       await prisma.project.update({ where: { id: 项目 }, data });
       expect(await 读三选一卡(项目, 乙, 满)).toBeNull();
       expect((await 冷项目继续跟(await 人(乙), 项目, 满)).ok).toBe(false);
-      await prisma.project.update({ where: { id: 项目 }, data: { result: null, pooledAt: null, deletedAt: null } });
+      await prisma.project.update({ where: { id: 项目 }, data: { result: null, pooledAt: null } });
     }
     expect(await 读三选一卡(项目, 乙, 满)).not.toBeNull();
+    await prisma.project.update({ where: { id: 项目 }, data: { deletedAt: 过(1) } });
+    expect(await 读三选一卡(项目, 乙, 满)).toBeNull();
   });
 
   it("客户已在公海 / 已删 / 钟不活跃", async () => {
@@ -139,9 +141,8 @@ describe("冷项目三选一：不出卡的情况", () => {
     expect(await 读三选一卡(项目, 乙, 满)).toBeNull();
   });
 
-  it("负责人已停用（不在组织成员里）：不出卡，由原直属上级安排", async () => {
-    await prisma.entMember.delete({ where: { userId: 乙 } });
-    invalidateSettingsCache();
+  it("负责人已停用（账号 active = false）：不出卡，由原直属上级安排", async () => {
+    await prisma.user.update({ where: { id: 乙 }, data: { active: false } });
     expect(await 读三选一卡(项目, 乙, 满)).toBeNull();
   });
 
