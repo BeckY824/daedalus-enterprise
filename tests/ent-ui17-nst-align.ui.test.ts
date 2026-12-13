@@ -62,6 +62,10 @@ for (const w of [1024, 1280, 1440, 390]) {
       await page.addScriptTag({ content: 包 });
       await page.evaluate(() => (window as unknown as { __render: () => void }).__render());
       await page.locator("tr.ant-table-row").first().waitFor();
+      // 真页里 antd 的样式在 Next 的全站样式之后（AntdRegistry：link 排在 Next CSS 后），同权重 antd 赢；夹具里 antd 运行时样式被塞到最前面，
+      // 会让 .nst-btn{padding:0} 反过来赢、按钮内边距量成 0，偏移复现不出来。这里把 antd 的 style 挪到 head 末尾，还原真页层叠
+      await page.evaluate(() => { for (const el of [...document.querySelectorAll("style[data-rc-order], style[data-css-hash]")]) document.head.append(el); });
+      await page.addStyleTag({ content: "*,*::before,*::after{transition:none !important;animation:none !important}" }); // 样式挪位后内边距会过渡一小段，先关掉再量
       const 差 = await page.evaluate(() => {
         const 文左 = (el: Element) => { // 量第一个有字的文本节点：按钮自己的内边距在盒内，量盒左缘会把偏移漏掉
           const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT); let n: Node | null;
@@ -78,6 +82,15 @@ for (const w of [1024, 1280, 1440, 390]) {
       expect(差.差们.length).toBe(4);
       expect(差.差们.some((d) => Number.isNaN(d))).toBe(false);
       for (const d of 差.差们) expect(Math.abs(d)).toBeLessThanOrEqual(1);
+      // 点击区不变小：字左边 10px、右边 10px 处点下去，命中的还是这颗按钮（原来按钮左右各有 16px 内边距 + 边框）
+      const 命中 = await page.evaluate(() => [...document.querySelectorAll(".nst-btn")].map((b) => {
+        b.scrollIntoView({ inline: "center", block: "center" }); // 手机宽这一列在横滚区右边，先滚进视口再点
+        const r = b.getBoundingClientRect(), y = r.top + r.height / 2;
+        const 字 = document.createRange(); 字.selectNodeContents(b); const t = 字.getBoundingClientRect();
+        return [t.left - 10, t.right + 10].map((x) => !!document.elementFromPoint(x, y)?.closest(".nst-btn"));
+      }));
+      expect(命中.length).toBe(2);
+      for (const [左, 右] of 命中) { expect(左).toBe(true); expect(右).toBe(true); }
       expect(errors).toEqual([]);
     } finally { await page.close(); }
   });

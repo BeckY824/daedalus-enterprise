@@ -5,6 +5,7 @@
  * 从 HomeChat 里拆出来（2026-10-24）：输入框里的字、命令单选到第几条这些状态，
  * 原来和整列对话放在同一个组件里，打一个字整屏都跟着重渲。现在它们只让这一块重渲。
  */
+import { 点快捷提问 } from "@/lib/home-suggest";
 import { useFormDraft } from "@/components/FormDraft";
 import { useEffect, useImperativeHandle, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -425,6 +426,11 @@ export default function Composer({ ref, 屏, scope, models, model, 模式, sugge
   /** 输入框底下摆不摆那排建议问题：只在还没问过、且库里有东西的时候 */
   const 摆建议 = empty && !空库 && suggestions.length > 0 && 模式 === "宽";
   const 问这条 = async (x: Suggestion, 从?: HTMLElement) => {
+    if (x.kind === "fill" && 点快捷提问(x.question, running != null) !== "填") {
+      // T-0282：句子完整、没有待填的空，点了直接发；正在回答时点了不重复发（要排队请在输入框里回车）
+      if (点快捷提问(x.question, running != null) === "发") submit(x.question);
+      return;
+    }
     if (x.kind === "fill") {
       // home.hero：点的是一颗示例，先让它飞进框里再填字（减弱动态 / 量不到 = 直接填）
       if (从 && taRef.current) await 飞进去(从, taRef.current, 动效, !!少动);
