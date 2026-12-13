@@ -314,3 +314,41 @@ it("390 触屏：点按 KPI 缩写金额出全值；抽屉里「投入产出比 
     expect(errors).toEqual([]);
   } finally { await page.close(); }
 });
+
+/*
+  UI-04（1213A）渠道页视觉余项（度量类：mini 绿不算数，以 PR CI 为准）
+  1-二-2 六格 KPI 标签都只占一行；ⓘ 与文字不贴；成交额副标题不留单字行
+  2-一-2d 1440 / 1280：底表「负责人」整列入屏（不被推到钉住的操作列底下）、没有内部横滚
+*/
+it.each([1440, 1280])("%ipx：KPI 标签一行、ⓘ 与文字隔开；底表负责人入屏、不内部横滚", async (w) => {
+  const { page, errors } = await 打开(w);
+  try {
+    await page.locator(".ant-table-tbody tr.ant-table-row").first().waitFor();
+    await page.evaluate(() => document.fonts.ready);
+    const 标签 = await page.locator(".chan-dash-kpi .chan-dash-kk").evaluateAll((els) => els.map((e) => {
+      const t = e.querySelector(".chan-dash-kk-t") as HTMLElement;
+      const q = e.querySelector(".chan-dash-q") as HTMLElement | null;
+      const 行高 = parseFloat(getComputedStyle(t).lineHeight) || t.getBoundingClientRect().height;
+      return { 字: t.innerText, 高: Math.round(e.getBoundingClientRect().height), 行高: Math.round(行高), 距: q ? Math.round(q.getBoundingClientRect().left - t.getBoundingClientRect().right) : 99 };
+    }));
+    expect(标签.length).toBe(6);
+    for (const x of 标签) { expect(x.高, x.字).toBeLessThanOrEqual(x.行高 + 8); expect(x.距, x.字).toBeGreaterThanOrEqual(5); }
+    // 成交额：成交过亿、币种只有一个 → 副标题那行不存在（不留孤儿字）
+    expect(await page.locator(".chan-dash-k").filter({ hasText: "成交额" }).locator(".chan-dash-ks").count()).toBe(0);
+    // 底表：负责人列整格落在表框里、在钉住的操作列左边；表格没有内部横滚
+    const 表 = await page.evaluate(() => {
+      const 内 = document.querySelector(".chan-list .ant-table-content") as HTMLElement;
+      const 头 = [...document.querySelectorAll(".chan-list .ant-table-thead th")] as HTMLElement[];
+      const 人 = 头.find((th) => th.innerText.trim() === "负责人")!.getBoundingClientRect();
+      const 作 = 头.find((th) => th.classList.contains("ant-table-cell-fix-end"))!.getBoundingClientRect();
+      const 框 = 内.getBoundingClientRect();
+      return { 横滚: 内.scrollWidth - 内.clientWidth, 人左: Math.round(人.left - 框.left), 人右: Math.round(人.right), 作左: Math.round(作.left), 框右: Math.round(框.right) };
+    });
+    expect(表.横滚).toBeLessThanOrEqual(1);
+    expect(表.人左).toBeGreaterThanOrEqual(0);
+    expect(表.人右).toBeLessThanOrEqual(表.作左 + 1);
+    expect(表.作左).toBeLessThanOrEqual(表.框右);
+    expect(await 不溢出(page)).toBe(true);
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});
