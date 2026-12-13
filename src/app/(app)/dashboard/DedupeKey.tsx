@@ -17,7 +17,7 @@ import SalesClaimKey from "../customers/SalesClaimKey";
 import RestoreInvalidKey from "../customers/RestoreInvalidKey";
 import RequestRestoreKey from "../customers/RequestRestoreKey";
 import RepeatInquiryKey from "../customers/RepeatInquiryKey";
-import { 向导能选类型, 号码类型叫法, 查重提示, type 号码类型 } from "@/lib/enterprise/contact-format";
+import { 向导能选类型, 号码类型叫法, 查重提示, 二次新建放行, type 号码类型 } from "@/lib/enterprise/contact-format";
 import { 自己退回公海提示, 在公海短话 } from "@/lib/enterprise/pool-rules";
 import { 公海查重链接 } from "@/lib/customer-no";
 import { 动作出错话 } from "@/lib/stale-deploy";
@@ -87,7 +87,8 @@ export default function DedupeKey({ 宽, 藏键 = false, 开: 开ref }: {
         : !结果.ok ? <Alert type="warning" showIcon title={结果.提示} />
         : (
           <Alert
-            type="error"
+            // 已批准二次新建放行了（同向导撞号面板、同一个判断）：不是拦截，不再红（E-1158 ②）
+            type={结果.状态 === "重复" && 二次新建放行(结果.挂靠) ? "success" : "error"}
             showIcon
             title={恢复话?.查 === 结果 ? 恢复话.话 : 结果.已标无效 ? 查重提示.已标无效查 : 结果.原负责人是我 ? 在公海短话 : 结果.提示}
             description={结果.状态 === "回收站里有" ? <RescueKey 类型={类型} 值={结果.值} 捞回了={set结果} />
