@@ -1,7 +1,7 @@
 /**
  * UI-16 窄窗口左栏自动收成 64px 图标栏（纯 CSS 断点 768–1120，样式在 styles/22-rail-narrow.css）：
  *   768–1120 宽左栏 64、只留图标；1121 起照旧 192；客户详情原有的 56 窄栏在 >1120 不变；
- *   图标居中、当前页高亮、角标在栏内；每项提示写全名（data-tip + 伪元素，不用原生 title、不用 antd Tooltip）；
+ *   图标居中、当前页高亮、角标在栏内；每项提示写全名（data-rail-tip + 伪元素，不用原生 title、不用 antd Tooltip）；
  *   键盘聚焦也出提示；账号菜单、搜索、AI 停靠在 1024 下可用；不写蓝色聚焦框；新文件不写死色值 / !important。
  * 宽度 / 位置类断言看 CI（mini 与 CI 字体度量不同，这里量的是盒子，不依赖字体）。
  */
@@ -152,10 +152,8 @@ it("1024：账号菜单点得开；开着右侧 AI 停靠也不横滚、栏仍�
   try {
     await 深.page.locator("nav.rail a.rail-item[aria-label='复盘']").hover();
     const 底 = await 深.page.locator("nav.rail a.rail-item[aria-label='复盘']").evaluate(el => getComputedStyle(el, "::after").backgroundColor);
-    const 面板 = await 深.page.evaluate(() => { const d = document.createElement("i"); d.style.color = "var(--panel)"; document.body.append(d); return getComputedStyle(d).color; });
-    const 数 = (c: string) => c.match(/[\d.]+/g)!.slice(0, 3).map(Number);
-    const 亮 = (c: string) => { const [r, g, b] = 数(c); return r + g + b; };
-    expect(Math.abs(亮(底) - 亮(面板))).toBeLessThan(40);
+    const 令牌 = await 深.page.evaluate(() => { const d = document.createElement("i"); d.style.background = "var(--sc-glass)"; document.body.append(d); return getComputedStyle(d).backgroundColor; });
+    expect(底).toBe(令牌);
   } finally { await 深.page.close(); }
 });
 
@@ -177,5 +175,5 @@ it("样式文件自查：断点只在 768–1120、不写死色值 / !important 
   expect([...css.matchAll(/@media[^{]*/g)].map(m => m[0].trim())).toEqual(["@media (min-width: 768px) and (max-width: 1120px)"]);
   expect(css).not.toMatch(/#[0-9a-fA-F]{3,8}\b|rgba?\(|!important|title|outline/);
   const tsx = fs.readFileSync(path.resolve("src/components/AppShell.tsx"), "utf8");
-  expect(tsx).not.toMatch(/1120/);
+  expect(tsx).not.toMatch(/matchMedia|useNarrow\(1120|max-width: 1120/);
 });

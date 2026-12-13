@@ -2,7 +2,7 @@
    做法同客户详情的 rail-mini（03-shell.css），但按窗口宽度挂在壳上：覆盖 --rail-w，左栏、反馈条、中栏开关、AI 浮窗这些按它算位置的都跟着走。
    用户拖宽写在 :root 上的值盖不过壳上的这一条；这个宽度档下左栏本来就没有拖宽把手（藏了），没有手动收起 / 展开的功能，所以不另加开关。
    大于 1120 照旧 192（或用户拖的宽度）；小于 768 是手机底栏，不渲染左栏，不受影响。
-   名字提示：浅磨砂小浮层，读各项的 data-tip（AppShell 写的全名），悬停或键盘聚焦才出；不用原生 title，也不用 antd Tooltip。
+   名字提示：浅磨砂小浮层，读各项的 data-rail-tip（AppShell 写的全名），悬停或键盘聚焦才出；不用原生 title，也不用 antd Tooltip。
    提示是 fixed：左栏 / 收藏区有 overflow 会裁 absolute；不写 top，纵向落在各项自己的静态位置（项是 flex 居中，等于和图标对齐）。 */
 @media (min-width: 768px) and (max-width: 1120px) {
   .shell, .shell.rail-mini { --rail-w: 64px; }
@@ -22,12 +22,12 @@
   .shell .rail-account { flex-direction: column; gap: 0; }
   :root:root .shell .notice-bell-badge > .ant-badge-count { top: -4px; right: -4px; inset-inline-end: -4px; }
 
-  .shell .rail [data-tip]:is(:hover, :focus-visible)::after {
+  .shell [data-rail-tip]:is(:hover, :focus-visible)::after {
     content: attr(data-tip);
     position: fixed; left: calc(var(--rail-w) + 8px); z-index: var(--z-pop);
     padding: 4px 10px; border-radius: var(--r-card); white-space: nowrap; pointer-events: none;
     font-size: var(--fs-note); font-weight: 400; line-height: 1.5; color: var(--ink);
-    background: color-mix(in srgb, var(--panel) 92%, transparent);
+    background: var(--sc-glass);
     -webkit-backdrop-filter: blur(14px) saturate(1.4); backdrop-filter: blur(14px) saturate(1.4);
     box-shadow: var(--shadow-pop);
   }
