@@ -55,12 +55,12 @@ async function 打开(址: string, width = 1280, 选项: { 带AI?: boolean; 动�
 const 栏宽 = (page: Page) => page.locator("nav.rail").evaluate(el => Math.round(el.getBoundingClientRect().width));
 const 窄态 = (page: Page) => page.locator(".shell").evaluate(el => el.classList.contains("rail-mini"));
 
-it("客户详情：壳上有 rail-mini，左栏 56 宽、字藏起来只留图标；每项有 aria-label；不横向撑出", async () => {
+it("客户详情：壳上有 rail-mini，左栏 56 宽（UI-16：≤1120 并进 64）、字藏起来只留图标；每项有 aria-label；不横向撑出", async () => {
   for (const w of [1024, 1280, 1366]) {
     const { page, errors } = await 打开("/customers/c1", w);
     try {
       expect(await 窄态(page), `${w}`).toBe(true);
-      expect(await 栏宽(page), `${w}`).toBe(56);
+      expect(await 栏宽(page), `${w}`).toBe(w <= 1120 ? 64 : 56);
       const 项 = page.locator("nav.rail a.rail-item");
       expect(await 项.evaluateAll(as => as.map(a => a.getAttribute("aria-label")?.split("，")[0]))).toEqual(["首页", "复盘", "渠道", "公海", "客户", "设置"]); // 11-12 第 3 批去掉「项目」
       // 名字都藏了：导航项、搜索框、账号名都看不见
