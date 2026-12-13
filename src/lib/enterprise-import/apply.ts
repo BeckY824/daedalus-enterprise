@@ -63,6 +63,7 @@ import { 导入分配方式 } from "../project/proj-fields";
 import { 企业版只用项目 } from "../enterprise/project-only";
 import { 企业版 } from "../enterprise/switch";
 import { 导入订单金额已锁话 } from "../project/settle-words";
+import { 导入分配方式已锁话 } from "../enterprise/assign-lock";
 import { 客户有未裁定异议, 项目有未裁定异议 } from "../enterprise/objection-guard";
 import { 对照被项目合并改指, 对照已随合并话 } from "../enterprise/project-merge-guard";
 import { 是项目线 } from "../enterprise/assign-line";
@@ -606,7 +607,7 @@ export async function 记被异议拦的行(tx: Tx, 批次Id: string, w: { 实�
 }
 
 /** 客户分配方式是锁定的：现值是公海捞取 / 个人自持，或 assignLock 有值（人工锁定、存量标记） */
-async function 分配方式被锁(tx: Tx, id: string, 现值: unknown): Promise<boolean> {
+export async function 分配方式被锁(tx: Tx, id: string, 现值: unknown): Promise<boolean> {
   const 现 = 现值 == null ? "" : String(现值).trim();
   if (锁定的现值.includes(现)) return true;
   const 锁 = (await tx.customer.findUnique({ where: { id }, select: { assignLock: true } }))?.assignLock;
@@ -1168,6 +1169,14 @@ async function 对照(tx: Tx, 现: 现场, w: 待写, ref: 引用行): Promise<�
     else delete 新上次.amount;
     await 记没写的格(tx, 现.批次Id, w, 导入订单金额已锁话);
     金额没写 = true;
+  }
+  // 1213A-small4 第 6 条：客户分配方式是锁定的（公海捞取 / 个人自持 / 人工锁定）：这一格不写、其余格照写，原因进「没写进去的」明细；「上次已写」留旧值（不当成原系统没改）
+  if (w.实体 === "customer" && "assignWay" in 改动 && (await 分配方式被锁(tx, ref.targetId, 现值.assignWay))) {
+    delete 改动.assignWay;
+    delete before.assignWay;
+    if ("assignWay" in 上次) 新上次.assignWay = 上次.assignWay;
+    else delete 新上次.assignWay;
+    await 记没写的格(tx, 现.批次Id, w, 导入分配方式已锁话);
   }
   // 转让异议待裁定的客户 / 项目不换负责人：整行跳过（对照行不更新，裁定后再导一次照常比对），原因进「没写进去的」明细
   const 拦 = await 负责人被异议拦(tx, w.实体, ref.targetId, 改动, 现值);

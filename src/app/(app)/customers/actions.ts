@@ -73,7 +73,7 @@ import { 能转让客户, 是系统管理员, 转自己客户要申请, 被新�
 import { 改客户挡, 公海先领话, 同事名下事项挡 } from "@/lib/enterprise/follow-perm";
 import { 有同事在推的客户, 同事在推不能删话, 同事在推项目说法 } from "@/lib/enterprise/colleague-projects";
 import { 权限组织, 读组织 } from "@/lib/enterprise/org";
-import { 条线的线 } from "@/lib/enterprise/line-viewer";
+import { 条线的线, 条线范围of } from "@/lib/enterprise/line-viewer";
 import { 补潜客培育, 要补潜客培育 } from "@/lib/project/nurture";
 import { 只用项目挡老入口 } from "@/lib/enterprise/project-only";
 import { 算市场转客户 } from "@/lib/enterprise/market-transfer";
@@ -1477,6 +1477,21 @@ async function 直转要说明(me: { id: string }, 新: string, ids: string[]): 
 const 只有管理能转让话 = "只能转出自己的或直属下属的客户；别的找系统管理员转";
 
 /**
+ * 1213A-small4：条线总管理转「本线、但不是自己下属」的客户。这些客户读范围放开（本线成员）、写范围只有自己和实线下属，
+ * 所以会落在「只读」名单里被 虚线只读挡 先拦，写库也会被限定层滤掉；口径是条线总管理本线内能转让（P-转-01 ③）。
+ * 这里只认「条线总管理 + 负责人在他的转让名单里（条线范围of 转让人们：本人、实线下属、本线成员；别线虚线下属不在）+ 能转让客户 过」的那几位，
+ * 回他们的编号：转让路径上不当虚线只读拦，写库放开限定（权限已由 转让挡 逐位判过）。别的人、别线的一位不放。
+ */
+async function 本线能转的(me: Awaited<ReturnType<typeof requireUser>>, ids: string[]): Promise<Set<string>> {
+  if (!企业版()) return new Set();
+  const org = await 权限组织();
+  const 线 = org ? 条线范围of(org, me.id) : null;
+  if (!org || !线) return new Set();
+  const 们 = await 看全部(() => prisma.customer.findMany({ where: { id: { in: ids } }, select: { id: true, salesOwnerId: true, pool: { select: { customerId: true } } } }));
+  return new Set(们.filter((c) => !c.pool && !!c.salesOwnerId && 线.转让人们.includes(c.salesOwnerId) && 能转让客户(me, { salesOwnerId: c.salesOwnerId, 在公海: false }, org)).map((c) => c.id));
+}
+
+/**
  * 企业版谁能转这批客户（V3.5.1）：逐个按 能转让客户——负责人本人、实线直属一级上级、条线总管理（条线内）、系统管理员；
  * 公海里的给能管公海的。看全部查：限定层会把看不到的滤掉，查漏了就放过去了
  */
@@ -1541,7 +1556,8 @@ async function assignSalesOwner内(ids: string[], salesOwnerId: string, 原因?:
   const 冷却满 = await 客户冷却问题(ids, salesOwnerId, me.id);
   if (冷却满) return { ok: false, error: 冷却满 };
   // 虚线下属的客户限定层会静静滤掉，结果报成「已不存在」：先说真原因
-  const 虚线 = await 虚线只读挡(defaultClient, ids);
+  const 本线放行 = await 本线能转的(me, ids);
+  const 虚线 = await 虚线只读挡(defaultClient, 本线放行.size ? ids.filter((id) => !本线放行.has(id)) : ids);
   if (虚线) return { ok: false, error: 虚线 };
   // 企业版转让 / 重新分配：管理、总管理（11-02：「这些都是管理来做。就是销售的上级」）；负责人只转自己的（同 能转让项目）。虚线 / 市场那句更具体，排它后面
   const 不让 = await 转让挡(me, ids, salesOwnerId);
@@ -1594,7 +1610,8 @@ async function assignSalesOwner内(ids: string[], salesOwnerId: string, 原因?:
   await 钉住老签约();
   // 改负责人、名下的活跟着走、核持有上限（接待分配），一个事务做完（M-公海-18，11-11）：超了整批回滚，一个都没转
   const 留痕 = 要说明 ? await 取转让留痕(ids, 说明) : undefined;
-  const 写 = await 接待分配写(ids, salesOwnerId, me.id, 要说明 ? { 随转: 勾的, 留痕 } : undefined);
+  // 本线非下属的客户写范围不含（只读名单里），转让权限已在上面逐位判过：写库这一段不加限定，别的客户照旧
+  const 写 = 本线放行.size ? await 看全部(() => 接待分配写(ids, salesOwnerId, me.id, 要说明 ? { 随转: 勾的, 留痕 } : undefined)) : await 接待分配写(ids, salesOwnerId, me.id, 要说明 ? { 随转: 勾的, 留痕 } : undefined);
   if (!写.ok) return { ok: false, error: 写.超 };
   const { res, 换成了, 带: { 数: 带走, 记下: 带过来, 没转成, 留下, 同事待分配 } } = 写.值;
   // 改完又被别人改走的不算转成：不通知、不计数、不进撤销（撤销会把别人的改动盖掉）
@@ -2378,7 +2395,9 @@ export async function patchCustomer(id: string, key: PatchableKey, value: string
   const b = await getBusiness();
   if (!PATCHABLE.includes(key) || (企业版才有的格.includes(key) && !企业版())) return { ok: false, error: "这个字段不能在这里改" };
   // 团队互看：同事的客户读得到、改不了（lib/team-scope.ts），外贸档案那几格也一样
-  if (await 同事的客户(defaultClient, id)) return { ok: false, error: await 只读话(defaultClient) };
+  // 改负责人这一格：条线总管理对本线非下属的客户不说「只能看」（企业版换人一律走转让框，后面照拦、提示「请用转让」）；转不了的照旧说只读
+  const 本线转 = key === "salesOwnerId" && (await 本线能转的(me, [id])).has(id);
+  if (!本线转 && (await 同事的客户(defaultClient, id))) return { ok: false, error: await 只读话(defaultClient) };
   // 改负责人：进来先记下这一刻的负责人，下面各道检查都按它判，最后按「还是这位」条件写（代码体检 C2，仿 X-89）。
   // 读不到（删了、看不到）不在这里回，留给下面各道检查说各自的原因
   const 进来时负责人 = key === "salesOwnerId" ? (await prisma.customer.findUnique({ where: { id }, select: { salesOwnerId: true } }))?.salesOwnerId : undefined;

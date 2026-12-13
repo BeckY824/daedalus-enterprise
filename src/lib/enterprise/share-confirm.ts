@@ -19,6 +19,7 @@ import { 读组织于 } from "./org";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 直属上级of, 离职直属上级, 是系统管理员of, type 组织 } from "./org-core";
 import { 不能当负责人话 } from "./permissions";
+import { 受线管的线, 新建别线话 } from "./owner-same-line-core";
 import { 系统管理员们 } from "./tri-state-people";
 import { notify } from "./notify";
 import { 看待确认 } from "./soft-delete-core";
@@ -76,11 +77,15 @@ type Tx = Parameters<Parameters<typeof prisma.$transaction>[0]>[0];
  * 这条待确认还成不成立（同意的事务里、钟上每遍都问）：客户已删（含合并后被并掉的那一位）/ 进了公海 / 建的人已停用或不能再当负责人 = 不成立，回原因话；
  * 传了 判权限的负责人 且客户负责人在这中间变了 = 回 重试记号（不作废，让点的人刷新再点）。成立 = null
  */
-async function 不成立原因(db: Tx, org: 组织, 行: { customerId: string; creatorId: string }, 判权限的负责人?: string | null): Promise<string | null> {
+async function 不成立原因(db: Tx, org: 组织, 行: { projectId: string; customerId: string; creatorId: string }, 判权限的负责人?: string | null): Promise<string | null> {
   const 客 = await db.customer.findUnique({ where: { id: 行.customerId }, select: { salesOwnerId: true, deletedAt: true } });
   if (!客 || 客.deletedAt) return "客户已被删除或并入别的客户";
   if (await db.customerPool.findUnique({ where: { customerId: 行.customerId }, select: { customerId: true } })) return "客户已进公海（公海客户要先领取才能建项目）";
   if (!org.成员.has(行.creatorId) || 不能当负责人话(org, 行.creatorId)) return "建的人已停用或不能再当负责人";
+  // 1213A-small4：等确认期间建的人换了业务线（内贸 → 外贸）：不能在别人的客户下建别线项目（建项目那一刻的「新建别线问题」，project-actions.ts），同意时重判
+  const 线 = 受线管的线(org, 行.creatorId);
+  const 项目线 = (await db.project.findUnique({ where: { id: 行.projectId }, select: { bizLine: true } }))?.bizLine;
+  if (新建别线话(线, 项目线, "项目")) return `建的人已改到${线}线，不能在别人的客户下建${项目线}项目`;
   if (判权限的负责人 !== undefined && 客.salesOwnerId !== 判权限的负责人) return 重试记号;
   return null;
 }
@@ -210,7 +215,7 @@ export async function 同意(me: 谁, projectId: string, 现在: Date = new Date
     await 看全部(() => 客户存了推项目(创建人, 行.customerId, { 新建的: projectId })).catch(() => []);
     const 判 = await 看全部(() => prisma.entLeadVerifyLog.findFirst({ where: { projectId, step: 市场判定步 }, select: { verdict: true, reason: true } })).catch(() => null);
     if (判 && 判.verdict === 判不合格 && 判.reason === "终止") {
-      终止话 = await 看全部(() => 市场判定终止(创建人, { 结论: 判不合格, 去向: "终止", 原因: 行.termNote }, projectId)).catch(() => null);
+      终止话 = await 看全部(() => 市场判定终止(创建人, { 结论: 判不合格, 去向: "终止", 原因: 行.termNote }, projectId)).catch(() => "终止没成功，请到项目里再点一次");
     }
   }
   const 起话 = await 起链话([projectId], 现在).catch(() => null);

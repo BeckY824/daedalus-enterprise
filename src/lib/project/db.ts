@@ -56,6 +56,7 @@ import { 项目们撤培育计划 } from "./nurture-plan";
 import { 读团队 } from "../sync/client";
 import { dayjs } from "../utils";
 import { 看全部, 只读身份中, 系统写 } from "../team-scope";
+import { 条线的线 } from "@/lib/enterprise/line-viewer";
 import { 正在切换视图, 视图只读错误 } from "@/lib/enterprise/view-as";
 import { FOLLOW_RECORD_STATUSES, FOLLOW_TYPE_MAP } from "../constants";
 import { 记沟通编号 } from "./followup-meta";
@@ -760,7 +761,9 @@ export async function 改项目(me: 谁, projectId: string, patch: 编辑项目�
   const 状态开 = await 客户状态自动();
   const org = await 权限组织();
   let 自动退回: Awaited<ReturnType<typeof 改回异议人记已退回>> = [];
-  const 结果 = await 查完再写(async (tx) => {
+  // 1213A-small4：条线总管理转本线、非下属的项目——写范围只有自己和实线下属，限定层会滤掉这一行；能不能改 / 转由下面 能管项目 / 能转让项目 逐个判，所以这一段不再加限定
+  const 不加限定 = 企业版() && !!org && !!条线的线(org, me.id) ? 看全部 : <R,>(f: () => Promise<R>) => f();
+  const 结果 = await 不加限定(() => 查完再写(async (tx) => {
     自动退回 = [];
     const p = await tx.project.findUnique({ where: { id: String(projectId ?? "") } });
     if (!p) return { ok: false as const, error: "这个项目已经不在了，刷新看看" };
@@ -896,7 +899,7 @@ export async function 改项目(me: 谁, projectId: string, patch: 编辑项目�
     // 公海里的项目改负责人 = 分出公海、又在推（换人 && p.pooledAt 上面清了 pooledAt）：同推进一样重算客户状态
     if (推进.length || (换人 && p.pooledAt)) await 跟着项目重算(tx, 状态开, [p.customerId]);
     return { ok: true as const, 变了, ...带推进(推进) };
-  });
+  }));
   // 12-22 审查 M1：自动记成「已退回」的，事务提交后补留痕和通知（同「已手工退回」按钮）
   if (自动退回.length && 结果.ok) {
     // 事务已提交：动态引入、查操作人名字、补留痕都在这一个 catch 里，出错只记日志、不往外抛
