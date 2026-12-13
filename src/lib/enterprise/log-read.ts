@@ -7,7 +7,8 @@ export const 日志取数上限 = 200;
 export async function 读操作日志(范围: 日志范围, 看的人?: string) {
   if (!范围) return [];
   const 行们 = await prisma.auditLog.findMany({
-    where: 范围.全部 ? {} : { userId: { in: 范围.人们 } },
+    // ai_call = 每次调模型一行的用量明细（1214A-09，不给人看、数量大）：不进这份最近 200 条，免得把真正的操作挤出去
+    where: 范围.全部 ? { action: { not: "ai_call" } } : { userId: { in: 范围.人们 }, action: { not: "ai_call" } },
     orderBy: { at: "desc" },
     take: 日志取数上限,
   });
