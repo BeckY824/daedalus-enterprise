@@ -124,7 +124,13 @@ describe("Project 的节点 / 结局只经收口函数写（2C）", () => {
 
   it("不用原生 SQL 改 Project（UPDATE / INSERT INTO / REPLACE INTO，含 \"main\".\"Project\"）", () => {
     const 坏 = 文件们.filter((f) => SQL写Project.test(fs.readFileSync(f, "utf8")));
-    expect(坏).toEqual([]);
+    // 唯一例外：字典项改名要连回收站里的项目一起改、又不刷新 updatedAt，只好直接写；只许写合同状态 / 备货状态这两列
+    const 例外 = 坏.filter((f) => f.endsWith("lib/enterprise/status-dict-write.ts"));
+    expect(坏.filter((f) => !例外.includes(f))).toEqual([]);
+    expect(例外.length).toBe(1);
+    const 句们 = fs.readFileSync(例外[0], "utf8").match(/(UPDATE|INSERT INTO|REPLACE INTO)\s+"Project"[^`]*/gi) ?? [];
+    expect(句们.length).toBe(2);
+    for (const 句 of 句们) expect(句).toMatch(/^UPDATE "Project" SET "(contractStatus|stockStatus)" = \$\{新值\} WHERE "\1" = \$\{旧值\}$/);
   });
 });
 

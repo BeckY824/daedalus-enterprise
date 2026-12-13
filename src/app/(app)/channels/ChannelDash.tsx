@@ -44,7 +44,20 @@ const 差 = (r: number | null) => (r == null ? "—" : r > 1 ? `+${百分(r - 1)
 
 /** 环形图各段的颜色类（globals.css .chan-c0…3 = 主题变量 --brand / --cat-green / --cat-amber / --cat-violet），超出的并成「其他」用浅色 .chan-c-other */
 const 环色数 = 4;
-const 环类 = (名: string, i: number) => (名 === "其他" ? "chan-c-other" : `chan-c${i % 环色数}`);
+/** 「其他」「未填属性」不是真的一类：走中性灰（chan-c-other），不占彩色档（UI-04 1-二-3） */
+const 中性段 = new Set(["其他", "未填属性"]);
+const 环类 = (名: string, i: number) => (中性段.has(名) ? "chan-c-other" : `chan-c${i % 环色数}`);
+/** KPI 标签：一行（过长省略号）；口径说明收进 ⓘ（antd Tooltip，不用原生 title）（UI-04 1-二-2） */
+const 标签 = (字: string, 说?: string, 问?: string) => (
+  <span className="chan-dash-kk">
+    <span className="chan-dash-kk-t">{字}</span>
+    {说 && (
+      <Tooltip trigger={["hover", "focus"]} title={说}>
+        <span className="chan-dash-q" tabIndex={0} aria-label={问}>?</span>
+      </Tooltip>
+    )}
+  </span>
+);
 /** 条宽按 5% 一档给类（.chan-w0…100），不写行内样式 */
 const 宽类 = (比: number) => `chan-w${Math.min(100, Math.max(比 > 0 ? 5 : 0, Math.round(比 * 20) * 5))}`;
 /**
@@ -159,7 +172,8 @@ export default function ChannelDash({
   // 成交额两行：主币大号 + 副行「+ 外币 · 按进订单时间」；只有一种币时副行只留口径
   const 成交段 = 合计缩写(k.成交).split(" · ");
   const 成交主 = 成交段.length > 1 ? k.成交.slice(0, 1) : k.成交;
-  const 成交副行 = 成交段.length > 1 ? `+ ${成交段.slice(1).join(" · ")} · 按进订单时间` : "按进订单的时间";
+  // 「按进订单的时间」收进成交额的 ⓘ；副标题只留另几个币种，一个币种就不留这一行（不留孤儿字）
+  const 成交副行 = 成交段.length > 1 ? `+ ${成交段.slice(1).join(" · ")}` : "";
   const 环合计 = k.环?.段.reduce((s, x) => s + x.数, 0) ?? 0;
   const 榜顶 = k.榜[0]?.线索 ?? 0;
   // 线索榜默认 TOP5，「展开全部」摆这一档、这批渠道（看得到的范围）里有新线索的全部渠道（员工反馈 #5）；切档不收起
@@ -258,14 +272,14 @@ export default function ChannelDash({
       <>
       <div className="chan-dash-kpi">
         <div className="chan-dash-k ch-kpi-cell">
-          <span className="chan-dash-kk">总线索</span>
+          {标签("总线索")}
           <span className="chan-dash-kv">{滚数(k.线索, "线索")}</span>
           {/* 跨渠道的合计：项目列表按渠道只能单选，只带时间段的链接会混进别的渠道、没渠道的项目，所以这里不链（TOP5 每行能点） */}
           <span className="chan-dash-ks">按项目创建时间，{含公海(k.公海?.线索)}</span>
           <Tooltip trigger={["hover", "focus"]} title={总线索悬停(k.关联线索, k.已流失, k.已转, k.线索)}><span tabIndex={0} className="chan-dash-ks chan-dash-eq">{总线索三项话(k.关联线索, k.已流失, k.已转)}</span></Tooltip>
         </div>
         <div className="chan-dash-k ch-kpi-cell">
-          <span className="chan-dash-kk">{判开 ? "SQL 有效线索（销售验证）" : "MQL 有效线索"}</span>
+          {标签(判开 ? "SQL 有效线索（销售验证）" : "MQL 有效线索", 判开 ? "按线索验证里销售判了「有效」的数（销售验证口径）；和下面「MQL 合格率（市场判定）」各算各的" : undefined, "有效线索怎么数")}
           <span className="chan-dash-kv">{k.已判定 ? 滚数(k.有效, "有效") : "—"}</span>
           <span className="chan-dash-ks">{k.已判定 ? `${有效率叫} ${百分(k.有效率)} · ` : ""}已判定 {数(k.已判定)} 条</span>
           {/* 市场判定（E-951）：起算后市场判合格 ÷ 判过，未判不进分母；一条没判「—」。不是销售验证的口径，各算各的 */}
@@ -276,32 +290,22 @@ export default function ChannelDash({
           )}
         </div>
         <div className="chan-dash-k ch-kpi-cell">
-          <span className="chan-dash-kk">
-            商机
-            <Tooltip trigger={["hover", "focus"]} title={`按头一回到商机（或直接到订单）的时间数，${含公海(k.公海?.商机)}。项目列表只能按创建时间筛，时间口径对不上，所以不链`}>
-              <span className="chan-dash-q" tabIndex={0} aria-label="商机怎么数">?</span>
-            </Tooltip>
-          </span>
+          {标签("商机", `按头一回到商机（或直接到订单）的时间数，${含公海(k.公海?.商机)}。项目列表只能按创建时间筛，时间口径对不上，所以不链`, "商机怎么数")}
           <span className="chan-dash-kv">{滚数(k.商机, "商机")}</span>
           <span className="chan-dash-ks">线索→商机 {百分(k.转商机.比例)}</span>
         </div>
         <div className="chan-dash-k ch-kpi-cell">
-          <span className="chan-dash-kk">
-            订单
-            <Tooltip trigger={["hover", "focus"]} title={`按头一回进订单的时间数，${含公海(k.公海?.订单)}。项目列表只能按创建时间筛，时间口径对不上，所以不链`}>
-              <span className="chan-dash-q" tabIndex={0} aria-label="订单怎么数">?</span>
-            </Tooltip>
-          </span>
+          {标签("订单", `按头一回进订单的时间数，${含公海(k.公海?.订单)}。项目列表只能按创建时间筛，时间口径对不上，所以不链`, "订单怎么数")}
           <span className="chan-dash-kv">{滚数(k.订单, "订单")}</span>
           <span className="chan-dash-ks">商机→订单 {百分(k.转订单)}</span>
         </div>
         <div className="chan-dash-k ch-kpi-cell">
-          <span className="chan-dash-kk">成交额</span>
+          {标签("成交额", "按进订单的时间算，每个币种分开写，不换汇", "成交额怎么数")}
           {缩写格(成交主)}
-          <span className="chan-dash-ks">{成交副行}</span>
+          {成交副行 && <span className="chan-dash-ks">{成交副行}</span>}
         </div>
         <div className={`chan-dash-k ch-kpi-cell${投入空 ? " chan-dash-k-empty" : ""}`}>
-          <span className="chan-dash-kk">投入 / ROI</span>
+          {标签("投入 / ROI")}
           {!投入空 ? 缩写格(k.投入) : <span className="chan-dash-kv">—</span>}
           <span className="chan-dash-ks">{投入空 ? "待录入" : k.产出比 !== null ? `ROI ${k.产出比}` : k.产出比说明}</span>
           {/* 「投入数据待录入」并进这一格（C2f），不再单占一条虚线框；「去补录 ›」只给能录的（P-渠道-16） */}
@@ -385,7 +389,7 @@ export default function ChannelDash({
                   {k.环.段.map((s, i) => (
                     <li key={s.名}>
                       <i className={环类(s.名, i)} />
-                      <span className="chan-dash-ell" title={s.名}>{s.名}</span>
+                      <Tooltip title={s.名}><span className="chan-dash-ell">{s.名}</span></Tooltip>
                       <b>{数(s.数)}</b>
                     </li>
                   ))}

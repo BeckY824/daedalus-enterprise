@@ -55,3 +55,5 @@ tests/capability-new-key-guard.test.ts
 tests/no-motion-setup-guard.test.ts
 tests/no-real-names.test.ts
 tests/no-real-today-in-tests.test.ts
+tests/project-node-write-guard.test.ts
+tests/scope-epoch.test.ts

@@ -45,7 +45,7 @@ import { 来源名, type 来源, type 实体, type 映射, type 待写 } from ".
 import { 读项目, 建项目, 改项目, 订单金额锁住, 是项目, 无主入池理由, 无主项目进公海 } from "./project-target";
 import { 规, 写不进, type 值表, type 标量 } from "./values";
 import { 要挂项目的类型 } from "@/lib/project/follow-needs-project-text";
-import { 无负责人占位邮箱 } from "../pool";
+import { 无负责人占位邮箱, 是历史创建人账号 } from "../pool";
 import { 无负责人占位Id } from "../no-owner-db";
 import { 同号标题, 同号只记备注 } from "../enterprise/same-number-collab";
 import { 公海无负责人 } from "../project/pool-owner";
@@ -63,6 +63,7 @@ import { 导入分配方式 } from "../project/proj-fields";
 import { 企业版只用项目 } from "../enterprise/project-only";
 import { 企业版 } from "../enterprise/switch";
 import { 导入订单金额已锁话 } from "../project/settle-words";
+import { 导入分配方式已锁话 } from "../enterprise/assign-lock";
 import { 客户有未裁定异议, 项目有未裁定异议 } from "../enterprise/objection-guard";
 import { 对照被项目合并改指, 对照已随合并话 } from "../enterprise/project-merge-guard";
 import { 是项目线 } from "../enterprise/assign-line";
@@ -103,7 +104,12 @@ const 每趟条数 = 25;
 /** note 里最多留多少条「没写进去」的明细 */
 const 失败上限 = 200;
 
-export type 失败明细 = { 实体: 实体; 外部ID: string; 行号?: number; 出处?: string; 原因: string };
+export type 失败明细 = { 实体: 实体; 外部ID: string; 行号?: number; 出处?: string; 原因: string; 锁位数?: number; 锁编号们?: string[] };
+/** 锁定客户的分配方式没改（导入分配方式已锁话）合并成的那一条：位数 + 前几个编号，不占 失败上限 的名额（一批里锁定的客户可能成百上千位） */
+const 锁条编号数 = 10;
+const 是锁合并条 = (x: 失败明细) => x.锁位数 !== undefined;
+/** 明细满了没有（合并条不算）：别的原因记到 失败上限 条为止 */
+const 明细满了 = (们: 失败明细[]) => 们.filter((x) => !是锁合并条(x)).length >= 失败上限;
 export type 写入结果 = {
   状态: string;
   完了: boolean;
@@ -590,7 +596,21 @@ export async function 记没写的格(tx: Tx, 批次Id: string, w: { 实体: 实
   const 批 = await tx.entImportBatch.findUnique({ where: { id: 批次Id }, select: { note: true } });
   if (!批) return;
   const 们 = 解<失败明细[]>(批.note, []);
-  if (们.length >= 失败上限) return;
+  // 分配方式被锁（审后修 3）：合并成一条——写明共多少位 + 前 10 个编号，不一位一条、不占 200 条名额
+  if (原因 === 导入分配方式已锁话) {
+    const 旧 = 们.find(是锁合并条);
+    const 位数 = (旧?.锁位数 ?? 0) + 1;
+    const 编号们 = [...(旧?.锁编号们 ?? [])];
+    if (编号们.length < 锁条编号数) 编号们.push(w.外部ID);
+    const 条: 失败明细 = {
+      实体: w.实体, 外部ID: "多位客户", 原因: `${导入分配方式已锁话}：共 ${位数} 位，前 ${编号们.length} 个编号 ${编号们.join("、")}${位数 > 编号们.length ? " 等" : ""}`,
+      锁位数: 位数, 锁编号们: 编号们,
+    };
+    if (旧) 们.splice(们.indexOf(旧), 1, 条); else 们.push(条);
+    await tx.entImportBatch.update({ where: { id: 批次Id }, data: { note: J(们) } });
+    return;
+  }
+  if (明细满了(们)) return;
   们.push({ 实体: w.实体, 外部ID: w.外部ID, 行号: w.行号, 出处: w.出处, 原因 });
   await tx.entImportBatch.update({ where: { id: 批次Id }, data: { note: J(们) } });
 }
@@ -600,7 +620,7 @@ export async function 记被异议拦的行(tx: Tx, 批次Id: string, w: { 实�
   const 批 = await tx.entImportBatch.findUnique({ where: { id: 批次Id }, select: { note: true } });
   if (!批) return;
   const 们 = 解<失败明细[]>(批.note, []);
-  if (们.length >= 失败上限) return;
+  if (明细满了(们)) return;
   们.push({ 实体: w.实体, 外部ID: w.外部ID, 行号: w.行号, 出处: w.出处, 原因: `没改负责人，整行跳过：${话}（裁定后再导一次）` });
   await tx.entImportBatch.update({ where: { id: 批次Id }, data: { note: J(们) } });
 }
@@ -619,6 +639,21 @@ export async function 分配方式被锁(tx: Tx, id: string, 现值: unknown): P
   if (现 !== "" && 锁定类(现, await 锁定名们(tx))) return true;
   const 锁 = (await tx.customer.findUnique({ where: { id }, select: { assignLock: true } }))?.assignLock;
   return !!锁 && String(锁).trim() !== "";
+}
+
+/**
+ * 导入 / 定冲突要写客户的分配方式，但这位客户锁定了：从这次要写的里去掉这一格（改动、before 一起去；「上次已写」留旧值，原系统值没落地就不当成已同步）。
+ * 我们这边改过的也一样（冲 里这一格不再记成「我们改过的不覆盖」的冲突：锁着，采用原系统也写不进去，留着只会反复冒）。
+ * 去掉了回 true，调用方写一句说明进「没写进去的」。不是客户、这次没碰这一格、没锁 = false，什么都不动
+ */
+export async function 去掉锁定的分配方式(tx: Tx, e: 实体, id: string, 改动: 值表, before: 值表, 冲: object, 现值: 值表, 上次: 值表, 新上次: 值表): Promise<boolean> {
+  if (e !== "customer" || !("assignWay" in 改动 || "assignWay" in 冲) || !(await 分配方式被锁(tx, id, 现值.assignWay))) return false;
+  delete 改动.assignWay;
+  delete before.assignWay;
+  delete (冲 as Record<string, unknown>).assignWay;
+  if ("assignWay" in 上次) 新上次.assignWay = 上次.assignWay;
+  else delete 新上次.assignWay;
+  return true;
 }
 
 /** 改已有记录的这几格。现值 = 改之前读到的（商机结单要看原来的状态）。批 见 改的批 */
@@ -958,7 +993,7 @@ async function 记没处落的号(tx: Tx, 批次Id: string, customerId: string, 
   const 批 = await tx.entImportBatch.findUnique({ where: { id: 批次Id }, select: { note: true, source: true } });
   if (!批) return;
   const 们 = 解<失败明细[]>(批.note, []);
-  if (们.length >= 失败上限) return;
+  if (明细满了(们)) return;
   const ref = await tx.entExternalRef.findFirst({ where: { source: 批.source, entity: "customer", targetId: customerId }, select: { externalId: true } });
   const 叫 = 客户名.trim() ? `客户「${客户名.trim()}」` : "这位客户";
   们.push({
@@ -1038,7 +1073,9 @@ async function 线索落项目(tx: Tx, 现: 现场, w: 待写, leadId: string, v
   }
   // 拆分项目的创建人（E-1107 第 18 题、E-1111 第 7 题）：一条线索拆成客户 + 项目，项目创建人取拆出（或连上）那位客户的创建人（CustomerCreator）；
   // 客户没记创建人（导入的客户不写这一行）才照旧记负责人 / 导入的人。只管以后新导的，存量改写另走（T-0302）
-  const 客户创建人 = (await tx.customerCreator.findUnique({ where: { customerId }, select: { userId: true } }))?.userId ?? null;
+  // E-1194：客户创建人是历史创建人账号（原表标离职、只用来显示姓名的停用账号）时不拿来当项目创建人，照旧记负责人 / 导入的人
+  const 创建行 = (await tx.customerCreator.findUnique({ where: { customerId }, select: { userId: true } }))?.userId ?? null;
+  const 客户创建人 = 创建行 && !是历史创建人账号((await tx.user.findUnique({ where: { id: 创建行 }, select: { email: true } }))?.email) ? 创建行 : null;
   const 项目Id = await 线索建项目(tx, { 线索名: String(v.name), leadId, customerId, ownerId: 负责人 ?? 公海无负责人, creatorId: 客户创建人 ?? 负责人 ?? 现.操作人, 记录人Id: 负责人 ?? 现.操作人, 联系人Id, 分配方式: 导入分配方式(w.原始) });
   if (!负责人) await 无主项目进公海(tx, 项目Id, 现.操作人, 现.现在);
   // 导入标记（E-577）：只写 importedAt；importTodo（历史待补 / 待认领）只在一次性回填里定，新导入 / 同步的一律留空
@@ -1177,6 +1214,8 @@ async function 对照(tx: Tx, 现: 现场, w: 待写, ref: 引用行): Promise<�
     await 记没写的格(tx, 现.批次Id, w, 导入订单金额已锁话);
     金额没写 = true;
   }
+  // 1213A-small4 第 6 条：客户分配方式是锁定的（公海捞取 / 个人自持 / 人工锁定）：这一格不写、其余格照写，原因进「没写进去的」明细；「上次已写」留旧值（不当成原系统没改）
+  if (await 去掉锁定的分配方式(tx, w.实体, ref.targetId, 改动, before, 冲, 现值, 上次, 新上次)) await 记没写的格(tx, 现.批次Id, w, 导入分配方式已锁话);
   // 转让异议待裁定的客户 / 项目不换负责人：整行跳过（对照行不更新，裁定后再导一次照常比对），原因进「没写进去的」明细
   const 拦 = await 负责人被异议拦(tx, w.实体, ref.targetId, 改动, 现值);
   if (拦) {
@@ -1279,7 +1318,7 @@ export async function 写一批(批次Id: string, 用户: Actor, opts: { 段长�
             // 同次调用里前面的行可能已经往 note 里记了（被转让异议拦的行、电话没处落的号）：用库里最新的那份接着记，不拿开头读的旧内存整个盖掉
             const 最新 = await prisma.entImportBatch.findUnique({ where: { id: 批次Id }, select: { note: true } });
             失败们.splice(0, 失败们.length, ...解<失败明细[]>(最新?.note, []));
-            if (失败们.length < 失败上限) 失败们.push({ 实体: w.实体, 外部ID: w.外部ID, 行号: w.行号, 出处: w.出处, 原因: 原因(e1) });
+            if (!明细满了(失败们)) 失败们.push({ 实体: w.实体, 外部ID: w.外部ID, 行号: w.行号, 出处: w.出处, 原因: 原因(e1) });
             const n = await prisma.entImportBatch.updateMany({
               where: { id: 批次Id, cursor: 游标 + i, status: "applying" },
               data: { cursor: { increment: 1 }, failed: { increment: 1 }, note: J(失败们) },
