@@ -30,7 +30,7 @@ import { 传文件慢话, 建片队列 } from "@/components/CoachRecorder/upload
 import { 忙原因数 } from "@/lib/swap-guard";
 import { 建浏览器片存储, 按录音分组, 清死暂存, 有存不下记号, 清存不下记号, type 片存储 } from "@/components/CoachRecorder/chunk-store";
 import { 查服务端状态 } from "@/components/CoachRecorder/stash-sweep";
-import { 别窗在录 } from "@/components/CoachRecorder/rec-lock";
+import { 别窗在录, 占录音锁 } from "@/components/CoachRecorder/rec-lock";
 
 /** 字节数没有（空、0）写「—」，不写成 1KB */
 const 读大小 = (n: number | null | undefined) => (!n ? "—" : n >= 1024 * 1024 ? `${(n / 1024 / 1024).toFixed(1)}MB` : `${Math.max(1, Math.round(n / 1024))}KB`);
@@ -407,8 +407,17 @@ export function CoachRecDrafts({ projectId, 项目名, 草稿们, 可提交 = fa
     set错(null);
     set话说(null);
     if (await 别窗在录(旧.录音)) { set忙(false); return set错(别窗话); }
-    const g = await 重读(旧.录音).catch(() => null);
-    if (!g) { set忙(false); set暂存们((x) => x.filter((y) => y.录音 !== 旧.录音)); return set错("这台设备上已经没有没传的片了（可能在别的窗口传完了），刷新看看"); }
+    // 接着传期间也占这条录音的同一把锁：别的窗口这时点「接着传 / 保存已传的 / 录」都认得出「正在传这条」，不会两边同时动同一批片
+    const 放 = await 占录音锁(旧.录音);
+    try {
+      await 接着传内(旧.录音);
+    } finally {
+      放();
+    }
+  };
+  const 接着传内 = async (录音: string) => {
+    const g = await 重读(录音).catch(() => null);
+    if (!g) { set忙(false); set暂存们((x) => x.filter((y) => y.录音 !== 录音)); return set错("这台设备上已经没有没传的片了（可能在别的窗口传完了），刷新看看"); }
     const q = 建片队列({ 每秒字节: 3000, 账号, 项目: g.项目 ?? projectId, 存储: 存储.current });
     q.给编号(g.录音);
     // 带上每片原来的项目和存入时刻：重新写进暂存时不冲掉，到期清理才按原来的时刻算
@@ -428,7 +437,12 @@ export function CoachRecDrafts({ projectId, 项目名, 草稿们, 可提交 = fa
       return set错(先停.current ? "已停下，没传完的还在这台设备上，稍后再点「接着传」" : "没传完，稍后再点「接着传」");
     }
     const 失败 = q.状态().错;
-    if (失败) { set忙(false); set暂存们((x) => x.filter((y) => y.录音 !== g.录音)); return set错(`${失败}（已传上去的还在，可以保存或删掉）`); }
+    if (失败) {
+      set忙(false);
+      // 403（切换视图）/ 404（换了人登录）/ 409（正在合成）：这会儿不让传，片还留在本机，草稿条那一行留着，等条件变了再点「接着传」；其余 4xx 片已清掉，那一行也去掉
+      if (![403, 404, 409].includes(q.状态().错码 ?? 0)) set暂存们((x) => x.filter((y) => y.录音 !== g.录音));
+      return set错(`${失败}（已传上去的还在，可以保存或删掉）`);
+    }
     const r = await 调(`/api/coach-rec/${g.录音}/finish`, { method: "POST", headers: { "content-type": "application/json" }, body: "{}" }).catch(() => null);
     set忙(false);
     set暂存们((x) => x.filter((y) => y.录音 !== g.录音));
@@ -522,8 +536,8 @@ export function CoachRecDrafts({ projectId, 项目名, 草稿们, 可提交 = fa
             <div className="pd-del-band" role="group" aria-label="确认保存已传的" data-testid="crec-save-ask" onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); set问保存(null); } }}>
               <span className="pd-del-band-t">还有 {问保存.段数} 段没传完，保存后这几段就不要了</span>
               <span className="pd-del-band-a">
-                {/* 开关关着时本机的片传不上去（服务端不收），「先接着传」没有意义：改成「先不保存」 */}
-                <Button size="small" onClick={() => set问保存(null)} disabled={忙} data-testid="crec-save-ask-back">{已暂停 ? "先不保存" : "先接着传"}</Button>
+                {/* 「先接着传」：点了直接开始接着传（不用再回去找「接着传」）；开关关着时本机的片传不上去（服务端不收），没有意义：改成「先不保存」，只收起这句 */}
+                <Button size="small" onClick={() => { set问保存(null); if (已暂停) return; const g = 暂存们.find((x) => x.录音 === d.id); if (g) void 接着传暂存(g); }} disabled={忙} data-testid="crec-save-ask-back">{已暂停 ? "先不保存" : "先接着传"}</Button>
                 <Button size="small" type="primary" danger loading={忙} autoFocus onClick={() => void 保存已传(d)} data-testid="crec-save-ask-go">仍然保存</Button>
               </span>
             </div>

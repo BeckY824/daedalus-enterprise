@@ -74,7 +74,12 @@ type 一次 = {
   结束中: boolean;
   /** 开始 / 接着录接口没成：丢掉这段时给这句，不说「已取消」 */
   失败话?: string;
+  /** 这次录音的 Web Lock：跟着这一次走，收尾真正结束（传完、finish / drop 回来或失败）才放；锁比收尾晚到手时看「完了」直接放掉 */
+  放锁?: () => void;
+  完了?: boolean;
 };
+/** 这一次彻底结束：放掉它的锁；之后才到手的锁（等锁慢于收尾 / 面板已关）到手即放 */
+const 放这次锁 = (x: 一次) => { x.完了 = true; const f = x.放锁; x.放锁 = undefined; f?.(); };
 
 export function HoldToTalkPanel({ projectId, 项目名, 续, 关, 改传文件, 账号 }: { projectId: string; 项目名: string; 续?: 录音给界面 | null; 关: () => void; 改传文件?: () => void; /** 当前登录的人：本机暂存的键里带它（没有就不暂存） */ 账号?: string }) {
   const router = useRouter();
@@ -94,8 +99,6 @@ export function HoldToTalkPanel({ projectId, 项目名, 续, 关, 改传文件, 
   /** 传完（finish）没成：留着这一条的参数，面板给「重试保存」（重试同一 finish，不重新上传） */
   const [存失败, set存失败] = useState<{ id: string; 体: unknown; 合计: number; 打断?: 打断原因; 式: 录法式; 上限: number } | null>(null);
   const 这次 = useRef<一次 | null>(null);
-  /** 这条录音的 Web Lock（录完 / 取消 / 面板关了放掉） */
-  const 放锁 = useRef<(() => void) | null>(null);
   const 按着 = useRef(false);
   const 按钮 = useRef<HTMLButtonElement>(null);
   const 面板 = useRef<HTMLDivElement>(null);
@@ -137,9 +140,7 @@ export function HoldToTalkPanel({ projectId, 项目名, 续, 关, 改传文件, 
     存好(r.体.录音 as 录音给界面, f.合计, f.打断, f.式, f.上限);
   };
 
-  const 收尾 = useCallback(async (怎么: "松手" | "取消" | { 打断: 打断原因 }) => {
-    const x = 这次.current;
-    if (!x || x.结束中) return;
+  const 收尾内 = useCallback(async (x: 一次, 怎么: "松手" | "取消" | { 打断: 打断原因 }) => {
     x.结束中 = true;
     set问丢段(false);
     const 时长 = Date.now() - x.起;
@@ -232,6 +233,16 @@ export function HoldToTalkPanel({ projectId, 项目名, 续, 关, 改传文件, 
     存好(r.体.录音 as 录音给界面, 合计, 打断, 式, 上限);
   }, [前面, 上限, 式, 录, 定的来源, router, 存好]);
 
+  const 收尾 = useCallback(async (怎么: "松手" | "取消" | { 打断: 打断原因 }) => {
+    const x = 这次.current;
+    if (!x || x.结束中) return;
+    try {
+      await 收尾内(x, 怎么);
+    } finally {
+      放这次锁(x); // 不论哪条路径结束（含抛错）：收尾真正做完才放锁，别的窗口这之前一直认得出「正在录」
+    }
+  }, [收尾内]);
+
   const 开始 = useCallback(async () => {
     if (阶 !== "空" || 这次.current) return;
     set提示(null);
@@ -270,6 +281,7 @@ export function HoldToTalkPanel({ projectId, 项目名, 续, 关, 改传文件, 
     const 暂存库 = 账号 ? 建浏览器片存储() : null;
     if (账号 && !暂存库) set存不下(true); // 隐私模式 / 旧浏览器：根本没有 IndexedDB
     const 队列 = 建片队列({ 每秒字节, 变了: set队, 账号, 项目: projectId, 存储: 暂存库, 存不下: () => set存不下(true) });
+    let 本次: 一次 | null = null; // 编号回来后给占锁认「是哪一次」
     const 编号 = (async () => {
       const r = 录
         ? await 调(`/api/coach-rec/${录.id}/resume`).catch(() => null)
@@ -284,14 +296,15 @@ export function HoldToTalkPanel({ projectId, 项目名, 续, 关, 改传文件, 
       队列.给编号(x.id);
       // 占住这条录音的 Web Lock：另一个窗口点「接着传 / 保存已传的」时认得出这里正在录
       void 占录音锁(x.id).then((放) => {
-        if (!这次.current) { 放(); return; } // 等锁的时候这段已经取消 / 收尾完了：不留着
-        放锁.current?.();
-        放锁.current = 放;
+        const 本 = 本次;
+        if (!本 || 本.完了) { 放(); return; } // 等锁的时候这一次已经收尾完了 / 面板已关：到手即放，不留着
+        本.放锁 = 放;
       });
       return x.id;
     })();
     const x: 一次 = { 录法: fs ? "飞书" : "网页", 队列, 每秒字节, 编号, 段, 起: Date.now(), 结束中: false };
     这次.current = x;
+    本次 = x;
     try {
       if (fs) fs.开始({ 音量: set音量, 断了: (原因) => void 收尾({ 打断: 原因 }) });
       else x.web = 开录(流!, { 每片毫秒: 录音每片毫秒, 片到了: (b, i) => 队列.放(段, i, b), 音量: set音量, 断了: (原因) => void 收尾({ 打断: 原因 }) });
@@ -299,6 +312,7 @@ export function HoldToTalkPanel({ projectId, 项目名, 续, 关, 改传文件, 
     } catch {
       for (const t of 流?.getTracks() ?? []) t.stop();
       这次.current = null;
+      放这次锁(x);
       set阶("空");
       void 编号.then(async (id) => {
         if (!id) return;
@@ -321,8 +335,6 @@ export function HoldToTalkPanel({ projectId, 项目名, 续, 关, 改传文件, 
     }
   }, [阶, 还能, 上限, 前面, 录, 式, 定的来源, projectId, 收尾, 账号, router]);
 
-  useEffect(() => { if (阶 === "空") { 放锁.current?.(); 放锁.current = null; } }, [阶]);
-  useEffect(() => () => { 放锁.current?.(); 放锁.current = null; }, []);
   useEffect(() => { 音量条.current?.style.setProperty("transform", `scaleX(${Math.max(0.05, 音量)})`); });
 
   // 计时、倒数、到上限自动当松手

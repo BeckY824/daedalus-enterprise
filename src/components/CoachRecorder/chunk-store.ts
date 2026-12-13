@@ -108,6 +108,7 @@ export async function 清死暂存(opt: {
     try { 状 = await opt.查(g.录音); } catch { 状 = "未知"; }
     if (状 !== "不在上传中") continue;
     await opt.库.清录音(opt.账号, g.录音).catch(() => {});
+    清存不下记号(opt.账号, g.录音);
     清了.push(g.录音);
   }
   return 清了;
@@ -117,9 +118,10 @@ const 天毫秒 = 24 * 60 * 60 * 1000;
 
 /**
  * 登录后的外壳每次打开页面最多跑一次（空闲时、失败静默、不挡首屏）：清本机暂存里放过头的片。
- *   - 存入时刻早于「草稿保留天 + 1 天」：服务端草稿早已过期，留着没用，**不论哪个账号、有没有项目，一律清**（共用电脑上个人不再登录也清得掉）；不发请求
- *   - 没到期的：只看自己账号的，服务端明确答「不在上传中」才清（查不到 / 失败 / 还在上传中都不清）
- *   - 旧片（没记存入时刻）不清；本机没有暂存时一个请求也不发
+ *   - 别的账号的片：存入时刻早于「草稿保留天 + 1 天」（服务端草稿早已过期，留着没用）就直接清，不发请求（共用电脑上那个人不再登录也清得掉）；没到期的不动
+ *   - 自己账号的片（不论到没到期）：先问服务端，答「上传中」或「未知」（断网、5xx、查不到）一律留；明确答「不在上传中」才清
+ *     （续传过的录音第 9 天服务端仍可能在上传中；本机时钟被调快也不会丢刚存的片）
+ *   - 旧片（没记存入时刻）：别的账号的不清；自己账号的照上一条问服务端；本机没有暂存时一个请求也不发
  * 退出登录不清（片要留着让人再登录接着传）。现在 由调用方传（注入时钟）。回：清掉的 { 账号, 录音 }
  */
 export async function 清到期暂存(opt: {
@@ -139,15 +141,15 @@ export async function 清到期暂存(opt: {
   }
   const 线 = opt.现在 - (opt.保留毫秒 + 天毫秒);
   const 清了: { 账号: string; 录音: string }[] = [];
-  const 清 = async (g: { 账号: string; 录音: string }) => { await opt.库.清录音(g.账号, g.录音).catch(() => {}); 清了.push({ 账号: g.账号, 录音: g.录音 }); };
-  const 没到期且是我的: typeof 清了 = [];
+  const 清 = async (g: { 账号: string; 录音: string }) => { await opt.库.清录音(g.账号, g.录音).catch(() => {}); 清存不下记号(g.账号, g.录音); 清了.push({ 账号: g.账号, 录音: g.录音 }); };
+  const 我的: typeof 清了 = [];
   for (const g of 组.values()) {
+    if (g.账号 === opt.账号) { 我的.push(g); continue; }
     const 全有时刻 = g.们.every((x) => typeof x.存入于 === "number");
     const 存入于 = 全有时刻 ? Math.max(...g.们.map((x) => x.存入于 as number)) : undefined;
-    if (存入于 !== undefined && 存入于 < 线) { if (!opt.在录?.()) await 清(g); continue; }
-    if (g.账号 === opt.账号) 没到期且是我的.push(g);
+    if (存入于 !== undefined && 存入于 < 线 && !opt.在录?.()) await 清(g);
   }
-  for (const g of 没到期且是我的) {
+  for (const g of 我的) {
     if (opt.在录?.()) break;
     let 状: 服务端状态 = "未知";
     try { 状 = await opt.查(g.录音); } catch { 状 = "未知"; }

@@ -752,6 +752,8 @@ export default function AppShell({ user, workspace, 收藏 = [], 项目收藏 = 
       <Layout className={[显示浮标 && "has-ai-fab", 有底栏 && "has-bottom-nav"].filter(Boolean).join(" ") || undefined} style={{ minHeight: "100vh", background: "var(--page-bg)" }}>
         {视图条}
         {挑人框}
+        {/* 录音暂存开机清理：小屏外壳也挂（同一个组件，模块级标记保证一次打开页面只跑一次） */}
+        {企业版 && !正在视图 && <CoachRecStashSweep 账号={user.id} />}
         {/* 底线和底色在 globals.css .m-top（设计语言 D-1：顶栏白底 + 一根 --line） */}
         <Header className="m-top" style={{ display: "flex", alignItems: "center", gap: 10, padding: "0 12px", position: "sticky", top: 0, zIndex: 10, height: 48 }}>
           <Dropdown

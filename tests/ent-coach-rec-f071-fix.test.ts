@@ -1,12 +1,12 @@
 /**
  * F-071 录音断网续传：审后修（不连库、不开浏览器；假 fetch + 注入时钟 + 内存存储 + 假 Web Locks）。
- *   1 接着传不冲掉项目和原存入时刻；2 到期清理（登录后外壳，一律清过期的、不论账号 / 项目）；6 403 不清片；
+ *   1 接着传不冲掉项目和原存入时刻；2 到期清理（登录后外壳：别的账号过期直接清，自己账号先问服务端、上传中 / 未知都留）；6 403 不清片；
  *   5 清暂存；9 Web Locks；10 存不下记号；其余界面约定用源码守门
  */
 import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { 建片队列 } from "@/components/CoachRecorder/uploader";
-import { 建内存片存储, 清到期暂存, 有存不下记号, type 服务端状态, type 片存储 } from "@/components/CoachRecorder/chunk-store";
+import { 建内存片存储, 清到期暂存, 清死暂存, 按录音分组, 记存不下, 有存不下记号, type 服务端状态, type 片存储 } from "@/components/CoachRecorder/chunk-store";
 import { 开机清暂存, 查服务端状态 } from "@/components/CoachRecorder/stash-sweep";
 import { 别窗在录, 占录音锁 } from "@/components/CoachRecorder/rec-lock";
 
@@ -41,30 +41,53 @@ it("接着传 → 停下 → 到期能清：重新写进暂存时项目和原存
   expect(存2.全部()[0].存入于).toBe(起点 + 3 * 天);
   // 到期（保留天 + 1 天）后外壳清理清得掉；没到不清
   const 查: string[] = [];
-  const 清 = (现在: number) => 清到期暂存({ 库: 存, 账号: "u1", 现在, 保留毫秒: 保留, 查: async (id) => { 查.push(id); return "上传中" as 服务端状态; } });
+  let 答: 服务端状态 = "上传中";
+  const 清 = (现在: number) => 清到期暂存({ 库: 存, 账号: "u1", 现在, 保留毫秒: 保留, 查: async (id) => { 查.push(id); return 答; } });
   expect(await 清(起点 + 8 * 天)).toEqual([]);
-  expect(await 清(起点 + 8 * 天 + 1)).toEqual([{ 账号: "u1", 录音: "c1" }]);
+  // 续传过、第 9 天、服务端仍在上传中：自己的片不清（取代旧写法「过期就一律清」）；未知（断网 / 5xx）也不清
+  expect(await 清(起点 + 9 * 天)).toEqual([]);
+  答 = "未知";
+  expect(await 清(起点 + 9 * 天)).toEqual([]);
+  expect(存.全部().length).toBe(1);
+  // 服务端明确不在上传中才清
+  答 = "不在上传中";
+  expect(await 清(起点 + 9 * 天)).toEqual([{ 账号: "u1", 录音: "c1" }]);
   expect(存.全部()).toEqual([]);
 });
 
-it("到期清理：过期的一律清（别的账号、没记项目也清、不发请求）；没到期的只看自己账号且服务端明说不在上传中", async () => {
+it("到期清理：别的账号过期的直接清（不发请求）；自己账号的先问服务端，上传中 / 未知都留，明说不在才清", async () => {
   const 存 = 建内存片存储();
   const 过 = 起点 - 8 * 天 - 1;
-  await 种(存, "u2", "old-other", "pX", 过); // 别的账号、过期
-  await 种(存, "u2", "old-noproj", undefined, 过); // 没记项目、过期
-  await 种(存, "u1", "old-mine", "pA", 过);
+  await 种(存, "u2", "old-other", "pX", 过); // 别的账号、过期：直接清
+  await 种(存, "u2", "old-noproj", undefined, 过); // 别的账号、没记项目、过期：直接清
+  await 种(存, "u1", "old-mine-dead", "pA", 过); // 自己、过期、服务端不在
+  await 种(存, "u1", "old-mine-live", "pA", 过); // 自己、过期、服务端仍在上传中（续传过）：留
+  await 种(存, "u1", "old-mine-unknown", "pA", 过); // 自己、过期、查不到：留
   await 种(存, "u2", "fresh-other", "pX", 起点 - 天); // 别的账号、没到期：不动
   await 种(存, "u1", "fresh-dead", "pA", 起点 - 天); // 自己、没到期、服务端不在
   await 种(存, "u1", "fresh-live", "pA", 起点 - 天); // 自己、没到期、还在上传中
   await 种(存, "u1", "fresh-unknown", "pA", 起点 - 天); // 查不到
-  await 种(存, "u1", "legacy", undefined, undefined); // 旧片没记时刻：不会按到期清（服务端还在上传中就留着）
+  await 种(存, "u1", "legacy", undefined, undefined); // 旧片没记时刻：服务端还在上传中就留着
   const 查: string[] = [];
-  const 状: Record<string, 服务端状态> = { "fresh-dead": "不在上传中", "fresh-live": "上传中", "fresh-unknown": "未知", legacy: "上传中" };
+  const 状: Record<string, 服务端状态> = { "old-mine-dead": "不在上传中", "old-mine-live": "上传中", "fresh-dead": "不在上传中", "fresh-live": "上传中", "fresh-unknown": "未知", legacy: "上传中" };
   const 清了 = await 清到期暂存({ 库: 存, 账号: "u1", 现在: 起点, 保留毫秒: 保留, 查: async (id) => { 查.push(id); return 状[id] ?? "未知"; } });
-  expect(清了.map((x) => `${x.账号}/${x.录音}`).sort()).toEqual(["u1/fresh-dead", "u1/old-mine", "u2/old-noproj", "u2/old-other"]);
-  expect(await 余(存)).toEqual(["u1/fresh-live", "u1/fresh-unknown", "u1/legacy", "u2/fresh-other"].sort().map((x) => x));
-  // 过期的不问服务端；别的账号的不问
-  expect(查.sort()).toEqual(["fresh-dead", "fresh-live", "fresh-unknown", "legacy"].sort());
+  expect(清了.map((x) => `${x.账号}/${x.录音}`).sort()).toEqual(["u1/fresh-dead", "u1/old-mine-dead", "u2/old-noproj", "u2/old-other"]);
+  expect(await 余(存)).toEqual(["u1/fresh-live", "u1/fresh-unknown", "u1/legacy", "u1/old-mine-live", "u1/old-mine-unknown", "u2/fresh-other"].sort());
+  // 别的账号的一个请求也不发；自己的每条都问
+  expect(查.sort()).toEqual(["fresh-dead", "fresh-live", "fresh-unknown", "legacy", "old-mine-dead", "old-mine-live", "old-mine-unknown"].sort());
+});
+
+it("时钟被调快 9 天：刚存的自己的片不丢（服务端上传中 / 查不到都留）", async () => {
+  const 存 = 建内存片存储();
+  const q = 建片队列({ 每秒字节: 3000, 账号: "u1", 项目: "pA", 钟: () => 起点, 存储: 存, 取: (async () => { throw new TypeError("断网"); }) as typeof fetch });
+  q.给编号("c1");
+  q.放(1, 0, 块(5));
+  await vi.advanceTimersByTimeAsync(10);
+  q.停(true);
+  for (const 答 of ["上传中", "未知"] as const) {
+    expect(await 清到期暂存({ 库: 存, 账号: "u1", 现在: 起点 + 9 * 天, 保留毫秒: 保留, 查: async () => 答 })).toEqual([]);
+  }
+  expect(存.全部().length).toBe(1);
 });
 
 it("到期清理：本机没有暂存时一个请求也不发；面板在录时让开；查询抛错静默", async () => {
@@ -91,15 +114,43 @@ it("开机清暂存：没有 IndexedDB（库 = null）回 0；查服务端状态
   expect(await 查服务端状态("c1", 取(() => { throw new TypeError("断网"); }))).toBe("未知");
 });
 
-it("切换视图的 403 和 404 / 409 一样：不清片；别的 4xx 照清", async () => {
-  for (const [码, 清掉] of [[403, false], [404, false], [409, false], [400, true]] as const) {
+it("切换视图的 403 和 404 / 409 一样：不清片；本应用 JSON 带 error 的别的 4xx 照清；网关自己的 400 / 413（HTML / 空体）不清", async () => {
+  const 网关 = (码: number) => new Response("<html><body>Request Entity Too Large</body></html>", { status: 码, headers: { "content-type": "text/html" } });
+  const 例: [number, () => Response, boolean][] = [
+    [403, () => 回(403, { error: "不行" }), false], [404, () => 回(404, { error: "不行" }), false], [409, () => 回(409, { error: "不行" }), false],
+    [400, () => 回(400, { error: "不行" }), true], [415, () => 回(415, { error: "格式不对" }), true],
+    [400, () => 网关(400), false], [413, () => 网关(413), false], [413, () => new Response(null, { status: 413 }), false], [400, () => 回(400, { message: "没有 error 字段" }), false],
+  ];
+  for (const [码, 造, 清掉] of 例) {
     const 存 = 建内存片存储();
-    const q = 建片队列({ 每秒字节: 3000, 账号: "u1", 存储: 存, 取: (async () => 回(码, { error: "不行" })) as typeof fetch });
+    const q = 建片队列({ 每秒字节: 3000, 账号: "u1", 存储: 存, 取: (async () => 造()) as typeof fetch });
     q.给编号("c1");
     q.放(1, 0, 块(10));
     await vi.advanceTimersByTimeAsync(50);
-    expect(存.全部().length, `状态码 ${码}`).toBe(清掉 ? 0 : 1);
+    expect(存.全部().length, `状态码 ${码} 清掉=${清掉}`).toBe(清掉 ? 0 : 1);
+    expect(q.状态().错码).toBe(码); // 都停下报错，片留不留是另一回事
+    expect(q.状态().错).not.toBeNull();
   }
+});
+
+it("存不下记号在取消 / 丢段（队列停、清暂存）、清死暂存、到期清理时一起清", async () => {
+  const 仓 = new Map<string, string>();
+  vi.stubGlobal("localStorage", { getItem: (k: string) => 仓.get(k) ?? null, setItem: (k: string, v: string) => { 仓.set(k, v); }, removeItem: (k: string) => { 仓.delete(k); } });
+  const 离线 = (async () => { throw new TypeError("断网"); }) as typeof fetch;
+  // 取消：停() 不留暂存
+  { const q = 建片队列({ 每秒字节: 3000, 账号: "u1", 存储: 建内存片存储(), 取: 离线 }); q.给编号("k1"); 记存不下("u1", "k1", 1, 0); q.停(); expect(有存不下记号("u1", "k1")).toBe(false); }
+  // 丢段：清暂存()
+  { const q = 建片队列({ 每秒字节: 3000, 账号: "u1", 存储: 建内存片存储(), 取: 离线 }); q.给编号("k2"); 记存不下("u1", "k2", 1, 0); q.清暂存(); expect(有存不下记号("u1", "k2")).toBe(false); }
+  // 停(保留暂存)：记号留着（页面又被杀时靠它提醒）
+  { const q = 建片队列({ 每秒字节: 3000, 账号: "u1", 存储: 建内存片存储(), 取: 离线 }); q.给编号("k3"); 记存不下("u1", "k3", 1, 0); q.停(true); expect(有存不下记号("u1", "k3")).toBe(true); }
+  // 清死暂存
+  { const 存 = 建内存片存储(); await 种(存, "u1", "k4", "pA", 起点); 记存不下("u1", "k4", 1, 0);
+    const 清了 = await 清死暂存({ 库: 存, 账号: "u1", 组们: 按录音分组(await 存.列("u1")), 项目: "pA", 在草稿: new Set(), 现在: 起点, 保留毫秒: 保留, 查: async () => "不在上传中" });
+    expect(清了).toEqual(["k4"]); expect(有存不下记号("u1", "k4")).toBe(false); }
+  // 到期清理：别的账号过期直接清、自己的问过服务端后清
+  { const 存 = 建内存片存储(); await 种(存, "u2", "k5", "pX", 起点 - 9 * 天); await 种(存, "u1", "k6", "pA", 起点 - 9 * 天); 记存不下("u2", "k5", 1, 0); 记存不下("u1", "k6", 1, 0);
+    await 清到期暂存({ 库: 存, 账号: "u1", 现在: 起点, 保留毫秒: 保留, 查: async () => "不在上传中" });
+    expect(有存不下记号("u2", "k5")).toBe(false); expect(有存不下记号("u1", "k6")).toBe(false); }
 });
 
 it("清暂存：补段被拒、drop 成功后清这条录音在本机的片（别的录音不动）", async () => {
@@ -171,7 +222,17 @@ const 外壳 = readFileSync("src/components/AppShell.tsx", "utf8");
 const 清扫 = readFileSync("src/components/CoachRecStashSweep.tsx", "utf8");
 
 it("外壳挂开机清理：企业版、非切换视图、空闲时、一次打开最多一次；不再只挂在草稿条上", () => {
-  expect(外壳).toMatch(/企业版 && !正在视图 && <CoachRecStashSweep 账号=\{user\.id\} \/>/);
+  // 电脑外壳和小屏外壳两个分支都挂
+  expect(外壳.match(/企业版 && !正在视图 && <CoachRecStashSweep 账号=\{user\.id\} \/>/g)?.length).toBe(2);
+  const 小屏起 = 外壳.indexOf("if (小屏) {");
+  const 小屏止 = 外壳.indexOf("</切换视图Provider>", 小屏起);
+  expect(小屏起).toBeGreaterThan(0);
+  expect(外壳.slice(小屏起, 小屏止)).toContain("<CoachRecStashSweep");
+  expect(外壳.slice(小屏止)).toContain("<CoachRecStashSweep");
+  // 清理代码空闲时才动态引入，不进首屏包
+  expect(清扫).not.toMatch(/^import .*stash-sweep/m);
+  expect(清扫).not.toMatch(/^import .*chunk-store/m);
+  expect(清扫).toContain('import("@/components/CoachRecorder/stash-sweep")');
   expect(清扫).toContain("requestIdleCallback");
   expect(清扫).toContain("本页已跑");
   expect(清扫).toContain("草稿保留天 * 24 * 60 * 60 * 1000");
@@ -180,8 +241,10 @@ it("外壳挂开机清理：企业版、非切换视图、空闲时、一次打�
 
 it("接着传暂存：点的时候重新读本机列表，带上原项目和存入时刻；先认另一个窗口", () => {
   const i = 草稿条.indexOf("const 接着传暂存");
-  const 段 = 草稿条.slice(i, i + 1500);
+  const 段 = 草稿条.slice(i, i + 4000);
   expect(段).toContain("await 别窗在录(");
+  expect(段).toContain("await 占录音锁(旧.录音)"); // 接着传期间也占同一把锁
+  expect(段).toMatch(/finally \{\s*放\(\);/); // 不论怎么结束都放
   expect(段).toContain("await 重读(");
   expect(段).toContain("项目: g.项目 ?? projectId");
   expect(段).toMatch(/q\.放\(x\.段, x\.片, x\.数据, \{ 项目: x\.项目, 存入于: x\.存入于 \}\)/);
@@ -192,6 +255,11 @@ it("保存已传的：本机还有没传的片先问（开关关着也问），�
   expect(草稿条).toContain("还有 {问保存.段数} 段没传完，保存后这几段就不要了");
   expect(草稿条).toContain("仍然保存");
   expect(草稿条).toContain('{已暂停 ? "先不保存" : "先接着传"}');
+  // 「先接着传」点了直接开始接着传；开关关着（先不保存）只收起这句
+  const 先 = 草稿条.slice(草稿条.indexOf("{/* 「先接着传」"), 草稿条.indexOf('data-testid="crec-save-ask-back"'));
+  expect(先).toContain("set问保存(null)");
+  expect(先).toContain("if (已暂停) return;");
+  expect(先).toContain("void 接着传暂存(g)");
   expect(草稿条.match(/onClick=\{\(\) => void 请保存\(d\)\} data-testid="crec-save-left"/g)?.length).toBe(2); // 开关开 / 关两处都走先问
   const i = 草稿条.indexOf("const 请保存");
   expect(草稿条.slice(i, i + 400)).toContain("await 重读(d.id)");
@@ -213,4 +281,18 @@ it("面板：新的一段开始复位「存不下」；补段被拒 drop 成功�
   expect(i).toBeLessThan(面板.indexOf("建片队列({ 每秒字节, 变了: set队"));
   expect(面板).toMatch(/if \(d\?\.ok\) \{[\s\S]{0,200}x\.队列\.清暂存\(\)/);
   expect(面板).toContain("占录音锁(x.id)");
+});
+
+it("403 / 404 / 409 后片还在：草稿条那一行留着（按错码判，其余 4xx 片已清才去掉那一行）", () => {
+  const i = 草稿条.indexOf("const 接着传内");
+  const 段 = 草稿条.slice(i, i + 3500);
+  expect(段).toMatch(/if \(!\[403, 404, 409\]\.includes\(q\.状态\(\)\.错码 \?\? 0\)\) set暂存们\(/);
+});
+
+it("面板的锁跟着这一次录音走：收尾真正结束才放；锁后到手、面板先关的到手即放；不再在 阶 = 空 或卸载时抢先放", () => {
+  expect(面板).toContain("const 放这次锁 = (x: 一次)");
+  expect(面板).toMatch(/try \{\s*await 收尾内\(x, 怎么\);\s*\} finally \{\s*放这次锁\(x\)/);
+  expect(面板).toMatch(/if \(!本 \|\| 本\.完了\) \{ 放\(\); return; \}/);
+  expect(面板).not.toContain("放锁.current");
+  expect(面板).toMatch(/这次\.current = null;\s*放这次锁\(x\);/); // 开录抛错那条路
 });
