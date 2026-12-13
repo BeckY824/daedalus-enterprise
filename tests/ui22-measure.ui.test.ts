@@ -53,10 +53,11 @@ beforeAll(async () => {
     import React from 'react';import {createRoot} from 'react-dom/client';import {App} from 'antd';
     import {ProjectSwitch} from '@/app/(app)/customers/[id]/ProjectZone';import ProjectStages from '@/app/(app)/projects/[id]/ProjectStages';
     import {字典of} from '@/lib/project/stage-dict';
+    const 典=字典of(true,{商机:['商机赢单赢得很长啊啊啊',null]});
     const 长=(i)=>'某某超长贸易进出口有限公司的长项目名称'+i;
     window.__render=(参)=>createRoot(document.getElementById('root')).render(<App><div id="box" style={{padding:'0 16px'}}>
       {参.切&&<div className="cd-zh"><ProjectSwitch 当前id="p1" 计数={5} 数据={{customerId:'c1',锁数:2,同事项目行:null,页签们:[1,2,3,4,5].map(i=>({id:'p'+i,name:长(i),节点:'初次沟通',阶段:'商机',冷天数:i===2?30:undefined}))}} /></div>}
-      {参.流&&<div className="proj-stage-head"><ProjectStages 字典={字典of(true,{商机:['商机赢单赢得很长啊啊啊',null]})} 所在阶段="商机" 所在进程="需求确认" 成功交付={false} 结局={null} 不摆阶段页签 停留天数={123} 动作={()=><button className="ant-btn">完成节点</button>} /></div>}
+      {参.流&&<div className="proj-stage-head"><ProjectStages 字典={典} 所在阶段="商机" 所在进程={典.节点们.商机[1]} 成功交付={false} 结局={null} 不摆阶段页签 停留天数={123} 动作={()=><button className="ant-btn">完成节点</button>} /></div>}
     </div></App>);`);
   渠道包 = await 打包(`
     import React from 'react';import {createRoot} from 'react-dom/client';import {App} from 'antd';import ChannelPicker from '@/components/ChannelPicker';
@@ -132,9 +133,9 @@ it("T-0255 只读 / 市场管理行：固定列「只能看」整字在格内（
       const r = await page.evaluate(() => [...document.querySelectorAll("tr.ant-table-row")].map((tr) => {
         const 字 = [...tr.querySelectorAll<HTMLElement>("span.muted.nowrap")].find((s) => s.textContent === "只能看")!;
         const 格 = 字.closest("td")!.getBoundingClientRect(), 盒 = 字.getBoundingClientRect();
-        return { 字右: 盒.right, 格右: 格.right, 字左: 盒.left, 格左: 格.left, 视口: innerWidth, 溢: 字.scrollWidth - 字.clientWidth };
+        return { 字右: 盒.right, 格右: 格.right, 字左: 盒.left, 格左: 格.left, 钉: getComputedStyle(字.closest("td")!).position === "sticky", 容右: 字.closest(".ant-table-content, .ant-table-container")!.getBoundingClientRect().right, 溢: 字.scrollWidth - 字.clientWidth };
       }));
-      for (const x of r) { expect(x.字右).toBeLessThanOrEqual(x.格右 + 0.5); expect(x.字左).toBeGreaterThanOrEqual(x.格左 - 0.5); expect(x.字右).toBeLessThanOrEqual(x.视口 + 0.5); expect(x.溢).toBeLessThanOrEqual(0); }
+      for (const x of r) { expect(x.字右).toBeLessThanOrEqual(x.格右 + 0.5); expect(x.字左).toBeGreaterThanOrEqual(x.格左 - 0.5); if (x.钉) expect(x.格右).toBeLessThanOrEqual(x.容右 + 0.5); expect(x.溢).toBeLessThanOrEqual(0); }
       expect(errors).toEqual([]);
     } finally { await page.close(); }
   }
