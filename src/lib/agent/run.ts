@@ -98,6 +98,7 @@ import type { BusinessConfig } from "../business-config";
 import { dayjs, 现在带周几 } from "../utils";
 import { 号码脱敏器 } from "../enterprise/phone-mask";
 import { 权限组织 } from "../enterprise/org";
+import { AI范围注, 补范围注, 本轮范围注 } from "../enterprise/coach-scope";
 import { 只读角色, 只读话of, 只看的人, 只看某人话, 没设业务角色 } from "../enterprise/permissions";
 
 export type AgentEvents = {
@@ -426,6 +427,8 @@ export async function runAgent(
   const 问题id = randomUUID();
   const 只用项目 = 企业版() && b.projectMode === true;
   const 写不了 = await AI写不了(user.id);
+  // 设了「带哪些人」的销售教练（6.3）：所有查询已被限定层收窄到名单里的人；汇总类回答也只算这个范围，回答里要注明
+  const 范围注 = 企业版() ? AI范围注(await 权限组织(), user.id) : null;
   const { TOOLS, TOOL_MAP } = 这一家的工具(b, 只用项目, !!写不了);
   // 加卡点要填阻碍原因（11-19 必填）：这个人能写卡点（业务角色开着、不是只读）才把启用的原因名告诉模型，尽量从里面选；
   // 只读轻量查询（不补种子、不数引用），读不到就不列（工具返回里还会再说一遍）
@@ -464,7 +467,7 @@ ${proposalVocab(b)}
 ${工作方式}
 规则：
 ${写不了 ? 只读规则(写不了) : 出卡规则}
-- **问到某个人（他是谁、他的电话、他的联系方式）：用 find_person，名字原样传。** 它把客户、渠道、联系人、线索、同事五张表一起找——人不知道也不该关心这个人在系统里被登记成了哪一种。**不要自己截短名字**（「李老师」就传「李老师」）。他的名字出现在「当前所在页面」名单里时，用那一页指定的工具更快，但 find_person 永远是安全的那条路
+${范围注 ? `- 这位用户只能看到他负责范围内的人的数据，所有数字、清单都只是这个范围的；凡是回答客户 / 项目的数量、金额、清单（含汇总问句），都在回答里注明「仅限你负责范围内」，不要说成全公司的数。\n` : ""}- **问到某个人（他是谁、他的电话、他的联系方式）：用 find_person，名字原样传。** 它把客户、渠道、联系人、线索、同事五张表一起找——人不知道也不该关心这个人在系统里被登记成了哪一种。**不要自己截短名字**（「李老师」就传「李老师」）。他的名字出现在「当前所在页面」名单里时，用那一页指定的工具更快，但 find_person 永远是安全的那条路
 - **只给了一个号码，或问某个号码 / 某个人 / 某家公司在不在系统里、归谁在跟（查重、查归属）：也用 find_person，原样传**（空格、横杠、+86 不用去，给一段也行）。它会比联系人和联系人的其他号码，找不到时自己退一步模糊找；回话写着怎么找到的，模糊找到的要列出来让用户认
 - 确定是客户、还要看他的跟进时间线时，用 find_person 给的 id 调 get_customer；同名多位时不要猜，直接 final 并在回答里说清楚有哪几位
 - 按条件筛一批客户（某个学校 / 状态 / 我负责的）才用 search_customers——那是「找一批」，不是「找一个人」
@@ -872,8 +875,11 @@ ${写不了 ? 只读规则(写不了) : 出卡规则}
   const 空查询话 = () => (空查询话们.length ? 空查询话们.join("\n\n") : 可见范围未找到) + (排除历史话们.length ? `\n\n${排除历史话们.join("；")}。` : "");
   if (只有空查询() && !有DSML(text) && !不是答案(text, 工具名单)) {
     ev.onToken?.(空查询话());
+    // 收窄中的教练：末尾由代码补「仅限你负责范围内」，不只靠提示词（E-1220 三）
+    const 空尾 = 补范围注(空查询话(), 范围注);
+    if (空尾 !== 空查询话()) ev.onToken?.(空尾.slice(空查询话().length));
     ev.emit?.({ id: "answer", label: "组织回答", status: "done" });
-    return { text: 空查询话(), records, customers: [...customers.values()], proposals: ctx.proposals, steps, ...(写不了 ? { 写不了 } : {}), ...(ctx.拒了写 ? { 拒了写: true } : {}) };
+    return { text: 空尾, records, customers: [...customers.values()], proposals: ctx.proposals, steps, ...(写不了 ? { 写不了 } : {}), ...(ctx.拒了写 ? { 拒了写: true } : {}) };
   }
   /*
     **回答里吐的是一个认得出来的工具调用**：它还想查（或者想提一张卡），只是这一步手上没有工具，
@@ -1000,6 +1006,9 @@ ${写不了 ? 只读规则(写不了) : 出卡规则}
     推回答(text);
   }
   if (只有空查询()) { text = 空查询话(); ev.onToken?.(text); }
+  // 收窄中的教练：末尾由代码补「仅限你负责范围内」（模型没写就补，写了不重复），流式的界面也追推这一句
+  const 补后 = 补范围注(text, 本轮范围注(范围注, 查过的工具));
+  if (补后 !== text) { ev.onToken?.(补后.slice(text.length)); text = 补后; }
   ev.emit?.({ id: "answer", label: "组织回答", status: "done" });
   for (const r of mentioned.values()) if (!customers.has(r.id) && customers.size < 5 && text.includes(r.name)) customers.set(r.id, r);
   // 只读被拒的兜底（HC-2b）：只读的人这一轮，回答里却说「已记下 / 已改好」——库里什么都没动，照样带 拒了写，界面那一行把话说清

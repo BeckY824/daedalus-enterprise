@@ -20,7 +20,8 @@ import { 项目冷却问题 } from "@/lib/enterprise/return-cooldown-db";
 import { 查完再写 } from "../check-then-write";
 import { 改节点问题, 原因上限, 要写原因, 终止结局, 下一步, 节点序号, 字典of, 本套位置, 本套名, 同名们, 是交付, 结局叫法, type 位置 } from "./nodes";
 import { 被并项目拦, 项目合并单们 } from "@/lib/enterprise/project-merge-guard";
-import { 还差, 必填叫法, 节点推进生效, 项目按必填走, 节点推进管, 只管新建之后, 节点必填, 有效线索判定, 有效沟通还差, 所属联系人缺联系方式, 缺联系方式前半, 缺联系方式后半, type 必填数据 } from "./required";
+import { 还差, 必填叫法, 节点推进生效, 项目按必填走, 节点推进管, 只管新建之后, 节点必填, 按必填走, 有效线索判定, 有效沟通还差, 所属联系人缺联系方式, 缺联系方式前半, 缺联系方式后半, type 必填数据 } from "./required";
+import { 是导入项目 } from "./imported-db";
 import { 规整项目, 规整沟通, type 向导项目, type 向导跟进 } from "./wizard";
 import { 持有上限of, 负责人可推, type 组织规则 } from "./org-rules";
 import { 企业版推进关, 记沟通阶段问题, 记沟通标记, 有效线索节点, 缺本节点沟通 } from "./stage-gates";
@@ -38,6 +39,7 @@ import { 能编辑项目, 能转让项目, 能放回公海 as 能放回公海判
 import { 公海按线拦 } from "@/lib/enterprise/pool-line-guard";
 import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 软删一条 } from "@/lib/enterprise/soft-delete";
+import { 项目变了 } from "@/lib/enterprise/assign-write";
 import { 按主键取没删的 } from "@/lib/enterprise/soft-delete-core";
 import { 规则开着 } from "@/lib/enterprise/rules";
 import { 挡改设置 } from "@/lib/enterprise/edit-perm";
@@ -65,7 +67,9 @@ import { 单项目客户跟进公海, 单项目客户跟着领, 领项目连带�
 import { 交接中的客户 } from "@/lib/enterprise/handover-db";
 import { 字段权限of, 改不了的话, 项目列字段 } from "@/lib/enterprise/field-perm";
 import { 项目级别和地址改成, 项目成交钱改成, 读产品需求, type 项目级别和地址, type 项目成交钱 } from "./profile-rules";
-import { 项目新字段改成, 备货单号改成, 运输中要单号, type 项目新字段, type 备货单号 } from "./proj-fields";
+import { 读状态选项 } from "@/lib/enterprise/status-dict-read";
+import { 状态可存 } from "@/lib/enterprise/status-dict";
+import { 备货状态们, 项目新字段改成, 备货单号改成, 运输中要单号, type 项目新字段, type 备货单号 } from "./proj-fields";
 import { 客户状态自动, 跟着项目重算, 项目变了重算, 进出公海重算 } from "@/lib/enterprise/cust-status-auto-db";
 import { 读客户状态, 项目的客户们, 原状态记到出公海痕 } from "@/lib/enterprise/cust-status-undo";
 import { 视图中跳过 } from "@/lib/enterprise/view-as";
@@ -467,7 +471,9 @@ export async function 改节点(
     // 企业版节点必填（D-37）：配了必填的节点，缺着必填谁都不能往前推（客户 11-19 定稿「必须全员统一规则必须填齐」：
     // 原来总管理、销售管理能留空先推，去掉了；首页 AI、看板拖动、项目页都走这里）；填齐了（占位值不算填了）点「完成节点」照样能推（M-节点-05/09）
     // 节点推进管的项目才拦（项目按必填走）：默认全部项目，存量也要补齐（客户 11-19）；设置成只管新建的时，生效时刻之前建的照手动推
-    if (往前 && 项目按必填走(规则, p)) {
+    // 订单阶段且是导入来的项目豁免节点必填（Even E-735 / E-737），只查这一个条件成立的，不给线索 / 商机多查库
+    const 导入的 = 往前 && p.phase === "订单" && 节点推进管(规则, p) && 按必填走(规则, p.node) ? await 是导入项目(tx, p) : false;
+    if (往前 && 项目按必填走(规则, { ...p, 导入的 })) {
       const 数据 = await 读必填数据(tx, p, 规则);
       // 线索核验判有效（lead-verify.ts 带 验证放行 进来）：先推进程、推成了才写判定，这一步的「线索验证结果」按判了有效算
       const 差 = 还差(规则, 选项?.验证放行 ? { ...数据, 线索验证: { verdict: 有效线索判定, finalResult: 有效线索判定, pending: null } } : 数据);
@@ -616,6 +622,7 @@ export async function 删项目(me: 谁, projectId: string): Promise<结果 & { 
       await 放弃没发出的录音(tx, [p.id]);
       // 进了回收站的项目不算进客户状态
       await 跟着项目重算(tx, 状态开, [p.customerId]);
+      await 项目变了(tx, [p.customerId]); // 1213A-B4：项目删了，客户分配方式按剩下的项目重算（剩下没有有值的 = 保持原值）
       // P-删-10：删的时候谁负责（项目公海里的没有），删除入口据此通知负责人
       return { ok: true as const, name: p.name, customerId: p.customerId, ownerId: p.pooledAt ? "" : p.ownerId };
     }).then((r) => { if (r.ok) 忘掉企业版范围(); return r; }); // 组员看得到的客户名单跟着项目算
@@ -790,10 +797,10 @@ export async function 改项目(me: 谁, projectId: string, patch: 编辑项目�
     if (位置 && !位置.ok) return { ok: false as const, error: 位置.error };
     const 钱 = 企业版() ? 项目成交钱改成(patch, p) : null;
     if (钱 && !钱.ok) return { ok: false as const, error: 钱.error };
-    const 新字段 = 企业版() ? 项目新字段改成(patch, p) : null;
+    const 新字段 = 企业版() ? 项目新字段改成(patch, p, patch.contractStatus === undefined ? undefined : 状态可存(await 读状态选项("contractStatus", tx), p.contractStatus)) : null;
     if (新字段 && !新字段.ok) return { ok: false as const, error: 新字段.error };
     // 备货状态、物流单号（迁移 154，客户 11-19）：传了才比，规矩见 proj-fields.ts 备货单号改成
-    const 备货 = 企业版() ? 备货单号改成(patch, p) : null;
+    const 备货 = 企业版() ? 备货单号改成(patch, p, patch.stockStatus === undefined ? undefined : 状态可存(await 读状态选项("stockStatus", tx), p.stockStatus)) : null;
     if (备货 && !备货.ok) return { ok: false as const, error: 备货.error };
     // 业务线（11-02，企业版）：传了才比；三选一，不给清空。改了只换线，不重新自动分配（所在地给的建议由界面提示、人点了才改）
     const 改线 = 企业版() && patch.业务线 !== undefined;
@@ -2312,6 +2319,8 @@ export async function 读必填数据(tx: Prisma.TransactionClient, p: 必填项
     线索验证: 验证 ?? null,
     线索验证必填: 规则 ? 节点必填(规则, 有效线索节点) : [],
     已签收物流们: 签收.名们,
+    // 4.1：备货状态可加项。库里存的值不在原来三项里才读字典（平时零查询），「选了任一项就算」认字典里有的值
+    ...(p.stockStatus && !(备货状态们 as readonly string[]).includes(p.stockStatus) ? { 备货状态值们: (await 读状态选项("stockStatus", tx)).map((o) => o.值) } : {}),
   };
 }
 

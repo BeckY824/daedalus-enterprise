@@ -20,6 +20,7 @@ import { 默认币种 } from "../currency";
 import { 新项目起点 } from "./first-node-db";
 import { 项目名上限, type 规整好的沟通 } from "./wizard";
 import { 新项目默认值 } from "./proj-fields";
+import { 项目变了 } from "@/lib/enterprise/assign-write";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 清历史隐藏标记 } from "@/lib/enterprise/history-hide";
 import { 记重复标记 } from "@/lib/enterprise/meaningless-dup";
@@ -47,6 +48,7 @@ export async function 线索建项目(
     },
   });
   await tx.projectNodeLog.create({ data: { projectId: 项目.id, userId: a.记录人Id ?? a.creatorId, toPhase: 落.phase, toNode: 落.node } });
+  await 项目变了(tx as Prisma.TransactionClient, [a.customerId]); // 1213A-B4：客户分配方式跟项目走
   if (!a.跟进) return 项目.id;
   const 跟进 = await tx.followUp.create({
     data: {

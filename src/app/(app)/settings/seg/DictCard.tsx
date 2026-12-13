@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Button, Card, Input, Space, Tag } from "antd";
+import { Button, Card, Input, Space, Tag, Tooltip } from "antd";
 import InlineConfirm from "@/components/InlineConfirm";
 import { 字典项, 结果 } from "./project-shared";
 
@@ -54,11 +54,12 @@ export default function DictCard({
             <>
               <span style={{ flex: "1 1 auto", minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", color: r.active ? undefined : "var(--text-muted)" }} title={r.name}>{r.name}</span>
               {!r.active && <Tag>已停用</Tag>}
+              {r.系统用 && <Tooltip title={`系统用：${r.系统用}。只能改显示名，不能停用`}><Tag tabIndex={0}>系统用</Tag></Tooltip>}
               {r.用的人 > 0 && <span style={{ color: "var(--text-muted)", fontSize: 12, flex: "0 0 auto" }}>{r.用的人} {用的说法}</span>}
               {!挡 && (
                 <>
                   <Button data-set-id="project.act.projectsettingstab4" size="small" type="text" disabled={忙(r.id)} onClick={() => set改名中({ id: r.id, name: r.name })}>改名</Button>
-                  {r.active ? (
+                  {r.系统用 ? null : r.active ? (
                     // 字典停用（原型 st.dict，P-界面-40 原地确认）：按钮自己变成问句，一行后果
                     <InlineConfirm 问={停用说明} 是="停用" 中性 做={async () => ({ ok: await 跑(r.id, () => 改(r.id, { active: false }), "已停用") })}>
                       <Button size="small" type="text" disabled={忙(r.id)}>停用</Button>

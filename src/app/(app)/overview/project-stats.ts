@@ -19,6 +19,7 @@ import { 线索流失细分详, 细分候选行 } from "@/lib/enterprise/lost-sp
 import { 重复线索名们 } from "@/lib/enterprise/cust-status-auto-db";
 import { 隐藏潜客培育开着 } from "@/lib/project/first-node-db";
 import { 在跟口径, 统计起算条件 } from "@/lib/enterprise/stats-start";
+import { 统计按未收窄范围算 } from "@/lib/enterprise/coach-scope-stats";
 
 /**
  * 企业版只用项目时「数据」页的数（10-26 用户：「「数据」页改成按项目统计」，线索 / 商机 / 订单是项目的三大阶段）。
@@ -230,7 +231,8 @@ function 后售分组(行们: readonly 后售行[], 开: boolean) {
  * 有结局的另数一组给线索瀑布；本套位置（旧名对新名）对分组的键做，口径和逐个数一样。
  * 线索流失拆项目合并 / 重复线索 / 判无效（P-界面-66）：只把 细分候选行 筛出的那些读回来判（流失去向们），从结了那组里同键减掉、另成一行，不逐个读全部线索流失
  */
-export async function 项目现在(本位币: string, 只看?: 只看谁, 批次?: 批次筛 | null, 看的人?: { id: string }): Promise<项目现在> {
+export const 项目现在 = (...a: Parameters<typeof 项目现在内>): ReturnType<typeof 项目现在内> => 统计按未收窄范围算(() => 项目现在内(...a));
+async function 项目现在内(本位币: string, 只看?: 只看谁, 批次?: 批次筛 | null, 看的人?: { id: string }): Promise<项目现在> {
   const 开 = 结算开着(); // 金额第一刀：关着一切照旧
   const 字典 = 字典of(企业版());
   const 隐藏培育 = await 隐藏潜客培育开着();
@@ -476,7 +478,8 @@ export function 加总一段(
  * 批次（11-19，import-batch.ts）：只看 / 排掉某一批，新建、转商机 / 转订单、结局都只数这些项目；补建的照旧不进新建（选只看补建批次 = 0）
  * 后售培育（11-25，P-界面-65）：只有线索瀑布拆一行（后售那片，同 项目现在）；新建、走势、按人、漏斗不拆
  */
-export async function 项目一段(from: Date, to: Date, 粒: 粒度, 本位币: string, 只看?: 只看谁, 批次?: 批次筛 | null, 看的人?: { id: string }): Promise<项目一段> {
+export const 项目一段 = (...a: Parameters<typeof 项目一段内>): ReturnType<typeof 项目一段内> => 统计按未收窄范围算(() => 项目一段内(...a));
+async function 项目一段内(from: Date, to: Date, 粒: 粒度, 本位币: string, 只看?: 只看谁, 批次?: 批次筛 | null, 看的人?: { id: string }): Promise<项目一段> {
   const 开 = 结算开着(); // 金额第一刀：关着一切照旧
   const 字典 = 字典of(企业版());
   const 隐藏培育 = await 隐藏潜客培育开着();

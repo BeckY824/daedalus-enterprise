@@ -10,7 +10,8 @@ import { 只读客户 } from "@/lib/team-scope";
 import type { SessionUser } from "@/lib/auth";
 import { 项目收藏了吗 } from "@/lib/favorites";
 import { 回收认的最近跟进, 能管项目, 能改项目下一步时间, 能加组员, 能改组员, 能申请入组, 入组申请状态, 申请已过期, 能放回公海, 能改节点, 上级只推, 往前推不给, 直属才推, 角色字典, 异常类别字典, 能进公海的阶段, 看得到的客户, 露客户, 读必填数据, 自动推得到, 超时成员线, 超时线 } from "@/lib/project/db";
-import { 项目按必填走, 节点推进管, 节点必填, 还差, 有效沟通还差, 必填叫法, 项目来源有值, 所属联系人缺联系方式, type 必填数据 } from "@/lib/project/required";
+import { 项目按必填走, 按必填走, 豁免节点必填, 节点推进管, 节点必填, 还差, 有效沟通还差, 必填叫法, 项目来源有值, 所属联系人缺联系方式, type 必填数据 } from "@/lib/project/required";
+import { 是导入项目 } from "@/lib/project/imported-db";
 import { 负责人候选 } from "@/lib/owners";
 import { 对象的线, 只留同线 } from "@/lib/enterprise/owner-same-line-core";
 import { 企业版 } from "@/lib/enterprise/switch";
@@ -72,7 +73,7 @@ import { 项目画像项, 其他项, 字典定义 } from "@/lib/enterprise/dict-
 import { 读产品需求 } from "@/lib/project/profile-rules";
 import { 项目关联们 } from "@/lib/project/relate";
 import { 字段权限of } from "@/lib/enterprise/field-perm";
-import { 合同状态显示, 备货状态显示 } from "@/lib/project/proj-fields";
+import { 状态选项们, 状态下拉 } from "@/lib/enterprise/status-dict";
 import type { 项目画像 } from "./ProjectExtras";
 import { 取项目补画像记录们 } from "@/lib/project/profile-receipts";
 import type { 项目详情, 项目卡点, 放回方式, 项目详情Props } from "./ProjectDetail";
@@ -201,6 +202,15 @@ async function 字典格(种类: "projTag" | "projLogistics", v: string | null):
  * 交付卡、完成节点框的备货 / 物流三格。已签收（客户 11-19 定稿：物流要选到「已签收」才算）：算数的名字（字典那一项现在的名字 + 改名前的默认名）、
  * 现在叫什么（提示里写）；那一项停用了、项目上又没存着 = 下拉里选不到，完成节点框提示管理员去启用
  */
+/** 4.1：备货状态 = 字典里认得的值（原来三项或后加的）；下拉 = 启用着的 + 现值。没动过字典时和原来三项逐字一样 */
+async function 备货状态格(存: string | null) {
+  const 选项 = 状态选项们("stockStatus", await 页面字典("stockStatus"));
+  return { 备货状态: 存 && 选项.some((o) => o.值 === 存) ? 存 : null, 备货选项: 状态下拉(选项, 存) };
+}
+async function 合同状态格(存: string | null) {
+  const 选项 = 状态选项们("contractStatus", await 页面字典("contractStatus"));
+  return { contractStatus: 存 && 选项.some((o) => o.值 === 存) ? 存 : null, 合同选项: 状态下拉(选项, 存) };
+}
 async function 备货物流格(p: { stockStatus: string | null; logisticsStatus: string | null; trackingNo: string | null }) {
   // 物流状态的选项和「已签收」认法用同一份行（页面字典，和客户页项目区预读的是一份）：不另查一句（客户详情查询条数上限）
   const 行们 = 企业版() ? await 页面字典("projLogistics") : [];
@@ -209,7 +219,7 @@ async function 备货物流格(p: { stockStatus: string | null; logisticsStatus:
   const v = p.logisticsStatus;
   const 物流状态 = { 值: v, 选项: 有值(v) && !启用.includes(v) ? [...启用, v] : 启用 };
   return {
-    备货状态: 备货状态显示(p.stockStatus), 物流状态, 物流单号: p.trackingNo,
+    ...(await 备货状态格(p.stockStatus)), 物流状态, 物流单号: p.trackingNo,
     已签收: { 名们: 签收.名们, 现名: 签收.现名, 能选: 物流状态.选项.some((x) => 签收.名们.includes(x)) },
     // 算「运输中」的名字（db.ts 改项目：运输中时物流单号必填）：交付卡就地改、完成节点框提前知道要单号，不先发一次被拒
     运输中: 运输中认法(行们).名们,
@@ -217,7 +227,7 @@ async function 备货物流格(p: { stockStatus: string | null; logisticsStatus:
 }
 
 /** 项目详情这一屏读的字典（回收 / 无效原因、项目画像各项、关联的身份 / 角色 / 立场）：客户页项目区和项目页开头一起预读，合成两句 */
-export const 项目详情字典们: readonly 字典种类[] = ["recycle", "invalid", ...项目画像项.map((x) => x.种类), "projTag", "projLogistics", "projCustRole", "projContactRole", "projStance"];
+export const 项目详情字典们: readonly 字典种类[] = ["recycle", "invalid", ...项目画像项.map((x) => x.种类), "projTag", "projLogistics", "contractStatus", "stockStatus", "projCustRole", "projContactRole", "projStance"];
 
 /** 节点变更（logs）最多取几条：页面上的历史只摆最近这些 */
 const 留痕取几条 = 200;
@@ -371,7 +381,10 @@ export async function 读项目详情(me: SessionUser, id: string, 选项?: { �
   // 读必填数据 只读一遍：必填差、存一下就推、有效沟通差共用；已签收认法用页面字典那一份（备货物流格 同一份行），不另查一句（客户详情查询条数上限）
   let 必填数据读: Promise<必填数据> | null = null;
   const 必填数据 = () => (必填数据读 ??= (async () => 读必填数据(prisma, 必填用行, 规则, 企业 ? 已签收认法(await 页面字典("projLogistics")) : undefined))());
-  const 必填差 = !公海 && !创建只读 && 项目按必填走(规则, p) ? 还差(规则, await 必填数据()) : null;
+  // 导入的：前置条件和 db.ts 改节点 / actions.ts 看板预检同一个（公海、节点推进不管、节点没配必填的不查库）
+  const 导入的 = 企业 && !公海 && !创建只读 && p.phase === "订单" && 节点推进管(规则, p) && 按必填走(规则, p.node) ? await 是导入项目(prisma, p) : false;
+  const 必填差 = !公海 && !创建只读 && 项目按必填走(规则, { ...p, 导入的 }) ? 还差(规则, await 必填数据()) : null;
+  const 导入订单豁免 = !p.result && 豁免节点必填({ phase: p.phase, 导入的 });
   // 「仅上级推」下上级手动推到一个已经齐了的节点会停在那（一次只推一格，客户 11-19 定稿）：负责人存一下就会自动推一格，项目页说一句。
   // 只在这个情况出：仅上级推、齐了、看的人能改字段、存一下真推得动（和 按必填推进 同一个判断）
   const 存一下就推 = !!必填差 && !必填差.length && !负责人可推(规则) && 能改 && !!(await 自动推得到(prisma, 规则, me, p, 必填数据));
@@ -465,7 +478,7 @@ export async function 读项目详情(me: SessionUser, id: string, 选项?: { �
     项目新字段: {
       ...(权限?.("痛点标注") !== "藏" ? { painPoints: p.painPoints } : {}),
       // 创建人只读视图（E-846）：合同状态不给（和金额、合同、定金一样不出；给了界面会写「—」，被读成没合同）
-      ...(权限?.("合同状态") !== "藏" && !创建只读 ? { contractStatus: 合同状态显示(p.contractStatus) } : {}),
+      ...(权限?.("合同状态") !== "藏" && !创建只读 ? await 合同状态格(p.contractStatus) : {}),
     },
     // 卡片就地改（11-02）：不是「改」的这几项不摆入口；服务端 改项目 同一张字段权限表照旧拦
     只能看字段: (["商机金额", "预计签约", "痛点标注", "合同状态"] as const).filter((名) => 权限?.(名) !== "改" && !(创建只读 && 名 === "合同状态")),
@@ -577,7 +590,7 @@ export async function 读项目详情(me: SessionUser, id: string, 选项?: { �
     // 指定分配时间（PR3）：还没到点的定时，详情上写时间和分给谁；录入人、能分配的人能改 / 取消 / 改成现在分配
     ...(企业 && p.scheduledAssignAt && p.awaitAssignAt && !p.pooledAt ? { 定时分配: {
       时间: 时刻转北京墙钟(p.scheduledAssignAt)!, 给谁: p.scheduledAssignTo ? 叫(p.scheduledAssignTo) ?? "已不在的成员" : null, 能动: !!org && 能动定时(me, p, org),
-    } } : {}), 要下一步, 能记沟通, ...(能记售后回访 ? { 能记售后回访: true } : {}), ...(能排下次回访 ? { 能排下次回访: true } : {}), 组员记沟通: 能记沟通 && !能改, 可改沟通, 可删沟通, ...(本人候选.size ? { 服务器现在: 现在.toISOString() } : {}), 必填, 不给推, 不给推谁能推, 交付只在尾款, 能改节点: 节点能改, ...(企业 && p.customer.pool ? { 客户在公海: true } : {}), 能转让: 能转,
+    } } : {}), 要下一步, 能记沟通, ...(能记售后回访 ? { 能记售后回访: true } : {}), ...(能排下次回访 ? { 能排下次回访: true } : {}), 组员记沟通: 能记沟通 && !能改, 可改沟通, 可删沟通, ...(本人候选.size ? { 服务器现在: 现在.toISOString() } : {}), 必填, ...(导入订单豁免 ? { 导入订单豁免: true as const } : {}), 不给推, 不给推谁能推, 交付只在尾款, 能改节点: 节点能改, ...(企业 && p.customer.pool ? { 客户在公海: true } : {}), 能转让: 能转,
     // 转给谁以后自己还看得到（11-03 A5-3）：总管理、上级转给下属照样能看，提示不说「看不到」，转完也不跳回列表。
     // 按转完的样子算：转让走 换负责人，同时清待分配（owner-write.ts）——不清的话本线管理靠「待分配放开」看得到，会误算成转给圈外的人也还能看（#392 审查）
     ...(企业版() && 能转 && org && 原负责人在市场手里(org, p.ownerId) ? { 原是市场成员: true } : {}),

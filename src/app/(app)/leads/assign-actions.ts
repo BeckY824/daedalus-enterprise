@@ -7,6 +7,7 @@
  * 规则判断（谁能分、能分给谁、算不算数）都在 lib/enterprise/lead-assign.ts 的纯函数里，这里读库、写库、留痕。
  */
 import { 同线可选人, 各对象的线 } from "@/lib/enterprise/owner-same-line-pick";
+import { 项目变了 } from "@/lib/enterprise/assign-write";
 import { 项目分配跨线问题, 自动候选只留同线, 客户跨线问题, 项目目标线, 项目线是推的, 标签冲突话 } from "@/lib/enterprise/owner-same-line";
 import { 标签相反话, 只留同线, 换成本人话 } from "@/lib/enterprise/owner-same-line-core";
 import { 待认领提醒开着, 写待认领提醒开关 } from "@/lib/enterprise/pending-claim-remind";
@@ -410,6 +411,7 @@ async function 分项目给(
       data: { ...换负责人(input.toUserId), pooledAt: null, ...(改方式 ? { assignMode: input.way } : {}), ...(改线 ? { bizLine: 改线 } : {}) },
     });
     if (改.count !== 1) return 已被分配;
+    if (改方式) await 项目变了(tx, [p.customerId]); // 1213A-B4：暂不分配分出去，客户这格跟项目变（E-1236 三）
     // 从线索公海里分出来 = 又在推：客户状态按在推项目优先重算（cust-status-auto-db.ts 进出公海重算）；不在公海的分配不动阶段 / 结局，不用算
     if (p.pooledAt) await 进出公海重算(tx, [p.customerId]);
     // 市场转客户要在动待办之前判（上面判好了）：这条路径上传来的勾不算数；

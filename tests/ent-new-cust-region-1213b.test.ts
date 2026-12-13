@@ -137,10 +137,11 @@ describe("R1 另核：转让框 / 公海分配 / 批量分配取默认方向（�
     expect(分.ok, 分.ok ? "" : (分 as { error: string }).error).toBe(true);
     const 后 = await 培育of(r.customerId);
     expect([后.ownerId, 后.bizLine]).toEqual([丙, "外贸"]);
+    expect([后.assignMode, 后.customer.assignWay]).toEqual(["自动分配", "自动分配"]); // 1213A-B4：客户这格跟着项目
     if (!分.ok) return;
     const 撤 = await 撤销自动分配(q.id, (分 as { 还原?: unknown }).还原);
     expect(撤.ok, 撤.ok ? "" : 撤.error).toBe(true);
     const 回 = await 培育of(r.customerId);
-    expect([回.ownerId, 回.bizLine, 回.assignMode]).toEqual([内市场, "内贸", "暂不分配"]);
+    expect([回.ownerId, 回.bizLine, 回.assignMode, 回.customer.assignWay]).toEqual([内市场, "内贸", "暂不分配", "暂不分配"]);
   });
 });

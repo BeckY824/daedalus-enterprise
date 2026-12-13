@@ -1,6 +1,6 @@
 /** 企业版选项字典有哪几类、默认选项（纯数据，设置页客户端组件也 import）。读写库在 dict.ts */
 import { 空值符 } from "@/lib/empty-value";
-export const 字典种类们 = ["assign", "recycle", "invalid", "transfer", "verify", "custStatus", "projTag", "channelAttr", "contactKind", "projBudget", "projPrice", "projDecision", "projDemand", "projProduct", "custType", "projCustRole", "projContactRole", "projStance", "followMethod", "projCycle", "projFit", "projValue", "projReach", "projRival", "projDeploy", "projSite", "contactTitle", "custAttr", "followInitiator", "channelStrategy", "projLogistics"] as const;
+export const 字典种类们 = ["assign", "recycle", "invalid", "transfer", "verify", "custStatus", "projTag", "channelAttr", "contactKind", "projBudget", "projPrice", "projDecision", "projDemand", "projProduct", "custType", "projCustRole", "projContactRole", "projStance", "followMethod", "projCycle", "projFit", "projValue", "projReach", "projRival", "projDeploy", "projSite", "contactTitle", "custAttr", "followInitiator", "channelStrategy", "projLogistics", "contractStatus", "stockStatus"] as const;
 export type 字典种类 = (typeof 字典种类们)[number];
 
 /**
@@ -177,6 +177,13 @@ export const 字典定义: Record<字典种类, { 名: string; 说明: string; �
     客户只说加这个字段、没给取值：先按常见的三步给默认，设置里可改名、加项、停用
   */
   projLogistics: { 名: "物流状态", 说明: "项目的货走到哪一步了。", 默认: ["待发货", "运输中", "已签收"] },
+  /*
+    合同状态、备货状态（12-13，4.1）：原来写死在 proj-fields.ts，现在接进字典，种子 = 原来的值、原来的顺序。
+    存在 Project.contractStatus / stockStatus 的是「值」：默认项的值永远是下面这几个默认名（改名只改显示名，老数据照认），
+    自己加的项值 = 它的名字。哪些项有逻辑跟着走（系统用，不能停用）见 status-dict.ts 的 系统用项
+  */
+  contractStatus: { 名: "合同状态", 说明: "项目合同走到哪一步。", 默认: ["起草中", "待对方确认", "待我方确认", "对方修改中", "我方修改中", "已生效", "已终止"] },
+  stockStatus: { 名: "备货状态", 说明: "订单阶段生产备货走到哪一步。", 默认: ["未生产", "生产中", "已备货"] },
   /*
     项目画像又加七项（10-31）：都单选、可不填，存在 Project 的七列上（迁移 102），和前五项一样存选项名。
     取值从「差」排到「好」；不带「其他」，选项不够就在设置里加。

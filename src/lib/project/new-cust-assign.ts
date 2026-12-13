@@ -29,6 +29,7 @@ import type { 线 } from "@/lib/enterprise/lead-assign";
 import { 指定问题 } from "@/lib/enterprise/assign-eta";
 import { 算市场转客户, 转客户给销售 } from "@/lib/enterprise/market-transfer";
 import { 持有上限起点, 写前核上限 } from "./db";
+import { 项目变了 } from "@/lib/enterprise/assign-write";
 import type { 组织规则 } from "./org-rules";
 import { 定分配方式, 建好再分, type 定好的分配 } from "./after-create-assign";
 
@@ -104,6 +105,7 @@ export async function 落新客户分配(
   const 记线 = a.分配.i !== 1 ? null : a.按区域 ? 方向 : 是项目线(x.客户线) ? x.客户线 : null;
   const 手选 = a.分配.i === 1 && a.按区域 ? 方向 : null;
   await tx.project.update({ where: { id: x.projectId }, data: { assignMode: a.分配.名, ...(记线 ? { bizLine: 记线 } : {}), ...(手选 ? { assignDir: 手选 } : {}) } });
+  await 项目变了(tx, [x.customerId]); // 1213A-B4：项目分配方式写好了，客户这格跟着推
   if (!a.转客户) return;
   await 写前核上限(tx, x.规则 ? await 持有上限起点(tx, x.规则, a.负责人) : null, 1, "分配", 新客户超上限尾);
   // 转走后这位客户我就看不到了：放开范围（同建档向导、客户页新建项目）
