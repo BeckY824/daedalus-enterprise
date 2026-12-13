@@ -245,6 +245,29 @@ export function 看得到下属的(org: 组织, 我: string, ownerId: string): b
   return (下级.实线.has(ownerId) && 业务线放行(org, 我, { ownerId })) || 下级.经虚线.has(ownerId);
 }
 
+/**
+ * 「看」那一侧的全部下级（E-1228 / E-1226 第二步）：实线下属（业务线对得上）+ 经虚线到的人（不按业务线滤），不含自己。
+ * 和 看得到下属的 是同一个判断（那个只问一个人，这个给整份名单）；市场管理那一圈、渠道看板的创建人都用它，不另算一份。只管看，改 / 转让 / 审批不用它
+ */
+export function 看得到的全部下级(org: 组织, 我: string): Set<string> {
+  const 下级 = 全部下级(org, 我);
+  const 出 = new Set<string>(下级.经虚线);
+  for (const x of 下级.实线) if (业务线放行(org, 我, { ownerId: x })) 出.add(x);
+  出.delete(我);
+  return 出;
+}
+
+/**
+ * 市场管理看的下级（E-1226 第二步，市场管理那一圈并入「逐级、含虚线」）：看得到的全部下级 ∪ 直属一级。
+ * 并入直属一级是为不收窄原来的「直属下级建的项目都看得到、不分业务线」（11-05 客户定）；虚线下属及混合链不按业务线滤
+ */
+export function 市场管理看的下级(org: 组织, 我: string): Set<string> {
+  const 出 = 看得到的全部下级(org, 我);
+  for (const x of 实线下属(org, 我, 1)) 出.add(x);
+  出.delete(我);
+  return 出;
+}
+
 /** 看：项目详情、列表里露不露 */
 export function 能看项目(me: 谁, p: 权限项目, org: 组织 | null): boolean {
   if (老()) return 老管(me) || me.id === p.ownerId || !!p.pooledAt;
@@ -281,8 +304,8 @@ function 能看项目原路径(me: 谁, p: 权限项目, org: 组织 | null): bo
     // 设线的兼管理员（P-角色-02）：本线之外不截住，往下判待分配放开、下属的（同销售管理）；单身份管理员照旧只看本线
     if (!是兼管理员(me, org)) return false;
   }
-  // 市场管理：直属下级建的项目（线索）不管什么状态都看得到（11-05 客户定；列表同 team-scope 的 市场全看）
-  if (p.creatorId && 有(org, me.id, ["marketing_mgr"]) && 实线下属(org, me.id, 1).has(p.creatorId)) return true;
+  // 市场管理：下级（逐级、含虚线，E-1226 第二步；原来只直属一级）建的项目（线索）不管什么状态都看得到（11-05 客户定；列表同 team-scope 的 市场全看）
+  if (p.creatorId && 有(org, me.id, ["marketing_mgr"]) && 市场管理看的下级(org, me.id).has(p.creatorId)) return true;
   // 还在待分配的新线索对本线销售管理、条线总管理放开看（P-转-42，用户 11-21 定）：只看和分配，改、推进、删、转让照旧按负责人判（能编辑项目 等不放）。
   // 「线索分配」开关关着不放（org.线索分配开着，和 visibility.ts 数据层同一个 Setting、同一个认法）：「按组织看客户」关着时数据层不限定，详情只靠这里挡
   if (本线放开看得到(org, me.id, p)) return true;
