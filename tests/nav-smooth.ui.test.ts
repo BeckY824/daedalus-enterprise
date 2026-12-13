@@ -92,14 +92,15 @@ const 点去后最亮 = (page: Page, 毫秒: number) => page.evaluate(async (毫
   return 最亮;
 }, 毫秒);
 
-it("router.push 等新页：150ms 内看不见等待条，慢了才淡出来，新页到了就撤", async () => {
+it("router.push 等新页：60ms 内看不见等待条，慢了才淡出来，新页到了就撤", async () => {
   const { page, errors, close } = await 打开();
   expect(await 条透明度(page)).toBeNull();
-  // 点下后 140ms 内（页面里的时间）每一帧都看不见条；条已经挂上了（在等），只是还没淡出来
-  expect(await 点去后最亮(page, 140), "快的跳转不该看见条").toBeLessThan(0.05);
+  // 点下后 50ms 内（页面里的时间）每一帧都看不见条；条已经挂上了（在等），只是还没淡出来
+  expect(await 点去后最亮(page, 50), "快的跳转不该看见条").toBeLessThan(0.05);
   expect(await page.evaluate(() => (window as unknown as { __去: string }).__去)).toBe("/customers/b");
   expect(await page.locator(".nav-prog").count(), "点了就在等，只是看不见").toBe(1);
-  // 慢了才淡出来（150ms 延迟 + --t 淡入）
+  // 慢了才淡出来（60ms 延迟 + --t 淡入）
+  expect(await page.locator(".nav-prog").evaluate((e) => getComputedStyle(e).animationDelay), "条约 60ms 后出现").toBe("0.06s");
   await expect.poll(() => 条透明度(page), 等).toBeGreaterThan(0.9);
   const 框 = await page.locator(".nav-prog").boundingBox();
   expect(框).toMatchObject({ x: 0, y: 0, width: 1280, height: 2 });
@@ -235,4 +236,34 @@ it("冷切到首页（开着 AI）：中栏先摆一栏同宽的空骨架，正�
     }
     await close();
   }
+});
+
+const 正文透明度 = (page: Page) => page.evaluate(() => Number(getComputedStyle(document.querySelector(".page-fade")!).opacity));
+
+it("等久了旧正文轻微变淡（约 250ms 后、不低于 0.6），点了就快回来的不淡，新页到了恢复", async () => {
+  const { page, errors, close } = await 打开();
+  expect(await 正文透明度(page)).toBe(1);
+  // 点下后 200ms 内（页面里的时间）正文一直是 1：快的跳转不闪
+  const 最淡 = await page.evaluate(async () => {
+    (document.getElementById("go") as HTMLButtonElement).click();
+    const 起 = performance.now(); let m = 1;
+    await new Promise<void>((r) => { const f = () => { if (performance.now() - 起 >= 200) return r(); m = Math.min(m, Number(getComputedStyle(document.querySelector(".page-fade")!).opacity)); requestAnimationFrame(f); }; requestAnimationFrame(f); });
+    return m;
+  });
+  expect(最淡, "250ms 之前不动").toBe(1);
+  await expect.poll(() => 正文透明度(page), 等).toBeLessThan(1);
+  await expect.poll(() => 正文透明度(page), 等).toBeGreaterThanOrEqual(0.6);
+  await page.evaluate(() => (window as unknown as { __放: () => void }).__放());
+  await expect.poll(() => 正文透明度(page), 等).toBe(1);
+  expect(errors).toEqual([]);
+  await close();
+});
+
+it("减弱动态：等多久旧正文都不变淡", async () => {
+  const { page, close } = await 打开({ reducedMotion: "reduce" });
+  await page.click("#go");
+  await expect.poll(() => 条透明度(page), 等).toBeGreaterThan(0.9);
+  await page.waitForTimeout(600);
+  expect(await 正文透明度(page)).toBe(1);
+  await close();
 });
