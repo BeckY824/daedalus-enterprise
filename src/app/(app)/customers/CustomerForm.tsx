@@ -329,6 +329,7 @@ function CustomerFormInner({
   const 挂靠条 = useScrollErr<HTMLDivElement>(撞挂靠?.撞号id ?? 撞挂靠);
   const 成话条 = useScrollErr<HTMLDivElement>(成话?.错 ? 成话.话 : null);
   function 关或收尾() {
+    set还差(0); // 关框就收掉小签，下次打开不带着上回的数
     if (存上了.current) { 存上了.current = false; onClose(true); }
     else 守.要关();
   }
@@ -337,7 +338,6 @@ function CustomerFormInner({
    * 框身滚到第一处缺的格子居中、焦点也跳过去（1213A-small4）。填好一格小签数跟着减，全填好 / 关框 = 收掉
    */
   const [还差, set还差] = useState(0);
-  useEffect(() => { if (!open) set还差(0); }, [open]);
   const 没过的们 = (e: unknown): { name: (string | number)[] }[] => (isFormValidationError(e) ? (e as { errorFields: { name: (string | number)[] }[] }).errorFields : []);
   async function onOk(): Promise<{ ok: boolean; error?: string }> {
     // 校验没过 antd 自己把错标在格子下面；键上再说一句，底栏小签说还差几项，滚 + 聚焦到第一处

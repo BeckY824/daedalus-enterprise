@@ -24,7 +24,7 @@ describe("件3 客户编辑框保存没过：缺什么小签 + 定位", () => {
   it("填好一格数跟着减；通过校验 / 关框收掉", () => {
     expect(cf).toContain("onFieldsChange={() => { if (还差 > 0) set还差(form.getFieldsError().filter((f) => f.errors.length > 0).length); }}");
     expect(cf).toContain("set还差(0);");
-    expect(cf).toContain("if (!open) set还差(0)");
+    expect(cf).toContain("set还差(0); // 关框就收掉小签");
   });
   it("不新造：没有新的 CSS 类、没有新 hook 文件", () => {
     expect(cf).not.toMatch(/className="[^"]*cf-miss/);
