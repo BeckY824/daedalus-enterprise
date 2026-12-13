@@ -45,7 +45,7 @@ import { 来源名, type 来源, type 实体, type 映射, type 待写 } from ".
 import { 读项目, 建项目, 改项目, 订单金额锁住, 是项目, 无主入池理由, 无主项目进公海 } from "./project-target";
 import { 规, 写不进, type 值表, type 标量 } from "./values";
 import { 要挂项目的类型 } from "@/lib/project/follow-needs-project-text";
-import { 无负责人占位邮箱 } from "../pool";
+import { 无负责人占位邮箱, 是历史创建人账号 } from "../pool";
 import { 无负责人占位Id } from "../no-owner-db";
 import { 同号标题, 同号只记备注 } from "../enterprise/same-number-collab";
 import { 公海无负责人 } from "../project/pool-owner";
@@ -1030,7 +1030,9 @@ async function 线索落项目(tx: Tx, 现: 现场, w: 待写, leadId: string, v
   }
   // 拆分项目的创建人（E-1107 第 18 题、E-1111 第 7 题）：一条线索拆成客户 + 项目，项目创建人取拆出（或连上）那位客户的创建人（CustomerCreator）；
   // 客户没记创建人（导入的客户不写这一行）才照旧记负责人 / 导入的人。只管以后新导的，存量改写另走（T-0302）
-  const 客户创建人 = (await tx.customerCreator.findUnique({ where: { customerId }, select: { userId: true } }))?.userId ?? null;
+  // E-1194：客户创建人是历史创建人账号（原表标离职、只用来显示姓名的停用账号）时不拿来当项目创建人，照旧记负责人 / 导入的人
+  const 创建行 = (await tx.customerCreator.findUnique({ where: { customerId }, select: { userId: true } }))?.userId ?? null;
+  const 客户创建人 = 创建行 && !是历史创建人账号((await tx.user.findUnique({ where: { id: 创建行 }, select: { email: true } }))?.email) ? 创建行 : null;
   const 项目Id = await 线索建项目(tx, { 线索名: String(v.name), leadId, customerId, ownerId: 负责人 ?? 公海无负责人, creatorId: 客户创建人 ?? 负责人 ?? 现.操作人, 记录人Id: 负责人 ?? 现.操作人, 联系人Id, 分配方式: 导入分配方式(w.原始) });
   if (!负责人) await 无主项目进公海(tx, 项目Id, 现.操作人, 现.现在);
   // 导入标记（E-577）：只写 importedAt；importTodo（历史待补 / 待认领）只在一次性回填里定，新导入 / 同步的一律留空

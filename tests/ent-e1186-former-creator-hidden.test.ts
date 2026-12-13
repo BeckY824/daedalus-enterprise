@@ -31,6 +31,7 @@ import { 哈希密码 } from "@/lib/password";
 import { 停用的同事 } from "@/lib/offboard-db";
 import { 读离职交接, 能交接, 待交接人数 } from "@/lib/enterprise/offboard-handover";
 import { 负责人候选 } from "@/lib/owners";
+import { 编译, 校验规格 } from "@/lib/agent/query";
 
 const 老板邮箱 = "boss";
 const 前邮箱 = "former-0123456789ab@placeholder.local";
@@ -76,6 +77,22 @@ describe("成员列表类入口不列它", () => {
     for (const f of ["src/app/(app)/settings/SettingsBody.tsx", "src/lib/agent/find-name.ts", "src/lib/agent/tools.ts"]) {
       expect(readFileSync(f, "utf8"), f).toContain("...非历史创建人账号");
     }
+  });
+  it("首页 AI query_records「同事」表（取行 / 计数 / 带条件）：真查库，不含历史创建人，真离职照旧在", async () => {
+    const 查同事 = async (条件: unknown[] = []) => {
+      const { where } = 编译(校验规格({ 表: "同事", 条件, 取: 50 }));
+      const 行 = await prisma.user.findMany({ where: where as never, select: { id: true, name: true } });
+      const 数 = await prisma.user.count({ where: where as never });
+      return { ids: 行.map((u) => u.id), 数 };
+    };
+    const 全部 = await 查同事();
+    expect(全部.ids).not.toContain(前id);
+    expect(全部.ids).toContain(真离职id);
+    expect(全部.数).toBe(全部.ids.length);
+    const 停用 = await 查同事([{ 字段: "在职", 运算: "等于", 值: false }]);
+    expect(停用.ids).toEqual([真离职id]);
+    // 按名字直接点它（历史创建人叫张三）也查不到
+    expect((await 查同事([{ 字段: "姓名", 运算: "包含", 值: "张三" }])).ids).toEqual([]);
   });
   it("离职交接看板：只列真离职的，不列历史创建人；也不能对它发起交接", async () => {
     const 板 = await 读离职交接(mocks.user as never);

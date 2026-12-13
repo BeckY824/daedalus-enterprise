@@ -13,6 +13,7 @@ import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSy
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
+import { 批量批次, 批量说明 } from "@/lib/enterprise/history-batch";
 
 const ROOT = path.resolve(__dirname, "..");
 const 时钟 = "1800000000000";
@@ -143,6 +144,16 @@ describe("写 → 核 → 撤 → 整表摘要还原", () => {
     expect(数(`SELECT count(*) n FROM CustomerCreator WHERE customerId = 'c8' AND userId = 'ulz'`)).toBe(1); // 原有的不覆盖
     expect(数(`SELECT count(*) n FROM AuditLog WHERE summary LIKE '%E-1194%'`)).toBe(6); // 2 账号 + 4 客户
     expect(existsSync(path.join(回滚, 批次(r.out), "snapshot.json"))).toBe(true);
+    // 回挂日志记 update（不是 create：create 会让首页 AI「我新建的客户」捞出来），客户历史变更里是大白话
+    expect(数(`SELECT count(*) n FROM AuditLog WHERE entity = 'Customer' AND action = 'create'`)).toBe(0);
+    const 日志们 = 查<{ action: string; userId: string; userName: string; summary: string; detail: string }>(`SELECT action, userId, userName, summary, detail FROM AuditLog WHERE entity = 'Customer'`);
+    expect(日志们.length).toBe(4);
+    for (const 日志 of 日志们) {
+      expect(日志.action).toBe("update");
+      expect(批量批次({ userId: 日志.userId, userName: 日志.userName, summary: 日志.summary, detail: 日志.detail }, "操作员")).not.toBeNull();
+      expect(批量说明(日志.summary)).toBe("客户创建人补空（原表创建人列，停用账号）");
+    }
+    expect(JSON.parse(readFileSync(path.join(回滚, 批次(r.out), "summary.json"), "utf8"))).toMatchObject({ 写入总数: 4, 新建账号: 2, 完成: true });
     // 写完再空跑：没有可回挂
     expect(跑([库, "--dry-run", ...必带, "--核准名单", 名单]).out).toContain("可回挂 0");
 
@@ -161,8 +172,11 @@ describe("写 → 核 → 撤 → 整表摘要还原", () => {
     db.exec(`UPDATE CustomerCreator SET userId = 'ulz' WHERE customerId = 'c1'`);
     db.close();
     const 撤 = 跑([库, "--undo", 批次(r.out), "--回滚目录", 回滚, ...必带], true);
+    expect(撤.code).toBe(1); // 有跳过的：退出码非 0，写明剩几条
+    expect(撤.out).toContain("还剩 1 条没撤掉");
     expect(撤.out).toContain("写后被改、跳过 1");
     expect(撤.out).toContain("CustomerCreator 写前 1 行 → 现 2 行，不一致");
+    expect(撤.out).toContain("只提示，不当失败");
     expect(数(`SELECT count(*) n FROM CustomerCreator WHERE customerId = 'c1' AND userId = 'ulz'`)).toBe(1);
   });
 });
@@ -196,5 +210,124 @@ describe("断点续写", () => {
     const 撤 = 跑([库, "--undo", 批!, "--回滚目录", 回滚, ...必带], true);
     expect(撤.out).toContain("整表摘要还原：User 写前 3 行 → 现 3 行，一致");
     expect(撤.out).toContain("整表摘要还原：CustomerCreator 写前 1 行 → 现 1 行，一致");
+  });
+});
+
+describe("审后补的几条（写后核只核本批、续写不先动文件、撤销退出码、建账号中断、写完重算）", () => {
+  const 新客户 = (sql: string) => `INSERT INTO Customer VALUES ('cnew', 99, 99000, NULL, 'ulz'); ${sql}`;
+  const 装 = (sql: string) => { const db = new DatabaseSync(库); db.exec(sql); db.close(); };
+
+  it("写的过程中有人新建客户（带别人的创建人）：整表行数变了只打印，不当失败，退出码 0", () => {
+    装(`CREATE TRIGGER 有人建 AFTER INSERT ON CustomerCreator WHEN NEW.customerId = 'c1' BEGIN ${新客户(`INSERT INTO CustomerCreator VALUES ('cnew', 'ulz', 99000);`)} END;`);
+    const r = 跑(写参(2, 4), true);
+    expect(r.code, r.out).toBe(0);
+    expect(r.out).toContain("CustomerCreator 1 → 6（整表行数只打印，不当失败）");
+    expect(r.out).toContain("对 4、被别人先补 0、不对 0");
+    expect(r.out).not.toContain("写后核不过");
+  });
+  it("写的过程中有人新建了同一位原创建人的客户：写完重算还有可回挂 → 退出码 3，列数", () => {
+    装(`CREATE TRIGGER 有人建 AFTER INSERT ON CustomerCreator WHEN NEW.customerId = 'c1' BEGIN ${新客户(`INSERT INTO EntExternalRef VALUES ('rnew', 'customer', 'cnew', '${raw("赵一(离职)").replace(/'/g, "''")}');`)} END;`);
+    const r = 跑(写参(2, 4), true);
+    expect(r.code, r.out).toBe(3);
+    expect(r.out).toContain("写完重算：还有可回挂 1");
+    expect(r.out).toContain("写后核：User 3 → 5");
+  });
+  it("写的过程中某位客户被别人先补：本批核对单列，写完重算退出码 4；撤销不把它当「写后被改」，退出码 0", () => {
+    装(`CREATE TRIGGER 先补 AFTER INSERT ON CustomerCreator WHEN NEW.customerId = 'c1' BEGIN INSERT INTO CustomerCreator VALUES ('c2', 'ulz', 2000); END;`);
+    const r = 跑(写参(2, 4), true);
+    expect(r.code, r.out).toBe(4);
+    expect(r.out).toContain("对 3、被别人先补 1、不对 0");
+    expect(r.out).toContain("被别人先补而没写 1");
+    const 撤 = 跑([库, "--undo", 批次(r.out), "--回滚目录", 回滚, ...必带], true);
+    expect(撤.code, 撤.out).toBe(0);
+    expect(撤.out).toContain("写的时候已被别人先补");
+    expect(数(`SELECT count(*) n FROM CustomerCreator WHERE customerId = 'c2' AND userId = 'ulz'`)).toBe(1);
+  });
+
+  const 先炸一批 = () => {
+    装(`CREATE TRIGGER 炸 BEFORE INSERT ON CustomerCreator WHEN NEW.customerId = 'c5' BEGIN SELECT RAISE(ABORT, 'boom'); END;`);
+    const 前 = 跑(写参(2, 4, ["--批大小", "2"]), true);
+    expect(前.code).toBe(1);
+    return 前.out.match(/--undo (e1186-[0-9a-z-]+)/)?.[1] as string;
+  };
+  const 回滚文件们 = (批: string) => readdirSync(path.join(回滚, 批));
+
+  it("续写前有人建客户：expect 对不上就停，没提交那批的回滚文件原样不动；别人建的带创建人客户不影响续写", () => {
+    const 批 = 先炸一批();
+    expect(回滚文件们(批)).toContain("b0002.jsonl");
+    装(`DROP TRIGGER 炸; ${新客户(`INSERT INTO EntExternalRef VALUES ('rnew', 'customer', 'cnew', '${raw("赵一(离职)").replace(/'/g, "''")}');`)}`);
+    const 停 = 跑(写参(2, 4, ["--续写", 批, "--批大小", "2"]), true);
+    expect(停.code).toBe(1);
+    expect(停.out).toContain("不一致");
+    expect(回滚文件们(批)).toContain("b0002.jsonl"); // 核没过：不动文件
+    expect(回滚文件们(批).filter((f) => f.includes("作废"))).toEqual([]);
+    // 那位客户其实有别人补了创建人：计划里没有它，续写照常，整表行数多一行不当失败
+    装(`INSERT INTO CustomerCreator VALUES ('cnew', 'ulz', 99000);`);
+    const 续 = 跑(写参(2, 4, ["--续写", 批, "--批大小", "2"]), true);
+    expect(续.code, 续.out).toBe(0);
+    expect(续.out).toContain("CustomerCreator 1 → 6（整表行数只打印，不当失败）");
+    // 作废的回滚文件改名留着（不删）
+    expect(回滚文件们(批).filter((f) => f.startsWith("b0002.jsonl.作废-")).length).toBe(1);
+    expect(回滚文件们(批).filter((f) => /^b\d+\.jsonl$/.test(f)).length).toBe(2);
+  });
+  it("续写指错库：快照里的库标识对不上就停，一行不写、文件不动", () => {
+    const 批 = 先炸一批();
+    const 另 = path.join(目录, `other-${序}.db`);
+    装(`DROP TRIGGER 炸; VACUUM INTO '${另}'`);
+    const db = new DatabaseSync(另);
+    db.exec(`PRAGMA foreign_keys = OFF; UPDATE "User" SET id = 'ulz9' WHERE id = 'ulz'`);
+    db.close();
+    const 参 = 写参(2, 4, ["--续写", 批, "--批大小", "2"]);
+    参[0] = 另;
+    const 前 = 摘(另);
+    const r = 跑(参, true);
+    expect(r.code).toBe(1);
+    expect(r.out).toContain("库标识");
+    expect(摘(另)).toBe(前);
+    expect(回滚文件们(批).filter((f) => f.includes("作废"))).toEqual([]);
+    // 撤销也一样
+    const 撤 = 跑([另, "--undo", 批, "--回滚目录", 回滚, ...必带], true);
+    expect(撤.code).toBe(1);
+    expect(撤.out).toContain("库标识");
+  });
+  it("回滚文件缺失：撤销退出码非 0，写明批号不连续、少几条、还剩几条", () => {
+    const r = 跑(写参(2, 4, ["--批大小", "2"]), true);
+    expect(r.code, r.out).toBe(0);
+    rmSync(path.join(回滚, 批次(r.out), "b0001.jsonl"));
+    const 撤 = 跑([库, "--undo", 批次(r.out), "--回滚目录", 回滚, ...必带], true);
+    expect(撤.code).toBe(1);
+    expect(撤.out).toContain("批号不连续，缺 b0001");
+    expect(撤.out).toContain("比写入总数 4 少 2 条");
+    expect(撤.out).toContain("还剩 2 条没撤掉");
+  });
+  it("回滚文件全没了（只剩快照和 summary）：条数少于写入总数，退出码非 0", () => {
+    const r = 跑(写参(2, 4, ["--批大小", "2"]), true);
+    expect(r.code, r.out).toBe(0);
+    for (const f of 回滚文件们(批次(r.out)).filter((x) => /^b\d+\.jsonl$/.test(x))) rmSync(path.join(回滚, 批次(r.out), f));
+    const 撤 = 跑([库, "--undo", 批次(r.out), "--回滚目录", 回滚, ...必带], true);
+    expect(撤.code).toBe(1);
+    expect(撤.out).toContain("比写入总数 4 少 4 条");
+  });
+  it("撤销时账号因仍有引用留着：退出码非 0，写明留号", () => {
+    const r = 跑(写参(2, 4), true);
+    expect(r.code, r.out).toBe(0);
+    装(`UPDATE Customer SET salesOwnerId = (SELECT id FROM "User" WHERE name = '钱二') WHERE id = 'c9'`);
+    const 撤 = 跑([库, "--undo", 批次(r.out), "--回滚目录", 回滚, ...必带], true);
+    expect(撤.code).toBe(1);
+    expect(撤.out).toContain("1 个新建账号因仍有引用或不符留着");
+  });
+  it("建账号那一笔没提交就中断：提示写明没写、直接不带 --续写 重跑，库一行没动，重跑能成", () => {
+    装(`CREATE TRIGGER 炸号 BEFORE INSERT ON "User" WHEN NEW.name = '赵一' BEGIN SELECT RAISE(ABORT, 'boom'); END;`);
+    const r = 跑(写参(2, 4), true);
+    expect(r.code).toBe(1);
+    expect(r.out).toContain("这一笔没提交，库里什么都没写");
+    expect(r.out).toContain("直接不带 --续写 重跑");
+    expect(数(`SELECT count(*) n FROM "User"`)).toBe(3);
+    expect(数(`SELECT count(*) n FROM CustomerCreator`)).toBe(1);
+    expect(数(`SELECT count(*) n FROM AuditLog`)).toBe(0);
+    装(`DROP TRIGGER 炸号`);
+    const 再 = 跑(写参(2, 4), true);
+    expect(再.code, 再.out).toBe(0);
+    expect(数(`SELECT count(*) n FROM CustomerCreator`)).toBe(5);
   });
 });

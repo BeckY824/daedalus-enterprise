@@ -1,4 +1,5 @@
 import { 分片 } from "@/lib/sql-chunk";
+import { 非历史创建人账号 } from "@/lib/pool";
 import { 并入id们, 排除id们, type 公海名例外 } from "@/lib/pool-name-exception";
 /**
  * 通用查询：受限规格 → Prisma 查询。
@@ -1027,6 +1028,8 @@ export function 编译(s: 查询规格, b?: BusinessConfig, 映射?: 名映射):
   // 不算补建 已含 不进统计（历史分析回填的 + 仅记录用的，X-147 同数据页）
   if (按新建数项目(s, b)) and.push(不算补建);
   else if (s.表 === "项目") and.push(不进统计);
+  // 「同事」表和设置成员页、列成员同一条：历史创建人账号（E-1186）不是成员，取行 / 计数 / 分组都不含
+  else if (s.表 === "同事") and.push(非历史创建人账号 as Record<string, unknown>);
   else if (排历史回填(s.表)) {
     and.push({ project: { is: 不进统计 } });
     if (s.表 === "节点记录") and.push({ userId: { not: 历史分析留痕人 } });
