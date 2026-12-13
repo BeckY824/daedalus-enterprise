@@ -517,7 +517,7 @@ export default function SettingsView({
       if (栏 && 栏 !== 写明的栏) { 我写的栏.current = 写明的栏; return; }
     }
     const 点 = 落点(写明的栏, 段们, 身份 === "系统管理员");
-    const 落 = 点?.段 ?? null;
+    const 落 = 点?.段 ?? (点?.只开关 ? 注册表按id.get("org.switch.market_judge")?.段 ?? null : null); // 旧链接 ?tab=switches 无段：落到功能开关卡所在段
     我写的栏.current = 写明的栏;
     // 旧链接 ?tab=switches：开关总览已并入搜索框「只看开关」，打开筛选
     // eslint-disable-next-line react-hooks/set-state-in-effect
