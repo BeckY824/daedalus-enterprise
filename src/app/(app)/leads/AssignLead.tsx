@@ -63,8 +63,11 @@ export function useBatchAutoAssign(
   /** 先问那种（线索页，ls.ld.batch）：分完的名单就地摆在列表上方，可以收，不弹 modal.info */
   const [名单, set名单] = useState<Extract<Awaited<ReturnType<typeof 批量自动分配>>, { ok: true }>["结果"] | null>(null);
   const 传给服务端 = 选项?.项目 ? { 项目: true as const } : {};
-  const 批量自动分 = async function 批量自动分(ids: string[], 清空: () => void, 选中行: readonly { id: string; ownerId: string | null }[] = []) {
+  const 批量自动分 = async function 批量自动分(ids: string[], 清空: () => void, 选中行: readonly { id: string; ownerId: string | null; 待分配?: boolean }[] = []) {
     const 原负责人们 = Object.fromEntries(选中行.map((r) => [r.id, r.ownerId]));
+    // 新线索（项目）勾选时看到的是待分配的：带上，服务端核「现在已不是待分配」= 别人刚分好，不覆盖（单条分配同）；线索（老表）没有这一说
+    const 待们 = 选项?.项目 ? Object.fromEntries(选中行.filter((r) => r.待分配).map((r) => [r.id, true as const])) : {};
+    const 原待分配话 = Object.keys(待们).length ? { 原待分配们: 待们 } : {};
     if (选项?.先问) {
       /*
         ls.ld.batch（P-界面-40 批量分配 = 后果框）：先说清分给谁、分不出去的怎么办，确认了才分。
@@ -81,7 +84,7 @@ export function useBatchAutoAssign(
         是: "自动分配",
         危: false,
         async 做() {
-          const res = await 批量自动分配(ids, { ...传给服务端, 原负责人们 });
+          const res = await 批量自动分配(ids, { ...传给服务端, 原负责人们, ...原待分配话 });
           if (!res.ok) return res;
           结果 = res.结果;
           return { ok: true };
@@ -112,7 +115,7 @@ export function useBatchAutoAssign(
         危: false,
         宽: 520,
         async 做() {
-          const r = await 批量自动分配(ids, { ...传给服务端, 原负责人们 });
+          const r = await 批量自动分配(ids, { ...传给服务端, 原负责人们, ...原待分配话 });
           if (!r.ok) return r;
           分完 = r;
           return { ok: true };
@@ -123,7 +126,7 @@ export function useBatchAutoAssign(
     } else {
       set批错(null);
       try {
-        res = await 批量自动分配(ids, { ...传给服务端, 原负责人们 });
+        res = await 批量自动分配(ids, { ...传给服务端, 原负责人们, ...原待分配话 });
       } catch (出错) {
         return void set批错(动作出错话(出错, "没分成，请稍后再试"));
       }

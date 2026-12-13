@@ -35,6 +35,7 @@ import { 公海查重链接 } from "@/lib/customer-no";
 import { 企业版 } from "./switch";
 import { 权限组织 } from "./org";
 import { 能领公海 } from "./permissions";
+import { 公海提示按能领 } from "./pool-say";
 import { 交付结清客户们 } from "@/lib/project/after-sale";
 import { 撞上客户, 负责人一行, type 撞号露出, type 撞号键类型 } from "./dupe-ledger";
 
@@ -79,7 +80,7 @@ export async function AI建档查重详(号们: 认出的号[], 我: { id: strin
       // 不能领公海的角色（和服务端 领取 同一把尺）：不说「可去公海领取」，说找谁
       const 能领 = 能领公海(我, await 权限组织());
       const 去 = 公海查重链接(结论.撞);
-      return { 话: !能领 && 结论.提示 === 查重提示.公海待捞 ? 查重提示.公海待捞找人 : 结论.提示, ...(去 ? { 公海去: 去 } : {}), ...带上 };
+      return { 话: 公海提示按能领(结论.提示, 能领), ...(去 ? { 公海去: 去 } : {}), ...带上 };
     }
     if (结论.状态 !== "重复") return { 话: 结论.提示, ...带上 };
     // E-850 / E-1158 ②：本人对这个号已批准二次新建、且撞到的不是待分配 / 本人名下 / 公海 / 同组 = 放行，AI 卡照常新建（同其他入口，共用这一个判定，不另写一份）；

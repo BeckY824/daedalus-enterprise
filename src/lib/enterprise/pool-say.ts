@@ -1,3 +1,22 @@
-// 占位（先红）
-export function 公海提示按能领(提示: string, _能领: boolean): string { return 提示; }
-export async function 公海话按角色(提示: string, _me: { id: string }): Promise<string> { return 提示; }
+/**
+ * 撞上公海客户那一句「可去公海领取」按能不能领换说法（1214A p1，查重页、建档撞号、首页查重框、AI 建档话、保存时撞号共用这一处）：
+ *   - 能领 = 服务端 领取 同一把尺 能领公海；市场成员（渠道运营、市场管理）和总管理另有「按系统规则自动分配」就地领的路，也算能领，保持原话
+ *   - 都不是（项目运营、教练、只读管理员、没业务角色…）：换成「请找销售或销售管理领取」
+ * 只换 查重提示.公海待捞 这一句；别的话（已标无效、原负责人退回…）原样不动
+ */
+import { 查重提示 } from "./contact-format";
+import { 查重领取角色 } from "./dedupe-claim";
+import { 权限组织 } from "./org";
+import { 能领公海, type 谁 } from "./permissions";
+
+/** 已经知道能不能领（调用方自己算过）时用：不能领 + 是公海待捞那一句 → 换说法 */
+export function 公海提示按能领(提示: string, 能领: boolean): string {
+  return !能领 && 提示 === 查重提示.公海待捞 ? 查重提示.公海待捞找人 : 提示;
+}
+
+/** 只知道是谁时用：按业务角色判能不能领（能领公海，或市场成员 / 总管理能走自动分配） */
+export async function 公海话按角色(提示: string, me: 谁): Promise<string> {
+  if (提示 !== 查重提示.公海待捞) return 提示;
+  const org = await 权限组织();
+  return 公海提示按能领(提示, 能领公海(me, org) || 查重领取角色(org, me.id) !== null);
+}

@@ -23,7 +23,7 @@ import { 不在了 } from "@/lib/not-there";
 import { getSetting, setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 规则, 规则开着 } from "@/lib/enterprise/rules";
 import { 读组织, type 组织 } from "@/lib/enterprise/org";
-import { 能改后台设置, 是系统管理员, 是市场角色, 是销售角色, 能管公海 } from "@/lib/enterprise/permissions";
+import { 能改后台设置, 是系统管理员, 是市场角色, 是销售角色, 能管公海, 能转让项目, type 权限项目 } from "@/lib/enterprise/permissions";
 import { 查完再写 } from "@/lib/check-then-write";
 import { 读改权限, 谁能改的话 } from "@/lib/enterprise/edit-perm";
 import { 企业版 } from "@/lib/enterprise/switch";
@@ -200,9 +200,23 @@ type 用补位 = { 线: 线 | null };
 const 换人: { ok: false; error: string; 换人: true } = { ok: false, error: "刚才同时有别的分配，按最新的数重挑", 换人: true };
 const 已被分配: { ok: false; error: string; 已被分配: true } = { ok: false, error: 已被分配的话, 已被分配: true };
 /** 新线索（项目）别人先分好了：话里带上现在的负责人，要改派去项目详情转让（1214A，不覆盖） */
-async function 已被分配之后(tx: Prisma.TransactionClient, 现负责人: string | null): Promise<typeof 已被分配> {
-  const 名 = 现负责人 ? (await tx.user.findUnique({ where: { id: 现负责人 }, select: { name: true } }))?.name : null;
-  return { ok: false, error: 名 ? `这条新线索已被分配：刚被分给「${名}」，没有覆盖；刷新看看，要改派请在项目详情里转让` : 已被分配的话, 已被分配: true };
+async function 已被分配之后(
+  tx: Prisma.TransactionClient | typeof prisma, p: { ownerId: string | null; awaitAssignAt?: Date | null; pooledAt?: Date | null }, 我?: { me: SessionUser; org: 组织; p: 权限项目 },
+): Promise<typeof 已被分配> {
+  // 仍是待分配（负责人那一格只是建的人占着）：谁也没「被分给」，用通用那句；进公海清了负责人的同理
+  if (!p.ownerId || (p.awaitAssignAt && !p.pooledAt)) return 已被分配;
+  const 名 = (await tx.user.findUnique({ where: { id: p.ownerId }, select: { name: true } }))?.name;
+  if (!名) return 已被分配;
+  // 末句按看的人能不能转让项目（和新线索页行上「分配」换「改派」同一把尺）：能转让去项目详情；转不了的留单条「改派」
+  const 能转 = !我 || 能转让项目(我.me, 我.p, 我.org);
+  return { ok: false, error: `这条新线索已被分配：刚被分给「${名}」，没有覆盖；刷新看看，${能转 ? "要改派请在项目详情里转让" : "要改派请在新线索页点「改派」重新指定"}`, 已被分配: true };
+}
+/** 别人先把待分配的新线索分好了：界面看到的是待分配、库里已不是（接手人没变也算）。没带 原待分配 = 不判（老界面） */
+async function 待分配已被分走(哪条: 目标, 原待分配: boolean | undefined, 我: { me: SessionUser; org: 组织 }): Promise<typeof 已被分配 | null> {
+  if (原待分配 !== true || 哪条.projectId === undefined) return null;
+  const p = await prisma.project.findFirst({ where: { id: 哪条.projectId }, select: { ownerId: true, creatorId: true, awaitAssignAt: true, pooledAt: true, bizLine: true } });
+  if (!p || p.awaitAssignAt || p.pooledAt) return null;
+  return 已被分配之后(prisma, p, { ...我, p });
 }
 
 async function 分给(
@@ -356,9 +370,9 @@ async function 分项目给(
     const 沉睡算数 = !!input.沉睡收回?.算名额;
     if (!整包 && 拦客户公海里的项目(!!在公海)) return { ok: false, error: 公海客户拦的话(input.公海客户) };
     // 进公海清了负责人的（C-01）ownerId 是空串，和界面交来的「没人」(null) 当一回事
-    if (input.原负责人 !== undefined && (p.ownerId || null) !== input.原负责人) return 已被分配之后(tx, p.ownerId);
+    if (input.原负责人 !== undefined && (p.ownerId || null) !== input.原负责人) return 已被分配之后(tx, p, { me, org, p });
     // 界面看到的是「待分配」、现在已不是（别人刚分好，接手人没变也算）：不覆盖，说清现在在谁名下
-    if (input.原待分配 === true && !p.awaitAssignAt && !p.pooledAt) return 已被分配之后(tx, p.ownerId);
+    if (input.原待分配 === true && !p.awaitAssignAt && !p.pooledAt) return 已被分配之后(tx, p, { me, org, p });
     if (p.phase !== "线索") return { ok: false, error: "已经转了商机，不用再分：去「项目」里转让负责人" };
     if (p.result) return { ok: false, error: `这条新线索已经${p.result}，不用再分` };
     // 验证中不能改派（X-77）：分前看查过一次，弹框开着时可能刚进验证，事务里再查
@@ -632,6 +646,9 @@ export async function 自动分配线索(id: string, opts: { line?: 线 | null; 
     if (方式挡) return { ok: false, error: 方式挡 };
     const 哪条 = 目标of(opts.项目 ? { projectId: id } : { leadId: id });
     if (!哪条) return { ok: false, error: "要分哪一条？刷新看看" };
+    // 界面看到的是待分配、现在已被别人分好：不覆盖，说清现在在谁名下（同 分配线索 的 原待分配）
+    const 分走 = await 待分配已被分走(哪条, opts.原待分配, { me, org });
+    if (分走) return 对外(分走);
     const r = 哪条.projectId !== undefined
       ? await 挑不到就标(哪条.projectId, await 自动分给(me, org, 哪条, line, kind, 认原负责人(opts.原负责人)))
       : await 自动分给(me, org, 哪条, line, kind, 认原负责人(opts.原负责人));
@@ -1208,6 +1225,7 @@ async function 批量自动分配内(
     const 方式挡 = await 挡分配方式(me, 1);
     if (方式挡) return { ok: false, error: 方式挡 };
     const 项目 = opts?.项目 === true;
+    const 待们 = opts?.原待分配们 && typeof opts.原待分配们 === "object" && !Array.isArray(opts.原待分配们) ? opts.原待分配们 : {};
     const 原们 = opts?.原负责人们 && typeof opts.原负责人们 === "object" && !Array.isArray(opts.原负责人们) ? opts.原负责人们 : {};
     const 原of = (id: string) => (Object.prototype.hasOwnProperty.call(原们, id) ? 认原负责人(原们[id]) : undefined);
     const 名 = new Map((项目
@@ -1221,7 +1239,8 @@ async function 批量自动分配内(
     for (const id of ids) {
       let r: 内部自动结果;
       try {
-        r = (项目 && 名.has(id) ? await 本批已随客户走(id, 本批随客户) : null)
+        r = (项目 && 名.has(id) && Object.prototype.hasOwnProperty.call(待们, id) ? await 待分配已被分走({ projectId: id }, 待们[id] === true, { me, org }) : null)
+          ?? (项目 && 名.has(id) ? await 本批已随客户走(id, 本批随客户) : null)
           ?? (项目
             ? await 挑不到就标(id, await 自动分给(me, org, { projectId: id }, null, "营销", 原of(id)))
             : await 自动分给(me, org, { leadId: id }, null, "营销", 原of(id)));

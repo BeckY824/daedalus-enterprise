@@ -13,6 +13,7 @@ import { recordAudit } from "@/lib/audit";
 import { 不在了 } from "@/lib/not-there";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 没设业务角色, 只读角色, 只读话of, 能领公海 } from "@/lib/enterprise/permissions";
+import { 公海提示按能领 } from "@/lib/enterprise/pool-say";
 import { 查重捞回, 回收站叫法 } from "@/lib/enterprise/soft-delete";
 import { prisma, defaultClient } from "@/lib/prisma";
 import { 读的我 } from "@/lib/team-scope";
@@ -89,7 +90,7 @@ async function 查号码内核(类型: string, 值: string, 记: boolean, 入口
   if (记) void 记查询(me.id, "号码", `${号.类型}|${号.键}`, 号码撞别组(挂靠));
   const 在推个数 = 结论.状态 === "重复" || 结论.状态 === "公海待捞" || 结论.状态 === "我的通讯录已有" ? await 撞号在推个数(me.id, 号) : null;
   // E-850：已批准二次新建放行了的，卡头不再挂「本次录入已拦截」（放行判断同保存，来自 挂靠.二次新建已批准）
-  const 提示 = 结论.状态 === "重复" && 挂靠 && 二次新建放行(挂靠) ? 查重提示.重复已批准(挂靠.负责人.姓名, 挂靠.客户名) : 不能领 && 结论.提示 === 查重提示.公海待捞 ? 查重提示.公海待捞找人 : 结论.提示;
+  const 提示 = 结论.状态 === "重复" && 挂靠 && 二次新建放行(挂靠) ? 查重提示.重复已批准(挂靠.负责人.姓名, 挂靠.客户名) : 公海提示按能领(结论.提示, !不能领);
   return { ok: true, 状态: 结论.状态, 提示, 值: 号.值, 撞: 结论.撞, 归属地: 号码归属地(号.类型, 号.值)?.文字 ?? null, ...(结论.状态 === "公海待捞" && 结论.已标无效 ? { 已标无效: true as const, ...(可恢复 ? { 可恢复: true as const } : {}) } : {}), ...(结论.状态 === "公海待捞" && 结论.原负责人是我 && !市场可领 && !销售可领 ? { 原负责人是我: true as const } : {}), ...(协同 ? { 可协同: true as const, 协同 } : {}), ...(挂靠 ? { 挂靠 } : {}), ...(市场可领 ? { 市场可领: true as const } : {}), ...(销售可领 ? { 销售可领 } : {}), ...(不能领 ? { 不能领: true as const } : {}), ...(出口C ? { 出口C } : {}), ...(在推个数 != null ? { 在推个数 } : {}) };
 }
 

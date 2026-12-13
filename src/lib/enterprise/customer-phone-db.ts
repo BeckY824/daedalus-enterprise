@@ -9,6 +9,7 @@ import type { Prisma } from "@/generated/prisma";
 import { prisma } from "@/lib/prisma";
 import type { 谁 } from "@/lib/team-scope";
 import { 全公司查号, 回收站里查号, 回收站里有提示, 撞号结论 } from "./contact-dedupe";
+import { 公海话按角色 } from "./pool-say";
 
 type 库 = Prisma.TransactionClient | typeof prisma;
 
@@ -21,7 +22,7 @@ export async function 客户电话撞号(db: 库, customerId: string | undefined
   const ids = await 全公司查号(db, "手机号", 号.值, 号.键, customerId);
   // 子表里挂在回收站客户上的行也会查出 id，首条认不出（看不到删了的）= 在用的没撞，往下看回收站
   const 论 = ids.length ? await 撞号结论(db, ids, 我, 读的我, 号.值) : null;
-  if (论 && 论.状态 !== "首次录入") return `手机号 ${号.值}：${论.提示}`;
+  if (论 && 论.状态 !== "首次录入") return `手机号 ${号.值}：${await 公海话按角色(论.提示, { id: 我 })}`;
   if ((await 回收站里查号(db, "手机号", 号.值, 号.键, customerId)).length) return `手机号 ${号.值}：${回收站里有提示}`;
   return null;
 }
