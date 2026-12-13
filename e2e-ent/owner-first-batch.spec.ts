@@ -410,14 +410,13 @@ test("A3 A4 市场成员的客户分给销售：弹窗没有带待办的勾，�
 test("A4 销售路径：项目不在公海，弹窗没有带待办的勾（一律搬，P-转-53）", async ({ page }) => {
   const 名 = `销售线索${后缀}`;
   const 客户 = await 造客户(`销售客户${后缀}`, 丁.id);
-  await 造项目(名, 客户, 丁.id);
+  // 市场乙建、已分给销售丁：市场管理看得到（下级建的），转让不了，行上是「改派」
+  const 线索 = await 造项目(名, 客户, 丁.id);
+  await db.project.update({ where: { id: 线索 }, data: { creatorId: 市场乙.id } });
   await 登录(page, 市场管.email);
   await page.goto("/leads");
-  const 按钮 = page.getByRole("main").getByRole("button", { name: `分配 ${名}`, exact: true });
-  if (!(await 按钮.count())) {
-    await 登录(page, 账号.老板);
-    await page.goto("/leads");
-  }
+  // 1214A p1：已分给销售的行，市场管理看到的是「改派」（转让不了项目，留单条指定）
+  const 按钮 = page.getByRole("main").getByRole("button", { name: `改派 ${名}`, exact: true });
   await 按钮.click();
   const 弹窗 = page.getByRole("dialog", { name: `分配「${名}」` });
   await expect(弹窗.getByText("原负责人没做完的待办、跟进计划一起转给新负责人")).toHaveCount(0);
