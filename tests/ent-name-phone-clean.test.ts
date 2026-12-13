@@ -14,6 +14,8 @@ const 脚本 = createRequire(import.meta.url)("../scripts/ent-name-phone-clean.c
   去号: (原: string, 要删: string[]) => string;
   取号: (s: string) => string[];
   疑似微信串们: (原: string, 要删: string[]) => string[];
+  疑似微信明细: (原: string, 要删: string[]) => { 值: string; 键: string; 字母: string; 号: string }[];
+  去号留字: (原: string, 要删: string[]) => string;
   收了标签: (原: string, 要删: string[]) => boolean;
   main: (argv: string[], env: Record<string, string>, 现在?: () => number) => number;
 };
