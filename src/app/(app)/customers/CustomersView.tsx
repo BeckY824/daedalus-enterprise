@@ -1062,7 +1062,7 @@ export default function CustomersView({
       改成固定摆，没填的写「—」（X-08 空值都采用「—」）。客户名里带的「｜国家」（M-导入-54 补名字）不拆，另问业务方
     */
     {
-      title: "国家", key: "addrCountry", width: 宽(96, 84), 最小宽: 62, // 62 = 格内边距 6×2（cust-default-cols.css）+ 3 个汉字 48（正文 16px）+ 余量：真实数据国家 2 字占 75%、3 字 5%、4 字 3.6%；3 字内放全，更长的省略号 + 悬停（1280 再宽就多出表内横滚，客户名列下限 100 是 UI-08 定的）（T-0255）
+      title: "国家", key: "addrCountry", width: 宽(96, 84), 最小宽: 60, // 60 = 格内边距 6×2（cust-default-cols.css）+ 3 个汉字 48（正文 16px），正好：真实数据国家 2 字占 75%、3 字 5%、4 字 3.6%；3 字内放全，更长的省略号 + 悬停（1280 再宽就多出表内横滚，客户名列下限 100 是 UI-08 定的）（T-0255）
       render: (_: unknown, r: CustomerRow) => (有值(r.addrCountry) ? <span className="clamp-1" style={{ display: "block" }} title={r.addrCountry ?? ""}>{r.addrCountry}</span> : 空),
     },
     { title: "地址", key: "address", width: 180, 默认: false, render: (_: unknown, r) => { const t = 拼地址(r); return t ? <span title={t}>{t}</span> : 空; } },
@@ -1204,7 +1204,7 @@ export default function CustomersView({
     ...(企业 ? 企业列 : 外贸 ? 外贸列 : []),
     ...(不问归属 ? [] : [{
       // 这一页有公海里的（「公海（原 X）」标签）照旧 140，三态开着也不收
-      title: "负责人", 列名: "负责人", key: "salesOwnerName", dataIndex: "salesOwnerName", width: 140, ...(rows.some((r) => r.pool) ? {} : { 最小宽: 92 }), // 92 = 格内边距 6×2 + 头像 24 + 间隙 8 + 3 个汉字 48 + 余量：真实数据负责人 2–3 字，放全；两列合计比原来多 2，在 1280 原有余量内（T-0255）
+      title: "负责人", 列名: "负责人", key: "salesOwnerName", dataIndex: "salesOwnerName", width: 140, ...(rows.some((r) => r.pool) ? {} : { 最小宽: 92 }), // 92 = 格内边距 6×2 + 头像 24 + 间隙 8 + 3 个汉字 48 + 余量：真实数据负责人 2–3 字，放全；两列合计 152 = 原来 88 + 64，1280 表内横滚不增（T-0255）
       // 在公海里：写「公海（原 X）」——原负责人还挂着，但谁都能领
       render: (v: string, r: CustomerRow) => r.pool
         ? <Tag className="pool-tag" title={`${公海标签(v)} · ${r.pool.reason === "手动" ? "手动放回公海" : 进公海理由显示(r.pool.reason)}`}>{公海标签(v)}</Tag>
