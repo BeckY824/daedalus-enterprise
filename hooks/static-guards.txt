@@ -59,3 +59,4 @@ tests/no-real-names.test.ts
 tests/no-real-today-in-tests.test.ts
 tests/project-node-write-guard.test.ts
 tests/scope-epoch.test.ts
+tests/css-mix-important-cap.test.ts

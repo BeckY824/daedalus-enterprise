@@ -14,7 +14,7 @@ describe("UI-01 · 1-五 深色（现在的页面仍走 token）", () => {
     expect(样("08-lists.css")).toContain(".chan-fun-l0 { background: var(--funnel-l0); }");
     expect(样("14-cust-detail-d.css")).toMatch(/\.chan-dot\.is-warn \{ background: var\(--warn-mark\); \}/);
     expect(样("04-common.css")).toContain("background: var(--scrollbar-thumb);");
-    expect(读("src/app/dark.css")).toMatch(/--funnel-bar: color-mix\(in srgb, var\(--brand\) 55%/);
+    expect(读("src/app/dark.css")).toMatch(/--funnel-bar-p: 55%;/);
   });
 });
 

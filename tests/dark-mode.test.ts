@@ -154,9 +154,12 @@ describe("UI-01 · 视觉底盘 token", () => {
   });
 
   it("穿帮 1（复盘 全周期漏斗）：深色柱条是 brand 混 ≥50%，不再是 18%（#26324d 贴卡底）；轨道抬到 --line", () => {
-    const 混 = (v: string | undefined) => Number(/var\(--brand\) (\d+)%/.exec(v ?? "")?.[1] ?? 0);
-    expect(混(根.get("--funnel-bar"))).toBe(18);
-    expect(混(暗层.get("--funnel-bar"))).toBeGreaterThanOrEqual(50);
+    // 深浅两套只差百分比：公式写一处，深色只改 --funnel-*-p（color-mix 只减不增）
+    const 混 = (v: string | undefined) => Number(/^(\d+)%$/.exec(v ?? "")?.[1] ?? 0);
+    expect(根.get("--funnel-bar")).toBe("color-mix(in srgb, var(--brand) var(--funnel-bar-p), var(--panel))");
+    expect(暗层.get("--funnel-bar")).toBeUndefined();
+    expect(混(根.get("--funnel-bar-p"))).toBe(18);
+    expect(混(暗层.get("--funnel-bar-p"))).toBeGreaterThanOrEqual(50);
     expect(暗层.get("--funnel-bar-line")).toBe("var(--brand)");
     expect(暗层.get("--funnel-track")).toBe("var(--line)");
     const 样 = fs.readFileSync(path.join(源, "app/styles/06-visual-system.css"), "utf8");
@@ -165,7 +168,8 @@ describe("UI-01 · 视觉底盘 token", () => {
 
   it("穿帮 2（渠道 转化漏斗 + 低效渠道预警）：四档漏斗柱深色都 ≥42%；预警琥珀深色亮于文字底；样式表走 token", () => {
     for (const i of [0, 1, 2, 3]) {
-      const m = /var\(--brand\) (\d+)%/.exec(暗层.get(`--funnel-l${i}`) ?? "");
+      expect(根.get(`--funnel-l${i}`)).toBe(`color-mix(in srgb, var(--brand) var(--funnel-l${i}-p), var(--panel))`);
+      const m = /^(\d+)%$/.exec(暗层.get(`--funnel-l${i}-p`) ?? "");
       expect(Number(m?.[1]), `--funnel-l${i}`).toBeGreaterThanOrEqual(42);
     }
     const 表 = 解(叠(true));

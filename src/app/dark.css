@@ -44,11 +44,11 @@
   --soft-a: 0.34;
   --shadow-soft: 0 1px 2px rgb(0 0 0 / 0.2), 0 4px 16px rgb(0 0 0 / var(--soft-a));
   --ring-select: 0 0 0 2px var(--brand-line);
-  --funnel-l0: color-mix(in srgb, var(--brand) 72%, var(--panel));
-  --funnel-l1: color-mix(in srgb, var(--brand) 62%, var(--panel));
-  --funnel-l2: color-mix(in srgb, var(--brand) 52%, var(--panel));
-  --funnel-l3: color-mix(in srgb, var(--brand) 42%, var(--panel));
-  --funnel-bar: color-mix(in srgb, var(--brand) 55%, var(--panel));
+  --funnel-l0-p: 72%;
+  --funnel-l1-p: 62%;
+  --funnel-l2-p: 52%;
+  --funnel-l3-p: 42%;
+  --funnel-bar-p: 55%;
   --funnel-bar-line: var(--brand);
   --funnel-track: var(--line);
   --warn-mark: #fbbf24;
