@@ -128,6 +128,17 @@ describe("改组织规则（企业版持有上限）", () => {
     expect(await 预览超时回收(改)).toMatchObject({ ok: false, error: expect.stringContaining("只有系统管理员") });
   });
 
+  it("超时回收关着时：预览恒为 0、能改节点天数保存且不触发回收（T-0180）", async () => {
+    await setSetting("orgRules", { ...默认组织规则, 超时回收: { ...默认组织规则.超时回收, 开: false, 起算日: null } });
+    invalidateSettingsCache();
+    await prisma.project.update({ where: { id: 项目id }, data: { createdAt: new Date(Date.now() - 10 * 86400_000) } });
+    const 改 = { 超时回收: { 节点天数: { 潜客培育: 3 } } };
+    expect(await 预览超时回收(改)).toEqual({ ok: true, 个数: 0, 团队: false });
+    expect(await 改组织规则(改)).toEqual({ ok: true, 收回: 0 });
+    expect((await 读组织规则()).超时回收).toMatchObject({ 开: false, 节点天数: { 潜客培育: 3 } });
+    expect((await prisma.project.findUniqueOrThrow({ where: { id: 项目id } })).pooledAt).toBeNull();
+  });
+
   it("节点推进：老板配必填、开关，存下并留记录；配不能配的节点拦", async () => {
     expect(await 改组织规则({ 节点推进: { 开: true, 必填: { 潜客培育: ["联系方式", "来源"], 线索验证: [] } } })).toEqual({ ok: true, 收回: 0 });
     // 11-19 第 25 题：第一次打开记下生效时刻（只管这之后新建的项目），和开关存在同一份组织规则里

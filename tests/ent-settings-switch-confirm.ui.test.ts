@@ -15,13 +15,13 @@ beforeAll(async () => {
     import React from 'react';import {createRoot} from 'react-dom/client';import {App} from 'antd';
     import C from '@/app/(app)/settings/ProjectSettingsTab';import {默认组织规则} from '@/lib/project/org-rules';
     window.__render=(p)=>createRoot(document.getElementById('root')).render(<App><C 成员={[{id:'u1',name:'甲'},{id:'u2',name:'乙'}]} value={{角色们:[],类别们:[],
-      组织规则:{...默认组织规则,节点推进:{...默认组织规则.节点推进,开:p.推进开,范围:p.范围},公海:{...默认组织规则.公海,默认上限:3}},企业选项:null,持有:{u1:5,u2:1},提成比例:null,能改提成比例:false,
+      组织规则:{...默认组织规则,节点推进:{...默认组织规则.节点推进,开:p.推进开,范围:p.范围},超时回收:{...默认组织规则.超时回收,开:p.超时开??false},公海:{...默认组织规则.公海,默认上限:3}},企业选项:null,持有:{u1:5,u2:1},提成比例:null,能改提成比例:false,时限节点:p.时限节点,
       挡:{字典:null,持有上限:null,节点时限:null,必填字段:null,阶段规则:null}}}/></App>);`);
   browser = await chromium.launch();
 }, 120_000);
 afterAll(async () => { await browser?.close(); });
 
-const 开 = (p: { 推进开?: boolean; 范围?: "全部" | "新建"; 预览?: number } = {}) => 开页(browser, 包, { 推进开: false, 范围: "全部", ...p }).then(async (r) => {
+const 开 = (p: { 推进开?: boolean; 范围?: "全部" | "新建"; 超时开?: boolean; 时限节点?: "全部" | string[]; 预览?: number } = {}) => 开页(browser, 包, { 推进开: false, 范围: "全部", ...p }).then(async (r) => {
   await r.page.evaluate((n) => { (window as unknown as { __act: (名: string) => unknown }).__act = (名: string) => (名 === "预览超时回收" ? { ok: true, 个数: n, 团队: false } : { ok: true, 收回: 0 }); }, p.预览 ?? 0);
   return r;
 });
@@ -112,6 +112,52 @@ it("隐藏潜客培育（10.1 审后）：阶段规则里有开关，拨开先�
     await 框.waitFor();
     await 框.getByRole("button", { name: "确认打开" }).click();
     await expect.poll(() => 改了(page)).toEqual([{ 阶段: { 隐藏潜客培育: true } }]);
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});
+
+it("超时回收关着时：写明「关着，天数可以先改」、天数框可见且按权限启用、能保存且不弹回收确认（T-0180）", async () => {
+  const { page, errors } = await 开({ 超时开: false, 预览: 3 });
+  try {
+    const 卡 = page.locator(".ant-card").filter({ has: page.locator(".ant-card-head-title", { hasText: /^超时回收$/ }) });
+    await 卡.waitFor();
+    expect(await 卡.getByRole("switch", { name: "超时回收", exact: true }).isChecked()).toBe(false);
+    const 文 = await 卡.innerText();
+    expect(文).toContain("打开后，没填天数的进程按 7 天算");
+    expect(文).toContain("关着，天数可以先改");
+    const 潜客格 = 卡.getByRole("spinbutton", { name: "「潜客培育」的处理时长" });
+    await 潜客格.waitFor();
+    expect(await 潜客格.isDisabled()).toBe(false);
+    await 潜客格.fill("10");
+    await 潜客格.blur();
+    await 卡.getByRole("button", { name: /^保\s*存$/ }).click();
+    await expect.poll(() => 改了(page)).toEqual([{ 超时回收: { 节点天数: { 潜客培育: 10 }, 外贸节点天数: {} } }]);
+    expect(await page.getByRole("dialog").count()).toBe(0);
+    expect((await 调用们(page)).filter(([n]) => n === "预览超时回收")).toEqual([]);
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+
+  const 限权 = await 开({ 超时开: false, 时限节点: ["潜客培育"] });
+  try {
+    const 卡 = 限权.page.locator(".ant-card").filter({ has: 限权.page.locator(".ant-card-head-title", { hasText: /^超时回收$/ }) });
+    expect(await 卡.getByRole("spinbutton", { name: "「潜客培育」的处理时长" }).isDisabled()).toBe(false);
+    expect(await 卡.getByRole("spinbutton", { name: "「线索验证」的处理时长" }).isDisabled()).toBe(true);
+    expect(限权.errors).toEqual([]);
+  } finally { await 限权.page.close(); }
+});
+
+it("超时回收开着：不显示「关着」那句；改天数照旧先数再确认（对拍）", async () => {
+  const { page, errors } = await 开({ 超时开: true, 预览: 0 });
+  try {
+    const 卡 = page.locator(".ant-card").filter({ has: page.locator(".ant-card-head-title", { hasText: /^超时回收$/ }) });
+    await 卡.waitFor();
+    expect(await 卡.innerText()).not.toContain("关着，天数可以先改");
+    const 格 = 卡.getByRole("spinbutton", { name: "「潜客培育」的处理时长" });
+    await 格.fill("10");
+    await 格.blur();
+    await 卡.getByRole("button", { name: /^保\s*存$/ }).click();
+    await expect.poll(() => 改了(page)).toEqual([{ 超时回收: { 节点天数: { 潜客培育: 10 }, 外贸节点天数: {} } }]);
+    expect((await 调用们(page)).filter(([n]) => n === "预览超时回收").length).toBe(1);
     expect(errors).toEqual([]);
   } finally { await page.close(); }
 });
