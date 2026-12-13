@@ -35,20 +35,20 @@ export async function 有效沟通of(
   const 范围 = 收.谁;
   const 组选项 = 看得到的组们(q.org, 谁);
   const run = <T,>(f: () => Promise<T>) => (企业版() ? 看全部(f) : f());
-  const 数们 = (按: (w: 周, ids: string[] | undefined) => Promise<{ id: string | null; n: number }[]>): Promise<Map<string, number>[]> =>
+  const 数们 = (按: (w: 周, 段: string[] | undefined) => Promise<{ id: string | null; n: number }[]>): Promise<Map<string, number>[]> =>
     Promise.all(周们.map(async (w) => {
       const 行们 = 范围 ? await 分段查(范围, (段) => 按(w, 段)) : await 按(w, undefined);
       const m = new Map<string, number>();
       for (const r of 行们) if (r.id) m.set(r.id, (m.get(r.id) ?? 0) + r.n);
       return m;
     }));
-  const 沟通数 = (条件: object) => (w: 周, ids: string[] | undefined) =>
-    prisma.followUp.groupBy({ by: ["ownerId"], where: { ...条件, occurredAt: { gte: w.始, lt: w.止 }, ...(ids ? { ownerId: { in: ids } } : {}) }, _count: { _all: true } })
+  const 沟通数 = (条件: object) => (w: 周, 段: string[] | undefined) =>
+    prisma.followUp.groupBy({ by: ["ownerId"], where: { ...条件, occurredAt: { gte: w.始, lt: w.止 }, ...(段 ? { ownerId: { in: 段 } } : {}) }, _count: { _all: true } })
       .then((rs) => rs.map((r) => ({ id: r.ownerId, n: r._count._all })));
-  const 转走数 = (w: 周, ids: string[] | undefined) =>
+  const 转走数 = (w: 周, 段: string[] | undefined) =>
     prisma.projectNodeLog.groupBy({
       by: ["fromOwnerId"],
-      where: { kind: "transfer", userId: 系统操作人.id, reason: { contains: 超时自动转理由 }, at: { gte: w.始, lt: w.止 }, ...(ids ? { fromOwnerId: { in: ids } } : { fromOwnerId: { not: null } }) },
+      where: { kind: "transfer", userId: 系统操作人.id, reason: { contains: 超时自动转理由 }, at: { gte: w.始, lt: w.止 }, ...(段 ? { fromOwnerId: { in: 段 } } : { fromOwnerId: { not: null } }) },
       _count: { _all: true },
     }).then((rs) => rs.map((r) => ({ id: r.fromOwnerId, n: r._count._all })));
 
