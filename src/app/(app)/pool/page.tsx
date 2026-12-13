@@ -20,7 +20,7 @@ import { 公海别线的 } from "@/lib/enterprise/pool-line-guard";
 import PoolView from "./PoolView";
 import { 项目链接们 } from "@/lib/project/customer-detail-direct";
 import { 转走项目预览of } from "../customers/actions";
-import { 读公海页筛, 按名单 as 按名单of, type 公海页地址 } from "./filters";
+import { 读公海页筛, 公海计数键, 按名单 as 按名单of, type 公海页地址 } from "./filters";
 import "./pool-page.css";
 
 export const dynamic = "force-dynamic";
@@ -103,10 +103,8 @@ export default async function PoolPage({
   const 别线ids = [...只名行, ...平算.filter(是别线), ...d.行.filter((r) => r.子?.every(是别线))].map((r) => r.id);
   // 持有上限开着（且我不是不限）才在页头写「我手上 N / 上限 M」，领取按钮到上限时灰着写原因（交互规则 A、C）
   const 上限 = 持有上限of(规则, me.id);
-  // 后到的数的两把键（1214A-06 审稿必改 2）：池键 = 四个池的数、被隐藏数，只随关键词 / 来源 / 号码不全 / 小标 / 显示历史 / 跟进 / 名单变；
-  // 总键 = 池键再加池、入池方式（总数、入池方式的数、号码不全、本线 / 别线跟着池和入池方式变）。排序、翻页都不进键：键没变就留旧数，不先变空
-  const 去 = (o: Record<string, unknown>, 们: string[]) => Object.fromEntries(Object.entries(o).filter(([k]) => !们.includes(k)));
-  const 计数键 = { 池: JSON.stringify(去(筛, ["attr", "quick", "sort"])), 总: JSON.stringify(去(筛, ["sort"])) };
+  // 后到的数的两把键（算法和说明见 filters.ts 公海计数键）
+  const 计数键 = 公海计数键(筛);
   const 带去 = <T extends { 种: string; projectId: string | null }>(r: T): T => (r.种 === "项目" && r.projectId && 链.has(r.projectId) ? { ...r, 项目去: 链.get(r.projectId) } : r);
   return (
     <PoolView

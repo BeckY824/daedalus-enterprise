@@ -31,7 +31,7 @@ beforeAll(async () => {
     import {快捷们} from '@/lib/enterprise/unified-pool';
     const 现在='2000-01-01T00:00:00.000Z';
     const 行=(i)=>({id:'c:'+i,种:'客户',customerId:String(i),projectId:null,客户名:'客户'+i,项目名:null,进程:null,进程明细:null,属性:'线索池',最后跟进:现在,入池时间:现在,创建时间:现在,类:'主动退回',累计:0,入池原因:'退回',快捷:null,原负责人是我:false});
-    window.__render=(键,有历史隐藏)=>{
+    window.__render=(键,有历史隐藏,hist)=>{
       let 好;
       const 计数=new Promise((res)=>{好=res;});
       const 数据=(o)=>({总数:1234,分项:{客户:1234,项目:0},快捷数:Object.fromEntries(快捷们.map(k=>[k,7])),属性数:{全部:12652,线索池:10000,商机池:2000,订单池:600,客户池:52},隐藏历史数:5,本线数:1200,别线数:34,...(o||{})});
@@ -40,7 +40,7 @@ beforeAll(async () => {
       window.__根=window.__根||createRoot(document.getElementById('root'));
       window.__根.render(<App><BusinessProvider value={{...DEFAULT_BUSINESS,projectMode:true}}>
         <div style={{display:'flex'}}><main style={{flex:1,minWidth:0,padding:12}}>
-          <Pool 行={[行(1),行(2),行(3)]} 当前页={1} pageSize={20} 截断={false} 库里有 计数={计数} 计数键={键} 有历史隐藏={有历史隐藏} 有分线 filters={{keyword:'',attr:'',quick:'',sort:''}} 能分配 users={[]} 持有={null}/>
+          <Pool 行={[行(1),行(2),行(3)]} 当前页={1} pageSize={20} 截断={false} 库里有 计数={计数} 计数键={键} 有历史隐藏={有历史隐藏} 有分线 filters={{keyword:'',attr:'',quick:'',sort:'',hist:hist||''}} 能分配 users={[]} 持有={null}/>
         </main></div></BusinessProvider></App>);
     };
   `, loader: "tsx", resolveDir: process.cwd() }, bundle: true, write: false, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, loader: { ".css": "empty" }, define: { "process.env.NODE_ENV": '"production"' }, plugins: [插件], logLevel: "silent" })).outputFiles[0].text;
@@ -49,7 +49,7 @@ beforeAll(async () => {
 afterAll(async () => { await browser?.close(); });
 
 const 页面样式 = fs.readFileSync(path.resolve("src/app/(app)/pool/pool-page.css"), "utf8");
-type W = { __render: (键?: { 池: string; 总: string }, 有历史隐藏?: boolean) => void; __到: (o?: object) => void; __败: () => void };
+type W = { __render: (键?: { 池: string; 总: string }, 有历史隐藏?: boolean, hist?: string) => void; __到: (o?: object) => void; __败: () => void };
 const 开 = async (w: number, 键 = { 池: "p1", 总: "t1" }, 有历史隐藏 = false): Promise<{ page: Page; errors: string[] }> => {
   const page = await browser.newPage({ viewport: { width: w, height: 900 } }); page.setDefaultTimeout(5000);
   const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
@@ -177,6 +177,26 @@ it("「显示历史导入」勾选框：库里有历史隐藏就随行先摆好�
     await 没.page.locator(".pool-head-n", { hasText: "12,652" }).waitFor();
     expect(await 没.page.locator(".pool-hist").count()).toBe(0);
   } finally { await 没.page.close(); }
+});
+
+it("「显示历史导入」勾着 → 取消：服务端新行还没到时框不先消失（filters.hist 还是 1），新行到了（hist 清空、库里没有历史隐藏）才收", async () => {
+  const { page, errors } = await 开(1440, { 池: "p1", 总: "t1" }, false);
+  try {
+    await page.locator("tbody tr", { hasText: "客户1" }).first().waitFor();
+    expect(await page.locator(".pool-hist").count()).toBe(0);
+    // 勾着（地址带 hist=1、库里这次没有隐藏标记）：框在
+    await page.evaluate(() => (window as unknown as W).__render({ 池: "p2", 总: "t2" }, false, "1"));
+    await page.locator(".pool-hist").waitFor();
+    // 点掉勾：本地先清、页面 filters 还是 hist=1（新行没到）——框不能先消失
+    await page.locator(".pool-hist input[type=checkbox]").click();
+    await page.waitForTimeout(150);
+    expect(await page.locator(".pool-hist").count(), "取消勾选后新行没到，框还在").toBe(1);
+    expect(await page.locator(".pool-hist input[type=checkbox]").isChecked()).toBe(false);
+    // 新行到了：hist 清空、库里没有历史隐藏标记，才收
+    await page.evaluate(() => (window as unknown as W).__render({ 池: "p3", 总: "t3" }, false, ""));
+    await page.waitForFunction(() => document.querySelectorAll(".pool-hist").length === 0);
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
 });
 
 it("手机宽（390）：数没到和到了都不出横向滚动，池子下拉里占位不撑破", async () => {
