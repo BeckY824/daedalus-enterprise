@@ -517,7 +517,8 @@ export default function SettingsView({
       if (栏 && 栏 !== 写明的栏) { 我写的栏.current = 写明的栏; return; }
     }
     const 点 = 落点(写明的栏, 段们, 身份 === "系统管理员");
-    const 落 = 点?.段 ?? null;
+    // 旧链接 ?tab=switches 没有段，落到「功能开关」卡所在的那一段（它的第一个开关），不停在段顶
+    const 落 = 点?.段 ?? (点?.只开关 ? 注册表按id.get("org.switch.market_judge")?.段 ?? null : null);
     我写的栏.current = 写明的栏;
     // 旧链接 ?tab=switches：开关总览已并入搜索框「只看开关」，打开筛选
     // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -621,7 +622,7 @@ export default function SettingsView({
                 <button
                   type="button"
                   id={`set-grp-${组key}`}
-                  className={`set-nav-i set-nav-grp${组key === 当前组 ? " on" : ""}`}
+                  className="set-nav-i set-nav-grp"
                   aria-current={组key === 当前组 ? "true" : undefined}
                   onClick={() => { const 首 = 组内段(组key)[0]; if (首 && 去(首.key)) window.scrollTo?.({ top: 0 }); }}
                 >

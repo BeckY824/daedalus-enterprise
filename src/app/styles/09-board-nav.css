@@ -211,6 +211,8 @@
 :root:not([data-mode="dark"]) .set-nav-i.on { background: var(--hover); }
 /* 鼠标点过的项不留 :focus 底色，只有当前项（.on）高亮；键盘 Tab 到的仍有 :focus-visible 轮廓（12-07） */
 .set-nav-i:focus:not(:focus-visible):not(:hover):not(.on) { background: none; outline: none; }
+/* 组按钮是切页按钮：当前组只加粗字，不铺底（底只给当前子项，不双高亮，U-15 ①） */
+.set-nav-grp[aria-current="true"] b { color: var(--brand-deep); font-weight: 600; }
 .set-nav-i b { display: block; font-weight: 500; color: var(--ink); }
 .set-nav-i.on b { color: var(--brand-deep); font-weight: 600; }
 .set-nav-i span { display: block; margin-top: 1px; font-size: var(--fs-note); color: var(--text-muted); }

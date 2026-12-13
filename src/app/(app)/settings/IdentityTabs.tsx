@@ -14,8 +14,8 @@ import { 动作出错话 } from "@/lib/stale-deploy";
 export function PermTab({ 身份名, 项们 }: { 身份名: string; 项们: 能做项[] }) {
   return (
     <section className="set-id" aria-label="我能做什么">
+      {/* 栏标题「我能做什么」已由段标题（SettingsView 的 h2）写过一遍，这里只留身份名，不重复（U-15 ⑥） */}
       <div className="set-id-h">
-        <b>我能做什么</b>
         <span className="set-id-who">{身份名}</span>
       </div>
       <ul className="set-perm">
@@ -35,7 +35,6 @@ export function RulesTab({ 当前值 = {} }: { 当前值?: Partial<Record<string
   return (
     <section className="set-id">
       <div className="set-id-h">
-        <b>全公司规则</b>
         <span className="set-id-who">影响全公司，只有总管理能改；灰掉的只能看</span>
       </div>
       <ul className="set-lock">

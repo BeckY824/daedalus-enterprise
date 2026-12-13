@@ -310,6 +310,10 @@ button.proj-miss-chip { cursor: pointer; }
 @media (hover: none), (max-width: 767px) {
   :root:root .proj-info > .ant-card-head .ant-card-extra :is(.ant-btn, button) { min-width: var(--hit-touch); height: var(--hit-touch); }
 }
+/* 右栏「项目资料」卡头（U-08 ②）：标题不让位给右边的标记 / 图标——标题不收缩、不出省略号，放不下的图标组整组折到下一行靠右，标题始终写全 */
+:root:root .cd-side > .proj-fold > .proj-info > .ant-card-head > .ant-card-head-wrapper { flex-wrap: wrap; row-gap: 0; }
+:root:root .cd-side > .proj-fold > .proj-info > .ant-card-head > .ant-card-head-wrapper > .ant-card-head-title { flex: 0 0 auto; max-width: 100%; overflow: visible; text-overflow: clip; }
+:root:root .cd-side > .proj-fold > .proj-info > .ant-card-head > .ant-card-head-wrapper > .ant-card-extra { flex: 0 1 auto; margin-inline-start: auto; }
 /* M10-b 金额不截断：放不下在「 · 」处换行，每段数字不拆 */
 :root:root .proj-inline-val:has(> .proj-money) { overflow: visible; white-space: normal; text-overflow: clip; }
 :root:root .proj-money { min-width: 0; white-space: normal; }
