@@ -355,3 +355,18 @@ export async function 项目待确认页(me: 谁, projectId: string, 现在: Dat
   const [行] = await 行转界面([r], org, 现在);
   return { 行, 能处理: 可处理 && r.state === "待确认" };
 }
+
+/**
+ * 已同意（项目已成立）之后，确认人 / 被抄送的上级点开老链接（通知、90 分钟提醒里的 /projects/<id>）：
+ * 客户负责人本来就不是项目负责人、按项目权限进不了项目页（权限不放宽），给他客户页的编号让页面跳过去。
+ * 不是这些人、项目没成立 = null（页面照旧「找不到」）
+ */
+export async function 成立后的客户(me: 谁, projectId: string): Promise<string | null> {
+  const r = await 读行(projectId);
+  if (!r || r.state !== "已同意") return null;
+  const org = await 读组织于(prisma);
+  const 负责人 = await 客户负责人of(r.customerId);
+  const 确认们 = 确认人们(org, 负责人, r.creatorId);
+  const 是 = 能处理(org, me.id, 负责人, r.creatorId) || 确认们.includes(me.id) || 抄送上级们(org, 负责人, 确认们).includes(me.id);
+  return 是 ? r.customerId : null;
+}
