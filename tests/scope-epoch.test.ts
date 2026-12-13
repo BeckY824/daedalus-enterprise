@@ -40,7 +40,7 @@ function 假库() {
     user: { findMany: async () => { 计.算了++; if (计.卡住) await 计.卡住; return []; } },
     entMember: { findMany: async () => [] },
     entDept: { findMany: async () => [] },
-    setting: { findUnique: async () => null },
+    setting: { findUnique: async () => null, findMany: async () => [] },
   } as unknown as PrismaClient;
   return { db, 计 };
 }
