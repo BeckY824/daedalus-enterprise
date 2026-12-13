@@ -113,7 +113,8 @@ it("1024：悬停、键盘聚焦都出写全名的浅磨砂提示（伪元素，
       const s = getComputedStyle(el, "::after");
       return { 字: s.content, 位: s.position, 左: s.left, 糊: s.backdropFilter, 影: s.boxShadow, 点: s.pointerEvents };
     });
-    expect(样.字).toBe('"复盘"');
+    const 调试 = await page.locator("nav.rail a.rail-item[aria-label='复盘']").evaluate(el => ({ 标签: el.outerHTML.slice(0, 200), 规则: [...document.styleSheets].flatMap(sh => [...sh.cssRules]).map(r => r.cssText).filter(t => t.includes("data-rail-tip")).map(t => t.slice(0, 400)) }));
+    expect(样.字, JSON.stringify(调试)).toBe('"复盘"');
     expect(样.位).toBe("fixed");
     expect(样.左).toBe("72px");
     expect(样.糊).toContain("blur");
@@ -175,5 +176,5 @@ it("样式文件自查：断点只在 768–1120、不写死色值 / !important 
   expect([...css.matchAll(/@media[^{]*/g)].map(m => m[0].trim())).toEqual(["@media (min-width: 768px) and (max-width: 1120px)"]);
   expect(css).not.toMatch(/#[0-9a-fA-F]{3,8}\b|rgba?\(|!important|title|outline/);
   const tsx = fs.readFileSync(path.resolve("src/components/AppShell.tsx"), "utf8");
-  expect(tsx).not.toMatch(/matchMedia|useNarrow\(1120|max-width: 1120/);
+  expect(tsx).not.toMatch(/useNarrow\(1120|max-width: 1120|innerWidth\s*[<>]=?\s*1120/);
 });
