@@ -21,7 +21,7 @@ import { 并入id们, 排除id们 } from "@/lib/pool-name-exception";
 import { 已开票撤回天数 } from "./invoiced-words";
 import { 可开票币种, 可开票金额 } from "./invoice-amount";
 import { 结算开着 } from "./settle-switch";
-import { 开票百分比, 开票比分母 } from "./settle-view";
+import { 开票百分比 } from "./settle-view";
 
 export const 开票状态们 = ["", "yes", "no"] as const;
 export type 开票状态 = (typeof 开票状态们)[number];
@@ -47,7 +47,7 @@ export type 开票行 = {
   取消不给: string | null;
   /**
    * 已开票金额和开票%（金额第一刀·界面，1212A-67D）：只有「财务管理」开着才有这个键，关着一个字段都不多（页面和现在逐字一样）。
-   * 开票比 = 已开票金额 ÷ 结算金额，结算金额空 / 0 / 币种和已开票币种不同 = null（界面「—」），超过 100% 照实给
+   * 开票比 = 已开票金额 ÷ 可开票金额（E-1135 / E-1147；和本行「可开票金额」同一个数，手改过以手改值为准），可开票金额空 / 0 / 币种和已开票币种不同 = null（界面「—」），超过 100% 照实给
    */
   开票?: { 已开票金额: number | null; 已开票币种: string; 开票比: number | null };
 };
@@ -114,7 +114,7 @@ export async function 读开票页(
       skip: (页 - 1) * 每页,
       take: 每页,
       // 只取这几样：不整行取出来再在界面藏（沟通、提成、联系人、负责人一概不取）
-      select: { id: true, name: true, currency: true, contractAmount: true, contractCurrency: true, brokerFee: true, otherFee: true, invoiceAmountOverride: true, invoiced: true, invoicedAt: true, settleAmount: true, settleCurrency: true, settleStatus: true, invoicedAmount: true, customer: { select: { ...显名列, pool: { select: { customerId: true } } } } },
+      select: { id: true, name: true, currency: true, contractAmount: true, contractCurrency: true, brokerFee: true, otherFee: true, invoiceAmountOverride: true, invoiced: true, invoicedAt: true, invoicedAmount: true, customer: { select: { ...显名列, pool: { select: { customerId: true } } } } },
     }),
   ]));
   const 行 = 取.map((p): 开票行 => {
@@ -132,7 +132,7 @@ export async function 读开票页(
       币种: 可开票币种(p),
       已开票: p.invoiced,
       取消不给: p.invoiced ? 取消已开票不给(me, org, p.invoicedAt, 现在, 已开票撤回天数) : null,
-      ...(开 ? { 开票: { 已开票金额: p.invoicedAmount ?? null, 已开票币种: 可开票币种(p), 开票比: 开票百分比(p.invoicedAmount, 开票比分母(p), 可开票币种(p), p.settleCurrency) } } : {}),
+      ...(开 ? { 开票: { 已开票金额: p.invoicedAmount ?? null, 已开票币种: 可开票币种(p), 开票比: 开票百分比(p.invoicedAmount, 可开.值, 可开票币种(p), 可开票币种(p)) } } : {}),
     };
   });
   return { ok: true, 行, 总数, 页, 每页, 能勾: 能标已开票(me, org), ...(开 ? { 有开票金额列: true as const } : {}) };
