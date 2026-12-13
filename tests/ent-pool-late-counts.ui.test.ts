@@ -1,6 +1,6 @@
 /**
  * 公海先出行（1214A-06）：行先出来，数字后到。数没到：各池 / 页头 / 分页的数那一格只留固定宽空位、页面上没有「0」；到了填上；取失败写「没取到」。
- * 时间：行里的时间都是现在往前推的相对值，不写日历日期。
+ * 时间：行里的时间是一个固定的老时刻，不依赖真实今天。
  */
 import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
@@ -27,7 +27,7 @@ beforeAll(async () => {
     import Pool from '@/app/(app)/pool/PoolView';
     import {BusinessProvider} from '@/lib/business-client';import {DEFAULT_BUSINESS} from '@/lib/business-config';
     import {快捷们} from '@/lib/enterprise/unified-pool';
-    const 现在=new Date().toISOString();
+    const 现在='2000-01-01T00:00:00.000Z';
     const 行=(i)=>({id:'c:'+i,种:'客户',customerId:String(i),projectId:null,客户名:'客户'+i,项目名:null,进程:null,进程明细:null,属性:'线索池',最后跟进:现在,入池时间:现在,创建时间:现在,类:'主动退回',累计:0,入池原因:'退回',快捷:null,原负责人是我:false});
     window.__render=(模式)=>{
       let 好,坏;
