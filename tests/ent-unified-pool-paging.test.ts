@@ -330,7 +330,7 @@ describe("统一公海：先出行 和 读公海页 逐页一样", () => {
     当(u);
     const r = await 以谁的身份(u.id, () => 读公海页先出行(u, sp, page, pageSize));
     if (!("先出" in r)) return { 先出: false, 值: 去隐藏数(r) };
-    expect(Object.keys(r).sort()).toEqual(["先出", "当前页", "有分线", "行", "计数"].sort());
+    expect(Object.keys(r).sort()).toEqual(["先出", "当前页", "有分线", "有历史隐藏", "行", "计数"].sort());
     const 数 = await r.计数;
     expect(数).not.toBeNull();
     const { 行, 当前页 } = r;
@@ -360,6 +360,26 @@ describe("统一公海：先出行 和 读公海页 逐页一样", () => {
     expect(先出次).toBeGreaterThan(20);
     expect(等齐次).toBeGreaterThan(8);
   }, 180_000);
+  it("放不满的页：第一次取到的那一段夹页后起点没变就复用，不再查第二遍；起点变了（越界页夹回末页）才重取，行仍和 读公海页 一样（1214A-06 可改 3）", async () => {
+    const 总 = (await 新(组.总管理, {}, 1, 7)).总数;
+    const 大小 = [7, 6, 5, 4, 3].find((n) => 总 % n !== 0)!; // 末页不满一页才不走先出
+    const 页数 = Math.ceil(总 / 大小);
+    const 取段次数 = async (page: number) => {
+      const 探 = vi.spyOn(prisma, "$queryRawUnsafe");
+      try {
+        当(组.总管理);
+        const r = await 以谁的身份(组.总管理.id, () => 读公海页先出行(组.总管理, {}, page, 大小));
+        expect("先出" in r).toBe(false);
+        return { 次: 探.mock.calls.filter(([sql]) => /^SELECT c\.id AS id, .* LIMIT \? OFFSET \?$/s.test(String(sql))).length, 行: 去隐藏数(r as never) };
+      } finally { 探.mockRestore(); }
+    };
+    const 末 = await 取段次数(页数);
+    expect(末.次, "末页：只取一次").toBe(1);
+    expect(末.行).toEqual(await 新(组.总管理, {}, 页数, 大小));
+    const 过 = await 取段次数(页数 + 3);
+    expect(过.次, "越界页：起点变了，要重取一次").toBe(2);
+    expect(过.行).toEqual(await 新(组.总管理, {}, 页数 + 3, 大小));
+  }, 60_000);
   it("末页和越界页不走先出（要夹页、补别线行，必须等数）", async () => {
     const 一 = await 新(组.总管理, {}, 1, 7);
     const 页数 = Math.ceil(一.总数 / 7);
