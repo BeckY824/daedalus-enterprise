@@ -139,10 +139,10 @@ describe("冷项目三选一：不出卡的情况", () => {
     expect(await 读三选一卡(项目, 乙, 满)).toBeNull();
   });
 
-  it("客户已在公海 / 已删 / 钟不活跃", async () => {
+  it("客户已在公海 / 已删；钟沉睡照出卡", async () => {
+    // 1214A 更正（E-989）：沉睡客户名下的项目照出卡，不再被「客户沉睡」挡掉；已删 / 公海的客户仍不出
     await prisma.entCustomerClock.update({ where: { customerId: 客户 }, data: { state: "沉睡" } });
-    expect(await 读三选一卡(项目, 乙, 满)).toBeNull();
-    await prisma.entCustomerClock.update({ where: { customerId: 客户 }, data: { state: "活跃" } });
+    expect(await 读三选一卡(项目, 乙, 满)).not.toBeNull();
     await prisma.customer.update({ where: { id: 客户 }, data: { deletedAt: 过(1) } });
     expect(await 读三选一卡(项目, 乙, 满)).toBeNull();
   });

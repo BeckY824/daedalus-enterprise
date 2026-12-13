@@ -13,12 +13,12 @@ import { 能力, 能力表, 新功能开着 } from "@/lib/capability";
 import type { 组织规则 } from "@/lib/project/org-rules";
 import type { 组织 } from "./org";
 import { 通知里的客户名 } from "./notice-mask";
-import { 读冷项目 } from "./tri-state-detail";
+import { 读冷项目们 } from "./tri-state-detail";
 import { 分批 } from "./tri-state-db";
 import { beijingDay } from "@/lib/business-clock";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 找条线总管理, 找直属上级, 本人在职 } from "./tri-state-people";
-import { 冷档of, 冷项目再提间隔 as 再提间隔常量 } from "./cold-days";
+import { 冷档of, 冷项目再提间隔 as 再提间隔常量, 冷项目客户条件 } from "./cold-days";
 import { 同日进公海的项目们, 到档起日 } from "./cold-same-day";
 import { 看不到客户写法, 冷项目三选一开关, 本轮三选一, 顺延上限, 三选一审计前缀, 能再顺延, 暂不出的客户们 } from "./cold-choice";
 import { 首页卡的人 } from "@/lib/project/home-cards-db";
@@ -55,6 +55,12 @@ export const 冷命中 = (天: number, 起: number, 间隔 = 1): boolean => {
  */
 export const 冷补扫封顶 = 2;
 
+/**
+ * 新口径：第 42 天（停滞）、三选一那天这两个「首次坎」不被封顶挡掉：停机跨过它们时，恢复后第一次扫补发最近这一次（每个项目仍只一行）。
+ * 天 - 起 < 7 = 还没到下一个 7 天坎；天 - 原间隔 < 起 = 首次坎落在没扫过的那几天里（没封顶的间隔）。只补停机不到 7 天的（水位很旧 / 刚打开开关当天不连补，防一次涌出）；别的坎照旧封顶 2
+ */
+export const 首坎漏补 = (天: number, 起: number, 原间隔: number): boolean => 原间隔 < 冷项目再提间隔 && 天 >= 起 && 天 - 起 < 冷项目再提间隔 && 天 - Math.max(1, 原间隔) < 起;
+
 type 并行 = { 行: 冷项目行; 线: string | null; ids: string[]; 天们: number[] };
 const 小 = (a: string, b: string) => (a < b ? a : b);
 
@@ -63,7 +69,8 @@ const 小 = (a: string, b: string) => (a < b ? a : b);
  * 间隔 = 距上次扫成那天隔了几天（没有水位 = 1，只算今天）
  */
 export async function 冷项目分档(org: 组织, 规则: 组织规则, 现在: Date, 间隔 = 1): Promise<Map<string, 冷项目收件>> {
-  间隔 = Math.min(Math.max(1, 间隔), 冷补扫封顶);
+  const 原间隔 = Math.max(1, 间隔);
+  间隔 = Math.min(原间隔, 冷补扫封顶);
   const 出 = new Map<string, 冷项目收件>();
   if (!能力(能力表.项目)) return 出;
   // 冷项目 21 / 43 天新口径开关（1214A-cold-21-43，三选一挂在它下面）：关着 = 天数读组织规则、下面所有「三选一」分支都不走、不多查一条库，行为同没做这件事
@@ -74,7 +81,7 @@ export async function 冷项目分档(org: 组织, 规则: 组织规则, 现在:
   const 项目们 = await prisma.project.findMany({
     where: {
       phase: { in: ["线索", "商机"] }, result: null, pooledAt: null, deletedAt: null, ownerId: { not: "" },
-      customer: { deletedAt: null, pool: { is: null }, poolInvalidAt: null, entClock: { is: { state: "活跃" } } },
+      customer: 冷项目客户条件(选开), // 新口径：沉睡客户名下的项目照发（E-989 第 21 天客户一条、项目一条，不合并不去重）；关着仍要求客户活跃
     },
     select: { id: true, ownerId: true, customerId: true, customer: { select: { id: true, salesOwnerId: true, name: true, shortName: true, customerNo: true, bizLine: true } } },
   });
@@ -82,7 +89,8 @@ export async function 冷项目分档(org: 组织, 规则: 组织规则, 现在:
   // 驻场暂缓（E-671）、离职交接中：卡、列表、汇总同一个判断（暂不出的客户们，判客户负责人而非项目负责人）
   const 不出 = await 暂不出的客户们(项目们, 现在);
   const 天们: Record<string, number> = {};
-  for (const 批 of 分批(项目们.filter((p) => !不出.has(p.customerId)).map((p) => p.id), 300)) Object.assign(天们, await 读冷项目(批, 现在));
+  const 动静们: Record<string, string> = {};
+  for (const 批 of 分批(项目们.filter((p) => !不出.has(p.customerId)).map((p) => p.id), 300)) for (const [id, x] of Object.entries(await 读冷项目们(批, 现在))) { 天们[id] = x.天; 动静们[id] = x.动静日; }
   // 每个项目按天数定档：>=推总管理 且今天命中节奏 进总管行；>=抄上级 且今天命中节奏 进上级行；负责人那一层从「标冷」天起、今天命中节奏才进。
   // 合并 key = 客户 + 负责人 + 档，N 只数本档项目
   const 上级行们 = new Map<string, 并行>();
@@ -104,23 +112,29 @@ export async function 冷项目分档(org: 组织, 规则: 组织规则, 现在:
     if (天 === undefined || 天 < 档.标冷) continue;
     const k = `${p.customerId}\n${p.ownerId}`;
     // 选了「继续跟」推的那 30 天里：负责人和直属上级都不再收这个项目的冷项目提醒（总控 12-13）；到期（天 >= 起）重新按档走
-    const 本 = 选开 && 天 >= 档.三选一 ? 本轮三选一(档, 轮们.get(p.id), 天, 现在) : null;
+    const 本 = 选开 && 天 >= 档.三选一 ? 本轮三选一(档, 轮们.get(p.id), 天, 现在, 动静们[p.id]) : null;
     if (本 && 本.n > 0 && 天 < 本.起) continue;
     // 开关关着：到推总管理档只发总管理那一行（老口径）；开着：第 42 天起上级行和总管行同一个坎一起发（下面 else 分支），不再有「到档就只剩总管理」
+    // 新口径：同一客户的项目按第 42 天前后分两行（即将停滞 / 停滞），不把第 21 天的算进「项目停滞」
+    const 段 = 选开 ? (天 >= 档.推总管理 ? "\n停" : "\n将") : "";
+    const 补停 = 选开 && 首坎漏补(天, 档.推总管理, 原间隔);
     if (!选开 && 天 >= 档.推总管理) { if (冷命中(天, 档.推总管理, 间隔)) 并(总管行们, `${k}\n总管`, 天, p); }
-    else if (天 >= 档.抄上级 && 冷命中(天, 档.抄上级, 间隔)) {
-      并(上级行们, `${k}\n上级`, 天, p);
+    else if (天 >= 档.抄上级 && (冷命中(天, 档.抄上级, 间隔) || 补停)) {
+      并(上级行们, `${k}\n上级${段}`, 天, p);
       // 开关开着：第 21 / 28 / 35 天「项目即将停滞」负责人 + 直属上级同时收；第 42 天起「项目停滞」再加条线总管理，之后同节奏每 7 天再提（E-982 / E-989）
-      if (选开 && 天 >= 档.推总管理) 并(总管行们, `${k}\n总管`, 天, p);
+      if (选开 && 天 >= 档.推总管理) 并(总管行们, `${k}\n总管${段}`, 天, p);
     }
     if (选开 && 天 >= 档.三选一 && 本人在职(org, p.ownerId)) {
       const { n, 起 } = 本!;
       // 到点当天提一次，没选每满 7 天再提（卡一直挂着，不自动结束 / 放回）；3 次用满的同时抄条线总管理
-      if (n <= 顺延上限 && 天 >= 起 && 冷命中(天, 起, 间隔)) 待选候选.push({ p, 天, n, 起 });
+      if (n <= 顺延上限 && 天 >= 起 && (冷命中(天, 起, 间隔) || 首坎漏补(天, 起, 原间隔))) 待选候选.push({ p, 天, n, 起 });
     }
-    if (冷命中(天, 档.标冷, 间隔)) {
-      let 负 = 负责们.get(k);
-      if (!负) { 负 = { 客户名: 通知里的客户名(p.customer), 负责人: p.ownerId, 线: p.customer.bizLine, 项: new Map(), 客户id: p.customerId, 客户主: p.customer.salesOwnerId }; 负责们.set(k, 负); }
+    // 新口径：到了三选一档，在职负责人不再收普通行（只收「等你选」）；停用负责人的代收行照旧
+    const 不发普通 = 选开 && 天 >= 档.三选一 && 本人在职(org, p.ownerId);
+    if (!不发普通 && (冷命中(天, 档.标冷, 间隔) || 补停)) {
+      const kk = `${k}${段}`;
+      let 负 = 负责们.get(kk);
+      if (!负) { 负 = { 客户名: 通知里的客户名(p.customer), 负责人: p.ownerId, 线: p.customer.bizLine, 项: new Map(), 客户id: p.customerId, 客户主: p.customer.salesOwnerId }; 负责们.set(kk, 负); }
       负.项.set(p.id, 天);
     }
   }
@@ -149,7 +163,8 @@ export async function 冷项目分档(org: 组织, 规则: 组织规则, 现在:
   for (const 并 of 待选行们.values()) 发(并.行.负责人, 并, (收, 行) => { (收.待选 ??= []).push(行); });
   for (const 并 of 用满行们.values()) for (const u of 找条线总管理(org, 并.线, 并.行.负责人)) 发(u, 并, (收, 行) => { (收.用满 ??= []).push(行); });
   for (const 并 of 总管行们.values()) for (const u of 找条线总管理(org, 并.线, 并.行.负责人)) 发(u, 并, (收, 行) => { 收.总管.push(行); });
-  for (const 并 of 上级行们.values()) for (const u of 找直属上级(org, 并.线, 并.行.负责人)) 发(u, 并, (收, 行) => { 收.上级.push(行); });
+  // 新口径：负责人已停用的，直属上级收到的那一行写「已停用，请安排跟进」（放进代收，不写普通「抄送你」）
+  for (const 并 of 上级行们.values()) for (const u of 找直属上级(org, 并.线, 并.行.负责人)) 发(u, 并, (收, 行) => { (选开 && !本人在职(org, 并.行.负责人) ? 收.代收 : 收.上级).push(行); });
   for (const 负 of 负责们.values()) {
     // 负责人在职发本人；已停用不发给他，改发他停用前的直属上级（E-907 三；上级也停用 / 没有往条线总管理、系统管理员兜）
     const 在职 = 本人在职(org, 负.负责人);
@@ -193,7 +208,7 @@ export function 冷项目行文字(行: 冷项目行, 档: "负责" | "代收" |
     const 称 = 行.天 >= 新口径.停滞起 ? "项目停滞" : "项目即将停滞";
     if (档 === "负责") return `「${行.客户名}」有 ${行.数} 个冷项目（${久}没动静，${称}），记一条沟通或推进节点即可`;
     if (档 === "代收") return `「${行.客户名}」有 ${行.数} 个冷项目（${久}没动静，${称}），负责人 ${名(行.负责人)} 已停用，请安排跟进`;
-    return `「${行.客户名}」有 ${行.数} 个冷项目（${久}没动静，${称}，${档 === "总管" ? "需裁决" : "抄送你"}），负责人 ${名(行.负责人)}`;
+    return `「${行.客户名}」有 ${行.数} 个冷项目（${久}没动静，${称}，抄送你），负责人 ${名(行.负责人)}`;
   }
   if (档 === "负责") return `「${行.客户名}」有 ${行.数} 个冷项目（${久}没动静），记一条沟通或推进节点即可`;
   if (档 === "代收") return `「${行.客户名}」有 ${行.数} 个冷项目（${久}没动静），负责人 ${名(行.负责人)} 已停用，请安排跟进`;

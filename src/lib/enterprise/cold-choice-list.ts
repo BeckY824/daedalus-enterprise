@@ -15,7 +15,8 @@ import { 生效组织规则 } from "@/lib/project/org-rules-store";
 import { 读组织 } from "./org";
 import { 条线范围of } from "./line-viewer";
 import { 本人在职 } from "./tri-state-people";
-import { 读冷项目 } from "./tri-state-detail";
+import { 读冷项目们 } from "./tri-state-detail";
+import { 冷项目客户条件 } from "./cold-days";
 import { 分批 } from "./tri-state-db";
 import { 通知里的客户名 } from "./notice-mask";
 import { 冷项目三选一开关, 冷档, 本轮三选一, 暂不出的客户们, 看不到客户写法, 顺延上限, 能再顺延 } from "./cold-choice";
@@ -71,7 +72,7 @@ export async function 读冷项目列表(me: { id: string; role: string }, 现�
   const 早于 = new Date(现在.getTime() - 档.标冷 * 86400000);
   const where = {
     phase: { in: ["线索", "商机"] as string[] }, result: null, pooledAt: null, deletedAt: null, ownerId: { not: "" }, createdAt: { lte: 早于 },
-    customer: { deletedAt: null, pool: { is: null }, poolInvalidAt: null, entClock: { is: { state: "活跃" as const } } },
+    customer: 冷项目客户条件(),
   };
   const select = { id: true, name: true, ownerId: true, customerId: true, customer: { select: { name: true, shortName: true, customerNo: true, salesOwnerId: true } } };
   const 页 = (游标: string | undefined) => ({ select, orderBy: { id: "asc" as const }, take: 候选页, ...(游标 ? { cursor: { id: 游标 }, skip: 1 } : {}) });
@@ -80,7 +81,8 @@ export async function 读冷项目列表(me: { id: string; role: string }, 现�
   const 在职的 = 项目们.filter((p) => 本人在职(org, p.ownerId) && !不出.has(p.customerId));
   if (!在职的.length) return [];
   const 天们: Record<string, number> = {};
-  for (const 批 of 分批(在职的.map((p) => p.id), 冷天数一批)) Object.assign(天们, await 读冷项目(批, 现在));
+  const 动静们: Record<string, string> = {};
+  for (const 批 of 分批(在职的.map((p) => p.id), 冷天数一批)) for (const [id, x] of Object.entries(await 读冷项目们(批, 现在))) { 天们[id] = x.天; 动静们[id] = x.动静日; }
   const 冷的 = 在职的.filter((p) => (天们[p.id] ?? -1) >= 档.标冷);
   if (!冷的.length) return [];
   const 轮们 = new Map<string, { coldDay: string; deferCount: number; deferNext: number | null }>();
@@ -92,7 +94,7 @@ export async function 读冷项目列表(me: { id: string; role: string }, 现�
   else for (const r of await 分段查(冷的.map((p) => p.id), (段) => prisma.project.findMany({ where: { id: { in: 段 }, ...露 }, select: { id: true } }))) 露的.add(r.id);
   const 名们 = new Map((await 分段查([...new Set(冷的.map((p) => p.ownerId))], (段) => prisma.user.findMany({ where: { id: { in: 段 } }, select: { id: true, name: true } }))).map((u) => [u.id, u.name]));
   const 行们: 冷项目表行[] = [];
-  const 本们 = new Map(冷的.map((p) => [p.id, 天们[p.id] >= 档.三选一 ? 本轮三选一(档, 轮们.get(p.id), 天们[p.id], 现在) : { n: 0, 起: 档.三选一 }]));
+  const 本们 = new Map(冷的.map((p) => [p.id, 天们[p.id] >= 档.三选一 ? 本轮三选一(档, 轮们.get(p.id), 天们[p.id], 现在, 动静们[p.id]) : { n: 0, 起: 档.三选一 }]));
   // 客户同一天进公海的（E-1279 1A）：项目跟客户一起进，不等负责人选；只对到了三选一那天的几个算
   const 今天 = beijingDay(现在);
   const 同日 = await 同日进公海的项目们(冷的.filter((p) => 本们.get(p.id)!.n <= 顺延上限 && 天们[p.id] >= 本们.get(p.id)!.起).map((p) => ({ id: p.id, customerId: p.customerId, 起日: 到档起日(今天, 天们[p.id], 本们.get(p.id)!.起) })), 现在);
@@ -101,7 +103,7 @@ export async function 读冷项目列表(me: { id: string; role: string }, 现�
     const { n, 起 } = 本们.get(p.id)!;
     if (n > 顺延上限) continue;
     const 到 = 天 >= 起 && !同日.has(p.id);
-    const 节点 = 同日.has(p.id) ? "客户同日进公海，项目跟着进" : 到 ? (能再顺延(n) ? "等负责人三选一" : "继续跟已用完，只能结束或放回公海") : n > 0 ? `继续跟中（第 ${n} 次，第 ${起} 天再选）` : 天 >= 档.推总管理 ? "已抄直属上级" : "已标冷";
+    const 节点 = 同日.has(p.id) ? "客户同日进公海，项目跟着进" : 到 ? (能再顺延(n) ? "等负责人三选一" : "继续跟已用完，只能结束或放回公海") : n > 0 ? `继续跟中（第 ${n} 次，第 ${起} 天再选）` : 天 >= 档.推总管理 ? "项目停滞" : "项目即将停滞";
     行们.push({ id: p.id, 项目: p.name, 客户id: p.customerId, 客户: 露的.has(p.id) ? 通知里的客户名(p.customer) : 看不到客户写法, 负责人id: p.ownerId, 负责人: 名们.get(p.ownerId) ?? "", 天, 节点, 已顺延: n, 到三选一: 到, 还差: 到 || 同日.has(p.id) ? 0 : 起 - 天, 能继续跟: 能再顺延(n), 抄总管理: 到 && !能再顺延(n), 能选: p.ownerId === me.id });
   }
   return 行们.sort((a, b) => b.天 - a.天 || (a.id < b.id ? -1 : 1));

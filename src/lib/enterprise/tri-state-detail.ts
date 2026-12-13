@@ -22,7 +22,9 @@ import type { 组织规则 } from "@/lib/project/org-rules";
 import type { Prisma } from "@/generated/prisma";
 import { 无负责人占位Id只读 } from "@/lib/no-owner-db";
 import { 换负责人原行of } from "@/lib/owner-log-db";
-import { 算三态, 差天, 待回收提醒次数, 计时起算日, 客户回收起点, 加天, 起算偏移上限天 } from "./tri-state";
+import { 算三态, 差天, 待回收提醒次数, 计时起算日, 客户回收起点, 加天, 起算偏移上限天, 驻场暂缓顺延天, 换负责人归零, type 驻场暂缓段 } from "./tri-state";
+import { 换负责人们of, 并上撤销计次, 撤销计次们 } from "./tri-state-transfer";
+import { 系统, 超时自动转理由 } from "@/lib/project/timeout";
 import { 冷档of, 冷项目新口径开着 } from "./cold-days";
 import { 分段查, 导入完成日们, 起算偏移们, 有效历史标记, 收三态客户, 三态开着, 读占位词, 读沟通附件们, 按行造词表, 判定词表键们, 待交接理由, type 三态客户 } from "./tri-state-db";
 import { 继续持有身份, 暂缓回收不给, 能代选了, 代选起始, type 在计时 } from "./tri-state-hold";
@@ -231,6 +233,16 @@ export const 冷项目看沟通条数 = 50;
  * 只认线索 / 商机阶段、没结局、没进公海、没删的。一句 SQL：项目行（建档、最近换节点）和每个项目最近几条沟通并在一起读回来
  */
 export async function 读冷项目(projectIds: readonly string[], 现在: Date = new Date(), 占位词?: 判定词表): Promise<Record<string, number>> {
+  const 出: Record<string, number> = {};
+  for (const [id, x] of Object.entries(await 读冷项目们(projectIds, 现在, 占位词))) 出[id] = x.天;
+  return 出;
+}
+
+/** 冷项目的一行：天 = 没动静天数；动静日 = 项目自己最近一次动静的北京日（不含客户起点和暂缓顺延；新口径下含换负责人归零日），三选一认「这一轮」用它 */
+export type 冷项目天 = { 天: number; 动静日: string };
+
+/** 同 读冷项目，多带一个项目自己的动静日（卡 / 列表 / 汇总 / 继续跟四处认轮次共用） */
+export async function 读冷项目们(projectIds: readonly string[], 现在: Date = new Date(), 占位词?: 判定词表): Promise<Record<string, 冷项目天>> {
   if (!projectIds.length) return {};
   const 规则 = await 生效组织规则();
   if (!(await 三态开着(规则))) return {};
@@ -303,18 +315,25 @@ SELECT 'f' AS t, x.pid AS id, x.at AS a, x.cat AS b, x.content AS content, x.src
   const 标冷 = 冷档of(规则, 新口径).标冷;
   // E-1021：起算往后挪了的客户，名下项目的钟起点跟客户钟同一天后移（没记录的客户不进这张表，走原来的 起算日）
   const { 地们: 起算地, 在表: 客户在表 } = 新口径 ? { 地们: new Map<string, string>(), 在表: new Set<string>() } : await 项目起算地们(projectIds, 起算日);
-  const 新起点 = 新口径 ? await 项目回收起点们(projectIds, 起算日, 今天) : null;
-  const 出: Record<string, number> = {};
+  const 新起 = 新口径 ? await 项目回收起点们(projectIds, 起算日, 今天) : null;
+  const 新起点 = 新起?.起点 ?? null;
+  const 换人日们 = 新口径 ? await 项目换人日们(projectIds, 规则) : null;
+  const 出: Record<string, 冷项目天> = {};
   for (const [id, 时刻们] of 项目) {
     const 有效 = 有效沟通.get(id);
     const 全 = 有效 === undefined ? 时刻们 : [...时刻们, 有效];
     if (!全.length) continue;
-    const 日 = beijingDay(new Date(Math.max(...全)));
+    const 自己日 = beijingDay(new Date(Math.max(...全)));
+    // 新口径：换负责人归零（和客户钟同一套判定，见 项目换人日们）也是项目的动静日
+    const 换日 = 换人日们?.get(id);
+    const 日 = 换日 && 换日 > 自己日 ? 换日 : 自己日;
     // E-906：客户不在小表的老项目，起点按项目 id 稳定散列后推 0–9 天（只对起算日前就没动静的；在表的沿用客户偏移、不叠加；只推后）
     // 新口径开着：起点 = 它的客户回收起点（含导入 + 30、起算挪的天数、挪 0 天但在表里的、暂缓顺延），不散列；有自己的新沟通 / 新节点晚于起点的照旧按最近的算
     const 地 = 新起点 ? 新起点.get(id) ?? null : 起算地.get(id) ?? (起算日 && 日 < 起算日 && !客户在表.has(id) ? 加天(起算日, 项目起算偏移天(id)) : 起算日);
-    const 天 = 差天(地 && 日 < 地 ? 地 : 日, 今天);
-    if (天 >= 标冷) 出[id] = 天;
+    // 新口径：动静日晚于客户起点的，驻场暂缓顺延从项目自己的动静日算起（和客户钟 基准日 同一个算法）；动静日不晚于起点的，起点本身已含顺延
+    const 起 = 地 && 日 < 地 ? 地 : 新起 ? 加天(日, 驻场暂缓顺延天(新起.段们.get(id), 日)) : 日;
+    const 天 = 差天(起, 今天);
+    if (天 >= 标冷) 出[id] = { 天, 动静日: 日 };
   }
   return 出;
 }
@@ -430,13 +449,15 @@ async function 项目起算地们(projectIds: readonly string[], 系统起算日
  * 取数同客户钟：系统起算日、导入完成日、起算挪天表（挪 0 天但在表里的照样算 0 天）、负责人驻场暂缓段们（带换人记录切段，同 收三态客户）。
  * 暂缓存档里一个人都没有（常态）= 不多读换人记录。起点算不出（没有起算日可依据）的项目不在 Map 里。今天 = 北京日，只给暂缓段取「还没开始的不算」用
  */
-async function 项目回收起点们(projectIds: readonly string[], 系统起算日: string | null, 今天: string): Promise<Map<string, string>> {
+async function 项目回收起点们(projectIds: readonly string[], 系统起算日: string | null, 今天: string): Promise<{ 起点: Map<string, string>; 段们: Map<string, 驻场暂缓段[]> }> {
   const 出 = new Map<string, string>();
+  const 段们出 = new Map<string, 驻场暂缓段[]>();
+  const 返 = { 起点: 出, 段们: 段们出 };
   const 行们 = await 分段查([...projectIds], (段) => prisma.$queryRawUnsafe<{ id: string; customerId: string; owner: string | null }[]>(
     `SELECT p.id AS id, p."customerId" AS "customerId", c."salesOwnerId" AS owner FROM "Project" p JOIN "Customer" c ON c.id = p."customerId" WHERE p.id IN (${段.map(() => "?").join(", ")})`,
     ...段,
   ));
-  if (!行们.length) return 出;
+  if (!行们.length) return 返;
   const 客户ids = [...new Set(行们.map((r) => r.customerId))];
   const 导入 = await 导入完成日们(prisma, 客户ids);
   const 偏移 = await 起算偏移们(prisma, 客户ids);
@@ -451,17 +472,58 @@ async function 项目回收起点们(projectIds: readonly string[], 系统起算
     }
   }
   const 起们 = new Map<string, string | null>();
+  const 客户段们 = new Map<string, 驻场暂缓段[]>();
   for (const r of 行们) {
     if (!起们.has(r.customerId)) {
+      const 段们 = 有暂缓 && r.owner ? 客户的暂缓段们(暂缓存, r.owner, r.customerId, 今天, 换人.get(r.customerId) ?? []) : [];
+      客户段们.set(r.customerId, 段们);
       起们.set(r.customerId, 客户回收起点({
         系统起算日: 系统起算日 ?? undefined,
         导入完成日: 导入.get(r.customerId) ?? null,
         起算偏移天: 偏移.get(r.customerId) ?? 0,
-        驻场暂缓段们: 有暂缓 && r.owner ? 客户的暂缓段们(暂缓存, r.owner, r.customerId, 今天, 换人.get(r.customerId) ?? []) : [],
+        驻场暂缓段们: 段们,
       }));
     }
     const 起 = 起们.get(r.customerId);
     if (起) 出.set(r.id, 起);
+    段们出.set(r.id, 客户段们.get(r.customerId) ?? []);
+  }
+  return 返;
+}
+
+/**
+ * 新口径：项目 id → 它最近一次「算数的换负责人」那天（北京日）。项目的换人痕（转让 / 公海领取 / 分配 / 离职交接带走）和客户钟同一套判定，不另写一份（M-公海-20）：
+ *   - 公海领取 / 分配（pool-claim，整包、单个项目领、分配三个入口都写它）：总归零；
+ *   - 转让（transfer）：同一天客户那边有转让 / 离职交接记录的，看客户那条存着的「归零」（同一客户 12 个月内第 3 次转让起不归零）；客户那边没有的（单个项目转让），拿客户之前的转让次数按 换负责人归零 现算；
+ *   - 超时自动轮转（系统发起的转让）不归零；撤销转让删的是被撤的那行，自然还原。
+ * 归零则这个项目的没动静天数和继续跟次数（按动静日认轮次）一起从这天重数。没有换人痕的项目不在 Map 里。
+ */
+async function 项目换人日们(projectIds: readonly string[], 规则: 组织规则): Promise<Map<string, string>> {
+  const 出 = new Map<string, string>();
+  const 痕们 = await 分段查([...projectIds], (段) => 看全部(() => prisma.projectNodeLog.findMany({
+    where: { projectId: { in: 段 }, kind: { in: ["transfer", "pool-claim"] } },
+    select: { projectId: true, kind: true, userId: true, reason: true, at: true, project: { select: { customerId: true } } },
+  })));
+  if (!痕们.length) return 出;
+  const 客户ids = [...new Set(痕们.map((x) => x.project.customerId))];
+  const 日志 = await 分段查(客户ids, (段) => 看全部(() => prisma.customerOwnerLog.findMany({ where: { customerId: { in: 段 } }, select: { id: true, customerId: true, at: true, kind: true, clockReset: true, fromOwnerId: true }, orderBy: [{ at: "asc" }, { id: "asc" }] })));
+  const 按客户 = new Map<string, typeof 日志>();
+  for (const r of await 去掉合并挪来的(prisma, 日志)) 按客户.set(r.customerId, [...(按客户.get(r.customerId) ?? []), r]);
+  const 计次 = await 撤销计次们(prisma, 客户ids);
+  const 客户换人 = new Map<string, ReturnType<typeof 换负责人们of>>();
+  for (const id of 客户ids) 客户换人.set(id, 换负责人们of(并上撤销计次(按客户.get(id) ?? [], 计次.get(id)), 规则.三态));
+  for (const x of 痕们) {
+    const 日 = beijingDay(x.at);
+    let 零 = true;
+    if (x.kind === "transfer") {
+      if (x.userId === 系统.id && x.reason?.includes(超时自动转理由)) 零 = false;
+      else {
+        const 们 = 客户换人.get(x.project.customerId) ?? [];
+        const 同日 = 们.filter((r) => r.日 === 日 && (r.方式 === "转让" || r.方式 === "离职交接"));
+        零 = 同日.length ? 同日.some((r) => r.归零 !== false) : 换负责人归零(们.filter((r) => r.日 < 日), { 日, 方式: "转让" }, 规则.三态);
+      }
+    }
+    if (零 && 日 > (出.get(x.projectId) ?? "")) 出.set(x.projectId, 日);
   }
   return 出;
 }

@@ -30,10 +30,10 @@ import { 读驻场暂缓, 客户在暂缓, 现在暂缓中们 } from "./tri-stat
 import { 离职交接中的 } from "./tri-state-db";
 import { 成交条件满足, type 三态项目 } from "./tri-state";
 import { 是仅记录用 } from "@/lib/project/system-created";
-import { 读冷项目 } from "./tri-state-detail";
+import { 读冷项目们 } from "./tri-state-detail";
 import { 通知里的客户名 } from "./notice-mask";
 import { 看全部 } from "@/lib/team-scope";
-import { 冷档of, 冷项目新口径开关 } from "./cold-days";
+import { 冷档of, 冷项目新口径开关, 冷项目客户条件 } from "./cold-days";
 import { 同日进公海的项目们, 到档起日 } from "./cold-same-day";
 
 /** 开关键（模块常量，不进 能力表：进表现状模式永远关，见 capability-new-key-guard） */
@@ -56,9 +56,10 @@ export type 冷轮 = { coldDay: string; deferCount: number; deferNext: number | 
  * 没选过 / 旧轮的次数不认（coldDay 对不上当前这轮冷日 = 新一轮、从 0 起、起 = 组织规则的三选一天数）；选过 = 起 = 选那天记下的 deferNext（选那天的没动静天数 + 30）。
  * 老行没有 deferNext（不会出现：迁移没上线前没有数据）按 档 + 30 × n 兜底。
  */
-export function 本轮三选一(档: { 三选一?: number }, 轮: 冷轮 | null | undefined, 天: number, 现在: Date): { n: number; 起: number } {
+export function 本轮三选一(档: { 三选一?: number }, 轮: 冷轮 | null | undefined, 天: number, 现在: Date, 动静日?: string): { n: number; 起: number } {
   const 底 = 档.三选一 ?? 默认三态规则.冷项目.三选一;
-  if (!轮 || 轮.coldDay !== 冷日of(天, 现在) || 轮.deferCount <= 0) return { n: 0, 起: 底 };
+  // 新口径认轮次按项目自己最近一次动静日（暂缓顺延、改起算、客户合并换起点都不挪它；换负责人归零、公海领取会挪它 = 次数从 0 起）；没传 = 老算法
+  if (!轮 || 轮.coldDay !== (动静日 ?? 冷日of(天, 现在)) || 轮.deferCount <= 0) return { n: 0, 起: 底 };
   return { n: 轮.deferCount, 起: 轮.deferNext ?? 底 + 顺延天数 * 轮.deferCount };
 }
 /** 选继续跟之后，下次出卡的没动静天数：从选的那天起推满 30 天 */
@@ -102,6 +103,8 @@ export type 三选一卡 = {
   还剩: number;
   /** 用满 3 次：同时抄条线总管理（E-989 二） */
   抄总管理: boolean;
+  /** 这一轮的标记（项目自己的动静日），继续跟存它认轮次 */
+  轮日: string;
   /** 负责人本人才能点；上级 / 别人只读 */
   能选: boolean;
   /** 能选但现在点不了的原因（切换视图只读、只读角色正好是负责人）：三个按钮变灰、旁边写这一句；null = 能点 */
@@ -110,9 +113,9 @@ export type 三选一卡 = {
   结束后成交天: number | null;
 };
 
-export async function 读本轮(projectId: string, 天: number, 现在: Date, 档: { 三选一?: number }): Promise<{ n: number; 起: number; 轮: 冷轮 | null }> {
+export async function 读本轮(projectId: string, 天: number, 现在: Date, 档: { 三选一?: number }, 动静日?: string): Promise<{ n: number; 起: number; 轮: 冷轮 | null }> {
   const 轮 = await prisma.entProjectCold.findUnique({ where: { projectId }, select: { coldDay: true, deferCount: true, deferNext: true } });
-  return { ...本轮三选一(档, 轮, 天, 现在), 轮 };
+  return { ...本轮三选一(档, 轮, 天, 现在, 动静日), 轮 };
 }
 
 /**
@@ -122,16 +125,17 @@ export async function 读本轮(projectId: string, 天: number, 现在: Date, �
 export async function 读三选一卡(projectId: string, 我: string, 现在: Date = new Date()): Promise<三选一卡 | null> {
   if (!新功能开着(冷项目三选一开关)) return null;
   const p = await prisma.project.findFirst({
-    where: { id: String(projectId ?? ""), phase: { in: ["线索", "商机"] }, result: null, pooledAt: null, deletedAt: null, ownerId: { not: "" }, customer: { deletedAt: null, pool: { is: null }, poolInvalidAt: null, entClock: { is: { state: "活跃" } } } },
+    where: { id: String(projectId ?? ""), phase: { in: ["线索", "商机"] }, result: null, pooledAt: null, deletedAt: null, ownerId: { not: "" }, customer: 冷项目客户条件() },
     select: { id: true, ownerId: true, customerId: true, pooledAt: true, customer: { select: { salesOwnerId: true } } },
   });
   if (!p) return null;
   if (!本人在职(await 读组织(), p.ownerId)) return null;
   if ((await 暂不出的客户们([p], 现在)).has(p.customerId)) return null;
-  const 天 = (await 读冷项目([p.id], 现在))[p.id];
-  if (天 === undefined) return null;
+  const 冷 = (await 读冷项目们([p.id], 现在))[p.id];
+  if (!冷) return null;
+  const 天 = 冷.天;
   const 规则 = await 生效组织规则();
-  const { n, 起 } = await 读本轮(p.id, 天, 现在, 冷档(规则));
+  const { n, 起 } = await 读本轮(p.id, 天, 现在, 冷档(规则), 冷.动静日);
   if (n > 顺延上限 || 天 < 起) return null;
   // 客户同一天进公海的，项目跟客户一起进，不用选（E-1279 1A）
   if ((await 同日进公海的项目们([{ id: p.id, customerId: p.customerId, 起日: 到档起日(beijingDay(现在), 天, 起) }], 现在)).has(p.id)) return null;
@@ -144,7 +148,7 @@ export async function 读三选一卡(projectId: string, 我: string, 现在: Da
       if (!me || !能管项目(me, p, await 权限组织())) 不能点原因 = "你的角色是只读，不能操作冷项目";
     }
   }
-  return { 天, 已顺延: n, 能继续跟: 能再顺延(n), 还剩: Math.max(0, 顺延上限 - n), 抄总管理: !能再顺延(n), 能选, 不能点原因, 结束后成交天: await 结束后成交天(p.id, 规则) };
+  return { 天, 已顺延: n, 轮日: 冷.动静日, 能继续跟: 能再顺延(n), 还剩: Math.max(0, 顺延上限 - n), 抄总管理: !能再顺延(n), 能选, 不能点原因, 结束后成交天: await 结束后成交天(p.id, 规则) };
 }
 
 export type 继续跟结果 = { ok: true; 已顺延: number } | { ok: false; error: string };
@@ -165,12 +169,12 @@ export async function 冷项目继续跟(me: Parameters<typeof 能管项目>[0],
   const 卡 = await 读三选一卡(projectId, me.id, 现在);
   if (!卡) {
     // 卡不出了：如果是刚被另一个标签页选过（这一轮已顺延、下次出卡还没到），说「刚选过」
-    const 天 = (await 读冷项目([projectId], 现在))[projectId];
-    if (天 !== undefined) { const 本 = await 读本轮(projectId, 天, 现在, 冷档(await 生效组织规则())); if (本.n > 0 && 天 < 本.起) return 已选过; }
+    const 冷 = (await 读冷项目们([projectId], 现在))[projectId];
+    if (冷) { const 本 = await 读本轮(projectId, 冷.天, 现在, 冷档(await 生效组织规则()), 冷.动静日); if (本.n > 0 && 冷.天 < 本.起) return 已选过; }
     return { ok: false, error: "这个项目现在不用三选一，刷新看看" };
   }
   if (!卡.能继续跟) return { ok: false, error: "已经顺延满 3 次，不能再继续跟，请选结束项目或放回公海" };
-  const 冷日 = 冷日of(卡.天, 现在);
+  const 冷日 = 卡.轮日;
   const 新 = 卡.已顺延 + 1;
   const 下次 = 顺延后起(卡.天);
   // 并发安全：只在「旧 coldDay + 旧次数」都没变时写一次，双击只算一次；轮次变了用旧 coldDay 做条件写新 coldDay + 次数 1
