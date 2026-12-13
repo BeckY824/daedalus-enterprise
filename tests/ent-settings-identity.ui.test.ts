@@ -433,6 +433,6 @@ it("T-0162：旧链接 ?tab=switches（系统管理员）：滚到「功能开�
     await 行.waitFor();
     await expect.poll(async () => { const b = await 行.boundingBox(); return !!b && b.y >= 0 && b.y + b.height <= 800; }, { timeout: 5000 }).toBe(true);
     expect(await page.getByTestId("set-only-switch").getAttribute("aria-pressed")).toBe("true"); // 只看开关筛选打开时目录不摆组，所以不查组高亮
-    expect(errors).toEqual([]);
+    expect(errors.filter((e) => !e.includes("不测"))).toEqual([]); // 成员与部门段挂上后会去问通讯录概况，夹具里这类动作统一抛「不测」
   } finally { await page.close(); }
 }, 60_000);
