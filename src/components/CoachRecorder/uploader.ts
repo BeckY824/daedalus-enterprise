@@ -68,11 +68,15 @@ export function 建片队列(opt: { 每秒字节: number; 变了?: (s: 队列状
   const 取 = opt.取 ?? ((...a: Parameters<typeof fetch>) => fetch(...a));
   const 存储 = opt.账号 ? (opt.存储 ?? null) : null;
   const 钟 = opt.钟 ?? (() => Date.now());
-  const 暂存 = (x: { 段: number; 片: number; 数据: Blob; 原?: { 项目?: string; 存入于?: number } }) => {
+  const 暂存 = (x: { 段: number; 片: number; 数据: Blob; 原?: { 项目?: string; 存入于?: number }; 已传?: boolean }) => {
     if (!存储 || !id) return;
     const 录音 = id;
     const 代 = 取记号代(opt.账号!, 录音); // 这次写入发起时的记号代：写失败回来时中间被清过就不再记
-    void 存储.存({ 账号: opt.账号!, 录音, 段: x.段, 片: x.片, 项目: x.原?.项目 ?? opt.项目, 存入于: x.原?.存入于 ?? 钟() }, x.数据).catch(() => {
+    void 存储.存({ 账号: opt.账号!, 录音, 段: x.段, 片: x.片, 项目: x.原?.项目 ?? opt.项目, 存入于: x.原?.存入于 ?? 钟() }, x.数据).then(() => {
+      // 写入比上传慢：片已经传上服务器、划掉记号并删过暂存之后才写成功 → 再删一次，别让这片留在本机（草稿条会白报「没传完」）
+      if (x.已传 && 存储) void 存储.删({ 账号: opt.账号!, 录音, 段: x.段, 片: x.片 }).catch(() => {});
+    }, () => {
+      if (x.已传) return; // 片已经传上服务器、划掉记号之后才迟到的写入失败：片不丢，不记「存不下」、不叫提示（误报）
       记存不下(opt.账号!, 录音, x.段, x.片, undefined, 代); // 这片没存上：页面再被杀就只能靠这个记号提醒「最后一小段没存上」
       try { opt.存不下?.(); } catch { /* 提示失败不影响传 */ }
     });
@@ -91,7 +95,7 @@ export function 建片队列(opt: { 每秒字节: number; 变了?: (s: 队列状
   let 待登录 = false;
   let 已传片 = 0;
   let 醒: (() => void) | null = null;
-  const 排: { 段: number; 片: number; 数据: Blob; 原?: { 项目?: string; 存入于?: number } }[] = [];
+  const 排: { 段: number; 片: number; 数据: Blob; 原?: { 项目?: string; 存入于?: number }; 已传?: boolean }[] = [];
   const 样本: { 字节: number; 毫秒: number }[] = [];
   const 等着的: (() => void)[] = [];
 
@@ -130,6 +134,7 @@ export function 建片队列(opt: { 每秒字节: number; 变了?: (s: 队列状
           const r = await 取(`/api/coach-rec/${id}/chunk/${x.段}/${x.片}`, { method: "PUT", credentials: "same-origin", headers: { "content-type": "application/octet-stream" }, body: x.数据 }).catch(() => null);
           if (r?.ok) {
             已传片 += 1;
+            x.已传 = true; // 先标上：本机写入还没回来时，它迟到的失败 / 成功要认得出「这片已经在服务端」
             删存(x);
             if (待登录) { 待登录 = false; 报(); }
             样本.push({ 字节: x.数据.size, 毫秒: Math.max(1, performance.now() - 起) });

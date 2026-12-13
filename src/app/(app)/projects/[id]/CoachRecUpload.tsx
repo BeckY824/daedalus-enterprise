@@ -400,7 +400,8 @@ export function CoachRecDrafts({ projectId, 项目名, 草稿们, 可提交 = fa
     存储.current ??= 建浏览器片存储();
     const 库 = 存储.current;
     if (!库) return null;
-    return 按录音分组(await 库.列(账号)).find((x) => x.录音 === 录音) ?? null;
+    // 用「读失败会抛」的那个读法：读失败（抛错）和「一片不剩」（回 null）要分开，调用方才知道该原样不动还是该去掉那一行
+    return 按录音分组(await (库.列读 ?? 库.列)(账号)).find((x) => x.录音 === 录音) ?? null;
   };
   const 接着传暂存 = async (旧: { 录音: string }) => {
     set忙(true);
@@ -416,7 +417,8 @@ export function CoachRecDrafts({ projectId, 项目名, 草稿们, 可提交 = fa
     }
   };
   const 接着传内 = async (录音: string) => {
-    const g = await 重读(录音).catch(() => null);
+    let g: Awaited<ReturnType<typeof 重读>> = null;
+    try { g = await 重读(录音); } catch { set忙(false); return set错("读不出这台设备上暂存的片，稍后再点「接着传」（片没有动）"); }
     if (!g) { set忙(false); set暂存们((x) => x.filter((y) => y.录音 !== 录音)); return set错("这台设备上已经没有没传的片了（可能在别的窗口传完了），刷新看看"); }
     const q = 建片队列({ 每秒字节: 3000, 账号, 项目: g.项目 ?? projectId, 存储: 存储.current });
     q.给编号(g.录音);
@@ -490,7 +492,8 @@ export function CoachRecDrafts({ projectId, 项目名, 草稿们, 可提交 = fa
   /** 点「保存已传的」：本机还有没传的片就先问（开关关着也问）；点的这一刻重新读一遍 */
   const 请保存 = async (d: 录音给界面) => {
     set错(null);
-    const g = await 重读(d.id).catch(() => null);
+    let g: Awaited<ReturnType<typeof 重读>> = null;
+    try { g = await 重读(d.id); } catch { return set错("读不出这台设备上暂存的片，先别保存，稍后再试（片没有动）"); } // 读失败不当「没有」：直接保存会把没读到的片一起丢掉
     if (g && g.段数 > 0) return set问保存({ id: d.id, 段数: g.段数 });
     void 保存已传(d);
   };

@@ -11,8 +11,10 @@ export type 存的片 = 片键 & { 数据: Blob };
 export type 片存储 = {
   存: (键: 片键, 数据: Blob) => Promise<void>;
   删: (键: 片键) => Promise<void>;
-  /** 只列这个账号的 */
+  /** 只列这个账号的（读失败安静地回空列表，给「顺手看看」的地方用） */
   列: (账号: string) => Promise<存的片[]>;
+  /** 同上，但读失败要抛错（不吞成空列表）：失败后重读本机、要区分「读失败」和「一片不剩」的地方用；不给 = 退回 列 */
+  列读?: (账号: string) => Promise<存的片[]>;
   /** 清掉这个账号这条录音的全部片 */
   清录音: (账号: string, 录音: string) => Promise<void>;
   /** 列出本机全部账号的片（登录后的外壳清到期用；不给 = 不做跨账号清理） */
@@ -30,6 +32,7 @@ export function 建内存片存储(): 片存储 & { 全部: () => 存的片[] } 
     async 存(k, 数据) { m.set(主键(k), { ...k, 数据 }); },
     async 删(k) { m.delete(主键(k)); },
     async 列(账号) { return [...m.values()].filter((x) => x.账号 === 账号); },
+    async 列读(账号) { return [...m.values()].filter((x) => x.账号 === 账号); },
     async 清录音(账号, 录音) { for (const [key, x] of m) if (x.账号 === 账号 && x.录音 === 录音) m.delete(key); },
     async 列全部() { return [...m.values()]; },
     全部: () => [...m.values()],
@@ -70,6 +73,10 @@ export function 建浏览器片存储(): 片存储 | null {
     },
     删: (k) => 安静(async (s) => { await 包(s.delete(主键(k))); }, true, undefined),
     列: (账号) => 安静(async (s) => ((await 包(s.index("账号").getAll(账号))) as 存的片[]), false, []),
+    列读: async (账号) => {
+      const db = await 库();
+      return (await 包(db.transaction(表名, "readonly").objectStore(表名).index("账号").getAll(账号))) as 存的片[];
+    },
     列全部: () => 安静(async (s) => ((await 包(s.getAll())) as 存的片[]), false, []),
     清录音: (账号, 录音) => 安静(async (s) => {
       const 们 = (await 包(s.index("账号").getAll(账号))) as 存的片[];
