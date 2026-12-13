@@ -17,8 +17,9 @@ import { 读组织 } from "@/lib/enterprise/org";
 import { 默认组织规则, 默认三态规则, type 组织规则 } from "@/lib/project/org-rules";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 注入开关读取 } from "@/lib/capability";
-import { 冷项目新口径开关 } from "@/lib/enterprise/cold-days";
-import { 冷项目分档, 冷项目行文字, 首坎漏补 } from "@/lib/enterprise/cold-project-remind";
+import { 冷项目新口径开关, 冷项目客户条件, 冷项目认的客户钟 } from "@/lib/enterprise/cold-days";
+import { 放弃转理由, 系统 } from "@/lib/project/timeout";
+import { 冷项目分档, 冷项目行文字, 首坎漏补, 新口径冷行们 } from "@/lib/enterprise/cold-project-remind";
 import { 读三选一卡, 本轮三选一 } from "@/lib/enterprise/cold-choice";
 import { 读冷项目列表 } from "@/lib/enterprise/cold-choice-list";
 import { 汇总文字 } from "@/lib/enterprise/tri-state-notice";
@@ -146,5 +147,73 @@ describe("可改项", () => {
   it("8：列表节点写项目即将停滞 / 项目停滞", async () => {
     expect((await 读冷项目列表({ id: 乙, role: "SALES" }, 时(25)))[0].节点).toBe("项目即将停滞");
     expect((await 读冷项目列表({ id: 乙, role: "SALES" }, 时(42)))[0].节点).toBe("项目停滞");
+  });
+});
+
+// ---- 最后一改（审 13）：客户钟条件、放弃转出不归零、汇总指路 / 停用合成一行 / 抄送合成、列表给停用负责人的上级 ----
+describe("最后一改 1：只认客户钟是活跃 / 沉睡 / 待回收，没有钟的客户不出", () => {
+  it("没有客户钟：提醒、卡、列表都不出；待回收仍出", async () => {
+    await prisma.entCustomerClock.delete({ where: { customerId: 客户 } });
+    expect((await 收(21)).get(乙)).toBeUndefined();
+    expect(await 读三选一卡(项目, 乙, 时(43))).toBeNull();
+    expect(await 读冷项目列表({ id: 乙, role: "SALES" }, 时(43))).toEqual([]);
+    await prisma.entCustomerClock.create({ data: { customerId: 客户, state: "待回收", enteredDay: 日(-1) } });
+    expect((await 收(21)).get(乙)?.负责.length).toBe(1);
+    expect(await 读冷项目列表({ id: 乙, role: "SALES" }, 时(43))).toHaveLength(1);
+  });
+  it("条件对象：开着认三档，关着只认活跃（一字不变）", () => {
+    expect(冷项目认的客户钟).toEqual(["活跃", "沉睡", "待回收"]);
+    expect(冷项目客户条件(true).entClock).toEqual({ is: { state: { in: ["活跃", "沉睡", "待回收"] } } });
+    expect(冷项目客户条件(false).entClock).toEqual({ is: { state: "活跃" } });
+  });
+});
+
+describe("最后一改 2：主动放弃转出同超时自动转，不归零", () => {
+  const 痕 = (reason: string) => prisma.projectNodeLog.create({ data: { projectId: 项目, userId: 系统.id, kind: "transfer", fromOwnerId: 甲, toOwnerId: 乙, reason, at: 时(30), fromPhase: "线索", fromNode: "", toPhase: "线索", toNode: "" } });
+  it("放弃转出（系统写、理由带主动放弃）：第 50 天仍是 50 天", async () => {
+    await 痕(`分配方式：X；同事 … ${放弃转理由}转给你，原因：…`);
+    expect((await 读冷项目们([项目], 时(50)))[项目]).toMatchObject({ 天: 50, 动静日: 日(0) });
+  });
+  it("系统写的别的转让（理由里没有超时 / 放弃字样）仍归零", async () => {
+    await 痕("定时分配");
+    expect((await 读冷项目们([项目], 时(50)))[项目]).toBeUndefined();
+  });
+});
+
+describe("最后一改 3：汇总指路与合成行", () => {
+  const 名 = (id: string) => (id === 乙 ? "乙" : id === 甲 ? "甲" : "他人");
+  const 行 = (负责人: string, 数: number, 天: number, 序: string) => ({ 客户名: `客${序}`, 负责人, 数, 天, 序 });
+  const 天数 = { 标冷: 21, 抄上级: 21, 推总管理: 42 };
+  it("开着：放不下的尾行写到『冷项目』页看；关着原句不动", () => {
+    const 多 = Array.from({ length: 35 }, (_, i) => 行(甲, 1, 25, `p${String(i).padStart(2, "0")}`));
+    expect(汇总文字([], 名, 乙, { 收: { 负责: 多, 代收: [], 上级: [], 总管: [] }, 天数, 新口径: true }).body).toContain("……另有 5 行冷项目，到「冷项目」页看");
+    expect(汇总文字([], 名, 乙, { 收: { 负责: 多, 代收: [], 上级: [], 总管: [] }, 天数, 新口径: false }).body).toContain("……另有 5 行冷项目，到客户详情的项目页签看");
+  });
+  it("开着：停用负责人的项目按负责人合成一行；自己的先列，抄送按负责人合成一行放后面", () => {
+    const 收 = { 负责: [行(甲, 1, 22, "a")], 代收: [行(乙, 2, 30, "b"), 行(乙, 3, 44, "c")], 上级: [行("丙", 1, 25, "d"), 行("丙", 2, 23, "e")], 总管: [行("丙", 1, 45, "f")] };
+    const 文 = 汇总文字([], 名, 乙, { 收, 天数, 新口径: true }).body.split("\n");
+    expect(文).toHaveLength(3);
+    expect(文[0]).toBe("乙已停用，名下 5 个项目没动静，请安排交接"); // 最久 44 天，排在自己的 22 天前
+    expect(文[1]).toContain("「客a」");
+    expect(文[2]).toBe("负责人 他人 名下有 4 个冷项目（最久 45 天没动静，项目停滞，抄送你）");
+    expect(新口径冷行们(收, 名, 42, () => "x")[2]).toBe(文[2]);
+  });
+  it("负责人已停用、收件人兼条线总管理：第 42 天那行进代收（写已停用），不写抄送你", async () => {
+    await prisma.entMember.update({ where: { userId: 甲 }, data: { bizRole: "director" } });
+    await prisma.user.update({ where: { id: 乙 }, data: { active: false } });
+    invalidateSettingsCache();
+    const m = await 收(42);
+    expect(m.get(甲)?.总管.length ?? 0).toBe(0);
+    expect(m.get(甲)?.代收.length).toBe(1);
+  });
+});
+
+describe("最后一改 可改：列表给停用负责人的直属上级列出", () => {
+  it("乙停用：直属上级的冷项目页列出这个项目（已停用、不能选、不出三选一）", async () => {
+    await prisma.user.update({ where: { id: 乙 }, data: { active: false } });
+    invalidateSettingsCache();
+    const 行们 = await 读冷项目列表({ id: 甲, role: "SALES" }, 时(25));
+    expect(行们).toHaveLength(1);
+    expect(行们[0]).toMatchObject({ 已停用: true, 能选: false, 到三选一: false, 节点: "负责人已停用，请安排交接" });
   });
 });

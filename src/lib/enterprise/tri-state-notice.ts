@@ -41,7 +41,7 @@ import { 企业版 } from "./switch";
 import { 公海规则 } from "./pool-rules";
 import { 原负责人冷却天数 } from "./pool-cooldown";
 import { 隔几天 } from "./pending-claim-remind-core";
-import { 冷项目分档, 按人写客户名, 冷项目行文字, 冷项目行排序, 三选一行文字, 选择结果文字, type 冷项目收件, type 冷项目行 } from "./cold-project-remind";
+import { 冷项目分档, 按人写客户名, 冷项目行文字, 冷项目行排序, 新口径冷行们, 三选一行文字, 选择结果文字, type 冷项目收件, type 冷项目行 } from "./cold-project-remind";
 import { getBusiness } from "@/lib/business";
 
 export const 三态提醒时刻 = { 时: 8, 分: 0 } as const;
@@ -107,9 +107,11 @@ export function 汇总文字(条们: readonly 条[], org名: (id: string) => str
     if (单选.length > 30) 行.push(`……另有 ${单选.length - 30} 行冷项目三选一，到「冷项目」页看`);
     const 果漏 = 单选.length >= 30 ? 果.length : Math.max(0, 果.length - (30 - 单选.length));
     if (果漏 > 0) 行.push(`……另有 ${果漏} 条选择结果没列出`);
-    const 冷行 = 冷项目行排序([...冷总.map((x) => ({ 行: x, 档: "总管" as const })), ...冷上.map((x) => ({ 行: x, 档: "上级" as const })), ...冷代.map((x) => ({ 行: x, 档: "代收" as const })), ...冷负.map((x) => ({ 行: x, 档: "负责" as const }))]).map((x) => 冷项目行文字(x.行, x.档, org名, 冷.新口径 ? { 停滞起: 冷.天数.推总管理 } : undefined));
+    const 冷行 = 冷.新口径
+      ? 新口径冷行们({ 负责: 冷负, 代收: 冷代, 上级: 冷上, 总管: 冷总 }, org名, 冷.天数.推总管理, (行) => 冷项目行文字(行, "负责", org名, { 停滞起: 冷.天数.推总管理 }))
+      : 冷项目行排序([...冷总.map((x) => ({ 行: x, 档: "总管" as const })), ...冷上.map((x) => ({ 行: x, 档: "上级" as const })), ...冷代.map((x) => ({ 行: x, 档: "代收" as const })), ...冷负.map((x) => ({ 行: x, 档: "负责" as const }))]).map((x) => 冷项目行文字(x.行, x.档, org名, undefined));
     行.push(...冷行.slice(0, 30));
-    if (冷行.length > 30) 行.push(`……另有 ${冷行.length - 30} 行冷项目，到客户详情的项目页签看`);
+    if (冷行.length > 30) 行.push(冷.新口径 ? `……另有 ${冷行.length - 30} 行冷项目，到「冷项目」页看` : `……另有 ${冷行.length - 30} 行冷项目，到客户详情的项目页签看`);
   }
   return { title, body: 行.join("\n") };
 }
@@ -220,7 +222,7 @@ async function 发三态提醒(规则: Awaited<ReturnType<typeof 生效组织规
     let 冷收 = 冷.get(u);
     if (冷收 && 新功能开着(冷项目三选一开关)) 冷收 = await 按人写客户名(冷收, u, 角色.get(u) ?? "SALES");
     const 有冷行 = !!冷收 && Object.values(冷收).some((x) => (x as unknown[] | undefined)?.length);
-    const 列表看得到 = !!冷收 && 新功能开着(冷项目三选一开关) && !!(冷收.负责.length || 冷收.上级.length || 冷收.总管.length || 冷收.待选?.length || 冷收.用满?.length);
+    const 列表看得到 = !!冷收 && 新功能开着(冷项目三选一开关) && !!(冷收.负责.length || 冷收.代收.length || 冷收.上级.length || 冷收.总管.length || 冷收.待选?.length || 冷收.用满?.length);
     const 冷链接 = 列表看得到 ? 冷项目页 : "/customers";
     const 分开发 = 条们.length > 0 && 有冷行 && 列表看得到;
     const 冷参 = 冷收 ? { 收: 冷收, 天数: 冷天数, 新口径: 新功能开着(冷项目三选一开关) } : undefined;

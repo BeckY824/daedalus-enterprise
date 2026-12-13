@@ -24,7 +24,7 @@ import { 无负责人占位Id只读 } from "@/lib/no-owner-db";
 import { 换负责人原行of } from "@/lib/owner-log-db";
 import { 算三态, 差天, 待回收提醒次数, 计时起算日, 客户回收起点, 加天, 起算偏移上限天, 驻场暂缓顺延天, 换负责人归零, type 驻场暂缓段 } from "./tri-state";
 import { 换负责人们of, 并上撤销计次, 撤销计次们 } from "./tri-state-transfer";
-import { 系统, 超时自动转理由 } from "@/lib/project/timeout";
+import { 系统, 是超时自动转痕 } from "@/lib/project/timeout";
 import { 冷档of, 冷项目新口径开着 } from "./cold-days";
 export { 冷项目新口径开着 };
 import { 分段查, 导入完成日们, 起算偏移们, 有效历史标记, 收三态客户, 三态开着, 读占位词, 读沟通附件们, 按行造词表, 判定词表键们, 待交接理由, type 三态客户 } from "./tri-state-db";
@@ -514,7 +514,7 @@ async function 项目换人日们(projectIds: readonly string[], 规则: 组织�
     const 日 = beijingDay(x.at);
     let 零 = true;
     if (x.kind === "transfer") {
-      if (x.userId === 系统.id && x.reason?.includes(超时自动转理由)) 零 = false;
+      if (是超时自动转痕(x)) 零 = false;
       else {
         const 们 = 客户换人.get(x.project.customerId) ?? [];
         const 同日 = 们.filter((r) => r.日 === 日 && (r.方式 === "转让" || r.方式 === "离职交接"));

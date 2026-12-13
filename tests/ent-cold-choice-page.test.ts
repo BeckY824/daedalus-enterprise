@@ -174,9 +174,14 @@ describe("冷项目列表", () => {
     expect(前[0].节点).toContain("继续跟中");
   });
 
-  it("负责人已停用的不出（走离职交接）", async () => {
+  it("负责人已停用：只给他的直属上级 / 条线总管理列（写已停用、不能选），别的线和别的人看不到", async () => {
     await raw.user.update({ where: { id: 人们.乙.id }, data: { active: false } });
-    expect(名们(await 以(人们.甲, () => 读冷项目列表(人们.甲, 到())))).toEqual(["项丙"]);
+    invalidateSettingsCache();
+    const 甲看 = await 以(人们.甲, () => 读冷项目列表(人们.甲, 到()));
+    expect(名们(甲看)).toEqual(["项丙", "项乙"]);
+    expect(甲看.find((x) => x.项目 === "项乙")).toMatchObject({ 已停用: true, 到三选一: false, 能选: false, 节点: "负责人已停用，请安排交接" });
+    expect(名们(await 以(人们.丙, () => 读冷项目列表(人们.丙, 到())))).toEqual(["项丙"]);
+    expect(名们(await 以(人们.丁, () => 读冷项目列表(人们.丁, 到())))).toEqual(["项丁"]);
   });
 });
 
