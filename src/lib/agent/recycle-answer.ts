@@ -97,3 +97,30 @@ export function 认回收天内(v: unknown): number | null | "无效" {
   const n = typeof v === "number" ? v : /^\d{1,4}$/.test(String(v).trim()) ? Number(String(v).trim()) : NaN;
   return Number.isInteger(n) && n >= 0 && n <= 3650 ? n : "无效";
 }
+
+/** 取前几位的 id（答案里最多列 回收列出上限 位） */
+export const 回收前几位 = (r: 回收匹配): string[] => r.匹配.slice(0, 回收列出上限).map((m) => m.id);
+/** 把按 id 取回来的行（顺序不定）按匹配的顺序排好 */
+export const 回收排好 = <T extends { id: string }>(r: 回收匹配, 行们: T[]): T[] => 回收前几位(r).flatMap((id) => 行们.filter((f) => f.id === id));
+
+/**
+ * search_customers 收尾：给每行补「回收」一栏（三态开着才补，没开不往每行加字）；问回收的再补 回收口径，
+ * 并返回要接在 summary 里的一句话（没开 / 被截断才有，否则空串）
+ */
+export async function 回收收尾(
+  data: { customers?: unknown },
+  行们: readonly { id: string; salesOwnerId: string | null; pool?: unknown }[],
+  问回收: boolean,
+  匹配: 回收匹配 | null,
+  天内: number | null,
+  今天: string,
+): Promise<string> {
+  const 标 = 行们.length || 问回收 ? await 回收标们(行们.map((r) => ({ id: r.id, salesOwnerId: r.salesOwnerId, 在公海: !!r.pool })), 今天) : { 开: false, 标: {} as Record<string, 三态标> };
+  if (标.开) {
+    const 在 = new Map(行们.map((r) => [r.id, !!r.pool]));
+    for (const c of (data.customers ?? []) as { id: string; 回收?: 回收答 }[]) c.回收 = 回收答之(标.标[c.id], 在.get(c.id) === true, 今天);
+  }
+  if (!问回收) return "";
+  Object.assign(data, { 回收口径: !标.开 ? 回收没开答.说明 : `即将回收 = 客户回收开着、客户进入「即将回收」且没被暂缓；回收日和剩余天数按北京日历日、和客户列表「N 天后进公海」同一算法${天内 !== null ? `；只列 ${天内} 天内进公海的` : ""}；暂缓待收 / 沉睡待定 / 不计时 / 已在公海 的客户没有回收日，不在这里` });
+  return !标.开 ? `；${回收没开答.说明}` : 匹配?.截断 ? `；即将回收的客户太多，只核了前 ${回收候选上限} 位，数字可能偏少` : "";
+}

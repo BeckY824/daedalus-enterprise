@@ -23,7 +23,7 @@ import { calendarColumns, readCalendarSorted } from "./calendar-query";
 import { 客户筛选条件 } from "@/app/(app)/customers/query";
 import { beijingDay } from "@/lib/business-clock";
 import { 分段查 } from "@/lib/sql-chunk";
-import { 回收匹配们, 回收标们, 回收答之, 回收没开答, 认回收天内, 回收候选上限, 回收列出上限, type 回收答 } from "./recycle-answer";
+import { 回收匹配们, 回收前几位, 回收排好, 回收收尾, 认回收天内 } from "./recycle-answer";
 import { 客户关键词条件, 线索关键词条件, 号码藏着, 公海联系人整号命中, 公海名字例外, 项目关键词条件, 客户名或整号, 子表号码联系人ids } from "../search-keyword";
 import type { 页面客户筛选 } from "../ai-page-filters";
 import { 签约归属人 } from "../contract-owner";
@@ -380,9 +380,7 @@ export const TOOLS: Tool[] = [
       const 数where: Prisma.CustomerWhereInput = 非别 ? { AND: [where, 非别] } : where;
       // 「N 天内回公海」：匹配和排序走列表那一格同一个函数（recycle-answer.ts），计数、列表都从匹配来
       const 回收 = 回收模式 ? await 回收匹配们(数where, 回收天内) : null;
-      const 回收行们: 行 = 回收 && 回收.匹配.length
-        ? await 分段查(回收.匹配.slice(0, 回收列出上限).map((m) => m.id), (段) => read({ where: { id: { in: 段 } } })).then((fs) => 回收.匹配.slice(0, 回收列出上限).flatMap((m) => fs.filter((f) => f.id === m.id)))
-        : [];
+      const 回收行们: 行 = 回收 ? 回收排好(回收, await 分段查(回收前几位(回收), (段) => read({ where: { id: { in: 段 } } }))) as 行 : [];
       const [total, 我的数, 公海数, 我的行, 另有] = 回收 ? ([回收.匹配.length, 回收.匹配.filter((m) => m.salesOwnerId === me).length, 0, 回收行们, 0] as [number, number, number, 行, number]) : await Promise.all([
         prisma.customer.count({ where: 数where }),
         prisma.customer.count({ where: 我的 }),
@@ -403,13 +401,7 @@ export const TOOLS: Tool[] = [
         customers: rows.map((r) => 别线.has(r.id) ? { id: r.id, name: 公海名打码(客户显名(r), true), 归属: 客户归属(me, r) } : ({ id: r.id, name: 公海名打码(客户显名(r), !!r.pool), 归属: 客户归属(me, r), phone: 公海脱敏(号, !!r.pool)(客户电话(r)), school: r.school, grade: r.grade, major: r.major, followStatus: statusLabel(ctx.b, r.followStatus), decisionStatus: statusLabel(ctx.b, r.decisionStatus), owner: 客户负责人名(r), channel: r.channel?.name ?? null, touchpoint: r.touchpoint || null, expectedSignAt: r.expectedSignOn ?? (r.expectedSignAt ? dayjs(r.expectedSignAt).format("YYYY-MM-DD") : null), createdAt: dayjs(r.createdAt).format("YYYY-MM-DD"), lastFollowAt: r.lastFollowAt ? dayjs(r.lastFollowAt).format("MM-DD") : null }) ),
       };
       // 回收日、剩余天数：和客户列表「N 天后进公海」同一个函数；客户回收没开的只在问回收时才说一句，不往每行加字
-      const 回收标 = rows.length || 回收模式 ? await 回收标们(rows.map((r) => ({ id: r.id, salesOwnerId: r.salesOwnerId, 在公海: !!r.pool })), 今天) : { 开: false, 标: {} };
-      if (回收标.开) {
-        const 在 = new Map(rows.map((r) => [r.id, !!r.pool]));
-        for (const c of data.customers as { id: string; 回收?: 回收答 }[]) c.回收 = 回收答之(回收标.标[c.id], 在.get(c.id) === true, 今天);
-      }
-      const 回收话 = !回收模式 ? "" : !回收标.开 ? `；${回收没开答.说明}` : 回收?.截断 ? `；即将回收的客户太多，只核了前 ${回收候选上限} 位，数字可能偏少` : "";
-      Object.assign(data, 回收模式 ? { 回收口径: !回收标.开 ? 回收没开答.说明 : `即将回收 = 客户回收开着、客户进入「即将回收」且没被暂缓；回收日和剩余天数按北京日历日、和客户列表「N 天后进公海」同一算法${回收天内 !== null ? `；只列 ${回收天内} 天内进公海的` : ""}；暂缓待收 / 沉睡待定 / 不计时 / 已在公海 的客户没有回收日，不在这里` } : {});
+      const 回收话 = await 回收收尾(data, rows, 回收模式, 回收, 回收天内, 今天);
       const 区间说法 = (r: { from?: Dayjs; to?: Dayjs }, 名: string) =>
         r.from || r.to ? `${名} ${r.from ? r.from.format("YYYY-MM-DD") : "最早"}~${r.to ? r.to.format("YYYY-MM-DD") : "今天"}` : "";
       const cond = [页面条件 && "当前客户页筛选", q && `「${q}」`, channel && `渠道 ${channel}`, owner && `负责人 ${owner}`, status && `状态 ${status}`, decision && `决策 ${decision}`, 区间说法(建档, "建档"), 区间说法(预签, "预计签约"), 回收天内 !== null && `${回收天内} 天内进公海`, 回收模式 && 回收天内 === null && "即将回收按剩余天数排"].filter(Boolean).join("、") || "全部";
