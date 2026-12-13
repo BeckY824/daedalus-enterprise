@@ -55,3 +55,11 @@ tests/capability-new-key-guard.test.ts
 tests/no-motion-setup-guard.test.ts
 tests/no-real-names.test.ts
 tests/no-real-today-in-tests.test.ts
+# ── 1214A-10：「新增查询 / 新表 / 新读写处要登记」类守卫收在这一段。漏登记发车前整档就红，不用等全套。
+# 加新表、新读写文件、新列表页、新的直读金额处时，先跑整档；这几份都是读源码 / schema 的，不连库。
+tests/one-table.test.ts
+tests/sync-tables.test.ts
+tests/guard-project-id-columns.test.ts
+tests/guard-assign-write-entries.test.ts
+tests/guard-settle-amount-direct-read.test.ts
+tests/static-guard-registry.test.ts
