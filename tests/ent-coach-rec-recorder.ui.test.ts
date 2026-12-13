@@ -206,7 +206,7 @@ it("按住说话：按下开录、15 秒一片边录边传，松手交最后一�
   await page.getByTestId("ptt-pending").waitFor();
   expect(await 请求们(page)).toEqual(["POST /api/coach-rec/start", "PUT /api/coach-rec/crec1/chunk/1/0", "PUT /api/coach-rec/crec1/chunk/1/1", "PUT /api/coach-rec/crec1/chunk/1/2", "POST /api/coach-rec/crec1/finish"]);
   expect((await 体(page)).start).toEqual({ projectId: "p1", sourceKind: "网页录", 令牌: expect.stringMatching(/^[\w-]{8,64}$/) });
-  expect((await 体(page)).finish).toEqual({});
+  expect((await 体(page)).finish).toEqual({ 令牌: (await 体(page)).start && ((await 体(page)).start as { 令牌: string }).令牌 }); // 只有幂等号，且和 start 同一个
   expect(await page.getByTestId("ptt-pending").innerText()).toContain("已录 1 段");
   expect((await page.getByTestId("ptt-btn").innerText()).replace(/\s+/g, "")).toBe("按住再补一段");
   expect(await page.evaluate(() => (window as unknown as Record<string, number>).__停轨)).toBe(1); // 松手就关麦克风
