@@ -47,7 +47,7 @@ describe("T-0275 条线总管理页头徽章", () => {
     expect(布局).toContain("<条线范围Provider value={条线名}>");
     const 行 = 布局.split("\n").filter((l) => l.includes("条线名 ="));
     expect(行).toHaveLength(1);
-    expect(行[0]).not.toMatch(/prisma|user\.role/);
+    expect(行[0]).not.toMatch(/prisma|user\.role|企业版\(\)/); // 不新增 企业版() 调用（capability-guard 计数）：权限组织() 非企业版本来就回 null
   });
   it("徽章是只读小字：不是按钮、不挂原生 title", () => {
     const 源 = 读("src/components/LineScopeBadge.tsx");

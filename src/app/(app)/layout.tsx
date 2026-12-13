@@ -192,7 +192,7 @@ export default async function AppLayout({
 
   const 企项目 = 企业版() && business.projectMode === true;
   // 页头只读徽章「当前范围：某业务线」（T-0275）：业务角色是条线总管理、又挂了业务线的人才有；用上面本来就读的组织，不加查询
-  const 条线名 = 企业版() ? await 权限组织().then((org) => (org ? 条线的线(org, user.id) : null)) : null;
+  const 条线名 = await 权限组织().then((org) => (org ? 条线的线(org, user.id) : null));
   return (
     <ShortcutProvider mac={/Macintosh|Mac OS|iPhone|iPad/.test(ua)}>
     <BusinessProvider value={business} timeZone={businessTimeZone()}>

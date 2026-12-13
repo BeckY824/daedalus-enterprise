@@ -287,6 +287,7 @@
       "src/lib/enterprise/view-as.ts": "059775a6d272d393",
       "src/lib/enterprise/visibility.ts": "85802656ecd296da",
       "src/lib/favorites.ts": "299668641b42328e",
+      "src/lib/line-scope-client.tsx": "12f30256fa6d9fd1",
       "src/lib/owners.ts": "665dcb11d4355219",
       "src/lib/project/after-create-assign.ts": "980f4a41f79d4ebf",
       "src/lib/project/amount-pending.ts": "2ba8713cb85a1a3f",
