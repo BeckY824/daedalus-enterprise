@@ -28,12 +28,12 @@ const { writeFileSync } = require("node:fs");
 
 /** 同 org-core 全部下级：实线边 / 虚线边混着走，成环不转圈；实线 = 只顺直属链；经虚线 = 路上至少走过一条虚线边 */
 function 全部下级(实边, 虚边, 我) {
-  const 走 = (起点, 边们) => {
+  const 走 = (起点, 边们, 禁) => {
     const 见过 = new Set(起点);
     let 这层 = [...见过];
     while (这层.length) {
       const 下层 = [];
-      for (const a of 这层) for (const 边 of 边们) for (const b of 边.get(a) || []) if (!见过.has(b)) { 见过.add(b); 下层.push(b); }
+      for (const a of 这层) for (const 边 of 边们) for (const b of 边.get(a) || []) if (b !== 禁 && !见过.has(b)) { 见过.add(b); 下层.push(b); }
       这层 = 下层;
     }
     return 见过;
@@ -43,7 +43,8 @@ function 全部下级(实边, 虚边, 我) {
   const 全 = 走([我], [实边, 虚边]);
   const 虚起点 = new Set();
   for (const a of 全) for (const b of 虚边.get(a) || []) 虚起点.add(b);
-  const 经虚线 = 走(虚起点, [实边, 虚边]);
+  虚起点.delete(我); // 同 org-core：虚线上级是自己的实线下属时，自己不当起点、途中也不回头
+  const 经虚线 = 走(虚起点, [实边, 虚边], 我);
   经虚线.delete(我);
   return { 实线, 经虚线 };
 }

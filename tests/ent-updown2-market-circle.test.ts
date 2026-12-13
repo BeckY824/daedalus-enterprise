@@ -3,7 +3,7 @@
  * 一处判定：permissions.ts 看得到的全部下级 / 市场管理看的下级（底下是 org-core 全部下级，不另造算法）。
  * 纯函数用例，不碰库；不依赖今天的日期。
  */
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { 组织, 组织成员 } from "@/lib/enterprise/org-core";
 import { 全部下级 } from "@/lib/enterprise/org-core";
 import { 市场圈 } from "@/lib/enterprise/market-view";
@@ -18,17 +18,21 @@ const 人 = (userId: string, 角色们: string[], o: Partial<组织成员> = {})
 const org: 组织 = {
   成员: new Map([
     人("m", ["marketing_mgr"]),
-    人("a", [], { managerId: "m" }),
-    人("a2", [], { managerId: "a" }),
-    人("v", [], { dottedManagerId: "m" }),
-    人("v2", [], { managerId: "v" }),
-    人("x", [], { dottedManagerId: "a" }),
-    人("x2", [], { managerId: "x" }),
+    人("a", ["channel_ops"], { managerId: "m" }),
+    人("a2", ["channel_ops"], { managerId: "a" }),
+    人("v", ["channel_ops"], { dottedManagerId: "m" }),
+    人("v2", ["channel_ops"], { managerId: "v" }),
+    人("x", ["channel_ops"], { dottedManagerId: "a" }),
+    人("x2", ["channel_ops"], { managerId: "x" }),
     人("out", []),
   ]),
   部门: new Map(),
 };
 const 市场成员集 = new Set(["a", "a2", "v", "v2", "x", "x2", "out"]);
+
+// 企业版开关：权限判定里 老() 不开会走旧路径（桌面端）
+beforeEach(() => vi.stubEnv("CRM_ENTERPRISE", "1"));
+afterEach(() => vi.unstubAllEnvs());
 
 describe("市场管理那一圈 = 全部下级（逐级含虚线）", () => {
   it("圈：本人 + 实线逐级 + 虚线下属及其实线下属 + 混合链；圈外的人不进", () => {
@@ -71,13 +75,13 @@ describe("市场管理那一圈 = 全部下级（逐级含虚线）", () => {
   it("按市场成员相关放开读（市场的人）：市场管理 = 本人 + 下级里的市场成员，含虚线和混合链；不是市场管理只有自己", () => {
     const 部门设置 = undefined;
     const 人名单 = JSON.stringify([...市场成员集]);
-    expect(new Set(市场的人(org, "m", true, 部门设置, 人名单))).toEqual(new Set(["a", "a2", "v", "v2", "x", "x2"]));
+    expect(new Set(市场的人(org, "m", true, 部门设置, 人名单))).toEqual(new Set(["m", "a", "a2", "v", "v2", "x", "x2"]));
   });
 
   it("项目详情：市场管理看得到虚线下属 / 混合链上的人建的项目；圈外的人建的看不到", () => {
     const 项 = (creatorId: string) => ({ ownerId: "someone", creatorId, pooledAt: null, 已加入: [] as string[] }) as never;
     const me = { id: "m", role: "USER" } as never;
-    for (const c of ["a", "v", "v2", "x", "x2"]) expect(能看项目(me, 项(c), org)).toBe(true);
+    for (const c of ["a", "a2", "v", "v2", "x", "x2"]) expect(能看项目(me, 项(c), org), `创建人 ${c}`).toBe(true);
     expect(能看项目(me, 项("out"), org)).toBe(false);
   });
 

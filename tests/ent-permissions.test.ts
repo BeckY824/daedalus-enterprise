@@ -121,10 +121,10 @@ describe("市场管理看直属下级建的项目，不管什么状态（客户 
     { id: "y", bizRole: "sales" },
   ]);
   const 建 = (creatorId: string): 权限项目 => ({ ownerId: "y", creatorId, pooledAt: null });
-  it("直属下级建的、已转给别人的也看得到；隔一级、别人下级建的看不到；只读", () => {
+  it("直属下级和逐级下级建的、已转给别人的也看得到；别人下级建的看不到；只读", () => {
     const me = { id: "m1", role: "member" };
     expect(能看项目(me, 建("x1"), 市组)).toBe(true);
-    expect(能看项目(me, 建("x2"), 市组)).toBe(false);
+    expect(能看项目(me, 建("x2"), 市组)).toBe(true); // 上下级第二步（E-1226）：市场管理看下级改逐级，隔一级也看得到（原只直属一级）
     expect(能看项目(me, 建("y"), 市组)).toBe(false);
     expect(能看项目({ id: "m2", role: "member" }, 建("x1"), 市组)).toBe(false);
     expect(能编辑项目(me, 建("x1"), 市组)).toBe(false);
