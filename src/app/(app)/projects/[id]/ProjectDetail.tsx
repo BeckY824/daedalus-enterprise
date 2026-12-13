@@ -2480,7 +2480,7 @@ export default function ProjectDetail({
         />
       )}
 
-      {卡点?.能发 && 发卡点于 && <PublishBlockerModal followUpId={发卡点于} 默认={卡点.默认} 原因们={卡点.原因们} 沟通们={p.followUps} onClose={() => set发卡点于(null)} />}
+      {卡点?.能发 && 发卡点于 && <PublishBlockerModal followUpId={发卡点于} 默认={卡点.默认} 原因们={卡点.原因们} 沟通们={p.followUps} on存好={() => set卡点开(true)} onClose={() => set发卡点于(null)} />}
 
       {/* 本人限时改的框打开后到点不收，框里说一句「过了 30 分钟」、清掉草稿、保存灰掉（低-1）；原本就能改的不限时 */}
       {改沟通于 && (p.可改沟通 || !!改沟通于.本人可改到) && <EditFollowModal projectId={p.id} f={改沟通于} 外贸={外贸精简(b)} 要下一步={!!p.要下一步} 限时到={p.可改沟通 ? undefined : 改沟通于.本人可改到} 钟差={钟差} onClose={() => set改沟通于(null)} 跑={跑} />}

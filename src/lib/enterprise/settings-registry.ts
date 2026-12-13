@@ -46,6 +46,11 @@ export const 只个人可见段: readonly string[] = ["profile", "password", "ke
  * 锚 dict.<种类> 落在 EntDictSeg 里那一类的字典卡上，打开设置页带 #dict.<种类> 就切到那一类（seg/EntDictSeg.tsx 听地址栏和跳转事件）
  */
 // 只按标点和空白切，不按「的 / 时 / 是 / 和」这类单字切（切了会让每个字典都搜到一堆无关词）
+/**
+ * 整栏（页签）的搜索别名：只参与「整栏命中」，不在左栏显示（T-0322 ②）。
+ * 场景包页的三个包名、一键套用、开关全览，授权页的「试验田」，没有对应的具体设置项，靠这里搜到整栏
+ */
+export const 栏别名: Record<string, string> = { scene: "轻量 协同 强管控 开关全览 一键 套用 场景包", license: "试验田 授权 席位 有效期" };
 export const 说明关键词 = (说明: string): string[] => 说明.split(/[，。、；：（）()\s]/).map((x) => x.trim()).filter((x) => x.length >= 2);
 export const 字典设置项们: readonly 设置项[] = 字典种类们.map((k) => {
   const 定义 = 字典定义[k];

@@ -108,9 +108,9 @@
 
 /* antd 的弹出层（下拉、选单、气泡、日期）：只换「怎么出来」，不碰它画什么。
    P-界面-38（PR2 外壳，原型 g.menu「从按钮处长出，0.1 秒，不拖沓」）：
-     进场 —— 从触发处 --pop-scale（.97）放大到位 + 淡入，--t-pop（100ms），--ease（不回弹弹簧的形状）。
+     进场 —— 从触发处 --pop-scale（.97）放大到位 + 淡入，--t（180ms；T-0288 起浮层、弹窗、抽屉统一 160–200，原 100），--ease（不回弹弹簧的形状）。
              antd 自带的是 scaleY(.8) 往下拉开（下拉、选单、日期）和 scale(.8) 鼓出来（气泡、提示），都比这一下重、也慢。
-     离场 —— 淡出、缩回 .97，--t-fast（120ms），和原型的关菜单一致。
+     离场 —— 淡出、缩回 .97，同样 --t（原 120，T-0288 统一）。
      「触发处」—— 下拉、选单、日期、级联按它实际摆在哪边（antd 挂的 -placement-* 类）定缩放原点：在按钮下面就从上沿长出、
              靠左对齐就从左上角；翻到上面去了就从下沿。气泡、提示 antd 已经把原点放在箭头那一点上（--arrow-x / --arrow-y），不动它。
    只在 -enter-active / -leave-active 那一拍换关键帧（和 antd 自己一样）：之前那一拍 rc-trigger 还在量位置，不能先缩着。
@@ -125,7 +125,7 @@
 :is(.ant-dropdown, .ant-dropdown-menu-submenu-popup, .ant-select-dropdown, .ant-picker-dropdown, .ant-cascader-dropdown, .ant-tooltip, .ant-popover):is(
   .ant-slide-up-enter, .ant-slide-up-appear, .ant-slide-down-enter, .ant-slide-down-appear,
   .ant-zoom-big-enter, .ant-zoom-big-appear, .ant-zoom-big-fast-enter, .ant-zoom-big-fast-appear) {
-  animation-duration: var(--t-pop) !important;
+  animation-duration: var(--t) !important;
   animation-timing-function: var(--ease) !important;
 }
 :is(.ant-dropdown, .ant-dropdown-menu-submenu-popup, .ant-select-dropdown, .ant-picker-dropdown, .ant-cascader-dropdown, .ant-tooltip, .ant-popover):is(
@@ -135,7 +135,7 @@
 }
 :is(.ant-dropdown, .ant-dropdown-menu-submenu-popup, .ant-select-dropdown, .ant-picker-dropdown, .ant-cascader-dropdown, .ant-tooltip, .ant-popover):is(
   .ant-slide-up-leave, .ant-slide-down-leave, .ant-zoom-big-leave, .ant-zoom-big-fast-leave) {
-  animation-duration: var(--t-fast) !important;
+  animation-duration: var(--t) !important;
   animation-timing-function: var(--ease) !important;
 }
 :is(.ant-dropdown, .ant-dropdown-menu-submenu-popup, .ant-select-dropdown, .ant-picker-dropdown, .ant-cascader-dropdown, .ant-tooltip, .ant-popover):is(
@@ -156,9 +156,11 @@
   animation-timing-function: var(--ease-spring) !important;
 }
 .ant-slide-up-leave, .ant-slide-down-leave, .ant-zoom-big-leave, .ant-zoom-leave {
-  animation-duration: var(--t-fast) !important;
+  animation-duration: var(--t) !important;
   animation-timing-function: var(--ease) !important;
 }
+/* T-0288：抽屉进出场的时长 antd 默认 0.3s（motionDurationSlow），改它读的变量，统一成 --t（180ms，落在 160–200 里）；不写 !important，减弱动态走文件末尾的兜底 */
+.ant-drawer { --ant-motion-duration-slow: var(--t); }
 /* 模态框（反馈、⌘K、开工作区）：进场用 morph 那条，两头慢中间快 */
 .ant-modal-mask { transition-duration: var(--t) !important; }
 .ant-modal .ant-zoom-enter, .ant-modal .ant-zoom-appear { animation-timing-function: var(--ease-morph) !important; }
@@ -512,7 +514,7 @@ body:has(.update-bar) .undo-bar { margin-top: 36px; }
      transition-property 默认 all，0.01ms 也要等下一帧才落定——双击缝回默认后立刻量，量到的还是拖宽时的值（E2E「左栏能拖宽」稳定红的原因） */
   .rail, .pane-chat, .dock { transition: none; }
   /* 弹层、模态框（P-界面-38「减弱动态只留透明度」）：上面那些进场规则的分量比兜底的 * 高，时长压不下来，
-     不管的话照样从 .97 放大出来。这里只把关键帧换成纯淡入淡出，时长照旧（浮层 --t-pop、模态 --t），缩放一点都不做 */
+     不管的话照样从 .97 放大出来。这里只把关键帧换成纯淡入淡出，时长同上（统一 --t），缩放一点都不做 */
   :is(.ant-dropdown, .ant-dropdown-menu-submenu-popup, .ant-select-dropdown, .ant-picker-dropdown, .ant-cascader-dropdown, .ant-tooltip, .ant-popover):is(
     .ant-slide-up-enter-active, .ant-slide-up-appear-active, .ant-slide-down-enter-active, .ant-slide-down-appear-active,
     .ant-zoom-big-enter-active, .ant-zoom-big-appear-active, .ant-zoom-big-fast-enter-active, .ant-zoom-big-fast-appear-active),

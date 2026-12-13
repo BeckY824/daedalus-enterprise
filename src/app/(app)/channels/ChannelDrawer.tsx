@@ -20,7 +20,7 @@ import SaveButton from "@/components/SaveButton";
 import { useBusiness } from "@/lib/business-client";
 import { 合计文字 } from "@/lib/currency";
 import { 待核旁注 } from "@/lib/project/amount-pending-words";
-import { isFormValidationError } from "@/lib/form-validation";
+import { isFormValidationError, 没填好话, 是没填好话, 跳到第一处 } from "@/lib/form-validation";
 import { dayjs, fmtDate } from "@/lib/utils";
 import Link from "next/link";
 import { 拆来源, 数字链接, 名单段, 到达口径键, 不点开键, 有效线索显示, 已流失话, 已流失公式, type 名单键, type 名单时段, type 渠道统计, type 产出比分布, type 转化 } from "@/lib/enterprise/channel-stats";
@@ -132,10 +132,10 @@ export default function ChannelDrawer({ row, 同名分布, 不问归属, 先录 
     try {
       v = await form.validateFields();
     } catch (e) {
+      // 红字写在各格下面（金额那句见下面表单里的 fm-err），焦点落到第一处没填好的格；按钮回原样，不浮「没存上」（T-0273）
       if (isFormValidationError(e)) {
-        // 金额框敲了认不出的字：按钮上说为什么（认不出 / 币种记号对不上），不笼统说「要先填好」（审查 11-20 第二轮）
-        if (金额认不出(form.getFieldValue("amount"))) return { ok: false, error: 金额框挡住话(金额原文.current, form.getFieldValue("currency")) };
-        return { ok: false, error: "金额和日期要先填好" };
+        跳到第一处(form)(e);
+        return { ok: false, error: 没填好话 };
       }
       throw e;
     }
@@ -321,6 +321,10 @@ export default function ChannelDrawer({ row, 同名分布, 不问归属, 先录 
               <AmountInput aria-label="投入金额" placeholder="投入金额" min={0} precision={2} style={{ width: "100%" }} currency={录币种} on原文={(s) => (金额原文.current = s)} />
             </Form.Item>
           </Space.Compact>
+          {/* 金额那一格的 Form.Item 是 noStyle（和币种并排），自己不画红字：这里补一行，认不出 / 要大于 0 / 没填都在这（T-0273） */}
+          <Form.Item noStyle shouldUpdate>
+            {() => { const 错 = form.getFieldError("amount")[0]; return 错 ? <div className="fm-err" role="alert">{错}</div> : null; }}
+          </Form.Item>
           <Form.Item label="投入日期" name="date" rules={[{ required: true, message: "请选择日期" }]} style={{ marginTop: 12 }}>
             <DatePicker style={{ width: "100%" }} format="YYYY-MM-DD" />
           </Form.Item>
@@ -328,7 +332,7 @@ export default function ChannelDrawer({ row, 同名分布, 不问归属, 先录 
             <Input placeholder="如：十月投流" maxLength={投入备注上限} />
           </Form.Item>
           <Space>
-            <SaveButton 做={存} 成了={() => { form.resetFields(); set录(false); }}>保存</SaveButton>
+            <SaveButton 做={存} 原因在别处={是没填好话} 成了={() => { form.resetFields(); set录(false); }}>保存</SaveButton>
             <Button onClick={() => { form.resetFields(); set录(false); }}>取消</Button>
           </Space>
         </Form>

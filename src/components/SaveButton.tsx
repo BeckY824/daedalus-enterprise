@@ -25,6 +25,8 @@ const 成了留 = 1400;
 const 没成留 = 4000;
 /** 长回原宽之后放开成 auto：等 transitionend；万一没有过渡（被别的样式关了），这么久之后也放开 */
 const 放开兜底 = 600;
+/** 没成的原因浮签和保存键 / 旁边的取消键之间留多少 px（T-0273：新建沟通报错贴着取消，统一 12） */
+export const 提示离键 = 12;
 
 export default function SaveButton({
   做,
@@ -121,7 +123,7 @@ export default function SaveButton({
       // 按钮贴着窗口右边（弹框底栏的保存键多半在右边）：整句收回窗口里，两边留 8
       const 半 = s.offsetWidth / 2;
       s.style.left = `${Math.round(Math.min(Math.max(r.left + 宽 / 2, 8 + 半), window.innerWidth - 8 - 半))}px`;
-      s.style.top = `${Math.max(8, Math.round(r.top - 6))}px`;
+      s.style.top = `${Math.max(8, Math.round(r.top - 提示离键))}px`;
     }
   }, [态]);
 
