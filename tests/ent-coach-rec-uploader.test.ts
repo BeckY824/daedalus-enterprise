@@ -40,7 +40,7 @@ it("断网：按 2 / 5 / 15 / 15… 秒一直重试，重试中报出来；网�
   await vi.advanceTimersByTimeAsync(2_000 + 5_000 + 15_000 + 15_000 + 10);
   expect(次.map((t) => t - 起)).toEqual([0, 2_000, 7_000, 22_000, 37_000]);
   expect(q.状态().重试中).toBe(true);
-  expect(慢话(q.状态(), 3000)).toBe("网络断了，还有约 0 秒的录音没传上去，联网后自动补传，先别关页面");
+  expect(慢话(q.状态(), 3000)).toBe("网络断了，还有约 1 秒的录音没传上去，联网后自动补传，先别关页面");
   断 = false;
   await vi.advanceTimersByTimeAsync(15_000);
   expect(q.状态()).toMatchObject({ 待传字节: 0, 重试中: false });
