@@ -28,7 +28,7 @@ import { 读项目详情 } from "@/app/(app)/projects/[id]/load";
 import { 读项目历史们, 读项目历史 } from "../src/app/(app)/customers/[id]/history-actions";
 import { 项目结算可见 } from "../src/app/(app)/customers/[id]/history-data";
 import { 读开票页 } from "@/lib/project/invoice-list";
-import { 开票超结算, 开票超结算话 } from "@/lib/project/settle-view";
+import { 开票超可开票, 开票超可开票话 } from "@/lib/project/settle-view";
 import { 读客户历史 } from "../src/app/(app)/customers/[id]/history-actions";
 import { 按客户编号读操作日志 } from "../src/app/(app)/settings/audit-customer-actions";
 import { 写批量对象 } from "@/lib/enterprise/audit-targets";
@@ -53,8 +53,8 @@ const 后 = new Date(基 + 30 * 86_400_000);
 
 // 每个数都唯一，好在返回串里认
 const 预计 = 111111, 合同 = 222222, 结算 = 424242, 已开票 = 535353, 底价 = 646464, 回款 = 757575;
-/** 泄漏认的串：结算金额、已开票金额、底价、回款、结算币种；开票% = 已开票 / 结算 = 126.2 */
-const 漏 = /424242|535353|646464|757575|JPY|126\.2/;
+/** 泄漏认的串：结算金额、已开票金额、底价、回款、结算币种；开票% = 已开票 / 可开票（= 合同）= 240.9 */
+const 漏 = /424242|535353|646464|757575|JPY|240\.9/;
 
 let 总管: 人, 销管: 人, 销售: 人, 市管: 人, 渠运: 人, 下: 人;
 let 客户编号: number, 批量日志: string;
@@ -87,7 +87,7 @@ beforeAll(async () => {
   for (const p of [海项目, 下建项目]) {
     await prisma.entProjectPayment.create({ data: { projectId: p, paidAt: new Date(基), currency: "CNY", amount: 回款, userId: 销管.id } });
     await prisma.entCommission.create({ data: { projectId: p, basePrice: 底价, basePriceCurrency: "JPY" } });
-    for (const [action, summary] of [["settle-fill", `填结算 ${结算} JPY，已开票 ${已开票}`], ["settle-confirm", `确认结算 ${结算} JPY`], ["settle-invoiced", `改已开票金额 ${已开票}`]] as const) {
+    for (const [action, summary] of [["settle-fill", `填结算 ${结算} JPY，已开票 ${已开票}`], ["settle-confirm", `确认结算 ${结算} JPY`], ["settle-invoiced", `改已开票金额 ${已开票}`], ["settle-base", `补结算底价 ${底价} JPY`]] as const) {
       await prisma.auditLog.create({ data: { userId: 销管.id, userName: 销管.name, action, entity: "Project", entityId: p, summary, detail: JSON.stringify({ 结算金额: 结算, 已开票金额: 已开票, 底价 }), at: new Date(基) } });
     }
   }
@@ -231,13 +231,14 @@ describe("入口清单自检", () => {
   });
 });
 
-describe("改开票框超过结算金额：只提醒一句、不拦（审查小提示 2）", () => {
+describe("改开票框超过可开票金额：只提醒一句、不拦（审查小提示 2）", () => {
   it("同币种超过才提醒；空 / 币种不同 / 等于不提醒", () => {
-    expect(开票超结算(120, 100, "CNY", "CNY")).toBe(true);
-    expect(开票超结算(100, 100, "CNY", "CNY")).toBe(false);
-    expect(开票超结算(120, 100, "USD", "CNY")).toBe(false);
-    expect(开票超结算(null, 100, "CNY", "CNY")).toBe(false);
-    expect(开票超结算(120, null, "CNY", "CNY")).toBe(false);
-    expect(开票超结算话).toMatch(/仍可保存/);
+    expect(开票超可开票(120, 100, "CNY", "CNY")).toBe(true);
+    expect(开票超可开票(100, 100, "CNY", "CNY")).toBe(false);
+    expect(开票超可开票(120, 100, "USD", "CNY")).toBe(false);
+    expect(开票超可开票(null, 100, "CNY", "CNY")).toBe(false);
+    expect(开票超可开票(120, null, "CNY", "CNY")).toBe(false);
+    expect(开票超可开票话).toMatch(/仍可保存/);
+    expect(开票超可开票话).toMatch(/可开票金额/);
   });
 });

@@ -18,7 +18,9 @@ export type 结算格 = {
   已开票金额: number | null;
   /** 已开票金额的币种 = 合同币种（没有合同币种落项目币种），和结算币种不同时不算开票% */
   已开票币种: string;
-  /** 开票%（0–100+，不封顶）：分母空 / 0 / 币种不同 = null（界面「—」） */
+  /** 可开票金额（合同金额 − 居间费 − 其他费用，财务手改以手改值为准，和合同金额同币种 = 已开票币种）：开票% 的分母；合同金额没填 = null */
+  可开票金额: number | null;
+  /** 开票%（0–100+，不封顶）：分母（可开票金额）空 / 0 / 币种不同 = null（界面「—」） */
   开票比: number | null;
   /** 底价：null = 这个人不看（看不到提成卡又不是财务名单里的人）；有值时 已固定 = 提成已固定，底价灰着 */
   底价: { 值: number | null; 币种: string | null; 已固定: boolean } | null;
@@ -28,22 +30,22 @@ export type 结算格 = {
 };
 
 /**
- * 开票%：已开票金额 ÷ 结算金额 × 100，保留一位小数；超过 100% 照实写，不封顶。
- * 分母空或 0、已开票金额空、两边币种不同（比数没有意义）→ null，界面写「—」
+ * 开票%：已开票金额 ÷ 可开票金额 × 100，保留一位小数；超过 100% 照实写，不封顶（Even E-1135 第 2 条 / E-1147：分母是可开票金额，不是结算金额）。
+ * 分母空或不大于 0、已开票金额空、两边币种不同（比数没有意义）→ null，界面写「—」
  */
-export function 开票百分比(已开票: number | null | undefined, 结算: number | null | undefined, 已开票币种?: string | null, 结算币种?: string | null): number | null {
-  if (已开票 == null || 结算 == null || !Number.isFinite(已开票) || !Number.isFinite(结算) || 结算 === 0) return null;
-  if (已开票币种 && 结算币种 && 已开票币种 !== 结算币种) return null;
-  return Math.round((已开票 / 结算) * 1000) / 10;
+export function 开票百分比(已开票: number | null | undefined, 可开票: number | null | undefined, 已开票币种?: string | null, 可开票币种?: string | null): number | null {
+  if (已开票 == null || 可开票 == null || !Number.isFinite(已开票) || !Number.isFinite(可开票) || 可开票 <= 0) return null;
+  if (已开票币种 && 可开票币种 && 已开票币种 !== 可开票币种) return null;
+  return Math.round((已开票 / 可开票) * 1000) / 10;
 }
 
-/** 已开票金额超过结算金额（同币种才比；任一为空 / 币种不同 = 不提醒）：只提醒一句、不拦（超开、预开票是有的） */
-export const 开票超结算 = (开票: number | null | undefined, 结算: number | null | undefined, 开票币种?: string | null, 结算币种?: string | null): boolean =>
-  开票 != null && 结算 != null && Number.isFinite(开票) && Number.isFinite(结算) && 开票 > 结算 && (!开票币种 || !结算币种 || 开票币种 === 结算币种);
-export const 开票超结算话 = "已开票金额超过结算金额，请核对；仍可保存。";
+/** 已开票金额超过可开票金额（同币种才比；任一为空 / 币种不同 = 不提醒）：只提醒一句、不拦（超开、预开票是有的） */
+export const 开票超可开票 = (开票: number | null | undefined, 可开票: number | null | undefined, 开票币种?: string | null, 可开票币种?: string | null): boolean =>
+  开票 != null && 可开票 != null && Number.isFinite(开票) && Number.isFinite(可开票) && 开票 > 可开票 && (!开票币种 || !可开票币种 || 开票币种 === 可开票币种);
+export const 开票超可开票话 = "已开票金额超过可开票金额，请核对；仍可保存。";
 
-/** 开票%用的分母：只认已确认的结算金额；待确认 / 没填 = null（开票%显示「—」，不拿还会改的数算百分比） */
-export const 开票比分母 = (p: { settleStatus?: string | null; settleAmount?: number | null }): number | null => (p.settleStatus === "已确认" ? (p.settleAmount ?? null) : null);
+/** 开票%用的分母 = 可开票金额（取数在 invoice-amount.ts，不另算；不再要求结算已确认；合同金额没填 = null，开票%显示「—」） */
+export { 开票比分母 } from "./invoice-amount";
 
 /** 开票%的显示字：「45.5%」；空 = 「—」 */
 export const 开票比字 = (n: number | null | undefined): string => (n == null ? "—" : `${n.toLocaleString("en-US", { maximumFractionDigits: 1 })}%`);

@@ -8,7 +8,7 @@
 import { describe, expect, it } from "vitest";
 import fs from "node:fs";
 import path from "node:path";
-import { 开票百分比, 开票比字, 填结算前端问题, 清看到的, 底价预填, 底价重填话, 能补底价, 底价币种不同 } from "@/lib/project/settle-view";
+import { 开票百分比, 开票比分母, 开票超可开票, 开票超可开票话, 开票比字, 填结算前端问题, 清看到的, 底价预填, 底价重填话, 能补底价, 底价币种不同 } from "@/lib/project/settle-view";
 import { 底价名, 预计金额名, 结算底价名, 原底价名, 预计成交金额名, 原预计金额名, 预计金额置灰原因, 撤销确认后果话, 默认结算币种 } from "@/lib/project/settle-names";
 import { 订单预计金额只读话, 撤销要原因话, 已确认过话 } from "@/lib/project/settle-words";
 import { 搜设置 } from "@/lib/enterprise/settings-registry";
@@ -33,6 +33,8 @@ describe("开票%", () => {
     expect(开票百分比(1, 3)).toBe(33.3);
     expect(开票百分比(150, 100)).toBe(150);
     expect(开票百分比(0, 100)).toBe(0);
+    // 分母是可开票金额：合同金额减费用后不大于 0（算不出有意义的百分比）= 「—」
+    expect(开票百分比(100, -50, "CNY", "CNY")).toBeNull();
     expect(开票比字(150)).toBe("150%");
     expect(开票比字(100000)).toBe("100,000%");
     expect(开票比字(45.5)).toBe("45.5%");
@@ -168,5 +170,26 @@ describe("设置搜索里「可标已开票」的说明按「财务管理」开�
     expect(取(true)?.说明).toContain("财务名单");
     expect(取(true)?.说明).toContain("结算");
     expect(搜设置("财务名单", new Set(["org"]), { 财务管理开: true }).some((h) => h.项.id === "org.invoice_markers")).toBe(true);
+  });
+});
+
+
+describe("开票%的分母 = 可开票金额（E-1135 第 2 条 / E-1147），不是结算金额", () => {
+  it("合同金额减居间费减其他费用；手改以手改值为准；合同金额没填 = null；不看结算状态和结算金额", () => {
+    expect(开票比分母({ contractAmount: 1000, brokerFee: 100, otherFee: 50 })).toBe(850);
+    expect(开票比分母({ contractAmount: 1000 })).toBe(1000);
+    expect(开票比分母({ contractAmount: 1000, brokerFee: 100, invoiceAmountOverride: 600 })).toBe(600);
+    expect(开票比分母({ contractAmount: null, brokerFee: 100 })).toBeNull();
+    expect(开票比分母({})).toBeNull();
+    // 结算金额、结算状态一概不参与（传进来也不看）
+    expect(开票比分母({ contractAmount: 1000, settleAmount: 5, settleStatus: "待确认" } as never)).toBe(1000);
+    expect(开票百分比(425, 开票比分母({ contractAmount: 1000, brokerFee: 100, otherFee: 50 }), "CNY", "CNY")).toBe(50);
+  });
+  it("已开票金额超过可开票金额的提醒：同币种才比；话改成可开票金额", () => {
+    expect(开票超可开票(900, 850, "CNY", "CNY")).toBe(true);
+    expect(开票超可开票(850, 850, "CNY", "CNY")).toBe(false);
+    expect(开票超可开票(900, null, "CNY", "CNY")).toBe(false);
+    expect(开票超可开票(900, 850, "USD", "CNY")).toBe(false);
+    expect(开票超可开票话).toBe("已开票金额超过可开票金额，请核对；仍可保存。");
   });
 });
