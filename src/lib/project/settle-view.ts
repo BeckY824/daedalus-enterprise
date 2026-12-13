@@ -3,8 +3,6 @@
  * 读库的在 settle-card.ts。
  */
 
-import { 可开票金额 } from "./invoice-amount";
-
 export type 结算格状态 = "待确认" | "已确认" | null;
 
 /** 结算卡的数据（服务端按我的身份算好；关着「财务管理」整块不传，界面不摆） */
@@ -46,9 +44,8 @@ export const 开票超可开票 = (开票: number | null | undefined, 可开票:
   开票 != null && 可开票 != null && Number.isFinite(开票) && Number.isFinite(可开票) && 开票 > 可开票 && (!开票币种 || !可开票币种 || 开票币种 === 可开票币种);
 export const 开票超可开票话 = "已开票金额超过可开票金额，请核对；仍可保存。";
 
-/** 开票%用的分母 = 可开票金额（lib/project/invoice-amount.ts 现成的取数，不另算）；不再要求结算已确认；合同金额没填 = null（开票%显示「—」） */
-export const 开票比分母 = (p: { contractAmount?: number | null; brokerFee?: number | null; otherFee?: number | null; invoiceAmountOverride?: number | null }): number | null =>
-  可开票金额({ contractAmount: p.contractAmount ?? null, brokerFee: p.brokerFee ?? null, otherFee: p.otherFee ?? null, invoiceAmountOverride: p.invoiceAmountOverride ?? null }).值;
+/** 开票%用的分母 = 可开票金额（取数在 invoice-amount.ts，不另算；不再要求结算已确认；合同金额没填 = null，开票%显示「—」） */
+export { 开票比分母 } from "./invoice-amount";
 
 /** 开票%的显示字：「45.5%」；空 = 「—」 */
 export const 开票比字 = (n: number | null | undefined): string => (n == null ? "—" : `${n.toLocaleString("en-US", { maximumFractionDigits: 1 })}%`);

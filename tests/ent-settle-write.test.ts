@@ -25,7 +25,7 @@ import { 填结算, 确认结算, 撤销确认结算, 改已开票金额, 确认
 import {
   结算关着话, 不能填结算话, 不能撤销结算话, 不是订单话, 异常项目话, 已确认不能填话, 没填不能确认话, 没确认不能撤销话, 撤销要原因话, 币种必填话,
   金额零话, 金额负数话, 小数位话, 提成已固定不能改底价话, 上线前已固定不能撤话, 订单预计金额只读话, 订单底价由财务话, 结算已确认不能合并, 没固定原因,
-  结算历史文, 结算动作们, 补结算底价动作, 没确认不能改开票话, 填数对不上话, 确认数对不上话, 撤销确认对不上话, 退回已更正提成动作,
+  结算历史文, 结算动作们, 补底价动作, 没确认不能改开票话, 填数对不上话, 确认数对不上话, 撤销确认对不上话, 退回已更正提成动作,
 } from "@/lib/project/settle-words";
 import { 存项目底价, 读项目提成, 能看提成, 节点变了的提成, 提醒补底价, 补底价键, 分到人补底价提醒, 固定实际提成 } from "@/lib/project/commission-db";
 import { 改项目 } from "@/lib/project/db";
@@ -298,14 +298,14 @@ describe("三、提成：固定、不固定、撤销退回", () => {
     await 填(财务); await 确认(财务);
     const r = await 补底价(财务, 80000);
     expect(r).toMatchObject({ ok: true, 变了: true, 固定了: true });
-    const 痕 = await 日志([补结算底价动作]);
+    const 痕 = await 日志([补底价动作]);
     expect(痕).toHaveLength(1);
     expect(痕[0]).toMatchObject({ userId: 财务.id, userName: 财务.name, action: "settle-base", entity: "Project", entityId: 项目id });
     expect(JSON.parse(痕[0].detail!)).toMatchObject({ 改前: { 底价: null }, 改后: { 底价: 80000, 币种: "CNY" }, 固定了提成: true });
     expect([...结算动作们]).toContain("settle-base");
     // 同值再存 = 没变，不再留
     await 补底价(财务, 80000, 9);
-    expect(await 日志([补结算底价动作])).toHaveLength(1);
+    expect(await 日志([补底价动作])).toHaveLength(1);
     // 历史里：看得到底价的人见钱数，看不到的只见动作
     const 叫 = () => "某人";
     expect(结算历史文({ action: 痕[0].action, detail: 痕[0].detail }, 叫, { 金额: true, 底价: true })).toMatchObject({ 文: "补结算底价", 因: expect.arrayContaining(["底价 — → 80,000 CNY"]) });

@@ -8,6 +8,7 @@ import { useBusiness } from "@/lib/business-client";
 import { AI明细行们 } from "./audit-ai-detail";
 import AuditProfileUndo from "./AuditProfileUndo";
 import AuditCustomerFilter from "./AuditCustomerFilter";
+import { 结算底价名 } from "@/lib/project/settle-names";
 
 /** 设置 · 操作日志：每一次改动的记录，只增不改不删。最近 200 条由 SettingsBody 取好传进来 */
 
@@ -40,7 +41,7 @@ const ACTION_LABEL: Record<string, string> = {
   // 项目「已开票」勾选（12-15 第三批，lib/project/invoiced.ts 已开票动作们）
   invoice: "标已开票", "invoice-undo": "取消已开票标记", "invoice-amount": "改可开票金额",
   // 财务管理·结算（金额第一刀，lib/project/settle-words.ts 结算动作们）
-  "settle-fill": "填结算", "settle-confirm": "确认结算", "settle-revoke": "撤销结算确认", "settle-exit": "退出订单退回结算确认", "settle-invoiced": "改已开票金额", "settle-base": "补结算底价", "settle-revoke-commission": "撤销结算退回已更正提成", "settle-migrate": "结算-历史迁移", "settle-migrate-revert": "结算-历史迁移撤回",
+  "settle-fill": "填结算", "settle-confirm": "确认结算", "settle-revoke": "撤销结算确认", "settle-exit": "退出订单退回结算确认", "settle-invoiced": "改已开票金额", "settle-base": `补${结算底价名}`, "settle-revoke-commission": "撤销结算退回已更正提成", "settle-migrate": "结算-历史迁移", "settle-migrate-revert": "结算-历史迁移撤回",
   // 项目「提成已线下结清」标记（E-564，lib/project/commission-offline.ts）
   "commission-offline": "标提成已线下结清", "commission-offline-undo": "撤销提成已线下结清",
   "share-confirm-ask": "申请项目待确认", "share-confirm-approve": "同意项目成立", "share-confirm-reject": "拒绝项目", "share-confirm-expire": "项目确认超时作废",

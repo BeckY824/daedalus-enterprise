@@ -26,7 +26,7 @@ import { 只读按线, 管理员看全部, 只读角色, 是总管理, 是系统
 import { 订单展示金额, 订单展示金额含来源, 订单金额列, 订单金额列of, 结算金额列, 结算状态值 } from "./order-amount";
 import { 结算开着 } from "./settle-switch";
 import { 看全部, 结算写 } from "@/lib/team-scope";
-import { 订单底价由财务话, 填数对不上话, 金额零话, 退出订单结算动作, 补结算底价动作 } from "./settle-words";
+import { 订单底价由财务话, 填数对不上话, 金额零话, 退出订单结算动作, 补底价动作 } from "./settle-words";
 import {
   提成比例键, 提成范围们, 规整三套提成比例, 三套提成比例问题, 两位, 算提成, 底价问题, 分配问题, 分到每人, 更正问题,
   按人提成比例键, 规整按人提成比例, 按人提成比例问题, 取提成比例,
@@ -244,8 +244,8 @@ export async function 存项目底价(me: 谁, projectId: string, 底价: number
     if (订单底价归财务) {
       await tx.auditLog.create({
         data: {
-          userId: me.id, userName: me.name ?? (await tx.user.findUnique({ where: { id: me.id }, select: { name: true } }))?.name ?? "", action: 补结算底价动作, entity: "Project", entityId: p.id, at: 现在,
-          summary: `项目「${p.name}」补结算底价${固定了 ? "（提成已按它固定）" : ""}`,
+          userId: me.id, userName: me.name ?? (await tx.user.findUnique({ where: { id: me.id }, select: { name: true } }))?.name ?? "", action: 补底价动作, entity: "Project", entityId: p.id, at: 现在,
+          summary: `项目「${p.name}」补${结算底价名}${固定了 ? "（提成已按它固定）" : ""}`,
           detail: JSON.stringify({ 改前: { 底价: 前, 币种: 有?.basePriceCurrency ?? null }, 改后: { 底价: 值, 币种: 币 }, 固定了提成: 固定了, 负责人: p.ownerId }),
         },
       });

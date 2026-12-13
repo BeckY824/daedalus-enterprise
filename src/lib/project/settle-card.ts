@@ -9,17 +9,16 @@ import { 能填结算, 能撤销结算确认, type 谁 } from "@/lib/enterprise/
 import type { 组织 } from "@/lib/enterprise/org-core";
 import { 结算开着 } from "./settle-switch";
 import { 读结算底价 } from "./settle-write";
-import { 开票百分比, 开票比分母, type 结算格 } from "./settle-view";
+import { 开票百分比, type 结算格 } from "./settle-view";
+import { 开票比分母, type 可开票底子 } from "./invoice-amount";
 
 export type 结算源行 = {
   id: string; phase: string; currency: string; contractCurrency: string | null;
   settleAmount: number | null; settleCurrency: string | null; settleStatus: string | null; settleConfirmedById: string | null; settleConfirmedAt: Date | null;
   invoicedAmount: number | null;
-  /** 可开票金额的底子（开票% 的分母）；老用例不传按空 */
-  contractAmount?: number | null; brokerFee?: number | null; otherFee?: number | null; invoiceAmountOverride?: number | null;
   /** 结局（异常状态不计提成，也不摆填结算 / 确认）；不传按没有 */
   result?: string | null;
-};
+} & Partial<可开票底子>; // 可开票金额的底子（开票% 的分母）；老用例不传按空
 
 const 异常结局 = "异常状态";
 
