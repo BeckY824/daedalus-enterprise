@@ -26,6 +26,7 @@
 import { 读授权, type 授权, type 授权状态 } from "@/lib/license";
 import { 冻结, 结算, 退回, 超时退回, 单笔上限, 今日已用点数, 本月已用点数, 余额, 请求号已有冻结 } from "./credit";
 import { 取月上限 } from "./credit-cap";
+import { 在用量里 } from "../ai-call-log";
 import { 当前计量, 在计量里, 是超时错, 取实测用量, type 计量上下文 } from "./credit-meter-ctx";
 
 export { 当前计量 } from "./credit-meter-ctx";
@@ -303,7 +304,12 @@ export async function 转写前判月上限(用户: string, 授权状态?: 授�
   throw new 本月点数用完错(已用, 上限);
 }
 
+/** 入口外壳：先挂上「AI 调用明细」的上下文（谁、哪个入口，授权有没有都一样），再走原来的计量流程；上下文只是个标签，不改任何计量行为 */
 export async function 计量调用<T, R = never>(参数: 计量参数<R>, fn: () => Promise<T>, 取实耗?: (结果: T) => number | null): Promise<T | R> {
+  return 在用量里({ 功能: 参数.入口, 谁: 参数.用户 }, () => 计量调用内(参数, fn, 取实耗));
+}
+
+async function 计量调用内<T, R = never>(参数: 计量参数<R>, fn: () => Promise<T>, 取实耗?: (结果: T) => number | null): Promise<T | R> {
   if (参数.BYOK || 参数.免费 === true) return fn();
   let 授权: 授权 | null;
   try {
