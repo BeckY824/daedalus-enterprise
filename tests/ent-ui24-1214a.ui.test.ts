@@ -49,7 +49,7 @@ beforeAll(async () => {
 }, 120_000);
 afterAll(async () => { await browser?.close(); });
 
-const 通知们 = (n: number) => Array.from({ length: n }, (_, i) => ({ id: "n" + i, kind: "分配", title: "一条标题比较长的通知用来看会不会被右边的时间挤掉" + i, body: "正文", read: i > 0, createdAt: new Date(Date.now() - i * 3600e3).toISOString() }));
+const 通知们 = (n: number) => Array.from({ length: n }, (_, i) => ({ id: "n" + i, kind: "分配", title: "一条标题比较长的通知用来看会不会被右边的时间挤掉" + i, body: "正文", read: i > 0, createdAt: new Date(i * 3600e3).toISOString() }));
 async function 开(w: number, 模式: "shell" | "cards" | "login", init: string = ""): Promise<{ page: Page; errors: string[] }> {
   const page = await browser.newPage({ viewport: { width: w, height: 860 } });
   page.setDefaultTimeout(6000);
