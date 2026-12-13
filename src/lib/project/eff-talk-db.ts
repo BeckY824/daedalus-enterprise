@@ -35,25 +35,26 @@ export async function 有效沟通of(
   const 范围 = 收.谁;
   const 组选项 = 看得到的组们(q.org, 谁);
   const run = <T,>(f: () => Promise<T>) => (企业版() ? 看全部(f) : f());
-  const 数们 = (按: (w: 周, 段: string[] | undefined) => Promise<{ id: string | null; n: number }[]>): Promise<Map<string, number>[]> =>
+  const 取沟通 = (where: object) => prisma.followUp.groupBy({ by: ["ownerId"], where, _count: { _all: true } }).then((rs) => rs.map((r) => ({ id: r.ownerId as string | null, n: r._count._all })));
+  const 取转走 = (where: object) => prisma.projectNodeLog.groupBy({ by: ["fromOwnerId"], where, _count: { _all: true } }).then((rs) => rs.map((r) => ({ id: r.fromOwnerId, n: r._count._all })));
+  const 落计数 = (行们: { id: string | null; n: number }[]) => {
+    const m = new Map<string, number>();
+    for (const r of 行们) if (r.id) m.set(r.id, (m.get(r.id) ?? 0) + r.n);
+    return m;
+  };
+  const 沟通们 = (条件: object): Promise<Map<string, number>[]> =>
     Promise.all(周们.map(async (w) => {
-      const 行们 = 范围 ? await 分段查(范围, (段) => 按(w, 段)) : await 按(w, undefined);
-      const m = new Map<string, number>();
-      for (const r of 行们) if (r.id) m.set(r.id, (m.get(r.id) ?? 0) + r.n);
-      return m;
+      const 基 = { ...条件, occurredAt: { gte: w.始, lt: w.止 } };
+      return 落计数(范围 ? await 分段查(范围, (段) => 取沟通({ ...基, ownerId: { in: 段 } })) : await 取沟通(基));
     }));
-  const 沟通数 = (条件: object) => (w: 周, 段: string[] | undefined) =>
-    prisma.followUp.groupBy({ by: ["ownerId"], where: { ...条件, occurredAt: { gte: w.始, lt: w.止 }, ...(段 ? { ownerId: { in: 段 } } : {}) }, _count: { _all: true } })
-      .then((rs) => rs.map((r) => ({ id: r.ownerId, n: r._count._all })));
-  const 转走数 = (w: 周, 段: string[] | undefined) =>
-    prisma.projectNodeLog.groupBy({
-      by: ["fromOwnerId"],
-      where: { kind: "transfer", userId: 系统操作人.id, reason: { contains: 超时自动转理由 }, at: { gte: w.始, lt: w.止 }, ...(段 ? { fromOwnerId: { in: 段 } } : { fromOwnerId: { not: null } }) },
-      _count: { _all: true },
-    }).then((rs) => rs.map((r) => ({ id: r.fromOwnerId, n: r._count._all })));
+  const 转走们 = (): Promise<Map<string, number>[]> =>
+    Promise.all(周们.map(async (w) => {
+      const 基 = { kind: "transfer", userId: 系统操作人.id, reason: { contains: 超时自动转理由 }, at: { gte: w.始, lt: w.止 } };
+      return 落计数(范围 ? await 分段查(范围, (段) => 取转走({ ...基, fromOwnerId: { in: 段 } })) : await 取转走({ ...基, fromOwnerId: { not: null } }));
+    }));
 
   const 计数: 周计数 = await run(async () => {
-    const [有效, 无效, 转走] = await Promise.all([数们(沟通数(有效条件)), 数们(沟通数(无效条件)), 数们(转走数)]);
+    const [有效, 无效, 转走] = await Promise.all([沟通们(有效条件), 沟通们(无效条件), 转走们()]);
     return { 有效, 无效, 转走 };
   });
   // 要摆的人：范围里的人（没记也摆一行）；不限人时摆在职的销售 / 销售管理，再加上有数的人（含已停用的）
