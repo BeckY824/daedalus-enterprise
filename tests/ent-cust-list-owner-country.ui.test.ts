@@ -90,12 +90,14 @@ for (const 三态 of [false, true]) {
               if (ci >= 0 && td && td.tagName === "TD" && td.offsetParent && tr.classList.contains("ant-table-row") && 截(td)) 出[列].push(ri);
             });
           }
+          const 诊 = (列: string) => { const ci = ths.findIndex((th) => (th.textContent || "").trim() === 列); const td = t.querySelectorAll("tr.ant-table-row")[1]?.children[ci] as HTMLElement; if (!td) return ""; const g = document.createRange(); g.selectNodeContents(td); return `pad${getComputedStyle(td).paddingLeft}/${getComputedStyle(td).paddingRight} fs${getComputedStyle(td).fontSize} 字${Math.round(g.getBoundingClientRect().width)} 格${td.clientWidth}`; };
+          (出 as Record<string, unknown>)["诊"] = [诊("国家"), 诊("负责人")] as unknown;
           const 框 = document.querySelector(".ant-table-content") as HTMLElement;
           return { 出, 宽, 内横滚: framesDiff(框), 页横滚: document.documentElement.scrollWidth - window.innerWidth };
           function framesDiff(f: HTMLElement) { return f.scrollWidth - f.clientWidth; }
         }, ["负责人", "国家"]);
         差们[`${w}`] = 量.内横滚;
-        问题.push(`宽${w}: 负责人宽${量.宽["负责人"]}被截${量.出["负责人"].length}行 国家宽${量.宽["国家"]}被截${量.出["国家"].length}行 内横滚${量.内横滚} 页横滚${量.页横滚}`);
+        问题.push(`宽${w}: 负责人宽${量.宽["负责人"]}被截${量.出["负责人"].length}行 国家宽${量.宽["国家"]}被截${量.出["国家"].length}行 内横滚${量.内横滚} 页横滚${量.页横滚} 诊${JSON.stringify((量.出 as Record<string, unknown>)["诊"])}`);
         expect.soft(量.页横滚, `宽 ${w} 页面不横滚`).toBeLessThanOrEqual(1);
         if (!三态) expect.soft(量.内横滚, `宽 ${w} 表内不横滚`).toBeLessThanOrEqual(1);
         expect(errors).toEqual([]);
