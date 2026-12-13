@@ -74,10 +74,10 @@ export default function DictCard({
         </div>
       ))}
       {!挡 && (
-        <Space.Compact style={{ width: "100%", marginTop: 4 }}>
+        <div className="set-dict-add">
           <Input data-set-id="project.dict_new" placeholder={新的提示} aria-label={`新${叫法}名`} maxLength={20} value={新的} onChange={(e) => set新的(e.target.value)} onPressEnter={() => void 加上()} />
           <Button data-set-id="project.act.projectsettingstab6" disabled={忙("加") || !新的.trim()} onClick={() => void 加上()}>加上</Button>
-        </Space.Compact>
+        </div>
       )}
     </Card>
   );

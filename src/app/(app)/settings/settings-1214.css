@@ -1,0 +1,35 @@
+/*
+ * 设置页小修（1214A-ui18，T-0264 / 0265 / 0266 / 0267 / 0268，方案 C）。由 settings/page.tsx 引（组件里不许直接引 css）。
+ * 全是就近的小规则：不动任何开关的含义、默认值和谁能改。
+ */
+/* T-0264：「只看开关」改成一行：左字右 Switch，不再是一颗像目录项的按钮 */
+.set-only-row { display: flex; align-items: center; justify-content: space-between; gap: var(--s2); min-width: 0; min-height: 36px; padding: 0 var(--s3); cursor: pointer; }
+.set-only-row > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-note); color: var(--ink-soft); }
+.set-mini-sw { flex: none; position: relative; width: 28px; height: 16px; padding: 0; border: 0; border-radius: 8px; background: var(--toggle-off); cursor: pointer; transition: background-color var(--t-fast) var(--ease); }
+.set-mini-sw::after { content: ""; position: absolute; top: 2px; left: 2px; width: 12px; height: 12px; border-radius: 50%; background: var(--on-ink); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.18); transition: transform var(--t-fast) var(--ease); }
+.set-mini-sw[aria-checked="true"] { background: var(--brand); }
+.set-mini-sw[aria-checked="true"]::after { transform: translateX(12px); }
+.set-mini-sw:focus { outline: none; }
+.set-mini-sw:focus-visible { box-shadow: var(--focus-ring); }
+/* 窄屏（目录横排）里这一行不撑满，跟着内容走 */
+@media (max-width: 1199px) { .set-only-row { flex: none; gap: var(--s3); } }
+
+/* T-0265：新角色 / 新类别输入框和「加上」分开 8px，各自 10px 圆角；「默认每人最多」等数字框同一个圆角 */
+.set-dict-add { display: flex; align-items: center; gap: 8px; margin-top: 4px; min-width: 0; }
+.set-dict-add > .ant-input { flex: 1 1 auto; min-width: 0; border-radius: 10px; }
+.set-dict-add > .ant-btn { flex: none; border-radius: 10px; }
+.set .set-hc-num, .set .set-hc-num .ant-input-number-input-wrap, .set .set-hc-num.ant-input-number-affix-wrapper { border-radius: 10px; }
+
+/* T-0266：说明条（蓝点）不再贴着卡左边：补回左右内边距，点不再被卡边裁掉；左栏当前组只在底下那项上亮，组名不再另外变蓝 */
+.set .set-body .ant-alert.ant-alert-info { padding-inline: 12px; }
+.set .set-nav .set-nav-grp[aria-current="true"] b { color: var(--ink); font-weight: 600; }
+
+/* T-0267：回收站行距放松；已并入的（按钮都灰着）沉到最后并淡一点 */
+.set-trash-table .ant-table-tbody > tr > td { padding-block: 16px; }
+.set-trash-table .ant-table-tbody > tr.set-trash-merged > td { opacity: 0.62; }
+
+/* T-0268：外观缩略图选中 = 柔和蓝环（3px 浅蓝晕 + 无实线蓝框）；业务简介去拖拽角标；成员表细滚动条 */
+.appr .appr-opt.on { border-color: transparent; box-shadow: var(--ring-select); }
+.appr .appr-opt:hover:not(.on) { border-color: transparent; box-shadow: var(--sc-edge); }
+textarea[data-set-id="business.intro"] { resize: none; }
+.member-table, .member-table .ant-table-content, .member-table .ant-table-body { scrollbar-width: thin; scrollbar-color: var(--scrollbar-thumb) transparent; }

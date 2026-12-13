@@ -1,3 +1,4 @@
+import "../merge-soft.css";
 import { notFound } from "next/navigation";
 import { requireUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";

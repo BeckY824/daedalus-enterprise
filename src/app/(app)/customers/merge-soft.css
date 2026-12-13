@@ -1,0 +1,13 @@
+/*
+ * 合并框去硬边（T-0260，方案 C）：两家对比、已核对勾选、联系人配对只用白底柔影，不画 1px 实线；联系人配对的选择框加宽。
+ * 只改合并框（.mrg-modal 里）；由 customers/dupes/page.tsx 和 customers/[id]/page.tsx 引（组件里不许直接引 css）。
+ */
+.mrg-modal .mrg-cmp { border: 0; box-shadow: var(--sc-edge), var(--sc-bar-shadow); }
+.mrg-modal .mrg-cmp-r { border-top-color: transparent; }
+.mrg-modal .mrg-cmp-h { border-radius: var(--r-ctl) var(--r-ctl) 0 0; }
+.mrg-modal .mrg-check { border: 0; box-shadow: var(--sc-edge); }
+.mrg-modal .mrq-two { border: 0; box-shadow: var(--sc-edge), var(--sc-bar-shadow); }
+.mrg-modal .mrg-ppl-r { grid-template-columns: minmax(0, 1fr) minmax(0, 260px) auto; }
+@media (max-width: 767px) {
+  .mrg-modal .mrg-ppl-r { grid-template-columns: minmax(0, 1fr) auto; }
+}
