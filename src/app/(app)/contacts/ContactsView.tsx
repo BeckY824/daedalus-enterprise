@@ -233,9 +233,9 @@ export default function ContactsView({
         空库={全部行.length === 0 && !keyword}
         列={列表}
         行={rows}
-        // 未归属的人没有「他的客户」可去：点开就地编辑，在框里挂回某位或彻底删除
+        // 未归属的人没有「他的客户」可去：点开就地编辑，在框里挂回某位或彻底删除；只读角色不给点（框里全是写，点了必被拒）
         行链接={(r) => (r.未归属 ? "" : `/customers/${r.customerId}`)}
-        行点击={(r) => set在改(r)}
+        行点击={只能看 ? undefined : (r) => set在改(r)}
         空态={{
           title: "还没有联系人",
           hint: `联系人是${b.customer}那边真正在对话的人：${关系候选(b).slice(0, 3).join("、")}。他挂在某一位${b.customer}下面，所以要先有${b.customer}。`,
