@@ -58,6 +58,8 @@ async function 翻到底(谁: 人, sp: Record<string, string>, 每页 = 100, 只
   }
   expect(行.length, "各页之和 = 总数").toBe(第一页.总数);
   expect(new Set(行.map((r) => r.id)).size, "无重复").toBe(行.length);
+  // 1214A p1 有意：行上多带「已分给销售 / 能转让」（新线索页收按钮用，旧实现没有；值对不对在 p1 自己的用例里钉），这里拿掉再逐条比
+  for (const r of 行) { delete r.已分给销售; delete r.能转让; }
   return { 行, 总数: 第一页.总数 };
 }
 
