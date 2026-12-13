@@ -204,7 +204,7 @@ export async function 设个人权重(me: 人, userId: unknown, 交来: unknown,
   const 不能 = await 能改(me, true);
   if (不能) return { ok: false, error: 不能 };
   const org = await 读组织();
-  if (typeof userId !== "string" || !能被打分(org, userId)) return { ok: false, error: "这个人不能单独设权重（只有角色里含「销售」的人才打分）" };
+  if (typeof userId !== "string" || !能被打分(org, userId)) return { ok: false, error: "这个人不能单独设权重" };
   const 原文 = await 读权重原文();
   const 旧 = 解读原文(原文);
   if (页面版本 !== 旧.版本) return 别人刚改;
