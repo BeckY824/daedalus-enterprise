@@ -93,7 +93,33 @@ afterEach(() => {
   忘掉企业版范围();
 });
 
-describe("d2", () => {
+describe("d1", () => {
+  it("切换视图里：提名、重提、撤销提名都被拒，库里一笔不落", async () => {
+    const org = await 组织();
+    const fid = (await raw.attachment.findUniqueOrThrow({ where: { id: 录音 } })).followUpId!;
+    await 切到(人们.sales.id);
+    expect(await 被拒(提名(人们.sales, org, 录音, "", 可见))).toBe(true);
+    expect(await raw.entRecordingStar.count()).toBe(0);
+    const 旧 = await raw.entRecordingStar.create({ data: { attachmentId: 录音, followUpId: fid, nominatorId: 人们.sales.id, status: "撤销" } });
+    expect(await 被拒(提名(人们.sales, org, 录音, "", 可见))).toBe(true);
+    expect((await raw.entRecordingStar.findUniqueOrThrow({ where: { id: 旧.id } })).status).toBe("撤销");
+    await raw.entRecordingStar.update({ where: { id: 旧.id }, data: { status: "待确认" } });
+    expect(await 被拒(撤销提名(人们.sales, org, 旧.id))).toBe(true);
+    expect((await raw.entRecordingStar.findUniqueOrThrow({ where: { id: 旧.id } })).status).toBe("待确认");
+  });
+});
+describe("② 场景表空时读页面带写", () => {
+  it("只读管理员 / 销售教练首个打开：不报错，补进默认四项", async () => {
+    for (const k of ["admin", "coach"]) {
+      await raw.entScriptScene.deleteMany();
+      const 场景们 = await 作为(k, () => 读场景(false));
+      expect(场景们.map((s) => s.name), k).toEqual(["首次联系", "价格异议", "催回复", "复购"]);
+      expect(await raw.entScriptScene.count(), k).toBe(4);
+    }
+    await raw.entScriptScene.deleteMany();
+    expect(await 作为("admin", () => 查话术({}))).toEqual([]);
+    expect(await raw.entScriptScene.count()).toBe(4);
+  });
   it("切换视图首个打开：不报错、内存里给默认四项，库里仍 0 行", async () => {
     await 切到(人们.sales.id);
     const 场景们 = await 读场景(false);
@@ -103,3 +129,4 @@ describe("d2", () => {
     expect(await raw.entScriptScene.count()).toBe(0);
   });
 });
+
