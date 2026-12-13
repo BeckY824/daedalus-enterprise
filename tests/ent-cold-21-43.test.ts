@@ -118,7 +118,7 @@ describe("起点 = 客户回收起点（同一个函数）", () => {
   });
   it("自己有新沟通 / 新节点的照旧按最近的算：项目 40 天后记了一条沟通，从那天起数", async () => {
     const f = await prisma.followUp.create({ data: { customerId: 客户, ownerId: 乙, type: "PHONE", title: "", content: "跟进了项目的具体情况和下一步", status: "已完成", occurredAt: 时(40), createdAt: 时(40) } });
-    await prisma.followUpProject.create({ data: { followUpId: f.id, projectId: 项目 } });
+    await prisma.followUpProject.create({ data: { followUpId: f.id, projectId: 项目, node: "潜客培育" } });
     expect(await 起点(项目)).toBe(日(40));
     await prisma.projectNodeLog.create({ data: { projectId: 项目, userId: 乙, kind: "node", at: 时(60), toPhase: "线索", toNode: "初步接触" } });
     expect(await 起点(项目)).toBe(日(60));
