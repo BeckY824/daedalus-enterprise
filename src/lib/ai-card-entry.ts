@@ -5,6 +5,8 @@
  * 动作本身仍会再判一遍（review-card-actions.ts / prebrief-actions.ts），这里只是不摆一个点了必被拒的按钮。
  */
 
+import { 网络断了话, 超时话 } from "./action-error";
+
 export type AI卡种 = "复盘" | "速览";
 export type AI卡入口 = { 复盘: boolean; 速览: boolean };
 
@@ -47,8 +49,18 @@ export function 是资料不够(种: AI卡种, error: string | null | undefined)
   return typeof error === "string" && error.trim() === 资料不够话[种];
 }
 
-/** 失败话给人看：中文原句照用；没有中文（英文报错、内部码）或空的，换成统一一句，不把内部码摆到界面 */
+/**
+ * 失败话给人看：中文原句照用；没有中文（英文报错、内部码）或空的，换成统一一句，不把内部码摆到界面。
+ * 底层 LLM 报错会长成「接口返回 500：{"error":…}」——开头有中文、后面是原始体，不能只看有没有中文：
+ * 带「接口返回 NNN」、花括号 / 引号包的 JSON、三个以上连着的英文词的，一律不露，换成统一句（原因在服务端 llm.ts 已记日志）。
+ * 断连、超时沿用 action-error 那两句现成说法。
+ */
+const 夹原始体 = /接口返回\s*\d{3}|[{}]|"error"|[A-Za-z]{2,}(?:\s+[A-Za-z]{2,}){2,}/;
+const 断连正则 = /Failed to fetch|NetworkError|^Load failed$|fetch failed|Network request failed|ECONNRESET|ECONNREFUSED|ENOTFOUND|socket hang up/i;
+const 超时正则 = /\btimed? ?out\b|ETIMEDOUT|TimeoutError/i;
 export function 友好错误话(error: string | null | undefined): string {
   const s = typeof error === "string" ? error.trim() : "";
-  return /[一-鿿]/.test(s) && !模型名正则.test(s) ? s : 默认失败话;
+  if (断连正则.test(s)) return 网络断了话;
+  if (超时正则.test(s)) return 超时话;
+  return /[一-鿿]/.test(s) && !模型名正则.test(s) && !夹原始体.test(s) ? s : 默认失败话;
 }
