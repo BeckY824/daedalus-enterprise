@@ -460,10 +460,17 @@ export async function 别线切分of(me: { id: string; role?: string }): Promise
   if (!线 || !org) return null;
   // 缓存键：本线计数 / 分组的 SQL 参数里带本人 id，缓存就按人一份。没有以负责人 / 组员身份沾到公海客户的人，「自己负责 / 自己是组员」两支恒假，
   // 切分里不带本人 id（SQL 不写那两支），同一条线的人共用一份缓存；有的人仍单独一份（1212A-64b）
-  const 沾到 = !!(await 看全部(() => prisma.customer.findFirst({
-    where: { pool: { isNot: null }, OR: [{ salesOwnerId: me.id }, { projects: { some: { deletedAt: null, members: { some: { userId: me.id, inviteStatus: "JOINED" } } } } }] },
-    select: { id: true },
-  })));
+  // 判法拆成两路各走各的索引（1214A-poolid：原来一句 OR 让 SQLite 顺公海客户逐位扫，开着开关时这一步占首屏 ~280 ms）：
+  // ① 自己负责的公海客户（Customer_salesOwnerId_idx）；② 自己是已加入组员的、没删项目的客户（ProjectMember_userId_idx）里有没有在公海的。结果与原来的 OR 一致
+  const 沾到 = await 看全部(async () => {
+    if (await prisma.customer.findFirst({ where: { pool: { isNot: null }, salesOwnerId: me.id }, select: { id: true } })) return true;
+    const 组员项目 = await prisma.projectMember.findMany({ where: { userId: me.id, inviteStatus: "JOINED", project: { deletedAt: null } }, select: { project: { select: { customerId: true } } } });
+    const 客户ids = [...new Set(组员项目.map((m) => m.project.customerId))];
+    for (const 段 of 分片(客户ids, 一批id数)) {
+      if (await prisma.customer.findFirst({ where: { id: { in: 段 }, pool: { isNot: null } }, select: { id: true } })) return true;
+    }
+    return false;
+  });
   return { 线, 外贸们: [...org.成员].filter(([, m]) => m.line === "外贸").map(([id]) => id), 我: 沾到 ? me.id : null };
 }
 
@@ -788,13 +795,22 @@ async function 读公海页_库里分页(me: 身, sp: 公海筛选, page: number
     const 隐藏历史数 = 带隐 ? 带隐.隐藏数 : 0;
     return { 组, 别客户数, 客户总数, 本线数, 总数, 属性数, 快捷数, 号码不全数, 隐藏历史数, 分项: { 客户: 客户总数 + 别客户数, 项目: 项目筛.行.length + 别项目行.length } };
   };
-  const 数P = 数一数().then(算数);
-  数P.catch(() => undefined);
   const 排序 = 规整排序(sp.排序);
   const 取段 = (跳过: number, 取几: number) => {
     const q = 取一段SQL(筛, { 属性, 快捷, 排序, 跳过, 取几 });
     return prisma.$queryRawUnsafe<{ id: string; k: unknown }[]>(q.sql, ...q.值);
   };
+  // 先出行：取这一页行的那句先发出去、再起数（1214A-poolid：数的几句和行共用主连接，行那句排在后面时首屏白等约 100–250 ms；先发行，数晚发几毫秒不挡数到齐）
+  const 首发 = 选.先出行 ? (() => {
+    const 页码 = Math.max(1, Math.floor(page) || 1);
+    const 起 = (页码 - 1) * pageSize, 止 = 起 + pageSize;
+    const 跳过 = Math.max(0, 起 - 项目筛.行.length);
+    return { 页码, 起, 止, 跳过, 段P: Promise.resolve(取段(跳过, 止 - 跳过)) };
+  })() : null;
+  // 行那句回来之后再起数（先出行时）：数的几句很重，和行同时发会让行排在它们后面
+  const 起数 = () => { const p = 数一数().then(算数); p.catch(() => undefined); return p; };
+  const 数P = 首发 ? 首发.段P.then(() => undefined, () => undefined).then(起数) : 起数();
+  数P.catch(() => undefined);
   // 合起来：比 筛排 的排序（键倒序、同键比行 id），项目行的键照 筛排 的 取
   const { 键: 排序基 } = 拆排序(排序);
   const 项目键 = (r: 公海行) => { const v = 排序基 === "follow" ? r.最后跟进 : 排序基 === "created" ? r.创建时间 : r.入池时间; return v ? new Date(v).getTime() : Number.NEGATIVE_INFINITY; };
@@ -860,11 +876,9 @@ async function 读公海页_库里分页(me: 身, sp: 公海筛选, page: number
   // 先出行没走成（放不满）时第一次取到的那一段：夹页后起点没变就直接用，不再查第二遍（可改 3）
   let 首取: { 起: number; 跳过: number; 段: { id: string; k: unknown }[] } | null = null;
   // 先出行（1214A-06）：这一页放得满（落位够一整页）时，当前页就是要的这页、不用等总数夹页，也不会有别线行补位——行立刻出，数字随 计数 到
-  if (选.先出行) {
-    const 页码 = Math.max(1, Math.floor(page) || 1);
-    const 起 = (页码 - 1) * pageSize, 止 = 起 + pageSize;
-    const 跳过 = Math.max(0, 起 - 项目筛.行.length);
-    const 首段 = await 取段(跳过, 止 - 跳过);
+  if (首发) {
+    const { 页码, 起, 止, 跳过 } = 首发;
+    const 首段 = await 首发.段P;
     首取 = { 起, 跳过, 段: 首段 };
     const 落位 = 摆位(首段, 起, 止, 跳过);
     if (落位.length >= pageSize) {
