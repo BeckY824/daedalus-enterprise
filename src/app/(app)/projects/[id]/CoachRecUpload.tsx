@@ -376,12 +376,12 @@ export function CoachRecDrafts({ projectId, 项目名, 草稿们, 可提交 = fa
     let 作废 = false;
     const 尾们: Record<string, string> = {};
     for (const 号 of 草稿号们.split(",").filter(Boolean)) { const 话 = 尾丢话(账号, 号); if (话) 尾们[号] = 话; }
-    set尾话们(尾们);
     void (async () => {
       存储.current ??= 建浏览器片存储();
       const 库 = 存储.current;
       if (!库) return;
       const 组们 = 按录音分组(await 库.列(账号));
+      if (!作废) set尾话们(尾们);
       const 在 = new Set(草稿号们.split(",").filter(Boolean));
       // 只清服务端明说「已不在上传中」的；本项目的片按草稿比对，别的项目的片只在过了草稿到期才清；查不到 / 失败都不清；旧片不清
       let 清了: string[] = [];
