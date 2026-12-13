@@ -153,9 +153,9 @@ describe("notify：写库前打码，铃铛和飞书同一份", () => {
 });
 
 describe("查看申请因客户进公海关闭（N-1）", () => {
-  const 人 = async (name: string) => {
+  const 人 = async (name: string, bizRole = "sales") => {
     const id = (await prisma.user.create({ data: { email: `${name}@x`, name, title: "", role: "SALES", password: "x" } })).id;
-    await prisma.entMember.create({ data: { userId: id, bizRole: "sales" } });
+    await prisma.entMember.create({ data: { userId: id, bizRole } });
     return id;
   };
   it("按手机号撞上的：标题写打码后的号码，不出现原号", async () => {
@@ -171,6 +171,24 @@ describe("查看申请因客户进公海关闭（N-1）", () => {
     expect(们).toHaveLength(1);
     expect(`${们[0].title}\n${们[0].body}`).not.toContain(号);
     expect(们[0].title).toBe("查看申请已关闭：撞到的客户（按手机号 139****5678）已进公海");
+  });
+
+  it("提示末句按收件人能不能领公海换说法：销售可去公海领取；渠道运营、市场管理、项目运营请找销售或销售管理领取", async () => {
+    const 原 = await 人("原负责人");
+    const 收 = { 销售: await 人("申请销售"), 渠道运营: await 人("申请渠运", "channel_ops"), 市场管理: await 人("申请市管", "marketing_mgr"), 项目运营: await 人("申请项运", "project_ops") };
+    const c = await prisma.customer.create({ data: { name: "某客户", phone: "13912345678", salesOwnerId: 原 } });
+    for (const id of Object.values(收)) {
+      await prisma.entDupeHit.create({
+        data: { userId: id, keyType: "手机号", keyValue: "13912345678", customerId: c.id, ownerId: 原, action: "申请挂靠", actionAt: new Date(), status: 挂靠进公海状态, decidedAt: new Date() },
+      });
+    }
+    await 进公海挂靠通知([c.id]);
+    const 体 = async (id: string) => (await prisma.entNotice.findMany({ where: { userId: id } }))[0]?.body ?? "";
+    expect(await 体(收.销售)).toContain("可去公海领取");
+    for (const k of ["渠道运营", "市场管理", "项目运营"] as const) {
+      expect(await 体(收[k])).toContain("请找销售或销售管理领取");
+      expect(await 体(收[k])).not.toContain("可去公海领取");
+    }
   });
 
   it("按客户名撞上、客户名就是号码的：写客户编号", async () => {

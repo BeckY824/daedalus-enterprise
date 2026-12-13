@@ -138,22 +138,31 @@ describe("3 保存时撞公海客户：按能不能领换说法", () => {
     expect(公海提示按能领(查重提示.公海待捞, true)).toBe(查重提示.公海待捞);
     expect(公海提示按能领(查重提示.已标无效, false)).toBe(查重提示.已标无效);
   });
-  it("按角色：销售、市场管理（能走自动分配）原话；渠道运营、项目运营换说法；渠道运营兼销售原话", async () => {
-    for (const u of [小王, 市管, 渠运兼销售, 老板]) expect(await 公海话按角色(查重提示.公海待捞, u)).toBe(查重提示.公海待捞);
-    for (const u of [项目运营]) expect(await 公海话按角色(查重提示.公海待捞, u)).toBe(查重提示.公海待捞找人);
+  it("按角色（拿不到号）：销售、渠道运营兼销售原话；渠道运营、市场管理、项目运营都换说法（只按能领公海判）", async () => {
+    for (const u of [小王, 渠运兼销售]) expect(await 公海话按角色(查重提示.公海待捞, u)).toBe(查重提示.公海待捞);
+    for (const u of [渠运, 市管, 项目运营]) expect(await 公海话按角色(查重提示.公海待捞, u)).toBe(查重提示.公海待捞找人);
   });
-  it("保存撞号（客户电话撞号）：项目运营说找销售或销售管理，销售、市场管理保持原话", async () => {
+  it("按角色（拿得到号）：渠道运营、市场管理按号判查重可领，号还撞在公海里原话、撞不到了换说法；项目运营始终换说法", async () => {
+    await 造公海号();
+    const 号 = { 类型: "手机号", 值: "13900000101" };
+    for (const u of [渠运, 市管]) expect(await 公海话按角色(查重提示.公海待捞, u, 号)).toBe(查重提示.公海待捞);
+    for (const u of [渠运, 市管]) expect(await 公海话按角色(查重提示.公海待捞, u, { 类型: "手机号", 值: "13900000999" })).toBe(查重提示.公海待捞找人);
+    expect(await 公海话按角色(查重提示.公海待捞, 项目运营, 号)).toBe(查重提示.公海待捞找人);
+  });
+  it("保存撞号（客户电话撞号）：项目运营说找销售或销售管理，销售、渠道运营、市场管理（号撞在公海）保持原话", async () => {
     await 造公海号();
     expect(await 撞(项目运营)).toContain("请找销售或销售管理领取");
     expect(await 撞(项目运营)).not.toContain("可去公海领取");
-    expect(await 撞(小王)).toContain("可去公海领取");
-    expect(await 撞(市管)).toContain("可去公海领取");
+    for (const u of [小王, 渠运, 市管]) expect(await 撞(u)).toContain("可去公海领取");
   });
   it("撞号说法详（客户页 / 向导保存）：同上", async () => {
     const c = await 造公海号();
     const dup = { id: c.id, name: c.name, shortName: null, customerNo: null, salesOwnerId: c.salesOwnerId, channelOwnerId: null, pool: { customerId: c.id }, salesOwner: { name: "boss" } };
     expect((await 撞号说法详("手机号 13900000101", dup as never, null, "客户", 项目运营.id)).话).toContain("请找销售或销售管理领取");
     expect((await 撞号说法详("手机号 13900000101", dup as never, null, "客户", 小王.id)).话).toContain("可去公海领取");
+    // 拿不到号（没带键）：渠道运营、市场管理只按能领公海判，换说法；带上号按查重可领判，原话
+    for (const u of [渠运, 市管]) expect((await 撞号说法详("手机号 13900000101", dup as never, null, "客户", u.id)).话).toContain("请找销售或销售管理领取");
+    for (const u of [渠运, 市管]) expect((await 撞号说法详("手机号 13900000101", dup as never, null, "客户", u.id, { 类型: "手机号", 值: "13900000101" })).话).toContain("可去公海领取");
   });
 });
 

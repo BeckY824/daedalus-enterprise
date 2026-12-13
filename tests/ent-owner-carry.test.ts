@@ -480,6 +480,22 @@ describe("决定二：批量自动分配按客户算一份", () => {
     expect(await 本月已分(乙.id)).toBe(1);
   });
 
+  it("同一位客户两条待分配、带原负责人们和原待分配们：第二条随客户走，不误报已被分配", async () => {
+    await 只留参与(甲);
+    const C = await 客户(市场.id);
+    const at = new Date();
+    const [L1, L2] = [await 项目(C, 市场.id, { awaitAssignAt: at }), await 项目(C, 市场.id, { awaitAssignAt: at })];
+    const r = await 以(市场, () => 批量自动分配([L1, L2], {
+      项目: true, 原负责人们: { [L1]: 市场.id, [L2]: 市场.id }, 原待分配们: { [L1]: true, [L2]: true },
+    }));
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(r.结果[0]).toMatchObject({ ok: true, toUserId: 甲.id });
+    expect(r.结果[1]).toMatchObject({ ok: true, toUserId: 甲.id, 接手人: 甲.name, 随客户: true });
+    expect(JSON.stringify(r.结果)).not.toContain("已被分配");
+    expect(await 项目of(L2)).toMatchObject({ ownerId: 甲.id, awaitAssignAt: null });
+  });
+
   it("只有一个销售：后面几条不报「留在原处」，写已随客户", async () => {
     await 只留参与(甲);
     const C = await 客户(市场.id);
