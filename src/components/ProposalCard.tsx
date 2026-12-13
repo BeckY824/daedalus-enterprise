@@ -1158,7 +1158,7 @@ export default function ProposalCard({
           <CheckOutlined /> {state === "saving" ? "写入中…" : 逐项 ? `确认选中 ${勾了.length} 项` : 后果 ? "确认，自动分出去" : "确认"}
         </button>
         {不能新建话 && <span className="prop-note" data-testid="prop-no-create-note">{不能新建话}</span>}
-        {draft.kind === "add_lead" && (draft.分配方式 === undefined || draft.分配方式 === 0 || draft.分配方式 === 4) && <ReceiveOffNotice 负责人={draft.ownerId} 空即自己 />}
+        {draft.kind === "add_lead" && (draft.分配方式 === undefined || draft.分配方式 === 0 || draft.分配方式 === 3 || draft.分配方式 === 4) && <ReceiveOffNotice 负责人={draft.ownerId} 空即自己 />}
         {逐项 && (
           <button
             type="button"

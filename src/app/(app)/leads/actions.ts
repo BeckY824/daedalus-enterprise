@@ -130,8 +130,6 @@ export async function saveLead(input: {
   // 新建、没人管的线索，原负责人都当作「我」：建给自己、认领照常，给别人要走分配
   const 不给 = input.id && !原 ? null : await 改负责人不给(user, 原?.ownerId ?? user.id, data.ownerId);
   if (不给) return { ok: false as const, error: 不给 };
-  const 自建挡 = input.id ? null : await 自建不接收问题(user.id, data.ownerId); // T-0222 余项：关了接收的人不能新建负责人是自己的线索
-  if (自建挡) return { ok: false as const, error: 自建挡 };
   // 企业版新建：号码已在有人跟的客户上 = 同号再次录入，来源和备注写进现有项目、不另建线索；公海、占位、停用的照常建
   if (企业版() && !input.id) {
     for (const 号 of [验号码("手机号", data.phone ?? ""), 验号码("邮箱", data.email ?? "")]) {
@@ -140,6 +138,9 @@ export async function saveLead(input: {
       if (协同.走) return { ok: false as const, error: 协同.反馈, 同号协同: true as const };
     }
   }
+  // T-0222 余项：关了接收的人不能新建负责人是自己的线索（同号协同之后、写库之前判：关着的人录已有人跟的号，只记一笔）
+  const 自建挡 = input.id ? null : await 自建不接收问题(user.id, data.ownerId);
+  if (自建挡) return { ok: false as const, error: 自建挡 };
   // 新建的线索编号：企业版名片建档拿它挂名片原图（联系人附件）
   let 新id: string | undefined;
   if (input.id) {

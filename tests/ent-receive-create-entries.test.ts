@@ -182,7 +182,7 @@ describe("建档只建客户", () => {
 describe("建档只建客户：市场成员选项目分配方式（关着）", () => {
   let 市场: 人;
   beforeEach(async () => {
-    市场 = await 造人("mkt", "marketing_mgr");
+    市场 = await 造人("mkt", "SALES", "marketing_mgr");
     await setSetting(规则.线索分配.key, true);
     await 关接收(市场);
   });
