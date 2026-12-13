@@ -31,10 +31,11 @@ const 视图 = vi.hoisted(() => ({ 中: false }));
 vi.mock("@/lib/enterprise/view-as", async (原) => ({ ...(await 原<object>()), 正在切换视图: async () => 视图.中 }));
 vi.mock("@/lib/enterprise/feishu-push", () => ({ 推通知们: async () => {} }));
 
+import { 现在, 上月钟, 下月钟, 下月初 } from "./helpers/score-clock";
 import { defaultClient as raw } from "@/lib/prisma";
 import { 能力键前缀, 清能力缓存 } from "@/lib/capability-store";
 import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 读能力矩阵, 设公司权重, 设参与方 } from "@/lib/enterprise/skill-score-db";
+import { 读能力矩阵, 设公司权重 as 设公司权重原, 设参与方 as 设参与方原, 设个人权重 as 设个人权重原 } from "@/lib/enterprise/skill-score-db";
 import { 提交分数 } from "@/lib/enterprise/skill-score-entry";
 import { 能给他打 } from "@/lib/enterprise/skill-score-who";
 import { 开关键, 校验分数, 合成综合, 挪月, 月份标签, 分数范围 } from "@/lib/enterprise/skill-score-rules";
@@ -49,9 +50,7 @@ type 谁 = keyof typeof 人;
 const 我 = (r: 谁) => ({ id: 人[r], name: r, role: r === "教练" || r === "没角色" ? "ADMIN" : "SALES" });
 const 当 = (r: 谁) => { 登录.user = { ...登录.user, ...我(r) }; return 登录.user; };
 
-const 天 = 24 * 3600 * 1000;
-const 现在 = new Date(4_000_000_000_000);
-const 前 = (毫秒: number) => new Date(现在.getTime() - 毫秒);
+// 时钟统一从 helpers/score-clock 来（可用 SCORE_TEST_NOW 换月份扫一遍）
 
 const 存 = async (key: string, v: unknown) => { await raw.setting.upsert({ where: { key }, update: { value: JSON.stringify(v) }, create: { key, value: JSON.stringify(v) } }); invalidateSettingsCache(); };
 
@@ -92,7 +91,11 @@ const 开 = async () => { await 存(开关库键, true); 清能力缓存(); };
 
 const 全5 = (n: number) => ({ cognition: n, expertise: n, relationship: n, negotiation: n, execution: n });
 const 分A = { cognition: 5, expertise: 1, relationship: 1, negotiation: 1, execution: 1 };
-const 下月 = new Date(现在.getTime() + 40 * 天);
+const 下月 = 下月钟;
+// 设置类调用一律用注入的「上个月最后一天」时钟：权重 / 占比从次月起，起始月正好 = 现在这个月，和读矩阵用的时钟是同一个
+const 设公司权重 = (me: Parameters<typeof 设公司权重原>[0], 交来: unknown, 页面版本: unknown) => 设公司权重原(me, 交来, 页面版本, 上月钟);
+const 设个人权重 = (me: Parameters<typeof 设个人权重原>[0], userId: unknown, 交来: unknown, 页面版本: unknown) => 设个人权重原(me, userId, 交来, 页面版本, 上月钟);
+const 设参与方 = (me: Parameters<typeof 设参与方原>[0], 交来: unknown) => 设参与方原(me, 交来, 上月钟);
 const 本月 = 月份标签(现在);
 const 开自评 = async (比例 = 70) => { await 设参与方(当("老板"), { 上级评: true, 自评: true, 上级比例: 比例 }); };
 const 打 = (谁人: 谁, 被评人: keyof typeof 人, 方: "上级" | "自评", 分: unknown, 页面版本?: number, 时钟 = 现在, 页面月 = 月份标签(时钟)) => 提交分数(当(谁人), { 被评人: 人[被评人], 方, 分, 页面版本, 页面月 }, 时钟);
@@ -356,7 +359,6 @@ describe("月份、权重快照、本人看不到上级的分", () => {
     expect((await 看("组长", "甲", 现在)).合计).toBe(36); // 上个月还是 36
   });
   it("按人单独一套：快照记「单独一套」和权重本身", async () => {
-    const { 设个人权重 } = await import("@/lib/enterprise/skill-score-db");
     const 个人 = { cognition: 40, expertise: 15, relationship: 15, negotiation: 15, execution: 15 };
     expect((await 设个人权重(当("老板"), 人.甲, 个人, 0)).ok).toBe(true);
     await 打("组长", "甲", "上级", 分A);

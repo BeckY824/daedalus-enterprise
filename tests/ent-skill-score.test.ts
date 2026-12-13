@@ -28,10 +28,11 @@ vi.mock("@/lib/prisma", async () => {
 });
 vi.mock("@/lib/enterprise/feishu-push", () => ({ 推通知们: async () => {} }));
 
+import { 现在, 上月钟, 下月初 } from "./helpers/score-clock";
 import { defaultClient as raw } from "@/lib/prisma";
 import { 能力键前缀, 清能力缓存 } from "@/lib/capability-store";
 import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 读能力矩阵, 能力矩阵入口of, 能力打分开着, 读权重存档, 读参与方, 读打分设置, 设打分开关, 设公司权重 as 设公司权重原, 设个人权重 as 设个人权重原, 设参与方, 读权重原文, 写权重存档CAS } from "@/lib/enterprise/skill-score-db";
+import { 读能力矩阵, 能力矩阵入口of, 能力打分开着, 读权重存档, 读参与方, 读打分设置, 设打分开关 as 设打分开关原, 设公司权重 as 设公司权重原, 设个人权重 as 设个人权重原, 设参与方 as 设参与方原, 读权重原文, 写权重存档CAS } from "@/lib/enterprise/skill-score-db";
 import { 开关键, 权重键, 参与键, 能力们, 能力键们, 校验权重, 校验参与方, 生效比例, 月份标签, 做月快照, 选用权重, 默认权重存档 } from "@/lib/enterprise/skill-score-rules";
 import { 规则 } from "@/lib/enterprise/rules";
 import { invalidateSettingsCache } from "@/lib/settings";
@@ -45,12 +46,12 @@ const 我 = (r: 谁) => ({ id: 人[r], name: r, role: r === "教练" || r === "�
 const 当 = (r: 谁) => { 登录.user = { ...登录.user, ...我(r) }; return 登录.user; };
 
 // 页面带上「打开时的版本号」：普通用例默认拿库里当前版本（等于刚打开页面），旧页面用例自己传旧版本
-const 设公司权重 = async (me: ReturnType<typeof 当>, 交来: unknown, 版本?: number) => 设公司权重原(me, 交来, 版本 ?? (await 读权重存档()).版本);
-const 设个人权重 = async (me: ReturnType<typeof 当>, userId: unknown, 交来: unknown, 版本?: number) => 设个人权重原(me, userId, 交来, 版本 ?? (await 读权重存档()).版本);
+const 设公司权重 = async (me: ReturnType<typeof 当>, 交来: unknown, 版本?: number) => 设公司权重原(me, 交来, 版本 ?? (await 读权重存档()).版本, 上月钟);
+const 设个人权重 = async (me: ReturnType<typeof 当>, userId: unknown, 交来: unknown, 版本?: number) => 设个人权重原(me, userId, 交来, 版本 ?? (await 读权重存档()).版本, 上月钟);
+const 设打分开关 = (me: Parameters<typeof 设打分开关原>[0], 开: unknown) => 设打分开关原(me, 开, 上月钟);
+const 设参与方 = (me: Parameters<typeof 设参与方原>[0], 交来: unknown) => 设参与方原(me, 交来, 上月钟);
 
-const 天 = 24 * 3600 * 1000;
-const 现在 = new Date(4_000_000_000_000);
-const 前 = (毫秒: number) => new Date(现在.getTime() - 毫秒);
+// 时钟统一从 helpers/score-clock 来（可用 SCORE_TEST_NOW 换月份扫一遍）
 
 const 存 = async (key: string, v: unknown) => { await raw.setting.upsert({ where: { key }, update: { value: JSON.stringify(v) }, create: { key, value: JSON.stringify(v) } }); invalidateSettingsCache(); };
 
@@ -128,7 +129,7 @@ describe("权重合计校验（纯函数）", () => {
     expect(生效比例({ 上级评: false, 自评: true, 上级比例: 70 })).toEqual({ 上级: 0, 自评: 100 });
   });
   it("月份按北京时间切、时钟注入：北京月初前 1 秒是上个月、月初当刻是下个月；同月内不变", () => {
-    const 月初 = 4_070_908_800_000 - 8 * 3600 * 1000; // 某个北京月初 00:00:00（毫秒数，不依赖今天）
+    const 月初 = 下月初.getTime(); // 注入时钟的次月北京月初 00:00:00
     const 前 = 月份标签(new Date(月初 - 1000));
     const 后 = 月份标签(new Date(月初));
     const [年, 月] = 前.split("-").map(Number);
@@ -330,20 +331,20 @@ describe("旧页面覆盖：改权重要带打开时的版本号", () => {
     const A = { cognition: 30, expertise: 20, relationship: 20, negotiation: 15, execution: 15 };
     const B = { cognition: 10, expertise: 10, relationship: 10, negotiation: 10, execution: 60 };
     const 打开时 = (await 读权重存档()).版本;
-    expect((await 设公司权重原(当("老板"), A, 打开时)).ok).toBe(true);
+    expect((await 设公司权重原(当("老板"), A, 打开时, 上月钟)).ok).toBe(true);
     const 后 = await 读权重原文();
-    const b = await 设公司权重原(当("老板"), B, 打开时);
+    const b = await 设公司权重原(当("老板"), B, 打开时, 上月钟);
     expect(b).toEqual({ ok: false, error: "别人刚改过，请刷新页面再改" });
     expect(await 读权重原文()).toBe(后);
     expect(await 审计(权重键)).toHaveLength(1);
   });
   it("个人权重同理；缺版本号 / 不是数字也拒", async () => {
     const 打开时 = (await 读权重存档()).版本;
-    expect((await 设个人权重原(当("老板"), 人.甲, 平(20), 打开时)).ok).toBe(true);
+    expect((await 设个人权重原(当("老板"), 人.甲, 平(20), 打开时, 上月钟)).ok).toBe(true);
     const 后 = await 读权重原文();
-    expect(await 设个人权重原(当("老板"), 人.乙, 平(20), 打开时)).toEqual({ ok: false, error: "别人刚改过，请刷新页面再改" });
-    expect(await 设个人权重原(当("老板"), 人.乙, null, 打开时)).toEqual({ ok: false, error: "别人刚改过，请刷新页面再改" });
-    expect(await 设公司权重原(当("老板"), 平(20), undefined as unknown as number)).toEqual({ ok: false, error: "别人刚改过，请刷新页面再改" });
+    expect(await 设个人权重原(当("老板"), 人.乙, 平(20), 打开时, 上月钟)).toEqual({ ok: false, error: "别人刚改过，请刷新页面再改" });
+    expect(await 设个人权重原(当("老板"), 人.乙, null, 打开时, 上月钟)).toEqual({ ok: false, error: "别人刚改过，请刷新页面再改" });
+    expect(await 设公司权重原(当("老板"), 平(20), undefined as unknown as number, 上月钟)).toEqual({ ok: false, error: "别人刚改过，请刷新页面再改" });
     expect(await 读权重原文()).toBe(后);
     expect(await 审计(权重键)).toHaveLength(1);
   });

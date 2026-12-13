@@ -25,6 +25,7 @@ const 视图 = vi.hoisted(() => ({ 中: false }));
 vi.mock("@/lib/enterprise/view-as", async (原) => ({ ...(await 原<object>()), 正在切换视图: async () => 视图.中 }));
 vi.mock("@/lib/enterprise/feishu-push", () => ({ 推通知们: async () => {} }));
 
+import { 现在, 上月钟, 下月钟, 下月初 } from "./helpers/score-clock";
 import { defaultClient as raw } from "@/lib/prisma";
 import { 能力键前缀, 清能力缓存 } from "@/lib/capability-store";
 import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
@@ -47,10 +48,7 @@ const 人 = {
 } as const;
 type 谁 = keyof typeof 人;
 const 当 = (r: 谁) => { 登录.user = { ...登录.user, id: 人[r], name: r, role: r === "管理员" ? "ADMIN" : "SALES" }; return 登录.user; };
-const 天 = 24 * 3600 * 1000;
-const 现在 = new Date(4_000_000_000_000);
-const 上月钟 = new Date(现在.getTime() - 31 * 天); // 比 现在 早一个月：用它改设置，起始月正好 = 现在这个月
-const 下月钟 = new Date(现在.getTime() + 40 * 天);
+// 时钟统一从 helpers/score-clock 来（可用 SCORE_TEST_NOW 换月份扫一遍）；上月钟 = 现在的上个月最后一天，用它改设置，起始月正好 = 现在这个月
 const 本月 = 月份标签(现在);
 const 次月 = 月份标签(下月钟);
 const 存 = async (key: string, v: unknown) => { await raw.setting.upsert({ where: { key }, update: { value: JSON.stringify(v) }, create: { key, value: JSON.stringify(v) } }); invalidateSettingsCache(); };
