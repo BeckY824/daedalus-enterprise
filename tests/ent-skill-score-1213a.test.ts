@@ -29,7 +29,7 @@ import { 现在, 上月钟, 下月钟, 下月初 } from "./helpers/score-clock";
 import { defaultClient as raw } from "@/lib/prisma";
 import { 能力键前缀, 清能力缓存 } from "@/lib/capability-store";
 import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 读能力矩阵, 设公司权重 as 设公司原, 设个人权重 as 设个人原, 设参与方 as 设参与方原, 读参与基准, 设打分开关, 读权重存档, 读打分设置 } from "@/lib/enterprise/skill-score-db";
+import { 读能力矩阵, 设公司权重 as 设公司原, 设个人权重 as 设个人原, 设参与方 as 设参与方原, 读参与基准, 能力矩阵入口of, 设打分开关, 读权重存档, 读打分设置 } from "@/lib/enterprise/skill-score-db";
 import { 读操作日志 } from "@/lib/enterprise/log-read";
 import { 提交分数 } from "@/lib/enterprise/skill-score-entry";
 import { 能给他打 } from "@/lib/enterprise/skill-score-who";
@@ -426,5 +426,120 @@ describe("6 审后修（占比留痕 / 开过键 / 版本号 / 我打过的人 /
   it("自评弹窗文案：上级打分后就不能再改", () => {
     const 源 = fs.readFileSync(path.resolve(__dirname, "../src/app/(app)/skill-score/ScoreEditor.tsx"), "utf8");
     expect(源).toContain("上级打分后就不能再改");
+  });
+});
+
+describe("1213A 参与方保存防互相覆盖（带打开时的基准比对）", () => {
+  beforeEach(async () => { await 开(); });
+  const 存参 = async (p: { 上级评: boolean; 自评: boolean; 上级比例: number }, 基准: unknown, 钟 = 上月钟) => 设参与方原(当("老板"), p, 基准, 钟);
+  const 两边50 = { 上级评: true, 自评: true, 上级比例: 50 };
+  const 审计参 = () => raw.auditLog.findMany({ where: { entity: "Setting", entityId: "coach.skill.parties.v1" }, orderBy: { createdAt: "asc" } });
+
+  it("乙改 70 次月起 -> 甲旧页面关自评：被拒，70 还在、自评仍开、不多留痕", async () => {
+    await 设参与(两边50);
+    const 旧页 = await 读参与基准(); // 甲和乙都打开了页面
+    expect((await 存参({ 上级评: true, 自评: true, 上级比例: 70 }, 旧页)).ok).toBe(true); // 乙先存
+    const 条数 = (await 审计参()).length;
+    const r = await 存参({ 上级评: true, 自评: false, 上级比例: 50 }, 旧页); // 甲用旧页面
+    expect(r).toEqual({ ok: false, error: "别人刚改过，请刷新页面再改" });
+    const 后 = await 读参与基准();
+    expect(后.参与方).toEqual(两边50);
+    expect(后.比例待).toEqual({ 起: 次月, 上级比例: 70 });
+    expect((await 审计参()).length).toBe(条数);
+  });
+  it("甲关自评 -> 乙旧页面改占比：被拒，自评仍关", async () => {
+    await 设参与(两边50);
+    const 旧页 = await 读参与基准();
+    expect((await 存参({ 上级评: true, 自评: false, 上级比例: 50 }, 旧页)).ok).toBe(true);
+    const r = await 存参({ 上级评: true, 自评: true, 上级比例: 70 }, 旧页);
+    expect(r).toEqual({ ok: false, error: "别人刚改过，请刷新页面再改" });
+    const 后 = await 读参与基准();
+    expect(后.参与方.自评).toBe(false);
+    expect(后.比例待).toBeNull();
+  });
+  it("同一人刷新后再存成功；留痕「前」带原来的待改、「后」带新的待改", async () => {
+    await 设参与(两边50);
+    expect((await 存参({ 上级评: true, 自评: true, 上级比例: 70 }, await 读参与基准())).ok).toBe(true);
+    const 旧页 = await 读参与基准();
+    expect((await 存参({ 上级评: true, 自评: true, 上级比例: 60 }, { ...旧页, 比例待: null })).ok).toBe(false); // 不是库里现在的样子
+    expect((await 存参({ 上级评: true, 自评: true, 上级比例: 60 }, await 读参与基准())).ok).toBe(true); // 刷新后
+    const 记 = await 审计参();
+    const 末 = JSON.parse(记[记.length - 1].detail ?? "{}");
+    expect(末.前待改).toEqual({ 起: 次月, 上级比例: 70 });
+    expect(末.后待改).toEqual({ 起: 次月, 上级比例: 60 });
+  });
+  it("基准缺 / 格式不对一律按旧页面拒", async () => {
+    for (const 坏 of [undefined, null, "x", { 参与方: 两边50 }, { 参与方: { 上级评: true }, 比例待: null }]) {
+      expect(await 存参({ 上级评: true, 自评: true, 上级比例: 70 }, 坏), JSON.stringify(坏)).toMatchObject({ ok: false });
+    }
+  });
+  it("没有任何存档：第一次保存成功；两人同时第一次保存只成一个", async () => {
+    expect(await raw.setting.count({ where: { key: "coach.skill.parties.v1" } })).toBe(0);
+    const 页 = await 读参与基准();
+    expect((await 读打分设置(当("老板"), 上月钟))!.参与基准).toEqual(页); // 页面拿到的就是这份
+    const [a, b] = await Promise.all([
+      存参({ 上级评: true, 自评: true, 上级比例: 70 }, 页),
+      存参({ 上级评: false, 自评: true, 上级比例: 50 }, 页),
+    ]);
+    expect([a.ok, b.ok].filter(Boolean)).toHaveLength(1);
+    const 败 = a.ok ? b : a;
+    expect(败).toEqual({ ok: false, error: "别人刚改过，请刷新页面再改" });
+    await raw.setting.deleteMany({ where: { key: "coach.skill.parties.v1" } });
+    invalidateSettingsCache();
+    expect((await 存参({ 上级评: true, 自评: true, 上级比例: 70 }, await 读参与基准())).ok).toBe(true);
+  });
+  it("总开关写的是另一格：开关切一下不会让参与方的基准失效", async () => {
+    await 设参与(两边50);
+    const 页 = await 读参与基准();
+    expect((await 设打分开关(当("老板"), false, 上月钟)).ok).toBe(true);
+    expect(await 读参与基准()).toEqual(页);
+  });
+});
+
+describe("1213A 左栏「能力矩阵」入口：被去掉销售的人旧月还能进", () => {
+  beforeEach(async () => { await 开(); });
+  const 去掉销售 = async (id: string) => { await raw.entMember.update({ where: { userId: id }, data: { bizRole: "marketing_mgr" } }); 忘掉企业版范围(); };
+  it("原判定没有、但本人有任何一个月的分：出入口；没带月份且当月没分落到最近有分的月", async () => {
+    expect((await 打("组长", "甲", "上级", 全5(5))).ok).toBe(true);
+    await 去掉销售(人.甲);
+    expect(await 能力矩阵入口of(当("甲"), 现在)).toBe(true);
+    expect(await 能力矩阵入口of(当("甲"), 下月钟)).toBe(true); // 隔月还在
+    const 数据 = (await 读能力矩阵(当("甲"), 下月钟))!; // 没带月份、次月没有他的分
+    expect(数据.月).toBe(本月);
+    expect(数据.当月).toBe(false);
+    expect(数据.本人无分).toBe(false);
+    expect(数据.行们.map((r) => r.id)).toEqual([人.甲]);
+  });
+  it("有过分的人切到没分的月：空表不 404，页面写「这个月没有你的分」；比当月晚的月当当月", async () => {
+    expect((await 打("组长", "甲", "上级")).ok).toBe(true);
+    await 去掉销售(人.甲);
+    const 前月 = 挪月(本月, -1);
+    const 空 = await 读能力矩阵(当("甲"), 现在, 前月);
+    expect(空).not.toBeNull();
+    expect(空!.月).toBe(前月);
+    expect(空!.行们).toEqual([]);
+    expect(空!.本人无分).toBe(true);
+    const 页 = fs.readFileSync(path.resolve(__dirname, "../src/app/(app)/skill-score/page.tsx"), "utf8");
+    expect(页).toContain("这个月没有你的分");
+    const 晚 = await 读能力矩阵(当("甲"), 现在, 次月);
+    expect(晚!.月).toBe(本月);
+  });
+  it("从没有过分又没资格：入口没有、页面 404；有资格的人（销售本人）不受影响", async () => {
+    await 去掉销售(人.乙);
+    expect(await 能力矩阵入口of(当("乙"), 现在)).toBe(false);
+    expect(await 读能力矩阵(当("乙"), 现在)).toBeNull();
+    expect(await 读能力矩阵(当("乙"), 现在, 挪月(本月, -1))).toBeNull();
+    expect(await 能力矩阵入口of(当("丙"), 现在)).toBe(true);
+    expect((await 读能力矩阵(当("丙"), 现在))!.月).toBe(本月);
+  });
+  it("别人的分不算：甲有分、乙没有，乙仍无入口；开关关着谁都没有入口", async () => {
+    expect((await 打("组长", "甲", "上级")).ok).toBe(true);
+    await 去掉销售(人.乙);
+    expect(await 能力矩阵入口of(当("乙"), 现在)).toBe(false);
+    await 去掉销售(人.甲);
+    await raw.setting.deleteMany({ where: { key: 能力键前缀 + 开关键 } });
+    清能力缓存();
+    expect(await 能力矩阵入口of(当("甲"), 现在)).toBe(false);
+    expect(await 读能力矩阵(当("甲"), 现在)).toBeNull();
   });
 });
