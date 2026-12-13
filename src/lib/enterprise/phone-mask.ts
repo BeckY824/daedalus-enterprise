@@ -1,5 +1,6 @@
 import { 分片 } from "@/lib/sql-chunk";
 import { 看全部 } from "@/lib/team-scope";
+import { 请求内记住 } from "@/lib/request-memo";
 /**
  * 号码出口的打码：企业版字段权限里电话设成「看不到」（藏）的角色，号码打码；其余原样返回。
  *
@@ -76,13 +77,20 @@ export { 公海名打码 } from "@/lib/pool-phone-mask";
  * 异议页仍拿得到当时的名字，打码必须认得出这一行。调用方已经有这些 id，这里不另拉别人的客户。
  */
 export async function 在公海的客户们(ids: readonly string[]): Promise<Set<string>> {
-  const 出 = new Set<string>();
   const 去重 = [...new Set(ids.filter(Boolean))];
-  for (const 段 of 分片(去重, 500)) {
-    const 行 = await 看全部(() => prisma.customerPool.findMany({ where: { customerId: { in: 段 } }, select: { customerId: true } }));
-    for (const r of 行) 出.add(r.customerId);
-  }
-  return 出;
+  if (!去重.length) return new Set();
+  // 12-14 客户页提速：同一次渲染里项目参与、卡点视图、沟通汇总各问一遍同一批客户，合成一句（请求内记住：同一请求里没人写过库才复用，不跨请求）。
+  // 结果只看 id 集合、不看是谁在问（看全部），键不带身份；给每个调用方一份新 Set，谁改都不影响别人
+  const 键 = `在公海的客户们:${[...去重].sort().join(",")}`;
+  const 共用 = await 请求内记住(键, async () => {
+    const 出 = new Set<string>();
+    for (const 段 of 分片(去重, 500)) {
+      const 行 = await 看全部(() => prisma.customerPool.findMany({ where: { customerId: { in: 段 } }, select: { customerId: true } }));
+      for (const r of 行) 出.add(r.customerId);
+    }
+    return 出;
+  });
+  return new Set(共用);
 }
 
 /**
