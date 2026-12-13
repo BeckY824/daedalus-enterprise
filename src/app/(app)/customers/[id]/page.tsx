@@ -57,7 +57,7 @@ import { 正在切换视图 } from "@/lib/enterprise/view-as";
 import { 能发起客户背调 } from "@/lib/research/ent-store";
 import { 客户背调开着 } from "@/lib/research/ent-switch";
 import { 字段权限of, 客户列字段 } from "@/lib/enterprise/field-perm";
-import { 能管公海, 能转出自己的, 能放回客户公海, 只读角色, 能给客户建项目, 转自己客户要申请, 能恢复, 能领公海, 能删除, 是系统管理员, 只看的人 } from "@/lib/enterprise/permissions";
+import { 能管公海, 转让为什么不给, 能转出自己的, 能放回客户公海, 只读角色, 能给客户建项目, 转自己客户要申请, 能恢复, 能领公海, 能删除, 是系统管理员, 只看的人 } from "@/lib/enterprise/permissions";
 import { 公海别线的 } from "@/lib/enterprise/pool-line-guard";
 import { 恢复有效客户 } from "../../pool/actions";
 import { 客户在市场手里 } from "@/lib/enterprise/market-transfer";
@@ -438,6 +438,8 @@ export default async function CustomerDetailPage({
       // P-公海-05：和服务端 放进公海 同一个判定（能放回 = 能转让，P-公海-02）
       能放公海={能放回客户公海(me, { salesOwnerId: customer.salesOwnerId, 在公海: !!customer.pool }, 组织)}
       能转让客户={!企 || 能管公海(me, 组织) || (customer.salesOwnerId === me.id && 能转出自己的(me, 组织))}
+      // 1213A：按钮摆着的人（能管公海）里转不了的（负责人是他的虚线下属 / 不在他管的线里）：按钮灰着、悬停说为什么，不等点了才报错（服务端 能转让客户 同一个判定照拦）
+      转让不给话={企 && !customer.pool && 能管公海(me, 组织) ? 转让为什么不给(me, customer.salesOwnerId, 组织) : null}
       // 负责人本人转自己的 = 申请移交（X4）；市场成员手里的转给销售照旧直接转（P-转-17），按钮不改说法，结果按服务端回的
       // 市场成员手里的客户分给销售是分配（P-转-17），不拦：和服务端 转让挡 同口径（接手人是销售时），这里按客户在不在市场手里判
       转让待分配话={企 && !客户在市场手里(组织!, { salesOwnerId: customer.salesOwnerId, pool: null }) && 占位 ? 待分配不能转让 : null}

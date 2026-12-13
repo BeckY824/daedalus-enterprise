@@ -256,8 +256,7 @@
 .csq-proof .csq-more { margin-top: 6px; }
 .csq-proof .csq-err { margin-top: 8px; }
 .csq-ack { margin-top: 14px; }
-/* scroll-margin-bottom：新建弹窗底栏（.cr-foot）粘底，滚到报错时让出它的高度，不然红字正好停在底栏后面（1213A fix70b 补点 R1） */
-.csq-err { scroll-margin-bottom: 96px; margin-top: 12px; padding: 8px 10px; border-radius: var(--r-ctl); background: var(--danger-bg); color: var(--danger-text); font-size: var(--fs-note); line-height: 1.6; overflow-wrap: anywhere; }
+.csq-err { margin-top: 12px; padding: 8px 10px; border-radius: var(--r-ctl); background: var(--danger-bg); color: var(--danger-text); font-size: var(--fs-note); line-height: 1.6; overflow-wrap: anywhere; }
 .csq-foot { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
 
 /* 撤销条（components/UndoBar.tsx）。全站一条，顶部居中的白色柔影条（12-08 由底部挪上来，方案 C：纯白、柔影、左侧语义圆点，不上彩底彩边）：

@@ -15,7 +15,7 @@ export const 改的人 = "总管理（系统管理员）";
 export const 只有总管理能改 = "只有总管理能改";
 
 export type 开关键 =
-  | "org_scope" | "field_perm" | "lead_assign" | "no_quota" | "reply_overdue" | "lead_giveup" | "market_review" | "block_meaningless" | "quiet_hours" | "weekend_clock"
+  | "org_scope" | "field_perm" | "lead_assign" | "no_quota" | "reply_overdue" | "lead_giveup" | "market_review" | "block_meaningless" | "quiet_hours" | "weekend_clock" | "share_confirm"
   | "node_advance" | "first_two" | "push_perm" | "record_only" | "hide_nurture"
   | "hold_cap" | "node_timeout" | "record_only_recall" | "tri_state"
   | "feishu_push" | "sync_feishu" | "coach_rec" | "scan_detect" | "repeat_sleep_assign" | "pending_claim_remind" | "market_judge" | "pool_by_line" | "create_roles" | "coach_scope"
@@ -112,6 +112,11 @@ export const 开关表: readonly 开关定义[] = [
     影响: "开着「周末、节假日也接收」的接线索的销售（默认全员开着）", when: "只管打开以后新进计时的线索，不回头补；从关拨到开记下打开那一刻", 默认: false,
     off: "关掉以后周末、节假日整天不计首次跟进时间，和上线前一样；正在计时的线索剩下的步骤也按周末不计走",
     开后果: "打开后，开着「周末、节假日也接收」的人周末白天拿到线索，90 分钟没记有效沟通就会被收回、转给下一位；不想周末跟进的人请先在「设置 → 个人资料 → 接收设置」里关掉周末接收。打开前请先通知全员。" },
+  { k: "share_confirm", g: "lead", 名: "自建项目用了别人客户：客户负责人确认", tab: "org", 找: "组织规则", 位: "组织架构 → 组织规则", alias: "共享 确认 待确认 联系人 别人的客户 自建项目 客户负责人 同意 拒绝 作废 90 分钟 24 小时",
+    what: "开着：自己建项目、选的客户是别人负责的，项目先挂「待客户负责人确认」，期间不算项目数、不进统计；负责人同意项目成立，拒绝（必须写理由）项目作废；满 90 分钟提醒双方和负责人的直属上级一次，满 24 小时自动作废，周末、节假日照常计时。",
+    影响: "在别人客户下自建项目的人，和被选中的客户负责人", when: "只管打开以后新建的项目，已有项目不动", 默认: false,
+    off: "关掉以后别人客户下自建项目直接成立，和上线前一样；已经挂着的待确认项照常走完（同意、拒绝、提醒、作废都照旧）",
+    开后果: "打开后，在别人负责的客户下新建的项目要等客户负责人同意才算数，24 小时没人处理自动作废；上线前请先告诉 Even、通知全员，让大家知道新建后要等对方确认。" },
   { k: "repeat_sleep_assign", g: "lead", parent: "lead_assign", 名: "重复咨询遇沉睡客户自动分配", alias: "重复咨询 同号 再次录入 沉睡 沉睡待定 自动分配 换负责人 撞号",
     what: "关着时：同号再次录入（销售录新线索、建档向导、客户表单、AI 新线索卡，以及市场查号码「新建线索」）撞到有人在跟的客户，一律把记录并到现负责人名下。开着时：撞到的客户已进入沉睡待定（或之后的待回收、该进公海）时，改为按自动分配把客户最近的那条线索重新分给别的销售，记录仍写在这条线索上；客户活跃（含点了「我还在跟」推后）的照旧并到现负责人。",
     开后果: "打开后，同号再次录入撞到已进沉睡的客户，系统会把客户最近那条线索自动分给另一位销售（记为「系统」操作，计一次本月分配），录入人在界面上看到换给了谁；通知发给新负责人、原负责人，客户负责人是另一位时也通知他；挑不到人（或判不出内贸 / 外贸线）时照旧并到现负责人，并通知销售管理和系统管理员。",

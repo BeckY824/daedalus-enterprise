@@ -36,6 +36,7 @@ import { 释义下拉, type 客户字典释义 } from "@/components/DictNote";
 import ChannelPicker, { type 可选渠道 } from "@/components/ChannelPicker";
 import { 渠道触点们, 客户介绍触点 } from "@/lib/enterprise/touchpoint";
 import { 动作出错话 } from "@/lib/stale-deploy";
+import { useScrollErr } from "@/lib/use-scroll-err";
 import { 全称提示, 名称框提示, 新建客户名必填话, 客户名写单位话 } from "@/lib/enterprise/fullname-hint";
 
 export type CustomerRow = {
@@ -324,6 +325,8 @@ function CustomerFormInner({
   const 存上了 = useRef(false);
   const [撞挂靠, set撞挂靠] = useState<撞号露出 | null>(null);
   const [成话, set成话] = useState<{ 话: string; 错?: boolean } | null>(null);
+  const 挂靠条 = useScrollErr<HTMLDivElement>(撞挂靠?.撞号id ?? 撞挂靠);
+  const 成话条 = useScrollErr<HTMLDivElement>(成话?.错 ? 成话.话 : null);
   function 关或收尾() {
     if (存上了.current) { 存上了.current = false; onClose(true); }
     else 守.要关();
@@ -465,8 +468,8 @@ function CustomerFormInner({
       width={760}
       destroyOnHidden
     >
-      {撞挂靠 && <div className="prop-err-act"><AttachEntry key={撞挂靠.撞号id ?? "attach"} 露出={撞挂靠} 取材料={() => ({ 原文: form.getFieldValue("remark") ?? null })} /></div>}
-      {成话 && <div className={成话.错 ? "csq-err" : "rec-plan-said"} role={成话.错 ? "alert" : "status"}>{成话.话}</div>}
+      {撞挂靠 && <div ref={挂靠条} className="prop-err-act"><AttachEntry key={撞挂靠.撞号id ?? "attach"} 露出={撞挂靠} 取材料={() => ({ 原文: form.getFieldValue("remark") ?? null })} /></div>}
+      {成话 && <div ref={成话条} className={成话.错 ? "csq-err" : "rec-plan-said"} role={成话.错 ? "alert" : "status"}>{成话.话}</div>}
       {守.提示}
       <Form
         form={form}

@@ -43,6 +43,7 @@ const ACTION_LABEL: Record<string, string> = {
   "settle-fill": "填结算", "settle-confirm": "确认结算", "settle-revoke": "撤销结算确认", "settle-exit": "退出订单退回结算确认", "settle-invoiced": "改已开票金额", "settle-revoke-commission": "撤销结算退回已更正提成", "settle-migrate": "结算-历史迁移", "settle-migrate-revert": "结算-历史迁移撤回",
   // 项目「提成已线下结清」标记（E-564，lib/project/commission-offline.ts）
   "commission-offline": "标提成已线下结清", "commission-offline-undo": "撤销提成已线下结清",
+  "share-confirm-ask": "申请项目待确认", "share-confirm-approve": "同意项目成立", "share-confirm-reject": "拒绝项目", "share-confirm-expire": "项目确认超时作废",
   "commission-pending-offline": "待判定 → 提成线下结清", "commission-pending-system": "待判定 → 提成系统算",
   // 项目「金额待核」切换（E-658 二，lib/project/amount-pending.ts）
   "amount-pending": "标金额待核", "amount-pending-off": "取消金额待核",
@@ -86,6 +87,7 @@ const ACTION_COLOR: Record<string, string> = {
   "merge-undo": "default", "project-move-customer": "geekblue", "project-move-customer-undo": "default",
   invoice: "gold", "invoice-undo": "default", "invoice-amount": "orange",
   "settle-fill": "gold", "settle-confirm": "green", "settle-revoke": "warning", "settle-exit": "default", "settle-invoiced": "gold", "settle-revoke-commission": "warning", "settle-migrate": "default", "settle-migrate-revert": "warning",
+  "share-confirm-ask": "gold", "share-confirm-approve": "green", "share-confirm-reject": "error", "share-confirm-expire": "default",
   "commission-offline": "gold", "commission-offline-undo": "default", "commission-pending-offline": "gold", "commission-pending-system": "green",
   "amount-pending": "gold", "amount-pending-off": "default",
   "merge-request": "geekblue", "merge-approve": "green", "merge-reject": "warning", "merge-request-withdraw": "default", "merge-request-void": "default", "merge-request-done": "geekblue",

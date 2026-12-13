@@ -754,6 +754,11 @@ const 派生: Record<string, Record<string, string>> = {
     via: "自动 / 本人 / 上级代选 / 总管理裁决，按谁点的系统定", reason: "理由，随那次动作写入，留痕只加不改", at: "变更的那一刻，系统写", holdDays: "这次继续持有顺延了几天，点按钮时按组织规则的每次天数系统写（迁移 126）",
     fromOwnerId: "撤销转让 / 标待交接那一行的原负责人，系统写（迁移 128）", toOwnerId: "撤销转让那一行被撤的那次转让转给了谁，系统写（迁移 129）",
   },
+  EntShareConfirm: {
+    projectId: "哪个项目，自建项目用了别人客户时系统建（迁移 20261213230000）", followUpId: "待确认期间一起藏起来的首条沟通，系统写", customerId: "哪位客户，系统写", creatorId: "谁建的项目，系统写", contactId: "项目挂的联系人，系统写",
+    state: "待确认 / 已同意 / 已拒绝 / 已作废，客户负责人点同意或拒绝、满 24 小时系统作废", createdAt: "申请那一刻，系统写", remindedAt: "满 90 分钟提醒那一刻，系统写", decidedAt: "处理那一刻，系统写", decidedById: "谁处理的，当前登录账号", reason: "拒绝理由，拒绝时必填；系统作废时记作废原因",
+    termNote: "市场判定不合格 + 终止时的终止原因，建项目那一刻系统写",
+  },
   EntProjectCold: {
     projectId: "哪个项目，标冷时系统建", coldDay: "从哪天冷的，系统算", level: "提醒到第几级，发提醒时系统写",
   },

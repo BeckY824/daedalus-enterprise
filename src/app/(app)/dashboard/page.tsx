@@ -36,6 +36,8 @@ import { 权限组织, 读组织 } from "@/lib/enterprise/org";
 import { 能改后台设置, 是管理层, 有业务角色, 被新建限角色拦, 角色不能新建话 } from "@/lib/enterprise/permissions";
 import { 我能放弃的 } from "@/lib/enterprise/lead-giveup";
 import GiveUpHomeTodo from "./GiveUpHomeTodo";
+import ShareConfirmHomeTodo from "./ShareConfirmHomeTodo";
+import { 我要处理的待确认 } from "@/lib/enterprise/share-confirm";
 import { 名下超上限的人 } from "@/lib/enterprise/cap-over-mark";
 import { 项目链接们 } from "@/lib/project/customer-detail-direct";
 
@@ -106,7 +108,9 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
   // 企业版一直挂着、不按条数挂：放弃成了 router.refresh() 后本月次数用完、列表变空，组件不能被卸掉，
   // 不然「已放弃「X」，转给 某某」那句跟着一闪就没（3703 实操 11-21）
   const 能放弃们 = 能放弃原.map(给);
-  const 放弃条 = 企业版() ? <GiveUpHomeTodo 们={能放弃们} /> : undefined;
+  // 共享确认（1213A-H10）：别人想在我的客户下建项目、等我同意 / 拒绝的；没有 = 空、不画，出错不挡首页
+  const 共享待确认们 = await 我要处理的待确认({ id: user.id, name: user.name }).catch((e) => { console.error("[共享确认] 首页没读出来", e); return []; });
+  const 放弃条 = 企业版() ? <><ShareConfirmHomeTodo 们={共享待确认们} /><GiveUpHomeTodo 们={能放弃们} /></> : undefined;
   // 首页一行「名下 N 人超持有上限」（客户 11-29）：能管公海的管理角色才有，只读查询，读不出来不挡首页
   const 回收暂停 = await 我的回收暂停(user.id).catch((e) => { console.error("[回收次数] 首页提示没读出来", e); return null; });
   const 超上限们 = 企业版() ? await 名下超上限的人(user).catch((e) => { console.error("[超上限标记] 首页没读出来", e); return []; }) : [];

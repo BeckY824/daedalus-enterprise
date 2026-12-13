@@ -406,7 +406,7 @@ button.proj-miss-chip { cursor: pointer; }
 :root:root .chan-dash-basis { color: var(--text-muted); font-size: var(--fs-note); white-space: nowrap; }
 :root:root .chan-dash-fun li { grid-template-columns: 56px minmax(0, 1fr) auto; }
 :root:root .chan-dash-fun-bar { clip-path: none; padding: 0; height: 10px; border-radius: var(--r-tag); text-align: left; }
-:root:root .chan-dash-fun-track { display: block; min-width: 0; height: 10px; border-radius: var(--r-tag); background: var(--line-soft); overflow: hidden; }
+:root:root .chan-dash-fun-track { display: block; min-width: 0; height: 10px; border-radius: var(--r-tag); background: var(--funnel-track); overflow: hidden; }
 :root:root .chan-dash-fun-name { font-size: var(--fs-min); color: var(--text-muted); white-space: nowrap; }
 :root:root .chan-dash-fun-val { display: inline-flex; align-items: baseline; justify-content: flex-end; gap: var(--s2); white-space: nowrap; font-size: var(--fs-min); color: var(--ink); font-variant-numeric: tabular-nums; }
 :root:root .chan-dash-fun-val b { font-weight: 600; }
@@ -416,7 +416,7 @@ button.proj-miss-chip { cursor: pointer; }
 :root:root .chan-dash-warn li:last-child { border-bottom: 0; }
 :root:root .chan-dash-warn-v { grid-column: 2; }
 :root:root .chan-dot { width: 8px; height: 8px; border-radius: 50%; }
-:root:root .chan-dot.is-warn { background: var(--warning); }
+:root:root .chan-dot.is-warn { background: var(--warn-mark); }
 :root:root .chan-dash-tiers { gap: 0; }
 :root:root .chan-dash-tier { padding: 0 var(--s3); border-left: 1px solid var(--line-soft); border-radius: 0; background: none; text-align: left; }
 :root:root .chan-dash-tier:first-child { padding-left: 0; border-left: 0; }

@@ -65,6 +65,7 @@ import { 没业务角色不能新建话 } from "@/lib/enterprise/permissions";
 import { 动作出错话 } from "@/lib/stale-deploy";
 import { 格里该聚焦的, hasVisibleText } from "@/lib/form-validation";
 import { 滚法 } from "@/lib/reduced-motion";
+import { useScrollErr } from "@/lib/use-scroll-err";
 import ReplyWindowInput from "@/components/ReplyWindowInput";
 import { 回复晚于回收, 北京墙钟转时刻, 认定时分配, 分配晚于回复 } from "@/lib/project/time-fields";
 import ScheduleAssignInput from "@/components/ScheduleAssignInput";
@@ -458,10 +459,7 @@ function WizardBody({ users, 要下一步, 企业, 新线索, 弹窗, 开关, �
   const [交错, set交错] = useState("");
   // 服务端回错（跨线被拦、查重、超上限…）出现时滚到看得见：手机上它在弹窗最底下，落在可视区外，用户点保存后看不到任何反应（1213A fix70b R2）。
   // nearest：已经看得见就不动（桌面不跳）；role=alert 在元素上，读屏自己会读
-  const 交错条 = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (交错) 交错条.current?.scrollIntoView({ block: "nearest", behavior: 滚法() });
-  }, [交错]);
+  const 交错条 = useScrollErr(交错);
   // 保存时按邮箱 / 微信 / 阿里 ID 撞上同事客户（外贸模板）：错误下面摆同一个「申请挂靠」（F-060）
   const [交错挂靠, set交错挂靠] = useState<撞号露出 | null>(null);
   /**
@@ -726,6 +724,8 @@ function WizardBody({ users, 要下一步, 企业, 新线索, 弹窗, 开关, �
         // 不然落到这位客户、停在新项目（landed：新项目卡亮 2 秒，原型 cr.submit）；本来就在这位客户页上的换地址不加历史
         if (看不到) return void 去页.push("/customers");
         if (r.转走) return void router.refresh();
+        // 待客户负责人确认的项目藏着、客户页看不到：直接去项目页（那里给建的人看「待某某确认 · 还剩 N 小时」）
+        if (r.待确认) return void 去页.push(`/projects/${encodeURIComponent(r.projectId)}`);
         const 去 = `/customers/${encodeURIComponent(客.id)}?project=${encodeURIComponent(r.projectId)}&landed=1`;
         if (锁客户) 去页.replace(去, { scroll: false });
         else 去页.push(去);

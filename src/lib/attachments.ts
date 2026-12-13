@@ -17,7 +17,7 @@ import path from "node:path";
 import crypto from "node:crypto";
 import type { PrismaClient } from "@/generated/prisma";
 import { 是附件编号, 是沟通附件类型, type 附件, type 归属 } from "./attachment-rules";
-import { 看已删 } from "./enterprise/soft-delete-core";
+import { 看待确认 } from "./enterprise/soft-delete-core";
 import { 本进程跑后台任务 } from "./jobs";
 import { 分段查 } from "./sql-chunk";
 
@@ -261,7 +261,7 @@ export async function 清孤儿(db: PrismaClient, 目录 = 附件目录(), 现�
     const 项目在 = new Set((await db.project.findMany({ where: { id: { in: [...new Set(行们.flatMap((r) => (r.projectId ? [r.projectId] : [])))] } }, select: { id: true } })).map((x) => x.id));
     // 企业版沟通记录附件（迁移 103）：沟通记录在就留，进了回收站也留（能恢复）；彻底删了才算孤儿
     const 沟通ids = [...new Set(行们.flatMap((r) => (r.followUpId ? [r.followUpId] : [])))];
-    const 沟通在 = new Set(沟通ids.length ? (await 看已删(() => db.followUp.findMany({ where: { id: { in: 沟通ids } }, select: { id: true } }))).map((x) => x.id) : []);
+    const 沟通在 = new Set(沟通ids.length ? (await 看待确认(() => db.followUp.findMany({ where: { id: { in: 沟通ids } }, select: { id: true } }))).map((x) => x.id) : []);
     const 记录文件 = path.join(目录, ".orphans.json");
     let 记: Record<string, number> = {};
     try { 记 = JSON.parse(fs.readFileSync(记录文件, "utf8")); } catch { /* 没有 / 坏了就从头记 */ }

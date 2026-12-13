@@ -49,6 +49,8 @@ const 不算列表页 = [
   "src/app/(app)/settings/seg/MemberTree.tsx",
   "src/app/(app)/settings/PasswordTab.tsx",
   "src/app/(app)/settings/AuditTab.tsx",
+  // 操作日志页里「按客户编号查」的结果（1213A-B3）：同一页、只读、没有筛选批量列设置，和上面那张操作日志表同一个理由
+  "src/app/(app)/settings/AuditCustomerFilter.tsx",
   // AI 用量「人 × 功能 × 天」汇总（T-0208）：列的是汇总数，不是业务记录
   "src/app/(app)/settings/AiUsageReport.tsx",
   "src/app/(app)/settings/RequiredBlockTab.tsx",

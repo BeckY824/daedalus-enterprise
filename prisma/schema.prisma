@@ -732,6 +732,8 @@ model FollowUp {
   /// 企业版：从这条沟通发布的卡点、这条沟通的编号和下次时间（2026-10-26）。见 EntBlocker / EntFollowUpMeta
   blockers    EntBlocker[]
   entMeta     EntFollowUpMeta?
+  /// 共享确认待确认期间的首条沟通（1213A-H10，不是库里的列）。见 EntShareConfirm
+  shareConfirms EntShareConfirm[]
   /// 企业版客户三态：先存无效、后来改成有效的那条，第一次变有效的时刻（迁移 132）。见 EntFollowUpFirstValid
   firstValid  EntFollowUpFirstValid?
   /// E-843 / E-848 保存时固化的「算不算首条有效沟通」状态条（迁移 20261204110000）。见 EntFollowJudgeNote
@@ -1199,6 +1201,8 @@ model Project {
   followUpMetas EntFollowUpMeta[]
   /// 企业版提成（2026-10-26）：提成表一份、组长分给组员的比例
   entCommission       EntCommission?
+  /// 企业版共享确认（1213A-H10）：自建项目用了别人客户时的待客户负责人确认一行。见 EntShareConfirm（不是库里的列）
+  shareConfirm        EntShareConfirm?
   entCommissionSplits EntCommissionSplit[]
   /// 企业版线索有效性验证（2026-10-29，P12）：当前状态一份、每一步一行留痕。见 EntLeadVerify
   entLeadVerify     EntLeadVerify?
@@ -3031,4 +3035,32 @@ model EntSkillScore {
   @@unique([month, subjectId, party])
   @@index([subjectId, month])
   @@index([raterId])
+}
+
+/// 企业版共享确认（1213A-H10，Even E-1136 05 / E-1139 02 / E-1141 2B）：在别人负责的客户名下自建项目，项目先「待客户负责人确认」。
+/// 待确认期间项目和它的首条沟通都记 deletedAt = 申请那一刻（借软删：所有查询、统计、计时都看不到，不算项目数）；同意 = 清掉这两处；拒绝 / 作废 = 留在软删态。
+/// state：待确认 / 已同意 / 已拒绝 / 已作废。确认人不存，现算（客户当前负责人 → 停用则直属上级 → 系统管理员，lib/enterprise/share-confirm.ts）。
+/// 满 90 分钟提醒一次（remindedAt），满 24 小时自动作废；周末、节假日照常计时。项目删了随项目级联；首条沟通删了置空
+model EntShareConfirm {
+  id         String    @id @default(cuid())
+  projectId  String    @unique
+  project    Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  followUpId String?
+  followUp   FollowUp? @relation(fields: [followUpId], references: [id], onDelete: SetNull)
+  customerId String
+  creatorId  String
+  contactId  String?
+  state      String    @default("待确认")
+  createdAt  DateTime
+  remindedAt DateTime?
+  decidedAt  DateTime?
+  decidedById String?
+  reason     String?
+  /// 市场判定「不合格 + 终止」时的终止原因（建项目那一刻记下，同意后调 市场判定终止 用；别的情况为空）
+  termNote   String?
+
+  @@index([state, createdAt])
+  @@index([customerId])
+  /// 删沟通时外键（置空）要按它扫这张表
+  @@index([followUpId])
 }

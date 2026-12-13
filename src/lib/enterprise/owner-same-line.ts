@@ -124,14 +124,16 @@ export type 目标线 = { 线: 线名 | null; 按库: boolean; /** 项目标的�
 
 /**
  * 项目上的内贸 / 外贸是不是「系统按负责人推的」（1213A fix70b）：自动建的潜客培育项目，客户没标线时项目线取负责人的线（没设线 = 内贸，nurture.ts，「项目业务线永不为空」），
- * 这不是人选的线，不能压过客户地区。认法（推断，没有单独的来源字段）：客户没标内贸 / 外贸、项目分配方式是暂不分配、项目线正好等于负责人的线（没设线按内贸）。
+ * 这不是人选的线，不能压过客户地区。认法（推断，没有单独的来源字段，也没有「改过线」的单独日志可查）：客户没标内贸 / 外贸、项目分配方式是暂不分配或个人自持（系统自建的两种）、项目线正好等于负责人的线（没设线按内贸）。
  * 是推的 = true，调用方把它当「项目没标线」
  */
 export async function 项目线是推的(
   p: { bizLine: string | null; ownerId: string | null; assignMode: string | null } | null | undefined, 客户线: string | null | undefined, db: Db = prisma,
 ): Promise<boolean> {
   if (!p || (p.bizLine !== "内贸" && p.bizLine !== "外贸") || 客户线 === "内贸" || 客户线 === "外贸") return false;
-  if (!p.assignMode || !["暂不分配", await 分配方式叫法(3, db)].includes(p.assignMode)) return false;
+  // 系统自动建的培育项目分配方式有两种：建给市场成员 = 暂不分配，建给别人（系统管理员 / 销售自建等）= 个人自持（self-assign-mode.ts）；后者 1213A 补认（原来只认暂不分配，
+  // 系统管理员建「业务线暂不分配 + 国外」的客户，培育项目线落成内贸 / 个人自持，被当成人标的，转让框默认方向偏内贸）
+  if (!p.assignMode || !["暂不分配", "个人自持", await 分配方式叫法(3, db), await 分配方式叫法(4, db)].includes(p.assignMode)) return false;
   const 负责人线 = p.ownerId ? (await db.entMember.findUnique({ where: { userId: p.ownerId }, select: { line: true } }))?.line : null;
   return p.bizLine === (负责人线 === "内贸" || 负责人线 === "外贸" ? 负责人线 : "内贸");
 }

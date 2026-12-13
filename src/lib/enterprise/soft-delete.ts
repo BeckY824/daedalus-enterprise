@@ -16,12 +16,13 @@ import type { Prisma } from "@/generated/prisma";
 import { prisma } from "../prisma";
 import { dayjs } from "../utils";
 import { 看全部 } from "../team-scope";
+import { 分段写 } from "../sql-chunk";
 import { 项目们撤培育计划 } from "../project/nurture-plan";
 import { 系统 } from "../project/timeout";
 import { 企业版 } from "./switch";
 import { 权限组织 } from "./org";
 import { 能删除, 能删一些, 能真删, 能恢复 } from "./permissions";
-import { 看已删, 回收站保留天数, 客户连带, type 软删表名 } from "./soft-delete-core";
+import { 看已删, 看待确认, 回收站保留天数, 客户连带, type 软删表名 } from "./soft-delete-core";
 import { 客户状态自动, 跟着项目重算 } from "./cust-status-auto-db";
 import { 项目变了 } from "./assign-write";
 import { 卡点脱离沟通 } from "../project/blocker";
@@ -403,6 +404,13 @@ export async function 清过期(现在: Date = new Date()): Promise<Record<软�
     // 到期的联系人先摘号（审核 11-18 P1-4，同 彻底删除）
     for (const 段 of 切((await tx.contact.findMany({ where: { deletedAt: { lt: 线 } }, select: { id: true } })).map((c) => c.id))) await 摘联系人号(tx, 段);
     for (const t of ["Contact", "Project"] as const) 数[t] = (await 表(tx, t).deleteMany({ where: { deletedAt: { lt: 线 } } })).count;
+    // 共享确认：已拒绝 / 已作废的项目和它的首条沟通是借软删藏着的（回收站里看不到、上面的清理也扫不到），处理满 30 天一并真删（EntShareConfirm 随项目级联）
+    const 没成立 = await 看待确认(() => tx.entShareConfirm.findMany({ where: { state: { in: ["已拒绝", "已作废"] }, decidedAt: { lt: 线 } }, select: { projectId: true, followUpId: true } }));
+    const 没成立沟通 = 没成立.flatMap((r) => (r.followUpId ? [r.followUpId] : []));
+    // 只删还藏着的：回滚到旧程序时有人在回收站把它恢复成活的，就不许再删
+    // 藏着的首条沟通上不会有卡点（项目没成立），不用先脱开
+    数.FollowUp += (await 看待确认(() => 分段写(没成立沟通, (段) => tx.followUp.deleteMany({ where: { id: { in: 段 }, deletedAt: { not: null } } })))).count;
+    数.Project += (await 看待确认(() => 分段写(没成立.map((r) => r.projectId), (段) => tx.project.deleteMany({ where: { id: { in: 段 }, deletedAt: { not: null } } })))).count;
     const 客户 = (await tx.customer.findMany({ where: { deletedAt: { lt: 线 } }, select: { id: true } })).map((c) => c.id);
     for (const 段 of 切(客户)) {
       await 线索退回(tx, 段);
