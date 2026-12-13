@@ -288,7 +288,7 @@ describe("公海按业务线开着：先出行（1214A-06）和 读公海页 逐
   const 别线项目 = async (名: string, 标签: string) => {
     const 占位 = await 无负责人占位Id(prisma);
     const c = await prisma.customer.create({ data: { name: `项目客户${名}`, phone: `137${String((序号 += 1)).padStart(8, "0")}`, salesOwnerId: 占位 } });
-    await prisma.project.create({ data: { name: `别线项目${名}`, customerId: c.id, ownerId: "", creatorId: 占位, bizLine: 标签, pooledAt: new Date("2001-01-01T00:00:00.000Z") } });
+    await prisma.project.create({ data: { name: `别线项目${名}`, customerId: c.id, ownerId: "", creatorId: 占位, bizLine: 标签, pooledAt: new Date(1_000_000_000_000) } });
   };
   const 先 = (u: 人, sp: Parameters<typeof 读公海页>[1], page: number, size: number) => 以(u, () => 读公海页先出行(u, sp, page, size));
   it("本线放满一页、有别线客户和别线项目行：每一页先出的行 = 读公海页的行，别线行只在末段出现一次", async () => {
