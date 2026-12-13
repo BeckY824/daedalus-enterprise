@@ -81,10 +81,10 @@ describe("新建客户（saveCustomer，含首页 AI 建档卡 / 手机宽走的
     expect(成了(r), JSON.stringify(r)).toBe(true);
     expect((await 行数()).客户).toBe(前.客户 + 1);
   });
-  it("销售管理替别人建（自己关着）：不拦", async () => {
-    await 关接收(销管);
-    const r = await 以(销管, () => saveCustomer(客户入参(别人.id, "替别人建") as never));
-    expect(r, JSON.stringify(r)).not.toMatchObject({ error: 自建不接收话 });
+  it("总管理替别人建（自己关着）：不拦、建出来", async () => {
+    await 关接收(总管理);
+    const r = await 以(总管理, () => saveCustomer(客户入参(别人.id, "替别人建") as never));
+    expect(成了(r), JSON.stringify(r)).toBe(true);
     expect(await prisma.customer.count({ where: { name: "替别人建" } })).toBe(1);
   });
 });
@@ -106,9 +106,9 @@ describe("建档向导（新客户 + 项目，含新线索）", () => {
     expect(拦了(await 以(销售, () => 建档向导(向导入参(销售.id, "自持关着", 4))))).toBe(true);
     expect(await 行数()).toEqual(前);
   });
-  it("销售管理替别人建（自己关着）：不拦", async () => {
-    await 关接收(销管);
-    const r = await 以(销管, () => 建档向导(向导入参(别人.id, "向导替别人")));
+  it("总管理替别人建（自己关着）：不拦这位建的人", async () => {
+    await 关接收(总管理);
+    const r = await 以(总管理, () => 建档向导(向导入参(别人.id, "向导替别人")));
     expect(r, JSON.stringify(r)).not.toMatchObject({ error: 自建不接收话 });
   });
 });
