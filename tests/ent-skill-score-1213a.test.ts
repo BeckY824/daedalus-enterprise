@@ -433,7 +433,7 @@ describe("1213A 参与方保存防互相覆盖（带打开时的基准比对）"
   beforeEach(async () => { await 开(); });
   const 存参 = async (p: { 上级评: boolean; 自评: boolean; 上级比例: number }, 基准: unknown, 钟 = 上月钟) => 设参与方原(当("老板"), p, 基准, 钟);
   const 两边50 = { 上级评: true, 自评: true, 上级比例: 50 };
-  const 审计参 = () => raw.auditLog.findMany({ where: { entity: "Setting", entityId: "coach.skill.parties.v1" }, orderBy: { createdAt: "asc" } });
+  const 审计参 = () => raw.auditLog.findMany({ where: { entity: "Setting", entityId: "coach.skill.parties.v1" }, orderBy: { at: "asc" } });
 
   it("乙改 70 次月起 -> 甲旧页面关自评：被拒，70 还在、自评仍开、不多留痕", async () => {
     await 设参与(两边50);
