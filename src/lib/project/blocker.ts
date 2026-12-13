@@ -22,7 +22,6 @@ import { prisma } from "../prisma";
 import { 查完再写 } from "../check-then-write";
 import { 看已删 } from "../enterprise/soft-delete-core";
 import { 看全部 } from "../team-scope";
-import { 分片 } from "../sql-chunk";
 import { getSetting, setSetting } from "../settings";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 视图中跳过 } from "@/lib/enterprise/view-as";
@@ -511,7 +510,7 @@ export async function 删卡点(me: 谁, blockerId: string): Promise<卡点结�
  * 把一批卡点上 从 的未完成认领行挪给 到：到 已经认领过的，删掉 从 那行，到 那行要是点过完成就退回未完成（多了一份活）。
  * 已解决的不动（锁定）。每条记一行流转。返回挪了几条卡点
  */
-async function 挪认领(
+export async function 挪认领(
   tx: Prisma.TransactionClient, where: Prisma.EntBlockerWhereInput, 从: string, 到: string, 操作人: string, action: string, note: string | null,
   /** 这几个项目上的认领行不挪（内存里滤；F-057：名单可能上千，不塞 projectId notIn 过 SQLite 参数上限） */
   跳过项目?: ReadonlySet<string>,
@@ -581,23 +580,6 @@ export async function 卡点随项目换人(
 ): Promise<number> {
   if (!企业版() || !原负责人 || !新负责人) return 0;
   return 看全部(() => 挪认领(tx, { projectId }, 原负责人, 新负责人, 操作人, "takeover", 理由));
-}
-
-/**
- * 卡点随项目换人 的整批版（批量转客户、一批项目一起换人用）：每个项目上一位的认领行给新负责人，结果同逐个调 卡点随项目换人。
- * 按原负责人分组、一组一段（400 个项目）一次查认领行，不再每个项目各查一次；只有一个项目时走原来那一句
- */
-export async function 卡点随项目们换人(
-  tx: Prisma.TransactionClient, 们: readonly { id: string; 原: string }[], 新负责人: string, 操作人: string = 新负责人, 理由: string = 公海领走接手理由,
-): Promise<number> {
-  if (!企业版() || !新负责人) return 0;
-  const 要 = 们.filter((p) => p.原);
-  if (要.length <= 1) { let 数 = 0; for (const p of 要) 数 += await 卡点随项目换人(tx, p.id, p.原, 新负责人, 操作人, 理由); return 数; }
-  const 按人 = new Map<string, string[]>();
-  for (const p of 要) 按人.set(p.原, [...(按人.get(p.原) ?? []), p.id]);
-  let 数 = 0;
-  for (const [原, ids] of 按人) for (const 段 of 分片(ids, 400)) 数 += await 看全部(() => 挪认领(tx, { projectId: { in: 段 } }, 原, 新负责人, 操作人, "takeover", 理由));
-  return 数;
 }
 
 /* ───────────── 沟通删了卡点留着（B13） ───────────── */
