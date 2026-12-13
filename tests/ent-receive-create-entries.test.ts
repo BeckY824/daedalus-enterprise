@@ -108,8 +108,9 @@ describe("建档向导（新客户 + 项目，含新线索）", () => {
   });
   it("总管理替别人建（自己关着）：不拦这位建的人", async () => {
     await 关接收(总管理);
-    const r = await 以(总管理, () => 建档向导(向导入参(别人.id, "向导替别人")));
+    const r = await 以(总管理, () => 建档向导(向导入参(别人.id, "向导替别人", 0)));
     expect(r, JSON.stringify(r)).not.toMatchObject({ error: 自建不接收话 });
+    expect(成了(r), JSON.stringify(r)).toBe(true);
   });
 });
 
