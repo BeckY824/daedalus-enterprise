@@ -9,3 +9,7 @@
   :root:root .pool-pools:has(> .pool-back) { flex-wrap: wrap; row-gap: var(--s1); }
   :root:root .pool-pools:has(> .pool-back) > .ant-segmented { flex: none; }
 }
+
+/* 先出行（1214A-06）：后到的数先留一格固定宽的空位，数到了不推动旁边的字；没到时不写 0，取失败写「没取到」 */
+.pool-n-wait { display: inline-block; min-width: 3ch; height: 1em; vertical-align: -0.15em; }
+.pool-n-fail { opacity: 0.6; font-size: 12px; }

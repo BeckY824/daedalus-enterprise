@@ -17,6 +17,8 @@
 import { multiTenant } from "@/lib/tenant/context";
 
 const 存活毫秒 = 3000;
+/** 只缓存「数」的那几份（各组数、别线数、排掉的数）最多旧 15 秒（1214A-06，用户同意）；行、属性名单、候选 id 仍 3 秒。写过库照样作废，键含全部筛选与回避名单，按人分开 */
+export const 计数存活毫秒 = 15000;
 const 最多几条 = 256;
 
 type 项 = { 到: number; 版本: number; 值: Promise<unknown> };
