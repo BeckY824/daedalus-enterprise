@@ -6,11 +6,11 @@ import type { Prisma } from "@/generated/prisma";
 import { 看全部 } from "@/lib/team-scope";
 import { 分段查, 分片 } from "@/lib/sql-chunk";
 import { 看已删 } from "./soft-delete-core";
-import { 能看项目, 权限项目选, 带已加入, 市场管理看的下级 } from "./permissions";
+import { 能看项目, 权限项目选, 带已加入 } from "./permissions";
 import { 企业版 } from "./switch";
 import { 读组织 } from "./org";
 import { 读市场成员们 } from "./market-db";
-import { 初判代判者, 能市场复核, 市场复核要读的, 是市场成员of, 管理员类别们of, type 组织 } from "./org-core";
+import { 初判代判者, 能市场复核, 市场复核要读的, 是市场成员of, 管理员类别们of, 实线下属, type 组织 } from "./org-core";
 import { 并入留下项目 } from "./visibility";
 import { 市场视角of, 市场圈, 市场挡详情, 部门市场无市场角色, type 市场视角 } from "./market-view";
 import { 无效交给 } from "@/lib/project/lead-verify";
@@ -198,7 +198,7 @@ export async function 被遮的沟通们(我: { id: string; role?: string | null
 }
 
 /**
- * Even E-745：有市场角色的人（渠道运营 channel_ops、市场管理 marketing_mgr，复用 是市场成员of + 市场管理看的下级：下级逐级含虚线，E-1226 第二步）
+ * Even E-745：有市场角色的人（渠道运营 channel_ops、市场管理 marketing_mgr，复用 是市场成员of + P-看-04 实线下属 1 级；E-1226 第二步不放宽这一处：Even E-753「手下」= 直属下级，隔级 / 虚线下属建的客户沟通照旧遮）
  * 对自己（市场管理含直属下级）创建的客户，返回允许全看客户名下沟通和项目历史的创建人集合；不是市场成员 = null。
  */
 export const 市场可全看创建人们 = cache(async (我: string): Promise<Set<string> | null> => {
@@ -207,7 +207,7 @@ export const 市场可全看创建人们 = cache(async (我: string): Promise<Se
   if (!是市场成员of(org, 我)) return null;
   const 们 = new Set([我]);
   if (管理员类别们of(org, 我).has("市场管理")) {
-    for (const sub of 市场管理看的下级(org, 我)) 们.add(sub);
+    for (const sub of 实线下属(org, 我, 1)) 们.add(sub);
   }
   return 们;
 });

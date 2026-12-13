@@ -3,7 +3,7 @@
  * 纯函数，不碰库；用固定种子的伪随机，不依赖时钟。
  */
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, rmSync, rmdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
@@ -97,6 +97,6 @@ describe("报影响脚本：兼销售管理的市场管理不能被漏掉", () =
       // b 建的 p1（负责人 x 在内贸、他在外贸）+ p4（b 自己负责，原读范围里 = 不算多看）：多看 1 个、都在别的线
       expect(出).toMatch(/jm@t\t多看见的项目[^\n]*\t0\t1\t\+1/);
       expect(出).toMatch(/jm@t\t其中负责人在别的业务线的\t0\t1\t\+1/);
-    } finally { rmSync(join(目录, "t.db")); rmSync(目录); }
+    } finally { rmSync(join(目录, "t.db")); rmdirSync(目录); }
   });
 });

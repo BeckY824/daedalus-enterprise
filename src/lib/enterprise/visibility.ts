@@ -415,6 +415,7 @@ async function 算原(db: PrismaClient, id: string | null, 旗: { 创建人读?:
   const 别人的 = new Set<string>([...组员只读, ...线建只读, ...创建只读]);
   const 读 = 范围.读;
   const 虚线客户 = new Set<string>();
+  const 虚线人 = 读 ? 全部下级(org, id).经虚线 : new Set<string>();
   if (读) {
     const 那些 = await db.customer.findMany({
       // 企业版不认渠道负责人（11-04，同 team-scope 可见客户）
@@ -428,7 +429,6 @@ async function 算原(db: PrismaClient, id: string | null, 旗: { 创建人读?:
     const 自己项目客户 = new Set<string>();
     for (const r of await 分段查(范围.写, (段) => db.project.findMany({ where: { ownerId: { in: 段 }, deletedAt: null }, select: { customerId: true } }))) if (r.customerId) 自己项目客户.add(r.customerId);
     // 虚线下属（含其实线下属）负责的那批单独记一份：团队只在这批客户下拦建项目（P-看-01），组员 / 线建 / 创建人 / 市场 / 兼管理员读全员不并入
-    const 虚线人 = 全部下级(org, id).经虚线;
     for (const c of 那些) {
       if (!看得到(c, 范围.写) && !自己项目客户.has(c.id)) {
         别人的.add(c.id);
@@ -445,12 +445,15 @@ async function 算原(db: PrismaClient, id: string | null, 旗: { 创建人读?:
       select: {
         id: true, salesOwnerId: true, channelOwnerId: true, pool: { select: { customerId: true } },
         projects: { where: { deletedAt: null }, select: { ownerId: true } },
+        creator: { select: { userId: true } },
       },
     });
     for (const c of 那些) {
       if (看得到(c, 写)) continue;
       if (c.projects.some((p) => 写.includes(p.ownerId))) continue;
       别人的.add(c.id);
+      // 虚线下属（含其实线下属）建的、现归别人的客户：市场管理新看得到，同样不许在它下面直接建项目（和上面负责的那批一致）
+      if (c.creator && 虚线人.has(c.creator.userId)) 虚线客户.add(c.id);
     }
   }
   // 条线总管理的 读 是本线成员（虚线下属另算），加上本线建的那批：不说「虚线下属」（审查 11-24）

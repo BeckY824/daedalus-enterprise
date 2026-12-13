@@ -1,15 +1,15 @@
 /**
  * 项目金额遮盖（E-1266，1213A-B6）：独立文件，和结算分支动金额读取的文件不撞。
  * 两条（Even 12 月 12 日定，以这次为准）：
- *   ① 市场管理看直属下级建的项目：已经由别人负责的遮金额，下级自己还负责的照常；项目本身照样能看。
+ *   ① 市场管理看下级（直属 + 逐级 + 虚线，E-1226 第二步看的范围放大，遮跟着放大）建的项目：已经由别人负责的遮金额，下级自己还负责的照常；项目本身照样能看。
  *   ② 公海里的项目：市场管理、渠道运营不给任何金额（预计成交、定金、合同、可开票、回款、开票记录里的金额）；下级建的进了公海也一样。
  * 销售、销售管理、总管理、系统管理员等别的角色不变；一个人兼了别的角色（销售、销售管理、总管理、管理员、教练、项目组员）= 不遮（取并集）。
  * 与「创建人只读」（E-846，permissions.ts 创建人只读看）是两回事：那条连详情都收成只读视图，这条只遮钱。
  * 服务端判，调用方拿结果置空数据；各入口都用这一处判断，不另写一套。
  */
 import { prisma } from "@/lib/prisma";
-import { 有 } from "@/lib/enterprise/permissions";
-import { 实线下属, type 组织 } from "@/lib/enterprise/org-core";
+import { 有, 市场管理看的下级 } from "@/lib/enterprise/permissions";
+import type { 组织 } from "@/lib/enterprise/org-core";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 分段查 } from "@/lib/sql-chunk";
 import type { Prisma } from "@/generated/prisma";
@@ -29,9 +29,12 @@ export function 金额遮角色(org: 组织 | null, 我: string): { 市场管理
   return { 市场管理, 渠道运营 };
 }
 
-/** 直属下级：在职的实线直属下级，加上停用（离职）后手填直属上级还是我的人（他建的项目仍遮，E-1266 审后补） */
-export function 直属下级们(org: 组织, 我: string): Set<string> {
-  const 出 = new Set(实线下属(org, 我, 1));
+/**
+ * 遮金额的下级：市场管理看得到的下级（逐级含虚线 + 直属一级，E-1226 第二步，同 能看项目 的「下级建的项目」）
+ * 加上停用（离职）后手填直属上级还是我的人（他建的项目仍遮，E-1266 审后补）。看的范围放大了，遮的范围跟着放大：只多遮、不多露
+ */
+export function 遮金额的下级们(org: 组织, 我: string): Set<string> {
+  const 出 = new Set(市场管理看的下级(org, 我));
   for (const [人, 上] of org.离职上级 ?? []) if (上 === 我) 出.add(人);
   return 出;
 }
@@ -43,7 +46,7 @@ export function 项目金额遮(me: { id: string }, org: 组织 | null, p: 金�
   if (p.pooledAt) return true;
   if (!角色.市场管理 || !p.creatorId) return false;
   if (p.ownerId === p.creatorId || p.ownerId === me.id || p.已加入?.includes(me.id)) return false;
-  return 直属下级们(org, me.id).has(p.creatorId);
+  return 遮金额的下级们(org, me.id).has(p.creatorId);
 }
 
 /** 这一批项目里金额遮的那几个（客户页、历史、搜索、通知等按 id 取的入口用）；不是遮角色的人不查库 */
@@ -78,7 +81,7 @@ const 下级遮条件 = ({ 我, 下级 }: { 我: string; 下级: string }): Pris
 
 /**
  * 列表、看板、统计合计用：新增遮盖名单（不含创建人只读那批）。遮角色以外回空集；
- * 名单里只放记号：公海全遮一条，市场管理每位直属下级一条（不读下级的项目，不列项目 id）。
+ * 名单里只放记号：公海全遮一条，市场管理每位下级（逐级含虚线）一条（不读下级的项目，不列项目 id）。
  */
 export async function 新增金额遮名单(me: { id: string }): Promise<Set<string>> {
   const 出 = new Set<string>();
@@ -86,7 +89,7 @@ export async function 新增金额遮名单(me: { id: string }): Promise<Set<str
   const 角色 = 金额遮角色(org, me.id);
   if (!角色 || !org) return 出;
   出.add(全公海金额遮);
-  if (角色.市场管理) for (const s of 直属下级们(org, me.id)) 出.add(下级记号(me.id, s));
+  if (角色.市场管理) for (const s of 遮金额的下级们(org, me.id)) 出.add(下级记号(me.id, s));
   return 出;
 }
 

@@ -7,7 +7,7 @@
 import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { 建组织, type 组织 } from "@/lib/enterprise/org-core";
-import { 项目金额遮, 金额遮角色 } from "@/lib/project/amount-mask";
+import { 项目金额遮, 金额遮角色, 遮金额的下级们 } from "@/lib/project/amount-mask";
 
 type 行 = { id: string; bizRole: string; managerId?: string | null; dottedManagerId?: string | null };
 const 组织of = (们: 行[]): 组织 => 建组织(
@@ -62,6 +62,12 @@ describe("①b 看的范围放大到逐级含虚线，遮金额跟着放大（E-
     expect(项目金额遮(现("mm"), org, 非公海(创, 创))).toBe(false);
     expect(项目金额遮(现("mm"), org, 非公海("mm", 创))).toBe(false);
     expect(项目金额遮(现("mm"), org, 非公海("sale", 创, ["mm"]))).toBe(false);
+  });
+  it("遮金额的下级们 ⊇ 直属下级 + 隔级 + 虚线；不含别的市场管理的下级", () => {
+    const 名单 = 遮金额的下级们(org, "mm");
+    for (const x of ["sub", "sub2", "dot", "dot2"]) expect(名单.has(x), x).toBe(true);
+    expect(名单.has("mm")).toBe(false);
+    expect(遮金额的下级们(org, "mm2").size).toBe(0);
   });
 });
 

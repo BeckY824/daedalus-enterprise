@@ -261,12 +261,19 @@ export function 看得到的全部下级(org: 组织, 我: string): Set<string> 
  * 市场管理看的下级（E-1226 第二步，市场管理那一圈并入「逐级、含虚线」）：看得到的全部下级 ∪ 直属一级。
  * 并入直属一级是为不收窄原来的「直属下级建的项目都看得到、不分业务线」（11-05 客户定）；虚线下属及混合链不按业务线滤
  */
-export function 市场管理看的下级(org: 组织, 我: string): Set<string> {
-  const 出 = 看得到的全部下级(org, 我);
+export function 市场管理看的下级(org: 组织, 我: string): ReadonlySet<string> {
+  // 能看项目 每判一个项目就问一次：同一份组织、同一个人只算一遍（组织对象一次请求内不变；返回只读集合，调用方不改）
+  let 按人 = 市场下级缓存.get(org);
+  if (!按人) { 按人 = new Map(); 市场下级缓存.set(org, 按人); }
+  const 有的 = 按人.get(我);
+  if (有的) return 有的;
+  const 出 = new Set(看得到的全部下级(org, 我));
   for (const x of 实线下属(org, 我, 1)) 出.add(x);
   出.delete(我);
+  按人.set(我, 出);
   return 出;
 }
+const 市场下级缓存 = new WeakMap<组织, Map<string, ReadonlySet<string>>>();
 
 /** 看：项目详情、列表里露不露 */
 export function 能看项目(me: 谁, p: 权限项目, org: 组织 | null): boolean {
