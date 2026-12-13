@@ -100,7 +100,7 @@ describe("销管不能导出", () => {
     expect(body).toContain('const 导出日志读 = 可进 ? prisma.auditLog.findMany({ where: { action: "export" }');
     expect(body).toContain("导出拦截: 企业版() && 能导入 ? 导出必填拦截Action : undefined");
     expect(body).toContain("const 销管看日志 = 企业版() && 只个人 && !!日志范围;");
-    expect(body).toContain("const 拦截记录 = 销管看日志 ? await 读必填拦截记录(日志范围) : null;");
+    expect(body).toContain("const 拦截记录读 = 销管看日志 ? 读必填拦截记录(日志范围) : null;");
     const view = await readFile("src/app/(app)/settings/SettingsView.tsx", "utf8");
     expect(view).toContain('(销管看日志 && (x.key === "audit" || x.key === "blocks"))');
     const tab = await readFile("src/app/(app)/settings/RequiredBlockTab.tsx", "utf8");
