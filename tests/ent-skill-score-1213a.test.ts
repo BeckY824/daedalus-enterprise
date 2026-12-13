@@ -1,0 +1,301 @@
+import { describe, it, expect, beforeAll, afterAll, beforeEach, vi } from "vitest";
+process.env.CRM_CROSS_REQ_CACHE = "0";
+import fs from "node:fs";
+import path from "node:path";
+
+const 临时 = vi.hoisted(() => {
+  const fs = process.getBuiltinModule("node:fs") as typeof import("node:fs");
+  const os = process.getBuiltinModule("node:os") as typeof import("node:os");
+  const path = process.getBuiltinModule("node:path") as typeof import("node:path");
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "crm-ent-skill-score-"));
+  fs.copyFileSync(path.resolve(__dirname, "../prisma/test.db"), path.join(dir, "A.db"));
+  if (fs.existsSync(path.resolve(__dirname, "../prisma/test.db-wal"))) fs.copyFileSync(path.resolve(__dirname, "../prisma/test.db-wal"), path.join(dir, "A.db-wal"));
+  return { dir };
+});
+const 登录 = vi.hoisted(() => ({ user: { id: "", name: "", email: "", role: "SALES", title: "", avatar: null } }));
+vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
+vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), requireUser: async () => 登录.user, getCurrentUser: async () => 登录.user }));
+vi.mock("@/lib/prisma", async () => {
+  const { PrismaClient } = await import("@/generated/prisma");
+  const { 加上限定 } = await import("@/lib/team-scope");
+  const raw = new PrismaClient<import("@/generated/prisma").Prisma.PrismaClientOptions>({ datasourceUrl: `file:${path.join(临时.dir, "A.db")}?connection_limit=1` });
+  return { prisma: 加上限定(raw), defaultClient: raw };
+});
+const 视图 = vi.hoisted(() => ({ 中: false }));
+vi.mock("@/lib/enterprise/view-as", async (原) => ({ ...(await 原<object>()), 正在切换视图: async () => 视图.中 }));
+vi.mock("@/lib/enterprise/feishu-push", () => ({ 推通知们: async () => {} }));
+
+import { defaultClient as raw } from "@/lib/prisma";
+import { 能力键前缀, 清能力缓存 } from "@/lib/capability-store";
+import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 读能力矩阵, 设公司权重 as 设公司原, 设个人权重 as 设个人原, 设参与方, 设打分开关, 读权重存档, 读打分设置 } from "@/lib/enterprise/skill-score-db";
+import { 读操作日志 } from "@/lib/enterprise/log-read";
+import { 提交分数 } from "@/lib/enterprise/skill-score-entry";
+import { 能给他打 } from "@/lib/enterprise/skill-score-who";
+import { 生效存档, 解读权重存档 } from "@/lib/enterprise/skill-score-rules";
+import { 开关键, 校验分数, 合成综合, 挪月, 月份标签, 分数范围 } from "@/lib/enterprise/skill-score-rules";
+import { 规则 } from "@/lib/enterprise/rules";
+import { invalidateSettingsCache } from "@/lib/settings";
+
+
+/**
+ * 能力打分按 Even E-1269 / E-1273 回改（12-13）：只有直属上级能打；只有角色含「销售」的人被打；本人看上级分要先交自评；权重 / 占比从次月起。
+ * 用拷出来的一份库；时钟全部注入（固定时刻，月份期望值跟着输入算），不依赖今天。
+ */
+const 人 = {
+  老板: "k_boss", 线总: "k_line", 大组长: "k_big", 组长: "k_mgr", 虚管: "k_dot", 甲: "k_a", 乙: "k_b", 丙: "k_c", 兼销: "k_both", 只管: "k_only", 管理员: "k_adm",
+} as const;
+type 谁 = keyof typeof 人;
+const 当 = (r: 谁) => { 登录.user = { ...登录.user, id: 人[r], name: r, role: r === "管理员" ? "ADMIN" : "SALES" }; return 登录.user; };
+const 天 = 24 * 3600 * 1000;
+const 现在 = new Date(4_000_000_000_000);
+const 上月钟 = new Date(现在.getTime() - 31 * 天); // 比 现在 早一个月：用它改设置，起始月正好 = 现在这个月
+const 下月钟 = new Date(现在.getTime() + 40 * 天);
+const 本月 = 月份标签(现在);
+const 次月 = 月份标签(下月钟);
+const 存 = async (key: string, v: unknown) => { await raw.setting.upsert({ where: { key }, update: { value: JSON.stringify(v) }, create: { key, value: JSON.stringify(v) } }); invalidateSettingsCache(); };
+const 全5 = (n: number) => ({ cognition: n, expertise: n, relationship: n, negotiation: n, execution: n });
+
+async function 建() {
+  for (const t of ["EntSkillScore", "AuditLog", "Setting", "EntMember", "EntDept"]) await raw.$executeRawUnsafe(`DELETE FROM "${t}"`).catch(() => {});
+  await raw.$executeRawUnsafe('UPDATE "Customer" SET referrerCustomerId = NULL, attributionCustomerId = NULL');
+  await raw.$executeRawUnsafe('DELETE FROM "Customer"');
+  await raw.$executeRawUnsafe('DELETE FROM "Channel"');
+  await raw.$executeRawUnsafe('DELETE FROM "User"');
+  for (const [名, id] of Object.entries(人)) await raw.user.create({ data: { id, email: `${id}@x.com`, name: 名, password: "x", role: 名 === "管理员" ? "ADMIN" : "SALES", active: true } });
+  await raw.entMember.createMany({
+    data: [
+      { userId: 人.老板, bizRole: "director" },
+      { userId: 人.线总, bizRole: "director", line: "外贸" },
+      { userId: 人.大组长, bizRole: "sales_mgr" },
+      { userId: 人.组长, bizRole: "sales_mgr", managerId: 人.大组长 },
+      { userId: 人.虚管, bizRole: "sales_mgr" },
+      { userId: 人.甲, bizRole: "sales", line: "外贸", managerId: 人.组长, dottedManagerId: 人.虚管 },
+      { userId: 人.兼销, bizRole: "sales_mgr,sales", managerId: 人.组长 },
+      { userId: 人.只管, bizRole: "sales_mgr", managerId: 人.大组长 },
+      { userId: 人.乙, bizRole: "sales", line: "内贸" }, // 没有直属上级
+      { userId: 人.丙, bizRole: "sales", managerId: 人.老板 }, // 总管理本人就是直属上级
+      { userId: 人.管理员, bizRole: "admin" },
+    ],
+  });
+  await raw.setting.upsert({ where: { key: 规则.按组织看客户.key }, update: { value: "true" }, create: { key: 规则.按组织看客户.key, value: "true" } });
+  invalidateSettingsCache();
+  忘掉企业版范围();
+}
+const 开 = async () => { await 存(能力键前缀 + 开关键, true); 清能力缓存(); };
+const 版本 = async () => (await 读权重存档()).版本;
+const 设公司 = async (钟: Date, w: unknown) => 设公司原(当("老板"), w, await 版本(), 钟);
+const 设个人 = async (钟: Date, id: string, w: unknown) => 设个人原(当("老板"), id, w, await 版本(), 钟);
+/** 开关即时生效；占比从次月起 —— 测试里用「上个月」的时钟设，起始月正好是现在这个月 */
+const 设参与 = async (p: { 上级评: boolean; 自评: boolean; 上级比例: number }) => { const r = await 设参与方(当("老板"), p, 上月钟); expect(r.ok).toBe(true); };
+const 打 = (谁人: 谁, 被评人: 谁, 方: "上级" | "自评", 分: unknown = 全5(4), 钟 = 现在, 页面月 = 月份标签(钟)) => 提交分数(当(谁人), { 被评人: 人[被评人], 方, 分, 页面版本: 0, 页面月 }, 钟);
+const 看 = async (谁人: 谁, 被评人: 谁, 钟 = 现在, 月?: string) => (await 读能力矩阵(当(谁人), 钟, 月))!.行们.find((x) => x.id === 人[被评人]);
+
+beforeAll(() => { process.env.CRM_ENTERPRISE = "1"; delete process.env.DESKTOP_LOCAL; }, 60_000);
+beforeEach(async () => { 清能力缓存(); 视图.中 = false; await 建(); });
+afterAll(async () => {
+  delete process.env.CRM_ENTERPRISE;
+  忘掉企业版范围();
+  await raw.$disconnect();
+  fs.rmSync(临时.dir, { recursive: true, force: true });
+});
+
+describe("1 谁能打：只有实线直属上级", () => {
+  beforeEach(async () => { await 开(); });
+  it("直属（销售管理、总管理本人）能打；条线总管理、系统管理员代打、隔级、虚线、自己、只读角色都拒，话是「只有直属上级能打分」", async () => {
+    expect((await 打("组长", "甲", "上级")).ok).toBe(true);
+    expect((await 打("老板", "丙", "上级")).ok).toBe(true); // 总管理本人就是直属上级：照常
+    const 全 = await 读能力矩阵(当("老板"), 现在);
+    expect(全!.行们.find((r) => r.id === 人.丙)!.能.上级).toBe(true);
+    expect(全!.行们.find((r) => r.id === 人.甲)!.能.上级).toBe(false);
+    for (const [谁人, 被] of [["线总", "甲"], ["老板", "乙"], ["老板", "甲"], ["大组长", "甲"], ["虚管", "甲"], ["管理员", "甲"]] as [谁, 谁][]) {
+      const r = await 打(谁人, 被, "上级");
+      expect(r.ok, `${谁人}→${被}`).toBe(false);
+      if (!r.ok) expect(r.error).toMatch(/只有直属上级能打分|只读角色|没有权限/);
+    }
+    expect(await 打("老板", "甲", "上级")).toEqual({ ok: false, error: "只有直属上级能打分" });
+    expect(await 打("甲", "甲", "上级")).toMatchObject({ ok: false });
+    expect(await raw.entSkillScore.count()).toBe(2);
+  });
+  it("没有能打的直属上级（没设上级）：矩阵那一格标「无人能打」，有直属上级的不标；上级评关着不标", async () => {
+    expect((await 看("老板", "乙"))!.无人能打).toBe(true);
+    expect((await 看("老板", "甲"))!.无人能打).toBe(false);
+    await 设参与({ 上级评: false, 自评: true, 上级比例: 50 });
+    expect((await 看("老板", "乙"))!.无人能打).toBe(false);
+  });
+});
+
+describe("5 谁被打：角色里含「销售」", () => {
+  beforeEach(async () => { await 开(); });
+  it("只任销售管理的不被打、不自评、矩阵不列；兼销售的要被打；他们照样给直属的销售打", async () => {
+    expect(await 打("大组长", "只管", "上级")).toMatchObject({ ok: false });
+    await 设参与({ 上级评: true, 自评: true, 上级比例: 50 });
+    expect(await 打("只管", "只管", "自评")).toMatchObject({ ok: false });
+    expect(await 打("兼销", "兼销", "自评")).toMatchObject({ ok: true });
+    expect((await 打("大组长", "兼销", "上级")).ok).toBe(false); // 兼销的直属是组长
+    expect((await 打("组长", "兼销", "上级")).ok).toBe(true);
+    expect((await 打("组长", "甲", "上级")).ok).toBe(true); // 销售管理照样给直属销售打
+    const 数据 = (await 读能力矩阵(当("大组长"), 现在))!;
+    expect(数据.行们.map((r) => r.id)).not.toContain(人.只管);
+    expect(数据.行们.map((r) => r.id)).not.toContain(人.组长);
+    expect(数据.行们.map((r) => r.id)).toContain(人.兼销);
+    expect(((await 读能力矩阵(当("只管"), 现在))!).行们.map((r) => r.id)).not.toContain(人.只管); // 自评开着也不列自己
+    expect((await 读能力矩阵(当("兼销"), 现在))!.行们.map((r) => r.id)).toContain(人.兼销);
+  });
+  it("单独设权重的候选只有被打分的人；给只任销售管理的设会拒", async () => {
+    await 设参与({ 上级评: true, 自评: false, 上级比例: 50 });
+    const 概 = await 读打分设置(当("老板"), 现在);
+    const ids = 概!.候选.map((c) => c.id);
+    expect(ids).toContain(人.甲);
+    expect(ids).toContain(人.兼销);
+    expect(ids).not.toContain(人.只管);
+    expect(ids).not.toContain(人.组长);
+    expect(await 设个人(上月钟, 人.只管, { cognition: 40, expertise: 15, relationship: 15, negotiation: 15, execution: 15 })).toMatchObject({ ok: false });
+  });
+  it("角色后来去掉「销售」：已打的分留着、旧月照看、不能再打", async () => {
+    expect((await 打("组长", "甲", "上级", 全5(5))).ok).toBe(true);
+    await raw.entMember.update({ where: { userId: 人.甲 }, data: { bizRole: "marketing_mgr" } });
+    忘掉企业版范围();
+    expect((await 打("组长", "甲", "上级")).ok).toBe(false);
+    const 旧行 = await 看("组长", "甲", 现在);
+    expect(旧行?.合计).toBe(100); // 本月已打的分照看
+    expect(旧行?.能.上级).toBe(false);
+    expect(await raw.entSkillScore.count()).toBe(1);
+  });
+});
+
+describe("2 本人看上级的分", () => {
+  beforeEach(async () => { await 开(); });
+  const 盖 = (r: Awaited<ReturnType<typeof 看>>) => JSON.stringify({ ...r, 能: undefined });
+  it("没开自评：上级一打就看得到上级分和综合分", async () => {
+    expect((await 看("甲", "甲"))!.上级).toBeNull();
+    expect((await 打("组长", "甲", "上级", 全5(4))).ok).toBe(true);
+    const r = (await 看("甲", "甲"))!;
+    expect(r.上级?.分).toEqual(全5(4));
+    expect(r.合计).toBe(80);
+    expect(r.上级分待自评).toBe(false);
+  });
+  it("开着自评、没交自评：上级的分、综合分、锁定权重、本月按都不泄露（打前打后逐字段一样）；交了自评才看得到，并锁定自评", async () => {
+    await 设参与({ 上级评: true, 自评: true, 上级比例: 70 });
+    const 前 = await 看("甲", "甲");
+    expect(前!.上级分待自评).toBe(true);
+    await 打("组长", "甲", "上级", 全5(5));
+    const 后 = await 看("甲", "甲");
+    expect(盖(后)).toBe(盖(前)); // 一个字段都不变：看不出上级打没打
+    expect(后).toMatchObject({ 上级: null, 合计: null, 仅: null });
+    expect(后!.本月按).toBe("上级评 70% + 自评 30%");
+    expect((await 打("甲", "甲", "自评", 全5(3))).ok).toBe(true);
+    const 见 = (await 看("甲", "甲"))!;
+    expect(见.上级?.分).toEqual(全5(5));
+    expect(见.合计).toBe(88);
+    expect(见.自评已锁).toBe(true);
+    expect(见.能.自评).toBe(false);
+    const 再 = await 打("甲", "甲", "自评", 全5(1));
+    expect(再).toEqual({ ok: false, error: "上级已经打了分，你的自评已锁定，不能再改" });
+    expect((await 看("甲", "甲"))!.自评?.分).toEqual(全5(3)); // 库里没被改
+  });
+  it("先交自评、上级后打：上级打完那一刻起自评锁定；上级打之前自评可以改", async () => {
+    await 设参与({ 上级评: true, 自评: true, 上级比例: 50 });
+    expect((await 打("甲", "甲", "自评", 全5(2))).ok).toBe(true);
+    expect((await 打("甲", "甲", "自评", 全5(3))).ok).toBe(true); // 上级还没打：能改
+    expect((await 打("组长", "甲", "上级", 全5(5))).ok).toBe(true);
+    expect((await 打("甲", "甲", "自评", 全5(1))).ok).toBe(false);
+    expect((await 看("甲", "甲"))!.上级?.分).toEqual(全5(5));
+  });
+  it("参与方中途改：自评 开→关 马上看得到；关→开且没交自评又要先交；关→开已交自评的看得到；只开自评时没有「待自评」提示", async () => {
+    await 设参与({ 上级评: true, 自评: true, 上级比例: 50 });
+    await 打("组长", "甲", "上级", 全5(5));
+    expect((await 看("甲", "甲"))!.上级).toBeNull();
+    await 设参与({ 上级评: true, 自评: false, 上级比例: 50 }); // 开→关，即时
+    expect((await 看("甲", "甲"))!.上级?.分).toEqual(全5(5));
+    expect((await 看("甲", "甲"))!.上级分待自评).toBe(false);
+    await 设参与({ 上级评: true, 自评: true, 上级比例: 50 }); // 关→开，没交自评
+    expect((await 看("甲", "甲"))!).toMatchObject({ 上级: null, 上级分待自评: true });
+    expect((await 打("甲", "甲", "自评", 全5(4))).ok).toBe(true); // 首次交不拦
+    expect((await 看("甲", "甲"))!.上级?.分).toEqual(全5(5));
+    await 设参与({ 上级评: false, 自评: true, 上级比例: 50 }); // 只开自评：没有上级评可等
+    expect((await 看("甲", "甲"))!.上级分待自评).toBe(false);
+  });
+  it("过了月一律看得到（当时没交自评也看得到）；过了月不能补、不能改", async () => {
+    await 设参与({ 上级评: true, 自评: true, 上级比例: 50 });
+    await 打("组长", "甲", "上级", 全5(5));
+    expect((await 看("甲", "甲"))!.上级).toBeNull();
+    const 隔月 = await 看("甲", "甲", 下月钟, 本月);
+    expect(隔月!.上级?.分).toEqual(全5(5));
+    expect(隔月!.上级分待自评).toBe(false);
+    expect(隔月!.能).toEqual({ 上级: false, 自评: false });
+    // 守卫：页面开在上个月、点交时已是下个月 = 拒；直接交上个月的月份也拒（现在的月 ≠ 页面月）
+    expect(await 打("组长", "甲", "上级", 全5(1), 下月钟, 本月)).toEqual({ ok: false, error: "月份已经变了（现在是新的一个月），请刷新页面后再打分" });
+    expect((await 打("甲", "甲", "自评", 全5(1), 下月钟, 本月)).ok).toBe(false);
+    const n = await raw.entSkillScore.count();
+    expect(n).toBe(1);
+    expect((await raw.entSkillScore.findFirst())!.cognition).toBe(5);
+  });
+  it("操作日志：上级给我打的分（含分数）不进我看到的日志；打分人自己看得到", async () => {
+    await 打("组长", "甲", "上级", 全5(5));
+    const 条 = (await 读操作日志({ 全部: true }, 人.甲)).filter((r) => r.entity === "EntSkillScore");
+    expect(条).toHaveLength(0);
+    expect((await 读操作日志({ 全部: true }, 人.组长)).filter((r) => r.entity === "EntSkillScore")).toHaveLength(1);
+  });
+});
+
+describe("3 权重从次月生效", () => {
+  const 新套 = { cognition: 40, expertise: 15, relationship: 15, negotiation: 15, execution: 15 };
+  const 再套 = { cognition: 10, expertise: 10, relationship: 10, negotiation: 10, execution: 60 };
+  beforeEach(async () => { await 开(); });
+  it("改公司默认：当月所有人（打过的、没打的）仍用改前那套；次月起用新的；同一个月改几次以最后一次为准；改回原来的 = 没有待生效", async () => {
+    await 打("组长", "甲", "上级", 全5(5));
+    expect((await 设公司(现在, 新套)).ok).toBe(true);
+    expect((await 设公司(现在, 再套)).ok).toBe(true);
+    const 概 = (await 读打分设置(当("老板"), 现在))!;
+    expect(概.存档.公司.cognition).toBe(20);
+    expect(概.待权重).toMatchObject({ 起: 次月, 公司: 再套 });
+    for (const 被 of ["甲", "兼销", "乙"] as 谁[]) expect((await 看("老板", 被))!.套.权重.cognition).toBe(20);
+    expect((await 看("老板", "兼销", 下月钟))!.套.权重).toEqual(再套);
+    expect((await 看("老板", "甲", 下月钟, 本月))!.套.权重.cognition).toBe(20); // 打过的旧月仍是当时锁定的
+    expect((await 设公司(现在, 全5(20))).ok).toBe(true);
+    expect((await 读打分设置(当("老板"), 现在))!.待权重).toBeNull();
+  });
+  it("按人单独一套、撤掉单独一套都从次月起；撤掉时当月仍用单独那套", async () => {
+    expect((await 设个人(现在, 人.乙, 新套)).ok).toBe(true);
+    expect((await 看("老板", "乙"))!.套).toMatchObject({ 来源: "公司默认" });
+    expect((await 看("老板", "乙", 下月钟))!.套).toMatchObject({ 来源: "单独一套", 权重: 新套 });
+    // 次月钟下把它固化，再撤掉：撤掉也从再下个月起
+    expect((await 设个人(下月钟, 人.乙, null)).ok).toBe(true);
+    expect((await 看("老板", "乙", 下月钟))!.套).toMatchObject({ 来源: "单独一套" });
+    expect((await 读打分设置(当("老板"), 下月钟))!.待权重?.按人[人.乙]).toBeUndefined();
+  });
+  it("上级占比从次月起，两个开关即时生效；已打的按原快照", async () => {
+    await 设参与({ 上级评: true, 自评: true, 上级比例: 50 });
+    await 打("组长", "甲", "上级", 全5(5));
+    expect((await 设参与方(当("老板"), { 上级评: true, 自评: true, 上级比例: 80 }, 现在)).ok).toBe(true);
+    const 概 = (await 读打分设置(当("老板"), 现在))!;
+    expect(概.比例.上级).toBe(50);
+    expect(概.待比例).toEqual({ 起: 次月, 上级比例: 80 });
+    expect((await 看("老板", "兼销"))!.本月按).toBe("上级评 50% + 自评 50%");
+    expect((await 看("老板", "兼销", 下月钟))!.本月按).toBe("上级评 80% + 自评 20%");
+    await 设参与方(当("老板"), { 上级评: false, 自评: true, 上级比例: 80 }, 现在); // 开关即时
+    expect((await 打("组长", "兼销", "上级")).ok).toBe(false);
+  });
+  it("从没打开过功能之前设的：打开当月就用；打开过一次以后再改就是次月起", async () => {
+    await raw.setting.deleteMany({ where: { key: 能力键前缀 + 开关键 } });
+    清能力缓存();
+    expect((await 设公司(现在, 新套)).ok).toBe(true); // 还没打开过：直接生效
+    expect((await 读打分设置(当("老板"), 现在))!).toMatchObject({ 待权重: null, 开过: false });
+    expect((await 看("老板", "甲") ?? { 套: { 权重: 新套 } }).套.权重).toEqual(新套);
+    expect((await 设打分开关(当("老板"), true, 现在)).ok).toBe(true);
+    expect((await 设公司(现在, 再套)).ok).toBe(true); // 打开过了：次月起
+    expect((await 读打分设置(当("老板"), 现在))!).toMatchObject({ 开过: true, 待权重: { 起: 次月 } });
+    expect((await 设打分开关(当("老板"), false, 现在)).ok).toBe(true);
+    expect((await 设公司(现在, 新套)).ok).toBe(false); // 打开过再关着：不能改（和以前一样）
+  });
+  it("旧格式存档（没有待生效）照读；坏的待生效丢掉、公司默认不受影响", () => {
+    const 旧 = 解读权重存档({ 版本: 3, 公司: 新套, 按人: {} });
+    expect(旧.存档).toEqual({ 版本: 3, 公司: 新套, 按人: {} });
+    expect(生效存档({ ...旧.存档, 待: { 起: "2096-11", 公司: 再套, 按人: {} } }, "2096-10").公司).toEqual(新套);
+    expect(生效存档({ ...旧.存档, 待: { 起: "2096-11", 公司: 再套, 按人: {} } }, "2096-11").公司).toEqual(再套);
+    const 坏 = 解读权重存档({ 版本: 1, 公司: 新套, 按人: {}, 待: { 起: "x", 公司: 再套, 按人: {} } });
+    expect(坏.存档.待).toBeUndefined();
+    expect(坏.坏).toContain("待生效的权重");
+  });
+});
