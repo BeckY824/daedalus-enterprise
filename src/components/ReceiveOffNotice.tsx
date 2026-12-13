@@ -35,3 +35,10 @@ export default function ReceiveOffNotice({ 负责人, 空即自己 = false }: { 
     />
   );
 }
+
+/** 建档向导：负责人会是自己的那个人 id（接收关着时提前提示用）；null = 过渡建（自动 / 公海捞取 / 暂不分配）或看不出，不提示。分配方式 0 指定、4 个人自持 */
+export function 向导提前拦负责人(a: { 企业: boolean; 带项目: boolean; 要选负责人: boolean; 分配方式?: number; 项目负责人?: string; 只建方式?: number; 客户负责人?: string; 我?: string }): string | null | undefined {
+  if (!a.企业) return a.项目负责人 || a.我;
+  if (a.带项目) return a.要选负责人 ? a.项目负责人 : a.分配方式 === undefined || a.分配方式 === 4 ? a.我 : null;
+  return a.只建方式 === undefined || a.只建方式 === 0 ? a.客户负责人 || a.我 : null;
+}
