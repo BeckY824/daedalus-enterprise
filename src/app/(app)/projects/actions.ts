@@ -285,7 +285,6 @@ export async function 建档向导(输入: 建档向导输入) {
     }
     const 负责人 = await prisma.user.findUnique({ where: { id: 好.项目.ownerId }, select: { name: true, active: true } });
     if (!负责人?.active) return { ok: false as const, error: "项目负责人不存在或已停用，请选一位在职成员" };
-    // 自己新建给自己名下的「接收 = 关」判断挪到同号协同之后、写库之前（下面 自建挡）：关着的人录已有人跟的号只记一笔，不被它拦
     const 不行 = 好.项目.ownerId !== me.id ? await 不能接收(好.项目.ownerId) : await 不能当负责人(好.项目.ownerId);
     if (不行) return { ok: false as const, error: 不行 };
     // 负责人选了别人 = 指派，开了持有上限的要算；自己建给自己不拦（lib/project/db.ts 超上限）
@@ -340,11 +339,7 @@ export async function 建档向导(输入: 建档向导输入) {
       }
     }
 
-    // 同号协同已过、还没写库：负责人是自己（指定自己 / 暂不分配 / 个人自持 / 没选）且关了接收 = 拦；自动 / 公海捞取 / 指定时间是过渡建不拦
-    if (!(分配 && 过渡建(分配.i, 定时))) {
-      const 自建 = await 自建不接收问题(me.id, 好.项目.ownerId);
-      if (自建) return { ok: false as const, error: 自建 };
-    }
+    const 自建 = 分配 && 过渡建(分配.i, 定时) ? null : await 自建不接收问题(me.id, 好.项目.ownerId); if (自建) return { ok: false as const, error: 自建 };
     const 建了: Partial<建好的> = {};
     const 向导 = 向导接着建(me, 好, 建了, 清历史隐藏标记, 记重复标记, async (名, 原) => (await 新项目起点(名, { 原节点: 原 })).node);
     // 企业版客户状态跟着项目算（cust-status-auto-db.ts）：开关事务外读，建好项目后在同一笔事务里算
@@ -564,11 +559,7 @@ async function 只建客户写(me: Awaited<ReturnType<typeof requireUser>>, 输�
     }
   }
 
-  // 同号协同已过、还没写库：没选项目分配方式的（销售等）负责人是自己且关了接收 = 拦；选了的由 saveCustomer 的 认新客户分配 判（指定自己、暂不分配拦，自动分配不拦）
-  if (!客户.项目分配) {
-    const 自建 = await 自建不接收问题(me.id, String(客户.salesOwnerId || me.id));
-    if (自建) return { ok: false as const, error: 自建 };
-  }
+  const 自建 = 客户.项目分配 ? null : await 自建不接收问题(me.id, String(客户.salesOwnerId || me.id)); if (自建) return { ok: false as const, error: 自建 };
   const 建了: Partial<建好的客户> = {};
   const 建 = 只建客户接着建(me, 好, 建了, 清历史隐藏标记, 补潜客培育, 记重复标记);
   // 只写刚建的这个客户和它名下的东西，放开范围（同建档：负责人不是我时客户一建好在我这儿可能是只读的）
