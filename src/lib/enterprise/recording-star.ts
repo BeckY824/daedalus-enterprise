@@ -1,7 +1,7 @@
 /**
  * 录音加精（6.3 第三块，12-11；Even E-1201 第三条、E-1205 第一条、E-1207 口径）。
  * 对象：沟通记录上的通话录音附件（Attachment.followUpId，F-跟进-07），不转写。
- * 流程：所有人都能提名（要看得到那条录音）→ 待确认 → 确认人确认时写要点摘要成一条话术（挂场景、定业务线）→ 进话术库（EntScript，来源 = 录音）。
+ * 流程：除只读管理员、财务外的人都能提名（销售教练是只读角色但放行；要看得到那条录音）→ 待确认 → 确认人确认时写要点摘要成一条话术（挂场景、定业务线）→ 进话术库（EntScript，来源 = 录音）。
  *
  * 口径集中在这个文件：
  *  - 确认人 = 设置里多选的类别（销售管理、总管理、销售教练、系统管理员）AND 这个人「带」这条录音的负责人（判定只在 我的确认角色 一个函数里，Even E-1210）：
@@ -23,7 +23,7 @@ import { 是音频 } from "@/lib/attachment-rules";
 import { 直属上级of, 虚线上级of, type 组织 } from "./org-core";
 import { 加精写 } from "@/lib/team-scope";
 import { 教练范围人们 } from "./coach-scope";
-import { 有业务角色, 是系统管理员, 能改后台设置, 只读角色, 是教练, type 谁 } from "./permissions";
+import { 有业务角色, 是系统管理员, 能改后台设置, 只读角色, 是教练, 只读角色话, type 谁 } from "./permissions";
 import { 条线范围of } from "./line-viewer";
 import { 通知文字打码, 文件名打码 } from "./notice-mask";
 import { 新建话术, 业务线们 } from "./script-lib";
@@ -151,7 +151,7 @@ async function 话术已删(s: { status: string; scriptId: string | null }): Pro
   return !t || !!t.deletedAt;
 }
 
-/** 提名按钮只给能写的人：只读管理员（含只读的财务）不摆；销售教练照旧能提名（口径：所有人都能提名，教练是只读角色但提名放行） */
+/** 提名按钮只给能写的人：只读管理员（含只读的财务）不摆；销售教练照旧能提名（教练是只读角色但提名放行）；提名 / 撤销的写动作也先过这一关 */
 function 摆提名(me: 谁, org: 组织 | null): boolean {
   return !只读角色(me, org) || 是教练(me, org);
 }
@@ -174,6 +174,8 @@ export async function 读按钮状态(me: 谁, org: 组织 | null, attachmentId:
 
 export async function 提名(me: 人, org: 组织 | null, attachmentId: string, 理由: string, 可见: 可见判): Promise<结果<{ id: string }>> {
   if (!org) return { ok: false, error: "没有企业版组织" };
+  // 提名的写包了 加精写（销售教练是只读角色，不包会被只读拦拒）：包了以后写拦不再兜底，只读管理员 / 财务要在这里先拒掉
+  if (!摆提名(me, org)) return { ok: false, error: 只读角色话 };
   const a = await 读录音(attachmentId);
   if (!a) return { ok: false, error: "只能提名沟通记录上的录音" };
   if (!(await 可见(attachmentId))) return { ok: false, error: "你看不到这条录音" };
@@ -188,22 +190,27 @@ export async function 提名(me: 人, org: 组织 | null, attachmentId: string, 
   try {
     if (有 && 重提自) {
       // 撤销过 / 话术被删的：同一行回到待确认、旧票清掉，同一事务（改状态成功才清票，清票失败状态跟着回滚）
-      const 抢 = await prisma.$transaction(async (tx) => {
-        const n = await tx.entRecordingStar.updateMany({ where: { id: 有.id, status: 重提自 }, data: { status: "待确认", nominatorId: me.id, note: 说 || null, decidedById: null, decidedAt: null, rejectNote: null, scriptId: null } });
+      const 抢 = await 加精写(() => prisma.$transaction(async (tx) => {
+        // where 带 scriptId：只重提「我读到的那一版」，读完到更新之间别人动了（重提又确认出新话术）就不成
+        const n = await tx.entRecordingStar.updateMany({ where: { id: 有.id, status: 重提自, scriptId: 有.scriptId }, data: { status: "待确认", nominatorId: me.id, note: 说 || null, decidedById: null, decidedAt: null, rejectNote: null, scriptId: null } });
         if (n.count !== 1) return false;
         await tx.entRecordingStarVote.deleteMany({ where: { starId: 有.id } });
         return true;
-      });
+      }));
       if (!抢) return { ok: false, error: "这条录音刚被别人提名了，刷新看看" };
       id = 有.id;
     } else {
-      id = (await prisma.entRecordingStar.create({ data: { attachmentId, followUpId: a.followUpId, nominatorId: me.id, note: 说 || null } })).id;
+      id = (await 加精写(() => prisma.entRecordingStar.create({ data: { attachmentId, followUpId: a.followUpId, nominatorId: me.id, note: 说 || null } }))).id;
     }
   } catch (e) {
     if ((e as { code?: string })?.code === "P2002") return { ok: false, error: "这条录音刚被别人提名了，刷新看看" };
     throw e;
   }
-  await recordAudit({ user: me, action: "create", entity: "EntRecordingStar", entityId: id, summary: `提名录音「${文件名打码(a.name)}」加精`, detail: { 附件: attachmentId } });
+  await recordAudit({
+    user: me, action: "create", entity: "EntRecordingStar", entityId: id, summary: `提名录音「${文件名打码(a.name)}」加精`,
+    // 重提时带上原来那一版：原话术 id、原确认人（话术被删 / 提名撤销前是谁确认的），事后能对上
+    detail: 有 && 重提自 ? { 附件: attachmentId, 重提自, 原话术: 有.scriptId, 原确认人: 有.decidedById } : { 附件: attachmentId },
+  });
   return { ok: true, id };
 }
 
@@ -211,7 +218,9 @@ export async function 撤销提名(me: 人, org: 组织 | null, starId: string):
   const s = await prisma.entRecordingStar.findUnique({ where: { id: starId } });
   if (!s) return { ok: false, error: "这条提名已经不在了，刷新看看" };
   if (!(s.nominatorId === me.id || 是系统管理员(me, org))) return { ok: false, error: "只有提名人或系统管理员能撤销" };
-  const n = await prisma.entRecordingStar.updateMany({ where: { id: s.id, status: "待确认" }, data: { status: "撤销" } });
+  // 写包了 加精写：只读管理员 / 财务（老数据里他是提名人也一样）先在这里拒；销售教练撤自己的提名放行
+  if (!摆提名(me, org)) return { ok: false, error: 只读角色话 };
+  const n = await 加精写(() => prisma.entRecordingStar.updateMany({ where: { id: s.id, status: "待确认" }, data: { status: "撤销" } }));
   if (n.count !== 1) return { ok: false, error: "这条提名已经处理过了，刷新看看" };
   await recordAudit({ user: me, action: "update", entity: "EntRecordingStar", entityId: s.id, summary: "撤销录音加精提名" });
   return { ok: true };
@@ -289,10 +298,10 @@ export type 待确认行 = {
   能撤销: boolean;
 };
 
-/** 待确认页签：我提名的 + 我是确认人的，并且看得到那条录音（看不到的不列）；最近的在前，最多 100 条 */
+/** 待确认页签：我提名的 + 我是确认人的，并且看得到那条录音（看不到的不列）；最近的在前（按这一次提名的时间：待确认的行只有提名 / 重提会动它，重提后 updatedAt 就是重提的时刻，不用第一次建行的 createdAt），最多 100 条 */
 export async function 查待确认(me: 谁, org: 组织 | null, 可见: 可见判): Promise<待确认行[]> {
   if (!org) return [];
-  const 全 = await prisma.entRecordingStar.findMany({ where: { status: "待确认" }, orderBy: { createdAt: "desc" }, take: 300 });
+  const 全 = await prisma.entRecordingStar.findMany({ where: { status: "待确认" }, orderBy: { updatedAt: "desc" }, take: 300 });
   const 出: 待确认行[] = [];
   for (const s of 全) {
     if (出.length >= 100) break;
@@ -303,7 +312,7 @@ export async function 查待确认(me: 谁, org: 组织 | null, 可见: 可见�
     const f = await prisma.followUp.findFirst({ where: { id: s.followUpId }, select: { customerId: true } });
     const c = f?.customerId ? await prisma.customer.findUnique({ where: { id: f.customerId }, select: { name: true } }) : null;
     const u = await prisma.user.findUnique({ where: { id: s.nominatorId }, select: { name: true } });
-    出.push({ id: s.id, attachmentId: s.attachmentId, 录音名: 文件名打码(a?.name ?? "录音"), 提名人: u?.name ?? "—", 理由: s.note, 提名于: s.createdAt.toISOString(), 客户: c?.name ?? "—", 默认业务线: await 默认业务线(s.followUpId), 进度: 进, 能撤销: s.nominatorId === me.id || 是系统管理员(me, org) });
+    出.push({ id: s.id, attachmentId: s.attachmentId, 录音名: 文件名打码(a?.name ?? "录音"), 提名人: u?.name ?? "—", 理由: s.note, 提名于: s.updatedAt.toISOString(), 客户: c?.name ?? "—", 默认业务线: await 默认业务线(s.followUpId), 进度: 进, 能撤销: s.nominatorId === me.id || 是系统管理员(me, org) });
   }
   return 出;
 }

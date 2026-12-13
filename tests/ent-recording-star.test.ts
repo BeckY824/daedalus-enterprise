@@ -59,7 +59,7 @@ afterEach(() => {
 const 星 = () => raw.entRecordingStar.findUnique({ where: { attachmentId: 录音 } });
 
 describe("提名", () => {
-  it("所有人都能提名（销售、教练、管理员、别的同事），理由里的号码打码；同一录音不能重复提名", async () => {
+  it("除只读管理员、财务外都能提名（销售、教练、别的同事），理由里的号码打码；同一录音不能重复提名", async () => {
     const org = await 组织();
     const r1 = await 提名(人们.coach, org, 录音, "讲得好 13812345678", 可见);
     expect(r1.ok).toBe(true);
