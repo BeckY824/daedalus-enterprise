@@ -9,6 +9,6 @@ import { createContext, useContext } from "react";
  */
 const Ctx = createContext<string | null>(null);
 export const 条线范围Provider = Ctx.Provider;
-export function use条线范围(): string | null {
+export function useLineScope(): string | null {
   return useContext(Ctx);
 }
