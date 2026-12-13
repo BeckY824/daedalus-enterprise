@@ -196,14 +196,12 @@ function main(argv, env, 现在 = () => Date.now()) {
       for (const m of 子) 加(m.value);
       return s;
     };
-    /* 疑似微信号的整串（字母 + 号）在这位客户名下存过没有：联系人微信、联系方式子表（任何种类）、档案微信（比较时去掉空格横杠、不分大小写） */
+    /* 疑似微信号的整串（字母 + 号）在这位客户名下存过没有：联系人微信 / 电话格、联系方式子表（任何种类）；审稿口径只看联系人和联系方式，档案微信不算（比较时去掉空格横杠、不分大小写） */
     const 整串存过 = (客户, 联系, 串) => {
       const 规 = (v) => String(v ?? "").toLowerCase().replace(/[^a-z0-9]/g, "");
       if (联系.some((c) => 规(c.wechat) === 串 || 规(c.phone) === 串)) return true;
       const ids = JSON.stringify(联系.map((c) => c.id));
-      if (d.prepare("select value from ContactMethod where (customerId=? and contactId is null) or customerId=? or contactId in (select value from json_each(?))").all(客户, 客户, ids).some((m) => 规(m.value) === 串)) return true;
-      const e = d.prepare("select wechat from CustomerExtra where customerId=?").get(客户);
-      return !!e && 规(e.wechat) === 串;
+      return d.prepare("select value from ContactMethod where (customerId=? and contactId is null) or customerId=? or contactId in (select value from json_each(?))").all(客户, 客户, ids).some((m) => 规(m.value) === 串);
     };
     const 键SQL = (列) => `replace(replace(replace(replace(replace(replace(${列},' ',''),'-',''),'+',''),'(',''),')',''),'.','')`;
     /* 和应用查重同口径（contact-dedupe.ts 全公司查号 + 跨类查）：别的客户（含回收站里的客户 / 联系人）任何一处带这个号都算撞 */
