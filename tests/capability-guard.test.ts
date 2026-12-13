@@ -17,7 +17,7 @@ const 根 = path.resolve(__dirname, "..");
 //  - src/app/api/ai/stream/route.ts 1 处：名片识别免计量的前置判断，挂在计量模式内，沿用同文件另一处同写法。
 // 5.1 直写审后（总控定）：回调落表恢复 ent/main 原条件 企业版() && !multiTenant()（开关全关须与 main 一致），feishu-inbound 开关只管直写与 /feishu-inbox 入口，故基线回到 1091。
 // 本列（12-09）history-why-actions.ts 再 +1，故基线 1092。
-const 基线 = 1093; // TMP-small4 仅为让 mini 跑用例，交回前还原
+const 基线 = 1092;
 const 定义文件 = new Set(["src/lib/enterprise/switch.ts", "src/lib/capability.ts"]);
 
 function 源文件(目录: string): string[] {
