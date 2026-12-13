@@ -44,6 +44,8 @@ export type 三选一卡 = {
   天: number; 已顺延: number;
   /** 还能不能点「继续跟」：用满 3 次后只剩结束 / 放回 */
   能继续跟: boolean;
+  /** 继续跟还剩几次（卡上显示；客户端组件不直接引本文件的常量，免得把服务端代码打进浏览器包） */
+  还剩: number;
   /** 用满 3 次：同时抄条线总管理（E-989 二） */
   抄总管理: boolean;
   /** 负责人本人才能点；上级 / 别人只读 */
@@ -71,7 +73,7 @@ export async function 读三选一卡(projectId: string, 我: string, 现在: Da
   if (天 === undefined) return null;
   const n = await 读顺延次数(p.id, 天, 现在);
   if (n > 顺延上限 || 天 < 三选一天(冷档(await 生效组织规则()), n)) return null;
-  return { 天, 已顺延: n, 能继续跟: 能再顺延(n), 抄总管理: !能再顺延(n), 能选: p.ownerId === 我 };
+  return { 天, 已顺延: n, 能继续跟: 能再顺延(n), 还剩: Math.max(0, 顺延上限 - n), 抄总管理: !能再顺延(n), 能选: p.ownerId === 我 };
 }
 
 export type 继续跟结果 = { ok: true; 已顺延: number } | { ok: false; error: string };

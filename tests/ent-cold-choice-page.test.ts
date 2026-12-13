@@ -219,7 +219,7 @@ describe("三个动作", () => {
 
 describe("项目页卡（ColdChoiceCard）源码与样式", () => {
   const 卡源 = readFileSync("src/app/(app)/projects/ColdChoiceCard.tsx", "utf8");
-  const css = readFileSync("src/app/globals.css", "utf8");
+  const css = readFileSync("src/app/(app)/customers/[id]/detail-1210.css", "utf8");
 
   it("三个按钮、结束要原因、继续跟显示还剩几次，文案不写死天数", () => {
     for (const 字 of ["结束项目", "放回公海", "继续跟"]) expect(卡源).toContain(字);
@@ -230,6 +230,6 @@ describe("项目页卡（ColdChoiceCard）源码与样式", () => {
 
   it("组件里不直接 import CSS；手机宽（max 767）按钮和原因框竖排", () => {
     expect(卡源).not.toMatch(/import\s+["'][^"']+\.css["']/);
-    expect(css).toMatch(/@media \(max-width: 767px\)[^{]*\{[^}]*\.cd-cold-choice/s);
+    expect(css).toMatch(/@media \(max-width: 767px\)[^{]*\{[^}]*\.cd-cold-choice/);
   });
 });

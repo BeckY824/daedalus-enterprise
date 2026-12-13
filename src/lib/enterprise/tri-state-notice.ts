@@ -38,7 +38,7 @@ import { 企业版 } from "./switch";
 import { 公海规则 } from "./pool-rules";
 import { 原负责人冷却天数 } from "./pool-cooldown";
 import { 隔几天 } from "./pending-claim-remind-core";
-import { 冷项目分档, 冷项目行文字, 冷项目行排序, type 冷项目收件, type 冷项目行 } from "./cold-project-remind";
+import { 冷项目分档, 冷项目行文字, 冷项目行排序, 三选一行文字, 选择结果文字, type 冷项目收件, type 冷项目行 } from "./cold-project-remind";
 import { getBusiness } from "@/lib/business";
 
 export const 三态提醒时刻 = { 时: 8, 分: 0 } as const;
@@ -81,11 +81,16 @@ export function 汇总文字(条们: readonly 条[], org名: (id: string) => str
   for (const x of 条们) 数.set(x.事由, (数.get(x.事由) ?? 0) + 1);
   const 冷数 = (行们: readonly 冷项目行[]) => 行们.reduce((a, x) => a + x.数, 0);
   const 冷负 = 冷?.收.负责 ?? [], 冷代 = 冷?.收.代收 ?? [], 冷上 = 冷?.收.上级 ?? [], 冷总 = 冷?.收.总管 ?? [];
-  const title = `客户三态提醒：${[...类顺序.filter((k) => 数.get(k)).map((k) => `${数.get(k)} 家${类叫法[k]}`), ...(冷负.length ? [`${冷数(冷负)} 个冷项目没动静`] : []), ...(冷代.length ? [`${冷数(冷代)} 个冷项目没动静（负责人已停用）`] : []), ...(冷上.length ? [`${冷数(冷上)} 个冷项目久没动静（抄送你）`] : []), ...(冷总.length ? [`${冷数(冷总)} 个冷项目需裁决`] : [])].join("、")}`;
+  // 冷项目三选一（1213A-cold180，开关开着才有）：待选给负责人、用满抄条线总管理、选择结果给直属上级
+  const 待选 = 冷?.收.待选 ?? [], 用满 = 冷?.收.用满 ?? [], 结果 = 冷?.收.结果 ?? [];
+  const title = `客户三态提醒：${[...类顺序.filter((k) => 数.get(k)).map((k) => `${数.get(k)} 家${类叫法[k]}`), ...(冷负.length ? [`${冷数(冷负)} 个冷项目没动静`] : []), ...(冷代.length ? [`${冷数(冷代)} 个冷项目没动静（负责人已停用）`] : []), ...(冷上.length ? [`${冷数(冷上)} 个冷项目久没动静（抄送你）`] : []), ...(冷总.length ? [`${冷数(冷总)} 个冷项目需裁决`] : []), ...(待选.length ? [`${冷数(待选)} 个冷项目等你选`] : []), ...(用满.length ? [`${冷数(用满)} 个冷项目继续跟已用完（抄送你）`] : []), ...(结果.length ? [`${结果.reduce((a, x) => a + x.数, 0)} 条冷项目选择结果`] : [])].join("、")}`;
   const 排 = [...条们].sort((a, b) => 类顺序.indexOf(a.事由) - 类顺序.indexOf(b.事由));
   const 行 = 排.slice(0, 30).map((x) => `「${x.名}」${类叫法[x.事由]}${x.第几次 ? `（第 ${x.第几次} 次提醒）` : ""}，负责人 ${org名(x.负责人)}${x.历史不算 ? `。${历史不算话(x.历史不算, 收件人 === undefined || x.负责人 === 收件人)}` : ""}`);
   if (排.length > 30) 行.push(`……另有 ${排.length - 30} 家，到客户列表按状态筛`);
   if (冷) {
+    const 选行 = [...用满.map((x) => 三选一行文字(x, "用满", org名)), ...待选.map((x) => 三选一行文字(x, "待选", org名)), ...结果.map((x) => 选择结果文字(x, org名))];
+    行.push(...选行.slice(0, 30));
+    if (选行.length > 30) 行.push(`……另有 ${选行.length - 30} 行冷项目三选一，到「冷项目」页看`);
     const 冷行 = 冷项目行排序([...冷总.map((x) => ({ 行: x, 档: "总管" as const })), ...冷上.map((x) => ({ 行: x, 档: "上级" as const })), ...冷代.map((x) => ({ 行: x, 档: "代收" as const })), ...冷负.map((x) => ({ 行: x, 档: "负责" as const }))]).map((x) => 冷项目行文字(x.行, x.档, org名));
     行.push(...冷行.slice(0, 30));
     if (冷行.length > 30) 行.push(`……另有 ${冷行.length - 30} 行冷项目，到客户详情的项目页签看`);
@@ -189,11 +194,14 @@ async function 发三态提醒(规则: Awaited<ReturnType<typeof 生效组织规
   const 冷天数 = 规则.三态.冷项目 ?? 默认三态规则.冷项目;
   for (const u of 冷.keys()) if (!给.has(u)) 给.set(u, []);
   const key = `tri-daily:${今天}`;
-  const 名 = 给.size ? await 人名([...new Set([...给.values()].flat().map((x) => x.负责人)), ...[...冷.values()].flatMap((c) => [...c.代收, ...c.上级, ...c.总管].map((x) => x.负责人))]) : new Map<string, string>();
+  const 名 = 给.size ? await 人名([...new Set([...给.values()].flat().map((x) => x.负责人)), ...[...冷.values()].flatMap((c) => [...c.代收, ...c.上级, ...c.总管, ...(c.用满 ?? []), ...(c.结果 ?? [])].map((x) => x.负责人))]) : new Map<string, string>();
   let 记了 = 0;
   for (const [u, 条们] of 给) {
     const { title, body } = 汇总文字(条们, (id) => 名.get(id) ?? "（已停用）", u, 冷.has(u) ? { 收: 冷.get(u)!, 天数: 冷天数 } : undefined);
-    await 记或发([u], 每日种(title, body), "", { kind: "三态", title, body, link: "/customers", key });
+    // 有三选一的行（待选 / 用满 / 结果）且没有别的三态条：点进来直达冷项目列表（E-990 三）；别的情况照旧去客户列表
+    const 冷收 = 冷.get(u);
+    const 去冷表 = !条们.length && !!(冷收?.待选?.length || 冷收?.用满?.length || 冷收?.结果?.length);
+    await 记或发([u], 每日种(title, body, 去冷表 ? 冷项目页 : "/customers"), "", { kind: "三态", title, body, link: 去冷表 ? 冷项目页 : "/customers", key });
     if (!(await prisma.entNotice.findFirst({ where: { userId: u, dedupeKey: key }, select: { id: true } }))) continue; // 没记上：这些客户今天不算提醒过
     for (const x of 条们) {
       const 记 = 要记.get(x.客户);
@@ -218,7 +226,9 @@ const 三态称 = "三态通知";
 const 三态类名: Record<string, string> = { 每日: "三态每日汇总", 本人: "客户已回公海", 代收: "停用账号客户已回公海", 上级: "下属客户已回公海", 挂起: "交接挂起超期" };
 const 三态种 = (种: string, 文: 汇总种["文"]): 汇总种 => ({ 种, 类名: 三态类名[种] ?? 种, kind: "三态", 称: 三态称, 文 });
 /** 每日汇总：正文按人逐家列，已经成文，不按条数再合成 */
-const 每日种 = (标题: string, 正文: string): 汇总种 => 三态种("每日", () => ({ 标题, 正文, 链接: "/customers" }));
+const 每日种 = (标题: string, 正文: string, 链接 = "/customers"): 汇总种 => 三态种("每日", () => ({ 标题, 正文, 链接 }));
+/** 冷项目三选一列表页（1213A-cold180） */
+const 冷项目页 = "/projects/cold";
 
 const 回公海文: Record<string, 汇总种["文"]> = {
   本人: (条们, 数) => ({ 标题: `${数} 位客户阶段期满没人处理，已回客户公海`, 正文: ["你名下这几位客户即将回收阶段期满没人处理，已回客户公海：", ...列项(条们)].join("\n"), 链接: "/pool" }),
