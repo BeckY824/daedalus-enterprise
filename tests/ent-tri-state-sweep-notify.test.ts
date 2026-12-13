@@ -30,7 +30,7 @@ import { 默认组织规则, 默认三态规则 } from "@/lib/project/org-rules"
 import { setSetting, getSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 加天 } from "@/lib/enterprise/tri-state";
 import { 读组织 } from "@/lib/enterprise/org";
-import { 已回公海通知 } from "@/lib/enterprise/tri-state-notice";
+import { 已回公海通知, 回避说明 } from "@/lib/enterprise/tri-state-notice";
 
 const 起 = "2026-11-01";
 const 第 = (n: number) => new Date(`${加天(起, n)}T00:10:00+08:00`);
@@ -125,7 +125,9 @@ describe("站内按人合成（阶段 3）", () => {
     const 回 = await 记(人[0]);
     expect(回).toHaveLength(1);
     expect(回[0].title).toBe("今天 5 位客户即将回收阶段期满没人处理，已回客户公海");
-    expect(回[0].body.split("\n")).toHaveLength(5);
+    // 逐家 5 行 + 最后一行是原负责人本人才有的回避说明（1213A 小改 3）
+    expect(回[0].body.split("\n")).toHaveLength(6);
+    expect(回[0].body.split("\n").at(-1)).toBe(回避说明(5));
     expect(回[0].link).toBe("/pool");
     // 同一批重发不重复
     await 已回公海通知(ids.map((id) => 一位(id, 人[0])), org, "2026-11-01");
@@ -148,7 +150,7 @@ describe("站内按人合成（阶段 3）", () => {
     await 已回公海通知(Array.from({ length: 35 }, (_, i) => 一位(`d-${i}-xxxx`, 人[0])), org, "2026-11-01");
     const [n] = await 记(人[0]);
     expect(n.title).toContain("今天 35 位");
-    expect(n.body.split("\n")).toHaveLength(31);
+    expect(n.body.split("\n")).toHaveLength(32); // 30 家 + 另有 5 家 + 回避说明
     expect(n.body).toContain("另有 5 家");
   });
 
@@ -215,7 +217,8 @@ describe("已回公海正文字数与补发标题", () => {
     await 已回公海通知(Array.from({ length: 30 }, (_, i) => 一位(`z-${i}-xxxx`, `${长}${i}`)).map((x) => ({ ...x, 原负责人: 人[0] })), org, "2026-11-01");
     const [n] = await prisma.entNotice.findMany({ where: { userId: 人[0], dedupeKey: { startsWith: "tri-pooled:" } } });
     expect(n.body.length).toBeLessThanOrEqual(2000);
-    expect(n.body.split("\n").at(-1)).toMatch(/^……另有 \d+ 家/);
+    expect(n.body.split("\n").at(-1)).toBe(回避说明(30));
+    expect(n.body.split("\n").at(-2)).toMatch(/^……另有 \d+ 家/);
   });
 
   it("补发的标题带日期、不写「今天」", async () => {

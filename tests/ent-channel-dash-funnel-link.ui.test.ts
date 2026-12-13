@@ -17,7 +17,7 @@ beforeAll(async () => {
     import React from 'react';import {createRoot} from 'react-dom/client';import {App,ConfigProvider} from 'antd';import zhCN from 'antd/locale/zh_CN';
     import ChannelDash from '@/app/(app)/channels/ChannelDash';
     const 空={线索:0,已判定:0,有效:0,商机:0,订单:0,成交:[],投入:[],起线索:0,起有效:0,起转商机:0};
-    const 实={...空,线索:10,已判定:5,有效:3,商机:4,订单:2,起线索:10,起有效:3,起转商机:4};
+    const 实={...空,线索:10,已判定:5,有效:3,商机:4,订单:2,起线索:10,起有效:3,起转商机:4,...(window.__roster?{名单:{列表:window.__roster==='all'?10:4,公海:0,商机公海:0,订单公海:0}}:{})};
     const 渠道们=(window.__n===1?['c0']:['c0','c1','c2']).map((id)=>({id,name:'渠道'+id,attr:null,channelOwnerName:'—',投入数:1}));
     const 份=Object.fromEntries(渠道们.map((c)=>[c.id,实]));
     const 底数={本月:份,本季:份,全部:份};
@@ -29,12 +29,12 @@ beforeAll(async () => {
 }, 120_000);
 afterAll(async () => { await browser?.close(); });
 
-async function open(width: number, n = 3) {
+async function open(width: number, n = 3, roster = "") {
   const page = await browser.newPage({ viewport: { width, height: 900 } }); page.setDefaultTimeout(5000);
   const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
   await page.route("http://dash.test/**", r => r.fulfill({ contentType: "text/html", body: `<meta charset='utf-8'><div id='root' style='width:${width - 268}px;padding:0 24px;margin-left:220px'></div>` }));
   await page.goto("http://dash.test"); await page.addStyleTag({ content: 读全局样式() });
-  await page.evaluate((x) => { (window as unknown as { __n: number }).__n = x; }, n);
+  await page.evaluate(([x, r]) => { Object.assign(window, { __n: x, __roster: r }); }, [n, roster] as [number, string]);
   await page.addScriptTag({ content: bundle });
   await page.locator(".chan-dash-fun").waitFor();
   return { page, errors };
@@ -91,4 +91,26 @@ it("切到本月：总线索带创建时间段；只剩一个渠道走 channelId
     expect(await 链.count()).toBe(1);
     expect(errors).toEqual([]);
   } finally { await page.close(); }
+});
+
+/* 1213A UI-01 / 2-一-2a：漏斗「总线索」的数字本身可点——点进名单的行数 = 这个数才摆链接；对不上（含公海 / 只能数到的）数字不摆，沿用旁边名字那条链 */
+it("名单行数 = 总线索：数字是链接，和名字同一个去处；对不上就不是链接；商机 / 订单数字永远不是链接", async () => {
+  const 全 = await open(1366, 3, "all");
+  try {
+    const li = 全.page.locator(".chan-dash-fun li").nth(0);
+    const 数链 = li.locator(".chan-dash-fun-val a");
+    expect(await 数链.count()).toBe(1);
+    expect(await 数链.innerText()).toBe("30");
+    expect(await 数链.getAttribute("href")).toBe(await li.locator("a.chan-dash-fun-name").getAttribute("href"));
+    expect(await 数链.evaluate((e) => getComputedStyle(e).cursor)).toBe("pointer");
+    for (const i of [1, 2]) expect(await 全.page.locator(".chan-dash-fun li").nth(i).locator(".chan-dash-fun-val a").count()).toBe(0);
+    expect(全.errors).toEqual([]);
+  } finally { await 全.page.close(); }
+  const 缺 = await open(1366, 3, "part");
+  try {
+    expect(await 缺.page.locator(".chan-dash-fun li").nth(0).locator(".chan-dash-fun-val a").count()).toBe(0);
+    expect(await 缺.page.locator(".chan-dash-fun li").nth(0).locator("a.chan-dash-fun-name").count()).toBe(1);
+  } finally { await 缺.page.close(); }
+  const 无 = await open(1366, 3);
+  try { expect(await 无.page.locator(".chan-dash-fun li").nth(0).locator(".chan-dash-fun-val a").count()).toBe(0); } finally { await 无.page.close(); }
 });

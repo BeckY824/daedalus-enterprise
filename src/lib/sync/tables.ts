@@ -108,6 +108,8 @@ export const 不同步表 = [
   "EntScript", "EntScriptScene", "EntRecordingStar", "EntRecordingStarVote",
   // 能力打分存分（2026-12-13，迁移 20261213100000）：同上，企业版一台服务器上的网页
   "EntSkillScore",
+  // 共享确认（1213A-H10，迁移 20261213230000）：同上，企业版一台服务器上的网页
+  "EntShareConfirm",
   // 企业版客户三态：客户钟、状态留痕、冷项目（2026-11-11，migrations/121–123）：同上
   "EntCustomerClock", "EntCustomerStateLog", "EntProjectCold",
   // E-1021 起算往后挪小表（迁移 E-1021）：同上，企业版一台服务器上的写入脚本落的，不走团队同步
@@ -256,6 +258,8 @@ export const 指向人的列: [string, string][] = [
   // 能力打分（2026-12-13）：被评人、打分人，不建外键
   ["EntSkillScore", "subjectId"],
   ["EntSkillScore", "raterId"],
+  ["EntShareConfirm", "creatorId"],
+  ["EntShareConfirm", "decidedById"],
   // 企业版客户三态状态留痕（2026-11-11）：谁改的；撤销转让 / 待交接那几行的从谁、到谁（迁移 128 / 129）。都不建外键
   ["EntCustomerStateLog", "userId"],
   ["EntCustomerStateLog", "fromOwnerId"],

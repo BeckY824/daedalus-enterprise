@@ -213,6 +213,9 @@ export default function ChannelDash({
   const 只计数话 = 总线索只计数话(总线索只计数(k.线索, 列表数, 公海数));
   const 加说 = (t: string) => (只计数话 ? `${t}；${只计数话}` : t);
   const 总线索链 = 链("", 加说(公海数 > 0 ? `点开去项目列表（${数(列表数)} 条，看得到的非公海项目）；另 ${数(公海数)} 条在公海，${公海href ? `点右边「另 ${数(公海数)} 条在公海」去公海页看` : "这批渠道太多，先在上面筛窄再去公海页看"}` : "点开去项目列表，看这批渠道、这段时间新建的项目（在公海的在公海页）"));
+  // 数字本身可点（1213A UI-01 / 2-一-2a）：只有「点进去的名单行数 = 这个数」才摆链接——全在项目列表（列表数 = 总线索），或全在公海（公海数 = 总线索、去公海页）；
+  // 含公海 / 只能数到的对不上，数字不摆链接（名字那条链和「另 M 条在公海」照旧）。可见范围仍由项目列表 / 公海页自己收，这里不放宽
+  const 总数可点 = k.线索 > 0 && (列表数 === 0 ? 公海数 === k.线索 : 列表数 === k.线索 && 公海数 === 0);
   const 漏斗 = [
     { 名: "总线索", 值: 数(k.线索), 宽: 漏斗宽(k.线索), 旁: null as string | null, 说: null as string | null, 比: null as number | null, ...总线索链, ...(公海href && 列表数 === 0 ? { href: 公海href, 链说: 加说(`这批渠道的 ${数(公海数)} 条都在公海，直接去公海页看`) } : {}) },
     { 名: "商机", 值: 数(k.商机), 宽: 漏斗宽(k.商机), 旁: 差(k.转商机.比例), 说: `按 ${转商机分母} 算，只看从线索起步的（导入时就是商机、订单的不算）`, 比: k.转商机.比例, ...只看数 },
@@ -330,7 +333,11 @@ export default function ChannelDash({
                   <span className={`chan-dash-fun-bar chan-fun-l${i} ${x.宽}`} style={x.宽 === "chan-w0" ? 零宽 : undefined} />
                 </span>
                 <span className="chan-dash-fun-val">
-                  <b>{x.值}</b>
+                  {x.名 === "总线索" && 总数可点 && x.href ? (
+                    <Link href={x.href} className="chan-dash-fun-link" aria-label={`总线索 ${x.值} 条，点开看名单`}><b>{x.值}</b><LinkPending /></Link>
+                  ) : (
+                    <b>{x.值}</b>
+                  )}
                   {!x.href && (
                     <Tooltip trigger={["hover", "focus"]} title={x.链说}><span className="chan-dash-q" tabIndex={0} aria-label={`${x.名}为什么不能点开`}>?</span></Tooltip>
                   )}
