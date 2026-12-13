@@ -15,13 +15,14 @@ import type { 授权, 授权状态 } from "@/lib/license";
 import { beijingWallClock } from "@/lib/business-clock";
 
 const mocks = vi.hoisted(() => ({
-  回: null as unknown, 抛: false, 提示们: [] as string[], 授权: { 状态: "缺失" } as unknown, 当前人: "",
+  回: null as unknown, 抛: false, 延迟: 0, 提示们: [] as string[], 授权: { 状态: "缺失" } as unknown, 当前人: "",
 }));
 vi.mock("@/lib/llm", () => ({
   llmEnabled: async () => true,
   chatJSON: async (prompt: string) => {
     mocks.提示们.push(prompt);
     const c = 当前计量(); if (c) c.token += 2500; // 计量模式下模拟模型回包带的用量：2500 token = 3 点
+    if (mocks.延迟 > 0) await new Promise((r) => setTimeout(r, mocks.延迟));
     if (mocks.抛) throw new Error("模型挂了");
     return mocks.回;
   },
@@ -70,7 +71,7 @@ beforeEach(async () => {
   invalidateSettingsCache();
   忘掉企业版范围();
   清授权缓存();
-  mocks.抛 = false; mocks.提示们 = []; mocks.授权 = 开通不计量();
+  mocks.抛 = false; mocks.延迟 = 0; mocks.提示们 = []; mocks.授权 = 开通不计量();
   const 人 = async (e: string) => (await prisma.user.create({ data: { email: e, name: e, title: "", role: "SALES", password: "x" } })).id;
   甲 = await 人("l1l-jia"); 乙 = await 人("l1l-yi");
   await prisma.entMember.createMany({ data: [{ userId: 甲, bizRole: "sales" }, { userId: 乙, bizRole: "sales" }] });
@@ -86,6 +87,7 @@ beforeEach(async () => {
   mocks.回 = { 结论: "价格是主要阻力", 关键节点: [`${今.横} 进入明确需求，报价 1500000 元`], 卡点: ["客户嫌价格高"], 下次可以怎么做: ["带案例对比报价"], 依据记录ids: ["F1", "N1", "Z99"] };
 });
 afterEach(async () => {
+  await prisma.setting.deleteMany({ where: { key: { startsWith: "ai-card-" } } }); // 花钱闸的在途 / 每日次数记在 Setting 里，每条用例清空
   还原授权();
   还原开关();
   vi.useRealTimers();
@@ -593,5 +595,29 @@ describe("开通授权门（lib 函数与 server action 双重把关）", () => 
     vi.stubEnv("CRM_ENTERPRISE", "0");
     mocks.当前人 = 甲; mocks.授权 = 有效();
     expect((await 项目复盘卡Action(项目id)).ok).toBe(false);
+  });
+});
+
+describe("1213A 审后修：花钱闸、不复述钱数", () => {
+  it("提示词写明不要复述沟通里的钱数", async () => {
+    mocks.授权 = 开通不计量();
+    expect((await 生成项目复盘卡(项目id, 甲, new Date(基准))).ok).toBe(true);
+    expect(mocks.提示们[0]).toContain("不要复述沟通记录里出现的任何钱数");
+  });
+  it("同一人同项目同时点两次（双标签页）只调 1 次模型，另一个回「正在生成中」", async () => {
+    mocks.授权 = 开通不计量();
+    mocks.延迟 = 400; // 闸在调模型之前才占：第一笔占着期间第二笔到闸，模型要有一段时间才回
+    const rs = await Promise.all([生成项目复盘卡(项目id, 甲, new Date(基准)), 生成项目复盘卡(项目id, 甲, new Date(基准))]);
+    expect(mocks.提示们).toHaveLength(1);
+    expect(rs.filter((r) => r.ok)).toHaveLength(1);
+    const 另 = rs.find((r) => !r.ok);
+    expect(另 && !另.ok && 另.error).toContain("正在生成中");
+  });
+  it("每人每日 20 次（非计量也生效）：第 21 次拒「今天的次数用完了，明天再试」；次日重新计", async () => {
+    mocks.授权 = 开通不计量();
+    for (let i = 0; i < 20; i++) expect((await 生成项目复盘卡(项目id, 甲, new Date(基准))).ok).toBe(true);
+    expect(await 生成项目复盘卡(项目id, 甲, new Date(基准))).toEqual({ ok: false, error: "今天的次数用完了，明天再试" });
+    expect(mocks.提示们).toHaveLength(20);
+    expect((await 生成项目复盘卡(项目id, 甲, new Date(基准 + 86400e3))).ok).toBe(true);
   });
 });

@@ -40,6 +40,20 @@
   --mod-line: var(--line-soft);
   --shadow-pop: 0 0 0 1px var(--line), 0 8px 24px rgba(0, 0, 0, 0.5);
   --page-pattern: none;
+  /* UI-01：底盘 token 的深色值 + 三处穿帮（1-五）。漏斗柱条 #26324d 与卡底 #181b21 几乎同色 → 提到 brand 混 50~72%；轨道抬到 --line；预警琥珀提亮；滚动条拇指 / 轨道专配 */
+  --soft-a: 0.34;
+  --shadow-soft: 0 1px 2px rgb(0 0 0 / 0.2), 0 4px 16px rgb(0 0 0 / var(--soft-a));
+  --ring-select: 0 0 0 2px var(--brand-line);
+  --funnel-l0-p: 72%;
+  --funnel-l1-p: 62%;
+  --funnel-l2-p: 52%;
+  --funnel-l3-p: 42%;
+  --funnel-bar-p: 55%;
+  --funnel-bar-line: var(--brand);
+  --funnel-track: var(--line);
+  --warn-mark: #fbbf24;
+  --scrollbar-thumb: #4a505b;
+  --scrollbar-track: var(--panel);
 }
 
 /* 明暗那一行「浅色」的小样：暗黑下也要画成浅的，值和 :root 那块一样（守卫比对） */

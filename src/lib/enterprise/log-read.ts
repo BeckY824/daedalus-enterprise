@@ -4,13 +4,21 @@ import type { 日志范围 } from "./log-scope";
 
 export const 日志取数上限 = 200;
 
-export async function 读操作日志(范围: 日志范围) {
+export async function 读操作日志(范围: 日志范围, 看的人?: string) {
   if (!范围) return [];
-  return prisma.auditLog.findMany({
+  const 行们 = await prisma.auditLog.findMany({
     where: 范围.全部 ? {} : { userId: { in: 范围.人们 } },
     orderBy: { at: "desc" },
     take: 日志取数上限,
   });
+  // 能力打分：上级给「我」打的分（含分数）不进我看到的日志，免得本人在交自评之前从日志里看到上级打没打、打了多少（E-1269）
+  return 看的人 ? 行们.filter((r) => !(r.entity === "EntSkillScore" && 是给我的上级分(r.detail, 看的人))) : 行们;
+}
+function 是给我的上级分(detail: string | null, 我: string): boolean {
+  try {
+    const d = JSON.parse(detail ?? "null") as { 被评人?: unknown; 方?: unknown } | null;
+    return d?.被评人 === 我 && d?.方 === "上级";
+  } catch { return false; }
 }
 
 export type 拦截记录行 = { id: string; at: string; 操作人: string; 项目: string; 节点: string; 拦法: string; 缺: string; 入口: string };

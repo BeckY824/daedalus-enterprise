@@ -7,7 +7,8 @@
 import { describe, it, expect, beforeEach, afterAll } from "vitest";
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
-import { 推导客户分配, 推导们, 最早有值的项目, 读并推导, 人工锁定 } from "@/lib/enterprise/assign-derive";
+import { 推导客户分配, 推导们, 最早有值的项目, 读并推导, 读锁定名表, 锁定名表认法, 锁定类, 锁定项id, 人工锁定, type 锁定名表 } from "@/lib/enterprise/assign-derive";
+import { 分配方式id } from "@/lib/enterprise/assign-use";
 
 const 起 = 1_000_000_000_000; // 固定基准毫秒，只比先后
 const 项 = (id: string, customerId: string, assignMode: string | null, 第几 = 0) => ({ id, customerId, assignMode, createdAt: 起 + 第几 * 1000 });
@@ -141,5 +142,87 @@ describe("和存量脚本的算法逐种组合一致", () => {
       比了++;
     }
     expect(比了).toBe(7 * 2 * 64 * 2);
+  });
+});
+
+
+/* ───────── 设置里把「公海捞取」「个人自持」改名后仍锁（1213A-assignstock） ───────── */
+describe("锁定名按字典现名 + 原名认", () => {
+  const 改名后: 锁定名表 = { 公海捞取: ["公海捞取", "展会项目"], 个人自持: ["个人自持", "自拓"] };
+  const 们 = [项("p1", "c", "自动分配")];
+
+  it("固定 id 和 assign-use 的分配方式id 同一个", () => {
+    expect(锁定项id).toEqual({ 公海捞取: 分配方式id.公海捞取, 个人自持: 分配方式id.个人自持 });
+  });
+
+  it("纯函数：给了名表，现名和原名都锁；不给名表只认原名（老调用不变）", () => {
+    for (const [现, 因] of [["展会项目", "公海捞取"], ["公海捞取", "公海捞取"], ["自拓", "个人自持"], [" 个人自持 ", "个人自持"]] as const) {
+      expect(推导客户分配({ id: "c", assignWay: 现 }, 们, 改名后), 现).toEqual({ 动作: "锁定", 原因: 因 });
+    }
+    expect(推导客户分配({ id: "c", assignWay: "展会项目" }, 们)).toEqual({ 动作: "改", 新: "自动分配", 旧: "展会项目" });
+    expect(锁定类("展会项目", 改名后)).toBe("公海捞取");
+    expect(锁定类("指定分配", 改名后)).toBeNull();
+    expect(锁定类(null, 改名后)).toBeNull();
+  });
+
+  it("推导们：统计里按类归（现名算进公海捞取 / 个人自持）", () => {
+    const r = 推导们([{ id: "a", assignWay: "展会项目" }, { id: "b", assignWay: "自拓" }, { id: "c", assignWay: "指定分配" }], [项("p1", "a", "自动分配"), 项("p2", "b", "自动分配"), 项("p3", "c", "自动分配")], 改名后);
+    expect(r.变).toEqual([{ id: "c", 旧: "指定分配", 新: "自动分配" }]);
+    expect(r.统计).toMatchObject({ 公海捞取: 1, 个人自持: 1, 要改: 1 });
+  });
+});
+
+describe("读并推导：字典改名后新领 / 展会项目的客户仍锁，改回也行", () => {
+  beforeEach(async () => { await resetDb(); });
+  afterAll(async () => { await resetDb(); await prisma.$disconnect(); });
+  const 改字典名 = (id: string, name: string, active = true) =>
+    prisma.entDictItem.upsert({ where: { id }, create: { id, kind: "assign", name, sort: id === "dict-assign-2" ? 2 : 4, active }, update: { name, active } });
+  const 造 = async (assignWay: string | null) => {
+    const u = await prisma.user.create({ data: { email: `r${Math.random()}@x`, name: "某人", role: "SALES", password: "x" } });
+    const c = await prisma.customer.create({ data: { name: "客", phone: "", salesOwnerId: u.id, assignWay } });
+    await prisma.project.create({ data: { name: "项", customerId: c.id, ownerId: u.id, creatorId: u.id, assignMode: "自动分配", createdAt: new Date(起) } });
+    return c.id;
+  };
+
+  it("读锁定名表：原名 + 字典现名（停用的也算）", async () => {
+    expect(await 读锁定名表(prisma)).toEqual({ 公海捞取: ["公海捞取"], 个人自持: ["个人自持"] });
+    await 改字典名(锁定项id.公海捞取, "展会项目");
+    await 改字典名(锁定项id.个人自持, "自拓", false);
+    expect(await 读锁定名表(prisma)).toEqual({ 公海捞取: ["公海捞取", "展会项目"], 个人自持: ["个人自持", "自拓"] });
+  });
+
+  it("锁定名表认法（纯函数）：改名后又新加一项叫原名 = 另一项，原名不再认；没改名 / 那项不在 / 停用照旧", () => {
+    const 行 = (id: string, name: string) => ({ id, name });
+    expect(锁定名表认法([])).toEqual({ 公海捞取: ["公海捞取"], 个人自持: ["个人自持"] });
+    expect(锁定名表认法([行("dict-assign-2", "公海捞取"), 行("dict-assign-4", "个人自持"), 行("dict-assign-1", "指定分配")])).toEqual({ 公海捞取: ["公海捞取"], 个人自持: ["个人自持"] });
+    expect(锁定名表认法([行("dict-assign-2", "展会项目")])).toEqual({ 公海捞取: ["公海捞取", "展会项目"], 个人自持: ["个人自持"] });
+    // 2 号项改名为展会项目，设置里又新加了一项叫「公海捞取」（别的 id）：原名不再认，只认现名
+    expect(锁定名表认法([行("dict-assign-2", "展会项目"), 行("custom-x", "公海捞取")])).toEqual({ 公海捞取: ["展会项目"], 个人自持: ["个人自持"] });
+    expect(锁定名表认法([行("dict-assign-4", "自拓"), 行("custom-y", " 个人自持 ")])).toEqual({ 公海捞取: ["公海捞取"], 个人自持: ["自拓"] });
+  });
+
+  it("读并推导：原名被别的项占了 = 那位现值「公海捞取」的客户不再算锁定（跟项目走）；占了又改回前仍锁现名客户", async () => {
+    await 改字典名(锁定项id.公海捞取, "展会项目");
+    await prisma.entDictItem.create({ data: { id: "custom-occupy", kind: "assign", name: "公海捞取", sort: 9, active: true } });
+    expect(await 读锁定名表(prisma)).toEqual({ 公海捞取: ["展会项目"], 个人自持: ["个人自持"] });
+    const 甲 = await 造("公海捞取"); const 乙 = await 造("展会项目");
+    const r = await 读并推导(prisma, [甲, 乙]);
+    expect(r.变.map((x) => x.id)).toEqual([甲]);
+    expect(r.统计).toMatchObject({ 公海捞取: 1, 要改: 1 });
+  });
+
+  it("改名前没改名：新名客户不认（没有这一项）；改名后：现名客户不动、原名客户照锁；改回原名：现名那位不再认、原名照锁", async () => {
+    const 甲 = await 造("展会项目"); const 乙 = await 造("公海捞取"); const 丙 = await 造("自拓"); const 丁 = await 造("指定分配");
+    expect((await 读并推导(prisma, [甲, 乙, 丙, 丁])).变.map((x) => x.id).sort()).toEqual([甲, 丙, 丁].sort()); // 还没改名：现名不是锁定名
+    await 改字典名(锁定项id.公海捞取, "展会项目");
+    await 改字典名(锁定项id.个人自持, "自拓");
+    const r = await 读并推导(prisma, [甲, 乙, 丙, 丁]);
+    expect(r.变.map((x) => x.id)).toEqual([丁]);
+    expect(r.统计).toMatchObject({ 公海捞取: 2, 个人自持: 1, 要改: 1 });
+    await 改字典名(锁定项id.公海捞取, "公海捞取");
+    await 改字典名(锁定项id.个人自持, "个人自持");
+    const 回 = await 读并推导(prisma, [甲, 乙, 丙, 丁]);
+    expect(回.变.map((x) => x.id).sort()).toEqual([甲, 丙, 丁].sort());
+    expect(回.统计.公海捞取).toBe(1); // 原名那位
   });
 });

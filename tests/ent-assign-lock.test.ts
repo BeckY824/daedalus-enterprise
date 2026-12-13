@@ -94,8 +94,10 @@ describe("页面上改分配方式写锁", () => {
 
   it("改别的格（简称）不写锁", async () => {
     const id = await 新建id();
+    const 前 = await 锁of(id); // 销售建档系统记的是「个人自持」锁定类标记（1213A-small4），不是人工锁定
     expect((await patchCustomer(id, "shortName", "小名")).ok).toBe(true);
-    expect(await 锁of(id)).toBeNull();
+    expect(await 锁of(id)).toBe(前);
+    expect(前).not.toBe(人工锁定);
   });
 
   it("锁上以后推导跳过这位，哪怕项目分配方式不一样", async () => {

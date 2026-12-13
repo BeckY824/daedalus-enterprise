@@ -181,6 +181,7 @@
 /* 漏斗层 / 三层转化率卡可点（F-073）：手型 + 悬停下划线数字，键盘聚焦有环；不能点的层旁边是 ⓘ 说明 */
 .chan-dash-fun-link, .chan-dash-tier-link { cursor: pointer; text-decoration: none; }
 .chan-dash-fun-link:hover b, .chan-dash-tier-link:hover b, .chan-dash-fun-link:hover, .chan-dash-tier-link:hover > span { text-decoration: underline; }
+.chan-dash-fun-val .chan-dash-fun-link { color: inherit; }
 .chan-dash-fun-link:focus-visible, .chan-dash-tier-link:focus-visible { outline: 1.5px solid var(--brand); outline-offset: 2px; }
 .chan-dash-fun-bar .chan-dash-q { margin-left: 6px; vertical-align: middle; }
 .chan-dash-fun-side { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-min); color: var(--text-muted); font-variant-numeric: tabular-nums; cursor: help; }
@@ -218,10 +219,10 @@
 .chan-dash-pool-list b { font-weight: 500; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .chan-dash-pool-d { color: var(--text-muted); }
 /* 设计语言 C-A1（11-22）不带 :root:root 的：漏斗四层、环形图色块、TOP5 条宽改成类（原来行内样式，看起来一样，ChannelDash.tsx） */
-.chan-fun-l0 { background: color-mix(in srgb, var(--brand) 34%, var(--panel)); }
-.chan-fun-l1 { background: color-mix(in srgb, var(--brand) 27%, var(--panel)); }
-.chan-fun-l2 { background: color-mix(in srgb, var(--brand) 20%, var(--panel)); }
-.chan-fun-l3 { background: color-mix(in srgb, var(--brand) 13%, var(--panel)); }
+.chan-fun-l0 { background: var(--funnel-l0); }
+.chan-fun-l1 { background: var(--funnel-l1); }
+.chan-fun-l2 { background: var(--funnel-l2); }
+.chan-fun-l3 { background: var(--funnel-l3); }
 .chan-dash-donut circle.chan-c0 { stroke: var(--brand); }
 .chan-dash-donut circle.chan-c1 { stroke: var(--cat-green); }
 .chan-dash-donut circle.chan-c2 { stroke: var(--cat-amber); }
@@ -294,6 +295,8 @@
    原来它一直摆在那儿、按钮是灰的，人得先猜哪几个是给多选用的 */
 .list-sel { display: flex; align-items: center; gap: var(--s2); flex-wrap: wrap;
   padding: var(--s2) var(--s3); background: var(--brand-bg); border: 1px solid var(--brand-line); border-radius: var(--r-ctl); }
+/* 批量条里「为什么别的按钮没了」的一句：次要文字，窄宽度自己换行、不挤按钮 */
+.list-sel-note { flex: 0 1 auto; min-width: 0; font-size: var(--fs-note); color: var(--text-muted); }
 .list-sel b { font-weight: 600; color: var(--brand-deep); }
 .list-xsel { display: flex; align-items: center; gap: var(--s2); flex-wrap: wrap; padding: var(--s2) var(--s3); margin-bottom: var(--s2); background: var(--brand-bg); border: 1px solid var(--brand-line); border-radius: var(--r-ctl); font-size: var(--fs-note); color: var(--ink); }
 .list-xsel b { font-weight: 600; color: var(--brand-deep); }

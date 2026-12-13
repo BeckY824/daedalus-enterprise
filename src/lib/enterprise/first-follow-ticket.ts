@@ -47,7 +47,8 @@ export async function 凭票认首条沟通(票: string | null | undefined, user
   if (!票 || !企业版() || (await getBusiness()).projectMode !== true) return null;
   if (!(await 验首条附件票(票, userId, followUpId))) return null;
   // 建好就分走了，录入人可能已经看不到这条沟通、这个项目：不经限定层取，自己核「是他记的」
-  const f = await defaultClient.followUp.findFirst({ where: { id: followUpId, ownerId: userId, deletedAt: null }, select: { id: true } });
+  // 共享确认待确认期间首条沟通借软删藏着（deletedAt 有值但 EntShareConfirm 还是「待确认」）：也认，建的人当场把截图传上去
+  const f = await defaultClient.followUp.findFirst({ where: { id: followUpId, ownerId: userId, OR: [{ deletedAt: null }, { shareConfirms: { some: { state: "待确认" } } }] }, select: { id: true } });
   if (!f) return null;
   const 挂 = await defaultClient.followUpProject.findFirst({ where: { followUpId }, select: { project: { select: { name: true } } } });
   if (!挂) return null;

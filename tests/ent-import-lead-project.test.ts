@@ -116,6 +116,19 @@ describe("企业版只用项目：导入线索建线索阶段的项目", () => {
     expect(日志[0].userId).not.toBe(建档人);
   });
 
+  it("E-1194：连上的同号客户创建人是历史创建人账号（停用、former-…@placeholder.local）：项目创建人不记它，照旧记负责人；在职创建人不受影响", async () => {
+    const 前 = (await prisma.user.create({ data: { id: "former" + "b".repeat(22), email: "former-0123456789ab@placeholder.local", name: "原创建人", title: "离职人员", role: "SALES", password: "!former", active: false } })).id;
+    const 老 = await prisma.customer.create({ data: { name: "挂着历史创建人", phone: "", salesOwnerId: 我.id } });
+    await prisma.contact.create({ data: { name: "老联系人", phone: "13600000001", isPrimary: true, customerId: 老.id } });
+    await prisma.customerCreator.create({ data: { customerId: 老.id, userId: 前 } });
+    await 导([线索表([["L1", "温州小厂", "陈总", "13600000001", "李娜", ""]])]);
+    const 项目 = await prisma.project.findFirstOrThrow({ where: { customerId: 老.id } });
+    expect(项目.creatorId).toBe(李娜);
+    expect(项目.creatorId).not.toBe(前);
+    // 客户那边的创建人不动
+    expect((await prisma.customerCreator.findUniqueOrThrow({ where: { customerId: 老.id } })).userId).toBe(前);
+  });
+
   it("同一批的客户行刚建、号还记着待补（E-260 审查单 A-1）：后面同号的线索挂到它上面，不另建客户 / 联系人", async () => {
     const 客户表: 读出的表 = { 名: "客户.xlsx", 实体: "customer", 表头: ["记录ID", "客户名称", "手机号码", "客户负责人"], 行: [["C1", "虚构远帆科技", "13600000009", "李娜"]], 行号: [2], 提醒: [] };
     await 导([客户表, 线索表([["L1", "虚构远帆线索", "", "136 0000 0009", "李娜", ""]])]);

@@ -18,6 +18,7 @@ export type 能力键 = (typeof 能力们)[number]["键"];
 export const 能力键们: readonly 能力键[] = 能力们.map((x) => x.键);
 export type 权重 = Record<能力键, number>;
 export const 权重合计 = 100;
+export const 月份格式 = /^\d{4}-(0[1-9]|1[0-2])$/;
 
 /** 整块功能开关 = 能力 key「skill-score」（库里存成 Setting「enterprise.cap.skill-score」）；与主管工作台（coach-desk）、话术库的开关各自独立 */
 export const 开关键 = "skill-score";
@@ -42,8 +43,15 @@ export function 校验权重(x: unknown): { ok: true; 权重: 权重 } | { ok: f
   return { ok: true, 权重: 出 };
 }
 
-/** 存的整份权重：公司默认 + 按人覆盖；版本每改一次 +1（第二段按月快照时用） */
-export type 权重存档 = { 版本: number; 公司: 权重; 按人: Record<string, 权重> };
+/**
+ * 存的整份权重：公司默认 + 按人覆盖；版本每改一次 +1（第二段按月快照时用）。
+ * 12-13（E-1269 第 5 条）权重从次月生效：公司 / 按人这两块永远是「到现在为止已生效的那一套」，改的时候把整套新值先放进「待」（带「从 YYYY-MM 起」），
+ * 月份一到（现月 ≥ 待.起）读的时候折进来；同一个月改几次，待 被整个覆盖 = 以最后一次为准。旧存档没有「待」= 全部已生效，照读。
+ */
+export type 待权重 = { 起: string; 公司: 权重; 按人: Record<string, 权重>; /** 这套待生效的权重存时的版本号（到了起始月才换上） */ 版本?: number };
+/** 版本：每改一次 +1（也是页面比对「别人刚改过」用的）。现行版本：当前已生效那一套标的版本号（改了次月起的，当月仍标旧版本）；没有 = 同版本 */
+export type 权重存档 = { 版本: number; 现行版本?: number; 公司: 权重; 按人: Record<string, 权重>; 待?: 待权重 };
+const 非负整数 = (x: unknown): x is number => typeof x === "number" && Number.isInteger(x) && x >= 0;
 
 export const 默认权重存档 = (): 权重存档 => ({ 版本: 0, 公司: 默认公司权重(), 按人: {} });
 
@@ -65,20 +73,56 @@ export function 解读权重存档(存: unknown): { 存档: 权重存档; 坏: s
       else 坏.push(id);
     }
   }
+  const 现行 = (存 as { 现行版本?: unknown }).现行版本;
+  if (非负整数(现行)) 出.现行版本 = 现行;
+  const 待 = (存 as { 待?: unknown }).待;
+  if (待 != null) {
+    const t = 待 as { 起?: unknown; 公司?: unknown; 按人?: unknown };
+    const 公 = 校验权重(t.公司);
+    const 按人: Record<string, 权重> = {};
+    let 好 = typeof t.起 === "string" && 月份格式.test(t.起) && 公.ok && !!t.按人 && typeof t.按人 === "object";
+    if (好) for (const [id, w] of Object.entries(t.按人 as Record<string, unknown>)) { const r = 校验权重(w); if (r.ok) 按人[id] = r.权重; else 好 = false; }
+    const 待版本 = (t as { 版本?: unknown }).版本;
+    if (好 && 公.ok) 出.待 = { 起: t.起 as string, 公司: 公.权重, 按人, ...(非负整数(待版本) ? { 版本: 待版本 } : {}) };
+    else 坏.push("待生效的权重");
+  }
   return { 存档: 出, 坏 };
 }
 
+/** 到「月」这个月，已生效的那一套（待 的起始月到了就折进来；去掉 待）。月不传 = 不折，只看已生效的 */
+export function 生效存档(存档: 权重存档, 月?: string): 权重存档 {
+  const { 待, ...余 } = 存档;
+  if (待 && 月 && 月 >= 待.起) return { ...余, 公司: 待.公司, 按人: 待.按人 };
+  return { ...余 };
+}
+
+/** 到「月」这个月，标哪个版本号：待生效的起始月到了 = 待的版本，否则 = 现行版本（没有就是存档版本）；月不传 = 已生效的 */
+export function 现行版本of(存档: 权重存档, 月?: string): number {
+  if (存档.待 && 月 && 月 >= 存档.待.起) return 存档.待.版本 ?? 存档.版本;
+  return 存档.现行版本 ?? 存档.版本;
+}
 export type 选用套 = { 来源: "公司默认" | "单独一套"; 版本: number; 权重: 权重 };
-/** 这个人本月用哪套：有单独一套用单独的，否则公司默认；版本是整份存档的版本 */
-export function 选用权重(存档: 权重存档, userId: string): 选用套 {
-  const 单 = 存档.按人[userId];
-  return 单 ? { 来源: "单独一套", 版本: 存档.版本, 权重: 单 } : { 来源: "公司默认", 版本: 存档.版本, 权重: 存档.公司 };
+/** 这个人在「月」用哪套（月不传 = 已生效的）：有单独一套用单独的，否则公司默认；版本是整份存档的版本 */
+export function 选用权重(存档: 权重存档, userId: string, 月?: string): 选用套 {
+  const 用 = 生效存档(存档, 月);
+  const 单 = 用.按人[userId];
+  return 单 ? { 来源: "单独一套", 版本: 现行版本of(存档, 月), 权重: 单 } : { 来源: "公司默认", 版本: 现行版本of(存档, 月), 权重: 用.公司 };
 }
 
 export const 权重串 = (w: 权重) => 能力键们.map((k) => w[k]).join(" / ");
 
 /** 参与方：上级评、本人自评；上级比例只在两边都开时有意义（自评 = 100 − 上级比例） */
 export type 参与方 = { 上级评: boolean; 自评: boolean; 上级比例: number };
+/** 上级占比从次月起（E-1269 第 5 条）：存在 parties.v1 里的「比例待」；两个开关即时生效，不走这里 */
+export type 比例待 = { 起: string; 上级比例: number };
+/** 读到「月」这个月的上级占比：待 起始月到了就用待里的；月不传 = 已生效的 */
+export function 折比例(p: 参与方, 待: 比例待 | null, 月?: string): 参与方 {
+  return 待 && 月 && 月 >= 待.起 ? { ...p, 上级比例: 待.上级比例 } : p;
+}
+export function 解读比例待(存: unknown): 比例待 | null {
+  const t = (存 as { 比例待?: { 起?: unknown; 上级比例?: unknown } } | null)?.比例待;
+  return t && typeof t.起 === "string" && 月份格式.test(t.起) && typeof t.上级比例 === "number" && Number.isInteger(t.上级比例) && t.上级比例 >= 0 && t.上级比例 <= 100 ? { 起: t.起, 上级比例: t.上级比例 } : null;
+}
 export const 默认参与方: Readonly<参与方> = { 上级评: true, 自评: false, 上级比例: 50 };
 
 export function 校验参与方(x: unknown): { ok: true; 参与方: 参与方 } | { ok: false; error: string } {
@@ -143,7 +187,6 @@ export function 校验分数(x: unknown): { ok: true; 分: 五项分 } | { ok: f
   return { ok: true, 分: 出 };
 }
 
-export const 月份格式 = /^\d{4}-(0[1-9]|1[0-2])$/;
 /** 月份往前 / 往后挪一个月（纯字符串算，不碰时钟） */
 export function 挪月(月: string, 步: 1 | -1): string {
   const [y, m] = 月.split("-").map(Number);

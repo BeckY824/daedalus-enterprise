@@ -1,11 +1,13 @@
 /**
  * 话术库（6.3 组织内教练·话术库，12-11）的数据读写。判权限在 script-perm.ts（这里只管校验数据 + 读写库），开关在 新功能开着(能力表.话术库)。
  * 录音加精（下一段）只需要往 EntScript 里写 sourceKind = "录音" + sourceRecordingId，这里的 新建话术 留了 来源 参数当接口。
- * 场景字典：默认四项首次读取时补进（库里一行都没有才补）；只停用不真删，停用后话术并入「未分类」。
+ * 场景字典：默认四项首次读取时补进（库里一行都没有才补，一个事务）；只停用不真删，停用后话术并入「未分类」。
  */
 import type { Prisma } from "@/generated/prisma";
 import { prisma } from "@/lib/prisma";
 import { 分段查 } from "@/lib/sql-chunk";
+import { 系统写 } from "@/lib/team-scope";
+import { 视图中跳过 } from "./view-as";
 
 export const 默认场景们: readonly string[] = ["首次联系", "价格异议", "催回复", "复购"];
 export const 标题上限 = 40;
@@ -26,16 +28,40 @@ export type 话术行 = {
 };
 type 结果<T = object> = ({ ok: true } & T) | { ok: false; error: string };
 
-/** 库里一个场景都没有时补默认四项（幂等：有任何一行就不动；停用不真删，所以不会被误补回） */
+/** 默认四项的固定 id：补种靠主键唯一，多进程 / 双标签同时补也只成一份（后到的撞主键，吞掉） */
+const 默认场景id = (i: number) => `preset-scene-${i}`;
+
+/**
+ * 库里一个场景都没有时补默认四项（幂等：有任何一行就不动；管理员只能停用不能真删，所以停光了、改过名也不会被补回）。
+ * 四条放在一个事务里：要么四条都进、要么都不进（中途断了回滚，下次打开补齐）；补种用固定主键，并发时后到的撞主键 = 别人已补，吞掉。
+ * 老库里已有的重复预置场景不再自动合并（c2 是空表、固定主键已防重复；合并会误删管理员停用的场景）。
+ */
 export async function 确保默认场景(): Promise<void> {
   if ((await prisma.entScriptScene.count()) > 0) return;
-  for (let i = 0; i < 默认场景们.length; i++) {
-    await prisma.entScriptScene.create({ data: { name: 默认场景们[i], sortOrder: i, preset: true } });
+  try {
+    await prisma.$transaction(async (tx) => {
+      if ((await tx.entScriptScene.count()) > 0) return; // 别人刚补完
+      for (let i = 0; i < 默认场景们.length; i++) {
+        await tx.entScriptScene.create({ data: { id: 默认场景id(i), name: 默认场景们[i], sortOrder: i, preset: true } });
+      }
+    });
+  } catch (e) {
+    if ((e as { code?: string })?.code !== "P2002") throw e; // 别的进程先补了
   }
 }
 
+/** 切换视图（只读预览）时表还是空的：不落库，内存里给默认四项（同 dict.ts 企业字典） */
+function 内存默认场景(): 场景行[] {
+  return 默认场景们.map((name, i) => ({ id: 默认场景id(i), name, preset: true, sortOrder: i, 在用: true }));
+}
+
 export async function 读场景(含停用 = false): Promise<场景行[]> {
-  await 确保默认场景();
+  // 切换视图期间一笔不写（连系统写也拦）：表空就在内存里给默认四项；其余情况补种是系统顺手写，只读管理员 / 教练打开页面也得补得上
+  if (await 视图中跳过()) {
+    if ((await prisma.entScriptScene.count()) === 0) return 内存默认场景();
+  } else {
+    await 系统写(确保默认场景);
+  }
   const rows = await prisma.entScriptScene.findMany({ where: 含停用 ? {} : { disabledAt: null }, orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }] });
   return rows.map((r) => ({ id: r.id, name: r.name, preset: r.preset, sortOrder: r.sortOrder, 在用: !r.disabledAt }));
 }
@@ -138,7 +164,10 @@ export async function 改场景名(id: string, 名: string): Promise<结果> {
   const 现有 = await 读场景(true);
   const 它 = 现有.find((s) => s.id === id);
   if (!它) return { ok: false, error: "没有这个场景" };
-  if (现有.some((s) => s.在用 && s.id !== id && s.name === 名.trim())) return { ok: false, error: "已有同名场景" };
+  // 重名把停用的也算（停用的场景改名后会让两个同名场景并存，启用 / 归类时分不清）
+  const 同名 = 现有.filter((s) => s.id !== id && s.name === 名.trim());
+  if (同名.some((s) => s.在用)) return { ok: false, error: "已有同名场景" };
+  if (同名.length) return { ok: false, error: "已有一个停用的同名场景" };
   await prisma.entScriptScene.update({ where: { id }, data: { name: 名.trim() } });
   return { ok: true };
 }

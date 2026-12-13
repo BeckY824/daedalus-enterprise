@@ -8,6 +8,7 @@
 import { 新位置of } from "./settings-groups";
 import { 字典种类们, 字典定义 } from "./dict-kinds";
 import { 规则, 规则名们, type 规则名 } from "./rules-table";
+import { 开关表, type 开关定义 } from "./switch-table";
 
 export type 设置项 = {
   id: string;
@@ -48,7 +49,7 @@ export const 只个人可见段: readonly string[] = ["profile", "password", "ke
 export const 说明关键词 = (说明: string): string[] => 说明.split(/[，。、；：（）()\s]/).map((x) => x.trim()).filter((x) => x.length >= 2);
 export const 字典设置项们: readonly 设置项[] = 字典种类们.map((k) => {
   const 定义 = 字典定义[k];
-  const 别名 = [...new Set(["选项", "下拉", "自定义", "字典", `${定义.名}选项`, `自定义${定义.名}`, `${定义.名}下拉`, ...说明关键词(定义.说明)])].filter((a) => a !== 定义.名);
+  const 别名 = [...new Set(["选项", "下拉", "自定义", "字典", `${定义.名}选项`, `自定义${定义.名}`, `${定义.名}下拉`, `${定义.名}窗口`, "窗口", "自定义窗口", "加选项", ...说明关键词(定义.说明)])].filter((a) => a !== 定义.名);
   return { id: `dict.${k}`, 段: "business", 名: 定义.名, 别名, 说明: 定义.说明, 类型: "字典", 锚: `dict.${k}`, 企业版专属: true };
 });
 
@@ -65,6 +66,7 @@ const 规则别名: Record<规则名, string[]> = {
   超时自动转: ["超时", "自动转", "未跟进"],
   免打扰: ["夜里", "不计超时", "静默", "夜间"],
   周末白天计时: ["周末", "节假日", "休息日", "周末计时", "周末收回"],
+  共享确认: ["共享", "待确认", "联系人", "别人的客户", "自建项目", "客户负责人确认"],
   主动放弃: ["放弃", "豁免"],
   无意义沟通拦: ["无意义沟通", "沟通太短", "不能保存"],
 };
@@ -131,9 +133,9 @@ const 原表: readonly 设置项[] = [
   {"id":"business.coach_desk_blocker_over_on","段":"business","名":"主管工作台触发：卡点超时限","别名":["教练台","触发条件","卡点","超时"],"说明":"卡点超解决时限这条要不要算；系统管理员改","类型":"开关","锚":"business.coach_desk_blocker_over_on","企业版专属":true},
   {"id":"business.coach_desk_blocker_over_days","段":"business","名":"主管工作台触发天数：卡点超时限","别名":["教练台","天数","卡点","超时"],"说明":"卡点超解决时限的天数","类型":"字段","锚":"business.coach_desk_blocker_over_days","企业版专属":true},
   {"id":"business.skill_score","段":"business","名":"能力打分开关","别名":["能力矩阵","五项能力","认知力","专业力","关系力","谈判力","执行力"],"说明":"打开后主管看得到「能力矩阵」；默认关；系统管理员改","类型":"开关","锚":"business.skill_score","企业版专属":true},
-  {"id":"business.skill_score_weights","段":"business","名":"能力打分公司默认权重","别名":["权重","五项能力","合计100"],"说明":"五项权重合计必须 100；系统管理员改","类型":"卡片","锚":"business.skill_score_weights","企业版专属":true,"需能力":["skill-score"]},
-  {"id":"business.skill_score_person","段":"business","名":"能力打分按人单独设权重","别名":["权重","单独一套","按人"],"说明":"给某个人单独设一套权重，其余人用公司默认","类型":"选项","锚":"business.skill_score_person","企业版专属":true,"需能力":["skill-score"]},
-  {"id":"business.skill_score_parties","段":"business","名":"能力打分参与方","别名":["上级评","自评","比例"],"说明":"上级评、自评各一个开关，两边都开时可配上级占比","类型":"开关","锚":"business.skill_score_parties","企业版专属":true,"需能力":["skill-score"]},
+  {"id":"business.skill_score_weights","段":"business","名":"能力打分公司默认权重","别名":["权重","五项能力","合计100"],"说明":"五项权重合计必须 100；改了从下个月起生效，这个月仍用原来的；系统管理员改","类型":"卡片","锚":"business.skill_score_weights","企业版专属":true,"需能力":["skill-score"]},
+  {"id":"business.skill_score_person","段":"business","名":"能力打分按人单独设权重","别名":["权重","单独一套","按人"],"说明":"给某个人（角色里含销售的人才打分）单独设一套权重，其余人用公司默认；从下个月起生效","类型":"选项","锚":"business.skill_score_person","企业版专属":true,"需能力":["skill-score"]},
+  {"id":"business.skill_score_parties","段":"business","名":"能力打分参与方","别名":["上级评","自评","比例"],"说明":"上级评、自评各一个开关（马上生效），两边都开时可配上级占比（从下个月起生效）；只有直属上级能打分","类型":"开关","锚":"business.skill_score_parties","企业版专属":true,"需能力":["skill-score"]},
   {"id":"business.act.skillscorecard1","段":"business","名":"放弃修改","别名":[],"说明":"「放弃修改」按钮（能力打分公司默认权重）","类型":"按钮","锚":"business.act.skillscorecard1","需能力":["skill-score"]},
   {"id":"business.act.skillscorecard2","段":"business","名":"改回公司默认","别名":[],"说明":"「改回公司默认」按钮（能力打分按人单独一套）","类型":"按钮","锚":"business.act.skillscorecard2","需能力":["skill-score"]},
   {"id":"org.rule.switch","段":"org","名":"组织规则开关","别名":["规则"],"说明":"每条组织规则一个开关","类型":"开关","锚":"org.rule.switch"},
@@ -166,7 +168,7 @@ const 原表: readonly 设置项[] = [
   {"id":"org.dept.name","段":"members","名":"部门名字","别名":["改部门名","部门"],"说明":"改部门名字","类型":"字段","锚":"org.dept.name","企业版专属":true},
   {"id":"org.dept.parent","段":"members","名":"上级部门","别名":["部门上级","层级"],"说明":"调整部门上级","类型":"下拉","锚":"org.dept.parent","企业版专属":true},
   {"id":"org.dept.new","段":"members","名":"新建部门","别名":["添加部门","一级部门"],"说明":"新的一级部门","类型":"字段","锚":"org.dept.new","企业版专属":true},
-  {"id":"org.coach_scope.list","段":"org","名":"销售教练带哪些人","别名":["教练","销售教练","带哪些人","名单","范围","收窄"],"说明":"给每位销售教练选他带的人；没选人的教练看不到任何人的客户和项目，只剩公海、看板、话术库和自己入组的","类型":"下拉","锚":"org.coach_scope.list","企业版专属":true},
+  {"id":"org.coach_scope.list","段":"org","名":"销售教练带哪些人","别名":["教练","销售教练","带哪些人","名单","范围","收窄"],"说明":"给每位销售教练选他带的人；没选人的教练看不到任何人的客户和项目，只剩公海、看板和自己入组的（话术库按它自己的名单走）","类型":"下拉","锚":"org.coach_scope.list","企业版专属":true},
   {"id":"org.trash_helpers","段":"org","名":"回收站副手","别名":["副手","回收站"],"说明":"谁能进回收站","类型":"下拉","锚":"org.trash_helpers"},
   {"id":"org.invoice_markers","段":"org","名":"可标已开票","别名":["开票","已开票","财务名单"],"说明":"谁能标已开票（「财务管理」开着时叫财务名单，也是能填结算、确认的人）","类型":"下拉","锚":"org.invoice_markers"},
   {"id":"org.orphan_reviewer","段":"org","名":"无主线索复核人","别名":["复核","无主线索"],"说明":"无主线索谁复核","类型":"下拉","锚":"org.orphan_reviewer"},
@@ -373,7 +375,49 @@ const 原表: readonly 设置项[] = [
 ];
 
 /** 注册表「新位置」字段：按 settings-groups 的段 → 组 / 新段一次切换（单 2a），词表回归按它断言 */
-export const 设置项们: readonly 设置项[] = 原表.map((x) => ({ ...x, newSection: 新位置of(x.段, x.id) }));
+/**
+ * 开关表（switch-table）每个开关对应注册表里哪一项（1213A，E-957 / E-974 / E-1026「设置页搜索全覆盖」）。
+ * 组织规则里那几条（org.rule.<键>）不用写，按开关键自动对；别的在这里写一行。新加开关两头都没对上 = tests/settings-search-coverage.test.ts 红。
+ * 对上之后，开关表里的「名 + 搜索别名」自动并进那一项的别名（开关搜索词）：员工在开关总览里能搜到的词，设置页搜索和顶部搜索也搜得到，不用抄两份。
+ */
+const 开关对应项: Partial<Record<string, string>> = {
+  no_quota: "org.rule.no_quota", scan_detect: "org.switch.scan_detect", repeat_sleep_assign: "org.switch.repeat_sleep", pending_claim_remind: "org.switch.pending_claim",
+  market_judge: "org.switch.market_judge", pool_by_line: "org.switch.pool_by_line", create_roles: "org.switch.create_roles", coach_scope: "org.switch.coach_scope",
+  paste_direct_write: "org.switch.paste_direct_write", paste_confirm_first: "org.switch.paste_confirm_first", paste_autofill: "org.switch.paste_autofill",
+  paste_autoadvance: "org.switch.paste_autoadvance", feishu_inbound: "org.switch.feishu_inbound", script_library: "org.switch.script_library",
+  recording_star: "org.switch.recording_star", finance_mgmt: "org.switch.finance_mgmt",
+  node_advance: "project.advance.switch", first_two: "project.stage.talk", record_only: "project.stage.record_only", hide_nurture: "project.stage.hide_nurture",
+  push_perm: "project.stage.push", hold_cap: "project.limit.switch", node_timeout: "project.timeout.switch", record_only_recall: "project.timeout.record_only",
+  tri_state: "recycle.switch", feishu_push: "org.feishu_push", sync_feishu: "org.sync.switch", coach_rec: "asr.switch",
+};
+const 规则项ids = new Set(规则名们.map((名) => `org.rule.${规则锚后缀(名)}`));
+export const 开关项id = (k: string): string | undefined => 开关对应项[k] ?? (规则项ids.has(`org.rule.${k}`) ? `org.rule.${k}` : undefined);
+/** 一个开关的搜索词：名、名里括号前那段、搜索别名各词（去掉纯数字、英文连字符标识、单字） */
+export const 开关搜索词 = (s: Pick<开关定义, "名" | "alias">): string[] => {
+  const 括号前 = s.名.split(/[（(]/)[0].trim();
+  const 词们 = [s.名, 括号前, ...s.alias.split(/\s+/)].map((t) => t.trim()).filter((t) => [...t].length >= 2 && !/^[\d\s]+$/.test(t) && !/^[a-z]+(-[a-z0-9]+)+$/i.test(t));
+  return [...new Set(词们)];
+};
+const 开关词按项id = new Map<string, string[]>();
+for (const s of 开关表) { const id = 开关项id(s.k); if (id) 开关词按项id.set(id, [...(开关词按项id.get(id) ?? []), ...开关搜索词(s)]); }
+/**
+ * 员工原话（1213A 逐项过设置页搜索，名字 / 别名里是拆开的词、连着说就搜不到的几处）：id → 员工会连着说的词。
+ * 字典每一类另有统一的几个词（选项字典、字段选项…），不在这里逐条写
+ */
+const 员工说法: Record<string, string[]> = {
+  "org.switch.coach_scope": ["教练范围", "销售教练范围", "教练看哪些人"],
+  "org.coach_scope.list": ["教练范围", "销售教练范围", "教练带的人"],
+  "business.skill_score_weights": ["打分权重", "能力权重"],
+  "business.skill_score": ["能力打分", "打分"],
+  "org.rule.weekend_clock": ["节假日计时", "休息日计时", "周末计时"],
+  "org.rule.quiet_hours": ["夜里不打扰", "不打扰", "晚上不计时"],
+  "project.stage.push": ["谁能推进", "推进权限", "谁能往前推"],
+};
+const 字典统一说法 = ["选项字典", "字段选项", "下拉选项", "自定义选项"];
+export const 设置项们: readonly 设置项[] = 原表.map((x) => {
+  const 并入 = [...(开关词按项id.get(x.id) ?? []), ...(员工说法[x.id] ?? []), ...(x.id.startsWith("dict.") ? 字典统一说法 : [])].filter((w) => w !== x.名 && !x.别名.includes(w));
+  return { ...x, 别名: 并入.length ? [...x.别名, ...并入] : x.别名, newSection: 新位置of(x.段, x.id) };
+});
 
 export const 注册表按id = new Map(设置项们.map((x) => [x.id, x]));
 

@@ -24,6 +24,7 @@ import { 领取, 撤销公海, 分配公海 } from "@/app/(app)/customers/pool-a
 import { 领取公海项目 } from "@/lib/project/db";
 import { 分配公海项目 } from "@/app/(app)/pool/actions";
 import { 企业字典 } from "@/lib/enterprise/dict";
+import { 推导客户分配 } from "@/lib/enterprise/assign-derive";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };
 let 总管: 人, 市场: 人, 甲: 人, 乙: 人, 丙: 人;
@@ -39,6 +40,7 @@ const 客户 = async (ownerId: string, assignWay: string | null = null) =>
 const 项目 = async (customerId: string, ownerId: string, extra: Record<string, unknown> = {}) =>
   (await prisma.project.create({ data: { name: `项目${++序号}`, customerId, ownerId, creatorId: ownerId, ...extra } })).id;
 const 分配of = async (c: string) => (await prisma.customer.findUniqueOrThrow({ where: { id: c }, select: { assignWay: true } })).assignWay;
+const 锁of = async (c: string) => (await prisma.customer.findUniqueOrThrow({ where: { id: c }, select: { assignLock: true } })).assignLock;
 const 方式of = async (p: string) => (await prisma.project.findUniqueOrThrow({ where: { id: p }, select: { assignMode: true } })).assignMode;
 const 成了 = (r: 自动分配结果) => { if (!r.ok) throw new Error(r.error); return r; };
 const 只留参与 = async (...们: 人[]) => {
@@ -238,6 +240,50 @@ describe("出客户公海归销售：记「公海捞取」，原值盖掉，撤�
     expect(r).toMatchObject({ ok: true, 分到: [p] });
     expect(await 分配of(c)).toBe("公海捞取");
     expect((r as { 整包?: { 原: unknown[] } }).整包?.原).toEqual([{ id: c, 值: 乙.id, 分: "指定分配" }]);
+  });
+});
+
+describe("1213A-small4：系统写锁定类值时同时写标记，判断认标记不认名字", () => {
+  it("领取：写「公海捞取」标记；字典改名后现值认不出名字，仍按标记锁定；撤销领取标记一起撤", async () => {
+    await 企业字典("assign");
+    await prisma.entDictItem.update({ where: { id: "dict-assign-2" }, data: { name: "公海拿到" } });
+    const c = await 客户(乙.id, "指定分配");
+    await prisma.customerPool.create({ data: { customerId: c, reason: "手动" } });
+    const r = await 以(丙, () => 领取([c]));
+    if (!r.ok) throw new Error("没领成");
+    expect(await 分配of(c)).toBe("公海拿到");
+    expect(await 锁of(c)).toBe("公海捞取");
+    expect(推导客户分配({ id: c, assignWay: "公海拿到", assignLock: await 锁of(c) }, [{ id: "p", customerId: c, assignMode: "自动分配", createdAt: new Date(1_000_000_000_000) }])).toMatchObject({ 动作: "锁定" });
+    await 以(丙, () => 撤销公海("领取", JSON.parse(JSON.stringify(r.原负责人)), r.带过来, undefined, r.公海项目));
+    expect(await 分配of(c)).toBe("指定分配");
+    expect(await 锁of(c)).toBeNull();
+  });
+
+  it("领取时已有人工锁定标记：不盖；撤销也不撤它", async () => {
+    const c = await 客户(乙.id, "指定分配");
+    await prisma.customer.update({ where: { id: c }, data: { assignLock: "人工锁定" } });
+    await prisma.customerPool.create({ data: { customerId: c, reason: "手动" } });
+    const r = await 以(丙, () => 领取([c]));
+    if (!r.ok) throw new Error("没领成");
+    expect(await 锁of(c)).toBe("人工锁定");
+    await 以(丙, () => 撤销公海("领取", JSON.parse(JSON.stringify(r.原负责人)), r.带过来, undefined, r.公海项目));
+    expect(await 锁of(c)).toBe("人工锁定");
+  });
+
+  it("销售建档记个人自持：写「个人自持」标记；改了名也一样；指定分配（市场交给销售）不写标记", async () => {
+    await 企业字典("assign");
+    await prisma.entDictItem.update({ where: { id: "dict-assign-4" }, data: { name: "自己拓的" } });
+    const r = await 以(甲, () => saveCustomer(({
+      name: `新客户${++序号}`, phone: `137${String(序号).padStart(8, "0")}`, school: null, grade: null, major: null,
+      followStatus: "待跟进", decisionStatus: "了解中", expectedSignAt: null, remark: null,
+      salesOwnerId: 甲.id, channelId: null, referrerCustomerId: null, 企业资料: { bizLine: "内贸" },
+    }) as Parameters<typeof saveCustomer>[0]));
+    if (!r.ok || !("id" in r)) throw new Error("没建成");
+    expect(await 锁of(r.id as string)).toBe("个人自持");
+    const c = await 客户(市场.id);
+    const p = await 项目(c, 市场.id);
+    await 以(市场, () => 分配线索({ projectId: p, toUserId: 甲.id, line: "内贸" }));
+    expect(await 锁of(c)).toBeNull();
   });
 });
 

@@ -3,7 +3,7 @@
  * 设置 →「能力打分」的服务器动作（二阶段 6.3 第四块）：认人以后调 lib/enterprise/skill-score-db.ts，谁能改、功能开关、校验、审计都在那边判
  */
 import { requireUser } from "@/lib/auth";
-import { 读打分设置 as 读, 设打分开关 as 设开关, 设公司权重 as 设公司, 设个人权重 as 设个人, 设参与方 as 设参与, type 打分设置概况 } from "@/lib/enterprise/skill-score-db";
+import { 读打分设置 as 读, 设打分开关 as 设开关, 设公司权重 as 设公司, 设个人权重 as 设个人, 设参与方 as 设参与, type 打分设置概况, type 参与基准 } from "@/lib/enterprise/skill-score-db";
 import type { 参与方, 权重 } from "@/lib/enterprise/skill-score-rules";
 
 export async function 读打分设置(): Promise<打分设置概况 | null> {
@@ -19,6 +19,7 @@ export async function 设打分公司权重(权重: 权重, 页面版本: number
 export async function 设打分个人权重(userId: string, 权重: 权重 | null, 页面版本: number) {
   return 设个人(await requireUser(), userId, 权重, 页面版本);
 }
-export async function 设打分参与方(参与: 参与方) {
-  return 设参与(await requireUser(), 参与);
+/** 基准 = 页面打开时拿到的 概况.参与基准，库里变了就拒 */
+export async function 设打分参与方(参与: 参与方, 基准: 参与基准) {
+  return 设参与(await requireUser(), 参与, 基准);
 }

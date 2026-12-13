@@ -145,3 +145,25 @@ describe("R1 另核：转让框 / 公海分配 / 批量分配取默认方向（�
     expect([回.ownerId, 回.bizLine, 回.assignMode, 回.customer.assignWay]).toEqual([内市场, "内贸", "暂不分配", "暂不分配"]);
   });
 });
+
+describe("1213A 小改3 件5：培育项目是「个人自持」（建给非市场成员）时，线也认出是系统推的", () => {
+  it("没标线、培育项目线是推的（内贸）+ 分配方式个人自持、地区国外：默认方向 = 外贸（按区域），不偏内贸", async () => {
+    当(内市场);
+    const r = await 建档只建客户(只建(内市场, { bizLine: "暂不分配", addrCountry: "德国" }, 3));
+    expect(r.ok, r.ok ? "" : (r as { error: string }).error).toBe(true);
+    if (!r.ok) return;
+    const q = await 培育of(r.customerId);
+    await prisma.project.update({ where: { id: q.id }, data: { assignMode: "个人自持" } });
+    expect(q.bizLine).toBe("内贸");
+    expect(await 客户默认分配方向(await 读组织(), r.customerId, 内市场, q.id)).toMatchObject({ 线: "外贸", 来源: "区域" });
+  });
+  it("对照：个人自持、但项目线不是负责人的线（人手选的外贸）= 不是推的，默认方向跟项目标签", async () => {
+    当(内市场);
+    const r = await 建档只建客户(只建(内市场, { bizLine: "暂不分配", addrCountry: "中国", addrProvince: "广东省" }, 3));
+    expect(r.ok, r.ok ? "" : (r as { error: string }).error).toBe(true);
+    if (!r.ok) return;
+    const q = await 培育of(r.customerId);
+    await prisma.project.update({ where: { id: q.id }, data: { assignMode: "个人自持", bizLine: "外贸" } });
+    expect(await 客户默认分配方向(await 读组织(), r.customerId, 内市场, q.id)).toMatchObject({ 线: "外贸", 来源: "业务线" });
+  });
+});

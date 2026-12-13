@@ -33,9 +33,9 @@ beforeAll(async () => {
     import {BusinessProvider} from '@/lib/business-client';import {DEFAULT_BUSINESS} from '@/lib/business-config';import {我Provider} from '@/lib/me-client';
     import ChannelsView from '@/app/(app)/channels/ChannelsView';
     const 长='某某超长跨境电商直播间合作渠道华东区旗舰店'.repeat(2);
-    const users=[{id:'me',name:'小王',email:'s1',role:'SALES',active:true}];
+    const users=[{id:'me',name:'小王',email:'s1',role:'SALES',active:true},{id:'u2',name:'小李',email:'s2',role:'SALES',active:true}]; // 两个人：负责人列才会摆（单人库不问归属，列藏起来）
     const 统=(n)=>({关联线索:n,有效线索:n,已判定:n,关联商机:1,关联订单:0,关联项目:n,累计成交:[],当前投入:[],产出比:null,产出比说明:'还没录投入',累计运营天数:3,线索转商机:{分子:1,分母:n,比例:1/n},商机转订单:{分子:0,分母:0,比例:null}});
-    const 行=(i)=>({id:'c'+i,name:'渠道'+i+长,phone:null,remark:null,active:true,attr:i%3?'公域引流':'私域转化'+长,platform:'渠道'+i+长,mainId:'m1',strategies:[],endDate:null,createdAt:'2026-10-01T00:00:00.000Z',updatedAt:'2026-10-01T00:00:00.000Z',createdByName:'QA',channelOwnerId:'me',channelOwnerName:'小王',统计:统(40+i),客户数:0,投入数:i<3?1:0,项目数:0});
+    const 行=(i)=>({id:'c'+i,name:'渠道'+i+长,phone:null,remark:null,active:true,attr:i%3?'公域引流':'私域转化'+长,platform:'渠道'+i+长,mainId:'m1',strategies:[],endDate:null,createdAt:'2000-10-01T00:00:00.000Z',updatedAt:'2000-10-01T00:00:00.000Z',createdByName:'QA',channelOwnerId:i%2?'me':'u2',channelOwnerName:i%2?'小王':'小李',统计:统(40+i),客户数:0,投入数:i<3?1:0,项目数:0});
     const rows=Array.from({length:50},(_,i)=>行(i));
     const 格=(i)=>({线索:i<4?900-i*10:40+i,已判定:i<4?800:30,有效:i<4?20:20,商机:i<4?0:3,订单:i<4?0:1,成交:[{币种:'CNY',合计:i===5?12800000000:3000000+i}],投入:i<3?[{币种:'CNY',合计:5326000}]:[],起线索:i<4?900:40+i,起有效:20,起转商机:i<4?0:3});
     const 份=()=>Object.fromEntries(rows.map((r,i)=>[r.id,格(i)]));
@@ -59,6 +59,8 @@ async function 打开(width: number, o: Record<string, unknown> = {}, 触屏 = f
   await page.route("http://ca1.test/**", (r) => r.fulfill({ contentType: "text/html", body: `<meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><div id='root' style='${壳}'></div>` }));
   await page.goto("http://ca1.test/channels");
   await page.addStyleTag({ content: 读全局样式() });
+  // 页面自己 import 的渠道页样式（page.tsx）：6 格 KPI 独立白卡、标签一行（UI-04）
+  await page.addStyleTag({ path: path.resolve("src/app/(app)/channels/chan-kpi-cards.css") });
   await page.evaluate((x) => { (window as unknown as { __能录: boolean }).__能录 = x; }, o.能录 !== false);
   await page.addScriptTag({ content: bundle });
   await page.evaluate((x) => (window as unknown as { __画: (o: unknown) => void }).__画(x), o);
@@ -311,6 +313,44 @@ it("390 触屏：点按 KPI 缩写金额出全值；抽屉里「投入产出比 
     await page.waitForTimeout(500);
     expect(await 因.isVisible()).toBe(true);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});
+
+/*
+  UI-04（1213A）渠道页视觉余项（度量类：mini 绿不算数，以 PR CI 为准）
+  1-二-2 六格 KPI 标签都只占一行；ⓘ 与文字不贴；成交额副标题不留单字行
+  2-一-2d 1440 / 1280：底表「负责人」整列入屏（不被推到钉住的操作列底下）、没有内部横滚
+*/
+it.each([1440, 1280])("%ipx：KPI 标签一行、ⓘ 与文字隔开；底表负责人入屏、不内部横滚", async (w) => {
+  const { page, errors } = await 打开(w);
+  try {
+    await page.locator(".ant-table-tbody tr.ant-table-row").first().waitFor();
+    await page.evaluate(() => document.fonts.ready);
+    const 标签 = await page.locator(".chan-dash-kpi .chan-dash-kk").evaluateAll((els) => els.map((e) => {
+      const t = e.querySelector(".chan-dash-kk-t") as HTMLElement;
+      const q = e.querySelector(".chan-dash-q") as HTMLElement | null;
+      const 行高 = parseFloat(getComputedStyle(t).lineHeight) || t.getBoundingClientRect().height;
+      return { 字: t.innerText, 高: Math.round(e.getBoundingClientRect().height), 行高: Math.round(行高), 距: q ? Math.round(q.getBoundingClientRect().left - t.getBoundingClientRect().right) : 99 };
+    }));
+    expect(标签.length).toBe(6);
+    for (const x of 标签) { expect(x.高, x.字).toBeLessThanOrEqual(x.行高 + 8); expect(x.距, x.字).toBeGreaterThanOrEqual(5); }
+    // 成交额：成交过亿、币种只有一个 → 副标题那行不存在（不留孤儿字）
+    expect(await page.locator(".chan-dash-k").filter({ hasText: "成交额" }).locator(".chan-dash-ks").count()).toBe(0);
+    // 底表：负责人列整格落在表框里、在钉住的操作列左边；表格没有内部横滚
+    const 表 = await page.evaluate(() => {
+      const 内 = document.querySelector(".chan-list .ant-table-content") as HTMLElement;
+      const 头 = [...document.querySelectorAll(".chan-list .ant-table-thead th")] as HTMLElement[];
+      const 人 = 头.find((th) => th.innerText.trim() === "负责人")!.getBoundingClientRect();
+      const 作 = 头.find((th) => th.classList.contains("ant-table-cell-fix-end"))!.getBoundingClientRect();
+      const 框 = 内.getBoundingClientRect();
+      return { 横滚: 内.scrollWidth - 内.clientWidth, 人左: Math.round(人.left - 框.left), 人右: Math.round(人.right), 作左: Math.round(作.left), 框右: Math.round(框.right) };
+    });
+    expect(表.横滚).toBeLessThanOrEqual(1);
+    expect(表.人左).toBeGreaterThanOrEqual(0);
+    expect(表.人右).toBeLessThanOrEqual(表.作左 + 1);
+    expect(表.作左).toBeLessThanOrEqual(表.框右);
+    expect(await 不溢出(page)).toBe(true);
     expect(errors).toEqual([]);
   } finally { await page.close(); }
 });

@@ -41,12 +41,23 @@ describe("结算格of 异常状态", () => {
   });
 });
 
-describe("结算格of 开票%只算已确认的结算金额", () => {
-  it("待确认 = null（界面「—」）；已确认才有数；已确认但金额空 = null", async () => {
-    const 带开票 = { ...行, settleAmount: 200, invoicedAmount: 100 };
-    expect((await 结算格of({} as never, null, { ...带开票, settleStatus: "待确认" }, () => null, false, 假库(null)))?.开票比).toBeNull();
-    expect((await 结算格of({} as never, null, { ...带开票, settleStatus: null }, () => null, false, 假库(null)))?.开票比).toBeNull();
-    expect((await 结算格of({} as never, null, { ...带开票, settleStatus: "已确认" }, () => null, false, 假库(null)))?.开票比).toBe(50);
-    expect((await 结算格of({} as never, null, { ...带开票, settleStatus: "已确认", settleAmount: null }, () => null, false, 假库(null)))?.开票比).toBeNull();
+describe("结算格of 开票% 的分母是可开票金额（E-1135 / E-1147）", () => {
+  const 取 = async (补: object) => 结算格of({} as never, null, { ...行, settleAmount: 200, invoicedAmount: 100, ...补 }, () => null, false, 假库(null));
+  it("不看结算状态和结算金额：待确认 / 没填 / 已确认、结算金额空，只要合同金额在就有数；格里带着可开票金额", async () => {
+    for (const settleStatus of ["待确认", null, "已确认"]) {
+      const 格 = await 取({ settleStatus, contractAmount: 400, brokerFee: 100, otherFee: 100 });
+      expect(格?.可开票金额).toBe(200);
+      expect(格?.开票比).toBe(50);
+    }
+    expect((await 取({ settleStatus: "已确认", settleAmount: null, contractAmount: 400 }))?.开票比).toBe(25);
+    expect((await 取({ settleStatus: "已确认", settleAmount: 999999, contractAmount: 400 }))?.开票比).toBe(25);
+  });
+  it("手改以手改值为准；合同金额没填 / 可开票为 0 / 已开票空 = null（界面「—」）；超过 100% 照实", async () => {
+    expect((await 取({ contractAmount: 1000, invoiceAmountOverride: 400 }))?.开票比).toBe(25);
+    expect((await 取({ contractAmount: null }))?.开票比).toBeNull();
+    expect((await 取({ contractAmount: null }))?.可开票金额).toBeNull();
+    expect((await 取({ contractAmount: 100, brokerFee: 100 }))?.开票比).toBeNull();
+    expect((await 取({ contractAmount: 400, invoicedAmount: null }))?.开票比).toBeNull();
+    expect((await 取({ contractAmount: 50 }))?.开票比).toBe(200);
   });
 });

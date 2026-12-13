@@ -58,13 +58,14 @@ import type { 放弃入口 } from "@/lib/enterprise/lead-giveup-core";
 import { useDetailNote, 框里原因, type 跑法, type 就地回执 } from "./detail-note";
 import { FoldSplit, ProjectFold, 模块钮色, 连体箭头, 计数题 } from "./ProjectFold";
 import { 卡名Provider, 客户详情卡点, 项目卡名 } from "./card-names";
+import type { AI卡入口 } from "@/lib/ai-card-entry";
 import { ProjectFillRequired, 定位到模块, 定位到附件格, 附件必填格 } from "./ProjectFillRequired";
 import { CustomerReadonlyCard } from "./CustomerReadonlyCard";
 import { 填法表, 客户格, type 窗外去处, type 草稿们, type 已签收格 } from "@/lib/project/required-fill";
 import ProjectStages from "./ProjectStages";
 import 只显已填 from "./OnlyFilled";
 import ProjectStarButton from "./ProjectStarButton";
-import { 两行, 等复核说法, 能项目转让, 并进说明, 跨并说明, type 项目动作键 } from "./project-menu";
+import { 两行, 等复核说法, 能项目转让, 项目转让灰话, 并进说明, 跨并说明, type 项目动作键 } from "./project-menu";
 import { 合并桥, type 合并请求 } from "../../customers/[id]/merge-bridge";
 import AiWait from "@/components/AiWait";
 import AiCost, { AiRemaining, useAiOutOfCredits } from "@/components/AiCost";
@@ -296,6 +297,8 @@ export type 项目详情 = {
   能改节点: boolean;
   /** 能转让（换负责人）：企业版 = 总管理、负责人的实线上级（业务线对得上，lib/enterprise/permissions.ts 能转让项目）、负责人本人转出自己的 */
   能转让?: boolean;
+  /** 1213A：转让入口摆着但这位转不了（虚线下属名下只读等）：项目转让钮灰着，悬停写这一句；没有 = 能转或本来就不摆 */
+  转让不给?: string;
   /** 企业版：转给这些人以后我还看得到这个项目（没有 = 按看不到说） */
   转后还能看?: string[];
   /** 自己是项目创建人：转给谁都还能只读看（E-846），不逐人列 */
@@ -631,6 +634,8 @@ export type 项目详情Props = {
   卡点?: 项目卡点 | null;
   /** 企业版教练主题（11-17）：看得到才给；没有主题、我也发不了 = null，沟通卡里不出这一块 */
   教练主题?: 项目主题们 | null;
+  /** 「AI 复盘」「战前速览」入口摆不摆（1213A）：服务端按动作同一判断算好，没给 = 都不摆 */
+  AI卡入口?: AI卡入口 | null;
 };
 
 /**
@@ -679,13 +684,15 @@ export type 嵌在客户页 = {
 };
 
 export default function ProjectDetail({
-  p, 能改, 候选, 在职, 联系人们, 角色们, 类别们, 卡点 = null, 教练主题 = null, 嵌入, 合并口 = null, 已并入口 = null,
+  p, 能改, 候选, 在职, 联系人们, 角色们, 类别们, 卡点 = null, 教练主题 = null, 嵌入, 合并口 = null, 已并入口 = null, AI卡钮 = null,
 }: 项目详情Props & {
   嵌入?: 嵌在客户页;
   /** 项目详情页（不嵌在客户页）的「并进另一个项目」框（page.tsx 递 MergeHost 进来，同客户页 合并口）；不给 = 不摆那一项 */
   合并口?: ReactNode;
   /** 顶上「已并入 → 留下的项目」那一行（第二批 2a，MergedIntoLine；两个 page.tsx 递进来，没并入时它自己画空）：摆在告示最上面 */
   已并入口?: ReactNode;
+  /** 「AI 复盘」/「战前速览」按钮（1213A，ai-card-slot.tsx，两个 page.tsx 按 props.AI卡入口 建好递进来）；不给 = 不摆 */
+  AI卡钮?: ReactNode;
 }) {
   const 显项目名 = p.客户在公海 ? 号码型名打码(p.name) : p.name;
   // 合并客户第二批 2a：项目详情页「⋯」里的「并进另一个项目」，点了经 merge-bridge 叫 合并口 开框（客户页走 RecordView 那份，不经这里）
@@ -1509,7 +1516,14 @@ export default function ProjectDetail({
         // 嵌在客户页：项目收藏星挪到这张卡头（审查 #2，页签行 1024 宽已经很挤），只管当前页签这个项目；编辑笔照旧在最右
         <span className="cd-card-acts">
           {底价标}
+          {AI卡钮}
           <ProjectStarButton projectId={p.id} 初值={p.收藏了 ?? false} />
+          {可改 && <Tooltip title="编辑项目"><Button type="text" size="small" icon={<EditOutlined />} aria-label="编辑项目" disabled={忙} onClick={() => set编辑开着(true)} /></Tooltip>}
+        </span>
+      ) : AI卡钮 ? (
+        // 独立项目页（没嵌在客户页）有 AI 按钮时才包一层；没有就保持下面原样，不动现有 DOM
+        <span className="cd-card-acts">
+          {AI卡钮}
           {可改 && <Tooltip title="编辑项目"><Button type="text" size="small" icon={<EditOutlined />} aria-label="编辑项目" disabled={忙} onClick={() => set编辑开着(true)} /></Tooltip>}
         </span>
       ) : 可改 && (p.企业版
@@ -2295,9 +2309,11 @@ export default function ProjectDetail({
   );
   // 企业版换负责人单独一个按钮（10-30），弹窗说清转了会怎样、点「确认转让」才转（U-项目-07）
   // 11-01：转让按 能转让 给（总管理、上级能转不能改；负责人本人能改不能自己转），和 lib/project/db.ts 改项目 同一个判断
-  const 转给钮 = 能项目转让(p, 候选) && (
+  const 转给钮 = 能项目转让(p, 候选) ? (
     <Button size={嵌入 ? "small" : undefined} title={嵌入 ? "只转当前页签的项目，客户不动" : undefined} disabled={忙} onClick={() => { set转给谁(null); set转给框(true); }}>项目转让</Button>
-  );
+  ) : 项目转让灰话(p) ? (
+    <Tooltip title={项目转让灰话(p)}><Button size={嵌入 ? "small" : undefined} disabled>项目转让</Button></Tooltip>
+  ) : null;
   const 放回问 = () => {
     // 企业版：放回前可选一个「回收原因」（字典，不选也行）；别的版本照旧一个确认
     if (p.企业版) {

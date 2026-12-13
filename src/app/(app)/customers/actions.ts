@@ -74,6 +74,7 @@ import { 改客户挡, 公海先领话, 同事名下事项挡 } from "@/lib/ente
 import { 有同事在推的客户, 同事在推不能删话, 同事在推项目说法 } from "@/lib/enterprise/colleague-projects";
 import { 权限组织, 读组织 } from "@/lib/enterprise/org";
 import { 条线的线 } from "@/lib/enterprise/line-viewer";
+import { 本线能转的 } from "@/lib/enterprise/line-transfer";
 import { 补潜客培育, 要补潜客培育 } from "@/lib/project/nurture";
 import { 只用项目挡老入口 } from "@/lib/enterprise/project-only";
 import { 算市场转客户 } from "@/lib/enterprise/market-transfer";
@@ -1541,7 +1542,8 @@ async function assignSalesOwner内(ids: string[], salesOwnerId: string, 原因?:
   const 冷却满 = await 客户冷却问题(ids, salesOwnerId, me.id);
   if (冷却满) return { ok: false, error: 冷却满 };
   // 虚线下属的客户限定层会静静滤掉，结果报成「已不存在」：先说真原因
-  const 虚线 = await 虚线只读挡(defaultClient, ids);
+  const 本线放行 = await 本线能转的(me, ids);
+  const 虚线 = await 虚线只读挡(defaultClient, 本线放行.size ? ids.filter((id) => !本线放行.has(id)) : ids);
   if (虚线) return { ok: false, error: 虚线 };
   // 企业版转让 / 重新分配：管理、总管理（11-02：「这些都是管理来做。就是销售的上级」）；负责人只转自己的（同 能转让项目）。虚线 / 市场那句更具体，排它后面
   const 不让 = await 转让挡(me, ids, salesOwnerId);
@@ -1594,7 +1596,8 @@ async function assignSalesOwner内(ids: string[], salesOwnerId: string, 原因?:
   await 钉住老签约();
   // 改负责人、名下的活跟着走、核持有上限（接待分配），一个事务做完（M-公海-18，11-11）：超了整批回滚，一个都没转
   const 留痕 = 要说明 ? await 取转让留痕(ids, 说明) : undefined;
-  const 写 = await 接待分配写(ids, salesOwnerId, me.id, 要说明 ? { 随转: 勾的, 留痕 } : undefined);
+  // 本线非下属的客户写范围不含（只读名单里），转让权限已在上面逐位判过：只有这几位在写库时放开限定（接待分配写 里按 本线放行 分开处理，事务里再核一次没被别人转走），别的客户照旧限定
+  const 写 = await 接待分配写(ids, salesOwnerId, me.id, 要说明 ? { 随转: 勾的, 留痕 } : undefined, 本线放行);
   if (!写.ok) return { ok: false, error: 写.超 };
   const { res, 换成了, 带: { 数: 带走, 记下: 带过来, 没转成, 留下, 同事待分配 } } = 写.值;
   // 改完又被别人改走的不算转成：不通知、不计数、不进撤销（撤销会把别人的改动盖掉）
@@ -1677,20 +1680,32 @@ async function 接待分配核上限(tx: Pick<Prisma.TransactionClient, "custome
  * 批量直接转客户的写入（assignSalesOwner）：一个事务里核接待分配的持有上限、改负责人、名下的活和项目跟着走；超了抛 整批超上限 整批回滚。
  * 限定着改（企业版虚线上级只能看、团队版同事互看）：看得到的客户里有改不动的，那几位没换人，下面的项目和活也不能跟着走
  */
-async function 接待分配写(ids: string[], salesOwnerId: string, 操作人: string, 逐项?: 逐项选项) {
+async function 接待分配写(ids: string[], salesOwnerId: string, 操作人: string, 逐项?: 逐项选项, 本线放行: ReadonlyMap<string, string> = new Map()) {
   const 规则 = await 生效组织规则();
   const org = 企业版() ? await 权限组织() : null;
   return 整批或不做(() => 查完再写(async (tx) => {
     // 先记下每位原来归谁：他们没做完的活要跟着走（排查 B3）。
     // 客户状态也记下：一起带出线索公海的项目会让它重算（带走公海项目），记到那几行 pool-claim 上，撤销时原样还回（cust-status-undo.ts）
     const 动手时 = new Date();
-    const 换人的 = await 分段查(ids, (段) => tx.customer.findMany({ where: { id: { in: 段 }, salesOwnerId: { not: salesOwnerId } }, select: { id: true, salesOwnerId: true, custStatus: true } }));
-    await 接待分配核上限(tx, 规则, 换人的.map((c) => c.id), salesOwnerId);
+    // 本线非下属的几位（放行）：判权限到写库之间被别人转走的整批拒（没被别人转走才往下写）；他们的读、写放开限定，别的客户照旧限定
+    const 放 = [...本线放行.keys()];
+    const 放集 = new Set(放);
+    if (放.length) {
+      const 现 = await 看全部(() => 分段查(放, (段) => tx.customer.findMany({ where: { id: { in: 段 } }, select: { id: true, salesOwnerId: true } })));
+      if (现.length !== 放.length || 现.some((c) => c.salesOwnerId !== 本线放行.get(c.id))) throw new 整批超上限("有客户在你判完权限之后刚被别人转走了，这一批都没转，请刷新后重来");
+    }
+    const 其余 = ids.filter((id) => !放集.has(id));
+    const 查换人 = (们: string[]) => 分段查(们, (段) => tx.customer.findMany({ where: { id: { in: 段 }, salesOwnerId: { not: salesOwnerId } }, select: { id: true, salesOwnerId: true, custStatus: true } }));
+    const 换人的 = [...(await 查换人(其余)), ...(放.length ? await 看全部(() => 查换人(放)) : [])];
+    // 持有上限、跨线只是读，放行那几位在限定下读不到，整段放开读
+    const 读放开 = <R,>(f: () => Promise<R>) => (放.length ? 看全部(f) : f());
+    await 读放开(() => 接待分配核上限(tx, 规则, 换人的.map((c) => c.id), salesOwnerId));
     // 1212A-70f：判线和写入在同一个事务里（组织事务外已读好）；事务外那道 客户跨线问题 只是提前报错
-    const 跨线 = org ? await 客户跨线问题(salesOwnerId, 换人的.map((c) => c.id), tx, org) : null;
+    const 跨线 = org ? await 读放开(() => 客户跨线问题(salesOwnerId, 换人的.map((c) => c.id), tx, org)) : null;
     if (跨线) throw new 整批超上限(换成本人话(跨线, salesOwnerId === 操作人));
     const res = { count: 0 };
-    for (const 段 of 分片(换人的.map((c) => c.id))) res.count += (await tx.customer.updateMany({ where: { id: { in: 段 }, salesOwnerId: { not: salesOwnerId } }, data: { salesOwnerId } })).count;
+    for (const 段 of 分片(换人的.map((c) => c.id).filter((id) => !放集.has(id)))) res.count += (await tx.customer.updateMany({ where: { id: { in: 段 }, salesOwnerId: { not: salesOwnerId } }, data: { salesOwnerId } })).count;
+    for (const 段 of 分片(换人的.map((c) => c.id).filter((id) => 放集.has(id)))) res.count += (await 看全部(() => tx.customer.updateMany({ where: { id: { in: 段 }, salesOwnerId: { not: salesOwnerId } }, data: { salesOwnerId } }))).count;
     const 换成了 = res.count === 换人的.length ? 换人的 : await 看全部(async () => {
       const 已换 = new Set((await 分段查(换人的.map((c) => c.id), (段) => tx.customer.findMany({ where: { id: { in: 段 }, salesOwnerId }, select: { id: true } }))).map((c) => c.id));
       return 换人的.filter((c) => 已换.has(c.id));
@@ -1776,7 +1791,7 @@ function 交接结果(r: BulkResult): { 交接中?: number; 交接已在路上?:
  * 负责人先不换，按原负责人一人一行记待确认（EntHandover），接手人在客户页确认了才换，
  * 联系人、沟通记录、名下自己的项目（同事在推的不随客户转，12-22）、没做完的活照老规矩一起走（customers/handover-actions.ts 确认交接）。
  * 已经在另一笔交接里的客户这次不再发起：同一位客户不能同时交给两个人（查和写在同一笔事务里，两人同时发起只成一笔）。
- * 只读的客户（虚线下属的）上面 虚线只读挡 已经整批拦了；企业版没有互看，这里看得到的就是改得动的
+ * 只读的客户（虚线下属的）上面 虚线只读挡 已经整批拦了（条线总管理的本线非下属客户除外：本线能转的 放行，进得来、能发起）；企业版没有互看，这里看得到的就是改得动的或能转的
  */
 async function 发起转让交接(me: { id: string; name: string }, ids: string[], to: string, already: number, reason: string | null, 申请 = false): Promise<BulkResult> {
   const b = await getBusiness();
@@ -2378,7 +2393,9 @@ export async function patchCustomer(id: string, key: PatchableKey, value: string
   const b = await getBusiness();
   if (!PATCHABLE.includes(key) || (企业版才有的格.includes(key) && !企业版())) return { ok: false, error: "这个字段不能在这里改" };
   // 团队互看：同事的客户读得到、改不了（lib/team-scope.ts），外贸档案那几格也一样
-  if (await 同事的客户(defaultClient, id)) return { ok: false, error: await 只读话(defaultClient) };
+  // 改负责人这一格：条线总管理对本线非下属的客户不说「只能看」（企业版换人一律走转让框，后面照拦、提示「请用转让」）；转不了的照旧说只读
+  const 本线转 = key === "salesOwnerId" && (await 本线能转的(me, [id])).has(id);
+  if (!本线转 && (await 同事的客户(defaultClient, id))) return { ok: false, error: await 只读话(defaultClient) };
   // 改负责人：进来先记下这一刻的负责人，下面各道检查都按它判，最后按「还是这位」条件写（代码体检 C2，仿 X-89）。
   // 读不到（删了、看不到）不在这里回，留给下面各道检查说各自的原因
   const 进来时负责人 = key === "salesOwnerId" ? (await prisma.customer.findUnique({ where: { id }, select: { salesOwnerId: true } }))?.salesOwnerId : undefined;
@@ -2648,7 +2665,7 @@ export async function 推荐人候选(): Promise<{ id: string; name: string }[]>
 
 /**
  * 客户页「选择全部 M 位（按当前筛选）」（跨页全选）：按页上同一份筛选条件取全部客户 id，供批量转让用。
- * 只是取候选名单，不放宽任何权限：名单走客户读范围（看不到的本来就不出），虚线下属的只读客户在这里剔掉（同复选框不可勾），
+ * 只是取候选名单，不放宽任何权限：名单走客户读范围（看不到的本来就不出），虚线下属 / 别线的只读客户在这里剔掉（同复选框不可勾）；条线总管理名下本线非下属的只读客户能转让、复选框能勾，不剔（本线能转的），
  * 之后 assignSalesOwner 对每一位照旧逐条判（转让挡、公海挡……），有一位不行整批拒。
  * 上限 2000 位，超了不取、提示缩小筛选；按 id 键集每段 500 位取，不一次拉全表，也不拼上千个参数的 IN
  */
@@ -2682,7 +2699,10 @@ export async function 取全部客户ids(条件: 客户条件): Promise<{ ok: tr
     if (!段.length) break;
     尾 = 段[段.length - 1].id;
     const 段ids = 段.map((r) => r.id);
-    const 虚 = new Set(await 虚线只读的(defaultClient, 段ids));
+    // 条线总管理的本线非下属客户虽在只读名单里、但能转（同列表勾选框、assignSalesOwner 的 本线能转的）：不算只读剔掉
+    const 只读段 = await 虚线只读的(defaultClient, 段ids);
+    const 本线 = 只读段.length ? await 本线能转的(me, 只读段) : new Map<string, string>();
+    const 虚 = new Set(只读段.filter((id) => !本线.has(id)));
     只读 += 虚.size;
     let 可转 = 段ids.filter((id) => !虚.has(id));
     if (企业版() && 可转.length) {

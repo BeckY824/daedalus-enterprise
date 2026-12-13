@@ -580,7 +580,7 @@ export function 钟要改(c: Pick<三态客户, "钟" | "事实" | "留痕" | "�
 
 export function 换状态理由(从: string, 到: 钟状态, r: Extract<三态结果, { 计时: true }>): string {
   if (从 === 公海状态) return "从客户公海领走 / 分走，换了负责人，重新起算";
-  if (到 === "活跃") return r.订单在推 ? "名下有商机或订单阶段没结束的项目，算正常跟进" : "有了新动静（沟通、项目推进或换负责人），钟归零";
+  if (到 === "活跃") return r.订单在推 ? "名下有订单阶段没结束的项目，算正常跟进" : "有了新动静（沟通、项目推进或换负责人），钟归零";
   if (到 === "沉睡") return 从 === "待回收" ? "继续持有顺延，退回沉睡待定" : `满 ${r.节点天.沉睡} 天没动静，进入沉睡待定`;
   return `满 ${r.节点天.待回收} 天没动静，进入即将回收`;
 }
@@ -884,7 +884,7 @@ async function 收完一批后(收了: readonly 自动收了[], org: 组织, 今
   await (await import("./tri-state-notice")).已回公海通知(收了, org, 今天, 三态 ? undefined : 今天.slice(5));
   await recordAudit({
     user: 系统, action: "pool", entity: "Customer", entityId: ids.length === 1 ? ids[0] : null, targets: { ids },
-    summary: `${ids.length} 位客户即将回收阶段期满、3 次提醒都没人处理，自动进客户公海`,
+    summary: `${ids.length} 位客户即将回收阶段期满、提醒后没人处理，自动进客户公海`,
     detail: { ids, ...(三态 ? { 三态 } : { 补发: true }) },
   });
   const 旧 = (await getSetting<回海已通知>(回海已通知键)) ?? {};

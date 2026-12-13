@@ -252,6 +252,7 @@
 :root:root .rbk-tbl th:nth-child(7) { width: 10%; }
 :root:root .rbk-tbl-proj a { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
 :root:root .rbk-tbl-why { white-space: nowrap; }
+:root:root .rbk-tbl-lvl-t { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }  /* 1-一-3：类型 · 影响 一行省略，悬停看全（「短期不影响」不再断成两行） */
 :root:root .rbk-tbl-age { white-space: nowrap; color: var(--text-muted); font-variant-numeric: tabular-nums; }
 :root:root .rbk-col .bk-proj { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; -webkit-line-clamp: unset; }
 :root:root .rbk-col .bk-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -279,6 +280,7 @@
 :root:root .bk-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 0 4px; color: var(--text-muted); font-size: var(--fs-note); min-width: 0; }
 :root:root .bk-reason { display: inline-flex; align-items: center; gap: 4px; min-width: 0; }
 :root:root .bk-sep { color: var(--text-muted); }
+:root:root .bk-imp { min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 :root:root .bk-flag { padding: 0 6px; border-radius: 999px; font-size: var(--fs-min); line-height: 18px; white-space: nowrap; }
 :root:root .bk-flag.is-bad { background: var(--danger-bg); color: var(--danger-text); }
 :root:root .bk-flag.is-warn { background: var(--warning-bg); color: var(--warning-text); }

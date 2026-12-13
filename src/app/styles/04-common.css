@@ -247,12 +247,14 @@
   height: 10px;
 }
 ::-webkit-scrollbar-thumb {
-  background: var(--field-line);
+  background: var(--scrollbar-thumb);
   border-radius: var(--r-ctl);
 }
 ::-webkit-scrollbar-track {
-  background: transparent;
+  background: var(--scrollbar-track);
 }
+/* 深色：原生 / thin 滚动条（scrollbar-width: thin 的容器）也走暗色拇指，不露浅灰（1-五-3）；浅色不设，免得顶掉上面的 webkit 样式 */
+:root[data-mode="dark"] * { scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track); }
 
 /* ---------- 窄屏降级 ---------- */
 .header-user-meta {

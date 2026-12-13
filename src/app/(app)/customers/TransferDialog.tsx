@@ -12,6 +12,7 @@
  */
 import { 指定选项 } from "@/lib/enterprise/designate-options";
 import { useEffect, useRef, useState } from "react";
+import { useScrollErr } from "@/lib/use-scroll-err";
 import { Button, Input, Modal, Select } from "antd";
 import { 其他项, 其他补充上限, 合其他 } from "@/lib/enterprise/dict-kinds";
 import { 转走项目说法, type 转走项目预览 } from "@/lib/carry-over";
@@ -97,6 +98,7 @@ export default function TransferDialog({
   const [写, set写] = useState("");
   const [忙, set忙] = useState(false);
   const [错, set错] = useState("");
+  const 错条 = useScrollErr(错);
   const [转走, set转走] = useState<{ 谁: string; 说法: ReturnType<typeof 转走项目说法>; 要确认?: boolean; 原?: 转走项目预览 | null; 没取到?: boolean } | null>(null);
   /** 12-22 逐项选（只选了一位客户时服务端才列同事项目）+ 上级直接转必填的原因 */
   const [逐项, set逐项] = useState<逐项选择>({});
@@ -474,7 +476,7 @@ export default function TransferDialog({
             </div>
           )}
           {错 && (
-            <div className="csq-err" role="alert">
+            <div ref={错条} className="csq-err" role="alert">
               {错}
             </div>
           )}

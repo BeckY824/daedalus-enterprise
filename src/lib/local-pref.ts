@@ -1,5 +1,7 @@
 "use client";
 
+import { 清AI卡上次结果 } from "@/lib/ai-card-memory";
+
 /**
  * 存在这台机器上的小偏好（列表页显示哪几列等）；lib/list-keep.ts 的 useListKeep 是同一套、记在这个标签页里（列表筛选）。
  *
@@ -68,6 +70,7 @@ export function 删(处: 存处, key: string) {
 
 /** 退出时清掉会话里记的列表筛选（内存兜底和解析缓存；sessionStorage 那边由 lib/list-return.ts 清列表记忆 按前缀清） */
 export function 清会话偏好() {
+  清AI卡上次结果(); // 复盘卡 / 速览的「上次结果」同属会话里记的东西：退出、换人时一起清（1213A 审后修）
   for (const k of [...memory.keys()]) if (k.startsWith("session:")) memory.delete(k);
   for (const k of [...cache.keys()]) if (k.startsWith("session:")) cache.delete(k);
   listeners.forEach((l) => l());

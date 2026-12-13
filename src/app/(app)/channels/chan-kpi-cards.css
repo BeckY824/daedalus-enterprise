@@ -11,3 +11,12 @@
 }
 :root:root:root:root .chan-dash > .chan-dash-kpi { gap: 12px; border: 0; border-radius: 0; background: transparent; box-shadow: none; overflow: visible; }
 :root:root:root:root .chan-dash > .chan-dash-kpi > .chan-dash-k:nth-child(n) { border: 0; border-radius: var(--r-pop); background: var(--panel); box-shadow: var(--ck-shadow); overflow: hidden; }
+
+/*
+  UI-04（1213A）KPI 标签一行、说明进 ⓘ、副标题不留孤儿字。只在渠道页的 .chan-dash 里覆盖，不动 globals 里别处。
+  标签 = 文字（过长一行省略号）+ ⓘ（不缩、与文字隔 6px）；副标题按词折、pretty 不留末行单字（原 overflow-wrap: anywhere 会把一个字甩到下一行）。
+*/
+:root:root:root:root .chan-dash .chan-dash-kpi .chan-dash-kk { display: flex; align-items: center; gap: 6px; min-width: 0; white-space: nowrap; overflow: visible; }
+:root:root:root:root .chan-dash .chan-dash-kpi .chan-dash-kk-t { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+:root:root:root:root .chan-dash .chan-dash-kpi .chan-dash-kk > .chan-dash-q { flex: none; margin: 0; }
+:root:root:root:root .chan-dash .chan-dash-kpi .chan-dash-ks { overflow-wrap: break-word; text-wrap: pretty; }
