@@ -158,7 +158,7 @@ function useLateCounts(p: Promise<公海计数 | null> | undefined, 键: string 
   }, [p, 键]);
   if (!p) return { 态: "到" };
   if (到的?.p === p) return 到的;
-  return 到的?.键 === 键 && 到的.值 ? { 态: "到", 值: 到的.值 } : { 态: "等" };
+  return 到的 && 到的.键 === 键 && 到的.值 ? { 态: "到", 值: 到的.值 } : { 态: "等" };
 }
 const 空快捷数 = {} as Record<快捷, number>;
 const 空属性数 = {} as Record<公海属性 | "全部", number>;
