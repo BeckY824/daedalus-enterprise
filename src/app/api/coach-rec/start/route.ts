@@ -13,5 +13,5 @@ export async function POST(req: Request) {
   if (me instanceof Response) return me;
   const 体 = (await req.json().catch(() => null)) as Record<string, unknown> | null;
   if (!体 || typeof 体 !== "object") return Response.json({ error: "参数不对" }, { status: 400 });
-  return 回(await 开始录音(me, { projectId: 体.projectId, sourceKind: 体.sourceKind, fileName: 体.fileName, bytes: 体.bytes, mime: 体.mime }));
+  return 回(await 开始录音(me, { projectId: 体.projectId, sourceKind: 体.sourceKind, fileName: 体.fileName, bytes: 体.bytes, mime: 体.mime, 令牌: 体.令牌 }));
 }

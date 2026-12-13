@@ -2402,6 +2402,8 @@ model EntCoachRecording {
   topicId        String?
   /// 草稿到期前提醒过没有（PR6）
   remindedAt     DateTime?
+  /// 当前这次录音的幂等号（1213A 第六轮：客户端每次开录生成；start / resume 写入，片、finish、drop 带它，对不上服务端拒；空 = 老客户端）
+  recToken       String?
   startedAt      DateTime  @default(now())
   endedAt        DateTime?
   /// 放弃 / 删除的时刻（文件当场删）
