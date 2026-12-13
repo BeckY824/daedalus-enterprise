@@ -57,8 +57,10 @@ async function 合并重复预置场景(): Promise<void> {
     const 留 = 同名.find((r) => !r.disabledAt) ?? 同名[0];
     const 多 = 同名.filter((r) => r.id !== 留.id).map((r) => r.id);
     await prisma.$transaction(async (tx) => {
-      await tx.entScript.updateMany({ where: { sceneId: { in: 多 } }, data: { sceneId: 留.id } });
-      await tx.entScriptScene.deleteMany({ where: { id: { in: 多 } } });
+      for (const 旧 of 多) {
+        await tx.entScript.updateMany({ where: { sceneId: 旧 }, data: { sceneId: 留.id } });
+        await tx.entScriptScene.deleteMany({ where: { id: 旧 } }); // 并发时另一边已删也不报错
+      }
     });
   }
 }
