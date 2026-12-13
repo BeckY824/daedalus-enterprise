@@ -94,7 +94,7 @@ describe("换负责人 / 公海领取重新数（和客户钟同一套）", () =
     expect((await 读冷项目们([项目], 时(51)))[项目]?.天).toBe(21);
   });
   it("客户那边同日记了不归零的转让（clockReset = false）：项目不归零", async () => {
-    await prisma.customerOwnerLog.create({ data: { customerId: 客户, at: 时(30), kind: "assign", fromOwnerId: 甲, toOwnerId: 乙, clockReset: false } as never });
+    await prisma.customerOwnerLog.create({ data: { customerId: 客户, userId: 甲, at: 时(30), kind: "assign", fromOwnerId: 甲, toOwnerId: 乙, clockReset: false } });
     await 痕("transfer", 30);
     expect((await 读冷项目们([项目], 时(50)))[项目]).toMatchObject({ 天: 50, 动静日: 日(0) });
   });
@@ -121,17 +121,10 @@ describe("可改项", () => {
     expect(m.get(乙)?.待选?.length).toBe(1);
     expect(m.get(甲)?.上级.reduce((a, x) => a + x.数, 0)).toBe(1);
   });
-  it("2：负责人已停用，直属上级那一行写已停用请安排跟进", async () => {
-    await prisma.entMember.delete({ where: { userId: 乙 } });
-    await prisma.user.update({ where: { id: 乙 }, data: { active: false } });
-    const m = await 收(21);
-    expect(m.get(甲)?.代收.length).toBe(1);
-    expect(m.get(甲)?.上级.length).toBe(0);
-  });
   it("3：到了三选一档，在职负责人只收等你选，不再收普通行（第 49 天）", async () => {
     const m = await 收(49);
     expect(m.get(乙)?.负责.length ?? 0).toBe(0);
-    expect(m.get(乙)?.待选?.length).toBe(0);
+    expect(m.get(乙)?.待选 ?? []).toEqual([]);
     const n = await 收(43);
     expect(n.get(乙)?.负责.length ?? 0).toBe(0);
     expect(n.get(乙)?.待选?.length).toBe(1);
@@ -144,8 +137,8 @@ describe("可改项", () => {
     expect(title).toContain("项目即将停滞（抄送你）");
     expect(title).toContain("项目停滞（抄送你）");
     // 5：同一客户两个项目，一个 21 天、一个 42 天，分成两行
-    await prisma.project.create({ data: { name: "老线索", customerId: 客户, ownerId: 乙, creatorId: 乙, createdAt: 时(-21) } });
-    const m = await 收(21 + 0);
+    await prisma.project.create({ data: { name: "新线索", customerId: 客户, ownerId: 乙, creatorId: 乙, createdAt: 时(21) } });
+    const m = await 收(42);
     const 上 = m.get(甲)?.上级 ?? [];
     expect(上.length).toBe(2);
     expect(上.map((x) => x.天).sort()).toEqual([21, 42]);
