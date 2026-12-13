@@ -370,7 +370,7 @@ describe("统一公海：先出行 和 读公海页 逐页一样", () => {
         当(组.总管理);
         const r = await 以谁的身份(组.总管理.id, () => 读公海页先出行(组.总管理, {}, page, 大小));
         expect("先出" in r).toBe(false);
-        return { 次: 探.mock.calls.filter(([sql]) => /^SELECT c\.id AS id, .* LIMIT \? OFFSET \?$/s.test(String(sql))).length, 行: 去隐藏数(r as never) };
+        return { 次: 探.mock.calls.filter(([sql]) => /^SELECT c\.id AS id, [\s\S]* LIMIT \? OFFSET \?$/.test(String(sql))).length, 行: 去隐藏数(r as never) };
       } finally { 探.mockRestore(); }
     };
     const 末 = await 取段次数(页数);
