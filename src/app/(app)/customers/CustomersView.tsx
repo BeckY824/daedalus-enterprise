@@ -1671,7 +1671,10 @@ export default function CustomersView({
             {!不问归属 && !(公海页 && 能分配公海) && (!企业 || 能分配公海 || (能转出自己的 && !公海页)) &&
               // 按钮文字写全（P-界面-43）；选人、一起转走的项目、原因在同一个框里（原型 cu.transfer）
               (() => {
-                const 灰 = 转让待分配话 && 转让待分配ids.length && 选中行.some((r) => 转让待分配ids.includes(r.id)) ? 转让待分配话 : "";
+                // 1213A：勾的里有自己不能转的（虚线下属名下只读、不是上级也不在条线里）：按钮灰着、说清为什么，不等点了服务端才拦（放不了ids 同 能转让客户，公海里的不算）
+                const 转不了数 = 企业 ? 选中行.filter((r) => !r.pool && 放不了.has(r.id)).length : 0;
+                const 灰 = 转让待分配话 && 转让待分配ids.length && 选中行.some((r) => 转让待分配ids.includes(r.id)) ? 转让待分配话
+                  : 转不了数 ? `选中的有 ${转不了数} 位不能由你转让：虚线下属名下的只能看，别的要负责人本人、直属上级、所在条线总管理或系统管理员来转。去掉${转不了数 > 1 ? "这几位" : "这位"}再试` : "";
                 return <span title={灰 || undefined}><Button size="small" icon={<UserSwitchOutlined />} disabled={!!灰}
                   onClick={() => { set转让框挂过(true); set转让框({ ids: [...selected], 清空 }); }}>
                   转让给同事

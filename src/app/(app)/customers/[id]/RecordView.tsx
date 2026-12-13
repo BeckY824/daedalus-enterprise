@@ -209,6 +209,7 @@ export default function RecordView({
   能放公海 = false,
   能转让客户 = true,
   转让待分配话 = null,
+  转让不给话 = null,
   转让要申请 = false,
   自动分配,
   自动分配方向,
@@ -907,7 +908,7 @@ export default function RecordView({
   const 能退回公海 = 去项目跟进 && !只读 && !独自一人(users) && 能放公海 && !customer.pool;
   const 开客户转让 = () => set转让开(true);
   /** 待分配期间占着负责人一格的建的人不能转让（P-转-21）：入口灰着，悬停写和记沟通灰掉同一句 */
-  const 转让灰 = 能转让 ? 转让待分配话 : null;
+  const 转让灰 = 能转让 ? 转让待分配话 ?? 转让不给话 : null;
   /** 「更多操作 ▾」里客户那一组（原「客户操作 ▾」，11-12 用户）：客户转让、客户退回公海，给不给照原来两颗按钮 */
   const 客户操作项: NonNullable<MenuProps["items"]> = [
     ...(能转让 ? [{ key: "cust-transfer", disabled: !!转让灰, label: 两行("客户转让", 转让灰 ?? "客户换负责人，名下项目一起走"), onClick: 开客户转让 }] : []),
