@@ -62,6 +62,9 @@ for (const w of [1024, 1280, 1440, 390]) {
       await page.addScriptTag({ content: 包 });
       await page.evaluate(() => (window as unknown as { __render: () => void }).__render());
       await page.locator("tr.ant-table-row").first().waitFor();
+      // 真页：全站样式的 <link> 在 head 最前，antd 的服务端样式在它后面，同权重 antd 的 .ant-btn 内边距压过 .nst-btn；
+      // 页内追加的 <style> 默认排在 antd 之后，会让 .nst-btn 误赢，所以把全站样式挪回 head 最前，还原真页的先后
+      await page.evaluate(() => { const 全站 = [...document.head.querySelectorAll("style:not([data-rc-order]):not([data-css-hash])")]; 全站.reverse().forEach((e) => document.head.prepend(e)); });
       const 差 = await page.evaluate(() => {
         const 文左 = (el: Element) => { // 量第一个有字的文本节点：按钮自己的内边距在盒内，量盒左缘会把偏移漏掉
           const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT); let n: Node | null;
