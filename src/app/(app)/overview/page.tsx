@@ -29,6 +29,11 @@ import { 卡点看板, 卡点给界面 } from "@/lib/project/blocker";
 import BoardBlockers from "./BoardBlockers";
 import BoardTalks from "./BoardTalks";
 import BoardTopics from "./BoardTopics";
+import BoardEffTalk from "./BoardEffTalk";
+import "./eff-talk.css";
+import { 读周数, 读哪一周, 读状态 } from "@/lib/project/eff-talk";
+import { 有效沟通of, 有效沟通钻取of } from "@/lib/project/eff-talk-db";
+import { 读组织 } from "@/lib/enterprise/org";
 import { 项目链接们, 补项目去 } from "@/lib/project/customer-detail-direct";
 import { 生效组织规则 } from "@/lib/project/org-rules-store";
 import { 统计按未收窄范围算 } from "@/lib/enterprise/coach-scope-stats";
@@ -38,7 +43,7 @@ import { 读日期段, 日期段界, 日期段粒度, 日期段叫法, type 日�
 
 export const dynamic = "force-dynamic";
 
-type SP = Promise<{ view?: string; from?: string; to?: string; currency?: string; ownerId?: string; tab?: string; f?: string; kind?: string; t?: string; tf?: string; tt?: string; p?: string; lay?: string; m?: string; bm?: string; bo?: string; br?: string; bt?: string; bi?: string; bp?: string; tv?: string; tw?: string; ts?: string; batch?: string }>;
+type SP = Promise<{ view?: string; from?: string; to?: string; currency?: string; ownerId?: string; tab?: string; f?: string; kind?: string; t?: string; tf?: string; tt?: string; p?: string; lay?: string; m?: string; bm?: string; bo?: string; br?: string; bt?: string; bi?: string; bp?: string; tv?: string; tw?: string; ts?: string; ew?: string; eg?: string; eo?: string; ek?: string; es?: string; batch?: string }>;
 
 /**
  * 「数据」——看数的唯一入口。
@@ -149,6 +154,19 @@ async function 项目数据({ view, user, sp }: { view: 视图; user: { id: stri
           筛={筛}
           能管={d.能管}
         />
+      </DataShell>
+    );
+  }
+  if (页签 === "talk" && 企业版() && 读沟通档(sp.tv) === "eff") {
+    // 「沟通」页签里的「有效沟通」一档（T-0206）：每人每周有效 / 无效条数 + 超时被转走；范围同「沟通」页签（谁），点数进去看那些沟通
+    const 周数 = 读周数(sp.ew);
+    const d = await 有效沟通of(谁, { 周数, 组: sp.eg, org: await 读组织() });
+    const 哪周 = 读哪一周(sp.ek, d.周们);
+    const 状态 = 读状态(sp.es);
+    const 钻 = sp.eo ? { 数: await 有效沟通钻取of(谁, { 人: sp.eo, 周们: d.周们, 哪周, 状态, 页: 读页码(sp.p) }), 人: sp.eo, 哪周, 状态 } : null;
+    return (
+      <DataShell view={view} 项目 选人={选人} 页签="talk">
+        <BoardEffTalk 数={d} 周数={周数} 钻={钻} />
       </DataShell>
     );
   }

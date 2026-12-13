@@ -34,7 +34,7 @@ export const 读页签 = (tab?: string, view?: string): 复盘页签 =>
 const 页签的参数: Record<复盘页签, readonly string[]> = {
   todo: ["f", "lay", "kind"],
   block: ["bm", "bo", "br", "bt", "bi", "bp", "bv"],
-  talk: ["t", "tf", "tt", "m", "tv", "tw", "ts"],
+  talk: ["t", "tf", "tt", "m", "tv", "tw", "ts", "ew", "eg", "eo", "ek", "es"],
   // 数据页签的时间视图 / 日期段 / 导入批次不会误导别的页签（tab 一律明写），换走再回来还是那一段，不清
   data: [],
 };
