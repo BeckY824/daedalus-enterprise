@@ -352,7 +352,8 @@ describe("开关开着：各角色行数逐个对拍，先出行和 读公海页
         const 应 = await 页(u, {}, i, 3);
         const 得 = await 先(u, {}, i, 3);
         expect(得.行, `${u.name} 第 ${i} 页`).toEqual(应.行);
-        if ("先出" in 得) expect(await 得.计数).toMatchObject({ 总数: 应.总数, 本线数: 应.本线数, 别线数: 应.别线数 });
+        // 不限线的人没有 本线数 / 别线数 这两格（读公海页 里也没有），只对总数
+        if ("先出" in 得) expect(await 得.计数).toMatchObject({ 总数: 应.总数, ...("本线数" in 应 ? { 本线数: 应.本线数, 别线数: 应.别线数 } : {}) });
       }
     }
   });

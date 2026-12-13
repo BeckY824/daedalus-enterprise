@@ -30,6 +30,7 @@ import { 阶段与进程, 阶段们, 归阶段的结局, 企业版字典 } from 
 import { 生效组织规则 } from "@/lib/project/org-rules-store";
 import { 自动掉公海 } from "@/lib/pool-db";
 import { 分片 } from "@/lib/sql-chunk";
+import { 沾到公海客户 } from "@/lib/enterprise/pool-line-touch";
 import { 拦原负责人 } from "./pool-rules";
 import { 能看公海小标 } from "./permissions";
 import { 创建人算市场成员 } from "./creator-market";
@@ -460,17 +461,7 @@ export async function 别线切分of(me: { id: string; role?: string }): Promise
   if (!线 || !org) return null;
   // 缓存键：本线计数 / 分组的 SQL 参数里带本人 id，缓存就按人一份。没有以负责人 / 组员身份沾到公海客户的人，「自己负责 / 自己是组员」两支恒假，
   // 切分里不带本人 id（SQL 不写那两支），同一条线的人共用一份缓存；有的人仍单独一份（1212A-64b）
-  // 判法拆成两路各走各的索引（1214A-poolid：原来一句 OR 让 SQLite 顺公海客户逐位扫，开着开关时这一步占首屏 ~280 ms）：
-  // ① 自己负责的公海客户（Customer_salesOwnerId_idx）；② 自己是已加入组员的、没删项目的客户（ProjectMember_userId_idx）里有没有在公海的。结果与原来的 OR 一致
-  const 沾到 = await 看全部(async () => {
-    if (await prisma.customer.findFirst({ where: { pool: { isNot: null }, salesOwnerId: me.id }, select: { id: true } })) return true;
-    const 组员项目 = await prisma.projectMember.findMany({ where: { userId: me.id, inviteStatus: "JOINED", project: { deletedAt: null } }, select: { project: { select: { customerId: true } } } });
-    const 客户ids = [...new Set(组员项目.map((m) => m.project.customerId))];
-    for (const 段 of 分片(客户ids, 一批id数)) {
-      if (await prisma.customer.findFirst({ where: { id: { in: 段 }, pool: { isNot: null } }, select: { id: true } })) return true;
-    }
-    return false;
-  });
+  const 沾到 = await 沾到公海客户(me.id);
   return { 线, 外贸们: [...org.成员].filter(([, m]) => m.line === "外贸").map(([id]) => id), 我: 沾到 ? me.id : null };
 }
 
@@ -800,14 +791,8 @@ async function 读公海页_库里分页(me: 身, sp: 公海筛选, page: number
     const q = 取一段SQL(筛, { 属性, 快捷, 排序, 跳过, 取几 });
     return prisma.$queryRawUnsafe<{ id: string; k: unknown }[]>(q.sql, ...q.值);
   };
-  // 先出行：取这一页行的那句先发出去、再起数（1214A-poolid：数的几句和行共用主连接，行那句排在后面时首屏白等约 100–250 ms；先发行，数晚发几毫秒不挡数到齐）
-  const 首发 = 选.先出行 ? (() => {
-    const 页码 = Math.max(1, Math.floor(page) || 1);
-    const 起 = (页码 - 1) * pageSize, 止 = 起 + pageSize;
-    const 跳过 = Math.max(0, 起 - 项目筛.行.length);
-    return { 页码, 起, 止, 跳过, 段P: Promise.resolve(取段(跳过, 止 - 跳过)) };
-  })() : null;
-  // 行那句回来之后再起数（先出行时）：数的几句很重，和行同时发会让行排在它们后面
+  // 先出行：行那句先发、回来后再起数（1214A-poolid：数的几句很重，同时发行会排在它们后面白等约 100–250 ms；数到齐时刻不变）
+  const 首发 = 选.先出行 ? (() => { const 页码 = Math.max(1, Math.floor(page) || 1), 起 = (页码 - 1) * pageSize, 跳过 = Math.max(0, 起 - 项目筛.行.length); return { 页码, 起, 止: 起 + pageSize, 跳过, 段P: Promise.resolve(取段(跳过, 起 + pageSize - 跳过)) }; })() : null;
   const 起数 = () => { const p = 数一数().then(算数); p.catch(() => undefined); return p; };
   const 数P = 首发 ? 首发.段P.then(() => undefined, () => undefined).then(起数) : 起数();
   数P.catch(() => undefined);
