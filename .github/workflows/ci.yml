@@ -171,7 +171,10 @@ jobs:
         # 有几份单测在真 Chromium 里点组件（ai-settings-ui、import-ai-columns-ui、r6-review-otp、r7-review-auth-ui），
         # 没装浏览器整份起不来（2026-10-05 main 上第一次撞到）
       - if: steps.scope.outputs.run == 'true'
-        run: npx playwright install --with-deps chromium
+        # 装系统依赖前先去掉微软的 apt 源：用不到它，它回 403 时整片测试会在装浏览器这步红掉（2026-12-13 main 和 PR 各撞一次）
+        run: |
+          sudo grep -rl packages.microsoft.com /etc/apt/sources.list.d 2>/dev/null | xargs -r sudo rm -f
+          npx playwright install --with-deps chromium
         # 与生产（Dockerfile 的 ENV TZ=Asia/Shanghai）一致。
         # vitest.config.ts 里也钉了一道，这里再写一次是为了让人看 workflow 就知道。
         # 每片在自己的机器上跑，测试库 prisma/test.db 各建各的，互不干扰
