@@ -500,10 +500,7 @@ async function 项目回收起点们(projectIds: readonly string[], 系统起算
  */
 async function 项目换人日们(projectIds: readonly string[], 规则: 组织规则): Promise<Map<string, string>> {
   const 出 = new Map<string, string>();
-  const 痕们 = await 分段查([...projectIds], (段) => 看全部(() => prisma.projectNodeLog.findMany({
-    where: { projectId: { in: 段 }, kind: { in: ["transfer", "pool-claim"] } },
-    select: { projectId: true, kind: true, userId: true, reason: true, at: true, project: { select: { customerId: true } } },
-  })));
+  const 痕们 = await 分段查([...projectIds], (段) => 看全部(() => prisma.projectNodeLog.findMany({ where: { projectId: { in: 段 }, kind: { in: ["transfer", "pool-claim"] } }, select: { projectId: true, kind: true, userId: true, reason: true, at: true, project: { select: { customerId: true } } } })));
   if (!痕们.length) return 出;
   const 客户ids = [...new Set(痕们.map((x) => x.project.customerId))];
   const 日志 = await 分段查(客户ids, (段) => 看全部(() => prisma.customerOwnerLog.findMany({ where: { customerId: { in: 段 } }, select: { id: true, customerId: true, at: true, kind: true, clockReset: true, fromOwnerId: true }, orderBy: [{ at: "asc" }, { id: "asc" }] })));
