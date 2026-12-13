@@ -104,7 +104,12 @@ const 每趟条数 = 25;
 /** note 里最多留多少条「没写进去」的明细 */
 const 失败上限 = 200;
 
-export type 失败明细 = { 实体: 实体; 外部ID: string; 行号?: number; 出处?: string; 原因: string };
+export type 失败明细 = { 实体: 实体; 外部ID: string; 行号?: number; 出处?: string; 原因: string; 锁位数?: number; 锁编号们?: string[] };
+/** 锁定客户的分配方式没改（导入分配方式已锁话）合并成的那一条：位数 + 前几个编号，不占 失败上限 的名额（一批里锁定的客户可能成百上千位） */
+const 锁条编号数 = 10;
+const 是锁合并条 = (x: 失败明细) => x.锁位数 !== undefined;
+/** 明细满了没有（合并条不算）：别的原因记到 失败上限 条为止 */
+const 明细满了 = (们: 失败明细[]) => 们.filter((x) => !是锁合并条(x)).length >= 失败上限;
 export type 写入结果 = {
   状态: string;
   完了: boolean;
@@ -591,7 +596,21 @@ export async function 记没写的格(tx: Tx, 批次Id: string, w: { 实体: 实
   const 批 = await tx.entImportBatch.findUnique({ where: { id: 批次Id }, select: { note: true } });
   if (!批) return;
   const 们 = 解<失败明细[]>(批.note, []);
-  if (们.length >= 失败上限) return;
+  // 分配方式被锁（审后修 3）：合并成一条——写明共多少位 + 前 10 个编号，不一位一条、不占 200 条名额
+  if (原因 === 导入分配方式已锁话) {
+    const 旧 = 们.find(是锁合并条);
+    const 位数 = (旧?.锁位数 ?? 0) + 1;
+    const 编号们 = [...(旧?.锁编号们 ?? [])];
+    if (编号们.length < 锁条编号数) 编号们.push(w.外部ID);
+    const 条: 失败明细 = {
+      实体: w.实体, 外部ID: "多位客户", 原因: `${导入分配方式已锁话}：共 ${位数} 位，前 ${编号们.length} 个编号 ${编号们.join("、")}${位数 > 编号们.length ? " 等" : ""}`,
+      锁位数: 位数, 锁编号们: 编号们,
+    };
+    if (旧) 们.splice(们.indexOf(旧), 1, 条); else 们.push(条);
+    await tx.entImportBatch.update({ where: { id: 批次Id }, data: { note: J(们) } });
+    return;
+  }
+  if (明细满了(们)) return;
   们.push({ 实体: w.实体, 外部ID: w.外部ID, 行号: w.行号, 出处: w.出处, 原因 });
   await tx.entImportBatch.update({ where: { id: 批次Id }, data: { note: J(们) } });
 }
@@ -601,7 +620,7 @@ export async function 记被异议拦的行(tx: Tx, 批次Id: string, w: { 实�
   const 批 = await tx.entImportBatch.findUnique({ where: { id: 批次Id }, select: { note: true } });
   if (!批) return;
   const 们 = 解<失败明细[]>(批.note, []);
-  if (们.length >= 失败上限) return;
+  if (明细满了(们)) return;
   们.push({ 实体: w.实体, 外部ID: w.外部ID, 行号: w.行号, 出处: w.出处, 原因: `没改负责人，整行跳过：${话}（裁定后再导一次）` });
   await tx.entImportBatch.update({ where: { id: 批次Id }, data: { note: J(们) } });
 }
@@ -974,7 +993,7 @@ async function 记没处落的号(tx: Tx, 批次Id: string, customerId: string, 
   const 批 = await tx.entImportBatch.findUnique({ where: { id: 批次Id }, select: { note: true, source: true } });
   if (!批) return;
   const 们 = 解<失败明细[]>(批.note, []);
-  if (们.length >= 失败上限) return;
+  if (明细满了(们)) return;
   const ref = await tx.entExternalRef.findFirst({ where: { source: 批.source, entity: "customer", targetId: customerId }, select: { externalId: true } });
   const 叫 = 客户名.trim() ? `客户「${客户名.trim()}」` : "这位客户";
   们.push({
@@ -1297,7 +1316,7 @@ export async function 写一批(批次Id: string, 用户: Actor, opts: { 段长�
             // 同次调用里前面的行可能已经往 note 里记了（被转让异议拦的行、电话没处落的号）：用库里最新的那份接着记，不拿开头读的旧内存整个盖掉
             const 最新 = await prisma.entImportBatch.findUnique({ where: { id: 批次Id }, select: { note: true } });
             失败们.splice(0, 失败们.length, ...解<失败明细[]>(最新?.note, []));
-            if (失败们.length < 失败上限) 失败们.push({ 实体: w.实体, 外部ID: w.外部ID, 行号: w.行号, 出处: w.出处, 原因: 原因(e1) });
+            if (!明细满了(失败们)) 失败们.push({ 实体: w.实体, 外部ID: w.外部ID, 行号: w.行号, 出处: w.出处, 原因: 原因(e1) });
             const n = await prisma.entImportBatch.updateMany({
               where: { id: 批次Id, cursor: 游标 + i, status: "applying" },
               data: { cursor: { increment: 1 }, failed: { increment: 1 }, note: J(失败们) },

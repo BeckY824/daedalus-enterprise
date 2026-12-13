@@ -6,7 +6,7 @@
  *   - 行内改负责人：patchCustomer（企业版换人一律走转让框，但提示要对：能转的人不能被说成「虚线下属只读」）。
  * 没有日期相关逻辑，不依赖真实今天。
  */
-import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const 当前 = vi.hoisted(() => ({ 我: { id: "", name: "", email: "", role: "ADMIN", title: "", avatar: null as string | null } }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
@@ -108,8 +108,11 @@ describe("条线总管理转本线、非下属的客户 / 项目", () => {
 
 describe("1213A-small4 审后修 1：条线总管理改项目只在「本线、非公海、真换人」时放开限定，公海回避不被一并放掉", () => {
   /** 条线总管理自己放回公海的项目：负责人清空、进公海时刻 = 现在，历史负责人记他自己（回避期内） */
+  const 基 = 1_000_000_000_000; // 注入的固定时刻（只定「现在」，回避期按它算）
+  beforeEach(() => { vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(基); });
+  afterEach(() => { vi.useRealTimers(); });
   const 放回公海的 = async (id: string) => {
-    await prisma.project.create({ data: { id, name: "放回的项目", customerId: 客户号.同线, ownerId: "", creatorId: ID.同线, phase: "需求确认", bizLine: "内贸", pooledAt: new Date(), poolPrevOwnerId: ID.总 } });
+    await prisma.project.create({ data: { id, name: "放回的项目", customerId: 客户号.同线, ownerId: "", creatorId: ID.同线, phase: "需求确认", bizLine: "内贸", pooledAt: new Date(基), poolPrevOwnerId: ID.总 } });
   };
   const 现负责人 = async (p: string) => (await prisma.project.findUniqueOrThrow({ where: { id: p } })).ownerId;
 

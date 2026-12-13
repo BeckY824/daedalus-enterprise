@@ -335,7 +335,8 @@ function CustomerFormInner({
   }
   /**
    * 点保存没过校验：和新建弹窗（ProjectWizard 点建好）同一套——底栏出「还差 N 项」小签（.cr-miss，和新建弹窗同一个类），
-   * 框身滚到第一处缺的格子居中、焦点也跳过去（1213A-small4）。填好一格小签数跟着减，全填好 / 关框 = 收掉
+   * 框身滚到第一处缺的格子居中、焦点也跳过去（1213A-small4）。填好一格小签数跟着减，全填好 / 关框 = 收掉。
+   * 新建、编辑**都保留**（同一份表单，行为一致，审后修 5）：小签和滚动都不加 editing 条件；两边各一条用例（tests/ent-customer-form-miss.ui.test.ts）
    */
   const [还差, set还差] = useState(0);
   const 没过的们 = (e: unknown): { name: (string | number)[] }[] => (isFormValidationError(e) ? (e as { errorFields: { name: (string | number)[] }[] }).errorFields : []);

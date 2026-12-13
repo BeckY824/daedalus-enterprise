@@ -78,14 +78,16 @@ type Tx = Parameters<Parameters<typeof prisma.$transaction>[0]>[0];
  * 传了 判权限的负责人 且客户负责人在这中间变了 = 回 重试记号（不作废，让点的人刷新再点）。成立 = null
  */
 async function 不成立原因(db: Tx, org: 组织, 行: { projectId: string; customerId: string; creatorId: string }, 判权限的负责人?: string | null): Promise<string | null> {
-  const 客 = await db.customer.findUnique({ where: { id: 行.customerId }, select: { salesOwnerId: true, deletedAt: true } });
+  const 客 = await db.customer.findUnique({ where: { id: 行.customerId }, select: { salesOwnerId: true, deletedAt: true, bizLine: true } });
   if (!客 || 客.deletedAt) return "客户已被删除或并入别的客户";
   if (await db.customerPool.findUnique({ where: { customerId: 行.customerId }, select: { customerId: true } })) return "客户已进公海（公海客户要先领取才能建项目）";
   if (!org.成员.has(行.creatorId) || 不能当负责人话(org, 行.creatorId)) return "建的人已停用或不能再当负责人";
   // 1213A-small4：等确认期间建的人换了业务线（内贸 → 外贸）：不能在别人的客户下建别线项目（建项目那一刻的「新建别线问题」，project-actions.ts），同意时重判
   const 线 = 受线管的线(org, 行.creatorId);
   const 项目线 = (await db.project.findUnique({ where: { id: 行.projectId }, select: { bizLine: true } }))?.bizLine;
-  if (新建别线话(线, 项目线, "项目")) return `建的人已改到${线}线，不能在别人的客户下建${项目线}项目`;
+  // 新建时的例外（新建别线问题 的「客户线」）：客户现在归建的人、项目线和客户线一样 = 存量跨线的客户照常有同线项目，不作废
+  const 例外 = 客.salesOwnerId === 行.creatorId && !!客.bizLine && 客.bizLine === 项目线;
+  if (!例外 && 新建别线话(线, 项目线, "项目")) return `建的人已改到${线}线，不能在别人的客户下建${项目线}项目`;
   if (判权限的负责人 !== undefined && 客.salesOwnerId !== 判权限的负责人) return 重试记号;
   return null;
 }
