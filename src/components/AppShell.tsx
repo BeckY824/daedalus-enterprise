@@ -570,7 +570,7 @@ export default function AppShell({ user, workspace, 收藏 = [], 项目收藏 = 
             }
       }
       aria-label={n.挂要跟 && 要跟说法 ? `${n.label}，${要跟说法}` : n.label}
-      className={`rail-item${亮项 === n.key ? " on" : ""}`}
+      className={`rail-item${亮项 === n.key ? " on" : ""}`} data-tip={n.label}
     >
       {/* 选中那块底色是**同一块**在两项之间滑过去的（layoutId），不是这边灭那边亮。
           切页时眼睛跟着它走，不用重新找自己在哪一项上。
@@ -848,7 +848,7 @@ export default function AppShell({ user, workspace, 收藏 = [], 项目收藏 = 
             产品名改由标签页标题（「客户 · Daedalus CRM」，见下面 当前页名）和图标、登录页来认。
           */}
           {带名("search", "搜索", (
-            <button type="button" className="rail-search" onClick={() => window.dispatchEvent(new Event("cmdbar:open"))} aria-label={页内占着CmdK ? "搜索" : `搜索（${modifier}K）`}>
+            <button type="button" className="rail-search" data-tip="搜索" onClick={() => window.dispatchEvent(new Event("cmdbar:open"))} aria-label={页内占着CmdK ? "搜索" : `搜索（${modifier}K）`}>
               <SearchOutlined />
               <span>搜索</span>
               {/* 首页的 ⌘K 是「回问答框」、记录页是「换一位」：那两处不写，免得标签和按下去的对不上（lib/roster.ts） */}
@@ -878,7 +878,7 @@ export default function AppShell({ user, workspace, 收藏 = [], 项目收藏 = 
               <div key={栏.路} className="rail-fav" aria-label={栏.标}>
                 <div className="rail-fav-h">{栏.名}</div>
                 {栏.项.map((c: { id: string; name: string; 去?: string }) => 带名(c.id, c.name, (
-                  <Link href={c.去 ?? `${栏.路}/${c.id}`} {...悬停取(c.去 ?? `${栏.路}/${c.id}`)} className={`rail-fav-i${收藏亮(c, 栏.路) ? " on" : ""}`} aria-label={c.name}>
+                  <Link href={c.去 ?? `${栏.路}/${c.id}`} {...悬停取(c.去 ?? `${栏.路}/${c.id}`)} className={`rail-fav-i${收藏亮(c, 栏.路) ? " on" : ""}`} aria-label={c.name} data-tip={c.name}>
                     <span className="rail-fav-av" style={{ background: avatarColor(c.name), color: AVATAR_TEXT }}>
                       {initial(c.name)}
                     </span>
@@ -909,7 +909,7 @@ export default function AppShell({ user, workspace, 收藏 = [], 项目收藏 = 
             <Link
               href="/settings"
               {...悬停取("/settings")}
-              aria-label="设置"
+              aria-label="设置" data-tip="设置"
               aria-current={设置亮 ? "page" : undefined}
               className={`rail-item rail-settings${设置亮 ? " on" : ""}`}
             >
@@ -928,7 +928,7 @@ export default function AppShell({ user, workspace, 收藏 = [], 项目收藏 = 
                 而且右边那个小箭头说的就是「点我」——两者得是一回事 */}
             <Dropdown placement="topLeft" trigger={["click"]} menu={userMenu}>
               {带名("me", user.name, (
-                <button type="button" className="rail-user" aria-label={`${user.name}，账号菜单`}>
+                <button type="button" className="rail-user" data-tip={user.name} aria-label={`${user.name}，账号菜单`}>
                   <UserAvatar name={user.name} size={24} fontSize={12} />
                   {/* 名字长了就省略号收尾，不再把整行吃掉；右边那个小箭头是「这儿能点开」的唯一信号——
                       在它之前，这一行和一条静态的署名长得一模一样 */}
