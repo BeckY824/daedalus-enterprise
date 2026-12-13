@@ -234,7 +234,7 @@ test("多角色：老板给销售甲加上市场管理，他就能分配线索�
 
   // 还没分出去的线索（他建的、先占着负责人一格）：只是销售时没有键，加上市场管理就能分
   const 丙客户 = await db.customer.create({ data: { name: "待分配客户丙", phone: "", salesOwnerId: 销售1.id } });
-  const 丙 = await db.project.create({ data: { name: "待分配线索丙", customerId: 丙客户.id, ownerId: 销售1.id, creatorId: 销售1.id, awaitAssignAt: new Date() } });
+  const 丙 = await db.project.create({ data: { name: "待分配线索丙", customerId: 丙客户.id, ownerId: 销售1.id, creatorId: 销售1.id, awaitAssignAt: 丙客户.createdAt } });
 
   await 登录(page, "老板");
   // 单 3 起角色在「团队成员」段的右侧抽屉里改：点成员行 → 抽屉 [data-testid=member-drawer] → 角色框 aria-label「{名} 的角色」→ 保存 [data-set-id=member.drawer.save]
