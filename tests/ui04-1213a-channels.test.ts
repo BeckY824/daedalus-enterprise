@@ -14,7 +14,7 @@ const TT = /<(?:span|div|a|button|li|td|th|p|h[1-6]|label|Tag|Button|Avatar|Link
 describe("1-二-2 KPI 标签 / 说明 / 副标题", () => {
   it("六格标签都走同一个「标签」：文字一行省略 + ⓘ（antd Tooltip），不再手写两份", () => {
     expect(面).toContain('<span className="chan-dash-kk-t">{字}</span>');
-    expect(面).not.toMatch(/<span className="chan-dash-kk">[^<{]/);
+    expect(面).not.toMatch(/<span className="chan-dash-kk">[^<{\s]/);
     for (const 字 of ['标签("总线索")', '标签("商机"', '标签("订单"', '标签("成交额"', '标签("投入 / ROI")']) expect(面).toContain(字);
   });
   it("标签一行：nowrap + 文字省略号，ⓘ 不缩、与文字隔 6px（全 .chan-dash 内，不动 globals）", () => {

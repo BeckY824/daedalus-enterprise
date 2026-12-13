@@ -59,6 +59,8 @@ async function 打开(width: number, o: Record<string, unknown> = {}, 触屏 = f
   await page.route("http://ca1.test/**", (r) => r.fulfill({ contentType: "text/html", body: `<meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><div id='root' style='${壳}'></div>` }));
   await page.goto("http://ca1.test/channels");
   await page.addStyleTag({ content: 读全局样式() });
+  // 页面自己 import 的渠道页样式（page.tsx）：6 格 KPI 独立白卡、标签一行（UI-04）
+  await page.addStyleTag({ path: path.resolve("src/app/(app)/channels/chan-kpi-cards.css") });
   await page.evaluate((x) => { (window as unknown as { __能录: boolean }).__能录 = x; }, o.能录 !== false);
   await page.addScriptTag({ content: bundle });
   await page.evaluate((x) => (window as unknown as { __画: (o: unknown) => void }).__画(x), o);
