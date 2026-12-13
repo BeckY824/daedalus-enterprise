@@ -102,8 +102,12 @@ export const 不同步表 = [
   "EntCoachTopic", "EntCoachReply",
   // 企业版录音点评的录音（2026-11-22，迁移 162）：同上
   "EntCoachRecording",
+  // 批量操作记录的对象清单（1213A-B3，迁移 20261213200100）：只在企业版这台服务器上，跟着 AuditLog 的批量行走，不走团队同步
+  "AuditLogTarget",
   // 话术库（2026-12-11，迁移 20261211120000）：企业版一台服务器上的网页，不走团队同步
   "EntScript", "EntScriptScene", "EntRecordingStar", "EntRecordingStarVote",
+  // 能力打分存分（2026-12-13，迁移 20261213100000）：同上，企业版一台服务器上的网页
+  "EntSkillScore",
   // 企业版客户三态：客户钟、状态留痕、冷项目（2026-11-11，migrations/121–123）：同上
   "EntCustomerClock", "EntCustomerStateLog", "EntProjectCold",
   // E-1021 起算往后挪小表（迁移 E-1021）：同上，企业版一台服务器上的写入脚本落的，不走团队同步
@@ -157,7 +161,8 @@ export const 不同步表 = [
  */
 export const 不同步列: Record<string, string[]> = {
   // customerNo：客户编号（11-17 PR-1）企业版服务器上发号、唯一索引，不随团队同步带到别的机器
-  Customer: ["lastFollowAt", "customerNo"],
+  // assignLock：分配方式「人工锁定」标记（1213A-B3）企业版一台服务器上的重算依据，不随团队同步
+  Customer: ["lastFollowAt", "customerNo", "assignLock"],
   User: ["password", "role"],
 };
 
@@ -248,6 +253,9 @@ export const 指向人的列: [string, string][] = [
   ["EntRecordingStar", "nominatorId"],
   ["EntRecordingStar", "decidedById"],
   ["EntRecordingStarVote", "userId"],
+  // 能力打分（2026-12-13）：被评人、打分人，不建外键
+  ["EntSkillScore", "subjectId"],
+  ["EntSkillScore", "raterId"],
   // 企业版客户三态状态留痕（2026-11-11）：谁改的；撤销转让 / 待交接那几行的从谁、到谁（迁移 128 / 129）。都不建外键
   ["EntCustomerStateLog", "userId"],
   ["EntCustomerStateLog", "fromOwnerId"],

@@ -122,6 +122,7 @@ export async function 挂起移交作废(现在: Date = new Date()): Promise<num
         user: 系统, action: "assign", entity: "Customer", entityId: null,
         summary: `「${发起人?.name ?? h.byUserId}」申请移交给「${接手人?.name ?? h.toUserId}」的${几位}超过 ${移交作废天数} 天没人处理，申请自动作废，数据留在原负责人名下`,
         detail: { 交接: h.id, kind: "转让", 状态: 已作废, fromUserId: h.fromUserId, toUserId: h.toUserId, 客户: ids },
+        targets: { ids },
       });
       await prisma.entNotice.updateMany({ where: { userId: h.toUserId, dedupeKey: `handover:${h.id}:发起`, readAt: null }, data: { readAt: 现在 } });
       // F-077：超时作废也告诉接手人（原来只通知申请人）：等确认的那条已标已读，再给一条「已作废、不用确认」站内（飞书照开关）。

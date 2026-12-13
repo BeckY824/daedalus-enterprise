@@ -75,7 +75,7 @@ async function 按天扫(me: { id: string; name: string }, 今: Date): Promise<n
     await 记客户放回人(prisma, 要掉.map((c) => ({ id: c.id, 从: c.salesOwnerId })));
     忘掉企业版范围(); // 负责人回避名单变了（11-03）
     await recordAudit({
-      user: me, action: "pool", entity: "Customer",
+      user: me, action: "pool", entity: "Customer", targets: { ids: 要掉.map((c) => c.id) },
       summary: `${要掉.length} 名${b.customer}${b.poolDays} 天没跟进，自动放进公海`,
       detail: { ids: 要掉.map((c) => c.id), poolDays: b.poolDays },
     });

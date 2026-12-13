@@ -7,6 +7,7 @@ import { 明细文字 } from "@/lib/audit-detail";
 import { useBusiness } from "@/lib/business-client";
 import { AI明细行们 } from "./audit-ai-detail";
 import AuditProfileUndo from "./AuditProfileUndo";
+import AuditCustomerFilter from "./AuditCustomerFilter";
 
 /** 设置 · 操作日志：每一次改动的记录，只增不改不删。最近 200 条由 SettingsBody 取好传进来 */
 
@@ -72,7 +73,7 @@ const ENTITY_LABEL: Record<string, string> = {
   EntCommission: "提成", EntLeadVerify: "线索验证",
   // 2026-11-03 D6-2：这几类原来直接露英文表名；新加 recordAudit 记得补（tests/audit-labels 守着）
   EntBlockerReason: "阻碍原因", EntProjectPayment: "回款", EntDictItem: "字典", EntOrgSync: "通讯录同步", EntConn: "连接设置",
-  EntChannelMain: "主渠道", EntDupeHit: "重复客户处理", EntCoachTopic: "教练主题", EntCoachRecording: "点评录音", EntScript: "话术", EntScriptScene: "话术场景", EntRecordingStar: "录音加精",
+  EntChannelMain: "主渠道", EntDupeHit: "重复客户处理", EntCoachTopic: "教练主题", EntCoachRecording: "点评录音", EntScript: "话术", EntScriptScene: "话术场景", EntRecordingStar: "录音加精", EntSkillScore: "能力打分",
   // 合并台账导出（12-02，lib/enterprise/merge-ledger.ts）
   EntCustomerMerge: "合并台账",
 };
@@ -91,7 +92,7 @@ const ACTION_COLOR: Record<string, string> = {
 };
 
 /** 导出 = 设置 →「导出记录」：同一张表只放导出那几条，抬头换成导出的说法（11-03） */
-export default function AuditTab({ logs, 导出 = false, 范围 }: { logs: AuditRow[]; 导出?: boolean; /** 销售管理只看自己 + 下属（E-490 第 3 条），说明里写明 */ 范围?: "自己和下属" }) {
+export default function AuditTab({ logs, 导出 = false, 范围, 查客户 = false }: { logs: AuditRow[]; 导出?: boolean; /** 企业版操作日志页：出「客户编号」筛选（批量操作按客户查） */ 查客户?: boolean; /** 销售管理只看自己 + 下属（E-490 第 3 条），说明里写明 */ 范围?: "自己和下属" }) {
   const b = useBusiness();
   /** 补画像那条展开后取到的实际可撤态 → 底部「状态」行（audit-ai-detail.ts 状态句） */
   const [撤态, set撤态] = useState<Record<string, string>>({});
@@ -105,6 +106,7 @@ export default function AuditTab({ logs, 导出 = false, 范围 }: { logs: Audit
                 title={导出 ? "谁、什么时候导出了哪张表、多少行" : `${b.customer}等业务数据的修改会记录在这里`}
                 description={导出 ? "每导出一次记一条，展开看当时的筛选条件。只有系统管理员看得到，此处显示最近 200 条。" : 范围 ? "只显示你和你的下属的操作，只能看、不能导出；记录只增不改不删。此处显示最近 200 条。" : "记录只增不改不删，成员被停用或删除后其历史操作仍然保留。此处显示最近 200 条。"}
               />
+              {查客户 && !导出 && <AuditCustomerFilter 动作叫法={动作叫法} />}
               <Table<AuditRow> data-set-id={导出 ? "exports.table" : "audit.table"}
                 rowKey="id"
                 size="middle"

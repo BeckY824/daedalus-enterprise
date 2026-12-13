@@ -37,6 +37,8 @@ export type 自动分配还原 = {
   公海: string | null;
   /** 分之前这条的分配方式是「暂不分配」、这一下改成了自动分配（审核 11-18 第 11 项）：撤销还成暂不分配 */
   暂不分配?: boolean;
+  /** 分之前项目上按负责人推的线、这一下改成了分到的那条线（1213A fix70b）：撤销还回去 */
+  原线?: "内贸" | "外贸";
   /** 市场转销售连客户一起转了：客户、原客户负责人、一起带过去的 */
   客户?: { customerId: string; 原: string; 带过来: 带走的 };
   /** 项目层换人搬走的待办、计划（不在公海的转让一律搬，E-597 四.3）：id + 搬之前的标（原标），撤销时还回原负责人、标还成原样 */
@@ -55,7 +57,7 @@ const 串或空 = (x: unknown): string | null => (typeof x === "string" && x ? x
 export function 规整还原单(x: unknown): 自动分配还原 | null {
   if (!x || typeof x !== "object") return null;
   const o = x as Record<string, unknown>;
-  const 单: 自动分配还原 = { 原: 串或空(o.原), 待分配: 串或空(o.待分配), 公海: 串或空(o.公海), ...(o.暂不分配 === true ? { 暂不分配: true } : {}) };
+  const 单: 自动分配还原 = { 原: 串或空(o.原), 待分配: 串或空(o.待分配), 公海: 串或空(o.公海), ...(o.暂不分配 === true ? { 暂不分配: true } : {}), ...(o.原线 === "内贸" || o.原线 === "外贸" ? { 原线: o.原线 } : {}) };
   const c = o.客户 as Record<string, unknown> | undefined;
   if (c && typeof c === "object" && typeof c.customerId === "string" && typeof c.原 === "string") {
     const 带 = (c.带过来 ?? {}) as Record<string, unknown>;
@@ -165,6 +167,7 @@ export async function 撤回自动分配(
   if (改.count !== 1) throw new 对不上("这条新线索刚又被改过");
   // 这一下把「暂不分配」改成了自动分配的：还成暂不分配（还原单不可信：只认现在还是这次写的自动分配叫法的）
   if (单.暂不分配) await tx.project.updateMany({ where: { id: p.id, ownerId: 原, assignMode: 方式 }, data: { assignMode: await 分配方式叫法(3, tx) } });
+  if (单.原线) await tx.project.updateMany({ where: { id: p.id, ownerId: 原, bizLine: 单.原线 === "内贸" ? "外贸" : "内贸" }, data: { bizLine: 单.原线 } });
   // 这一下推进线索验证的：推回潜客培育（只认转让痕之后、这位操作人推的那行；负责人已还给 原）
   await 推回潜客培育(tx, [p.id], 原, { 不早于: 痕.at, 操作人 });
   await tx.projectNodeLog.delete({ where: { id: 痕.id } });

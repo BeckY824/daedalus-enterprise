@@ -117,3 +117,68 @@ export type 月快照 = { 月: string; 来源: 选用套["来源"]; 版本: numb
 export function 做月快照(月: string, 套: 选用套, p: 参与方): 月快照 {
   return { 月, 来源: 套.来源, 版本: 套.版本, 权重: { ...套.权重 }, 参与方: { ...p }, 比例: 生效比例(p) };
 }
+
+// ───────── 第二段：打分录入 + 存分（12-13）─────────
+
+/** 打分方：上级（直属上级、有范围的管理角色）/ 自评（本人）。存库的字面就是这两个字 */
+export type 打分方 = "上级" | "自评";
+export const 打分方们: readonly 打分方[] = ["上级", "自评"];
+/**
+ * 量表：每项 1–5 的整数（方案第 5 节建议值，E-1201 请 Even 定量表，她 E-1203 没改量表 = 先按这个做；常量集中一处，改量表只改这里和文案）。
+ * 综合分按百分制显示：Σ(单项 × 权重 / 100) / 最高分 × 100，四舍五入到整数
+ */
+export const 分数范围 = { 最小: 1, 最大: 5 } as const;
+export type 五项分 = Record<能力键, number>;
+
+export function 校验分数(x: unknown): { ok: true; 分: 五项分 } | { ok: false; error: string } {
+  const o = x as Record<string, unknown> | null;
+  if (!o || typeof o !== "object" || Array.isArray(o)) return { ok: false, error: "分数格式不对" };
+  if (Object.keys(o).some((k) => !(能力键们 as readonly string[]).includes(k))) return { ok: false, error: "只有认知力、专业力、关系力、谈判力、执行力五项" };
+  const 出 = {} as 五项分;
+  for (const { 键, 名 } of 能力们) {
+    const v = o[键];
+    if (typeof v !== "number" || !Number.isInteger(v) || v < 分数范围.最小 || v > 分数范围.最大) return { ok: false, error: `${名}要打 ${分数范围.最小} 到 ${分数范围.最大} 的整数` };
+    出[键] = v;
+  }
+  return { ok: true, 分: 出 };
+}
+
+export const 月份格式 = /^\d{4}-(0[1-9]|1[0-2])$/;
+/** 月份往前 / 往后挪一个月（纯字符串算，不碰时钟） */
+export function 挪月(月: string, 步: 1 | -1): string {
+  const [y, m] = 月.split("-").map(Number);
+  const 序 = y * 12 + (m - 1) + 步;
+  return `${Math.floor(序 / 12)}-${String((序 % 12) + 1).padStart(2, "0")}`;
+}
+
+export type 合成结果 = {
+  /** 每项合成分（保留 1 位小数）；没有可用的分 = null */
+  单项: Record<能力键, number | null>;
+  /** 百分制综合分（整数）；没有可用的分 = null */
+  综合: number | null;
+  /** 两边都参与、但只有一方打了：按已打的那一方算，标出是哪一方；其余 = null */
+  仅: 打分方 | null;
+};
+const 一位 = (n: number) => Math.round(n * 10) / 10;
+/**
+ * 按当月快照合成：单项 = 各方分按「比例」加权平均，只有一方打了就按那一方（不把没打的当 0）；比例为 0 的一方不参与。
+ * 综合 = Σ(单项 × 该月权重 / 100) 折成百分制。权重、比例都用传进来的当月快照，不读现行设置（改权重不回改旧月份）
+ */
+export function 合成综合(权重: 权重, 比例: { 上级: number; 自评: number }, 上级: 五项分 | null, 自评: 五项分 | null): 合成结果 {
+  const 参 = [
+    { 方: "上级" as const, 分: 上级, 比: 比例.上级 },
+    { 方: "自评" as const, 分: 自评, 比: 比例.自评 },
+  ];
+  const 在 = 参.filter((x) => x.分 && x.比 > 0);
+  const 和 = 在.reduce((a, x) => a + x.比, 0);
+  const 空 = { 单项: Object.fromEntries(能力键们.map((k) => [k, null])) as Record<能力键, number | null>, 综合: null, 仅: null };
+  if (!在.length || 和 <= 0) return 空;
+  const 原 = Object.fromEntries(能力键们.map((k) => [k, 在.reduce((a, x) => a + x.分![k] * x.比, 0) / 和])) as Record<能力键, number>;
+  const 总 = 能力键们.reduce((a, k) => a + (原[k] * 权重[k]) / 权重合计, 0);
+  const 应有 = 参.filter((x) => x.比 > 0);
+  return {
+    单项: Object.fromEntries(能力键们.map((k) => [k, 一位(原[k])])) as Record<能力键, number | null>,
+    综合: Math.round((总 / 分数范围.最大) * 100),
+    仅: 应有.length > 1 && 在.length === 1 ? 在[0].方 : null,
+  };
+}

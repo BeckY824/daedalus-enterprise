@@ -62,6 +62,8 @@ const 可写: Record<string, string[]> = {
   EntScriptScene: ["name"],
   // 录音加精（2026-12-11）：提名理由、驳回理由由人填（script-library/star-actions.ts → lib/enterprise/recording-star.ts）
   EntRecordingStar: ["note", "rejectNote"],
+  // 能力打分（2026-12-13）：上级 / 本人打的五项分（skill-score/actions.ts 提交能力分 → lib/enterprise/skill-score-entry.ts）
+  EntSkillScore: ["cognition", "expertise", "relationship", "negotiation", "execution"],
   // 企业版沟通标记（2026-10-26）：记项目沟通 / 建档向导一起写，沟通弹窗里选阶段、选客户是否明确回复
   EntFollowUpMark: ["phase", "replied"],
   // 企业版提成（2026-10-26）：projects/commission-actions.ts 的 存项目底价 / 存提成分配
@@ -151,6 +153,12 @@ const 可写: Record<string, string[]> = {
 
 /** 派生 / 只读：写明为什么不能直接改 */
 const 派生: Record<string, Record<string, string>> = {
+  // 批量操作记录的对象清单（1213A-B3，迁移 20261213200100）：只由 recordAudit 在写批量日志时一并记（lib/enterprise/audit-targets.ts）和回填脚本写，不给人改
+  AuditLogTarget: {
+    auditLogId: "哪一条批量操作日志（AuditLog.id），写日志时系统带上",
+    entity: "涉及的对象类型（Customer / Project），写日志时系统带上",
+    entityId: "涉及的那一位客户 / 那一个项目的 id，写日志时系统逐个记下",
+  },
   // 5.3 沟通无感录入入站采集表（迁移 20261205160000-inbound-communication-ingest）：回调与上传入口幂等落一行，后续解析推进状态，不给表单手改单格
   InboundCommunicationIngest: {
     channel: "从哪条入站通道进来（飞书 / 网页语音 / 手机语音等），落库时按入口定",
@@ -876,6 +884,19 @@ const 系统事实: Record<string, Record<string, 系统事实项>> = {
     userId: { 写入方: ["src/lib/enterprise/recording-star.ts"], 说明: "投票人，投票时记当前登录账号（不能代别人）" },
     roles: { 写入方: ["src/lib/enterprise/recording-star.ts"], 说明: "这张票顶的确认人类别，系统按投票人身份算" },
   },
+  // 能力打分（2026-12-13，迁移 20261213100000）：lib/enterprise/skill-score-entry.ts 系统写
+  EntSkillScore: {
+    month: { 写入方: ["src/lib/enterprise/skill-score-entry.ts"], 说明: "月份，提交时按注入时钟（北京时间）算，不能选别的月" },
+    subjectId: { 写入方: ["src/lib/enterprise/skill-score-entry.ts"], 说明: "被评人，提交时按所点的那一行定，服务端核过在打分范围内" },
+    party: { 写入方: ["src/lib/enterprise/skill-score-entry.ts"], 说明: "上级 / 自评，按点的是「打分」还是「自评」定" },
+    raterId: { 写入方: ["src/lib/enterprise/skill-score-entry.ts"], 说明: "打分人，当前登录账号（不能代别人）" },
+    revision: { 写入方: ["src/lib/enterprise/skill-score-entry.ts"], 说明: "第几次写，首次 1、每覆盖一次 +1，系统算" },
+    ratedAt: { 写入方: ["src/lib/enterprise/skill-score-entry.ts"], 说明: "最近一次提交时刻，系统写（注入时钟）" },
+    weightSource: { 写入方: ["src/lib/enterprise/skill-score-entry.ts"], 说明: "当月用的权重来源（公司默认 / 单独一套），该人该月第一次有分时按当时设置锁定" },
+    weightVersion: { 写入方: ["src/lib/enterprise/skill-score-entry.ts"], 说明: "当月用的权重版本号，同上锁定" },
+    weights: { 写入方: ["src/lib/enterprise/skill-score-entry.ts"], 说明: "当月用的五项权重快照，同上锁定，之后改权重不回改" },
+    parties: { 写入方: ["src/lib/enterprise/skill-score-entry.ts"], 说明: "写这一行时的参与方设置快照，系统写" },
+  },
   EntScriptScene: {
     sortOrder: { 写入方: ["src/lib/enterprise/script-lib.ts"], 说明: "场景顺序，新增时排最后、默认四项按 0–3 补，界面暂不改顺序" },
     preset: { 写入方: ["src/lib/enterprise/script-lib.ts"], 说明: "默认四项补进时置 true（可改名、不可停用），用户新增的为 false" },
@@ -891,6 +912,10 @@ const 系统事实: Record<string, Record<string, 系统事实项>> = {
       写入方: ["src/lib/enterprise/flow-line.ts"],
       说明: "流转线（迁移 158，32G）：名下线索最近一次写的流转线，跟着 Project.flowLine 一起写（flow-line.ts 写流转线，裸 SQL 不碰 updatedAt）；公海按线可见用它",
       仓库外: "老数据由一次性定线脚本回填（r20-按线定线）",
+    },
+    assignLock: {
+      写入方: ["src/lib/enterprise/assign-lock.ts"],
+      说明: "分配方式「人工锁定」标记（迁移 20261213200000，1213A-B3）：有人在页面上手动改分配方式时系统写（assign-lock.ts），「跟项目推」的重算跳过它；存量由 scripts/ent-assign-lock-backfill.ts 另写",
     },
     assignWay: {
       写入方: ["src/lib/enterprise/customer-assign-way.ts", "src/lib/enterprise-import/clean.ts"],

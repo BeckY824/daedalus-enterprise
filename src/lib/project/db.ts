@@ -1718,7 +1718,7 @@ async function 按规则收回(me: { id: string; name: string }, 今: Date): Pro
   if (收了.length) {
     忘掉企业版范围(); // 超时回到公海的也算他退的（pool-release 留痕），回避名单变了
     await recordAudit({
-      user: 系统, action: "pool", entity: "Project",
+      user: 系统, action: "pool", entity: "Project", targets: { ids: 收了, 含所属客户: true },
       summary: `${收了.length} 个项目超过进程处理时长没跟进，自动回到线索公海`,
       detail: { ids: 收了, 节点天数: 规则.超时回收.节点天数, 外贸节点天数: 规则.超时回收.外贸节点天数 ?? {} },
     });

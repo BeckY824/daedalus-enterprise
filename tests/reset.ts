@@ -25,6 +25,7 @@ async function 清空() {
   await prisma.aiProject.deleteMany();
   await prisma.setting.deleteMany();
   await prisma.auditLog.deleteMany();
+  await prisma.auditLogTarget.deleteMany(); // 批量操作对象清单（1213A-B3）：不建外键，单独清
   // 导入批次（ImportRow 随批次级联删）
   await prisma.importBatch.deleteMany();
   // 企业版数据接入（EntImportRow 随批次级联删；其余不挂外键，各自清）
@@ -39,6 +40,7 @@ async function 清空() {
   // 话术库（6.3）：不建外键，单独清
   await prisma.entRecordingStar.deleteMany();
   await prisma.entRecordingStarVote.deleteMany();
+  await prisma.entSkillScore.deleteMany();
   await prisma.entScript.deleteMany();
   await prisma.entScriptScene.deleteMany();
   await prisma.entAiHit.deleteMany();
