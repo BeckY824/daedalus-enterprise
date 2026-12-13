@@ -96,53 +96,66 @@ const 没归零 = async (接手日: number) => {
 };
 const 参天 = (n: number) => n; // 项目 day 0 起没动静，第 n 天 = n 天
 
-describe("1214A 冷项目：换负责人四个入口，从接手那天重新数、继续跟次数归 0", () => {
-  it("开关开着（前提）", () => { expect(冷项目新口径开着()).toBe(true); });
-
-  it("转让：总管理转给丙，丙确认交接那天起重新数", async () => {
-    await 标旧轮();
+/** 四个换负责人的入口（都走真动作，在第 40 天做完、丙成了负责人、换人痕校到第 40 天） */
+const 入口们: Record<string, () => Promise<void>> = {
+  转让: async () => {
     现(40);
-    const r = await 以(总管, () => assignSalesOwner([客户], 丙.id, null, undefined, { 说明: "测试原因" }));
-    expect(r.ok).toBe(true);
+    expect((await 以(总管, () => assignSalesOwner([客户], 丙.id, null, undefined, { 说明: "测试原因" }))).ok).toBe(true);
     const h = await prisma.entHandover.findFirst({ where: { status: "待确认" } });
     if (h) expect(await 以(丙, () => 确认交接(h.id))).toMatchObject({ ok: true });
-    expect((await prisma.project.findUniqueOrThrow({ where: { id: 项目 } })).ownerId).toBe(丙.id);
-    await 校时(40);
-    await 归零了(40);
-  });
-
-  it("单个项目领取：公海里的单个项目被丙领走那天起重新数", async () => {
+  },
+  单个项目领取: async () => {
     await prisma.project.update({ where: { id: 项目 }, data: { pooledAt: new Date(), ownerId: "" } });
-    await 标旧轮();
     现(40);
     expect(await 以(丙, () => 领取项目(项目))).toMatchObject({ ok: true });
-    expect((await prisma.project.findUniqueOrThrow({ where: { id: 项目 } })).ownerId).toBe(丙.id);
-    await 校时(40);
-    await 归零了(40);
-  });
-
-  it("整包分配：客户在公海，总管理把项目整包分给丙那天起重新数", async () => {
+  },
+  整包分配: async () => {
     await prisma.customerPool.create({ data: { customerId: 客户, reason: "手动" } });
     await prisma.project.update({ where: { id: 项目 }, data: { pooledAt: new Date(), ownerId: "" } });
-    await 标旧轮();
     现(40);
     expect(await 以(总管, () => 分配公海项目([项目], 丙.id))).toMatchObject({ ok: true });
-    expect((await prisma.project.findUniqueOrThrow({ where: { id: 项目 } })).ownerId).toBe(丙.id);
-    await 校时(40);
-    await 归零了(40);
-  });
-
-  it("离职交接：乙离职，总管理交接给丙，丙确认那天起重新数", async () => {
-    await 标旧轮();
+  },
+  离职交接: async () => {
     现(40);
     await prisma.user.update({ where: { id: 乙.id }, data: { active: false } });
-    const r = await 以(总管, () => 交接客户(乙.id, 客户, 丙.id));
-    expect(r.ok).toBe(true);
+    expect((await 以(总管, () => 交接客户(乙.id, 客户, 丙.id))).ok).toBe(true);
     const h = await prisma.entHandover.findFirstOrThrow({ where: { status: "待确认" } });
     expect(await 以(丙, () => 确认交接(h.id))).toMatchObject({ ok: true });
-    expect((await prisma.project.findUniqueOrThrow({ where: { id: 项目 } })).ownerId).toBe(丙.id);
-    await 校时(40);
-    await 归零了(40);
+  },
+};
+const 做 = async (名: keyof typeof 入口们) => {
+  await 标旧轮();
+  await 入口们[名]();
+  expect((await prisma.project.findUniqueOrThrow({ where: { id: 项目 } })).ownerId).toBe(丙.id);
+  await 校时(40);
+};
+
+describe("1214A 冷项目：换负责人四个入口，从接手那天重新数、继续跟次数归 0", () => {
+  it("开关开着（前提）", () => { expect(冷项目新口径开着()).toBe(true); });
+  for (const 名 of Object.keys(入口们)) {
+    it(`${名}：接手那天起重新数、继续跟次数归 0`, async () => { await 做(名); await 归零了(40); });
+  }
+});
+
+describe("1214A 冷项目：开关关着，四个入口和改前一样（不归零、天数照旧老口径）", () => {
+  beforeEach(() => { 还原?.(); 还原 = 注入开关读取(() => false); });
+  for (const 名 of Object.keys(入口们)) {
+    it(`${名}：关着，换负责人不挪动静日（第 100 天仍按第 0 天算）`, async () => {
+      expect(冷项目新口径开着()).toBe(false);
+      await 做(名);
+      expect((await 读冷项目们([项目], 时(100)))[项目]).toMatchObject({ 天: 100, 动静日: 日(0) });
+    });
+  }
+  it("关着：沉睡客户名下的项目不出提醒（老口径要客户钟活跃）", async () => {
+    await prisma.entCustomerClock.update({ where: { customerId: 客户 }, data: { state: "沉睡" } });
+    const m = await 冷项目分档(await 读组织(), await 生效组织规则(), 时(默认三态规则.冷项目.标冷), 1);
+    expect(m.get(乙.id)).toBeUndefined();
+  });
+  it("关着：负责人停用，直属上级在抄上级那天收的仍是普通「抄送你」行，不是「已停用」代收行", async () => {
+    await prisma.user.update({ where: { id: 乙.id }, data: { active: false } });
+    invalidateSettingsCache();
+    const m = await 冷项目分档(await 读组织(), await 生效组织规则(), 时(默认三态规则.冷项目.抄上级), 1);
+    expect(m.get(销管.id)?.上级.length).toBe(1);
   });
 });
 
