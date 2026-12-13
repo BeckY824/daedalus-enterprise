@@ -117,6 +117,18 @@ export function invalidateSettingsCache() {
   g.__settingsLoading = new Map();
 }
 
+/**
+ * 某个前缀下的全部设置原值，走同一份缓存（不另查库）。能力开关（lib/capability-store.ts）原来每 3 秒另发一句
+ * `Setting WHERE key LIKE 'enterprise.cap.%'`：什么时候撞上全看时钟，查询条数用例时多时少一句（12-14）；
+ * 改成读这份已按库指纹校验的缓存，不再多一句，也不比原来旧
+ */
+export async function 设置原值按前缀(前缀: string): Promise<Map<string, string>> {
+  const all = await loadAll();
+  const 出 = new Map<string, string>();
+  for (const [k, v] of all) if (k.startsWith(前缀)) 出.set(k, v);
+  return 出;
+}
+
 /** 几个 key 原样存的字符串（不解析），走同一份缓存；库里没有的 key 不在结果里 */
 export async function 设置原值们(keys: readonly string[]): Promise<Map<string, string>> {
   const all = await loadAll();

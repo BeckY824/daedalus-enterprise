@@ -64,6 +64,7 @@ import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { 都等齐 } from "./query-log";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
+import { 兜底毫秒 } from "@/lib/capability-store";
 import { 默认组织规则, 默认三态规则 } from "@/lib/project/org-rules";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import CustomerPage from "@/app/(app)/customers/[id]/page";
@@ -145,22 +146,41 @@ beforeEach(async () => {
 });
 afterAll(async () => { vi.unstubAllEnvs(); invalidateSettingsCache(); await prisma.$disconnect(); });
 
-/** 打开一次客户详情：先热一遍（设置缓存、组织缓存这类跨请求的照生产一样是热的），再清掉请求内缓存量第二遍；这样量两次取少的 */
-async function 量(): Promise<string[]> {
-  mocks.user = { ...甲 };
-  const 开 = () => 以谁的身份(甲.id, () => CustomerPage({ params: Promise.resolve({ id: 客户 }), searchParams: Promise.resolve({}) } as never));
-  const 一遍 = async (): Promise<string[]> => {
-    await 开();
+/** 打开一次客户详情：先热一遍（设置缓存、组织缓存这类跨请求的照生产一样是热的），再清掉请求内缓存量第二遍。
+ * `过时钟毫秒`：热完到量之间把 Date 拨过这么久（只拨 Date，不拨定时器），验「缓存到期也不多一句」（12-14：能力开关缓存每 3 秒另发一句 LIKE，原来靠量两遍取少的躲过去） */
+async function 量(谁: 人 = 甲, 过时钟毫秒 = 0): Promise<string[]> {
+  mocks.user = { ...谁 };
+  const 开 = () => 以谁的身份(谁.id, () => CustomerPage({ params: Promise.resolve({ id: 客户 }), searchParams: Promise.resolve({}) } as never));
+  // 热两遍：清过的库第一次打开会顺手建默认字典、写记号（Setting 变了，设置缓存按库指纹作废），只热一遍量到的就成了「第一次打开」
+  await 开();
+  记.缓存.clear();
+  await 开();
+  if (过时钟毫秒) { vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(Date.now() + 过时钟毫秒); }
+  try {
     记.缓存.clear(); 记.句 = []; 记.开 = true; await 都等齐(记.们, 记.句); 记.句 = [];
     try { await 开(); await 都等齐(记.们, 记.句); } finally { 记.开 = false; }
-    return 记.句;
-  };
-  // 跨请求缓存带有效期：机器忙时热完到量之间正好过期，会多读一两句。量两遍取少的那遍，真多了一句两遍都会多，上限不放宽
-  const [甲遍, 乙遍] = [await 一遍(), await 一遍()];
-  return 乙遍.length < 甲遍.length ? 乙遍 : 甲遍;
+  } finally { if (过时钟毫秒) vi.useRealTimers(); }
+  return 记.句;
 }
 
 describe("客户详情一次打开的查询条数", () => {
+  it("缓存到期（拨过 兜底毫秒）也不多发查询：热 / 冷条数一样，销售、销售管理、系统管理员各一遍", async () => {
+    const 经理 = await 造人("jl", "sales_mgr");
+    await prisma.entMember.update({ where: { userId: 甲.id }, data: { managerId: 经理.id } });
+    const 管 = await 造人("adm", "admin");
+    忘掉企业版范围(); invalidateSettingsCache();
+    // 各角色一次打开的条数（12-14 实测，上限 = 实测 +0）：销售 120、销售管理 117、系统管理员 107
+    const 上限: Record<string, number> = { jia: 客户详情查询上限, jl: 117, adm: 107 };
+    for (const 谁 of [甲, 经理, 管]) {
+      await 量(谁);
+      const 热 = await 量(谁);
+      const 冷 = await 量(谁, 兜底毫秒 + 1000);
+      const 齐 = (l: string[]) => l.map((q) => q.replace(/\s+/g, " ")).sort();
+      expect(热.length, 谁.name).toBeLessThanOrEqual(上限[谁.name]);
+      expect(齐(冷), 谁.name).toEqual(齐(热));
+    }
+  });
+
   it("按组织看的销售、有 3 个项目的客户：一共不超过上限条", async () => {
     const 句 = await 量();
     const 表 = new Map<string, number>();
