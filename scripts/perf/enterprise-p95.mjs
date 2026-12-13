@@ -89,13 +89,6 @@ if (!参数["reuse-db"] || !fs.existsSync(库)) {
   结果.seedSec = 计();
 }
 let 种子 = fs.existsSync(种子文件) ? JSON.parse(fs.readFileSync(种子文件, "utf8")) : { extra: false };
-// 四页的数据：同一份库只补一次；放在 org-seed 之后补（CI B 片先 --prepare-only、org-seed，再带 --pages4 --reuse-db 进来），所以 --prepare-only 时不补
-if (参数.pages4 && !参数["prepare-only"] && !种子.pages4) {
-  const 计 = 秒表();
-  跑("npx", ["tsx", "scripts/perf/enterprise-pages4-seed.ts"], { ...环境, NODE_ENV: "development", SCALE: String(SCALE), OUT: 名单文件 });
-  结果.pages4SeedSec = 计();
-  种子 = JSON.parse(fs.readFileSync(种子文件, "utf8"));
-}
 if (!!种子.extra !== 加一组) throw new Error(`${库} 是${种子.extra ? "加了一组" : "没加那组"}的数据，这次${加一组 ? "带了" : "没带"} --extra：去掉 --reuse-db 重造，或换个输出目录`);
 结果.seed = 种子;
 结果.dbMB = +(fs.statSync(库).size / 1048576).toFixed(1);
@@ -178,13 +171,6 @@ for (const u of 名单) for (const 页 of 页面) for (const 法 of 方式) {
   const r = await 开(u, 页, 法);
   if (!r.ok) 坏.push(`${u.id} ${页.名} ${法} → ${r.status}`);
 }
-if (参数.pages4) {
-  const 管 = 名单.find((u) => u.role === "ADMIN") ?? 名单[0];
-  for (const 页 of 页面4) for (const 法 of 方式) {
-    const r = await 开(管, 页, 法);
-    if (!r.ok) 坏.push(`${管.id} ${页.名} ${法} → ${r.status}`);
-  }
-}
 if (坏.length) { console.error("热身有页面没打开：\n" + 坏.slice(0, 20).join("\n")); process.exit(1); }
 
 /* ---------- 首屏 JS（--first-js） ---------- */
@@ -239,6 +225,24 @@ for (let 轮 = 0; 轮 < 轮数; 轮++) {
   }));
   各轮.push(这轮);
 }
+clearInterval(内存表);
+量内存();
+// 四页的数据在原来那几页量完（含内存）之后才补：先补会把原来会拦的那几条线一起带慢。同一份库只补一次；放在 org-seed 之后补（CI B 片先 --prepare-only、org-seed，再带 --pages4 --reuse-db 进来），所以 --prepare-only 时不补
+if (参数.pages4 && !参数["prepare-only"] && !种子.pages4) {
+  const 计 = 秒表();
+  跑("npx", ["tsx", "scripts/perf/enterprise-pages4-seed.ts"], { ...环境, NODE_ENV: "development", SCALE: String(SCALE), OUT: 名单文件 });
+  结果.pages4SeedSec = 计();
+  种子 = JSON.parse(fs.readFileSync(种子文件, "utf8"));
+  结果.seed = 种子;
+}
+// 四页热身：只报不拦，打不开的不退出，下面压测时会记进 errors
+if (参数.pages4) {
+  const 管 = 名单.find((u) => u.role === "ADMIN") ?? 名单[0];
+  for (const 页 of 页面4) for (const 法 of 方式) {
+    const r = await 开(管, 页, 法);
+    if (!r.ok) console.error(`四页热身没打开：${页.名} ${法} → ${r.status}`);
+  }
+}
 // 四页：30 人同时用，票据都是系统管理员的，只在这四页里随机挑；每轮 --duration 秒、连压 --rounds 轮，取各轮中位
 const 各轮4 = [];
 if (参数.pages4) {
@@ -258,8 +262,6 @@ if (参数.pages4) {
     各轮4.push(这轮);
   }
 }
-clearInterval(内存表);
-量内存();
 const 样本 = 各轮.flat();
 
 // 次数、出错照全部轮加总；p50 / p95 / p99 取各轮的中位数（1 轮时就是那一轮），rounds 记各轮 p95
