@@ -1,0 +1,185 @@
+/**
+ * 冷项目返工（1214A）：换负责人「从接手那天重新数、继续跟次数归 0」四个入口各一条（走真动作，不直接写表）：
+ * 转让（assignSalesOwner → 接手人确认交接）、单个项目领取（领取项目）、整包分配（分配公海项目）、离职交接（交接客户 → 确认交接）；
+ * 第 3 次转让不归零、超时轮转不归零、撤销转让还原；负责人停用时直属上级收「已停用，请安排跟进」、不重复收抄送。
+ * 用注入时钟，日期从 基 往后推，不写日历日期
+ */
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
+
+const mocks = vi.hoisted(() => ({ user: { id: "", name: "", email: "", role: "SALES", title: "", avatar: null as string | null } }));
+vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
+vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), requireUser: async () => mocks.user }));
+vi.mock("@/lib/sync/client", () => ({ 读团队: () => null }));
+vi.mock("@/lib/sync/dedupe-client", async (原) => ({ ...(await 原<object>()), 问同事: async () => null }));
+vi.mock("@/lib/llm", () => ({ llmEnabled: async () => false }));
+
+import { prisma } from "@/lib/prisma";
+import { resetDb } from "./reset";
+import { beijingDay } from "@/lib/business-clock";
+import { 读冷项目们 } from "@/lib/enterprise/tri-state-detail";
+import { 加天 } from "@/lib/enterprise/tri-state";
+import { 读组织 } from "@/lib/enterprise/org";
+import { 默认组织规则, 默认三态规则, type 组织规则 } from "@/lib/project/org-rules";
+import { setSetting, invalidateSettingsCache } from "@/lib/settings";
+import { 注入开关读取 } from "@/lib/capability";
+import { 冷项目新口径开关, 冷项目新口径开着 } from "@/lib/enterprise/cold-days";
+import { 冷项目分档 } from "@/lib/enterprise/cold-project-remind";
+import { 本轮三选一 } from "@/lib/enterprise/cold-choice";
+import { 生效组织规则 } from "@/lib/project/org-rules-store";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { assignSalesOwner, 撤销改负责人 } from "@/app/(app)/customers/actions";
+import { 确认交接 } from "@/app/(app)/customers/handover-actions";
+import { 领取项目 } from "@/app/(app)/projects/actions";
+import { 分配公海项目 } from "@/app/(app)/pool/actions";
+import { 交接客户 } from "@/app/(app)/projects/handover/actions";
+import { 系统, 超时自动转理由 } from "@/lib/project/timeout";
+
+const 基 = 加天(beijingDay(new Date(0)), 40000);
+const 日 = (n: number) => 加天(基, n);
+const 时 = (n: number, hm = "10:00") => new Date(`${日(n)}T${hm}:00+08:00`);
+const 套 = { 沉睡: 90, 待回收: 200, 进公海: 20 };
+const 规则: 组织规则 = { ...默认组织规则, 超时回收: { ...默认组织规则.超时回收, 起算日: 基 }, 三态: { ...默认三态规则, 开: true, 内贸: 套, 外贸: 套 } };
+
+type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };
+let 总管: 人, 销管: 人, 乙: 人, 丙: 人, 客户: string, 项目: string, 还原: (() => void) | null;
+const 造人 = async (key: string, role: string, bizRole: string, managerId?: string): Promise<人> => {
+  const u = await prisma.user.create({ data: { email: `${key}@x`, name: key, title: "", role, password: "x" } });
+  await prisma.entMember.create({ data: { userId: u.id, bizRole, line: "内贸", ...(managerId ? { managerId } : {}) } });
+  return { id: u.id, name: key, email: `${key}@x`, role, title: "", avatar: null };
+};
+const 以 = <T,>(u: 人, fn: () => Promise<T>): Promise<T> => { mocks.user = { ...u }; return 以谁的身份(u.id, fn); };
+const 现 = (n: number) => vi.setSystemTime(时(n));
+
+beforeEach(async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  现(0);
+  await resetDb();
+  invalidateSettingsCache();
+  忘掉企业版范围();
+  vi.stubEnv("CRM_ENTERPRISE", "1");
+  总管 = await 造人("dir", "ADMIN", "director");
+  销管 = await 造人("mgr", "SALES", "sales_mgr");
+  乙 = await 造人("yi", "SALES", "sales", 销管.id);
+  丙 = await 造人("bing", "SALES", "sales", 销管.id);
+  客户 = (await prisma.customer.create({ data: { name: "测试客户", phone: "13800000001", salesOwnerId: 乙.id, createdAt: 时(-10) } })).id;
+  项目 = (await prisma.project.create({ data: { name: "线索", customerId: 客户, ownerId: 乙.id, creatorId: 乙.id, phase: "线索", createdAt: 时(0) } })).id;
+  await prisma.entCustomerClock.create({ data: { customerId: 客户, state: "活跃", enteredDay: 日(-1) } });
+  await setSetting("business", { projectMode: true });
+  await setSetting("orgRules", 规则);
+  invalidateSettingsCache();
+  还原 = 注入开关读取((k) => ((k as string) === 冷项目新口径开关 ? true : undefined));
+});
+afterEach(() => { 还原?.(); 还原 = null; vi.useRealTimers(); vi.restoreAllMocks(); vi.unstubAllEnvs(); });
+
+/** 这一轮的继续跟标记：旧一轮的动静日 = 日(0)，已继续跟 2 次 */
+const 标旧轮 = () => prisma.entProjectCold.upsert({ where: { projectId: 项目 }, create: { projectId: 项目, coldDay: 日(0), deferCount: 2, deferNext: 73, level: 0 }, update: { coldDay: 日(0), deferCount: 2, deferNext: 73 } });
+const 次数 = async (n: number) => {
+  const x = (await 读冷项目们([项目], 时(n)))[项目];
+  const 轮 = await prisma.entProjectCold.findUnique({ where: { projectId: 项目 } });
+  return { x, n: x ? 本轮三选一({ 三选一: 43 }, 轮, x.天, 时(n), x.动静日).n : null };
+};
+const 归零了 = async (接手日: number) => {
+  expect((await 次数(接手日 + 20)).x).toBeUndefined();            // 从接手那天数，第 20 天还没到 21
+  const { x, n } = await 次数(接手日 + 21);
+  expect(x).toMatchObject({ 天: 21, 动静日: 日(接手日) });
+  expect(n).toBe(0);                                              // 继续跟次数归 0
+};
+const 没归零 = async (接手日: number) => {
+  const { x, n } = await 次数(接手日 + 20);
+  expect(x).toMatchObject({ 天: 参天(接手日 + 20), 动静日: 日(0) });
+  expect(n).toBe(2);
+};
+const 参天 = (n: number) => n; // 项目 day 0 起没动静，第 n 天 = n 天
+
+describe("1214A 冷项目：换负责人四个入口，从接手那天重新数、继续跟次数归 0", () => {
+  it("开关开着（前提）", () => { expect(冷项目新口径开着()).toBe(true); });
+
+  it("转让：总管理转给丙，丙确认交接那天起重新数", async () => {
+    await 标旧轮();
+    现(40);
+    const r = await 以(总管, () => assignSalesOwner([客户], 丙.id, null, undefined, { 说明: "测试原因" }));
+    expect(r.ok).toBe(true);
+    const h = await prisma.entHandover.findFirst({ where: { status: "待确认" } });
+    if (h) expect(await 以(丙, () => 确认交接(h.id))).toMatchObject({ ok: true });
+    expect((await prisma.project.findUniqueOrThrow({ where: { id: 项目 } })).ownerId).toBe(丙.id);
+    await 归零了(40);
+  });
+
+  it("单个项目领取：公海里的单个项目被丙领走那天起重新数", async () => {
+    await prisma.project.update({ where: { id: 项目 }, data: { pooledAt: new Date(), ownerId: "" } });
+    await 标旧轮();
+    现(40);
+    expect(await 以(丙, () => 领取项目(项目))).toMatchObject({ ok: true });
+    expect((await prisma.project.findUniqueOrThrow({ where: { id: 项目 } })).ownerId).toBe(丙.id);
+    await 归零了(40);
+  });
+
+  it("整包分配：客户在公海，总管理把项目整包分给丙那天起重新数", async () => {
+    await prisma.customerPool.create({ data: { customerId: 客户, reason: "手动" } });
+    await prisma.project.update({ where: { id: 项目 }, data: { pooledAt: new Date(), ownerId: "" } });
+    await 标旧轮();
+    现(40);
+    expect(await 以(总管, () => 分配公海项目([项目], 丙.id))).toMatchObject({ ok: true });
+    expect((await prisma.project.findUniqueOrThrow({ where: { id: 项目 } })).ownerId).toBe(丙.id);
+    await 归零了(40);
+  });
+
+  it("离职交接：乙离职，总管理交接给丙，丙确认那天起重新数", async () => {
+    await 标旧轮();
+    现(40);
+    await prisma.user.update({ where: { id: 乙.id }, data: { active: false } });
+    const r = await 以(总管, () => 交接客户(乙.id, 客户, 丙.id));
+    expect(r.ok).toBe(true);
+    const h = await prisma.entHandover.findFirstOrThrow({ where: { status: "待确认" } });
+    expect(await 以(丙, () => 确认交接(h.id))).toMatchObject({ ok: true });
+    expect((await prisma.project.findUniqueOrThrow({ where: { id: 项目 } })).ownerId).toBe(丙.id);
+    await 归零了(40);
+  });
+});
+
+describe("1214A 冷项目：不归零的情况和撤销", () => {
+  it("同一客户 12 个月内第 3 次转让：不归零，继续跟次数照旧", async () => {
+    // 前两次转让的历史（客户那边的记录）；第 3 次走真动作
+    for (const n of [10, 20]) await prisma.customerOwnerLog.create({ data: { customerId: 客户, userId: 总管.id, at: 时(n), kind: "assign", fromOwnerId: 乙.id, toOwnerId: 乙.id, clockReset: true } });
+    await 标旧轮();
+    现(40);
+    const r = await 以(总管, () => assignSalesOwner([客户], 丙.id, null, undefined, { 说明: "测试原因" }));
+    expect(r.ok).toBe(true);
+    const h = await prisma.entHandover.findFirst({ where: { status: "待确认" } });
+    if (h) await 以(丙, () => 确认交接(h.id));
+    expect((await prisma.project.findUniqueOrThrow({ where: { id: 项目 } })).ownerId).toBe(丙.id);
+    await 没归零(40);
+  });
+
+  it("超时自动轮转：不归零", async () => {
+    await 标旧轮();
+    现(40);
+    // 超时轮转是定时任务写的痕（操作人 = 系统，理由带超时自动转）；这里直接放这行痕，核「不归零」的判定
+    await prisma.project.update({ where: { id: 项目 }, data: { ownerId: 丙.id } });
+    await prisma.projectNodeLog.create({ data: { projectId: 项目, userId: 系统.id, kind: "transfer", fromOwnerId: 乙.id, toOwnerId: 丙.id, reason: 超时自动转理由, at: 时(40), fromPhase: "线索", fromNode: "", toPhase: "线索", toNode: "" } });
+    await 没归零(40);
+  });
+
+  it("撤销转让：撤销后动静日回到原来的，不留归零", async () => {
+    await 标旧轮();
+    现(40);
+    const r = await 以(总管, () => assignSalesOwner([客户], 丙.id, null, undefined, { 说明: "测试原因" }));
+    if (!r.ok) throw new Error(r.error);
+    expect(r.交接中 ?? 0).toBe(0); // 直接生效的才有撤销；要接手人确认的没生效，也没有归零
+    现(41);
+    expect(await 以(总管, () => 撤销改负责人(r.原值 ?? [], 乙.id, JSON.parse(JSON.stringify(r.带过来 ?? null))))).toMatchObject({ ok: true });
+    await 没归零(40);
+  });
+});
+
+describe("1214A 冷项目：负责人停用时直属上级的行", () => {
+  it("第 21 天乙已停用：直属上级只收一行「已停用，请安排跟进」（代收），不再多收一行抄送", async () => {
+    await prisma.user.update({ where: { id: 乙.id }, data: { active: false } });
+    invalidateSettingsCache();
+    const m = await 冷项目分档(await 读组织(), await 生效组织规则(), 时(21), 1);
+    expect(m.get(销管.id)?.代收.length).toBe(1);
+    expect(m.get(销管.id)?.上级.length).toBe(0);
+    expect(m.get(销管.id)?.负责.length).toBe(0);
+    expect(m.get(乙.id)).toBeUndefined();
+  });
+});
