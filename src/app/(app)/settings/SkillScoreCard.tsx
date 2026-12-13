@@ -68,11 +68,16 @@ export default function SkillScoreCard() {
   if (!概况) return null;
   const 禁 = !概况.能改;
   const 收 = (x: unknown) => set概况(好(x));
-  const 公司值 = 公司草 ?? 转草(概况.存档.公司);
-  const 参值 = 参草 ?? 概况.参与方;
+  const 待 = 概况.待权重;
+  const 公司值 = 公司草 ?? 转草(待 ? 待.公司 : 概况.存档.公司);
+  const 现用公司 = 概况.存档.公司;
+  const 参值 = 参草 ?? (概况.待比例 ? { ...概况.参与方, 上级比例: 概况.待比例.上级比例 } : 概况.参与方);
   const 两边 = 参值.上级评 && 参值.自评;
   const 参合格 = (参值.上级评 || 参值.自评) && typeof 参值.上级比例 === "number" && Number.isInteger(参值.上级比例) && 参值.上级比例 >= 0 && 参值.上级比例 <= 100;
-  const 人的现值: 草 | null = 人 ? 转草(概况.存档.按人[人] ?? 概况.存档.公司) : null;
+  const 目标 = 待 ?? 概况.存档;
+  const 人的现值: 草 | null = 人 ? 转草(目标.按人[人] ?? 目标.公司) : null;
+  const 人现用 = 人 ? (概况.存档.按人[人] ?? 概况.存档.公司) : null;
+  const 说起用 = (现: 权重, 新: 权重) => `这个月仍用 ${能力们.map(({ 键 }) => 现[键]).join(" / ")}，${待?.起 ?? "下个月"} 起用 ${能力们.map(({ 键 }) => 新[键]).join(" / ")}`;
   const 人值 = 人草 ?? 人的现值;
 
   async function 做(f: () => Promise<{ ok: boolean; error?: string; 概况?: unknown }>, 完: () => void): Promise<{ ok: boolean; error?: string }> {
@@ -102,15 +107,18 @@ export default function SkillScoreCard() {
     >
       <p className="muted cdc-note">
         打开后，销售管理、总管理、销售教练等能在左栏看到「能力矩阵」，销售只能看到自己那一行；关着时没有入口、地址直开也是 404。
-        改了权重后：已打分的人本月沿用原权重，没打的用新权重。
+        只有角色里含「销售」的人才被打分、才自评；只有直属上级能打分（总管理是直属上级的也一样），其他人只能看。
+        改权重、改上级占比都从下个月起生效：这个月所有人（打过的、没打的）仍用原来那一套；同一个月改几次，以最后一次为准。上级评、自评两个开关马上生效，已打的分按当时的设置。
       </p>
       <div className="cdc-master">
         <Switch data-set-id="business.skill_score" aria-label="能力打分开关" checked={概况.开} disabled={禁} onChange={(v) => void 切开关(v)} />
         <span>{概况.开 ? "已打开" : "已关闭（默认）"}</span>
       </div>
-      {概况.开 && (
+      {(概况.开 || !概况.开过) && (
         <>
           <h4>公司默认权重（第 {概况.存档.版本} 版）</h4>
+          {待 && <p className="cdc-note" data-testid="skill-score-pending-company">{说起用(现用公司, 待.公司)}（五项依次为认知力 / 专业力 / 关系力 / 谈判力 / 执行力）</p>}
+          {!待 && 概况.开过 && <p className="muted cdc-note">改了从下个月起生效，这个月仍用现在这一套。</p>}
           <WeightSet 草={公司值} 改={(k, v) => set公司草({ ...公司值, [k]: v })} 禁={禁} 前缀="公司" />
           {概况.能改 && (
             <div className="cdc-save">
@@ -128,19 +136,21 @@ export default function SkillScoreCard() {
           />
           {人 && 人值 && (
             <>
+              {待 && 人现用 && 人的现值 && 能力们.some(({ 键 }) => 人现用[键] !== 人的现值[键]) && <p className="cdc-note" data-testid="skill-score-pending-person">{说起用(人现用, 人的现值 as 权重)}</p>}
               <WeightSet 草={人值} 改={(k, v) => set人草({ ...人值, [k]: v })} 禁={禁} 前缀="个人" />
               {概况.能改 && (
                 <div className="cdc-save">
                   <SaveButton disabled={人草 == null || !合计话(人值).合格} data-testid="skill-score-save-person"
                     做={() => 做(() => 设打分个人权重(人, 人值 as 权重, 概况.存档.版本), () => set人草(null))}>保存这个人的一套</SaveButton>
-                  <Button data-set-id="business.act.skillscorecard2" disabled={!概况.存档.按人[人]} onClick={() => void 做(() => 设打分个人权重(人, null, 概况.存档.版本), () => set人草(null)).then((r) => !r.ok && set错(r.error ?? "没改成"))}>改回公司默认</Button>
+                  <Button data-set-id="business.act.skillscorecard2" disabled={!目标.按人[人]} onClick={() => void 做(() => 设打分个人权重(人, null, 概况.存档.版本), () => set人草(null)).then((r) => !r.ok && set错(r.error ?? "没改成"))}>改回公司默认</Button>
                 </div>
               )}
             </>
           )}
 
           <h4>谁来打分</h4>
-          <p className="muted cdc-note" data-testid="skill-score-parties-note">本月已打过分的人，下个月起按新设置算。</p>
+          <p className="muted cdc-note" data-testid="skill-score-parties-note">上级评、自评两个开关马上生效，已打过的分按当时的设置；两边都开时的上级占比从下个月起生效，这个月仍用 {概况.参与方.上级比例}%。</p>
+          {概况.待比例 && <p className="cdc-note" data-testid="skill-score-pending-ratio">这个月仍用上级占 {概况.参与方.上级比例}%，{概况.待比例.起} 起用上级占 {概况.待比例.上级比例}%</p>}
           <ul className="cdc-list">
             <li className="cdc-row"><span className="cdc-name">上级评</span>
               <Switch data-set-id="business.skill_score_parties" aria-label="上级评" checked={参值.上级评} disabled={禁} onChange={(v) => set参草({ ...参值, 上级评: v })} /></li>
@@ -158,7 +168,7 @@ export default function SkillScoreCard() {
           {概况.能改 && (
             <div className="cdc-save">
               <SaveButton disabled={参草 == null || !参合格} data-testid="skill-score-save-parties"
-                做={() => 做(() => 设打分参与方({ 上级评: 参值.上级评, 自评: 参值.自评, 上级比例: 参值.上级比例 as number }), () => set参草(null))}>保存</SaveButton>
+                做={() => 做(() => 设打分参与方({ 上级评: 参值.上级评, 自评: 参值.自评, 上级比例: 参值.上级比例 as number }, 概况.参与基准), () => set参草(null))}>保存</SaveButton>
             </div>
           )}
         </>
