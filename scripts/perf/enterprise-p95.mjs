@@ -3,6 +3,10 @@
  * 企业版压测（10-24 结果：30 人 × 10 倍数据，主要页面 p95 < 200 ms）。
  *
  *   node scripts/perf/enterprise-p95.mjs --out <输出目录> [--scale 10] [--duration 180] [--port 3570] [--skip-build] [--reuse-db] [--extra] [--limit 200] [--first-js] [--rounds 1] [--prepare-only]
+ *   --pages4    再量公海、渠道、设置、复盘沟通四页（12-14 加）：先在库里补一层数据（enterprise-pages4-seed.ts，1 倍 = 2000 个项目 / 4000 条项目沟通 /
+ *               1000 位公海客户 / 100 个渠道 / 2 万条操作日志），只用系统管理员（看得最多的角色）的票据、30 人同时打这四页，
+ *               各页 p95 记进 result.json 的 pages4，和 四页线 比。现在 四页拦 = false：只报不拦（超线写进报告，不影响红绿）；
+ *               CI 量稳了再把 四页拦 改成 true、四页线 改成量到的值加余量
  *   GATE=1 …   任何一页 p95 ≥ --limit（默认 200 ms）或有请求出错就以 1 退出
  *   --first-js  再量登录 / 首页 / 客户列表的首屏 JS（HTML 里全部 script 逐个 gzip -6 求和，10-28 P4 的量法），
  *               超 first-js-baseline.json 的上限、或比里面的基线涨 > 10% 也算红。CI 速度闸门用（10-29，测试规划 S12）
@@ -49,6 +53,11 @@ const 加一组 = 参数.extra === "1";
 const 密钥 = "perf-only-secret-not-used-anywhere-else-0123456789";
 const 门槛 = Number(参数.limit ?? 200);
 const 轮数 = Math.max(1, Number(参数.rounds ?? 1));
+/* 四页（公海、渠道、设置、复盘沟通）的线。四页拦 = false 时只报不拦：超线只写进报告，不改红绿、不改退出码。
+   线怎么来：CI 同规格（ubuntu-latest、--scale 1、3 轮取中位）量几次，取各页最大的 p95 再留约 1.5 倍余量、取整到 50 ms；
+   在量到数之前先放 400（和 B 片线同值，占位，不是量出来的）。要拦：四页拦 改 true，并把 四页线 换成量到的值 */
+const 四页拦 = false;
+const 四页线 = { 公海: 400, 渠道: 400, 设置: 400, 复盘沟通: 400 };
 const 等 = (ms) => new Promise((r) => setTimeout(r, ms));
 fs.mkdirSync(输出, { recursive: true });
 
@@ -79,7 +88,14 @@ if (!参数["reuse-db"] || !fs.existsSync(库)) {
   跑("npx", ["tsx", "scripts/perf/enterprise-seed.ts"], { ...环境, NODE_ENV: "development", SCALE: String(SCALE), OUT: 名单文件, EXTRA: 加一组 ? "1" : "" });
   结果.seedSec = 计();
 }
-const 种子 = fs.existsSync(种子文件) ? JSON.parse(fs.readFileSync(种子文件, "utf8")) : { extra: false };
+let 种子 = fs.existsSync(种子文件) ? JSON.parse(fs.readFileSync(种子文件, "utf8")) : { extra: false };
+// 四页的数据：同一份库只补一次；放在 org-seed 之后补（CI B 片先 --prepare-only、org-seed，再带 --pages4 --reuse-db 进来），所以 --prepare-only 时不补
+if (参数.pages4 && !参数["prepare-only"] && !种子.pages4) {
+  const 计 = 秒表();
+  跑("npx", ["tsx", "scripts/perf/enterprise-pages4-seed.ts"], { ...环境, NODE_ENV: "development", SCALE: String(SCALE), OUT: 名单文件 });
+  结果.pages4SeedSec = 计();
+  种子 = JSON.parse(fs.readFileSync(种子文件, "utf8"));
+}
 if (!!种子.extra !== 加一组) throw new Error(`${库} 是${种子.extra ? "加了一组" : "没加那组"}的数据，这次${加一组 ? "带了" : "没带"} --extra：去掉 --reuse-db 重造，或换个输出目录`);
 结果.seed = 种子;
 结果.dbMB = +(fs.statSync(库).size / 1048576).toFixed(1);
@@ -125,6 +141,13 @@ const 页面 = [
   { 名: "客户详情", 路径: (u) => `/customers/${u.customers[Math.floor(Math.random() * u.customers.length)]}` },
   { 名: "跟进计划", 路径: () => "/follow-ups/plans" },
 ];
+// 补的四页（--pages4）：只给系统管理员打（这四页他看得最多）。复盘沟通 = 数据页的「沟通」页签，默认段 = 全部
+const 页面4 = [
+  { 名: "公海", 路径: () => "/pool" },
+  { 名: "渠道", 路径: () => "/channels" },
+  { 名: "设置", 路径: () => "/settings" },
+  { 名: "复盘沟通", 路径: () => "/overview?tab=talk" },
+];
 const 方式 = ["HTML", "RSC"];
 
 async function 开(u, 页, 法) {
@@ -154,6 +177,13 @@ const 坏 = [];
 for (const u of 名单) for (const 页 of 页面) for (const 法 of 方式) {
   const r = await 开(u, 页, 法);
   if (!r.ok) 坏.push(`${u.id} ${页.名} ${法} → ${r.status}`);
+}
+if (参数.pages4) {
+  const 管 = 名单.find((u) => u.role === "ADMIN") ?? 名单[0];
+  for (const 页 of 页面4) for (const 法 of 方式) {
+    const r = await 开(管, 页, 法);
+    if (!r.ok) 坏.push(`${管.id} ${页.名} ${法} → ${r.status}`);
+  }
 }
 if (坏.length) { console.error("热身有页面没打开：\n" + 坏.slice(0, 20).join("\n")); process.exit(1); }
 
@@ -209,6 +239,25 @@ for (let 轮 = 0; 轮 < 轮数; 轮++) {
   }));
   各轮.push(这轮);
 }
+// 四页：30 人同时用，票据都是系统管理员的，只在这四页里随机挑；每轮 --duration 秒、连压 --rounds 轮，取各轮中位
+const 各轮4 = [];
+if (参数.pages4) {
+  const 管 = 名单.find((u) => u.role === "ADMIN") ?? 名单[0];
+  for (let 轮 = 0; 轮 < 轮数; 轮++) {
+    const 这轮 = [];
+    const 截止 = Date.now() + 时长;
+    await Promise.all(名单.map(async () => {
+      await 等(Math.random() * 2000);
+      while (Date.now() < 截止) {
+        const 页 = 页面4[Math.floor(Math.random() * 页面4.length)];
+        const 法 = 方式[Math.floor(Math.random() * 2)];
+        这轮.push({ ...(await 开(管, 页, 法)), 页: 页.名, 法 });
+        await 等(1000 + Math.random() * 2000);
+      }
+    }));
+    各轮4.push(这轮);
+  }
+}
 clearInterval(内存表);
 量内存();
 const 样本 = 各轮.flat();
@@ -223,6 +272,22 @@ const 多轮汇总 = (挑) => {
 结果.load = { all: 多轮汇总(() => true), pages: {}, byRole: {} };
 for (const 页 of 页面) for (const 法 of 方式) 结果.load.pages[`${页.名} ${法}`] = 多轮汇总((x) => x.页 === 页.名 && x.法 === 法);
 for (const role of ["ADMIN", "MANAGER", "SALES"]) 结果.load.byRole[role] = 多轮汇总((x) => x.role === role);
+if (参数.pages4) {
+  const 样本4 = 各轮4.flat();
+  const 汇4 = (挑) => {
+    const 各 = 各轮4.map((r) => 汇总(r.filter(挑)));
+    return { ...汇总(样本4.filter(挑)), p50: 中位(各.map((v) => v.p50)), p95: 中位(各.map((v) => v.p95)), p99: 中位(各.map((v) => v.p99)), rounds: 各.map((v) => v.p95) };
+  };
+  结果.pages4 = { 拦: 四页拦, 线: 四页线, role: "ADMIN", seed: 种子.pages4Counts, pages: {}, byPage: {} };
+  for (const 页 of 页面4) {
+    for (const 法 of 方式) 结果.pages4.pages[`${页.名} ${法}`] = 汇4((x) => x.页 === 页.名 && x.法 === 法);
+    // 一页取 HTML、RSC 里较大的 p95 和线比（保守）
+    const p95 = Math.max(...方式.map((法) => 结果.pages4.pages[`${页.名} ${法}`].p95 ?? 0));
+    结果.pages4.byPage[页.名] = { p95, limit: 四页线[页.名], over: p95 >= 四页线[页.名] };
+  }
+  结果.pages4.errors = 样本4.filter((x) => !x.ok).length;
+  结果.pages4.errorsSample = 样本4.filter((x) => !x.ok).slice(0, 10).map((x) => `${x.页} ${x.法} → ${x.status}`);
+}
 结果.load.rps = +(样本.length / (时长 / 1000) / 轮数).toFixed(1);
 结果.serverRssMB = { max: 内存.length ? Math.round(Math.max(...内存)) : null, last: 内存.length ? Math.round(内存.at(-1)) : null };
 结果.errorsSample = 样本.filter((x) => !x.ok).slice(0, 10).map((x) => `${x.页} ${x.法} ${x.role} → ${x.status}`);
@@ -230,6 +295,11 @@ for (const role of ["ADMIN", "MANAGER", "SALES"]) 结果.load.byRole[role] = 多
 const 超 = Object.entries(结果.load.pages).filter(([, v]) => v.p95 != null && v.p95 >= 门槛).map(([k, v]) => `${k} p95 ${v.p95} ms`);
 const 包超 = Object.entries(结果.firstJs ?? {}).filter(([, v]) => !v.pass).map(([k, v]) => `${k} 首屏 JS ${v.kb} KB（线 ${v.limitKB}）`);
 超.push(...包超);
+// 四页：只报不拦时，超线和出错只写进 over4 和报告，不进 超、不改 pass
+const 超4 = 结果.pages4 ? Object.entries(结果.pages4.byPage).filter(([, v]) => v.over).map(([k, v]) => `${k} p95 ${v.p95} ms（线 ${v.limit}）`) : [];
+if (结果.pages4 && 结果.pages4.errors) 超4.push(`四页出错 ${结果.pages4.errors} 次：${结果.pages4.errorsSample.join("；")}`);
+结果.over4 = 超4;
+if (四页拦) 超.push(...超4);
 结果.pass = 超.length === 0 && 结果.load.all.errors === 0;
 结果.over = 超;
 fs.writeFileSync(path.join(输出, "result.json"), JSON.stringify(结果, null, 2));
@@ -253,6 +323,18 @@ const md = [
   "",
   "按角色：" + Object.entries(结果.load.byRole).map(([k, v]) => `${k} p95 ${v.p95} ms（${v.n} 次）`).join("；"),
   "",
+  ...(结果.pages4 ? [
+    `## 补的四页（系统管理员票据，30 人同时打；${四页拦 ? "拦" : "只报不拦"}）`,
+    "",
+    `数据：${Object.entries(结果.pages4.seed ?? {}).map(([k, v]) => `${k} ${v}`).join("，")}`,
+    "",
+    "| 页面 | 次数 | p50 | p95 | p99 | 出错 | 大小 KB |" + (轮数 > 1 ? " 各轮 p95 |" : ""),
+    "|---|---|---|---|---|---|---|" + (轮数 > 1 ? "---|" : ""),
+    ...Object.entries(结果.pages4.pages).map(([k, v]) => 压测行(k, v)),
+    "",
+    `线：${Object.entries(结果.pages4.byPage).map(([k, v]) => `${k} ${v.p95} / ${v.limit} ms${v.over ? "（超）" : ""}`).join("；")}${超4.length ? `。${四页拦 ? "超了" : "只报不拦，超了"}：${超4.join("；")}` : ""}`,
+    "",
+  ] : []),
   ...(结果.firstJs ? [
     "## 首屏 JS（gzip -6，HTML 里全部 script 求和）",
     "",
