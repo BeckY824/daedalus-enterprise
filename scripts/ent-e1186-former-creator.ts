@@ -13,7 +13,7 @@
  * 账号：同名账号只有 former-…@placeholder.local 的 → 复用；没有 → 新建；有同名「真人」账号（在职 / 停用）或几个同名 → 不写、列出（预期 0）。
  *   新建 = User 一行：id = former + 22 位 hex、邮箱 former-<姓名 sha1 前 12 位>@placeholder.local（同 11-03 沟通归回脚本的写法）、
  *   active = 0（停用 = 不能登录）、password = '!former'（核对密码串对不上任何输入）、title = 离职人员；不建 EntMember（无业务角色、不在组织里）。
- *   「不进成员列表」靠的是什么，见交回说明：现行 SettingsBody 只排除 no-owner@placeholder.local 一个邮箱，former-* 目前会在成员表里显示为已停用。
+ *   「不进成员列表、不能恢复启用、不能登录」靠 src/lib/pool.ts 的 是历史创建人账号 / 非历史创建人账号（#716，按 former-…@placeholder.local 邮箱认），本脚本的邮箱写法不能改。
  * 回挂：INSERT CustomerCreator (customerId, userId, at = 客户建档时间) 带 NOT EXISTS：只补空、不覆盖；每家一条带批次前缀的 AuditLog；不动 Customer 行。
  *
  * 核准名单（E-1194）：--核准名单 <csv>（第一列姓名，表头「姓名」可有可无；就是 Even 点头的 54 人名单）。写库必带：计划里不在名单里的姓名一律不建账号、不回挂（计入「名单外跳过」，汇总里有数）；

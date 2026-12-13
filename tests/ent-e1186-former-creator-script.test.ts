@@ -17,6 +17,7 @@ import { DatabaseSync } from "node:sqlite";
 const ROOT = path.resolve(__dirname, "..");
 const 时钟 = "1800000000000";
 const 操作人 = "u-op";
+let 序 = 0;
 let 目录 = "", 脚本 = "", 库 = "", 回滚 = "", 备份 = "", 名单 = "";
 
 beforeAll(async () => {
@@ -32,7 +33,7 @@ afterAll(() => { if (目录) rmSync(目录, { recursive: true, force: true }); }
 const raw = (创建人: string | null) => JSON.stringify({ 创建人 });
 
 beforeEach(() => {
-  const 标 = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+  const 标 = `${++序}-${Math.random().toString(36).slice(2)}`;
   库 = path.join(目录, `t-${标}.db`);
   回滚 = path.join(目录, `rb-${标}`);
   备份 = path.join(目录, `bk-${标}`);
