@@ -23,7 +23,7 @@ import { 受线管的线, 新建别线话 } from "./owner-same-line-core";
 import { 系统管理员们 } from "./tri-state-people";
 import { notify } from "./notify";
 import { 看待确认 } from "./soft-delete-core";
-import { 视图中跳过 } from "./view-as";
+import { 视图中跳过, 正在切换视图, 视图只读错误 } from "./view-as";
 import { 刷新公司自定日 } from "./cn-workday";
 import { 在夜里, 起链话 } from "./reply-overdue";
 import { 项目变了 } from "./assign-write";
@@ -171,6 +171,7 @@ async function 作废收尾(行: { projectId: string; creatorId: string; project
  * 申请时刻留在 EntShareConfirm.createdAt，沟通的 occurredAt 不动）
  */
 export async function 同意(me: 谁, projectId: string, 现在: Date = new Date()): Promise<结果> {
+  if (await 正在切换视图()) return { ok: false, error: new 视图只读错误().message };
   const 行 = await 读行(projectId);
   if (!行 || 行.state !== "待确认") return { ok: false, error: 已处理话 };
   const org = await 读组织于(prisma);
@@ -237,6 +238,7 @@ export async function 拒绝(me: 谁, projectId: string, 理由: string, 现在:
   const 话 = String(理由 ?? "").trim();
   if (!话) return { ok: false, error: 拒绝要写理由话 };
   if ([...话].length > 理由最长) return { ok: false, error: `理由最多 ${理由最长} 个字` };
+  if (await 正在切换视图()) return { ok: false, error: new 视图只读错误().message };
   const 行 = await 读行(projectId);
   if (!行 || 行.state !== "待确认") return { ok: false, error: 已处理话 };
   const org = await 读组织于(prisma);
