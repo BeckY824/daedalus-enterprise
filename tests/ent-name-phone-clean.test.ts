@@ -123,7 +123,7 @@ describe("脚本读写（合成库）", () => {
     expect(文).toMatch(/夹着手机号的 6 位（共 6 个号：名下已有 3、名下没有 3）/);
     expect(文).toMatch(/A .*：2 位/);
     expect(文).toMatch(/B .*：1 位/); // c2
-    expect(文).toMatch(/C .*号撞到别的客户 1 位；这位客户没有联系人 1 位）：2 位/);
+    expect(文).toMatch(/C .*号 \/ 微信串撞到别的客户 1 位；这位客户没有联系人 1 位）：2 位/);
     expect(文).toMatch(/D .*：1 位/);
     expect(文).toMatch(/简称里有同样的号、一并处理 1 位/);
     expect(文).toMatch(/原系统同步来的客户 1 位/);
@@ -303,7 +303,7 @@ describe("脚本读写（合成库）", () => {
     expect(写(f, n, "contact", ["--expect-wechat", "2"])).toBe(0);
     expect(全部()).toMatch(/其中微信组 2 位/);
     expect(客名()).toContain("c15=钱十五"); expect(客名()).toContain("c18=吴十八");
-    expect(客名()).toContain("c16=孙十六 ab"); expect(客名()).toContain("c19=郑十九 vx13800000019"); expect(客名()).toContain("c20=没人 zz13800000020");
+    expect(客名()).toContain("c16=孙十六"); expect(客名()).toContain("c19=郑十九 vx13800000019"); expect(客名()).toContain("c20=没人 zz13800000020");
     expect(微信行().filter((m) => m.customerId !== "c15x")).toEqual([
       { customerId: "c15", contactId: "kc15", value: "wx13800000015", numberKey: "wx13800000015" },
       { customerId: "c18", contactId: "kc18", value: "vx13800000018", numberKey: "vx13800000018" },
@@ -330,7 +330,8 @@ describe("脚本读写（合成库）", () => {
   it("撤回：本批加的微信行被人改过值就不删，没改的才删", () => {
     加客("c15", 15, "钱十五 wx13800000015", null, null);
     const f = 出名单("contact");
-    expect(写(f, 0, "contact", ["--expect-wechat", "1"])).toBe(0);
+    const n = Object.values(读行(f)).filter((c) => c[1] === "删" || c[1] === "补").length;
+    expect(写(f, n, "contact", ["--expect-wechat", "1"])).toBe(0);
     改("update ContactMethod set value='wx-changed' where kind='wechat' and customerId='c15'");
     日志 = [];
     expect(跑(["--undo", 回, "--operator", "op"], { CONFIRM: "yes" })).toBe(0);
@@ -343,7 +344,7 @@ describe("脚本读写（合成库）", () => {
     expect(脚本.去号留字("甲  乙 微信：13800000001，丙", ["13800000001"])).toBe("甲  乙 ，丙");
     expect(脚本.去号留字("无关 13800000009", ["13800000001"])).toBe("无关 13800000009");
     // c8：联系人 k8 姓名「庚 13800000008」、备注「备注含 13800000008」
-    改("update Contact set name='庚 13800000008' where id='k8'");
+    改("update Contact set name='庚某 13800000008' where id='k8'");
     加客("c21", 21, "甲乙 13800000021 公司", null, "13800000021", "13800000021");   // 备注只有号 → 清后为空，不动
     改("insert into Contact(id,name,phone,isPrimary,createdAt,customerId) values('k21b','13800000021 丙',null,0,2,'c21')"); // 清后只剩 1 字 → 不动
     const f = path.join(目录, "l.tsv"); 日志 = [];
@@ -354,16 +355,16 @@ describe("脚本读写（合成库）", () => {
     expect(写(f, n, "contact", ["--with-contacts-remarks"])).toBe(2);
     expect(写(f, n, "contact", ["--expect-contact-names", "1", "--expect-remarks", "1"])).toBe(2);
     expect(写(f, n, "contact", ["--with-contacts-remarks", "--expect-contact-names", "0", "--expect-remarks", "1"])).toBe(1); // 比报的多：整笔回滚
-    expect(查<{ name: string }>("select name from Contact where id='k8'")[0].name).toBe("庚 13800000008");
+    expect(查<{ name: string }>("select name from Contact where id='k8'")[0].name).toBe("庚某 13800000008");
     expect(写(f, n, "contact", ["--with-contacts-remarks", "--expect-contact-names", "1", "--expect-remarks", "1"])).toBe(0);
-    expect(查<{ name: string }>("select name from Contact where id='k8'")[0].name).toBe("庚");
+    expect(查<{ name: string }>("select name from Contact where id='k8'")[0].name).toBe("庚某");
     expect(查<{ remark: string }>("select remark from Customer where id='c8'")[0].remark).not.toMatch(/1380000/);
     expect(查<{ name: string }>("select name from Contact where id='k21b'")[0].name).toBe("13800000021 丙");
     expect(查<{ remark: string }>("select remark from Customer where id='c21'")[0].remark).toBe("13800000021");
     expect(全部()).toMatch(/联系人姓名去号 1 位、备注去号 1 位/);
     日志 = [];
     expect(跑(["--undo", 回, "--operator", "op"], { CONFIRM: "yes" })).toBe(0);
-    expect(查<{ name: string }>("select name from Contact where id='k8'")[0].name).toBe("庚 13800000008");
+    expect(查<{ name: string }>("select name from Contact where id='k8'")[0].name).toBe("庚某 13800000008");
     expect(查<{ remark: string }>("select remark from Customer where id='c8'")[0].remark).toBe("备注含 13800000008");
   });
 

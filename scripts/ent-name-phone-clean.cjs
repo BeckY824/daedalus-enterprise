@@ -12,7 +12,7 @@
  * 写的只有 名称 / 简称 / 备注（remark 方式）/ 联系方式子表（contact 方式）/ 项目名（--with-projects）+ 每位一条历史变更（号码在历史里打码成前 3 后 4）；不顶 updatedAt、不发通知。
  * 输出只有计数和客户 id，不打印名字、号码。名单文件和回滚文件含真名 / 号码，只放 600 权限的私有文件。
  *
- * 疑似微信号（要删的号前面紧贴字母，E-687「微信号 → 微信栏」、E-1283 回 4A「没有的先加进去再删」）：「字母 + 号」整串在客户名下没存过的，先存进这位客户主联系人的微信（联系方式子表加一条 wechat；联系人微信格空着就顺手补上，已有别的值不覆盖、只加子表一条），再从名字里删（组 微信，单独计数）；没有联系人 / 整串撞到别的客户 → 不动、单列。
+ * 疑似微信号（要删的号前面紧贴字母，E-687「微信号 → 微信栏」、E-1283 回 4A「没有的先加进去再删」）：「字母 + 号」整串在客户名下没存过的，先存进这位客户主联系人的微信（联系方式子表加一条 wechat；联系人微信格空着就顺手补上，已有别的值不覆盖、只加子表一条），再把整串（字母 + 号）从名字里删；整串已存过的也一样整串删（旧版只删号、字母留在名字里）（组 微信，单独计数）；没有联系人 / 整串撞到别的客户 → 不动、单列。
  * --with-contacts-remarks（默认不带，Even 第 4 题还没答）：联系人姓名里同一个号去号（清后不足 2 字的不动、单列）；客户备注里只删号和紧贴的标签、别的字不动（清后为空的不动、单列）；写时要同时给 --expect-contact-names、--expect-remarks。
  * 空跑（默认，只读）：node ent-name-phone-clean.cjs <db> --missing contact|remark [--with-projects] [--with-contacts-remarks] [--list-out <名单，600>]
  *       名单每行：客户 id、组（删 / 补 / 微信 / 撞 / 无联系人 / 短）、新名（JSON 串）、新简称（JSON 串或空）、要补的号（逗号分隔）、提示（同名 / 留标签 / 杂符 / 收标签 / 疑似微信号 / 补微信，给人看，写入不读）。空跑打印文件 sha256。
@@ -44,7 +44,7 @@ const 前缀 = (批次, 依据) => `[批次 ${批次} · 执行：${执行}· �
 const 备注行 = (号) => `电话：${号}`;
 
 /** 去掉 要删的号集 里的号（只删这些号的匹配；紧贴着的空标签一起收），再收拾空格、空括号、首尾标点 */
-function 删段(原, 要删) {
+function 删段(原, 要删, 连字母 = false) {
   const 删 = new Set(要删), 串 = String(原), 段 = [];
   for (const m of 串.matchAll(new RegExp(号正则源, "g"))) {
     if (!删.has(数字(m[1]).slice(-11))) continue;
@@ -53,6 +53,7 @@ function 删段(原, 要删) {
     if (左) a -= 左[0].length;
     const 右 = 串.slice(b).match(new RegExp(`^${分隔}(?:${标签})(?![\\p{L}\\p{N}])`, "u"));
     if (右) b += 右[0].length;
+    if (连字母) { const 字 = 串.slice(0, a).match(/[A-Za-z]+$/); if (字) a -= 字[0].length; }
     段.push([a, b]);
   }
   段.sort((x, y) => x[0] - y[0]);
@@ -61,8 +62,8 @@ function 删段(原, 要删) {
   t += 串.slice(到);
   return t;
 }
-function 去号(原, 要删) {
-  let t = 删段(原, 要删);
+function 去号(原, 要删, 连字母 = false) {
+  let t = 删段(原, 要删, 连字母);
   const 左 = "(（\\[【", 右 = ")）\\]】";
   for (let i = 0; i < 6; i++) {
     const 前 = t;
@@ -259,10 +260,10 @@ function main(argv, env, 现在 = () => Date.now()) {
       const 有 = 名下号(c.id, 联系);
       const 已有 = 号们.filter((n) => 有.has(n)), 没有 = 号们.filter((n) => !有.has(n));
       统计.已有号 += 已有.length; 统计.要补号 += 没有.length;
-      const 新名 = 去号(c.name, 号们);
+      const 新名 = 去号(c.name, 号们, true); // 紧贴的字母（像微信号的 wx 之类）跟号一起删：整串已存在（或这次先存进）微信栏
       let 新简称 = null;
       if (!空(c.shortName) && 取号(c.shortName).some((n) => 号们.includes(n))) {
-        const t = 去号(c.shortName, 号们);
+        const t = 去号(c.shortName, 号们, true);
         if (字数(t) < 2) 统计.简称不动++; else { 新简称 = t; 统计.简称一并++; }
       }
       // 疑似微信号（号前紧贴字母）：「字母 + 号」整串名下没存过的，先存进主联系人的微信再删；号本身不再当手机补
@@ -299,7 +300,7 @@ function main(argv, env, 现在 = () => Date.now()) {
       // --with-contacts-remarks：清后为空 / 太短的不动单列；里面还有没存过的「字母 + 号」整串的不动单列（页面上找不回来）
       const 键们 = new Set(x.微信待.map((t) => t.键)), 可去 = (文) => 疑似微信串们(文, x.号们).every((k) => 键们.has(k) || x.整串存过(k));
       for (const t of 联系人们) {
-        const 新 = 去号(t.name, x.号们);
+        const 新 = 去号(t.name, x.号们, true);
         if (!可去(t.name)) 统计.联系名疑微信不动++; else if (字数(新) < 2) 统计.联系名太短++; else { 统计.联系名可改++; x.联系名.push({ id: t.id, 旧名: t.name, 新名: 新 }); }
       }
       if (备注带) {
