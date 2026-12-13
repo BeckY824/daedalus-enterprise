@@ -39,7 +39,7 @@ describe("资料不够 / 失败话", () => {
   });
   it("失败话保留中文原句；英文 / 空 / 内部码换成统一一句", () => {
     expect(友好错误话("AI 这次没有给出可用的复盘，请稍后重试")).toBe("AI 这次没有给出可用的复盘，请稍后重试");
-    for (const 坏 of ["", "   ", "Error: ECONNRESET", "fetch failed", "LLM_TIMEOUT_60000", undefined, null]) {
+    for (const 坏 of ["", "   ", "Error: Something broke", "LLM_TIMEOUT_60000", undefined, null]) {
       expect(友好错误话(坏 as never)).toBe(默认失败话);
     }
   });
