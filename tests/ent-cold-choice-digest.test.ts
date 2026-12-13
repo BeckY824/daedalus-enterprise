@@ -297,8 +297,8 @@ describe("汇总里选择结果行的溢出提示与链接", () => {
     expect(冷条.body).toContain("1 个冷项目");
   });
   it("只有冷项目行（没有客户提醒）：只一条，链接直达冷项目页", async () => {
-    await 跑(84, 1);
-    const 条 = await 当天汇总(人.乙, 84);
+    await 跑(85, 1);
+    const 条 = await 当天汇总(人.乙, 85);
     expect(条).toHaveLength(1);
     expect(条[0].link).toBe("/projects/cold");
   });
