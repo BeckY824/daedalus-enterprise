@@ -34,7 +34,9 @@ import { 落到渠道 } from "@/lib/enterprise/channel-main";
 import { 是主渠道入口, 渠道启用 } from "@/lib/enterprise/channel-main-core";
 import { parseDateInput } from "@/lib/date-input";
 import { 直属上级of, 权限组织, 读组织, 负责人和上级, type 组织 } from "@/lib/enterprise/org";
-import { 占额度们, 每日上限, 通知待审批, 额度话, 待审批的项目ids, 记管理员放回 } from "@/lib/enterprise/release-cap";
+import { 占额度们, 每日上限, 通知待审批, 额度话, 待审批的项目ids, 记管理员放回, 三选一放回状态 } from "@/lib/enterprise/release-cap";
+import { 三选一放回复核, type 三选一放回快照 } from "@/lib/enterprise/cold-choice-release";
+import { beijingDay } from "@/lib/business-clock";
 import { 能编辑项目, 能转让项目, 能放回公海 as 能放回公海判, 是总管理, 是经理, 能删除, 能删一些, 没设业务角色, 没业务角色不能领话, 不能领公海话, 能领公海, 只读角色, 只读话of, 有业务角色, 是系统管理员, 只看的人, 只看某人话, 有教练身份, 能看项目, 权限项目选, 带已加入 } from "@/lib/enterprise/permissions";
 import { 公海按线拦 } from "@/lib/enterprise/pool-line-guard";
 import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
@@ -1160,7 +1162,7 @@ export function 能放回公海(me: 谁, p: { ownerId: string; pooledAt?: Date |
  * 选项.分配放行：建项目向导选了「公海捞取」，分配方式已由 定分配方式 按业务角色核过（建的人不一定是负责人能放的角色），
  * 这里不再按 能放回公海 拦；阶段、复核照样核
  */
-export async function 放回公海(me: 谁, projectId: string, 原因?: unknown, 选项?: { 验证放行?: boolean; 分配放行?: boolean; 跳过限额?: boolean }): Promise<结果 | { ok: true; 待审批: true; 审批人: string[] }> {
+export async function 放回公海(me: 谁, projectId: string, 原因?: unknown, 选项?: { 验证放行?: boolean; 分配放行?: boolean; 跳过限额?: boolean; /** 冷项目三选一的放回：事务里再核「负责人仍是我、仍到档」，并在放回台账记一行「三选一放回」（不占每日额度，E-990 二） */ 三选一?: 三选一放回快照 }): Promise<结果 | { ok: true; 待审批: true; 审批人: string[] }> {
   // 企业版可选「回收原因」（字典），事务外先核；记在 pool-release 那行的 reason
   const 选 = await 选的原因("recycle", 原因);
   if (!选.ok) return 选;
@@ -1179,6 +1181,7 @@ export async function 放回公海(me: 谁, projectId: string, 原因?: unknown,
     if (p.pooledAt) return { ok: false as const, error: "这个项目已经在公海里了" };
     if (!选项?.分配放行 && !能放回公海(me, p, org)) return { ok: false as const, error: "只有项目负责人、上级或总管理能放回公海" };
     if (!(能进公海的阶段 as readonly string[]).includes(p.phase)) return { ok: false as const, error: "订单阶段的项目不能放回公海" };
+    if (选项?.三选一) { const 错 = await 三选一放回复核(tx, me.id, p.id, 选项.三选一); if (错) return { ok: false as const, error: 错 }; }
     // 已结束的项目（有结局）不能单独放回公海（X-70、P-公海-02）；客户整体进公海时连带进去的不在这里（M-公海-02）
     if (企业版() && p.result) return { ok: false as const, error: `这个项目已经结束（${p.result}），不能单独放回公海` };
     // 客户正在转让交接中（11-03 完成度 C3-2）：项目跟着客户走，这时放了，接手人确认后拿不到。别人发起的交接也算
@@ -1209,6 +1212,8 @@ export async function 放回公海(me: 谁, projectId: string, 原因?: unknown,
     await 进公海关主题(tx, [p.id], me.id, 现在);
     await 项目们撤培育计划(tx, me, [p.id]);
     await 记转让(tx, p, me.id, p.ownerId, null, "pool-release", reason, 现在);
+    // 三选一放回：台账记一行（退回记录查得到条数），状态「三选一放回」不在 今日已用 / 额度的记数状态里，不占别的入口的额度（E-990 二）
+    if (选项?.三选一) await tx.entReleaseCap.create({ data: { userId: me.id, day: beijingDay(现在), kind: "project", targetId: p.id, status: 三选一放回状态, reason: 选.值 ? 选.值 : null, createdAt: 现在 } });
     // E-604 三：导入的线索、负责人没记过有效沟通就手动放回 → 公海里带「导入后未沟通即放回」小标（建项目向导公海捞取不是放回，不标）
     if (!选项?.分配放行) await 标导入未沟通放回(tx, [p.id], 现在);
     // 企业版项目退回只进线索公海，客户不动（M-公海-02；开关 单项目客户跟着进公海 关着，pool-link.ts）；p 是改之前查的，ownerId 还是原负责人

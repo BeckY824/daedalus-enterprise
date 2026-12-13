@@ -26,6 +26,7 @@ import HistoryChanges from "./HistoryChanges";
 import DupeTrailCard from "./DupeTrailCard";
 import { 查重留痕卡开着, 能看留痕卡, 读留痕卡 } from "@/lib/enterprise/dupe-trail";
 import { AI卡钮of } from "../../projects/[id]/ai-card-slot";
+import { 冷三选一卡口 } from "../../projects/cold-choice-slot";
 import MergedIntoLine from "../../projects/[id]/MergedIntoLine";
 import { 客户页项目地址 } from "@/lib/project/customer-detail-href";
 import MergeHost from "./MergeHost";
@@ -158,7 +159,8 @@ export default async function CustomerDetailPage({
     // 数据同正常分支（读项目区 已带 已并入 / 跨并待确认，只含我自己负责的项目），不多放客户信息
     if (受限.项目区.当前) {
       const 并 = 受限.项目区.当前.p.已并入 ?? null;
-      受限.项目区.已并入口 = <MergedIntoLine 待确认={受限.项目区.当前.p.跨并待确认 ?? null} 单={并} 项目名={受限.项目区.当前.p.name} 去={并 ? 客户页项目地址(id, 并.到id) : null} 嵌入 />;
+      const 冷卡 = await 冷三选一卡口(me, 受限.项目区.当前.p.id, 受限.项目区.当前.p.原因选项);
+      受限.项目区.已并入口 = <><MergedIntoLine 待确认={受限.项目区.当前.p.跨并待确认 ?? null} 单={并} 项目名={受限.项目区.当前.p.name} 去={并 ? 客户页项目地址(id, 并.到id) : null} 嵌入 />{冷卡}</>;
       受限.项目区.AI卡钮 = await AI卡钮of(受限.项目区.当前.AI卡入口, 受限.项目区.当前.p);
     }
     return <RestrictedCustomerDetail key={id} 数据={受限} />;
@@ -324,7 +326,9 @@ export default async function CustomerDetailPage({
   // 当前项目顶上「已并入 → 留下的项目」（第二批 2a）：当前有项目就摆一只（没并入时画空，撤回后结果写在原处）；点留下的项目切到它的页签
   if (项目区?.当前) {
     const 并 = 项目区.当前.p.已并入 ?? null;
-    项目区.已并入口 = <MergedIntoLine 待确认={项目区.当前.p.跨并待确认 ?? null} 单={并} 项目名={项目区.当前.p.name} 去={并 ? 客户页项目地址(customer.id, 并.到id) : null} 嵌入 />;
+    // 冷项目三选一卡（1213A-cold180）：开关关着 = null、不查库；到点才出，负责人能点、上级只读
+    const 冷卡 = await 冷三选一卡口(me, 项目区.当前.p.id, 项目区.当前.p.原因选项);
+    项目区.已并入口 = <><MergedIntoLine 待确认={项目区.当前.p.跨并待确认 ?? null} 单={并} 项目名={项目区.当前.p.name} 去={并 ? 客户页项目地址(customer.id, 并.到id) : null} 嵌入 />{冷卡}</>;
     项目区.AI卡钮 = await AI卡钮of(项目区.当前.AI卡入口, 项目区.当前.p);
   }
   const [[汇总, 跟进去处, 可见项目], 转让选项, 全待办计划] = 只项目几样 ?? [[null, null, null], null, null];

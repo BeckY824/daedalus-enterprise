@@ -16,6 +16,8 @@ const 列表页 = [
   "src/app/(app)/leads/LeadsView.tsx",
   "src/app/(app)/channels/ChannelsView.tsx",
   "src/app/(app)/contacts/ContactsView.tsx",
+  // 冷项目三选一列表（1213A-cold180，E-990 三）：到点要选的冷项目，走 DataList、不自己碰 antd 的 Table
+  "src/app/(app)/projects/cold/ColdListView.tsx",
   // 沟通记录列表页（FollowUpsView）11-15 随 /follow-ups 主页删了
 ];
 
@@ -110,7 +112,7 @@ async function 全部源码(dir: string): Promise<string[]> {
 }
 
 describe("列表页共用一个表格实现", () => {
-  it("六张列表页都走 DataList，自己不碰 antd 的 Table", async () => {
+  it("几张列表页都走 DataList，自己不碰 antd 的 Table", async () => {
     const 犯规: string[] = [];
     for (const f of 列表页) {
       const src = await readFile(f, "utf8");

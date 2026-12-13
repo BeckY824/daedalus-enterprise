@@ -22,15 +22,16 @@ import type { 组织规则 } from "@/lib/project/org-rules";
 import type { Prisma } from "@/generated/prisma";
 import { 无负责人占位Id只读 } from "@/lib/no-owner-db";
 import { 换负责人原行of } from "@/lib/owner-log-db";
-import { 算三态, 差天, 待回收提醒次数, 计时起算日, 加天, 起算偏移上限天 } from "./tri-state";
-import { 分段查, 导入完成日们, 有效历史标记, 收三态客户, 三态开着, 读占位词, 读沟通附件们, 按行造词表, 判定词表键们, 待交接理由, type 三态客户 } from "./tri-state-db";
+import { 算三态, 差天, 待回收提醒次数, 计时起算日, 客户回收起点, 加天, 起算偏移上限天 } from "./tri-state";
+import { 冷档of, 冷项目新口径开着 } from "./cold-days";
+import { 分段查, 导入完成日们, 起算偏移们, 有效历史标记, 收三态客户, 三态开着, 读占位词, 读沟通附件们, 按行造词表, 判定词表键们, 待交接理由, type 三态客户 } from "./tri-state-db";
 import { 继续持有身份, 暂缓回收不给, 能代选了, 代选起始, type 在计时 } from "./tri-state-hold";
 import { 无效沟通原因of, 二期无效原因, 有内容的沟通, 沟通生效时刻, 沟通生效时刻SQL, 生效时刻余量, type 判定词表, type 沟通附件, 暂缓回收, 让同事结束项目, 历史不算话, type 无效沟通原因 } from "./tri-state-quota";
 import { 能裁决三态, 能继续持有三态, 能代选三态, 是市场角色, 是销售角色, type 谁 } from "./permissions";
 import { 找条线总管理 } from "./tri-state-people";
 import { 三态显示名, 换成新叫法, 暂缓回收按钮名 } from "./tri-state-label";
 import { 读组织, 是系统管理员of, type 组织 } from "./org";
-import { 读驻场暂缓, 客户在暂缓, 某人现在暂缓中 } from "./tri-state-onsite";
+import { 读驻场暂缓, 客户在暂缓, 某人现在暂缓中, 客户的暂缓段们 } from "./tri-state-onsite";
 import { 不是同号留痕SQL } from "./same-number-mark";
 
 /** 状态条上的一颗按钮：动作对应 customers/tri-state-actions.ts（客户转让走客户页头那个框） */
@@ -296,9 +297,12 @@ SELECT 'f' AS t, x.pid AS id, x.at AS a, x.cat AS b, x.content AS content, x.src
   }
   const 今天 = beijingDay(现在);
   const 起算日 = 规则.超时回收.起算日 || null;
-  const 标冷 = 规则.三态.冷项目.标冷;
+  // 21 / 43 天新口径（E-1275 2B，默认关）：开着 = 标冷天数取 cold-days.ts 那一处常量，起点和客户回收起点同一天（项目起点们）；没开 = 下面原样不动
+  const 新口径 = 冷项目新口径开着();
+  const 标冷 = 冷档of(规则, 新口径).标冷;
   // E-1021：起算往后挪了的客户，名下项目的钟起点跟客户钟同一天后移（没记录的客户不进这张表，走原来的 起算日）
-  const { 地们: 起算地, 在表: 客户在表 } = await 项目起算地们(projectIds, 起算日);
+  const { 地们: 起算地, 在表: 客户在表 } = 新口径 ? { 地们: new Map<string, string>(), 在表: new Set<string>() } : await 项目起算地们(projectIds, 起算日);
+  const 新起点 = 新口径 ? await 项目回收起点们(projectIds, 起算日, 今天) : null;
   const 出: Record<string, number> = {};
   for (const [id, 时刻们] of 项目) {
     const 有效 = 有效沟通.get(id);
@@ -306,7 +310,8 @@ SELECT 'f' AS t, x.pid AS id, x.at AS a, x.cat AS b, x.content AS content, x.src
     if (!全.length) continue;
     const 日 = beijingDay(new Date(Math.max(...全)));
     // E-906：客户不在小表的老项目，起点按项目 id 稳定散列后推 0–9 天（只对起算日前就没动静的；在表的沿用客户偏移、不叠加；只推后）
-    const 地 = 起算地.get(id) ?? (起算日 && 日 < 起算日 && !客户在表.has(id) ? 加天(起算日, 项目起算偏移天(id)) : 起算日);
+    // 新口径开着：起点 = 它的客户回收起点（含导入 + 30、起算挪的天数、挪 0 天但在表里的、暂缓顺延），不散列；有自己的新沟通 / 新节点晚于起点的照旧按最近的算
+    const 地 = 新起点 ? 新起点.get(id) ?? null : 起算地.get(id) ?? (起算日 && 日 < 起算日 && !客户在表.has(id) ? 加天(起算日, 项目起算偏移天(id)) : 起算日);
     const 天 = 差天(地 && 日 < 地 ? 地 : 日, 今天);
     if (天 >= 标冷) 出[id] = 天;
   }
@@ -417,4 +422,43 @@ async function 项目起算地们(projectIds: readonly string[], 系统起算日
     if (日) 出.set(r.id, 日);
   }
   return { 地们: 出, 在表 };
+}
+
+/**
+ * 新口径（E-1275 2B）：项目 id → 它的客户回收起点（tri-state.ts 客户回收起点，和客户钟同一个函数）。
+ * 取数同客户钟：系统起算日、导入完成日、起算挪天表（挪 0 天但在表里的照样算 0 天）、负责人驻场暂缓段们（带换人记录切段，同 收三态客户）。
+ * 暂缓存档里一个人都没有（常态）= 不多读换人记录。起点算不出（没有起算日可依据）的项目不在 Map 里。今天 = 北京日，只给暂缓段取「还没开始的不算」用
+ */
+async function 项目回收起点们(projectIds: readonly string[], 系统起算日: string | null, 今天: string): Promise<Map<string, string>> {
+  const 出 = new Map<string, string>();
+  const 行们 = await 分段查([...projectIds], (段) => prisma.$queryRawUnsafe<{ id: string; customerId: string; owner: string | null }[]>(
+    `SELECT p.id AS id, p."customerId" AS "customerId", c."salesOwnerId" AS owner FROM "Project" p JOIN "Customer" c ON c.id = p."customerId" WHERE p.id IN (${段.map(() => "?").join(", ")})`,
+    ...段,
+  ));
+  if (!行们.length) return 出;
+  const 客户ids = [...new Set(行们.map((r) => r.customerId))];
+  const 导入 = await 导入完成日们(prisma, 客户ids);
+  const 偏移 = await 起算偏移们(prisma, 客户ids);
+  const 暂缓存 = await 读驻场暂缓();
+  const 有暂缓 = 暂缓存.当前们.length > 0 || 暂缓存.历史.length > 0;
+  const 换人 = new Map<string, { at: Date; fromOwnerId: string | null }[]>();
+  if (有暂缓) {
+    for (const r of await 分段查(客户ids, (段) => 看全部(() => prisma.customerOwnerLog.findMany({ where: { customerId: { in: 段 } }, select: { customerId: true, at: true, fromOwnerId: true }, orderBy: [{ at: "asc" }, { id: "asc" }] })))) {
+      换人.set(r.customerId, [...(换人.get(r.customerId) ?? []), { at: r.at, fromOwnerId: r.fromOwnerId }]);
+    }
+  }
+  const 起们 = new Map<string, string | null>();
+  for (const r of 行们) {
+    if (!起们.has(r.customerId)) {
+      起们.set(r.customerId, 客户回收起点({
+        系统起算日: 系统起算日 ?? undefined,
+        导入完成日: 导入.get(r.customerId) ?? null,
+        起算偏移天: 偏移.get(r.customerId) ?? 0,
+        驻场暂缓段们: 有暂缓 && r.owner ? 客户的暂缓段们(暂缓存, r.owner, r.customerId, 今天, 换人.get(r.customerId) ?? []) : [],
+      }));
+    }
+    const 起 = 起们.get(r.customerId);
+    if (起) 出.set(r.id, 起);
+  }
+  return 出;
 }

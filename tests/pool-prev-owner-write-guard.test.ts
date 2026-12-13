@@ -94,6 +94,7 @@ const 读 = new Set([
   "src/app/(app)/customers/handover-actions.ts",
   "src/app/(app)/customers/pool-actions.ts",
   "src/app/(app)/pool/actions.ts",
+  "src/app/(app)/projects/cold-choice-actions.ts", // 冷项目三选一入口的放回：只 import 记放回留痕，本身不写留痕；放回调 lib/project/db.ts 放回公海（跳过每日额度，写列照旧）
   "src/app/(app)/projects/actions.ts", // 只 import 记放回留痕（pool-release-trace），本身不写留痕；放回调 lib/project/db.ts 放回公海
   "src/app/(app)/projects/[id]/ProjectDetail.tsx",
   "src/app/(app)/projects/[id]/load.ts",
@@ -245,6 +246,7 @@ describe("每处写 pool-release 都要同时写 poolPrevOwnerId（迁移 202612
     const 预期: Record<string, number> = {
       "src/app/(app)/customers/pool-actions.ts": 2, // 放进公海核心 + 照申请人放回（0b5593a67 审批通过后执行）
       "src/app/(app)/projects/actions.ts": 1, // 放回项目公海
+      "src/app/(app)/projects/cold-choice-actions.ts": 1, // 冷项目三选一的放回（E-990 不限量不审批，同一个 放回公海，写列照旧）
     };
     const 实际: Record<string, number> = {};
     for (const f of 扫(path.join(ROOT, "src"))) {
