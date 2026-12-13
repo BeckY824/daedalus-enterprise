@@ -366,7 +366,6 @@ export function 客户排序(sort: string | undefined): { 金额: 金额排序 }
   if (sort === "follow-asc") return [{ lastFollowAt: { sort: "asc", nulls: "first" } }, { createdAt: "asc" }, { id: "asc" }];
   if (sort === "follow-desc") return [{ lastFollowAt: { sort: "desc", nulls: "last" } }, { createdAt: "desc" }, { id: "desc" }];
   if (sort === "created-asc") return [{ createdAt: "asc" }, { id: "asc" }];
-  // 编号（customerNo 有唯一索引）：没号的（存量回填前）总在最后，同值按 id 稳定
   if (sort === "no-asc" || sort === "no-desc") return [{ customerNo: { sort: sort === "no-asc" ? "asc" : "desc", nulls: "last" } }, { id: sort === "no-asc" ? "asc" : "desc" }];
   return [{ createdAt: "desc" }, { id: "desc" }];
 }

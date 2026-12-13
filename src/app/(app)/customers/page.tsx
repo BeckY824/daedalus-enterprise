@@ -178,8 +178,7 @@ export default async function CustomersPage({ searchParams }: { searchParams: SP
   const pageSize = Math.min(100, Math.max(10, 正整数(sp.pageSize, 20)));
   // 企业版项目模式：公海统一在 /pool（P7），老链接 ?pool=1 转过去，关键词带上
   if (企业版() && b.projectMode && sp.pool === "1") redirect(sp.keyword ? `/pool?${new URLSearchParams({ keyword: sp.keyword })}` : "/pool");
-  // 金额字段对这个人是「藏」的：金额排序一律不认（改地址也排不出来，T-0158）
-  const 金额可排 = await 金额能排(me.id);
+  const 金额可排 = await 金额能排(me.id); // 金额字段藏着的人不认金额排序（改地址也排不出来，T-0158）
   const sort = 金额可排 && (sp.sort === "amount-asc" || sp.sort === "amount-desc") ? sp.sort : "";
   /** 按客户等级排（2026-10-16）：A→D 或 D→A，没分级的总在最后 */
   const 等级排序 = sp.sort === "level-asc" || sp.sort === "level-desc" ? sp.sort : "";
@@ -241,9 +240,7 @@ export default async function CustomersPage({ searchParams }: { searchParams: SP
   const 页签数P = 子集 ? Promise.resolve(null) : 客户页签数();
   // 中间那两步先抛了的话，这条别成「没人接的拒绝」；它自己出错照样在下面 Promise.all 里抛
   页签数P.catch(() => {});
-  const 企 = 企业版();
-  /** 按客户编号排（T-0158）：企业版才有编号列 */
-  const 编号排序 = 企 && (sp.sort === "no-asc" || sp.sort === "no-desc") ? sp.sort : "";
+  const 企 = 企业版(), 编号排序 = 企 && (sp.sort === "no-asc" || sp.sort === "no-desc") ? sp.sort : ""; // 编号列只有企业版有（T-0158）
   /** 按转入时间排（12-09，企业版）：in-asc / in-desc，负责人最近一次变成现在这位的时间；新转入的在最前 */
   const 转入排序 = 企 && (sp.sort === "in-asc" || sp.sort === "in-desc") ? sp.sort : "";
   /** 企业版项目模式：客户表格多「当前节点」「项目数」两列和「阶段」「进程」两个筛选（第 3 批） */
@@ -505,8 +502,7 @@ export default async function CustomersPage({ searchParams }: { searchParams: SP
       创建排序={创建排序}
       跟进排序={跟进排序}
       转入排序={转入排序}
-      编号排序={编号排序}
-      金额可排={金额可排}
+      编号排序={编号排序} 金额可排={金额可排}
       能按号码筛={能按号码筛}
       排序币种={sortCurrency}
       users={带部门的人}

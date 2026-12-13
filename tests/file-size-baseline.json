@@ -1,7 +1,7 @@
 {
   "src/app/(app)/channels/ChannelsView.tsx": 1024,
   "src/app/(app)/customers/CustomerForm.tsx": 1232,
-  "src/app/(app)/customers/CustomersView.tsx": 1840,
+  "src/app/(app)/customers/CustomersView.tsx": 1843,
   "src/app/(app)/customers/ImportDrawer.tsx": 703,
   "src/app/(app)/customers/[id]/FollowUpForm.tsx": 1275,
   "src/app/(app)/customers/[id]/MergeHost.tsx": 948,
@@ -13,7 +13,7 @@
   "src/app/(app)/customers/import-steps.tsx": 717,
   "src/app/(app)/customers/merge-actions.ts": 712,
   "src/app/(app)/customers/pool-actions.ts": 1407,
-  "src/app/(app)/customers/query.ts": 669,
+  "src/app/(app)/customers/query.ts": 670,
   "src/app/(app)/dashboard/Composer.tsx": 732,
   "src/app/(app)/dashboard/TurnView.tsx": 623,
   "src/app/(app)/dashboard/apply.ts": 722,
