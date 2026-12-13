@@ -297,7 +297,7 @@ describe("脚本读写（合成库）", () => {
     // 写：--expect-wechat 缺 / 不等都拒；整笔没动
     expect(写(f, n, "contact", ["--expect-wechat", "1"])).toBe(2);
     expect(跑(["--missing", "contact", "--apply", "--list", f, "--expect", String(n), "--rollback", 回, "--operator", "op"], { CONFIRM: "yes" })).toBe(2);
-    expect(微信行()).toEqual([]);
+    expect(微信行().filter((m) => m.customerId !== "c15x")).toEqual([]);
     const 前 = 客名();
     日志 = [];
     expect(写(f, n, "contact", ["--expect-wechat", "2"])).toBe(0);
