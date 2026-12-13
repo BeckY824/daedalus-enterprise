@@ -182,7 +182,7 @@
     "共享判定": {
       "src/lib/agent/query.ts": "560e73d8cacf9b02",
       "src/lib/agent/run.ts": "69f30443f726673c",
-      "src/lib/agent/tools.ts": "ebded0e8cada1672",
+      "src/lib/agent/tools.ts": "63f4edd172f15b67",
       "src/lib/agent/usage-guide.ts": "dc73f1ba334456fd",
       "src/lib/agent/usage-tool.ts": "be7d1d3e5155dd81",
       "src/lib/ai-quota.ts": "fadb0a7d0941f24f",
