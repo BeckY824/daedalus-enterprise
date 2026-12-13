@@ -131,6 +131,8 @@
 /* 步骤条：当前步骤后面的「已停留 N 天」；最右的出口（已转商机 / 商机赢单 / 交付结清）是这排里的一格，不再是单独的框 */
 .proj-stage-stay { flex: none; color: var(--text-muted); font-size: var(--fs-min); font-weight: 400; }
 :root:root .proj-stage-node.is-cur { flex: 1 0 auto; }
+/* 1214A-ui25：当前一步（带「已停留 N 天」）最宽不超过这排扣掉右端出口后剩下的宽：再长就省略号，不被出口压（出口 ≤ 160，手机 ≤ 96） */
+:root:root .proj-stage-node.is-cur { max-width: max(var(--stage-node-w), calc(100% - 160px)); }
 :root:root .proj-stage-nodes > .proj-stage-exit { flex: 0 0 auto; min-width: 0; max-width: 160px; border: 0; background: var(--hover); border-radius: 0; position: sticky; right: 0; z-index: 2; color: var(--text-muted); }
 :root:root .proj-stage-nodes > .proj-stage-exit.is-done { color: var(--success-text); }
 /* 项目资料只显已填：藏没填的行，点「展开没填的」才摆（空值照旧写「—」） */
@@ -152,6 +154,7 @@
 /* 步骤条最右的出口在窄宽下贴在排的右缘（sticky），排往左滑它也不出卡；名字照旧省略 */
 @media (max-width: 767px) {
   :root:root .proj-stage-nodes > .proj-stage-exit { max-width: 96px; }
+  :root:root .proj-stage-node.is-cur { max-width: max(var(--stage-node-w), calc(100% - 96px)); }
 }
 
 /* ===== ui-1207 方案 C：提示条 / 状态胶囊 / 浅色磨砂浮层（用户 12-07 定稿） =====
