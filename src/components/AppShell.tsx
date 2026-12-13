@@ -953,7 +953,7 @@ export default function AppShell({ user, workspace, 收藏 = [], 项目收藏 = 
       {/* 跳转等待条：新页慢于 150ms 才出，顶上 2px（lib/nav-pending.ts） */}
       <NavProgress />
       {/* 我们回了你的反馈、还没看：左下角一条轻提示（一次一条，可关） */}
-      {反馈去向 !== "none" && <FeedbackReplyToast 去向={反馈去向} />}
+      {反馈去向 !== "none" && <FeedbackReplyToast 去向={反馈去向} />}{企业版 && !正在视图 && <CoachRecStashSweep 账号={user.id} />}
       {/* 中栏：槽位自己带 <aside class="pane">，没有中栏的路由返回 null；整页打开时槽位里的 Suspense 按中栏画骨架（SlotSkeleton） */}
       <槽位 名="pane" 有AI={Boolean(ai)}>{pane}</槽位>
 
