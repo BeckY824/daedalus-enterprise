@@ -21,14 +21,14 @@ import { getSetting, setSetting, invalidateSettingsCache } from "@/lib/settings"
 import { defaultClient, prisma } from "@/lib/prisma";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 权限组织, 读组织 } from "./org";
-import { 能给他打 } from "./skill-score-who";
+import { 能给他打, 能被打分, 有能打的直属上级 } from "./skill-score-who";
 import type { 组织 } from "./org-core";
 import { 能看教练台, 我带的人, type 带人来源 } from "./coach-desk";
-import { 能改后台设置, 能当负责人, 是销售角色 } from "./permissions";
+import { 能改后台设置 } from "./permissions";
 import { 正在切换视图 } from "./view-as";
 import {
-  开关键, 权重键, 参与键, 能力们, 能力键们, 权重串, 校验权重, 校验参与方, 解读权重存档, 解读参与方, 选用权重, 月份标签, 生效比例, 做月快照, 月份格式, 合成综合,
-  type 参与方, type 月快照, type 权重, type 权重存档, type 选用套, type 五项分, type 打分方,
+  开关键, 权重键, 参与键, 能力们, 能力键们, 权重串, 校验权重, 校验参与方, 解读权重存档, 解读参与方, 选用权重, 月份标签, 生效比例, 做月快照, 月份格式, 合成综合, 生效存档, 折比例, 解读比例待, 挪月,
+  type 比例待, type 待权重, type 参与方, type 月快照, type 权重, type 权重存档, type 选用套, type 五项分, type 打分方,
 } from "./skill-score-rules";
 
 type 人 = Actor & { role: string };
@@ -69,68 +69,119 @@ export async function 写权重存档CAS(原文: string | null, 后: 权重存�
 }
 const 别人刚改 = { ok: false as const, error: "别人刚改过，请刷新页面再改" };
 
-export async function 读参与方(): Promise<参与方> {
-  const { 参与方, 坏 } = 解读参与方(await getSetting<unknown>(参与键));
+export async function 读参与方(月?: string): Promise<参与方> {
+  const { 参与方, 比例待 } = await 读参与方存档();
+  return 折比例(参与方, 比例待, 月);
+}
+/** 存的原样：已生效的参与方 + 「从某月起改占比」（没有 = null） */
+export async function 读参与方存档(): Promise<{ 参与方: 参与方; 比例待: 比例待 | null }> {
+  const 存 = await getSetting<unknown>(参与键);
+  const { 参与方, 坏 } = 解读参与方(存);
   if (坏) console.error(`[能力打分] ${参与键} 存的值不合法，已按默认用`);
-  return 参与方;
+  return { 参与方, 比例待: 坏 ? null : 解读比例待(存) };
+}
+
+/** 「开过」键：整块功能打开过一次就写（之后改权重 / 占比一律从次月起；从没打开过之前设的，打开当月就用） */
+export const 开过键 = "coach.skill.opened.v1";
+/** 整块功能开过没有：现在开着、或写过开过键、或已经有人打过分，都算开过 */
+export async function 开过么(): Promise<boolean> {
+  if (await 能力打分开着()) return true;
+  if (await getSetting<unknown>(开过键)) return true;
+  return !!(await prisma.entSkillScore.findFirst({ select: { id: true } }));
 }
 
 export type 打分候选 = { id: string; 名: string; 单独一套: boolean };
 export type 打分设置概况 = {
   能改: boolean; 只读原因?: "视图" | "权限";
   开: boolean; 存档: 权重存档; 参与方: 参与方; 比例: { 上级: number; 自评: number };
-  /** 能单独设权重的人：企业里能当负责人的销售类成员 */
+  /** 现在是哪个月（北京时间，注入时钟）；存档 / 参与方 = 这个月已经在用的 */
+  现月: string;
+  /** 开过没有：没开过之前设的，打开当月就用，页面不写「次月起」 */
+  开过: boolean;
+  /** 已经改了、还没到起始月的权重（整套）和上级占比：页面写「这个月仍用…，下个月起用…」；没有 = null */
+  待权重: 待权重 | null; 待比例: 比例待 | null;
+  /** 能单独设权重的人：要被打分的人（角色里含「销售」）。单独一套按「待生效的」算（有待生效的就看待里有没有） */
   候选: 打分候选[];
 };
 type 结果 = { ok: true; 概况: 打分设置概况 } | { ok: false; error: string };
 
-async function 概况of(me: 人): Promise<打分设置概况> {
+async function 概况of(me: 人, 现在: Date): Promise<打分设置概况> {
   const 有权 = 能改后台设置(me, await 权限组织());
   const 视图中 = 有权 && (await 正在切换视图());
   const org = await 读组织();
-  const 存档 = await 读权重存档();
-  const ids = org ? [...org.成员.keys()].filter((id) => 能当负责人(org, id) && 是销售角色(org, id)) : [];
+  const 现月 = 月份标签(现在);
+  const 原 = await 读权重存档();
+  const 已 = 生效存档(原, 现月);
+  const 待权重 = 原.待 && 原.待.起 > 现月 ? 原.待 : null;
+  const 目标按人 = 待权重 ? 待权重.按人 : 已.按人;
+  const ids = org ? [...org.成员.keys()].filter((id) => 能被打分(org, id)) : [];
   const 名 = new Map((await 分段查(ids, (段) => defaultClient.user.findMany({ where: { id: { in: 段 } }, select: { id: true, name: true } }))).map((u) => [u.id, u.name]));
-  const 参 = await 读参与方();
+  const { 参与方: 基, 比例待: 原待比例 } = await 读参与方存档();
+  const 参 = 折比例(基, 原待比例, 现月);
+  const 待比例 = 原待比例 && 原待比例.起 > 现月 ? 原待比例 : null;
   return {
     能改: 有权 && !视图中, ...(有权 && !视图中 ? {} : { 只读原因: 视图中 ? ("视图" as const) : ("权限" as const) }),
-    开: await 能力打分开着(), 存档, 参与方: 参, 比例: 生效比例(参),
-    候选: ids.map((id) => ({ id, 名: 名.get(id) ?? "已不在的成员", 单独一套: !!存档.按人[id] })).sort((a, b) => a.名.localeCompare(b.名, "zh")),
+    开: await 能力打分开着(), 存档: 已, 参与方: 参, 比例: 生效比例(参), 现月, 开过: await 开过么(), 待权重, 待比例,
+    候选: ids.map((id) => ({ id, 名: 名.get(id) ?? "已不在的成员", 单独一套: !!目标按人[id] })).sort((a, b) => a.名.localeCompare(b.名, "zh")),
   };
 }
 
 /** 设置页上的卡：不可用（不是企业版 / 授权层没放行）回 null；不是能改后台设置的人也回 null（里面有全体销售名单和每人单独权重，页面藏了接口也要拦） */
-export async function 读打分设置(me: 人): Promise<打分设置概况 | null> {
+export async function 读打分设置(me: 人, 现在: Date = new Date()): Promise<打分设置概况 | null> {
   if (!可用()) return null;
   if (!能改后台设置(me, await 权限组织())) return null;
-  return 概况of(me);
+  return 概况of(me, 现在);
 }
 
 async function 能改(me: 人, 要开着: boolean): Promise<string | null> {
   if (!可用()) return "这个功能没有开通";
   if (!能改后台设置(me, await 权限组织())) return "只有系统管理员能改";
   if (await 正在切换视图()) return "切换视图中不能改";
-  if (要开着 && !(await 能力打分开着())) return "能力打分没有打开";
+  // 从没打开过：先设好、打开当月就用；打开过一次再关着，就不能改了（和以前一样）
+  if (要开着 && !(await 能力打分开着()) && (await 开过么())) return "能力打分没有打开";
   return null;
 }
 
-/** 改整块功能开关；没变化不留痕 */
-export async function 设打分开关(me: 人, 开: unknown): Promise<结果> {
+/** 改整块功能开关；没变化不留痕。第一次打开时写「开过」键：从这以后改权重 / 占比都从次月起 */
+export async function 设打分开关(me: 人, 开: unknown, 现在: Date = new Date()): Promise<结果> {
   const 不能 = await 能改(me, false);
   if (不能) return { ok: false, error: 不能 };
   if (typeof 开 !== "boolean") return { ok: false, error: "开关只能是开或关" };
   const 旧 = await 能力打分开着();
   if (旧 !== 开) {
     await 写能力开关(能力表.能力打分, 开);
+    if (开) await setSetting(开过键, { 月: 月份标签(现在) });
     await recordAudit({ user: me, action: "update", entity: "Setting", entityId: 能力键前缀 + 开关键, summary: `能力打分${开 ? "打开" : "关闭"}`, detail: { 前: 旧, 后: 开 } });
   }
-  return { ok: true, 概况: await 概况of(me) };
+  return { ok: true, 概况: await 概况of(me, 现在) };
 }
 
 const 差话 = (a: 权重, b: 权重) => 能力们.filter(({ 键 }) => a[键] !== b[键]).map(({ 键, 名 }) => `${名} ${a[键]}→${b[键]}`).join("；");
+type 套们 = { 公司: 权重; 按人: Record<string, 权重> };
+const 同权重 = (a: 权重, b: 权重) => 能力键们.every((k) => a[k] === b[k]);
+const 同套们 = (a: 套们, b: 套们) => {
+  const ids = new Set([...Object.keys(a.按人), ...Object.keys(b.按人)]);
+  return 同权重(a.公司, b.公司) && [...ids].every((id) => a.按人[id] && b.按人[id] && 同权重(a.按人[id], b.按人[id]));
+};
+/**
+ * 改权重的统一落法（公司默认、按人单独一套、撤掉单独一套都走这里）：权重从次月起生效。
+ * 底 = 已经有「待生效」的就在它上面接着改（同一个月改几次，最后一次的整套为准），否则在这个月已生效的那一套上改；
+ * 改出来和这个月已生效的一样 = 没有待生效（等于改回去了）；从没打开过功能时直接生效（打开当月就用）。「现行」永远不动，当月所有人（打过的、没打的）都按改前那套
+ */
+function 落权重(旧: 权重存档, 现月: string, 立即: boolean, 改: (底: 套们) => 套们 | null): { 后: 权重存档; 起: string | null } | null {
+  const 已 = 生效存档(旧, 现月);
+  const 底: 套们 = !立即 && 旧.待 && 旧.待.起 > 现月 ? 旧.待 : 已;
+  const 新 = 改({ 公司: 底.公司, 按人: { ...底.按人 } });
+  if (!新) return null;
+  if (立即) return { 后: { 版本: 旧.版本 + 1, 公司: 新.公司, 按人: 新.按人 }, 起: null };
+  const 同已生效 = 同套们(新, 已);
+  const 起 = 挪月(现月, 1);
+  return { 后: { 版本: 旧.版本 + 1, 公司: 已.公司, 按人: 已.按人, ...(同已生效 ? {} : { 待: { 起, 公司: 新.公司, 按人: 新.按人 } }) }, 起: 同已生效 ? null : 起 };
+}
+const 生效话 = (起: string | null, 立即: boolean) => (立即 ? "（还没打开过，打开当月就用）" : 起 ? `；从 ${起} 起生效，这个月所有人仍用原来的` : "；改回了现在在用的，没有待生效的");
 
-/** 改公司默认那一套；整套校验（合计 100）；页面带打开时的版本号，与库里不一致就拒；没变化不涨版本、不留痕 */
-export async function 设公司权重(me: 人, 交来: unknown, 页面版本: unknown): Promise<结果> {
+/** 改公司默认那一套；整套校验（合计 100）；页面带打开时的版本号，与库里不一致就拒；没变化不涨版本、不留痕。从次月起生效 */
+export async function 设公司权重(me: 人, 交来: unknown, 页面版本: unknown, 现在: Date = new Date()): Promise<结果> {
   const 不能 = await 能改(me, true);
   if (不能) return { ok: false, error: 不能 };
   const 新 = 校验权重(交来);
@@ -138,60 +189,87 @@ export async function 设公司权重(me: 人, 交来: unknown, 页面版本: un
   const 原文 = await 读权重原文();
   const 旧 = 解读原文(原文);
   if (页面版本 !== 旧.版本) return 别人刚改; // 旧页面（别人在你打开后改过）：同一次比对里核版本，不写库不留痕
-  if (能力键们.every((k) => 旧.公司[k] === 新.权重[k])) return { ok: true, 概况: await 概况of(me) };
-  const 后: 权重存档 = { ...旧, 版本: 旧.版本 + 1, 公司: 新.权重 };
-  if (!(await 写权重存档CAS(原文, 后))) return 别人刚改;
-  await recordAudit({ user: me, action: "update", entity: "Setting", entityId: 权重键, summary: `能力打分公司默认权重改了（第 ${后.版本} 版）：${差话(旧.公司, 新.权重)}`, detail: { 前: 旧.公司, 后: 新.权重, 版本: 后.版本 } });
-  return { ok: true, 概况: await 概况of(me) };
+  const 现月 = 月份标签(现在);
+  const 立即 = !(await 开过么());
+  let 前: 权重 = 旧.公司;
+  const 落 = 落权重(旧, 现月, 立即, (底) => { 前 = 底.公司; return 同权重(底.公司, 新.权重) ? null : { ...底, 公司: 新.权重 }; });
+  if (!落) return { ok: true, 概况: await 概况of(me, 现在) };
+  if (!(await 写权重存档CAS(原文, 落.后))) return 别人刚改;
+  await recordAudit({ user: me, action: "update", entity: "Setting", entityId: 权重键, summary: `能力打分公司默认权重改了（第 ${落.后.版本} 版）：${差话(前, 新.权重)}${生效话(落.起, 立即)}`, detail: { 前, 后: 新.权重, 版本: 落.后.版本, 生效月: 落.起 ?? 现月 } });
+  return { ok: true, 概况: await 概况of(me, 现在) };
 }
 
-/** 给某个人单独设一套（权重 = null：撤掉、回公司默认）；对象必须是能当负责人的销售类成员；没变化不留痕 */
-export async function 设个人权重(me: 人, userId: unknown, 交来: unknown, 页面版本: unknown): Promise<结果> {
+/** 给某个人单独设一套（权重 = null：撤掉、回公司默认）；对象必须是要被打分的人（角色里含销售）；没变化不留痕。从次月起生效 */
+export async function 设个人权重(me: 人, userId: unknown, 交来: unknown, 页面版本: unknown, 现在: Date = new Date()): Promise<结果> {
   const 不能 = await 能改(me, true);
   if (不能) return { ok: false, error: 不能 };
   const org = await 读组织();
-  if (typeof userId !== "string" || !org || !org.成员.has(userId) || !能当负责人(org, userId) || !是销售角色(org, userId)) return { ok: false, error: "这个人不能单独设权重" };
+  if (typeof userId !== "string" || !能被打分(org, userId)) return { ok: false, error: "这个人不能单独设权重（只有角色里含「销售」的人才打分）" };
   const 原文 = await 读权重原文();
   const 旧 = 解读原文(原文);
   if (页面版本 !== 旧.版本) return 别人刚改;
-  const 按人 = { ...旧.按人 };
-  let 说: string;
-  if (交来 === null) {
-    if (!按人[userId]) return { ok: true, 概况: await 概况of(me) };
-    说 = "改回公司默认";
-    delete 按人[userId];
-  } else {
+  let 校验后: 权重 | null = null;
+  if (交来 !== null) {
     const 新 = 校验权重(交来);
     if (!新.ok) return 新;
-    if (按人[userId] && 能力键们.every((k) => 按人[userId][k] === 新.权重[k])) return { ok: true, 概况: await 概况of(me) };
-    说 = 按人[userId] ? `单独一套改了：${差话(按人[userId], 新.权重)}` : `设了单独一套：${权重串(新.权重)}`;
-    按人[userId] = 新.权重;
+    校验后 = 新.权重;
   }
-  const 后: 权重存档 = { ...旧, 版本: 旧.版本 + 1, 按人 };
+  const 现月 = 月份标签(现在);
+  const 立即 = !(await 开过么());
+  let 说 = "";
+  let 前: 权重 | null = null;
+  const 落 = 落权重(旧, 现月, 立即, (底) => {
+    前 = 底.按人[userId] ?? null;
+    const 按人 = { ...底.按人 };
+    if (校验后 === null) {
+      if (!按人[userId]) return null;
+      说 = "改回公司默认";
+      delete 按人[userId];
+    } else {
+      if (按人[userId] && 同权重(按人[userId], 校验后)) return null;
+      说 = 按人[userId] ? `单独一套改了：${差话(按人[userId], 校验后)}` : `设了单独一套：${权重串(校验后)}`;
+      按人[userId] = 校验后;
+    }
+    return { ...底, 按人 };
+  });
+  if (!落) return { ok: true, 概况: await 概况of(me, 现在) };
   const 名 = (await defaultClient.user.findUnique({ where: { id: userId }, select: { name: true } }))?.name ?? userId;
-  if (!(await 写权重存档CAS(原文, 后))) return 别人刚改;
-  await recordAudit({ user: me, action: "update", entity: "Setting", entityId: 权重键, summary: `能力打分「${名}」${说}（第 ${后.版本} 版）`, detail: { 对象: userId, 前: 旧.按人[userId] ?? null, 后: 按人[userId] ?? null, 版本: 后.版本 } });
-  return { ok: true, 概况: await 概况of(me) };
+  if (!(await 写权重存档CAS(原文, 落.后))) return 别人刚改;
+  await recordAudit({ user: me, action: "update", entity: "Setting", entityId: 权重键, summary: `能力打分「${名}」${说}（第 ${落.后.版本} 版）${生效话(落.起, 立即)}`, detail: { 对象: userId, 前, 后: 校验后, 版本: 落.后.版本, 生效月: 落.起 ?? 现月 } });
+  return { ok: true, 概况: await 概况of(me, 现在) };
 }
 
-/** 改参与方（上级评 / 自评开关 + 两边都开时的上级比例）；没变化不留痕 */
-export async function 设参与方(me: 人, 交来: unknown): Promise<结果> {
+/**
+ * 改参与方：上级评 / 自评两个开关即时生效（已打的分按各自存下的快照，不回改）；「上级占比」从次月起（存成「比例待」，同一个月改几次以最后一次为准）；没变化不留痕。
+ * 从没打开过功能时占比也直接生效
+ */
+export async function 设参与方(me: 人, 交来: unknown, 现在: Date = new Date()): Promise<结果> {
   const 不能 = await 能改(me, true);
   if (不能) return { ok: false, error: 不能 };
   const 新 = 校验参与方(交来);
   if (!新.ok) return 新;
-  const 旧 = await 读参与方();
-  // 只开一方时比例没有意义：不当作「改了」，也不把它存成新值
-  const 同 = 旧.上级评 === 新.参与方.上级评 && 旧.自评 === 新.参与方.自评 && (旧.上级比例 === 新.参与方.上级比例 || !(新.参与方.上级评 && 新.参与方.自评));
-  if (!同) {
-    await setSetting(参与键, 新.参与方);
+  const { 参与方: 基, 比例待: 原待 } = await 读参与方存档();
+  const 现月 = 月份标签(现在);
+  const 立即 = !(await 开过么());
+  const 已 = 折比例(基, 原待, 现月); // 这个月已经在用的
+  const 目标比例 = !立即 && 原待 && 原待.起 > 现月 ? 原待.上级比例 : 已.上级比例; // 接着待生效的改
+  const 两边 = 新.参与方.上级评 && 新.参与方.自评;
+  const 比例变了 = 两边 && 新.参与方.上级比例 !== 目标比例; // 只开一方时比例没有意义：不当作「改了」，也不存成新值
+  const 开关变了 = 已.上级评 !== 新.参与方.上级评 || 已.自评 !== 新.参与方.自评;
+  if (开关变了 || 比例变了) {
+    const 起 = 立即 ? null : 挪月(现月, 1);
+    const 新比例 = 比例变了 ? 新.参与方.上级比例 : 目标比例;
+    const 同已用 = 新比例 === 已.上级比例;
+    const 存 = { 上级评: 新.参与方.上级评, 自评: 新.参与方.自评, 上级比例: 立即 ? 新比例 : 已.上级比例, ...(!立即 && !同已用 && 起 ? { 比例待: { 起, 上级比例: 新比例 } } : {}) };
+    await setSetting(参与键, 存);
+    const 开话 = (p: { 上级评: boolean; 自评: boolean }) => `上级评${p.上级评 ? "开" : "关"}、自评${p.自评 ? "开" : "关"}`;
     await recordAudit({
       user: me, action: "update", entity: "Setting", entityId: 参与键,
-      summary: `能力打分参与方改了：上级评${旧.上级评 ? "开" : "关"}、自评${旧.自评 ? "开" : "关"}、上级比例 ${旧.上级比例} → 上级评${新.参与方.上级评 ? "开" : "关"}、自评${新.参与方.自评 ? "开" : "关"}、上级比例 ${新.参与方.上级比例}`,
-      detail: { 前: 旧, 后: 新.参与方 },
+      summary: `能力打分参与方改了：${开话(已)}、上级比例 ${已.上级比例} → ${开话(新.参与方)}、上级比例 ${新比例}${开关变了 ? "（开关马上生效，已打的分按当时的设置）" : ""}${比例变了 && !立即 ? `；占比从 ${起} 起生效，这个月仍用 ${已.上级比例}` : ""}`,
+      detail: { 前: 已, 后: { ...新.参与方, 上级比例: 新比例 }, 占比生效月: 比例变了 ? (起 ?? 现月) : null },
     });
   }
-  return { ok: true, 概况: await 概况of(me) };
+  return { ok: true, 概况: await 概况of(me, 现在) };
 }
 
 /** 左栏要不要出「能力矩阵」：开关开着、且这个人有资格看（同主管工作台）；出错当没有，不拖垮整个壳 */
@@ -213,7 +291,7 @@ export type 矩阵来源 = 带人来源 | "本人";
 export function 矩阵范围(me: { id: string; role?: string | null }, org: 组织 | null): { id: string; 来源: 矩阵来源 }[] | null {
   if (!org || !org.成员.has(me.id)) return null;
   if (能看教练台(me, org)) return 我带的人(me, org);
-  return 能当负责人(org, me.id) && 是销售角色(org, me.id) ? [{ id: me.id, 来源: "本人" }] : null;
+  return 能被打分(org, me.id) ? [{ id: me.id, 来源: "本人" }] : null;
 }
 
 /** 一个打分方在这一格上的记录（给页面用；分数已按「谁能看」过滤过） */
@@ -238,9 +316,15 @@ export type 矩阵行 = {
   合计: number | null;
   /** 两边都参与、只有一方打了：标是哪一方 */
   仅: 打分方 | null;
-  /** 上级的分：本人看自己这一行时一律 null（保守：看不到上级给的分） */
+  /** 上级的分：本人看自己这一行时，开着自评就要先交了自评才有（见 上级分待自评）；没开自评、或过了月，一律看得到 */
   上级: 打分单元 | null;
   自评: 打分单元 | null;
+  /** 本人看自己这一行：开着自评、本月自评还没交 = 要先交自评才看得到上级的分（页面写「交了自评才能看到上级的分」；不管上级打没打都是 true，不泄露） */
+  上级分待自评: boolean;
+  /** 本人这一行：上级的分和自评都有了 = 自评已锁定，不能再改（服务端也拦） */
+  自评已锁: boolean;
+  /** 上级评开着，但这个人没有能打分的直属上级（没设、已停用、只读角色等）：格子标「直属上级不能打分」，不是空白 */
+  无人能打: boolean;
   /** 页面能不能给这一行打：上级评 / 自评（当月、开关开着、非切换视图、在范围里才 true） */
   能: { 上级: boolean; 自评: boolean };
 };
@@ -283,12 +367,15 @@ export async function 读能力矩阵(me: { id: string; role?: string | null; na
   const 当月 = 月份标签(现在);
   const 月 = 要看的月 && 月份格式.test(要看的月) && 要看的月 <= 当月 ? 要看的月 : 当月;
   const 存档 = await 读权重存档();
-  const 参 = await 读参与方();
+  const 参 = await 读参与方(月); // 上级占比到「月」这个月才换新的；两个开关是即时的
   const 视图中 = await 正在切换视图();
   const 当月标 = 月 === 当月;
-  const 人们 = [...范围];
-  if (参.自评 && !人们.some((x) => x.id === me.id) && 能当负责人(org, me.id) && 是销售角色(org, me.id)) 人们.push({ id: me.id, 来源: "本人" });
-  const 分们 = await 读月分们(月, 人们.map((x) => x.id));
+  const 分们0 = await 读月分们(月, 范围.map((x) => x.id));
+  // 只列要被打分的人（角色里含「销售」）；后来去掉销售的，这个月有分的照列（旧月照看，只是不能再打）
+  const 人们 = 范围.filter((x) => 能被打分(org, x.id) || (分们0.get(x.id)?.length ?? 0) > 0);
+  if (参.自评 && !人们.some((x) => x.id === me.id) && 能被打分(org, me.id)) 人们.push({ id: me.id, 来源: "本人" });
+  const 分们 = new Map(分们0);
+  if (!分们.has(me.id) && 人们.some((x) => x.id === me.id)) for (const [k, v] of await 读月分们(月, [me.id])) 分们.set(k, v);
   const 打分人ids = [...new Set([...分们.values()].flat().map((r) => r.raterId))];
   const 名 = new Map((await 分段查([...new Set([...人们.map((x) => x.id), ...打分人ids])], (段) => defaultClient.user.findMany({ where: { id: { in: 段 } }, select: { id: true, name: true } }))).map((u) => [u.id, u.name]));
   const 单元 = (r: 分行 | undefined, 不计入: boolean): 打分单元 | null => (r ? { 分: 五项of(r), 打分人: 名.get(r.raterId) ?? "已不在的成员", 于: r.ratedAt.toISOString(), 次: r.revision, 不计入 } : null);
@@ -297,27 +384,28 @@ export async function 读能力矩阵(me: { id: string; role?: string | null; na
     const 本人 = id === me.id;
     const 上记 = 本月.find((r) => r.party === "上级");
     const 自记 = 本月.find((r) => r.party === "自评");
-    // 锁定的权重 / 参与方取哪一行的：别人看 = 本月第一行；本人看自己 = 只认自己的自评行（自评行存的是提交那一刻的现行设置，和上级打没打无关）。本人没自评时若还去读第一行（可能是上级打的），
-    // 权重版本、旧月有没有「套」、本月按哪种算都会反推出上级打没打过（12-13 审出）。本人自评行存的是他提交那一刻的现行设置（不是拷第一行的），所以可能和上级看到的不同
-    const 锁行 = 本人 ? 自记 : 本月[0];
+    // 本人能不能看到上级的分（E-1269 回改）：没开自评 = 上级一打就看得到；开着自评 = 本月交了自评才看得到；过了月一律看得到（当时没交自评也看得到）。
+    // 「开着」按现在的开关算（中途改开关：开→关马上看得到，关→开没交自评的又要先交）。不看得见时：上级的分、综合分、锁定的权重 / 占比、「本月按」都只认自己的自评行（没交 = 现行设置），
+    // 一点上级的痕迹都不带（打没打、打了多少、哪个版本的权重）
+    const 看得见上级 = !本人 || !当月标 || !参.自评 || !!自记;
+    const 锁行 = 看得见上级 ? 本月[0] : 自记;
     const 锁 = 锁行 ? 读快照权重(锁行) : null;
-    const 套 = 锁 ?? 选用权重(存档, id);
+    const 套 = 锁 ?? 选用权重(存档, id, 月);
     const 行参 = (锁行 && 读快照参与方(锁行)) || 参; // 参与方设置和权重一起在当月第一次有分时锁定，之后改设置不回改这个月
     const 套可显示 = 当月标 || !!锁; // 看旧月时没分的人没有「当时那套」，不拿现行的冒充
     const 比 = 生效比例(行参);
-    // 旧月没有任何分（本人看 = 没有自己的自评行）：没有「当时的设置」可说，写「—」，不拿现行的冒充
+    // 旧月没有任何分：没有「当时的设置」可说，写「—」，不拿现行的冒充
     const 本月按文 = 当月标 || 锁行 ? 按文(行参) : "—";
-    // 保守：本人看不到上级给的分；本人这一行只按自评合成（锁定里自评没份额则不计入），综合分只在「这月只有自评参与」时才给（否则综合分里混着上级分）
-    const 合 = 本人
-      ? 合成综合(套.权重, { 上级: 0, 自评: 行参.自评 ? 100 : 0 }, null, 自记 ? 五项of(自记) : null)
-      : 合成综合(套.权重, 比, 上记 ? 五项of(上记) : null, 自记 ? 五项of(自记) : null);
+    const 合 = 合成综合(套.权重, 比, 看得见上级 && 上记 ? 五项of(上记) : null, 自记 ? 五项of(自记) : null);
     const 可打 = 月 === 当月 && !视图中;
+    const 自评锁 = 本人 && 看得见上级 && !!上记 && !!自记;
     return {
       id, 名: 名.get(id) ?? "已不在的成员", 来源, 套, 套可显示, 月快照: 做月快照(月, 套, 行参), 本月按: 本月按文, 格子: 合.单项,
-      合计: 本人 && 行参.上级评 ? null : 合.综合,
-      仅: 本人 ? null : 合.仅,
-      上级: 本人 ? null : 单元(上记, 比.上级 === 0), 自评: 单元(自记, 比.自评 === 0),
-      能: { 上级: 可打 && 能给他打(me, org, id, "上级", 参).ok, 自评: 可打 && 能给他打(me, org, id, "自评", 参).ok },
+      合计: 合.综合,
+      仅: 合.仅,
+      上级: 看得见上级 ? 单元(上记, 比.上级 === 0) : null, 自评: 单元(自记, 比.自评 === 0),
+      上级分待自评: !看得见上级 && 参.上级评, 自评已锁: 自评锁, 无人能打: 参.上级评 && !本人 && !有能打的直属上级(org, id),
+      能: { 上级: 可打 && 能给他打(me, org, id, "上级", 参).ok, 自评: 可打 && !自评锁 && 能给他打(me, org, id, "自评", 参).ok },
     };
   }).sort((a, b) => a.名.localeCompare(b.名, "zh"));
   return { 月, 现月: 当月, 当月: 月 === 当月, 只看自己: 人们.length === 1 && 人们[0].来源 === "本人", 视图中, 行们, 参与方: 参, 比例: 生效比例(参) };

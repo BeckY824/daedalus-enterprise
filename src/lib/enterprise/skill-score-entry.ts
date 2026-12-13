@@ -3,9 +3,10 @@
  *
  * 规矩：
  *   - 整块开关关着、切换视图中、不是企业版：一律拒（先判这三样）；上级评 / 自评各按各自开关
- *   - 只能打「当月」（月份按北京时间切、时钟由调用方注入）；过了月的分只读。能不能补打上个月是待问口径。
+ *   - 只能打「当月」（月份按北京时间切、时钟由调用方注入）；过了月的分只读：不能补打、不能改（E-1269 第 4 条，Even 确认就是要这样）。
  *     弹窗带「页面月」，和提交那一刻的当月不一致（跨了北京月底）= 拒并提示刷新，不静默落进新月
  *   - 分数 = 五项各 1–5 的整数，五项必须齐
+ *   - 自评锁定（E-1269）：上级已打、自评也交过 = 本人看得到上级的分了，自评不能再改（服务端在事务里拦）；首次交自评不拦
  *   - 已交的分可以改（同一格再交 = 覆盖，revision +1）；每次提交（含首次、覆盖）都写一条操作留痕，带前后值、前一位打分人、有没有覆盖别人
  *   - 同一格两人同时交：以后到的为准。用「读到的 revision 才写得进去」的比对写（updateMany），输的那一方重读再写，
  *     所以两次提交都落成一次完整覆盖、各留一条前后衔接的留痕，不会丢更新、也不会出现两条同一格
@@ -38,12 +39,12 @@ export async function 提交分数(me: 人, 交来: unknown, 现在: Date = new 
   const 被评人 = o.被评人;
   const 方 = o.方 as 打分方;
   const 页面版本 = typeof o.页面版本 === "number" && Number.isInteger(o.页面版本) ? o.页面版本 : null;
-  const 参 = await 读参与方();
+  const 月 = 月份标签(现在);
+  const 参 = await 读参与方(月); // 上级占比到这个月才换新的（改占比从次月起）；两个开关即时
   const 许 = 能给他打(me, await 读组织(), 被评人, 方, 参);
   if (!许.ok) return 拒(许.error);
   const 分 = 校验分数(o.分);
   if (!分.ok) return 拒(分.error);
-  const 月 = 月份标签(现在);
   // 弹窗是在哪个月打开的就带哪个月：跨过北京月底再存，不静默落进新月（0 行落库）
   if (typeof o.页面月 !== "string" || !o.页面月) return 拒("提交的内容不对");
   if (o.页面月 !== 月) return 拒("月份已经变了（现在是新的一个月），请刷新页面后再打分");
@@ -51,12 +52,16 @@ export async function 提交分数(me: 人, 交来: unknown, 现在: Date = new 
   const 名 = (await defaultClient.user.findUnique({ where: { id: 被评人 }, select: { name: true } }))?.name ?? 被评人;
   const 参串 = JSON.stringify(参);
   const 重试 = Symbol("重试");
+  const 锁住 = Symbol("锁住");
 
   for (let 轮 = 0; 轮 < 6; 轮++) {
     // 存分和留痕同一个事务：留痕写不进 = 整笔回滚、错误抛出，不留「有分没痕」（所以这里不用旁路吞错的 recordAudit）。事务里只用 tx，不碰别的连接
     const 出 = await 查完再写(async (tx) => {
       const 旧 = await tx.entSkillScore.findUnique({ where: { month_subjectId_party: { month: 月, subjectId: 被评人, party: 方 } } });
       const 新值 = { cognition: 分.分.cognition, expertise: 分.分.expertise, relationship: 分.分.relationship, negotiation: 分.分.negotiation, execution: 分.分.execution, raterId: me.id, ratedAt: 现在 };
+      // 自评锁定：上级已经打了、自己的自评也交过 = 看得到上级的分了，不能再改。放在事务里判，别人同时交上级分也以事务先后为准：
+      // 上级的分先落库 → 这次自评改动被拒；自评改动先落库 → 上级的分随后写入，自评从那一刻起锁定（两边同时交的，谁的事务先提交谁先生效，另一边按新状态重判）。首次交自评不拦（还没看到）
+      if (方 === "自评" && 旧 && (await tx.entSkillScore.findUnique({ where: { month_subjectId_party: { month: 月, subjectId: 被评人, party: "上级" } }, select: { id: true } }))) return 锁住;
       let 行id: string;
       let 次: number;
       if (旧) {
@@ -67,7 +72,7 @@ export async function 提交分数(me: 人, 交来: unknown, 现在: Date = new 
       } else {
         // 新建的一行存「提交这一刻的现行设置」（权重 + 参与方 + 比例），不拷同月别的行：本人自评行里不能带上级那行的快照（会泄露上级打没打、打在什么设置下）。
         // 管理侧综合分仍按本月第一行（createdAt 最早）的快照算
-        const 套 = 选用权重(存档, 被评人);
+        const 套 = 选用权重(存档, 被评人, 月); // 这个月已生效的那一套（权重改了从次月起，当月所有人都按改前的）
         try {
           const 建 = await tx.entSkillScore.create({
             data: { month: 月, subjectId: 被评人, party: 方, ...新值, parties: 参串, revision: 1, weightSource: 套.来源, weightVersion: 套.版本, weights: JSON.stringify(套.权重) },
@@ -88,6 +93,7 @@ export async function 提交分数(me: 人, 交来: unknown, 现在: Date = new 
       });
       return { ok: true as const, 覆盖了他人, 次 };
     }, { timeout: 30_000 });
+    if (出 === 锁住) return 拒("上级已经打了分，你的自评已锁定，不能再改");
     if (出 === 重试) continue;
     return { ok: true, 覆盖了他人: 出.覆盖了他人, 次: 出.次, 月 };
   }
