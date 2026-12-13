@@ -618,7 +618,7 @@ async function 挑不到就标(projectId: string, r: 内部自动结果): Promis
  * 挑中以后走 分给()，配额、留痕和手动分一样；挑完到落库之间他被别人分满了，就顺延到下一个人。
  * 成了带上接手人、分完以后本月已分几条、配额、为什么挑他，界面直接拿去提示
  */
-export async function 自动分配线索(id: string, opts: { line?: 线 | null; kind?: 线索种类; 项目?: boolean; 原负责人?: string | null } = {}): Promise<自动分配结果> {
+export async function 自动分配线索(id: string, opts: { line?: 线 | null; kind?: 线索种类; 项目?: boolean; 原负责人?: string | null; 原待分配?: boolean } = {}): Promise<自动分配结果> {
   const me = await 进门();
   if (!me) return 没开;
   const line = opts.line ?? null;
@@ -1189,13 +1189,13 @@ async function 本批已随客户走(id: string, 本批: ReadonlyMap<string, { t
  * 原负责人们 = 每行勾选时界面上看到的负责人（乐观锁，X-89 / QA #4）：哪行被别人先分走了只那行回「已被分配」；没交的行按刚读到的比
  */
 export async function 批量自动分配(
-  leadIds: string[], opts: { 项目?: boolean; 原负责人们?: Record<string, string | null> } = {},
+  leadIds: string[], opts: { 项目?: boolean; 原负责人们?: Record<string, string | null>; 原待分配们?: Record<string, boolean> } = {},
 ): Promise<{ ok: true; 结果: 批量自动分配结果[] } | { ok: false; error: string }> {
   // E-496：一次人手操作 = 一轮
   return 在一轮里(() => 批量自动分配内(leadIds, opts));
 }
 async function 批量自动分配内(
-  leadIds: string[], opts: { 项目?: boolean; 原负责人们?: Record<string, string | null> } = {},
+  leadIds: string[], opts: { 项目?: boolean; 原负责人们?: Record<string, string | null>; 原待分配们?: Record<string, boolean> } = {},
 ): Promise<{ ok: true; 结果: 批量自动分配结果[] } | { ok: false; error: string }> {
   const me = await 进门();
   if (!me) return 没开;
