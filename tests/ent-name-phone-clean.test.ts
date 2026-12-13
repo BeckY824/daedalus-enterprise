@@ -323,7 +323,7 @@ describe("脚本读写（合成库）", () => {
     expect(查<{ wechat: string }>("select wechat from Contact where id='kc18'")[0].wechat).toBe("别的微信");
     // 第二次撤回：什么都不再动
     日志 = [];
-    expect(跑(["--undo", 回, "--operator", "op"], { CONFIRM: "yes" })).toBe(0);
+    expect(脚本.main([库, "--undo", 回, "--operator", "op"], { CONFIRM: "yes" }, () => 7_000_000)).toBe(0); // 换个时刻：回读按「时刻 + 批次」数日志
     expect(全部()).toMatch(/已撤回 0 位/);
   });
 
