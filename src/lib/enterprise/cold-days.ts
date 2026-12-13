@@ -39,7 +39,7 @@ export const 冷项目认的客户钟 = ["活跃", "沉睡", "待回收"] as con
 export const 冷项目客户条件 = (开: boolean = 冷项目新口径开着()) => ({
   deletedAt: null, pool: { is: null }, poolInvalidAt: null,
   // 开着：客户钟是 活跃 / 沉睡 / 待回收 之一才出；没有钟的（市场成员名下不计时的）不出；关着仍要求活跃
-  entClock: { is: { state: 开 ? { in: [...冷项目认的客户钟] } : ("活跃" as const) } },
+  entClock: { is: 开 ? { OR: 冷项目认的客户钟.map((state) => ({ state })) } : { state: "活跃" as const } },
 });
 
 /** 这一刻该用的冷项目四个数：开着 = 上面那一处常量；没开 = 组织规则里的（没有那块的老记号按默认），一字不变 */

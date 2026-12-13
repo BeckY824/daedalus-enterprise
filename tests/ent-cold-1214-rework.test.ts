@@ -163,7 +163,7 @@ describe("最后一改 1：只认客户钟是活跃 / 沉睡 / 待回收，没�
   });
   it("条件对象：开着认三档，关着只认活跃（一字不变）", () => {
     expect(冷项目认的客户钟).toEqual(["活跃", "沉睡", "待回收"]);
-    expect(冷项目客户条件(true).entClock).toEqual({ is: { state: { in: ["活跃", "沉睡", "待回收"] } } });
+    expect(冷项目客户条件(true).entClock).toEqual({ is: { OR: [{ state: "活跃" }, { state: "沉睡" }, { state: "待回收" }] } });
     expect(冷项目客户条件(false).entClock).toEqual({ is: { state: "活跃" } });
   });
 });
