@@ -31,6 +31,9 @@ import { 哈希密码 } from "@/lib/password";
 import { 停用的同事 } from "@/lib/offboard-db";
 import { 读离职交接, 能交接, 待交接人数 } from "@/lib/enterprise/offboard-handover";
 import { 负责人候选 } from "@/lib/owners";
+import { 编译, 校验规格 } from "@/lib/agent/query";
+import { TOOLS } from "@/lib/agent/tools";
+import { DEFAULT_BUSINESS } from "@/lib/business-config";
 
 const 老板邮箱 = "boss";
 const 前邮箱 = "former-0123456789ab@placeholder.local";
@@ -76,6 +79,22 @@ describe("成员列表类入口不列它", () => {
     for (const f of ["src/app/(app)/settings/SettingsBody.tsx", "src/lib/agent/find-name.ts", "src/lib/agent/tools.ts"]) {
       expect(readFileSync(f, "utf8"), f).toContain("...非历史创建人账号");
     }
+  });
+  it("首页 AI query_records「同事」表（取行 / 计数 / 带条件）：真查库，不含历史创建人，真离职照旧在", async () => {
+    const 查同事 = async (条件: unknown[] = []) => {
+      const { where } = 编译(校验规格({ 表: "同事", 条件, 取: 50 }));
+      const 行 = await prisma.user.findMany({ where: where as never, select: { id: true, name: true } });
+      const 数 = await prisma.user.count({ where: where as never });
+      return { ids: 行.map((u) => u.id), 数 };
+    };
+    const 全部 = await 查同事();
+    expect(全部.ids).not.toContain(前id);
+    expect(全部.ids).toContain(真离职id);
+    expect(全部.数).toBe(全部.ids.length);
+    const 停用 = await 查同事([{ 字段: "在职", 运算: "等于", 值: false }]);
+    expect(停用.ids).toEqual([真离职id]);
+    // 按名字直接点它（历史创建人叫张三）也查不到
+    expect((await 查同事([{ 字段: "姓名", 运算: "包含", 值: "张三" }])).ids).toEqual([]);
   });
   it("离职交接看板：只列真离职的，不列历史创建人；也不能对它发起交接", async () => {
     const 板 = await 读离职交接(mocks.user as never);
@@ -132,5 +151,33 @@ describe("创建人姓名照常显示", () => {
     await prisma.customerCreator.create({ data: { customerId: 客.id, userId: 前id } });
     const 行 = await prisma.customerCreator.findUniqueOrThrow({ where: { customerId: 客.id } });
     expect((await prisma.user.findUniqueOrThrow({ where: { id: 行.userId }, select: { name: true } })).name).toBe("张三");
+  });
+});
+
+describe("首页 AI query_records 按人名换 id（E-1194：同名的历史创建人不抢在职同事，按创建人筛仍对得上历史创建人）", () => {
+  const 查项目 = async (条件: unknown[]) => {
+    const r = await TOOLS.find((t) => t.name === "query_records")!.run(
+      { 表: "项目", 条件, 取: 20 },
+      { userId: 老板id, userName: "老板", b: { ...DEFAULT_BUSINESS, projectMode: true }, recordOffset: 0, proposals: [] } as never,
+    );
+    return (r.data as { 结果?: { 项目名称: string }[]; error?: string }).结果?.map((x) => x.项目名称).sort() ?? ((r.data as { error?: string }).error ?? "无结果");
+  };
+  beforeEach(async () => {
+    // 在职「张三（市场）」+ 历史创建人「张三」（beforeEach 里已建，邮箱 former-…）
+    const 在职 = await prisma.user.create({ data: { email: "zs@x", name: "张三（市场）", title: "", role: "SALES", password: "x" } });
+    await prisma.entMember.create({ data: { userId: 在职.id, bizRole: "sales" } });
+    const 客 = await prisma.customer.create({ data: { name: "客户二", phone: "13900000002", salesOwnerId: 老板id } });
+    await prisma.project.create({ data: { customerId: 客.id, name: "在职张三负责", phase: "线索", ownerId: 在职.id, creatorId: 老板id } });
+    await prisma.project.create({ data: { customerId: 客.id, name: "历史张三建的", phase: "线索", ownerId: 老板id, creatorId: 前id } });
+  });
+  it("问张三负责的项目：答在职那位（全名相同的只有历史创建人，被排掉后再按包含找到「张三（市场）」）", async () => {
+    expect(await 查项目([{ 字段: "负责人", 运算: "等于", 值: "张三" }])).toEqual(["在职张三负责"]);
+  });
+  it("按创建人筛「张三」：仍对得上历史创建人建的项目（创建人条件不能排历史创建人）", async () => {
+    expect(await 查项目([{ 字段: "创建人", 运算: "等于", 值: "张三" }])).toEqual(["历史张三建的"]);
+  });
+  it("同一问里负责人、创建人都写张三：两头各认各的", async () => {
+    expect(await 查项目([{ 字段: "负责人", 运算: "等于", 值: "张三" }, { 字段: "创建人", 运算: "等于", 值: "张三" }])).toEqual([]);
+    expect(await 查项目([{ 字段: "创建人", 运算: "等于", 值: "张三" }, { 字段: "阶段", 运算: "等于", 值: "线索" }])).toEqual(["历史张三建的"]);
   });
 });

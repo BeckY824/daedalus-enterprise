@@ -1,4 +1,5 @@
 import { 分片 } from "@/lib/sql-chunk";
+import { 非历史创建人账号 } from "@/lib/pool";
 import { 并入id们, 排除id们, type 公海名例外 } from "@/lib/pool-name-exception";
 /**
  * 通用查询：受限规格 → Prisma 查询。
@@ -851,6 +852,11 @@ export function 说人话(s: 查询规格, b?: BusinessConfig): string {
 export type 名映射 = {
   人: Map<string, string[]>; 部门: Map<string, string[]>;
   /**
+   * 「创建人」条件里的人名 → id（E-1194）：创建人可以是历史创建人账号（原表标离职的创建人，停用账号），所以这一份不排历史创建人；
+   * 其余「人」字段（负责人等）的 人 映射排掉历史创建人，同名在职同事不会被它抢走。不给 = 创建人条件也用 人 映射
+   */
+  创建人?: Map<string, string[]>;
+  /**
    * 后售培育（P-界面-63）：「节点」认「后售培育」这个虚拟值（库里没有这个节点，存的是潜客培育）。调用方按 用到后售培育 先取好
    * after-sale.ts 后售条件 放这里：节点 = 后售培育 → 后售条件；节点 = 潜客培育 → 潜客培育且不是后售（和数据页、项目列表一致，两边不重不漏）。
    * 不给 = 照旧（后售培育查 0 条、潜客培育含后售）
@@ -925,12 +931,28 @@ export function 用到的名字(s: 查询规格, b?: BusinessConfig): { 人: str
   return { 人: [...出.人], 部门: [...出.部门] };
 }
 
+/** 规格里用到的人名分两类：创建人字段用的（要能对上历史创建人账号）、其余人字段用的（不含历史创建人）。同一个名字两类都用就两边都有 */
+export function 用到的人名分用(s: 查询规格, b?: BusinessConfig): { 普通: string[]; 创建人: string[] } {
+  const 出 = { 普通: new Set<string>(), 创建人: new Set<string>() };
+  const 收 = (表: 表名, cs: 条件[]) => {
+    for (const c of cs) {
+      const f = 认字段(表, c.字段, b);
+      if (f.型 !== "人" || c.值 == null) continue;
+      for (const v of Array.isArray(c.值) ? c.值 : [String(c.值)]) 出[f.列 === "creatorId" ? "创建人" : "普通"].add(v);
+    }
+  };
+  收(s.表, s.条件);
+  if (s.关联) 收(关联们[s.关联.路径].到, s.关联.条件);
+  return { 普通: [...出.普通], 创建人: [...出.创建人] };
+}
+
 function 条件成where(表: 表名, c: 条件, b?: BusinessConfig, 映射?: 名映射): Record<string, unknown> {
   const f = 认字段(表, c.字段, b);
   const 列 = f.列;
   if ((f.型 === "人" || f.型 === "部门") && c.值 != null) {
     const 型 = f.型; // 上界（P2029）：值是人/部门名字，映射到账号/部门 id，正常 ≤ 账号数（≤59）/ 部门数，不过 999；不改逻辑
-    const ids = (Array.isArray(c.值) ? c.值 : [String(c.值)]).flatMap((v) => 映射?.[型].get(v) ?? []);
+    const 用的 = 型 === "人" && 列 === "creatorId" ? (映射?.创建人 ?? 映射?.人) : 映射?.[型];
+    const ids = (Array.isArray(c.值) ? c.值 : [String(c.值)]).flatMap((v) => 用的?.get(v) ?? []);
     return c.运算 === "不等于" ? { OR: [{ [列]: { notIn: ids } }, { [列]: null }] } : { [列]: { in: ids } };
   }
   if (f.同名 && (c.运算 === "等于" || c.运算 === "属于" || c.运算 === "不等于")) {
@@ -1027,6 +1049,8 @@ export function 编译(s: 查询规格, b?: BusinessConfig, 映射?: 名映射):
   // 不算补建 已含 不进统计（历史分析回填的 + 仅记录用的，X-147 同数据页）
   if (按新建数项目(s, b)) and.push(不算补建);
   else if (s.表 === "项目") and.push(不进统计);
+  // 「同事」表和设置成员页、列成员同一条：历史创建人账号（E-1186）不是成员，取行 / 计数 / 分组都不含
+  else if (s.表 === "同事") and.push(非历史创建人账号 as Record<string, unknown>);
   else if (排历史回填(s.表)) {
     and.push({ project: { is: 不进统计 } });
     if (s.表 === "节点记录") and.push({ userId: { not: 历史分析留痕人 } });
