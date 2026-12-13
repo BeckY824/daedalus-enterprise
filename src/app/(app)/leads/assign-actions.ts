@@ -166,12 +166,12 @@ export async function 分配线索(input: { leadId?: string; projectId?: string;
       const 原负责人 = 看到的 === undefined ? 看.实际负责人 : 看到的;
       const r = await 分给(me, org, { ...哪条, toUserId: input.toUserId, line: 用线, 查线: null, kind, 自动: false, 原负责人, 原待分配: input.原待分配, 带待办: 带待办勾(input.带待办), 公海客户 });
       if (r.ok) await 分配通知(me, [{ ...哪条, toUserId: input.toUserId, ...通知字段(r) }], false);
-      return r.ok ? { ok: true } : r.已被分配 ? 已被分配 : { ok: false, error: r.error };
+      return r.ok ? { ok: true } : r.已被分配 ? { ...已被分配, error: r.error } : { ok: false, error: r.error };
     }
     const r = await 分给(me, org, { ...哪条, toUserId: input.toUserId, line, kind, 自动: false, 原负责人: 看到的, 带待办: 带待办勾(input.带待办) });
     if (r.ok) await 分配通知(me, [{ ...哪条, toUserId: input.toUserId, ...通知字段(r) }], false);
     // 原名下只给分配通知用，不回给浏览器
-    return r.ok ? { ok: true } : r.已被分配 ? 已被分配 : { ok: false, error: r.error };
+    return r.ok ? { ok: true } : r.已被分配 ? { ...已被分配, error: r.error } : { ok: false, error: r.error };
   } catch (e) {
     return 不在了(e);
   }

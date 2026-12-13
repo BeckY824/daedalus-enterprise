@@ -603,7 +603,7 @@ export default function ProjectsView({
     // P11：阶段、进程分两列；新线索页全是线索阶段，不摆阶段列
     ...(新线索 ? [] : [{ title: "阶段", key: "phase", width: 72, ...收起, render: (_: unknown, r: 项目行) => 阶段与进程(r, 字典).阶段 }]),
     { title: "进程", key: "node", width: 130, render: (_, r) => <>{节点文字(r, 字典)}{!企业版 && r.即将回收 && <> <将收标 日={r.即将回收} /></>}</> },
-    ...(企业版 ? [{ title: "下一步时间", key: "nextStepAt", width: 150, render: (_: unknown, r: 项目行) => {
+    ...(企业版 ? [{ title: "下一步时间", key: "nextStepAt", width: 176, render: (_: unknown, r: 项目行) => {
       if (r.能改下一步 && 存下一步) return <下一步时刻 projectId={r.id} 墙钟={r.下一步墙钟 ?? null} 能改 存={存下一步} />;
       // 没墙钟的老夹具仍只出月日；有墙钟才换成「逾期 / 今天 / 明天」那种说法，悬停看完整时刻
       if (r.下一步墙钟) return <span className="fulltext" title={fmtDateTime(r.下一步墙钟)}>{截止说法(r.下一步墙钟)}</span>;
