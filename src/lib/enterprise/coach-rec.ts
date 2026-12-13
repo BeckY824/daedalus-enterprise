@@ -277,3 +277,8 @@ export function 片们问题(片们: readonly { 段: number; 片: number; 字节
 
 /** 数据目录下按月分的子目录（按开始时刻的 UTC 年月，写进路径后不再变） */
 export const 录音月份 = (at: Date): string => at.toISOString().slice(0, 7).replace("-", "");
+
+/** 幂等号（1213A 第六轮）：客户端每次开录生成；只认 8–64 位字母数字 _ -，别的当没带 */
+export function 认令牌(x: unknown): string | null {
+  return typeof x === "string" && /^[\w-]{8,64}$/.test(x) ? x : null;
+}

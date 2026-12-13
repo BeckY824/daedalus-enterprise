@@ -23,7 +23,7 @@ export async function PUT(req: Request, ctx: 参数) {
   if (声明字节 !== null && 声明字节 > 片上限字节) return Response.json({ error: `一片最多 ${片上限字节 / 1024 / 1024}MB` }, { status: 413 });
   if (!占片位(me.id)) return Response.json({ error: "同时在传的太多，稍后自动重试" }, { status: 429, headers: { "Retry-After": "3" } });
   try {
-    return 回(await 收一片(me, id, 号.段, 号.片, req.body, 声明字节));
+    return 回(await 收一片(me, id, 号.段, 号.片, req.body, 声明字节, req.headers.get("x-rec-token")));
   } finally {
     还片位(me.id);
   }
