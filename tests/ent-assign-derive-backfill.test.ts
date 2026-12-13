@@ -380,6 +380,7 @@ describe("写 / 写后核 / 撤", () => {
     expect(跑(写命令(3), { CONFIRM: "yes" })).toBe(0);
     改("update Customer set assignLock='人工锁定', assignWay='暂不分配' where id='a'"); // 页面上人工改（锁定）
     改("update Customer set assignWay='暂不分配', updatedAt=6000000 where id='b'"); // 客户之后被改过
+    改("update Project set assignMode='暂不分配' where id='pb'"); // 只有 updatedAt 一个痕迹时：现值 = 按项目现算的才算正常
     expect(跑(["--check", 快照路径()])).toBe(0);
     expect(出.join("\n")).toContain("现值 = 新值 1、已撤回 0、写后有人正常改过 2（单列、不算错）、对不上 0");
     改("insert into AuditLog values('later',6000000,'u','u','update','Customer','i','修改客户「甲」：分配方式',null)");
@@ -409,5 +410,115 @@ describe("写 / 写后核 / 撤", () => {
     取快照();
     expect(跑(["--write", 快照路径(), "--expect", "3", "--operator", "nobody", "--snapshot-sha256", 校验和()], { CONFIRM: "yes" })).toBe(1);
     expect(现("a")).toBeNull();
+  });
+});
+
+describe("1213A 第二轮小修：M1 漏写 / S1 待看 / S2 撤前核 / S3 批次文件 / S4 分段", () => {
+  const 校验和 = () => createHash("sha256").update(fs.readFileSync(快照路径(), "utf8")).digest("hex");
+  const 写命令 = (n: number) => ["--write", 快照路径(), "--expect", String(n), "--operator", "op", "--snapshot-sha256", 校验和()];
+  const 取快照 = () => { 造(); expect(跑(["--snap", 快照路径()])).toBe(0); };
+  const 零批次 = "0".repeat(14) + "-assign-derive";
+
+  it("M1 建好 .batch 后第一段提交前被杀（一位都没写）：--check 单列漏写、退出码 1；因项目变了 / 被锁而跳过的不算", () => {
+    取快照();
+    fs.writeFileSync(快照路径() + ".batch", 零批次);
+    expect(跑(["--check", 快照路径()])).toBe(1);
+    expect(出.join("\n")).toContain("漏写 3");
+    改("update Project set assignMode='暂不分配' where id='pi1'"); // i：项目变了，现算已是现值
+    改("update Customer set assignLock='人工锁定' where id='b'"); // b：被锁
+    expect(跑(["--check", 快照路径()])).toBe(1);
+    expect(出.join("\n")).toContain("漏写 1");
+    改("update Customer set assignWay='指定分配' where id='a'"); // a：现值变了（不再是旧值）
+    expect(跑(["--check", 快照路径()])).toBe(0);
+    expect(出.join("\n")).toContain("漏写 0");
+  });
+
+  it("M1 中间一段重试 3 次放弃：--check 漏写 500、退出码 1；补写后 0；整批撤回过的不受影响", () => {
+    for (let i = 0; i < 1100; i++) { 客(`k${String(i).padStart(4, "0")}`, null); 项(`pk${i}`, `k${String(i).padStart(4, "0")}`, "自动分配", 1); }
+    expect(跑(["--snap", 快照路径()])).toBe(0);
+    expect(跑(写命令(1100), { CONFIRM: "yes" }, { 段前: (段) => { if (段 === 1) throw new Error("假的忙"); } })).toBe(1);
+    expect(跑(["--check", 快照路径()])).toBe(1);
+    expect(出.join("\n")).toContain("漏写 500");
+    // 整批撤回后：没写的那 500 位不再算漏写
+    expect(跑(["--undo", 快照路径(), "--operator", "op"], { CONFIRM: "yes" })).toBe(0);
+    expect(出.join("\n")).toContain("已撤回 600 位");
+    expect(跑(["--check", 快照路径()])).toBe(0);
+    expect(出.join("\n")).toContain("漏写 0");
+  });
+
+  it("M1 补写完整后 --check 退出码 0（漏写 0）", () => {
+    取快照();
+    expect(跑(写命令(3), { CONFIRM: "yes" })).toBe(0);
+    expect(跑(["--check", 快照路径()])).toBe(0);
+    expect(出.join("\n")).toContain("漏写 0");
+  });
+
+  it("S1 只有 updatedAt 一个痕迹：现值 = 按项目现算 = 正常（退出码 0）；不等 = 待看，单列、退出码 1", () => {
+    取快照();
+    expect(跑(写命令(3), { CONFIRM: "yes" })).toBe(0);
+    改("update Customer set updatedAt=6000000 where id='b'"); // 现值仍是新值：对
+    expect(跑(["--check", 快照路径()])).toBe(0);
+    改("update Customer set assignWay='暂不分配', updatedAt=6000000 where id='b'");
+    expect(跑(["--check", 快照路径()])).toBe(1);
+    expect(出.join("\n")).toContain("待看 1");
+    expect(出.join("\n")).toContain("对不上 0");
+    改("update Project set assignMode='暂不分配' where id='pb'"); // 项目现算也是暂不分配 = 正常
+    expect(跑(["--check", 快照路径()])).toBe(0);
+    expect(出.join("\n")).toContain("待看 0");
+  });
+
+  it("S2 --undo 撤前拿留痕里的原值 / 新值和快照比：不一致整体不撤、退出码 1", () => {
+    取快照();
+    expect(跑(写命令(3), { CONFIRM: "yes" })).toBe(0);
+    const 原文 = fs.readFileSync(快照路径(), "utf8");
+    for (const 字段 of ["新", "原"]) {
+      const j = JSON.parse(原文);
+      j.rows.find((x: { id: string }) => x.id === "b")[字段] = "展会X";
+      fs.writeFileSync(快照路径(), JSON.stringify(j));
+      expect(跑(["--undo", 快照路径(), "--operator", "op"], { CONFIRM: "yes" })).toBe(1);
+      expect(错.join("\n")).toContain("不一致");
+      expect([现("a"), 现("b"), 现("i")]).toEqual(["自动分配", "自动分配", "指定分配"]);
+      expect(查("select count(*) n from AuditLog where json_extract(detail,'$.批次') like '%-undo'")[0]).toEqual({ n: 0 });
+    }
+    fs.writeFileSync(快照路径(), 原文);
+    expect(跑(["--undo", 快照路径(), "--operator", "op"], { CONFIRM: "yes" })).toBe(0);
+  });
+
+  it("S3 .batch 内容不是「14 位数字-assign-derive」：--write / --undo / --check 都拒绝、什么都不写", () => {
+    取快照();
+    for (const 坏 of ["乱写", "123-assign-derive", `${零批次}\nx`, "../../x"]) {
+      fs.writeFileSync(快照路径() + ".batch", 坏);
+      expect(跑(写命令(3), { CONFIRM: "yes" })).not.toBe(0);
+      expect(跑(["--undo", 快照路径(), "--operator", "op"], { CONFIRM: "yes" })).not.toBe(0);
+      expect(跑(["--check", 快照路径()])).not.toBe(0);
+      expect(错.join("\n")).toContain("批次文件内容不对");
+      expect(查("select count(*) n from AuditLog")[0]).toEqual({ n: 0 });
+      expect(现("a")).toBeNull();
+    }
+  });
+
+  it("S3 写 .batch 先写临时文件再改名：写完后没有 .batch.tmp 留下，内容合格", () => {
+    取快照();
+    expect(跑(写命令(3), { CONFIRM: "yes" })).toBe(0);
+    expect(fs.existsSync(快照路径() + ".batch.tmp")).toBe(false);
+    expect(fs.readFileSync(快照路径() + ".batch", "utf8")).toMatch(/^\d{14}-assign-derive$/);
+  });
+
+  it("S4 撤回多于一段（1100 位）：事务里按 entityId 分段查，全部还原、每位一条撤回日志", () => {
+    for (let i = 0; i < 1100; i++) { 客(`k${String(i).padStart(4, "0")}`, null); 项(`pk${i}`, `k${String(i).padStart(4, "0")}`, "自动分配", 1); }
+    expect(跑(["--snap", 快照路径()])).toBe(0);
+    expect(跑(写命令(1100), { CONFIRM: "yes" })).toBe(0);
+    expect(跑(["--undo", 快照路径(), "--operator", "op"], { CONFIRM: "yes" })).toBe(0);
+    expect(出.join("\n")).toContain("已撤回 1100 位");
+    expect(查("select count(*) n from Customer where assignWay is null")[0]).toEqual({ n: 1100 });
+    expect(查("select count(*) n, count(distinct entityId) m from AuditLog where json_extract(detail,'$.批次') like '%-undo'")[0]).toEqual({ n: 1100, m: 1100 });
+    const 源 = fs.readFileSync(path.join(__dirname, "../scripts/ent-assign-derive-backfill.cjs"), "utf8");
+    expect(源).toContain("批次客户(批次, 全id)"); // 事务里带 id 清单查，不再整表扫
+  });
+
+  it("S5 头注释写明：写完本脚本不再跑锁定标记；真跑了，撤回前先撤那一批", () => {
+    const 源 = fs.readFileSync(path.join(__dirname, "../scripts/ent-assign-derive-backfill.cjs"), "utf8");
+    expect(源).toContain("写完本脚本之后不要再跑锁定标记脚本");
+    expect(源).toContain("先撤锁定标记那一批");
   });
 });
