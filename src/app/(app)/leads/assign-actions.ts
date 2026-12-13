@@ -1216,8 +1216,7 @@ async function 批量自动分配内(
     const 标了的: { id: string; 名: string; 为什么: string }[] = [];
     for (const id of ids) {
       let r: 内部自动结果;
-      try {
-        // 先判本批已随客户走、再判待分配已被分走：同一位客户的两条待分配一起分，第二条是被第一条带走的，不算「已被分配」
+      try { // 先判本批已随客户走、再判待分配已被分走：同一位客户的第二条待分配是被第一条带走的，不算已被分配
         r = (项目 && 名.has(id) ? await 本批已随客户走(id, 本批随客户) : null)
           ?? (项目 && 名.has(id) && Object.prototype.hasOwnProperty.call(待们, id) ? await 待分配已被分走({ projectId: id }, 待们[id] === true, { me, org }) : null)
           ?? (项目
