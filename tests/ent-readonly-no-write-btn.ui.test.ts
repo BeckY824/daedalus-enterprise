@@ -74,6 +74,7 @@ it("联系人页：只读不摆「添加联系人」「添加第一位联系人�
   const 读 = await 开("__contacts", true);
   expect(await 有字钮(读.page, "添加联系人")).toBe(0);
   expect(await 有字钮(读.page, "添加第一位联系人")).toBe(0);
+  expect(await 读.page.locator("button", { hasText: "去建第一位" }).count()).toBe(0);
   expect(读.errors).toEqual([]); await 读.page.close();
   const 写 = await 开("__contacts", false);
   expect(await 有字钮(写.page, "添加联系人")).toBe(1);

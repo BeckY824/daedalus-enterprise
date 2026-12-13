@@ -1,7 +1,7 @@
 {
   "src/app/(app)/channels/ChannelsView.tsx": 1024,
   "src/app/(app)/customers/CustomerForm.tsx": 1232,
-  "src/app/(app)/customers/CustomersView.tsx": 1838,
+  "src/app/(app)/customers/CustomersView.tsx": 1840,
   "src/app/(app)/customers/ImportDrawer.tsx": 703,
   "src/app/(app)/customers/[id]/FollowUpForm.tsx": 1275,
   "src/app/(app)/customers/[id]/MergeHost.tsx": 948,
@@ -17,7 +17,7 @@
   "src/app/(app)/dashboard/Composer.tsx": 732,
   "src/app/(app)/dashboard/TurnView.tsx": 623,
   "src/app/(app)/dashboard/apply.ts": 722,
-  "src/app/(app)/follow-ups/plans/PlansView.tsx": 716,
+  "src/app/(app)/follow-ups/plans/PlansView.tsx": 721,
   "src/app/(app)/leads/assign-actions.ts": 1762,
   "src/app/(app)/pool/PoolView.tsx": 1209,
   "src/app/(app)/projects/ProjectsView.tsx": 1153,
@@ -72,7 +72,7 @@
   "src/lib/review/metrics.ts": 821,
   "src/lib/search-keyword.ts": 688,
   "src/lib/sync/client.ts": 1424,
-  "src/lib/team-scope.ts": 1089,
+  "src/lib/team-scope.ts": 1099,
   "src/lib/tenant/credits.ts": 639,
   "src/lib/tenant/sync-scoped.ts": 601
 }

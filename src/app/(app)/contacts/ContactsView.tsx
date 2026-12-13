@@ -239,8 +239,9 @@ export default function ContactsView({
         空态={{
           title: "还没有联系人",
           hint: `联系人是${b.customer}那边真正在对话的人：${关系候选(b).slice(0, 3).join("、")}。他挂在某一位${b.customer}下面，所以要先有${b.customer}。`,
-          primary:
-            有客户 && !只能看
+          primary: 只能看
+            ? undefined
+            : 有客户
               ? { label: "添加第一位联系人", onClick: () => set表单开着(true) }
               : 能新建客户 ? { label: `去建第一位${b.customer}`, onClick: () => router.push("/customers?new=1") } : undefined,
         }}
