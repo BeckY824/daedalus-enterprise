@@ -8,6 +8,7 @@ import { 查话术, 读场景 } from "@/lib/enterprise/script-lib";
 import { 角色名 } from "@/lib/sync/dept-policy";
 import { 能改后台设置 } from "@/lib/enterprise/permissions";
 import { 能进话术库, 读话术库角色, 话术库可选角色 } from "@/lib/enterprise/script-roles";
+import NoScriptAccess from "./NoScriptAccess";
 import ScriptRolesCard from "./ScriptRolesCard";
 import { prisma } from "@/lib/prisma";
 import { 认附件父记录 } from "@/app/api/attachments/access";
@@ -20,7 +21,7 @@ import "./script-library-page.css";
 export const dynamic = "force-dynamic";
 
 /**
- * 话术库（6.3 组织内教练·话术库）：只有名单里的角色能看（默认总管理、销售管理，script-roles.ts），按角色增改（script-perm.ts）。功能开关（能力 script-library）关着 = 404，
+ * 话术库（6.3 组织内教练·话术库）：只有名单里的角色能看（默认总管理、销售管理，script-roles.ts），按角色增改（script-perm.ts）。功能开关（能力 script-library）关着 = 404、开着但没权限 = 说明页（NoScriptAccess），
  * 和飞书待挑页同一写法。搜索、场景筛选走地址栏（q、scene），服务端查。
  */
 export default async function ScriptLibraryPage({ searchParams }: { searchParams: Promise<{ q?: string; scene?: string; tab?: string }> }) {
@@ -30,7 +31,8 @@ export default async function ScriptLibraryPage({ searchParams }: { searchParams
   const 进库 = await 能进话术库(me, org);
   // 没话术库权限、只因勾了录音确认角色进来的人：只有「待确认」，不显示「话术」页签、不给话术列表
   const 只待确认 = !进库 && (await 能进待确认(me, org));
-  if (!进库 && !只待确认) notFound();
+  // 开关开着但这位没权限（不在名单里、也不是录音确认人）：说清原因，不落到通用的「没有找到这条记录」
+  if (!进库 && !只待确认) return <NoScriptAccess />;
   const sp = await searchParams;
   const 加精开 = 录音加精开着();
   if (只待确认 || (加精开 && sp.tab === "pending")) {

@@ -273,4 +273,8 @@
 .sc-check-gap { margin-bottom: 14px; }
 .sc-bar-multi .sc-bar { align-items: flex-start; }
 .sc-bar-multi .sc-bar-text { overflow: visible; white-space: normal; overflow-wrap: anywhere; }
+/* 共享确认条（首页「待你确认」、项目页顶条）：谁、哪个项目、还剩几小时要看全，换行不省略；按钮 flex:none 留在右侧；多条之间留间距。只作用在这两个容器里，别的 SchemeBar 不变 */
+.home-share-confirm, .share-confirm-page { display: flex; flex-direction: column; gap: var(--s2); margin-bottom: var(--s2); }
+.home-share-confirm .sc-bar, .share-confirm-page .sc-bar { align-items: flex-start; }
+.home-share-confirm .sc-bar-text, .share-confirm-page .sc-bar-text { overflow: visible; white-space: normal; overflow-wrap: anywhere; }
 
