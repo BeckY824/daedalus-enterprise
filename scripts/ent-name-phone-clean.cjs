@@ -12,8 +12,9 @@
  * 写的只有 名称 / 简称 / 备注（remark 方式）/ 联系方式子表（contact 方式）/ 项目名（--with-projects）+ 每位一条历史变更（号码在历史里打码成前 3 后 4）；不顶 updatedAt、不发通知。
  * 输出只有计数和客户 id，不打印名字、号码。名单文件和回滚文件含真名 / 号码，只放 600 权限的私有文件。
  *
- * 空跑（默认，只读）：node ent-name-phone-clean.cjs <db> --missing contact|remark [--list-out <名单，600>]
- *       名单每行：客户 id、组（删 / 补 / 撞 / 无联系人 / 短）、新名（JSON 串）、新简称（JSON 串或空）、要补的号（逗号分隔）、提示（同名 / 留标签 / 杂符，给人看，写入不读）。空跑打印文件 sha256。
+ * 空跑（默认，只读）：node ent-name-phone-clean.cjs <db> --missing contact|remark [--include-wechat-like] [--list-out <名单，600>]
+ *       疑似微信号（要删的号前面紧贴字母）且「字母 + 号」整串在客户名下没存过：默认不写、单列（组 疑微信）；--include-wechat-like 才照写（空跑和写要给一样）。
+ *       名单每行：客户 id、组（删 / 补 / 撞 / 无联系人 / 短 / 疑微信）、新名（JSON 串）、新简称（JSON 串或空）、要补的号（逗号分隔）、提示（同名 / 留标签 / 杂符 / 收标签 / 疑似微信号，给人看，写入不读）。空跑打印文件 sha256。
  * 写：  CONFIRM=yes node … <db> --missing … --apply --list <名单> --expect N（= 名单里 删 + 补 的行数）--rollback <新文件> --operator <在职用户 id> [--list-sha256 <值>] [--basis E-1279]
  *       事务内重算：名单外新增的人跳过并计数；名单里的人重算后组或新名和名单不同、或已被改过 → 跳过并列 id 和原因，其余照写。回滚文件先写 .tmp，提交成功后才改名。
  * 撤回：CONFIRM=yes node … <db> --undo <回滚文件> --operator <id> [--basis E-1279]
@@ -69,11 +70,31 @@ function 去号(原, 要删) {
   return t.replace(new RegExp(`^[${标点}]+`), "").replace(new RegExp(`[${标点}]+$`), "");
 }
 
+/** 疑似微信号：要删的号前面紧贴着字母（中间没有空格、冒号）。返回这些「字母 + 号」整串（去掉空格横杠、小写，用来比库里存没存过） */
+function 疑似微信串们(原, 要删) {
+  const 串 = String(原), 删 = new Set(要删), 出 = [];
+  for (const m of 串.matchAll(new RegExp(号正则源, "g"))) {
+    if (!删.has(数字(m[1]).slice(-11))) continue;
+    const 左 = 串.slice(0, m.index).match(/[A-Za-z]+$/);
+    if (左) 出.push((左[0] + m[0]).toLowerCase().replace(/[^a-z0-9]/g, ""));
+  }
+  return 出;
+}
+/** 收过标签：要删的号前后紧贴的「微信 / 手机 / 电话 / 联系」空标签被一起收掉了（同 去号 的认法） */
+function 收了标签(原, 要删) {
+  const 串 = String(原), 删 = new Set(要删);
+  for (const m of 串.matchAll(new RegExp(号正则源, "g"))) {
+    if (!删.has(数字(m[1]).slice(-11))) continue;
+    if (new RegExp(`(?:${标签})${分隔}$`).test(串.slice(0, m.index)) || new RegExp(`^${分隔}(?:${标签})(?![\\p{L}\\p{N}])`, "u").test(串.slice(m.index + m[0].length))) return true;
+  }
+  return false;
+}
+
 const 添备注 = (旧, 号) => ((旧 ?? "").split("\n").some((l) => l.trim() === 备注行(号)) ? 旧 : 旧 ? `${旧}\n${备注行(号)}` : 备注行(号));
 
 function main(argv, env, 现在 = () => Date.now()) {
   const { DatabaseSync } = require("node:sqlite");
-  const 开关 = ["--apply", "--with-projects"], 带值 = ["--missing", "--list-out", "--list", "--list-sha256", "--expect", "--expect-projects", "--rollback", "--operator", "--undo", "--basis"];
+  const 开关 = ["--apply", "--with-projects", "--include-wechat-like"], 带值 = ["--missing", "--list-out", "--list", "--list-sha256", "--expect", "--expect-projects", "--rollback", "--operator", "--undo", "--basis"];
   let 库 = null;
   const 见过 = new Set();
   for (let i = 0; i < argv.length; i++) {
@@ -88,8 +109,9 @@ function main(argv, env, 现在 = () => Date.now()) {
   }
   if (!库) { console.error("用法：<crm.db> --missing contact|remark [--list-out <名单> | --apply --list <名单> --expect N --rollback <新文件> --operator <id>] | <crm.db> --undo <回滚文件> --operator <id>"); return 2; }
   const 值 = (k) => { const i = argv.indexOf(k); return i < 0 ? null : argv[i + 1]; };
-  const 写 = argv.includes("--apply"), 回 = 值("--undo"), 带项目 = argv.includes("--with-projects");
+  const 写 = argv.includes("--apply"), 回 = 值("--undo"), 带项目 = argv.includes("--with-projects"), 含疑微信 = argv.includes("--include-wechat-like");
   if (回 && 带项目) { console.error("--undo 不用 --with-projects（回滚文件里记着项目）"); return 2; }
+  if (回 && 含疑微信) { console.error("--undo 不用 --include-wechat-like"); return 2; }
   if (写 && 回) { console.error("--apply、--undo 只能给一个"); return 2; }
   if ((写 || 回) && env.CONFIRM !== "yes") { console.error("要 CONFIRM=yes"); return 2; }
   const 依据 = 值("--basis") ?? "E-1279";
@@ -174,6 +196,15 @@ function main(argv, env, 现在 = () => Date.now()) {
       for (const m of 子) 加(m.value);
       return s;
     };
+    /* 疑似微信号的整串（字母 + 号）在这位客户名下存过没有：联系人微信、联系方式子表（任何种类）、档案微信（比较时去掉空格横杠、不分大小写） */
+    const 整串存过 = (客户, 联系, 串) => {
+      const 规 = (v) => String(v ?? "").toLowerCase().replace(/[^a-z0-9]/g, "");
+      if (联系.some((c) => 规(c.wechat) === 串 || 规(c.phone) === 串)) return true;
+      const ids = JSON.stringify(联系.map((c) => c.id));
+      if (d.prepare("select value from ContactMethod where (customerId=? and contactId is null) or customerId=? or contactId in (select value from json_each(?))").all(客户, 客户, ids).some((m) => 规(m.value) === 串)) return true;
+      const e = d.prepare("select wechat from CustomerExtra where customerId=?").get(客户);
+      return !!e && 规(e.wechat) === 串;
+    };
     const 键SQL = (列) => `replace(replace(replace(replace(replace(replace(${列},' ',''),'-',''),'+',''),'(',''),')',''),'.','')`;
     /* 和应用查重同口径（contact-dedupe.ts 全公司查号 + 跨类查）：别的客户（含回收站里的客户 / 联系人）任何一处带这个号都算撞 */
     const 撞别家 = (客户, 号) => {
@@ -184,7 +215,7 @@ function main(argv, env, 现在 = () => Date.now()) {
       return !!d.prepare(`select 1 from Customer c where c.id<>? and ${键SQL("c.phone")} in (${ph}) limit 1`).get(客户, ...ks);
     };
     const 行 = [];
-    const 统计 = { 范围: 范围.length, 号数: 0, 已有号: 0, 要补号: 0, 简称一并: 0, 简称不动: 0, 同步来的: 0, 项目带号: 0, 项目客户: 0, 项目可改: 0, 项目太短: 0, 联系人名带号: 0, 备注带号: 0, 同名: 0, 留标签: 0, 杂符: 0 };
+    const 统计 = { 范围: 范围.length, 号数: 0, 已有号: 0, 要补号: 0, 简称一并: 0, 简称不动: 0, 同步来的: 0, 项目带号: 0, 项目客户: 0, 项目可改: 0, 项目太短: 0, 联系人名带号: 0, 备注带号: 0, 同名: 0, 留标签: 0, 杂符: 0, 收标签: 0, 疑微信: 0, 疑微信不写: 0 };
     const 同步 = new Set(d.prepare("select targetId from EntExternalRef where entity='customer'").all().map((r) => r.targetId));
     for (const c of 范围) {
       const 号们 = 取号(c.name);
@@ -206,8 +237,11 @@ function main(argv, env, 现在 = () => Date.now()) {
       else if (联系.length === 0) 组 = "无联系人";
       else if (没有.some((n) => 撞别家(c.id, n))) 组 = "撞";
       else 组 = "补";
+      // 疑似微信号（号前紧贴字母）：整串没存过的默认不写、单列（去号后只剩几个字母，页面上找不回来）；--include-wechat-like 才照写
+      const 疑 = 疑似微信串们(c.name, 号们), 疑未存 = 疑.some((t) => !整串存过(c.id, 联系, t));
+      if (疑未存 && !含疑微信 && (组 === "删" || 组 === "补")) { 组 = "疑微信"; 统计.疑微信不写++; }
       if (同步.has(c.id) && (组 === "删" || 组 === "补")) 统计.同步来的++;
-      行.push({ id: c.id, 组, 旧名: c.name, 新名, 旧简称: c.shortName ?? null, 新简称, 旧备注: c.remark ?? null, 没有, 已有, 联系, 号们, 项目: [], 提示: [] });
+      行.push({ id: c.id, 组, 旧名: c.name, 新名, 旧简称: c.shortName ?? null, 新简称, 旧备注: c.remark ?? null, 没有, 已有, 联系, 号们, 项目: [], 提示: [], 疑似微信: 疑.length > 0 });
     }
     // 要写的人：项目名 / 联系人姓名 / 备注里同一个号（只数，项目由 --with-projects 才改）；去号后和别人同名；留标签；首尾杂符
     const 在用名 = new Map();
@@ -215,12 +249,15 @@ function main(argv, env, 现在 = () => Date.now()) {
     const 新名数 = new Map();
     for (const x of 行) if (x.组 === "删" || x.组 === "补") 新名数.set(x.新名.trim(), (新名数.get(x.新名.trim()) ?? 0) + 1);
     for (const x of 行) {
+      if (x.疑似微信) { x.提示.push("疑似微信号"); 统计.疑微信++; }
+      if (x.组 === "疑微信") { if (收了标签(x.旧名, x.号们)) { x.提示.push("收标签"); 统计.收标签++; } continue; }
       if (x.组 !== "删" && x.组 !== "补") continue;
       x.项目 = d.prepare("select id, name from Project where customerId=? and deletedAt is null").all(x.id).filter((p) => 取号(p.name).some((n) => x.号们.includes(n))).map((p) => ({ id: p.id, 客户: x.id, 旧名: p.name, 新名: 去号(p.name, x.号们) }));
       if (x.项目.length) { 统计.项目带号 += x.项目.length; 统计.项目客户++; for (const p of x.项目) { if (字数(p.新名) < 2) { p.短 = true; 统计.项目太短++; } else 统计.项目可改++; } }
       if (d.prepare("select name from Contact where customerId=? and deletedAt is null").all(x.id).some((t) => 取号(t.name).some((n) => x.号们.includes(n)))) 统计.联系人名带号++;
       if (取号(x.旧备注).some((n) => x.号们.includes(n))) 统计.备注带号++;
       if ((在用名.get(x.新名.trim()) ?? []).some((i) => i !== x.id) || 新名数.get(x.新名.trim()) > 1) { x.提示.push("同名"); 统计.同名++; }
+      if (收了标签(x.旧名, x.号们)) { x.提示.push("收标签"); 统计.收标签++; }
       if (留标签正则.test(x.新名)) { x.提示.push("留标签"); 统计.留标签++; }
       if (杂符正则.test(x.新名)) { x.提示.push("杂符"); 统计.杂符++; }
     }
@@ -240,7 +277,7 @@ function main(argv, env, 现在 = () => Date.now()) {
       const [id, 组, 新名j, 新简j = ""] = l.split("\t");
       let 新名, 新简称 = null;
       try { 新名 = JSON.parse(新名j); if (新简j) 新简称 = JSON.parse(新简j); } catch { return { 错: "名单文件格式不对（新名要是 JSON 串）" }; }
-      if (!id || !["删", "补", "撞", "无联系人", "短"].includes(组) || typeof 新名 !== "string" || 见.has(id)) return { 错: "名单文件格式不对（id、组、新名，id 不重复）" };
+      if (!id || !["删", "补", "撞", "无联系人", "短", "疑微信"].includes(组) || typeof 新名 !== "string" || 见.has(id)) return { 错: "名单文件格式不对（id、组、新名，id 不重复）" };
       见.add(id);
       行.push({ id, 组, 新名, 新简称 });
     }
@@ -258,9 +295,10 @@ function main(argv, env, 现在 = () => Date.now()) {
       `B 有号不在名下、${缺 === "contact" ? "加进主联系人的联系方式" : "追加到备注末尾"}并从名字删：${数("补")} 位`,
       `C 不动、单列（${缺 === "contact" ? "号撞到别的客户 " + 数("撞") + " 位；这位客户没有联系人 " + 数("无联系人") + " 位" : "remark 方式没有这一类：0 位"}）：${数("撞") + 数("无联系人")} 位`,
       `D 不动、单列（去掉号后名字不足 2 个字）：${数("短")} 位`,
+      `E 不动、单列（号前紧贴字母、像微信号，整串没存过；写了页面上就剩几个字母。要写加 --include-wechat-like）：${数("疑微信")} 位；名单第 6 列带「疑似微信号」的共 ${o.统计.疑微信} 位（含整串已存、照常写的）`,
       `简称里有同样的号、一并处理 ${o.统计.简称一并} 位；简称去号后不足 2 个字、简称不动 ${o.统计.简称不动} 位；要写的里原系统同步来的客户 ${o.统计.同步来的} 位（改名 / 备注后下次同步可能记冲突）`,
       `写前要告诉 Even（只数不改；不论带不带 --with-projects 都报）：要写的里，名下项目名还带着同一个号的 ${o.统计.项目带号} 个项目（${o.统计.项目客户} 位客户）；联系人姓名里带同一个号的 ${o.统计.联系人名带号} 位；备注里带同一个号的 ${o.统计.备注带号} 位`,
-      `去号后和别的客户（或本批别的人）同名 ${o.统计.同名} 位；名字里还留着「微信 / 手机 / 电话 / 联系」字样（夹在别的文字里、没自动收）${o.统计.留标签} 位；去号后首尾剩杂符 ${o.统计.杂符} 位 —— 名单第 6 列标着，写前人看一眼`,
+      `去号后和别的客户（或本批别的人）同名 ${o.统计.同名} 位；名字里还留着「微信 / 手机 / 电话 / 联系」字样（夹在别的文字里、没自动收）${o.统计.留标签} 位；去号后首尾剩杂符 ${o.统计.杂符} 位；紧贴的标签收掉了的（收标签）${o.统计.收标签} 位 —— 名单第 6 列标着，写前人看一眼`,
       ...(带项目 ? [`--with-projects：要改的项目名 ${o.统计.项目可改} 个（去号后不足 2 字、不动 ${o.统计.项目太短} 个）；写时带 --with-projects --expect-projects ${o.统计.项目可改}`] : []),
       `合计要写 ${能写} 位`,
     ].join("\n"));
@@ -354,5 +392,5 @@ function main(argv, env, 现在 = () => Date.now()) {
   }, () => { if (建了临时) { try { fs.unlinkSync(临时); } catch { /* 已没了 */ } } });
 }
 
-module.exports = { 去号, 取号, main };
+module.exports = { 去号, 取号, 疑似微信串们, 收了标签, main };
 if (require.main === module) process.exit(main(process.argv.slice(2), process.env));
