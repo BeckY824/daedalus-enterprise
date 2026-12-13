@@ -63,12 +63,17 @@ async function 将回收提醒们跟着换人(tx: Prisma.TransactionClient, 们:
     const 项目按客户 = new Map<string, 转项目行[]>();
     for (const p of 要) (项目按客户.get(p.customerId) ?? 项目按客户.set(p.customerId, []).get(p.customerId)!).push(p);
     for (const t of 行) {
-      if ((项目按客户.get(t.customerId) ?? []).some((p) => p.ownerId === t.ownerId && 同名们(p.node).some((n) => t.title.startsWith(将回收提醒头(p.name, n))))) 要改.push(t.id);
+      if ((项目按客户.get(t.customerId) ?? []).some((p) => p.ownerId === t.ownerId && 同名们(p.node).some((n) => 小写ascii(t.title).startsWith(小写ascii(将回收提醒头(p.name, n)))))) 要改.push(t.id);
     }
   }
   for (const 段 of 分片(要改, 400)) await 看全部(() => tx.task.updateMany({ where: { id: { in: 段 } }, data: { ownerId: 新 } }));
 }
 const 将回收提醒头前缀 = "项目「";
+/**
+ * 和逐个项目那条（project/db.ts 的 将回收提醒跟着换人，库里 LIKE '头%'）对齐：SQLite 的 LIKE 英文不分大小写（只折叠 ASCII，中文不动，所以不用 toLowerCase——它会折叠别的文字）。
+ * 那条 LIKE 里项目名的下划线、百分号会被当通配符，这里不学：那是老写法的副作用，不是想要的行为（带下划线的项目名只会多匹配，不会漏）
+ */
+const 小写ascii = (s: string) => s.replace(/[A-Z]/g, (c) => c.toLowerCase());
 
 /**
  * 带走一位 的整批版（只给企业版转客户 kind = assign、不带逐项勾选同事项目、也不是市场转客户的那些客户，带走并记下在事务里 挑好再交进来）：

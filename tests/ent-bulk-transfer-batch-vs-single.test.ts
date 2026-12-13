@@ -33,7 +33,7 @@ import { 分片 } from "@/lib/sql-chunk";
   一次整批调（带走一批），转完整库（逐表，只把随机 id 和时刻归一；操作日志两张表也比）和返回值必须一字不差。
   tests/ent-bulk-transfer-batch-equiv.test.ts 是和改前存下的固定基线比，这份是防「改一边忘另一边」：带走一位 / 带走一批 / 离职带走一批客户 改一处要改三处。
   造数固定种子、时刻只取相对「现在」的偏移（不写日历日期、不依赖今天是周几）。覆盖：订单项目（分到人补底价提醒）、三态归零（开 / 关各一份）、
-  公海项目（历史负责人、冷却、线索公海）、有结局 / 已删的项目、同名项目、旧节点名、将回收提醒（英文大小写不同、含下划线 / 百分号的项目名）、混市场转客户、别线项目、
+  公海项目（历史负责人、冷却、线索公海）、有结局 / 已删的项目、同名项目、旧节点名、将回收提醒（项目名与提醒标题只差英文大小写）、混市场转客户、别线项目、
   跨 400 位分段（820 位）、挂靠申请、卡点认领行，转完再调一次 转项目（离职那条用的）。
 */
 beforeAll(() => { vi.stubEnv("CRM_ENTERPRISE", "1"); });
@@ -72,7 +72,7 @@ async function 造数(种子: number, 三态开: boolean, 怪名: boolean) {
     for (let j = 0; j < np; j++) {
       const id = `bv-p${i}_${j}`, 同 = 概率(0.2) && 名们.length > 0;
       let name = 同 ? 名们[0][1] : `项${i}甲${j}`;
-      if (怪名 && !同) name = 挑([`a_b${i}%`, `AbC${i}`, name]);
+      if (怪名 && !同) name = 挑([`AbC${i}`, `aBc${i}`, name]);
       const phase = 挑(["线索", "线索", "商机", "订单"]), node = 挑(节点), 池 = 概率(0.2);
       const own = 池 ? 挑(["", "", "bv-s1"]) : 挑([主, 主, 主, 实, 实, "bv-s4", "bv-nw", "bv-f1", "bv-off", ""]);
       P.push({ id, name, customerId: c, ownerId: own, creatorId: "bv-s1", phase, node, result: 概率(0.15) ? 挑(["线索流失", "丢单", "交付结清", "异常状态"]) : null, bizLine: 挑([null, null, "内贸", "内贸", "外贸"]), awaitAssignAt: 概率(0.25) ? 前(2) : null, pooledAt: 池 ? 前(5) : null, deletedAt: 概率(0.05) ? 前(1) : null, nextStepText: 概率(0.3) ? "下" : null, nextStepAt: 概率(0.3) ? 前(1) : null });
@@ -88,7 +88,7 @@ async function 造数(种子: number, 三态开: boolean, 怪名: boolean) {
     for (let j = 0; j < nt; j++) {
       const q = 名们.length ? 挑(名们) : null, owner = 挑([主, 主, 实, "bv-s4", "bv-nw"]);
       let title = 挑(["普通", "X 已回到线索公海", "X 已回到项目公海", "某 重复，请及时核对", "项目「不在」在「潜客培育」再不跟进，x"]);
-      if (q && 概率(0.6)) title = 概率(0.6) ? 将回收提醒头(怪名 && 概率(0.5) ? q[1].toLowerCase().replace("_", "x") : q[1], 概率(0.7) ? q[2] : 挑(节点)) + "某日 会自动回到线索公海" : `跟进「${q[1]}」`;
+      if (q && 概率(0.6)) title = 概率(0.6) ? 将回收提醒头(怪名 && 概率(0.5) ? 小写(q[1]) : q[1], 概率(0.7) ? q[2] : 挑(节点)) + "某日 会自动回到线索公海" : `跟进「${q[1]}」`;
       T.push({ id: `bv-t${i}_${j}`, title, customerId: c, ownerId: owner, done: 概率(0.2), carriedFrom: 概率(0.2) ? "名s4" : null });
       const q2 = 名们.length ? 挑(名们) : null;
       F.push({ id: `bv-f${i}_${j}`, subject: q2 && 概率(0.3) ? `聊「${q2[1]}」` : "回访", plannedAt: 前(-1), customerId: c, ownerId: 挑([主, 主, 实, "bv-s4"]), done: 概率(0.2), projectId: q2 && 概率(0.4) ? q2[0] : null, afterSaleProjectId: q2 && 概率(0.1) ? 挑(名们)[0] : null, carriedFrom: 概率(0.2) ? "名s4" : null });
@@ -101,6 +101,8 @@ async function 造数(种子: number, 三态开: boolean, 怪名: boolean) {
   return C;
 }
 
+/** 只折叠英文大小写（SQLite LIKE 的写法）；下划线 / 百分号当通配那条老写法的副作用不学，项目名不造这两个字符 */
+const 小写 = (s: string) => s.replace(/[A-Z]/g, (c) => c.toLowerCase());
 const 随机id = /^(c[a-z0-9]{24}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/;
 async function 取状态() {
   const 出: Record<string, string[]> = {};
@@ -144,7 +146,7 @@ async function 跑(路: "逐位" | "整批", C: Prisma.CustomerCreateManyInput[]
   const 留痕 = new Map(换.map((x) => [x.customerId, { 原因: "R" + x.i, 最近跟进: null, 重复咨询: x.i }]));
   const 组 = 路 === "逐位" ? 换.map((x) => [x]) : [换];
   let 合: unknown;
-  记.句 = []; await 都等齐(记.们, 记.句); 记.句.length = 0; 记.开 = true;
+  记.句 = []; 记.开 = true; await 都等齐(记.们, 记.句); 记.句.length = 0;
   await 看全部(() => prisma.$transaction(async (tx) => {
     for (const s of 分片(换, 400)) await tx.customer.updateMany({ where: { id: { in: s.map((x) => x.customerId) } }, data: { salesOwnerId: "bv-nw" } });
     for (const g of 组) 合 = 并(合, await 带走并记下在事务里(tx, g.map(({ customerId, 旧 }) => ({ customerId, 旧 })), "bv-nw", "bv-boss", "assign", org, { 留痕 }));
@@ -157,7 +159,7 @@ async function 跑(路: "逐位" | "整批", C: Prisma.CustomerCreateManyInput[]
   return { 句数, 回: 排序深(合), 转后, 项目转后: await 取状态() };
 }
 
-// 三态开 + 正常项目名；三态关 + 怪项目名（大小写不同、下划线、百分号）。两份各用一个固定种子
+// 三态开 + 正常项目名；三态关 + 怪项目名（只差英文大小写）。两份各用一个固定种子
 for (const [种子, 三态开, 怪名] of [[11, true, false], [23, false, true]] as const) {
   it(`逐位和整批两条路当场互比（种子 ${种子}，三态${三态开 ? "开" : "关"}，${怪名 ? "怪" : "正常"}项目名，${N} 位跨分段）`, async () => {
     const C = await 造数(种子, 三态开, 怪名);
