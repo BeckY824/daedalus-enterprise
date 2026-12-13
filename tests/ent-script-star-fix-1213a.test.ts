@@ -230,7 +230,7 @@ describe("⑤⑥⑦ 重提：条件带 scriptId、审计带原话术和原确认
     const 原话术 = (r as { scriptId: string }).scriptId;
     await 删话术(原话术, 固定时刻);
     expect((await 提名(人们.other, org, 录音, "再来", 可见)).ok).toBe(true);
-    const 审 = await raw.auditLog.findMany({ where: { entity: "EntRecordingStar", entityId: id, action: "create" }, orderBy: { createdAt: "asc" } });
+    const 审 = await raw.auditLog.findMany({ where: { entity: "EntRecordingStar", entityId: id, action: "create" }, orderBy: { at: "asc" } });
     const 末 = JSON.parse(审[审.length - 1].detail as string);
     expect(末.原话术).toBe(原话术);
     expect(末.原确认人).toBe(人们.sales_mgr.id);
