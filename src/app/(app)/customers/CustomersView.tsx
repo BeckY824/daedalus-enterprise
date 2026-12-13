@@ -327,6 +327,8 @@ type Props = {
   公海别线ids?: string[];
   /** 企业版虚线下属的客户（这一页里的）：只能看——不摆编辑 / 删除、不让勾批量（10-25 实测 F4）。团队版一律空 */
   只读ids?: string[];
+  /** 1213A：只读名单里「条线总管理名下本线非下属」的那几位——只读、不能编辑 / 删 / 退回公海，但能勾、能转让（服务端同一个判定 line-transfer.ts）；别的角色为空 */
+  只读能转ids?: string[];
   /** 企业版这一页公海里原负责人是我的：领取按钮灰着、悬停说「原负责人不能领回」（lib/enterprise/pool-rules.ts）。别的版本一律空 */
   原负责人领不回ids?: string[];
   /** 企业版批量转给别人时可选的转让原因（字典「转让原因」）；选项空 = 不问（别的版本） */
@@ -381,7 +383,7 @@ type Props = {
 const 无订阅 = () => () => {};
 
 export default function CustomersView({
-  rows, total, page, requestedPage, pageSize, users, 能分配公海 = false, 能转出自己的 = false, 能导入导出 = true, 能删 = true, 负责人只能自己 = false, 能新建和领取 = true, 能新建: 能新建传 = undefined, 能领公海: 能领 = true, 公海分给, channels, 渠道筛选项 = [], filters, 直接新建, 直接粘贴, 本月新增, 直接推荐 = null, 本批, 公海数 = null, 客户数 = null, 客户页签 = "我的", 公海里匹配 = 0, 公海里隐藏 = 0, aiEnabled, 旧职位 = [], 国家们 = [], 部门选项 = [], 只读ids = [], 删不了ids = [], 放不了ids = [], 转让待分配ids = [], 转让待分配话 = "", 公海别线ids = [], 原负责人领不回ids = [], 转让原因, 取同线可选人, 取标签线数, 自动分配预看, 批量自动分配客户, 金额排序 = "", 等级排序 = "", 创建排序 = "", 跟进排序 = "", 转入排序 = "", 能按号码筛 = true, 排序币种, 企业版: 企业 = false, 客户状态选项 = [], 客户状态色, 客户状态自动 = false, 分配方式选项 = [], 客户类型选项 = [], 客户属性选项 = [], 客户属性字典 = [], 字典释义, 建档 = null, 建档要取 = false, 待交接 = null, 重复待处理 = null, 疑似重复数 = null, 项目概况, 最近一句, 抬头节点, 仅项目行 = [], 仅项目超了 = false, 待复核, 交接条, 三态标, 出口叫法, 项目看板 = false, 看板体, 市场视图 = false, 阶段太多 = false, 客户范围,
+  rows, total, page, requestedPage, pageSize, users, 能分配公海 = false, 能转出自己的 = false, 能导入导出 = true, 能删 = true, 负责人只能自己 = false, 能新建和领取 = true, 能新建: 能新建传 = undefined, 能领公海: 能领 = true, 公海分给, channels, 渠道筛选项 = [], filters, 直接新建, 直接粘贴, 本月新增, 直接推荐 = null, 本批, 公海数 = null, 客户数 = null, 客户页签 = "我的", 公海里匹配 = 0, 公海里隐藏 = 0, aiEnabled, 旧职位 = [], 国家们 = [], 部门选项 = [], 只读ids = [], 只读能转ids = [], 删不了ids = [], 放不了ids = [], 转让待分配ids = [], 转让待分配话 = "", 公海别线ids = [], 原负责人领不回ids = [], 转让原因, 取同线可选人, 取标签线数, 自动分配预看, 批量自动分配客户, 金额排序 = "", 等级排序 = "", 创建排序 = "", 跟进排序 = "", 转入排序 = "", 能按号码筛 = true, 排序币种, 企业版: 企业 = false, 客户状态选项 = [], 客户状态色, 客户状态自动 = false, 分配方式选项 = [], 客户类型选项 = [], 客户属性选项 = [], 客户属性字典 = [], 字典释义, 建档 = null, 建档要取 = false, 待交接 = null, 重复待处理 = null, 疑似重复数 = null, 项目概况, 最近一句, 抬头节点, 仅项目行 = [], 仅项目超了 = false, 待复核, 交接条, 三态标, 出口叫法, 项目看板 = false, 看板体, 市场视图 = false, 阶段太多 = false, 客户范围,
 }: Props) {
   const router = useRouter();
   const 要跟 = useContext(要跟Context);
@@ -390,6 +392,9 @@ export default function CustomersView({
   const 去页 = useNavGo();
   const [去的卡, set去的卡] = useState<string | null>(null);
   const 只读的 = new Set(只读ids);
+  const 只读能转 = new Set(只读能转ids);
+  /** 转让入口（操作列、表单里的「转让」）这一行摆不摆：同详情的 开转让 条件 */
+  const 摆转让 = (r: CustomerRow) => !r.pool && !转让待分配ids.includes(r.id) && !不问归属 && !公海页 && (!企业 || 能分配公海 || 能转出自己的);
   const 删不了 = new Set(删不了ids);
   const 放不了 = new Set(放不了ids);
   const 公海别线 = new Set(公海别线ids);
@@ -1272,7 +1277,13 @@ export default function CustomersView({
       title: "", key: "action", width: 有领取 ? 132 : 56, 常驻: true, fixed: "right", 手机不钉: !有领取,
       render: (_, r) => {
         // 虚线下属的客户：编辑、删除点了也会被拦，不摆按钮，直接说只能看
-        if (只读的.has(r.id)) return <span className="muted nowrap">只能看</span>;
+        if (只读的.has(r.id)) {
+          // 条线总管理名下本线非下属的客户：照旧只能看、不给编辑 / 删除，只多一个「转让」（服务端 assignSalesOwner 放行同一批）
+          if (只读能转.has(r.id) && 摆转让(r)) {
+            return <Button className="row-act" type="link" size="small" aria-label={`转让 ${叫(r)}`} onClick={() => { set转让框挂过(true); set转让框({ ids: [r.id], 清空: () => {} }); }}>转让</Button>;
+          }
+          return <span className="muted nowrap">只能看</span>;
+        }
         const 公海里 = r.pool && !不问归属;
         const 菜单: NonNullable<MenuProps["items"]> = [
           // 老板直接分给某位同事（2026-10-20）：规矩同领取，只是领的人换成选中的那位
@@ -1559,7 +1570,7 @@ export default function CustomersView({
         回来还原
         // 企业版每格一行、放不下省略号悬停看全（11-01 会议 §11）
         单行={企业}
-        不可勾={只读的.size ? (r) => 只读的.has(r.id) : undefined}
+        不可勾={只读的.size ? (r) => 只读的.has(r.id) && !只读能转.has(r.id) : undefined}
         缩列查询={企业 ? "(min-width: 1200px)" : undefined}
         默认态按宽收={企业 ? { 类: "cust-mid-hide", 查询: "(min-width: 1200px) and (max-width: 1599px)" } : undefined}
         空库={空库}
@@ -1648,11 +1659,13 @@ export default function CustomersView({
           const 全领不回 = 选中行.some((r) => r.pool) && 选中行.filter((r) => r.pool).every((r) => 领不回.has(r.id));
           // 跨页全选（选择全部 M 位）后勾的含页外的客户：页上看不见他们，退回公海 / 删除 / 批量状态这些不摆，只留「转让给同事」（服务端逐条照旧判）
           const 含页外 = selected.length > 选中行.length;
+          // 1213A：勾的里混着「只读但能转让」的（条线总管理名下本线非下属）：只留「转让给同事」，退回公海 / 删除 / 领取都不摆（服务端本来就整批拦只读行，这里不让人点到才拦）
+          const 含只读能转 = 选中行.some((r) => 只读能转.has(r.id));
           return (
           <>
             <PrefetchOnPick />
             {/* 公海页签的老板：「分配给…」= 从公海直接分出去（出公海、记领取时间）；批量分配只换负责人、人还在公海里，这里不摆 */}
-            {!含页外 && !不问归属 && 公海页 && 能分配公海 && <Dropdown
+            {!含页外 && !含只读能转 && !不问归属 && 公海页 && 能分配公海 && <Dropdown
               menu={{
                 items: 成员选项(分给们).map((o) => ({
                   key: o.value,
@@ -1681,7 +1694,7 @@ export default function CustomersView({
                 </Button></span>;
               })()}
             {/* 「公海」页签只有领取，「客户」页签只有放进公海；子集里两种混着，看勾的是什么 */}
-            {!含页外 && !不问归属 && (公海页 || (子集 && 选中行.some((r) => r.pool)) ? (能新建和领取 && 能领 &&
+            {!含页外 && !含只读能转 && !不问归属 && (公海页 || (子集 && 选中行.some((r) => r.pool)) ? (能新建和领取 && 能领 &&
               <>
                 <Button size="small" icon={<UserAddOutlined />}
                   // 勾的全是自己当原负责人的公海客户：领不了，灰着，原因写在旁边
@@ -1722,7 +1735,7 @@ export default function CustomersView({
               </Button>
             ))}
             {/* 批量改跟进状态：企业版不用跟进状态，不摆（10-28 去遗留 A1） */}
-            {!含页外 && !企业 && <Dropdown
+            {!含页外 && !含只读能转 && !企业 && <Dropdown
               menu={{
                 items: FOLLOW_STATUSES.map((s) => ({
                   key: s,
@@ -1739,7 +1752,7 @@ export default function CustomersView({
             >
               <Button size="small" icon={<TagsOutlined />}>批量状态</Button>
             </Dropdown>}
-            {!含页外 && 能删 && <Button
+            {!含页外 && !含只读能转 && 能删 && <Button
               size="small"
               icon={<DeleteOutlined />}
               // 写出是谁、会一起删掉什么（排查 B1）：人得对得上自己勾的是哪几位
@@ -1784,7 +1797,7 @@ export default function CustomersView({
       {表单料 && <CustomerForm
         open={formOpen && 已水合}
         editing={editing}
-        开转让={editing && !editing.pool && !只读的.has(editing.id) && !转让待分配ids.includes(editing.id) && !不问归属 && !公海页 && (!企业 || 能分配公海 || 能转出自己的)
+        开转让={editing && !只读的.has(editing.id) && 摆转让(editing)
           ? () => { const id = editing.id; setFormOpen(false); setEditing(null); set转让框挂过(true); set转让框({ ids: [id], 清空: () => {} }); }
           : undefined}
         users={users}

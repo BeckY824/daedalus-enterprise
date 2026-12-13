@@ -73,7 +73,8 @@ import { 能转让客户, 是系统管理员, 转自己客户要申请, 被新�
 import { 改客户挡, 公海先领话, 同事名下事项挡 } from "@/lib/enterprise/follow-perm";
 import { 有同事在推的客户, 同事在推不能删话, 同事在推项目说法 } from "@/lib/enterprise/colleague-projects";
 import { 权限组织, 读组织 } from "@/lib/enterprise/org";
-import { 条线的线, 条线范围of } from "@/lib/enterprise/line-viewer";
+import { 条线的线 } from "@/lib/enterprise/line-viewer";
+import { 本线能转的 } from "@/lib/enterprise/line-transfer";
 import { 补潜客培育, 要补潜客培育 } from "@/lib/project/nurture";
 import { 只用项目挡老入口 } from "@/lib/enterprise/project-only";
 import { 算市场转客户 } from "@/lib/enterprise/market-transfer";
@@ -1477,21 +1478,6 @@ async function 直转要说明(me: { id: string }, 新: string, ids: string[]): 
 const 只有管理能转让话 = "只能转出自己的或直属下属的客户；别的找系统管理员转";
 
 /**
- * 1213A-small4：条线总管理转「本线、但不是自己下属」的客户。这些客户读范围放开（本线成员）、写范围只有自己和实线下属，
- * 所以会落在「只读」名单里被 虚线只读挡 先拦，写库也会被限定层滤掉；口径是条线总管理本线内能转让（P-转-01 ③）。
- * 这里只认「条线总管理 + 负责人在他的转让名单里（条线范围of 转让人们：本人、实线下属、本线成员；别线虚线下属不在）+ 能转让客户 过」的那几位，
- * 回他们的编号：转让路径上不当虚线只读拦，写库放开限定（权限已由 转让挡 逐位判过）。别的人、别线的一位不放。
- */
-async function 本线能转的(me: Awaited<ReturnType<typeof requireUser>>, ids: string[]): Promise<Map<string, string>> {
-  const org = await 权限组织(); // 不是企业版回 null
-  const 线 = org ? 条线范围of(org, me.id) : null;
-  if (!org || !线) return new Map();
-  const 们 = await 看全部(() => 分段查(ids, (段) => prisma.customer.findMany({ where: { id: { in: 段 } }, select: { id: true, salesOwnerId: true, pool: { select: { customerId: true } } } })));
-  // 回 编号 → 判权限时的负责人：写库的事务里按它再核一次没被别人转走（接待分配写）
-  return new Map(们.filter((c) => !c.pool && !!c.salesOwnerId && 线.转让人们.includes(c.salesOwnerId) && 能转让客户(me, { salesOwnerId: c.salesOwnerId, 在公海: false }, org)).map((c) => [c.id, c.salesOwnerId as string]));
-}
-
-/**
  * 企业版谁能转这批客户（V3.5.1）：逐个按 能转让客户——负责人本人、实线直属一级上级、条线总管理（条线内）、系统管理员；
  * 公海里的给能管公海的。看全部查：限定层会把看不到的滤掉，查漏了就放过去了
  */
@@ -2713,7 +2699,10 @@ export async function 取全部客户ids(条件: 客户条件): Promise<{ ok: tr
     if (!段.length) break;
     尾 = 段[段.length - 1].id;
     const 段ids = 段.map((r) => r.id);
-    const 虚 = new Set(await 虚线只读的(defaultClient, 段ids));
+    // 条线总管理的本线非下属客户虽在只读名单里、但能转（同列表勾选框、assignSalesOwner 的 本线能转的）：不算只读剔掉
+    const 只读段 = await 虚线只读的(defaultClient, 段ids);
+    const 本线 = 只读段.length ? await 本线能转的(me, 只读段) : new Map<string, string>();
+    const 虚 = new Set(只读段.filter((id) => !本线.has(id)));
     只读 += 虚.size;
     let 可转 = 段ids.filter((id) => !虚.has(id));
     if (企业版() && 可转.length) {

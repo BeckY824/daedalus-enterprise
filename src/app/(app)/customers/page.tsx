@@ -28,6 +28,7 @@ import { 自动掉公海, 客户页签数 } from "@/lib/pool-db";
 import { 看得到的下拉值 } from "@/lib/scope-sql";
 import { getBusiness } from "@/lib/business";
 import { 读的我, 虚线只读的 } from "@/lib/team-scope";
+import { 本线能转的 } from "@/lib/enterprise/line-transfer";
 import { defaultClient } from "@/lib/prisma";
 import { 读团队 } from "@/lib/sync/client";
 import { 客户页签归属 } from "@/lib/pool";
@@ -433,6 +434,8 @@ export default async function CustomersPage({ searchParams }: { searchParams: SP
     // 「转入时间」列（12-09）：这一页每位客户的负责人最近一次变成现在这位的时间，来源 CustomerOwnerLog（query.ts 取转入时间）；一页一句
     企 && !看板视图 ? 行P.then((rs) => 取转入时间(rs.map((r) => ({ id: r.id, salesOwnerId: r.salesOwnerId, createdAt: r.createdAt, 在公海: !!r.pool })))) : undefined,
   ]);
+  // 1213A：条线总管理名下「本线、非下属」的客户在只读名单里（读得到、写不了），但能转让：给页面单独一份（勾选框、操作列、详情入口用），判定同服务端 assignSalesOwner；别的角色为空、不查库
+  const 只读能转ids = 企 && 只读ids.length ? [...(await 本线能转的(me, 只读ids)).keys()] : [];
   const 三态开 = !!组织规则?.三态.开;
   /*
     负责人筛选同名的带部门（设计语言 L-A · L-新6）：企业版按组织架构给每人带上部门名，下拉里只有撞名的那几位才显示出来（lib/utils.ts 成员选项带部门）。
@@ -551,6 +554,7 @@ export default async function CustomersPage({ searchParams }: { searchParams: SP
       字典释义={字典释义}
       部门选项={部门选项}
       只读ids={只读ids}
+      只读能转ids={只读能转ids}
       // 企业版「非原负责人均可领取」（10-26 定稿）：这一页公海里原负责人是我的，领取按钮灰着（接口也拦，pool-actions.ts 领取）
       原负责人领不回ids={原负责人领不回ids}
       // 企业版批量转给别人时可选的转让原因（字典「转让原因」，10-27）；别的版本空 = 不问

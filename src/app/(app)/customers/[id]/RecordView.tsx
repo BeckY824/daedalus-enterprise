@@ -208,6 +208,7 @@ export default function RecordView({
   已收藏 = false,
   能放公海 = false,
   能转让客户 = true,
+  只读能转让 = false,
   转让待分配话 = null,
   转让不给话 = null,
   转让要申请 = false,
@@ -904,7 +905,7 @@ export default function RecordView({
   // 1212A-70c：只列同线的人（服务端算好的可选名单取交集）；筛完没人 = 框照样能开，里面写原因
   const 转让可选 = 转让同线?.可选 ? new Set(转让同线.可选) : null;
   const 转让候选 = 转让可选 ? 转让候选全.filter((o) => 转让可选.has(o.value)) : 转让候选全;
-  const 能转让 = 去项目跟进 && !只读 && 能转让客户 && !customer.pool && 转让候选全.length > 0;
+  const 能转让 = 去项目跟进 && (!只读 || 只读能转让) && 能转让客户 && !customer.pool && 转让候选全.length > 0;
   const 能退回公海 = 去项目跟进 && !只读 && !独自一人(users) && 能放公海 && !customer.pool;
   const 开客户转让 = () => set转让开(true);
   /** 待分配期间占着负责人一格的建的人不能转让（P-转-21）：入口灰着，悬停写和记沟通灰掉同一句 */

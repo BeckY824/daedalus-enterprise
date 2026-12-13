@@ -46,6 +46,7 @@ import { 分段查 } from "@/lib/sql-chunk";
 import { 在推项目条件 } from "@/lib/project/active";
 import { 只读客户, 看全部, 只读话, 组员的客户, 仅创建人看得到的, 教练可建项目 } from "@/lib/team-scope";
 import { 只读原因of, 只读横幅 } from "@/lib/enterprise/readonly-reason";
+import { 本线能转的 } from "@/lib/enterprise/line-transfer";
 import { 创建人只读话, 创建人或同事只读话, 虚线只读话 } from "@/lib/enterprise/visibility";
 import { getBusiness } from "@/lib/business";
 import { 权限组织 } from "@/lib/enterprise/org";
@@ -438,6 +439,8 @@ export default async function CustomerDetailPage({
       // P-公海-05：和服务端 放进公海 同一个判定（能放回 = 能转让，P-公海-02）
       能放公海={能放回客户公海(me, { salesOwnerId: customer.salesOwnerId, 在公海: !!customer.pool }, 组织)}
       能转让客户={!企 || 能管公海(me, 组织) || (customer.salesOwnerId === me.id && 能转出自己的(me, 组织))}
+      // 1213A：条线总管理名下本线非下属的客户整页只读，但能转让（服务端 assignSalesOwner 同一判定，lib/enterprise/line-transfer.ts）：只多「客户转让」入口，其余仍只读
+      只读能转让={企 && 只读 === "全" && (await 本线能转的(me, [customer.id])).has(customer.id)}
       // 1213A：按钮摆着的人（能管公海）里转不了的（负责人是他的虚线下属 / 不在他管的线里）：按钮灰着、悬停说为什么，不等点了才报错（服务端 能转让客户 同一个判定照拦）
       转让不给话={企 && !customer.pool && 能管公海(me, 组织) ? 转让为什么不给(me, customer.salesOwnerId, 组织) : null}
       // 负责人本人转自己的 = 申请移交（X4）；市场成员手里的转给销售照旧直接转（P-转-17），按钮不改说法，结果按服务端回的
