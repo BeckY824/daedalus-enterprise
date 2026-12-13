@@ -94,11 +94,11 @@ for (const 三态 of [false, true]) {
           return { 出, 宽, 内横滚: framesDiff(框), 页横滚: document.documentElement.scrollWidth - window.innerWidth };
           function framesDiff(f: HTMLElement) { return f.scrollWidth - f.clientWidth; }
         }, ["负责人", "国家"]);
-        差们[`${w}`] = 量.内横滚;
-        expect(量.页横滚, `宽 ${w} 页面不横滚 ${JSON.stringify(量)}`).toBeLessThanOrEqual(1);
-        expect(量.出["负责人"], `宽 ${w} 负责人被截的行号 ${JSON.stringify(量)}`).toEqual([]);
-        expect(量.出["国家"], `宽 ${w} 国家被截的行号 ${JSON.stringify(量)}`).toEqual([]);
-        if (!三态) expect(量.内横滚, `宽 ${w} 表内不横滚 ${JSON.stringify(量)}`).toBeLessThanOrEqual(1);
+        差们[`${w}`] = 量.内横滚; console.log(`实量 宽${w}${三态 ? " 三态" : ""}`, JSON.stringify(量));
+        expect.soft(量.页横滚, `宽 ${w} 页面不横滚 ${JSON.stringify(量)}`).toBeLessThanOrEqual(1);
+        expect.soft(量.出["负责人"], `宽 ${w} 负责人被截的行号 ${JSON.stringify(量)}`).toEqual([]);
+        expect.soft(量.出["国家"], `宽 ${w} 国家被截的行号 ${JSON.stringify(量)}`).toEqual([]);
+        if (!三态) expect.soft(量.内横滚, `宽 ${w} 表内不横滚 ${JSON.stringify(量)}`).toBeLessThanOrEqual(1);
         expect(errors).toEqual([]);
       } finally { await page.close(); }
     }
