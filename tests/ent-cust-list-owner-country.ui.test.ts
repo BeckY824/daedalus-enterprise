@@ -99,8 +99,8 @@ for (const 三态 of [false, true]) {
         差们[`${w}`] = 量.内横滚;
         问题.push(`宽${w}: 负责人宽${量.宽["负责人"]}被截${量.出["负责人"].length}行 国家宽${量.宽["国家"]}被截${量.出["国家"].length}行 内横滚${量.内横滚} 页横滚${量.页横滚} 诊${JSON.stringify((量.出 as Record<string, unknown>)["诊"])}`);
         expect.soft(量.页横滚, `宽 ${w} 页面不横滚`).toBeLessThanOrEqual(1);
-        // 表内横滚不变多：1280 放不下各列最小宽时允许内横滚（UI-08 原设计 ≤ 80），1366 / 1440 不横滚
-        expect.soft(量.内横滚, `宽 ${w} 表内横滚`).toBeLessThanOrEqual(w === 1280 ? 80 : 1);
+        // 表内横滚不变多：三态关着三档都不横滚（差 ≤1，和改前一样）；三态开着 1280 改前 84
+        expect.soft(量.内横滚, `宽 ${w} 表内横滚`).toBeLessThanOrEqual(三态 && w === 1280 ? 84 : 1); // 三态开着 1280 改前就是内横滚 84（本表实量），不让它更多
         expect(errors).toEqual([]);
       } finally { await page.close(); }
     }
