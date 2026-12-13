@@ -26,7 +26,7 @@ const 档 = 默认三态规则.冷项目;
 let 乙: string, 甲: string, 客户: string, 项目: string, 还原: (() => void) | null;
 type 用户 = NonNullable<Awaited<ReturnType<typeof prisma.user.findUnique>>>;
 const 人 = async (id: string) => (await prisma.user.findUniqueOrThrow({ where: { id } })) as 用户;
-const 开 = (v: boolean | undefined) => { 还原?.(); 还原 = 注入开关读取((k) => (k === 冷项目三选一开关 ? v : undefined)); };
+const 开 = (v: boolean | undefined) => { 还原?.(); 还原 = 注入开关读取((k) => ((k as string) === 冷项目三选一开关 ? v : undefined)); };
 
 beforeEach(async () => {
   vi.useFakeTimers({ toFake: ["Date"] });
