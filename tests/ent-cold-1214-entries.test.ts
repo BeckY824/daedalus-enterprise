@@ -179,7 +179,7 @@ describe("1214A 冷项目：不归零的情况和撤销", () => {
     await 校时(40);
     await 归零了(40); // 转完确实归零了
     vi.setSystemTime(时(40, "10:30")); // 撤销有时限：就在转完后半小时撤
-    const u = await 以(销管, () => 撤销改负责人(r.原值 ?? [], 乙.id, JSON.parse(JSON.stringify(r.带过来 ?? null))));
+    const u = await 以(销管, () => 撤销改负责人(r.原值 ?? [], 丙.id, JSON.parse(JSON.stringify(r.带过来 ?? null))));
     if (!u.ok) throw new Error(u.error);
     expect((await prisma.project.findUniqueOrThrow({ where: { id: 项目 } })).ownerId).toBe(乙.id);
     await 没归零(40);
