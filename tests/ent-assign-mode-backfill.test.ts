@@ -333,7 +333,7 @@ describe("1214A-W 范围：补分配（目标取四种之一，E-1279）", () =>
         create table Project(id text primary key, customerId text, assignMode text, createdAt integer, importBatch text, deletedAt integer);
         create table AuditLog(id text primary key, at integer, userId text, userName text, action text, entity text, entityId text, summary text, detail text);
         insert into User values('op','操作员',1);
-        insert into Customer values('c1','客1',1,NULL,11,NULL,'op'),('c2','客2',2,NULL,12,NULL,'op'),('c3','客3',3,NULL,13,NULL,'op'),('c4','客4',4,'指定分配',14,NULL,'op'),('c5','客5',5,NULL,15,NULL,'op'),('c6','客6',6,'个人自持',16,NULL,'op'),('c7','客7',7,'暂不分配',17,NULL,'op');
+        insert into Customer values('c1','客1',NULL,1,NULL,11,NULL,'op'),('c2','客2',NULL,2,NULL,12,NULL,'op'),('c3','客3',NULL,3,NULL,13,NULL,'op'),('c4','客4',NULL,4,'指定分配',14,NULL,'op'),('c5','客5',NULL,5,NULL,15,NULL,'op'),('c6','客6',NULL,6,'个人自持',16,NULL,'op'),('c7','客7',NULL,7,'暂不分配',17,NULL,'op');
         insert into Project values('p1','c1','暂不分配',1,NULL,NULL),('p2','c2','指定分配',1,NULL,NULL),('p3','c3','个人自持',1,NULL,NULL),('p4','c4','自动分配',1,NULL,NULL),('p5','c5',NULL,1,NULL,NULL),('p6','c6','暂不分配',1,NULL,NULL),('p7','c7','自动分配',1,NULL,NULL);`);
       d.close();
       日志 = [];
@@ -392,7 +392,7 @@ describe("1214A-W 范围：补分配（目标取四种之一，E-1279）", () =>
     it("写的过程中有人改过的那位跳过并计数；名单外新增只单列不写", () => {
       const f = 出单();
       改("update Customer set assignWay='暂不分配' where id='c1'"); // 被人改过
-      改("insert into Customer values('c8','客8',8,NULL,18,NULL,'op'); insert into Project values('p8','c8','指定分配',1,NULL,NULL)"); // 名单外新增
+      改("insert into Customer values('c8','客8',NULL,8,NULL,18,NULL,'op'); insert into Project values('p8','c8','指定分配',1,NULL,NULL)"); // 名单外新增
       日志 = [];
       expect(写(f, 4)).toBe(0);
       const 文 = 日志.join("\n");
