@@ -24,6 +24,7 @@ import { 执行项目合并, 撤回项目合并 } from "@/lib/enterprise/project
 import { 试跑 } from "@/lib/enterprise-import/report";
 import { 写一批 as 只写一批, 定这批业务线 } from "@/lib/enterprise-import/apply";
 import { 撤回一批, 恢复一批 } from "@/lib/enterprise-import/revert";
+import { 导入分配方式已锁话 } from "@/lib/enterprise/assign-lock";
 import { 收集后重算, 项目变了, 还原客户分配, 编码还原 } from "@/lib/enterprise/assign-write";
 import type { 读出的表 } from "@/lib/enterprise-import/excel";
 import type { 实体 } from "@/lib/enterprise-import/types";
@@ -210,6 +211,23 @@ describe("导入", () => {
     expect(await 按名("再导客户乙")).toBe("个人自持");
     expect(await 按名("再导客户丙")).toBe("公海捞取");
     expect(await 按名("再导客户丁")).toBe("暂不分配");
+  });
+
+  it("1213A-small4 第 6 条：再导入遇到分配方式已锁定的客户，这一格不改、结果明细写明原因，同一行别的格照写；没锁的不记", async () => {
+    const 头 = ["记录ID", "客户名称", "手机号码", "客户负责人", "分配方式", "备注"];
+    const 行 = (方式: string, 备注: string) => 表("客户.xlsx", "customer", 头, [["C1", "说明客户甲", "13800000061", "张伟", 方式, 备注], ["C2", "说明客户乙", "13800000062", "张伟", 方式, 备注], ["C3", "说明客户丙", "13800000063", "张伟", 方式, 备注]]);
+    await 导([行("指定分配", "旧备注")]);
+    const 客 = (n: string) => raw.customer.findFirstOrThrow({ where: { name: n } });
+    await raw.customer.update({ where: { id: (await 客("说明客户甲")).id }, data: { assignLock: "人工锁定" } });
+    await raw.customer.update({ where: { id: (await 客("说明客户乙")).id }, data: { assignWay: "个人自持" } }); // 老数据没标记
+    const 批 = await 导([行("暂不分配", "新备注")]);
+    for (const n of ["说明客户甲", "说明客户乙", "说明客户丙"]) expect((await 客(n)).remark).toBe("新备注");
+    expect(await 按名("说明客户甲")).toBe("指定分配");
+    expect(await 按名("说明客户乙")).toBe("个人自持");
+    expect(await 按名("说明客户丙")).toBe("暂不分配");
+    const 明细 = JSON.parse((await raw.entImportBatch.findUniqueOrThrow({ where: { id: 批 }, select: { note: true } })).note ?? "[]") as { 外部ID: string; 原因: string }[];
+    expect(明细.filter((x) => x.原因 === 导入分配方式已锁话).map((x) => x.外部ID).sort()).toEqual(["C1", "C2"]);
+    expect(导入分配方式已锁话).toBe("分配方式已锁定，没有改");
   });
 
   it("审后修 1：遇锁没写的不记进导入记录，同一行别的格照样撤得回；撤回再恢复不盖锁定的值", async () => {
