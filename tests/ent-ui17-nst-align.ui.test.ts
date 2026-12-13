@@ -64,8 +64,9 @@ for (const w of [1024, 1280, 1440, 390]) {
       await page.locator("tr.ant-table-row").first().waitFor();
       // 真页：全站样式的 <link> 在 head 最前，antd 的服务端样式在它后面，同权重 antd 的 .ant-btn 内边距压过 .nst-btn；
       // 页内追加的 <style> 默认排在 antd 之后，会让 .nst-btn 误赢，所以把全站样式挪回 head 最前，还原真页的先后
+      // 真页里 antd 的变量齐全（按钮内边距 = 15px 变量 + 1px 透明边框 = 字左偏 16px）；本夹具没挂变量根，补一份同值
+      await page.addStyleTag({ content: ":root{--ant-button-padding-inline:15px}" });
       await page.evaluate(() => { const 全站 = [...document.head.querySelectorAll("style:not([data-rc-order]):not([data-css-hash])")]; 全站.reverse().forEach((e) => document.head.prepend(e)); });
-      expect("DIAG " + w + JSON.stringify(await page.evaluate(() => { const b = document.querySelector(".nst-btn")!; const out: string[] = []; [...document.styleSheets].forEach((sh, si) => { try { [...sh.cssRules].forEach((r) => { const cr = r as CSSStyleRule; if (cr.selectorText && cr.style && (cr.style.paddingInline || cr.style.paddingLeft || cr.style.padding) && b.matches(cr.selectorText.replace(/:hover|:active|:focus[-a-z]*/g, ""))) out.push(si + "|" + cr.selectorText.slice(0, 90) + "|" + (cr.style.padding || cr.style.paddingInline || cr.style.paddingLeft)); }); } catch { /* */ } }); return out; }))).toBe("");
       const 差 = await page.evaluate(() => {
         const 文左 = (el: Element) => { // 量第一个有字的文本节点：按钮自己的内边距在盒内，量盒左缘会把偏移漏掉
           const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT); let n: Node | null;
