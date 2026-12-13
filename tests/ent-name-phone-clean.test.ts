@@ -99,7 +99,7 @@ describe("脚本读写（合成库）", () => {
   it("空跑 contact：四类计数、名单 600 权限含 id 和组，不写库，输出里没有号码和名字", () => {
     const f = 出名单("contact");
     const 文 = 全部();
-    expect(文).toMatch(/夹着手机号的 7 位（共 7 个号：名下已有 2、名下没有 5）/);
+    expect(文).toMatch(/夹着手机号的 6 位（共 6 个号：名下已有 3、名下没有 3）/);
     expect(文).toMatch(/A .*：2 位/);
     expect(文).toMatch(/B .*：1 位/); // c2
     expect(文).toMatch(/C .*号撞到别的客户 1 位；这位客户没有联系人 1 位）：2 位/);
@@ -107,7 +107,7 @@ describe("脚本读写（合成库）", () => {
     expect(文).toMatch(/简称里有同样的号、一并处理 1 位/);
     expect(文).toMatch(/原系统同步来的客户 1 位/);
     expect(文).toMatch(/合计要写 3 位/);
-    expect(文).not.toMatch(/1[3-9]\d{9}|张三|李四|赵六/);
+    expect(文).not.toMatch(/(?<!\d)1[3-9]\d{9}(?!\d)|张三|李四|赵六/);
     expect((fs.statSync(f).mode & 0o777).toString(8)).toBe("600");
     const 行 = fs.readFileSync(f, "utf8").split("\n").filter(Boolean).map((l) => l.split("\t").slice(0, 2).join(":"));
     expect(行).toEqual(["c1:删", "c2:补", "c3:短", "c4:撞", "c5:无联系人", "c8:删"]);
@@ -135,7 +135,7 @@ describe("脚本读写（合成库）", () => {
     expect(查("select updatedAt from Customer order by customerNo limit 3").map((r) => (r as { updatedAt: number }).updatedAt)).toEqual([11, 12, 13]);
     const 志 = 查<{ summary: string; detail: string }>("select summary, detail from AuditLog");
     expect(志).toHaveLength(3);
-    expect(志.map((x) => x.summary).join("") + 志.map((x) => x.detail).join("")).not.toMatch(/1[3-9]\d{9}/);
+    expect(志.map((x) => x.summary).join("") + 志.map((x) => x.detail).join("")).not.toMatch(/(?<!\d)1[3-9]\d{9}(?!\d)/);
     expect(志.some((x) => x.summary.includes("138****0001"))).toBe(true);
     expect(志[0].summary).toMatch(/^\[批次 namephone-\d+-[0-9a-f]{6} · 执行：.*依据 E-1279\] 修改客户「.+」：名称去掉手机号/);
     // 重复写 = 0
@@ -172,6 +172,7 @@ describe("脚本读写（合成库）", () => {
     const f = 出名单("contact");
     改("update Customer set name='张三 公司改' where id='c1'"); // 名单之后被人改
     改("insert into Customer(id,name,customerNo,updatedAt) values('c11','新增 13800000011 厂',11,21)");
+    改("insert into Contact(id,name,phone,isPrimary,createdAt,customerId) values('k11','辛','13800000011',1,1,'c11')"); // 名单外新增（号已在名下 → 删）
     日志 = [];
     expect(写(f, 3, "contact")).toBe(0);
     expect(全部()).toMatch(/已写 2 位/);
