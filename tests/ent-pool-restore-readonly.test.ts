@@ -37,7 +37,7 @@ let 序号 = 0;
 const 无效公海客户 = async () => {
   序号 += 1;
   const 占位 = await 无负责人占位Id(prisma);
-  const c = await prisma.customer.create({ data: { name: `公海客户${序号}`, phone: `139${String(序号).padStart(8, "0")}`, salesOwnerId: 占位, poolInvalidAt: new Date() } });
+  const c = await prisma.customer.create({ data: { name: `公海客户${序号}`, phone: `139${String(序号).padStart(8, "0")}`, salesOwnerId: 占位, poolInvalidAt: new Date(1e12) } });
   await prisma.customerPool.create({ data: { customerId: c.id, reason: "手动" } });
   return c;
 };
@@ -50,7 +50,7 @@ const 公海客户 = async () => {
 };
 const 回收站客户 = async () => {
   序号 += 1;
-  return prisma.customer.create({ data: { name: `回收站客户${序号}`, phone: `136${String(序号).padStart(8, "0")}`, salesOwnerId: 销售.id, deletedAt: new Date(Date.UTC(2099, 0, 1)) } });
+  return prisma.customer.create({ data: { name: `回收站客户${序号}`, phone: `136${String(序号).padStart(8, "0")}`, salesOwnerId: 销售.id, deletedAt: new Date(2e12) } });
 };
 const 无效了 = async (id: string) => !!(await prisma.customer.findUniqueOrThrow({ where: { id } })).poolInvalidAt;
 const 在回收站 = async (id: string) => !!(await 看已删(() => prisma.customer.findUniqueOrThrow({ where: { id } }))).deletedAt;
