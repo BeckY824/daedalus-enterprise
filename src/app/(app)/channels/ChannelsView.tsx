@@ -91,6 +91,8 @@ const 统计 = (r: 有统计) => r.统计 ?? 空统计;
 const 无统计 = (r: 有统计 & { 历史?: boolean; 历史专用?: boolean }) => !r.统计 || Boolean(r.历史) || Boolean(r.历史专用);
 /** 没有数据（「—」）：走 --empty-fg（globals.css .chan-empty，C-新5：「—」= 没有数据、「0」= 有数据但为 0） */
 const 无 = <span className="muted chan-empty">—</span>;
+/** 列表里的个数一律千分位（T-0249，同看板 ChannelDash 的 数()）；0 另走「—」柔灰 */
+const 千分 = (n: number) => n.toLocaleString("zh-CN");
 /** 眼下算不算启用：渠道启用（channel-main-core.ts）一个口径，列表、筛选、详情、来源下拉、服务端都调它 */
 const 启用着 = (r: Row) => 渠道启用(r);
 /** 渠道名那一列最宽多少（再长省略、悬停看全称）：这一列钉在左边，1024 宽也得给后面的数留地方 */
@@ -391,22 +393,22 @@ export default function ChannelsView({
       // 有效线索（客户 11-18 第 10 题 A）：这批一条都没判过写「—」；判过了照实写，0 也写 0
       if (键 === "有效线索") {
         const 有效 = 有效线索显示(统计(r));
-        return 有效 === null ? <Tooltip title="这批线索销售还没在线索验证里判过">{无}</Tooltip> : <span className="chan-num">{有效}</span>;
+        return 有效 === null ? <Tooltip title="这批线索销售还没在线索验证里判过">{无}</Tooltip> : <span className="chan-num">{千分(有效)}</span>;
       }
       if (n <= 0) return 无;
       // 子渠道行带名单的（企业版）：数字点了去项目列表看这几条（11-11）；主渠道合计行没有名单，照旧只是个数
       const 名单 = 统计(r).名单;
       const id = (r as { id?: string }).id;
-      if (!名单 || !id) return <span className="chan-num">{n}</span>;
+      if (!名单 || !id) return <span className="chan-num">{千分(n)}</span>;
       // 有效线索按线索验证的判定数（同看板），项目列表筛不出来：只给数
-      if (不点开键.includes(键)) return <span className="chan-num">{n}</span>;
+      if (不点开键.includes(键)) return <span className="chan-num">{千分(n)}</span>;
       // 选了时间段的商机、订单按到达时间数（同看板）：项目列表不按到达时间筛，点开看全部时间的，不出差额说明（对不上是口径不同，不是少了）
       if (有期 && 到达口径键.includes(键)) {
         const 阶 = 键 === "关联商机" ? "商机" : "订单";
-        return <Tooltip title={`这段时间到${阶}的 ${n} 个（同看板）；点开是这个渠道全部时间的${阶}，项目列表不按到达时间筛`}><Link href={数字链接(id, 键, 名单[键])} className="chan-num">{n}</Link></Tooltip>;
+        return <Tooltip title={`这段时间到${阶}的 ${n} 个（同看板）；点开是这个渠道全部时间的${阶}，项目列表不按到达时间筛`}><Link href={数字链接(id, 键, 名单[键])} className="chan-num">{千分(n)}</Link></Tooltip>;
       }
       // 差额说明放进悬停提示，两段各自能点（项目列表 / 公海页渠道名单）；全在公海的数字直接去公海页
-      const 链 = <Link href={数字链接(id, 键, 名单[键], 时段)} className="chan-num">{n}</Link>;
+      const 链 = <Link href={数字链接(id, 键, 名单[键], 时段)} className="chan-num">{千分(n)}</Link>;
       return 名单段(n, 名单[键])
         ? <Tooltip title={<RosterNote 总数={n} 名单={名单[键]} channelId={id} 键={键} 时段={时段} />}>{链}</Tooltip>
         : <Tooltip title={`在项目列表里看这 ${n} 条`}>{链}</Tooltip>;
@@ -685,7 +687,7 @@ export default function ChannelsView({
       title: <Tooltip title="主渠道自己的渠道属性，即获客方式；下面的子渠道没单独填时沿用"><span className="nowrap">渠道属性</span></Tooltip>, 列名: "渠道属性", key: "属性", dataIndex: "属性", width: 96, ellipsis: true,
       render: (v: string | null) => (v ? <Tag className="chan-attr" title={v}>{v}</Tag> : 无),
     },
-    { title: "子渠道数", key: "子渠道数", dataIndex: "子渠道数", width: 96, align: "right", sorter: (a, b2) => a.子渠道数 - b2.子渠道数, render: (v: number) => <span className="chan-num">{v}</span> },
+    { title: "子渠道数", key: "子渠道数", dataIndex: "子渠道数", width: 96, align: "right", sorter: (a, b2) => a.子渠道数 - b2.子渠道数, render: (v: number) => <span className="chan-num">{千分(v)}</span> },
     数列<主渠道汇总>("关联线索", `${线索说明}；这个主渠道下各子渠道加起来`),
     { ...数列<主渠道汇总>("有效线索", `${有效说明}；这个主渠道下各子渠道加起来`), 默认: false },
     数列<主渠道汇总>("关联商机", 商机说明),

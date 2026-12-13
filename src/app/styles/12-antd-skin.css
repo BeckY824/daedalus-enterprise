@@ -21,7 +21,7 @@
 /* 渠道页 KPI 格：多币种长数字不撑破格子 */
 .ch-kpi-cell { min-width: 0; overflow: hidden; }
 /* 新建 / 编辑渠道弹窗：输入框、下拉 10px（--r-card），双列紧凑，1440×900 不出内部滚动条 */
-:root:root .ch-form-modal :is(.ant-input, .ant-input-affix-wrapper, .ant-select .ant-select-selector, .ant-picker, .ant-input-number) { border-radius: var(--r-card); }
+:root:root .ch-form-modal :is(.ant-input, .ant-input-affix-wrapper, .ant-select, .ant-picker, .ant-input-number) { border-radius: var(--r-card); }
 .ch-form-modal .ant-form-item { margin-bottom: 10px; }
 .ch-form-modal .ant-form-item-extra { font-size: var(--fs-min); }
 
