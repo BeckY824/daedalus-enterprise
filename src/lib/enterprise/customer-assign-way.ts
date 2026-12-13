@@ -60,9 +60,14 @@ export async function 写公海捞取(db: 库, customerId: string): Promise<{ �
   const 叫法 = await 客户分配叫法(客户分配序号.公海捞取, db);
   if (!叫法) return undefined;
   const c = await db.customer.findUnique({ where: { id: customerId }, select: { assignWay: true, assignLock: true } });
-  if (!c || c.assignWay === 叫法) return undefined;
-  // 1213A-small4：同一条语句写锁定标记（已有标记的不盖）
+  if (!c) return undefined;
   const 要写标记 = c.assignLock == null || String(c.assignLock).trim() === "";
+  // 1213A-small9：现值已经是「公海捞取」（本来就是它，分配方式不动、不回原值）但没标记的，顺手补上标记；已有标记的不盖
+  if (c.assignWay === 叫法) {
+    if (要写标记) await db.customer.updateMany({ where: { id: customerId, assignWay: 叫法, OR: [{ assignLock: null }, { assignLock: "" }] }, data: { assignLock: 锁定标记(客户分配序号.公海捞取) } });
+    return undefined;
+  }
+  // 1213A-small4：同一条语句写锁定标记（已有标记的不盖）
   await db.customer.update({ where: { id: customerId }, data: { assignWay: 叫法, ...(要写标记 ? { assignLock: 锁定标记(客户分配序号.公海捞取) } : {}) } });
   return { 原: c.assignWay || null };
 }

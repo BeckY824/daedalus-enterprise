@@ -27,6 +27,7 @@ import { 规则 } from "@/lib/enterprise/rules";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { assignSalesOwner, patchCustomer } from "@/app/(app)/customers/actions";
 import { 改项目 } from "@/lib/project/db";
+import { 存本人接收, 不接收话 } from "@/lib/enterprise/receive-self";
 import fs from "node:fs";
 import path from "node:path";
 
@@ -152,6 +153,38 @@ describe("1213A-small4 审后修 1：条线总管理改项目只在「本线、�
     const 源 = fs.readFileSync(path.join(__dirname, "../src/lib/project/db.ts"), "utf8");
     expect(源).toContain("转让人们.includes(");
     expect(源).not.toContain("const 不加限定 = !!org && !!条线的线(org, me.id) ? 看全部");
+  });
+});
+
+describe("1213A-small9：改项目 的顺序与事务内再核", () => {
+  it("事务内再核：判权限之后、写库之前项目被别人换了负责人——整个不改，提示刷新（放开限定那条路）", async () => {
+    缝.插 = async () => { await raw.project.update({ where: { id: 项目号.同线 }, data: { ownerId: ID.外无关 } }); };
+    try {
+      const r = await 以条线总(() => 改项目(谁(ID.总, "ADMIN"), 项目号.同线, { ownerId: ID.接手 }));
+      expect(缝.插, "缝里的那一手执行过（执行后清空）").toBeNull();
+      expect(r.ok).toBe(false);
+      if (!r.ok) expect(r.error).toContain("刷新");
+      expect((await prisma.project.findUniqueOrThrow({ where: { id: 项目号.同线 } })).ownerId).toBe(ID.外无关);
+    } finally { 缝.插 = null; }
+  });
+
+  it("接手人的接收开关关着：能转的项目照旧报「不接收」；没资格转的（别线项目）先是「不在了」，不透出接手人的状态", async () => {
+    await 存本人接收(ID.接手, { 接收: false });
+    const 能转 = await 以条线总(() => 改项目(谁(ID.总, "ADMIN"), 项目号.同线, { ownerId: ID.接手 }));
+    expect(能转).toMatchObject({ ok: false, error: 不接收话("关了", ID.接手) });
+    const 不能转 = await 以条线总(() => 改项目(谁(ID.总, "ADMIN"), 项目号.外无关, { ownerId: ID.接手 }));
+    expect(不能转.ok).toBe(false);
+    if (!不能转.ok) expect(不能转.error).not.toContain("不接收");
+    expect((await prisma.project.findUniqueOrThrow({ where: { id: 项目号.外无关 } })).ownerId).toBe(ID.外无关);
+  });
+
+  it("源码顺序：接手人回收 / 冷却检查带 能转让项目 门槛；事务里跨线检查在「只能转让负责人」权限判断之后", () => {
+    const 源 = fs.readFileSync(path.join(__dirname, "../src/lib/project/db.ts"), "utf8");
+    expect(源).toContain("现负责人 !== patch.ownerId && 能转让项目(me, 预读!, org)");
+    const 权限 = 源.indexOf("只能转让负责人，项目内容只有负责人能改");
+    const 跨线 = 源.indexOf("const 跨线 = await 项目跨线问题(好.ownerId, [p.id], tx, org");
+    expect(权限).toBeGreaterThan(0);
+    expect(跨线).toBeGreaterThan(权限);
   });
 });
 

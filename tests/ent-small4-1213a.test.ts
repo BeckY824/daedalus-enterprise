@@ -47,3 +47,21 @@ describe("件6 导入遇到分配方式已锁定：说明写进「没写进去�
     expect(ap).toContain("锁定类(现, await 锁定名们(tx))"); // 1213A-assignstock M2：判定改认 锁定类 + 锁定名表（设置里改名后仍认）
   });
 });
+
+describe("1213A-small9 件2 导入明细：合并的锁定那条固定放最前", () => {
+  it("展示前按「是不是锁定合并条」排前，再截前 50 条", () => {
+    const 源 = 读("src/app/(app)/settings/enterprise-import-actions.ts");
+    const 排 = 源.indexOf(".sort((a, c) => Number(c.原因.startsWith(导入分配方式已锁话)) - Number(a.原因.startsWith(导入分配方式已锁话)))");
+    const 截 = 源.indexOf(".slice(0, 50)");
+    expect(排).toBeGreaterThan(0);
+    expect(截).toBeGreaterThan(排);
+  });
+  it("排序规则本身：锁定条在后面也排到最前，其余保持原顺序", () => {
+    const 锁 = "分配方式已锁定，没有改";
+    const 们 = [...Array.from({ length: 60 }, (_, i) => ({ 原因: `别的${i}` })), { 原因: `${锁}：共 3 位` }];
+    const 排 = [...们].sort((a, c) => Number(c.原因.startsWith(锁)) - Number(a.原因.startsWith(锁))).slice(0, 50);
+    expect(排[0].原因.startsWith(锁)).toBe(true);
+    expect(排[1].原因).toBe("别的0");
+    expect(排).toHaveLength(50);
+  });
+});
