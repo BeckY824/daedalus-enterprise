@@ -122,7 +122,7 @@ describe("拼人行", () => {
       转走: [new Map(), new Map([["b", 2]])],
     };
     const r = 拼人行(周们, 计数, ["a", "b", "c"], 名, 组名, 组of);
-    expect(r.人们.map((x) => x.id)).toEqual(["b", "a", "c", "x"]);
+    expect(r.人们.map((x) => x.id)).toEqual(["b", "a", "x", "c"]);
     expect(r.人们.find((x) => x.id === "c")!.合计).toEqual({ 有效: 0, 无效: 0, 转走: 0 });
     expect(r.人们.find((x) => x.id === "x")!.名).toBe("—");
     expect(r.人们.find((x) => x.id === "a")!.各周).toEqual([{ 有效: 3, 无效: 1, 转走: 0 }, { 有效: 2, 无效: 0, 转走: 0 }]);

@@ -201,25 +201,24 @@ describe("钻取：点某人的数看那些沟通", () => {
   });
 });
 
-describe("句数不随人数涨", () => {
-  const 数句 = async (n: number) => {
-    const g1 = vi.spyOn(prisma.followUp, "groupBy");
-    const g2 = vi.spyOn(prisma.projectNodeLog, "groupBy");
-    const fm = vi.spyOn(prisma.followUp, "findMany");
-    const org = await 读组织();
-    await 有效沟通of(n ? 全.slice(0, n) : undefined, { 周数: 8, org, now: 现在 });
-    const 出 = { 沟通: g1.mock.calls.length, 转走: g2.mock.calls.length, 逐行: fm.mock.calls.length };
-    vi.restoreAllMocks();
-    return 出;
-  };
-  it("2 个人和 8 个人、不限人：沟通按人分组 16 句（8 周 × 有效 / 无效）、转走 8 句，一行都不拉回", async () => {
+describe("句数不随人数涨（按代码结构钉；Prisma 客户端带扩展，spy 截不到 groupBy）", () => {
+  it("有效沟通of 只用按人分组的聚合：每周一句有效、一句无效、一句超时转走，人再多只多分段、不逐人查、不拉行回内存", async () => {
+    const fs = await import("node:fs");
+    const 源 = fs.readFileSync("src/lib/project/eff-talk-db.ts", "utf8");
+    const 主 = 源.slice(源.indexOf("export async function 有效沟通of"), 源.indexOf("export type 钻取行"));
+    expect(主).not.toMatch(/followUp\.(findMany|findFirst|count)\(/);
+    expect(主.match(/groupBy\(/g)).toHaveLength(2); // 沟通一处、转走一处，都在 周们.map 里按周各发一次
+    expect(主).toMatch(/Promise\.all\(周们\.map/);
+    expect(主).not.toMatch(/范围\.map|要摆\.map\(async|for \(const [^)]* of (范围|要摆)\)/); // 不按人循环查库
+  });
+  it("2 个人和全部人，结果结构一样、不抛", async () => {
     for (const id of 全) await 记(id, 周们[7], 10);
-    const a = await 数句(2);
-    const b = await 数句(8);
-    const c = await 数句(0);
-    expect(a).toEqual({ 沟通: 16, 转走: 8, 逐行: 0 });
-    expect(b).toEqual(a);
-    expect(c).toEqual(a);
+    const org = await 读组织();
+    const a = await 有效沟通of(全.slice(0, 2), { 周数: 8, org, now: 现在 });
+    const c = await 有效沟通of(undefined, { 周数: 8, org, now: 现在 });
+    expect(a.周们).toHaveLength(8);
+    expect(c.周们).toHaveLength(8);
+    expect(c.合计.有效).toBe(全.length);
   });
 });
 
