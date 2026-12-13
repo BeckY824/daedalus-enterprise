@@ -39,6 +39,8 @@ const 设规则 = async (冷项目: typeof 档, 起算前: number) => {
 const 当天汇总 = (u: string, n: number) => prisma.entNotice.findMany({ where: { userId: u, dedupeKey: `tri-daily:${beijingDay(过(n))}` } });
 const 冷行 = async (u: string, n: number) => (await 当天汇总(u, n)).map((x) => x.body).join("\n").split("\n").filter((l) => l.includes("冷项目"));
 /** 审计行的 at 是库默认时刻（不跟测试钟），把三选一的审计行挪到注入时钟那一天 */
+/** 动作读卡要客户钟是活跃（夜扫还没跑过时先造一行） */
+const 造活跃钟 = () => prisma.entCustomerClock.upsert({ where: { customerId: 客户 }, create: { customerId: 客户, state: "活跃", enteredDay: beijingDay(过(-1)) }, update: {} });
 const 审计落到 = (n: number) => prisma.auditLog.updateMany({ where: { summary: { startsWith: "冷项目三选一：" } }, data: { at: 过(n) } });
 async function 跑(n: number, 隔 = 400) {
   await setSetting("entTriNoticeDay", beijingDay(过(n - 隔)));
@@ -146,6 +148,7 @@ describe("三选一汇总行：3 次用满抄条线总管理", () => {
 describe("三选一汇总行：选择结果只给直属上级", () => {
   it("负责人选了继续跟：第二天直属上级收一行结果，负责人自己、总管理不收", async () => {
     vi.setSystemTime(过(档.三选一));
+    await 造活跃钟();
     expect((await 冷项目继续跟(await 用(人.乙), 项目, 过(档.三选一))).ok).toBe(true);
     await 审计落到(档.三选一);
     await 跑(档.三选一 + 1, 1);
@@ -157,6 +160,7 @@ describe("三选一汇总行：选择结果只给直属上级", () => {
 
   it("同一条结果只报一次：再往后一天不重复", async () => {
     vi.setSystemTime(过(档.三选一));
+    await 造活跃钟();
     await 冷项目继续跟(await 用(人.乙), 项目, 过(档.三选一));
     await 审计落到(档.三选一);
     await 跑(档.三选一 + 1, 1);
@@ -166,6 +170,7 @@ describe("三选一汇总行：选择结果只给直属上级", () => {
 
   it("开关关着：不加结果行", async () => {
     vi.setSystemTime(过(档.三选一));
+    await 造活跃钟();
     await 冷项目继续跟(await 用(人.乙), 项目, 过(档.三选一));
     await 审计落到(档.三选一);
     开(false);
