@@ -10,6 +10,7 @@ import { prisma } from "@/lib/prisma";
 import { 新功能开着 } from "@/lib/capability";
 import { 首页卡的人 } from "@/lib/project/home-cards-db";
 import { 露客户条件 } from "@/lib/project/list";
+import { 分段查 } from "@/lib/sql-chunk";
 import { 生效组织规则 } from "@/lib/project/org-rules-store";
 import { 读组织 } from "./org";
 import { 条线范围of } from "./line-viewer";
