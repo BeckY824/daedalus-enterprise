@@ -112,6 +112,8 @@ export default function DedupeKey({ 宽, 藏键 = false, 开: 开ref }: {
                   <div className="home-dedupe-act">
                     {结果.原负责人是我
                       ? <span className="muted">{自己退回公海提示}</span>
+                      : 结果.不能领
+                      ? <span className="muted" data-testid="claim-ask-others">{查重提示.请找领取}</span>
                       : (() => {
                           const 去 = 公海查重链接(结果.撞);
                           return (

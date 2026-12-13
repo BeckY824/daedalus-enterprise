@@ -553,7 +553,7 @@ export default function ProjectsView({
       // P-转-07：同批量，客户名下有同事的项目先列出来
       if (!(await 问一起转(() => 分配带走的项目([r.id])))) return;
       // 原负责人 = 这一行看到的负责人（乐观锁）：别人先分走了回「已被分配」，不覆盖
-      const res = await 自动分配线索(r.id, { 项目: true, 原负责人: r.ownerId });
+      const res = await 自动分配线索(r.id, { 项目: true, 原负责人: r.ownerId, ...(r.待分配 ? { 原待分配: true } : {}) });
       // 挑不到人 / 暂不分配：不是出错，留在新线索等手动指派——原因写在这一行
       if (!res.ok) return void 记果({ [r.id]: { ok: false, error: res.error } });
       记果({ [r.id]: { ok: true, 接手人: res.接手人, 为什么: res.为什么 } });
@@ -603,7 +603,7 @@ export default function ProjectsView({
     // P11：阶段、进程分两列；新线索页全是线索阶段，不摆阶段列
     ...(新线索 ? [] : [{ title: "阶段", key: "phase", width: 72, ...收起, render: (_: unknown, r: 项目行) => 阶段与进程(r, 字典).阶段 }]),
     { title: "进程", key: "node", width: 130, render: (_, r) => <>{节点文字(r, 字典)}{!企业版 && r.即将回收 && <> <将收标 日={r.即将回收} /></>}</> },
-    ...(企业版 ? [{ title: "下一步时间", key: "nextStepAt", width: 100, render: (_: unknown, r: 项目行) => {
+    ...(企业版 ? [{ title: "下一步时间", key: "nextStepAt", width: 168, render: (_: unknown, r: 项目行) => {
       if (r.能改下一步 && 存下一步) return <下一步时刻 projectId={r.id} 墙钟={r.下一步墙钟 ?? null} 能改 存={存下一步} />;
       // 没墙钟的老夹具仍只出月日；有墙钟才换成「逾期 / 今天 / 明天」那种说法，悬停看完整时刻
       if (r.下一步墙钟) return <span className="fulltext" title={fmtDateTime(r.下一步墙钟)}>{截止说法(r.下一步墙钟)}</span>;
@@ -644,7 +644,10 @@ export default function ProjectsView({
       // 谁看得见、点了做什么都不变
       render: (_: unknown, r: 项目行) => (分配果们[r.id] ? <分配果标 果={分配果们[r.id]} /> : r.result ? null : r.客户在公海 ? (能分公海客户项目 ? (
         <Button aria-label={`分配 ${r.name}`} {...行钮} onClick={() => set分配中(r)}>分配</Button>
-      ) : null) : r.pooled && !能分公海客户项目 ? null : (
+      ) : null) : r.pooled && !能分公海客户项目 ? null : 新线索 && r.已分给销售 ? (r.能转让 ? null : (
+        // 已分给销售的行（新线索页）：能转让项目的人去详情转让，收掉按钮；转不了的（市场管理、不是直属上级的销售管理）保留单条指定，叫「改派」，不摆自动分配（服务端一直允许单条改派）
+        <Button aria-label={`改派 ${r.name}`} {...行钮} onClick={() => set分配中(r)}>改派</Button>
+      )) : (
         <Space size={2}>
           <Button aria-label={`分配 ${r.name}`} {...行钮} onClick={() => set分配中(r)}>分配</Button>
           <Button aria-label={`自动分配 ${r.name}`} {...行钮} onClick={() => void 自动分(r)}>自动分配</Button>
@@ -1075,7 +1078,7 @@ export default function ProjectsView({
       {新项目.弹框}
       {/* 批量自动分配的事前后果框（hook 里画的，摆在这里才看得见） */}
       {批量自动分.框}
-      {可分 && <AssignLeadModal lead={分配中 && { id: 分配中.id, name: 分配中.name, ownerId: 分配中.ownerId, 项目: true }} 关={() => set分配中(null)} 不看配额={项目页分}
+      {可分 && <AssignLeadModal lead={分配中 && { id: 分配中.id, name: 分配中.name, ownerId: 分配中.ownerId, 项目: true, 待分配: 分配中.待分配 }} 关={() => set分配中(null)} 不看配额={项目页分}
         分好了={(名) => { if (分配中) 记果({ [分配中.id]: { ok: true, 接手人: 名 } }); }} />}
     </div>
   );

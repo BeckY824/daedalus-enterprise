@@ -31,6 +31,7 @@ import { getBusiness } from "@/lib/business";
 import { 读的我 } from "@/lib/team-scope";
 import { 验号码, 号码类型叫法 } from "@/lib/enterprise/contact-format";
 import { 撞的都点过否 } from "@/lib/enterprise/repeat-inquiry-v1";
+import { 公海话按角色 } from "@/lib/enterprise/pool-say";
 import { 验联系人号码, 企业号码查重, 全公司查号, 撞号结论, 记号码, 联系人号码撞了, 库类型到号码类型, 一行号全公司查, type 联系人的号, type 验好的号 } from "@/lib/enterprise/contact-dedupe";
 import { 入口建档向导 } from "@/lib/enterprise/dupe-ledger";
 import { 验联系人号码们, 号码种类表, 种类叫法, type 验好的行 } from "@/lib/enterprise/customer-v2-db";
@@ -389,7 +390,7 @@ export async function 建档向导(输入: 建档向导输入) {
     } catch (e) {
       if (e instanceof 整批超上限) return { ok: false as const, error: e.话 };
       if (!(e instanceof 联系人号码撞了)) throw e;
-      return { ok: false as const, error: `${e.格}：${(await 撞号结论(prisma, e.ids, me.id, await 读的我(defaultClient), e.号值)).提示}` };
+      return { ok: false as const, error: `${e.格}：${await 公海话按角色((await 撞号结论(prisma, e.ids, me.id, await 读的我(defaultClient), e.号值)).提示, me, { 类型: "手机号", 值: e.号值 ?? "" })}` };
     }
     if (!r.ok) return r;
     await recordAudit({
@@ -494,7 +495,7 @@ async function 别的号撞了(行们: readonly 验好的行[], 我: string): Pr
   for (const 行 of 行们) {
     const ids = await 一行号全公司查(prisma, 行);
     const 论 = ids.length && !(await 撞的都点过否(prisma, 我, ids, 行.value)) ? await 撞号结论(prisma, ids, 我, await 读的我(defaultClient), 行.value) : null;
-    if (论 && 论.状态 !== "首次录入") return `联系人${种类叫法(表, 行.kind)}：${论.提示}`;
+    if (论 && 论.状态 !== "首次录入") return `联系人${种类叫法(表, 行.kind)}：${await 公海话按角色(论.提示, { id: 我 }, { 类型: 行.kind, 值: 行.value, 键: 行.numberKey })}`;
   }
   return null;
 }
@@ -577,7 +578,7 @@ async function 只建客户写(me: Awaited<ReturnType<typeof requireUser>>, 输�
     r = await saveCustomer({ ...客户, ...(项分配 !== undefined ? { 项目分配: 项分配 } : {}), id: undefined, updatedAt: null, base: null }, 接着, 入口建档向导);
   } catch (e) {
     if (!(e instanceof 联系人号码撞了)) throw e;
-    return { ok: false as const, error: `${e.格}：${(await 撞号结论(prisma, e.ids, me.id, await 读的我(defaultClient), e.号值)).提示}` };
+    return { ok: false as const, error: `${e.格}：${await 公海话按角色((await 撞号结论(prisma, e.ids, me.id, await 读的我(defaultClient), e.号值)).提示, me, { 类型: "手机号", 值: e.号值 ?? "" })}` };
   }
   if (!r.ok) return r;
   await recordAudit({

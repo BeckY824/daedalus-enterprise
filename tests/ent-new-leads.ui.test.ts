@@ -61,14 +61,14 @@ beforeAll(async () => {
     window.__再看={ok:true,行:Array.from({length:5},(_,i)=>row(120+i,'潜客培育')),总:25};
     // o.工具位：照客户页那样在上面给一条筛选行、右端留一格（customers/board-slot.ts），看板的按钮和提示画进去
     window.__画=(阶段,能分,企,o={})=>{if(o.工具位&&!document.getElementById('slot'))document.getElementById('root').insertAdjacentHTML('beforebegin',"<div class='list-bar'><span class='list-bar-gap'></span><div class='list-bar-end' id='slot'></div></div>");return (window.__root||=createRoot(document.getElementById('root'))).render(<App><BusinessProvider value={{...DEFAULT_BUSINESS,projectMode:true}}><看板工具位.Provider value={o.工具位?document.getElementById('slot'):undefined}>
-      <Projects 行={o.同批?五列.map(c=>c.行[0]):o.每列?[]:o.公海?[{...row(4,'线索推进'),pooled:true,客户在公海:true},{...row(5,'线索推进'),pooled:true}]:o.只看?行.map((r,i)=>i===0?{...r,只看进度:true,...(o.只看重复?{重复咨询:true}:{})}:r):行} 列={o.每列?造每列列(o.数):o.看板?五列:[]} 每列={o.每列?{}:undefined} 要的页={o.要的页} 总数={(o.公海?2:行.length)} 页={1} 每页={20} users={o.单人?[{id:'u0',name:'王0',email:'a'}]:[{id:'u0',name:'王0',email:'a'},{id:'u1',name:'王1',email:'b'}]} filters={{keyword:'',ownerId:'',pool:'',phase:o.phase||''}} 阶段={阶段?'线索':undefined} 线索分配开着={!!能分} 能自动分配={!!能分} 能分公海客户项目={!!o.管公海} 企业版={!!企} 客户页={!!o.客户页} 待交接={o.客户页?2:null} 换回客户列表={!!o.换回} 能新建客户={!!o.能新建客户} 能新建={o.能新建!==false} 标题={o.换回?'客户':undefined}/>
+      <Projects 行={o.同批?五列.map(c=>c.行[0]):o.每列?[]:o.公海?[{...row(4,'线索推进'),pooled:true,客户在公海:true},{...row(5,'线索推进'),pooled:true}]:o.已分?行.map((r,i)=>i===0?{...r,已分给销售:true,...(o.能转?{能转让:true}:{})}:r):o.下一步?行.map((r,i)=>({...r,能改下一步:i!==0,下一步墙钟:[(+r.updatedAt.slice(0,4)+70)+'-12-31 08:30',(+r.updatedAt.slice(0,4)-30)+'-01-01 09:30',(+r.updatedAt.slice(0,4)+70)+'-06-01 08:30'][i]})):o.只看?行.map((r,i)=>i===0?{...r,只看进度:true,...(o.只看重复?{重复咨询:true}:{})}:r):行} 列={o.每列?造每列列(o.数):o.看板?五列:[]} 每列={o.每列?{}:undefined} 要的页={o.要的页} 总数={(o.公海?2:行.length)} 页={1} 每页={20} users={o.单人?[{id:'u0',name:'王0',email:'a'}]:[{id:'u0',name:'王0',email:'a'},{id:'u1',name:'王1',email:'b'}]} filters={{keyword:'',ownerId:'',pool:'',phase:o.phase||''}} 阶段={阶段?'线索':undefined} 线索分配开着={!!能分} 能自动分配={!!能分} 能分公海客户项目={!!o.管公海} 企业版={!!企} 存下一步={async()=>({ok:true})} 要下一步={!!o.下一步} 客户页={!!o.客户页} 待交接={o.客户页?2:null} 换回客户列表={!!o.换回} 能新建客户={!!o.能新建客户} 能新建={o.能新建!==false} 标题={o.换回?'客户':undefined}/>
     </看板工具位.Provider></BusinessProvider></App>);};
   `, loader: "tsx", resolveDir: process.cwd() }, bundle: true, write: false, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, define: { "process.env.NODE_ENV": '"production"' }, plugins: [plugin], logLevel: "silent" });
   bundle = r.outputFiles[0].text; browser = await chromium.launch();
 }, 120_000);
 afterAll(async () => { await browser?.close(); });
 
-type 选项 = { 只看?: boolean; 只看重复?: boolean; phase?: string; 看板?: boolean; 同批?: boolean; 每列?: boolean; 数?: number; 单人?: boolean; 要的页?: string; 样式?: boolean; 公海?: boolean; 管公海?: boolean; 客户页?: boolean; 查询?: string; 换回?: boolean; 能新建客户?: boolean; 能新建?: boolean; 工具位?: boolean };
+type 选项 = { 已分?: boolean; 能转?: boolean; 下一步?: boolean; 只看?: boolean; 只看重复?: boolean; phase?: string; 看板?: boolean; 同批?: boolean; 每列?: boolean; 数?: number; 单人?: boolean; 要的页?: string; 样式?: boolean; 公海?: boolean; 管公海?: boolean; 客户页?: boolean; 查询?: string; 换回?: boolean; 能新建客户?: boolean; 能新建?: boolean; 工具位?: boolean };
 async function 打开(新线索: boolean, width = 1280, 能分 = false, 企 = false, o: 选项 = {}): Promise<{ page: Page; errors: string[] }> {
   const page = await browser.newPage({ viewport: { width, height: 800 } }); page.setDefaultTimeout(5000);
   const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
@@ -186,6 +186,64 @@ it("能分配的人：每条没结局的新线索有「分配」「自动分配�
   expect(await 不能.page.getByRole("button", { name: `分配 ${长}1`, exact: true }).count()).toBe(0);
   await 不能.page.close();
 });
+
+it("已经分给销售的行：看的人能转让就不再摆「分配」「自动分配」；没分的行照旧（1214A）", async () => {
+  const { page, errors } = await 打开(true, 1280, true, false, { 已分: true, 能转: true });
+  const 长 = "某某超长名字的智能制造装备与工业自动化系统集成有限公司华东区域采购项目第二期";
+  expect(await page.getByRole("button", { name: `分配 ${长}1`, exact: true }).count()).toBe(0);
+  expect(await page.getByRole("button", { name: `自动分配 ${长}1` }).count()).toBe(0);
+  expect(await page.getByRole("button", { name: `改派 ${长}1` }).count()).toBe(0);
+  expect(await page.getByRole("button", { name: `分配 ${长}2`, exact: true }).count()).toBe(1);
+  expect(await page.getByRole("button", { name: `自动分配 ${长}2` }).count()).toBe(1);
+  expect(errors).toEqual([]); await page.close();
+});
+
+it("已经分给销售的行：看的人转不了（市场管理、不是直属上级的销售管理）留单条「改派」，不摆「分配」「自动分配」；点开还是指定接手人的弹窗（1214A p1 必改 2）", async () => {
+  const { page, errors } = await 打开(true, 1280, true, false, { 已分: true });
+  const 长 = "某某超长名字的智能制造装备与工业自动化系统集成有限公司华东区域采购项目第二期";
+  expect(await page.getByRole("button", { name: `分配 ${长}1`, exact: true }).count()).toBe(0);
+  expect(await page.getByRole("button", { name: `自动分配 ${长}1` }).count()).toBe(0);
+  const 改派 = page.getByRole("button", { name: `改派 ${长}1`, exact: true });
+  expect(await 改派.count()).toBe(1);
+  expect((await 改派.innerText()).replace(/\s/g, "")).toBe("改派");
+  // 没分的行照旧：分配 + 自动分配，没有改派
+  expect(await page.getByRole("button", { name: `分配 ${长}2`, exact: true }).count()).toBe(1);
+  expect(await page.getByRole("button", { name: `自动分配 ${长}2` }).count()).toBe(1);
+  expect(await page.getByRole("button", { name: `改派 ${长}2` }).count()).toBe(0);
+  await 改派.click();
+  await page.getByRole("dialog").first().waitFor();
+  expect(errors).toEqual([]); await page.close();
+});
+
+it("项目页筛到线索阶段：这个标不生效，已分给销售的行照旧摆「分配」「自动分配」，没有「改派」（1214A p1 必改 2）", async () => {
+  const { page, errors } = await 打开(false, 1280, true, true, { 已分: true, phase: "线索" });
+  const 长 = "某某超长名字的智能制造装备与工业自动化系统集成有限公司华东区域采购项目第二期";
+  if (!(await page.getByRole("button", { name: `分配 ${长}1`, exact: true }).count())) await page.getByText("列表", { exact: true }).click();
+  await page.getByRole("button", { name: `分配 ${长}1`, exact: true }).waitFor();
+  expect(await page.getByRole("button", { name: `自动分配 ${长}1` }).count()).toBe(1);
+  expect(await page.getByRole("button", { name: `改派 ${长}1` }).count()).toBe(0);
+  expect(errors).toEqual([]); await page.close();
+});
+
+// 「下一步时间」列不裁字（1214A）：能改（按钮）与不能改（纯文字）两种、最长的两种说法（远期带年、逾期天数最多位），1280 / 1440 / 手机宽各量一次；
+// 日期都按今年往后 70 年 / 往前 30 年算（不写死日历日期），期望只看「文字没被裁」不看具体天数
+for (const 宽 of [1280, 1366, 1440, 390]) {
+  it(`下一步时间列不裁字：宽 ${宽}`, async () => {
+    const { page, errors } = await 打开(true, 宽, true, true, { 下一步: true, 样式: true });
+    await page.waitForFunction(() => document.querySelectorAll(".nst-text").length > 0);
+    const 被裁 = await page.evaluate(() => [...document.querySelectorAll<HTMLElement>(".nst-text, td .fulltext")].filter((e) => /年|逾期/.test(e.innerText)).map((e) => ({ 字: e.innerText, 滚: e.scrollWidth, 宽: e.clientWidth })).filter((x) => x.滚 > x.宽));
+    expect(被裁).toEqual([]);
+    const 量到 = await page.evaluate(() => [...document.querySelectorAll<HTMLElement>(".nst-text, td .fulltext")].filter((e) => /年|逾期/.test(e.innerText)).length);
+    expect(量到).toBeGreaterThan(0);
+    // 列从 176 收回 150（1214A p1）：1280 / 1366 表内不比改前多横滚。表内横滚量 = 表格滚动容器 scrollWidth - clientWidth；
+    // 列窄了只会少不会多，所以这里直接钉死「不超过 0」，超了说明别的列把表撑宽了，与这一列无关也要先看
+    if (宽 === 1280 || 宽 === 1366) {
+      const 横滚量 = await page.evaluate(() => Math.max(0, ...[...document.querySelectorAll<HTMLElement>(".ant-table-content, .ant-table-body")].map((e) => e.scrollWidth - e.clientWidth)));
+      expect(横滚量, `宽 ${宽} 表内横滚量`).toBe(0);
+    }
+    expect(errors).toEqual([]); await page.close();
+  });
+}
 
 it("企业版项目首页：「新增项目」一个按钮（没有旁边的下拉、没有「去公海看」），点开先选新客户 / 老客户，都在弹窗里接着建", async () => {
   for (const w of [1024, 1280, 1366]) {
