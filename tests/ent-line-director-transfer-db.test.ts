@@ -21,6 +21,8 @@ import { 规则 } from "@/lib/enterprise/rules";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { assignSalesOwner, patchCustomer } from "@/app/(app)/customers/actions";
 import { 改项目 } from "@/lib/project/db";
+import fs from "node:fs";
+import path from "node:path";
 
 const ID = { 总: "ld-dir", 下属: "ld-sub", 同线: "ld-peer", 接手: "ld-recv", 外虚: "ld-outv", 外无关: "ld-outn" } as const;
 const 客户号 = { 下属: "ld-c-sub", 同线: "ld-c-peer", 外虚: "ld-c-outv", 外无关: "ld-c-outn" } as const;
@@ -101,5 +103,67 @@ describe("条线总管理转本线、非下属的客户 / 项目", () => {
     const 别线 = await 以条线总(() => patchCustomer(客户号.外虚, "salesOwnerId", ID.接手));
     expect(别线.ok).toBe(false);
     if (!别线.ok) expect(别线.error).not.toContain("请用「转让」");
+  });
+});
+
+describe("1213A-small4 审后修 1：条线总管理改项目只在「本线、非公海、真换人」时放开限定，公海回避不被一并放掉", () => {
+  /** 条线总管理自己放回公海的项目：负责人清空、进公海时刻 = 现在，历史负责人记他自己（回避期内） */
+  const 放回公海的 = async (id: string) => {
+    await prisma.project.create({ data: { id, name: "放回的项目", customerId: 客户号.同线, ownerId: "", creatorId: ID.同线, phase: "需求确认", bizLine: "内贸", pooledAt: new Date(), poolPrevOwnerId: ID.总 } });
+  };
+  const 现负责人 = async (p: string) => (await prisma.project.findUniqueOrThrow({ where: { id: p } })).ownerId;
+
+  it("自己放回公海的项目，改项目转给自己 / 转给本线同事：都被拦、没写库", async () => {
+    await 放回公海的("ld-p-pool");
+    for (const 给 of [ID.总, ID.同线, ID.接手]) {
+      const r = await 以条线总(() => 改项目(谁(ID.总, "ADMIN"), "ld-p-pool", { ownerId: 给 }));
+      expect(r.ok, `转给 ${给}`).toBe(false);
+    }
+    const p = await prisma.project.findUniqueOrThrow({ where: { id: "ld-p-pool" } });
+    expect(p.ownerId).toBe("");
+    expect(p.pooledAt).not.toBeNull();
+  });
+
+  it("只改别的字段（不换负责人）：不放开，本线非下属的项目照旧改不了", async () => {
+    const r = await 以条线总(() => 改项目(谁(ID.总, "ADMIN"), 项目号.同线, { name: "想改的名" }));
+    expect(r.ok).toBe(false);
+    expect((await prisma.project.findUniqueOrThrow({ where: { id: 项目号.同线 } })).name).toBe("线项目同线");
+    const 带名 = await 以条线总(() => 改项目(谁(ID.总, "ADMIN"), 项目号.同线, { name: "想改的名", ownerId: ID.接手 }));
+    expect(带名.ok).toBe(false);
+    expect(await 现负责人(项目号.同线)).toBe(ID.同线);
+  });
+
+  it("负责人没变（传的就是现负责人）：不算真换人，不放开", async () => {
+    const r = await 以条线总(() => 改项目(谁(ID.总, "ADMIN"), 项目号.同线, { ownerId: ID.同线, name: "想改的名" }));
+    expect(r.ok).toBe(false);
+    expect((await prisma.project.findUniqueOrThrow({ where: { id: 项目号.同线 } })).name).toBe("线项目同线");
+  });
+
+  it("放开的条件写在 改项目 里：先看全部读一眼，真换人、不在公海、现负责人在转让人们里、能转让项目 四条同时满足才放开，事务里再核一次没被动过", () => {
+    const 源 = fs.readFileSync(path.join(__dirname, "../src/lib/project/db.ts"), "utf8");
+    expect(源).toContain("转让人们.includes(");
+    expect(源).not.toContain("const 不加限定 = !!org && !!条线的线(org, me.id) ? 看全部");
+  });
+});
+
+describe("1213A-small4 审后修 2：接待分配写在事务里再核一次负责人没变；混批只放开本线非下属那几位", () => {
+  it("判权限之后、写库之前客户被别人转走：整批拒，提示刷新重来，谁都没动", async () => {
+    const 原 = prisma.customer.count.bind(prisma.customer);
+    const 偷转 = vi.spyOn(prisma.customer, "count").mockImplementationOnce(((a: Parameters<typeof prisma.customer.count>[0]) =>
+      prisma.customer.update({ where: { id: 客户号.同线 }, data: { salesOwnerId: ID.外无关 } }).then(() => 原(a))) as never);
+    try {
+      const r = await 以条线总(() => assignSalesOwner([客户号.下属, 客户号.同线], ID.接手, null, undefined, { 说明: "测试原因" }));
+      expect(偷转).toHaveBeenCalled();
+      expect(r.ok).toBe(false);
+      if (!r.ok) expect(r.error).toContain("刷新");
+      expect(await 负责人of(客户号.下属)).toBe(ID.下属);
+      expect(await 负责人of(客户号.同线)).toBe(ID.外无关);
+    } finally { 偷转.mockRestore(); }
+  });
+
+  it("写库那段不再整个套看全部：只有放行的那几位走看全部", () => {
+    const 源 = fs.readFileSync(path.join(__dirname, "../src/app/(app)/customers/actions.ts"), "utf8");
+    expect(源).not.toContain("await 看全部(() => 接待分配写(");
+    expect(源).toContain("没被别人转走");
   });
 });

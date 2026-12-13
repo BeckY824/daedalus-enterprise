@@ -24,7 +24,7 @@ import { 恢复 } from "@/lib/enterprise/soft-delete";
 import { 项目换客户, 撤销换客户 } from "@/lib/enterprise/project-move-customer";
 import { 执行项目合并, 撤回项目合并 } from "@/lib/enterprise/project-merge";
 import { 试跑 } from "@/lib/enterprise-import/report";
-import { 写一批 as 只写一批, 定这批业务线, 分配方式被锁 } from "@/lib/enterprise-import/apply";
+import { 写一批 as 只写一批, 定这批业务线, 分配方式被锁, 记没写的格 } from "@/lib/enterprise-import/apply";
 import { 撤回一批, 恢复一批 } from "@/lib/enterprise-import/revert";
 import { 导入分配方式已锁话 } from "@/lib/enterprise/assign-lock";
 import { 收集后重算, 项目变了, 还原客户分配, 编码还原 } from "@/lib/enterprise/assign-write";
@@ -228,9 +228,31 @@ describe("导入", () => {
     expect(await 按名("说明客户乙")).toBe("个人自持");
     expect(await 按名("说明客户丙")).toBe("暂不分配");
     const 明细 = JSON.parse((await raw.entImportBatch.findUniqueOrThrow({ where: { id: 批 }, select: { note: true } })).note ?? "[]") as { 外部ID: string; 原因: string }[];
-    expect(明细.filter((x) => x.原因 === 导入分配方式已锁话).map((x) => x.外部ID).sort()).toEqual(["C1", "C2"]);
+    // 审后修 3：锁定的几位合成一条（写明多少位 + 前若干个编号），不再一位一条
+    const 锁条 = 明细.filter((x) => x.原因.startsWith(导入分配方式已锁话));
+    expect(锁条).toHaveLength(1);
+    expect(锁条[0].原因).toContain("共 2 位");
+    expect(锁条[0].原因).toContain("C1");
+    expect(锁条[0].原因).toContain("C2");
+    expect(锁条[0].原因).not.toContain("C3");
     expect(导入分配方式已锁话).toBe("分配方式已锁定，没有改");
   });
+
+  it("审后修 3：锁定合并条只占一条、不占 200 条明细名额；位数照实累加，编号只留前 10 个", async () => {
+    const 头 = ["记录ID", "客户名称", "手机号码", "客户负责人"];
+    const 批 = await 导([表("客户.xlsx", "customer", 头, [["C1", "合并客户甲", "13800000081", "张伟"]])]);
+    await raw.$transaction(async (tx) => {
+      for (let i = 0; i < 250; i++) await 记没写的格(tx, 批, { 实体: "customer", 外部ID: `X${i}` }, 导入分配方式已锁话);
+      for (let i = 0; i < 205; i++) await 记没写的格(tx, 批, { 实体: "customer", 外部ID: `Y${i}` }, "别的原因");
+    }, { timeout: 60_000 });
+    const 明细 = JSON.parse((await raw.entImportBatch.findUniqueOrThrow({ where: { id: 批 }, select: { note: true } })).note ?? "[]") as { 外部ID: string; 原因: string }[];
+    const 锁条 = 明细.filter((x) => x.原因.startsWith(导入分配方式已锁话));
+    expect(锁条).toHaveLength(1);
+    expect(锁条[0].原因).toContain("共 250 位");
+    expect(锁条[0].原因).toContain("X9");
+    expect(锁条[0].原因).not.toContain("X10");
+    expect(明细.filter((x) => x.原因 === "别的原因")).toHaveLength(200);
+  }, 90_000);
 
   it("M2 改名：「公海捞取」在设置里改成展会项目后，现名的客户再导入不盖、撤回也不盖回旧值", async () => {
     await raw.entDictItem.upsert({ where: { id: "dict-assign-2" }, create: { id: "dict-assign-2", kind: "assign", name: "展会项目", sort: 2, active: true }, update: { name: "展会项目" } });

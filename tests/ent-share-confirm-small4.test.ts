@@ -106,6 +106,19 @@ describe("第 4 条：等确认期间建的人换了业务线", () => {
     expect((await 行(pid)).state).toBe("已作废");
   });
 
+  it("审后修 4：等确认期间客户转到建的人名下（客户归我），客户线 = 项目线：建的人换了线也照旧成立（同新建时的例外）；客户线和项目线不同的照旧作废", async () => {
+    const { cid, pid } = await 申请();
+    const 另 = await 申请();
+    await prisma.customer.update({ where: { id: cid }, data: { salesOwnerId: 人.M, bizLine: "内贸" } });
+    await prisma.customer.update({ where: { id: 另.cid }, data: { salesOwnerId: 人.M, bizLine: "外贸" } });
+    await 改线("外贸");
+    expect(await 同意(谁(人.D), pid, 在(周六十点, 分))).toEqual({ ok: true });
+    expect((await 项目(pid)).deletedAt).toBeNull();
+    const r = await 同意(谁(人.D), 另.pid, 在(周六十点, 分));
+    expect(r.ok).toBe(false);
+    expect((await 行(另.pid)).state).toBe("已作废");
+  });
+
   it("没换线（或换到同一条线）：照旧同意成立", async () => {
     const { pid } = await 申请();
     await 改线("内贸");
