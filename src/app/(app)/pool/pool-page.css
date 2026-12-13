@@ -11,5 +11,10 @@
 }
 
 /* 先出行（1214A-06）：后到的数先留一格固定宽的空位，数到了不推动旁边的字；没到时不写 0，取失败写「没取到」 */
-.pool-n-wait { display: inline-block; min-width: 3ch; height: 1em; vertical-align: -0.15em; }
+.pool-n-wait, .pool-n-num { display: inline-block; min-width: 6ch; font-variant-numeric: tabular-nums; }
+.pool-n-wait { height: 1em; vertical-align: -0.15em; }
+/* 数没到 / 取失败时分页条只摆当前页和前后箭头（页码、跳页隐掉），一行高；数到了再摆全。「共 N 位」的数格宽同 .pool-n-num */
+:root:root .ant-pagination:has(.pool-pg-wait) .ant-pagination-item:not(.ant-pagination-item-active),
+:root:root .ant-pagination:has(.pool-pg-wait) .ant-pagination-jump-prev,
+:root:root .ant-pagination:has(.pool-pg-wait) .ant-pagination-jump-next { display: none; }
 .pool-n-fail { opacity: 0.6; font-size: var(--fs-note); }

@@ -181,7 +181,7 @@ it("「显示历史导入」勾选框：库里有历史隐藏就随行先摆好�
 it("手机宽（390）：数没到和到了都不出横向滚动，池子下拉里占位不撑破", async () => {
   const { page, errors } = await 开(390);
   try {
-    await page.locator("tbody tr, .list-card", { hasText: "客户1" }).first().waitFor();
+    await page.locator("tbody tr", { hasText: "客户1" }).first().waitFor({ state: "attached" });
     const 横滚 = () => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     expect(await 横滚()).toBeLessThanOrEqual(1);
     await 到(page);

@@ -103,11 +103,15 @@ export default async function PoolPage({
   const 别线ids = [...只名行, ...平算.filter(是别线), ...d.行.filter((r) => r.子?.every(是别线))].map((r) => r.id);
   // 持有上限开着（且我不是不限）才在页头写「我手上 N / 上限 M」，领取按钮到上限时灰着写原因（交互规则 A、C）
   const 上限 = 持有上限of(规则, me.id);
+  // 后到的数的两把键（1214A-06 审稿必改 2）：池键 = 四个池的数、被隐藏数，只随关键词 / 来源 / 号码不全 / 小标 / 显示历史 / 跟进 / 名单变；
+  // 总键 = 池键再加池、入池方式（总数、入池方式的数、号码不全、本线 / 别线跟着池和入池方式变）。排序、翻页都不进键：键没变就留旧数，不先变空
+  const 去 = (o: Record<string, unknown>, 们: string[]) => Object.fromEntries(Object.entries(o).filter(([k]) => !们.includes(k)));
+  const 计数键 = { 池: JSON.stringify(去(筛, ["attr", "quick", "sort"])), 总: JSON.stringify(去(筛, ["sort"])) };
   const 带去 = <T extends { 种: string; projectId: string | null }>(r: T): T => (r.种 === "项目" && r.projectId && 链.has(r.projectId) ? { ...r, 项目去: 链.get(r.projectId) } : r);
   return (
     <PoolView
       取同线可选人={能分配 ? 取同线可选人 : undefined}
-      {...("先出" in d ? { 当前页: d.当前页, 库里有: true, 截断: false, 计数: d.计数, 计数键: JSON.stringify([筛, pageSize]), 有分线: d.有分线 } : d)}
+      {...("先出" in d ? { 当前页: d.当前页, 库里有: true, 截断: false, 计数: d.计数, 计数键, 有历史隐藏: d.有历史隐藏, 有分线: d.有分线 } : d)}
       行={d.行.map((r) => (r.子 ? { ...r, 子: r.子.map(带去) } : 带去(r)))}
       pageSize={pageSize}
       filters={能看小标 ? 筛 : { ...筛, poolTag: "" }}

@@ -63,7 +63,10 @@ type Props = {
   属性数?: Record<公海属性 | "全部", number>;
   /** 后到的数（lib/enterprise/unified-pool-db.ts 读公海页先出行）：null = 没取到；换了新的 Promise 且 计数键 没变（保存后刷新）时旧数留着，到了再换 */
   计数?: Promise<公海计数 | null>;
-  计数键?: string;
+  /** 两把键（page.tsx 按筛选算）：池键 = 只看关键词 / 来源 / 号码不全 / 小标 / 显示历史 / 跟进 / 名单（四个池的数、被隐藏数）；总键 = 池键再加池、入池方式（总数、入池方式的数、本线 / 别线数）。排序两份都不进。键没变就留旧数（换池、换排序不闪） */
+  计数键?: { 池: string; 总: string };
+  /** 先出行时服务端已查好「库里有没有历史隐藏标记」：有就先摆「显示历史导入」勾选框，只空后面那句数（不让勾选框等数到了才冒出来） */
+  有历史隐藏?: boolean;
   /** 公海按业务线开着且限线（先出行时本线 / 别线数后到，这一行的位置先留好） */
   有分线?: boolean;
   截断: boolean;
@@ -144,28 +147,40 @@ type 公海计数 = {
   本线数?: number;
   别线数?: number;
 };
-type 计数态 = { 态: "等" | "到" | "败"; 值?: 公海计数 };
-/** 后到的数：到之前「等」（页面留空格）、取失败「败」（写「没取到」）；没给 计数 = 数在 props 里，不走这里。换了新 Promise 但 键 没变（保存后刷新）时旧数留着，到了再换 */
-function useLateCounts(p: Promise<公海计数 | null> | undefined, 键: string | undefined): 计数态 {
-  const [到的, set到的] = useState<{ p: Promise<公海计数 | null>; 键?: string; 态: "到" | "败"; 值?: 公海计数 } | null>(null);
+type 一组 = { 态: "等" | "到" | "败"; 值?: 公海计数 };
+type 计数态 = { 池: 一组; 总: 一组 };
+type 到的类型 = { p: Promise<公海计数 | null>; 键?: { 池: string; 总: string }; 态: "到" | "败"; 值?: 公海计数 };
+/**
+ * 后到的数：到之前「等」（页面留固定宽空格）、取失败「败」（写「没取到」）；没给 计数 = 数在 props 里，不走这里。
+ * 换了新 Promise 时按两把键各自判：键没变（保存后刷新、换排序、翻页）旧数留着，到了再换；键变了才回到「等」。
+ * 池组 = 四个池的数、被隐藏数；总组 = 总数、入池方式的数、号码不全、本线 / 别线（见 Props.计数键）
+ */
+function useLateCounts(p: Promise<公海计数 | null> | undefined, 键: { 池: string; 总: string } | undefined): 计数态 {
+  const [到的, set到的] = useState<到的类型 | null>(null);
+  const 池键 = 键?.池, 总键 = 键?.总;
   useEffect(() => {
     if (!p) return;
     let 还在 = true;
-    p.then((v) => 还在 && set到的(v ? { p, 键, 态: "到", 值: v } : { p, 键, 态: "败" }), () => 还在 && set到的({ p, 键, 态: "败" }));
+    const 键们 = 池键 === undefined || 总键 === undefined ? undefined : { 池: 池键, 总: 总键 };
+    p.then((v) => 还在 && set到的(v ? { p, 键: 键们, 态: "到", 值: v } : { p, 键: 键们, 态: "败" }), () => 还在 && set到的({ p, 键: 键们, 态: "败" }));
     return () => {
       还在 = false;
     };
-  }, [p, 键]);
-  if (!p) return { 态: "到" };
-  if (到的?.p === p) return 到的;
-  return 到的 && 到的.键 === 键 && 到的.值 ? { 态: "到", 值: 到的.值 } : { 态: "等" };
+  }, [p, 池键, 总键]);
+  if (!p) return { 池: { 态: "到" }, 总: { 态: "到" } };
+  const 判 = (组: "池" | "总"): 一组 => {
+    if (到的?.p === p) return { 态: 到的.态, 值: 到的.值 };
+    const 现 = 组 === "池" ? 池键 : 总键;
+    return 到的 && 到的.值 && 现 !== undefined && 到的.键?.[组] === 现 ? { 态: "到", 值: 到的.值 } : { 态: "等" };
+  };
+  return { 池: 判("池"), 总: 判("总") };
 }
 const 空快捷数 = {} as Record<快捷, number>;
 const 空属性数 = {} as Record<公海属性 | "全部", number>;
 
-function 分页总数文案(总数: number, 分项: { 客户: number; 项目: number }, 数: (n: number) => string = (n) => n.toLocaleString("zh-CN")): ReactNode {
+function 分页总数文案(总数: number, 分项: { 客户: number; 项目: number }, 数: (n: number) => string = (n) => n.toLocaleString("zh-CN"), 定宽 = false): ReactNode {
   return (
-    <>共 <span className="list-total-n">{数(总数)}</span> {分项.项目 ? `行（客户 ${数(分项.客户)} 位、项目 ${数(分项.项目)} 个）` : "位客户"}</>
+    <>共 <span className={定宽 ? "list-total-n pool-n-num" : "list-total-n"}>{数(总数)}</span> {分项.项目 ? `行（客户 ${数(分项.客户)} 位、项目 ${数(分项.项目)} 个）` : "位客户"}</>
   );
 }
 
@@ -226,18 +241,19 @@ function ResultNote({ 文案, 没领到, 关 }: { 文案: string; 没领到: 没
   );
 }
 
-export default function PoolView({ 取同线可选人, 行, 总数: 总数0, 分项: 分项0, 当前页, pageSize, 快捷数: 快捷数0, 属性数: 属性数0, 截断, 库里有, 隐藏历史数: 隐藏历史数0, 计数, 计数键, 有分线, filters, 渠道筛选项, 能标无效, 能恢复, 能分配, 别线ids = [], 本线数: 本线数0, 别线数: 别线数0, users, 候选信息 = {}, 无效原因选项 = [], 转走预览, 持有, 只读 = false, 三态开 = false, 号码不全数: 号码不全数0 = null, 能看小标 = false, 能看退回记录 = false }: Props) {
+export default function PoolView({ 取同线可选人, 行, 总数: 总数0, 分项: 分项0, 当前页, pageSize, 快捷数: 快捷数0, 属性数: 属性数0, 截断, 库里有, 隐藏历史数: 隐藏历史数0, 计数, 计数键, 有历史隐藏, 有分线, filters, 渠道筛选项, 能标无效, 能恢复, 能分配, 别线ids = [], 本线数: 本线数0, 别线数: 别线数0, users, 候选信息 = {}, 无效原因选项 = [], 转走预览, 持有, 只读 = false, 三态开 = false, 号码不全数: 号码不全数0 = null, 能看小标 = false, 能看退回记录 = false }: Props) {
   const 晚 = useLateCounts(计数, 计数键);
-  const 等 = 晚.态 === "等", 败 = 晚.态 === "败";
-  const 包 = 晚.值;
-  const 总数 = 包?.总数 ?? 总数0 ?? 0;
-  const 分项 = 包?.分项 ?? 分项0;
-  const 快捷数 = 包?.快捷数 ?? 快捷数0 ?? 空快捷数;
-  const 属性数 = 包?.属性数 ?? 属性数0 ?? 空属性数;
-  const 隐藏历史数 = 计数 ? 包?.隐藏历史数 : 隐藏历史数0;
-  const 本线数 = 包 ? 包.本线数 : 本线数0;
-  const 别线数 = 包 ? 包.别线数 : 别线数0;
-  const 号码不全数 = 包 ? (包.号码不全数 ?? null) : 号码不全数0;
+  // 池组：四个池的数、被隐藏数；总组：总数、入池方式的数、号码不全、本线 / 别线（两组各自等 / 到 / 败，键没变的留旧数）
+  const 总等 = 晚.总.态 === "等", 总败 = 晚.总.态 === "败";
+  const 池包 = 晚.池.值, 总包 = 晚.总.值;
+  const 总数 = 总包?.总数 ?? 总数0 ?? 0;
+  const 分项 = 总包?.分项 ?? 分项0;
+  const 快捷数 = 总包?.快捷数 ?? 快捷数0 ?? 空快捷数;
+  const 属性数 = 池包?.属性数 ?? 属性数0 ?? 空属性数;
+  const 隐藏历史数 = 计数 ? 池包?.隐藏历史数 : 隐藏历史数0;
+  const 本线数 = 总包 ? 总包.本线数 : 本线数0;
+  const 别线数 = 总包 ? 总包.别线数 : 别线数0;
+  const 号码不全数 = 总包 ? (总包.号码不全数 ?? null) : 号码不全数0;
   const 分线 = 有分线 ?? 别线数 !== undefined;
   const 别线 = new Set(别线ids);
   const router = useRouter();
@@ -261,8 +277,12 @@ export default function PoolView({ 取同线可选人, 行, 总数: 总数0, 分
   );
   const 数 = (n: number) => n.toLocaleString("zh-CN");
   /** 后到的数那一小格：没到留固定宽的空格（不写 0、不撑版面），取失败写「没取到」；到了照常千分位 */
-  const 数格 = (n: number | undefined) => (等 ? <span className="pool-n-wait" aria-hidden="true" /> : 败 ? <span className="pool-n-fail">没取到</span> : 数(n ?? 0));
-  const 数串 = (n: number | undefined) => (等 || 败 || n === undefined ? "" : ` ${n}`);
+  const 数格 = (组: "池" | "总", n: number | undefined) => {
+    const 态 = 晚[组].态;
+    // 到了的数和占位用同一个最小宽（pool-page.css），数到了不推动旁边的字；数在 props 里（没给 计数）照旧直接写
+    return 态 === "等" ? <span className="pool-n-wait" aria-hidden="true" /> : 态 === "败" ? <span className="pool-n-fail">没取到</span> : 计数 ? <span className="pool-n-num">{数(n ?? 0)}</span> : 数(n ?? 0);
+  };
+  const 数串 = (组: "池" | "总", n: number | undefined) => (晚[组].态 !== "到" || n === undefined ? "" : ` ${n}`);
   const { f, setF, apply, 翻页, reset, pending } = useUrlFilters("/pool", filters, pageSize);
   const 在筛 = !!(f.keyword || f.attr || f.quick || f.sort || f.channelId || f.projChannel || f.createdFrom || f.createdTo || f.batch || (三态开 && f.phoneIncomplete) || (能看小标 && f.poolTag) || f.follow || f.followFrom || f.followTo);
   /** 关掉名单类的标签 / 清掉创建时间：名单的条件都没了，open / onlyNew 一起去掉（它们只对名单起作用，留着会跟到下次筛的名单上） */
@@ -972,7 +992,7 @@ export default function PoolView({ 取同线可选人, 行, 总数: 总数0, 分
           listHeight={420}
           value={f.quick || undefined}
           onChange={(v) => 换池({ quick: v ?? "" })}
-          options={快捷们.map((k) => ({ value: k, label: `${快捷叫法(k)}${数串(快捷数[k])}` }))}
+          options={快捷们.map((k) => ({ value: k, label: `${快捷叫法(k)}${数串("总", 快捷数[k])}` }))}
           optionRender={(o) => (
             <div>
               <div>{o.label}</div>
@@ -1030,7 +1050,7 @@ export default function PoolView({ 取同线可选人, 行, 总数: 总数0, 分
         <Button style={style} className="nowrap" aria-pressed={f.phoneIncomplete === "1"} type={f.phoneIncomplete === "1" ? "primary" : "default"} ghost={f.phoneIncomplete === "1"}
           title="只看到期自动收回时号码不全的客户"
           onClick={() => apply({ phoneIncomplete: f.phoneIncomplete === "1" ? "" : "1" })}>
-          号码不全{号码不全数 === null || 等 || 败 ? "" : ` ${号码不全数}`}
+          号码不全{号码不全数 === null || 晚.总.态 !== "到" ? "" : ` ${号码不全数}`}
         </Button>
       ),
     }] : []),
@@ -1048,7 +1068,7 @@ export default function PoolView({ 取同线可选人, 行, 总数: 总数0, 分
    */
   const 池名 = (k: "全部" | 公海属性) => (
     // 池名单独一个 span：390 下拉选了值、挤的时候只截池名，后面的数照全写（globals.css .pool-pick-attr）
-    <span className="pool-seg"><span className="pool-seg-k">{k}</span> <span className="pool-n">{数格(属性数[k])}</span></span>
+    <span className="pool-seg"><span className="pool-seg-k">{k}</span> <span className="pool-n">{数格("池", 属性数[k])}</span></span>
   );
   const 池选项 = (["全部", ...公海属性们] as const).map((k) => ({ value: k, label: 池名(k) }));
   const 筛选 = (
@@ -1067,7 +1087,7 @@ export default function PoolView({ 取同线可选人, 行, 总数: 总数0, 分
           title={`标了无效的客户都在这里：全员看得到、查重查得到，不会自动删${f.attr ? `；数字是${f.attr}里的` : ""}`}
           onClick={切回收站}>
           {/* 一整段字（antd 按钮里每个子元素是一格 flex，分开写会被按钮的 gap 隔开） */}
-          <span>{公海回收站}{f.attr ? <span className="pool-n">（<span className="pool-bin-attr">{f.attr} </span>{数格(快捷数.无效客户)}）</span> : <> <span className="pool-n">{数格(快捷数.无效客户)}</span></>}</span>
+          <span>{公海回收站}{f.attr ? <span className="pool-n">（<span className="pool-bin-attr">{f.attr} </span>{数格("总", 快捷数.无效客户)}）</span> : <> <span className="pool-n">{数格("总", 快捷数.无效客户)}</span></>}</span>
         </Button>
       </div>
       <div className="pool-fl">
@@ -1113,13 +1133,15 @@ export default function PoolView({ 取同线可选人, 行, 总数: 总数0, 分
   };
 
   /** 显示历史导入（E-679 / E-696）：隐藏数为 0 且未勾时不渲染（程序先上线时页面和现在一致）；已勾（如 URL 带 hist=1）仍显示以便取消勾选 */
-  const 历史开关 = 隐藏历史数 === undefined || (隐藏历史数 === 0 && f.hist !== "1") ? undefined : (
+  // 先出行时（给了 计数）勾选框按服务端随行带来的「库里有历史隐藏标记」先摆好，数没到只空后面那句（1214A-06 审稿必改 3：不等数到了才冒出来、勾一下自己消失再出现）
+  const 摆历史开关 = 计数 ? !!有历史隐藏 || f.hist === "1" : !(隐藏历史数 === undefined || (隐藏历史数 === 0 && f.hist !== "1"));
+  const 历史开关 = !摆历史开关 ? undefined : (
     <span className="pool-hist nowrap">
       <Checkbox checked={f.hist === "1"} onChange={(e) => apply({ hist: e.target.checked ? "1" : "" })}
         title="历史导入的、还没人领走也没人跟进过的公海客户默认不列（搜索时也一样）；勾上就和以前一样全列">
         显示历史导入
       </Checkbox>
-      {f.hist !== "1" && 隐藏历史数 > 0 && <span className="pool-n" data-testid="pool-hist-n">{不含已隐藏句(隐藏历史数, 数)}</span>}
+      {f.hist !== "1" && (隐藏历史数 ?? 0) > 0 && <span className="pool-n" data-testid="pool-hist-n">{不含已隐藏句(隐藏历史数, 数)}</span>}
     </span>
   );
 
@@ -1138,8 +1160,8 @@ export default function PoolView({ 取同线可选人, 行, 总数: 总数0, 分
         // G0：标题后挂总数（四池之和，--count-fg，同客户列表「客户 N」的位置）；跟着搜索 / 来源变，不跟池子、入池方式变。
         // 名单类标签（渠道名单 / 导入批次 / 数据页点进来的「公海里进行中的项目」）跟在后面
         titleAside={<>{回收站态
-          ? <span className="pool-head-n" title="标了无效的客户；数字是现在这一池里的">· {数格(快捷数.无效客户)} 位无效客户</span>
-          : <span className="pool-head-n" title="四个池加起来">{数格(属性数.全部)}</span>}{名单标}{批标}{进行中标}{回收站态 ? null : 历史开关}</>}
+          ? <span className="pool-head-n" title="标了无效的客户；数字是现在这一池里的">· {数格("总", 快捷数.无效客户)} 位无效客户</span>
+          : <span className="pool-head-n" title="四个池加起来">{数格("池", 属性数.全部)}</span>}{名单标}{批标}{进行中标}{回收站态 ? null : 历史开关}</>}
         // 只读角色（没有领取权限，如渠道运营）：副标题写明是总览、不是待领名单（UI-1208g 四）
         subtitle={回收站态 ? "标了无效的客户都在这里：全员看得到、查重查得到，不能直接领取" : 只读 ? "公海客户与项目总览（只读）" : "没人负责的客户和项目都在这里：领了就归你"}
         // G0：「我手上 N / 上限 M」做成右上一枚中性胶囊（--tag-bg），到上限换要人处理的橙底（--warning-bg）
@@ -1167,7 +1189,7 @@ export default function PoolView({ 取同线可选人, 行, 总数: 总数0, 分
         筛选={筛选}
         汇总={结果 || 截断 || 回收站只读 || 分线 ? (
           <>
-            {分线 && <div className="muted pool-line-split" data-testid="pool-line-split">本线 {数格(本线数)} 位，另有别线 {数格(别线数)} 位只显示名称</div>}
+            {分线 && <div className="muted pool-line-split" data-testid="pool-line-split">本线 {数格("总", 本线数)} 位，另有别线 {数格("总", 别线数)} 位只显示名称</div>}
             {回收站只读 && <div className="pool-note pool-bin-tip" role="note">{回收站只读提示}</div>}
             {结果 && <ResultNote 文案={结果.文案} 没领到={结果.没领到} 关={() => set结果(null)} />}
             {/* G2：13 号灰字、写数 */}
@@ -1230,7 +1252,9 @@ export default function PoolView({ 取同线可选人, 行, 总数: 总数0, 分
         浮起操作条
         展开={{ expandedRowKeys: [...展开的, ...条行], showExpandColumn: false, rowExpandable: (r) => !!r.子 || 条行.includes(r.id), expandedRowRender: (r) => (r.子 ? 子列表(r) : 确认条(r)), expandedRowClassName: (r) => (r.子 ? "pool-sub-tr" : "pool-ask-tr") }}
         行类={(r) => [r.类 === "无效" ? "row-off" : "", 走的[r.id] ? "pool-row-leave" : "", 回来的.includes(r.id) ? "pool-row-back" : ""].filter(Boolean).join(" ") || undefined}
-        分页={{ 当前页, 每页: pageSize, 总数: 等 || 败 ? 当前页 * pageSize : 总数, 翻页, ...(等 || 败 ? { 单位: () => <>{数格(undefined)}</> } : 分项 ? { 单位: () => <>{分页总数文案(总数, 分项, 数)}</> } : {}) }}
+        // 数没到 / 取失败：总数当「多一条」，下一页能点（原来 = 当前页 × 每页，下一页是灰的，取失败时用户卡在这一页，1214A-06 可改 1）；
+        // 页码只摆当前页和前后箭头（pool-page.css 靠 pool-pg-wait 收），「共 N 位」留好位置，数到了不跳（审稿「逐条回答」5）
+        分页={{ 当前页, 每页: pageSize, 总数: 总等 || 总败 ? 当前页 * pageSize + 1 : 总数, 翻页, ...(总等 || 总败 ? { 单位: () => <span className="pool-pg-wait">{总败 ? 数格("总", undefined) : <>共 {数格("总", undefined)} 位客户</>}</span> } : 分项 ? { 单位: () => <>{分页总数文案(总数, 分项, 数, !!计数)}</> } : {}) }}
       />
       {后果框}
       <PoolAssignPicker
