@@ -114,6 +114,72 @@ describe("建档向导（新客户 + 项目，含新线索）", () => {
   });
 });
 
+describe("首页 AI 建档卡（建档向导不带向导页：客户那一步没带入口，由服务端按最终负责人判）", () => {
+  const AI入参 = (负责: string, 名: string, 分配方式?: number) => { const { 向导页: _略, ...余 } = 向导入参(负责, 名, 分配方式) as unknown as Record<string, unknown>; return 余 as never; };
+  it("关 + 别人负责：照建（客户落建的人名下，不误拦）", async () => {
+    await 关接收(总管理);
+    const r = await 以(总管理, () => 建档向导(AI入参(别人.id, "AI替别人", 0)));
+    expect(成了(r), JSON.stringify(r)).toBe(true);
+    expect(await prisma.customer.count({ where: { name: "AI替别人" } })).toBe(1);
+    expect(await prisma.project.count()).toBe(1);
+  });
+  it("关 + 自己负责：拦、库里不多行；开：照建", async () => {
+    await 关接收(销售);
+    const 前 = await 行数();
+    expect(拦了(await 以(销售, () => 建档向导(AI入参(销售.id, "AI自建关着"))))).toBe(true);
+    expect(拦了(await 以(销售, () => 建档向导(AI入参(销售.id, "AI自持关着", 4))))).toBe(true);
+    expect(await 行数()).toEqual(前);
+    await 存本人接收(销售.id, { 接收: true });
+    const r = await 以(销售, () => 建档向导(AI入参(销售.id, "AI自建开着")));
+    expect(成了(r), JSON.stringify(r)).toBe(true);
+    expect((await 行数()).项目).toBe(前.项目 + 1);
+  });
+  it("关 + 暂不分配：照现在不拦（还没归到自己名下）", async () => {
+    await 关接收(销售);
+    const r = await 以(销售, () => 建档向导(AI入参(销售.id, "AI暂不分配", 3)));
+    expect(r, JSON.stringify(r)).not.toMatchObject({ error: 自建不接收话 });
+  });
+  it("直调 saveCustomer 传「建档向导」入口字样不能绕过（放行只认服务端登记的接着）", async () => {
+    await 关接收(销售);
+    const 前 = await 行数();
+    expect(拦了(await 以(销售, () => saveCustomer(客户入参(销售.id, "伪造入口") as never, undefined, "建档向导")))).toBe(true);
+    expect(await 行数()).toEqual(前);
+  });
+});
+
+describe("首页 AI 建档卡（建档向导不带向导页：客户那一步没带入口，由服务端按最终负责人判）", () => {
+  const AI入参 = (负责: string, 名: string, 分配方式?: number) => { const { 向导页: _略, ...余 } = 向导入参(负责, 名, 分配方式) as unknown as Record<string, unknown>; return 余 as never; };
+  it("关 + 别人负责：照建（客户落建的人名下，不误拦）", async () => {
+    await 关接收(总管理);
+    const r = await 以(总管理, () => 建档向导(AI入参(别人.id, "AI替别人", 0)));
+    expect(成了(r), JSON.stringify(r)).toBe(true);
+    expect(await prisma.customer.count({ where: { name: "AI替别人" } })).toBe(1);
+    expect(await prisma.project.count()).toBe(1);
+  });
+  it("关 + 自己负责：拦、库里不多行；开：照建", async () => {
+    await 关接收(销售);
+    const 前 = await 行数();
+    expect(拦了(await 以(销售, () => 建档向导(AI入参(销售.id, "AI自建关着"))))).toBe(true);
+    expect(拦了(await 以(销售, () => 建档向导(AI入参(销售.id, "AI自持关着", 4))))).toBe(true);
+    expect(await 行数()).toEqual(前);
+    await 存本人接收(销售.id, { 接收: true });
+    const r = await 以(销售, () => 建档向导(AI入参(销售.id, "AI自建开着")));
+    expect(成了(r), JSON.stringify(r)).toBe(true);
+    expect((await 行数()).项目).toBe(前.项目 + 1);
+  });
+  it("关 + 暂不分配：照现在不拦（还没归到自己名下）", async () => {
+    await 关接收(销售);
+    const r = await 以(销售, () => 建档向导(AI入参(销售.id, "AI暂不分配", 3)));
+    expect(r, JSON.stringify(r)).not.toMatchObject({ error: 自建不接收话 });
+  });
+  it("直调 saveCustomer 传「建档向导」入口字样不能绕过（放行只认服务端登记的接着）", async () => {
+    await 关接收(销售);
+    const 前 = await 行数();
+    expect(拦了(await 以(销售, () => saveCustomer(客户入参(销售.id, "伪造入口") as never, undefined, "建档向导")))).toBe(true);
+    expect(await 行数()).toEqual(前);
+  });
+});
+
 describe("建档只建客户", () => {
   it("关：拦、不多行；开：照建", async () => {
     await 关接收(销售);
