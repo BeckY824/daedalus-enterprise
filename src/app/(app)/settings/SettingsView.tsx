@@ -536,7 +536,9 @@ export default function SettingsView({
     // 只写了组 key：切到那一组，停在页顶
     if (点 && !点.段) set选组(点.组);
     // 旧链接 ?tab=switches：落到成员与部门后定位到「功能开关」卡（第一个开关），不停在段顶
-    if (落) 跳到(落, 点?.只开关 ? { 锚: "org.switch.market_judge", 闪: true } : {});
+    // 落点没写段（?tab=switches 只给了组）：开关卡在「成员与部门」组的 org 段里，落到那段并定位到卡里第一个开关（T-0162：原来 落 为空、不滚）
+    const 滚到 = 落 ?? (点?.只开关 && 段们.includes("org") ? "org" : null);
+    if (滚到) 跳到(滚到, 点?.只开关 ? { 锚: "org.switch.market_judge", 闪: true } : {});
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [写明的栏]);
 
@@ -621,7 +623,7 @@ export default function SettingsView({
                 <button
                   type="button"
                   id={`set-grp-${组key}`}
-                  className={`set-nav-i set-nav-grp${组key === 当前组 ? " on" : ""}`}
+                  className="set-nav-i set-nav-grp"
                   aria-current={组key === 当前组 ? "true" : undefined}
                   onClick={() => { const 首 = 组内段(组key)[0]; if (首 && 去(首.key)) window.scrollTo?.({ top: 0 }); }}
                 >

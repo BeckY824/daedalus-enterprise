@@ -43,6 +43,8 @@ it("系统管理员：有「授权信息」栏，内容齐；有效期原样；�
     expect(文).toContain(到期值);
     expect(文).toContain("场景包");
     expect(await page.getByRole("tab", { name: /授权信息/ }).count()).toBe(1);
+    // U-15⑥：段标题只在外层 h2 写一遍，授权卡上不再有同名卡头
+    expect(await page.locator('[data-set-sec="license"]').getByText("授权信息", { exact: true }).count()).toBe(1);
     for (const 词 of ["授权", "席位"]) {
       await page.getByRole("searchbox", { name: "搜索设置" }).fill(词);
       expect(await page.locator(".set-nav").innerText()).toContain("授权信息");
