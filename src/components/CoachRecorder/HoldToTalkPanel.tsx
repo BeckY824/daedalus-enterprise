@@ -199,6 +199,14 @@ export function HoldToTalkPanel({ projectId, 项目名, 续, 关, 改传文件, 
     这次.current = null;
     if (错) {
       // 补段（前面已有拼好的段）传片被拒（格式不一样、超大小）：丢掉这段、退回待提交，不让整条停在上传中（7 天后连前面的段一起删，PR3 二审）
+      // 不是本应用明说的（网关自己的 413 / 400、没有 error 的回答）：片在本机还留着、服务端也没说这段不行，不 drop、不清暂存，
+      // 停在上传中，留给草稿条「接着传 / 保存已传的」（接着传会重读本机的片）
+      if (x.段 > 1 && !x.队列.状态().错本应用) {
+        set阶("空");
+        set提示({ 话: `这一段录音没传上去（${错}），已录的片还留在这台设备上：到草稿条点「接着传」或「保存已传的」`, 坏: true });
+        router.refresh();
+        return;
+      }
       if (x.段 > 1) {
         const d = await 调(`/api/coach-rec/${id}/drop`).catch(() => null);
         if (d?.ok) {
@@ -312,13 +320,17 @@ export function HoldToTalkPanel({ projectId, 项目名, 续, 关, 改传文件, 
     } catch {
       for (const t of 流?.getTracks() ?? []) t.stop();
       这次.current = null;
-      放这次锁(x);
       set阶("空");
+      // 锁放在 finish / drop 那段 then 的最后（finally）：这之前别的窗口一直认得出「这条还在处理」；编号没拿到（开始接口失败）也走 finally
       void 编号.then(async (id) => {
-        if (!id) return;
-        const r = await 丢或存(id, 队列.状态().已传片);
-        if (r?.ok && r.体.录音) set录(r.体.录音 as 录音给界面);
-        router.refresh();
+        try {
+          if (!id) return;
+          const r = await 丢或存(id, 队列.状态().已传片);
+          if (r?.ok && r.体.录音) set录(r.体.录音 as 录音给界面);
+          router.refresh();
+        } finally {
+          放这次锁(x);
+        }
       });
       return set提示({ 话: "录音开不起来，可以改用「传录音文件」", 坏: true });
     }

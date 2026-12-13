@@ -12,7 +12,7 @@ const 假本机存储 = () => {
   return { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v), removeItem: (k: string) => void m.delete(k) };
 };
 beforeEach(() => { vi.useFakeTimers(); vi.stubGlobal("localStorage", 假本机存储()); });
-afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); vi.resetModules(); vi.doUnmock("@/components/CoachRecorder/stash-sweep"); });
+afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); vi.resetModules(); vi.doUnmock("@/components/CoachRecorder/stash-sweep"); vi.doUnmock("react"); });
 
 const 块 = (n: number) => new Blob([new Uint8Array(n)]);
 const 回 = (状态: number) => new Response("{}", { status: 状态, headers: { "content-type": "application/json" } });
@@ -87,6 +87,7 @@ it("存不下记号：别的录音被清，不影响这一条的迟到失败照�
 // ---------- 外壳清理：动态引入失败 ----------
 
 async function 挂清理(引入: () => unknown) {
+  vi.useRealTimers(); // 动态 import 要真的走一遍模块加载，假时钟推不动
   vi.doMock("@/components/CoachRecorder/stash-sweep", 引入 as () => object);
   const 副作用: (() => void)[] = [];
   vi.doMock("react", async (原) => ({ ...(await 原<object>()), useEffect: (f: () => void) => { 副作用.push(f); } }));
@@ -97,8 +98,7 @@ async function 挂清理(引入: () => unknown) {
   const { default: 清理 } = await import("@/components/CoachRecStashSweep");
   清理({ 账号: "u1" });
   for (const f of 副作用) f();
-  await vi.advanceTimersByTimeAsync(50);
-  await vi.advanceTimersByTimeAsync(50);
+  await new Promise((r) => setTimeout(r, 500)); // 给引入（成功或失败）和后面的 catch 一点真时间落地
   process.off("unhandledRejection", 记);
   return 未处理;
 }

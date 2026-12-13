@@ -168,8 +168,15 @@ const 默认记号库 = (): 记号库 | null => { try { return typeof localStora
 function 读记号(库: 记号库, 账号: string, 录音: string): string[] {
   try { const v = JSON.parse(库.getItem(记号键(账号, 录音)) ?? "[]"); return Array.isArray(v) ? v.filter((x) => typeof x === "string") : []; } catch { return []; }
 }
-export function 记存不下(账号: string, 录音: string, 段: number, 片: number, 库: 记号库 | null = 默认记号库()): void {
+/**
+ * 记号的「这次录音的号」：每清一次这条录音的记号 +1。暂存写入发起时取一次号，迟到的失败带着它来记：号对不上（中间被清过）就不记，
+ * 免得清掉暂存之后、慢写入才报错，又把记号记回去（下次续传白报「最后一小段没存上」）。
+ */
+const 记号代 = new Map<string, number>();
+export const 取记号代 = (账号: string, 录音: string): number => 记号代.get(记号键(账号, 录音)) ?? 0;
+export function 记存不下(账号: string, 录音: string, 段: number, 片: number, 库: 记号库 | null = 默认记号库(), 代?: number): void {
   if (!库) return;
+  if (代 !== undefined && 代 !== 取记号代(账号, 录音)) return;
   try { const 们 = new Set(读记号(库, 账号, 录音)); 们.add(`${段}/${片}`); 库.setItem(记号键(账号, 录音), JSON.stringify([...们])); } catch { /* 记号也写不下：不做 */ }
 }
 export function 划掉存不下(账号: string, 录音: string, 段: number, 片: number, 库: 记号库 | null = 默认记号库()): void {
@@ -185,5 +192,6 @@ export function 有存不下记号(账号: string, 录音: string, 库: 记号�
   return !!库 && 读记号(库, 账号, 录音).length > 0;
 }
 export function 清存不下记号(账号: string, 录音: string, 库: 记号库 | null = 默认记号库()): void {
+  记号代.set(记号键(账号, 录音), 取记号代(账号, 录音) + 1);
   try { 库?.removeItem(记号键(账号, 录音)); } catch { /* 忽略 */ }
 }

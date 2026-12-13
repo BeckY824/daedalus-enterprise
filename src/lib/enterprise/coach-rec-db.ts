@@ -443,7 +443,8 @@ export async function 放弃录音(me: 人, id: unknown): Promise<结果> {
 
 /** 看进度（GET :id/status，续传用）：只有录的人 */
 export async function 录音进度(me: 人, id: unknown): Promise<结果<{ 录音: 录音给界面 }>> {
-  if (!(await 录音点评开着())) return 不行(没开放话, 404);
+  // 开关关着也认（和 finish / drop / abandon 一样）：自己库里还在的草稿，本机的过期片要先问「它还在不在上传中」才清得掉；能看录音进度 仍只给录的人本人
+  if ((await 录音点评状态()) === "无") return 不行(没开放话, 404);
   const r = await 读录音(id);
   if (!r || !能看录音进度(me, r)) return 不行("找不到这条录音", 404);
   return { ok: true, 录音: await 给界面(me, r, await 读项目(r.projectId)) };

@@ -392,8 +392,8 @@ export function CoachRecDrafts({ projectId, 项目名, 草稿们, 可提交 = fa
     set暂存们((x) => x.filter((g) => g.录音 !== 录音));
   };
   /** 接着传：把本机暂存的片按片号续传（服务端按片号覆盖，重复传不要紧），传完再 finish */
-  /** 另一个窗口正在录这条（Web Locks 认得出时）：不去动它的片 */
-  const 别窗话 = "另一个窗口正在录这条，先在那边录完，再回这里接着传 / 保存";
+  /** 这条正在录或正在传（可能是别的窗口、也可能是本页的录音面板或另一次接着传；Web Locks 认得出时）：不去动它的片 */
+  const 别窗话 = "这条正在录或正在传（可能在另一个窗口），等它完了再点";
   /** 点的这一刻重新读一遍本机列表（不用组件早先读到的：别的标签页可能已经传完或清掉了） */
   const 重读 = async (录音: string) => {
     if (!账号) return null;
@@ -439,8 +439,12 @@ export function CoachRecDrafts({ projectId, 项目名, 草稿们, 可提交 = fa
     const 失败 = q.状态().错;
     if (失败) {
       set忙(false);
-      // 403（切换视图）/ 404（换了人登录）/ 409（正在合成）：这会儿不让传，片还留在本机，草稿条那一行留着，等条件变了再点「接着传」；其余 4xx 片已清掉，那一行也去掉
-      if (![403, 404, 409].includes(q.状态().错码 ?? 0)) set暂存们((x) => x.filter((y) => y.录音 !== g.录音));
+      // 不按状态码猜：失败后重读本机。队列只在「本应用明说不行」（且不是 403 / 404 / 409 这种只是这会儿不让传）时才清片，
+      // 网关自己的 400 / 413、断网超时、403 / 404 / 409 片都还在：还有片就留着那一行（更新段数），一片不剩才去掉；读不出来就原样不动
+      let 余: Awaited<ReturnType<typeof 重读>> = null;
+      let 读成 = true;
+      try { 余 = await 重读(g.录音); } catch { 读成 = false; }
+      if (读成) set暂存们((x) => (余 && 余.段数 > 0 ? (x.some((y) => y.录音 === g.录音) ? x.map((y) => (y.录音 === g.录音 ? 余! : y)) : [...x, 余]) : x.filter((y) => y.录音 !== g.录音)));
       return set错(`${失败}（已传上去的还在，可以保存或删掉）`);
     }
     const r = await 调(`/api/coach-rec/${g.录音}/finish`, { method: "POST", headers: { "content-type": "application/json" }, body: "{}" }).catch(() => null);
@@ -536,8 +540,8 @@ export function CoachRecDrafts({ projectId, 项目名, 草稿们, 可提交 = fa
             <div className="pd-del-band" role="group" aria-label="确认保存已传的" data-testid="crec-save-ask" onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); set问保存(null); } }}>
               <span className="pd-del-band-t">还有 {问保存.段数} 段没传完，保存后这几段就不要了</span>
               <span className="pd-del-band-a">
-                {/* 「先接着传」：点了直接开始接着传（不用再回去找「接着传」）；开关关着时本机的片传不上去（服务端不收），没有意义：改成「先不保存」，只收起这句 */}
-                <Button size="small" onClick={() => { set问保存(null); if (已暂停) return; const g = 暂存们.find((x) => x.录音 === d.id); if (g) void 接着传暂存(g); }} disabled={忙} data-testid="crec-save-ask-back">{已暂停 ? "先不保存" : "先接着传"}</Button>
+                {/* 「先接着传」：点了直接开始接着传（接着传暂存自己重读本机，不从组件早先读到的列表里找）；开关关着时本机的片传不上去（服务端不收），没有意义：改成「先不保存」，只收起这句 */}
+                <Button size="small" onClick={() => { set问保存(null); if (已暂停) return; void 接着传暂存({ 录音: d.id }); }} disabled={忙} data-testid="crec-save-ask-back">{已暂停 ? "先不保存" : "先接着传"}</Button>
                 <Button size="small" type="primary" danger loading={忙} autoFocus onClick={() => void 保存已传(d)} data-testid="crec-save-ask-go">仍然保存</Button>
               </span>
             </div>

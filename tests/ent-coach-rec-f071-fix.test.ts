@@ -248,7 +248,7 @@ it("接着传暂存：点的时候重新读本机列表，带上原项目和存�
   expect(段).toContain("await 重读(");
   expect(段).toContain("项目: g.项目 ?? projectId");
   expect(段).toMatch(/q\.放\(x\.段, x\.片, x\.数据, \{ 项目: x\.项目, 存入于: x\.存入于 \}\)/);
-  expect(草稿条).toContain("另一个窗口正在录这条");
+  expect(草稿条).toContain("这条正在录或正在传（可能在另一个窗口），等它完了再点");
 });
 
 it("保存已传的：本机还有没传的片先问（开关关着也问），给「先接着传」「仍然保存」；点的时候重新读", () => {
@@ -259,7 +259,7 @@ it("保存已传的：本机还有没传的片先问（开关关着也问），�
   const 先 = 草稿条.slice(草稿条.indexOf("{/* 「先接着传」"), 草稿条.indexOf('data-testid="crec-save-ask-back"'));
   expect(先).toContain("set问保存(null)");
   expect(先).toContain("if (已暂停) return;");
-  expect(先).toContain("void 接着传暂存(g)");
+  expect(先).toContain("void 接着传暂存({ 录音: d.id })"); // 不从旧列表里找；行为见 1213a-r4.ui
   expect(草稿条.match(/onClick=\{\(\) => void 请保存\(d\)\} data-testid="crec-save-left"/g)?.length).toBe(2); // 开关开 / 关两处都走先问
   const i = 草稿条.indexOf("const 请保存");
   expect(草稿条.slice(i, i + 400)).toContain("await 重读(d.id)");
@@ -283,16 +283,13 @@ it("面板：新的一段开始复位「存不下」；补段被拒 drop 成功�
   expect(面板).toContain("占录音锁(x.id)");
 });
 
-it("403 / 404 / 409 后片还在：草稿条那一行留着（按错码判，其余 4xx 片已清才去掉那一行）", () => {
-  const i = 草稿条.indexOf("const 接着传内");
-  const 段 = 草稿条.slice(i, i + 3500);
-  expect(段).toMatch(/if \(!\[403, 404, 409\]\.includes\(q\.状态\(\)\.错码 \?\? 0\)\) set暂存们\(/);
-});
+// 「接着传失败后行还在 / 去掉」改成行为用例，见 tests/ent-coach-rec-1213a-r4.ui.test.ts（网关 413 后行还在、本应用明说后去掉、先接着传列表为空照样传）
 
 it("面板的锁跟着这一次录音走：收尾真正结束才放；锁后到手、面板先关的到手即放；不再在 阶 = 空 或卸载时抢先放", () => {
   expect(面板).toContain("const 放这次锁 = (x: 一次)");
   expect(面板).toMatch(/try \{\s*await 收尾内\(x, 怎么\);\s*\} finally \{\s*放这次锁\(x\)/);
   expect(面板).toMatch(/if \(!本 \|\| 本\.完了\) \{ 放\(\); return; \}/);
   expect(面板).not.toContain("放锁.current");
-  expect(面板).toMatch(/这次\.current = null;\s*放这次锁\(x\);/); // 开录抛错那条路
+  // 开录抛错那条路：不在 catch 里抢先放，放在 drop / finish 那段 then 的 finally 里；时序见 1213a-r4.ui 行为用例
+  expect(面板).not.toMatch(/这次\.current = null;\s*放这次锁\(x\);/);
 });
