@@ -25,6 +25,7 @@ import { saveCustomer } from "@/app/(app)/customers/actions";
 import { 建档向导, 建档只建客户 } from "@/app/(app)/projects/actions";
 import { 给客户建项目 } from "@/app/(app)/customers/[id]/project-actions";
 import { 执行导入, 预览导入 } from "@/app/(app)/customers/import-actions";
+import { 接收现在 } from "@/lib/enterprise/receive-clock";
 import { 存本人接收 } from "@/lib/enterprise/receive-self";
 import { 自建不接收话, 过渡建 } from "@/lib/enterprise/receive-create";
 import { BUSINESS_PRESETS } from "@/lib/business-config";
@@ -47,7 +48,7 @@ const 客户入参 = (负责: string, 名: string) => ({
   name: 名, phone: 新号(), school: null, grade: null, major: null, followStatus: "待跟进", decisionStatus: "了解中", expectedSignAt: null, remark: null,
   salesOwnerId: 负责, channelId: null, referrerCustomerId: null, touchpoint: "公司资源", 企业资料: { bizLine: "内贸" },
 });
-const 跟进 = { type: "PHONE", content: "电话聊了需求", occurredAt: new Date().toISOString(), 节点: "潜客培育", 明确回复: false };
+const 跟进 = { type: "PHONE", content: "电话聊了需求", occurredAt: 接收现在().toISOString(), 节点: "潜客培育", 明确回复: false };
 const 向导入参 = (负责: string, 名: string, 分配方式?: number) => ({
   客户: 客户入参(负责, 名), 联系人: { name: "王经理", position: "采购", phone: 新号() },
   项目: { name: "一期", amount: 0, currency: "CNY", ownerId: 负责, 业务线: "内贸", ...(分配方式 === undefined ? {} : { 分配方式 }) }, 跟进,

@@ -6,6 +6,7 @@
  */
 import { createContext, useContext } from "react";
 import Link from "next/link";
+import { Alert } from "antd";
 
 type 值 = { 关着: boolean; 我: string };
 const Ctx = createContext<值>({ 关着: false, 我: "" });
@@ -14,7 +15,6 @@ export function ReceiveOffProvider({ 关着, 我, children }: { 关着: boolean;
 }
 
 export const 提前拦话 = "你的接收线索是关着的，新建负责人是自己的客户 / 项目 / 线索会被拒。";
-export const 去设置链接 = "/settings?tab=profile";
 
 /** 该不该提示：本人接收关着、且负责人是自己（负责人空 = 默认记在自己名下的入口，传 自己默认 = true） */
 export function 该提前拦(关着: boolean, 我: string, 负责人: string | null | undefined, 空即自己 = false): boolean {
@@ -22,13 +22,16 @@ export function 该提前拦(关着: boolean, 我: string, 负责人: string | n
   return 负责人 ? 负责人 === 我 : 空即自己;
 }
 
-export default function ReceiveOffNotice({ 负责人, 空即自己 = false, className }: { 负责人: string | null | undefined; 空即自己?: boolean; className?: string }) {
+export default function ReceiveOffNotice({ 负责人, 空即自己 = false }: { 负责人: string | null | undefined; 空即自己?: boolean }) {
   const { 关着, 我 } = useContext(Ctx);
   if (!该提前拦(关着, 我, 负责人, 空即自己)) return null;
   return (
-    <div role="alert" className={className ?? "receive-off-notice"} style={{ margin: "8px 0", padding: "8px 12px", borderRadius: 8, background: "var(--warn-bg, #fff7e6)", color: "var(--warn-fg, #ad6800)", fontSize: 13 }}>
-      {提前拦话}
-      <Link href={去设置链接} style={{ marginLeft: 6 }}>去打开接收 ›</Link>
-    </div>
+    <Alert
+      type="warning"
+      showIcon
+      role="alert"
+      data-testid="receive-off-notice"
+      message={<>{提前拦话}<Link href="/settings?tab=profile">去打开接收 ›</Link></>}
+    />
   );
 }
