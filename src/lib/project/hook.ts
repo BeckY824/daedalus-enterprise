@@ -44,3 +44,17 @@ export function 记接着号们(fn: 接着建, 号们: readonly string[]): 接�
 export function 接着号们(fn: unknown): readonly string[] {
   return 认得(fn) ? (接着号表.get(fn) ?? []) : [];
 }
+
+/**
+ * 建档向导已按最终负责人判过「接收 = 关」（projects/actions.ts 建档向导：指定别人看那位的接收、留在自己名下看自己的接收，过渡建不判）：
+ * 同一笔里客户那一步（saveCustomer，客户落在建的人名下）不再按「自建」重判，免得替别人建被误拦。
+ * 只认服务端登记过的「接着」，浏览器直调塞不进来，也不靠入口字样
+ */
+const 已判负责人的 = new WeakSet<接着建>();
+export function 记已判负责人(fn: 接着建): 接着建 {
+  已判负责人的.add(fn);
+  return fn;
+}
+export function 已判负责人(fn: unknown): boolean {
+  return 认得(fn) && 已判负责人的.has(fn);
+}
