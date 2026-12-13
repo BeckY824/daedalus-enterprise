@@ -136,7 +136,7 @@ function 新建限角色名单({ ctx, 开着 }: { ctx: OrgCtx; 开着: boolean }
 
 /**
  * 「销售教练只看被设的人」开关下面：每位销售教练一行，选他带哪些人（6.3，E-1211 / E-1220）。
- * 名单为空 = 这位教练看不到任何人的客户和项目（只剩公海、看板、话术库、自己入组的）；名单里已停用的人照认，显示成「已停用」。选一下存一下，写入口在 coach-scope-actions.ts
+ * 名单为空 = 这位教练看不到任何人的客户和项目（只剩公海、看板、自己入组的）；名单里已停用的人照认，显示成「已停用」。选一下存一下，写入口在 coach-scope-actions.ts
  */
 function CoachScopeList({ ctx, 开着 }: { ctx: OrgCtx; 开着: boolean }) {
   const { value, 能改, 就地, 刷新 } = ctx;
@@ -167,7 +167,7 @@ function CoachScopeList({ ctx, 开着 }: { ctx: OrgCtx; 开着: boolean }) {
   };
   return (
     <div className="org-rule-say" data-testid="coach-scope-list">
-      <span>{开着 ? "现在" : "打开后"}按下面的名单收窄；没选人的教练看不到任何人的客户和项目（只剩公海、看板、话术库、自己入组的）</span>
+      <span>{开着 ? "现在" : "打开后"}按下面的名单收窄；没选人的教练看不到任何人的客户和项目（只剩公海、看板、自己入组的；话术库按它自己的名单走）</span>
       {教练们.length === 0 && <p className="muted">还没有销售教练</p>}
       {教练们.map((c) => {
         const ids = 改了[c.id] ?? 存的[c.id] ?? [];

@@ -23,7 +23,7 @@ import { 是音频 } from "@/lib/attachment-rules";
 import { 直属上级of, 虚线上级of, type 组织 } from "./org-core";
 import { 加精写 } from "@/lib/team-scope";
 import { 教练范围人们 } from "./coach-scope";
-import { 有业务角色, 是系统管理员, 能改后台设置, type 谁 } from "./permissions";
+import { 有业务角色, 是系统管理员, 能改后台设置, 只读角色, 是教练, type 谁 } from "./permissions";
 import { 条线范围of } from "./line-viewer";
 import { 通知文字打码, 文件名打码 } from "./notice-mask";
 import { 新建话术, 业务线们 } from "./script-lib";
@@ -144,6 +144,18 @@ async function 读录音(attachmentId: string) {
 
 export type 按钮状态 = { 星id: string | null; 状态: 加精状态 | null; 能提名: boolean; 能撤销: boolean; 提名人: string | null; 已提名天: number | null };
 
+/** 已确认、但话术已被删（软删）：录音回到「没提名」，能再提名（恢复话术若以后有，条件不成立，状态自然跟着回来；驳回不在此列） */
+async function 话术已删(s: { status: string; scriptId: string | null }): Promise<boolean> {
+  if (s.status !== "已确认" || !s.scriptId) return false;
+  const t = await prisma.entScript.findUnique({ where: { id: s.scriptId }, select: { deletedAt: true } });
+  return !t || !!t.deletedAt;
+}
+
+/** 提名按钮只给能写的人：只读管理员（含只读的财务）不摆；销售教练照旧能提名（口径：所有人都能提名，教练是只读角色但提名放行） */
+function 摆提名(me: 谁, org: 组织 | null): boolean {
+  return !只读角色(me, org) || 是教练(me, org);
+}
+
 /** 录音旁按钮的状态：不是沟通录音 / 看不到 = null（不出按钮） */
 export async function 读按钮状态(me: 谁, org: 组织 | null, attachmentId: string, 可见: 可见判): Promise<按钮状态 | null> {
   if (!org) return null;
@@ -151,10 +163,11 @@ export async function 读按钮状态(me: 谁, org: 组织 | null, attachmentId:
   if (!a || !(await 可见(attachmentId))) return null;
   const s = await prisma.entRecordingStar.findUnique({ where: { attachmentId } });
   const 提名人 = s ? (await prisma.user.findUnique({ where: { id: s.nominatorId }, select: { name: true } }))?.name ?? null : null;
-  const 状态 = (s?.status as 加精状态 | undefined) ?? null;
+  const 删了 = !!s && (await 话术已删(s));
+  const 状态 = 删了 ? null : ((s?.status as 加精状态 | undefined) ?? null);
   return {
     星id: s?.id ?? null, 状态, 提名人, 已提名天: null,
-    能提名: !s || s.status === "撤销",
+    能提名: 摆提名(me, org) && (!s || s.status === "撤销" || 删了),
     能撤销: !!s && s.status === "待确认" && (s.nominatorId === me.id || 是系统管理员(me, org)),
   };
 }
@@ -168,14 +181,15 @@ export async function 提名(me: 人, org: 组织 | null, attachmentId: string, 
   if (说.length > 提名理由上限) return { ok: false, error: `提名理由最多 ${提名理由上限} 字` };
   const 有 = await prisma.entRecordingStar.findUnique({ where: { attachmentId } });
   if (有 && 有.status === "待确认") return { ok: false, error: "这条录音已经提名过了，等确认人确认" };
-  if (有 && 有.status === "已确认") return { ok: false, error: "这条录音已经加精了" };
+  const 重提自 = 有 && (有.status === "撤销" || (await 话术已删(有))) ? 有.status : null;
+  if (有 && !重提自 && 有.status === "已确认") return { ok: false, error: "这条录音已经加精了" };
   if (有 && 有.status === "驳回") return { ok: false, error: "这条录音提名后被驳回过，不再重复提名" };
   let id: string;
   try {
-    if (有) {
-      // 撤销过的：同一行回到待确认、旧票清掉，同一事务（改状态成功才清票，清票失败状态跟着回滚）
+    if (有 && 重提自) {
+      // 撤销过 / 话术被删的：同一行回到待确认、旧票清掉，同一事务（改状态成功才清票，清票失败状态跟着回滚）
       const 抢 = await prisma.$transaction(async (tx) => {
-        const n = await tx.entRecordingStar.updateMany({ where: { id: 有.id, status: "撤销" }, data: { status: "待确认", nominatorId: me.id, note: 说 || null, decidedById: null, decidedAt: null, rejectNote: null } });
+        const n = await tx.entRecordingStar.updateMany({ where: { id: 有.id, status: 重提自 }, data: { status: "待确认", nominatorId: me.id, note: 说 || null, decidedById: null, decidedAt: null, rejectNote: null, scriptId: null } });
         if (n.count !== 1) return false;
         await tx.entRecordingStarVote.deleteMany({ where: { starId: 有.id } });
         return true;

@@ -277,6 +277,24 @@ describe("场景字典", () => {
     await 读场景();
     expect(await raw.entScriptScene.count()).toBe(4);
   });
+  it("起始场景只补一份：读场景和查话术同时发（双标签 / 多进程）也是四个；已有重复的库打开时合并，话术挂到留下那份；停光后不补回", async () => {
+    await Promise.all([读场景(), 查话术({}), 读场景(), 查话术({}), 读场景(), 查话术({})]);
+    expect(await raw.entScriptScene.count()).toBe(4);
+    // 老库里已经重复的：每项两份，话术挂在后建的那份上
+    const 重 = await raw.entScriptScene.create({ data: { name: "价格异议", sortOrder: 1, preset: true } });
+    const 话 = await raw.entScript.create({ data: { title: "t", body: "b", sceneId: 重.id, bizLine: "通用", createdById: 人们.sales.id } });
+    expect(await raw.entScriptScene.count()).toBe(5);
+    const 场景们 = await 读场景();
+    expect(场景们.map((s) => s.name)).toEqual(["首次联系", "价格异议", "催回复", "复购"]);
+    expect(await raw.entScriptScene.count()).toBe(4);
+    const 留 = 场景们.find((s) => s.name === "价格异议")!;
+    expect((await raw.entScript.findUnique({ where: { id: 话.id } }))?.sceneId).toBe(留.id);
+    expect((await 查话术({ sceneId: 留.id })).length).toBe(1);
+    // 管理员把四项都停用后不会又自动补回
+    for (const s of 场景们) await 停用场景(s.id, 固定时刻);
+    expect(await 读场景()).toEqual([]);
+    expect(await raw.entScriptScene.count()).toBe(4);
+  });
   it("新增、重名拦、改名（话术跟着走）、起始四项也可停用（只是不能删）、自建的可停用且话术归未分类", async () => {
     const [首次] = await 读场景();
     const 新 = await 新增场景(人们.director.id, "老客户回访");

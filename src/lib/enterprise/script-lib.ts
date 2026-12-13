@@ -26,11 +26,40 @@ export type 话术行 = {
 };
 type 结果<T = object> = ({ ok: true } & T) | { ok: false; error: string };
 
-/** 库里一个场景都没有时补默认四项（幂等：有任何一行就不动；停用不真删，所以不会被误补回） */
+/** 默认四项的固定 id：补种靠主键唯一，多进程 / 双标签同时补也只成一份（后到的撞主键，吞掉） */
+const 默认场景id = (i: number) => `preset-scene-${i}`;
+
+/**
+ * 库里一个场景都没有时补默认四项（幂等：有任何一行就不动；管理员只能停用不能真删，所以停光了也不会被补回；
+ * 补种用固定主键，并发只成一份）。另：老库若已被并发补出重复的预置场景，这里顺手合并成一份、把话术挂到留下那份。
+ */
 export async function 确保默认场景(): Promise<void> {
-  if ((await prisma.entScriptScene.count()) > 0) return;
-  for (let i = 0; i < 默认场景们.length; i++) {
-    await prisma.entScriptScene.create({ data: { name: 默认场景们[i], sortOrder: i, preset: true } });
+  if ((await prisma.entScriptScene.count()) === 0) {
+    for (let i = 0; i < 默认场景们.length; i++) {
+      try {
+        await prisma.entScriptScene.create({ data: { id: 默认场景id(i), name: 默认场景们[i], sortOrder: i, preset: true } });
+      } catch (e) {
+        if ((e as { code?: string })?.code !== "P2002") throw e; // 别的进程先补了
+      }
+    }
+    return;
+  }
+  await 合并重复预置场景();
+}
+
+/** 同名的预置场景有多份时留一份（在用的优先，其次最早建的），话术改挂到留下那份，多的删掉；没有重复时只读一次不写 */
+async function 合并重复预置场景(): Promise<void> {
+  const 预置 = await prisma.entScriptScene.findMany({ where: { preset: true }, orderBy: [{ createdAt: "asc" }, { id: "asc" }] });
+  const 组 = new Map<string, typeof 预置>();
+  for (const r of 预置) 组.set(r.name, [...(组.get(r.name) ?? []), r]);
+  for (const 同名 of 组.values()) {
+    if (同名.length < 2) continue;
+    const 留 = 同名.find((r) => !r.disabledAt) ?? 同名[0];
+    const 多 = 同名.filter((r) => r.id !== 留.id).map((r) => r.id);
+    await prisma.$transaction(async (tx) => {
+      await tx.entScript.updateMany({ where: { sceneId: { in: 多 } }, data: { sceneId: 留.id } });
+      await tx.entScriptScene.deleteMany({ where: { id: { in: 多 } } });
+    });
   }
 }
 

@@ -13,7 +13,7 @@ import { 清能力缓存 } from "@/lib/capability-store";
 import { 注入授权读取, 现状放行新增, 能力表 } from "@/lib/capability";
 import { 注入能力载入器, 载入能力开关, 能力键前缀 } from "@/lib/capability-store";
 import { 读组织于 } from "@/lib/enterprise/org";
-import { 查话术 } from "@/lib/enterprise/script-lib";
+import { 查话术, 删话术 } from "@/lib/enterprise/script-lib";
 import { 能改话术 } from "@/lib/enterprise/script-perm";
 import {
   录音加精开着, 下级闭包, 我的确认角色, 读确认设置, 存确认设置, 提名, 撤销提名, 驳回提名, 确认提名, 读按钮状态, 查待确认, 默认确认角色, 默认业务线, 是确认人, 能进待确认,
@@ -448,5 +448,32 @@ describe("待确认入口 = 勾选的确认类别里真能确认的人（1212A-6
     const 按钮 = fs.readFileSync(path.resolve(__dirname, "../src/components/RecordingStarButton.tsx"), "utf8");
     expect(按钮).toContain("撤销录音提名");
     expect(按钮).toContain('data-testid="star-withdraw-inline"');
+  });
+});
+
+describe("加精后话术被删 / 只读角色不摆按钮（1213A 小改包 6）", () => {
+  it("已加精后话术被删：状态回到没提名、能再提名；再确认出新话术；驳回的仍不能再提名", async () => {
+    const org = await 组织();
+    await 提名(人们.other, org, 录音, "", 可见);
+    const id = (await 星())!.id;
+    const r = await 确认提名(人们.sales_mgr, org, id, 入, 固定时刻, 可见);
+    expect(r.ok).toBe(true);
+    expect((await 读按钮状态(人们.other, org, 录音, 可见))).toMatchObject({ 状态: "已确认", 能提名: false });
+    await 删话术((r as { scriptId: string }).scriptId, 固定时刻);
+    expect((await 读按钮状态(人们.other, org, 录音, 可见))).toMatchObject({ 状态: null, 能提名: true });
+    expect((await 提名(人们.other, org, 录音, "再来", 可见)).ok).toBe(true);
+    expect(await 星()).toMatchObject({ status: "待确认", scriptId: null, id });
+    expect(await raw.entRecordingStarVote.count()).toBe(0);
+    expect((await 确认提名(人们.sales_mgr, org, id, 入, 固定时刻, 可见)).ok).toBe(true);
+    expect((await 读按钮状态(人们.other, org, 录音, 可见))?.状态).toBe("已确认");
+    // 驳回的规则不动
+    await raw.entRecordingStar.update({ where: { id }, data: { status: "驳回" } });
+    expect((await 提名(人们.other, org, 录音, "", 可见)).ok).toBe(false);
+  });
+  it("只读管理员不摆提名按钮，教练和销售照旧", async () => {
+    const org = await 组织();
+    expect((await 读按钮状态(人们.admin, org, 录音, 可见))).toMatchObject({ 能提名: false });
+    expect((await 读按钮状态(人们.coach, org, 录音, 可见))).toMatchObject({ 能提名: true });
+    expect((await 读按钮状态(人们.sales, org, 录音, 可见))).toMatchObject({ 能提名: true });
   });
 });
