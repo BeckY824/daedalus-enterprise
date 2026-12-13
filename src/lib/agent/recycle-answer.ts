@@ -16,11 +16,11 @@ import { 三态界面开着, 三态标们 } from "@/lib/enterprise/tri-state-lis
 import { 三态叫法, 三态标说明, type 三态标 } from "@/lib/enterprise/tri-state-label";
 
 /** 一次最多核多少位「即将回收」的客户（超了照实说被截断，不假装数全） */
-export const 回收候选上限 = 3000;
+const 回收候选上限 = 3000;
 /** 答案里最多列几行（同 search_customers 的 30） */
-export const 回收列出上限 = 30;
+const 回收列出上限 = 30;
 
-export type 回收答 = {
+type 回收答 = {
   /** 正常跟进 / 沉睡待定 / 即将回收 / 暂缓待收 / 不计时 / 驻场暂缓 / 已在公海 / 没开客户回收 */
   状态: string;
   /** 即将回收才有，YYYY-MM-DD（北京日）；已到天数、等提醒发够的没有确切日期，不编 */
@@ -30,11 +30,12 @@ export type 回收答 = {
   说明: string;
 };
 
-export const 回收没开答: 回收答 = { 状态: "没开客户回收", 回收日: null, 剩余天数: null, 说明: "这家没开客户回收，客户不会按时间自动进公海，没有回收日" };
+const 回收没开答: 回收答 = { 状态: "没开客户回收", 回收日: null, 剩余天数: null, 说明: "这家没开客户回收，客户不会按时间自动进公海，没有回收日" };
 
-/** 一位客户的答案：标 = 三态标们 给的（活跃、公海的没有） */
-export function 回收答之(标: 三态标 | undefined, 在公海: boolean, 今天: string): 回收答 {
+/** 一位客户的答案：标 = 三态标们 给的（活跃、公海的没有）；无效客户不计时、没有钟，不能说成「正常跟进」 */
+function 回收答之(标: 三态标 | undefined, 在公海: boolean, 今天: string, 无效 = false): 回收答 {
   if (在公海) return { 状态: "已在公海", 回收日: null, 剩余天数: null, 说明: "已经在公海里，没有回收倒计时" };
+  if (无效) return { 状态: "无效客户", 回收日: null, 剩余天数: null, 说明: "无效客户：不计回收时间，没有回收日" };
   if (!标) return { 状态: 三态叫法.活跃, 回收日: null, 剩余天数: null, 说明: `${三态叫法.活跃}：还没进入回收倒计时，没有回收日` };
   if (标.态 === "待回收") {
     const n = 标.几天后进公海;
@@ -50,36 +51,33 @@ export function 回收答之(标: 三态标 | undefined, 在公海: boolean, 今
 type 行 = { id: string; salesOwnerId?: string | null; 在公海?: boolean };
 
 /** 这些客户的标（一段 500 位，同客户页一页一次查的做法，分段拼起来）；三态没开 = 开 false */
-export async function 回收标们(行们: readonly 行[], 今天: string = beijingDay(new Date())): Promise<{ 开: boolean; 标: Record<string, 三态标> }> {
+async function 回收标们(行们: readonly 行[], 今天: string = beijingDay(new Date())): Promise<{ 开: boolean; 标: Record<string, 三态标> }> {
   if (!(await 三态界面开着())) return { 开: false, 标: {} };
   const 规则 = (await 生效组织规则()).三态;
   const 对 = await 分段查(行们.filter((r) => !r.在公海), async (段) => Object.entries(await 三态标们(段.map((r) => ({ id: r.id, salesOwnerId: r.salesOwnerId ?? undefined, 在公海: false })), 规则, 今天)));
   return { 开: true, 标: Object.fromEntries(对) };
 }
 
-/** 给一批行逐位配答案（行已经是 search_customers 看得到的那几位） */
-export async function 回收答们(行们: readonly 行[], 今天: string = beijingDay(new Date())): Promise<Map<string, 回收答>> {
-  const { 开, 标 } = await 回收标们(行们, 今天);
-  return new Map(行们.map((r) => [r.id, 开 ? 回收答之(标[r.id], !!r.在公海, 今天) : 回收没开答]));
-}
-
-export type 回收匹配 = { 开: boolean; 匹配: { id: string; salesOwnerId: string | null; 剩余天数: number; 回收日: string | null }[]; 截断: boolean };
+export type 回收匹配 = { 开: boolean; 匹配: { id: string; salesOwnerId: string | null; 剩余天数: number; 回收日: string | null }[]; 截断: boolean; 上限: number };
 
 /**
  * 「N 天内回公海」：在 where（search_customers 已按可见范围和别的条件算好的）里，找即将回收（待回收、没被挡）、
  * 按列表同一个算法剩余 ≤ N 天的客户，按剩余天数从近到远排。N 不给 = 全部即将回收的（只排序、计数）。
- * 剩余 0 = 已到进公海的天数、等提醒发够（页面写「马上进公海」），算在任何 N 里
+ * 剩余 0 = 已到进公海的天数、等提醒发够（页面写「马上进公海」），算在任何 N 里。
+ * 已在公海的不算（手动放回公海、夜扫还没改钟的，钟上仍写待回收）。
+ * 候选超过 上限 位：按钟上存的最早进公海日从早到晚取（没存日期的老钟排最前，库里升序空值在前），
+ * 照实说被截断；老钟太多时「最近的」仍不一定都在内，所以只说「至少这么多」。上限可注入（测试用小数）
  */
-export async function 回收匹配们(where: Prisma.CustomerWhereInput, 天内: number | null, 今天: string = beijingDay(new Date())): Promise<回收匹配> {
-  if (!(await 三态界面开着())) return { 开: false, 匹配: [], 截断: false };
+export async function 回收匹配们(where: Prisma.CustomerWhereInput, 天内: number | null, 今天: string = beijingDay(new Date()), 上限: number = 回收候选上限): Promise<回收匹配> {
+  if (!(await 三态界面开着())) return { 开: false, 匹配: [], 截断: false, 上限 };
   const 候选 = await prisma.customer.findMany({
-    where: { AND: [where, { entClock: { is: { state: "待回收", blocked: false } } }] },
+    where: { AND: [where, { pool: { is: null } }, { entClock: { is: { state: "待回收", blocked: false } } }] },
     select: { id: true, salesOwnerId: true },
-    orderBy: { id: "asc" },
-    take: 回收候选上限 + 1,
+    orderBy: [{ entClock: { poolDueDay: "asc" } }, { id: "asc" }],
+    take: 上限 + 1,
   });
-  const 截断 = 候选.length > 回收候选上限;
-  const 核 = 截断 ? 候选.slice(0, 回收候选上限) : 候选;
+  const 截断 = 候选.length > 上限;
+  const 核 = 截断 ? 候选.slice(0, 上限) : 候选;
   const { 标 } = await 回收标们(核.map((r) => ({ id: r.id, salesOwnerId: r.salesOwnerId, 在公海: false })), 今天);
   const 匹配 = 核.flatMap((r) => {
     const 答 = 回收答之(标[r.id], false, 今天);
@@ -88,7 +86,7 @@ export async function 回收匹配们(where: Prisma.CustomerWhereInput, 天内: 
     return [{ id: r.id, salesOwnerId: r.salesOwnerId, 剩余天数: 答.剩余天数, 回收日: 答.回收日 }];
   });
   匹配.sort((a, b) => a.剩余天数 - b.剩余天数 || (a.id < b.id ? -1 : 1));
-  return { 开: true, 匹配, 截断 };
+  return { 开: true, 匹配, 截断, 上限 };
 }
 
 /** 认入参：recycleWithinDays 0–3650 的整数；不是数字 / 越界 = 无效 */
@@ -97,6 +95,12 @@ export function 认回收天内(v: unknown): number | null | "无效" {
   const n = typeof v === "number" ? v : /^\d{1,4}$/.test(String(v).trim()) ? Number(String(v).trim()) : NaN;
   return Number.isInteger(n) && n >= 0 && n <= 3650 ? n : "无效";
 }
+
+/** 这次是不是在问回收（recycleWithinDays 给了合法天数，或 recycleSort=true）；null / 空串当没给 */
+export const 问回收吗 = (args: Record<string, unknown>): boolean => args.recycleSort === true || typeof 认回收天内(args.recycleWithinDays) === "number";
+/** 在公海页问回收、又没明说范围：按「我负责的」（公海里的客户本来就没有倒计时，默认查公海必是 0），页面上的筛选也不带 */
+export const 公海页回收默认我的 = (args: Record<string, unknown>, 页面: string | undefined): boolean =>
+  页面 === "公海" && 问回收吗(args) && !(args.mine === true || args.scope === "mine" || args.scope === "team" || args.scope === "pool");
 
 /** 取前几位的 id（答案里最多列 回收列出上限 位） */
 export const 回收前几位 = (r: 回收匹配): string[] => r.匹配.slice(0, 回收列出上限).map((m) => m.id);
@@ -108,8 +112,8 @@ export const 回收排好 = <T extends { id: string }>(r: 回收匹配, 行们: 
  * 并返回要接在 summary 里的一句话（没开 / 被截断才有，否则空串）
  */
 export async function 回收收尾(
-  data: { customers?: unknown },
-  行们: readonly { id: string; salesOwnerId: string | null; pool?: unknown }[],
+  data: Record<string, unknown> & { customers?: unknown },
+  行们: readonly { id: string; salesOwnerId: string | null; pool?: unknown; poolInvalidAt?: Date | null }[],
   问回收: boolean,
   匹配: 回收匹配 | null,
   天内: number | null,
@@ -117,10 +121,17 @@ export async function 回收收尾(
 ): Promise<string> {
   const 标 = 行们.length || 问回收 ? await 回收标们(行们.map((r) => ({ id: r.id, salesOwnerId: r.salesOwnerId, 在公海: !!r.pool })), 今天) : { 开: false, 标: {} as Record<string, 三态标> };
   if (标.开) {
-    const 在 = new Map(行们.map((r) => [r.id, !!r.pool]));
-    for (const c of (data.customers ?? []) as { id: string; 回收?: 回收答 }[]) c.回收 = 回收答之(标.标[c.id], 在.get(c.id) === true, 今天);
+    const 在 = new Map(行们.map((r) => [r.id, r]));
+    for (const c of (data.customers ?? []) as { id: string; 回收?: 回收答 }[]) { const r = 在.get(c.id); c.回收 = 回收答之(标.标[c.id], !!r?.pool, 今天, !!r?.poolInvalidAt); }
   }
   if (!问回收) return "";
-  Object.assign(data, { 回收口径: !标.开 ? 回收没开答.说明 : `即将回收 = 客户回收开着、客户进入「即将回收」且没被暂缓；回收日和剩余天数按北京日历日、和客户列表「N 天后进公海」同一算法${天内 !== null ? `；只列 ${天内} 天内进公海的` : ""}；暂缓待收 / 沉睡待定 / 不计时 / 已在公海 的客户没有回收日，不在这里` });
-  return !标.开 ? `；${回收没开答.说明}` : 匹配?.截断 ? `；即将回收的客户太多，只核了前 ${回收候选上限} 位，数字可能偏少` : "";
+  // 说明放在 customers 之前：模型只看得到 data 的前 12000 字，口径和截断说明不能排在长长的客户行后面被切掉
+  const 客户们 = data.customers;
+  delete data.customers;
+  Object.assign(data, {
+    ...(标.开 && 匹配?.截断 ? { 回收已截断: `即将回收的客户太多，只核了到期靠前的 ${匹配.上限} 位（按钟上存的最早进公海日从早到晚取），total 和名单至少这么多；最近的不一定都在内，回答要说明数字可能偏少` } : {}),
+    回收口径: !标.开 ? 回收没开答.说明 : `即将回收 = 客户回收开着、客户进入「即将回收」且没被暂缓、不在公海；回收日和剩余天数按北京日历日、和客户列表「N 天后进公海」同一算法；剩余 0 = 已到天数、等提醒发够就进公海${天内 !== null ? `；只列 ${天内} 天内进公海的` : ""}；暂缓待收 / 沉睡待定 / 不计时 / 无效客户 / 已在公海 的客户没有回收日，不在这里`,
+    customers: 客户们,
+  });
+  return !标.开 ? `；${回收没开答.说明}` : 匹配?.截断 ? `；即将回收的客户太多，只核了到期靠前的 ${匹配.上限} 位，数字可能偏少` : "";
 }
