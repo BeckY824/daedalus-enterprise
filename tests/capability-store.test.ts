@@ -1,6 +1,6 @@
 import { describe, it, expect, afterEach, beforeEach } from "vitest";
 import { 能力, 能力表, 现状放行新增, 新功能开着, 注入授权读取 } from "@/lib/capability";
-import { 读能力开关, 载入能力开关, 写能力开关, 清能力缓存, 注入能力载入器, 解析能力值, 能力键前缀 } from "@/lib/capability-store";
+import { 读能力开关, 载入能力开关, 写能力开关, 清能力缓存, 读库能力开关, 注入能力载入器, 解析能力值, 能力键前缀 } from "@/lib/capability-store";
 import { prisma } from "@/lib/prisma";
 
 const 还原: (() => void)[] = [];
@@ -68,6 +68,20 @@ describe("能力开关读取接 Setting 表", () => {
     await 写能力开关("channel", undefined);
     expect(读能力开关("channel")).toBeUndefined();
     expect(await prisma.setting.findUnique({ where: { key: `${能力键前缀}channel` } })).toBeNull();
+  });
+
+  it("默认载入（读设置缓存、不另查 LIKE）：别处写完设置、失效缓存后，后台重读和直读库一致；本进程写开关后不读回写之前的", async () => {
+    const { invalidateSettingsCache, getSetting } = await import("@/lib/settings");
+    await getSetting("x"); // 热设置缓存
+    await prisma.setting.create({ data: { key: `${能力键前缀}channel`, value: "false" } });
+    invalidateSettingsCache();
+    await 载入能力开关();
+    expect(读能力开关("channel")).toBe(false);
+    expect(Object.fromEntries(await 读库能力开关())).toEqual({ channel: false });
+    // 本进程写：设置缓存也要作废，3 秒内后台重读不能把旧值读回来
+    await 写能力开关("channel", true);
+    await 载入能力开关();
+    expect(读能力开关("channel")).toBe(true);
   });
 
   it("读的过程中本进程写过：这次读到的旧数据不放进缓存", async () => {

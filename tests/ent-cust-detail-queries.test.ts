@@ -151,6 +151,9 @@ afterAll(async () => { vi.unstubAllEnvs(); invalidateSettingsCache(); await pris
 async function 量(谁: 人 = 甲, 过时钟毫秒 = 0): Promise<string[]> {
   mocks.user = { ...谁 };
   const 开 = () => 以谁的身份(谁.id, () => CustomerPage({ params: Promise.resolve({ id: 客户 }), searchParams: Promise.resolve({}) } as never));
+  // 热两遍：清过的库第一次打开会顺手建默认字典、写记号（Setting 变了，设置缓存按库指纹作废），只热一遍量到的就成了「第一次打开」
+  await 开();
+  记.缓存.clear();
   await 开();
   if (过时钟毫秒) { vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(Date.now() + 过时钟毫秒); }
   try {
@@ -166,16 +169,16 @@ describe("客户详情一次打开的查询条数", () => {
     await prisma.entMember.update({ where: { userId: 甲.id }, data: { managerId: 经理.id } });
     const 管 = await 造人("adm", "admin");
     忘掉企业版范围(); invalidateSettingsCache();
-    const 数: string[] = [];
+    // 各角色一次打开的条数（12-14 实测，上限 = 实测 +0）：销售 120、销售管理 117、系统管理员 107
+    const 上限: Record<string, number> = { jia: 客户详情查询上限, jl: 117, adm: 107 };
     for (const 谁 of [甲, 经理, 管]) {
       await 量(谁);
       const 热 = await 量(谁);
       const 冷 = await 量(谁, 兜底毫秒 + 1000);
       const 齐 = (l: string[]) => l.map((q) => q.replace(/\s+/g, " ")).sort();
-      数.push(`${谁.name} ${热.length} ${冷.length}`);
+      expect(热.length, 谁.name).toBeLessThanOrEqual(上限[谁.name]);
       expect(齐(冷), 谁.name).toEqual(齐(热));
     }
-    expect(数.join(" | ")).toBe("TMP");
   });
 
   it("按组织看的销售、有 3 个项目的客户：一共不超过上限条", async () => {
