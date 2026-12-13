@@ -36,7 +36,7 @@ export default function RecordingStarCard() {
   }
   return (
     <Card title="录音加精确认人" data-testid="star-settings" data-set-find="录音加精 确认人 话术库 提名">
-      <p className="muted">所有人都能提名通话录音；提名后进话术库「待确认」，下面选中的人确认、写成话术才进话术库。</p>
+      <p className="muted">除只读管理员、财务外，看得到录音的人都能提名通话录音（销售教练也能）；提名后进话术库「待确认」，下面选中的人确认、写成话术才进话术库。</p>
       <Flex vertical gap={12}>
       <div><Checkbox.Group data-set-id="business.star_confirmers" aria-label="确认人" value={角} options={角色们} onChange={(v) => set角色(v as string[])} /></div>
       <div><SaveButton disabled={!改了 || 角.length === 0} data-testid="star-settings-save" 做={存}>保存</SaveButton></div>
