@@ -576,6 +576,7 @@ export async function 勾交付(me: 谁, projectId: string, 项: 交付项, 勾:
   if (!(项 in 交付项们)) return { ok: false, error: "没有这一项" };
   const 规则 = await 生效组织规则();
   const 状态开 = await 客户状态自动();
+  const org = await 权限组织();
   return 查完再写(async (tx) => {
     const p = await tx.project.findUnique({ where: { id: String(projectId ?? "") } });
     if (!p) return { ok: false as const, error: "这个项目已经不在了，刷新看看" };
