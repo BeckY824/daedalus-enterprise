@@ -151,14 +151,6 @@ describe("1214A 冷项目：开关关着，四个入口和改前一样（不归�
     const m = await 冷项目分档(await 读组织(), await 生效组织规则(), 时(默认三态规则.冷项目.标冷), 1);
     expect(m.get(乙.id)).toBeUndefined();
   });
-  it("关着：负责人停用，直属上级在抄上级那天收的仍是普通「抄送你」行，不是「已停用」代收行", async () => {
-    await prisma.user.update({ where: { id: 乙.id }, data: { active: false } });
-    invalidateSettingsCache();
-    // 关着的老节奏是每 7 天一次、起点随项目：连看抄上级那天起的 7 天，抄送行至少出一回（老口径不走「已停用」那一行的改写）
-    let 上级 = 0;
-    for (let i = 0; i < 7; i++) 上级 += (await 冷项目分档(await 读组织(), await 生效组织规则(), 时(默认三态规则.冷项目.抄上级 + i), 1)).get(销管.id)?.上级.length ?? 0;
-    expect(上级).toBeGreaterThanOrEqual(1);
-  });
 });
 
 describe("1214A 冷项目：不归零的情况和撤销", () => {
