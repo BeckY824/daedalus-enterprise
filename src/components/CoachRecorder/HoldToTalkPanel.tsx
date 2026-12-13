@@ -23,26 +23,17 @@ import type { 录音给界面 } from "@/lib/enterprise/coach-rec-db";
 import { 复制文字 } from "@/lib/clipboard";
 import { 按住上限毫秒, 点按上限毫秒, 最短录音毫秒, 录音每片毫秒, 片上限字节, type 打断原因 } from "@/lib/enterprise/coach-rec";
 import { 建浏览器片存储 } from "./chunk-store";
+import { 建进度记号, type 进度记号 } from "./rec-progress";
 import { 占录音锁 } from "./rec-lock";
 import { 建片队列, 慢话, 丢段怎么办, type 片队列, type 队列状态 } from "./uploader";
 import { 能网页录, 麦克风权限, 开麦, 开麦错话, 开录, 网页录每秒字节, type 网页录音 } from "./web-recorder";
 import { 在飞书里, 准备飞书录音, 飞书录每秒字节, type 飞书录音器 } from "./feishu-recorder";
 
-import { 读式, 记式, 读秒, 调, type 录法式 } from "./panel-util";
+import { 读式, 记式, 读秒, 调, 收尾超时毫秒, 新令牌, 丢或存, 话, type 录法式 } from "./panel-util";
 export { 读秒 };
 export type { 录法式 };
 const 上滑取消距离 = 60;
 const 倒数毫秒 = 30_000;
-
-/** drop / finish 最多等这么久：超时按失败处理（面板锁住，不当成「已取消」） */
-const 收尾超时毫秒 = 20_000;
-/** 这一次录音的幂等号：开录时生成，start / resume / 每片 / finish / drop 都带着，服务端凭它认「是不是同一次」 */
-const 新令牌 = (): string => (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function" ? crypto.randomUUID() : `t${Date.now().toString(36)}${Math.random().toString(36).slice(2, 12)}`);
-/** 出错要收掉这一段：服务端已收到片就「保存已传的」（finish），一片没收到才 drop（F-071：飞书录出错 / 开录抛错不再连带删已传的片） */
-async function 丢或存(id: string, 已传片: number, 令牌: string) {
-  return 调(`/api/coach-rec/${id}/${丢段怎么办(已传片)}`, { 令牌 }, 收尾超时毫秒).catch(() => null);
-}
-const 话 = (x: { 体: Record<string, unknown> }, 默认: string) => (typeof x.体.error === "string" ? x.体.error : 默认);
 
 type 一次 = {
   录法: "网页" | "飞书";
@@ -62,6 +53,8 @@ type 一次 = {
   /** 这次录音的 Web Lock：跟着这一次走，收尾真正结束（传完、finish / drop 回来或失败）才放；锁比收尾晚到手时看「完了」直接放掉 */
   放锁?: () => void;
   完了?: boolean;
+  /** 网页录的「录到哪了」记号（rec-progress.ts）：收尾时停心跳；正常结束写「完」、不要了清掉 */
+  记?: 进度记号;
 };
 /** 这一次彻底结束：放掉它的锁；之后才到手的锁（等锁慢于收尾 / 面板已关）到手即放 */
 const 放这次锁 = (x: 一次) => { x.完了 = true; const f = x.放锁; x.放锁 = undefined; f?.(); };
@@ -145,6 +138,7 @@ export function HoldToTalkPanel({ projectId, 项目名, 续, 关, 改传文件, 
 
   const 收尾内 = useCallback(async (x: 一次, 怎么: "松手" | "取消" | { 打断: 打断原因 }) => {
     x.结束中 = true;
+    x.记?.停();
     set问丢段(false);
     const 时长 = Date.now() - x.起;
     void 常亮.current?.release().catch(() => {});
@@ -155,6 +149,7 @@ export function HoldToTalkPanel({ projectId, 项目名, 续, 关, 改传文件, 
     if (丢) {
       x.web?.取消();
       x.fs?.取消();
+      x.记?.清();
       x.队列.停();
       这次.current = null;
       set阶("收");
@@ -175,7 +170,7 @@ export function HoldToTalkPanel({ projectId, 项目名, 续, 关, 改传文件, 
     const 打断 = typeof 怎么 === "object" ? 怎么.打断 : undefined;
     set阶("收");
     try {
-      if (x.web) await x.web.停();
+      if (x.web) { await x.web.停(); x.记?.记完(); }
       if (x.fs) {
         const 段 = await x.fs.停();
         for (let i = 0; i * 片上限字节 < 段.数据.byteLength; i++) x.队列.放(x.段, i, new Blob([段.数据.slice(i * 片上限字节, (i + 1) * 片上限字节)]));
@@ -337,7 +332,11 @@ export function HoldToTalkPanel({ projectId, 项目名, 续, 关, 改传文件, 
     本次 = x;
     try {
       if (fs) fs.开始({ 音量: set音量, 断了: (原因) => void 收尾({ 打断: 原因 }) });
-      else x.web = 开录(流!, { 每片毫秒: 录音每片毫秒, 片到了: (b, i) => 队列.放(段, i, b), 音量: set音量, 断了: (原因) => void 收尾({ 打断: 原因 }) });
+      else {
+        const 记 = 建进度记号({ 账号, 段, 起: x.起, 每片毫秒: 录音每片毫秒, 编号 });
+        x.web = 开录(流!, { 每片毫秒: 录音每片毫秒, 片到了: (b, i) => { 队列.放(段, i, b); 记.片交了(i); }, 音量: set音量, 断了: (原因) => void 收尾({ 打断: 原因 }) });
+        x.记 = 记.开();
+      }
       x.fs = fs ?? undefined;
     } catch {
       for (const t of 流?.getTracks() ?? []) t.stop();
