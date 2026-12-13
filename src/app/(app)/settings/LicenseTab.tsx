@@ -14,7 +14,7 @@ export default function LicenseTab({ value }: { value: 授权信息视图 }) {
     ["授权有效期至", value.有效期至],
   ];
   return (
-    {/* 标题「授权信息」由外层段标题写（U-15⑥），卡上不再写第二遍 */}
+    // 标题「授权信息」由外层段标题写（U-15⑥），卡上不再写第二遍
     <Card size="small" data-set-id="license.info" data-set-find="授权 席位 有效期 版本 功能">
       {value.原因 && <p className="set-id-who" data-testid="license-reason">{value.原因}</p>}
       <dl className="set-license">
