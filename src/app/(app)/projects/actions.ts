@@ -16,7 +16,7 @@ import { revalidatePath } from "next/cache";
 import { 读项目详情 } from "./[id]/load";
 import type { 项目详情Props } from "./[id]/ProjectDetail";
 import { prisma, defaultClient } from "@/lib/prisma";
-import { 不能当负责人, 不能接收 } from "@/lib/owners";
+import { 不能当负责人, 不能接收 } from "@/lib/owners"; import { 自建不接收问题, 过渡建 } from "@/lib/enterprise/receive-create";
 import { 公海自领问题 } from "@/lib/enterprise/recycle-cap";
 import { requireUser } from "@/lib/auth";
 import { recordAudit } from "@/lib/audit";
@@ -37,7 +37,7 @@ import { 入口建档向导 } from "@/lib/enterprise/dupe-ledger";
 import { 验联系人号码们, 号码种类表, 种类叫法, type 验好的行 } from "@/lib/enterprise/customer-v2-db";
 import { 每人最多号码 } from "@/lib/enterprise/customer-v2";
 import type { Prisma } from "@/generated/prisma";
-import { 登记接着建, 记联系人带号, 记接着号们 } from "@/lib/project/hook";
+import { 登记接着建, 记已判负责人, 记联系人带号, 记接着号们 } from "@/lib/project/hook";
 import { 市场判定闸, 落市场判定, 市场判定终止 } from "@/lib/enterprise/market-judge-entry";
 import { 合成建档提示, 判不合格 } from "@/lib/enterprise/market-judge-core";
 import { 签首条附件票 } from "@/lib/enterprise/first-follow-ticket";
@@ -339,6 +339,7 @@ export async function 建档向导(输入: 建档向导输入) {
       }
     }
 
+    const 自建 = 分配 && 过渡建(分配.i, 定时) ? null : await 自建不接收问题(me.id, 好.项目.ownerId); if (自建) return { ok: false as const, error: 自建 };
     const 建了: Partial<建好的> = {};
     const 向导 = 向导接着建(me, 好, 建了, 清历史隐藏标记, 记重复标记, async (名, 原) => (await 新项目起点(名, { 原节点: 原 })).node);
     // 企业版客户状态跟着项目算（cust-status-auto-db.ts）：开关事务外读，建好项目后在同一笔事务里算
@@ -372,6 +373,7 @@ export async function 建档向导(输入: 建档向导输入) {
       await 记别的号行(tx, customerId, 建了.contactId ?? null, 别的号行);
       await 跟着项目重算(tx, 状态开, [customerId]);
     }));
+    记已判负责人(接着); // 上面已按最终负责人判过接收（指定看那位、留自己看自己、过渡建不判）；客户那一步不再按自建重判
     // 联系人带着号：第一行可以空着（M-必填-01 任一联系方式；只有座机这类占不了企业号码的号也能建）。第一行的号建好也记到主要联系人（saveCustomer，E-260）
     if (号码行?.有) 记联系人带号(接着);
     记接着号们(接着, 向导号字们(input));
@@ -557,6 +559,7 @@ async function 只建客户写(me: Awaited<ReturnType<typeof requireUser>>, 输�
     }
   }
 
+  const 自建 = 客户.项目分配 ? null : await 自建不接收问题(me.id, String(客户.salesOwnerId || me.id)); if (自建) return { ok: false as const, error: 自建 };
   const 建了: Partial<建好的客户> = {};
   const 建 = 只建客户接着建(me, 好, 建了, 清历史隐藏标记, 补潜客培育, 记重复标记);
   // 只写刚建的这个客户和它名下的东西，放开范围（同建档：负责人不是我时客户一建好在我这儿可能是只读的）

@@ -30,6 +30,8 @@ import { accessibleWorkspacesFor } from "@/lib/tenant/workspace-access";
 import { llmEnabled, listModelOptions } from "@/lib/llm";
 import { 读AI计次, 不计次 } from "@/lib/ai-meter";
 import { AiMeterProvider } from "@/components/AiCost";
+import { ReceiveOffProvider } from "@/components/ReceiveOffNotice";
+import { 自建会被拦 } from "@/lib/enterprise/receive-create-ui";
 import { 记下分机留存起 } from "@/lib/phone-dedupe";
 import { ShortcutProvider } from "@/components/Shortcut";
 import { 背调有入口 } from "@/lib/research/channel";
@@ -192,6 +194,7 @@ export default async function AppLayout({
     <BusinessProvider value={business} timeZone={businessTimeZone()}>
       {/* 反馈：托管版和桌面端有我们这个云可发，自部署的开源版没有，按钮改去 GitHub issues；企业版不放反馈键 */}
       <AiMeterProvider 初值={AI计次}>
+      <ReceiveOffProvider 关着={await 自建会被拦(user.id)} 我={user.id}>
       <ResearchEntryProvider value={背调有入口(process.env, 有AI) && (!企业版() || (await 客户背调开着() && 能首页背调(user, await 权限组织())))}>
       <AppShell
         user={user}
@@ -244,6 +247,7 @@ export default async function AppLayout({
       {/* 企业版运行记录（28-⑤）：浏览器里没人接住的错报给服务器，每天出摘要（lib/telemetry/、scripts/telemetry-daily.mjs） */}
       {遥测开着() && <ErrorReporter />}
       </ResearchEntryProvider>
+      </ReceiveOffProvider>
       </AiMeterProvider>
     </BusinessProvider>
     </ShortcutProvider>

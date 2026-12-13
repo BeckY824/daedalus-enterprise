@@ -1,14 +1,13 @@
 "use client";
 
 import DatePicker from "@/components/BusinessDatePicker";
-
 import { isCalendarDate } from "@/lib/schedule-date";
 import { isFormValidationError, requiredText, 电话格验, 跳到第一处 } from "@/lib/form-validation";
 import { 滚法 } from "@/lib/reduced-motion";
 
 import OptionInput from "@/components/OptionInput";
 import { useEffect, useRef, useState } from "react";
-import SaveButton from "@/components/SaveButton";
+import ReceiveOffNotice from "@/components/ReceiveOffNotice"; import SaveButton from "@/components/SaveButton";
 import { Alert, AutoComplete, Button, Col, Divider, Form, Input, Modal, Segmented, Row, Select, Space, Spin, Tag, Typography } from "antd";
 import { PlusOutlined } from "@ant-design/icons";
 import { FOLLOW_STATUSES, DECISION_STATUSES } from "@/lib/constants";
@@ -701,6 +700,7 @@ function CustomerFormInner({
               </Form.Item>
             </Col>
           )}
+          {!editing && <Col span={24}><Form.Item noStyle shouldUpdate>{() => <ReceiveOffNotice 负责人={form.getFieldValue("salesOwnerId")} 空即自己 />}</Form.Item></Col>}
         </Row>
 
         {/*

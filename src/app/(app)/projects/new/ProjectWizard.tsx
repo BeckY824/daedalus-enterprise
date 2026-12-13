@@ -1,5 +1,6 @@
 "use client";
 
+import ReceiveOffNotice, { 向导提前拦负责人 } from "@/components/ReceiveOffNotice";
 import { 下一步选择器属性, 几天后默认钟点 } from "@/lib/project/next-step-picker";
 import { 选择器取值 } from "@/lib/project/next-step-time";
 import { Fragment, useEffect, useRef, useState, useSyncExternalStore } from "react";
@@ -77,10 +78,8 @@ import FollowMeaningLine from "@/components/FollowMeaningLine";
 import { useFollowJudge } from "@/components/useFollowJudge";
 import { 全称提示, 全称像人名, 像人名提示, 名称框提示, 新建客户名必填话, 客户名写单位话 } from "@/lib/enterprise/fullname-hint";
 import { 只是限时句 } from "@/lib/enterprise/claim-prompt-text";
-
 const 草稿键 = "项目建档向导";
 const 时间格式 = "YYYY-MM-DD HH:mm";
-
 /** 向导第一行下面多加的一行号码：kind = ContactMethod.kind（customer-v2.ts 内置号码种类） */
 type 多的号 = { kind?: string; value: string };
 /** 第一行号码类型 → 多加一行默认的 kind（跟第一行同类） */
@@ -130,7 +129,6 @@ type 稿 = {
   /** 节点：企业版首条沟通必选（跟进节点 = 项目落在线索阶段哪一步，最多到线索验证）；下一步 = 下一步计划（文字，企业版；开了超时回收时必填，11-05）；团队版没有 */
   跟进: { type: string; method?: string | null; content: string; occurredAt: string; 下一步时间?: string | null; 节点?: string; 下一步?: string | null };
 };
-
 /** 企业版新建线索（10-26）：负责人、渠道必选；只留联系方式、首次沟通记录、跟进节点、下一步这几格预设 */
 /** 分配方式们：这个人能用、还启用着的分配方式（10-27 A7：五种都生效，只有「指定分配」要选负责人） */
 /** 默认分配方式：按业务角色（11-01 会议 §1 / §3：市场 → 自动分配，销售 → 个人自持，其他 → 暂不分配）；是销售：选自动分配要再确认（A9） */
@@ -915,6 +913,7 @@ function WizardBody({ users, 要下一步, 企业, 新线索, 弹窗, 开关, �
   */
   const 只建摆 = 摆只建分配(带项目, 企业);
   const 只建方式 = 只建摆 ? d.只建分配?.方式 : undefined;
+  const 提前拦负责人 = 向导提前拦负责人({ 企业: !!企业, 带项目, 要选负责人: !!企业 && 要选负责人(d, 企业), 分配方式: d.项目.分配方式, 项目负责人: d.项目.ownerId, 只建方式, 客户负责人: d.客户负责人, 我: 我?.id }); // 接收关着时的提前提示
   const 只建说明 = 只建方式 === 0 ? `${b.customer}和潜客培育项目一起给下面选的负责人`
     : 只建方式 === 1 ? (企业?.按区域 ? 区域分配说明 : 分配说明[1]) : 只建方式 !== undefined ? 分配说明[只建方式] : "自动建的潜客培育项目怎么分";
   // 市场判定（E-951）：判完分配方式跟着定（不合格 = 暂不分配、锁住；合格 = 只剩指定 / 自动），判定的几格摆在分配方式前面
@@ -1220,6 +1219,7 @@ function WizardBody({ users, 要下一步, 企业, 新线索, 弹窗, 开关, �
         </div>}
       </section>
 
+      <ReceiveOffNotice 负责人={提前拦负责人} />
       <section className="cr-sec" aria-label="项目">
         <div className="cr-sec-head">
           <b>项目</b>

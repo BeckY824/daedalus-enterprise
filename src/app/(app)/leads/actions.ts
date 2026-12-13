@@ -27,6 +27,7 @@ import { recordAudit, type Actor } from "@/lib/audit";
 import { getBusiness } from "@/lib/business";
 import { 线索转档案 } from "@/lib/lead-convert";
 import { 企业版 } from "@/lib/enterprise/switch";
+import { 自建不接收问题 } from "@/lib/enterprise/receive-create";
 import { 公海线索先领取话 } from "@/lib/enterprise/pool-rules";
 import { 公海客户要先领取 } from "@/lib/enterprise/pool-customer-guard";
 import { 真删挡 } from "@/lib/enterprise/soft-delete";
@@ -137,6 +138,9 @@ export async function saveLead(input: {
       if (协同.走) return { ok: false as const, error: 协同.反馈, 同号协同: true as const };
     }
   }
+  // T-0222 余项：关了接收的人不能新建负责人是自己的线索（同号协同之后、写库之前判：关着的人录已有人跟的号，只记一笔）
+  const 自建挡 = input.id ? null : await 自建不接收问题(user.id, data.ownerId);
+  if (自建挡) return { ok: false as const, error: 自建挡 };
   // 新建的线索编号：企业版名片建档拿它挂名片原图（联系人附件）
   let 新id: string | undefined;
   if (input.id) {
@@ -281,6 +285,8 @@ export async function convertLead(id: string, 跟进?: 向导跟进): Promise<
   const 我 = await 限定的我(defaultClient);
   // 团队开了互看：同事的客户看得到、但并不过去（并 = 改那位客户）
   const 读我 = await 读的我(defaultClient);
+  const 自建挡 = await 自建不接收问题(user.id, lead.ownerId ?? user.id); // 转化 = 建出负责人是线索负责人的客户
+  if (自建挡) return { ok: false as const, error: 自建挡 };
   const 项目 = await 转项目前查(b, user, lead.ownerId ?? user.id, 跟进);
   if (项目 && "error" in 项目) return { ok: false as const, error: 项目.error };
   const outcome = await prisma.$transaction(async (tx) => {
@@ -424,6 +430,8 @@ export async function mergeLeadInto(leadId: string, customerId: string, 跟进?:
   if (!对得上) return { ok: false, error: `线索${邮箱 ? "邮箱" : "电话"}和${b.customer}「${customer.name}」对不上，不能并` };
   const 项目 = await 转项目前查(b, user, lead.ownerId ?? user.id, 跟进);
   if (项目 && "error" in 项目) return { ok: false, error: 项目.error };
+  const 自建挡 = 项目 ? await 自建不接收问题(user.id, lead.ownerId ?? user.id) : null; // 并进现有客户只在建项目时才算新增
+  if (自建挡) return { ok: false, error: 自建挡 };
 
   const 结果 = await prisma.$transaction(async (tx) => {
     // 唯一约束不分人：要看全部（关联着那位的线索可能是同事的）

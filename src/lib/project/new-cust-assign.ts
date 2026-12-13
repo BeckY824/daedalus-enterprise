@@ -18,6 +18,7 @@ import type { requireUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
 import { 不能接收 } from "@/lib/owners";
+import { 自建不接收问题, 过渡建 } from "@/lib/enterprise/receive-create";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 读组织 } from "@/lib/enterprise/org";
 import { 读市场成员们 } from "@/lib/enterprise/market-db";
@@ -69,6 +70,10 @@ export async function 认新客户分配(me: 我, 交: unknown, 选的负责人:
   if (负责人 !== me.id) {
     const 问题 = (await 不能接收(负责人)) ?? (await 指定问题(org, 负责人));
     if (问题) return { error: 问题 };
+  } else if (!过渡建(序, null)) {
+    // recv4：指定给自己、暂不分配 = 建好就是自己持有，关了接收的拦（自动分配先建后分，不拦）；同一个判断 自建不接收问题
+    const 自建 = await 自建不接收问题(me.id, 负责人);
+    if (自建) return { error: 自建 };
   }
   const 按区域 = 序 === 1 && 按区域分配of(org, me.id);
   let 手选方向: 线 | null = null;
