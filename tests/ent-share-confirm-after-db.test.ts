@@ -162,7 +162,7 @@ describe("sharefix：项目页同意后去哪", () => {
     const bar = fs.readFileSync(path.join(process.cwd(), "src/app/(app)/projects/ShareConfirmBar.tsx"), "utf8");
     expect(bar).toMatch(/r\.ok && !处理后 && r\.去/);
     expect(bar).toContain("已同意，项目已成立");
-    expect(bar).toMatch(/router\.push\(r\.去\)/);
+    expect(bar).toMatch(/去\.push\(r\.去\)/);
     const page = fs.readFileSync(path.join(process.cwd(), "src/app/(app)/projects/[id]/page.tsx"), "utf8");
     expect(page).toMatch(/成立后的客户\(/);
     const home = fs.readFileSync(path.join(process.cwd(), "src/app/(app)/dashboard/ShareConfirmHomeTodo.tsx"), "utf8");
