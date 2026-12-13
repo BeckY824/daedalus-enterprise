@@ -26,6 +26,7 @@ import { 算三态, 差天, 待回收提醒次数, 计时起算日, 客户回收
 import { 换负责人们of, 并上撤销计次, 撤销计次们 } from "./tri-state-transfer";
 import { 系统, 超时自动转理由 } from "@/lib/project/timeout";
 import { 冷档of, 冷项目新口径开着 } from "./cold-days";
+export { 冷项目新口径开着 };
 import { 分段查, 导入完成日们, 起算偏移们, 有效历史标记, 收三态客户, 三态开着, 读占位词, 读沟通附件们, 按行造词表, 判定词表键们, 待交接理由, type 三态客户 } from "./tri-state-db";
 import { 继续持有身份, 暂缓回收不给, 能代选了, 代选起始, type 在计时 } from "./tri-state-hold";
 import { 无效沟通原因of, 二期无效原因, 有内容的沟通, 沟通生效时刻, 沟通生效时刻SQL, 生效时刻余量, type 判定词表, type 沟通附件, 暂缓回收, 让同事结束项目, 历史不算话, type 无效沟通原因 } from "./tri-state-quota";
