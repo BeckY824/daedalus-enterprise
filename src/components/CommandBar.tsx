@@ -124,6 +124,14 @@ export default function CommandBar({ 有AI, 企业版项目 = false, 全局搜�
   const 数据 = 要搜 && 搜到?.词 === 词 ? 搜到.r : null;
   const 搜着 = 要搜 && 搜到?.词 !== 词;
   const 第几次 = useRef(0);
+  /** 「正在搜」时按了回车：不抢着跳（那时列表只有页面，会把人送错地方或空问一句），排队等首批结果回来再走 */
+  const 排队 = useRef(false);
+  useEffect(() => { 排队.current = false; }, [词, open]);
+  useEffect(() => {
+    if (排队.current && !搜着) { 排队.current = false; 走(); }
+    // 走() 读的是当下这一帧的行们 / idx，结果就绪那一帧已是最新；只在「搜着」变回 false 时触发一次
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [搜着]);
   useEffect(() => {
     if (!要搜) return;
     const 这次 = ++第几次.current;
@@ -241,6 +249,7 @@ export default function CommandBar({ 有AI, 企业版项目 = false, 全局搜�
                 // 输入法还在选字时的回车是上屏，不是「去」
                 if (e.nativeEvent.isComposing) return;
                 e.preventDefault();
+                if (搜着) { 排队.current = true; return; }
                 走();
               } else if (e.key === "Escape") {
                 // 标记成「处理过了」：底下首页那句「Esc 打断回答」看到它就不再接（lib/esc.ts）

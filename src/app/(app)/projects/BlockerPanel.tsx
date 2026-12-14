@@ -16,6 +16,7 @@ import { 发布卡点Action, 认领卡点Action, 完成卡点Action, 删卡点Ac
 import { useFormDraft } from "@/components/FormDraft";
 import { 有字 } from "@/lib/form-draft";
 import { 动作出错话 } from "@/lib/stale-deploy";
+import { 没填好话, 是没填好话 } from "@/lib/form-validation";
 
 export type { 卡点卡 };
 
@@ -97,7 +98,7 @@ export const 原因选择 = ReasonSelect;
  * 从一条沟通记录发布卡点：类型、影响、阻碍原因（多选、必填）、资源申请（11-19 去掉标题、卡在哪儿，同记沟通里的卡点）。
  * 不指给谁：发出去是「待接受」，看得到的人都能认领（11-01 定稿 B1/B3）
  */
-export function PublishBlockerModal({ followUpId, 默认, 原因们, 沟通们, onClose }: { followUpId: string; 默认: 卡点默认; 原因们: string[]; /** 「挂在」可换到哪条沟通（项目详情给；不给就只写挂在哪、不能换） */ 沟通们?: 可挂沟通[]; onClose: () => void }) {
+export function PublishBlockerModal({ followUpId, 默认, 原因们, 沟通们, onClose, on存好 }: { followUpId: string; 默认: 卡点默认; 原因们: string[]; /** 「挂在」可换到哪条沟通（项目详情给；不给就只写挂在哪、不能换） */ 沟通们?: 可挂沟通[]; onClose: () => void; /** 存好了（关框之前）：项目详情借它把「卡点」那块展开，新卡点一眼看到 */ on存好?: () => void }) {
   const { 跑 } = useRun();
   const [挂在, set挂在] = useState(followUpId);
   const 挂的那条 = 沟通们?.find((f) => f.id === 挂在);
@@ -129,7 +130,7 @@ export function PublishBlockerModal({ followUpId, 默认, 原因们, 沟通们, 
     if (差) {
       set试过(true);
       window.setTimeout(() => document.querySelector<HTMLElement>(".blocker-modal [data-fk=\"阻碍原因\"] input")?.focus(), 0);
-      return { ok: false as const, error: "有一项没填好，看标红的" };
+      return { ok: false as const, error: 没填好话 };
     }
     return 跑(() => 发布卡点Action(挂在, { type, impact, reasons, resourceRequest }));
   };
@@ -142,7 +143,7 @@ export function PublishBlockerModal({ followUpId, 默认, 原因们, 沟通们, 
       // 原型 dt.blocker「改后」：保存键里转圈 →「已保存」放完再关框，新卡点出现在列表里；没存上原因浮在键上方、框不关（不弹顶部提示）
       footer={<Space>
         <Button onClick={不要了}>取消</Button>
-        <SaveButton 已保存="已保存" 没保存="没存上" 做={交} 成了={() => { 稿.存好了(); onClose(); }}>保存</SaveButton>
+        <SaveButton 已保存="已保存" 没保存="没存上" 做={交} 原因在别处={是没填好话} 成了={() => { 稿.存好了(); on存好?.(); onClose(); }}>保存</SaveButton>
       </Space>}
     >
       {稿.提示}

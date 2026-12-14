@@ -1,3 +1,4 @@
+import { 丢段怎么办 } from "./uploader";
 // 录音面板（HoldToTalkPanel.tsx）里不依赖组件状态的小工具，拆出来是为了那个文件不超行数基线。
 export type 录法式 = "按住" | "点按";
 const 式键 = "crec-rec-mode";
@@ -30,3 +31,13 @@ export async function 调(url: string, 体?: unknown, 超时?: number): Promise<
     clearTimeout(计时);
   }
 }
+
+/** drop / finish 最多等这么久：超时按失败处理（面板锁住，不当成「已取消」） */
+export const 收尾超时毫秒 = 20_000;
+/** 这一次录音的幂等号：开录时生成，start / resume / 每片 / finish / drop 都带着，服务端凭它认「是不是同一次」 */
+export const 新令牌 = (): string => (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function" ? crypto.randomUUID() : `t${Date.now().toString(36)}${Math.random().toString(36).slice(2, 12)}`);
+/** 出错要收掉这一段：服务端已收到片就「保存已传的」（finish），一片没收到才 drop（F-071：飞书录出错 / 开录抛错不再连带删已传的片） */
+export async function 丢或存(id: string, 已传片: number, 令牌: string) {
+  return 调(`/api/coach-rec/${id}/${丢段怎么办(已传片)}`, { 令牌 }, 收尾超时毫秒).catch(() => null);
+}
+export const 话 = (x: { 体: Record<string, unknown> }, 默认: string) => (typeof x.体.error === "string" ? x.体.error : 默认);

@@ -18,8 +18,9 @@ export type 数后结果 = 存的结果 | null;
 export function useCountConfirm() {
   const [问后果, 后果框] = useConsequence();
 
-  /** 超时回收：先数会回收几个再确认；改 = 这次要存的改动（打开、改天数、改起算日都走这里） */
-  const 超时回收 = async (改: 规则改动, 存: () => Promise<存的结果>): Promise<数后结果> => {
+  /** 超时回收：先数会回收几个再确认；改 = 这次要存的改动（打开、改天数、改起算日都走这里）；关着且不是要打开时直接存（关着不会回收，没有可数的） */
+  const 超时回收 = async (改: 规则改动, 存: () => Promise<存的结果>, 当前开 = true): Promise<数后结果> => {
+    if (!当前开 && 改.超时回收?.开 !== true) return 存();
     const 看 = await 预览超时回收(改).catch(() => null);
     if (!看) return { ok: false, error: "没改成，请稍后再试" };
     if (!看.ok) return { ok: false, error: ("error" in 看 && 看.error) || "没改成，请稍后再试" };

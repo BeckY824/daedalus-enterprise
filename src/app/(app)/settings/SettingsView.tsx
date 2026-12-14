@@ -47,7 +47,7 @@ import type { BusinessConfig } from "@/lib/business-config";
 import type { AiUsage } from "@/lib/ai-usage";
 import { 滚法 } from "@/lib/reduced-motion";
 import MergeLedgerTab from "./MergeLedgerTab";
-import { 搜设置, 只个人可见段, 设置项们, 注册表按id, type 搜到项 } from "@/lib/enterprise/settings-registry";
+import { 搜设置, 只个人可见段, 设置项们, 注册表按id, 栏别名, type 搜到项 } from "@/lib/enterprise/settings-registry";
 import SegBoundary from "./SegBoundary";
 import AttachUsageTab from "./AttachUsageTab";
 import type { 查附件占比 } from "./attach-usage-actions";
@@ -562,7 +562,7 @@ export default function SettingsView({
   const 搜着 = !!词 || 只开关;
   const 项命中 = 搜着 ? 搜设置(词, new Set(段们), { 企业版, 只读, 只开关, 财务管理开, 生效能力: 生效能力 ? new Set(生效能力) : undefined }).sort((a, b) => 段们.indexOf(a.段) - 段们.indexOf(b.段)) : [];
   /** 整栏命中（页签名、说明）：没有具体项时也给一条 */
-  const 栏命中 = 词 && !只开关 ? 目录.filter((x) => `${x.label}${x.说明}${x.key}`.toLowerCase().includes(词)) : [];
+  const 栏命中 = 词 && !只开关 ? 目录.filter((x) => `${x.label}${x.说明}${x.key}${栏别名[x.key] ?? ""}`.toLowerCase().includes(词)) : [];
   const 搜到的 = 搜着 ? 目录.filter((x) => 栏命中.includes(x) || 项命中.some((h) => h.段 === x.key)) : 目录;
   const 子名 = (k: string) => { const h = 项命中.find((y) => y.段 === k); return h ? (h.命中 === "别名" ? h.项.别名.find((a) => a.toLowerCase().includes(词)) ?? h.项.名 : h.项.名) : ""; };
   const 栏名 = (k: string) => 目录.find((x) => x.key === k)?.label ?? k;
@@ -602,11 +602,11 @@ export default function SettingsView({
               // 回车直达第一个结果：命中具体那一项滚到那张卡、卡亮一下；命中整栏回到正文顶、正文亮一下
               if (e.key === "Enter" && 搜着) { if (项命中[0]) 搜着去项(项命中[0]); else if (栏命中[0]) 搜着去(栏命中[0], true); }
             }}
-            placeholder="搜一项设置，比如「公海」「分配」"
+            placeholder="搜索设置项…"
             aria-label="搜索设置"
           />
           {/* 筛选：只留开关类的项（各栏里能拨的开关）；没写词时列出全部开关，点结果直达那张卡 */}
-          <button type="button" className={`set-nav-i set-nav-chip${只开关 ? " on" : ""}`} aria-pressed={只开关} data-testid="set-only-switch" onClick={() => set只开关((v) => !v)}>只看开关</button>
+          <label className="set-only-row"><span>只看开关</span><button type="button" role="switch" className="set-mini-sw" aria-checked={只开关} aria-label="只看开关" data-testid="set-only-switch" onClick={() => set只开关((v) => !v)} /></label>
           {搜着 && 项命中.length === 0 && 栏命中.length === 0 && <div className="set-nav-empty">暂无此设置</div>}
           {项命中.slice(0, 60).map((h) => (
             <button key={h.项.id} type="button" className="set-nav-i set-nav-item" data-set-hit={h.项.id} onClick={() => 搜着去项(h)}>

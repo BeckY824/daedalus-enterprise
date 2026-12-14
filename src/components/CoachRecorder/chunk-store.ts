@@ -203,4 +203,34 @@ export function 有存不下记号(账号: string, 录音: string, 库: 记号�
 export function 清存不下记号(账号: string, 录音: string, 库: 记号库 | null = 默认记号库()): void {
   记号代.set(记号键(账号, 录音), 取记号代(账号, 录音) + 1);
   try { 库?.removeItem(记号键(账号, 录音)); } catch { /* 忽略 */ }
+  清进度(账号, 录音, 库);
+}
+
+/**
+ * 「录到哪了」记号（1214A）：网页录每秒记一次心跳 + 已经交出去的片对应的毫秒。页面被强杀、没切出来的那一小段（最多一片 = 15 秒）只在内存里，
+ * 重开后用「最后心跳 - 开录时刻」对「已交出片的毫秒」算大约丢了几秒。正常结束写 完 = true（不出提示）；取消 / 丢掉 / 保存走 清存不下记号 一起清。
+ * 只写 localStorage（小），不碰服务端；写不进就没有记号 = 不出这句。
+ */
+export type 录音进度 = { 段: number; 起: number; 心跳: number; 已存毫秒: number; 完?: boolean };
+const 进度键 = (账号: string, 录音: string) => `crec-prog:${账号}:${录音}`;
+export function 记进度(账号: string, 录音: string, v: 录音进度, 库: 记号库 | null = 默认记号库()): void {
+  try { 库?.setItem(进度键(账号, 录音), JSON.stringify(v)); } catch { /* 忽略 */ }
+}
+export function 清进度(账号: string, 录音: string, 库: 记号库 | null = 默认记号库()): void {
+  try { 库?.removeItem(进度键(账号, 录音)); } catch { /* 忽略 */ }
+}
+/** 草稿条上那句：算得出 = 「最后约 N 秒没存上」；算不出 = 「最后一小段可能没存上」；正常结束 / 没记号 / 差不到 1 秒 = null */
+export function 尾丢话(账号: string, 录音: string, 库: 记号库 | null = 默认记号库()): string | null {
+  if (!库) return null;
+  let v: Partial<录音进度> | null = null;
+  try { v = JSON.parse(库.getItem(进度键(账号, 录音)) ?? "null"); } catch { v = null; }
+  if (!v || typeof v !== "object" || v.完) return null;
+  const { 起, 心跳, 已存毫秒 } = v;
+  const 好 = typeof 起 === "number" && typeof 心跳 === "number" && typeof 已存毫秒 === "number" && [起, 心跳, 已存毫秒].every(Number.isFinite) && 心跳 >= 起 && 已存毫秒 >= 0;
+  if (!好) return "最后一小段可能没存上";
+  const 录到 = (心跳 as number) - (起 as number);
+  const 差 = 录到 - (已存毫秒 as number);
+  if (差 < -2_000) return "最后一小段可能没存上"; // 存下的反而比录的长：时钟对不上，算不出
+  const 秒 = Math.round(差 / 1000);
+  return 秒 >= 1 ? `最后约 ${秒} 秒没存上` : null;
 }

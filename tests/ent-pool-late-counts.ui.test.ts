@@ -101,7 +101,7 @@ it("数没到：分页条只摆当前页和前后箭头，下一页能点；到�
     expect(await 可见页码()).toEqual(["1"]);
     expect(await page.locator(".ant-pagination-next").getAttribute("aria-disabled")).not.toBe("true");
     expect(await page.locator(".ant-pagination-prev").getAttribute("aria-disabled")).toBe("true");
-    expect(await 文字(page, ".ant-pagination-total-text")).toMatch(/^共\s*位客户$/);
+    expect(await 文字(page, ".ant-pagination-total-text")).toMatch(/^共\s*行，其中\s*行是别的业务线、只显示名称$/); // 本页是按业务线（别线数先留位置）：数没到时页脚两处数格都占位，数到了不挪位（1214A）
     await 到(page);
     await page.locator(".ant-pagination-total-text", { hasText: "1,234" }).waitFor();
     expect((await 可见页码()).length).toBeGreaterThan(3);

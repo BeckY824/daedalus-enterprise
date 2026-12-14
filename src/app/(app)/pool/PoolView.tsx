@@ -13,6 +13,7 @@
  * 领取灰着时原因写在按钮下面（规则 A）；持有上限开着时页头写「我手上 N / 上限 M」；批量有没领到的，提示条能展开看每一条为什么
  */
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
+import { 分页总数文案 } from "./pool-footer";
 import { AnimatePresence, motion } from "motion/react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -178,14 +179,6 @@ function useLateCounts(p: Promise<公海计数 | null> | undefined, 键: { 池: 
 const 空快捷数 = {} as Record<快捷, number>;
 const 空属性数 = {} as Record<公海属性 | "全部", number>;
 
-function 分页总数文案(总数: number, 分项: { 客户: number; 项目: number }, 数: (n: number) => string = (n) => n.toLocaleString("zh-CN"), 定宽 = false): ReactNode {
-  const 内 = (
-    <>共 <span className={定宽 ? "list-total-n pool-n-num" : "list-total-n"}>{数(总数)}</span> {分项.项目 ? `行（客户 ${数(分项.客户)} 位、项目 ${数(分项.项目)} 个）` : "位客户"}</>
-  );
-  // 先出行时包一层 pool-pg-total：「共 N 位」贴分页条左端，页码在右端伸缩，数到了左边的字不挪位（pool-page.css）
-  return 定宽 ? <span className="pool-pg-total">{内}</span> : 内;
-}
-
 /** 「号码不全」标签的悬停说明（M-公海-51：同手动退回公海那把尺） */
 const 号码不全说明 = "到期自动收回时查过联系方式：一个号码都没有，或者有号码但不对。可以照常领取，领到后记得补全";
 
@@ -285,7 +278,7 @@ export default function PoolView({ 取同线可选人, 行, 总数: 总数0, 分
     return 态 === "等" ? <span className="pool-n-wait" aria-hidden="true" /> : 态 === "败" ? <span className="pool-n-fail">没取到</span> : 计数 ? <span className="pool-n-num">{数(n ?? 0)}</span> : 数(n ?? 0);
   };
   const 数串 = (组: "池" | "总", n: number | undefined) => (晚[组].态 !== "到" || n === undefined ? "" : ` ${n}`);
-  const { f, setF, apply, 翻页, reset, pending } = useUrlFilters("/pool", filters, pageSize);
+  const { f, setF, apply, 翻页, reset, pending } = useUrlFilters("/pool", filters, pageSize, undefined, "pool");
   const 在筛 = !!(f.keyword || f.attr || f.quick || f.sort || f.channelId || f.projChannel || f.createdFrom || f.createdTo || f.batch || (三态开 && f.phoneIncomplete) || (能看小标 && f.poolTag) || f.follow || f.followFrom || f.followTo);
   /** 关掉名单类的标签 / 清掉创建时间：名单的条件都没了，open / onlyNew 一起去掉（它们只对名单起作用，留着会跟到下次筛的名单上） */
   const 改名单 = (改: Partial<typeof f>) => {
@@ -1157,7 +1150,7 @@ export default function PoolView({ 取同线可选人, 行, 总数: 总数0, 分
 
   return (
     <>
-      <PageHead
+      <PageHead 条线范围
         title={回收站态 ? 公海回收站 : "公海"}
         // G0：标题后挂总数（四池之和，--count-fg，同客户列表「客户 N」的位置）；跟着搜索 / 来源变，不跟池子、入池方式变。
         // 名单类标签（渠道名单 / 导入批次 / 数据页点进来的「公海里进行中的项目」）跟在后面
@@ -1256,7 +1249,7 @@ export default function PoolView({ 取同线可选人, 行, 总数: 总数0, 分
         行类={(r) => [r.类 === "无效" ? "row-off" : "", 走的[r.id] ? "pool-row-leave" : "", 回来的.includes(r.id) ? "pool-row-back" : ""].filter(Boolean).join(" ") || undefined}
         // 数没到 / 取失败：总数当「多一条」，下一页能点（原来 = 当前页 × 每页，下一页是灰的，取失败时用户卡在这一页，1214A-06 可改 1）；
         // 页码只摆当前页和前后箭头（pool-page.css 靠 pool-pg-wait 收），「共 N 位」留好位置，数到了不跳（审稿「逐条回答」5）
-        分页={{ 当前页, 每页: pageSize, 总数: 总等 || 总败 ? 当前页 * pageSize + 1 : 总数, 翻页, ...(总等 || 总败 ? { 单位: () => <span className="pool-pg-wait">{总败 ? 数格("总", undefined) : <>共 {数格("总", undefined)} 位客户</>}</span> } : 分项 ? { 单位: () => <>{分页总数文案(总数, 分项, 数, !!计数)}</> } : {}) }}
+        分页={{ 当前页, 每页: pageSize, 总数: 总等 || 总败 ? 当前页 * pageSize + 1 : 总数, 翻页, ...(总等 || 总败 ? { 单位: () => <span className="pool-pg-wait">{总败 ? 数格("总", undefined) : 分线 ? <>共 {数格("总", undefined)} 行<span className="pool-pg-other">，其中 {数格("总", undefined)} 行是别的业务线、只显示名称</span></> : <>共 {数格("总", undefined)} 位客户</>}</span> } : 分项 ? { 单位: () => <>{分页总数文案(总数, 分项, 数, !!计数, 分线 ? 别线数 ?? 0 : 0)}</> } : {}) }}
       />
       {后果框}
       <PoolAssignPicker

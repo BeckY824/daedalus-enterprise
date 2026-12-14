@@ -254,6 +254,18 @@
 :root:root .rbk-tbl-why { white-space: nowrap; }
 :root:root .rbk-tbl-lvl-t { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }  /* 1-一-3：类型 · 影响 一行省略，悬停看全（「短期不影响」不再断成两行） */
 :root:root .rbk-tbl-age { white-space: nowrap; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+/* U-10 / 小尾巴 9：容器窄（手机 390、1024 带 AI 栏）时百分比列宽会把七列挤扁——改成固定 px 列宽、表格给最小宽，外框 .rbk-tbl-wrap 横滚；每格一行省略号，状态 / 发布人 / 操作 / 天数看得全（列宽 = 表头 + 常见 3 字内容 + 内边距） */
+@container (max-width: 760px) {
+  :root:root .rbk-tbl { min-width: 760px; }
+  :root:root .rbk-tbl td { white-space: nowrap; }
+  :root:root .rbk-tbl th:nth-child(1) { width: 168px; }
+  :root:root .rbk-tbl th:nth-child(2) { width: 92px; }
+  :root:root .rbk-tbl th:nth-child(3) { width: 132px; }
+  :root:root .rbk-tbl th:nth-child(4) { width: 136px; }
+  :root:root .rbk-tbl th:nth-child(5) { width: 88px; }
+  :root:root .rbk-tbl th:nth-child(6) { width: 76px; }
+  :root:root .rbk-tbl th:nth-child(7) { width: 68px; }
+}
 :root:root .rbk-col .bk-proj { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; -webkit-line-clamp: unset; }
 :root:root .rbk-col .bk-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* 预览包 C · P3-2：编号（BLK-日期-流水）是给人引用的，不是给人读的——放在发布人后面、略淡的等宽数字，不隐藏（字号已是最小一档 --fs-min，不能再小） */

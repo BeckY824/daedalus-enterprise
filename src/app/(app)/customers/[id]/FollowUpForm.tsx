@@ -7,7 +7,7 @@ import DatePicker from "@/components/BusinessDatePicker";
 import { isCalendarDate } from "@/lib/schedule-date";
 import { 是逾期 } from "@/lib/overdue";
 import { 滚法 } from "@/lib/reduced-motion";
-import { requiredText } from "@/lib/form-validation";
+import { requiredText, 没填好话, 是没填好话, 跳到第一处 } from "@/lib/form-validation";
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -610,7 +610,7 @@ export default function FollowUpForm({
       if (!error || typeof error !== "object" || !("errorFields" in error)) return { ok: false, error: 动作出错话(error, "保存失败，请刷新确认结果后重试") };
       // 收起来的「更多」里有格子没过（比如发生时间）：展开让人看到
       if (收起 && (error as { errorFields: { name: (string | number)[] }[] }).errorFields.some((e) => !主区格.has(String(e.name[0])))) set更多开(true);
-      return { ok: false, error: "有几项没填好，看标红的" };
+      跳到第一处(form)(error); return { ok: false, error: 没填好话 }; // 红字在格下、焦点落第一处错格，按钮回原样（T-0273）
     } finally {
       set存着(false);
     }
@@ -940,7 +940,7 @@ export default function FollowUpForm({
         <Button key="知道了" type="primary" onClick={做收尾}>知道了</Button>,
       ] : [
         <Button key="取消" onClick={关或收尾}>取消</Button>,
-        <SaveButton key="存" 做={保存} disabled={须知问着 || !!不能改} title={不能改 ?? undefined} 已保存={成了字} 成了={存成了} 收错={收错} 原因在别处={(因) => 因 === 锁话.current}>保存</SaveButton>,
+        <SaveButton key="存" 做={保存} disabled={须知问着 || !!不能改} title={不能改 ?? undefined} 已保存={成了字} 成了={存成了} 收错={收错} 原因在别处={(因) => 是没填好话(因) || 因 === 锁话.current}>保存</SaveButton>,
       ]}
       width={640}
       destroyOnHidden

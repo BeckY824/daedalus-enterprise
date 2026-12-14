@@ -170,3 +170,9 @@
 .guide-card-video { width: 100%; max-width: 100%; }
 /* 补画像建议卡（.profile-suggest-float，有卡才渲染）和引导卡同在右下：补画像在页上时藏起引导卡 */
 body:has(.profile-suggest-float) .guide-card { display: none; }
+/* 新线索表「下一步时间」格（17-2/24）：按钮自带内边距 15px + 透明边框 1px，字比表头和纯文字行右偏 16px。
+   直接把左右内边距和边框归零（字贴左缘，不用负边距）；点击区由 ::after 向左右各撑 16px 补回，和原来的按钮一样大。只管表格格内，详情页等别处不动 */
+:root:root .ant-table-cell .nst-wrap > .nst-btn.ant-btn { padding-inline: 0; border-inline-width: 0; overflow: visible; }
+:root:root .ant-table-cell .nst-wrap > .nst-btn.ant-btn::after { content: ""; position: absolute; inset: 0 -16px; }
+/* 省略号改由按钮里那层字做：按钮自己要露出 ::after（它带着 nst-text 的 overflow:hidden 会把撑出去的点击区裁掉） */
+:root:root .ant-table-cell .nst-wrap > .nst-btn.ant-btn > span { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; }

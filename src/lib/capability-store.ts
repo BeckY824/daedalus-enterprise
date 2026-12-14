@@ -24,12 +24,21 @@ function 仓() {
   return (g.__capStore ??= { 值: new Map(), 到: 0, 载过: false, 在读: null, 版: 0 });
 }
 
+/** 直接读库：场景包预览 / 应用要看最新的，不走任何缓存 */
 async function 默认载入(): Promise<Map<string, string>> {
   const { prisma } = await import("./prisma");
   const rows = await prisma.setting.findMany({ where: { key: { startsWith: 能力键前缀 } } });
   return new Map(rows.map((r) => [r.key, r.value]));
 }
-let 载入源: 载入器 = 默认载入;
+/**
+ * 后台重读用这个：读设置缓存（lib/settings.ts，按库指纹校验、不比原来旧），不再每 3 秒另发一句 LIKE。
+ * 原来的 LIKE 撞不撞上全看时钟，查询条数用例时多时少一句（12-14）
+ */
+async function 缓存载入(): Promise<Map<string, string>> {
+  const { 设置原值按前缀 } = await import("./settings");
+  return 设置原值按前缀(能力键前缀);
+}
+let 载入源: 载入器 | null = null;
 /** 仅测试用：换查库的函数。返回还原函数 */
 export function 注入能力载入器(f: 载入器): () => void {
   const 旧 = 载入源;
@@ -67,7 +76,7 @@ export function 载入能力开关(): Promise<void> {
   const s = 仓();
   if (s.在读) return s.在读;
   const 版 = s.版;
-  const p = 载入源()
+  const p = (载入源 ?? 缓存载入)()
     .then((m) => {
       if (仓().版 === 版) 换上(m);
     })
@@ -80,7 +89,7 @@ export function 载入能力开关(): Promise<void> {
 
 /** 直接读库（不走进程缓存）：key → 布尔，坏数据当没设。场景包预览 / 应用用它，不被最多 3 秒的缓存滞后误导 */
 export async function 读库能力开关(): Promise<Map<string, boolean>> {
-  const m = await 载入源();
+  const m = await (载入源 ?? 默认载入)();
   const 结 = new Map<string, boolean>();
   for (const [k, raw] of m) {
     if (!k.startsWith(能力键前缀)) continue;
@@ -108,6 +117,8 @@ export async function 写能力开关(key: string, 值: boolean | undefined): Pr
   const 库键 = 能力键前缀 + key;
   if (值 === undefined) await prisma.setting.deleteMany({ where: { key: 库键 } });
   else await prisma.setting.upsert({ where: { key: 库键 }, update: { value: JSON.stringify(值) }, create: { key: 库键, value: JSON.stringify(值) } });
+  // 设置缓存没有指纹时最多用 3 秒旧的：本进程刚写的，后台重读不能读回写之前的
+  (await import("./settings")).invalidateSettingsCache();
   const s = 仓();
   s.版++;
   s.在读 = null;
@@ -119,7 +130,8 @@ export async function 写能力开关(key: string, 值: boolean | undefined): Pr
   s.到 = Date.now() + 兜底毫秒;
 }
 
-/** 仅测试用：清空本进程缓存 */
+/** 仅测试用：清空本进程缓存（后台重读走设置缓存，那一份一起清，同 invalidateSettingsCache） */
 export function 清能力缓存(): void {
   g.__capStore = undefined;
+  Object.assign(globalThis, { __settingsCache: new Map(), __settingsLoading: new Map() });
 }

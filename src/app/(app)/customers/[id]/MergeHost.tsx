@@ -11,7 +11,7 @@
  *     这个结束为重复线索）→ 后果框 → 并过去；成了走撤销条（撤销 = 撤回项目合并单），写明 30 天内可在「历史变更」里撤回。项目详情页自己也挂一份（只用这只框）
  * 谁能并、能换、能合成都在服务端判，这里只摆服务端说的原因。手机（< 768）两家并排改成上下两段（merge.css）
  */
-import "../merge.css";
+import "../merge.css"; import { 号码去重 } from "./merge-phones";
 import { useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { Alert, Button, Checkbox, Input, Modal, Radio, Select } from "antd";
@@ -377,7 +377,7 @@ function MergeCustomerDialog({ customerId, 客户名, 预选, 关 }: { customerI
               {预.联系人们.并掉.map((b) => {
                 const 配上 = 配[b.id];
                 const 别人配了 = new Set(Object.entries(配).filter(([k, v]) => k !== b.id && v).map(([, v]) => v));
-                const 号 = b.号.join("、");
+                const 号 = 号码去重(b.号).join("、");
                 return (
                   <div key={b.id} className="mrg-ppl-r" data-testid="merge-contact">
                     <span className="mrg-ppl-b">

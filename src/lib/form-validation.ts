@@ -12,6 +12,10 @@ export function requiredText(message: string) {
   };
 }
 
+/** 点保存没过校验时按钮上回的那句：红字在各格下面，按钮不浮「没存上」（SaveButton 的 原因在别处 认它，回原样） */
+export const 没填好话 = "有几项没填好，看标红的";
+export const 是没填好话 = (原因: string) => 原因 === 没填好话;
+
 export function isFormValidationError(error: unknown): boolean {
   return !!error && typeof error === "object" && "errorFields" in error && Array.isArray(error.errorFields);
 }

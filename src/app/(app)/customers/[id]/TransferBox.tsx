@@ -193,7 +193,6 @@ export default function TransferBox({
               <div className="cd-transfer-v" data-testid="transfer-no-candidate"><span className="cd-transfer-mut">{无候选话}</span></div>
             ) : (
             <Select
-              autoFocus
               showSearch
               optionFilterProp="label"
               placeholder="选接手人"

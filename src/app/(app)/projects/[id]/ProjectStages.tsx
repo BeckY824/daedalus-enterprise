@@ -103,33 +103,51 @@ export default function ProjectStages({ 字典, 所在阶段, 所在进程, 后�
     片.dataset.on = "1";
     if (直接) { void 片.offsetWidth; delete 片.dataset.still; }
   }, []);
-  const 滚一下 = (向: 1 | -1) => 排.current?.scrollBy({ left: 向 * 排.current.clientWidth * 0.7, behavior: 少动() ? "auto" : "smooth" });
+  /** 「当前」滚到可见区中间；可见区 = 这排宽扣掉右端 sticky 的出口。整颗落在可见区里（带「已停留 N 天」也不被出口盖住，1214A-ui25）；比可见区还宽就左对齐（右边靠 CSS 的 max-width 省略名字） */
+  const 待居中 = useRef(false);
+  const 居中 = useCallback((平滑: boolean) => {
+    const ol = 排.current;
+    if (!ol) return;
+    const 当前 = ol.querySelector<HTMLElement>("[aria-current=step]");
+    const 出口宽 = ol.querySelector<HTMLElement>(":scope > .proj-stage-exit")?.offsetWidth ?? 0;
+    const 可见 = ol.clientWidth - 出口宽;
+    let 到 = 0;
+    if (当前) {
+      const 中 = 当前.offsetLeft - (可见 - 当前.offsetWidth) / 2;
+      到 = Math.min(Math.max(中, 当前.offsetLeft + 当前.offsetWidth - 可见), 当前.offsetLeft);
+    }
+    if (平滑 && 当前 && !少动()) ol.scrollTo({ left: 到, behavior: "smooth" });
+    else ol.scrollLeft = 到;
+    量滚();
+  }, [量滚]);
+  const 滚一下 = (向: 1 | -1) => { 待居中.current = false; 排.current?.scrollBy({ left: 向 * 排.current.clientWidth * 0.7, behavior: 少动() ? "auto" : "smooth" }); };
   useIsoLayoutEffect(() => {
     const ol = 排.current;
     if (!ol) return;
     const 同页签 = 上次看.current === 看;
     上次看.current = 看;
     放浮片(同页签);
-    const 当前 = ol.querySelector<HTMLElement>("[aria-current=step]");
-    // 只动这一排的 scrollLeft，不用 scrollIntoView（那会连带整页滚）；同一页签里换了当前才平滑滚，减弱动态时直接到
-    // 右端有 sticky 的出口（叠在节点上）：居中时可见宽扣掉出口，当前格（带「已停留 N 天」）才不被出口盖住（2-二-2a）
-    const 出口宽 = ol.querySelector<HTMLElement>(":scope > .proj-stage-exit")?.offsetWidth ?? 0;
-    const 到 = 当前 ? 当前.offsetLeft - (ol.clientWidth - 出口宽 - 当前.offsetWidth) / 2 : 0;
-    if (同页签 && 当前 && !少动()) ol.scrollTo({ left: 到, behavior: "smooth" });
-    else ol.scrollLeft = 到;
+    待居中.current = true;
+    居中(同页签);
     量滚();
-  }, [看, 当前序, 折, 量滚, 放浮片]);
+  }, [看, 当前序, 折, 量滚, 放浮片, 居中]);
   useEffect(() => {
     const ol = 排.current;
     if (!ol) return;
     // 容器宽窄变了、字体换了（节点宽跟着变）：浮片重新对齐，不滑
-    const 看尺寸 = new ResizeObserver(() => { 量滚(); 放浮片(false); });
+    // 左右小箭头冒出来会把这排收窄：刚打开、人还没动手时按新宽再居中一次（否则「当前」被出口盖住）；人一动手（滚轮 / 触摸 / 点）就不再替他挪
+    let 上宽 = ol.clientWidth;
+    const 看尺寸 = new ResizeObserver(() => {
+      if (待居中.current && Math.abs(ol.clientWidth - 上宽) > 1) 居中(false);
+      上宽 = ol.clientWidth;
+      量滚(); 放浮片(false);
+    });
     看尺寸.observe(ol);
     ol.querySelectorAll(".proj-stage-node").forEach((li) => 看尺寸.observe(li));
     let 还在 = true;
     document.fonts?.ready.then(() => { if (还在) 放浮片(false); });
     return () => { 还在 = false; 看尺寸.disconnect(); };
-  }, [看, 节点们.length, 折, 量滚, 放浮片]);
+  }, [看, 节点们.length, 折, 量滚, 放浮片, 居中]);
   useEffect(() => {
     const ol = 排.current;
     if (!ol) return;
@@ -141,8 +159,11 @@ export default function ProjectStages({ 字典, 所在阶段, 所在进程, 后�
       e.preventDefault();
       ol.scrollLeft += e.deltaY;
     };
+    const 动手 = () => { 待居中.current = false; };
     ol.addEventListener("wheel", 轮, { passive: false });
-    return () => ol.removeEventListener("wheel", 轮);
+    ol.addEventListener("pointerdown", 动手);
+    ol.addEventListener("touchstart", 动手, { passive: true });
+    return () => { ol.removeEventListener("wheel", 轮); ol.removeEventListener("pointerdown", 动手); ol.removeEventListener("touchstart", 动手); };
   }, []);
   // 页签键盘：左右键换、Home / End 到头（WAI-ARIA tabs）
   const 按键 = (e: KeyboardEvent, i: number) => {

@@ -22,6 +22,7 @@ import { 签首条附件票 } from "@/lib/enterprise/first-follow-ticket";
 import { revalidatePath } from "next/cache";
 import { prisma, defaultClient } from "@/lib/prisma";
 import { 不能当负责人 } from "@/lib/owners";
+import { 自建不接收问题, 过渡建 } from "@/lib/enterprise/receive-create";
 import { requireUser } from "@/lib/auth";
 import { recordAudit } from "@/lib/audit";
 import { 不在了 } from "@/lib/not-there";
@@ -267,7 +268,7 @@ export async function 给客户建项目(输入: 给客户建项目输入): Prom
 
     const 负责人 = await prisma.user.findUnique({ where: { id: 项目.ownerId }, select: { name: true, active: true } });
     if (!负责人?.active) return { ok: false, error: "项目负责人不存在或已停用，请选一位在职成员" };
-    const 不行 = await 不能当负责人(项目.ownerId);
+    const 不行 = (await 不能当负责人(项目.ownerId)) ?? (分配 && 过渡建(分配.i, 定时) ? null : await 自建不接收问题(me.id, 项目.ownerId));
     if (不行) return { ok: false, error: 不行 };
     // 指定给别人，客户在市场手里、接手的是销售：算转客户（X-18，和自动分配同一条）
     const 指定给别人 = 指定分配名 !== null && 项目.ownerId !== me.id;

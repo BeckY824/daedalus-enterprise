@@ -17,9 +17,10 @@ import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 自动分配不参与key } from "@/lib/enterprise/lead-assign";
 import { 规则 } from "@/lib/enterprise/rules";
 import {
-  超时转扫一遍, 我超时未跟进的, 不执行, 超时提醒到期, 盘点超时链, 已自动转次数, 自动转上限, 转满话, 超时通知种类, 超时转生效key, 历史起算key, 转满汇总前缀, 忘掉已提醒转满, 转满提醒留痕动作, 超时时限们, 超时短沟通提示,
+  超时转扫一遍, 转满提醒人, 我超时未跟进的, 不执行, 超时提醒到期, 盘点超时链, 已自动转次数, 自动转上限, 转满话, 超时通知种类, 超时转生效key, 历史起算key, 转满汇总前缀, 忘掉已提醒转满, 转满提醒留痕动作, 超时时限们, 超时短沟通提示,
 } from "@/lib/enterprise/reply-overdue";
 import { 是工作日, 规整公司自定日, 设公司自定日, 刷新公司自定日, 公司自定日key, 公司自定日实体, 设交接节假日起, 交接节假日起key } from "@/lib/enterprise/cn-workday";
+import { 读组织于 } from "@/lib/enterprise/org";
 import { 到期时刻 } from "@/lib/enterprise/merge-request";
 import { 工作日数 } from "@/lib/enterprise/tri-state";
 import { 读公司自定日, 存公司自定日 } from "@/app/(app)/settings/holiday-actions";
@@ -398,6 +399,19 @@ describe("P-转-48 转满 3 次留在最后一位", () => {
     expect(await 已自动转次数(id)).toBe(3);
     expect(await 满通知(销管.id)).toHaveLength(1);
     for (const 别人 of [市管, 别的市管, 老板]) expect(await 满通知(别人.id)).toHaveLength(0);
+  });
+
+  it("E-532 多位离职销售转满提醒：角色在建组织时一并读好，之后查提醒人不再碰库（T-0177）", async () => {
+    const 销管 = await 造人("sm3", "销管3");
+    await prisma.entMember.create({ data: { userId: 销管.id, bizRole: "sales_mgr" } });
+    await prisma.entMember.updateMany({ where: { userId: { in: [乙.id, 丙.id, 丁.id] } }, data: { managerId: 销管.id } });
+    await prisma.user.updateMany({ where: { id: { in: [乙.id, 丙.id, 丁.id] } }, data: { active: false } });
+    忘掉企业版范围();
+    const org = await 读组织于(prisma);
+    const 查 = [vi.spyOn(prisma.entMember, "findMany"), vi.spyOn(prisma.entMember, "findUnique"), vi.spyOn(prisma.entMember, "findFirst")];
+    for (const u of [乙, 丙, 丁]) expect(转满提醒人(org, u.id)).toEqual([销管.id]);
+    for (const q of 查) expect(q).not.toHaveBeenCalled();
+    vi.restoreAllMocks();
   });
 
   it("E-532 既是销售又是市场的人建的线索转满：按销售处理，提醒直属上级（不是市场管理也收）", async () => {

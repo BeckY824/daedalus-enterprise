@@ -97,7 +97,7 @@ export default function StageRuleCard({
           size="small"
           disabled={!!挡 || 忙}
           checked={规则.隐藏潜客培育 === true}
-          onChange={(v) => 确认改("hide_nurture", v, { 隐藏潜客培育: v })}
+          onChange={(v) => (v ? 确认改("hide_nurture", v, { 隐藏潜客培育: v }) : void 跑(() => 改组织规则({ 阶段: { 隐藏潜客培育: false } }), "已保存"))} /* 关不弹确认（T-0322，开着才有后果） */
         />
         <span className="org-rule-name">隐藏潜客培育</span>
         <p className="muted org-rule-say">开了：市场「暂不分配 / 待认领」的项目停在线索验证；潜客培育原必填项并到线索验证，销售初判去掉「还需培育」；统计里潜客培育不单列。打开本身不挪项目，挪动在下面的清单里确认。默认关</p>

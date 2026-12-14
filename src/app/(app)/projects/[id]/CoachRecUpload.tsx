@@ -28,7 +28,7 @@ import { 文件名打码 } from "@/lib/enterprise/notice-mask";
 import { HoldToTalkPanel } from "@/components/CoachRecorder/HoldToTalkPanel";
 import { 传文件慢话, 建片队列 } from "@/components/CoachRecorder/uploader";
 import { 忙原因数 } from "@/lib/swap-guard";
-import { 建浏览器片存储, 按录音分组, 清死暂存, 有存不下记号, 清存不下记号, type 片存储 } from "@/components/CoachRecorder/chunk-store";
+import { 建浏览器片存储, 按录音分组, 清死暂存, 有存不下记号, 清存不下记号, 尾丢话, type 片存储 } from "@/components/CoachRecorder/chunk-store";
 import { 查服务端状态 } from "@/components/CoachRecorder/stash-sweep";
 import { 别窗在录, 占录音锁 } from "@/components/CoachRecorder/rec-lock";
 
@@ -361,6 +361,8 @@ export function CoachRecDrafts({ projectId, 项目名, 草稿们, 可提交 = fa
   const 账号 = 数据?.填写人?.id;
   const [暂存们, set暂存们] = useState<{ 录音: string; 段数: number; 片们: { 段: number; 片: number; 数据: Blob }[] }[]>([]);
   const 存储 = useRef<片存储 | null>(null);
+  /** 页面被强杀、没切出来的那一小段：草稿条上说「最后约 N 秒没存上」（读本机「录到哪了」记号；正常结束的没有） */
+  const [尾话们, set尾话们] = useState<Record<string, string>>({});
   const 先停 = useRef(false);
   /** 点「保存已传的」时本机还有没传的片：先问一句（段数 = 刚重新读到的） */
   const [问保存, set问保存] = useState<{ id: string; 段数: number | null } | null>(null); // 段数 null = 读不出本机有没有没传的片
@@ -372,11 +374,14 @@ export function CoachRecDrafts({ projectId, 项目名, 草稿们, 可提交 = fa
   useEffect(() => {
     if (!账号) return;
     let 作废 = false;
+    const 尾们: Record<string, string> = {};
+    for (const 号 of 草稿号们.split(",").filter(Boolean)) { const 话 = 尾丢话(账号, 号); if (话) 尾们[号] = 话; }
     void (async () => {
       存储.current ??= 建浏览器片存储();
       const 库 = 存储.current;
       if (!库) return;
       const 组们 = 按录音分组(await 库.列(账号));
+      if (!作废) set尾话们(尾们);
       const 在 = new Set(草稿号们.split(",").filter(Boolean));
       // 只清服务端明说「已不在上传中」的；本项目的片按草稿比对，别的项目的片只在过了草稿到期才清；查不到 / 失败都不清；旧片不清
       let 清了: string[] = [];
@@ -458,9 +463,11 @@ export function CoachRecDrafts({ projectId, 项目名, 草稿们, 可提交 = fa
   };
   /** 有「存不下」记号（尾部几片没存上、页面又被杀）的录音，传完 / 保存后说一句时长可能偏短，说完划掉记号 */
   const 说漏了 = (录音: string) => {
-    if (!账号 || !有存不下记号(账号, 录音)) return;
+    if (!账号) return;
+    const 尾 = 尾丢话(账号, 录音);
+    if (!有存不下记号(账号, 录音) && !尾) return;
     清存不下记号(账号, 录音);
-    set话说("最后一小段没存上，时长可能偏短");
+    set话说(`${尾 ?? "最后一小段没存上"}，时长可能偏短`);
   };
   if (!草稿们.length) return null;
   const 删 = async (id: string) => {
@@ -516,7 +523,7 @@ export function CoachRecDrafts({ projectId, 项目名, 草稿们, 可提交 = fa
             </div>
           ) : d.status === "上传中" && d.sourceKind !== "上传" ? (
             <div className="crec-draft-row">
-              <span className="crec-draft-t" data-testid="crec-rec-left">上次录音没传完（页面关了或断网），已传上去 {读大小(d.已收字节)}</span>
+              <span className="crec-draft-t" data-testid="crec-rec-left">上次录音没传完（页面关了或断网），已传上去 {读大小(d.已收字节)}{尾话们[d.id] && !暂存们.some((g) => g.录音 === d.id) ? `；${尾话们[d.id]}` : ""}</span>
               <span className="crec-acts">
                 {(d.已收片.some((x) => x.段 > d.段数) || d.段数 > 0) && <Button size="small" type="primary" loading={忙} onClick={() => void 请保存(d)} data-testid="crec-save-left">保存已传的</Button>}
                 <Button size="small" danger type="text" onClick={() => set问删(d.id)}>删掉</Button>
@@ -535,7 +542,7 @@ export function CoachRecDrafts({ projectId, 项目名, 草稿们, 可提交 = fa
           )}
           {!已暂停 && 补?.id !== d.id && !(d.status === "上传中" && d.sourceKind !== "上传" && 面板在录()) && 暂存们.filter((g) => g.录音 === d.id).map((g) => (
             <div key={g.录音} className="crec-draft-row" data-testid="crec-local-left">
-              <span className="crec-draft-t">有 {g.段数} 段没传完（还在这台设备上）</span>
+              <span className="crec-draft-t">有 {g.段数} 段没传完（还在这台设备上）{尾话们[g.录音] ? `；${尾话们[g.录音]}` : ""}</span>
               <span className="crec-acts">
                 <Button size="small" type="primary" loading={忙} onClick={() => void 接着传暂存(g)} data-testid="crec-local-resume">接着传</Button>
                 {忙 && <Button size="small" onClick={() => { 先停.current = true; }} data-testid="crec-local-stop">先停下</Button>}

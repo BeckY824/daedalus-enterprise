@@ -1064,6 +1064,8 @@ it.each([1440, 1280, 1024])("三栏 %ipx：整页不滚，主区、右栏各自�
 it("三栏 800px（退成一栏）：整页不滚，那一栏整个滚、页头不动；390 手机宽还是整页滚", async () => {
   const { page, errors } = await open(true, 800, undefined, true);
   try {
+    // UI-16：768–1120 左栏收成 64，800 宽正文不再窄于 630（单栏的容器门槛）；这条测的是单栏态的滚动，用样式把左栏撑回 192 还原当时的正文宽
+    await page.addStyleTag({ content: ".shell { --rail-w: 192px; }" });
     await page.setViewportSize({ width: 800, height: 520 });
     const 栏 = await page.evaluate(() => getComputedStyle(document.querySelector(".proj-2col")!).gridTemplateColumns.split(" ").length);
     expect(栏).toBe(1);

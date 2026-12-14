@@ -1,4 +1,4 @@
-覆盖缺口（有权限判断、但不在矩阵里的文件）：页面 / 布局 25 个，库函数 / 动作辅助文件 124 个
+覆盖缺口（有权限判断、但不在矩阵里的文件）：页面 / 布局 26 个，库函数 / 动作辅助文件 126 个
   页面 / 布局：
     src/app/(app)/channels/page.tsx
     src/app/(app)/coach-desk/page.tsx
@@ -20,6 +20,7 @@
     src/app/(app)/pool/page.tsx
     src/app/(app)/projects/[id]/page.tsx
     src/app/(app)/projects/attach/page.tsx
+    src/app/(app)/projects/cold/page.tsx
     src/app/(app)/projects/handover/page.tsx
     src/app/(app)/projects/page.tsx
     src/app/(app)/script-library/page.tsx
@@ -113,6 +114,7 @@
     src/lib/enterprise/view-as.ts
     src/lib/enterprise/visibility.ts
     src/lib/favorites.ts
+    src/lib/line-scope-client.tsx
     src/lib/owners.ts
     src/lib/project/after-create-assign.ts
     src/lib/project/amount-pending.ts
@@ -124,6 +126,7 @@
     src/lib/project/commission.ts
     src/lib/project/customer-list-projects.ts
     src/lib/project/db.ts
+    src/lib/project/eff-talk.ts
     src/lib/project/follow-needs-project.ts
     src/lib/project/home-cards-db.ts
     src/lib/project/import-history-db.ts

@@ -117,8 +117,8 @@ async function 开(包: string, { 宽 = 1280, 址 = "/customers", 少动 = false
 type 动 = { 名: string; 时长: string; 原点: string; 变换: string; 有菜单: boolean; 有提示: boolean; 半路变换: string };
 const 动画们 = (page: Page) => page.evaluate(() => (window as unknown as { __动: 动[] }).__动);
 
-describe("弹层（P-界面-38：从触发处 .97、100ms；减弱动态只淡入）", () => {
-  it("下拉菜单：进场 crm-pop-in、100ms、原点在左上（挨着按钮那一角），开头那一帧是缩着的；关掉时淡出", async () => {
+describe("弹层（P-界面-38：从触发处 .97、180ms（T-0288）；减弱动态只淡入）", () => {
+  it("下拉菜单：进场 crm-pop-in、180ms、原点在左上（挨着按钮那一角），开头那一帧是缩着的；关掉时淡出", async () => {
     const { page, errors } = await 开(件包);
     try {
       await page.getByRole("button", { name: "更多操作" }).click();
@@ -126,7 +126,7 @@ describe("弹层（P-界面-38：从触发处 .97、100ms；减弱动态只淡�
       await expect.poll(async () => (await 动画们(page)).filter((a) => a.有菜单).length).toBeGreaterThan(0);
       const 进 = (await 动画们(page)).find((a) => a.有菜单)!;
       expect(进.名).toBe("crm-pop-in");
-      expect(进.时长).toBe("0.1s");
+      expect(进.时长).toBe("0.18s");
       expect(进.原点.startsWith("0px 0px")).toBe(true);
       // 事件到的时候已经走了一小段：缩放落在 [.97, 1) 之间就是「从 .97 长出来」，不是 antd 原来的 scaleY(.8)
       const [a, , , d] = (/^matrix\(([^)]*)\)$/.exec(进.变换)?.[1] ?? "1,0,0,1").split(",").map(Number);

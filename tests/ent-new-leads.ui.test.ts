@@ -226,12 +226,13 @@ it("项目页筛到线索阶段：这个标不生效，已分给销售的行照�
 });
 
 // 「下一步时间」列不裁字（1214A）：能改（按钮）与不能改（纯文字）两种、最长的两种说法（远期带年、逾期天数最多位），1280 / 1440 / 手机宽各量一次；
+// 能改的那种量按钮里那层字（省略号由它做）：按钮自己两边各撑出 16px 点击区，量按钮会把点击区当成裁字
 // 日期都按今年往后 70 年 / 往前 30 年算（不写死日历日期），期望只看「文字没被裁」不看具体天数
 for (const 宽 of [1280, 1366, 1440, 390]) {
   it(`下一步时间列不裁字：宽 ${宽}`, async () => {
     const { page, errors } = await 打开(true, 宽, true, true, { 下一步: true, 样式: true });
     await page.waitForFunction(() => document.querySelectorAll(".nst-text").length > 0);
-    const 被裁 = await page.evaluate(() => [...document.querySelectorAll<HTMLElement>(".nst-text, td .fulltext")].filter((e) => /年|逾期/.test(e.innerText)).map((e) => ({ 字: e.innerText, 滚: e.scrollWidth, 宽: e.clientWidth })).filter((x) => x.滚 > x.宽));
+    const 被裁 = await page.evaluate(() => [...document.querySelectorAll<HTMLElement>(".nst-text, td .fulltext")].filter((e) => /年|逾期/.test(e.innerText)).map((e) => (e.matches("button") ? (e.querySelector<HTMLElement>(":scope > span") ?? e) : e)).map((e) => ({ 字: e.innerText, 滚: e.scrollWidth, 宽: e.clientWidth })).filter((x) => x.滚 > x.宽));
     expect(被裁).toEqual([]);
     const 量到 = await page.evaluate(() => [...document.querySelectorAll<HTMLElement>(".nst-text, td .fulltext")].filter((e) => /年|逾期/.test(e.innerText)).length);
     expect(量到).toBeGreaterThan(0);
