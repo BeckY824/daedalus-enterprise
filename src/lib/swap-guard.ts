@@ -188,7 +188,7 @@ export function 取现场(后台起: number | null, 动静: number, 现在 = Dat
 
 // ── 请求计数：不是 GET 的请求（server action、上传、AI 流）没回完就算忙 ──
 let 装了 = false;
-const 不算忙 = /\/api\/(version|client-report)(\?|$)/;
+const 不算忙 = /\/api\/(version|client-report|use-count)(\?|$)/;
 export function 装请求计数(): void {
   if (装了 || typeof window === "undefined" || typeof window.fetch !== "function") return;
   装了 = true;

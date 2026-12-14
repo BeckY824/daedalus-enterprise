@@ -1,5 +1,6 @@
 "use client";
 
+import { 记一次使用 } from "@/lib/use-count-client";
 import { useBusinessTimeZone } from "@/lib/business-client";
 import { 同名带邮箱 } from "@/lib/utils";
 
@@ -338,7 +339,7 @@ export default function SettingsView({
    * 命中具体某张卡（词）就在段挂好后找到那张卡、滚到、亮 1.5 秒；命中整栏、回车时段标题亮一下。
    */
   function 跳到(key: string, o: { 词?: string | null; 锚?: string; 项id?: string; 闪?: boolean; 平滑?: boolean } = {}) {
-    if (!段们.includes(key)) return;
+    if (!段们.includes(key)) return; if (o.平滑) 记一次使用("settings-nav");
     set强挂((m) => (m.has(key) ? m : new Set(m).add(key)));
     set选组(段组(key));
     set高亮(key);

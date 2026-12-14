@@ -1,5 +1,6 @@
 "use client";
 
+import { 记一次使用 } from "@/lib/use-count-client";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Button, Modal, Tooltip } from "antd";
 import AiWait from "@/components/AiWait";
@@ -110,7 +111,7 @@ export default function AiCardEntry({ 种, projectId, 项目名, 用户id }: { �
 
   return (
     <>
-      <Button type="text" size="small" onClick={() => set开(true)} data-testid={`ai-card-open-${种 === "复盘" ? "review" : "prebrief"}`} aria-haspopup="dialog">{话.钮}</Button>
+      <Button type="text" size="small" onClick={() => { 记一次使用(种 === "复盘" ? "review-open" : "prebrief-open"); set开(true); }} data-testid={`ai-card-open-${种 === "复盘" ? "review" : "prebrief"}`} aria-haspopup="dialog">{话.钮}</Button>
       <Modal open={开} title={话.题} footer={null} width="min(560px, calc(100vw - 32px))" onCancel={关弹窗} className="aicard-modal">
         <div className="aicard-name">
           <Tooltip title={项目名}><span className="aicard-name-t">{项目名 || "—"}</span></Tooltip>

@@ -29,6 +29,7 @@ import { 转化率字 } from "../overview/funnel";
 import { addChannelInvest, deleteChannelInvest, listChannelInvests, type 投入行 } from "./actions";
 import type { 渠道行 } from "./ChannelsView";
 import { RosterNote } from "./RosterNote";
+import { 记一次使用 } from "@/lib/use-count-client";
 
 const 投入备注上限 = 200;
 const 无 = <span className="muted">—</span>;
@@ -61,6 +62,7 @@ export default function ChannelDrawer({ row, 同名分布, 不问归属, 先录 
 }) {
   const router = useRouter();
   const b = useBusiness();
+  useEffect(() => { 记一次使用("channel-drawer"); }, []); // 抽屉挂上 = 打开
   // 设计语言 C-A1 C5：三块卡头统一（动作在卡头右侧 ghost）、字段行无冒号定宽、空值一律「—」原因进悬停、投入空态句
   const [投入, set投入] = useState<投入行[] | null>(null);
   const [能录, set能录] = useState(false);

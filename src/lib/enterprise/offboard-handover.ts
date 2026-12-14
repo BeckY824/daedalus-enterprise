@@ -31,7 +31,7 @@ import { 待交接理由 } from "@/lib/enterprise/tri-state-quota";
 import { 差天, 工作日数, 交接挂起超了 } from "@/lib/enterprise/tri-state";
 import { beijingDay } from "@/lib/business-clock";
 import { 级别星 } from "@/lib/enterprise/level-stars";
-import { 回收暂停们, 回收暂停问题 } from "@/lib/enterprise/recycle-cap";
+import { 回收暂停问题 } from "@/lib/enterprise/recycle-cap";
 import { 客户冷却问题, 项目冷却问题, 名下冷却问题, 客户冷却表, 读冷却设置 } from "@/lib/enterprise/return-cooldown-db";
 import { 平均分配带冷却 } from "@/lib/enterprise/handover-average";
 import { 筛中, type 交接筛选 } from "@/lib/enterprise/handover-filter";
@@ -413,7 +413,7 @@ export async function 平均接手人们(me: 谁, 离职们: readonly string[], 
   const 管 = 能改后台设置(me, org);
   const 上级of = new Map<string, string | null>();
   for (const 段 of 分片(离职们)) for (const m of await prisma.entMember.findMany({ where: { userId: { in: 段 } }, select: { userId: true, managerId: true } })) 上级of.set(m.userId, m.managerId);
-  const 回收停 = await 回收暂停们();
+  const 回收停 = await (await import("./receive-pause")).管理员暂停们(); // 1215A-06b：回收满 + 手动暂停 / 禁止都不进名单
   const 范围 = new Map<string, string[]>();
   for (const from of 离职们) {
     const 上 = 上级of.get(from);

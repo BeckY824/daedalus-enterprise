@@ -281,6 +281,8 @@ function 下属(org: 组织, 上级of: (org: 组织, id: string) => string | nul
 
 /** 实线下属：直属上级链往下，默认整条链 */
 export const 实线下属 = (org: 组织, 我: string, 层数 = Infinity) => 下属(org, 直属上级of, 我, 层数);
+/** 实线隔级下属（直属一级以外的实线下属；E-1292 / E-1293：他们建的客户，市场管理也不许在它下面直接建项目，同虚线客户） */
+export const 实线隔级下属 = (org: 组织, 我: string): Set<string> => { const 直 = 下属(org, 直属上级of, 我, 1); return new Set([...下属(org, 直属上级of, 我, Infinity)].filter((x) => !直.has(x))); };
 /** 虚线下属：只顺虚线往下（A 虚线管 B、B 虚线管 C，A 也看 C），同团队版 虚线上级规则 */
 export const 虚线下属 = (org: 组织, 我: string, 层数 = Infinity) => 下属(org, 虚线上级of, 我, 层数);
 

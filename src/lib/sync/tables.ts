@@ -98,6 +98,8 @@ export const 不同步表 = [
   "EntScanQuery", "EntScanTrigger",
   // 企业版客户终止凭证（2026-12-01，迁移 200）：同上
   "EntInvalidProof",
+  // 企业版功能使用计数（2026-12-15，迁移 20261215010000）：同上
+  "EntUseCount",
   // 企业版教练主题（2026-11-17，迁移 144）：企业版是一台服务器上的网页，不走团队同步
   "EntCoachTopic", "EntCoachReply",
   // 企业版录音点评的录音（2026-11-22，迁移 162）：同上
@@ -242,6 +244,8 @@ export const 指向人的列: [string, string][] = [
   ["EntScanTrigger", "notifiedTo"],
   // 企业版客户终止凭证（2026-12-01，迁移 200）：上传人，不建外键
   ["EntInvalidProof", "createdById"],
+  // 企业版功能使用计数（2026-12-15）：用的人，不建外键
+  ["EntUseCount", "userId"],
   // 企业版教练主题（2026-11-17，迁移 144）：发起人、关的人、回复人，不建外键
   ["EntCoachTopic", "authorId"],
   ["EntCoachTopic", "closedById"],

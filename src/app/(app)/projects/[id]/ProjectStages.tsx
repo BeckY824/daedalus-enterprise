@@ -1,5 +1,6 @@
 "use client";
 
+import { 记一次使用 } from "@/lib/use-count-client";
 import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { LeftOutlined, RightOutlined } from "@ant-design/icons";
 import { Tag } from "antd";
@@ -170,6 +171,7 @@ export default function ProjectStages({ 字典, 所在阶段, 所在进程, 后�
     const 到 = e.key === "ArrowRight" ? (i + 1) % 阶段们.length : e.key === "ArrowLeft" ? (i + 阶段们.length - 1) % 阶段们.length : e.key === "Home" ? 0 : e.key === "End" ? 阶段们.length - 1 : -1;
     if (到 < 0) return;
     e.preventDefault();
+    记一次使用("proj-stage-tab");
     set看(阶段们[到]);
     签们.current[到]?.focus();
   };
@@ -190,7 +192,7 @@ export default function ProjectStages({ 字典, 所在阶段, 所在进程, 后�
               tabIndex={看 === s ? 0 : -1}
               className={`proj-stage-tab${看 === s ? " is-on" : ""}${s === 所在阶段 ? " is-here" : " is-away"}`}
               style={{ ["--stage-c" as string]: 阶段色[s] }}
-              onClick={() => set看(s)}
+              onClick={() => { 记一次使用("proj-stage-tab"); set看(s); }}
               onKeyDown={(e) => 按键(e, i)}
             >
               <span className="proj-stage-dot" aria-hidden />

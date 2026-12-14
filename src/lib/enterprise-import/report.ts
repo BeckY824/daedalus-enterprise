@@ -29,6 +29,7 @@ import { 能落的主渠道入口 } from "@/lib/enterprise/channel-main";
 import { 猜映射, 客户类型留空提醒, 汇总客户类型留空, 说明键, 值对照, 值叫法, 值说法, 进备注, type 建议器, type 成员, type 表概要 } from "./mapping";
 import { 实体顺序, 字段中文, 格式类们, type 格式类, type 来源, type 实体, type 映射, type 原始记录, type 问题, type 待写, type 值对照名, type 列映射 } from "./types";
 import { 全称或显名, 显名列 } from "../enterprise/customer-title";
+import { 不接收的负责人们 } from "../enterprise/receive-pause";
 
 /** 报告里最多列多少条问题（存进库的那份）；总数另记，界面上说「还有 N 条没列出」 */
 const 问题上限 = 5000;
@@ -284,6 +285,7 @@ export async function 试跑(p: 试跑参数): Promise<试跑结果> {
   const 补 = await 在用量里({ 功能: "ai-import", 谁: p.用户Id }, () => AI补清洗(记录, m, p.清洗器 !== undefined ? p.清洗器 : p.建议器 === null ? null : undefined, 导入的人 ?? undefined));
   提醒.push(...补.提醒);
   const 索引 = await 读本地索引(p.来源);
+  索引.不接收负责人 = await 不接收的负责人们([...Object.values(m.负责人), m.默认负责人Id]); // 1215A-06：归档导入接「接收关」/ 暂停
   const 结果 = 清洗(记录, m, 索引);
   // 留空的四个原词按条数汇总一句，不逐行记进问题（问题分类数字不能被「意向客户」撑大）
   const 留空话 = 客户类型留空提醒(汇总客户类型留空(记录, m.列.customer));

@@ -30,7 +30,7 @@ import type { Prisma } from "@/generated/prisma";
 import { 待我复核的, 验证结果叫法, 实际待, 无效交给 } from "./lead-verify";
 import { 看全部, 照限定, 客户读条件 } from "../team-scope";
 import { 仅项目客户们 } from "@/lib/enterprise/project-only-customers";
-import { 读市场身份, 读市场并入项目, 读本人并入项目 } from "@/lib/enterprise/market-view-db";
+import { 读市场身份, 读市场并入项目, 读本人并入项目, 被遮的沟通们 } from "@/lib/enterprise/market-view-db";
 import { 市场项目条件, 本人放回的公海项目, 只看进度, 部门市场无市场角色, 部门市场无市场角色该转向 } from "@/lib/enterprise/market-view";
 import { 读市场成员们 } from "@/lib/enterprise/market-db";
 import { 历史负责人们, 不回避条件, 回避豁免, 回避下靠创建人豁免, 上一任放回人, 原负责人回避 } from "./pool-owner";
@@ -1196,7 +1196,7 @@ export type 名单项目 = {
   /** 企业版沟通方式（10-31） */
   lastMethod: string | null;
   lastAt: string | null;
-  lastNote: string | null;
+  lastNote: string | null; 沟通被遮?: true; // 最近一句被遮（隔级只看等）：名单上写「沟通内容不可见」，不写「还没沟通」
   /** 项目的下一步日期：「本周要跟」和右下角圆点看它（计划是挂在客户上的，按项目只有这一格）；有结局或在公海就不算 */
   nextAt: string | null;
   /** 项目的下一步做什么（10-29，一句话）；老数据、有结局或在公海是空 */
@@ -1223,7 +1223,7 @@ export async function 读名单项目(me: { id: string; role?: string }, 字典:
     select: {
       id: true, name: true, node: true, customerId: true, nextStepAt: true, nextStepText: true, ...权限项目选,
       customer: { select: { name: true, shortName: true, customerNo: true, pool: { select: { customerId: true } } } },
-      followUps: { orderBy: { followUp: { occurredAt: "desc" } }, take: 1, select: { followUp: { select: { type: true, method: true, content: true, occurredAt: true } } } },
+      followUps: { orderBy: { followUp: { occurredAt: "desc" } }, take: 1, select: { followUp: { select: { id: true, type: true, method: true, content: true, occurredAt: true } } } },
     },
   });
   // 名单只列点得进详情的（11-24）：这里的「能看项目」只是兜底筛选——数据层组员条件已只认本人（11-24 ②，管理者不再带出下属进组的），
@@ -1244,12 +1244,13 @@ export async function 读名单项目(me: { id: string; role?: string }, 字典:
   const 列 = 进得去.slice(0, 项目上限);
   // 后售培育（P-界面-63）：名单这一批一次判完（后售项目们），进程那格写后售培育
   const [可见, 后售们] = await Promise.all([看得到的客户(列.map((r) => r.customerId)), org ? 后售项目们(列) : Promise.resolve(new Set<string>())]);
+  const 最近ids = 列.flatMap((r) => (企业版() && r.followUps[0] ? [r.followUps[0].followUp.id] : [])); const 被遮 = 最近ids.length ? await 被遮的沟通们(me, 最近ids) : new Set<string>(); // 「最近一句」按项目详情同一判定遮（被遮的沟通们：隔级建的、市场视角进不了详情的项目上别人记的）：一批取完，不逐行查
   return {
     // 筛后超了上限被截掉，或封顶时后面还没取完：提示「这里只有最近改过的 N 个」（N = 筛后列出的条数）
     取到上限: 进得去.length > 项目上限 || 后面还有,
     rows: 列.map((r) => {
       const 露 = 露客户(me, r, 可见);
-      const f = 露 ? r.followUps[0]?.followUp : undefined;
+      const f0 = 露 ? r.followUps[0]?.followUp : undefined, 遮 = !!f0 && 被遮.has(f0.id), f = f0 && !遮 ? f0 : undefined;
       return {
         id: r.id, name: 公海名打码(r.name, !!r.customer.pool), ...阶段与进程(r, 字典, 后售们.has(r.id)), pooled: !!r.pooledAt,
         // 全称选填（11-19）：没全称的叫显名（简称 → 客户编号）。公海里号码型名字打码。
@@ -1257,7 +1258,7 @@ export async function 读名单项目(me: { id: string; role?: string }, 字典:
         lastType: f?.type ?? null,
         lastMethod: f?.method ?? null,
         lastAt: f ? f.occurredAt.toISOString() : null,
-        lastNote: f?.content?.trim().slice(0, 60) || null,
+        lastNote: f?.content?.trim().slice(0, 60) || null, ...(遮 ? { 沟通被遮: true } : {}),
         nextAt: r.nextStepAt && !r.result && !r.pooledAt ? dayjs(r.nextStepAt).format("YYYY-MM-DD") : null,
         nextText: !r.result && !r.pooledAt ? r.nextStepText : null,
       };

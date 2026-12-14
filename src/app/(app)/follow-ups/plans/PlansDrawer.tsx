@@ -9,6 +9,7 @@ import PlansView from "./PlansView";
 import { 补计划详情 } from "./plan-rows";
 import { 取抽屉计划 } from "./plans-drawer-actions";
 import type { 计划页属性 } from "./load";
+import { 记一次使用 } from "@/lib/use-count-client";
 
 /** 抽屉宽：桌面 560，767 以下全宽（断点同 globals.css） */
 export const 抽屉宽 = 560;
@@ -23,6 +24,7 @@ export default function PlansDrawer({ open, onClose }: { open: boolean; onClose:
   const [错, set错] = useState(false);
   const [n, setN] = useState<string | undefined>(undefined);
   const [第几次, set第几次] = useState(0);
+  useEffect(() => { if (open) 记一次使用("plans-drawer"); }, [open]);
   useEffect(() => {
     if (!open) return;
     let 停 = false;

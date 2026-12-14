@@ -66,7 +66,7 @@ beforeEach(async () => {
   await setSetting(规则.按组织看客户.key, true);
   await setSetting(规则.线索分配.key, true);
   await setSetting(不设配额key, true);
-  await setSetting(自动分配不参与key, { [系统.id]: "禁止", [内乙.id]: "禁止" });
+  await setSetting(自动分配不参与key, { [系统.id]: "禁止" });
   await setSetting("business", { projectMode: true });
   invalidateSettingsCache();
   忘掉企业版范围();
@@ -139,7 +139,7 @@ describe("3 自动分配：项目没标线用客户标签；两个标签相反 =
     expect(r).toMatchObject({ ok: true, toUserId: 外丙.id });
   });
   it("客户标外贸、项目没标：总管理（不按区域那一支）发起，也分给外贸的人", async () => {
-    await setSetting(自动分配不参与key, { [市场.id]: "禁止", [内乙.id]: "禁止" });
+    await setSetting(自动分配不参与key, { [市场.id]: "禁止" });
     invalidateSettingsCache();
     const c = await 客户(内甲.id, "外贸");
     const p = await 线索项目(c, 内甲.id, null, { awaitAssignAt: new Date(0), assignMode: "暂不分配" });

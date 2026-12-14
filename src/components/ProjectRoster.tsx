@@ -120,7 +120,7 @@ export default function ProjectRoster({ data: 服务端给的 }: { data: Project
           <span className="roster-n">{r.name}</span>
           <span className="roster-l2">
             {/* 名字一行、放不下省略号，悬停看全（11-04）；最近一句是辅助，最多两行 */}
-            <span className="roster-note" title={r.lastNote ?? undefined}>{r.lastNote ?? `还没沟通${r.customerName ? ` · ${r.customerName}` : ""}`}</span>
+            <span className="roster-note" title={r.lastNote ?? undefined}>{r.lastNote ?? (r.沟通被遮 ? "沟通内容不可见" : `还没沟通${r.customerName ? ` · ${r.customerName}` : ""}`)}</span>
             {进程 && (
               <span className="roster-stage" title={`当前进程：${进程}`}>
                 {进程}

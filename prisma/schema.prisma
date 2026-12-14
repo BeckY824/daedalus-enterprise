@@ -3071,3 +3071,16 @@ model EntShareConfirm {
   /// 删沟通时外键（置空）要按它扫这张表
   @@index([followUpId])
 }
+
+/// 功能使用计数（2026-12-15，迁移 20261215010000，1215A-15）：一行 = 同一人同一功能同一北京日，n = 当天次数；只记数不记内容。
+/// 只数操作日志和访问日志数不到的功能（登记表 lib/enterprise/use-count-registry.ts，没登记的不收）。保留 180 天，夜里清理（use-count.ts 钟上清使用计数）。
+/// 不给员工看、不做排名；用 scripts/sql/use-count-*.sql 只读查。userId 不建外键
+model EntUseCount {
+  userId  String
+  feature String
+  day     String
+  n       Int    @default(0)
+
+  @@id([userId, feature, day])
+  @@index([day, feature])
+}
