@@ -497,9 +497,7 @@ export default function RecordView({
     return list.sort((a, b2) => dayjs(b2.at).valueOf() - dayjs(a.at).valueOf());
   }, [history.rows, contracts, filter, 摆法.沟通汇总]);
 
-  const openTasks = tasks.filter((t) => !t.done && !t.他人);
-  /** 别人名下没做完的待办的条数：不进「我的待办」的数，摆在「同事」那组、写上负责人名字（写法同旁边的计划） */
-  const 同事待办条数 = tasks.filter((t) => !t.done && t.他人).length;
+  const openTasks = tasks.filter((t) => !t.done && !t.他人); // 别人名下的待办不算「我的」，摆在「同事」那组写上负责人名字（同旁边的计划）
   /** 企业版待办卡多摆的两样（P14 第 2 条）：没完成的跟进计划、进行中项目的下一步（10-29 起有一句「做什么」+ 可空的时间；老数据只有时间） */
   const 计划行 = 去项目跟进 ? 待办计划 : [];
   const 下一步行 = 去项目跟进 ? (跟进去处 ?? []).filter((p) => !p.结束 && (p.下一步 || p.下一步文字)) : [];
@@ -536,8 +534,7 @@ export default function RecordView({
   const 排好的待办 = tasks
     .filter((t) => !已完成(t) || 留着.includes(t.id))
     .sort((a, b2) => (a.dueAt ?? "").localeCompare(b2.dueAt ?? ""));
-  const 待办行 = 排好的待办.filter((t) => !t.他人);
-  const 同事待办行 = 排好的待办.filter((t) => t.他人);
+  const [待办行, 同事待办行] = [排好的待办.filter((t) => !t.他人), 排好的待办.filter((t) => t.他人)];
   /** 留几秒。和提示条一样长：提示收了，这一条也收 */
   const 留秒 = 5;
 
@@ -1201,7 +1198,7 @@ export default function RecordView({
   );
   const 我的计划 = 计入待办数的计划(计划行);
   const 同事计划 = 计划行.filter((p) => !我的计划.includes(p));
-  const 同事组数 = 同事计划.length + 同事待办数 + 同事待办条数;
+  const 同事组数 = 同事计划.length + 同事待办数 + tasks.filter((t) => !t.done && t.他人).length;
   /* 1213A：卡标题的数 = 我的待办 + 同事计划（两组头各自带数，标题 0 而下面有行的矛盾去掉）；没有同事的就等于我的待办数、照旧 */
   const 标题待办数 = 待办数 + 同事组数;
   const 组头 = (名: string, 数: number, 开: boolean, 切: () => void, id: string) => (
@@ -1213,12 +1210,10 @@ export default function RecordView({
   );
   const 待办一行 = (t: (typeof tasks)[number]) => (
           <motion.div
-            key={t.id}
-            data-focus={`task:${t.id}`}
+            key={t.id} data-focus={`task:${t.id}`}
             className={`rec-task${已完成(t) ? " is-done" : ""}${t.他人 || t.可操作 === false ? " is-others" : ""}`}
             data-others={t.他人 || t.可操作 === false ? "1" : undefined}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 时长.base, ease: 曲线.ease }}
+            exit={{ opacity: 0 }} transition={{ duration: 时长.base, ease: 曲线.ease }}
           >
             <Checkbox checked={已完成(t)} disabled={只读 || t.可操作 === false} onChange={(e) => void 勾待办(t, e.target.checked)} aria-label={`完成 ${t.title}`} />
             <span className="rec-task-t">{t.title}</span>
@@ -1272,9 +1267,7 @@ export default function RecordView({
         </div>
       ))}
       {/* 收起只淡出、不收高度：减弱动态时不许有位移，淡出在两种设置下都一样 */}
-      <AnimatePresence initial={false}>
-        {待办行.map(待办一行)}
-      </AnimatePresence>
+      <AnimatePresence initial={false}>{待办行.map(待办一行)}</AnimatePresence>
       </div>
       {同事组数 > 0 && (
         <>
