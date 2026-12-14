@@ -1,6 +1,6 @@
 /**
- * F-079 / E-1290 选 A：市场建的线索，潜客培育和线索验证都能直接判无效（只选无效原因）、统一送市场复核；「终止进程」/ 结局改线索流失也走这条。
- *   - 市场建 = 项目创建人是市场成员（离职的按停用前角色认，认不出不算）；销售 / 总管理 / 系统补建的照旧
+ * F-079 / E-1290 选 A + Even 12-14 补充：潜客培育和线索验证里没判定不能直接终止——「终止进程」/ 结局改线索流失 = 判无效（必选无效原因）。
+ *   - 要不要送审只看 创建人是销售（初判即终判）：销售建的当场结束留判定记录，其余送市场复核；仅记录用 / 负责人是市场成员 / 待分配 照旧
  *   - 潜客培育：节点不动，写等复核；复核有效 → 销售终验接受 / 异议 → 终判 → 认领，都回潜客培育继续跟（不推进、不算有效线索）；复核无效 → 线索流失，节点停在潜客培育
  *   - 等复核期间改节点 / 放公海 / 改派被拦，撤回验证可用；收件页（待我复核的）看得到
  * 全程不依赖真实今天（没有日期期望）
@@ -21,7 +21,7 @@ import { 终止项目进程, 改项目节点 } from "@/app/(app)/projects/action
 
 type 人 = { id: string; role: string };
 
-describe("市场建的线索：潜客培育 / 线索验证判无效、终止进程送市场复核", () => {
+describe("潜客培育 / 线索验证判无效、终止进程 = 判无效（销售建的当场结束，其余送复核）", () => {
   let 老板: 人, 总管: 人, 市场: 人, 市管: 人, 乙: 人, 丙: 人, 销售建: 人;
   let 客户: string;
 
@@ -87,7 +87,7 @@ describe("市场建的线索：潜客培育 / 线索验证判无效、终止进�
     it("「有效」「还需培育」在潜客培育不出现（服务端也拦）", async () => {
       const id = await 项目();
       expect((await 销售初判(乙, id, "有效")).ok).toBe(false);
-      expect((await 销售初判(乙, id, "还需培育", { 下一步时间: "2099-01-01", 计划内容: "x" })).ok).toBe(false);
+      expect((await 销售初判(乙, id, "还需培育", { 计划内容: "x" })).ok).toBe(false);
       expect(await 状态(id)).toBeNull();
       expect((await 现(id)).node).toBe("潜客培育");
     });
@@ -99,13 +99,31 @@ describe("市场建的线索：潜客培育 / 线索验证判无效、终止进�
       expect((await 判无效(await 项目({ name: "公海", pooledAt: new Date(0) }))).ok).toBe(false);
     });
 
-    it("销售建 / 总管理建 / 系统补建（创建人不在组织里）：照旧，潜客培育不能判无效", async () => {
-      expect((await 判无效(await 项目({ creatorId: 销售建.id }))).ok).toBe(false);
-      expect((await 判无效(await 项目({ name: "总管建", creatorId: 总管.id }))).ok).toBe(false);
-      expect((await 判无效(await 项目({ name: "系统建", creatorId: "system-gone" }))).ok).toBe(false);
+    it("销售建的：潜客培育判无效 = 初判即终判，当场结束、留判定记录、不产生待复核", async () => {
+      const id = await 项目({ creatorId: 销售建.id });
+      expect(await 判无效(id)).toEqual({ ok: true });
+      expect(await 现(id)).toMatchObject({ node: "潜客培育", result: "线索流失" });
+      expect(await 状态(id)).toMatchObject({ verdict: "无效线索", finalResult: "无效线索", pending: null, invalidReason: "联系方式无效" });
+      expect((await 痕(id)).map((l) => [l.step, l.verdict])).toEqual([["销售初判", "无效"]]);
+      expect(await 待我复核的(市管)).toHaveLength(0);
     });
 
-    it("创建人已离职：按停用前的业务角色认（市场 → 算；销售 → 不算；没存角色 → 不算）", async () => {
+    it("总管理建 / 系统补建（创建人不在组织里）：送复核（和线索验证里 销售初判 同一个判据）", async () => {
+      const a = await 项目({ creatorId: 总管.id });
+      expect(await 判无效(a)).toEqual({ ok: true });
+      expect(await 状态(a)).toMatchObject({ pending: "市场复核" });
+      const b = await 项目({ name: "系统建", creatorId: "system-gone" });
+      expect(await 判无效(b)).toEqual({ ok: true });
+      expect(await 状态(b)).toMatchObject({ pending: "市场复核" });
+      expect((await 现(b)).result).toBeNull();
+    });
+
+    it("仅记录用的项目不归线索判定管：不能判", async () => {
+      const { 仅记录用来源 } = await import("@/lib/project/system-created");
+      expect((await 判无效(await 项目({ source: 仅记录用来源 }))).ok).toBe(false);
+    });
+
+    it("创建人已离职：不在组织里算不是销售，一律送复核", async () => {
       const 离市场 = await 建人("gone-mkt");
       await prisma.entMember.create({ data: { userId: 离市场.id, bizRole: "channel_ops", managerId: 市管.id } });
       await prisma.user.update({ where: { id: 离市场.id }, data: { active: false } });
@@ -114,9 +132,11 @@ describe("市场建的线索：潜客培育 / 线索验证判无效、终止进�
       await prisma.user.update({ where: { id: 离销售.id }, data: { active: false } });
       const 离无角色 = await 建人("gone-none");
       await prisma.user.update({ where: { id: 离无角色.id }, data: { active: false } });
-      expect(await 判无效(await 项目({ name: "离市场", creatorId: 离市场.id }))).toEqual({ ok: true });
-      expect((await 判无效(await 项目({ name: "离销售", creatorId: 离销售.id }))).ok).toBe(false);
-      expect((await 判无效(await 项目({ name: "离无", creatorId: 离无角色.id }))).ok).toBe(false);
+      for (const c of [离市场, 离销售, 离无角色]) {
+        const id = await 项目({ name: `离${c.id}`, creatorId: c.id });
+        expect(await 判无效(id)).toEqual({ ok: true });
+        expect(await 状态(id)).toMatchObject({ pending: "市场复核" });
+      }
     });
 
     it("负责人还是市场成员（市场自己名下没分出去的）：不送复核，照旧", async () => {
@@ -225,9 +245,7 @@ describe("市场建的线索：潜客培育 / 线索验证判无效、终止进�
       expect(后?.终止送复核).toBeUndefined();
       // 销售建的潜客培育：什么都没有
       const 销 = await 读线索验证(乙, await 现(await 项目({ name: "销售建", creatorId: 销售建.id })));
-      expect(销?.我能).toBeNull();
-      expect(销?.潜客).toBeUndefined();
-      expect(销?.终止送复核).toBeUndefined();
+      expect(销).toMatchObject({ 我能: "初判", 潜客: true, 终止送复核: "直接结束" });
     });
   });
 
@@ -272,15 +290,32 @@ describe("市场建的线索：潜客培育 / 线索验证判无效、终止进�
       expect(await 终止项目进程(id, { 无效原因: "联系方式无效" })).toMatchObject({ ok: false });
     });
 
-    it("销售建 / 系统补建 × 终止进程：照旧直接结束（线索流失）", async () => {
+    it("销售建 × 两个节点 × 终止进程：当场结束，留判定记录，不产生待复核；不带原因被拒", async () => {
+      for (const node of ["潜客培育", "线索验证"]) {
+        const a = await 项目({ name: node, node, creatorId: 销售建.id });
+        当(乙);
+        expect(await 终止项目进程(a, {})).toMatchObject({ ok: false });
+        expect(await 终止项目进程(a, { 无效原因: "" })).toMatchObject({ ok: false });
+        expect((await 现(a)).result).toBeNull();
+        expect(await 终止项目进程(a, { 无效原因: "联系方式无效" })).toMatchObject({ ok: true, 已结束: true });
+        expect((await 现(a)).result).toBe("线索流失");
+        expect(await 状态(a)).toMatchObject({ verdict: "无效线索", pending: null });
+        expect((await 痕(a)).map((l) => [l.step, l.verdict])).toEqual([["销售初判", "无效"]]);
+      }
+    });
+
+    it("销售建 × 改项目节点（进程下拉 / 看板）改线索流失：同样按判无效当场结束", async () => {
       const a = await 项目({ creatorId: 销售建.id });
       当(乙);
-      expect(await 终止项目进程(a, { 无效原因: "联系方式无效" })).toMatchObject({ ok: true });
+      expect(await 改项目节点(a, { phase: "线索", node: "潜客培育", result: "线索流失" }, { 无效原因: "联系方式无效" })).toMatchObject({ ok: true, 已结束: true });
       expect((await 现(a)).result).toBe("线索流失");
-      expect(await 状态(a)).toBeNull();
+    });
+
+    it("系统补建 × 终止进程：送复核", async () => {
       const b = await 项目({ name: "系统建", creatorId: "system-gone" });
-      expect(await 终止项目进程(b, { 无效原因: "联系方式无效" })).toMatchObject({ ok: true });
-      expect((await 现(b)).result).toBe("线索流失");
+      当(乙);
+      expect(await 终止项目进程(b, { 无效原因: "联系方式无效" })).toMatchObject({ ok: true, 送复核: "市场复核" });
+      expect((await 现(b)).result).toBeNull();
     });
 
     it("线索推进及以后：照旧直接终止", async () => {

@@ -971,6 +971,10 @@ export default function ProjectDetail({
   const 送复核后果 = (叫: string, 进程: string) => {
     const 给 = p.线索验证?.终止送复核;
     if (!给) return null;
+    if (给 === "直接结束") return [
+      { 标: "会发生" as const, 话: `按判无效处理：项目停在「${叫}」，到此结束；销售自己建的，判了就结束，不用别人审核`, 级: "警" as const },
+      { 标: "能改回" as const, 话: "以后可用「改回进程」捡回来" },
+    ];
     const 谁 = 给 === "市场复核" ? "市场复核" : "管理员最终确认";
     return [
       { 标: "会发生" as const, 话: `送${谁}；${谁}也判无效才结束（落到「${叫}」），在这之前项目留在「${进程}」`, 级: "警" as const },

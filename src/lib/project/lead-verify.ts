@@ -19,8 +19,9 @@ import { 看全部 } from "../team-scope";
 import { 看已删 } from "@/lib/enterprise/soft-delete-core";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 读组织, 管理员类别们of, 能市场复核, 市场复核要读的, type 复核看的项目, type 组织 } from "@/lib/enterprise/org";
-import { 市场复核人们, 是系统管理员of, 初判代判者, 创建人是市场成员of, 是市场成员of } from "@/lib/enterprise/org-core";
+import { 市场复核人们, 是系统管理员of, 初判代判者, 是市场成员of } from "@/lib/enterprise/org-core";
 import { 同名们 } from "./stage-dict";
+import { 是仅记录用 } from "./system-created";
 import { 系统 } from "./timeout";
 import { 规则开着 } from "@/lib/enterprise/rules";
 import { 读市场成员们 } from "@/lib/enterprise/market-db";
@@ -99,18 +100,21 @@ export const 拍不了: Record<验证步, string> = {
 
 export const 字 = (v: unknown, 上限: number) => (typeof v === "string" ? v.trim().slice(0, 上限) : "");
 
-type 项目基 = { id: string; name: string; phase: string; node: string; result: string | null; ownerId: string; creatorId: string; pooledAt: Date | null; awaitAssignAt: Date | null; customerId: string };
+type 项目基 = { source?: string | null; id: string; name: string; phase: string; node: string; result: string | null; ownerId: string; creatorId: string; pooledAt: Date | null; awaitAssignAt: Date | null; customerId: string };
 type 项目 = 项目基 & Pick<复核看的项目, "customer">;
 // 客户创建人：市场复核找人要它（org-core 市场复核人们 第 2 步）
-const 项目列 = { id: true, name: true, phase: true, node: true, result: true, ownerId: true, creatorId: true, pooledAt: true, awaitAssignAt: true, customerId: true, customer: 市场复核要读的.customer } as const;
+const 项目列 = { source: true, id: true, name: true, phase: true, node: true, result: true, ownerId: true, creatorId: true, pooledAt: true, awaitAssignAt: true, customerId: true, customer: 市场复核要读的.customer } as const;
 export const 在验证 = (p: 项目) => p.phase === "线索" && p.node === 有效线索节点 && !p.result && !p.pooledAt;
 /** 停在潜客培育（F-079 / E-1290：市场建的线索在这里也能直接判无效、送市场复核；等复核期间节点不动） */
 export const 在潜客培育 = (p: Pick<项目, "phase" | "node" | "result" | "pooledAt">) => p.phase === "线索" && 同名们(p.node).includes("潜客培育") && !p.result && !p.pooledAt;
 /** 复核 / 终验 / 终判 / 认领这几步：线索验证里的，或潜客培育里等着的（只有 潜客判无效 会在潜客培育写出等的步，销售初判 / 到期落定 / 代判仍用上面严格的 在验证） */
 const 在验证或潜客 = (p: 项目) => 在验证(p) || 在潜客培育(p);
-/** 市场建的、负责人已是销售、还没分给销售以外的占位：潜客培育 / 线索验证里判无效、终止都改送复核（负责人还是市场成员 = 市场自己名下没分出去的，照旧直接结束） */
-export function 市场建要送复核(org: 组织, p: Pick<项目, "creatorId" | "ownerId" | "awaitAssignAt">): boolean {
-  return !p.awaitAssignAt && 创建人是市场成员of(org, p.creatorId) && !是市场成员of(org, p.ownerId);
+/**
+ * 潜客培育 / 线索验证里判无效、终止进程都等于「判无效」（F-079 / E-1290，Even 12-14：没判定不能直接终止）：要不要送审只看 创建人是销售（销售初判 里那一条：销售建的初判即终判、当场结束，其余送 无效交给）。
+ * 不适用（照旧）：待分配占位、负责人还是市场成员（市场自己名下没分出去的）、仅记录用的项目（不归线索判定管）
+ */
+export function 可判无效(org: 组织, p: Pick<项目, "ownerId" | "awaitAssignAt"> & { source?: string | null; phase?: string; node?: string }): boolean {
+  return !p.awaitAssignAt && !是市场成员of(org, p.ownerId) && !是仅记录用(p);
 }
 
 
@@ -194,7 +198,7 @@ export async function 判死(me: 谁, projectId: string, 读: 读到, 步: "销�
   const 状态开 = await 客户状态自动();
   return 凭证抢失败转话(() => 看全部(() => 查完再写(async (tx) => {
     const p = await tx.project.findUnique({ where: { id: projectId }, select: 项目列 });
-    if (!p || !(步 === "销售初判" ? 在验证(p) : 在验证或潜客(p))) return 不在验证(tx, projectId, 读);
+    if (!p || !在验证或潜客(p)) return 不在验证(tx, projectId, 读);
     const v = await tx.entLeadVerify.findUnique({ where: { projectId }, select: { invalidReason: true } });
     if (!(await 抢这一步(tx, projectId, 读, { ...段, verdict: "无效线索", finalResult: "无效线索", pending: null }))) return 判过了;
     await 抢到后挂凭证(tx, 挂);
@@ -270,7 +274,7 @@ export async function 销售初判(
   if (已并入) return { ok: false, error: 已并入 };
   // F-079 / E-1290：市场建的线索停在潜客培育也能直接判无效（只判无效，不查节点必填 / 有效沟通，节点不动，交复核）；别的判法、别的线索仍只在线索验证
   const 潜客 = 在潜客培育(p);
-  if (潜客 ? 判 !== "无效" || !市场建要送复核(org, p) : !在验证(p)) return { ok: false, error: `只有停在「${有效线索节点}」的线索能判` };
+  if (潜客 ? 判 !== "无效" || !可判无效(org, p) : !在验证(p)) return { ok: false, error: `只有停在「${有效线索节点}」的线索能判` };
   if (待) return { ok: false, error: `这条线索在等${待}，不用再判` };
   if (待分配占位(me, p)) return { ok: false, error: 待分配不能动 };
   if (!能拍板(me, "销售初判", p, org)) return { ok: false, error: 拍不了.销售初判 };
@@ -294,7 +298,7 @@ export async function 销售初判(
   const 原因 = await 核无效原因(附.invalidReason, p.customerId, 附.凭证, me.id, p.id);
   if (!原因.ok) return 原因;
   const 挂: 待挂凭证 = 原因.凭证id ? { 凭证id: 原因.凭证id, 客户: p.customerId, 用户: me.id, 项目: p.id, 原因: 原因.值 } : undefined;
-  if (!潜客 && 创建人是销售(org, p.creatorId, await 读市场成员们(org))) return 判死(me, p.id, 读, "销售初判", 说明, { ...清空, ...验证人, invalidReason: 原因.值 }, false, 挂);
+  if (创建人是销售(org, p.creatorId, await 读市场成员们(org))) return 判死(me, p.id, 读, "销售初判", 说明, { ...清空, ...验证人, invalidReason: 原因.值 }, false, 挂);
   const 交给 = await 无效交给(org);
   return 写状态(p.id, 读, { ...清空, ...验证人, invalidReason: 原因.值, verdict: "初验无效", pending: 交给 }, { step: "销售初判", verdict: "无效", reason: 原因.值, note: 说明, userId: me.id }, true, 挂, 潜客);
 }
@@ -474,10 +478,10 @@ export type 线索验证 = {
   叫法: 验证结果叫法;
   /** 我现在能做的：初判 / 终验 / 认领；复核两步在列表的「待复核的线索」里 */
   我能: "初判" | "销售终验" | "销售认领" | "市场复核" | "总管理终判" | null;
-  /** 停在潜客培育的市场建线索：初判只能判无效，送复核（F-079 / E-1290）；界面据此只给「无效」 */
+  /** 停在潜客培育的线索：初判只能判无效（销售建的当场结束，其余送复核）（F-079 / E-1290）；界面据此只给「无效」 */
   潜客?: boolean;
   /** 这条线索现在点「终止进程」/ 结局改线索流失会改送复核（市场建的、停在潜客培育或线索验证、没在等）：值 = 送给谁；界面据此改后果话 */
-  终止送复核?: "市场复核" | "总管理终判";
+  终止送复核?: "市场复核" | "总管理终判" | "直接结束";
   /** 组织开了「隐藏潜客培育」：初判不给「还需培育」，用跟进计划 / 待办代替（M-节点-12 ④） */
   隐藏培育?: boolean;
   /** 我能撤回验证（验证中，我是提交验证的人或系统管理员，X-77） */
@@ -502,7 +506,8 @@ export async function 读线索验证(me: 谁, p: 项目基): Promise<线索验�
   const 名 = new Map(痕.length ? (await prisma.user.findMany({ where: { id: { in: [...new Set(痕.map((l) => l.userId))] } }, select: { id: true, name: true } })).map((u) => [u.id, u.name]) : []);
   let 我能: 线索验证["我能"] = null;
   // 潜客培育里只有「市场建的、还没在等」的线索给初判（只判无效），别的在潜客培育的线索没有这块
-  const 潜客初判 = 在潜客培育(p) && !待 && 市场建要送复核(org, p);
+  const 潜客初判 = 在潜客培育(p) && !待 && 可判无效(org, p);
+  const 初判即终判 = 创建人是销售(org, p.creatorId, await 读市场成员们(org));
   if (在验证或潜客(p) && (在验证(p) || 潜客初判 || 待)) {
     if (!待) 我能 = 能拍板(me, "销售初判", p, org) ? "初判" : null;
     else 我能 = 能拍板(me, 待, 带客创, org) ? 待 : null;
@@ -513,9 +518,9 @@ export async function 读线索验证(me: 谁, p: 项目基): Promise<线索验�
   return {
     // 最后判成有效线索：当初初判写的无效原因不再挂在结果旁边（痕里照留）
     判定, 待, 无效原因: 叫法 === "有效线索" ? null : v?.invalidReason ?? null, 叫法,
-    复核结果: v?.reviewResult ?? null, 最终结果: v?.finalResult ?? null, 终验, 初判即终判: 创建人是销售(org, p.creatorId, await 读市场成员们(org)), 无效交给: 交给,
+    复核结果: v?.reviewResult ?? null, 最终结果: v?.finalResult ?? null, 终验, 初判即终判, 无效交给: 交给,
     ...(潜客初判 || (在潜客培育(p) && 待) ? { 潜客: true } : {}),
-    ...(!待 && (在验证(p) || 在潜客培育(p)) && 市场建要送复核(org, p) ? { 终止送复核: 交给 } : {}), 我能, 隐藏培育: (await 生效组织规则()).阶段.隐藏潜客培育 === true, 能撤回: !!待 && 能撤回(me, v ?? null, org),
+    ...(!待 && (在验证(p) || 在潜客培育(p)) && 可判无效(org, p) ? { 终止送复核: 初判即终判 ? "直接结束" as const : 交给 } : {}), 我能, 隐藏培育: (await 生效组织规则()).阶段.隐藏潜客培育 === true, 能撤回: !!待 && 能撤回(me, v ?? null, org),
     痕: 痕.map((l) => ({ id: l.id, step: l.step, verdict: l.verdict, reason: l.reason, note: l.note, 谁: 名.get(l.userId) ?? (l.userId === 系统.id ? 系统.name : "已不在的成员"), at: l.at.toISOString() })),
   };
 }
@@ -534,7 +539,7 @@ export async function 待我复核的(me: 谁): Promise<待复核项[]> {
   return 补项目去(me, await 看全部(async () => {
     const [行, org] = await Promise.all([
       prisma.entLeadVerify.findMany({
-        where: { pending: { not: null }, project: { phase: "线索", node: { in: [...new Set([有效线索节点, ...同名们("潜客培育")])] }, result: null, pooledAt: null } },
+        where: { pending: { not: null }, project: { phase: "线索", OR: [有效线索节点, ...同名们("潜客培育")].map((node) => ({ node })), result: null, pooledAt: null } },
         include: { project: { select: 项目列 } },
         orderBy: { updatedAt: "asc" },
         take: 200,
