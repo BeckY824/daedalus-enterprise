@@ -25,7 +25,10 @@ export default function HomeCards({ 数 }: { 数: 首页卡数 }) {
     <aside className="home-cards" aria-label="项目指标" onKeyDown={(e) => { if (e.key === "Escape") set开着(null); }}>
       {首页摆的卡.map((键) => {
         const { 名, 说明, 短 } = 首页卡口径[键];
+        // 3 天内回公海按客户数；客户回收没开时没有这个数，写「—」（1215A-16）
+        const 无数 = 数[键] === undefined && 键 === "due-soon";
         const n = 数[键] ?? 0;
+        const 单位 = 键 === "due-soon" ? "客户" : "项目";
         // 有数才着色：快要处理的标橙、正向类标绿；0 就是个灰数。红色只留给已经过期的，这几张都没有
         const 色 = n > 0 ? 首页卡色[键] : undefined;
         const 开 = 开着 === 键;
@@ -36,12 +39,12 @@ export default function HomeCards({ 数 }: { 数: 首页卡数 }) {
               type="button"
               className="home-kpi-head"
               aria-expanded={开}
-              aria-label={`${名} ${n} 个，${开 ? "收起" : "展开"}`}
+              aria-label={`${名} ${无数 ? "没开客户回收" : `${n} 个`}，${开 ? "收起" : "展开"}`}
               onClick={() => set开着(开 ? null : 键)}
             >
               <span className="home-card-k">{名}</span>
               <b className={`home-card-v${色 === "soon" ? " home-kpi-soon" : ""}`}>
-                <CountUp 值={n} 记号={`home-card:${键}`} />
+                {无数 ? "—" : <CountUp 值={n} 记号={`home-card:${键}`} />}
               </b>
               <span className="muted home-kpi-note">{短}</span>
               <span className="home-kpi-chev" aria-hidden>›</span>
@@ -51,7 +54,7 @@ export default function HomeCards({ 数 }: { 数: 首页卡数 }) {
             {开 && (
               <div className="home-kpi-body">
                 <Link href={首页卡链接(键)} className="link-strong home-kpi-go">
-                  {n > 0 ? `看这 ${n} 个项目 ›` : "去项目页 ›"}
+                  {无数 ? "没开客户回收" : n > 0 ? `看这 ${n} 个${单位} ›` : `去${单位}页 ›`}
                   <LinkPending />
                 </Link>
                 <button type="button" className="home-kpi-close" onClick={() => set开着(null)}>收起</button>

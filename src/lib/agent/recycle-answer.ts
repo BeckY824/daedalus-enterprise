@@ -11,7 +11,8 @@ import { prisma } from "@/lib/prisma";
 import { beijingDay } from "@/lib/business-clock";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 生效组织规则 } from "@/lib/project/org-rules-store";
-import { 加天 } from "@/lib/enterprise/tri-state";
+import { 加天, 三态扫过键, 扫过的是这份规则 } from "@/lib/enterprise/tri-state";
+import { getSetting } from "@/lib/settings";
 import { 三态界面开着, 三态标们 } from "@/lib/enterprise/tri-state-list";
 import { 三态叫法, 三态标说明, type 三态标 } from "@/lib/enterprise/tri-state-label";
 
@@ -70,8 +71,12 @@ export type 回收匹配 = { 开: boolean; 匹配: { id: string; salesOwnerId: s
  */
 export async function 回收匹配们(where: Prisma.CustomerWhereInput, 天内: number | null, 今天: string = beijingDay(new Date()), 上限: number = 回收候选上限): Promise<回收匹配> {
   if (!(await 三态界面开着())) return { 开: false, 匹配: [], 截断: false, 上限 };
+  // 库里先把日子筛掉（1215A-16，一万客户不全量取）：钟上存了最早进公海日、又是按现在这份规则存的（同 三态标们 的 读存的），
+  // 剩余天数 = 差天(今天, 存的日)，≤ N 等价于 存的日 ≤ 今天 + N；没存日期的老钟、规则白天改过的不能只看日期，留给下面逐个算
+  const 存的算数 = 天内 !== null && 扫过的是这份规则(await getSetting<string>(三态扫过键), (await 生效组织规则()).三态);
+  const 日筛: Prisma.CustomerWhereInput[] = 存的算数 && 天内 !== null ? [{ entClock: { is: { OR: [{ poolDueDay: null }, { poolDueDay: { lte: 加天(今天, 天内) } }] } } }] : [];
   const 候选 = await prisma.customer.findMany({
-    where: { AND: [where, { pool: { is: null } }, { entClock: { is: { state: "待回收", blocked: false } } }] },
+    where: { AND: [where, { pool: { is: null } }, { entClock: { is: { state: "待回收", blocked: false } } }, ...日筛] },
     select: { id: true, salesOwnerId: true },
     orderBy: [{ entClock: { poolDueDay: "asc" } }, { id: "asc" }],
     take: 上限 + 1,

@@ -106,6 +106,8 @@ type SP = Promise<{
   triState?: string;
   /** 「超过 N 天没跟进」（员工反馈 1I，11-16）：正整数天数，口径见 query.ts 久未跟进条件 */
   idleDays?: string;
+  /** 首页「3 天内回公海」卡点进来（1215A-16），口径见 query.ts 将回公海条件 */
+  recycleWithin?: string;
   page?: string;
   pageSize?: string;
   sort?: string;

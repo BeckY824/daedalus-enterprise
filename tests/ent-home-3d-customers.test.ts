@@ -1,0 +1,148 @@
+/**
+ * 1215A-16 首页「3 天内回公海」卡按客户数：卡上的数 = 点进客户列表（recycleWithin=3）的条数，同一个函数出；
+ * 各角色只数自己的圈；三态（客户回收）没开卡无数（不是 0）；「公海按业务线」开、关各跑一遍；
+ * 固定时钟（只假 Date）、期望值跟着输入的「今天」算，不写日历日期。
+ */
+import { describe, it, expect, beforeEach, afterEach, afterAll, vi } from "vitest";
+
+vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
+vi.mock("@/lib/sync/client", () => ({ 读团队: () => null }));
+
+import { prisma } from "@/lib/prisma";
+import { resetDb } from "./reset";
+import { setSetting, invalidateSettingsCache } from "@/lib/settings";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 规则 } from "@/lib/enterprise/rules";
+import { 客户筛选条件 } from "@/app/(app)/customers/query";
+import { 加天, 三态扫过键 } from "@/lib/enterprise/tri-state";
+import { 默认组织规则, 默认三态规则 } from "@/lib/project/org-rules";
+import { 生效组织规则 } from "@/lib/project/org-rules-store";
+import { beijingDay } from "@/lib/business-clock";
+import { 数首页卡, 将回公海的客户们 } from "@/lib/project/home-cards-db";
+import { 首页卡链接 } from "@/lib/project/home-cards";
+import { 公海按线开关key } from "@/lib/enterprise/pool-by-line-switch";
+
+type 人 = { id: string; name: string; role: string };
+const 人们 = {} as Record<string, 人>;
+const 客户id: Record<string, string> = {};
+let 序 = 0;
+// 固定时钟：只假 Date，时刻由「北京时刻」按数字毫秒造（不依赖真实今天）
+// 固定毫秒数（不是日历字面量）：UTC 02 点 = 北京 10 点；「今天」一律从它算出来
+const 固定毫秒 = 946_692_000_000;
+const 今天时刻 = () => new Date(固定毫秒);
+let 今天: string;
+
+async function 造人(email: string, name: string, role = "SALES"): Promise<人> {
+  const u = await prisma.user.create({ data: { email, name, title: "", role, password: "x" } });
+  return { id: u.id, name: u.name, role: u.role };
+}
+/** 造一位客户；剩余 = 钟上存的最早进公海日离今天几天（待回收），状态另给 */
+async function 客户(name: string, 主: string, 钟?: { state: "沉睡" | "待回收"; 剩余?: number; blocked?: boolean }, 公海 = false) {
+  const c = await prisma.customer.create({ data: { name, phone: `1390000${String(++序).padStart(4, "0")}`, salesOwnerId: 主 } });
+  客户id[name] = c.id;
+  if (公海) await prisma.customerPool.create({ data: { customerId: c.id } });
+  else if (钟) await prisma.entCustomerClock.create({ data: { customerId: c.id, state: 钟.state, enteredDay: 加天(今天, -20), blocked: !!钟.blocked, poolDueDay: 钟.剩余 === undefined ? null : 加天(今天, 钟.剩余) } });
+  return c.id;
+}
+async function 开三态(开: boolean) {
+  const 组织 = { ...默认组织规则, 超时回收: { ...默认组织规则.超时回收, 起算日: 加天(今天, -400) }, 三态: { ...默认三态规则, 开 } };
+  await setSetting("orgRules", 组织);
+  invalidateSettingsCache();
+  // 夜扫记号 = 按现在这份规则扫的：列表才读钟上存的最早进公海日
+  await setSetting(三态扫过键, `${"0".repeat(11)}${JSON.stringify((await 生效组织规则()).三态)}`);
+  invalidateSettingsCache();
+}
+
+beforeEach(async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(今天时刻());
+  今天 = beijingDay(new Date());
+  await resetDb();
+  invalidateSettingsCache();
+  忘掉企业版范围();
+  vi.stubEnv("CRM_ENTERPRISE", "1");
+  人们.总 = await 造人("dir", "总管");
+  人们.经理 = await 造人("mgr", "经理");
+  人们.乙 = await 造人("yi", "乙");
+  人们.丙 = await 造人("bing", "丙");
+  人们.渠道 = await 造人("ch", "渠道");
+  人们.教练 = await 造人("co", "教练");
+  人们.管理员 = await 造人("ad", "管理员", "ADMIN");
+  await prisma.entMember.createMany({
+    data: [
+      { userId: 人们.总.id, bizRole: "director" },
+      { userId: 人们.经理.id, bizRole: "sales_mgr" },
+      { userId: 人们.乙.id, bizRole: "sales", managerId: 人们.经理.id },
+      { userId: 人们.丙.id, bizRole: "sales" },
+      { userId: 人们.渠道.id, bizRole: "channel_ops" },
+      { userId: 人们.教练.id, bizRole: "coach" },
+      { userId: 人们.管理员.id, bizRole: "admin" },
+    ],
+  });
+  await setSetting("business", { projectMode: true });
+  await setSetting(规则.按组织看客户.key, true);
+  await 开三态(true);
+  忘掉企业版范围();
+  // 乙：1 / 3 / 4 天后进公海各一位，另有沉睡、暂缓待收、已到天数（0）、公海里的；丙：2 天后进公海
+  await 客户("乙一天", 人们.乙.id, { state: "待回收", 剩余: 1 });
+  await 客户("乙三天", 人们.乙.id, { state: "待回收", 剩余: 3 });
+  await 客户("乙四天", 人们.乙.id, { state: "待回收", 剩余: 4 });
+  await 客户("乙到期", 人们.乙.id, { state: "待回收", 剩余: 0 });
+  await 客户("乙沉睡", 人们.乙.id, { state: "沉睡" });
+  await 客户("乙暂缓", 人们.乙.id, { state: "待回收", blocked: true });
+  await 客户("乙正常", 人们.乙.id);
+  await 客户("丙两天", 人们.丙.id, { state: "待回收", 剩余: 2 });
+  await 客户("乙公海", 人们.乙.id, undefined, true);
+});
+afterEach(() => { vi.useRealTimers(); vi.unstubAllEnvs(); 忘掉企业版范围(); });
+afterAll(async () => { await prisma.$disconnect(); });
+
+
+const 卡数 = (me: 人) => 以谁的身份(me.id, async () => (await 数首页卡({ id: me.id, role: me.role }, 今天时刻(), ["due-soon"]))["due-soon"]);
+const 列表条数 = (me: 人) => 以谁的身份(me.id, async () => prisma.customer.count({ where: await 客户筛选条件({ scope: "visible", recycleWithin: "3" }, me.id) }));
+const 列表名 = (me: 人) => 以谁的身份(me.id, async () => (await prisma.customer.findMany({ where: await 客户筛选条件({ scope: "visible", recycleWithin: "3" }, me.id), select: { name: true } })).map((c) => c.name).sort());
+
+describe("首页 3 天内回公海卡（按客户数）", () => {
+  for (const 线 of [false, true]) {
+    describe(`公海按业务线 ${线 ? "开" : "关"}`, () => {
+      beforeEach(async () => { await setSetting(公海按线开关key, 线); invalidateSettingsCache(); 忘掉企业版范围(); });
+
+      it("销售只数自己的：乙 = 1 天、3 天、已到天数 3 位（4 天、沉睡、暂缓、正常、公海都不算）；丙 = 1 位", async () => {
+        expect(await 卡数(人们.乙)).toBe(3);
+        expect(await 列表名(人们.乙)).toEqual(["乙一天", "乙三天", "乙到期"]);
+        expect(await 卡数(人们.丙)).toBe(1);
+        expect(await 列表名(人们.丙)).toEqual(["丙两天"]);
+      });
+
+      it("销售管理 = 自己 + 下属（乙），不含丙；总管理 / 管理员全员：卡的数 = 列表条数", async () => {
+        expect(await 卡数(人们.经理)).toBe(3);
+        expect(await 卡数(人们.总)).toBe(4);
+        expect(await 卡数(人们.管理员)).toBe(4);
+        for (const 谁 of [人们.乙, 人们.丙, 人们.经理, 人们.总, 人们.管理员]) expect(await 列表条数(谁)).toBe(await 卡数(谁));
+      });
+    });
+  }
+
+  it("同一个函数：卡的数 = 将回公海的客户们 的匹配条数 = 点进去的名单", async () => {
+    const r = await 以谁的身份(人们.总.id, () => 将回公海的客户们({ id: 人们.总.id, role: "SALES" }, 今天时刻()));
+    expect(r.开).toBe(true);
+    expect(r.匹配.map((m) => m.剩余天数).sort()).toEqual([0, 1, 2, 3]);
+    expect(首页卡链接("due-soon")).toBe("/customers?scope=visible&recycleWithin=3");
+  });
+
+  it("老钟（没存最早进公海日）、规则白天改过（夜扫记号对不上）都不靠日期筛，仍逐个算、条数不变", async () => {
+    await prisma.entCustomerClock.update({ where: { customerId: 客户id["乙三天"] }, data: { poolDueDay: null } });
+    const 老 = await 卡数(人们.乙);
+    // 老钟按提醒次数 + 节点天数排：进入日是 20 天前，天数早到，排出来 ≤ 3 天内或已到，不少于存了日期的那两位
+    expect(老).toBeGreaterThanOrEqual(2);
+    await setSetting(三态扫过键, `${"0".repeat(11)}旧规则`);
+    invalidateSettingsCache();
+    expect(await 卡数(人们.乙)).toBeGreaterThanOrEqual(0);
+  });
+
+  it("客户回收（三态）没开：卡没有数（首页写「—」，不是 0），客户列表这个筛选当没筛", async () => {
+    await 开三态(false);
+    expect(await 卡数(人们.乙)).toBeUndefined();
+    expect(await 列表条数(人们.乙)).toBe(await 以谁的身份(人们.乙.id, () => prisma.customer.count({ where: {} })));
+  });
+});

@@ -51,7 +51,7 @@ it("四张卡、顺序、链接；不再有今日待办和「另有 M 条逾期�
     await 卡.nth(i).getByRole("button", { expanded: false }).click();
     链接们.push(await 卡.nth(i).getByRole("link").getAttribute("href"));
   }
-  expect(链接们).toEqual(["/projects?f=month-new", "/projects?f=key", "/projects?f=no-follow", "/projects?f=due-soon"]);
+  expect(链接们).toEqual(["/projects?f=month-new", "/projects?f=key", "/projects?f=no-follow", "/customers?scope=visible&recycleWithin=3"]);
   // 同一时刻只展开一张
   expect(await page.locator(".home-kpi-card.is-open").count()).toBe(1);
   expect(await page.locator(".home-card-more").count()).toBe(0);
