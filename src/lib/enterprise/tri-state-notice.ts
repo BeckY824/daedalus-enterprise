@@ -203,7 +203,7 @@ async function 发三态提醒(规则: Awaited<ReturnType<typeof 生效组织规
       const r = 算三态(c.事实, 规则.三态, 今天);
       if (!r.计时 || !r.提醒 || !c.钟 || c.钟.state !== 钟状态of(r)) continue;
       const 人们 = 提醒发给(org, r.提醒, c);
-      const 可代选人 = r.提醒.事由 === "待回收提醒" && 能代选了(r, c, 今天) ? new Set(人们.filter((u) => 能代选三态({ id: u }, c, org))) : new Set<string>();
+      const 可代选人 = r.提醒.事由 === "待回收提醒" && (r.提醒.第几次 === 1 || 能代选了(r, c, 今天)) ? new Set(人们.filter((u) => 能代选三态({ id: u }, c, org))) : new Set<string>();
       // 被挡请裁决不记：它按日子每 30 天推一次（算三态() 自己排），记了 lastNoticeDay 会被当成待回收提醒、把最早进公海日往后推
       const data = r.提醒.事由 === "待回收提醒" ? { noticeCount: r.提醒.第几次 ?? 1, lastNoticeDay: 今天 } : r.提醒.事由 === "被挡请裁决" ? null : { lastNoticeDay: 今天 };
       // 没人可发（只发本人、本人停用了）：照样算这一级发过，不然第二天又当没发补一遍

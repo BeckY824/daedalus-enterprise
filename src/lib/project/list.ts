@@ -867,7 +867,9 @@ async function 拼项目行(
     pooled: !!p.pooledAt,
     ...(企 && p.customer.pool ? { 客户在公海: true } : {}),
     ...(企 && p.awaitAssignAt && !p.pooledAt ? { 待分配: true } : {}),
-    ...(企 && 下一步组织 && p.ownerId && !p.pooledAt && !p.awaitAssignAt && 是销售角色(下一步组织, p.ownerId) ? { 已分给销售: true as const, ...(能转让项目(me as never, p as never, 下一步组织) ? { 能转让: true as const } : 虚线上级只读改派(me as never, p.ownerId, 下一步组织) ? { 虚线只读: 虚线上级只读转让话 } : {}) } : {}),
+    ...(企 && 下一步组织 && p.ownerId && !p.pooledAt && !p.awaitAssignAt && 是销售角色(下一步组织, p.ownerId) ? { 已分给销售: true as const, ...(能转让项目(me as never, p as never, 下一步组织) ? { 能转让: true as const } : {}) } : {}),
+    // 虚线上级只读（E-1226 二）：和服务端 虚线只读挡 同一判定（有负责人、不在公海、非待分配、虚线上级只读改派），不看负责人是不是销售角色
+    ...(企 && 下一步组织 && p.ownerId && !p.pooledAt && !p.awaitAssignAt && 虚线上级只读改派(me as never, p.ownerId, 下一步组织) ? { 虚线只读: 虚线上级只读转让话 } : {}),
     // 老客户重复咨询（重复咨询第一步）：项目名旁一枚小标签
     ...(企 && 是重复咨询(p) ? { 重复咨询: true as const } : {}),
     // 历史成交・无合同（E-672 第四节）：金额不进看板列头合计（只合计排它，卡片自己的金额栏照显示）

@@ -1235,14 +1235,10 @@ async function 批量自动分配内(
     const 标了的: { id: string; 名: string; 为什么: string }[] = [];
     for (const id of ids) {
       let r: 内部自动结果;
-      // 虚线上级只读（E-1226 二）：逐行同样判，拦的这行不分，原因写进行里（界面按原因汇总几行，见 AssignLead 的 没分原因汇总）
-      const 虚线挡 = 项目 && 名.has(id) ? await 虚线只读挡(me, org, id).catch(() => null) : null;
-      if (虚线挡) {
-        结果.push({ leadId: id, name: 名.get(id) ?? "（看不到这条）", ok: false, error: 虚线挡 });
-        continue;
-      }
-      try { // 先判本批已随客户走、再判待分配已被分走：同一位客户的第二条待分配是被第一条带走的，不算已被分配
+      try { // 先判本批已随客户走（同一位客户的第二条是被第一条带走的，不拿虚线再拦）、再判虚线上级只读、再判待分配已被分走
         r = (项目 && 名.has(id) ? await 本批已随客户走(id, 本批随客户) : null)
+          // 虚线上级只读（E-1226 二）：逐行同样判，拦的这行不分，原因写进行里（界面按原因汇总几行，见 AssignLead 的 没分原因汇总）；查库出错按这一行失败处理，不放行
+          ?? (项目 && 名.has(id) ? await 虚线只读挡(me, org, id).then((话) => (话 ? { ok: false as const, error: 话 } : null)) : null)
           ?? (项目 && 名.has(id) && Object.prototype.hasOwnProperty.call(待们, id) ? await 待分配已被分走({ projectId: id }, 待们[id] === true, { me, org }) : null)
           ?? (项目
             ? await 挑不到就标(id, await 自动分给(me, org, { projectId: id }, null, "营销", 原of(id)))

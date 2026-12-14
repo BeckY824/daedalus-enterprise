@@ -395,6 +395,8 @@ export function 转让为什么不给(me: 谁, ownerId: string | null | undefine
  */
 export function 虚线上级只读改派(me: 谁, ownerId: string | null | undefined, org: 组织 | null): boolean {
   if (!org || !ownerId || 是市场角色(org, me.id)) return false;
+  // 实线下属（含隔级）和「经虚线」那一圈会重叠（B 或 C 的虚线上级挂在别的实线下属 D 上）：实线管得到的不是虚线上级只读，不拦
+  if (实线下属(org, me.id).has(ownerId)) return false;
   return 转让为什么不给(me, ownerId, org) === 虚线上级只读转让话;
 }
 
