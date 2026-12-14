@@ -19,7 +19,7 @@ import { 默认组织规则 } from "@/lib/project/org-rules";
 
 type 人 = { id: string; name: string; role: string };
 const 人们: Record<string, 人> = {};
-const 现在 = Date.now();
+const 现在 = 1.7e12; // 固定时钟（只定 Date，不动定时器）：回收日按它算，不依赖真实今天
 const 位置们: [string, string][] = [
   ["线索", "线索验证"], ["商机", "方案敲定"], ["线索", "潜客培育"], ["商机", "痛点挖掘"], ["商机", "明确需求"], ["商机", "签订合同"],
 ];
@@ -37,6 +37,8 @@ const 翻 = async (谁: 人, sp: Record<string, string>) => {
 };
 
 beforeAll(async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(现在);
   vi.stubEnv("CRM_ENTERPRISE", "1");
   await resetDb();
   invalidateSettingsCache();
@@ -65,7 +67,7 @@ beforeAll(async () => {
     } });
   }
 }, 120_000);
-afterAll(async () => { await 存组织规则(默认组织规则); });
+afterAll(async () => { await 存组织规则(默认组织规则); vi.useRealTimers(); });
 
 describe("f=due-soon 点表头排序", () => {
   for (const 排 of ["node-asc", "node-desc", "level-asc", "level-desc", "amount-asc", "amount-desc"]) {
