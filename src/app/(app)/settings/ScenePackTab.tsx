@@ -6,6 +6,7 @@
  * 只摆给系统管理员（SettingsBody 判 新功能开着("scene-pack") + 能进设置；动作里服务端再判一次）。
  * 逐项改仍在「开关总览」，这里不改单项。空值写「—」，每行一行省略号。
  */
+import { 记一次使用 } from "@/lib/use-count-client";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Input, Modal, Tooltip } from "antd";
 import { 包名们, type 包名, type 场景包预览 } from "@/lib/scene-packs";
@@ -26,6 +27,7 @@ const 话 = (v: boolean | string) => (typeof v === "boolean" ? (v ? "开" : "关
 const 调 = (来源: 全览行["来源"]) => (来源 === "场景包" ? "pack" : 来源 === "手动" || 来源 === "开通或手动" ? "hand" : 来源 === "默认" || 来源 === "恒开" ? "ok" : "none");
 
 export default function ScenePackTab({ 去卡 }: { 去卡?: (tab: string, 找: string) => void } = {}) {
+  useEffect(() => { 记一次使用("scene-pack-view"); }, []);
   const [就地, 提示条] = useSettingsNote();
   const [行们, set行们] = useState<全览行[] | null>(null);
   const [当前, set当前] = useState<包名 | null>(null);
@@ -79,6 +81,7 @@ export default function ScenePackTab({ 去卡 }: { 去卡?: (tab: string, 找: s
     if (!r || !r.ok) return 就地.error((r && !r.ok && r.error) || "读不到预览，请稍后再试");
     set确认包名("");
     set框错(null);
+    记一次使用("scene-pack-preview");
     set预({ 包, 预览: r.预览 });
   };
   const 确认 = async () => {

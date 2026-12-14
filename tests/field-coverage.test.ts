@@ -727,6 +727,10 @@ const 派生: Record<string, Record<string, string>> = {
     day: "触发的那天，后续阶段凌晨扫系统写（第 1 阶段只建表）", userId: "被查的人，系统写", queries: "当天查询次数，系统数", hits: "当天撞上次数，系统数",
     notifiedTo: "通知发给谁，发通知时系统写", noticeAt: "发出的时刻，系统写",
   },
+  // 企业版功能使用计数（2026-12-15，1215A-15）：lib/enterprise/use-count.ts 系统写，没有哪一列是用户直接填的
+  EntUseCount: {
+    userId: "用的人，当前登录账号（服务端认，不收客户端传的）", feature: "功能名，必须在登记表 use-count-registry.ts 里", day: "北京自然日，系统算", n: "当天用了几次，系统累加",
+  },
   // 企业版客户终止凭证（2026-12-01，迁移 200，E-637）：上传接口和无效门槛系统写，没有哪一列是用户在表单里直接填的
   EntInvalidProof: {
     customerId: "凭证属于哪位客户，上传时系统取", projectId: "项目入口上传时的项目，系统取", attachmentId: "凭证文件的附件编号，上传时系统建",

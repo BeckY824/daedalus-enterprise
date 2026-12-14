@@ -3,6 +3,7 @@
  * 服务端渲染、不带按钮、不写库；只露键类型，不露号码 / 名字原文。开关关着或没权限时页面不渲染它
  */
 import "./dupe-trail.css";
+import { UseCountDetails } from "@/components/UseCount";
 import { beijingWallIso } from "@/lib/business-clock";
 import type { 留痕卡数据 } from "@/lib/enterprise/dupe-trail";
 
@@ -10,7 +11,7 @@ const 时间话 = (t: Date) => beijingWallIso(t).slice(0, 16).replace("T", " ");
 
 export default function DupeTrailCard({ 数据 }: { 数据: 留痕卡数据 }) {
   return (
-    <details className="dt-card" data-testid="dupe-trail-card">
+    <UseCountDetails 功能="dupe-trail-open" className="dt-card" data-testid="dupe-trail-card">
       <summary className="dt-sum">
         <span>查重留痕</span>
         <span className="dt-n">{数据.总数}</span>
@@ -35,6 +36,6 @@ export default function DupeTrailCard({ 数据 }: { 数据: 留痕卡数据 }) {
         )}
         {数据.总数 > 数据.近.length && <div className="dt-more">只显示最近 {数据.近.length} 条，共 {数据.总数} 条</div>}
       </div>
-    </details>
+    </UseCountDetails>
   );
 }

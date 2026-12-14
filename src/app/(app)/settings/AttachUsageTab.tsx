@@ -1,5 +1,6 @@
 "use client";
 
+import { 记一次使用 } from "@/lib/use-count-client";
 import { useEffect, useState } from "react";
 import { Spin, Table, Tooltip } from "antd";
 import { SchemeBar } from "@/components/SchemeC";
@@ -17,6 +18,7 @@ const 一行 = (v: string) => <Tooltip title={v}><span className="ml-cell">{v ||
 export default function AttachUsageTab({ 查 }: { 查: typeof 查附件占比 }) {
   const [数据, set数据] = useState<附件占比结果 | null>(null);
   const [错, set错] = useState("");
+  useEffect(() => { 记一次使用("attach-usage-view"); }, []);
   useEffect(() => {
     let 废 = false;
     查().then((r) => {

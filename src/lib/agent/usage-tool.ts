@@ -2,6 +2,7 @@
  * explain_system_usage：首页 AI「系统用法」意图的工具（P2-7.3 小单 1）。只读，不出卡、不写库。
  * 没开「引导助手」（新功能开着("guide-agent")）就说没开——意图那边也不会命中，这里是第二道。
  */
+import { 记当前人使用 } from "@/lib/enterprise/use-count";
 import { prisma } from "@/lib/prisma";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 能进设置 } from "@/lib/enterprise/permissions";
@@ -63,6 +64,7 @@ export const explain_system_usage: Tool = {
   args: '{"question": "原问句，原样传"}',
   async run(args, ctx) {
     if (!引导助手开着()) return { summary: "没开", data: { error: "系统用法助手没开" } };
+    void 记当前人使用("guide-agent"); // 功能使用计数（1215A-15）：不等、不抛；计数写在这里而不在 agent/tools.ts（件 3 在改）
     const org = await 权限组织();
     const 角色们 = org?.成员.get(ctx.userId)?.角色们 ?? [];
     // 同别的工具的「读我」：只取 id、role 给 能进设置 判（它认账号角色和业务角色）
