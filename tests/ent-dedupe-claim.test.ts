@@ -403,8 +403,8 @@ describe("只领旧项目（查重领取口径.新建线索项目 = false，好�
     expect((await prisma.project.findUniqueOrThrow({ where: { id: 晚 } })).assignMode).toBe("自动分配");
     const 客史 = await prisma.auditLog.findMany({ where: { entity: "Customer", entityId: c.id, action: "pool-way" } });
     const 项史 = await prisma.auditLog.findMany({ where: { entity: "Project", entityId: 晚, action: "pool-way" } });
-    expect(客史.map((x) => x.summary)).toEqual(["分配方式：暂不分配 → 公海捞取（从公海领走）"]);
-    expect(项史.map((x) => x.summary)).toEqual(["分配方式：个人自持 → 自动分配（从公海领走）"]);
+    expect(客史.map((x) => x.summary)).toEqual(["分配方式：暂不分配 → 公海捞取（从公海分走）"]);
+    expect(项史.map((x) => x.summary)).toEqual(["分配方式：个人自持 → 自动分配（从公海分走）"]);
   });
 
   it("零项目客户：出公海补潜客培育那一条，分配方式自动分配，沟通挂在它上面", async () => {

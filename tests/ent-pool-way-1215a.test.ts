@@ -82,7 +82,7 @@ describe("1215A-07 领取 / 分配：客户和带走的公海项目都记公海�
       expect(JSON.parse(客史[0].detail!)).toMatchObject({ 原: "指定分配", 新: "公海捞取", 事由: 入口 === "领取" ? "领取" : "分配" });
       expect(JSON.parse(项史[0].detail!)).toMatchObject({ 原: "个人自持", 新: "公海捞取" });
       expect(客史[0].userId).toBe(入口 === "领取" ? 丙.id : 总管.id);
-      expect(客史[0].summary).toBe("分配方式：指定分配 → 公海捞取（从公海领走）");
+      expect(客史[0].summary).toBe(`分配方式：指定分配 → 公海捞取（${入口 === "领取" ? "从公海领走" : "从公海分走"}）`);
     });
   }
 
