@@ -15,7 +15,7 @@ import { randomUUID } from "node:crypto";
  * 过程通过 emit 推出去：每次工具调用一条 step（running → done + summary）。
  */
 import { chatMessagesJSON, chatTextStream, buildSystemPrompt, chatTools, type ToolMessage } from "../llm";
-import { TOOLS as 全部工具, TOOL_MAP as 全部工具表, proposalVocab, query_records说明, query_records参数, type ToolContext } from "./tools";
+import { TOOLS as 全部工具, TOOL_MAP as 全部工具表, proposalVocab, query_records说明, query_records参数, 工具结果字数上限, type ToolContext } from "./tools";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 新功能开着 } from "@/lib/capability";
 import { 项目写工具名 } from "./project-tools";
@@ -789,10 +789,10 @@ ${范围注 ? `- 这位用户只能看到他负责范围内的人的数据，所
     const result = await 执行(tool, args, thought, `tool-${i}`);
     调过的.set(签名, result.summary);
     // 结果交回去：原生那条按 tool_call_id 对上，JSON 协议那条还是一条 user 消息
-    const 结果文本 = `工具 ${tool.name} 的结果：\n${JSON.stringify(result.data).slice(0, 12000)}`;
+    const 结果文本 = `工具 ${tool.name} 的结果：\n${JSON.stringify(result.data).slice(0, 工具结果字数上限)}`;
     const 回执 = 选择.回执;
     const 末 = 回执[回执.length - 1] as { role: string; content: string };
-    末.content = 末.role === "tool" ? JSON.stringify(result.data).slice(0, 12000) : 结果文本;
+    末.content = 末.role === "tool" ? JSON.stringify(result.data).slice(0, 工具结果字数上限) : 结果文本;
     messages.push(...回执);
 
     /*
@@ -928,7 +928,7 @@ ${范围注 ? `- 这位用户只能看到他负责范围内的人的数据，所
       const 签名 = `${tool.name}:${JSON.stringify(args)}`;
       const 结果 = 调过的.has(签名) ? { summary: 调过的.get(签名)!, data: "（这个刚才已经查过，结果见上文）" } : await 执行(tool, args, "", `tool-late-${n++}`);
       调过的.set(签名, 结果.summary);
-      回执.push({ role: "tool", tool_call_id: c.id, content: JSON.stringify(结果.data).slice(0, 12000) });
+      回执.push({ role: "tool", tool_call_id: c.id, content: JSON.stringify(结果.data).slice(0, 工具结果字数上限) });
     }
     if (调用们.length) messages.push(...回执);
     text = await 组织回答(

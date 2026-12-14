@@ -57,6 +57,8 @@ export type QuerySpec = {
   /** YYYY-MM-DD，含当天；null = 不限 */
   from: string | null;
   to: string | null;
+  /** 只算这几位负责人名下的（签约指标、企业版按项目口径；AI 工具「负责人」参数换成 id 后塞进来，别处不用） */
+  ownerIds?: string[];
 };
 
 function asDate(v: unknown): string | null {
@@ -145,4 +147,22 @@ export function rateRows(
 
 export function bucketMonth(d: Date): string {
   return dayjs(d).format("YYYY-MM");
+}
+
+/**
+ * 订单备注里登记的签订日期（销帮帮导入的老合同才有这一行，E-1303）。
+ * 写法认「签订日期：2026-04-18」「签订日期:2026/4/18」「签订日期：2026年4月18日」；没这一行或写不全的返回 null（= 没登记）。
+ */
+export function 备注签订日期(remark: string | null | undefined): string | null {
+  if (!remark) return null;
+  const m = /签订日期\s*[:：]\s*(\d{4})\s*[-/.年]\s*(\d{1,2})\s*[-/.月]\s*(\d{1,2})/.exec(remark);
+  if (!m) return null;
+  const d = dayjs(`${m[1]}-${m[2].padStart(2, "0")}-${m[3].padStart(2, "0")}`);
+  return d.isValid() ? d.format("YYYY-MM-DD") : null;
+}
+
+/** 企业版按项目的签约指标是按哪天、哪个金额算的（回答里必须照这句说，不许说成「签约日期」） */
+export function 签约口径说明(金额口径: "预计成交金额" | "结算优先"): string {
+  const 钱 = 金额口径 === "结算优先" ? "金额取财务已确认的结算金额，没有就取合同金额，再没有取预计成交金额；「历史成交・无合同」的老单金额按 0 元计（财务已确认结算的除外）" : "金额取项目上的「预计成交金额」（商机金额），不是合同金额";
+  return `系统里没有「签约日期」这一格。签约单数 / 金额是按项目「从商机点进订单」的那一天落到哪一段的，一个项目只数一次；${钱}；现在结局是「异常状态」的项目金额不计；按币种分行、不换汇。以前签的单、11 月导入时就已经是订单的，不在这个数里。订单备注里的「签订日期」只有导入的老合同有，另行统计。回答不要说「按签约日期」，要说「按点进订单那天」。`;
 }

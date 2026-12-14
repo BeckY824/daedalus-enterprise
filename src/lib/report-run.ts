@@ -11,7 +11,7 @@ import { 只算有效 } from "./enterprise/meaningless-dup";
 import { 带币种, 签约币种, 签约金额 } from "./money-db";
 import { dayjs } from "./utils";
 import { FOLLOW_TYPE_MAP } from "./constants";
-import { sumRows, rateRows, bucketMonth, type QuerySpec, type ResultRow, type GroupBy } from "./report-query";
+import { sumRows, rateRows, bucketMonth, 备注签订日期, type QuerySpec, type ResultRow, type GroupBy } from "./report-query";
 import type { BusinessConfig } from "./business-config";
 import { statusLabel } from "./business-config";
 import { 企业版只用项目 } from "./enterprise/project-only";
@@ -20,6 +20,25 @@ import { 渠道不进分组统计 } from "./enterprise/channel-main-core";
 import { 不算补建, 留痕不算历史分析, 并条件 } from "./project/system-created";
 import { 合计金额, 合计金额列of, type 带金额的项目 } from "@/lib/project/order-amount";
 import { 结算开着 } from "@/lib/project/settle-switch";
+
+/** 签约单数 / 金额的组成明细（E-1302/E-1303）：企业版按项目取数时顺手填，给「这个数怎么来的」用 */
+export type 签约组成笔 = {
+  projectId: string; 项目名: string; customerId: string; ownerId: string; pooledAt: Date | null;
+  进订单日: string; /** 不给钱的（只因创建人看得到）为 null */ 金额: number | null; 币种: string | null;
+  预计成交: string | null; 签订日期: string | null;
+};
+export type 签约组成 = {
+  /** 填了 = 走的是企业版按项目口径 */
+  按项目?: true;
+  金额口径?: "预计成交金额" | "结算优先";
+  /** 这个数里的笔数（金额指标已扣掉不计金额的） */
+  总笔数: number;
+  /** 金额指标：进了订单但金额不计的笔数（异常状态、创建人只读），不在组成里 */
+  不计金额笔数: number;
+  /** 组成里订单备注没登记签订日期的笔数 */
+  没登记签订日期: number;
+  笔们: 签约组成笔[];
+};
 
 function dateWhere(field: string, spec: QuerySpec) {
   const cond: Record<string, Date> = {};
@@ -47,12 +66,12 @@ function keyOf(groupBy: GroupBy | null, when: Date, dims: Record<string, { id: s
   return { key: "__all__", label: "全部" };
 }
 
-export async function runQuery(spec: QuerySpec, b: BusinessConfig, customerWhere?: Prisma.CustomerWhereInput, 金额不算的项目?: ReadonlySet<string>): Promise<ResultRow[]> {
+export async function runQuery(spec: QuerySpec, b: BusinessConfig, customerWhere?: Prisma.CustomerWhereInput, 金额不算的项目?: ReadonlySet<string>, 组成?: 签约组成): Promise<ResultRow[]> {
   const byMonth = spec.groupBy === "month";
 
   // 企业版只用项目：老的线索表、合同表没有数据（10-26「线索、商机、订单都是项目的阶段」），线索、签约改按项目数（审核 11-18 统计 P1-2）
   if ((spec.metric === "leads_count" || spec.metric === "lead_conversion" || spec.metric === "contract_amount" || spec.metric === "contract_count") && (await 企业版只用项目())) {
-    return 企业版按项目(spec, customerWhere, 金额不算的项目);
+    return 企业版按项目(spec, customerWhere, 金额不算的项目, 组成);
   }
 
   if (spec.metric === "leads_count" || spec.metric === "lead_conversion") {
@@ -159,13 +178,13 @@ export function 每项目取第一次<T>(行们: readonly T[], idOf: (x: T) => s
  * 按销售 = 项目现在的负责人（同数据页按人）；在公海的记「未填/未分配」。按渠道 / 线索来源 = 项目来源，没填的退回客户来源（渠道统计同一条）。
  * customerWhere（客户页带过来的筛选）按项目的客户筛
  */
-async function 企业版按项目(spec: QuerySpec, customerWhere?: Prisma.CustomerWhereInput, 金额不算的项目?: ReadonlySet<string>): Promise<ResultRow[]> {
+async function 企业版按项目(spec: QuerySpec, customerWhere?: Prisma.CustomerWhereInput, 金额不算的项目?: ReadonlySet<string>, 组成?: 签约组成): Promise<ResultRow[]> {
   const byMonth = spec.groupBy === "month";
   // 金额第一刀（1212A-67B，E-1250 Q4）：业绩报表 / 首页 AI 的签约金额开着「财务管理」才换成看板同一取法（结算 → 合同 → 预计）；期间（进订单那天）口径不改，关着一字不变
   const 开 = 结算开着();
   const 客户筛 = customerWhere ? { customer: { is: customerWhere } } : undefined;
   const 项目选 = {
-    id: true, ownerId: true, pooledAt: true, phase: true, result: true, amount: true, currency: true,
+    id: true, name: true, customerId: true, remark: true, expectedDealAt: true, ownerId: true, pooledAt: true, phase: true, result: true, amount: true, currency: true,
     ...(开 ? { ...合计金额列of(true) } : {}),
     channel: { select: { id: true, name: true, main: { select: { category: true } } } },
     customer: { select: { channel: { select: { id: true, name: true, main: { select: { category: true } } } } } },
@@ -212,11 +231,30 @@ async function 企业版按项目(spec: QuerySpec, customerWhere?: Prisma.Custom
   // 现在结局是「异常状态」的项目（纠纷取消 / 项目停滞 / 作废）签约金额也不算（M-状态-04，同 project-stats.ts / channel-stats.ts 的 result !== "异常状态"）；
   // 签约单数照旧（记录进过订单就数一次），改回进程后金额照算
   const 金额遮们 = 金额不算的项目 ? await 展开金额遮(金额不算的项目, 变.map((l) => l.project.id)) : 金额不算的项目; // E-1266：名单里的「全公海」记号展开成这批里在公海的
-  const 单们 = 按渠道分组时去历史(spec.groupBy, 每项目取第一次(变, (l) => l.project.id), (l) => 项目渠道(l.project)).filter((l) => !(spec.metric === "contract_amount" && (金额遮们?.has(l.project.id) || l.project.result === "异常状态")));
+  const 归谁 = spec.ownerIds ? new Set(spec.ownerIds) : null; // 指定了负责人：总数、组成、拆分都只算他名下的（公海里的不算他的）
+  const 全单们 = 按渠道分组时去历史(spec.groupBy, 每项目取第一次(变, (l) => l.project.id), (l) => 项目渠道(l.project)).filter((l) => !归谁 || (归谁.has(l.project.ownerId) && !l.project.pooledAt));
+  const 单们 = 全单们.filter((l) => !(spec.metric === "contract_amount" && (金额遮们?.has(l.project.id) || l.project.result === "异常状态")));
   const 名 = await 名们(单们.map((l) => l.project.ownerId));
   const 金额 = spec.metric === "contract_amount";
   const 钱of = (p: (typeof 单们)[number]["project"]) => (开 ? 合计金额(p as unknown as 带金额的项目, true) : { 数: p.amount, 币种: p.currency });
   const 多币 = 金额 && new Set(单们.map((l) => 钱of(l.project).币种)).size > 1;
+  if (组成) {
+    组成.按项目 = true;
+    组成.金额口径 = 开 ? "结算优先" : "预计成交金额";
+    组成.总笔数 = 单们.length;
+    组成.不计金额笔数 = 全单们.length - 单们.length;
+    组成.笔们 = 单们.map((l) => {
+      const p = l.project;
+      const 给钱 = 金额 && !金额遮们?.has(p.id);
+      const 钱 = 给钱 ? 钱of(p) : null;
+      return {
+        projectId: p.id, 项目名: p.name, customerId: p.customerId, ownerId: p.ownerId, pooledAt: p.pooledAt,
+        进订单日: dayjs(l.at).format("YYYY-MM-DD"), 金额: 钱 ? 钱.数 : null, 币种: 钱 ? 钱.币种 : null,
+        预计成交: p.expectedDealAt ? dayjs(p.expectedDealAt).format("YYYY-MM-DD") : null, 签订日期: 备注签订日期(p.remark),
+      };
+    });
+    组成.没登记签订日期 = 组成.笔们.filter((x) => !x.签订日期).length;
+  }
   return sumRows(
     单们.map((l) => {
       const k = keyOf(spec.groupBy, l.at, 维度(l.project, 名));
