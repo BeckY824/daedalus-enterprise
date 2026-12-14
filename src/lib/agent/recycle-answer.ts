@@ -67,25 +67,41 @@ export type 回收匹配 = { 开: boolean; 匹配: { id: string; salesOwnerId: s
  * 剩余 0 = 已到进公海的天数、等提醒发够（页面写「马上进公海」），算在任何 N 里。
  * 已在公海的不算（手动放回公海、夜扫还没改钟的，钟上仍写待回收）。
  * 候选超过 上限 位：按钟上存的最早进公海日从早到晚取（没存日期的老钟排最前，库里升序空值在前），
- * 照实说被截断；老钟太多时「最近的」仍不一定都在内，所以只说「至少这么多」。上限可注入（测试用小数）
+ * 照实说被截断；老钟太多时「最近的」仍不一定都在内，所以只说「至少这么多」。上限可注入（测试用小数）。
+ * 最多批 > 1（首页卡和客户列表的 3 天筛选用，1215A-16）：按编号一批 上限 位分批算，最多 最多批 批，不再悄悄少算；超出最多批才算截断
  */
-export async function 回收匹配们(where: Prisma.CustomerWhereInput, 天内: number | null, 今天: string = beijingDay(new Date()), 上限: number = 回收候选上限): Promise<回收匹配> {
+export async function 回收匹配们(where: Prisma.CustomerWhereInput, 天内: number | null, 今天: string = beijingDay(new Date()), 上限: number = 回收候选上限, 最多批 = 1): Promise<回收匹配> {
   if (!(await 三态界面开着())) return { 开: false, 匹配: [], 截断: false, 上限 };
   // 库里先把日子筛掉（1215A-16，一万客户不全量取）：钟上存了最早进公海日、又是按现在这份规则存的（同 三态标们 的 读存的），
   // 剩余天数 = 差天(今天, 存的日)，≤ N 等价于 存的日 ≤ 今天 + N；没存日期的老钟、规则白天改过的不能只看日期，留给下面逐个算
   const 存的算数 = 天内 !== null && 扫过的是这份规则(await getSetting<string>(三态扫过键), (await 生效组织规则()).三态);
   const 日筛: Prisma.CustomerWhereInput[] = 存的算数 && 天内 !== null ? [{ entClock: { is: { OR: [{ poolDueDay: null }, { poolDueDay: { lte: 加天(今天, 天内) } }] } } }] : [];
-  const 候选 = await prisma.customer.findMany({
-    where: { AND: [where, { pool: { is: null } }, { entClock: { is: { state: "待回收", blocked: false } } }, ...日筛] },
-    select: { id: true, salesOwnerId: true },
-    orderBy: [{ entClock: { poolDueDay: "asc" } }, { id: "asc" }],
-    take: 上限 + 1,
-  });
-  const 截断 = 候选.length > 上限;
-  const 核 = 截断 ? 候选.slice(0, 上限) : 候选;
-  const { 标 } = await 回收标们(核.map((r) => ({ id: r.id, salesOwnerId: r.salesOwnerId, 在公海: false })), 今天);
+  const 条件: Prisma.CustomerWhereInput = { AND: [where, { pool: { is: null } }, { entClock: { is: { state: "待回收", blocked: false } } }, ...日筛] };
+  let 截断: boolean;
+  const 核: { id: string; salesOwnerId: string | null }[] = [];
+  if (最多批 <= 1) {
+    const 候选 = await prisma.customer.findMany({ where: 条件, select: { id: true, salesOwnerId: true }, orderBy: [{ entClock: { poolDueDay: "asc" } }, { id: "asc" }], take: 上限 + 1 });
+    截断 = 候选.length > 上限;
+    核.push(...(截断 ? 候选.slice(0, 上限) : 候选));
+  } else {
+    // 分批：按编号排、游标往后翻，每批 上限 位；够 最多批 批还有剩 = 截断
+    let 游标: string | undefined;
+    截断 = false;
+    for (let 批 = 0; ; 批++) {
+      const 一批 = await prisma.customer.findMany({ where: 条件, select: { id: true, salesOwnerId: true }, orderBy: { id: "asc" }, take: 上限, ...(游标 ? { cursor: { id: 游标 }, skip: 1 } : {}) });
+      核.push(...一批);
+      if (一批.length < 上限) break;
+      游标 = 一批[一批.length - 1].id;
+      if (批 + 1 >= 最多批) { 截断 = (await prisma.customer.findFirst({ where: { AND: [条件, { id: { gt: 游标 } }] }, select: { id: true } })) !== null; break; }
+    }
+  }
+  const 标们: Record<string, 三态标> = {};
+  for (let i = 0; i < 核.length; i += 上限) {
+    const { 标 } = await 回收标们(核.slice(i, i + 上限).map((r) => ({ id: r.id, salesOwnerId: r.salesOwnerId, 在公海: false })), 今天);
+    Object.assign(标们, 标);
+  }
   const 匹配 = 核.flatMap((r) => {
-    const 答 = 回收答之(标[r.id], false, 今天);
+    const 答 = 回收答之(标们[r.id], false, 今天);
     if (答.状态 !== 三态叫法.待回收 || 答.剩余天数 === null) return [];
     if (天内 !== null && 答.剩余天数 > 天内) return [];
     return [{ id: r.id, salesOwnerId: r.salesOwnerId, 剩余天数: 答.剩余天数, 回收日: 答.回收日 }];

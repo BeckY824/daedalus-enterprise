@@ -29,7 +29,7 @@ import { 订单展示金额 } from "@/lib/project/order-amount";
 import { 待核旁注, 列头金额说明, 待核角标字, 待核角标说明 } from "@/lib/project/amount-pending-words";
 import { 主题颜色 } from "@/lib/chart-theme";
 import { categorical } from "@/lib/palette";
-import { 认首页卡, 首页卡口径 } from "@/lib/project/home-cards";
+import { 认首页卡, 项目页卡口径 } from "@/lib/project/home-cards";
 import { 企业级别, 企业级别说明, 级别选项 } from "@/lib/enterprise/customer-v2";
 import { 未分级 } from "@/app/(app)/customers/query-shared";
 import { 级别星 } from "@/lib/enterprise/level-stars";
@@ -497,8 +497,8 @@ export default function ProjectsView({
   // 从首页指标卡点进来：页头标题右边挂一枚能关掉的标签，说清现在只看哪一批
   const 卡 = 认首页卡(filters.f);
   const 卡标 = 卡 ? (
-    <Tag className="proj-card-filter" closable title={首页卡口径[卡].说明} onClose={(e) => { e.preventDefault(); apply({ f: "" }); }} closeIcon={<CloseOutlined aria-label={`清掉「${首页卡口径[卡].名}」筛选`} />}>
-      {首页卡口径[卡].名}
+    <Tag className="proj-card-filter" closable title={项目页卡口径(卡).说明} onClose={(e) => { e.preventDefault(); apply({ f: "" }); }} closeIcon={<CloseOutlined aria-label={`清掉「${项目页卡口径(卡).名}」筛选`} />}>
+      {项目页卡口径(卡).名}
     </Tag>
   ) : filters.f === 待分配筛 ? (
     // 首页待办「待分配新线索」点进来（11-21）：同一枚能关掉的标签，行数 = 首页那一行的条数

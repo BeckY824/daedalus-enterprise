@@ -53,10 +53,12 @@ export default function HomeCards({ 数 }: { 数: 首页卡数 }) {
             </div>
             {开 && (
               <div className="home-kpi-body">
-                <Link href={首页卡链接(键)} className="link-strong home-kpi-go">
-                  {无数 ? "没开客户回收" : n > 0 ? `看这 ${n} 个${单位} ›` : `去${单位}页 ›`}
-                  <LinkPending />
-                </Link>
+                {无数 ? <span className="muted home-kpi-go">没开客户回收</span> : (
+                  <Link href={首页卡链接(键)} className="link-strong home-kpi-go">
+                    {n > 0 ? `看这 ${n} 个${单位} ›` : `去${单位}页 ›`}
+                    <LinkPending />
+                  </Link>
+                )}
                 <button type="button" className="home-kpi-close" onClick={() => set开着(null)}>收起</button>
               </div>
             )}

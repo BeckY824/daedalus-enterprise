@@ -88,7 +88,7 @@ it("首页定稿（12-07）：独立白卡（细描边 + 柔影）；0 值数字
   expect(await 数色(1)).not.toBe(await 色("--text-muted", "color"));
   // 说明一行：不折行、不超出卡
   const 说 = await 卡.locator(".home-kpi-note").evaluateAll((es) => es.map((e) => ({ t: e.textContent, h: e.getBoundingClientRect().height, lh: parseFloat(getComputedStyle(e).lineHeight), nw: getComputedStyle(e).whiteSpace })));
-  expect(说.map((x) => x.t)).toEqual(["本月新建 · 含已结束", "S / A 级在推项目", "负责人还没记过沟通", "即将触发自动回收"]);
+  expect(说.map((x) => x.t)).toEqual(["本月新建 · 含已结束", "S / A 级在推项目", "负责人还没记过沟通", "3 天内 · 按客户数"]);
   for (const x of 说) { expect(x.nw).toBe("nowrap"); expect(x.h).toBeLessThanOrEqual(x.lh + 1); }
   // ⓘ：读屏名带完整口径；悬停出浅色浮层（不是黑底）
   const 信息 = 卡.nth(2).locator(".sc-info");

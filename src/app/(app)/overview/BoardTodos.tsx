@@ -37,7 +37,7 @@ import {
 } from "@/lib/project/board-todos";
 import { 企业级别, 企业级别说明 } from "@/lib/enterprise/customer-v2";
 import type { 回收提醒 } from "@/lib/project/review-extras";
-import { 即将逾期天数 } from "@/lib/project/home-cards";
+import { 即将逾期天数, 项目页回收筛 } from "@/lib/project/home-cards";
 
 /**
  * 复盘页「待办」页签（P15，10-29 用户定）：没做完的跟进计划（FollowPlan）+ 待办事项（Task）。
@@ -428,7 +428,7 @@ function RecycleBlock({ 回收, 项目, 只读 = false }: { 回收: 回收提醒
       <div className="btodo-head">
         <b className="section-title">回收提醒</b>
         <div className="btodo-head-r">
-          {回收.开 && <span className="btodo-recycle-sum nowrap">{即将逾期天数} 天内回公海 <b>{回收.总数}</b> 个</span>}
+          {回收.开 && <span className="btodo-recycle-sum nowrap">{项目页回收筛.名} <b>{回收.总数}</b> 个</span>}
           <Link href="/projects?f=due-soon" className="link-strong nowrap">去看 ›</Link>
         </div>
       </div>

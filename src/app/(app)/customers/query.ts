@@ -16,8 +16,7 @@ import { 部门里的人 } from "@/lib/sync/dept-policy";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 主联系人号码选, 主联系人姓名, 主联系人联系方式, 客户电话 } from "@/lib/enterprise/primary-contact-phone";
 import { 创建时间段 } from "@/lib/custom-date-range";
-import { 将回公海的客户们 } from "@/lib/project/home-cards-db";
-import { 即将逾期天数 } from "@/lib/project/home-cards";
+import { 将回公海条件 } from "./recycle-within";
 import { 三态筛选条件, 三态界面开着 } from "@/lib/enterprise/tri-state-list";
 import { 是三态筛选值 } from "@/lib/enterprise/tri-state-label";
 import { 按主键取没删的 } from "@/lib/enterprise/soft-delete-core";
@@ -82,8 +81,7 @@ export type 客户条件 = {
   triState?: string;
   /** 「超过 N 天没跟进」（员工反馈 1I，11-16，提醒的临时替代）：正整数天数，口径见 久未跟进条件 */
   idleDays?: string;
-  /** 「3 天内回公海」（首页卡点进来，1215A-16）：只认首页卡那个天数；客户 = home-cards-db.ts 将回公海的客户们 给的那一批，条数 = 卡上的数。客户回收没开时不认（当没筛） */
-  recycleWithin?: string;
+  recycleWithin?: string; // 「3 天内回公海」（首页卡点进来，1215A-16）：只认首页卡那个天数，口径见 recycle-within.ts；客户回收没开时不认（当没筛）
   /**
    * 「范围」（客户 11-18 第 12 题，lib/enterprise/customer-scope.ts）：mine 我负责的 / joined 我参与的 / visible 我可见的（= 不收窄）。
    * 这里只认地址上写明的值、不补默认——默认看角色，客户页（page.tsx）、看板列底（board-actions.ts）先补好再传；企业版才认
@@ -124,18 +122,6 @@ export function 久未跟进条件(raw: string | undefined, 今: Date = new Date
   if (n == null) return null;
   const 截止 = dayjs(今).startOf("day").subtract(n, "day").toDate();
   return { OR: [{ lastFollowAt: { lt: 截止 } }, { lastFollowAt: null, createdAt: { lt: 截止 } }] };
-}
-
-/**
- * 「3 天内回公海」筛选（1215A-16）：只认首页卡的天数（即将逾期天数）；条件 = 卡上数的那一批客户的 id（将回公海的客户们，同一个函数）。
- * 三态（客户回收）没开、值不对 = null（当没筛，同 triState）。userId 不给 = 当前登录的人；给了（AI / MCP）按他的角色算圈
- */
-async function 将回公海条件(raw: string | undefined, userId?: string): Promise<Prisma.CustomerWhereInput | null> {
-  if (!企业版() || raw !== String(即将逾期天数)) return null;
-  const user = userId ? await prisma.user.findUnique({ where: { id: userId }, select: { id: true, role: true } }) : await requireUser();
-  if (!user) return null;
-  const r = await 将回公海的客户们({ id: user.id, role: user.role });
-  return r.开 ? 客户id集合(r.匹配.map((m) => m.id)) : null;
 }
 
 /**

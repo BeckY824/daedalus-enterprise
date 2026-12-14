@@ -18,6 +18,8 @@ import { 加天, 三态扫过键 } from "@/lib/enterprise/tri-state";
 import { 默认组织规则, 默认三态规则 } from "@/lib/project/org-rules";
 import { 生效组织规则 } from "@/lib/project/org-rules-store";
 import { beijingDay } from "@/lib/business-clock";
+import { 三态标们 } from "@/lib/enterprise/tri-state-list";
+import { 回收匹配们 } from "@/lib/agent/recycle-answer";
 import { 数首页卡, 将回公海的客户们 } from "@/lib/project/home-cards-db";
 import { 首页卡链接 } from "@/lib/project/home-cards";
 import { 公海按线开关key } from "@/lib/enterprise/pool-by-line-switch";
@@ -130,19 +132,33 @@ describe("首页 3 天内回公海卡（按客户数）", () => {
     expect(首页卡链接("due-soon")).toBe("/customers?scope=visible&recycleWithin=3");
   });
 
-  it("老钟（没存最早进公海日）、规则白天改过（夜扫记号对不上）都不靠日期筛，仍逐个算、条数不变", async () => {
+  it("老钟（没存最早进公海日）、规则白天改过（夜扫记号对不上）都不靠日期筛，仍逐个算：条数 = 逐个客户直接问 三态标们 的结果", async () => {
+    // 逐个算：不经 回收匹配们 的库里预筛，对乙名下每位未进公海的客户直接问列表那一格的判定，数 待回收 且 ≤ 3 天（没有天数 = 不算，已到 = 0）
+    const 逐个 = async () => {
+      const 行们 = await prisma.customer.findMany({ where: { salesOwnerId: 人们.乙.id, pool: { is: null } }, select: { id: true } });
+      const 标 = await 三态标们(行们.map((r) => ({ id: r.id, salesOwnerId: 人们.乙.id, 在公海: false })), (await 生效组织规则()).三态, 今天);
+      return Object.values(标).filter((b) => b.态 === "待回收" && b.几天后进公海 !== undefined && b.几天后进公海 <= 3).length;
+    };
     await prisma.entCustomerClock.update({ where: { customerId: 客户id["乙三天"] }, data: { poolDueDay: null } });
-    const 老 = await 卡数(人们.乙);
-    // 老钟按提醒次数 + 节点天数排：进入日是 20 天前，天数早到，排出来 ≤ 3 天内或已到，不少于存了日期的那两位
-    expect(老).toBeGreaterThanOrEqual(2);
+    expect(await 卡数(人们.乙)).toBe(await 逐个());
     await setSetting(三态扫过键, `${"0".repeat(11)}旧规则`);
     invalidateSettingsCache();
-    expect(await 卡数(人们.乙)).toBeGreaterThanOrEqual(0);
+    expect(await 卡数(人们.乙)).toBe(await 逐个());
+  });
+
+  it("待回收候选超过一批（这里一批 2 位、最多 10 批）：分批算完，不少算", async () => {
+    for (let i = 0; i < 5; i++) await 客户(`乙多${i}`, 人们.乙.id, { state: "待回收", 剩余: 2 });
+    const r = await 以谁的身份(人们.乙.id, () => 回收匹配们({ salesOwnerId: 人们.乙.id }, 3, 今天, 2, 10));
+    expect(r.截断).toBe(false);
+    expect(r.匹配.length).toBe(8);
+    // 批数不够才算截断
+    const 少 = await 以谁的身份(人们.乙.id, () => 回收匹配们({ salesOwnerId: 人们.乙.id }, 3, 今天, 2, 1));
+    expect(少.截断).toBe(true);
   });
 
   it("客户回收（三态）没开：卡没有数（首页写「—」，不是 0），客户列表这个筛选当没筛", async () => {
     await 开三态(false);
     expect(await 卡数(人们.乙)).toBeUndefined();
-    expect(await 列表条数(人们.乙)).toBe(await 以谁的身份(人们.乙.id, () => prisma.customer.count({ where: {} })));
+    expect(await 列表条数(人们.乙)).toBe(await 以谁的身份(人们.乙.id, async () => prisma.customer.count({ where: await 客户筛选条件({ scope: "visible" }, 人们.乙.id) })));
   });
 });

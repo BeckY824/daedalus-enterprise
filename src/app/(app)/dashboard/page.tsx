@@ -53,7 +53,7 @@ const 去导入 = async (user: { id: string; role: string }) => 企业版() && !
 const 业务员示例: Suggestion[] = [
   { label: "今天该跟谁", question: "今天该跟谁", kind: "fill" },
   { label: "帮我记一条：…", question: "帮我记一条：", kind: "fill" },
-  { label: "哪些客户 3 天内回公海", question: "我有几个客户 3 天内回公海", kind: "fill" },
+  { label: "我的客户 3 天内回公海", question: "我有几个客户 3 天内回公海", kind: "fill" },
 ];
 /** 渠道运营：看渠道和自己分出去的线索，不出现「回公海」（那是销售的事）；文案里不放任何真实号码、名字 */
 const 渠运示例: Suggestion[] = [
@@ -64,7 +64,7 @@ const 渠运示例: Suggestion[] = [
 const 管理员示例: Suggestion[] = [
   { label: "这个月各渠道新增多少", question: "这个月各渠道新增多少", kind: "fill" },
   { label: "今天该跟谁", question: "今天该跟谁", kind: "fill" },
-  { label: "哪些客户 3 天内回公海", question: "哪些客户 3 天内回公海", kind: "fill" },
+  { label: "团队哪些客户 3 天内回公海", question: "团队哪些客户 3 天内回公海", kind: "fill" },
 ];
 /** 首页「有 N 条新线索」：企业版只用项目数线索阶段的项目（和 /leads 同一张表），其余照旧数 Lead 表 */
 const 数线索 = (只用项目: boolean) => (只用项目 ? 数新线索() : prisma.lead.count());

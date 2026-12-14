@@ -229,7 +229,8 @@ describe("取数和项目页筛选", () => {
     await 留痕(项["重点跟过"], 老板, "商机", "订单", 上月); // 上月的不算
     await 留痕(项["普通成交"], 老板, "线索", "商机", 本月); // 只进了商机，不算
     await 留痕(项["业务员的"], 业务员, "商机", "订单", 本月);
-    expect(Object.keys(await 数首页卡(老板)).sort()).toEqual([...老四张].sort());
+    // 3 天内回公海改按客户数（1215A-16）：客户回收（三态）没开时没有这一张的数，所以默认只回另外三个键
+    expect(Object.keys(await 数首页卡(老板)).sort()).toEqual(老四张.filter((k) => k !== "due-soon").sort());
     const 数 = await 数首页卡(老板, new Date(), ["month-won"]);
     expect(数["month-won"]).toBe(2);
     expect(await 列("month-won")).toEqual(["业务员的", "重点新"]);
