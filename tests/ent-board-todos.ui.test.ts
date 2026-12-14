@@ -234,7 +234,7 @@ it("看板一条都没有：整块「没有待办」，不摆三列", async () =
 it("回收提醒：开了按节点一条横条 + 总数 + 去看；没开 / 没设天数各一句话；不给不摆", async () => {
   const { page } = await 打开({ 看板: {}, 回收: 回收开 });
   const 块 = page.locator('section[aria-label="回收提醒"]');
-  expect(await 块.locator(".btodo-recycle-sum").innerText()).toBe("3 天内回公海 5 个");
+  expect(await 块.locator(".btodo-recycle-sum").innerText()).toBe("3 天内回公海的项目 5 个");
   expect(await 块.locator(".btodo-rc-k").allInnerTexts()).toEqual(["潜客培育 · 7 天没跟进收回", "某个名字特别长特别长特别长特别长的节点 · 15 天没跟进收回", "痛点挖掘 · 7 天没跟进收回"]);
   expect(await 块.locator(".btodo-rc-v").allInnerTexts()).toEqual(["4", "1", "0"]);
   expect(await 块.getByRole("link", { name: "去看 ›" }).getAttribute("href")).toBe("/projects?f=due-soon");

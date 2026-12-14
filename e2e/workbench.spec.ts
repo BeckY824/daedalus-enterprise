@@ -167,7 +167,9 @@ test("有数据的首页：一行三个信号，不是三张卡（企业版：�
       const 头 = 卡.getByRole("button", { name: /展开$/ });
       await 头.click();
       await expect(卡.getByRole("button", { name: /收起$/ }).first()).toHaveAttribute("aria-expanded", "true");
-      expect(await 卡.getByRole("link").getAttribute("href")).toMatch(/^\/(projects\?f=|overview\?(ownerId=[^&]+&)?f=today$)/);
+      // 「3 天内回公海」按客户数（1215A-16）：点进客户列表；客户回收没开时没有数，只写一句话、不给链接
+      if (await 卡.getByText("没开客户回收").count()) continue;
+      expect(await 卡.getByRole("link").getAttribute("href")).toMatch(/^\/(projects\?f=|customers\?recycleWithin=\d+$|overview\?(ownerId=[^&]+&)?f=today$)/);
     }
     return;
   }

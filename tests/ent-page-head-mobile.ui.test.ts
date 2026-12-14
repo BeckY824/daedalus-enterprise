@@ -66,8 +66,8 @@ async function 开(参: object, width: number) {
   return { page, errors };
 }
 /** 页头右上每颗按钮：整个在屏里、中心点没被盖住 */
-// UI-08 2-二-1a：页头「跟进计划」手机宽由 CSS 整颗收起（顶栏另有入口），不算在内
-const 按钮们在屏里 = (page: Page) => page.locator(".page-head-a button:not(.cust-head-follow)").evaluateAll((bs) => bs.map((b) => {
+// UI-08 2-二-1a：页头「跟进计划」手机宽由 CSS 整颗收起（顶栏另有入口），不算在内；旁边的 ⓘ（1215A-24）同一个盒子里一起收，也不算
+const 按钮们在屏里 = (page: Page) => page.locator(".page-head-a button:not(.cust-head-follow):not(.sc-info)").evaluateAll((bs) => bs.map((b) => {
   const r = b.getBoundingClientRect();
   const 顶 = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
   return { 字: b.textContent?.trim(), 好: r.left >= 0 && r.right <= innerWidth && r.width > 0 && (b === 顶 || b.contains(顶)) };
@@ -107,7 +107,7 @@ it.each([375, 390])("%ipx 手机：按钮少（没导入导出、有范围页签
 it.each([1024, 1280, 1366])("%ipx 桌面：照旧一排摆在右上，不折行", async (w) => {
   const { page, errors } = await 开({ 待交接: 3 }, w);
   try {
-    const 顶们 = await page.locator(".page-head-a button").evaluateAll((bs) => [...new Set(bs.map((b) => Math.round(b.getBoundingClientRect().top)))]);
+    const 顶们 = await page.locator(".page-head-a button:not(.sc-info)").evaluateAll((bs) => [...new Set(bs.map((b) => Math.round(b.getBoundingClientRect().top)))]);
     expect(顶们.length, `宽 ${w}`).toBe(1);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     expect(await 按钮们在屏里(page)).toEqual([]);
