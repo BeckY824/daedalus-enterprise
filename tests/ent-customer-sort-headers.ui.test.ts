@@ -48,7 +48,7 @@ beforeAll(async () => {
     const rows=[行('c1'),行('c2')];
     const s=window.__sort||'';
     createRoot(document.getElementById('root')).render(<ConfigProvider locale={zhCN}><App><BusinessProvider value={{...DEFAULT_BUSINESS,projectMode:true}}><我Provider value={{id:'me',name:'小王'}}>
-      <CustomersView rows={rows} total={2} page={1} requestedPage="1" pageSize={20} users={users} channels={[]} filters={{phase:'',node:'',sort:s}} 客户数={2} 企业版 项目看板 能新建和领取 创建排序={s.startsWith('created')?s:''} 跟进排序={s.startsWith('follow')?s:''} 转入排序={s.startsWith('in-')?s:''} 编号排序={s.startsWith('no-')?s:''} 等级排序={s.startsWith('level')?s:''}/>
+      <CustomersView 节点排序={s.startsWith('node')?s:''} 项目概况={window.__概况} rows={rows} total={2} page={1} requestedPage="1" pageSize={20} users={users} channels={[]} filters={{phase:'',node:'',sort:s}} 客户数={2} 企业版 项目看板 能新建和领取 创建排序={s.startsWith('created')?s:''} 跟进排序={s.startsWith('follow')?s:''} 转入排序={s.startsWith('in-')?s:''} 编号排序={s.startsWith('no-')?s:''} 等级排序={s.startsWith('level')?s:''}/>
     </我Provider></BusinessProvider></App></ConfigProvider>);
   `, loader: "tsx", resolveDir: process.cwd() }, bundle: true, write: false, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, define: { "process.env.NODE_ENV": '"production"' }, plugins: [列表桩], logLevel: "silent" })).outputFiles[0].text;
   browser = await chromium.launch();
@@ -62,7 +62,7 @@ async function 开(w: number, 设: Record<string, unknown> = {}): Promise<{ page
   await page.goto("http://cust-sort.test");
   await page.addStyleTag({ content: 读全局样式() });
   await page.addStyleTag({ content: w >= 768 ? "#root{margin-left:220px;padding:22px 26px}" : "#root{padding:12px 16px}" });
-  await page.evaluate(() => localStorage.setItem("list-cols:customers", JSON.stringify(["phone", "level", "custStatus", "salesOwnerName", "lastFollowAt", "createdAt", "transferInAt"])));
+  await page.evaluate(() => localStorage.setItem("list-cols:customers", JSON.stringify(["phone", "level", "projectNode", "custStatus", "salesOwnerName", "lastFollowAt", "createdAt", "transferInAt"])));
   await page.evaluate((x) => Object.assign(window, x), 设);
   await page.addScriptTag({ content: 包 });
   // 窄屏（≤767）是轻卡片、表格只藏不卸：等行挂上即可，不要求可见
@@ -200,3 +200,24 @@ it("电脑宽（1280）不出现排序菜单钮", async () => {
   expect(await page.locator(".dl-sort-bar").count()).toBe(0);
   await page.close();
 });
+
+for (const w of [1280, 1440]) {
+  it(`当前节点（1214A-sort2）${w} 宽：有表头箭头；列名没被挤断（scrollWidth ≤ clientWidth）；点表头 → node-asc → node-desc → 回默认；带 sort=node-desc 进来降序箭头亮`, async () => {
+    const 概况 = { c1: { 项目数: 1, 当前节点: "方案敲定", 当前阶段: "商机" }, c2: { 项目数: 1, 当前节点: "交付验收", 当前阶段: "订单" } };
+    const { page, errors } = await 开(w, { __概况: 概况 });
+    expect(await 有箭头的列(page)).toEqual(expect.arrayContaining([expect.stringContaining("当前节点")]));
+    const 量 = await page.evaluate(() => { const th = document.querySelector("thead th.dl-col-projectNode") as HTMLElement; const t = th.querySelector(".ant-table-column-title") as HTMLElement; return { 列宽: Math.round(th.getBoundingClientRect().width), 标题宽: Math.round(t.getBoundingClientRect().width), 标题scroll: t.scrollWidth, 标题client: t.clientWidth, 文: (t.textContent ?? "").trim() }; });
+    console.log(`量 ${w}：当前节点列 ${量.列宽}px，列名 ${量.标题宽}px（scroll ${量.标题scroll} / client ${量.标题client}）`);
+    expect(量.文).toBe("当前节点");
+    expect(量.标题scroll, "列名没被截断").toBeLessThanOrEqual(量.标题client);
+    await page.locator("thead th.dl-col-projectNode").click();
+    expect(await 参数(page)).toBe("node-asc");
+    expect(errors).toEqual([]);
+    await page.close();
+    const 降 = await 开(w, { __概况: 概况, __sort: "node-desc" });
+    expect(await 亮着的(降.page)).toEqual([expect.stringContaining("当前节点:降")]);
+    await 降.page.locator("thead th.dl-col-projectNode").click();
+    expect(await 参数(降.page)).toBe("");
+    await 降.page.close();
+  });
+}
