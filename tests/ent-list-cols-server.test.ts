@@ -5,11 +5,11 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const 存: { 值: unknown } = { 值: null };
-const 读组织 = vi.fn();
-const 字段权限of = vi.fn();
+const 读组织 = vi.fn<() => Promise<unknown>>();
+const 字段权限of = vi.fn<(id: string) => Promise<(名: string) => string>>();
 const setSetting = vi.fn(async (_k: string, v: unknown) => { 存.值 = v; });
 const recordAudit = vi.fn(async () => {});
-const 能改 = vi.fn();
+const 能改 = vi.fn<(...a: unknown[]) => boolean>();
 const 权限组织 = vi.fn(async () => ({}));
 
 vi.mock("@/lib/settings", () => ({ getSetting: async () => 存.值, setSetting: (k: string, v: unknown) => setSetting(k, v) }));
@@ -22,7 +22,7 @@ vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
 vi.mock("@/lib/not-there", () => ({ 不在了: (e: unknown) => ({ ok: false as const, error: String(e) }) }));
 
 const 组织 = (角色们: string[]) => ({ 成员: new Map([["u1", { 角色们 }]]) });
-const 全能改 = () => "改" as const;
+const 全能改 = (_名: string) => "改";
 
 beforeEach(() => { 存.值 = null; vi.clearAllMocks(); 字段权限of.mockResolvedValue(全能改); 能改.mockReturnValue(true); });
 
