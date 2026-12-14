@@ -23,7 +23,7 @@ import { 不在了 } from "@/lib/not-there";
 import { getSetting, setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 规则, 规则开着 } from "@/lib/enterprise/rules";
 import { 读组织, type 组织 } from "@/lib/enterprise/org";
-import { 能改后台设置, 是系统管理员, 是市场角色, 是销售角色, 能管公海 } from "@/lib/enterprise/permissions";
+import { 能改后台设置, 是系统管理员, 是市场角色, 是销售角色, 能管公海, 虚线上级只读改派, 虚线上级只读转让话 } from "@/lib/enterprise/permissions";
 import { 已被分配, 已被分配之后, 待分配已被分走 } from "@/lib/enterprise/assign-stale";
 import { 查完再写 } from "@/lib/check-then-write";
 import { 读改权限, 谁能改的话 } from "@/lib/enterprise/edit-perm";
@@ -157,6 +157,8 @@ export async function 分配线索(input: { leadId?: string; projectId?: string;
       const 公海客户 = 能管公海(me, org) ? "整包" as const : "找销管" as const;
       const 看 = await 分前看(哪条, org, 公海客户);
       if (!看.ok) return 看;
+      const 虚线挡 = await 虚线只读挡(me, org, 哪条.projectId);
+      if (虚线挡) return { ok: false, error: 虚线挡 };
       if (!(await 指派可选(org, 看.线 ?? "暂不分配")).includes(input.toUserId)) {
         // 不是销售、停用了这类更具体的原因先说
         return { ok: false, error: 接手问题(org, input.toUserId, null) ?? 不能指派的话 };
@@ -176,6 +178,18 @@ export async function 分配线索(input: { leadId?: string; projectId?: string;
   } catch (e) {
     return 不在了(e);
   }
+}
+
+/**
+ * 虚线上级只读（E-1226 二）：新线索（项目）已有负责人、不在公海、不是待分配（= 已分给人）时，对负责人只是虚线上级的人不能改派 / 重新分配（和转让同一条：只能看）。
+ * 公海里的、待分配的、没负责人的照旧能分；系统管理员、市场管理（P-转-40）、实线直属上级、本线总管理照旧（判定在 permissions.ts 虚线上级只读改派）。
+ * 不挡的是系统动作：定时分配、超时转出、重复咨询转出这几条是系统按设置在分，不是某个人在改别人的下属名下的线索，不走这里。
+ * 只挡「点了换负责人」的这几个口子：分配线索、自动分配线索、批量自动分配。回话 = 现成的 虚线上级只读转让话；不拦 = null
+ */
+async function 虚线只读挡(me: SessionUser, org: 组织, projectId: string): Promise<string | null> {
+  const p = await prisma.project.findFirst({ where: { id: projectId }, select: { ownerId: true, pooledAt: true, awaitAssignAt: true } });
+  if (!p || !p.ownerId || p.pooledAt || p.awaitAssignAt) return null;
+  return 虚线上级只读改派(me, p.ownerId, org) ? 虚线上级只读转让话 : null;
 }
 
 /**
@@ -628,6 +642,10 @@ export async function 自动分配线索(id: string, opts: { line?: 线 | null; 
     if (!哪条) return { ok: false, error: "要分哪一条？刷新看看" };
     const 分走 = await 待分配已被分走(哪条, opts.原待分配, { me, org }); // 别人刚分好：不覆盖（同 分配线索）
     if (分走) return 对外(分走);
+    if (哪条.projectId !== undefined) {
+      const 虚线挡 = await 虚线只读挡(me, org, 哪条.projectId);
+      if (虚线挡) return { ok: false, error: 虚线挡 };
+    }
     const r = 哪条.projectId !== undefined
       ? await 挑不到就标(哪条.projectId, await 自动分给(me, org, 哪条, line, kind, 认原负责人(opts.原负责人)))
       : await 自动分给(me, org, 哪条, line, kind, 认原负责人(opts.原负责人));
@@ -1217,6 +1235,12 @@ async function 批量自动分配内(
     const 标了的: { id: string; 名: string; 为什么: string }[] = [];
     for (const id of ids) {
       let r: 内部自动结果;
+      // 虚线上级只读（E-1226 二）：逐行同样判，拦的这行不分，原因写进行里（界面按原因汇总几行，见 AssignLead 的 没分原因汇总）
+      const 虚线挡 = 项目 && 名.has(id) ? await 虚线只读挡(me, org, id).catch(() => null) : null;
+      if (虚线挡) {
+        结果.push({ leadId: id, name: 名.get(id) ?? "（看不到这条）", ok: false, error: 虚线挡 });
+        continue;
+      }
       try { // 先判本批已随客户走、再判待分配已被分走：同一位客户的第二条待分配是被第一条带走的，不算已被分配
         r = (项目 && 名.has(id) ? await 本批已随客户走(id, 本批随客户) : null)
           ?? (项目 && 名.has(id) && Object.prototype.hasOwnProperty.call(待们, id) ? await 待分配已被分走({ projectId: id }, 待们[id] === true, { me, org }) : null)
