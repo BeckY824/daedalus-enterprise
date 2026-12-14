@@ -79,6 +79,12 @@ export async function 新排序全序ids(排: 新排序, 企: boolean, 结算开
   return (await prisma.$queryRawUnsafe<{ id: string }[]>(`SELECT p.id AS id FROM "Project" p WHERE p."deletedAt" IS NULL ${句}`, ...值)).map((r) => r.id);
 }
 
+/** 后筛那条路（3 天内回公海、收回次数）：候选已在内存里，库里 orderBy 排不了进程 / 金额 / 级别，按「全部项目按这个序的 id」重排；不在名单里的（不会有）排最后 */
+export async function 按新排序重排<T extends { id: string }>(行们: readonly T[], 排: 新排序, 企: boolean, 结算开: boolean): Promise<T[]> {
+  const 位 = new Map((await 新排序全序ids(排, 企, 结算开)).map((id, i) => [id, i]));
+  return 行们.map((r) => ({ r, 位: 位.get(r.id) ?? 1e15 })).sort((a, b) => a.位 - b.位).map((x) => x.r);
+}
+
 /** 按新排序取这一页的 id：全部项目排好的 id ∩ 筛选结果，再切页 */
 export async function 新排序页ids(where: Prisma.ProjectWhereInput, 排: 新排序, 企: boolean, 结算开: boolean, 页: number, 每页: number): Promise<string[]> {
   const [排好, 名单] = await Promise.all([
