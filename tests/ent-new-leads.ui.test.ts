@@ -61,14 +61,14 @@ beforeAll(async () => {
     window.__再看={ok:true,行:Array.from({length:5},(_,i)=>row(120+i,'潜客培育')),总:25};
     // o.工具位：照客户页那样在上面给一条筛选行、右端留一格（customers/board-slot.ts），看板的按钮和提示画进去
     window.__画=(阶段,能分,企,o={})=>{if(o.工具位&&!document.getElementById('slot'))document.getElementById('root').insertAdjacentHTML('beforebegin',"<div class='list-bar'><span class='list-bar-gap'></span><div class='list-bar-end' id='slot'></div></div>");return (window.__root||=createRoot(document.getElementById('root'))).render(<App><BusinessProvider value={{...DEFAULT_BUSINESS,projectMode:true}}><看板工具位.Provider value={o.工具位?document.getElementById('slot'):undefined}>
-      <Projects 行={o.同批?五列.map(c=>c.行[0]):o.每列?[]:o.公海?[{...row(4,'线索推进'),pooled:true,客户在公海:true},{...row(5,'线索推进'),pooled:true}]:o.已分?行.map((r,i)=>i===0?{...r,已分给销售:true,...(o.能转?{能转让:true}:{})}:r):o.下一步?行.map((r,i)=>({...r,能改下一步:i!==0,下一步墙钟:[(+r.updatedAt.slice(0,4)+70)+'-12-31 08:30',(+r.updatedAt.slice(0,4)-30)+'-01-01 09:30',(+r.updatedAt.slice(0,4)+70)+'-06-01 08:30'][i]})):o.只看?行.map((r,i)=>i===0?{...r,只看进度:true,...(o.只看重复?{重复咨询:true}:{})}:r):行} 列={o.每列?造每列列(o.数):o.看板?五列:[]} 每列={o.每列?{}:undefined} 要的页={o.要的页} 总数={(o.公海?2:行.length)} 页={1} 每页={20} users={o.单人?[{id:'u0',name:'王0',email:'a'}]:[{id:'u0',name:'王0',email:'a'},{id:'u1',name:'王1',email:'b'}]} filters={{keyword:'',ownerId:'',pool:'',phase:o.phase||''}} 阶段={阶段?'线索':undefined} 线索分配开着={!!能分} 能自动分配={!!能分} 能分公海客户项目={!!o.管公海} 企业版={!!企} 存下一步={async()=>({ok:true})} 要下一步={!!o.下一步} 客户页={!!o.客户页} 待交接={o.客户页?2:null} 换回客户列表={!!o.换回} 能新建客户={!!o.能新建客户} 能新建={o.能新建!==false} 标题={o.换回?'客户':undefined}/>
+      <Projects 行={o.同批?五列.map(c=>c.行[0]):o.每列?[]:o.公海?[{...row(4,'线索推进'),pooled:true,客户在公海:true},{...row(5,'线索推进'),pooled:true}]:o.已分?行.map((r,i)=>i===0?{...r,已分给销售:true,...(o.能转?{能转让:true}:{})}:r):o.下一步?行.map((r,i)=>({...r,能改下一步:i!==0,下一步墙钟:o.下一步空&&i===1?null:[(+r.updatedAt.slice(0,4)+70)+'-12-31 08:30',(+r.updatedAt.slice(0,4)-30)+'-01-01 09:30',(+r.updatedAt.slice(0,4)+70)+'-06-01 08:30'][i]})):o.只看?行.map((r,i)=>i===0?{...r,只看进度:true,...(o.只看重复?{重复咨询:true}:{})}:r):行} 列={o.每列?造每列列(o.数):o.看板?五列:[]} 每列={o.每列?{}:undefined} 要的页={o.要的页} 总数={(o.公海?2:行.length)} 页={1} 每页={20} users={o.单人?[{id:'u0',name:'王0',email:'a'}]:[{id:'u0',name:'王0',email:'a'},{id:'u1',name:'王1',email:'b'}]} filters={{keyword:'',ownerId:'',pool:'',phase:o.phase||''}} 阶段={阶段?'线索':undefined} 线索分配开着={!!能分} 能自动分配={!!能分} 能分公海客户项目={!!o.管公海} 企业版={!!企} 存下一步={async()=>({ok:true})} 要下一步={!!o.下一步} 客户页={!!o.客户页} 待交接={o.客户页?2:null} 换回客户列表={!!o.换回} 能新建客户={!!o.能新建客户} 能新建={o.能新建!==false} 标题={o.换回?'客户':undefined}/>
     </看板工具位.Provider></BusinessProvider></App>);};
   `, loader: "tsx", resolveDir: process.cwd() }, bundle: true, write: false, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, define: { "process.env.NODE_ENV": '"production"' }, plugins: [plugin], logLevel: "silent" });
   bundle = r.outputFiles[0].text; browser = await chromium.launch();
 }, 120_000);
 afterAll(async () => { await browser?.close(); });
 
-type 选项 = { 已分?: boolean; 能转?: boolean; 下一步?: boolean; 只看?: boolean; 只看重复?: boolean; phase?: string; 看板?: boolean; 同批?: boolean; 每列?: boolean; 数?: number; 单人?: boolean; 要的页?: string; 样式?: boolean; 公海?: boolean; 管公海?: boolean; 客户页?: boolean; 查询?: string; 换回?: boolean; 能新建客户?: boolean; 能新建?: boolean; 工具位?: boolean };
+type 选项 = { 已分?: boolean; 能转?: boolean; 下一步?: boolean; 下一步空?: boolean; 只看?: boolean; 只看重复?: boolean; phase?: string; 看板?: boolean; 同批?: boolean; 每列?: boolean; 数?: number; 单人?: boolean; 要的页?: string; 样式?: boolean; 公海?: boolean; 管公海?: boolean; 客户页?: boolean; 查询?: string; 换回?: boolean; 能新建客户?: boolean; 能新建?: boolean; 工具位?: boolean };
 async function 打开(新线索: boolean, width = 1280, 能分 = false, 企 = false, o: 选项 = {}): Promise<{ page: Page; errors: string[] }> {
   const page = await browser.newPage({ viewport: { width, height: 800 } }); page.setDefaultTimeout(5000);
   const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
@@ -243,6 +243,29 @@ for (const 宽 of [1280, 1366, 1440, 390]) {
       expect(横滚量, `宽 ${宽} 表内横滚量`).toBe(0);
     }
     expect(errors).toEqual([]); await page.close();
+  });
+}
+
+// 1215A-20：能改的「下一步时间」没填时按钮里只有一个「—」，手机宽 / 触屏上 .row-act 的 min-width 44 把它顶到按钮正中，比表头右偏约 16px；
+// 量「—」的左缘和同列表头文字的左缘（两格内边距相同），差 ≤ 1。1280（桌面）也量一遍防回退
+for (const 宽 of [1280, 390]) {
+  it(`下一步时间没填的「—」和表头左对齐：宽 ${宽}`, async () => {
+    const { page, errors } = await 打开(true, 宽, true, true, { 下一步: true, 下一步空: true, 样式: true });
+    try {
+      await page.waitForFunction(() => document.querySelectorAll(".nst-wrap").length > 0);
+      const 量 = await page.evaluate(() => {
+        const 格 = [...document.querySelectorAll<HTMLElement>("td.ant-table-cell")].find((td) => td.querySelector(".nst-wrap") && td.querySelector(".nst-wrap")!.textContent!.trim() === "—");
+        if (!格) return null;
+        const 表头 = [...document.querySelectorAll<HTMLElement>("th.ant-table-cell")].find((th) => th.className.split(/\s+/).some((c) => c.startsWith("dl-col-") && 格.classList.contains(c)));
+        if (!表头) return null;
+        const 字左 = (el: HTMLElement) => { const r = document.createRange(); r.selectNodeContents(el); return r.getBoundingClientRect().left; };
+        const 钮字 = 格.querySelector<HTMLElement>(".nst-btn > span") ?? 格.querySelector<HTMLElement>(".nst-text")!;
+        return { 钮字左: 字左(钮字), 头字左: 字左(表头.querySelector<HTMLElement>(".dl-th, .ant-table-column-title") ?? 表头) };
+      });
+      expect(量, "要有一行「—」和它的表头").not.toBeNull();
+      expect(Math.abs(量!.钮字左 - 量!.头字左), `宽 ${宽} 「—」比表头偏`).toBeLessThanOrEqual(1);
+      expect(errors).toEqual([]);
+    } finally { await page.close(); }
   });
 }
 

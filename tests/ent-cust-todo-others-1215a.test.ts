@@ -1,0 +1,27 @@
+/**
+ * 1215A-20 第 5 条：客户页待办卡里别人名下的待办不算进「我的待办」、写上负责人名字（写法同旁边的计划）。
+ * 源码结构守卫，不连库、不依赖今天的日期。
+ */
+import { describe, expect, it } from "vitest";
+import fs from "node:fs";
+
+const 读 = (p: string) => fs.readFileSync(p, "utf8");
+const rv = 读("src/app/(app)/customers/[id]/RecordView.tsx");
+const page = 读("src/app/(app)/customers/[id]/page.tsx");
+
+describe("别人名下的待办：标「他人」+ 负责人名字，不进我的数", () => {
+  it("page：只要待办负责人不是我（含能动的项目组员 / 系统管理员）就标 他人 和「某某的待办」；可操作 另按权限", () => {
+    expect(page).toContain('t.ownerId !== me.id ? { 他人: true, 标签: (归属人们[t.ownerId]?.name ?? "同事") + "的待办" }');
+    expect(page).toContain("!待办可操作(t.ownerId, me.id, 我是系统管理员, 只动自己的) ? { 可操作: false }");
+  });
+  it("RecordView：我的数不含 他人 的待办，他人 的待办摆进「同事」组并计入组数", () => {
+    expect(rv).toContain("const openTasks = tasks.filter((t) => !t.done && !t.他人);");
+    expect(rv).toContain("const 同事组数 = 同事计划.length + 同事待办数 + 同事待办条数;");
+    expect(rv).toContain("{同事待办行.map(待办一行)}");
+    expect(rv).toContain("const 待办行 = 排好的待办.filter((t) => !t.他人);");
+  });
+  it("RecordView：这一行不是自己的就写负责人名字（标签），淡显", () => {
+    expect(rv).toContain('{(t.他人 || t.可操作 === false) && t.标签 && <span className="rec-task-who"');
+    expect(rv).toContain('t.他人 || t.可操作 === false ? " is-others" : ""');
+  });
+});

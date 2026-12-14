@@ -597,7 +597,9 @@ export default async function CustomerDetailPage({
         done: t.done,
         ...(t.carriedFrom ? { 接手自: t.carriedFrom } : {}),
         // E-1005：客户负责人看得到同事名下的待办，只能看；不是客户负责人 / 系统管理员 / 本人名下的照旧
-        ...(企 && !待办可操作(t.ownerId, me.id, 我是系统管理员, 只动自己的) ? { 他人: true, 可操作: false, 标签: (归属人们[t.ownerId]?.name ?? "同事") + "的待办" } : {}),
+        // 不是自己名下的一律标「他人」写上负责人名字（能动的项目组员 / 系统管理员也一样，只是 可操作 保持真），待办卡不把它算进「我的待办」
+        ...(企 && t.ownerId !== me.id ? { 他人: true, 标签: (归属人们[t.ownerId]?.name ?? "同事") + "的待办" } : {}),
+        ...(企 && !待办可操作(t.ownerId, me.id, 我是系统管理员, 只动自己的) ? { 可操作: false } : {}),
         ...(企 && 在公海 && 待办可操作(t.ownerId, me.id, 我是系统管理员, 只动自己的) ? { 可操作: false, 标签: 公海事项锁话 } : {}),
       }))}
       plan={

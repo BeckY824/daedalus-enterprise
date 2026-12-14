@@ -174,5 +174,7 @@ body:has(.profile-suggest-float) .guide-card { display: none; }
    直接把左右内边距和边框归零（字贴左缘，不用负边距）；点击区由 ::after 向左右各撑 16px 补回，和原来的按钮一样大。只管表格格内，详情页等别处不动 */
 :root:root .ant-table-cell .nst-wrap > .nst-btn.ant-btn { padding-inline: 0; border-inline-width: 0; overflow: visible; }
 :root:root .ant-table-cell .nst-wrap > .nst-btn.ant-btn::after { content: ""; position: absolute; inset: 0 -16px; }
+/* 手机宽 / 触屏：.row-act 给了 min-width 44，按钮里只有一个「—」时字被 antd 按钮的居中撑到 44 宽的正中，比表头右偏约 16px——字贴左缘（1215A-20）；点击区不变（按钮仍 ≥ 44，::after 照撑） */
+:root:root .ant-table-cell .nst-wrap > .nst-btn.ant-btn { justify-content: flex-start; }
 /* 省略号改由按钮里那层字做：按钮自己要露出 ::after（它带着 nst-text 的 overflow:hidden 会把撑出去的点击区裁掉） */
 :root:root .ant-table-cell .nst-wrap > .nst-btn.ant-btn > span { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
