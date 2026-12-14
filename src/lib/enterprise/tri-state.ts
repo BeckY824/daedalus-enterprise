@@ -27,8 +27,6 @@ export const 扫过的是这份规则 = (记号: unknown, 三态: unknown): bool
 export const 导入豁免天数 = 30;
 /** E-1021：起算偏移（EntCustomerStartShift.days）读出来的上限。第一次写只有 0 至 9；驻场暂缓结束后第二次写 = 补到止日的天数 + 抽到的 0 至 9，要更大 */
 export const 起算偏移上限天 = 31;
-/** 上级代选「我还在跟」从沉睡第几天起（M-公海-23「沉睡第 30 天（第 120 天）起」），从进沉睡那天数；与沉睡提醒抄上级无关（E-657 不提前代选权限） */
-export const 代选起点天 = 30;
 /** 沉睡周提醒的间隔：进入沉睡后每满 7 天一次，周末照发（E-657） */
 export const 沉睡提醒间隔 = 7;
 export { 待回收提醒日, 待回收提醒次数 } from "./recycle-remind-days";

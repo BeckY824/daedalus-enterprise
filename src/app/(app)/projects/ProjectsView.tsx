@@ -644,7 +644,10 @@ export default function ProjectsView({
       // 谁看得见、点了做什么都不变
       render: (_: unknown, r: 项目行) => (分配果们[r.id] ? <分配果标 果={分配果们[r.id]} /> : r.result ? null : r.客户在公海 ? (能分公海客户项目 ? (
         <Button aria-label={`分配 ${r.name}`} {...行钮} onClick={() => set分配中(r)}>分配</Button>
-      ) : null) : r.pooled && !能分公海客户项目 ? null : 新线索 && r.已分给销售 ? (r.能转让 ? null : (
+      ) : null) : r.pooled && !能分公海客户项目 ? null : r.虚线只读 ? (
+        // 虚线上级只读（E-1226 二）：转让、改派、自动分配一律不给，按钮置灰写原因（服务端同样拦；新线索页和项目页筛线索都一样）
+        <Tooltip title={r.虚线只读}><Button aria-label={`${新线索 && r.已分给销售 ? "改派" : "分配"} ${r.name}（虚线上级只读）`} {...行钮} disabled>{新线索 && r.已分给销售 ? "改派" : "分配"}</Button></Tooltip>
+      ) : 新线索 && r.已分给销售 ? (r.能转让 ? null : (
         // 已分给销售的行（新线索页）：能转让项目的人去详情转让，收掉按钮；转不了的（市场管理、不是直属上级的销售管理）保留单条指定，叫「改派」，不摆自动分配（服务端一直允许单条改派）
         <Button aria-label={`改派 ${r.name}`} {...行钮} onClick={() => set分配中(r)}>改派</Button>
       )) : (

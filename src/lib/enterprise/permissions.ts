@@ -389,6 +389,17 @@ export function 转让为什么不给(me: 谁, ownerId: string | null | undefine
   return 全部下级(org, me.id).经虚线.has(ownerId) ? 虚线上级只读转让话 : 非上级不能转让话;
 }
 
+/**
+ * 新线索「分配 / 改派 / 自动分配」换负责人这道门的虚线上级只读判定（E-1226 二）：负责人在你的虚线下属里、且你不能转让他名下的 = 虚线上级只读，
+ * 分配、改派、自动分配都不给（同 转让为什么不给 说的那一句）。市场角色（市场管理改派，P-转-40）、系统管理员、本人、只读、只看某人不在此列（转让为什么不给 本来就返回 null）
+ */
+export function 虚线上级只读改派(me: 谁, ownerId: string | null | undefined, org: 组织 | null): boolean {
+  if (!org || !ownerId || 是市场角色(org, me.id)) return false;
+  // 实线下属（含隔级）和「经虚线」那一圈会重叠（B 或 C 的虚线上级挂在别的实线下属 D 上）：实线管得到的不是虚线上级只读，不拦
+  if (实线下属(org, me.id).has(ownerId)) return false;
+  return 转让为什么不给(me, ownerId, org) === 虚线上级只读转让话;
+}
+
 /** 负责人转出自己的（同 能转让项目 的负责人本人）：销售、销管、渠运、市管（11-03 反馈 7；11-05 客户：市场管理可以当负责人）、
  *  总管理（P-转-01 ①「负责人本人」只排除只有项目组员角色的：纯 director 是负责人时也能转，客户走申请移交，见 转自己客户要申请）；
  *  项目组员不能转。市管、总管理不进 负责人角色：那份名单还管软删，他们不删。转的是不是他自己的、在不在公海，调用处查 */
@@ -409,7 +420,7 @@ export function 能继续持有三态(me: 谁, c: { salesOwnerId: string }, org:
 
 /**
  * 客户三态上级代选（M-公海-23）：客户负责人的实线直属上级（只一级、同业务线放行，同 能转让名下 的上级那条）；虚线上级、隔级、只读、只看某人的不行。
- * 「沉睡第 30 天（第 120 天）起」这个天数条件调用方按算出来的三态判
+ * 「第 42 天（或本轮首次待回收提醒当天）」这个天数条件调用方按算出来的三态判
  */
 export function 能代选三态(me: 谁, c: { salesOwnerId: string }, org: 组织 | null): boolean {
   if (老() || !org || 只读角色(me, org) || 只看的人(org, me.id) || c.salesOwnerId === me.id) return false;

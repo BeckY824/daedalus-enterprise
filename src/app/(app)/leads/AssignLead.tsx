@@ -47,6 +47,15 @@ function 一起转说明({ 说法 }: { 说法: NonNullable<ReturnType<typeof 转
 
 const 配额说法 = (p: 分配候选人行) => `本月 ${p.已分}${p.另补 > 0 ? `（另补 ${p.另补}）` : ""} / ${p.配额 ?? "不限"}${p.加额 > 0 ? `（含无效补 ${p.加额}）` : ""}${p.待补 > 0 ? `，待补 ${p.待补}` : ""}`;
 
+/** 没分的几条按原因汇总一句：「没分的 3 条：2 条 原因甲；1 条 原因乙」（虚线上级只读被拦的、配额满的各自写清几条、为什么）；全分出去 = null */
+export function 没分原因汇总(结果们: readonly { ok: boolean; error?: string }[]): string | null {
+  const 数 = new Map<string, number>();
+  for (const x of 结果们) if (!x.ok) 数.set(x.error ?? "没分成", (数.get(x.error ?? "没分成") ?? 0) + 1);
+  if (!数.size) return null;
+  const 总 = [...数.values()].reduce((a, b) => a + b, 0);
+  return `没分的 ${总} 条：${[...数].map(([话, n]) => `${n} 条 ${话}`).join("；")}`;
+}
+
 /**
  * 勾选后批量自动分配，弹一张名单说清每条分给了谁：线索页和项目页共用，分给了 = 各页自己的说法。
  * 选中行 = 勾选时看到的每行负责人，交给服务端逐行比（乐观锁，X-89）：被别人先分走的那行回「已被分配」
@@ -143,6 +152,8 @@ export function useBatchAutoAssign(
       width: 560,
       okText: "知道了",
       content: (
+        <>
+        {没分原因汇总(res.结果) && <p className="muted" data-testid="lead-auto-assign-why">{没分原因汇总(res.结果)}</p>}
         <ul className="lead-auto-assign-list" data-testid="lead-auto-assign-result">
           {res.结果.map((x) => (
             <li key={x.leadId}>
@@ -151,6 +162,7 @@ export function useBatchAutoAssign(
             </li>
           ))}
         </ul>
+        </>
       ),
     });
   };
@@ -178,6 +190,8 @@ export function useBatchAutoAssign(
           afterClose={() => set名单(null)}
           title={`自动分配：${成数} 条分出去了${成数 < 名单.length ? `，${名单.length - 成数} 条没分` : ""}`}
           description={
+            <>
+            {没分原因汇总(名单) && <p className="muted" data-testid="lead-auto-assign-why">{没分原因汇总(名单)}</p>}
             <ul className="lead-auto-assign-list" data-testid="lead-auto-assign-result">
               {名单.map((x) => (
                 <li key={x.leadId}>
@@ -186,6 +200,7 @@ export function useBatchAutoAssign(
                 </li>
               ))}
             </ul>
+            </>
           }
         />
       )}
