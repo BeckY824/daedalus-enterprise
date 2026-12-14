@@ -118,9 +118,9 @@ describe("外观", () => {
     const 去注释 = (f: string) => fs.readFileSync(path.join(源, f), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
     const 残 = 文件.filter((f) => f !== "app/globals.css" && !f.startsWith("app/styles/") && /backdrop-?filter|backdropFilter/i.test(去注释(f)));
     expect(残).toEqual([]);
-    // 12-07 方案 C：整页 / 左栏 / 卡片的毛玻璃仍然全删；只有浮出来的小浮层（黑底悬停提示换的浅色磨砂浮层、对话菜单、筛选浮层）
+    // 12-07 方案 C：整页 / 左栏 / 卡片的毛玻璃仍然全删；只有浮出来的小浮层（黑底悬停提示换的浅色磨砂浮层、左栏收成图标时的名字提示、对话菜单、筛选浮层）
     // 用 --sc-glass 底 + backdrop-filter。逐条规则核：带 backdrop-filter 的规则，选择器只许落在这几种浮层上，且底色是 --sc-glass
-    const 允许 = /^(:root:root )?(\.ant-tooltip :is\(\.ant-tooltip-inner, \.ant-tooltip-container\)|\.trunc-tip|\.chat-row-menu \.ant-dropdown-menu|\.fp-pop)$/;
+    const 允许 = /^(:root:root )?(\.ant-tooltip :is\(\.ant-tooltip-inner, \.ant-tooltip-container\)|\.trunc-tip|\.shell \[data-rail-tip\]:is\(:hover, :focus-visible\)::after|\.chat-row-menu \.ant-dropdown-menu|\.fp-pop)$/;
     const 规则 = [...读全局样式().replace(/\/\*[\s\S]*?\*\//g, "").matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter((m) => /backdrop-?filter/i.test(m[2]));
     expect(规则.length).toBeGreaterThan(0);
     for (const m of 规则) {
