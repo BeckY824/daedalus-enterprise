@@ -110,6 +110,31 @@ describe("预告写准（服务端算好带进卡）", () => {
     if (r.ok) expect(r.message).not.toMatch(/送市场复核|送管理员|已判无效/);
   });
 
+  it("待分配占位：占位人自己点确认被拒（待分配不能动），项目不动、无记录；系统管理员点放行，直接结束", async () => {
+    const 待 = { ownerId: 乙.id, creatorId: 老板.id, awaitAssignAt: new Date(1_000_000_000_000) };
+    const 甲 = await 建("占位甲", 待);
+    const 卡甲 = (await 出("propose_project_node", 终止("占位甲"), 乙))!;
+    expect(卡甲).toMatchObject({ 判无效预告: "照旧" });
+    const 拒 = await 确认(卡甲, 乙);
+    expect(拒.ok).toBe(false);
+    expect((await prisma.project.findUniqueOrThrow({ where: { id: 甲 } })).result).toBeNull();
+    expect(await prisma.auditLog.count({ where: { action: "ai_apply" } })).toBe(0);
+    const 过 = await 确认(卡甲, 老板);
+    expect(过.ok).toBe(true);
+    expect((await prisma.project.findUniqueOrThrow({ where: { id: 甲 } })).result).toBe("线索流失");
+    if (过.ok) expect(过.message).not.toMatch(/送市场复核|送管理员/);
+  });
+
+  it("已经在等复核时出卡：预告写「已在等复核」、不写「会送」", async () => {
+    const id = await 建("等复核中", {});
+    await prisma.entLeadVerify.create({ data: { projectId: id, pending: "市场复核" } as never });
+    const 卡 = (await 出("propose_project_node", 终止("等复核中"), 乙))!;
+    expect(卡).toMatchObject({ 判无效预告: "已在等复核" });
+    const 话 = describeProposal(卡, "客户");
+    expect(话).toContain("已在等复核");
+    expect(话).not.toContain("会送");
+  });
+
   it("待分配占位的线索：服务端同一处算出照旧（算判无效预告，和 改送市场复核 共用可判无效）", async () => {
     const 待分配 = { ownerId: 乙.id, creatorId: 老板.id, awaitAssignAt: new Date(1_000_000_000_000), phase: "线索", node: "潜客培育" };
     expect(await 算判无效预告(待分配)).toBe("照旧");
@@ -119,24 +144,56 @@ describe("预告写准（服务端算好带进卡）", () => {
   });
 });
 
+describe("线索验证卡初判无效：确认后回话写清已送复核还是已结束", () => {
+  const 验卡 = (name: string) => ({ project: name, 判: "无效", 无效原因: "联系方式无效", 说明: "打了三次", reason: "人说是空号" });
+  it("别人建的：回话写「已送…」，库里有待复核", async () => {
+    const id = await 建("验甲", { node: "线索验证" });
+    const 卡 = (await 出("propose_lead_verify", 验卡("验甲"), 乙))!;
+    const r = await 确认(卡, 乙);
+    expect(r.ok ? "" : r.error).toBe("");
+    if (r.ok) expect(r.message).toMatch(/已送(市场复核|管理员最终确认)/);
+    expect(await prisma.entLeadVerify.count({ where: { projectId: id, pending: { not: null } } })).toBe(1);
+  });
+  it("销售自己建的：回话写「已结束」，不写已送", async () => {
+    const id = await 建("验乙", { creatorId: 乙.id, node: "线索验证" });
+    const 卡 = (await 出("propose_lead_verify", 验卡("验乙"), 乙))!;
+    const r = await 确认(卡, 乙);
+    expect(r.ok ? "" : r.error).toBe("");
+    if (r.ok) { expect(r.message).toContain("已结束"); expect(r.message).not.toContain("已送"); }
+    expect((await prisma.project.findUniqueOrThrow({ where: { id } })).result).toBe("线索流失");
+  });
+});
+
 describe("出卡后、点确认前状态被别人改了：以服务端为准", () => {
-  it("出卡时预告送复核，确认前负责人转给了市场成员：服务端直接结束，回话 / 记录不沿用出卡时的「送复核」", async () => {
-    const id = await 建("会变的", {});
-    const 卡 = (await 出("propose_project_node", 终止("会变的"), 乙))!;
+  it("出卡时预告送复核，确认前负责人转给了市场成员：原负责人点确认被拒，项目不动、无 ai_apply 记录", async () => {
+    const id = await 建("会变的甲", {});
+    const 卡 = (await 出("propose_project_node", 终止("会变的甲"), 乙))!;
+    expect(卡).toMatchObject({ 判无效预告: expect.stringMatching(/^送/) });
+    await prisma.project.update({ where: { id }, data: { ownerId: 市场.id } });
+    const r = await 确认(卡, 乙);
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.error).toBeTruthy();
+    expect((await prisma.project.findUniqueOrThrow({ where: { id } })).result).toBeNull();
+    expect(await prisma.entLeadVerify.count({ where: { projectId: id, pending: { not: null } } })).toBe(0);
+    expect(await prisma.auditLog.count({ where: { action: "ai_apply" } })).toBe(0);
+  });
+
+  it("同一情形系统管理员点确认：放行，直接结束（线索流失），无待复核，结果话写「定结局」、不沿用「送复核」", async () => {
+    const id = await 建("会变的乙", {});
+    const 卡 = (await 出("propose_project_node", 终止("会变的乙"), 乙))!;
     expect(卡).toMatchObject({ 判无效预告: expect.stringMatching(/^送/) });
     await prisma.project.update({ where: { id }, data: { ownerId: 市场.id } });
     const r = await 确认(卡, 老板);
-    // 无论服务端那一刻放行还是拒，都不许写出「已送…复核」这种和实际对不上的话
+    expect(r.ok).toBe(true);
+    expect((await prisma.project.findUniqueOrThrow({ where: { id } })).result).toBe("线索流失");
+    expect(await prisma.entLeadVerify.count({ where: { projectId: id, pending: { not: null } } })).toBe(0);
     if (r.ok) {
-      expect((await prisma.project.findUniqueOrThrow({ where: { id } })).result).toBe("线索流失");
       expect(r.message).not.toMatch(/已送(市场复核|管理员)/);
+      expect(r.结果话 ?? "").toContain("定结局");
       expect(r.结果话 ?? "").not.toContain("会送");
-      const 记 = await prisma.auditLog.findFirstOrThrow({ where: { action: "ai_apply" } });
-      expect(记.summary).not.toContain("会送市场复核");
-    } else {
-      expect((await prisma.project.findUniqueOrThrow({ where: { id } })).result).toBeNull();
-      expect(r.error).toBeTruthy();
     }
+    const 记 = await prisma.auditLog.findFirstOrThrow({ where: { action: "ai_apply" } });
+    expect(记.summary).not.toContain("会送市场复核");
   });
 
   it("出卡后项目已被别人先推进了：服务端拒、原因写出来，项目不动、不留 ai_apply 记录", async () => {
