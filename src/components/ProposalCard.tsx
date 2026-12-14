@@ -134,9 +134,7 @@ export type 卡况 = {
   能撤: boolean;
   /** 确认之后会发生、人要先知道的事（自动分配：分出去自己就看不到了） */
   后果?: string;
-  不可撤销: boolean;
-  /** 写进去后服务端回的真实结果（合并清单摘要取它） */
-  结果话?: string;
+  不可撤销: boolean; /** 写进去后服务端回的真实结果（合并清单摘要取它） */ 结果话?: string;
 };
 /** 合并确认清单拿着它逐张确认 / 撤销 / 忽略——走的还是这张卡自己那一套（applyProposal / undoProposal），一行不少 */
 export type 卡句柄 = { 提交: () => Promise<boolean>; 撤销: () => Promise<boolean>; 忽略: () => void };
