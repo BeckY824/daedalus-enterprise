@@ -1813,11 +1813,11 @@ export async function 填项目结算(projectId: string, 填: 结算填入) {
   } catch (e) { return 不在了(e); }
 }
 
-/** 确认之后改已开票金额（只动这一格，不动确认状态和提成）：看到的 = 页面此刻显示的已开票金额、结算金额，对不上就拒 */
-export async function 改项目已开票金额(projectId: string, 新值: number | null, 看到的: { 已开票金额: number | null; 结算金额: number | null }) {
+/** 确认之后改已开票金额（含清空；原因必填，进留痕；只动这一格，不动确认状态和提成）：看到的 = 页面此刻显示的已开票金额、结算金额，对不上就拒 */
+export async function 改项目已开票金额(projectId: string, 新值: number | null, 看到的: { 已开票金额: number | null; 结算金额: number | null }, 原因: string) {
   try {
     const me = await requireUser();
-    const r = await 改已开票金额({ ...me, name: me.name }, String(projectId ?? ""), typeof 新值 === "number" ? 新值 : 新值 === null ? null : Number.NaN, 看到的 ?? ({ 已开票金额: Number.NaN } as never));
+    const r = await 改已开票金额({ ...me, name: me.name }, String(projectId ?? ""), typeof 新值 === "number" ? 新值 : 新值 === null ? null : Number.NaN, 看到的 ?? ({ 已开票金额: Number.NaN } as never), typeof 原因 === "string" ? 原因 : "");
     if (r.ok && r.变了) { 刷新项目(projectId, r.customerId); revalidatePath("/invoicing"); }
     return r.ok ? { ok: true as const, 变了: r.变了, 状态: r.状态 } : r;
   } catch (e) { return 不在了(e); }

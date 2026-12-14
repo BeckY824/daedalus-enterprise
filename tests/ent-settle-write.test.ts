@@ -25,7 +25,7 @@ import { 填结算, 确认结算, 撤销确认结算, 改已开票金额, 确认
 import {
   结算关着话, 不能填结算话, 不能撤销结算话, 不是订单话, 异常项目话, 已确认不能填话, 没填不能确认话, 没确认不能撤销话, 撤销要原因话, 币种必填话,
   金额零话, 金额负数话, 小数位话, 提成已固定不能改底价话, 上线前已固定不能撤话, 订单预计金额只读话, 订单底价由财务话, 结算已确认不能合并, 没固定原因,
-  结算历史文, 结算动作们, 补底价动作, 没确认不能改开票话, 填数对不上话, 确认数对不上话, 撤销确认对不上话, 退回已更正提成动作,
+  结算历史文, 结算动作们, 补底价动作, 没确认不能改开票话, 改开票要原因话, 改开票原因太长话, 填数对不上话, 确认数对不上话, 撤销确认对不上话, 退回已更正提成动作,
 } from "@/lib/project/settle-words";
 import { 存项目底价, 读项目提成, 能看提成, 节点变了的提成, 提醒补底价, 补底价键, 分到人补底价提醒, 固定实际提成 } from "@/lib/project/commission-db";
 import { 改项目 } from "@/lib/project/db";
@@ -908,8 +908,8 @@ describe("八、67C 第三轮审后修", () => {
 });
 
 describe("九、确认后改已开票金额（1213A 67 审后修 1）", () => {
-  const 改 = (u: 人, 新: number | null, 看?: { 已开票金额: number | null; 结算金额: number | null } | null, 分 = 10) =>
-    以(u, () => 改已开票金额(u, 项目id, 新, 看 === null ? undefined : (看 ?? { 已开票金额: null, 结算金额: 110000 }), 时(分)));
+  const 改 = (u: 人, 新: number | null, 看?: { 已开票金额: number | null; 结算金额: number | null } | null, 分 = 10, 因: string | null = "按客户新发票核对") =>
+    以(u, () => 改已开票金额(u, 项目id, 新, 看 === null ? undefined : (看 ?? { 已开票金额: null, 结算金额: 110000 }), 因 === null ? undefined : 因, 时(分)));
   const 确认好 = async () => { await 填(财务); await 确认(财务); };
 
   it("已确认后财务改成功：只动已开票金额，状态 / 确认人 / 确认时刻 / 结算金额 / 提成都不变；留痕写旧值新值", async () => {
@@ -935,6 +935,62 @@ describe("九、确认后改已开票金额（1213A 67 审后修 1）", () => {
     expect([...结算动作们]).toContain("settle-invoiced");
   });
 
+  it("1215A-01 确认后改 / 清空已开票金额必须写原因：没写（空、纯空白、不传）被拒、金额不变、不留痕；超 200 字拒", async () => {
+    await 确认好();
+    await 改(财务, 30000);
+    const 前 = await 读项目();
+    for (const 因 of ["", "   ", "\n\t", null]) {
+      expect(await 改(财务, 50000, { 已开票金额: 30000, 结算金额: 110000 }, 11, 因), String(因)).toEqual({ ok: false, error: 改开票要原因话 });
+      expect(await 改(管, null, { 已开票金额: 30000, 结算金额: 110000 }, 11, 因), `清空 ${String(因)}`).toEqual({ ok: false, error: 改开票要原因话 });
+    }
+    expect(await 改(财务, 50000, { 已开票金额: 30000, 结算金额: 110000 }, 11, "字".repeat(201))).toEqual({ ok: false, error: 改开票原因太长话 });
+    expect(await 改(财务, 50000, { 已开票金额: 30000, 结算金额: 110000 }, 11, "字".repeat(200))).toMatchObject({ ok: true, 变了: true });
+    expect((await 读项目()).invoicedAmount).toBe(50000);
+    expect(前.invoicedAmount).toBe(30000);
+    expect(await 日志(["settle-invoiced"])).toHaveLength(2);
+  });
+
+  it("1215A-01 有原因写成：留痕 detail.原因（trim 后）和 summary 里都有；清空同样；历史变更文字带「原因：」", async () => {
+    await 确认好();
+    expect(await 改(财务, 30000, undefined, 10, "  首张发票已开  ")).toMatchObject({ ok: true, 变了: true });
+    expect(await 改(管, null, { 已开票金额: 30000, 结算金额: 110000 }, 11, "发票作废重开")).toMatchObject({ ok: true, 变了: true });
+    expect((await 读项目()).invoicedAmount).toBeNull();
+    const 痕 = await 日志(["settle-invoiced"]);
+    expect(痕).toHaveLength(2);
+    const 详 = 痕.map((x) => JSON.parse(x.detail!));
+    expect(详.map((d) => d.原因).sort()).toEqual(["发票作废重开", "首张发票已开"]);
+    expect(痕.find((x) => x.userId === 管.id)!.summary).toContain("原因：发票作废重开");
+    expect(结算历史文({ action: "settle-invoiced", detail: JSON.stringify({ 改前: { 已开票金额: 30000 }, 改后: { 已开票金额: null }, 原因: "发票作废重开" }) }, () => null, { 金额: true, 底价: false }).因).toContain("原因：发票作废重开");
+    // 同值：变了 = false、不重复留痕
+    expect(await 改(管, null, { 已开票金额: null, 结算金额: 110000 }, 12, "没变")).toMatchObject({ ok: true, 变了: false });
+    expect(await 日志(["settle-invoiced"])).toHaveLength(2);
+  });
+
+  it("1215A-01 没确认（没填 / 待确认）：照旧走填结算，已开票金额不要原因；改已开票金额入口先回「没确认」，不查原因", async () => {
+    expect(await 改(财务, 1000, null, 10, "")).toEqual({ ok: false, error: 没确认不能改开票话 });
+    await 填(财务);
+    expect(await 改(财务, 1000, null, 10, "")).toEqual({ ok: false, error: 没确认不能改开票话 });
+    const r = await 以(财务, () => 填结算(财务, 项目id, { 结算金额: 110000, 币种: "CNY", 已开票金额: 20000, 看到的: { 结算金额: 110000, 币种: "CNY", 底价: null, 底价币种: null, 已开票金额: null } }, 时(11)));
+    expect(r).toMatchObject({ ok: true, 变了: true });
+    expect((await 读项目()).invoicedAmount).toBe(20000);
+    expect(await 日志(["settle-invoiced"])).toHaveLength(0);
+  });
+
+  it("1215A-01 两人同时改已开票金额（同一份页面数）：只一个成，另一个回「对不上」；以先写成的为准，只一条留痕，原因是成功那位的", async () => {
+    await 确认好();
+    const 看 = { 已开票金额: null, 结算金额: 110000 };
+    const [甲, 乙] = await Promise.all([改(财务, 30000, 看, 10, "甲的原因"), 改(管, 40000, 看, 11, "乙的原因")]);
+    expect([甲.ok, 乙.ok].sort()).toEqual([false, true]);
+    const 败 = 甲.ok ? 乙 : 甲;
+    expect(败).toEqual({ ok: false, error: 填数对不上话 });
+    const 库 = (await 读项目()).invoicedAmount;
+    const 痕 = await 日志(["settle-invoiced"]);
+    expect(痕).toHaveLength(1);
+    const d = JSON.parse(痕[0].detail!);
+    expect([[30000, "甲的原因"], [40000, "乙的原因"]]).toContainEqual([库, d.原因]);
+    expect(d.改后.已开票金额).toBe(库);
+  });
+
   it("历史迁移直接确认的（确认人空、已开票金额空）、提成上线前已固定的：照样能填已开票金额，状态和提成不动，撤销仍被拒", async () => {
     await prisma.project.update({ where: { id: 项目id }, data: { settleAmount: 100000, settleCurrency: "CNY", settleStatus: "已确认", settleSource: "历史迁移", settleConfirmedAt: 时(-50) } });
     await prisma.entCommission.create({ data: { projectId: 项目id, basePrice: 80000, fixedAt: 时(-100), fixedDeal: 100000, fixedBase: 80000, fixedRateBase: 2, fixedRatePremium: 30, fixedTotal: 9000 } });
@@ -957,8 +1013,8 @@ describe("九、确认后改已开票金额（1213A 67 审后修 1）", () => {
     await 改(财务, 30000);
     expect(await 改(财务, 40000, { 已开票金额: null, 结算金额: 110000 })).toEqual({ ok: false, error: 填数对不上话 });
     expect(await 改(财务, 40000, { 已开票金额: 30000, 结算金额: 99 })).toEqual({ ok: false, error: 填数对不上话 });
-    expect(await 以(财务, () => 改已开票金额(财务, 项目id, 40000, { 已开票金额: Number.NaN, 结算金额: 110000 }, 时(11)))).toEqual({ ok: false, error: 填数对不上话 });
-    expect(await 以(财务, () => 改已开票金额(财务, 项目id, 40000, "坏的" as never, 时(11)))).toEqual({ ok: false, error: 填数对不上话 });
+    expect(await 以(财务, () => 改已开票金额(财务, 项目id, 40000, { 已开票金额: Number.NaN, 结算金额: 110000 }, "核对", 时(11)))).toEqual({ ok: false, error: 填数对不上话 });
+    expect(await 以(财务, () => 改已开票金额(财务, 项目id, 40000, "坏的" as never, "核对", 时(11)))).toEqual({ ok: false, error: 填数对不上话 });
     expect((await 读项目()).invoicedAmount).toBe(30000);
     expect(await 日志(["settle-invoiced"])).toHaveLength(1);
   });
