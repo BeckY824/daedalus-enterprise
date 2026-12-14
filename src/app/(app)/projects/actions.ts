@@ -634,7 +634,7 @@ async function 先送市场复核(me: 验证谁 & Parameters<typeof recordAudit>
   if (!r) return null;
   if (!r.ok) return r;
   const p = await prisma.project.findUnique({ where: { id: projectId }, select: { name: true, customerId: true, node: true } });
-  await recordAudit({ user: me, action: "update", entity: "Project", entityId: projectId, summary: r.已结束 ? `终止进程按判无效走：项目「${p?.name ?? ""}」在 线索·${p?.node ?? ""} 判无效，线索结束（销售建的，不用别人审核）` : `终止进程改送复核：项目「${p?.name ?? ""}」在 线索·${p?.node ?? ""} 判无效，送${r.送复核 ?? "市场复核"}`, detail: { 送复核: r.送复核 ?? null, 终止进程: true } });
+  await recordAudit({ user: me, action: "update", entity: "Project", entityId: projectId, summary: r.已结束 ? `终止进程按判无效走：项目「${p?.name ?? ""}」在 线索·${p?.node ?? ""} 判无效，线索结束（销售建的，不用别人审核）` : `终止进程改送复核：项目「${p?.name ?? ""}」在 线索·${p?.node ?? ""} 判无效，送${r.送复核 ?? "市场复核"}`, detail: { 送复核: r.送复核 ?? null, 终止进程: true, ...(await 凭证detail(附?.无效原因 === 需附件的无效原因 ? 附.无效原因 : null, 附?.凭证, me.id, projectId)) } });
   刷新项目(projectId, p?.customerId);
   return { ...r, 变了: true as const, 成了话: r.已结束 ? "已判无效，这条线索结束" : r.送复核 === "总管理终判" ? "已送管理员最终确认" : "已送市场复核（复核也判无效才结束）" };
 }
