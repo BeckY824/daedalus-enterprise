@@ -6,6 +6,7 @@ import { 权限组织 } from "@/lib/enterprise/org";
 import { 金额遮角色 } from "./amount-mask";
 import { 创建人算市场成员 } from "@/lib/enterprise/creator-market";
 import { 字段权限of } from "@/lib/enterprise/field-perm";
+import { 展示币种SQL, 展示金额SQL } from "./order-amount";
 
 /**
  * 项目 / 新线索列表三列表头排序（1214A-sort2）：进程（阶段先后）、金额、级别。
@@ -50,16 +51,6 @@ export function 进程位of(p: { phase: string; node: string; result: string | n
 
 /** 级别：D < C < B < A < S（星数少到多）；没填 / 认不出 = NULL，排最后 */
 const 级别位SQL = `CASE p."level" WHEN 'D' THEN 0 WHEN 'C' THEN 1 WHEN 'B' THEN 2 WHEN 'A' THEN 3 WHEN 'S' THEN 4 ELSE NULL END`;
-
-/** 列表上显示的金额（订单展示金额，order-amount.ts 的 SQL 孪生）：结算（开着且已确认）→ 合同 → 预计；币种各带各的、空退回项目币种 */
-export function 展示币种SQL(结算开: boolean): string {
-  const 结算 = `p."phase" = '订单' AND p."settleStatus" = '已确认' AND p."settleAmount" IS NOT NULL`;
-  return `CASE ${结算开 ? `WHEN ${结算} THEN COALESCE(NULLIF(p."settleCurrency", ''), p."currency") ` : ""}WHEN p."phase" = '订单' AND p."contractAmount" IS NOT NULL THEN COALESCE(NULLIF(p."contractCurrency", ''), p."currency") ELSE p."currency" END`;
-}
-export function 展示金额SQL(结算开: boolean): string {
-  const 结算 = `p."phase" = '订单' AND p."settleStatus" = '已确认' AND p."settleAmount" IS NOT NULL`;
-  return `CASE ${结算开 ? `WHEN ${结算} THEN p."settleAmount" ` : ""}WHEN p."phase" = '订单' AND p."contractAmount" IS NOT NULL THEN p."contractAmount" ELSE p."amount" END`;
-}
 
 /** 整条 ORDER BY（含值）：测试也用它看句子 */
 export function 排序句(排: 新排序, 企: boolean, 结算开: boolean): { 句: string; 值: (string | number)[] } {

@@ -14,7 +14,7 @@ import { 新功能开着, 能力表, 现状放行新增, 二阶段前已有 } fr
 import { 结算开着 } from "@/lib/project/settle-switch";
 import {
   订单展示金额, 订单展示金额含来源, 合计金额, 订单金额列, 订单金额列of, 合计金额列, 合计金额列of,
-  订单取合同条件, 订单不取合同条件, 订单取结算条件, 订单取合同条件of, 订单不取合同条件of, 展示外币条件, 按展示金额分组, 按展示金额分组含待核,
+  订单取合同条件, 订单不取合同条件, 订单取结算条件, 订单取合同条件of, 订单不取合同条件of, 展示外币条件, 按展示金额分组, 按展示金额分组含待核, 展示币种SQL, 展示金额SQL,
   type 带金额的项目,
 } from "@/lib/project/order-amount";
 import { 历史成交无合同来源, 历史成交无合同的 } from "@/lib/project/system-created";
@@ -176,6 +176,17 @@ describe("守卫矩阵 · SQL 孪生与纯函数逐格对拍（读库）", () =>
         const 想 = 期望(g, 开);
         const 中 = await prisma.project.count({ where: { AND: [{ id: g.id }, 展示外币条件(本位, 开)] } });
         expect(中, `${g.名} 本位=${本位} 开=${开}`).toBe(想.数 > 0 && 想.币种 !== 本位 ? 1 : 0);
+      }
+    }
+  });
+
+  it("金额排序的 SQL 取法（展示币种SQL / 展示金额SQL，order-amount.ts 里）：每格取出的币种和金额 = 订单展示金额（开 / 关各一遍）", async () => {
+    for (const 开 of [true, false]) {
+      for (const g of 全格) {
+        const 行 = await prisma.$queryRawUnsafe<{ c: string; a: number }[]>(`SELECT ${展示币种SQL(开)} AS c, ${展示金额SQL(开)} AS a FROM "Project" p WHERE p.id = ?`, g.id);
+        const 想 = 期望(g, 开);
+        expect(行, `${g.名} 开=${开}`).toHaveLength(1);
+        expect({ 币种: 行[0].c, 数: Number(行[0].a) }, `${g.名} 开=${开}`).toEqual({ 币种: 想.币种, 数: 想.数 });
       }
     }
   });
