@@ -166,7 +166,7 @@ export async function 被遮沟通条件宽(我: string): Promise<Prisma.FollowU
     const 直 = new Set(实线下属(身.org, 我, 1));
     const 隔 = [...市场管理看的下级(身.org, 我)].filter((x) => !直.has(x));
     if (!隔.length) return null;
-    return { ownerId: { not: 我 }, projectNode: { is: { project: { is: { pooledAt: null, creatorId: { in: [...隔] }, ownerId: { notIn: [我, ...看得到的全部下级(身.org, 我)] }, ...没进组 } } } } };
+    return { ownerId: { not: 我 }, projectNode: { is: { project: { is: { pooledAt: null, OR: 隔.map((x) => ({ creatorId: x })), AND: [我, ...看得到的全部下级(身.org, 我)].map((x) => ({ ownerId: { not: x } })), ...没进组 } } } } };
   }
   const 项目条件: Prisma.ProjectWhereInput = 身.种 === "市场"
     ? { pooledAt: null, ownerId: { notIn: 身.圈 }, ...没进组 }
