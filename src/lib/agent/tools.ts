@@ -657,7 +657,7 @@ export const TOOLS: Tool[] = [
         const 笔 = [...组成.笔们].sort((a, b) => (金额 ? (b.金额 ?? 0) - (a.金额 ?? 0) : 0) || b.进订单日.localeCompare(a.进订单日));
         const 列 = 笔.slice(0, 组成上限);
         const 看 = 想看 ? await 看得到的客户(列.map((x) => x.customerId)) : null;
-        const 客户名们 = 想看 ? new Map((await prisma.customer.findMany({ where: { id: { in: [...new Set(列.map((x) => x.customerId))] } }, select: { id: true, ...显名列, pool: { select: { customerId: true } } } })).map((c) => [c.id, c])) : null;
+        const 客户名们 = 想看 ? new Map((await prisma.customer.findMany({ where: { id: { in: [...new Set(列.map((x) => x.customerId))] } }, select: { ...显名列, pool: { select: { customerId: true } } } })).map((c) => [c.id, c])) : null;
         const 人名们 = 想看 ? new Map((await prisma.user.findMany({ where: { id: { in: [...new Set(列.map((x) => x.ownerId))] } }, select: { id: true, name: true } })).map((u) => [u.id, u.name])) : null;
         组成列 = {
           口径: 签约口径说明(组成.金额口径 ?? "预计成交金额"),
