@@ -11,6 +11,7 @@
 #     就退回全套。全套交给 CI，CI 照旧一条不少地跑并加上 E2E 与密钥扫描。
 #   推 int/*（集成分支）也跑全套（12-05）；功能分支再按 hooks/select-map.txt 给权限、计费类路径加跑对应用例。
 #   想在功能分支上也跑全套：PREPUSH_FULL=1 git push …
+#   由 GitHub 跑全套的推送（push-ci.sh 推 int/* 班车，传 PREPUSH_GH_FULL_CI=1 且远端 ent、全是 refs/heads/int/*）：本机只跑类型检查 + 静态守门，打印「已跳过，GitHub 跑全套」（12-15）
 #   功能分支的相关用例超过 PREPUSH_RELATED_MAX（默认 150）个时不在本机跑单测，交 CI（11-17）
 #
 #   不管哪一档，功能分支都固定加跑一组不连库、扫全库的静态守门（STATIC_GUARDS，约 4 秒，11-17 复盘第 10 类）：
@@ -146,6 +147,17 @@ if [ -z "$FULL" ] && [ -n "$RECEIPT_SHAS" ]; then
     rm -f "$RC_CHANGED"
     echo "  ! 读不出基线，不认回执，走原逻辑"
   fi
+fi
+
+# 12-15：这次推送由 GitHub 跑全套（push-ci.sh 推 int/* 班车时传 PREPUSH_GH_FULL_CI=1）→ 本机只跑快检（tsc + 静态守门整档），
+# 不再跑本机全套 / 选测映射白等约 15 分钟。两样都对才跳：标记 PREPUSH_GH_FULL_CI=1，且被推的每个非删除引用都是 refs/heads/int/*，远端是 ent；
+# 缺一样照原逻辑。回执检查在 push-ci.sh（0.1，没有 mini 回执拒推）；密钥扫描在 CI。PREPUSH_FULL=1 时不跳。
+if [ -z "$FULL" ] && [ "${PREPUSH_GH_FULL_CI:-}" = 1 ] && [ "${1:-}" = ent ] && \
+   awk -v z="$ZERO" '$2 != z { n++; if ($3 !~ /^refs\/heads\/int\//) bad=1 } END { exit (n > 0 && !bad) ? 0 : 1 }' "$INFILE"; then
+  echo "▶ 预推送：已跳过，GitHub 跑全套（int/* 班车 + PREPUSH_GH_FULL_CI=1）；本机只跑快检"
+  fast_checks
+  echo "✅ 预推送快检通过（全套交 GitHub）"
+  exit 0
 fi
 
 ANY_REF=
