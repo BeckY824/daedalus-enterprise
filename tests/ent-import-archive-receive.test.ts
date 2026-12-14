@@ -3,7 +3,7 @@
  * 负责人落到「手动暂停 / 禁止 / 回收满 / 本人关了接收」的人名下的新增行（客户 / 线索 / 项目）整条不导；以前导过的（更新）不拦；
  * 试跑后才暂停的（导到一半）在写的那一刻再判，记进失败明细。休息日不算（运维动作）。时钟用全局注入的接收时钟，数据全是编的。
  */
-import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 
@@ -47,7 +47,9 @@ const 进入 = async (id: string, t: 态) => {
   invalidateSettingsCache();
 };
 
+afterEach(() => { vi.unstubAllEnvs(); });
 beforeEach(async () => {
+  vi.stubEnv("CRM_ENTERPRISE", "1");
   await resetDb();
   invalidateSettingsCache();
   await prisma.user.create({ data: { id: 我.id, email: "t@x", name: 我.name, title: "管理员", role: "ADMIN", password: "x" } });

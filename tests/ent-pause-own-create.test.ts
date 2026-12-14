@@ -105,10 +105,10 @@ describe.each(全部态)("自己新建被拦：%s", (t) => {
     await 离开(销售, t);
     expect(成了(await 以(销售, () => saveCustomer(客户入参(销售.id, "客户甲") as never)))).toBe(true);
   });
-  it("建档向导（新客户 + 项目，含首页 AI 卡）：指定自己 / 个人自持 / 暂不分配都拦、不多行", async () => {
+  it("建档向导（新客户 + 项目，含首页 AI 卡）：默认 / 暂不分配 / 个人自持都拦、不多行", async () => {
     await 进入(销售, t);
     const 前 = await 行数();
-    for (const 方式 of [0, 3, 4]) expect(拦了(await 以(销售, () => 建档向导(向导入参(销售.id, `向导${方式}`, 方式))), t), `方式 ${方式}`).toBe(true);
+    for (const 方式 of [undefined, 3, 4]) expect(拦了(await 以(销售, () => 建档向导(向导入参(销售.id, `向导${方式}`, 方式))), t), `方式 ${方式}`).toBe(true);
     expect(await 行数()).toEqual(前);
     await 离开(销售, t);
     expect(成了(await 以(销售, () => 建档向导(向导入参(销售.id, "向导恢复"))))).toBe(true);
