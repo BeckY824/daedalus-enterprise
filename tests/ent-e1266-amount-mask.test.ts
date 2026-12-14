@@ -7,18 +7,21 @@
 import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { 建组织, type 组织 } from "@/lib/enterprise/org-core";
-import { 项目金额遮, 金额遮角色 } from "@/lib/project/amount-mask";
+import { 项目金额遮, 金额遮角色, 遮金额的下级们 } from "@/lib/project/amount-mask";
 
-type 行 = { id: string; bizRole: string; managerId?: string | null };
+type 行 = { id: string; bizRole: string; managerId?: string | null; dottedManagerId?: string | null };
 const 组织of = (们: 行[]): 组织 => 建组织(
   们.map((m) => ({ id: m.id, role: "SALES", active: true })),
-  们.map((m) => ({ userId: m.id, deptId: null, bizRole: m.bizRole, line: null, managerId: m.managerId ?? null, dottedManagerId: null, noSettings: false })),
+  们.map((m) => ({ userId: m.id, deptId: null, bizRole: m.bizRole, line: null, managerId: m.managerId ?? null, dottedManagerId: m.dottedManagerId ?? null, noSettings: false })),
   [],
 );
 const org = 组织of([
   { id: "mm", bizRole: "marketing_mgr" },
   { id: "mm2", bizRole: "marketing_mgr" },
   { id: "sub", bizRole: "market", managerId: "mm" },
+  { id: "sub2", bizRole: "market", managerId: "sub" },
+  { id: "dot", bizRole: "market", dottedManagerId: "mm" },
+  { id: "dot2", bizRole: "market", managerId: "dot" },
   { id: "chan", bizRole: "channel_ops" },
   { id: "sale", bizRole: "sales" },
   { id: "smgr", bizRole: "sales_mgr" },
@@ -48,6 +51,23 @@ describe("① 市场管理看直属下级建的项目", () => {
   it("自己是负责人 / 项目组员：照常", () => {
     expect(项目金额遮(现("mm"), org, 非公海("mm", "sub"))).toBe(false);
     expect(项目金额遮(现("mm"), org, 非公海("sale", "sub", ["mm"]))).toBe(false);
+  });
+});
+
+describe("①b 看的范围放大到逐级含虚线，遮金额跟着放大（E-1226 第二步，只多遮不多露）", () => {
+  it.each(["sub2", "dot", "dot2"])("%s（隔级 / 虚线 / 虚线的下属）建、别人负责：遮", (创) => {
+    expect(项目金额遮(现("mm"), org, 非公海("sale", 创))).toBe(true);
+  });
+  it.each(["sub2", "dot", "dot2"])("%s 建、自己负责 / 我负责 / 我是组员：照常", (创) => {
+    expect(项目金额遮(现("mm"), org, 非公海(创, 创))).toBe(false);
+    expect(项目金额遮(现("mm"), org, 非公海("mm", 创))).toBe(false);
+    expect(项目金额遮(现("mm"), org, 非公海("sale", 创, ["mm"]))).toBe(false);
+  });
+  it("遮金额的下级们 ⊇ 直属下级 + 隔级 + 虚线；不含别的市场管理的下级", () => {
+    const 名单 = 遮金额的下级们(org, "mm");
+    for (const x of ["sub", "sub2", "dot", "dot2"]) expect(名单.has(x), x).toBe(true);
+    expect(名单.has("mm")).toBe(false);
+    expect(遮金额的下级们(org, "mm2").size).toBe(0);
   });
 });
 

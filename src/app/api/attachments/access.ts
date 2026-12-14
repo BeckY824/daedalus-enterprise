@@ -62,7 +62,7 @@ export async function 认父记录(挂在: 归属, 要改: boolean | "删", 附�
   /** 挂的线索（挂的是联系人时 undefined）：没挂客户的线索按能不能改它判附件 */
   let 线索: string | undefined;
   if ("followUpId" in 挂在) return 认沟通(挂在.followUpId, 要改, 附件);
-  if ("projectId" in 挂在) return 认项目(挂在.projectId, !!要改);
+  if ("projectId" in 挂在) return 认项目(挂在.projectId, !!要改, true);
   // 企业版只用项目：商机表由启动清理（lib/enterprise/legacy-cleanup.ts）清空、写入口全挡，挂商机的一律当不在，不再查库
   if ("opportunityId" in 挂在) return { 错: "这个商机已经不在了，刷新看看", 状态: 404 };
   if ("leadId" in 挂在) {
@@ -121,10 +121,11 @@ async function 没挂客户的线索挡(我: { id: string; role?: string | null 
 }
 
 /** 项目附件的权限：带限定的 prisma 取项目（看不到的项目当不在），再按 露客户 / 能管项目 挡 */
-async function 认项目(projectId: string, 要改: boolean): Promise<{ 叫法: string } | { 错: string; 状态: number }> {
+async function 认项目(projectId: string, 要改: boolean, 查被遮 = false): Promise<{ 叫法: string } | { 错: string; 状态: number }> {
   const 底 = await 认项目看(projectId);
   if ("错" in 底) return 底;
   const { 我, p } = 底;
+  if (查被遮 && (await 项目附件被遮(我, p.id))) return 被遮话;
   if (要改 && !能管项目(我, p, await 权限组织())) return { 错: p.pooledAt ? "这个项目在公海里，先领取再改" : 企业版() ? "只有项目负责人能改" : "只有项目负责人、老板或主管能改", 状态: 403 };
   return { 叫法: `项目「${p.name}」` };
 }
@@ -140,6 +141,13 @@ async function 认项目看(projectId: string, 可见: (ids: string[]) => Promis
   if (!露客户(我, p, await 可见([p.customerId]))) return { 错: "这个项目在公海里，先领取再看附件", 状态: 403 };
   if (await 别线只读(p.customerId, 我)) return { 错: 别线话, 状态: 404 };
   return { 我, p };
+}
+
+const 被遮话 = { 错: "这个项目已经不在了，刷新看看", 状态: 404 };
+/** 和项目详情同一判定（被遮项目们：进不了详情的、隔级建的只看项目本身的，E-1292 / E-1293）：项目附件（合同、方案、验收报告等）不给取。
+ * 只放在「按 projectId 取附件」和「项目附件入口」两处；沟通附件也走 认项目看，不能放在里面（误伤自己记的沟通截图，E-585） */
+async function 项目附件被遮(我: { id: string; role?: string | null }, projectId: string): Promise<boolean> {
+  return (await 被遮项目们(我, [projectId])).has(projectId);
 }
 
 /** E-745：有市场角色的人对自己（市场管理含直属下级）创建的客户，只读看非导入沟通的附件（包含挂在看不到的项目上的） */
@@ -284,7 +292,7 @@ export async function 项目附件入口(projectId: string): Promise<{ 合同: n
   if (!企业版()) return null;
   // 看、改一起问：「看」那半只走一遍（同 认父记录({ projectId }, false / true)：改 = 看得到且 能管项目）
   const 底 = await 认项目看(projectId, 页面看得到的客户);
-  if ("错" in 底) return null;
+  if ("错" in 底 || (await 项目附件被遮(底.我, projectId))) return null;
   const [个数, org] = await Promise.all([项目分类附件数(defaultClient, projectId), 权限组织()]);
   return { ...个数, 只读: !能管项目(底.我, 底.p, org) };
 }

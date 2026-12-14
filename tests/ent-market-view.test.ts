@@ -1,7 +1,7 @@
 /**
  * 市场角色的项目页（11-04 V3.5.1 P-界面-05 / 08、P-看-05 / 06、P-线索-02），纯函数，规矩在 lib/enterprise/market-view.ts：
  *   - 视角：只认市场成员（含渠运）/ 市场管理；兼着总管理 / 销售 / 销管的、设了「只看某人」的不算（照旧）
- *   - 圈：市场成员 = 自己；市场管理 = 自己 + 实线下属（逐级、业务线对得上）
+ *   - 圈：市场成员 = 自己；市场管理 = 自己 + 全部下级（实线逐级业务线对得上 + 经虚线不按线滤，E-1226 第二步）
  *   - 项目条件：不在公海；负责的 ∪ 创建的且已分出去 ∪ 我是已加入组员；创建人筛选只认圈里的人
  *   - 只看进度：负责人不在圈里、我不是组员、不是等我拍板的市场复核
  *   - 挡详情：不是市场视角不管；进了公海的不挡（公海那条照旧）
@@ -14,7 +14,7 @@ const 人 = (userId: string, 角色们: string[], o: Partial<组织成员> = {})
   userId,
   { userId, deptId: null, bizRole: (角色们[0] ?? null) as 组织成员["bizRole"], 角色们: 角色们 as 组织成员["角色们"], line: null, managerId: null, dottedManagerId: null, 不管设置: false, ...o },
 ];
-// 市管 m 下面：市场成员 a（实线）→ a 下面 a2（逐级）；b 是虚线、不算；s 是销售
+// 市管 m 下面：市场成员 a（实线）→ a 下面 a2（逐级）；b 是虚线下属（E-1226 第二步起也在圈里）；s 是销售
 const org: 组织 = {
   成员: new Map([
     人("m", ["marketing_mgr"]),
@@ -75,9 +75,9 @@ describe("市场视角", () => {
     ]).toEqual([true, false, false, false, false, false]);
   });
 
-  it("圈：市场成员只有自己；市场管理 = 自己 + 实线下属逐级（虚线不算）", () => {
+  it("圈：市场成员只有自己；市场管理 = 自己 + 全部下级（实线逐级 + 虚线下属，虚线算）", () => {
     expect(市场圈(org, "a", "市场成员")).toEqual(["a"]);
-    expect(new Set(市场圈(org, "m", "市场管理"))).toEqual(new Set(["m", "a", "a2", "s"]));
+    expect(new Set(市场圈(org, "m", "市场管理"))).toEqual(new Set(["m", "a", "a2", "b", "s"]));
   });
 
   it("业务线：实线下属业务线对不上的不进圈", () => {
@@ -121,8 +121,9 @@ describe("只看进度 / 挡详情", () => {
     expect(市场挡详情(org, "a", 市场成员集, { ownerId: "a", pooledAt: null })).toBe(false);
     expect(市场挡详情(org, "a", 市场成员集, { ownerId: "s", pooledAt: new Date() })).toBe(false);
     expect(市场挡详情(org, "m", 市场成员集, { ownerId: "a2", pooledAt: null })).toBe(false);
-    expect(市场挡详情(org, "m", 市场成员集, { ownerId: "b", pooledAt: null })).toBe(true);
-    expect(市场挡详情(org, "m", 市场成员集, { ownerId: "b", pooledAt: null }, true)).toBe(false);
+    expect(市场挡详情(org, "m", 市场成员集, { ownerId: "b", pooledAt: null })).toBe(false); // 虚线下属在圈里（E-1226 第二步）
+    expect(市场挡详情(org, "m", 市场成员集, { ownerId: "ops", pooledAt: null })).toBe(true);
+    expect(市场挡详情(org, "m", 市场成员集, { ownerId: "ops", pooledAt: null }, true)).toBe(false);
     expect(市场挡详情(org, "s", 市场成员集, { ownerId: "d", pooledAt: null })).toBe(false);
     expect(市场挡详情(null, "a", 市场成员集, { ownerId: "s", pooledAt: null })).toBe(false);
   });
