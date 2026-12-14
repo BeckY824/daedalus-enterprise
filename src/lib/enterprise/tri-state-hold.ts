@@ -63,8 +63,8 @@ export function 继续持有身份(me: 谁, c: 三态客户, r: 在计时, org: 
   const 待回收轮 = 是待回收轮(r);
   const 是上级 = !本人 && 能代选三态(me, c, org);
   const 是总管理 = !本人 && 待回收轮 && 能总管理继续持有三态(me, c, org);
-  // 身份取并集：又是直属上级、又是这条线的总管理 / 系统管理员的，上级还没到代选日（待回收节点 − 沉睡节点 < 30 天的设置）时按总管理算（M-公海-17）；
-  // 上级能代选时照旧按上级。沉睡轮总管理本来就不能持，不变
+  // 身份取并集：又是直属上级、又是这条线的总管理 / 系统管理员的，上级窗口没开（不是即将回收第一天，也不是本轮首次提醒当天，见 能代选了）时按总管理算（M-公海-17）；
+  // 上级窗口开着照旧按上级。沉睡轮总管理本来就不能持，不变
   const 上级 = 是上级 && (能代选了(r, c, 今天) || !是总管理);
   const 总管理 = 是总管理 && !上级;
   if (!本人 && !上级 && !总管理) return { 错: 待回收轮 ? "只有负责人本人、直属上级、这条线的总管理或系统管理员能继续持有" : "只有负责人本人或直属上级能继续持有" };
@@ -147,7 +147,7 @@ export async function 继续持有(me: 我, customerId: string, 理由?: string 
       await 清历史隐藏标记(tx, customerId); // 同普通记沟通：历史导入项目默认隐藏，有新沟通就放出来
     }
     const 留 = await tx.entCustomerStateLog.create({
-      data: { customerId, fromState: 轮, toState: 轮, userId: me.id, via: 总管理 ? 留痕方式.总管理代选 : 上级 ? 留痕方式.上级代选 : 留痕方式.本人, reason: 代选 ? `由 ${me.name} 代选：${说}` : 说, holdDays: 上级 ? null : 天数, at: 现在 },
+      data: { customerId, fromState: 轮, toState: 轮, userId: me.id, via: 总管理 ? 留痕方式.总管理代选 : 上级 ? 留痕方式.上级代选 : 留痕方式.本人, reason: 上级 ? `上级 ${me.name} 记了一条有效沟通，计时从今天重新算` : 代选 ? `由 ${me.name} 代选：${说}` : 说, holdDays: 上级 ? null : 天数, at: 现在 },
       select: { id: true },
     });
     // 按写进去的这一行重算，钟（状态、进入日、额度缓存）跟着挪
@@ -165,7 +165,7 @@ export async function 继续持有(me: 我, customerId: string, 理由?: string 
   if (结果.上级) await recordAudit({ user: me, action: "create", entity: "FollowUp", entityId: 结果.沟通Id, summary: `上级代选「我还在跟」，代负责人记了一条有效沟通`, detail: { customerId, 留痕Id: 结果.留痕Id } });
   if (结果.代选) {
     await notify([结果.负责人], {
-      kind: "三态", title: `「${结果.名}」由 ${me.name} 代选了继续持有`, body: 结果.上级 ? `${结果.说}（已代你记一条有效沟通，计时从今天重新算）` : `${结果.说}（钟没拨零，提醒推后 ${规则.三态.继续持有.每次天数} 天）`,
+      kind: "三态", title: 结果.上级 ? `「${结果.名}」上级 ${me.name} 记了一条有效沟通，计时从今天重新算` : `「${结果.名}」由 ${me.name} 代选了继续持有`, body: 结果.上级 ? "沟通已记在这位客户的跟进里" : `${结果.说}（钟没拨零，提醒推后 ${规则.三态.继续持有.每次天数} 天）`,
       link: `/customers/${customerId}`, key: `tri-proxy:${结果.留痕Id}`,
     });
   }

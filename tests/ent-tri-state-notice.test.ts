@@ -169,3 +169,23 @@ describe("第 2 次被收回", () => {
     expect(甲的.map((x) => x.title)).toEqual(["下属的客户「客户甲」第 2 次被自动收回，已回客户公海"]);
   });
 });
+
+describe("直属上级能代选的那天（E-726 审后）：汇总里写明要填一条有效沟通", () => {
+  const 代选句 = "今天可以代选「我还在跟」（「客户甲」），要填一条有效沟通";
+  it("第 180 天（即将回收第一天）只给真能代选的直属上级加这句；本人、总管理、之后的提醒日都不加", async () => {
+    await 过(180);
+    expect((await 三态通知(人.甲)).at(-1)!.body).toContain(代选句);
+    expect((await 三态通知(人.乙)).at(-1)!.body).not.toContain("代选");
+    expect((await 三态通知(人.总内)).at(-1)!.body).not.toContain("代选");
+    await 过(190);
+    expect((await 三态通知(人.甲)).at(-1)!.body).not.toContain("代选"); // 第 2 次提醒，窗口已过
+  });
+
+  it("没有直属上级、提醒兜底给总管理的：不写（总管理不能代选，只能写理由继续持有）", async () => {
+    await prisma.entMember.update({ where: { userId: 人.乙 }, data: { managerId: null } });
+    await 过(180);
+    const 总 = await 三态通知(人.总内);
+    expect(总.length).toBeGreaterThan(0);
+    expect(总.at(-1)!.body).not.toContain("代选");
+  });
+});

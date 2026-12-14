@@ -21,6 +21,7 @@ import { 读组织 } from "@/lib/enterprise/org";
 import { 默认组织规则, 默认三态规则, type 组织规则, type 三态规则 } from "@/lib/project/org-rules";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 加天 } from "@/lib/enterprise/tri-state";
+import { 开驻场暂缓 } from "@/lib/enterprise/tri-state-onsite";
 
 const 起 = "2026-11-01";
 const 第 = (n: number) => new Date(`${加天(起, n)}T10:00:00+08:00`);
@@ -108,7 +109,7 @@ describe("继续持有", () => {
     expect((await 痕())[0]).toMatchObject({ via: "本人", reason: "下月签约" });
   });
 
-  it("直属上级代选（E-726）：只在即将回收第一天（第 180 天）；必须同时填有效沟通记录；记了沟通钟归零、留痕「由 甲 代选」、通知原负责人；隔级、别人不行", async () => {
+  it("直属上级代选（E-726）：只在即将回收第一天（第 180 天）；必须同时填有效沟通记录；记了沟通钟归零、留痕「上级 甲 记了一条有效沟通」、通知原负责人；隔级、别人不行", async () => {
     const 沟通话 = "电话里确认了客户下月的采购计划";
     // 沉睡期（含原来第 120 天）、即将回收第 2 天都不给代选
     expect(await 继续持有(人.甲, 客户, null, 第(120), 沟通话)).toMatchObject({ ok: false, error: "直属上级只在即将回收第一天（第 180 天）能代选「我还在跟」" });
@@ -127,11 +128,13 @@ describe("继续持有", () => {
     const 记 = await prisma.followUp.findMany({ where: { customerId: 客户 } });
     expect(记).toHaveLength(1);
     expect(记[0]).toMatchObject({ content: 沟通话, ownerId: 人.甲.id, type: "OTHER" });
-    expect(await 痕()).toEqual([{ via: "上级代选", reason: "由 甲 代选：我还在跟（已记一条有效沟通）", holdDays: null, userId: 人.甲.id }]);
+    expect(await 痕()).toEqual([{ via: "上级代选", reason: "上级 甲 记了一条有效沟通，计时从今天重新算", holdDays: null, userId: 人.甲.id }]);
     expect((await 读一位三态(客户, 第(180)))!.状态).toBe("活跃");
     const 通知 = await prisma.entNotice.findMany({ where: { userId: 人.乙.id } });
     expect(通知).toHaveLength(1);
-    expect(通知[0].title).toContain("由 甲 代选");
+    expect(通知[0].title).toBe("「客户甲」上级 甲 记了一条有效沟通，计时从今天重新算");
+    expect(JSON.stringify(通知)).not.toContain("代你记");
+    expect(JSON.stringify(await 痕())).not.toContain("代你记");
   });
 
   it("直属上级代选：沟通记录是占位词 / 无效时不让提交，用完全一样的内容本人也不会因此归零", async () => {
@@ -218,5 +221,55 @@ describe("被挡裁决", () => {
     expect((await 痕())[0]).toMatchObject({ via: "总管理裁决", reason: "让同事结束项目（1 位同事）" });
     // 被挡时暂缓回收没用满 2 次，继续持有不给（T11）
     expect(await 继续持有(人.乙, 客户, "还在跟", 第(210))).toMatchObject({ ok: false, error: "暂缓待收的客户先由条线总管理裁决暂缓回收（最多 2 次），用满以后才能继续持有" });
+  });
+});
+
+describe("直属上级代选的边界（E-726 审后）", () => {
+  const 沟通话 = "电话里确认了客户下月的采购计划";
+  const 在公海数 = () => prisma.customerPool.count({ where: { customerId: 客户 } });
+  const 沟通数 = () => prisma.followUp.count({ where: { customerId: 客户 } });
+  const 重扫 = async (n: number) => {
+    invalidateSettingsCache();
+    await prisma.setting.deleteMany({ where: { key: { contains: "三态扫过" } } });
+    return 三态夜扫(第(n));
+  };
+
+  it("成交客户按自己的节点：第 180 天不开放，第 455 天（活跃段 365 + 90）那天开放", async () => {
+    const 项目 = await prisma.project.create({ data: { name: "订单项目", customerId: 客户, ownerId: 人.乙.id, creatorId: 人.乙.id, phase: "订单", node: "明确需求", result: "成交", createdAt: 第(-31), updatedAt: 第(-31) } });
+    await prisma.projectNodeLog.create({ data: { projectId: 项目.id, userId: 人.乙.id, at: 第(0), fromPhase: "订单", fromNode: "明确需求", toPhase: "订单", toNode: "明确需求", toResult: "成交", kind: "node" } });
+    await 重扫(1);
+    // 普通客户的第 180 天，成交客户还活跃：不能代选
+    expect(await 继续持有(人.甲, 客户, null, 第(180), 沟通话)).toMatchObject({ ok: false });
+    expect(await 沟通数()).toBe(0);
+    await 重扫(455);
+    expect((await 读一位三态(客户, 第(455)))!.状态).toBe("待回收");
+    expect(await 继续持有(人.甲, 客户, null, 第(456), 沟通话)).toMatchObject({ ok: false, error: expect.stringContaining("第 455 天") });
+    expect(await 继续持有(人.甲, 客户, null, 第(455), 沟通话)).toMatchObject({ ok: true });
+    expect(await 沟通数()).toBe(1);
+  });
+
+  it("驻场暂缓中不能代选（不计时）", async () => {
+    expect(await 开驻场暂缓(人.系, 人.乙.id, 加天(起, 175), 第(175))).toMatchObject({ ok: true });
+    expect(await 继续持有(人.甲, 客户, null, 第(180), 沟通话)).toMatchObject({ ok: false });
+    expect(await 沟通数()).toBe(0);
+    expect(await 痕()).toEqual([]);
+  });
+
+  it("已进公海的客户不能代选", async () => {
+    await 重扫(180);
+    await prisma.entCustomerClock.update({ where: { customerId: 客户 }, data: { noticeCount: 3, lastNoticeDay: 加天(起, 200) } });
+    await 重扫(210);
+    expect(await 在公海数()).toBe(1);
+    expect(await 继续持有(人.甲, 客户, null, 第(210), 沟通话)).toMatchObject({ ok: false });
+    expect(await 沟通数()).toBe(0);
+  });
+
+  it("两个人同时点：只成一次（只记一条沟通、只留一行痕、只通知一次）", async () => {
+    await 三态夜扫(第(180));
+    const 结果们 = await Promise.all([继续持有(人.甲, 客户, null, 第(180), 沟通话), 继续持有(人.甲, 客户, null, 第(180), "又电话确认了合同的付款方式"), 继续持有(人.总内, 客户, "同事项目下月结束", 第(180))]);
+    expect(结果们.filter((x) => x.ok)).toHaveLength(1);
+    expect(await 痕()).toHaveLength(1);
+    expect(await 沟通数()).toBeLessThanOrEqual(1);
+    expect(await prisma.entNotice.count({ where: { userId: 人.乙.id } })).toBe(1);
   });
 });
