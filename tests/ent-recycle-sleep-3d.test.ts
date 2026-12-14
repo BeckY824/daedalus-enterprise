@@ -10,6 +10,7 @@ vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {}
 vi.mock("@/lib/sync/client", () => ({ 读团队: () => null }));
 vi.mock("@/lib/llm", () => ({ llmEnabled: async () => false }));
 
+import fs from "node:fs";
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
@@ -261,5 +262,15 @@ describe("性能与截断", () => {
     expect(全.匹配).toHaveLength(5);
     const 少 = await 以谁的身份(人们.乙.id, () => 回收匹配们({ salesOwnerId: 人们.乙.id }, 3, 今天, 2, 1));
     expect(少.截断).toBe(true);
+  });
+
+  it("沉睡比一批多时，剩 1 天的「即将回收」不会被挤掉、排第一；首页 AI 同首页卡分 10 批", async () => {
+    for (let i = 0; i < 5; i++) await 睡(`挤${i}`, 人们.乙.id, 3);
+    await 待("最急", 人们.乙.id, 1);
+    const r = await 以谁的身份(人们.乙.id, () => 回收匹配们({ salesOwnerId: 人们.乙.id }, 3, 今天, 2, 10));
+    expect(r.截断).toBe(false);
+    expect(r.匹配).toHaveLength(6);
+    expect(r.匹配[0]).toMatchObject({ id: 客户id.最急, 剩余天数: 1 });
+    expect(fs.readFileSync("src/lib/agent/tools.ts", "utf8")).toContain("回收匹配们(数where, 回收天内, undefined, undefined, 10)");
   });
 });

@@ -218,7 +218,7 @@ describe("补审11：截断说明、公海页、无效客户、null 条件", () 
     expect(键.indexOf("回收口径")).toBeLessThan(键.indexOf("customers"));
     expect(String(data.回收已截断)).toContain("至少");
     expect(String(data.回收已截断)).toContain("不一定");
-    expect(话).toContain("只核了到期靠前的 2 位");
+    expect(话).toContain("只核了一部分");
     // 没截断：不出现这一栏
     const 另: Record<string, unknown> = { customers: [] };
     await 回收收尾(另, [], true, 够, null, 今天);
