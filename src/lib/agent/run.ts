@@ -18,11 +18,11 @@ import { chatMessagesJSON, chatTextStream, buildSystemPrompt, chatTools, type To
 import { TOOLS as 全部工具, TOOL_MAP as 全部工具表, proposalVocab, query_records说明, query_records参数, 工具结果字数上限, type ToolContext } from "./tools";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 新功能开着 } from "@/lib/capability";
-import { 项目写工具名 } from "./project-tools";
+import { 项目写工具名, 原因名列多少 } from "./project-tools";
 import { 验证步们, 每步能判, 联系人可改 } from "./project-proposals";
 import { 卡点类型们, 影响等级们 } from "../project/blocker-rules";
 import { 能写卡点, 启用原因名们 } from "../project/blocker";
-import { 原因名列多少 } from "./project-tools";
+import { 取没登记数, 没登记尾句 } from "./records-reply";
 
 /**
  * 企业版只用项目时没有的老表工具：线索、商机、订单都是项目的阶段了，问它们走 list_projects。
@@ -566,7 +566,7 @@ ${范围注 ? `- 这位用户只能看到他负责范围内的人的数据，所
   /** find_person 搜空时它写好的那段话（查过哪些、下一步怎么确认）。全搜空时用它替掉通用那句（批次 20a） */
   const 空查询话们: string[] = [];
   /** 工具结果里带的「已排除历史导入 N 个项目」（E-822）：0 条时固定提示不能把它吞掉，接在后面 */
-  const 排除历史话们: string[] = [];
+  const 排除历史话们: string[] = []; let 没登记数: number | undefined; // 没登记数：最近一次查询带的「没登记签订日期 N 笔」，服务端数好只搬不算
   /** 空手作答只顶一次，免得来回拉锯 */
   let 顶过 = false;
   /** 这一轮调过哪些「工具 + 参数」，值是当时的结果摘要。用来拦原地打转 */
@@ -590,7 +590,7 @@ ${范围注 ? `- 这位用户只能看到他负责范围内的人的数据，所
       查过的工具 += 1;
       if (!tool.name.startsWith("propose_")) {
         const n = 查询命中数(tool.name, result.data);
-        if (n !== undefined) 查询命中们.push(n);
+        if (n !== undefined) 查询命中们.push(n); 没登记数 = 取没登记数(result.data) ?? 没登记数;
         const 话 = n === 0 && tool.name === "find_person" ? (result.data as { 结论?: unknown }).结论 : undefined;
         if (typeof 话 === "string" && !空查询话们.includes(话)) 空查询话们.push(话);
         const 排 = (result.data as { 已排除历史导入?: unknown } | null | undefined)?.已排除历史导入;
@@ -872,7 +872,7 @@ ${范围注 ? `- 这位用户只能看到他负责范围内的人的数据，所
   const 推回答 = (value: string) => { if (!只有空查询()) ev.onToken?.(value); };
   // 空查询时先缓冲，不能把“不是权限问题、客户不存在”等无依据断言流到用户面前。
   let text = await 组织回答(finalPrompt, 零工具 || 只有空查询());
-  const 空查询话 = () => (空查询话们.length ? 空查询话们.join("\n\n") : 可见范围未找到) + (排除历史话们.length ? `\n\n${排除历史话们.join("；")}。` : "");
+  const 空查询话 = () => (空查询话们.length ? 空查询话们.join("\n\n") : 可见范围未找到) + 没登记尾句(没登记数) + (排除历史话们.length ? `\n\n${排除历史话们.join("；")}。` : "");
   if (只有空查询() && !有DSML(text) && !不是答案(text, 工具名单)) {
     ev.onToken?.(空查询话());
     // 收窄中的教练：末尾由代码补「仅限你负责范围内」，不只靠提示词（E-1220 三）

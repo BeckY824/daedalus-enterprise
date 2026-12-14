@@ -66,6 +66,14 @@ export async function 数没登记签订日期(规格: 查询规格, 编: (其�
   };
 }
 
+/** 工具结果里「按其余条件没登记签订日期」的笔数；没有这一项返回 undefined */
+export function 取没登记数(data: unknown): number | undefined {
+  const n = data && typeof data === "object" ? (data as Record<string, unknown>).按其余条件订单备注没登记签订日期的笔数 : undefined;
+  return typeof n === "number" ? n : undefined;
+}
+/** 全空时接在写死那句后面的写死补句；没有数或为 0 返回空串（原话不变） */
+export const 没登记尾句 = (n: number | undefined) => (n && n > 0 ? `另外按其余条件有 ${n} 笔订单没登记签订日期，按签订日期筛不到，不等于没签。` : "");
+
 // ---- 订单金额合计（从 tools.ts 搬来，行数基线）----
 export const 合计说明全量 = "服务端按全部符合条件的订单算的（订单阶段、不含异常状态、不含无合同的历史成交，按币种分开）；汇总订单金额请直接用它，别用列出的行自己加";
 export const 合计说明按列出 = "按上面列出的这批订单算的（不含异常状态、不含无合同的历史成交，按币种分开）；汇总订单金额请直接用它";
