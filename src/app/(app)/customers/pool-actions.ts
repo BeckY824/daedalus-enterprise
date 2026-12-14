@@ -1277,7 +1277,7 @@ async function 领旧的这条(
   // 1215A-07：这条按查重领取的口径记「自动分配」（F-016，不改）；前面刚随客户写成「公海捞取」的，这一次覆盖也记一条历史，不留没说明的改动
   const 现方式 = (await tx.project.findUnique({ where: { id }, select: { assignMode: true } }))?.assignMode ?? null;
   await tx.project.update({ where: { id }, data: { assignMode: a.way } });
-  if (企业版() && 现方式 !== a.way) await 记分配方式历史(tx, { id: a.me }, { entity: "Project", id }, 现方式, a.way, "领取");
+  if (现方式 !== a.way) await 记分配方式历史(tx, { id: a.me }, { entity: "Project", id }, 现方式, a.way, "领取");
   await 项目变了(tx, [a.cid]); // 1213A-B4：客户分配方式跟项目走
   // 公海 = 从线索公海里带出来的那条：不计本月已分
   return { id, 公海: !!a.目标 };
