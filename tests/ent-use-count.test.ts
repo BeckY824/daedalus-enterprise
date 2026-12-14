@@ -52,6 +52,16 @@ describe("记使用：累加、两天、登记", () => {
     expect(await 行们()).toEqual([{ userId: "u1", feature: "settings-nav", day: 基准日, n: 30 }]);
   });
 
+  it("写一次的耗时：200 次顺序累加，平均每次远小于 100 毫秒（实测值打在日志里）", async () => {
+    const 现在 = 北京时刻(`${基准日} 10:00`);
+    const t0 = performance.now();
+    for (let i = 0; i < 200; i++) await 记使用("u1", "settings-nav", 现在);
+    const 均 = (performance.now() - t0) / 200;
+    console.log(`[使用计数] 写一次平均 ${均.toFixed(2)} ms（200 次顺序，本机测试库）`);
+    expect(均).toBeLessThan(100);
+    expect((await 行们())[0].n).toBe(200);
+  });
+
   it("不同人、不同功能各一行，互不串", async () => {
     const 现在 = 北京时刻(`${基准日} 10:00`);
     await 记使用("u1", "settings-nav", 现在);
@@ -213,7 +223,7 @@ describe("守卫：登记表和调用处一一对应", () => {
   const 调用: Record<string, string[]> = {};
   for (const p of 文件们) {
     const s = readFileSync(p, "utf8");
-    for (const m of s.matchAll(/(?:记一次使用|记当前人使用)\(\s*(?:[^"')]*\?\s*)?"([a-z0-9-]+)"(?:\s*:\s*"([a-z0-9-]+)")?/g)) for (const k of [m[1], m[2]]) if (k) (调用[k] ??= []).push(p);
+    for (const m of s.matchAll(/(?:记一次使用|记当前人使用)\(([^)]*)\)/g)) for (const k of m[1].matchAll(/"([a-z0-9-]+)"/g)) (调用[k[1]] ??= []).push(p);
     for (const m of s.matchAll(/UseCountDetails\s+功能="([a-z0-9-]+)"/g)) (调用[m[1]] ??= []).push(p);
     for (const m of s.matchAll(/UseCountMount\s+功能="([a-z0-9-]+)"/g)) (调用[m[1]] ??= []).push(p);
   }
