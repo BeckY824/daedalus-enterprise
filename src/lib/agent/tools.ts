@@ -1338,10 +1338,12 @@ export const TOOLS: Tool[] = [
       const 仅创 = 企业版() && (规格.表 === "项目" || 创建人钱表.has(规格.表) || (规格.关联 && 关联们[规格.关联.路径].到 === "项目"))
         ? await 仅创建人ids({ id: ctx.userId })
         : new Set<string>();
+      // 用到钱列就把这批项目排除；主查询和「没登记签订日期」另数共用这一份
+      let 钱排除: Record<string, unknown> | null = null;
       if (仅创.size && 规格.表 === "项目") {
         const 用到钱列 = [...规格.条件.map((c) => c.字段), ...(规格.排序 ? [规格.排序.字段] : []), ...(规格.分组 ? [规格.分组] : [])]
           .some((f) => 创建人钱列.has(认字段("项目", f, ctx.b).列));
-        if (用到钱列) where = { AND: [where, { NOT: 仅创建人条件({ id: ctx.userId }, 仅创) }] };
+        if (用到钱列) { 钱排除 = { NOT: 仅创建人条件({ id: ctx.userId }, 仅创) }; where = { AND: [where, 钱排除] }; }
       }
       if (仅创.size && 规格.关联 && 关联们[规格.关联.路径].到 === "项目" && 规格.关联.条件.some((c) => 创建人钱列.has(认字段("项目", c.字段, ctx.b).列)))
         return { summary: "字段对你不可见", data: { error: "只因你是创建人才看得到的项目，钱和合同状态不给，不能按它们筛选。换别的字段查。" } };
@@ -1396,7 +1398,7 @@ export const TOOLS: Tool[] = [
       const 数的where = 仅数别线 ? { AND: [数的where0, 规格.表 === "项目" ? { customer: { is: 仅数别线 } } : 仅数别线] } : 数的where0;
       const 总数 = await 表.count({ where: 数的where });
       // 按备注签订日期筛项目：另数按其余条件没登记签订日期的订单（同主查询的页面范围、别线公海）
-      const 没登记 = await 数没登记签订日期(规格, async (r) => ({ AND: [编译(await 状态条件换值(r), ctx.b, 映射).where, ...(页面条件 ? [{ customer: { is: 页面条件 } }] : []), ...(仅数别线 ? [{ customer: { is: 仅数别线 } }] : [])] }));
+      const 没登记 = await 数没登记签订日期(规格, async (r) => ({ AND: [编译(await 状态条件换值(r), ctx.b, 映射).where, ...(页面条件 ? [{ customer: { is: 页面条件 } }] : []), ...(仅数别线 ? [{ customer: { is: 仅数别线 } }] : []), ...(钱排除 ? [钱排除] : [])] }));
       const 无效沟通数 = 数有效 ? await 表.count({ where: { AND: [where, 只算无效] } }) : 0;
       /*
         联系人页还列着「未归属」的人（从客户上移出的，UnassignedContact，0.46.14），这张表里没有他们。

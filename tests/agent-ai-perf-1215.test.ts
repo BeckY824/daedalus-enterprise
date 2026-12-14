@@ -359,6 +359,38 @@ describe("返工 3：按备注签订日期查项目，另数没登记的订单",
   });
 });
 
+describe("没登记笔数也守「看不到金额的项目不许拿金额筛」", () => {
+  const 备注 = (某天: string) => ({ 字段: "备注", 运算: "包含", 值: `签订日期：${某天}` });
+  const 取 = async (条件: Record<string, unknown>[], me: 人) => (await 跑("query_records", { 表: "项目", 条件, 只计数: true }, me)).data as Record<string, unknown>;
+  async function 造() {
+    // 市场管理看得到公海项目但金额遮住；自己负责的看得到钱
+    const 海 = await 建单({ 名: "公海那笔", 客户: 客户乙, 负责: 乙.id, 钱: 5000, 进订单天前: 3, 备注: "只写了备注" });
+    await prisma.project.update({ where: { id: 海.id }, data: { pooledAt: new Date(0), poolPrevOwnerId: 乙.id } as never });
+    await 建单({ 名: "自己的那笔", 客户: 客户乙, 负责: 市场.id, 钱: 6000, 进订单天前: 3, 备注: "只写了备注" });
+  }
+  it("市场管理带金额条件：没登记笔数不含公海那笔（大于 4999 / 大于 5001 两问）；不带金额条件时照旧都数", async () => {
+    await 造();
+    const 某天 = dayjs().subtract(30, "day").format("YYYY-MM-DD");
+    for (const 线 of [4999, 5001]) {
+      const d = await 取([{ 字段: "合同金额", 运算: "大于", 值: 线 }, 备注(某天)], 市场);
+      expect(d.按其余条件订单备注没登记签订日期的笔数, `大于 ${线}`).toBe(1);
+    }
+    const 无金额 = await 取([备注(某天)], 市场);
+    expect(无金额.按其余条件订单备注没登记签订日期的笔数).toBe(2);
+  });
+  it("备注条件只写年份也报没登记笔数", async () => {
+    await 造();
+    const d = await 取([{ 字段: "备注", 运算: "包含", 值: String(dayjs().year()) }], 总管理);
+    expect(d.按其余条件订单备注没登记签订日期的笔数).toBe(2);
+  });
+  it("看得到金额的人（总管理）带金额条件：公海那笔照旧数到", async () => {
+    await 造();
+    const 某天 = dayjs().subtract(30, "day").format("YYYY-MM-DD");
+    const d = await 取([{ 字段: "合同金额", 运算: "大于", 值: 4999 }, 备注(某天)], 总管理);
+    expect(d.按其余条件订单备注没登记签订日期的笔数).toBe(2);
+  });
+});
+
 describe("返工 4：口径大白话、两种币不混排、项目名打码与跨线只给名字", () => {
   it("口径说「不在这个数里」；结算开着写「历史成交・无合同」按 0 计", () => {
     for (const 口 of ["预计成交金额", "结算优先"] as const) {
