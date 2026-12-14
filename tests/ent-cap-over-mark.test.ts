@@ -14,6 +14,10 @@ import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 默认组织规则 } from "@/lib/project/org-rules";
 import { 名下超上限的人 } from "@/lib/enterprise/cap-over-mark";
+import { 自动分配不参与key } from "@/lib/enterprise/lead-assign";
+import { 规则 as 企业规则 } from "@/lib/enterprise/rules";
+import { 存回收上限, 记回收 } from "@/lib/enterprise/recycle-cap";
+import { 接收现在 } from "@/lib/enterprise/receive-clock";
 
 type 人 = { id: string; name: string; role: string };
 const 造人 = async (key: string, name: string, role: string, bizRole: string, line?: string): Promise<人> => {
@@ -99,5 +103,25 @@ describe("首页超持有上限小标记的数据", () => {
     忘掉企业版范围();
     expect((await 名下超上限的人(内总管)).map((x) => x.name)).toEqual(["内贸甲"]);
     expect((await 名下超上限的人(总管)).map((x) => x.name).sort()).toEqual(["内贸甲", "无线销售"]);
+  });
+});
+
+describe("1215A-06c：暂停 / 回收满的人名下超了照样进标记（标记不滤暂停，和 06 之前一样）", () => {
+  it("手动暂停的人超上限 = 仍在名单里", async () => {
+    await 规则(true, 1);
+    await setSetting(企业规则.线索分配.key, true);
+    await setSetting(自动分配不参与key, { [内甲.id]: "暂停" });
+    invalidateSettingsCache(); 忘掉企业版范围();
+    await 持有(内甲, 3);
+    expect((await 名下超上限的人(总管)).map((x) => [x.name, x.超])).toEqual([["内贸甲", 2]]);
+  });
+  it("回收满的人超上限 = 仍在名单里（按原来）", async () => {
+    await 规则(true, 1);
+    const 现在 = 接收现在();
+    await 存回收上限({ 超时: 1, 沉睡: null, 能自领公海: false }, new Date(现在.getTime() - 3600_000));
+    await 记回收(内乙.id, "超时", "对象-乙", new Date(现在.getTime() - 1800_000));
+    invalidateSettingsCache(); 忘掉企业版范围();
+    await 持有(内乙, 2);
+    expect((await 名下超上限的人(总管)).map((x) => x.name)).toEqual(["内贸乙"]);
   });
 });

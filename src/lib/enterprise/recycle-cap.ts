@@ -149,7 +149,7 @@ export async function 回收暂停问题(userId: string, 现在?: Date, 方式: 
     const u = await prisma.user.findUnique({ where: { id: userId }, select: { name: true } }).catch(() => null);
     return 暂停接收话(u?.name);
   }
-  // 1215A-06b：系统管理员手拨的暂停 / 禁止也拦（所有接收方式；规则「线索分配」关着不看）。指定问题自己有一句更具体的话，传 不看手拨
+  // 1215A-06b：系统管理员或市场管理手拨的「暂停」也拦（管全部接收的状态，禁止不拦）（所有接收方式；规则「线索分配」关着不看）。指定问题自己有一句更具体的话，传 不看手拨
   if (!不看手拨) {
     const { 手动暂停接收问题 } = await import("./receive-pause"); // 动态引：receive-pause 又引本文件，顶层互引会成环
     const 手拨 = await 手动暂停接收问题(userId);
@@ -165,10 +165,10 @@ export async function 回收暂停问题(userId: string, 现在?: Date, 方式: 
 export async function 公海自领问题(userId: string, 现在?: Date): Promise<string | null> {
   const 设 = await 读回收上限();
   if (!设.能自领公海 && (await 回收暂停了(userId, 现在 ?? new Date()))) return "你的回收次数已满，暂停接收，需直属上级确认恢复后才能自己去公海领取";
-  // 1215A-06b（E-1139 第 01 条）：系统管理员手拨的暂停 / 禁止，本人自领也拦（和首页开关一样宽）；放开项只管回收满那一半
+  // 1215A-06b（E-1139 第 01 条）：手拨的「暂停」，本人自领也拦（和首页开关一样宽）；放开项只管回收满那一半
   const { 手动暂停们 } = await import("./receive-pause");
   const 态 = (await 手动暂停们())[userId];
-  if (态) return `你被系统管理员设为「${态}」，暂不接收新的客户 / 项目，不能自己去公海领取；请找系统管理员在「设置 → 组织架构 → 线索分配」改回「允许」`;
+  if (态) return `你现在是「${态}」，暂不接收新的客户 / 项目，不能自己去公海领取；请找${态 === "暂停" ? "系统管理员或市场管理" : "系统管理员"}在「设置 → 组织架构 → 线索分配」改回「允许」`;
   return 本人自领问题(userId, 现在);
 }
 

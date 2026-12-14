@@ -92,3 +92,27 @@ export async function 改回异议人记已退回(
   }
   return 记了;
 }
+
+/**
+ * 1215A-06c：系统管理员手工退回时，接手人（异议人）正被手拨「暂停」也放行——退回是把原负责人还回去，不是新增（否则这条异议永远退不回，死锁）。
+ * 三条都满足才放行：操作人是系统管理员 + 这些对象每一个都有「待手工退回」异议 + 异议人 = 新负责人。只管手拨那一半，回收满 / 本人关了接收照旧。
+ */
+export async function 手工退回放行手拨(
+  db: 读, 操作人id: string, 新负责人: string, 对象: { customerIds?: readonly string[]; projectId?: string },
+): Promise<boolean> {
+  if (!企业版() || !操作人id || !新负责人) return false;
+  const 客户们 = [...new Set(对象.customerIds ?? [])];
+  if (!客户们.length && !对象.projectId) return false;
+  const org = await 读组织();
+  if (!org || !系统管理员们(org).includes(操作人id)) return false;
+  if (客户们.length) {
+    const 有 = new Set<string>();
+    for (const 行 of await 分段查(客户们, (段) => db.entTransferObjection.findMany({ where: { status: 异议待手工退回, objectorUserId: 新负责人, kind: "客户", customerId: { in: 段 } }, select: { customerId: true } }))) if (行.customerId) 有.add(行.customerId);
+    if (客户们.some((id) => !有.has(id))) return false;
+  }
+  if (对象.projectId) {
+    const 行 = await db.entTransferObjection.findFirst({ where: { status: 异议待手工退回, objectorUserId: 新负责人, kind: "项目", projectId: 对象.projectId }, select: { id: true } });
+    if (!行) return false;
+  }
+  return true;
+}

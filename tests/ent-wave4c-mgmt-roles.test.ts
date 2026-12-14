@@ -154,7 +154,7 @@ describe("2. 市场分配指定挡：兼管理角色不走，接手人按普通�
     当(兼管, "MANAGER");
     expect(市场分配限指定(await 读组织(), 兼管)).toBe(false);
     expect(await 市场分配指定挡({ id: 兼管, role: "MANAGER" }, [c], 外二)).toBeNull();
-    expect(await assignSalesOwner([c], 外二, null, undefined, { 说明: "测试原因" })).toMatchObject({ ok: false, error: expect.stringContaining("被系统管理员设为「暂停」") });
+    expect(await assignSalesOwner([c], 外二, null, undefined, { 说明: "测试原因" })).toMatchObject({ ok: false, error: expect.stringContaining("你现在是「暂停」") });
     await setSetting(自动分配不参与key, {});
     expect(await assignSalesOwner([c], 外二, null, undefined, { 说明: "测试原因" })).toMatchObject({ ok: true });
     expect(await 客户负责人(c)).toBe(外二);

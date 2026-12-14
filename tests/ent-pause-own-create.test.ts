@@ -82,7 +82,7 @@ const 离开 = async (u: 人, t: 态) => {
   invalidateSettingsCache();
 };
 const 拦了 = (r: unknown, t: 态) => (r as { ok?: boolean; error?: string }).ok === false && (r as { error?: string }).error === 话of(t);
-const 全部态: 态[] = ["暂停", "禁止", "回收满", "本人关"];
+const 全部态: 态[] = ["暂停", "回收满", "本人关"]; // 1215A-06c：「禁止」不管自建（只挡自动、指定），单独一条用例
 
 beforeEach(async () => {
   vi.stubEnv("CRM_ENTERPRISE", "1");
@@ -184,5 +184,14 @@ describe("规则「线索分配」没开：手动暂停不管（和指定同一�
     await setSetting(自动分配不参与key, { [销售.id]: "暂停" });
     invalidateSettingsCache();
     expect(成了(await 以(销售, () => saveCustomer(客户入参(销售.id, "规则关着") as never)))).toBe(true);
+  });
+});
+
+describe("手动禁止（1215A-06c）：自己新建照旧放行", () => {
+  it("禁止的人新建客户 / 提前提示为空 / 归档导入落到他名下照导", async () => {
+    await 进入(销售, "禁止");
+    expect(await 自建提前话(销售.id)).toBeNull();
+    expect(成了(await 以(销售, () => saveCustomer(客户入参(销售.id, "禁止自建") as never)))).toBe(true);
+    expect(await prisma.customer.count({ where: { name: "禁止自建" } })).toBe(1);
   });
 });

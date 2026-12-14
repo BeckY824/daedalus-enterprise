@@ -1,6 +1,6 @@
 /**
  * 1215A-06：归档导入（迁移导入 enterprise-import）接「接收关」和管理员暂停（E-1137 第三节：名单里写到暂停的人名下的行，预览标出、改了负责人再导）。
- * 负责人落到「手动暂停 / 禁止 / 回收满 / 本人关了接收」的人名下的新增行（客户 / 线索 / 项目）整条不导；以前导过的（更新）不拦；
+ * 负责人落到「手动暂停 / 回收满（1215A-06c：禁止不拦） / 本人关了接收」的人名下的新增行（客户 / 线索 / 项目）整条不导；以前导过的（更新）不拦；
  * 试跑后才暂停的（导到一半）在写的那一刻再判，记进失败明细。休息日不算（运维动作）。时钟用全局注入的接收时钟，数据全是编的。
  */
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -30,6 +30,7 @@ const 客户表 = () => 表("客户.xlsx", "customer", ["记录ID", "客户名�
 ]);
 const 线索表 = () => 表("线索.xlsx", "lead", ["线索ID", "线索名称", "联系人", "电话", "负责人"], [["L1", "编造线索", "陈总", "13600000001", "张伟"]]);
 const 我 = { id: "tester-id", name: "测试员" };
+const 映射样 = (): 映射 => ({ 列: {}, 负责人: { 张伟: "u-zhang", 李娜: "u-li" }, 值: { 阶段: {}, 线索状态: {}, 跟进类型: {}, 跟进状态: {} }, 默认负责人Id: "" });
 let 张伟 = "";
 let 李娜 = "";
 
@@ -59,7 +60,7 @@ beforeEach(async () => {
 });
 afterAll(() => prisma.$disconnect());
 
-describe.each<态>(["暂停", "禁止", "回收满", "关了"])("归档导入：负责人 %s", (t) => {
+describe.each<态>(["暂停", "回收满", "关了"])("归档导入：负责人 %s", (t) => {
   it("试跑：落到他名下的新增行标「负责人暂停接收」不导，别人的行照常；正式导入只写别人的", async () => {
     await 进入(张伟, t);
     const { 批次Id } = await 试跑({ 来源: "excel", 用户Id: 我.id, 表: [客户表(), 线索表()], 建议器: null });
@@ -98,5 +99,60 @@ describe("清洗：纯函数口径", () => {
     expect(出.待写.map((w) => w.外部ID).sort()).toEqual(["1", "3"]);
     expect(出.问题.filter((p) => p.类别 === "负责人暂停接收").map((p) => [p.外部ID, p.级别])).toEqual([["2", "跳过"]]);
     expect(清洗([条("2", "张伟")], 映射样, 空索引()).待写.length).toBe(1);
+  });
+});
+
+describe("1215A-06c：禁止不拦；已有的行负责人变成暂停的人不改负责人，没变的照常更新", () => {
+  it("禁止：落到他名下的新增行照导（禁止只挡自动、指定）", async () => {
+    await 进入(张伟, "禁止");
+    const { 批次Id } = await 试跑({ 来源: "excel", 用户Id: 我.id, 表: [客户表()], 建议器: null });
+    expect(await 写一批(批次Id, 我)).toMatchObject({ 状态: "done", 新建: 2, 失败: 0 });
+    expect(await prisma.customer.count({ where: { name: "编造客户甲", salesOwnerId: 张伟 } })).toBe(1);
+  });
+
+  const 导 = async (表们: 读出的表[]) => { const { 批次Id } = await 试跑({ 来源: "excel", 用户Id: 我.id, 表: 表们, 建议器: null }); return { 批次Id, r: await 写一批(批次Id, 我) }; };
+  const 客 = (名甲: string, 负甲: string, 名乙: string, 负乙: string) => 表("客户.xlsx", "customer", ["记录ID", "客户名称", "手机号码", "客户负责人"], [["C1", 名甲, "13800000001", 负甲], ["C2", 名乙, "13800000002", 负乙]]);
+
+  it("客户：负责人真的换成暂停的人 → 不改负责人、记进没写进去的；没换的那行照常更新名称", async () => {
+    await 导([客("编造客户甲", "李娜", "编造客户乙", "李娜")]);
+    await 进入(张伟, "暂停");
+    const { 批次Id } = await 导([客("编造客户甲新名", "张伟", "编造客户乙新名", "李娜")]);
+    expect((await prisma.customer.findFirstOrThrow({ where: { name: "编造客户甲新名" } })).salesOwnerId).toBe(李娜);
+    expect((await prisma.customer.findFirstOrThrow({ where: { name: "编造客户乙新名" } })).salesOwnerId).toBe(李娜);
+    expect((await prisma.entImportBatch.findUniqueOrThrow({ where: { id: 批次Id } })).note).toContain(导入落暂停话("暂停"));
+  });
+  it("客户：原来就在暂停的人名下、负责人没变 → 照常更新其他格、不记没写", async () => {
+    await 导([客("编造客户甲", "张伟", "编造客户乙", "李娜")]);
+    await 进入(张伟, "暂停");
+    const { 批次Id } = await 导([客("编造客户甲新名", "张伟", "编造客户乙", "李娜")]);
+    expect((await prisma.customer.findFirstOrThrow({ where: { name: "编造客户甲新名" } })).salesOwnerId).toBe(张伟);
+    expect((await prisma.entImportBatch.findUniqueOrThrow({ where: { id: 批次Id } })).note ?? "").not.toContain("负责人没改");
+  });
+  it("线索：负责人换成暂停的人 → 不改负责人；没换的照常更新", async () => {
+    const 线 = (名: string, 负: string) => 表("线索.xlsx", "lead", ["线索ID", "线索名称", "联系人", "电话", "负责人"], [["L1", 名, "陈总", "13600000001", 负], ["L2", `${名}二`, "陈总", "13600000002", "李娜"]]);
+    await 导([线("编造线索", "李娜")]);
+    await 进入(张伟, "暂停");
+    const { 批次Id } = await 导([线("编造线索新", "张伟")]);
+    expect((await prisma.lead.findFirstOrThrow({ where: { name: "编造线索新" } })).ownerId).toBe(李娜);
+    expect((await prisma.lead.findFirstOrThrow({ where: { name: "编造线索新二" } })).ownerId).toBe(李娜);
+    expect((await prisma.entImportBatch.findUniqueOrThrow({ where: { id: 批次Id } })).note).toContain(导入落暂停话("暂停"));
+  });
+  it("项目：负责人换成暂停的人 → 不改负责人；报告里说「负责人暂停接收」，不说找不到客户（客户行被拦时）", async () => {
+    const 商 = (名: string, 负: string) => 表("商机.xlsx", "opportunity", ["商机ID", "客户ID", "商机名称", "商机阶段", "负责人"], [["O1", "C2", 名, "需求确认", 负]]);
+    await 导([客("编造客户甲", "李娜", "编造客户乙", "李娜"), 商("编造项目", "李娜")]);
+    await 进入(张伟, "暂停");
+    const { 批次Id } = await 导([客("编造客户甲", "李娜", "编造客户乙", "李娜"), 商("编造项目新", "张伟")]);
+    expect((await prisma.project.findFirstOrThrow({ where: { name: "编造项目新" } })).ownerId).toBe(李娜);
+    expect((await prisma.entImportBatch.findUniqueOrThrow({ where: { id: 批次Id } })).note).toContain(导入落暂停话("暂停"));
+  });
+  it("清洗：被拦客户名下的项目 / 联系人写「负责人暂停接收」，不写「找不到客户」", () => {
+    const 索引 = { ...空索引(), 不接收负责人: new Map([["u-zhang", "暂停" as const]]) };
+    const 映 = { ...映射样(), 列: { customer: { 外部: "id", 名称: "name", 电话: "phone", 负责人: "owner" }, opportunity: { 外部: "id", 客户: "customerRef", 名称: "name" } } } as unknown as 映射;
+    const 客记: 原始记录 = { 实体: "customer", 外部ID: "1", 字段: { 外部: "1", 名称: "客户1", 电话: "13900000001", 负责人: "张伟" }, 行号: 2, 出处: "t.xlsx" };
+    const 商记: 原始记录 = { 实体: "opportunity", 外部ID: "9", 字段: { 外部: "9", 客户: "1", 名称: "商机9" }, 行号: 2, 出处: "t.xlsx" };
+    const 出 = 清洗([客记, 商记], 映, 索引);
+    const 类 = 出.问题.filter((p) => p.外部ID === "9").map((p) => p.类别);
+    expect(类).not.toContain("找不到客户");
+    expect(类).toContain("负责人暂停接收");
   });
 });
