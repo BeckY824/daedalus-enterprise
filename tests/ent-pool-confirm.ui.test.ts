@@ -237,7 +237,7 @@ it("批量分配：选人框选好人后进后果框，取消不分；单个分�
     await 搜.waitFor();
     // 打开时不替人选（3704 实操：默认选中项目创建人一点就分出去了）：主键灰着、底下写「先选一位同事」，回车不分
     expect(await page.locator(".pool-pick-eff").innerText()).toContain("先选一位同事");
-    expect(await page.getByRole("button", { name: "分配", exact: true }).isDisabled()).toBe(true);
+    expect(await page.getByRole("dialog").getByRole("button", { name: /^分\s*配$/ }).isDisabled()).toBe(true);
     await 搜.press("Enter");
     expect(await 调(page, "分配公海")).toBe(0);
     await 搜.fill("周");

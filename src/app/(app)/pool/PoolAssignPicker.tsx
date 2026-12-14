@@ -209,7 +209,8 @@ export default function PoolAssignPicker({
                   aria-selected={p.value === 选中}
                   aria-disabled={满 || undefined}
                   className="pool-pick-p"
-                  onMouseEnter={() => !忙 && !满 && set当前(p.value)}
+                  // 用 mouseMove 不用 mouseEnter：打开 / 选中后底下那句话变长、名单被挤动，鼠标没动也会「进入」另一行，悬停就把人选中了（回车 / 一点就可能分错人）；只有鼠标真动了才跟着走
+                  onMouseMove={() => !忙 && !满 && p.value !== 选中 && set当前(p.value)}
                   tabIndex={-1}
                   onClick={() => !忙 && !满 && 点人(p.value)}
                   onKeyDown={(e) => {
