@@ -17,7 +17,7 @@ import { 复盘沟通of } from "@/lib/project/review-tabs-db";
 import { 只算无效 } from "@/lib/enterprise/meaningless-dup";
 import { 看全部 } from "@/lib/team-scope";
 
-const 钟 = dayjs("2026-10-31T15:00:00+08:00");
+const 钟 = dayjs("2000-10-31T15:00:00+08:00");
 const 总管 = "fc_boss";
 const 经理 = "fc_mgr";
 const 小王 = "fc_wang";
@@ -72,7 +72,7 @@ describe("复盘沟通 计数提速对账", () => {
   const 段们: { 段: 沟通段; 区间?: { from: string; to: string }; 方式?: 沟通方式 | "" }[] = [
     { 段: "all" }, { 段: "7" }, { 段: "30" }, { 段: "90" },
     { 段: "all", 方式: "PHONE" }, { 段: "30", 方式: "EMAIL" }, { 段: "all", 方式: "MEETING" },
-    { 段: "custom", 区间: { from: "2026-10-01", to: "2026-10-20" } }, { 段: "custom" },
+    { 段: "custom", 区间: { from: "2000-10-01", to: "2000-10-20" } }, { 段: "custom" },
   ];
 
   it("沟通条件拆 拼回去 = 沟通条件（同一份条件）", () => {
