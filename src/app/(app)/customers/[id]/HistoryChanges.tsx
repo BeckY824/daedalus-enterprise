@@ -26,6 +26,7 @@ import { 并进来的合并单, 撤回合并单, 项目合并单们, 撤回项�
 import type { 项目合并单一条 } from "@/lib/enterprise/project-merge";
 import { 项目合并撤回后果, 撤回结果话, type 撤回结果 } from "./project-merge-undo";
 import SegTabs from "@/components/SegTabs";
+import { 记一次使用 } from "@/lib/use-count-client";
 
 const 读不到话 = "没读到历史变更，请稍后再试";
 /** 只用来认「水合完了没有」（同 CustomersView 已水合）：入口上的「· 最近」是相对时间，按浏览器的钟算，服务端和首帧不画，免得水合对不上 */
@@ -69,7 +70,7 @@ export default function HistoryChanges({ customerId, 摘要, 当前项目, 客�
         aria-expanded={开}
         aria-label={`历史变更，共 ${条数} 条${最近 ? `，最近一条 ${最近}` : ""}`}
         title={!摘要.最近 ? "还没有变更记录" : 已水合 ? `最近一条：${fmtDateTime(摘要.最近)}` : undefined}
-        onClick={() => set开(true)}
+        onClick={() => { set开(true); 记一次使用("cust-history"); }}
       >
         <ClockCircleOutlined className="hist-entry-i" aria-hidden />
         <span className="hist-entry-l">历史变更</span>

@@ -1,18 +1,65 @@
--- 功能使用计数 · 按周为 0 的功能（1215A-15）。只读。
--- 登记表的功能名（lib/enterprise/use-count-registry.ts）写在下面 VALUES 里，要和登记表保持一致（tests/ent-use-count.test.ts 守卫对拍）；
--- 每周 × 每个功能，当周一次都没人用的列出来。周内最近 26 周。
-WITH reg("feature") AS (VALUES
-  ('guide-agent'), ('prebrief-open'), ('review-open'), ('attach-usage-view'), ('guide-card-show'), ('guide-card-skip'),
-  ('guide-video-open'), ('scene-pack-view'), ('scene-pack-preview'), ('dupe-trail-open'), ('proj-stage-tab'), ('settings-nav')
+-- 功能使用计数 · 按周为 0 的功能（1215A-15 / 15b）。只读。用法：sqlite3 -readonly <库文件> < scripts/sql/use-count-zero.sql
+-- 登记表的功能名和开关（lib/enterprise/use-count-registry.ts）写在下面 VALUES 里，要和登记表保持一致（tests/ent-use-count.test.ts 守卫对拍）。
+-- 只列「有计数数据以后」的周（第一条计数所在的周起，到本周止；最多 26 周）：功能刚上线之前的周不报 0。
+-- status：「没打开」= 这个功能受能力开关管、开关（Setting enterprise.cap.<键>）没拨开，不是没人用；「没人用」= 开着（或没有开关）但当周一次都没有。
+WITH reg("feature", "switch") AS (VALUES
+  ('guide-agent', NULL),
+  ('prebrief-open', NULL),
+  ('review-open', 'review-card'),
+  ('attach-usage-view', NULL),
+  ('guide-card-show', 'onboarding-guide'),
+  ('guide-card-skip', 'onboarding-guide'),
+  ('guide-video-open', 'onboarding-guide'),
+  ('scene-pack-view', 'scene-pack'),
+  ('scene-pack-preview', 'scene-pack'),
+  ('dupe-trail-open', NULL),
+  ('proj-stage-tab', NULL),
+  ('settings-nav', NULL),
+  ('page-dashboard', NULL),
+  ('page-customers', NULL),
+  ('page-cust-detail', NULL),
+  ('page-cust-dupes', NULL),
+  ('page-cust-merge', NULL),
+  ('page-projects', NULL),
+  ('page-proj-detail', NULL),
+  ('page-proj-attach', NULL),
+  ('page-proj-cold', NULL),
+  ('page-proj-handover', NULL),
+  ('page-pool', NULL),
+  ('page-pool-approvals', NULL),
+  ('page-leads', NULL),
+  ('page-plans', NULL),
+  ('page-overview', NULL),
+  ('page-channels', NULL),
+  ('page-invoicing', NULL),
+  ('page-settings', NULL),
+  ('page-contacts', NULL),
+  ('page-coach-desk', 'coach-desk'),
+  ('page-coach-preview', NULL),
+  ('page-skill-score', 'skill-score'),
+  ('page-script-library', 'script-library'),
+  ('page-objections', NULL),
+  ('page-feishu-inbox', NULL),
+  ('bell-open', NULL),
+  ('global-search', NULL),
+  ('cust-ai-drawer', NULL),
+  ('cust-history', NULL),
+  ('proj-view-toggle', NULL),
+  ('plans-drawer', NULL),
+  ('report-drill', NULL),
+  ('channel-drawer', NULL),
+  ('proj-customer-card', NULL),
+  ('whats-new-all', NULL)
 ),
+first_day("d") AS (SELECT MIN("day") FROM "EntUseCount"),
 weeks(week_start) AS (
-  SELECT date('now', '+8 hours', 'weekday 0', '-6 days', '-' || (7 * k) || ' days') FROM (
-    SELECT 0 AS k UNION ALL SELECT 1 UNION ALL SELECT 2 UNION ALL SELECT 3 UNION ALL SELECT 4 UNION ALL SELECT 5 UNION ALL SELECT 6 UNION ALL SELECT 7
-    UNION ALL SELECT 8 UNION ALL SELECT 9 UNION ALL SELECT 10 UNION ALL SELECT 11 UNION ALL SELECT 12 UNION ALL SELECT 13 UNION ALL SELECT 14 UNION ALL SELECT 15
-    UNION ALL SELECT 16 UNION ALL SELECT 17 UNION ALL SELECT 18 UNION ALL SELECT 19 UNION ALL SELECT 20 UNION ALL SELECT 21 UNION ALL SELECT 22 UNION ALL SELECT 23
-    UNION ALL SELECT 24 UNION ALL SELECT 25)
+  SELECT MAX(date("d", 'weekday 0', '-6 days'), date('now', '+8 hours', 'weekday 0', '-6 days', '-175 days')) FROM first_day WHERE "d" IS NOT NULL
+  UNION ALL
+  SELECT date(week_start, '+7 days') FROM weeks WHERE date(week_start, '+7 days') <= date('now', '+8 hours')
 )
-SELECT w.week_start, r."feature"
+SELECT w.week_start, r."feature",
+       CASE WHEN r."switch" IS NOT NULL AND COALESCE((SELECT "value" FROM "Setting" WHERE "key" = 'enterprise.cap.' || r."switch"), 'false') <> 'true'
+            THEN '没打开' ELSE '没人用' END AS status
 FROM weeks w CROSS JOIN reg r
 WHERE NOT EXISTS (
   SELECT 1 FROM "EntUseCount" u

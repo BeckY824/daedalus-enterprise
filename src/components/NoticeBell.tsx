@@ -18,6 +18,7 @@ import { useConsequence } from "@/components/ConsequenceDialog";
 import { 其他项, 默认驳回理由 } from "@/lib/enterprise/dict-kinds";
 import { 晚到, type 或晚到 } from "@/components/LateCount";
 import SegTabs from "@/components/SegTabs";
+import { 记一次使用 } from "@/lib/use-count-client";
 
 /**
  * 企业版站内通知的铃铛（11-01）：左栏顶上搜索框右边 / 手机顶栏。红数 = 我没读的通知；
@@ -169,6 +170,7 @@ export default function NoticeBell({ 初始未读 = 0, 手机 = false }: { 初�
 
   const 打开 = () => {
     set挂过(true);
+    记一次使用("bell-open");
     set开着(true);
     set开次((n) => n + 1);
     set点过(new Set());

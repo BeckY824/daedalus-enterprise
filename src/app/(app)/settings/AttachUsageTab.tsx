@@ -1,6 +1,6 @@
 "use client";
 
-import { 记一次使用 } from "@/lib/use-count-client";
+import { use露出计数 } from "@/components/UseCount";
 import { useEffect, useState } from "react";
 import { Spin, Table, Tooltip } from "antd";
 import { SchemeBar } from "@/components/SchemeC";
@@ -18,7 +18,7 @@ const 一行 = (v: string) => <Tooltip title={v}><span className="ml-cell">{v ||
 export default function AttachUsageTab({ 查 }: { 查: typeof 查附件占比 }) {
   const [数据, set数据] = useState<附件占比结果 | null>(null);
   const [错, set错] = useState("");
-  useEffect(() => { 记一次使用("attach-usage-view"); }, []);
+  const 盯 = use露出计数("attach-usage-view"); // 露出约 1 秒才计（15b-4）
   useEffect(() => {
     let 废 = false;
     查().then((r) => {
@@ -42,7 +42,7 @@ export default function AttachUsageTab({ 查 }: { 查: typeof 查附件占比 })
   ];
   const 人列 = [{ title: "部门", dataIndex: "部门", key: "部门", width: 140, ellipsis: true, render: (v: string) => 一行(v) }, ...列("人")];
   return (
-    <div>
+    <div ref={盯}>
       <p>附件合计 {数据.总件数} 件，{体积(数据.总字节)}。统计含已删记录上的附件。</p>
       <h4>按部门</h4>
       <Table data-set-id="attach-usage.dept" size="small" rowKey="key" pagination={false} columns={列("部门")} dataSource={数据.按部门} />

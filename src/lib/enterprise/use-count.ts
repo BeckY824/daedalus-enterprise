@@ -9,11 +9,10 @@
  *   - 保留 180 天，夜里清理（钟上清使用计数，一天一次，北京 00:05 后、避开备份窗口）；时钟由参数注入
  *   - 只做不给员工看、不做排名：查数用 scripts/sql/use-count-*.sql 只读 SQL，没有页面
  */
-import { prisma } from "@/lib/prisma";
+import { defaultClient, prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
 import { beijingDay, beijingWallIso } from "@/lib/business-clock";
 import { getSetting, setSetting } from "@/lib/settings";
-import { 系统写 } from "@/lib/team-scope";
 import { 企业版 } from "./switch";
 import { 在备份窗口, 前几天 } from "./scan-notice";
 import { 登记了 } from "./use-count-registry";
@@ -23,20 +22,54 @@ export const 使用计数清水位键 = "entUseCountPurgeDay";
 
 export type 记结果 = "记了" | "没登记" | "不记" | "失败";
 
-/** 记一笔：userId 由调用方给（服务端自己认出来的人）。不抛 */
+/**
+ * 先攒在进程内存里，隔 刷入间隔毫秒 成批写一次（15b-1）：计数不能每次都去提交库——首页缓存（lib/home-cache.ts）认库的任何提交，
+ * 公海分组缓存认限定层的写库版本，每记一次就都重算。成批写走底层客户端（不过限定层：不加写库版本、不受只读 / 切换视图拦，
+ * 人在 记当前人使用 里已判过），一批一个事务、只提交一次。进程中途挂掉最多丢一个间隔的数（只是统计，不补）。
+ */
+export const 刷入间隔毫秒 = 5 * 60_000;
+type 缓冲 = { 缓: Map<string, number>; 计时?: ReturnType<typeof setTimeout> };
+const g = globalThis as unknown as { __使用计数缓冲?: 缓冲 };
+const 缓冲区 = (): 缓冲 => (g.__使用计数缓冲 ??= { 缓: new Map() });
+const 分隔 = "\u0000";
+
+/** 记一笔：userId 由调用方给（服务端自己认出来的人）。只入内存、不碰库、不抛 */
 export async function 记使用(userId: string, 功能: string, 现在: Date = new Date()): Promise<记结果> {
   try {
     if (!企业版() || !userId) return "不记";
     if (!登记了(功能)) return "没登记";
-    const day = beijingDay(现在);
-    await 系统写(
-      () => prisma.$executeRaw`INSERT INTO "EntUseCount" ("userId", "feature", "day", "n") VALUES (${userId}, ${功能}, ${day}, 1)
-        ON CONFLICT ("userId", "feature", "day") DO UPDATE SET "n" = "n" + 1`,
-    );
+    const b = 缓冲区();
+    const 键 = [userId, 功能, beijingDay(现在)].join(分隔);
+    b.缓.set(键, (b.缓.get(键) ?? 0) + 1);
+    if (!b.计时 && process.env.NODE_ENV !== "test") {
+      b.计时 = setTimeout(() => { b.计时 = undefined; void 刷入使用计数(); }, 刷入间隔毫秒);
+      b.计时.unref?.();
+    }
     return "记了";
   } catch (e) {
-    console.error("[使用计数] 写失败（不影响功能）", e instanceof Error ? e.message : e);
+    console.error("[使用计数] 记失败（不影响功能）", e instanceof Error ? e.message : e);
     return "失败";
+  }
+}
+
+/** 把攒着的一次写进库（一个事务、一次提交）。回写了几行；没有要写的 = 0；写失败只打日志、丢掉这一批、回 null，不抛 */
+export async function 刷入使用计数(): Promise<number | null> {
+  const b = 缓冲区();
+  if (b.缓.size === 0) return 0;
+  const 批 = [...b.缓];
+  b.缓 = new Map();
+  try {
+    await defaultClient.$transaction(
+      批.map(([键, n]) => {
+        const [u, f, d] = 键.split(分隔);
+        return defaultClient.$executeRaw`INSERT INTO "EntUseCount" ("userId", "feature", "day", "n") VALUES (${u}, ${f}, ${d}, ${n})
+          ON CONFLICT ("userId", "feature", "day") DO UPDATE SET "n" = "n" + ${n}`;
+      }),
+    );
+    return 批.length;
+  } catch (e) {
+    console.error("[使用计数] 写失败（不影响功能，这一批丢掉）", e instanceof Error ? e.message : e);
+    return null;
   }
 }
 

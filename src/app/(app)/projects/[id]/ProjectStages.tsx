@@ -171,6 +171,7 @@ export default function ProjectStages({ 字典, 所在阶段, 所在进程, 后�
     const 到 = e.key === "ArrowRight" ? (i + 1) % 阶段们.length : e.key === "ArrowLeft" ? (i + 阶段们.length - 1) % 阶段们.length : e.key === "Home" ? 0 : e.key === "End" ? 阶段们.length - 1 : -1;
     if (到 < 0) return;
     e.preventDefault();
+    记一次使用("proj-stage-tab");
     set看(阶段们[到]);
     签们.current[到]?.focus();
   };
