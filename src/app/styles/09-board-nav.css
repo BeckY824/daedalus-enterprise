@@ -95,6 +95,8 @@
 .cust-board-page { display: flex; justify-content: flex-end; margin-top: var(--s3); }
 /* 客户表格「当前节点」（11-12 第 3 批）：标签宽到格子为止，放不下省略号（.clamp-1 是块级，这里改回行内块不撑满格） */
 .cust-node-tag { display: inline-block; vertical-align: middle; margin-inline-end: 0; }
+/* 「当前节点」表头带排序箭头：最小宽 92 放不下 字 53 + 箭头 16 + 左右内边距 28（盒 48 < 字 53，排版闸门红）。只收表头右内边距 14 → 2（左边不动，字仍和格内字左对齐），盒 = 92 − 14 − 2 − 16 = 60 ≥ 53；不加宽这一列，所以 1280 / 1366 三态开着的表内横滚不变 */
+:root:root .ant-table-thead > tr > th.dl-col-projectNode.ant-table-column-has-sorters { padding-inline-end: 2px; }
 /* 企业版客户页「列表 / 看板」单独一行：只剩空库（筛选行不画）时市场角色那颗「客户列表 / 我分出去的」还这么摆 */
 .cust-view-seg { margin-bottom: var(--s3); }
 /* 筛选行最左那颗「列表 / 看板」（11-12 用户：「列表｜看板 放到和筛选栏一行，最左边」）：筛选组之外单独一格、不缩，
