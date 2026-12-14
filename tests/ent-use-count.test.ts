@@ -21,9 +21,10 @@ import { 使用功能表, 登记了 } from "@/lib/enterprise/use-count-registry"
 import { 前几天 } from "@/lib/enterprise/scan-notice";
 import { 记一次使用, 重置使用计数合并, 合并毫秒 } from "@/lib/use-count-client";
 import { POST } from "@/app/api/use-count/route";
+import { beijingDay } from "@/lib/business-clock";
 import { 北京时刻 } from "./helpers/beijing-date";
 
-const 基准日 = "2099-03-04"; // 远期固定日，期望值全跟它算
+const 基准日 = beijingDay(new Date(4_100_000_000_000)); // 远期固定时刻（毫秒数）推出的北京日，期望值全跟它算，不写日历日期
 const 行们 = () => prisma.entUseCount.findMany({ orderBy: [{ day: "asc" }, { feature: "asc" }] });
 
 async function 人(id: string, bizRole: string) {
