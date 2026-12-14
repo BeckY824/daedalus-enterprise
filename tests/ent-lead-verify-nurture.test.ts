@@ -20,7 +20,8 @@ import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 默认组织规则, type 组织规则 } from "@/lib/project/org-rules";
 import { 按必填推进, 自动推得到 } from "@/lib/project/db";
 import { 等复核拦 } from "@/lib/project/lead-verify-guard";
-import { 终止项目进程, 改项目节点 } from "@/app/(app)/projects/actions";
+import { 终止项目进程, 改项目节点, 线索初判Action } from "@/app/(app)/projects/actions";
+import { 记有效沟通 } from "./helpers/ent-valid-followup";
 
 type 人 = { id: string; role: string };
 
@@ -328,7 +329,7 @@ describe("潜客培育 / 线索验证判无效、终止进程 = 判无效（销�
       expect(收.some((n) => n.userId === 乙.id)).toBe(false);
       // 和「无效」按钮同一条路：同样的项目走初判，收件人集合一样
       const 另 = await 项目({ name: "按钮那条" });
-      await 判无效(另);
+      expect(await 线索初判Action(另, "无效", { invalidReason: "联系方式无效" })).toMatchObject({ ok: true });
       const 按钮收 = await prisma.entNotice.findMany({ where: { kind: "线索验证", dedupeKey: { startsWith: `verify:${另}:市场复核:` } } });
       expect(new Set(按钮收.map((n) => n.userId))).toEqual(new Set(收.map((n) => n.userId)));
     });
@@ -432,7 +433,8 @@ describe("潜客培育 / 线索验证判无效、终止进程 = 判无效（销�
       expect(await 状态(id)).toMatchObject({ pending: "销售认领", verdict: "暂未判定" });
       // 认领前项目被挪到线索验证（数据层直接挪：等复核拦期间页面不给挪）
       await prisma.project.update({ where: { id }, data: { node: "线索验证" } });
-      expect((await 销售认领(乙, id, true)).ok).toBe(true);
+      await 记有效沟通(id);
+      expect(await 销售认领(乙, id, true)).toMatchObject({ ok: true });
       expect(await 状态(id)).toMatchObject({ pending: null, verdict: "有效线索", finalResult: "有效线索" });
     });
   });
