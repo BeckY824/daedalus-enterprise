@@ -412,7 +412,9 @@ export default function DataList<T extends { id: string }>({
     const 键 = 存键们.get(k) ?? k;
     if (锁定的.includes(键)) return;
     const 结果 = 切换后存(看得见存, 存的, 键, 显示);
-    存列(被收中 ? [...结果, ...被收键.filter((x) => !结果.includes(x) && !结果.includes(`-${x}`)).map((x) => `-${x}`)] : 结果);
+    /* 管理员设了默认列、个人第一次调：管理员没选的、本来默认显示的列也记成「-键」，不然读回来按各列自己的默认又一起冒出来 */
+    const 补藏键 = [...(被收中 ? 被收键 : []), ...(存的 === null && 管理员列 ? 可选的.filter((c) => c.默认 !== false).map((c) => c.存键 ?? 列键(c)) : [])];
+    存列([...结果, ...[...new Set(补藏键)].filter((x) => !结果.includes(x) && !结果.includes(`-${x}`)).map((x) => `-${x}`)]);
     if (显示) 待露.current = k;
   }
 

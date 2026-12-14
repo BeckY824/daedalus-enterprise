@@ -154,6 +154,22 @@ for (const w of [1440, 1280, 390]) {
   });
 }
 
+it("设置卡：选「项目」时说清市场身份那页的锁定列；别的列表没有这句", async () => {
+  const { page } = await 开页(browser, 卡包, 卡props(true), 1280);
+  try {
+    await page.getByTestId("org-list-cols").waitFor();
+    expect(await page.getByTestId("org-list-cols-note").count()).toBe(0);
+    await page.getByRole("combobox", { name: "选列表" }).click();
+    await page.locator(".ant-select-item-option", { hasText: "项目" }).first().click();
+    const 说 = await page.getByTestId("org-list-cols-note").innerText();
+    for (const 字 of ["阶段", "进程", "验证结果", "负责人", "锁定"]) expect(说).toContain(字);
+    await page.getByRole("combobox", { name: "选列表" }).click();
+    await page.locator(".ant-select-item-option", { hasText: "新线索" }).first().click();
+    expect(await page.getByTestId("org-list-cols-note").count()).toBe(0);
+    expect(await page.getByRole("checkbox", { name: "阶段" }).count()).toBe(0);
+  } finally { await page.close(); }
+});
+
 it("设置卡：只读（不是系统管理员）= 勾选灰掉、没有保存和清掉键，并说只有系统管理员能改", async () => {
   const { page, errors } = await 开页(browser, 卡包, 卡props(false), 1280);
   try {

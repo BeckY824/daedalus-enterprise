@@ -14,7 +14,7 @@ import type { 字段名 } from "./field-perm-table";
 export const 列表默认列key = "enterprise.list_default_cols";
 
 export type 列项 = { 键: string; 名: string; 字段?: 字段名 };
-export type 列表目录项 = { 名: string; 页: string[]; 列: 列项[] };
+export type 列表目录项 = { 名: string; 页: string[]; 列: 列项[]; 说明?: string };
 
 /** 项目页和新线索页同一套列；DataList 的 页 键不同（见 ProjectsView） */
 const 项目列: 列项[] = [
@@ -71,8 +71,10 @@ export const 列表目录: Record<string, 列表目录项> = {
       { 键: "archiveTier", 名: "归档档位" },
     ],
   },
-  projects: { 名: "项目", 页: ["ent-projects"], 列: 项目列 },
-  leads: { 名: "新线索", 页: ["ent-leads-v2"], 列: 项目列 },
+  // 有市场身份的人（市场管理、渠道运营、市场成员）看的项目页是另一页键 ent-projects-market（ProjectsView 市场列）：同一套默认列也认；那套里阶段、进程、验证结果、负责人是锁定列
+  projects: { 名: "项目", 页: ["ent-projects", "ent-projects-market"], 列: 项目列, 说明: "有市场身份的人（如市场管理、渠道运营）看到的项目页同样按这一套；那一页的阶段、进程、验证结果、负责人是锁定列，一直显示，不受这里勾选影响。" },
+  // 新线索页没有「阶段」这一列（只有线索阶段），目录里不列
+  leads: { 名: "新线索", 页: ["ent-leads-v2"], 列: 项目列.filter((c) => c.键 !== "phase") },
   pool: {
     名: "公海",
     页: ["pool"],

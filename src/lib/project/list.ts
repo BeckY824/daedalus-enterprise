@@ -61,7 +61,7 @@ import { 教练收窄中 } from "@/lib/enterprise/coach-scope";
 import { 统计按未收窄范围算 } from "@/lib/enterprise/coach-scope-stats";
 import { 汇总点开的名单 } from "@/lib/enterprise/stats-start-pure";
 import { 认来源筛选 } from "@/lib/enterprise/customer-source-filter";
-import { 新排序们, 是新排序, 是金额排序, 新排序页ids, 金额能按列排 } from "./sort-extra";
+import { 新排序们, 是新排序, 是金额排序, 新排序页ids, 新排序全序ids, 金额能按列排 } from "./sort-extra";
 
 /** 判了无效的三个叫法：列表上叫法后面跟原因摘要（客户 11-05（X-09）：「初验无效 · 原因」） */
 const 带原因的叫法: ReadonlySet<验证结果叫法> = new Set<验证结果叫法>(["初验无效", "终验无效", "无效线索"]);
@@ -495,6 +495,10 @@ async function 后筛候选(c: 列表条件包, 排: 项目排序, 超时线们:
   if (按负责人) {
     const 位 = new Map((await 负责人顺序([...new Set(剩.map((r) => r.ownerId))], 排 === "owner-desc")).map((id, i) => [id, i]));
     剩 = 剩.map((r, i) => ({ r, i })).sort((a, b) => 位.get(a.r.ownerId)! - 位.get(b.r.ownerId)! || a.i - b.i).map((x) => x.r);
+  } else if (是新排序(排)) {
+    // 进程 / 金额 / 级别：库里的 orderBy 排不了（sort-extra.ts），取「全部项目按这个序的 id」，候选在内存里按它的先后重排（同值已按 id，翻页稳定）
+    const 位 = new Map((await 新排序全序ids(排, c.企, 结算开着())).map((id, i) => [id, i]));
+    剩 = 剩.map((r) => ({ r, 位: 位.get(r.id) ?? Number.MAX_SAFE_INTEGER })).sort((a, b) => a.位 - b.位).map((x) => x.r);
   }
   return 剩;
 }
@@ -684,7 +688,7 @@ async function 读看板一列内(me: Parameters<typeof 公海超时收回>[0] &
   const 列键们 = 看板列键们(字典, sp.phase);
   if (!列键们.includes(列)) return null;
   const 落 = 看板落列(字典);
-  const 排 = 认项目排序(sp.sort);
+  const 排 = 是金额排序(认项目排序(sp.sort)) && !(await 金额能按列排(me.id)) ? "" : 认项目排序(sp.sort); // 金额排序闸：看不到全部行金额的人不认（同列表那一路）
   const 按负责人 = 排 === "owner-asc" || 排 === "owner-desc";
   const 超时线们 = c.规则 ? await 超时成员线(c.规则) : null;
   let 总: number;

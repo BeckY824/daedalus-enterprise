@@ -73,16 +73,21 @@ export function 排序句(排: 新排序, 企: boolean, 结算开: boolean): { �
   return { 句: `ORDER BY ${展示币种SQL(结算开)} ASC, ${展示金额SQL(结算开)} ${向}, p.id ${向}`, 值: [] };
 }
 
+/** 全部项目按新排序排好的 id（后筛那条路也用：候选在内存里按它的先后重排） */
+export async function 新排序全序ids(排: 新排序, 企: boolean, 结算开: boolean): Promise<string[]> {
+  const { 句, 值 } = 排序句(排, 企, 结算开);
+  return (await prisma.$queryRawUnsafe<{ id: string }[]>(`SELECT p.id AS id FROM "Project" p WHERE p."deletedAt" IS NULL ${句}`, ...值)).map((r) => r.id);
+}
+
 /** 按新排序取这一页的 id：全部项目排好的 id ∩ 筛选结果，再切页 */
 export async function 新排序页ids(where: Prisma.ProjectWhereInput, 排: 新排序, 企: boolean, 结算开: boolean, 页: number, 每页: number): Promise<string[]> {
-  const { 句, 值 } = 排序句(排, 企, 结算开);
   const [排好, 名单] = await Promise.all([
-    prisma.$queryRawUnsafe<{ id: string }[]>(`SELECT p.id AS id FROM "Project" p WHERE p."deletedAt" IS NULL ${句}`, ...值),
+    新排序全序ids(排, 企, 结算开),
     prisma.project.findMany({ where, select: { id: true } }),
   ]);
   const 要 = new Set(名单.map((r) => r.id));
   const 出: string[] = [];
-  for (const r of 排好) if (要.delete(r.id)) 出.push(r.id);
+  for (const id of 排好) if (要.delete(id)) 出.push(id);
   return 出.slice((页 - 1) * 每页, 页 * 每页);
 }
 

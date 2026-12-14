@@ -34,7 +34,24 @@ describe("目录对得上源码", () => {
     expect(列表idOf页("ent-leads-v2")).toBe("leads");
     expect(列表idOf页("ent-projects")).toBe("projects");
     expect(列表idOf页("pool")).toBe("pool");
+    expect(列表idOf页("ent-projects-market")).toBe("projects"); // 市场身份看的项目页（ProjectsView 市场列）也认项目那一套
     expect(列表idOf页("不存在")).toBeUndefined();
+  });
+});
+
+describe("项目 / 新线索目录差别（1215A-05b）", () => {
+  it("新线索页没有「阶段」这列，目录里不列；项目页还有", () => {
+    expect(列表目录.leads.列.map((c) => c.键)).not.toContain("phase");
+    expect(列表目录.projects.列.map((c) => c.键)).toContain("phase");
+    expect(校验列表默认列({ leads: { all: ["phase"] } })).toMatchObject({ ok: false, error: expect.stringContaining("phase") });
+  });
+  it("项目目录的说明写清市场身份那页的锁定列（阶段、进程、验证结果、负责人）", () => {
+    for (const 字 of ["阶段", "进程", "验证结果", "负责人", "锁定"]) expect(列表目录.projects.说明).toContain(字);
+    expect(列表目录.leads.说明).toBeUndefined();
+  });
+  it("市场项目页的锁定列写在 ProjectsView 源码里，和说明对得上", () => {
+    const s = fs.readFileSync(path.join(根, "src/app/(app)/projects/ProjectsView.tsx"), "utf8");
+    expect(s).toMatch(/市场锁定 = new Set\(\["name", "phase", "node", "verify", "owner"\]\)/);
   });
 });
 

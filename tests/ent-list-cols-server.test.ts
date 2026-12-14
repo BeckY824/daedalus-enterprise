@@ -45,6 +45,12 @@ describe("我的列表默认列", () => {
     读组织.mockResolvedValue(组织([]));
     expect(await 我的列表默认列("u1")).toEqual({ customers: ["customerNo"], "ent-leads-v2": ["node"] });
   });
+  it("项目列表：有市场身份的人看的项目页（ent-projects-market）和普通项目页拿同一套", async () => {
+    存.值 = { projects: { channel_ops: ["node", "amount"] } };
+    const { 我的列表默认列 } = await import("@/lib/enterprise/list-cols");
+    读组织.mockResolvedValue(组织(["channel_ops"]));
+    expect(await 我的列表默认列("u1")).toEqual({ "ent-projects": ["node", "amount"], "ent-projects-market": ["node", "amount"] });
+  });
   it("字段权限里「看不到」的列不出现（电话），「只能看」的照常；剩 0 列 = 当没设", async () => {
     存.值 = { customers: { all: ["phone", "customerNo", "custStatus"] }, pool: { all: ["电话"] } };
     读组织.mockResolvedValue(组织(["sales"]));

@@ -39,6 +39,7 @@ export default function ListColsCard({ ctx }: { ctx: OrgCtx }) {
   return (
     <Card title="列表默认显示列" data-testid="org-list-cols" extra={!能改 && <span className="muted">只有系统管理员能改</span>}>
       <p className="muted">没自己调过「列」的人，打开列表先看到这一套。每个人仍可在列表上自己调；调过的不受影响。名字和操作列一直显示。</p>
+      {目录.说明 && <p className="muted" data-testid="org-list-cols-note">{目录.说明}</p>}
       <div className="set-lcols-pick">
         <Select data-set-id="org.list_cols" size="middle" aria-label="选列表" value={列表} onChange={set列表}
           options={列表ids.map((id) => ({ value: id, label: 列表目录[id].名 }))} />
