@@ -32,7 +32,7 @@
   "src/app/(app)/settings/actions.ts": 1022,
   "src/app/(app)/settings/org-actions.ts": 821,
   "src/components/AppShell.tsx": 997,
-  "src/components/DataList.tsx": 929,
+  "src/components/DataList.tsx": 937,
   "src/components/ProposalCard.tsx": 1319,
   "src/components/research/ResearchCard.tsx": 718,
   "src/lib/agent/proposals.ts": 654,

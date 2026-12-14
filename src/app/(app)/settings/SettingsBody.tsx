@@ -53,6 +53,7 @@ import { 设置范围of } from "@/lib/enterprise/settings-scope";
 import { 规整字段配置, 字段权限key } from "@/lib/enterprise/field-perm";
 import { 市场部门key, 市场成员key, 规整市场部门 } from "@/lib/enterprise/market";
 import { getSetting } from "@/lib/settings";
+import { 读列表默认列配置 } from "@/lib/enterprise/list-cols";
 import { 读改权限, 能改设置, 谁能改的话, 能改时限的节点, type 设置项名 } from "@/lib/enterprise/edit-perm";
 import type { 组织架构 } from "./OrgTab";
 import { 计量开着 } from "@/lib/enterprise/credit-meter";
@@ -281,6 +282,8 @@ export default async function SettingsBody() {
     ? { market_judge: await 市场判定开着(), scan_detect: await 扫库检测开着(), repeat_sleep_assign: await 重复咨询沉睡开着(), pending_claim_remind: await 待认领提醒开着(), pool_by_line: await 公海按线开着(), create_roles: await 新建限角色开着(), coach_scope: (await getSetting<boolean>(教练范围开关key)) === true, ...粘贴现.值 }
     : null;
   const 教练范围名单值 = 功能开关 ? Object.fromEntries(解教练范围名单(JSON.stringify(await getSetting<unknown>(教练范围名单key)))) : undefined;
+  // 列表默认显示列（1214A）：设置缓存里读，不另查库；只在要出组织架构那一栏时读
+  const 列表默认列 = org && 开关 && 字段权限 && 改权限 && !只个人 ? await 读列表默认列配置() : {};
   const 开票原文 = org && 开关 && 字段权限 && 改权限 && !只个人 ? 名单原文ids((await prisma.setting.findUnique({ where: { key: 可标已开票键 }, select: { value: true } }))?.value) : [];
   const 组织架构: 组织架构 | null = org && 开关 && 字段权限 && 改权限 && !只个人
     ? (() => {
@@ -307,6 +310,7 @@ export default async function SettingsBody() {
           起算时刻,
           字段权限,
           字段权限挡: 挡("字段权限"),
+          列表默认列,
           改权限,
           线索分配: 线索分配?.length ? 线索分配 : null,
           回收上限,

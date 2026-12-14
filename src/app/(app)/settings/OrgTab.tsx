@@ -15,6 +15,8 @@ import FeatureSwitchesCard from "./seg/FeatureSwitches";
 import LeadAssignSeg from "./seg/LeadAssignSeg";
 import OrgSyncSeg from "./seg/OrgSyncSeg";
 import FieldPermCard from "./seg/FieldPerm";
+import ListColsCard from "./seg/ListCols";
+import type { 列表默认列配置 } from "@/lib/enterprise/list-cols-table";
 import EditPermCard from "./seg/EditPerm";
 import TrashHelpersCard from "./seg/TrashHelpers";
 import InvoiceMarkersCard from "./seg/InvoiceMarkers";
@@ -38,6 +40,8 @@ export type 组织架构 = {
   字段权限: 字段配置;
   /** 字段权限表这个人能不能改：null = 能改，否则是「只有……能改」那句（按「后台设置谁能改」） */
   字段权限挡: string | null;
+  /** 各列表给各角色设的默认显示列（1214A）；没设过 = {}。能不能改看 能改（系统管理员） */
+  列表默认列?: 列表默认列配置;
   /** 「后台设置谁能改」表，只有存过的项；没存的项 = 默认建议 */
   改权限: 改权限配置;
   /** 「线索分配」那一屏：规则关着、或者这个人什么都看不到 = null */
@@ -100,6 +104,7 @@ export default function OrgTab({ value }: { value: 组织架构 }) {
       <LeadAssignSeg ctx={ctx} />
       <OrgSyncSeg ctx={ctx} />
       <FieldPermCard ctx={ctx} />
+      <ListColsCard ctx={ctx} />
       <EditPermCard ctx={ctx} />
       <TrashHelpersCard ctx={ctx} />
       <InvoiceMarkersCard ctx={ctx} />
