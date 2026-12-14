@@ -5,7 +5,7 @@
  *   - 继续持有：沉睡时叫「我还在跟」（理由可空），待回收时叫「写理由继续持有」（理由必填）。只把三个节点一起顺延规则里的每次天数，钟不拨零。
  *     每轮（沉睡轮、待回收轮）一次；累计次数、合计顺延天数两个上限都查，用满任一个就不给（以 算三态() 的 继续持有 为准）。
  *     额度挂在客户钟上：换负责人不动；记了有内容的沟通回满（读的时候判，见 tri-state-quota.ts）
- *   - 谁能点：负责人本人；直属上级从沉睡第 30 天（第 120 天）起代选，同样扣额度，留痕「由 XX 代选」并通知原负责人（M-公海-23）；
+ *   - 谁能点：负责人本人；直属上级只在即将回收第一天代选（E-726），必须同时填一条有效沟通记录（记成一条沟通、按有效沟通拨钟，不另顺延；代选本身不扣额度，因为是有效沟通，按 M-公海-38 把这个客户的继续持有额度回满），留痕「由 XX 代选」并通知原负责人；
  *     待回收时收到提醒的条线总管理（tri-state-people.ts 找条线总管理）和系统管理员也能写理由继续持有（M-公海-17），同样扣额度、留痕、通知负责人
  *   - 被挡裁决（到期该进公海、被同事在推的项目挡住）：负责人所在条线的总管理 / 系统管理员。
  *     暂缓回收：不扣继续持有额度，裁决后 30 天内不再推、之后每月提醒（提醒节奏在 算三态()）；30 天内再点被拒。
@@ -17,10 +17,15 @@ import { 查完再写 } from "@/lib/check-then-write";
 import { 看全部 } from "@/lib/team-scope";
 import { 生效组织规则 } from "@/lib/project/org-rules-store";
 import { beijingDay } from "@/lib/business-clock";
-import { 算三态, 加天, 差天, 代选起点天, 被挡提醒间隔, 暂缓回收上限次数, type 三态结果 } from "./tri-state";
-import { 留痕方式, 暂缓回收, 让同事结束项目, 暂缓回收次数 } from "./tri-state-quota";
-import { 收三态客户, 写钟, 三态开着, 存归零, type 三态客户 } from "./tri-state-db";
+import { 算三态, 加天, 差天, 被挡提醒间隔, 暂缓回收上限次数, type 三态结果 } from "./tri-state";
+import { 留痕方式, 暂缓回收, 让同事结束项目, 暂缓回收次数, 判沟通无意义, 无意义不能存话, 无效沟通原因of, 无效原因话 } from "./tri-state-quota";
+import { 收三态客户, 写钟, 三态开着, 存归零, 读占位词, type 三态客户 } from "./tri-state-db";
 import { 读组织 } from "./org";
+import { recordAudit } from "@/lib/audit";
+import { 清历史隐藏标记 } from "./history-hide";
+import { 记重复标记, 内容是复制上一条 } from "./meaningless-dup";
+import { 不是同号留痕 } from "./same-number-mark";
+import { 定沟通方式, 定发起主体 } from "./dict";
 import { 能继续持有三态, 能代选三态, 能裁决三态, 能总管理继续持有三态, type 谁 } from "./permissions";
 import { notify } from "./notify";
 import { 通知里的客户名 } from "./notice-mask";
@@ -32,29 +37,40 @@ export type 在计时 = Extract<三态结果, { 计时: true }>;
 
 const 没开话 = "客户三态没开";
 const 不在计时话 = (原因: string) => `这位客户现在不计三态（${原因}）`;
-/** 上级代选从沉睡第几天起（M-公海-23「沉睡第 30 天（第 120 天）起」），从进沉睡那天数 */
-export const 代选起始 = (r: 在计时) => r.节点天.沉睡 + 代选起点天;
-export const 能代选了 = (r: 在计时) => r.状态 !== "活跃" && r.第几天 >= 代选起始(r);
+/**
+ * 上级代选「我还在跟」只在即将回收第一天开放（E-726，客户 12-02：21 / 42 / 1 下就是第 42 天）：第几天 = 即将回收节点天，且还在待回收。
+ * 起始 = 那一天是第几天（从基准日数，含继续持有顺延）；沉睡期、即将回收的后几天、暂缓待收都不开放。
+ *  */
+export const 代选起始 = (r: 在计时) => r.节点天.待回收;
+/**
+ * 代选窗口 = 即将回收第一天（第 42 天），或本轮第一次待回收提醒发出的那天（停机跨日、提醒晚发时不丢这一天的机会）：
+ * 第一次提醒 = 本轮待回收提醒次数正好 1 次、且最近一次就在今天
+ */
+export const 能代选了 = (r: 在计时, c: 三态客户, 今天: string) =>
+  r.状态 === "待回收" && (r.第几天 === 代选起始(r) || (c.事实.本轮待回收提醒次数 === 1 && c.事实.本轮最近待回收提醒日 === 今天));
+/** 上级代选的代价：同时填一条有效沟通记录；沟通记录没填 / 无效不能提交，也不延长计时 */
+export const 代选要沟通话 = "代选「我还在跟」要同时填一条有效沟通记录（写清沟通内容），不填不能提交";
 
 /** 到期暂缓回收（被挡）的按待回收这一轮算（T11：暂缓用满后走继续持有） */
 export const 是待回收轮 = (r: 在计时) => r.状态 === "待回收" || (r.状态 === "该进公海" && r.被挡);
 
 /**
  * 我点「我还在跟 / 写理由继续持有」按什么身份算、能不能点（按钮动作和客户详情状态条共用，状态条只看不写）：
- * 负责人本人；直属上级（沉睡第 30 天起代选）；待回收轮收到提醒的条线总管理 / 系统管理员（同时是上级、上级还不能代选时按总管理）。额度不够也在这里回错话
+ * 负责人本人；直属上级（只在即将回收第一天代选：记一条有效沟通、重新计时、额度按有效沟通回满，不查继续持有额度）；待回收轮收到提醒的条线总管理 / 系统管理员（同时是上级、上级还不能代选时按总管理）。额度不够也在这里回错话
  */
-export function 继续持有身份(me: 谁, c: 三态客户, r: 在计时, org: Awaited<ReturnType<typeof 读组织>>): { 身份: "本人" | "上级" | "总管理"; 轮: "沉睡" | "待回收" } | { 错: string } {
+export function 继续持有身份(me: 谁, c: 三态客户, r: 在计时, org: Awaited<ReturnType<typeof 读组织>>, 今天: string): { 身份: "本人" | "上级" | "总管理"; 轮: "沉睡" | "待回收" } | { 错: string } {
   const 本人 = 能继续持有三态(me, c, org);
   const 待回收轮 = 是待回收轮(r);
   const 是上级 = !本人 && 能代选三态(me, c, org);
   const 是总管理 = !本人 && 待回收轮 && 能总管理继续持有三态(me, c, org);
   // 身份取并集：又是直属上级、又是这条线的总管理 / 系统管理员的，上级还没到代选日（待回收节点 − 沉睡节点 < 30 天的设置）时按总管理算（M-公海-17）；
   // 上级能代选时照旧按上级。沉睡轮总管理本来就不能持，不变
-  const 上级 = 是上级 && (能代选了(r) || !是总管理);
+  const 上级 = 是上级 && (能代选了(r, c, 今天) || !是总管理);
   const 总管理 = 是总管理 && !上级;
   if (!本人 && !上级 && !总管理) return { 错: 待回收轮 ? "只有负责人本人、直属上级、这条线的总管理或系统管理员能继续持有" : "只有负责人本人或直属上级能继续持有" };
-  if (上级 && !能代选了(r)) return { 错: `直属上级从沉睡待定第 ${代选起点天} 天（第 ${代选起始(r)} 天）起才能代选` };
-  if (!r.继续持有.能推) return { 错: r.继续持有.不能原因 ?? "现在不能继续持有" };
+  if (上级 && !能代选了(r, c, 今天)) return { 错: `直属上级只在即将回收第一天（第 ${代选起始(r)} 天）能代选「我还在跟」` };
+  // 上级代选本身不扣负责人的继续持有额度（记的是有效沟通：不顺延，额度按 M-公海-38 回满），所以不查额度，只看上面的代选窗口
+  if (!上级 && !r.继续持有.能推) return { 错: r.继续持有.不能原因 ?? "现在不能继续持有" };
   return { 身份: 本人 ? "本人" : 上级 ? "上级" : "总管理", 轮: 待回收轮 ? "待回收" : "沉睡" };
 }
 
@@ -82,41 +98,74 @@ async function 事务里算(现在: Date): Promise<备好 | { 错: string }> {
  * 继续持有（「我还在跟」/「写理由继续持有」，上级代选同一个入口：点的人不是负责人、是直属上级时按代选记）。
  * 成功回剩下的次数和合计天数
  */
-export async function 继续持有(me: 我, customerId: string, 理由?: string | null, 现在: Date = new Date()): Promise<三态动作结果> {
+export async function 继续持有(me: 我, customerId: string, 理由?: string | null, 现在: Date = new Date(), 沟通?: string | null): Promise<三态动作结果> {
   const 备 = await 事务里算(现在);
   if ("错" in 备) return { ok: false, error: 备.错 };
   const { 规则, org, 今天 } = 备;
   const 话 = (理由 ?? "").trim().slice(0, 500);
+  // 代选记的沟通 method / initiator 照普通「快速记沟通」默认值填（不加选择框）
+  const 方式 = await 定沟通方式(undefined, "OTHER");
+  const 发起 = await 定发起主体(undefined, "OTHER");
+  if (!方式.ok) return { ok: false, error: 方式.error };
+  if (!发起.ok) return { ok: false, error: 发起.error };
   const 结果 = await 看全部(() => 查完再写(async (tx) => {
     const c = (await 收三态客户(tx, [customerId], 规则, org, 现在)).get(customerId);
     if (!c) return { ok: false as const, error: "找不到这位客户" };
     const r = 算三态(c.事实, 规则.三态, 今天);
     if (!r.计时) return { ok: false as const, error: 不在计时话(r.原因) };
     await 存归零(tx, [c]);
-    const 身份 = 继续持有身份(me, c, r, org);
+    const 身份 = 继续持有身份(me, c, r, org, 今天);
     if ("错" in 身份) return { ok: false as const, error: 身份.错 };
     const 上级 = 身份.身份 === "上级", 总管理 = 身份.身份 === "总管理";
     const 代选 = 上级 || 总管理;
     const 轮 = 身份.轮;
-    if (轮 === "待回收" && !话) return { ok: false as const, error: "即将回收时要写理由才能继续持有" };
-    const 天数 = 规则.三态.继续持有.每次天数;
-    const 说 = 话 || "我还在跟";
+    // 上级代选（E-726）：必须同时填一条有效沟通记录，不填 / 无效不能提交；上级代选记有效沟通，重新计时（代选本身不扣额度、不顺延；因为记的是有效沟通，按 M-公海-38 额度回满，holdCount 归 0，不是点一下就归零）
+    const 沟通话 = (沟通 ?? "").trim().slice(0, 2000);
+    if (上级) {
+      if (!沟通话) return { ok: false as const, error: 代选要沟通话 };
+      const 词表 = await 读占位词(tx);
+      const 判 = 判沟通无意义(沟通话, "OTHER", { 占位词: 词表 });
+      if (判.无意义) return { ok: false as const, error: 无意义不能存话(沟通话, 判) };
+      const 无效 = 无效沟通原因of(沟通话, { 占位词: 词表 });
+      if (无效) return { ok: false as const, error: `这条${无效原因话[无效]}，不算有效沟通，不能代选；请写清沟通内容` };
+      // 重复上一条：和普通记沟通同一个判定函数、同一范围（同客户上一条、不限作者，见 meaningless-dup.ts），一字不差不算有效沟通，拒掉并留一条审计（拒绝不写库，审计在事务外记）
+      if (await 内容是复制上一条(tx, { customerId, ownerId: me.id, 内容: 沟通话, 此刻: 现在 })) return { ok: false as const, error: `这条和客户上一条沟通一字不差（重复上一条），不算有效沟通，不能代选；请写清这次的沟通内容`, 重复: true as const };
+    } else if (轮 === "待回收" && !话) return { ok: false as const, error: "即将回收时要写理由才能继续持有" };
+    const 天数 = 上级 ? 0 : 规则.三态.继续持有.每次天数;
+    const 说 = 话 || (上级 ? "我还在跟（已记一条有效沟通）" : "我还在跟");
+    let 沟通Id: string | null = null;
+    if (上级) {
+      const 新沟通 = await tx.followUp.create({
+        data: { type: 方式.type, ...(方式.method !== undefined ? { method: 方式.method } : {}), ...(发起.initiator !== undefined ? { initiator: 发起.initiator } : {}), title: "上级代选「我还在跟」", content: 沟通话, status: "已完成", occurredAt: 现在, createdAt: 现在, customerId, ownerId: me.id },
+        select: { id: true },
+      });
+      沟通Id = 新沟通.id;
+      await 记重复标记(tx, 沟通Id);
+      // 最近跟进照普通记沟通取最新一条（不算同号留痕、不晚于现在）
+      const 最新 = await tx.followUp.findFirst({ where: { customerId, occurredAt: { lte: 现在 }, deletedAt: null, ...不是同号留痕 }, orderBy: { occurredAt: "desc" }, select: { occurredAt: true } });
+      await tx.customer.update({ where: { id: customerId }, data: { lastFollowAt: 最新?.occurredAt ?? null } });
+      await 清历史隐藏标记(tx, customerId); // 同普通记沟通：历史导入项目默认隐藏，有新沟通就放出来
+    }
     const 留 = await tx.entCustomerStateLog.create({
-      data: { customerId, fromState: 轮, toState: 轮, userId: me.id, via: 总管理 ? 留痕方式.总管理代选 : 上级 ? 留痕方式.上级代选 : 留痕方式.本人, reason: 代选 ? `由 ${me.name} 代选：${说}` : 说, holdDays: 天数, at: 现在 },
+      data: { customerId, fromState: 轮, toState: 轮, userId: me.id, via: 总管理 ? 留痕方式.总管理代选 : 上级 ? 留痕方式.上级代选 : 留痕方式.本人, reason: 代选 ? `由 ${me.name} 代选：${说}` : 说, holdDays: 上级 ? null : 天数, at: 现在 },
       select: { id: true },
     });
     // 按写进去的这一行重算，钟（状态、进入日、额度缓存）跟着挪
     const 新 = (await 收三态客户(tx, [customerId], 规则, org, 现在)).get(customerId)!;
     const 新r = 算三态(新.事实, 规则.三态, 今天);
-    if (新r.计时) await 写钟(tx, 新, 新r, 今天, 现在, `继续持有顺延 ${天数} 天，三个节点一起往后挪`);
-    await tx.entCustomerClock.update({ where: { customerId }, data: { holdUntil: 加天(今天, 天数), holdReason: 说 } });
+    if (新r.计时) await 写钟(tx, 新, 新r, 今天, 现在, (上级 ? "上级代选记了一条有效沟通，重新计时" : `继续持有顺延 ${天数} 天，三个节点一起往后挪`));
+    if (!上级) await tx.entCustomerClock.update({ where: { customerId }, data: { holdUntil: 加天(今天, 天数), holdReason: 说 } });
     const 额 = 新r.计时 ? 新r.继续持有 : r.继续持有;
-    return { ok: true as const, 剩次数: 额.剩次数, 剩天数: 额.剩天数, 代选, 负责人: c.salesOwnerId, 名: 通知里的客户名(c), 留痕Id: 留.id, 说 };
+    return { ok: true as const, 剩次数: 额.剩次数, 剩天数: 额.剩天数, 代选, 上级, 负责人: c.salesOwnerId, 名: 通知里的客户名(c), 留痕Id: 留.id, 说, 沟通Id };
   }));
-  if (!结果.ok) return 结果;
+  if (!结果.ok) {
+    if ("重复" in 结果) await recordAudit({ user: me, action: "update", entity: "Customer", entityId: customerId, summary: `上级代选「我还在跟」被拒：和客户上一条沟通一字不差（重复上一条）` });
+    return { ok: false, error: 结果.error };
+  }
+  if (结果.上级) await recordAudit({ user: me, action: "create", entity: "FollowUp", entityId: 结果.沟通Id, summary: `上级代选「我还在跟」，代负责人记了一条有效沟通`, detail: { customerId, 留痕Id: 结果.留痕Id } });
   if (结果.代选) {
     await notify([结果.负责人], {
-      kind: "三态", title: `「${结果.名}」由 ${me.name} 代选了继续持有`, body: `${结果.说}（钟没拨零，提醒推后 ${规则.三态.继续持有.每次天数} 天）`,
+      kind: "三态", title: `「${结果.名}」由 ${me.name} 代选了继续持有`, body: 结果.上级 ? `${结果.说}（已代你记一条有效沟通，计时从今天重新算）` : `${结果.说}（钟没拨零，提醒推后 ${规则.三态.继续持有.每次天数} 天）`,
       link: `/customers/${customerId}`, key: `tri-proxy:${结果.留痕Id}`,
     });
   }

@@ -409,7 +409,7 @@ export function 能继续持有三态(me: 谁, c: { salesOwnerId: string }, org:
 
 /**
  * 客户三态上级代选（M-公海-23）：客户负责人的实线直属上级（只一级、同业务线放行，同 能转让名下 的上级那条）；虚线上级、隔级、只读、只看某人的不行。
- * 「沉睡第 30 天（第 120 天）起」这个天数条件调用方按算出来的三态判
+ * 「第 42 天（或本轮首次待回收提醒当天）」这个天数条件调用方按算出来的三态判
  */
 export function 能代选三态(me: 谁, c: { salesOwnerId: string }, org: 组织 | null): boolean {
   if (老() || !org || 只读角色(me, org) || 只看的人(org, me.id) || c.salesOwnerId === me.id) return false;
