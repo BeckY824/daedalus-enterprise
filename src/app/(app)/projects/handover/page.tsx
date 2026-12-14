@@ -1,4 +1,3 @@
-import { notFound } from "next/navigation";
 import { requireUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { getBusiness } from "@/lib/business";
@@ -10,6 +9,7 @@ import { 公海分配候选 } from "@/lib/owners";
 import { 各对象的线, 接手线成员 } from "@/lib/enterprise/owner-same-line-pick";
 import { 生效组织规则 } from "@/lib/project/org-rules-store";
 import { 项目链接们 } from "@/lib/project/customer-detail-direct";
+import NoAccessPage from "@/components/NoAccessPage";
 import "./handover.css";
 import HandoverView from "./HandoverView";
 
@@ -23,12 +23,12 @@ export const dynamic = "force-dynamic";
 export default async function HandoverPage({ searchParams }: { searchParams?: Promise<{ focus?: string | string[] }> }) {
   const 焦点 = (await searchParams)?.focus;
   const me = await requireUser();
-  if (!企业版()) notFound();
+  if (!企业版()) return <NoAccessPage 类型="未打开" />;
   const org = await 权限组织();
-  if (!org || 只读角色(me, org)) notFound();
+  if (!org || 只读角色(me, org)) return <NoAccessPage 类型="无权限" 找谁="系统管理员" />;
   const 系统管理员 = 能改后台设置(me, org);
-  // 不是系统管理员、也不是谁的手填直属上级（在职离职都算）：这一页跟他没关系，直接打网址也 404
-  if (!系统管理员 && !(await prisma.entMember.count({ where: { managerId: me.id, userId: { not: me.id } } }))) notFound();
+  // 不是系统管理员、也不是谁的手填直属上级（在职离职都算）：这一页跟他没关系，直接打网址给「没有权限」说明页
+  if (!系统管理员 && !(await prisma.entMember.count({ where: { managerId: me.id, userId: { not: me.id } } }))) return <NoAccessPage 类型="无权限" 找谁="系统管理员" />;
   const [人们, 候选, 项目模式, 下属, 规则] = await Promise.all([
     读离职交接(me),
     公海分配候选(me),
