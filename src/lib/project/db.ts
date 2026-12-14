@@ -81,7 +81,7 @@ import { 记或发, 简种 } from "@/lib/enterprise/digest-round";
 import { 项目业务线, 认业务线, 业务线不认得, 业务线必填, type 成员线查 } from "@/lib/enterprise/assign-line";
 import { 进公海后负责人, 历史负责人, 项目放回人, 项目回避人, 回避人of, 进公海关待办, 一批id数, 进公海清组员, 进公海关主题, 放弃没发出的录音 } from "./pool-owner";
 import { 卡点随项目换人, 公海领走接手理由, 转让接手理由, 移出组员接手理由 } from "./blocker";
-import { 项目有未裁定异议, 改回异议人记已退回 } from "@/lib/enterprise/objection-guard";
+import { 项目有未裁定异议, 改回异议人记已退回, 手工退回放行手拨 } from "@/lib/enterprise/objection-guard";
 import { 换负责人待办, 待办痕, 手动转让痕 } from "./carry-tasks";
 import { 换负责人 } from "@/lib/project/owner-write";
 import { 分到人补底价提醒 } from "@/lib/project/commission-db";
@@ -762,7 +762,7 @@ export async function 改项目(me: 谁, projectId: string, patch: 编辑项目�
     const 现负责人 = 预读?.ownerId;
     // 1213A-small9：这一步在权限判断之前（事务外），没资格转让这个项目的人不查——让他在事务里先看到「项目不在了」/ 权限话，不透出冷却 / 回收次数提示
     if (现负责人 && 现负责人 !== patch.ownerId && 能转让项目(me, 预读!, org)) {
-      const 满 = await 回收暂停问题(patch.ownerId, undefined, me.id === patch.ownerId ? "主动" : "被动");
+      const 满 = await 回收暂停问题(patch.ownerId, undefined, me.id === patch.ownerId ? "主动" : "被动", await 手工退回放行手拨(prisma, me.id, patch.ownerId, { projectId: String(projectId ?? "") })); // 1215A-06c：手工退回给异议人放行手拨暂停
       if (满) return { ok: false, error: 满 };
       const 冷 = await 项目冷却问题([String(projectId ?? "")], patch.ownerId, me.id); // E-926 二：先回收暂停、再冷却
       if (冷) return { ok: false, error: 冷 };

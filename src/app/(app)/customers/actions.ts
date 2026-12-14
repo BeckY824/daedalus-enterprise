@@ -59,7 +59,7 @@ import { 等确认的申请移交, 作废申请移交 } from "@/lib/enterprise/h
 import { 同事项目保留知会 } from "@/lib/enterprise/notice-sources";
 import { 记转让异议入口 } from "@/lib/enterprise/objection";
 import { 自动记已退回后补, 通知撤销作废异议 } from "@/lib/enterprise/objection-judge";
-import { 客户有未裁定异议, 改回异议人记已退回 } from "@/lib/enterprise/objection-guard";
+import { 客户有未裁定异议, 改回异议人记已退回, 手工退回放行手拨, 随转不放行补话 } from "@/lib/enterprise/objection-guard";
 import { 异议已撤销, 异议可提, 异议待裁定 } from "@/lib/enterprise/objection-core";
 import { 还待分配状态 } from "@/lib/enterprise/market-transfer";
 import { 记换负责人, 是我刚换的, 删被撤的换负责人记录, 公海前负责人, 取转让留痕 } from "@/lib/owner-log-db";
@@ -778,7 +778,7 @@ export async function saveCustomer(input: CustomerInput, 接着?: unknown, 入�
   // 换了负责人才查（老客户挂在没角色的人名下，改别的字段不拦）。11-03 完成度 D3-9
   if (salesOwnerId !== 改前?.salesOwnerId) {
     // 编辑换负责人、新建给别人 = 接收，回收暂停的人也挡（Even：暂停接收新的分配和转让）；新建给自己不挡「暂停接收」，但关了接收的人自建自己名下的另判 自建不接收问题（建档向导、市场选了分配方式的已在前面判过，跳过）
-    const 不行 = 改前 || salesOwnerId !== me.id ? await 不能接收(salesOwnerId, 接收方式of(me.id, salesOwnerId)) : (await 不能当负责人(salesOwnerId)) ?? (已判负责人(接着) || 新分配 ? null : await 自建不接收问题(me.id, salesOwnerId));
+    const 不行 = 改前 || salesOwnerId !== me.id ? await 不能接收(salesOwnerId, 接收方式of(me.id, salesOwnerId), 改前 ? await 手工退回放行手拨(prisma, me.id, salesOwnerId, { customerIds: [改前.id] }) : false) : (await 不能当负责人(salesOwnerId)) ?? (已判负责人(接着) || 新分配 ? null : await 自建不接收问题(me.id, salesOwnerId));
     if (不行) return { ok: false, error: 不行 };
     // T-0226：已分出的客户负责人只能是销售（编辑客户换负责人）
     if (改前) { const 非销售 = await 客户分出后只能销售(salesOwnerId, [改前.id]); if (非销售) return { ok: false, error: 非销售 }; }
@@ -1535,8 +1535,8 @@ async function assignSalesOwner内(ids: string[], salesOwnerId: string, 原因?:
 
   if (!(await 在职(salesOwnerId))) return { ok: false, error: "该成员不存在或已停用，请选择一位在职成员" };
   // 没设角色的人、只读管理员不能接（交接也一样，原来能交接给管理员，11-03 完成度 C3-1）
-  const 不行 = await 不能接收(salesOwnerId, 接收方式of(me.id, salesOwnerId)); // 转给自己 = 主动：休息日不拦
-  if (不行) return { ok: false, error: 不行 };
+  const 不行 = await 不能接收(salesOwnerId, 接收方式of(me.id, salesOwnerId), await 手工退回放行手拨(prisma, me.id, salesOwnerId, { customerIds: ids, 随转: 逐项?.随转 })); // 转给自己 = 主动：休息日不拦；手工退回给异议人放行手拨暂停（1215A-06c；带随转项目的不放行，06d）
+  if (不行) return { ok: false, error: await 随转不放行补话(prisma, 不行, me.id, salesOwnerId, ids, 逐项?.随转) };
   // T-0226：已分出的客户负责人只能是销售（批量转让 / 单个转让 / 客户页转让都走这里）
   const 非销售 = await 客户分出后只能销售(salesOwnerId, ids);
   if (非销售) return { ok: false, error: 非销售 };
@@ -2461,7 +2461,7 @@ export async function patchCustomer(id: string, key: PatchableKey, value: string
     data.custStatus = r.值;
   } else if (key === "salesOwnerId") {
     if (typeof v !== "string" || !v || !(await 在职(v))) return { ok: false, error: "负责人不存在或已停用" };
-    const 不行 = await 不能接收(v, 接收方式of(me.id, v));
+    const 不行 = await 不能接收(v, 接收方式of(me.id, v), await 手工退回放行手拨(prisma, me.id, v, { customerIds: [id] }));
     if (不行) return { ok: false, error: 不行 };
     const 非销售 = await 客户分出后只能销售(v, [id]); // T-0226：就地改负责人
     if (非销售) return { ok: false, error: 非销售 };

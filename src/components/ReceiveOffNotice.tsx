@@ -8,10 +8,11 @@ import { createContext, useContext } from "react";
 import Link from "next/link";
 import { SchemeBar } from "@/components/SchemeC";
 
-type 值 = { 关着: boolean; 我: string };
+type 值 = { 关着: boolean; 我: string; 话?: string | null };
 const Ctx = createContext<值>({ 关着: false, 我: "" });
-export function ReceiveOffProvider({ 关着, 我, children }: { 关着: boolean; 我: string; children: React.ReactNode }) {
-  return <Ctx.Provider value={{ 关着, 我 }}>{children}</Ctx.Provider>;
+/** 话：被管理员暂停（手动暂停 / 禁止 / 回收满）时的整句（1215A-06），给了就用它、不给去设置的链接；没给 = 本人自己关了接收（原话 + 链接） */
+export function ReceiveOffProvider({ 关着, 我, 话, children }: { 关着: boolean; 我: string; 话?: string | null; children: React.ReactNode }) {
+  return <Ctx.Provider value={{ 关着, 我, 话 }}>{children}</Ctx.Provider>;
 }
 
 export const 提前拦话 = "你的接收线索是关着的，新建负责人是自己的客户 / 项目 / 线索会被拒。";
@@ -23,11 +24,13 @@ export function 该提前拦(关着: boolean, 我: string, 负责人: string | n
 }
 
 export default function ReceiveOffNotice({ 负责人, 空即自己 = false }: { 负责人: string | null | undefined; 空即自己?: boolean }) {
-  const { 关着, 我 } = useContext(Ctx);
+  const { 关着, 我, 话 } = useContext(Ctx);
   if (!该提前拦(关着, 我, 负责人, 空即自己)) return null;
   return (
     <div className="sc-bar-multi">
-      <SchemeBar kind="warn" label="接收已关" role="alert" testid="receive-off-notice" actions={<Link className="sc-act" href="/settings?tab=profile">去打开接收 ›</Link>}>{提前拦话}</SchemeBar>
+      {话
+        ? <SchemeBar kind="warn" label="接收已暂停" role="alert" testid="receive-off-notice">{话}</SchemeBar>
+        : <SchemeBar kind="warn" label="接收已关" role="alert" testid="receive-off-notice" actions={<Link className="sc-act" href="/settings?tab=profile">去打开接收 ›</Link>}>{提前拦话}</SchemeBar>}
     </div>
   );
 }

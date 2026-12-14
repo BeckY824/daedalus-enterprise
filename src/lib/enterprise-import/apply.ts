@@ -56,6 +56,7 @@ import { 带走并记下在事务里, 还带过来的活, 还项目, type 带走
 import { 记换负责人, 记客户放回人, 删被撤的换负责人记录, 公海前负责人 } from "../owner-log-db";
 import { 还待分配状态 } from "../enterprise/market-transfer";
 import { 收集后重算, 项目变了 } from "../enterprise/assign-write";
+import { 不接收的负责人们, 导入落暂停话, type 导入不接收种 } from "../enterprise/receive-pause";
 import { 读锁定名表, 锁定类, type 锁定名表 } from "../enterprise/assign-derive";
 import { 撤回项目公海 } from "../enterprise/pool-undo";
 import { 系统 } from "../project/timeout";
@@ -126,6 +127,8 @@ export type 写入结果 = {
 class 让位 extends Error {}
 
 export type 现场 = {
+  /** 1215A-06：这一段写之前读到的「此刻不接收的负责人」；新建行落到他们名下 = 这一行写不进（记进失败明细），以写的这一刻为准 */
+  不接收?: ReadonlyMap<string, 导入不接收种>;
   批次Id: string;
   源: 来源;
   m: 映射;
@@ -839,6 +842,11 @@ export async function 落值(tx: Tx, 现: 现场, w: 待写, 上次: 值表 | nu
 
 async function 写一条(tx: Tx, 现: 现场, w: 待写): Promise<结果> {
   const ref = await tx.entExternalRef.findUnique({ where: 引用键(现.源, w.实体, w.外部ID) });
+  if (!ref && !w.并入 && 现.不接收 && w.实体 !== "contact" && w.实体 !== "followup") {
+    // 1215A-06 归档导入接「接收关」：新增的客户 / 线索 / 项目落到此刻不接收的人名下 = 写不进（试跑后、写之前才暂停的也拦在这里）
+    const 种 = 现.不接收.get(String((w.实体 === "customer" ? w.值.salesOwnerId : w.值.ownerId) ?? ""));
+    if (种) throw new 写不进(`${导入落暂停话(种)}，这一条没写；请改对负责人后再导`);
+  }
   if (w.并入) {
     const 主 = await tx.entExternalRef.findUnique({ where: 引用键(现.源, w.实体, w.并入), select: { targetId: true } });
     if (!主) throw new 写不进(`要并进的「${w.并入}」没写进去`);
@@ -1216,6 +1224,17 @@ async function 对照(tx: Tx, 现: 现场, w: 待写, ref: 引用行): Promise<�
   }
   // 1213A-small4 第 6 条：客户分配方式是锁定的（公海捞取 / 个人自持 / 人工锁定）：这一格不写、其余格照写，原因进「没写进去的」明细；「上次已写」留旧值（不当成原系统没改）
   if (await 去掉锁定的分配方式(tx, w.实体, ref.targetId, 改动, before, 冲, 现值, 上次, 新上次)) await 记没写的格(tx, 现.批次Id, w, 导入分配方式已锁话);
+  // 1215A-06c：已有的行，原系统这次给的负责人是此刻不接收（暂停 / 回收满 / 本人关了）的人、又和现在的不同 = 不改负责人（其余格照写），记进「没写进去的」；没变的照常更新
+  if (现.不接收 && (w.实体 === "customer" || w.实体 === "lead" || w.实体 === "opportunity")) {
+    const 键 = w.实体 === "customer" ? "salesOwnerId" : "ownerId";
+    const 种 = 键 in 改动 && 串(改动[键] ?? null) !== 串(现值[键] ?? null) ? 现.不接收.get(String(改动[键] ?? "")) : undefined;
+    if (种) {
+      delete 改动[键];
+      delete before[键];
+      if (键 in 上次) 新上次[键] = 上次[键]; else delete 新上次[键];
+      await 记没写的格(tx, 现.批次Id, w, `负责人没改：${导入落暂停话(种)}，这一行的负责人仍是原来的`); 金额没写 = true; // 1215A-06d：负责人没写进去的行不记完整指纹（同金额没写），那人恢复后同一份表再导能写进去
+    }
+  }
   // 转让异议待裁定的客户 / 项目不换负责人：整行跳过（对照行不更新，裁定后再导一次照常比对），原因进「没写进去的」明细
   const 拦 = await 负责人被异议拦(tx, w.实体, ref.targetId, 改动, 现值);
   if (拦) {
@@ -1295,6 +1314,7 @@ export async function 写一批(批次Id: string, 用户: Actor, opts: { 段长�
   const m = 解<映射 | null>(批.mapping, null);
   if (!m) throw new Error("这一批没有字段映射，请重新试跑");
   const 现 = await 开现场(批次Id, 批.source as 来源, m, 用户);
+  现.不接收 = await 不接收的负责人们(计划.slice(批.cursor).map((w) => (w.实体 === "customer" ? String(w.值.salesOwnerId ?? "") : w.实体 === "contact" || w.实体 === "followup" ? null : String(w.值.ownerId ?? ""))));
   const 失败们 = 解<失败明细[]>(批.note, []);
   await 落主渠道来源(计划.slice(批.cursor), 用户);
 

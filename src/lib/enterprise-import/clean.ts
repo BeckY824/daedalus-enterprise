@@ -42,6 +42,7 @@ import { 去联系人名渠道词, 原名备注 } from "./contact-name";
 import { 查电话, 号键, 号码带着字, 号码粘着字母 } from "../phone";
 import { 是占位号 } from "../placeholder-phone";
 import { 无负责人占位名 } from "../pool";
+import { 导入落暂停话 } from "../enterprise/receive-pause";
 import { 旧分配方式转五值 } from "../enterprise/dict-kinds";
 import { 拆多人, 进备注, 输单, 对客户类型, 客户类型留空, 客户类型未定, 客户类型等级, 值说法 } from "./mapping";
 import { 第一个节点, 是结局 } from "../project/nodes";
@@ -88,6 +89,11 @@ export type 本地索引 = {
    * 删了的客户身上的号、在用客户名下删了的联系人的号，按 归档号键 规整。在用的没撞、这里撞了 = 这一行不导。没给 = 不查
    */
   回收站号?: ReadonlySet<string>;
+  /**
+   * 1215A-06 归档导入接「接收关」：负责人 id → 为什么此刻不接收（手动暂停 / 禁止、回收满、本人关了接收；休息日不算，导入是运维动作）。
+   * 清洗时负责人落到这些人的客户 / 线索 / 项目行整条不导（预览标「负责人暂停接收」），请管理员改对照后重新试跑。没给 = 不查
+   */
+  不接收负责人?: ReadonlyMap<string, "暂停" | "禁止" | "回收满" | "关了">;
 };
 
 /** 号码撞到的我们这边那位联系人：名字 + 主客户（报告里点进主客户页） */
@@ -390,6 +396,18 @@ export function 清洗(记录: readonly 原始记录[], m: 映射, 本地: 本�
   const 问题们: 问题[] = [];
   const 出问题 = (r: 原始记录, 级别: 问题["级别"], 类别: 问题["类别"], 说明: string) =>
     问题们.push({ 级别, 类别, 实体: r.实体, 外部ID: r.外部ID, 行号: r.行号, 出处: r.出处, 说明 });
+
+  /** 1215A-06：这一行的负责人此刻不接收（手动暂停 / 禁止、回收满、本人关接收）→ 记「跳过」并返回 true，调用方整条不导 */
+  const 被拦负责人 = (r: 原始记录, id: string | null | undefined, 起?: number): boolean => {
+    const 种 = id ? 本地.不接收负责人?.get(id) : undefined;
+    if (!种) return false;
+    if (起 !== undefined) 问题们.splice(起); // 这一行此前记的提醒不用留，只留「不导」这一条
+    出问题(r, "跳过", "负责人暂停接收", `${导入落暂停话(种)}，这一条不导；请先把这位负责人在对照里改成别的成员（或等他恢复接收）再重新试跑`);
+    return true;
+  };
+
+  /** 1215A-06c：因负责人暂停接收被拦下的客户（外部 ID + 名键）；挂在它们名下的项目 / 联系人报告里说「负责人暂停接收」，不说「找不到客户」 */
+  const 被拦客户 = new Set<string>();
 
   /** 内贸归档导入（映射里有归档档位那一列）：客户电话格按「全部电话」拆（M-导入-34） */
   const 归档导入 = Object.values(m.列.customer ?? {}).includes("archiveTier");
@@ -782,6 +800,10 @@ export function 清洗(记录: readonly 原始记录[], m: 映射, 本地: 本�
         return null;
       }
     }
+    if ((ref && 被拦客户.has(`id|${ref}`)) || (名 && 被拦客户.has(`名|${名键(名)}`))) {
+      出问题(r, "跳过", "负责人暂停接收", `所属客户「${名 || ref}」的负责人暂停接收，客户这一条没导，所以这一条也不导；请先改对照里的负责人再重新试跑`);
+      return null;
+    }
     // 只给了客户名称、按名称挂不上（P-抬头-16）：没有全称的客户只能按所属客户 ID 挂，单独一类、报告里逐行列出
     if (名 && !ref) 出问题(r, "跳过", "按名称挂不上", `找不到叫「${名}」的客户（没有全称的客户只能按所属客户 ID 挂），这一条不导`);
     else 出问题(r, "跳过", "找不到客户", ref || 名 ? `找不到所属客户「${名 || ref}」，这一条不导` : "没有所属客户，这一条不导");
@@ -1024,6 +1046,11 @@ export function 清洗(记录: readonly 原始记录[], m: 映射, 本地: 本�
           ...(channelId ? { channelId } : {}),
           ...新,
         };
+        if (!目标 && 被拦负责人(r, String(值.salesOwnerId ?? ""), 起)) {
+          被拦客户.add(`id|${r.外部ID}`);
+          if (全称) 被拦客户.add(`名|${名键(全称)}`);
+          continue;
+        } // 以前导过的（目标）是更新，不算新增，不拦
         // 没导过的撞了我们这边的客户（号或名），整条不导（M-导入-24 / 29）
         if (!目标) {
           const 论 = 查已有客户(本地, 全称, [phone, ...号.另, whatsapp, 座机]);
@@ -1132,6 +1159,8 @@ export function 清洗(记录: readonly 原始记录[], m: 映射, 本地: 本�
         if (清线索联系人.原文) 附加.push(原名备注(清线索联系人.原文));
         if (号.wechat) 附加.push(`微信：${号.wechat}`);
         if (号.whatsapp) 附加.push(`WhatsApp：${号.whatsapp}`);
+        const 线索属主 = 负责人(r, s.值.owner);
+        if (!目标 && 被拦负责人(r, 线索属主)) continue;
         收(
           r,
           {
@@ -1142,7 +1171,7 @@ export function 清洗(记录: readonly 原始记录[], m: 映射, 本地: 本�
             industry: s.值.industry ?? null,
             source: s.值.source ? (查格式("来源", s.值.source) ?? s.值.source) : "其他",
             status: 对值(r, "线索状态", s.值.status, "待跟进", "线索状态"),
-            ownerId: 负责人(r, s.值.owner),
+            ownerId: 线索属主,
             remark: 拼备注(s.值.remark, ...附加),
           },
           { 目标 },
@@ -1253,6 +1282,8 @@ export function 清洗(记录: readonly 原始记录[], m: 映射, 本地: 本�
           }
         }
         const 钱 = 项目成交钱格(r, s.值, 项目, 附加);
+        const 商机属主 = 负责人(r, s.值.owner);
+        if (!目标 && 被拦负责人(r, 商机属主)) continue;
         const w = 收(
           r,
           {
@@ -1263,7 +1294,7 @@ export function 清洗(记录: readonly 原始记录[], m: 映射, 本地: 本�
             probability,
             expectedDealAt,
             closedAt,
-            ownerId: 负责人(r, s.值.owner),
+            ownerId: 商机属主,
             remark: 拼备注(s.值.remark, ...附加),
             ...钱,
           },

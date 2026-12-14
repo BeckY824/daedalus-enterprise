@@ -22,6 +22,8 @@ import { 等通知推完 } from "@/lib/enterprise/notify";
 import { 读组织 } from "@/lib/enterprise/org";
 import { 月份 } from "@/lib/enterprise/lead-assign";
 import { 规则 } from "@/lib/enterprise/rules";
+import { 自动分配不参与key } from "@/lib/enterprise/lead-assign";
+import { 手动暂停接收话 } from "@/lib/enterprise/receive-pause";
 import { 超时转生效key, 超时转扫一遍, 超时通知种类 } from "@/lib/enterprise/reply-overdue";
 import { 验证时限生效key, 初判计时生效key, 九十拍生效key, 验证时限扫一遍, 验证时限通知种类 } from "@/lib/project/lead-verify-timeout";
 import { 到期时刻 } from "@/lib/enterprise/merge-request";
@@ -164,6 +166,27 @@ describe("发起：谁能发、哪些拦", () => {
     expect(await 发起跨负责人并(prisma, a, b, 丁)).toMatchObject({ ok: false, error: expect.stringContaining("只有留下项目的负责人") });
     expect(await raw.entProjectMergeRequest.count()).toBe(0);
     expect(await 项(b).then((p) => p.result)).toBeNull();
+  });
+
+  it("1215A-06b：留下项目的负责人被手动暂停：发起（申请）和直接并都拦、话写明在哪改；确认那一刻才被暂停 = 申请失效；恢复后放行；规则关着不看", async () => {
+    const { a, b } = await 一对();
+    await setSetting(规则.线索分配.key, true);
+    const 暂 = async (态: "暂停" | null) => { await setSetting(自动分配不参与key, 态 ? { [乙.id]: 态 } : {}); invalidateSettingsCache(); 忘掉企业版范围(); };
+    await 暂("暂停");
+    const 句 = 手动暂停接收话(乙.name, "暂停");
+    expect(await 发起跨负责人并(prisma, a, b, 乙)).toMatchObject({ ok: false, error: expect.stringContaining(句) });
+    expect(await 发起跨负责人并(prisma, a, b, 销管)).toMatchObject({ ok: false, error: expect.stringContaining(句) });
+    expect(await raw.entProjectMergeRequest.count()).toBe(0);
+    await setSetting(规则.线索分配.key, false);
+    invalidateSettingsCache();
+    expect(await 跨并预览(prisma, a, b, 乙)).toMatchObject({ ok: true });
+    await setSetting(规则.线索分配.key, true);
+    await 暂(null);
+    const id = await 请(a, b);
+    await 暂("暂停"); // 申请在等确认时，留下项目的负责人被暂停
+    expect(await 处理跨并申请(prisma, id, 销管, "确认")).toMatchObject({ ok: false, error: expect.stringContaining(句) });
+    expect((await 申请(id)).status).toBe("已失效");
+    expect((await 项(b)).result).toBeNull();
   });
 
   it("确认人自己发起 = 直接并：不建申请、同事务并完、留痕「本人发起」；系统管理员发起也是直接并", async () => {
