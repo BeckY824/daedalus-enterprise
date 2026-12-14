@@ -245,7 +245,8 @@ describe("客户详情一次打开的查询条数", () => {
     expect(句.filter((q) => /^SELECT COUNT\(\*\).*FROM `EntProjectPayment`/.test(q.replace(/\s+/g, " ").replace(/`main`\./g, ""))).length).toBe(1);
     // 已签收物流状态 直查那句（只 select id、name、active）：渲染路径不该有
     expect(句.filter((q) => /^SELECT `EntDictItem`\.`id`, `EntDictItem`\.`name`, `EntDictItem`\.`active` FROM `EntDictItem` WHERE `EntDictItem`\.`kind` = \?/.test(q.replace(/\s+/g, " ").replace(/`main`\./g, ""))).length).toBe(0);
-    expect(句.length).toBeLessThanOrEqual(节点推进线索上限);
+    // 超了把这一遍的明细带进报错（偶发多 1 条时，靠它看是哪一句多出来，不必再猜）
+    expect(句.length, 句.length > 节点推进线索上限 ? `共 ${句.length} 条：\n${句.map((q, i) => `${i} ${q.replace(/\s+/g, " ").replace(/`main`\./g, "").slice(0, 200)}`).join("\n")}` : undefined).toBeLessThanOrEqual(节点推进线索上限);
   });
 
   it("字典合读（预读页面字典）和逐类现读 企业字典 一个结果：新库第一次（要建默认）、建好以后（走合读）都一样", async () => {
