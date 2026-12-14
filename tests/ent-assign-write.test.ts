@@ -258,7 +258,7 @@ describe("守门：入口都调了 项目变了 / 重算客户分配", () => {
 
   it("改项目分配方式的几处都接了（分配线索 / 公海领旧项目 / 撤销自动分配 / 落新客户分配）", () => {
     expect(读("leads/assign-actions.ts")).toMatch(/改方式\) await 项目变了\(/);
-    expect(读("customers/pool-actions.ts")).toMatch(/assignMode: a\.way \} \}\);\s*\n\s*await 项目变了\(/);
+    expect(读("customers/pool-actions.ts")).toMatch(/改项目分配方式\(tx, a\.me, id, a\.way, "领取"\);[^\n]*\n\s*await 项目变了\(/);
     expect(读("enterprise/auto-assign-undo.ts")).toMatch(/还了\.count\) await 项目变了\(/);
     expect(读("project/new-cust-assign.ts")).toMatch(/await 项目变了\(tx, \[x\.customerId\]\)/);
   });
@@ -276,7 +276,7 @@ describe("守门：入口都调了 项目变了 / 重算客户分配", () => {
 
   it("不改的入口还是原样：销售自己建档记个人自持（E-1230 六.4）、公海捞取照写、页面人工改照锁", () => {
     expect(读("customers/actions.ts")).toMatch(/if \(记自持\) await 补客户分配\(tx, created\.id, 客户分配序号\.个人自持\)/);
-    expect(读("customers/pool-actions.ts")).toMatch(/await 写公海捞取\(tx, id\)/);
+    expect(读("customers/pool-actions.ts")).toMatch(/await 写公海捞取\(tx, id, \{/);
     expect(读("customers/actions.ts")).toMatch(/人工改分配方式的锁\(/);
   });
 

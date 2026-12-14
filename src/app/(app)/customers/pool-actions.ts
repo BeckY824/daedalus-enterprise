@@ -61,7 +61,7 @@ import { 客户退回前查联系方式, 退回号码种类表 } from "@/lib/ent
 import { 还负责人 } from "@/lib/project/owner-write";
 import { 要补潜客培育, 零项目客户补潜客培育, 撤回补的潜客培育 } from "@/lib/project/nurture";
 import { 系统分配方式 } from "@/lib/project/proj-fields";
-import { 写项目公海捞取, 记分配方式历史 } from "@/lib/enterprise/pool-way";
+import { 写项目公海捞取, 改项目分配方式 } from "@/lib/enterprise/pool-way";
 import { 写公海捞取, 还公海捞取前的客户分配, type 出公海原值 } from "@/lib/enterprise/customer-assign-way";
 import { 项目变了 } from "@/lib/enterprise/assign-write";
 import { 验号码 } from "@/lib/enterprise/contact-format";
@@ -1274,10 +1274,7 @@ async function 领旧的这条(
     ? (a.出.公海项目.includes(a.目标.id) ? a.目标.id : "")
     : a.出.记下.培育?.[0] ?? (await 最近的在推项目(tx, a.cid, a.谁)) ?? "";
   if (!id) throw new 查重领取作废(a.目标 ? "要领的那条公海项目刚被人动过，这次没领" : "这位客户名下没有能挂沟通的在推项目，这次没领");
-  // 1215A-07：这条按查重领取的口径记「自动分配」（F-016，不改）；前面刚随客户写成「公海捞取」的，这一次覆盖也记一条历史，不留没说明的改动
-  const 现方式 = (await tx.project.findUnique({ where: { id }, select: { assignMode: true } }))?.assignMode ?? null;
-  await tx.project.update({ where: { id }, data: { assignMode: a.way } });
-  if (现方式 !== a.way) await 记分配方式历史(tx, { id: a.me }, { entity: "Project", id }, 现方式, a.way, "领取");
+  await 改项目分配方式(tx, a.me, id, a.way, "领取"); // 1215A-07：按查重领取的口径记「自动分配」（F-016，不改）；前面随客户写成「公海捞取」的，这次覆盖也记一条历史
   await 项目变了(tx, [a.cid]); // 1213A-B4：客户分配方式跟项目走
   // 公海 = 从线索公海里带出来的那条：不计本月已分
   return { id, 公海: !!a.目标 };

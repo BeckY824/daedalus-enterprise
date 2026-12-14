@@ -83,3 +83,12 @@ export async function 还项目公海捞取(
   await 记分配方式历史(db, { id: 操作人 }, { entity: "Project", id: 项目id }, 叫法, (d.原 as string | null) ?? null, 事由);
   return true;
 }
+
+/** 单个项目的分配方式改成 新（值变了才写），同一笔事务里记一条历史；查重领取按自己的口径覆盖时用 */
+export async function 改项目分配方式(
+  db: Pick<Prisma.TransactionClient, "project" | "auditLog" | "user">, 操作人: string, 项目id: string, 新: string, 事由: 事由,
+): Promise<void> {
+  const 原 = (await db.project.findUnique({ where: { id: 项目id }, select: { assignMode: true } }))?.assignMode ?? null;
+  await db.project.update({ where: { id: 项目id }, data: { assignMode: 新 } });
+  if (原 !== 新) await 记分配方式历史(db, { id: 操作人 }, { entity: "Project", id: 项目id }, 原, 新, 事由);
+}
