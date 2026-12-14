@@ -8,7 +8,8 @@
  */
 import { 读市场成员们 } from "@/lib/enterprise/market-db";
 import { 企业版 } from "@/lib/enterprise/switch";
-import { 在潜客培育, 在验证, 读当前, 可判无效, 能拍板, 创建人是销售, 销售初判, type 谁, type 结果 } from "./lead-verify";
+import { 在潜客培育, 在验证, 读当前, 可判无效, 能拍板, 创建人是销售, 销售初判, 无效交给, type 谁, type 结果 } from "./lead-verify";
+import { 读组织 } from "@/lib/enterprise/org";
 
 export type 终止附 = { 无效原因?: string | null; 备注?: string | null; 凭证?: string | null };
 export type 送复核结果 = 结果 & { 送复核?: "市场复核" | "总管理终判"; 已结束?: true };
@@ -31,4 +32,17 @@ export async function 改送市场复核(me: 谁, projectId: unknown, 附: 终�
   // 销售建的初判即终判：当场结束，不送审（不带 送复核）
   const 终 = 创建人是销售(org, p.creatorId, await 读市场成员们(org));
   return r.ok ? (终 ? { ...r, 已结束: true as const } : { ...r, 送复核: 交给 }) : r;
+}
+
+export type 判无效预告 = "当场结束" | "送市场复核" | "送管理员最终确认" | "照旧";
+
+/**
+ * 首页 AI 卡出卡时的预告（F-079 尾巴）：和 改送市场复核 同一套判法（可判无效 + 创建人是销售 + 无效交给），不在前端另判。
+ * 照旧 = 这一条不走判无效（市场成员负责、待分配、仅记录用，直接结束）；确认时仍以服务端那一刻的状态为准
+ */
+export async function 算判无效预告(p: { ownerId: string; creatorId: string; awaitAssignAt: Date | null; source?: string | null; phase?: string; node?: string }): Promise<判无效预告> {
+  const org = await 读组织();
+  if (!可判无效(org, p)) return "照旧";
+  if (创建人是销售(org, p.creatorId, await 读市场成员们(org))) return "当场结束";
+  return (await 无效交给(org)) === "总管理终判" ? "送管理员最终确认" : "送市场复核";
 }
