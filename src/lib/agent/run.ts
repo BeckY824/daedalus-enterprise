@@ -15,8 +15,7 @@ import { randomUUID } from "node:crypto";
  * 过程通过 emit 推出去：每次工具调用一条 step（running → done + summary）。
  */
 import { chatMessagesJSON, chatTextStream, buildSystemPrompt, chatTools, type ToolMessage } from "../llm";
-import { TOOLS as 全部工具, TOOL_MAP as 全部工具表, proposalVocab, query_records说明, query_records参数, type ToolContext } from "./tools";
-import { 工具结果字数上限 } from "./records-reply";
+import { TOOLS as 全部工具, TOOL_MAP as 全部工具表, proposalVocab, query_records说明, query_records参数, 工具结果字数上限, type ToolContext } from "./tools";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 新功能开着 } from "@/lib/capability";
 import { 项目写工具名 } from "./project-tools";
