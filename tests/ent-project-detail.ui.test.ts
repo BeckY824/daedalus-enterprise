@@ -3664,14 +3664,20 @@ describe("结算块（财务管理）", () => {
         await 钮.click();
         const 框 = page.locator(".proj-settle-modal");
         await 框.getByRole("spinbutton", { name: "已开票金额" }).fill("700000");
+        // 原因必填：没写点保存 = 页面拦，不调服务端
+        await 框.getByRole("button", { name: /保\s*存/ }).click();
+        await 框.getByText("改已开票金额要写原因").waitFor();
+        expect(await 记(page, "__改开票")).toBe(0);
+        await 框.getByRole("textbox", { name: "改已开票金额的原因" }).fill("客户补开一张发票");
         await 框.getByRole("button", { name: /保\s*存/ }).click();
         await expect.poll(() => 记(page, "__改开票")).toBe(1);
-        expect(await page.evaluate(() => (window as unknown as { __改开票: unknown[][] }).__改开票[0])).toEqual(["p1", 700000, { 已开票金额: 610000, 结算金额: 1341200 }]);
+        expect(await page.evaluate(() => (window as unknown as { __改开票: unknown[][] }).__改开票[0])).toEqual(["p1", 700000, { 已开票金额: 610000, 结算金额: 1341200 }, "客户补开一张发票"]);
         await page.locator(".ant-message-success").getByText("已改已开票金额").waitFor();
         // 服务端回错：框不关、显示原句
         await page.evaluate(() => { (window as unknown as Record<string, unknown>).__改开票回 = { ok: false, error: "刚有人改过，已刷新，请核对后再存" }; });
         await 钮.click();
         await 框.getByRole("spinbutton", { name: "已开票金额" }).fill("800000");
+        await 框.getByRole("textbox", { name: "改已开票金额的原因" }).fill("再核一次");
         await 框.getByRole("button", { name: /保\s*存/ }).click();
         await 框.getByText("刚有人改过，已刷新，请核对后再存").waitFor();
         expect(errors).toEqual([]);

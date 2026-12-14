@@ -311,7 +311,7 @@
       "src/lib/project/profile-receipts.ts": "36002591e2aa65f4",
       "src/lib/project/self-assign-mode.ts": "331dbd7dd2ee9110",
       "src/lib/project/settle-history.ts": "c619a9d1b40d95a9",
-      "src/lib/project/settle-write.ts": "ea658340ab870ff2",
+      "src/lib/project/settle-write.ts": "727f20efc6343abc",
       "src/lib/research/actions.ts": "57272423d1690847",
       "src/lib/research/ent-store.ts": "959b31d0be9ca1e0",
       "src/lib/research/stream.ts": "804876c1784816ef",
