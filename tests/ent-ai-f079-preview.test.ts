@@ -91,8 +91,8 @@ describe("预告写准（服务端算好带进卡）", () => {
     expect(话).toContain("定结局");
     expect(话).not.toContain("判无效");
     expect(话).not.toContain("送市场复核");
-    const r = await 确认(卡, 市场);
-    expect(r.ok).toBe(true);
+    const r = await 确认(卡, 老板);
+    expect(r).toMatchObject({ ok: true });
     expect((await prisma.project.findUniqueOrThrow({ where: { id } })).result).toBe("线索流失");
     expect(await prisma.entLeadVerify.count({ where: { projectId: id, pending: { not: null } } })).toBe(0);
     if (r.ok) { expect(r.message).not.toMatch(/送市场复核|送管理员/); expect(r.结果话 ?? "").not.toContain("会送"); }
