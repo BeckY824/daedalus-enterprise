@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useRef, type DetailsHTMLAttributes } from "react";
 import { usePathname } from "next/navigation";
 import { 记一次使用, 记页面打开, 盯露出 } from "@/lib/use-count-client";
-import { 页面功能 } from "@/lib/enterprise/use-count-registry";
+import { 页面功能 } from "@/lib/use-count-pages";
 
 /** 挂上就记一次「看了某页签 / 卡」（1215A-15，lib/use-count-client.ts；不渲染任何东西） */
 export function UseCountMount({ 功能 }: { 功能: string }) {
