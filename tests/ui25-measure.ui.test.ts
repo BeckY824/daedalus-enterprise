@@ -5,11 +5,12 @@
  */
 import { readFileSync } from "node:fs";
 import { 读全局样式 } from "./css-read";
-import { afterAll, beforeAll, expect, it } from "vitest";
+import { afterAll, beforeAll, expect, it, vi } from "vitest";
 import { build, type Plugin } from "esbuild";
 import path from "node:path";
 import { chromium, type Browser, type Page } from "playwright";
 
+vi.setConfig({ testTimeout: 90_000 }); // 每条要开好几张真页，CI 慢机默认 20 秒不够
 let browser: Browser, 流包: string, 菜单包: string, 转让包: string, 页头包: string, 计划包: string;
 const 桩: Plugin = { name: "ui25", setup(b) {
   const stub = (filter: RegExp, code: string) => b.onResolve({ filter }, a => ({ path: a.path, namespace: "fixture", pluginData: code }));
@@ -97,9 +98,10 @@ const 流量 = (page: Page) => page.evaluate(() => {
   return { 条左: 条.left, 条右: 条.right, 出左: 出?.left ?? 条.right, 出右: 出?.right ?? 条.right, 当左: 当.left, 当右: 当.right, 名省略: !!名 && 名.scrollWidth > 名.clientWidth, 横溢: document.documentElement.scrollWidth - innerWidth };
 });
 
-it("流程条：当前一步带「已停留 N 天」，长阶段名 / 三位数天数 / 窄到 360 都不压进出口、不被条左缘裁", async () => {
+// 一档宽度一条用例（每条 6 页）：原来一条开 30 页，CI 慢机 20 秒跑不完
+for (const w of [...四档, 360]) it(`流程条：当前一步带「已停留 N 天」，长阶段名 / 三位数天数都不压进出口、不被条左缘裁：宽 ${w}`, async () => {
   const 名们 = ["商机赢单赢得很长啊啊啊", "方案", "方案敲定与评审与签约前的风险评估全流程"];
-  for (const w of [...四档, 360]) for (const 天 of [123, 7]) for (const 阶段名 of 名们) {
+  for (const 天 of [123, 7]) for (const 阶段名 of 名们) {
     const { page, errors } = await 开(流包, w, { 天, 阶段名 });
     try {
       await page.locator(".proj-stage-node").first().waitFor();

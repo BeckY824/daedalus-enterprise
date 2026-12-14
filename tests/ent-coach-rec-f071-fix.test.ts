@@ -272,7 +272,7 @@ it("「丢掉」先确认（和「删掉」同一写法）；续传完说「最�
   expect(草稿条).toContain('onClick={() => set问丢(g.录音)} data-testid="crec-local-drop"');
   expect(草稿条).toContain("丢掉后这台设备上没传的片就没了，不能恢复");
   expect(草稿条).toContain('className="pd-del-band"');
-  expect(草稿条).toContain("最后一小段没存上，时长可能偏短");
+  expect(草稿条).toContain('set话说(`${尾 ?? "最后一小段没存上"}，时长可能偏短`)'); // 估得出丢了多少就说多少（尾丢话），估不出照旧这句
   expect(草稿条).toContain("说漏了(g.录音)");
   expect(草稿条).toContain("说漏了(d.id)");
 });
