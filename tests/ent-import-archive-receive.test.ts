@@ -1,0 +1,100 @@
+/**
+ * 1215A-06：归档导入（迁移导入 enterprise-import）接「接收关」和管理员暂停（E-1137 第三节：名单里写到暂停的人名下的行，预览标出、改了负责人再导）。
+ * 负责人落到「手动暂停 / 禁止 / 回收满 / 本人关了接收」的人名下的新增行（客户 / 线索 / 项目）整条不导；以前导过的（更新）不拦；
+ * 试跑后才暂停的（导到一半）在写的那一刻再判，记进失败明细。休息日不算（运维动作）。时钟用全局注入的接收时钟，数据全是编的。
+ */
+import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
+
+vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
+
+import { prisma } from "@/lib/prisma";
+import { resetDb } from "./reset";
+import { invalidateSettingsCache, setSetting } from "@/lib/settings";
+import { 规则 } from "@/lib/enterprise/rules";
+import { 试跑 } from "@/lib/enterprise-import/report";
+import { 写一批 as 只写一批, 定这批业务线 } from "@/lib/enterprise-import/apply";
+import { 清洗, 空索引 } from "@/lib/enterprise-import/clean";
+import { 自动分配不参与key } from "@/lib/enterprise/lead-assign";
+import { 存回收上限, 记回收 } from "@/lib/enterprise/recycle-cap";
+import { 存本人接收 } from "@/lib/enterprise/receive-self";
+import { 接收现在 } from "@/lib/enterprise/receive-clock";
+import { 导入落暂停话 } from "@/lib/enterprise/receive-pause";
+import type { 读出的表 } from "@/lib/enterprise-import/excel";
+import type { 实体, 原始记录, 映射 } from "@/lib/enterprise-import/types";
+
+const 写一批: typeof 只写一批 = async (id, ...r) => { await 定这批业务线(id, "外贸"); return 只写一批(id, ...r); };
+const 表 = (名: string, 实体: 实体, 表头: string[], 行: string[][]): 读出的表 => ({ 名, 实体, 表头, 行, 行号: 行.map((_, i) => i + 2), 提醒: [] });
+const 客户表 = () => 表("客户.xlsx", "customer", ["记录ID", "客户名称", "手机号码", "客户负责人"], [
+  ["C1", "编造客户甲", "13800000001", "张伟"],
+  ["C2", "编造客户乙", "13800000002", "李娜"],
+]);
+const 线索表 = () => 表("线索.xlsx", "lead", ["线索ID", "线索名称", "联系人", "电话", "负责人"], [["L1", "编造线索", "陈总", "13600000001", "张伟"]]);
+const 我 = { id: "tester-id", name: "测试员" };
+let 张伟 = "";
+let 李娜 = "";
+
+type 态 = "暂停" | "禁止" | "回收满" | "关了";
+const 进入 = async (id: string, t: 态) => {
+  if (t === "关了") await 存本人接收(id, { 接收: false });
+  else if (t === "回收满") {
+    const 现在 = 接收现在();
+    await 存回收上限({ 超时: 1, 沉睡: null, 能自领公海: false }, new Date(现在.getTime() - 3600_000));
+    await 记回收(id, "超时", `对象-${id}`, new Date(现在.getTime() - 1800_000));
+  } else {
+    await setSetting(规则.线索分配.key, true);
+    await setSetting(自动分配不参与key, { [id]: t });
+  }
+  invalidateSettingsCache();
+};
+
+beforeEach(async () => {
+  await resetDb();
+  invalidateSettingsCache();
+  await prisma.user.create({ data: { id: 我.id, email: "t@x", name: 我.name, title: "管理员", role: "ADMIN", password: "x" } });
+  张伟 = (await prisma.user.create({ data: { email: "zw@x", name: "张伟", title: "销售", role: "SALES", password: "x" } })).id;
+  李娜 = (await prisma.user.create({ data: { email: "ln@x", name: "李娜", title: "销售", role: "SALES", password: "x" } })).id;
+  await prisma.entMember.createMany({ data: [{ userId: 张伟, bizRole: "sales", line: "外贸" }, { userId: 李娜, bizRole: "sales", line: "外贸" }] });
+});
+afterAll(() => prisma.$disconnect());
+
+describe.each<态>(["暂停", "禁止", "回收满", "关了"])("归档导入：负责人 %s", (t) => {
+  it("试跑：落到他名下的新增行标「负责人暂停接收」不导，别人的行照常；正式导入只写别人的", async () => {
+    await 进入(张伟, t);
+    const { 批次Id } = await 试跑({ 来源: "excel", 用户Id: 我.id, 表: [客户表(), 线索表()], 建议器: null });
+    const 批 = await prisma.entImportBatch.findUniqueOrThrow({ where: { id: 批次Id } });
+    const 计划 = JSON.parse(批.plan ?? "[]") as { 实体: string; 外部ID: string }[];
+    expect(计划.map((w) => w.外部ID).sort()).toEqual(["C2"]);
+    const r = await 写一批(批次Id, 我);
+    expect(r).toMatchObject({ 状态: "done", 新建: 1, 失败: 0 });
+    expect(await prisma.customer.count({ where: { name: "编造客户甲" } })).toBe(0);
+    expect(await prisma.lead.count({ where: { name: "编造线索" } })).toBe(0);
+    expect(await prisma.customer.count({ where: { name: "编造客户乙", salesOwnerId: 李娜 } })).toBe(1);
+  });
+  it("导到一半：试跑时没暂停，写之前才暂停 → 写的那一刻拦，记进失败明细，别人的照写", async () => {
+    const { 批次Id } = await 试跑({ 来源: "excel", 用户Id: 我.id, 表: [客户表()], 建议器: null });
+    await 进入(张伟, t);
+    const r = await 写一批(批次Id, 我);
+    expect(r).toMatchObject({ 新建: 1, 失败: 1 });
+    expect(await prisma.customer.count({ where: { name: "编造客户甲" } })).toBe(0);
+    const 批 = await prisma.entImportBatch.findUniqueOrThrow({ where: { id: 批次Id } });
+    expect(批.note).toContain(导入落暂停话(t));
+  });
+});
+
+describe("清洗：纯函数口径", () => {
+  const 映射样: 映射 = {
+    列: { customer: { 外部: "id", 名称: "name", 电话: "phone", 负责人: "owner" } },
+    负责人: { 张伟: "u-zhang", 李娜: "u-li" },
+    值: { 阶段: {}, 线索状态: {}, 跟进类型: {}, 跟进状态: {} },
+    默认负责人Id: "",
+  };
+  const 条 = (外部: string, 负责: string): 原始记录 => ({ 实体: "customer", 外部ID: 外部, 字段: { 外部, 名称: `客户${外部}`, 电话: `1390000${外部.padStart(4, "0")}`, 负责人: 负责 }, 行号: 2, 出处: "t.xlsx" });
+  it("以前导过的（引用里有）是更新，不拦；没导过的拦；没给不接收名单 = 不查", () => {
+    const 索引 = { ...空索引(), 不接收负责人: new Map([["u-zhang", "暂停" as const]]) };
+    索引.引用.set("customer|1", "local-1");
+    const 出 = 清洗([条("1", "张伟"), 条("2", "张伟"), 条("3", "李娜")], 映射样, 索引);
+    expect(出.待写.map((w) => w.外部ID).sort()).toEqual(["1", "3"]);
+    expect(出.问题.filter((p) => p.类别 === "负责人暂停接收").map((p) => [p.外部ID, p.级别])).toEqual([["2", "跳过"]]);
+    expect(清洗([条("2", "张伟")], 映射样, 空索引()).待写.length).toBe(1);
+  });
+});

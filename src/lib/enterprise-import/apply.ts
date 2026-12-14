@@ -56,6 +56,7 @@ import { 带走并记下在事务里, 还带过来的活, 还项目, type 带走
 import { 记换负责人, 记客户放回人, 删被撤的换负责人记录, 公海前负责人 } from "../owner-log-db";
 import { 还待分配状态 } from "../enterprise/market-transfer";
 import { 收集后重算, 项目变了 } from "../enterprise/assign-write";
+import { 不接收的负责人们, 导入落暂停话, type 导入不接收种 } from "../enterprise/receive-pause";
 import { 读锁定名表, 锁定类, type 锁定名表 } from "../enterprise/assign-derive";
 import { 撤回项目公海 } from "../enterprise/pool-undo";
 import { 系统 } from "../project/timeout";
@@ -126,6 +127,8 @@ export type 写入结果 = {
 class 让位 extends Error {}
 
 export type 现场 = {
+  /** 1215A-06：这一段写之前读到的「此刻不接收的负责人」；新建行落到他们名下 = 这一行写不进（记进失败明细），以写的这一刻为准 */
+  不接收?: ReadonlyMap<string, 导入不接收种>;
   批次Id: string;
   源: 来源;
   m: 映射;
@@ -839,6 +842,11 @@ export async function 落值(tx: Tx, 现: 现场, w: 待写, 上次: 值表 | nu
 
 async function 写一条(tx: Tx, 现: 现场, w: 待写): Promise<结果> {
   const ref = await tx.entExternalRef.findUnique({ where: 引用键(现.源, w.实体, w.外部ID) });
+  if (!ref && !w.并入 && 现.不接收 && w.实体 !== "contact" && w.实体 !== "followup") {
+    // 1215A-06 归档导入接「接收关」：新增的客户 / 线索 / 项目落到此刻不接收的人名下 = 写不进（试跑后、写之前才暂停的也拦在这里）
+    const 种 = 现.不接收.get(String((w.实体 === "customer" ? w.值.salesOwnerId : w.值.ownerId) ?? ""));
+    if (种) throw new 写不进(`${导入落暂停话(种)}，这一条没写；请改对负责人后再导`);
+  }
   if (w.并入) {
     const 主 = await tx.entExternalRef.findUnique({ where: 引用键(现.源, w.实体, w.并入), select: { targetId: true } });
     if (!主) throw new 写不进(`要并进的「${w.并入}」没写进去`);
@@ -1295,6 +1303,7 @@ export async function 写一批(批次Id: string, 用户: Actor, opts: { 段长�
   const m = 解<映射 | null>(批.mapping, null);
   if (!m) throw new Error("这一批没有字段映射，请重新试跑");
   const 现 = await 开现场(批次Id, 批.source as 来源, m, 用户);
+  现.不接收 = await 不接收的负责人们(计划.slice(批.cursor).map((w) => (w.实体 === "customer" ? String(w.值.salesOwnerId ?? "") : w.实体 === "contact" || w.实体 === "followup" ? null : String(w.值.ownerId ?? ""))));
   const 失败们 = 解<失败明细[]>(批.note, []);
   await 落主渠道来源(计划.slice(批.cursor), 用户);
 
