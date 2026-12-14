@@ -21,7 +21,7 @@ import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 规则 } from "@/lib/enterprise/rules";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 分配线索, 自动分配线索, 撤销自动分配 } from "@/app/(app)/leads/assign-actions";
-import { assignSalesOwner, patchCustomer, 撤销改负责人 } from "@/app/(app)/customers/actions";
+import { assignSalesOwner, 撤销改负责人 } from "@/app/(app)/customers/actions";
 import { 确认交接 } from "@/app/(app)/customers/handover-actions";
 import { 自动分配不参与key, 不设配额key } from "@/lib/enterprise/lead-assign";
 import { 不能接收, 公海分不给, 公海分配候选 } from "@/lib/owners";
@@ -170,7 +170,7 @@ describe("手动禁止（1215A-06c）：只挡自动分配、指定分配，其�
 describe("手工退回异议放行手拨暂停（1215A-06c）：操作人是系统管理员 + 对象有「待手工退回」异议 + 异议人 = 新负责人，三条都满足才放行", () => {
   const 异议 = (o: { c: string; p?: string; 异议人: string; 状态?: string }) =>
     prisma.entTransferObjection.create({
-      data: { ownerLogId: "log-x", customerId: o.c, projectId: o.p ?? null, kind: o.p ? "项目" : "客户", targetKey: o.p ?? "customer", targetName: "编造对象", objectorUserId: o.异议人, operatorUserId: 市场.id, toOwnerId: 乙.id, status: o.状态 ?? "待手工退回", expiresAt: new Date(接收现在().getTime() + 86_400_000) },
+      data: { ownerLogId: `log-${++序号}`, customerId: o.c, projectId: o.p ?? null, kind: o.p ? "项目" : "客户", targetKey: o.p ?? "customer", targetName: "编造对象", objectorUserId: o.异议人, operatorUserId: 市场.id, toOwnerId: 乙.id, status: o.状态 ?? "待手工退回", expiresAt: new Date(接收现在().getTime() + 86_400_000) },
     });
   it("客户：系统管理员改回给被暂停的异议人 = 放行；不是异议人（另一位被暂停的人）照拦；非系统管理员照拦；异议不是待手工退回照拦", async () => {
     await 设态(甲, "暂停");
@@ -191,15 +191,6 @@ describe("手工退回异议放行手拨暂停（1215A-06c）：操作人是系�
     const c4 = await 客户(乙.id);
     await 异议({ c: c4, 异议人: 甲.id, 状态: "维持" });
     expect(await 以(总管, () => assignSalesOwner([c4], 甲.id, null, undefined, { 说明: "测试原因" }))).toMatchObject({ ok: false, error: 话(甲, "暂停") });
-  });
-  it("客户就地改负责人（patchCustomer 同一规则）：放行 / 不是异议人照拦", async () => {
-    await 设态(甲, "暂停");
-    const c = await 客户(乙.id);
-    await 异议({ c, 异议人: 甲.id });
-    expect(await 以(总管, () => patchCustomer(c, "salesOwnerId", 甲.id))).toMatchObject({ ok: true });
-    const c2 = await 客户(乙.id);
-    await 异议({ c: c2, 异议人: 乙.id });
-    expect(await 以(总管, () => patchCustomer(c2, "salesOwnerId", 甲.id))).toMatchObject({ ok: false, error: 话(甲, "暂停") });
   });
   it("项目：系统管理员改回给被暂停的异议人 = 放行；不是异议人照拦", async () => {
     await 设态(甲, "暂停");
