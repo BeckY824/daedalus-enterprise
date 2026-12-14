@@ -7,7 +7,7 @@
  * 逐项改仍在「开关总览」，这里不改单项。空值写「—」，每行一行省略号。
  */
 import { 记一次使用 } from "@/lib/use-count-client";
-import { use露出计数 } from "@/components/UseCount";
+import { useExposeCount } from "@/components/UseCount";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Input, Modal, Tooltip } from "antd";
 import { 包名们, type 包名, type 场景包预览 } from "@/lib/scene-packs";
@@ -28,7 +28,7 @@ const 话 = (v: boolean | string) => (typeof v === "boolean" ? (v ? "开" : "关
 const 调 = (来源: 全览行["来源"]) => (来源 === "场景包" ? "pack" : 来源 === "手动" || 来源 === "开通或手动" ? "hand" : 来源 === "默认" || 来源 === "恒开" ? "ok" : "none");
 
 export default function ScenePackTab({ 去卡 }: { 去卡?: (tab: string, 找: string) => void } = {}) {
-  const 盯 = use露出计数("scene-pack-view"); // 露出约 1 秒才计（15b-4）
+  const 盯 = useExposeCount("scene-pack-view"); // 露出约 1 秒才计（15b-4）
   const [就地, 提示条] = useSettingsNote();
   const [行们, set行们] = useState<全览行[] | null>(null);
   const [当前, set当前] = useState<包名 | null>(null);

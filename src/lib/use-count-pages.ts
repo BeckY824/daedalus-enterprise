@@ -34,9 +34,13 @@ export const 页面表: readonly (readonly [键: string, 页: string, 名: strin
 /** 地址 → 页面功能键（没登记的页 = null）。精确按段匹配，:x 当任意一段；纯函数 */
 export function 页面功能(pathname: string): string | null {
   const 段 = pathname.split("?")[0].split("/").filter(Boolean);
-  for (const [键, 页] of 页面表) {
-    const 模 = 页.split("/").filter(Boolean);
-    if (模.length === 段.length && 模.every((m, i) => m[0] === ":" || m === 段[i])) return 键;
+  // 写死的段（/customers/dupes）先于 :x（/customers/:id）：两遍，第一遍只认没有 :x 的
+  for (const 允许参数 of [false, true]) {
+    for (const [键, 页] of 页面表) {
+      const 模 = 页.split("/").filter(Boolean);
+      if (!允许参数 && 页.includes(":")) continue;
+      if (模.length === 段.length && 模.every((m, i) => (允许参数 && m[0] === ":") || m === 段[i])) return 键;
+    }
   }
   return null;
 }

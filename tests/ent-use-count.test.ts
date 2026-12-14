@@ -41,6 +41,10 @@ beforeEach(async () => {
   vi.stubEnv("CRM_ENTERPRISE", "1");
   mocks.user = null;
   重置使用计数合并();
+  // 路由的限流器挂在 globalThis，上一条灌满的计数不带进下一条
+  const 限 = (globalThis as unknown as { __crmUseCountLimit?: { 各键: Map<string, unknown>; 全局: { 起: number; 次: number } } }).__crmUseCountLimit;
+  if (限) { 限.各键.clear(); 限.全局 = { 起: 0, 次: 0 }; }
+  重置页面打开记忆();
 });
 afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
@@ -262,8 +266,8 @@ describe("整页打开：地址 → 功能、真的看到才记、同人同页 3
     expect(f).not.toHaveBeenCalled();
     expect(记页面打开("page-pool", "u1", 现, true)).toBe(true);
     expect(记页面打开("page-pool", "u1", 现 + 页面去重毫秒 - 1, true)).toBe(false);
-    expect(记页面打开("page-pool", "u2", 现 + 1, true)).toBe(true);
-    expect(记页面打开("page-leads", "u1", 现 + 2, true)).toBe(true);
+    expect(记页面打开("page-pool", "u2", 现 + 合并毫秒 + 1, true)).toBe(true);
+    expect(记页面打开("page-leads", "u1", 现 + 合并毫秒 + 2, true)).toBe(true);
     expect(记页面打开("page-pool", "u1", 现 + 页面去重毫秒, true)).toBe(true);
     expect(f).toHaveBeenCalledTimes(4);
   });
@@ -340,7 +344,7 @@ describe("守卫：登记表和调用处一一对应", () => {
   for (const p of 文件们) {
     const s = readFileSync(p, "utf8");
     for (const m of s.matchAll(/(?:记一次使用|记当前人使用)\(([^)]*)\)/g)) for (const k of m[1].matchAll(/"([a-z0-9-]+)"/g)) (调用[k[1]] ??= []).push(p);
-    for (const m of s.matchAll(/use露出计数\("([a-z0-9-]+)"\)/g)) (调用[m[1]] ??= []).push(p);
+    for (const m of s.matchAll(/useExposeCount\("([a-z0-9-]+)"\)/g)) (调用[m[1]] ??= []).push(p);
     for (const m of s.matchAll(/UseCountDetails\s+功能="([a-z0-9-]+)"/g)) (调用[m[1]] ??= []).push(p);
     for (const m of s.matchAll(/UseCountMount\s+功能="([a-z0-9-]+)"/g)) (调用[m[1]] ??= []).push(p);
   }

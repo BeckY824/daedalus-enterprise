@@ -33,7 +33,7 @@ export function PageOpenCount({ 人 }: { 人: string }) {
 }
 
 /** 露出约 1 秒才记一次（15b-4）：返回的函数挂到要盯的元素的 ref 上；元素没渲染（还在加载）就不记。预热 / 离屏 / 后台标签都不算 */
-export function use露出计数(功能: string): (el: Element | null) => void {
+export function useExposeCount(功能: string): (el: Element | null) => void {
   const 收 = useRef<(() => void) | null>(null);
   return useCallback((el: Element | null) => {
     收.current?.();
