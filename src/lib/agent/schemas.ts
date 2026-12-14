@@ -69,6 +69,7 @@ export const 只读SCHEMAS: Record<string, Schema> = {
       from: 串("YYYY-MM-DD"),
       to: 串("YYYY-MM-DD"),
       listParts: 真假("签约金额 / 单数追问「怎么来的」时给 true，列出组成这个数的那几笔"),
+      负责人: 串("某位同事的全名（可空；只看他一个人的签约数：总数和组成都只算他名下的；查不到 / 重名会说清）"),
     },
     required: ["metric"],
     additionalProperties: false,
