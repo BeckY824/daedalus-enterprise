@@ -35,12 +35,6 @@ const 项目 = async (customerId: string, ownerId: string, extra: Record<string,
 const 分配of = async (c: string) => (await prisma.customer.findUniqueOrThrow({ where: { id: c }, select: { assignWay: true } })).assignWay;
 const 锁of = async (c: string) => (await prisma.customer.findUniqueOrThrow({ where: { id: c }, select: { assignLock: true } })).assignLock;
 const 方式of = async (p: string) => (await prisma.project.findUniqueOrThrow({ where: { id: p }, select: { assignMode: true } })).assignMode;
-const 只留参与 = async (...们: 人[]) => {
-  const 全部 = await prisma.entMember.findMany({ select: { userId: true } });
-  await setSetting(自动分配不参与key, 全部.map((x) => x.userId).filter((id) => !们.some((u) => u.id === id)));
-  invalidateSettingsCache();
-};
-
 beforeEach(async () => {
   await resetDb();
   invalidateSettingsCache();
@@ -56,6 +50,8 @@ beforeEach(async () => {
   await setSetting(不设配额key, true);
   invalidateSettingsCache();
   忘掉企业版范围();
+});
+afterEach(() => { vi.unstubAllEnvs(); invalidateSettingsCache(); });
 
 // 1215A-07：公海领走 / 分走记「公海捞取」，客户和跟着带走的公海项目都写，原值进历史，撤销还原（E-1275 回 1、E-1284 第 3 题、E-1291、E-1292）
 const 历史of = (entity: "Customer" | "Project", id: string) => prisma.auditLog.findMany({ where: { entity, entityId: id, action: "pool-way" }, orderBy: [{ at: "asc" }, { id: "asc" }] });
