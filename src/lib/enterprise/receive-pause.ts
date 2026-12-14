@@ -82,7 +82,7 @@ export async function 手动暂停接收问题(userId: string): Promise<string |
 }
 
 /** 管理员暂停（手动暂停 / 禁止 + 回收满）合并问：项目合并并到 TA 名下用，只看暂停，不看本人开关和休息日 */
-export async function 管理员暂停接收问题(userId: string, 现在: Date = 接收现在()): Promise<string | null> {
+export async function 管理员暂停接收问题(userId: string, 现在: Date = new Date()): Promise<string | null> {
   const 种 = await 管理员暂停种of(userId, 现在);
   if (种 === null) return null;
   const { prisma } = await import("@/lib/prisma");
@@ -91,7 +91,7 @@ export async function 管理员暂停接收问题(userId: string, 现在: Date =
 }
 
 /** 此刻被管理员暂停的人们（下拉候选用）：id → 种 */
-export async function 管理员暂停们(现在: Date = 接收现在()): Promise<Map<string, 管理员暂停种>> {
+export async function 管理员暂停们(现在: Date = new Date()): Promise<Map<string, 管理员暂停种>> {
   const 出 = new Map<string, 管理员暂停种>();
   for (const id of (await 回收暂停们(现在)).keys()) 出.set(id, "回收满");
   for (const [id, 态] of Object.entries(await 手动暂停们())) if (!出.has(id)) 出.set(id, 态);
