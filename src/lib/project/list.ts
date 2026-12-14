@@ -1244,8 +1244,7 @@ export async function 读名单项目(me: { id: string; role?: string }, 字典:
   const 列 = 进得去.slice(0, 项目上限);
   // 后售培育（P-界面-63）：名单这一批一次判完（后售项目们），进程那格写后售培育
   const [可见, 后售们] = await Promise.all([看得到的客户(列.map((r) => r.customerId)), org ? 后售项目们(列) : Promise.resolve(new Set<string>())]);
-  const 最近ids = 列.flatMap((r) => (企业版() && r.followUps[0] ? [r.followUps[0].followUp.id] : [])); // 「最近一句」按项目详情同一判定遮（被遮的沟通们：隔级建的、市场视角进不了详情的项目上别人记的）：一批取完，不逐行查
-  const 被遮 = 最近ids.length ? await 被遮的沟通们(me, 最近ids) : new Set<string>();
+  const 最近ids = 列.flatMap((r) => (企业版() && r.followUps[0] ? [r.followUps[0].followUp.id] : [])); const 被遮 = 最近ids.length ? await 被遮的沟通们(me, 最近ids) : new Set<string>(); // 「最近一句」按项目详情同一判定遮（被遮的沟通们：隔级建的、市场视角进不了详情的项目上别人记的）：一批取完，不逐行查
   return {
     // 筛后超了上限被截掉，或封顶时后面还没取完：提示「这里只有最近改过的 N 个」（N = 筛后列出的条数）
     取到上限: 进得去.length > 项目上限 || 后面还有,
