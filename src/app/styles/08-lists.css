@@ -144,11 +144,13 @@
    antd 自己的「最宽 400 + 不折行 + 省略号」选择器更重，这两条都叠上 .ant-cascader-dropdown .ant-cascader-menu 压过它 */
 .chan-picker-pop.ant-cascader-dropdown .ant-cascader-menu .ant-cascader-menu-item { max-width: min(300px, 30vw); white-space: nowrap; }
 .chan-picker-pop.ant-cascader-dropdown .ant-cascader-menu .ant-cascader-menu-item-content { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* 手机（F-080）：「常用」一排按内容撑弹层，比屏幕宽时 antd 把弹层往左推出屏幕；弹层最宽 = 视口减两边留白，常用折行、胶囊一行省略 */
+.chan-picker-pop.ant-cascader-dropdown { max-width: calc(100vw - 16px); }
 .chan-num { font-variant-numeric: tabular-nums; }
 /* 选渠道弹层顶上的「常用」（T-0252 / T-0280）：本人最近用过的前 3 个，点一下就选上；无框、浅底小胶囊，一行、放不下省略号 */
-.chan-recent { display: flex; align-items: center; gap: var(--s2); padding: var(--s2) var(--s3); min-width: 0; }
+.chan-recent { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); padding: var(--s2) var(--s3); min-width: 0; }
 .chan-recent-t { flex: none; color: var(--text-muted); font-size: var(--fs-note); white-space: nowrap; }
-.chan-recent-i { min-width: 0; max-width: 40%; padding: 2px var(--s3); border: 0; border-radius: 999px; background: var(--brand-bg); color: var(--ink); font: inherit; font-size: var(--fs-note); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; outline: none; }
+.chan-recent-i { min-width: 0; max-width: 100%; padding: 2px var(--s3); border: 0; border-radius: 999px; background: var(--brand-bg); color: var(--ink); font: inherit; font-size: var(--fs-note); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; outline: none; }
 .chan-recent-i:hover { filter: brightness(0.97); }
 /* 关联线索格旁「不含已流失 N 条」（E-578）：和数字同一行，放不下「…」；表格行一行不折 */
 .chan-num-money { display: inline-flex; flex-direction: column; align-items: flex-end; max-width: 100%; min-width: 0; }
