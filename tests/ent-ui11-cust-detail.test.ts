@@ -26,7 +26,9 @@ describe("2-二-2a 步骤条出口 / 已停留", () => {
     expect(css).toContain(".proj-stage-exit::before");
   });
   it("当前步骤居中时扣掉出口宽", () => {
-    expect(读("src/app/(app)/projects/[id]/ProjectStages.tsx")).toContain("ol.clientWidth - 出口宽 - 当前.offsetWidth");
+    const 源 = 读("src/app/(app)/projects/[id]/ProjectStages.tsx");
+    expect(源).toContain("const 可见 = ol.clientWidth - 出口宽;");
+    expect(源).toContain("当前.offsetLeft - (可见 - 当前.offsetWidth) / 2"); // 真页量法在 ui25-measure「流程条」
   });
 });
 

@@ -82,7 +82,7 @@ async function 造凭证(customerId: string, by: string, projectId: string | nul
   return (await prisma.entInvalidProof.create({ data: { customerId, projectId, attachmentId: a.id, createdById: by } })).id;
 }
 const 项目 = async (c: string) =>
-  (await prisma.project.create({ data: { name: "一号项目", customerId: c, ownerId: 乙.id, creatorId: 老板.id, node: "线索验证" } })).id;
+  (await prisma.project.create({ data: { name: "一号项目", customerId: c, ownerId: 乙.id, creatorId: 乙.id, node: "线索验证" } })).id; // 销售自建：终止 = 判无效，初判即终判当场结束（F-079）
 const 流失 = { phase: "线索", node: "线索验证", result: "线索流失" } as never;
 
 describe("核无效原因附件：二选一", () => {

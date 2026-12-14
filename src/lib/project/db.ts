@@ -2401,6 +2401,9 @@ export async function 自动推得到(tx: Prisma.TransactionClient, 规则: 组�
   if (是仅记录用(p)) return null;
   // 待分配期间占位的建的人改字段：字段照存，不跟着自动推进（P-转-21、X-68 建的人不能推进）
   if (待分配占位(me, p)) return null;
+  // 线索在等复核 / 复核有结果在等销售处理（EntLeadVerify.pending 不空）：改节点那边被「等复核拦」，这里也不自动推（潜客培育等复核时补齐必填节点不动）；
+  // 撤回、接受复核之后 pending 清了，照常推。项目页「存一下会自动推」提示共用本函数，一起对
+  if (await 等复核拦(tx, p.id)) return null;
   const 下 = 下一步(p, 字典of(企业版()));
   if (!下) return null;
   // [待客户定 A] 下一格换了阶段（线索→商机、商机→订单）不自动推：企业版跨阶段退不回去（nodes.ts 改节点问题），停在本格，
