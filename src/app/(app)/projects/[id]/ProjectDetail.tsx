@@ -172,7 +172,7 @@ export type 项目详情 = {
   /** 在公海里、最近一次是我放回的（load.ts）；老调用方没给当不是 */
   放回的是我?: boolean;
   /** 服务端读的 企业版()：放回公海的说法跟着它走 */
-  企业版: boolean;
+  企业版: boolean; /** 隔级只看：沟通正文不给（空了写「沟通内容不可见」，不写「还没有沟通」） */ 沟通被遮?: boolean;
   /** 能删这个项目：企业版系统管理员或负责人本人（销售、销管、渠运，V3.5.1；进回收站），别的版本 = 能改 */
   能删?: boolean;
   /** 摆不摆「换客户」（合并客户第一批，11-25）：企业版、看得到客户、客户负责人本人（能删客户的角色）或系统管理员；拦不拦在预览里说 */
@@ -2142,7 +2142,7 @@ export default function ProjectDetail({
         <div id="project-follow-body" className={p.企业版 ? "proj-mod-body" : undefined}>
         {/* 教练主题（11-17）：没关的钉在最上面，不混进下面这一串沟通（看全部沟通那条时间线里也不混） */}
         <CoachTopics 数据={教练主题} projectId={p.id} />
-        {p.followUps.length === 0 && <div style={{ color: "var(--text-muted)" }}>{p.customer ? "还没有挂在这个项目上的沟通" : p.pooled ? "领取后可见" : "无权查看"}</div>}
+        {p.followUps.length === 0 && <div style={{ color: "var(--text-muted)" }}>{p.沟通被遮 ? "沟通内容不可见" : p.customer ? "还没有挂在这个项目上的沟通" : p.pooled ? "领取后可见" : "无权查看"}</div>}
         {搜着 && p.followUps.length > 0 && 列沟通.length === 0 && <div style={{ color: "var(--text-muted)" }}>没有对得上「{搜.trim()}」的沟通</div>}
         {!搜着 && 隐藏中 && 列沟通.length === 0 && <div style={{ color: "var(--text-muted)" }}>接手后还没有沟通；接手前的 {p.followUps.length} 条已隐藏</div>}
         {列沟通.map((f) => (

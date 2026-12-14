@@ -31,7 +31,7 @@ beforeAll(async () => {
     import ProjectRoster from '@/components/ProjectRoster';import PaneToggle from '@/components/PaneToggle';
     window.__route='';
     const 长='华东超长名字展览展示器材制造与进出口贸易集团股份有限公司上海分公司第二事业部';
-    const 行=(i)=>({id:'pj'+i,name:(i===1?长:'项目')+i,阶段:i%2?'商机':'线索',进程:'需求确认',结局:null,pooled:false,customerName:'客户'+i,lastType:null,lastMethod:null,lastAt:null,lastNote:'聊了报价'+长,nextAt:null,nextText:null});
+    const 行=(i)=>({id:'pj'+i,name:(i===1?长:'项目')+i,阶段:i%2?'商机':'线索',进程:'需求确认',结局:null,pooled:false,customerName:'客户'+i,lastType:null,lastMethod:null,lastAt:null,lastNote:i===2||i===3?null:'聊了报价'+长,沟通被遮:i===2?true:undefined,nextAt:null,nextText:null});
     const 名单=<ProjectRoster data={{rows:Array.from({length:12},(_,i)=>行(i+1)),取到上限:false}}/>;
     function 项目页(){return <div className="proj-wrap"><div className="proj-head"><PaneToggle 栏="roster" 位置="主区" 名="项目列表"/><div className="page-head"><h1>{长}</h1></div></div></div>;}
     createRoot(document.getElementById('root')).render(<App><BusinessProvider value={{...DEFAULT_BUSINESS,projectMode:true}}>
@@ -126,5 +126,20 @@ describe("项目详情：手机上也能打开中栏项目名单", () => {
         expect(errors).toEqual([]);
       } finally { await page.context().close(); }
     }
+  });
+});
+
+describe("名单上最近一句为空时的说法", () => {
+  it("被遮的项目写「沟通内容不可见」，真没沟通的才写「还没沟通」（隔级只看，E-1292 / E-1293）", async () => {
+    const { page, errors } = await 开(1280);
+    try {
+      await page.getByRole("button", { name: "显示项目列表" }).click();
+      const 抽屉 = page.locator(".pane-drawer .ant-drawer-content-wrapper");
+      await 抽屉.waitFor({ state: "visible" });
+      const 句 = async (id: string) => (await 抽屉.locator(`.roster-row[href="/projects/${id}"] .roster-note`).innerText()).trim();
+      expect(await 句("pj2")).toBe("沟通内容不可见");
+      expect(await 句("pj3")).toMatch(/^还没沟通/);
+      expect(errors).toEqual([]);
+    } finally { await page.context().close(); }
   });
 });

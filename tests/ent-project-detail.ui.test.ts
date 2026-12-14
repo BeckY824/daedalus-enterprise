@@ -2402,6 +2402,15 @@ describe("沟通卡头：隐藏接手前", () => {
     } finally { await page.close(); }
   });
 
+  it("隔级只看的项目（沟通被遮）：沟通卡写「沟通内容不可见」，不写「还没有挂在这个项目上的沟通」", async () => {
+    const { page, errors } = await 覆盖(1280, { 沟通被遮: true, followUps: [] });
+    try {
+      expect(await page.getByText("沟通内容不可见").count()).toBe(1);
+      expect(await page.getByText("还没有挂在这个项目上的沟通").count()).toBe(0);
+      expect(errors).toEqual([]);
+    } finally { await page.close(); }
+  });
+
   it("全是接手前的：藏了以后写清楚还有几条被藏，不是「还没有沟通」", async () => {
     const { page, errors } = await 覆盖(1280, { 我是负责人: true, followUps: [两条[0]] });
     try {

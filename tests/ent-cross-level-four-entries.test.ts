@@ -65,7 +65,13 @@ describe("兼角色 + 隔级", () => {
   it("沟通附件：取不到", async () => expect(await 取(兼, 项.隔.fa)).toBe(true));
   it("项目附件入口：不给", async () => expect(await 以(兼, () => 项目附件入口(项.隔.p))).toBeNull());
   it("项目附件：取不到", async () => { expect(await 取(兼, 项.隔.pa)).toBe(true); expect("错" in (await 以(兼, () => 认父记录({ projectId: 项.隔.p }, false)))).toBe(true); });
-  it("中栏名单：不带隔级那句", async () => { const r = await 以(兼, () => 读名单项目(兼, 团队版字典)); const x = r.rows.find((y) => y.id === 项.隔.p); expect(x).toBeTruthy(); expect(x!.lastNote).toBeNull(); });
+  it("中栏名单：不带隔级那句", async () => { const r = await 以(兼, () => 读名单项目(兼, 团队版字典)); const x = r.rows.find((y) => y.id === 项.隔.p); expect(x).toBeTruthy(); expect(x!.lastNote).toBeNull(); expect(x!.沟通被遮).toBe(true); });
+  it("详情和名单带「沟通被遮」标记（界面据此写「沟通内容不可见」）；直属、自己记的没有", async () => {
+    expect(await 以(兼, async () => (await 读项目详情(兼 as never, 项.隔.p) as { 沟通被遮?: boolean }).沟通被遮)).toBe(true);
+    expect(await 以(兼, async () => (await 读项目详情(兼 as never, 项.直.p) as { 沟通被遮?: boolean }).沟通被遮)).toBeUndefined();
+    const r = await 以(兼, () => 读名单项目(兼, 团队版字典));
+    expect(r.rows.find((y) => y.id === 项.直.p)!.沟通被遮).toBeUndefined();
+  });
 });
 describe("对照", () => {
   it("直属：详情正文照旧", async () => { const r = await 详情文(兼, "直"); expect(r.种).toBe("有"); expect(r.文).toBe(true); });
