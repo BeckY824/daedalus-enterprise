@@ -20,6 +20,7 @@ import { 生效客户范围 } from "@/lib/enterprise/customer-scope";
 import { 读市场身份, 是部门市场无市场角色 } from "@/lib/enterprise/market-view-db";
 import { 规整币种 } from "@/lib/currency";
 import { 金额能排 } from "@/lib/enterprise/amount-sort-gate";
+import { 客户节点排序ids } from "@/lib/project/customer-node-sort";
 import { 客户筛选条件, 客户排序, 金额排序ids, 转入排序ids, 在看子集, 关键词分页, type 客户条件 } from "../query";
 
 export type 相邻一位 = { id: string; page: number };
@@ -105,6 +106,17 @@ export async function 客户列表取页(raw: Record<string, string>): Promise<(
     let 全部: Promise<string[]> | null = null;
     return async (p) => {
       全部 ??= 条件().then((where) => 转入排序ids(where, 序.转入));
+      const ids = await 全部;
+      const page = 钳(p, ids.length);
+      return { ids: ids.slice((page - 1) * pageSize, page * pageSize), 还有下页: ids.length > page * pageSize, page };
+    };
+  }
+  // 当前节点排序（1214A-sort2）：只有企业版项目模式认（同 page.tsx）；排出来的次序跟「我能看的项目」，和列表页同一份
+  if (企 && b.projectMode && (sp.sort === "node-asc" || sp.sort === "node-desc")) {
+    const 向 = sp.sort;
+    let 全部: Promise<string[]> | null = null;
+    return async (p) => {
+      全部 ??= 条件().then((where) => 客户节点排序ids(me, where, 向));
       const ids = await 全部;
       const page = 钳(p, ids.length);
       return { ids: ids.slice((page - 1) * pageSize, page * pageSize), 还有下页: ids.length > page * pageSize, page };

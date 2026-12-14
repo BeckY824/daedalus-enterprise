@@ -61,6 +61,7 @@ import { 教练收窄中 } from "@/lib/enterprise/coach-scope";
 import { 统计按未收窄范围算 } from "@/lib/enterprise/coach-scope-stats";
 import { 汇总点开的名单 } from "@/lib/enterprise/stats-start-pure";
 import { 认来源筛选 } from "@/lib/enterprise/customer-source-filter";
+import { 新排序们, 是新排序, 是金额排序, 新排序页ids, 金额能按列排 } from "./sort-extra";
 
 /** 判了无效的三个叫法：列表上叫法后面跟原因摘要（客户 11-05（X-09）：「初验无效 · 原因」） */
 const 带原因的叫法: ReadonlySet<验证结果叫法> = new Set<验证结果叫法>(["初验无效", "终验无效", "无效线索"]);
@@ -222,7 +223,7 @@ function 认页码(v: unknown): number {
  * 项目列表能排的列（11-11 改服务端排，在全部筛选结果里排）：创建时间、预计成交（没填的总在最后）、负责人（按名字拼音）。
  * 不给 = 默认最近改过在前。每种都带主键做最后一道，翻页顺序稳定
  */
-export const 项目排序们 = ["created-asc", "created-desc", "deal-asc", "deal-desc", "owner-asc", "owner-desc"] as const;
+export const 项目排序们 = ["created-asc", "created-desc", "deal-asc", "deal-desc", "owner-asc", "owner-desc", ...新排序们] as const;
 export type 项目排序 = (typeof 项目排序们)[number] | "";
 export const 认项目排序 = (v: unknown): 项目排序 => ((项目排序们 as readonly unknown[]).includes(v) ? (v as 项目排序) : "");
 /** 列表（/projects 列表视图、/leads）认的排序：负责人列已无箭头（无天然先后），旧链接里的 owner-* 在这一步丢掉回默认；看板「再看」（读看板一列）仍用 认项目排序 认 owner-* */
@@ -924,7 +925,9 @@ async function 读项目列表内(
   const { where, 词, 企, 规则, 卡, 阶进, 市场, 创建人, 来源, 级别筛, 标签筛, 号码, 收回筛, 批 } = 条件;
   const 仅创 = await 仅创建人ids(me, where); // E-846：只因创建人看得到的项目，金额不给、合计不算
   const 开 = 结算开着(); // 金额第一刀：关着一切照旧；开着多取结算三列、合计带结算那支
-  const 排 = 认列表排序(sp.sort);
+  // 新排序（进程 / 金额 / 级别，sort-extra.ts）；金额：看不到全部行金额的人不认（改地址也排不出来）
+  const 金额可排 = await 金额能按列排(me.id);
+  const 排 = 是金额排序(认列表排序(sp.sort)) && !金额可排 ? "" : 认列表排序(sp.sort);
   const 每页 = 认每页(sp.pageSize);
   const 要页 = 认页码(sp.page);
   const 按负责人 = 排 === "owner-asc" || 排 === "owner-desc";
@@ -1010,6 +1013,7 @@ async function 读项目列表内(
       const 数 = new Map((await prisma.project.groupBy({ by: ["ownerId"], where, _count: { _all: true } })).map((g) => [g.ownerId, g._count._all]));
       列表ids = await 按负责人取ids(where, await 负责人顺序([...数.keys()], 排 === "owner-desc"), 数, (页 - 1) * 每页, 每页);
     } else if (!排) 列表ids = 全.slice((页 - 1) * 每页, 页 * 每页).map((r) => r.id);
+    else if (是新排序(排)) 列表ids = await 新排序页ids(where, 排, 企, 开, 页, 每页);
     else 列表ids = (await prisma.project.findMany({ where, orderBy: 排序of(排), skip: (页 - 1) * 每页, take: 每页, select: { id: true } })).map((r) => r.id);
     列ids = 分到列(全);
   } else {
@@ -1026,6 +1030,8 @@ async function 读项目列表内(
       // 负责人按名字拼音排（库里只会按编码排汉字）：先按人数定这一页落在哪几位名下，再最多 3 句取（按负责人取ids），不随人数涨
       const 数 = new Map(按人.map((g) => [g.ownerId, g._count._all]));
       列表ids = await 按负责人取ids(where, await 负责人顺序([...数.keys()], 排 === "owner-desc"), 数, (页 - 1) * 每页, 每页);
+    } else if (是新排序(排)) {
+      列表ids = await 新排序页ids(where, 排, 企, 开, 页, 每页);
     } else if (!看板) {
       直接取 = await 补回收起点留痕(await prisma.project.findMany({ where, orderBy: 排序of(排), skip: (页 - 1) * 每页, take: 每页, include }), prisma, 条件.今);
       列表ids = 直接取.map((r) => r.id);
@@ -1089,6 +1095,8 @@ async function 读项目列表内(
     // 不取列表页（客户页看板）时页码不归这里管，不给，界面就不会把地址栏上客户列表的页码改掉
     要的页: 要列表页 && typeof sp.page === "string" ? sp.page : undefined,
     排序: 排,
+    /** 这个人能不能按金额排（金额藏 / 按行遮的人 = false，表头不给箭头） */
+    金额可排,
     /** 看板列头按全部算（看板分列 的 全部） */
     看板合计,
     /** 看板每列各自取数时：列键 → 这一列按当前排序的前 每列条数 张卡片（看板分列 的 每列）；不是 = 不给 */

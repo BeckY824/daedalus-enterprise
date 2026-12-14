@@ -24,7 +24,7 @@ export type 客户项目概况 = { 项目数: number; 当前节点: string | nul
  * 别处可见范围不动。不在公海也就不用再剔我回避的公海项目（C-01 只管公海里的）。
  * 一句取回（成员只带我自己那一条，能看项目只认「我加入了没有」），按最近有动静的排，同客户详情页签的顺序
  */
-async function 我能看的项目们(me: 谁, where: Prisma.ProjectWhereInput) {
+export async function 我能看的项目们(me: 谁, where: Prisma.ProjectWhereInput) {
   const org = await 权限组织();
   const 行 = await prisma.project.findMany({
     where: { AND: [where, { pooledAt: null }] },

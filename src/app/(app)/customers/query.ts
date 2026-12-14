@@ -371,7 +371,7 @@ export function 客户排序(sort: string | undefined): { 金额: 金额排序 }
 }
 
 /** 排好的一页 id → 客户行（按 ids 的顺序）；金额、转入时间两种全范围排序共用 */
-async function 按排好的ids取行(where: Prisma.CustomerWhereInput, ids: string[]): Promise<取到的行[]> {
+export async function 按排好的ids取行(where: Prisma.CustomerWhereInput, ids: string[]): Promise<取到的行[]> {
   const rows = await prisma.customer.findMany({ where: { AND: [where, { id: { in: ids } }] }, select: 客户行字段 });
   const positions = new Map(ids.map((id, index) => [id, index]));
   return rows.sort((a, b) => positions.get(a.id)! - positions.get(b.id)!);
