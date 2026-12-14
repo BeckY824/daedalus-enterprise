@@ -46,6 +46,11 @@ export const 只个人可见段: readonly string[] = ["profile", "password", "ke
  * 锚 dict.<种类> 落在 EntDictSeg 里那一类的字典卡上，打开设置页带 #dict.<种类> 就切到那一类（seg/EntDictSeg.tsx 听地址栏和跳转事件）
  */
 // 只按标点和空白切，不按「的 / 时 / 是 / 和」这类单字切（切了会让每个字典都搜到一堆无关词）
+/**
+ * 整栏（页签）的搜索别名：只参与「整栏命中」，不在左栏显示（T-0322 ②）。
+ * 场景包页的三个包名、一键套用、开关全览，授权页的「试验田」，没有对应的具体设置项，靠这里搜到整栏
+ */
+export const 栏别名: Record<string, string> = { scene: "轻量 协同 强管控 开关全览 一键 套用 场景包", license: "试验田 授权 席位 有效期" };
 export const 说明关键词 = (说明: string): string[] => 说明.split(/[，。、；：（）()\s]/).map((x) => x.trim()).filter((x) => x.length >= 2);
 export const 字典设置项们: readonly 设置项[] = 字典种类们.map((k) => {
   const 定义 = 字典定义[k];
@@ -138,6 +143,8 @@ const 原表: readonly 设置项[] = [
   {"id":"business.skill_score_parties","段":"business","名":"能力打分参与方","别名":["上级评","自评","比例"],"说明":"上级评、自评各一个开关（马上生效），两边都开时可配上级占比（从下个月起生效）；只有直属上级能打分","类型":"开关","锚":"business.skill_score_parties","企业版专属":true,"需能力":["skill-score"]},
   {"id":"business.act.skillscorecard1","段":"business","名":"放弃修改","别名":[],"说明":"「放弃修改」按钮（能力打分公司默认权重）","类型":"按钮","锚":"business.act.skillscorecard1","需能力":["skill-score"]},
   {"id":"business.act.skillscorecard2","段":"business","名":"改回公司默认","别名":[],"说明":"「改回公司默认」按钮（能力打分按人单独一套）","类型":"按钮","锚":"business.act.skillscorecard2","需能力":["skill-score"]},
+  {"id":"business.act.skillscorecard3","段":"business","名":"放弃修改","别名":[],"说明":"「放弃修改」按钮（能力打分按人单独一套）","类型":"按钮","锚":"business.act.skillscorecard3","需能力":["skill-score"]},
+  {"id":"business.act.skillscorecard4","段":"business","名":"放弃修改","别名":[],"说明":"「放弃修改」按钮（能力打分参与方）","类型":"按钮","锚":"business.act.skillscorecard4","需能力":["skill-score"]},
   {"id":"org.rule.switch","段":"org","名":"组织规则开关","别名":["规则"],"说明":"每条组织规则一个开关","类型":"开关","锚":"org.rule.switch"},
   {"id":"org.rule.no_quota","段":"org","名":"不设配额","别名":["配额","不限额"],"说明":"线索分配下不设配额","类型":"开关","锚":"org.rule.no_quota"},
   {"id":"org.switch.market_judge","段":"org","名":"市场建线索当场判合格 / 不合格","别名":["市场判定","MQL","合格","不合格","当场判","潜客培育","合格率"],"说明":"市场成员新建线索时当场判合格或不合格","类型":"开关","锚":"org.switch.market_judge","企业版专属":true},

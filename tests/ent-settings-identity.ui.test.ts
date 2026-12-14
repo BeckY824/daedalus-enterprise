@@ -348,7 +348,7 @@ it("搜索框「只看开关」（单 2b）：没写词列出全部开关项，�
   const { page } = await 开页(browser, 页包, props("系统管理员", { 客户回收: true }), 1280);
   try {
     await page.getByTestId("set-only-switch").click();
-    expect(await page.getByTestId("set-only-switch").getAttribute("aria-pressed")).toBe("true");
+    expect(await page.getByTestId("set-only-switch").getAttribute("aria-checked")).toBe("true");
     const 全 = await page.locator("[data-set-hit]").evaluateAll((els) => els.map((e) => e.getAttribute("data-set-hit")));
     expect(全).toContain("appearance.theme");
     expect(全).toContain("recycle.switch"); // 组织规则开关在「组织架构」段，本例没给组织架构数据，不在可见段里；换同样是开关的「客户回收」
@@ -375,11 +375,11 @@ it("隐藏潜客培育（10.1 审后）：写「潜客培育」，「只看开�
 it("旧链接 ?tab=switches（单 2b 审后）：系统管理员打开「只看开关」按下；销售落回默认不按下", async () => {
   const 管 = await 开页(browser, 页包, props("系统管理员", { 客户回收: true }), 1280, "?tab=switches");
   try {
-    expect(await 管.page.getByTestId("set-only-switch").getAttribute("aria-pressed")).toBe("true");
+    expect(await 管.page.getByTestId("set-only-switch").getAttribute("aria-checked")).toBe("true");
   } finally { await 管.page.close(); }
   const 销 = await 开页(browser, 页包, props("成员"), 1280, "?tab=switches");
   try {
-    expect(await 销.page.getByTestId("set-only-switch").getAttribute("aria-pressed")).toBe("false");
+    expect(await 销.page.getByTestId("set-only-switch").getAttribute("aria-checked")).toBe("false");
   } finally { await 销.page.close(); }
 }, 60_000);
 
@@ -393,5 +393,46 @@ it("E-1026 审后必改：带 ?tab=project#project.dict_tabs 进页、项目模�
     expect(await page.locator('[data-set-group="biz"] .set-nav-grp[aria-current="true"]').count()).toBe(1);
     expect(await page.locator('[data-set-group="project"] .set-nav-grp[aria-current="true"]').count()).toBe(0);
     expect(errors).toEqual([]);
+  } finally { await page.close(); }
+}, 60_000);
+
+// 1214A-p4（U-15 / T-0162）：目录只亮一处、段标题不重复、旧链接 ?tab=switches 滚到「功能开关」卡
+it("U-15：左侧目录同时只有一处带底色；当前组名不铺底色、只加粗", async () => {
+  for (const 宽 of [1280, 1440, 390]) {
+    const { page, errors } = await 开页(browser, 页包, props("系统管理员", { 客户回收: true }), 宽);
+    try {
+      await page.getByRole("tab", { name: /个人资料/ }).waitFor();
+      expect(await page.locator(".set-nav .set-nav-i.on").count(), `宽 ${宽}`).toBe(1);
+      expect(await page.locator(".set-nav .set-nav-grp.on").count()).toBe(0);
+      expect(await page.locator('.set-nav .set-nav-grp[aria-current="true"]').count()).toBe(1);
+      expect(errors).toEqual([]);
+    } finally { await page.close(); }
+  }
+}, 60_000);
+
+it("U-15：「我能做什么」段里标题只出现一次（外层 h2），不再在卡里写第二遍", async () => {
+  const { page, errors } = await 开页(browser, 页包, props("成员"), 1280, "?tab=perm");
+  try {
+    const 段 = page.locator('[data-set-sec="perm"]');
+    await 段.waitFor();
+    expect(await 段.getByText("我能做什么", { exact: true }).count()).toBe(1);
+    expect(await 段.locator(".set-id-who").count()).toBe(1);
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+}, 60_000);
+
+const 组织架构带开关 = {
+  部门: [], 成员: [], 新建限角色待拦ids: [], 能改: true, 是老板: true, 线索不设配额: null,
+  功能开关: { market_judge: false, scan_detect: true, repeat_sleep_assign: false, pending_claim_remind: false, pool_by_line: false, create_roles: false },
+  规则开着: { 按组织看客户: false, 线索分配: false, 字段权限: false, 市场复核: true, 超时自动转: true, 主动放弃: false, 无意义沟通拦: true, 免打扰: true }, 字段权限: {}, 字段权限挡: null, 改权限: {}, 线索分配: null,
+};
+it("T-0162：旧链接 ?tab=switches（系统管理员）：滚到「功能开关」里第一个开关，在屏内、「只看开关」按下", async () => {
+  const { page, errors } = await 开页(browser, 页包, props("系统管理员", { 客户回收: true, 组织架构: 组织架构带开关 }), 1280, "?tab=switches");
+  try {
+    const 行 = page.locator('[data-set-id="org.switch.market_judge"]').first();
+    await 行.waitFor();
+    await expect.poll(async () => { const b = await 行.boundingBox(); return !!b && b.y >= 0 && b.y + b.height <= 800; }, { timeout: 5000 }).toBe(true);
+    expect(await page.getByTestId("set-only-switch").getAttribute("aria-checked")).toBe("true"); // 只看开关筛选打开时目录不摆组，所以不查组高亮
+    expect(errors.filter((e) => !e.includes("不测"))).toEqual([]); // 成员与部门段挂上后会去问通讯录概况，夹具里这类动作统一抛「不测」
   } finally { await page.close(); }
 }, 60_000);

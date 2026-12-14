@@ -21,7 +21,7 @@
 /* 渠道页 KPI 格：多币种长数字不撑破格子 */
 .ch-kpi-cell { min-width: 0; overflow: hidden; }
 /* 新建 / 编辑渠道弹窗：输入框、下拉 10px（--r-card），双列紧凑，1440×900 不出内部滚动条 */
-:root:root .ch-form-modal :is(.ant-input, .ant-input-affix-wrapper, .ant-select .ant-select-selector, .ant-picker, .ant-input-number) { border-radius: var(--r-card); }
+:root:root .ch-form-modal :is(.ant-input, .ant-input-affix-wrapper, .ant-select, .ant-picker, .ant-input-number) { border-radius: var(--r-card); }
 .ch-form-modal .ant-form-item { margin-bottom: 10px; }
 .ch-form-modal .ant-form-item-extra { font-size: var(--fs-min); }
 
@@ -236,6 +236,8 @@
 .cd-notice > .ant-alert { margin-bottom: 0 !important; }
 /* 右上角「更多操作 ▾」「发起点评 ▾」的小标题（antd 菜单分组标题）：灰字「项目 · 当前：名字」「客户」「当前项目：名字（节点）」，不可点；名字太长一行省略、悬停看全 */
 .rec-head-menu .ant-dropdown-menu-item-group-title { padding: 6px 12px 2px; }
+/* 1214A-ui25（T-0257）：弹层 14px 圆角里的选项原来只 4px（antd 小圆角），悬停底成了尖角块；选项统一 8px（--r-ctl） */
+:root:root:root :is(.rec-head-menu .ant-dropdown-menu-item, .rec-link-pop .ant-select-item) { border-radius: var(--r-ctl); }
 /* 菜单项两行（project-menu.tsx 两行）：上面名字，下面一行淡色小字说明 */
 .menu-2l { line-height: 1.4; padding: 2px 0; max-width: 280px; white-space: normal; }
 .menu-2l-note { font-size: var(--dt-aux, 12px); color: var(--text-muted); }
@@ -262,8 +264,8 @@
 /* 摆出来的那几颗能缩（最窄由 JS 按量尺写在 style 上），量尺里的不缩 */
 .cd-pj-pills > .cd-pj-pill[role=tab] { flex: 0 1 auto; }
 .cd-pj-pill.on { background: var(--brand-bg); border-color: transparent; color: var(--brand-deep); font-weight: 600; }
-/* 焦点框贴边（offset 0）：外面 .cd-pj-pills 只留了 2px 内边距，offset 1 时框伸出 3px、被裁掉 1px（11-23） */
-.cd-pj-pill:focus-visible { outline: 2px solid var(--brand); outline-offset: 0; }
+/* 1214A：项目切换条的键盘焦点框不画（用户 12-13「正常显示白色框即可」，选中只留白滑块），不换灰框；别处焦点框照旧 */
+.cd-pj-pill:focus, .cd-pj-pill:focus-visible { outline: none; -webkit-tap-highlight-color: transparent; }
 /* 「更多 N 个」放不下时的短样子「+N」（ProjectZone.tsx 量()） */
 .cd-pj-more.is-short { padding: 0 6px; gap: 4px; }
 .cd-pj-nm { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: inherit; }

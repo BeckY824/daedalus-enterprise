@@ -7,3 +7,10 @@
 @media (min-width: 1200px) {
   :root:root .list-bar .ant-input-affix-wrapper.fp-search.inv-search:focus-within { width: 260px; }
 }
+
+/*
+  1214A 界面小包 21（T-0239）：开票日期范围、「改可开票金额」弹窗的输入 / 按钮统一 10px 圆角（--r-card）、32px 高（--ctl-h，antd 默认就是 32，这里钉住）。
+  原来日期范围写 --r-ctl（8px），和同一排的搜索框 / 下拉（10px 胶囊）不齐。
+*/
+:root:root .inv-range .ant-picker { border-radius: var(--r-card); min-height: var(--ctl-h); }
+:root:root .inv-modal .ant-modal-footer .ant-btn { border-radius: var(--r-card); height: var(--ctl-h); }

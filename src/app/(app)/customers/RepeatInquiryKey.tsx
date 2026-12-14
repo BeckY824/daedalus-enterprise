@@ -122,7 +122,7 @@ function Body({ 类型, 值, 负责人名, 交销售: 外交销售, 渠道: 带�
     <div className="dc-claim-body" data-testid="repeat-inquiry-form">
       {稿.提示}
       <div className="dc-claim-who" title={负责人}>{交销售 ? `客户负责人：${负责人}（接不了，交销售自动分配）` : `负责人：${负责人}`}</div>
-      <p className="muted" data-testid="repeat-inquiry-explain">{出口C说明(负责人, 交销售)}</p>
+      {!(框?.ok && 框.沉睡预告) && <p className="muted" data-testid="repeat-inquiry-explain">{出口C说明(负责人, 交销售)}</p>}
       {触点 && <span className="cu-said cu-said-err" data-testid="repeat-inquiry-touchpoint">这次是渠道触点（{触点}）来的：项目上记不了触点，先找销售管理，别在这里建</span>}
       {!框 && <Spin size="small" />}
       {框 && !框.ok && <span role="alert" className="cu-said cu-said-err">{框.error}</span>}

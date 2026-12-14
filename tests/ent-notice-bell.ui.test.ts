@@ -463,3 +463,18 @@ it("[12-06] 非挂靠种类、正文含「挂靠」的通知原样显示", async
     expect(页).toContain("车辆挂靠的事");
   } finally { await page.close(); }
 });
+
+for (const [宽, 该在] of [[1024, "右"], [1280, "下"]] as const) {
+  it(`悬停提示在 ${宽} 宽出在铃铛${该在}边：左栏收成图标时出在下面会盖住下一项`, async () => {
+    const { page } = await 打开(三条, { width: 宽, 减弱: true });
+    try {
+      await 铃(page).hover();
+      await page.locator(".ant-tooltip:not(.ant-tooltip-hidden)").waitFor();
+      await page.waitForFunction((右) => {
+        const 提 = document.querySelector(".ant-tooltip:not(.ant-tooltip-hidden)")?.getBoundingClientRect();
+        const 钮 = document.querySelector(".notice-bell")!.getBoundingClientRect();
+        return !!提 && (右 ? 提.left >= 钮.right && Math.abs(提.top + 提.height / 2 - 钮.top - 钮.height / 2) <= 2 : 提.top >= 钮.bottom);
+      }, 该在 === "右");
+    } finally { await page.close(); }
+  });
+}

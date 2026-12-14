@@ -22,6 +22,7 @@ import { showUndo } from "@/components/UndoBar";
 import { 动作出错话 } from "@/lib/stale-deploy";
 import { dayjs } from "@/lib/utils";
 import { 公海查重链接 } from "@/lib/customer-no";
+import { 查重提示 } from "@/lib/enterprise/contact-format";
 import type { 清单页, 清单组, 清单成员, 已标一对 } from "@/lib/enterprise/dupe-groups";
 import { 标为不是同一个人, 撤销不是同一个人标记, 核对清单合并 } from "../dupe-actions";
 import { 领取 } from "../pool-actions";
@@ -36,7 +37,7 @@ const 一行 = (v: string, cls = "") => <span className={`dp-one ${cls}`} title=
 const 谁负责 = (m: 清单成员) => (m.在公海 ? "公海" : m.我的 ? "我" : m.负责人 ?? "（没有负责人）");
 const 成员话 = (m: 清单成员) => [m.编号, `负责人 ${谁负责(m)}`, `建档 ${日(m.建档)}`, `${m.项目数} 个项目`].filter(Boolean).join(" · ");
 
-export default function DupesView({ 清单, 已标, 只读原因 = null, 栏 = "普通" }: { 清单: 清单页; 已标: 已标一对[] | null; 只读原因?: string | null; 栏?: "普通" | "公海" }) {
+export default function DupesView({ 清单, 已标, 只读原因 = null, 栏 = "普通", 能领 = true }: { 清单: 清单页; 已标: 已标一对[] | null; 只读原因?: string | null; 栏?: "普通" | "公海"; /** 和服务端 领取 同一把尺（能领公海）：不能领的角色不摆「去领取」，改说找谁；不传按能领 */ 能领?: boolean }) {
   const router = useRouter();
   const { modal } = App.useApp();
   const 切换视图 = useViewAs();
@@ -133,7 +134,7 @@ export default function DupesView({ 清单, 已标, 只读原因 = null, 栏 = "
     }
     const 留 = g.们.find((m) => m.id === g.留下)!;
     const 并 = g.们.find((m) => m.id === g.并掉)!;
-    const 能领 = g.们.some((m) => m.我的);
+    const 摆领取 = 能领 && g.们.some((m) => m.我的);
     return (
       <li key={g.键} className="dp-row" data-testid="dupe-group">
         <div className="dp-head">
@@ -152,7 +153,8 @@ export default function DupesView({ 清单, 已标, 只读原因 = null, 栏 = "
         {g.先领.length > 0 && (
           <div className="dp-hint" data-testid="dupe-claim-first">
             {一行("公海里那家先领出来再并", "dp-note")}
-            {能领 && g.先领.map((id) => 钮(
+            {!能领 && <span className="dp-note" data-testid="dupe-claim-ask-others">{查重提示.请找领取}</span>}
+            {摆领取 && g.先领.map((id) => 钮(
               <Button key={id} size="small" disabled={!!不能写} loading={忙 === `${g.键}:${id}`} onClick={() => 去领取(g, id)} data-testid="dupe-claim" title={`领取「${g.们.find((m) => m.id === id)?.编号 ?? ""}」`}>去领取</Button>,
             ))}
           </div>

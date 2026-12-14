@@ -10,6 +10,7 @@ import type { 回收站条目 } from "@/lib/enterprise/soft-delete";
 import { useConsequence } from "@/components/ConsequenceDialog";
 import { useSettingsNote } from "./InlineNote";
 import { 动作出错话 } from "@/lib/stale-deploy";
+import { 已并入沉底 } from "./trash-order";
 
 /**
  * 设置 → 回收站（企业版，P9 2026-10-29）：近 30 天删的客户、项目、联系人、沟通记录。
@@ -112,13 +113,15 @@ export default function TrashTab() {
         删了的{b.customer}、项目、联系人、沟通记录先放这里，30 天内能恢复，过了自动清掉。删{b.customer}时连带的那些跟着{b.customer}一起回来。
       </Typography.Paragraph>
       <Table<回收站条目> data-set-id="trash.table"
+        className="set-trash-table"
+        rowClassName={(r) => (r.已并入 ? "set-trash-merged" : "")}
         rowKey={(r) => `${r.表}:${r.id}`}
         size="middle"
         // K6（设计语言 E4，29K⑧）：按列宽排（同成员表）。原来自动排，长客户名的省略号量的是整串，名称列按全长撑开，
         // 1024 宽（正文 494）表格伸出正文 42px、长名字 64px。现在名称列分剩下的宽、放不下省略号。是 bug 修复，所有主题都生效
         tableLayout="fixed"
         loading={行 === null}
-        dataSource={行 ?? []}
+        dataSource={已并入沉底(行 ?? [])}
         pagination={(行?.length ?? 0) > 50 ? { pageSize: 50, showSizeChanger: false } : false}
         locale={{
           emptyText: 读不到 ? (

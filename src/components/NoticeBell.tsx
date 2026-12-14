@@ -91,6 +91,8 @@ export default function NoticeBell({ 初始未读 = 0, 手机 = false }: { 初�
   /** 铃铛那颗钮（判这一份是不是屏上看得见的那份：两份壳里只让看得见的轮询） */
   const 钮Ref = useRef<HTMLElement>(null);
   const [开着, set开着] = useState(false);
+  /** 左栏收成图标时（22-rail-narrow.css 那一档），铃铛下面紧跟着别的图标，提示改出在右边，同其余图标；出在下面会盖住下一项 */
+  const [提示靠右, set提示靠右] = useState(false);
   const [挂过, set挂过] = useState(false);
   /** 第几次打开：列表按它换 key，每次打开条目都依次落位一遍（原型 g.notice「改后」） */
   const [开次, set开次] = useState(0);
@@ -255,7 +257,8 @@ export default function NoticeBell({ 初始未读 = 0, 手机 = false }: { 初�
     return !手机 ? (
         /* 设计语言 H-B · H-新11：悬停出一句提示（「通知，N 条未读」），不再只有一块灰底；
            红点（6px，不写数）收进铃铛这颗钮的右上角（globals.css .notice-bell-badge），未读条数放进抽屉标题「通知 · 未读 N」（12-07 首页定稿，原来角上的「99+」会被裁掉） */
-        <Tooltip title={说法} placement="bottom" mouseEnterDelay={0.3}>
+        <Tooltip title={说法} placement={提示靠右 ? "right" : "bottom"} mouseEnterDelay={0.3}
+          onOpenChange={(开) => { if (开) set提示靠右(window.matchMedia("(min-width: 768px) and (max-width: 1120px)").matches); }}>
           <Badge dot={未读 > 0} className="notice-bell-badge">
             <Button ref={钮Ref as never} type="text" className="notice-bell" icon={<BellOutlined />} aria-label={说法} onClick={打开} />
           </Badge>

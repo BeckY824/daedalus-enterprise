@@ -15,6 +15,7 @@ import { 导出对照表, 读回对照表 } from "@/lib/enterprise-import/templa
 import { 负责人候选 } from "@/lib/owners";
 import { 来源们, 来源名, type 来源, type 值对照名 } from "@/lib/enterprise-import/types";
 import { 最高管理 } from "@/lib/enterprise/import-perm";
+import { 导入分配方式已锁话 } from "@/lib/enterprise/assign-lock";
 import { 视图外部拦 } from "@/lib/enterprise/view-as";
 import { 接口接好了 } from "@/lib/enterprise-import/adapter";
 
@@ -128,7 +129,9 @@ export async function 企业版导入概况(): Promise<企业版概况> {
         完成时间: b.finishedAt?.toISOString() ?? null,
         撤回时间: b.revertedAt?.toISOString() ?? null,
         撤回账: 账 ? { ...账, 留下: (账.留下 ?? []).map(留下说法) } : null,
+        // 1213A-small9：合并的「分配方式已锁定」那一条固定放最前，不被前 50 条的截断挤掉
         失败明细: 解<{ 原因: string; 行号?: number; 出处?: string; 外部ID: string }[]>(b.note, [])
+          .sort((a, c) => Number(c.原因.startsWith(导入分配方式已锁话)) - Number(a.原因.startsWith(导入分配方式已锁话)))
           .slice(0, 50)
           .map((f) => `${f.出处 ? `${f.出处}${f.行号 ? ` 第 ${f.行号} 行` : ""}` : f.外部ID}：${f.原因}`),
       };

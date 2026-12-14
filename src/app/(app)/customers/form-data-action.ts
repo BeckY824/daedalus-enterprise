@@ -7,16 +7,17 @@
 import { requireUser } from "@/lib/auth";
 import { getBusiness } from "@/lib/business";
 import { 可选渠道 } from "@/lib/options";
+import { 带常用 } from "@/lib/enterprise/channel-recent";
 import { 我被限在的线 } from "@/lib/enterprise/owner-same-line-new";
 import { 建档向导数据 } from "../projects/new/wizard-data";
 import type { 建档数据 } from "../projects/new/ProjectWizard";
 
-export type 客户页表单料 = { channels: { id: string; name: string }[]; 建档: 建档数据 | null };
+export type 客户页表单料 = { channels: { id: string; name: string; 常用序?: number }[]; 建档: 建档数据 | null };
 
 export async function 取客户页表单料(): Promise<客户页表单料> {
   const me = await requireUser();
   const b = await getBusiness();
-  const [channels, 建档] = await Promise.all([可选渠道(), b.projectMode ? 建档向导数据(me) : null]);
+  const [channels, 建档] = await Promise.all([可选渠道().then((cs) => 带常用(cs, me.id)), b.projectMode ? 建档向导数据(me) : null]);
   return { channels, 建档 };
 }
 

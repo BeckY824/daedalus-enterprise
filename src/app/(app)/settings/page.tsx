@@ -1,3 +1,4 @@
+import "./settings-1214.css";
 import SettingsBody from "./SettingsBody";
 
 /**

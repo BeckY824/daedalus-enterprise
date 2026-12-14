@@ -18,7 +18,7 @@ import { 权限组织 } from "@/lib/enterprise/org";
 import { 能管公海, 能恢复 } from "@/lib/enterprise/permissions";
 import { getBusiness } from "@/lib/business";
 import { 企业版 } from "@/lib/enterprise/switch";
-import { 看全部 } from "@/lib/team-scope";
+import { 看全部, 恢复写, 只读错误 } from "@/lib/team-scope";
 import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 查完再写 } from "@/lib/check-then-write";
 import { 持有上限起点, 整批核上限, 整批或不做 } from "@/lib/project/db";
@@ -124,7 +124,10 @@ export async function 标无效客户(ids: string[], 原因?: unknown, 凭证?: 
   return { ok: true, updated: r.count, unchanged: 们.length - r.count };
 }
 
-/** 系统管理员、回收站副手能恢复：清掉无效标记，客户还在公海里，照常能领 */
+/**
+ * 系统管理员、回收站副手能恢复：清掉无效标记，客户还在公海里，照常能领。
+ * 只读管理员当回收站副手也能恢复（P-删-02）：恢复这一个动作的写放行（恢复写，判过 能恢复 才进）；领取、分配、彻底删照旧拦
+ */
 export async function 恢复有效客户(ids: string[]): Promise<标记结果> {
   const me = await requireUser();
   const org = await 权限组织();
@@ -132,6 +135,15 @@ export async function 恢复有效客户(ids: string[]): Promise<标记结果> {
   if (!(await 开着())) return 只企业版项目模式;
   const 们 = 规整ids(ids);
   if (!们.length) return { ok: true, updated: 0, unchanged: 0 };
+  try {
+    return await 恢复写(() => 恢复有效内(me, org, 们));
+  } catch (e) {
+    if (e instanceof 只读错误) return { ok: false, error: e.message };
+    throw e;
+  }
+}
+
+async function 恢复有效内(me: Awaited<ReturnType<typeof requireUser>>, org: Awaited<ReturnType<typeof 权限组织>>, 们: string[]): Promise<标记结果> {
   // 设了业务线的回收站副手（销管、条线总管理）只能恢复本业务线的（P-公海-07）；系统管理员不限
   const 别线 = await 公海按线拦(prisma, me, org, { 客户: 们 }, "恢复");
   if (别线) return { ok: false, error: 别线 };

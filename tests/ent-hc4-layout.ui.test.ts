@@ -45,10 +45,20 @@ beforeAll(async () => {
 }, 120_000);
 afterAll(async () => { await browser?.close(); });
 
+/** 最近一个北京周三的 20:00（按今天往前推）：只把星期几和钟点定死 */
+function 最近周三晚八点(): Date {
+  const 时 = 3_600_000;
+  const 京 = new Date(Date.now() + 8 * 时);
+  const 京零点 = Math.floor(京.getTime() / (24 * 时)) * 24 * 时;
+  return new Date(京零点 - ((京.getUTCDay() + 4) % 7) * 24 * 时 + 12 * 时);
+}
+
 type 开参 = { 宽: number; 在看?: boolean; 触屏?: boolean };
 async function 开(o: 开参): Promise<{ page: Page; errors: string[] }> {
   const page = await browser.newPage({ viewport: { width: o.宽, height: 844 }, reducedMotion: "reduce", timezoneId: "Asia/Shanghai", hasTouch: !!o.触屏 });
   page.setDefaultTimeout(5000);
+  // 钟固定在周三晚上：列表按今天 / 本周 / 更早分组，跟真实日期走的话每逢周一「昨天」那条掉进默认收起的「更早」，必红
+  await page.clock.setFixedTime(最近周三晚八点());
   const errors: string[] = []; page.on("pageerror", (e) => errors.push(e.message));
   await page.route("http://hc4.test/**", (r) => r.fulfill({ contentType: "text/html", body: `<!doctype html><html><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><body style='margin:0'><div class='shell' style='display:flex;min-height:100vh'><nav style='width:220px;flex:none'></nav><div id='root' style='display:contents'></div><main class='main'></main></div></body></html>` }));
   await page.goto("http://hc4.test/dashboard?c=c2");

@@ -14,7 +14,7 @@ import FilterSelect from "@/components/FilterSelect";
 
 /** 这几个键只属于某一档：换档时丢掉，页码也回第一页 */
 const 沟通键 = ["t", "tf", "tt", "m"];
-const 主题键 = ["tw", "ts"];
+const 主题键 = ["tw", "ts", "ew", "eg", "eo", "ek", "es"];
 
 /**
  * 复盘「沟通」页签头上的「沟通 | 主题」（销售教练角色 PR3b，11-17）：不加第五个页签，在原有「沟通」页签里加一档（tv=topic）
@@ -32,12 +32,12 @@ export function TalkKindSwitch({ 当前 }: { 当前: 沟通档 }) {
       onChange={(v) => {
         const q = new URLSearchParams(sp.toString());
         for (const k of [...沟通键, ...主题键, "p"]) q.delete(k);
-        if (v === "topic") q.set("tv", "topic");
+        if (v === "topic" || v === "eff") q.set("tv", v);
         else q.delete("tv");
         const t = q.toString();
         start(() => router.replace(`/overview${t ? `?${t}` : ""}`, { scroll: false }));
       }}
-      options={[{ value: "talk", label: "沟通" }, { value: "topic", label: "主题" }]}
+      options={[{ value: "talk", label: "沟通" }, { value: "topic", label: "主题" }, { value: "eff", label: "有效沟通" }]}
     />
   );
 }

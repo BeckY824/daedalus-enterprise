@@ -15,6 +15,7 @@ import { 负责人候选 } from "@/lib/owners";
 import { 看全部 } from "@/lib/team-scope";
 import { 号键 } from "@/lib/phone";
 import { 不掉公海的状态, 公海截止 } from "@/lib/pool";
+import { 在用量里 } from "@/lib/ai-call-log";
 import { AI补清洗, 去掉AI清洗, 格式说明键, 同一家说明键, type 清洗器 } from "./ai-clean";
 import { 预演, type 预演计数 } from "./apply";
 import { 清洗, 数一数, 名键, 联系人查重格, 归档号索引, type 本地索引, type 清洗结果, type 已有联系人 } from "./clean";
@@ -250,7 +251,7 @@ export async function 试跑(p: 试跑参数): Promise<试跑结果> {
   // 11-02：没人指定就空着，不替人挑（原来挑「唯一的业务员 / 导入的人 / 名单第一个」，大批客户错归一个不相干的同事）。
   // 空着时负责人空、对不上的行进公海，清单里照列（clean.ts 负责人、apply.ts 落值）
   const 默认负责人Id = 能任(p.已有映射?.默认负责人Id) ? p.已有映射!.默认负责人Id : "";
-  const 猜 = await 猜映射({
+  const 猜 = await 在用量里({ 功能: "ai-import", 谁: p.用户Id }, async () => 猜映射({
     表: 概要,
     记录: 粗记录,
     候选,
@@ -260,7 +261,7 @@ export async function 试跑(p: 试跑参数): Promise<试跑结果> {
     已有: p.已有映射,
     留AI: p.留AI,
     项目: await 企业版只用项目(),
-  });
+  }));
   提醒.push(...猜.提醒);
   const m = 猜.映射;
   // 人手动对上的成员也要能当负责人：写的时候只认这份名单，对不上的按没对上落（11-03 完成度 D7-1，原来报告不说，写完才发现进了公海）
@@ -280,7 +281,7 @@ export async function 试跑(p: 试跑参数): Promise<试跑结果> {
   // 3) 清洗：规则认不出的格子先问一次 AI（补认的落进 m.格式 / m.同一家，按规则再认一遍才用），再按映射洗
   // 没说用哪个清洗器、又明说了不用 AI 猜映射（每小时增量同步、测试）：也不问 AI 清洗
   const 导入的人 = await prisma.user.findUnique({ where: { id: p.用户Id }, select: { id: true, name: true } });
-  const 补 = await AI补清洗(记录, m, p.清洗器 !== undefined ? p.清洗器 : p.建议器 === null ? null : undefined, 导入的人 ?? undefined);
+  const 补 = await 在用量里({ 功能: "ai-import", 谁: p.用户Id }, () => AI补清洗(记录, m, p.清洗器 !== undefined ? p.清洗器 : p.建议器 === null ? null : undefined, 导入的人 ?? undefined));
   提醒.push(...补.提醒);
   const 索引 = await 读本地索引(p.来源);
   const 结果 = 清洗(记录, m, 索引);

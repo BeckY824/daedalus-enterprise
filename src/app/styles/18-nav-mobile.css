@@ -1,10 +1,15 @@
 /* ---------- 跳转等待（跳转优化 PR-A，11-24；lib/nav-pending.ts、components/NavProgress.tsx） ----------
    换客户、列表进详情时旧内容留到新内容就绪，中间靠这两样告诉人「点到了、在开」：
-   1. 顶上一根 2px 的条：挂上后晚 --nav-wait-delay（150ms）才淡出来，快的跳转看不见；一段亮条来回扫（环境动画，infinite）。
+   1. 顶上一根 2px 的条：挂上后晚 --nav-wait-delay（60ms）才淡出来，快的跳转看不见；一段亮条来回扫（环境动画，infinite）。
       浮在一切之上（提示层 1070 之上），不挡点击
    2. 点的那一行立刻高亮：链接里的 .nav-pend（useLinkStatus）/ 表格行的 .row-going（useNavGo 的 pending） */
 .nav-prog { position: fixed; top: 0; left: 0; right: 0; height: 2px; z-index: 1100; pointer-events: none; overflow: hidden; background: var(--brand-line); animation: app-loading-in var(--t) var(--ease) var(--nav-wait-delay) both; }
 .nav-prog::before { content: ""; position: absolute; top: 0; bottom: 0; left: 0; width: 40%; background: var(--brand); animation: nav-prog-sweep 1.2s var(--ease-morph) infinite; }
+/* 等久了旧正文轻微变淡（1214A）：条挂着满 --nav-fade-delay（250ms）后 .page-fade 淡到 --nav-fade-to；快的跳转条一撤就回 1、不动。
+   不加骨架、不动版面，只碰透明度；减弱动态下不做 */
+.page-fade { transition: opacity var(--t-leave) var(--ease); }
+:root:has(.nav-prog) .page-fade { opacity: var(--nav-fade-to); transition: opacity var(--t) var(--ease) var(--nav-fade-delay); }
+@media (prefers-reduced-motion: reduce) { :root:has(.nav-prog) .page-fade { opacity: 1; transition: none; } }
 @keyframes nav-prog-sweep { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
 /* 减弱动态：不扫，整条同色，只淡入（全局那条 transform: none 也会把它钉住，这里直接撤掉动画、铺满） */
 @media (prefers-reduced-motion: reduce) { .nav-prog::before { animation: none; width: 100%; } }
@@ -165,3 +170,9 @@
 .guide-card-video { width: 100%; max-width: 100%; }
 /* 补画像建议卡（.profile-suggest-float，有卡才渲染）和引导卡同在右下：补画像在页上时藏起引导卡 */
 body:has(.profile-suggest-float) .guide-card { display: none; }
+/* 新线索表「下一步时间」格（17-2/24）：按钮自带内边距 15px + 透明边框 1px，字比表头和纯文字行右偏 16px。
+   直接把左右内边距和边框归零（字贴左缘，不用负边距）；点击区由 ::after 向左右各撑 16px 补回，和原来的按钮一样大。只管表格格内，详情页等别处不动 */
+:root:root .ant-table-cell .nst-wrap > .nst-btn.ant-btn { padding-inline: 0; border-inline-width: 0; overflow: visible; }
+:root:root .ant-table-cell .nst-wrap > .nst-btn.ant-btn::after { content: ""; position: absolute; inset: 0 -16px; }
+/* 省略号改由按钮里那层字做：按钮自己要露出 ::after（它带着 nst-text 的 overflow:hidden 会把撑出去的点击区裁掉） */
+:root:root .ant-table-cell .nst-wrap > .nst-btn.ant-btn > span { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; }

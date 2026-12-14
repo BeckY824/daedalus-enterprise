@@ -20,7 +20,7 @@
 import { prisma } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
 import { 企业版 } from "./switch";
-import { 读组织 } from "./org";
+import { 读组织, 权限组织 } from "./org";
 import { 直属上级of, type 组织 } from "./org-core";
 import { notify } from "./notify";
 import { 记或发, 简种 } from "./digest-round";
@@ -28,7 +28,7 @@ import { 通知里的客户名, 撞的写法 } from "./notice-mask";
 import { getSetting } from "@/lib/settings";
 import { 视图中跳过 } from "./view-as";
 import { 读卡底子, 拼卡, type 客户只读卡 } from "./customer-readonly-card";
-import type { 谁 } from "./permissions";
+import { 能领公海, type 谁 } from "./permissions";
 import { 挂靠进公海状态 } from "@/lib/owner-log-db";
 import { 客户显名 } from "@/lib/enterprise/customer-title";
 import { 公海名打码 } from "./phone-mask";
@@ -223,6 +223,9 @@ export async function 进公海挂靠通知(customerIds: readonly string[]): Pro
   });
   if (!关的.length) return;
   const [org, 客户] = await Promise.all([读组织(), 客户们(关的.map((r) => r.customerId))]);
+  // 收件人在公海页能不能领（服务端 领取 同一把尺）：不能的不说「可去公海领取」
+  const 权限org = await 权限组织();
+  const 能领 = new Set(关的.map((r) => r.userId).filter((u) => 能领公海({ id: u }, 权限org)));
   for (const r of 关的) {
     if (!org.成员.has(r.userId)) continue;
     // 按号码撞上的：申请人没见过客户名，写撞上的号码——打码（P-转-12 提醒里不带手机号，审核 11-18 P1-2）
@@ -232,7 +235,7 @@ export async function 进公海挂靠通知(customerIds: readonly string[]): Pro
     await 记或发([r.userId], 挂靠进公海种, 哪家, {
       kind: "挂靠",
       title: `查看申请已关闭：${哪家}已进公海`,
-      body: "客户进了公海，没有负责人审批这次查看申请；要跟这家客户，可去公海领取",
+      body: 能领.has(r.userId) ? "客户进了公海，没有负责人审批这次查看申请；要跟这家客户，可去公海领取" : "客户进了公海，没有负责人审批这次查看申请；要跟这家客户，请找销售或销售管理领取",
       link: "/pool",
       key: `挂靠进公海:${r.id}`,
     });

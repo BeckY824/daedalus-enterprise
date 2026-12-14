@@ -7,3 +7,9 @@
   .dl-dflt td.cust-mid-hide,
   .dl-dflt col.cust-mid-hide { display: none; }
 }
+
+/* 国家 / 负责人两列放全真实长度（T-0255）：格内左右留白 14 → 6（头像 + 3 字全名 92、国家 3 字 60；正文 16px），表头同留白保持对齐；列宽与最小宽在 CustomersView.tsx */
+:root:root .list .ant-table-thead > tr > th.dl-col-addrCountry,
+:root:root .list .ant-table-tbody > tr > td.dl-col-addrCountry,
+:root:root .list .ant-table-thead > tr > th.dl-col-salesOwnerName,
+:root:root .list .ant-table-tbody > tr > td.dl-col-salesOwnerName { padding-inline: 6px; }

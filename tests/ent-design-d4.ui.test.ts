@@ -118,6 +118,27 @@ it("线索验证框里判「有效」还差的是缺项小块", async () => {
     } finally { await page.close(); }
   });
 
+const 验证行 = (补: Record<string, unknown>) => ({ 判定: null, 待: null, 无效原因: null, 复核结果: null, 最终结果: null, 终验: null, 初判即终判: false, 叫法: null, 我能: "初判", 痕: [], ...补 });
+it("潜客培育没在等复核：不出「等你判定 / 打开线索验证」和项目卡「去处理」；线索验证那一行仍在；等复核、收到复核结果照常出（F-079 审后）", async () => {
+  const 没等 = await 开({ phase: "线索", node: "潜客培育", 线索验证: 验证行({ 潜客: true, 终止送复核: "市场复核" }) });
+  try {
+    expect(await 没等.page.getByTestId("lead-verify-nudge").count()).toBe(0);
+    expect(await 没等.page.getByTestId("lead-verify-row").count()).toBe(1);
+    expect(await 没等.page.getByTestId("lead-verify-row").innerText()).not.toContain("去处理");
+    expect(没等.errors).toEqual([]);
+  } finally { await 没等.page.close(); }
+  const 复核结果 = await 开({ phase: "线索", node: "潜客培育", 线索验证: 验证行({ 潜客: true, 待: "销售终验", 叫法: "等销售终验", 我能: "销售终验" }) });
+  try {
+    expect(await 复核结果.page.getByTestId("lead-verify-nudge").count()).toBe(1);
+    expect(await 复核结果.page.getByTestId("lead-verify-row").innerText()).toContain("去处理");
+  } finally { await 复核结果.page.close(); }
+  const 验证里 = await 开({ phase: "线索", node: "线索验证", 线索验证: 验证行({}) });
+  try {
+    expect(await 验证里.page.getByTestId("lead-verify-nudge").count()).toBe(1);
+    expect(await 验证里.page.getByTestId("lead-verify-row").innerText()).toContain("去处理");
+  } finally { await 验证里.page.close(); }
+});
+
 it("缺项小块、「新建沟通」框「保存」一直能点、⋮ 有分隔线、卡点框「保存」", async () => {
   const { page, errors } = await 开({ ...缺两项, ...一条沟通 });
   try {

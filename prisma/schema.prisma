@@ -869,6 +869,7 @@ model AuditLog {
   @@index([at])
   @@index([entity, entityId])
   @@index([userId])
+  // 导出记录、本月 AI 用量用两条部分索引（AuditLog_export_at_idx / AuditLog_ai_use_at_idx，见迁移 20261214000000）：schema 写不出部分索引，这里不列
 }
 
 /// 系统设置（键值）。AI 接入、业务术语等在界面里改的配置都放这里，
@@ -2226,6 +2227,10 @@ model EntProjectCold {
   coldDay   String
   /// 提醒到第几级：0 = 只标了冷，1 = 已抄直属上级，2 = 已给负责人三选一，3 = 已推条线总管理
   level     Int      @default(0)
+  /// 冷项目三选一选了「继续跟」的次数（迁移 20261214030000，1213A-cold180，E-908 / E-989）：每次顺延 30 天、最多 3 次；按「冷一轮」计（coldDay 对不上当前这轮冷日 = 从 0 起）
+  deferCount Int     @default(0)
+  /// 下一次三选一卡出现的「没动静天数」（同一迁移，1213A-cold180）：= 选「继续跟」那天的没动静天数 + 30，从选的那天起推满 30 天；空 = 没选过。同一轮冷（coldDay 对得上）才认
+  deferNext Int?
   updatedAt DateTime @updatedAt
 }
 
@@ -2401,6 +2406,8 @@ model EntCoachRecording {
   topicId        String?
   /// 草稿到期前提醒过没有（PR6）
   remindedAt     DateTime?
+  /// 当前这次录音的幂等号（1213A 第六轮：客户端每次开录生成；start / resume 写入，片、finish、drop 带它，对不上服务端拒；空 = 老客户端）
+  recToken       String?
   startedAt      DateTime  @default(now())
   endedAt        DateTime?
   /// 放弃 / 删除的时刻（文件当场删）

@@ -51,6 +51,8 @@ export const 只读SCHEMAS: Record<string, Schema> = {
       mine: 真假("只看我负责的"),
       scope: { type: "string", enum: ["mine", "team", "pool"], description: "mine 我负责的（首页默认）/ team 我看得到的、不含公海 / pool 公海" },
       hist: 真假("scope=pool 时 true 连历史导入默认隐藏的客户一起查；默认不含，回答里写明「不含已隐藏的 N 位」"),
+      recycleWithinDays: { type: "integer", minimum: 0, maximum: 3650, description: "N 天内会进公海的即将回收客户（0 = 已到天数、等提醒发够就进）；按剩余天数从近到远排，每行带 回收.回收日 / 回收.剩余天数" },
+      recycleSort: 真假("true = 只列即将回收的、按剩余天数从近到远排（不限天数）"),
     },
     additionalProperties: false,
   },

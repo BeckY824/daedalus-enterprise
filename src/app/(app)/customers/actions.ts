@@ -38,6 +38,7 @@ import { recordAudit, describeCustomerChanges } from "@/lib/audit";
 import { 接手方已有效沟通, 接手方在跟进话, 原负责人停用话, 能撤回的转让, 理由上限 } from "@/lib/enterprise/line-withdraw";
 import { notify } from "@/lib/enterprise/notify";
 import { 唯一负责人, 不能当负责人, 不能接收 } from "@/lib/owners";
+import { 自建不接收问题 } from "@/lib/enterprise/receive-create";
 import { 接收方式of } from "@/lib/enterprise/receive-self";
 import { 客户分出后只能销售 } from "@/lib/enterprise/owner-sales-only";
 import { 客户跨线问题, 改成别线问题 } from "@/lib/enterprise/owner-same-line";
@@ -87,12 +88,13 @@ import { 人工改分配方式的锁, 带锁 } from "@/lib/enterprise/assign-loc
 import { 验号码, 验客户电话 } from "@/lib/enterprise/contact-format";
 import { 客户电话撞号 } from "@/lib/enterprise/customer-phone-db";
 import { 撞的都点过否, 点过不是的客户, 二次新建挡号码 } from "@/lib/enterprise/repeat-inquiry-v1";
+import { 公海话按角色 } from "@/lib/enterprise/pool-say";
 import { 企业号码查重, 全公司查号, 撞号结论 } from "@/lib/enterprise/contact-dedupe";
 import { 号码记到主联系人 } from "@/lib/enterprise/primary-contact-number";
 import { 撞号说法, 撞号说法详, 撞到的字段 } from "@/lib/enterprise/dupe-say";
 import { 入口建档向导, 号码撞上, 客户名查重, 名撞放行, 名撞说法, type 名撞结论 } from "@/lib/enterprise/dupe-ledger";
 import { setOppStatus } from "../opportunities/actions";
-import { 认得, 联系人带号, 接着号们 } from "@/lib/project/hook";
+import { 认得, 已判负责人, 联系人带号, 接着号们 } from "@/lib/project/hook";
 import { 市场判定闸, 落市场判定, 市场判定终止 } from "@/lib/enterprise/market-judge-entry";
 import { 合成建档提示, 判不合格 } from "@/lib/enterprise/market-judge-core";
 import { 看得到的客户, 客户的项目数, 持有上限起点, 写前核上限, 整批或不做, 整批超上限 } from "@/lib/project/db";
@@ -775,8 +777,8 @@ export async function saveCustomer(input: CustomerInput, 接着?: unknown, 入�
   if (!改前) { const 别线 = await 新建别线问题(me.id, 企资料.bizLine, "客户"); if (别线) return { ok: false, error: 别线 }; }
   // 换了负责人才查（老客户挂在没角色的人名下，改别的字段不拦）。11-03 完成度 D3-9
   if (salesOwnerId !== 改前?.salesOwnerId) {
-    // 编辑换负责人、新建给别人 = 接收，回收暂停的人也挡（Even：暂停接收新的分配和转让）；新建给自己不挡
-    const 不行 = 改前 || salesOwnerId !== me.id ? await 不能接收(salesOwnerId, 接收方式of(me.id, salesOwnerId)) : await 不能当负责人(salesOwnerId);
+    // 编辑换负责人、新建给别人 = 接收，回收暂停的人也挡（Even：暂停接收新的分配和转让）；新建给自己不挡「暂停接收」，但关了接收的人自建自己名下的另判 自建不接收问题（建档向导、市场选了分配方式的已在前面判过，跳过）
+    const 不行 = 改前 || salesOwnerId !== me.id ? await 不能接收(salesOwnerId, 接收方式of(me.id, salesOwnerId)) : (await 不能当负责人(salesOwnerId)) ?? (已判负责人(接着) || 新分配 ? null : await 自建不接收问题(me.id, salesOwnerId));
     if (不行) return { ok: false, error: 不行 };
     // T-0226：已分出的客户负责人只能是销售（编辑客户换负责人）
     if (改前) { const 非销售 = await 客户分出后只能销售(salesOwnerId, [改前.id]); if (非销售) return { ok: false, error: 非销售 }; }
@@ -880,7 +882,7 @@ export async function saveCustomer(input: CustomerInput, 接着?: unknown, 入�
       const 事务里查的号 = 企号 ?? (企电话?.ok && 企电话.值 ? { 类型: "手机号" as const, 值: 企电话.值, 键: 企电话.键 } : null);
       if (事务里查的号) {
         const ids = await 全公司查号(tx, 事务里查的号.类型, 事务里查的号.值, 事务里查的号.键);
-        if (ids.length && !(await 撞的都点过否(tx, me.id, ids, 事务里查的号.值))) return { 企撞: ids, 企撞号: 事务里查的号.值 } as const;
+        if (ids.length && !(await 撞的都点过否(tx, me.id, ids, 事务里查的号.值))) return { 企撞: ids, 企撞号: 事务里查的号.值, 企撞类型: 事务里查的号.类型 } as const;
       }
       // 客户编号（11-17 PR-1）：同一个事务里取号，建不成号跟着回滚
       const created = await tx.customer.create({ data: await 带客户编号(tx, data) });
@@ -912,7 +914,7 @@ export async function saveCustomer(input: CustomerInput, 接着?: unknown, 入�
       throw e;
     });
     if ("超" in 建了) return { ok: false, error: 建了.超 };
-    if ("企撞" in 建了 && 建了.企撞) return { ok: false, error: (await 撞号结论(prisma, 建了.企撞, me.id, await 读的我(defaultClient), 建了.企撞号)).提示 };
+    if ("企撞" in 建了 && 建了.企撞) return { ok: false, error: await 公海话按角色((await 撞号结论(prisma, 建了.企撞, me.id, await 读的我(defaultClient), 建了.企撞号)).提示, me, { 类型: 建了.企撞类型, 值: 建了.企撞号 ?? "" }) };
     if ("撞号" in 建了 && 建了.撞号) {
       const 说 = await 撞号说法详(phone ? `手机号 ${phone}` : `邮箱 ${交的邮箱}`, 建了.撞号, await 读的我(defaultClient), b.customer, me.id, phone ? { 类型: "手机号", 值: phone } : { 类型: "邮箱", 值: 交的邮箱 }, 入口);
       return { ok: false, error: 说.话, ...(说.撞 ? { 撞号: { 撞: 说.撞 } } : {}) };

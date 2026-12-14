@@ -1,5 +1,6 @@
 "use client";
 
+import ReceiveOffNotice from "@/components/ReceiveOffNotice";
 import CopyValue from "@/components/CopyValue";
 import AttachmentsPanel from "@/components/AttachmentsPanel";
 import { requiredText, 电话格验 } from "@/lib/form-validation";
@@ -130,6 +131,7 @@ export default function LeadsView({
   /** 企业版转项目：先记首条跟进再转（验收 #13） */
   const [转项目, set转项目] = useState<Row | null>(null);
   const [form] = Form.useForm();
+  const 填的负责人 = Form.useWatch("ownerId", form) as string | undefined;
 
   useEffect(() => {
     if (!open) return;
@@ -492,6 +494,7 @@ export default function LeadsView({
                 </Form.Item>
               </Col>
             )}
+            {!editing && <Col span={24}><ReceiveOffNotice 负责人={填的负责人} 空即自己 /></Col>}
             <Col span={24}>
               <Form.Item name="remark" label="备注">
                 <Input.TextArea rows={2} placeholder="线索来源细节、初步需求…" />

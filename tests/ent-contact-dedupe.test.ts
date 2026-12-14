@@ -83,6 +83,21 @@ describe("企业版开着", () => {
     expect(await 查号码("手机号", "13900000101")).toMatchObject({ 状态: "公海待捞", 提示: 查重提示.公海待捞 });
   });
 
+  it("1214A 不能领公海的角色（项目运营）撞上公海客户：带 不能领、提示改说找销售或销售管理；能领的销售不带", async () => {
+    const 丙 = (await prisma.user.create({ data: { email: "bing", name: "丙", title: "", role: "SALES", password: "x" } })).id;
+    await prisma.entMember.create({ data: { userId: 丙, bizRole: "project_ops" } });
+    const 公海客户 = await 建("公海客户", 甲, { phone: "13900000101" });
+    await prisma.customerPool.create({ data: { customerId: 公海客户.id } });
+    当(丙);
+    const 丙看 = await 查号码("手机号", "13900000101");
+    expect(丙看).toMatchObject({ 状态: "公海待捞", 不能领: true, 提示: 查重提示.公海待捞找人 });
+    expect(查重提示.公海待捞找人).toContain("请找销售或销售管理领取");
+    当(乙);
+    const 乙看 = await 查号码("手机号", "13900000101");
+    expect(乙看).toMatchObject({ 状态: "公海待捞", 提示: 查重提示.公海待捞 });
+    expect(乙看).not.toHaveProperty("不能领");
+  });
+
   it("联系人上的电话 / 邮箱 / 微信也比（不分大小写）", async () => {
     const c = await 建("乙的客户", 乙);
     await prisma.contact.create({ data: { customerId: c.id, name: "王经理", phone: "139-0000-0102", email: "Wang@Corp.com", wechat: "WangLi_88" } });

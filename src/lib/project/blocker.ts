@@ -510,7 +510,7 @@ export async function 删卡点(me: 谁, blockerId: string): Promise<卡点结�
  * 把一批卡点上 从 的未完成认领行挪给 到：到 已经认领过的，删掉 从 那行，到 那行要是点过完成就退回未完成（多了一份活）。
  * 已解决的不动（锁定）。每条记一行流转。返回挪了几条卡点
  */
-async function 挪认领(
+export async function 挪认领(
   tx: Prisma.TransactionClient, where: Prisma.EntBlockerWhereInput, 从: string, 到: string, 操作人: string, action: string, note: string | null,
   /** 这几个项目上的认领行不挪（内存里滤；F-057：名单可能上千，不塞 projectId notIn 过 SQLite 参数上限） */
   跳过项目?: ReadonlySet<string>,

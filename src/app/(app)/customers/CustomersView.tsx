@@ -329,6 +329,8 @@ type Props = {
   只读ids?: string[];
   /** 1213A：只读名单里「条线总管理名下本线非下属」的那几位——只读、不能编辑 / 删 / 退回公海，但能勾、能转让（服务端同一个判定 line-transfer.ts）；别的角色为空 */
   只读能转ids?: string[];
+  /** 只读管理员 / 纯销售教练（服务端写全拦，同 permissions.ts 只读角色）：行上不摆「编辑」，写「只能看」；不是企业版 false */
+  只能看?: boolean;
   /** 企业版这一页公海里原负责人是我的：领取按钮灰着、悬停说「原负责人不能领回」（lib/enterprise/pool-rules.ts）。别的版本一律空 */
   原负责人领不回ids?: string[];
   /** 企业版批量转给别人时可选的转让原因（字典「转让原因」）；选项空 = 不问（别的版本） */
@@ -383,7 +385,7 @@ type Props = {
 const 无订阅 = () => () => {};
 
 export default function CustomersView({
-  rows, total, page, requestedPage, pageSize, users, 能分配公海 = false, 能转出自己的 = false, 能导入导出 = true, 能删 = true, 负责人只能自己 = false, 能新建和领取 = true, 能新建: 能新建传 = undefined, 能领公海: 能领 = true, 公海分给, channels, 渠道筛选项 = [], filters, 直接新建, 直接粘贴, 本月新增, 直接推荐 = null, 本批, 公海数 = null, 客户数 = null, 客户页签 = "我的", 公海里匹配 = 0, 公海里隐藏 = 0, aiEnabled, 旧职位 = [], 国家们 = [], 部门选项 = [], 只读ids = [], 只读能转ids = [], 删不了ids = [], 放不了ids = [], 转让待分配ids = [], 转让待分配话 = "", 公海别线ids = [], 原负责人领不回ids = [], 转让原因, 取同线可选人, 取标签线数, 自动分配预看, 批量自动分配客户, 金额排序 = "", 等级排序 = "", 创建排序 = "", 跟进排序 = "", 转入排序 = "", 能按号码筛 = true, 排序币种, 企业版: 企业 = false, 客户状态选项 = [], 客户状态色, 客户状态自动 = false, 分配方式选项 = [], 客户类型选项 = [], 客户属性选项 = [], 客户属性字典 = [], 字典释义, 建档 = null, 建档要取 = false, 待交接 = null, 重复待处理 = null, 疑似重复数 = null, 项目概况, 最近一句, 抬头节点, 仅项目行 = [], 仅项目超了 = false, 待复核, 交接条, 三态标, 出口叫法, 项目看板 = false, 看板体, 市场视图 = false, 阶段太多 = false, 客户范围,
+  rows, total, page, requestedPage, pageSize, users, 能分配公海 = false, 能转出自己的 = false, 能导入导出 = true, 能删 = true, 负责人只能自己 = false, 能新建和领取 = true, 能新建: 能新建传 = undefined, 能领公海: 能领 = true, 公海分给, channels, 渠道筛选项 = [], filters, 直接新建, 直接粘贴, 本月新增, 直接推荐 = null, 本批, 公海数 = null, 客户数 = null, 客户页签 = "我的", 公海里匹配 = 0, 公海里隐藏 = 0, aiEnabled, 旧职位 = [], 国家们 = [], 部门选项 = [], 只读ids = [], 只读能转ids = [], 只能看: 角色只能看 = false, 删不了ids = [], 放不了ids = [], 转让待分配ids = [], 转让待分配话 = "", 公海别线ids = [], 原负责人领不回ids = [], 转让原因, 取同线可选人, 取标签线数, 自动分配预看, 批量自动分配客户, 金额排序 = "", 等级排序 = "", 创建排序 = "", 跟进排序 = "", 转入排序 = "", 能按号码筛 = true, 排序币种, 企业版: 企业 = false, 客户状态选项 = [], 客户状态色, 客户状态自动 = false, 分配方式选项 = [], 客户类型选项 = [], 客户属性选项 = [], 客户属性字典 = [], 字典释义, 建档 = null, 建档要取 = false, 待交接 = null, 重复待处理 = null, 疑似重复数 = null, 项目概况, 最近一句, 抬头节点, 仅项目行 = [], 仅项目超了 = false, 待复核, 交接条, 三态标, 出口叫法, 项目看板 = false, 看板体, 市场视图 = false, 阶段太多 = false, 客户范围,
 }: Props) {
   const router = useRouter();
   const 要跟 = useContext(要跟Context);
@@ -596,7 +598,7 @@ export default function CustomersView({
     });
   };
 
-  const { f, setF, apply, 翻页, reset, pending } = useUrlFilters("/customers", { ...filters, sort: 金额排序 || 等级排序 || 创建排序 || 跟进排序 || 转入排序, sortCurrency: 排序币种 ?? b.currency }, pageSize);
+  const { f, setF, apply, 翻页, reset, pending } = useUrlFilters("/customers", { ...filters, sort: 金额排序 || 等级排序 || 创建排序 || 跟进排序 || 转入排序, sortCurrency: 排序币种 ?? b.currency }, pageSize, undefined, "customers");
   /**
    * 「空库」是「一条都没有 **且** 没在筛」。筛出 0 条不算——
    * 那时筛选栏必须留着，否则人看不见自己筛了什么，也点不到重置。
@@ -1060,7 +1062,7 @@ export default function CustomersView({
       改成固定摆，没填的写「—」（X-08 空值都采用「—」）。客户名里带的「｜国家」（M-导入-54 补名字）不拆，另问业务方
     */
     {
-      title: "国家", key: "addrCountry", width: 宽(96, 84), 最小宽: 64,
+      title: "国家", key: "addrCountry", width: 宽(96, 84), 最小宽: 60, // 60 = 格内边距 6×2（cust-default-cols.css）+ 3 个汉字 48（正文 16px），正好：真实数据国家 2 字占 75%、3 字 5%、4 字 3.6%；3 字内放全，更长的省略号 + 悬停（1280 再宽就多出表内横滚，客户名列下限 100 是 UI-08 定的）（T-0255）
       render: (_: unknown, r: CustomerRow) => (有值(r.addrCountry) ? <span className="clamp-1" style={{ display: "block" }} title={r.addrCountry ?? ""}>{r.addrCountry}</span> : 空),
     },
     { title: "地址", key: "address", width: 180, 默认: false, render: (_: unknown, r) => { const t = 拼地址(r); return t ? <span title={t}>{t}</span> : 空; } },
@@ -1202,7 +1204,7 @@ export default function CustomersView({
     ...(企业 ? 企业列 : 外贸 ? 外贸列 : []),
     ...(不问归属 ? [] : [{
       // 这一页有公海里的（「公海（原 X）」标签）照旧 140，三态开着也不收
-      title: "负责人", 列名: "负责人", key: "salesOwnerName", dataIndex: "salesOwnerName", width: 140, ...(rows.some((r) => r.pool) ? {} : { 最小宽: 88 }),
+      title: "负责人", 列名: "负责人", key: "salesOwnerName", dataIndex: "salesOwnerName", width: 140, ...(rows.some((r) => r.pool) ? {} : { 最小宽: 92 }), // 92 = 格内边距 6×2 + 头像 24 + 间隙 8 + 3 个汉字 48 + 余量：真实数据负责人 2–3 字，放全；两列合计 152 = 原来 88 + 64，1280 表内横滚不增（T-0255）
       // 在公海里：写「公海（原 X）」——原负责人还挂着，但谁都能领
       render: (v: string, r: CustomerRow) => r.pool
         ? <Tag className="pool-tag" title={`${公海标签(v)} · ${r.pool.reason === "手动" ? "手动放回公海" : 进公海理由显示(r.pool.reason)}`}>{公海标签(v)}</Tag>
@@ -1277,7 +1279,7 @@ export default function CustomersView({
       title: "", key: "action", width: 有领取 ? 132 : 56, 常驻: true, fixed: "right", 手机不钉: !有领取,
       render: (_, r) => {
         // 虚线下属的客户：编辑、删除点了也会被拦，不摆按钮，直接说只能看
-        if (只读的.has(r.id)) {
+        if (只读的.has(r.id) || 角色只能看) {
           // 条线总管理名下本线非下属的客户：照旧只能看、不给编辑 / 删除，只多一个「转让」（服务端 assignSalesOwner 放行同一批）
           if (只读能转.has(r.id) && 摆转让(r)) {
             return <Button className="row-act" type="link" size="small" aria-label={`转让 ${叫(r)}`} onClick={() => { set转让框挂过(true); set转让框({ ids: [r.id], 清空: () => {} }); }}>转让</Button>;
@@ -1429,7 +1431,7 @@ export default function CustomersView({
       <Button tabIndex={-1} className="cust-head-follow" icon={<CalendarOutlined />}><span className="cust-head-follow-t">跟进计划</span><span className="cust-head-follow-n">00</span></Button>
     </span>
   ) : (
-    <Tooltip key="followplans" title={跟进收了 ? `跟进计划和待办：要跟 ${要跟数} 条${要跟.逾期 > 0 ? `（含逾期 ${要跟.逾期} 条）` : ""}` : undefined}>
+    <Tooltip key="followplans" title={跟进收了 ? `我的跟进计划和待办：要跟 ${要跟数} 条（逾期 + 今天）${要跟.逾期 > 0 ? `，其中逾期 ${要跟.逾期} 条` : ""}` : undefined}>
         <Button className="cust-head-follow" icon={<CalendarOutlined />} onClick={() => { set计划挂过(true); set计划开着(true); }} aria-haspopup="dialog" aria-label={`跟进计划和待办，要跟 ${要跟数} 条${要跟.逾期 > 0 ? `（逾期 ${要跟.逾期}）` : ""}`}><span className="cust-head-follow-t">跟进计划</span><span className={要跟.逾期 > 0 ? "cust-head-follow-n" : "cust-head-follow-n is-calm"}>{要跟数 > 99 ? "99+" : 要跟数}</span></Button>
       </Tooltip>
   );
@@ -1480,7 +1482,7 @@ export default function CustomersView({
         }}
       />}
       {交接条}
-      <PageHead
+      <PageHead 条线范围
         title={b.customer}
         subtitle="全部档案与跟进"
         /*

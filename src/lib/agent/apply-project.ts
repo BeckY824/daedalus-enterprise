@@ -62,7 +62,8 @@ export async function 做项目卡(input: 项目卡, me: 我, b: BusinessConfig,
 
   const done = await 分派(p, me, 选项);
   if (!done.ok) return done;
-  const summary = `确认 AI 建议：${描述项目卡(p)}`;
+  // 线索判无效走的是送复核 / 当场结束（成了话），回执和操作记录都写它，不写「定结局」
+  const summary = `确认 AI 建议：${描述项目卡(p, done.成了话)}`;
   // 留痕单独兜：写已经成了，留痕失败不把回执变成「没写成」；没有留痕 = 撤回找不到凭据，照实标为不可撤（撤销凭据不给）
   let 留痕成 = true;
   try {
@@ -74,10 +75,10 @@ export async function 做项目卡(input: 项目卡, me: 我, b: BusinessConfig,
   const 撤销 = 留痕成 ? done.撤销 : undefined;
   // 画像项：分派始终算出；原来只有可撤时才给卡片（卡上「退回」按钮凭它出），粘贴直写第二步要照实拼回执，带了来源就给
   const 给画像项 = done.画像项 && (撤销 || 选项?.来源);
-  return { ok: true, message: summary.replace("确认 AI 建议：", "已") + (done.补话 ?? ""), ...(撤销 ? { 撤销 } : {}), ...(给画像项 ? { 画像项: done.画像项 } : {}), ...(done.项目 ? { 项目: done.项目 } : {}), ...(done.推进 ? { 推进: done.推进 } : {}), ...(done.提示 ? { 提示: done.提示 } : {}) };
+  return { ok: true, message: (done.成了话 ? summary.replace("确认 AI 建议：", "") : summary.replace("确认 AI 建议：", "已")) + (done.补话 ?? ""), ...(撤销 ? { 撤销 } : {}), ...(给画像项 ? { 画像项: done.画像项 } : {}), ...(done.项目 ? { 项目: done.项目 } : {}), ...(done.推进 ? { 推进: done.推进 } : {}), ...(done.提示 ? { 提示: done.提示 } : {}) };
 }
 
-type 分派结果 = { ok: true; 补话?: string; 撤销?: 项目卡撤销; /** 并进 ai_apply 留痕的 detail（补画像：旧值在这里，撤回凭它认） */ 留痕?: Record<string, unknown>; 画像项?: 画像回执项[]; 项目?: string; 推进?: string; 提示?: string } | { ok: false; error: string };
+type 分派结果 = { ok: true; 补话?: string; 撤销?: 项目卡撤销; 成了话?: string; /** 并进 ai_apply 留痕的 detail（补画像：旧值在这里，撤回凭它认） */ 留痕?: Record<string, unknown>; 画像项?: 画像回执项[]; 项目?: string; 推进?: string; 提示?: string } | { ok: false; error: string };
 
 async function 分派(p: 项目卡, me: 我, 选项?: 做卡选项): Promise<分派结果> {
   switch (p.kind) {
@@ -101,7 +102,8 @@ async function 分派(p: 项目卡, me: 我, 选项?: 做卡选项): Promise<分
       if ("变了" in 结 && 结.变了 === false) return { ok: false, error: "项目已经在这一步了，没有改动" };
       const 推 = "自动推到" in 结 && Array.isArray(结.自动推到) && 结.自动推到.length ? `；按规则自动推到了 ${结.自动推到.join("、")}` : "";
       const 推进 = 自动推进话of(结);
-      return { ok: true, 项目: p.targetId, 补话: 推, ...(推进 ? { 推进 } : {}) };
+      const 成了话 = "成了话" in 结 && typeof 结.成了话 === "string" && 结.成了话 ? 结.成了话 : null;
+      return { ok: true, 项目: p.targetId, 补话: 推, ...(推进 ? { 推进 } : {}), ...(成了话 ? { 成了话 } : {}) };
     }
     case "project_followup": {
       const 项 = await prisma.project.findUnique({ where: { id: p.targetId }, select: { id: true, phase: true } });

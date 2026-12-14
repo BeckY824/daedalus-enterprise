@@ -1,14 +1,13 @@
 "use client";
 
 import DatePicker from "@/components/BusinessDatePicker";
-
 import { isCalendarDate } from "@/lib/schedule-date";
 import { isFormValidationError, requiredText, 电话格验, 跳到第一处 } from "@/lib/form-validation";
 import { 滚法 } from "@/lib/reduced-motion";
 
 import OptionInput from "@/components/OptionInput";
 import { useEffect, useRef, useState } from "react";
-import SaveButton from "@/components/SaveButton";
+import ReceiveOffNotice from "@/components/ReceiveOffNotice"; import SaveButton from "@/components/SaveButton";
 import { Alert, AutoComplete, Button, Col, Divider, Form, Input, Modal, Segmented, Row, Select, Space, Spin, Tag, Typography } from "antd";
 import { PlusOutlined } from "@ant-design/icons";
 import { FOLLOW_STATUSES, DECISION_STATUSES } from "@/lib/constants";
@@ -111,7 +110,7 @@ export type CustomerRow = {
 };
 
 /** 渠道候选：企业版选渠道要按「主渠道 → 子渠道」两级点，多带属性、主渠道名、启用（lib/options.ts 的 可选渠道） */
-type Option = { id: string; name: string; attr?: string | null; platform?: string | null; active?: boolean };
+type Option = { id: string; name: string; attr?: string | null; platform?: string | null; active?: boolean; 常用序?: number };
 
 type FormProps = {
   open: boolean;
@@ -281,7 +280,7 @@ function CustomerFormInner({
    * 企业版客户来源按两级选（P-渠道-01 附.5：先选主渠道再选子渠道，同建档向导）。
    * 原来挂着的渠道已停用、或是「历史渠道」组的（候选里没有）：照样带上，锁着只显示
    */
-  const 企业渠道们: 可选渠道[] = channelOptions.map((c) => ({ id: c.id, name: c.name, attr: c.attr ?? null, platform: c.platform ?? null, active: c.active ?? true }));
+  const 企业渠道们: 可选渠道[] = channelOptions.map((c) => ({ id: c.id, name: c.name, attr: c.attr ?? null, platform: c.platform ?? null, active: c.active ?? true, 常用序: c.常用序 }));
   if (editing?.channelId && !channelOptions.some((c) => c.id === editing.channelId)) {
     企业渠道们.push({ id: editing.channelId, name: editing.channelName ?? editing.referrerName ?? "原渠道", attr: null, platform: null, active: false });
   }
@@ -701,6 +700,7 @@ function CustomerFormInner({
               </Form.Item>
             </Col>
           )}
+          {!editing && <Col span={24}><Form.Item noStyle shouldUpdate>{() => <ReceiveOffNotice 负责人={form.getFieldValue("salesOwnerId")} 空即自己 />}</Form.Item></Col>}
         </Row>
 
         {/*

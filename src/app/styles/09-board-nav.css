@@ -156,7 +156,7 @@
 .cmdk-in { display: flex; align-items: center; gap: var(--s2); padding: var(--s3) var(--s4); border-bottom: 1px solid var(--line); color: var(--text-muted); }
 .cmdk-in input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; font: inherit; font-size: var(--fs-section); color: var(--ink); }
 .cmdk-in input::placeholder { color: var(--text-faint); }
-.cmdk-list { max-height: 320px; overflow: auto; padding: var(--s2); }
+.cmdk-list { max-height: 320px; overflow: auto; padding: var(--s2); scrollbar-width: thin; scrollbar-color: var(--scrollbar-thumb) transparent; }
 .cmdk-row { display: flex; align-items: baseline; gap: var(--s3); width: 100%; text-align: left; border: 0; background: none;
   padding: var(--s2) var(--s3); border-radius: var(--r-ctl); cursor: pointer; font: inherit; }
 .cmdk-row b { flex: none; font-weight: 500; color: var(--ink); }
@@ -211,6 +211,8 @@
 :root:not([data-mode="dark"]) .set-nav-i.on { background: var(--hover); }
 /* 鼠标点过的项不留 :focus 底色，只有当前项（.on）高亮；键盘 Tab 到的仍有 :focus-visible 轮廓（12-07） */
 .set-nav-i:focus:not(:focus-visible):not(:hover):not(.on) { background: none; outline: none; }
+/* U-15：当前组的组名只加粗变品牌色，不铺底色；底色只给当前这一栏（.on），目录里同时只亮一处 */
+.set-nav-grp[aria-current="true"] b { color: var(--brand-deep); font-weight: 600; }
 .set-nav-i b { display: block; font-weight: 500; color: var(--ink); }
 .set-nav-i.on b { color: var(--brand-deep); font-weight: 600; }
 .set-nav-i span { display: block; margin-top: 1px; font-size: var(--fs-note); color: var(--text-muted); }

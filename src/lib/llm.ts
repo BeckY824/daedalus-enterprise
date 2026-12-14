@@ -18,6 +18,7 @@ import { 当前计量, 内容字符数, 记请求字符, 记模型用量, 截断
 import { 有DSML, 解析DSML } from "./llm-dsml";
 import { 抹掉密钥 } from "./secret";
 import type { AI功能 } from "./ai-features";
+import { 记调用, 记输入字符 } from "./ai-call-log";
 import { getLlmConfig, type LlmConfig } from "./llm-config";
 import { 本地模式 } from "./desktop/cloud";
 import { 视图外部拦 } from "./enterprise/view-as";
@@ -316,7 +317,10 @@ async function chatRaw(cfg: LlmConfig, messages: ToolMessage[], opts: ChatOpts, 
   }
   // 点数计量（P2-L1e）：只有入口外层开了计量上下文才记；没开（c2 现在所有调用）这一行什么都不做。
   // 这里只记「这次请求发了多少字符」，回包要读完才有 usage，由调用方读完后调 记模型用量
-  if (当前计量()) 记请求字符(res, messages.reduce((n, m) => n + 内容字符数(m.content), 0) + (tools?.length ? JSON.stringify(tools).length : 0));
+  const 请求字符 = messages.reduce((n, m) => n + 内容字符数(m.content), 0) + (tools?.length ? JSON.stringify(tools).length : 0);
+  if (当前计量()) 记请求字符(res, 请求字符);
+  // AI 调用明细（1214A-09）：只记下请求字符数，回包读完由调用方调 记调用（有 usage 记实数，没有按字符估）
+  记输入字符(res, 请求字符);
   return res;
 }
 
@@ -355,6 +359,7 @@ async function chatMessagesOnce(cfg: LlmConfig, messages: ToolMessage[], opts: C
   // 成本账。fire-and-forget，不 await、不判断成败——记不上不该影响这次回答
   await 记托管版一次(data, model, opts.feature);
   记模型用量(res, (data as { usage?: unknown }).usage, (data.choices?.[0]?.message?.content ?? "").length, model);
+  记调用(res, (data as { usage?: unknown }).usage, (data.choices?.[0]?.message?.content ?? "").length, model, opts.feature);
 
   const choice = data.choices?.[0];
   const content = (choice?.message?.content ?? "").trim();
@@ -442,6 +447,7 @@ export async function chatTools(
   await 记托管版一次(data, opts.model ?? cfg.model, opts.feature);
   const m = data.choices?.[0]?.message;
   记模型用量(res, (data as { usage?: unknown }).usage, (m?.content ?? "").length + (当前计量() && m?.tool_calls ? JSON.stringify(m.tool_calls).length : 0), opts.model ?? cfg.model);
+  记调用(res, (data as { usage?: unknown }).usage, (m?.content ?? "").length + (m?.tool_calls ? JSON.stringify(m.tool_calls).length : 0), opts.model ?? cfg.model, opts.feature);
   const toolCalls = m?.tool_calls ?? [];
   const text = (m?.content ?? "").trim();
   /*
@@ -473,6 +479,7 @@ export async function chatTextStream(messages: ToolMessage[], opts: ChatOpts, on
     const text = (data?.choices?.[0]?.message?.content ?? "").trim();
     if (text) onToken(text);
     记模型用量(res, data?.usage, text.length, opts.model ?? cfg.model);
+    记调用(res, data?.usage, text.length, opts.model ?? cfg.model, opts.feature);
     return text;
   }
   const reader = res.body.getReader();
@@ -487,12 +494,16 @@ export async function chatTextStream(messages: ToolMessage[], opts: ChatOpts, on
     if (!state.complete) throw new Error("Incomplete stream");
     // 计量模式流式请求带了 stream_options.include_usage；中转站不认或没回 usage 时按字符估（见 credit-meter-ctx）
     记模型用量(res, (state.usage as { usage?: unknown } | undefined)?.usage, state.text.length, opts.model ?? cfg.model);
+    记调用(res, (state.usage as { usage?: unknown } | undefined)?.usage, state.text.length, opts.model ?? cfg.model, opts.feature);
     return state.text.trim();
   } catch (e) {
     // 读流时撞上总超时（E-771 第 2 条）：这一次不扣点——不记用量，打超时记号，计量外壳整笔退回
     if (e instanceof Error && e.name === "TimeoutError") throw 标超时(new Error(state.text ? "回答写到一半断了（网络不稳），上面是已经写出来的部分，可以再问一次" : "回答还没开始就断了（网络不稳），再问一次试试"));
     // 已经收到的字也是花了钱的：断开前按已写出的字符记一笔用量（计量时外层按累计结算，不退回）
-    if (state.text) 记模型用量(res, undefined, state.text.length, opts.model ?? cfg.model);
+    if (state.text) {
+      记模型用量(res, undefined, state.text.length, opts.model ?? cfg.model);
+      记调用(res, undefined, state.text.length, opts.model ?? cfg.model, opts.feature);
+    }
     if (e instanceof Error && e.name === "AbortError") throw e;
     throw new Error(state.text ? "回答写到一半断了（网络不稳），上面是已经写出来的部分，可以再问一次" : "回答还没开始就断了（网络不稳），再问一次试试");
   } finally { await reader.cancel().catch(() => {}); reader.releaseLock(); }

@@ -1,6 +1,6 @@
 "use client";
 
-import AttachEntry from "@/app/(app)/projects/new/AttachEntry";
+import ReceiveOffNotice from "@/components/ReceiveOffNotice"; import AttachEntry from "@/app/(app)/projects/new/AttachEntry";
 import type { 撞号露出 } from "@/lib/enterprise/dupe-ledger";
 import { 下一步选择器属性 } from "@/lib/project/next-step-picker";
 import { 选择器取值 } from "@/lib/project/next-step-time";
@@ -10,7 +10,6 @@ import Shortcut from "./Shortcut";
 import { 判定格们 } from "@/components/MarketJudgeFields";
 import { 判定还差短, 判后分配方式, 判后可选分配, type 判定稿 } from "@/lib/enterprise/market-judge-ui";
 import type { 项去向 } from "@/lib/project/profile-receipts";
-
 import AmountTextInput from "@/components/AmountTextInput";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -1159,6 +1158,7 @@ export default function ProposalCard({
           <CheckOutlined /> {state === "saving" ? "写入中…" : 逐项 ? `确认选中 ${勾了.length} 项` : 后果 ? "确认，自动分出去" : "确认"}
         </button>
         {不能新建话 && <span className="prop-note" data-testid="prop-no-create-note">{不能新建话}</span>}
+        {draft.kind === "add_lead" && (draft.分配方式 === undefined || draft.分配方式 === 0 || draft.分配方式 === 3 || draft.分配方式 === 4) && <ReceiveOffNotice 负责人={draft.ownerId} 空即自己 />}
         {逐项 && (
           <button
             type="button"

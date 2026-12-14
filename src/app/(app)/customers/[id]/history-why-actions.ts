@@ -16,6 +16,7 @@ import { 读组织 } from "@/lib/enterprise/org";
 import { 三态开着 } from "@/lib/enterprise/tri-state-db";
 import { 无负责人占位Id只读 } from "@/lib/no-owner-db";
 import { chatTextStream } from "@/lib/llm";
+import { 在用量里 } from "@/lib/ai-call-log";
 import { 讲为什么, 讲的范围of, 裁剪脱敏, type 原始事件, type 问模型 } from "@/lib/enterprise/why-qa-core";
 import { 看得到的客户, 客户页可看项目, 状态记不记 } from "./history-data";
 
@@ -54,6 +55,6 @@ export async function 问为什么(customerId: string) {
     ...节点.map((r): 原始事件 => ({ 链: r.projectId, at: r.at, 种: 项目种(r.kind), 操作人: r.userId, 从: r.fromOwnerId, 到: r.toOwnerId })),
   ];
   const 事件 = 裁剪脱敏(事件们, me.id, 范围, new Set(占位 ? [占位] : []));
-  const 讲 = await 讲为什么(事件, 范围, 走中转站, undefined, 事件们.length > 0 && 事件.length === 0);
+  const 讲 = await 在用量里({ 功能: "ai-explain", 谁: me.id }, () => 讲为什么(事件, 范围, 走中转站, undefined, 事件们.length > 0 && 事件.length === 0));
   return { ok: true as const, 来源: 讲.来源, 文: 讲.文 };
 }

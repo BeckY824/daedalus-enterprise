@@ -7,7 +7,7 @@
  * - 密钥：这里只回「已配置（服务器环境）/ 未配置 / 解不开 / 假通道」，**不提供输入框**、不回任何密钥内容（方案 §4.5）
  * - 开开关要密钥在、ffmpeg 自检过；关随时能关。改开关、改交法、测连接都进审计（摘要里没有密钥、签名、地址）
  * - 测试连接：ffmpeg 现生成 3 秒正弦音（不是业务数据）放 coach-rec/_asrtest/<样例编号>.m4a，两条路同时交、各等最多 45 秒；
- *   签名地址那条腾讯云从 ENT_PUBLIC_URL + 签名地址取（路由认样例编号，见 coach-rec-db.ts 取给转写）。测完删样例
+ *   签名地址那条腾讯云从 ENT_PUBLIC_URL + 签名地址取（路由认样例编号，见 coach-rec-read.ts 取给转写）。测完删样例
  */
 import { randomBytes } from "node:crypto";
 import fsp from "node:fs/promises";
@@ -22,7 +22,8 @@ import { 能改后台设置 } from "./permissions";
 import { 正在切换视图 } from "./view-as";
 import { 不能开始话 } from "./coach-rec";
 import { 读组织 } from "./org";
-import { 录音点评开关键, 录音点评开着, 录音可用, 读项目, 样例编号头, 样例目录, 读存储情况, type 存储情况 } from "./coach-rec-db";
+import { 录音点评开关键, 录音点评开着, 录音可用, 读项目, 读存储情况, type 存储情况 } from "./coach-rec-db";
+import { 样例编号头, 样例目录 } from "./coach-rec-read";
 import { 大文件交法键, 大文件交法们, 读大文件交法, type 大文件交法 } from "./coach-rec-jobs";
 import { 签取文件地址 } from "./coach-rec-sign";
 import { 站点源 } from "./feishu-jsapi";

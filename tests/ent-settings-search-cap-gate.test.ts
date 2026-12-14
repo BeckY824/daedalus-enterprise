@@ -38,7 +38,7 @@ describe("搜设置：按开关实际生效过滤", () => {
   it("同类：能力打分关着，权重 / 参与方 / 按人几项和它们的按钮也不出；打分开关本身仍在；打开后都出", () => {
     const 关 = ids(搜设置("能力打分", 全段, { 企业版: true, 生效能力: new Set() }));
     expect(关).toContain("business.skill_score");
-    const 隐 = ["business.skill_score_weights", "business.skill_score_person", "business.skill_score_parties", "business.act.skillscorecard1", "business.act.skillscorecard2"];
+    const 隐 = ["business.skill_score_weights", "business.skill_score_person", "business.skill_score_parties", "business.act.skillscorecard1", "business.act.skillscorecard2", "business.act.skillscorecard3", "business.act.skillscorecard4"];
     const 全关 = ids(搜设置("权重", 全段, { 企业版: true, 生效能力: new Set() })).concat(ids(搜设置("上级评", 全段, { 企业版: true, 生效能力: new Set() })), ids(搜设置("放弃修改", 全段, { 企业版: true, 生效能力: new Set() })));
     for (const id of 隐) expect(全关, id).not.toContain(id);
     expect(ids(搜设置("权重", 全段, { 企业版: true, 生效能力: new Set([打分]) }))).toContain("business.skill_score_weights");

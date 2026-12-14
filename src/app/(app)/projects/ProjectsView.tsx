@@ -275,7 +275,7 @@ export default function ProjectsView({
     return () => cancelAnimationFrame(帧);
   }, [高亮]);
   // 排序跟筛选一起记在地址栏（sort），翻页、改筛选都带着；每页条数（pageSize）由 翻页 记
-  const { f, setF, apply, 翻页: 按筛选翻页, reset, pending: 筛选中 } = useUrlFilters(新线索 ? "/leads" : 基址, { ...filters, sort: 排序 }, 每页, 换回客户列表 ? { [市场视图参数.键]: 市场视图参数.我分出去的 } : undefined);
+  const { f, setF, apply, 翻页: 按筛选翻页, reset, pending: 筛选中 } = useUrlFilters(新线索 ? "/leads" : 基址, { ...filters, sort: 排序 }, 每页, 换回客户列表 ? { [市场视图参数.键]: 市场视图参数.我分出去的 } : undefined, 新线索 ? "leads" : 基址 === "/projects" ? "projects" : undefined);
   // 「项目标签」筛选的候选：第一次点开下拉才取，取过不再取；没取到（出错）下次点开再试
   const [标签项, set标签项] = useState<string[] | null>(null);
   const [标签取中, set标签取中] = useState(false);
@@ -553,7 +553,7 @@ export default function ProjectsView({
       // P-转-07：同批量，客户名下有同事的项目先列出来
       if (!(await 问一起转(() => 分配带走的项目([r.id])))) return;
       // 原负责人 = 这一行看到的负责人（乐观锁）：别人先分走了回「已被分配」，不覆盖
-      const res = await 自动分配线索(r.id, { 项目: true, 原负责人: r.ownerId });
+      const res = await 自动分配线索(r.id, { 项目: true, 原负责人: r.ownerId, ...(r.待分配 ? { 原待分配: true } : {}) });
       // 挑不到人 / 暂不分配：不是出错，留在新线索等手动指派——原因写在这一行
       if (!res.ok) return void 记果({ [r.id]: { ok: false, error: res.error } });
       记果({ [r.id]: { ok: true, 接手人: res.接手人, 为什么: res.为什么 } });
@@ -603,7 +603,7 @@ export default function ProjectsView({
     // P11：阶段、进程分两列；新线索页全是线索阶段，不摆阶段列
     ...(新线索 ? [] : [{ title: "阶段", key: "phase", width: 72, ...收起, render: (_: unknown, r: 项目行) => 阶段与进程(r, 字典).阶段 }]),
     { title: "进程", key: "node", width: 130, render: (_, r) => <>{节点文字(r, 字典)}{!企业版 && r.即将回收 && <> <将收标 日={r.即将回收} /></>}</> },
-    ...(企业版 ? [{ title: "下一步时间", key: "nextStepAt", width: 100, render: (_: unknown, r: 项目行) => {
+    ...(企业版 ? [{ title: "下一步时间", key: "nextStepAt", width: 168, render: (_: unknown, r: 项目行) => {
       if (r.能改下一步 && 存下一步) return <下一步时刻 projectId={r.id} 墙钟={r.下一步墙钟 ?? null} 能改 存={存下一步} />;
       // 没墙钟的老夹具仍只出月日；有墙钟才换成「逾期 / 今天 / 明天」那种说法，悬停看完整时刻
       if (r.下一步墙钟) return <span className="fulltext" title={fmtDateTime(r.下一步墙钟)}>{截止说法(r.下一步墙钟)}</span>;
@@ -644,7 +644,10 @@ export default function ProjectsView({
       // 谁看得见、点了做什么都不变
       render: (_: unknown, r: 项目行) => (分配果们[r.id] ? <分配果标 果={分配果们[r.id]} /> : r.result ? null : r.客户在公海 ? (能分公海客户项目 ? (
         <Button aria-label={`分配 ${r.name}`} {...行钮} onClick={() => set分配中(r)}>分配</Button>
-      ) : null) : r.pooled && !能分公海客户项目 ? null : (
+      ) : null) : r.pooled && !能分公海客户项目 ? null : 新线索 && r.已分给销售 ? (r.能转让 ? null : (
+        // 已分给销售的行（新线索页）：能转让项目的人去详情转让，收掉按钮；转不了的（市场管理、不是直属上级的销售管理）保留单条指定，叫「改派」，不摆自动分配（服务端一直允许单条改派）
+        <Button aria-label={`改派 ${r.name}`} {...行钮} onClick={() => set分配中(r)}>改派</Button>
+      )) : (
         <Space size={2}>
           <Button aria-label={`分配 ${r.name}`} {...行钮} onClick={() => set分配中(r)}>分配</Button>
           <Button aria-label={`自动分配 ${r.name}`} {...行钮} onClick={() => void 自动分(r)}>自动分配</Button>
@@ -876,7 +879,7 @@ export default function ProjectsView({
           </div>
         )
       ) : (
-      <PageHead
+      <PageHead 条线范围
         title={新线索 ? "新线索" : 标题 ?? "项目"}
         titleAside={卡标 || 批标 || 待补筛标 || 渠道们标 || 口径们标.length ? <>{卡标}{批标}{待补筛标}{渠道们标}{口径们标}</> : undefined}
         subtitle={
@@ -1075,7 +1078,7 @@ export default function ProjectsView({
       {新项目.弹框}
       {/* 批量自动分配的事前后果框（hook 里画的，摆在这里才看得见） */}
       {批量自动分.框}
-      {可分 && <AssignLeadModal lead={分配中 && { id: 分配中.id, name: 分配中.name, ownerId: 分配中.ownerId, 项目: true }} 关={() => set分配中(null)} 不看配额={项目页分}
+      {可分 && <AssignLeadModal lead={分配中 && { id: 分配中.id, name: 分配中.name, ownerId: 分配中.ownerId, 项目: true, 待分配: 分配中.待分配 }} 关={() => set分配中(null)} 不看配额={项目页分}
         分好了={(名) => { if (分配中) 记果({ [分配中.id]: { ok: true, 接手人: 名 } }); }} />}
     </div>
   );

@@ -42,3 +42,21 @@
 .aicard-foot-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; min-width: 0; }
 .aicard-muted { min-width: 0; color: var(--text-muted); font-size: var(--fs-note); }
 .aicard-note { overflow-wrap: anywhere; margin: 12px 0 0; color: var(--text-muted); font-size: var(--fs-note); }
+/* 冷项目三选一卡（1213A-cold180，projects/ColdChoiceCard.tsx）：电脑和手机同一个组件；手机宽按钮铺满一行、原因框竖排 */
+.cd-cold-choice { border: 1px solid var(--warning-line); background: var(--warning-bg); padding: 10px 12px; border-radius: 8px; margin: 8px 0; min-width: 0; }
+.cd-cold-choice-title { font-weight: 600; color: var(--warning-text); }
+.cd-cold-choice-text { margin: 4px 0; overflow-wrap: anywhere; }
+.cd-cold-choice-muted { color: var(--text-muted); overflow-wrap: anywhere; }
+.cd-cold-choice-btns { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 6px; }
+.cd-cold-choice-reason { margin-top: 8px; display: flex; gap: 8px; align-items: flex-start; }
+.cd-cold-choice-reason > :first-child { flex: 1; min-width: 0; }
+.cd-cold-choice-link { margin-top: 6px; }
+@media (max-width: 767px) {
+  .cd-cold-choice-btns > .ant-btn { flex: 1 1 0; min-width: 0; }
+  .cd-cold-choice-reason { flex-direction: column; align-items: stretch; }
+}
+
+/* T-0287（12-14）：客户详情里点项目页签（切项目）时，新项目的内容还没回来，旧内容留在原地淡到 0.6，不出整页灰骨架。
+   判断靠页签链接里的等待标记（LinkPending 在等时画 .nav-pend）；页签行自己也在 .cd-zb 里，一起淡，点击不受影响（只动透明度） */
+:root:root .rec-zone .cd-zb { transition: opacity var(--t) var(--ease); }
+:root:root .rec-zone:has(.cd-pj-pill > .nav-pend) .cd-zb { opacity: 0.6; }

@@ -56,7 +56,7 @@ import { 历史待补详情提示 } from "@/lib/project/import-history";
 import GiveUpBanner from "./GiveUpBanner";
 import type { 放弃入口 } from "@/lib/enterprise/lead-giveup-core";
 import { useDetailNote, 框里原因, type 跑法, type 就地回执 } from "./detail-note";
-import { FoldSplit, ProjectFold, 模块钮色, 连体箭头, 计数题 } from "./ProjectFold";
+import { FoldSplit, ProjectFold, 模块钮色, useFoldMemo, 连体箭头, 计数题 } from "./ProjectFold";
 import { 卡名Provider, 客户详情卡点, 项目卡名 } from "./card-names";
 import type { AI卡入口 } from "@/lib/ai-card-entry";
 import { ProjectFillRequired, 定位到模块, 定位到附件格, 附件必填格 } from "./ProjectFillRequired";
@@ -524,7 +524,7 @@ function 公海告示话(p: Pick<项目详情, "能领取" | "领取不给" | "�
   if (p.能领取) return "领取了你就是负责人，可以接着推进程";
   if (p.领取不给 === 原负责人不能领回提示) return `你是原负责人，${原负责人不能领回提示}，等同事领取`;
   if (p.领取不给) return p.领取不给;
-  return p.放回的是我 ? "是你放回去的，等同事领取" : "你的账号不能领公海项目，等能领的同事领取";
+  return p.放回的是我 ? "是你放回去的，等同事领取" : "你的账号不能领公海项目，请找销售或销售管理领取";
 }
 
 function 进公海说法(进: 项目详情["进公海"], 原负责人: string): string {
@@ -762,8 +762,8 @@ export default function ProjectDetail({
   const 框错 = 框错原 && 框错原.框 === 开着的框 ? 框错原.话 : null;
   const 框报错 = { 报错: (话: string | null) => set框错原(话 ? { 框: 开着的框, 话 } : null) };
   /** 企业版瀑布流（U-项目-01/04）：沟通默认展开、卡点与任务默认收起；搜索词非空时两块都摊开、只列搜得到的 */
-  const [沟通开, set沟通开] = useState(true);
-  const [卡点开, set卡点开] = useState(false);
+  const [沟通开, set沟通开] = useFoldMemo("project-follow", true);
+  const [卡点开, set卡点开] = useFoldMemo("project-blockers", false);
   const [搜, set搜] = useState("");
   /** 嵌在客户页：沟通卡看「本项目」还是「这位客户全部」（定稿 D1：默认本项目） */
   const [看全部沟通, set看全部沟通] = useState(false);
@@ -790,7 +790,7 @@ export default function ProjectDetail({
   const 可改 = 能改 && !p.pooled;
   // 企业版 11-01：只有负责人能改内容，总管理、上级、组员都只能看
   const 改不了话 = p.企业版 ? "只有项目负责人能改，其他人只能看" : "只有项目负责人、老板或主管能改";
-  const 不能改 = p.pooled ? "这个项目在线索公海里，领取了才能改" : 能改 ? undefined : 改不了话;
+  const 不能改 = p.pooled ? (p.能领取 || p.领取不给 ? "这个项目在线索公海里，领取了才能改" : "这个项目在线索公海里，请找销售或销售管理领取后才能改") : 能改 ? undefined : 改不了话;
   const 节点可改 = p.能改节点 && !p.pooled;
   const 节点不能改 = p.能改节点 ? (p.pooled ? 不能改 : undefined) : 不能改;
   // 企业版：线索阶段线索验证的必填项还没填齐（没配就看需求状态），推不过「线索验证」（服务端 lib/project/stage-gates.ts 同一条）
@@ -872,8 +872,9 @@ export default function ProjectDetail({
         // 企业版节点必填：这次保存把必填填齐了，项目自动往前推了几步
         const 推 = r.自动推到?.length ? `必填齐了，自动推进到 ${r.自动推到.join(" → ")}` : null;
         // 成了但有一句要说的（改项目沟通 下一步没同步）：用提醒调，不当「成了」一闪而过
-        if (r.提示) 就地.warning([成了, 推, r.提示].filter(Boolean).join("；"));
-        else if (成了 || 推) 就地.success([成了, 推].filter(Boolean).join("；"));
+        const 话 = r.成了话 ?? 成了;
+        if (r.提示) 就地.warning([话, 推, r.提示].filter(Boolean).join("；"));
+        else if (话 || 推) 就地.success([话, 推].filter(Boolean).join("；"));
         router.refresh();
       }
       return r.ok;
@@ -966,11 +967,25 @@ export default function ProjectDetail({
    * 判无效（dt.invalid，P-界面-42）：一个后果框——后果分条、无效原因点选（字典 invalid，「其他」原地写、必填），
    * 不再先问一道「终止进程？」。服务端按 选的原因("invalid") 核，挡了原因写在框里、框不关
    */
+  /** 线索在潜客培育 / 线索验证里判无效或终止（销售建的当场结束，其余不直接结束、送复核）（F-079 / E-1290；服务端 lead-verify-terminate.ts 判，这里只改话） */
+  const 送复核后果 = (叫: string, 进程: string) => {
+    const 给 = p.线索验证?.终止送复核;
+    if (!给) return null;
+    if (给 === "直接结束") return [
+      { 标: "会发生" as const, 话: `按判无效处理：项目停在「${叫}」，到此结束；销售自己建的，判了就结束，不用别人审核`, 级: "警" as const },
+      { 标: "能改回" as const, 话: "以后可用「改回进程」捡回来" },
+    ];
+    const 谁 = 给 === "市场复核" ? "市场复核" : "管理员最终确认";
+    return [
+      { 标: "会发生" as const, 话: `送${谁}；${谁}也判无效才结束（落到「${叫}」），在这之前项目留在「${进程}」`, 级: "警" as const },
+      { 标: "能改回" as const, 话: `${谁}判有效，回到「${进程}」继续跟；等的时候可以撤回验证` },
+    ];
+  };
   const 判无效 = async (到: 位置, 终止: boolean) => {
     const 叫 = 结局叫法("线索流失", 字典);
     await 问后果({
       题: `判「${显项目名}」无效`,
-      后果: [
+      后果: 送复核后果(叫, 位.进程) ?? [
         { 标: "会发生", 话: `项目停在「${叫}」，到此结束`, 级: "警" },
         { 标: "能改回", 话: "以后可用「改回进程」捡回来" },
       ],
@@ -980,6 +995,7 @@ export default function ProjectDetail({
       做: async (因, 凭证id) => {
         const r = await (终止 ? 终止项目进程(p.id, { 无效原因: 因 ?? null, ...(凭证id ? { 凭证: 凭证id } : {}) }) : 改项目节点(p.id, 到, { 无效原因: 因 ?? null, ...(凭证id ? { 凭证: 凭证id } : {}) }));
         if (!r.ok) return r;
+        if ("成了话" in r && r.成了话) 就地.success(r.成了话);
         router.refresh();
       },
     });
@@ -1028,6 +1044,8 @@ export default function ProjectDetail({
     两边合成一份去重，判「有效」也要的打 •
   */
   const 节点缺 = p.必填 && !p.result ? p.必填.还差 : [];
+  // 停在潜客培育、没在等复核：销售没有「待判定」的事（判无效 / 终止都留在线索验证那一行的入口），不提示「等你判定」也不亮「去处理」；等复核、收到复核结果（待 有值）照常
+  const 潜客没等复核 = !!p.线索验证?.潜客 && !p.线索验证.待;
   const 显示验证缺 = 卡有效沟通 && !p.线索验证?.我能 && !(p.必填 && p.node === 有效线索节点);
   const 叫法到键 = (叫: string) => 必填项们.find((x) => 必填叫法(x.key) === 叫)?.key ?? 叫;
   const 缺项们: { 键: string; 叫: string; 判有效: boolean }[] = [];
@@ -1189,6 +1207,7 @@ export default function ProjectDetail({
     // 判无效一个框写清后果和原因，不再先问「终止进程？」（dt.invalid）
     if (终止到 === "线索流失" && p.原因选项.无效.length > 0) return void 判无效({ phase: p.phase, node: p.node, result: 终止到 }, true);
     const 叫 = 结局叫法(终止到, 字典);
+    const 送 = 终止到 === "线索流失" ? 送复核后果(叫, 位.进程) : null;
     void 问后果({
       题: "终止进程？",
       后果: 终止到 === "异常状态"
@@ -1197,6 +1216,7 @@ export default function ProjectDetail({
           { 标: "之后", 话: "下一步选异常类别" },
           { 标: "能改回", 话: "处理好了把进程改回去就恢复" },
         ]
+        : 送 ? [送[0], { 标: "之后" as const, 话: "下一步写原因" }, 送[1]]
         : [
           { 标: "会发生", 话: `项目停在「${位.阶段}·${位.进程}」，落到「${叫}」、到此结束`, 级: "警" },
           { 标: "之后", 话: "下一步写原因" },
@@ -1432,7 +1452,7 @@ export default function ProjectDetail({
         />
       )}
       {/* 线索验证 11-01 挪到项目卡「线索验证」那一行的弹窗里；轮到我判时这里留一句，点了一样开那个框 */}
-      {p.线索验证?.我能 && (
+      {p.线索验证?.我能 && !潜客没等复核 && (
         <div style={{ marginTop: 12, display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center" }} data-testid="lead-verify-nudge">
           <span style={{ color: "var(--text-muted)" }}>{p.线索验证.待 ? "这条线索轮到你处理" : "这条线索等你判定"}</span>
           <Button size="small" onClick={() => set验证开着(true)}>打开线索验证</Button>
@@ -1537,7 +1557,7 @@ export default function ProjectDetail({
           <Button type="text" size="small" style={{ paddingInline: 4, marginInlineStart: -4, height: "auto" }} onClick={() => set验证开着(true)} aria-label={`线索验证：${p.线索验证.叫法}，点开查看和操作`} data-testid="lead-verify-row">
             {/* 11-01 会议 §6：结果写成纯字、不套灰框（和下面各行的写法一致） */}
             <span style={{ marginInlineEnd: 4 }} data-testid="lead-verify-result">{p.线索验证.叫法}</span>
-            {p.线索验证.我能 && <span style={{ color: "var(--brand)" }}>去处理</span>}
+            {p.线索验证.我能 && !潜客没等复核 && <span style={{ color: "var(--brand)" }}>去处理</span>}
             <RightOutlined aria-hidden style={{ fontSize: 10, color: "var(--text-muted)" }} />
           </Button>
           <InvalidProofList 凭证们={p.无效凭证 ?? []} />
@@ -2480,7 +2500,7 @@ export default function ProjectDetail({
         />
       )}
 
-      {卡点?.能发 && 发卡点于 && <PublishBlockerModal followUpId={发卡点于} 默认={卡点.默认} 原因们={卡点.原因们} 沟通们={p.followUps} onClose={() => set发卡点于(null)} />}
+      {卡点?.能发 && 发卡点于 && <PublishBlockerModal followUpId={发卡点于} 默认={卡点.默认} 原因们={卡点.原因们} 沟通们={p.followUps} on存好={() => set卡点开(true)} onClose={() => set发卡点于(null)} />}
 
       {/* 本人限时改的框打开后到点不收，框里说一句「过了 30 分钟」、清掉草稿、保存灰掉（低-1）；原本就能改的不限时 */}
       {改沟通于 && (p.可改沟通 || !!改沟通于.本人可改到) && <EditFollowModal projectId={p.id} f={改沟通于} 外贸={外贸精简(b)} 要下一步={!!p.要下一步} 限时到={p.可改沟通 ? undefined : 改沟通于.本人可改到} 钟差={钟差} onClose={() => set改沟通于(null)} 跑={跑} />}

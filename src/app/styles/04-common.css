@@ -95,6 +95,8 @@
 
 /* 标题和紧跟着它的那一小块（客户页的「客户 / 公海」页签）摆一行 */
 .page-head-t { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 14px; }
+/* 条线总管理页头的只读徽章（T-0275）：浅灰底小胶囊、无边；手机宽放不下整块换行，不裁不省略 */
+.line-scope-badge { display: inline-block; max-width: 100%; margin-top: 4px; padding: 2px 10px; border-radius: var(--r-tag); background: var(--hover); color: var(--text-muted); font-size: var(--fs-note); line-height: 20px; white-space: normal; overflow-wrap: anywhere; }
 /* 列表页头「导入批次：… ×」（11-19，数据页按批次点进来）：批次名长，一行省略、悬停看全，窄屏不撑出页宽 */
 .batch-filter-tag { display: inline-flex; align-items: center; max-width: 100%; min-width: 0; margin-inline-end: 0; }
 .batch-filter-t { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

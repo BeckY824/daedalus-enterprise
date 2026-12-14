@@ -19,7 +19,7 @@ import { 规则 } from "@/lib/enterprise/rules";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 无负责人占位Id } from "@/lib/no-owner-db";
 import { 公海按线开关key } from "@/lib/enterprise/pool-by-line-switch";
-import { 读公海页, 别线切分of } from "@/lib/enterprise/unified-pool-db";
+import { 读公海页, 读公海页先出行, 别线切分of } from "@/lib/enterprise/unified-pool-db";
 import { 别线公海客户们 } from "@/lib/enterprise/pool-line-view";
 import { 非别线SQL, 取别线一段SQL, 别线数SQL, type 客户行筛 } from "@/lib/enterprise/unified-pool-sql";
 import { 权限组织 } from "@/lib/enterprise/org";
@@ -280,5 +280,109 @@ describe("缓存键：不沾公海客户的人按业务线共用，沾到的人�
     const q = 非别线SQL(切);
     const 行 = await prisma.$queryRawUnsafe<{ id: string }[]>(`SELECT c.id AS id FROM "Customer" c WHERE c.id IN (SELECT value FROM json_each(?)) AND NOT ${q.sql}`, JSON.stringify(全), ...q.值);
     expect(new Set(行.map((r) => r.id))).toEqual(期望);
+  });
+});
+
+describe("公海按业务线开着：先出行（1214A-06）和 读公海页 逐行相等", () => {
+  /** 别线项目行：客户不在客户公海、项目在项目公海、标签是别的线（项目属线条件 判别线） */
+  const 别线项目 = async (名: string, 标签: string) => {
+    const 占位 = await 无负责人占位Id(prisma);
+    const c = await prisma.customer.create({ data: { name: `项目客户${名}`, phone: `137${String((序号 += 1)).padStart(8, "0")}`, salesOwnerId: 占位 } });
+    await prisma.project.create({ data: { name: `别线项目${名}`, customerId: c.id, ownerId: "", creatorId: 占位, bizLine: 标签, pooledAt: new Date(1_000_000_000_000) } });
+  };
+  const 先 = (u: 人, sp: Parameters<typeof 读公海页>[1], page: number, size: number) => 以(u, () => 读公海页先出行(u, sp, page, size));
+  it("本线放满一页、有别线客户和别线项目行：每一页先出的行 = 读公海页的行，别线行只在末段出现一次", async () => {
+    await 设开关(true);
+    for (let i = 0; i < 4; i++) await 公海客户({ 标签: "内贸" });
+    await 公海客户({ 标签: "外贸" });
+    await 公海客户({ 标签: "外贸" });
+    for (const 名 of ["甲", "乙", "丙", "丁"]) await 别线项目(名, "外贸");
+    for (const u of [内贸销售, 内贸销管]) {
+      const 全 = await 页(u, {}, 1, 100);
+      expect(全.别线数, "造数要真有别线行").toBeGreaterThan(2);
+      const 页数 = Math.ceil(全.总数 / 3);
+      let 先出次 = 0;
+      const 拼: string[] = [];
+      for (let i = 1; i <= 页数; i++) {
+        const 应 = await 页(u, {}, i, 3);
+        const 得 = await 先(u, {}, i, 3);
+        if ("先出" in 得) {
+          先出次++;
+          expect(得.行, `${u.name} 第 ${i} 页`).toEqual(应.行);
+          expect(得.行.some((r) => r.别线), `${u.name} 第 ${i} 页先出的不能带别线行`).toBe(false);
+          const 数 = await 得.计数;
+          expect(数).toMatchObject({ 总数: 应.总数, 本线数: 应.本线数, 别线数: 应.别线数 });
+          拼.push(...得.行.map((r) => r.id));
+        } else {
+          expect(得.行).toEqual(应.行);
+          拼.push(...得.行.map((r) => r.id));
+        }
+      }
+      expect(先出次, "至少第 1 页走先出").toBeGreaterThan(0);
+      // 翻完所有页：每行只出现一次（别线行不在首页露、末页又出）
+      expect(new Set(拼).size).toBe(拼.length);
+      expect(拼).toEqual(全.行.map((r) => r.id));
+    }
+  });
+});
+
+describe("开关开着：各角色行数逐个对拍，先出行和 读公海页 逐页相等（1214A-poolid）", () => {
+  /** 渠道运营：不挂销售角色，业务线照样限在自己的线上 */
+  const 造渠运 = () => 造人("co", "内贸渠运", "SALES", "channel_ops", "内贸");
+  const 先 = (u: 人, sp: Parameters<typeof 读公海页>[1], page: number, size: number) => 以(u, () => 读公海页先出行(u, sp, page, size));
+  it("销售 / 销管 / 条线总管理 / 渠道运营 / 系统管理员 / 没设线：总数 = 公海全部，别线行数 = 别线公海客户们 的别线集，别线行只有名字", async () => {
+    await 设开关(true);
+    await 造一批();
+    const 渠运 = await 造渠运();
+    const 全 = (await prisma.customerPool.findMany({ select: { customerId: true } })).map((x) => x.customerId);
+    const 不限线 = new Set([系统管理员.id, 没线销售.id]);
+    for (const u of [内贸销售, 外贸销售, 内贸销管, 外贸条线, 渠运, 系统管理员, 没线销售]) {
+      const 期望别线 = await 以(u, () => 别线公海客户们(u, 全));
+      const d = await 页(u, {}, 1, 100);
+      expect(d.总数, `${u.name} 总数`).toBe(全.length);
+      const 别 = d.行.filter((r) => r.别线);
+      expect(new Set(别.map((r) => r.customerId)), `${u.name} 别线集`).toEqual(期望别线);
+      if (不限线.has(u.id)) expect(别, `${u.name} 不限线`).toHaveLength(0);
+      for (const r of 别) expect(r, `${u.name} 别线行遮法`).toMatchObject({ 进程: null, 进程明细: null, 最后跟进: null, 入池时间: "", 创建时间: "", 入池原因: "—", 项目名: null });
+      // 别线行都排在本线之后
+      expect(d.行.map((r) => !!r.别线)).toEqual([...d.行.filter((r) => !r.别线).map(() => false), ...别.map(() => true)]);
+      // 先出行：逐页和 读公海页 一样
+      const 页数 = Math.ceil(d.总数 / 3);
+      for (let i = 1; i <= 页数; i++) {
+        const 应 = await 页(u, {}, i, 3);
+        const 得 = await 先(u, {}, i, 3);
+        expect(得.行, `${u.name} 第 ${i} 页`).toEqual(应.行);
+        // 不限线的人没有 本线数 / 别线数 这两格（读公海页 里也没有），只对总数
+        if ("先出" in 得) expect(await 得.计数).toMatchObject({ 总数: 应.总数, ...("本线数" in 应 ? { 本线数: 应.本线数, 别线数: 应.别线数 } : {}) });
+      }
+    }
+  });
+  it("别线切分的「我」（沾到公海客户）：自己负责、已加入的组员项目算沾到；邀请中、项目已删、客户不在公海都不算", async () => {
+    await 设开关(true);
+    await 造一批();
+    const 占位 = await 无负责人占位Id(prisma);
+    const 我 = async (u: 人) => (await 以(u, () => 别线切分of(u)))!.我;
+    const 邀 = await 造人("inv", "邀请中", "SALES", "sales", "内贸");
+    const 删 = await 造人("del", "项目已删", "SALES", "sales", "内贸");
+    const 非公海 = await 造人("npl", "客户不在公海", "SALES", "sales", "内贸");
+    const 负责 = await 造人("own", "自己负责", "SALES", "sales", "内贸");
+    const 组员 = await 造人("mem", "已加入组员", "SALES", "sales", "内贸");
+    const 公海外客户 = await prisma.customer.create({ data: { name: "公海外客户", phone: "13800000001", salesOwnerId: 占位 } });
+    const 公海内客户 = await 公海客户({ 标签: "外贸" });
+    const 挂 = async (客户Id: string, u: 人, o: { inviteStatus?: string; 已删?: boolean } = {}) => {
+      const p = await prisma.project.create({ data: { name: `沾到${u.name}`, customerId: 客户Id, ownerId: "", creatorId: 占位, ...(o.已删 ? { deletedAt: new Date(1_000_000_000_000) } : {}) } });
+      await prisma.projectMember.create({ data: { projectId: p.id, userId: u.id, inviteStatus: o.inviteStatus ?? "JOINED" } });
+    };
+    await 挂(公海内客户.id, 邀, { inviteStatus: "INVITED" });
+    await 挂(公海内客户.id, 删, { 已删: true });
+    await 挂(公海外客户.id, 非公海);
+    await 挂(公海内客户.id, 组员);
+    await prisma.customer.update({ where: { id: 公海内客户.id }, data: { salesOwnerId: 负责.id } });
+    expect(await 我(邀)).toBeNull();
+    expect(await 我(删)).toBeNull();
+    expect(await 我(非公海)).toBeNull();
+    expect(await 我(负责)).toBe(负责.id);
+    // 组员那位：客户的负责人已改成「负责」，组员路径单独成立
+    expect(await 我(组员)).toBe(组员.id);
   });
 });

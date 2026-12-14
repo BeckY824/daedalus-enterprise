@@ -915,7 +915,8 @@ it("受限客户详情：page.tsx 的受限分支给当前项目接上 MergedInt
   const { readFileSync } = await import("node:fs");
   const 源 = readFileSync("src/app/(app)/customers/[id]/page.tsx", "utf8");
   const 段 = 源.slice(源.indexOf("if (!受限) return"), 源.indexOf("<RestrictedCustomerDetail"));
-  expect(段).toContain("受限.项目区.已并入口 = <MergedIntoLine");
+  // 冷项目三选一卡口并在同一格里（<>…</>），所以不要求 = 后面直接是 MergedIntoLine
+  expect(段).toMatch(/受限\.项目区\.已并入口 = <>?<MergedIntoLine/);
   expect(段).toContain("受限.项目区.当前.p.已并入");
 });
 
@@ -1367,7 +1368,7 @@ it("合同号胶囊：1280 两颗都摆着（没有「更多」「+1」），点
   expect(errors).toEqual([]);
 });
 
-it("胶囊焦点框不被裁：键盘 Tab 到胶囊，2px 焦点框整圈都在胶囊组的裁切框里", async () => {
+it("胶囊没有焦点框（1214A）：键盘 Tab 到胶囊、鼠标点，都不画 outline，也不换灰框", async () => {
   for (const w of [1280, 1366, 390]) {
     const { page } = await 开(w, { 名们: 合同号们 });
     try {
@@ -1376,13 +1377,10 @@ it("胶囊焦点框不被裁：键盘 Tab 到胶囊，2px 焦点框整圈都在�
       await page.keyboard.press("Tab");
       const r = await page.evaluate(() => {
         const 胶 = document.activeElement as HTMLElement;
-        const 组 = 胶.closest<HTMLElement>(".cd-pj-pills")!;
-        const s = getComputedStyle(胶), a = 胶.getBoundingClientRect(), b = 组.getBoundingClientRect();
-        const 伸 = parseFloat(s.outlineWidth) + parseFloat(s.outlineOffset);
-        return { 是胶囊: 胶.matches(".cd-pj-pill"), 可见: 胶.matches(":focus-visible"), 伸, 裁: [b.left - (a.left - 伸), (a.right + 伸) - b.right, b.top - (a.top - 伸), (a.bottom + 伸) - b.bottom].map(v => Math.max(0, Math.round(v * 10) / 10)) };
+        const s = getComputedStyle(胶);
+        return { 是胶囊: 胶.matches(".cd-pj-pill"), 可见: 胶.matches(":focus-visible"), 轮廓: s.outlineStyle, 轮廓宽: s.outlineWidth, 边: s.borderTopWidth };
       });
-      expect(r, `${w}`).toMatchObject({ 是胶囊: true, 可见: true, 裁: [0, 0, 0, 0] });
-      expect(r.伸, `${w}`).toBeGreaterThanOrEqual(2);
+      expect(r, `${w}`).toMatchObject({ 是胶囊: true, 可见: true, 轮廓: "none", 边: "0px" });
     } finally { await page.close(); }
   }
 });
@@ -1809,7 +1807,7 @@ it("J 切换器选中态：外槽冰雾灰 3px / 12px、选中项白底轻柔影
     expect(样.重).toBe("600");
     expect(样.影).not.toBe("none");
     expect(样.影, "不再有 2px 的描边影").not.toMatch(/\b2px 0px 0px\b|inset/);
-    expect(await 选.evaluate(e => getComputedStyle(e, "::after").opacity), "选中项没有常驻的光圈").toBe("0");
+    expect(await 选.evaluate(e => getComputedStyle(e, "::after").content), "选中项没有常驻的光圈").toBe("none");
     const 徽 = async (el: ReturnType<typeof page.locator>) => el.locator(".cd-pj-st").evaluate(e => { const c = getComputedStyle(e); return { 底: c.backgroundColor, 字: c.color, 圆: c.borderTopLeftRadius }; });
     const 选徽 = await 徽(选);
     const 未选徽 = await 徽(槽.locator(".cd-pj-pill:not(.on)").first());
