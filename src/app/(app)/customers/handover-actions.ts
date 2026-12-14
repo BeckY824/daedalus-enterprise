@@ -292,7 +292,11 @@ export async function 确认交接(id: string): Promise<结果> {
     const 不行 = (await prisma.user.findUnique({ where: { id: me.id }, select: { active: true } }))?.active === false
       ? "该成员已停用"
       : (公海分不给话(me, await 权限组织(), me.id) ?? (await 回收暂停问题(me.id, undefined, "主动"))); // 本人确认交接 = 主动：休息日不拦，只拦「接收 = 关」
-    if (不行) return { ok: false, error: `你现在接不了这笔${h.kind === "离职" ? "离职" : ""}交接（${不行}）；交接还在等确认，请发起人改接手人或撤回` };
+    if (不行) {
+      // 1215A-06b：确认那一刻才被暂停 / 禁止 / 回收满：交接留在待确认，通知发起人原因（和跨业务线拒收同一做法）
+      await notify([...new Set([h.byUserId, h.fromUserId])].filter((u) => u !== me.id), { kind: "交接", title: `${me.name} 现在接不了你发起的${h.kind === "离职" ? "离职交接" : "移交"}：${不行}。请改接手人或撤回`, link: "/customers", key: `handover:${h.id}:暂停:${me.id}` }).catch((e) => console.warn("[通知] 暂停拒收没发出：", e));
+      return { ok: false, error: `你现在接不了这笔${h.kind === "离职" ? "离职" : ""}交接（${不行}）；交接还在等确认，已通知发起人改接手人或撤回` };
+    }
   }
   // T-0226：已分出的客户 / 项目，接手人只能是销售（确认那一刻再核；发起时没拦住的、发起后被改了角色的都在这里挡）
   {

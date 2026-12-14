@@ -35,7 +35,11 @@ export const 负责人候选 = cache(async () => {
 /** 公海「分配给…」、离职交接接手人的下拉：负责人候选里能当负责人的，不限业务线（P-转-08，覆盖 11-03 B2-7）。不是企业版 = 负责人候选 */
 export async function 公海分配候选(me: 谁) {
   const [们, org] = await Promise.all([负责人候选(), 权限组织()]);
-  return org ? 们.filter((u) => 公海分不给话(me, org, u.id) === null) : 们;
+  if (!org) return 们;
+  // 1215A-06b：被管理员暂停 / 禁止（含回收满）的人不进下拉，和服务端 公海分不给 同一判断
+  const { 管理员暂停们 } = await import("./enterprise/receive-pause");
+  const 停 = await 管理员暂停们();
+  return 们.filter((u) => 公海分不给话(me, org, u.id) === null && !停.has(u.id));
 }
 
 /**

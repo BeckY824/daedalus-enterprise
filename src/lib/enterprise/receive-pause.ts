@@ -47,3 +47,42 @@ export async function 不接收的负责人们(候选: readonly (string | null |
   }
   return 出;
 }
+
+/**
+ * 1215A-06b（E-1137 第三节第 1 条、E-1139 第 01 条）：别人把客户 / 项目 / 线索给 TA、或 TA 自己去公海领，手动暂停 / 禁止的也拦。
+ * 只看管理员手拨那一份（回收满另有 回收暂停问题 的话）；规则「线索分配」关着 = 不看手拨态（和 指定问题、自建同一口径）。
+ */
+export const 手动暂停接收话 = (名: string | null | undefined, 态: "暂停" | "禁止") =>
+  `${名 ? `「${名}」` : "TA"}被系统管理员设为「${态}」，暂不接收新的客户 / 项目 / 线索；请系统管理员先到「设置 → 组织架构 → 线索分配」把 TA 改回「允许」`;
+
+/** 此刻手动暂停 / 禁止的人们（规则关着 = 空），一次读，给下拉候选和逐个判共用 */
+export async function 手动暂停们(): Promise<Record<string, "暂停" | "禁止">> {
+  if (!(await 规则开着("线索分配"))) return {};
+  return (await 手拨参与状态表()) as Record<string, "暂停" | "禁止">;
+}
+
+/** 接收这道闸里「手动暂停 / 禁止」那一半：null = 没暂停 */
+export async function 手动暂停接收问题(userId: string): Promise<string | null> {
+  const 态 = (await 手动暂停们())[userId];
+  if (!态) return null;
+  const { prisma } = await import("@/lib/prisma");
+  const u = await prisma.user.findUnique({ where: { id: userId }, select: { name: true } }).catch(() => null);
+  return 手动暂停接收话(u?.name, 态);
+}
+
+/** 管理员暂停（手动暂停 / 禁止 + 回收满）合并问：项目合并并到 TA 名下用，只看暂停，不看本人开关和休息日 */
+export async function 管理员暂停接收问题(userId: string, 现在: Date = 接收现在()): Promise<string | null> {
+  const 种 = await 管理员暂停种of(userId, 现在);
+  if (种 === null) return null;
+  const { prisma } = await import("@/lib/prisma");
+  const u = await prisma.user.findUnique({ where: { id: userId }, select: { name: true } }).catch(() => null);
+  return 种 === "回收满" ? `${u?.name ? `「${u.name}」` : "TA"}本月回收次数已满，暂停接收；请其直属上级确认恢复后再做（没有直属上级的找系统管理员）` : 手动暂停接收话(u?.name, 种);
+}
+
+/** 此刻被管理员暂停的人们（下拉候选用）：id → 种 */
+export async function 管理员暂停们(现在: Date = 接收现在()): Promise<Map<string, 管理员暂停种>> {
+  const 出 = new Map<string, 管理员暂停种>();
+  for (const id of (await 回收暂停们(现在)).keys()) 出.set(id, "回收满");
+  for (const [id, 态] of Object.entries(await 手动暂停们())) if (!出.has(id)) 出.set(id, 态);
+  return 出;
+}

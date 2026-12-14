@@ -30,6 +30,7 @@ import { 拦下, 合并事务选项, 并发失败话, 刚被改过话, type 合�
 import { 拒绝原因上限 } from "@/app/(app)/customers/merge-request-words";
 import { 到期时刻, 到期了, 到期话, 等待工作日 } from "./merge-request";
 import { 跨并通知 } from "./project-merge-request-notice";
+import { 管理员暂停接收问题 } from "./receive-pause";
 import { 拦的原因, 撤回过的跨并对, 撤回过不能直接并话, 读项目, 现在交给, 执行项目合并, 读快照, 比四项, 四项, 变动话, type 快照, type 变动项, type 项目快照, type 跨并信息, type 项目行, type 项目合并完 } from "./project-merge";
 
 type 库 = PrismaClient;
@@ -112,7 +113,7 @@ export type 发起完 =
 /** 发起前的几道判（发起、预览共用）：null = 能发；返回「谁能发起的结论」带上 直接 / 申请 */
 export type 发起判 = { ok: true; 直接: boolean; 确认人: 确认人[]; A: 项目行; B: 项目行 } | { ok: false; 原因: string[] };
 
-export async function 发起前判(db: Tx | 库, 留下id: string, 并掉id: string, me: 合并人, org: 组织 | null, 交给: Awaited<ReturnType<typeof 现在交给>>): Promise<发起判> {
+export async function 发起前判(db: Tx | 库, 留下id: string, 并掉id: string, me: 合并人, org: 组织 | null, 交给: Awaited<ReturnType<typeof 现在交给>>, 查暂停 = true): Promise<发起判> {
   if (!企业版() || !org) return { ok: false, 原因: ["只有企业版能发跨负责人合并"] };
   if (只读身份(me, org)) return { ok: false, 原因: ["你现在是只读身份，不能发起合并"] };
   const [A, B] = [await 读项目(db, 留下id), await 读项目(db, 并掉id)];
@@ -125,6 +126,9 @@ export async function 发起前判(db: Tx | 库, 留下id: string, 并掉id: str
   if (me.id === B.ownerId) return { ok: false, 原因: ["被并走的项目的负责人不能发起，请留下项目的负责人发起"] };
   const 客拦 = await 客户负责人拦于(db, org, A.customerId);
   if (客拦) return { ok: false, 原因: [客拦] };
+  // 1215A-06b：B 并到 A 的负责人名下 = 他名下多一个项目，他被暂停 / 禁止时不能并（和转让同一口径）
+  const 停 = 查暂停 ? await 管理员暂停接收问题(A.ownerId) : null; // 事务里重判时不查（事务占着库的唯一连接，外面已查过）
+  if (停) return { ok: false, 原因: [停] };
   const 人们 = 算确认人(org, B);
   if (!人们.length) return { ok: false, 原因: ["找不到确认人（原负责人没有上级和条线总管理，也没有系统管理员）"] };
   // 确认人自己、系统管理员发起 = 直接并；其余只有留下项目的负责人能发申请
@@ -170,7 +174,7 @@ export async function 发起跨负责人并(db: 库, 留下id: string, 并掉id:
   try {
     return await 看全部(() => db.$transaction(async (tx) => {
       // 事务里重判一遍（防两个人同时发）
-      const 判 = await 发起前判(tx, 留下id, 并掉id, me, org, 交给);
+      const 判 = await 发起前判(tx, 留下id, 并掉id, me, org, 交给, false);
       if (!判.ok) throw new 拦下(判.原因.join("；"));
       const 快 = await 读快照(tx, 判.A, 判.B);
       const expiresAt = 到期时刻(现在);
@@ -280,6 +284,9 @@ async function 执行申请(db: 库, org: 组织, r: NonNullable<Awaited<ReturnT
   try {
     const [A, B] = [await 读项目(db, r.intoProjectId), await 读项目(db, r.fromProjectId)];
     if (!A || !B) return await 失效("项目已不存在，申请已失效");
+    // 1215A-06b：确认那一刻留下项目的负责人被暂停 / 禁止 = 这张申请失效，话里写明原因（事务外读，事务里占着库的唯一连接）
+    const 停 = await 管理员暂停接收问题(A.ownerId);
+    if (停) return await 失效(`${停}，申请已失效`);
     结 = await 执行项目合并(db, r.intoProjectId, r.fromProjectId, me, {
       现在, 已核未开票: true,
       跨负责人: {

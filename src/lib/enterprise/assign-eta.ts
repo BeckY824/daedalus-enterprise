@@ -177,7 +177,7 @@ export const 不正常不能指定话 = (态: string) => `只能指定给参与�
 export async function 指定问题(org: 组织, userId: string): Promise<string | null> {
   const 问 = 接手问题(org, userId, null);
   if (问) return 问;
-  const 满 = await 回收暂停问题(userId);
+  const 满 = await 回收暂停问题(userId, undefined, "被动", true); // 手拨态下面有指定专用的话
   if (满) return 满;
   if (!(await 规则开着("线索分配"))) return null;
   const 态 = 参与状态of(await 参与状态表(), userId);

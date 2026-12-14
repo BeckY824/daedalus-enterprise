@@ -148,12 +148,14 @@ describe("1. 客户转让「指定」：兼管理角色不按分配方向限人"
 });
 
 describe("2. 市场分配指定挡：兼管理角色不走，接手人按普通转让（P-转-01）", () => {
-  it("兼管指定给参与暂停的外贸销售：放行", async () => {
+  it("兼管指定给参与暂停的外贸销售：市场分配指定挡不挡，但 1215A-06b 起转让的接收闸拦（E-1137 第三节）；恢复后放行", async () => {
     const c = await 建客户(外渠);
     await setSetting(自动分配不参与key, { [外二]: "暂停" });
     当(兼管, "MANAGER");
     expect(市场分配限指定(await 读组织(), 兼管)).toBe(false);
     expect(await 市场分配指定挡({ id: 兼管, role: "MANAGER" }, [c], 外二)).toBeNull();
+    expect(await assignSalesOwner([c], 外二, null, undefined, { 说明: "测试原因" })).toMatchObject({ ok: false, error: expect.stringContaining("被系统管理员设为「暂停」") });
+    await setSetting(自动分配不参与key, {});
     expect(await assignSalesOwner([c], 外二, null, undefined, { 说明: "测试原因" })).toMatchObject({ ok: true });
     expect(await 客户负责人(c)).toBe(外二);
   });
