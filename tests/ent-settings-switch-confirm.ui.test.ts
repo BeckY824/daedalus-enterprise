@@ -161,3 +161,31 @@ it("超时回收开着：不显示「关着」那句；改天数照旧先数再�
     expect(errors).toEqual([]);
   } finally { await page.close(); }
 });
+
+it("超时回收关着：1440 / 1280 / 1024 / 390 四档下，天数框都在卡内、不横向溢出，内贸 / 外贸两格各自成对不被拆开（T-0180 实量）", async () => {
+  const 量 = [] as { w: number; 溢出: boolean; 越界: number; 拆开: number; 行数: number }[];
+  for (const w of [1440, 1280, 1024, 390]) {
+    const { page, errors } = await 开页(browser, 包, { 推进开: false, 范围: "全部", 超时开: false }, w);
+    try {
+      const 卡 = page.locator(".ant-card").filter({ has: page.locator(".ant-card-head-title", { hasText: /^超时回收$/ }) });
+      await 卡.getByRole("spinbutton", { name: "「潜客培育」的处理时长" }).waitFor();
+      const r = await 卡.evaluate((el) => {
+        const 卡框 = el.getBoundingClientRect();
+        const 框们 = [...el.querySelectorAll<HTMLElement>(".set-timeout-pair")];
+        const 越界 = 框们.filter((b) => { const x = b.getBoundingClientRect(); return x.left < 卡框.left - 0.5 || x.right > 卡框.right + 0.5; }).length;
+        // 一对里「内贸 / 外贸」字和输入框要在同一行（顶部相差不到半个框高）
+        const 拆开 = 框们.filter((b) => { const [字, 输] = [b.firstElementChild!.getBoundingClientRect(), b.querySelector(".ant-input-number")!.getBoundingClientRect()]; return Math.abs(字.top + 字.height / 2 - (输.top + 输.height / 2)) > 输.height / 2; }).length;
+        return { 溢出: document.documentElement.scrollWidth > document.documentElement.clientWidth, 越界, 拆开, 行数: 框们.length };
+      });
+      量.push({ w, ...r });
+      expect(errors).toEqual([]);
+    } finally { await page.close(); }
+  }
+  console.log("超时回收卡四档实量", JSON.stringify(量));
+  for (const x of 量) {
+    expect(x.行数, `${x.w} 档应有各进程的内贸 / 外贸两格`).toBeGreaterThan(0);
+    expect(x.溢出, `${x.w} 档横向溢出`).toBe(false);
+    expect(x.越界, `${x.w} 档天数格越出卡片`).toBe(0);
+    expect(x.拆开, `${x.w} 档「内贸 / 外贸」字与输入框被拆行`).toBe(0);
+  }
+});
