@@ -32,6 +32,8 @@ type 缓冲 = { 缓: Map<string, number>; 计时?: ReturnType<typeof setTimeout>
 const g = globalThis as unknown as { __使用计数缓冲?: 缓冲 };
 const 缓冲区 = (): 缓冲 => (g.__使用计数缓冲 ??= { 缓: new Map() });
 const 分隔 = "\u0000";
+/** 写库失败时把这一批并回内存、下次再写；内存里最多攒这么多个键（人 × 功能 × 日），超了的新键丢掉，库一直坏也不会涨爆进程 */
+export const 并回上限键数 = 5000;
 
 /** 记一笔：userId 由调用方给（服务端自己认出来的人）。只入内存、不碰库、不抛 */
 export async function 记使用(userId: string, 功能: string, 现在: Date = new Date()): Promise<记结果> {
@@ -52,7 +54,7 @@ export async function 记使用(userId: string, 功能: string, 现在: Date = n
   }
 }
 
-/** 把攒着的一次写进库（一个事务、一次提交）。回写了几行；没有要写的 = 0；写失败只打日志、丢掉这一批、回 null，不抛 */
+/** 把攒着的一次写进库（一个事务、一次提交）。回写了几行；没有要写的 = 0；写失败只打日志、这一批并回内存（有上限）下次再写、回 null，不抛 */
 export async function 刷入使用计数(): Promise<number | null> {
   const b = 缓冲区();
   if (b.缓.size === 0) return 0;
@@ -68,7 +70,17 @@ export async function 刷入使用计数(): Promise<number | null> {
     );
     return 批.length;
   } catch (e) {
-    console.error("[使用计数] 写失败（不影响功能，这一批丢掉）", e instanceof Error ? e.message : e);
+    console.error("[使用计数] 写失败（不影响功能，这一批并回内存下次再写）", e instanceof Error ? e.message : e);
+    try {
+      for (const [键, n] of 批) {
+        if (b.缓.has(键)) b.缓.set(键, b.缓.get(键)! + n);
+        else if (b.缓.size < 并回上限键数) b.缓.set(键, n);
+      }
+      if (!b.计时 && b.缓.size > 0 && process.env.NODE_ENV !== "test") {
+        b.计时 = setTimeout(() => { b.计时 = undefined; void 刷入使用计数(); }, 刷入间隔毫秒);
+        b.计时.unref?.();
+      }
+    } catch { /* 并回失败就算了，只是统计 */ }
     return null;
   }
 }

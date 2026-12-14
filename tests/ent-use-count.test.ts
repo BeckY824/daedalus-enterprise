@@ -16,7 +16,7 @@ import { prisma } from "@/lib/prisma";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 规则 } from "@/lib/enterprise/rules";
 import { 忘掉企业版范围, 以谁的身份 } from "@/lib/enterprise/visibility";
-import { 记使用, 记当前人使用, 刷入使用计数, 钟上清使用计数, 使用计数保留天数 } from "@/lib/enterprise/use-count";
+import { 记使用, 记当前人使用, 刷入使用计数, 钟上清使用计数, 使用计数保留天数, 并回上限键数 } from "@/lib/enterprise/use-count";
 import { 使用功能表, 登记了, 页面功能 } from "@/lib/enterprise/use-count-registry";
 import { 前几天 } from "@/lib/enterprise/scan-notice";
 import { 记一次使用, 重置使用计数合并, 合并毫秒, 记页面打开, 页面去重毫秒, 重置页面打开记忆, 盯露出 } from "@/lib/use-count-client";
@@ -173,17 +173,45 @@ describe("记当前人使用：只认登录人", () => {
 });
 
 describe("写失败不影响功能", () => {
-  it("表不在了：刷入写失败回 null 不抛、丢这一批，路由照回 204", async () => {
+  it("表不在了：刷入写失败回 null 不抛、这一批并回内存，路由照回 204", async () => {
     mocks.user = await 人("u1", "sales");
     await prisma.$executeRawUnsafe(`ALTER TABLE "EntUseCount" RENAME TO "EntUseCount_x"`);
     try {
       vi.spyOn(console, "error").mockImplementation(() => {});
-      expect(await 记使用("u1", "guide-agent")).toBe("记了"); // 先攒内存；写库在刷入时，失败丢这一批、不抛
+      expect(await 记使用("u1", "guide-agent")).toBe("记了"); // 先攒内存；写库在刷入时，失败并回内存、不抛
       expect(await 刷入使用计数()).toBeNull();
       expect(await 记当前人使用("guide-agent")).toBe("记了");
       expect(await 刷入使用计数()).toBeNull();
       const r = await POST(new Request("http://x/api/use-count", { method: "POST", body: JSON.stringify({ f: "guide-agent" }) }) as never);
       expect(r.status).toBe(204);
+    } finally {
+      await prisma.$executeRawUnsafe(`ALTER TABLE "EntUseCount_x" RENAME TO "EntUseCount"`);
+    }
+  });
+
+  it("刷入失败：这一批并回内存，表好了以后下次刷入补写；并回有键数上限", async () => {
+    await 人("u1", "sales");
+    const 现在 = 北京时刻(`${基准日} 10:00`);
+    await prisma.$executeRawUnsafe(`ALTER TABLE "EntUseCount" RENAME TO "EntUseCount_x"`);
+    try {
+      vi.spyOn(console, "error").mockImplementation(() => {});
+      await 记使用("u1", "guide-agent", 现在);
+      await 记使用("u1", "guide-agent", 现在);
+      expect(await 刷入使用计数()).toBeNull();
+      await 记使用("u1", "guide-agent", 现在); // 失败后又来一笔：和并回的那批合在一起
+      expect(await 刷入使用计数()).toBeNull();
+    } finally {
+      await prisma.$executeRawUnsafe(`ALTER TABLE "EntUseCount_x" RENAME TO "EntUseCount"`);
+    }
+    expect(await 行们()).toEqual([{ userId: "u1", feature: "guide-agent", day: 基准日, n: 3 }]);
+
+    // 上限：库一直坏时，内存里的键数不超过 并回上限键数
+    await prisma.$executeRawUnsafe(`ALTER TABLE "EntUseCount" RENAME TO "EntUseCount_x"`);
+    try {
+      for (let i = 0; i < 并回上限键数 + 50; i++) await 记使用(`u${i}`, "guide-agent", 现在);
+      expect(await 刷入使用计数()).toBeNull();
+      const 缓 = (globalThis as unknown as { __使用计数缓冲: { 缓: Map<string, number> } }).__使用计数缓冲.缓;
+      expect(缓.size).toBe(并回上限键数);
     } finally {
       await prisma.$executeRawUnsafe(`ALTER TABLE "EntUseCount_x" RENAME TO "EntUseCount"`);
     }
@@ -370,13 +398,107 @@ describe("守卫：登记表和调用处一一对应", () => {
     const 总 = readFileSync("scripts/sql/use-count-all.sql", "utf8");
     expect(对(总.slice(0, 总.indexOf("amap(")))).toEqual(表);
   });
+  // 写操作日志的（动作, 对象类型）：扫 src 里 `action: X, entity: Y`，X / Y 是字符串、或引到 export const 的字符串常量；三目取分支里的值（条件里的字面量不算）。
+  // 两边都不止一个值的（只有 handover-actions 一处）不拆，动作变量传进去的几处写在「变量传入」清单里（改了写入处要同步这里）
+  const 写入对们 = (): Set<string> => {
+    const 文件们 = 源文件("src").filter((p) => !p.includes("src/generated"));
+    const 全文 = 文件们.map((p) => readFileSync(p, "utf8"));
+    const 常量 = new Map<string, string>();
+    for (const t of 全文) for (const m of t.matchAll(/const\s+([\w\u4e00-\u9fa5]+)\s*=\s*"([^"]+)"/g)) 常量.set(m[1], m[2]);
+    const 取值 = (表达式: string): string[] => {
+      const 支 = 表达式.includes("?") ? 表达式.slice(表达式.indexOf("?") + 1) : 表达式;
+      const 出 = [...支.matchAll(/"([^"]+)"/g)].map((m) => m[1]);
+      for (const id of 支.match(/[\w\u4e00-\u9fa5]+/g) ?? []) if (常量.has(id)) 出.push(常量.get(id)!);
+      return 出;
+    };
+    const 对 = new Set<string>();
+    for (const t of 全文) {
+      for (const m of t.matchAll(/\baction:\s*([^,}\n]+(?:\?[^,}\n]+)?)\s*,\s*entity:\s*([^,}\n]+(?:\?[^,}\n]+)?)\s*[,}]/g)) {
+        const a = 取值(m[1]).filter((x) => /^[a-z][a-z_-]*$/.test(x));
+        const e = 取值(m[2]);
+        if (a.length === 0 || e.length === 0 || (a.length > 1 && e.length > 1)) continue;
+        for (const x of a) for (const y of e) 对.add(`${x}:${y}`);
+      }
+    }
+    // 变量传入：动作 / 对象类型在调用处才定（字典收尾的动作、回收站的表名、合并申请的结束动作、放回公海的对象、超上限标记）
+    const 变量传入 = [
+      ...["create", "update", "delete", "merge"].map((a) => `${a}:EntBlockerReason`),
+      ...["restore", "purge"].flatMap((a) => ["Customer", "Project", "Contact", "FollowUp"].map((e) => `${a}:${e}`)),
+      "merge-request-void:Customer", "merge-reject:Customer", "merge-request-withdraw:Customer",
+      "project-merge-request-void:Project", "project-merge-request-reject:Project", "project-merge-request-withdraw:Project",
+      "update:Customer", "update:Project", "over-cap:持有上限超出",
+    ];
+    for (const x of 变量传入) 对.add(x);
+    return 对;
+  };
+  const 总SQL = () => readFileSync("scripts/sql/use-count-all.sql", "utf8");
+  const 映射对们 = (sql: string) => [...sql.matchAll(/\('audit-[a-z_-]+', '([a-z_-]+)', '([^']+)'\)/g)].map((m) => `${m[1]}:${m[2]}`);
+  const 归other = (sql: string) => (sql.match(/^-- ([a-z_-]+:[^;\n]+(?:; [a-z_-]+:[^;\n]+)*)$/m)?.[1] ?? "").split("; ").filter(Boolean);
+
   it("总表 SQL：操作日志映射里的动作 + 对象类型在代码里真有写入处（映射不写虚的）", () => {
-    const 总 = readFileSync("scripts/sql/use-count-all.sql", "utf8");
-    const 映射 = [...总.matchAll(/\('audit-[a-z_-]+', '([a-z_-]+)', '([A-Za-z]+)'\)/g)].map((m) => [m[1], m[2]]);
-    expect(映射.length).toBeGreaterThan(20);
-    const 全源 = 源文件("src").filter((p) => !p.includes("src/generated")).map((p) => readFileSync(p, "utf8")).join("\n");
-    const 没有 = 映射.filter(([a, e]) => !new RegExp(`"${a}"[^\\n]{0,80}entity: "${e}"|action: "${a}"[^}]{0,80}entity: "${e}"`).test(全源)).map((x) => x.join(":"));
-    expect(没有).toEqual([]);
+    const 映射 = 映射对们(总SQL());
+    expect(映射.length).toBeGreaterThan(100);
+    const 现有 = 写入对们();
+    expect(映射.filter((x) => !现有.has(x))).toEqual([]);
+  });
+  it("总表 SQL：src 里写操作日志的每个动作，要么映射到功能，要么列进「归 other」名单（新加动作忘了登记就红）", () => {
+    const sql = 总SQL();
+    const 已有 = new Set([...映射对们(sql), ...归other(sql)]);
+    const 漏 = [...写入对们()].filter((x) => !已有.has(x) && !x.startsWith("ai_use:")).sort();
+    expect(漏).toEqual([]);
+    expect(归other(sql).length).toBeGreaterThan(0);
+    // 归 other 的不许同时又映射了（名单要跟映射对账）
+    expect(归other(sql).filter((x) => 映射对们(sql).includes(x))).toEqual([]);
+  });
+  it("总表 SQL：同一对（动作 + 对象类型）只映射一次", () => {
+    const 映射 = 映射对们(总SQL());
+    expect(映射.filter((x, i) => 映射.indexOf(x) !== i)).toEqual([]);
+  });
+  it("总表 SQL：ai_use 按 entityId 一功能一行，功能表 = lib/ai-usage.ts 的 AI_FEATURES", () => {
+    const 源 = readFileSync("src/lib/ai-usage.ts", "utf8");
+    const 键 = [...源.slice(源.indexOf("AI_FEATURES = {"), 源.indexOf("} as const")).matchAll(/^\s{2}(\w+):\s*"/gm)].map((m) => m[1]).sort();
+    expect(键.length).toBeGreaterThan(10);
+    const sql = 总SQL();
+    const 表 = sql.slice(sql.indexOf("aif("), sql.indexOf("aud AS ("));
+    const 列 = [...表.matchAll(/'audit-ai_use-([A-Za-z]+)'/g)].map((m) => m[1]).filter((k) => k !== "other").sort();
+    expect(列).toEqual(键);
+  });
+
+  describe("总表 SQL 实跑（sqlite 里造一个小库）", () => {
+    const 跑 = async (造: () => Promise<void>) => {
+      await 造();
+      const sql = 总SQL();
+      // 只留最后一条 SELECT 之前的 WITH，整条当一句执行；周只数造数那一周
+      return prisma.$queryRawUnsafe<{ week_start: string; feature: string; source: string; people: number; times: number; status: string }[]>(sql.replace(/^--.*$/gm, ""));
+    };
+    const 日志 = (u: string, 名: string, action: string, entity: string, entityId: string | null, at: Date) =>
+      prisma.auditLog.create({ data: { userId: u, userName: 名, action, entity, entityId, summary: "x", at } });
+    // 远期固定时刻之后的周才在「最多 26 周」窗口里，这里取「现在」之前的一天：用 Date.now() 往前推 3 天，不写日历日期
+    const 前三天 = () => new Date(Date.now() - 3 * 86_400_000);
+
+    it("ai_use 按 entityId 拆行；系统（userId=system）的自动动作不算有人用；映射到的动作不进 audit-other", async () => {
+      const 行 = await 跑(async () => {
+        const at = 前三天();
+        await 日志("u1", "甲", "ai_use", "Ai", "research", at);
+        await 日志("u2", "乙", "ai_use", "Ai", "research", at);
+        await 日志("u1", "甲", "ai_use", "Ai", "asr", at);
+        await 日志("u1", "甲", "ai_use", "Ai", "没有这个功能", at);
+        await 日志("system", "系统", "update", "Setting", null, at);
+        await 日志("system", "系统", "pool", "Project", null, at);
+        await 日志("u3", "系统", "pool", "Project", null, at); // 操作人名是「系统」同样排除
+        await 日志("u1", "甲", "import", "Customer", null, at);
+        await 日志("u1", "甲", "没见过的动作", "没见过的对象", null, at);
+      });
+      const 取 = (f: string) => 行.filter((r) => r.feature === f && Number(r.people) > 0).map((r) => [Number(r.people), Number(r.times)]);
+      expect(取("audit-ai_use-research")).toEqual([[2, 2]]);
+      expect(取("audit-ai_use-asr")).toEqual([[1, 1]]);
+      expect(取("audit-ai_use-other")).toEqual([[1, 1]]);
+      expect(取("audit-ai_use-ai")).toEqual([]);
+      expect(取("audit-update-setting")).toEqual([]); // 系统的不算
+      expect(取("audit-pool-project")).toEqual([]);
+      expect(取("audit-import-customer")).toEqual([[1, 1]]);
+      expect(取("audit-other")).toEqual([[1, 1]]); // 只剩真没映射的那条
+    });
   });
   it("计数表只有人 / 功能 / 日期 / 次数四列：不存内容、客户、文件名、网址", async () => {
     const cols = (await prisma.$queryRawUnsafe<{ name: string }[]>(`PRAGMA table_info("EntUseCount")`)).map((c) => c.name).sort();
