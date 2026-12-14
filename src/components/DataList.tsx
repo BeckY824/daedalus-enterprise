@@ -13,6 +13,7 @@ import type { SortOrder } from "antd/es/table/interface";
 import EmptyState from "@/components/EmptyState";
 import Skeleton from "@/components/Skeleton";
 import { useLocalPref } from "@/lib/local-pref";
+import { useAdminDefaultCols } from "@/lib/list-cols-client";
 import { useNarrow } from "@/lib/roster";
 import { 只留当前行, 露出这一列, 算可见列, 切换后存 } from "@/lib/list-select";
 import { 当前列表地址, 读勾选, 记勾选, 记横滚, 记本地页, 清勾选, 进来可还原 } from "@/lib/list-return";
@@ -363,7 +364,12 @@ export default function DataList<T extends { id: string }>({
   const 可选的 = useMemo(() => 全部列.filter((c) => !c.常驻), [全部列]);
   /** 列设置里记的键（列键 ↔ 存键，没写 存键 的两边一样） */
   const 存键们 = useMemo(() => new Map(可选的.map((c) => [列键(c), c.存键 ?? 列键(c)])), [可选的]);
-  const 默认可见 = useMemo(() => 可选的.filter((c) => c.默认 !== false).map((c) => c.存键 ?? 列键(c)), [可选的]);
+  /** 系统管理员给这一页设的默认列（没设 / 设的列这一页一个都对不上 = undefined，照旧按各列的 默认）；认列键也认存键 */
+  const 管理员列 = useAdminDefaultCols(页);
+  const 默认可见 = useMemo(() => {
+    const 管 = 管理员列 && 可选的.filter((c) => 管理员列.includes(列键(c)) || 管理员列.includes(c.存键 ?? 列键(c))).map((c) => c.存键 ?? 列键(c));
+    return 管 && 管.length ? 管 : 可选的.filter((c) => c.默认 !== false).map((c) => c.存键 ?? 列键(c));
+  }, [可选的, 管理员列]);
   /** 列设置存在这台机器上，一页一份。丢了就回到默认那套，不影响用 */
   const [存的原, 存列] = useLocalPref<string[] | null>(`list-cols:${页}`, null);
   /* 老键迁移（UI-08 1e）：带 存键 的列，老设置里记成「+列键」「-+列键」的，换成「存键」「-存键」（勾过的人不用再勾）；没有老键就原样 */
@@ -406,8 +412,8 @@ export default function DataList<T extends { id: string }>({
     const 键 = 存键们.get(k) ?? k;
     if (锁定的.includes(键)) return;
     const 结果 = 切换后存(看得见存, 存的, 键, 显示);
-    存列(被收中 ? [...结果, ...被收键.filter((x) => !结果.includes(x) && !结果.includes(`-${x}`)).map((x) => `-${x}`)] : 结果);
-    if (显示) 待露.current = k;
+    // 管理员设了默认列、个人第一次调：管理员没选的默认列也记成「-键」，不然读回来按各列自己的默认又一起冒出来
+    存列([...结果, ...[...new Set([...(被收中 ? 被收键 : []), ...(存的 === null && 管理员列 ? 可选的.filter((c) => c.默认 !== false).map((c) => c.存键 ?? 列键(c)) : [])])].filter((x) => !结果.includes(x) && !结果.includes(`-${x}`)).map((x) => `-${x}`)]);
   }
 
   /**
@@ -701,7 +707,7 @@ export default function DataList<T extends { id: string }>({
               }}
               menu={{
                 // 常驻又锁定的（第一列「项目」）也列出来、灰着勾上：人一眼看得到哪几列是定死的
-                items: 全部列.filter((c) => !c.常驻 || c.锁定).map((c) => {
+                items: [...全部列.filter((c) => !c.常驻 || c.锁定).map((c) => {
                   const k = 列键(c);
                   return {
                     key: k,
@@ -712,6 +718,8 @@ export default function DataList<T extends { id: string }>({
                     ),
                   };
                 }),
+                // 管理员给这一页设过默认列、这个人又自己调过：多一项「恢复默认」回到管理员那一套（没设过的页不多这一项）
+                ...(管理员列 && 存的 !== null ? [{ type: "divider" as const, key: "reset-sep" }, { key: "reset-default", label: <Button type="text" size="small" data-testid="list-cols-reset" onClick={() => 存列(null)}>恢复默认</Button> }] : [])],
               }}
             >
               <Button icon={<SettingOutlined />} aria-label="选择要显示的列">列</Button>

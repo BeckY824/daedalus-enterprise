@@ -81,6 +81,7 @@ const 项新位置: ReadonlyArray<[string, { 组: string; 新段: string }]> = [
   ["org.act.orgsynccard", { 组: "people", 新段: "飞书通讯录与推送" }],
   ["org.act.feishuconnectcard", { 组: "people", 新段: "飞书通讯录与推送" }],
   ["org.field_perm", { 组: "people", 新段: "谁能看什么" }],
+  ["org.list_cols", { 组: "people", 新段: "谁能看什么" }],
   ["org.act.orgtab1", { 组: "people", 新段: "谁能看什么" }],
   ["org.act.orgtab2", { 组: "people", 新段: "谁能看什么" }],
   ["org.settings_who", { 组: "people", 新段: "谁能改设置" }],

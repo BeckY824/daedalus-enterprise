@@ -21,6 +21,7 @@ import { 离职交接概况 } from "@/lib/enterprise/offboard-handover";
 import { 重复客户处理待办数 } from "@/lib/enterprise/repeat-inquiry-v1-board";
 import { 疑似重复页 } from "@/lib/enterprise/dupe-groups";
 import { llmEnabled } from "@/lib/llm";
+import { 金额能排 } from "@/lib/enterprise/amount-sort-gate"; import { 客户节点分页 } from "./node-sort-page";
 import { 客户筛选条件, 客户行字段, 成列表行, 客户金额分页, 在看子集, 只按页签, 关键词分页, 按序取客户行, 客户排序, 客户转入分页, 取转入时间 } from "./query";
 import type { Prisma } from "@/generated/prisma";
 import { 规整币种 } from "@/lib/currency";
@@ -177,7 +178,8 @@ export default async function CustomersPage({ searchParams }: { searchParams: SP
   const pageSize = Math.min(100, Math.max(10, 正整数(sp.pageSize, 20)));
   // 企业版项目模式：公海统一在 /pool（P7），老链接 ?pool=1 转过去，关键词带上
   if (企业版() && b.projectMode && sp.pool === "1") redirect(sp.keyword ? `/pool?${new URLSearchParams({ keyword: sp.keyword })}` : "/pool");
-  const sort = sp.sort === "amount-asc" || sp.sort === "amount-desc" ? sp.sort : "";
+  const 金额可排 = await 金额能排(me.id); // 金额字段藏着的人不认金额排序（改地址也排不出来，T-0158）
+  const sort = 金额可排 && (sp.sort === "amount-asc" || sp.sort === "amount-desc") ? sp.sort : "";
   /** 按客户等级排（2026-10-16）：A→D 或 D→A，没分级的总在最后 */
   const 等级排序 = sp.sort === "level-asc" || sp.sort === "level-desc" ? sp.sort : "";
   /** 按创建时间排（11-11）：默认就是新的在前，点表头可以换成旧的在前；不给 = 默认 */
@@ -238,7 +240,7 @@ export default async function CustomersPage({ searchParams }: { searchParams: SP
   const 页签数P = 子集 ? Promise.resolve(null) : 客户页签数();
   // 中间那两步先抛了的话，这条别成「没人接的拒绝」；它自己出错照样在下面 Promise.all 里抛
   页签数P.catch(() => {});
-  const 企 = 企业版();
+  const 企 = 企业版(), 编号排序 = 企 && (sp.sort === "no-asc" || sp.sort === "no-desc") ? sp.sort : "", 节点排序 = 企 && b.projectMode && (sp.sort === "node-asc" || sp.sort === "node-desc") ? sp.sort : ""; // 编号列只有企业版有（T-0158）、当前节点列只有项目模式有（1214A-sort2）
   /** 按转入时间排（12-09，企业版）：in-asc / in-desc，负责人最近一次变成现在这位的时间；新转入的在最前 */
   const 转入排序 = 企 && (sp.sort === "in-asc" || sp.sort === "in-desc") ? sp.sort : "";
   /** 企业版项目模式：客户表格多「当前节点」「项目数」两列和「阶段」「进程」两个筛选（第 3 批） */
@@ -259,7 +261,7 @@ export default async function CustomersPage({ searchParams }: { searchParams: SP
   号码藏着P.catch(() => {});
   const 删权限orgP = 企 ? 权限组织() : Promise.resolve(null);
   删权限orgP.catch(() => {});
-  const 慢路 = !!(sort || 等级排序 || 创建排序 || 跟进排序 || 转入排序);
+  const 慢路 = !!(sort || 编号排序 || 节点排序 || 等级排序 || 创建排序 || 跟进排序 || 转入排序);
   /*
     「客户」页签搜不到、公海里却有对得上的：数出来给一条去公海页签的路（领导点「搜一下」找不到人，多半是掉进公海了）。
     负责人条件不带：换到公海页签时它会清掉（公海里的负责人是「原负责人」），数要和点过去看到的对得上。
@@ -318,10 +320,10 @@ export default async function CustomersPage({ searchParams }: { searchParams: SP
   // 这一页的行和页面上别的几样互不依赖，一次并起来取（10-29 提速：原来行取完以后再一个个 await，十来次往返串着）
   const [号藏, 删权限org] = await Promise.all([号码藏着P, 删权限orgP]);
   const 能按号码筛 = !号藏;
-  const 行P = 看板视图 ? Promise.resolve([]) : 快 ? 按序取客户行(快.ids) : sort ? 客户金额分页(where!, sort, sortCurrency, page, pageSize) : 转入排序 ? 客户转入分页(where!, 转入排序, page, pageSize) : prisma.customer.findMany({
+  const 行P = 看板视图 ? Promise.resolve([]) : 快 ? 按序取客户行(快.ids) : sort ? 客户金额分页(where!, sort, sortCurrency, page, pageSize) : 转入排序 ? 客户转入分页(where!, 转入排序, page, pageSize) : 节点排序 ? 客户节点分页(me, where!, 节点排序, page, pageSize) : prisma.customer.findMany({
       where: where!,
       // 顺序和详情页「上一条 / 下一条」同一份（query.ts 客户排序；金额的上面另走）
-      orderBy: 客户排序(等级排序 || 跟进排序 || 创建排序) as Prisma.CustomerOrderByWithRelationInput[],
+      orderBy: 客户排序(等级排序 || 跟进排序 || 创建排序 || 编号排序) as Prisma.CustomerOrderByWithRelationInput[],
       skip: (page - 1) * pageSize,
       take: pageSize,
       select: 客户行字段,
@@ -500,6 +502,7 @@ export default async function CustomersPage({ searchParams }: { searchParams: SP
       创建排序={创建排序}
       跟进排序={跟进排序}
       转入排序={转入排序}
+      编号排序={编号排序} 节点排序={节点排序} 金额可排={金额可排}
       能按号码筛={能按号码筛}
       排序币种={sortCurrency}
       users={带部门的人}

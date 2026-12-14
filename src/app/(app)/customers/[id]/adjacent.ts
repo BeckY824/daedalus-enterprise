@@ -19,6 +19,8 @@ import { 有管理范围 } from "@/lib/enterprise/permissions";
 import { 生效客户范围 } from "@/lib/enterprise/customer-scope";
 import { 读市场身份, 是部门市场无市场角色 } from "@/lib/enterprise/market-view-db";
 import { 规整币种 } from "@/lib/currency";
+import { 金额能排 } from "@/lib/enterprise/amount-sort-gate";
+import { 客户节点排序ids } from "@/lib/project/customer-node-sort";
 import { 客户筛选条件, 客户排序, 金额排序ids, 转入排序ids, 在看子集, 关键词分页, type 客户条件 } from "../query";
 
 export type 相邻一位 = { id: string; page: number };
@@ -94,6 +96,8 @@ export async function 客户列表取页(raw: Record<string, string>): Promise<(
   const pageSize = 每页条数(raw.pageSize);
   /** 地址上的页码钳到末页（同 page.tsx 的 Math.min(page, ceil(total / pageSize))，0 条回第 1 页） */
   const 钳 = (p: number, total: number) => Math.min(p, Math.max(1, Math.ceil(total / pageSize)));
+  // 看不到金额的人不认金额排序（同列表页，T-0158）
+  if ((sp.sort === "amount-asc" || sp.sort === "amount-desc") && !(await 金额能排(me.id))) sp.sort = undefined;
   const 序 = 客户排序(!企 && sp.sort && 转入排序们.has(sp.sort) ? undefined : sp.sort);
   // 条件只在用到时拼：关键词快路接住了就不跑 客户筛选条件（它里头的 客户关键词条件 先对全表跑一遍不限范围的 GLOB，10 万客户搜一次 1.6–1.9 s）
   let whereP: ReturnType<typeof 客户筛选条件> | null = null;
@@ -102,6 +106,17 @@ export async function 客户列表取页(raw: Record<string, string>): Promise<(
     let 全部: Promise<string[]> | null = null;
     return async (p) => {
       全部 ??= 条件().then((where) => 转入排序ids(where, 序.转入));
+      const ids = await 全部;
+      const page = 钳(p, ids.length);
+      return { ids: ids.slice((page - 1) * pageSize, page * pageSize), 还有下页: ids.length > page * pageSize, page };
+    };
+  }
+  // 当前节点排序（1214A-sort2）：只有企业版项目模式认（同 page.tsx）；排出来的次序跟「我能看的项目」，和列表页同一份
+  if (企 && b.projectMode && (sp.sort === "node-asc" || sp.sort === "node-desc")) {
+    const 向 = sp.sort;
+    let 全部: Promise<string[]> | null = null;
+    return async (p) => {
+      全部 ??= 条件().then((where) => 客户节点排序ids(me, where, 向));
       const ids = await 全部;
       const page = 钳(p, ids.length);
       return { ids: ids.slice((page - 1) * pageSize, page * pageSize), 还有下页: ids.length > page * pageSize, page };
@@ -142,6 +157,6 @@ export async function 客户列表取页(raw: Record<string, string>): Promise<(
 }
 
 /** 列表页（page.tsx）认的几种排序：带了这些 = 慢路，不走关键词快路 */
-const 列表认的排序 = new Set(["amount-asc", "amount-desc", "level-asc", "level-desc", "created-asc", "created-desc", "follow-asc", "follow-desc"]);
+const 列表认的排序 = new Set(["amount-asc", "amount-desc", "level-asc", "level-desc", "created-asc", "created-desc", "follow-asc", "follow-desc", "no-asc", "no-desc"]);
 /** 转入时间排序只有企业版认（同列表页 page.tsx 的 企 && …） */
 const 转入排序们 = new Set(["in-asc", "in-desc"]);
