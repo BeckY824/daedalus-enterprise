@@ -1143,7 +1143,7 @@ export default function CustomersView({
       一行放不下省略号，悬停看全（全站 TruncTip）
     */
     ...(项目概况 ? [{
-      title: "当前节点", key: "projectNode", width: 宽(112, 108), 最小宽: 100, sorter: true, sortOrder: 节点排序 === "node-asc" ? "ascend" as const : 节点排序 === "node-desc" ? "descend" as const : null, // 100：表头「当前节点」字 53 + 排序箭头 16 + 格内边距 28 = 97 再留 3（92 时盒 48 < 字 53，PR #733 闸门红；同「最近跟进」）；节点名「方案敲定」连标签也放得下
+      title: "当前节点", key: "projectNode", width: 宽(112, 108), 最小宽: 100, sorter: true, sortOrder: 节点排序 === "node-asc" ? "ascend" as const : 节点排序 === "node-desc" ? "descend" as const : null, // 100：表头「当前节点」字 53 + 排序箭头 16 + 格内边距 28 = 97 再留 3（92 时盒 48 < 字 53，PR 733 闸门红；同「最近跟进」）；节点名「方案敲定」连标签也放得下
       render: (_: unknown, r: CustomerRow) => {
         const x = 项目概况[r.id];
         return x?.当前节点
