@@ -13,7 +13,7 @@ import type { SortOrder } from "antd/es/table/interface";
 import EmptyState from "@/components/EmptyState";
 import Skeleton from "@/components/Skeleton";
 import { useLocalPref } from "@/lib/local-pref";
-import { use管理员默认列 } from "@/lib/list-cols-client";
+import { useAdminDefaultCols } from "@/lib/list-cols-client";
 import { useNarrow } from "@/lib/roster";
 import { 只留当前行, 露出这一列, 算可见列, 切换后存 } from "@/lib/list-select";
 import { 当前列表地址, 读勾选, 记勾选, 记横滚, 记本地页, 清勾选, 进来可还原 } from "@/lib/list-return";
@@ -365,7 +365,7 @@ export default function DataList<T extends { id: string }>({
   /** 列设置里记的键（列键 ↔ 存键，没写 存键 的两边一样） */
   const 存键们 = useMemo(() => new Map(可选的.map((c) => [列键(c), c.存键 ?? 列键(c)])), [可选的]);
   /** 系统管理员给这一页设的默认列（没设 / 设的列这一页一个都对不上 = undefined，照旧按各列的 默认）；认列键也认存键 */
-  const 管理员列 = use管理员默认列(页);
+  const 管理员列 = useAdminDefaultCols(页);
   const 默认可见 = useMemo(() => {
     const 管 = 管理员列 && 可选的.filter((c) => 管理员列.includes(列键(c)) || 管理员列.includes(c.存键 ?? 列键(c))).map((c) => c.存键 ?? 列键(c));
     return 管 && 管.length ? 管 : 可选的.filter((c) => c.默认 !== false).map((c) => c.存键 ?? 列键(c));

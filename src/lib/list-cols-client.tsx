@@ -9,6 +9,6 @@ import { createContext, useContext } from "react";
  */
 const Ctx = createContext<Record<string, string[]>>({});
 export const 列表默认列Provider = Ctx.Provider;
-export function use管理员默认列(页: string): string[] | undefined {
+export function useAdminDefaultCols(页: string): string[] | undefined {
   return useContext(Ctx)[页];
 }
