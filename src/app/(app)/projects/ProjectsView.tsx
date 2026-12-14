@@ -65,7 +65,7 @@ import { 动作出错话 } from "@/lib/stale-deploy";
 import BatchFilterTag from "@/components/BatchFilterTag";
 import FilterSelect from "@/components/FilterSelect";
 import { 待认领筛名, 待认领筛选项of } from "@/lib/enterprise/pending-claim-remind-core";
-import { 历史待补叫法, 历史待补短叫法, 历史待补提示 } from "@/lib/project/import-history";
+import { 历史待补叫法, 历史待补短叫法, 历史待补提示 } from "@/lib/project/import-history"; import { 记一次使用 } from "@/lib/use-count-client";
 
 
 /** 老客户重复咨询（重复咨询第一步）的小标签：列表项目名前、看板卡片第二行，紫色（globals.css .proj-repeat-tag） */
@@ -259,7 +259,7 @@ export default function ProjectsView({
     const 起 = 少动() ? null : 量变形起点(视图包.current);
     变形起点.current = 起;
     // 换看法重挂回来的卡片走变形 / 整块淡入，不按上一次筛选再一张张落位（筛前 清掉）
-    set临时列表(false); set看法(v); set换过(!起?.size); set筛前(null);
+    set临时列表(false); set看法(v); set换过(!起?.size); set筛前(null); 记一次使用("proj-view-toggle");
   };
   useLayoutEffect(() => {
     const 起 = 变形起点.current;

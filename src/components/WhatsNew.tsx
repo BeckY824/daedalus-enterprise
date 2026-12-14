@@ -10,6 +10,7 @@ import { HistoryOutlined } from "@ant-design/icons";
 import Markdown from "@/components/Markdown";
 import { 全部更新记录 } from "@/app/(app)/whats-new-actions";
 import type { 一版 } from "@/lib/changelog";
+import { 记一次使用 } from "@/lib/use-count-client";
 
 /** 「2026-10-04」→「10 月 4 日」：和别处的日期说法一致，年份不重要 */
 function 说日期(d: string | null): string {
@@ -63,7 +64,7 @@ export default function WhatsNew() {
         ref={这一行}
         type="button"
         className="rail-upd rail-wn"
-        onClick={() => set全部开着(true)}
+        onClick={() => { set全部开着(true); 记一次使用("whats-new-all"); }}
         aria-label="更新记录"
         title="每一版更新了什么"
       >

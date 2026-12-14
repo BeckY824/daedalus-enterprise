@@ -111,6 +111,7 @@
     src/lib/enterprise/switch-table.ts
     src/lib/enterprise/tri-state-hold.ts
     src/lib/enterprise/tri-state-onsite.ts
+    src/lib/enterprise/use-count.ts
     src/lib/enterprise/view-as-menu.ts
     src/lib/enterprise/view-as.ts
     src/lib/enterprise/visibility.ts

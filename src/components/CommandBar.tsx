@@ -16,6 +16,7 @@ import { 没找到说法 } from "@/lib/cmdk";
 import type { 全局搜索结果, 搜到的一条 } from "@/app/(app)/global-search";
 import { usePathname } from "next/navigation";
 import { 读最近客户, 记最近客户, 详情页客户id } from "@/lib/recent-customers";
+import { 记一次使用 } from "@/lib/use-count-client";
 
 /**
  * ⌘K。
@@ -62,6 +63,7 @@ export default function CommandBar({ 有AI, 企业版项目 = false, 全局搜�
     set上回开着(open);
     if (open) set第几回((n) => n + 1);
   }
+  useEffect(() => { if (open) 记一次使用("global-search"); }, [open]);
 
   const 页面 = useMemo(
     () => 企业版项目

@@ -59,6 +59,7 @@ import { 读引导事实, 读引导状态 } from "@/lib/enterprise/guide";
 import { 引导身份of } from "@/lib/enterprise/guide-who";
 import { 遥测开着 } from "@/lib/telemetry/store";
 import { 本次构建号 } from "@/lib/build-id";
+import { PageOpenCount } from "@/components/UseCount";
 
 export default async function AppLayout({
   children,
@@ -259,6 +260,8 @@ export default async function AppLayout({
       <UpdateBanner 载入时={本次构建号()} />
       {/* 先出缓存、后台更新（PR-D）：切到客户 / 项目详情时问「变了没」，变了才后台刷新；客户列表走 60 秒兜底 */}
       <PageFreshness />
+      {/* 整页「打开」功能计数（15b-2）：企业版、非切换视图才记 */}
+      {企业版() && !user.视图由 && <PageOpenCount 人={user.id} />}
       {/* 企业版运行记录（28-⑤）：浏览器里没人接住的错报给服务器，每天出摘要（lib/telemetry/、scripts/telemetry-daily.mjs） */}
       {遥测开着() && <ErrorReporter />}
       </ResearchEntryProvider>

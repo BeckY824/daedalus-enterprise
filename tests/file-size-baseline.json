@@ -28,7 +28,7 @@
   "src/app/(app)/settings/EnterpriseImportReport.tsx": 659,
   "src/app/(app)/settings/EnterpriseImportTab.tsx": 716,
   "src/app/(app)/settings/MembersTab.tsx": 893,
-  "src/app/(app)/settings/SettingsView.tsx": 680,
+  "src/app/(app)/settings/SettingsView.tsx": 681,
   "src/app/(app)/settings/actions.ts": 1022,
   "src/app/(app)/settings/org-actions.ts": 821,
   "src/components/AppShell.tsx": 997,

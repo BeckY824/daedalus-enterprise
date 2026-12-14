@@ -42,6 +42,7 @@ import { 三态夜扫, type 三态夜扫明细 } from "@/lib/enterprise/tri-stat
 import { 在一轮里 } from "@/lib/enterprise/digest-round";
 import { 钟上三态提醒, 钟上交接挂起兜底 } from "@/lib/enterprise/tri-state-notice";
 import { 钟上扫库检测, 钟上清扫库记录 } from "@/lib/enterprise/scan-notice";
+import { 钟上清使用计数 } from "@/lib/enterprise/use-count";
 import { 钟上待认领提醒 } from "@/lib/enterprise/pending-claim-remind";
 import { 钟上指定回复提醒 } from "@/lib/enterprise/reply-notice";
 import { 钟上定时分配, type 定时分配明细 } from "@/lib/enterprise/scheduled-assign";
@@ -148,6 +149,9 @@ export function 启动夜扫(间隔毫秒 = 60_000, 先等?: Promise<unknown>): 
       // ④ 扫库记录 90 天清理：一天一次，开关关了照清；和扫各管各的
       .then(() => 盯夜扫任务("扫库记录清理", () => 钟上清扫库记录(现在)))
       .then(() => undefined, (e) => console.error("[扫库检测] 90 天清理出错，下一遍再试", e))
+      // 功能使用计数 180 天清理（1215A-15）：一天一次，北京 00:05 后、避开备份窗口
+      .then(() => 盯夜扫任务("使用计数清理", () => 钟上清使用计数(现在)))
+      .then(() => undefined, (e) => console.error("[使用计数] 180 天清理出错，下一遍再试", e))
       // 回收站到期清理：和超时回收各管各的，一边出错不拦另一边
       .then(() => 盯夜扫任务("回收站清理", () => (过了夜扫时刻(现在) ? 每天清一次(现在) : null)))
       .then((清) => { r.回收站 = 清 ? Object.values(清).reduce((a, b) => a + b, 0) : 0; })

@@ -16,6 +16,7 @@ import type { Agg, Bucket } from "../overview/data";
 import { 按人明细, type 明细行 } from "../overview/drill";
 import { useBusiness } from "@/lib/business-client";
 import { 签约叫, 外贸精简, 外贸订单 } from "@/lib/business-config";
+import { 记一次使用 } from "@/lib/use-count-client";
 
 /**
  * 回看视图（本月 / 本年）的正文：总额、趋势、四个维度的拆解。
@@ -281,6 +282,7 @@ export default function ReportsView({
 
       <Drawer
         open={开着的 !== null || 开着的人 !== null}
+        afterOpenChange={(o) => { if (o) 记一次使用("report-drill"); }}
         onClose={关抽屉}
         /* antd 6 里 Drawer 的 width 废了，宽度改在 wrapper 上给（和记录页那两个抽屉一致） */
         styles={{ wrapper: { width: 520 } }}
